@@ -12,6 +12,7 @@ import { Game } from '../src/game/game.js';
 import { clearSave, saveGame, loadGame } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { LANDINGS, LOOMS, STAGES } from '../src/data/islandlife.js';
 import { SAILING_PRACTICE } from '../src/data/sailing.js';
 import { musicBeatMs, musicChartNotes, musicTuneChart, MUSIC_PROJECTS, musicProjectChart } from '../src/data/islandmusic.js';
@@ -75,9 +76,9 @@ const inPlay = () => { UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPO
 
 // ---------------- XP parity ----------------
 
-test('each island skill\'s best activity pays about the gathering average an hour, at levels 30, 99, 200 and 500', BALANCE, () => {
+test('each island skill\'s best activity pays about the gathering average an hour, at tiers 30, 99, 200 and 500', BALANCE, () => {
   inPlay();   // as tools/balance/productionxp.mjs measures the gathering hour, in play
-  for (const L of [30, 99, 200, 500]) {
+  for (const L of [30, 99, 200, 500].map(resourceLevel)) {
     seedRandom(SEED);
     const g = islandPlayerAt(L, SEED);
     const { best } = gatherHour(g);
@@ -93,40 +94,44 @@ test('each island skill\'s best activity pays about the gathering average an hou
   }
 });
 
-test('the island multiple is exact at its listed levels, eased between, held past the last, and 1 for every other skill', () => {
+test('the island multiple follows each activity tier, eases between tiers and holds past the last', () => {
   for (const skill of ISLAND) {
     const t = ISLAND_XP_MULT[skill];
-    assert.ok(t.length >= 2 && t.every(([l, m], i) => m > 1 && (i === 0 || l > t[i - 1][0])), `${skill}: a rising list of levels`);
-    for (const [l, m] of t) near(islandXpMult(skill, l), m, `${skill} at ${l}`);
+    assert.ok(t.length >= 2 && t.every(([l, m], i) => m > 1 && (i === 0 || l > t[i - 1][0])), `${skill}: a rising list of tiers`);
+    for (const [tier, m] of t) {
+      near(islandXpMult(skill, resourceLevel(tier)), m, `${skill} at tier ${tier}`);
+      near(islandXpMult(skill, resourceLevel(tier + 1) - 1), m, `${skill} through tier ${tier}`);
+    }
     for (let i = 1; i < t.length; i++) {
       const mid = Math.round(Math.sqrt(t[i - 1][0] * t[i][0]));
-      const v = islandXpMult(skill, mid);
+      const v = islandXpMult(skill, resourceLevel(mid));
       assert.ok(v >= Math.min(t[i - 1][1], t[i][1]) - 1e-9 && v <= Math.max(t[i - 1][1], t[i][1]) + 1e-9, `${skill} at ${mid}`);
     }
     near(islandXpMult(skill, 30000), t.at(-1)[1], `${skill} past the last`);
-    // Past 99 the new content carries the climb: the multiple stays within a narrow band.
+    // Past tier 99 the new content carries the climb: the multiple stays within a narrow band.
     const late = t.filter(([l]) => l >= 99).map(([, m]) => m);
     assert.ok(Math.max(...late) / Math.min(...late) < 1.5, `${skill}: ${late.join(', ')}`);
   }
   for (const skill of ['mining', 'smithing', 'farming', 'attack']) assert.equal(islandXpMult(skill, 300), 1, skill);
 });
 
-test('new content past 99 and the early Sailing route: each pays more an hour than the one before it', () => {
+test('new content past tier 99 and the early Sailing route: each pays more an hour than the one before it', () => {
   const g = newGame();
   for (const skill of ISLAND) {
-    for (const L of [150, 200, 300, 500]) {
+    for (const L of [150, 200, 300, 500].map(resourceLevel)) {
       setLevel(g, skill, L);
+      assert.equal(g.skills.level(skill), L);
       // (a piano score pays level with the best set, so Music's newest set is checked among the stage's)
       const best = islandMethods(g, skill).filter((m) => m.level <= L && !m.id.startsWith('piano:')).reduce((a, m) => (m.perHour > a.perHour ? m : a));
       assert.equal(best.level, L, `${skill} has its own activity at ${L} (best: ${best.name})`);
     }
   }
-  // The Changi harbour run (level 10) pays about five times the Changi circuit an hour, at the same level.
-  setLevel(g, 'sailing', 10);
+  // The Changi harbour run (tier 10) pays about five times the Changi circuit an hour, at the same level.
+  setLevel(g, 'sailing', resourceLevel(10));
   const m = Object.fromEntries(islandMethods(g, 'sailing').map((r) => [r.id, r.perHour]));
   const x = m.changi_harbour / m.changi_basics;
   assert.ok(x > 4.5 && x < 5.5, `harbour run ${x.toFixed(2)}x the circuit`);
-  assert.ok(SAILING_PRACTICE.find((e) => e.id === 'changi_harbour').level < 25);
+  assert.equal(SAILING_PRACTICE.find((e) => e.id === 'changi_harbour').level, resourceLevel(10));
 });
 
 // ---------------- Pacing ----------------
@@ -173,7 +178,7 @@ test('a rushed sailing passage still lands but pays for the time it took, and a 
 test('the pace clock is shared by the four skills: an hour of island play pays one hour, not four', () => {
   ISLAND_PACE.on = true;
   const g = newGame();
-  for (const s of ISLAND) setLevel(g, s, 30);
+  for (const s of ISLAND) setLevel(g, s, resourceLevel(30));
   // A textile hanging, then at once a music performance: the music pays only for the time since.
   const project = TEXTILE_PROJECTS.find((p) => p.id === 'kampong_panel');
   place(g, LOOMS[1]);
@@ -196,7 +201,7 @@ test('the pace clock is shared by the four skills: an hour of island play pays o
 test('music: guided play at its 0.8-of-the-beat floor pays the same hour as playing on the beat', () => {
   ISLAND_PACE.on = true;
   const g = newGame();
-  setLevel(g, 'music', 30);
+  setLevel(g, 'music', resourceLevel(30));
   place(g, STAGES[0]);
   learnIslandTune(g, 'kopi');
   const chart = musicTuneChart('kopi', 'variation');
@@ -223,7 +228,7 @@ test('music: guided play at its 0.8-of-the-beat floor pays the same hour as play
 test('photography pays at each stop of a walk, paced a stop at a time, the first clear at the end', () => {
   ISLAND_PACE.on = true;
   const g = newGame();
-  setLevel(g, 'photography', 99);
+  setLevel(g, 'photography', resourceLevel(99));
   g.playMs = 0.5 * 10 * 60 * 1000;   // noon
   const walk = PHOTO_WALKS.find((w) => w.id === 'singapore_portfolio');
   assert.ok(startPhotoWalk(g, walk.id));
@@ -244,15 +249,15 @@ test('photography pays at each stop of a walk, paced a stop at a time, the first
 
 test('piano scores pay level with the stage\'s tunes and sets for their length, at every level', () => {
   const g = newGame();
-  for (const L of [1, 30, 99, 200, 500]) {
+  for (const L of [1, 30, 99, 200, 500].map(resourceLevel)) {
     setLevel(g, 'music', L);
     const rows = islandMethods(g, 'music').filter((m) => m.level <= L);
     const charts = rows.filter((m) => !m.id.startsWith('piano:')), scores = rows.filter((m) => m.id.startsWith('piano:'));
     const best = Math.max(...charts.map((m) => m.perHour));
     for (const s of scores) near(s.perHour, best, `level ${L}: ${s.name}`, 1e-9);
   }
-  // Through the real lesson: Mary at level 99 pays the best chart's rate over her paced length.
-  setLevel(g, 'music', 99);
+  // Through the real lesson: Mary at tier 99 pays the best chart's rate over her paced length.
+  setLevel(g, 'music', resourceLevel(99));
   place(g, STAGES[0]);
   const mary = pianoScoreById('mary');
   islandBook(g).practice.music.push('piano:mary');
@@ -266,7 +271,7 @@ test('piano scores pay level with the stage\'s tunes and sets for their length, 
 
 test('Textile Arts, fed by Farming, pays about the gathering average an hour, and an hour\'s farm keeps a weaver going', BALANCE, () => {
   inPlay();
-  for (const L of [30, 99, 200, 500]) {
+  for (const L of [30, 99, 200, 500].map(resourceLevel)) {
     seedRandom(SEED);
     const g = islandPlayerAt(L, SEED);
     g.skills.xp.farming = xpForLevel(L);
@@ -284,14 +289,14 @@ test('a weaver who doesn\'t farm can buy sireh leaf and butterfly pea and make t
   const herbs = SHOPS.hawker.stock.map((s) => s.id);
   for (const id of ['chilli', 'pandan_leaves', 'sireh_leaf', 'butterfly_pea']) assert.ok(herbs.includes(id), `the Hawker Centre sells ${id}`);
   const g = newGame();
-  setLevel(g, 'textile_arts', 75);
+  setLevel(g, 'textile_arts', resourceLevel(75));
   g.inventory.add('coins', 5000);
   const straits = TEXTILE_PROJECTS.find((p) => p.id === 'straits_evening');
   for (const [dye, n] of straits.dyes) g.buyItem('hawker', dye, n);
   for (const [dye, n] of straits.dyes) assert.equal(g.inventory.count(dye), n, `bought ${n} ${dye}`);
   place(g, LOOMS[1]);
   assert.equal(finishTextileProject(g, straits.id, straits.steps.map((s) => s.method)), true);
-  assert.ok(g.skills.xp.textile_arts > xpForLevel(75));
+  assert.ok(g.skills.xp.textile_arts > xpForLevel(straits.level));
 });
 
 // ---------------- Golden hours, saves ----------------

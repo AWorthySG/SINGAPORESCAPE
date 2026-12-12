@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { Game, GATHER_SPEED } from '../src/game/game.js';
 import { clearSave, saveGame, loadGame } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
-import { SMITH } from '../src/data/smithing.js';
+import { SMELT, SMITH } from '../src/data/smithing.js';
+import { resourceLevel, resourceTier } from '../src/data/resourcelevels.js';
 import { FLETCH } from '../src/data/trades.js';
 import { SHOPS } from '../src/data/shops.js';
 import { xpForLevel } from '../src/data/xp.js';
@@ -39,7 +40,10 @@ function only(g, ...ids) {
 }
 
 test('every kind has thirteen tiers on the smelting ladder, with the agreed ids and names', () => {
-  assert.deepEqual(TOOL_TIERS.map((t) => t.level), [1, 15, 30, 50, 70, 85, 100, 130, 160, 200, 250, 300, EMPYREAN_LEVEL]);
+  assert.deepEqual(TOOL_TIERS.map((t) => t.level), [1, 15, 30, 50, 70, 85, 100, 130, 160, 200, 250, 300, EMPYREAN_LEVEL].map(resourceLevel));
+  for (const { level, metal } of TOOL_TIERS) {
+    assert.equal(SMELT.find((r) => r.result === `${metal}_bar`)?.level, level, metal);
+  }
   assert.deepEqual(toolIds('axe').slice(0, 3), ['bronze_axe', 'iron_axe', 'steel_axe']);
   assert.equal(toolId('pickaxe', 11), 'eternal_pickaxe');
   assert.equal(toolId('pickaxe', 12), 'empyrean_pickaxe');
@@ -75,24 +79,24 @@ test('every kind has thirteen tiers on the smelting ladder, with the agreed ids 
 test('the best tool you carry or wield and can use is the one used', () => {
   const g = newGame();
   only(g, 'bronze_axe', 'rune_axe', 'iron_axe');
-  setLevel(g, 'woodcutting', 20);
-  assert.equal(bestTool(g, 'axe'), 'iron_axe', 'rune needs 85: iron is the best you can use at 20');
-  setLevel(g, 'woodcutting', 90);
+  setLevel(g, 'woodcutting', ITEMS.rune_axe.toolLevel - 1);
+  assert.equal(bestTool(g, 'axe'), 'iron_axe', 'iron is the best available until rune unlocks');
+  setLevel(g, 'woodcutting', ITEMS.rune_axe.toolLevel);
   assert.equal(bestTool(g, 'axe'), 'rune_axe');
   assert.equal(toolBonus(g, 'axe').speed, TOOL_TIERS[5].speed);
   // A wielded tool counts too, and the bag can still beat it.
   only(g, 'steel_pickaxe');
   g.equipment.slots.weapon = 'iron_pickaxe';
-  setLevel(g, 'mining', 99);
+  setLevel(g, 'mining', ITEMS.adamant_pickaxe.toolLevel);
   assert.equal(bestTool(g, 'pickaxe'), 'steel_pickaxe');
   only(g);
   g.equipment.slots.weapon = 'adamant_pickaxe';
   assert.equal(bestTool(g, 'pickaxe'), 'adamant_pickaxe');
   // Rods and harpoons are separate kinds, each choosing its own best.
   only(g, 'fishing_rod', 'mithril_rod', 'harpoon', 'obsidian_harpoon');
-  setLevel(g, 'fishing', 60);
+  setLevel(g, 'fishing', ITEMS.mithril_rod.toolLevel);
   assert.equal(bestTool(g, 'rod'), 'mithril_rod');
-  assert.equal(bestTool(g, 'harpoon'), 'harpoon', 'obsidian needs Fishing 100');
+  assert.equal(bestTool(g, 'harpoon'), 'harpoon', 'obsidian is still locked');
   // The hero is drawn holding the tool in use.
   return import('../src/render/heroanim.js').then(({ actionPropId }) => {
     assert.equal(actionPropId(g, { type: 'fish', obj: { def: { tool: 'rod' } } }), 'mithril_rod');
@@ -106,13 +110,14 @@ test('a tool your level is too low for does nothing: you are told what you need'
   const said = [];
   g.msg = (t) => said.push(t);
   only(g, 'iron_pickaxe');
-  setLevel(g, 'mining', 10);
+  const required = ITEMS.iron_pickaxe.toolLevel;
+  setLevel(g, 'mining', required - 1);
   assert.equal(canUseTool(g, 'iron_pickaxe'), false);
   assert.equal(g.hasTool('pickaxe'), false);
   assert.equal(resolveMine(g, { obj: rock }), false);
   assert.equal(g.inventory.count('copper_ore'), 0);
-  assert.ok(said.some((t) => t === 'You need Mining 15 to use your iron pickaxe.'), said.join(' | '));
-  setLevel(g, 'mining', 15);
+  assert.ok(said.includes(`You need Mining ${required} to use your iron pickaxe.`), said.join(' | '));
+  setLevel(g, 'mining', required);
   assert.equal(g.hasTool('pickaxe'), true);
   assert.equal(resolveMine(g, { obj: rock }), true);
   assert.ok(g.inventory.count('copper_ore') >= 1);
@@ -135,7 +140,7 @@ test('a tool your level is too low for does nothing: you are told what you need'
 function rollsWith(id, type, tag, skill, ticks = 600) {
   const g = newGame();
   only(g, id);
-  setLevel(g, skill, EMPYREAN_LEVEL);
+  setLevel(g, skill, resourceLevel(EMPYREAN_LEVEL));
   const p = g.player;
   const obj = { x: p.x + 1, y: p.y, depleted: false, def: { tool: tag } };
   let calls = 0;
@@ -171,14 +176,14 @@ test('metal tools are smithed or fletched, and shops sell iron to adamant', () =
         const r = smith.get(id);
         assert.ok(r, `${id} has a smithing recipe`);
         assert.equal(r.bar, `${T.metal}_bar`);
-        assert.ok(r.level >= T.level && r.level <= T.level + 5, `${id} at Smithing ${r.level}`);
+        assert.ok(r.level >= T.level && r.level <= resourceLevel(resourceTier(T.level) + 5), `${id} at Smithing ${r.level}`);
         assert.ok(r.upgrade, `${id} stays out of Smith all`);
       } else {
         const r = fletch.get(id);
         assert.ok(r, `${id} has a fletching recipe`);
         assert.ok(r.inputs.some(([x]) => x === `${T.metal}_bar`), `${id} takes a ${T.metal} bar`);
         assert.ok(r.inputs.every(([x]) => ITEMS[x]), `${id}'s inputs are real items`);
-        assert.ok(r.level >= T.level && r.level <= T.level + 5);
+        assert.equal(r.level, resourceLevel(resourceTier(T.level) + (K.tag === 'snare' ? 4 : 2)));
       }
     });
   }
@@ -193,7 +198,7 @@ test('metal tools are smithed or fletched, and shops sell iron to adamant', () =
   // "Smith all" and "Fletch all" never spend bars on tools.
   const g = newGame();
   only(g, 'hammer', 'knife');
-  setLevel(g, 'smithing', 20); setLevel(g, 'fletching', 20);
+  setLevel(g, 'smithing', resourceLevel(20)); setLevel(g, 'fletching', resourceLevel(20));
   g.inventory.add('iron_bar', 4);
   const s = nextJob(g, 'smith');
   assert.ok(s && !ITEMS[s.recipe.result].tool, `Smith all made ${s?.recipe.result}`);
@@ -205,7 +210,7 @@ test('metal tools are smithed or fletched, and shops sell iron to adamant', () =
 test('the skill guide lists each skill\'s tools, ticking the one in use', async () => {
   const g = newGame();
   only(g, 'bronze_axe', 'steel_axe');
-  setLevel(g, 'woodcutting', 40);
+  setLevel(g, 'woodcutting', ITEMS.steel_axe.toolLevel);
   const rows = toolLadder(g, 'woodcutting');
   assert.equal(rows.length, 13);
   assert.deepEqual(rows.filter((r) => r.inUse).map((r) => r.id), ['steel_axe']);
@@ -224,13 +229,13 @@ test('upgraded nets and lobster pots are picked independently and catch their fi
   only(g, 'rune_net', 'steel_net', 'mithril_lobster_pot', 'iron_lobster_pot');
   const netSpot = g.world.objects.find(o => o.objId === 'salmon_spot');
   const cageSpot = g.world.objects.find(o => o.objId === 'fishing_cage');
-  setLevel(g, 'fishing', 40);
+  setLevel(g, 'fishing', resourceLevel(40));
   assert.equal(bestTool(g, 'net'), 'steel_net');
   assert.equal(bestTool(g, 'lobster_pot'), 'iron_lobster_pot');
   assert.equal(resolveFish(g, { obj: netSpot }), true);
   assert.equal(resolveFish(g, { obj: cageSpot }), true);
   assert.ok(g.inventory.count('raw_salmon') && g.inventory.count('raw_lobster'));
-  setLevel(g, 'fishing', 85);
+  setLevel(g, 'fishing', ITEMS.rune_net.toolLevel);
   assert.equal(bestTool(g, 'net'), 'rune_net');
   assert.equal(bestTool(g, 'lobster_pot'), 'mithril_lobster_pot');
 });
@@ -256,7 +261,7 @@ test('tiered tools use painted stickers and are held like the tier-1 tool', asyn
 test('old saves load untouched, and a save with tiered tools round-trips', () => {
   const g = newGame();
   only(g, 'bronze_axe', 'bronze_pickaxe', 'fishing_rod', 'hunting_snare');
-  setLevel(g, 'woodcutting', 30);
+  setLevel(g, 'woodcutting', ITEMS.steel_axe.toolLevel);
   saveGame(g);
   // A save from before the tiers holds only the tier-1 tools, and the save
   // format is unchanged (no new fields), so it loads as it always did.

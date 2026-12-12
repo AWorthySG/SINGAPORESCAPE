@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { FLETCH } from '../src/data/trades.js';
 import { TOOL_KINDS, toolIds } from '../src/data/tooltiers.js';
 import {
@@ -46,9 +47,9 @@ test('every tiered tool kind: the hero holds the best one their level allows, br
     const action = K.skill === 'fishing' ? { type: 'fish', obj: { def: { tool: K.tag } } } : ACTION[K.tag];
     only(g, first, top);
     setLevel(g, K.skill, 1);
-    assert.equal(actionPropId(g, action), first, `${K.tag}: the eternal one needs level 300`);
-    setLevel(g, K.skill, 300);
-    assert.equal(actionPropId(g, action), top, `${K.tag}: the eternal one at 300`);
+    assert.equal(actionPropId(g, action), first, `${K.tag}: the eternal tool is still locked`);
+    setLevel(g, K.skill, resourceLevel(300));
+    assert.equal(actionPropId(g, action), top, `${K.tag}: the eternal one at its unlock`);
     // Whichever slot it is in: the pack, or wielded.
     only(g, first);
     g.equipment.slots.weapon = top;
@@ -56,7 +57,7 @@ test('every tiered tool kind: the hero holds the best one their level allows, br
   }
   // A mid tier beats a lower one, and a tool the level can't use yet is passed over.
   only(g, 'bronze_pickaxe', 'iron_pickaxe', 'rune_pickaxe');
-  setLevel(g, 'mining', 50);
+  setLevel(g, 'mining', resourceLevel(50));
   assert.equal(actionPropId(g, ACTION.pickaxe), 'iron_pickaxe');
   // The one-of-a-kind tools are held too.
   only(g, 'hammer', 'knife', 'tinderbox', 'chisel');
@@ -73,16 +74,17 @@ test('mid-action, a better tool picked up or unlocked by a level-up goes into th
   heroAnimFrame(g, 0);   // starts listening to the game
   const rock = g.world.objects.find((o) => o.objId === 'copper_rock');
   only(g, 'bronze_pickaxe');
-  setLevel(g, 'mining', 290);
+  const unlock = resourceLevel(300);
+  g.skills.xp.mining = xpForLevel(unlock) - 1;
   p.x = rock.x - 1; p.y = rock.y; p.stopNow(); p.fx = p.x; p.fy = p.y;
   p.setAction({ type: 'mine', obj: rock });
   assert.equal(heroAnimFrame(g, 1000).tool, 'bronze_pickaxe');
   // Picked up while mining: still too high a tier, so the bronze one stays.
   g.inventory.add('eternal_pickaxe', 1);
-  assert.equal(heroAnimFrame(g, 1050).tool, 'bronze_pickaxe', 'Mining 290 cannot use the eternal pickaxe');
+  assert.equal(heroAnimFrame(g, 1050).tool, 'bronze_pickaxe', 'still one XP short of the eternal pickaxe');
   // The level-up that unlocks it swaps it in on the next frame.
-  g.skills.addXp('mining', xpForLevel(300) - g.skills.xp.mining);
-  assert.ok(g.skills.level('mining') >= 300);
+  g.skills.addXp('mining', 1);
+  assert.equal(g.skills.level('mining'), unlock);
   assert.equal(heroAnimFrame(g, 1100).tool, 'eternal_pickaxe');
   // Wielding a tool counts too (the gear changes, the pack loses it).
   only(g, 'bronze_pickaxe');

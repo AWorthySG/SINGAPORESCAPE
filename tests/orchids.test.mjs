@@ -11,6 +11,7 @@ import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel, RESOURCE_LEVEL_CAP } from '../src/data/resourcelevels.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
@@ -96,16 +97,17 @@ test('Orchid Breeding is a life skill; the Botanic orchid house stands on grass 
   }
 });
 
-test('the ladder: species and hybrids in level order to 700, every hybrid bred from two kinds below it', () => {
+test('the ladder: species and hybrids in level order to tier 700, every hybrid bred from two kinds below it', () => {
   for (let i = 1; i < ORCHIDS.length; i++) assert.ok(ORCHIDS[i].level > ORCHIDS[i - 1].level, `${ORCHIDS[i].id} after ${ORCHIDS[i - 1].id}`);
-  assert.ok(ORCHIDS.at(-1).level >= 500 && SPECIES.length >= 12 && HYBRIDS.length >= 12);
+  assert.equal(ORCHIDS.at(-1).level, resourceLevel(700));
+  assert.ok(SPECIES.length >= 12 && HYBRIDS.length >= 12);
   for (const h of HYBRIDS) {
     for (const p of h.parents) assert.ok(ORCHID_BY_ID[p].level < h.level, `${h.id}'s parent ${p} comes first`);
     assert.equal(hybridOf(h.parents[1], h.parents[0]), h, 'either way round');
   }
   // At the same level, each orchid pays more an hour of growing than the one before it.
   const g = newGame();
-  setLevel(g, 'orchids', 700);
+  setLevel(g, 'orchids', resourceLevel(700));
   let prev = 0;
   for (const o of ORCHIDS) {
     const rate = g.orchids.cycleXp(o.id) / (o.grow + ORCHID_TICKS.pot + ORCHID_TICKS.cut);
@@ -128,10 +130,10 @@ test('potting and cutting take their ticks, however fast you tap; the orchid gro
   const g = newGame(), h = g.orchids, pot = h.pots.botanic[0], said = listen(g);
   beside(g, pot);
   g.inventory.add('blue_vanda_seedling', 3);
-  setLevel(g, 'orchids', 59);
+  setLevel(g, 'orchids', resourceLevel(60) - 1);
   assert.equal(h.tend(pot), false, 'nothing you can pot');
   assert.ok(said.some((m) => /higher Orchid Breeding level/.test(m)));
-  setLevel(g, 'orchids', 60);
+  setLevel(g, 'orchids', resourceLevel(60));
   const xp0 = g.skills.xp.orchids;
   assert.ok(h.tend(pot));
   for (let i = 0; i < ORCHID_TICKS.pot - 1; i++) { h.tend(pot); g.update(600); }   // tapping again doesn't hurry it
@@ -160,7 +162,7 @@ test('potting and cutting take their ticks, however fast you tap; the orchid gro
 
 test('crossing two blooming parents gives hybrid seedlings; a hybrid\'s first cut registers it, once', () => {
   const g = newGame(), h = g.orchids, [a, b, c] = h.pots.botanic, said = listen(g);
-  setLevel(g, 'orchids', 30);
+  setLevel(g, 'orchids', resourceLevel(30));
   a.kind = 'spider_orchid'; a.growLeft = 0;
   b.kind = 'dancing_lady'; b.growLeft = 0;
   c.kind = 'pigeon_orchid'; c.growLeft = 0;
@@ -203,7 +205,7 @@ test('crossing two blooming parents gives hybrid seedlings; a hybrid\'s first cu
 
 test('auto gather cuts each bloom and repots with your best seedling, pot after pot, and waits while they grow', () => {
   const g = newGame(), h = g.orchids;
-  setLevel(g, 'orchids', 30);
+  setLevel(g, 'orchids', resourceLevel(30));
   g.inventory.add('kopi_blush_seedling', 200); g.inventory.add('pigeon_orchid_seedling', 200);
   beside(g, h.pots.botanic[0]);
   g.toggleAutoGather(true);
@@ -242,8 +244,9 @@ test('the shade-house: built beside your home with Construction, its pots off th
   assert.match(h.whyNotShade(), /Buy the kampong plot/);
   g.inventory.add('coins', 2e6);
   assert.ok(g.home.buy());
-  assert.match(h.whyNotShade(), /Construction level of 10/);
-  setLevel(g, 'construction', 200);
+  assert.match(h.whyNotShade(), new RegExp(`Construction level of ${resourceLevel(10)}\\b`));
+  assert.deepEqual(SHADE_TIERS.slice(1).map((s) => s.level), [10, 30, 60, 130].map(resourceLevel));
+  setLevel(g, 'construction', resourceLevel(130));
   if (!g.hasTool('hammer')) g.inventory.add('hammer', 1);
   for (const t of SHADE_TIERS.slice(1)) for (const [id, n] of Object.entries(t.cost.items)) g.inventory.add(id, n);
   const con0 = g.skills.xp.construction;
@@ -256,7 +259,7 @@ test('the shade-house: built beside your home with Construction, its pots off th
   const o = g.home.origin;
   for (const p of h.pots.home) assert.ok(p.x < o.x || p.x >= o.x + HOME_W || p.y < o.y || p.y >= o.y + HOME_H, 'off the home plot');
   assert.ok(h.homeBoard);
-  setLevel(g, 'orchids', 60);
+  setLevel(g, 'orchids', resourceLevel(60));
   assert.ok(h.growTicks('blue_vanda', 'home') < h.growTicks('blue_vanda', 'botanic'), 'the conservatory grows them faster');
 });
 
@@ -283,9 +286,9 @@ test('orchids feed Textile Arts (the dancing lady dye) and Photography (the hous
   for (const p of g.orchids.pots.botanic) assert.ok(Math.max(Math.abs(p.x - at.x), Math.abs(p.y - at.y)) <= photo.range + 1, 'the photo spot frames the house');
 });
 
-test('XP an hour at the Botanic orchid house matches the gathering skills at levels 30, 99, 200 and 500', BALANCE, () => {
+test('XP an hour at the Botanic orchid house matches the gathering skills at tiers 30, 99, 200 and 500', BALANCE, () => {
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;   // as the tools measure it (seed.mjs puts them back)
-  for (const L of [30, 99, 200, 500]) {
+  for (const L of [30, 99, 200, 500].map(resourceLevel)) {
     const g = playerAt(L, 20261112);
     setLevel(g, 'orchids', L);
     const { best } = gatherHour(g);
@@ -293,8 +296,11 @@ test('XP an hour at the Botanic orchid house matches the gathering skills at lev
     const hour = houseHour(g, 1500);
     assert.ok(hour.xp / avg > 0.85 && hour.xp / avg < 1.15, `level ${L}: Orchid Breeding ${(hour.xp / avg).toFixed(2)}x the gathering average`);
   }
-  for (const [l, m] of ORCHID_XP_MULT) assert.ok(Math.abs(orchidXpMult(l) - m) < 1e-9, `at ${l}`);
-  assert.equal(orchidXpMult(9999), ORCHID_XP_MULT.at(-1)[1]);
+});
+
+test('orchid XP uses the corresponding tier and holds the last multiplier through the cap', () => {
+  for (const [tier, m] of ORCHID_XP_MULT) assert.ok(Math.abs(orchidXpMult(resourceLevel(tier)) - m) < 1e-9, `tier ${tier}`);
+  assert.equal(orchidXpMult(RESOURCE_LEVEL_CAP), ORCHID_XP_MULT.at(-1)[1]);
 });
 
 test('Orchid Breeding is wired in: guide, unlocks and teleport, golden hours, life perk, pet, shortcut, icon, compendium', () => {
@@ -332,14 +338,14 @@ test('a save from before Orchid Breeding loads at level 1 with empty pots; a new
   assert.ok(g2.orchids.pots.botanic.every((p) => !p.kind));
   assert.equal(g2.orchids.shade, 0);
   // Now a garden: a pot growing, one in bloom, a hybrid registered and a shade-house.
-  setLevel(g2, 'orchids', 120);
+  setLevel(g2, 'orchids', resourceLevel(120));
   const [a, b] = g2.orchids.pots.botanic;
   Object.assign(a, { kind: 'straits_dawn', growLeft: 20, growTotal: 74 });
   Object.assign(b, { kind: 'blue_vanda', growLeft: 0 });
   g2.orchids.registry.kopi_blush = 7;
   g2.inventory.add('coins', 1e6);
   g2.home.buy();
-  setLevel(g2, 'construction', 30);
+  setLevel(g2, 'construction', resourceLevel(30));
   if (!g2.hasTool('hammer')) g2.inventory.add('hammer', 1);
   for (const [id, n] of Object.entries(SHADE_TIERS[1].cost.items)) g2.inventory.add(id, n);
   assert.ok(g2.orchids.buildShade());
@@ -354,7 +360,7 @@ test('a save from before Orchid Breeding loads at level 1 with empty pots; a new
   assert.equal(g3.orchids.shade, 1);
   assert.equal(g3.orchids.pots.home.length, 2);
   assert.equal(g3.orchids.pots.home[1].kind, 'pigeon_orchid');
-  assert.equal(g3.skills.level('orchids'), 120);
+  assert.equal(g3.skills.level('orchids'), resourceLevel(120));
   // Rubbish in a save is ignored, not trusted.
   const bad = new Game();
   bad.orchids.load({ registry: { nope: 5, blue_vanda: 3 }, shade: 99, botanic: [{ kind: 'nope', left: 5 }] });

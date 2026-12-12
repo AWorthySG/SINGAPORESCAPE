@@ -16,6 +16,7 @@ import { OBJECTS } from '../src/data/objects.js';
 import { SHOPS } from '../src/data/shops.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel, RESOURCE_LEVEL_CAP } from '../src/data/resourcelevels.js';
 import { TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
 import { SKILL_UNLOCKS } from '../src/data/unlocks.js';
 import { SKILL_HOURS } from '../src/data/skillhours.js';
@@ -78,7 +79,7 @@ test('Kampong Keeping is a gathering life skill with its unlocks, golden hours, 
   assert.ok(LIFE_SHORTCUTS.includes('kampong_keeping'));
   assert.equal(FARMS.length, 12);
   for (let i = 1; i < FARMS.length; i++) assert.ok(FARMS[i].level > FARMS[i - 1].level && FARMS[i].cycle >= FARMS[i - 1].cycle);
-  assert.equal(FARMS.at(-1).level, 300);
+  assert.equal(FARMS.at(-1).level, resourceLevel(300));
   // Chickens, ducks, goats and koi, as asked, and more at higher levels.
   for (const id of ['hens', 'ducks', 'goats', 'koi']) assert.ok(FARM_BY_ID[id]);
   for (const f of FARMS) {
@@ -175,11 +176,11 @@ test('a treat from the farm (their favourite crop) gives one more; the higher fa
   assert.ok(g.inventory.count('egg') - e0 >= 3, 'two to four, and one more for the treat');
   const goats = farm(g, 'goats').pens[0];
   standBy(g, goats);
-  setLevel(g, 'kampong_keeping', 29);
+  setLevel(g, 'kampong_keeping', resourceLevel(30) - 1);
   g.defaultObjectAction(goats); step(g, 3);
   assert.equal(g.keeping.state(goats), 'hungry');
-  assert.ok(said.some((m) => m.includes('Kampong Keeping level of 30')));
-  setLevel(g, 'kampong_keeping', 30);
+  assert.ok(said.some((m) => m.includes(`Kampong Keeping level of ${resourceLevel(30)}`)));
+  setLevel(g, 'kampong_keeping', resourceLevel(30));
   g.defaultObjectAction(goats); step(g, 3);
   assert.equal(g.keeping.state(goats), 'content');
 });
@@ -236,8 +237,8 @@ test('home pens: built with Construction north of the plot; choose the animals f
   }
   const pen = g.keeping.home[0];
   assert.equal(g.keeping.farmOf(pen).id, 'hens', 'hens to start');
-  assert.equal(g.keeping.choose(pen, 'goats'), false, 'goats need level 30');
-  setLevel(g, 'kampong_keeping', 45);
+  assert.equal(g.keeping.choose(pen, 'goats'), false, 'goats need tier 30');
+  setLevel(g, 'kampong_keeping', resourceLevel(45));
   assert.deepEqual(g.keeping.homeChoices().map((f) => f.id), ['hens', 'ducks', 'goats', 'koi']);
   assert.ok(g.keeping.choose(pen, 'koi'));
   // By hand, a hungry home pen asks which animals it keeps (the window).
@@ -295,9 +296,9 @@ test('an old save loads with Kampong Keeping at level 1 and every pen unfed; a n
   assert.ok(loadGame(g2));
   assert.equal(g2.skills.level('kampong_keeping'), 1);
   assert.ok(g2.keeping.pens.every((o) => !o.fed));
-  setLevel(g2, 'kampong_keeping', 77);
+  setLevel(g2, 'kampong_keeping', resourceLevel(77));
   g2.inventory.add('coins', HOME_PRICE + 3000); g2.home.buy();
-  setLevel(g2, 'construction', 12); g2.inventory.add('hammer', 1); g2.inventory.add('plank', 16); g2.inventory.add('bronze_nails', 24);
+  setLevel(g2, 'construction', resourceLevel(12)); g2.inventory.add('hammer', 1); g2.inventory.add('plank', 16); g2.inventory.add('bronze_nails', 24);
   assert.ok(g2.home.upgrade('yard'));
   g2.inventory.add(FEED, 10);
   const [a, b] = farm(g2, 'goats').pens;
@@ -307,7 +308,7 @@ test('an old save loads with Kampong Keeping at level 1 and every pen unfed; a n
   assert.ok(saveGame(g2));
   const g3 = new Game(); g3.start();
   assert.ok(loadGame(g3));
-  assert.equal(g3.skills.level('kampong_keeping'), 77);
+  assert.equal(g3.skills.level('kampong_keeping'), resourceLevel(77));
   assert.equal(g3.keeping.home.length, 2);
   const [a3, b3] = farm(g3, 'goats').pens;
   assert.equal(g3.keeping.state(a3), 'content'); assert.equal(a3.readyLeft, 33);
@@ -367,13 +368,13 @@ function keepRate(id, lvl, ticks, seed) {
   return gain * 6000 / ticks;
 }
 const BEST = [
-  { lvl: 30, mining: 'coal_rock', woodcutting: 'willow', keep: 'goats' },
-  { lvl: 99, mining: 'runite_rock', woodcutting: 'magic_tree', keep: 'cows' },
-  { lvl: 200, mining: 'fallen_star', woodcutting: 'starfall_banyan', keep: 'argus' },
-  { lvl: 500, mining: 'eternal_lode', woodcutting: 'keramat_tree', keep: 'qilin' },
+  { lvl: resourceLevel(30), mining: 'coal_rock', woodcutting: 'willow', keep: 'goats' },
+  { lvl: resourceLevel(99), mining: 'runite_rock', woodcutting: 'magic_tree', keep: 'cows' },
+  { lvl: resourceLevel(200), mining: 'fallen_star', woodcutting: 'starfall_banyan', keep: 'argus' },
+  { lvl: resourceLevel(500), mining: 'eternal_lode', woodcutting: 'keramat_tree', keep: 'qilin' },
 ];
 
-test('a farm pays about what Mining and Woodcutting do an hour, at levels 30, 99, 200 and 500', BALANCE, () => {
+test('a farm pays about what Mining and Woodcutting do an hour, at tiers 30, 99, 200 and 500', BALANCE, () => {
   // Each farm was fitted at its own level to about 1.2x the best rock and tree
   // there (kampongkeeping.js), as Farming's crops are held a little above them
   // for having fewer extras. Measured with these runs the ratio came out 1.19,
@@ -394,6 +395,10 @@ test('each farm pays more an hour than the one before it, at its own level', () 
     assert.ok(r > prev, `${f.id}: ${Math.round(r)} an hour against ${Math.round(prev)} at the farm before it`);
     prev = r;
   }
-  assert.equal(produceExtraChance(30, 30), 0);
-  assert.ok(Math.abs(produceExtraChance(55, 30) - 0.25) < 1e-9);
+  for (const tier of [30, 300]) {
+    const required = resourceLevel(tier);
+    assert.equal(produceExtraChance(required, required), 0);
+    assert.ok(Math.abs(produceExtraChance(resourceLevel(tier + 25), required) - 0.25) < 1e-9);
+    assert.equal(produceExtraChance(RESOURCE_LEVEL_CAP, required), 1);
+  }
 });

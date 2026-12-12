@@ -15,7 +15,8 @@ import { xpForLevel } from '../src/data/xp.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
-import { SMITH } from '../src/data/smithing.js';
+import { SMELT, SMITH } from '../src/data/smithing.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { CONSTRUCT, CON_TIERS, CON_STATIONS, conRecipes } from '../src/data/construction.js';
 import { SKILL_UNLOCKS, UNLOCKS } from '../src/data/unlocks.js';
 import { GATHER_FUN } from '../src/game/gathering.js';
@@ -83,11 +84,13 @@ test('Construction is a making skill with planks, nails, bricks and furniture at
     // Nails: fifteen from a bar at an anvil, for less Smithing XP a bar than the tier's other pieces.
     const nail = SMITH.find((r) => r.result === t.nails);
     assert.ok(nail && nail.bar === t.bar && nail.qty === 15 && nail.barCount === 1, `${t.nails} at the anvil`);
+    assert.equal(nail.level, SMELT.find((r) => r.result === t.bar).level, t.nails);
+    assert.equal(CONSTRUCT.find((r) => r.result === t.plank).level, t.level, t.plank);
     const best = Math.max(...SMITH.filter((r) => r.bar === t.bar && r.result !== t.nails && !r.upgrade).map((r) => r.xp / r.barCount));
     assert.ok(nail.xp <= best, `${t.nails}: ${nail.xp} xp a bar, never more than the tier's best piece (${best})`);
   }
-  // Endgame (100+) builds use the endgame logs and bars.
-  for (const t of CON_TIERS.filter((x) => x.level >= 100)) assert.ok(ITEMS[t.log].firemaking >= 100, `${t.plank}: an endgame log`);
+  // Endgame builds use the endgame logs and bars.
+  for (const t of CON_TIERS.filter((x) => x.level >= resourceLevel(100))) assert.equal(ITEMS[t.log].firemaking, t.level, `${t.plank}: an endgame log`);
   assert.ok(ITEMS.brick);
   // Each recipe is worked at a real station type, and its inputs are real items.
   for (const r of CONSTRUCT) {
@@ -213,9 +216,10 @@ test('home builds are Construction builds: level, hammer and materials gate them
     assert.ok(t.level >= 1 && t.xp > 0 && t.cost, `${k} ${t.name}`);
     for (const id of Object.keys(t.cost.items || {})) assert.ok(ITEMS[id], `${k} ${t.name} takes ${id}`);
   }
-  // Endgame builds (100+) take the endgame planks and nails.
-  for (const k of UPGRADE_KEYS) for (const t of HOME_UPGRADES[k].tiers.filter((x) => x.level >= 100)) {
-    assert.ok(Object.keys(t.cost.items).some((id) => CON_TIERS.some((c) => c.level >= 100 && (c.plank === id || c.nails === id || c.furniture === id))), `${k} ${t.name}`);
+  // Endgame builds take the endgame planks and nails.
+  const late = resourceLevel(100);
+  for (const k of UPGRADE_KEYS) for (const t of HOME_UPGRADES[k].tiers.filter((x) => x.level >= late)) {
+    assert.ok(Object.keys(t.cost.items).some((id) => CON_TIERS.some((c) => c.level >= late && (c.plank === id || c.nails === id || c.furniture === id))), `${k} ${t.name}`);
   }
   // Every line is on a room card, once.
   assert.deepEqual(ROOMS.flatMap((r) => r.lines).sort(), [...UPGRADE_KEYS].sort());
@@ -223,9 +227,11 @@ test('home builds are Construction builds: level, hammer and materials gate them
   const next = h.nextTier('storage');
   g.inventory.add('coins', next.cost.coins);
   for (const [id, n] of Object.entries(next.cost.items)) g.inventory.add(id, n);
-  assert.match(h.whyNot('storage'), /Construction level of 30/);
+  assert.equal(next.level, resourceLevel(30));
+  setLevel(g, 'construction', next.level - 1);
+  assert.ok(h.whyNot('storage').includes(`Construction level of ${next.level}`));
   assert.equal(h.upgrade('storage'), false);
-  setLevel(g, 'construction', 30);
+  setLevel(g, 'construction', next.level);
   if (!g.hasTool('hammer')) g.inventory.add('hammer', 1);
   const xp0 = g.skills.xp.construction, pays = g.skills.xpAtLevel('construction', makeXp(g, 'construction', next.xp));
   assert.equal(h.upgrade('storage'), true);

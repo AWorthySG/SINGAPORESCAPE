@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { STAGES, TUNES } from '../src/data/islandlife.js';
 import { MUSIC_PRACTICE_KEYS, musicBeatMs, musicBeatQuality, musicChartByKey, musicChartNotes, musicProjectChart, musicTuneChart } from '../src/data/islandmusic.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { Game } from '../src/game/game.js';
 import { atIslandSite, encoreNotes, finishIslandTune, islandBook, islandMusicAvailable, islandPractised, islandSiteTile, learnIslandTune, performIslandMusic } from '../src/game/islandlife.js';
 import { saveGame } from '../src/game/save.js';
@@ -36,7 +37,7 @@ function visit(game, stage) {
 }
 
 test('guided notes survive mistakes and long pauses, with a one-time bonus and repeat completion XP', () => {
-  const game = setup(3), chart = musicTuneChart('kopi');
+  const game = setup(resourceLevel(3)), chart = musicTuneChart('kopi');
   assert.equal(learnIslandTune(game, 'kopi'), true);
   const attempt = startMusicAttempt(chart);
   assert.equal(playMusicNote(attempt, 0, 0), true);
@@ -59,7 +60,7 @@ test('guided notes survive mistakes and long pauses, with a one-time bonus and r
 });
 
 test('beat scoring rewards up to 25% without a timing failure, and resynchronizes after a missed beat', () => {
-  const game = setup(3), chart = musicTuneChart('kopi');
+  const game = setup(resourceLevel(3)), chart = musicTuneChart('kopi');
   learnIslandTune(game, 'kopi');
   const notes = musicChartNotes(chart), beat = musicBeatMs(chart);
   held(game, () => performIslandMusic(game, chart.key, notes));
@@ -74,7 +75,7 @@ test('beat scoring rewards up to 25% without a timing failure, and resynchronize
 });
 
 test('premium encores keep the main melody and can be claimed once daily across the stages', () => {
-  const game = setup(8, STAGES[1]), tune = TUNES[0];
+  const game = setup(resourceLevel(8), STAGES[1]), tune = TUNES[0];
   const standard = musicTuneChart(tune.id), encore = musicTuneChart(tune.id, 'encore');
   assert.deepEqual(encoreNotes(tune).slice(0, tune.notes.length), tune.notes);
   assert.notDeepEqual(encoreNotes(tune), tune.notes);
@@ -90,20 +91,21 @@ test('premium encores keep the main melody and can be claimed once daily across 
 });
 
 test('higher arrangements and venue sets respect levels, locations and repertoire, and persist', () => {
-  const game = setup(24, STAGES[1]);
-  learnIslandTune(game, 'kopi');
   const variation = musicTuneChart('kopi', 'variation'), duet = musicTuneChart('kopi', 'duet');
+  assert.deepEqual([variation.level, duet.level], [resourceLevel(25), resourceLevel(50)]);
+  const game = setup(variation.level - 1, STAGES[1]);
+  learnIslandTune(game, 'kopi');
   assert.equal(islandMusicAvailable(game, variation), false);
-  game.skills.xp.music = xpForLevel(25);
+  game.skills.xp.music = xpForLevel(variation.level);
   assert.equal(islandMusicAvailable(game, variation), true);
   assert.equal(islandMusicAvailable(game, duet), false);
   const variationResult = performIslandMusic(game, variation.key, musicChartNotes(variation));
   assert.deepEqual([variationResult.first, variationResult.tip], [true, 0]);
-  game.skills.xp.music = xpForLevel(50);
+  game.skills.xp.music = xpForLevel(duet.level);
   const duetResult = performIslandMusic(game, duet.key, musicChartNotes(duet));
   assert.deepEqual([duetResult.first, duetResult.tip], [true, 0]);
   const set = musicProjectChart('hawker-set'), festival = musicProjectChart('festival-set');
-  game.skills.xp.music = xpForLevel(75);
+  game.skills.xp.music = xpForLevel(resourceLevel(75));
   assert.equal(islandMusicAvailable(game, set), false);
   for (const id of ['kopi', 'harbour', 'rain', 'lanterns']) {
     learnIslandTune(game, id);
@@ -112,7 +114,7 @@ test('higher arrangements and venue sets respect levels, locations and repertoir
   }
   assert.equal(performIslandMusic(game, set.key, musicChartNotes(set)).tip, 0);
   assert.equal(islandMusicAvailable(game, festival), false);
-  game.skills.xp.music = xpForLevel(99);
+  game.skills.xp.music = xpForLevel(resourceLevel(99));
   visit(game, STAGES[2]);
   assert.equal(islandMusicAvailable(game, festival), false);
   visit(game, STAGES[1]);

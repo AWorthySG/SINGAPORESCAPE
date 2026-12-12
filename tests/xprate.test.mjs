@@ -14,6 +14,7 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS, getItem } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { EMPYREAN_LEVEL, TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
 import { UNLOCKS } from '../src/data/unlocks.js';
 import { shortNumber } from '../src/core/utils.js';
@@ -57,6 +58,11 @@ function standBy(g, obj) {
 }
 // The best tool of a kind a level can use.
 const best = (tag, lvl) => toolId(tag, TOOL_TIERS.reduce((b, t, i) => (t.level <= lvl ? i : b), 0));
+// Keep the player and their best tool at the same point on the resource ladder.
+function atTier(id, tier, tag, auto = false) {
+  const lvl = resourceLevel(tier);
+  return { id, lvl, tools: [best(tag, lvl)], auto };
+}
 const source = (objId) => gatherSources().find((s) => s.objIds?.[0] === objId);
 const SKILL = { tree: 'woodcutting', rock: 'mining', fishing: 'fishing', hunt: 'hunter', stall: 'thieving', agility: 'agility' };
 // An endless bag: everything but the tools goes after each tick.
@@ -122,21 +128,21 @@ const near = (r, lo, hi, what) => assert.ok(r > lo && r < hi, what);
 test('the estimate matches a headless run: a spot for each fishing tool, an endgame spot, trees, rocks and traps worked by auto gather', () => {
   const cases = [
     { id: 'sardine_spot', lvl: 20, tools: ['small_net'] },
-    { id: 'rod_spot', lvl: 60, tools: [best('rod', 60)] },
-    { id: 'swordfish_spot', lvl: 99, tools: [best('harpoon', 99)] },
-    { id: 'fishing_cage', lvl: 45, tools: ['lobster_pot'] },
-    // Level 819: every cast a big catch (two fish) with the best tool.
-    { id: 'arowana_pool', lvl: 819, tools: [best('rod', 819)] },
-    { id: 'empyrean_voidfin_spot', lvl: 819, tools: [best('harpoon', 819)] },
-    { id: 'yew_tree', lvl: 70, tools: [best('axe', 70)], auto: true },
+    atTier('rod_spot', 60, 'rod'),
+    atTier('swordfish_spot', 99, 'harpoon'),
+    { id: 'fishing_cage', lvl: resourceLevel(45), tools: ['lobster_pot'] },
+    // Every cast a big catch with the best tool.
+    atTier('arowana_pool', 819, 'rod'),
+    atTier('empyrean_voidfin_spot', 819, 'harpoon'),
+    atTier('yew_tree', 70, 'axe', true),
     // A magic tree takes 90 ticks to regrow: a fast chopper walks the grove
-    // from one ready tree to the next (about a tenth of the hour at level 819).
-    { id: 'magic_tree', lvl: 819, tools: [best('axe', 819)], auto: true },
-    // Nearly every swing a double that uses two ores: a visit is a few ticks,
+    // from one ready tree to the next.
+    atTier('magic_tree', 819, 'axe', true),
+    // Double swings use two ores: a visit is a few ticks,
     // so the rolls lost in the tick the rock runs dry in show.
-    { id: 'eternal_lode', lvl: 819, tools: [best('pickaxe', 819)], auto: true },
+    atTier('eternal_lode', 819, 'pickaxe', true),
     // Four gem rocks in two pairs a dozen tiles apart: a third of the hour is walking.
-    { id: 'gem_rock', lvl: 300, tools: [best('pickaxe', 300)], auto: true },
+    atTier('gem_rock', 300, 'pickaxe', true),
     // A ground of four bird snares, worked in turn, walked between and waited on.
     { id: 'bird_snare', lvl: 10, tools: ['hunting_snare'], auto: true },
   ];
@@ -166,10 +172,10 @@ test('with every extra and the skill unlocks on, as in the real game, the estima
   g.gathering.rand = mulberry32(13); g.fishSchools.rand = mulberry32(14);
   try {
     const cases = [
-      { id: 'arowana_pool', lvl: 819, tools: [best('rod', 819)] },
-      { id: 'keramat_tree', lvl: 819, tools: [best('axe', 819)] },
-      { id: 'runite_rock', lvl: 99, tools: [best('pickaxe', 99)] },
-      { id: 'lizard_snare', lvl: 99, tools: [best('snare', 99)] },
+      atTier('arowana_pool', 819, 'rod'),
+      atTier('keramat_tree', 819, 'axe'),
+      atTier('runite_rock', 99, 'pickaxe'),
+      atTier('lizard_snare', 99, 'snare'),
     ];
     for (const c of cases) {
       const { got, est } = measure(c.id, c.lvl, c.tools, 2400, { auto: true });
@@ -179,9 +185,13 @@ test('with every extra and the skill unlocks on, as in the real game, the estima
       if (c.id === 'lizard_snare') assert.match(est.why, /Counted: whole flocks at once \(about \d+% of it\)/);
       near(got / est.perHour, 0.85, 1.15, `${c.id} at level ${c.lvl}, everything on: ran ${Math.round(got).toLocaleString()} xp/h against ${Math.round(est.perHour).toLocaleString()} estimated (${(got / est.perHour).toFixed(3)}x)`);
       if (c.id === 'arowana_pool') {
-        // Both kinds count. More small schools from ordinary catches change
-        // how much of the total comes from passing schools.
-        assert.ok(est.parts.schools > 0.02, `passing schools are counted (${est.parts.schools.toFixed(3)} of the hour)`);
+        // Whole schools are much more frequent at the higher unlock level.
+        // Check the exact contribution of passing schools independently.
+        FISH_SCHOOL.on = false;
+        const withoutPassing = perHour(g, source(c.id));
+        FISH_SCHOOL.on = true;
+        assert.ok(est.perHour > withoutPassing);
+        assert.ok(Math.abs(est.parts.schools - (est.perHour - withoutPassing) / est.perHour) < 1e-9);
         assert.match(est.why, /Counted: whole schools at once \(about \d+% of it\), passing schools/);
       }
     }
@@ -197,7 +207,7 @@ test("a trap's reset: a lone trap is worked, then waited on, as auto gather does
   const id = 'qilin_trail', def = OBJECTS[id], was = def.depleteChance;
   def.depleteChance = 1;
   try {
-    const { o } = setUp(g, id, 200, [best('snare', 200)]);
+    const { o } = setUp(g, id, def.level, [best('snare', def.level)]);
     const est = xpRate(g, source(id));
     assert.match(est.why, /waiting for it to reset/);
     const base = g.skills.xp.hunter, at = [];
@@ -217,7 +227,7 @@ test("a trap's reset: a lone trap is worked, then waited on, as auto gather does
 
 test('a stall and a lone obstacle match a run; a course obstacle, seeded crop and what is above you get no figure', () => {
   // The gem stall, sure-handed: it restocks after each theft, and now and then you're caught.
-  const stall = measure('stall_gem', 65, [], 1000);
+  const stall = measure('stall_gem', resourceLevel(65), [], 1000);
   assert.ok(Math.abs(stall.got / stall.est.perHour - 1) < 0.1, `gem stall: ${Math.round(stall.got)} run, ${Math.round(stall.est.perHour)} estimated`);
   // The town's lone obstacle is crossed every tick, at the XP Agility's level gives it.
   const lone = measure('agility_course', 50, [], 100);
@@ -254,14 +264,14 @@ test('Community Gardening uses shared bed unlocks for hourly rates and seeded on
   }
 });
 
-/** The player at level 819 by default, with their best tool of each kind. */
-function topFisher(lvl = 819) {
+/** The player at tier 819 by default, with their best tool of each kind. */
+function topFisher(lvl = resourceLevel(819)) {
   const g = game();
   setUp(g, 'arowana_pool', lvl, ['rod', 'harpoon', 'net', 'lobster_pot'].map((tag) => best(tag, lvl)));
   return g;
 }
 
-test('the endgame Fishing ladder climbs an hour at level 819 with the best tools', () => {
+test('the endgame Fishing ladder climbs an hour at tier 819 with the best tools', () => {
   const g = topFisher();
   const ladder = ['dorado_spot', 'bluefin_spot', 'sailfish_spot', 'moonfish_spot', 'rift_eel_spot', 'arowana_pool', 'empyrean_voidfin_spot'];
   const rates = ladder.map((id) => perHour(g, source(id)));
@@ -275,7 +285,7 @@ test('the endgame Fishing ladder climbs an hour at level 819 with the best tools
     assert.equal(pick.xph, Math.round(perHour(g, source(pick.objIds[0]))));
     assert.equal(pick.rough, false);
   }
-  const belowEmpyrean = topFisher(EMPYREAN_LEVEL - 1);
+  const belowEmpyrean = topFisher(resourceLevel(EMPYREAN_LEVEL) - 1);
   assert.equal(perHour(belowEmpyrean, source('empyrean_voidfin_spot')), null);
   assert.equal(trainingFor(belowEmpyrean, 'fishing', 1)[0].objIds[0], 'arowana_pool');
 });
@@ -293,7 +303,7 @@ test('the Fishing guide shows XP an hour beside XP each, and says what it counts
   const html = skillListHTML(g, 'fishing', { filter: 'all', search: '', shown: 999 }).html;
   assert.match(html, /xp\/hr/);
   const rows = (html.match(/class="sg-row sgx-row/g) || []).length;
-  assert.equal((html.match(/class="sgx-xp sgx-xph"/g) || []).length, rows, 'every row a level-819 fisher can fish has one');
+  assert.equal((html.match(/class="sgx-xp sgx-xph"/g) || []).length, rows, 'every row an endgame fisher can fish has one');
   assert.match(html, /title="With your empyrean fishing rod \(\+112% speed\), at your level: about [\d,]+ casts an hour, every one a big catch[^"]*come on top/);
   assert.match(html, /title="With your empyrean harpoon \(\+112% speed\), at your level: about [\d,]+ casts an hour, every one a big catch[^"]*come on top/);
   // What it counts is said once above the rows, not only on hover (phones have none).
@@ -317,7 +327,7 @@ test('the Fishing guide shows XP an hour beside XP each, and says what it counts
 
 test('the estimate is cheap: the paces are worked out once, then every row reads them', () => {
   const g = topFisher();
-  for (const [skill, lvl] of [['woodcutting', 300], ['mining', 300], ['hunter', 300], ['thieving', 300], ['agility', 300]]) g.skills.xp[skill] = xpForLevel(lvl);
+  for (const skill of ['woodcutting', 'mining', 'hunter', 'thieving', 'agility']) g.skills.xp[skill] = xpForLevel(resourceLevel(300));
   const all = gatherSources();
   all.forEach((s) => xpRate(g, s));   // warm: the node and trap paces and the grounds are worked out once a level
   const paces = xpRatePaces();

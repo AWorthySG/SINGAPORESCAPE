@@ -17,14 +17,15 @@ import { SHOPS } from '../src/data/shops.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { EMPYREAN_LEVEL, TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
+import { resourceLevel, resourceTier, spaceResources } from '../src/data/resourcelevels.js';
 import { SKILL_UNLOCKS } from '../src/data/unlocks.js';
 import { SKILL_HOURS } from '../src/data/skillhours.js';
 import { buildWorld } from '../src/data/world.js';
 import { TEACHING_DIG_ART, TEACHING_DIG_TILES } from '../src/data/digsites.js';
 import { DIG_SITES, DIG_SITE_SIZE, EMPYREAN_ARCHIVE, TROWELS, MUSEUM_SETS, SHOP_TROWEL_TIER, RELIC_CHANCE, RELIC_SET_BONUS, museumPage, restoreRecipes } from '../src/data/archaeology.js';
 import { resolveExcavate, setDigRand, findRelic, digJackpot, relicChance, museumSets, donateAll, setsDone } from '../src/game/archaeology.js';
-import { jackpotBase, NODE_JACKPOT, outlevelJackpotBonus } from '../src/game/jackpot.js';
-import { LEVEL_HAUL } from '../src/game/levelhaul.js';
+import { NODE_JACKPOT, jackpotBase } from '../src/game/jackpot.js';
+import { LEVEL_HAUL, levelHaulPct } from '../src/game/levelhaul.js';
 import { GATHER_FUN } from '../src/game/gathering.js';
 import { LIFE_PERKS } from '../src/game/lifeperks.js';
 import { toolLadder, bestTool } from '../src/game/tools.js';
@@ -66,8 +67,8 @@ test('Archaeology sites span the starter and Empyrean levels, each with a museum
   assert.ok(GATHER_SKILLS.includes('archaeology') && SKILL_GUIDES.archaeology.use);
   const levels = DIG_SITES.map((s) => s.level);
   assert.deepEqual([...levels].sort((a, b) => a - b), levels);
-  assert.equal(levels[0], 1); assert.equal(levels.at(-1), EMPYREAN_LEVEL);
-  assert.ok(levels.includes(300), 'the palace remains on the Eternal rung');
+  assert.equal(levels[0], 1); assert.equal(levels.at(-1), resourceLevel(EMPYREAN_LEVEL));
+  assert.ok(levels.includes(16000), 'the palace remains on the Eternal rung');
   for (let i = 1; i < DIG_SITES.length; i++) assert.ok(DIG_SITES[i].xp > DIG_SITES[i - 1].xp, DIG_SITES[i].id);
   // The sites the owner named are there.
   for (const id of ['kampong_ruins', 'coastal_midden', 'river_godowns', 'ubin_dig', 'fort_canning_dig']) assert.ok(OBJECTS[id], id);
@@ -96,7 +97,7 @@ test('seeded sites are placed in their regions and reachable, and the museum sta
       const region = o.art === TEACHING_DIG_ART ? 'Chinatown' : s.region;
       assert.equal(zoneAt(o.x, o.y)?.name, region, `${s.id} in ${region}`);
     }
-    if (s.level >= 100) assert.ok(zoneAt(os[0].x, os[0].y).far || zoneAt(os[0].x, os[0].y).lo >= 120, `${s.id} is in a far region`);
+    if (s.level >= resourceLevel(100)) assert.ok(zoneAt(os[0].x, os[0].y).far || zoneAt(os[0].x, os[0].y).lo >= 120, `${s.id} is in a far region`);
     const site = g.world.objects.find((o) => o.objId === s.id);
     g.player.x = g.player.tx = 58; g.player.y = g.player.ty = 55;
     assert.ok(g.goToObject(site), `${s.id} can be walked to`);
@@ -142,8 +143,8 @@ test('a dig gives the site\'s find and XP, relics now and then, and you can dig 
   g.msg = (t) => said.push(t);
   const site = g.world.objects.find((o) => o.objId === 'river_godowns');
   assert.equal(resolveExcavate(g, { type: 'excavate', obj: site }), false);
-  assert.ok(said.some((t) => /Archaeology level of 30/.test(t)));
-  setLevel(g, 'archaeology', 35);
+  assert.ok(said.some((t) => /Archaeology level of 225\b/.test(t)));
+  setLevel(g, 'archaeology', resourceLevel(35));
   assert.equal(bestTool(g, 'trowel'), null, 'no trowel');
   const xp0 = g.skills.xp.archaeology;
   setDigRand(() => 0.99);   // no relic, no double
@@ -153,7 +154,7 @@ test('a dig gives the site\'s find and XP, relics now and then, and you can dig 
   // A relic: one of the site's three, encrusted.
   const s = DIG_SITES.find((x) => x.id === 'river_godowns');
   const seen = new Set();
-  for (let i = 0; i < 200; i++) seen.add(findRelic(g, s, 35));
+  for (let i = 0; i < 200; i++) seen.add(findRelic(g, s, g.skills.level('archaeology')));
   assert.deepEqual([...seen].sort(), s.relics.map((r) => r.encrusted).sort(), 'all three turn up');
   // The whole trench (jackpot.js's switch, off in the tests).
   NODE_JACKPOT.on = true;
@@ -164,9 +165,9 @@ test('a dig gives the site\'s find and XP, relics now and then, and you can dig 
 test('trowels follow the shared tool levels and automatically use the best available trowel', () => {
   assert.deepEqual(TROWELS.map((t) => t.level), TOOL_TIERS.map((t) => t.level));
   const g = newGame();
-  setLevel(g, 'archaeology', 40);
+  setLevel(g, 'archaeology', resourceLevel(40));
   g.inventory.add('trowel', 1); g.inventory.add('steel_trowel', 1); g.inventory.add('adamant_trowel', 1);
-  assert.equal(bestTool(g, 'trowel'), 'steel_trowel', 'adamant needs 70');
+  assert.equal(bestTool(g, 'trowel'), 'steel_trowel', 'adamant needs 1400');
   const rows = toolLadder(g, 'archaeology');
   assert.equal(rows.length, TOOL_TIERS.length);
   assert.deepEqual(rows.filter((r) => r.inUse).map((r) => r.id), ['steel_trowel']);
@@ -176,12 +177,12 @@ test('trowels follow the shared tool levels and automatically use the best avail
     if (t.tier <= SHOP_TROWEL_TIER) assert.ok(general.has(t.id), `${t.id} sold`);
     else { const r = CRAFT.find((c) => c.result === t.id); assert.ok(r && r.upgrade && r.inputs.every((i) => ITEMS[i.id]), `${t.id} crafted`); }
   }
-  setLevel(g, 'archaeology', 300);
+  setLevel(g, 'archaeology', resourceLevel(300));
   g.inventory.add('eternal_trowel', 1);
   assert.ok(relicChance(g) > RELIC_CHANCE, 'the best trowel finds more relics');
   g.inventory.add('empyrean_trowel', 1);
   assert.equal(bestTool(g, 'trowel'), 'eternal_trowel');
-  setLevel(g, 'archaeology', EMPYREAN_LEVEL);
+  setLevel(g, 'archaeology', resourceLevel(EMPYREAN_LEVEL));
   assert.equal(bestTool(g, 'trowel'), 'empyrean_trowel');
 });
 
@@ -191,9 +192,11 @@ test('the Empyrean archive unlocks prism glass and a restored set for the museum
   const site = DIG_SITES.find((s) => s.id === EMPYREAN_ARCHIVE);
   const bench = standBy(g, 'restoration_bench');
   const action = { type: 'excavate', obj: spot };
-  setLevel(g, 'archaeology', EMPYREAN_LEVEL - 1);
+  assert.deepEqual(site.relics.map((r) => r.level), [400, 403, 406].map(resourceLevel));
+  assert.equal(MUSEUM_SETS.find((m) => m.id === site.set).coins, 960500);
+  setLevel(g, 'archaeology', resourceLevel(EMPYREAN_LEVEL) - 1);
   assert.equal(resolveExcavate(g, action), false);
-  setLevel(g, 'archaeology', EMPYREAN_LEVEL);
+  setLevel(g, 'archaeology', resourceLevel(EMPYREAN_LEVEL));
   setDigRand(() => 0.99);
   try { assert.equal(resolveExcavate(g, action), true); } finally { setDigRand(Math.random); }
   assert.equal(g.inventory.count('prism_glass'), 1);
@@ -210,7 +213,7 @@ test('the Empyrean archive unlocks prism glass and a restored set for the museum
 
 test('restoring at the bench: a relic, two of its site\'s finds and a brush make the artefact, one at a time or "Restore all"', () => {
   const g = newGame();
-  setLevel(g, 'archaeology', 20);
+  setLevel(g, 'archaeology', resourceLevel(20));
   const bench = g.world.objects.find((o) => o.objId === 'restoration_bench');
   const recipes = tradeRecipes('archaeology');
   assert.equal(recipes.filter((recipe) => ITEMS[recipe.result].artefact).length, DIG_SITES.length * 3);
@@ -286,7 +289,7 @@ test('auto gather digs: a ticked site, and the Life skills shortcut to the best 
   assert.ok(g.inventory.count('pottery_shard') > 0);
   const { startLifeSkill } = await import('../src/game/quickbar.js');
   const h = newGame();
-  setLevel(h, 'archaeology', 20);
+  setLevel(h, 'archaeology', resourceLevel(20));
   h.player.x = h.player.tx = 58; h.player.y = h.player.ty = 55;
   assert.ok(startLifeSkill(h, 'archaeology'));
   assert.equal(h.player.action?.obj?.objId, 'coastal_midden', 'the best site your level allows');
@@ -329,13 +332,13 @@ function rate(skill, id, lvl, ticks, seed, toolLevel = lvl) {
   }
   return gain * 6000 / ticks;
 }
-const BEST = [
-  { lvl: 30, mining: 'coal_rock', woodcutting: 'willow', archaeology: 'river_godowns' },
-  { lvl: 99, mining: 'runite_rock', woodcutting: 'magic_tree', archaeology: 'kelong_dig' },
-  { lvl: 200, mining: 'fallen_star', woodcutting: 'starfall_banyan', archaeology: 'stargazer_terrace' },
-  { lvl: 500, toolLevel: 300, mining: 'eternal_lode', woodcutting: 'keramat_tree', archaeology: 'temasek_palace_dig' },
-  { lvl: 500, mining: 'empyrean_lode', woodcutting: 'empyrean_fig', archaeology: EMPYREAN_ARCHIVE },
-];
+const BEST = spaceResources([
+  { lvl: 30, mining: 'coal_rock', woodcutting: 'willow', archaeology: 'river_godowns', restoreXp: 21788 },
+  { lvl: 99, mining: 'runite_rock', woodcutting: 'magic_tree', archaeology: 'kelong_dig', restoreXp: 65610 },
+  { lvl: 200, mining: 'fallen_star', woodcutting: 'starfall_banyan', archaeology: 'stargazer_terrace', restoreXp: 157815 },
+  { lvl: 500, toolLevel: resourceLevel(300), mining: 'eternal_lode', woodcutting: 'keramat_tree', archaeology: 'temasek_palace_dig', restoreXp: 295016 },
+  { lvl: 500, mining: 'empyrean_lode', woodcutting: 'empyrean_fig', archaeology: EMPYREAN_ARCHIVE, restoreXp: 324394 },
+], 'lvl');
 
 test('digging pays about what Mining and Woodcutting do an hour through Empyrean', BALANCE, () => {
   for (const b of BEST) {
@@ -347,17 +350,16 @@ test('digging pays about what Mining and Woodcutting do an hour through Empyrean
   }
 });
 
-test('each site out-earns the one before it; restoring what an hour of digging finds pays that hour again (0.95-1.05)', () => {
+test('each site out-earns the previous site and preserves its restoration rewards at the new levels', () => {
   let prev = 0;
   for (const s of DIG_SITES) {
     const r = rate('archaeology', s.id, s.level, 120, SEED);
     assert.ok(r > prev, `${s.id}: ${Math.round(r)} against ${Math.round(prev)}`);
     prev = r;
   }
-  // Making parity, as tools/balance/productionxp.mjs measures the making skills:
-  // the XP an hour of digging pays in play (xprate.js, the rich layers, level
-  // haul and streaks on), against restoring the relics that hour turns up. Each
-  // site's own relics at its level, with the best trowel.
+  // Compare an hour of digging against restoring the relics it produces.
+  // Rich layers and bonus hauls grow with the player's level and give XP,
+  // but no extra relics. Restoration therefore pays a smaller share later on.
   NODE_JACKPOT.on = LEVEL_HAUL.on = GATHER_FUN.on = true;   // (tests/seed.mjs turns them off again)
   const restore = new Map(restoreRecipes().map((r) => [r.result, r]));
   for (const b of BEST) {
@@ -368,13 +370,16 @@ test('each site out-earns the one before it; restoring what an hour of digging f
     const r = xpRate(g, src);
     const digsAnHour = r.perHour * (r.parts.rolls || 1) / g.skills.xpAtLevel('archaeology', src.xp);
     const w = site.relics.reduce((a, x) => a + x.weight, 0);
+    for (const relic of site.relics) assert.equal(restore.get(relic.id).xp, b.restoreXp, relic.id);
     const perRelic = site.relics.reduce((a, x) => a + restore.get(x.id).xp * x.weight / w, 0);
     const restoring = digsAnHour * relicChance(g) * g.skills.xpAtLevel('archaeology', perRelic);
-    // Extra rich layers from outlevelling a site pay digging XP but yield no
-    // relics. Compare restoring against the rate the original balance targets.
-    const extraLayerShare = r.parts.whole * outlevelJackpotBonus(b.lvl, site.level) / jackpotBase(b.lvl, site.level);
-    const x = restoring / (r.perHour * (1 - extraLayerShare));
-    // Smithing, Crafting and Fletching pay 0.99-1.01 of their gathering hour (tools/balance/productionxp.mjs): restoring is held to 0.95-1.05.
-    assert.ok(x >= 0.95 && x <= 1.05, `${site.name} at level ${b.lvl}: restoring an hour's relics pays ${x.toFixed(3)}x the hour's digging`);
+    // Compare like for like with the tier the restoration XP was balanced
+    // against. Only replace the two level bonuses that do not award relics.
+    const tier = resourceTier(b.lvl);
+    const layers = r.parts.whole * jackpotBase(tier) / jackpotBase(b.lvl, site.level);
+    const hauls = r.parts.haul * levelHaulPct(tier) / levelHaulPct(b.lvl);
+    const baseline = r.perHour * (1 - r.parts.whole - r.parts.haul + layers + hauls);
+    const share = restoring / baseline;
+    assert.ok(Math.abs(share - 1) <= 0.05, `${site.name} at level ${b.lvl}: restoring an hour's relics pays ${share.toFixed(3)}x the baseline digging XP`);
   }
 });

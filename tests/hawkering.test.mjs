@@ -12,6 +12,7 @@ import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel, RESOURCE_LEVEL_CAP } from '../src/data/resourcelevels.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
@@ -95,13 +96,13 @@ test('renting costs coins once; the stall is opened by walking up to it', () => 
 
 test('customers queue for what you have, lose patience and walk off; served by hand they pay a price and a tip', () => {
   const g = newGame();
-  const h = atStall(g, 30);
+  const h = atStall(g, resourceLevel(30));
   for (const o of ORDERS) { g.inventory.remove(o.id, g.inventory.count(o.id)); g.bank.withdraw(o.id, g.bank.count(o.id)); }   // only what we give
   g.inventory.add('char_kway_teow', 2);
   h.open();
   run(g, 4);
   assert.ok(h.queue.length >= 1, 'a customer queues');
-  assert.ok(h.queue.length <= serviceAt(30).counters, 'no more than the counters');
+  assert.ok(h.queue.length <= serviceAt(resourceLevel(30)).counters, 'no more than the counters');
   assert.ok(h.queue.every((c) => c.order === 'char_kway_teow'), 'they order what you have');
   assert.ok(h.queue.length <= 2, 'no more orders than dishes');
   // By hand: Serve.
@@ -124,7 +125,7 @@ test('customers queue for what you have, lose patience and walk off; served by h
 
 test('auto-serve keeps serving from the pack, then the bank, best dish first, at the stall\'s pace', () => {
   const g = newGame();
-  const h = atStall(g, 60);
+  const h = atStall(g, resourceLevel(60));
   g.inventory.add('boar_rendang', 3);
   g.bank.deposit('boar_rendang', 40);
   g.inventory.add('kaya_toast', 20);
@@ -133,7 +134,7 @@ test('auto-serve keeps serving from the pack, then the bank, best dish first, at
   const s0 = h.served;
   run(g, 60);
   const served = h.served - s0;
-  const ticks = serviceAt(60).ticks;
+  const ticks = serviceAt(resourceLevel(60)).ticks;
   assert.ok(served >= 60 / ticks * 0.8 && served <= 60 / ticks * 1.4, `about one serve every ${ticks} ticks (${served} in 60)`);
   assert.equal(g.inventory.count('boar_rendang'), 0, 'the pack first');
   assert.ok(g.bank.count('boar_rendang') < 40, 'then the bank');
@@ -142,17 +143,19 @@ test('auto-serve keeps serving from the pack, then the bank, best dish first, at
   assert.equal(g.autoGatherStatus(), 'Auto-serve');
 });
 
-test('levels bring more counters, faster service and VIP regulars; endgame orders from level 100', () => {
+test('levels bring more counters, faster service and VIP regulars; endgame orders from tier 100', () => {
   for (let i = 1; i < SERVICE.length; i++) {
     assert.ok(SERVICE[i].level > SERVICE[i - 1].level && SERVICE[i].counters >= SERVICE[i - 1].counters && SERVICE[i].ticks <= SERVICE[i - 1].ticks);
   }
-  assert.ok(serviceAt(99).counters > serviceAt(1).counters && serviceAt(99).ticks < serviceAt(1).ticks);
+  assert.deepEqual(SERVICE.map((s) => s.level), [1, 15, 30, 45, 60, 90].map(resourceLevel));
+  assert.ok(serviceAt(resourceLevel(99)).counters > serviceAt(1).counters && serviceAt(resourceLevel(99)).ticks < serviceAt(1).ticks);
   // Endgame orders are the cooked dishes from the late fishing tiers.
-  for (const o of ORDERS.filter((x) => x.level >= 100)) assert.ok(ITEMS[o.id]?.healPct, `${o.id} is an endgame dish`);
+  for (const o of ORDERS.filter((x) => x.level >= resourceLevel(100))) assert.ok(ITEMS[o.id]?.healPct, `${o.id} is an endgame dish`);
   for (const o of ORDERS) assert.ok(ITEMS[o.id], o.id);
-  assert.equal(ORDERS.find((o) => o.id === 'empyrean_voidfin_fillets').level, 400);
+  assert.equal(ORDERS.find((o) => o.id === 'empyrean_voidfin_fillets').level, resourceLevel(400));
   // A VIP: a regular with a special order, more patient, a much bigger tip.
   const g = newGame();
+  assert.equal(VIP_LEVEL, resourceLevel(40));
   const h = atStall(g, VIP_LEVEL);
   g.inventory.add('nasi_lemak', 10);
   h.open();
@@ -168,11 +171,11 @@ test('signature dishes are cooked at the stall\'s wok from the Hawker Auntie\'s 
   for (const r of SIGNATURE) {
     assert.ok(ITEMS[r.result], r.result);
     for (const [id] of r.inputs) assert.ok(ITEMS[id], `${r.result} takes ${id}`);
-    assert.ok(ORDERS.some((o) => o.id === r.result), `${r.result} can be ordered`);
+    assert.equal(ORDERS.find((o) => o.id === r.result)?.level, r.level, `${r.result} can be ordered at its wok level`);
   }
   for (const id of ['bread', 'tea_leaves', 'condensed_milk', 'flour', 'rice', 'kway_teow', 'egg']) assert.ok(SHOPS.hawker.stock.some((s) => s.id === id), `the Hawker Auntie sells ${id}`);
   const g = newGame();
-  const h = atStall(g, 30);
+  const h = atStall(g, resourceLevel(30));
   g.inventory.add('kway_teow', 3); g.inventory.add('egg', 3); g.inventory.add('chilli', 3); g.inventory.add('anchovy', 3);
   g.startAll('hawkering', h.obj);
   g.update(600);
@@ -180,9 +183,9 @@ test('signature dishes are cooked at the stall\'s wok from the Hawker Auntie\'s 
   assert.equal(recipesFor('hawkering').length, SIGNATURE.length, 'the guide lists them');
 });
 
-test('XP an hour on auto-serve matches the making skills at levels 30, 99, 200 and 500', BALANCE, () => {
+test('XP an hour on auto-serve matches the making skills at tiers 30, 99, 200 and 500', BALANCE, () => {
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;   // as the tools measure it (seed.mjs puts them back)
-  for (const L of [30, 99, 200, 500]) {
+  for (const L of [30, 99, 200, 500].map(resourceLevel)) {
     const g = playerAt(L, 20261112);
     setLevel(g, 'hawkering', L);
     const { best } = gatherHour(g);
@@ -190,14 +193,16 @@ test('XP an hour on auto-serve matches the making skills at levels 30, 99, 200 a
     const hour = stallHour(g, 600);
     assert.ok(hour.xp / avg > 0.85 && hour.xp / avg < 1.15, `level ${L}: Hawkering ${(hour.xp / avg).toFixed(2)}x the gathering (and making) average`);
   }
-  const t = HAWKER_XP_MULT;
-  for (const [l, m] of t) assert.ok(Math.abs(hawkerXpMult(l) - m) < 1e-9, `at ${l}`);
-  assert.equal(hawkerXpMult(9999), t[t.length - 1][1]);
+});
+
+test('serving XP follows the stall tier and holds the last multiplier through the cap', () => {
+  for (const [tier, m] of HAWKER_XP_MULT) assert.ok(Math.abs(hawkerXpMult(resourceLevel(tier)) - m) < 1e-9, `tier ${tier}`);
+  assert.equal(hawkerXpMult(RESOURCE_LEVEL_CAP), HAWKER_XP_MULT.at(-1)[1]);
 });
 
 test('coins an hour stay between Thieving and selling the catch, never a coin machine', () => {
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;
-  for (const L of [30, 99, 300]) {
+  for (const L of [30, 99, 300].map(resourceLevel)) {
     const g = playerAt(L, 20261112);
     setLevel(g, 'hawkering', L); setLevel(g, 'thieving', L);
     const { perItem } = gatherHour(g);
@@ -239,7 +244,7 @@ test('a save from before Hawkering loads at level 1 with no stall; a new save ro
   assert.ok(loadGame(g2));
   assert.equal(g2.skills.level('hawkering'), 1);
   assert.equal(g2.hawker.rented, false);
-  const h = atStall(g2, 50);
+  const h = atStall(g2, resourceLevel(50));
   g2.inventory.add('seafood_stew', 5);
   g2.toggleAutoGather(true);
   h.open();

@@ -1,4 +1,4 @@
-// Endgame Mining and Smithing (levels 100-300): the six new rock clusters, the
+// Endgame Mining and Smithing (tiers 100-300): the six new rock clusters, the
 // ores and bars they give, and the anvil recipes for the obsidian to eternal
 // gear that used to come only from monster drops.
 import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
@@ -10,6 +10,7 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
@@ -43,13 +44,13 @@ function standBy(g, obj) {
 
 // Tier, rock, its ore, its bar, and the region the rock is found in.
 const TIERS = [
-  { lvl: 100, rock: 'obsidian_vein', ore: 'obsidian_shard', bar: 'obsidian_bar', metal: 'obsidian', zone: 'Tekong Badlands' },
-  { lvl: 130, rock: 'orichalcum_rock', ore: 'orichalcum_ore', bar: 'orichalcum_bar', metal: 'orichalcum', zone: 'Tuas Docklands' },
-  { lvl: 160, rock: 'jade_seam', ore: 'raw_jade', bar: 'jade_bar', metal: 'jade', zone: 'Temasek Ruins' },
-  { lvl: 200, rock: 'fallen_star', ore: 'starmetal_ore', bar: 'starmetal_bar', metal: 'starmetal', zone: 'The Celestial Peaks' },
-  { lvl: 250, rock: 'skyglass_crystal', ore: 'celestial_crystal', bar: 'celestial_bar', metal: 'celestial', zone: 'The Celestial Peaks' },
-  { lvl: 300, rock: 'eternal_lode', ore: 'eternal_ore', bar: 'eternal_bar', metal: 'eternal', zone: 'The Shadow Rift' },
-];
+  { tier: 100, rock: 'obsidian_vein', ore: 'obsidian_shard', bar: 'obsidian_bar', metal: 'obsidian', zone: 'Tekong Badlands' },
+  { tier: 130, rock: 'orichalcum_rock', ore: 'orichalcum_ore', bar: 'orichalcum_bar', metal: 'orichalcum', zone: 'Tuas Docklands' },
+  { tier: 160, rock: 'jade_seam', ore: 'raw_jade', bar: 'jade_bar', metal: 'jade', zone: 'Temasek Ruins' },
+  { tier: 200, rock: 'fallen_star', ore: 'starmetal_ore', bar: 'starmetal_bar', metal: 'starmetal', zone: 'The Celestial Peaks' },
+  { tier: 250, rock: 'skyglass_crystal', ore: 'celestial_crystal', bar: 'celestial_bar', metal: 'celestial', zone: 'The Celestial Peaks' },
+  { tier: 300, rock: 'eternal_lode', ore: 'eternal_ore', bar: 'eternal_bar', metal: 'eternal', zone: 'The Shadow Rift' },
+].map((row) => ({ ...row, lvl: resourceLevel(row.tier) }));
 
 test('endgame rocks: a cluster of each in its region, every rock reachable', () => {
   const g = newGame();
@@ -105,7 +106,7 @@ test('endgame bars smelt at a furnace from ore and granite at their Smithing lev
   standBy(g, furnace);
   const granite = OBJECTS.granite_rock;
   assert.equal(granite.skill, 'mining');
-  assert.equal(granite.level, 45);
+  assert.equal(granite.level, resourceLevel(45));
   assert.equal(granite.gives, 'granite');
   assert.ok(g.world.objects.some((o) => o.objId === 'granite_rock'));
   let prevXp = SMELT.find((r) => r.result === 'rune_bar').xp;
@@ -137,7 +138,7 @@ test('endgame smithing: every metal melee weapon and plate piece of each tier, a
       const r = SMITH.find((s) => s.result === `${t.metal}_${p}`);
       assert.ok(r, `${t.metal}_${p} can be smithed`);
       assert.equal(r.bar, t.bar);
-      assert.ok(r.level >= t.lvl && r.level < t.lvl + 20, `${r.result} at Smithing ${r.level}`);
+      assert.ok(r.level >= t.lvl && r.level < resourceLevel(t.tier + 20), `${r.result} at Smithing ${r.level}`);
     }
     // Gathering tools (tooltiers.js) are forged from the same bars, but aren't gear.
     const recs = SMITH.filter((s) => s.bar === t.bar && !ITEMS[s.result]?.tool);
@@ -149,7 +150,7 @@ test('endgame smithing: every metal melee weapon and plate piece of each tier, a
     prevBest = best;
   }
   // The guide lists the new recipes, and the Mining guide the new rocks.
-  assert.ok(guideEntries('smithing').some((e) => e.label === ITEMS.eternal_platebody.name && e.level === 314));
+  assert.ok(guideEntries('smithing').some((e) => e.label === ITEMS.eternal_platebody.name && e.level === resourceLevel(314)));
   for (const t of TIERS) assert.ok(guideEntries('mining').some((e) => e.objIds?.includes(t.rock) && e.level === t.lvl), `${t.rock} in the Mining guide`);
 });
 
@@ -210,7 +211,7 @@ test('endgame Mining XP an hour: each tier well ahead of the one before, from gr
     }
     return gain * 6000 / TICKS;
   };
-  let prev = rate('granite_rock', 100);
+  let prev = rate('granite_rock', TIERS[0].lvl);
   for (const t of TIERS) {
     const r = rate(t.rock, t.lvl);
     assert.ok(r >= prev * 1.3, `${t.rock}: ${Math.round(r)} xp/h vs ${Math.round(prev)} before`);
@@ -223,7 +224,8 @@ test('silver and gold ore smelt into bars at a furnace, and jewellery is made fr
   const g = newGame();
   const furnace = g.world.objects.find((o) => o.def.type === 'furnace');
   standBy(g, furnace);
-  for (const [bar, ore, lvl] of [['silver_bar', 'silver_ore', 20], ['gold_bar', 'gold_ore', 40]]) {
+  for (const [bar, ore, tier] of [['silver_bar', 'silver_ore', 20], ['gold_bar', 'gold_ore', 40]]) {
+    const lvl = resourceLevel(tier);
     const r = SMELT.find((s) => s.result === bar);
     assert.ok(r && r.level === lvl && r.inputs.length === 1 && r.inputs[0].id === ore, `${bar} smelts from ${ore} at Smithing ${lvl}, no coal`);
     g.inventory.add(ore, 3);

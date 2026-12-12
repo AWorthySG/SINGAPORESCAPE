@@ -16,7 +16,7 @@ import { lifePerkValue } from '../src/game/lifeperks.js';
 import { unlockGrowth } from '../src/game/skillunlocks.js';
 import { levelHaulPct, LEVEL_HAUL_SURE } from '../src/game/levelhaul.js';
 import { haulBonus, passingSchoolSize, SCHOOL_HAUL, SCHOOL_HAUL_MAX } from '../src/game/fishschool.js';
-import { greenFingersChance } from '../src/data/trades.js';
+import { cropFor, greenFingersChance } from '../src/data/trades.js';
 import { jackpotBase, jackpotChance, NODE_JACKPOT } from '../src/game/jackpot.js';
 import { doubleChance, bigCatchChance, gemChance, extraChance, EXTRA_AT_TOP } from '../src/game/skilling.js';
 import { UNLOCKS } from '../src/data/unlocks.js';
@@ -49,8 +49,8 @@ const BONUS = {
   levelHaulPct,
   schoolBonus: (l) => haulBonus(l, null),
   schoolBonusTop: (l) => haulBonus(l, { speed: 99 }),
-  'greenFingers.1': (l) => greenFingersChance(l, 1),
-  'greenFingers.300': (l) => greenFingersChance(l, 300),
+  chilli: (l) => greenFingersChance(l, cropFor('chilli').level),
+  lotus: (l) => greenFingersChance(l, cropFor('eternal_lotus').level),
   jackpotBase,
   jackpotBestTool: (l) => jackpotChance(1, l),
   extraLogsOre: (l) => extraChance(dbl, l),
@@ -60,23 +60,24 @@ const BONUS = {
 };
 // Combat perks use the current tuning. Training bonuses are recorded from
 // before the life-skill cap was raised from 9999.
-const KEYS = ['perk.mining', 'perk.fishing', 'perk.herblore', 'perk.thieving', 'unlockGrowth', 'levelHaulPct', 'schoolBonus', 'schoolBonusTop', 'greenFingers.1', 'greenFingers.300', 'jackpotBase', 'jackpotBestTool', 'extraLogsOre', 'extraFish', 'extraGem', 'extraSmith'];
+// Green Fingers now starts at each crop's own requirement, tested separately.
+const KEYS = ['perk.mining', 'perk.fishing', 'perk.herblore', 'perk.thieving', 'unlockGrowth', 'levelHaulPct', 'schoolBonus', 'schoolBonusTop', 'jackpotBase', 'jackpotBestTool', 'extraLogsOre', 'extraFish', 'extraGem', 'extraSmith'];
 const EXPECTED = {
-  1: [0, 0, 0, 0, 1, 0, 0, 50, 0, -2.99, 0.05, 0.075, 0, 0, 0, 0],
-  50: [15.5, 2.6, 2.1, 3.1, 1, 9.8, 50, 100, 0.49, -2.5, 0.05, 0.075, 0, 0, 0, 0],
-  99: [31, 5.2, 4.1, 6.2, 1, 19.6, 50, 100, 0.501206272618, -2.01, 0.05, 0.075, 0, 0, 0, 0],
-  200: [63, 10.5, 8.4, 12.6, 1.005101010101, 39.8, 100, 150, 0.503744471251, -1, 0.055, 0.0825, 0, 0, 0, 0],
-  251: [65, 10.8, 8.7, 13, 1.007676767677, 50, 100, 150, 0.505026135907, -0.49, 0.055, 0.0825, 0, 0, 0, 0],
-  500: [74.8, 12.5, 10, 15, 1.020252525253, 50.638592531801, 102, 152, 0.511283675111, 0.5038864131, 0.0625, 0.09375, 0, 0, 0, 0],
-  960: [92.9, 15.5, 12.4, 18.6, 1.043484848485, 51.818321707017, 104, 154, 0.522843787696, 0.515804746606, 0.0725, 0.10875, 0, 0.017439584297, 0, 0],
-  1000: [94.5, 15.8, 12.6, 18.9, 1.045505050505, 51.920906852688, 104, 154, 0.523849014877, 0.516841123432, 0.075, 0.1125, 0.002212634141, 0.019575043599, 0, 0.001661313545],
-  1647: [96.8, 16.1, 12.9, 19.4, 1.078181818182, 53.580221583915, 107, 157, 0.540108564536, 0.533604518603, 0.09, 0.135, 0.038001991371, 0.054116097804, 0.000019954504, 0.037490309004],
-  5000: [108.5, 18.1, 14.5, 21.7, 1.247525252525, 62.179421419778, 124, 174, 0.624371733012, 0.620478806094, 0.175, 0.2625, 0.223476048235, 0.233120973769, 0.200742307539, 0.223169786244],
-  9998: [126, 21, 16.8, 25.2, 1.499949494949, 74.997435371358, 149, 199, 0.74997486932, 0.749974090579, 0.2975, 0.44625, 0.499944684146, 0.499946613517, 0.499940136489, 0.499944622882],
-  9999: [126, 21, 16.8, 25.2, 1.5, 75, 150, 200, 0.75, 0.75, 0.2975, 0.44625, 0.5, 0.5, 0.5, 0.5],
+  1: [0, 0, 0, 0, 1, 0, 0, 50, 0.05, 0.075, 0, 0, 0, 0],
+  50: [15.5, 2.6, 2.1, 3.1, 1, 9.8, 50, 100, 0.05, 0.075, 0, 0, 0, 0],
+  99: [31, 5.2, 4.1, 6.2, 1, 19.6, 50, 100, 0.05, 0.075, 0, 0, 0, 0],
+  200: [63, 10.5, 8.4, 12.6, 1.005101010101, 39.8, 100, 150, 0.055, 0.0825, 0, 0, 0, 0],
+  251: [65, 10.8, 8.7, 13, 1.007676767677, 50, 100, 150, 0.055, 0.0825, 0, 0, 0, 0],
+  500: [74.8, 12.5, 10, 15, 1.020252525253, 50.638592531801, 102, 152, 0.0625, 0.09375, 0, 0, 0, 0],
+  960: [92.9, 15.5, 12.4, 18.6, 1.043484848485, 51.818321707017, 104, 154, 0.0725, 0.10875, 0, 0.017439584297, 0, 0],
+  1000: [94.5, 15.8, 12.6, 18.9, 1.045505050505, 51.920906852688, 104, 154, 0.075, 0.1125, 0.002212634141, 0.019575043599, 0, 0.001661313545],
+  1647: [96.8, 16.1, 12.9, 19.4, 1.078181818182, 53.580221583915, 107, 157, 0.09, 0.135, 0.038001991371, 0.054116097804, 0.000019954504, 0.037490309004],
+  5000: [108.5, 18.1, 14.5, 21.7, 1.247525252525, 62.179421419778, 124, 174, 0.175, 0.2625, 0.223476048235, 0.233120973769, 0.200742307539, 0.223169786244],
+  9998: [126, 21, 16.8, 25.2, 1.499949494949, 74.997435371358, 149, 199, 0.2975, 0.44625, 0.499944684146, 0.499946613517, 0.499940136489, 0.499944622882],
+  9999: [126, 21, 16.8, 25.2, 1.5, 75, 150, 200, 0.2975, 0.44625, 0.5, 0.5, 0.5, 0.5],
 };
 // The chances among them, which stop at 100% (levelHaulPct is a percentage).
-const CHANCE = { levelHaulPct: 100, 'greenFingers.1': 1, 'greenFingers.300': 1, jackpotBase: 1, jackpotBestTool: 1, extraLogsOre: 1, extraFish: 1, extraGem: 1, extraSmith: 1 };
+const CHANCE = { levelHaulPct: 100, chilli: 1, lotus: 1, jackpotBase: 1, jackpotBestTool: 1, extraLogsOre: 1, extraFish: 1, extraGem: 1, extraSmith: 1 };
 
 test('level caps: life skills 30,000, Defence, Hitpoints, Prayer and Slayer 9999, Melee, Ranged and Magic 99,999', () => {
   assert.equal(LIFE_MAX_LEVEL, 30000);
@@ -116,8 +117,19 @@ test('life-skill combat and training bonuses match their expected values up to 9
   assert.equal(pastSure(dbl, MAX_LEVEL), 1);
 });
 
-test('past 9999 each bonus keeps growing at the pace it had just below 9999, up to 30,000', () => {
-  for (const k of KEYS) {
+test('Green Fingers starts at the crop requirement even when it is above the old life cap', () => {
+  assert.equal(BONUS.chilli(1), 0);
+  assert.equal(BONUS.chilli(343), 0.25);
+  assert.equal(BONUS.chilli(685), 0.5);
+  assert.equal(BONUS.lotus(MAX_LEVEL), 0);
+  assert.equal(BONUS.lotus(16000), 0);
+  assert.equal(BONUS.lotus(17875), 0.25);
+  assert.equal(BONUS.lotus(19750), 0.5);
+  assert.equal(BONUS.lotus(LIFE_MAX_LEVEL), 1);
+});
+
+test('past 9999 unlocked bonuses keep growing at the same pace, up to 30,000', () => {
+  for (const k of Object.keys(BONUS)) {
     const f = BONUS[k], cap = CHANCE[k];
     const at = (l) => f(l);
     assert.ok(at(20000) > at(MAX_LEVEL) || at(MAX_LEVEL) === cap, `${k} grows past 9999 (${at(MAX_LEVEL)} -> ${at(20000)})`);
@@ -129,7 +141,7 @@ test('past 9999 each bonus keeps growing at the pace it had just below 9999, up 
   // The straight-line ones: the step past 9999 is the step just below it (the
   // perks are rounded to a tenth and the school to whole fish, so they are
   // checked over 1000 levels).
-  for (const k of ['unlockGrowth', 'levelHaulPct', 'greenFingers.1', 'greenFingers.300', 'extraLogsOre', 'extraFish', 'extraGem', 'extraSmith']) {
+  for (const k of ['unlockGrowth', 'levelHaulPct', 'chilli', 'extraLogsOre', 'extraFish', 'extraGem', 'extraSmith']) {
     const f = BONUS[k];
     const below = f(MAX_LEVEL) - f(MAX_LEVEL - 1), above = f(MAX_LEVEL + 1) - f(MAX_LEVEL);
     assert.ok(Math.abs(above - below) < 1e-9 && above > 0, `${k}: ${below} a level below 9999, ${above} above`);

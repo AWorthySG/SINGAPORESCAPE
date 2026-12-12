@@ -16,6 +16,7 @@ import { OBJECTS } from '../src/data/objects.js';
 import { SHOPS } from '../src/data/shops.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel, RESOURCE_LEVEL_CAP } from '../src/data/resourcelevels.js';
 import { TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
 import { SKILL_UNLOCKS } from '../src/data/unlocks.js';
 import { SKILL_HOURS } from '../src/data/skillhours.js';
@@ -78,10 +79,10 @@ test('Beekeeping is a gathering life skill with its unlocks, golden hours, perk,
   assert.ok(SKILL_PETS.beekeeping && PET_ART.has('pet_beekeeping'), 'its pet has its own picture');
   assert.ok(GATHER_SKILLS.includes('beekeeping') && SKILL_GUIDES.beekeeping.where.length === APIARIES.length + 1);
   assert.ok(LIFE_SHORTCUTS.includes('beekeeping'));
-  // Twelve apiaries a step apart in level, to 300, each paying more an hour than the one before (the parity test below).
+  // Twelve apiaries up to tier 300, each paying more an hour than the one before.
   assert.equal(APIARIES.length, 12);
   for (let i = 1; i < APIARIES.length; i++) assert.ok(APIARIES[i].level > APIARIES[i - 1].level && APIARIES[i].fill >= APIARIES[i - 1].fill);
-  assert.equal(APIARIES.at(-1).level, 300);
+  assert.equal(APIARIES.at(-1).level, resourceLevel(300));
   // Every honey and every new item has a sticker of its own.
   for (const a of APIARIES) assert.ok(ITEMS[a.honey] && OBJECTS[a.hive]?.type === 'hive', a.id);
   for (const id of [...APIARIES.map((a) => a.honey), 'beeswax', 'propolis', 'royal_jelly', 'hive_frame', 'bee_smoker', 'beeswax_candle',
@@ -172,11 +173,11 @@ test('the higher apiaries need their level, and say so', () => {
   kit(g);
   const h = g.bees.apiaries.find((a) => a.id === 'ubin').hives[0];
   standBy(g, h);
-  setLevel(g, 'beekeeping', 44);
+  setLevel(g, 'beekeeping', resourceLevel(45) - 1);
   g.defaultObjectAction(h); step(g, 3);
   assert.equal(g.bees.state(h), 'empty');
-  assert.ok(said.some((m) => m.includes('Beekeeping level of 45')));
-  setLevel(g, 'beekeeping', 45);
+  assert.ok(said.some((m) => m.includes(`Beekeeping level of ${resourceLevel(45)}`)));
+  setLevel(g, 'beekeeping', resourceLevel(45));
   g.defaultObjectAction(h); step(g, 3);
   assert.equal(g.bees.state(h), 'filling');
 });
@@ -238,9 +239,9 @@ test('home hives: built with Construction south of the plot, making the honey of
   const patch = g.world.objects.find((p) => p.def.type === 'farm' && p.home);
   assert.ok(chebyshev(patch.x, patch.y, hive.x, hive.y) <= 8, 'the home patches are in reach of its bees');
   patch.crop = 'butterfly_pea'; patch.growLeft = 100;
-  setLevel(g, 'beekeeping', 59);
+  setLevel(g, 'beekeeping', resourceLevel(60) - 1);
   assert.equal(g.bees.honeyFor(hive).id, 'kampong');
-  setLevel(g, 'beekeeping', 60);
+  setLevel(g, 'beekeeping', resourceLevel(60));
   assert.equal(g.bees.honeyFor(hive).honey, 'butterfly_pea_honey');
   kit(g); standBy(g, hive);
   assert.ok(g.bees.stock(hive));
@@ -325,9 +326,9 @@ test('an old save loads with Beekeeping at level 1 and every hive empty; a new o
   assert.equal(g2.skills.level('beekeeping'), 1);
   assert.ok(g2.bees.hives.every((o) => !o.frame));
   // Round trip: a filling wild hive, a full one, and a stocked home hive.
-  setLevel(g2, 'beekeeping', 77);
+  setLevel(g2, 'beekeeping', resourceLevel(77));
   g2.inventory.add('coins', HOME_PRICE + 2000); g2.home.buy();
-  setLevel(g2, 'construction', 8); g2.inventory.add('hammer', 1); g2.inventory.add('plank', 10); g2.inventory.add('bronze_nails', 20);
+  setLevel(g2, 'construction', resourceLevel(8)); g2.inventory.add('hammer', 1); g2.inventory.add('plank', 10); g2.inventory.add('bronze_nails', 20);
   assert.ok(g2.home.upgrade('apiary'));
   kit(g2);
   const [a, b] = g2.bees.apiaries[2].hives;
@@ -337,7 +338,7 @@ test('an old save loads with Beekeeping at level 1 and every hive empty; a new o
   assert.ok(saveGame(g2));
   const g3 = new Game(); g3.start();
   assert.ok(loadGame(g3));
-  assert.equal(g3.skills.level('beekeeping'), 77);
+  assert.equal(g3.skills.level('beekeeping'), resourceLevel(77));
   assert.equal(g3.bees.home.length, 2);
   const [a3, b3] = g3.bees.apiaries[2].hives;
   assert.equal(g3.bees.state(a3), 'filling'); assert.equal(a3.fillLeft, 33);
@@ -398,13 +399,13 @@ function beeRate(id, lvl, ticks, seed) {
   return gain * 6000 / ticks;
 }
 const BEST = [
-  { lvl: 30, mining: 'coal_rock', woodcutting: 'willow', bees: 'macritchie' },
-  { lvl: 99, mining: 'runite_rock', woodcutting: 'magic_tree', bees: 'gardens' },
-  { lvl: 200, mining: 'fallen_star', woodcutting: 'starfall_banyan', bees: 'celestial' },
-  { lvl: 500, mining: 'eternal_lode', woodcutting: 'keramat_tree', bees: 'temasek' },
+  { lvl: resourceLevel(30), mining: 'coal_rock', woodcutting: 'willow', bees: 'macritchie' },
+  { lvl: resourceLevel(99), mining: 'runite_rock', woodcutting: 'magic_tree', bees: 'gardens' },
+  { lvl: resourceLevel(200), mining: 'fallen_star', woodcutting: 'starfall_banyan', bees: 'celestial' },
+  { lvl: resourceLevel(500), mining: 'eternal_lode', woodcutting: 'keramat_tree', bees: 'temasek' },
 ];
 
-test('an apiary pays about what Mining and Woodcutting do an hour, at levels 30, 99, 200 and 500', BALANCE, () => {
+test('an apiary pays about what Mining and Woodcutting do an hour, at tiers 30, 99, 200 and 500', BALANCE, () => {
   // Each apiary was fitted at its own level to about 1.2x the best rock and
   // tree there (beekeeping.js), as Farming's crops are held a little above
   // them for having fewer extras. Measured with these runs the ratio came out
@@ -427,6 +428,10 @@ test('each apiary pays more an hour than the one before it, at its own level', (
     prev = r;
   }
   // The extra jar grows as you out-level an apiary, as Farming's green fingers.
-  assert.equal(honeyExtraChance(30, 30), 0);
-  assert.ok(Math.abs(honeyExtraChance(55, 30) - 0.25) < 1e-9);
+  for (const tier of [30, 300]) {
+    const required = resourceLevel(tier);
+    assert.equal(honeyExtraChance(required, required), 0);
+    assert.ok(Math.abs(honeyExtraChance(resourceLevel(tier + 25), required) - 0.25) < 1e-9);
+    assert.equal(honeyExtraChance(RESOURCE_LEVEL_CAP, required), 1);
+  }
 });

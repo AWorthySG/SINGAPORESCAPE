@@ -8,6 +8,7 @@ import { Game } from '../src/game/game.js';
 import { Inventory } from '../src/game/inventory.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { xpForLevel, MAX_LEVEL, LIFE_MAX_LEVEL } from '../src/data/xp.js';
+import { resourceLevel, resourceTier } from '../src/data/resourcelevels.js';
 import { SKILL_UNLOCKS, UNLOCK_LEVELS, UNLOCKS, GATHER_KINDS } from '../src/data/unlocks.js';
 import { LIFE_PERK_SKILLS } from '../src/game/lifeperks.js';
 import { actionSkill, unlockFxAt, unlockLadder, runSkillAction, skillTeleport, growTicks, afterFireLit, unlockTipText, unlockGrowth } from '../src/game/skillunlocks.js';
@@ -46,13 +47,17 @@ beforeEach(() => { UNLOCKS.on = true; });   // seed.mjs switches them off for th
 
 // ---------------- Unlocks ----------------
 
-test('every life skill has an unlock at 10, 25, 50, 75 and 99, and named recipes open at their rung', () => {
+test('life skill ladders stay in level order, with fixed perks and spaced recipe unlocks', () => {
   for (const s of LIFE_PERK_SKILLS) {
-    assert.deepEqual(SKILL_UNLOCKS[s].map((u) => u.level), UNLOCK_LEVELS, s);
+    const ladder = SKILL_UNLOCKS[s];
+    assert.ok(ladder.every((u, i) => !i || u.level > ladder[i - 1].level), `${s} sorted`);
+    const tiers = ladder.map((u) => u.recipe ? resourceTier(u.level) : u.level);
+    assert.deepEqual(tiers.sort((a, b) => a - b), UNLOCK_LEVELS, s);
     for (const u of SKILL_UNLOCKS[s]) assert.ok(u.fx || u.teleport || u.recipe, `${s} ${u.level} does something`);
     for (const u of SKILL_UNLOCKS[s]) if (u.teleport) assert.ok(STATION_BY_ID[u.teleport], `${s} teleport ${u.teleport}`);
     for (const u of SKILL_UNLOCKS[s]) if (u.recipe) {
       assert.ok(ITEMS[u.recipe], u.recipe);
+      assert.equal(u.level, resourceLevel(resourceTier(u.level)), u.recipe);
       assert.ok(recipesFor(s).some((r) => r.output?.id === u.recipe && r.level === u.level), `${s} has a level ${u.level} recipe for ${u.recipe}`);
     }
   }
@@ -234,7 +239,7 @@ test('past level 99 every unlock keeps growing, to x1.5 at level 9999 and on to 
 
 test('skill-chain recipes craft, show in the guides, and have sticker icons', () => {
   const g = newGame();
-  for (const s of ['smithing', 'crafting', 'fletching', 'cooking', 'herblore']) setLevel(g, s, 99);
+  for (const s of ['smithing', 'crafting', 'fletching', 'cooking', 'herblore']) setLevel(g, s, resourceLevel(25));
   const obj = { x: g.player.x, y: g.player.y + 1, def: { type: 'craft' } };
   g.inventory.clear();
   g.inventory.add('hammer', 1); g.inventory.add('knife', 1);

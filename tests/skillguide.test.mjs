@@ -20,6 +20,8 @@ import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { CHAMPION_GEAR, CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
 import { classGearFor, equivalentArmour } from '../src/data/classes.js';
 import { OBJECTS } from '../src/data/objects.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
+import { xpForLevel } from '../src/data/xp.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
 import { DISHES } from '../src/data/cooking.js';
 import { CRAFT } from '../src/data/crafting.js';
@@ -308,7 +310,11 @@ test('can you make it: level, and inputs in the bag or the bank', () => {
   const b = canMake(g, bronze);
   assert.ok(!b.ok && b.okWithBank && b.inputs.find((i) => i.id === 'tin_ore').bank === 3, 'the bank counts separately');
   const rune = recipesFor('smithing').find((r) => r.output.id === 'rune_bar');
-  assert.equal(canMake(g, rune).levelOk, false, 'rune bars need level 85');
+  assert.equal(rune.level, resourceLevel(85));
+  g.skills.xp.smithing = xpForLevel(rune.level - 1);
+  assert.equal(canMake(g, rune).levelOk, false);
+  g.skills.xp.smithing = xpForLevel(rune.level);
+  assert.equal(canMake(g, rune).levelOk, true);
 });
 
 test('the guide pages render for every skill, a page at a time', () => {

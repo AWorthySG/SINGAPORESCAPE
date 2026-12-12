@@ -12,6 +12,7 @@ import { NPCS } from '../src/data/npcs.js';
 import { SHOPS } from '../src/data/shops.js';
 import { UNLOCKS } from '../src/data/unlocks.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel, spaceResources } from '../src/data/resourcelevels.js';
 import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { gatherSources, guideEntries, nearestObject, regionsOf } from '../src/game/skillguide.js';
@@ -74,31 +75,31 @@ const reachable = (g, objs) => {
 // Strip the bag back to nothing after every tick: an endless bag for timing runs.
 const emptyBag = (g) => { for (let k = 0; k < g.inventory.size; k++) { const s = g.inventory.slotAt(k); if (s) g.inventory.removeAt(k, s.qty); } };
 
-const STALLS = [
+const STALLS = spaceResources([
   { lvl: 35, xp: 980, respawn: 10, sure: 0.78, id: 'stall_spice', zone: 'Chinatown' },
   { lvl: 45, xp: 1160, respawn: 10, sure: 0.81, id: 'stall_textile', zone: 'Chinatown' },
   { lvl: 60, xp: 1420, respawn: 11, sure: 0.84, id: 'stall_produce', zone: 'Kranji Farmlands' },
   { lvl: 75, xp: 1700, respawn: 12, sure: 0.87, id: 'stall_seafood', zone: 'Punggol Waterway' },
   { lvl: 90, xp: 1850, respawn: 12, sure: 0.90, id: 'stall_goldsmith', zone: 'Marina Bay' },
-];
-const MARKS = [
+], 'lvl');
+const MARKS = spaceResources([
   { lvl: 100, xp: 235, id: 'marina_high_roller', zone: 'Marina Bay', loot: ['coins', 'casino_chip'] },
   { lvl: 130, xp: 300, id: 'jade_merchant', zone: 'Chinatown', loot: ['coins', 'raw_jade'] },
-];
-const CHESTS = [
+], 'lvl');
+const CHESTS = spaceResources([
   { lvl: 160, xp: 3775, id: 'temple_vault', zone: 'Temasek Ruins', loot: ['refine_scroll', 'diamond'] },
   { lvl: 200, xp: 5570, id: 'observatory_chest', zone: 'The Celestial Peaks', loot: ['starmetal_ore', 'diamond'] },
   { lvl: 250, xp: 8250, id: 'smugglers_hold', zone: 'Tuas Docklands', loot: ['upgrade_ward', 'upgrade_stone'] },
   { lvl: 300, xp: 12000, id: 'rift_treasury', zone: 'The Shadow Rift', loot: ['refine_scroll', 'eternal_ore', 'merlion_amulet'] },
-];
-const COURSES = [
+], 'lvl');
+const COURSES = spaceResources([
   { lvl: 100, id: 'supertree_skyway', zone: 'Gardens by the Bay' },
   { lvl: 130, id: 'container_yard_run', zone: 'Tuas Docklands' },
   { lvl: 160, id: 'canopy_course', zone: 'Mandai Rainforest' },
   { lvl: 200, id: 'cloud_steps', zone: 'The Celestial Peaks' },
   { lvl: 250, id: 'wraith_run', zone: 'Pulau Hantu' },
   { lvl: 300, id: 'rift_leap', zone: 'The Shadow Rift' },
-];
+], 'lvl');
 const obstaclesOf = (course) => Object.keys(OBJECTS).filter((id) => id.startsWith(`${course}_`));
 
 // ---------------- Thieving ----------------
@@ -200,12 +201,12 @@ test('trying a locked stall leaves the current Auto Gather job running', () => {
   const g = newGame();
   const gem = g.world.objects.find((o) => o.objId === 'stall_gem');
   const spice = g.world.objects.find((o) => o.objId === 'stall_spice');
-  setLevel(g, 'thieving', 25);
+  setLevel(g, 'thieving', resourceLevel(25));
   standBy(g, gem);
   g.toggleAutoGather(true);
   g.defaultObjectAction(gem);
   stepStall(g, 0);
-  setLevel(g, 'thieving', 25);
+  setLevel(g, 'thieving', resourceLevel(25));
   const job = g.player.action;
   assert.equal(job?.obj, gem);
   assert.equal(g.defaultObjectAction(spice), false);
@@ -213,7 +214,7 @@ test('trying a locked stall leaves the current Auto Gather job running', () => {
   assert.equal(g.autoGather, true);
   assert.equal(g._autoLife?.objId, gem.objId);
   stepStall(g, 0, gem.def.respawn);
-  assert.ok(g.skills.xp.thieving > xpForLevel(25), 'the gem stall restocks and the theft repeats');
+  assert.ok(g.skills.xp.thieving > xpForLevel(resourceLevel(25)), 'the gem stall restocks and the theft repeats');
 });
 
 test('the new marks stand in their towns, and are pickpocketed at their level for their loot', () => {
@@ -309,12 +310,13 @@ test('endgame Thieving XP an hour: each tier well ahead of the best before it, a
     return gain * 6000 / TICKS;
   };
   const rate = (id, lvl) => (NPCS[id] ? pocket(id, lvl) : chest(id, lvl));
-  const before = { 100: ['villager', 'stall_goldsmith'], 130: ['marina_high_roller'], 160: ['jade_merchant'], 200: ['temple_vault'], 250: ['observatory_chest'], 300: ['smugglers_hold'] };
+  let before = ['villager', 'stall_goldsmith'];
   UNLOCKS.on = true;   // Quick Hands and Master Thief improve the chest's restock pace.
   try {
     for (const t of [...MARKS, ...CHESTS]) {
-      const prev = Math.max(...before[t.lvl].map((id) => rate(id, t.lvl))), now = rate(t.id, t.lvl);
+      const prev = Math.max(...before.map((id) => rate(id, t.lvl))), now = rate(t.id, t.lvl);
       assert.ok(now >= prev * 1.2, `${t.id}: ${Math.round(now)} xp/h vs ${Math.round(prev)} before, at level ${t.lvl}`);
+      before = [t.id];
     }
   } finally { UNLOCKS.on = false; }
 });
@@ -355,7 +357,7 @@ test('every live gathering guide entry has a location and Wraith Run is a loop b
 
   const ids = obstaclesOf('wraith_run');
   const obstacles = ids.map((id) => g.world.objects.find((o) => o.objId === id));
-  setLevel(g, 'agility', 250);
+  setLevel(g, 'agility', resourceLevel(250));
   for (const o of obstacles) {
     assert.deepEqual(regionsOf(g, [o.objId]), ['Wraith Run, Pulau Hantu']);
     assert.deepEqual(new Set(g._agilityCourse(o)), new Set(obstacles));

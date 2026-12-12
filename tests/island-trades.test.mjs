@@ -12,6 +12,7 @@ import { gatheringSource } from '../src/data/gatheringLayout.js';
 import { COMMUNITY_GARDENS, FORAGE_PATCHES, ISLAND_TRADES, MULBERRY_GROVE, TRADE_CROPS, TRADE_DISHES, TRADE_MINERALS, TRADE_RECIPES, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
 import { HUNTER_SITES, POTIONS, cropFor } from '../src/data/trades.js';
 import { EMPYREAN_LEVEL } from '../src/data/tooltiers.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { LOOM, PHOTO_ASSIGNMENTS, STAGES } from '../src/data/islandlife.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { musicStage, recordIslandPhoto, textileWorkshop } from '../src/game/islandlife.js';
@@ -247,15 +248,17 @@ test('the island workshop supply chain appears in the resource guide, including 
 
 test('Empyrean field materials unlock and produce Dawn silk paper, Dawn lily tea and Empyrean elixir', () => {
   const g = new Game({ layout: 'singapore' });
+  const gate = resourceLevel(EMPYREAN_LEVEL);
   const fern = where(g, 'dawnfern_hollow'), perch = where(g, 'simurgh_perch');
   for (const obj of [fern, perch]) assert.equal(g.world.zoneAt(obj.x, obj.y)?.name, 'The Celestial Peaks');
   function gather(obj, skill, id) {
     beside(g, obj);
-    level(g, skill, EMPYREAN_LEVEL - 1);
+    assert.equal(obj.def.level, gate, obj.objId);
+    level(g, skill, gate - 1);
     g.defaultObjectAction(obj);
     g.resolvePlayerAction();
     assert.equal(g.inventory.count(id), 0, id);
-    level(g, skill, EMPYREAN_LEVEL);
+    level(g, skill, gate);
     g.defaultObjectAction(obj);
     g.resolvePlayerAction();
     assert.ok(g.inventory.has(id, 1), id);
@@ -266,7 +269,8 @@ test('Empyrean field materials unlock and produce Dawn silk paper, Dawn lily tea
   g.inventory.add('hunting_snare', 1);
   gather(perch, 'hunter', 'simurgh_pinions');
 
-  level(g, 'farming', EMPYREAN_LEVEL);
+  assert.equal(cropFor('dawn_lily').level, gate);
+  level(g, 'farming', gate);
   g.inventory.add('coins', 100000);
   g.buyItem('farming', 'dawn_lily_seed', 2);
   const patches = g.world.objects.filter((o) => o.objId === 'farm_patch').slice(0, 2);
@@ -279,7 +283,8 @@ test('Empyrean field materials unlock and produce Dawn silk paper, Dawn lily tea
 
   function makeAt(skill, recipe, obj) {
     beside(g, obj);
-    level(g, skill, EMPYREAN_LEVEL);
+    assert.equal(recipe.level, gate, recipe.result);
+    level(g, skill, gate);
     g.startRecipe(skill, recipe, obj);
     g.resolvePlayerAction();
     assert.ok(g.inventory.has(recipe.result, recipe.qty), recipe.result);
@@ -299,9 +304,9 @@ test('Empyrean field materials unlock and produce Dawn silk paper, Dawn lily tea
 
 test('new photo subjects can each earn a print before the nearby older commissions', () => {
   const g = new Game({ layout: 'singapore', wildTrees: false });
-  level(g, 'photography', 15);
   for (const id of ['tea_counter', 'coastal_herbs']) {
     const subject = PHOTO_ASSIGNMENTS.find((p) => p.id === id);
+    level(g, 'photography', subject.level);
     const { x, y } = g.world.authoredTile(subject);
     g.player.x = g.player.tx = x;
     g.player.y = g.player.ty = y;

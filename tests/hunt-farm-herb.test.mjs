@@ -1,4 +1,4 @@
-// Endgame Hunter, Farming and Herblore (levels 100-300): six new hunting
+// Endgame Hunter, Farming and Herblore (tiers 100-300): six new hunting
 // grounds and their catches, six new crops whose seeds the farm shop sells
 // (with more patches in Gardens by the Bay and the Shadow Rift), and six
 // brews made from a crop, a catch and an ash, whose boosts feed the real
@@ -16,6 +16,7 @@ import { reachableFrom, spawnDanger } from '../src/data/gatheringLayout.js';
 import { HUNT, CROPS, POTIONS, cropFor, greenFingersChance } from '../src/data/trades.js';
 import { SHOPS } from '../src/data/shops.js';
 import { xpForLevel, pastCapXpMult } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
 import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
@@ -77,8 +78,8 @@ const TIERS = [
   { lvl: 200, trap: 'garuda_nest', catch: 'garuda_plume', zone: 'The Celestial Peaks', crop: 'starbloom', brew: 'garuda_draught', ash: 'star_ash' },
   { lvl: 250, trap: 'naga_track', catch: 'naga_scale', zone: 'Pulau Hantu', crop: 'moon_orchid', brew: 'naga_elixir', ash: 'ghost_ash' },
   { lvl: 300, trap: 'phoenix_roost', catch: 'phoenix_ember', zone: 'The Shadow Rift', crop: 'eternal_lotus', brew: 'phoenix_elixir', ash: 'eternal_ash' },
-];
-const OLD_TRAPS = Object.keys(HUNT).filter((id) => HUNT[id].level < 100 || ['hornbill_nest', 'qilin_trail'].includes(id));
+].map((t) => ({ ...t, lvl: resourceLevel(t.lvl) }));
+const OLD_TRAPS = Object.keys(HUNT).filter((id) => HUNT[id].level < TIERS[0].lvl || ['hornbill_nest', 'qilin_trail'].includes(id));
 
 test('crocodile traps add safe shore approaches and preserve the original work sites', () => {
   const layouts = [
@@ -148,8 +149,8 @@ test('endgame traps: worked at their level for their catch, refused below it', (
 test('the tiger trail pays 25% more Hunter XP at night, and works by day too', () => {
   const g = newGame();
   if (!g.inventory.has('hunting_snare')) g.inventory.add('hunting_snare', 1);
-  setLevel(g, 'hunter', 160);
   const trap = g.world.objects.find((o) => o.objId === 'tiger_trail');
+  setLevel(g, 'hunter', trap.def.level);
   const one = (when) => {
     trap.depleted = false; g.player.clearAction();
     standBy(g, trap); when(g);
@@ -233,7 +234,8 @@ test('endgame Hunter XP an hour: each tier well ahead of the older traps, at the
   };
   // Each endgame tier against the older trap with the nearest level below or
   // above it (the endgame tiers among themselves are the test above).
-  for (const [now, old, lvl, runs] of [['pangolin_burrow', 'crocodile_trap', 100, 1], ['colugo_trap', 'hornbill_nest', 130, 6], ['garuda_nest', 'qilin_trail', 200, 2]]) {
+  for (const [now, old, runs] of [['pangolin_burrow', 'crocodile_trap', 1], ['colugo_trap', 'hornbill_nest', 6], ['garuda_nest', 'qilin_trail', 2]]) {
+    const lvl = Math.max(HUNT[now].level, HUNT[old].level);
     const a = rate(now, lvl, runs), b = rate(old, lvl, runs);
     assert.ok(a >= b * 1.1, `${now}: ${Math.round(a)} xp/h vs ${Math.round(b)} at the ${old}, at level ${lvl}`);
   }

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel, resourceTier } from '../src/data/resourcelevels.js';
 import { resolveWoodcut, resolveMine, resolveFish, resolveHunt } from '../src/game/skilling.js';
 import { resolveForage } from '../src/game/islandTrades.js';
 import { FISH_SCHOOL, WILD_STOCK } from '../src/game/fishschool.js';
@@ -71,9 +72,12 @@ test('a lucky swing breaks the whole seam free: ten times every ore left, and th
   // A gem rock rolls a gem for each piece.
   const gems = find(g, 'gem_rock');
   if (gems) {
+    g.skills.xp.mining = xpForLevel(gems.def.level);
     gems.oresLeft = 10;
     const before = g.inventory.slots.filter(Boolean).reduce((n, s) => n + s.qty, 0);
-    assert.equal(resolveMine(g, { obj: gems }), false);
+    const rnd = Math.random;
+    Math.random = () => 0.99;   // no double ore consuming a second piece of the seam
+    try { assert.equal(resolveMine(g, { obj: gems }), false); } finally { Math.random = rnd; }
     const after = g.inventory.slots.filter(Boolean).reduce((n, s) => n + s.qty, 0);
     assert.ok(after - before >= 1 + 9 * 10, 'a gem for each piece, ten times over');
   }
@@ -149,7 +153,7 @@ test('an overlevelled forager can gather the remaining picks in a patch', () => 
 
 test('every fishing spot can net a whole school of the fish you hooked, as often as a whole seam', () => {
   const g = newGame(); const said = listen(g);
-  g.skills.xp.fishing = xpForLevel(40);
+  g.skills.xp.fishing = xpForLevel(OBJECTS.harpoon_spot.catches[0].level);
   if (!g.inventory.has('harpoon')) g.inventory.add('harpoon', 1);
   FISH_SCHOOL.on = false;   // no school passing: just any spot
   const spot = find(g, 'harpoon_spot');
@@ -175,7 +179,7 @@ test('every fishing spot can net a whole school of the fish you hooked, as often
 
 test('at a spot a school is passing, a missed school roll still has the any-spot chance', () => {
   const g = newGame();
-  g.skills.xp.fishing = xpForLevel(40);
+  g.skills.xp.fishing = xpForLevel(OBJECTS.harpoon_spot.catches[0].level);
   if (!g.inventory.has('harpoon')) g.inventory.add('harpoon', 1);
   FISH_SCHOOL.on = true;
   const spot = find(g, 'harpoon_spot');
@@ -189,7 +193,7 @@ test('at a spot a school is passing, a missed school roll still has the any-spot
 
 test('a lucky catch springs the trap on a whole nest: ten times a stock of catches, XP for each, and the trap stays set', () => {
   const g = newGame(); const said = listen(g);
-  g.skills.xp.hunter = xpForLevel(30);
+  g.skills.xp.hunter = xpForLevel(HUNT.lizard_snare.level);
   if (!g.inventory.has('hunting_snare')) g.inventory.add('hunting_snare', 1);
   const trap = find(g, 'lizard_snare');
   const skins = () => g.inventory.count('lizard_skin');
@@ -224,10 +228,10 @@ test('a lucky catch springs the trap on a whole nest: ten times a stock of catch
 
 test('a harvest can be a record one: the crop\'s own yield ten times a stock over again, XP for each crop', () => {
   const g = newGame(); const said = listen(g);
-  // Fifty levels over the crop: green fingers adds a crop half the time.
-  g.skills.xp.farming = xpForLevel(80);
   const patch = g.world.objects.find((o) => o.objId === 'farm_patch');
   const c = cropFor('tongkat_ali');
+  // Fifty tiers over the crop, Green Fingers adds a crop half the time.
+  g.skills.xp.farming = xpForLevel(resourceLevel(resourceTier(c.level) + 50));
   const harvest = (r, rand = null) => {
     g.inventory.add(c.seed, 1);
     assert.ok(g.plantSeed(patch, c.seed));
@@ -248,7 +252,8 @@ test('a harvest can be a record one: the crop\'s own yield ten times a stock ove
   const [record, recordXp] = harvest(() => 0, first(2));
   const rolled = c.yield[0];
   assert.equal(record, rolled + 1 + rolled * SEAM_MULT * RECORD_STOCK[0], 'the harvest (2, and 1 from green fingers), then 2 x 10 more');
-  assert.ok(Math.abs(recordXp / record - plainXp / plain) < 1e-6, 'XP for every crop');
+  const tolerance = 2 * Number.EPSILON * g.skills.xp.farming;  // subtracting large XP totals
+  assert.ok(Math.abs(recordXp / record - plainXp / plain) <= tolerance, 'XP for every crop');
   assert.ok(said.includes(`A record harvest! The patch gives ${rolled * SEAM_MULT} more tongkat ali.`), said.slice(-3).join(' | '));
   NODE_JACKPOT.on = false;
   assert.equal(recordHarvest(g, patch, c, 3), 0, 'the switch turns it off');

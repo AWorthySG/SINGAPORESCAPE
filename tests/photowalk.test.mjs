@@ -5,6 +5,7 @@ import { Game } from '../src/game/game.js';
 import { PHOTO_WALKS } from '../src/data/photowalks.js';
 import { PHOTO_ASSIGNMENTS } from '../src/data/islandlife.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { islandBook, islandClaimed, islandSiteTile, recordIslandPhoto, restoreIslandLife } from '../src/game/islandlife.js';
 import { activePhotoWalk, cancelPhotoWalk, photographyBook, PHOTO_THUMB_LIMIT, photoThumbnail, recordPhotoStop, rememberPhotoThumbnail, startPhotoWalk, validPhotoThumbnail } from '../src/game/photowalk.js';
 import { saveGame } from '../src/game/save.js';
@@ -51,7 +52,7 @@ function finish(game, walk, options) {
 test('photo walks have ordered local stops and a real, unrestricted repeat XP loop', () => {
   const game = openGame();
   const [starter, advanced] = PHOTO_WALKS;
-  assert.deepEqual(PHOTO_WALKS.map((walk) => walk.level), [1, 25, 50, 75, 99, 150, 200, 300, 500]);
+  assert.deepEqual(PHOTO_WALKS.map((walk) => walk.level), [1, 25, 50, 75, 99, 150, 200, 300, 500].map(resourceLevel));
   assert.equal(startPhotoWalk(game, advanced.id), false);
   assert.equal(startPhotoWalk(game, starter.id), true);
   assert.equal(startPhotoWalk(game, starter.id), false, 'cannot reset active progress by starting again');
@@ -75,7 +76,7 @@ test('photo walks have ordered local stops and a real, unrestricted repeat XP lo
 });
 
 test('dusk and framing improve a portfolio without blocking daytime captures', () => {
-  const walk = PHOTO_WALKS.find((entry) => entry.level === 50);
+  const walk = PHOTO_WALKS.find((entry) => entry.id === 'shorelines');
   const earn = (dusk, framed) => {
     const game = openGame();
     game.skills.xp.photography = xpForLevel(walk.level);
@@ -117,6 +118,19 @@ test('walk progress and bounded actual-photo slots survive a geographic save', (
   assert.deepEqual(invalid, { active: null, completed: { [walk.id]: 3 }, thumbnails: { [walk.id]: PRINT } });
 });
 
+test('a saved walk below the new level keeps its place until the player can resume', () => {
+  const game = openGame();
+  const walk = PHOTO_WALKS.find((w) => w.id === 'street_stories');
+  const active = { id: walk.id, step: 1, quality: 1 };
+  game.islandLife = restoreIslandLife({ photography: { active } });
+  visit(game, walk.stops[1]);
+  game.skills.xp.photography = xpForLevel(walk.level - 1);
+  assert.equal(recordPhotoStop(game), null);
+  assert.deepEqual(activePhotoWalk(game).progress, active);
+  game.skills.xp.photography = xpForLevel(walk.level);
+  assert.equal(recordPhotoStop(game).step, 2);
+});
+
 test('a submitted daily commission leaves the same subject available for a walk', () => {
   const game = openGame();
   const market = PHOTO_ASSIGNMENTS.find((photo) => photo.id === 'market');
@@ -142,7 +156,7 @@ test('thumbnail creation is bounded and camera hints disclose when bonuses are o
   assert.deepEqual(sizes, [[160, 80], [112, 56]]);
   assert.equal(compactPhoto({ width: 100, height: 100 }, () => ({ getContext: () => null })), null);
   assert.equal(validPhotoThumbnail('data:image/svg+xml;base64,AAAA'), false);
-  const walk = PHOTO_WALKS.find((entry) => entry.level === 50), stop = walk.stops.at(-1);
+  const walk = PHOTO_WALKS.find((entry) => entry.id === 'shorelines'), stop = walk.stops.at(-1);
   const active = { walk, stop, progress: { step: 2 } };
   assert.match(photoWalkHint(active), /Walk to the stop/);
   assert.match(photoWalkHint(active, { near: true, framed: true }), /Dusk .* adds a light bonus/);
