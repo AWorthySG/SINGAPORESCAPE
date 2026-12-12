@@ -14,10 +14,15 @@
 // one tap goes and starts it (game/quickbar.js startLifeSkill). While the
 // gathering card shows, its own "Life skills ›" opens that grid, so the small
 // button stands down (styles/dock.css).
-import { QB_ACTIONS, QB_SLOTS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutHint, startLifeSkill } from '../game/quickbar.js';
+import { QB_ACTIONS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutPlan, startLifeSkill } from '../game/quickbar.js';
+import { getItem } from '../data/items.js';
+import { QUESTS } from '../data/quests.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { levelProgress, maxLevelFor } from '../data/xp.js';
 import { QUICK_SLOT_KEYS, shortcutChord, shortcutLabel } from '../data/keyboard.js';
+import { makeCap } from '../game/autoprocess.js';
+import { canMake, TOOL_NAMES } from '../game/skillguide.js';
+import { recipeDetails } from './stationui.js';
 import { openCompendium } from './codexui.js';
 import { itemIconSVG, skillIconSVG, tabIconSVG, uiIconHTML, playIconHTML, glyphArtHTML } from '../render/icons.js';
 
@@ -57,6 +62,49 @@ export const QB_ON_SCREEN = {
   quest: "the objective card's Go",   // questTravel on the tracked quest
 };
 
+// A slot appears in the editor preview exactly where the dock puts it.
+const shownOnBar = (key) => !!QB_ACTIONS[key] && !QB_ON_CARD.has(key) && !QB_ON_SCREEN[key];
+
+function questActionLabel(game) {
+  const id = game.primaryQuestId;
+  const name = id && game.quests?.[id]?.state === 'active' && QUESTS.find((q) => q.id === id)?.name;
+  return name ? `${QB_ACTIONS.quest.label} · ${name}` : QB_ACTIONS.quest.label;
+}
+
+function barPreview(bar, labels, bindings) {
+  const visible = [], hidden = [];
+  bar.forEach((key, i) => {
+    const action = QB_ACTIONS[key];
+    if (!action) return;
+    const list = shownOnBar(key) ? visible : hidden;
+    list.push(`<li>${qbIconHTML(action.icon, 24)}<span data-preview="${esc(key)}">${esc(labels[key])}</span><kbd>${esc(slotKeyLabel(i, bindings))}</kbd></li>`);
+  });
+  const group = (title, list) => `<section><h3>${title} · ${list.length}</h3>`
+    + (list.length ? `<ul>${list.join('')}</ul>` : '<small>None</small>') + '</section>';
+  return '<div class="qb-preview" role="group" aria-label="Quick bar preview">'
+    + group('Visible on bar', visible) + group('Shortcut only', hidden) + '</div>';
+}
+
+// "Make all" can continue through several recipes, and a cook can burn.
+// Show batches the bag covers for the first job, never a promised yield.
+function lifeDetail(game, skill, plan) {
+  const material = (id, n) => `${getItem(id).name} ×${n.toLocaleString('en-GB')}`;
+  if (plan.first) {
+    const { type, recipe, rawId } = plan.first;
+    const first = recipeDetails(game, skill, type, rawId || recipe);
+    const n = Math.min(makeCap({}), first.batches);
+    const inputs = first.inputs.map(({ id, qty }) => material(id, qty * n));
+    return `<strong>${esc(first.label)} · ${n.toLocaleString('en-GB')} ${n === 1 ? 'batch' : 'batches'}</strong>${esc(inputs.join(' · '))}`;
+  }
+  if (plan.example) {
+    const { inputs, tool } = canMake(game, plan.example);
+    const missing = inputs.filter((i) => i.bag < i.qty).map((i) => material(i.id, i.qty - i.bag));
+    if (!tool) missing.push(TOOL_NAMES[plan.example.tool] || plan.example.tool);
+    if (missing.length) return `<strong>For ${esc(getItem(plan.example.output.id).name)}</strong>Bring ${esc(missing.join(' · '))}`;
+  }
+  return esc(plan.detail || plan.hint);
+}
+
 /** True when a key press belongs to a text box, not the game. */
 export const typing = (t) => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 
@@ -71,6 +119,13 @@ export class QuickBar {
     ui.openLifeSkills ??= () => this.openLife();
     quickbarOf(this.game);
     for (const ev of ['quickbar', 'autobattle', 'autogather', 'autoquest', 'shortcuts']) this.game.bus.on(ev, () => this.render());
+    // Auto quest can finish the chosen quest while a slot picker is open.
+    for (const ev of ['primaryquest', 'quest']) this.game.bus.on(ev, () => {
+      if (ui.modal?.title !== 'Quick bar') return;
+      const label = questActionLabel(this.game);
+      ui.el.modalBody.querySelectorAll('.qb-preview [data-preview="quest"], .qb-edit-row option[value="quest"]')
+        .forEach((el) => { el.textContent = label; });
+    });
     if (typeof document === 'undefined') return;
     this.render();
   }
@@ -143,7 +198,7 @@ export class QuickBar {
     let slots = '', shown = 0;
     bar.forEach((key, i) => {
       const a = QB_ACTIONS[key];
-      if (!a || QB_ON_CARD.has(key) || QB_ON_SCREEN[key]) return;   // (its switch is on the activity card; its button is on screen)
+      if (!shownOnBar(key)) return;
       const on = a.on ? a.on(g) : null;
       const keyLabel = shortcutLabel(bindings, QUICK_SLOT_KEYS[i]);
       shown++;
@@ -162,19 +217,19 @@ export class QuickBar {
   /** The Life skills grid: every life skill, with what a tap would do now. A
    *  card each (styles/mapguides.css): the skill's painting, its level in a
    *  pill, the name in full, what a tap does, how far into the level it is
-   *  (the Skills tab's bar) and a Go pill. The whole card is the button. */
+   *  (the Skills tab's bar) and its action. The whole card is the button. */
   openLife() {
     const g = this.game;
     const draw = (body) => {
-      body.innerHTML = '<div class="modal-hint">One tap walks you to the best spot for your level and starts: gathering carries on by itself (auto gather), and a station makes everything you can.</div>'
+      body.innerHTML = '<div class="modal-hint">Gathering continues automatically at the best safe spots. Make all uses every recipe you can make at that station. The card shows the first recipe and its materials.</div>'
         + '<div class="life-grid">' + LIFE_SHORTCUTS.map((s) => {
-          const level = g.skills.level(s), hint = lifeShortcutHint(g, s), top = level >= maxLevelFor(s);
+          const level = g.skills.level(s), plan = lifeShortcutPlan(g, s), top = level >= maxLevelFor(s);
           const pct = Math.round(levelProgress(g.skills.xp?.[s] ?? 0, maxLevelFor(s)) * 100);
-          return `<button type="button" class="life-btn" data-life="${esc(s)}"${hint ? ` title="${esc(hint)}"` : ''}>`
+          return `<button type="button" class="life-btn" data-life="${esc(s)}" title="${esc(plan.hint)}">`
             + `<span class="life-ic">${skillIconSVG(s, 64)}</span><span class="life-lv">Lv ${level}</span>`
-            + `<span class="life-txt"><b>${esc(SKILL_BY_ID[s]?.name || s)}</b><small>${esc(hint)}</small></span>`
+            + `<span class="life-txt"><b>${esc(SKILL_BY_ID[s]?.name || s)}</b><small>${lifeDetail(g, s, plan)}</small></span>`
             + `<span class="life-xp" title="${top ? 'Top level' : `${pct}% of the way to level ${level + 1}`}"><i style="width: ${pct}%"></i></span>`
-            + '<span class="life-go" aria-hidden="true">Go</span></button>';
+            + `<span class="life-go${plan.blocked ? ' life-check' : ''}">${esc(plan.action)}</span></button>`;
         }).join('') + '</div>';
       body.querySelectorAll('.life-btn').forEach((b) => b.addEventListener('click', () => {
         this.ui.closeModal?.();   // first: lighting a fire asks how many logs in a window of its own
@@ -187,20 +242,37 @@ export class QuickBar {
   /** The edit window: a picker per slot, grouped like the actions. */
   openEdit() {
     const g = this.game;
-    const groups = {};
-    for (const [key, a] of Object.entries(QB_ACTIONS)) (groups[a.group] ||= []).push([key, a.label]);
+    const groups = {}, labels = {};
+    for (const [key, a] of Object.entries(QB_ACTIONS)) {
+      labels[key] = a.label;
+      (groups[a.group] ||= []).push(key);
+    }
     const options = (cur) => '<option value="">(empty)</option>' + Object.entries(groups).map(([name, list]) => `<optgroup label="${esc(name)}">`
-      + list.map(([k, label]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(label)}</option>`).join('') + '</optgroup>').join('');
+      + list.map((k) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(labels[k])}</option>`).join('') + '</optgroup>').join('');
     const draw = (body) => {
       const bar = quickbarOf(g);
-      body.innerHTML = '<div class="modal-hint">Pick what each slot does. One tap runs it; on a keyboard, Shift and the slot\'s number. Empty slots are hidden, and so are Auto battle, gather and quest: their switches are the pills on the Auto card. Eat best food, Teleport home and Next quest step are hidden too: they are already on screen as the food button, the Town button and the objective\'s Go. A hidden slot\'s Shift key still works.</div>'
-        + '<div class="qb-edit-list">' + bar.map((key, i) => `<label class="qb-edit-row"><span class="qb-edit-ic">${qbIconHTML(QB_ACTIONS[key]?.icon, 28)}</span>`
-          + `<b>${i + 1}</b><select class="bank-search" data-slot="${i}" aria-label="Slot ${i + 1}">${options(key)}</select>`
-          + (QB_ON_SCREEN[key] ? `<small class="qb-edit-note">Already on screen as ${esc(QB_ON_SCREEN[key])}, so not drawn on the bar. ${slotKeyLabel(i, g.shortcutBindings)} still runs it.</small>` : '')
-          + '</label>').join('') + '</div>'
+      labels.quest = questActionLabel(g);
+      body.innerHTML = barPreview(bar, labels, g.shortcutBindings)
+        + '<div class="modal-hint">Choose an action for each key. Actions already on screen keep their shortcut. Empty slots stay hidden.</div>'
+        + '<div class="qb-edit-list">' + bar.map((key, i) => {
+          const badge = esc(slotKeyLabel(i, g.shortcutBindings));
+          const where = QB_ON_CARD.has(key) ? 'a switch on the activity card' : QB_ON_SCREEN[key];
+          return `<label class="qb-edit-row"><span class="qb-edit-ic">${qbIconHTML(QB_ACTIONS[key]?.icon, 28)}</span>`
+            + `<b>${badge}</b><select class="bank-search" data-slot="${i}" aria-label="Slot ${i + 1} (${esc(shortcutLabel(g.shortcutBindings, QUICK_SLOT_KEYS[i]))})">${options(key)}</select>`
+            + (where ? `<small class="qb-edit-note">Already on screen as ${esc(where)}. ${badge} still runs it.</small>` : '')
+            + '</label>';
+        }).join('') + '</div>'
         + '<div class="dialogue-options"><button type="button" class="dialogue-option qb-reset">Back to the defaults</button></div>';
-      body.querySelectorAll('select').forEach((s) => s.addEventListener('change', () => { setQuickSlot(g, Number(s.dataset.slot), s.value || null); draw(body); }));
-      body.querySelector('.qb-reset').addEventListener('click', () => { QB_DEFAULT.forEach((k, i) => setQuickSlot(g, i, k)); draw(body); });
+      body.querySelectorAll('select').forEach((s) => s.addEventListener('change', () => {
+        setQuickSlot(g, Number(s.dataset.slot), s.value || null);
+        draw(body);
+        body.querySelector(`select[data-slot="${s.dataset.slot}"]`)?.focus?.({ preventScroll: true });
+      }));
+      body.querySelector('.qb-reset').addEventListener('click', () => {
+        QB_DEFAULT.forEach((k, i) => setQuickSlot(g, i, k));
+        draw(body);
+        body.querySelector('.qb-reset')?.focus?.({ preventScroll: true });
+      });
     };
     this.ui.openModal('Quick bar', draw);
   }

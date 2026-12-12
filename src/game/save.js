@@ -103,6 +103,7 @@ export function snapshot(game) {
     equipment: game.equipment.serialize(),
     bank: game.bank.serialize(),
     quests: game.quests,
+    primaryQuestId: game.primaryQuestId,
     achievements: [...game.achievements],
     totalKills: game.totalKills,
     bossKills: game.bossKills,
@@ -559,6 +560,8 @@ function loadFields(game, data) {
       if (v && typeof v === 'object') game.quests[k] = { ...game.quests[k], ...v };
     }
   }
+  game.primaryQuestId = typeof data.primaryQuestId === 'string' && game.quests[data.primaryQuestId]?.state === 'active'
+    ? data.primaryQuestId : null;
   if (Array.isArray(data.achievements)) game.achievements = new Set(data.achievements);
   if (typeof data.totalKills === 'number') game.totalKills = data.totalKills;
   if (typeof data.bossKills === 'number') game.bossKills = data.bossKills;

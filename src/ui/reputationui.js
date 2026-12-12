@@ -53,19 +53,21 @@ export function regionsPanelHTML(game) {
 }
 
 /** Add the Regions view to the Journal tab, and the region pill. */
-export function installReputationUI(ui, PANEL_TABS, SUBTAB_LABELS) {
+export function installReputationUI(ui, PANEL_TABS) {
   if (typeof document === 'undefined' || ui._repUI) return;
   ui._repUI = true;
   const game = ui.game;
   // The view sits beside Quests and Awards in the Journal tab.
   if (PANEL_TABS?.quests && !PANEL_TABS.quests.includes('regions')) PANEL_TABS.quests.push('regions');
-  if (SUBTAB_LABELS) SUBTAB_LABELS.regions = 'Regions';
   const body = document.getElementById('panel-body');
   let view = document.querySelector('#panel-body .panel-view[data-view="regions"]');
   if (body && !view) {
     view = document.createElement('section');
     view.className = 'panel-view hidden';
     view.dataset.view = 'regions';
+    view.id = 'panel-view-regions';
+    view.setAttribute('role', 'tabpanel');
+    view.setAttribute('aria-labelledby', 'journal-tab-regions');
     view.innerHTML = '<div id="region-panel"></div>';
     body.appendChild(view);
   }
@@ -77,12 +79,7 @@ export function installReputationUI(ui, PANEL_TABS, SUBTAB_LABELS) {
     panel.querySelectorAll('.rep-title-btn').forEach((b) => b.addEventListener('click', () => { setRepTitle(game, b.dataset.region || null); render(); }));
     if (body) body.scrollTop = sc;
   };
-  // The panel's title and a fresh draw whenever the view is shown.
-  const setTitle = ui._setPanelTitle.bind(ui);
-  ui._setPanelTitle = (v) => {
-    setTitle(v);
-    if (v === 'regions') { const el = ui.el.panelTitle || ui.el.panelHead; if (el) el.textContent = 'Region Reputation'; }
-  };
+  // A fresh draw whenever the view is shown.
   const show = ui._showPanelView.bind(ui);
   ui._showPanelView = (v) => { show(v); if (v === 'regions') render(); };
   ui.bus.on('rep', () => ui._soon('rep', render, 400));

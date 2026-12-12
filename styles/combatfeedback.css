@@ -1,0 +1,53 @@
+/* Skill cooldowns. The fill drains behind the art's caption so even the last
+   fraction of a second stays legible. The bottom strip is reserved for state. */
+#game-root #ability-buttons {
+  --cf-ink: #14202b;
+  --cf-cream: #fffaf0;
+  --cf-mint: #8fdcac;
+  --cf-gold: #f5c451;
+}
+#game-root #ability-buttons .ab-meter {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transform: scaleY(0);
+  transform-origin: bottom;
+  background: rgb(20 32 43 / 58%);
+  box-shadow: inset 0 2px var(--cf-mint);
+}
+#game-root #ability-buttons .ability-btn:not(.locked) .ab-cd {
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: max-content;
+  height: auto;
+  padding: 1px 3px;
+  font: 900 12px / 1.15 var(--font);
+  font-variant-numeric: tabular-nums;
+  background: var(--cf-ink);
+  color: var(--cf-cream);
+  border-radius: 6px;
+  pointer-events: none;
+}
+#game-root #ability-buttons .ability-btn .ab-cd:empty { display: none; }
+#game-root #ability-buttons .ability-btn.disabled:has(.ab-cd:not(:empty)) { opacity: 1; filter: none; }
+#game-root #ability-buttons .ability-btn.queueable { border-color: var(--cf-mint); }
+#game-root #ability-buttons .ability-btn.queueable .ab-cost { visibility: hidden; }
+#game-root #ability-buttons .ability-btn.queueable .ab-state {
+  background: var(--cf-mint);
+  color: var(--cf-ink);
+}
+#game-root #ability-buttons .ability-btn.queued .ab-state {
+  background: var(--cf-gold);
+  color: var(--cf-ink);
+}
+#game-root #ability-buttons .ability-btn:is(.queueable, .queued, .active) .ab-cd { top: 40%; }
+#game-root #ability-buttons .ability-btn:is(.queueable, .queued) .ab-state {
+  font-size: 10px;
+  line-height: 1.15;
+  inset-inline: 1px;
+}
+@media (pointer: fine) and (min-width: 1180px) and (min-height: 720px) {
+  #game-root #ability-buttons .ability-btn:not(.locked) .ab-cd { font-size: 15px; }
+  #game-root #ability-buttons .ability-btn:is(.queueable, .queued) .ab-state { font-size: 12px; }
+}

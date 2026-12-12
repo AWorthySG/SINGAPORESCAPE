@@ -11,7 +11,7 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { STATIONS, MRT_FARE } from '../src/data/transport.js';
 import { xpForLevel } from '../src/data/xp.js';
-import { gearSlotLabel } from '../src/ui/gearcompareui.js';
+import { carriedForSlot, gearSlotLabel, openGearSlot } from '../src/ui/gearcompareui.js';
 import { redraw } from '../src/ui/salvageui.js';
 import { UI } from '../src/ui/ui.js';
 
@@ -29,6 +29,77 @@ function newGame(jobClass = 'swordsman') {
   g.ui = new Proxy(ui, { get: (t, k) => (k === 'closeModal' ? () => { t.closed++; } : k in t ? t[k] : () => {}) });
   return { g, ui };
 }
+
+test('the slot picker checks class, levels, hands and ammunition before offering a swap', () => {
+  const { g } = newGame('archer');
+  const carry = (...ids) => { g.inventory.slots = ids.map((id) => ({ id, qty: 1 })); };
+  const choices = (slot) => carriedForSlot(g, slot).map((s) => s.id);
+  g.equipment.set('weapon', 'shortbow');
+  g.equipment.clearSlot('shield');
+  g.skills.xp.defence = g.skills.xp.ranged = xpForLevel(99);
+  carry('bronze_quiver', 'wooden_shield', 'bronze_tackle_box', 'iron_dagger', 'bronze_rounds', 'bronze_arrow');
+  assert.deepEqual(choices('shield'), ['bronze_quiver']);
+  assert.deepEqual(choices('weapon'), []);
+  assert.deepEqual(choices('ammo'), ['bronze_arrow']);
+  g.jobClass = 'fisher';
+  g.equipment.set('weapon', 'bronze_casting_rod');
+  assert.deepEqual(choices('shield'), ['bronze_tackle_box']);
+  g.jobClass = 'pistoler';
+  g.equipment.set('weapon', 'bronze_pistol');
+  assert.deepEqual(choices('ammo'), ['bronze_rounds']);
+  g.skills.xp.defence = 0;
+  carry('kelong_claw_ring');
+  assert.deepEqual(choices('ring'), []);
+});
+
+test('a slot opens a preview first, equips the chosen quality in the requested hand and links the empty guide', (t) => {
+  const { g } = newGame('rogue');
+  g.inventory.clear();
+  g.equipment.set('weapon', 'bronze_dagger');
+  g.equipment.clearSlot('shield');
+  g.inventory.add('bronze_dagger', 1);
+  g.inventory.add('bronze_dagger', 2, 'fine');
+  assert.deepEqual(carriedForSlot(g, 'weapon').map((s) => s.q), ['fine']);
+  assert.deepEqual(carriedForSlot(g, 'shield').map((s) => s.q), ['fine', null]);
+  const element = () => ({
+    children: [], attrs: {}, dataset: {}, setAttribute(k, v) { this.attrs[k] = v; },
+    removeAttribute(k) { delete this.attrs[k]; }, appendChild(node) { this.children.push(node); },
+    append(...nodes) { this.children.push(...nodes); }, replaceChildren(...nodes) { this.children = nodes; },
+    querySelector() { return null; }, querySelectorAll() { return []; },
+  });
+  const before = globalThis.document;
+  globalThis.document = { createElement: element };
+  t.after(() => { if (before === undefined) delete globalThis.document; else globalThis.document = before; });
+  const body = element();
+  let guide;
+  const ui = {
+    game: g, el: { modalBody: body }, _gearStats: UI.prototype._gearStats,
+    openModal(title, render) { this.modal = { title, render }; render(body); },
+    closeModal() { this.modal = null; }, rememberModal() {}, setModalBack() {},
+    openGearGuide(slot) { guide = slot; },
+  };
+  for (const slot of ['shield', 'weapon']) {
+    openGearSlot(ui, slot);
+    const first = body.children[0].children.find((row) => row.className === 'eq-picker-choice');
+    assert.match(first.innerHTML, /Fine Bronze dagger/i);
+    first.onclick();
+    assert.equal(ui.modal.title, 'Compare gear');
+    const [hands, details] = body.children[0].children;
+    assert.equal(hands.children.find((b) => b.attrs['aria-pressed'] === 'true').textContent, gearSlotLabel(slot));
+    assert.equal(g.equipment.qualityIn(slot), null, 'preview changes nothing');
+    // The pack can move between opening and confirming a comparison.
+    g.inventory.sort();
+    details.children.find((node) => node.className.startsWith('gc-equip')).onclick();
+    assert.equal(g.equipment.qualityIn(slot), 'fine');
+    assert.equal(ui.modal, null);
+  }
+  openGearSlot(ui, 'shield');
+  body.children[0].children[0].children[0].onclick();
+  assert.equal(g.equipment.get('shield'), null);
+  openGearSlot(ui, 'cape');
+  body.children[0].children.find((b) => b.textContent === 'Gear Guide').onclick();
+  assert.equal(guide, 'cape');
+});
 
 test('the Fisher Gear Guide recommends tackle boxes and armour the class can wear', (t) => {
   const { g } = newGame('fisher');

@@ -1,0 +1,112 @@
+/* Match the active tab's header colour (interface-colours.css). Let the
+   available panel width decide whether the search icon has its label too. */
+#game-root #sidepanel #panel-head {
+  container-type: inline-size;
+  gap: 4px;
+  padding-inline: 10px 6px;
+}
+#game-root #sidepanel #panel-head :is(#keyboard-help, .ps-btns) { margin-left: 0; }
+#game-root #sidepanel #panel-head :is(#panel-find, #panel-expand, #panel-pin) {
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 2px 6px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  background: var(--wk-cream);
+  box-shadow: var(--wk-pill-shadow);
+  color: var(--wk-ink);
+  font: 850 max(12px, var(--fs-xs)) / 1 var(--font);
+  cursor: var(--cur-pointer);
+}
+#game-root #sidepanel #panel-head #panel-find { display: inline-flex; min-width: 32px; padding-inline: 3px; }
+#game-root #sidepanel #panel-head #panel-find img { flex: none; }
+#game-root #sidepanel #panel-head #panel-find span,
+#game-root #sidepanel #panel-head #panel-expand { display: none; }
+@container (min-width: 350px) {
+  #game-root #sidepanel #panel-head #panel-find { padding-inline: 7px; }
+  #game-root #sidepanel #panel-head #panel-find span { display: inline; }
+}
+/* Narrow mouse windows keep the keyboard and sizing buttons too. */
+@media (pointer: fine) and (min-width: 541px) and (max-width: 999px) {
+  #game-root #sidepanel #panel-head { flex-wrap: wrap; justify-content: flex-end; }
+  #game-root #sidepanel #panel-head #panel-title { flex: 1 0 100%; }
+}
+#game-root #sidepanel #panel-head :is(#panel-pin[aria-pressed="true"], #panel-expand[aria-expanded="true"]) {
+  background: var(--wk-mint);
+}
+@media (hover: hover) {
+  #game-root #sidepanel #panel-head :is(#panel-find, #panel-pin):hover { background: var(--wk-mint-hi); }
+}
+#game-root #sidepanel #panel-head :is(#panel-find, #panel-expand, #panel-pin, #panel-collapse):focus-visible {
+  outline: 1px solid var(--wk-ink);
+  outline-offset: 3px;
+  box-shadow: var(--wk-ring-band);
+}
+
+@media (pointer: coarse) {
+  #game-root #sidepanel #panel-head { padding-block: 3px 4px; }
+  #game-root #sidepanel #panel-head :is(#panel-find, #panel-expand, #panel-pin, #panel-collapse) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* Close already has a full touch target. Its old halo reached over Pin. */
+  #game-root #sidepanel #panel-head #panel-collapse::before { content: none; }
+  /* Quick Actions has one launcher. The tray and food slot are separate. */
+  #game-root.custom-touch-layout #quickbar { left: calc(var(--ctl-quick-x) - var(--ctl-quick-size) / 2); }
+  #game-root.custom-touch-layout #joystick::after { inset: -6px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root #sidepanel #panel-head #panel-expand { display: inline-flex; }
+  /* Keep the drag grip above the title, clear of every button. */
+  #game-root #sidepanel:not(.collapsed) .sheet-handle { left: 0; width: 64px; }
+  #game-root #sidepanel:not(.collapsed) .sheet-handle::before { top: 4px; }
+  #game-root #sidepanel #panel-title { padding-top: 5px; }
+  #game-root #joystick::after { bottom: -8px; }
+}
+
+/* Leave space on the right for the food slot and the upper skill arc.
+   At 320px the two-column card spans x=10..109, food starts at x=127. */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 363px) {
+  #game-root { --dk-pill-w: 44px; --dk-pill-h: 44px; --dk-card-room: 130px; }
+  #game-root #centre-hud #ability-bar #auto-seg { grid-template-columns: repeat(2, max-content); }
+  #game-root #auto-seg #auto-battle-cfg { --dk-cfg: 44px; grid-area: 2 / 2; }
+  #game-root #auto-seg #play-hud { grid-area: 3 / 1 / 4 / 3; padding-inline: 4px; }
+}
+
+/* The editor uses the viewport's aspect ratio and the same bounds as play.
+   The drag targets can be larger than their artwork at this scale. */
+#game-root .touch-layout .layout-preview {
+  width: min(100%, 380px);
+  height: auto;
+  overflow: hidden;
+  border: 2px solid var(--wk-ink);
+  background: var(--wk-mint-soft);
+}
+#game-root .touch-layout .layout-preview.portrait { width: min(100%, 146px); }
+#game-root .touch-layout .layout-reserved {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--wk-line);
+  border-radius: 6px;
+  background: repeating-linear-gradient(135deg, #d3dcd5 0 4px, #c5d1ca 4px 8px);
+  color: var(--wk-ink);
+  font: 800 10px / 1 var(--font);
+}
+#game-root .touch-layout .layout-control {
+  background: var(--wk-petrol);
+  border-color: var(--wk-ink);
+  color: var(--wk-cream-hi);
+  white-space: nowrap;
+}
+#game-root .touch-layout .layout-control::before {
+  position: absolute;
+  content: "";
+  width: 44px;
+  height: 44px;
+}
+#game-root .touch-layout .layout-fields input { min-height: 44px; }

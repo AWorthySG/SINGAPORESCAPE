@@ -6,9 +6,10 @@
 // outside closes it. It searches the same index as the Codex window's Search
 // (game/lookup.js), and its last row carries the words over to that page.
 import { searchCommands, itemVerb, CMD_LIMIT } from '../game/cmdindex.js';
-import { QB_ACTIONS, runQuickAction, goSkill } from '../game/quickbar.js';
+import { QB_ACTIONS, runQuickAction, goSkill, lifeCommandLabel } from '../game/quickbar.js';
 import { regionInfo } from '../game/regioninfo.js';
 import { getItem } from '../data/items.js';
+import { QUESTS } from '../data/quests.js';
 import { qbIconHTML, typing } from './quickbar.js';
 import { openEntry, openSearch } from './encyclopediaui.js';
 import { lookupSub, shopKeeper } from '../game/lookup.js';
@@ -22,7 +23,16 @@ const VERB = { equip: 'Equip', eat: 'Eat', drink: 'Drink', bank: 'Fetch', info: 
 export function entrySub(game, e) {
   switch (e.kind) {
     case 'window': return 'Window';
-    case 'action': { const on = game ? QB_ON(e.id, game) : null; return on === null ? 'Action' : `Action · ${on ? 'on' : 'off'}`; }
+    case 'setting': return `Settings › ${e.page}`;
+    case 'action': {
+      const primary = game?.primaryQuestId;
+      if (e.id === 'quest' && primary && game.quests?.[primary]?.state === 'active') {
+        const name = QUESTS.find((q) => q.id === primary)?.name;
+        if (name) return `Main quest · ${name}`;
+      }
+      const on = game ? QB_ON(e.id, game) : null;
+      return on === null ? 'Action' : `Action · ${on ? 'on' : 'off'}`;
+    }
     case 'skill': case 'monster': return lookupSub(game, e);   // a skill's next unlock, where a monster lives
     case 'quest': { const st = game?.quests?.[e.id]?.state; return `Quest · ${st === 'done' ? 'done' : st === 'active' ? 'in progress' : 'not started'}`; }
     case 'place': return 'Place';
@@ -36,8 +46,13 @@ export function entrySub(game, e) {
 /** The buttons a result offers: [main, other?] labels. */
 export function entryVerbs(game, e) {
   switch (e.kind) {
-    case 'window': return ['Open'];
-    case 'action': return ['Do it'];
+    case 'window': case 'setting': return ['Open'];
+    case 'action': {
+      if (e.id.startsWith('life:')) return [lifeCommandLabel(game, e.id.slice(5))];
+      const on = QB_ON(e.id, game);
+      if (on !== null) return [on ? 'Turn off' : 'Turn on'];
+      return [{ eat: 'Eat', potion: 'Drink', equip: 'Equip', home: 'Teleport', grave: 'Teleport' }[e.id] || 'Go'];
+    }
     case 'skill': return e.go ? ['Guide', 'Go'] : ['Guide'];
     case 'quest': return game?.quests?.[e.id]?.state === 'done' ? ['Journal'] : ['Go', 'Journal'];
     case 'place': return ['Go', 'Map'];
@@ -56,6 +71,7 @@ export function runEntry(ui, e, other = false) {
   const verb = entryVerbs(game, e)[other ? 1 : 0];
   if (!verb) return false;
   switch (e.kind) {
+    case 'setting': return ui.revealSetting(e.id);
     case 'window': case 'action': return runQuickAction(game, e.id, ui);
     case 'skill': return verb === 'Go' ? goSkill(game, e.id) : ui.openSkillGuide(e.id);
     case 'quest': return verb === 'Go' ? game.questTravel(e.id) : ui.showPanelView('quests');
@@ -117,8 +133,8 @@ export class CmdSearch {
     el.id = 'cmd-search';
     el.className = 'hidden';
     el.innerHTML = '<div class="cs-box" role="dialog" aria-modal="true" aria-label="Search" tabindex="-1">'
-      + '<input type="search" class="cs-input" placeholder="Search windows, skills, places, quests, monsters, items…" autocomplete="off" spellcheck="false" aria-label="Search" />'
-      + '<div class="cs-list" role="listbox"></div><div class="cs-hint">Enter: do it · Up/Down: choose · Esc: close</div></div>';
+      + '<input type="search" class="cs-input" placeholder="Find items, skills, settings, places…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="cmd-results" aria-label="Search" />'
+      + '<div class="cs-list" id="cmd-results" role="listbox" aria-label="Results"></div><div class="cs-hint">Enter to select · ↑ ↓ to choose · Esc to close</div></div>';
     const input = el.querySelector('.cs-input');
     input.addEventListener('input', () => { this.sel = 0; this.update(input.value); });
     input.addEventListener('keydown', (e) => {
@@ -164,23 +180,26 @@ export class CmdSearch {
   }
 
   update(text) {
-    this.results = searchCommands(this.game, text, CMD_LIMIT);
+    this.results = searchCommands(this.game, text, CMD_LIMIT, this.ui.settingCommands);
     this.draw(text);
   }
 
   draw(text = this.el.querySelector('.cs-input').value) {
     const list = this.el.querySelector('.cs-list');
+    const input = this.el.querySelector('.cs-input');
+    if (this.results.length) input.setAttribute('aria-activedescendant', 'cmd-result-' + this.sel);
+    else input.removeAttribute('aria-activedescendant');
     // The words carried over to the Codex window's Search: every match, grouped, with pages.
     const more = text.trim() ? `<button type="button" class="cs-codex">🔎 Search the Codex for “${esc(text.trim())}”</button>` : '';
     if (!this.results.length) {
-      list.innerHTML = `<div class="cs-empty">${text.trim() ? 'Nothing matches. Try fewer letters.' : 'Type a few letters: <b>bank</b>, <b>smlt</b>, <b>map</b>, a monster, a quest, an item…'}</div>${more}`;
+      list.innerHTML = `<div class="cs-empty">${text.trim() ? 'Nothing matches. Try fewer letters.' : 'Try <b>bank</b>, <b>map</b>, <b>download</b>, <b>text size</b> or a quest name.'}</div>${more}`;
       return;
     }
     list.innerHTML = this.results.map((e, i) => {
       const [main, alt] = entryVerbs(this.game, e);
-      return `<div class="cs-row${i === this.sel ? ' sel' : ''}" role="option" aria-selected="${i === this.sel}" data-i="${i}">`
+      return `<div class="cs-row${i === this.sel ? ' sel' : ''}" id="cmd-result-${i}" role="option" aria-selected="${i === this.sel}" data-i="${i}">`
         + `<span class="cs-ic">${qbIconHTML(e.icon, 26)}</span><span class="cs-text"><b>${esc(e.label)}</b><small>${esc(entrySub(this.game, e))}</small></span>`
-        + `<button type="button" class="cs-main">${main}</button>${alt ? `<button type="button" class="cs-alt">${alt}</button>` : ''}</div>`;
+        + `<button type="button" class="cs-main">${esc(main)}</button>${alt ? `<button type="button" class="cs-alt">${alt}</button>` : ''}</div>`;
     }).join('') + more;
     list.querySelector('.cs-row.sel')?.scrollIntoView?.({ block: 'nearest' });
   }

@@ -1,4 +1,5 @@
 import { QUESTS } from '../data/quests.js';
+import { shortcutLabel } from '../data/keyboard.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { ITEMS } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -73,6 +74,12 @@ function questCard(game, d, state, guide, open) {
   const stamp = district ? `<span class="journal-art" style="--district-ink:${district.ink};--district-paper:${district.paper}"><img src="${esc(district.src)}" alt="" width="32" height="32" loading="lazy" decoding="async"></span>`
     : `<span class="jp-icon" aria-hidden="true">${glyphArtHTML('ui-quest-unknown', '&#128220;', 30)}</span>`;
   const brief = `<span class="q-desc">${linkHTML(game, d.desc)}</span>`;
+  const details = `<details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${d.id}">Quest details</summary>${brief}${rewardsHTML(d)}</details>`;
+  const main = first && d.id === game.primaryQuestId;
+  const action = main ? `Clear ${d.name} as main quest` : `Set ${d.name} as main quest`;
+  const footer = first ? `<div class="jp-quest-footer">${details}
+    <button type="button" class="jp-main-quest" data-main-quest="${d.id}" data-journal-focus="main-${d.id}"
+      aria-pressed="${main}" aria-label="${esc(action)}" title="${esc(action)}">${main ? 'Main quest' : 'Set main'}</button></div>` : details;
   const next = state !== 'done' && guide.text ? `<div class="q-foot journal-next">
     <div class="q-next"><b>${canGo ? 'Next step' : 'Requirement'}</b><span>${linkHTML(game, guide.text)}</span></div>
     ${canGo ? `<button type="button" class="q-go" data-quest="${d.id}" data-journal-focus="go-${d.id}" aria-label="Go to the next step for ${esc(d.name)}">Go</button>` : ''}</div>` : '';
@@ -82,7 +89,7 @@ function questCard(game, d, state, guide, open) {
     ${next}
     ${tp ? `<div class="q-foot"><button type="button" class="q-go q-tp" data-tp="${d.id}" data-journal-focus="tp-${d.id}" aria-label="Teleport to ${esc(d.region || d.name)}">Teleport</button></div>` : ''}
     ${choiceLineHTML(game, d.id)}
-    <details class="journal-brief"${open ? ' open' : ''}><summary data-journal-focus="brief-${d.id}">Quest details</summary>${brief}${rewardsHTML(d)}</details>
+    ${footer}
   </article>`;
 }
 
@@ -126,6 +133,10 @@ export function renderQuestJournal(ui, panel) {
     <span class="ab-status">${game.autoQuest ? 'On' : 'Off'}${aqName ? ` · ${esc(aqName)}` : ''}</span></span></button>`;
   const inOrder = lists[id].map((d) => ({ d, guide: game.questGuide(d.id) }));
   if (id === 'notStarted') inOrder.sort((a, b) => (a.guide.kind === 'none') - (b.guide.kind === 'none'));
+  const main = id === 'active' && lists.active.find((d) => d.id === game.primaryQuestId);
+  const key = (action) => `<kbd>${esc(shortcutLabel(game.shortcutBindings, action))}</kbd>`;
+  const shortcut = id === 'active' && lists.active.length ? `<p class="jp-quest-shortcut">
+    ${key('J')} or ${key('Shift+Q')} · ${main ? `Next step for <b>${esc(main.name)}</b>` : 'Next step for the first available quest. Set a main quest to choose.'}</p>` : '';
   const openBriefs = new Set([...panel.querySelectorAll('.journal-brief[open]')].map((el) => el.closest('[data-quest]').dataset.quest));
   const extrasOpen = panel.querySelector('.journal-extras')?.open;
   const cards = inOrder.map(({ d, guide }) => questCard(game, d, id, guide, openBriefs.has(d.id))).join('');
@@ -138,7 +149,7 @@ export function renderQuestJournal(ui, panel) {
   const filters = VIEWS.map(([key, name]) => `<button type="button" data-journal-view="${key}" data-journal-focus="view-${key}" aria-pressed="${key === id}">
     ${name} <span>${lists[key].length}</span></button>`).join('');
   const html = `${lists.active.length ? '' : advice}
-    <h3 class="journal-heading">${heading}</h3>${cards || `<p class="journal-empty">${empty}</p>`}
+    <h3 class="journal-heading">${heading}</h3>${shortcut}${cards || `<p class="journal-empty">${empty}</p>`}
     ${auto}
     <details class="journal-extras"${extrasOpen ? ' open' : ''}><summary data-journal-focus="activities"><span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-objective', '&#127919;', 28)}</span><span class="jp-row-label">Other goals and bounties</span>${game.worldEvents?.active ? ' <span class="q-chip active">Event live</span>' : ''}</summary>
     ${lists.active.length ? advice : ''}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`;
@@ -182,6 +193,12 @@ export function renderQuestJournal(ui, panel) {
     content.innerHTML = html;
   }
   ui._journalHTML = html;
+  for (const b of content.querySelectorAll('[data-main-quest]')) {
+    b.addEventListener('click', () => {
+      const id = b.dataset.mainQuest;
+      game.setPrimaryQuest(id === game.primaryQuestId ? null : id);
+    });
+  }
   for (const b of content.querySelectorAll('.journal-card .q-go[data-quest]')) {
     b.addEventListener('click', () => {
       const task = questReturnTask(ui, b.closest('.journal-card'), b);

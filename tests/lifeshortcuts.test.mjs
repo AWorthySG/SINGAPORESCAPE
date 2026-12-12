@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
-import { QB_ACTIONS, LIFE_SHORTCUTS, startLifeSkill, lifeShortcutHint, runQuickAction } from '../src/game/quickbar.js';
+import { QB_ACTIONS, LIFE_SHORTCUTS, startLifeSkill, lifeShortcutHint, lifeShortcutPlan, runQuickAction } from '../src/game/quickbar.js';
 import { bestGatherNode, bestGatherPick, topGatherSource } from '../src/game/whatnext.js';
 import { gatherSources } from '../src/game/skillguide.js';
 import { zoneLevel } from '../src/data/world.js';
@@ -225,5 +225,53 @@ test('the Life skills button opens the grid: every skill, its level and what a t
   assert.equal(title, 'Life skills');
   for (const s of LIFE_SHORTCUTS) assert.ok(body.innerHTML.includes(`data-life="${s}"`), s);
   assert.ok(body.innerHTML.includes('Nothing to make yet'));
+  assert.doesNotMatch(body.innerHTML, />Go<\/span>/);
+  assert.match(body.innerHTML, /For Bronze bar<\/strong>Bring Copper ore ×1 · Tin ore ×1/);
+  assert.match(body.innerHTML, />Open guide<\/span>/);
   assert.ok(bar);
+});
+
+test('Life skills previews the first automatic recipe and counts only the inputs it will use', () => {
+  const game = fresh();
+  game.makeQty = 1;   // the amount for manual station actions does not limit Make all
+  game.inventory.add('raw_chicken', 3);
+  game.inventory.add('copper_ore', 5);
+  game.inventory.add('tin_ore', 2);
+  game.inventory.add('bronze_bar', 1);
+  game.inventory.add('hammer', 1);
+  const body = { innerHTML: '', querySelectorAll: () => [] };
+  new QuickBar({ game, openModal: (title, draw) => draw(body) }).openLife();
+  const card = (skill) => body.innerHTML.split(`data-life="${skill}"`)[1].split('</button>')[0];
+  assert.match(card('cooking'), /Cooked chicken · 3 batches<\/strong>Raw chicken ×3/);
+  assert.match(card('smithing'), /Bronze bar · 2 batches<\/strong>Copper ore ×2 · Tin ore ×2/);
+  assert.match(card('smithing'), />Make all<\/span>/);
+  assert.equal(game.inventory.count('tin_ore'), 2, 'previews do not consume materials');
+  assert.equal(game.makeQty, 1);
+});
+
+test('Life skill actions follow the current tools, guide, log quantity and crop state', () => {
+  const game = fresh();
+  const action = (s) => lifeShortcutPlan(game, s).action;
+  assert.equal(action('woodcutting'), 'See requirements');
+  game.inventory.add('bronze_axe', 1);
+  assert.equal(action('woodcutting'), 'Start gathering');
+  for (const s of ['sailing', 'photography', 'textile_arts', 'music']) assert.equal(action(s), 'Open guide');
+  game.inventory.add('tinderbox', 1);
+  game.inventory.add('logs', 1);
+  assert.equal(action('firemaking'), 'Light fire');
+  game.inventory.add('logs', 2);
+  assert.equal(action('firemaking'), 'Choose logs');
+  assert.equal(lifeShortcutPlan(game, 'firemaking').detail, '3 logs to burn');
+  game.inventory.add('chilli_seed', 2);
+  assert.equal(action('farming'), 'Plant seeds');
+  const farm = game.world.objects.find((o) => o.def?.type === 'farm');
+  farm.crop = 'chilli';
+  farm.growLeft = 0;
+  assert.equal(action('farming'), 'Harvest crop');
+  assert.equal(lifeShortcutPlan(game, 'farming').detail, 'Chilli');
+  game.inventory.add('kampong_feed', 4);
+  assert.equal(action('kampong_keeping'), 'Feed animals');
+  assert.equal(lifeShortcutPlan(game, 'kampong_keeping').detail, 'Kampong feed ×4');
+  game.inventory.add('kangkong', 3);
+  assert.equal(lifeShortcutPlan(game, 'kampong_keeping').detail, 'Kangkong ×3', 'hens choose their treat before plain feed');
 });

@@ -36,7 +36,7 @@ test('a Journal view only advertises a shortcut if it has one', () => {
     withDocument({ getElementById: () => row }, () => UI.prototype._renderSubtabs.call({}, 'quests', 'quests'));
   } finally { PANEL_TABS.quests = previous; }
   assert.match(row.innerHTML, /data-view="quests" aria-keyshortcuts="4"[^>]*>Quests<kbd[^>]*>4<\/kbd>/);
-  assert.match(row.innerHTML, /data-view="regions">[^<]+<\/button>/);
+  assert.match(row.innerHTML, /data-view="regions" id="journal-tab-regions" aria-controls="panel-view-regions">Regions<\/button>/);
   assert.doesNotMatch(row.innerHTML, /undefined/);
 });
 
@@ -56,6 +56,12 @@ test('active quest cards are rendered once above the optional Journal details', 
   assert.match(html, /<details class="path-card [^"]+" data-tier="neutral"><summary/);
   assert.match(html, /<details class="quest-row cross-card"><summary/);
   assert.match(html, /data-journal-view="active"[^>]*aria-pressed="true"/);
+  assert.match(html, /data-main-quest="rq_kampong_glam"[^>]*aria-pressed="false"[^>]*>Set main/);
+  game.setPrimaryQuest(target);
+  game.shortcutBindings = { J: 'Shift+J' };
+  UI.prototype.renderQuestPanel.call(ui);
+  assert.match(questPanel.innerHTML, /data-main-quest="rq_kampong_glam"[^>]*aria-pressed="true"[^>]*>Main quest/);
+  assert.match(questPanel.innerHTML, /<kbd>Shift\+J<\/kbd> or <kbd>Shift\+Q<\/kbd> · Next step for/);
   assert.doesNotMatch(html, /class="journal-art"/);
   game.zonesVisited.add('Kampong Glam');
   UI.prototype.renderQuestPanel.call(ui);

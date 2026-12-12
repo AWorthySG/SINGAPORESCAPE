@@ -1,9 +1,9 @@
 // The keyboard guide and Compendium share these labels and keycaps.
 const panels = [
   ['1', 'inventory', 'Bag'], ['2', 'skills', 'Skills'], ['3', 'combat', 'Active skills'],
-  ['4', 'quests', 'Quest Journal'], ['5', 'settings', 'Settings'],
-  ['6', 'equipment', 'Worn Equipment'], ['7', 'prayer', 'Blessings'],
-  ['8', 'stats', 'Combat stats'], ['9', 'story', 'Story'], ['0', 'achievements', 'Achievements'],
+  ['4', 'quests', 'Quests'], ['5', 'settings', 'Settings'],
+  ['6', 'equipment', 'Gear'], ['7', 'prayer', 'Blessings'],
+  ['8', 'stats', 'Combat stats'], ['9', 'story', 'Story'], ['0', 'achievements', 'Awards'],
 ];
 
 export const PANEL_SHORTCUTS = Object.fromEntries(panels.map(([key, view]) => [view, key]));
@@ -63,7 +63,9 @@ export const KEYBOARD_GROUPS = [
     ['Confirm the preview', 'Enter', 'A (all)'],
   ]],
   ['Shop and Offering Shrine', [
-    ['Point at an item to select a quantity', '1', '5', 'X (10)', 'A (all)'],
+    ['Choose a quantity on a focused shop item', '1', '5', 'X (10)', 'A (buy 100 or sell all)'],
+    ['Buy or review the selected sale', 'Enter'],
+    ['Point at a shrine offering', '1', '5', 'X (10)', 'A (all)'],
   ]],
 ];
 

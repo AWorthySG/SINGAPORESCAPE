@@ -19,6 +19,30 @@ export const SETTINGS_SECTION_ART = {
 
 export const GRAPHICS_PRESET_NAMES = { high: 'High', performance: 'Performance 2.5D', low: 'Low' };
 
+// A complete alternative name should outrank a partial name elsewhere
+// (for example, “offline” should find the pack ahead of the spell “Let’s Take This Offline”).
+const SETTING_ALIASES = {
+  'Downloadable content pack': ['download', 'offline', 'artwork', 'assets', 'update download', 'preload', 'cache'],
+  'Bigger menu text': ['text size', 'font size', 'large text', 'accessibility'],
+  'Touch layout': ['joystick', 'button positions', 'mobile controls', 'phone controls'],
+  'Keyboard shortcuts (?)': ['hotkeys', 'key bindings', 'rebind controls'],
+  'Minimal HUD': ['hide panels', 'hide interface'],
+  'Immersive HUD': ['fade hud', 'walking interface'],
+  'Colour-blind friendly': ['colour blind', 'colorblind', 'accessibility'],
+  'Reduce motion': ['reduced animation', 'flashes', 'accessibility'],
+  '30 FPS battery mode': ['battery saver', 'power', 'frame rate'],
+  'Show performance': ['fps', 'frame times'],
+  Vibration: ['haptics', 'buzz'],
+  Graphics: ['graphics quality', 'low graphics', 'high graphics', 'performance 2 5d'],
+  Sound: ['mute', 'audio'],
+};
+
+export function settingCommand(label, page) {
+  const aliases = SETTING_ALIASES[label] || [];
+  const words = [...aliases, page, 'settings', label].join(' ');
+  return { kind: 'setting', id: label, label, words, aliases, page, icon: { tab: 'settings' } };
+}
+
 export function graphicsPreset(game) {
   if (game.lowFx) return 'low';
   return game.performanceDepth ? 'performance' : 'high';
@@ -34,14 +58,14 @@ export const SETTING_NOTES = {
   '30 FPS battery mode': 'Draw the world up to 30 times a second to reduce power use.',
   'Depth view': 'Tilt the camera to see further across the world',
   'Camera angle': 'How far the depth view leans back',
-  'Minimal HUD': 'Panels tuck away while you explore',
+  'Minimal HUD': 'Hide panels while exploring. Tap or hover at the edge to bring them back.',
   'XP display': 'How XP gains show on screen',
   'World labels': 'Smart shows only what matters now',
   'Bigger menu text': 'Larger words in the menus',
   'Colour-blind friendly': 'Colours and marks that are easier to tell apart',
   'Reduce motion': 'Fewer flashes, pulses and shakes',
   'Screen shake': 'On big hits and crits',
-  'Immersive HUD': 'Some of the HUD fades while you explore; a touch brings it back',
+  'Immersive HUD': 'Dim the log and tracker on quiet walks. Touch or combat restores them.',
   'Show performance': 'Show frame times and hitches during active play',
   'Tap outside a window to close it': 'Off: only the ✕ closes a window',
   Tips: 'Short hints as you play',
@@ -140,7 +164,9 @@ export function contentPackSettings() {
       api ||= await import('../contentpack.js');
       status = await api.contentPackStatus();
       offer = status.supported ? await api.contentPackOffer() : null;
-      message = status.supported ? '' : 'Downloads are unavailable in this browser.';
+      message = !status.supported ? 'Downloads are unavailable in this browser.'
+        : !status.installed || !offer ? ''
+          : offer.version === status.version ? 'Your artwork is up to date.' : 'An artwork update is available.';
     } catch {
       offer = null;
       failure = 'check';

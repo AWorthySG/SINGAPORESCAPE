@@ -99,7 +99,7 @@ test('a result\'s grey line answers the question: where an item comes from, what
   assert.match(sub('shop', 'rq_tan_medicine'), /Madam Tan .* opens after Lanterns of Pagoda Street/);
   assert.match(sub('prayer', 'thick_skin'), /^Blessing · Prayer 1 · \+10% Defence$/);
   assert.match(sub('spell', 'wind_strike'), /^Spell · Magic 1 · Runes: /);
-  assert.match(sub('ability', 'power_strike'), /ability · A heavy blow/);
+  assert.match(sub('ability', 'power_strike'), /ability · Put your weight behind your next melee blow/);
   assert.match(sub('quest', 'life_skills'), /^Quest · not started · Learn each/);
   assert.match(itemKind('ember_glyph_1'), /^Glyph/, 'not "Other"');
   // The item page's Go names the shop, not just "Shopkeeper".

@@ -339,6 +339,8 @@
 #game-root #quest-tracker .trk-direct { flex-wrap: wrap; gap: 5px 8px; }
 #game-root #quest-tracker .trk-direct > .trk-row { flex: 1 1 8.75em; }
 #game-root #quest-tracker .trk-direct-go { margin-inline-start: auto; }
+#game-root #quest-tracker .trk-primary .trk-name { color: var(--oc-petrol); }
+#game-root #quest-tracker .trk-primary .trk-ic { border-color: var(--oc-petrol); background: var(--oc-mint-soft); }
 #game-root #quest-tracker .trk-go {
   min-height: 22px;
   padding: 1px 10px;
@@ -362,6 +364,15 @@
 #game-root #quest-tracker :is(button, .trk-rows, [role="button"]):focus-visible { outline: 3px solid var(--oc-mint); outline-offset: 1px; }
 
 /* The picker keeps a visible checkbox alongside each native toggle button. */
+#game-root #modal-window .trk-main-choice {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 12px;
+  color: var(--wk-ink);
+  font-weight: 900;
+}
+#game-root #modal-window .trk-main-choice select { min-width: 0; width: 100%; min-height: 44px; }
+#game-root #modal-window .trk-main-choice small { font-weight: 700; color: var(--wk-muted); }
 #game-root #modal-body .objective-choices button[aria-pressed] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 20px;

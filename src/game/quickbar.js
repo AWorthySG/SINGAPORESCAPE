@@ -11,8 +11,9 @@
 import { POTIONS, CROP_BY_SEED, cropFor } from '../data/trades.js';
 import { ISLAND_BY_ID, ISLAND_LIFE } from '../data/islandlife.js';
 import { ISLAND_TRADES, TRADE_WORKSHOPS } from '../data/islandTrades.js';
+import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
-import { SKILL_GUIDES } from './skillguide.js';
+import { SKILL_GUIDES, TOOL_NAMES, allRecipes, gatherSources } from './skillguide.js';
 import { quickUse, quickUseChoice } from './quickuse.js';
 import { nextQuest, bestSource, bestGatherPick, bestWorkable } from './whatnext.js';
 import { nearOfferingShrine } from './salvage.js';
@@ -119,9 +120,12 @@ const NOTHING_TO_MAKE = {
   enchanting: 'You need rune essence. Use the Mining guide to find an essence deposit, then bring the essence to an enchanting table.',
 };
 
-/** The making job a shortcut would start, and where: { kind, where } or null. */
+/** A shortcut's station and the first job in its "Do all" run. */
 function makingJob(game, skill) {
-  for (const [kind, where] of MAKING[skill] || []) if (nextJob(game, kind)) return { kind, where };
+  for (const [kind, where] of MAKING[skill] || []) {
+    const first = nextJob(game, kind);
+    if (first) return { kind, where, first };
+  }
   return null;
 }
 
@@ -129,7 +133,10 @@ function makingJob(game, skill) {
  *  patch when you carry a seed you can plant; the nearest of them. */
 function patchToTend(game) {
   const lvl = game.skills.level('farming'), p = game.playerTile();
-  const seeds = game.inventory.slots.some((sl) => sl && CROP_BY_SEED[sl.id] && cropFor(CROP_BY_SEED[sl.id][0]).level <= lvl);
+  let seeds = 0;
+  for (const sl of game.inventory.slots) {
+    if (sl && CROP_BY_SEED[sl.id] && cropFor(CROP_BY_SEED[sl.id][0]).level <= lvl) seeds += sl.qty;
+  }
   let best = null, rank = 2, bd = Infinity;
   for (const o of game.world.objects) {
     if (o.def?.type !== 'farm') continue;
@@ -137,7 +144,7 @@ function patchToTend(game) {
     const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2;
     if (r < rank || (r === rank && r < 2 && d < bd)) { best = o; rank = r; bd = d; }
   }
-  return best ? { obj: best, ready: rank === 0 } : { seeds };
+  return { obj: best, ready: rank === 0, seeds };
 }
 
 /** Beekeeping's shortcut and Go: to the hive that needs you (beekeeping.js
@@ -170,29 +177,89 @@ function startKeeping(game) {
   return game.goToObject(o);
 }
 
-/** A shortcut's one-line note for the grid: what a tap would do now. */
-export function lifeShortcutHint(game, skill) {
-  if (ISLAND_BY_ID[skill]) return ISLAND_BY_ID[skill].desc;
+/** Preview the same choice startLifeSkill will make on tap. A blocked
+ *  shortcut still works: it explains what you need in the chat. */
+export function lifeShortcutPlan(game, skill) {
+  const check = (hint, detail, action = 'See requirements') => ({ action, blocked: true, hint, detail });
+  const carried = (id) => `${getItem(id).name} ×${game.inventory.count(id).toLocaleString('en-GB')}`;
+  if (ISLAND_BY_ID[skill]) return { action: 'Open guide', hint: ISLAND_BY_ID[skill].desc };
   if (GATHERING.has(skill)) {
     const pick = bestGatherPick(game, skill);
-    // (Sources your level allows, all of them past monsters' reach from here, aren't "nothing".)
-    return pick ? `${pick.src.name} (lvl ${pick.src.level})` : bestWorkable(game, skill) ? 'None safe to reach from here' : 'Nothing at your level yet';
+    if (pick) return { action: 'Start gathering', hint: `${pick.src.name} (lvl ${pick.src.level})` };
+    if (bestWorkable(game, skill)) return check('None safe to reach from here', null, 'Check route');
+    const src = gatherSources().find((s) => s.skill === skill && s.level <= game.skills.level(skill));
+    const tool = TOOL_NAMES[src?.tool];
+    return check('Nothing at your level yet', tool && `Bring ${tool}`);
   }
   if (skill === 'thieving' || skill === 'agility') {
     const src = bestSource(game, skill);
-    return src ? `${src.src.name} (lvl ${src.src.level})` : 'Nothing at your level yet';
+    if (!src) return check('Nothing at your level yet');
+    return { action: skill === 'thieving' ? 'Steal' : 'Run course', hint: `${src.src.name} (lvl ${src.src.level})` };
   }
-  if (skill === 'wau' && game.wau?.kites().length) return 'Fly your kites, auto fly on';
-  if (MAKING[skill]) return makingJob(game, skill) ? 'Make everything you can' : 'Nothing to make yet';
-  if (skill === 'firemaking') return game.burnableLogs?.().length ? 'Light a fire from your logs' : 'No logs to burn';
-  if (skill === 'farming') { const t = patchToTend(game); return t.obj ? (t.ready ? 'A crop is ready to pick' : 'Plant your seeds') : 'Nothing to plant or pick'; }
-  if (skill === 'beekeeping') { const o = game.bees?.hiveToTend(); return o ? (game.bees.state(o) === 'full' ? 'A hive is full of honey' : 'Stock a hive with a frame') : 'No hive needs you yet'; }
-  if (skill === 'kampong_keeping') { const o = game.keeping?.penToTend(); return o ? (game.keeping.state(o) === 'ready' ? 'Animals have something for you' : 'Feed a hungry pen') : 'No pen needs you yet'; }
-  if (skill === 'slayer') return 'Get a task from Rajan';
-  if (skill === 'songbirds') return game.songbirds?.hint() || '';
-  if (skill === 'hawkering') return !game.hawker?.rented ? 'Rent your stall at Marina Bay' : game.hawker.menu().length ? 'Open your stall, auto-serve on' : 'Nothing to sell yet';
-  if (skill === 'orchids') return game.orchids?.hint() || '';
-  return '';
+  if (skill === 'wau' && game.wau?.kites().length) return { action: 'Fly kites', hint: 'Fly your kites, auto fly on' };
+  if (MAKING[skill]) {
+    const job = makingJob(game, skill);
+    if (job) return { action: 'Make all', hint: 'Make everything you can', first: job.first };
+    const example = allRecipes().find((r) => r.skill === skill && r.level <= game.skills.level(skill));
+    return { ...check('Nothing to make yet'), example };
+  }
+  if (skill === 'firemaking') {
+    const logs = game.burnableLogs?.() || [];
+    if (!logs.length) return check('No logs to burn');
+    const count = logs.reduce((n, id) => n + game.inventory.count(id), 0);
+    const ready = game.hasTool('tinderbox');
+    const detail = ready ? `${count} ${count === 1 ? 'log' : 'logs'} to burn` : 'Bring a tinderbox';
+    if (count === 1 && !ready) return check('Light a fire from your logs', detail);
+    return { action: count === 1 ? 'Light fire' : 'Choose logs', hint: 'Light a fire from your logs', detail };
+  }
+  if (skill === 'farming') {
+    const t = patchToTend(game);
+    if (!t.obj) return check('Nothing to plant or pick', t.seeds ? 'All patches growing' : 'Bring seeds to plant', 'Check patches');
+    if (t.ready) return { action: 'Harvest crop', hint: 'A crop is ready to pick', detail: cropFor(t.obj.crop)?.name };
+    return { action: 'Plant seeds', hint: 'Plant your seeds', detail: `${t.seeds} ${t.seeds === 1 ? 'seed' : 'seeds'} to plant` };
+  }
+  if (skill === 'beekeeping') {
+    const o = game.bees?.hiveToTend();
+    if (!o) return check('No hive needs you yet', null, 'Check hives');
+    return game.bees.state(o) === 'full' ? { action: 'Harvest honey', hint: 'A hive is full of honey' }
+      : { action: 'Stock hive', hint: 'Stock a hive with a frame', detail: carried('hive_frame') };
+  }
+  if (skill === 'kampong_keeping') {
+    const o = game.keeping?.penToTend();
+    if (!o) return check('No pen needs you yet', null, 'Check pens');
+    return game.keeping.state(o) === 'ready' ? { action: 'Collect produce', hint: 'Animals have something for you' }
+      : { action: 'Feed animals', hint: 'Feed a hungry pen', detail: carried(game.keeping.feedFor(o)) };
+  }
+  if (skill === 'slayer') return { action: 'Visit Rajan', hint: 'Get a task from Rajan' };
+  if (skill === 'songbirds') {
+    const birds = game.songbirds, bird = birds?.bestBird(), hint = birds?.hint() || '';
+    if (!bird || !birds.hooks.length) return { action: 'Visit bird corner', hint };
+    return { action: 'Train birds', hint, detail: `${hint} · ${carried(birds.kindOf(bird).feed)}` };
+  }
+  if (skill === 'hawkering') {
+    if (!game.hawker?.rented) return { action: 'Visit stall', hint: 'Rent your stall at Marina Bay' };
+    const count = game.hawker.menu().length;
+    if (!count) return check('Nothing to sell yet', 'Cook dishes to sell');
+    return { action: 'Open stall', hint: 'Open your stall, auto-serve on', detail: `Auto-serve · ${count} ${count === 1 ? 'dish' : 'dishes'} on the menu` };
+  }
+  if (skill === 'orchids') {
+    const house = game.orchids, pot = house?.potToTend(), hint = house?.hint() || '';
+    if (pot && house.stateOf(pot) === 'bloom') return { action: 'Cut flowers', hint };
+    if (pot) return { action: 'Pot seedlings', hint, detail: carried(house.seedlings()[0].seedling) };
+    if (house?.seedlings().length) return check(hint, 'All pots growing', 'Check pots');
+    return { action: 'Visit board', hint };
+  }
+  return check('');
+}
+
+// Search runs on every keystroke. Gathering checks routes only when the
+// player starts the activity or opens the full Life skills grid.
+export function lifeCommandLabel(game, skill) {
+  return GATHERING.has(skill) ? 'Gather' : lifeShortcutPlan(game, skill).action;
+}
+
+export function lifeShortcutHint(game, skill) {
+  return lifeShortcutPlan(game, skill).hint;
 }
 
 /** Go and start a life skill (a tap in the Life skills grid). Returns true when
@@ -251,6 +318,10 @@ export function startLifeSkill(game, skill, ui = game.ui) {
 export function nextQuestStep(game) {
   const q = nextQuest(game);
   if (!q) { game.msg('No quest needs you right now.', 'system'); return false; }
+  if (q.blocked) {
+    game.msg(`${q.name} · ${q.text || 'Check the journal for the next requirement.'}`, 'system');
+    return false;
+  }
   return game.questTravel(q.id);
 }
 
@@ -261,10 +332,14 @@ const WINDOWS = [
   ['bag', 'Bag', { tab: 'inventory' }, view('inventory')],
   ['gear', 'Gear', { tab: 'equipment' }, view('equipment')],
   ['skills', 'Skills', { tab: 'skills' }, view('skills')],
-  ['combat', 'Combat', { tab: 'combat' }, view('combat')],
-  ['prayer', 'Prayer & blessings', { tab: 'prayer' }, view('prayer')],
-  ['journal', 'Quest journal', { tab: 'quests' }, view('quests')],
+  ['stats', 'Combat stats', { tab: 'combat' }, view('stats')],
+  ['passives', 'Class passives', { play: 'ui-perks' }, view('passives')],
+  ['combat', 'Active skills', { tab: 'combat' }, view('combat')],
+  ['prayer', 'Blessings', { tab: 'prayer' }, view('prayer')],
+  ['journal', 'Journal · Quests', { tab: 'quests' }, view('quests')],
   ['awards', 'Awards', { tab: 'achievements' }, view('achievements')],
+  ['story', 'Story', { tab: 'quests' }, view('story')],
+  ['regions', 'Regions', { play: 'ui-places' }, view('regions')],
   ['settings', 'Settings', { tab: 'settings' }, view('settings')],
   ['keyboard', 'Keyboard shortcuts', { play: 'ui-report' }, (ui) => ui.openKeyboardGuide?.()],
   ['map', 'World map', { play: 'ui-places' }, (ui) => ui.openWorldMap()],

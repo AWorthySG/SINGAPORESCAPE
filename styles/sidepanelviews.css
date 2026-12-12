@@ -478,9 +478,17 @@
   color: var(--sv-muted);
   box-shadow: none;
   font-weight: 800;
+  cursor: var(--cur-pointer);
+  flex-direction: column;
+}
+#game-root #sidepanel #equipment-layout .equip-slot.empty::before {
+  content: "+";
+  color: var(--sv-petrol);
+  font: 900 18px / 1 var(--font);
 }
 @media (hover: hover) {
   #game-root #sidepanel #equipment-layout .equip-slot.filled:hover { background-color: var(--sv-hover); }
+  #game-root #sidepanel #equipment-layout .equip-slot.empty:hover { border-color: var(--sv-petrol); background-color: var(--sv-mint-soft); }
 }
 #game-root #sidepanel #equipment-layout .equip-slot:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
 
@@ -578,15 +586,77 @@
 #game-root #equipment-bonuses .eq-name { color: var(--sv-ink); font-weight: 900; }
 #game-root #equipment-bonuses .eq-slot { color: var(--sv-muted); font-weight: 800; }
 #game-root #equipment-bonuses .eq-detail { padding: 6px 12px 10px; border-top: 1px dashed var(--sv-line); }
-#game-root #equipment-bonuses .eq-remove {
-  min-height: 34px;
+#game-root #equipment-bonuses :is(.eq-remove, .eq-swap),
+#game-root #inventory-empty button {
+  min-height: 44px;
+  margin-block-start: 6px;
   padding: 2px 14px;
   border: 1.5px solid var(--sv-ink);
   border-radius: 999px;
   background: var(--sv-cream-hi);
   color: var(--sv-ink);
   box-shadow: var(--sv-pill-shadow);
-  font-weight: 900;
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+  cursor: var(--cur-pointer);
+}
+#game-root #equipment-bonuses .eq-swap { margin-inline-end: 6px; background: var(--sv-mint); }
+#game-root #inventory-empty button { display: block; margin-inline: auto; background: var(--sv-mint); }
+#game-root #equipment-bonuses :is(.eq-swap, .eq-remove):focus-visible,
+#game-root #inventory-empty button:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
+
+/* Gear slot picker. The entire bag row opens its comparison on touch. */
+#game-root #modal-window .eq-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  color: var(--wk-ink);
+}
+#game-root #modal-window .eq-picker h3 { margin: 4px 0 0; font: 900 var(--fs-md) / 1.25 var(--font); }
+#game-root #modal-window .eq-picker p { margin: 0 0 4px; }
+#game-root #modal-window .eq-picker :is(.eq-picker-choice, .eq-picker-current) {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 14px;
+  background: var(--wk-cream);
+  color: var(--wk-ink);
+  box-shadow: var(--wk-pill-shadow);
+  text-align: start;
+  white-space: normal;
+  font: 900 var(--fs-sm) / 1.25 var(--font);
+}
+#game-root #modal-window .eq-picker .eq-picker-current { background: var(--wk-strip); color: var(--wk-cream-hi); }
+#game-root #modal-window .eq-picker-current button,
+#game-root #modal-window .eq-picker .wm-go,
+#game-root #modal-window .gc-view .gc-equip {
+  min-height: 44px;
+  border: 1.5px solid var(--wk-ink);
+  border-radius: 999px;
+  background: var(--wk-mint);
+  color: var(--wk-ink);
+  font: 900 var(--fs-sm) / 1.15 var(--font);
+  cursor: var(--cur-pointer);
+}
+#game-root #modal-window .eq-picker-current button { background: var(--wk-cream); padding-inline: 10px; }
+#game-root #modal-window .eq-picker-choice { cursor: var(--cur-pointer); }
+#game-root #modal-window .eq-picker-art { display: grid; place-items: center; }
+#game-root #modal-window .eq-picker-copy { min-width: 0; overflow-wrap: anywhere; }
+#game-root #modal-window .eq-picker-copy small {
+  display: block;
+  margin-top: 3px;
+  font: 700 var(--fs-xs) / 1.3 var(--font);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#game-root #modal-window .eq-picker-choice small { color: var(--wk-muted); }
+#game-root #modal-window .eq-picker-action { color: var(--wk-petrol); font-size: var(--fs-xs); }
+@media (hover: hover) {
+  #game-root #modal-window .eq-picker .eq-picker-choice:hover { background: var(--wk-hover); }
+  #game-root #modal-window .gc-view .gc-equip:hover { background: var(--wk-mint-hi); }
 }
 /* Equipment bonuses: a cream card that opens in place, with a chevron. */
 #game-root #equipment-bonuses .eq-totals {

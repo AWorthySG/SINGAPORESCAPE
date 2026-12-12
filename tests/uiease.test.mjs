@@ -289,6 +289,19 @@ test('the picker keeps multiple objectives visible with independent Go actions',
   assert.ok(setCraftingProject(g, { key, batches: 1 }));
   ui.renderTracker();
   assert.deepEqual(new Set(rowIds()), new Set([second, `craft:${key}`]), 'pinning a recipe adds a row without replacing other selections');
+  const previous = rowIds();
+  g.quests.pest_control.state = 'active';
+  g.setPrimaryQuest('pest_control');
+  ui.renderTracker();
+  assert.deepEqual(rowIds(), ['quest:pest_control', ...previous]);
+  assert.match(el.innerHTML, /Main · Pest Control/);
+  press('.trk-more');
+  assert.match(body.innerHTML, /<option value="pest_control" selected>Pest Control/);
+  assert.equal(pickerState.get('quest:pest_control:aria-disabled'), 'true');
+  assert.deepEqual(loadTrackerSelection(), new Set(previous), 'main selection is per save');
+  g.setPrimaryQuest(null);
+  ui.renderTracker();
+  assert.deepEqual(rowIds(), previous);
 });
 
 test('the Objective card tiles wear painted stickers, each over its old glyph', () => {

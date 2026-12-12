@@ -1,0 +1,93 @@
+/* Quick bar editor and Life skills, after windowkit.css and mapguides.css. */
+#game-root #modal-body :is(.life-grid, .qb-preview, .qb-edit-list) {
+  --qa-ink: #14202b;
+  --qa-cream: #fbf0de;
+  --qa-cream-hi: #fffaf0;
+  --qa-petrol: #1f4a4f;
+  --qa-mint-soft: #e4f3e9;
+  --qa-rose: #9a3f33;
+  --qa-rose-soft: #fbe1da;
+  --qa-muted: #56656b;
+  --qa-shadow: 0 3px 0 rgb(20 32 43 / 18%);
+}
+
+/* Share the top row with the level meter, leaving the whole width of a
+   phone card for the action. The entire card remains a single tap target. */
+#game-root #modal-body .life-btn {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas: "ic lv" "ic xp" "tx tx" "go go";
+  gap: 6px 10px;
+}
+#game-root #modal-body .life-ic { width: 56px; height: 56px; }
+#game-root #modal-body .life-ic :is(img, svg, .ui-ic) { width: 52px; height: 52px; }
+#game-root #modal-body .life-lv { align-self: end; justify-self: end; }
+#game-root #modal-body .life-xp { align-self: start; height: 10px; }
+#game-root #modal-body .life-txt > small {
+  display: block;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .life-txt strong { display: block; color: var(--qa-petrol); }
+#game-root #modal-body .life-go {
+  padding: 6px 4px;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .life-go.life-check { color: var(--qa-rose); background: var(--qa-rose-soft); }
+@media (hover: hover) {
+  #game-root #modal-body .life-btn:hover .life-check { background: var(--qa-cream-hi); }
+}
+
+/* Empty slots occupy no space in either group. The key stays attached to
+   its original slot even when other slots are omitted. */
+#game-root #modal-body .qb-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr));
+  gap: 10px;
+  margin: 2px 0 14px;
+  color: var(--qa-ink);
+}
+#game-root #modal-body .qb-preview section {
+  min-width: 0;
+  padding: 10px;
+  border: 2px solid var(--qa-ink);
+  border-radius: 14px;
+  box-shadow: var(--qa-shadow);
+  background: var(--qa-cream);
+}
+#game-root #modal-body .qb-preview section:first-child { background: var(--qa-mint-soft); }
+#game-root #modal-body .qb-preview h3 {
+  margin: 0 0 6px;
+  color: var(--qa-petrol);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+}
+#game-root #modal-body .qb-preview ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#game-root #modal-body .qb-preview li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font: 800 var(--fs-xs) / 1.25 var(--font);
+}
+#game-root #modal-body .qb-preview kbd,
+#game-root #modal-body .qb-edit-row > b {
+  padding: 1px 6px;
+  border: 1.5px solid var(--qa-ink);
+  border-radius: 7px;
+  box-shadow: 0 1.5px 0 var(--qa-ink);
+  background: var(--qa-cream-hi);
+  color: var(--qa-ink);
+  white-space: nowrap;
+  font: 900 var(--fs-cap) / 1.4 var(--font);
+}
+#game-root #modal-body .qb-edit-row { grid-template-columns: 32px auto minmax(0, 1fr); }
+#game-root #modal-body .qb-edit-row select { min-height: 44px; min-width: 0; max-width: 100%; }
+#game-root #modal-body .qb-edit-note {
+  grid-column: 2 / -1;
+  color: var(--qa-muted);
+  opacity: 1;
+  font: 750 var(--fs-xs) / 1.25 var(--font);
+}

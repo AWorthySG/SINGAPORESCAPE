@@ -304,7 +304,7 @@
 #game-root #modal-window .trade-view .trade-tabs { gap: 8px; }
 #game-root #modal-window .trade-view .trade-tabs button { min-height: 48px; font-size: var(--fs-md); }
 
-/* The bank's search box: a cream pill with the painted magnifier. */
+/* Each bank and shop pane keeps its own search. */
 #game-root #modal-window .trade-view .bank-search-wrap { max-width: none; }
 #game-root #modal-window .trade-view .bank-search {
   min-height: 48px;
@@ -317,8 +317,10 @@
 }
 #game-root #modal-window .trade-view .bank-search::placeholder { color: var(--sw-muted); }
 #game-root #modal-window .trade-view .bank-search-clear {
-  inset: 4px 4px 4px auto;
-  width: 40px;
+  inset: 2px 2px 2px auto;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
   border: 1.5px solid var(--sw-ink);
   border-radius: 50%;
   background: var(--sw-cream);
@@ -330,6 +332,74 @@
 #game-root #modal-window .trade-bulk button { flex: 1 1 8em; margin: 0; }
 #game-root #modal-window .trade-pane .trade-other-gear { width: 100%; font-size: var(--fs-xs); }
 #game-root #modal-window .trade-pane .trade-other-gear:enabled { background: var(--sw-cream); }
+
+/* The sale stays an ordinary window, with a scrollable list and a visible
+   running total. Each label is a touch target across the whole row. */
+#game-root #modal-window:has(.sale-review) { width: min(640px, 96vw); }
+#game-root #modal-window .sale-note {
+  margin: 0 0 10px;
+  font: 800 var(--fs-sm) / 1.4 var(--font);
+  color: var(--sw-ink);
+}
+#game-root #modal-window .sale-lines { display: grid; gap: 8px; }
+#game-root #modal-window .sale-lines label {
+  display: grid;
+  grid-template-columns: 22px 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 14px;
+  background: var(--sw-paper);
+  box-shadow: var(--sw-lift);
+  font: 800 var(--fs-sm) / 1.25 var(--font);
+  color: var(--sw-ink);
+  overflow-wrap: anywhere;
+  cursor: var(--cur-pointer);
+  scroll-margin-bottom: 7rem;
+}
+#game-root #modal-window .sale-lines label:has(:checked) { background: var(--sw-mint-soft); }
+#game-root #modal-window .sale-lines label:has(:focus-visible) { box-shadow: var(--wk-ring-band); }
+#game-root #modal-window .sale-lines input { width: 22px; height: 22px; margin: 0; accent-color: var(--sw-petrol); }
+#game-root #modal-window .sale-lines label > span { display: grid; place-items: center; }
+#game-root #modal-window .sale-lines small {
+  justify-self: start;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--sw-gold-soft);
+  color: #7a5200;
+  font: 900 var(--fs-xs) / 1.3 var(--font);
+}
+#game-root #modal-window .sale-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 0 4px;
+  background: var(--menu-paper, var(--sw-paper));
+  border-top: 2px solid var(--sw-ink);
+}
+#game-root #modal-window .sale-actions strong {
+  flex: 1 1 11em;
+  color: var(--sw-petrol);
+  font: 900 var(--fs-sm) / 1.25 var(--font);
+  overflow-wrap: anywhere;
+}
+#game-root #modal-window .sale-actions .sale-changed { color: var(--sw-rose); }
+#game-root #modal-window .sale-actions button { min-height: 44px; }
+#game-root #modal-window .sale-actions button:disabled { color: var(--sw-muted); background: var(--sw-cream); box-shadow: none; }
+@media (max-width: 540px) {
+  #game-root #modal-window .sale-lines label { grid-template-columns: 22px 36px minmax(0, 1fr); }
+  #game-root #modal-window .sale-lines label > :is(input, span) { grid-row: span 2; }
+  #game-root #modal-window .sale-lines small { grid-column: 3; }
+  #game-root #modal-window .sale-actions strong { flex-basis: 100%; }
+  #game-root #modal-window .sale-actions button { flex-grow: 1; }
+}
 
 #game-root #modal-window :is(.trade-view, .recipe-view) :is(.trade-empty, .trade-hotkeys) {
   color: var(--sw-muted);
