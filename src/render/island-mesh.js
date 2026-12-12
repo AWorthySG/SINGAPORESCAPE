@@ -2,6 +2,7 @@ import { TILE } from '../config.js';
 import { TERRAIN as T } from '../data/world.js';
 import { levelAt, rampAt, RAMP, RELIEF_STEP } from '../game/relief.js';
 import { paintMeadowDetails } from './island-meadow.js';
+import { paintGateGround } from './gate-ground.js';
 import { districtFade, hasTransitDivider, isTransitRoad, TRANSIT_DIVIDER } from './district-ground.js';
 import { regionalGroundProfile, TRANSIT_ASPHALT } from './region-ground.js';
 
@@ -20,6 +21,7 @@ const PAVING_SEAMS = {
   quay: { vertical: .024, horizontal: .027, tone: -.056, split: .5 },
   granite: { vertical: .031, horizontal: .031, tone: -.078, split: .4, stagger: true },
   ruin: { vertical: .042, horizontal: .04, tone: -.105, split: .32, stagger: true },
+  gate: { vertical: .024, horizontal: .024, tone: -.025, split: .54, stagger: true },
 };
 const SAND_MARKS = {
   ripple: { half: 3.4, point: -1.05, tint: .042 },
@@ -62,6 +64,7 @@ function groundColour(zone, profile, x, z, terrain) {
   const transit = isTransitRoad(zone, terrain, z);
   const local = transit ? TRANSIT_ASPHALT : profile?.colour[terrain];
   if (local === undefined) return base;
+  if (profile?.paving === 'gate' && terrain === T.STONE) return colour(local);
   const edge = zone.x0 === undefined ? 4 : Math.min(x - zone.x0, zone.x1 - x, z - zone.y0, zone.y1 - z);
   const strength = clamp01(edge / 4);
   if (!strength) return base;
@@ -176,7 +179,8 @@ function paintTop(out, world, x, z, tile, natural, water) {
   const light = Math.max(0, floor) * .0007;
   const shades = natural ? natural.map(({ rgb }) => light ? tint(rgb, light) : rgb) : [0, 1, 2, 3].map((i) => {
     const corner = hash(x + (i === 1 || i === 2 ? 1 : 0), z + (i >= 2 ? 1 : 0), 23);
-    return tint(base, (random - .5) * (paved ? .072 : .033) + (corner - .5) * .027 + light);
+    const variation = profile?.paving === 'gate' ? .027 : paved ? .072 : .033;
+    return tint(base, (random - .5) * variation + (corner - .5) * .027 + light);
   });
   rect(out, x, z, heights, 0, 0, 1, 1, shades, 0, random > .5);
 
@@ -319,5 +323,15 @@ export function buildGroundChunk(world, cx, cy) {
       }
     }
   }
+  paintGateGround(world, x0, z0, x1, z1, (points, fill, layer) => {
+    const rgb = colour(fill), height = .4 + layer * .06;
+    const [x, z] = points[0];
+    for (let i = 1; i < points.length - 1; i++) {
+      const a = points[i], b = points[i + 1];
+      vertex(out, x * TILE, z * TILE, height, rgb);
+      vertex(out, a[0] * TILE, a[1] * TILE, height, rgb);
+      vertex(out, b[0] * TILE, b[1] * TILE, height, rgb);
+    }
+  });
   return new Float32Array(out);
 }

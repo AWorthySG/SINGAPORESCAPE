@@ -831,8 +831,8 @@ export const OBJECTS = {
   },
   // The heart of a run: the waves come for it, and the run ends when it falls.
   gate_shrine: {
-    name: 'A-Worthy Shrine', label: 'Shrine', type: 'gate_shrine', emoji: '⛩️', blocking: true,
-    examine: 'The A-Worthy Shrine. The monsters of the gate want it broken; hold them off for as long as you can.',
+    name: 'A-Worthy Monument', label: 'Monument', type: 'gate_shrine', emoji: '⛩️', blocking: true, art: 'obj-shrine',
+    examine: 'The monsters of the gate want to destroy the A-Worthy Monument. Hold them off for as long as you can.',
   },
 
   // ---------------- Scenery (blocking decor) ----------------

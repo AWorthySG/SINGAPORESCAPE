@@ -55,7 +55,7 @@ import {
   FOCUS_MAX_MS, FOCUS_ACTIVE_REFILL, TIRED_MULT, RESTED_MULT, RESTED_RATE, RESTED_CAP_MS,
   GRAVE_TICKS, GRAVE_COIN_SHARE, GRAVE_STACKS, GRAVE_FEE_SHARE, GRAVE_FEE_MIN,
 } from '../game/playbalance.js';
-import { GATE_MODS, BOSS_EVERY, MILESTONE_EVERY } from '../game/waves.js';
+import { GATE_MODS, BOSS_EVERY, MILESTONE_EVERY, SECOND_CHAMPION_FROM, THIRD_CHAMPION_FROM } from '../game/waves.js';
 import { HOME_PRICE, HOME_UPGRADES } from '../game/home.js';
 import { STALL_RENT } from './hawkering.js';
 import { LANDMARKS, BACK_LANE_LEVEL, COLLECTOR_LEVEL, SILVER_STEP, SILVER_MAX, MARKET_OFF_STEP, MARKET_OFF_MAX } from './economy.js';
@@ -1155,7 +1155,7 @@ export const CHAPTERS = [
         id: 'auto-battle', title: 'Auto battle',
         summary: 'Press T and your hero hunts, eats and uses skills alone.',
         body: [
-          'With **auto battle** on (T, or the Battle switch) your hero picks monsters, fights, eats when hurt, uses its skills and braces against heavy blows. Steering pauses it. The ⚙ button beside the switches sets how it plays:',
+          'With **Auto Battle** on (T, or the Battle switch), your hero picks monsters, fights, eats when hurt, uses skills and braces against heavy blows. Moving manually turns it off. Use T or the Battle switch to start it again. The ⚙ button beside the switches opens Auto Battle settings.',
           { list: [
             '**Eat food**: never, or below 25%, 40% or 60% life.',
             '**What to fight**: anything, or one kind of monster near you. Anything attacking you is always fought.',
@@ -1475,12 +1475,13 @@ export const CHAPTERS = [
       },
       {
         id: 'endless-gate', title: 'The Endless Gate',
-        summary: 'Endless, ever-stronger waves; leave when you like.',
+        summary: 'Defend the A-Worthy Monument against ever-stronger waves.',
         body: [
-          'Step through the **Endless Gate** in Kampong Glam into a sealed arena where monsters come in waves, each stronger than the last. Fight until you fall or choose to leave; either way you come out where you went in, **keeping everything**.',
+          'Enter the **Endless Gate** in Kampong Glam and defend the **A-Worthy Monument**. Monsters march in from the edge of the arena. Move into a lane and attack them on the way in, or fight beside the Monument when enemies reach it.',
+          'If the Monument falls or you choose to leave, you return to the entrance with everything you earned. If you fall while the Monument still stands, you rise beside it and can keep defending.',
           { list: [
             `Gate monsters are tougher than the same monsters outside: more life, harder and surer hits.`,
-            `Every wave is led by a champion (two from wave 20), and every ${BOSS_EVERY}th by a boss instead, with a guaranteed chest; every ${MILESTONE_EVERY}th wave's chest is a bigger milestone chest.`,
+            `Champion waves have one champion, two from wave ${SECOND_CHAMPION_FROM}, and three from wave ${THIRD_CHAMPION_FROM}. Every ${BOSS_EVERY}th wave brings a boss with a guaranteed chest. Every ${MILESTONE_EVERY}th wave awards a larger milestone chest.`,
             'Clearing a wave pays coins, and from later waves upgrade stones, refine scrolls and wards.',
           ] },
           'Before a run you can pick **modifiers**. They stack, each making the run harder and paying for it:',

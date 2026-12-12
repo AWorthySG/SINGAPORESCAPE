@@ -1,50 +1,84 @@
-// The A-Worthy Shrine's overhead in the Endless Gate (see game/waves.js): a
-// red flash over it when it is struck, and its life bar with "Shrine 82%",
-// drawn under the hitsplats. Only while a run is on; the shrine itself is an
-// ordinary world object wearing the A-Worthy Monument's picture.
+import { MONUMENT_ART_BOX, TILE } from '../config.js';
+import { applyRow } from './projection.js';
+import { worldArtBox } from './sprites.js';
 
-import { TILE } from '../config.js';
-import { gameNow } from '../core/loop-controller.js';
+const FLASH_MS = 200;
+const CARD_W = 76, CARD_H = 25;
+const [WIDTH, HEIGHT, FOOT] = MONUMENT_ART_BOX;
+const box = {};
 
-const FLASH_MS = 200;   // as long as a struck monster's flash (addHitsplat sets `hurt`)
-let _last;
+/** Keep the painted object and the combat target on the arena's same tile. */
+export function gateShrineObject(game) {
+  const { active, shrine } = game.waves || {};
+  if (!active || !shrine) return null;
+  const obj = game.world.objectAt(shrine.x, shrine.y);
+  return obj?.objId === 'gate_shrine' ? obj : null;
+}
 
-/** Draw the shrine's flash and bar. `ox`, `oy`: the camera's top-left in world pixels. */
-export function drawGateShrine(ctx, game, ox, oy, vw, vh, now = gameNow()) {
-  const w = game.waves, s = w?.active && w.shrine;
-  if (!s) return;
-  const cx = s.x * TILE + TILE / 2 - ox, cy = s.y * TILE + TILE / 2 - oy;
-  if (cx < -80 || cx > vw + 80 || cy < -80 || cy > vh + 80) return;
-  // The flash counts down here: the shrine isn't a character, so nothing else ticks it.
-  const dt = Math.min(100, Math.max(0, now - (_last ?? now)));
-  _last = now;
-  if (s.hurt > 0) {
-    const k = Math.min(1, s.hurt / FLASH_MS);
-    s.hurt = Math.max(0, s.hurt - dt);
-    ctx.save();
-    ctx.globalAlpha = 0.5 * k;
-    ctx.fillStyle = '#ff3b3b';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy - 18, 26, 30, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  // The bar: wide, over the shrine's top, in the sticker style (white card, navy ink).
-  const pct = w.shrinePct(), frac = s.hp / s.maxHp;
-  const bw = 64, bh = 7, x = cx - bw / 2, y = cy - 56;
+/** Sprite, shrine feedback and hit numbers use the same upright world row. */
+export const gateShrineRow = (y, oy) => (y + .4) * TILE + 12 - oy;
+
+function overlapsMonument(unit, shrine) {
+  if (!unit.alive || unit.y > shrine.y || shrine.y - unit.y > 7 || Math.abs(unit.x - shrine.x) > 3) return false;
+  const c = unit.renderCenter();
+  const cx = (shrine.x + .5) * TILE, cy = (shrine.y + .5) * TILE;
+  const size = unit.def?.scale || 1;
+  return c.y + (c.lift || 0) < cy - 3.2 && c.y + 14 * size > cy + FOOT - HEIGHT
+    && Math.abs(c.x - cx) < WIDTH / 2 + 12 * size;
+}
+
+/** The tower stays visible while making defenders and invaders behind it readable. */
+export function gateShrineAlpha(game, shrine) {
+  if (overlapsMonument(game.player, shrine)) return .45;
+  return game.waves.mobs.some(unit => overlapsMonument(unit, shrine)) ? .45 : 1;
+}
+
+/** An impact lights the stone at the height where a monster's swing lands. */
+export function drawGateShrineHit(ctx, game, cx, cy, calm) {
+  const age = game.playMs - game.waves.shrine.hitAtMs;
+  if (!(age >= 0 && age < FLASH_MS)) return;
   ctx.save();
-  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 2;
+  ctx.globalAlpha *= (calm ? .24 : .46 * (1 - age / FLASH_MS));
+  ctx.fillStyle = '#ff6c61';
+  ctx.beginPath(); ctx.ellipse(cx, cy - 14, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/** Seat the life card over the crown, or beside the statue when it is cropped. */
+export function drawGateShrine(ctx, game, monument, ox, oy, layout, calm) {
+  const { waves } = game, shrine = waves.shrine;
+  const art = worldArtBox(monument, 0, box);
+  const cx = (monument.x + .5) * TILE - ox, cy = (monument.y + .5) * TILE - oy;
+  const half = (art?.w ?? WIDTH) / 2;
+  const bottom = cy + (art?.foot ?? FOOT), top = bottom - (art?.h ?? HEIGHT);
+  const yRow = gateShrineRow(monument.y, oy);
+  const { a, d, e, f } = layout.at(yRow);
+  const screenX = a * cx + e;
+  if (screenX + a * half < 0 || screenX - a * half > layout.width || d * bottom + f < 0 || d * top + f > layout.height) return;
+  const side = screenX < layout.width / 2 ? 1 : -1;
+  const hw = CARD_W / 2, hh = CARD_H / 2, reach = half + hw + 6;
+  const positions = [[cx, top - hh - 4], [cx + side * reach, cy - 44], [cx - side * reach, cy - 44], [cx, bottom + hh + 4]];
+  const spot = positions.find(([x, y]) => !layout.blocked(x, y, hw, hh, true));
+  if (!spot) return;
+  const [x, y] = spot;
+  layout.reserve(x, y, hw, hh);
+  ctx.save();
+  applyRow(ctx, layout.projection, yRow);
+
+  const frac = Math.max(0, Math.min(1, shrine.hp / shrine.maxHp));
+  const low = frac <= .25;
+  const left = x - 32, barY = y + 2;
+  ctx.fillStyle = '#fff8ea'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 2;
   ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(x - 4, y - 14, bw + 8, bh + 18, 6); else ctx.rect(x - 4, y - 14, bw + 8, bh + 18);
+  if (ctx.roundRect) ctx.roundRect(x - hw, y - hh, CARD_W, CARD_H, 6); else ctx.rect(x - hw, y - hh, CARD_W, CARD_H);
   ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#5a1212'; ctx.fillRect(x, y, bw, bh);
-  // Gold while it holds, turning red as it fails; it pulses red when low.
-  const low = frac <= 0.25;
-  ctx.fillStyle = low ? (Math.floor(now / 250) % 2 ? '#ff3b3b' : '#c81e1e') : `hsl(${Math.round(20 + 25 * frac)},90%,${48 + 6 * frac}%)`;
-  ctx.fillRect(x, y, bw * Math.max(0, Math.min(1, frac)), bh);
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x, y, bw * Math.max(0, Math.min(1, frac)), 2);
+  ctx.fillStyle = '#5a1212'; ctx.fillRect(left, barY, 64, 7);
+  const urgent = !calm && Math.floor(game.playMs / 250) % 2;
+  ctx.fillStyle = low ? (urgent ? '#ff3b3b' : '#c81e1e') : `hsl(${Math.round(20 + 25 * frac)},90%,${48 + 6 * frac}%)`;
+  ctx.fillRect(left, barY, 64 * frac, 7);
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(left, barY, 64 * frac, 2);
   ctx.font = '900 9px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = low ? '#c81e1e' : '#22304A';
-  ctx.fillText(`Shrine ${pct}%`, cx, y - 3);
+  ctx.fillStyle = low ? '#a71e31' : '#22304A';
+  ctx.fillText(`Monument ${waves.shrinePct()}%`, x, y - 1);
   ctx.restore();
 }

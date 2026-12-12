@@ -1,7 +1,7 @@
 // The Endless Gate's screens (see game/waves.js): the gate's "enter?" panel,
 // which shows your best wave, a small HUD panel while a run is on (the wave,
-// the shrine's life, monsters left, the countdown to the next wave, your best
-// and a Leave button), and the summary when the shrine falls. Kept out of
+// the monument's life, monsters left, the countdown to the next wave, your best
+// and a Leave button), and the summary when the monument falls. Kept out of
 // ui.js, which only creates this and forwards to it.
 
 import { GATE_NAME, BOSS_EVERY, GATE_MODS, GATE_MOD_IDS, waveLevel } from '../game/waves.js';
@@ -43,11 +43,13 @@ export class WaveHud {
     el.classList.remove('hidden');
     const cd = w.countdown();
     const next = w.wave + 1;
+    const bossWave = w.wave > 0 && w.wave % BOSS_EVERY === 0;
     const rows = [
-      `<div class="wv-wave">${w.wave ? `Wave <b>${w.wave}</b>` : 'Get ready'}${w.wave && w.wave % BOSS_EVERY === 0 ? ' <span class="wv-tag">boss</span>' : ''}</div>`,
       this._shrineHTML(w),
-      cd ? `<div class="wv-next">${next % BOSS_EVERY === 0 ? 'Boss wave' : `Wave ${next}`} in <b>${cd}s</b></div>`
-        : `<div class="wv-left">Monsters left: <b>${w.left()}</b>${w.level ? ` <span class="wv-dim">(level ${w.level})</span>` : ''}</div>`,
+      cd ? `<div class="wv-status"><span class="wv-next">${next % BOSS_EVERY === 0 ? 'Boss wave' : `Wave ${next}`} in <b>${cd}s</b></span></div>`
+        : `<div class="wv-status"><span class="wv-wave">Wave <b>${w.wave || 1}</b>${bossWave ? ' <span class="wv-tag">Boss</span>' : ''}</span>`
+          + `<span class="wv-left"><b>${w.left()}</b> left${w.level ? ` <span class="wv-dim">(level ${w.level})</span>` : ''}</span></div>`,
+      !cd ? this._threatHTML(w) : '',
       !cd && w.leader && w.mobs.some((m) => m.alive && (m.champion || m.def.boss)) ? `<div class="wv-lead">Led by <b>${w.leader}</b></div>` : '',
       `<div class="wv-best">Best: wave <b>${w.best || 0}</b>${w.classBest() ? ` · class <b>${w.classBest()}</b>` : ''}</div>`,
       w.runMods?.length ? `<div class="wv-mods">${w.runMods.map((id) => GATE_MODS[id].name).join(' · ')}</div>` : '',
@@ -65,11 +67,9 @@ export class WaveHud {
         + `<div class="feature-intro-copy">Your best: <b>${w.best ? `wave ${w.best}` : 'not yet tried'}</b>`
         + ` &middot; as ${CLASS_BY_ID[g.jobClass]?.name || 'your class'}: <b>${w.classBest() ? `wave ${w.classBest()}` : 'not yet tried'}</b>`
         + `<div>Wave 1 for you: level ${waveLevel(1, lvl)} monsters</div></div></div>`
-        + '<div class="dialogue">'
-        + 'Beyond the arch lies a sealed hall where monsters come in endless waves, each stronger than the last. '
-        + `Its monsters are tougher than those outside. A champion leads every wave, and a boss every ${BOSS_EVERY}th. Clearing a wave pays a bonus that grows the deeper you go. `
-        + 'They come for the A-Worthy Shrine in the middle of the hall: guard it, for the run ends when it falls. '
-        + 'If you fall yourself, you rise beside the shrine a few seconds later. You keep everything you earned.</div>'
+        + '<div class="dialogue"><b>Defend the A-Worthy Monument.</b> Attack monsters as they advance down the lanes. The run ends if they destroy it. '
+        + `Waves get tougher as you go. Champions lead the regular waves, and a boss appears every ${BOSS_EVERY}th wave. Each wave you clear earns a bonus. `
+        + 'If you fall, you rise beside the monument a few seconds later. You keep everything you earned.</div>'
         + this._modsHTML(w);
       for (const b of body.querySelectorAll('.wv-mod')) b.addEventListener('click', () => { w.toggleMod(b.dataset.mod); this.openGate(); });
       const opts = document.createElement('div');
@@ -88,20 +88,37 @@ export class WaveHud {
     this.ui.modal.kind = 'waveGate';
   }
 
-  /** The shrine's line: a little bar and its life as a percentage. */
+  /** The monument's life and its current hit state. */
   _shrineHTML(w) {
     const pct = w.shrinePct(), hit = this.game.tickCount - (w.shrine.hitAt ?? -99) <= 1;
-    return `<div class="wv-shrine${pct <= 25 ? ' low' : ''}${hit ? ' hit' : ''}"><span class="wv-sbar"><i style="width:${pct}%"></i></span>Shrine <b>${pct}%</b></div>`;
+    return `<div class="wv-shrine${pct <= 25 ? ' low' : ''}${hit ? ' hit' : ''}">`
+      + `<span class="wv-label"><span class="wv-defend">Defend the </span>Monument</span><b>${pct}%</b>`
+      + `<span class="wv-sbar" role="progressbar" aria-label="Monument life" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span></div>`;
   }
 
-  /** The shrine has fallen: the run's summary (waves, kills, what it paid). */
+  /** Enemies already approaching the monument, separate from the wave's reserve. */
+  _threatHTML(w) {
+    let attackers = 0, advancing = 0;
+    for (const mob of w.mobs) {
+      if (!mob.alive || mob.target) continue;
+      if (w.besieging(mob)) attackers++;
+      else advancing++;
+    }
+    if (!attackers && !advancing) return '';
+    const approach = advancing ? `<b>${advancing}</b> advancing` : '';
+    return attackers
+      ? `<div class="wv-threat at-monument"><b>${attackers}</b> at the monument${approach ? ` <span class="wv-approach">· ${approach}</span>` : ''}</div>`
+      : `<div class="wv-threat">${approach}</div>`;
+  }
+
+  /** The monument has fallen: the run's summary (waves, kills, what it paid). */
   showFallen(sum) {
     if (!sum || typeof document === 'undefined') return;
     const names = { coins: 'coins' };
     const got = sum.got.length ? sum.got.map(([id, q]) => `<li>${q.toLocaleString('en-GB')} ${names[id] || getItem(id).name}</li>`).join('') : '<li>Nothing this time.</li>';
-    this.ui.openModal('The shrine has fallen', (body) => {
+    this.ui.openModal('The monument has fallen', (body) => {
       body.innerHTML = `<div class="dialogue"><div class="speaker">${GATE_NAME}</div>`
-        + `The A-Worthy Shrine has fallen at wave <b>${sum.wave}</b>. You cleared ${sum.cleared} wave${sum.cleared === 1 ? '' : 's'}`
+        + `The A-Worthy Monument fell at wave <b>${sum.wave}</b>. You cleared ${sum.cleared} wave${sum.cleared === 1 ? '' : 's'}`
         + `, beat ${sum.kills} monster${sum.kills === 1 ? '' : 's'}${sum.deaths ? ` and fell ${sum.deaths} time${sum.deaths === 1 ? '' : 's'}` : ''}. You keep everything you earned.</div>`
         + `<div class="modal-hint">${sum.record ? '<b>A new best!</b> ' : ''}Best: <b>wave ${sum.best}</b>${sum.classBest ? ` &middot; as this class: <b>wave ${sum.classBest}</b>` : ''}</div>`
         + `<div class="wv-summary"><div class="wv-modhead">Rewards this run</div><ul>${got}</ul></div>`;

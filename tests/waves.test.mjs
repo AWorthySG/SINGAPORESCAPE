@@ -626,16 +626,18 @@ test('with endless waves, a dodge deep in the gate pays no more than one at wave
 
 // ---------------- The A-Worthy Shrine: tower defence ----------------
 
-test('the A-Worthy Shrine stands in the middle of the hall, wearing the monument\'s picture', async () => {
+test('the Gate uses the town Monument painting and its full size for the defence target', async () => {
   const g = newGame();
   const s = g.world.objects.find((o) => o.objId === 'gate_shrine');
   assert.ok(s && s.x === SHRINE.x && s.y === SHRINE.y && inArena(s.x, s.y), 'in the arena');
   assert.ok(g.world.isBlocked(s.x, s.y), 'solid');
-  // Its own painting since the December artwork (it used to borrow the A-Worthy Monument's).
-  assert.equal(s.def.art, undefined, 'no borrowed art');
-  assert.notEqual(s.def.type, 'shrine', 'not a place to pray (that would heal you mid-wave)');
-  const { worldArt } = await import('../src/render/sprites.js');
-  assert.ok(worldArt().has('obj-gate_shrine'));
+  assert.equal(s.def.art, 'obj-shrine');
+  assert.equal(s.def.name, 'A-Worthy Monument');
+  assert.equal(s.def.type, 'gate_shrine', 'the monument is a defence objective');
+  assert.equal(s.def.verb, undefined);
+  const { worldArtMax } = await import('../src/render/sprites.js');
+  const townMonument = g.world.objects.find((o) => o.objId === 'shrine');
+  assert.equal(worldArtMax(s), worldArtMax(townMonument));
   // Every spawn point is on the floor, along an edge, and away from the shrine.
   for (const sp of SPAWN_POINTS) {
     assert.ok(sp.x >= ARENA.x0 && sp.x <= ARENA.x1 && sp.y >= ARENA.y0 && sp.y <= ARENA.y1 && !g.world.isBlocked(sp.x, sp.y));
@@ -644,7 +646,7 @@ test('the A-Worthy Shrine stands in the middle of the hall, wearing the monument
   }
 });
 
-test('monsters come from the edges, go for the shrine, turn on you when hit, and go back when you walk off', () => {
+test('monsters follow the marked lanes to the shrine and can still be lured away', () => {
   const g = newGame();
   placeAt(g, GATE.x - 1, GATE.y + 1);
   g.waves.enter();
@@ -656,17 +658,40 @@ test('monsters come from the edges, go for the shrine, turn on you when hit, and
   firstWave(g);
   const mobs = waveMobs(g);
   assert.equal(mobs.length, waveCount(1) + 1);
+  const { lanes, spawnPoints, shrine } = g.waves.arena;
+  const laneById = new Map(lanes.map((lane) => [lane.id, lane.path]));
+  const tileKey = ({ x, y }) => `${x},${y}`;
+  assert.ok(lanes.length >= 3 && laneById.size === lanes.length, 'several distinct approach lanes');
+  assert.equal(new Set(lanes.map(({ path }) => tileKey(path.at(-1)))).size, lanes.length, 'distinct siege endpoints');
+  for (const { path } of lanes) {
+    assert.ok(spawnPoints.some((spawn) => tileKey(spawn) === tileKey(path[0])), 'the lane begins at an entrance');
+    const end = path.at(-1);
+    assert.equal(Math.max(Math.abs(end.x - shrine.x), Math.abs(end.y - shrine.y)), 1, 'the lane ends beside the shrine');
+    for (const [i, tile] of path.entries()) {
+      assert.ok(g.waves.inArena(tile.x, tile.y) && !g.world.isBlocked(tile.x, tile.y), 'the whole lane is on walkable arena ground');
+      if (i > 0) assert.equal(Math.abs(tile.x - path[i - 1].x) + Math.abs(tile.y - path[i - 1].y), 1, 'lane steps are contiguous');
+    }
+  }
+  assert.ok(mobs.every((n) => laneById.has(n.gateLane)), 'the wave spawns with lane assignments');
+  const marcher = mobs.find((n) => laneById.get(n.gateLane).some((tile) => tileKey(n) === tileKey(tile)));
+  assert.ok(marcher?.attackable, 'a monster on its lane is still targetable');
+  const marchTiles = laneById.get(marcher.gateLane).map(tileKey);
+  const start = marchTiles.indexOf(tileKey(marcher));
   const near = (n) => SPAWN_POINTS.some((sp) => Math.max(Math.abs(n.x - sp.x), Math.abs(n.y - sp.y)) <= 2);
   assert.ok(mobs.every(near), 'every monster came in by a spawn point');
   assert.ok(new Set(mobs.map((n) => SPAWN_POINTS.findIndex((sp) => Math.max(Math.abs(n.x - sp.x), Math.abs(n.y - sp.y)) <= 2))).size >= 3, 'from several sides');
   tame(g);
   for (const n of waveMobs(g)) n.attackCooldown = 0;   // (tame holds them off the shrine too)
-  let hitAt = -1;
+  let hitAt = -1, progress = start;
   for (let t = 0; t < 60 && hitAt < 0; t++) {
     step(g, 1);
+    const next = marchTiles.indexOf(tileKey(marcher));
+    assert.ok(next >= progress, 'an undisturbed marcher stays on its lane and moves toward the shrine');
+    progress = next;
     for (const n of waveMobs(g)) n.def = { ...n.def, maxHit: 0 };
     if (g.waves.shrine.hp < SHRINE_LIFE) hitAt = t;
   }
+  assert.ok(progress > start, 'a marcher advanced into the hall');
   assert.ok(hitAt >= 0, 'the shrine is struck');
   const at = waveMobs(g).filter((n) => g.waves.besieging(n));
   assert.ok(at.length >= 1, 'monsters stand at the shrine striking it');

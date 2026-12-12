@@ -15,7 +15,7 @@ import { MONUMENT_ART_BOX, TILE, TICK_MS } from '../config.js';
 import { drawBossGlow } from './hazardart.js';
 import { drawAimArrow, drawMarker } from './markerart.js';
 import { BOSS_CAST_EXTENT, bossCastHalfWidth, drawBossBlastSparks, drawBossCast, drawBossHazards, drawBossShockwave, drawDangerMark, drawHealerMark, drawHealingBeam } from './bossmechfx.js';
-import { drawGateShrine } from './gateshrine.js';
+import { drawGateShrine, drawGateShrineHit, gateShrineAlpha, gateShrineObject, gateShrineRow } from './gateshrine.js';
 import { TURN_MS } from '../game/character.js';
 import { TERRAIN } from '../data/world.js';
 import { getItem } from '../data/items.js';
@@ -301,6 +301,9 @@ export class Renderer {
   render(timeMs, frameStart = performance.now()) {
     const { game } = this;
     const W = game.world;
+    const gateMonument = gateShrineObject(game);
+    const tallMonuments = gateMonument ? [gateMonument] : game.townMonuments || [];
+    if (!gateMonument) this._gateMonumentAlpha = 1;
     if (this._ctxMain && this.ctx === this.depth.g) this.ctx = this._ctxMain;   // a frame that failed mid-ground
     const main = this._ctxMain = this.ctx;
     let ctx = main;
@@ -453,7 +456,7 @@ export class Renderer {
       // A tall object can still cast into the view when its base is off-screen.
       const casters = W.objectsIn ? W.objectsIn(x0 - 2, y0 - 1, x1 + 2, y1 + 2, this._casters || (this._casters = [])) : W.objects;
       if (W.objectsIn) {
-        for (const o of game.townMonuments || []) {
+        for (const o of tallMonuments) {
           if (o.x < x0 - 2 || o.x > x1 + 2 || o.y < y0 - 1 || o.y > y1 + 2) casters.push(o);
         }
       }
@@ -496,7 +499,7 @@ export class Renderer {
     const [monumentWidth, monumentHeight] = MONUMENT_ART_BOX;
     const wide = Math.ceil(monumentWidth / (TILE * 2));
     const tall = Math.ceil(monumentHeight / TILE);
-    for (const o of game.townMonuments || []) {
+    for (const o of tallMonuments) {
       if (o.x < x0 - wide || o.x > x1 + wide || o.y < y0 - 1 || o.y > y1 + tall) continue;
       if (o.x < x0 - 1 || o.x > x1 + 1 || o.y > y1 + 1) visObjs.push(o);
     }
@@ -571,7 +574,13 @@ export class Renderer {
       const cx = o.x * TILE + TILE / 2 - ox + jx, cy = o.y * TILE + TILE / 2 - oy - lf;
       const lit = night > 0.12 && isLightSource(o);
       const tree = o.def.type === 'tree' || o.objId === 'forest_tree';
-      const fade = this.react.alpha(o), upper = (tree && !o.depleted) || type === 'bank';
+      let fade = this.react.alpha(o);
+      const atGateMonument = o === gateMonument;
+      if (atGateMonument) {
+        const next = gateShrineAlpha(game, o);
+        fade = this._gateMonumentAlpha = calm ? next : next + ((this._gateMonumentAlpha ?? 1) - next) * Math.exp(-fdt / 60);
+      }
+      const upper = (tree && !o.depleted) || type === 'bank';
       const lean = trim || calm ? 0 : this.react.skew(o, timeMs) + this.amb.lean(o, timeMs);
       // A spot's fish stops leaping while a school swirls there (fishCalm keeps when).
       const still = o.def.type === 'fishing' && (calm || fishCalm(o, game.fishSchools?.at(o), timeMs));
@@ -594,6 +603,7 @@ export class Renderer {
           ctx.globalAlpha = fade;
         }
         drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? fade : 1, buildingLight, lean, trim);
+        if (atGateMonument) drawGateShrineHit(ctx, game, cx, cy, calm);
         if (fade < 1 && !upper) ctx.restore();
         if (type === 'ferry') drawTicketAttendant(ctx, o, cx, cy, game.player, timeMs, calm);
         if (type === 'stall') drawStallShutter(ctx, o, cx, cy, game.gameHour());   // rolled up at dawn, half down at night (townlife.js)
@@ -948,7 +958,7 @@ export class Renderer {
     // Impacts, crit stars, coin sparkles, level-up light (combatfx.js).
     game.cfx.draw(ctx, ox, oy, pj, !trim, calm);
     if (pj) applyScreen(ctx, pj);
-    this._drawOverheads(ox, oy, visObjs, calm);
+    this._drawOverheads(ox, oy, visObjs, calm, gateMonument);
     if (pj) applyScreen(ctx, pj);
     this._drawHurtFlash(svw, svh, timeMs);
     if (!calm) game.cfx.drawPulse(ctx, svw, svh);
@@ -2714,7 +2724,7 @@ export class Renderer {
     }
   }
 
-  _drawOverheads(ox, oy, objs, calm = !motionOK(this.game)) {
+  _drawOverheads(ox, oy, objs, calm = !motionOK(this.game), gateMonument = null) {
     const { ctx, game } = this;
     const now = this._now ?? gameNow();
     this._pillRes = pillRes(game.camera);
@@ -2726,12 +2736,11 @@ export class Renderer {
       layout.at(hit.row);
       layout.reserve(hit.cx, hit.cy, hit.faceW / 2, hit.faceH / 2);
     }
-    if (pj) { const sh = game.waves?.active && game.waves.shrine; applyRow(ctx, pj, sh ? sh.y * TILE + 29 - oy : pj.fcy); }
-    drawGateShrine(ctx, game, ox, oy, vw, vh, now);   // the Endless Gate's shrine: its bar and hit flash
     const mode = labelMode(game);
     // Hit numbers go down first, so the names, bars and tags drawn after them
     // always sit on top and stay readable in a crowded fight.
     this._drawSplats(ox, oy);
+    if (gateMonument) drawGateShrine(ctx, game, gateMonument, ox, oy, layout, calm);
     // Your own name: Smart labels leave it off (you know who you are, and it
     // sat in the thick of every fight); All and Off keep it, and so does
     // postcard mode, for the picture.
@@ -2963,7 +2972,7 @@ export class Renderer {
     for (const e of game.effects) {
       if (e.type !== 'hitsplat' || e._showAt > this._now) continue;
       const c = e.entity.renderCenter ? e.entity.renderCenter() : { x: e.entity.x * TILE, y: e.entity.y * TILE };
-      if (this._pj) applyRow(ctx, this._pj, c.y - oy + 12);
+      if (this._pj) applyRow(ctx, this._pj, e.entity.shrine ? gateShrineRow(e.entity.y, oy) : c.y - oy + 12);
       const age = e.maxLife - e.life;
       // Rise from above the head and fan out sideways so rapid hits don't stack
       // into one blob over the face. Back-to-back numbers also alternate

@@ -2,6 +2,7 @@ import { TERRAIN as T } from '../data/world.js';
 import { isTransitRoad, TRANSIT_DISTRICT } from './district-ground.js';
 
 export const TRANSIT_ASPHALT = 0x889292;
+export const GATE_STONE = 0x45414f;
 const coast = (foam, opacity, shallows) => ({ foam, opacity, shallows });
 
 function profile(ground, detail = {}) {
@@ -78,7 +79,7 @@ const REGIONS = {
     water: 0x757d9e, wood: 0xa38f9a }, { grass: 'bleak', paving: 'ruin', shore: coast('#d8d5eb', .26, 0xa8aac4) }),
   'The Celestial Peaks': profile({ grass: 0xaebdaf, dark: 0x8fa79e, path: 0xbcc3bf, sand: 0xcbd0cb, stone: 0xc1cbd1,
     water: 0x8faec2, wood: 0xb0a99a }, { grass: 'alpine', sand: 'shingle', paving: 'natural', shore: coast('#e5eff5', .29, 0xb6ced1) }),
-  'The Endless Gate': profile({ stone: 0x8e8498, water: 0x6c7896 }, { paving: 'ruin', shore: coast('#d1cce2', .23, 0xa1adc2) }),
+  'The Endless Gate': profile({ stone: GATE_STONE, water: 0x6c7896 }, { paving: 'gate', shore: coast('#d1cce2', .23, 0xa1adc2) }),
 };
 
 // Siloso includes Lifeguard Darren's beach in regionQuests.js. The island

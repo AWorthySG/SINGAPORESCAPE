@@ -846,7 +846,7 @@ export class UI {
         body.querySelector('[data-untick]')?.addEventListener('click', () => { g.clearGatherPicks(); render(body); });
       }
       const hint = document.createElement('div'); hint.className = 'modal-hint';
-      hint.textContent = 'Auto battle braces against heavy blows, picks your strongest spell and (unless you turn it off above) steps out of boss attack markers for you; each dodge trains Agility. Steering pauses it; press T to switch it on or off.';
+      hint.textContent = 'Auto Battle braces against heavy blows, picks your strongest spell and can dodge boss attack markers. Each dodge trains Agility. Moving manually turns Auto Battle off. Press T to start it again.';
       body.appendChild(hint);
     };
     this.openModal('Auto Battle', render);
