@@ -489,7 +489,7 @@ test('pillars quest tracks both landmarks and rewards the sigil', () => {
 
   game.handleDialogueAction('pillarsTurnIn');
   assert.equal(game.quests.pillars.state, 'done');
-  assert.ok(game.inventory.has('worthy_sigil'), 'received the A-Worthy Sigil');
+  assert.ok(game.inventory.has('worthy_sigil'), 'received the Sigil of the Twin Pillars');
   assert.ok(game.achievements.has('pillars'), 'sigil achievement unlocked');
 });
 
