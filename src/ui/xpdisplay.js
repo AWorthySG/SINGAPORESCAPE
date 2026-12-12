@@ -47,6 +47,10 @@ export class XpDisplay {
 
   _now() { return typeof performance !== 'undefined' ? gameNow() : Date.now(); }
 
+  // XP can accrue while the animation clock is paused. Bucket those gains
+  // by simulated time so a long session doesn't look like a single hit.
+  _progressTime() { return this.game.playMs ?? this._now(); }
+
   _root() {
     if (this.el || typeof document === 'undefined') return this.el;
     const host = document.getElementById('minimap-dock') || document.getElementById('minimap-panel');
@@ -109,10 +113,9 @@ export class XpDisplay {
 
   /** The bus's 'xp' event: { skill, amount, total }. */
   onXp({ skill, amount }) {
-    const now = this._now();
-    this.track.add(skill, amount, now);
+    this.track.add(skill, amount, this._progressTime());
     const mode = xpDisplayMode(this.game);
-    if (mode === 'off' || !this._root()) return;
+    if (mode === 'off' || (!this.game.backgroundProgress && !this._root())) return;
     const combat = this.ui._combatHud;
     if (mode === 'skill') this._combatGains.set(skill, (this._combatGains.get(skill) || 0) + amount);
     this._dirty = true;
@@ -121,11 +124,11 @@ export class XpDisplay {
 
   /** Redraw after a burst of gains (once a frame at most). */
   _flush() {
-    if (!this._dirty || !this.el) return;
+    if (!this._dirty) return;
     this._dirty = false;
     const now = this._now();
     const mode = xpDisplayMode(this.game);
-    if (mode === 'off') return;
+    if (mode === 'off' || !this._root()) return;
     const el = this.el, P = this.parts, run = this.track.run;
     el.classList.toggle('per-skill', mode === 'skill');
     el.classList.remove('idle', 'no-ring', 'ring-only');
@@ -170,7 +173,7 @@ export class XpDisplay {
     const cap = maxLevelFor(skill);
     const lvl = levelForXp(xp, cap);
     const left = xpToNext(xp, cap);
-    const rate = this.track.ratePerHour(skill, this._now());
+    const rate = this.track.ratePerHour(skill, this._progressTime());
     const bonus = this.game.xpBreakdown?.();
     this.parts.tip.innerHTML = `<b>${skillName(skill)}</b> level ${lvl}`
       + (lvl < cap ? `<br>${fmtXp(Math.ceil(left))} XP to ${lvl + 1}` : '<br>Maxed')
@@ -227,7 +230,7 @@ export class XpDisplay {
     if (this._tipOpen) this._renderTip();
     const el = this.el;
     el.classList.remove('idle', 'no-ring');
-    if (!this.track.active(this._now())) el.classList.add('ring-only');
+    if (!this.track.active(this._progressTime())) el.classList.add('ring-only');
     const r = this.parts.ring;
     // Reduce motion and low graphics: the ring just glows gold, no pulse.
     const cls = this.game.reduceMotion || this.game.lowFx ? 'lvl-still' : 'lvl';

@@ -5,6 +5,7 @@
 // gravestone's goods for a fee.
 
 import * as Play from '../game/playbalance.js';
+import { onRedraw } from './uifx.js';
 import { TICK_MS } from '../config.js';
 import { uiIconHTML, playIconHTML } from '../render/icons.js';
 
@@ -14,8 +15,9 @@ export class PlayHud {
     this.game = ui.game;
     this.el = null;
     this._sig = '';
-    this.game.bus.on('tick', () => this.render());
-    this.game.bus.on('play', () => this.render());
+    const draw = () => this.render();
+    onRedraw(ui, 'tick', draw);
+    onRedraw(ui, 'play', draw);
   }
 
   _panel() {

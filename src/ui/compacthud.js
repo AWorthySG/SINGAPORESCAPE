@@ -2,7 +2,7 @@
 // folded log's loot preview and whether an empty adrenaline bar can hide.
 // The full log opens on request and keeps the background chat.
 import { gameNow } from '../core/loop-controller.js';
-import { setText, setHidden, setAttr } from './uifx.js';
+import { onRedraw, setText, setHidden, setAttr } from './uifx.js';
 import { TOOL_KIND } from '../data/tooltiers.js';
 import { autoUpgradeBlock } from '../game/autoupgrade.js';
 import { mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
@@ -110,8 +110,8 @@ export class CompactHud {
     this._rareText = '';
     this._autoKey = '';
     this.game.bus.on('chat', (p) => this.onChat(p || {}));
-    this.game.bus.on('tick', () => this.tick());
-    for (const ev of ['autobattle', 'autogather', 'autoquest', 'auto-upgrades', 'route']) this.game.bus.on(ev, () => this.tick());
+    const draw = () => this.tick();
+    for (const ev of ['tick', 'autobattle', 'autogather', 'autoquest', 'auto-upgrades', 'route']) onRedraw(ui, ev, draw);
   }
 
   onChat({ text, cls }) {

@@ -65,7 +65,7 @@ export class Haptics {
   /** Buzz a named pattern if allowed now; true when it did. */
   play(kind) {
     const g = this.game, pattern = HAPTIC_PATTERNS[kind];
-    if (!pattern || !this.nav || g.vibration === false) return false;
+    if (!pattern || !this.nav || g.vibration === false || g.backgroundProgress) return false;
     const strength = HAPTIC_STRENGTH[kind] || 1;
     // Auto battle lands crits all the time: only the big moments buzz then.
     if (strength <= 1 && g.autoBattle) return false;

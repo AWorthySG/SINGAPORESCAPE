@@ -13,7 +13,7 @@ import { addFieldworkItems } from './fieldMaterials.js';
 //   tags       misc tags (e.g. 'log' for firemaking, 'raw' for cooking)
 
 import { CROPS, POTIONS } from './trades.js';
-import { resourceLevel, resourceTier, spaceResources } from './resourcelevels.js';
+import { resourceLevel, resourceTier, spaceResources, workshopLevel } from './resourcelevels.js';
 import { conItems } from './construction.js';
 import { hawkerItems } from './hawkering.js';
 import { keepItems } from './kampongkeeping.js';
@@ -247,7 +247,7 @@ const RAW = {
   celestial_crystal: { name: 'Celestial crystal', icon: '💠', value: 11000, examine: 'Skyglass from the summit of the Celestial Peaks. It hums softly.' },
   eternal_ore: { name: 'Eternal ore', icon: '🟨', value: 16000, examine: 'Golden ore from the Shadow Rift that never tarnishes.' },
   empyrean_ore: { name: 'Empyrean ore', icon: '💠', value: 17000, artFrom: ['eternal_ore', EMPYREAN_TINT],
-    examine: 'Violet crystals with a metallic core. Smelt it to forge Empyrean gathering tools.' },
+    examine: `Violet crystals with a metallic core. Gather at Mining ${resourceLevel(EMPYREAN_LEVEL)}. Smelt with one granite at Smithing ${workshopLevel(EMPYREAN_LEVEL)}.` },
 
   // ---- Crafting: tool, pottery & jewelry ----
   chisel: { name: 'Chisel', icon: '🔧', value: 1, tool: 'chisel', examine: 'For cutting gems and shaping jewellery.' },
@@ -991,9 +991,9 @@ Object.assign(RAW, {
   boar_steak: { name: 'Boar steak', icon: '🍖', value: 130, heal: 17, examine: 'A thick, smoky boar steak.' },
   // Skill-chain tools (smithing, crafting and fletching feed Fishing and Hunter; see unlocks.js GATHER_CONSUMABLES).
   barbed_hooks: { name: 'Barbed hooks', icon: '🪝', value: 6, stackable: true, artFrom: ['arrow_shaft', 'grayscale(0.8) brightness(1.1)'],
-    examine: `Little iron hooks. Craft them with feathers into fishing lures. (Smithing ${resourceLevel(25)})` },
+    examine: `Little iron hooks. Craft them with feathers into fishing lures. (Smithing ${workshopLevel(25)})` },
   feather_lure: { name: 'Feather lure', icon: '🪶', value: 12, stackable: true, artFrom: ['fishing_bait', 'hue-rotate(160deg) saturate(1.6)'],
-    examine: `A bright lure. One is used on each catch while you carry them: +10% chance of a double catch. (Crafting ${resourceLevel(25)})` },
+    examine: `A bright lure. One is used on each catch while you carry them: +10% chance of a double catch. (Crafting ${workshopLevel(25)})` },
   bamboo_decoy: { name: 'Bamboo decoy', icon: '🎋', value: 15, stackable: true, artFrom: ['arrow_shaft', 'hue-rotate(60deg) saturate(1.5)'],
     examine: `A carved bird decoy. One is used on each Hunter catch while you carry them: +10% chance of a second catch. (Fletching ${resourceLevel(25)})` },
   python_skin: { name: 'Python skin', icon: '🟨', value: 120, stackable: true, tags: ['hide'], examine: 'A patterned skin. Craft four into a studded body.' },
@@ -1609,11 +1609,11 @@ for (const it of Object.values(RAW)) {
 // Work from the finished equipment records so style, hands, speed and range
 // carry over. The grip in each two-handed weapon is already in the base stats.
 RAW[AWORTHY_CREST] = { name: 'A-Worthy crest', icon: '🏅', value: 900000, stackable: true,
-  examine: `Earned from the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon. Bring it to a crafting table to make A-Worthy equipment. (Crafting ${resourceLevel(AWORTHY_CRAFT_LEVEL)})` };
+  examine: `Earned from the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon. Bring it to a crafting table to make A-Worthy equipment. (Crafting ${workshopLevel(AWORTHY_CRAFT_LEVEL)})` };
 for (const tier of HIGH_TIERS) {
   RAW[tier.material] = { name: tier.materialName, icon: '💎', value: 500 * tier.level, stackable: true,
     highTier: tier.key,
-    examine: `${tier.finish} Use it at a crafting table to make level ${tier.level} ${tier.name} gear. (Crafting ${resourceLevel(tier.level)})` };
+    examine: `${tier.finish} Use it at a crafting table to make level ${tier.level} ${tier.name} gear. (Crafting ${workshopLevel(tier.level)})` };
 }
 const workshopNames = {
   cape: 'cape', tome: 'tome', ring: 'ring', quiver: 'quiver', bow: 'shortbow',

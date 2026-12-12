@@ -157,7 +157,7 @@ import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from 
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { depthRequested, keepDepth } from '../render/depthview.js';
 import { installDepthNote } from './depthnote.js';
-import { applyAccessibility, playCloseGhost, inlineIcon, setAttr, setText, setHidden, setStyle } from './uifx.js';
+import { onRedraw, applyAccessibility, playCloseGhost, inlineIcon, setAttr, setText, setHidden, setStyle } from './uifx.js';
 import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { foeDebuffs } from '../game/debuffs.js';
@@ -447,7 +447,7 @@ export class UI {
     // Text size, colour-blind colours and reduced motion live on <body>. A save
     // loads after the UI is built, so check again each tick (a cheap string compare).
     this._accessSig = applyAccessibility(this.game);
-    this.bus.on('tick', () => {
+    onRedraw(this, 'tick', () => {
       const sig = applyAccessibility(this.game);
       if (sig !== this._accessSig) { this._accessSig = sig; this._buildSettingsPanel(); }
     });
@@ -526,10 +526,10 @@ export class UI {
     });
 
     // Bus subscriptions.
-    this.bus.on('tick', () => { this.renderAutoBattle(); this.updateBossBar(); this.updateDayNight(); this.renderTracker(); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
+    onRedraw(this, 'tick', () => { this.renderAutoBattle(); this.updateBossBar(); this.updateDayNight(); this.renderTracker(); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
     const eventAndRoute = () => { this.renderRouteCard(); renderEventHud(this); };
-    this.bus.on('tick', eventAndRoute);
-    this.bus.on('route', eventAndRoute);
+    onRedraw(this, 'tick', eventAndRoute);
+    onRedraw(this, 'route', eventAndRoute);
     document.getElementById('route-cancel')?.addEventListener('click', () => this.game.cancelManualTravel());
     document.getElementById('route-destination')?.addEventListener('click', () => {
       const destination = this.game.travelDestination();
@@ -552,8 +552,8 @@ export class UI {
     this.lane ||= new NoticeLane(this);   // the one notification lane (noticelane.js)
     this.bus.on('celebration', (award) => this.showCelebration(award));
     this.quickSlot = new QuickSlot(this);   // food / potion button beside Attack (hudease.js)
-    this.bus.on('tick', () => this.lane.placeSoon());
-    this.bus.on('tick', () => this._warmWorldMap());
+    onRedraw(this, 'tick', () => this.lane.placeSoon());
+    onRedraw(this, 'tick', () => this._warmWorldMap());
     this.xpHud = new XpDisplay(this);   // XP counter, progress ring and level-up toasts (xpdisplay.js)
     this.compactHud = new CompactHud(this);   // Auto status and quiet chat (compacthud.js)
     this.haptics = new Haptics(this.game).attach();   // short buzzes on the big moments (haptics.js)
@@ -594,7 +594,7 @@ export class UI {
     // New stat points can come with a level, and spending them changes the Stats box.
     // A stat spend only changes the stats box (and max life, via 'hp'): update
     // it in place rather than rebuilding the whole Combat panel per point.
-    this.bus.on('stats', () => this._updateStats());
+    onRedraw(this, 'stats', () => this._updateStats());
     this.bus.on('levelup', () => {
       this._soon('combatStats', () => this.renderCombatPanel(), 400);
       this._refreshShownClassPassives();
@@ -613,22 +613,22 @@ export class UI {
     const drawAbilities = () => this.renderAbilities();
     const abilities = () => this._coalesce('abilities', drawAbilities);
     for (const event of ['ability', 'adrenaline', 'equipment', 'profession']) this.bus.on(event, abilities);
-    this.bus.on('autobattle', () => this.renderAutoBattle());
-    this.bus.on('autoquest', () => { this.renderQuestPanel(); this.renderAutoBattle(); });
-    this.bus.on('autogather', () => this.renderAutoBattle());
+    onRedraw(this, 'autobattle', () => this.renderAutoBattle());
+    onRedraw(this, 'autoquest', () => { this.renderQuestPanel(); this.renderAutoBattle(); });
+    onRedraw(this, 'autogather', () => this.renderAutoBattle());
     this.bus.on('auto-upgrades', (changed) => {
       if (this.modal?.kind !== 'improve') return;
       this.modal.refreshAutoUpgradeStatus?.();
       if (changed) this._refreshImprove();
     });
-    this.bus.on('karma', () => { this.renderAlignment(); this._refreshModalIfOpen(['shop']); });
+    onRedraw(this, 'karma', () => { this.renderAlignment(); this._refreshModalIfOpen(['shop']); });
     // Faith moves on every hit: draw the orb (and the Blessings panel) once per
     // burst, and at most every FAITH_DRAW_MS. A very fast fight (a Pistoler
     // lands ~30 blows a second) redrew them every frame, restyling the HUD 30+
     // times a second for a bar that eases between values anyway (its width
     // transition): most of the page's extra work in such a fight.
     this.bus.on('prayer', () => this._soon('prayer', () => { this.renderPrayer(); this.renderPrayerPanel(); }, FAITH_DRAW_MS));
-    this.bus.on('skills', () => this.renderPrayerPanel());
+    onRedraw(this, 'skills', () => this.renderPrayerPanel());
     this.bus.on('quest', () => { this._wnTrack = null; this.renderQuestPanel(); this._trackerSoon(); });
     this.bus.on('shortcuts', () => this.renderQuestPanel());
     this.bus.on('primaryquest', () => {
@@ -642,24 +642,24 @@ export class UI {
     for (const event of ['inventory', 'skills']) this.bus.on(event, () => {
       this._soon('journalProgress', () => this.renderQuestPanel(), 700);
     });
-    this.bus.on('bounties', () => { this.renderQuestPanel(); this._trackerSoon(); });
-    this.bus.on('worldevents', () => {
+    onRedraw(this, 'bounties', () => { this.renderQuestPanel(); this._trackerSoon(); });
+    onRedraw(this, 'worldevents', () => {
       renderEventHud(this);
       this._mapViewport?.refreshRoute?.();
       this._soon('worldevents', () => { this.renderQuestPanel(); this.renderTracker(); }, 1000);
     });
     this.bus.on('xpbonus', () => this._trackerSoon());
-    this.bus.on('spell', () => this.renderCombatPanel());
+    onRedraw(this, 'spell', () => this.renderCombatPanel());
     for (const ev of ['stats', 'spell', 'potions']) this.bus.on(ev, () => {
       this._equipBestStale = true;
       if (this._eqBestBar && !this._panelHidden(this._eqBestBar)) this._soon('equipBestBar', () => this._refreshEquipBestBar());
     });
-    this.bus.on('mercs', () => this.renderCombatPanel());
+    onRedraw(this, 'mercs', () => this.renderCombatPanel());
     this.bus.on('inventory', () => this._soon('combatStock', () => this._updateCombatAvailability()));
     this.bus.on('hp', () => { if (this.game.jobClass === 'merchant') this._soon('combatStock', () => this._updateCombatAvailability()); });
-    this.bus.on('tick', () => { if (this._combatDrawn && !this._panelHidden(this._styleRow)) this._updateCombatTempo(); });
+    onRedraw(this, 'tick', () => { if (this._combatDrawn && !this._panelHidden(this._styleRow)) this._updateCombatTempo(); });
     // Ability and potion effects can expire with no bag or gear event.
-    this.bus.on('tick', () => {
+    onRedraw(this, 'tick', () => {
       const bar = this._eqBestBar;
       if (bar && !this._panelHidden(bar) && this._equipBestEffects !== gearEffectsKey(this.game)) this._updateEquipBestBar(bar);
     });
@@ -1946,7 +1946,7 @@ export class UI {
     q.pending = true;
     const run = () => { q.pending = false; q.last = gameNow(); q.fn(); };
     if (typeof requestAnimationFrame === 'undefined') { run(); return; }
-    const wait = q.last + minMs - gameNow();
+    const wait = this.game?.backgroundProgress ? 0 : q.last + minMs - gameNow();
     if (wait > 0) setGameTimeout(() => requestGameFrame(run), wait);
     else requestGameFrame(run);
   }
@@ -1960,13 +1960,17 @@ export class UI {
     const queued = q.has(key);
     q.set(key, fn);
     if (queued) return;
-    if (typeof queueMicrotask !== 'function') { q.delete(key); fn(); return; }
-    queueMicrotask(() => {
+    const flush = () => {
       const f = q.get(key);
       q.delete(key);
       // Like the event bus: one bad redraw is logged, never thrown at the page.
       try { f(); } catch (err) { console.error(`Error in queued redraw "${key}":`, err); }
-    });
+    };
+    // Microtasks still run between background batches. A game frame waits
+    // until the player returns, keeping only the latest draw for each key.
+    if (this.game?.backgroundProgress && typeof requestAnimationFrame === 'function') requestGameFrame(flush);
+    else if (typeof queueMicrotask === 'function') queueMicrotask(flush);
+    else flush();
   }
 
   _applyChatFilter() {
@@ -4684,7 +4688,7 @@ export class UI {
       el?.addEventListener('pointerdown', peek, true);
       el?.addEventListener('click', peek, true);   // the number keys "click" the tabs
     }
-    this.bus.on('tick', () => this._minimalHudTick());
+    onRedraw(this, 'tick', () => this._minimalHudTick());
   }
 
   _now() { return typeof performance !== 'undefined' ? gameNow() : Date.now(); }
@@ -4903,6 +4907,8 @@ export class UI {
     });
     row('30 FPS battery mode', () => !!this.game.batteryFrameRate,
       () => this.setBatteryFrameRate?.(!this.game.batteryFrameRate));
+    row('Background progress', () => this.game.backgroundEnabled !== false,
+      () => this.setBackgroundEnabled?.(this.game.backgroundEnabled === false));
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
     // not showing although on: paused to keep a slow moment smooth, or Low graphics.
     // A tap while paused turns it back on (and keeps it on for the visit).
@@ -5131,12 +5137,11 @@ export class UI {
     }
   }
 
-  /** Another tab imported a save: this tab's game is out of date and has stopped
-   *  saving, so the only way on is a reload. */
+  /** Another tab has changed the save. Keep this tab from overwriting it. */
   showSaveReplacedElsewhere() {
     if (this.modal) { this.modal.locked = false; this.closeModal(); }
     this.openModal('Save replaced', (body) => {
-      body.innerHTML = '<p class="save-xfer-note">A save was imported in another tab, so this tab has stopped saving. Reload to carry on with the imported character.</p><div class="study-row save-xfer-actions"></div>';
+      body.innerHTML = '<p class="save-xfer-note">Another tab changed your save. This tab has stopped saving to protect your progress. Reload to continue from the latest save.</p><div class="study-row save-xfer-actions"></div>';
       const b = document.createElement('button');
       b.className = 'wm-go';
       b.textContent = 'Reload';

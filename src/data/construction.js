@@ -23,7 +23,7 @@
 import { aOrAn } from '../core/utils.js';
 import { BEE_BUILD } from './beekeeping.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
-import { resourceLevel, spaceResources } from './resourcelevels.js';
+import { resourceLevel, spaceResources, spaceWorkshop } from './resourcelevels.js';
 
 // One row per tier: its plank, the nail that goes with it and the furniture
 // built from both. Levels follow the logs (Woodcutting) and the bars (Smithing).
@@ -57,7 +57,8 @@ const TIERS = [
     item: ['empyrean_lantern_stand', 'Empyrean lantern stand', 'Latticed wood that gives off a soft violet light.'], flvl: EMPYREAN_LEVEL, planks: 6, nails: 15, bricks: 4, fxp: 2400 },
 ];
 // All three columns also supply the level shown when examining the items.
-for (const key of ['lvl', 'smith', 'flvl']) spaceResources(TIERS, key);
+for (const key of ['lvl', 'flvl']) spaceResources(TIERS, key);
+spaceWorkshop(TIERS, 'smith');
 
 // Each tier's wood colour [base, highlight], for the stand-in icons (icons.js).
 export const CON_WOOD = {

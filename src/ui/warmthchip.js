@@ -7,6 +7,7 @@
 // warmth starts or grows (not with reduced motion: styles/main.css).
 // ui.js only creates this; it redraws on game ticks, writing only on a change.
 
+import { onRedraw } from './uifx.js';
 import { warmthChip } from '../game/bonfire.js';
 import { playIconHTML } from '../render/icons.js';
 
@@ -17,7 +18,8 @@ export class WarmthChip {
     this.el = null;
     this._sig = '';
     this._pct = 0;
-    this.game.bus.on('tick', () => this.render());
+    const draw = () => this.render();
+    onRedraw(ui, 'tick', draw);
   }
 
   /** The chip, made inside the life bar once that exists (null without a page). */

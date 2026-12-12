@@ -15,9 +15,10 @@ export class LoopController {
     cancelFrame = (id) => win.cancelAnimationFrame(id),
     setTimer = (fn, ms) => globalThis.setTimeout(fn, ms),
     clearTimer = (id) => globalThis.clearTimeout(id),
-    onFrame = null, wantsFrame = () => true, onPause = null, onResume = null,
+    onFrame = null, wantsFrame = () => true, onPause = null, onResume = null, onBackgroundChange = null,
   } = {}) {
-    Object.assign(this, { win, doc, onFrame, wantsFrame, onPause, onResume });
+    Object.assign(this, { win, doc, onFrame, wantsFrame, onPause, onResume, onBackgroundChange });
+    this._background = false;
     this._realNow = now;
     this._request = requestFrame;
     this._cancel = cancelFrame;
@@ -113,8 +114,14 @@ export class LoopController {
     this.reason = !this._started ? 'stopped' : this.doc?.hidden || this._pageHidden ? 'hidden'
       : !this._focused ? 'blur' : this._idle ? 'idle' : null;
     const active = this.reason === null;
+    // A tab switch can be followed by pagehide without another pause.
+    // Keep background work separate from the frozen presentation clock.
+    const background = !this._pageHidden && (this.reason === 'blur' || this.reason === 'hidden');
+    const changed = background !== this._background;
+    this._background = background;
     if (active === this._active) {
       if (!active && !this._pausedAnimations) this._freezeAnimations();
+      if (changed) this.onBackgroundChange?.(background);
       return;
     }
     this._active = active;
@@ -129,6 +136,7 @@ export class LoopController {
       this._clear(this._idleTimer);
       this._freezeAnimations();
       this.onPause?.(this.reason);
+      if (changed) this.onBackgroundChange?.(background);
       return;
     }
 
@@ -141,6 +149,7 @@ export class LoopController {
     }
     this._pausedAnimations = null;
     this._dirty = true;
+    if (changed) this.onBackgroundChange?.(background);
     this.onResume?.();
     for (const resolve of this._wakeWaiters.splice(0)) resolve();
     this._armIdle();

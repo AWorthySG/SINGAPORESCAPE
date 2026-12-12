@@ -3,7 +3,7 @@ import { recipeSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { EMPYREAN_LEVEL } from '../data/tooltiers.js';
-import { resourceTier, spaceResources } from '../data/resourcelevels.js';
+import { resourceTier, spaceResources, workshopTier } from '../data/resourcelevels.js';
 import { clamp, weightedPick, randInt, aOrAn } from '../core/utils.js';
 import { TILE } from '../config.js';
 import { pastSure } from '../data/xp.js';
@@ -432,7 +432,7 @@ export const PRODUCTION_XP_MULT = {
 export function makeXpMult(skill, level) {
   const t = PRODUCTION_XP_MULT[skill];
   if (!t) return 1;
-  const lvl = resourceTier(level);
+  const lvl = skill === 'crafting' || skill === 'smithing' ? workshopTier(level) : resourceTier(level);
   if (lvl <= t[0][0]) return t[0][1];
   for (let i = 1; i < t.length; i++) {
     const [l1, m1] = t[i];

@@ -5,6 +5,15 @@
 // in the headless tests, or when the player has asked for less motion.
 import { requestGameFrame, setGameTimeout, gameNow } from '../core/loop-controller.js';
 
+/** Only for drawing from current state. Log entries, XP accounting and
+ *  player choices still receive every event during background simulation. */
+export function onRedraw(ui, event, draw) {
+  ui.game.bus.on(event, () => {
+    if (ui.game.backgroundProgress && ui._coalesce) ui._coalesce(draw, draw);
+    else draw();
+  });
+}
+
 
 /** True when the browser or Settings > Reduce motion asks for stillness. */
 export function motionReduced() {
