@@ -44,20 +44,6 @@ function engagedBoss(player, npcs) {
 function nearBoss(n, boss, radius = 7) {
   return Math.max(Math.abs(n.x - boss.x), Math.abs(n.y - boss.y)) <= radius;
 }
-const ARROW_LOOK = {
-  default: { head: '#d9c45a', fletch: '#ffffff', shaft: '#b8874a', trail: '#ffffff', size: 1 },
-  crossbow: { head: '#cedbe2', fletch: '#c9e4d0', shaft: '#936143', trail: '#edf7ee', size: 1 },
-  bronze: { head: '#c9874a', fletch: '#ffffff', shaft: '#b8874a', trail: '#ffffff', size: 1 },
-  iron: { head: '#9aa3ad', fletch: '#e8ecf0', shaft: '#a8794a', trail: '#ffffff', size: 1 },
-  steel: { head: '#d6dde4', fletch: '#cfd8e6', shaft: '#a8794a', trail: '#eef3f8', size: 1 },
-  mithril: { head: '#6f8fe0', fletch: '#bcd0ff', shaft: '#8a6a4a', trail: '#cfdcff', size: 1.05 },
-  adamant: { head: '#4fae74', fletch: '#b8ebc8', shaft: '#7a5a3a', trail: '#c8f0d4', size: 1.05 },
-  rune: { head: '#4ec3e0', fletch: '#9fe6f5', shaft: '#6a4a3a', trail: '#9fe6f5', glow: '#4ec3e0', size: 1.1 },
-  dragon: { head: '#e0483a', fletch: '#ffb07a', shaft: '#5a3a2a', trail: '#ff9a6a', glow: '#ff6a3a', size: 1.15, barbed: true },
-  jade: { head: '#3fcf8e', fletch: '#c8f5dc', shaft: '#4a6a3a', trail: '#7ae8b0', glow: '#3fcf8e', size: 1.15, barbed: true },
-  starmetal: { head: '#ffd24a', fletch: '#fff2b0', shaft: '#4a4a6a', trail: '#ffe88a', glow: '#ffd24a', size: 1.2, barbed: true },
-  eternal: { head: '#c27bff', fletch: '#ecd6ff', shaft: '#3a2a5a', trail: '#d6a8ff', glow: '#a855ff', size: 1.25, barbed: true },
-};
 import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { raceBadgeImage } from './raceart.js';
 import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt, playerSpriteOptions, worldArtBox, worldArtMax } from './sprites.js';
@@ -78,7 +64,9 @@ import { CosyLight } from './cosylight.js';
 import { Atmosphere, timeGrade } from './atmosphere.js';
 import { AmbientLife, swayLean } from './ambient.js';
 import { FestivalFx } from './festivalfx.js';
-import { AirDepth, heatShimmer, shotLift } from './airdepth.js';
+import { AirDepth, heatShimmer, shotFlightProgress, shotLift } from './airdepth.js';
+import { arrowLook, drawArrowFlight } from './arrowflight.js';
+import { drawArrowContact } from './arrowcontact.js';
 import { ForegroundLeaves } from './foreground.js';
 import { AirMotes } from './airmotes.js';
 import { RegionPostcards, titleRoom } from './postcard.js';
@@ -148,15 +136,6 @@ function hash(x, y) {
   let h = (x * 374761393 + y * 668265263) | 0;
   h = (h ^ (h >> 13)) * 1274126177;
   return ((h ^ (h >> 16)) >>> 0) / 4294967296;
-}
-
-// Build a closed path through a small list of [x,y] points (e.g. a fletching
-// vane or an arrowhead), ready for the caller to fill or stroke.
-function path2(ctx, pts) {
-  ctx.beginPath();
-  ctx.moveTo(pts[0][0], pts[0][1]);
-  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-  ctx.closePath();
 }
 
 // Use the current path so the accent hugs the movement that is already drawn.
@@ -1613,54 +1592,18 @@ export class Renderer {
         continue;
       }
       if (e.type !== 'projectile') continue;
-      const t = fxProgress(e);
       if (isProfessionShot(e)) {
         drawProfessionShot(ctx, e, ox, oy, { rodTip: this._rodTip, hand: this._professionHand, calm, accents });
         continue;
       }
-      const x = e.x + (e.ex - e.x) * t - ox;
-      const y = e.y + (e.ey - e.y) * t - oy;
       if (e.kind === 'arrow') {
-        const look = ARROW_LOOK[(e.ammo || '').replace(/_arrow$/, '')] || (e.crossbow ? ARROW_LOOK.crossbow : ARROW_LOOK.default);
-        // Crossbow bolts have a shorter shaft and a shallower visual arc.
-        const arc = shotLift(e, 0.5);
-        const at = (tt) => ({ x: e.x + (e.ex - e.x) * tt - ox, y: e.y + (e.ey - e.y) * tt - oy - Math.sin(tt * Math.PI) * arc });
-        const pt = at(t);
-        const ang = Math.atan2(e.ey - e.y - Math.PI * Math.cos(t * Math.PI) * arc, e.ex - e.x);
-        // streak
-        ctx.save();
-        ctx.lineCap = 'round';
-        const streaks = calm ? 0 : accents ? 4 : 1;
-        for (let i = 1; i <= streaks; i++) {
-          const a = at(Math.max(0, t - i * 0.05)), b = at(Math.max(0, t - (i - 1) * 0.05));
-          const fade = Math.max(0, 0.55 - i * 0.12) / 0.55, w = (3.2 - i * 0.55) * (look.glow ? 1.5 : 1);
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-          if (accent) strokeAccent(ctx, accent, w + 1.7, fade * 0.48);
-          ctx.globalAlpha = fade; ctx.strokeStyle = look.trail; ctx.lineWidth = w; ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-        ctx.translate(pt.x, pt.y); ctx.rotate(ang); ctx.scale((e.crossbow ? 1 : 1.5) * look.size, 1.5 * look.size);
-        if (look.glow) {
-          ctx.globalAlpha = 0.35; ctx.fillStyle = look.glow;
-          ctx.beginPath(); ctx.arc(3, 0, 5, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = 1;
-        }
-        // shaft (navy ink under a wood core, matching the sticker style)
-        ctx.strokeStyle = '#22304A'; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(3, 0); ctx.stroke();
-        ctx.strokeStyle = look.shaft; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(3, 0); ctx.stroke();
-        // fletching, in the arrow's own colour
-        ctx.fillStyle = look.fletch; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 0.6;
-        path2(ctx, [[-10, 0], [-6.5, -3], [-5, 0]]); ctx.fill(); ctx.stroke();
-        path2(ctx, [[-10, 0], [-6.5, 3], [-5, 0]]); ctx.fill(); ctx.stroke();
-        // The arrowhead keeps the colour of its metal.
-        ctx.fillStyle = look.head;
-        path2(ctx, look.barbed ? [[7.5, 0], [1.5, -3.4], [3, 0], [1.5, 3.4]] : [[7, 0], [1.5, -2.6], [1.5, 2.6]]); ctx.fill();
-        ctx.strokeStyle = '#22304A'; ctx.lineWidth = 0.7; ctx.stroke();
-        ctx.restore();
+        if (e.contact && e.life <= e.contact) drawArrowContact(ctx, e, e.ex - ox, e.ey - oy, arrowLook(e), calm || !accents);
+        else drawArrowFlight(ctx, e, shotFlightProgress(e), ox, oy, accents, calm, accent);
         continue;
       }
+      const t = fxProgress(e);
+      const x = e.x + (e.ex - e.x) * t - ox;
+      const y = e.y + (e.ey - e.y) * t - oy;
       if (e.kind === 'bullet') {
         const ang = Math.atan2(e.ey - e.y, e.ex - e.x);
         ctx.save(); ctx.lineCap = 'round';
@@ -1756,7 +1699,7 @@ export class Renderer {
   _fxRow(e, oy, pj) {
     if (e.entity?.renderCenter && e.type !== 'projectile') return e.entity.renderCenter().y + 12 - oy;
     if (e.ey !== undefined && e.y !== undefined) {
-      const t = e.type === 'lash' ? 0.5 : Math.max(0, Math.min(1, 1 - e.life / e.maxLife));
+      const t = e.type === 'lash' ? 0.5 : e.kind === 'arrow' ? shotFlightProgress(e) : fxProgress(e);
       return e.y + (e.ey - e.y) * t - oy;
     }
     return e.y !== undefined ? e.y - oy : pj.fcy;

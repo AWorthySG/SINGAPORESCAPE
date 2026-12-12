@@ -12,6 +12,15 @@ import { releasedItem } from '../src/render/heldWeapons.js';
 import { Renderer } from '../src/render/renderer.js';
 import { drawProfessionShot } from '../src/render/professionShots.js';
 
+function paintArrow(shot, life = shot.life) {
+  const fills = [], positions = [], noop = () => {};
+  const ctx = { globalAlpha: 1, save: noop, restore: noop, translate: (...xy) => positions.push(xy), rotate: noop, scale: noop,
+    beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, quadraticCurveTo: noop, arc: noop, stroke: noop,
+    fill() { fills.push(this.fillStyle); } };
+  Renderer.prototype._drawProjectiles.call({ ctx, game: { effects: [{ ...shot, life }] } }, 0, 0, true);
+  return { fills, positions };
+}
+
 test('a crossbow shot keeps its bolt appearance if the hero switches to a bow', () => {
   const game = new Game();
   game.start();
@@ -31,7 +40,19 @@ test('a crossbow shot keeps its bolt appearance if the hero switches to a bow', 
   assert.equal(arrow.crossbow, false);
   assert.equal(bolt.kind, arrow.kind);
   assert.equal(bolt.life, arrow.life, 'both use the existing physical shot clock');
-  assert.ok(shotLift(bolt, 0.5) < shotLift(arrow, 0.5));
+  assert.equal(shotLift(bolt, 0.5), 0, 'the bolt flies straight');
+  assert.ok(shotLift(arrow, 0.5) > 0, 'the arrow still arcs');
+});
+
+test('an arrow arrives before its impact fades at the end of the shot', () => {
+  const shot = { type: 'projectile', kind: 'arrow', ammo: 'rune_arrow', x: 20, y: 40, ex: 100, ey: 80,
+    arc: 14, maxLife: 360, contact: 120 };
+  assert.deepEqual(paintArrow(shot, 240).positions, [[60, 46]], 'half of the 240ms flight reaches the midpoint of the bow arc');
+  assert.deepEqual(paintArrow({ ...shot, crossbow: true }, 240).positions, [[60, 60]], 'a bolt flies straight across the same distance');
+  const contact = paintArrow(shot, 120);
+  assert.deepEqual(contact.positions, [[100, 80]], 'the impact begins at the target as soon as flight ends');
+  assert.deepEqual(paintArrow(shot, 30).positions, contact.positions, 'the fading impact stays at the target');
+  assert.ok(contact.fills.includes('#4ec3e0'), 'the impact keeps the rune arrow palette');
 });
 
 test('critical ranged shots keep their weapon and ammunition colours', () => {
@@ -62,22 +83,15 @@ test('critical ranged shots keep their weapon and ammunition colours', () => {
     if (critical) assert.ok(game.effects.some((e) => e.type === 'hitsplat' && e.critX > 0), 'critical damage still uses a critical hitsplat');
     return shots;
   };
-  const arrowhead = (shot) => {
-    const fills = [], noop = () => {};
-    const ctx = { save: noop, restore: noop, translate: noop, rotate: noop, scale: noop,
-      beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, arc: noop, stroke: noop,
-      fill() { fills.push(this.fillStyle); } };
-    Renderer.prototype._drawProjectiles.call({ ctx, game: { effects: [shot] } }, 0, 0, true);
-    return fills.at(-1);
-  };
-
   const arrows = fight('archer', false), critArrows = fight('archer', true);
   assert.ok(arrows.length > 3, 'the shortbow sent an arrow into the second dummy too');
+  assert.deepEqual(arrows.map((shot) => shot.contact), [120, 0, 0, 120], 'only the first arrow and the fan arrow show contact');
   assert.deepEqual(critArrows.map((shot) => shot.color), arrows.map((shot) => shot.color));
   assert.equal(game.equipment.ammo?.id, 'steel_arrow', 'the final rune arrow triggered a reload');
   assert.ok(critArrows.every((shot) => shot.ammo === 'rune_arrow'), 'all shots in the spread retain the fired rune arrow');
-  assert.ok(arrowhead(arrows[0]), 'the archer fires a painted arrowhead');
-  assert.equal(arrowhead(critArrows[0]), arrowhead(arrows[0]));
+  const paint = paintArrow(arrows[0]).fills;
+  assert.ok(paint.includes('#4ec3e0'), 'the archer fires a painted rune arrowhead');
+  assert.deepEqual(paintArrow(critArrows[0]).fills, paint, 'critical hits keep the same painted ammo colours');
 
   const [flash] = fight('event_photographer', false), [criticalFlash] = fight('event_photographer', true);
   assert.equal(flash.kind, 'camera_flash');

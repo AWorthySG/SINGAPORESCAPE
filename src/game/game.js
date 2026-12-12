@@ -291,6 +291,7 @@ const ROAD_PACE = 0.75;        // step time on a road or bridge: a third quicker
 // Above this many attacks a beat (1/0.05 = 20), attacks are grouped into volleys.
 const VOLLEY_MIN_BEATS = 0.05;
 const LONGBOW_DMG = RANGED_TYPE_DMG.longbow;
+const ARROW_CONTACT_MS = 120;
 const RANGED_TOOL_SHOTS = {
   rescue_hose: { kind: 'water_jet', tint: '#91ddff' },
   rescue_net: { kind: 'rescue_mesh', tint: '#94d3b9' },
@@ -3752,17 +3753,16 @@ export class Game {
       const d = Math.min(o.hp, c.dmg);
       this._damageFoeFromAttack(o, d);
       this.addHitsplat(o, d, { aoe: true, tint: '#d9c45a', critX: c.critX });
-      this.spawnHitSparks(o, '#cfe0a0');
       for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * m);
       if (!o.target) o.target = p;
       if (o.hp <= 0) this.killNpc(o);
     }
     // The arrow flies on from the target to the last foe it pierced.
     const from = target.renderCenter(), to = hits[hits.length - 1][1].renderCenter();
-    const life = 120 + Math.hypot(to.x - from.x, to.y - from.y) / 0.8;
+    const life = 120 + Math.hypot(to.x - from.x, to.y - from.y) / 0.8 + ARROW_CONTACT_MS;
     this.effects.push({ type: 'projectile', kind: 'arrow', jobClass: this.jobClass, x: from.x, y: from.y - 8, ex: to.x, ey: to.y - 8,
       attackSerial: p.attackSerial, shotDelay,
-      color: '#d9c45a', life, maxLife: life, arc: 0, ammo, crit: false, gun: null });
+      color: '#d9c45a', life, maxLife: life, contact: ARROW_CONTACT_MS, arc: 0, ammo, crit: false, gun: null });
   }
 
   /** The other foes a shortbow's spread fans into: up to `n` monsters within
@@ -3785,20 +3785,21 @@ export class Game {
    *  rolling its own hit and crit, at least 1, with Ranged XP. */
   _fanArrows(target, fan, fanAmmo, fullMax, tint, shot, style, mods) {
     const p = this.player, m = this.combatXpMult();
+    let first = true;
     for (const ammo of fanAmmo) {
       for (const o of fan) {
         if (!o.alive || o.hp <= 0) continue;
         const raw = Math.max(1, Math.round(rollHit(fullMax) * SHORTBOW_FAN_SHARE));
         const c = this._aoeCrit(this._aoeShare(activeStrikeDamage(raw, mods), target, o));
         const d = Math.min(o.hp, c.dmg);
-        this._projectile(o, tint, shot, 0, !!c.critX, { ammo });
+        this._projectile(o, tint, shot, 0, !!c.critX, { ammo, landed: first && d > 0 });
         this._damageFoeFromAttack(o, d);
         this.addHitsplat(o, d, { aoe: true, noMerge: true, tint: '#d9c45a', critX: c.critX });
-        this.spawnHitSparks(o, '#cfe0a0');
         for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * m);
         if (!o.target) o.target = p;
         if (o.hp <= 0) this.killNpc(o);
       }
+      first = false;
     }
   }
 
@@ -4098,15 +4099,16 @@ export class Game {
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
       const shotCrit = c.crit || (!fisherRod && !!fancy);
       const offset = shots > 1 ? i % (spread > 1 ? spread : shots) - ((spread > 1 ? spread : shots) - 1) / 2 : 0;
-      const flight = this._projectile(npc, tint, shot, offset, shotCrit,
-        professionShot ? { ability: mods.ability?.id, landed: dmg > 0, target: npc, travel: toolShot?.travel } : null);
+      const appearance = professionShot ? { ability: mods.ability?.id, landed: dmg > 0, target: npc, travel: toolShot?.travel }
+        : shot === 'arrow' && i === 0 ? { landed: dmg > 0 } : null;
+      const flight = this._projectile(npc, tint, shot, offset, shotCrit, appearance);
       firstFlight ??= flight;
       if (dmg > 0 && mods.ability && !this._abHit.used) this._abHit.flight = flight;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod });   // each arrow of a spread shows its own number
       if (gun) Rounds.roundEffect(this, npc, dmg);   // incendiary, frost or shock rounds
       if (dmg > 0) {
-        // Profession shots paint their own impact when they reach the target.
-        if (!professionShot) this.spawnHitSparks(npc, '#cfe0a0');
+        // Arrows and profession shots paint their own impact on arrival.
+        if (!professionShot && shot !== 'arrow') this.spawnHitSparks(npc, '#cfe0a0');
         for (const x of combatXpRanged(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
       }
       total += dmg;
@@ -4577,7 +4579,8 @@ export class Game {
       || kind === 'flower_petals' || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_slip' || kind === 'laser_dot' || kind === 'pitch_deck';
     // A Financial Advisor's pitch lands with a little show (a ring, a chart, a
     // contract, a payout: professionShots.js), so it stays a moment longer.
-    const contact = hasContact && appearance.landed ? (kind === 'marking_pen' ? 205 : kind === 'pitch_slip' ? 300 : 135) : 0;
+    const contact = !appearance.landed ? 0 : kind === 'arrow' ? ARROW_CONTACT_MS
+      : hasContact ? (kind === 'marking_pen' ? 205 : kind === 'pitch_slip' ? 300 : 135) : 0;
     this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,
       attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',
