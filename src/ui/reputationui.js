@@ -66,6 +66,9 @@ export function installReputationUI(ui, PANEL_TABS, SUBTAB_LABELS) {
     view = document.createElement('section');
     view.className = 'panel-view hidden';
     view.dataset.view = 'regions';
+    view.id = 'panel-view-regions';
+    view.setAttribute('role', 'tabpanel');
+    view.setAttribute('aria-labelledby', 'journal-tab-regions');
     view.innerHTML = '<div id="region-panel"></div>';
     body.appendChild(view);
   }
@@ -77,12 +80,7 @@ export function installReputationUI(ui, PANEL_TABS, SUBTAB_LABELS) {
     panel.querySelectorAll('.rep-title-btn').forEach((b) => b.addEventListener('click', () => { setRepTitle(game, b.dataset.region || null); render(); }));
     if (body) body.scrollTop = sc;
   };
-  // The panel's title and a fresh draw whenever the view is shown.
-  const setTitle = ui._setPanelTitle.bind(ui);
-  ui._setPanelTitle = (v) => {
-    setTitle(v);
-    if (v === 'regions') { const el = ui.el.panelTitle || ui.el.panelHead; if (el) el.textContent = 'Region Reputation'; }
-  };
+  // A fresh draw whenever the view is shown.
   const show = ui._showPanelView.bind(ui);
   ui._showPanelView = (v) => { show(v); if (v === 'regions') render(); };
   ui.bus.on('rep', () => ui._soon('rep', render, 400));

@@ -95,7 +95,7 @@ export function guardPageShift(win = globalThis.window) {
 }
 
 // Controls you tap fast and often. A quick second tap on them must never zoom.
-const PLAY_SURFACE = '#game-canvas, #joystick, #attack-btn, #interact-btn, .ability-btn';
+const PLAY_SURFACE = '#game-canvas, #joystick, #attack-btn, #interact-btn, #target-btn, .ability-btn';
 
 /** iPad / iPhone Safari ignores user-scalable=no, so a quick double tap or a
  *  two-finger press can zoom the whole game mid-fight. The CSS touch-action

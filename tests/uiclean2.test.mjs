@@ -80,6 +80,12 @@ test('Settings: grouped cards of label + switch rows; every switch still works',
   try {
     const panel = el();
     const ui = uiFor(g, { settings: panel }, { updateDayNight() {}, _minimalHudTick() {}, _now: () => 0, lane: { dismissKind() {} }, perfOn: false, setPerf(on) { this.perfOn = on; }, panelSize: new PanelSizer(null, null) });
+    // Keep downloads offline in this DOM stand-in, but exercise the real
+    // search result and navigation without activating a control.
+    const pack = el('section');
+    let refreshes = 0;
+    pack.refresh = () => { refreshes++; };
+    ui._contentPackSettings = pack;
     UI.prototype._buildSettingsPanel.call(ui);
     const groups = panel.children.filter((c) => c.classList.contains('set-group'));
     assert.deepEqual(groups.map((x) => x.children[0].textContent), ['Account', 'Sound', 'Display', 'Gameplay', 'Help']);
@@ -93,6 +99,23 @@ test('Settings: grouped cards of label + switch rows; every switch still works',
     jump.children[2].click();
     assert.deepEqual(jumped, [true, 'start']);
     assert.equal(heading.style.scrollMarginBlockStart, '46px');
+    assert.equal(refreshes, 1);
+    assert.deepEqual(groups[2].children.filter((c) => c.className === 'set-subheading').map((c) => c.textContent),
+      ['Graphics & camera', 'HUD & reading', 'Effects & motion', 'Downloads']);
+    assert.equal(ui.settingCommands.filter((e) => e.id === 'Touch layout').length, 1);
+    const moves = [];
+    pack.style = {};
+    pack.querySelector('input, [aria-checked="true"], #set-pack-title').focus = () => moves.push('title');
+    pack.scrollIntoView = (opts) => moves.push(opts.block);
+    panel.sub['.set-jump'] = jump;
+    ui.showPanelView = (view) => moves.push(view);
+    ui.modal = null;
+    ui._setPage = 'Sound';
+    assert.equal(UI.prototype.revealSetting.call(ui, 'Downloadable content pack'), true);
+    assert.equal(ui._setPage, 'Display');
+    assert.equal(groups[2].hidden, false);
+    assert.deepEqual(moves, ['settings', 'title', 'center']);
+    assert.equal(UI.prototype.revealSetting.call(ui, 'Unknown'), false);
     const sound = groups[1];
     assert.deepEqual(sound.children.filter((c) => c.className === 'set-slider').length, 3, 'the three volume sliders sit together in Sound');
     assert.ok(groups.every((x, i) => i === 1 || !x.children.some((c) => c.className === 'set-slider')));
@@ -222,7 +245,15 @@ test('Bag search and categories compose while keeping the original slot actions'
     assert.equal(visible().length, 0);
     assert.equal(empty.hidden, false);
     assert.match(empty.textContent, /No items match/);
-    search.value = ''; search.on.input[0]();
+    let focused = false;
+    search.focus = () => { focused = true; };
+    const clear = empty.children.find((button) => button.textContent === 'Clear all filters');
+    clear.click();
+    assert.ok(focused && empty.hidden);
+    assert.equal(search.value, '');
+    assert.equal(filter.value, 'all');
+    assert.deepEqual(visible(), [axe, coins, food, free]);
+    filter.value = 'food'; filter.on.change[0]();
     assert.deepEqual(visible(), [food]);
     food.click(); assert.equal(used, 2, 'uses the underlying bag position');
     filter.value = 'other'; filter.on.change[0]();

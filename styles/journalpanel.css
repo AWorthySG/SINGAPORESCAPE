@@ -320,6 +320,54 @@
 }
 #game-root #quest-panel :is(.journal-brief, .journal-extras, .journal-recommendations)[open] > summary::after { rotate: 90deg; }
 #game-root #quest-panel .journal-brief .q-desc { display: block; margin-top: 4px; color: var(--jp-muted); font-size: var(--fs-xs); }
+
+/* Main quest controls share the details line, leaving the full width for
+   rewards and the description when opened. */
+#game-root #quest-panel .jp-quest-shortcut {
+  margin: 0 0 8px;
+  color: var(--jp-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+#game-root #quest-panel .jp-quest-shortcut b { color: var(--jp-ink); }
+#game-root #quest-panel .jp-quest-shortcut kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--jp-line);
+  border-radius: 5px;
+  background: var(--jp-cream-hi);
+  color: var(--jp-ink);
+  font: 900 var(--fs-xs) / 1.4 var(--font);
+}
+#game-root #quest-panel .jp-quest-footer {
+  position: relative;
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--jp-line);
+}
+#game-root #quest-panel .jp-quest-footer .journal-brief { margin: 0; border: 0; }
+#game-root #quest-panel .jp-quest-footer summary {
+  min-height: 44px;
+  padding-top: 0;
+  margin-right: 44%;
+}
+#game-root #quest-panel .jp-main-quest {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  width: 41%;
+  min-height: 44px;
+  padding: 3px;
+  border: 1.5px solid var(--jp-ink);
+  border-radius: 999px;
+  background: var(--jp-cream-hi);
+  color: var(--jp-ink);
+  font: 900 var(--fs-xs) / 1.15 var(--font);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 18%);
+}
+#game-root #quest-panel .jp-main-quest:hover { background: var(--jp-mint-hi); }
+#game-root #quest-panel .jp-main-quest[aria-pressed="true"] { background: var(--jp-petrol); color: var(--jp-cream-hi); }
+#game-root #quest-panel .jp-main-quest:active { translate: 0 2px; box-shadow: none; }
 #game-root #quest-panel .jp-rewards { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 #game-root #quest-panel .jp-rewards > b { color: var(--jp-muted); font-size: var(--fs-cap); font-weight: 900; }
 #game-root #quest-panel .jp-reward {

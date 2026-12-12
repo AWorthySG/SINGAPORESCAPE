@@ -24,7 +24,7 @@ import { openBank, openShop } from './tradeui.js';
 import { deferSlotArt, rememberViewportRows, showViewportRows } from './slotgrid.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
-import { displayGearTier, gearSlotLabel, openGearComparison } from './gearcompareui.js';
+import { displayGearTier, gearSlotLabel, openGearComparison, openGearSlot } from './gearcompareui.js';
 import { openLoadouts } from './loadoutui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { craftingChecklist } from '../game/craftingtracker.js';
@@ -72,7 +72,7 @@ import { QUESTS } from '../data/quests.js';
 import { SLAYER_REWARDS, SLAYER_FULL_LEVEL, SLAYER_HELM_DMG, slayerBuffs, nextSlayerUnlock } from '../data/slayer.js';
 import { MRT_FARE, MRT_STATION_SIGNS } from '../data/transport.js';
 import { atlasDestination, renderSingaporeAtlas } from './atlas.js';
-import { mapTravelWarning, renderTerrainMap } from './terrainmap.js';
+import { mapTravelWarning, mountMapSearch, renderTerrainMap } from './terrainmap.js';
 import { openTripPlanner } from './tripui.js';
 import { addTripStop } from '../game/tripplanner.js';
 import { openFieldRecords, openFieldWeather } from './fieldui.js';
@@ -151,7 +151,7 @@ import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
-import { SETTING_NOTES, GRAPHICS_PRESET_NAMES, contentPackSettings, graphicsPreset, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
+import { settingCommand, SETTING_NOTES, GRAPHICS_PRESET_NAMES, contentPackSettings, graphicsPreset, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { depthRequested, keepDepth } from '../render/depthview.js';
@@ -267,6 +267,49 @@ export function sheetDragStarts(target) {
   return !target?.closest?.(PRESSABLE);
 }
 
+/** Finger presses act immediately. A keyboard or assistive click has no
+ *  preceding press, and should perform the same action once, without holding. */
+export function bindPlayButtons(game, doc = document) {
+  for (const [id, action] of [
+    ['interact-btn', () => game.interact()],
+    ['target-btn', () => game.nextTarget()],
+    ['attack-btn', () => game.attackNearest()],
+  ]) {
+    const button = doc.getElementById(id);
+    if (!button) continue;
+    const attack = id === 'attack-btn';
+    button.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (attack) {
+        try { button.setPointerCapture(e.pointerId); } catch { /* capture unavailable */ }
+        game.attackHeld = true;
+        button.classList.add('held');
+      }
+      action();
+    });
+    button.addEventListener('click', (e) => { if (e.detail === 0) action(); });
+    if (attack) {
+      const release = () => { game.releaseAttack(); button.classList.remove('held'); };
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(ev, release);
+    }
+  }
+}
+
+function syncPanelControls(panel) {
+  if (!panel) return;
+  const open = !panel.classList.contains('collapsed');
+  for (const tab of panel.querySelectorAll?.('#panel-tabs .tab-btn') || []) {
+    setAttr(tab, 'aria-controls', 'panel-body');
+    setAttr(tab, 'aria-expanded', open && tab.classList.contains('active'));
+  }
+  const expand = panel.querySelector?.('#panel-expand');
+  if (expand) {
+    const full = open && panel.classList.contains('sheet-full');
+    setText(expand, full ? 'Reduce' : 'Expand');
+    setAttr(expand, 'aria-expanded', full);
+  }
+}
+
 export class UI {
   constructor(game) {
     this.game = game;
@@ -344,8 +387,12 @@ export class UI {
       const view = b.dataset.view, key = PANEL_SHORTCUTS[view];
       b.innerHTML = tabIconSVG(view, 32) + `<span class="tab-label">${TAB_LABELS[view] || ''}</span>`;
       b.setAttribute('aria-label', TAB_LABELS[view] || view);
-      b.title = `${b.title} (${key})`;
-      showShortcutHint(b, this.game, key);
+      // Combat and Journal resume the last view. Their number keys go to
+      // specific sub-tabs, so show those hints on the destinations only.
+      if (PANEL_TABS[view]?.length === 1) {
+        b.title = `${b.title} (${key})`;
+        showShortcutHint(b, this.game, key);
+      }
     });
     for (const [id, key] of Object.entries({ 'map-btn': 'M', 'attack-btn': 'G', 'interact-btn': 'E' })) {
       showShortcutHint(document.getElementById(id), this.game, key);
@@ -361,6 +408,7 @@ export class UI {
     });
     document.getElementById('open-wardrobe')?.addEventListener('click', () => openWardrobe(this));
     document.getElementById('keyboard-help')?.addEventListener('click', () => this.openKeyboardGuide());
+    document.getElementById('panel-find')?.addEventListener('click', () => this.cmdSearch.open());
     // A new size or a turned phone may show the hover line again (setHoverText).
     window.addEventListener('resize', () => { if (this._hoverHidden) { this._hoverHidden = false; this._hoverRecheck(); } });
     this.el.panelHead = document.getElementById('panel-head');
@@ -374,6 +422,14 @@ export class UI {
     this._setPanelTitle('inventory');
     if (typeof matchMedia === 'function') {
       this._touchLayout = matchMedia('(pointer: coarse)');
+      this._touchLandscape = matchMedia('(pointer: coarse) and (orientation: landscape)');
+      this._shortPortrait = matchMedia('(pointer: coarse) and (orientation: portrait) and (max-height: 680px)');
+      this._shortPortrait.addEventListener?.('change', () => {
+        if (this._shortPortrait.matches) {
+          this._fullForBag();
+          syncPanelControls(this.el.sidepanel);
+        }
+      });
       const compact = matchMedia(COMPACT_MENU);
       const set = () => this.el.sidepanel.classList.toggle('compact-ui', compact.matches);
       set();
@@ -400,22 +456,7 @@ export class UI {
     this._initSheets();
     this._initPressHold();
     this._initWindowHotkeys();
-    document.getElementById('interact-btn')?.addEventListener('pointerdown', (e) => { e.preventDefault(); this.game.interact(); });
-    // Attack: a tap locks onto the nearest enemy; holding it keeps fighting,
-    // moving straight on to the next foe as each one falls.
-    const atk = document.getElementById('attack-btn');
-    if (atk) {
-      const release = () => { this.game.releaseAttack(); atk.classList.remove('held'); };
-      atk.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        try { atk.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-        this.game.attackHeld = true; atk.classList.add('held');
-        this.game.attackNearest();
-      });
-      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) atk.addEventListener(ev, release);
-    }
-    // Next target: step through the enemies in reach (Tab on a keyboard).
-    document.getElementById('target-btn')?.addEventListener('pointerdown', (e) => { e.preventDefault(); this.game.nextTarget(); });
+    bindPlayButtons(this.game);
     this.renderAutoBattle();
 
     this.el.runOrb?.remove();   // no run energy any more: everyone always runs
@@ -587,7 +628,15 @@ export class UI {
     // transition): most of the page's extra work in such a fight.
     this.bus.on('prayer', () => this._soon('prayer', () => { this.renderPrayer(); this.renderPrayerPanel(); }, FAITH_DRAW_MS));
     this.bus.on('skills', () => this.renderPrayerPanel());
-    this.bus.on('quest', () => { this.renderQuestPanel(); this._trackerSoon(); });
+    this.bus.on('quest', () => { this._wnTrack = null; this.renderQuestPanel(); this._trackerSoon(); });
+    this.bus.on('shortcuts', () => this.renderQuestPanel());
+    this.bus.on('primaryquest', () => {
+      this._wnTrack = null;
+      this.renderQuestPanel();
+      this.renderTracker();
+      const list = this.el.tracker?.querySelector('.trk-rows');
+      if (list) list.scrollTop = 0;
+    });
     // Item totals and skill lessons can change without a quest hand-in.
     for (const event of ['inventory', 'skills']) this.bus.on(event, () => {
       this._soon('journalProgress', () => this.renderQuestPanel(), 700);
@@ -684,7 +733,7 @@ export class UI {
         `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span>` +
         `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : '·'}</span>` +   // (no adrenaline: only a Merchant's coins show)
         (ab.professionSpend && (ab.key === 'X' || ab.alternate) ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
-        `<span class="ab-cd" aria-hidden="true"></span><span class="ab-state" aria-hidden="true" hidden></span>` +
+        `<span class="ab-meter" aria-hidden="true"></span><span class="ab-cd" aria-hidden="true"></span><span class="ab-state" aria-hidden="true" hidden></span>` +
         `<span class="ab-queue-progress" aria-hidden="true" hidden></span>`;
       showShortcutHint(btn, this.game, ab.key);
       this._bindSkillAim(btn, ab);
@@ -694,8 +743,8 @@ export class UI {
     }
   }
 
-  /** Skill buttons, MOBA style: a tap uses the skill on your current (or the
-   *  nearest) foe; dragging away from the button aims it, showing the aim on
+  /** A tap uses the skill on your selected, current or nearest foe.
+   *  Dragging away from the button aims it, showing the aim on
    *  the ground, and letting go fires it at the foe in that direction. Letting
    *  go on the cancel button (or back on the skill) cancels. Guard and heal
    *  skills don't aim. */
@@ -713,7 +762,8 @@ export class UI {
     const end = () => { start = null; g.aim = null; btn.classList.remove('aiming'); cancelEl?.classList.add('hidden'); cancelEl?.classList.remove('hot'); };
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      start = { x: e.clientX, y: e.clientY, aiming: false };
+      const picked = ab.kind === 'attack' && g.worldSelection?.kind === 'npc' ? g.worldSelection.ref : null;
+      start = { x: e.clientX, y: e.clientY, aiming: false, picked };
       try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     });
     btn.addEventListener('pointermove', (e) => {
@@ -738,7 +788,12 @@ export class UI {
     btn.addEventListener('pointerup', (e) => {
       if (!start) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y, d = Math.hypot(dx, dy);
-      if (!start.aiming) g.useSkillAt(ab.id);                          // a plain tap
+      if (!start.aiming) {
+        // A frame update may have cleared a defeated or distant target since pointerdown.
+        const lost = start.picked && !g.worldSelection && g.player.action?.npc !== start.picked;
+        if (lost && g.queuedAbility?.id !== ab.id && g._queuedAbilityArm?.id !== ab.id) g.msg('That target is no longer available. Choose another enemy.', 'system');
+        else g.useSkillAt(ab.id);
+      }
       else if (d >= AIM_PX && !overCancel(e) && ab.groundAim) g.aimSkillAt(ab.id, g.aimSpot({ x: dx / d, y: dy / d }, (d - AIM_PX) / AIM_FAR_PX));
       else if (d >= AIM_PX && !overCancel(e)) g.useSkillAt(ab.id, { x: dx / d, y: dy / d });
       end();                                                             // dragged back: cancelled
@@ -900,21 +955,26 @@ export class UI {
       const queued = g.queuedAbility?.id === ab.id ? g.queuedAbility : null;
       const armed = !queued && g.armedAbility === ab.id;
       const active = !queued && !armed && g.abilityActive(ab.id);
-      const state = queued ? 'Queued' : armed ? 'Armed' : active ? 'Active' : '';
+      const remaining = unlocked ? abilityTimeLeft(g, cd) : 0;
+      const queueable = !!(remaining && !queued && !armed && g.abilityQueueCandidate(ab));
+      const state = queued ? 'Queued' : armed ? 'Armed' : queueable ? 'Queue' : active ? 'Active' : '';
+      const time = abilityTimeLabel(remaining);
       const parts = btn._abilityParts ||= {
         state: btn.querySelector('.ab-state'), progress: btn.querySelector('.ab-queue-progress'),
-        profession: btn.querySelector('.ab-profession'), cooldown: btn.querySelector('.ab-cd'),
+        profession: btn.querySelector('.ab-profession'), cooldown: btn.querySelector('.ab-cd'), meter: btn.querySelector('.ab-meter'),
       };
       const key = shortcutLabel(g.shortcutBindings, ab.key);
-      if (parts.ready !== ready || parts.unlocked !== unlocked || parts.label !== state || parts.key !== key) {
-        parts.ready = ready; parts.unlocked = unlocked; parts.label = state; parts.key = key;
+      if (parts.ready !== ready || parts.unlocked !== unlocked || parts.label !== state || parts.key !== key || parts.active !== active) {
+        parts.ready = ready; parts.unlocked = unlocked; parts.label = state; parts.key = key; parts.active = active;
         btn.classList.toggle('locked', !unlocked);
         btn.classList.toggle('armed', armed);
         btn.classList.toggle('queued', !!queued);
+        btn.classList.toggle('queueable', queueable);
         btn.classList.toggle('active', active);
         btn.classList.toggle('ready', ready && !state);
         btn.classList.toggle('disabled', unlocked && !ready && !state);
-        const name = `${ab.name}${key ? ` (${key})` : ''}${state ? `, ${state.toLowerCase()}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
+        const cue = queued ? 'queued, press again to cancel' : queueable ? 'press to queue' : state.toLowerCase();
+        const name = `${ab.name}${key ? ` (${key})` : ''}${cue ? `, ${cue}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
         setAttr(btn, 'aria-label', name);
         setText(parts.state, state);
         setHidden(parts.state, !state);
@@ -922,19 +982,16 @@ export class UI {
       if (btn._queuedAbility !== queued) {
         btn._queuedAbility = queued;
         const { progress } = parts;
-        if (queued) progress.style.animationDuration = `${Math.max(0, cd * TICK_MS - g.tickAcc)}ms`;
+        if (queued) progress.style.animationDuration = `${remaining}ms`;
         setHidden(progress, !queued);
       }
-      const { profession, cooldown: cdEl } = parts;
-      if (profession) setText(profession, `${professionPoints(g)}/${PROFESSION_MAX}`);
-      if (cdEl && (parts.cd !== cd || parts.cooldownUnlocked !== unlocked)) {
-        parts.cd = cd; parts.cooldownUnlocked = unlocked;
-        if (!unlocked) { setStyle(cdEl, 'height', ''); setText(cdEl, `Lv ${ab.unlock}`); }
-        else if (ab.setSkill) {
-          setStyle(cdEl, 'height', `${Math.min(100, 100 * cd / ab.cd)}%`);
-          setText(cdEl, cd > 0 ? `${Math.ceil(cd * TICK_MS / 1000)}s` : '');
-        }
-        else { setStyle(cdEl, 'height', cd > 0 ? `${Math.min(100, cd * 25)}%` : '0%'); setText(cdEl, cd > 0 ? String(cd) : ''); }
+      if (parts.profession) setText(parts.profession, `${professionPoints(g)}/${PROFESSION_MAX}`);
+      if (parts.remaining !== remaining || parts.cooldownUnlocked !== unlocked) {
+        parts.remaining = remaining; parts.cooldownUnlocked = unlocked;
+        const fraction = remaining / (Math.max(1, ab.cd || 1) * TICK_MS);
+        setStyle(parts.meter, 'transform', `scaleY(${Math.min(1, fraction)})`);
+        setText(parts.cooldown, unlocked ? time : `Lv ${ab.unlock}`);
+        setAttr(btn, 'aria-description', time ? `Cooldown remaining ${time}` : '');
       }
     }
     this._renderClassPlaystyleCue();
@@ -967,10 +1024,13 @@ export class UI {
     const g = this.game;
     if (this._starterHud && !g.jobClass) { el.classList.add('hidden'); return; }
     const rows = [];
+    const mainId = g.primaryQuestId && `quest:${g.primaryQuestId}`;
     const add = (id, label, html, go) => {
       if (!html) return;
       const row = go ? `<div class="trk-direct">${html}<button type="button" class="trk-go trk-direct-go" aria-label="Go to ${escapeHtml(label)}">Go</button></div>` : html;
-      rows.push({ id, label, html: row, go });
+      const entry = { id, label, html: row, go };
+      if (id === mainId) rows.unshift(entry);
+      else rows.push(entry);
     };
     const [boss] = bossTrackRows(this);
     const bossId = boss ? `boss:${g.bossTrack.id}` : null;
@@ -990,10 +1050,12 @@ export class UI {
     const activeQuests = QUESTS.filter((q) => g.quests[q.id]?.state === 'active');
     activeQuests.sort((a, b) => Number(b.id === g.autoQuestId) - Number(a.id === g.autoQuestId));
     for (const quest of activeQuests) {
-      const progress = quest.progress?.(g);
       const guide = g.questGuide(quest.id);
       const go = guide.kind !== 'none' ? () => g.questTravel(quest.id) : null;
-      add(`quest:${quest.id}`, quest.name, questTrackerRow(g, quest, progress, guide), go);
+      const main = quest.id === g.primaryQuestId;
+      const progress = (!go && guide.text) || quest.progress?.(g) || guide.text;
+      const display = main ? { ...quest, name: `Main · ${quest.name}` } : quest;
+      add(`quest:${quest.id}`, quest.name, questTrackerRow(g, display, progress, guide), go);
     }
     if (g.slayer?.task) {
       const t = g.slayer.task;
@@ -1001,7 +1063,7 @@ export class UI {
     }
     const event = g.worldEvents?.current?.();
     if (event) add(`event:${event.id}`, event.name, eventTrackerRows(this)[0]);
-    if (next && !starter) add(`next:${goal.key}`, `Next step · ${goal.title}`, next);
+    if (next && !starter && !(mainId && goal.quest === g.primaryQuestId)) add(`next:${goal.key}`, `Next step · ${goal.title}`, next);
     for (const t of (g.bounties?.list || []).filter((x) => !x.done)) {
       add(`bounty:${t.id}`, `Bounty · ${t.name}`, objectiveRowHTML({ ic: 'trk-bounty', art: glyphArtHTML('ui-bounty', '&#9733;', 24), name: t.name, progress: `${Number(t.have) || 0}/${Number(t.need) || 0}`,
         after: this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`) }), () => g.goToHunt({ npcId: t.id, zone: t.zone }));
@@ -1015,7 +1077,7 @@ export class UI {
     const pins = [[bossId, this._trkBoss], [planId, this._trkPlan]].filter(([id, old]) =>
       id && id !== old && (old !== undefined || !saved.size));
     if (pins.length) {
-      for (const { id } of this._trkVisible || []) if (available.has(id)) choices.add(id);
+      for (const { id } of this._trkVisible || []) if (id !== mainId && available.has(id)) choices.add(id);
       for (const [id] of pins) choices.add(id);
     }
     this._trkBoss = bossId;
@@ -1023,7 +1085,9 @@ export class UI {
     if (choices.size !== saved.size || [...choices].some((id) => !saved.has(id))) saveTrackerSelection(choices);
     this._trkChoices = choices;
     this._trkObjectives = rows;
-    this._trkVisible = choices.size ? rows.filter(({ id }) => choices.has(id)) : rows.slice(0, 1);
+    // The main quest follows the character save. Keep the device's other
+    // selected objectives intact when this player switches or clears it.
+    this._trkVisible = choices.size ? rows.filter(({ id }) => id === mainId || choices.has(id)) : rows.slice(0, 1);
     const starterCard = starter && rows.length === 1;
 
     // Tap the header to fold it to one line; remembered on this device (hudease.js).
@@ -1048,7 +1112,7 @@ export class UI {
     }
     // Redrawn every tick, but only rewritten when it reads differently (a
     // rewrite costs a style and layout pass even when nothing changed).
-    const visible = this._trkVisible.map(({ id, html }) => `<div data-trk-id="${escapeHtml(id)}">${html}</div>`);
+    const visible = this._trkVisible.map(({ id, html }) => `<div data-trk-id="${escapeHtml(id)}"${id === mainId ? ' class="trk-primary"' : ''}>${html}</div>`);
     const html = trackerHTML(rows.map((row) => row.html), this._trkFolded, { visible, starter: starterCard });
     if (html !== this._trkHTML) {
       const active = el.ownerDocument?.activeElement;
@@ -1073,28 +1137,44 @@ export class UI {
 
   openObjectivePicker() {
     const render = (body) => {
+      const g = this.game;
       const sync = () => {
         const tracked = new Set(this._trkVisible.map(({ id }) => id));
         for (const button of body.querySelectorAll('[data-objective]')) {
           const selected = tracked.has(button.dataset.objective);
+          const main = button.dataset.objective === `quest:${g.primaryQuestId}`;
           button.setAttribute('aria-pressed', String(selected));
-          button.setAttribute('aria-disabled', String(selected && tracked.size === 1));
+          button.setAttribute('aria-disabled', String(main || (selected && tracked.size === 1)));
         }
       };
-      body.innerHTML = '<div class="objective-choices">' + this._trkObjectives.map(({ id, label }) => {
+      const quests = this._trkObjectives.filter(({ id }) => id.startsWith('quest:'));
+      const options = quests.map(({ id, label }) => {
+        const questId = id.slice(6);
+        return `<option value="${escapeHtml(questId)}"${questId === g.primaryQuestId ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+      }).join('');
+      const main = options ? `<label class="trk-main-choice">Main quest
+        <select><option value="">First available quest</option>${options}</select>
+        <small>Choosing a quest keeps it on the HUD and sets the Next quest shortcut.</small></label>` : '';
+      body.innerHTML = main + '<div class="objective-choices">' + this._trkObjectives.map(({ id, label }) => {
         return `<button type="button" data-objective="${escapeHtml(id)}">${escapeHtml(label)}</button>`;
       }).join('') + '</div><div class="dialogue-options trk-picker-actions"><button type="button" class="dialogue-option" data-objective-done>Done</button></div>';
+      body.querySelector?.('.trk-main-choice select')?.addEventListener('change', (event) => {
+        if (!g.setPrimaryQuest(event.target.value || null)) { render(body); return; }
+        sync();
+      });
       sync();
       body.onclick = (event) => {
         if (event.target.closest?.('[data-objective-done]')) { this.closeModal(); return; }
         const id = event.target.closest?.('[data-objective]')?.dataset.objective;
-        if (!id) return;
+        if (!id || id === `quest:${g.primaryQuestId}`) return;
         if (!this._trkObjectives.some((row) => row.id === id)) { render(body); return; }
         const tracked = new Set(this._trkVisible.map((row) => row.id));
         if (tracked.has(id)) {
           if (tracked.size === 1) return;
           tracked.delete(id);
         } else tracked.add(id);
+        const primary = `quest:${g.primaryQuestId}`;
+        if (!this._trkChoices.has(primary)) tracked.delete(primary);
         this._trkChoices = tracked;
         saveTrackerSelection(tracked);
         this.renderTracker();
@@ -1152,8 +1232,8 @@ export class UI {
     if (!el) return;
     // Short titles, as the tabs name them: at the menus' larger text a narrow panel cut
     // "Worn Equipment" and "Quest Journal" short (and a phone's grab bar crossed them).
-    const titles = { inventory: 'Inventory', equipment: 'Gear', skills: 'Skills', combat: 'Active skills', prayer: 'Blessings', quests: 'Journal', stats: 'Combat stats', passives: 'Class passives', achievements: 'Achievements', story: 'Story', settings: 'Settings' };
-    el.textContent = titles[view] || '';
+    const titles = { equipment: 'Gear', skills: 'Skills', settings: 'Settings' };
+    el.textContent = titles[view] || SUBTAB_LABELS[view] || '';
   }
 
   // ---------------- Collapsible menus ----------------
@@ -1206,8 +1286,8 @@ export class UI {
       // A phone's sheet slides away rather than vanishing (motion.js; the panel folds at once).
       if (key === 'panel' && wired && collapsed && !panel.classList.contains('collapsed')) sheetCloseGhost(panel, this.game, this.winMem?.panelTop());
       panel.classList.toggle('collapsed', collapsed);
-      if (collapsed) panel.classList.remove('sheet-full');   // a phone sheet always reopens at half height
-      if (key === 'panel' && !collapsed) this._fullForBag();   // (but the Bag, Gear and Skills open full)
+      if (collapsed) panel.classList.remove('sheet-full');
+      if (key === 'panel' && !collapsed) this._fullForBag();
       if (key === 'panel' && !collapsed && this._invStale) this.renderInventory();   // the bag skipped redraws while folded
       if (key === 'panel' && !collapsed) {
         this._catchUpPanels();
@@ -1220,9 +1300,13 @@ export class UI {
       btn.title = action + (key === 'panel' ? ' (I)' : '');
       btn.setAttribute('aria-label', action);
       btn.setAttribute('aria-expanded', String(!collapsed));
-      if (key === 'panel') this.el?.panelMenu?.setAttribute('aria-expanded', String(!collapsed));
+      if (key === 'panel') {
+        this.el?.panelMenu?.setAttribute('aria-expanded', String(!collapsed));
+        syncPanelControls(panel);
+      }
       if (focusMenu) {
-        const focus = this._touchLayout?.matches ? this.el.panelMenu : panel.querySelector('.tab-btn.active');
+        // On upright phones the folded dock shows all six tabs instead of Menu.
+        const focus = this._touchLandscape?.matches ? this.el.panelMenu : panel.querySelector('.tab-btn.active');
         focus?.focus({ preventScroll: true });
       }
       if (focusLog) btn.focus({ preventScroll: true });
@@ -1304,20 +1388,30 @@ export class UI {
     document.addEventListener('pointercancel', later, true);
   }
 
-  // Shop and Offering Shrine hotkeys: point at an item (or an offer row) and
-  // press 1, 5, X (10) or A (all; 100 when buying) instead of right-clicking for
-  // a menu. Each pointable thing carries its action as `_hot(n)` (n = Infinity
-  // for "all"); the window's hint line lists the keys.
+  // Shop amounts work like the bank's. Only the shrine acts on the pointer.
   _initWindowHotkeys() {
     if (typeof document === 'undefined') return;
     const KEYS = { '1': 1, '5': 5, 'x': 10, 'a': Infinity };
-    // Where the mouse is: the window redraws after each buy or sale, so the thing
-    // pointed at is looked up afresh on every key press (a held key keeps going).
+    // Shrine rows can move after each offering, so look up the pointer afresh.
     let mx = -1, my = -1;
     document.addEventListener('mousemove', (e) => { mx = e.clientX; my = e.clientY; }, { capture: true, passive: true });
     document.addEventListener('keydown', (e) => {
-      if (!this.modal || !['shop', 'shrine'].includes(this.modal.kind)) return;
+      if (!this.modal) return;
+      // A held Enter must never activate a replacement row or confirm a review.
+      if (e.repeat && e.key === 'Enter' && ['bank', 'shop', 'sale-review'].includes(this.modal.kind)) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        return;
+      }
+      if (!['shop', 'shrine'].includes(this.modal.kind)) return;
       if (e.defaultPrevented || e.isComposing || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (this.modal.kind === 'shop') {
+        const menu = this.el.contextMenu;
+        if (e.repeat || this._cardOpen || this.cmdSearch?.isOpen?.() || (menu && !menu.classList.contains('hidden'))) return;
+        if (this.modal.shopShortcut?.(e.key, e.target)) {
+          e.preventDefault(); e.stopImmediatePropagation();
+        }
+        return;
+      }
       const n = KEYS[(e.key || '').toLowerCase()];
       const at = n && mx >= 0 ? document.elementFromPoint(mx, my) : null;
       const over = at?.closest?.('.hot');
@@ -1343,8 +1437,8 @@ export class UI {
     const portrait = matchMedia('(pointer: coarse) and (orientation: portrait)');
     const sidePanel = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
     const sideWindow = matchMedia('(max-height: 500px)');
-    // `snap`: the side panel opens at half height on an upright phone; dragging
-    // its handle up snaps it full, down to half, further down folds it (hudease.js).
+    // Dragging the handle up snaps a portrait sheet to full height. Drag
+    // down for half height, or further down to fold (hudease.js).
     const wire = (sheet, grips, close, isOpen, snap = false) => {
       if (!sheet) return;
       const side = () => (snap ? sidePanel : sideWindow).matches;
@@ -1370,8 +1464,10 @@ export class UI {
         sheet.style.transition = ''; sheet.style.transform = ''; sheet.style.height = '';
         if (snap && !side() && !tap) {
           const to = sheetSnap({ full: sheet.classList.contains('sheet-full'), dy: d || -up, h });
-          if (to === 'full' || to === 'half') sheet.classList.toggle('sheet-full', to === 'full');
-          else if (to === 'close') close();
+          if (to === 'full' || to === 'half') {
+            sheet.classList.toggle('sheet-full', to === 'full');
+            syncPanelControls(sheet);
+          } else if (to === 'close') close();
         } else if (d > 70 || tap) close();
         d = 0; up = 0; sheet._dragD = 0;
       };
@@ -1390,6 +1486,10 @@ export class UI {
       }
     };
     const panel = this.el.sidepanel;
+    panel?.querySelector('#panel-expand')?.addEventListener('click', () => {
+      panel.classList.toggle('sheet-full');
+      syncPanelControls(panel);
+    });
     wire(panel, [panel?.querySelector('.sheet-handle'), this.el.panelHead],
       () => this._collapseApply?.panel?.(true), () => !panel.classList.contains('collapsed'), true);
     const win = document.getElementById('modal-window');
@@ -1467,7 +1567,8 @@ export class UI {
     const previous = this._panelView;
     const previousScroll = this.winMem ? this.winMem.panelTop() : document.getElementById('panel-body')?.scrollTop;
     this._panelView = view;
-    this._fullForBag();
+    if (tab !== tabOfView(previous)) this._fullForBag();
+    syncPanelControls(this.el?.sidepanel);
     this._setPanelTitle(view);
     let active;
     document.querySelectorAll('#panel-body .panel-view').forEach((v) => {
@@ -1497,14 +1598,12 @@ export class UI {
     }
   }
 
-  /** Phones: the Bag, Gear and Skills open at the sheet's full height. At
-   *  half, the handle, tabs and filters left room for two rows of the bag (and
-   *  about three skills). (Dragging the handle down still settles it at half:
-   *  hudease.js sheetSnap.) */
+  /** Open taller on short phones and for long lists. Once reduced, keep
+   *  that height when moving between views on the same tab. */
   _fullForBag() {
     const p = this.el?.sidepanel;
     if (!p || p.classList.contains('collapsed') || !p.classList.contains('compact-ui')) return;
-    if (['inventory', 'equipment', 'skills'].includes(this._panelView)) p.classList.add('sheet-full');
+    if (this._shortPortrait?.matches || ['inventory', 'equipment', 'skills'].includes(this._panelView)) p.classList.add('sheet-full');
   }
 
   /** True while `el`, inside a side-panel view, can't be seen: the panel is
@@ -1538,12 +1637,12 @@ export class UI {
     row.classList.toggle('hidden', views.length < 2);
     if (row.dataset.tab !== tab) {
       row.dataset.tab = tab;
-      if (combat) row.setAttribute('aria-label', 'Combat views');
+      if (views.length > 1) row.setAttribute('aria-label', combat ? 'Combat views' : 'Journal views');
       else row.removeAttribute('aria-label');
       row.innerHTML = views.length < 2 ? '' : views.map((v) => {
         const art = v === 'passives' ? glyphArtHTML('ui-perks', '&#128214;', 18) : combat ? tabIconSVG(v, 18) : '';
         const icon = art ? `<span class="combat-tab-icon" aria-hidden="true">${art}</span>` : '';
-        const target = combat ? ` id="combat-tab-${v}" aria-controls="panel-view-${v}"` : '';
+        const target = ` id="${combat ? 'combat' : 'journal'}-tab-${v}" aria-controls="panel-view-${v}"`;
         const key = PANEL_SHORTCUTS[v];
         const shortcut = key ? ` aria-keyshortcuts="${key}"` : '';
         const badge = key ? `<kbd class="panel-key" aria-hidden="true">${key}</kbd>` : '';
@@ -1560,7 +1659,7 @@ export class UI {
         const key = PANEL_SHORTCUTS[button.dataset.view];
         if (key) showShortcutHint(button, this.game, key);
         button.addEventListener('click', () => select(button.dataset.view));
-        if (combat) button.addEventListener('keydown', (event) => {
+        button.addEventListener('keydown', (event) => {
           const steps = { ArrowLeft: -1, ArrowRight: 1 };
           let next;
           if (event.key in steps) next = (index + steps[event.key] + buttons.length) % buttons.length;
@@ -1578,7 +1677,7 @@ export class UI {
       const on = b.dataset.view === view;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
-      if (combat) b.tabIndex = on ? 0 : -1;
+      b.tabIndex = on ? 0 : -1;
     });
   }
 
@@ -1913,8 +2012,17 @@ export class UI {
     const search = document.getElementById('inv-search'), filter = document.getElementById('inv-filter');
     if (!search || !filter) return;
     const empty = document.getElementById('inventory-empty');
-    this._invTools = { search, filter, empty };
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.textContent = 'Clear all filters';
+    this._invTools = { search, filter, empty, clear };
     const changed = () => { this._dropTips(); this.renderInventory(); };
+    clear.addEventListener('click', (event) => {
+      search.value = '';
+      filter.value = 'all';
+      changed();
+      if (!event.detail) search.focus();   // keyboard activation only, so a tap keeps the phone keyboard away
+    });
     search.addEventListener('input', changed);
     filter.addEventListener('change', changed);
     document.getElementById('inv-sort')?.addEventListener('click', () => { this.game.inventory.sort(); this.game.msg('You tidy your pack.', 'system'); });
@@ -2022,8 +2130,11 @@ export class UI {
     const empty = this._invTools?.empty;
     if (empty) {
       empty.hidden = filled.length > 0;
-      const message = filtering ? 'No items match. Try another name or category.' : 'Your bag is empty.';
-      if (empty.textContent !== message) empty.textContent = message;
+      if (!filled.length && this._invTools.noMatch !== filtering) {
+        this._invTools.noMatch = filtering;
+        empty.textContent = filtering ? 'No items match. Try another name or category.' : 'Your bag is empty.';
+        if (filtering) empty.appendChild(this._invTools.clear);
+      }
     }
   }
 
@@ -2188,22 +2299,23 @@ export class UI {
     const a = this.game.equipment.ammo, weapon = this.game.equipment.get('weapon');
     const gun = isGunId(weapon), bow = isBowId(weapon);
     cell.dataset.slot = 'ammo';
+    cell.setAttribute('aria-label', a ? `Swap or unload ${getItem(a.id).name}` : 'Load ammo from your bag');
     if (!a) {
       cell.className = 'equip-slot empty';
       cell.textContent = 'Ammo';
-      this._tip(cell, () => `<b>Ammo slot</b><br>Tap arrows in your pack to load them for a bow, or rounds for pistols, sniper rifles and service carbines.${gun ? '<br>Without rounds your guns fire plain shot.' : bow ? '<br>Your bow loads the best arrows in your pack by itself.' : ''}`);
+      this._tip(cell, () => `<b>Ammo slot</b><br>Tap to load arrows for a bow or rounds for a gun.${gun ? '<br>Without rounds your guns fire plain shot.' : bow ? '<br>Your bow loads the best arrows in your pack by itself.' : ''}`,
+        () => [{ label: 'Load ammo', fn: () => openGearSlot(this, 'ammo') }]);
       return;
     }
     const it = getItem(a.id), lbl = stackLabel(a.qty), round = isRound(a.id);
     cell.className = 'equip-slot filled';
     cell.innerHTML = `${itemIconSVG(a.id, 32)}<span class="qty ${lbl.cls}">${lbl.text}</span>`;
-    cell.addEventListener('click', () => this.game.unloadRounds());
     // (Read when shown: a shot only changes the count, in place.)
     const power = round ? `+${it.roundStr} shot power for guns` : `+${Math.round((it.arrowDmg || 0) * 100)}% Ranged damage`;
     const fits = round ? gun : bow;
     this._tip(cell, () => `<b>${escapeHtml(it.name)}</b> &times;${formatNumber(a.qty)}<br>${power}<br><span style="opacity:.8">${escapeHtml(it.examine)}</span>`
-      + `${fits ? '' : `<br><span style="opacity:.8">${round ? 'Only guns fire rounds.' : 'Only bows fire arrows.'}</span>`}<br><span style="opacity:.8">Tap to unload</span>`,
-      () => [{ label: 'Unload', target: it.name, fn: () => this.game.unloadRounds() }]);
+      + `${fits ? '' : `<br><span style="opacity:.8">${round ? 'Only guns fire rounds.' : 'Only bows fire arrows.'}</span>`}<br><span style="opacity:.8">Tap to swap or unload</span>`,
+      () => [{ label: 'Swap', fn: () => openGearSlot(this, 'ammo') }, { label: 'Unload', target: it.name, fn: () => this.game.unloadRounds() }]);
   }
   /** The ammo slot's count after a shot or a recovered pile (Equipment.changeAmmo). */
   _ammoCount() {
@@ -2231,42 +2343,51 @@ export class UI {
     layout.innerHTML = '';
     for (const slot of EQUIP_LAYOUT) {
       const id = this.game.equipment.get(slot);
-      const cell = document.createElement(id && slot !== 'ammo' ? 'button' : 'div');
+      const cell = document.createElement('button');
+      cell.type = 'button';
       cell.dataset.slot = slot;
-      if (slot === 'ammo') { this._ammoCell(cell); layout.appendChild(cell); continue; }
+      cell.setAttribute('aria-haspopup', 'dialog');
+      const choose = () => openGearSlot(this, slot);
+      cell.addEventListener('click', choose);
+      cell.addEventListener('keydown', (e) => { if (e.key === ' ') e.stopPropagation(); });
+      if (slot === 'ammo') {
+        this._ammoCell(cell);
+        layout.appendChild(cell);
+        if (focusSlot === slot) cell.focus({ preventScroll: true });
+        continue;
+      }
       const q = this.game.equipment.qualityIn(slot);   // the worn copy's own quality
       const previous = shown.get(slot);
       const key = id ? `${id}|${q || ''}` : '';
       shown.set(slot, key);
       if (id) {
         const item = getItem(id);
-        cell.type = 'button';
         cell.className = 'equip-slot filled';
-        cell.dataset.slot = slot;
-        const label = gearSlotLabel(slot, this.game.jobClass, slot === 'shield' ? 'off-hand' : slot);
-        cell.setAttribute('aria-label', `Remove ${item.name} from ${label.toLowerCase()}`);
+        const label = gearSlotLabel(slot, this.game.jobClass);
+        cell.setAttribute('aria-label', `${label}, ${qualityName(id, q)}. Swap or unequip`);
         cell.innerHTML = itemIconSVG(id, 32);
         const copy = this.game.equipment.copyIn(slot);   // a twin pair's off-hand copy has its own ★ and lines
         if (this.game.equipment.masteryRank(id) || this.game.equipment.refineLevel(id, copy)) cell.insertAdjacentHTML('beforeend', this._gearBadge(id, copy));
         if (q) cell.insertAdjacentHTML('beforeend', this._qualityPip(q));
         cell.insertAdjacentHTML('beforeend', glyphMark(this.game, id));   // glyphs bound on it (enchantui.js)
-        cell.addEventListener('click', () => this.game.unequip(slot));
-        // Hold (or right-click): Remove, as a tap does, then this piece's Refine and Enchant windows.
+        // Keep the direct actions on hold and right-click, including this copy's upgrades.
         const gear = !!item.equip?.bonuses && !item.tool;
-        const acts = () => [{ label: 'Remove', target: item.name, fn: () => this.game.unequip(slot) },
+        const acts = () => [{ label: 'Swap', target: item.name, fn: choose },
+          { label: 'Unequip', target: item.name, fn: () => this.game.unequip(slot) },
           ...(gear ? [{ label: 'Refine…', target: item.name, fn: () => this.openRefine(id, copy, q) }, { label: 'Enchant…', target: item.name, fn: () => this.openEnchant(id, null, copy, q) }] : [])];
         cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this.showContextMenu(e.clientX, e.clientY, acts()); });
-        this._tip(cell, () => itemTipTitle(id, q) + this._gearTip(id, copy, q) + `<br><span style="opacity:.8">${gear ? 'Tap to remove · hold or right-click to refine or enchant' : 'Tap to remove'}</span>`, acts);
+        this._tip(cell, () => itemTipTitle(id, q) + this._gearTip(id, copy, q) + `<br><span style="opacity:.8">Tap to swap or unequip${gear ? ' · hold or right-click to refine or enchant' : ''}</span>`, acts);
       } else {
         cell.className = 'equip-slot empty';
-        cell.textContent = gearSlotLabel(slot, this.game.jobClass, capitalize(slot));
+        cell.textContent = gearSlotLabel(slot, this.game.jobClass);
+        cell.setAttribute('aria-label', `${cell.textContent}, empty. Choose gear from your bag`);
       }
       layout.appendChild(cell);
       if (animate && key && previous !== key && receiptCount < 4) {
         equipIn(cell.firstElementChild, this.game);
         receiptCount++;
       }
-      if (focusSlot === slot && id) cell.focus({ preventScroll: true });
+      if (focusSlot === slot) cell.focus({ preventScroll: true });
     }
     const b = this.game.equipment.bonuses();
     const speed = this.game.attackInterval();   // what you really get, spells and attack speed % included
@@ -2323,10 +2444,13 @@ export class UI {
         + `<b class="eq-name item-plate-title">${qualityNameHTML(id, q, escapeHtml)}${rl ? ` <span class="refine-tag">${refineTag(rl)}</span>` : ''}</b>${rk ? `<span class="eq-mastery">${masteryTypeName(id)} mastery: ${MASTERY_RANKS[rk].name}</span>` : ''}${fam}`
         + `<span class="eq-stats">${this._gearStats(id, false, copy, q)}</span></span></summary>`
         + `<div class="eq-detail">${this._gearTip(id, copy, q)}</div>`;
+      const swap = document.createElement('button');
+      swap.className = 'eq-swap'; swap.type = 'button'; swap.textContent = 'Swap';
+      swap.addEventListener('click', () => openGearSlot(this, slot));
       const off = document.createElement('button');
-      off.className = 'eq-remove'; off.type = 'button'; off.textContent = 'Remove';
+      off.className = 'eq-remove'; off.type = 'button'; off.textContent = 'Unequip';
       off.addEventListener('click', () => this.game.unequip(slot));
-      row.querySelector('.eq-detail').appendChild(off);
+      row.querySelector('.eq-detail').append(swap, off);
       list.appendChild(row);
     }
     this.el.equipBonuses.prepend(list);
@@ -4473,11 +4597,13 @@ export class UI {
   _skillTipHTML(ab) {
     const g = this.game, cd = g.abilityCd[ab.id] || 0;
     const key = shortcutLabel(g.shortcutBindings, ab.key);
+    const time = abilityTimeLabel(abilityTimeLeft(g, cd));
     const state = !g.abilityUnlocked(ab) ? `🔒 Unlocks at combat level ${ab.unlock}`
-      : g.queuedAbility?.id === ab.id ? 'Queued · press again to cancel'
+      : g.queuedAbility?.id === ab.id ? `Queued · ${time} · press again to cancel`
       : g.armedAbility === ab.id ? 'Armed for your next attack'
+      : cd > 0 ? `${g.abilityActive(ab.id) ? 'Active · ' : ''}Ready in ${time}${g.abilityQueueCandidate?.(ab) ? ' · press now to queue' : ''}`
       : g.abilityActive(ab.id) ? 'Active'
-      : cd > 0 ? `Ready in ${+(cd * TICK_MS / 1000).toFixed(1)}s` : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
+      : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
     return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>`;
   }
 
@@ -4566,6 +4692,24 @@ export class UI {
   }
 
   // ---------------- Settings ----------------
+  /** Search only reveals a setting. Even a result like Import save still
+   *  needs its own deliberate button press after arriving here. */
+  revealSetting(id) {
+    const match = this._settingRows?.get(id);
+    if (!match || this.modal?.locked) return false;
+    if (this.modal) this.closeModal();
+    const { control, page } = match;
+    this._setPage = page;
+    showSettingsPage(this.el.settings, page);
+    this.showPanelView('settings');
+    const focus = control.querySelector('input, [aria-checked="true"], #set-pack-title') || control;
+    const jump = this.el.settings.querySelector('.set-jump');
+    control.style.scrollMarginBlockStart = (jump.offsetHeight + 8) + 'px';
+    focus.focus({ preventScroll: true });
+    control.scrollIntoView({ block: 'center', inline: 'nearest' });
+    return true;
+  }
+
   // Grouped cards (Account, Sound, Display, Gameplay, Help) of label + switch
   // rows, the same switch as Auto battle (.ab-switch). A row's title still
   // reads "Sound: On", the words the old pill buttons showed. One card shows
@@ -4578,6 +4722,21 @@ export class UI {
     jump.setAttribute('aria-label', 'Settings sections');
     p.appendChild(settingsBanner(this.game, p));
     let group = p;
+    // The search index follows the actual controls (including optional ones).
+    // Rebuild it with the panel so no match points at a discarded button.
+    this._settingRows = new Map();
+    this.settingCommands = [];
+    const index = (label, control) => {
+      if (this._settingRows.has(label)) return;
+      const page = group.dataset.page;
+      this._settingRows.set(label, { control, page });
+      this.settingCommands.push(settingCommand(label, page));
+    };
+    const heading = (text) => {
+      const title = group.appendChild(document.createElement('h3'));
+      title.className = 'set-subheading';
+      title.textContent = text;
+    };
     // A card of settings under a small heading; what follows goes in it.
     const sec = (label) => {
       group = p.appendChild(document.createElement('div'));
@@ -4608,6 +4767,7 @@ export class UI {
       b.className = danger ? 'set-act danger' : 'set-act';
       b.addEventListener('click', fn);
       group.appendChild(b);
+      index(label, b);
       return b;
     };
     // A label + switch row. `isOn` reads the setting, `flip` changes it; the
@@ -4629,6 +4789,7 @@ export class UI {
       b.addEventListener('click', () => { flip(); b.refresh(); });
       b.refresh();
       group.appendChild(b);
+      index(label, b);
       return b;
     };
     // A row with a few choices (World labels: Smart / All / Off): its value on a chip, a tap moves to the next.
@@ -4643,6 +4804,7 @@ export class UI {
       b.addEventListener('click', () => { next(); show(); });
       show();
       group.appendChild(b);
+      index(label, b);
       return b;
     };
     const au = () => this.game.audio;
@@ -4703,6 +4865,7 @@ export class UI {
       });
       if (sample) vol.querySelector('input').addEventListener('change', () => this.game.audio?.play('pickup'));
       group.appendChild(vol);
+      index(label === 'Music' ? 'Music volume' : label, vol);
     };
     slider('Volume', au()?.volume, (a, v) => a.setVolume(v), true);
     slider('Sound effects', au()?.sfxVolume, (a, v) => a.setSfxVolume(v), true);
@@ -4710,6 +4873,7 @@ export class UI {
 
     // ---- Display: what is drawn, and how (accessibility included) ----
     sec('Display');
+    heading('Graphics & camera');
     // Low graphics draws flat and keeps the selected camera angle for later.
     let angleRow = null, depthRow = null;
     const depthEnabled = () => this.game.depthView !== false;
@@ -4728,7 +4892,6 @@ export class UI {
     });
     row('30 FPS battery mode', () => !!this.game.batteryFrameRate,
       () => this.setBatteryFrameRate?.(!this.game.batteryFrameRate));
-    group.appendChild(this._contentPackSettings ||= contentPackSettings());
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
     // not showing although on: paused to keep a slow moment smooth, or Low graphics.
     // A tap while paused turns it back on (and keeps it on for the visit).
@@ -4757,6 +4920,7 @@ export class UI {
     // choices side by side, the current one lit; faded while Depth view is off.
     angleRow = group.appendChild(document.createElement('div'));
     angleRow.className = 'set-row set-seg';
+    index('Camera angle', angleRow);
     const angleLbl = angleRow.appendChild(document.createElement('span'));
     angleLbl.className = 'set-lbl'; angleLbl.textContent = 'Camera angle';
     const segs = angleRow.appendChild(document.createElement('span'));
@@ -4779,12 +4943,30 @@ export class UI {
     };
     this._refreshDisplaySettings = () => { depthRow.refresh(); angleRow.refresh(); p.setBanner?.refresh(); };
     this._refreshDisplaySettings();
+    // A small readout of frame times and what fills each frame, for a screenshot
+    // of what is slow (perfhud.js; main.js keeps the choice on this device).
+    row('Show performance', () => !!this.perfOn, () => this.setPerf?.(!this.perfOn));
+    // Phones keep the minimap's camera and day/night badges off the HUD
+    // (compact.css), so both are here too: postcard mode, and the time of day
+    // (updateDayNight keeps it current).
+    this._clockLine = group.appendChild(document.createElement('div'));
+    this._clockLine.className = 'set-clock';
+    this.updateDayNight();
+    mk('Postcard mode: snap this view (O)', () => document.getElementById('photo-btn')?.click());
+
+    heading('HUD & reading');
     row('Minimal HUD', () => !!this.game.minimalHud, () => {
       this.game.minimalHud = !this.game.minimalHud;
       this.game.saveSoon = true;
       if (this.game.minimalHud) this.game.msg('Minimal HUD: panels tuck away while you explore. Hover or tap where they were to bring them back.', 'system');
       this._hudPeekUntil = this._now() + 4000;   // don't vanish the button you just pressed
       this._minimalHudTick();
+    });
+    // The secondary HUD fades while you explore and comes back on a touch (immersivehud.js).
+    row('Immersive HUD', () => this.game.immersiveHud !== false, () => {
+      this.game.immersiveHud = this.game.immersiveHud === false;
+      this.game.saveSoon = true;
+      this.immersiveHud?.wake?.();
     });
     // XP display: Combined / Per skill / Off (xpdisplay.js).
     cycle('XP display', () => XP_DISPLAY_NAMES[xpDisplayMode(this.game)], () => {
@@ -4806,6 +4988,7 @@ export class UI {
     // iPhone Safari hit-tests a few pixels off, so taps missed their buttons.)
     const access = () => { this._accessSig = applyAccessibility(this.game); this.game.saveSoon = true; };
     row('Colour-blind friendly', () => !!this.game.colourBlind, () => { this.game.colourBlind = !this.game.colourBlind; access(); });
+    heading('Effects & motion');
     row('Reduce motion', () => !!this.game.reduceMotion, () => { this.game.reduceMotion = !this.game.reduceMotion; access(); });
     // Screen shake on big hits and crits (render/juice.js); Reduce motion turns it off too.
     row('Screen shake', () => this.game.screenShake !== false, () => {
@@ -4821,25 +5004,14 @@ export class UI {
     const vibHint = group.appendChild(document.createElement('div'));
     vibHint.className = 'set-hint';
     vibHint.textContent = 'Android phones only: iPhones don\'t let web games vibrate.';
-    // The secondary HUD fades while you explore and comes back on a touch (immersivehud.js).
-    row('Immersive HUD', () => this.game.immersiveHud !== false, () => {
-      this.game.immersiveHud = this.game.immersiveHud === false;
-      this.game.saveSoon = true;
-      this.immersiveHud?.wake?.();
-    });
-    // A small readout of frame times and what fills each frame, for a screenshot
-    // of what is slow (perfhud.js; main.js keeps the choice on this device).
-    row('Show performance', () => !!this.perfOn, () => this.setPerf?.(!this.perfOn));
-    // Phones keep the minimap's camera and day/night badges off the HUD
-    // (compact.css), so both are here too: postcard mode, and the time of day
-    // (updateDayNight keeps it current).
-    this._clockLine = group.appendChild(document.createElement('div'));
-    this._clockLine.className = 'set-clock';
-    this.updateDayNight();
-    mk('Postcard mode: snap this view (O)', () => document.getElementById('photo-btn')?.click());
+    heading('Downloads');
+    group.appendChild(this._contentPackSettings ||= contentPackSettings());
+    index('Downloadable content pack', this._contentPackSettings);
 
     // ---- Gameplay ----
     sec('Gameplay');
+    mk('Keyboard shortcuts (?)', () => this.openKeyboardGuide());
+    mk('Touch layout', () => this.openTouchLayout());
     // Tapping the dim space around a window closes it (windowease.js); some prefer the ✕ alone.
     row('Tap outside a window to close it', () => this.game.tapClose !== false, () => toggleTapClose(this.game));
     this._tipsBtn = row('Tips', () => this.game.tipsOn !== false, () => {
@@ -6071,7 +6243,10 @@ export class UI {
         });
         switcher.appendChild(b);
       }
-      body.appendChild(switcher);
+      const header = document.createElement('div');
+      header.className = 'wm-map-header';
+      header.appendChild(switcher);
+      body.appendChild(header);
       const destinationButton = document.createElement('button');
       destinationButton.type = 'button';
       destinationButton.className = 'wm-current-destination';
@@ -6148,6 +6323,13 @@ export class UI {
           onTravel,
         });
       }
+      mountMapSearch(header, game, (target) => {
+        if (mode === 'terrain') this._mapViewport.showMarker(target);
+        else { selected = target; mode = 'terrain'; render(body); }
+        const preview = body.querySelector('.wm-info');
+        preview.focus({ preventScroll: true });
+        preview.scrollIntoView({ block: 'nearest' });
+      }, this._mapViewport.markers);
       const refreshRoute = this._mapViewport?.refreshRoute;
       if (this._mapViewport) this._mapViewport.refreshRoute = () => { updateDestination(); updateEvent(); refreshRoute?.(); };
       body.append(tools);
@@ -6422,6 +6604,16 @@ export class UI {
       ctx.restore();
     }
   }
+}
+
+// The next tick spends only the part of the current beat still left.
+function abilityTimeLeft(game, ticks) {
+  return ticks > 0 ? Math.max(1, ticks * TICK_MS - (game.tickAcc || 0)) : 0;
+}
+
+function abilityTimeLabel(ms) {
+  if (!ms) return '';
+  return `${ms < 100000 ? Math.ceil(ms / 100) / 10 : Math.ceil(ms / 1000)}s`;
 }
 
 function itemTipTitle(id, q, mark = '') {

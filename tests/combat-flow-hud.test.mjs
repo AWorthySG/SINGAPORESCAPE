@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COMBAT_BEAT_MS } from '../src/config.js';
+import { ABILITY_BY_ID } from '../src/data/abilities.js';
 import { Game } from '../src/game/game.js';
 import { activityCaption, recordActivity } from '../src/ui/activitylog.js';
 import { NoticeQueue } from '../src/ui/notices.js';
@@ -62,11 +63,50 @@ test('an aimed attack ability can power the first strike at the new target', () 
   const { game, player, foe, strikes } = combatClock();
   player.x = 4;
   player.action = null;
+  game.worldSelection = { kind: 'npc', ref: { ...foe, x: 5 } };
   game.nearestFoe = () => foe;
   game.requestAbility = (ab) => { game.armedAbility = ab.id; };
   game.useSkillAt('power_strike', { x: 1, y: 0 });
+  assert.equal(game.worldSelection, null, 'aiming overrides the previous selection');
   assert.equal(player.target, foe);
   assert.deepEqual(strikes, [{ target: foe, ability: 'power_strike' }]);
+});
+
+test('attack, tap and shortcut honour a selection ahead of the current or nearest enemy', () => {
+  for (const input of ['attack', 'tap', 'shortcut']) {
+    const { game, player, foe, strikes } = combatClock();
+    player.x = 4;
+    const chosen = { ...foe, x: 5 };
+    game.worldSelection = { kind: 'npc', ref: chosen };
+    game.nearestFoe = () => foe;
+    game.currentAbilities = () => [ABILITY_BY_ID.power_strike];
+    game.requestAbility = (ab) => { game.armedAbility = ab.id; };
+    if (input === 'attack') game.attackNearest();
+    else if (input === 'shortcut') game.activateAbilityKey('z');
+    else game.useSkillAt('power_strike');
+    assert.equal(player.target, chosen, input);
+    assert.equal(game.worldSelection, null);
+    assert.deepEqual(strikes, [{ target: chosen, ability: input === 'attack' ? undefined : 'power_strike' }]);
+  }
+});
+
+test('an invalid pick warns without casting on another enemy or retrying a held attack', () => {
+  for (const invalid of [{ alive: false }, { x: 30 }, { ally: true }, { attackable: false }]) {
+    const { game, foe, strikes } = combatClock();
+    const warnings = [];
+    game.msg = (s) => warnings.push(s);
+    game.requestAbility = () => assert.fail('unexpected cast');
+    game.nearestFoe = () => assert.fail('unexpected retarget');
+    const pick = { kind: 'npc', ref: { ...foe, ...invalid } };
+    game.worldSelection = pick;
+    game.useSkillAt('power_strike');
+    game.worldSelection = pick;
+    game.attackHeld = true;
+    assert.equal(game.attackNearest(), false);
+    game._holdAttack();
+    assert.equal(warnings.length, 2);
+    assert.deepEqual(strikes, []);
+  }
 });
 
 function abilityQueueGame(abilities) {
@@ -99,10 +139,18 @@ test('manual ability buffering begins at two cooldown ticks and a second press c
   const ability = { id: 'guard', kind: 'guard' };
   const { game, casts } = abilityQueueGame([ability]);
   game.abilityCd.guard = 3;
+  assert.equal(game.abilityQueueCandidate(ability), null);
   game.requestAbility(ability);
   assert.ok(!game.queuedAbility);
   game.abilityCd.guard = 2;
+  assert.equal(game.abilityQueueCandidate({ ...ability, setSkill: true }), null);
+  game.playerStun = 1;
+  assert.equal(game.abilityQueueCandidate(ability), null);
+  game.playerStun = 0;
+  const preview = game.abilityQueueCandidate(ability);
+  assert.ok(preview && !game.queuedAbility, 'showing Queue does not commit it');
   game.requestAbility(ability);
+  assert.deepEqual(game.queuedAbility, preview);
   assert.equal(game.queuedAbility.expires, game.tickCount + 2);
   game.requestAbility(ability);
   game.abilityCd.guard = 0;

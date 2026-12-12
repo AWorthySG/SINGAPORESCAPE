@@ -111,6 +111,9 @@
   <link rel="stylesheet" href="styles/shopwindows.css" />
   <link rel="stylesheet" href="styles/activitymenu.css" />
   <link rel="stylesheet" href="styles/interface-colours.css" />
+  <link rel="stylesheet" href="styles/quickactions.css" />
+  <link rel="stylesheet" href="styles/combatfeedback.css" />
+  <link rel="stylesheet" href="styles/touchcontrols.css" />
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).
@@ -724,7 +727,14 @@
       <!-- Phones: drag handle of the bottom sheet (swipe down or tap to fold) -->
       <div class="sheet-handle" aria-hidden="true"></div>
       <button type="button" id="panel-menu" aria-expanded="false" aria-controls="panel-body panel-tabs">Menu</button>
-      <div id="panel-head"><span id="panel-title">Bag</span><button type="button" id="panel-pin" aria-pressed="false" aria-label="Keep menu open" title="Keep the panel open while playing">Pin</button><button type="button" id="keyboard-help" title="Keyboard controls (?)" aria-label="Keyboard controls" aria-keyshortcuts="?"><img src="assets/icons/ui-help.webp" alt="" width="23" height="23"></button><button id="panel-collapse" class="close-x" title="Collapse panel" aria-label="Collapse panel">&#9662;</button></div>
+      <div id="panel-head">
+        <span id="panel-title">Bag</span>
+        <button type="button" id="panel-find" title="Find settings, items and more (/)" aria-label="Find settings, items and more" aria-keyshortcuts="/ Control+k Meta+k" aria-haspopup="dialog"><img src="assets/icons/ui-search.webp" alt="" width="22" height="22"><span>Find</span></button>
+        <button type="button" id="panel-expand" aria-controls="panel-body" aria-expanded="false">Expand</button>
+        <button type="button" id="panel-pin" aria-pressed="false" aria-label="Keep menu open" title="Keep the panel open while playing">Pin</button>
+        <button type="button" id="keyboard-help" title="Keyboard controls (?)" aria-label="Keyboard controls" aria-keyshortcuts="?"><img src="assets/icons/ui-help.webp" alt="" width="23" height="23"></button>
+        <button id="panel-collapse" class="close-x" title="Collapse panel" aria-label="Collapse panel">&#9662;</button>
+      </div>
       <div id="panel-body">
         <div id="panel-subtabs" class="hidden" role="tablist"></div>
         <section class="panel-view" data-view="inventory">
@@ -773,7 +783,7 @@
         <section class="panel-view hidden" data-view="prayer" id="panel-view-prayer" role="tabpanel" aria-labelledby="combat-tab-prayer">
           <div id="prayer-panel"></div>
         </section>
-        <section class="panel-view hidden" data-view="quests">
+        <section class="panel-view hidden" data-view="quests" id="panel-view-quests" role="tabpanel" aria-labelledby="journal-tab-quests">
           <div class="panel-tools" data-list-controls="quests">
             <input type="search" aria-label="Find a quest" placeholder="Find a quest" autocomplete="off" />
           </div>
@@ -786,10 +796,10 @@
         <section class="panel-view hidden" data-view="passives" id="panel-view-passives" role="tabpanel" aria-labelledby="combat-tab-passives">
           <div id="passives-panel"><div data-combat-passives></div></div>
         </section>
-        <section class="panel-view hidden" data-view="achievements">
+        <section class="panel-view hidden" data-view="achievements" id="panel-view-achievements" role="tabpanel" aria-labelledby="journal-tab-achievements">
           <div id="achievement-panel"></div>
         </section>
-        <section class="panel-view hidden" data-view="story">
+        <section class="panel-view hidden" data-view="story" id="panel-view-story" role="tabpanel" aria-labelledby="journal-tab-story">
           <div id="story-panel"></div>
         </section>
         <section class="panel-view hidden" data-view="settings">
@@ -798,10 +808,10 @@
       </div>
       <div id="panel-tabs">
         <button class="tab-btn active" data-view="inventory" title="Bag"></button>
-        <button class="tab-btn" data-view="equipment" title="Worn equipment"></button>
+        <button class="tab-btn" data-view="equipment" title="Gear"></button>
         <button class="tab-btn" data-view="skills" title="Skills"></button>
-        <button class="tab-btn" data-view="combat" title="Combat, prayers and stats"></button>
-        <button class="tab-btn" data-view="quests" title="Quest journal and achievements"></button>
+        <button class="tab-btn" data-view="combat" title="Combat"></button>
+        <button class="tab-btn" data-view="quests" title="Journal"></button>
         <button class="tab-btn" data-view="settings" title="Settings"></button>
       </div>
     </div>

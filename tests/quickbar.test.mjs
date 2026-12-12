@@ -195,6 +195,51 @@ test('headless: the bar subscribes to its events and draws nothing without a DOM
   assert.ok(bar);
 });
 
+test('editing a slot updates the preview without moving other slots or their custom keys', () => {
+  const game = new Game();
+  game.quickbar = ['bank', 'quest', 'battle', 'eat', null, 'win:bossfinder'];
+  game.quickbarSeen = QB_LATER.slice();
+  game.shortcutBindings = { 'Shift+1': 'Shift+Z', 'Shift+4': 'Shift+X' };
+  game.primaryQuestId = 'life_skills';
+  game.quests.life_skills = { state: 'active', stage: 1 };
+  let change, reset, focused = false;
+  const slot = { dataset: { slot: '3' }, value: 'eat', addEventListener: (_, fn) => { change = fn; }, focus: () => { focused = true; } };
+  const button = { addEventListener: (_, fn) => { reset = fn; } };
+  const body = { innerHTML: '', querySelectorAll: () => [slot], querySelector: (sel) => sel === '.qb-reset' ? button : slot };
+  const questLabel = { textContent: '' };
+  const ui = {
+    game, el: { modalBody: { querySelectorAll: () => [questLabel] } },
+    openModal(title, draw) { this.modal = { title }; draw(body); },
+  };
+  const bar = new QuickBar(ui);
+  const preview = () => body.innerHTML.split('<div class="modal-hint">')[0];
+  bar.openEdit();
+  const [visible, hidden] = preview().split('Shortcut only · 3');
+  assert.match(visible, /Visible on bar · 2/);
+  assert.match(visible, /Nearest bank<\/span><kbd>⇧Z<\/kbd>/);
+  assert.match(visible, /Boss Finder<\/span><kbd>⇧6<\/kbd>/);
+  assert.match(hidden, /Next quest step · Trades of the Island/);
+  assert.match(hidden, /Auto battle<\/span><kbd>⇧3<\/kbd>/);
+  assert.match(hidden, /Eat best food<\/span><kbd>⇧X<\/kbd>/);
+  assert.doesNotMatch(preview(), /⇧5/);
+  game.bus.emit('primaryquest');
+  assert.equal(questLabel.textContent, 'Next quest step · Trades of the Island');
+  game.quests.life_skills.state = 'done';
+  game.bus.emit('quest', 'life_skills');
+  assert.equal(questLabel.textContent, 'Next quest step');
+  slot.value = 'potion';
+  change();
+  assert.equal(game.quickbar[3], 'potion');
+  assert.ok(focused);
+  assert.match(preview(), /Visible on bar · 3[^]*Drink best potion<\/span><kbd>⇧X<\/kbd>[^]*Shortcut only · 2/);
+  assert.doesNotMatch(preview(), /Eat best food/);
+  assert.doesNotMatch(preview(), /Trades of the Island/);
+  reset();
+  assert.deepEqual(game.quickbar, QB_DEFAULT);
+  assert.match(preview(), /Nearest bank<\/span><kbd>⇧Z<\/kbd>/);
+  assert.deepEqual(game.shortcutBindings, { 'Shift+1': 'Shift+Z', 'Shift+4': 'Shift+X' });
+});
+
 test('on the dock: the tools and the slots are groups of their own, and nothing already on screen is drawn twice', () => {
   const game = new Game();
   game.bus = { on() {}, emit() {} };

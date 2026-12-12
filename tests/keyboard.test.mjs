@@ -308,7 +308,8 @@ test('the keyboard reference shows the actual panel and action shortcuts', () =>
   const body = {};
   const ui = { openModal(title, render) { assert.equal(title, 'Keyboard controls'); render(body); } };
   openKeyboardControls(ui);
-  assert.match(body.innerHTML, /Worn Equipment<\/dt><dd><kbd>6<\/kbd>/);
+  assert.match(body.innerHTML, /Gear<\/dt><dd><kbd>6<\/kbd>/);
+  assert.match(body.innerHTML, /Choose a quantity on a focused shop item/);
   assert.match(body.innerHTML, /Equip best in slot<\/dt><dd><kbd>Shift\+B<\/kbd>/);
   assert.match(body.innerHTML, /Open Refine for focused gear or your weapon<\/dt><dd><kbd>Shift\+R<\/kbd>/);
   assert.match(body.innerHTML, /Open Enchant for focused gear or your weapon<\/dt><dd><kbd>Shift\+X<\/kbd>/);

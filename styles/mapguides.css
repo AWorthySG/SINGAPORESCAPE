@@ -141,11 +141,97 @@
 }
 
 /* ================= The world map and the local map ================= */
+/* Search spans both views. Its results take a bounded part of the window
+   and fold away as soon as the chosen pin is shown on the terrain. */
+#game-root #modal-body .wm-map-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+}
+#game-root #modal-body .wm-map-header input.wm-search {
+  flex: 1 1 18em;
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  padding-inline: 44px 12px;
+  background: var(--mg-cream-hi) url('../assets/icons/ui-search.webp') 10px center / 28px no-repeat;
+  font: 800 max(16px, var(--fs-xs)) / 1.25 var(--font);
+}
+#game-root #modal-body .wm-search-panel:not([hidden]) {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: 2px solid var(--mg-ink);
+  border-radius: 14px;
+  background: var(--mg-cream);
+  box-shadow: var(--mg-shadow);
+}
+#game-root #modal-body .wm-search-panel p {
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 12px 12px 0 0;
+  background: var(--mg-strip);
+  color: var(--mg-on-petrol);
+  font: 850 var(--fs-xs) / 1.25 var(--font);
+}
+#game-root #modal-body .wm-results:not(:empty) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 8px;
+  padding: 9px;
+  max-height: clamp(160px, 38dvh, 330px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+}
+#game-root #modal-body .wm-results button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 8px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 12px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-muted);
+  box-shadow: var(--mg-lift);
+  font: 800 var(--fs-xs) / 1.28 var(--font);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+#game-root #modal-body .wm-results .wm-more {
+  grid-column: 1 / -1;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--mg-ink);
+}
+#game-root #modal-body .wm-result-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  height: 40px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 50%;
+  background: var(--mg-mint-soft);
+}
+#game-root #modal-body .wm-result > span + span { display: grid; min-width: 0; }
+#game-root #modal-body .wm-result-name { color: var(--mg-ink); font-weight: 900; }
+#game-root #modal-body .wm-result-skill { color: var(--mg-petrol); }
+#game-root #modal-body .wm-result-warning { color: var(--mg-rose); }
+#game-root #modal-body .wm-results button:is(:hover, :focus-visible) { background: var(--mg-mint-soft); }
+#game-root #modal-body .wm-results button:active { translate: 0 2px; box-shadow: none; }
+#game-root #modal-body :is(.wm-results button, .wm-search, .wm-info):focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
+
 /* Atlas or terrain: a pill toggle, the chosen view petrol. */
 #game-root #modal-body .wm-view-switch {
   gap: 4px;
   max-width: 100%;
-  margin: 0 auto 12px;
+  margin: 0 auto;
   padding: 4px;
   border: 2px solid var(--mg-ink);
   border-radius: 999px;

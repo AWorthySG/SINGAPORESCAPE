@@ -1,0 +1,97 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { OBJECTS } from '../src/data/objects.js';
+import { NPCS } from '../src/data/npcs.js';
+import { createTerrainSearch, mapTravelWarning } from '../src/ui/terrainmap.js';
+
+const node = (objId, x, y = 0) => ({ objId, x, y, def: OBJECTS[objId] });
+function mapGame(objects) {
+  const zones = [
+    { name: 'Jurong Forest', x0: 0, y0: 0, x1: 39, y1: 30 },
+    { name: 'Changi Coast', x0: 40, y0: 0, x1: 69, y1: 30 },
+    { name: 'The Wilderness', x0: 70, y0: 0, x1: 99, y1: 30, wilderness: true },
+  ];
+  return {
+    world: {
+      objects, zones, stations: [{ name: 'Changi', id: 'changi', x: 45, y: 1 }],
+      ferryLinks: [{ from: { name: 'Changi Pier', x: 46, y: 2 }, to: { name: 'St John’s Island', x: 2, y: 1 } }],
+      groves: [{ name: 'Golden Grove', cx: 49, cy: 13 }],
+      zoneAt: (x) => zones.find((z) => z.x0 <= x && x <= z.x1),
+      objectAt: (x, y) => objects.find((o) => o.x === x && o.y === y),
+    },
+    player: { x: 0, y: 0 }, skills: { level: () => 1 }, fightLevel: () => 1,
+    npcs: [{ name: 'Merchant', def: { shop: true }, spawnX: 7, spawnY: 8 }],
+    hasTool: () => true, inventory: { canAdd: () => 1 },
+  };
+}
+
+test('terrain search reaches every spot beyond the nearby picker and matches yield, district and skill together', () => {
+  const remote = node('iron_rock', 43, 3);
+  const objects = [...Array.from({ length: 21 }, (_, i) => node('copper_rock', i + 1)), remote,
+    { ...node('iron_rock', 41), worldEvent: true }, node('tree', 9, 5)];
+  const game = mapGame(objects), find = createTerrainSearch(game);
+  assert.equal(find('rocks').length, 22);
+  assert.equal(find('ore').length, 22, 'ore does not match the district word Forest');
+  const [iron] = find(' CHANGI   iron-ore mining ');
+  assert.equal(iron.marker.obj, remote, 'select the real object for Go, not a copy or a spent event');
+  assert.equal(iron.district, 'Changi Coast');
+  assert.equal(iron.distance, 43);
+  assert.match(iron.needs, /Mining 15/);
+  assert.match(iron.needs, /pickaxe/);
+  assert.equal(iron.unavailable, true);
+  assert.deepEqual(find('   '), []);
+  assert.deepEqual(find('oak logs'), []);
+});
+
+test('nearest usable first rechecks tools, levels, regrowth and distance without reopening the map', () => {
+  const trout = node('rod_spot', 1), farther = node('fishing_spot', 3, 9), nearer = node('fishing_spot', 5, 3);
+  const game = mapGame([trout, farther, nearer]);
+  const find = createTerrainSearch(game);
+  assert.deepEqual(find('fish').map((r) => r.marker.obj), [nearer, farther, trout]);
+  assert.match(find('raw trout')[0].needs, /Fishing 20/);
+  game.skills.level = () => 30;
+  game.hasTool = (tag) => tag !== 'rod';
+  assert.match(find('trout')[0].blocked, /fishing rod/);
+  assert.equal(find('fish')[0].marker.obj, nearer);
+  game.hasTool = () => true;
+  assert.equal(find('fish')[0].marker.obj, trout);
+  game.player.y = 10;
+  assert.equal(find('fish')[0].marker.obj, farther);
+  const oak = node('oak', 2), other = node('oak', 8);
+  const trees = mapGame([oak, other]);
+  trees.skills.level = () => 20;
+  const grove = createTerrainSearch(trees);
+  oak.depleted = true;
+  assert.equal(grove('oak logs')[0].marker.obj, other);
+  oak.depleted = false;
+  assert.equal(grove('oak logs')[0].marker.obj, oak);
+});
+
+test('forage fibres, trap drops and dig catches use the guide’s item and tool rules', () => {
+  const game = mapGame([node('mint_verge', 3), node('bird_snare', 6), node('kampong_ruins', 9)]);
+  game.hasTool = () => false;
+  const find = createTerrainSearch(game);
+  assert.equal(find('paper reed')[0].marker.f, 'forage');
+  assert.match(find('feather')[0].blocked, /hunting snare/);
+  const [site] = find('pottery shard');
+  assert.equal(site.unavailable, false);
+  assert.match(site.needs, /Archaeology 1/);
+  assert.doesNotMatch(site.needs, /trowel/);
+});
+
+test('search keeps crossing destinations, station actions and district warnings independently of map layers', () => {
+  const game = mapGame([node('bank_booth', 48), node('anvil', 73)]);
+  game.npcs.push({ npcId: 'chilli_crab', def: NPCS.chilli_crab, name: NPCS.chilli_crab.name, x: 50, y: 2, alive: true });
+  const find = createTerrainSearch(game);
+  assert.equal(find('changi bank')[0].marker.f, 'bank');
+  assert.equal(find('shops')[0].marker.label, 'Merchant');
+  assert.equal(find('changi mrt')[0].marker.station.id, 'changi');
+  const [boss] = find('chilli crab');
+  assert.equal(boss.marker.boss, 'chilli_crab');
+  assert.equal(boss.unavailable, true, 'even a boss beyond your level can still be previewed');
+  assert.ok(find("st john's ferry").some(({ marker }) => marker.crossing === game.world.ferryLinks[0].to));
+  assert.equal(find('golden grove')[0].marker.x, 49);
+  assert.ok(find('changi coast').some(({ marker }) => marker.label === 'Changi Coast'));
+  const [workshop] = find('wilderness smithing');
+  assert.equal(mapTravelWarning(game, workshop.marker), 'Wilderness');
+});

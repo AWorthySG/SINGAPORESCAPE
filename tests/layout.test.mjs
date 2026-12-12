@@ -94,12 +94,132 @@ function fakeEl(id) {
       add: (c) => classes.add(c), remove: (c) => classes.delete(c),
     },
     setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return this.attrs[k] ?? null; },
     addEventListener(t, fn) { (listeners[t] ||= []).push(fn); },
     fire(t, e = {}) { for (const fn of listeners[t] || []) fn({ stopPropagation() {}, target: this, ...e }); },
     contains(el) { return el === this || this.children.includes(el); },
     querySelector: () => null,
   };
 }
+
+test('saved touch positions stay clear of each other, the dock, combat, Auto and map after resizing', async () => {
+  const { touchFrame, fitTouchLayout } = await import('../src/ui/touchlayout.js');
+  const frames = [
+    touchFrame('portrait', 375, 667), touchFrame('portrait', 320, 568),
+    touchFrame('portrait', 393, 852, { top: 47, bottom: 34 }),
+    touchFrame('landscape', 667, 375), touchFrame('landscape', 852, 393, { left: 44, right: 44, bottom: 21 }),
+  ];
+  for (const frame of frames) {
+    for (const saved of [
+      frame.defaults,
+      { stick: { x: 18, y: 83, size: 96 }, quick: { x: 69, y: 43, size: 44 } },
+      { stick: { x: 100, y: 100, size: 144 }, quick: { x: 100, y: 100, size: 68 } },
+      { stick: { x: 50, y: 30, size: 96 }, quick: { x: 50, y: 30, size: 44 } },
+    ]) {
+      const placed = fitTouchLayout(saved, frame);
+      const blocked = [...frame.zones];
+      for (const key of ['stick', 'quick']) {
+        const ctrl = placed[key], r = ctrl.size / 2;
+        const x = frame.width * ctrl.x / 100, y = frame.height * ctrl.y / 100;
+        assert.ok(x - r >= frame.left - .01 && x + r <= frame.right + .01);
+        assert.ok(y - r >= frame.top - .01 && y + r <= frame.bottom + .01);
+        for (const box of blocked) {
+          assert.ok(x + r <= box.left || x - r >= box.right || y + r <= box.top || y - r >= box.bottom,
+            `${key} clears ${box.name} on ${frame.width} × ${frame.height}`);
+        }
+        blocked.push({ name: key, left: x - r, right: x + r, top: y - r, bottom: y + r });
+      }
+    }
+  }
+  const style = readFileSync(new URL('../styles/touchcontrols.css', import.meta.url), 'utf8');
+  assert.match(style, /max-width: 363px[\s\S]*#auto-seg \{ grid-template-columns: repeat\(2, max-content\)/);
+  assert.match(style, /#auto-battle-cfg \{ --dk-cfg: 44px; grid-area: 2 \/ 2;/);
+  assert.match(html, /href="styles\/touchcontrols.css"/);
+});
+
+test('Attack, Interact and Next target act once on an assistive click or a second-finger tap', async () => {
+  const { bindPlayButtons } = await import('../src/ui/ui.js');
+  const { clickSecondFingerTaps } = await import('../src/engine/input.js');
+  const buttons = ['attack-btn', 'interact-btn', 'target-btn'].map(fakeEl);
+  const doc = fakeEl('doc');
+  doc.getElementById = (id) => buttons.find((button) => button.id === id);
+  const calls = [];
+  const game = {
+    attackHeld: false, attackNearest: () => calls.push('attack-btn'), interact: () => calls.push('interact-btn'),
+    nextTarget: () => calls.push('target-btn'), releaseAttack() { this.attackHeld = false; },
+  };
+  clickSecondFingerTaps(doc);
+  bindPlayButtons(game, doc);
+  for (const button of buttons) {
+    calls.length = 0;
+    button.isConnected = true;
+    button.closest = (selector) => selector.includes('#' + button.id) ? button : null;
+    button.click = () => button.fire('click', { detail: 0 });
+    button.click();
+    assert.deepEqual(calls, [button.id]);
+    assert.equal(game.attackHeld, false);
+    const touch = { pointerType: 'touch', isPrimary: false, pointerId: 2, target: button,
+      clientX: 20, clientY: 10, timeStamp: 100, preventDefault() {} };
+    doc.fire('pointerdown', touch);
+    button.fire('pointerdown', touch);
+    assert.equal(game.attackHeld, button.id === 'attack-btn');
+    doc.fire('pointerup', { ...touch, timeStamp: 200 });
+    button.fire('pointerup');
+    button.fire('click', { detail: 1 });
+    assert.deepEqual(calls, [button.id, button.id]);
+    assert.equal(game.attackHeld, false);
+  }
+});
+
+test('a short portrait menu opens tall, can be resized without dragging and folds to a visible control', async () => {
+  const { UI } = await import('../src/ui/ui.js');
+  const panel = fakeEl('sidepanel'), menu = fakeEl('panel-menu'), close = fakeEl('panel-collapse');
+  const expand = fakeEl('panel-expand'), tab = fakeEl('combat'), other = fakeEl('settings'), head = fakeEl('panel-head');
+  panel.classList.add('compact-ui');
+  tab.classList.add('active');
+  panel.children.push(close);
+  panel.ownerDocument = { activeElement: close };
+  panel.querySelectorAll = () => [tab, other];
+  panel.querySelector = (s) => ({ '#panel-expand': expand, '.tab-btn.active': tab }[s] || null);
+  let focused;
+  tab.focus = () => { focused = tab; };
+  menu.focus = () => { focused = menu; };
+  const ui = Object.assign(Object.create(UI.prototype), {
+    el: { sidepanel: panel, panelHead: head, panelMenu: menu }, _panelView: 'stats', _collapse: { panel: false },
+    _touchLayout: { matches: true }, _shortPortrait: { matches: true }, _touchLandscape: { matches: false },
+    _catchUpPanels() {}, _saveCollapse() {},
+  });
+  const prev = { document: globalThis.document, matchMedia: globalThis.matchMedia };
+  globalThis.document = { getElementById: () => null };
+  globalThis.matchMedia = (q) => ({ matches: q.includes('(orientation: portrait)') });
+  try {
+    ui._wireCollapse('panel', panel, close, 'panel');
+    ui._initSheets();
+    assert.equal(tab.attrs['aria-controls'], 'panel-body');
+    assert.equal(tab.attrs['aria-expanded'], 'true');
+    assert.equal(other.attrs['aria-expanded'], 'false');
+    assert.equal(expand.textContent, 'Reduce');
+    assert.equal(expand.attrs['aria-expanded'], 'true');
+    expand.fire('click');
+    assert.equal(panel.classList.contains('sheet-full'), false);
+    assert.equal(expand.textContent, 'Expand');
+    assert.equal(expand.attrs['aria-expanded'], 'false');
+    head.fire('pointerdown', { clientX: 10, clientY: 200 });
+    head.fire('pointermove', { clientX: 10, clientY: 90 });
+    head.fire('pointerup');
+    assert.equal(expand.textContent, 'Reduce');
+    globalThis.matchMedia = () => ({ matches: false }); // no closing animation
+    close.fire('click');
+    assert.equal(tab.attrs['aria-expanded'], 'false');
+    assert.equal(expand.attrs['aria-expanded'], 'false');
+    assert.equal(focused, tab);
+    ui._touchLandscape.matches = true;
+    ui._shortPortrait.matches = false;
+    ui._collapseApply.panel(false);
+    close.fire('click');
+    assert.equal(focused, menu);
+  } finally { Object.assign(globalThis, prev); }
+});
 
 test('tablet menus start folded and respect a saved preference to keep them open', async () => {
   const { UI } = await import('../src/ui/ui.js');
@@ -448,6 +568,12 @@ test('sub-tabs switch views inside a tab, and each tab remembers the one it last
     assert.deepEqual(shown(), ['achievements']);
     assert.deepEqual(tabs.filter((t) => t.classList.contains('active')).map((t) => t.dataset.view), ['quests']);
     assert.ok(subBtns.find((b) => b.dataset.view === 'achievements').classList.contains('active'));
+    assert.equal(row.attrs['aria-label'], 'Journal views');
+    assert.equal(subBtns.filter((b) => b.tabIndex === 0).length, 1);
+    subBtns[1].press('Home');
+    assert.deepEqual(shown(), ['quests']);
+    subBtns[0].press('ArrowRight');
+    assert.deepEqual(shown(), ['achievements']);
     // A fresh UI reads the memory back.
     const ui2 = Object.assign(Object.create(UI.prototype), { el: {}, _dropTips() {}, renderStatsPanel() {} });
     ui2._bindTabs();

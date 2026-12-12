@@ -207,7 +207,7 @@ test('the bag, bank and shops draw the marks, and the comparison offers a one-ta
   assert.match(trade, /ui\._bankMarkOf = gearMarker\(game\);/);
   assert.match(trade, /mark: \(\) => ui\._bankMarkOf\(id, q\), deferArt: true/, 'each copy marked by its own quality');
   assert.match(ui, /const next = typeof mark === 'function' \? mark\(\) : mark;\s*if \(next === lastMark\) return;/, 'a bank row is redrawn when its mark changes');
-  assert.match(trade, /const mark = markOf\(id\);/, 'shop rows carry the mark in their key');
+  assert.match(trade, /const mark = markOf\(id, q\);/, 'shop rows mark each quality separately');
   assert.match(compare, /className = `gc-equip/);
   assert.match(compare, /const mark = gearMarker\(ui\.game\)\(id, data\.quality\) \|\| '';/, 'its badge is the bag\'s');
   assert.match(ui, /this\.scheduleInventory\(\);   \/\/ the ▲ \/ ▼ on gear follow the purpose/, 'picking a purpose redraws the marks');

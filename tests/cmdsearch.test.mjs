@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { matchScore, searchCommands, staticEntries, placeEntries, itemEntries, itemVerb } from '../src/game/cmdindex.js';
 import { runEntry, entryVerbs, entrySub, CmdSearch } from '../src/ui/cmdsearch.js';
+import { settingCommand } from '../src/ui/settingsui.js';
 import { closeTopWindow } from '../src/ui/windowease.js';
 
 const top = (g, q) => searchCommands(g, q)[0];
@@ -73,7 +74,14 @@ test('each kind of result does what its button says', () => {
   const last = () => calls.at(-1);
   const pick = (q, kind) => searchCommands(g, q).find((e) => e.kind === kind);
 
+  for (const [term, destination] of [['active skills', 'combat'], ['combat stats', 'stats'], ['awards', 'achievements'],
+    ['class passives', 'passives'], ['story', 'story'], ['regions', 'regions']]) {
+    runEntry(ui, pick(term, 'window'));
+    assert.deepEqual(last(), ['showPanelView', destination]);
+  }
   runEntry(ui, pick('mastery', 'window')); assert.equal(last()[0], 'openMastery');
+  assert.deepEqual(entryVerbs(g, { kind: 'action', id: 'life:woodcutting' }), ['Gather']);
+  assert.deepEqual(entryVerbs(g, { kind: 'action', id: 'battle' }), [g.autoBattle ? 'Turn off' : 'Turn on']);
   runEntry(ui, pick('auto battle', 'action')); assert.equal(last()[0], 'toggleAutoBattle');
   const sk = pick('smith', 'skill');
   assert.deepEqual(entryVerbs(g, sk), ['Guide', 'Go']);
@@ -113,4 +121,23 @@ test('headless: the search box does nothing without a DOM; Esc closes it before 
   assert.equal(closeTopWindow(ui), 'search');
   assert.equal(closedWindow, false, 'the window under it stays open');
   assert.equal(closeTopWindow(ui), 'window');
+});
+
+test('Find locates controls by their everyday names and only reveals them', () => {
+  const game = new Game();
+  const entries = [settingCommand('Bigger menu text', 'Display'), settingCommand('Touch layout', 'Gameplay'),
+    settingCommand('Downloadable content pack', 'Display')];
+  const hits = [];
+  const search = new CmdSearch({ game, settingCommands: entries, revealSetting: (label) => hits.push(label) });
+  search.draw = () => {};
+  for (const [word, entry] of [['text size', entries[0]], ['joystick', entries[1]], ['download', entries[2]], ['offline', entries[2]]]) {
+    search.update(word);
+    const result = search.results[0];
+    assert.equal(result.id, entry.id);
+    assert.equal(entrySub(game, result), 'Settings › ' + entry.page);
+    assert.deepEqual(entryVerbs(game, result), ['Open']);
+    search.pick(0);
+    assert.equal(hits.at(-1), entry.label);
+  }
+  assert.equal(hits.length, 4);
 });

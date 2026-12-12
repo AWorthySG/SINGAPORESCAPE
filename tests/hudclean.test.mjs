@@ -123,10 +123,10 @@ test('the collapsed log loot preview uses the header foreground colour', () => {
 });
 
 test('the locked ability badge explains its level and returns to the normal cooldown when unlocked', () => {
-  const ability = { id: 'ultimate', name: 'Ultimate', key: 'B', unlock: 45 };
-  const cooldown = { style: {} };
+  const ability = { id: 'ultimate', name: 'Ultimate', key: 'B', unlock: 45, cd: 8 };
+  const cooldown = { style: {} }, meter = { style: {} };
   const state = { hidden: true }, progress = { hidden: true, style: {} };
-  const children = { '.ab-cd': cooldown, '.ab-state': state, '.ab-queue-progress': progress };
+  const children = { '.ab-cd': cooldown, '.ab-meter': meter, '.ab-state': state, '.ab-queue-progress': progress };
   const attributes = new Map();
   const classes = new Map();
   const button = {
@@ -136,24 +136,35 @@ test('the locked ability badge explains its level and returns to the normal cool
   let unlocked = false;
   let active = false;
   const g = {
-    currentAbilities: () => [ability], abilityCd: { ultimate: 2 }, abilityUnlocked: () => unlocked,
-    canAffordAbility: () => true, abilityActive: () => active, tickAcc: 500,
+    currentAbilities: () => [ability], abilityCd: { ultimate: 6 }, abilityUnlocked: () => unlocked,
+    canAffordAbility: () => true, abilityActive: () => active, tickAcc: 0,
+    abilityQueueCandidate: () => g.abilityCd.ultimate <= 2,
   };
-  const ui = { game: g, el: {}, _abilitySig: ability.id, _abilityBtns: { ultimate: button } };
+  const ui = Object.assign(Object.create(UI.prototype), { game: g, el: {}, _abilitySig: ability.id, _abilityBtns: { ultimate: button } });
   UI.prototype.renderAbilities.call(ui);
   assert.equal(cooldown.textContent, 'Lv 45');
-  assert.equal(cooldown.style.height, '');
+  assert.equal(meter.style.transform, 'scaleY(0)');
+  assert.equal(state.hidden, true);
   assert.equal(attributes.get('aria-label'), 'Ultimate (B), unlocks at combat level 45');
   unlocked = true;
   UI.prototype.renderAbilities.call(ui);
-  assert.equal(cooldown.textContent, '2');
-  assert.equal(cooldown.style.height, '50%');
+  assert.equal(cooldown.textContent, '3.6s');
+  assert.equal(meter.style.transform, 'scaleY(0.75)');
   assert.equal(attributes.get('aria-label'), 'Ultimate (B)');
 
+  g.abilityCd.ultimate = 2;
+  g.tickAcc = 500;
+  UI.prototype.renderAbilities.call(ui);
+  assert.equal(cooldown.textContent, '0.7s');
+  assert.equal(state.textContent, 'Queue');
+  assert.equal(classes.get('queueable'), true);
+  assert.equal(attributes.get('aria-label'), 'Ultimate (B), press to queue');
+  assert.equal(attributes.get('aria-description'), 'Cooldown remaining 0.7s');
   g.queuedAbility = { id: ability.id };
   UI.prototype.renderAbilities.call(ui);
   assert.equal(state.textContent, 'Queued');
-  assert.equal(attributes.get('aria-label'), 'Ultimate (B), queued');
+  assert.equal(attributes.get('aria-label'), 'Ultimate (B), queued, press again to cancel');
+  assert.equal(classes.get('queueable'), false);
   assert.equal(classes.get('queued'), true);
   assert.equal(progress.hidden, false);
   assert.equal(progress.style.animationDuration, '700ms');
@@ -172,6 +183,13 @@ test('the locked ability badge explains its level and returns to the normal cool
   UI.prototype.renderAbilities.call(ui);
   assert.equal(state.textContent, 'Active');
   assert.equal(classes.get('active'), true);
+  active = false;
+  UI.prototype.renderAbilities.call(ui);
+  assert.equal(classes.get('ready'), true);
+  assert.equal(state.hidden, true);
+  assert.equal(cooldown.textContent, '');
+  assert.equal(meter.style.transform, 'scaleY(0)');
+  assert.equal(attributes.get('aria-description'), '');
 });
 
 test('locked skill-guide requirements retain the same text opacity as unlocked rows', () => {

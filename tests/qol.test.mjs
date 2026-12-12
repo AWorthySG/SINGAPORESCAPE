@@ -7,6 +7,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { Game } from '../src/game/game.js';
+import { SAVE_KEY } from '../src/config.js';
+import { runQuickAction } from '../src/game/quickbar.js';
+import { handleGameShortcut } from '../src/ui/keyboard.js';
 import { clearSave, snapshot, saveGame, loadGame } from '../src/game/save.js';
 import { whatNext, runGoal, packUpgrades, nextQuest, fightTarget, bestSource, nearUnlock, MAX_GOALS } from '../src/game/whatnext.js';
 import { levelNews, levelNewsText, NEWS_NAMES } from '../src/game/levelnews.js';
@@ -58,6 +61,57 @@ test('what next: the quest goal is the active quest first, and its Go is the jou
   g.questTravel = (id) => { went = id; return true; };
   assert.equal(runGoal(g, goal), true);
   assert.equal(went, goal.quest, 'Go runs the quest journal\'s own travel');
+});
+
+test('the main quest drives Go, J, Shift+Q and quick actions, even when another quest has a route', () => {
+  const g = newGame();
+  g.quests.bone_collector.state = g.quests.pest_control.state = 'active';
+  const fallback = nextQuest(g).id;
+  const main = 'pest_control';
+  assert.notEqual(fallback, main);
+  const visits = [];
+  g.questTravel = (id) => { visits.push(id); return true; };
+  assert.equal(g.setPrimaryQuest('missing'), false);
+  assert.equal(g.setPrimaryQuest(main), true);
+  assert.deepEqual(visits, [], 'setting a quest never starts travel');
+  assert.equal(nextQuest(g).id, main);
+  assert.equal(runGoal(g, whatNext(g).find((goal) => goal.kind === 'quest')), true);
+  g.story = null;
+  for (const [key, shiftKey] of [['j', false], ['Q', true]]) {
+    assert.ok(handleGameShortcut({ key, shiftKey, preventDefault() {} }, g, {}));
+  }
+  assert.deepEqual(visits, [main, main, main]);
+  const guide = g.questGuide.bind(g);
+  g.questGuide = (id) => id === main ? { kind: 'none', text: 'Reach level 5.' } : guide(id);
+  let alert;
+  g.msg = (message) => { alert = message; };
+  assert.equal(runQuickAction(g, 'quest'), false);
+  assert.match(alert, /Pest Control.*Reach level 5/);
+  assert.equal(visits.length, 3, 'a blocked main quest never silently sends you elsewhere');
+  g.quests[main].state = 'done';
+  g.bus.emit('quest');
+  assert.equal(g.primaryQuestId, null);
+  assert.equal(nextQuest(g).id, fallback);
+  assert.equal(g.setPrimaryQuest(main), false);
+});
+
+test('only an active main quest survives save and load, and older saves use automatic selection', () => {
+  const g = newGame();
+  g.quests.pest_control.state = 'active';
+  g.setPrimaryQuest('pest_control');
+  saveGame(g);
+  const loaded = new Game();
+  assert.ok(loadGame(loaded));
+  assert.equal(loaded.primaryQuestId, 'pest_control');
+  const data = snapshot(g);
+  data.quests.pest_control.state = 'done';
+  localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  assert.ok(loadGame(loaded));
+  assert.equal(loaded.primaryQuestId, null);
+  delete data.primaryQuestId;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  assert.ok(loadGame(loaded));
+  assert.equal(loaded.primaryQuestId, null);
 });
 
 test('what next: the karma quests are never suggested', () => {

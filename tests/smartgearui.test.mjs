@@ -379,7 +379,9 @@ test('ui.js hooks', () => {
   assert.match(src, /label: 'Refine…', target: item\.name, fn: \(\) => this\.openRefine\(s\.id, 'main', s\.q \?\? null\)/, 'bag: Refine uses the selected quality');
   assert.match(src, /label: 'Enchant…', target: item\.name, fn: \(\) => this\.openEnchant\(s\.id, null, 'main', s\.q \?\? null\)/, 'bag: Enchant carries the selected quality');
   assert.match(src, /cell\.addEventListener\('contextmenu', \(e\) => \{ e\.preventDefault\(\); this\.showContextMenu\(e\.clientX, e\.clientY, acts\(\)\); \}\);/);
-  assert.match(src, /Tap to remove · hold or right-click to refine or enchant/);
+  assert.match(src, /Tap to swap or unequip.*hold or right-click to refine or enchant/);
+  assert.match(src, /label: 'Swap', target: item\.name, fn: choose/);
+  assert.match(src, /label: 'Unequip', target: item\.name, fn: \(\) => this\.game\.unequip\(slot\)/);
   assert.match(src, /mountRefineRun\(this, body, id, copy, \(\) => redraw\(body, render\)\)/);
   assert.match(src, /mountEnchantRun\(this, body, id, copy, \(\) => redraw\(body, render\)\)/);
   assert.match(src, /Improve all worn gear…/);

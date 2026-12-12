@@ -748,6 +748,7 @@ export class Game {
     this.gatherPicks = new Set(); // ...or exactly the kinds you ticked in a skill guide (kept between sessions)
     this.autoQuest = false;       // auto quest: work through quests by yourself (see _autoQuestTick)
     this.autoQuestId = null;      // the quest auto quest is on (the one you last pressed Go on)
+    this.primaryQuestId = null;   // the player's own Next quest shortcut, independent of Auto quest
     this._autoSkip = new Map();   // npc entityId -> tick until which it is skipped (unreachable)
     this._autoFled = new Map();   // npc entityId -> tick until which it is only answered once it catches up (see _autoFlee)
     this._autoSkipSaid = new Set();   // bosses auto battle has said it is skipping as too strong
@@ -835,7 +836,11 @@ export class Game {
       if (opened.length) this.msg(`Slayer ${p.level}: the Slayer Master can now give you ${opened.slice(0, 4).join(', ')}${opened.length > 4 ? ` and ${opened.length - 4} more` : ''}.`, 'level');
       if (p.level % 10 === 0) this.msg(`Slayer bonus: ${slayerBuffText(p.level)}.`, 'level');
     };
-    this.bus.on('quest', () => { this.checkAchievements(); this.saveSoon = true; });
+    this.bus.on('quest', () => {
+      if (this.primaryQuestId && this.quests[this.primaryQuestId]?.state !== 'active') this.primaryQuestId = null;
+      this.checkAchievements();
+      this.saveSoon = true;
+    });
 
     this.tickAcc = 0;
     this.tickCount = 0;
@@ -2841,6 +2846,9 @@ export class Game {
       const t = this.camera.screenToTile(inp.mx, inp.my, this.world.relief);
       if (this.foeNearSpot(t, ab.aoe)) { this.aimSkillAt(ab.id, t); return; }
     }
+    // Keep keyboard arming when no foe was picked. A deliberate selection
+    // gets the same first strike as tapping the skill on the action bar.
+    if (ab.kind === 'attack' && this.worldSelection?.kind === 'npc') return this.useSkillAt(ab.id);
     this._aimSpot = null;
     this.requestAbility(ab);
   }
@@ -2879,8 +2887,10 @@ export class Game {
     let switched = false;
     if (foe !== cur) {
       switched = this.attackNpc(foe, { swingNow: false });
-      if (switched) this.cancelQueuedAbility();
+      if (!switched) { this._aimSpot = null; return; }
+      this.cancelQueuedAbility();
     }
+    this._pulseAction({ kind: 'npc', ref: foe });
     // Already waiting to fire: it now lands on the new spot (asking again would cancel it).
     if (this.queuedAbility?.id === id || this._queuedAbilityArm?.id === id) return;
     this.requestAbility(ab);
@@ -2894,25 +2904,30 @@ export class Game {
       this.cancelQueuedAbility();
       return;
     }
-    const cd = this.abilityCd[ab.id] || 0;
-    if (cd > 0 && cd <= ABILITY_QUEUE_TICKS) {
-      const queued = {
-        id: ab.id,
-        weapon: this.equipment.get('weapon'),
-        jobClass: this.jobClass,
-        target: this.player.target || null,
-        targeted: ab.kind === 'attack' || !!ab.strike,
-        expires: this.tickCount + cd,
-      };
-      if (this._canUseQueuedAbility(queued)) {
-        this.cancelQueuedAbility();
-        this.queuedAbility = queued;
-        this.bus.emit('ability');
-        return;
-      }
+    const queued = this.abilityQueueCandidate(ab);
+    if (queued) {
+      this.cancelQueuedAbility();
+      this.queuedAbility = queued;
+      this.bus.emit('ability');
+      return;
     }
     this.cancelQueuedAbility();
     this.activateAbility(ab.id);
+  }
+
+  // The hint and the button use the same queue window and eligibility checks.
+  abilityQueueCandidate(ab) {
+    const cd = this.abilityCd[ab.id] || 0;
+    if (ab.setSkill || cd <= 0 || cd > ABILITY_QUEUE_TICKS) return null;
+    const queued = {
+      id: ab.id,
+      weapon: this.equipment.get('weapon'),
+      jobClass: this.jobClass,
+      target: this.player.target || null,
+      targeted: ab.kind === 'attack' || !!ab.strike,
+      expires: this.tickCount + cd,
+    };
+    return this._canUseQueuedAbility(queued) ? queued : null;
   }
 
   cancelQueuedAbility() {
@@ -8857,6 +8872,17 @@ export class Game {
   // ---------------- Champion of Singapore (grandmaster capstone) ----------------
   /** Total quest points = sum over completed quests of their point value. */
   // ---------------- Quest guide ----------------
+  /** Choosing a main quest pins its next step without starting travel. */
+  setPrimaryQuest(id) {
+    if (id !== null && (this.quests[id]?.state !== 'active' || !QUESTS.some((q) => q.id === id))) return false;
+    if (this.primaryQuestId !== id) {
+      this.primaryQuestId = id;
+      this.saveSoon = true;
+      this.bus.emit('primaryquest');
+    }
+    return true;
+  }
+
   /** What a quest needs next, and where: { text, kind: 'npc'|'obj'|'hunt'|'boss'|'none', ... }. */
   questGuide(id) {
     // Slayer isn't a quest in the journal, but auto quest can run tasks back to
@@ -9395,16 +9421,34 @@ export class Game {
     }
   }
 
-  sellItem(shopId, itemId, qty = 1, quiet = false) {
-    if (itemId === 'coins') return;
+  /** The shop quotes one price per item, but each quality is a separate sale. */
+  saleStacks(shopId) {
+    const rows = new Map();
+    for (const slot of this.inventory.slots) {
+      if (!slot || slot.id === 'coins') continue;
+      const { id, q = null, qty } = slot;
+      const key = `${id}|${q || ''}`;
+      const row = rows.get(key);
+      if (row) row.qty += qty;
+      else rows.set(key, { id, q, qty, price: this.shopUnitPrice(shopId, id, 'sell') });
+    }
+    return [...rows.values()];
+  }
+
+  // A missing quality means plain only. Never fill a short order with rarer copies.
+  sellItem(shopId, itemId, qty = 1, quiet = false, q = null) {
+    if (itemId === 'coins') return 0;
     const price = this.shopUnitPrice(shopId, itemId, 'sell');
-    const have = this.inventory.count(itemId);
+    const have = this.inventory.countQ(itemId, q);
     const sell = Math.min(qty, have);
-    if (sell <= 0) return;
-    this.inventory.remove(itemId, sell);
+    if (!Number.isSafeInteger(sell) || sell <= 0) return 0;
+    this.inventory.remove(itemId, sell, q);
     this.inventory.add('coins', price * sell);
-    this.msg(`You sell ${sell} x ${getItem(itemId).name} for ${price * sell} coins.`);
-    if (!quiet) this.bus.emit('sfx', 'interact:sell');
+    if (!quiet) {
+      this.msg(`You sell ${sell} × ${qualityName(itemId, q)} for ${price * sell} coins.`);
+      this.bus.emit('sfx', 'interact:sell');
+    }
+    return price * sell;
   }
 
   /** Is this gear for another class? Weapons of another type, armour of another
@@ -9425,15 +9469,27 @@ export class Game {
     return false;
   }
 
-  /** Sell every item in the backpack that is gear for another class (see above). */
-  sellUnrelated(shopId) {
-    const ids = [...new Set(this.inventory.slots.filter(Boolean).map((s) => s.id))].filter((id) => this.unrelatedToClass(id));
-    if (!ids.length) { this.msg('You have nothing for other classes to sell.', 'system'); return 0; }
-    const before = this.inventory.count('coins');
-    for (const id of ids) this.sellItem(shopId, id, this.inventory.count(id), true);
-    const earned = this.inventory.count('coins') - before;
-    if (earned > 0) this.bus.emit('sfx', 'interact:sell');
-    this.msg(`You sell ${ids.length} kinds of gear for other classes for ${earned} coins.`, 'system');
+  /** Recheck the whole selection before taking anything. Loot picked up during
+   *  the review must never be added to the sale without the player's consent. */
+  sellUnrelated(shopId, reviewed = null) {
+    const rows = reviewed ?? this.saleStacks(shopId).filter(({ id, q }) => !q && this.unrelatedToClass(id));
+    if (!rows.length) { this.msg('You have nothing for other classes to sell.', 'system'); return 0; }
+    const seen = new Set();
+    for (const { id, q, qty, price } of rows) {
+      const key = `${id}|${q || ''}`;
+      if (seen.has(key) || !this.unrelatedToClass(id) || !Number.isSafeInteger(qty) || qty < 1
+        || this.inventory.countQ(id, q) < qty || this.shopUnitPrice(shopId, id, 'sell') !== price) return 0;
+      seen.add(key);
+    }
+    const held = this.inventory.hold();
+    let earned = 0;
+    try {
+      for (const { id, q, qty } of rows) earned += this.sellItem(shopId, id, qty, true, q);
+    } finally {
+      if (held) this.inventory.release();
+    }
+    this.bus.emit('sfx', 'interact:sell');
+    this.msg(`You sell gear for other classes for ${earned} coins.`, 'system');
     return earned;
   }
 
@@ -9670,13 +9726,25 @@ export class Game {
     return best;
   }
 
+  // An explicit selection takes priority over the enemy already being fought.
+  // A failed pick must not spend the skill on a different enemy.
+  _pickedFoe() {
+    if (this.worldSelection?.kind !== 'npc') return null;
+    const npc = this.selectedWorldTarget()?.ref;
+    if (!npc || !npc.attackable || npc.ally || npc.temporaryAlly) {
+      this.msg(npc ? 'Choose an enemy to attack.' : 'That target is no longer in reach. Choose another enemy.', 'system');
+      return false;
+    }
+    return npc;
+  }
+
   /** Attack button: lock onto the best foe (keeping the current one if it's
    *  still alive, unless a direction was given) and fight it. */
   attackNearest(dir = null) {
     const a = this.player.action;
     const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
-    const selected = !dir && this.selectedWorldTarget();
-    const picked = selected?.kind === 'npc' && selected.ref.attackable ? selected.ref : null;
+    const picked = dir ? null : this._pickedFoe();
+    if (picked === false) { this.attackHeld = false; return false; }
     const foe = picked || (!dir && cur) || this.nearestFoe(dir);
     if (!foe) {
       if (!this._noFoeSaid) this.msg('No enemies nearby.', 'system');
@@ -9727,11 +9795,15 @@ export class Game {
     if (ab.kind === 'attack' && this.player.alive) {
       const a = this.player.action;
       const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
-      const foe = dir ? this.nearestFoe(dir) : (cur || this.nearestFoe());
+      const picked = dir ? null : this._pickedFoe();
+      if (picked === false) return;
+      const foe = dir ? this.nearestFoe(dir) : (picked || cur || this.nearestFoe());
       if (foe && foe !== cur) {
         switched = this.attackNpc(foe, { swingNow: false });
-        if (switched) this.cancelQueuedAbility();
+        if (!switched) return;
+        this.cancelQueuedAbility();
       }
+      if (foe && (picked || dir)) this._pulseAction({ kind: 'npc', ref: foe });
     }
     this.requestAbility(ab);
     if (switched) this._combatBeat(0);

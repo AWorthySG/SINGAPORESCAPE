@@ -41,7 +41,8 @@ export const SKILL_WORDS = {
 const ACTION_WORDS = {
   bank: 'deposit withdraw loot', home: 'town kampong teleport recall', grave: 'death gravestone', quest: 'go journal next step',
   battle: 'fight combat auto', gather: 'skilling auto', autoquest: 'auto quests', eat: 'food heal', potion: 'drink brew buff',
-  equip: 'wear upgrade', 'win:bag': 'inventory pack', 'win:gear': 'equipment worn', 'win:prayer': 'blessings faith',
+  equip: 'wear upgrade', 'win:bag': 'inventory pack', 'win:gear': 'equipment worn', 'win:prayer': 'prayer blessings faith',
+  'win:combat': 'combat abilities', 'win:passives': 'combat perks', 'win:regions': 'region reputation journal',
   'win:journal': 'quests', 'win:awards': 'achievements', 'win:map': 'travel mrt', 'win:codex': 'bestiary monsters', 'win:bossfinder': 'bosses boss lairs hunt respawn world boss',
   'win:compendium': 'guide help how', 'win:mastery': 'enchant refine upgrade dismantle', 'win:shrine': 'offer offering points blessings',
   'win:improve': 'all worn gear safe stars lines feed boost',
@@ -95,7 +96,7 @@ function wordScore(w, t) {
 }
 
 // A little nudge so commands come before things when the match is as good.
-const KIND_BONUS = { action: 30, window: 30, skill: 25, quest: 10, place: 10, monster: 0, item: 5 };
+const KIND_BONUS = { action: 30, window: 30, setting: 25, skill: 25, quest: 10, place: 10, monster: 0, item: 5 };
 
 let STATIC = null;
 /** The fixed part of the index (built on the first search). */
@@ -171,11 +172,11 @@ const LOOKUP_ICON = { item: (e) => ({ item: e.id }), shop: () => ({ skill: 'hawk
 
 /** Search everything: the best `limit` entries, best first, each with its score.
  *  A word the game doesn't know is also tried as its nearest known word ("woodcuttimg"). */
-export function searchCommands(game, query, limit = CMD_LIMIT) {
+export function searchCommands(game, query, limit = CMD_LIMIT, settings = []) {
   if (!norm(query)) return [];
   const mine = itemEntries(game);
   const own = new Set(mine.map((e) => e.id));
-  const all = [...staticEntries(), ...placeEntries(game), ...mine, ...lookupEntries().filter((e) => !(e.kind === 'item' && own.has(e.id)))];
+  const all = [...staticEntries(), ...settings, ...placeEntries(game), ...mine, ...lookupEntries().filter((e) => !(e.kind === 'item' && own.has(e.id)))];
   const best = new Map();
   const run = (q, mul) => {
     for (const e of all) {

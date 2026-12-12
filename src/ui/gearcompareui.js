@@ -1,9 +1,11 @@
 import { getItem } from '../data/items.js';
+import { NO_SHIELD_CLASSES, noShieldMsg } from '../data/classes.js';
 import { carrySummary } from '../game/carry.js';
-import { canCompareGear, gearComparison } from '../game/gearcomparison.js';
-import { canDualPair, isTackleBox } from '../game/equipment.js';
+import { canCompareGear, gearComparison, gearRequirements } from '../game/gearcomparison.js';
+import { canDualPair, corsairParang, isTackleBox, isTwoHanded, takesQuiver } from '../game/equipment.js';
 import { gearBySlot, tierOf } from '../game/gear.js';
-import { qualityName } from '../game/loot.js';
+import { qualityName, qualityRank } from '../game/loot.js';
+import { ammoKind, classUsesGuns, isArrow, isRound } from '../game/rounds.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { gearMarker } from '../game/gearmark.js';
@@ -11,7 +13,7 @@ import { gearMarkIcon } from './gearmarkui.js';
 
 const SLOT_NAMES = {
   head: 'Head', cape: 'Cape', amulet: 'Amulet', weapon: 'Main hand', body: 'Body',
-  shield: 'Off-hand', legs: 'Legs', hands: 'Hands', feet: 'Feet', ring: 'Ring',
+  shield: 'Off-hand', legs: 'Legs', hands: 'Hands', feet: 'Feet', ring: 'Ring', ammo: 'Ammo',
 };
 
 /** Name the off-hand slot for the gear the class carries there. */
@@ -60,12 +62,128 @@ function packIndex(game, id, q) {
   return game.inventory.slots.findIndex((s) => s && s.id === id && (s.q || null) === (q || null));
 }
 
+/** Offer each wearable copy once, even when the Bag is filtered. A spare
+ *  matching the main hand can still be a new choice in the other hand. */
+export function carriedForSlot(game, slot) {
+  const eq = game.equipment, main = eq.get('weapon');
+  const kind = ammoKind(main);
+  const choices = new Map();
+  for (const s of game.inventory.slots) {
+    if (!s) continue;
+    const { id, qty } = s, q = s.q || null;
+    if (slot === 'ammo') {
+      const type = isRound(id) ? 'round' : isArrow(id) ? 'arrow' : null;
+      if (!type || (kind && type !== kind)) continue;
+    } else {
+      const item = getItem(id);
+      const paired = slot === 'shield' && item.equip?.slot === 'weapon' && canDualPair(id, main, game.jobClass);
+      if (!paired && item.equip?.slot !== slot) continue;
+      if (id === eq.get(slot) && q === (eq.qualityIn(slot) || null)) continue;
+      if (gearRequirements(game, item, slot, main).some((check) => !check.met)) continue;
+    }
+    const key = `${id}|${q || ''}`;
+    if (!choices.has(key)) choices.set(key, { id, q, qty });
+  }
+  return [...choices.values()].sort((a, b) => qualityRank(b.q) - qualityRank(a.q));
+}
+
+function emptySlotHint(game, slot) {
+  const main = game.equipment.get('weapon');
+  if (slot === 'ammo') return 'Bows use arrows. Guns use rounds. Carry a stack in your bag to load it here.';
+  if (slot === 'shield') {
+    if (NO_SHIELD_CLASSES.has(game.jobClass)) return noShieldMsg(game.jobClass);
+    if (game.jobClass === 'fisher') return 'A tackle box pairs with a combat rod or crossbow.';
+    if (corsairParang(main, game.jobClass)) return 'Carry a second parang to pair with your main hand.';
+    if (takesQuiver(main)) return 'Only a quiver fits alongside this weapon.';
+    if (isTwoHanded(main)) return `${getItem(main).name} needs both hands. Change your main hand first.`;
+  }
+  return 'The Gear Guide shows what fits, the levels you need and where to find each piece.';
+}
+
+/** A slot opens without changing any gear. The normal comparison handles
+ *  all combat gear. Tools and ammunition have their own simpler actions. */
+export function openGearSlot(ui, slot) {
+  const game = ui.game, eq = game.equipment, ammo = slot === 'ammo';
+  const title = gearSlotLabel(slot, game.jobClass);
+  ui.openModal(title, (body) => {
+    const worn = ammo ? eq.ammo?.id : eq.get(slot);
+    const wornQ = ammo ? null : eq.qualityIn(slot);
+    const rows = carriedForSlot(game, slot);
+    const markOf = !ammo && rows.length && gearMarker(game);
+    const root = document.createElement('div');
+    root.className = 'eq-picker';
+    body.replaceChildren(root);
+    function summary(id, q, qty) {
+      const item = getItem(id);
+      const stats = ammo ? isRound(id) ? `+${item.roundStr} shot power` : `+${Math.round((item.arrowDmg || 0) * 100)}% Ranged damage`
+        : ui._gearStats(id, false, eq.copyFor(id, slot), q);
+      return `<span class="eq-picker-art">${lazyIcon(itemIconSVG(id, 44))}</span><span class="eq-picker-copy">`
+        + `<b>${esc(qualityName(id, q))}${ammo ? ` × ${number.format(qty)}` : ''}</b><small title="${esc(stats)}">${esc(stats)}</small></span>`;
+    }
+    if (worn) {
+      const current = document.createElement('div');
+      current.className = 'eq-picker-current';
+      current.innerHTML = summary(worn, wornQ, eq.ammo?.qty);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = ammo ? 'Unload' : 'Unequip';
+      remove.onclick = () => {
+        if (ammo ? eq.ammo?.id === worn : eq.get(slot) === worn && eq.qualityIn(slot) === wornQ) game.unequip(slot);
+        ui.closeModal();
+      };
+      current.appendChild(remove);
+      root.appendChild(current);
+    }
+    const heading = document.createElement('h3');
+    heading.textContent = rows.length ? (worn ? 'Swap from your bag' : 'In your bag') : 'No matching items in your bag';
+    root.appendChild(heading);
+    if (!rows.length) {
+      const hint = document.createElement('p');
+      hint.textContent = emptySlotHint(game, slot);
+      const guide = document.createElement('button');
+      guide.type = 'button';
+      guide.className = 'wm-go';
+      const kind = ammoKind(eq.get('weapon'));
+      const rounds = kind === 'round' || (!kind && classUsesGuns(game.jobClass));
+      guide.textContent = ammo ? (rounds ? 'Smithing guide' : 'Fletching guide') : 'Gear Guide';
+      guide.onclick = () => {
+        const back = ui.rememberModal(guide);
+        const paired = slot === 'shield' && (NO_SHIELD_CLASSES.has(game.jobClass) || corsairParang(eq.get('weapon'), game.jobClass));
+        if (ammo) ui.openSkillGuide(rounds ? 'smithing' : 'fletching');
+        else ui.openGearGuide(paired ? 'weapon' : slot);
+        ui.setModalBack(back, title);
+      };
+      root.append(hint, guide);
+    }
+    for (const { id, q, qty } of rows) {
+      const compare = canCompareGear(id);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'eq-picker-choice';
+      const label = compare ? 'Compare' : ammo ? 'Load' : 'Wield';
+      const mark = compare && markOf(id, q);
+      button.innerHTML = summary(id, q, qty) + `<span class="eq-picker-action">${gearMarkIcon(mark)}${label}</span>`;
+      if (mark) button.title = mark === 'up' ? 'Equip best would wear this' : 'Equip best would keep what you wear';
+      button.onclick = () => {
+        const index = packIndex(game, id, q);
+        if (index < 0) return openGearSlot(ui, slot);
+        if (compare) return openGearComparison(ui, id, { quality: q, slot, source: 'slot', trigger: button });
+        if (ammo) game.loadRounds(index);
+        else game.equipItem(index);
+        ui.closeModal();
+      };
+      root.appendChild(button);
+    }
+  });
+}
+
 /** Put the compared copy on, in the hand the comparison is about. */
 function equipFromComparison(game, data) {
   const i = packIndex(game, data.id, data.quality);
   if (i < 0) return false;
-  const main = game.equipment.get('weapon');
-  if (getItem(data.id).equip.slot === 'weapon' && canDualPair(data.id, main, game.jobClass)) game.equipItem(i, { offhand: data.slot === 'shield' });
+  // Request the exact hand even if the main weapon changed while comparing.
+  // The game rejects an invalid pair instead of replacing the main hand.
+  if (getItem(data.id).equip.slot === 'weapon') game.equipItem(i, { offhand: data.slot === 'shield' });
   else game.equipItem(i);
   return true;
 }
@@ -126,7 +244,7 @@ function detailsHTML(data, source) {
       ${requirements}${notesHTML(secondary)}</details>`;
 }
 
-export function openGearComparison(ui, id, { quality = null, source = '', trigger = null } = {}) {
+export function openGearComparison(ui, id, { quality = null, source = '', trigger = null, slot = null } = {}) {
   if (!canCompareGear(id)) return false;
   // Keep the page and selection when returning from a shop, recipe or loot list.
   const origin = trigger && ui.modal;
@@ -144,7 +262,7 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
     next?.focus({ preventScroll: true });
   };
 
-  let wantedSlot = null;
+  let wantedSlot = slot;
   ui.openModal('Compare gear', (body) => {
     const root = document.createElement('div');
     root.className = 'gc-view';
@@ -193,8 +311,12 @@ export function openGearComparison(ui, id, { quality = null, source = '', trigge
         equip.innerHTML = `${gearMarkIcon(mark)}${getItem(id).equip.slot === 'weapon' ? 'Wield' : 'Wear'}${esc(hand)}`;
         if (mark) equip.title = mark === 'up' ? 'Equip best would wear this' : 'Equip best would keep what you wear';
         equip.onclick = () => {
-          if (!equipFromComparison(ui.game, data)) return;
-          if (origin) returnToOrigin(); else ui.closeModal();
+          if (!equipFromComparison(ui.game, data)) {
+            if (source === 'slot') openGearSlot(ui, data.slot);
+            else draw();
+            return;
+          }
+          if (origin && source !== 'slot') returnToOrigin(); else ui.closeModal();
         };
         // Near the top, under the requirements line: a phone shows the table's end only after a scroll.
         const status = details.querySelector('.gc-status');

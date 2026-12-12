@@ -226,7 +226,7 @@ test('Stats tab renders headlessly without throwing', () => {
     assert.ok(!/NaN|undefined/.test(html), 'no broken numbers');
     // The UI's own render, with a stub panel element (no DOM in the tests).
     const el = { innerHTML: '', closest: () => ({ classList: { contains: () => false } }), querySelectorAll: () => [] };
-    const ui = { game: g, el: { statsPanel: el } };
+    const ui = { game: g, el: { statsPanel: el }, _updateStats() {} };
     UI.prototype.renderStatsPanel.call(ui);
     assert.ok(el.innerHTML.includes('Max hit'));
   }

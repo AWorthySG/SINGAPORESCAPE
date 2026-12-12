@@ -88,9 +88,17 @@ export function firstPackUpgrade(game, want) {
   return r && want(r) ? r : null;
 }
 
-/** The quest to work on next: the first active one with a step to go to,
- *  else the first one you can start. { id, name, text } or null. */
+/** A chosen quest stays first even when its next step has a requirement.
+ *  Otherwise use the first active quest with a route, then one to start. */
 export function nextQuest(game) {
+  const id = game.primaryQuestId;
+  if (id && game.quests[id]?.state === 'active') {
+    const main = QUESTS.find((d) => d.id === id);
+    if (main) {
+      const guide = game.questGuide(id);
+      return { id, name: main.name, text: guide.text, blocked: guide.kind === 'none' };
+    }
+  }
   let start = null;
   for (const d of QUESTS) {
     const st = game.quests[d.id]?.state;
@@ -421,7 +429,7 @@ export function whatNext(game) {
   const journey = firstJourneyGoal(game);
   if (journey) out.push(journey);
   const q = nextQuest(game);
-  if (q) out.push({ key: `quest:${q.id}`, kind: 'quest', quest: q.id, icon: '!', title: q.name, text: q.text, go: 'Go' });
+  if (q && !q.blocked) out.push({ key: `quest:${q.id}`, kind: 'quest', quest: q.id, icon: '!', title: q.name, text: q.text, go: 'Go' });
   // A life skill: one in its golden hours first, else one about to open new ground.
   const golden = (game.goldenSkills?.() || []).filter((s) => GO_SKILLS.includes(s));
   let sk = null;
