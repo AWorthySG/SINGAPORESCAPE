@@ -1,6 +1,6 @@
 import { TILE } from '../config.js';
 import { chebyshev } from '../core/utils.js';
-import { ABILITY_BY_ID } from '../data/abilities.js';
+import { ABILITY_BY_ID, CLASS_TECHNIQUE_SHORTCUT } from '../data/abilities.js';
 import { magicXp } from './combat.js';
 
 const ARCANE_POWER = 'arcane_power';
@@ -19,8 +19,8 @@ const CURSE_RADIUS = 3;
 const CURSE_FOES = 3;
 const CURSE_TINT = '#c694fa';
 const SIPHON_EMERGENCY_LIFE = 0.35;
-const AUTO_CURSE_FIRST = ['Z', 'X', 'C', 'B'];
-const AUTO_DRAIN_FIRST = ['C', 'B', 'X', 'Z'];
+const AUTO_CURSE_FIRST = ['Z', 'X', 'C', CLASS_TECHNIQUE_SHORTCUT, 'B'];
+const AUTO_DRAIN_FIRST = ['C', 'B', 'X', CLASS_TECHNIQUE_SHORTCUT, 'Z'];
 
 function isFoe(target) {
   return target?.alive && target.attackable && !target.ally && target.hp > 0;
@@ -205,7 +205,7 @@ export const sorcererPlaystyle = {
 
   status(game, target) {
     if (!isFoe(target) || !activeCurse(game, target)) return { text: 'Hex marks a foe for Soul Siphon', readyKey: null };
-    const siphonReady = !game.classTechnique && !(game.abilityCd[SOUL_SIPHON] > 0);
+    const siphonReady = game.combatMode() === 'magic' && !(game.abilityCd[SOUL_SIPHON] > 0);
     return { text: 'Cursed · stronger Soul Siphon', readyKey: siphonReady ? 'C' : null };
   },
 

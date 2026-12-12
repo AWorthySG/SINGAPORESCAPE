@@ -89,7 +89,7 @@
 
 #game-root #combat-panel .cb-active-skills { padding: 8px 10px; }
 #game-root #combat-panel .cb-active-skills .cp-head { margin: 0 0 6px; color: var(--cp-muted); font-size: min(var(--fs-xs), 16px); }
-#game-root #combat-panel .cb-active-skills :is(.cp-list, .dialogue-options) { margin-block: 0 8px; }
+#game-root #combat-panel .cb-active-skills .cp-list { margin-block: 0 8px; }
 #game-root #combat-panel .cb-active-skills .cp-row {
   gap: 8px;
   min-width: 0;
@@ -110,8 +110,6 @@
   font: inherit;
   font-size: .8em;
 }
-#game-root #combat-panel .cb-technique { min-height: 44px; }
-#game-root #combat-panel .cb-technique-status:empty { display: none; }
 
 /* The Stats guide and attribute allocation are actions in the same view. */
 #game-root #sidepanel .cb-stat-actions { display: grid; grid-template-columns: 1fr; gap: 5px; margin-bottom: 8px; }

@@ -221,7 +221,7 @@ test('an ability hit gets a swoosh, an ultimate a flourish with its name, once p
   assert.ok(!liveKinds(g.cfx).has(FX_KIND.ARC), 'a basic attack: none');
 });
 
-test('every class action bar and optional technique resolve authored combat artwork', () => {
+test('every class action bar and extra technique resolve authored combat artwork', () => {
   const fallback = classAttackArt(null);
   for (const { id, style, weapon } of CLASSES) {
     assert.notEqual(classAttackArt(id), fallback, id);
@@ -243,17 +243,21 @@ test('every class action bar and optional technique resolve authored combat artw
 
 test('real support and strike cues carry their action bar ids and keys', () => {
   const g = freshGame(), n = foe(g);
+  const technique = CLASS_TECHNIQUES.swordsman;
   n.hp = n.maxHp = 1e5;
+  g.abilityUnlocked = () => true;
   g.activateAbilityKey('C');
+  g.activateAbilityKey(technique.key);
   g.activateAbilityKey('Z');
   g.doPlayerAttack(n);
   const cues = g.effects.filter((e) => e.type === 'classAttack');
   assert.deepEqual(cues.map(({ stage, skillId, key }) => [stage, skillId, key]), [
-    ['support', 'parry', 'C'], ['cast', 'riposte', 'Z'], ['hit', 'riposte', 'Z'],
+    ['support', 'parry', 'C'], ['support', technique.id, technique.key], ['cast', 'riposte', 'Z'], ['hit', 'riposte', 'Z'],
   ]);
   assert.equal(cues[0].motif, classAttackArt('swordsman', ABILITY_BY_ID.parry, 'support', g.weaponType()).motif);
-  assert.equal(cues[1].motif, classAttackArt('swordsman', ABILITY_BY_ID.riposte, 'cast', g.weaponType()).motif);
-  assert.equal(cues[2].x, n.renderCenter().x);
+  assert.equal(cues[1].motif, classAttackArt('swordsman', technique, 'support', g.weaponType()).motif);
+  assert.equal(cues[2].motif, classAttackArt('swordsman', ABILITY_BY_ID.riposte, 'cast', g.weaponType()).motif);
+  assert.equal(cues[3].x, n.renderCenter().x);
 });
 
 test('an armed signature Special emits one cast and one impact on its target', () => {

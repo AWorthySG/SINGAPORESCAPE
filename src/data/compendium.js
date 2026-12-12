@@ -17,7 +17,7 @@
 // functions below build the tables from them, so they keep in step when
 // something is retuned) or matches a constant in the module named beside it.
 // Kept free of the DOM so the tests can check it headlessly.
-import { KEYBOARD_GROUPS } from './keyboard.js';
+import { CLASS_TECHNIQUE_SHORTCUT, KEYBOARD_GROUPS } from './keyboard.js';
 import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
 import { DEBUFFS } from '../game/debuffs.js';
@@ -43,7 +43,7 @@ import { SIGNATURE_DROP_CHANCE } from './bossWeapons.js';
 import { CHAMPION_GEAR_DROP_CHANCE } from './championGear.js';
 import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance } from './combatDrops.js';
 import { ALTAR_XP_MULT } from './bones.js';
-import { ADREN_PER_HIT, ADREN_PER_HURT, THRESHOLD_COST, ULTIMATE_COST, LIFE_COST_FLOOR, AWORTHY_RESOLVE } from './abilities.js';
+import { ADREN_PER_HIT, ADREN_PER_HURT, THRESHOLD_COST, ULTIMATE_COST, LIFE_COST_FLOOR, AWORTHY_RESOLVE, CLASS_TECHNIQUE_LEVEL } from './abilities.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, ENCHANT_LABELS, enchantCost, BATTLE_CAP_RANK, KILL_XP, KILL_MULT } from '../game/mastery.js';
 import { QUALITY, QUALITY_ORDER, QUALITY_RULES, RARITY, NORMAL_GEAR_SKIP } from '../game/loot.js';
 import { MAX_REFINE, refineGain } from '../game/refine.js';
@@ -628,13 +628,14 @@ export const CHAPTERS = [
       },
       {
         id: 'abilities', title: 'Skills and special attacks',
-        summary: 'Five combat skills on Z X C V B, each ready when its cooldown is up; Q arms a special.',
+        summary: 'Combat skill shortcuts, class techniques and weapon special attacks.',
         body: [
           'Skills cost nothing to use (a Merchant pays in coins, and a Zealot\'s two strongest in life): each is ready again when its cooldown runs out. Every buff a skill gives runs alongside your other buffs.',
           { list: [
             '**Z**: a basic attack.',
             '**X**: a threshold skill, usually a buff.',
             '**C**: your class\'s own basic skill.',
+            `**${CLASS_TECHNIQUE_SHORTCUT}**: your extra class technique, available alongside **C** from combat level ${CLASS_TECHNIQUE_LEVEL} for most classes. The Samurai starts with Scabbard Check.`,
             '**V**: Second Wind, a heal.',
             '**B**: the ultimate (from combat level 45). It hits every monster near the target too.',
           ] },
@@ -787,7 +788,7 @@ export const CHAPTERS = [
         id: 'drops', title: 'Drops and rarity',
         summary: 'What monsters drop, and what the coloured beams mean.',
         body: [
-          'Every monster rolls its own drop table. A rarer drop glows in its colour, shoots a beam of light and lingers a moment before it flies into your pack:',
+          'Each monster has its own drop table. Loose loot goes into your bag automatically, even if you move away. Rarer drops mark the spot with a beam of light before they fly into your bag.',
           () => ({ table: { head: ['Rarity', 'What it is'], rows: rarityRows() } }),
           `Ordinary monsters drop gear sparingly: ${pct(NORMAL_GEAR_SKIP)} of their gear rolls become something else (accessories are exempt). Bosses and champions are the place to farm gear.`,
           'Elder monsters roll their table twice and Dire and Ancient ones three times. Weapons and armour of another class mostly turn into your own class\'s kind.',

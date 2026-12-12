@@ -170,7 +170,7 @@ test('Inner Focus makes Chi overflow at once; Hundred Fists strikes everything w
 
 test('the Monk\'s skills, passives and perks are all there', () => {
   const { g } = mk();
-  assert.deepEqual(g.currentAbilities().map((a) => a.id), ['twin_fists', 'inner_focus', 'deflecting_palms', 'second_wind', 'hundred_fists']);
+  assert.deepEqual(g.currentAbilities().map((a) => a.id), ['twin_fists', 'inner_focus', 'deflecting_palms', 'second_wind', 'hundred_fists', 'monk_technique']);
   const perks = classPerks('monk');
   assert.match(perks[0].text, /palm-strike/);
   assert.ok(perks.some((p) => p.label === 'Dual wield' && /monk gloves on the other hand/.test(p.text)));

@@ -291,7 +291,7 @@ test('the class perks explain each class, and a Priest and a Zealot save and loa
     assert.ok(loadGame(g2));
     assert.equal(g2.jobClass, cls);
     assert.equal(g2.equipment.get('weapon'), weapon);
-    assert.deepEqual(g2.currentAbilities().map((a) => a.cls || a.id), [cls, cls, cls, 'second_wind', cls]);
+    assert.deepEqual(g2.currentAbilities().map((a) => a.alternate ? a.id : a.cls || a.id), [cls, cls, cls, 'second_wind', cls, `${cls}_technique`]);
   }
 });
 

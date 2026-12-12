@@ -77,7 +77,7 @@ import {
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
   bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe, expireDamageStacks } from './combat.js';
-import { ABILITY_BY_ID, abilitiesFor, AWORTHY_RESOLVE, CLASS_TECHNIQUES, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
+import { ABILITY_BY_ID, abilitiesFor, AWORTHY_RESOLVE, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
 import { DOT_KINDS } from '../data/bossAbilities.js';
@@ -492,8 +492,6 @@ export const AGILITY_SLOWDOWN = 16;
 export const AGILITY_XP_MULT = 5 / AGILITY_SLOWDOWN;
 export const AGILITY_XP_DIV = 10;
 export const AGILITY_XP_LEVEL_CAP = 99;
-// Dropping more than this many of one thing asks first (see dropItem).
-export const DROP_ASK_OVER = 999;
 // A Mark of grace trades for this many zip-line crossings' worth of Agility XP,
 // at the zip-line's listed XP: a fixed amount, not scaled to your level (it used
 // to scale, which roughly doubled course XP).
@@ -505,7 +503,9 @@ export const BONE_PRAYER_XP = getItem('bones').prayerXp;   // plain bones; every
 const ALCHEMY = { level: 21, xp: 65, runes: { nature_rune: 1, fire_rune: 5 } };
 
 // Actions that can fire the instant you press (no random roll to exploit by spamming).
-const INSTANT_ACTIONS = new Set(['pickup', 'cookmenu', 'smeltmenu', 'smithmenu', 'craftmenu', 'fletchmenu', 'herbmenu', 'farm', 'pray', 'rest', 'transport', 'ferry', 'openbank', 'openshop', 'talk', 'shrinemenu', 'homemenu', 'islandmenu', 'islandworkshop', 'resume-recipe']);
+const INSTANT_ACTIONS = new Set(['cookmenu', 'smeltmenu', 'smithmenu', 'craftmenu', 'fletchmenu', 'herbmenu', 'farm', 'pray', 'rest', 'transport', 'ferry', 'openbank', 'openshop', 'talk', 'shrinemenu', 'homemenu', 'islandmenu', 'islandworkshop', 'resume-recipe']);
+const CLASS_UTILITY_KEYS = ['C', CLASS_TECHNIQUE_SHORTCUT];
+const AUTO_SKILL_KEYS = ['B', 'X', ...CLASS_UTILITY_KEYS, 'Z'];
 const GATHER_VERBS = { woodcut: 'Chopping', mine: 'Mining', fish: 'Fishing at', stall: 'Stealing from', forage: 'Foraging at', hunt: 'Hunting at', dive: 'Diving at', excavate: 'Digging at' };
 const GATHER_ACTIONS = new Set(Object.keys(GATHER_VERBS));
 const LOCAL_GATHER_ACTIONS = new Set(['farm', 'hive', 'pen', 'thieve', 'hawk', 'orchid', 'wau', 'songbird', 'agility']);
@@ -730,7 +730,6 @@ export class Game {
     // Active-combat layer: skills run on cooldowns; brace mitigates heavy hits.
     // (Adrenaline was taken out in December 2026; it stays 0 for old readers.)
     this.adrenaline = 0;
-    this.classTechnique = null;  // an optional replacement for the class's C skill
     this.armedAbility = null;     // ability armed for the next attack
     this.queuedAbility = null;    // one near-ready manual ability
     this._queuedAbilityArm = null; // queued attack waiting for its normal hit
@@ -936,7 +935,6 @@ export class Game {
     const cls = CLASS_BY_ID[classId];
     if (!cls || this.jobClass) return;
     this.jobClass = classId;
-    if (classId === 'samurai') this.classTechnique = CLASS_TECHNIQUES.samurai.id;
     this.player.spell = classSpell(classId, this.player.spell).id;   // a Priest or a Zealot casts its own elements
     this.saveSoon = true;   // a permanent choice: don't lose it to a closed tab
     if (!this.pendingStyleChoice) {
@@ -1499,8 +1497,8 @@ export class Game {
     } else {
       if (this.playerStun > 0) this.playerStun--;
       else { this.resolvePlayerAction(); this._autoRun(() => { this._autoBattleTick(); this._autoLifeTick(); this._autoQuestTick(); }); }
-      this._autoPickup();
     }
+    this.collectLoot();
     this._resolveHazards();
     Play.tickPlay(this);
     tickBossMechanics(this);   // each boss's interactive mechanic (bossmech.js)
@@ -1721,7 +1719,6 @@ export class Game {
 
     switch (a.type) {
       case 'attack': return this._tickAttack(a);
-      case 'pickup': return this._tickArrival(a, { x: a.gi.x, y: a.gi.y }, false, () => this.doPickup(a.gi));
       case 'firemake': {
         if (!resolveFiremake(this, a)) p.clearAction();
         return;
@@ -2818,72 +2815,32 @@ export class Game {
     return Math.max(this.skills.combatLevel(), lvl);
   }
 
-  _equippedClassTechnique(mode = this.combatMode()) {
-    if (!this.classTechnique) return null;
+  classTechniqueAbility(mode = this.combatMode()) {
     const technique = CLASS_TECHNIQUES[this.jobClass];
-    return technique && this.classTechnique === technique.id && technique.mode === mode && this.abilityUnlocked(technique)
-      ? technique : null;
+    return technique?.mode === mode ? technique : null;
   }
 
-  /** Change the C skill between fights, once both choices have settled. */
-  setClassTechnique(id) {
-    const technique = CLASS_TECHNIQUES[this.jobClass];
-    if (id !== null && (typeof id !== 'string' || id !== technique?.id)) {
-      this.msg('That technique is unavailable to your class.', 'system');
-      return false;
-    }
-    if (id !== null && !this.abilityUnlocked(technique)) {
-      this.msg(`${technique.name} unlocks at combat level ${technique.unlock}.`, 'system');
-      return false;
-    }
-    if (id === this.classTechnique) return true;
-    if (!this.player.alive || this.waves?.active || this._inCombat() || this.hasNpcAttacker()) {
-      this.msg('You can change techniques when you are alive and out of combat.', 'system');
-      return false;
-    }
-    const normal = abilitiesFor(technique?.mode || this.combatMode(), this.jobClass).find((ab) => ab.key === 'C');
-    const outgoing = this.classTechnique ? technique : normal;
-    const aimed = this._aimSpot && this.tickCount - this._aimSpot.tick <= 12 ? this._aimSpot.id : null;
-    const pending = [this.armedAbility, this.queuedAbility?.id, this._queuedAbilityArm?.id, aimed];
-    if (this._strikeAb?.id !== outgoing?.id) pending.push(this._strikeAb?.id);
-    for (const choice of [normal, technique]) {
-      if (!choice) continue;
-      if (this.aim || pending.includes(choice.id) || this.abilityActive(choice.id)) {
-        this.msg(`Finish or cancel ${choice.name} before changing techniques.`, 'system');
-        return false;
-      }
-      if (this.abilityCd[choice.id] > 0) {
-        this.msg(`Wait for ${choice.name} to finish cooling down before changing techniques.`, 'system');
-        return false;
-      }
-    }
-    // A paid strike can wait indefinitely for a foe. Once its cooldown and
-    // other effects are over, putting that skill away also puts its strike away.
-    if (outgoing && this._strikeAb?.id === outgoing.id) this._strikeAb = null;
-    this.classTechnique = id;
-    this.saveSoon = true;
-    this.bus.emit('ability');
-    return true;
-  }
-
-  /** The action bar follows the weapon, C technique and full armour set. */
+  /** The action bar follows the weapon, class technique and full armour set. */
   currentAbilities() {
-    const mode = this.combatMode(), base = abilitiesFor(mode, this.jobClass);
-    const technique = this._equippedClassTechnique(mode);
-    const set = technique ? base.map((ab) => ab.key === 'C' ? technique : ab) : base;
+    const mode = this.combatMode(), set = abilitiesFor(mode, this.jobClass);
+    const technique = this.classTechniqueAbility(mode);
+    if (technique) set.push(technique);
     if (this.equipment.activeAWorthySet()) set.push(AWORTHY_RESOLVE);
     return set;
   }
 
-  _canUseTechniqueChoice(ab, tell = false) {
-    if (ab.key !== 'C' || (!ab.alternate && !this.classTechnique)) return true;
-    const equipped = this._equippedClassTechnique();
-    const matches = ab.alternate ? equipped?.id === ab.id : !equipped;
-    if (!matches && tell) this.msg('Choose which C technique to use in Combat → Active skills.', 'system');
-    return matches;
+  _canUseClassTechnique(ab, tell = false) {
+    if (!ab.alternate) return true;
+    if (this.classTechniqueAbility()?.id !== ab.id) {
+      if (tell) this.msg(`${ab.name} requires its matching class and combat style.`, 'system');
+      return false;
+    }
+    const unlocked = this.abilityUnlocked(ab);
+    if (!unlocked && tell) this.msg(`${ab.name} unlocks at combat level ${ab.unlock}.`, 'system');
+    return unlocked;
   }
 
-  /** Hotkey entry point: Z/X/C/V/B resolve against the current weapon's set. */
+  /** Resolve a skill shortcut against the current weapon's action bar. */
   activateAbilityKey(key) {
     const ab = this.currentAbilities().find((a) => a.key.toLowerCase() === String(key).toLowerCase());
     if (!ab) return;
@@ -2922,7 +2879,7 @@ export class Game {
    *  the foe nearest the spot, and its area is centred on the spot itself. */
   aimSkillAt(id, spot) {
     const ab = ABILITY_BY_ID[id];
-    if (!ab || !this.player.alive || !this._canUseTechniqueChoice(ab, true)) return;
+    if (!ab || !this.player.alive || !this._canUseClassTechnique(ab, true)) return;
     const foe = this.foeNearSpot(spot, ab.aoe || 3);
     if (!foe) { this.msg('There is nothing there to hit.', 'system'); return; }
     this._aimSpot = { id, x: spot.x, y: spot.y, tick: this.tickCount };
@@ -2941,7 +2898,7 @@ export class Game {
 
   requestAbility(ab) {
     if (ab.setSkill) return this.activateAbility(ab.id);
-    if (!this._canUseTechniqueChoice(ab, true)) return;
+    if (!this._canUseClassTechnique(ab, true)) return;
     if (this.queuedAbility?.id === ab.id || this._queuedAbilityArm?.id === ab.id) {
       this.cancelQueuedAbility();
       return;
@@ -3002,7 +2959,7 @@ export class Game {
   /** Activate (or arm) a combat ability from the action bar / hotkey. */
   activateAbility(id) {
     const ab = ABILITY_BY_ID[id];
-    if (!ab || !this._canUseTechniqueChoice(ab, true)) return;
+    if (!ab || !this._canUseClassTechnique(ab, true)) return;
     const gearSet = ab.setSkill ? this.equipment.activeAWorthySet() : null;
     if (ab.setSkill) {
       if (!gearSet) { this.msg('Equip a matching A-Worthy head, body and leg set to use A-Worthy Resolve.', 'system'); return; }
@@ -3190,7 +3147,7 @@ export class Game {
     if (this._strikeAb) {
       const s = this._strikeAb, ab = ABILITY_BY_ID[s.id];
       this._strikeAb = null;
-      if (!ab || this._canUseTechniqueChoice(ab)) return s;
+      if (!ab || this._canUseClassTechnique(ab)) return s;
     }
     if (!this.armedAbility) return null;
     const queued = this._queuedAbilityArm;
@@ -3200,7 +3157,7 @@ export class Game {
     }
     const ab = ABILITY_BY_ID[this.armedAbility];
     this.armedAbility = this._queuedAbilityArm = null;
-    if (!ab || ab.kind !== 'attack' || !this._canUseTechniqueChoice(ab) || !this.abilityUnlocked(ab) || !this.canAffordAbility(ab) || (this.abilityCd[ab.id] || 0) > 0
+    if (!ab || ab.kind !== 'attack' || !this.abilityUnlocked(ab) || !this.canAffordAbility(ab) || (this.abilityCd[ab.id] || 0) > 0
         || (ab.mode && ab.mode !== this.combatMode()) || (ab.cls && ab.cls !== this.jobClass)) {
       this.bus.emit('ability');
       return null;
@@ -5518,9 +5475,7 @@ export class Game {
     }
   }
 
-  /** Auto-loot: drops go straight into the pack; whatever won't fit falls to the ground. */
-  // MapleStory-style loot: drops pop out onto the ground in a little fan,
-  // then (next tick) fly into your pack wherever you are.
+  /** Fan out the drops briefly before automatic collection shows them flying to the pack. */
   _autoLoot(loot, x, y, recovered = false) {
     let best = 'common';
     loot.forEach(([id, qty, rarity = 'common', q], i) => {
@@ -5541,11 +5496,10 @@ export class Game {
     }
   }
 
-  /** Each tick: sweep up kill drops (from anywhere) and any other loot within 2 tiles. */
-  _autoPickup() {
+  /** Collect loose rewards from anywhere without touching the player's action or route. */
+  collectLoot(force = false) {
+    if (!this.world.groundItems.length) return;
     const p = this.player;
-    if (!p.alive) return;
-    const at = this.playerTile();
     const got = [], back = [];   // back: your own arrows, picked back up from a kill
     let quantity = 0, backQty = 0;
     let special = false;
@@ -5554,10 +5508,7 @@ export class Game {
     const held = this.inventory.hold();
     try {
       for (const gi of [...this.world.groundItems]) {
-        if (gi.playerDropped) continue;                     // things you drop stay dropped
-        // Kill drops fly in once their (rarity-based) delay is up, wherever you are;
-        // anything else is swept up when you're within 2 tiles.
-        if (gi.fromKill ? this.tickCount < gi.lootAt : chebyshev(at.x, at.y, gi.x, gi.y) > 2) continue;
+        if (!force && gi.fromKill && this.tickCount < gi.lootAt) continue;   // let the rarity effect finish
         // Your own arrows go back into the ammo slot when it holds the same kind.
         const toSlot = gi.recovered && this.equipment.ammo?.id === gi.id;
         const added = toSlot ? (this.equipment.changeAmmo(gi.qty), gi.qty) : this.inventory.add(gi.id, gi.qty, gi.q);
@@ -5571,7 +5522,8 @@ export class Game {
         }
         const c = p.renderCenter();
         this.effects.push({ type: 'lootfly', id: gi.id, rarity: gi.rarity, x: gi.x * TILE + TILE / 2 + (gi.ox || 0), y: gi.y * TILE + TILE * 0.62 + (gi.oy || 0), ex: c.x, ey: c.y - 10, life: 420, maxLife: 420 });
-        this.world.removeGroundItem(gi);
+        if (added === gi.qty) this.world.removeGroundItem(gi);
+        else gi.qty -= added;
       }
     } finally { if (held) this.inventory.release(); }
     if (got.length) {
@@ -7322,32 +7274,37 @@ export class Game {
     const inRange = chebyshev(p.x, p.y, tgt.x, tgt.y) <= this.attackRange();
     const canStrike = inRange && !this._driving && !this._dodging && !this._classStepActive();
     const usesStrike = (ab) => ab.kind === 'attack' || !!ab.strike;
-    const life = p.hp / this.maxHp(), hurt = life < 0.5;
+    const dangerGuard = (ab) => ab.alternate && ab.kind === 'guard' && ab.strike;
+    const maxHp = this.maxHp();
     let threatened;
     const incoming = () => threatened ??= this.nearbyNpcs()
       .some((n) => n.alive && !n.ally && n.target === p && (n.windup > 0 || n.def.maxHit > 0));
     let strikeUsed = !!(this.armedAbility || this._strikeAb);
     const use = (ab, emergency = false) => {
+      if (ab.kind === 'guard' && this.braceTicks > 0) return;
       if (usesStrike(ab) && (strikeUsed || (!canStrike && !emergency))) return;
       this.activateAbility(ab.id);
       if (usesStrike(ab)) strikeUsed = true;
     };
 
-    const c = ready('C');
-    const dangerGuard = c?.alternate && c.kind === 'guard' && c.strike;
-    if (life < 0.35) {
+    if (p.hp < maxHp * 0.35) {
       const v = ready('V');
       if (v) use(v);
     }
     // Keep low-life recovery and guards against incoming blows available. A
     // healthy fighter keeps a stronger non-stacking threshold buff in place.
-    if (dangerGuard) {
-      if (hurt || incoming()) use(c, true);
-    } else if (c) {
-      const emergency = hurt && (c.healFrac || c.buff?.lifesteal || c.buff?.reduce || c.buff?.dodge);
-      const prepareGuard = c.kind === 'guard' && !c.strike
-        && (hurt || incoming() || playstyle?.autoUseGuard?.(this, tgt, c));
-      if (emergency || prepareGuard) use(c, emergency);
+    for (const key of CLASS_UTILITY_KEYS) {
+      const ab = ready(key);
+      if (!ab) continue;
+      const hurt = p.hp < maxHp * 0.5;
+      if (dangerGuard(ab)) {
+        if (hurt || incoming()) use(ab, true);
+        continue;
+      }
+      const emergency = hurt && (ab.healFrac || ab.buff?.lifesteal || ab.buff?.reduce || ab.buff?.dodge);
+      const prepareGuard = ab.kind === 'guard' && !ab.strike
+        && (hurt || incoming() || playstyle?.autoUseGuard?.(this, tgt, ab));
+      if (emergency || prepareGuard) use(ab, emergency);
     }
     if (!canStrike) return;
     if (reposition && !strikeUsed && !p.isMoving && this.playerRoot <= 0 && !this.hazardAt(p.x, p.y)) {
@@ -7359,10 +7316,10 @@ export class Game {
       }
     }
 
-    for (const key of playstyle?.autoPriority?.(this, tgt) || ['B', 'X', 'C', 'Z']) {
+    for (const key of playstyle?.autoPriority?.(this, tgt) || AUTO_SKILL_KEYS) {
       const ab = ready(key), b = ab?.buff;
       // A defensive alternate with a strike rider still waits for danger.
-      if (!ab || (key === 'C' && dangerGuard)) continue;
+      if (!ab || dangerGuard(ab)) continue;
       // A buff skill (any buff, attack or defence): up again as soon as it's
       // ready and the last one has run out (the owner's ask).
       if (ab.kind === 'buff') {
@@ -7385,6 +7342,7 @@ export class Game {
     // A queued alternate can be waiting for a foe while Auto Battle rests.
     // Healing without a strike leaves the player's queued attack intact.
     const ready = this.currentAbilities().filter((ab) => filter(ab) && (!queued || (ab.kind === 'heal' && !ab.strike))
+      && (ab.kind !== 'guard' || this.braceTicks <= 0)
       && (!ab.strike || (!this._strikeAb && !this.armedAbility)) && this.abilityUnlocked(ab)
       && (this.abilityCd[ab.id] || 0) <= 0 && this.canAffordAbility(ab));
     if (!ready.length) return false;
@@ -7853,25 +7811,6 @@ export class Game {
       case 'storyobj': return this.beginAction({ type: 'storyobj', obj, target: tgt }, tgt, true);   // lore notes, story events (story.js)
       default: return this.walkTo(tgt);
     }
-  }
-
-  doPickup(gi) {
-    if (!this.world.groundItems.includes(gi)) return;
-    const space = this.inventory.canAdd(gi.id, gi.qty);
-    if (space <= 0) { this.msg("You don't have enough inventory space."); return; }
-    const added = this.inventory.add(gi.id, Math.min(space, gi.qty), gi.q);
-    gi.qty -= added;
-    // It hops up into your pack, as swept-up loot does, rather than vanishing (a look only).
-    const c = this.player.renderCenter();
-    this.effects.push({ type: 'lootfly', id: gi.id, rarity: gi.rarity, x: gi.x * TILE + TILE / 2 + (gi.ox || 0), y: gi.y * TILE + TILE * 0.62 + (gi.oy || 0), ex: c.x, ey: c.y - 10, life: 320, maxLife: 320 });
-    this.msg(`You pick up ${added > 1 ? added + ' x ' : ''}${qualityName(gi.id, gi.q)}.`);
-    this.bus.emit('sfx', 'pickup');
-    if (gi.qty <= 0) this.world.removeGroundItem(gi);
-    else this.bus.emit('grounditems');
-  }
-
-  pickup(gi) {
-    this.beginAction({ type: 'pickup', gi }, { x: gi.x, y: gi.y }, false);
   }
 
   // ---------------- Inventory / equipment actions ----------------
@@ -8452,19 +8391,13 @@ export class Game {
     this.bus.emit('sfx', 'interact:unequip');
   }
 
-  // Drop lets go of the whole stack, and a stack can now be millions (a slot
-  // held 999 at most before): past that many, `ask(qty)` (the bag menu's
-  // confirm) is asked first, and a no keeps it in the bag.
-  dropItem(index, ask = null) {
+  /** Permanently discard a stack after the bag menu confirms it. */
+  discardItem(index, ask) {
     const s = this.inventory.slotAt(index);
-    if (!s) return;
-    const { id, qty } = s;
-    if (qty > DROP_ASK_OVER && ask && !ask(qty)) return;
+    if (!s || !ask?.(s.qty)) return;
+    const { id, qty, q } = s;
     this.inventory.removeAt(index, qty);
-    const gi = this.world.addGroundItem(id, qty, this.player.x, this.player.y);
-    if (s.q) gi.q = s.q;   // the copy keeps its quality on the ground
-    gi.playerDropped = true;   // auto-loot leaves things you drop on purpose
-    this.msg(`You drop the ${getItem(id).name.toLowerCase()}.`);
+    this.msg(`You discard ${qty.toLocaleString('en-GB')} × ${qualityName(id, q)}.`);
   }
 
   lightLogs(index) {
@@ -9231,7 +9164,7 @@ export class Game {
         const limit = g.makeNeeded && Math.ceil(g.makeNeeded / (job.recipe?.qty || 1));
         this._travelAction(trip, () => g.make ? this.beginAction({ ...job, obj: o, limit }, o, true) : this.startAll(make, o), resume);
       } else {
-        if (g.needsBagSpace !== false && this.inventory.freeSlots() <= 0) { this.toggleAutoQuest(false, 'your bag is full. Bank or drop something and switch it back on.'); return; }
+        if (g.needsBagSpace !== false && this.inventory.freeSlots() <= 0) { this.toggleAutoQuest(false, 'your bag is full. Bank or discard something and switch it back on.'); return; }
         this._travelAction(trip, () => this.defaultObjectAction(o), resume);
       }
     } else if (g.kind === 'light') {
@@ -9614,14 +9547,12 @@ export class Game {
     const consider = (kind, ref, x, y, reach) => {
       const d = chebyshev(at.x, at.y, x, y);
       if (d > reach) return;
-      // Nearest wins; ties go to what you're facing, then to items > people > objects.
+      // Nearest wins. Ties favour what you're facing, then NPCs over objects.
       const ahead = (Math.sign(x - at.x) === fx && Math.sign(y - at.y) === fy) ? -0.4 : 0;
-      const pref = kind === 'item' ? 0 : kind === 'npc' ? 0.1 : kind === 'sign' ? 0.65 : 0.2;
+      const pref = kind === 'npc' ? 0.1 : kind === 'sign' ? 0.65 : 0.2;
       const score = d + ahead + pref;
       if (score < bestScore) { bestScore = score; best = { kind, ref }; }
     };
-    // (Loot piles up in a busy fight: only what lies beside you is scored.)
-    for (const g of this.world.groundItems) if (Math.abs(g.x - at.x) <= 1 && Math.abs(g.y - at.y) <= 1) consider('item', g, g.x, g.y, 1);
     const fightReach = Math.max(2, this.attackRange());
     // Runs every frame: only the NPCs near you (nearbyNpcs reaches well past
     // any bow), not the whole world's ten thousand.
@@ -9644,7 +9575,6 @@ export class Game {
 
   _interactLabel(t) {
     if (!t) return null;
-    if (t.kind === 'item') return ['Take', getItem(t.ref.id).name];
     if (t.kind === 'sign') return ['Read', 'Signpost'];
     if (t.kind === 'look') return ['Examine', t.ref.def.name];
     if (t.kind === 'npc') {
@@ -9684,7 +9614,6 @@ export class Game {
     this.startPickpocket(best);
   }
 
-  /** Interact button / E / Space: act on the nearest thing around you. */
   // ---------------- MOBA-style attack and skill buttons ----------------
   /** The foe the Attack button (or a skill) should go for: whatever is hunting
    *  you first, then the nearest. With `dir` (a unit vector from a dragged
@@ -9759,7 +9688,7 @@ export class Game {
    *  current / nearest foe on a tap), then the skill is readied or fired. */
   useSkillAt(id, dir = null) {
     const ab = ABILITY_BY_ID[id];
-    if (!ab || !this._canUseTechniqueChoice(ab, true)) return;
+    if (!ab || !this._canUseClassTechnique(ab, true)) return;
     if (!dir && (this.queuedAbility?.id === id || this._queuedAbilityArm?.id === id)) { this.cancelQueuedAbility(); return; }
     let switched = false;
     this._aimSpot = null;   // a tap or a plain aim: no spot (see aimSkillAt)
@@ -9785,12 +9714,12 @@ export class Game {
     if (!this.attackNearest()) this._holdRetryAt = this.playMs + 250;
   }
 
+  /** Interact button / E: act on the nearest thing around you. */
   interact() {
     const t = this._findInteract();
     if (!t) { this.msg('There is nothing to interact with here.', 'system'); return; }
     this._pulseAction(t);
-    if (t.kind === 'item') this.pickup(t.ref);
-    else if (t.kind === 'npc') this.defaultNpcAction(t.ref);
+    if (t.kind === 'npc') this.defaultNpcAction(t.ref);
     else if (t.kind === 'sign') this.ui?.openWayfinding?.(t.ref);
     else if (t.kind === 'look') this.examineObject(t.ref);
     else this.defaultObjectAction(t.ref);

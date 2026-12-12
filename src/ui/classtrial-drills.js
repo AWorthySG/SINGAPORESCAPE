@@ -1,7 +1,10 @@
 // Short rehearsals for the six class techniques. Their state belongs to the
 // practice lane, and its existing animation clock also runs the timed drills.
+import { CLASS_TECHNIQUE_SHORTCUT } from '../data/keyboard.js';
+
+const SCABBARD_KEY = CLASS_TECHNIQUE_SHORTCUT.toLowerCase();
 const DRILLS = {
-  samurai: { distance: 1.2, buttons: [['c', 'Scabbard Check'], ['z', 'Iaijutsu']],
+  samurai: { distance: 1.2, buttons: [[SCABBARD_KEY, 'Scabbard Check'], ['z', 'Iaijutsu']],
     intro: 'Use Scabbard Check during the dummy’s wind-up, then draw with Iaijutsu.' },
   event_photographer: { distance: 1.5, buttons: [['z', 'Test Flash'], ['x', 'Hold That Pose']],
     intro: 'Frame the dummy with Test Flash, change angle, then use Hold That Pose within four tiles.' },
@@ -55,7 +58,7 @@ export function makeClassDrill(classId, dummy, { say, strike, mark }) {
   const use = (key, x, now) => {
     switch (classId) {
       case 'samurai':
-        if (key === 'c') {
+        if (key === SCABBARD_KEY) {
           if (phase || !windingUp || !within(x, 2)) return say('Stay near the dummy. Use Scabbard Check when Wind-up appears.');
           phase = 1; deadline = now + 400;
           mark('opening', dummy, 'Guard raised');

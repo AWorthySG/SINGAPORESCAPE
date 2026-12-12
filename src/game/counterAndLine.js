@@ -1,5 +1,5 @@
 import { chebyshev } from '../core/utils.js';
-import { ABILITY_BY_ID } from '../data/abilities.js';
+import { ABILITY_BY_ID, CLASS_TECHNIQUE_SHORTCUT } from '../data/abilities.js';
 import { professionPoints } from './professionCombat.js';
 
 const SCABBARD_CHECK = 'samurai_technique';
@@ -60,7 +60,7 @@ export const samuraiPlaystyle = {
   },
 
   autoPriority(game, target) {
-    return samuraiOpening(game, target) ? ['Z', 'B', 'X', 'C'] : null;
+    return samuraiOpening(game, target) ? ['Z', 'B', 'X', 'C', CLASS_TECHNIQUE_SHORTCUT] : null;
   },
 
   status(game, target) {

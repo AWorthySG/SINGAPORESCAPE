@@ -8,6 +8,7 @@ const panels = [
 
 export const PANEL_SHORTCUTS = Object.fromEntries(panels.map(([key, view]) => [view, key]));
 export const ABILITY_KEYS = ['z', 'x', 'c', 'v', 'b'];
+export const CLASS_TECHNIQUE_SHORTCUT = 'Shift+Z';
 export const AWORTHY_RESOLVE_SHORTCUT = 'Shift+V';
 export const EQUIP_BEST_SHORTCUT = 'Shift+B';
 export const REFINE_SHORTCUT = 'Shift+R';
@@ -34,6 +35,7 @@ export const KEYBOARD_GROUPS = [
     ['Use food or healing potion', 'F'], ['Toggle special attack', 'Q'],
     ['Drink assigned combat potion', COMBAT_POTION_SHORTCUT],
     ['Faith Burst', 'L'], ['Abilities', ...ABILITY_KEYS.map((key) => key.toUpperCase())],
+    ['Class technique', CLASS_TECHNIQUE_SHORTCUT],
     ['A-Worthy Resolve (full armour set)', AWORTHY_RESOLVE_SHORTCUT],
   ]],
   ['Bank', [
@@ -42,7 +44,7 @@ export const KEYBOARD_GROUPS = [
     ['Transfer the chosen amount of the focused stack', 'Enter'],
   ]],
   ['Quick actions', [
-    ['Interact with the nearest target', 'E', 'Space'],
+    ['Interact with the nearest target', 'E'],
     ['Go to the nearest bank', 'Shift+E', 'N'], ['Go to the next quest step', 'Shift+Q', 'J'],
     ['Equip best in slot', EQUIP_BEST_SHORTCUT],
     ['Open Refine for focused gear or your weapon', REFINE_SHORTCUT],
@@ -83,8 +85,9 @@ QUICK_SLOT_KEYS.forEach((key, i) => REBINDABLE_KEYS.set(key, `Quick action ${i +
 
 export function shortcutLabel(bindings, key) {
   if (bindings?.[key]) return bindings[key];
-  // Keep older custom shortcuts that were already using this new default.
-  if (key === AWORTHY_RESOLVE_SHORTCUT && Object.values(bindings || {}).includes(key)) return '';
+  // Keep older custom shortcuts that were already using one of these defaults.
+  if ((key === AWORTHY_RESOLVE_SHORTCUT || key === CLASS_TECHNIQUE_SHORTCUT)
+      && Object.values(bindings || {}).includes(key)) return '';
   return key;
 }
 

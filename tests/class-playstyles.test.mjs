@@ -75,7 +75,6 @@ test('a Wizard in Auto Battle casts Arcane Power before Meteor and lets the rune
 
 test('a Samurai in Auto Battle uses the Scabbard Check opening before Thousand Cuts', (t) => {
   const game = setup(t, 'samurai');
-  assert.equal(game.setClassTechnique('samurai_technique'), true);
   const foe = sparringFoe(game, 'goblin');
   foe.target = game.player;
   game.activateAbility('samurai_technique');

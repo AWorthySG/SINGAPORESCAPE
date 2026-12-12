@@ -919,7 +919,7 @@ test('little chickens at the starting town cluck about but never attack', async 
   assert.notEqual(chicken.target, game.player, 'a town chicken never picks a fight');
 });
 
-test('MapleStory-style auto-loot: drops pop out, then fly into the pack; things you drop stay put', () => {
+test('combat and other ground rewards fly into the pack from anywhere', () => {
   globalThis.localStorage = fakeStorage();
   clearSave();
   const game = new Game();
@@ -931,19 +931,14 @@ test('MapleStory-style auto-loot: drops pop out, then fly into the pack; things 
   assert.ok(game.world.groundItems.some((g) => g.id === 'bones' && g.fromKill), 'the drop pops out onto the ground first');
   game.update(600); game.update(600);
   assert.equal(game.inventory.count('bones'), bones0 + 1, 'then flies into the pack from 6 tiles away');
-  assert.ok(game.effects.some((e) => e.type === 'lootfly') || true);
-  // Anything else lying within 2 tiles is swept up too...
-  game.world.addGroundItem('logs', 3, game.player.x + 1, game.player.y);
+  const logs0 = game.inventory.count('logs');
+  const reward = game.world.addGroundItem('logs', 3, game.player.x + 10, game.player.y);
   game.update(600);
-  assert.ok(game.inventory.count('logs') >= 3, 'nearby loot is collected');
-  // ...but not what you drop on purpose.
-  const idx = game.inventory.slots.findIndex((x) => x && x.id === 'logs');
-  game.dropItem(idx);
-  game.update(600); game.update(600);
-  assert.ok(game.world.groundItems.some((g) => g.id === 'logs' && g.playerDropped), 'a dropped item stays on the ground');
+  assert.equal(game.inventory.count('logs'), logs0 + 3, 'non-combat rewards are also collected at a distance');
+  assert.ok(!game.world.groundItems.includes(reward));
 });
 
-test('a stack of any size banks in one tap, and dropping a big stack asks first', () => {
+test('a stack of any size banks in one tap, and discards always require confirmation', () => {
   globalThis.localStorage = fakeStorage();
   clearSave();
   const game = new Game();
@@ -954,20 +949,24 @@ test('a stack of any size banks in one tap, and dropping a big stack asks first'
   game.deposit('coins', 200000000, null);
   assert.equal(game.inventory.count('coins'), 0);
   assert.equal(game.bank.count('coins'), 200000000);
-  // Dropping more than 999 asks; a no keeps the stack in the bag.
   game.inventory.add('iron_ore', 5000);
   const at = () => game.inventory.slots.findIndex((x) => x && x.id === 'iron_ore');
+  const piles = game.world.groundItems.length;
+  game.discardItem(at());
+  assert.equal(game.inventory.count('iron_ore'), 5000, 'without a confirmation the stack stays in the bag');
   let asked = 0;
-  game.dropItem(at(), (n) => { asked = n; return false; });
+  game.discardItem(at(), (n) => { asked = n; return false; });
   assert.equal(asked, 5000, 'asked with the size of the stack');
-  assert.equal(game.inventory.count('iron_ore'), 5000, 'a no drops nothing');
-  game.dropItem(at(), () => true);
+  assert.equal(game.inventory.count('iron_ore'), 5000, 'declining keeps the stack in the bag');
+  game.discardItem(at(), () => true);
   assert.equal(game.inventory.count('iron_ore'), 0);
-  assert.ok(game.world.groundItems.some((g) => g.id === 'iron_ore' && g.qty === 5000));
-  // A small stack drops without asking.
-  game.inventory.add('logs', 5);
-  game.dropItem(game.inventory.slots.findIndex((x) => x && x.id === 'logs'), () => { throw new Error('asked'); });
-  assert.equal(game.inventory.count('logs'), 0);
+  game.inventory.add('iron_ore', 1);
+  game.discardItem(at(), (n) => { asked = n; return false; });
+  assert.equal(asked, 1, 'a single item asks too');
+  assert.equal(game.inventory.count('iron_ore'), 1);
+  game.discardItem(at(), () => true);
+  assert.equal(game.inventory.count('iron_ore'), 0);
+  assert.equal(game.world.groundItems.length, piles, 'confirmed discards leave no ground items');
 });
 
 test('new sessions start on a bright morning, then follow the day/night cycle', () => {
@@ -1045,21 +1044,19 @@ test('Interact acts on the nearest thing: picks it, labels it, and does its main
   p.x = p.tx = 100; p.y = p.ty = 90;
   const objs = game.world.objects; game.world.objects = [];
   assert.equal(game._findInteract(), null);
-  // An item underfoot beats a monster two tiles away.
+  // Ground rewards do not compete with interactable targets.
+  game.world.addGroundItem('bones', 1, p.x, p.y);
+  assert.equal(game._findInteract(), null);
   const gob = new NPC('goblin', p.x + 2, p.y, 0, {}); gob.def = { ...gob.def, aggressive: false };
   gob.hp = gob.maxHp = 9999;   // in melee reach, Interact swings at once: make sure one hit can't end the fight
   game.npcs = [gob];
-  game.world.addGroundItem('bones', 1, p.x, p.y);
-  assert.equal(game._findInteract().kind, 'item');
-  game.interact();
-  game.update(600);
-  assert.ok(game.inventory.has('bones'), 'Interact picked the item up');
-  // Then the monster: labelled Attack, and Interact starts the fight.
   const t = game._findInteract();
   assert.equal(t.kind, 'npc');
   assert.equal(game._interactLabel(t)[0], 'Attack');
   game.interact();
   assert.equal(p.action?.type, 'attack', 'Interact attacks the nearest monster');
+  game.update(600);
+  assert.ok(game.inventory.has('bones'), 'the reward is collected during the normal tick');
   game.world.objects = objs;
 });
 
@@ -2406,12 +2403,6 @@ test('responsive controls: free joystick movement turns and stops at once, act o
   for (let i = 0; i < 10; i++) game.update(100);
   assert.ok(!p.moving && p.fx === rest, 'letting go stops on the spot');
   assert.ok(p.x === x0 && p.y === y0, 'still standing on the starting tile');
-  // Picking up something underfoot happens on the press, not the next tick.
-  const gi = game.world.addGroundItem('logs', 2, p.x, p.y);
-  gi.playerDropped = true;                     // so auto-loot doesn't take it first
-  const logs0 = game.inventory.count('logs');
-  game.pickup(gi);
-  assert.equal(game.inventory.count('logs'), logs0 + 2, 'instant pick-up');
   // Attacking a monster already in reach swings at once.
   const mob = game.spawnNpc(game.npcs.find((n) => n.def.attackable && !n.def.boss).npcId, p.x + 1, p.y, { wander: 0 });
   p.attackCooldown = 0;
@@ -4488,7 +4479,7 @@ test('every class has its own four abilities (basic Z, threshold X, utility C, u
     return { g, t };
   };
   const r = mk('rogue');
-  assert.deepEqual(r.g.currentAbilities().map((a) => a.id), ['backstab', 'shadow_step', 'vanish', 'second_wind', 'assassinate']);
+  assert.deepEqual(r.g.currentAbilities().map((a) => a.id), ['backstab', 'shadow_step', 'vanish', 'second_wind', 'assassinate', 'rogue_technique']);
   r.g.activateAbility('backstab');
   const healthy = r.g._offensiveMods(r.t, 'melee').dmgM;
   r.g.abilityCd = {}; r.t.hp = Math.floor(r.t.maxHp * 0.2);

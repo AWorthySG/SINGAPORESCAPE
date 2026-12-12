@@ -893,7 +893,7 @@ function combatStance(ability, clip) {
   const signature = SIGNATURE_STANCES[ability.id];
   if (signature) return COMBAT_STANCES[signature];
   if (ability.buff?.dodge >= .25) return COMBAT_STANCES.feint;
-  if (ability.kind === 'guard' || (ability.key === 'C' && ability.buff?.reduce)) return COMBAT_STANCES.brace;
+  if (ability.kind === 'guard' || ((ability.key === 'C' || ability.alternate) && ability.buff?.reduce)) return COMBAT_STANCES.brace;
   if (clip.shot) {
     if (clip.tracks.flash || (clip.tracks.draw && !clip.trail)) return COMBAT_STANCES.recoil;
     return clip.tracks.charge ? COMBAT_STANCES.cast : COMBAT_STANCES.toss;
@@ -916,7 +916,7 @@ function addCombatStance(ch, clip, u, id) {
   // both hands' markers, leaving the pose at either release untouched.
   const first = Math.min(...clip.hits), last = Math.max(...clip.hits);
   const strong = ability.tier === 'ultimate';
-  const scale = strong ? 1.45 : ability.tier === 'threshold' ? 1.1 : ability.key === 'C' ? .75 : .6;
+  const scale = strong ? 1.45 : ability.tier === 'threshold' ? 1.1 : (ability.key === 'C' || ability.alternate) ? .75 : .6;
   const winding = u <= first;
   const pose = winding ? ready : finish;
   const phase = winding ? u / first : (u - last) / (1 - last);

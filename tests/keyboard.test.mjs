@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleGameShortcut, openKeyboardControls } from '../src/ui/keyboard.js';
-import { PANEL_SHORTCUTS } from '../src/data/keyboard.js';
+import { CLASS_TECHNIQUE_SHORTCUT, PANEL_SHORTCUTS } from '../src/data/keyboard.js';
 import { UI } from '../src/ui/ui.js';
 import { Game } from '../src/game/game.js';
 
@@ -56,12 +56,15 @@ test('quick actions, combat and Shift slots route to the same actions as the HUD
   press('Q');
   press('l');
   press('Tab');
-  press(' ');
+  press('E');
   press('Z');
+  press('C');
+  press('Z', { shiftKey: true });
   press('^', { code: 'Digit6', shiftKey: true });
   assert.deepEqual(calls, [
     ['go', ['bank_booth']], ['quest', 'rq_kampong_glam'],
-    ['go', ['bank_booth']], ['quest', 'rq_kampong_glam'], ['life'], ['special'], ['burst'], ['target'], ['interact'], ['ability', 'z'], ['slot', 5],
+    ['go', ['bank_booth']], ['quest', 'rq_kampong_glam'], ['life'], ['special'], ['burst'], ['target'], ['interact'],
+    ['ability', 'z'], ['ability', 'c'], ['ability', CLASS_TECHNIQUE_SHORTCUT], ['slot', 5],
   ]);
   assert.equal(game.play.handsOnTick, 10);
 });
@@ -232,6 +235,7 @@ test('browser modifiers, held keys, text fields and native focus keep their own 
   assert.equal(press('n', { target: { tagName: 'INPUT' } }), false);
   assert.equal(press('Tab', { shiftKey: true }), false);
   assert.equal(press('Tab', { target: control }), false);
+  assert.equal(press(' '), false);
   assert.equal(press(' ', { target: control }), false);
   assert.deepEqual(calls, []);
 });

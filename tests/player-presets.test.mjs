@@ -5,7 +5,7 @@ import { Game } from '../src/game/game.js';
 import { readDestination, readDestinations, rememberDestination, routeLeg, setFavourite, FAVOURITE_LIMIT, RECENT_LIMIT } from '../src/game/destinations.js';
 import { readBankKit, restockKit } from '../src/game/bankkits.js';
 import { applyLoadout, captureLoadout, inspectLoadout } from '../src/game/loadouts.js';
-import { keyOwner, readShortcutBindings, setShortcutBinding, resetShortcutBindings } from '../src/data/keyboard.js';
+import { CLASS_TECHNIQUE_SHORTCUT, keyOwner, readShortcutBindings, setShortcutBinding, resetShortcutBindings, shortcutLabel } from '../src/data/keyboard.js';
 import { loadGame, saveGame, suppressSaves } from '../src/game/save.js';
 
 test('favourites and recents keep valid distinct points in their respective limits', () => {
@@ -87,12 +87,16 @@ test('shortcut bindings report conflicts, support freed keys, and restore defaul
   assert.match(setShortcutBinding(game, 'Shift+M', 'F'), /already assigned/);
   assert.match(setShortcutBinding(game, 'Shift+M', 'W'), /reserved/);
   assert.match(setShortcutBinding(game, 'Shift+L', 'A'), /reserved|quantity/);
-  assert.equal(setShortcutBinding(game, 'Shift+M', 'Shift+Z'), '');
+  assert.equal(setShortcutBinding(game, 'Shift+M', 'Shift+J'), '');
   assert.equal(setShortcutBinding(game, 'Shift+I', 'Shift+M'), '');
   assert.equal(keyOwner(game.shortcutBindings, 'Shift+M'), 'Shift+I');
-  assert.equal(keyOwner(game.shortcutBindings, 'Shift+Z'), 'Shift+M');
+  assert.equal(keyOwner(game.shortcutBindings, 'Shift+J'), 'Shift+M');
   assert.deepEqual(readShortcutBindings(game.shortcutBindings), game.shortcutBindings);
   assert.deepEqual(readShortcutBindings({ 'Shift+I': 'F', 'Shift+M': 'F' }), {});
+  const legacy = readShortcutBindings({ 'Shift+M': CLASS_TECHNIQUE_SHORTCUT });
+  assert.deepEqual(legacy, { 'Shift+M': CLASS_TECHNIQUE_SHORTCUT });
+  assert.equal(keyOwner(legacy, CLASS_TECHNIQUE_SHORTCUT), 'Shift+M');
+  assert.equal(shortcutLabel(legacy, CLASS_TECHNIQUE_SHORTCUT), '');
   resetShortcutBindings(game);
   assert.equal(keyOwner(game.shortcutBindings, 'Shift+M'), 'Shift+M');
 });
@@ -105,7 +109,7 @@ test('optional preferences round-trip with player saves', () => {
   setFavourite(game, { ...game.playerTile(), label: 'Home' });
   game.loadouts = [captureLoadout(game, 'Start')];
   game.bankKits = [readBankKit({ name: 'Food', items: [{ id: 'cooked_chicken', qty: 20 }] })];
-  setShortcutBinding(game, 'Shift+M', 'Shift+Z');
+  setShortcutBinding(game, 'Shift+M', 'Shift+J');
   assert.ok(saveGame(game));
   const restored = new Game();
   assert.ok(loadGame(restored));

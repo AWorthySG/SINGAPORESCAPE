@@ -237,7 +237,7 @@ test('a loot sweep tells the bag once, and the drops all arrive', () => {
   const before = ids.map((id) => g.inventory.count(id));
   let told = 0;
   g.bus.on('inventory', () => told++);
-  g._autoPickup();
+  g.collectLoot();
   assert.equal(told, 1, 'one bag event for the whole sweep');
   ids.forEach((id, i) => assert.equal(g.inventory.count(id), before[i] + 3, id));
 });
