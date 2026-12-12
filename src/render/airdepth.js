@@ -150,7 +150,7 @@ export class AirDepth {
    * stays free of the spell art). The adaptive trim and Low graphics skip the
    * shadows but keep drawing the projectiles themselves.
    */
-  drawShotShadows(ctx, game, ox, oy, now, sun, spellPose) {
+  drawShotShadows(ctx, game, ox, oy, now, sun, spellPose, vw = 0, vh = 0) {
     this.drawn = 0;
     if (game.lowFx || game.fxTrim) return;
     const a0 = ctx.globalAlpha;
@@ -171,6 +171,9 @@ export class AirDepth {
       const s = airShadow(SHOT_BASE + lift, sun, this._sh);
       // Fade in off the bow and out into the target, so the shadow never pops.
       const x = gx - ox + s.dx, y = gy + SHOT_BASE - oy + s.dy, fade = smooth(t / 0.12) * smooth((1 - t) / 0.08);
+      // Leave room for the soft halo. Ground shadows are drawn into the flat view.
+      const rx = s.rx * 3, ry = s.ry * 3;
+      if (vw > 0 && vh > 0 && (x + rx < 0 || x - rx > vw || y + ry < 0 || y - ry > vh)) continue;
       // A soft halo, then the small dark core (the blob alone is too pale at this size).
       ctx.globalAlpha = a0 * fade;
       drawShadow(ctx, x, y, s.rx * 1.5, s.ry * 1.5);

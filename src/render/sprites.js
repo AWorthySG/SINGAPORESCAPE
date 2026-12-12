@@ -2767,9 +2767,9 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
   const fancy = !opts.low && !anim?.low && !calm;
   const profession = PROFESSION_RIG_CLASSES.includes(opts.jobClass);
   const hasMascot = !!mascotBodySrc(opts.jobClass);
-  const mascot = hasMascot ? opts.mascotView ?? heroMascotView(opts) : null;
+  const mascotView = hasMascot ? opts.mascotView ?? heroMascotView(opts) : null;
   const himg = hasMascot || (exact && !profession) ? null : heroBodyImage(opts.jobClass, style);
-  const canPaint = hasMascot ? !!mascot : exact ? CLASS_HERO_ART.has(opts.jobClass) && typeof Image !== 'undefined'
+  const canPaint = hasMascot ? !!mascotView : exact ? CLASS_HERO_ART.has(opts.jobClass) && typeof Image !== 'undefined'
     : himg?.complete && himg.naturalWidth;
   staged(ctx, cx, cy, opts, (c, face) => {
     // A soft golden halo while any prayer is active — the only in-world sign
@@ -2824,7 +2824,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       const work = puppet && (exact || opts.entity || working) ? heroImage(`puppet/${opts.jobClass}-work`) : null;
       const backReady = back?.complete && back.naturalWidth > 0;
       const workReady = work?.complete && work.naturalWidth > 0;
-      const view = mascot || heroTurn(opts, north && (puppet ? backReady : heroBackReady(opts.jobClass, opts)), workMix, working);
+      const view = mascotView || heroTurn(opts, north && (puppet ? backReady : heroBackReady(opts.jobClass, opts)), workMix, working);
       const rear = view.rear;
       if (view.width < 1) {
         const turn = g?.turn ?? opts.turn;
@@ -2833,11 +2833,11 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       }
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
       const pic = puppetPlate || (himg?.complete && himg.naturalWidth ? himg : null);
-      const mascotRear = mascot?.rear;
+      const mascotRear = mascotView?.rear;
       const layered = hasMascot || (!puppetPlate && ((rear && !puppet && drawHeroBack(c, { ...opts, backView: true }))
         || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts) || drawProfessionRig(c, opts, HERO_ART_FEET, face))));
       if (hasMascot) {
-        drawMascotHero(c, mascot.body, opts, HERO_ART_FEET, face, mascotRear);
+        drawMascotHero(c, mascotView.body, opts, HERO_ART_FEET, face, mascotRear);
       } else if (!layered && pic) {
         const s = heroArtScale(pic);
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;
