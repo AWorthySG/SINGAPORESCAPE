@@ -1,18 +1,19 @@
-// Real ground height (game/relief.js): Bukit Timah Hill's terraces, cliffs
-// and stairs. The height map must be the same every run, change no tile's
+// Real ground height (game/relief.js): fixture terraces, cliffs and stairs.
+// The height map must be the same every run, change no tile's
 // walls, keep everything you could reach before reachable, and only let you
 // climb by the stairs; bodies on it are drawn lifted, and a tap on a raised
 // tile picks that tile.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { TERRACED_HILL } from './fixtures/terraced-hill.mjs';
 
 import { Game } from '../src/game/game.js';
 import { TILE } from '../src/config.js';
 import { findPath, findTravelRoute, edgeOpen } from '../src/engine/pathfinding.js';
 import {
   buildRelief, canStep, setActiveRelief, surfaceAt, liftPx, tileLift, edgeLift, levelAt, rampAt, refreshEdges,
-  RAMP, EDGE, RELIEF_STEP, MAX_LEVEL, RELIEF_REGIONS,
+  RAMP, EDGE, RELIEF_STEP, MAX_LEVEL,
 } from '../src/game/relief.js';
 import { liftedTile } from '../src/render/projection.js';
 import { reliefTouches, RELIEF_SPILL } from '../src/render/relief.js';
@@ -21,7 +22,13 @@ import { Camera } from '../src/engine/camera.js';
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 
 let shared = null;
-const boot = () => shared || (shared = new Game({ layout: 'singapore' }));
+function boot() {
+  if (!shared) {
+    shared = new Game({ layout: 'singapore', wildTrees: false });
+    shared.world.setRelief(buildRelief(shared.world, TERRACED_HILL));
+  }
+  return shared;
+}
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /** Every tile reachable from `from` by side steps: walkable, and (with `cliffs`) allowed by the relief. */
@@ -44,9 +51,26 @@ function flood(world, from, cliffs) {
   return seen;
 }
 
-test('the Singapore map raises Bukit Timah Hill; the older layout stays flat', () => {
+test('Bukit Timah uses flat ground and open elevation edges in both layouts', () => {
+  for (const layout of ['singapore', 'legacy']) {
+    const { world } = new Game({ layout });
+    const zone = world.zones.find((z) => z.name === 'Bukit Timah');
+    assert.ok(zone);
+    for (let y = zone.y0; y <= zone.y1; y++) for (let x = zone.x0; x <= zone.x1; x++) {
+      assert.equal(world.heightAt(x, y), 0);
+      assert.equal(world.rampAt(x, y), 0);
+      assert.equal(world.cliffEdges?.[world.idx(x, y)] ?? 0, 0);
+    }
+    if (layout === 'singapore') {
+      const { x, y } = world.boardwalk.deck[0];
+      assert.equal(world.heightAt(x, y), 1, 'the Buloh boardwalk still stands above water');
+    }
+  }
+});
+
+test('a configured hill fits three terraces inside its region', () => {
   const game = boot(), rel = game.world.relief;
-  assert.ok(rel, 'the live map has relief');
+  assert.ok(rel, 'the fixture builds relief');
   assert.deepEqual(rel.regions.map((r) => r.zone), ['Bukit Timah']);
   const zone = game.world.zones.find((z) => z.name === 'Bukit Timah');
   assert.ok(rel.x0 >= zone.x0 && rel.x1 <= zone.x1 && rel.y0 >= zone.y0 && rel.y1 <= zone.y1, 'the hill stays inside its region');
@@ -55,14 +79,11 @@ test('the Singapore map raises Bukit Timah Hill; the older layout stays flat', (
   for (let L = 1; L <= MAX_LEVEL; L++) assert.ok(counts[L] > 20, `terrace ${L} has room (${counts[L]} tiles)`);
   // A region's edges stay level ground (every way in and out untouched).
   for (let x = zone.x0; x <= zone.x1; x++) for (const y of [zone.y0, zone.y1]) assert.equal(levelAt(rel, x, y), 0);
-  const legacy = new Game();
-  assert.equal(legacy.world.relief, null, 'the older layout has no hills');
-  assert.equal(legacy.world.cliffEdges, null);
 });
 
 test('the height map is the same every time it is made', () => {
   const { world } = boot();
-  const again = buildRelief(world);
+  const again = buildRelief(world, TERRACED_HILL);
   assert.deepEqual([again.x0, again.y0, again.x1, again.y1], [world.relief.x0, world.relief.y0, world.relief.x1, world.relief.y1]);
   assert.ok(Buffer.from(again.level).equals(Buffer.from(world.relief.level)), 'same levels');
   assert.ok(Buffer.from(again.ramp).equals(Buffer.from(world.relief.ramp)), 'same stairs');
@@ -100,7 +121,7 @@ test('cliffs are one level high and every stair joins its foot to the level abov
 test('everything reachable before the hills is reachable after (and nothing changes its walls)', () => {
   const { world } = boot(), rel = world.relief;
   // The walls are untouched: a relief only blocks steps, never tiles.
-  const flatWalls = new Game({ layout: 'singapore' }).world;
+  const flatWalls = new Game({ layout: 'singapore', wildTrees: false }).world;
   flatWalls.setRelief(null);
   assert.ok(Buffer.from(world.baseBlocked).equals(Buffer.from(flatWalls.baseBlocked)), 'the same tiles are walls');
   // From the region's station across the whole map: the same tiles either way.
@@ -288,7 +309,7 @@ test('saved places stay put: spawn, respawn, stations and farm patches are level
   const rel = world.relief;
   world.setRelief(null);
   const snapshot = world.objects.map((o) => `${o.objId}@${o.x},${o.y}`).join('|');
-  world.setRelief(buildRelief(world));
+  world.setRelief(buildRelief(world, TERRACED_HILL));
   assert.equal(world.objects.map((o) => `${o.objId}@${o.x},${o.y}`).join('|'), snapshot);
   world.setRelief(rel);
 });
@@ -300,5 +321,4 @@ test('render: the chunks that bake raised ground (relief.js) are found by their 
   assert.equal(reliefTouches(null, 0, 0, 1000, 1000), false);
   assert.ok(RELIEF_SPILL * TILE > MAX_LEVEL * RELIEF_STEP, 'the spill rows cover the highest lift');
   assert.ok(RELIEF_STEP * 1 < TILE / 2, 'a cliff never hides a body standing behind it');
-  assert.ok(RELIEF_REGIONS.length >= 1);
 });

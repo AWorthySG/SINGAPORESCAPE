@@ -299,7 +299,7 @@ test('the Goblin Warchief route reaches its lair and the game tick records arriv
   const changes = [];
   t.after(game.bus.on('bosstrack', (change) => changes.push(change)));
   assert.equal(goToBoss(game, id), true);
-  // The route from the nearest MRT stop must follow the stairs in Bukit Timah.
+  // Finish the walk from the nearest MRT stop to the boss's actual tile.
   for (let frame = 0; frame < 1200 && p.isMoving; frame++) p.update(16);
   assert.deepEqual(game.playerTile(), bossTarget(game, id));
   game.doTick();

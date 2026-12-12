@@ -33,11 +33,7 @@ export const EDGE = { E: 1, W: 2, S: 4, N: 8 };
  * stands in both world layouts), stepping up to `top`. More regions follow
  * by adding an entry here: the generator, the checks and the art are shared.
  */
-export const RELIEF_REGIONS = [
-  // Bukit Timah Hill: the island's highest natural point, a broad hill of
-  // three terraces in the open woods between the old fence and the road.
-  { zone: 'Bukit Timah', seed: 4719, hills: [{ x: 0.4, y: 0.34, rx: 0.2, ry: 0.27, top: 3 }] },
-];
+export const RELIEF_REGIONS = [];
 
 // Value noise in 0..1 for the hills' wobbly outlines (seeded; no randomness used).
 function hash2(ix, iy, s) {

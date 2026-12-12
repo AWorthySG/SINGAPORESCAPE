@@ -99,6 +99,7 @@ import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker, paintDiveShoreTiles } from
 import { DIG_SITE_BOX, drawDigGround } from './digart.js';
 import { drawSkyKite } from './wauart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
+import { drawClassField } from './classFieldFx.js';
 import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a ball
 import { drawProfessionShot } from './professionShots.js';
 import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, spellPose } from './fxdepth.js';
@@ -515,6 +516,7 @@ export class Renderer {
     }
     this.amb.drawDistrictGround(ctx, visObjs, ox, oy);
     this.fest.drawGround(ctx, game, x0, y0, x1, y1, ox, oy, timeMs, trim || calm);   // kolam and oil lamps (festivalfx.js)
+    drawClassField(ctx, game.classField, game.tickCount, W.relief, ox, oy, vw, vh);
     this._drawGroundDecals(ox, oy, timeMs);
     this._drawHazards(ox, oy, timeMs, vw, vh, !trim, calm);
     // Tilted, trees and landmarks stand a touch taller than flat (see the drawables loop).

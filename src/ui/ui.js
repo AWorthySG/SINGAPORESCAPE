@@ -624,6 +624,7 @@ export class UI {
       const btn = document.createElement('button');
       btn.className = 'ability-btn';
       btn.dataset.ability = ab.id;
+      btn.dataset.abilityKey = ab.key;
       btn.setAttribute('aria-label', ab.name);
       // Our own hover card (the browser's title tip didn't show: the button redraws
       // every tick as its cooldown counts down). Mouse only: a touch uses the skill.
@@ -822,7 +823,7 @@ export class UI {
       row('Targets', tHelp, [[true, 'Champs & bosses first'], ['only', 'Champs & bosses only'], ['normal', 'Normal monsters first'], [false, 'Nearest']],
         normalFirst || cfg.priority === 'only' ? cfg.priority : cfg.priority !== false, (v) => { cfg.priority = v; g.autoNextFoe = null; });
       row('Boss attacks', cfg.dodge !== false ? 'step out of the red ground markers for you' : 'stand your ground: dodging is left to you', [[true, 'Auto dodge'], [false, 'Off']], cfg.dodge !== false, (v) => { cfg.dodge = v; });
-      row('Skills', 'use every skill when it is ready, and put each buff back up when it runs out', [[true, 'Use them'], [false, 'Leave them to me']], cfg.abilities, (v) => { cfg.abilities = v; });
+      row('Skills', 'use skills, set up class combos and renew buffs', [[true, 'Use them'], [false, 'Leave them to me']], cfg.abilities, (v) => { cfg.abilities = v; });
       body.appendChild(list);
       // Auto gather: the kinds ticked in the skill guides, and a way to untick them all.
       if (g.gatherPicks.size) {
@@ -878,6 +879,26 @@ export class UI {
         else { setStyle(cdEl, 'height', cd > 0 ? `${Math.min(100, cd * 25)}%` : '0%'); setText(cdEl, cd > 0 ? String(cd) : ''); }
       }
     }
+    this._renderClassPlaystyleCue();
+  }
+
+  _renderClassPlaystyleCue() {
+    const bar = this.el.bossBar;
+    const cue = this._classCue ||= bar?.querySelector?.('#class-playstyle-cue');
+    if (!cue) return;
+    const status = this._battleCardFoe && this.game.classPlaystyleStatus?.(this._battleCardFoe);
+    const text = status?.text || '';
+    setText(cue, text);
+    setHidden(cue, !text);
+    const key = String(status?.readyKey ?? '').toUpperCase();
+    const ready = text && /^[ZXCVB]$/.test(key)
+      ? this.el.abilityBar?.querySelector?.(`.ability-btn[data-ability-key="${key}"].ready`) : null;
+    if (this._classReadyButton === ready) return;
+    this._classReadyButton?.classList.remove('playstyle-ready');
+    this._classReadyButton?.removeAttribute('aria-describedby');
+    this._classReadyButton = ready;
+    ready?.classList.add('playstyle-ready');
+    ready?.setAttribute('aria-describedby', cue.id);
   }
 
   // ---------------- Objective tracker ----------------
@@ -4804,6 +4825,7 @@ export class UI {
     if (!this.el.bossBar) return;
     const boss = battleBarFoe(this.game);
     this._battleCardFoe = boss;
+    this._renderClassPlaystyleCue();
     const on = !!boss;
     document.body.classList.toggle('boss-on', on);   // lets the tracker/tips move out of its way
     if (!on) { this.el.bossBar.classList.add('hidden'); this.lane?.setWarning?.(false); return; }

@@ -215,7 +215,7 @@ const CLASS_ABILITIES = [
   { ...C, id: 'feral_instinct', cls: 'brawler', mode: 'melee', name: 'Feral Instinct', icon: '🐈', kind: 'buff', ticks: 8, buff: { dodge: 0.3, lifesteal: 0.1 }, strike: { dmgMul: 1.25, crit: true }, desc: 'Cat-quick: +30% dodge and heal 10% of the damage you deal for 5s, and your next swipe is a critical (~1.25x).' },
   { ...B, id: 'feral_frenzy', cls: 'brawler', mode: 'melee', name: 'Feral Frenzy', icon: '😼', hits: 8, dmgMul: 0.56, guaranteed: true, desc: 'Ultimate: eight heavy claw strikes (~0.56x each) in a blur.' },
   // Samurai: katanas. Precision: crits build, the draw-cut finishes.
-  { ...Z, id: 'iaijutsu', cls: 'samurai', mode: 'melee', name: 'Iaijutsu', icon: '🎌', dmgMul: 1.45, crit: true, desc: 'Draw and cut in one motion: a critical (~1.45x, then x2 or x4).' },
+  { ...Z, id: 'iaijutsu', cls: 'samurai', mode: 'melee', name: 'Iaijutsu', icon: '🎌', dmgMul: 1.45, crit: true, desc: 'Draw and cut in one motion for a critical hit (~1.45x, then x2 or x4). After a Scabbard Check block, the cut gains 20% damage and 12 armour pierce against that attacker for 6 ticks.' },
   { ...BF, id: 'bushido', cls: 'samurai', mode: 'melee', name: 'Bushido', icon: '🎌', buff: { crit: 0.3, dmg: 0.23 }, strike: { dmgMul: 1.5, crit: true }, desc: 'The warrior\'s way: a critical drawing cut (~1.5x) at once, then +30% crit chance and +23% damage for 9s.' },
   { ...C, id: 'meditate', cls: 'samurai', mode: 'melee', name: 'Meditate', icon: '🧘', cd: 22, kind: 'heal', healFrac: 0.2, build: 15, strike: { dmgMul: 1.25, crit: true }, desc: 'A breath of stillness: restore 20% of your life and make your next cut a critical (~1.25x).' },
   { ...B, id: 'thousand_cuts', cls: 'samurai', mode: 'melee', name: 'Thousand Cuts', icon: '🌸', hits: 6, dmgMul: 0.78, guaranteed: true, execute: 0.5, bleed: 0.06, desc: 'Ultimate: six heavy katana cuts (~0.78x each), +50% on a foe under 35% life, that leave it bleeding.' },
@@ -266,16 +266,16 @@ const CLASS_ABILITIES = [
   { ...BF, id: 'shadow_clone', cls: 'ninja', mode: 'ranged', name: 'Shadow Clone', icon: '💨', buff: { dodge: 0.3, haste: 40 }, strike: { hits: 3, dmgMul: 0.69 }, desc: 'Shadow clones: they fling three shurikens (~0.69x each) at once, then +30% dodge and +40% attack speed for 9s.' },
   { ...C, id: 'smoke_bomb', cls: 'ninja', mode: 'ranged', name: 'Smoke Bomb', icon: '💣', kind: 'buff', ticks: 5, buff: { dodge: 0.6 }, strike: { dmgMul: 1.25, crit: true }, desc: 'A cloud of smoke: dodge 60% of attacks for 3s, and your next star from the smoke is a critical (~1.25x).' },
   { ...B, id: 'thousand_blades', cls: 'ninja', mode: 'ranged', name: 'Thousand Blades', icon: '🌀', hits: 7, dmgMul: 0.73, guaranteed: true, instant: true, desc: 'Ultimate: seven heavy shurikens (~0.73x each) in a storm of steel.' },
-  // Wizard: staves. Every spell builds a little more.
+  // Wizard: staves and delayed rune bursts.
   { ...Z, id: 'elemental_bolt', cls: 'wizard', mode: 'magic', name: 'Elemental Bolt', icon: '✨', dmgMul: 1.8, guaranteed: true, desc: 'Your next spell surges: heavy, ~1.8x damage.' },
-  { ...BF, id: 'arcane_power', cls: 'wizard', mode: 'magic', name: 'Arcane Power', icon: '🔮', buff: { dmg: 0.46 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Arcane power floods in and out as a heavy missile (~1.84x) at once: +46% spell damage for 9s.' },
+  { ...BF, id: 'arcane_power', cls: 'wizard', mode: 'magic', name: 'Arcane Power', icon: '🔮', buff: { dmg: 0.46 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'A heavy bolt (~1.84x) plants a rune under the foe. After 1.8s it bursts when foes are within 2 tiles, dealing 60% of the bolt’s damage to up to four. Gain +46% spell damage for 9s.' },
   { ...C, id: 'mana_shield', cls: 'wizard', mode: 'magic', name: 'Mana Shield', icon: '🔵', kind: 'buff', ticks: 10, buff: { reduce: 0.4, thorns: 0.52 }, desc: 'A crackling shield: take 40% less damage and shock back 52% of every blow for 6s.' },
-  { ...B, id: 'wizard_meteor', cls: 'wizard', mode: 'magic', name: 'Meteor', icon: '☄️', dmgMul: 4.25, guaranteed: true, instant: true, stun: 2, desc: 'Ultimate: call down a heavy meteor (~4.25x damage) that leaves the foe reeling.' },
+  { ...B, id: 'wizard_meteor', cls: 'wizard', mode: 'magic', name: 'Meteor', icon: '☄️', dmgMul: 4.25, guaranteed: true, instant: true, stun: 2, desc: 'Call down a heavy meteor (~4.25x) and stun the foe. If it hits inside your rune, the rune bursts immediately. An early burst deals 30% of Arcane Power’s bolt damage.' },
   // Sorcerer: wands. Curses and life-drain; kills feed the dark.
-  { ...Z, id: 'hex', cls: 'sorcerer', mode: 'magic', name: 'Hex', icon: '🧿', cd: 3, dmgMul: 1.5, stun: 1, desc: 'A curse (~1.5x) that leaves the foe reeling.' },
+  { ...Z, id: 'hex', cls: 'sorcerer', mode: 'magic', name: 'Hex', icon: '🧿', cd: 3, dmgMul: 1.5, stun: 1, desc: 'Strike (~1.5x), stun and curse a foe for 6s. Chaos Storm or a kill spreads the remaining curse once to up to three nearby foes.' },
   { ...BF, id: 'dark_pact', cls: 'sorcerer', mode: 'magic', name: 'Dark Pact', icon: '👻', buff: { haste: 60, lifesteal: 0.1 }, strike: { dmgMul: 1.73, guaranteed: true, lifesteal: 0.3 }, desc: 'A dark pact sealed with a soul bolt (~1.73x, heals 30% of it) at once: +60% cast speed and heal 10% of the damage you deal for 9s.' },
-  { ...C, id: 'soul_siphon', cls: 'sorcerer', mode: 'magic', name: 'Soul Siphon', icon: '🌀', cd: 11, kind: 'attack', instant: true, dmgMul: 1.26, lifesteal: 0.5, build: 8, desc: 'Drain the foe\'s soul (~1.26x), healing half of the damage.' },
-  { ...B, id: 'chaos_storm', cls: 'sorcerer', mode: 'magic', name: 'Chaos Storm', icon: '🌩️', dmgMul: 3.88, guaranteed: true, instant: true, crit: true, desc: 'Ultimate: an instant critical storm (~3.88x, then x2 or x4).' },
+  { ...C, id: 'soul_siphon', cls: 'sorcerer', mode: 'magic', name: 'Soul Siphon', icon: '🌀', cd: 11, kind: 'attack', instant: true, dmgMul: 1.26, lifesteal: 0.5, build: 8, desc: 'Drain a foe (~1.26x) and heal for half of the hit. Against a cursed foe you deal 25% extra damage and heal for 75% of the hit.' },
+  { ...B, id: 'chaos_storm', cls: 'sorcerer', mode: 'magic', name: 'Chaos Storm', icon: '🌩️', dmgMul: 3.88, guaranteed: true, instant: true, crit: true, desc: 'Strike with an instant critical storm (~3.88x, then x2 or x4). A hit on a foe you Hexed spreads its remaining curse to up to three foes within 3 tiles.' },
   // Priest: holy orbs. Every spell heals a little (priest.js); these heal more, shield and lift its blessings.
   { ...Z, id: 'holy_light', cls: 'priest', mode: 'magic', name: 'Holy Light', icon: '🌟', dmgMul: 1.68, guaranteed: true, lifesteal: 0.25, desc: 'A bolt of holy light (~1.68x) that heals you a quarter of its damage.' },
   { ...BF, id: 'uplift', cls: 'priest', mode: 'magic', name: 'Uplift', icon: '✨', faith: 0.25, buff: { bless: 0.5, dmg: 0.35 }, strike: { dmgMul: 1.73, guaranteed: true, lifesteal: 0.3 }, desc: 'A radiant blast (~1.73x, heals 30% of it) and a quarter of your Faith at once, then every blessing counts 50% more and spells deal +35% damage for 9s.' },
@@ -298,9 +298,9 @@ const professionSkills = [
   { ...C, cls: 'hawker', mode: 'melee', id: 'wok_lid', name: 'Wok Lid', icon: '🛡️', kind: 'guard', cd: 9, guardTicks: 4, counter: 0.22, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming blows for four ticks and strike back 22% of each blow. Your next tap builds an extra Heat. Base damage is ~1.26x.' },
   { ...B, cls: 'hawker', mode: 'melee', id: 'dinner_rush', name: 'Dinner Rush', icon: '🔥', instant: true, hits: 3, dmgMul: 1.06, guaranteed: true, professionSpend: 0.08, desc: 'Three fast swings gain 8% more damage per Heat spent. Base damage is ~1.06x per hit.' },
   { ...Z, cls: 'fisher', mode: 'ranged', id: 'flick_cast', name: 'Flick Cast', icon: '🎣', dmgMul: 1.45, professionGain: 1, desc: 'Cast at the target to build an extra Tension. Switching targets releases the line. Base damage is ~1.45x.' },
-  { ...FINISH, cls: 'fisher', mode: 'ranged', id: 'reel_in', name: 'Reel In', icon: '🎣', dmgMul: 1.67, professionSpend: 0.12, professionPull: true, desc: 'Spend Tension for 12% more damage per point. At two points you can pull a regular foe one step closer along open ground. Base damage is ~1.67x.' },
+  { ...FINISH, cls: 'fisher', mode: 'ranged', id: 'reel_in', name: 'Reel In', icon: '🎣', dmgMul: 1.67, professionSpend: 0.12, professionPull: true, desc: 'Spend Tension for 12% more damage per point. At two points you can pull a regular foe one step closer. With at least 2 Tension, step back 1–2 tiles from the same foe to tighten the line. A taut line adds 12% damage and a wound that deals 3% of this hit on later hits. Base damage is ~1.67x.' },
   { ...C, cls: 'fisher', mode: 'ranged', id: 'steady_footing', name: 'Steady Footing', icon: '🌊', kind: 'guard', cd: 11, guardTicks: 4, counter: 0.17, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming blows for four ticks and strike back 17% of each blow. Your next hit tightens the line. Base damage is ~1.26x.' },
-  { ...B, cls: 'fisher', mode: 'ranged', id: 'prize_catch', name: 'Prize Catch', icon: '🐟', instant: true, dmgMul: 3.25, guaranteed: true, professionSpend: 0.08, professionPull: true, desc: 'A heavy cast, gaining 8% more damage per Tension spent. At two points you can reel a regular foe closer. Base damage is ~3.25x.' },
+  { ...B, cls: 'fisher', mode: 'ranged', id: 'prize_catch', name: 'Prize Catch', icon: '🐟', instant: true, dmgMul: 3.25, guaranteed: true, professionSpend: 0.08, professionPull: true, desc: 'A heavy cast, gaining 8% more damage per Tension spent. At two points you can reel a regular foe closer. A taut line from stepping back adds 12% damage and a wound that deals 3% of this hit on later hits. Base damage is ~3.25x.' },
   { ...Z, cls: 'tailor', mode: 'magic', id: 'running_stitch', name: 'Running Stitch', icon: '🧵', dmgMul: 1.45, professionGain: 1, desc: 'Sew an extra Stitch into the target. Stitches stay with that foe. Base damage is ~1.45x.' },
   { ...FINISH, cls: 'tailor', mode: 'magic', id: 'unpick_seam', name: 'Unpick Seam', icon: '🧵', dmgMul: 1.61, sunder: 0.04, professionSpend: 0.06, professionSunder: 0.024, desc: 'Break the target’s armour for six seconds. Spend Stitches for 6% more strike damage and 2.4 percentage points of armour break per point. Base damage is ~1.61x.' },
   { ...C, cls: 'tailor', mode: 'magic', id: 'double_lining', name: 'Double Lining', icon: '🪡', cd: 11, kind: 'buff', ticks: 7, buff: { reduce: 0.3 }, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Take 30% less damage for four seconds. Your next cast adds an extra Stitch. Base damage is ~1.26x.' },
@@ -405,12 +405,12 @@ const neighbourhoodFinishers = [
 const finisherEffects = [
   'Recover 15% of damage dealt and splash nearby foes.',
   'Briefly stun the target and splash nearby foes.',
-  'Briefly stun the target and expose its armour with each point.',
+  'Briefly stun the target and expose its armour with each point. Deal 15% more damage within two tiles of your stanchion line.',
   'Make the target bleed and expose its armour with each point.',
   'Recover 9% of damage dealt and splash nearby foes.',
   'Pierce 12 armour and expose the target’s armour with each point.',
   'Recover 24% of damage dealt and expose the target’s armour with each point.',
-  'Land a critical flash that splashes nearby foes.',
+  'Land a critical flash that splashes nearby foes. After Test Flash, move sideways to spend the frame for 10% more damage, or 20% more from within four tiles.',
   'Slow the target and splash nearby foes.',
   'Briefly stun the target and splash up to three tiles at three points.',
 ];
@@ -418,15 +418,19 @@ const finisherEffects = [
 ABILITIES.push(...professionSkills, ...NEIGHBOURHOOD_PROFESSIONS.flatMap(({ id, style, techniques, resource }, index) => {
   const [basic, finish, utility, ultimate] = techniques;
   const data = (key, name) => ({ id: neighbourhoodTechniqueId(id, key), cls: id, mode: style, name });
+  const marshal = id === 'queue_marshal';
+  const frameNote = id === 'event_photographer' ? ' Frame the foe for twelve ticks. Moving sideways while keeping it in reach sets up your next shot.' : '';
+  const orderNote = marshal ? ' Build one more Order within two tiles of your stanchion line.' : '';
   const guard = style === 'melee'
-    ? { kind: 'guard', guardTicks: 5, counter: 0.25, desc: 'Halve damage for five ticks and return 25% of each blow.' }
+    ? { kind: 'guard', guardTicks: 5, counter: 0.25, desc: 'Halve damage for five ticks and return 25% of each blow.'
+      + (marshal ? ' Set a stanchion line for eight ticks that slows ordinary foes crossing it.' : '') }
     : style === 'ranged'
       ? { kind: 'buff', ticks: 9, buff: { haste: 35 }, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Gain 35% attack speed for nine ticks. The next hit deals 1.25x damage and builds an extra ${resource}.` }
       : { kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Restore 14% of life. The next hit deals 1.25x damage and builds an extra ${resource}.` };
   const hits = style === 'ranged' ? 4 : style === 'melee' ? 2 : 1;
   const power = style === 'ranged' ? 0.84 : style === 'melee' ? 1.62 : 3.4;
   return [
-    { ...Z, ...data('Z', basic), dmgMul: 1.48, guaranteed: true, professionGain: 1, desc: `A 1.48x hit that builds an extra ${resource}.` },
+    { ...Z, ...data('Z', basic), dmgMul: 1.48, guaranteed: true, professionGain: 1, desc: `A 1.48x hit that builds an extra ${resource}.${frameNote}${orderNote}` },
     { ...FINISH, ...data('X', finish), dmgMul: 1.58, professionSpend: 0.10, ...neighbourhoodFinishers[index],
       desc: `A 1.58x hit with 10% more damage per ${resource} spent. ${finisherEffects[index]}` },
     { ...C, ...data('C', utility), build: 5, ...guard },
@@ -457,7 +461,7 @@ export const CLASS_TECHNIQUES = Object.fromEntries(Object.entries(techniqueData)
   const technique = {
     cost: 0, cd: 12, ...data, desc, id: `${cls}_technique`, cls, key: 'C', tier: 'basic',
     mode: base?.mode ?? (cls === 'dancer' ? 'dance' : null), art: data.art ?? base?.id ?? 'brace',
-    unlock: CLASS_TECHNIQUE_LEVEL, alternate: true,
+    unlock: data.unlock ?? CLASS_TECHNIQUE_LEVEL, alternate: true,
   };
   return [cls, technique];
 }));

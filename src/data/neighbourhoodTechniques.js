@@ -11,8 +11,9 @@ export const NEIGHBOURHOOD_TECHNIQUES = {
     desc: 'Seal the platform doors for four ticks. Halve incoming damage and return 25% of each blow.',
   },
   queue_marshal: {
-    name: 'Single File', kind: 'attack', dmgMul: 1.28, slowTicks: 2, sunder: 0.08,
-    desc: 'Your next blow deals 1.28x base damage and slows the target for two ticks. You deal 8% more damage to it for six seconds.',
+    name: 'Single File', kind: 'buff', ticks: 4, buff: { reduce: 0.1 },
+    strike: { dmgMul: 1.28, sunder: 0.08 },
+    desc: 'Set a stanchion line for eight ticks and take 10% less damage for four. Your next blow deals 1.28x base damage and makes its target take 8% more damage from you for six seconds.',
   },
   durian_seller: {
     name: 'Ripe and Ready', kind: 'buff', ticks: 7, buff: { lifesteal: 0.16 },
@@ -35,7 +36,7 @@ export const NEIGHBOURHOOD_TECHNIQUES = {
   event_photographer: {
     name: 'Wide Angle', kind: 'buff', ticks: 5, buff: { dodge: 0.35 },
     strike: { dmgMul: 1.28, aoe: 1 },
-    desc: 'Gain 35 percentage points of dodge for five ticks. Your next shot deals 1.28x base damage and also hits foes within one tile of its target.',
+    desc: 'Gain 35 percentage points of dodge for five ticks. Your next shot deals 1.28x base damage and hits foes within one tile of its target. Move sideways after Test Flash to spend the frame and widen the shot to two tiles if it can catch at least two other foes.',
   },
   bubble_tea_barista: {
     name: 'Ice Shake', kind: 'attack', dmgMul: 1.28, slowTicks: 3, professionGain: 1,

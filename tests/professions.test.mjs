@@ -63,6 +63,12 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     g.adrenaline = 50;
     g.autoCfg.abilities = true;
     g._autoSkills(foe);
+    if (id === 'fisher') {
+      assert.ok(!g.abilityCd[ability('X').id], 'auto waits briefly to tighten the line');
+      g.armedAbility = null;
+      g.tickCount += 4;
+      g._autoSkills(foe);
+    }
     assert.ok(g.abilityCd[ability('X').id] > 0, 'auto rotation used the threshold');
     assert.ok(professionPoints(g) < 3, 'using the threshold spent the saved resource');
     if (id === 'tailor') assert.ok(foe.sunder > 0.1, 'stitches enhanced the armour break');

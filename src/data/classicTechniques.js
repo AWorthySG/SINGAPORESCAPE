@@ -42,8 +42,8 @@ export const CLASSIC_TECHNIQUES = {
     desc: 'For 8 ticks, take 15% less damage from incoming attacks and recover 2% of maximum life per tick.',
   },
   samurai: {
-    name: 'Scabbard Check', kind: 'attack', cd: 14, dmgMul: 1.28, guaranteed: true, stun: 1,
-    desc: 'Your next cut staggers the target for 2 ticks and rolls in the upper half of its damage range. Base damage is ~1.28x.',
+    name: 'Scabbard Check', kind: 'guard', cd: 14, guardTicks: 3, unlock: 1, art: 'brace',
+    desc: 'Halve incoming blows for 3 ticks. Blocking a blow opens a 6-tick window. Iaijutsu against that attacker deals 20% more damage and gains 12 armour pierce.',
   },
   halberdier: {
     name: 'Hook the Rank', kind: 'attack', cd: 14, dmgMul: 1.25, cleave: 1.35,

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SAVE_KEY } from '../src/config.js';
-import { ABILITY_BY_ID, CLASS_TECHNIQUES } from '../src/data/abilities.js';
+import { ABILITY_BY_ID, CLASS_TECHNIQUES, CLASS_TECHNIQUE_LEVEL } from '../src/data/abilities.js';
 import { CLASS_SKILL } from '../src/data/classPassives.js';
 import { CLASSES } from '../src/data/classes.js';
 import { xpForLevel } from '../src/data/xp.js';
@@ -37,6 +37,7 @@ test('each playable class has one optional technique in its own combat mode', ()
     assert.ok(technique?.alternate, id);
     assert.equal(technique.key, 'C', id);
     assert.equal(technique.mode, style, id);
+    assert.equal(technique.unlock, id === 'samurai' ? 1 : CLASS_TECHNIQUE_LEVEL, id);
     assert.equal(ABILITY_BY_ID[technique.id], technique, id);
   }
 });
