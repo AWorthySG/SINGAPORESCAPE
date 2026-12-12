@@ -25,13 +25,14 @@ import { DISHES } from '../src/data/cooking.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { TROWELS } from '../src/data/archaeology.js';
 import { CROPS, POTIONS, FLETCH, HUNT, HIDE_CRAFT } from '../src/data/trades.js';
+import { COMMUNITY_GARDENS } from '../src/data/islandTrades.js';
 import { ALL_BOSS_IDS, NPCS, getNpc } from '../src/data/npcs.js';
 import { nearestSource } from '../src/game/encyclopedia.js';
 import { itemWhere } from '../src/game/lookup.js';
 import { PAGE_BY_ID } from '../src/game/collection.js';
 import { COOKING, resolveWoodcut } from '../src/game/skilling.js';
 import {
-  GUIDE_SKILLS, GATHER_SKILLS, MAKE_SKILLS, COMBAT_SKILLS, SKILL_GUIDES, allRecipes, recipesFor, gatherSources, guideEntries,
+  GUIDE_SKILLS, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, MAKE_SKILLS, COMBAT_SKILLS, SKILL_GUIDES, allRecipes, recipesFor, gatherSources, guideEntries,
   resourceIndex, searchResources, itemEntry, itemSources, itemOtherUses, recipeToolsFor, recipesUsing, canMake, objectRegions, regionsOf, trainingSpots, bestSpotsFor,
 } from '../src/game/skillguide.js';
 import { openSkillGuide, skillListHTML, combatGuideHTML, resourcesListHTML, itemPageHTML, toolLadderHTML, PAGE, realXp } from '../src/ui/skillguideui.js';
@@ -354,9 +355,10 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   const g = newGame(), calls = [];
   const start = { dataset: { start: '1' } };
   const toggle = { dataset: { auto: '1' } };
+  const plant = { dataset: { plant: 'chilli_seed' } };
   const body = {
     insertAdjacentHTML(_where, html) { this.innerHTML += html; },
-    appendChild(node) { this.list = node; }, querySelector: () => null, contains: (el) => el === start || el === toggle,
+    appendChild(node) { this.list = node; }, querySelector: () => null, contains: (el) => [start, toggle, plant].includes(el),
     addEventListener(_type, click) { this.click = click; },
   };
   let closed = 0, startGathering = () => false;
@@ -408,12 +410,29 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   g.autoGather = false;
   const toggles = [];
   g.toggleAutoGather = (on) => { toggles.push(on); g.autoGather = on; };
+  g.toggleGatherPick(['coffee_garden']);
   openSkillGuide(ui, 'farming');
+  assert.match(body.innerHTML, /Start Auto Gather/);
+  assert.match(body.innerHTML, /Uses 1 saved type\./);
+  assert.match(body.list.innerHTML, /data-pick="coffee_garden" checked/);
   assert.match(body.innerHTML, /data-auto="1"/);
-  assert.doesNotMatch(body.innerHTML, /Start Auto Gather/);
   press(toggle);
   press(toggle);
-  assert.deepEqual(toggles, [true, false], 'non-node guides arm and disarm without resuming nodes');
+  assert.deepEqual(toggles, [true, false], 'crop check-ins arm and disarm without resuming beds');
+  press();
+  assert.equal(calls.at(-1), 'farming');
+
+  g.autoGather = true;
+  g.inventory.add('chilli_seed', 1);
+  let job;
+  g.goToObject = (obj, arrive) => { assert.equal(obj.objId, 'farm_patch'); return arrive(); };
+  g.beginAction = (action) => { job = action; return true; };
+  openSkillGuide(ui, 'farming');
+  assert.match(body.list.innerHTML, /data-plant="chilli_seed"/);
+  press(plant);
+  assert.equal(job.type, 'farm');
+  assert.equal(job.seed, 'chilli_seed');
+  assert.ok(g.gatherPicks.has('coffee_garden'), 'planting preserves saved shared beds');
 });
 
 test('a guide opens on its banner (level and XP bar) and offers only the filters its list uses', (t) => {
@@ -433,6 +452,8 @@ test('a guide opens on its banner (level and XP bar) and offers only the filters
   assert.deepEqual(chips(), ['all', 'now', 'next'], 'a list of trees: no "Can make now", one "Coming up"');
   openSkillGuide(ui, 'archaeology');
   assert.deepEqual(chips(), ['all', 'now', 'next', 'restore']);
+  openSkillGuide(ui, 'farming');
+  assert.deepEqual(chips(), ['all', 'beds', 'crops', 'now', 'level', 'next']);
   openSkillGuide(ui, 'smithing');
   assert.deepEqual(chips().slice(0, 4), ['all', 'now', 'level', 'next'], 'recipes keep the making filters');
 });
@@ -492,6 +513,35 @@ test('the Woodcutting and Fishing lists show the real XP each log or fish gives'
   assert.ok(fish.includes(`+${Math.round(realXp(g, 'fishing', anchovy.xp)).toLocaleString('en-US')} xp each`), 'a fish row shows its XP');
   assert.equal((fish.match(/class="sgx-xp"/g) || []).length, (fish.match(/class="sg-row sgx-row/g) || []).length, 'every fish row has a badge');
   assert.ok(!/at a [aeiou]/.test(fish), '"an anchovy shoal", not "a anchovy shoal"');
+});
+
+test('Community Gardening combines every seed and shared bed in one searchable level progression', () => {
+  const g = newGame();
+  assert.ok(CHECKIN_SKILLS.has('farming') && PICK_SKILLS.has('farming'));
+  assert.deepEqual(GATHER_SKILLS.filter((id) => id === 'farming' || id === 'community_gardening'), ['farming']);
+  const entries = guideEntries('farming');
+  assert.equal(entries.length, CROPS.length + COMMUNITY_GARDENS.length);
+  for (const { objId, level, gives, fibre } of COMMUNITY_GARDENS) {
+    const row = entries.find((e) => e.source?.key === objId);
+    assert.equal(row.level, level);
+    assert.deepEqual(row.source.gives.slice(0, 2).map((g) => g.id), [gives, fibre]);
+  }
+  for (const [id] of CROPS) assert.ok(entries.some((e) => e.recipe?.output.id === id));
+  const list = (filter, search = '') => skillListHTML(g, 'farming', { filter, search, shown: 999 });
+  assert.equal(list('all').total, entries.length);
+  assert.equal(list('crops').total, CROPS.length);
+  assert.equal(list('beds').total, COMMUNITY_GARDENS.length);
+  assert.equal(list('next').total, entries.filter((e) => e.level > g.skills.level('farming')).length);
+  assert.match(list('all', ITEMS.sugarcane.name).html, /data-go="coffee_garden"/);
+  assert.match(list('all', 'chilli seed').html, /data-item="chilli_seed"/);
+  assert.doesNotMatch(list('crops').html, /data-pick=|xp\/hr/);
+  g.inventory.add('chilli_seed', 1);
+  assert.match(list('now').html, /data-plant="chilli_seed"/);
+  g.inventory.remove('chilli_seed', g.inventory.count('chilli_seed'));
+  assert.doesNotMatch(list('now').html, /data-item="chilli_seed"/);
+  const patch = g.world.objects.find((o) => o.objId === 'farm_patch');
+  patch.crop = 'chilli'; patch.growLeft = 0;
+  assert.match(list('now').html, /data-harvest="chilli"/, 'a ripe crop needs no seed to harvest');
 });
 
 test('farming rows show the real XP to plant and for each crop picked', () => {

@@ -28,10 +28,9 @@ const FILTERS = [
   { id: 'fishing', name: 'Fishing', colour: '#79caec', types: ['fishing'] },
   { id: 'dive', name: 'Diving', colour: '#50dbcf', types: ['dive'] },
   { id: 'forage', name: 'Foraging', colour: '#8aba91', types: ['forage'] },
-  { id: 'garden', name: 'Gardens', colour: '#f397ae', types: ['garden'] },
+  { id: 'farm', name: 'Community Gardening', colour: '#aada84', types: ['farm', 'garden'] },
   { id: 'dig', name: 'Excavation', colour: '#c3976b', types: ['dig'] },
   { id: 'hunt', name: 'Traps', colour: '#dcac79', types: ['hunt'] },
-  { id: 'farm', name: 'Farms', colour: '#c5db80', types: ['farm'] },
   { id: 'station', name: 'Workshops', colour: '#eab77a', types: ['furnace', 'anvil', 'range', 'craft', 'fletch', 'herblore', 'restore', 'saw', 'kiln', 'build', 'homebench', 'islandworkshop'] },
 ];
 const filterByType = new Map(FILTERS.flatMap((f) => (f.types || []).map((type) => [type, f.id])));
@@ -129,7 +128,14 @@ function markerRequirements(game, m, access) {
   const tool = source ? source.tool : d?.tool;
   const toolName = TOOL_NAMES[tool] || tool;
   const missing = !source && tool && !game.hasTool(tool);
-  const needs = [level ? `${current < level ? 'Needs ' : ''}${skill} ${level} · your level ${current}` : skill,
+  let plot = '';
+  if (d?.type === 'garden') plot = 'Shared bed · No seed needed';
+  if (d?.type === 'farm') {
+    const { crop, growLeft } = m.obj;
+    const status = growLeft > 0 ? `Growing · ${Math.ceil(growLeft * 0.6)}s left` : 'Ready to harvest';
+    plot = crop ? `${ITEMS[crop]?.name || 'Crop'} · ${status}` : 'Plant a seed';
+  }
+  const needs = [level ? `${current < level ? 'Needs ' : ''}${skill} ${level} · your level ${current}` : skill, plot,
     tool && !missing && issue?.code !== 'tool' && toolName].filter(Boolean).join(' · ');
   const blocked = missing ? `Needs ${toolName}` : issue?.code === 'level' ? '' : issue?.message;
   return { needs, blocked, unavailable: !!(issue || missing || (level && current < level) || m.dead || m.fit === 'hard') };
@@ -145,7 +151,8 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
     const district = districtAt(world, marker), d = marker.obj?.def;
     const items = resourceOf(marker.obj)?.items || [];
     const category = marker.f === 'landmark' ? 'My landmarks' : markerStyle[marker.f]?.name;
-    const words = ' ' + searchText([markerName(marker), marker.f, category, district, skillNames[d?.skill],
+    const gardening = d?.type === 'farm' ? 'farms farming seed plots' : d?.type === 'garden' ? 'gardens farming shared beds' : '';
+    const words = ' ' + searchText([markerName(marker), marker.f, category, district, skillNames[d?.skill], gardening,
       ...items.map((id) => ITEMS[id].name)].join(' '));
     return { marker, district, words, items };
   });
@@ -156,7 +163,9 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
     const terms = text.split(' ').map((word) => ' ' + word), access = gatherAccess(game);
     const matches = [];
     for (const { words, marker, district, items } of index) {
-      if (!terms.every((term) => words.includes(term))) continue;
+      const crop = marker.obj?.def?.type === 'farm' && ITEMS[marker.obj.crop];
+      const tags = crop ? words + ' ' + searchText(crop.name) : words;
+      if (!terms.every((term) => tags.includes(term))) continue;
       matches.push({ marker, district, items, distance: distanceTo(game.player, marker), ...markerRequirements(game, marker, access) });
     }
     return matches.sort((a, b) => Number(a.unavailable) - Number(b.unavailable) || a.distance - b.distance);

@@ -17,7 +17,7 @@ import { xpForLevel } from '../src/data/xp.js';
 import { EMPYREAN_LEVEL, TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
 import { UNLOCKS } from '../src/data/unlocks.js';
 import { shortNumber } from '../src/core/utils.js';
-import { gatherSources } from '../src/game/skillguide.js';
+import { gatherSources, recipesFor } from '../src/game/skillguide.js';
 import { trainingFor } from '../src/game/foryou.js';
 import { NODE_JACKPOT, setJackpotRand } from '../src/game/jackpot.js';
 import { FISH_SCHOOL } from '../src/game/fishschool.js';
@@ -215,7 +215,7 @@ test("a trap's reset: a lone trap is worked, then waited on, as auto gather does
   } finally { def.depleteChance = was; }
 });
 
-test('a stall and a lone obstacle match a run; a course obstacle, farming and what is above you get no figure', () => {
+test('a stall and a lone obstacle match a run; a course obstacle, seeded crop and what is above you get no figure', () => {
   // The gem stall, sure-handed: it restocks after each theft, and now and then you're caught.
   const stall = measure('stall_gem', 65, [], 1000);
   assert.ok(Math.abs(stall.got / stall.est.perHour - 1) < 0.1, `gem stall: ${Math.round(stall.got)} run, ${Math.round(stall.est.perHour)} estimated`);
@@ -230,7 +230,28 @@ test('a stall and a lone obstacle match a run; a course obstacle, farming and wh
   assert.equal(perHour(g, source('agility_balance')), null, 'a course: its lap is mostly walking, which the guide cannot know');
   g.skills.xp.fishing = xpForLevel(10);
   assert.equal(perHour(g, source('arowana_pool')), null, 'nothing for a spot above your level');
-  assert.ok(!gatherSources().some((s) => s.skill === 'farming'), 'farming has no gathering rows (its crops grow on their own clock)');
+  assert.equal(perHour(g, recipesFor('farming')[0]), null, 'seeded crops grow on their own clock');
+});
+
+test('Community Gardening uses shared bed unlocks for hourly rates and seeded ones for growth time', () => {
+  const g = game(), before = g.skills.xp.farming, unlocks = UNLOCKS.on;
+  const bed = source('coffee_garden');
+  assert.equal(bed.skill, 'farming');
+  try {
+    g.skills.xp.farming = xpForLevel(99);
+    UNLOCKS.on = false;
+    const base = xpRate(g, bed);
+    UNLOCKS.on = true;
+    const rate = xpRate(g, bed);
+    assert.ok(rate.perHour > 0 && rate.pace.visit > base.pace.visit, 'a shared bed can stay ready after eight picks');
+    const html = skillListHTML(g, 'farming', { search: 'coffee' }).html;
+    assert.match(html, /xp per pick/);
+    assert.ok(html.includes(`≈ ${shortNumber(rate.perHour)} xp/hr`));
+    assert.match(skillListHTML(g, 'farming', { search: 'chilli seed' }).html, /grows in 23s/, '50 ticks reduced by 25%, rounded to 38 ticks');
+  } finally {
+    UNLOCKS.on = unlocks;
+    g.skills.xp.farming = before;
+  }
 });
 
 /** The player at level 819 by default, with their best tool of each kind. */

@@ -26,7 +26,7 @@ import { CHAMPION_GEAR } from '../data/championGear.js';
 import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
 import { GEM_TABLE } from './skilling.js';
 import { GATE_LOOT } from './waves.js';
-import { BOSS_PETS, SKILL_PETS, PET_BY_ID } from './pets.js';
+import { BOSS_PETS, SKILL_PETS, PET_BY_ID, LEGACY_GARDEN_PET } from './pets.js';
 
 const real = (id) => !!ITEMS[id];
 const uniq = (ids) => [...new Set(ids.filter(real))];
@@ -152,6 +152,8 @@ export class Collection {
   entries(pageId) {
     const page = PAGE_BY_ID[pageId];
     const current = page?.entries || [];
+    // Taugeh counts on an owner's page without becoming a requirement for new players.
+    if (pageId === 'pets' && this.game.pets?.owned[LEGACY_GARDEN_PET.id]) return [...current, pet(LEGACY_GARDEN_PET.id)];
     if (page?.retired) return [...Object.keys(this.log[pageId] || {}).map(item), ...current.filter((e) => this.has(pageId, e))];
     // Keep finds earned under earlier drop tables on the boss that paid them.
     // Only the current table can add new entries through record().

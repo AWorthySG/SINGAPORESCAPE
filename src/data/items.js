@@ -965,7 +965,7 @@ RAW.changi_purslane_squid.meal = { ms: 150000, fx: { reduce: 0.05 } };
 RAW.changi_purslane_squid.examine = 'Charred squid and sea purslane in a salt-glaze jar. Reduces incoming damage by 5% for 2.5 minutes.';
 for (const [id, name, lvl, , , , , heal, value] of CROPS) {
   RAW[`${id}_seed`] = { name: `${name} seed`, icon: '🌱', value: Math.max(2, Math.round(value / 3)), stackable: true, tags: ['seed'],
-    examine: `Plant it in a farm patch to grow ${name.toLowerCase()}. (Farming ${lvl})` };
+    examine: `Plant it in a farm patch to grow ${name.toLowerCase()}. (Community Gardening ${lvl})` };
   if (!RAW[id]) RAW[id] = { name, icon: heal ? '🍈' : '🌿', value, stackable: true, tags: heal ? ['crop'] : ['crop', 'herb'], ...(heal ? { heal } : {}),
     examine: heal ? `Fresh ${name.toLowerCase()} from the farm. Heals ${heal}.` : `A farmed herb, ready for Herblore.` };
 }

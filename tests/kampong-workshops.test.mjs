@@ -141,6 +141,7 @@ for (const layout of ['legacy', 'singapore']) {
       assert.equal(beds.length, sites.length, `all ${objId} beds are present`);
       for (const bed of beds) {
         assert.equal(world.objectAt(bed.x, bed.y), bed);
+        assert.equal(bed.def.skill, 'farming');
         if (world.zoneAt(bed.x, bed.y)?.name !== TOWN) continue;
         const places = approaches(bed);
         assert.ok(places.length >= 2, `${objId} has safe approaches from spawn`);

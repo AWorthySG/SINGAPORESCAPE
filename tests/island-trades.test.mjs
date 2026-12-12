@@ -5,6 +5,8 @@ import { existsSync } from 'node:fs';
 import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { Game } from '../src/game/game.js';
+import { gatherAccess } from '../src/game/gatheraccess.js';
+import { lifeCardText } from '../src/ui/compacthud.js';
 import { getItem } from '../src/data/items.js';
 import { gatheringSource } from '../src/data/gatheringLayout.js';
 import { COMMUNITY_GARDENS, FORAGE_PATCHES, ISLAND_TRADES, MULBERRY_GROVE, TRADE_CROPS, TRADE_DISHES, TRADE_MINERALS, TRADE_RECIPES, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
@@ -163,7 +165,7 @@ test('two harvests supply a beginner batch without tools, money or another skill
     g.resolvePlayerAction();
     if (!plot.depleted) g.resolvePlayerAction();
     for (const id of [plot.def.gives, plot.def.fibre]) assert.ok(g.inventory.count(id) >= 2, id);
-    assert.ok(g.skills.xp.community_gardening > 0);
+    assert.ok(g.skills.xp.farming > 0);
     assert.equal(g.skills.xp.foraging, 0);
     beside(g, where(g, TRADE_WORKSHOPS[skill].objId));
     assert.ok(nextJob(g, skill));
@@ -173,6 +175,46 @@ test('two harvests supply a beginner batch without tools, money or another skill
     assert.ok(g.skills.xp[skill] > 0);
     assert.equal(!!getItem(recipe.result).drink, skill === 'kopi_brewing');
   }
+});
+
+test('Community Gardening shares XP while Auto Gather keeps shared beds and seeded plots separate', () => {
+  const g = new Game({ layout: 'singapore', wildTrees: false });
+  const bed = where(g, 'coffee_garden'), late = where(g, 'palm_garden');
+  const plot = g.world.objects.find((o) => o.objId === 'farm_patch' && g.world.zoneAt(o.x, o.y)?.name === 'Kampong Glam');
+  assert.equal(gatherAccess(g)(late).message, `Needs Community Gardening ${late.def.level}`);
+  assert.equal(gatherAccess(g)(plot).code, 'unavailable', 'plots cannot enter a bed gathering round');
+  beside(g, bed);
+  assert.ok(g.startBestGathering('farming'));
+  assert.equal(g.player.action?.type, 'garden');
+  assert.equal(g.autoGatherBest, 'farming');
+  assert.match(g.autoGatherStatus(), /^Best Community Gardening/);
+  assert.equal(g.lifeActivity().name, 'Community Gardening');
+  assert.equal(lifeCardText(g.lifeActivity()).status, 'Harvesting…');
+
+  g.inventory.add('chilli_seed', 1);
+  assert.ok(g.defaultObjectAction(plot));
+  assert.equal(g.lifeActivity().name, 'Community Gardening');
+  assert.equal(lifeCardText(g.lifeActivity()).status, 'Tending plots…');
+  beside(g, plot);
+  assert.ok(g.defaultObjectAction(plot));
+  assert.equal(plot.crop, 'chilli');
+  assert.equal(g.autoGatherBest, null);
+  assert.equal(g.autoGatherStatus(), 'Tending plots');
+  plot.growLeft = 0;
+  g._autoLifeTick();
+  assert.ok(g.inventory.has('chilli', 1));
+  assert.equal(g._autoLife.kind, 'farm');
+  const xp = g.skills.xp.farming;
+  assert.ok(xp > 0);
+
+  beside(g, bed);
+  g.toggleGatherPick([bed.objId]);
+  assert.ok(g.startGatheringFromGuide('farming'));
+  assert.equal(g.player.action?.type, 'garden');
+  g.resolvePlayerAction();
+  assert.equal(g._autoLife.picks, 'farming');
+  assert.equal(g.inventory.count(bed.def.gives), 1);
+  assert.ok(g.skills.xp.farming > xp);
 });
 
 test('every community crop stacks, appears in the guide and has a use at the kopitiam', () => {

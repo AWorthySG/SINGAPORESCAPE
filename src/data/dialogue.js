@@ -150,7 +150,7 @@ export const DIALOGUES = {
     },
     wild: {
       speaker: 'Cikgu Surya',
-      text: 'Trades of the Wild, lah! The newer skills: Farming, Herblore, Fletching, Hunter and Construction. Grow herbs, brew them into potions that make you fight better, carve your own bows and arrows, trap creatures for feathers, meat and hides, and saw planks to build with. You can start any time.',
+      text: 'Trades of the Wild, lah! We start with Community Gardening. Grow herbs from seed or pick coffee cherries from the shared beds. Both count! Then we try Herblore, Fletching, Hunter and Construction. You can start any time.',
       options: [
         { label: 'Begin Trades of the Wild.', next: 'begin', action: 'lifeWildStart' },
         { label: 'I have done the wild lesson.', next: 'start', action: 'lifeWildTurnIn' },

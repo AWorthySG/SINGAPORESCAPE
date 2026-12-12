@@ -297,7 +297,7 @@ test('endgame crops: planted at their level, refused below it, and harvested for
     g.inventory.add(seed, 1);
     setLevel(g, 'farming', t.lvl - 1);
     assert.equal(g.plantSeed(patch, seed), false);
-    assert.ok(said.some((m) => m.includes(`Farming level of ${t.lvl}`)));
+    assert.ok(said.some((m) => m.includes(`Community Gardening level ${t.lvl}`)));
     setLevel(g, 'farming', t.lvl);
     assert.equal(g.plantSeed(patch, seed), true);
     patch.growLeft = 0;   // skip the wait

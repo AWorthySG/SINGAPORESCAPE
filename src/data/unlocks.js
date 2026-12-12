@@ -57,13 +57,6 @@ export const SKILL_UNLOCKS = {
   papermaking: workshopMilestones('Steady press'),
   kopi_brewing: workshopMilestones('Double brew'),
   kueh_making: workshopMilestones('Second tray'),
-  community_gardening: [
-    { level: 10, name: 'Green thumb', desc: '5% chance of an extra main crop', fx: { double: .05 } },
-    { level: 25, name: 'Careful pruning', desc: '10% chance a garden patch stays ready after harvest', fx: { keep: .10 } },
-    { level: 50, name: 'Garden teleport', desc: 'Teleport to Kampong Glam', teleport: 'kampong_glam' },
-    { level: 75, name: 'Quick hands', desc: '5% chance to harvest twice', fx: { quick: .05 } },
-    { level: 99, name: 'Head gardener', desc: '+10% chance of an extra main crop and +10% chance a patch stays ready', fx: { double: .10, keep: .10 } },
-  ],
   foraging: [
     { level: 10, name: 'Keen eye', desc: '+5% chance of an extra main pick', fx: { double: .05 } },
     { level: 25, name: 'Gentle hands', desc: '10% chance a patch stays ready', fx: { keep: .10 } },
@@ -151,12 +144,18 @@ export const SKILL_UNLOCKS = {
     { level: 75, name: 'Prize stock', desc: '+15% chance of one more of what they give', fx: { double: 0.15 } },
     { level: 99, name: 'Kampong elder', desc: 'Animals are ready 15% sooner still, +10% more of what they give', fx: { grow: 0.15, double: 0.10 } },
   ],
+  // Community Gardening shares one level and teleport. Seeded patches use
+  // fx, while a pick from a shared bed uses only bedFx.
   farming: [
-    { level: 10, name: 'Green thumb', desc: '10% chance of an extra crop each harvest', fx: { double: 0.10 } },
-    { level: 25, name: 'Rich soil', desc: 'Crops grow 10% faster', fx: { grow: 0.10 } },
+    { level: 10, name: 'Green thumb', desc: '10% chance of an extra crop from seeds and 5% chance of an extra main crop from a shared bed',
+      fx: { double: 0.10 }, bedFx: { double: 0.05 } },
+    { level: 25, name: 'Rich soil', desc: 'Seeded crops grow 10% faster and shared beds have a 10% chance to stay ready',
+      fx: { grow: 0.10 }, bedFx: { keep: 0.10 } },
     { level: 50, name: 'Farm teleport', desc: 'Teleport to the Kranji farm patches', teleport: 'kranji' },
-    { level: 75, name: 'Bumper crop', desc: '+15% chance of an extra crop', fx: { double: 0.15 } },
-    { level: 99, name: 'Kampong legend', desc: 'Crops grow 15% faster still, +10% extra crops', fx: { grow: 0.15, double: 0.10 } },
+    { level: 75, name: 'Bumper crop', desc: '+15% chance of an extra crop from seeds and 5% chance to pick twice from a shared bed',
+      fx: { double: 0.15 }, bedFx: { quick: 0.05 } },
+    { level: 99, name: 'Kampong legend', desc: 'Seeded crops grow another 15% faster. Both methods gain +10% chance of an extra main crop and shared beds gain +10% chance to stay ready',
+      fx: { grow: 0.15, double: 0.10 }, bedFx: { double: 0.10, keep: 0.10 } },
   ],
   cooking: [
     { level: 10, name: 'Practised hands', desc: '5% chance a dish keeps its ingredients', fx: { save: 0.05 } },
@@ -240,7 +239,7 @@ export const UNLOCK_SKILLS = Object.keys(SKILL_UNLOCKS);
 
 // Which skill each continuous player action trains ('recipe' says itself).
 export const ACTION_SKILL = {
-  woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', stall: 'thieving', forage: 'foraging', garden: 'community_gardening',
+  woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', stall: 'thieving', forage: 'foraging', garden: 'farming',
   cook: 'cooking', cookdish: 'cooking', smith: 'smithing', smelt: 'smithing', craft: 'crafting', hawk: 'hawkering',
 };
 // Actions that gather (a double yield applies) and actions that make (inputs can be kept).

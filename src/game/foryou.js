@@ -29,10 +29,10 @@ import { ISLAND_LIFE } from '../data/islandlife.js';
 import { ISLAND_TRADES } from '../data/islandTrades.js';
 import { islandMethods } from './islandxp.js';
 
-// The life skills For you suggests training spots for (Farming grows on its
-// own clock, so an hourly rate means little there), the island skills last.
+// Community Gardening's shared beds have a repeatable gathering rate. Seeded
+// plots grow on their own clock, so the hourly figures cover the beds only.
 const ISLAND_SKILLS = ISLAND_LIFE.map((s) => s.id);
-export const TRAIN_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'thieving', 'agility', 'smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'wau', 'enchanting', 'tinkering', ...ISLAND_SKILLS, ...ISLAND_TRADES.map(({ id }) => id)];
+export const TRAIN_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'thieving', 'agility', 'smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'wau', 'enchanting', 'tinkering', ...ISLAND_SKILLS, ...ISLAND_TRADES.map(({ id }) => id)];
 export const ACTIONS_PER_HOUR = Math.round((3600000 / TICK_MS) * GATHER_SPEED);
 
 /** Rough XP an hour from `xp` an action in `skill` at your level. */
@@ -63,7 +63,7 @@ export function trainingFor(game, skill, n = 2) {
     out.push({ skill, name: s.spot && s.spot !== s.name ? `${s.name} (${s.spot})` : s.name, level: s.level, xp: s.xp,
       xph: Math.round(r ? r.perHour : actionXp(game, s) * TICKS_AN_HOUR), rough: !r, objIds: s.objIds, npcId: s.npcId, regions: s.objIds ? regionsOf(game, s.objIds) : [] });
   }
-  if (!out.length) {
+  if (!out.length && skill !== 'farming') {
     for (const r of recipesFor(skill)) {
       if (r.level > lvl || !(r.xp > 0)) continue;
       out.push({ skill, name: recipeLabel(r), level: r.level, xp: r.xp, xph: Math.round(recipeActionXp(game, r) * ACTIONS_PER_HOUR), rough: true, objIds: r.stations.length ? r.stations : null,

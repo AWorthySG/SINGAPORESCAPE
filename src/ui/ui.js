@@ -47,7 +47,7 @@ import { canImproveQuality } from '../game/gearquality.js';
 import { openGearQuality } from './gearqualityui.js';
 import { bagItemType } from './inventorytypes.js';
 import { CROP_BY_SEED } from '../data/trades.js';
-import { SKILLS, SKILL_GROUPS } from '../data/skills.js';
+import { SKILLS, SKILL_BY_ID, SKILL_GROUPS } from '../data/skills.js';
 import { SKILL_GUIDES } from '../game/skillguide.js';
 import { openSkillGuide as openGuide, gatherPicksHTML, mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 import { OBJECTS } from '../data/objects.js';
@@ -5928,7 +5928,7 @@ export class UI {
         const c = CROP_BY_SEED[id];
         const row = document.createElement('div');
         row.className = 'dialogue-option';
-        row.innerHTML = `<span class="row-ic">${itemIconSVG(id, 22)}</span> <b>${getItem(id).name}</b> <span style="opacity:.75">(Farming ${c[2]} &mdash; ${this.game.inventory.count(id)} in pack)</span>`;
+        row.innerHTML = `<span class="row-ic">${itemIconSVG(id, 22)}</span> <b>${getItem(id).name}</b> <span style="opacity:.75">(${SKILL_BY_ID.farming.name} ${c[2]} &mdash; ${this.game.inventory.count(id)} in pack)</span>`;
         row.addEventListener('click', () => { this.closeModal(); this.game.plantSeed(obj, id); });
         list.appendChild(row);
       }

@@ -674,7 +674,7 @@ test('a node you choose yourself ends the mode (Interact, a Go, steering, a ride
   assert.ok(startLifeSkill(g, 'farming'));
   playUntil(g, () => g._autoLife?.kind === 'farm', 300);
   assert.equal(g.autoGatherBest, null);
-  assert.equal(g.autoGatherStatus(), 'Farming');
+  assert.equal(g.autoGatherStatus(), 'Tending plots');
   // Switching auto gather off ends it. Editing guide picks keeps it running.
   assert.ok(startLifeSkill(g, 'woodcutting'));
   g.toggleAutoGather(false);

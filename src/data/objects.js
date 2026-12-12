@@ -1180,7 +1180,7 @@ for (const { objId, sites, ...patch } of FORAGE_PATCHES) {
     examine: 'Pick herbs and fibres by hand. Leave the roots so the patch can grow back.' };
 }
 for (const { objId, sites, ...bed } of COMMUNITY_GARDENS) {
-  OBJECTS[objId] = { ...bed, type: 'garden', skill: 'community_gardening', verb: 'Harvest', emoji: '🪴', blocking: false,
+  OBJECTS[objId] = { ...bed, type: 'garden', skill: 'farming', verb: 'Harvest', emoji: '🪴', blocking: false,
     examine: 'Tend this shared garden for a share of both crops. It grows back after eight harvests.' };
 }
 for (const { objId, sites, ...seam } of TRADE_MINERALS) {

@@ -58,12 +58,13 @@ export const unlockGrowthText = (level) => { const s = unlockGrowth(level).toFix
 /** Summed effects of every rung unlocked at `level`: { double, quick, save, keep, grow, burn },
  *  grown by unlockGrowth past level 99. (Lures, decoys, brews and the kampong
  *  home's range add to them afterwards and don't grow.) */
-export function unlockFxAt(skill, level) {
+export function unlockFxAt(skill, level, actionType) {
   const out = {};
   if (!UNLOCKS.on) return out;
   for (const u of SKILL_UNLOCKS[skill] || []) {
-    if (level < u.level || !u.fx) continue;
-    for (const [k, v] of Object.entries(u.fx)) out[k] = (out[k] || 0) + v;
+    const fx = actionType === 'garden' ? u.bedFx : u.fx;
+    if (level < u.level || !fx) continue;
+    for (const [k, v] of Object.entries(fx)) out[k] = (out[k] || 0) + v;
   }
   const m = unlockGrowth(level);
   if (m !== 1) for (const k in out) out[k] *= m;   // (no key list: a batch asks this for every make)
@@ -71,8 +72,11 @@ export function unlockFxAt(skill, level) {
 }
 
 /** The player's unlock effects for a skill, with any gathering brew they have running. */
-export function unlockFx(game, skill) {
-  const out = unlockFxAt(skill, game.skills.level(skill));
+export function unlockFx(game, skill, actionType) {
+  const out = unlockFxAt(skill, game.skills.level(skill), actionType);
+  // The seed drill only helps crops grown from seed. Picking from a shared bed
+  // never uses it, even though both methods train Community Gardening.
+  if (actionType === 'garden') return out;
   const key = GATHER_BREW_KEYS[skill];
   if (key) for (const id of Object.keys(game.potions || {})) {
     const v = POTIONS[id]?.fx?.[key];
@@ -162,7 +166,7 @@ function doubleOf(a, plain) {
 export function runSkillAction(game, a, resolver) {
   const skill = actionSkill(a);
   if (!skill || !SKILL_UNLOCKS[skill]) return resolver();
-  const fx = unlockFx(game, skill);
+  const fx = unlockFx(game, skill, a.type);
   const obj = a.obj;
   // A station can lend bonuses of its own (the kampong home's upgraded range, home.js).
   if (obj?.homeFx) for (const [k, v] of Object.entries(obj.homeFx)) fx[k] = (fx[k] || 0) + v;
@@ -213,16 +217,16 @@ export function runSkillAction(game, a, resolver) {
     game.msg(obj.def.type === 'stall' ? 'Skill unlock: the stall is still stocked.' : 'Skill unlock: it holds for another go.');
     going = true;
   }
-  if (gained.length) game.tinkering?.wearGadget(skill);   // one use of the skill's gadget (tinkering.js)
+  if (gained.length && a.type !== 'garden') game.tinkering?.wearGadget(skill);   // one use of the skill's gadget (tinkering.js)
   if (going && roll(game, fx.quick)) going = resolver();
   return going;
 }
 
-/** Farming unlocks: { double (chance of an extra crop), grow (share faster) }. */
+/** Seeded patches: { double (chance of an extra crop), grow (share faster) }. */
 export const farmFx = (game) => unlockFx(game, 'farming');
 /** Roll a farming unlock's extra crop: 1 or 0. */
 export const extraCrop = (game) => { const n = roll(game, farmFx(game).double) ? 1 : 0; game.tinkering?.wearGadget('farming'); return n; };
-/** Grow ticks for a crop after the Farming unlocks. */
+/** Grow ticks for a crop after the Community Gardening unlocks. */
 export const growTicks = (game, ticks) => Math.max(1, Math.round(ticks * (1 - Math.min(0.5, farmFx(game).grow || 0))));
 
 /** After a fire catches: it burns longer, and a log may be kept. */

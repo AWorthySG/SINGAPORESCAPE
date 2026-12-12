@@ -5,6 +5,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
+import { Inventory } from '../src/game/inventory.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { xpForLevel, MAX_LEVEL, LIFE_MAX_LEVEL } from '../src/data/xp.js';
 import { SKILL_UNLOCKS, UNLOCK_LEVELS, UNLOCKS, GATHER_KINDS } from '../src/data/unlocks.js';
@@ -61,15 +62,36 @@ test('every life skill has an unlock at 10, 25, 50, 75 and 99, and named recipes
   assert.match(unlockTipText('mining', 30), /3 of 5|2 of 5/);
 });
 
-test('community gardens use gathering bonuses and the kopi counter and kueh steamer use workshop bonuses', () => {
+test('Community Gardening has one Kranji teleport and separate unlocks for seeded patches and shared beds', () => {
   const gardening = actionSkill({ type: 'garden' });
-  assert.equal(gardening, 'community_gardening');
+  assert.equal(gardening, 'farming');
   assert.ok(GATHER_KINDS.has('garden'));
-  assert.deepEqual(unlockFxAt(gardening, 75), { double: .05, keep: .10, quick: .05 });
+  assert.deepEqual(SKILL_UNLOCKS[gardening].filter((u) => u.teleport).map((u) => u.teleport), ['kranji']);
+  assert.deepEqual(unlockFxAt(gardening, 99), { double: .35, grow: .25 });
+  assert.deepEqual(unlockFxAt(gardening, 75, 'garden'), { double: .05, keep: .10, quick: .05 });
+  assert.deepEqual(unlockFxAt(gardening, 99, 'garden'), { double: .05 + .10, keep: .20, quick: .05 });
+});
+
+test('a shared bed uses its own double chance without using a seed drill', () => {
+  const game = {
+    skills: { level: () => 99 }, inventory: new Inventory(), msg() {},
+    tinkering: { addFx() { assert.fail('applied the seed drill'); }, wearGadget() { assert.fail('wore out the seed drill'); } },
+  };
+  const pick = () => runSkillAction(game, { type: 'garden', obj: { def: { gives: 'chilli' } } }, () => {
+    game.inventory.add('chilli', 1);
+    return false;
+  });
+  game._unlockSeed = 4096;   // first roll about 26%, between the two double chances
+  pick();
+  assert.equal(game.inventory.count('chilli'), 1);
+  game._unlockSeed = 1;   // first roll below either chance
+  pick();
+  assert.equal(game.inventory.count('chilli'), 3);
+});
+
+test('the kopi counter and kueh steamer use workshop bonuses', () => {
   for (const skill of ['kopi_brewing', 'kueh_making']) {
     assert.deepEqual(unlockFxAt(actionSkill({ type: 'recipe', skill }), 25), { save: .05, quick: .05 });
-  }
-  for (const skill of [gardening, 'kopi_brewing', 'kueh_making']) {
     assert.equal(SKILL_UNLOCKS[skill].find((u) => u.level === 50).teleport, 'kampong_glam');
   }
 });

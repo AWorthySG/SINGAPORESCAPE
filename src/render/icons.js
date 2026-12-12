@@ -1363,9 +1363,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   S.textile_arts = `<path d="M4 3h16v18H4z" fill="#bd7389" stroke="${OL}" stroke-width="1.2"/><path d="m12 6 5 6-5 6-5-6z" fill="#f5d495" stroke="${OL}" stroke-width="1"/>`;
   S.music = `<path d="M10 16V6l9-2v11M10 9l9-2" fill="none" stroke="${OL}" stroke-width="1.5"/><ellipse cx="7.5" cy="17" rx="3.5" ry="2.4" fill="#ecc681" stroke="${OL}"/><ellipse cx="16.5" cy="15" rx="3.5" ry="2.4" fill="#ecc681" stroke="${OL}"/>`;
   // Reuse each trade's closest painted tool in both the Skills window and the HUD.
-  export const skillArtAlias = { community_gardening: 'farming', kopi_brewing: 'tea_blending', kueh_making: 'cooking' };
+  export const skillArtAlias = { kopi_brewing: 'tea_blending', kueh_making: 'cooking' };
   export const skillArtTint = {
-    community_gardening: 'hue-rotate(28deg) saturate(1.32)',
     kopi_brewing: 'sepia(.92) saturate(1.7) brightness(.84)',
     kueh_making: 'hue-rotate(-36deg) saturate(1.15) brightness(1.08)',
   };

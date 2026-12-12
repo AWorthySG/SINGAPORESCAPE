@@ -17,7 +17,7 @@ import { SMELT, SMITH } from '../data/smithing.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { DISHES } from '../data/cooking.js';
 import { CRAFT } from '../data/crafting.js';
-import { CROPS, POTIONS, FLETCH, HUNT, HIDE_CRAFT, cropFor } from '../data/trades.js';
+import { CROPS, CROP_BY_SEED, POTIONS, FLETCH, HUNT, HIDE_CRAFT, cropFor } from '../data/trades.js';
 import { CONSTRUCT } from '../data/construction.js';
 import { HOME_UPGRADES } from './home.js';
 import { ISLAND_LIFE, LANDINGS, PATTERNS, PHOTO_ASSIGNMENTS, TUNES, VOYAGES } from '../data/islandlife.js';
@@ -79,8 +79,8 @@ export const SKILL_GUIDES = {
   beekeeping: { use: 'Keep bees at the twelve apiaries round the island (the first is just outside Kampong Glam) and, once built with Construction, at your kampong home. Put a hive frame in an empty hive; the bees fill it on their own clock, then calm them with a bee smoker and lift it out for honey and beeswax, now and then propolis or royal jelly. Farmer Lim (in Kampong Glam and Kranji) sells frames and smokers; a workbench builds frames from planks and wax. Home hives make the honey of the flowers growing in your patches nearby, and a working hive helps nearby crops give an extra one now and then. Honey goes into dishes, beeswax into candles and frames, propolis and royal jelly into brews.',
     where: [...APIARIES.map((a) => a.hive), HOME_HIVE] },
   wau: { use: 'Make Malay wau kites at a kite-maker\'s bench (by the Marina Bay and Punggol kite fields) from logs and feathers, the endgame kites with a bar for the bridle; you need a knife. Then fly them at a kite field: tap the windsock and the kite goes up for a few seconds; tug the string when a gust comes (the window\'s big button) to carry it higher, for more XP. A heavier kite needs more wind, so the later kites fly only at the windier fields (Changi, Punggol, the Celestial Peaks), and a storm grounds them all. A kite lasts ten flights. Every seventh day is kite festival day, when every flight wins prize money too. Hang your best kite on a pole beside your kampong home. Auto gather flies for you, flight after flight.', where: ['wau_bench', 'kite_field'] },
-  songbirds: { use: 'Buy a hand-reared fledgling from the keeper at the bird corner in Kampong Glam (its board), never a wild-caught bird. Train its song at the corner\'s cage hooks: a session lasts a few seconds and feeds the bird a handful of its favourite food (a Farming crop: chillies for a zebra dove, mangosteens for a magpie-robin...). Three times it pauses for your answer: whistle back in the pause (the window\'s big button) and it learns more song, for more XP. Each session raises its song towards its kind\'s best. Every Sunday of the island\'s calendar (the day after the kite festival) the singing contest is on: enter each bird once for prize money, ribbons and XP. A bird with its full song teaches you the Merbok\'s Call for the Music stages, and calls the wild birds close when you hunt (more second catches at traps). Higher levels keep more birds and better singers. Auto gather trains for you, session after session.', where: ['bird_corner'] },
-  farming: { use: 'Crops are herbs for Herblore and ingredients for hawker dishes. The farm shop sells every seed, the endgame ones too; Gardens by the Bay has more patches. About one harvest in 20 is a record harvest: the patch gives 10 to 140 times its yield again, with XP for every crop.', where: ['farm_patch'] },
+  songbirds: { use: 'Buy a hand-reared fledgling from the keeper at the bird corner in Kampong Glam (its board), never a wild-caught bird. Train its song at the corner\'s cage hooks: a session lasts a few seconds and feeds the bird a handful of its favourite food (a Community Gardening crop: chillies for a zebra dove, mangosteens for a magpie-robin...). Three times it pauses for your answer: whistle back in the pause (the window\'s big button) and it learns more song, for more XP. Each session raises its song towards its kind\'s best. Every Sunday of the island\'s calendar (the day after the kite festival) the singing contest is on: enter each bird once for prize money, ribbons and XP. A bird with its full song teaches you the Merbok\'s Call for the Music stages, and calls the wild birds close when you hunt (more second catches at traps). Higher levels keep more birds and better singers. Auto gather trains for you, session after session.', where: ['bird_corner'] },
+  farming: { use: 'Start in Kampong Glam. Each pick from a shared bed gives two ingredients for kopi or kueh, with no seeds needed. You can also buy seeds at the farm shop and plant them in farm patches. Both activities train Community Gardening. On seeded patches, about one harvest in 20 is a record harvest: the patch gives 10 to 140 times its yield again, with XP for every crop.', where: ['farm_patch'] },
   kampong_keeping: { use: 'Look after farm animals at the twelve farms round the island (the kampong hens in Kampong Glam to start) and, once built with Construction, in your kampong home\'s yard. Fill an animal pen\'s trough with kampong feed (Farmer Lim sells it); the animals eat and settle in on their own clock, then collect what they give: eggs, milk, wool, koi for a happy new pond, feathers and more. Feed them a treat they love from your farm (each animal\'s is listed below) for one more. Eggs and milk go into dishes, wool into knits, and the hens\' feathers into arrows. The animals are friends, never harmed. About one collection in 20 is a bumper day.',
     where: [...FARMS.map((f) => f.pen), HOME_PEN] },
   cooking: { use: 'Food heals you in a fight; better food heals more. From level 100 the endgame fish cook into dishes that heal a share of your life, and some boost you too.', where: ['range', 'fire'] },
@@ -104,17 +104,22 @@ export const SKILL_GUIDES = {
 };
 // Auto Gather can follow the best reachable source or a saved list of picks.
 const handPicked = ISLAND_TRADES.filter((s) => s.group === 'gathering').map((s) => s.id);
-export const PICK_SKILLS = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', ...handPicked]);
+export const PICK_SKILLS = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', ...handPicked, 'farming']);
 for (const id of PICK_SKILLS) {
   const guide = SKILL_GUIDES[id];
+  if (id === 'farming') {
+    guide.use += ' At higher levels you can pick an entire shared bed more often.';
+    continue;
+  }
   if (handPicked.includes(id)) guide.use += ' A lucky harvest can pick everything left in a patch at once.';
   guide.use += ' The farther your skill level is above the resource’s requirement, the more often you gather it all at once.';
 }
 export const ACTIVITY_SKILLS = ISLAND_LIFE.map((s) => s.id);
 export const GUIDE_SKILLS = Object.keys(SKILL_GUIDES);
-export const GATHER_SKILLS = [...PICK_SKILLS, 'farming', 'beekeeping', 'kampong_keeping', 'thieving', 'agility'];
+export const GATHER_SKILLS = [...PICK_SKILLS, 'beekeeping', 'kampong_keeping', 'thieving', 'agility'];
 // (Orchid Breeding grows on its own clock too, but its guide sits with the making skills: orchids and crosses as recipes.)
-// Gathering skills worked on their own clock (crops, hives, animals): their guide lists what you put in, as recipes.
+// Crops, hives and animals grow on their own clock. Community Gardening
+// also has shared beds, so it belongs to both check-ins and Auto Gather.
 export const CHECKIN_SKILLS = new Set(['farming', 'beekeeping', 'kampong_keeping']);
 // (Songbird Keeping trains on a timer, as Farming grows: its guide lists its birds, and what each eats, as recipes.)
 export const MAKE_SKILLS = ['smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'hawkering', 'enchanting', 'tinkering', 'orchids', 'wau', 'songbirds', ...Object.keys(TRADE_RECIPES)];
@@ -147,7 +152,7 @@ export function gatherSources() {
         note: d.night ? '+25% XP at night' : '' });
     } else if (d.type === 'forage' || d.type === 'garden') {
       add({ key: id, skill: d.skill, name: d.name, level: d.level, xp: d.xp, respawn: d.respawn, lasts: d.picks, objIds: [id],
-        gives: [d.gives, d.fibre].map((id) => ({ id, chance: 1 })), note: d.type === 'garden' ? 'Each pick gives both items' : 'Pick by hand' });
+        gives: [d.gives, d.fibre].map((id) => ({ id, chance: 1 })), note: d.type === 'garden' ? 'Shared bed · Each pick gives both items' : 'Pick by hand' });
     } else if (d.type === 'raincap') {
       add({ key: id, skill: 'herblore', name: d.name, xp: 18, objIds: [id],
         gives: [{ id: 'raincap_mushroom', min: 3, max: 3, chance: 1 }], note: 'Forage just after rain' });
@@ -254,7 +259,7 @@ export function allRecipes() {
     note: `a fledgling costs ${b.price.toLocaleString('en-GB')} coins · song up to ${b.maxSong} · each reply adds XP (auto training answers ${AUTO_ANSWERS} calls)` });
   for (const r of restoreRecipes()) add({ skill: 'archaeology', kind: 'restore', output: { id: r.result, qty: 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: 'brush' });
   for (const [id, p] of Object.entries(POTIONS)) add({ skill: 'herblore', kind: 'brew', output: { id, qty: 1 }, inputs: p.inputs.map(([i, qty]) => ({ id: i, qty })), level: p.level, xp: p.xp, label: p.name });
-  for (const c of CROPS.map((x) => cropFor(x[0]))) add({ skill: 'farming', kind: 'farm', output: { id: c.id, qty: c.yield[0], max: c.yield[1] }, inputs: [{ id: c.seed, qty: 1 }], level: c.level, xp: c.plantXp, harvestXp: c.harvestXp, label: c.name,
+  for (const c of CROPS.map((x) => cropFor(x[0]))) add({ skill: 'farming', kind: 'farm', output: { id: c.id, qty: c.yield[0], max: c.yield[1] }, inputs: [{ id: c.seed, qty: 1 }], level: c.level, xp: c.plantXp, harvestXp: c.harvestXp, label: c.name, grow: c.grow,
     note: `grows in ${Math.round(c.grow * TICK_S / 60 * 10) / 10} min, ${c.yield[0]}-${c.yield[1]} a harvest` });   // the harvest XP shows as a badge (skillguideui.js)
   // Beekeeping: a frame in a hive at an apiary (or at home, with its flower nearby) for that honey.
   for (const a of APIARIES) add({ skill: 'beekeeping', kind: 'hive', output: { id: a.honey, qty: HONEY_YIELD[0], max: HONEY_YIELD[1] }, inputs: [{ id: FRAME, qty: 1 }], level: a.level, xp: a.stockXp, harvestXp: a.harvestXp, label: a.honeyName,
@@ -301,7 +306,7 @@ export function recipeToolsFor(skill) {
   return Object.entries(ITEMS).filter(([, item]) => tags.has(item.tool)).map(([id, item]) => ({ id, tag: item.tool }));
 }
 
-const KIND_TITLE = { hive: 'Beekeeping', pen: 'Kampong Keeping', restore: 'Restoring', smelt: 'Smelting', smith: 'Smithing', cook: 'Cooking', dish: 'Hawker dishes', craft: 'Crafting', fletch: 'Fletching', brew: 'Herblore', farm: 'Farming', burn: 'Firemaking', bury: 'Prayer',
+const KIND_TITLE = { hive: 'Beekeeping', pen: 'Kampong Keeping', restore: 'Restoring', smelt: 'Smelting', smith: 'Smithing', cook: 'Cooking', dish: 'Hawker dishes', craft: 'Crafting', fletch: 'Fletching', brew: 'Herblore', farm: 'Community Gardening', burn: 'Firemaking', bury: 'Prayer',
   saw: 'Sawmill', kiln: 'Kiln', build: 'Workbench',
   wok: 'Stall wok', runes: 'Runes', glyphs: 'Glyphs', charms: 'Charms', cogs: 'Cogs', gadgets: 'Gadgets', kits: 'Repair kits', orchid: 'Orchids', cross: 'Crosses', kite: 'Kite-maker\'s bench', bird: 'Songbirds' };
 export const recipeKindTitle = (k) => KIND_TITLE[k] || TRADE_WORKSHOPS[k]?.name || k;
@@ -343,18 +348,21 @@ export function guideEntries(skill) {
   const activities = ISLAND_ENTRIES[skill];
   if (activities) return activities.map(({ name: label, detail, level, xp }) => ({ level, label, detail, xp })).sort((a, b) => a.level - b.level);
   const out = [];
-  if (GATHER_SKILLS.includes(skill) && !CHECKIN_SKILLS.has(skill)) {
+  if (GATHER_SKILLS.includes(skill)) {
     for (const s of gatherSources()) {
       if (s.skill !== skill) continue;
       let detail;
       if (skill === 'fishing' || skill === 'diving' || skill === 'archaeology') detail = s.note;
       else if (skill === 'agility') detail = s.note;
+      else if (skill === 'farming') detail = `Shared bed · Pick ${givesText(s.gives)}`;
       else if (skill === 'thieving') detail = s.npcId ? `Pickpocket: ${s.gives.map((g) => name(g.id)).join(', ')}` : `Loot: ${[givesText(s.gives), 'coins'].filter(Boolean).join(', ')}`;
       else detail = `${skill === 'hunter' ? 'Catches' : 'Gives'} ${givesText(s.gives)}${s.note.includes('night') ? ' (+25% XP at night)' : ''}`;
       out.push({ level: s.level, label: s.name, detail, objIds: s.objIds, xp: s.xp, source: s });
     }
-  } else if (skill === 'farming') {
-    for (const r of recipesFor('farming')) out.push({ level: r.level, label: r.label, detail: `Plant ${name(r.inputs[0].id)} in a farm patch`, objIds: ['farm_patch'], xp: r.xp, recipe: r });
+    if (!CHECKIN_SKILLS.has(skill)) return out;   // gathering sources are already sorted
+  }
+  if (skill === 'farming') {
+    for (const r of recipesFor('farming')) out.push({ level: r.level, label: r.label, detail: `Plant ${name(r.inputs[0].id)} in a farm patch`, objIds: r.stations, xp: r.xp, recipe: r });
   } else if (skill === 'beekeeping') {
     for (const r of recipesFor('beekeeping')) out.push({ level: r.level, label: r.label, detail: `Stock a hive with a frame: ${r.note}`, objIds: r.stations, xp: r.xp, recipe: r });
   } else if (skill === 'kampong_keeping') {
@@ -390,6 +398,31 @@ export function guideEntries(skill) {
 }
 
 // ---------------- Where things are ----------------
+
+/** The guide and the life shortcut prefer the nearest ripe crop, then
+ *  an empty patch with a usable seed. A growing crop is only a check-in. */
+export function patchToTend(game) {
+  const lvl = game.skills.level('farming'), p = game.playerTile?.() || game.player;
+  let seeds = 0;
+  for (const sl of game.inventory?.slots || []) {
+    if (sl && CROP_BY_SEED[sl.id] && cropFor(CROP_BY_SEED[sl.id][0]).level <= lvl) seeds += sl.qty;
+  }
+  const ripe = new Map();
+  const nearer = (a, b) => !b || (p && (a.x - p.x) ** 2 + (a.y - p.y) ** 2 < (b.x - p.x) ** 2 + (b.y - p.y) ** 2);
+  let harvest = null, empty = null, growing = null;
+  for (const o of game._farms || game.world?.objects || []) {
+    if (o.def?.type !== 'farm') continue;
+    if (!o.crop) {
+      if (nearer(o, empty)) empty = o;
+    } else if (o.growLeft > 0) {
+      if (!growing || o.growLeft < growing.growLeft) growing = o;
+    } else {
+      if (nearer(o, harvest)) harvest = o;
+      if (nearer(o, ripe.get(o.crop))) ripe.set(o.crop, o);
+    }
+  }
+  return { obj: harvest || (seeds ? empty : null), ready: !!harvest, seeds, ripe, empty, growing };
+}
 
 /** The regions each kind of world object stands in, read from where the world
  *  actually placed them (as the codex does for creatures). Worked out once per

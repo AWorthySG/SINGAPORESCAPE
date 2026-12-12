@@ -1748,12 +1748,12 @@ function faceWork(p, o) {
 const FX = {
   woodcutting: 'chips', mining: 'sparks', fishing: 'splash', cooking: 'puff', smithing: 'anvil', crafting: 'glint',
   fletching: 'shavings', construction: 'shavings', enchanting: 'glint', tinkering: 'anvil', hawkering: 'puff', firemaking: 'embers',
-  farming: 'clods', foraging: 'leafbits', community_gardening: 'leafbits', orchids: 'leafbits', herblore: 'leafbits', hunter: 'grass', prayer: 'holy',
+  farming: 'clods', foraging: 'leafbits', orchids: 'leafbits', herblore: 'leafbits', hunter: 'grass', prayer: 'holy',
 };
 function beatFx(game, skillId, a) {
   if (game.lowFx || !game._pushParticle) return;
-  const recipeFx = a?.type === 'recipe' && a.skill === skillId ? CLIPS[actionClipId(a)]?.fx : null;
-  const kind = recipeFx || FX[skillId];
+  const useClip = (a?.type === 'recipe' && a.skill === skillId) || (a?.type === 'garden' && skillId === 'farming');
+  const kind = (useClip && CLIPS[actionClipId(a)]?.fx) || FX[skillId];
   if (!kind) return;
   const o = a?.obj, p = game.player;
   const pc = p.renderCenter ? p.renderCenter() : { x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2 };

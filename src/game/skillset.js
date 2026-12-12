@@ -156,6 +156,13 @@ export class Skills {
     for (const id of SKILL_IDS) {
       if (Number.isFinite(data[id])) this.xp[id] = legacyCurve ? migrateLegacySkillXp(id, data[id]) : data[id];
     }
+    // Two older skills now share one XP pool. Read both amounts from the
+    // snapshot, never from a prior load. Only "farming" is written back.
+    if (Number.isFinite(data.community_gardening)) {
+      const cropXp = Number.isFinite(data.farming) ? Math.max(0, this.xp.farming) : 0;
+      const bedXp = Math.max(0, data.community_gardening);
+      this.xp.farming = Math.min(maxXpFor('farming'), cropXp + (legacyCurve ? migrateLegacySkillXp('farming', bedXp) : bedXp));
+    }
     // Floor every skill up to its starting baseline so older / weak saves
     // automatically receive the buffed starting stats.
     for (const id of SKILL_IDS) {

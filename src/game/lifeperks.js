@@ -44,8 +44,8 @@ export const LIFE_PERKS = {
   fletching: { stat: 'haste', max: 15.8, label: 'attack speed', unit: '%' },
   herblore: { stat: 'lifesteal', max: 8.4, label: 'lifesteal', unit: '%' },
   hunter: { stat: 'bossDmg', max: 21, label: 'boss and champion damage', unit: '%' },
-  farming: { stat: 'aoe', max: 31.5, label: 'area damage', unit: '%' },
-  // Kampong Keeping: a sturdy farmhand, as a little more area damage (Farming's stat: the two add up).
+  farming: { stat: 'aoe', max: 37.8, label: 'area damage', unit: '%' },
+  // Kampong Keeping: a sturdy farmhand adds to Community Gardening's area damage.
   kampong_keeping: { stat: 'aoe', max: 15.8, label: 'area damage', unit: '%' },
   thieving: { stat: 'extra', max: 12.6, label: 'chance of an extra strike', unit: '%' },
   // Diving shares Fishing's stat (the sea's own perk): the two add up.
@@ -56,7 +56,7 @@ export const LIFE_PERKS = {
   hawkering: { stat: 'haste', max: 12.6, label: 'attack speed', unit: '%' },
   // Archaeology: the patience of a dig, as a little more crit damage (Mining's stat: the two add up).
   archaeology: { stat: 'critDmg', max: 31.5, label: 'crit damage', unit: '%' },
-  // Orchid Breeding: a breeder's patience across a whole bench, as a little area damage (Farming's stat: the two add up).
+  // Orchid Breeding adds to Community Gardening's area damage.
   orchids: { stat: 'aoe', max: 15.8, label: 'area damage', unit: '%' },
   // Enchanting: an eye for where a great foe's power runs thin (Hunter's stat: the two add up).
   enchanting: { stat: 'bossDmg', max: 10.5, label: 'boss and champion damage', unit: '%' },
@@ -76,7 +76,6 @@ export const LIFE_PERKS = {
   pottery: { stat: 'pierce', max: 4.2, label: 'armour pierce', unit: '%' },
   tea_blending: { stat: 'lifesteal', max: 3.2, label: 'lifesteal', unit: '%' },
   papermaking: { stat: 'crit', max: 4.2, label: 'crit chance', unit: '%' },
-  community_gardening: { stat: 'aoe', max: 6.3, label: 'area damage', unit: '%' },
   kopi_brewing: { stat: 'haste', max: 4.2, label: 'attack speed', unit: '%' },
   kueh_making: { stat: 'mobDmg', max: 6.3, label: 'damage vs normal monsters', unit: '%' },
 };
