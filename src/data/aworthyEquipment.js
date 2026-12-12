@@ -1,9 +1,31 @@
 import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 // The pinnacle workshop uses late-boss crests and the island's existing materials.
-export const AWORTHY_WEAR_LEVEL = 450;
-export const AWORTHY_CRAFT_LEVEL = 425;
+export const AWORTHY_WEAR_LEVEL = 1000;
+export const AWORTHY_CRAFT_LEVEL = 1000;
 export const AWORTHY_CREST = 'aworthy_crest';
 export const AWORTHY_CREST_REWARDS = Object.freeze({ eternal_wyrm: 1, singa_of_temasek: 2, jade_dragon: 3 });
+
+// Each workshop material has two sources. A crafter can make it entirely
+// from gathered resources, or earn it from the encounter that inspired it.
+export const HIGH_TIERS = [
+  { key: 'sunstone', name: 'Sunstone', level: 500, material: 'sunstone_heart', materialName: 'Sunstone heart',
+    boss: 'spirit_of_badang', inputs: [['empyrean_bar', 1], ['ruby', 2], ['eternal_ash', 2]],
+    art: 'ruby', tint: 'sepia(.82) hue-rotate(-25deg) saturate(2.7)', finish: 'Warm copper veins catch the light.' },
+  { key: 'tempest', name: 'Tempest', level: 600, material: 'tempest_pearl', materialName: 'Tempest pearl',
+    boss: 'monsoon_weaver', inputs: [['empyrean_nacre', 2], ['sapphire', 3], ['empyrean_logs', 1]],
+    art: 'pearl', tint: 'sepia(.85) hue-rotate(158deg) saturate(2.5)', finish: 'Blue enamel ripples like rain on the strait.' },
+  { key: 'verdant', name: 'Verdant', level: 700, material: 'verdant_resin', materialName: 'Verdant resin',
+    boss: 'bunian_queen', inputs: [['empyrean_logs', 3], ['emerald', 2], ['dawnfern_frond', 2]],
+    art: 'emerald', tint: 'sepia(.82) hue-rotate(86deg) saturate(2.4)', finish: 'Tiny fern leaves lie beneath green lacquer.' },
+  { key: 'eclipse', name: 'Eclipse', level: 800, material: 'eclipse_shard', materialName: 'Eclipse shard',
+    boss: 'eclipse_archivist', inputs: [['empyrean_ash', 4], ['celestial_crystal', 2], ['empyrean_bar', 2]],
+    art: 'starmetal_ore', tint: 'sepia(.9) hue-rotate(225deg) saturate(3) brightness(.86)', finish: 'A violet rim glows around a dark centre.' },
+  { key: 'aurora', name: 'Aurora', level: 900, material: 'aurora_prism', materialName: 'Aurora prism',
+    boss: 'celestial_garuda', inputs: [['empyrean_nacre', 4], ['diamond', 3], ['dawn_silk_paper', 2]],
+    art: 'celestial_crystal', tint: 'sepia(.7) hue-rotate(125deg) saturate(2) brightness(1.14)', finish: 'Pale bands of turquoise shimmer across the surface.' },
+];
+
+export const highGearId = (tier, id) => id.replace(/^aworthy_/, tier.key + '_');
 
 const weapon = [
   ['dagger', 'Dawnpoint dagger'], ['sword', 'Oathkeeper sword'], ['scimitar', 'Tidecrest scimitar'], ['mace', 'Sunwarden mace'],
