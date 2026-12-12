@@ -126,6 +126,16 @@ export function handleGameShortcut(e, game, ui) {
 
   const control = e.target?.closest?.('button, a, summary, [role="button"], [role="tab"], [tabindex]');
   if (key === 'tab' && (e.shiftKey || control || e.target?.closest?.('#sidepanel, #chatbox, #ability-bar'))) return false;
+  if (key === ' ') {
+    if (e.shiftKey || control) return false;
+    e.preventDefault();
+    const action = game.player.action;
+    // Protect the approach to a living target and the hand-off after a kill.
+    if ((action?.type === 'attack' && action.npc?.alive) || (game.autoBattle && game._autoRetarget)) return true;
+    handsOn(game);
+    game.interact();
+    return true;
+  }
 
   const view = panelKeys[shortcut];
   const run = actionByKey.get(shortcut);
