@@ -2,13 +2,14 @@
 // at a steady rate. The current skill curve gradually adds 15% to those
 // per-level costs by level 60. XP awards use their own rules.
 import { SKILLS } from './skills.js';
+import { RESOURCE_LEVEL_CAP } from './resourcelevels.js';
 
 export const MAX_LEVEL = 9999;
 export const COMBAT_MAX_LEVEL = 99999;
 // The life skills (every skill outside the Combat group) go on to 30,000 (the
 // owner's ask). MAX_LEVEL stays where their bonuses' slopes are measured from:
 // each grows to its old top at 9999 as before, then on at the same pace.
-export const LIFE_MAX_LEVEL = 30000;
+export const LIFE_MAX_LEVEL = RESOURCE_LEVEL_CAP;
 // The skills that go all the way to COMBAT_MAX_LEVEL (Strength mirrors Melee).
 export const COMBAT_SKILLS = new Set(['attack', 'strength', 'ranged', 'magic']);
 export const LIFE_SKILLS = new Set(SKILLS.filter((s) => s.group !== 'combat').map((s) => s.id));
