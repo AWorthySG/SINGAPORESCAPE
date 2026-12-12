@@ -5891,14 +5891,14 @@ export class UI {
   }
 
   // Dialogue -----------------------------------------------------------
-  openDialogue(npc, given = null) {   // `given`: a ready tree (a quest choice, pathui.js)
+  openDialogue(npc, given = null, questId = null) {   // `given`: a ready tree (a quest choice, pathui.js)
     if (npc.def.dialogue === 'slayer') return this.openSlayerMaster(npc);
     if (npc.def.dialogue === 'pest') return openPestOfficer(this, npc);   // Pest Control contracts (cullingui.js)
     if (npc.def.dialogue === 'museum') return openMuseum(this, npc);   // Archaeology's museum (museumui.js)
     if (npc.def.dialogue === 'story') return this.game.story?.talkTo(npc);   // a story messenger (story.js)
     if (npc.homecoming && !given) return openConversation(this, npc, npc.homecoming);
     const town = !given && townConsequenceDialogue(this.game, npc);
-    const tree = given || personalise(this.game, npc, town || (npc.def.moral ? this._moralTree(npc.def.moral) : npc.def.dialogue === 'region' ? regionDialogue(this.game, npc) : getDialogue(npc.def.dialogue)));   // memory.js
+    const tree = given || personalise(this.game, npc, town || (npc.def.moral ? this._moralTree(npc.def.moral) : npc.def.dialogue === 'region' ? regionDialogue(this.game, npc, questId) : getDialogue(npc.def.dialogue)));   // memory.js
     if (!tree) { this.game.msg(`${npc.name} has nothing to say.`); return false; }
     openConversation(this, npc, tree);
   }

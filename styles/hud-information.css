@@ -545,27 +545,53 @@
 }
 
 @media (min-width: 541px) and (hover: hover) and (pointer: fine) {
-  #game-root #chatbox:not(.collapsed):not(.quiet) {
-    /* Keep the open log beside the dock when there is room for readable lines.
-       On narrower layouts, lift it over the dock and use the space above it. */
-    --log-side-room: calc(var(--dock-left) - var(--dock-edge) - 10px);
-    --log-open-bottom: calc(var(--dock-bottom) + var(--log-dock-height, 178px) + 8px);
+  #game-root:has(#auto-pause:not([hidden])) { --log-pause-room: 44px; }
+  #game-root #chatbox {
+    --log-scale: var(--hud-z, 1);
+    --log-side-room: calc((var(--dock-left) - var(--dock-edge) - var(--dock-log-gap)) / var(--log-scale));
+    --log-above-room: calc((100vw - var(--dock-right) - var(--dock-edge)) / var(--log-scale));
+    --log-above-width: min(var(--log-above-room), var(--log-width, 180px));
+    --log-lift: calc(var(--log-dock-height, 178px) + var(--log-pause-room, 0px) + var(--dock-log-gap) / var(--log-scale));
+    --log-open-bottom: calc(var(--dock-bottom) / var(--log-scale) + var(--log-lift));
+    left: calc(var(--dock-edge) / var(--log-scale));
     bottom: var(--log-open-bottom);
-    max-width: calc(100vw - var(--dock-right) - var(--dock-edge));
-    max-height: max(132px, calc(100dvh - var(--log-open-bottom) - 64px));
+    max-width: var(--log-above-width);
+    max-height: max(132px, calc((100dvh - 64px) / var(--log-scale) - var(--log-open-bottom)));
   }
+  #game-root #chatbox:not(.collapsed, .quiet) {
+    --log-min-room: var(--dock-log-min);
+    --log-width: 440px;
+    container-type: inline-size;
+  }
+  #game-root #chatbox.reading:not(.collapsed, .quiet) { --log-width: 640px; }
+
+  /* Align with the dock when the Log fits. Lift it above the measured dock
+     in very narrow windows or when the open side panel needs the space. */
   @supports (width: calc(1px * sign(1px))) {
-    #game-root #chatbox:not(.collapsed):not(.quiet) {
-      --log-above-dock: max(0, sign(360px - var(--log-side-room)));
-      --log-open-bottom: calc(var(--dock-bottom) + (var(--log-dock-height, 178px) + 8px) * var(--log-above-dock));
-      max-width: calc(var(--log-side-room) + (100vw - var(--dock-right) - var(--dock-edge) - var(--log-side-room)) * var(--log-above-dock));
+    #game-root #chatbox {
+      --log-above-dock: max(0, sign(var(--log-min-room, 118px) - var(--log-side-room)));
+      --log-open-bottom: calc(var(--dock-bottom) / var(--log-scale) + var(--log-lift) * var(--log-above-dock));
+      --log-side-right: calc((100vw - var(--dock-left) + var(--dock-log-gap)) / var(--log-scale));
+      --log-above-right: calc((100vw - var(--dock-edge)) / var(--log-scale) - var(--log-above-width));
+      left: auto;
+      right: calc(var(--log-side-right) + (var(--log-above-right) - var(--log-side-right)) * var(--log-above-dock));
+      max-width: calc(var(--log-side-room) + (var(--log-above-width) - var(--log-side-room)) * var(--log-above-dock));
     }
+  }
+
+  @container (max-width: 270px) {
+    #game-root #chatbox #chat-head { gap: 4px; padding-inline: 6px; }
+    #game-root #chatbox #chat-title { font-size: 16px; gap: 4px; }
+    #game-root #chatbox #chat-title .chat-title-icon .hud-control-art { width: 18px; height: 18px; }
+    #game-root #chatbox :is(#chat-pin, #chat-size) { padding-inline: 5px; font-size: 12px; }
+    #game-root #chatbox #chat-collapse { min-width: 30px; }
   }
 }
 
 @media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
-  #game-root #chatbox:not(.collapsed):not(.quiet) { width: 540px; height: clamp(244px, 34dvh, 310px); }
+  #game-root #chatbox:not(.collapsed):not(.quiet) { --log-width: 540px; width: 540px; height: clamp(244px, 34dvh, 310px); }
   #game-root #chatbox.reading:not(.collapsed):not(.quiet) {
+    --log-width: 640px;
     width: 640px;
     height: min(56dvh, 480px);
   }

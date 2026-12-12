@@ -264,18 +264,6 @@
   #game-root #ability-bar #auto-seg { grid-area: seg; align-self: center; }
 }
 
-/* ---------- Smaller mouse windows (the dock in two wrapped rows) ---------- */
-/* The card sits at the start of the top row (hud-desktop.css), the skills
-   under it (or, while gathering, the life cards beside it). */
-@media (min-width: 541px) and (max-width: 1023px) and (hover: hover) and (pointer: fine) {
-  /* The log stands just above the dock here (hud-desktop.css): it clears
-     the card's two rows (one more with the Grave button) and steps up over
-     the pause chip. */
-  #game-root { --dk-log-lift: 18px; }
-  #game-root:has(#play-hud .ph-grave:not(.hidden)) { --dk-log-lift: 42px; }
-  #game-root:has(#auto-pause:not([hidden])) { --dk-log-lift: 66px; }
-  #game-root:has(#play-hud .ph-grave:not(.hidden)):has(#auto-pause:not([hidden])) { --dk-log-lift: 90px; }
-}
 /* A narrow mouse window: the card at the foot of the screen with the life
    cards (or the skills) beside it, the chip just above it. The quick
    actions and the log stand at set heights over the bar: they step up for

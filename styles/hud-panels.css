@@ -1261,12 +1261,7 @@ body > #acct-overlay {
   #game-root #minimap-panel { zoom: var(--hud-z); }
   #game-root #quest-tracker { zoom: calc(1.7 * var(--hud-z)); }
   body.boss-on #game-root #quest-tracker { max-width: calc(min(320px, calc((100vw - var(--dock-target-width)) / 2 - 22px)) / (1.7 * var(--hud-z))); }
-  #game-root #chatbox {
-    zoom: var(--hud-z);
-    left: calc(var(--dock-edge) / var(--hud-z));
-    bottom: calc(var(--dock-bottom) / var(--hud-z));
-    max-width: calc((var(--dock-left) - var(--dock-edge) - 10px) / var(--hud-z));
-  }
+  #game-root #chatbox { zoom: var(--hud-z); }
   #game-root #centre-hud,
   #game-root:has(#sidepanel:not(.collapsed)) #centre-hud,
   #game-root:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud {
