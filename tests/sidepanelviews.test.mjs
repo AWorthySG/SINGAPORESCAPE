@@ -27,9 +27,9 @@ test('every rule is scoped to the game and wins by weight, not !important', () =
   }
 });
 
-test('Skills: a petrol banner, pill filters with the chosen one petrol, cards with a mint XP bar', () => {
+test('Skills: a petrol banner, coloured group filters and cards with a mint XP bar', () => {
   assert.match(css, /#game-root #sidepanel #skills-total \{[^}]*background: var\(--sv-banner\)/);
-  assert.match(css, /#skills-jump button\[aria-current="true"\] \{[^}]*background: var\(--sv-petrol\)/);
+  assert.match(css, /#skills-jump button\[aria-current="true"\] \{[^}]*background: var\(--sv-group-ink/);
   assert.match(css, /#game-root #skills-grid \.skill-cell \{[^}]*display: grid;[^}]*border: 2px solid var\(--sv-ink\)/);
   assert.match(css, /#game-root #skills-grid \.skill-desc \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/, 'one line');
   assert.match(css, /#game-root #skills-grid \.skill-xp \.xp-bar \{[^}]*background: var\(--sv-mint\)/);
@@ -44,7 +44,8 @@ test('Gear, Bag and tips: a mint Equip best, cream slots that keep their tints, 
   assert.doesNotMatch(css, /gear-(up|down)|gm-badge/, 'the arrow stickers keep their own corner rules');
   assert.match(css, /#game-root #tooltip::after \{ content: none; \}/, 'no dotted paper corners');
   assert.match(css, /#game-root #tooltip \.item-tip-title \{[^}]*background: var\(--sv-banner\)/);
-  assert.match(css, /#game-root #sidepanel #panel-tabs \.tab-btn\.active \{[^}]*background: var\(--dk-mint/, 'the open tab is the dock\'s mint, not brass');
+  const palette = strip(read('styles/interface-colours.css'));
+  assert.match(palette, /#game-root #sidepanel #panel-tabs \.tab-btn\.active \{[^}]*background: var\(--panel-wash\)/, 'the open tab uses its section colour');
 });
 
 test('Blessings: pill filters that fit, a mint Faith meter, locked slots as cream with a lock pill', () => {

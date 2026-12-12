@@ -149,7 +149,7 @@ import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
-import { SETTING_NOTES, GRAPHICS_PRESET_NAMES, graphicsPreset, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
+import { SETTING_NOTES, GRAPHICS_PRESET_NAMES, contentPackSettings, graphicsPreset, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { depthRequested, keepDepth } from '../render/depthview.js';
@@ -1476,7 +1476,10 @@ export class UI {
     if (view === 'passives') this._renderClassPassives();
     if (view === 'inventory' && this._invStale) this.renderInventory();   // likewise
     if (view === 'story') this.renderStoryPanel?.();  // (storyui.js) likewise
-    if (view === 'settings') this._refreshDisplaySettings?.();
+    if (view === 'settings') {
+      this._refreshDisplaySettings?.();
+      if (this._setPage === 'Display') this._contentPackSettings?.refresh();
+    }
     // The skills list carries a name + description per row, so it gets more room.
     document.getElementById('sidepanel')?.classList.toggle('wide', view === 'skills');
     this.winMem?.panelShown(tab, view, previousScroll);   // restore after the new content has a height
@@ -3298,6 +3301,7 @@ export class UI {
         cell.className = 'skill-cell';
         cell.dataset.search = `${sk.name} ${sk.desc || ''}`;
         cell.dataset.group = grp.id;
+        cell.dataset.skill = sk.id;
         // A card: the painted icon in a tile, the name and a level pill, the
         // description on one line, the perks as small pills and a mint XP bar
         // (the bar sits in its own track, so its width is the level's share).
@@ -3344,17 +3348,17 @@ export class UI {
     const nav = this.el.skillsJump;
     if (!nav || nav.childElementCount) return;
     const panel = grid.closest('#panel-body');
-    // The pill of the group in view is the chosen one (petrol, aria-current):
+    // The pill of the group in view is marked with aria-current:
     // set on a tap, and kept up to date as the list scrolls under the pinned row.
     const buttons = [];
     const mark = (group) => {
-      for (const b of buttons) { if (b._group === group) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
+      for (const b of buttons) { if (b.dataset.group === group) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
     };
     for (const { id, name } of SKILL_GROUPS) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = name;
-      button._group = id;
+      button.dataset.group = id;
       button.addEventListener('click', () => {
         const heading = grid.querySelector(`#skills-group-${id}`);
         if (!heading || !panel) return;
@@ -4566,6 +4570,7 @@ export class UI {
       link.addEventListener('click', () => {
         this._setPage = label;
         showSettingsPage(p, label);
+        if (label === 'Display') this._contentPackSettings?.refresh();
         h.style.scrollMarginBlockStart = (jump.offsetHeight + 6) + 'px';
         h.focus({ preventScroll: true });
         h.scrollIntoView({ block: 'start' });
@@ -4696,6 +4701,7 @@ export class UI {
       window.dispatchEvent(new Event('resize'));   // re-size the canvas for the new quality
       this._refreshDisplaySettings?.();
     });
+    group.appendChild(this._contentPackSettings ||= contentPackSettings());
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
     // not showing although on: paused to keep a slow moment smooth, or Low graphics.
     // A tap while paused turns it back on (and keeps it on for the visit).

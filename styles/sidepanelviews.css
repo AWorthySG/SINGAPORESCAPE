@@ -7,8 +7,7 @@
      group pills of #skills-jump, a card per skill);
    - the Gear tab (the Equip best bar, the worn slots, the worn list and the
      gear guide rows) and the Bag (its search row and slots);
-   - the item tip (#tooltip) and the touch screens' hold card;
-   - the chosen button of the bottom tab row.
+   - the item tip (#tooltip) and the touch screens' hold card.
    The Blessings view keeps its own sheet (blessings.css). This sheet loads
    after every panel sheet and repeats #game-root and the panel ids, so its
    rules win over the older ones without !important. */
@@ -120,7 +119,28 @@
 }
 #game-root #skills-total .sk-meter i { display: block; height: 100%; min-width: 4px; border-radius: inherit; background: var(--sv-mint); }
 
-/* ---------- Skills: the group pills (they stick under the panel's top) ---------- */
+/* ---------- Skills: one palette per group, shared by its pill, heading and cards ---------- */
+#game-root #sidepanel :is(#skills-jump, #skills-grid) :is([data-group="combat"], [data-filter-heading="combat"]) {
+  --sv-group-ink: #754c31;
+  --sv-group-wash: #f7e7d8;
+  --sv-group-edge: #cd9a72;
+}
+#game-root #sidepanel :is(#skills-jump, #skills-grid) :is([data-group="gathering"], [data-filter-heading="gathering"]) {
+  --sv-group-ink: #285949;
+  --sv-group-wash: #e4f1df;
+  --sv-group-edge: #88b79a;
+}
+#game-root #sidepanel :is(#skills-jump, #skills-grid) :is([data-group="making"], [data-filter-heading="making"]) {
+  --sv-group-ink: #705516;
+  --sv-group-wash: #f7edce;
+  --sv-group-edge: #c9aa59;
+}
+#game-root #sidepanel :is(#skills-jump, #skills-grid) :is([data-group="other"], [data-filter-heading="other"]) {
+  --sv-group-ink: #5a496d;
+  --sv-group-wash: #eee7f5;
+  --sv-group-edge: #b49ac8;
+}
+
 #game-root #sidepanel #skills-jump {
   gap: 6px;
   padding: 8px 9px;
@@ -131,20 +151,22 @@
   flex: 1 1 auto;
   min-height: 40px;
   padding: 3px 6px;
-  border: 1.5px solid var(--sv-ink);
+  border: 1.5px solid var(--sv-group-ink, var(--sv-ink));
   border-radius: 999px;
-  background: var(--sv-cream);
-  color: var(--sv-ink);
+  background: var(--sv-group-wash, var(--sv-cream));
+  color: var(--sv-group-ink, var(--sv-ink));
   box-shadow: var(--sv-pill-shadow);
   font: 900 min(var(--fs-sm), 16px) / 1.15 var(--font);
 }
 #game-root #sidepanel #skills-jump button[aria-current="true"] {
-  background: var(--sv-petrol);
-  color: var(--sv-cream);
+  background: var(--sv-group-ink, var(--sv-petrol));
+  color: var(--sv-cream-hi);
   box-shadow: 0 2px 0 var(--sv-ink);
 }
 @media (hover: hover) {
-  #game-root #sidepanel #skills-jump button:not([aria-current="true"]):hover { background: var(--sv-hover); }
+  #game-root #sidepanel #skills-jump button:not([aria-current="true"]):hover {
+    background: color-mix(in srgb, var(--sv-group-edge, var(--sv-hover)) 28%, var(--sv-group-wash, var(--sv-cream)));
+  }
 }
 #game-root #sidepanel #skills-jump button:active { translate: 0 2px; box-shadow: none; }
 #game-root #sidepanel #skills-jump button:focus-visible { outline: 3px solid var(--sv-mint); outline-offset: 2px; }
@@ -163,20 +185,20 @@
   #game-root #sidepanel #skills-jump button { min-width: 44px; }
 }
 
-/* ---------- Skills: bold navy group headings ---------- */
+/* ---------- Skills: group headings ---------- */
 #game-root #skills-grid { gap: 8px; }
 #game-root #skills-grid .skill-group {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 12px 1px 0;
-  color: var(--sv-ink);
+  color: var(--sv-group-ink, var(--sv-ink));
   font: 900 var(--fs-md) / 1.2 var(--font);
   letter-spacing: 0;
   text-transform: none;
 }
 #game-root #skills-grid .skill-group:first-child { margin-top: 2px; }
-#game-root #skills-grid .skill-group::after { content: ""; flex: 1; border-top: 1.5px solid var(--sv-line); }
+#game-root #skills-grid .skill-group::after { content: ""; flex: 1; border-top: 1.5px solid var(--sv-group-edge, var(--sv-line)); }
 #game-root #skills-grid .skill-group:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
 
 /* ---------- Skills: a card per skill ---------- */
@@ -195,7 +217,7 @@
   padding: 8px 12px 9px 8px;
   border: 2px solid var(--sv-ink);
   border-radius: 14px;
-  background: var(--sv-cream);
+  background: var(--sv-group-wash, var(--sv-cream));
   color: var(--sv-ink);
   box-shadow: var(--sv-shadow);
   font: inherit;
@@ -208,14 +230,28 @@
   grid-column: 4;
   grid-row: 1 / 5;
   margin: 0;
-  color: var(--sv-petrol);
+  color: var(--sv-group-ink, var(--sv-petrol));
   font: 900 1.35em / 1 var(--font);
 }
 @media (hover: hover) {
-  #game-root #skills-grid .skill-cell:hover { background: var(--sv-hover); box-shadow: var(--sv-shadow); transform: none; }
+  #game-root #skills-grid .skill-cell:hover {
+    background: color-mix(in srgb, var(--sv-group-wash, var(--sv-cream)) 55%, var(--sv-cream-hi));
+    box-shadow: var(--sv-shadow);
+    transform: none;
+  }
 }
 #game-root #skills-grid .skill-cell.has-guide:active { translate: 0 2px; box-shadow: 0 1px 0 rgb(20 32 43 / 16%); }
 #game-root #skills-grid .skill-cell:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
+
+/* Combat rows share a copper surface. Each discipline carries its own icon tint. */
+#game-root #skills-grid [data-skill="attack"] { --sv-discipline: #a96140; }
+#game-root #skills-grid [data-skill="hitpoints"] { --sv-discipline: #b85a7e; }
+#game-root #skills-grid [data-skill="defence"] { --sv-discipline: #557eab; }
+#game-root #skills-grid [data-skill="ranged"] { --sv-discipline: #67894c; }
+#game-root #skills-grid [data-skill="magic"] { --sv-discipline: #8166b8; }
+#game-root #skills-grid [data-skill="prayer"] { --sv-discipline: #b78a31; }
+#game-root #skills-grid [data-skill="slayer"] { --sv-discipline: #747082; }
+
 #game-root #skills-grid .skill-icon {
   grid-column: 1;
   grid-row: 1 / 5;
@@ -224,8 +260,10 @@
   width: 52px;
   height: 52px;
   border: 1.5px solid var(--sv-ink);
+  border-color: color-mix(in srgb, var(--sv-discipline, var(--sv-group-edge, var(--sv-ink))) 55%, var(--sv-ink));
   border-radius: 12px;
   background: var(--sv-cream-hi);
+  background: color-mix(in srgb, var(--sv-discipline, var(--sv-group-edge, var(--sv-cream-hi))) 32%, var(--sv-cream-hi));
 }
 #game-root #skills-grid .skill-icon :is(img, svg) { display: block; width: 44px; height: 44px; object-fit: contain; }
 #game-root #skills-grid .skill-text { display: contents; }
@@ -667,18 +705,6 @@
 }
 #game-root #tooltip .tc-actions button:first-child { background: var(--sv-mint); color: var(--sv-ink); box-shadow: 0 2px 0 var(--sv-ink); }
 #game-root #tooltip .tc-actions button:active { translate: 0 2px; box-shadow: none; }
-
-/* ---------- The bottom tab row: the open tab as the dock's "on" pill ---------- */
-/* Mint with a deep green edge, as an Auto pill that is on (dock.css), in
-   place of the brass ring. */
-#game-root #sidepanel #panel-tabs .tab-btn.active {
-  border-color: var(--dk-mint-edge, #1f6e47);
-  background: var(--dk-mint, #a8ebbf);
-  color: var(--sv-ink);
-  box-shadow: 0 2px 0 #62c487, inset 0 0 0 1.5px rgb(255 255 255 / 55%);
-}
-#game-root #sidepanel #panel-tabs .tab-btn.active .tab-label { color: var(--sv-ink); }
-#game-root #sidepanel #panel-tabs .tab-btn.active:focus-visible { outline-color: var(--sv-cream); }
 
 /* ---------- Bigger menu text (Settings) still steps these up ---------- */
 #game-root #sidepanel.menu-big #skills-grid .skill-desc { font-size: var(--fs-sm); }

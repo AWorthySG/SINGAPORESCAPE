@@ -1,0 +1,78 @@
+/* Each section's colour carries from its dock button to its open panel.
+   Action, progress and item quality colours still come from their own sheets. */
+#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="inventory"]),
+#game-root #sidepanel #panel-tabs .tab-btn[data-view="inventory"] {
+  --panel-colour: #70491f;
+  --panel-wash: #f9e9c8;
+  --panel-edge: #d7a758;
+}
+#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="equipment"]),
+#game-root #sidepanel #panel-tabs .tab-btn[data-view="equipment"] {
+  --panel-colour: #304e77;
+  --panel-wash: #e2edfc;
+  --panel-edge: #8aaed6;
+}
+#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="skills"]),
+#game-root #sidepanel #panel-tabs .tab-btn[data-view="skills"] {
+  --panel-colour: #285949;
+  --panel-wash: #e4f1df;
+  --panel-edge: #88b79a;
+}
+#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="combat"]),
+#game-root #sidepanel #panel-tabs .tab-btn[data-view="combat"] {
+  --panel-colour: #754c31;
+  --panel-wash: #f7e7d8;
+  --panel-edge: #cd9a72;
+}
+#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="quests"]),
+#game-root #sidepanel #panel-tabs .tab-btn[data-view="quests"] {
+  --panel-colour: #59416d;
+  --panel-wash: #f1e7f7;
+  --panel-edge: #ac95bf;
+}
+#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="settings"]),
+#game-root #sidepanel #panel-tabs .tab-btn[data-view="settings"] {
+  --panel-colour: #3c515d;
+  --panel-wash: #e6eef0;
+  --panel-edge: #97b0b8;
+}
+
+#game-root #sidepanel #panel-head {
+  color: var(--sv-cream-hi);
+  background: var(--panel-colour, var(--sv-petrol));
+  border-bottom-color: var(--panel-edge, var(--sv-line));
+  box-shadow: inset 0 1px rgb(255 255 255 / 16%);
+}
+
+#game-root #sidepanel #panel-tabs .tab-btn > :is(img, svg) {
+  border-radius: 28%;
+  background: var(--panel-wash);
+  box-shadow: inset 0 0 0 1px var(--panel-edge);
+}
+#game-root #sidepanel #panel-tabs .tab-btn .tab-label { color: var(--panel-wash); }
+#game-root #sidepanel #panel-tabs .tab-btn.active {
+  border-color: var(--panel-edge);
+  background: var(--panel-wash);
+  color: var(--sv-ink);
+  box-shadow: inset 0 -3px var(--panel-edge), inset 0 0 0 1px var(--sv-cream-hi);
+}
+#game-root #sidepanel #panel-tabs .tab-btn.active > :is(img, svg) {
+  background: var(--sv-cream-hi);
+}
+#game-root #sidepanel #panel-tabs .tab-btn.active .tab-label { color: var(--sv-ink); }
+#game-root #sidepanel #panel-tabs .tab-btn.active:focus-visible { outline-color: var(--sv-ink); }
+
+#game-root #sidepanel #panel-subtabs[data-tab] .subtab-btn.subtab-btn[aria-selected="true"],
+#game-root #sidepanel .eq-bestbar .as-opt.active,
+#game-root #sidepanel #settings-panel .set-jump button[aria-pressed="true"] {
+  background: var(--panel-colour);
+  color: var(--sv-cream-hi);
+}
+#game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn[aria-selected="true"] .panel-key {
+  color: var(--panel-colour);
+}
+#game-root #sidepanel #settings-panel .set-banner {
+  border-color: var(--panel-colour);
+  background: linear-gradient(135deg, var(--panel-colour), var(--sv-ink));
+}
+#game-root #sidepanel #settings-panel .set-sec-ic { background: var(--panel-wash); }

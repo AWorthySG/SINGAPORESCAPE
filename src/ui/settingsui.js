@@ -79,6 +79,140 @@ export function showSettingsPage(panel, page) {
   }
 }
 
+const packSizeFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
+function packSize(bytes) {
+  const unit = bytes >= 1e9 ? 'GB' : 'MB';
+  return `${packSizeFormat.format(bytes / (unit === 'GB' ? 1e9 : 1e6))} ${unit}`;
+}
+
+/** The widget outlives a Settings rebuild so an in-flight download stays controllable. */
+export function contentPackSettings() {
+  const el = document.createElement('section');
+  el.className = 'set-content-pack';
+  el.setAttribute('aria-labelledby', 'set-pack-title');
+  el.innerHTML = '<h3 id="set-pack-title" tabindex="-1">Downloadable content pack</h3>'
+    + '<p>Preload artwork to reduce loading delays when travelling.</p>'
+    + '<p class="set-pack-size"></p><p class="set-pack-status" role="status"></p>'
+    + '<progress aria-label="Content pack download" max="1" hidden></progress>'
+    + '<p class="set-pack-progress" aria-hidden="true" hidden></p>'
+    + '<div class="set-pack-actions"><button type="button" class="set-pack-primary" hidden></button>'
+    + '<button type="button" class="set-pack-cancel" hidden>Cancel</button>'
+    + '<button type="button" class="set-pack-remove" hidden>Remove download</button></div>';
+  const [primary, cancel, remove] = el.querySelectorAll('button');
+  const title = el.querySelector('h3'), size = el.querySelector('.set-pack-size');
+  const detail = el.querySelector('.set-pack-status'), progress = el.querySelector('progress');
+  const progressText = el.querySelector('.set-pack-progress');
+  let api, status, offer, abort, operation = '', failure = '', message = '', checkedAt = 0;
+
+  function paint() {
+    const active = document.activeElement;
+    const installed = status?.installed;
+    const update = installed && offer && offer.version !== status.version;
+    const canDownload = offer && (!installed || update);
+    const canCheck = failure === 'check' || (status?.supported && !offer);
+    const sizes = [];
+    if (installed) sizes.push(`${packSize(status.bytes)} downloaded`);
+    if (canDownload) sizes.push(`${packSize(offer.bytes)} ${update ? 'update' : 'download'}`);
+    setText(size, sizes.join(' · '));
+    setText(detail, message);
+    detail.classList.toggle('failed', !!failure);
+    primary.hidden = !!operation || (!canDownload && !canCheck);
+    setText(primary, failure === 'check' ? 'Retry check' : canCheck ? 'Check download size'
+      : failure === 'download' ? 'Retry download' : update ? 'Update download' : 'Download');
+    cancel.hidden = operation !== 'download';
+    remove.hidden = !!operation || !installed;
+    progress.hidden = progressText.hidden = cancel.hidden;
+    if (el.contains(active) && active.hidden) {
+      const next = [cancel, primary, remove].find((button) => !button.hidden);
+      (next || title).focus({ preventScroll: true });
+    }
+  }
+
+  el.refresh = async (force = false) => {
+    if (operation || (!force && Date.now() - checkedAt < 60000)) return;
+    checkedAt = Date.now();
+    operation = 'check';
+    failure = '';
+    message = 'Checking download size…';
+    paint();
+    try {
+      api ||= await import('../contentpack.js');
+      status = await api.contentPackStatus();
+      offer = status.supported ? await api.contentPackOffer() : null;
+      message = status.supported ? '' : 'Downloads are unavailable in this browser.';
+    } catch {
+      offer = null;
+      failure = 'check';
+      message = 'Could not check the download. Try again when you’re online.';
+    } finally {
+      operation = '';
+      paint();
+    }
+  };
+
+  primary.addEventListener('click', async () => {
+    if (operation) return;
+    if (!offer) return el.refresh(true);
+    abort = new AbortController();
+    operation = 'download';
+    failure = '';
+    message = 'Downloading artwork…';
+    cancel.disabled = false;
+    progress.max = offer.bytes || 1;
+    progress.value = 0;
+    setText(progressText, `${packSize(0)} of ${packSize(offer.bytes)}`);
+    paint();
+    let nextProgressAt = 0;
+    try {
+      status = await api.installContentPack({ signal: abort.signal, onProgress: ({ bytesDone, bytes }) => {
+        const now = performance.now();
+        if (bytesDone < bytes && now < nextProgressAt) return;
+        nextProgressAt = now + 100;
+        progress.max = bytes || 1;
+        progress.value = bytesDone;
+        setText(progressText, `${packSize(bytesDone)} of ${packSize(bytes)}`);
+      } });
+      offer = { version: status.version, bytes: status.bytes };
+      message = 'Download complete.';
+    } catch (error) {
+      if (error?.name === 'AbortError') message = 'Download cancelled.';
+      else {
+        failure = 'download';
+        message = error?.name === 'QuotaExceededError' ? 'Browser storage is full. Free some space and retry.'
+          : 'Could not finish the download.';
+      }
+    } finally {
+      abort = null;
+      operation = '';
+      paint();
+    }
+  });
+  cancel.addEventListener('click', () => {
+    abort?.abort();
+    cancel.disabled = true;
+    message = 'Cancelling download…';
+    paint();
+  });
+  remove.addEventListener('click', async () => {
+    if (operation || !status?.installed) return;
+    operation = 'remove';
+    failure = '';
+    message = 'Removing downloaded artwork…';
+    paint();
+    try {
+      status = await api.removeContentPack();
+      message = 'Download removed.';
+    } catch {
+      failure = 'remove';
+      message = 'Could not remove the download. Try again.';
+    } finally {
+      operation = '';
+      paint();
+    }
+  });
+  return el;
+}
+
 /** The petrol banner under the pills: the tab's picture, a line on saving,
  *  and pills for sound and graphics. A tap anywhere in the panel redraws the
  *  pills (only what changed), as the switches that move them are all in it. */

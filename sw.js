@@ -3,12 +3,19 @@
 //  - Pages, the manifest and source files: network first, so the page picks up
 //    each deploy and its matching script and style files.
 //  - Content-hashed bundles: reuse the exact cached version.
+//  - Installed content pack art: use the matching deploy's files directly.
 //  - Art, sounds and fonts (assets/): cache first, refreshed in the background,
 //    since they rarely change and are most of the download.
 // Only this site's own GET requests are handled; saves live in localStorage
 // and are never touched here.
 const CACHE = 'awa-v1';
 const ART_CACHE = 'awa-artwork-2';
+const PACK_VERSION = '__AWA_CONTENT_PACK_VERSION__';
+const PACK_ENABLED = /^[a-f0-9]{64}$/.test(PACK_VERSION);
+// These cache names and the installed record are also used by src/contentpack.js.
+const PACK_INDEX = 'awa-content-pack-index';
+const PACK_BODY_PREFIX = 'awa-content-pack-body-';
+const PACK_RECORD_PATH = '.a-worthy-content-pack-installed.json';
 const CORE = ['./', 'index.html', 'styles/main.css', 'styles/title.css', 'styles/story.css', 'styles/heritage.css',
   'src/main.js', 'manifest.webmanifest', 'assets/logo.svg', 'assets/logo-mark.svg', 'assets/fonts/nunito-latin-wght-normal.woff2',
   'assets/title/transit-road-evening.webp', 'assets/education-gold-nib.webp',
@@ -20,8 +27,29 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('awa-') && k !== CACHE && k !== ART_CACHE).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('awa-') && k !== CACHE && k !== ART_CACHE
+      && k !== PACK_INDEX && !k.startsWith(PACK_BODY_PREFIX)).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
+});
+
+let packCache;
+function currentPackCache() {
+  if (!packCache) {
+    const scope = new URL(self.registration.scope);
+    const prefix = PACK_BODY_PREFIX + encodeURIComponent(scope.pathname) + '-' + PACK_VERSION + '-';
+    packCache = caches.match(new URL(PACK_RECORD_PATH, scope).href, { cacheName: PACK_INDEX })
+      .then((response) => response?.json())
+      .then((record) => record?.version === PACK_VERSION && typeof record.cacheName === 'string'
+        && record.cacheName.startsWith(prefix) ? record.cacheName : null)
+      .catch(() => null);
+  }
+  return packCache;
+}
+
+self.addEventListener('message', (e) => {
+  if (!PACK_ENABLED || e.data?.type !== 'awa-content-pack-changed') return;
+  packCache = undefined;
+  e.waitUntil(currentPackCache());
 });
 
 self.addEventListener('fetch', (e) => {
@@ -29,8 +57,12 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  const path = url.pathname.slice(new URL(self.registration.scope).pathname.length);
-  if (path.startsWith('api/')) return;   // accounts and cloud saves: always live, never cached
+  const scopePath = new URL(self.registration.scope).pathname;
+  if (!url.pathname.startsWith(scopePath)) return;
+  const path = url.pathname.slice(scopePath.length);
+  if (path.startsWith('api/') || path === 'content-pack.json' || path === 'content-pack-files.json') return;
+  // Pack installation fetches this deploy's actual files without reading or warming ordinary caches.
+  if (path.startsWith('assets/') && /^\?__awa_content_pack=[a-f0-9]{64}$/.test(url.search)) return;
   const put = (res, name = CACHE) => { if (res && res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(name).then((c) => c.put(req, copy)); } return res; };
   if (/^js\/(?:main|chunk)-[A-Z0-9]{8}\.js$|^styles\/site-[a-f0-9]{8}\.css$/.test(path)) {
     e.respondWith(caches.match(req, { cacheName: CACHE }).then((hit) => hit || fetch(req).then(put)));
@@ -41,10 +73,18 @@ self.addEventListener('fetch', (e) => {
     // Use fresh artwork at the existing URLs after the outline removal. The
     // earlier cache still supplies a picture if the first fetch is offline.
     const revisedArt = /^assets\/(?:icons\/|creatures\/|cursor\/|fx\/|world\/|title\/mascot-sit\.webp$)/.test(path);
-    const cached = revisedArt ? caches.match(req, { cacheName: ART_CACHE }) : caches.match(req);
     const artRevision = url.searchParams.has('v')
       && /^assets\/(?:icons\/(?:item|ability)-[\w-]+\.webp|world\/.+\.webp|creatures\/(?:(?:species|bosses|boss-portraits)\/.+\.webp|hero\/(?:(?:rig|mascot)\/)?[\w-]+\.webp|(?:crab|fowl|serpent|spider)\.png))$/.test(path);
-    e.respondWith(cached.then((hit) => {
+    e.respondWith((async () => {
+      if (PACK_ENABLED && (!url.search || /^\?v=[\w.-]+$/.test(url.search)) && !req.headers?.has('Range')) {
+        const cacheName = await currentPackCache();
+        if (cacheName) {
+          // Art revision queries point to this deploy's same static file.
+          const packed = await caches.match(url.origin + url.pathname, { cacheName }).catch(() => null);
+          if (packed) return packed;
+        }
+      }
+      const hit = await caches.match(req, { cacheName: revisedArt ? ART_CACHE : CACHE }).catch(() => null);
       // A player may go offline before the updated picture has been fetched.
       const net = fetch(req, revisedArt && !hit ? { cache: 'reload' } : undefined)
         .then((res) => put(res, revisedArt ? ART_CACHE : CACHE))
@@ -52,11 +92,12 @@ self.addEventListener('fetch', (e) => {
           || (artRevision && await caches.match(req, { cacheName: ART_CACHE, ignoreSearch: true }))
           || (revisedArt ? caches.match(req, { cacheName: CACHE, ignoreSearch: artRevision }) : undefined));
       return hit || net;
-    }));
+    })());
     return;
   }
   // Network first; fall back to the cache (and to the game's page for navigations).
   e.respondWith(fetch(req).then(put).catch(() =>
-    caches.match(req).then((hit) => hit || (req.mode === 'navigate' ? caches.match('index.html') : undefined))
+    caches.match(req, { cacheName: CACHE }).then((hit) => hit
+      || (req.mode === 'navigate' ? caches.match('index.html', { cacheName: CACHE }) : undefined))
       .then((res) => res || Response.error())));
 });
