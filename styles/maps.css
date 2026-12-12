@@ -119,15 +119,15 @@
   pointer-events: none;
 }
 .atlas-paint > img { display: block; width: 100%; height: 100%; }
-.atlas-relief { position: absolute; inset: 0; }
+.atlas-relief { position: absolute; inset: 0; opacity: .24; }
 .atlas-strait {
   position: absolute;
   bottom: 10%; right: 28%;
-  color: #274c51;
+  color: #ffe2a6;
   font-size: 22px;
   font-weight: var(--fw-label);
   letter-spacing: .075em;
-  text-shadow: 0 1px #e7f1e0bd;
+  text-shadow: 0 2px 3px #062535;
 }
 #modal-body .atlas-pin[hidden], .atlas-inset[hidden] { display: none; }
 .atlas-pin span {

@@ -10,6 +10,7 @@
 // and are never touched here.
 const CACHE = 'awa-v1';
 const ART_CACHE = 'awa-artwork-2';
+const ISLAND_ART_CACHE = 'awa-painted-island-1';
 const PACK_VERSION = '__AWA_CONTENT_PACK_VERSION__';
 const PACK_ENABLED = /^[a-f0-9]{64}$/.test(PACK_VERSION);
 // These cache names and the installed record are also used by src/contentpack.js.
@@ -27,7 +28,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('awa-') && k !== CACHE && k !== ART_CACHE
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('awa-') && k !== CACHE && k !== ART_CACHE && k !== ISLAND_ART_CACHE
       && k !== PACK_INDEX && !k.startsWith(PACK_BODY_PREFIX)).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
@@ -70,9 +71,11 @@ self.addEventListener('fetch', (e) => {
   }
   if (path.startsWith('assets/')) {
     // Cache first; refresh in the background.
-    // Use fresh artwork at the existing URLs after the outline removal. The
-    // earlier cache still supplies a picture if the first fetch is offline.
-    const revisedArt = /^assets\/(?:icons\/|creatures\/|cursor\/|fx\/|world\/|title\/mascot-sit\.webp$)/.test(path);
+    // Keep stable URLs for equipped items, walk cycles and map tiles. Refresh
+    // these paintings together while retaining the old cache for offline play.
+    const islandArt = /^assets\/(?:creatures\/(?:hero|townsfolk|pets|farm)\/|icons\/|world\/|maps\/|places\/|postcards\/|title\/|mascot-login\.webp$)/.test(path);
+    const revisedArt = islandArt || /^assets\/(?:creatures|cursor|fx)\//.test(path);
+    const cacheName = islandArt ? ISLAND_ART_CACHE : revisedArt ? ART_CACHE : CACHE;
     const artRevision = url.searchParams.has('v')
       && /^assets\/(?:icons\/(?:item|ability)-[\w-]+\.webp|world\/.+\.webp|creatures\/(?:(?:species|bosses|boss-portraits)\/.+\.webp|hero\/(?:(?:rig|mascot)\/)?[\w-]+\.webp|(?:crab|fowl|serpent|spider)\.png))$/.test(path);
     e.respondWith((async () => {
@@ -84,12 +87,13 @@ self.addEventListener('fetch', (e) => {
           if (packed) return packed;
         }
       }
-      const hit = await caches.match(req, { cacheName: revisedArt ? ART_CACHE : CACHE }).catch(() => null);
+      const hit = await caches.match(req, { cacheName }).catch(() => null);
       // A player may go offline before the updated picture has been fetched.
       const net = fetch(req, revisedArt && !hit ? { cache: 'reload' } : undefined)
-        .then((res) => put(res, revisedArt ? ART_CACHE : CACHE))
+        .then((res) => put(res, cacheName))
         .catch(async () => hit
-          || (artRevision && await caches.match(req, { cacheName: ART_CACHE, ignoreSearch: true }))
+          || (artRevision && await caches.match(req, { cacheName, ignoreSearch: true }))
+          || (islandArt && await caches.match(req, { cacheName: ART_CACHE, ignoreSearch: artRevision }))
           || (revisedArt ? caches.match(req, { cacheName: CACHE, ignoreSearch: artRevision }) : undefined));
       return hit || net;
     })());

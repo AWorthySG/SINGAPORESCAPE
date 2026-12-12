@@ -40,10 +40,7 @@
   font-weight: 900; font-size: clamp(32px, 7.4vw, 66px); line-height: 1.05; margin: 2px 0 4px;
   color: #F5B82E; letter-spacing: .02em;
   -webkit-text-stroke: .12em #22304A; paint-order: stroke fill;
-  /* The white sticker border round the navy ink, and a soft navy drop. */
-  text-shadow: 0 .07em 0 #FFFFFF, .07em 0 0 #FFFFFF, -.07em 0 0 #FFFFFF, 0 -.07em 0 #FFFFFF,
-    .05em .05em 0 #FFFFFF, -.05em .05em 0 #FFFFFF, .05em -.05em 0 #FFFFFF, -.05em -.05em 0 #FFFFFF,
-    0 .16em .14em rgba(34, 48, 74, .35);
+  text-shadow: 0 .16em .14em rgba(34, 48, 74, .35);
   overflow-wrap: anywhere;
 }
 #cine-title.show .cine-name { animation: cine-name var(--cine-dur) cubic-bezier(.2, .8, .3, 1) both; }

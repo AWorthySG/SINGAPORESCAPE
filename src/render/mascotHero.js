@@ -1,13 +1,11 @@
 import { CLASS_BY_ID } from '../data/classes.js';
 import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 import { drawEquippedArms } from './appearanceart.js';
-import { heroLit } from './herolight.js';
+import { heroLit, mascotLimbPaint } from './herolight.js';
 import { heroCarry, heroWalk } from './motionkit.js';
 import { drawCivilServantShirt, drawFisherVest } from './professionArt.js';
 
 const images = new Map();
-const CREAM = '#fff5df';
-const INK = '#131d2d';
 export const FISHER_FLIP_FLOP_ART = 'assets/icons/fisher-flip-flop.webp';
 const FISHER_PATCH = { x: .19, y: .704, w: .62, h: .102 };
 const CIVIL_POCKET = { cx: .807, cy: .744, w: .155, h: .048 };
@@ -61,8 +59,8 @@ function paintFoot(ctx, x, y, angle, flipFlop, shadow) {
     ctx.restore();
     return;
   }
-  ctx.fillStyle = CREAM;
-  ctx.strokeStyle = INK;
+  ctx.fillStyle = mascotLimbPaint(ctx, x, y, 1.95, shadow);
+  ctx.strokeStyle = '#22304a';
   ctx.lineWidth = 1.35;
   ctx.beginPath();
   ctx.ellipse(x, y, 4.15, 1.95, angle, 0, Math.PI * 2);

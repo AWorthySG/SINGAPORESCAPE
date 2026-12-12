@@ -3,6 +3,7 @@ import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtId, heldArtPoint, heldMotion, hoseNozzlePoint, professionSupportPoint, releasedItem, supportPoint } from './heldWeapons.js';
 import { heroCanvasPoint } from './actorlight.js';
+import { mascotLimbPaint } from './herolight.js';
 import { weaponTypeOf } from '../data/classes.js';
 import { ITEMS } from '../data/items.js';
 import { itemIconImage } from './icons.js';
@@ -86,7 +87,8 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     if (mascot) {
       // The Baby A-Worthling has mittens at the grips, with no elongated human sleeves.
       if (part !== 'fist') return false;
-      ctx.fillStyle = '#fff5df'; ctx.strokeStyle = '#131d2d'; ctx.lineWidth = 1.1;
+      ctx.fillStyle = mascotLimbPaint(ctx, px, py, 2.85, opts.shadow);
+      ctx.strokeStyle = '#22304a'; ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.ellipse(px, py, 3.25, 2.85, Math.atan2(py - y, px - x) - Math.PI / 2, 0, Math.PI * 2);
       ctx.fill(); ctx.stroke();
