@@ -3,10 +3,11 @@
 // bundling allows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildSite, esbuildAvailable } from '../tools/build-site.mjs';
+import { buildSite, esbuildAvailable, writeContentPack } from '../tools/build-site.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 
@@ -27,10 +28,51 @@ test('the source builds no URLs from its own module path (the bundle moves it)',
   assert.deepEqual(uses.filter((u) => !u.startsWith('src/render/icons.js: : new URL(\'../../assets/icons/\', import.meta.url)')), []);
 });
 
+test('content pack parts preserve file order, bytes and version across part boundaries', () => {
+  const out = mkdtempSync(join(tmpdir(), 'content-pack-'));
+  try {
+    mkdirSync(join(out, 'assets/icons'), { recursive: true });
+    const fixture = [
+      ['a.webp', [0, 255]], ['b.webp', [2, 3]], ['c.png', [4]],
+      ['d.png', [5, 6, 7, 8, 9]], ['e.svg', [10, 11]],
+    ];
+    const legacy = createHash('sha256');
+    const files = fixture.map(([name, data]) => {
+      const url = `assets/icons/${name}`;
+      const body = Buffer.from(data);
+      writeFileSync(join(out, url), body);
+      legacy.update(`${url}\0${body.length}\0`).update(body);
+      return { url, bytes: body.length };
+    });
+    const version = legacy.digest('hex');
+    // Four bytes exercise an exact fit, an oversized file and a final partial part.
+    assert.equal(writeContentPack(out, 4), version);
+    const read = (name) => JSON.parse(readFileSync(join(out, name), 'utf8'));
+    assert.deepEqual(read('content-pack.json'), { version, bytes: 12, fileCount: 5 });
+    const manifest = read('content-pack-files.json');
+    assert.deepEqual(manifest.files, files);
+    assert.equal(manifest.version, version);
+    assert.equal(manifest.bytes, 12);
+    assert.deepEqual(manifest.parts.map((p) => p.count), [2, 1, 1, 1]);
+    let offset = 0;
+    for (const { hash, count } of manifest.parts) {
+      assert.match(hash, /^[a-f0-9]{64}$/);
+      const body = readFileSync(join(out, 'assets/content-pack', `${hash}.bin`));
+      assert.equal(createHash('sha256').update(body).digest('hex'), hash);
+      assert.deepEqual(body, Buffer.from(fixture.slice(offset, offset + count).flatMap(([, data]) => data)));
+      offset += count;
+    }
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test('the site build makes one entry bundle and leaves no src/ modules in the page', { skip: !esbuildAvailable() && 'esbuild is not cached (the deploy workflow runs the build)' }, () => {
   const out = mkdtempSync(join(tmpdir(), 'site-'));
   try {
     const built = buildSite({ out, assets: false, log: () => {} });
+    assert.equal(existsSync(join(out, 'assets/content-pack')), false);
+    assert.equal(existsSync(join(out, 'content-pack-files.json')), false);
     const html = readFileSync(join(out, 'index.html'), 'utf8');
     const modules = [...html.matchAll(/<script type="module" src="([^"]+)"/g)].map((m) => m[1]);
     assert.deepEqual(modules, [built.entry]);

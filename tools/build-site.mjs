@@ -66,8 +66,8 @@ function esbuild(args, input) {
 
 const hash8 = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8);
 
-/** Index the optional art download from the files actually published. */
-function writeContentPack(out) {
+/** Index the published media and group whole files into fewer downloads. */
+export function writeContentPack(out, maxPartBytes = 4 * 1024 * 1024) {
   const paths = [];
   function collect(dir) {
     for (const file of readdirSync(join(out, dir), { withFileTypes: true })) {
@@ -79,17 +79,37 @@ function writeContentPack(out) {
   }
   collect('assets');
 
+  // Each part is a run of files in manifest order. Their existing byte counts
+  // give the offsets, so there are no headers or separators in the download.
+  const dir = join(out, 'assets', 'content-pack');
+  mkdirSync(dir, { recursive: true });
+  const parts = [], pending = [];
+  let partBytes = 0;
+  function flushPart() {
+    if (!pending.length) return;
+    const body = pending.length === 1 ? pending[0] : Buffer.concat(pending, partBytes);
+    const digest = createHash('sha256').update(body).digest('hex');
+    writeFileSync(join(dir, `${digest}.bin`), body);
+    parts.push({ hash: digest, count: pending.length });
+    pending.length = 0;
+    partBytes = 0;
+  }
+
   const hash = createHash('sha256');
   let bytes = 0;
   const files = paths.sort().map((url) => {
     const body = readFileSync(join(out, url));
+    if (partBytes + body.length > maxPartBytes) flushPart();
+    pending.push(body);
+    partBytes += body.length;
     bytes += body.length;
     hash.update(url).update('\0').update(String(body.length)).update('\0').update(body);
     return { url, bytes: body.length };
   });
+  flushPart();
   const version = hash.digest('hex');
   writeFileSync(join(out, 'content-pack.json'), JSON.stringify({ version, bytes, fileCount: files.length }));
-  writeFileSync(join(out, 'content-pack-files.json'), JSON.stringify({ version, bytes, files }));
+  writeFileSync(join(out, 'content-pack-files.json'), JSON.stringify({ version, bytes, files, parts }));
   return version;
 }
 

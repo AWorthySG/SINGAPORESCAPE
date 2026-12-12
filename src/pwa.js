@@ -7,17 +7,29 @@ let deferred = null;          // the browser's install offer, kept for later
 const listeners = new Set();  // told when the offer appears or is used
 
 export function initPwa() {
-  if (typeof window === 'undefined') return;
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    // After load, so it never competes with the game's own downloads.
-    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
-  }
+  if (typeof window === 'undefined') return Promise.resolve(false);
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();   // we show our own button instead of the browser's mini bar
     deferred = e;
     for (const fn of listeners) fn();
   });
   window.addEventListener('appinstalled', () => { deferred = null; for (const fn of listeners) fn(); });
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return Promise.resolve(false);
+  // Register after load. A failed registration should never trigger a large
+  // download that this browser cannot use.
+  return new Promise((resolve) => {
+    async function register() {
+      try {
+        await navigator.serviceWorker.register('sw.js');
+        resolve(true);
+      } catch {
+        if (navigator.onLine === false) window.addEventListener('online', register, { once: true });
+        else resolve(false);
+      }
+    }
+    if (document.readyState === 'complete') register();
+    else window.addEventListener('load', register, { once: true });
+  });
 }
 
 /** Running as an installed app already? */

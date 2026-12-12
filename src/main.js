@@ -48,7 +48,7 @@ receiveTransfer();
 // start a game here meanwhile (this await never finishes; the page is leaving).
 if (forwardToNewHome()) await new Promise(() => {});
 // Installable as an app, and playable offline once loaded (see pwa.js, sw.js).
-initPwa();
+const workerRegistered = initPwa();
 
 const loop = new LoopController();
 useLoopController(loop);
@@ -420,6 +420,11 @@ watchForImports(() => ui.showSaveReplacedElsewhere());
 // Title / splash screen dismissal.
 const splash = document.getElementById('splash');
 const splashEnter = document.getElementById('splash-enter');
+function startContentPack() {
+  // Keep the pack off the critical path for the title and the first playable frame.
+  workerRegistered.then((ready) => ready && ui.startContentPack()).catch(() => {});
+}
+if (!title.active) startContentPack();
 function hideSplash() {
   if (!title.ready || title.leaving) return;
   game.audio.unlock();
@@ -427,6 +432,7 @@ function hideSplash() {
   title.exit(() => {
     if (game.pendingStyleChoice || game.pendingClassChoice) ui.openStyleChoice();
     else showResumeNotice(ui);
+    startContentPack();
   });
   redraw();
 }
