@@ -368,9 +368,7 @@ export class OrchidHouse {
     try {
       g.inventory.remove('coins', cost);
       g.inventory.add(o.seedling, n);
-    } finally {
-      if (held) g.inventory.release();
-    }
+    } finally { if (held) g.inventory.release(); }
     g.saveSoon = true;
     g.msg(`You buy ${n} ${o.name} seedling${n > 1 ? 's' : ''}.`);
     g.bus.emit('sfx', 'interact:buy');

@@ -142,7 +142,7 @@ export class Economy {
     if (!s?.open) return 0;
     const bag = this.game.inventory, room = Number.MAX_SAFE_INTEGER - bag.count(s.id);
     const n = Math.max(0, Math.min(s.left, room, Math.floor(this.coins() / s.price)));
-    return bag.canAdd(s.id, n);
+    return Math.min(n, bag.canAdd(s.id, n));
   }
   /** A custom order stays tied to the displayed good and price. The day's
    *  offerings, discount, unlocked lanes or coins may change while typing. */

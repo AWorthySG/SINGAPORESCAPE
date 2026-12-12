@@ -26,8 +26,9 @@ test('the keeper gives every fledgling its own cage and training record', () => 
   const g = vendors(60), b = g.songbirds;
   g.bank.deposit('coins', 90000);
   assert.equal(b.keeperLimit('zebra_dove'), 0, 'only coins in the pack count');
-  g.inventory.add('coins', 1200);
+  g.inventory.add('coins', 20000);
   assert.equal(b.keeperLimit('white_rumped_shama'), 0);
+  assert.equal(b.buy('white_rumped_shama', 1), false);
   assert.equal(b.keeperLimit('zebra_dove'), 4);
   assert.ok(b.buy('zebra_dove', 3));
   assert.equal(b.birds.length, 3);
@@ -36,7 +37,7 @@ test('the keeper gives every fledgling its own cage and training record', () => 
   const single = b.buy('zebra_dove');
   assert.equal(single, b.birds[3]);
   assert.equal(new Set(b.birds.map((bird) => bird.uid)).size, 4);
-  assert.equal(g.inventory.count('coins'), 400);
+  assert.equal(g.inventory.count('coins'), 19200);
 });
 
 test('the nursery supplies registered hybrids in exact amounts from pack coins', () => {
@@ -87,7 +88,8 @@ test('the night market checks the current offer, price and unlock at confirmatio
   const locked = e.stock().find((s) => s.id === ward.id);
   assert.equal(e.marketLimit(locked.id, locked.price), 0);
   assert.equal(e.buy(locked.id, 1, locked.price), 0);
-  assert.equal(e.buy(last.id, 1, e.price(last)), 0, 'the extra stall is gone');
+  assert.equal(e.marketLimit(last.id, last.price), 0);
+  assert.equal(e.buy(last.id, 1, last.price), 0, 'the extra stall is gone');
   assert.equal(e.coins(), 100000000);
   assert.deepEqual(e.bought, {});
 });
