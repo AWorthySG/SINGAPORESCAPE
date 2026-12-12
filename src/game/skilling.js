@@ -424,14 +424,6 @@ export const PRODUCTION_XP_MULT = {
   tinkering: [[1, 6.7], [10, 9.4], [30, 4.4], [60, 12], [99, 12], [150, 20], [200, 28], [300, 37]],
   // Enchanting (enchanting.js): runes and glyphs from essence and Mining's crystals, fitted the same way.
   enchanting: [[1, 5.4], [10, 4.1], [30, 7.1], [60, 13], [99, 13], [150, 12], [200, 17], [300, 26]],
-  // Island workshops use the ordinary XP of a batch's main materials.
-  // At unlock, 1 clay is 67.2 XP vs 26 for the cups. Two mint/reed picks
-  // earn 110 vs 32 for the tea or 24 for paper. At the last tier two
-  // dawnfern picks earn 19,400 vs 5,100 and 4,600 respectively. A pick
-  // yields both materials, so don't add them together or multiply by yield.
-  pottery: [[1, 2.6], [25, 4.25], [55, 2.65], [62, 2.55], [95, 1.65]],
-  tea_blending: [[1, 3.44], [18, 3.55], [25, 3.16], [55, 3.23], [70, 3.5], [95, 4], [150, 3.92], [275, 3.58], [400, 3.8]],
-  papermaking: [[1, 4.58], [18, 4.7], [22, 4.6], [55, 3.4], [65, 3.3], [70, 4], [95, 4.53], [150, 4.54], [240, 4.36], [400, 4.22]],
   wau: [[1, 11], [10, 16], [30, 11], [60, 16], [99, 13], [150, 23], [200, 39], [300, 57], [500, 50]],
 };
 /** The making multiple for `skill` at level `lvl` (1 for any other skill). */

@@ -75,36 +75,40 @@ export const MULBERRY_GROVE = {
   objId: 'paper_mulberry', gives: 'mulberry_log', sites: [[52, 31], [55, 33], [57, 31]],
 };
 
+// One award per batch. Use ordinary gathering XP for the clay and fuel,
+// or two picks of the lead herb or fibre. Mixed pulp has its own steps
+// between fibre tiers. The same pick gives both herb and fibre, so count
+// it once. Keep these rates on the recipes as the inputs are fixed.
 const pottery = [
-  { result: 'terracotta_teacup', level: 1, xp: 26, qty: 2, inputs: [['clay', 1]] },
-  { result: 'red_clay_teapot', level: 25, xp: 92, qty: 2, inputs: [['river_clay', 2], ['oak_logs', 1]] },
-  { result: 'porcelain_tea_cup', level: 55, xp: 235, qty: 2, inputs: [['kaolin', 2], ['coal', 1]] },
-  { result: 'changi_salt_jar', level: 62, xp: 290, qty: 2, inputs: [['brine_clay', 2], ['coal', 1]] },
-  { result: 'celadon_tea_jar', level: 95, xp: 530, qty: 3, inputs: [['celadon_clay', 2], ['kaolin', 1], ['fine_ash', 1]] },
+  { result: 'terracotta_teacup', level: 1, xp: 67.2, qty: 2, inputs: [['clay', 1]] },
+  { result: 'red_clay_teapot', level: 25, xp: 393.2, qty: 2, inputs: [['river_clay', 2], ['oak_logs', 1]] },
+  { result: 'porcelain_tea_cup', level: 55, xp: 624, qty: 2, inputs: [['kaolin', 2], ['coal', 1]] },
+  { result: 'changi_salt_jar', level: 62, xp: 744, qty: 2, inputs: [['brine_clay', 2], ['coal', 1]] },
+  { result: 'celadon_tea_jar', level: 95, xp: 860, qty: 3, inputs: [['celadon_clay', 2], ['kaolin', 1], ['fine_ash', 1]] },
 ];
 const tea = [
-  { result: 'mint_tea', level: 1, xp: 32, qty: 2, inputs: [['wild_mint', 2], ['terracotta_teacup', 1]] },
-  { result: 'lemon_myrtle_tea', level: 18, xp: 72, qty: 2, inputs: [['lemon_myrtle_leaf', 2], ['terracotta_teacup', 1], ['rattan_paper', 1]] },
-  { result: 'roselle_tea', level: 25, xp: 98, qty: 3, inputs: [['roselle_calyx', 2], ['lemon_balm', 1], ['red_clay_teapot', 1], ['reed_paper', 1]] },
-  { result: 'coastal_pandan_tea', level: 55, xp: 260, qty: 3, inputs: [['beach_pandan', 2], ['calamansi', 1], ['porcelain_tea_cup', 1], ['mulberry_paper', 1]] },
-  { result: 'finger_lime_tea', level: 70, xp: 380, qty: 3, inputs: [['torch_lily_petal', 2], ['finger_lime', 1], ['porcelain_tea_cup', 1], ['rush_paper', 1]] },
-  { result: 'golden_jasmine_tea', level: 95, xp: 560, qty: 4, inputs: [['moon_jasmine', 2], ['blue_galangal', 1], ['orchid_honey', 1], ['celadon_tea_jar', 1], ['gilt_paper', 1]] },
-  { result: 'damar_glade_tea', level: 121, xp: 910, qty: 4, inputs: [['glade_ginger', 2], ['wildflower_honey', 1], ['changi_salt_jar', 1], ['changi_ink_paper', 1]] },
-  { result: 'silverleaf_tea', level: 150, xp: 1250, qty: 4, inputs: [['silverleaf', 2], ['wildflower_honey', 1], ['celadon_tea_jar', 1], ['silverreed_paper', 1]] },
-  { result: 'sunfruit_tea', level: 275, xp: 2650, qty: 4, inputs: [['sunfruit', 1], ['cloud_ginger_root', 2], ['celadon_tea_jar', 1], ['star_sedge_paper', 1]] },
-  { result: 'dawn_lily_tea', level: EMPYREAN_LEVEL, xp: 5100, qty: 4, inputs: [['dawn_lily', 1], ['dawnfern_frond', 2], ['celadon_tea_jar', 1], ['dawn_silk_paper', 1]] },
+  { result: 'mint_tea', level: 1, xp: 110, qty: 2, inputs: [['wild_mint', 2], ['terracotta_teacup', 1]] },
+  { result: 'lemon_myrtle_tea', level: 18, xp: 256, qty: 2, inputs: [['lemon_myrtle_leaf', 2], ['terracotta_teacup', 1], ['rattan_paper', 1]] },
+  { result: 'roselle_tea', level: 25, xp: 310, qty: 3, inputs: [['roselle_calyx', 2], ['lemon_balm', 1], ['red_clay_teapot', 1], ['reed_paper', 1]] },
+  { result: 'coastal_pandan_tea', level: 55, xp: 840, qty: 3, inputs: [['beach_pandan', 2], ['calamansi', 1], ['porcelain_tea_cup', 1], ['mulberry_paper', 1]] },
+  { result: 'finger_lime_tea', level: 70, xp: 1330, qty: 3, inputs: [['torch_lily_petal', 2], ['finger_lime', 1], ['porcelain_tea_cup', 1], ['rush_paper', 1]] },
+  { result: 'golden_jasmine_tea', level: 95, xp: 2240, qty: 4, inputs: [['moon_jasmine', 2], ['blue_galangal', 1], ['orchid_honey', 1], ['celadon_tea_jar', 1], ['gilt_paper', 1]] },
+  { result: 'damar_glade_tea', level: 121, xp: 3460, qty: 4, inputs: [['glade_ginger', 2], ['wildflower_honey', 1], ['changi_salt_jar', 1], ['changi_ink_paper', 1]] },
+  { result: 'silverleaf_tea', level: 150, xp: 4900, qty: 4, inputs: [['silverleaf', 2], ['wildflower_honey', 1], ['celadon_tea_jar', 1], ['silverreed_paper', 1]] },
+  { result: 'sunfruit_tea', level: 275, xp: 9500, qty: 4, inputs: [['sunfruit', 1], ['cloud_ginger_root', 2], ['celadon_tea_jar', 1], ['star_sedge_paper', 1]] },
+  { result: 'dawn_lily_tea', level: EMPYREAN_LEVEL, xp: 19400, qty: 4, inputs: [['dawn_lily', 1], ['dawnfern_frond', 2], ['celadon_tea_jar', 1], ['dawn_silk_paper', 1]] },
 ];
 const paper = [
-  { result: 'reed_paper', level: 1, xp: 24, qty: 3, inputs: [['paper_reed', 2]] },
-  { result: 'rattan_paper', level: 18, xp: 66, qty: 3, inputs: [['rattan_fibre', 2], ['paper_reed', 1]] },
-  { result: 'mulberry_paper', level: 22, xp: 84, qty: 3, inputs: [['mulberry_log', 1], ['paper_reed', 2]] },
-  { result: 'indigo_paper', level: 55, xp: 215, qty: 3, inputs: [['mulberry_paper', 2], ['cloudleaf', 1], ['butterfly_pea', 1]] },
-  { result: 'changi_ink_paper', level: 65, xp: 297, qty: 3, inputs: [['saltgrass_fibre', 2], ['reef_squid_ink', 1], ['reed_paper', 1]] },
-  { result: 'rush_paper', level: 70, xp: 330, qty: 3, inputs: [['rush_fibre', 2], ['mulberry_paper', 1]] },
-  { result: 'gilt_paper', level: 95, xp: 495, qty: 3, inputs: [['indigo_paper', 1], ['golden_bark', 2], ['gold_ore', 1]] },
-  { result: 'silverreed_paper', level: 150, xp: 1080, qty: 3, inputs: [['silverreed', 2], ['reed_paper', 1]] },
-  { result: 'star_sedge_paper', level: 240, xp: 2180, qty: 3, inputs: [['star_sedge', 2], ['silverreed_paper', 1]] },
-  { result: 'dawn_silk_paper', level: EMPYREAN_LEVEL, xp: 4600, qty: 3, inputs: [['dawn_silk', 2], ['star_sedge_paper', 1]] },
+  { result: 'reed_paper', level: 1, xp: 110, qty: 3, inputs: [['paper_reed', 2]] },
+  { result: 'rattan_paper', level: 18, xp: 256, qty: 3, inputs: [['rattan_fibre', 2], ['paper_reed', 1]] },
+  { result: 'mulberry_paper', level: 22, xp: 320, qty: 3, inputs: [['mulberry_log', 1], ['paper_reed', 2]] },
+  { result: 'indigo_paper', level: 55, xp: 720, qty: 3, inputs: [['mulberry_paper', 2], ['cloudleaf', 1], ['butterfly_pea', 1]] },
+  { result: 'changi_ink_paper', level: 65, xp: 980, qty: 3, inputs: [['saltgrass_fibre', 2], ['reef_squid_ink', 1], ['reed_paper', 1]] },
+  { result: 'rush_paper', level: 70, xp: 1330, qty: 3, inputs: [['rush_fibre', 2], ['mulberry_paper', 1]] },
+  { result: 'gilt_paper', level: 95, xp: 2240, qty: 3, inputs: [['indigo_paper', 1], ['golden_bark', 2], ['gold_ore', 1]] },
+  { result: 'silverreed_paper', level: 150, xp: 4900, qty: 3, inputs: [['silverreed', 2], ['reed_paper', 1]] },
+  { result: 'star_sedge_paper', level: 240, xp: 9500, qty: 3, inputs: [['star_sedge', 2], ['silverreed_paper', 1]] },
+  { result: 'dawn_silk_paper', level: EMPYREAN_LEVEL, xp: 19400, qty: 3, inputs: [['dawn_silk', 2], ['star_sedge_paper', 1]] },
 ];
 
 export const TRADE_RECIPES = { pottery, tea_blending: tea, papermaking: paper };

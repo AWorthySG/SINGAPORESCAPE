@@ -101,3 +101,29 @@ test('island workshops pay once per batch, close to the ordinary XP of their mai
     near(g.skills.xp[skill] - before, reward);
   }
 });
+
+test('at a common skill level each new wood improves XP per log for the same shaft recipe', () => {
+  const g = player('corsair');
+  g.skills.xp.fletching = xpForLevel(400);
+  let previous = 0;
+  for (const row of recipesFor('fletching').filter((r) => r.output.id === 'arrow_shaft')) {
+    const current = recipeActionXp(g, row);
+    assert.ok(current > previous, row.inputs[0].id);
+    previous = current;
+  }
+});
+
+test('island batches improve by tier and retain their base award as the player levels', () => {
+  const g = player('corsair');
+  for (const skill of Object.keys(TRADE_RECIPES)) {
+    let previous = 0;
+    for (const row of recipesFor(skill)) {
+      g.skills.xp[skill] = xpForLevel(row.level);
+      const unlocked = recipeActionXp(g, row);
+      g.skills.xp[skill] = xpForLevel(400);
+      const current = recipeActionXp(g, row);
+      assert.ok(current >= unlocked && current > previous, row.output.id);
+      previous = current;
+    }
+  }
+});
