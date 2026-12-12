@@ -39,7 +39,7 @@ export const QUESTS = [
   },
   {
     id: 'life_skills_wild', name: 'Trades of the Wild', qp: 2,
-    desc: 'Cikgu Surya teaches the newer life skills: Farming, Herblore, Fletching, Hunter and Construction.',
+    desc: 'Learn Community Gardening, Herblore, Fletching, Hunter and Construction with Cikgu Surya.',
     progress: (g) => stageProgress(g, 'life_skills_wild', LIFE_STAGES_WILD),
   },
   {

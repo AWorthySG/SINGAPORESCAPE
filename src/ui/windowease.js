@@ -73,7 +73,9 @@ const HOLDERS = {
   },
   map: {
     get: (ui) => (ui._mapFilters ? [...ui._mapFilters] : null),
-    set: (ui, v) => { if (Array.isArray(v)) ui._mapFilters = new Set(v.filter((x) => typeof x === 'string')); },
+    set: (ui, v) => {
+      if (Array.isArray(v)) ui._mapFilters = new Set(v.filter((x) => typeof x === 'string').map((id) => id === 'garden' ? 'farm' : id));
+    },
   },
   salvage: {
     get: (ui) => (ui._salvageFilters ? pick(ui._salvageFilters, SALVAGE_KEYS) : null),

@@ -6,8 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
-import { QB_ACTIONS, LIFE_SHORTCUTS, startLifeSkill, lifeShortcutHint, lifeShortcutPlan, runQuickAction } from '../src/game/quickbar.js';
-import { bestGatherNode, bestGatherPick, topGatherSource } from '../src/game/whatnext.js';
+import { QB_ACTIONS, LIFE_SHORTCUTS, startLifeSkill, lifeShortcutHint, lifeShortcutPlan, lifeCommandLabel, runQuickAction } from '../src/game/quickbar.js';
+import { bestGatherNode, bestGatherPick, bestSource, topGatherSource } from '../src/game/whatnext.js';
+import { TRAIN_SKILLS, trainingFor } from '../src/game/foryou.js';
 import { gatherSources } from '../src/game/skillguide.js';
 import { zoneLevel } from '../src/data/world.js';
 import { xpForLevel } from '../src/data/xp.js';
@@ -188,11 +189,50 @@ test('firemaking: asks how many logs go on the fire, or lights them all with no 
   assert.equal(g.inventory.count('logs'), 0, 'all three on one fire');
 });
 
-test('farming: the patch that needs you, a ready crop before an empty patch', () => {
+test('Community Gardening gathers without seeds and follows selected beds while planted crops grow', () => {
   const g = fresh();
-  assert.equal(startLifeSkill(g, 'farming'), false, 'no seeds and nothing ready');
+  assert.deepEqual(LIFE_SHORTCUTS.filter((s) => s === 'farming' || s === 'community_gardening'), ['farming']);
+  assert.equal(QB_ACTIONS['life:farming'].label, 'Start: Community Gardening');
+  assert.equal(lifeCommandLabel(g, 'farming'), 'Gather');
+  assert.equal(lifeShortcutPlan(g, 'farming').action, 'Start gathering');
+  assert.ok(runQuickAction(g, 'life:farming'));
+  assert.equal(g.player.action?.type, 'garden');
+  assert.equal(g.autoGatherBest, 'farming');
+
+  const h = fresh();
+  h.inventory.add('chilli_seed', 1);
+  for (const patch of h.world.objects.filter((o) => o.def?.type === 'farm')) {
+    patch.crop = 'chilli';
+    patch.growLeft = 10;
+  }
+  h.gatherPicks.add('tree');
+  h.gatherPicks.add('coconut_garden');
+  assert.match(lifeShortcutHint(h, 'farming'), /Coconut and rice garden/);
+  assert.ok(startLifeSkill(h, 'farming'));
+  assert.equal(h._autoLife?.objId, 'coconut_garden');
+  assert.equal(h._autoLife?.picks, 'farming');
+  assert.deepEqual([...h.gatherPicks], ['tree', 'coconut_garden']);
+  assert.equal(h.inventory.count('chilli_seed'), 1);
+});
+
+test('Community Gardening recommends repeatable shared beds and Go respects a chosen bed', () => {
+  const g = fresh();
+  assert.deepEqual(TRAIN_SKILLS.filter((s) => s === 'farming' || s === 'community_gardening'), ['farming']);
+  const training = trainingFor(g, 'farming');
+  assert.deepEqual(training.flatMap((r) => r.objIds).sort(), ['coconut_garden', 'coffee_garden']);
+  assert.ok(training.every((r) => !r.rough && r.xph > 0));
+  assert.equal(bestSource(g, 'farming').obj.def.type, 'garden');
+  g.gatherPicks.add('coconut_garden');
+  assert.ok(runQuickAction(g, 'go:farming'));
+  assert.equal(g.player.action?.obj?.objId, 'coconut_garden');
+});
+
+test('Community Gardening prioritises ripe crops, then an empty patch with a usable seed', () => {
+  const g = fresh();
+  g.gatherPicks.add('coffee_garden');
   g.inventory.add('chilli_seed', 2);
   assert.equal(lifeShortcutHint(g, 'farming'), 'Plant your seeds');
+  assert.equal(lifeCommandLabel(g, 'farming'), 'Plant seeds');
   assert.ok(startLifeSkill(g, 'farming'));
   assert.equal(g.player.action?.type, 'farm');
   // A crop ready to pick wins, even a patch further away.
@@ -201,8 +241,10 @@ test('farming: the patch that needs you, a ready crop before an empty patch', ()
   const far = patches[0];
   far.crop = 'chilli'; far.growLeft = 0;
   assert.equal(lifeShortcutHint(g, 'farming'), 'A crop is ready to pick');
+  assert.equal(lifeCommandLabel(g, 'farming'), 'Harvest crop');
   assert.ok(startLifeSkill(g, 'farming'));
   assert.equal(g.player.action.obj, far);
+  assert.ok(g.gatherPicks.has('coffee_garden'));
 });
 
 test('slayer, thieving and agility: off to Rajan for a task, or the best spot', () => {

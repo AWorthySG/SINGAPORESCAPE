@@ -1103,7 +1103,7 @@ export const CHAPTERS = [
           { tip: 'Open the skill\'s guide from the Skills tab for every spot, recipe and requirement.' },
           () => ({ table: { head: ['Level', 'Unlock', 'Effect'], rows: unlockRows(s.id) } }),
         ].filter(Boolean),
-        see: ['skill-unlocks', 'golden-hours', ...(['community_gardening', 'kopi_brewing', 'kueh_making'].includes(s.id) ? ['kopitiam'] : [])],
+        see: ['skill-unlocks', 'golden-hours', ...(['farming', 'kopi_brewing', 'kueh_making'].includes(s.id) ? ['kopitiam'] : [])],
       })),
       {
         id: 'gathering-streaks', title: 'Gathering streaks',
@@ -1419,7 +1419,8 @@ export const CHAPTERS = [
         id: 'kopitiam', title: 'From shared gardens to the kopitiam',
         summary: 'Start Community Gardening, Kopi Brewing and Kueh Making in Kampong Glam.',
         body: [
-          'Open **Community Gardening** in Life skills and pick a garden. The shared plots west of the plaza need no tools or seeds. Each harvest gives you both crops and one XP award. After eight harvests the plot grows back.',
+          'Growing crops from seed and picking from shared beds both earn **Community Gardening** XP. South of the plaza, buy chilli seeds from **Farmer Lim**, plant them in a **farm patch** and return when the chillies ripen.',
+          'While you wait, open **Community Gardening** in Life skills and choose a **shared bed** west of the plaza. You need no tools or seeds. Each harvest gives you both crops and one XP award. After eight harvests the bed grows back.',
           { list: [
             'Harvest the **coffee and cane garden** twice. Take the cherries to the **kopi counter** for two cups of **Kopi O kosong**, black coffee without sugar. At level 8, sweeten it with the cane for **Kopi O**. At level 15, add condensed milk from the Hawker Auntie for **Kopi**.',
             'Harvest the **coconut and rice garden** twice. The **kueh steamer** turns the coconut and glutinous rice into **pulut kelapa**. Later, look for a sugar palm and pandan garden to make **ondeh ondeh** and **kueh salat**.',
@@ -1427,7 +1428,7 @@ export const CHAPTERS = [
           ] },
           'For **Tea Blending**, use the separate tea counter east of the shrine. The Endless Gate is farther northeast.',
         ],
-        see: ['hawker-stall', 'skill-community_gardening', 'skill-kopi_brewing', 'skill-kueh_making'],
+        see: ['hawker-stall', 'skill-farming', 'skill-kopi_brewing', 'skill-kueh_making'],
       },
       {
         id: 'hawker-stall', title: 'Your hawker stall',
@@ -1493,7 +1494,7 @@ export const CHAPTERS = [
           'At the **bird corner** in Kampong Glam, the keeper sells **hand-reared fledglings** (no bird here is ever caught). You keep as many as your cages allow: '
             + `${cagesAt(1)} at first, one more every 20 levels, up to ${cagesAt(9999)}.`,
           { list: [
-            'Hang a bird on one of the corner\'s **cage hooks** to **train** it: a session lasts a few seconds, however fast you tap, and eats a handful of its favourite food (a **Farming** crop).',
+            'Hang a bird on a **cage hook** to **train** it. Each session takes a few seconds, however fast you tap. Grow its favourite food with [[skill-farming|Community Gardening]] and bring a handful for each session.',
             'Three times a session it **pauses** for you: **whistle back** in the pause (the big button) and it learns more song, for more XP. **Auto train** (the auto gather switch) answers two of three.',
             'Every **Sunday** of the island\'s calendar is the **singing contest**: enter each bird once for **prize money**, a **ribbon** and XP. Its song, its kind and a little luck decide the place.',
             'A bird with its **full song** teaches you the **Merbok\'s Call** for the **Music** stages, and calls the wild birds close when you **hunt**: more second catches at traps.',

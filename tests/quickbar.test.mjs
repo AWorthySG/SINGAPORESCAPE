@@ -52,6 +52,16 @@ test('the bar saves and loads; an older save without it gets the defaults', () =
   assert.deepEqual(loadQuickbar('eat'), QB_DEFAULT);
 });
 
+test('older gardening shortcuts keep their positions unless the merged action is already on the bar', () => {
+  const bar = loadQuickbar(['go:community_gardening', 'bank', null, 'life:community_gardening']);
+  assert.deepEqual(bar, ['go:farming', 'bank', null, 'life:farming', null, null]);
+  assert.deepEqual(loadQuickbar(bar), bar);
+  assert.deepEqual(loadQuickbar(['life:community_gardening', 'life:farming', 'go:farming', 'go:community_gardening']),
+    [null, 'life:farming', 'go:farming', null, null, null]);
+  assert.equal(QB_ACTIONS['go:farming'].label, 'Go: Community Gardening');
+  assert.equal(QB_ACTIONS['life:community_gardening'], undefined);
+});
+
 test('the assigned combat potion survives a save and older saves leave it unset', () => {
   globalThis.localStorage = fakeStorage();
   suppressSaves(false);

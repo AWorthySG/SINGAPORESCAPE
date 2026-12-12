@@ -33,8 +33,8 @@
 //  - Stalls restock after each theft and a failed try stuns you; a pocket can
 //    be picked once a tick; a lone obstacle is crossed every tick.
 //  - No figure (null) where there's no honest one: an Agility course's lap is
-//    mostly walking between its obstacles, which this can't know; Farming
-//    grows on its own clock; and anything above your level.
+//    mostly walking between its obstacles, which this can't know; seeded
+//    crops grow on their own clock; and anything above your level.
 //  - Left out, so they come on top: golden hours, rested XP, night bonuses,
 //    bait, daily contracts, world events, and the odd pearl or purse while
 //    fishing. (So is running out of Focus, which cuts automatic play to 70%:
@@ -318,7 +318,8 @@ export function xpRate(game, s) {
   const lvl = game.skills.level(s.skill);
   if (lvl < (s.level || 1)) return null;   // not yet: there's no "at your level" for it
   const id = s.objIds?.[0], def = id ? OBJECTS[id] : null;
-  const fx = unlockFx(game, s.skill);
+  // Shared garden beds and seeded crops train one skill but use different unlocks.
+  const fx = unlockFx(game, s.skill, def?.type);
   const rate = rateOf(game, s.skill), x = listedXp(game, s);
   const classRate = classGatheringRate(game.jobClass, s.skill);
   // Class bonuses and skill unlocks both increase the rolls per active tick.
@@ -449,7 +450,7 @@ export function xpRate(game, s) {
 const onTop = (s, def) => `Golden hours and rested XP come on top${GATHERING.has(s.skill)
   ? `, as do ${list([def?.night && 'night bonuses', (s.skill === 'fishing' || s.skill === 'hunter') && 'bait', 'daily contracts'].filter(Boolean))}` : ''}.`;
 const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
-const WHOLE_RESOURCES = { woodcutting: 'trees', fishing: 'schools', mining: 'seams', hunter: 'flocks', diving: 'reef beds', archaeology: 'rich layers', foraging: 'patches', community_gardening: 'garden beds' };
+const WHOLE_RESOURCES = { woodcutting: 'trees', fishing: 'schools', mining: 'seams', hunter: 'flocks', diving: 'reef beds', archaeology: 'rich layers', foraging: 'patches', farming: 'garden beds' };
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const list = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] || '');

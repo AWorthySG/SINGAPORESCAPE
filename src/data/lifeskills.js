@@ -110,8 +110,8 @@ export const LIFE_GRAD_ADV = {
 // already under way keeps its place.
 export const LIFE_STAGES_WILD = [
   {
-    skill: 'farming', name: 'Farming',
-    teach: 'First, Farming! Buy chilli seeds from Farmer Lim by the allotment south of the plaza, plant them in a farm patch, wait for them to grow, and bring me 5 chillies.',
+    skill: 'farming', name: 'Community Gardening',
+    teach: 'First, Community Gardening! The shared beds are ready to pick, but for this lesson we grow our own chillies. Buy chilli seeds from Farmer Lim south of the plaza and plant them in the farm patches nearby. Once they ripen, bring me 5 chillies.',
     need: { item: 'chilli', qty: 5 },
     reward: { xp: 400, coins: 200 },
   },

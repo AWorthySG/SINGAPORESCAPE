@@ -29,7 +29,7 @@ import { signatureAbilitiesHTML } from './signatureui.js';
 import { CHAMPION_STYLE_NAME, chanceText, codexHabitats, dropPercent, nearestSpawn } from '../game/codex.js';
 import { goToSource, nearestShopkeeper } from '../game/encyclopedia.js';
 import { CLASS_BY_ID } from '../data/classes.js';
-import { unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
+import { growTicks, unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
 import { STATION_BY_ID } from '../data/transport.js';
 import { toolLadder } from '../game/tools.js';
 import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEVEL_HAUL_TOP, LEVEL_HAUL_SURE } from '../game/levelhaul.js';
@@ -37,13 +37,13 @@ import { MAX_LEVEL, levelProgress, maxLevelFor, xpToNext } from '../data/xp.js';
 import { xpRate, actionXp } from '../game/xprate.js';
 import { rememberViewportRows } from './slotgrid.js';
 import {
-  SKILL_GUIDES, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
+  SKILL_GUIDES, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, guideEntries, patchToTend, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
   regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras, recipeToolsFor,
 } from '../game/skillguide.js';
 
 export const PAGE = 30;
 const AUTO_TEXT = {
-  farming: 'harvest ripe patches and replant with your best seed, patch after patch',
+  farming: 'at farm patches, keep harvesting and replanting your best seeds nearby',
   beekeeping: 'harvest full hives and stock empty ones with your frames, hive after hive',
   kampong_keeping: 'collect from the animals that are ready and feed the hungry ones, pen after pen',
   thieving: 'keep picking the same pocket after each try',
@@ -70,15 +70,29 @@ export function gatherPicksHTML(game) {
 }
 
 function startAutoGatherHTML(game, skill) {
-  const count = [...game.gatherPicks].filter((id) => OBJECTS[id]?.skill === skill).length;
+  const beds = skill === 'farming';
+  const count = [...game.gatherPicks].filter((id) => OBJECTS[id]?.skill === skill && (!beds || OBJECTS[id].type === 'garden')).length;
   const job = game._autoLife;
-  const currentSkill = game.player.action?.obj?.def?.skill
+  const current = game.player.action?.obj?.def;
+  const currentSkill = current?.skill
     || (job?.kind === 'gather' && OBJECTS[job.objId]?.skill) || game.autoGatherBest;
-  const active = game.autoGather && !game.autoBattle && !game.autoQuest && currentSkill === skill;
+  const active = game.autoGather && !game.autoBattle && !game.autoQuest && currentSkill === skill
+    && (!beds || (current?.type !== 'farm' && job?.kind !== 'farm'));
   const help = count ? `Uses ${formatNumber(count)} saved ${count === 1 ? 'type' : 'types'}. Change your picks below.`
     : 'Starts at the best source you can reach. Tick types below to choose your own.';
   return '<div class="sgx-howto sg-picks"><button type="button" class="wm-go" data-start="1" aria-describedby="sg-gather-plan">Start Auto Gather</button>'
-    + `<span id="sg-gather-plan">${active ? '<b>Auto Gather active.</b> ' : ''}${help}</span></div>`;
+    + `<span id="sg-gather-plan">${beds ? '<b>Shared beds.</b> ' : ''}${active ? '<b>Auto Gather active.</b> ' : ''}${help}</span></div>`;
+}
+
+// A crop visit is a separate choice even when all the shared beds are available.
+function cropCheckInHTML(game) {
+  const { obj, ready, seeds, growing } = patchToTend(game);
+  const next = growing ? `${esc(iname(growing.crop))} ready in about ${Math.ceil(growing.growLeft * 0.6)}s.` : '';
+  const action = ready ? 'Harvest crop' : obj ? 'Plant seeds' : growing ? 'Check crop' : 'Find seeds';
+  const detail = ready ? `${esc(iname(obj.crop))} is ready to pick.` : obj ? `${formatNumber(seeds)} usable ${seeds === 1 ? 'seed' : 'seeds'} in your bag.`
+    : growing ? '' : 'Buy seeds at the farm shop to plant your own crops.';
+  return `<div class="sgx-howto sg-fire"><button type="button" class="wm-go" ${obj || growing ? 'data-tend="1"' : 'data-shopgo="farming"'}>${action}</button>`
+    + `<span><b>Farm patches.</b> ${detail} ${next}</span><button type="button" class="wm-go cx-map" data-map="farm_patch" data-tend-map="1" data-label="Farm patch">Map</button></div>`;
 }
 
 // ---------------- Rows ----------------
@@ -113,7 +127,7 @@ const XPH_COUNTS = {
   fishing: 'big catches, trophies, whole schools and passing schools, bonus hauls, lucky finds and streaks',
   hunter: 'whole flocks, bonus hauls, lucky finds and streaks, and the walk between traps and waiting for them to reset',
   foraging: 'whole patches, lucky finds and streaks, and the walk between patches and waiting for them to regrow',
-  community_gardening: 'whole garden beds, lucky finds, streaks, walking between beds and waiting for plants to regrow',
+  farming: 'whole garden beds, lucky finds, streaks, walking between beds and waiting for plants to regrow',
   diving: 'whole reef beds, bonus hauls, lucky finds and streaks, and the pauses to come up for air',
   archaeology: 'rich layers, bonus hauls, lucky finds and streaks (restoring the relics you find pays on top)',
   thieving: 'how often you get away with it, the stalls restocking and the stuns (pockets: one a tick)',
@@ -121,6 +135,7 @@ const XPH_COUNTS = {
 };
 export function xpHourNote(skill) {
   const tooled = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology'].includes(skill);
+  if (skill === 'farming') return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> covers shared beds with Auto Gather. It counts ${XPH_COUNTS[skill]}. Seeded crops show XP for planting and each crop harvested.</div>`;
   return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b>: about what an hour there pays you now${tooled ? ', with auto gather and the best tool you carry' : ''}.`
     + `${XPH_COUNTS[skill] ? ` It counts ${XPH_COUNTS[skill]}.` : ''} Golden hours${tooled ? `, rested XP${skill === 'fishing' || skill === 'hunter' ? ', bait' : ''} and night bonuses` : ' and rested XP'} come on top.</div>`;
 }
@@ -128,7 +143,7 @@ export function xpHourNote(skill) {
 // Several drops can share an award. Use the same unit on the skill
 // list and each item's source page, including incidental drops.
 const gatherXpUnit = {
-  foraging: 'per pick', community_gardening: 'per pick', herblore: 'per patch', hunter: 'per catch',
+  foraging: 'per pick', farming: 'per pick', herblore: 'per patch', hunter: 'per catch',
   thieving: 'per theft', mining: 'per swing', diving: 'per catch', archaeology: 'per dig',
 };
 function sourceXpBadge(game, s) {
@@ -189,21 +204,28 @@ function unitXpBadge(xp, unit) {
   return `<span class="sgx-xp" title="Experience at your current level, before temporary bonuses">+${formatNumber(Math.round(xp))} xp ${unit}</span>`;
 }
 
-function recipeRowHTML(game, r, { showSkill = false, sourceActions = false } = {}) {
+function recipeRowHTML(game, r, { showSkill = false, sourceActions = false, patches } = {}) {
   const c = canMake(game, r);
   const ins = c.inputs.map((i) => {
     const enough = i.bag >= i.qty ? 'have' : i.bag + i.bank >= i.qty ? 'bank' : 'short';
     return `<span class="sgx-in ${enough}">${itemBtn(i.id, `${i.qty} × `)}<i title="In your bag · in the bank">${formatNumber(i.bag)}${i.bank ? ` · ${formatNumber(i.bank)} banked` : ''}</i></span>`;
   }).join('');
-  const status = !c.levelOk ? `<span class="sgx-st lock">Needs ${esc(skillName(r.skill))} ${r.level}</span>`
+  const ripe = patches?.ripe.has(r.output.id);
+  const status = ripe ? '<span class="sgx-st ok">Ready to pick</span>'
+    : !c.levelOk ? `<span class="sgx-st lock">Needs ${esc(skillName(r.skill))} ${r.level}</span>`
     : !c.tool ? `<span class="sgx-st short">Bring ${esc(TOOL_NAMES[r.tool])}${r.kind === 'hive' ? ' to harvest' : ''}</span>`
+    : r.kind === 'farm' ? c.ok ? (patches && !patches.empty ? '<span class="sgx-st bank">No empty patches</span>' : '<span class="sgx-st ok">Can plant</span>')
+      : c.okWithBank ? '<span class="sgx-st bank">Seed in the bank</span>' : '<span class="sgx-st short">Need a seed</span>'
     : c.ok ? `<span class="sgx-st ok">Can ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'make'}${c.times > 1 ? ` ×${formatNumber(c.times)}` : ''}</span>`
     : c.okWithBank ? '<span class="sgx-st bank">Inputs in the bank</span>' : '<span class="sgx-st short">Need inputs</span>';
   const out = r.output ? itemBtn(r.output.id, r.output.max ? qtyText(r.output.qty, r.output.max) : r.output.qty > 1 ? `${r.output.qty} × ` : '', 24) : `<b>${esc(recipeLabel(r))}</b>`;
-  const facts = [showSkill && `${skillName(r.skill)} ${r.level}`, recipeKindTitle(r.kind) !== skillName(r.skill) && recipeKindTitle(r.kind),
-    r.stations.length ? `at ${r.stations.map((o) => aOrAn(OBJECTS[o]?.name.toLowerCase() || o)).join(' or ')}` : '', r.tool && `needs ${TOOL_NAMES[r.tool]}`, r.note].filter(Boolean).join(' · ');
+  const note = r.kind === 'farm' ? `grows in ${Math.ceil(growTicks(game, r.grow) * 0.6)}s` : r.note;
+  const facts = [showSkill && `${skillName(r.skill)} ${r.level}`, r.kind === 'farm' ? 'Seeded crop' : recipeKindTitle(r.kind) !== skillName(r.skill) && recipeKindTitle(r.kind),
+    r.stations.length ? `at ${r.stations.map((o) => aOrAn(OBJECTS[o]?.name.toLowerCase() || o)).join(' or ')}` : '', r.tool && `needs ${TOOL_NAMES[r.tool]}`, note].filter(Boolean).join(' · ');
   const stations = sourceActions && r.stations.filter((id) => nearestObject(game, [id]));
-  const actions = stations?.length ? sourceObjectButtons(stations, OBJECTS[stations[0]]?.name || 'Recipe station') : '';
+  const actions = ripe || (patches?.empty && c.ok)
+    ? `<span class="sgx-btns"><button type="button" class="wm-go" ${ripe ? `data-harvest="${esc(r.output.id)}"` : `data-plant="${esc(r.inputs[0].id)}"`}>${ripe ? 'Harvest' : 'Plant'}</button></span>`
+    : stations?.length ? sourceObjectButtons(stations, OBJECTS[stations[0]]?.name || 'Recipe station') : '';
   return `<div class="sg-row sgx-row${c.levelOk ? '' : ' locked'}"><span class="sg-lvl">${r.level}</span>`
     + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${recipeXpBadge(game, r)}${status}</span><span>${esc(facts)}</span>`
     + `<span class="sgx-ins">${r.kind === 'farm' || r.kind === 'burn' || r.kind === 'bury' ? '' : '<small>From</small>'}${ins}</span></span>${actions}</div>`;
@@ -388,7 +410,21 @@ export function skillListHTML(game, skill, st) {
   const t = (st.search || '').trim().toLowerCase();
   const lvl = game.skills.level(skill);
   let rows;
-  if (GATHER_SKILLS.includes(skill) && !CHECKIN_SKILLS.has(skill) && st.filter !== 'restore') {
+  if (skill === 'farming') {
+    // One ladder, one search, one page limit. A ripe crop can be picked
+    // even if you've already planted your last seed.
+    const patches = patchToTend(game);
+    rows = guideEntries(skill).filter(({ level, source, recipe, label, detail, objIds }) => {
+      if ((st.filter === 'beds' && !source) || (st.filter === 'crops' && !recipe)) return false;
+      if ((st.filter === 'next' && level <= lvl) || (st.filter === 'level' && level > lvl)) return false;
+      if (st.filter === 'now') {
+        if (source && level > lvl) return false;
+        if (recipe && !patches.ripe.has(recipe.output.id) && !(patches.empty && canMake(game, recipe).ok)) return false;
+      }
+      return !t || [label, detail, ...regionsOf(game, objIds), ...(source?.gives || []).map((g) => iname(g.id)),
+        ...(recipe ? ['Seeded crops', iname(recipe.output.id)] : ['Shared beds'])].some((word) => word.toLowerCase().includes(t));
+    }).map(({ source, recipe }) => () => source ? sourceRowHTML(game, source, st) : recipeRowHTML(game, recipe, { patches }));
+  } else if (GATHER_SKILLS.includes(skill) && !CHECKIN_SKILLS.has(skill) && st.filter !== 'restore') {
     let list = gatherSources().filter((s) => s.skill === skill);
     if (t) list = list.filter((s) => s.name.toLowerCase().includes(t) || s.gives.some((g) => iname(g.id).toLowerCase().includes(t)) || regionsOf(game, s.objIds || []).some((z) => z.toLowerCase().includes(t)));
     if (st.filter === 'now') list = list.filter((s) => s.level <= lvl && (!s.tool || game.hasTool(s.tool)));
@@ -590,6 +626,9 @@ export function handleItemSourceAction(ui, d, { trigger, showStatus, returnTask 
     if (d.gatherTool && !game.hasTool?.(d.gatherTool)) {
       report(`Bring ${TOOL_NAMES[d.gatherTool] || d.gatherTool} you can use to gather here.`);
     } else travel(() => game.goToNearest(d.go.split(',')));
+  } else if (d.tendMap) {
+    const { obj, growing, empty } = patchToTend(game);
+    map(obj || growing || empty, d.label);
   } else if (d.map) map(nearestObject(game, d.map.split(',')), d.label || '');
   else if (d.npc || d.npcmap) {
     const id = d.npc || d.npcmap, championOnly = d.champion === '1';
@@ -780,6 +819,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const fold = foldsFor(sk);
     body.insertAdjacentHTML('beforeend', headHTML(game, sk));
     if (PICK_SKILLS.has(sk)) body.insertAdjacentHTML('beforeend', startAutoGatherHTML(game, sk));
+    if (sk === 'farming') body.insertAdjacentHTML('beforeend', cropCheckInHTML(game));
     if (sk === 'hunter') body.insertAdjacentHTML('beforeend', HUNTER_START);
     if (sk === 'diving') body.insertAdjacentHTML('beforeend', DIVING_START);
     if (sk === 'archaeology') body.insertAdjacentHTML('beforeend', ARCHAEOLOGY_START);
@@ -796,7 +836,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     if (AUTO_TEXT[sk]) {
       body.insertAdjacentHTML('beforeend', `<button type="button" class="sg-auto${game.autoGather ? ' on' : ''}" data-auto="1"><span class="ab-switch" aria-hidden="true"><i></i></span><span><b>Auto gather</b> ${game.autoGather ? 'On' : 'Off'}: ${AUTO_TEXT[sk]}</span></button>`);
     }
-    body.insertAdjacentHTML('beforeend', placesHTML(game, sk, fold));
+    if (sk !== 'farming') body.insertAdjacentHTML('beforeend', placesHTML(game, sk, fold));
     if (COMBAT_SKILLS.includes(sk)) {
       body.insertAdjacentHTML('beforeend', `<div class="cx-filters sgx-bar"><button type="button" class="wm-go sgx-res" data-resources="1">Resources</button></div>`);
       const div = document.createElement('div');
@@ -807,7 +847,9 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const chips = [{ id: 'all', name: 'All' }];
     const nodes = GATHER_SKILLS.includes(sk) && !CHECKIN_SKILLS.has(sk);
     if (nodes) chips.push({ id: 'now', name: 'Can do now' }, { id: 'next', name: 'Coming up' });
-    if (sk === 'archaeology') chips.push({ id: 'restore', name: 'Restoring' });
+    if (sk === 'farming') chips.push({ id: 'beds', name: 'Shared beds' }, { id: 'crops', name: 'Seeded crops' },
+      { id: 'now', name: 'Can do now' }, { id: 'level', name: 'Have the level' }, { id: 'next', name: 'Coming up' });
+    else if (sk === 'archaeology') chips.push({ id: 'restore', name: 'Restoring' });
     // A list of recipes gets the making filters; a list of nodes had them too
     // ("Can make now", a second "Coming up"), where they filtered nothing.
     else if (!nodes) {
@@ -815,7 +857,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       const kinds = [...new Set(recipesFor(sk).map((r) => r.kind))];
       if (kinds.length > 1) for (const k of kinds) chips.push({ id: `kind:${k}`, name: recipeKindTitle(k) });
     }
-    body.insertAdjacentHTML('beforeend', toolbarHTML(v, chips, GATHER_SKILLS.includes(sk) && !CHECKIN_SKILLS.has(sk) ? 'Search nodes, items…' : 'Search recipes…'));
+    body.insertAdjacentHTML('beforeend', toolbarHTML(v, chips, sk === 'farming' ? 'Search beds, crops, seeds…' : nodes ? 'Search nodes, items…' : 'Search recipes…'));
     listEl = document.createElement('div');
     listEl.className = 'sgx-list';
     body.appendChild(listEl);
@@ -862,6 +904,19 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     else if (d.start) {
       const modal = ui.modal;
       if (game.startGatheringFromGuide(v.skill) && ui.modal === modal) ui.closeModal();
+    }
+    else if (d.tend || d.harvest || d.plant) {
+      const patches = patchToTend(game);
+      const obj = d.harvest ? patches.ripe.get(d.harvest) : d.plant ? patches.empty : patches.obj || patches.growing;
+      if (!obj || (d.plant && !game.inventory.has(d.plant))) {
+        game.msg('That patch or seed is no longer available. Choose another crop.', 'system');
+        render(body);
+        return;
+      }
+      // Keep the chosen seed through travel, even with Auto Gather on.
+      const plant = d.plant ? () => game.beginAction({ type: 'farm', obj, target: obj, seed: d.plant }, obj, true) : null;
+      const modal = ui.modal;
+      if (game.goToObject(obj, plant) && ui.modal === modal) ui.closeModal();
     }
     else if (d.releaseFish) {
       const level = game.skills.level('fishing');

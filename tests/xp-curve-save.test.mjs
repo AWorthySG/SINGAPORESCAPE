@@ -6,6 +6,8 @@ import { COMBAT_MAX_LEVEL, LIFE_MAX_LEVEL, MAX_LEVEL, SKILL_XP_REVISION,
   legacyXpForLevel, legacyLevelForXp, legacyLevelProgress, levelProgress, maxLevelFor, maxXpFor } from '../src/data/xp.js';
 import { CloudSync, saveSummary } from '../src/game/cloud.js';
 import { Game } from '../src/game/game.js';
+import { Skills } from '../src/game/skillset.js';
+import { SKILLS } from '../src/data/skills.js';
 import { importSaveCode, loadGame, saveCodeFromRaw, snapshot, suppressSaves } from '../src/game/save.js';
 
 function memoryStorage() {
@@ -16,6 +18,27 @@ function memoryStorage() {
 
 const xpAt = (level, fraction = 0) => legacyXpForLevel(level)
   + fraction * (legacyXpForLevel(level + 1) - legacyXpForLevel(level));
+
+test('Community Gardening pools both XP records exactly once, including cloud save summaries', () => {
+  assert.deepEqual(SKILLS.filter((s) => s.name === 'Community Gardening').map((s) => s.id), ['farming']);
+  const skills = new Skills(null);
+  const save = { skills: { farming: 2034.75, community_gardening: 200.5 }, skillXpRevision: SKILL_XP_REVISION };
+  skills.loadSave(save);
+  skills.loadSave(save);
+  const next = skills.serialize();
+  assert.equal(next.farming, 2235.25);
+  assert.ok(!('community_gardening' in next));
+  assert.equal(saveSummary(save).totalXp, Math.floor(skills.totalXp()));
+  assert.equal(saveSummary(save).totalLevel, skills.totalLevel());
+  skills.load(next);
+  assert.equal(skills.xp.farming, 2235.25);
+  skills.load({ community_gardening: 369 });
+  assert.equal(skills.xp.farming, 369);
+  skills.load({ farming: 890, community_gardening: -1000 });
+  assert.equal(skills.xp.farming, 890);
+  skills.load({ farming: maxXpFor('farming') - 80, community_gardening: 120 });
+  assert.equal(skills.xp.farming, maxXpFor('farming'));
+});
 
 test('old device, code and cloud saves keep skill levels, progress and active quest XP', async (t) => {
   globalThis.localStorage = memoryStorage();

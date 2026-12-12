@@ -376,6 +376,22 @@ test('foraging contacts on the gathering tick and keeps a gentler pose in Reduce
   assert.ok(quiet.ch.hand < regular.ch.hand);
 });
 
+test('Community Gardening keeps picking leaves distinct from planting in soil', () => {
+  const garden = { type: 'garden', obj: { x: 11, y: 10, def: OBJECTS.coffee_garden } };
+  const game = actingHero(garden), particles = [];
+  game._pushParticle = (p) => particles.push(p);
+  const frame = heroAnimFrame(game, 50);
+  assert.equal(frame.id, 'forage');
+  assert.equal(frame.tool, 'coffee_cherries');
+  game.bus.emit('xp', { skill: 'farming', amount: 1 });
+  assert.ok(particles.some((p) => p.color === '#7ad08a'));
+  particles.length = 0;
+  game.player.action = { type: 'farm', obj: { x: 11, y: 10 }, seed: 'chilli_seed' };
+  assert.equal(actionClipId(game.player.action), 'farm_plant');
+  game.bus.emit('xp', { skill: 'farming', amount: 1 });
+  assert.ok(particles.some((p) => p.color === '#8a5a2b'));
+});
+
 test('flight strings follow the launch hand and only a caught gust changes the gesture', () => {
   const target = { x: 11, y: 10 }, action = { type: 'wau', t: 0, kite: 'wau_kucing', obj: target }, game = actingHero(action);
   assert.equal(heroAnimFrame(game, 0).id, 'idle');

@@ -43,6 +43,20 @@ test('terrain search reaches every spot beyond the nearby picker and matches yie
   assert.deepEqual(find('oak logs'), []);
 });
 
+test('Community Gardening maps both seed plots and shared beds and shows the crop in a plot', () => {
+  const plot = node('farm_patch', 1), bed = node('coffee_garden', 3);
+  const find = createTerrainSearch(mapGame([plot, bed]));
+  assert.deepEqual(find('community gardening').map((r) => r.marker.obj), [plot, bed]);
+  assert.equal(find('shared beds coffee')[0].marker.f, find('seed plots')[0].marker.f);
+  assert.match(find('farming')[0].needs, /Plant a seed/);
+  plot.crop = 'chilli';
+  plot.growLeft = 30;
+  assert.match(find('chilli')[0].needs, /Growing · 18s left/);
+  plot.growLeft = 0;
+  assert.match(find('chilli')[0].needs, /Ready to harvest/);
+  assert.match(find('sugarcane')[0].needs, /No seed needed/);
+});
+
 test('nearest usable first rechecks tools, levels, regrowth and distance without reopening the map', () => {
   const trout = node('rod_spot', 1), farther = node('fishing_spot', 3, 9), nearer = node('fishing_spot', 5, 3);
   const game = mapGame([trout, farther, nearer]);

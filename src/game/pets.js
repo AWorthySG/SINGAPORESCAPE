@@ -73,7 +73,7 @@ const SKILL_PET_LOOK = {
   textile_arts: ['Bobbin', 'weaver_ant'], music: ['Kicau', 'javan_myna'],
   foraging: ['Sprig', 'civet'], pottery: ['Glaze', 'hawksbill_turtle'],
   tea_blending: ['Steam', 'puddle_wisp'], papermaking: ['Fold', 'heron'],
-  community_gardening: ['Taugeh', 'scarecrow'], kopi_brewing: ['Susu', 'puddle_wisp'], kueh_making: ['Ondeh', 'chicken'],
+  kopi_brewing: ['Susu', 'puddle_wisp'], kueh_making: ['Ondeh', 'chicken'],
 };
 const FAMILY_NPC = new Map();
 for (const id of ALL_MONSTER_IDS) { const f = getNpc(id).family; if (f && !FAMILY_NPC.has(f)) FAMILY_NPC.set(f, id); }
@@ -86,8 +86,9 @@ for (const sk of LIFE_SKILL_IDS) {
   SKILL_PETS[sk] = { id: `pet_${sk}`, name, npcId, source: SKILLS.find((s) => s.id === sk).name, skill: sk };
 }
 // Previously earned companions keep their original IDs, art, and counts.
+export const LEGACY_GARDEN_PET = { ...SKILL_PETS.farming, id: 'pet_community_gardening', name: 'Taugeh', retired: true };
 export const PET_BY_ID = Object.fromEntries([
-  ...Object.values(BOSS_PETS), ...Object.values(SKILL_PETS), ...Object.values(LEGACY_BOSS_PETS),
+  ...Object.values(BOSS_PETS), ...Object.values(SKILL_PETS), ...Object.values(LEGACY_BOSS_PETS), LEGACY_GARDEN_PET,
 ].map((p) => [p.id, p]));
 const LIFE = new Set(LIFE_SKILL_IDS);
 
@@ -147,7 +148,7 @@ export class Pets {
   /** Give a pet: announce it, log it, and have it follow you if none is. */
   grant(id) {
     const P = PET_BY_ID[id], g = this.game;
-    if (!P || (P.boss && !BOSS_PETS[P.npcId])) return false;
+    if (!P || P.retired || (P.boss && !BOSS_PETS[P.npcId])) return false;
     const again = !!this.owned[id];
     this.owned[id] = (this.owned[id] || 0) + 1;
     if (again) {

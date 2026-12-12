@@ -25,6 +25,8 @@ test('every life skill has a twelve-hour window (doubled from six), and windows 
   assert.equal(goldenMult('fishing', 6), GOLDEN_HOUR_XP);
   assert.equal(goldenMult('fishing', 14), GOLDEN_HOUR_XP, 'fishing runs 4 AM – 4 PM now');
   assert.equal(goldenMult('fishing', 18), 1);
+  assert.equal(windowLabel('farming'), '6 AM – 6 PM');
+  assert.equal(SKILL_HOURS.community_gardening, undefined, 'shared beds use the same clock as seeded patches');
   assert.equal(goldenMult('attack', 6), 1, 'combat skills have the night hunt instead');
   assert.ok(goldenSkills(6).includes('fishing'));
 });

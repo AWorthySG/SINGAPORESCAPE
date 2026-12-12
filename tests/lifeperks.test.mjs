@@ -90,7 +90,7 @@ test('life perks: the increased combat bonuses stack on top of gear', () => {
   assert.equal(gain('haste'), 41, 'Fletching, Hawkering, Music and Kopi Brewing: attack speed');
   assert.equal(gain('bossDmg'), 31.5, 'Hunter and Enchanting: boss and champion damage');
   assert.equal(gain('mobDmg'), 57.8, 'Cooking, Construction, Songbird Keeping, Foraging and Kueh Making: normal monster damage');
-  assert.equal(gain('aoe'), 69.4, 'Farming, Kampong Keeping, Orchid Breeding and Community Gardening: area damage');
+  assert.equal(gain('aoe'), 69.4, 'Community Gardening, Kampong Keeping and Orchid Breeding: area damage');
   assert.equal(gain('extra'), 18.9, 'Thieving and Wau Kite-making: extra strike chance');
   assert.equal(gain('strength'), 0, 'Fishing uses percentage damage');
   // Halfway-ish levels give part of it.
@@ -184,12 +184,13 @@ test('life perks: Herblore heals a share of the damage you deal', () => {
   assert.equal(game.player.hp - 1 - gearHeal, Math.round(250 * (n.def?.hpScale || 1) * 0.084), 'Herblore: +8.4% lifesteal');
 });
 
-test('life perks: Farming makes area hits land harder, not damage over time', () => {
+test('life perks: Community Gardening combines both area bonuses and leaves damage over time unchanged', () => {
   const game = newGame();
   game._aoeCritCh = 0;   // no crits: compare plain damage
   assert.equal(game._aoeCrit(100).dmg, 100);
   setLevel(game, 'farming', LIFE_PERK_FULL_LEVEL);
-  assert.equal(game._aoeCrit(200).dmg, 263, 'Farming: +31.5% area damage');
+  assert.equal(lifePerkValue('farming', LIFE_PERK_FULL_LEVEL), 37.8);
+  assert.equal(game._aoeCrit(200).dmg, 276, 'Community Gardening gives +37.8% area damage');
   assert.equal(game._aoeCrit(100, false).dmg, 100, 'an ignite tick is not an area hit');
 });
 

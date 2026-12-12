@@ -5,7 +5,7 @@ import { toolTooHighMsg } from './tools.js';
 
 const SOURCE_SKILLS = {
   tree: 'woodcutting', rock: 'mining', fishing: 'fishing', hunt: 'hunter',
-  dive: 'diving', dig: 'archaeology', forage: 'foraging', garden: 'community_gardening', stall: 'thieving',
+  dive: 'diving', dig: 'archaeology', forage: 'foraging', garden: 'farming', stall: 'thieving',
 };
 const REQUIRED_TOOLS = { tree: 'axe', rock: 'pickaxe', hunt: 'snare' };
 const TOOL_NAMES = { axe: 'axe', pickaxe: 'pickaxe', snare: 'hunting snare' };

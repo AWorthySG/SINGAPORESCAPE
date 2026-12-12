@@ -15,6 +15,7 @@ import { PAGES, PAGE_BY_ID, RARE_FINDS } from '../src/game/collection.js';
 import { BOSS_PETS, SKILL_PETS, PET_BY_ID, LIFE_SKILL_IDS, bossPetChance, skillPetChance, rollPet, BOSS_PET_RATE, BOSS_PET_FLOOR, SKILL_PET_RATE, PET_SEED } from '../src/game/pets.js';
 import { GATE, NEXT_WAVE_TICKS, GATE_MODS, modEffects, waveBonus, wavePlan, GATE_XP } from '../src/game/waves.js';
 import { collectionPageHTML, petsHTML } from '../src/ui/collectionui.js';
+import { petArtSrc, petArtTint } from '../src/render/petsprite.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -206,6 +207,34 @@ test('a lucky boss kill or life-skill action brings a pet, logged and following 
   g.checkAchievements(true);
   assert.ok(g.achievements.has('pet_first'));
   assert.match(petsHTML(g), /Dismiss/);
+});
+
+test('Community Gardening awards Orang-orang and saves a previously earned Taugeh separately', () => {
+  const g = newGame(), legacy = 'pet_community_gardening';
+  const before = g.collection.progress('pets');
+  assert.equal(SKILL_PETS.farming.name, 'Orang-orang');
+  assert.equal(SKILL_PETS.farming.source, 'Community Gardening');
+  assert.equal(SKILL_PETS.community_gardening, undefined);
+  assert.equal(g.pets.grant(legacy), false);
+  assert.ok(!g.collection.entries('pets').some((e) => e.id === legacy));
+  g.pets.load({ owned: { [legacy]: 2 }, active: legacy });
+  assert.deepEqual(g.collection.progress('pets'), { got: before.got + 1, total: before.total + 1 });
+  assert.match(collectionPageHTML(g, 'pets'), /Taugeh/);
+  g.pets.rand = () => 0;
+  g.skills.addXp('farming', 50);
+  assert.equal(g.pets.owned.pet_farming, 1);
+  assert.notEqual(saveGame(g), false);
+  const restored = new Game();
+  restored.start();
+  restored.pets.tick();
+  assert.deepEqual(restored.pets.owned, { [legacy]: 2, pet_farming: 1 });
+  assert.equal(restored.pets.follower.id, legacy);
+  assert.equal(petArtSrc(legacy), 'assets/creatures/pets/pet_farming.webp');
+  assert.ok(petArtTint(legacy) && !petArtTint('pet_farming'));
+  assert.ok(petsHTML(restored).includes(`filter:${petArtTint(legacy)}`));
+  assert.match(petsHTML(restored), /data-pet="pet_community_gardening">Dismiss/);
+  assert.ok(restored.pets.summon('pet_farming'));
+  assert.ok(restored.pets.summon(legacy));
 });
 
 test('the pet trails a step behind as you walk, and catches up after a teleport', () => {

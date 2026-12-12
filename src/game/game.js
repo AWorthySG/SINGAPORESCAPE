@@ -512,7 +512,7 @@ const GATHER_VERBS = { woodcut: 'Chopping', mine: 'Mining', fish: 'Fishing at', 
 const GATHER_ACTIONS = new Set(Object.keys(GATHER_VERBS));
 const LOCAL_GATHER_ACTIONS = new Set(['farm', 'hive', 'pen', 'thieve', 'hawk', 'orchid', 'wau', 'songbird', 'agility']);
 const ACTIVITY_SKILLS = { woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', stall: 'thieving',
-  forage: 'foraging', garden: 'community_gardening', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', thieve: 'thieving',
+  forage: 'foraging', garden: 'farming', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', thieve: 'thieving',
   farm: 'farming', firemake: 'firemaking', cook: 'cooking', cookdish: 'cooking', smith: 'smithing',
   smelt: 'smithing', craft: 'crafting', agility: 'agility', hive: 'beekeeping', songbird: 'songbirds',
   pen: 'kampong_keeping', orchid: 'orchids', wau: 'wau', hawk: 'hawkering' };
@@ -1993,7 +1993,8 @@ export class Game {
   }
 
   _gatherPicksFor(skill) {
-    return [...this.gatherPicks].filter((id) => !skill || OBJECTS[id]?.skill === skill);
+    // Garden beds and planted plots share a level. Only beds can join a gathering round.
+    return [...this.gatherPicks].filter((id) => OBJECTS[id]?.type !== 'farm' && (!skill || OBJECTS[id]?.skill === skill));
   }
 
   /** Tick or untick a kind of node (its object ids) for auto gather's round. */
@@ -2239,7 +2240,7 @@ export class Game {
     // (Only while it has a node in hand, or a kind to go back to: never a mode that has stopped.)
     if (this.autoGatherBest && held) return `Best ${SKILL_BY_ID[this.autoGatherBest]?.name || this.autoGatherBest}: ${held.name}`;
     if (held) return `${GATHER_VERBS[a.type]} ${held.name.toLowerCase()}`;
-    if (a?.type === 'farm' || this._autoLife?.kind === 'farm') return 'Farming';
+    if (a?.type === 'farm' || this._autoLife?.kind === 'farm') return 'Tending plots';
     if (a?.type === 'hive' || this._autoLife?.kind === 'hive') return 'Beekeeping';
     if (a?.type === 'pen' || this._autoLife?.kind === 'pen') return 'Kampong Keeping';
     if (a?.type === 'thieve' || this._autoLife?.kind === 'thieve') return 'Pickpocketing';
@@ -2256,7 +2257,7 @@ export class Game {
     const action = this.player.action;
     const skill = action ? ACTIVITY_SKILLS[action.type] || (action.type === 'recipe' && action.skill) : this.autoGatherBest;
     const def = SKILL_BY_ID[skill];
-    return def ? { skill: def.id, name: def.name, target: action?.obj?.def?.name || action?.npc?.name } : null;
+    return def ? { skill: def.id, name: def.name, action: action?.type, target: action?.obj?.def?.name || action?.npc?.name } : null;
   }
 
   /** "Go" from a skill guide or the world map: walk to the nearest of these
@@ -8578,7 +8579,7 @@ export class Game {
     const seeds = this.inventory.slots.filter((sl) => sl && CROP_BY_SEED[sl.id]).map((sl) => sl.id);
     if (!seeds.length) { this.msg('You have no seeds to plant. The farmer at Kranji or in Kampong Glam sells them.'); return; }
     const can = seeds.filter((id) => cropFor(CROP_BY_SEED[id][0]).level <= lvl);
-    if (!can.length) { this.msg(`You need a higher Farming level to plant those seeds.`); return; }
+    if (!can.length) { this.msg(`You need a higher ${SKILL_BY_ID.farming.name} level to plant those seeds.`); return; }
     if (!seedId && this.autoGather) seedId = this._bestPlantableSeed();
     if (!seedId && can.length > 1 && this.ui?.openSeedMenu) { this.ui.openSeedMenu(obj, can); return; }
     this.plantSeed(obj, seedId || can[0]);
@@ -8587,7 +8588,7 @@ export class Game {
   plantSeed(obj, seedId) {
     const c = cropFor(CROP_BY_SEED[seedId]?.[0]);
     if (!c || obj.crop || !this.inventory.has(seedId)) return false;
-    if (this.skills.level('farming') < c.level) { this.msg(`You need a Farming level of ${c.level} to plant this.`); return false; }
+    if (this.skills.level('farming') < c.level) { this.msg(`You need ${SKILL_BY_ID.farming.name} level ${c.level} to plant this.`); return false; }
     this.inventory.remove(seedId, 1);
     obj.crop = c.id; obj.growTotal = obj.growLeft = growTicks(this, c.grow);   // Farming unlocks grow it faster
     this.skills.addXp('farming', c.plantXp);

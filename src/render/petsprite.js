@@ -6,7 +6,7 @@
 
 import { TILE } from '../config.js';
 import { getNpc } from '../data/npcs.js';
-import { PET_BY_ID } from '../game/pets.js';
+import { PET_BY_ID, LEGACY_GARDEN_PET } from '../game/pets.js';
 import { drawCreature, drawShadow, tintedArt } from './sprites.js';
 import { skillArtAlias, skillArtTint } from './icons.js';
 import { motionOK } from './juice.js';
@@ -16,8 +16,12 @@ import { ISLAND_TRADES } from '../data/islandTrades.js';
 export const PET_SCALE = 0.45;
 const PET_ART_PX = 28;   // a pet picture's box on the map (its 256px canvas, shrunk)
 
-// The three new companions wear their trade's colours on the matching pet art.
-export const petArtAlias = Object.fromEntries(Object.entries(skillArtAlias).map(([skill, donor]) => [`pet_${skill}`, `pet_${donor}`]));
+// Taugeh keeps its original green tint even though both scarecrows now share one skill.
+export const petArtAlias = {
+  ...Object.fromEntries(Object.entries(skillArtAlias).map(([skill, donor]) => [`pet_${skill}`, `pet_${donor}`])),
+  [LEGACY_GARDEN_PET.id]: 'pet_farming',
+};
+export const petArtTint = (id) => id === LEGACY_GARDEN_PET.id ? 'hue-rotate(28deg) saturate(1.32)' : skillArtTint[PET_BY_ID[id]?.skill];
 /** Pets with a painted picture of their own (assets/creatures/pets/<id>.webp). */
 export const PET_ART = new Set(['pet_mining', 'pet_smithing', 'pet_crafting', 'pet_fishing', 'pet_cooking', 'pet_firemaking',
   'pet_woodcutting', 'pet_thieving', 'pet_agility', 'pet_farming', 'pet_hunter', 'pet_herblore', 'pet_fletching',
@@ -69,7 +73,7 @@ export function petDrawable(game, ctx, ox, oy, vw, vh, timeMs) {
       ctx.save();
       ctx.translate(cx, cy - 2 - hop + 13.5 * sc);
       if ((f.fx || 1) < 0) ctx.scale(-1, 1);
-      const tint = skillArtTint[P.skill];
+      const tint = petArtTint(f.id);
       ctx.drawImage((tint && tintedArt(img, tint)) || img, -PET_ART_PX / 2, -PET_ART_PX, PET_ART_PX, PET_ART_PX);
       ctx.restore();
       return;

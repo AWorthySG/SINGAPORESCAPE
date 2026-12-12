@@ -8,14 +8,14 @@
 // Saved as `game.quickbar`: an array of QB_SLOTS action keys (null for an
 // empty slot). Older saves have none and get QB_DEFAULT. `game.quickbarSeen`
 // lists the later defaults (QB_LATER) a bar has already been given.
-import { POTIONS, CROP_BY_SEED, cropFor } from '../data/trades.js';
+import { POTIONS, cropFor } from '../data/trades.js';
 import { ISLAND_BY_ID, ISLAND_LIFE } from '../data/islandlife.js';
 import { ISLAND_TRADES, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
-import { PICK_SKILLS, SKILL_GUIDES, TOOL_NAMES, allRecipes, gatherSources } from './skillguide.js';
+import { PICK_SKILLS, SKILL_GUIDES, TOOL_NAMES, allRecipes, gatherSources, patchToTend } from './skillguide.js';
 import { quickUse, quickUseChoice } from './quickuse.js';
-import { nextQuest, bestSource, bestGatherPick, bestWorkable } from './whatnext.js';
+import { nextQuest, bestSource, bestGatherPick, bestWorkable, gatheringPickFor } from './whatnext.js';
 import { nearOfferingShrine } from './salvage.js';
 import { nextJob } from './autoprocess.js';
 
@@ -71,6 +71,14 @@ export function goSkill(game, skill) {
   const where = SKILL_GUIDES[skill]?.where;
   if (skill === 'beekeeping') return startBees(game);   // the hive that needs you, not just the nearest
   if (skill === 'kampong_keeping') return startKeeping(game);   // the pen that needs you, not just the nearest
+  if (skill === 'farming') {
+    const { obj } = patchToTend(game);
+    if (obj) return game.goToObject(obj);
+    const beds = selectedBeds(game);
+    const pick = beds.length ? gatheringPickFor(game, beds.flatMap((s) => s.objIds), { checkAccess: true }) : bestGatherPick(game, skill);
+    if (!pick) { game.msg('No garden bed is ready and safe to reach right now.', 'system'); return false; }
+    return game.goToObject(pick.obj, null, pick.trip);
+  }
   if (where?.length && !PICK_SKILLS.has(skill)) return game.goToNearest(where);   // (Archaeology's bench is for later: Go digs)
   const src = bestSource(game, skill);
   if (!src) { game.msg(`There's nothing for ${skillName(skill)} I can take you to right now.`, 'system'); return false; }
@@ -130,22 +138,18 @@ function makingJob(game, skill) {
   return null;
 }
 
-/** The farm patch that needs you: a crop ready to pick first, then an empty
- *  patch when you carry a seed you can plant; the nearest of them. */
-function patchToTend(game) {
-  const lvl = game.skills.level('farming'), p = game.playerTile();
-  let seeds = 0;
-  for (const sl of game.inventory.slots) {
-    if (sl && CROP_BY_SEED[sl.id] && cropFor(CROP_BY_SEED[sl.id][0]).level <= lvl) seeds += sl.qty;
-  }
-  let best = null, rank = 2, bd = Infinity;
-  for (const o of game.world.objects) {
-    if (o.def?.type !== 'farm') continue;
-    const r = o.crop ? (o.growLeft > 0 ? 2 : 0) : seeds ? 1 : 2;
-    const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2;
-    if (r < rank || (r === rank && r < 2 && d < bd)) { best = o; rank = r; bd = d; }
-  }
-  return { obj: best, ready: rank === 0, seeds };
+// Tend planted plots first. In between crops, follow the player's bed picks
+// from the skill guide, or gather at the best safe garden if none are ticked.
+function selectedBeds(game) {
+  if (!game.gatherPicks?.size) return [];
+  return gatherSources().filter((s) => s.skill === 'farming' && s.objIds?.some((id) => game.gatherPicks.has(id)));
+}
+
+function patchPlan(game) {
+  const { obj, ready, seeds } = patchToTend(game);
+  if (!obj) return null;
+  if (ready) return { action: 'Harvest crop', hint: 'A crop is ready to pick', detail: cropFor(obj.crop)?.name };
+  return { action: 'Plant seeds', hint: 'Plant your seeds', detail: `${seeds} ${seeds === 1 ? 'seed' : 'seeds'} to plant` };
 }
 
 /** Beekeeping's shortcut and Go: to the hive that needs you (beekeeping.js
@@ -184,11 +188,17 @@ export function lifeShortcutPlan(game, skill) {
   const check = (hint, detail, action = 'See requirements') => ({ action, blocked: true, hint, detail });
   const carried = (id) => `${getItem(id).name} ×${game.inventory.count(id).toLocaleString('en-GB')}`;
   if (ISLAND_BY_ID[skill]) return { action: 'Open guide', hint: ISLAND_BY_ID[skill].desc };
+  if (skill === 'farming') {
+    const patch = patchPlan(game);
+    if (patch) return patch;
+    const beds = selectedBeds(game);
+    if (beds.length) return { action: 'Start gathering', hint: beds.map((s) => s.name).join(' · ') };
+  }
   if (PICK_SKILLS.has(skill)) {
     const pick = bestGatherPick(game, skill);
     if (pick) {
       const source = `${pick.src.name} (lvl ${pick.src.level})`;
-      const produce = skill === 'community_gardening' ? pick.src.gives.map(({ id }) => getItem(id).name).join(' and ') : '';
+      const produce = skill === 'farming' ? pick.src.gives.map(({ id }) => getItem(id).name).join(' and ') : '';
       return { action: 'Start gathering', hint: produce ? `${source} · ${produce}` : source };
     }
     if (bestWorkable(game, skill)) return check('None safe to reach from here', null, 'Check route');
@@ -216,12 +226,6 @@ export function lifeShortcutPlan(game, skill) {
     const detail = ready ? `${count} ${count === 1 ? 'log' : 'logs'} to burn` : 'Bring a tinderbox';
     if (count === 1 && !ready) return check('Light a fire from your logs', detail);
     return { action: count === 1 ? 'Light fire' : 'Choose logs', hint: 'Light a fire from your logs', detail };
-  }
-  if (skill === 'farming') {
-    const t = patchToTend(game);
-    if (!t.obj) return check('Nothing to plant or pick', t.seeds ? 'All patches growing' : 'Bring seeds to plant', 'Check patches');
-    if (t.ready) return { action: 'Harvest crop', hint: 'A crop is ready to pick', detail: cropFor(t.obj.crop)?.name };
-    return { action: 'Plant seeds', hint: 'Plant your seeds', detail: `${t.seeds} ${t.seeds === 1 ? 'seed' : 'seeds'} to plant` };
   }
   if (skill === 'beekeeping') {
     const o = game.bees?.hiveToTend();
@@ -260,6 +264,7 @@ export function lifeShortcutPlan(game, skill) {
 // Search runs on every keystroke. Gathering checks routes only when the
 // player starts the activity or opens the full Life skills grid.
 export function lifeCommandLabel(game, skill) {
+  if (skill === 'farming') return patchPlan(game)?.action || 'Gather';
   return PICK_SKILLS.has(skill) ? 'Gather' : lifeShortcutPlan(game, skill).action;
 }
 
@@ -272,12 +277,15 @@ export function lifeShortcutHint(game, skill) {
 export function startLifeSkill(game, skill, ui = game.ui) {
   if (ISLAND_BY_ID[skill]) { ui?.openSkillGuide(skill); return !!ui; }
   if (!game.player.alive) return false;
-  if (PICK_SKILLS.has(skill)) return game.startBestGathering(skill);
+  const patch = skill === 'farming' && patchToTend(game).obj;
+  if (skill === 'farming' && !patch) return game.startGatheringFromGuide(skill);
+  if (!patch && PICK_SKILLS.has(skill)) return game.startBestGathering(skill);
   // Skilling, not fighting: auto battle would only pull you away again. So would
   // auto quest, off to its next step (it rode you straight back from the MRT ride
   // a shortcut had just taken).
   if (game.autoBattle) game.toggleAutoBattle(false);
   if (game.autoQuest) game.toggleAutoQuest(false, `you went to train ${skillName(skill)}.`);
+  if (patch) return game.goToObject(patch);
   if (skill === 'hawkering') {
     // To your stall at Marina Bay: open up there with auto-serve on (or, not
     // rented yet, its window, to rent it).
@@ -299,15 +307,6 @@ export function startLifeSkill(game, skill, ui = game.ui) {
     // How many logs go on the fire is yours to choose (or all of them).
     if (ui?.askFireLogs && game.burnableLogs?.().length) { ui.askFireLogs(null); return true; }
     return !!game.startFiremaking();
-  }
-  if (skill === 'farming') {
-    const t = patchToTend(game);
-    if (!t.obj) {
-      game.msg(t.seeds ? 'Every farm patch is busy growing: come back when a crop is ready.'
-        : 'Nothing is ready to pick and you have no seeds to plant. The farmer at Kranji or in Kampong Glam sells them.', 'system');
-      return false;
-    }
-    return game.goToObject(t.obj);
   }
   if (skill === 'beekeeping') return startBees(game);
   if (skill === 'kampong_keeping') return startKeeping(game);
@@ -386,7 +385,14 @@ export const QB_ACTIONS = (() => {
  *  Anything that isn't an array (an older save) gives the defaults. */
 export function loadQuickbar(raw) {
   if (!Array.isArray(raw)) return QB_DEFAULT.slice();
-  return Array.from({ length: QB_SLOTS }, (_, i) => (typeof raw[i] === 'string' && QB_ACTIONS[raw[i]] ? raw[i] : null));
+  return Array.from({ length: QB_SLOTS }, (_, i) => {
+    const key = raw[i];
+    if (key === 'life:community_gardening' || key === 'go:community_gardening') {
+      const merged = key === 'life:community_gardening' ? 'life:farming' : 'go:farming';
+      return raw.slice(0, QB_SLOTS).includes(merged) ? null : merged;
+    }
+    return typeof key === 'string' && QB_ACTIONS[key] ? key : null;
+  });
 }
 
 /** The bar on this game: a loaded one is cleaned the first time it is asked

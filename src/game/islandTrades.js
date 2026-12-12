@@ -4,6 +4,7 @@ import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, T
   REGIONAL_WORKSITES, REGIONAL_FORAGE_PATCHES, COMMUNITY_GARDENS } from '../data/islandTrades.js';
 import { HUNTER_SITES } from '../data/trades.js';
 import { getItem } from '../data/items.js';
+import { SKILL_BY_ID } from '../data/skills.js';
 import { gatheringFits, gatheringSource, keepsLane, reachableFrom, spawnDanger } from '../data/gatheringLayout.js';
 import { OBJECTS } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
@@ -108,7 +109,7 @@ export function resolveForage(game, { obj }) {
   }
   const level = game.skills.level(def.skill);
   if (level < def.level) {
-    game.msg(garden ? `You need Community Gardening level ${def.level} to harvest here.` : `You need Foraging level ${def.level} to pick here.`);
+    game.msg(`You need ${SKILL_BY_ID[def.skill].name} level ${def.level} to ${garden ? 'harvest' : 'pick'} here.`);
     return false;
   }
   const left = obj.picksLeft ?? def.picks;
@@ -130,7 +131,7 @@ export function resolveForage(game, { obj }) {
     tallyWhole(def.fibre, n - 1);
     game.msg(`${n === left ? 'Whole patch! ' : ''}You ${verb} ${n} × ${main} and ${n} × ${fibre}.`, 'level');
   } else game.msg(`You ${verb} ${main} and ${fibre}.`);
-  game.bus.emit('sfx', 'gather:forage');
+  game.bus.emit('sfx', garden ? 'gather:farming' : 'gather:forage');
   obj.picksLeft = left - n;
   if (obj.picksLeft > 0) return true;
   delete obj.picksLeft;
