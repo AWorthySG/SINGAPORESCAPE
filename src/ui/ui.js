@@ -254,7 +254,7 @@ export const PANEL_TABS = {
   quests: ['quests', 'achievements', 'story'],
   settings: ['settings'],
 };
-const SUBTAB_LABELS = { inventory: 'Bag', equipment: 'Worn gear', combat: 'Active skills', prayer: 'Blessings', stats: 'Combat stats', passives: 'Class passives', quests: 'Quests', achievements: 'Awards', story: 'Story' };
+const SUBTAB_LABELS = { inventory: 'Bag', equipment: 'Worn gear', combat: 'Active skills', prayer: 'Blessings', stats: 'Combat stats', passives: 'Class passives', quests: 'Quests', achievements: 'Awards', story: 'Story', regions: 'Regions' };
 /** The tab that holds a view ('prayer' -> 'combat'). */
 export const tabOfView = (view) => Object.keys(PANEL_TABS).find((t) => PANEL_TABS[t].includes(view)) || null;
 const PANEL_VIEW_ORDER = Object.values(PANEL_TABS).flat();
@@ -696,7 +696,7 @@ export class UI {
     installEconomyUI(this);   // the Coin purse window (economyui.js)
     installStoryUI(this);  // the Journal's Story view and chapter scenes (storyui.js)
     installPathUI(this);   // the Journal's "Your path" card, Crossroads and quest choices (pathui.js)
-    installReputationUI(this, PANEL_TABS, SUBTAB_LABELS);   // the Journal's Regions view and the region pill (reputationui.js)
+    installReputationUI(this, PANEL_TABS);   // the Journal's Regions view and the region pill (reputationui.js)
     installLifeSkillUI(this);   // Town / Grave teleports, skilling contracts (lifeskillui.js)
   }
 

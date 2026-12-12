@@ -53,13 +53,12 @@ export function regionsPanelHTML(game) {
 }
 
 /** Add the Regions view to the Journal tab, and the region pill. */
-export function installReputationUI(ui, PANEL_TABS, SUBTAB_LABELS) {
+export function installReputationUI(ui, PANEL_TABS) {
   if (typeof document === 'undefined' || ui._repUI) return;
   ui._repUI = true;
   const game = ui.game;
   // The view sits beside Quests and Awards in the Journal tab.
   if (PANEL_TABS?.quests && !PANEL_TABS.quests.includes('regions')) PANEL_TABS.quests.push('regions');
-  if (SUBTAB_LABELS) SUBTAB_LABELS.regions = 'Regions';
   const body = document.getElementById('panel-body');
   let view = document.querySelector('#panel-body .panel-view[data-view="regions"]');
   if (body && !view) {
