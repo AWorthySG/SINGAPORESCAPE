@@ -3,7 +3,7 @@ import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from '
 import { installBossFinder, bossTrackRows, drawBossLairs } from './bossfinderui.js';
 import { goToBoss } from '../game/bossfinder.js';
 import { rememberDestination } from '../game/destinations.js';
-import { favouriteControl, mountSavedDestinations } from './destinationui.js';
+import { favouriteControl, mountLandmarkControls, mountSavedDestinations } from './destinationui.js';
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
 import { classPerks, classKeyPerks } from '../game/classperks.js';
@@ -6253,6 +6253,15 @@ export class UI {
       header.className = 'wm-map-header';
       header.appendChild(switcher);
       body.appendChild(header);
+      const showMarker = (target, changed = false) => {
+        // A changed landmark also changes the search index and pin list.
+        if (mode === 'terrain' && !changed) this._mapViewport.showMarker(target);
+        else { selected = target; mode = 'terrain'; render(body); }
+        const preview = body.querySelector(target ? '.wm-info' : '.wm-mark');
+        preview.focus({ preventScroll: true });
+        preview.scrollIntoView({ block: 'nearest' });
+      };
+      const landmarkControls = mountLandmarkControls(header, game, showMarker);
       const destinationButton = document.createElement('button');
       destinationButton.type = 'button';
       destinationButton.className = 'wm-current-destination';
@@ -6322,20 +6331,14 @@ export class UI {
         });
       } else {
         this._mapViewport = renderTerrainMap(body, {
-          game, filters, terrain: terrain(), selected, local,
+          game, filters, terrain: terrain(), selected, local, landmarkControls,
           makeFavourite: (target) => favouriteControl(game, target),
           onSelect: (target) => { selected = target; game.previewMrt?.(target?.station); },
           onAddStop: (target) => { const added = addTripStop(game, target); setTripLabel(); return added; },
           onTravel,
         });
       }
-      mountMapSearch(header, game, (target) => {
-        if (mode === 'terrain') this._mapViewport.showMarker(target);
-        else { selected = target; mode = 'terrain'; render(body); }
-        const preview = body.querySelector('.wm-info');
-        preview.focus({ preventScroll: true });
-        preview.scrollIntoView({ block: 'nearest' });
-      }, this._mapViewport.markers);
+      mountMapSearch(header, game, showMarker, this._mapViewport.markers);
       const refreshRoute = this._mapViewport?.refreshRoute;
       if (this._mapViewport) this._mapViewport.refreshRoute = () => { updateDestination(); updateEvent(); refreshRoute?.(); };
       body.append(tools);

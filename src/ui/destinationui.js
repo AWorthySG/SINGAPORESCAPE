@@ -1,5 +1,5 @@
 import { requestGameFrame } from '../core/loop-controller.js';
-import { destinationKey, setFavourite } from '../game/destinations.js';
+import { currentLandmark, destinationKey, LANDMARK_LIMIT, LANDMARK_NAME_LIMIT, removeLandmark, saveLandmark, setFavourite } from '../game/destinations.js';
 import { previewMapTravel } from '../game/tripplanner.js';
 import { MRT_FARE } from '../data/transport.js';
 
@@ -133,6 +133,86 @@ export function favouriteControl(game, point, changed) {
   }
   refresh();
   return control;
+}
+
+/** The atlas and terrain share the same list. Editing always keeps the
+ *  original tile, even if the player or the map has moved in the meantime. */
+export function mountLandmarkControls(header, game, showMarker) {
+  const points = game.personalLandmarks || [];
+  const row = document.createElement('div');
+  row.className = 'wm-landmarks wm-route-actions';
+  const mark = button('Mark my position', () => form.hidden ? edit(currentLandmark(game)) : close());
+  mark.classList.add('wm-mark');
+  mark.setAttribute('aria-expanded', 'false');
+  row.append(mark);
+  if (points.length) {
+    const list = document.createElement('select');
+    list.setAttribute('aria-label', 'Show my landmarks on the map');
+    list.append(new Option(`My landmarks (${points.length})`, ''));
+    for (const [i, p] of points.entries()) list.append(new Option(`${p.label} · ${p.x}, ${p.y}`, String(i)));
+    list.onchange = () => {
+      if (!list.value) return;
+      const point = points[Number(list.value)];
+      list.value = '';
+      close();
+      showMarker({ ...point, f: 'landmark' });
+    };
+    row.append(list);
+  }
+  const form = document.createElement('form');
+  form.className = 'wm-landmark-editor wm-route-actions';
+  form.hidden = true;
+  const name = document.createElement('input');
+  name.type = 'text';
+  name.maxLength = LANDMARK_NAME_LIMIT;
+  name.autocomplete = 'off';
+  const label = document.createElement('label');
+  const caption = document.createElement('span');
+  label.append(caption, name);
+  const submit = button('Save landmark', null);
+  submit.type = 'submit';
+  form.append(label, submit, button('Cancel', close));
+  const status = document.createElement('p');
+  status.className = 'wm-warn';
+  status.setAttribute('role', 'status');
+  status.hidden = true;
+  header.append(row, form, status);
+  let point;
+  function close() {
+    form.hidden = status.hidden = true;
+    mark.setAttribute('aria-expanded', 'false');
+    mark.focus();
+  }
+  function edit(tile) {
+    point = tile;
+    const existing = point && points.some((p) => p.x === point.x && p.y === point.y);
+    const message = !point ? 'You can mark your position while alive outside the Endless Gate.'
+      : !existing && points.length >= LANDMARK_LIMIT ? `Remove a landmark before saving another. You can keep ${LANDMARK_LIMIT}.` : '';
+    status.textContent = message;
+    status.hidden = !message;
+    form.hidden = !!message;
+    mark.setAttribute('aria-expanded', String(!message));
+    if (message) return;
+    caption.textContent = `${existing ? 'Rename landmark' : 'Landmark name'} · ${point.x}, ${point.y}`;
+    name.value = point.label;
+    name.focus();
+    name.select();
+  }
+  form.onkeydown = (e) => {
+    if (e.key !== 'Escape' || e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const pin = saveLandmark(game, { ...point, label: name.value.trim() || point.label });
+    if (pin) showMarker({ ...pin, f: 'landmark' }, true);
+  };
+  return {
+    edit,
+    remove: (pin) => { if (removeLandmark(game, pin)) showMarker(null, true); },
+  };
 }
 
 export function mountSavedDestinations(parent, game, travel, warning, onChange) {

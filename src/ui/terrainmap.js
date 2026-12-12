@@ -54,6 +54,8 @@ export function mapTravelWarning(game, { x, y }) {
 
 function terrainMarkers(game) {
   const buckets = Object.fromEntries(FILTERS.map((f) => [f.id, []]));
+  // Player pins are always visible, independently of resource layers.
+  buckets.landmark = (game.personalLandmarks || []).map((pin) => ({ ...pin, f: 'landmark' }));
   for (const station of game.world.stations) {
     buckets.mrt.push({ f: 'mrt', x: station.x, y: station.y, station, label: `${station.name} MRT` });
   }
@@ -98,7 +100,7 @@ const tileText = (n) => `${n} tile${n === 1 ? '' : 's'}`;
 const districtAt = (world, m) => world.zoneAt(m.x, m.y)?.name || 'Open ground';
 const markerName = (m) => m.crossing ? `${m.label} → ${m.crossing.name}` : m.label;
 const zonePoint = (z) => ({ x: z.cx ?? Math.floor((z.x0 + z.x1) / 2), y: z.cy ?? Math.floor((z.y0 + z.y1) / 2), label: z.name });
-const searchText = (s) => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const searchText = (s) => s.toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 
 // The guide knows the actual yields and required tools. In particular, traps
 // need a snare, but a dig site can be worked without its optional trowel.
@@ -141,7 +143,8 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
   const index = [...Object.values(markers).flat(), ...areas].map((marker) => {
     const district = districtAt(world, marker), d = marker.obj?.def;
     const items = resourceOf(marker.obj)?.items || [];
-    const words = ' ' + searchText([markerName(marker), marker.f, markerStyle[marker.f]?.name, district, skillNames[d?.skill],
+    const category = marker.f === 'landmark' ? 'My landmarks' : markerStyle[marker.f]?.name;
+    const words = ' ' + searchText([markerName(marker), marker.f, category, district, skillNames[d?.skill],
       ...items.map((id) => ITEMS[id].name)].join(' '));
     return { marker, district, words, items };
   });
@@ -209,7 +212,7 @@ export function mountMapSearch(header, game, onChoose, markers) {
         el.className = cls;
         copy.appendChild(el);
       };
-      line(m.obj?.def?.name || markerName(m), 'wm-result-name');
+      line(m.f === 'landmark' ? `⚑ ${m.label}` : m.obj?.def?.name || markerName(m), 'wm-result-name');
       line(`${district} · ${tileText(distance)}`);
       if (needs) line(needs, unavailable ? 'wm-result-warning' : 'wm-result-skill');
       if (blocked) line(blocked, 'wm-result-warning');
@@ -256,7 +259,7 @@ export function mountMapSearch(header, game, onChoose, markers) {
   });
 }
 
-export function renderTerrainMap(parent, { game, filters, terrain, selected, local, onSelect, onTravel, onAddStop, makeFavourite }) {
+export function renderTerrainMap(parent, { game, filters, terrain, selected, local, onSelect, onTravel, onAddStop, makeFavourite, landmarkControls }) {
   const { world, player } = game;
   const width = world.width, height = world.mapHeight || world.height;
   const map = document.createElement('section');
@@ -308,6 +311,12 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     const heading = document.createElement('strong');
     heading.textContent = sel.obj?.def?.name || sel.label || world.zoneAt(sel.x, sel.y)?.name || 'Selected location';
     info.appendChild(heading);
+    if (sel.f === 'landmark') {
+      const pin = document.createElement('p');
+      pin.className = 'wm-personal-pin';
+      pin.textContent = `⚑ My landmark · ${sel.x}, ${sel.y}`;
+      info.appendChild(pin);
+    }
     const detail = document.createElement('p');
     const dist = distanceTo(player, sel);
     const caution = mapTravelWarning(game, sel);
@@ -372,6 +381,10 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       });
     }
     if (makeFavourite && !temporary) actions.append(makeFavourite({ ...sel, label: sel.label || heading.textContent }));
+    if (landmarkControls && sel.f === 'landmark') {
+      button('Rename', () => landmarkControls.edit(sel), 'wm-pin-action');
+      button('Remove landmark', () => landmarkControls.remove(sel), 'wm-pin-action');
+    }
     info.append(actions, status);
     stageTravel = go;
   }
@@ -399,6 +412,15 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     visible = FILTERS.flatMap((f) => filters.has(f.id) ? markers[f.id].filter(fair) : []);
     choices = [];
     choose.replaceChildren(new Option('Choose a landmark', ''));
+    if (markers.landmark.length) {
+      const group = document.createElement('optgroup');
+      group.label = 'My landmarks';
+      for (const m of markers.landmark) {
+        group.appendChild(new Option(m.label, String(choices.length)));
+        choices.push(m);
+      }
+      choose.appendChild(group);
+    }
     for (const f of FILTERS) {
       if (!filters.has(f.id) || !markers[f.id].length) continue;
       const group = document.createElement('optgroup');
@@ -531,13 +553,28 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     const px = X(paintedX), py = Y(paintedY);
     // Keep the player and the selection above the surrounding landmark pins.
     if (inside(px, py)) used.push({ left: px - 9, top: py - 9, right: px + 9, bottom: py + 9 });
+    // A flag rises from the exact tile so it stays visible behind the
+    // player's dot. Give both the tile and the flag a touch target.
+    for (const marker of markers.landmark) {
+      const x = X(marker.x), y = Y(marker.y);
+      if (!inside(x, y)) continue;
+      const dx = x + 16 < f.width ? 1 : -1, dy = y < 24 ? 1 : -1;
+      used.push({ left: x - (dx < 0 ? 16 : 3), right: x + (dx > 0 ? 16 : 3),
+        top: y - (dy < 0 ? 23 : 3), bottom: y + (dy > 0 ? 23 : 3) });
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 21 * dy);
+      c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+      c.beginPath(); c.moveTo(x, y + 21 * dy); c.lineTo(x + 14 * dx, y + 16 * dy); c.lineTo(x, y + 11 * dy); c.closePath();
+      c.fillStyle = '#a9f3ba'; c.fill(); c.lineWidth = 2; c.stroke();
+      hits.push({ x, y, marker }, { x: x + 6 * dx, y: y + 16 * dy, marker });
+    }
     function label(marker, colour, paper, baseSize, gap) {
       const x = X(marker.x), y = Y(marker.y);
       if (!inside(x, y)) return;
       const size = baseSize + labelExtra;
       const font = `850 ${size}px Nunito, "Trebuchet MS", sans-serif`;
       c.font = font;
-      const w = Math.ceil(c.measureText(marker.label).width) + 10;
+      const measured = Math.ceil(c.measureText(marker.label).width) + 10;
+      const w = marker.f === 'landmark' ? Math.min(measured, f.width - 8) : measured;
       const h = size + 6, p = placeMapLabel(used, f, x, y, w, h, gap);
       if (p) labels.push({ ...p, marker, font, colour, paper });
     }
@@ -554,7 +591,12 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       used.push({ left: x - 9, top: y - 10, right: x + 9, bottom: y + 7 });
       if (destination.x !== event?.x || destination.y !== event?.y) label({ ...destination, label: `Destination · ${destination.label}` }, INK, '#ffdb88', 12, 13);
     }
-    if (sel?.label && sel.eventId == null && (sel.x !== destination?.x || sel.y !== destination?.y)) label(sel, '#fff6df', '#244943', 12, 14);
+    if (sel?.label && sel.eventId == null && (sel.x !== destination?.x || sel.y !== destination?.y)) label(sel, '#fff6df', '#244943', 12, sel.f === 'landmark' ? 26 : 14);
+    for (const pin of markers.landmark) {
+      if (sel?.f === 'landmark' && pin.x === sel.x && pin.y === sel.y) continue;
+      if (destination?.x === pin.x && destination.y === pin.y) continue;
+      label(pin, INK, '#c2f6d8', 12, 26);
+    }
     // "For my level": the few fair boss pins outrank the region names, which
     // would otherwise hide a lair standing under its region's label.
     const reserved = new Set();
@@ -641,7 +683,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       if (c.roundRect) c.roundRect(l.left, l.top, w, h, 5); else c.rect(l.left, l.top, w, h);
       c.fill();
       c.font = l.font; c.fillStyle = l.colour;
-      c.fillText(l.marker.label, l.left + w / 2, l.top + h / 2 + 0.5);
+      c.fillText(l.marker.label, l.left + w / 2, l.top + h / 2 + 0.5, w - 10);
     }
   }
 }

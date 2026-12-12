@@ -458,6 +458,57 @@
 #game-root #modal-body :is(.wm-route-actions, .wm-saved-row) .wm-go:disabled { opacity: .5; box-shadow: none; }
 #game-root #modal-body :is(.wm-route-actions, .wm-saved-row) .wm-go:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
 
+/* Save the tile underfoot without leaving either map. The name and both
+   actions sit together on wide screens and wrap above the map on a phone. */
+#game-root #modal-body .wm-landmarks {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline: auto;
+}
+#game-root #modal-body .wm-landmarks .wm-mark { min-width: 0; padding-inline: 12px; }
+#game-root #modal-body .wm-mark::before { content: "⚑"; font-size: 1.25em; }
+#game-root #modal-body .wm-landmarks select,
+#game-root #modal-body .wm-landmark-editor input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  font: 800 max(16px, var(--fs-xs)) / 1.2 var(--font);
+  text-overflow: ellipsis;
+}
+#game-root #modal-body .wm-landmarks select { width: 11em; }
+#game-root #modal-body .wm-landmark-editor[hidden] { display: none; }
+#game-root #modal-body .wm-landmark-editor:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 14px;
+  background: var(--mg-mint-soft);
+  color: var(--mg-ink);
+}
+#game-root #modal-body .wm-landmark-editor label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 16em;
+  font: 900 var(--fs-xs) / 1.25 var(--font);
+}
+#game-root #modal-body .wm-landmark-editor .wm-go { flex: 1 0 auto; }
+#game-root #modal-body .wm-landmark-editor .wm-go[type="button"],
+#game-root #modal-body .wm-route-actions .wm-go.wm-pin-action { background: var(--mg-cream-hi); }
+#game-root #modal-body .wm-info .wm-personal-pin { color: var(--mg-petrol); font-weight: 900; }
+#game-root #modal-body .wm-map-header .wm-warn { margin: 0; color: var(--mg-rose); }
+@media (max-width: 660px) {
+  #game-root #modal-body .wm-landmarks { width: 100%; }
+  #game-root #modal-body .wm-landmarks .wm-mark { flex: 1 1 8em; padding-inline: 7px; }
+  #game-root #modal-body .wm-landmarks select { flex: 1 1 11em; }
+}
+
 /* Landmark filters: a cream pill that opens with a chevron, its choices cream
    pill chips, the ones showing petrol. */
 #game-root #modal-body .wm-filters > summary {
