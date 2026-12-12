@@ -78,10 +78,11 @@ test('rounds: smithed twenty to a bar at every bar tier, and sold in the shops',
   assert.ok(SHOPS.general.stock.some((s) => s.id === 'bronze_rounds'));
   // Smithing really makes them.
   const g = gunner();
-  g.skills.xp.smithing = xpForLevel(40);
+  const recipe = SMITH.find((x) => x.result === 'steel_rounds');
+  g.skills.xp.smithing = xpForLevel(recipe.level);
   g.inventory.add('hammer', 1);
   g.inventory.add('steel_bar', 1);
-  resolveSmith(g, { recipe: SMITH.find((x) => x.result === 'steel_rounds') });
+  resolveSmith(g, { recipe });
   assert.ok(g.inventory.count('steel_rounds') >= 20);
   assert.ok(!g.said.some((m) => /roundss/.test(m)), 'no "roundss"');
 });

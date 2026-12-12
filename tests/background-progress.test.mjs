@@ -1,0 +1,102 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BackgroundProgress, hasBackgroundWork } from '../src/game/background.js';
+import { MAX_FRAME_DELTA_MS } from '../src/core/loop-controller.js';
+
+function setup(cost = 0) {
+  let time = 0, timer, frame;
+  const steps = [], messages = [];
+  const game = {
+    backgroundEnabled: true, skills: { xp: { smithing: 400 } },
+    player: { alive: true, action: { type: 'smith' } },
+    _inCombat: () => false,
+    update(dt) {
+      assert.ok(this.backgroundProgress);
+      assert.ok(dt > 0 && dt <= MAX_FRAME_DELTA_MS);
+      this.skills.xp.smithing += dt / 100;
+      steps.push(dt);
+      time += cost;
+    },
+    msg: text => messages.push(text),
+  };
+  const loop = {
+    active: false, requestFrame(fn) { frame = fn; return 1; }, cancelFrame() { frame = null; },
+  };
+  const checkpoints = [];
+  const work = new BackgroundProgress(game, {
+    loop, now: () => time, canPlay: () => !game.replaced,
+    setTimer(fn) { assert.ok(!timer); timer = fn; return 1; },
+    clearTimer() { timer = null; },
+    checkpoint() { checkpoints.push(game.skills.xp.smithing); },
+    onFinish() {},
+  });
+  return {
+    work, game, steps, messages, checkpoints,
+    advance(ms) { time += ms; },
+    wake() { const fn = timer; timer = null; fn(); },
+    resume() { loop.active = true; work.leave(); },
+    frame() { const fn = frame; frame = null; fn(); },
+  };
+}
+
+test('delayed wakes and the final fraction count just once, then checkpoint earned XP', () => {
+  const s = setup();
+  s.work.start();
+  s.work.start();
+  s.advance(6000);
+  s.wake();
+  s.advance(250);
+  s.resume();
+  assert.equal(s.steps.reduce((a, b) => a + b), 6250);
+  assert.deepEqual(s.checkpoints, [462.5]);
+  assert.match(s.messages[0], /Background progress.*6s.*63 XP/);
+  assert.equal(s.game.backgroundProgress, false);
+  assert.equal(s.work.running, false);
+});
+
+test('a slow device yields and drains only elapsed background time over frames', () => {
+  const s = setup(3);
+  s.work.start();
+  s.advance(950);
+  s.resume();
+  assert.equal(s.steps.length, 2);
+  for (let i = 0; s.work.running && i < 10; i++) s.frame();
+  assert.equal(s.steps.reduce((a, b) => a + b), 950);
+  assert.equal(s.checkpoints.length, 1);
+});
+
+test('a replaced character cannot advance or checkpoint, and a finished job goes to sleep', () => {
+  const s = setup();
+  s.work.start();
+  s.advance(1500);
+  s.game.replaced = true;
+  s.wake();
+  assert.deepEqual(s.steps, []);
+  assert.deepEqual(s.checkpoints, []);
+  const t = setup();
+  const next = t.game.update.bind(t.game);
+  t.game.update = dt => { next(dt); t.game.player.action = null; };
+  t.work.start();
+  t.advance(1200);
+  t.wake();
+  assert.equal(t.steps.length, 1);
+  assert.equal(t.work.running, false);
+  assert.equal(t.checkpoints.length, 1);
+});
+
+test('only enabled, playable tasks or outstanding growth keep the simulation awake', () => {
+  const { game } = setup();
+  game.backgroundEnabled = false;
+  assert.equal(hasBackgroundWork(game), false);
+  game.backgroundEnabled = true;
+  game.story = { scene: { paused: true } };
+  assert.equal(hasBackgroundWork(game), false);
+  game.story.scene = null;
+  game.player.action = null;
+  assert.equal(hasBackgroundWork(game), false);
+  game.autoBattle = true;
+  assert.equal(hasBackgroundWork(game), true);
+  game.autoBattle = false;
+  game._farms = [{ crop: 'chilli', growLeft: 4 }];
+  assert.equal(hasBackgroundWork(game), true);
+});

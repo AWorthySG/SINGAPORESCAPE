@@ -159,7 +159,7 @@ test('endgame smelting needs one granite per bar, including in Smelt all', () =>
   const g = newGame(), furnace = station(g, 'furnace');
   const obsidian = SMELT.find((recipe) => recipe.result === 'obsidian_bar');
   standBy(g, furnace);
-  setLevel(g, 'smithing', 100);
+  setLevel(g, 'smithing', obsidian.level);
   g.inventory.clear();
   g.inventory.add('obsidian_shard', 2);
   g.inventory.add('coal', 20);

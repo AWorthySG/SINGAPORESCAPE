@@ -11,7 +11,7 @@ import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY, TICK_MS } from '../src/config.js';
 import { xpForLevel } from '../src/data/xp.js';
-import { resourceLevel } from '../src/data/resourcelevels.js';
+import { resourceLevel, workshopTier } from '../src/data/resourcelevels.js';
 import { SMELT } from '../src/data/smithing.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
@@ -76,7 +76,8 @@ test('cogs for every metal, four grades of every gadget, a repair kit: each an i
     assert.ok(ITEMS[c.id] && ITEMS[c.bar], c.id);
     const r = TINKER_RECIPES.find((x) => x.result === c.id);
     assert.deepEqual(r.inputs, [[c.bar, 1]]);
-    assert.equal(r.level, SMELT.find((s) => s.result === c.bar).level, c.id);
+    const bar = SMELT.find((s) => s.result === c.bar);
+    assert.equal(r.level, resourceLevel(workshopTier(bar.level)), c.id);
     assert.equal(r.qty, COGS_PER_BAR);
     assert.ok(!r.choice, 'cogs are what "Tinker all here" makes');
   }

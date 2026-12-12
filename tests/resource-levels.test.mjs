@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resourceLevel, resourceTier, spaceResources } from '../src/data/resourcelevels.js';
+import { resourceLevel, resourceTier, spaceResources, workshopLevel, workshopTier } from '../src/data/resourcelevels.js';
 import { LIFE_SKILLS, LIFE_MAX_LEVEL } from '../src/data/xp.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { TOOL_TIERS } from '../src/data/tooltiers.js';
@@ -32,11 +32,21 @@ test('each life skill has late unlocks, and the guide stays within the level cap
   }
 });
 
-test('ore, smelting and tools open together from iron through Empyrean', () => {
-  for (const [id, metal, level] of [['iron_rock', 'iron', 60], ['coal_rock', 'steel', 225],
-    ['mithril_rock', 'mithril', 650], ['empyrean_lode', 'empyrean', 23500]]) {
+test('ores and tool use retain their levels as workshop requirements spread out', () => {
+  for (const [id, metal, level, smith] of [['iron_rock', 'iron', 60, 60], ['coal_rock', 'steel', 225, 225],
+    ['mithril_rock', 'mithril', 650, 900], ['empyrean_lode', 'empyrean', 23500, 18000]]) {
     assert.equal(OBJECTS[id].level, level);
-    assert.equal(SMELT.find((r) => r.result === metal + '_bar').level, level);
+    assert.equal(SMELT.find((r) => r.result === metal + '_bar').level, smith);
     assert.equal(TOOL_TIERS.find((t) => t.metal === metal).level, level);
+  }
+});
+
+test('workshop tiers from Adamant through A-Worthy are 2,000 levels apart', () => {
+  const tiers = [70, 85, 100, 130, 160, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000];
+  tiers.forEach((tier, index) => assert.equal(workshopLevel(tier), (index + 1) * 2000));
+  for (let tier = 1; tier <= 1000; tier++) {
+    const level = workshopLevel(tier);
+    assert.equal(workshopTier(level), tier);
+    assert.equal(workshopTier(level - 1), tier - 1);
   }
 });

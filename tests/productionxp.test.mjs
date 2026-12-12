@@ -12,6 +12,7 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { QUEST_PAYOUTS } from '../src/data/questRewards.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel, workshopLevel } from '../src/data/resourcelevels.js';
 import { XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
 import { COOKING, PRODUCTION_XP_MULT, makeXpMult, makeXp, resolveRecipe } from '../src/game/skilling.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
@@ -35,8 +36,7 @@ function newGame() {
   g.npcs = [];   // nothing to interrupt the work
   return g;
 }
-// Level 99: a level is over a million XP wide there, so no batch here levels up
-// part-way (the multiple eases with level, so a level-up would move it).
+// Keep the quest checks at 99, before the post-cap XP multiplier kicks in.
 const LVL = 99;
 const setLevel = (g, skill, lvl = LVL) => { g.skills.xp[skill] = xpForLevel(lvl); };
 const ADJ = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
@@ -54,7 +54,7 @@ function listen(g) {
   g.msg = (m, c) => { said.push(m); return msg(m, c); };
   return said;
 }
-// One tick with Math.random pinned high: no perfect cook (8%) and no flawless extra, so each make pays exactly once.
+// Pin the roll above perfect cooking and optional extras. Guaranteed extras pay no XP.
 function tick(g) { const r = Math.random; Math.random = () => 0.9; try { g.update(600); } finally { Math.random = r; } }
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${what}: ${a} vs ${b}`);
 
@@ -70,15 +70,16 @@ const CASES = [
 test('the making multiple: each skill is lifted at every level, exact at its listed levels, eased between, held past the last', () => {
   for (const skill of ['smithing', 'cooking', 'crafting', 'fletching']) {
     const t = PRODUCTION_XP_MULT[skill];
+    const levelAt = skill === 'smithing' || skill === 'crafting' ? workshopLevel : resourceLevel;
     assert.ok(t.length >= 2 && t.every(([l, m], i) => m > 1 && (i === 0 || l > t[i - 1][0])), `${skill}: a rising list of levels, every multiple above 1`);
-    for (const [l, m] of t) near(makeXpMult(skill, l), m, `${skill} at ${l}`);
+    for (const [tier, m] of t) near(makeXpMult(skill, levelAt(tier)), m, `${skill} at tier ${tier}`);
     for (let i = 1; i < t.length; i++) {
       const mid = Math.round(Math.sqrt(t[i - 1][0] * t[i][0]));   // between two listed levels: between their multiples
-      const v = makeXpMult(skill, mid), lo = Math.min(t[i - 1][1], t[i][1]), hi = Math.max(t[i - 1][1], t[i][1]);
+      const v = makeXpMult(skill, levelAt(mid)), lo = Math.min(t[i - 1][1], t[i][1]), hi = Math.max(t[i - 1][1], t[i][1]);
       assert.ok(v >= lo - 1e-9 && v <= hi + 1e-9, `${skill} at ${mid}: ${v} between ${lo} and ${hi}`);
     }
     const last = t[t.length - 1];
-    near(makeXpMult(skill, 9999), last[1], `${skill} past level ${last[0]}`);
+    near(makeXpMult(skill, levelAt(last[0]) + 1), last[1], `${skill} past tier ${last[0]}`);
   }
   // Every other skill is as listed.
   for (const skill of ['herblore', 'firemaking', 'mining', 'woodcutting', 'fishing', 'attack']) assert.equal(makeXpMult(skill, 500), 1, skill);
@@ -90,7 +91,7 @@ test('each making skill earns its boosted XP for one make at its station, and th
     const obj = station(g, type);
     standBy(g, obj);
     for (const t of ['hammer', 'knife', 'chisel']) if (!g.hasTool(t)) g.inventory.add(t, 1);
-    setLevel(g, skill);
+    setLevel(g, skill, r.level);
     for (const [id, n] of inputs(r)) g.inventory.add(id, n);
     const want = g.skills.xpAtLevel(skill, makeXp(g, skill, r.xp));
     const plain = g.skills.xpAtLevel(skill, r.xp);
@@ -101,7 +102,7 @@ test('each making skill earns its boosted XP for one make at its station, and th
     start(g, obj, r);
     tick(g);
     near(g.skills.xp[skill] - xp0, want, `${skill} ${row.output.id}: gained`);
-    assert.ok(want >= plain * makeXpMult(skill, LVL) * 0.999 && makeXpMult(skill, LVL) > 1.5, `${skill}: more than the listed XP (${want} vs ${plain})`);
+    assert.ok(want >= plain * makeXpMult(skill, r.level) * 0.999 && makeXpMult(skill, r.level) > 1.5, `${skill}: more than the listed XP (${want} vs ${plain})`);
   }
 });
 
@@ -113,7 +114,7 @@ test('a whole batch and "Do all" pay the boosted XP for every make, and the chat
       const obj = station(g, type);
       standBy(g, obj);
       for (const t of ['hammer', 'knife', 'chisel']) if (!g.hasTool(t)) g.inventory.add(t, 1);
-      setLevel(g, skill);
+      setLevel(g, skill, r.level);
       for (const [id, n] of inputs(r)) g.inventory.add(id, n * N);
       const said = listen(g);
       const per = g.skills.xpAtLevel(skill, makeXp(g, skill, r.xp));

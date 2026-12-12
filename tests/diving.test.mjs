@@ -16,7 +16,7 @@ import { SHOPS } from '../src/data/shops.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { EMPYREAN_LEVEL, TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
-import { resourceLevel, spaceResources } from '../src/data/resourcelevels.js';
+import { resourceLevel, resourceTier, spaceResources, workshopLevel } from '../src/data/resourcelevels.js';
 import { SKILL_UNLOCKS } from '../src/data/unlocks.js';
 import { SKILL_HOURS } from '../src/data/skillhours.js';
 import { buildWorld, TERRAIN } from '../src/data/world.js';
@@ -155,7 +155,7 @@ test('supplemental reefs have separated banks in each layout and their catches f
   const suit = CRAFT.find((r) => r.result === 'empyrean_dive_suit');
   assert.deepEqual(suit.inputs.map((i) => i.id), ['empyrean_bar', 'empyrean_nacre']);
   assert.equal(DIVE_GEAR.at(-1).level, resourceLevel(EMPYREAN_LEVEL));
-  assert.equal(suit.level, resourceLevel(EMPYREAN_LEVEL + 3));
+  assert.equal(suit.level, workshopLevel(EMPYREAN_LEVEL + 3));
 });
 
 test('a dive lasts your breath, then you come up for air for a moment, then dive again', () => {
@@ -215,7 +215,7 @@ test('breath grows with level and with dive gear; the best gear you can use is p
     else {
       const r = CRAFT.find((c) => c.result === gear.id);
       assert.ok(r && r.upgrade && r.inputs.every((i) => ITEMS[i.id]), `${gear.id} is crafted`);
-      assert.ok(r.level >= gear.level, `${gear.id} at Crafting ${r.level}`);
+      assert.equal(r.level, workshopLevel(resourceTier(gear.level) + 3), `${gear.id} at Crafting ${r.level}`);
     }
   }
 });

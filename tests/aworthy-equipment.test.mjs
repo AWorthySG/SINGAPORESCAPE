@@ -10,7 +10,7 @@ import { CRAFT } from '../src/data/crafting.js';
 import { ITEMS, getItem, FREE_HAND_TYPES } from '../src/data/items.js';
 import { AWORTHY_RESOLVE_SHORTCUT, keyOwner, readShortcutBindings, shortcutLabel } from '../src/data/keyboard.js';
 import { getNpc } from '../src/data/npcs.js';
-import { RESOURCE_LEVEL_CAP, resourceLevel } from '../src/data/resourcelevels.js';
+import { RESOURCE_LEVEL_CAP, workshopLevel } from '../src/data/resourcelevels.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { nextJob } from '../src/game/autoprocess.js';
 import { dropChances } from '../src/game/codex.js';
@@ -37,7 +37,7 @@ const wearArmour = (g, pieces) => {
 };
 
 test('every class has both final-tier weapon types and five compatible armour pieces with their painted art', () => {
-  assert.equal(resourceLevel(AWORTHY_CRAFT_LEVEL), RESOURCE_LEVEL_CAP);
+  assert.equal(workshopLevel(AWORTHY_CRAFT_LEVEL), RESOURCE_LEVEL_CAP);
   const gear = AWORTHY_EQUIPMENT.map(({ id }) => getItem(id));
   for (const cls of CLASSES) {
     const usableWeapons = gear.filter(({ equip }) => equip.weaponType && canWield(cls.id, equip.weaponType));

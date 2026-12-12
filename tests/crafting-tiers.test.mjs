@@ -9,7 +9,7 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { ITEMS, ACCESSORY_STYLE, ENDGAME_JEWELLERY, accessoriesFor } from '../src/data/items.js';
 import { CRAFT } from '../src/data/crafting.js';
-import { resourceLevel } from '../src/data/resourcelevels.js';
+import { workshopLevel } from '../src/data/resourcelevels.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { effectiveParts } from '../src/game/gear.js';
 import { guideEntries } from '../src/game/skillguide.js';
@@ -96,16 +96,16 @@ test('endgame crafting: jewellery, war fans and whips at their levels, with inpu
   const table = g.world.objects.find((o) => o.def.type === 'craft');
   standBy(g, table);
   const said = listen(g);
-  let prevBest = Math.max(...CRAFT.filter((r) => r.level < resourceLevel(100)).map((r) => r.xp));
+  let prevBest = Math.max(...CRAFT.filter((r) => r.level < workshopLevel(100)).map((r) => r.xp));
   assert.equal(prevBest, 400, 'the upgrade ward is the best make before obsidian');
   for (const t of TIERS) {
     const recs = CRAFT.filter((r) => [t.jewel, `${t.metal}_fan`, t.whip].includes(r.result));
     const jewel = recs.find((r) => r.result === t.jewel);
     assert.ok(jewel, `${t.jewel} can be crafted`);
-    assert.equal(jewel.level, resourceLevel(t.lvl)); assert.equal(jewel.tool, 'chisel');
+    assert.equal(jewel.level, workshopLevel(t.lvl)); assert.equal(jewel.tool, 'chisel');
     assert.deepEqual(jewel.inputs.map((i) => i.id), [t.from]);
-    assert.equal(recs.find((r) => r.result === `${t.metal}_fan`)?.level, resourceLevel(t.lvl + 4));
-    if (t.whip) assert.equal(recs.find((r) => r.result === t.whip)?.level, resourceLevel(t.lvl + 8));
+    assert.equal(recs.find((r) => r.result === `${t.metal}_fan`)?.level, workshopLevel(t.lvl + 4));
+    if (t.whip) assert.equal(recs.find((r) => r.result === t.whip)?.level, workshopLevel(t.lvl + 8));
     for (const r of recs) {
       assert.equal(CRAFT.filter((x) => x.result === r.result).length, 1, `${r.result} has one recipe`);
       assert.ok(ITEMS[r.result]?.equip, `${r.result} is real gear`);

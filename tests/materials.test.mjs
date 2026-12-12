@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave, snapshot } from '../src/game/save.js';
-import { SAVE_KEY, XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
+import { SAVE_KEY } from '../src/config.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { workshopLevel } from '../src/data/resourcelevels.js';
 import { SMITH } from '../src/data/smithing.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { resolveSmith, resolveCraft, makeXp } from '../src/game/skilling.js';
@@ -33,7 +34,7 @@ function newGame(calls = []) {
 }
 const setLevel = (g, skill, level) => { g.skills.xp[skill] = xpForLevel(level); };
 const chat = (g) => { const out = []; g.bus.on('chat', (m) => out.push(m.text)); return out; };
-// Run fn with Math.random pinned (no lucky extra piece from "flawless work").
+// Pin the roll so only guaranteed extras can land at these levels.
 function pinned(v, fn) { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } }
 
 // ---------------- 1. Crafting upgrade items ----------------
@@ -43,53 +44,56 @@ test('upgrade stones are smithed from bars at an anvil, more per bar for finer m
   assert.deepEqual(stones.map((r) => [r.bar, r.barCount, r.qty, r.level]), [
     ['bronze_bar', 2, 1, 5], ['iron_bar', 1, 1, 18], ['steel_bar', 1, 2, 33],
     ['mithril_bar', 1, 3, 52], ['adamant_bar', 1, 5, 72], ['rune_bar', 1, 9, 88],
-    ['empyrean_bar', 1, 24, 405]]);
+    ['empyrean_bar', 1, 24, 405]].map(([bar, count, qty, tier]) => [bar, count, qty, workshopLevel(tier)]));
   const g = newGame();
   const obj = { x: g.player.x, y: g.player.y, def: { type: 'anvil' } };
   const mith = stones.find((r) => r.bar === 'mithril_bar');
   g.inventory.add('hammer', 1); g.inventory.add('mithril_bar', 2);
   // Too low a level: nothing made, nothing used.
-  setLevel(g, 'smithing', 51);
+  setLevel(g, 'smithing', mith.level - 1);
   assert.equal(pinned(0.99, () => resolveSmith(g, { recipe: mith, obj })), false);
   assert.equal(g.inventory.count('mithril_bar'), 2);
   assert.equal(g.inventory.count('upgrade_stone'), 0);
-  setLevel(g, 'smithing', 52);
-  const xp = g.skills.xp.smithing, want = makeXp(g, 'smithing', 50);   // (listed 50, times Smithing's making multiple at 52)
+  setLevel(g, 'smithing', mith.level);
+  const xp = g.skills.xp.smithing, want = g.skills.xpAtLevel('smithing', makeXp(g, 'smithing', 50));
   pinned(0.99, () => resolveSmith(g, { recipe: mith, obj }));
   assert.equal(g.inventory.count('mithril_bar'), 1, 'one bar used');
-  assert.equal(g.inventory.count('upgrade_stone'), 3, 'three stones made');
-  assert.ok(Math.abs(g.skills.xp.smithing - xp - want * XP_RATE * LIFE_XP_BOOST) < 1e-6);
+  assert.equal(g.inventory.count('upgrade_stone'), 4, 'three stones and one guaranteed extra from flawless work');
+  assert.ok(Math.abs(g.skills.xp.smithing - (xp + want)) < 1e-6);
 });
 
 test('refine scrolls and upgrade wards are crafted from a gem, bars and feathers, with a chisel', () => {
   const scroll = CRAFT.filter((r) => r.result === 'refine_scroll');
-  assert.deepEqual(scroll.map((r) => [r.inputs[0].id, r.qty, r.level]), [['sapphire', 1, 35], ['emerald', 2, 52], ['ruby', 4, 70], ['diamond', 7, 90]]);
+  assert.deepEqual(scroll.map((r) => [r.inputs[0].id, r.qty, r.level]), [
+    ['sapphire', 1, 35], ['emerald', 2, 52], ['ruby', 4, 70], ['diamond', 7, 90],
+  ].map(([gem, qty, tier]) => [gem, qty, workshopLevel(tier)]));
   for (let i = 1; i < scroll.length; i++) assert.ok(scroll[i].qty > scroll[i - 1].qty && scroll[i].xp > scroll[i - 1].xp, 'higher tiers give more');
   const g = newGame();
   const obj = { x: g.player.x, y: g.player.y, def: { type: 'craft' } };
   const ruby = scroll.find((r) => r.inputs[0].id === 'ruby');
   g.inventory.add('ruby', 1); g.inventory.add('adamant_bar', 1); g.inventory.add('feather', 12);
-  setLevel(g, 'crafting', 99);
+  setLevel(g, 'crafting', ruby.level);
   // No chisel: refused, nothing used.
   g.inventory.remove('chisel', g.inventory.count('chisel'));
   assert.equal(resolveCraft(g, { recipe: ruby, obj }), false);
   assert.equal(g.inventory.count('refine_scroll'), 0);
   g.inventory.add('chisel', 1);
-  setLevel(g, 'crafting', 69);
-  assert.equal(resolveCraft(g, { recipe: ruby, obj }), false, 'level 70 needed');
+  setLevel(g, 'crafting', ruby.level - 1);
+  assert.equal(resolveCraft(g, { recipe: ruby, obj }), false, `level ${ruby.level} needed`);
   assert.equal(g.inventory.count('ruby'), 1);
-  setLevel(g, 'crafting', 70);
-  const xp = g.skills.xp.crafting, want = makeXp(g, 'crafting', 200);
+  setLevel(g, 'crafting', ruby.level);
+  const xp = g.skills.xp.crafting, want = g.skills.xpAtLevel('crafting', makeXp(g, 'crafting', 200));
   resolveCraft(g, { recipe: ruby, obj });
   assert.equal(g.inventory.count('refine_scroll'), 4);
   assert.equal(g.inventory.count('ruby'), 0); assert.equal(g.inventory.count('adamant_bar'), 0);
   assert.equal(g.inventory.count('feather'), 2, 'ten feathers used');
-  assert.ok(Math.abs(g.skills.xp.crafting - xp - want * XP_RATE * LIFE_XP_BOOST) < 1e-6);
-  // A ward: diamond, ruby, pearl and two adamant bars at Crafting 80.
-  const ward = CRAFT.find((r) => r.result === 'upgrade_ward' && r.level === 80);
+  assert.ok(Math.abs(g.skills.xp.crafting - (xp + want)) < 1e-6);
+  // A ward takes a diamond, a ruby, a pearl and two adamant bars.
+  const ward = CRAFT.find((r) => r.result === 'upgrade_ward' && r.level === workshopLevel(80));
   for (const i of ward.inputs) g.inventory.add(i.id, i.qty);
-  assert.equal(resolveCraft(g, { recipe: ward, obj }), false, 'level 80 needed');
-  setLevel(g, 'crafting', 80);
+  setLevel(g, 'crafting', ward.level - 1);
+  assert.equal(resolveCraft(g, { recipe: ward, obj }), false, `level ${ward.level} needed`);
+  setLevel(g, 'crafting', ward.level);
   resolveCraft(g, { recipe: ward, obj });
   assert.equal(g.inventory.count('upgrade_ward'), 1);
   for (const i of ward.inputs) assert.equal(g.inventory.count(i.id), 0, `${i.id} used`);
@@ -99,7 +103,7 @@ test('"Smith all" and "Craft all" never spend materials on stones, scrolls or wa
   const g = newGame();
   g.inventory.add('hammer', 1); g.inventory.add('chisel', 1);
   g.inventory.add('rune_bar', 3); g.inventory.add('diamond', 1); g.inventory.add('feather', 20);
-  setLevel(g, 'smithing', 99); setLevel(g, 'crafting', 99);
+  setLevel(g, 'smithing', workshopLevel(99)); setLevel(g, 'crafting', workshopLevel(99));
   const smith = nextJob(g, 'smith');
   assert.ok(smith && smith.recipe.result !== 'upgrade_stone', 'smiths gear, not stones');
   const craft = nextJob(g, 'craft');
