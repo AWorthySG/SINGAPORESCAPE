@@ -6,10 +6,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
+import { canInhabit, waterRange } from '../src/game/habitats.js';
 import { CHAMPION_HP_MULT, NORMAL_MONSTER_HP_MULT } from '../src/game/npc.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { waveMobDef } from '../src/game/waves.js';
 import { chebyshev } from '../src/core/utils.js';
+import { getNpc } from '../src/data/npcs.js';
 import { TERRAIN } from '../src/data/world.js';
 import { EVENT_IDS, EVENT_GAP, FIRST_GAP, GATHER_GOAL, WEEKLY_TASKS, isoWeekKey, eventReward, weeklyCrate } from '../src/data/worldevents.js';
 
@@ -74,6 +76,8 @@ test('an invasion storms a town; defeating enough invaders wins and pays out', (
   assert.ok(ev.mobs.length > 0 && ev.mobs.length <= 6, 'a first wave of invaders, a few at a time');
   for (const n of ev.mobs) {
     assert.ok(n.def.aggressive && n.temporary && n.worldEvent && !n.wave);
+    assert.ok(canInhabit(g.world, n.npcId, n.x, n.y), n.npcId);
+    assert.equal(waterRange(n.npcId), 0, 'invaders can follow the route into town');
     const base = waveMobDef(n.npcId, 1, ev.level);
     assert.equal(n.maxHp, Math.round(base.maxHp * NORMAL_MONSTER_HP_MULT));
     assert.equal(n.hp, n.maxHp);
@@ -97,6 +101,7 @@ test('a rampaging champion is one tough monster; killing it ends the event well'
   assert.ok(ev);
   const [n] = ev.mobs;
   assert.ok(n.champion && /^Rampaging /.test(n.name), n.name);
+  assert.ok(canInhabit(g.world, n.npcId, n.x, n.y), n.npcId);
   const base = waveMobDef(n.npcId, 1, ev.level);
   assert.equal(n.maxHp, Math.round(base.maxHp * CHAMPION_HP_MULT));
   assert.equal(n.hp, n.maxHp);
@@ -118,6 +123,29 @@ test('a fight event that runs out of time fails, pays nothing and cleans up', ()
   assert.equal(g.worldEvents.done, 0);
   assert.equal(g.inventory.count('coins'), coins);
   noneLeft(g, 'timed out');
+});
+
+test('a roaming sea boss waits when the player is deep in Jurong Forest', () => {
+  const g = newGame();
+  const forest = g.world.zones.find((z) => z.name === 'Jurong Forest');
+  const at = g.worldEvents._landSpot(forest, [forest.x0 + 15, forest.y0 + 15, forest.x1 - 15, forest.y1 - 15],
+    200, (x, y) => !g._worldBossTooNearTown(x, y));
+  assert.ok(at);
+  placeAt(g, at.x, at.y);
+  g.npcs = [];   // No lair exclusions.
+  g._autoCanBeat = ({ def }) => def === getNpc('sentosa_megalodon');
+  assert.equal(g.spawnWorldBoss(), null);
+});
+
+test('Jerung Hantu appears at a playable Southern Islands shoreline and still advances the quest', () => {
+  const g = newGame(), id = 'rq_southern_islands';
+  Object.assign(g.quests[id], { state: 'active', step: 2 });
+  const { npc } = g.questGuide(id);
+  assert.equal(npc.npcId, 'mythic_reef_shark');
+  assert.equal(g.world.zoneAt(npc.x, npc.y)?.name, 'Southern Islands');
+  assert.ok(!g.world.isBlocked(npc.x, npc.y) && canInhabit(g.world, npc.npcId, npc.x, npc.y));
+  kill(g, npc);
+  assert.equal(g.quests[id].step, 3);
 });
 
 test('a rare fish shoal sits by the shore, pays double XP and rewards the catch', () => {
@@ -190,6 +218,8 @@ test('a lost merchant walks home while you stay near; ambushes stop him until be
   const g = newGame();
   const ev = g.worldEvents.start('escort', { region: 'MacRitchie Reservoir' });
   assert.ok(ev, 'started');
+  // Even an entirely aquatic draw needs a playable ambush on land.
+  ev.kinds = ['mythic_reef_shark', 'wildform_longfin_reef_squid', 'moon_jellyfish'];
   const m = ev.npc;
   assert.ok(m && !m.attackable && m.worldEvent);
   const coins = g.inventory.count('coins');
@@ -199,6 +229,7 @@ test('a lost merchant walks home while you stay near; ambushes stop him until be
     if (g.worldEvents.active) placeAt(g, m.x, m.y);
     for (const n of g.worldEvents.active?.mobs || []) {
       if (n === m || !n.alive) continue;
+      assert.equal(waterRange(n.npcId), 0, 'ambushers can travel overland');
       const base = waveMobDef(n.npcId, 1, ev.level);
       assert.equal(n.maxHp, Math.round(base.maxHp * NORMAL_MONSTER_HP_MULT));
       assert.equal(n.def.maxHit, base.maxHit);

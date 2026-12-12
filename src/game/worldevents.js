@@ -19,7 +19,8 @@
 // the regions that suit your level) with three tasks there: defeat creatures,
 // gather resources and finish a world event. All three open a reward crate.
 import { NPC, normalMonsterDef } from './npc.js';
-import { getNpc } from '../data/npcs.js';
+import { ALL_MONSTER_IDS, getNpc } from '../data/npcs.js';
+import { canInhabit, waterRange } from './habitats.js';
 import { OBJECTS } from '../data/objects.js';
 import { getItem } from '../data/items.js';
 import { TERRAIN, zoneLevel } from '../data/world.js';
@@ -41,7 +42,7 @@ const between = ([a, b]) => a + Math.floor(Math.random() * (b - a + 1));
 const BANNER = 'worldevent';
 const GATHER_KINDS = new Set(['shoal', 'meteor', 'grove']);
 const GATHER_ACTION = { shoal: 'fish', meteor: 'mine', grove: 'woodcut' };
-const METEOR_GROUND = new Set([TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.SAND, TERRAIN.STONE]);
+const OPEN_GROUND = new Set([TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.SAND, TERRAIN.STONE]);
 const CARDINAL = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /** A fresh weekly challenge record (no week yet). */
@@ -150,8 +151,8 @@ export class WorldEvents {
     const reachable = new Set([w.spawnPoint, ...w.stations, ...landings].map((tile) => w._walkComponent(tile)));
     reachable.delete(0);
     return this._landSpot(z, null, 200, (x, y) => {
-      if (!METEOR_GROUND.has(w.terrainAt(x, y)) || occupied.has(w.idx(x, y))) return false;
-      const open = CARDINAL.filter(([dx, dy]) => !w.isBlocked(x + dx, y + dy) && METEOR_GROUND.has(w.terrainAt(x + dx, y + dy)));
+      if (!OPEN_GROUND.has(w.terrainAt(x, y)) || occupied.has(w.idx(x, y))) return false;
+      const open = CARDINAL.filter(([dx, dy]) => !w.isBlocked(x + dx, y + dy) && OPEN_GROUND.has(w.terrainAt(x + dx, y + dy)));
       return open.length >= 3 && reachable.has(w._walkComponent({ x, y }));
     });
   }
@@ -193,6 +194,26 @@ export class WorldEvents {
     return ev;
   }
 
+  // Invaders head for the town centre, ambushers follow a road and a rampaging
+  // champion ranges ten tiles. None can stay at a shoreline for the whole event.
+  _eventKind(ev, x, y, index = 0) {
+    const w = this.game.world;
+    if (!OPEN_GROUND.has(w.terrainAt(x, y))) return null;
+    const fits = (id) => !waterRange(id) && canInhabit(w, id, x, y);
+    const kinds = ev.kinds.filter(fits);
+    if (!kinds.length) {
+      // Use the same level ordering as waveKinds, once per event, when all
+      // three of its picks need different terrain.
+      const gap = (id) => Math.abs(Math.log(getNpc(id).level / ev.level));
+      ev.reserves ??= [...ALL_MONSTER_IDS].sort((a, b) => gap(a) - gap(b));
+      for (const id of ev.reserves) {
+        if (fits(id)) kinds.push(id);
+        if (kinds.length === 3) break;
+      }
+    }
+    return kinds[index % kinds.length] || null;
+  }
+
   _setup_invasion(ev, z, opts) {
     const g = this.game;
     const towns = this._towns();
@@ -217,7 +238,8 @@ export class WorldEvents {
       const x = a - 4 + Math.floor(Math.random() * (c - a + 9)), y = b - 4 + Math.floor(Math.random() * (d - b + 9));
       const inside = x >= a && x <= c && y >= b && y <= d;
       if (inside || !w.inBounds(x, y) || w.isBlocked(x, y) || chebyshev(x, y, g.player.x, g.player.y) < 4) continue;
-      const id = ev.kinds[ev.mobs.length % ev.kinds.length];
+      const id = this._eventKind(ev, x, y, ev.mobs.length);
+      if (!id) continue;
       const def = { ...waveMobDef(id, 1, ev.level), wave: false, name: `Invading ${getNpc(id).name.toLowerCase()}`, aggroRange: 10 };
       const n = this._spawnMob(id, normalMonsterDef(def), x, y, ev);
       n.spawnX = ev.x; n.spawnY = ev.y; n.wander = Math.max(6, Math.round(Math.max(c - a, d - b) / 2));
@@ -246,10 +268,12 @@ export class WorldEvents {
 
   _setup_rampage(ev, z) {
     const g = this.game;
-    const spot = this._landSpot(z);
+    const spot = this._landSpot(z, null, 200, (x, y) => OPEN_GROUND.has(g.world.terrainAt(x, y)));
     if (!spot) return false;
     ev.level = Math.max(1, Math.round(g.fightLevel() * 1.05));
-    const id = waveKinds(1 + Math.floor(Math.random() * 6), ev.level)[0];
+    ev.kinds = waveKinds(1 + Math.floor(Math.random() * 6), ev.level);
+    const id = this._eventKind(ev, spot.x, spot.y);
+    if (!id) return false;
     const def = { ...waveMobDef(id, 1, ev.level), wave: false, aggroRange: 8 };
     const n = this._spawnMob(id, def, spot.x, spot.y, ev);
     n.makeChampion(def);
@@ -434,13 +458,15 @@ export class WorldEvents {
     for (let i = 0; i < 40 && made < count; i++) {
       const x = m.x - 5 + Math.floor(Math.random() * 11), y = m.y - 5 + Math.floor(Math.random() * 11);
       if (!w.inBounds(x, y) || w.isBlocked(x, y) || chebyshev(x, y, m.x, m.y) < 3) continue;
-      const id = ev.kinds[made % ev.kinds.length];
+      const id = this._eventKind(ev, x, y, made);
+      if (!id) continue;
+      // An open tile across the river can be unreachable from the road.
+      const path = findPath(g.pathCfg(), { x, y }, { x: m.x, y: m.y }, { reachAdjacent: true, maxNodes: 600 });
+      if (!path.length) continue;
       const def = { ...waveMobDef(id, 1, ev.level), wave: false, name: `Bandit ${getNpc(id).name.toLowerCase()}`, aggroRange: 12 };
       const n = this._spawnMob(id, normalMonsterDef(def), x, y, ev);
       n.spawnX = m.x; n.spawnY = m.y; n.wander = 6;
-      // Straight for the merchant.
-      const path = findPath(g.pathCfg(), { x, y }, { x: m.x, y: m.y }, { reachAdjacent: true, maxNodes: 600 });
-      if (path.length) n.setPath(path);
+      n.setPath(path);
       made++;
     }
     g.msg('An ambush! Beasts leap out at the merchant.', 'combat');

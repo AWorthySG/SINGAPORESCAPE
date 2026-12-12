@@ -26,6 +26,7 @@ import { installTownResidents, spaceTownResidents } from './townResidents.js';
 import { installHomecoming } from './homecoming.js';
 import { installRegionalHunts } from './regionalHunts.js';
 import { installFieldEncounters } from './fieldEncounters.js';
+import { canInhabit, nearWater, waterRange } from './habitats.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
 import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
@@ -53,7 +54,7 @@ import { Inventory } from './inventory.js';
 import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
 import { Bank } from './bank.js';
 import { Player, STICK_DEAD } from './player.js';
-import { NPC, CHAMPION_XP_MULT, DISTANT_IDLE_TICKS, WANDER_VIEW } from './npc.js';
+import { NPC, CHAMPION_XP_MULT, DISTANT_IDLE_TICKS, WANDER_VIEW, naturalSpawn, npcMovementCfg } from './npc.js';
 import { NpcIndex } from './npcindex.js';
 import { Camera } from '../engine/camera.js';
 import { Cinematics } from './cinematics.js';
@@ -5403,7 +5404,7 @@ export class Game {
     // World champions roll their own equipment once per defeat, after class
     // substitutions. The ordinary loot repeats and Slayer bonuses are separate.
     let championDrop = null;
-    if (!bonusLoot && npc.champion && !def.boss && !npc.wave && !npc.temporary && !npc._spawnOpts) {
+    if (!bonusLoot && npc.champion && !def.boss && !npc.wave && !npc.temporary && naturalSpawn(npc)) {
       const level = def.tierLevel || def.level || 1;
       if (Math.random() < CHAMPION_GEAR_DROP_CHANCE) {
         const [id] = championGearFor(level, this.combatMode());
@@ -6014,18 +6015,43 @@ export class Game {
     const beatable = ids.filter((id) => { const d = getNpc(id); return this._autoCanBeat({ def: d, hp: d.maxHp || 1 }); });
     const nearest = (beatable.length ? beatable : ids).filter((id) => !localBosses.has(id))
       .sort((a, b) => Math.abs(lvl(a) - cl) - Math.abs(lvl(b) - cl)).slice(0, 3);
-    if (!nearest.length) return null;
-    const pool = nearest.length > 1 ? nearest.filter((id) => id !== this._lastWorldBossId) : nearest;
-    const id = pool[Math.floor(Math.random() * pool.length)];
-    // A walkable tile 8-14 tiles from you, and not in or near a town.
-    let spot = null;
+    const available = nearest.filter((id) => {
+      // A shoreline hunter can only engage a player within one step of its bank.
+      const range = waterRange(id);
+      return !range || nearWater(this.world, p.x, p.y, range + 1);
+    });
+    if (!available.length) return null;
+    const pool = available.length > 1 ? available.filter((id) => id !== this._lastWorldBossId) : available;
+    const first = Math.floor(Math.random() * pool.length);
+    const order = [...pool.slice(first), ...pool.slice(0, first)];
+    // Try the same shortlist on reachable ground 8-14 tiles away. A land boss
+    // can roam beyond its home district, but sea creatures need a real shore.
+    const island = this.world._walkComponent(p), wander = 6;
+    let id, spot, fallback;
     for (let tries = 0; tries < 60 && !spot; tries++) {
       const ang = Math.random() * Math.PI * 2, r = 8 + Math.random() * (WORLD_BOSS_MAX_RADIUS - 8);
       const x = Math.round(p.x + Math.cos(ang) * r), y = Math.round(p.y + Math.sin(ang) * r);
-      if (this.world.inBounds(x, y) && !this.world.isBlocked(x, y) && !this._worldBossTooNearTown(x, y)) spot = { x, y };
+      const ground = this.world.terrainAt(x, y);
+      if (ground === TERRAIN.WATER || ground === TERRAIN.WOOD || ground === TERRAIN.PATH
+        || this.world.isBlocked(x, y) || this._worldBossTooNearTown(x, y)
+        || this.world.zoneAt(x, y)?.instance || this.world._walkComponent({ x, y }) !== island) continue;
+      id = order.find((kind) => {
+        if (!canInhabit(this.world, kind, x, y)) return false;
+        const shore = waterRange(kind);
+        if (!shore) return true;
+        // One walk component can include banks divided by a cliff or a dry stretch.
+        const cfg = npcMovementCfg(this, x, y, shore, wander + AGGRO_FORGET_TILES);
+        return findPath(cfg, { x, y }, p, { reachAdjacent: true, maxNodes: 2000 }).length > 0;
+      });
+      if (id) spot = { x, y };
+      else fallback ??= { x, y };
     }
-    if (!spot) return null;
-    const n = this.spawnNpc(id, spot.x, spot.y, { wander: 6 });
+    if (!spot) {
+      id = order.find((kind) => !waterRange(kind));
+      if (!id || !fallback) return null;
+      spot = fallback;
+    }
+    const n = this.spawnNpc(id, spot.x, spot.y, { wander });
     const d = n.def;
     n.def = { ...d, name: `World Boss ${d.name}`,
       aggressive: true, aggroRange: 16, ignoreLevelGate: true, scale: (d.scale || 1) * 1.3, worldBoss: true };

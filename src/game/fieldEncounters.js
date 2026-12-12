@@ -1,6 +1,8 @@
 import { FIELD_MONSTER_IDS, getNpc } from '../data/npcs.js';
 import { mulberry32, TERRAIN } from '../data/world.js';
 import { reachableFrom } from '../data/gatheringLayout.js';
+import { settleHabitats } from './habitats.js';
+import { HUNTER_SITES } from './landResourceSites.js';
 
 const GROUND = new Set([TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.STONE, TERRAIN.SAND]);
 
@@ -73,4 +75,9 @@ export function installFieldEncounters(game) {
   }
 
   for (const id of FIELD_MONSTER_IDS) placeMonster(id);
+  // Hunter traps are installed later. Leave their banks and approaches open.
+  for (const site of HUNTER_SITES) {
+    for (const [x, y] of site[world.layout] || []) mark(protectedGround, x, y, 1);
+  }
+  settleHabitats(game, { pools, reachable, taken, protectedGround, beginnerGround });
 }

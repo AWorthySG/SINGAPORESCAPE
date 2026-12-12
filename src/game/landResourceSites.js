@@ -26,7 +26,7 @@ const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 // Additional traps on surveyed approaches. Each layout keeps its original
 // traps and uses the banks and footpaths on its own terrain.
-const HUNTER_SITES = [
+export const HUNTER_SITES = [
   { objId: 'crocodile_trap', region: 'Sungei Buloh Wetlands',
     legacy: [[40, 139], [21, 115], [45, 115]], singapore: [[237, 66], [259, 71]] },
   { objId: 'crocodile_trap', region: 'Punggol Waterway', singapore: [[654, 148], [676, 147]] },
