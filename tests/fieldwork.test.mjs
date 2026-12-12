@@ -15,7 +15,7 @@ import { isQuiver } from '../src/game/equipment.js';
 import { itemSources } from '../src/game/skillguide.js';
 import { portraitFor } from '../src/render/sprites.js';
 
-test('the field catalogues double gathered materials, each class’s gear and the bestiary', () => {
+test('the field catalogues double gathered materials, each class’s gear and the monster roster', () => {
   assert.equal(FIELD_MATERIALS.length, 332);
   assert.equal(new Set(FIELD_MATERIALS.map((find) => find.id)).size, 332);
   assert.equal(new Set(FIELD_MATERIALS.map((find) => find.name)).size, 332);
@@ -40,9 +40,9 @@ test('the field catalogues double gathered materials, each class’s gear and th
   }
   assert.ok(isQuiver(fieldGearId('bronze_quiver')));
   assert.equal(ALL_MONSTER_IDS.length, 1540);
-  assert.equal(ALL_BOSS_IDS.length, 180);
+  assert.equal(ALL_BOSS_IDS.length, 90);
   assert.equal(new Set(ALL_MONSTER_IDS).size, 1540);
-  assert.equal(new Set(ALL_BOSS_IDS).size, 180);
+  assert.equal(new Set(ALL_BOSS_IDS).size, 90);
 });
 
 test('reworking gear checks supplies and the exact quality, and restoring gives the original copy back', () => {
@@ -64,10 +64,10 @@ test('reworking gear checks supplies and the exact quality, and restoring gives 
   assert.equal(bag.count(fitting), 0);
 });
 
-test('every added encounter has an accessible home tile, painted portrait and registered fight data', () => {
+test('field monsters have accessible spawns and retired boss definitions remain for old records', () => {
   const game = new Game({ layout: 'singapore', wildTrees: false });
   const spawns = new Map(game.npcs.filter((npc) => npc.def.fieldParent).map((npc) => [npc.npcId, npc]));
-  for (const id of [...FIELD_BOSS_IDS, ...FIELD_MONSTER_IDS]) {
+  for (const id of FIELD_MONSTER_IDS) {
     const npc = spawns.get(id);
     assert.ok(npc, id);
     assert.equal(game.world.zoneAt(npc.spawnX, npc.spawnY)?.name, npc.def.zone, id);
@@ -80,6 +80,8 @@ test('every added encounter has an accessible home tile, painted portrait and re
     assert.equal(painting.tint, null, id);
   }
   for (const id of FIELD_BOSS_IDS) {
+    assert.ok(!spawns.has(id) && !game.world.npcSpawns.some((spawn) => spawn.npcId === id), id);
+    assert.ok(!ALL_BOSS_IDS.includes(id), id);
     const boss = getNpc(id);
     assert.ok(BOSS_ABILITIES[id]?.hazards.length && BOSS_MECHANICS[id]?.type, id);
     assert.ok(boss.dropTable.some(({ id }) => ITEMS[id]?.fieldBase), id);

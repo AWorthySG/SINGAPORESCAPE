@@ -49,12 +49,12 @@ function freshGame() {
 
 test('the finder lists every boss once, including the six starter bosses, with a lair to go to', () => {
   const game = freshGame();
-  assert.equal(BOSS_FINDER_IDS.length, 180);
+  assert.equal(BOSS_FINDER_IDS.length, 90);
   assert.deepEqual(new Set(BOSS_FINDER_IDS), new Set(ALL_BOSS_IDS));
   for (const sort of ['suggested', 'level', 'distance', 'region']) {
     const list = bossFinderList(game, { sort });
-    assert.equal(list.length, 180, `${sort}: all bosses`);
-    assert.equal(new Set(list.map((e) => e.id)).size, 180, `${sort}: each once`);
+    assert.equal(list.length, 90, `${sort}: all bosses`);
+    assert.equal(new Set(list.map((e) => e.id)).size, 90, `${sort}: each once`);
   }
   for (const e of bossFinderList(game)) {
     assert.ok(Number.isFinite(e.dist) && e.x != null, `${e.id} has a lair`);
@@ -122,9 +122,7 @@ test('the signature badge shows only the bosses that drop a weapon for your clas
     assert.match(bossCardHTML(game, e), /Signature drop/);
     // (The card escapes & < > and ", so a name's apostrophe shows as itself.)
     assert.ok(bossCardHTML(game, e).includes(getItem(e.sig).name));
-    const field = list.find((x) => x.id === fieldBossId(own));
-    assert.equal(getItem(field.sig).fieldBase, e.sig);
-    assert.match(bossCardHTML(game, field), /Signature kit/);
+    assert.ok(!list.some((x) => x.id === fieldBossId(own)), 'retired lairs do not advertise signature kits');
     const other = bossFinderList(game).find((x) => !mine.includes(x.id));
     assert.doesNotMatch(bossCardHTML(game, other), /Signature drop/);
   }
@@ -290,8 +288,8 @@ test('the finder is reachable from the quick bar and the command search, and ren
     assert.ok(hits.slice(0, 3).some((h) => h.id === 'win:bossfinder'), `"${q}" finds the Boss Finder`);
   }
   const html = bossListHTML(game, bossFinderList(game));
-  assert.match(html, /All 180 bosses/);
-  assert.equal((html.match(/class="bf-card /g) || []).length, 180);
+  assert.match(html, /All 90 bosses/);
+  assert.equal((html.match(/class="bf-card /g) || []).length, 90);
   assert.match(html, /\?\?\?/, 'undiscovered bosses are ??? as in the Codex');
   assert.match(html, /cx-silhouette/);
   assert.match(html, /data-act="go"/);

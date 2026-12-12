@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
-import { ALL_BOSS_IDS, NPCS } from '../src/data/npcs.js';
+import { ALL_BOSS_IDS, FIELD_BOSS_IDS, NPCS } from '../src/data/npcs.js';
 import { BOSS_MECHANICS, MECH_KINDS, mechanicHowTo } from '../src/data/bossMechanics.js';
 import {
   startMechanic, clearMechanic, tickBossMechanics, mechAutoFight, mechLabel, inHazard,
@@ -53,14 +53,15 @@ function setup(id, { live = false, gap = 2 } = {}) {
 
 test('every boss has one mechanic, the three kinds are all used, and each is explained', () => {
   const kinds = new Set();
-  for (const id of ALL_BOSS_IDS) {
+  const bossIds = [...ALL_BOSS_IDS, ...FIELD_BOSS_IDS];
+  for (const id of bossIds) {
     const m = BOSS_MECHANICS[id];
     assert.ok(m && m.name, `${id} has a mechanic`);
     kinds.add(m.type);
     if (m.type === 'adds') assert.ok(NPCS[m.id] && NPCS[m.id].attackable, `${id}'s healers are a real monster (${m.id})`);
     assert.ok(mechanicHowTo(m).length > 40, `${id} has a how-to`);
   }
-  for (const id of Object.keys(BOSS_MECHANICS)) assert.ok(ALL_BOSS_IDS.includes(id), `${id} is a boss`);
+  for (const id of Object.keys(BOSS_MECHANICS)) assert.ok(bossIds.includes(id), `${id} is a boss`);
   assert.deepEqual([...kinds].sort(), ['adds', 'cast', 'circle']);
   for (const k of kinds) assert.ok(ALL_BOSS_IDS.filter((id) => BOSS_MECHANICS[id].type === k).length >= 10, `${k} is spread across many bosses`);
 });

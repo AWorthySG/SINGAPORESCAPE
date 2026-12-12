@@ -236,25 +236,19 @@ export function codexEntryHTML(game, id) {
   return head + dykHTML + masteryHTML(game, id, e) + stats + strong + boss + whereHTML + classHTML + dropsHTML + championHTML;
 }
 
-/** One named weapon or field kit, with its actual chance and compare button. */
+/** One signature weapon, with its actual chance and compare button. */
 function signatureCardHTML(game, signature) {
   const it = getItem(signature.item);
   const mine = signature.classId === game?.jobClass, asc = gearSignature(it)?.ascended;
-  const title = `${asc ? 'Ascended signature' : 'Signature'} ${it.fieldBase ? 'kit' : 'weapon'}`;
+  const title = asc ? 'Ascended signature weapon' : 'Signature weapon';
   return `<div class="cx-sec cx-sig${mine ? ' mine' : ''}"><h4>${title}</h4>${itemIconSVG(it.id, 28)}` +
-    `<span class="cx-sig-label"><b class="ency-link" role="button" tabindex="0" data-ency="item:${esc(it.id)}">${esc(it.name)}</b> for ${esc(signature.className)}${mine ? ' (your class!)' : ''}${asc && !it.fieldBase ? ', stronger than eternal' : ''} · ${dropPercent(signature.chance)} per boss loot payout</span>` +
+    `<span class="cx-sig-label"><b class="ency-link" role="button" tabindex="0" data-ency="item:${esc(it.id)}">${esc(it.name)}</b> for ${esc(signature.className)}${mine ? ' (your class!)' : ''}${asc ? ', stronger than eternal' : ''} · ${dropPercent(signature.chance)} per boss loot payout</span>` +
     gearCompareButtonHTML(it.id) + signatureAbilitiesHTML(it, { folded: true }) + '</div>';
 }
 
 function signaturesHTML(game, e) {
   const drops = e.signature ? [e.signature, ...(e.ascended || [])] : [];
-  if (!e.fieldParent || !drops.length) return drops.map((s) => signatureCardHTML(game, s)).join('');
-  const chance = drops.reduce((total, drop) => total + drop.chance, 0);
-  const yours = drops.filter((s) => s.classId === game?.jobClass);
-  const other = drops.filter((s) => s.classId !== game?.jobClass);
-  return `<div class="cx-sec"><h4>Field signature kits</h4><p>${dropPercent(chance)} chance to receive one kit from this pool per boss loot payout.</p></div>` +
-    yours.map((s) => signatureCardHTML(game, s)).join('') +
-    (other.length ? `<details class="cx-sec"><summary>${yours.length ? 'Other class kits' : 'Available kits'} (${other.length})</summary>${other.map((s) => signatureCardHTML(game, s)).join('')}</details>` : '');
+  return drops.map((s) => signatureCardHTML(game, s)).join('');
 }
 
 /** One drop: its icon, amount and chance (and a compare button for gear). */

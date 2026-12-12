@@ -27,11 +27,13 @@
 // world.js and its seeded layout are left alone. Saved as game.home (save.js),
 // optional on load: a save from before Construction keeps every tier it bought.
 import { getItem, ITEMS } from '../data/items.js';
-import { ALL_BOSS_IDS, getNpc } from '../data/npcs.js';
+import { ALL_BOSS_IDS, FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { teleportPlayer } from './skillunlocks.js';
 import { makeXp } from './skilling.js';
 import { TICK_MS } from '../config.js';
 import { FOCUS_ACTIVE_REFILL, FOCUS_MAX_MS } from './playbalance.js';
+
+const TROPHY_BOSS_IDS = [...new Set([...ALL_BOSS_IDS, ...FIELD_BOSS_IDS])];
 
 export const HOME_PRICE = 25000;
 // The plot is the first free 9 x 8 patch of open ground found around here
@@ -436,7 +438,7 @@ export class Home {
    *  banked or in the chest). */
   trophies() {
     const g = this.game;
-    const bosses = ALL_BOSS_IDS.filter((id) => (g.kills?.[id] || 0) > 0)
+    const bosses = TROPHY_BOSS_IDS.filter((id) => (g.kills?.[id] || 0) > 0)
       .map((id) => ({ id, name: getNpc(id).name, kills: g.kills[id] }))
       .sort((a, b) => b.kills - a.kills || a.name.localeCompare(b.name));
     const owned = new Set([...g.inventory.slots.filter(Boolean).map((s) => s.id), ...g.bank.items.map((e) => e.id),

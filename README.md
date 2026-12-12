@@ -74,9 +74,8 @@ A connected overworld of Singapore-themed zones — **Kampong Glam** (town),
 **Chinatown** (market), **Sentosa Beach**, and **The Wilderness** (a lawless,
 no-safe-healing PvP-style danger zone). The current region shows top-centre.
 The Monster Codex lists **1,540 monsters**, including 770 field forms with
-different combat profiles, and **180 bosses**. The 90 additional lairs have
-their own encounters, telegraphs and loot. Use the Codex or Boss Finder to
-locate a lair.
+different combat profiles, and **90 bosses**. Use the Codex or Boss Finder to
+locate a boss.
 
 The island has **664 distinct gathering items**, including 332 field finds.
 Look for materials such as malachite, winged seraya seeds, screw pine fibres
@@ -85,7 +84,6 @@ produces each find. Match two of the same find and choose **Rework gear** from
 an item's backpack actions. A fieldwork fitting trades some offence for
 defence on weapons, or protection for health on armour. Every class can use
 the system, with **3,748 equippable items** across the two sets of fittings.
-Bosses in the additional lairs can drop fieldwork equipment directly.
 
 ## Professions and quests
 

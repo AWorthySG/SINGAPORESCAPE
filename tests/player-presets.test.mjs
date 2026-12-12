@@ -13,6 +13,10 @@ test('favourites and recents keep valid distinct points in their respective limi
   const point = (x) => ({ x, y: 10, label: `Pin ${x}` });
   assert.equal(readDestination(game.world, point(-1)), null);
   assert.equal(readDestination(game.world, { ...point(1), boss: 'unknown' }).boss, undefined);
+  const retired = { ...point(2), boss: 'lair_boar_king' }, active = { ...point(3), boss: 'boar_king' };
+  assert.deepEqual(readDestinations(game.world, { favourites: [retired, active], recents: [retired] }), {
+    favourites: [point(2), active], recents: [point(2)],
+  });
   for (let i = 0; i < FAVOURITE_LIMIT; i++) assert.ok(setFavourite(game, point(i)));
   assert.equal(setFavourite(game, point(FAVOURITE_LIMIT)), false);
   assert.ok(setFavourite(game, point(0)), 'the same pin toggles off');

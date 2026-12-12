@@ -1,7 +1,8 @@
-import { NPCS } from '../data/npcs.js';
+import { ALL_BOSS_IDS } from '../data/npcs.js';
 
 export const FAVOURITE_LIMIT = 8;
 export const RECENT_LIMIT = 5;
+const LIVE_BOSS_DESTINATIONS = new Set(ALL_BOSS_IDS);
 
 export function destinationKey({ x, y, boss }) { return boss ? `boss:${boss}` : `${x},${y}`; }
 
@@ -9,7 +10,7 @@ export function readDestination(world, point) {
   if (!point || !Number.isInteger(point.x) || !Number.isInteger(point.y) || !world?.inBounds(point.x, point.y)) return null;
   const label = (typeof point.label === 'string' && point.label.trim().slice(0, 80)) || 'Map pin';
   const result = { x: point.x, y: point.y, label };
-  if (typeof point.boss === 'string' && Object.hasOwn(NPCS, point.boss) && NPCS[point.boss].boss) result.boss = point.boss;
+  if (LIVE_BOSS_DESTINATIONS.has(point.boss)) result.boss = point.boss;
   return result;
 }
 

@@ -11,7 +11,7 @@
 // small hop (render/petsprite.js). Its spot on the map is worked out here, on
 // game ticks, so the follow is the same headless as on screen.
 
-import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc } from '../data/npcs.js';
+import { ALL_MONSTER_IDS, ALL_BOSS_IDS, FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { SKILLS } from '../data/skills.js';
 import { chebyshev } from '../core/utils.js';
 
@@ -44,13 +44,19 @@ export const PET_SEED = { value: null };
 export const rollPet = (chance, rand = Math.random) => rand() < chance;
 
 const shortName = (n) => n.replace(/^The /, '');
-/** Every boss's pet: its own art, shrunk. { id, name, npcId, source }. */
-export const BOSS_PETS = {};
-for (const id of ALL_BOSS_IDS) {
-  const d = getNpc(id);
-  if (!d.attackable || !d.boss) continue;
-  BOSS_PETS[id] = { id: `pet_${id}`, name: `Little ${shortName(d.name)}`, npcId: id, source: d.name, boss: true };
+function bossPets(ids) {
+  const pets = {};
+  for (const id of ids) {
+    const d = getNpc(id);
+    if (!d.attackable || !d.boss) continue;
+    pets[id] = { id: `pet_${id}`, name: `Little ${shortName(d.name)}`, npcId: id, source: d.name, boss: true };
+  }
+  return pets;
 }
+
+/** Boss companions still available as drops. */
+export const BOSS_PETS = bossPets(ALL_BOSS_IDS);
+const LEGACY_BOSS_PETS = bossPets(FIELD_BOSS_IDS);
 
 // Each life skill's pet borrows a fitting creature's painted art (by species).
 const SKILL_PET_LOOK = {
@@ -78,7 +84,10 @@ for (const sk of LIFE_SKILL_IDS) {
   const npcId = FAMILY_NPC.get(family) || FAMILY_NPC.get('chicken') || ALL_MONSTER_IDS[0];
   SKILL_PETS[sk] = { id: `pet_${sk}`, name, npcId, source: SKILLS.find((s) => s.id === sk).name, skill: sk };
 }
-export const PET_BY_ID = Object.fromEntries([...Object.values(BOSS_PETS), ...Object.values(SKILL_PETS)].map((p) => [p.id, p]));
+// Previously earned companions keep their original IDs, art, and counts.
+export const PET_BY_ID = Object.fromEntries([
+  ...Object.values(BOSS_PETS), ...Object.values(SKILL_PETS), ...Object.values(LEGACY_BOSS_PETS),
+].map((p) => [p.id, p]));
 const LIFE = new Set(LIFE_SKILL_IDS);
 
 export class Pets {
@@ -137,7 +146,7 @@ export class Pets {
   /** Give a pet: announce it, log it, and have it follow you if none is. */
   grant(id) {
     const P = PET_BY_ID[id], g = this.game;
-    if (!P) return false;
+    if (!P || (P.boss && !BOSS_PETS[P.npcId])) return false;
     const again = !!this.owned[id];
     this.owned[id] = (this.owned[id] || 0) + 1;
     if (again) {

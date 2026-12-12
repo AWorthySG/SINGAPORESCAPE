@@ -267,7 +267,10 @@ export function mechanicRows() {
     cast: 'Use any skill or special attack to interrupt the cast bar',
   };
   const n = {};
-  for (const m of Object.values(BOSS_MECHANICS)) n[m.type] = (n[m.type] || 0) + 1;
+  for (const id of ALL_BOSS_IDS) {
+    const type = BOSS_MECHANICS[id]?.type;
+    if (type) n[type] = (n[type] || 0) + 1;
+  }
   return Object.entries(MECH_KINDS).map(([k, m]) => [`${m.icon} ${m.name}`, HOW[k] || '', num(n[k] || 0)]);
 }
 
@@ -325,7 +328,7 @@ export function clueRows() {
 }
 
 /** The bosses that use one kind of mechanic, by name. */
-export const mechanicBosses = (kind) => Object.entries(BOSS_MECHANICS).filter(([, m]) => m.type === kind).map(([id]) => getNpc(id).name).sort();
+export const mechanicBosses = (kind) => ALL_BOSS_IDS.filter((id) => BOSS_MECHANICS[id]?.type === kind).map((id) => getNpc(id).name).sort();
 
 /** The new species and bosses of the bestiary expansion, by region. */
 export function bestiaryRows() {
@@ -686,10 +689,10 @@ export const CHAPTERS = [
         body: [
           `There are **${ALL_BOSS_IDS.length} bosses** across the island. Each has a signature move, red ground markers to step out of, and one [[boss-mechanics|mechanic]] you must deal with. The Monster Codex shows a boss's mechanic before you fight it.`,
           { list: [
-            'Lair bosses have a set difficulty. After beating a repeatable boss, choose **Scaled rematch** in Boss Finder for a tougher next fight. The challenge is set when you choose it, and you can cancel before engaging.',
+            'Regular bosses start at their listed difficulty. After beating a repeatable boss, choose **Scaled rematch** in Boss Finder for a tougher next fight. The challenge is set when you choose it, and you can cancel before engaging.',
             'A boss rolls its drop table ten times and the rare drop table five times. It always drops an accessory and three different pieces of gear for your class, Superior quality or better.',
-            'Class **signature weapons** are spread across boss tiers, with powerful ascended weapons among the late rewards. Open Boss Finder and select **Drops my signature weapon** to find weapons and field kits for your class.',
-            `Each named signature weapon has its own ${pct(SIGNATURE_DROP_CHANCE)} chance per boss loot payout. Field bosses have a ${pct(SIGNATURE_DROP_CHANCE)} combined chance to drop one signature kit from their pool. You can receive signatures for any class. Check the boss’s Codex for its current rewards and the chance of each item.`,
+            'Class **signature weapons** are spread across boss tiers, with powerful ascended weapons among the late rewards. Open Boss Finder and select **Drops my signature weapon** to find weapons for your class.',
+            `Each named signature weapon has its own ${pct(SIGNATURE_DROP_CHANCE)} chance per boss loot payout. You can receive signatures for any class. Check the boss’s Codex for its current rewards and the chance of each item.`,
             'Every signature weapon grants its own passive and an offensive Special for its class. Open **Weapon abilities** on the boss’s Codex drop card to see the effects and energy cost.',
             'With **Auto Battle** on, your hero uses equipped weapon Specials on attacks when enough Special energy is available.',
             'It also leaves upgrade stones and upgrade wards, more the longer its fight: a handful of stones and a ward from the first bosses, hundreds of stones and many wards from the late ones.',

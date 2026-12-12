@@ -934,6 +934,7 @@ export const FIELD_MONSTER_IDS = ALL_MONSTER_IDS.map((id, i) => fieldMonster(NPC
   NPCS[def.id] = def;
   return def.id;
 });
+// Keep retired lair definitions for saved trophies, pets, and their artwork.
 export const FIELD_BOSS_IDS = ALL_BOSS_IDS.map((id, i) => fieldBoss(NPCS[id], id, i, ITEMS)).map((def) => {
   NPCS[def.id] = def;
   BOSS_ABILITIES[def.id] = def.ability;
@@ -941,7 +942,6 @@ export const FIELD_BOSS_IDS = ALL_BOSS_IDS.map((id, i) => fieldBoss(NPCS[id], id
   return def.id;
 });
 ALL_MONSTER_IDS.push(...FIELD_MONSTER_IDS);
-ALL_BOSS_IDS.push(...FIELD_BOSS_IDS);
 export { MONSTER_IDS, BOSS_IDS, EXTRA_MONSTER_IDS, EXTRA_BOSS_IDS, ALL_MONSTER_IDS, ALL_BOSS_IDS, MORE_MONSTER_IDS, MORE_BOSS_IDS };
 export { BESTIARY_MONSTER_IDS, BESTIARY_BOSS_IDS, STARTER_BOSS_IDS };
 
