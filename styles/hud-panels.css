@@ -702,9 +702,15 @@
    (text, icons, buttons and boxes together) with zoom, so nothing inside
    needs resizing one rule at a time. Short windows keep their compact sizes. */
 @media (min-width: 761px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
-  #game-root #quest-tracker { zoom: 1.7; }
-  /* Leave room for the target card. Divide the screen-space cap by the zoom. */
-  body.boss-on #game-root #quest-tracker { max-width: calc(min(320px, calc((100vw - var(--dock-target-width)) / 2 - 22px)) / 1.7); }
+  #game-root #quest-tracker {
+    --tracker-zoom: calc(1.7 * var(--hud-z, 1));
+    zoom: var(--tracker-zoom);
+  }
+  /* Keep the same line length as the HUD scales. Only the space beside
+     the centred target is measured in screen pixels at the current zoom. */
+  body.boss-on #game-root #quest-tracker {
+    max-width: min(320px / 1.7, ((100vw - var(--dock-target-width)) / 2 - 22px) / var(--tracker-zoom));
+  }
 }
 @media (min-height: 601px) and (hover: hover) and (pointer: fine) {
   #game-root #ability-bar .auto-row { zoom: 1.5; }
@@ -1259,8 +1265,6 @@ body > #acct-overlay {
   #game-root:has(#world-event-hud:not([hidden])) { --map-event-row: calc(118px * var(--hud-z)); }
   #game-root:has(#minimap-panel:not(.collapsed) #tp-grave:not(.hidden)) { --map-grave-row: calc(40px * var(--hud-z)); }
   #game-root #minimap-panel { zoom: var(--hud-z); }
-  #game-root #quest-tracker { zoom: calc(1.7 * var(--hud-z)); }
-  body.boss-on #game-root #quest-tracker { max-width: calc(min(320px, calc((100vw - var(--dock-target-width)) / 2 - 22px)) / (1.7 * var(--hud-z))); }
   #game-root #chatbox { zoom: var(--hud-z); }
   #game-root #centre-hud,
   #game-root:has(#sidepanel:not(.collapsed)) #centre-hud,
