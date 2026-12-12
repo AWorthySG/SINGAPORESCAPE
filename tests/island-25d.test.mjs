@@ -4,16 +4,22 @@ import assert from 'node:assert/strict';
 import { TILE } from '../src/config.js';
 import { Camera } from '../src/engine/camera.js';
 import { TERRAIN } from '../src/data/world.js';
-import { RAMP, RELIEF_STEP } from '../src/game/relief.js';
+import { Game } from '../src/game/game.js';
+import { liftPx, RAMP, RELIEF_STEP } from '../src/game/relief.js';
 import { DepthView } from '../src/render/depthview.js';
 import { IslandGround } from '../src/render/island-ground.js';
 import { IslandWater } from '../src/render/island-water.js';
-import { buildGroundChunk, GROUND_CHUNK, ISLAND_WATER_DROP } from '../src/render/island-mesh.js';
+import { buildGroundChunk, GROUND_CHUNK, ISLAND_OCEAN_RGB, ISLAND_WATER_DROP } from '../src/render/island-mesh.js';
 import { DEPTH_TILT, makeProjection } from '../src/render/projection.js';
 import { Renderer } from '../src/render/renderer.js';
 
 const VERTEX = 6;
 const TRIANGLE = 3 * VERTEX;
+
+let singapore;
+function singaporeGame() {
+  return singapore ??= new Game({ layout: 'singapore', wildTrees: false });
+}
 
 function smallWorld(width, height) {
   return {
@@ -77,6 +83,38 @@ test('grass keeps the same surface colours across a chunk edge between grass typ
   assert.deepEqual(west, east);
 });
 
+test('water shares coastal colours across chunk boundaries and meets the ocean at the map edge', () => {
+  const world = smallWorld(GROUND_CHUNK + 2, 5);
+  world.terrain.fill(TERRAIN.WATER);
+  world.terrain[world.width + GROUND_CHUNK - 1] = TERRAIN.SAND;
+  const west = { name: 'Punggol Waterway', x0: 0, x1: GROUND_CHUNK - 1, y0: 0, y1: world.height - 1 };
+  const east = { name: 'Changi Coast', x0: GROUND_CHUNK, x1: world.width - 1, y0: 0, y1: world.height - 1 };
+  world.zoneAt = (x) => x < GROUND_CHUNK ? west : east;
+
+  const seam = GROUND_CHUNK * TILE, waterLift = -ISLAND_WATER_DROP;
+  const ocean = new Float32Array(ISLAND_OCEAN_RGB);
+  function waterColours(mesh, x) {
+    const colours = new Map();
+    for (let i = 0; i < mesh.length; i += TRIANGLE) {
+      if (mesh[i + 2] !== waterLift || mesh[i + VERTEX + 2] !== waterLift || mesh[i + 2 * VERTEX + 2] !== waterLift) continue;
+      for (let j = i; j < i + TRIANGLE; j += VERTEX) {
+        if (mesh[j] !== x) continue;
+        const y = mesh[j + 1], rgb = mesh.slice(j + 3, j + VERTEX);
+        if (colours.has(y)) assert.deepEqual(rgb, colours.get(y), `water corner at ${x},${y}`);
+        else colours.set(y, rgb);
+      }
+    }
+    return colours;
+  }
+
+  const a = buildGroundChunk(world, 0, 0), b = buildGroundChunk(world, 1, 0);
+  const westSeam = waterColours(a, seam), eastSeam = waterColours(b, seam);
+  assert.ok(westSeam.has(2 * TILE), 'the shore meets an interior seam corner');
+  assert.deepEqual(westSeam, eastSeam);
+  assert.deepEqual(waterColours(a, 0).get(2 * TILE), ocean);
+  assert.deepEqual(waterColours(b, world.width * TILE).get(2 * TILE), ocean);
+});
+
 test('a land and water boundary stays closed when it falls between chunks', () => {
   const world = smallWorld(GROUND_CHUNK + 1, 1);
   world.terrain[GROUND_CHUNK] = TERRAIN.WATER;
@@ -137,6 +175,34 @@ function groundHeights(mesh, x, z) {
   }
   return heights;
 }
+
+test('the Singapore terrain covers all regions, ferry shores, and the Endless Gate below the atlas', () => {
+  const { world, waves } = singaporeGame();
+  const start = waves.arena.start;
+  assert.ok(start.y >= world.mapHeight && start.y < world.height);
+  assert.equal(world.zoneAt(start.x, start.y)?.name, 'The Endless Gate');
+  assert.equal(world.terrainAt(start.x, start.y), TERRAIN.STONE);
+  assert.ok(world.boardwalk, 'the geographic wetland deck is present');
+  const lookout = world.boardwalk.lookout;
+  assert.equal(world.isBlocked(lookout.x, lookout.y), false);
+  assert.equal(world.terrainAt(lookout.x, lookout.y), TERRAIN.WATER);
+
+  const chunks = new Map();
+  const regionCentres = world.zones.map(({ name, x0, x1, y0, y1 }) =>
+    ({ name, x: Math.floor((x0 + x1) / 2), y: Math.floor((y0 + y1) / 2) }));
+  const landings = world.ferryLinks.flatMap(({ from, to }) => [from, to]);
+  for (const { name, x, y } of [...regionCentres, ...landings, lookout, start]) {
+    assert.ok(world.inBounds(x, y), `${name || 'world sample'} is inside the world`);
+    assert.equal(world.terrainAt(x, y), world.terrain[world.idx(x, y)]);
+    const cx = Math.floor(x / GROUND_CHUNK), cy = Math.floor(y / GROUND_CHUNK);
+    const key = `${cx},${cy}`;
+    if (!chunks.has(key)) chunks.set(key, buildGroundChunk(world, cx, cy));
+    const px = (x + 0.5) * TILE, py = (y + 0.5) * TILE;
+    const top = world.terrainAt(x, y) === TERRAIN.WATER ? -ISLAND_WATER_DROP : liftPx(world.relief, px, py);
+    assert.ok(groundHeights(chunks.get(key), px, py).some((height) => Math.abs(height - top) < 1e-4),
+      `${name || 'world sample'} has its terrain surface at ${x},${y}`);
+  }
+});
 
 test('ground chunks bake deterministically and follow the ramp and terrace heights', () => {
   const world = smallWorld(GROUND_CHUNK + 1, 3);

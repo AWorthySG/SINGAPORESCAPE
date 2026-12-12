@@ -110,15 +110,22 @@ test('quick actions run the action twice; makes keep inputs; nodes hold', () => 
 
 test('skill teleports open at 50 and share a cooldown', () => {
   const g = newGame();
+  const p = g.player, arrivals = [];
+  g.bus.on('travel-arrived', () => arrivals.push({ x: p.fx, y: p.fy }));
   setLevel(g, 'woodcutting', 49);
   assert.equal(skillTeleport(g, 'woodcutting'), false);
+  assert.equal(arrivals.length, 0, 'a locked teleport does not move the camera');
   setLevel(g, 'woodcutting', 50); setLevel(g, 'mining', 50);
   assert.equal(skillTeleport(g, 'woodcutting'), true);
   const st = STATION_BY_ID.mandai;
   assert.ok(chebyshev(g.player.x, g.player.y, st.x, st.y) <= 4, 'lands at Mandai');
+  assert.deepEqual(arrivals, [{ x: p.x, y: p.y }], 'the render position is at the landing tile when notified');
   assert.equal(skillTeleport(g, 'mining'), false, 'still recharging');
+  assert.equal(arrivals.length, 1);
   g.tickCount += 1000;
   assert.equal(skillTeleport(g, 'mining'), true);
+  assert.equal(arrivals.length, 2);
+  assert.deepEqual(arrivals[1], { x: p.x, y: p.y });
 });
 
 test('farming and firemaking unlocks apply', () => {

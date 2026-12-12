@@ -53,6 +53,8 @@ const firstWave = (game) => step(game, FIRST_WAVE_TICKS + 1);
 test('the gate stands in Kampong Glam; entering and leaving puts you back where you were', () => {
   const g = newGame();
   const gate = g.world.objects.find((o) => o.objId === 'wave_gate');
+  const arrivals = [];
+  g.bus.on('travel-arrived', () => arrivals.push({ x: g.player.fx, y: g.player.fy, active: g.waves.active }));
   assert.ok(gate, 'the gate is in the world');
   assert.equal(g.world.zoneAt(gate.x, gate.y)?.name, 'Kampong Glam');
   assert.deepEqual({ x: gate.x, y: gate.y }, GATE);
@@ -68,6 +70,7 @@ test('the gate stands in Kampong Glam; entering and leaving puts you back where 
   assert.ok(g.waves.leave(), 'left');
   assert.ok(!g.waves.active);
   assert.deepEqual({ x: g.player.x, y: g.player.y }, { x: GATE.x - 1, y: GATE.y + 1 }, 'back where you came in');
+  assert.deepEqual(arrivals, [{ ...START, active: true }, { x: GATE.x - 1, y: GATE.y + 1, active: false }], 'entering and leaving both use the settled landing tile');
   assert.equal(waveMobs(g).length, 0, 'the wave goes with the run');
   assert.ok(!g.npcs.some((n) => n.wave), 'no wave monster is left behind');
 });
@@ -283,11 +286,15 @@ test('death inside keeps every item; you rise beside the shrine a few seconds la
   assert.equal(JSON.stringify(g.equipment.serialize()), equip, 'gear kept');
   assert.equal(g.player.hp, g.maxHp());
   // Leaving while down wakes you outside, not beside a shrine with no run.
+  const arrivals = [];
+  g.bus.on('travel-arrived', () => arrivals.push({ x: g.player.fx, y: g.player.fy, alive: g.player.alive }));
   g.player.hp = 0;
   g.playerDeath();
   assert.ok(g.waves.leave());
+  assert.equal(arrivals.length, 0, 'stay at the fall until respawn');
   step(g, GATE_RESPAWN_TICKS + 1);
   assert.ok(g.player.alive && !inArena(g.player.x, g.player.y), 'woke outside the gate');
+  assert.deepEqual(arrivals, [{ x: GATE.x - 1, y: GATE.y + 1, alive: true }]);
 });
 
 test('auto battle clears waves inside, eats, and never wanders out to quests or gathering', () => {

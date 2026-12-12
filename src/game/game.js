@@ -6503,6 +6503,8 @@ export class Game {
     this.regenCounter = 0;
     this.msg(back ? (this.waves.active ? 'You rise again beside the A-Worthy Shrine.' : 'You wake up outside the Endless Gate.') : `You wake up back in ${this.world.townName}.`, 'system');
     this.bus.emit('hp');
+    this.updateRegion();
+    this._travelArrived();
   }
 
   // ---------------- Begin actions (from input / UI) ----------------
@@ -9481,6 +9483,14 @@ export class Game {
     return null;
   }
 
+  _travelArrived() {
+    // The camera uses the glide position, which normally catches up on the next player update.
+    const p = this.player;
+    p.fx = p.x;
+    p.fy = p.y;
+    this.bus.emit('travel-arrived');
+  }
+
   travelTo(stationId, hop = false) {
     const st = this.world.station(stationId);
     if (!st) return false;
@@ -9498,12 +9508,12 @@ export class Game {
     const p = this.player;
     p.stopNow(); p.clearAction();
     p.x = p.tx = tile.x; p.y = p.ty = tile.y; p.progress = 0; p.moving = false; p.path = [];
-    this.bus.emit('travel-arrived');
-    this.spawnSparkle(this.player, '#8fd6ff', 14);
     this.msg(`You take the MRT to ${st.name}.`, 'system');
     this.bus.emit('sfx', 'travel:mrt');
     this.updateRegion();
     if (!this._autoTrip) this.ui?.closeModal();   // a ride you chose closes the map; an auto trip doesn't (_autoRun)
+    this._travelArrived();
+    this.spawnSparkle(p, '#8fd6ff', 14);
     return true;
   }
 
@@ -9515,10 +9525,10 @@ export class Game {
     const p = this.player;
     p.stopNow(); p.clearAction();
     p.x = p.tx = tile.x; p.y = p.ty = tile.y; p.progress = 0; p.moving = false; p.path = [];
-    this.bus.emit('travel-arrived');
     this.msg(`You take the ferry to ${landing.destination.name}.`, 'system');
     this.bus.emit('sfx', 'travel:ferry');
     this.updateRegion();
+    this._travelArrived();
     return true;
   }
 

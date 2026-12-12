@@ -352,6 +352,60 @@ test('the renderer: tilted, the ground goes through the warp; low graphics and h
   assert.equal(new DepthView().ok, false);
 });
 
+test('WebGL terrain stays active in flat, low graphics and paused depth views', () => {
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => recordingCtx() }) };
+  try {
+    const g = newGame();
+    g.camera.resize(390, 844, 1.76, 2);
+    const player = g.player.renderCenter();
+    g.camera.follow(player.x, player.y, 1, g.world);
+    g.reduceMotion = true;
+    const main = recordingCtx(), canvas = { width: 390, height: 844 };
+    const renderer = new Renderer(g, canvas, main);
+    const calls = [];
+    let active = true;
+    renderer.island = {
+      canvas, ready: true, maxTextureSize: 128, warm: () => false,
+      warp(ctx, projection, _scale, _width, _height, world, _ox, _oy, overlay) {
+        calls.push({ ctx, projection, world, overlay });
+        return active;
+      },
+    };
+    for (const [index, settings] of [
+      { depthView: false, lowFx: false, depthPaused: false },
+      { depthView: true, lowFx: true, depthPaused: false },
+      { depthView: true, lowFx: false, depthPaused: true },
+    ].entries()) {
+      Object.assign(g, settings);
+      renderer.render(1000 + index * 16);
+      const { ctx, projection, world, overlay } = calls.at(-1);
+      assert.equal(ctx, main);
+      assert.equal(world, g.world);
+      assert.equal(projection.k, 0);
+      assert.equal(projection.c, 1);
+      assert.equal(overlay, undefined);
+      assert.equal(g.camera.proj(), null);
+      assert.equal(g.camera.reliefSlopes, true);
+      assert.equal(renderer._islandFrame, true);
+    }
+    assert.equal(calls.length, 3);
+    assert.equal(renderer.groundTex, undefined);
+
+    g.depthPaused = false;
+    renderer.render(2000);
+    const { overlay } = calls.at(-1);
+    assert.equal(overlay, renderer.depth.buf);
+    assert.ok(Math.max(overlay.width, overlay.height) <= renderer.island.maxTextureSize);
+    assert.equal(renderer._islandFrame, true);
+
+    active = false;
+    renderer.render(2016);
+    assert.equal(renderer._islandFrame, false);
+    assert.equal(g.camera.reliefSlopes, false);
+    assert.ok(renderer.depth.strips > 0, 'a failed WebGL frame falls back to the Canvas warp');
+  } finally { delete globalThis.document; }
+});
+
 test('the renderer follows the hero and only the selected boss with pose shadows', () => {
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => recordingCtx() }) };
   try {

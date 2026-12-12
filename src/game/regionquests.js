@@ -294,10 +294,11 @@ function hopTo(game, giverId, what) {
   if (!tile) return false;
   p.stopNow(); p.clearAction();
   p.x = p.tx = tile.x; p.y = p.ty = tile.y; p.progress = 0; p.moving = false; p.path = [];
-  game.spawnSparkle?.(p, '#ffd36b', 14);
   game.bus.emit('sfx', what === 'teleport' ? 'travel:teleport' : 'travel:ferry');
   game.updateRegion?.();
   game.ui?.closeModal?.();
+  game._travelArrived();
+  game.spawnSparkle?.(p, '#ffd36b', 14);
   return true;
 }
 

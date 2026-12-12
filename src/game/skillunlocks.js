@@ -102,11 +102,12 @@ export function teleportPlayer(game, x, y, text, { sparkle = true } = {}) {
   const p = game.player;
   p.stopNow?.(); p.clearAction?.();
   p.x = p.tx = tile.x; p.y = p.ty = tile.y; p.progress = 0; p.moving = false; p.path = [];
-  if (sparkle) game.spawnSparkle?.(p, '#8fd6ff', 14);
   if (text) game.msg(text, 'system');
   game.bus.emit('sfx', 'travel:teleport');
   game.updateRegion?.();
   game.ui?.closeModal?.();
+  game._travelArrived();
+  if (sparkle) game.spawnSparkle?.(p, '#8fd6ff', 14);
   return true;
 }
 

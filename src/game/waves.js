@@ -430,7 +430,6 @@ export class Waves {
     this.runMods = GATE_MOD_IDS.filter((id) => this.mods.has(id));
     this.fx = modEffects(this.runMods);
     this.nextAt = g.tickCount + FIRST_WAVE_TICKS;
-    g.spawnSparkle(p, '#b58cff', 16);
     g.msg(`You step through ${GATE_NAME}. Monsters come in waves, each stronger than the last, and they want the A-Worthy Shrine broken. Guard it: the run ends when it falls. If you fall, you rise again beside it. Leave by the portal, or with Leave.`, 'system');
     if (this.runMods.length) g.msg(`Modifiers: ${this.runMods.map((id) => GATE_MODS[id].name).join(', ')}.`, 'system');
     if (this.best) g.msg(`Your best: wave ${this.best}${this.classBest() ? ` (as this class: wave ${this.classBest()})` : ''}.`, 'system');
@@ -438,6 +437,8 @@ export class Waves {
     g.updateRegion();
     g.ui?.closeModal?.();
     g.bus.emit('waves');
+    g._travelArrived();
+    g.spawnSparkle(p, '#b58cff', 16);
     return true;
   }
 
@@ -455,6 +456,7 @@ export class Waves {
     if (g.autoBattle) g.toggleAutoBattle(false);
     if (!quiet) g.msg(`You leave ${GATE_NAME}.`, 'system');
     g.bus.emit('sfx', 'travel');
+    if (g.player.alive) g._travelArrived();
     return true;
   }
 

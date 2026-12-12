@@ -45,7 +45,7 @@ function inView(b, x0, y0, x1, y1) {
 }
 
 /** Waterline contacts, supports and deck belong to the existing ground warp. */
-export function drawBoardwalkSurface(ctx, world, x0, y0, x1, y1, ox, oy) {
+export function drawBoardwalkSurface(ctx, world, x0, y0, x1, y1, ox, oy, waterDrop = 0) {
   const b = world.boardwalk;
   if (!inView(b, x0, y0, x1, y1)) return;
   // Leave the interior join of the lookout flat. Its supports are underneath
@@ -53,12 +53,13 @@ export function drawBoardwalkSurface(ctx, world, x0, y0, x1, y1, ox, oy) {
   for (const tile of b.tiles) {
     if (world.boardwalkAt(tile.x, tile.y + 1)) continue;
     const x = tile.x * TILE - ox, y = (tile.y + 1) * TILE - oy;
-    for (const dx of POST_X) drawBoardwalkContact(ctx, x + dx, y);
+    for (const dx of POST_X) drawBoardwalkContact(ctx, x + dx, y + waterDrop);
     if (tile === b.ramp) {
       ctx.save();
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + TILE, y - RELIEF_STEP); ctx.lineTo(x + TILE, y); ctx.closePath(); ctx.clip();
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + TILE, y - RELIEF_STEP);
+      ctx.lineTo(x + TILE, y + waterDrop); ctx.lineTo(x, y + waterDrop); ctx.closePath(); ctx.clip();
     }
-    paint(ctx, 'pilings', x, y - RELIEF_STEP, RELIEF_STEP);
+    paint(ctx, 'pilings', x, y - RELIEF_STEP, RELIEF_STEP + waterDrop);
     if (tile === b.ramp) ctx.restore();
   }
   for (const tile of b.deck) paint(ctx, 'deck', tile.x * TILE - ox, tile.y * TILE - oy - RELIEF_STEP, TILE);
