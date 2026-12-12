@@ -56,6 +56,35 @@ function storage() {
   try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; }
 }
 
+// A sleeping tab may miss storage events. Check the exact text it last wrote
+// before each background save and once more before returning to normal play.
+let backgroundSaves = null;
+function storedText() {
+  // null means the save was deleted. undefined means we cannot read storage.
+  try { return storage()?.getItem(SAVE_KEY); } catch { return undefined; }
+}
+
+export function beginBackgroundSaves(onReplaced) {
+  const guard = { raw: storedText(), isCurrent };
+  backgroundSaves = guard;
+
+  function isCurrent(raw = storedText()) {
+    if (savesSuppressed || guard !== backgroundSaves) return false;
+    if (raw === undefined || guard.raw === undefined || raw === guard.raw) return true;
+    suppressSaves();
+    onReplaced?.();
+    return false;
+  }
+
+  function endBackgroundSaves() {
+    const current = isCurrent();
+    if (backgroundSaves === guard) backgroundSaves = null;
+    return current;
+  }
+  endBackgroundSaves.isCurrent = isCurrent;
+  return endBackgroundSaves;
+}
+
 export function hasSave() {
   return !!storage()?.getItem(SAVE_KEY);
 }
@@ -185,7 +214,10 @@ export function saveGame(game) {
   const s = storage();
   if (!s) return false;
   try {
-    s.setItem(SAVE_KEY, JSON.stringify(snapshot(game)));
+    const raw = JSON.stringify(snapshot(game));
+    if (backgroundSaves && !backgroundSaves.isCurrent(s.getItem(SAVE_KEY))) return null;
+    s.setItem(SAVE_KEY, raw);
+    if (backgroundSaves) backgroundSaves.raw = raw;
     return true;
   } catch (err) {
     // Storage full, or blocked (private browsing, site data turned off).
@@ -336,7 +368,7 @@ function importedUnplayed(raw) {
 export function watchForImports(onImport) {
   if (typeof window === 'undefined' || !window.addEventListener) return;
   window.addEventListener('storage', (e) => {
-    if (e.key !== SAVE_KEY || !e.newValue || !importedUnplayed(e.newValue)) return;
+    if (savesSuppressed || e.key !== SAVE_KEY || !e.newValue || !importedUnplayed(e.newValue)) return;
     suppressSaves();
     onImport();
   });

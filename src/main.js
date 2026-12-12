@@ -12,7 +12,8 @@ import { bossBarOpponent } from './ui/bossbar.js';
 import { now } from './core/utils.js';
 import { LoopController, MAX_FRAME_DELTA_MS, clearGameTimer, gameNow, requestGameFrame, setGameInterval, useLoopController } from './core/loop-controller.js';
 import { TILE } from './config.js';
-import { saveGame, watchForImports } from './game/save.js';
+import { beginBackgroundSaves, saveGame, savesAreSuppressed, watchForImports } from './game/save.js';
+import { BackgroundProgress } from './game/background.js';
 import { handsOn } from './game/playbalance.js';
 import { receiveTransfer, forwardToNewHome } from './game/transfer.js';
 import { initPwa } from './pwa.js';
@@ -36,6 +37,7 @@ const QUIET_FRAME_MS = 50;    // full simulation and draw when the visible world
 const INPUT_DRAW_MS = 500;   // keep the world responsive while the player is interacting
 const BATTERY_FRAME_MS = 1000 / 30;
 const BATTERY_KEY = 'singaporescape:battery-frames';
+const BACKGROUND_KEY = 'singaporescape:background-progress';
 const canvas = document.getElementById('game-canvas');
 // Opaque context: the world covers the whole canvas, so the browser can skip
 // alpha-blending it against the page every frame.
@@ -74,7 +76,13 @@ if (!loop.active) await loop.whenActive();
 game.lowFx = lowGfx;
 game.performanceDepth = graphics === 'performance';
 try { game.batteryFrameRate = localStorage.getItem(BATTERY_KEY) === '1'; } catch { /* storage blocked */ }
+game.backgroundEnabled = true;
+try { game.backgroundEnabled = localStorage.getItem(BACKGROUND_KEY) !== '0'; } catch { /* storage blocked */ }
 const ui = new UI(game);
+ui.setBackgroundEnabled = (on) => {
+  game.backgroundEnabled = on;
+  try { localStorage.setItem(BACKGROUND_KEY, on ? '1' : '0'); } catch { /* just this visit */ }
+};
 installLinks(ui);   // names in the chat, quests and Codex open their entry (links.js)
 installCinematicUI(game);   // first-visit title cards and boss letterboxing (cinematicui.js)
 const renderer = new Renderer(game, canvas, ctx);
@@ -281,11 +289,10 @@ function updateWorld(time) {
   const dt = lastUpdate == null ? 0 : Math.min(MAX_FRAME_DELTA_MS, Math.max(0, time - lastUpdate));
   lastUpdate = time;
   const tick = game.tickCount;
-  game.update(dt);
+  game.update(dt);   // Game.update owns playMs on both clocks.
   const ticked = game.tickCount !== tick;
   if (ticked) worldInCombat = game._inCombat();
   if (hasGameplayActivity(ticked)) loop.noteActivity();
-  if (!title.active) game.playMs = (game.playMs || 0) + dt;
 }
 ui.onWorldViewChange = () => {
   if (ui.modal && menuUpdate == null) {
@@ -386,22 +393,54 @@ function frame(gameTime, dt, elapsed) {
   }
 }
 let frameErrorLogged = false;
-// Flush progress once on sleep, local first so the cloud upload reads the
-// current save. Simulation and audio wake from the same lifecycle event.
+// Save locally before the cloud reads the snapshot. Only the simulation
+// runs in the background. UI timers, sound, drawing and map warming sleep.
+let endBackgroundSaves;
+function checkpoint() {
+  if (game.pendingStyleChoice || savesAreSuppressed()) return;
+  game.collectLoot(true);
+  if (saveGame(game) && !loop.active) cloudSync.flushOnLeave();
+}
+function resumePresentation() {
+  endBackgroundSaves?.();
+  endBackgroundSaves = null;
+  game.audio.setPaused(false);
+  cloudSync.setPaused(savesAreSuppressed());
+}
+const background = new BackgroundProgress(game, {
+  loop,
+  canPlay: () => !title.active && !cloudSync.choice && !savesAreSuppressed() && !!endBackgroundSaves?.isCurrent(),
+  checkpoint,
+  onFinish() {
+    if (loop.active) resumePresentation();
+    else cloudSync.setPaused(true);
+  },
+});
+// Never spend time earned while away on a new command.
+const interruptCatchUp = () => { if (loop.active && background.running) background.finish(); };
+window.addEventListener('pointerdown', interruptCatchUp, true);
+window.addEventListener('keydown', interruptCatchUp, true);
 loop.onPause = () => {
+  background.finish();
+  game.releaseAttack();
   game.audio.setPaused(true);
   cloudSync.setPaused(true);
   governor.pause();
   perfHud?.resetFrameGap();
-  if (!game.pendingStyleChoice) {
-    game.collectLoot(true);   // save earned rewards even if their drop animation was still playing
-    saveGame(game);
-    cloudSync.flushOnLeave();
+  checkpoint();
+  endBackgroundSaves = beginBackgroundSaves(() => ui.showSaveReplacedElsewhere());
+};
+loop.onBackgroundChange = (away) => {
+  if (away) {
+    background.start();
+    // For signed-in players keep the usual throttled uploads of autosaves.
+    if (background.running && cloudSync.signedIn) cloudSync.setPaused(false);
+  } else {
+    background.leave();
   }
 };
 loop.onResume = () => {
-  game.audio.setPaused(false);
-  cloudSync.setPaused(false);
+  if (!background.running) resumePresentation();
   playFrom = -1;
   nextQuietDraw = 0;
   nextBatteryDraw = 0;

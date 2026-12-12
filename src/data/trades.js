@@ -9,7 +9,7 @@ import { PROFESSION_FLETCH } from './professions.js';
 import { EMPYREAN_LEVEL, TOOL_TIERS, TOOL_LOGS, TOOL_BAR_XP, toolId } from './tooltiers.js';
 import { BEE_POTIONS } from './beekeeping.js';
 import { TRADE_CROPS } from './islandTrades.js';
-import { resourceGrowth, resourceTier, spaceResources } from './resourcelevels.js';
+import { resourceGrowth, resourceTier, spaceResources, spaceWorkshop } from './resourcelevels.js';
 
 // Crops: [id, name, Farming level, grow ticks (600ms each), plant xp, harvest xp per crop
 //         (both before FARM_XP_MULT and CROP_XP_TUNE below),
@@ -363,7 +363,7 @@ export const HUNTER_SITES = [
 ];
 
 // Hunter goods worked into archer armour at a crafting table.
-export const HIDE_CRAFT = spaceResources([
+export const HIDE_CRAFT = spaceWorkshop([
   { result: 'leather_body', inputs: [{ id: 'squirrel_pelt', qty: 3 }], level: 10, xp: 40 },
   { result: 'coif', inputs: [{ id: 'lizard_skin', qty: 2 }], level: 20, xp: 60 },
   { result: 'leather_chaps', inputs: [{ id: 'lizard_skin', qty: 3 }], level: 22, xp: 75 },

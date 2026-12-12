@@ -106,6 +106,24 @@ test('showing a hidden game does not wake it until its window also has focus', (
   assert.deepEqual(transitions, ['pause', 'resume']);
 });
 
+test('a single background session spans blur and hide, and ends even on pagehide while hidden', () => {
+  const changes = [];
+  const { loop, focus, show, win, advance } = harness({ onBackgroundChange: on => changes.push(on) });
+  loop.start();
+  focus(false);
+  show(false);
+  win.dispatchEvent(new Event('pagehide'));
+  assert.deepEqual(changes, [true, false]);
+  win.dispatchEvent(new Event('pageshow'));
+  show(true);
+  focus(true);
+  advance(IDLE_DELAY_MS);
+  assert.deepEqual(changes, [true, false, true, false], 'idle sleep does not run background work');
+  focus(false);
+  loop.stop();
+  assert.deepEqual(changes.slice(-2), [true, false]);
+});
+
 test('activity resets the one-minute idle deadline and wakes an idle game', () => {
   const { loop, drawn, advance, frame, win } = harness();
   loop.start();

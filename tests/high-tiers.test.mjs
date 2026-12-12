@@ -6,7 +6,7 @@ import { CRAFT } from '../src/data/crafting.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { ITEMS } from '../src/data/items.js';
 import { getNpc } from '../src/data/npcs.js';
-import { resourceLevel } from '../src/data/resourcelevels.js';
+import { workshopLevel } from '../src/data/resourcelevels.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { nextJob } from '../src/game/autoprocess.js';
 import { Game } from '../src/game/game.js';
@@ -17,7 +17,7 @@ function workshopRecipe(id, level) {
   const recipes = CRAFT.filter((r) => r.result === id);
   assert.equal(recipes.length, 1, id);
   const [r] = recipes;
-  assert.deepEqual([r.level, r.tool, r.upgrade], [resourceLevel(level), 'chisel', true], id);
+  assert.deepEqual([r.level, r.tool, r.upgrade], [workshopLevel(level), 'chisel', true], id);
   assert.ok(r.inputs.length && r.inputs.every((i) => ITEMS[i.id] && i.id !== id && Number.isInteger(i.qty) && i.qty > 0), id);
   return r;
 }

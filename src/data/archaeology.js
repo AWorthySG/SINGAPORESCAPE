@@ -21,7 +21,7 @@
 
 import { EMPYREAN_LEVEL, EMPYREAN_TINT, TOOL_TIERS } from './tooltiers.js';
 import { RESTORED_ACCESSORIES } from './accessories.js';
-import { resourceLevel, resourceTier } from './resourcelevels.js';
+import { resourceLevel, resourceTier, workshopLevel } from './resourcelevels.js';
 
 export const DIG_TAG = 'trowel';
 export const EMPYREAN_ARCHIVE = 'empyrean_archive';
@@ -271,6 +271,6 @@ export function trowelCraftRecipes() {
   return TROWELS.filter((t) => t.from).map((t) => {
     const tier = resourceTier(t.level);
     return { result: t.id, inputs: [{ id: `${t.metal}_bar`, qty: 2 }, { id: t.from, qty: 4 }],
-      level: resourceLevel(tier + 3), xp: Math.round(40 + tier * 2.2), tool: 'chisel', upgrade: true };
+      level: workshopLevel(tier + 3), xp: Math.round(40 + tier * 2.2), tool: 'chisel', upgrade: true };
   });
 }

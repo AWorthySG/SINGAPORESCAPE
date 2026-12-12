@@ -31,7 +31,7 @@ import { SKILLS, SKILL_BY_ID } from './skills.js';
 import { SKILL_HOURS, GOLDEN_HOUR_XP } from './skillhours.js';
 import { SKILL_UNLOCKS, UNLOCK_LEVELS, UNLOCK_TOP_MULT, GATHER_CONSUMABLES } from './unlocks.js';
 import { MAX_LEVEL, LIFE_MAX_LEVEL, towardTop } from './xp.js';
-import { resourceLevel } from './resourcelevels.js';
+import { resourceLevel, workshopLevel } from './resourcelevels.js';
 import { STATIONS, MRT_FARE } from './transport.js';
 import { CLUE_TIERS } from './clues.js';
 import { QUESTS } from './quests.js';
@@ -872,9 +872,9 @@ export const CHAPTERS = [
           () => ({ table: { head: ['Tier', 'Level'], rows: gearTierRows() } }),
           'Bows, staves and wands follow the same ladder in wood, and bosses add their own unique pieces. The **Gear Guide** ranks every piece in a slot, best first; a green ▲ badge in your bag marks gear **Equip best** would wear in place of yours, and a red ▼ gear it would leave in the bag.',
           'Each class has a piece of equipment at fighting skill 60 and a Gilded version at 165. Find both under **Class equipment** at a crafting table, or defeat bosses and champions in the appropriate tier for a chance at your class’s piece. Look up the item in the Item Encyclopedia to see its current sources.',
-          `At a crafting table, open a tier from **${HIGH_TIERS[0].name}** to **${HIGH_TIERS.at(-1).name}** to see its material and the gear your class can use. Turn off **Ready only** to browse locked recipes. You can make the materials from Empyrean resources or earn them from bosses. See [[empyrean-life-skills]] for the recipes and bosses.`,
+          `Workshop sets range from **${HIGH_TIERS[0].name}** at Crafting ${num(workshopLevel(HIGH_TIERS[0].level))} to **${HIGH_TIERS.at(-1).name}** at Crafting ${num(workshopLevel(HIGH_TIERS.at(-1).level))}. Open a tier at a crafting table to see its material and the gear your class can use. Turn off **Ready only** to browse locked recipes. You can make the materials from Empyrean resources or earn them from bosses. See [[empyrean-life-skills]] for the recipes and bosses.`,
           'Wear the head, body and leg pieces from the same workshop set to earn its stat bonus. Fieldwork fittings count towards the set.',
-          `**A-Worthy equipment** has its own section at the crafting table. Defeat the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon for crests. Bring the crests and the listed materials at **Crafting ${num(resourceLevel(AWORTHY_CRAFT_LEVEL))}**. Wearing the gear requires level **${num(AWORTHY_WEAR_LEVEL)}** in the relevant skill.`,
+          `**A-Worthy equipment** has its own section at the crafting table. Defeat the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon for crests. Bring the crests and the listed materials at **Crafting ${num(workshopLevel(AWORTHY_CRAFT_LEVEL))}**. Wearing the gear requires level **${num(AWORTHY_WEAR_LEVEL)}** in the relevant skill.`,
           `Wear the matching head, body and leg pieces of an A-Worthy set to unlock **${AWORTHY_RESOLVE.name}** on the action bar (${AWORTHY_RESOLVE.key} by default). ${AWORTHY_RESOLVE.desc} All five sets share a 60-second cooldown.`,
         ],
         see: ['equip-best', 'quality', 'mastery'],
@@ -1054,7 +1054,7 @@ export const CHAPTERS = [
         id: 'skill-unlocks', title: 'Skill unlocks',
         summary: `New resources and recipes unlock all the way to life skill level ${num(LIFE_MAX_LEVEL)}.`,
         body: [
-          `Open a **Skill Guide** to see the levels for resources, tools and recipes. For example, you can mine iron at **Mining ${num(resourceLevel(15))}** and coal at **Mining ${num(resourceLevel(30))}**. Smelt them together at **Smithing ${num(resourceLevel(30))}** to make steel.`,
+          `Open a **Skill Guide** to see the levels for resources, tools and recipes. For example, you can mine iron at **Mining ${num(resourceLevel(15))}** and coal at **Mining ${num(resourceLevel(30))}**. Smelt them together at **Smithing ${num(workshopLevel(30))}** to make steel.`,
           `Life skills also give bonuses at milestones such as **${UNLOCK_LEVELS.join(', ')}**. Each skill's article lists its own unlocks, including double yields, quicker actions or a teleport to a training spot. Skill teleports share a 5-minute cooldown.`,
           `Past the last rung every bonus they give keeps growing, a little with every level, to **x${UNLOCK_TOP_MULT}** by level ${num(MAX_LEVEL)} and on at that pace to **x${(1 + (UNLOCK_TOP_MULT - 1) * towardTop(LIFE_MAX_LEVEL, UNLOCK_LEVELS[UNLOCK_LEVELS.length - 1])).toFixed(2)}** at ${num(LIFE_MAX_LEVEL)} (teleports and recipes stay as they are). The ladders show each rung before that growth; a skill's guide shows how much more they give you now.`,
           'Separately, every 20 levels of a fighting skill or Agility unlocks a passive perk, and every level of a life skill adds a little to its life skill perk: both help in a fight.',
@@ -1083,15 +1083,15 @@ export const CHAPTERS = [
       },
       {
         id: 'empyrean-life-skills', title: 'Empyrean life skills',
-        summary: `Gather and craft beyond Eternal from level ${num(resourceLevel(EMPYREAN_LEVEL))}.`,
+        summary: `Smelt Empyrean bars at Smithing ${num(workshopLevel(EMPYREAN_LEVEL))} and mine the ore at Mining ${num(resourceLevel(EMPYREAN_LEVEL))}.`,
         body: [
           `At **level ${num(resourceLevel(EMPYREAN_LEVEL))}** in the relevant skill, you can work Empyrean deposits, trees, fishing spots, reefs and dig sites. Forage for dawnfern, grow dawn lilies or hunt for simurgh pinions. Open a Skill Guide and use **Go** on a source to find a route.`,
-          'Smelt Empyrean ore into bars for gathering tools. Cook voidfin into fillets or brew Empyrean elixir from dawn lilies, simurgh pinions and Empyrean ash.',
+          `At **Smithing ${num(workshopLevel(EMPYREAN_LEVEL))}**, smelt one Empyrean ore with one granite to make a bar for gathering tools. Cook voidfin into fillets or brew Empyrean elixir from dawn lilies, simurgh pinions and Empyrean ash.`,
           'Mine ore, dive for nacre and turn dawn silk into paper to make tier VII glyphs. Prism glass and simurgh pinions go into Empyrean charms.',
           { heading: 'Equipment materials' },
           'Bring a **chisel** and the ingredients below to a crafting table, or defeat the listed boss for the same material. Open the matching tier at the table to see how many you need for each piece of gear.',
           () => ({ table: { head: ['Material (Crafting level)', 'Ingredients', 'Boss'], rows: HIGH_TIERS.map(({ level, material, inputs, boss }) => [
-            `${itemName(material)} (${num(resourceLevel(level))})`, inputs.map(([id, qty]) => `${qty} × ${itemName(id)}`).join(', '), getNpc(boss).name,
+            `${itemName(material)} (${num(workshopLevel(level))})`, inputs.map(([id, qty]) => `${qty} × ${itemName(id)}`).join(', '), getNpc(boss).name,
           ]) } }),
         ],
         see: ['skill-chains', 'glyphs', 'gear-tiers'],

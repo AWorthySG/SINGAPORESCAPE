@@ -1,6 +1,6 @@
 import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 import { TOOL_BAR_XP, TOOL_LOGS, TOOL_TIERS } from './tooltiers.js';
-import { resourceTier, spaceResources } from './resourcelevels.js';
+import { resourceTier, spaceResources, spaceWorkshop } from './resourcelevels.js';
 
 const FISHER_GATHERING_BONUS = 50;
 export const FISHER_BLEED = { share: 0.01, secs: 8, stacks: 30 };
@@ -79,7 +79,7 @@ const materials = {
   laptop: ['reed_paper', 2],   // the stickers (kettlebells are forged: smithing.js)
 };
 const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);
-export const PROFESSION_CRAFT = spaceResources(PROFESSION_METALS.flatMap(({ metal, level }, i) =>
+export const PROFESSION_CRAFT = spaceWorkshop(PROFESSION_METALS.flatMap(({ metal, level }, i) =>
   Object.entries(materials).map(([type, [id, qty]]) => ({
     result: `${metal}_${type}`, level: resourceTier(level) + 3, xp: Math.round(TOOL_BAR_XP[i] * 1.6), upgrade: true,
     inputs: [{ id, qty }, { id: `${metal}_bar`, qty: 1 }],

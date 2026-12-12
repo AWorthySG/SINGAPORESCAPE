@@ -10,7 +10,7 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
-import { resourceLevel } from '../src/data/resourcelevels.js';
+import { resourceLevel, workshopLevel } from '../src/data/resourcelevels.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
@@ -50,7 +50,7 @@ const TIERS = [
   { tier: 200, rock: 'fallen_star', ore: 'starmetal_ore', bar: 'starmetal_bar', metal: 'starmetal', zone: 'The Celestial Peaks' },
   { tier: 250, rock: 'skyglass_crystal', ore: 'celestial_crystal', bar: 'celestial_bar', metal: 'celestial', zone: 'The Celestial Peaks' },
   { tier: 300, rock: 'eternal_lode', ore: 'eternal_ore', bar: 'eternal_bar', metal: 'eternal', zone: 'The Shadow Rift' },
-].map((row) => ({ ...row, lvl: resourceLevel(row.tier) }));
+].map((row) => ({ ...row, lvl: resourceLevel(row.tier), smithing: workshopLevel(row.tier) }));
 
 test('endgame rocks: a cluster of each in its region, every rock reachable', () => {
   const g = newGame();
@@ -113,15 +113,15 @@ test('endgame bars smelt at a furnace from ore and granite at their Smithing lev
   for (const t of TIERS) {
     const r = SMELT.find((s) => s.result === t.bar);
     assert.ok(r, `${t.bar} has a smelting recipe`);
-    assert.equal(r.level, t.lvl);
+    assert.equal(r.level, t.smithing);
     assert.deepEqual(r.inputs, [{ id: t.ore, qty: 1 }, { id: 'granite', qty: 1 }]);
     assert.ok(r.xp >= prevXp * 1.3, `${t.bar} smelts for about 35% more xp than the tier before`);
     prevXp = r.xp;
     for (const i of r.inputs) g.inventory.add(i.id, i.qty * 3);
-    setLevel(g, 'smithing', t.lvl - 1);
+    setLevel(g, 'smithing', t.smithing - 1);
     g.startSmelt(r, furnace); step(g, 3);
-    assert.equal(g.inventory.count(t.bar), 0, `no ${t.bar} below Smithing ${t.lvl}`);
-    setLevel(g, 'smithing', t.lvl);
+    assert.equal(g.inventory.count(t.bar), 0, `no ${t.bar} below Smithing ${t.smithing}`);
+    setLevel(g, 'smithing', t.smithing);
     g.startSmelt(r, furnace); step(g, 3);
     assert.ok(g.inventory.count(t.bar) >= 3, `smelted ${t.bar}`);
     assert.equal(g.inventory.count(t.ore), 0, 'using up the ore');
@@ -138,7 +138,7 @@ test('endgame smithing: every metal melee weapon and plate piece of each tier, a
       const r = SMITH.find((s) => s.result === `${t.metal}_${p}`);
       assert.ok(r, `${t.metal}_${p} can be smithed`);
       assert.equal(r.bar, t.bar);
-      assert.ok(r.level >= t.lvl && r.level < resourceLevel(t.tier + 20), `${r.result} at Smithing ${r.level}`);
+      assert.ok(r.level >= t.smithing && r.level < workshopLevel(t.tier + 20), `${r.result} at Smithing ${r.level}`);
     }
     // Gathering tools (tooltiers.js) are forged from the same bars, but aren't gear.
     const recs = SMITH.filter((s) => s.bar === t.bar && !ITEMS[s.result]?.tool);
@@ -150,7 +150,7 @@ test('endgame smithing: every metal melee weapon and plate piece of each tier, a
     prevBest = best;
   }
   // The guide lists the new recipes, and the Mining guide the new rocks.
-  assert.ok(guideEntries('smithing').some((e) => e.label === ITEMS.eternal_platebody.name && e.level === resourceLevel(314)));
+  assert.ok(guideEntries('smithing').some((e) => e.label === ITEMS.eternal_platebody.name && e.level === workshopLevel(314)));
   for (const t of TIERS) assert.ok(guideEntries('mining').some((e) => e.objIds?.includes(t.rock) && e.level === t.lvl), `${t.rock} in the Mining guide`);
 });
 
@@ -225,7 +225,7 @@ test('silver and gold ore smelt into bars at a furnace, and jewellery is made fr
   const furnace = g.world.objects.find((o) => o.def.type === 'furnace');
   standBy(g, furnace);
   for (const [bar, ore, tier] of [['silver_bar', 'silver_ore', 20], ['gold_bar', 'gold_ore', 40]]) {
-    const lvl = resourceLevel(tier);
+    const lvl = workshopLevel(tier);
     const r = SMELT.find((s) => s.result === bar);
     assert.ok(r && r.level === lvl && r.inputs.length === 1 && r.inputs[0].id === ore, `${bar} smelts from ${ore} at Smithing ${lvl}, no coal`);
     g.inventory.add(ore, 3);

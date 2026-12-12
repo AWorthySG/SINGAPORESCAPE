@@ -1,6 +1,7 @@
 // Small, pure helpers that make the HUD easier to read and use: the Interact
 // button's short caption, the foldable Objectives tracker, the phone sheet's
 // half / full snap, and the quick-use slot's button. ui.js calls in here.
+import { onRedraw } from './uifx.js';
 import { quickUseChoice, quickUse } from '../game/quickuse.js';
 import { itemIconSVG, glyphArtHTML } from '../render/icons.js';
 import { shortNumber } from '../core/utils.js';
@@ -160,7 +161,8 @@ export class QuickSlot {
     this.el = null;
     this._sig = null;
     // A burst of bag or life changes redraws it once a frame (ui._soon), not once each.
-    this.game.bus.on('tick', () => this.render());
+    const draw = () => this.render();
+    onRedraw(ui, 'tick', draw);
     for (const ev of ['hp', 'inventory']) this.game.bus.on(ev, () => (ui._soon ? ui._soon('quickslot', () => this.render()) : this.render()));
   }
 

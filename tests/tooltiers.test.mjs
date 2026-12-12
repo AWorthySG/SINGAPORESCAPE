@@ -10,7 +10,7 @@ import { Game, GATHER_SPEED } from '../src/game/game.js';
 import { clearSave, saveGame, loadGame } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
-import { resourceLevel, resourceTier } from '../src/data/resourcelevels.js';
+import { resourceLevel, resourceTier, workshopLevel } from '../src/data/resourcelevels.js';
 import { FLETCH } from '../src/data/trades.js';
 import { SHOPS } from '../src/data/shops.js';
 import { xpForLevel } from '../src/data/xp.js';
@@ -42,7 +42,7 @@ function only(g, ...ids) {
 test('every kind has thirteen tiers on the smelting ladder, with the agreed ids and names', () => {
   assert.deepEqual(TOOL_TIERS.map((t) => t.level), [1, 15, 30, 50, 70, 85, 100, 130, 160, 200, 250, 300, EMPYREAN_LEVEL].map(resourceLevel));
   for (const { level, metal } of TOOL_TIERS) {
-    assert.equal(SMELT.find((r) => r.result === `${metal}_bar`)?.level, level, metal);
+    assert.equal(SMELT.find((r) => r.result === `${metal}_bar`)?.level, workshopLevel(resourceTier(level)), metal);
   }
   assert.deepEqual(toolIds('axe').slice(0, 3), ['bronze_axe', 'iron_axe', 'steel_axe']);
   assert.equal(toolId('pickaxe', 11), 'eternal_pickaxe');
@@ -176,7 +176,8 @@ test('metal tools are smithed or fletched, and shops sell iron to adamant', () =
         const r = smith.get(id);
         assert.ok(r, `${id} has a smithing recipe`);
         assert.equal(r.bar, `${T.metal}_bar`);
-        assert.ok(r.level >= T.level && r.level <= resourceLevel(resourceTier(T.level) + 5), `${id} at Smithing ${r.level}`);
+        const tier = resourceTier(T.level);
+        assert.ok(r.level >= workshopLevel(tier) && r.level <= workshopLevel(tier + 5), `${id} at Smithing ${r.level}`);
         assert.ok(r.upgrade, `${id} stays out of Smith all`);
       } else {
         const r = fletch.get(id);
@@ -198,7 +199,7 @@ test('metal tools are smithed or fletched, and shops sell iron to adamant', () =
   // "Smith all" and "Fletch all" never spend bars on tools.
   const g = newGame();
   only(g, 'hammer', 'knife');
-  setLevel(g, 'smithing', resourceLevel(20)); setLevel(g, 'fletching', resourceLevel(20));
+  setLevel(g, 'smithing', workshopLevel(20)); setLevel(g, 'fletching', resourceLevel(20));
   g.inventory.add('iron_bar', 4);
   const s = nextJob(g, 'smith');
   assert.ok(s && !ITEMS[s.recipe.result].tool, `Smith all made ${s?.recipe.result}`);

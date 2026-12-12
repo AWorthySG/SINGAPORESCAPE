@@ -14,7 +14,7 @@
 // build their entries from the tables here; divereefs.js places the reefs.
 
 import { EMPYREAN_LEVEL, EMPYREAN_TINT, TOOL_TIERS } from './tooltiers.js';
-import { resourceLevel, resourceTier, spaceResources } from './resourcelevels.js';
+import { resourceLevel, resourceTier, workshopLevel, spaceWorkshop } from './resourcelevels.js';
 
 export const DIVE_TAG = 'divegear';
 
@@ -176,7 +176,7 @@ const PEARL_ITEMS = {
 // Pearl jewellery (Crafting), magic-style like the pearl ring and amulet before
 // them: [id, name, slot, power P (accessoryStats), value, Crafting level, xp, inputs, sticker, tint, examine].
 // Its power steps up the magic ladder alongside the gem pieces of its band.
-export const PEARL_JEWELLERY = spaceResources([
+export const PEARL_JEWELLERY = spaceWorkshop([
   ['lustrous_pearl_ring', 'Lustrous pearl ring', 'ring', 5, 6000, 40, 115, [['silver_bar', 1], ['lustrous_pearl', 1]], 'pearl_ring', 'hue-rotate(200deg) saturate(1.5)',
     'A silver ring set with a lustrous pearl. Steadies a caster\'s hand.'],
   ['lustrous_pearl_amulet', 'Lustrous pearl amulet', 'amulet', 10, 9000, 50, 150, [['gold_bar', 1], ['lustrous_pearl', 1], ['seed_pearl', 4]], 'pearl_amulet', 'hue-rotate(200deg) saturate(1.5)',
@@ -220,7 +220,7 @@ export function diveCraftRecipes() {
     if (!g.from) continue;
     const tier = resourceTier(g.level);
     out.push({ result: g.id, inputs: [{ id: `${g.metal}_bar`, qty: 2 }, { id: g.from, qty: 4 }],
-      level: resourceLevel(tier + 3), xp: Math.round(40 + tier * 2.2), tool: 'chisel', upgrade: true });
+      level: workshopLevel(tier + 3), xp: Math.round(40 + tier * 2.2), tool: 'chisel', upgrade: true });
   }
   for (const [result, , , , , level, xp, inputs] of PEARL_JEWELLERY) {
     out.push({ result, inputs: inputs.map(([id, qty]) => ({ id, qty })), level, xp, tool: 'chisel' });

@@ -4,6 +4,7 @@
 // and a Leave button), and the summary when the monument falls. Kept out of
 // ui.js, which only creates this and forwards to it.
 
+import { onRedraw } from './uifx.js';
 import { GATE_NAME, BOSS_EVERY, GATE_MODS, GATE_MOD_IDS, waveLevel } from '../game/waves.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { getItem } from '../data/items.js';
@@ -15,8 +16,9 @@ export class WaveHud {
     this.game = ui.game;
     this.el = null;
     this._last = '';
-    this.game.bus.on('tick', () => this.render());
-    this.game.bus.on('waves', () => this.render());
+    const draw = () => this.render();
+    onRedraw(ui, 'tick', draw);
+    onRedraw(ui, 'waves', draw);
     this.game.bus.on('gateFallen', (sum) => this.showFallen(sum));
   }
 

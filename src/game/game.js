@@ -1383,13 +1383,15 @@ export class Game {
       if (p.sway !== undefined) { p.sway += adt * 0.004; p.vx = Math.sin(p.sway) * 0.025; }   // leaves rock side to side as they fall
     }
     if (this.particles.length) keepLive(this.particles);
-    footFx(this, this._footSt);   // dust at your feet, leaves from trees you pass
-
-    this.updateHover();
+    if (!this.backgroundProgress) {
+      footFx(this, this._footSt);   // dust at your feet, leaves from trees you pass
+      this.updateHover();
+    }
   }
 
   // ---------------- Particles ----------------
   _pushParticle(p) {
+    if (this.backgroundProgress) return;
     if (this.lowFx && Math.random() < 0.6) return;   // low graphics: far fewer particles
     this.particles.push(p);
     if (this.particles.length > (this.lowFx ? 80 : 300)) this.particles.shift();
@@ -1537,8 +1539,10 @@ export class Game {
     if (this.player.alive) this.updateRegion();
     this.world.tick();
     this._tickFarms();
-    this._spawnEmbers();
-    if (this.player.alive) this._spawnAmbient();
+    if (!this.backgroundProgress) {
+      this._spawnEmbers();
+      if (this.player.alive) this._spawnAmbient();
+    }
 
     if (this.player.alive && ++this.regenCounter >= 100) {
       this.regenCounter = 0;

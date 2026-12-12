@@ -14,7 +14,7 @@ import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { CROP_BY_SEED, cropFor } from '../src/data/trades.js';
 import { xpForLevel } from '../src/data/xp.js';
-import { resourceLevel } from '../src/data/resourcelevels.js';
+import { resourceLevel, workshopLevel } from '../src/data/resourcelevels.js';
 import { playerAttackVsNpc } from '../src/game/combat.js';
 import { bossLairs } from '../src/game/bossfinder.js';
 
@@ -1953,7 +1953,7 @@ test('crafting skill: table exists, recipes consume materials and yield products
   assert.ok(game.world.objects.some((o) => o.objId === 'crafting_table'), 'a crafting table is placed');
   assert.ok(game.hasTool('chisel'), 'starter kit includes a chisel');
   assert.ok(game.hasTool('snare'), 'and a hunting snare (traps did nothing without one)');
-  game.skills.xp.crafting = xpAtTier(50); // granite shield
+  game.skills.xp.crafting = xpForLevel(workshopLevel(50)); // granite shield
   game.inventory.add('silver_bar', 3); game.inventory.add('sapphire', 3);
   game.inventory.add('clay', 3); game.inventory.add('granite', 4);
   const obj = { x: 0, y: 0, def: { type: 'craft' } };
@@ -1979,7 +1979,7 @@ test('jewelry requires a chisel', async () => {
   ]);
   const game = new Game();
   game.start();
-  game.skills.xp.crafting = xpAtTier(16); // sapphire amulet
+  game.skills.xp.crafting = xpForLevel(workshopLevel(16)); // sapphire amulet
   game.inventory.add('silver_bar', 2); game.inventory.add('sapphire', 2);
   // Remove the chisel from the starter kit.
   const ci = game.inventory.slots.findIndex((s) => s && s.id === 'chisel');
@@ -1997,7 +1997,7 @@ test('expanded crafting: pottery, glassblowing, gem rings and granite armour', a
   ]);
   const game = new Game();
   game.start();
-  game.skills.xp.crafting = xpAtTier(60); // granite body
+  game.skills.xp.crafting = xpForLevel(workshopLevel(60)); // granite body
   const obj = { x: 0, y: 0, def: { type: 'craft' } };
 
   const expected = ['jug', 'pie_dish', 'molten_glass', 'vial', 'glass_orb', 'lantern',
@@ -5188,7 +5188,7 @@ test('"Do all" at a station makes everything you can, best recipe first (smelt a
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start();
   g.npcs = g.npcs.filter((n) => !n.def.attackable);   // no interruptions
-  g.skills.xp.smithing = xpAtTier(30); g.skills.xp.cooking = xpAtTier(15);
+  g.skills.xp.smithing = xpForLevel(workshopLevel(30)); g.skills.xp.cooking = xpAtTier(15);
   for (const id of g.inventory.slots.filter(Boolean).map((s) => s.id)) g.inventory.remove(id, g.inventory.count(id));
   g.inventory.add('copper_ore', 3); g.inventory.add('tin_ore', 3);
   g.inventory.add('iron_ore', 2); g.inventory.add('coal', 4);
