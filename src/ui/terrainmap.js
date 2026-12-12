@@ -143,7 +143,8 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
   const index = [...Object.values(markers).flat(), ...areas].map((marker) => {
     const district = districtAt(world, marker), d = marker.obj?.def;
     const items = resourceOf(marker.obj)?.items || [];
-    const words = ' ' + searchText([markerName(marker), marker.f, markerStyle[marker.f]?.name, district, skillNames[d?.skill],
+    const category = marker.f === 'landmark' ? 'My landmarks' : markerStyle[marker.f]?.name;
+    const words = ' ' + searchText([markerName(marker), marker.f, category, district, skillNames[d?.skill],
       ...items.map((id) => ITEMS[id].name)].join(' '));
     return { marker, district, words, items };
   });
@@ -572,7 +573,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       const size = baseSize + labelExtra;
       const font = `850 ${size}px Nunito, "Trebuchet MS", sans-serif`;
       c.font = font;
-      const w = Math.ceil(c.measureText(marker.label).width) + 10;
+      const measured = Math.ceil(c.measureText(marker.label).width) + 10;
+      const w = marker.f === 'landmark' ? Math.min(measured, f.width - 8) : measured;
       const h = size + 6, p = placeMapLabel(used, f, x, y, w, h, gap);
       if (p) labels.push({ ...p, marker, font, colour, paper });
     }
@@ -681,7 +683,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       if (c.roundRect) c.roundRect(l.left, l.top, w, h, 5); else c.rect(l.left, l.top, w, h);
       c.fill();
       c.font = l.font; c.fillStyle = l.colour;
-      c.fillText(l.marker.label, l.left + w / 2, l.top + h / 2 + 0.5);
+      c.fillText(l.marker.label, l.left + w / 2, l.top + h / 2 + 0.5, w - 10);
     }
   }
 }
