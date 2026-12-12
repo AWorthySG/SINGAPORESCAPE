@@ -1,68 +1,133 @@
-/* ============================================================================
-   Accounts and cloud saves (src/ui/accountui.js): the Account window, the
-   title screen's Account button, the Settings section and the cloud toast.
-   Sticker style: white card, navy ink outline, offset shadow, rust primary.
-   ============================================================================ */
+/* Accounts and cloud saves (src/ui/accountui.js). Leave the Transit Road
+   painting in place while the player signs in and chooses a save. */
+body.account-required #splash .splash-inner { display: none; }
 
 /* The window sits above the title screen (#splash is z-index 300). */
 #acct-overlay {
+  --acct-ink: #14202b;
+  --acct-cream: #fbf0de;
+  --acct-muted: #56656b;
+  --acct-mint: #8fdcac;
+  --acct-pad: clamp(16px, 3vw, 24px);
   position: fixed; inset: 0; z-index: 400;
   display: flex; align-items: center; justify-content: center;
-  padding: 16px; box-sizing: border-box;
-  background: rgba(28, 27, 25, 0.42);
-  font-family: var(--font); color: var(--aw-text);
+  height: 100dvh; box-sizing: border-box;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: rgb(20 32 43 / 46%);
+  font-family: var(--font); color: var(--acct-ink);
 }
 #acct-overlay[hidden] { display: none; }
 /* title.css hides everything but the splash while the title shows; not this. */
 html body.title-on > #acct-overlay:not(#splash):not(#game-root) { visibility: visible !important; }
+body.account-required #acct-overlay {
+  background: transparent;
+  padding-top: max(84px, calc(env(safe-area-inset-top) + 68px));
+}
+@media (orientation: landscape) {
+  body.account-required #acct-overlay {
+    justify-content: flex-start;
+    padding-left: max(7vw, env(safe-area-inset-left));
+  }
+}
+@media (orientation: portrait) {
+  body.account-required #acct-overlay { align-items: flex-end; }
+  /* The usual portrait crop depends on the title controls' height. */
+  body.account-required #splash.title-keyart-on .title-keyart-frame { height: 68dvh; }
+}
 .acct-card {
-  position: relative; width: min(460px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto;
-  background: var(--aw-card); border: 2px solid var(--aw-ink); border-radius: var(--r3);
-  box-shadow: var(--shadow-sticker-lg); padding: 22px 20px 18px; box-sizing: border-box;
+  position: relative; width: min(440px, 100%); max-height: 100%; min-width: 0;
+  overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere;
+  background: var(--acct-cream); border: 2px solid var(--acct-ink); border-radius: 16px;
+  box-shadow: 0 4px 0 rgb(20 32 43 / 22%), 0 18px 40px -12px rgb(20 32 43 / 48%);
+  padding: var(--acct-pad); box-sizing: border-box;
 }
 #acct-overlay[data-view="choose"] .acct-card { width: min(620px, 100%); }
+#acct-overlay[data-view="login"] .acct-card { padding-bottom: 8px; }
 .acct-x {
-  position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border-radius: 50%;
-  border: 2px solid var(--aw-ink); background: var(--aw-card); color: var(--aw-ink);
+  position: absolute; top: 9px; right: 12px; width: 44px; height: 44px; border-radius: 50%;
+  border: 2px solid var(--acct-ink); background: var(--acct-cream); color: var(--acct-ink);
   font-size: var(--fs-lg); font-weight: 900; cursor: var(--cur-pointer);
 }
 .acct-x[hidden] { display: none; }
-.acct-body h2 { margin: 0 44px 8px 0; font-size: var(--fs-xl); font-weight: var(--fw-title); }
-.acct-lead { margin: 0 0 12px; font-size: var(--fs-md); line-height: 1.45; color: var(--aw-text-sec); font-weight: 600; }
-.acct-small { margin: 10px 0 0; font-size: var(--fs-sm); color: var(--aw-text-sec); }
-.acct-small a { color: var(--aw-accent); font-weight: 800; }
-.acct-warn { margin: 0 0 12px; padding: 8px 10px; border-radius: var(--r1); background: var(--warn-bg); color: var(--warn); font-weight: 700; font-size: var(--fs-sm); }
-.acct-error { min-height: 1.2em; margin: 4px 0 0; color: var(--danger); font-weight: 800; font-size: var(--fs-sm); }
-.acct-error:empty { min-height: 0; }
-
-.acct-form { display: flex; flex-direction: column; gap: 10px; }
-.acct-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); font-weight: 800; }
-.acct-field small { font-weight: 600; color: var(--aw-text-sec); }
-.acct-field input {
-  min-height: 44px; padding: 8px 12px; box-sizing: border-box; width: 100%;
-  border: 2px solid var(--aw-ink); border-radius: var(--r1); background: var(--aw-muted);
-  font: 700 var(--fs-lg) var(--font); color: var(--aw-text);   /* 16px: phones don't zoom in on focus */
+.acct-body h2 {
+  display: grid; align-content: center; min-height: 64px; box-sizing: border-box;
+  margin: calc(-1 * var(--acct-pad)) calc(-1 * var(--acct-pad)) 16px;
+  padding: 12px var(--acct-pad);
+  background: radial-gradient(80% 140% at 90% -40%, rgb(143 220 172 / 26%), #0000 70%),
+    linear-gradient(135deg, #2b6559, #1f4a4f 58%, #183c40);
+  color: var(--acct-cream); border-bottom: 2px solid var(--acct-ink);
+  font-size: clamp(21px, 4.5vw, 26px); font-weight: 900; line-height: 1.15;
 }
-.acct-field input:focus { outline: 3px solid var(--aw-sky); outline-offset: 1px; background: var(--aw-card); }
+#acct-overlay[data-view="account"] h2 { padding-right: 68px; }
+body.account-required .acct-body h2 {
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+}
+.acct-body h2 img { grid-row: 1 / 3; align-self: center; object-fit: contain; }
+.acct-body h2 small { align-self: end; color: #ffe2ad; font-size: 15px; font-weight: 800; }
+.acct-lead { margin: 0 0 12px; font-size: var(--fs-md); line-height: 1.45; font-weight: 700; }
+.acct-lead:last-child { margin-bottom: 0; }
+.acct-small { margin: 10px 0 0; font-size: var(--fs-sm); color: var(--acct-muted); }
+.acct-warn { margin: 0 0 12px; padding: 8px 10px; border-radius: var(--r1); background: var(--warn-bg); color: var(--warn); font-weight: 700; font-size: var(--fs-sm); }
+.acct-error { margin: 4px 0 0; color: #9a3f33; font-weight: 800; font-size: var(--fs-sm); }
+.acct-error:empty { display: none; }
+
+.acct-form { display: flex; flex-direction: column; gap: 12px; }
+.acct-field { display: flex; flex-direction: column; gap: 4px; font-size: 15px; font-weight: 800; }
+.acct-field small { font-weight: 700; color: var(--acct-muted); }
+.acct-field input {
+  min-height: 46px; padding: 8px 16px; box-sizing: border-box; width: 100%;
+  border: 2px solid var(--acct-ink); border-radius: var(--r-pill); background: #fffaf0;
+  font: 700 16px var(--font); color: var(--acct-ink);
+  user-select: text; -webkit-user-select: text; -webkit-touch-callout: default;
+}
+#acct-overlay :is(button, input):focus-visible, #acct-overlay .acct-field input:focus {
+  outline: 3px solid var(--acct-mint); outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--acct-ink);
+}
 
 .acct-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.acct-form .acct-actions { margin-top: 6px; }
 .acct-body button, .splash-account button {
   min-height: 44px; padding: 8px 18px; border-radius: var(--r-pill);
   border: 2px solid var(--aw-ink); background: var(--aw-card); color: var(--aw-ink);
   font: 800 var(--fs-md) var(--font); cursor: var(--cur-pointer); box-shadow: var(--shadow-sticker-sm);
 }
-.acct-body button.acct-primary { background: var(--aw-accent); color: var(--aw-white); box-shadow: var(--shadow-primary); }
+.acct-body button {
+  padding-inline: 12px; border-color: var(--acct-ink); color: var(--acct-ink);
+  background: var(--acct-cream); box-shadow: 0 2px 0 rgb(20 32 43 / 20%); font-size: 15px;
+}
+.acct-body button.acct-primary { background: var(--acct-mint); }
+.acct-body button.acct-link {
+  display: block; margin: 6px auto 0; color: #1f4a4f;
+  text-decoration: underline; text-underline-offset: 3px;
+  background: none; box-shadow: none; border: 0; font-size: 14px;
+}
+@media (hover: hover) {
+  .acct-body button:enabled:hover { background: #fffaf0; }
+  .acct-body button.acct-primary:enabled:hover { background: #a9e7c0; }
+}
 .acct-body button:disabled { opacity: 0.5; cursor: default; }
-.acct-body button:not(:disabled):active { transform: translateY(1px); }
-.acct-actions button { flex: 1 1 140px; }
+.acct-body button:not(:disabled):active { transform: translateY(2px); box-shadow: none; }
+.acct-actions button { flex: 1 1 132px; }
+@media (max-height: 560px) {
+  body.account-required #acct-overlay { padding-top: max(10px, env(safe-area-inset-top)); }
+  body.account-required #splash .splash-brand { display: none; }
+  #acct-overlay { --acct-pad: 14px; }
+  .acct-body h2 { padding-block: 7px; margin-bottom: 10px; font-size: 21px; }
+  .acct-body h2 img { width: 48px; height: 48px; }
+  .acct-form { gap: 6px; }
+}
 
 .acct-code {
   margin: 8px 0 4px; padding: 14px 10px; text-align: center; word-break: break-all;
   font: 900 clamp(14px, 4.4vw, 20px)/1.3 var(--font); letter-spacing: 0.5px;
-  border: 2px dashed var(--aw-ink); border-radius: var(--r2); background: var(--aw-sun-bg); user-select: all;
+  border: 2px dashed var(--acct-ink); border-radius: var(--r2); background: #fde9b6;
+  user-select: all; -webkit-user-select: all; -webkit-touch-callout: default;
 }
-.acct-check { display: flex; align-items: center; gap: 10px; margin-top: 12px; min-height: 40px; font-weight: 800; font-size: var(--fs-md); }
-.acct-check input { width: 22px; height: 22px; accent-color: var(--aw-accent); }
+.acct-check { display: flex; align-items: center; gap: 10px; margin-top: 12px; min-height: 44px; font-weight: 800; font-size: var(--fs-md); }
+.acct-check input { width: 22px; height: 22px; accent-color: #1f4a4f; }
 
 .acct-status { margin: 0; padding: 8px 12px; border-radius: var(--r1); background: var(--aw-muted); font-weight: 800; font-size: var(--fs-md); }
 .acct-status[data-s="synced"] { background: var(--ok-bg); color: var(--ok); }
@@ -72,7 +137,7 @@ html body.title-on > #acct-overlay:not(#splash):not(#game-root) { visibility: vi
 /* Choosing between two saves: side by side, stacked on phones. */
 .acct-saves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 520px) { .acct-saves { grid-template-columns: 1fr; } }
-.acct-save { border: 2px solid var(--aw-ink); border-radius: var(--r2); padding: 12px; background: var(--aw-muted); display: flex; flex-direction: column; }
+.acct-save { border: 2px solid var(--acct-ink); border-radius: 12px; padding: 12px; background: #fffaf0; display: flex; flex-direction: column; }
 .acct-save h3 { margin: 0 0 6px; font-size: var(--fs-md); font-weight: var(--fw-title); }
 .acct-save-name { margin: 0 0 8px; font-weight: 900; font-size: var(--fs-lg); }
 .acct-save-name small { display: block; font-size: var(--fs-sm); font-weight: 700; color: var(--aw-text-sec); }

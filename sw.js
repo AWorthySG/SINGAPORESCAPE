@@ -1,5 +1,5 @@
-// A-Worthy Adventure's service worker: makes the game installable and lets it
-// open without a connection once it has been played.
+// A-Worthy Adventure's service worker: makes the game installable. The sign-in
+// screen can open offline, but playing requires a verified session.
 //  - Pages, the manifest and source files: network first, so the page picks up
 //    each deploy and its matching script and style files.
 //  - Content-hashed bundles: reuse the exact cached version.
@@ -8,7 +8,9 @@
 //    since they rarely change and are most of the download.
 // Only this site's own GET requests are handled; saves live in localStorage
 // and are never touched here.
-const CACHE = 'awa-v1';
+// Retire the guest-play shell, including previously visited preview pages.
+// The separately installed media pack and artwork caches stay in place.
+const CACHE = 'awa-v2';
 const ART_CACHE = 'awa-artwork-2';
 const ISLAND_ART_CACHE = 'awa-painted-island-1';
 const PACK_VERSION = '__AWA_CONTENT_PACK_VERSION__';
@@ -23,7 +25,8 @@ const CORE = ['./', 'index.html', 'styles/main.css', 'styles/title.css', 'styles
   'assets/maps/singapore-atlas.webp', 'assets/maps/singapore-atlas-relief.webp'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).catch(() => {}).then(() => self.skipWaiting()));
+  const files = CORE.map((path) => path === './' || path === 'index.html' ? new Request(path, { cache: 'reload' }) : path);
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(files)).catch(() => {}).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -61,7 +64,8 @@ self.addEventListener('fetch', (e) => {
   const scopePath = new URL(self.registration.scope).pathname;
   if (!url.pathname.startsWith(scopePath)) return;
   const path = url.pathname.slice(scopePath.length);
-  if (path.startsWith('api/') || path === 'content-pack.json' || path === 'content-pack-files.json') return;
+  if (path === 'api' || path.startsWith('api/') || req.headers?.has('Authorization')) return;
+  if (path === 'content-pack.json' || path === 'content-pack-files.json') return;
   // Pack installation fetches this deploy's actual files without reading or warming ordinary caches.
   if (path.startsWith('assets/') && /^\?__awa_content_pack=[a-f0-9]{64}$/.test(url.search)) return;
   const put = (res, name = CACHE) => { if (res && res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(name).then((c) => c.put(req, copy)); } return res; };
@@ -100,7 +104,8 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // Network first; fall back to the cache (and to the game's page for navigations).
-  e.respondWith(fetch(req).then(put).catch(() =>
+  const page = req.mode === 'navigate' || path.endsWith('.html');
+  e.respondWith(fetch(req, page ? { cache: 'no-cache' } : undefined).then(put).catch(() =>
     caches.match(req, { cacheName: CACHE }).then((hit) => hit
       || (req.mode === 'navigate' ? caches.match('index.html', { cacheName: CACHE }) : undefined))
       .then((res) => res || Response.error())));

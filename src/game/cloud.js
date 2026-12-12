@@ -1,8 +1,8 @@
 // Player accounts and cloud saves, the browser side.
 //
-// Guest play is unchanged: the game always saves to this device (save.js). An
-// account adds a copy in the cloud (api/save, see docs/accounts.md) so the same
-// character can be carried to another phone or computer:
+// Sign-in and save selection finish before main.js builds a playable world.
+// A device save (save.js) and a cloud copy (api/save) let the same character
+// be carried to another phone or computer:
 //  - On boot (before the game is built) and on logging in, the save on this
 //    device is compared with the cloud's. When only one side has moved on since
 //    they last matched, it is copied over quietly; when both have, the player
@@ -16,14 +16,13 @@
 // and every call answers "unavailable" when there is no API (npm start).
 import { SAVE_KEY } from '../config.js';
 import { Skills } from './skillset.js';
-import { importSaveCode, saveCodeFromRaw, suppressSaves } from './save.js';
+import { importSaveCode, saveCodeFromRaw, saveGame, suppressSaves } from './save.js';
+import { ownsAccountSave, selectAccountSave, SYNC_KEY } from './accountsave.js';
 
-const ACCOUNT_KEY = 'singaporescape:account';     // { token, username, email }
-const SYNC_KEY = 'singaporescape:cloud-sync';     // { user, rev, savedAt }: the last save both sides agreed on
+export const ACCOUNT_KEY = 'singaporescape:account';     // { token, username, email }
 export const UPLOAD_EVERY_MS = 60_000;            // at most one upload a minute
 export const CHECK_EVERY_MS = 10_000;             // how often the timer looks for a newer save
 export const KEEPALIVE_MAX = 60 * 1024;           // browsers cap a keepalive body at 64 KB
-const BOOT_TIMEOUT_MS = 2500;                     // boot never waits longer than this for the cloud
 
 function storage() {
   try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; }
@@ -117,7 +116,7 @@ export class CloudApi {
 
 // ---------------- Sync ----------------
 export const STATUS_TEXT = {
-  guest: 'Playing as a guest: saved on this device only.',
+  guest: 'Log in or create an account to play.',
   checking: 'Checking your cloud save…',
   pending: 'Saving to cloud…',
   synced: 'Saved to cloud ✓',
@@ -133,6 +132,7 @@ export class CloudSync {
     this.api = api; this.now = now; this.reload = reload;
     this.account = readJson(ACCOUNT_KEY);
     if (!this.account?.token) this.account = null;
+    this.expiresAt = 0;
     this.status = this.account ? 'checking' : 'guest';
     this.detail = null;          // a message to show with the status
     this.choice = null;          // { local, cloud } while the player must choose
@@ -145,6 +145,11 @@ export class CloudSync {
   }
 
   get signedIn() { return !!this.account; }
+  get canPlay() { return !!this.account && this.expiresAt > this.now(); }
+  currentSession(account = this.account) {
+    return !!account && this.account === account && readJson(ACCOUNT_KEY)?.token === account.token &&
+      ownsAccountSave(account.username);
+  }
   /** The last save both sides agreed on, for the account signed in (any tab). */
   get last() { const l = readJson(SYNC_KEY); return l && l.user === this.account?.username ? l : null; }
   _remember(rev, savedAt) { writeJson(SYNC_KEY, { user: this.account.username, rev, savedAt }); }
@@ -176,50 +181,91 @@ export class CloudSync {
     const r = await this.api.call('auth', { method: 'POST', body });
     if (r.unavailable) { this.available = false; this.unavailableReason = r.error; }
     if (!r.ok) return { ok: false, error: r.error, code: r.data?.code };
+    if (!r.data?.token || !r.data.username) return { ok: false, error: 'Could not confirm your account. Please try again.' };
     this.available = true;
+    this.choice = null;
+    this.expiresAt = 0;
     this.account = { token: r.data.token, username: r.data.username, email: r.data.email || null };
     writeJson(ACCOUNT_KEY, this.account);
     this._fails = 0;
     return { ok: true, data: r.data };
   }
-  signup(username, password, email) { return this._withSync(this._auth({ action: 'signup', username, password, email: email || undefined })); }
-  login(username, password) { return this._withSync(this._auth({ action: 'login', username, password })); }
-  recover(username, recoveryCode, newPassword) { return this._withSync(this._auth({ action: 'recover', username, recoveryCode, newPassword })); }
-  async _withSync(p) {
+  signup(username, password, email, options) { return this._withSync(this._auth({ action: 'signup', username, password, email: email || undefined }), options); }
+  login(username, password, options) { return this._withSync(this._auth({ action: 'login', username, password }), options); }
+  recover(username, recoveryCode, newPassword, options) { return this._withSync(this._auth({ action: 'recover', username, recoveryCode, newPassword }), options); }
+  async _withSync(p, { deferSync = false } = {}) {
     const r = await p;
-    if (r.ok) await this.sync();
+    // New players must have a chance to keep the one-time recovery code
+    // before a cloud save can change what will load on this device.
+    if (r.ok && !deferSync) {
+      selectAccountSave(this.account.username);
+      await this.sync();
+    }
     return r;
   }
 
-  /** Sign out on this device. The save here stays, and guest play carries on. */
-  logout() {
+  logout() { this._signedOut('guest'); }
+  _signedOut(status = 'signedOut') {
+    // A tab whose login has been replaced must never erase a newer login
+    // or write its old character over the new player's save.
+    if (this.currentSession() && this.game && !this.game.pendingStyleChoice) {
+      try {
+        this.game.collectLoot(true);
+        if (saveGame(this.game) && status === 'guest') this.flushOnLeave();
+      } catch { /* A failed checkpoint must not prevent sign-out. */ }
+    }
+    if (readJson(ACCOUNT_KEY)?.token === this.account?.token) writeJson(ACCOUNT_KEY, null);
     this.account = null; this.choice = null;
-    writeJson(ACCOUNT_KEY, null); writeJson(SYNC_KEY, null);
-    this._set('guest');
-  }
-  _signedOut() {
-    this.account = null; this.choice = null;
-    writeJson(ACCOUNT_KEY, null); writeJson(SYNC_KEY, null);
-    this._set('signedOut');
+    this.expiresAt = 0;
+    this._set(status);
   }
 
   // ---- Comparing and copying ----
-  /** Before the game is built: settle anything that needs no question asked, so
-   *  a save pulled from the cloud loads straight away. Never throws, never waits
-   *  longer than BOOT_TIMEOUT_MS. */
+  /** A cached token is a hint only. Verify it against the server before
+   *  selecting a local save, then resolve any conflict before allowing play. */
   async boot() {
-    if (!this.account) return;
+    const account = this.account;
+    this.expiresAt = 0;
+    if (!account) return false;
+    this._set('checking');
     try {
-      await Promise.race([this.sync({ booting: true }), new Promise((r) => setTimeout(r, BOOT_TIMEOUT_MS))]);
-    } catch (e) { console.warn('Cloud check failed:', e?.message); }
+      const r = await this.api.call('auth', { method: 'POST', body: { action: 'me' }, token: account.token });
+      if (this.account !== account) return false;
+      if (!r.ok) return this._failed(r);
+      const { username, email, expiresAt } = r.data;
+      if (!username || username !== account.username || !Number.isFinite(expiresAt) || expiresAt <= this.now()) {
+        this._signedOut();
+        return false;
+      }
+      if (readJson(ACCOUNT_KEY)?.token !== account.token) {
+        this._set('error', 'Your login changed or could not be stored. Allow site storage and reload to sign in.');
+        return false;
+      }
+      account.email = email || null;
+      this.available = true;
+      selectAccountSave(username);
+      await this.sync({ booting: true });
+      if (!this.currentSession(account) || this.status !== 'synced' || this.choice) return false;
+      this.expiresAt = expiresAt;
+      return this.canPlay;
+    } catch (error) {
+      this._set('error', error?.message || 'Could not open your save. Please try again.');
+      return false;
+    }
   }
 
   /** Compare the two saves and act on decideSync. */
   async sync({ booting = false } = {}) {
     if (!this.account) return 'guest';
     this._set('checking');
-    const r = await this.api.call('save?meta=1', { token: this.account.token, timeoutMs: booting ? BOOT_TIMEOUT_MS : undefined });
+    const account = this.account;
+    const r = await this.api.call('save?meta=1', { token: account.token });
+    if (!this.currentSession(account)) return false;
     if (!r.ok) return this._failed(r);
+    if (!Number.isSafeInteger(r.data?.rev) || r.data.rev < 0) {
+      this._set('error', 'Could not read your cloud save. Please try again.');
+      return false;
+    }
     this.available = true;
     const local = this.localSave();
     const cloud = r.data;
@@ -234,7 +280,10 @@ export class CloudSync {
   /** Replace this device's save with the cloud's (the one here is kept as the
    *  usual import backup). Reloads the page when a game is already running. */
   async takeCloud({ booting = false } = {}) {
-    const r = await this.api.call('save', { token: this.account.token });
+    const account = this.account;
+    if (!this.currentSession(account)) return false;
+    const r = await this.api.call('save', { token: account.token });
+    if (!this.currentSession(account)) return false;
     if (!r.ok) return this._failed(r);
     const { save, rev } = r.data;
     if (!save) { this.choice = null; return this.uploadNow(); }
@@ -258,7 +307,8 @@ export class CloudSync {
 
   /** Send this device's stored save now. -> true when the cloud has it. */
   async uploadNow({ baseRev, keepalive = false } = {}) {
-    if (!this.account) return false;
+    const account = this.account;
+    if (!this.currentSession(account)) return false;
     const local = this.localSave();
     if (!local) return false;
     const rev = baseRev ?? this.last?.rev ?? 0;
@@ -269,8 +319,9 @@ export class CloudSync {
       (typeof TextEncoder === 'function' && new TextEncoder().encode(body).byteLength > KEEPALIVE_MAX))) return false;
     this._busy = true; this._lastTry = this.now();
     if (!keepalive) this._set('pending');
-    const r = await this.api.call('save', { method: 'PUT', body, token: this.account.token, keepalive });
+    const r = await this.api.call('save', { method: 'PUT', body, token: account.token, keepalive });
     this._busy = false;
+    if (!this.currentSession(account)) return false;
     if (r.ok) {
       this._fails = 0;
       this._remember(r.data.rev, local.summary.savedAt);

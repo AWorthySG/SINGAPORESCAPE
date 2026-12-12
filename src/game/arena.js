@@ -38,7 +38,10 @@ export async function arenaCall(action, extra = {}) {
   const token = c.account?.token;
   if (!token) return { ok: false, signedOut: true, error: 'Log in to an account to enter the Arena.' };
   const r = await c.api.call('arena', { method: 'POST', body: { action, ...extra }, token });
-  if (r.status === 401) return { ...r, signedOut: true, error: 'Please log in again.' };
+  if (r.status === 401) {
+    if (token === c.account?.token) c._signedOut();
+    return { ...r, signedOut: true, error: 'Please log in again.' };
+  }
   return r;
 }
 

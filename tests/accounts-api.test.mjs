@@ -210,7 +210,7 @@ test('without a database or secret every call answers 503 with a clear message',
   const noDb = makeAuthHandler(() => ({ store: null, secret: SECRET, now: Date.now }));
   const r = await call(noDb, { body: { action: 'login', username: 'a', password: 'b' } });
   assert.equal(r.status, 503);
-  assert.match(r.json.error, /not set up/);
+  assert.match(r.json.error, /unavailable/);
   const noSecret = makeSaveHandler(() => ({ store: memoryStore(), secret: '', now: Date.now }));
   assert.equal((await call(noSecret, { method: 'GET' })).status, 503);
   assert.equal(redisConfig({}), null);
