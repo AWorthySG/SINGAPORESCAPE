@@ -11,7 +11,7 @@ import { shortNumber } from '../src/core/utils.js';
 import { NoticeQueue, MAX_VISIBLE, MAX_QUEUED } from '../src/ui/notices.js';
 import { NoticeLane } from '../src/ui/noticelane.js';
 import { quickUseChoice, quickUse, healOf } from '../src/game/quickuse.js';
-import { interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, TRACKER_KEY, sheetSnap, objectiveProgress, objectiveRowHTML, questTrackerRow } from '../src/ui/hudease.js';
+import { interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, loadTrackerSelection, TRACKER_KEY, sheetSnap, objectiveProgress, objectiveRowHTML, questTrackerRow } from '../src/ui/hudease.js';
 import { UI } from '../src/ui/ui.js';
 import { craftingRecipeKey, setCraftingProject } from '../src/game/craftingtracker.js';
 
@@ -187,36 +187,108 @@ test('the objectives fold to one line, remembered per viewer', () => {
   globalThis.localStorage = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
   assert.equal(loadTrackerFolded(), false);
   assert.doesNotThrow(() => saveTrackerFolded(true));
+  assert.deepEqual(loadTrackerSelection(), new Set());
   globalThis.localStorage = fakeStorage();
 });
 
-test('renderTracker keeps one selected objective and a tap on the header folds it', () => {
-  globalThis.localStorage = fakeStorage();
+test('the picker keeps multiple objectives visible with independent Go actions', () => {
   const g = newGame();
   const cls = new Set();
   let onClick = null;
-  const el = { innerHTML: '', classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) }, addEventListener: (t, fn) => { if (t === 'click') onClick = fn; } };
-  let pickerOpened = false;
-  const ui = { game: g, el: { tracker: el }, _trkPointer: () => '', openObjectivePicker: () => { pickerOpened = true; } };
-  ui.renderTracker = () => UI.prototype.renderTracker.call(ui);
+  const el = { innerHTML: '', querySelector: () => null, classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) },
+    addEventListener: (t, fn) => { if (t === 'click') onClick = fn; } };
+  const pickerState = new Map();
+  const body = {
+    innerHTML: '',
+    querySelectorAll() {
+      return [...this.innerHTML.matchAll(/data-objective="([^"]+)"/g)].map(([, id]) => ({
+        dataset: { objective: id },
+        setAttribute: (name, value) => pickerState.set(`${id}:${name}`, value),
+      }));
+    },
+  };
+  let pickerOpen = false;
+  const ui = Object.assign(Object.create(UI.prototype), {
+    game: g, el: { tracker: el }, _trkPointer: () => '',
+    openModal(_title, render) { pickerOpen = true; render(body); },
+    closeModal() { pickerOpen = false; },
+  });
+  const rowIds = () => ui._trkVisible.map(({ id }) => id);
+  const press = (selector) => onClick({ target: { closest: (s) => (s === selector ? {} : null) } });
+  const choose = (id) => {
+    const button = { dataset: { objective: id }, setAttribute() {} };
+    body.onclick({ target: { closest: (s) => (s.includes('data-objective') && !s.includes('-done') ? button : null) } });
+  };
   ui.renderTracker();
   assert.ok(!cls.has('hidden'), 'the starter bounties show');
   assert.ok(!cls.has('folded'));
-  assert.equal((el.innerHTML.match(/class="trk-row[ "]/g) || []).length, 1, 'only the lead objective is visible');
-  onClick({ target: { closest: (s) => (s === '.trk-more' ? {} : null) } });
-  assert.ok(pickerOpened);
-  const selected = ui._trkObjectives[1];
-  ui._trkChoice = selected.id;
+  const [lead] = rowIds();
+  const second = ui._trkObjectives.find(({ id }) => id.startsWith('bounty:') && id !== lead).id;
+  assert.match(lead, /^bounty:/);
+  assert.deepEqual(rowIds(), [lead], 'starts with one objective');
+  press('.trk-more');
+  assert.ok(pickerOpen);
+  assert.equal(pickerState.get(`${lead}:aria-pressed`), 'true');
+  assert.equal(pickerState.get(`${lead}:aria-disabled`), 'true');
+  choose(second);
+  assert.ok(pickerOpen, 'keep the picker open for more selections');
+  assert.deepEqual(rowIds(), [lead, second]);
+  assert.equal(pickerState.get(`${lead}:aria-disabled`), 'false');
+  assert.equal(pickerState.get(`${second}:aria-pressed`), 'true');
+  assert.deepEqual(loadTrackerSelection(), new Set([lead, second]));
+  assert.ok(el.innerHTML.includes(`data-trk-id="${lead}"`) && el.innerHTML.includes(`data-trk-id="${second}"`));
+  choose(lead);
+  assert.deepEqual(rowIds(), [second], 'a selected objective can be removed');
+  assert.equal(pickerState.get(`${lead}:aria-pressed`), 'false');
+  choose(lead);
+
+  const went = [];
+  g.goToHunt = ({ npcId }) => went.push(npcId);
+  for (const id of [lead, second]) {
+    const wrapper = { dataset: { trkId: id } };
+    const button = { closest: (s) => (s.includes('data-trk-id') ? wrapper : null) };
+    onClick({ target: { closest: (s) => (s === '.trk-direct-go' ? button : button.closest(s)) } });
+  }
+  assert.deepEqual(went, [lead, second].map((id) => id.slice('bounty:'.length)));
+  body.onclick({ target: { closest: (s) => (s.includes('data-objective-done') ? {} : null) } });
+  assert.ok(!pickerOpen);
+  let focusedRow = null;
+  el.ownerDocument = { activeElement: {
+    classList: { contains: (cls) => cls === 'trk-direct-go' },
+    closest: () => ({ dataset: { trkId: second } }),
+  } };
+  el.contains = (node) => node === el.ownerDocument.activeElement;
+  el.querySelectorAll = () => rowIds().map((id) => ({
+    dataset: { trkId: id },
+    querySelector: () => ({ focus: () => { focusedRow = id; } }),
+  }));
+  g.bounties.list.find(({ id }) => `bounty:${id}` === second).have++;
   ui.renderTracker();
-  assert.equal(ui._trkPrimary, selected.id);
-  assert.ok(el.innerHTML.includes(selected.html));
-  assert.equal((el.innerHTML.match(/class="trk-row[ "]/g) || []).length, 1, 'switching keeps one row');
-  onClick({ target: { closest: (s) => (s === '.trk-fold' ? {} : null) } });
+  assert.equal(focusedRow, second, 'a progress redraw keeps keyboard focus on the same Go button');
+  el.ownerDocument.activeElement = null;
+
+  const expanded = rowIds();
+  press('.trk-fold');
   assert.ok(cls.has('folded'));
   assert.match(el.innerHTML, /objectives?</);
   assert.equal(localStorage.getItem(TRACKER_KEY), '1', 'remembered');
-  onClick({ target: { closest: () => null } });
+  press('unrelated');
   assert.ok(cls.has('folded'), 'a tap elsewhere on it does nothing');
+  press('.trk-fold');
+  assert.deepEqual(rowIds(), expanded, 'unfolding restores both rows');
+
+  g.bounties.list.find(({ id }) => `bounty:${id}` === lead).done = true;
+  ui.renderTracker();
+  assert.deepEqual(rowIds(), [second], 'completing one leaves the other in place');
+  assert.deepEqual(loadTrackerSelection(), new Set([second]));
+  press('.trk-more');
+  choose(second);
+  assert.deepEqual(rowIds(), [second], 'the picker cannot remove the last remaining objective');
+
+  const key = craftingRecipeKey('crafting', 'pot', [{ id: 'clay' }]);
+  assert.ok(setCraftingProject(g, { key, batches: 1 }));
+  ui.renderTracker();
+  assert.deepEqual(new Set(rowIds()), new Set([second, `craft:${key}`]), 'pinning a recipe adds a row without replacing other selections');
 });
 
 test('the Objective card tiles wear painted stickers, each over its old glyph', () => {
@@ -262,8 +334,8 @@ test('an objective row reads as name, step, a mint meter and its count (the Obje
   const home = questTrackerRow({ zonesVisited: new Set(['Kampong Glam']) }, quest, '8/8 rats', { kind: 'npc', text: 'Hand in to Aziz' });
   assert.match(home, /assets\/world\//);
   assert.match(home, /trk-ready/);
-  // Switch says how many others wait behind it.
-  assert.match(trackerHTML(['<div class="trk-row">A</div>', '<div class="trk-row">B</div>', '<div class="trk-row">C</div>'], false), /class="trk-more" data-more="2"/);
+  const rows = ['A', 'B', 'C'].map((name) => `<div class="trk-row">${name}</div>`);
+  assert.match(trackerHTML(rows, false, { visible: rows.slice(0, 2) }), /class="trk-more[^"]*" data-more="1"/);
 });
 
 // ---------------- Interact caption ----------------

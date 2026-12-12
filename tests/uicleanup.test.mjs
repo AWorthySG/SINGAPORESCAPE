@@ -85,17 +85,21 @@ test('a tip card puts itself away after about six seconds', () => {
 });
 
 // ---------------- Objectives ----------------
-test('the tracker shows one objective and offers to switch only when there are alternatives', () => {
+test('the tracker shows the chosen objectives and keeps the picker available when all are tracked', () => {
   const rows = [1, 2, 3, 4, 5].map((i) => `<div class="trk-row">Row ${i}</div>`);
-  const leading = trackerHTML(rows, false);
-  assert.match(leading, /Row 1/);
-  assert.doesNotMatch(leading, /Row [2-5]/);
-  assert.match(leading, /class="trk-more"[^>]*aria-haspopup="dialog"[^>]*>Switch</);
-  const selected = trackerHTML(rows, false, { selected: 4 });
-  assert.match(selected, /Row 5/);
-  assert.doesNotMatch(selected, /Row [1-4]/);
+  const visible = [rows[4], rows[1]];
+  const selected = trackerHTML(rows, false, { visible });
+  assert.match(selected, /Row 5[\s\S]*Row 2/);
+  assert.doesNotMatch(selected, /Row [134]/);
+  assert.match(selected, /class="trk-more[^"]*" data-more="3"[^>]*aria-haspopup="dialog"[^>]*>Track</);
+  assert.match(selected, /class="trk-rows trk-multiple" role="region" aria-label="Tracked objectives" tabindex="0"/);
+  const all = trackerHTML(rows, false, { visible: rows });
+  assert.match(all, /class="trk-more[^"]*"/);
+  assert.doesNotMatch(all, /data-more=/);
   assert.ok(!trackerHTML(rows.slice(0, 1), false).includes('trk-more'), 'nothing to switch to');
-  assert.ok(!trackerHTML(rows, true).includes('trk-more'), 'a folded tracker is one line');
+  const folded = trackerHTML(rows, true, { visible });
+  assert.match(folded, /2 objectives/);
+  assert.doesNotMatch(folded, /trk-more|Row [1-5]/, 'a folded tracker is one line');
 });
 
 // ---------------- Shop, quick bar ----------------

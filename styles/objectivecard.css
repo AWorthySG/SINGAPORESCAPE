@@ -2,9 +2,9 @@
    hudease.js trackerHTML) in the dock's new look (December 2026), to match
    the Combat, Journal and Settings tabs: a cream card with a navy ink edge
    and a soft shadow; a petrol header strip with the painted map, "Objective"
-   and the fold chevron; the objective's painted tile and bold navy name, its
-   step in muted type, a mint meter with the count in a small pill; Go as the
-   Journal's mint pill and Switch as a small cream pill with a "+N" badge.
+   and the fold chevron; the objectives' painted tiles and bold navy names,
+   their steps in muted type, mint meters and counts in small pills. Go and
+   Track use the same buttons as the Journal.
    It loads last and repeats #game-root #quest-tracker, so its rules win over
    the older ones (main.css, compact.css, hud-information.css, hud-panels.css,
    trade.css, bossfinder.css). Sizes are the HUD's: the desktop card is
@@ -54,6 +54,7 @@
   min-width: 0;
 }
 #game-root #quest-tracker .trk-header .trk-fold { flex: 1 1 9.5em; min-width: 0; }
+#game-root #quest-tracker .trk-header:has(.trk-manage) .trk-fold { flex-basis: 6em; }
 #game-root #quest-tracker .trk-header .trk-more { flex: none; margin-block: 2px; margin-inline-start: auto; }
 #game-root #quest-tracker .trk-fold {
   min-height: 26px;
@@ -86,8 +87,7 @@
   #game-root #quest-tracker .trk-fold:hover .trk-chev { background: rgb(251 240 222 / 30%); }
 }
 
-/* Switch: a small cream pill with the painted up-and-down arrows, and a mint
-   "+N" for the objectives waiting behind it. */
+/* Track: a cream button with a mint badge for objectives available to add. */
 #game-root #quest-tracker .trk-more {
   display: inline-flex;
   align-self: center;
@@ -128,6 +128,28 @@
 
 /* ---------- The objective rows ---------- */
 #game-root #quest-tracker .trk-rows { gap: 6px; margin: 7px 8px 0; }
+#game-root #quest-tracker .trk-rows.trk-multiple {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  max-height: min(180px, 30dvh);
+  margin: 3px 4px 0;
+  padding: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  pointer-events: auto;
+  scroll-padding-block: 4px;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+
+#game-root #quest-tracker .trk-multiple > * + * {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--oc-line);
+}
+
 #game-root #quest-tracker .trk-row { line-height: 1.25; color: var(--oc-ink); }
 /* A tile for every row's icon: cream, navy edged, the glyph or picture centred. */
 #game-root #quest-tracker .trk-ic {
@@ -339,6 +361,53 @@
 #game-root #quest-tracker .trk-next:active .trk-go { translate: 0 2px; box-shadow: none; }
 #game-root #quest-tracker :is(button, .trk-rows, [role="button"]):focus-visible { outline: 3px solid var(--oc-mint); outline-offset: 1px; }
 
+/* The picker keeps a visible checkbox alongside each native toggle button. */
+#game-root #modal-body .objective-choices button[aria-pressed] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+
+#game-root #modal-body .objective-choices button[aria-pressed]::after {
+  content: '';
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-inline: 0;
+  border: 1.5px solid #14202b;
+  border-radius: 5px;
+  background: #fffaf0;
+  color: #14202b;
+  font-size: 14px;
+  line-height: 1;
+  rotate: none;
+}
+
+#game-root #modal-body .objective-choices button[aria-pressed="true"] {
+  border-color: #1f4a4f;
+  background: #e4f3e9;
+  color: #14202b;
+  font-weight: 850;
+}
+
+#game-root #modal-body .objective-choices button[aria-pressed="true"]::after { content: '\2713'; background: #8fdcac; }
+#game-root #modal-body .objective-choices button[aria-disabled="true"] { cursor: default; }
+#game-root #modal-body .trk-picker-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 7px;
+  padding-block: 6px 2px;
+  border-top: 1px solid rgb(20 32 43 / 16%);
+  background: #fbf0de;
+}
+
+#game-root #modal-body .trk-picker-actions button { min-width: 72px; min-height: 44px; }
+
 /* ---------- A new player's first quest: the card is the one row ---------- */
 #game-root #quest-tracker.starter-objective { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 #game-root #quest-tracker.starter-objective .trk-rows { margin: 0; }
@@ -361,7 +430,7 @@
 
 /* ---------- Beside a boss or target card ---------- */
 /* When the target card takes some of the available width, let the header
-   controls wrap. Keep the title readable and the Switch button compact. */
+   controls wrap. Keep the title legible and the Track button compact. */
 body.boss-on #game-root #quest-tracker .trk-fold { gap: 4px; padding-inline: 6px 3px; }
 body.boss-on #game-root #quest-tracker .trk-head { gap: 4px; }
 body.boss-on #game-root #quest-tracker .trk-chev { width: 16px; height: 16px; }
@@ -376,11 +445,13 @@ body.boss-on #game-root #quest-tracker .trk-card > .trk-bounty > .gl-art { width
 body.boss-on #game-root #quest-tracker .trk-go { padding-inline: 7px; }
 
 /* ---------- Touch: compact to look at, 44px to tap ---------- */
-/* The header, Switch and Go keep their small look; an invisible margin round
+/* The header, Track and Go keep their small look; an invisible margin round
    each (a ::before) makes the part a finger can hit 44px tall. */
 @media (pointer: coarse) {
   #game-root #quest-tracker :is(.trk-fold, .trk-more) { min-height: 30px; }
   #game-root #quest-tracker .trk-more { min-width: 0; min-height: 26px; }
+  #game-root #quest-tracker .trk-manage { min-width: 36px; min-height: 30px; }
+  #game-root #quest-tracker .trk-rows.trk-multiple { max-height: min(152px, 23dvh); }
   #game-root #quest-tracker .trk-go { min-height: 26px; }
   #game-root #quest-tracker:not(.starter-objective) .trk-next { min-height: 0; }
   #game-root #quest-tracker :is(.trk-fold, .trk-more)::before,
@@ -399,5 +470,8 @@ body.boss-on #game-root #quest-tracker .trk-go { padding-inline: 7px; }
   body.boss-on #game-root #quest-tracker {
     max-width: min(225px, var(--hud-strip-width));
     max-height: clamp(32px, calc(100dvh - var(--hud-tracker-top) - var(--pad-b) - var(--hud-stick) - 48px), 84px);
+  }
+  body #game-root #quest-tracker:has(.trk-multiple) {
+    max-height: clamp(74px, calc(100dvh - var(--hud-tracker-top) - var(--pad-b) - var(--hud-stick) - 22px), 150px);
   }
 }
