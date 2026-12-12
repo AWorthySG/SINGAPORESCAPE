@@ -1,7 +1,8 @@
 // Settings > Show performance: a small readout at the edge of the screen, so a
 // player can screenshot what is slow on their own phone (Safari on an iPhone
 // has no profiler to hand). It shows, over the last few seconds: frames per
-// second and the median and worst-5% time between frames; how much of a frame
+// second, median and worst-5% time between world draws, and visible hitches;
+// how much of a frame
 // the game's update, the drawing and the rest of the game loop's script take,
 // and the slowest update and drawing; the canvas's resolution and how far it
 // was scaled down; whether the slow-frame trim and low graphics are on; how
@@ -23,6 +24,7 @@ import { now } from '../core/utils.js';
 export const WINDOW_MS = 5000;   // the figures cover the last five seconds
 export const REFRESH_MS = 500;   // ...and the words change at most twice a second
 const PAUSE_MS = 2000;           // a gap this long is a hidden tab, not a slow frame
+const HITCH_MS = 80;             // visible even when playing at a stable 30 fps
 const CAP = 1024;                // frames kept: five seconds even at 120fps
 const MENU_CAP = 32;
 
@@ -42,9 +44,10 @@ export function quantile(sorted, q) {
 export function frameFigures(gaps, upd, ren, work) {
   const n = gaps.length;
   if (!n) return null;
-  let total = 0, u = 0, r = 0, w = 0, uMax = 0, rMax = 0;
+  let total = 0, u = 0, r = 0, w = 0, uMax = 0, rMax = 0, hitches = 0;
   for (let i = 0; i < n; i++) {
     total += gaps[i]; u += upd[i]; r += ren[i]; w += work[i];
+    if (gaps[i] >= HITCH_MS) hitches++;
     if (upd[i] > uMax) uMax = upd[i];
     if (ren[i] > rMax) rMax = ren[i];
   }
@@ -52,6 +55,7 @@ export function frameFigures(gaps, upd, ren, work) {
   return {
     frames: n, fps: total > 0 ? n * 1000 / total : 0, frameMs: total / n,
     p50: quantile(sorted, 0.5), p95: quantile(sorted, 0.95), upd: u / n, ren: r / n, work: w / n, updMax: uMax, renMax: rMax,
+    longest: sorted[n - 1], hitches,
   };
 }
 
@@ -103,10 +107,12 @@ export function perfText(f) {
     lines.push(`script ${f.work.toFixed(1)} of ${ms(f.frameMs)} ms a frame`);
     lines.push(`upd ${f.upd.toFixed(1)} · draw ${f.ren.toFixed(1)} · rest ${Math.max(0, f.work - f.upd - f.ren).toFixed(1)}`);
     lines.push(`slowest upd ${ms(f.updMax)} · draw ${ms(f.renMax)}`);
+    if (f.longest != null) lines.push(`longest frame ${ms(f.longest)} ms · ${f.hitches} at ${HITCH_MS}+ ms`);
   } else lines.push('measuring…');
   lines.push(`canvas ${f.canvasW}×${f.canvasH} · ${f.dpr.toFixed(2)} of ${+f.deviceDpr.toFixed(2)}x`);
   const quality = f.performanceDepth ? 'Performance 2.5D' : `low gfx ${f.low ? 'on' : 'off'}`;
   lines.push(`res ${Math.round(f.autoScale * 100)}% · trim ${f.trim ? 'on' : 'off'} · ${quality}`);
+  if (f.batteryFrameRate) lines.push('Battery mode · 30 fps world draw cap');
   if (typeof f.webglTerrain === 'boolean') lines.push(f.webglTerrain ? 'Terrain · WebGL' : 'Terrain · Canvas fallback');
   lines.push(`mobs ${f.drawn} drawn · ${f.alive} alive near`);
   lines.push(`bag ${f.bagUsed}/${f.bagSize} · chat ${f.chat.toFixed(1)} lines/s`);
@@ -179,6 +185,9 @@ export class PerfHud {
     else if (t - this.shownAt >= REFRESH_MS) this.refresh(t);
   }
 
+  /** A hidden tab or intentionally resting world should never count as a hitch. */
+  resetFrameGap() { this.lastT = 0; }
+
   /** Work the figures out and change the words. */
   refresh(t) {
     this.chatHist.push([this.chatLines, t - this.shownAt]);
@@ -207,7 +216,8 @@ export class PerfHud {
       canvasW: c?.width || 0, canvasH: c?.height || 0, dpr: cam?.dpr || 1,
       deviceDpr: typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, autoScale: this.scale(),
       webglTerrain: this.usesWebGLTerrain(),
-      trim: !!game.fxTrim, low: !!game.lowFx, performanceDepth: !!game.performanceDepth, drawn: counts.drawn, alive: counts.alive,
+      trim: !!game.fxTrim, low: !!game.lowFx, performanceDepth: !!game.performanceDepth, batteryFrameRate: !!game.batteryFrameRate,
+      drawn: counts.drawn, alive: counts.alive,
       bagUsed: bag.used, bagSize: bag.size, chat: perSecond(this.chatHist),
       menus: menuFigures(this.menuSamples),
     };
