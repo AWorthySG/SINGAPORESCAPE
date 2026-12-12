@@ -516,14 +516,41 @@ body.reduce-motion #game-root #boss-bar.enraged :is(#boss-bar-name, #boss-bar-po
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%), 0 2px 0 rgb(20 32 43 / 35%);
 }
 #game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait)[data-foe-kind="boss"] {
+  --boss-portrait-metal: #dfbb83;
+  --boss-portrait-tint: var(--boss-portrait-identity, var(--boss-portrait-metal));
   border-color: var(--foe-boss-edge);
+  border-color: color-mix(in srgb, var(--boss-portrait-metal) 65%, var(--boss-portrait-tint));
+  border-radius: var(--boss-portrait-shape, calc(10px * var(--boss-card-scale, 1)));
   background: var(--foe-boss-bg);
+  background: radial-gradient(ellipse at 48% 40%, color-mix(in srgb, var(--boss-portrait-tint) 48%, #a2aaad),
+      color-mix(in srgb, var(--boss-portrait-tint) 24%, #1a303a) 75%, #14202b);
+  box-shadow: inset 0 0 0 1px var(--ho-ink), inset 0 0 0 2px rgb(255 255 255 / 18%), 0 2px 0 rgb(20 32 43 / 35%);
+}
+#game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait)[data-boss-armour="plated"] {
+  --boss-portrait-metal: #bfd7e9;
+  --boss-portrait-shape: calc(6px * var(--boss-card-scale, 1));
+}
+#game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait)[data-boss-armour="warded"] {
+  --boss-portrait-metal: #dfb8ea;
+  --boss-portrait-shape: 32% 32% 12% 12%;
+}
+#game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait)[data-boss-armour="evasive"] {
+  --boss-portrait-metal: #a5dacb;
+  --boss-portrait-shape: 21%;
 }
 #game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait)[data-foe-kind="champion"] {
   border-color: var(--foe-champion-edge);
   background: var(--foe-champion-bg);
 }
 #game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait) .bp-img:not(:empty) { color: var(--ho-cream); }
+#game-root #boss-bar :is(#boss-bar-portrait, #boss-bar-target-portrait) .bp-img:has(.bp-face) { inset: max(2px, 3%); }
+#game-root #boss-bar .bp-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
 #game-root #boss-bar [data-foe-kind]::after { content: none; }
 
 /* Life: an ink-edged track; the fill stays red for a boss (green for a

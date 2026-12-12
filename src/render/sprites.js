@@ -172,6 +172,7 @@ const RESTORED_ART_V6 = new Set([
   'mangrove_fiddler_shrimp', 'scarlet_darter', 'mosaic_shield_bug', 'copperback_horseshoe', 'rainwindow_spirit', 'banded_palm_civet',
 ]);
 function monsterArtRevision(id) {
+  if (id === 'eclipse_archivist') return '?v=7';
   if (RESTORED_ART_V6.has(id)) return '?v=6';
   if (REGIONAL_ART_V5.has(id)) return '?v=5';
   return id === 'eternal_wyrm' || id === 'strangler_fig_mother' ? '?v=4' : '?v=3';

@@ -1691,6 +1691,32 @@ export function buildWorld({ groves: withGroves = true } = {}) {
     }
   }
 
+  // A few early bosses were placed before the fence went up. Move those
+  // spawns inward after the seeded passes, keeping the rest of the map fixed.
+  {
+    const insideFence = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1;
+    const clear = (x, y) => insideFence(x, y) && isFree(x, y) && get(x, y) !== T.WATER;
+    const taken = new Set(npcSpawns.map(({ x, y }) => key(x, y)));
+    const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (const spawn of npcSpawns) {
+      if (insideFence(spawn.x, spawn.y) || !NPCS[spawn.npcId]?.boss) continue;
+      const zone = zones.find(({ x0, y0, x1, y1 }) => spawn.x >= x0 && spawn.x <= x1 && spawn.y >= y0 && spawn.y <= y1);
+      if (!zone) continue;
+      let next = null, nearest = Infinity;
+      for (let y = zone.y0; y <= zone.y1; y++) for (let x = zone.x0; x <= zone.x1; x++) {
+        const distance = Math.abs(x - spawn.x) + Math.abs(y - spawn.y);
+        if (distance >= nearest || !clear(x, y) || taken.has(key(x, y))) continue;
+        if (sides.filter(([dx, dy]) => clear(x + dx, y + dy)).length < 3) continue;
+        next = { x, y };
+        nearest = distance;
+      }
+      if (next) {
+        Object.assign(spawn, next);
+        taken.add(key(next.x, next.y));
+      }
+    }
+  }
+
   return {
     width: W,
     height: H,

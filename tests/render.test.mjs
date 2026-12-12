@@ -1097,6 +1097,25 @@ test('live opponent portraits use the same alternate artwork as the world sprite
   assert.equal(portrait.tint, field.fieldTint);
 });
 
+test('each active boss ships a distinct health-bar portrait and world painting', async () => {
+  const { ALL_BOSS_IDS } = await import('../src/data/npcs.js');
+  const { createHash } = await import('node:crypto');
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const portraits = new URL('../assets/creatures/boss-portraits/', import.meta.url);
+  assert.deepEqual(readdirSync(portraits).sort(), ALL_BOSS_IDS.map((id) => `${id}.webp`).sort());
+  const seen = new Set();
+  for (const id of ALL_BOSS_IDS) {
+    const portrait = readFileSync(new URL(`${id}.webp`, portraits));
+    assert.deepEqual(webpSize(portrait), [200, 200], `${id} has a square health-bar portrait`);
+    const painting = readFileSync(new URL(`../assets/creatures/bosses/${id}.webp`, import.meta.url));
+    for (const art of [portrait, painting]) {
+      const hash = createHash('sha256').update(art).digest('hex');
+      assert.ok(!seen.has(hash), `${id} has its own artwork`);
+      seen.add(hash);
+    }
+  }
+});
+
 test('Part E batch 3 species rigs ship every layer on one canvas, with joints inside their parts', async () => {
   const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');
   const { readFileSync } = await import('node:fs');
