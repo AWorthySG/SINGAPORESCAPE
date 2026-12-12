@@ -25,7 +25,7 @@ import { COMBAT_BEAT_MS } from '../src/config.js';
 
 // One representative action of each kind (and each variant a clip depends on).
 const ACTIONS = [
-  { type: 'woodcut', obj: {} }, { type: 'mine', obj: {} }, { type: 'forage', obj: {} }, { type: 'songbird', t: 2 },
+  { type: 'woodcut', obj: {} }, { type: 'mine', obj: {} }, { type: 'forage', obj: {} }, { type: 'garden', obj: {} }, { type: 'songbird', t: 2 },
   ...['net', 'rod', 'lobster_pot', 'harpoon'].map((tool) => ({ type: 'fish', obj: { def: { tool } } })),
   { type: 'cook', rawId: 'raw_barramundi' }, { type: 'cookdish' }, { type: 'smelt', recipe: { inputs: [{ id: 'copper_ore', qty: 1 }] } },
   { type: 'smith' }, { type: 'craft', recipe: { tool: 'chisel' } }, { type: 'hunt' }, { type: 'dive' }, { type: 'excavate' },

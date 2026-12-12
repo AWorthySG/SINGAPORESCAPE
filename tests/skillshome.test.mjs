@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { xpForLevel, MAX_LEVEL, LIFE_MAX_LEVEL } from '../src/data/xp.js';
-import { SKILL_UNLOCKS, UNLOCK_LEVELS, UNLOCKS } from '../src/data/unlocks.js';
+import { SKILL_UNLOCKS, UNLOCK_LEVELS, UNLOCKS, GATHER_KINDS } from '../src/data/unlocks.js';
 import { LIFE_PERK_SKILLS } from '../src/game/lifeperks.js';
-import { unlockFxAt, unlockLadder, runSkillAction, skillTeleport, growTicks, afterFireLit, unlockTipText, unlockGrowth } from '../src/game/skillunlocks.js';
+import { actionSkill, unlockFxAt, unlockLadder, runSkillAction, skillTeleport, growTicks, afterFireLit, unlockTipText, unlockGrowth } from '../src/game/skillunlocks.js';
 import { unlockLadderHTML } from '../src/ui/skillguideui.js';
 import { STATION_BY_ID } from '../src/data/transport.js';
 import { resolveCraft, resolveDish, resolveSmith, resolveRecipe } from '../src/game/skilling.js';
@@ -59,6 +59,19 @@ test('every life skill has an unlock at 10, 25, 50, 75 and 99, and named recipes
   assert.deepEqual(unlockFxAt('woodcutting', 25), { double: 0.05, quick: 0.05 });
   assert.equal(unlockLadder('mining', 50).filter((u) => u.unlocked).length, 3);
   assert.match(unlockTipText('mining', 30), /3 of 5|2 of 5/);
+});
+
+test('community gardens use gathering bonuses and the kopi counter and kueh steamer use workshop bonuses', () => {
+  const gardening = actionSkill({ type: 'garden' });
+  assert.equal(gardening, 'community_gardening');
+  assert.ok(GATHER_KINDS.has('garden'));
+  assert.deepEqual(unlockFxAt(gardening, 75), { double: .05, keep: .10, quick: .05 });
+  for (const skill of ['kopi_brewing', 'kueh_making']) {
+    assert.deepEqual(unlockFxAt(actionSkill({ type: 'recipe', skill }), 25), { save: .05, quick: .05 });
+  }
+  for (const skill of [gardening, 'kopi_brewing', 'kueh_making']) {
+    assert.equal(SKILL_UNLOCKS[skill].find((u) => u.level === 50).teleport, 'kampong_glam');
+  }
 });
 
 test('reaching an unlock level announces it with a banner', () => {

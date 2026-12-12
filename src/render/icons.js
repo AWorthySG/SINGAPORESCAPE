@@ -1354,6 +1354,13 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   S.photography = `<path d="M3 7h5l1-2h6l1 2h5v12H3z" fill="#d6a8b8" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><circle cx="12" cy="13" r="4" fill="#9cd2dc" stroke="${OL}" stroke-width="1.2"/>`;
   S.textile_arts = `<path d="M4 3h16v18H4z" fill="#bd7389" stroke="${OL}" stroke-width="1.2"/><path d="m12 6 5 6-5 6-5-6z" fill="#f5d495" stroke="${OL}" stroke-width="1"/>`;
   S.music = `<path d="M10 16V6l9-2v11M10 9l9-2" fill="none" stroke="${OL}" stroke-width="1.5"/><ellipse cx="7.5" cy="17" rx="3.5" ry="2.4" fill="#ecc681" stroke="${OL}"/><ellipse cx="16.5" cy="15" rx="3.5" ry="2.4" fill="#ecc681" stroke="${OL}"/>`;
+  // Reuse each trade's closest painted tool in both the Skills window and the HUD.
+  export const skillArtAlias = { community_gardening: 'farming', kopi_brewing: 'tea_blending', kueh_making: 'cooking' };
+  export const skillArtTint = {
+    community_gardening: 'hue-rotate(28deg) saturate(1.32)',
+    kopi_brewing: 'sepia(.92) saturate(1.7) brightness(.84)',
+    kueh_making: 'hue-rotate(-36deg) saturate(1.15) brightness(1.08)',
+  };
   const SKILL_ART = new Set(['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer', 'slayer',
     'woodcutting', 'mining', 'fishing', 'firemaking', 'cooking', 'smithing', 'crafting', 'thieving', 'agility',
     'farming', 'hunter', 'herblore', 'fletching', 'diving', 'construction', 'hawkering', 'archaeology', 'sailing', 'photography', 'textile_arts', 'music',
@@ -1366,16 +1373,21 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   export const birdArt = () => new Set(BIRD_ART);
   /** A songbird kind's own little sticker (Songbird Keeping's window). */
   export const birdIconSVG = (kind, size = 30, cls) => (BIRD_ART.has(kind) ? artImg(`bird-${kind}`, size, cls) : svg(S[`bird-${kind}`] || S.songbirds, size, cls));
-  export const skillIconSVG = (id, size = 20, cls) => (SKILL_ART.has(id) ? artImg(`skill-${id}`, size, cls) : svg(S[id] || S.attack, size, cls));
+  export const skillIconSVG = (id, size = 20, cls) => SKILL_ART.has(id)
+    ? artImg(`skill-${skillArtAlias[id] || id}`, size, cls, skillArtTint[id]) : svg(S[id] || S.attack, size, cls);
 
   // Both layers occupy the same box. Show the vector until the paint has
   // loaded, including when the request fails or is still decoding.
-  const hudArt = (file, fallback, size, revision, marker = '') => `<span class="hud-icon-plate" aria-hidden="true"${marker ? ' style="position:relative"' : ''}>${svg(fallback, size, 'hud-icon-fallback')}`
+  const hudArt = (file, fallback, size, revision, marker = '', tint) => `<span class="hud-icon-plate" aria-hidden="true"${marker ? ' style="position:relative"' : ''}>${svg(fallback, size, 'hud-icon-fallback')}`
     + `<img class="hud-icon-paint" width="${size}" height="${size}" src="${artSrc(file, revision)}" alt="" draggable="false" decoding="async"`
+    + (tint ? ` style="filter:${tint}"` : '')
     + ` onload="this.parentElement.classList.add('paint-ready')" onerror="this.remove()" />${marker}</span>`;
 
-  export const hudSkillIcon = (id, size) => SKILL_ART.has(id)
-    ? hudArt(`skill-${id}`, S[id] || T.skills, size) : skillIconSVG(id, size);
+  export function hudSkillIcon(id, size) {
+    if (!SKILL_ART.has(id)) return skillIconSVG(id, size);
+    const donor = skillArtAlias[id] || id;
+    return hudArt(`skill-${donor}`, S[donor] || T.skills, size, undefined, '', skillArtTint[id]);
+  }
   /** Prayer and spell icons (assets/icons/prayer-<id>.webp, spell-<id>.webp). */
   export const prayerIconHTML = (id, size = 28, cls, tint) => artImg(`prayer-${id}`, size, cls, tint);
   export const spellIconHTML = (id, size = 28, cls) => (SPELL_SVG[id] ? svg(SPELL_SVG[id], size, cls) : artImg(`spell-${id}`, size, cls));

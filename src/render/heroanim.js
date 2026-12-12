@@ -1166,10 +1166,11 @@ export const FISHING = {
   harpoon: { cast: null, wait: 'fish_harpoon', haul: 'fish_harpoon_throw', waitMin: 500 },
 };
 // Player actions with their own life-skill clips. A stall serves when a dish is sold.
-export const SKILL_ACTION_TYPES = ['woodcut', 'mine', 'fish', 'forage', 'cook', 'cookdish', 'smelt', 'smith', 'craft', 'hunt', 'dive', 'excavate',
+export const SKILL_ACTION_TYPES = ['woodcut', 'mine', 'fish', 'forage', 'garden', 'cook', 'cookdish', 'smelt', 'smith', 'craft', 'hunt', 'dive', 'excavate',
   'recipe', 'firemake', 'farm', 'hive', 'pen', 'orchid', 'wau', 'songbird', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
 const RECIPE_CLIPS = {
   herblore: 'herb', hawkering: 'stir', archaeology: 'restore', pottery: 'throw_pot', tea_blending: 'blend_tea',
+  kopi_brewing: 'blend_tea', kueh_making: 'stir',
   papermaking: 'press_paper', enchanting: 'weave_glyph', tinkering: 'tune_gear', wau: 'wau_frame',
 };
 const ORCHID_CLIPS = { pot: 'orchid_pot', cut: 'orchid_cut', cross: 'orchid_cross' };
@@ -1184,7 +1185,7 @@ export function actionClipId(a) {
   switch (a.type) {
     case 'woodcut': return 'woodcut';
     case 'mine': return 'mine';
-    case 'forage': return 'forage';
+    case 'forage': case 'garden': return 'forage';
     case 'fish': return FISH_CLIP[a.obj?.def?.tool] || 'fish_net';
     case 'cook': return 'cook';
     case 'cookdish': return 'stir';
@@ -1240,7 +1241,7 @@ export function actionPropId(game, a) {
   switch (a.type) {
     case 'woodcut': return itemWithTool(game, 'axe');
     case 'mine': return itemWithTool(game, 'pickaxe');
-    case 'forage': return a.obj?.def?.gives || null;
+    case 'forage': case 'garden': return a.obj?.def?.gives || null;
     case 'fish': return itemWithTool(game, a.obj?.def?.tool || 'net');
     case 'cook': return a.rawId || null;
     case 'cookdish': return 'pot';
@@ -1249,7 +1250,8 @@ export function actionPropId(game, a) {
     case 'craft': return a.recipe?.tool ? itemWithTool(game, a.recipe.tool) : first(a.recipe);
     case 'hunt': return itemWithTool(game, 'snare');
     case 'recipe': {
-      if (a.skill === 'hawkering') return 'pot';
+      if (a.skill === 'hawkering' || a.skill === 'kueh_making') return 'pot';
+      if (a.skill === 'kopi_brewing') return a.recipe?.result || 'terracotta_teacup';
       if (a.skill === 'herblore') return 'herb_mortar';
       if (a.skill === 'tea_blending') {
         const vessel = a.recipe?.inputs?.find((input) => /(?:cup|teapot|jar)$/.test(ingredient(input)));
@@ -1746,7 +1748,7 @@ function faceWork(p, o) {
 const FX = {
   woodcutting: 'chips', mining: 'sparks', fishing: 'splash', cooking: 'puff', smithing: 'anvil', crafting: 'glint',
   fletching: 'shavings', construction: 'shavings', enchanting: 'glint', tinkering: 'anvil', hawkering: 'puff', firemaking: 'embers',
-  farming: 'clods', foraging: 'leafbits', orchids: 'leafbits', herblore: 'leafbits', hunter: 'grass', prayer: 'holy',
+  farming: 'clods', foraging: 'leafbits', community_gardening: 'leafbits', orchids: 'leafbits', herblore: 'leafbits', hunter: 'grass', prayer: 'holy',
 };
 function beatFx(game, skillId, a) {
   if (game.lowFx || !game._pushParticle) return;

@@ -147,7 +147,7 @@ function cached(key, fn) {
   return v;
 }
 
-/** A visit to a tree, rock or foraging patch, from fresh stock until it runs
+/** A visit to a tree, rock, wild patch or garden bed, from fresh stock until it runs
  *  dry. Each swing takes one; a double (chance
  *  `dbl`, while more than one is left) one more for no more XP; then, with
  *  more than one still left, the whole tree or seam (chance `jp`, jackpot.js)
@@ -324,7 +324,9 @@ export function xpRate(game, s) {
   // Class bonuses and skill unlocks both increase the rolls per active tick.
   const speed = classRate * (1 + (fx.quick || 0));
   const quickly = (extra) => speed === 1 ? extra : (1 + extra) * speed - 1;
-  const haul = LEVEL_HAUL.on && s.skill !== 'foraging' ? levelHaulPct(lvl) / 100 : 0;
+  // Picking by hand pays once for both items together and has no level haul.
+  const handPicked = def?.type === 'forage' || def?.type === 'garden';
+  const haul = LEVEL_HAUL.on && !handPicked ? levelHaulPct(lvl) / 100 : 0;
   const findXp = Math.round(nodeXp(def || {}, lvl) * LUCKY_XP_MULT);
 
   // A gathering hour from its pieces, each in XP a tick before the rates: what
@@ -400,11 +402,11 @@ export function xpRate(game, s) {
     const gem = mine && !def.gemRock ? Math.min(1, gemChance(lvl, t)) * GEM_XP : 0;   // a lucky gem's XP a swing, on average (resolveMine)
     return worked(t, v, def.respawn || s.respawn || 0, gem, mine ? 'grow back' : 'regrow');
   }
-  if (s.skill === 'foraging' && def?.picks > 0) {
+  if (handPicked && def.picks > 0) {
     const extra = quickly(0), keep = Math.min(fx.keep || 0, KEEP_MOST);
     const jp = NODE_JACKPOT.on ? jackpotBase(lvl, def.level) : 0;
     // A full patch pays the remaining picks once; Gentle hands can refresh it.
-    const v = cached(`forage:${def.picks}:${jp}:${keep}:${extra}`, () => {
+    const v = cached(`patch:${def.picks}:${jp}:${keep}:${extra}`, () => {
       const visit = nodeVisit(def.picks, def.picks, 0, jp, keep, 1);
       return { ...visitPace(visit.S, extra), whole: visit.whole };
     });
@@ -447,7 +449,7 @@ export function xpRate(game, s) {
 const onTop = (s, def) => `Golden hours and rested XP come on top${GATHERING.has(s.skill)
   ? `, as do ${list([def?.night && 'night bonuses', (s.skill === 'fishing' || s.skill === 'hunter') && 'bait', 'daily contracts'].filter(Boolean))}` : ''}.`;
 const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
-const WHOLE_RESOURCES = { woodcutting: 'trees', fishing: 'schools', mining: 'seams', hunter: 'flocks', diving: 'reef beds', archaeology: 'rich layers', foraging: 'patches' };
+const WHOLE_RESOURCES = { woodcutting: 'trees', fishing: 'schools', mining: 'seams', hunter: 'flocks', diving: 'reef beds', archaeology: 'rich layers', foraging: 'patches', community_gardening: 'garden beds' };
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const list = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] || '');

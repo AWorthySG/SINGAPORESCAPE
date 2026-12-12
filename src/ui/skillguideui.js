@@ -37,14 +37,11 @@ import { MAX_LEVEL, levelProgress, maxLevelFor, xpToNext } from '../data/xp.js';
 import { xpRate, actionXp } from '../game/xprate.js';
 import { rememberViewportRows } from './slotgrid.js';
 import {
-  SKILL_GUIDES, GATHER_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
+  SKILL_GUIDES, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
   regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras, recipeToolsFor,
 } from '../game/skillguide.js';
 
 export const PAGE = 30;
-// These guides can start Auto Gather with the best reachable source or the
-// types the player picks from their list.
-const PICK_SKILLS = new Set(['mining', 'woodcutting', 'fishing', 'hunter', 'diving', 'archaeology', 'foraging']);
 const AUTO_TEXT = {
   farming: 'harvest ripe patches and replant with your best seed, patch after patch',
   beekeeping: 'harvest full hives and stock empty ones with your frames, hive after hive',
@@ -116,6 +113,7 @@ const XPH_COUNTS = {
   fishing: 'big catches, trophies, whole schools and passing schools, bonus hauls, lucky finds and streaks',
   hunter: 'whole flocks, bonus hauls, lucky finds and streaks, and the walk between traps and waiting for them to reset',
   foraging: 'whole patches, lucky finds and streaks, and the walk between patches and waiting for them to regrow',
+  community_gardening: 'whole garden beds, lucky finds, streaks, walking between beds and waiting for plants to regrow',
   diving: 'whole reef beds, bonus hauls, lucky finds and streaks, and the pauses to come up for air',
   archaeology: 'rich layers, bonus hauls, lucky finds and streaks (restoring the relics you find pays on top)',
   thieving: 'how often you get away with it, the stalls restocking and the stuns (pockets: one a tick)',
@@ -130,7 +128,7 @@ export function xpHourNote(skill) {
 // Several drops can share an award. Use the same unit on the skill
 // list and each item's source page, including incidental drops.
 const gatherXpUnit = {
-  foraging: 'per pick', herblore: 'per patch', hunter: 'per catch',
+  foraging: 'per pick', community_gardening: 'per pick', herblore: 'per patch', hunter: 'per catch',
   thieving: 'per theft', mining: 'per swing', diving: 'per catch', archaeology: 'per dig',
 };
 function sourceXpBadge(game, s) {

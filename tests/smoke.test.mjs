@@ -17,6 +17,7 @@ import { itemArtSrc, itemIconSVG, hasIcon, skillIconSVG, playIconHTML } from '..
 import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ITEMS } from '../src/data/items.js';
+import { KOPITIAM_ITEMS } from '../src/data/islandTrades.js';
 import { SKILLS } from '../src/data/skills.js';
 import { SPELLS } from '../src/data/magic.js';
 import { PRAYERS, blessingCost } from '../src/data/prayers.js';
@@ -286,11 +287,12 @@ test('every equippable item has its own custom icon', () => {
   assert.ok(itemIconSVG('merlion_blade', 24).includes('assets/icons/item-merlion_blade.webp'));
 });
 
-test('every item has painted inventory art, including tinted high tiers and fieldwork variants', () => {
+test('every item has painted inventory art, including tinted high tiers, fieldwork variants and kopitiam goods', () => {
   const paintedVariants = Object.keys(ITEMS).filter((id) => ITEMS[id].sidegrade);
   const empyrean = [...GLYPH_KIND_IDS.flatMap((kind) => [glyphId(kind, 7), charmId(kind, 'empyrean')]),
     'empyrean_plank', 'empyrean_nails', 'empyrean_lantern_stand'];
-  const painted = Object.keys(ITEMS).filter((id) => !ITEMS[id].highTier);
+  const borrowed = (id) => ITEMS[id].highTier || Object.hasOwn(KOPITIAM_ITEMS, id);
+  const painted = Object.keys(ITEMS).filter((id) => !borrowed(id));
   const dir = fileURLToPath(new URL('../assets/icons/', import.meta.url));
   const files = readdirSync(dir).filter((file) => /^item-.+\.webp$/.test(file)).sort();
   const expected = painted.map((id) => `item-${id}.webp`).sort();
@@ -320,9 +322,9 @@ test('every item has painted inventory art, including tinted high tiers and fiel
     assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`) && !itemIconSVG(id).includes('filter:'), `${id} shows its own painting`);
   }
   for (const [id, item] of Object.entries(ITEMS)) {
-    if (!item.highTier) continue;
+    if (!borrowed(id)) continue;
     const [donor, tint] = item.artFrom;
-    assert.ok(ITEMS[donor] && !ITEMS[donor].highTier && tint && hasIcon(id), `${id} has a painted donor, tint and fallback`);
+    assert.ok(ITEMS[donor] && !borrowed(donor) && tint && hasIcon(id), `${id} has a painted donor, tint and fallback`);
     if (item.fieldBase) {
       const [baseArt, baseTint] = ITEMS[item.fieldBase].artFrom;
       assert.equal(ITEMS[donor].fieldBase, baseArt, `${id} uses the matching fieldwork painting`);

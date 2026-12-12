@@ -7,7 +7,8 @@
 import { TILE } from '../config.js';
 import { getNpc } from '../data/npcs.js';
 import { PET_BY_ID } from '../game/pets.js';
-import { drawCreature, drawShadow } from './sprites.js';
+import { drawCreature, drawShadow, tintedArt } from './sprites.js';
+import { skillArtAlias, skillArtTint } from './icons.js';
 import { motionOK } from './juice.js';
 import { liftPx } from '../game/relief.js';
 import { ISLAND_TRADES } from '../data/islandTrades.js';
@@ -15,23 +16,28 @@ import { ISLAND_TRADES } from '../data/islandTrades.js';
 export const PET_SCALE = 0.45;
 const PET_ART_PX = 28;   // a pet picture's box on the map (its 256px canvas, shrunk)
 
+// The three new companions wear their trade's colours on the matching pet art.
+export const petArtAlias = Object.fromEntries(Object.entries(skillArtAlias).map(([skill, donor]) => [`pet_${skill}`, `pet_${donor}`]));
 /** Pets with a painted picture of their own (assets/creatures/pets/<id>.webp). */
 export const PET_ART = new Set(['pet_mining', 'pet_smithing', 'pet_crafting', 'pet_fishing', 'pet_cooking', 'pet_firemaking',
   'pet_woodcutting', 'pet_thieving', 'pet_agility', 'pet_farming', 'pet_hunter', 'pet_herblore', 'pet_fletching',
   'pet_diving', 'pet_construction', 'pet_hawkering', 'pet_archaeology',
   'pet_sailing', 'pet_photography', 'pet_textile_arts', 'pet_music',
   'pet_beekeeping', 'pet_enchanting', 'pet_kampong_keeping', 'pet_tinkering', 'pet_orchids', 'pet_wau', 'pet_songbirds',
-  ...ISLAND_TRADES.map(({ id }) => `pet_${id}`)]);
+  ...ISLAND_TRADES.filter(({ id }) => !skillArtAlias[id]).map(({ id }) => `pet_${id}`)]);
 // Pets still waiting on a painted picture of their own: they wear their
 // creature's art until it arrives (then the id goes, as the file comes in:
 // tests/render.test.mjs keeps the two in step).
 export const PET_ART_PENDING = new Set();
-export const petArtSrc = (id) => (PET_ART.has(id) ? `assets/creatures/pets/${id}.webp` : null);
+export function petArtSrc(id) {
+  const donor = petArtAlias[id] || id;
+  return PET_ART.has(donor) ? `assets/creatures/pets/${donor}.webp` : null;
+}
 const _petImg = {};
 function petImage(id) {
-  if (_petImg[id] !== undefined) return _petImg[id];
-  _petImg[id] = typeof Image === 'undefined' || !PET_ART.has(id) ? null : Object.assign(new Image(), { src: petArtSrc(id) });
-  return _petImg[id];
+  const src = petArtSrc(id);
+  if (!src || typeof Image === 'undefined') return null;
+  return _petImg[src] ||= Object.assign(new Image(), { src });
 }
 
 /** The pet's drawable for the renderer's depth-sorted list, or null. */
@@ -63,7 +69,8 @@ export function petDrawable(game, ctx, ox, oy, vw, vh, timeMs) {
       ctx.save();
       ctx.translate(cx, cy - 2 - hop + 13.5 * sc);
       if ((f.fx || 1) < 0) ctx.scale(-1, 1);
-      ctx.drawImage(img, -PET_ART_PX / 2, -PET_ART_PX, PET_ART_PX, PET_ART_PX);
+      const tint = skillArtTint[P.skill];
+      ctx.drawImage((tint && tintedArt(img, tint)) || img, -PET_ART_PX / 2, -PET_ART_PX, PET_ART_PX, PET_ART_PX);
       ctx.restore();
       return;
     }

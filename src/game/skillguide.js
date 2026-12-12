@@ -102,14 +102,17 @@ export const SKILL_GUIDES = {
   prayer: { use: `Unlocks Blessings (always-on, in slots that grow with your level) and powers the Faith Burst. Bury bones anywhere, or offer them at an A-Worthy Monument for ${ALTAR_XP_MULT}x XP.`, combat: true, where: ['shrine'] },
   slayer: { use: 'Tasks from Slayer Master Rajan. On task you hit harder and sometimes get a second helping of loot; points buy rewards.', combat: true },
 };
-for (const id of ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'foraging']) {
+// Auto Gather can follow the best reachable source or a saved list of picks.
+const handPicked = ISLAND_TRADES.filter((s) => s.group === 'gathering').map((s) => s.id);
+export const PICK_SKILLS = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', ...handPicked]);
+for (const id of PICK_SKILLS) {
   const guide = SKILL_GUIDES[id];
-  if (id === 'foraging') guide.use += ' A lucky harvest can pick everything left in a patch at once.';
+  if (handPicked.includes(id)) guide.use += ' A lucky harvest can pick everything left in a patch at once.';
   guide.use += ' The farther your skill level is above the resource’s requirement, the more often you gather it all at once.';
 }
 export const ACTIVITY_SKILLS = ISLAND_LIFE.map((s) => s.id);
 export const GUIDE_SKILLS = Object.keys(SKILL_GUIDES);
-export const GATHER_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'thieving', 'agility', 'foraging'];
+export const GATHER_SKILLS = [...PICK_SKILLS, 'farming', 'beekeeping', 'kampong_keeping', 'thieving', 'agility'];
 // (Orchid Breeding grows on its own clock too, but its guide sits with the making skills: orchids and crosses as recipes.)
 // Gathering skills worked on their own clock (crops, hives, animals): their guide lists what you put in, as recipes.
 export const CHECKIN_SKILLS = new Set(['farming', 'beekeeping', 'kampong_keeping']);
@@ -142,9 +145,9 @@ export function gatherSources() {
       add({ key: id, skill: 'woodcutting', name: d.name, level: d.level, xp: d.xp, tool: 'axe', respawn: d.respawn, lasts: d.depleteChance ? (TREE_LOGS_MIN + TREE_LOGS_MAX) / 2 : 0, objIds: [id],
         gives: [{ id: d.gives, chance: 1 }, { id: 'birds_nest', chance: 0.008, rare: true }, ...HERB_FORAGE.map((h) => ({ id: h, chance: 0.03 / HERB_FORAGE.length, rare: true }))],
         note: d.night ? '+25% XP at night' : '' });
-    } else if (d.type === 'forage') {
-      add({ key: id, skill: 'foraging', name: d.name, level: d.level, xp: d.xp, respawn: d.respawn, lasts: d.picks, objIds: [id],
-        gives: [d.gives, d.fibre].map((id) => ({ id, chance: 1 })), note: 'Pick by hand' });
+    } else if (d.type === 'forage' || d.type === 'garden') {
+      add({ key: id, skill: d.skill, name: d.name, level: d.level, xp: d.xp, respawn: d.respawn, lasts: d.picks, objIds: [id],
+        gives: [d.gives, d.fibre].map((id) => ({ id, chance: 1 })), note: d.type === 'garden' ? 'Each pick gives both items' : 'Pick by hand' });
     } else if (d.type === 'raincap') {
       add({ key: id, skill: 'herblore', name: d.name, xp: 18, objIds: [id],
         gives: [{ id: 'raincap_mushroom', min: 3, max: 3, chance: 1 }], note: 'Forage just after rain' });

@@ -9,7 +9,7 @@ import { DISHES } from '../data/cooking.js';
 import { SMELT, SMITH } from '../data/smithing.js';
 import { CRAFT } from '../data/crafting.js';
 import { POTIONS, FLETCH } from '../data/trades.js';
-import { TRADE_RECIPES } from '../data/islandTrades.js';
+import { ISLAND_TRADES, TRADE_RECIPES, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { CONSTRUCT, CON_STATIONS, conRecipes } from '../data/construction.js';
 import { SIGNATURE } from '../data/hawkering.js';
 import { restoreRecipes } from '../data/archaeology.js';
@@ -98,8 +98,13 @@ export const jobKey = key;
 // so the odds and the XP are what one-at-a-time making gave; only the waiting
 // and the chat line per item are gone.
 
-const VERB = { cook: 'cook', cookdish: 'prepare', smith: 'smith', craft: 'craft', fletching: 'fletch', herblore: 'brew', construction: 'make', hawkering: 'cook', archaeology: 'restore', enchanting: 'enchant', tinkering: 'tinker', wau: 'make',
-  pottery: 'fire', tea_blending: 'blend', papermaking: 'press' };
+// The station buttons and the batch receipt use the same trade name and verb.
+export const WORKSHOP_ACTIONS = Object.fromEntries(ISLAND_TRADES.filter(({ id }) => TRADE_WORKSHOPS[id])
+  .map(({ id, name }) => [id, [name, TRADE_WORKSHOPS[id].verb]]));
+const VERB = { cook: 'cook', cookdish: 'prepare', smith: 'smith', craft: 'craft', fletching: 'fletch', herblore: 'brew', construction: 'make', hawkering: 'cook', archaeology: 'restore', enchanting: 'enchant', tinkering: 'tinker', wau: 'make' };
+// A liquid pour for kopi and a serving plate for kueh. The finished item
+// appears over its station once, even when the player made several recipes.
+const MEAL_SOUND = { cooking: 'cooking', hawkering: 'hawker', kopi_brewing: 'herblore', kueh_making: 'hawker' };
 const BONUS = { cook: 'perfectly cooked', smith: 'extra from flawless work' };
 const plural = (name, n) => (n === 1 || name.endsWith('s') ? name : `${name}s`);
 
@@ -140,8 +145,11 @@ function batchOne(game, a, once) {
   if (t.kept) notes.push(`materials kept ${t.kept} time${t.kept === 1 ? '' : 's'}`);
   const qualities = QUALITY_ORDER.filter((q) => t.qualities?.[q]).reverse();
   for (const q of qualities) notes.push(`${t.qualities[q]} ${QUALITY[q].label}`);
-  const sname = skill[0].toUpperCase() + skill.slice(1);
-  game.msg(`You ${VERB[kind] || 'make'} ${made} ${plural(name, made)}${notes.length ? ` (${notes.join(', ')})` : ''}.`
+  const workshop = WORKSHOP_ACTIONS[skill];
+  const sname = workshop?.[0] || skill[0].toUpperCase() + skill.slice(1);
+  const verb = workshop?.[1].toLowerCase() || VERB[kind] || 'make';
+  const output = workshop ? `${made} × ${name}` : `${made} ${plural(name, made)}`;
+  game.msg(`You ${verb} ${output}${notes.length ? ` (${notes.join(', ')})` : ''}.`
     + (xp > 0 ? ` +${xp.toLocaleString('en-GB')} ${sname} XP.` : ''), qualities.length ? `qual-${qualities[0]}` : undefined);
   return made;
 }
@@ -193,11 +201,10 @@ export function makeBatch(game, a, once) {
     }
   });
   if (any > 0) {
-    const { skill } = makeInfo(a);
-    game.bus.emit('sfx', `make:${skill === 'hawkering' ? 'hawker' : skill}`);
-    const meal = makeInfo(worked);
-    if (worked.obj && (meal.skill === 'cooking' || meal.skill === 'hawkering')) {
-      game.bus.emit('mealready', { id: meal.result, station: worked.obj });
+    const { skill, result } = makeInfo(worked);
+    game.bus.emit('sfx', `make:${MEAL_SOUND[skill] || skill}`);
+    if (worked.obj && MEAL_SOUND[skill]) {
+      game.bus.emit('mealready', { id: result, station: worked.obj });
     } else game.spawnSparkle?.(game.player, '#ffd24a', 10);
     game.bus.emit('skillpose', { action: worked, target: worked.obj });
   }

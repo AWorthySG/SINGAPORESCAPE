@@ -1103,7 +1103,7 @@ export const CHAPTERS = [
           { tip: 'Open the skill\'s guide from the Skills tab for every spot, recipe and requirement.' },
           () => ({ table: { head: ['Level', 'Unlock', 'Effect'], rows: unlockRows(s.id) } }),
         ].filter(Boolean),
-        see: ['skill-unlocks', 'golden-hours'],
+        see: ['skill-unlocks', 'golden-hours', ...(['community_gardening', 'kopi_brewing', 'kueh_making'].includes(s.id) ? ['kopitiam'] : [])],
       })),
       {
         id: 'gathering-streaks', title: 'Gathering streaks',
@@ -1414,6 +1414,20 @@ export const CHAPTERS = [
           ] },
         ],
         see: ['home', 'skill-unlocks'],
+      },
+      {
+        id: 'kopitiam', title: 'From shared gardens to the kopitiam',
+        summary: 'Start Community Gardening, Kopi Brewing and Kueh Making in Kampong Glam.',
+        body: [
+          'Open **Community Gardening** in Life skills and pick a garden. The shared plots west of the plaza need no tools or seeds. Each harvest gives you both crops and one XP award. After eight harvests the plot grows back.',
+          { list: [
+            'Harvest the **coffee and cane garden** twice. Take the cherries to the **kopi counter** for two cups of **Kopi O kosong**, black coffee without sugar. At level 8, sweeten it with the cane for **Kopi O**. At level 15, add condensed milk from the Hawker Auntie for **Kopi**.',
+            'Harvest the **coconut and rice garden** twice. The **kueh steamer** turns the coconut and glutinous rice into **pulut kelapa**. Later, look for a sugar palm and pandan garden to make **ondeh ondeh** and **kueh salat**.',
+            'Eat or drink to recover health, or bring the classics to your **Marina Bay hawker stall**. Check its Menu for the Hawkering level each order needs.',
+          ] },
+          'For **Tea Blending**, use the separate tea counter east of the shrine. The Endless Gate is farther northeast.',
+        ],
+        see: ['hawker-stall', 'skill-community_gardening', 'skill-kopi_brewing', 'skill-kueh_making'],
       },
       {
         id: 'hawker-stall', title: 'Your hawker stall',

@@ -96,7 +96,7 @@ export const BIRD_CAP = 5;       // town birds in a group
 export const FLOCK_CAP = 7;      // birds in a flock overhead
 const FLOCK_HEIGHT = 150;        // world px the flock flies above the ground under it
 export const CAT_CAP = 3;
-const STEAMERS = new Set(['stall_food', 'range', 'hawker_stall_noodle', 'hawker_stall_satay']);
+const STEAMERS = new Set(['stall_food', 'range', 'hawker_stall_noodle', 'hawker_stall_satay', 'kopi_counter', 'kueh_steamer']);
 const CAT_STALLS = new Set(['stall_food', 'stall_market', 'hawker_stall_noodle', 'fish_stall']);
 
 function birdGround(world, x, y) {

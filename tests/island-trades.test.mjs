@@ -7,7 +7,7 @@ import { findPath } from '../src/engine/pathfinding.js';
 import { Game } from '../src/game/game.js';
 import { getItem } from '../src/data/items.js';
 import { gatheringSource } from '../src/data/gatheringLayout.js';
-import { FORAGE_PATCHES, ISLAND_TRADES, MULBERRY_GROVE, TRADE_CROPS, TRADE_DISHES, TRADE_MINERALS, TRADE_RECIPES, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
+import { COMMUNITY_GARDENS, FORAGE_PATCHES, ISLAND_TRADES, MULBERRY_GROVE, TRADE_CROPS, TRADE_DISHES, TRADE_MINERALS, TRADE_RECIPES, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
 import { HUNTER_SITES, POTIONS, cropFor } from '../src/data/trades.js';
 import { EMPYREAN_LEVEL } from '../src/data/tooltiers.js';
 import { LOOM, PHOTO_ASSIGNMENTS, STAGES } from '../src/data/islandlife.js';
@@ -20,7 +20,7 @@ import { nextJob } from '../src/game/autoprocess.js';
 import { SKILL_PETS } from '../src/game/pets.js';
 import { safeRouteCfg } from '../src/game/whatnext.js';
 import { petArtSrc } from '../src/render/petsprite.js';
-import { skillIconSVG } from '../src/render/icons.js';
+import { skillArtAlias, skillArtTint, skillIconSVG } from '../src/render/icons.js';
 
 const level = (g, skill, n) => { g.skills.xp[skill] = xpForLevel(n); };
 const where = (g, objId) => g.world.objects.find((o) => o.objId === objId);
@@ -36,7 +36,7 @@ function beside(g, obj) {
   g.player.y = g.player.ty = position.y;
 }
 
-test('all four life skills have world entry points, guides, shortcuts, and painted pets', () => {
+test('all island trades have world entry points, guides, shortcuts, and painted pets', () => {
   for (const layout of ['legacy', 'singapore']) {
     const g = new Game({ layout, wildTrees: false });
     for (const { objId } of [...Object.values(TRADE_WORKSHOPS), ...FORAGE_PATCHES, ...TRADE_MINERALS, MULBERRY_GROVE]) {
@@ -57,7 +57,8 @@ test('all four life skills have world entry points, guides, shortcuts, and paint
       assert.equal(g.skills.level(id), 1);
       assert.ok(guideEntries(id).length >= 4);
       assert.ok(LIFE_SHORTCUTS.includes(id));
-      assert.ok(skillIconSVG(id).includes(`skill-${id}.webp`));
+      assert.ok(skillIconSVG(id).includes(`skill-${skillArtAlias[id] || id}.webp`));
+      if (skillArtAlias[id]) assert.ok(skillIconSVG(id).includes(`filter:${skillArtTint[id]}`));
       assert.ok(existsSync(new URL(`../${petArtSrc(SKILL_PETS[id].id)}`, import.meta.url)));
     }
   }
@@ -150,6 +151,38 @@ test('the first island workshop chain works from raw ingredients to a usable tea
   g.eatItem(i);
   assert.equal(g.player.hp, 1 + getItem('mint_tea').heal);
   assert.equal(g.inventory.count('mint_tea'), 1);
+});
+
+test('two harvests supply a beginner batch without tools, money or another skill', () => {
+  for (const [bed, skill] of [['coffee_garden', 'kopi_brewing'], ['coconut_garden', 'kueh_making']]) {
+    const g = new Game({ layout: 'singapore', wildTrees: false });
+    const plot = where(g, bed), recipe = TRADE_RECIPES[skill][0];
+    assert.equal(g.world.zoneAt(plot.x, plot.y)?.name, 'Kampong Glam');
+    beside(g, plot);
+    g.defaultObjectAction(plot);
+    g.resolvePlayerAction();
+    if (!plot.depleted) g.resolvePlayerAction();
+    for (const id of [plot.def.gives, plot.def.fibre]) assert.ok(g.inventory.count(id) >= 2, id);
+    assert.ok(g.skills.xp.community_gardening > 0);
+    assert.equal(g.skills.xp.foraging, 0);
+    beside(g, where(g, TRADE_WORKSHOPS[skill].objId));
+    assert.ok(nextJob(g, skill));
+    assert.ok(startLifeSkill(g, skill));
+    g.resolvePlayerAction();
+    assert.ok(g.inventory.count(recipe.result) >= recipe.qty);
+    assert.ok(g.skills.xp[skill] > 0);
+    assert.equal(!!getItem(recipe.result).drink, skill === 'kopi_brewing');
+  }
+});
+
+test('every community crop stacks, appears in the guide and has a use at the kopitiam', () => {
+  for (const bed of COMMUNITY_GARDENS) {
+    for (const id of [bed.gives, bed.fibre]) {
+      assert.ok(getItem(id).stackable, id);
+      assert.ok(itemSources(id).some((s) => s.kind === 'node' && s.source.objIds.includes(bed.objId)), id);
+      assert.ok(recipesUsing(id).some((r) => ['kopi_brewing', 'kueh_making'].includes(r.skill)), id);
+    }
+  }
 });
 
 test('the island workshop supply chain appears in the resource guide, including uses for every paper', () => {

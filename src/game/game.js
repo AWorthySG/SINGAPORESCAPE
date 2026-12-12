@@ -306,7 +306,7 @@ const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // Opted-in boss rematches can scale up by this factor.
 const BOSS_SCALE_MAX = 100;
 // Actions that are a life skill at work: being attacked doesn't pull you off them.
-const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'forage', 'raincap', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'recipe', 'agility', 'thieve', 'stall', 'pen', 'hawk', 'orchid', 'wau', 'songbird']);
+const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'forage', 'garden', 'raincap', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'recipe', 'agility', 'thieve', 'stall', 'pen', 'hawk', 'orchid', 'wau', 'songbird']);
 // Agility XP for slipping a monster's blow: this many times its max hit (about
 // what landing an average hit of that size would give a fighting skill).
 export const DODGE_AGILITY_XP = 2;
@@ -508,11 +508,11 @@ const ALCHEMY = { level: 21, xp: 65, runes: { nature_rune: 1, fire_rune: 5 } };
 const INSTANT_ACTIONS = new Set(['cookmenu', 'smeltmenu', 'smithmenu', 'craftmenu', 'fletchmenu', 'herbmenu', 'farm', 'pray', 'rest', 'transport', 'ferry', 'openbank', 'openshop', 'talk', 'shrinemenu', 'homemenu', 'islandmenu', 'islandworkshop', 'resume-recipe']);
 const CLASS_UTILITY_KEYS = ['C', CLASS_TECHNIQUE_SHORTCUT];
 const AUTO_SKILL_KEYS = ['B', 'X', ...CLASS_UTILITY_KEYS, 'Z'];
-const GATHER_VERBS = { woodcut: 'Chopping', mine: 'Mining', fish: 'Fishing at', stall: 'Stealing from', forage: 'Foraging at', hunt: 'Hunting at', dive: 'Diving at', excavate: 'Digging at' };
+const GATHER_VERBS = { woodcut: 'Chopping', mine: 'Mining', fish: 'Fishing at', stall: 'Stealing from', forage: 'Foraging at', garden: 'Harvesting', hunt: 'Hunting at', dive: 'Diving at', excavate: 'Digging at' };
 const GATHER_ACTIONS = new Set(Object.keys(GATHER_VERBS));
 const LOCAL_GATHER_ACTIONS = new Set(['farm', 'hive', 'pen', 'thieve', 'hawk', 'orchid', 'wau', 'songbird', 'agility']);
 const ACTIVITY_SKILLS = { woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', stall: 'thieving',
-  forage: 'foraging', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', thieve: 'thieving',
+  forage: 'foraging', garden: 'community_gardening', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', thieve: 'thieving',
   farm: 'farming', firemake: 'firemaking', cook: 'cooking', cookdish: 'cooking', smith: 'smithing',
   smelt: 'smithing', craft: 'crafting', agility: 'agility', hive: 'beekeeping', songbird: 'songbirds',
   pen: 'kampong_keeping', orchid: 'orchids', wau: 'wau', hawk: 'hawkering' };
@@ -1721,7 +1721,7 @@ export class Game {
       case 'mine': return this._tickContinuous(a, a.obj, () => resolveMine(this, a));
       case 'raincap': return this._tickArrival(a, a.obj, true, () => gatherRaincaps(this), 'gather:forage');
       case 'fish': return this._tickContinuous(a, a.obj, () => resolveFish(this, a));
-      case 'forage': return this._tickContinuous(a, a.obj, () => resolveForage(this, a));
+      case 'forage': case 'garden': return this._tickContinuous(a, a.obj, () => resolveForage(this, a));
       // Making is instant too, like smelting: the whole batch (and with "Do all"
       // every recipe after it) at once, each item still its own roll (autoprocess.js).
       case 'cook': case 'cookdish': case 'smith': case 'craft': case 'recipe':
@@ -1846,16 +1846,16 @@ export class Game {
     const gather = GATHER_ACTIONS.has(a.type) && !a.releaseCatch;
     const before = gather ? this._bagCounts() : null;
     const fishingOrDiving = a.type === 'fish' || a.type === 'dive';
-    const foraging = a.type === 'forage';
-    const canSpeedUp = (GATHER_FAST.has(a.type) || foraging) && !a.releaseCatch && !(a.type === 'dive' && a.surface > 0);
+    const picking = a.type === 'forage' || a.type === 'garden';
+    const canSpeedUp = (GATHER_FAST.has(a.type) || picking) && !a.releaseCatch && !(a.type === 'dive' && a.surface > 0);
     // With the skill's unlocks (skillunlocks.js); an instant make batch applies them per item itself.
     let going = MAKE_FAST.has(a.type) || a.releaseCatch ? resolver() : runSkillAction(this, a, resolver);
     // A gathering or making skill's extra share of a tick (GATHER_SPEED): every so often, a
     // second roll. (Making swaps item for item, so it needs no free slot.)
     if (going && canSpeedUp) {
       const classRate = classGatheringRate(this.jobClass, actionSkill(a));
-      // Foraging is untiered and normally picks once per tick.
-      const baseRate = foraging ? 1 : GATHER_SPEED + toolSpeed(this, a, GATHER_SPEED);
+      // Foraging and Community Gardening use no tools and normally pick once per tick.
+      const baseRate = picking ? 1 : GATHER_SPEED + toolSpeed(this, a, GATHER_SPEED);
       a._quick = (a._quick || 0) + (baseRate * classRate - 1);
       // Fishing and diving check for room in their resolvers, including existing stacks.
       while (going && a._quick >= 1 && (fishingOrDiving || MAKE_FAST.has(a.type) || this.inventory.freeSlots() > 0) && !obj.depleted) {
@@ -7845,7 +7845,7 @@ export class Game {
       case 'rock': return this.beginAction({ type: 'mine', obj }, tgt, true);
       case 'fishing': return this.beginAction({ type: 'fish', obj }, tgt, true);
       case 'raincap': return this.beginAction({ type: 'raincap', obj }, tgt, true);
-      case 'forage': return this.beginAction({ type: 'forage', obj }, tgt, true);
+      case 'forage': case 'garden': return this.beginAction({ type: t, obj }, tgt, true);
       case 'fire': case 'range': return this.beginAction({ type: 'cookmenu', obj, target: tgt }, tgt, true);
       case 'furnace': return this.beginAction({ type: 'smeltmenu', obj, target: tgt }, tgt, true);
       case 'anvil': return this.beginAction({ type: 'smithmenu', obj, target: tgt }, tgt, true);

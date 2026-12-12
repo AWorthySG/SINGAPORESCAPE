@@ -3104,6 +3104,8 @@ const FARM_CROP_FRAMES = new Map(CROPS.map(([crop]) => [crop, [FARM_GENERIC_FRAM
   ...[2, 3, 4].map((stage) => `obj-farm_patch-${crop}-${stage}`)]]));
 const farmArtFrames = (crop) => FARM_CROP_FRAMES.get(crop) ?? FARM_GENERIC_FRAMES;
 const MRT_FALLBACK = 'obj-mrt_station';
+// Shared counters reuse the source's dimensions, hit area and cache revision.
+const WORKSHOP_ART = Object.values(TRADE_WORKSHOPS).filter(({ art }) => !art).map(({ objId }) => `obj-${objId}`);
 // Distance from the painted roof crown to each nameplate bracket's seat.
 const MRT_ROOF_MOUNTS = {
   'obj-mrt-bugis': [14, 4], 'obj-mrt-changi': [7, 4], 'obj-mrt-chinatown': [13, 9],
@@ -3115,7 +3117,7 @@ const WORLD_ART = {
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),
   ...Object.fromEntries([...ROCK_IDS, ...TRADE_MINERALS.map((m) => m.objId)].map((r) => [`rock-${r}`, [38, 34, 14]])),
   ...Object.fromEntries(FORAGE_PATCHES.filter(({ art }) => !art).map(({ objId }) => [`obj-${objId}`, [48, 43, 14]])),
-  ...Object.fromEntries(Object.values(TRADE_WORKSHOPS).map(({ objId }) => [`obj-${objId}`, [62, 55, 16]])),
+  ...Object.fromEntries(WORKSHOP_ART.map((key) => [key, [62, 55, 16]])),
   'rock-empty': [36, 32, 14],
   'obj-furnace': [50, 50, 16], 'obj-anvil': [40, 38, 15], 'obj-range': [50, 46, 16], 'obj-crafting_table': [52, 42, 16],
   'obj-apothecary_table': [52, 42, 16], 'obj-fletching_bench': [52, 42, 16], 'obj-bank_booth': [56, 54, 16],
@@ -3294,7 +3296,7 @@ const revisedWorldArt = new Set(['obj-heritage_lamp', 'obj-lantern_post', 'obj-f
 const restoredWorldArt = new Set([
   ...CROPS.flatMap(([id]) => [2, 3, 4].map((stage) => `obj-farm_patch-${id}-${stage}`)),
   ...FORAGE_PATCHES.map(({ objId }) => `obj-${objId}`),
-  ...Object.values(TRADE_WORKSHOPS).map(({ objId }) => `obj-${objId}`),
+  ...WORKSHOP_ART,
   ...TRADE_MINERALS.map(({ objId }) => `rock-${objId}`),
 ]);
 function worldImage(key) {
@@ -3582,13 +3584,14 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
   if (readyArt(art)) {
     const r = t === 'pen' || t === 'waupole' || t === 'birdhook' ? artRect(art, key, cx, cy) : null;
     if (t === 'birdhook') hookBird(ctx, obj, r, low ? 0 : time, false);   // behind the cage's bars
-    if (t === 'forage' && obj.depleted) {
+    if ((t === 'forage' || t === 'garden') && obj.depleted) {
       ctx.save();
       ctx.globalAlpha *= .45;
       drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend, smallRaster);
       ctx.restore();
     } else drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend, smallRaster, closeFishing);
-    if (t === 'fishing') drawCatchBadge(ctx, obj, cx, cy, time, low, still);
+    if (t === 'garden') gardenStake(ctx, cx, cy);
+    else if (t === 'fishing') drawCatchBadge(ctx, obj, cx, cy, time, low, still);
     else if (t === 'pen') drawPenLife(ctx, obj, r, time);
     else if (t === 'waupole' && obj.kite) {
       // The kite you hung, from the clip at the end of the pole's arm.
@@ -3827,7 +3830,11 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
     case 'range': return range(ctx, cx, cy, time);
     case 'furnace': return furnace(ctx, cx, cy, time);
     case 'anvil': return anvil(ctx, cx, cy);
+    case 'islandworkshop':
     case 'craft': return craftTable(ctx, cx, cy);
+    case 'garden':
+      farmPatch(ctx, obj, cx, cy, time);
+      return gardenStake(ctx, cx, cy);
     case 'farm': return farmPatch(ctx, obj, cx, cy, time);
     case 'hive': return drawHive(ctx, obj, cx, cy, time, !obj.frame ? 'empty' : obj.fillLeft > 0 ? 'filling' : 'full');   // Beekeeping (hiveart.js)
     case 'pen': return drawKeepPen(ctx, obj, cx, cy, time);   // Kampong Keeping (penart.js)
@@ -4045,6 +4052,20 @@ function craftTable(ctx, cx, cy) {
   ctx.fillStyle = '#c9603a'; rr(ctx, cx - 9, cy - 7, 5, 5, 1); ctx.fill(); line(ctx, OUTLINE, 1); // little pot
   ctx.fillStyle = '#e6b34a'; circle(ctx, cx + 2, cy - 4, 2.4); ctx.fill(); line(ctx, OUTLINE, 1);  // gold
   ctx.fillStyle = '#7aa6ff'; circle(ctx, cx + 7, cy - 4, 1.8); ctx.fill(); line(ctx, OUTLINE, 0.9); // gem
+}
+
+// The planted marker stays inside the tile and remains visible during regrowth.
+function gardenStake(ctx, cx, cy) {
+  ctx.save();
+  ctx.translate(cx + 8, cy + 3);
+  ctx.rotate(.12);
+  ctx.fillStyle = '#b67945'; rr(ctx, -1.3, 2, 2.6, 7, 1); ctx.fill(); line(ctx, OUTLINE, 1);
+  ctx.fillStyle = '#ffe3a2'; rr(ctx, -6, -4.5, 12, 9, 2); ctx.fill(); line(ctx, OUTLINE, 1.3);
+  ctx.fillStyle = '#27724d';
+  ctx.fillRect(-.7, -.6, 1.4, 3.4);
+  ellipse(ctx, -1.7, -.5, 2.1, 1.3); ctx.fill();
+  ellipse(ctx, 1.6, -1.6, 2, 1.4); ctx.fill();
+  ctx.restore();
 }
 
 // Farm patch: a bed of tilled soil; a planted crop sprouts, grows and ripens.

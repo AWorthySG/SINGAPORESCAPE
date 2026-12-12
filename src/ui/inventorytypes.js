@@ -20,7 +20,7 @@ const minerals = new Set(GEM_TABLE.map(({ id }) => id));
 const plants = new Set();
 for (const node of Object.values(OBJECTS)) {
   if (node.type === 'rock' && node.gives) minerals.add(node.gives);
-  if (node.type === 'forage') {
+  if (node.type === 'forage' || node.type === 'garden') {
     plants.add(node.gives);
     plants.add(node.fibre);
   }

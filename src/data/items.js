@@ -31,7 +31,7 @@ import { CRAFTED_ACCESSORIES, RESTORED_ACCESSORIES, TEXTILE_ACCESSORIES } from '
 import { BOSS_REWARDS } from './bossRewards.js';
 import { CHAMPION_GEAR } from './championGear.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
-import { TRADE_ITEMS } from './islandTrades.js';
+import { KOPITIAM_ITEMS, TRADE_ITEMS } from './islandTrades.js';
 import { PROFESSIONS } from './professions.js';
 import { AWORTHY_CREST, AWORTHY_EQUIPMENT, AWORTHY_WEAR_LEVEL, aworthyBonuses, HIGH_TIERS, highGearId, highTierBonuses } from './aworthyEquipment.js';
 import { ARMOUR_SIDEGRADES } from './armourAlternatives.js';
@@ -954,6 +954,7 @@ const WEAPON_SPECS = {
 for (const [id, spec] of Object.entries(WEAPON_SPECS)) { if (RAW[id]) RAW[id].spec = spec; }
 
 // ---- Farming, Herblore, Fletching and Hunter (see trades.js) ----
+Object.assign(RAW, KOPITIAM_ITEMS);
 for (const [id, [name, icon, value, heal, healPct, artFrom]] of Object.entries(TRADE_ITEMS)) {
   RAW[id] = { name, icon, value, stackable: true, ...(heal ? { heal } : {}), ...(healPct ? { healPct } : {}),
     ...(artFrom ? { artFrom } : {}),

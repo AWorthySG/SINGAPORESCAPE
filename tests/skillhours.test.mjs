@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SKILL_HOURS, goldenMult, goldenSkills, inWindow, GOLDEN_HOUR_XP, GOLDEN_HOURS_LEN, windowLabel, GOLDEN } from '../src/data/skillhours.js';
 import { Game } from '../src/game/game.js';
+import { LIFE_SKILL_IDS } from '../src/game/pets.js';
 import { clearSave } from '../src/game/save.js';
 import { DAY_CYCLE_MS } from '../src/config.js';
 
@@ -11,11 +12,13 @@ const fakeStorage = () => { const m = new Map(); return { getItem: (k) => (m.has
 
 test('every life skill has a twelve-hour window (doubled from six), and windows wrap past midnight', () => {
   GOLDEN.on = true;
-  for (const s of ['fishing', 'woodcutting', 'mining', 'smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'hunter', 'farming', 'thieving', 'agility']) {
+  for (const s of LIFE_SKILL_IDS) {
     const w = SKILL_HOURS[s];
     assert.ok(w, `${s} has golden hours`);
     assert.equal(GOLDEN_HOURS_LEN, 12);
     assert.equal(((w.to - w.from) + 24) % 24 || 24, GOLDEN_HOURS_LEN, `${s} lasts twelve hours`);
+    assert.equal(goldenMult(s, w.from), GOLDEN_HOUR_XP, s);
+    assert.equal(goldenMult(s, w.to % 24), 1, s);
     assert.ok(windowLabel(s).includes('–'));
   }
   assert.ok(inWindow(23, SKILL_HOURS.mining) && inWindow(1, SKILL_HOURS.mining) && !inWindow(12, SKILL_HOURS.mining), 'mining 10 PM – 10 AM');
