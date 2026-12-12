@@ -292,6 +292,16 @@ test('the combat bar keeps its larger text and gives portraits their own scale',
   assert.match(hud, /@container target-card[^\{]*\{[^]*#boss-bar #boss-bar-main\s*\{\s*grid-column: 1 \/ -1;/);
 });
 
+test('a target portrait leaves room for the full journey title in the regular objective card', () => {
+  const panels = readFileSync(new URL('../styles/hud-panels.css', import.meta.url), 'utf8');
+  const card = readFileSync(new URL('../styles/objectivecard.css', import.meta.url), 'utf8');
+  // At 1.6x HUD scale a fixed 320px screen cap left only 118px before the arrow and Choose.
+  assert.match(panels, /body\.boss-on #game-root #quest-tracker\s*\{[^}]*max-width: min\(320px \/ 1\.7,[^}]*var\(--dock-target-width\)[^}]*\/ var\(--tracker-zoom\)/);
+  assert.match(card, /#quest-tracker \.trk-next\s*\{[^}]*flex-wrap: wrap;/);
+  assert.match(card, /#quest-tracker \.trk-next-text\s*\{[^}]*flex: 1 1 min\(7em, 65%\);/);
+  assert.doesNotMatch(card, /\.trk-header:has\(\.trk-manage\) \.trk-fold\s*\{[^}]*flex-basis: 6em;/);
+});
+
 test('debuff badges use per-effect descriptions and retain their nodes across stack changes', () => {
   const render = readFileSync(new URL('../src/ui/bossbar.js', import.meta.url), 'utf8');
   assert.match(render, /if \(button\.dataset\.effectIds !== effectIds\) \{[^]*?badge\.title = debuffTooltip\(debuff\);/);

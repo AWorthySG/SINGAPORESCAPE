@@ -54,7 +54,6 @@
   min-width: 0;
 }
 #game-root #quest-tracker .trk-header .trk-fold { flex: 1 1 9.5em; min-width: 0; }
-#game-root #quest-tracker .trk-header:has(.trk-manage) .trk-fold { flex-basis: 6em; }
 #game-root #quest-tracker .trk-header .trk-more { flex: none; margin-block: 2px; margin-inline-start: auto; }
 #game-root #quest-tracker .trk-fold {
   min-height: 26px;
@@ -288,7 +287,6 @@
 
 /* Next step, a pinned recipe and a tracked boss: rows on the card, not boxes in it. */
 #game-root #quest-tracker :is(.trk-next, .trk-craft-plan) {
-  flex-wrap: nowrap;
   gap: 3px 7px;
   min-height: 0;
   padding: 0;
@@ -298,9 +296,18 @@
   color: var(--oc-ink);
   font: 800 var(--fs-sm) / 1.2 var(--font);
 }
-#game-root #quest-tracker .trk-next .trk-ic { background: var(--oc-mint-soft); color: var(--oc-petrol); font-size: 11px; }
+/* Reserve room for words before fitting Choose beside them. On narrow
+   cards the arrow stays with the title and the action wraps below it. */
+#game-root #quest-tracker .trk-next { flex-wrap: wrap; }
+#game-root #quest-tracker .trk-next .trk-ic { margin: 0; background: var(--oc-mint-soft); color: var(--oc-petrol); font-size: 11px; }
+#game-root #quest-tracker .trk-next-text {
+  flex: 1 1 min(7em, 65%);
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-weight: 900;
+}
+#game-root #quest-tracker .trk-craft-plan { flex-wrap: nowrap; }
 #game-root #quest-tracker .trk-craft-plan .trk-ic { background: var(--oc-gold-soft); color: #8a5a00; }
-#game-root #quest-tracker .trk-next-text { flex: 1 1 auto; min-width: 0; font-weight: 900; }
 #game-root #quest-tracker .trk-craft-plan b { font-weight: 900; }
 /* A tracked boss: its name in bold across the top, its level (or return
    time) and the pointer under it, Stop at the end. On one line the pointer
