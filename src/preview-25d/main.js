@@ -2,6 +2,7 @@ import { MAX_HEALTH, PreviewArea, START, TARGETS } from './area.js';
 import { buildScene } from './scene.js';
 import { MeshBuilder, PreviewRenderer } from './webgl.js';
 import { LoopController, useLoopController } from '../core/loop-controller.js';
+import { BESTIARY_ART_REVISION } from '../config.js';
 
 const byId = (id) => document.getElementById(id);
 const asset = (path) => `../assets/${path}.webp`;
@@ -14,7 +15,7 @@ const actions = { guide: 'Talk', fight: 'Fight', gather: 'Chop', bank: 'Bank' };
 const sprites = {
   player: { image: asset('creatures/hero/swordsman'), width: 1.25, height: 1.44 },
   guide: { image: asset('creatures/townsfolk/guide'), width: 1.35, height: 1.35 },
-  fight: { image: asset('creatures/species/chicken'), width: .98, height: .98 },
+  fight: { image: asset('creatures/species/chicken') + BESTIARY_ART_REVISION, width: .98, height: .98 },
   gather: { image: asset('world/tree-tree'), width: 2.24, height: 2.54 },
   bank: { image: asset('creatures/townsfolk/banker'), width: 1.20, height: 1.20 },
 };

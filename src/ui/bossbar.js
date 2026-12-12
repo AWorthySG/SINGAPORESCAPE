@@ -9,7 +9,7 @@ import { gameNow } from '../core/loop-controller.js';
 import { inHazard, mechLabel } from '../game/bossmech.js';
 import { chebyshev, hudNumber } from '../core/utils.js';
 import { TICK_MS } from '../config.js';
-import { actorPortrait } from '../render/sprites.js';
+import { actorPortrait, bossPortraitSrc } from '../render/sprites.js';
 import { cutoutPortrait } from '../render/worldcutout.js';
 import { playIconHTML, mechIcon } from '../render/icons.js';
 import { foeDetails, targetTagParts } from '../render/worldlabels.js';
@@ -285,8 +285,7 @@ function renderPortrait(button, foe, owner) {
       fullPortrait(img, foe, owner);
     }, { once: true });
     img.append(face);
-    const revision = ['chilli_crab', 'merlion', 'eternal_wyrm'].includes(foe.npcId) ? 3 : 2;
-    face.src = `assets/creatures/boss-portraits/${foe.npcId}.webp?v=${revision}`;
+    face.src = bossPortraitSrc(foe.npcId);
   } else fullPortrait(img, foe, owner);
   setText(button.querySelector('.bp-badge'), kind === 'champion' ? '★' : '');
 }

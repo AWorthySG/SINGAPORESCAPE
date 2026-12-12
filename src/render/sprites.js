@@ -1,7 +1,7 @@
 // Vector sprite library — cohesive hand-drawn art for creatures and world objects,
 // replacing the old emoji rendering. Everything is drawn relative to a centre
 // point (cx, cy) with the entity's "feet" near cy + 13.
-import { MONUMENT_ART_BOX } from '../config.js';
+import { BESTIARY_ART_REVISION, MONUMENT_ART_BOX } from '../config.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
 import { drawFoliage, foliageArt, foliageKind, FOLIAGE_BASE_PIXELS } from './foliage.js';
 import { rasterDensity } from './raster.js';
@@ -162,25 +162,18 @@ export function drawShadow(ctx, cx, cy, rx = 11, ry = 5) {
 const SHADOW_BOX = { x0: -12, y0: -12, w: 24, h: 24 };
 
 // ================= CREATURES =================
-// Give the repainted monster art fresh URLs for players with the old art cached.
-const REGIONAL_ART_V5 = new Set([
-  ...WILDLIFE.filter((family) => family.hunt).map(({ family }) => family),
-  ...WILDLIFE_BOSSES.filter((boss) => boss.hunt).map(({ id }) => id),
-]);
-const RESTORED_ART_V6 = new Set([
-  'biawak_besar', 'datin_berang', 'gagak_hawker_boss', 'jago_rooster_king', 'kenyalang_ubin', 'sergeant_ketam',
-  'bellroot_warden', 'monsoon_weaver', 'porcelain_tide_queen',
-  'mangrove_fiddler_shrimp', 'scarlet_darter', 'mosaic_shield_bug', 'copperback_horseshoe', 'rainwindow_spirit', 'banded_palm_civet',
-]);
+// The nine showcase paintings and their close-ups keep their existing cache keys.
 const PAINTED_SPECIES_V9 = new Set(['rat', 'goblin', 'mud_crab', 'swamp_slime', 'smooth_otter', 'tiger_cub']);
 const SHOWCASE_BOSSES_V8 = new Set(['chilli_crab', 'merlion', 'eternal_wyrm']);
 function monsterArtRevision(id) {
   if (PAINTED_SPECIES_V9.has(id)) return '?v=9';
   if (SHOWCASE_BOSSES_V8.has(id)) return '?v=8';
-  if (id === 'eclipse_archivist') return '?v=7';
-  if (RESTORED_ART_V6.has(id)) return '?v=6';
-  if (REGIONAL_ART_V5.has(id)) return '?v=5';
-  return id === 'strangler_fig_mother' ? '?v=4' : '?v=3';
+  return BESTIARY_ART_REVISION;
+}
+
+export function bossPortraitSrc(id) {
+  const revision = SHOWCASE_BOSSES_V8.has(id) ? '?v=3' : BESTIARY_ART_REVISION;
+  return `assets/creatures/boss-portraits/${id}.webp${revision}`;
 }
 
 // Archetypes shipped as painted PNG art (assets/creatures/<sprite>.png). When the
@@ -192,7 +185,7 @@ function creatureImage(sprite) {
   if (_creatureImg[sprite] !== undefined) return _creatureImg[sprite];
   if (typeof Image === 'undefined' || !CREATURE_PNGS.has(sprite)) { _creatureImg[sprite] = null; return null; }
   const img = new Image();
-  img.src = `assets/creatures/${sprite}.png${monsterArtRevision()}`;
+  img.src = `assets/creatures/${sprite}.png?v=3`;
   _creatureImg[sprite] = img;
   return img;
 }

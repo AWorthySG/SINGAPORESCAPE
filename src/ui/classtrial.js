@@ -1,4 +1,4 @@
-import { COMBAT_BEAT_MS } from '../config.js';
+import { BESTIARY_ART_REVISION, COMBAT_BEAT_MS } from '../config.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { getItem, MELEE_REACH } from '../data/items.js';
 import { shortcutChord } from '../data/keyboard.js';
@@ -36,7 +36,7 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     <h3 id="class-trial-title"></h3><p class="class-trial-weapon"></p></header>
     <div class="class-trial-field" tabindex="0" aria-label="Practice lane" aria-describedby="class-trial-controls">
       <div class="class-trial-range" aria-hidden="true"></div>
-      <img class="class-trial-dummy" src="assets/creatures/species/scarecrow.webp" width="256" height="256" alt="Straw training dummy" draggable="false">
+      <img class="class-trial-dummy" src="assets/creatures/species/scarecrow.webp${BESTIARY_ART_REVISION}" width="256" height="256" alt="Straw training dummy" draggable="false">
       <span class="class-trial-mark" role="status" hidden></span>
       <canvas aria-hidden="true"></canvas>
     </div>

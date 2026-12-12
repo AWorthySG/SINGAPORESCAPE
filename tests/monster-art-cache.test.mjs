@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { abilityIconHTML, hudAbilityIcon, itemArtSrc, itemIconSVG } from '../src/render/icons.js';
-import { heroArtSrc } from '../src/render/sprites.js';
+import { bossPortraitSrc, heroArtSrc, portraitFor } from '../src/render/sprites.js';
 import { loadMascotBody, mascotBodySrc } from '../src/render/mascotHero.js';
 import { drawFisherVest, FISHER_VEST_ART } from '../src/render/professionArt.js';
 import { CLASSES } from '../src/data/classes.js';
@@ -69,6 +69,15 @@ test('hashed builds reuse exact cached files while the page checks for a new rel
   assert.equal(await request('js/main-8291ABCD.js'), revised);
   assert.equal(await request('index.html'), revised);
   assert.equal(requests.length, 2);
+});
+
+test('repainted field forms, lairs and boss faces refresh without changing the showcase URLs', () => {
+  const goblin = portraitFor('wildform_goblin', { family: 'goblin', artFamily: 'wildform_goblin' });
+  assert.equal(goblin.src, 'assets/creatures/species/wildform_goblin.webp?v=10');
+  assert.equal(portraitFor('lair_jade_dragon', { boss: true }).src, 'assets/creatures/bosses/lair_jade_dragon.webp?v=10');
+  assert.equal(bossPortraitSrc('jade_dragon'), 'assets/creatures/boss-portraits/jade_dragon.webp?v=10');
+  assert.equal(portraitFor('merlion', { boss: true }).src, 'assets/creatures/bosses/merlion.webp?v=8');
+  assert.equal(bossPortraitSrc('merlion'), 'assets/creatures/boss-portraits/merlion.webp?v=3');
 });
 
 test('revised monster art loads fresh online and uses older cached art offline', async () => {
