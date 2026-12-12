@@ -46,7 +46,7 @@ function nearBoss(n, boss, radius = 7) {
 }
 import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { raceBadgeImage } from './raceart.js';
-import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt, playerSpriteOptions, worldArtBox, worldArtMax } from './sprites.js';
+import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt, canWarmTravelArt, playerSpriteOptions, worldArtBox, worldArtMax } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, projectileRelease, SERVE_RELEASE_MS } from './heroanim.js';
 import { fieldForecast } from '../game/fieldweather.js';
@@ -263,11 +263,13 @@ export class Renderer {
       this._nextServe = { img: itemIconImage(worked.prop), station: worked.target, at: gameNow() + SERVE_RELEASE_MS };
     });
     const preview = (kind, tile) => {
-      if (tile) this._travelPreview = { ...tile, kind, until: gameNow() + WARM_TRAVEL_MS };
+      if (tile) this._travelPreview = { ...tile, kind, world: game.world, modal: game.ui?.modal, until: gameNow() + WARM_TRAVEL_MS };
       else if (this._travelPreview?.kind === kind) this._travelPreview = null;
     };
     game.bus?.on('warm-mrt', (tile) => preview('mrt', tile));
     game.bus?.on('warm-ferry', (tile) => preview('ferry', tile));
+    game.bus?.on('warm-portal', (tile) => preview('portal', tile));
+    game.bus?.on('travel-arrived', () => { this._travelPreview = null; this._routeArt = null; });
   }
 
   /** Start loading the painted ground; once every texture is in, re-bake the
@@ -317,7 +319,7 @@ export class Renderer {
   }
 
   // Visual time stops during a pause. The warm-up budget uses actual work time.
-  render(timeMs, frameStart = performance.now()) {
+  render(timeMs, frameStart = performance.now(), sampleDepth = true) {
     const { game } = this;
     const W = game.world;
     const gateMonument = gateShrineObject(game);
@@ -395,24 +397,29 @@ export class Renderer {
     // ground effects from a transparent layer; flat effects draw straight over
     // the terrain with no texture upload.
     let island = this.island.ready;
+    const groundRasterScale = pj && island ? this._groundRasterScale(timeMs) : 1;
     const ground = pj ? this.depth.begin(pj, dpr, island ? null : '#16241a', !!game.fxTrim, !!game.performanceDepth,
-      island ? this.island.maxTextureSize : Infinity) : null;
+      island ? this.island.maxTextureSize : Infinity, timeMs < this._fullGroundUntil) : null;
     if (ground) ctx = this.ctx = ground;
     else if (pj) { pj = this._pj = null; cam.tilt = 0; ox = fox; oy = foy; vw = svw; vh = svh; this._vw = vw; this._vh = vh; }   // no canvas for it: flat, taps too
     let terrainProjection = pj;
+    let groundSprites = null;
     if (island && !ground) {
       terrainProjection = this._flatGroundProjection ||= {};
       if (terrainProjection.vw !== vw || terrainProjection.vh !== vh) makeProjection(0, vw, vh, terrainProjection);
       terrainProjection.D = dpr;
+      groundSprites = this.island.prepareGroundSprites(W, terrainProjection, ox, oy);
       const { width, height } = this.canvas;
-      island = this.island.warp(ctx, terrainProjection, dpr, width, height, W, ox, oy);
+      island = this.island.warp(ctx, terrainProjection, dpr, width, height, W, ox, oy, null, dpr, 1, groundSprites);
       if (island) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         this.depth.strips = 0;
       }
+    } else if (island) {
+      groundSprites = this.island.prepareGroundSprites(W, terrainProjection, ox, oy);
     }
     this._terrainPj = island ? terrainProjection : null;
-    this.depthGuard.frame(game, !!pj, rawDt);
+    this.depthGuard.frame(game, !!pj, sampleDepth ? rawDt : 0);
     cam.reliefSlopes = island;
     if (this._islandFrame !== island && this._waterCache) this._waterCache.t = -Infinity;
     this._islandFrame = island;
@@ -433,11 +440,13 @@ export class Renderer {
       if (island) {
         this.tfx ||= new TerrainFx();
         this._visChunks = this.islandWater.visible(W, x0, y0, x1, y1);
-        ctx.save();
-        ctx.translate(x0 * TILE - ox, y0 * TILE - oy);
-        paintHeritageTiles(ctx, W, x0, y0, x1 + 1, y1 + 1);
-        paintDiveShoreTiles(ctx, W, x0, y0, x1 + 1, y1 + 1);
-        ctx.restore();
+        if (!groundSprites) {
+          ctx.save();
+          ctx.translate(x0 * TILE - ox, y0 * TILE - oy);
+          paintHeritageTiles(ctx, W, x0, y0, x1 + 1, y1 + 1);
+          paintDiveShoreTiles(ctx, W, x0, y0, x1 + 1, y1 + 1);
+          ctx.restore();
+        }
       } else this._drawTerrainChunks(ox, oy, vw, vh);
       if (!island || this._visChunks.length) {
         const wet = this._visChunks;
@@ -453,7 +462,7 @@ export class Renderer {
     const wx = this.weather.state;
     this.amb.update(game, fdt, timeMs, ox, oy, vw, vh, night, wx, trim, calm);
     this.amb.drawWater(ctx, ox, oy - waterDrop, timeMs);
-    drawDistrictFloors(ctx, W, ox, oy, vw, vh, this.groundTex?.[TERRAIN.WOOD]);
+    drawDistrictFloors(ctx, W, ox, oy, vw, vh, this.groundTex?.[TERRAIN.WOOD], island ? groundSprites?.pavingTiles : null);
     drawMarinaSkylineReflection(ctx, W, ox, oy, vw, vh, waterDrop);
     // Rain rings, tidal flats and footprints sit on the terrain and water.
     // The raised deck covers them but still receives the shadows below.
@@ -932,7 +941,7 @@ export class Renderer {
       ctx = this.ctx = main;
       this.depth.finish();
       const { width, height } = this.canvas;
-      if (island && !this.island.warp(main, pj, dpr, width, height, W, ox, oy, this.depth.buf, this.depth.G, this._groundRasterScale(timeMs))) {
+      if (island && !this.island.warp(main, pj, dpr, width, height, W, ox, oy, this.depth.buf, this.depth.G, groundRasterScale, groundSprites)) {
         // Losing WebGL mid-frame should still leave a complete Canvas frame.
         island = this._islandFrame = cam.reliefSlopes = false;
         this._terrainPj = null;
@@ -941,6 +950,7 @@ export class Renderer {
         this.ctx = ground;
         ground.save();
         ground.globalCompositeOperation = 'destination-over';
+        groundSprites?.paintPavingFallback(ground, ox, oy);
         this._drawTerrainChunks(ox, oy, vw, vh);
         ground.fillStyle = '#16241a';
         ground.fillRect(0, 0, vw, vh);
@@ -1016,7 +1026,7 @@ export class Renderer {
     const { game } = this;
     // Keep the warning and aiming art sharp. Hold through short gaps between
     // warnings so the WebGL surface is not resized with each cast.
-    if (game.hazards?.length || game.aim || game.cine?.intro || game.player.target?.def?.boss) {
+    if (game.hazards?.length || game.aim || game.cine?.intro || game.player.target?.def?.boss || game.player.target?.worldBoss) {
       this._fullGroundUntil = timeMs + FULL_GROUND_HOLD_MS;
     }
     if (timeMs < this._fullGroundUntil) return 1;
@@ -2163,14 +2173,23 @@ export class Renderer {
   }
 
   _warmTravelTile() {
-    const { player } = this.game;
+    const { player, world, ui, teleports, waves } = this.game;
+    const pending = this._travelPreview;
+    if (pending && (!player.alive || pending.world !== world || pending.modal !== ui?.modal || pending.until <= gameNow())) {
+      this._travelPreview = null;
+    }
+    if (!player.alive) return null;
     const action = player.action;
     if (action?.type === 'travelboard' && action.warmArrival) return action.warmArrival;
     const ferry = action?.type === 'ferry' && action.obj?.destination;
     if (ferry) return this.game._nearestFree(ferry.x, ferry.y);
-    if (this._travelPreview?.until > gameNow()) return this._travelPreview;
-    this._travelPreview = null;
-    return null;
+    if (teleports?.cast?.warmArrival) return teleports.cast.warmArrival;
+    if (waves && action?.type === 'gate' && action.obj?.objId === 'wave_exit' && waves.active) {
+      const at = waves.ret;
+      return (at && this.game._nearestFree(at.x, at.y)) || world.respawnPoint;
+    }
+    if (waves && !waves.active && action?.type === 'gate') return waves.arena.start;
+    return this._travelPreview || null;
   }
 
   _arrivalProjection(vw, vh) {
@@ -2203,7 +2222,9 @@ export class Renderer {
   _warmRouteArt(vw, vh, frameStart, destination) {
     const { game } = this, { world } = game;
     const trim = game.lowFx || game.fxTrim;
-    if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held || performance.now() - frameStart > (trim ? 20 : 12)) return;
+    if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held || (destination && !canWarmTravelArt())) return;
+    const start = performance.now(), frameEnd = frameStart + (trim ? 20 : 12);
+    if (start >= frameEnd) return;
     const points = destination ? [] : this._lookAhead();
     const point = destination || points[1] || points[0];
     if (!point) { this._routeArt = null; return; }
@@ -2235,12 +2256,14 @@ export class Renderer {
     }
     if (job.obj >= job.objects.length && job.npc >= job.npcs.length) return;
     let requests = trim ? 1 : 2;
-    const end = performance.now() + 1;
+    const end = Math.min(start + 1, frameEnd);
+    const decode = !!destination;
     for (let checked = 0; requests && checked < 96 && performance.now() < end; checked++) {
+      if (decode && !canWarmTravelArt()) break;
       const o = job.objects[job.obj++];
-      if (o && warmObjectArt(o)) requests--;
-      const n = requests && job.npcs[job.npc++];
-      if (n?.alive && n.x >= left && n.x <= right && n.y >= top && n.y <= bottom && warmCreatureArt(n.npcId, n.def)) requests--;
+      if (o && warmObjectArt(o, decode)) requests--;
+      const n = requests && (!decode || canWarmTravelArt()) && job.npcs[job.npc++];
+      if (n?.alive && n.x >= left && n.x <= right && n.y >= top && n.y <= bottom && warmCreatureArt(n.npcId, n.def, decode)) requests--;
       if (job.obj >= job.objects.length && job.npc >= job.npcs.length) break;
     }
   }

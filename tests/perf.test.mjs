@@ -288,7 +288,7 @@ test('slow frames trim the extras first; the resolution only drops once they are
   for (let t = 6000; t < 18000; t += 33.4) capped.frame(5, t, 33.4);
   assert.equal(capped.trim, false, 'a quiet 30fps device can recover full quality');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /game\.fxTrim = governor\.frame\(now\(\) - t, t, elapsed\)/);
+  assert.match(main, /setTrim\(governor\.frame\(now\(\) - t, t, battery \? drawInterval : elapsed\)\)/);
   // A new governor scale re-sizes the canvas on any display.
   assert.match(main, /if \(viewportChanged \|\| autoScale !== governor\.scale\) \{\s*autoScale = governor\.scale;\s*resize\(\);/);
   const r = readFileSync(new URL('../src/render/renderer.js', import.meta.url), 'utf8');

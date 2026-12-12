@@ -127,7 +127,7 @@ export class CompactHud {
       this._lootCount++;
       this._lootText = this._lootCount > 1 ? `Loot · ${this._lootCount.toLocaleString('en-GB')} pickups` : loot;
     }
-    if (this.ui._coalesce) this.ui._coalesce('lootpeek', () => this.tick()); else this.tick();
+    if (this.ui._coalesce) this.ui._coalesce('lootpeek', () => this.tick(true)); else this.tick(true);
   }
 
   _peek() {
@@ -142,9 +142,10 @@ export class CompactHud {
     return el;
   }
 
-  tick() {
+  tick(lootOnly = false) {
     if (typeof document === 'undefined') return;
     const g = this.game, t = this.clock();
+    if (lootOnly) { this._renderLootPeek(t); return; }
     const root = this._root || (this._root = document.getElementById('game-root'));
     if (!root) return;
     // Out of a fight: an empty adrenaline bar has nothing to say.
@@ -177,7 +178,10 @@ export class CompactHud {
       this.renderAutoPause(mode, pause, action);
     }
     this.renderAutoPills();
+    this._renderLootPeek(t);
+  }
 
+  _renderLootPeek(t) {
     const chat = this._chat || (this._chat = document.getElementById('chatbox'));
     if (chat) {
       const peek = this._peek();

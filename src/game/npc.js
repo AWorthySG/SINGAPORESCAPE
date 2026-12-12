@@ -4,7 +4,7 @@ import { findPath } from '../engine/pathfinding.js';
 import { chebyshev, randInt, uid } from '../core/utils.js';
 import { AGGRO_FORGET_TILES, MAX_AGGRO_ATTACKERS } from '../config.js';
 import { mercTick } from './mercenary.js';
-import { creatureTick } from './creaturelife.js';
+import { creatureRestDue, creatureTick } from './creaturelife.js';
 
 // Build a per-instance def from the shared registry entry plus spawn overrides.
 // Supported opts: { aggressive:false } pacifies a mob, { aggressive:true } makes
@@ -57,7 +57,9 @@ export function normalMonsterDef(def, overworld = false) {
 export const HEAL_CAP_SHARE = 0.3;
 const HEAL_WINDOW_DECAY = 0.85;
 // Monsters further than this from the player (in tiles) don't idly wander.
-const WANDER_VIEW = 26;
+export const WANDER_VIEW = 26;
+// Spread off-screen idle decisions over four ticks without replaying missed ticks.
+export const DISTANT_IDLE_TICKS = 4;
 export const NIGHT_FAMILIES = new Set(['ghost', 'undead', 'wisp', 'bat']);
 
 // A world NPC. Monsters fight/wander; townsfolk just wander or stand still.
@@ -74,6 +76,7 @@ export class NPC extends Character {
     this.def = opts ? applySpawnOpts(getNpc(npcId), opts) : getNpc(npcId);
     this.spawnX = x;
     this.spawnY = y;
+    this._idleTickPhase = ((x ^ y ^ (x >> 3) ^ (y >> 2)) >>> 0) % DISTANT_IDLE_TICKS;
     this.wander = wander || this.def.wander || 0;
     // Monsters walk at half the player's pace, bosses slower still, so fights
     // can be chosen (and escaped) rather than sprung.
@@ -204,6 +207,17 @@ export class NPC extends Character {
   }
 
   // ---------------- Per-tick AI ----------------
+  canStaggerIdleTick(game) {
+    // Fight, recovery, route and respawn timers keep their usual cadence.
+    const d = this.def;
+    return this.alive && d.attackable && !d.boss && !d.fixed && !d.noDice && !this.ally
+      && !this.wave && !this.worldEvent && !this.temporary && !this.life && !this.mech
+      && !this.target && !this.moving && !this.path.length && this.hp === this.maxHp
+      && !this.wounds && !this.ignite && !this.recentDmg && !this.chatTimer
+      && !this.attackCooldown && !this.stunTicks && !this.aggroRetry && !this.repathCooldown
+      && !this.combatLatch && !this.telegraph && !this.slowTicks && !creatureRestDue(game, this);
+  }
+
   tick(game) {
     if (!this.alive) {
       if (this.respawnTimer > 0 && --this.respawnTimer <= 0) { this.respawn(); this.maybeChampion(game.isNight?.()); }

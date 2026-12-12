@@ -1005,13 +1005,33 @@ export function creatureCastImage(npcId, def) {
   return (def.boss && bossImage(npcId)) || speciesImage(artFamilyOf(def)) || creatureImage(def.sprite);
 }
 
+const travelDecodeAsked = new WeakSet();
+let travelDecodes = 0;
+
+/** Leave room for the pictures on screen while preparing another district. */
+export function canWarmTravelArt() { return travelDecodes < 4; }
+
+function warmCachedArt(cache, key, load, id, decode) {
+  const fresh = cache[key] === undefined;
+  const img = fresh ? load(id) : cache[key];
+  if (decode && img?.decode && canWarmTravelArt() && !travelDecodeAsked.has(img)) {
+    travelDecodeAsked.add(img);
+    travelDecodes++;
+    const settled = () => { travelDecodes--; };
+    img.decode().then(settled, settled);
+    return true;
+  }
+  return fresh && !!img;
+}
+
 /** Ask for the creature's painted body through the same cache used to draw it. */
-export function warmCreatureArt(npcId, def) {
-  const town = townFile(npcId), boss = def.boss && bossFile(npcId), species = speciesFile(artFamilyOf(def));
-  if (town) return !_townImg[town] && !!townImage(npcId);
-  if (boss) return !_bossImg[boss] && !!bossImage(npcId);
-  if (species) return !_speciesImg[species] && !!speciesImage(artFamilyOf(def));
-  return !_creatureImg[def.sprite] && !!creatureImage(def.sprite);
+export function warmCreatureArt(npcId, def, decode = false) {
+  const family = artFamilyOf(def);
+  const town = townFile(npcId), boss = def.boss && bossFile(npcId), species = speciesFile(family);
+  if (town) return warmCachedArt(_townImg, town, townImage, npcId, decode);
+  if (boss) return warmCachedArt(_bossImg, boss, bossImage, npcId, decode);
+  if (species) return warmCachedArt(_speciesImg, species, speciesImage, family, decode);
+  return warmCachedArt(_creatureImg, def.sprite, creatureImage, def.sprite, decode);
 }
 
 /** The same painted body and fit used to draw an actor, for its cast shadow. */
@@ -3511,10 +3531,10 @@ function hookBird(ctx, obj, r, time, note) {
 }
 const ORCHID_POT_KEYS = [0, 1, 2, 3].map((i) => `obj-orchid_pot-${i}`);
 /** Ask for the current painted picture. The visible sprite can request the rest of a loop. */
-export function warmObjectArt(obj) {
+export function warmObjectArt(obj, decode = false) {
   const type = obj.def.type;
   const key = STANDS_IN[type] || worldArtKey(obj);
-  return !_worldImg[key] && !!worldImage(key);
+  return warmCachedArt(_worldImg, key, worldImage, key, decode);
 }
 
 /** An orchid pot's painted picture for its stage, { img, box }, once loaded (all

@@ -31,6 +31,7 @@ export const SETTING_NOTES = {
   Music: 'Background music',
   Ambience: 'The sounds of the world around you',
   Graphics: 'Performance 2.5D uses lighter effects. Low also flattens the camera.',
+  '30 FPS battery mode': 'Draw the world up to 30 times a second to reduce power use.',
   'Depth view': 'Tilt the camera to see further across the world',
   'Camera angle': 'How far the depth view leans back',
   'Minimal HUD': 'Panels tuck away while you explore',
@@ -41,7 +42,7 @@ export const SETTING_NOTES = {
   'Reduce motion': 'Fewer flashes, pulses and shakes',
   'Screen shake': 'On big hits and crits',
   'Immersive HUD': 'Some of the HUD fades while you explore; a touch brings it back',
-  'Show performance': 'Frame times on screen, to show what is slow',
+  'Show performance': 'Show frame times and hitches during active play',
   'Tap outside a window to close it': 'Off: only the ✕ closes a window',
   Tips: 'Short hints as you play',
 };

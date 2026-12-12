@@ -45,6 +45,8 @@ test('frame figures: fps from the gaps, median and p95 frame time, and the scrip
   assert.ok(Math.abs(f.fps - 1000 / 110) < 1e-9);
   assert.equal(f.p50, 100);
   assert.equal(f.p95, 100);
+  assert.equal(f.longest, 300, 'a hitch can fall beyond even the p95');
+  assert.equal(f.hitches, 20);
   assert.deepEqual([f.upd, f.ren, f.work], [20, 40, 65]);
   assert.deepEqual([f.updMax, f.renMax], [20, 40]);
   gaps[9] = 250;   // two in twenty: the worst 5% now shows a hitch
@@ -121,13 +123,14 @@ test('the readout runs headless on a real game: frames, the window, pauses, chat
   assert.equal(lines[1], 'script 65.0 of 100 ms a frame');
   assert.equal(lines[2], 'upd 20.0 · draw 40.0 · rest 5.0');
   assert.equal(lines[3], 'slowest upd 20.0 · draw 40.0', 'the slow frames have left the window');
-  assert.equal(lines[4], 'canvas 780×1688 · 2.00 of 1x');
-  assert.equal(lines[5], 'res 85% · trim off · low gfx off');
+  assert.match(lines[4], /^longest frame 100 ms · \d+ at 80\+ ms$/);
+  assert.equal(lines[5], 'canvas 780×1688 · 2.00 of 1x');
+  assert.equal(lines[6], 'res 85% · trim off · low gfx off');
   const near = g.nearbyNpcs();
-  assert.equal(lines[6], `mobs ${creatureCounts(near, g.camera).drawn} drawn · ${near.filter((n) => n.attackable && !n.ally).length} alive near`);
+  assert.equal(lines[7], `mobs ${creatureCounts(near, g.camera).drawn} drawn · ${near.filter((n) => n.attackable && !n.ally).length} alive near`);
   const { used, size } = bagCounts(g.inventory);
   assert.ok(used > 0 && size >= used);
-  assert.match(lines[7], new RegExp(`^bag ${used}/${size} · chat 2\\.0 lines/s$`), 'a line every half second');
+  assert.match(lines[8], new RegExp(`^bag ${used}/${size} · chat 2\\.0 lines/s$`), 'a line every half second');
 
   // A hidden tab (seconds between frames) is a pause, not a slow frame, and
   // the time away doesn't water down the chat's lines a second.
@@ -168,9 +171,10 @@ test('off, it costs nothing: main.js loads the module only when on, and reads no
   assert.ok(!moduleGraph().includes('src/ui/perfhud.js'), 'not in the static import graph (or the preload list)');
   assert.match(main, /import\('\.\/ui\/perfhud\.js'\)/);
   assert.match(main, /const ph = perfHud, p0 = ph \? now\(\) : 0;/);
-  assert.match(main, /ph\?\.frame\(t, p1 - p0, p3 - p2\);/);
+  assert.match(main, /if \(drewWorld\) ph\.frame\(t, p1 - p0, p3 - p2\);/);
   // The readout is told about the frame after the governor has timed it.
-  assert.ok(main.indexOf('ph?.frame(') > main.indexOf('game.fxTrim = governor.frame('));
+  const governorAt = main.indexOf('setTrim(governor.frame(');
+  assert.ok(governorAt >= 0 && main.indexOf('ph.frame(') > governorAt);
   // Off by default, kept on this device, and the Settings button flips it.
   assert.match(main, /localStorage\.getItem\(PERF_KEY\) === '1'/);
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');

@@ -137,7 +137,8 @@ function showPerf(on) {
   if (!on) { perfHud?.remove(); perfHud = null; ui.measureMenuOpen = null; return; }
   import('./ui/perfhud.js').then((m) => {
     if (ui.perfOn && !perfHud) {
-      perfHud = new m.PerfHud(game, canvas, () => autoScale, () => renderer._islandFrame);
+      perfHud = new m.PerfHud(game, canvas, () => autoScale, () => renderer._islandFrame,
+        () => renderer.island.groundSpriteCount);
       ui.measureMenuOpen = (name, visible) => perfHud?.menuOpen(name, visible);
     }
   }).catch(() => {});
@@ -358,11 +359,15 @@ function frame(gameTime, dt, elapsed) {
     // (While loading under the painted title, only when a draw can ask for
     // pictures it hasn't yet: title.js loadingDrawDue.)
     else if (renderDue && !holdWorld && ((loadingTitle ? title.loadingDrawDue() : !title.worldHidden) || sceneNeedsRedraw)) {
-      renderer.render(gameTime, t);
+      renderer.render(gameTime, t, animated && !quiet);
       sceneNeedsRedraw = false;
       drewWorld = true;
       lastWorldDraw = gameTime;
-      nextBatteryDraw = battery ? gameTime + BATTERY_FRAME_MS : 0;
+      // Keep the target cadence across small refresh-rate differences. After a
+      // hitch or an immediate redraw, start the interval from this frame.
+      const onPace = nextBatteryDraw > 0 && gameTime + 0.5 >= nextBatteryDraw
+        && gameTime < nextBatteryDraw + BATTERY_FRAME_MS;
+      nextBatteryDraw = battery ? (onPace ? nextBatteryDraw : gameTime) + BATTERY_FRAME_MS : 0;
     }
     const p3 = ph ? now() : 0;
     // The minimap is out of sight behind the title: its first painting waits

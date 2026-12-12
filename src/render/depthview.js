@@ -37,9 +37,11 @@ const GROUND_RES = 0.85, GROUND_RES_TRIM = 0.7;   // (the second while frames ru
 // past this many screens of it, the canvas's resolution drops to keep its
 // pixel count (and the cost of painting it) about the same.
 const GROUND_SCREENS = 2.4;
-// Performance reduces the transparent effects layer before its WebGL upload.
+// Reduce the transparent effects layer before its WebGL upload.
 const GROUND_FX_RES = 0.68;
 const GROUND_FX_PIXELS = 900_000;
+const TRIM_GROUND_FX_RES = 0.84;
+const TRIM_GROUND_FX_PIXELS = 1_200_000;
 const GROUND_FX_SIZE_STEP = 32;
 const HAZE_TOP = 0.34;     // the haze reaches this far down the screen
 const SHADOW_MIN_H = 40;   // world px: shorter pictures (flowers, bushes, rocks) keep their contact shadow only
@@ -98,6 +100,7 @@ export const QUICK_MS = 34;      // ...and back under this, the count starts aga
 export const GIVE_UP_MS = 6000;  // ...for this long on end, with the extras trimmed: pause
 export const RETRY_MS = 45000;   // flat frames quick for this long: try the depth view again
 export const RETRY_QUICK_MS = 26;   // "quick" for a retry: flat frames this fast leave room for the tilt
+const BATTERY_RETRY_QUICK_MS = 35; // the 30 FPS cap adds time between even the lightest draws
 export const MAX_TRIES = 3;      // paused this many times in a visit: it waits for the player
 
 export class DepthGuard {
@@ -110,6 +113,7 @@ export class DepthGuard {
     this.pauses = 0;       // times paused this visit
     this.told = false;     // the note shown (once a visit)
     this._play = null; this._zone = null; this._px = null; this._py = null; this._intro = false;
+    this._batteryFrameRate = false;
   }
 
   /** Something that hitches the frames for a while (a jump, a boss's entrance):
@@ -128,6 +132,11 @@ export class DepthGuard {
     const playing = !game.cine?.held && this._play !== null && game.playMs !== this._play;
     this._play = game.playMs;
     if (!playing || !(dt > 0)) return null;
+    const batteryFrameRate = !!game.batteryFrameRate;
+    if (batteryFrameRate !== this._batteryFrameRate) {
+      this._batteryFrameRate = batteryFrameRate;
+      this.avg = this.flatAvg = this.slowMs = this.quickMs = 0;
+    }
     // Jumps (a teleport, an MRT or ferry ride, a respawn, a new region) and a boss's entrance.
     const p = game.player, zone = game.currentZoneName ?? null, intro = !!game.cine?.intro;
     if (p && this._px !== null && Math.max(Math.abs(p.x - this._px), Math.abs(p.y - this._py)) > 3) this.hold();
@@ -160,7 +169,8 @@ export class DepthGuard {
   _whilePaused(game, dt) {
     if (this.pauses >= MAX_TRIES) return null;   // it kept slowing things down: it waits for you now
     this.flatAvg = this.flatAvg ? this.flatAvg * 0.95 + dt * 0.05 : dt;
-    this.quickMs = this.flatAvg < RETRY_QUICK_MS ? this.quickMs + dt : 0;
+    const quick = this._batteryFrameRate ? BATTERY_RETRY_QUICK_MS : RETRY_QUICK_MS;
+    this.quickMs = this.flatAvg < quick ? this.quickMs + dt : 0;
     if (this.quickMs < RETRY_MS * 2 ** (this.pauses - 1)) return null;
     game.depthPaused = false;   // try again, quietly
     this.avg = 0; this.slowMs = 0; this.quickMs = 0;
@@ -245,7 +255,7 @@ export class DepthView {
    *  is returned scaled and clipped to the visible trapezoid, filled with
    *  `bg` or cleared for a transparent pass when `bg` is null. Returns null
    *  when there is no 2D context. */
-  begin(pj, D, bg, trim = false, performanceDepth = false, maxTextureSize = Infinity) {
+  begin(pj, D, bg, trim = false, performanceDepth = false, maxTextureSize = Infinity, keepDecalsSharp = false) {
     if (!this.ok) return null;
     if (!this.buf) {
       try { this.buf = document.createElement('canvas'); this.g = this.buf.getContext('2d'); } catch { this.g = null; }
@@ -254,15 +264,18 @@ export class DepthView {
     const area = Math.max(1, pj.fw * pj.fh);
     const screens = area / Math.max(1, pj.vw * pj.vh);
     const baseScale = D * (trim ? GROUND_RES_TRIM : GROUND_RES) * Math.min(1, Math.sqrt(GROUND_SCREENS / screens));
-    const scale = performanceDepth && bg === null
-      ? Math.min(baseScale * GROUND_FX_RES, Math.sqrt(GROUND_FX_PIXELS / area))
-      : baseScale;
+    const transparent = bg === null;
+    let scale = baseScale;
+    if (transparent && performanceDepth) {
+      scale = Math.min(baseScale * GROUND_FX_RES, Math.sqrt(GROUND_FX_PIXELS / area));
+    } else if (transparent && trim && !keepDecalsSharp) {
+      scale = Math.min(baseScale * TRIM_GROUND_FX_RES, Math.sqrt(TRIM_GROUND_FX_PIXELS / area));
+    }
     const G = this.G = Math.min(scale, (maxTextureSize - 1) / Math.max(1, pj.fw, pj.fh));
     const w = Math.ceil(pj.fw * G), h = Math.ceil(pj.fh * G);
     // Camera easing changes the projected dimensions a little each frame.
     // Keep a small margin in the transparent canvas so WebGL can update its
     // existing texture instead of reallocating it whenever the camera moves.
-    const transparent = bg === null;
     const width = transparent ? groundFxSize(w, this.buf.width, maxTextureSize) : w;
     const height = transparent ? groundFxSize(h, this.buf.height, maxTextureSize) : h;
     if (this.buf.width !== width) this.buf.width = width;

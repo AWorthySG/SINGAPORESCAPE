@@ -20,8 +20,8 @@ export function diveShoreAt(world, reef) {
   return fallback;
 }
 
-// Inlay the mask at the standing tile, once per chunk and once per shared approach.
-export function paintDiveShoreTiles(ctx, world, x0, y0, x1, y1) {
+// Place one mask per shared approach, whether drawn in the Canvas chunks or atlas.
+export function visitDiveShoreTiles(world, x0, y0, x1, y1, visit) {
   const nearby = world.objectsIn?.(x0 - 1, y0 - 1, x1, y1);
   if (!nearby) return;
   const seen = new Set();
@@ -32,17 +32,27 @@ export function paintDiveShoreTiles(ctx, world, x0, y0, x1, y1) {
     const key = at.y * world.width + at.x;
     if (seen.has(key)) continue;
     seen.add(key);
-    const x = (at.x - x0 + .5) * TILE, y = (at.y - y0 + .5) * TILE;
-    ctx.fillStyle = '#315b64';
-    ctx.beginPath(); ctx.ellipse(x, y, 10, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fdf2d1';
-    ctx.beginPath();
-    ctx.ellipse(x - 3, y, 3.4, 2.5, 0, 0, Math.PI * 2);
-    ctx.ellipse(x + 3, y, 3.4, 2.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fdf2d1'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(x + 6, y); ctx.lineTo(x + 8, y - 1); ctx.lineTo(x + 8, y - 4); ctx.stroke();
+    visit(at.x, at.y);
   }
+}
+
+export function paintDiveShoreTiles(ctx, world, x0, y0, x1, y1) {
+  visitDiveShoreTiles(world, x0, y0, x1, y1, (x, y) => {
+    paintDiveShoreInlay(ctx, (x - x0) * TILE, (y - y0) * TILE);
+  });
+}
+
+export function paintDiveShoreInlay(ctx, px, py) {
+  const x = px + TILE / 2, y = py + TILE / 2;
+  ctx.fillStyle = '#315b64';
+  ctx.beginPath(); ctx.ellipse(x, y, 10, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fdf2d1';
+  ctx.beginPath();
+  ctx.ellipse(x - 3, y, 3.4, 2.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 3, y, 3.4, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#fdf2d1'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(x + 6, y); ctx.lineTo(x + 8, y - 1); ctx.lineTo(x + 8, y - 4); ctx.stroke();
 }
 
 export const DIVE_BED_BOX = [37, 26, 11];

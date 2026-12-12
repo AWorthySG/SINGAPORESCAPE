@@ -8,8 +8,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findPath } from '../src/engine/pathfinding.js';
 import { Game } from '../src/game/game.js';
+import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { chebyshev } from '../src/core/utils.js';
+import { TILE } from '../src/config.js';
 
 function fakeStorage() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }
 
@@ -164,8 +166,7 @@ test('an aggressive monster only asks your fight level when close enough to care
   assert.equal(far.target, p, 'one strong enough comes for you');
 });
 
-test('monsters keep one shape: what a fight hangs on them later is declared when they are made', async () => {
-  const { NPC } = await import('../src/game/npc.js');
+test('monsters keep one shape: what a fight hangs on them later is declared when they are made', () => {
   const fresh = new Set(Object.keys(new NPC('feral_rat', 1, 1)));
   for (const k of ['wounds', 'slowTicks', '_baseStepMul', '_bossBase', '_bossScaledDef', '_bossScale', 'mech', 'mechHealer', 'life', 'artId', 'wave', 'worldEvent', '_greetedAt', '_remarkAt'])
     assert.ok(fresh.has(k), `${k} is made with the monster`);
@@ -182,4 +183,46 @@ test('monsters keep one shape: what a fight hangs on them later is declared when
     const added = Object.keys(n).filter((k) => !fresh.has(k));
     assert.deepEqual(added, [], `${n.npcId} gained ${added.join(', ')} after it was made`);
   }
+});
+
+test('distant idle decisions take turns while visible creatures, combat and respawns get every tick', () => {
+  globalThis.localStorage = fakeStorage(); clearSave();
+  const g = new Game();
+  const p = g.player;
+  p.x = 50; p.y = 80;
+  g.isNight = () => false;
+  g.camera.resize(640, 400);
+  g.camera.follow(p.x * TILE, p.y * TILE, 1);
+  const rat = (x) => new NPC('feral_rat', x, p.y, 0, { aggressive: false });
+  const idle = [80, 81, 82, 83].map(rat);
+  const near = rat(55), chasing = rat(81), dead = rat(82), beyond = rat(100);
+  chasing.target = p;
+  dead.die(); dead.respawnTimer = 4;
+  g.npcs = [...idle, near, chasing, dead, beyond];
+  const calls = new Map(g.npcs.map((n) => [n, []]));
+  const tickNpc = g._tickWorldNpc;
+  g._tickWorldNpc = (n) => {
+    calls.get(n).push(g.tickCount);
+    if (n === dead) tickNpc.call(g, n);
+  };
+  for (let tick = 1; tick <= 4; tick++) {
+    g.tickCount = tick;
+    g._tickWorldNpcs();
+    assert.equal(dead.alive, tick === 4);
+  }
+  assert.deepEqual(idle.flatMap((n) => calls.get(n)).sort(), [1, 2, 3, 4]);
+  assert.ok(idle.every((n) => calls.get(n).length === 1));
+  for (const n of [near, chasing, dead]) assert.deepEqual(calls.get(n), [1, 2, 3, 4]);
+  assert.deepEqual(calls.get(beyond), []);
+
+  g.camera.follow(81 * TILE, p.y * TILE, 1);
+  g.tickCount = 5;
+  g._tickWorldNpcs();
+  assert.ok(idle.every((n) => calls.get(n).at(-1) === 5), 'the camera brings distant visible creatures to full rate');
+  p.x += 9;
+  g.camera.follow(p.x * TILE, p.y * TILE, 1);
+  g.tickCount = 6;
+  g._tickWorldNpcs();
+  assert.ok(idle.every((n) => calls.get(n).at(-1) === 6), 'walking nearer resumes full updates immediately');
+  assert.ok(idle.every((n) => calls.get(n).length === 3), 'missed ticks are never replayed');
 });

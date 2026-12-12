@@ -1,6 +1,7 @@
 import { TILE } from '../config.js';
 import { MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
 import { GROUND_CHUNK, ISLAND_OCEAN_RGB, buildGroundChunk } from './island-mesh.js';
+import { GroundSpriteBatch } from './ground-sprites.js';
 
 const CHUNK_PX = GROUND_CHUNK * TILE;
 const MAX_LIFT = (MAX_LEVEL + 1) * RELIEF_STEP;
@@ -119,6 +120,7 @@ export class IslandGround {
     this.chunks = new Map();
     this.world = this.terrain = this.relief = null;
     this.textureWidth = this.textureHeight = 0;
+    this.groundSpriteCount = 0;
   }
 
   get ready() {
@@ -136,6 +138,8 @@ export class IslandGround {
           event.preventDefault();
           this.gl = null;
           this.chunks.clear();
+          this._groundSprites = null;
+          this.groundSpriteCount = 0;
           this.onContextChange?.(false);
         });
         canvas.addEventListener('webglcontextrestored', () => {
@@ -179,6 +183,8 @@ export class IslandGround {
       this.texture = texture;
       this.textureWidth = this.textureHeight = 0;
       this.maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      this._groundSprites = null;
+      this._groundSpritesUnavailable = false;
       this.gl = gl;
     } catch {
       this.gl = null;
@@ -314,9 +320,24 @@ export class IslandGround {
     gl.disableVertexAttribArray(overlay.Corner);
   }
 
+  prepareGroundSprites(world, pj, ox, oy) {
+    if (!this.gl || this._groundSpritesUnavailable || !world.terrainAt) return null;
+    const batch = this._groundSprites ||= new GroundSpriteBatch(this.gl, program);
+    try {
+      batch.prepare(world, pj, ox, oy);
+      return batch;
+    } catch {
+      batch.dispose();
+      this._groundSprites = null;
+      this._groundSpritesUnavailable = true;
+      return null;
+    }
+  }
+
   /** Draw visible terrain and flat decals into one offscreen frame. The
    * renderer can use the regular Canvas path when this returns false. */
-  warp(ctx, pj, D, W, H, world, ox, oy, overlayCanvas, G, scale = 1) {
+  warp(ctx, pj, D, W, H, world, ox, oy, overlayCanvas, G, scale = 1, batch = null) {
+    this.groundSpriteCount = 0;
     if (!this.ready || !W || !H) return false;
     const { canvas, gl } = this;
     if (overlayCanvas && (overlayCanvas.width > this.maxTextureSize || overlayCanvas.height > this.maxTextureSize)) return false;
@@ -330,10 +351,12 @@ export class IslandGround {
       // Projection uses the displayed size. The viewport can shade fewer
       // pixels while sprites, ground cues and input keep their screen positions.
       this._drawGround(pj, D, W, H, world, ox, oy);
+      batch?.draw(pj, D, W, H, ox, oy);
       if (overlayCanvas?.width && overlayCanvas?.height) this._drawOverlay(pj, D, W, H, overlayCanvas, G || D);
       if (gl.isContextLost()) return false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(canvas, 0, 0, W, H);
+      this.groundSpriteCount = batch?.count || 0;
       return true;
     } catch {
       for (const chunk of this.chunks.values()) gl.deleteBuffer(chunk.buffer);
@@ -342,6 +365,8 @@ export class IslandGround {
       gl.deleteTexture(this.texture);
       gl.deleteProgram(this.ground.program);
       gl.deleteProgram(this.overlay.program);
+      this._groundSprites?.dispose();
+      this._groundSprites = null;
       this.gl = null;
       return false;
     }
