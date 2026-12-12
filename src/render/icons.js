@@ -20,7 +20,7 @@ import { CHAMPION_GEAR } from '../data/championGear.js';
 import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
 import { PROFESSION_BY_ID, PROFESSIONS } from '../data/professions.js';
 import { ISLAND_TRADES, TRADE_ITEM_ART } from '../data/islandTrades.js';
-import { AWORTHY_CREST, AWORTHY_EQUIPMENT } from '../data/aworthyEquipment.js';
+import { AWORTHY_CREST, AWORTHY_EQUIPMENT, HIGH_TIERS, highGearId } from '../data/aworthyEquipment.js';
 import { COGS, GADGET_KINDS, GRADES, gadgetId, TINKER_ITEM_IDS } from '../data/tinkering.js';
 import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems } from '../data/enchanting.js';
   const OL = '#22304A';                 // A-Worthy navy ink outline
@@ -1144,9 +1144,18 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const { id } of CHAMPION_GEAR) ITEM_ART.add(id);
   ITEM_ART.add(AWORTHY_CREST);
   I[AWORTHY_CREST] = I.merdeka_medallion;
+  for (const { material, fallback } of HIGH_TIERS) {
+    ITEM_ART.add(material);
+    I[material] = I[fallback] || I.ruby;
+  }
   for (const { id, base } of AWORTHY_EQUIPMENT) {
     ITEM_ART.add(id);
     I[id] = I[base] || I.coins;
+    for (const tier of HIGH_TIERS) {
+      const gear = highGearId(tier, id);
+      ITEM_ART.add(gear);
+      I[gear] ||= I[id];
+    }
   }
   for (const id of TRADE_ITEM_ART) {
     ITEM_ART.add(id);
@@ -1291,10 +1300,9 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     ['codex_quill', 'feather'], ['mosquito_net_cape', 'pilgrim_cape']]) I[id] = I[from] || I.coins;
   // Gun rounds' vector fallback: their metal's bar (steel for the special rounds).
   for (const r of ROUNDS) I[`${r}_rounds`] ||= I[`${r}_bar`] || I.steel_bar || I.coins;
-  // High-tier variants borrow tinted paintings in the artFrom pass below.
-  // Keep the original vector as a fallback when the picture cannot load.
+  // Fieldwork fittings have their own paintings and keep the base vector as fallback.
   for (const [id, it] of Object.entries(ITEMS)) if (it.sidegrade || it.fieldBase || it.tags?.includes('field_find')) {
-    if (!it.highTier) ITEM_ART.add(id);
+    ITEM_ART.add(id);
     I[id] ||= I[it.fieldBase] || (it.artFrom && I[it.artFrom[0]]) || I.coins;
   }
   for (const [id, it] of Object.entries(ITEMS)) if (it.artFrom) {

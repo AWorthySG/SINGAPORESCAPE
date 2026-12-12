@@ -41,7 +41,7 @@ test('each workshop design grows stronger from Sunstone through A-Worthy and kee
       assert.ok(!seen.has(id), id);
       seen.add(id);
       assert.equal(item.highTier, tier.key, id);
-      assert.ok(ITEMS[item.artFrom?.[0]], id);
+      assert.equal(item.artFrom, undefined, id);
       assert.deepEqual([equip.slot, equip.weaponType, equip.family], [model.slot, model.weaponType, model.family], id);
       assert.deepEqual(new Set(Object.values(equip.req)), new Set([tier.level]), id);
       const total = totalStats(equip);
@@ -49,6 +49,7 @@ test('each workshop design grows stronger from Sunstone through A-Worthy and kee
       higher = total;
       const fitting = ITEMS[fieldGearId(id)];
       assert.equal(fitting.fieldBase, id);
+      assert.equal(fitting.artFrom, undefined, fitting.id);
       assert.deepEqual(fitting.equip.req, item.equip.req, id);
       assert.ok(workshopRecipe(id, tier.level).inputs.some((i) => i.id === tier.material), id);
     }
@@ -62,7 +63,7 @@ test('workshop materials come from crafting or one guaranteed reward per native 
   g._autoLoot = (drops) => { loot = drops; };
   for (const { key, material, level, inputs, boss } of HIGH_TIERS) {
     assert.equal(ITEMS[material].highTier, key);
-    assert.ok(ITEMS[ITEMS[material].artFrom?.[0]], material);
+    assert.equal(ITEMS[material].artFrom, undefined, material);
     assert.deepEqual(workshopRecipe(material, level).inputs.map((i) => [i.id, i.qty]), inputs);
     const sources = itemSources(material);
     assert.deepEqual(sources.map((s) => s.kind).sort(), ['drop', 'recipe'], material);

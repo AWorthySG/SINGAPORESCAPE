@@ -202,10 +202,7 @@ export function addFieldworkItems(items) {
     if (stat) bonuses[stat] -= loss;
     bonuses[gain] = (bonuses[gain] || 0) + Math.max(1, Math.round(loss * 1.2));
     const { signature, ...original } = item;
-    // Keep the tier's tint on the matching fieldwork painting.
-    const artFrom = item.highTier && item.artFrom
-      ? [fieldGearId(item.artFrom[0]), item.artFrom[1]]
-      : item.sidegrade ? item.artFrom : undefined;
+    const artFrom = item.sidegrade ? item.artFrom : undefined;
     items[fieldGearId(id)] = { ...original, name: `${item.name} · fieldwork`, fieldBase: id, artFrom,
       examine: `A fieldwork fitting of ${item.name.toLowerCase()}. ${loss ? `Trades ${stat === 'magicStr' ? 'magic strength' : stat} for ${gain === 'hp' ? 'health' : gain}.` : 'Adds a little protection.'}`,
       equip: { ...equip, ...(signature ? { classId: signature.classId } : {}), bonuses } };
