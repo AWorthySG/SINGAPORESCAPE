@@ -45,6 +45,7 @@ export const KEYBOARD_GROUPS = [
   ]],
   ['Quick actions', [
     ['Interact with the nearest target', 'E'],
+    ['Interact outside an attack', 'Space'],
     ['Go to the nearest bank', 'Shift+E', 'N'], ['Go to the next quest step', 'Shift+Q', 'J'],
     ['Equip best in slot', EQUIP_BEST_SHORTCUT],
     ['Open Refine for focused gear or your weapon', REFINE_SHORTCUT],

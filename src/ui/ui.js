@@ -801,7 +801,7 @@ export class UI {
     if (verb && noun && a?.nodeType === 3 && nounText) { setText(a, verb); setText(nounText, noun); }
     else if (verb && !noun && a?.nodeType === 3 && !b) setText(a, verb);
     else words.innerHTML = noun ? `${escapeHtml(verb)}<span class="ib-noun">${escapeHtml(noun)}</span>` : escapeHtml(verb);
-    btn.title = label ? [label[0], label[1]].filter(Boolean).join(' ') : 'Interact with the nearest thing (E)';
+    btn.title = label ? [label[0], label[1]].filter(Boolean).join(' ') : 'Interact with the nearest thing (E or Space outside an attack)';
     btn.setAttribute?.('aria-label', btn.title);
   }
 

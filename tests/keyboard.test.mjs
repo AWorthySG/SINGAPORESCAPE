@@ -235,9 +235,33 @@ test('browser modifiers, held keys, text fields and native focus keep their own 
   assert.equal(press('n', { target: { tagName: 'INPUT' } }), false);
   assert.equal(press('Tab', { shiftKey: true }), false);
   assert.equal(press('Tab', { target: control }), false);
-  assert.equal(press(' '), false);
+  assert.equal(press(' ', { shiftKey: true }), false);
+  assert.equal(press(' ', { repeat: true }), false);
+  assert.equal(press(' ', { target: { tagName: 'INPUT' } }), false);
   assert.equal(press(' ', { target: control }), false);
   assert.deepEqual(calls, []);
+});
+
+test('Space interacts with the world and preserves the attack across retargeting', () => {
+  const { game, calls, press } = fixture();
+  assert.equal(press(' '), true);
+  assert.deepEqual(calls, [['interact']]);
+
+  const npc = { alive: true };
+  game.player.action = { type: 'attack', npc };
+  game.tickCount++;
+  assert.equal(press(' '), true);
+  assert.equal(game.play.handsOnTick, 10);
+
+  npc.alive = false;
+  game.autoBattle = game._autoRetarget = true;
+  assert.equal(press(' '), true);
+  assert.deepEqual(calls, [['interact']]);
+  assert.equal(press('E'), true, 'E remains an explicit interaction');
+
+  game._autoRetarget = false;
+  assert.equal(press(' '), true, 'idle Auto Battle leaves Space available');
+  assert.deepEqual(calls, [['interact'], ['interact'], ['interact']]);
 });
 
 test('a foreground window keeps game keys quiet and Escape closes just the top window', () => {
@@ -246,6 +270,7 @@ test('a foreground window keeps game keys quiet and Escape closes just the top w
   assert.equal(press('1'), false);
   assert.equal(press('!', { code: 'Digit1', shiftKey: true }), false);
   assert.equal(press('t'), false);
+  assert.equal(press(' '), false);
   assert.equal(press('Escape', { target: { tagName: 'INPUT' } }), true);
   assert.equal(press('t'), true);
   assert.deepEqual(calls, [['close'], ['auto battle']]);
