@@ -226,12 +226,14 @@ test('uploads are throttled to one a minute, and back off quietly while offline'
   assert.equal(a.sync.last.savedAt, 3000);
 });
 
-test('no API here (npm start), a 401, or no network: everything stays quiet and guest play carries on', async () => {
+test('an absent API, 401 or unavailable network cannot open a new game session', async () => {
   globalThis.localStorage = memStorage();
   // A static server answers /api/... with a 404 page.
   const html404 = async () => ({ status: 404, ok: false, headers: { get: () => 'text/html' }, json: async () => { throw new Error('html'); } });
   const s = new CloudSync({ api: new CloudApi({ fetchImpl: html404 }) });
   assert.equal(s.status, 'guest');
+  assert.equal(await s.boot(), false);
+  assert.equal(s.canPlay, false);
   const r = await s.login('someone', 'password-123');
   assert.equal(r.ok, false);
   assert.equal(r.error, 'Accounts unavailable here.');
@@ -260,6 +262,47 @@ test('no API here (npm start), a 401, or no network: everything stays quiet and 
   b.sync.logout();
   assert.deepEqual([b.sync.status, b.sync.signedIn], ['guest', false]);
   assert.ok(b.storage.getItem(SAVE_KEY));
+});
+
+test('a remembered login requires server verification and a settled save on each visit', async () => {
+  const srv = server();
+  const a = device(srv);
+  storeSave(a, 1234);
+  const signed = await a.sync.signup('login_gate', 'password-123', '', { deferSync: true });
+  assert.ok(signed.data.recoveryCode);
+  assert.equal(srv.net.calls.length, 1, 'no save work before recovery acknowledgement');
+  assert.equal(a.sync.canPlay, false);
+  assert.equal(await a.sync.boot(), true);
+  assert.equal(a.sync.last.savedAt, 1234);
+  assert.equal(a.sync.canPlay, true);
+  const next = new CloudSync({ api: new CloudApi({ fetchImpl: srv.fetchImpl }), now: srv.clock.now });
+  assert.equal(next.canPlay, false);
+  srv.net.down = true;
+  assert.equal(await next.boot(), false);
+  assert.equal(next.canPlay, false);
+  srv.net.down = false;
+  assert.equal(await next.boot(), true);
+  srv.clock.advance(31 * 86400e3);
+  assert.equal(next.canPlay, false);
+  assert.equal(await next.boot(), false);
+  assert.equal(next.signedIn, false);
+  assert.equal(rawSavedAt(a.storage.getItem(SAVE_KEY)), 1234);
+});
+
+test('a login in another tab stops uploads from the previous account', async () => {
+  const srv = server();
+  const a = device(srv);
+  storeSave(a, 1400);
+  await a.sync.signup('first_user', 'password-123');
+  const second = new CloudSync({ api: new CloudApi({ fetchImpl: srv.fetchImpl }), now: srv.clock.now });
+  await second.signup('other_user', 'password-123', '', { deferSync: true });
+  assert.equal(await second.boot(), true);
+  assert.equal(second.localSave(), null);
+  storeSave(a, 2300);
+  assert.equal(await a.sync.uploadNow(), false);
+  a.sync.logout();
+  assert.ok(second.currentSession());
+  assert.equal(second.localSave().summary.savedAt, 2300);
 });
 
 test('the game still boots and saves headlessly with the accounts code in place', async () => {

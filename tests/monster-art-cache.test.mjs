@@ -13,27 +13,31 @@ import { raceBadgeImage } from '../src/render/raceart.js';
 import { RACES } from '../src/data/races.js';
 
 const source = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+const activeCache = source.match(/const CACHE = '([^']+)'/)[1];
 
 function artworkCache() {
   const scope = 'https://game.invalid/SINGAPORESCAPE/';
   const previous = { ok: true };
   const revised = { ok: true, type: 'basic', clone: () => revised };
-  const entries = new Map([['awa-v1', new Map()]]);
+  const entries = new Map([[activeCache, new Map()]]);
   const getCache = (name) => {
     if (!entries.has(name)) entries.set(name, new Map());
     return entries.get(name);
   };
   const requests = [];
   let offline = false;
-  let handleFetch;
+  const listeners = {};
   runInNewContext(source, {
     URL,
     self: {
       location: { origin: new URL(scope).origin },
       registration: { scope },
-      addEventListener: (type, callback) => { if (type === 'fetch') handleFetch = callback; },
+      addEventListener: (type, callback) => { listeners[type] = callback; },
+      clients: { claim() {} },
     },
     caches: {
+      keys: async () => [...entries.keys()],
+      delete: async (name) => entries.delete(name),
       match: async (req, opts) => {
         const caches = opts?.cacheName ? [getCache(opts.cacheName)] : [...entries.values()];
         if (!opts?.ignoreSearch) return caches.map((cache) => cache.get(req.url)).find(Boolean);
@@ -48,15 +52,37 @@ function artworkCache() {
       return revised;
     },
   });
-  const request = (path) => new Promise((resolve) => {
-    handleFetch({ request: { method: 'GET', url: scope + path }, respondWith: resolve });
-  });
+  const request = (path, options = {}) => {
+    let response;
+    listeners.fetch({ request: { method: 'GET', url: scope + path, ...options }, respondWith: (res) => { response = res; } });
+    return response;
+  };
   return {
-    previous, revised, request, requests,
-    seed: (path, cache = 'awa-v1') => getCache(cache).set(scope + path, previous),
+    previous, revised, request, requests, entries,
+    activate: () => new Promise((resolve) => listeners.activate({ waitUntil: resolve })),
+    seed: (path, cache = activeCache) => getCache(cache).set(scope + path, previous),
     setOffline: (isOffline) => { offline = isOffline; },
   };
 }
+
+test('login release retires guest pages and bundles while keeping installed media', async () => {
+  const { seed, activate, entries, request, revised } = artworkCache();
+  const retained = ['awa-artwork-2', 'awa-painted-island-1', 'awa-content-pack-index', 'awa-content-pack-body-example'];
+  for (const cache of retained) seed('assets/logo.svg', cache);
+  for (const path of ['index.html', 'preview-25d/', 'js/main-X5LSJXLN.js']) seed(path, 'awa-v1');
+  await activate();
+  assert.equal(entries.has('awa-v1'), false);
+  for (const cache of retained) assert.equal(entries.get(cache)?.size, 1);
+  assert.equal(await request('js/main-X5LSJXLN.js'), revised);
+});
+
+test('the worker leaves all API and authorised requests to the network', () => {
+  const { request, requests } = artworkCache();
+  assert.equal(request('api/auth', { method: 'POST' }), undefined);
+  assert.equal(request('api/save?meta=1'), undefined);
+  assert.equal(request('profile', { headers: new Headers({ Authorization: 'Bearer example' }) }), undefined);
+  assert.equal(requests.length, 0);
+});
 
 test('hashed builds reuse exact cached files while the page checks for a new release', async () => {
   const { previous, revised, request, requests, seed } = artworkCache();
@@ -123,7 +149,7 @@ test('new character and map paintings load fresh and remain available offline', 
     'assets/world/ground-grass.webp', 'assets/maps/singapore-atlas.webp', 'assets/mascot-login.webp',
     'assets/icons/item-diamond.webp', 'assets/icons/tab-skills.webp']) {
     const oldArt = /^assets\/(?:creatures|world|icons)\//.test(path);
-    seed(path, oldArt ? 'awa-artwork-2' : 'awa-v1');
+    seed(path, oldArt ? 'awa-artwork-2' : activeCache);
     setOffline(true);
     assert.equal(await request(path), previous);
     setOffline(false);

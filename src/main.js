@@ -12,14 +12,16 @@ import { bossBarOpponent } from './ui/bossbar.js';
 import { now } from './core/utils.js';
 import { LoopController, MAX_FRAME_DELTA_MS, clearGameTimer, gameNow, requestGameFrame, setGameInterval, useLoopController } from './core/loop-controller.js';
 import { TILE } from './config.js';
-import { beginBackgroundSaves, saveGame, savesAreSuppressed, watchForImports } from './game/save.js';
+import { beginBackgroundSaves, saveGame, savesAreSuppressed, suppressSaves, watchForImports } from './game/save.js';
 import { BackgroundProgress } from './game/background.js';
 import { handsOn } from './game/playbalance.js';
 import { receiveTransfer, forwardToNewHome } from './game/transfer.js';
 import { initPwa } from './pwa.js';
 import { TitleScreen } from './ui/title.js';
 import { installCinematicUI } from './ui/cinematicui.js';
-import { cloud } from './game/cloud.js';
+import { ACCOUNT_KEY, cloud } from './game/cloud.js';
+import { ACCOUNT_OWNER_KEY } from './game/accountsave.js';
+import { initAccountUi, requireAccount } from './ui/accountui.js';
 import { installLinks } from './ui/links.js';
 import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
 import { FxGovernor, judgeFrames } from './render/governor.js';
@@ -43,13 +45,14 @@ const canvas = document.getElementById('game-canvas');
 // alpha-blending it against the page every frame.
 const ctx = canvas.getContext('2d', { alpha: false });
 
-// A save handed over from the game's old home at a-worthy.com (see transfer.js):
-// imported before the game starts, then the page reloads into it.
-receiveTransfer();
 // On the old github.io address: hand the player over to the new one, and don't
 // start a game here meanwhile (this await never finishes; the page is leaving).
 if (forwardToNewHome()) await new Promise(() => {});
-// Installable as an app, and playable offline once loaded (see pwa.js, sw.js).
+// Remove transferred save codes from the address bar while signing in.
+// Apply them only once the correct player's device save has been selected.
+const transferHash = location.hash.startsWith('#transfer=') ? location.hash : '';
+if (transferHash) history.replaceState(null, '', location.pathname + location.search);
+// Artwork is cacheable. Opening a session always needs the account service.
 const workerRegistered = initPwa();
 
 const loop = new LoopController();
@@ -65,12 +68,45 @@ const title = new TitleScreen(document.getElementById('splash'), { lowFx: lowGfx
 // Its own pictures are asked for at once: the connection is free while the world is built.
 title.warm();
 const cloudSync = cloud();
-const cloudBoot = cloudSync.boot();
-// Let the title paint before synchronous world generation. The save can
-// arrive during world generation, and is settled before game.start reads it.
+// No world, player input, autosave or debug handle exists until the server
+// verifies the account and the player has resolved any save conflict.
+await requireAccount();
+let leavingSession = false;
+function returnToLogin() {
+  if (leavingSession) return;
+  leavingSession = true;
+  suppressSaves();
+  loop.stop();
+  cloudSync.setPaused(true);
+  document.body.inert = true;
+  document.body.classList.add('account-required', 'title-on');
+  document.getElementById('game-root')?.setAttribute('hidden', '');
+  location.reload();
+}
+function sessionCurrent() {
+  return !leavingSession && cloudSync.canPlay && cloudSync.currentSession();
+}
+cloudSync.onChange(c => { if (!c.signedIn) returnToLogin(); });
+window.addEventListener('storage', event => {
+  if ((event.key === null || event.key === ACCOUNT_KEY || event.key === ACCOUNT_OWNER_KEY) &&
+      !sessionCurrent()) returnToLogin();
+});
+window.addEventListener('pageshow', () => { if (!sessionCurrent()) returnToLogin(); });
+// Re-arm long sessions in pieces below the browser's maximum timer delay.
+function expireSession() {
+  if (leavingSession) return;
+  if (!cloudSync.canPlay) cloudSync._signedOut();
+  else setTimeout(expireSession, Math.min(86400000, cloudSync.expiresAt - Date.now()));
+}
+expireSession();
+if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
+if (transferHash && receiveTransfer({ hash: transferHash, pathname: location.pathname,
+  search: location.search, reload: () => location.reload() })) await new Promise(() => {});
+// Let the title paint before synchronous world generation.
 await new Promise((resolve) => requestGameFrame(() => requestGameFrame(resolve)));
+if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
 const game = new Game({ layout: 'singapore' });
-await cloudBoot;
+game.ownsDeviceSave = () => cloudSync.currentSession();
 if (!loop.active) await loop.whenActive();
 
 game.lowFx = lowGfx;
@@ -179,7 +215,7 @@ let bossFxTick = -1;
 // Accounts: background cloud uploads, the Account button on the title, the cloud toast.
 cloudSync.setPaused(!loop.active);
 cloudSync.attach(game);
-import('./ui/accountui.js').then((m) => m.initAccountUi(document.getElementById('splash'))).catch(() => {});
+initAccountUi(document.getElementById('splash'));
 // Postcard mode: the camera button that frames the view as a shareable postcard.
 import('./ui/photomode.js').then((m) => m.initPhotoMode(game, canvas)).catch(() => {});
 
@@ -409,7 +445,7 @@ function resumePresentation() {
 }
 const background = new BackgroundProgress(game, {
   loop,
-  canPlay: () => !title.active && !cloudSync.choice && !savesAreSuppressed() && !!endBackgroundSaves?.isCurrent(),
+  canPlay: () => !title.active && sessionCurrent() && !cloudSync.choice && !savesAreSuppressed() && !!endBackgroundSaves?.isCurrent(),
   checkpoint,
   onFinish() {
     if (loop.active) resumePresentation();
@@ -440,6 +476,7 @@ loop.onBackgroundChange = (away) => {
   }
 };
 loop.onResume = () => {
+  if (!sessionCurrent()) { returnToLogin(); return; }
   if (!background.running) resumePresentation();
   playFrom = -1;
   nextQuietDraw = 0;
@@ -466,6 +503,7 @@ function startContentPack() {
 if (!title.active) startContentPack();
 function hideSplash() {
   if (!title.ready || title.leaving) return;
+  if (!sessionCurrent()) { returnToLogin(); return; }
   game.audio.unlock();
   // Hand the camera back and open the class picker when needed.
   title.exit(() => {

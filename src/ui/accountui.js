@@ -1,12 +1,5 @@
-// The Account window: sign up, log in, log out, recover a password, and choose
-// between two saves when the cloud's and this device's have both moved on.
-// Opened from the title screen (an "Account" button under Enter) and from
-// Settings. Guest play never needs it: without an account the game saves on
-// this device as it always has.
-//
-// It is its own overlay above the title screen (z-index in styles/accounts.css),
-// and it keeps every key press to itself so typing a password never moves the
-// hero or enters the game. Browser only: main.js and ui.js load it, tests don't.
+// Account access before the game starts, then the Account window on the
+// title screen and in Settings. Both share the save comparison and controls.
 import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
 import { cloud, STATUS_TEXT } from '../game/cloud.js';
 import { CLASS_BY_ID } from '../data/classes.js';
@@ -32,147 +25,223 @@ export function agoText(ms, now = Date.now()) {
   return d < 30 ? `${d} day${d > 1 ? 's' : ''} ago` : new Date(ms).toLocaleDateString();
 }
 
-const GUEST_COPY = 'You can play as a guest without an account: your progress saves on this device only. '
-  + 'An account keeps a copy in the cloud, so you can carry on from another phone or computer.';
-
 let overlay = null;
+let gate = null;
+let pending = false;
 
 function sync() { return cloud(); }
 
-/** Open the window (on the right page for the current state). */
-export function openAccount(view) {
-  if (typeof document === 'undefined') return;
+/** The world must wait for a verified account and a settled save. */
+export async function requireAccount() {
+  if (gate) return gate.ready;
+  const locked = document.querySelectorAll('#splash:not([inert]), #game-root:not([inert])');
+  locked.forEach((el) => { el.inert = true; });
+  document.body.classList.add('account-required');
+  let finish;
+  const ready = new Promise((resolve) => { finish = resolve; });
+  gate = { ready, finish, locked };
+  showOverlay();
+  await verifyAccount();
+  return ready;
+}
+
+async function verifyAccount() {
   const c = sync();
+  render('checking');
+  let ok = false;
+  try { ok = await c.boot(); } catch { /* Keep the account window open for a retry. */ }
+  if (!c.signedIn) return render('login');
+  if (c.choice) return render('choose');
+  if (ok !== true) return render('retry');
+  const { finish, locked } = gate;
+  gate = null;
+  closeAccount();
+  locked.forEach((el) => { el.inert = false; });
+  document.body.classList.remove('account-required');
+  finish(true);
+}
+
+function showOverlay() {
   if (!overlay) {
     overlay = document.createElement('div');
     overlay.id = 'acct-overlay';
+    overlay.tabIndex = -1;
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', 'acct-title');
     overlay.innerHTML = `<div class="acct-card"><button class="acct-x close-x" aria-label="Close" type="button">${glyphArtHTML('ui-close', '&#10005;', 40, 'x-art')}</button><div class="acct-body"></div></div>`;
     // Keys typed here belong here: the title screen and the game listen on window.
-    overlay.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' && !c.choice) closeAccount(); });
+    overlay.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); closeAccount(); }
+      if (e.key !== 'Tab') return;
+      const controls = overlay.querySelectorAll('button:not([hidden]):enabled, input:enabled');
+      const first = controls[0], last = controls[controls.length - 1];
+      if (!first || e.target === overlay || e.target === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
+    });
     overlay.addEventListener('keyup', (e) => e.stopPropagation());
-    overlay.addEventListener('click', (e) => { if (e.target === overlay && !c.choice) closeAccount(); });
-    overlay.querySelector('.acct-x').addEventListener('click', () => closeAccount());
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeAccount(); });
+    overlay.querySelector('.acct-x').addEventListener('click', closeAccount);
     document.body.appendChild(overlay);
   }
   overlay.hidden = false;
-  render(view || (c.choice ? 'choose' : c.signedIn ? 'account' : 'home'));
-  // Find out (once) whether accounts work here at all, then redraw.
-  if (c.available === null && !c.signedIn) c.probe().then(() => { if (!overlay.hidden && overlay.dataset.view === 'home') render('home'); });
 }
 
-export function closeAccount() { if (overlay) overlay.hidden = true; }
+/** After boot, the title and Settings can inspect or sync the current account. */
+export function openAccount() {
+  if (typeof document === 'undefined' || gate || pending || !sync().signedIn) return;
+  showOverlay();
+  render(sync().choice ? 'choose' : 'account');
+}
+
+export function closeAccount() {
+  if (!overlay || gate || pending || sync().choice) return;
+  overlay.hidden = true;
+  overlay.querySelector('.acct-body').replaceChildren();
+}
 
 function render(view, data = {}) {
   const c = sync();
   overlay.dataset.view = view;
-  overlay.querySelector('.acct-x').hidden = view === 'choose' || view === 'code';
+  overlay.querySelector('.acct-x').hidden = !!gate || view === 'choose';
   const body = overlay.querySelector('.acct-body');
   body.innerHTML = VIEWS[view](c, data);
   wire(body, view, c, data);
-  (body.querySelector('[autofocus]') || body.querySelector('input, button'))?.focus();
+  overlay.querySelector('.acct-card').scrollTop = 0;
+  // Don't pop up the phone keyboard over the account options on arrival.
+  const field = body.querySelector('input, button');
+  const touch = window.matchMedia?.('(pointer: coarse)').matches;
+  (touch && gate ? overlay : field || overlay).focus({ preventScroll: true });
 }
 
 const field = (name, label, type = 'text', extra = '') =>
   `<label class="acct-field"><span>${label}</span><input name="${name}" type="${type}" ${extra}></label>`;
-const unavailable = (c) => (c.available === false
-  ? `<p class="acct-warn">${esc(c.unavailableReason || STATUS_TEXT.unavailable)} Your game still saves on this device.</p>` : '');
+const heading = (text) => `<h2 id="acct-title">${gate ? '<img src="assets/title/mascot-sit.webp" alt="" width="62" height="62"><small>A-Worthy Adventure</small>' : ''}${text}</h2>`;
 
 function summaryCard(title, s, extra = '') {
   if (!s) return `<div class="acct-save"><h3>${title}</h3><p>No save.</p></div>`;
   const cls = CLASS_BY_ID[s.jobClass]?.name || 'No class yet';
   return `<div class="acct-save"><h3>${title}</h3>
     <p class="acct-save-name">${esc(s.name || 'Unnamed hero')} <small>${esc(cls)}</small></p>
-    <dl><dt>Total level</dt><dd>${s.totalLevel || 0}</dd>
-    <dt>Quests done</dt><dd>${s.quests || 0}</dd>
+    <dl><dt>Total level</dt><dd>${esc(s.totalLevel || 0)}</dd>
+    <dt>Quests done</dt><dd>${esc(s.quests || 0)}</dd>
     <dt>Time played</dt><dd>${playTimeText(s.playMs)}</dd>
     <dt>Saved</dt><dd>${agoText(s.savedAt)}</dd></dl>${extra}</div>`;
 }
 
 const VIEWS = {
-  home: (c) => `<h2 id="acct-title">Account</h2>
-    <p class="acct-lead">${GUEST_COPY}</p>${unavailable(c)}
-    <div class="acct-actions"><button class="acct-primary" data-go="login" ${c.available === false ? 'disabled' : ''}>Log in</button>
-    <button data-go="signup" ${c.available === false ? 'disabled' : ''}>Create an account</button></div>
-    ${c.available === false ? '' : '<p class="acct-small"><a href="#" data-go="recover">Forgot your password?</a></p>'}
-    <p class="acct-small">${c.status === 'signedOut' ? esc(STATUS_TEXT.signedOut) : ''}</p>`,
+  checking: () => `${heading('Getting ready')}
+    <p class="acct-lead" role="status">Checking your account and save…</p>`,
 
-  login: () => `<h2 id="acct-title">Log in</h2>
-    <form class="acct-form" novalidate>
-      ${field('username', 'Username', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus')}
+  retry: (c) => `${heading('Unable to connect')}
+    <p class="acct-lead" role="alert">We couldn’t verify the account and save for <b>${esc(c.account?.username)}</b>. Check your connection and try again.</p>
+    ${c.detail ? `<p class="acct-warn">${esc(c.detail)}</p>` : ''}
+    <div class="acct-actions"><button class="acct-primary" data-retry>Retry</button>
+    <button data-switch>Switch account</button></div>`,
+
+  login: (c) => `${heading('Log in to play')}
+    ${c.status === 'signedOut' ? `<p class="acct-warn" role="alert">${esc(STATUS_TEXT.signedOut)}</p>` : ''}
+    <form class="acct-form" method="post">
+      ${field('username', 'Username', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" required')}
       ${field('password', 'Password', 'password', 'autocomplete="current-password" required')}
       <p class="acct-error" role="alert"></p>
-      <div class="acct-actions"><button class="acct-primary" type="submit">Log in</button><button type="button" data-go="home">Back</button></div>
+      <div class="acct-actions"><button class="acct-primary" type="submit">Log in</button>
+      <button type="button" data-go="signup">Create account</button></div>
     </form>
-    <p class="acct-small"><a href="#" data-go="recover">Forgot your password?</a> &middot; <a href="#" data-go="signup">Create an account</a></p>`,
+    <button class="acct-link" type="button" data-go="recover">Forgot your password?</button>`,
 
-  signup: () => `<h2 id="acct-title">Create an account</h2>
-    <p class="acct-lead">Your progress so far comes with you. Guest play stays available: you can log out at any time and keep playing on this device.</p>
-    <form class="acct-form" novalidate>
-      ${field('username', 'Username <small>(3–20 letters, numbers or _)</small>', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required autofocus')}
+  signup: () => `${heading('Create an account')}
+    <p class="acct-lead">If this device has a character without an account, the first account used here will inherit that character.</p>
+    <form class="acct-form" method="post">
+      ${field('username', 'Username <small>(3–20 letters, numbers or _)</small>', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required')}
       ${field('password', 'Password <small>(at least 8 characters)</small>', 'password', 'autocomplete="new-password" minlength="8" required')}
       ${field('email', 'Email <small>(optional, only shown to you)</small>', 'email', 'autocomplete="email"')}
       <p class="acct-error" role="alert"></p>
-      <div class="acct-actions"><button class="acct-primary" type="submit">Create account</button><button type="button" data-go="home">Back</button></div>
+      <div class="acct-actions"><button class="acct-primary" type="submit">Create account</button><button type="button" data-go="login">Back to login</button></div>
     </form>`,
 
-  recover: () => `<h2 id="acct-title">Reset your password</h2>
-    <p class="acct-lead">Enter your username and the recovery code you were given when you signed up, then choose a new password.</p>
-    <form class="acct-form" novalidate>
-      ${field('username', 'Username', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus')}
+  recover: () => `${heading('Reset your password')}
+    <p class="acct-lead">Use your most recent recovery code to choose a new password.</p>
+    <form class="acct-form" method="post">
+      ${field('username', 'Username', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" required')}
       ${field('code', 'Recovery code', 'text', 'autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" required')}
       ${field('password', 'New password <small>(at least 8 characters)</small>', 'password', 'autocomplete="new-password" minlength="8" required')}
       <p class="acct-error" role="alert"></p>
-      <div class="acct-actions"><button class="acct-primary" type="submit">Reset password</button><button type="button" data-go="home">Back</button></div>
+      <div class="acct-actions"><button class="acct-primary" type="submit">Reset password</button><button type="button" data-go="login">Back to login</button></div>
     </form>`,
 
-  code: (c, d) => `<h2 id="acct-title">Your recovery code</h2>
-    <p class="acct-lead">${d.fresh ? 'Your account is ready.' : 'Your password is changed.'} This code is the only way back in if you forget your password. It is shown <b>once</b>: copy it somewhere safe now.</p>
+  code: (c, d) => `${heading('Your recovery code')}
+    <p class="acct-lead">${d.fresh ? 'Your account is ready.' : 'Your password has changed.'} You’ll need this code if you forget your password. It’s shown <b>once</b>. Keep it somewhere safe.</p>
     <div class="acct-code" aria-label="Recovery code">${esc(d.code)}</div>
     <div class="acct-actions"><button data-copy>Copy code</button></div>
     <label class="acct-check"><input type="checkbox" data-kept> I have saved my recovery code</label>
     <div class="acct-actions"><button class="acct-primary" data-done disabled>Continue</button></div>`,
 
-  account: (c) => `<h2 id="acct-title">Account</h2>
-    <p class="acct-lead">Signed in as <b>${esc(c.account.username)}</b>${c.account.email ? ` <small>(${esc(c.account.email)})</small>` : ''}.</p>
-    <p class="acct-status" data-s="${c.status}">${esc(c.statusText())}</p>
-    ${c.last ? `<p class="acct-small">Last cloud save: ${agoText(c.last.savedAt)}</p>` : ''}
+  account: (c) => `${heading('Account')}
+    <p class="acct-lead">Signed in as <b>${esc(c.account?.username)}</b>${c.account?.email ? ` <small>(${esc(c.account.email)})</small>` : ''}.</p>
+    <p class="acct-status" data-s="${esc(c.status)}">${esc(c.statusText())}</p>
+    ${c.last ? `<p class="acct-small">Last cloud save ${agoText(c.last.savedAt)}</p>` : ''}
     <div class="acct-actions"><button class="acct-primary" data-sync>Save to cloud now</button>
     <button data-logout>Log out</button></div>
-    <p class="acct-small">Logging out keeps this device's save, and you carry on as a guest.</p>`,
+    <p class="acct-small">Logging out returns you to the login screen.</p>`,
 
-  choose: (c) => `<h2 id="acct-title">Which save do you want to keep?</h2>
-    <p class="acct-lead">This device and your cloud save have both moved on since they last matched. Pick the one to carry on with; the other is replaced.</p>
-    <div class="acct-saves">${summaryCard('On this device', c.choice?.local, '<button class="acct-primary" data-keep="device">Keep this device\'s</button>')}
-    ${summaryCard('In the cloud', c.choice?.cloud?.summary, '<button class="acct-primary" data-keep="cloud">Keep the cloud\'s</button>')}</div>
-    <p class="acct-small">Choosing the cloud's reloads the game; this device's save is kept as a backup in this browser.</p>
-    <p class="acct-error" role="alert"></p>`,
+  choose: (c, d) => `${heading('Which save do you want to keep?')}
+    <p class="acct-lead">Both saves have changed. The one you keep will replace the other.</p>
+    <div class="acct-saves">${summaryCard('On this device', c.choice?.local, '<button class="acct-primary" data-keep="device">Keep device save</button>')}
+    ${summaryCard('In the cloud', c.choice?.cloud?.summary, '<button class="acct-primary" data-keep="cloud">Keep cloud save</button>')}</div>
+    <p class="acct-small">If you choose the cloud save, this browser keeps a backup of the device save.${gate ? '' : ' The game will reload.'}</p>
+    <p class="acct-error" role="alert">${esc(d.error)}</p>
+    ${gate ? '<button class="acct-link" data-switch>Switch account</button>' : ''}`,
 };
 
 function wire(body, view, c, data) {
   body.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); render(el.dataset.go); }));
+  body.querySelector('[data-switch]')?.addEventListener('click', () => { c.logout(); render('login'); });
+  body.querySelector('[data-retry]')?.addEventListener('click', verifyAccount);
   const form = body.querySelector('form');
   const err = body.querySelector('.acct-error');
-  const busy = (on) => body.querySelectorAll('button, input').forEach((el) => { el.disabled = on; });
+  // Guard both form submissions and decisions while a request is in flight.
+  const request = async (send) => {
+    pending = true;
+    const controls = overlay.querySelectorAll('button:enabled, input:enabled');
+    controls.forEach((el) => { el.disabled = true; });
+    overlay.setAttribute('aria-busy', 'true');
+    overlay.focus({ preventScroll: true });
+    try { return await send(); }
+    catch { return false; }
+    finally {
+      pending = false;
+      controls.forEach((el) => { el.disabled = false; });
+      overlay.removeAttribute('aria-busy');
+    }
+  };
   if (form) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (pending) return;
       const v = (n) => form.elements[n]?.value ?? '';
       // Quick checks here (the server checks again), so mistakes show at once.
       const u = v('username').trim();
       if (view !== 'login' && !/^[a-zA-Z0-9_]{3,20}$/.test(u)) { err.textContent = 'Usernames are 3 to 20 letters, numbers or underscores.'; return; }
       if (view !== 'login' && v('password').length < 8) { err.textContent = 'Passwords need at least 8 characters.'; return; }
       err.textContent = '';
-      busy(true);
-      const r = view === 'login' ? await c.login(u, v('password'))
-        : view === 'signup' ? await c.signup(u, v('password'), v('email').trim())
-          : await c.recover(u, v('code'), v('password'));
-      busy(false);
-      if (!r.ok) { err.textContent = r.error || 'That did not work. Please try again.'; return; }
-      if (r.data.recoveryCode) render('code', { code: r.data.recoveryCode, fresh: view === 'signup' });
-      else render(c.choice ? 'choose' : 'account');
+      const submit = form.querySelector('[type="submit"]');
+      const label = submit.textContent;
+      submit.textContent = 'Please wait…';
+      const r = await request(() => view === 'login' ? c.login(u, v('password'), { deferSync: true })
+        : view === 'signup' ? c.signup(u, v('password'), v('email').trim(), { deferSync: true })
+          : c.recover(u, v('code'), v('password'), { deferSync: true }));
+      if (!r.ok) {
+        submit.textContent = label;
+        err.textContent = r.error || 'Couldn’t connect. Please try again.';
+        submit.focus();
+        return;
+      }
+      if (r.data?.recoveryCode) render('code', { code: r.data.recoveryCode, fresh: view === 'signup' });
+      else await verifyAccount();
     });
   }
   if (view === 'code') {
@@ -181,23 +250,27 @@ function wire(body, view, c, data) {
     body.querySelector('[data-copy]').addEventListener('click', async (e) => {
       try { await navigator.clipboard.writeText(data.code); e.target.textContent = 'Copied ✓'; } catch {
         // No clipboard access: select the code so it can be copied by hand.
+        if (!e.target.isConnected) return;
         const sel = getSelection(); const r = document.createRange(); r.selectNodeContents(body.querySelector('.acct-code')); sel.removeAllRanges(); sel.addRange(r);
         e.target.textContent = 'Select and copy it';
       }
     });
-    done.addEventListener('click', () => render(c.choice ? 'choose' : 'account'));
+    done.addEventListener('click', verifyAccount);
   }
   if (view === 'account') {
-    body.querySelector('[data-sync]').addEventListener('click', async () => { busy(true); await c.uploadNow(); render(c.choice ? 'choose' : 'account'); });
-    body.querySelector('[data-logout]').addEventListener('click', () => { c.logout(); render('home'); });
+    body.querySelector('[data-sync]').addEventListener('click', async () => {
+      await request(() => c.uploadNow());
+      if (c.signedIn) openAccount();
+      else closeAccount();
+    });
+    body.querySelector('[data-logout]').addEventListener('click', () => c.logout());
   }
   if (view === 'choose') {
     body.querySelectorAll('[data-keep]').forEach((b) => b.addEventListener('click', async () => {
-      busy(true);
-      const ok = b.dataset.keep === 'cloud' ? await c.takeCloud() : await c.keepDevice();
-      busy(false);
-      if (c.choice) return;   // still to choose (a fresh conflict): the listener redraws
-      if (!ok && err) { err.textContent = c.statusText(); return; }
+      const ok = await request(() => b.dataset.keep === 'cloud' ? c.takeCloud({ booting: !!gate }) : c.keepDevice());
+      if (!c.signedIn) return gate ? render('login') : closeAccount();
+      if (c.choice) return render('choose', { error: c.status === 'conflict' ? '' : c.statusText() });
+      if (gate) return ok ? verifyAccount() : render('retry');
       render('account');
     }));
   }
@@ -215,7 +288,7 @@ export function mountTitleAccount(splash) {
   const btn = box.querySelector('button'), st = box.querySelector('.sa-status');
   btn.addEventListener('click', (e) => { e.stopPropagation(); openAccount(); });
   const show = (c) => {
-    st.textContent = c.signedIn ? c.statusText() : 'Saved on this device';
+    st.textContent = c.signedIn ? c.statusText() : '';
     st.dataset.s = c.status;
   };
   sync().onChange(show);
@@ -232,8 +305,8 @@ export function accountSettings(el) {
   const show = (c) => {
     if (!el.isConnected && el.dataset.drawn) { off(); return; }
     el.dataset.drawn = '1';
-    btn.textContent = c.signedIn ? `Account: ${c.account.username}` : 'Log in / create account';
-    hint.textContent = c.signedIn ? c.statusText() : 'Guest play: your progress saves on this device only.';
+    btn.textContent = c.signedIn ? `Account · ${c.account.username}` : 'Account';
+    hint.textContent = c.signedIn ? c.statusText() : '';
   };
   const off = sync().onChange(show);
   show(sync());
@@ -248,11 +321,13 @@ export function mountCloudToast() {
   let hide = 0, prev = sync().status;
   sync().onChange((c) => {
     // The window is open: it shows the state itself. A conflict opens it.
-    if (c.status === 'conflict' && c.choice) { openAccount('choose'); return; }
+    if (gate || pending) return;
+    if (!c.signedIn) { closeAccount(); return; }
+    if (c.status === 'conflict' && c.choice) { openAccount(); return; }
     if (overlay && !overlay.hidden) { if (overlay.dataset.view === 'account') render('account'); return; }
     const was = prev; prev = c.status;
-    // Only the changes worth a glance: first save, going offline, coming back, signed out.
-    const worth = (c.status === 'synced' && was !== 'synced') || c.status === 'offline' || c.status === 'signedOut' || c.status === 'error';
+    // Only the changes worth a glance: first save, going offline, coming back.
+    const worth = (c.status === 'synced' && was !== 'synced') || c.status === 'offline' || c.status === 'error';
     if (!worth || was === c.status) return;
     t.textContent = c.statusText();
     t.dataset.s = c.status;
@@ -266,6 +341,5 @@ export function mountCloudToast() {
 export function initAccountUi(splash) {
   mountTitleAccount(splash);
   mountCloudToast();
-  // A choice waiting from boot (both saves changed): ask now.
-  if (sync().choice) openAccount('choose');
+  if (sync().choice) openAccount();
 }

@@ -1,4 +1,5 @@
 import { MAX_HEALTH, PreviewArea, START, TARGETS } from './area.js';
+import { ACCOUNT_KEY, PreviewSession } from './session.js';
 import { buildScene } from './scene.js';
 import { MeshBuilder, PreviewRenderer } from './webgl.js';
 import { LoopController, useLoopController } from '../core/loop-controller.js';
@@ -45,7 +46,9 @@ const destinationRing = [destination];
 const spritesWithoutChicken = spriteList.filter((sprite) => sprite !== sprites.fight);
 let showDestination = false;
 
-const game = new PreviewArea((type, data) => {
+const session = new PreviewSession();
+let game;
+function onEvent(type, data) {
   if (type === 'change') syncHud();
   if (type === 'dialog') showDialog(data);
   if (type === 'complete') byId('notice').textContent = 'Field journal complete. You’re free to keep exploring!';
@@ -59,10 +62,17 @@ const game = new PreviewArea((type, data) => {
     floating.push({ el, kind: data.kind, at: frameTime });
   }
   if (type === 'notice') byId('notice').textContent = data;
-});
+}
+
+async function resume() {
+  keys.clear();
+  if (!await session.verify()) return;
+  game ??= new PreviewArea(onEvent);
+  loop.invalidate();
+}
 
 function attempt(kind) {
-  if (dialog.open || lost) return;
+  if (!session.ready || dialog.open || lost) return;
   showDestination = false;
   game.approach(kind);
 }
@@ -99,6 +109,7 @@ function showDialog(kind) {
 }
 
 function transfer(deposit) {
+  if (!session.ready) return;
   game.transfer(deposit);
   showDialog('bank');
   const buttons = byId('panel-actions');
@@ -125,7 +136,7 @@ function installInput() {
     byId(`objective-${kind}`).addEventListener('click', () => attempt(kind));
   }
   canvas.addEventListener('click', (event) => {
-    if (lost || dialog.open) return;
+    if (!session.ready || lost || dialog.open) return;
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.left, y = event.clientY - rect.top;
     const target = pickActor(x, y);
@@ -141,7 +152,7 @@ function installInput() {
   });
   window.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
-    if (!keySteps[key] || dialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!session.ready || !keySteps[key] || dialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     keys.add(key);
     if (!event.repeat) moveWithKeys(true);
@@ -221,6 +232,7 @@ function animateSprites(time) {
 }
 
 function frame(time, delta) {
+  if (!session.ready) return;
   if (!renderer) {
     try { setupRenderer(); }
     catch (cause) {
@@ -263,6 +275,13 @@ function setupRenderer() {
   syncHud();
 }
 
-const loop = new LoopController({ onFrame: frame, wantsFrame: () => true, onPause: () => keys.clear() });
+const loop = new LoopController({
+  onFrame: frame, wantsFrame: () => session.ready,
+  onPause() { keys.clear(); session.pause(); },
+  onResume: resume,
+});
+window.addEventListener('storage', (event) => {
+  if (loop.active && (event.key === ACCOUNT_KEY || event.key === null)) resume();
+});
 useLoopController(loop);
 loop.start();

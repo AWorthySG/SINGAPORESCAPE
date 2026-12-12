@@ -210,7 +210,7 @@ export function snapshot(game) {
  *  saving is paused on purpose (the page is about to reload), which is not a
  *  failure to warn the player about. */
 export function saveGame(game) {
-  if (savesSuppressed) return null;
+  if (savesSuppressed || (game.ownsDeviceSave && !game.ownsDeviceSave())) return null;
   const s = storage();
   if (!s) return false;
   try {
