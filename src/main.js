@@ -34,6 +34,8 @@ const VIEW_TILES_LONG = 24;   // ...and along the longer side
 const MENU_UPDATE_MS = 50;    // keep simulation time moving behind quiet menus
 const QUIET_FRAME_MS = 50;    // full simulation and draw when the visible world is resting
 const INPUT_DRAW_MS = 500;   // keep the world responsive while the player is interacting
+const BATTERY_FRAME_MS = 1000 / 30;
+const BATTERY_KEY = 'singaporescape:battery-frames';
 const canvas = document.getElementById('game-canvas');
 // Opaque context: the world covers the whole canvas, so the browser can skip
 // alpha-blending it against the page every frame.
@@ -71,6 +73,7 @@ if (!loop.active) await loop.whenActive();
 
 game.lowFx = lowGfx;
 game.performanceDepth = graphics === 'performance';
+try { game.batteryFrameRate = localStorage.getItem(BATTERY_KEY) === '1'; } catch { /* storage blocked */ }
 const ui = new UI(game);
 installLinks(ui);   // names in the chat, quests and Codex open their entry (links.js)
 installCinematicUI(game);   // first-visit title cards and boss letterboxing (cinematicui.js)
@@ -134,7 +137,8 @@ function showPerf(on) {
   if (!on) { perfHud?.remove(); perfHud = null; ui.measureMenuOpen = null; return; }
   import('./ui/perfhud.js').then((m) => {
     if (ui.perfOn && !perfHud) {
-      perfHud = new m.PerfHud(game, canvas, () => autoScale, () => renderer._islandFrame);
+      perfHud = new m.PerfHud(game, canvas, () => autoScale, () => renderer._islandFrame,
+        () => renderer.island.groundSpriteCount);
       ui.measureMenuOpen = (name, visible) => perfHud?.menuOpen(name, visible);
     }
   }).catch(() => {});
@@ -209,7 +213,18 @@ setTrim(governor.setDepthView(wantsDepthView()));
 let autoScale = governor.scale;
 let sceneNeedsRedraw = true;
 let viewportChanged = false;
+let nextBatteryDraw = 0;
+let lastWorldDraw = null;
 function redraw() { sceneNeedsRedraw = true; loop.invalidate(); }
+ui.setBatteryFrameRate = (on) => {
+  game.batteryFrameRate = on;
+  try { localStorage.setItem(BATTERY_KEY, on ? '1' : '0'); } catch { /* just this visit */ }
+  nextBatteryDraw = 0;
+  lastWorldDraw = null;
+  governor.pause();
+  perfHud?.resetFrameGap();
+  redraw();
+};
 function resize() {
   viewportChanged = false;
   const w = window.innerWidth, h = window.innerHeight;
@@ -332,14 +347,27 @@ function frame(gameTime, dt, elapsed) {
     // a world no one can see yet, the first of the newly arrived pictures.
     const enterShows = loadingTitle && title.ready && title.worldHidden;
     const holdWorld = enterShows || (title.worldHidden && title.enterPopping);
+    // Battery mode paces world drawing. Input, simulation and UI jobs still
+    // use the normal clock, and an invalidated view can paint immediately.
+    const battery = game.batteryFrameRate && !title.active && !game.photoMode && !quiet;
+    const renderDue = !battery || sceneNeedsRedraw || gameTime + 0.5 >= nextBatteryDraw;
+    let drewWorld = false;
+    const drawInterval = lastWorldDraw == null ? 0 : gameTime - lastWorldDraw;
     if (enterShows) sceneNeedsRedraw = true;
     // Keep the opening view cached for the fade, including the last loading
     // frame and any resize that cleared the canvas behind the title.
     // (While loading under the painted title, only when a draw can ask for
     // pictures it hasn't yet: title.js loadingDrawDue.)
-    else if (!holdWorld && ((loadingTitle ? title.loadingDrawDue() : !title.worldHidden) || sceneNeedsRedraw)) {
-      renderer.render(gameTime, t);
+    else if (renderDue && !holdWorld && ((loadingTitle ? title.loadingDrawDue() : !title.worldHidden) || sceneNeedsRedraw)) {
+      renderer.render(gameTime, t, animated && !quiet);
       sceneNeedsRedraw = false;
+      drewWorld = true;
+      lastWorldDraw = gameTime;
+      // Keep the target cadence across small refresh-rate differences. After a
+      // hitch or an immediate redraw, start the interval from this frame.
+      const onPace = nextBatteryDraw > 0 && gameTime + 0.5 >= nextBatteryDraw
+        && gameTime < nextBatteryDraw + BATTERY_FRAME_MS;
+      nextBatteryDraw = battery ? (onPace ? nextBatteryDraw : gameTime) + BATTERY_FRAME_MS : 0;
     }
     const p3 = ph ? now() : 0;
     // The minimap is out of sight behind the title: its first painting waits
@@ -348,8 +376,11 @@ function frame(gameTime, dt, elapsed) {
     if (!title.active && game.tickCount !== bossFxTick && !bossFxAsked()) { bossFxTick = game.tickCount; if (bossFxDue(game)) preloadBossFx(); }
     // Let decoration go before lowering resolution, and recover both only
     // after the game's work and its frame intervals have settled.
-    if (judge) setTrim(governor.frame(now() - t, t, elapsed));
-    if (animated) ph?.frame(t, p1 - p0, p3 - p2);   // last, so the readout's own work isn't timed as the frame's
+    if (judge && drewWorld) setTrim(governor.frame(now() - t, t, battery ? drawInterval : elapsed));
+    if (ph) {
+      if (!animated || title.active || quiet) ph.resetFrameGap();
+      else if (drewWorld) ph.frame(t, p1 - p0, p3 - p2);   // leave the readout's own work out of the timing
+    }
   } catch (err) {
     if (!frameErrorLogged) { frameErrorLogged = true; console.error('Frame error (the game keeps running):', err); }
   }
@@ -361,6 +392,7 @@ loop.onPause = () => {
   game.audio.setPaused(true);
   cloudSync.setPaused(true);
   governor.pause();
+  perfHud?.resetFrameGap();
   if (!game.pendingStyleChoice) {
     game.collectLoot(true);   // save earned rewards even if their drop animation was still playing
     saveGame(game);
@@ -372,6 +404,8 @@ loop.onResume = () => {
   cloudSync.setPaused(false);
   playFrom = -1;
   nextQuietDraw = 0;
+  nextBatteryDraw = 0;
+  lastWorldDraw = null;
   lastUpdate = null;
   renderer._lastT = 0;
   redraw();

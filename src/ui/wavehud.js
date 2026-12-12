@@ -63,6 +63,7 @@ export class WaveHud {
     const g = this.game, w = g.waves;
     const lvl = g.fightLevel();
     this.ui.openModal(GATE_NAME, (body) => {
+      if (!w.active && g.player.alive) g.bus.emit('warm-portal', w.arena.start);
       body.innerHTML = `<div class="feature-intro">${playIconHTML('ui-endless-gate', 70, 'feature-intro-art')}`
         + `<div class="feature-intro-copy">Your best: <b>${w.best ? `wave ${w.best}` : 'not yet tried'}</b>`
         + ` &middot; as ${CLASS_BY_ID[g.jobClass]?.name || 'your class'}: <b>${w.classBest() ? `wave ${w.classBest()}` : 'not yet tried'}</b>`

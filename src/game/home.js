@@ -418,6 +418,13 @@ export class Home {
       return z && g.zonesVisited?.has(z.name);
     });
   }
+  previewPortal(stationId) {
+    const g = this.game;
+    const available = stationId && this.portalTicks && g.player.alive && !g.waves?.active && !this.portalWait();
+    const st = available && this.portalTargets().find((s) => s.id === stationId);
+    g.bus.emit('warm-portal', st ? g._nearestFree(st.x, st.y) : null);
+  }
+
   /** Step through the portal arch to an MRT station (by id). */
   portalTo(stationId) {
     const g = this.game;

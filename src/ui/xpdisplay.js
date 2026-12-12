@@ -19,12 +19,14 @@ import { levelProgress, xpToNext, maxLevelFor, levelForXp } from '../data/xp.js'
 import { SKILLS } from '../data/skills.js';
 import { hudSkillIcon } from '../render/icons.js';
 import { hudNumber } from '../core/utils.js';
-import { countUp, setText } from './uifx.js';
+import { setAttr, setText } from './uifx.js';
 import { sheetBounds } from './noticelane.js';
 
 const RING_C = 2 * Math.PI * 15;       // the ring's circumference (r = 15 in a 36 box)
 const RING_LINGER_MS = 60 * 1000;      // the ring stays (dimmed) this long after the last gain
 const PILL_MERGE_MS = 800;
+const PILL_LIFE_MS = 2300;
+const PILL_LIMIT = 4;
 const XP_GROUP_MS = 1200;
 const skillName = (id) => SKILLS.find((s) => s.id === id)?.name || id;
 const fmtXp = (n) => (n < 1e6 ? Math.round(n).toLocaleString('en-GB') : hudNumber(n));
@@ -38,7 +40,8 @@ export class XpDisplay {
     this._dirty = false;
     this._skillsSig = '';
     this._ringSkill = null;
-    this._pills = {};
+    this._pills = [];
+    this._pillPool = [];
     this._combatGains = new Map();
   }
 
@@ -111,10 +114,7 @@ export class XpDisplay {
     const mode = xpDisplayMode(this.game);
     if (mode === 'off' || !this._root()) return;
     const combat = this.ui._combatHud;
-    if (mode === 'skill') {
-      if (combat || this._combatGains.size) this._combatGains.set(skill, (this._combatGains.get(skill) || 0) + amount);
-      else this._pill(skill, amount, now);
-    }
+    if (mode === 'skill') this._combatGains.set(skill, (this._combatGains.get(skill) || 0) + amount);
     this._dirty = true;
     this.ui._soon('xp-hud', () => this._flush(), combat || mode === 'combined' ? XP_GROUP_MS : 0);
   }
@@ -144,7 +144,7 @@ export class XpDisplay {
     if (this._tipOpen) this._renderTip();
     clearGameTimer(this._idleTimer);
     clearGameTimer(this._ringTimer);
-    this._idleTimer = setGameTimeout(() => { el.classList.add('ring-only'); this._skillsSig = ''; }, XP_IDLE_MS);
+    this._idleTimer = setGameTimeout(() => el.classList.add('ring-only'), XP_IDLE_MS);
     this._ringTimer = setGameTimeout(() => { if (!this._tipOpen) el.classList.add('idle', 'no-ring'); }, RING_LINGER_MS);
   }
 
@@ -156,11 +156,11 @@ export class XpDisplay {
       this._ringSkill = skill;
       const icon = hudSkillIcon(skill, 18);
       if (icon !== this._ringIcon) { this._ringIcon = icon; P.ic.innerHTML = icon; }   // (a level-up redraws the ring, not the same icon)
-      P.ring.setAttribute('aria-label', `${skillName(skill)} progress`);
+      setAttr(P.ring, 'aria-label', `${skillName(skill)} progress`);
     }
     const xp = this.game.skills?.xp?.[skill] ?? 0;
     const k = levelProgress(xp, maxLevelFor(skill));
-    P.fg.setAttribute('stroke-dashoffset', (RING_C * (1 - k)).toFixed(2));
+    setAttr(P.fg, 'stroke-dashoffset', (RING_C * (1 - k)).toFixed(2));
   }
 
   _renderTip() {
@@ -180,20 +180,42 @@ export class XpDisplay {
 
   /** Per skill mode: one small pill per skill; quick gains merge into it. */
   _pill(skill, amount, now) {
-    const live = this._pills[skill];
-    if (live && now - live.t < PILL_MERGE_MS && live.div.isConnected) {
-      const was = Math.round(live.total);
+    const live = this._pills.findLast((pill) => pill.skill === skill);
+    if (live && now - live.t < PILL_MERGE_MS && live.until > now) {
       live.total += amount; live.t = now;
-      countUp(live.div.querySelector('.xp-amt'), `xph:${skill}`, Math.round(live.total), (n) => `+${fmtXp(n)}`, was);
+      setText(live.amount, `+${fmtXp(live.total)}`);
       return;
     }
-    const div = document.createElement('div');
-    div.className = 'xph-pill';
-    div.innerHTML = `<span class="xp-ic">${hudSkillIcon(skill, 14)}</span><span class="xp-amt">+${fmtXp(amount)}</span>`;
-    this.parts.pills.appendChild(div);
-    this._pills[skill] = { div, total: amount, t: now };
-    while (this.parts.pills.children.length > 4) this.parts.pills.firstElementChild.remove();
-    setGameTimeout(() => div.remove(), 2300);
+    let pill = this._pillPool.pop();
+    if (!pill) {
+      const el = document.createElement('div');
+      el.className = 'xph-pill';
+      el.innerHTML = '<span class="xp-ic"></span><span class="xp-amt"></span>';
+      pill = { el, icon: el.firstElementChild, amount: el.lastElementChild };
+    }
+    if (pill.skill !== skill) pill.icon.innerHTML = hudSkillIcon(skill, 14);
+    Object.assign(pill, { skill, total: amount, t: now, until: now + PILL_LIFE_MS });
+    setText(pill.amount, `+${fmtXp(amount)}`);
+    if (this._pills.length >= PILL_LIMIT) this._recyclePill();
+    this._pills.push(pill);
+    this.parts.pills.appendChild(pill.el);
+    this._schedulePillExpiry(now);
+  }
+
+  _recyclePill() {
+    const pill = this._pills.shift();
+    pill.el.remove();
+    this._pillPool.push(pill);
+  }
+
+  _schedulePillExpiry(now) {
+    if (this._pillTimer || !this._pills.length) return;
+    this._pillTimer = setGameTimeout(() => {
+      this._pillTimer = null;
+      const at = this._now();
+      while (this._pills.length && this._pills[0].until <= at) this._recyclePill();
+      this._schedulePillExpiry(at);
+    }, Math.max(0, this._pills[0].until - now));
   }
 
   /** A level-up (gathered by ui.js): a gold pulse on the last skill's ring. */
@@ -230,6 +252,10 @@ export class XpDisplay {
     this._combatGains.clear();
     this.el.classList.toggle('per-skill', mode === 'skill');
     if (mode === 'off') { this.closeTip(); this.el.classList.add('idle', 'no-ring'); }
-    if (mode !== 'skill') this.parts.pills.innerHTML = '';
+    if (mode !== 'skill') {
+      clearGameTimer(this._pillTimer);
+      this._pillTimer = null;
+      while (this._pills.length) this._recyclePill();
+    }
   }
 }

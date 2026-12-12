@@ -53,7 +53,7 @@ import { Inventory } from './inventory.js';
 import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
 import { Bank } from './bank.js';
 import { Player, STICK_DEAD } from './player.js';
-import { NPC, CHAMPION_XP_MULT } from './npc.js';
+import { NPC, CHAMPION_XP_MULT, DISTANT_IDLE_TICKS, WANDER_VIEW } from './npc.js';
 import { NpcIndex } from './npcindex.js';
 import { Camera } from '../engine/camera.js';
 import { Cinematics } from './cinematics.js';
@@ -344,6 +344,9 @@ const NEAR_RADIUS = 60;
 // the allies, holds everyone the frame or the tick can touch until the player
 // strays NEAR_SLACK / 2 tiles from there (see _npcsAround).
 const UPDATE_RADIUS = 48;
+const NPC_TICK_RADIUS = 46;
+const FULL_NPC_TICK_RADIUS = WANDER_VIEW + 2;
+const NPC_VIEW_MARGIN = 5;
 const NEAR_SLACK = 8;
 // ...and that list is made afresh at least this often (ticks), whatever happens.
 const AROUND_REFRESH_TICKS = 10;
@@ -1515,30 +1518,13 @@ export class Game {
     }
     this._checkNightfall();
     this._checkGoldenHours();
-    // Tick nearby NPCs and all allies in roster order, even if allies fell
-    // behind on a trip. An attacker far away still counts against the global
-    // aggro cap, although its own AI waits until the player comes closer.
-    const px = this.player.x, py = this.player.y;
-    const index = this._npcIndex.sync();
-    this._aggroAttackers = index.attackerCount(this.player, true);
-    const npcs = this.npcs, len0 = npcs.length;
-    const ticking = this._npcsAround(index).filter((n) => n.ally || (Math.abs(n.x - px) <= 46 && Math.abs(n.y - py) <= 46));
-    for (const n of ticking) {
-      if (n.ignite || n.wounds) this._expireAttackDots(n);
-      this._tickWorldNpc(n);
-    }
-    // Anyone added during those ticks (a boss's adds) ticks straight away, as before.
-    for (let i = len0; i < npcs.length; i++) {
-      const n = npcs[i];
-      if (!n.ally && (Math.abs(n.x - px) > 46 || Math.abs(n.y - py) > 46)) continue;
-      this._tickWorldNpc(n);
-    }
+    this._tickWorldNpcs();
     if (this._retreatingFromAutoBattle && !this._driving && !this.player.isMoving && !this._inCombat()) {
       this._retreatingFromAutoBattle = false;
     }
     Mercs.flushAllies(this);
     // Copy the roster only when a temporary actually needs removing.
-    if (this.hasTemps && index.sync().hasDeadTemporaries()) this.npcs = this.npcs.filter((n) => !(n.temporary && !n.alive));
+    if (this.hasTemps && this._npcIndex.sync().hasDeadTemporaries()) this.npcs = this.npcs.filter((n) => !(n.temporary && !n.alive));
     if (this._worldBoss && !this._worldBoss.alive) { this.npcs = this.npcs.filter((n) => n !== this._worldBoss); this._worldBoss = null; }
     if (this.player.alive) this.updateRegion();
     this.world.tick();
@@ -5922,6 +5908,38 @@ export class Game {
       let d; try { d = getNpc(id); } catch { return false; }
       return d.boss && !d.fixed && d.attackable && this._autoCanBeat({ def: d, hp: d.maxHp || 1 });
     });
+  }
+
+  _tickWorldNpcs() {
+    const { player, camera } = this;
+    const px = player.x, py = player.y;
+    const index = this._npcIndex.sync();
+    // Attackers outside the update radius still count against global aggro.
+    this._aggroAttackers = index.attackerCount(player, true);
+    const npcs = this.npcs, len0 = npcs.length;
+    const ticking = this._npcsAround(index).filter((n) => n.ally || chebyshev(px, py, n.x, n.y) <= NPC_TICK_RADIUS);
+    const projected = camera.proj?.();
+    const left = (camera.originX + (projected?.fx0 ?? 0)) / TILE;
+    const top = (camera.originY + (projected?.fy0 ?? 0)) / TILE;
+    const right = left + (projected?.fw ?? camera.viewW) / TILE;
+    const bottom = top + (projected?.fh ?? camera.viewH) / TILE;
+    const phase = this.tickCount % DISTANT_IDLE_TICKS;
+    for (const n of ticking) {
+      // Visible terrain, the approach to a fight and anyone still carrying
+      // combat state get every tick. Distant idle decisions never catch up.
+      if (n instanceof NPC && n._idleTickPhase !== phase && n !== player.action?.npc
+        && chebyshev(px, py, n.x, n.y) > Math.max(FULL_NPC_TICK_RADIUS, n.def.aggroRange || 0)
+        && (n.x < left - NPC_VIEW_MARGIN || n.x > right + NPC_VIEW_MARGIN
+          || n.y < top - NPC_VIEW_MARGIN || n.y > bottom + NPC_VIEW_MARGIN)
+        && n.canStaggerIdleTick(this)) continue;
+      if (n.ignite || n.wounds) this._expireAttackDots(n);
+      this._tickWorldNpc(n);
+    }
+    // Adds summoned during these ticks act straight away, in roster order.
+    for (let i = len0; i < npcs.length; i++) {
+      const n = npcs[i];
+      if (n.ally || chebyshev(px, py, n.x, n.y) <= NPC_TICK_RADIUS) this._tickWorldNpc(n);
+    }
   }
 
   _tickWorldNpc(n) {

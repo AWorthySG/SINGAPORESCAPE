@@ -112,7 +112,7 @@ import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice,
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { rankBadgeHTML } from '../render/rankart.js';   // a ranked monster's badge (Young to Divine)
-import { abilitiesFor, ACTIVE_STRIKE_NOTE, AWORTHY_RESOLVE, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT } from '../data/abilities.js';
+import { abilitiesFor, ACTIVE_STRIKE_NOTE, AWORTHY_RESOLVE, CLASS_TECHNIQUES } from '../data/abilities.js';
 import { SHORTBOW_ARROWS } from '../game/volleys.js';
 import { weaknessOf, armourTierOf, ARMOUR_TIERS, levelFlatDmg } from '../game/combat.js';
 import { isBone } from '../data/bones.js';
@@ -137,6 +137,8 @@ const HOVER_RECHECK_MS = 2000;
 const MINIMAP_PRIORITY = ['mrt', 'ferry', 'bank', 'boss', 'shop', 'gate', 'shrine', 'smith'];
 export const TIP_LINGER_MS = 1000;   // an item's hover description stays this long after the pointer leaves
 export const CHAT_LINES = 120;   // the chat keeps (and its log shows) this many lines
+const COMBAT_LOG_DRAW_MS = 120;
+const COMBAT_LOG_GROUPS = new Set(['damage', 'skill', 'kill', 'loot']);
 export const FAITH_DRAW_MS = 100;   // the Faith orb and Blessings panel redraw at most this often in a fight
 export const MINIMAP_LONG_NAME = 16;   // a minimap area name longer than this is set smaller (setRegion)
 import { NoticeLane, afterLayout } from './noticelane.js';
@@ -154,7 +156,7 @@ import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from 
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { depthRequested, keepDepth } from '../render/depthview.js';
 import { installDepthNote } from './depthnote.js';
-import { applyAccessibility, playCloseGhost, inlineIcon, setText, setHidden, setStyle } from './uifx.js';
+import { applyAccessibility, playCloseGhost, inlineIcon, setAttr, setText, setHidden, setStyle } from './uifx.js';
 import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { foeDebuffs } from '../game/debuffs.js';
@@ -355,7 +357,7 @@ export class UI {
       const skills = this.el.combat?.querySelector('.cb-active-skills');
       if (skills) skills._skillsKey = null;
       this._soon('combat', () => this.renderCombatPanel());
-      this._soon('abilities', () => this.renderAbilities());
+      this._coalesce('abilities', () => this.renderAbilities());
     });
     document.getElementById('open-wardrobe')?.addEventListener('click', () => openWardrobe(this));
     document.getElementById('keyboard-help')?.addEventListener('click', () => this.openKeyboardGuide());
@@ -540,10 +542,7 @@ export class UI {
     // redraw; _soon redraws it once on the next frame (the Skills list at most
     // ~3 times a second), instead of rebuilding it for every single hit.
     this.bus.on('rhythm', () => { if (this.game.combatMode() === 'dance') this._soon('combat', () => this.renderCombatPanel(), 150); });
-    this.bus.on('profession', () => {
-      this._soon('combat', () => this.renderCombatPanel(), 150);
-      this._soon('abilities', () => this.renderAbilities());
-    });
+    this.bus.on('profession', () => this._soon('combat', () => this.renderCombatPanel(), 150));
     this.bus.on('chi', () => this._soon('combat', () => this.renderCombatPanel(), 150));   // a Monk's Chi
     this.bus.on('skills', () => { this._soon('skills', () => this.renderSkills()); this._soon('combat', () => this.renderCombatPanel()); });
     this.bus.on('xp', (p) => { this._soon('skills', () => this.renderSkills(), 350); this.showXpDrop(p); });
@@ -566,10 +565,12 @@ export class UI {
     });
     this.bus.on('hp', () => this._soon('hp', () => this.renderHp()));
     this.bus.on('run', () => this.renderRun());
-    this.bus.on('spec', () => this.renderSpec());
-    this.bus.on('equipment', () => { this._soon('spec', () => this.renderSpec()); this._soon('abilities', () => this.renderAbilities()); });
-    this.bus.on('adrenaline', () => this._soon('abilities', () => this.renderAbilities(), 100));
-    this.bus.on('ability', () => this._coalesce('abilities', () => this.renderAbilities()));
+    const drawSpec = () => this.renderSpec();
+    const spec = () => this._coalesce('spec', drawSpec);
+    for (const event of ['spec', 'equipment']) this.bus.on(event, spec);
+    const drawAbilities = () => this.renderAbilities();
+    const abilities = () => this._coalesce('abilities', drawAbilities);
+    for (const event of ['ability', 'adrenaline', 'equipment', 'profession']) this.bus.on(event, abilities);
     this.bus.on('autobattle', () => this.renderAutoBattle());
     this.bus.on('autoquest', () => { this.renderQuestPanel(); this.renderAutoBattle(); });
     this.bus.on('autogather', () => this.renderAutoBattle());
@@ -659,6 +660,7 @@ export class UI {
     if (!wrap) return;
     wrap.innerHTML = '';
     this._abilityBtns = {};
+    this._abilityByKey = new Map();
     // The bar reflects the weapon in hand; renderAbilities rebuilds it on a swap.
     const set = this.game.currentAbilities();
     this._abilitySig = set.map((a) => a.id).join(',');
@@ -688,6 +690,7 @@ export class UI {
       this._bindSkillAim(btn, ab);
       wrap.appendChild(btn);
       this._abilityBtns[ab.id] = btn;
+      this._abilityByKey.set(ab.key.toUpperCase(), btn);
     }
   }
 
@@ -898,28 +901,34 @@ export class UI {
       const armed = !queued && g.armedAbility === ab.id;
       const active = !queued && !armed && g.abilityActive(ab.id);
       const state = queued ? 'Queued' : armed ? 'Armed' : active ? 'Active' : '';
-      btn.classList.toggle('locked', !unlocked);
-      btn.classList.toggle('armed', armed);
-      btn.classList.toggle('queued', !!queued);
-      btn.classList.toggle('active', active);
-      btn.classList.toggle('ready', ready && !state);
-      btn.classList.toggle('disabled', unlocked && !ready && !state);
+      const parts = btn._abilityParts ||= {
+        state: btn.querySelector('.ab-state'), progress: btn.querySelector('.ab-queue-progress'),
+        profession: btn.querySelector('.ab-profession'), cooldown: btn.querySelector('.ab-cd'),
+      };
       const key = shortcutLabel(g.shortcutBindings, ab.key);
-      const name = `${ab.name}${key ? ` (${key})` : ''}${state ? `, ${state.toLowerCase()}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
-      if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
-      const stateBadge = btn.querySelector('.ab-state');
-      setText(stateBadge, state);
-      setHidden(stateBadge, !state);
+      if (parts.ready !== ready || parts.unlocked !== unlocked || parts.label !== state || parts.key !== key) {
+        parts.ready = ready; parts.unlocked = unlocked; parts.label = state; parts.key = key;
+        btn.classList.toggle('locked', !unlocked);
+        btn.classList.toggle('armed', armed);
+        btn.classList.toggle('queued', !!queued);
+        btn.classList.toggle('active', active);
+        btn.classList.toggle('ready', ready && !state);
+        btn.classList.toggle('disabled', unlocked && !ready && !state);
+        const name = `${ab.name}${key ? ` (${key})` : ''}${state ? `, ${state.toLowerCase()}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
+        setAttr(btn, 'aria-label', name);
+        setText(parts.state, state);
+        setHidden(parts.state, !state);
+      }
       if (btn._queuedAbility !== queued) {
         btn._queuedAbility = queued;
-        const progress = btn.querySelector('.ab-queue-progress');
+        const { progress } = parts;
         if (queued) progress.style.animationDuration = `${Math.max(0, cd * TICK_MS - g.tickAcc)}ms`;
-        progress.hidden = !queued;
+        setHidden(progress, !queued);
       }
-      const profession = btn.querySelector('.ab-profession');
+      const { profession, cooldown: cdEl } = parts;
       if (profession) setText(profession, `${professionPoints(g)}/${PROFESSION_MAX}`);
-      const cdEl = btn.querySelector('.ab-cd');
-      if (cdEl) {
+      if (cdEl && (parts.cd !== cd || parts.cooldownUnlocked !== unlocked)) {
+        parts.cd = cd; parts.cooldownUnlocked = unlocked;
         if (!unlocked) { setStyle(cdEl, 'height', ''); setText(cdEl, `Lv ${ab.unlock}`); }
         else if (ab.setSkill) {
           setStyle(cdEl, 'height', `${Math.min(100, 100 * cd / ab.cd)}%`);
@@ -940,8 +949,8 @@ export class UI {
     setText(cue, text);
     setHidden(cue, !text);
     const key = String(status?.readyKey ?? '').toUpperCase();
-    const ready = text && (/^[ZXCVB]$/.test(key) || key === CLASS_TECHNIQUE_SHORTCUT.toUpperCase())
-      ? this.el.abilityBar?.querySelector?.(`.ability-btn[data-ability-key="${key}" i].ready`) : null;
+    const button = text ? this._abilityByKey?.get(key) : null;
+    const ready = button?.classList.contains('ready') ? button : null;
     if (this._classReadyButton === ready) return;
     this._classReadyButton?.classList.remove('playstyle-ready');
     this._classReadyButton?.removeAttribute('aria-describedby');
@@ -1708,6 +1717,8 @@ export class UI {
     if (row?.el && row !== this.chatMessages.at(-1)) (this._chatDirty ||= new Set()).add(row);
     if (this.el.chatLog?.parentElement?.classList.contains('collapsed')) {
       if (this.el.chatTitle) this._soon('chat-summary', () => this._renderChatTitle(), 600);
+    } else if (this._combatHud && COMBAT_LOG_GROUPS.has(row?.kind)) {
+      this._soon('combat-chat', () => this._drawChat(), COMBAT_LOG_DRAW_MS);
     } else this._coalesce('chat', () => this._drawChat());
   }
 
@@ -1778,13 +1789,21 @@ export class UI {
       const summary = activityCaption(message);
       setText(row.firstElementChild, summary);
       if (row.open && row._drawnCount !== message.count) {
-        const lines = message.entries.map(({ text, count, cls }) => {
-          const line = document.createElement('div');
-          if (cls) line.dataset.cls = cls;
-          setLinkedText(line, this.game, count > 1 ? `${text} ×${count}` : text);
-          return line;
-        });
-        row.lastElementChild.replaceChildren(...lines);
+        const lines = row.lastElementChild;
+        const rendered = lines.childElementCount;
+        if (rendered) this._drawChatEntryCount(lines.lastElementChild, message.entries[rendered - 1].count);
+        if (message.entries.length > rendered) {
+          const fragment = document.createDocumentFragment();
+          for (let i = rendered; i < message.entries.length; i++) {
+            const { text, count, cls } = message.entries[i];
+            const line = document.createElement('div');
+            if (cls) line.dataset.cls = cls;
+            setLinkedText(line, this.game, text);
+            this._drawChatEntryCount(line, count);
+            fragment.appendChild(line);
+          }
+          lines.appendChild(fragment);
+        }
         row._drawnCount = message.count;
       }
       return;
@@ -1796,6 +1815,12 @@ export class UI {
       tail.row.appendChild(tail.badge);
     }
     setText(tail.badge, `×${tail.message.count}`);
+  }
+
+  _drawChatEntryCount(line, count) {
+    if (count < 2) return;
+    if (!line._repeat) line._repeat = line.appendChild(document.createElement('span'));
+    setText(line._repeat, ` ×${count}`);
   }
 
   _chatToLatest() {
@@ -4701,6 +4726,8 @@ export class UI {
       window.dispatchEvent(new Event('resize'));   // re-size the canvas for the new quality
       this._refreshDisplaySettings?.();
     });
+    row('30 FPS battery mode', () => !!this.game.batteryFrameRate,
+      () => this.setBatteryFrameRate?.(!this.game.batteryFrameRate));
     group.appendChild(this._contentPackSettings ||= contentPackSettings());
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
     // not showing although on: paused to keep a slow moment smooth, or Low graphics.
@@ -5005,19 +5032,27 @@ export class UI {
     orb.classList.toggle('disabled', !spec);
     const fill = Math.max(0, Math.min(1, energy / 100)).toFixed(3);   // the bar's width (vitals.css), written on a change
     if (orb.style.getPropertyValue?.('--fill') !== fill) orb.style.setProperty('--fill', fill);
-    orb.setAttribute('aria-pressed', String(armed));
+    if (orb._specArmed !== armed) {
+      orb._specArmed = armed;
+      orb.setAttribute('aria-pressed', String(armed));
+    }
     const name = spec ? `Special · ${spec.name} (${spec.cost}% energy)` : 'Special attack';
     const action = armed ? 'Tap or press Q to disarm.' : 'Tap or press Q to arm for your next attack.';
     const choice = specials.length > 1 ? ' Choose a different special in the Combat panel.' : '';
-    orb.setAttribute('aria-label', spec ? `${name}, ${energy}% available` : name);
-    orb.title = spec ? [name, spec.desc || spec.description, action + choice].filter(Boolean).join('\n')
+    const label = spec ? `${name}, ${energy}% available` : name;
+    if (orb._specLabel !== label) {
+      orb._specLabel = label;
+      orb.setAttribute('aria-label', label);
+    }
+    const title = spec ? [name, spec.desc || spec.description, action + choice].filter(Boolean).join('\n')
       : 'Equip a weapon with a special attack';
+    if (orb.title !== title) orb.title = title;
     this._renderCombatSpecials(specials, selected?.weaponId, armed, energy);
   }
 
   _renderCombatSpecials(specials, selectedId, isArmed, energy) {
     if (!this._specialPanel) return;
-    this._specialPanel.hidden = !specials.length;
+    setHidden(this._specialPanel, !specials.length);
     setText(this._specialEnergy, `${energy}% energy`);
     // Energy charges during combat. Replace the buttons only when the weapons change.
     const key = specials.map(({ weaponId, hand }) => `${hand}/${weaponId}`).join(' ');
@@ -5040,10 +5075,15 @@ export class UI {
       const button = this._specialChoices[i], selected = selectedId === weaponId;
       const armed = selected && isArmed;
       const ready = this.game.specEnergy >= spec.cost;
-      button.setAttribute('aria-pressed', String(armed));
-      button.setAttribute('aria-disabled', String(!armed && !ready));
+      const disabled = !armed && !ready;
       const state = armed ? 'Armed' : ready ? 'Arm special' : 'Not enough energy';
-      setText(button.querySelector('.cb-spec-state'), !armed && selected && specials.length > 1 ? `${state} · Selected` : state);
+      const label = !armed && selected && specials.length > 1 ? `${state} · Selected` : state;
+      if (button._specState !== label) {
+        button._specState = label;
+        button.setAttribute('aria-pressed', String(armed));
+        button.setAttribute('aria-disabled', String(disabled));
+        setText(button.querySelector('.cb-spec-state'), label);
+      }
     }
   }
 
@@ -5813,8 +5853,8 @@ export class UI {
     const sign = wayfindingInfo(this.game.world, obj);
     if (!sign) return;
     const type = obj.def.type;
-    if (type === 'ferry' && obj.destination) this.game.previewFerry?.(obj);
     this.openModal(sign.title, (body) => {
+      if (type === 'ferry' && obj.destination) this.game.previewFerry?.(obj);
       const badges = mrtBadgesHTML(sign.station?.badges);
       const rows = sign.rows.map(({ name, bearing, kind }) => {
         const icon = kind ? `<img src="assets/places/wayfinding-${kind}.webp" alt="" width="38" height="38">` : '';

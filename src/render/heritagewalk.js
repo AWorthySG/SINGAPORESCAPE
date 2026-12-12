@@ -65,44 +65,52 @@ export function landmarkPhotoTiles(world, x0, y0, x1, y1) {
 
 export function paintHeritageTiles(g, world, x0, y0, x1, y1) {
   for (const { x, y, horizontal, kind } of heritageTiles(world, x0, y0, x1, y1)) {
-    const px = (x - x0) * TILE, py = (y - y0) * TILE, half = TILE / 2;
-    g.fillStyle = 'rgba(77,56,48,.22)';
-    // A continuous grout line, with handmade terracotta and ivory tiles.
-    g.fillRect(px + (horizontal ? 0 : half - 5), py + (horizontal ? half - 5 : 0), horizontal ? TILE : 10, horizontal ? 10 : TILE);
-    for (let i = 0; i < 4; i++) {
-      const a = (i + .5) * TILE / 4;
-      diamond(g, px + (horizontal ? a : half), py + (horizontal ? half : a), 3.4, i % 2 ? '#b77e66' : '#e7c7a1');
-    }
-    if (!kind) continue;
-    const [border, centre] = COLOURS[kind];
-    if (kind === 'dome') {
-      g.fillStyle = border;
-      g.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
-      g.fillStyle = '#d7b582';
-      g.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
-      for (const dx of [6, TILE - 6]) {
-        for (const dy of [6, TILE - 6]) diamond(g, px + dx, py + dy, 2.4, '#f8e5bf');
-      }
-    }
-    diamond(g, px + half, py + half, 13, border);
-    diamond(g, px + half, py + half, 10, centre);
-    diamond(g, px + half, py + half, 5, border);
+    paintHeritageInlay(g, (x - x0) * TILE, (y - y0) * TILE, horizontal, kind);
   }
   // Mark the same viewpoints used by the Photography assignments.
   for (const { id, x, y } of landmarkPhotoTiles(world, x0, y0, x1, y1)) {
-    const cx = (x - x0 + .5) * TILE, cy = (y - y0 + .5) * TILE;
-    if (id !== 'dome') {
-      diamond(g, cx, cy, 12, '#537b72');
-      diamond(g, cx, cy, 9.5, '#34615c');
-    }
-    g.fillStyle = '#fff5d8';
-    g.fillRect(cx - 5, cy - 3, 10, 7);
-    g.fillRect(cx - 3, cy - 4, 4, 2);
-    g.fillStyle = id === 'dome' ? '#84684a' : '#34615c';
-    g.beginPath();
-    g.arc(cx, cy + .5, 2.2, 0, Math.PI * 2);
-    g.fill();
+    paintPhotoInlay(g, (x - x0) * TILE, (y - y0) * TILE, id === 'dome');
   }
+}
+
+export function paintHeritageInlay(g, px, py, horizontal, kind) {
+  const half = TILE / 2;
+  g.fillStyle = 'rgba(77,56,48,.22)';
+  // A continuous grout line, with handmade terracotta and ivory tiles.
+  g.fillRect(px + (horizontal ? 0 : half - 5), py + (horizontal ? half - 5 : 0), horizontal ? TILE : 10, horizontal ? 10 : TILE);
+  for (let i = 0; i < 4; i++) {
+    const a = (i + .5) * TILE / 4;
+    diamond(g, px + (horizontal ? a : half), py + (horizontal ? half : a), 3.4, i % 2 ? '#b77e66' : '#e7c7a1');
+  }
+  if (!kind) return;
+  const [border, centre] = COLOURS[kind];
+  if (kind === 'dome') {
+    g.fillStyle = border;
+    g.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+    g.fillStyle = '#d7b582';
+    g.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
+    for (const dx of [6, TILE - 6]) {
+      for (const dy of [6, TILE - 6]) diamond(g, px + dx, py + dy, 2.4, '#f8e5bf');
+    }
+  }
+  diamond(g, px + half, py + half, 13, border);
+  diamond(g, px + half, py + half, 10, centre);
+  diamond(g, px + half, py + half, 5, border);
+}
+
+export function paintPhotoInlay(g, px, py, dome) {
+  const cx = px + TILE / 2, cy = py + TILE / 2;
+  if (!dome) {
+    diamond(g, cx, cy, 12, '#537b72');
+    diamond(g, cx, cy, 9.5, '#34615c');
+  }
+  g.fillStyle = '#fff5d8';
+  g.fillRect(cx - 5, cy - 3, 10, 7);
+  g.fillRect(cx - 3, cy - 4, 4, 2);
+  g.fillStyle = dome ? '#84684a' : '#34615c';
+  g.beginPath();
+  g.arc(cx, cy + .5, 2.2, 0, Math.PI * 2);
+  g.fill();
 }
 
 // The bank's sign sits just above the booth art, at the centre of the three

@@ -1035,7 +1035,7 @@ function drawDetail(g, id) {
 const DETAIL_SCALE = 2;   // details are drawn at twice size and shrunk, for smooth edges
 const REDUCED_WATER_DETAILS = 36;
 const PERFORMANCE_REFLECTIONS = { landmarks: 6, props: 2, bosses: 3 };
-const TRIMMED_REFLECTIONS = { landmarks: 3, props: 0, bosses: 1 };
+const TRIMMED_REFLECTIONS = { landmarks: 2, props: 0, bosses: 1 };
 
 // Foam is tracked in blocks of FOAM_CELL x FOAM_CELL tiles, so the water layer
 // copies the few blocks along a shore instead of the whole 1024px chunk.
@@ -1525,6 +1525,7 @@ export class TerrainFx {
     const limits = game.fxTrim ? TRIMMED_REFLECTIONS : PERFORMANCE_REFLECTIONS;
     let landmarks = limits.landmarks, props = limits.props;
     const waterOy = oy - waterDrop;
+    const player = game.player, target = player?.target;
     for (const ch of chunks) {
       const fx = ch && ch.fx;
       if (!fx || !fx.refl.length) continue;
@@ -1542,7 +1543,9 @@ export class TerrainFx {
         ctx.save();
         this._clipWater(ctx, tiles, ox, waterOy);
         ctx.globalAlpha *= 0.52;
-        this.waterDepth.drawMirror(ctx, art, cx, cy + art.foot + waterDrop, rippleTime, o.x * 0.83 + o.y * 0.16);
+        // The small props keep the reflection in a single draw. Reserve the
+        // animated bands for larger silhouettes, where their ripple reads.
+        this.waterDepth.drawMirror(ctx, art, cx, cy + art.foot + waterDrop, landmark ? rippleTime : 0, o.x * 0.83 + o.y * 0.16);
         ctx.restore();
         if (reduced) {
           if (landmark) landmarks--;
@@ -1568,7 +1571,8 @@ export class TerrainFx {
         reflection = { ...sprite, entity: null, anim: anim && { ...anim, low: true,
           fish: anim.fish && { ...anim.fish }, kite: anim.kite && { ...anim.kite } } };
       }
-      this._reflect(ctx, tiles, ox, waterOy, cx, cy + (hero ? 13 : 12 * sc) + waterDrop, rippleTime, p.x, () => {
+      const motion = hero || p === target || p.def?.boss ? rippleTime : 0;
+      this._reflect(ctx, tiles, ox, waterOy, cx, cy + (hero ? 13 : 12 * sc) + waterDrop, motion, p.x, () => {
         if (reflection) {
           drawPlayer(ctx, cx, cy - 2, reflection);
         } else {
@@ -1579,10 +1583,8 @@ export class TerrainFx {
       });
       return true;
     };
-    const player = game.player;
     if (player?.alive) reflectPerson(player, true);
-    const target = reduced ? player?.target : null;
-    if (target?.alive && target !== player) reflectPerson(target, false);
+    if (reduced && target?.alive && target !== player) reflectPerson(target, false);
     let bosses = limits.bosses;
     // In performance mode ordinary actors get no second render on the bank.
     // For all modes, rule out off-screen tiles before allocating a render pose.

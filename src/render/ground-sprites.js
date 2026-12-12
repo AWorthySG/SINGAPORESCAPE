@@ -1,0 +1,176 @@
+import { TILE } from '../config.js';
+import { paintDiveShoreInlay, visitDiveShoreTiles } from './diveart.js';
+import { visitDryDistrictFloors } from './districtscenery.js';
+import { heritageTiles, landmarkPhotoTiles, paintHeritageInlay, paintPhotoInlay } from './heritagewalk.js';
+import { GROUND_CHUNK } from './island-mesh.js';
+
+const ATLAS_SIZE = 512;
+const STAMP_SCALE = 2;
+const STAMP_SIZE = TILE * STAMP_SCALE;
+const CELL = STAMP_SIZE + 2;
+const CELLS_PER_ROW = Math.floor(ATLAS_SIZE / CELL);
+
+const vertex = `
+  attribute vec4 aSprite;
+  uniform vec2 uWorldCentre, uScreenCentre, uToClip, uPerspective;
+  varying mediump vec2 vUV;
+  void main() {
+    vec2 world = aSprite.xy - uWorldCentre;
+    float q = max(0.2, 1.0 - uPerspective.x * world.y);
+    vec2 screen = uScreenCentre * q + vec2(world.x, uPerspective.y * world.y);
+    gl_Position = vec4(screen * uToClip + vec2(-q, q), 0.0, q);
+    vUV = aSprite.zw;
+  }
+`;
+
+const fragment = `
+  precision mediump float;
+  uniform sampler2D uAtlas;
+  varying mediump vec2 vUV;
+  void main() { gl_FragColor = texture2D(uAtlas, vUV); }
+`;
+
+function viewStart(origin) {
+  return Math.max(0, Math.floor((origin / TILE - 1) / GROUND_CHUNK) * GROUND_CHUNK);
+}
+
+function viewEnd(edge, limit) {
+  return Math.min(limit, Math.ceil((edge / TILE + 3) / GROUND_CHUNK) * GROUND_CHUNK);
+}
+
+/** Static ground artwork in one shared texture and one draw. The atlas is
+ * populated only as a stamp enters view. Geometry stays cached across frames
+ * within the same terrain chunks, including sub-tile camera movement. */
+export class GroundSpriteBatch {
+  constructor(gl, makeProgram) {
+    this.gl = gl;
+    this.makeProgram = makeProgram;
+    this.stamps = new Map();
+    this.paving = [];
+    this.pavingTiles = new Set();
+    this.count = 0;
+  }
+
+  prepare(world, pj, ox, oy) {
+    const x0 = viewStart(ox), y0 = viewStart(oy);
+    const x1 = viewEnd(ox + pj.fw, world.width), y1 = viewEnd(oy + pj.fh, world.height);
+    if (this.world === world && this.terrain === world.terrain && this.revision === world._objRev
+        && this.x0 === x0 && this.x1 === x1 && this.y0 === y0 && this.y1 === y1) return;
+
+    this.paving.length = 0;
+    this.pavingTiles.clear();
+    const vertices = [];
+    const add = (x, y, id, paint) => this._addQuad(vertices, x, y, id, paint);
+    for (const { x, y, horizontal, kind } of heritageTiles(world, x0, y0, x1, y1)) {
+      add(x, y, `heritage-${horizontal}-${kind || 'grout'}`, (g, px, py) => paintHeritageInlay(g, px, py, horizontal, kind));
+    }
+    for (const { x, y, id } of landmarkPhotoTiles(world, x0, y0, x1, y1)) {
+      const dome = id === 'dome';
+      add(x, y, `photo-${dome}`, (g, px, py) => paintPhotoInlay(g, px, py, dome));
+    }
+    visitDiveShoreTiles(world, x0, y0, x1, y1, (x, y) => add(x, y, 'dive', paintDiveShoreInlay));
+    visitDryDistrictFloors(world, x0, y0, x1, y1, (x, y, id, paint) => {
+      add(x, y, id, paint);
+      this.paving.push({ x, y, id });
+      this.pavingTiles.add(y * world.width + x);
+    });
+
+    if (vertices.length) {
+      const gl = this.gl;
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
+      if (this.atlasDirty) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.texture);
+        if (this.atlasUploaded) {
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.atlas);
+        } else {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.atlas);
+        }
+        if (gl.getError() !== gl.NO_ERROR) throw new Error('Ground sprite atlas upload failed');
+        this.atlasUploaded = true;
+        this.atlasDirty = false;
+      }
+    }
+    this.count = vertices.length / 24;
+    this.world = world;
+    this.terrain = world.terrain;
+    this.revision = world._objRev;
+    this.x0 = x0; this.x1 = x1; this.y0 = y0; this.y1 = y1;
+  }
+
+  _open() {
+    const gl = this.gl;
+    this.atlas = document.createElement('canvas');
+    this.atlas.width = this.atlas.height = ATLAS_SIZE;
+    this.g = this.atlas.getContext('2d');
+    this.shader = this.makeProgram(gl, vertex, fragment, ['Sprite'], ['WorldCentre', 'ScreenCentre', 'ToClip', 'Perspective', 'Atlas']);
+    this.buffer = gl.createBuffer();
+    this.texture = gl.createTexture();
+    if (!this.g || !this.shader || !this.buffer || !this.texture) throw new Error('Ground sprite atlas unavailable');
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  }
+
+  _stamp(id, paint) {
+    const cached = this.stamps.get(id);
+    if (cached) return cached;
+    if (!this.atlas) this._open();
+    const n = this.stamps.size;
+    if (n >= CELLS_PER_ROW ** 2) throw new Error('Ground sprite atlas is full');
+    const x = n % CELLS_PER_ROW * CELL + 1, y = Math.floor(n / CELLS_PER_ROW) * CELL + 1;
+    this.g.setTransform(STAMP_SCALE, 0, 0, STAMP_SCALE, x, y);
+    paint(this.g, 0, 0);
+    // Sample within the last texel of each cell so continuous grout and
+    // pavement edges neither feather into their gutter nor bleed a neighbour.
+    const stamp = { x, y, u0: (x + .5) / ATLAS_SIZE, v0: (y + .5) / ATLAS_SIZE,
+      u1: (x + STAMP_SIZE - .5) / ATLAS_SIZE, v1: (y + STAMP_SIZE - .5) / ATLAS_SIZE };
+    this.stamps.set(id, stamp);
+    this.atlasDirty = true;
+    return stamp;
+  }
+
+  _addQuad(vertices, tx, ty, id, paint) {
+    const { u0, v0, u1, v1 } = this._stamp(id, paint);
+    const x = tx * TILE, y = ty * TILE, right = x + TILE, bottom = y + TILE;
+    vertices.push(x, y, u0, v0, right, y, u1, v0, x, bottom, u0, v1,
+      x, bottom, u0, v1, right, y, u1, v0, right, bottom, u1, v1);
+  }
+
+  draw(pj, D, W, H, ox, oy) {
+    if (!this.count) return;
+    const { gl, shader } = this;
+    gl.useProgram(shader.program);
+    gl.uniform2f(shader.WorldCentre, ox + pj.fcx, oy + pj.fcy);
+    gl.uniform2f(shader.ScreenCentre, pj.scx, pj.scy);
+    gl.uniform2f(shader.ToClip, 2 * D / W, -2 * D / H);
+    gl.uniform2f(shader.Perspective, pj.k, pj.c);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.texture);
+    gl.uniform1i(shader.Atlas, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    gl.enableVertexAttribArray(shader.Sprite);
+    gl.vertexAttribPointer(shader.Sprite, 4, gl.FLOAT, false, 16, 0);
+    gl.enable(gl.BLEND);
+    gl.drawArrays(gl.TRIANGLES, 0, this.count * 6);
+    gl.disable(gl.BLEND);
+    gl.disableVertexAttribArray(shader.Sprite);
+  }
+
+  paintPavingFallback(ctx, ox, oy) {
+    for (const { x, y, id } of this.paving) {
+      const stamp = this.stamps.get(id);
+      ctx.drawImage(this.atlas, stamp.x, stamp.y, STAMP_SIZE, STAMP_SIZE, x * TILE - ox, y * TILE - oy, TILE, TILE);
+    }
+  }
+
+  dispose() {
+    if (this.texture) this.gl.deleteTexture(this.texture);
+    if (this.buffer) this.gl.deleteBuffer(this.buffer);
+    if (this.shader) this.gl.deleteProgram(this.shader.program);
+  }
+}

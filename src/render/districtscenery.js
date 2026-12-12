@@ -248,11 +248,12 @@ export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [
   return out;
 }
 
-export function drawDistrictFloors(ctx, world, ox, oy, vw, vh, deckImage) {
+export function drawDistrictFloors(ctx, world, ox, oy, vw, vh, deckImage, batchedTiles) {
   for (const { x, y, width, trim, deck, plaza, threshold } of sceneryFor(world).floors) {
     const sx = x * TILE - ox, sy = y * TILE - oy;
     if (sx > vw || sx + TILE * width < 0 || sy > vh || sy + TILE < 0) continue;
     for (let col = 0; col < width; col++) {
+      if (batchedTiles?.has(y * world.width + x + col)) continue;
       const ground = world.terrainAt(x + col, y), left = sx + col * TILE;
       if (deck && ground === TERRAIN.STONE) {
         // WebGL does not request the Canvas ground texture set. Load just
@@ -293,6 +294,34 @@ export function drawDistrictFloors(ctx, world, ox, oy, vw, vh, deckImage) {
       }
     }
   }
+}
+
+/** Dry paving can share the early ground pass. Ferry timber and any paving
+ * within reach of shoreline plants, sparkle or foam stay above water FX. */
+export function visitDryDistrictFloors(world, x0, y0, x1, y1, visit) {
+  for (const { x, y, width, trim, deck, plaza } of sceneryFor(world).floors) {
+    if (deck || y < y0 || y >= y1 || x >= x1 || x + width <= x0) continue;
+    for (let tx = Math.max(x, x0); tx < Math.min(x + width, x1); tx++) {
+      const ground = world.terrainAt(tx, y), col = tx - x;
+      if (plaza && ground === TERRAIN.STONE && awayFromWater(world, tx, y)) {
+        const phase = (tx + y) % PLAZA_STONE.length, odd = y % 2;
+        visit(tx, y, `plaza-${phase}-${odd}`, (g, px, py) => drawPlazaPavers(g, px, py, tx, y));
+      } else if (trim && (ground === TERRAIN.GRASS || ground === TERRAIN.DARKGRASS || ground === TERRAIN.PATH)
+          && awayFromWater(world, tx, y)) {
+        const onPath = ground === TERRAIN.PATH;
+        visit(tx, y, `five-foot-${trim}-${col % 2}-${onPath}`, (g, px, py) => drawFiveFootTiles(g, px, py, trim, col, onPath));
+      }
+    }
+  }
+}
+
+function awayFromWater(world, x, y) {
+  for (let dy = -2; dy <= 2; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      if (world.terrainAt(x + dx, y + dy) === TERRAIN.WATER) return false;
+    }
+  }
+  return true;
 }
 
 // Painted edges above the existing ground. Two half-tiles carry the doorstep

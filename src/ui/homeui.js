@@ -128,6 +128,7 @@ export function openHome(ui, tab = 'build') {
   if (!ROOMS.some((r) => r.id === room)) room = (ROOMS.find((r) => roomCanBuild(game, r)) || ROOMS[0]).id;
   const render = (body) => {
     cancelSong();
+    game.home.previewPortal(null);
     const songs = homeSongs(game);
     const tabs = songs.length ? [...TABS, { id: 'music', name: 'Music' }] : TABS;
     const album = () => game.home.owned
@@ -138,6 +139,12 @@ export function openHome(ui, tab = 'build') {
     const page = cur === 'album' ? album() : cur === 'music' && songs.length ? music() : cur === 'chest' ? chestHTML(game) : cur === 'trophy' ? trophyHTML(game) : cur === 'portals' ? portalsHTML(game) : buildHTML(game, room);
     body.innerHTML = `<div class="sgx-chips home-tabs">${tabs.map((t) => `<button type="button" class="sgx-chip${t.id === cur ? ' on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>`
       + `<div class="home-body">${page}</div>`;
+    for (const button of body.querySelectorAll('[data-portal]:enabled')) {
+      const preview = () => game.home.previewPortal(button.dataset.portal);
+      button.addEventListener('pointerenter', preview);
+      button.addEventListener('pointerdown', preview);
+      button.addEventListener('focus', preview);
+    }
     body.onclick = (ev) => {
       const b = ev.target.closest?.('button');
       if (!b || ui.modal?.kind !== 'home') return;

@@ -103,6 +103,13 @@ function nightNow(game) {
   return c.night;
 }
 
+/** Sleep can start or end off screen. Keep those transitions on their usual ticks. */
+export function creatureRestDue(game, n) {
+  const state = LIFE.get(n);
+  if (state?.asleep) return !nightNow(game);
+  return state?.sleepy !== false && nightNow(game) && traitsOf(n.def).day;
+}
+
 /** Called by NPC.tick for a living monster before its combat AI. True when
  *  this tick is spoken for (asleep, or running off), so the combat AI sits
  *  it out. */

@@ -24,7 +24,7 @@ export const TOWN_KEY = 'K', GRAVE_KEY = 'R';
 export class Teleports {
   constructor(game) {
     this.game = game;
-    this.cast = null;        // { kind: 'town' | 'grave', left, x, y, hp }
+    this.cast = null;
     this.townReady = 0;      // game tick the town teleport can be used again
     this._lastHp = null;
     this._hitTick = -1e9;    // the last tick you lost hitpoints
@@ -35,6 +35,10 @@ export class Teleports {
   townWait() { return Math.max(0, this.townReady - (this.game.tickCount || 0)); }
   /** Is there a gravestone to teleport to? */
   hasGrave() { return !!this.game.play?.grave; }
+  destination(kind) {
+    const { world, play } = this.game;
+    return kind === 'town' ? world.respawnPoint || world.spawnPoint : play?.grave;
+  }
   /** Seconds, for the buttons and messages. */
   static secs(ticks) { return Math.ceil(ticks * 0.6); }
 
@@ -67,7 +71,9 @@ export class Teleports {
     if (g.autoQuest) g.toggleAutoQuest(false, 'you are teleporting.');
     g._autoLife = null; g.autoGatherBest = null;
     p.stopNow?.(); p.clearAction?.();
-    this.cast = { kind, left: CAST_TICKS, x: p.x, y: p.y, hp: p.hp };
+    const destination = this.destination(kind);
+    const warmArrival = destination && g._nearestFree?.(destination.x, destination.y);
+    this.cast = { kind, left: CAST_TICKS, x: p.x, y: p.y, hp: p.hp, warmArrival };
     g.msg(kind === 'town'
       ? `You begin to teleport to ${g.world.townName || 'Kampong Glam'}. Stand still for ${Teleports.secs(CAST_TICKS)}s.`
       : `You begin to teleport to your gravestone. Stand still for ${Teleports.secs(CAST_TICKS)}s.`, 'system');
@@ -109,18 +115,17 @@ export class Teleports {
 
   finish(kind) {
     const g = this.game;
+    const at = this.destination(kind);
+    if (!at) return false;
     if (kind === 'town') {
-      const rp = g.world.respawnPoint || g.world.spawnPoint;
-      if (teleportPlayer(g, rp.x, rp.y, `You teleport back to ${g.world.townName || 'Kampong Glam'}.`)) {
+      if (teleportPlayer(g, at.x, at.y, `You teleport back to ${g.world.townName || 'Kampong Glam'}.`)) {
         this.townReady = (g.tickCount || 0) + TOWN_COOLDOWN_TICKS;
         return true;
       }
       return false;
     }
-    const gr = g.play?.grave;
-    if (!gr) return false;
     // Land beside the stone: standing next to it hands everything back (playbalance.js).
-    return teleportPlayer(g, gr.x, gr.y, 'You teleport to your gravestone.');
+    return teleportPlayer(g, at.x, at.y, 'You teleport to your gravestone.');
   }
 
   /** The buttons' state: { label, status, busy, ready } for 'town' or 'grave'. */

@@ -4,7 +4,9 @@ import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { EventBus } from '../src/core/events.js';
 import { Game } from '../src/game/game.js';
+import { Teleports } from '../src/game/teleports.js';
 import { Renderer, routeWarmPoints } from '../src/render/renderer.js';
 import { actorPortrait, drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawShadow, heroArtSrc } from '../src/render/sprites.js';
 import { NPCS } from '../src/data/npcs.js';
@@ -39,7 +41,10 @@ test('terrain pre-bakes the selected MRT stop and the next walking leg before th
   const path = Array.from({ length: 50 }, (_, i) => ({ x: 25 + i, y: 10 }));
   assert.deepEqual(routeWarmPoints(path), [path[7], path[15], path[23]], 'only the next 24 steps are considered');
   assert.deepEqual(routeWarmPoints(path.slice(0, 3)), [path[2]], 'a short walk still prepares its arrival');
-  const renderer = new Renderer({ player: { alive: true, path }, world: { width: 256, height: 256 } }, {}, makeCtx());
+  const world = { width: 256, height: 256, respawnPoint: { x: 144, y: 149 } };
+  const game = { player: { alive: true, path }, world, bus: new EventBus(), ui: { modal: {} },
+    _nearestFree: (x, y) => ({ x, y }), msg() {} };
+  const renderer = new Renderer(game, {}, makeCtx());
   const chunks = new Map(), requests = [];
   renderer.terrainCanvas = { chunks };
   renderer._chunk = (x, y, ahead = false) => {
@@ -49,14 +54,21 @@ test('terrain pre-bakes the selected MRT stop and the next walking leg before th
     return cv;
   };
 
-  renderer._mrtWarm = { x: 101, y: 102, until: Infinity };
+  game.bus.emit('warm-mrt', { x: 101, y: 102 });
   renderer._drawTerrainChunks(0, 0, 800, 600);
   assert.deepEqual(requests, [[0, 0, false], [3, 3, true]], 'one off-screen chunk, centred on the chosen MRT stop');
 
   requests.length = 0;
-  renderer._mrtWarm = null;
+  game.ui.modal = null;
+  assert.equal(renderer._warmTravelTile(), null, 'closing the MRT menu clears its warm destination');
   renderer._drawTerrainChunks(0, 0, 800, 600);
   assert.deepEqual(requests, [[0, 0, false], [1, 0, true]], 'the next chunk on the route takes priority');
+
+  game.teleports = new Teleports(game);
+  assert.ok(game.teleports.start('town'));
+  assert.deepEqual(renderer._warmTravelTile(), world.respawnPoint, 'a cast prepares its landing before the player moves');
+  game.teleports.interrupt();
+  assert.equal(renderer._warmTravelTile(), null, 'a cancelled cast drops the warm destination');
 });
 
 test('renderer.render runs without throwing (with combat/effects state)', () => {
