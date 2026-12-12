@@ -41,7 +41,7 @@ export function shadeCreatureBody(g, x, y, w, h, top, bottom) {
  * or a still is redrawn.
  */
 export const RIG_SIZE = {
-  rat: 0.72, goblin: 1.068, mud_crab: 1.085, fruit_bat: 1.116, outlaw: 1.076, skeleton: 1.056,
+  fruit_bat: 1.116, outlaw: 1.076, skeleton: 1.056,
   carnivorous_plant: 1.125, hornbill: 1.062, sea_turtle: 1.066, vampire_bat: 1.136, pink_dolphin: 1.047,
   kingfisher: 1.064, sambar_deer: 1.046, chilli_crab: 1.073, spider_queen: 1.094, sentosa_kraken: 1.052,
   bedok_bandit_lord: 1.043, mangrove_hydra: 1.047, coral_leviathan: 1.049, sentosa_megalodon: 1.055,

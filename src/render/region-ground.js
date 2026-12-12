@@ -16,11 +16,11 @@ function profile(ground, detail = {}) {
 }
 
 const PALAWAN = profile({ grass: 0xa5b37a, dark: 0x879564, path: 0xd0b18b, sand: 0xf2deb2,
-  stone: 0xdbccba, water: 0x76b5b5, wood: 0xc39e7b }, {
+  stone: 0xdbccba, water: 0x49c8c1, wood: 0xc39e7b }, {
   sand: 'ripple', path: 'sand', shore: coast('#f2fbdf', .38, 0xb6d4af),
 });
-const SILOSO = profile({ grass: 0xa1ac72, dark: 0x838f64, path: 0xcaa783, sand: 0xeacf9e,
-  stone: 0xe2c9af, water: 0x77acb6, wood: 0xc49b70 }, {
+const SILOSO = profile({ grass: 0xa1ac72, dark: 0x838f64, path: 0xcaa783, sand: 0xffde9c,
+  stone: 0xe2c9af, water: 0x46b9c7, wood: 0xc49b70 }, {
   sand: 'ripple', path: 'sand', paving: 'clay', shore: coast('#f7efcf', .37, 0xc3d1ad),
 });
 const HANTU = profile({ grass: 0x9c939f, dark: 0x847a93, path: 0xb5a09e, sand: 0xc7b5a1,
@@ -33,7 +33,7 @@ const SOUTHERN_COAST = profile({ grass: 0x9db283, dark: 0x869d76, path: 0xcbb089
 });
 
 const REGIONS = {
-  'Kampong Glam': profile({ grass: 0xa8b883, dark: 0x8c9b72, path: 0xd4b698, sand: 0xdcc596, stone: 0xddc2a6,
+  'Kampong Glam': profile({ grass: 0xa8b883, dark: 0x8c9b72, path: 0xd4b698, sand: 0xdcc596, stone: 0xeac595,
     water: 0x82aeaa, wood: 0xc59c77 }, { path: 'clay', paving: 'clay' }),
   Chinatown: profile({ grass: 0xa3ae76, dark: 0x84916b, path: 0xc29a83, sand: 0xd0b594, stone: 0xd5ae98,
     water: 0x82a7a7, wood: 0xba9371 }, { path: 'clay', paving: 'clay' }),

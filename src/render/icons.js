@@ -840,7 +840,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'ui-story-ch7', 'ui-story-ch8', 'ui-story-ch9', 'ui-story-ch10', 'ui-story-ch11', 'ui-story-ch12',
     ...['fine', 'superior', 'epic', 'legendary', 'mythic'].map((q) => `quality-${q}`),
   ];
-  export const playIconHTML = (name, size, cls = '') => `<img class="ui-ic ${cls}" src="assets/icons/${name}.webp" width="${size}" height="${size}" alt="" draggable="false" onerror="this.remove()" />`;
+  export const playIconHTML = (name, size, cls = '') => `<img class="ui-ic ${cls}" src="${artSrc(name)}" width="${size}" height="${size}" alt="" draggable="false" onerror="this.remove()" />`;
   /** A small control's painted icon with its old text glyph behind it: the
    *  glyph shows only if the picture fails to load (styles/compact.css, .gl-art). */
   export const glyphArtHTML = (name, glyph, size, cls = '') => `${playIconHTML(name, size, `gl-art ${cls}`)}<span class="gl" aria-hidden="true">${glyph}</span>`;
@@ -885,7 +885,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   const JOB_METAL_FILES = new Set(['dragon', 'obsidian', 'celestial', 'eternal'].flatMap((tier) =>
     ['barber_shears', 'flower_basket', 'first_aid_kit', 'rescue_net', 'rescue_hose', 'patrol_baton',
       'service_spanner', 'steering_wheel', 'service_carbine', 'folding_umbrella'].map((weapon) => `item-${tier}_${weapon}`)));
+  // Some items also appear as interface symbols, such as the Codex's arcane shard.
+  const ISLAND_STICKERS = new Set(['item-attack_potion', 'item-laksa', 'item-gold_ore', 'item-ruby', 'item-arcane_shard']);
   const artQuery = (file) => {
+    if (ISLAND_STICKERS.has(file)) return '?v=dec-island-stickers';
     if (JOB_METAL_FILES.has(file)) return '?v=dec3-metals';
     return DEC_STICKERS.has(file) || (file.startsWith('item-sig_') && DEC_JOBS.some((c) => file.endsWith(`_${c}`)))
       ? '?v=dec-repaint' : '';
@@ -932,13 +935,16 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     const borrowed = borrowedArt(id);
     if (!borrowed) return svg(I[id] || I.coins, size, cls);
     const image = artImg(`item-${borrowed.file}`, size, cls, borrowed.tint, itemArtRevision(borrowed.file));
-    // A rod on a borrowed sticker (the Rhu surf rod) is marked with its role too.
+    // A rod on a borrowed sticker (the Tarnline casting rod) is marked with its role too.
     const badge = rodBadge(ITEMS[id], size);
     return badge ? `<span class="rod-item-icon" style="position:relative;display:inline-grid;vertical-align:middle;flex:none">${image}${badge}</span>` : image;
   }
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
+    // The fieldwork fan and pendant show their fittings on the item itself.
+    'peranakan_lattice_fan', 'fieldwork_peranakan_lattice_fan_kit', 'ubin_oyster_pendant', 'fieldwork_ubin_oyster_pendant_kit',
+    'rhu_surf_rod', 'harbour_watch_helm', 'sea_glass_bangles',
     // Herbs, fibres, papers and teas (IC-65).
     'sea_purslane', 'saltgrass_fibre', 'glade_ginger', 'lemon_myrtle_leaf', 'rattan_fibre',
     'torch_lily_petal', 'rush_fibre', 'silverleaf', 'silverreed', 'cloud_ginger_root',
@@ -1131,8 +1137,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const [id, it] of Object.entries(ITEMS)) {
     const profession = PROFESSIONS.find(({ weapon }) => weapon === it.equip?.weaponType);
     if (!profession) continue;
-    // A job weapon that names a sticker to borrow (`artFrom`, the Rhu surf rod)
-    // has no painting of its own yet, so it keeps the tinted one.
+    // Job weapons with artFrom get their own stickers as they arrive in ITEM_ART.
     if (!it.artFrom) ITEM_ART.add(id);
     if (it.signature && PROFESSION_BY_ID[it.signature.classId]) SIG_ART.add(id);
     I[id] ||= I[profession.style === 'magic' ? 'staff' : profession.style === 'ranged' ? 'fishing_rod' : 'bronze_mace'];

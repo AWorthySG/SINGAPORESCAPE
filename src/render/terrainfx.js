@@ -15,6 +15,7 @@
 // data and run headless; the tests check them directly.
 
 import { TILE } from '../config.js';
+import { visitDistrictInlays } from './districtInlays.js';
 import { TERRAIN } from '../data/world.js';
 import { drawCreature, drawPlayer, playerSpriteOptions, worldArtBox } from './sprites.js';
 import { paintHeritageTiles } from './heritagewalk.js';
@@ -61,7 +62,7 @@ const GROUND_WASHES = {
   'Sungei Buloh Wetlands': { ...FOREST_FLOOR, ...WETLAND, [T.DARKGRASS]: ['#566251', 0.35], [T.WOOD]: ['#796c58', 0.36] },
   'Punggol Waterway': { ...RESERVOIR, [T.STONE]: ['#acb7b4', 0.34], [T.PATH]: ['#b6a583', 0.35] },
   'Kranji Farmlands': { [T.GRASS]: ['#99a365', 0.22], [T.PATH]: ['#b48e65', 0.34], [T.STONE]: ['#b3a184', 0.23] },
-  'Sentosa Beach': { [T.WATER]: ['#23acaf', 0.50], [T.SAND]: ['#ffedbf', 0.54] },
+  'Sentosa Beach': { [T.WATER]: ['#23acaf', 0.66], [T.SAND]: ['#ffedbf', 0.64] },
   'Southern Islands': { ...COAST, [T.SAND]: ['#e7d8ab', 0.37], [T.WOOD]: ['#9d7c61', 0.28] },
   'Changi Coast': { [T.WATER]: ['#357c94', 0.43], [T.SAND]: ['#b69e83', 0.45], [T.WOOD]: ['#807f75', 0.34] },
   'Pulau Ubin': { ...COAST, [T.SAND]: ['#b9ae91', 0.33], [T.PATH]: ['#a48c64', 0.34] },
@@ -829,7 +830,8 @@ function plazaDetail(world, x, y, opts, out) {
   if (RUG_TOWNS.has(z?.name) && tileHash(bx, by, 220) < 0.5 * k && x === bx * RUG + 1 + Math.floor(tileHash(bx, by, 221) * (RUG - 3))
     && y === by * RUG + 1 + Math.floor(tileHash(bx, by, 222) * (RUG - 3))) {
     let clear = true;
-    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) if (world.terrainAt(x + dx, y + dy) !== TERRAIN.STONE || obj(dx, dy)) clear = false;
+    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) if (world.terrainAt(x + dx, y + dy) !== TERRAIN.STONE || obj(dx, dy)
+      || opts.paved?.has((y + dy) * world.width + x + dx)) clear = false;
     if (clear) {
       out.push({ id: RUG_IDS[Math.floor(tileHash(bx, by, 223) * RUG_IDS.length)], px: x * T + T, py: y * T + 2 * T - 2, flip: false, s: 1 });
       return;
@@ -1389,6 +1391,11 @@ export class TerrainFx {
     } else if (promenade) paintMarinaPromenade(g, promenade.points, promenade.tiles, ox, oy);
     // 1b. Kerbs round the town paving, over the soft edges.
     this._kerbs(g, world, tx0, ty0, tx1, ty1, fill);
+    const inlaid = new Set();
+    visitDistrictInlays(world, tx0, ty0, tx1, ty1, (x, y, id, paint) => {
+      paint(g, x * TILE - ox, y * TILE - oy);
+      if (id.startsWith('roundel') || id.startsWith('frieze')) inlaid.add(y * world.width + x);
+    });
     paintHeritageTiles(g, world, tx0, ty0, tx1, ty1);
     for (let y = ty0; y < ty1; y++) for (let x = tx0; x < tx1; x++) {
       paintCelestialFrost(g, world, x, y, x * TILE - ox, y * TILE - oy);
@@ -1398,7 +1405,7 @@ export class TerrainFx {
     (this._touch || (this._touch = new GroundTouch(this.factory))).bake(g, world, tx0, ty0, tx1, ty1, opts);
     yield;
     // 2. Small details on the ground.
-    const scatter = promenade ? { ...opts, paved: promenade.paved } : opts;
+    const scatter = promenade ? { ...opts, paved: promenade.paved } : inlaid.size ? { ...opts, paved: inlaid } : opts;
     for (const d of scatterPlan(world, tx0, ty0, tx1, ty1, scatter)) this._stamp(g, d, d.px - ox, d.py - oy);
     for (const d of marinaGlintPlan(world, tx0, ty0, tx1, ty1)) {
       g.fillStyle = d.colour;
