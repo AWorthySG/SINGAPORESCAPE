@@ -26,19 +26,21 @@ test('every life skill has a twelve-hour window (doubled from six), and windows 
   assert.ok(goldenSkills(6).includes('fishing'));
 });
 
-test('life skill XP is worth +50% in its golden hours, and the change is announced', () => {
+test('life skill XP is worth +50% in its golden hours, announced through a banner', () => {
   GOLDEN.on = true;
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('swordsman');
-  const msgs = []; g.ui = new Proxy({}, { get: () => () => {} });
-  const m0 = g.msg.bind(g); g.msg = (t, c) => { msgs.push(t); return m0(t, c); };
+  const msgs = [], banners = [];
+  g.ui = new Proxy({ showBanner: (html) => banners.push(html) }, { get: (ui, key) => ui[key] || (() => {}) });
+  g.bus.on('chat', ({ text }) => msgs.push(text));
   const at = (hour) => { g.playMs = Math.round((hour / 24) * DAY_CYCLE_MS); };
   const gain = (hour) => { at(hour); const b = g.skills.xp.fishing; g.skills.addXp('fishing', 100); return g.skills.xp.fishing - b; };
   const off = gain(18), on = gain(6);
   assert.ok(Math.abs(on / off - GOLDEN_HOUR_XP) < 1e-6, `fishing at dawn earns ${GOLDEN_HOUR_XP}x (${on} vs ${off})`);
   // The tick notices a window opening.
   at(3.9); g._checkGoldenHours(); at(4.1); g._checkGoldenHours();
-  assert.ok(msgs.some((t) => /Golden hours: .*Fishing/.test(t)), 'dawn announces fishing');
+  assert.ok(banners.some((html) => /Golden hours<\/span>.*Fishing.*\+50% XP/.test(html)), 'dawn announces fishing');
+  assert.ok(!msgs.some((text) => text.startsWith('Golden hours:')), 'the announcement stays out of chat');
 });
 
 test('golden hours only redraw the Skills tab when the set of skills changes, not every tick', () => {
@@ -59,7 +61,7 @@ test('golden hours only redraw the Skills tab when the set of skills changes, no
   assert.ok(n >= 1, 'a window closing redraws');
 });
 
-test('golden hours opening a few ticks apart each get a short chat line but share one banner', () => {
+test('golden hours starting close together each get a banner, with a shared banner for simultaneous starts', () => {
   GOLDEN.on = true;
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('swordsman');
@@ -67,15 +69,11 @@ test('golden hours opening a few ticks apart each get a short chat line but shar
   const msgs = [], banners = [];
   const m0 = g.msg.bind(g); g.msg = (t, c) => { msgs.push(t); return m0(t, c); };
   g.banner = (h) => banners.push(h);
-  // Two skills whose windows open at different hours, both open at the later one.
-  const starts = [...new Set(Object.values(SKILL_HOURS).map((w) => w.from))].sort((a, b) => a - b);
-  const [h1, h2] = [starts[0], starts.find((h) => h > starts[0] && h - starts[0] < 6)];
-  assert.ok(h2 !== undefined, 'two openings close together');
   const at = (hour) => { g.playMs = Math.round((hour / 24) * DAY_CYCLE_MS); };
-  g.tickCount = 1000; at(h1 - 0.05); g._checkGoldenHours(); at(h1 + 0.05); g._checkGoldenHours();
-  g.tickCount = 1010; at(h2 - 0.05); g._checkGoldenHours(); at(h2 + 0.05); g._checkGoldenHours();
-  const lines = msgs.filter((t) => t.startsWith('Golden hours:'));
-  assert.equal(lines.length, 2, 'a line for each opening');
-  assert.ok(lines.every((t) => /\+50% XP for half a day \(/.test(t) && !/twelve hours/.test(t)), 'the short wording');
-  assert.equal(banners.length, 1, 'one banner for the burst');
+  g.tickCount = 1000; at(2.95); g._checkGoldenHours(); at(3.05); g._checkGoldenHours();
+  g.tickCount = 1010; at(3.95); g._checkGoldenHours(); at(4.05); g._checkGoldenHours();
+  assert.equal(banners.length, 2, 'one banner per opening time');
+  assert.match(banners[0], /Golden hours<\/span>Sailing \+50% XP/);
+  assert.match(banners[1], /Golden hours<\/span>Fishing and Foraging \+50% XP/);
+  assert.equal(msgs.length, 0, 'neither opening writes to chat');
 });
