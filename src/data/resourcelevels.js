@@ -31,6 +31,27 @@ export const resourceLevel = (tier) => levels[Math.min(levels.length - 1, Math.m
 /** The highest tier available at a given level, for formulas authored in tiers. */
 export const resourceTier = (level) => tiers[Math.min(RESOURCE_LEVEL_CAP, Math.max(0, Math.floor(level)))];
 
+// The furnace, anvil and crafting table share a separate progression.
+// Keep the early lessons intact, ease into the longer gaps, then give each
+// major tier from Adamant to A-Worthy 2,000 levels. Gathering, wearing and
+// using the results still depend on the original skills and requirements.
+const workshopAnchors = [
+  [30, 225], [50, 900], [70, 2000], [85, 4000], [100, 6000],
+  [130, 8000], [160, 10000], [200, 12000], [250, 14000],
+  [300, 16000], [1000, RESOURCE_LEVEL_CAP],
+];
+
+export function workshopLevel(tier) {
+  if (tier <= 30) return resourceLevel(tier);
+  for (let i = 1; i < workshopAnchors.length; i++) {
+    const [to, hi] = workshopAnchors[i];
+    if (tier > to) continue;
+    const [from, lo] = workshopAnchors[i - 1];
+    return lo + Math.round((tier - from) * (hi - lo) / (to - from));
+  }
+  return RESOURCE_LEVEL_CAP;
+}
+
 // Crops, livestock and hives first reach their ordinary yield bonus, then
 // keep growing to about three times the old post-99 bonus at the life cap.
 // A late resource can start above 9,999, where the old slope would reverse.
