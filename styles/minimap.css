@@ -1,6 +1,6 @@
 /* ==========================================================================
    The minimap as a sticker map (src/render/minimapart.js draws it).
-   The white rim, navy lines and compass are painted on the canvas itself,
+   The brass rim, navy lines and compass are painted on the canvas itself,
    so the old box-shadow rings and the separate "N" badge go; the canvas
    grows a little to keep the map as big as it was, sits on a soft sticker
    shadow, and the area name hangs off the bottom of the ring as a ribbon.

@@ -11,9 +11,9 @@ export const GROUND_CHUNK = 16;
 // keeps the existing foam and pier artwork close to the surface.
 export const ISLAND_WATER_DROP = 3;
 const TOP = {
-  [T.GRASS]: 0x9caf80, [T.DARKGRASS]: 0x819978, [T.PATH]: 0xd2b48a,
-  [T.WATER]: 0x7baaa9, [T.SAND]: 0xe7cea1, [T.STONE]: 0xd5c2a7,
-  [T.WOOD]: 0xc19574,
+  [T.GRASS]: 0x92b96b, [T.DARKGRASS]: 0x639269, [T.PATH]: 0xdbb482,
+  [T.WATER]: 0x398e9f, [T.SAND]: 0xf0d095, [T.STONE]: 0xdbc1a0,
+  [T.WOOD]: 0xbf8859,
 };
 const STANDARD_SEAMS = { vertical: .035, horizontal: .032, tone: -.07, split: .56 };
 const PAVING_SEAMS = {
@@ -102,16 +102,18 @@ function naturalCorner(x, z, neighbours) {
   // same two samples for every shared corner, regardless of its chunk.
   const swathe = fieldNoise(x * .74 + z * .24, z * 1.24 - x * .24, 11, 51);
   const grain = fieldNoise(x, z, 3.5, 79);
-  const field = .76 * swathe + .24 * grain;
+  const field = .68 * swathe + .32 * grain;
   const growth = grass / count;
-  const sun = (field - .5) * lerp(.17, .38, growth);
-  const shade = (swathe - .5) * .095 * growth;
+  // Warm pools of light and jade undergrowth use the district palette as
+  // their midtone. Keep the stone and sand independent of the canopy.
+  const sun = (field - .5) * lerp(.2, .42, growth);
+  const shade = (swathe - .5) * .13 * growth;
   // Damp sand cools and darkens at the tide line, sharing the same corner
   // sample on both sides of a chunk boundary.
   const wet = water * sand / count / 3;
-  let rgb = [clamp01(r / count + sun + shade - wet * .115),
-    clamp01(g / count + sun * .81 - wet * .085),
-    clamp01(b / count + sun * lerp(1, .28, growth) - shade - wet * .043)];
+  let rgb = [clamp01(r / count + sun + shade - growth * .044 - wet * .15),
+    clamp01(g / count + sun * .74 + growth * .019 - wet * .082),
+    clamp01(b / count + sun * lerp(1, .20, growth) - shade - growth * .038 - wet * .028)];
   if (rock) {
     const drift = fieldNoise(x * .76 + z * .38, z * 1.25, 6, 91);
     const frost = clamp01((drift - .37) / .39);
@@ -139,14 +141,16 @@ function waterCorner(x, z, neighbours, width, height) {
   // Broad, diagonal bands suggest deeper channels and sunlit water. Sampling
   // them at the existing mesh corners keeps them still and joins the chunks.
   const current = fieldNoise(x + z * .65, z * .8, 14, 113);
-  const depth = (current - .5) * .088;
-  const grain = (hash(x, z, 23) - .5) * .014;
-  let rgb = [clamp01(r / wet + depth * .75 + grain), clamp01(g / wet + depth + grain),
-    clamp01(b / wet + depth * .55 + grain)];
+  const depth = (current - .5) * .145;
+  // Short strokes across the current pick up more light on the crests.
+  const ripple = fieldNoise(x - z * .45, z * 3 + x * .65, 5, 23);
+  const grain = ripple * ripple * .058 - .016;
+  let rgb = [clamp01(r / wet - .084 + depth * .45 + grain), clamp01(g / wet + depth + grain),
+    clamp01(b / wet + .025 + depth * .57 + grain)];
   if (shore) {
     // The shore palette gives wetland silt, reefs and pale sand different
     // colours. Soft irregular bands let them taper into open water.
-    const shelf = .15 + .125 * shore + .13 * current;
+    const shelf = .21 + .135 * shore + .14 * current;
     rgb = blend(rgb, [sr / shore, sg / shore, sb / shore], shelf);
   }
   return edge < 3 ? blend(ISLAND_OCEAN_RGB, rgb, edge / 3) : rgb;
@@ -261,8 +265,10 @@ function paintTop(out, world, x, z, tile, natural, water, north, east, south, we
       rect(out, x, z, heights, split, .06, split + .025, .99, [joint, lip, lip, joint], .24);
     }
   } else if (terrain === T.WOOD) {
-    const joint = tint(base, -.10);
-    for (const a of [0, .33, .67]) solidRect(out, x, z, heights, 0, a, 1, a + .036, joint);
+    const joint = tint(base, -.145), bevel = tint(base, .066);
+    for (const a of [0, .33, .67]) {
+      rect(out, x, z, heights, 0, a, 1, a + .053, [joint, joint, bevel, bevel], .24);
+    }
   } else if (grassy(terrain)) {
     const field = (natural[0].field + natural[1].field + natural[2].field + natural[3].field) / 4;
     const theme = profile?.grass || (terrain === T.DARKGRASS ? 'woodland' : 'meadow');
@@ -306,7 +312,7 @@ function cliffTint(type) {
 
 function cliffSegment(out, p, q, topA, topB, footA, footB, type, side, lip) {
   const base = tint(cliffTint(type), side === 1 ? -.055 : -.01);
-  const foot = tint(base, -.12);
+  const foot = blend(base, colour(0x342e45), .44);
   const bandA = lerp(topA, footA, .15), bandB = lerp(topB, footB, .15);
   const pt = [p[0], p[1], topA], qt = [q[0], q[1], topB];
   const pb = [p[0], p[1], bandA], qb = [q[0], q[1], bandB];

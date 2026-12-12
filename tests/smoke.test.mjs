@@ -286,17 +286,11 @@ test('every equippable item has its own custom icon', () => {
   assert.ok(itemIconSVG('merlion_blade', 24).includes('assets/icons/item-merlion_blade.webp'));
 });
 
-test('item sticker files match the registry, including painted goods and tinted workshop variants', () => {
-  // These variants now have dedicated art despite keeping their original vector fallbacks.
-  const paintedVariants = new Set([
-    'peranakan_lattice_fan', 'fieldwork_peranakan_lattice_fan_kit', 'ubin_oyster_pendant', 'fieldwork_ubin_oyster_pendant_kit',
-    'harbour_watch_helm', 'sea_glass_bangles',
-  ]);
-  const tintedVariants = Object.values(ITEMS).filter((it) => it.sidegrade && it.artFrom && !paintedVariants.has(it.id)).map((it) => it.id);
+test('every item has its own painted inventory icon including workshop variants', () => {
+  const paintedVariants = Object.keys(ITEMS).filter((id) => ITEMS[id].sidegrade);
   const empyrean = [...GLYPH_KIND_IDS.flatMap((kind) => [glyphId(kind, 7), charmId(kind, 'empyrean')]),
     'empyrean_plank', 'empyrean_nails', 'empyrean_lantern_stand'];
-  const variants = new Set(tintedVariants);
-  const painted = Object.keys(ITEMS).filter((id) => !variants.has(id));
+  const painted = Object.keys(ITEMS);
   const dir = fileURLToPath(new URL('../assets/icons/', import.meta.url));
   const files = readdirSync(dir).filter((file) => /^item-.+\.webp$/.test(file)).sort();
   const expected = painted.map((id) => `item-${id}.webp`).sort();
@@ -320,18 +314,6 @@ test('item sticker files match the registry, including painted goods and tinted 
       assert.equal(art.readUIntLE(24, 3), 159, `${id} width`);
       assert.equal(art.readUIntLE(27, 3), 159, `${id} height`);
     }
-  }
-  const checkDonor = (id, donor) => {
-    const file = `item-${donor}.webp`;
-    assert.ok(ITEMS[id] && hasIcon(id), `${id} has a vector fallback`);
-    assert.ok(files.includes(file), `${id} borrows a shipped sticker`);
-    assert.equal(itemArtSrc(id).split('?')[0], `assets/icons/${file}`);
-    assert.match(itemIconSVG(id), /filter:[^"]+/);
-  };
-  for (const id of tintedVariants) {
-    const [donor, tint] = ITEMS[id].artFrom;
-    checkDonor(id, donor);
-    assert.ok(tint && itemIconSVG(id).includes(`filter:${tint}`), `${id} uses its declared tint`);
   }
   for (const id of [...empyrean, ...paintedVariants, 'rhu_surf_rod']) {
     assert.ok(ITEMS[id] && hasIcon(id), `${id} keeps a vector fallback`);

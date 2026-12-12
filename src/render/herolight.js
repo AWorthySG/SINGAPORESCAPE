@@ -21,6 +21,19 @@ const INK_LUM = [0.045, 0.13];    // luminance below the first is ink (no rim); 
 const NAVY_INK = [0.15, 0.2];     // ...and for the navy ink (#22304A and the painted navy line) the same, a little lighter
 const MAX_BAKES = 1;              // pictures baked a frame at most, so a new class never hitches
 
+// The mascot's floating hands and feet follow the grip and gait, independently
+// of the painted body. Give both the same warm light and cool lower edge.
+export function mascotLimbPaint(ctx, x, y, radius, shadow) {
+  if (shadow || !ctx.createLinearGradient) return '#fff5df';
+  const light = ctx.createLinearGradient(x - radius * .25, y - radius, x + radius * .25, y + radius);
+  if (!light?.addColorStop) return '#fff5df';
+  light.addColorStop(0, '#fffdf1');
+  light.addColorStop(.44, '#fff1ce');
+  light.addColorStop(.8, '#ecad75');
+  light.addColorStop(1, '#bc7765');
+  return light;
+}
+
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Match the outline and highlight colours across the original painted parts. */

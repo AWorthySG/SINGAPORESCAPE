@@ -21,7 +21,7 @@ export const RELIEF_SPILL = 2;
 const S = RELIEF_STEP;
 const INK = '#22304A';
 const INK_LINE = 'rgba(34,48,74,0.82)';
-const RIM = 'rgba(255,253,236,0.55)';
+const RIM = 'rgba(231,172,88,0.46)';
 
 /** Does the relief touch tiles [tx0, tx1) x [ty0, ty1)? */
 export function reliefTouches(rel, tx0, ty0, tx1, ty1) {
@@ -152,7 +152,7 @@ export function bakeRelief(g, spill, rel, world, tx0, ty0, tx1, ty1, low = false
       if (r) { stairs(g, X, dy, L, r, ramp[i - 1] === r && level[i - 1] === L, ramp[i + 1] === r && level[i + 1] === L, low); continue; }
       // The top's back edge over lower ground behind it, and its sides: a soft
       // shade cast onto the lower ground, the ink outline, and just inside it
-      // a pale rim (the sticker style's white border) so the terrace reads raised.
+      // a warm sunlit edge so the terrace reads raised.
       const nL = level[i - w], nR = ramp[i - w];
       const top = dy - L * S;
       const bottom = dy + TILE - Math.min(L, below) * S;

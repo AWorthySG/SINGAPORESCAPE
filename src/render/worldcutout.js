@@ -1,4 +1,4 @@
-// Clean the remaining backing once, before drawing or tinting the art.
+// Only legacy creatures still need their backing removed before rendering.
 const MATTED_ART = {
   'creatures/species/banded_leaf_monkey': {},
   'creatures/species/field_rat': { trim: true },
@@ -7,28 +7,7 @@ const MATTED_ART = {
   'creatures/species/wild_hornet': {},
   'creatures/bosses/drowned_admiral': {},
   'creatures/bosses/kusu_tortoise': {},
-  'world/stump-oak': { exterior: false, trim: true },
 };
-// Trapped white backing in gaps between branches, roots and fins.
-const PAINT_GAPS = {
-  'world/tree-angsana': [[106, 117]],
-  'world/tree-bamboo': [[118, 94], [124, 67]],
-  'world/tree-chengal_tree': [[108, 97]],
-  'world/tree-mangrove': [[57, 103], [97, 107], [115, 100], [22, 147], [117, 120], [133, 157], [102, 128]],
-  'world/tree-rain_tree': [[64, 99], [127, 90], [96, 99], [81, 89], [34, 98], [44, 97]],
-  'world/tree-starfall_banyan': [[67, 98], [121, 71], [88, 69], [64, 71]],
-  'world/tree-tembusu': [[68, 98]],
-  'world/tree-willow': [[70, 141], [103, 155]],
-  'icons/item-raw_eel': [[37, 128]],
-  'icons/item-raw_giant_snakehead': [[97, 101], [100, 91]],
-  'icons/item-raw_lobster': [[47, 96], [115, 91], [38, 56], [89, 101], [99, 99], [41, 117], [22, 100], [25, 69]],
-  'icons/item-raw_mangrove_jack': [[38, 72], [37, 93]],
-  'icons/item-raw_rift_eel': [[82, 118]],
-  'icons/item-raw_tilapia': [[109, 47], [122, 75]],
-};
-for (const [key, gaps] of Object.entries(PAINT_GAPS)) {
-  MATTED_ART[key] = { gaps, exterior: false, trim: key === 'icons/item-raw_mangrove_jack' };
-}
 const cutoutProfile = (src) => {
   const key = src?.match(/(?:^|\/)assets\/(.+)\.webp(?:[?#].*)?$/)?.[1];
   if (!Object.hasOwn(MATTED_ART, key)) return null;

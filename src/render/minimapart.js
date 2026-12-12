@@ -512,7 +512,7 @@ export function badgeSprite(kind, r, dpr = 1) {
 }
 
 // ---------------- The ring ----------------
-/** The minimap's sticker ring as a picture (size W, map radius `mr`): a white
+/** The minimap's compass ring as a picture (size W, map radius `mr`): a brass
  *  rim between navy lines, a soft inner shade, and a compass on the rim (a
  *  red N tab at the top, small ticks east, south and west). Null headless. */
 export function minimapRing(W, mr, dpr = 1) {
@@ -528,8 +528,14 @@ export function minimapRing(W, mr, dpr = 1) {
   g.addColorStop(0, 'rgba(34,48,74,0)'); g.addColorStop(1, 'rgba(34,48,74,0.26)');
   c.fillStyle = g;
   c.beginPath(); c.arc(m, m, mr, 0, Math.PI * 2); c.fill();
-  // White rim with navy lines either side.
-  c.lineWidth = outer - mr; c.strokeStyle = '#FFFFFF';
+  // Brushed brass lit from the upper left, like the atlas compass.
+  const brass = c.createLinearGradient(0, 0, W, W);
+  brass.addColorStop(0, '#B57032');
+  brass.addColorStop(.24, '#FFDA80');
+  brass.addColorStop(.51, '#D79741');
+  brass.addColorStop(.74, '#F8C55E');
+  brass.addColorStop(1, '#824629');
+  c.lineWidth = outer - mr; c.strokeStyle = brass;
   c.beginPath(); c.arc(m, m, (outer + mr) / 2, 0, Math.PI * 2); c.stroke();
   c.strokeStyle = '#22304A';
   c.lineWidth = 2; c.beginPath(); c.arc(m, m, outer, 0, Math.PI * 2); c.stroke();

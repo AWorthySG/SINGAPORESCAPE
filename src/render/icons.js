@@ -935,16 +935,14 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     const borrowed = borrowedArt(id);
     if (!borrowed) return svg(I[id] || I.coins, size, cls);
     const image = artImg(`item-${borrowed.file}`, size, cls, borrowed.tint, itemArtRevision(borrowed.file));
-    // A rod on a borrowed sticker (the Tarnline casting rod) is marked with its role too.
+    // Keep the role badge on borrowed rod pictures too.
     const badge = rodBadge(ITEMS[id], size);
     return badge ? `<span class="rod-item-icon" style="position:relative;display:inline-grid;vertical-align:middle;flex:none">${image}${badge}</span>` : image;
   }
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
-    // The fieldwork fan and pendant show their fittings on the item itself.
-    'peranakan_lattice_fan', 'fieldwork_peranakan_lattice_fan_kit', 'ubin_oyster_pendant', 'fieldwork_ubin_oyster_pendant_kit',
-    'rhu_surf_rod', 'harbour_watch_helm', 'sea_glass_bangles',
+    'rhu_surf_rod',
     // Herbs, fibres, papers and teas (IC-65).
     'sea_purslane', 'saltgrass_fibre', 'glade_ginger', 'lemon_myrtle_leaf', 'rattan_fibre',
     'torch_lily_petal', 'rush_fibre', 'silverleaf', 'silverreed', 'cloud_ginger_root',
@@ -1293,10 +1291,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     ['codex_quill', 'feather'], ['mosquito_net_cape', 'pilgrim_cape']]) I[id] = I[from] || I.coins;
   // Gun rounds' vector fallback: their metal's bar (steel for the special rounds).
   for (const r of ROUNDS) I[`${r}_rounds`] ||= I[`${r}_bar`] || I.steel_bar || I.coins;
-  // Items that name a sticker to borrow (`artFrom: [from, tint]`, e.g. the skill-chain goods) borrow it, tinted,
-  // until their own arrives; either way that sticker's vector stays their fallback.
-  for (const [id, it] of Object.entries(ITEMS)) if (it.fieldBase || it.tags?.includes('field_find')) {
-    if (!it.artFrom) ITEM_ART.add(id);
+  // Workshop equipment and field variants now have individual paintings.
+  // Keep the original vector as a fallback when the picture cannot load.
+  for (const [id, it] of Object.entries(ITEMS)) if (it.sidegrade || it.fieldBase || it.tags?.includes('field_find')) {
+    ITEM_ART.add(id);
     I[id] ||= I[it.fieldBase] || (it.artFrom && I[it.artFrom[0]]) || I.coins;
   }
   for (const [id, it] of Object.entries(ITEMS)) if (it.artFrom) {

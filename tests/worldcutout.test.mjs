@@ -73,14 +73,14 @@ test('a trapped gap can be opened without touching paint elsewhere on a tree', (
   assert.deepEqual(pixel(6, 2), WHITE);
 });
 
-test('cutouts target remaining backings and leave newly prepared wildlife and rigs alone', () => {
+test('cutouts target remaining backings and leave prepared art and rigs alone', () => {
   for (const file of ['species/house_crow', 'bosses/drowned_admiral']) {
     const path = `https://example.com/SINGAPORESCAPE/assets/creatures/${file}.webp`;
     assert.ok(hasWhiteMatte(path + '?v=3'));
     assert.equal(hasWhiteMatte(path + '?v=10'), false);
   }
-  assert.ok(hasWhiteMatte('assets/icons/item-raw_giant_snakehead.webp'));
-  assert.ok(hasWhiteMatte('assets/world/tree-mangrove.webp'));
+  assert.equal(hasWhiteMatte('assets/icons/item-raw_giant_snakehead.webp'), false);
+  assert.equal(hasWhiteMatte('assets/world/tree-mangrove.webp'), false);
   assert.equal(hasWhiteMatte('assets/icons/item-raw_trout.webp'), false);
   assert.equal(hasWhiteMatte('assets/fx/critter-egret_fly-1.webp'), false);
   assert.equal(hasWhiteMatte('assets/creatures/bosses/rig/lion_of_light_head_roar.webp?v=3'), false);

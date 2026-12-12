@@ -53,7 +53,7 @@ function artworkCache() {
   });
   return {
     previous, revised, request, requests,
-    seed: (path) => getCache('awa-v1').set(scope + path, previous),
+    seed: (path, cache = 'awa-v1') => getCache(cache).set(scope + path, previous),
     setOffline: (isOffline) => { offline = isOffline; },
   };
 }
@@ -103,7 +103,7 @@ test('revised monster art loads fresh online and uses older cached art offline',
 test('updated item artwork replaces the previous cache on the first online visit', async () => {
   const { previous, revised, request, requests, seed, setOffline } = artworkCache();
   const path = 'assets/icons/item-shortbow.webp';
-  const unaffected = 'assets/maps/singapore-atlas.webp';
+  const unaffected = 'assets/logo.svg';
   seed(path);
   seed(unaffected);
   setOffline(true);
@@ -115,6 +115,23 @@ test('updated item artwork replaces the previous cache on the first online visit
   setOffline(true);
   assert.equal(await request(path), revised);
   assert.equal(requests.at(-1)[1], undefined);
+});
+
+test('new character and map paintings load fresh and remain available offline', async () => {
+  const { previous, revised, request, requests, seed, setOffline } = artworkCache();
+  for (const path of ['assets/creatures/hero/mascot/archer.webp', 'assets/creatures/townsfolk/guide.webp',
+    'assets/world/ground-grass.webp', 'assets/maps/singapore-atlas.webp', 'assets/mascot-login.webp',
+    'assets/icons/item-diamond.webp', 'assets/icons/tab-skills.webp']) {
+    const oldArt = /^assets\/(?:creatures|world|icons)\//.test(path);
+    seed(path, oldArt ? 'awa-artwork-2' : 'awa-v1');
+    setOffline(true);
+    assert.equal(await request(path), previous);
+    setOffline(false);
+    assert.equal(await request(path), revised);
+    assert.equal(requests.at(-1)[1], 'reload');
+    setOffline(true);
+    assert.equal(await request(path), revised);
+  }
 });
 
 test('the Civil Servant weapon and ability stickers load the new briefcase artwork', async () => {
