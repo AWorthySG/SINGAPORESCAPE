@@ -87,10 +87,10 @@ test('life perks: the increased combat bonuses stack on top of gear', () => {
   assert.equal(gain('magPct'), 36.8, 'Firemaking: Magic bonus, and Fishing and Diving: damage for every style');
   assert.equal(gain('atkPct'), 36.8, 'Woodcutting: Physical bonus, and Fishing and Diving: damage for every style');
   assert.equal(gain('lifesteal'), 15.8, 'Herblore, Textile Arts and Tea Blending: lifesteal');
-  assert.equal(gain('haste'), 36.8, 'Fletching, Hawkering and Music: attack speed');
+  assert.equal(gain('haste'), 41, 'Fletching, Hawkering, Music and Kopi Brewing: attack speed');
   assert.equal(gain('bossDmg'), 31.5, 'Hunter and Enchanting: boss and champion damage');
-  assert.equal(gain('mobDmg'), 51.5, 'Cooking, Construction, Songbird Keeping and Foraging: normal monster damage');
-  assert.equal(gain('aoe'), 63.1, 'Farming, Kampong Keeping and Orchid Breeding: area damage');
+  assert.equal(gain('mobDmg'), 57.8, 'Cooking, Construction, Songbird Keeping, Foraging and Kueh Making: normal monster damage');
+  assert.equal(gain('aoe'), 69.4, 'Farming, Kampong Keeping, Orchid Breeding and Community Gardening: area damage');
   assert.equal(gain('extra'), 18.9, 'Thieving and Wau Kite-making: extra strike chance');
   assert.equal(gain('strength'), 0, 'Fishing uses percentage damage');
   // Halfway-ish levels give part of it.

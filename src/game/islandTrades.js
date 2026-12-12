@@ -1,7 +1,7 @@
 import { awardFieldFind } from './fieldwork.js';
 import { ESSENCE_DEPOSITS } from '../data/enchanting.js';
 import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS,
-  REGIONAL_WORKSITES, REGIONAL_FORAGE_PATCHES } from '../data/islandTrades.js';
+  REGIONAL_WORKSITES, REGIONAL_FORAGE_PATCHES, COMMUNITY_GARDENS } from '../data/islandTrades.js';
 import { HUNTER_SITES } from '../data/trades.js';
 import { getItem } from '../data/items.js';
 import { gatheringFits, gatheringSource, keepsLane, reachableFrom, spawnDanger } from '../data/gatheringLayout.js';
@@ -14,6 +14,7 @@ const approaches = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 function placeIslandSites(world, groups, supplemental = false) {
   const { width, mapHeight } = world;
   const geographic = world.layout === 'singapore';
+  const gate = world.objects.find((o) => o.objId === 'wave_gate');
   const danger = spawnDanger(width, mapHeight, world.npcSpawns);
   const canWalk = (i) => !world.baseBlocked[i] && !danger[i];
   const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
@@ -26,12 +27,16 @@ function placeIslandSites(world, groups, supplemental = false) {
   const site = (id, sx, sy, spaced = supplemental) => {
     const at = world.authoredTile({ x: sx, y: sy });
     const zone = world.zoneAt(at.x, at.y);
-    const essence = id === 'essence_crystal', checkReach = geographic || essence;
     const def = OBJECTS[id], room = def.type === 'rock' || spaced ? 2 : 1;
+    const publicSite = def.type === 'islandworkshop' || def.type === 'garden';
+    const checkReach = geographic || id === 'essence_crystal' || publicSite;
     for (let ring = 0; ring <= 20; ring++) {
       for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
         const x = at.x + dx, y = at.y + dy;
+        // Use the translated gate and the actual candidate, including nudges.
+        if (publicSite && gate && Math.max(Math.abs(x - gate.x), Math.abs(y - gate.y)) < 5) continue;
+        if (publicSite && x === world.spawnPoint.x && y === world.spawnPoint.y) continue;
         if (!world.inBounds(x, y) || world.zoneAt(x, y) !== zone || world.isBlocked(x, y) || world.objectAt(x, y)) continue;
         const i = world.idx(x, y);
         if (occupied.has(i) || (checkReach && danger[i]) || (checkReach && !gatheringFits(def, zone))) continue;
@@ -60,7 +65,7 @@ function placeIslandSites(world, groups, supplemental = false) {
   }
   if (supplemental) return;
 
-  for (const { objId, x, y } of Object.values(TRADE_WORKSHOPS)) site(objId, x, y, true) || site(objId, x, y);
+  for (const { objId, x, y } of Object.values(TRADE_WORKSHOPS)) site(objId, x, y, true);
 
   const placed = new Map();
   for (const { id, name, stop, sites } of ESSENCE_DEPOSITS) {
@@ -90,19 +95,20 @@ export function placeIslandTrades(world) {
 
 // Install new sites after historical scenery and resource placement.
 export function placeSupplementalIslandTrades(world) {
-  placeIslandSites(world, [...SUPPLEMENTAL_FORAGE_PATCHES, ...HUNTER_SITES, ...REGIONAL_FORAGE_PATCHES, ...REGIONAL_WORKSITES], true);
+  placeIslandSites(world, [...SUPPLEMENTAL_FORAGE_PATCHES, ...HUNTER_SITES, ...REGIONAL_FORAGE_PATCHES, ...REGIONAL_WORKSITES, ...COMMUNITY_GARDENS], true);
 }
 
 export function resolveForage(game, { obj }) {
   const { def } = obj;
+  const garden = def.type === 'garden';
   if (game.world.objectAt(obj.x, obj.y) !== obj) return false;
   if (obj.depleted) {
-    game.msg('This patch is growing back.');
+    game.msg(garden ? 'The crops are growing back.' : 'This patch is growing back.');
     return false;
   }
-  const level = game.skills.level('foraging');
+  const level = game.skills.level(def.skill);
   if (level < def.level) {
-    game.msg(`You need Foraging level ${def.level} to pick here.`);
+    game.msg(garden ? `You need Community Gardening level ${def.level} to harvest here.` : `You need Foraging level ${def.level} to pick here.`);
     return false;
   }
   const left = obj.picksLeft ?? def.picks;
@@ -116,13 +122,14 @@ export function resolveForage(game, { obj }) {
     awardFieldFind(game, def.gives);
     awardFieldFind(game, def.fibre);
   } finally { if (held) game.inventory.release(); }
-  game.skills.addXp('foraging', def.xp * n);
+  game.skills.addXp(def.skill, def.xp * n);
+  const verb = garden ? 'harvest' : 'gather';
   const main = getItem(def.gives).name.toLowerCase(), fibre = getItem(def.fibre).name.toLowerCase();
   if (n > 1) {
     tallyWhole(def.gives, n - 1);
     tallyWhole(def.fibre, n - 1);
-    game.msg(`${n === left ? 'Whole patch! ' : ''}You gather ${n} × ${main} and ${n} × ${fibre}.`, 'level');
-  } else game.msg(`You gather ${main} and ${fibre}.`);
+    game.msg(`${n === left ? 'Whole patch! ' : ''}You ${verb} ${n} × ${main} and ${n} × ${fibre}.`, 'level');
+  } else game.msg(`You ${verb} ${main} and ${fibre}.`);
   game.bus.emit('sfx', 'gather:forage');
   obj.picksLeft = left - n;
   if (obj.picksLeft > 0) return true;

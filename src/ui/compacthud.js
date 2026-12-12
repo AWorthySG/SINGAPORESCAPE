@@ -62,7 +62,7 @@ const LIFE_VERBS = { woodcutting: 'Chopping', mining: 'Mining', fishing: 'Fishin
   foraging: 'Foraging', hunter: 'Hunting', diving: 'Diving', archaeology: 'Digging', farming: 'Farming',
   firemaking: 'Lighting fires', cooking: 'Cooking', smithing: 'Smithing', crafting: 'Crafting', agility: 'Running',
   beekeeping: 'Tending', songbirds: 'Training', kampong_keeping: 'Tending', orchids: 'Growing', wau: 'Flying',
-  hawkering: 'Serving' };
+  hawkering: 'Serving', community_gardening: 'Harvesting', kopi_brewing: 'Brewing', kueh_making: 'Making kueh' };
 
 /** What the gathering card shows for `activity` (game.lifeActivity()): the
  *  skill, what you are working on and how it is going: on the way there,

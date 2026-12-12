@@ -46,6 +46,9 @@ export const SKILL_HOURS = {
   pottery:     { from: 11, to: 23, when: 'Afternoon', why: 'clay dries evenly in the warmer air' },
   tea_blending: { from: 17, to: 5, when: 'Evening',  why: 'the market settles down for a cup' },
   papermaking: { from: 12, to: 24, when: 'Afternoon', why: 'the afternoon breeze dries the pressed sheets' },
+  community_gardening: { from: 16, to: 4, when: 'Late afternoon', why: 'neighbours gather to tend the beds as the heat eases' },
+  kopi_brewing: { from: 6, to: 18, when: 'Morning', why: 'the breakfast crowd queues for fresh kopi' },
+  kueh_making: { from: 14, to: 2, when: 'Afternoon', why: 'the first trays of kueh sell out at tea time' },
 };
 
 /** Is `hour` (0-24, fractional) inside the window [from, to)? */

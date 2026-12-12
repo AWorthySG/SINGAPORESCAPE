@@ -5,7 +5,7 @@ import { toolTooHighMsg } from './tools.js';
 
 const SOURCE_SKILLS = {
   tree: 'woodcutting', rock: 'mining', fishing: 'fishing', hunt: 'hunter',
-  dive: 'diving', dig: 'archaeology', forage: 'foraging', stall: 'thieving',
+  dive: 'diving', dig: 'archaeology', forage: 'foraging', garden: 'community_gardening', stall: 'thieving',
 };
 const REQUIRED_TOOLS = { tree: 'axe', rock: 'pickaxe', hunt: 'snare' };
 const TOOL_NAMES = { axe: 'axe', pickaxe: 'pickaxe', snare: 'hunting snare' };
@@ -14,6 +14,7 @@ const WAIT_TEXT = {
   rock: 'Waiting for the rock to replenish',
   hunt: 'Waiting for the trap to reset',
   forage: 'Waiting for regrowth',
+  garden: 'Waiting for regrowth',
   stall: 'Waiting for the stall to restock',
 };
 
@@ -59,7 +60,7 @@ export function gatherAccess(game) {
       case 'tree': return room(def.gives) ? null : capacity;
       case 'rock': return (def.gemRock ? GEM_TABLE.some((gem) => room(gem.id)) : room(def.gives)) ? null : capacity;
       case 'hunt': return def.gives.some((g) => !room(g.id, g.max || 1)) ? capacity : null;
-      case 'forage': return room(def.gives) && room(def.fibre) ? null : capacity;
+      case 'forage': case 'garden': return room(def.gives) && room(def.fibre) ? null : capacity;
       default: return null;   // stall loot is added directly by the resolver
     }
   };

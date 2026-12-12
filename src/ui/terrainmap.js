@@ -28,6 +28,7 @@ const FILTERS = [
   { id: 'fishing', name: 'Fishing', colour: '#79caec', types: ['fishing'] },
   { id: 'dive', name: 'Diving', colour: '#50dbcf', types: ['dive'] },
   { id: 'forage', name: 'Foraging', colour: '#8aba91', types: ['forage'] },
+  { id: 'garden', name: 'Gardens', colour: '#f397ae', types: ['garden'] },
   { id: 'dig', name: 'Excavation', colour: '#c3976b', types: ['dig'] },
   { id: 'hunt', name: 'Traps', colour: '#dcac79', types: ['hunt'] },
   { id: 'farm', name: 'Farms', colour: '#c5db80', types: ['farm'] },

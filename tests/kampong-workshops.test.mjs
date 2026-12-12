@@ -2,7 +2,7 @@ import './seed.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { KAMPONG_WORKSHOPS } from '../src/data/kampongWorkshops.js';
-import { TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
+import { COMMUNITY_GARDENS, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
 import { MRT_FARE } from '../src/data/transport.js';
 import { TERRAIN } from '../src/data/world.js';
 import { findPath } from '../src/engine/pathfinding.js';
@@ -24,6 +24,7 @@ const MENUS = {
   apothecary_table: ['openRecipeMenu', 'herblore'], fletching_bench: ['openRecipeMenu', 'fletching'],
   enchanting_table: ['openRecipeMenu', 'enchanting'], tinker_bench: ['openRecipeMenu', 'tinkering'],
   pottery_wheel: ['openRecipeMenu', 'pottery'], tea_counter: ['openRecipeMenu', 'tea_blending'], paper_press: ['openRecipeMenu', 'papermaking'],
+  kopi_counter: ['openRecipeMenu', 'kopi_brewing'], kueh_steamer: ['openRecipeMenu', 'kueh_making'],
 };
 
 for (const layout of ['legacy', 'singapore']) {
@@ -114,6 +115,8 @@ for (const layout of ['legacy', 'singapore']) {
       ...CIRCLE.map(([id, dx, dy]) => [id, ex + dx, ey + dy]),
       ['tinker_bench', tx, ty],
     ];
+    const gate = world.objects.find(({ objId }) => objId === 'wave_gate');
+    assert.ok(gate && approaches(gate).length, 'the Endless Gate remains accessible');
     const original = [['range', 62, 58], ...Object.values(TRADE_WORKSHOPS).map(({ objId, x, y }) => [objId, x, y])];
     const opened = [];
     g.ui = new Proxy({}, { get: (_ui, method) => (...args) => { if (String(method).startsWith('open')) opened.push([method, ...args]); } });
@@ -121,12 +124,31 @@ for (const layout of ['legacy', 'singapore']) {
       const obj = mapObject(id, x, y), places = approaches(obj);
       assert.equal(world.zoneAt(obj.x, obj.y)?.name, TOWN);
       assert.ok(places.length >= 2, `${id} has room to work from two sides`);
+      if (obj.def.type === 'islandworkshop') {
+        assert.ok(Math.max(Math.abs(obj.x - gate.x), Math.abs(obj.y - gate.y)) >= 5, `${id} clears the gate`);
+        assert.ok(places.filter((p) => !world.objectAt(p.x, p.y)).length >= 2, `${id} has two clear approaches`);
+      }
       if (!MENUS[id]) continue;
       g._placePlayer(places[0].x, places[0].y);
       opened.length = 0;
       assert.equal(g.defaultObjectAction(obj), true);
       g.resolvePlayerAction();
       assert.deepEqual(opened, [[...MENUS[id], obj]], `${id} opens its own normal station window`);
+    }
+
+    for (const { objId, sites } of COMMUNITY_GARDENS) {
+      const beds = world.objects.filter((o) => o.objId === objId);
+      assert.equal(beds.length, sites.length, `all ${objId} beds are present`);
+      for (const bed of beds) {
+        assert.equal(world.objectAt(bed.x, bed.y), bed);
+        if (world.zoneAt(bed.x, bed.y)?.name !== TOWN) continue;
+        const places = approaches(bed);
+        assert.ok(places.length >= 2, `${objId} has safe approaches from spawn`);
+        g._placePlayer(places[0].x, places[0].y);
+        assert.ok(g.defaultObjectAction(bed));
+        assert.equal(g.player.action?.type, 'garden');
+        g.player.clearAction();
+      }
     }
 
     const converted = layout === 'singapore' ? OLD_ESSENCE.singapore : [];

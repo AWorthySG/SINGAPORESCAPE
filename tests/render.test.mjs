@@ -405,10 +405,10 @@ test('each farm crop has three detailed lossless growth stages on the same bed',
 
 test('foraging patches, trade workshops and clay nodes keep their original source detail', async () => {
   const { readFileSync } = await import('node:fs');
-  const { FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } = await import('../src/data/islandTrades.js');
+  const { COMMUNITY_GARDENS, FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } = await import('../src/data/islandTrades.js');
   const keys = [
-    ...FORAGE_PATCHES.map(({ objId, art }) => art || `obj-${objId}`),
-    ...Object.values(TRADE_WORKSHOPS).map(({ objId }) => `obj-${objId}`),
+    ...[...FORAGE_PATCHES, ...COMMUNITY_GARDENS].map(({ objId, art }) => art || `obj-${objId}`),
+    ...Object.values(TRADE_WORKSHOPS).filter(({ art }) => !art).map(({ objId }) => `obj-${objId}`),
     ...TRADE_MINERALS.map(({ objId }) => `rock-${objId}`),
   ];
   for (const key of keys) {
@@ -1031,7 +1031,7 @@ test('gameplay art pack: items, world objects, quest givers, pets and gameplay i
   const { fileURLToPath } = await import('node:url');
   const { itemIconSVG, PLAY_ICONS, playIconHTML, EVENT_ICON, mechIcon } = await import('../src/render/icons.js');
   const { worldArt, townArt, townPortrait } = await import('../src/render/sprites.js');
-  const { PET_ART, PET_ART_PENDING, petArtSrc } = await import('../src/render/petsprite.js');
+  const { PET_ART, PET_ART_PENDING, petArtAlias, petArtSrc } = await import('../src/render/petsprite.js');
   const { SKILL_PETS } = await import('../src/game/pets.js');
   const { REGION_GIVERS } = await import('../src/data/regionQuests.js');
   const { EVENT_KINDS } = await import('../src/data/worldevents.js');
@@ -1071,10 +1071,10 @@ test('gameplay art pack: items, world objects, quest givers, pets and gameplay i
     assert.deepEqual(townPortrait(id), { src: `assets/creatures/townsfolk/${id}.webp`, filter: '' }, id);
   }
   assert.match(readFileSync(fileURLToPath(new URL('../src/game/worldevents.js', import.meta.url)), 'utf8'), /artId = 'event_merchant'/);
-  // Pets: every life-skill pet has its own picture, in lock-step with assets/creatures/pets/.
+  // The registry describes physical pictures. Tinted pets resolve to their donor.
   const pets = new Set(readdirSync(dir('creatures/pets')).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5)));
   assert.deepEqual([...pets].sort(), [...PET_ART].sort());
-  for (const p of Object.values(SKILL_PETS)) assert.equal(petArtSrc(p.id), PET_ART_PENDING.has(p.id) ? null : `assets/creatures/pets/${p.id}.webp`);
+  for (const p of Object.values(SKILL_PETS)) assert.equal(petArtSrc(p.id), PET_ART_PENDING.has(p.id) ? null : `assets/creatures/pets/${petArtAlias[p.id] || p.id}.webp`);
   for (const id of PET_ART_PENDING) assert.ok(!pets.has(id), `${id}'s picture has arrived: take it off PET_ART_PENDING`);
   // (A new life skill's pet waits in PET_ART_PENDING, wearing its creature's art, until its picture arrives.)
   // Gameplay icons stay in lock-step with assets/icons/{mech,event,quality,ui}-*.webp, and each is used.

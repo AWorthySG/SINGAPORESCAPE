@@ -55,6 +55,15 @@ export const SKILL_UNLOCKS = {
   pottery: workshopMilestones('Steady wheel'),
   tea_blending: workshopMilestones('Quick pour'),
   papermaking: workshopMilestones('Steady press'),
+  kopi_brewing: workshopMilestones('Double brew'),
+  kueh_making: workshopMilestones('Second tray'),
+  community_gardening: [
+    { level: 10, name: 'Green thumb', desc: '5% chance of an extra main crop', fx: { double: .05 } },
+    { level: 25, name: 'Careful pruning', desc: '10% chance a garden patch stays ready after harvest', fx: { keep: .10 } },
+    { level: 50, name: 'Garden teleport', desc: 'Teleport to Kampong Glam', teleport: 'kampong_glam' },
+    { level: 75, name: 'Quick hands', desc: '5% chance to harvest twice', fx: { quick: .05 } },
+    { level: 99, name: 'Head gardener', desc: '+10% chance of an extra main crop and +10% chance a patch stays ready', fx: { double: .10, keep: .10 } },
+  ],
   foraging: [
     { level: 10, name: 'Keen eye', desc: '+5% chance of an extra main pick', fx: { double: .05 } },
     { level: 25, name: 'Gentle hands', desc: '10% chance a patch stays ready', fx: { keep: .10 } },
@@ -231,11 +240,11 @@ export const UNLOCK_SKILLS = Object.keys(SKILL_UNLOCKS);
 
 // Which skill each continuous player action trains ('recipe' says itself).
 export const ACTION_SKILL = {
-  woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', stall: 'thieving', forage: 'foraging',
+  woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', stall: 'thieving', forage: 'foraging', garden: 'community_gardening',
   cook: 'cooking', cookdish: 'cooking', smith: 'smithing', smelt: 'smithing', craft: 'crafting', hawk: 'hawkering',
 };
 // Actions that gather (a double yield applies) and actions that make (inputs can be kept).
-export const GATHER_KINDS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'stall', 'forage']);
+export const GATHER_KINDS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'stall', 'forage', 'garden']);
 export const MAKE_KINDS = new Set(['cook', 'cookdish', 'smith', 'craft', 'recipe']);
 
 // Consumables carried in the pack that boost a gathering skill: each use of the

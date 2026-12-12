@@ -14,7 +14,7 @@ import { DIG_SITES, DIG_TAG } from './archaeology.js';
 import { APIARIES, HOME_HIVE } from './beekeeping.js';
 import { PHOTO_ASSIGNMENTS } from './islandlife.js';
 import { FARMS, HOME_PEN } from './kampongkeeping.js';
-import { FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from './islandTrades.js';
+import { COMMUNITY_GARDENS, FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from './islandTrades.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 
 export const OBJECTS = {
@@ -1179,6 +1179,10 @@ for (const { objId, sites, ...patch } of FORAGE_PATCHES) {
   OBJECTS[objId] = { ...patch, type: 'forage', skill: 'foraging', verb: 'Forage', emoji: '🌿', blocking: false,
     examine: 'Pick herbs and fibres by hand. Leave the roots so the patch can grow back.' };
 }
+for (const { objId, sites, ...bed } of COMMUNITY_GARDENS) {
+  OBJECTS[objId] = { ...bed, type: 'garden', skill: 'community_gardening', verb: 'Harvest', emoji: '🪴', blocking: false,
+    examine: 'Tend this shared garden for a share of both crops. It grows back after eight harvests.' };
+}
 for (const { objId, sites, ...seam } of TRADE_MINERALS) {
   OBJECTS[objId] = { ...OBJECTS.clay_rock, ...seam, label: seam.name.split(' ').slice(0, -1).join(' '),
     respawn: 8,
@@ -1198,8 +1202,8 @@ OBJECTS.mandai_garnet_seam = { ...OBJECTS.quartz_rock, name: 'Mandai garnet seam
   examine: 'Small garnets glint dark red where iron-rich earth has weathered away. (Mining 109)' };
 OBJECTS[MULBERRY_GROVE.objId] = { ...OBJECTS.oak, name: 'Paper mulberry', label: 'Mulberry',
   gives: MULBERRY_GROVE.gives, level: 22, xp: 50, examine: 'Pale bark with long fibres, ideal for papermaking.' };
-for (const [skill, { objId, name, verb }] of Object.entries(TRADE_WORKSHOPS)) {
-  OBJECTS[objId] = { name, type: 'islandworkshop', verb, skill, emoji: '🛠️', blocking: false,
+for (const [skill, { objId, name, verb, art, tint }] of Object.entries(TRADE_WORKSHOPS)) {
+  OBJECTS[objId] = { name, type: 'islandworkshop', verb, skill, emoji: '🛠️', blocking: false, art, tint,
     examine: `A public workshop for ${name.toLowerCase()} recipes.` };
 }
 

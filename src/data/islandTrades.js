@@ -10,17 +10,46 @@ export const ISLAND_TRADES = [
     desc: 'Blend wild herbs, farmed citrus and honey into restorative teas at a tea counter.' },
   { id: 'papermaking', name: 'Papermaking', icon: '📜', color: '#8b7055', group: 'making',
     desc: 'Press reed, bark and coloured pulp into paper for teas and other crafts.' },
+  { id: 'community_gardening', name: 'Community Gardening', icon: '🪴', color: '#438549', group: 'gathering',
+    desc: 'Help tend shared beds. Each harvest gives two ingredients for kopi and kueh.' },
+  { id: 'kopi_brewing', name: 'Kopi Brewing', icon: '☕', color: '#965531', group: 'making',
+    desc: 'Roast coffee cherries and strain a fresh brew through a kopi sock at the kopi counter.' },
+  { id: 'kueh_making', name: 'Kueh Making', icon: '🍥', color: '#a84570', group: 'making',
+    desc: 'Steam coconut rice and colourful trays of kueh at the Kampong Glam steamer.' },
 ];
 
 export const TRADE_WORKSHOPS = {
   // The wheel sits at the east edge by the pond's clay banks.
   pottery: { objId: 'pottery_wheel', name: 'Pottery wheel', verb: 'Fire', x: 69, y: 62 },
-  // The counter and the press stand two tiles clear of the hen runs and the
-  // enchanting circle (islandTrades.js spaces work sites), so they keep these
-  // exact tiles in both layouts rather than being nudged off them.
-  tea_blending: { objId: 'tea_counter', name: 'Tea counter', verb: 'Blend', x: 66, y: 49 },
+  // The kopitiam runs east from the monument towards the market and MRT.
+  tea_blending: { objId: 'tea_counter', name: 'Tea counter', verb: 'Blend', x: 61, y: 51 },
   papermaking: { objId: 'paper_press', name: 'Paper press', verb: 'Press', x: 54, y: 52 },
+  kopi_brewing: { objId: 'kopi_counter', name: 'Kopi counter', verb: 'Brew', x: 64, y: 53,
+    art: 'obj-tea_counter', tint: 'sepia(.68) saturate(1.6) brightness(.87)' },
+  kueh_making: { objId: 'kueh_steamer', name: 'Kueh steamer', verb: 'Steam', x: 67, y: 54,
+    art: 'obj-hawker_counter', tint: 'hue-rotate(-52deg) saturate(1.2)' },
 };
+
+// A share of two crops from each communal plot, using the paired-pick
+// format of the wild patches. Both starter plots are in Kampong Glam.
+export const COMMUNITY_GARDENS = [
+  { objId: 'coffee_garden', name: 'Coffee and cane garden', label: 'Coffee', level: 1, xp: 55, gives: 'coffee_cherries', fibre: 'sugarcane',
+    art: 'obj-roselle_thicket', tint: 'saturate(1.4) brightness(.87)', sites: [[45, 52], [45, 56], [45, 60]] },
+  { objId: 'coconut_garden', name: 'Coconut and rice garden', label: 'Coconut', level: 1, xp: 55, gives: 'coconut', fibre: 'glutinous_rice',
+    art: 'obj-coastal_herb_bank', tint: 'hue-rotate(-23deg) saturate(1.3)', sites: [[47, 52], [47, 56], [47, 60]] },
+  { objId: 'palm_garden', name: 'Sugar palm and pandan garden', label: 'Sugar palm', level: 22, xp: 155, gives: 'palm_sap', fibre: 'garden_pandan',
+    art: 'obj-mint_verge', tint: 'hue-rotate(19deg) brightness(.89)', sites: [[48, 34], [50, 38], [45, 35]] },
+  { objId: 'cacao_garden', name: 'Cacao and tapioca garden', label: 'Cacao', level: 55, xp: 420, gives: 'cacao_pod', fibre: 'tapioca',
+    art: 'obj-roselle_thicket', tint: 'hue-rotate(34deg) brightness(.93)', sites: [[41, 148], [44, 148], [47, 149]] },
+  { objId: 'nutmeg_garden', name: 'Nutmeg and pumpkin garden', label: 'Nutmeg', level: 95, xp: 1120, gives: 'nutmeg', fibre: 'pumpkin',
+    art: 'obj-moon_jasmine_bower', tint: 'sepia(.65) saturate(1.8)', sites: [[347, 34], [349, 38], [354, 37]] },
+  { objId: 'vanilla_garden', name: 'Vanilla and taro garden', label: 'Vanilla', level: 150, xp: 2450, gives: 'vanilla_pod', fibre: 'violet_taro',
+    art: 'obj-moon_jasmine_bower', tint: 'hue-rotate(83deg) brightness(1.12)', sites: [[479, 233], [479, 237], [476, 228]] },
+  { objId: 'cloud_spice_garden', name: 'Cloud spice garden', label: 'Cloud spice', level: 240, xp: 4750, gives: 'cloud_cardamom', fibre: 'jade_yam',
+    art: 'obj-coastal_herb_bank', tint: 'hue-rotate(72deg) brightness(1.14)', sites: [[417, 338], [417, 342], [354, 295]] },
+  { objId: 'sunrise_garden', name: 'Sunrise garden', label: 'Sunrise', level: EMPYREAN_LEVEL, xp: 9700, gives: 'star_anise', fibre: 'sunrise_rice',
+    art: 'obj-mint_verge', tint: 'hue-rotate(-69deg) saturate(1.5)', sites: [[480, 318], [467, 330], [463, 330]] },
+].map((bed, i) => ({ ...bed, picks: 8, respawn: [10, 10, 12, 14, 16, 18, 20, 22][i] }));
 
 export const ORIGINAL_FORAGE_PATCHES = [
   { objId: 'mint_verge', name: 'Mint and reeds', label: 'Mint', level: 1, xp: 55, gives: 'wild_mint', fibre: 'paper_reed', picks: 8, respawn: 10,
@@ -111,7 +140,82 @@ const paper = [
   { result: 'dawn_silk_paper', level: EMPYREAN_LEVEL, xp: 19400, qty: 3, inputs: [['dawn_silk', 2], ['star_sedge_paper', 1]] },
 ];
 
-export const TRADE_RECIPES = { pottery, tea_blending: tea, papermaking: paper };
+// The counter handles hulling, roasting and sock filtering. The steamer
+// mills the rice and reduces palm sap to gula melaka as part of the batch.
+// Each starter batch needs exactly two harvests of one level-one garden.
+const kopi = [
+  { result: 'kopi_o_kosong', level: 1, xp: 110, qty: 2, inputs: [['coffee_cherries', 2]] },
+  { result: 'kopi_o', level: 8, xp: 162, qty: 2, inputs: [['coffee_cherries', 2], ['sugarcane', 1]] },
+  { result: 'kopi', level: 15, xp: 216, qty: 2, inputs: [['coffee_cherries', 2], ['condensed_milk', 1]] },
+  { result: 'kopi_gula_melaka', level: 22, xp: 310, qty: 3, inputs: [['coffee_cherries', 2], ['palm_sap', 2]] },
+  { result: 'pandan_kopi', level: 35, xp: 490, qty: 3, inputs: [['coffee_cherries', 2], ['pandan_leaves', 1], ['palm_sap', 2], ['coconut', 1]] },
+  { result: 'kopi_cacao', level: 55, xp: 840, qty: 3, inputs: [['coffee_cherries', 2], ['cacao_pod', 2], ['condensed_milk', 1]] },
+  { result: 'nutmeg_kopi', level: 95, xp: 2240, qty: 4, inputs: [['coffee_cherries', 2], ['nutmeg', 2], ['fresh_milk', 1]] },
+  { result: 'vanilla_kopi', level: 150, xp: 4900, qty: 4, inputs: [['coffee_cherries', 2], ['vanilla_pod', 2], ['coconut_blossom_honey', 1]] },
+  { result: 'cloud_kopi', level: 240, xp: 9500, qty: 4, inputs: [['coffee_cherries', 2], ['cloud_cardamom', 2], ['cloud_ginger_root', 1]] },
+  { result: 'sunrise_kopi', level: EMPYREAN_LEVEL, xp: 19400, qty: 4, inputs: [['coffee_cherries', 2], ['star_anise', 2], ['dawn_lily', 1], ['vanilla_pod', 1]] },
+];
+const kueh = [
+  { result: 'pulut_kelapa', level: 1, xp: 110, qty: 2, inputs: [['glutinous_rice', 2], ['coconut', 2]] },
+  { result: 'kueh_tutu', level: 8, xp: 162, qty: 2, inputs: [['rice', 2], ['coconut', 2], ['sugarcane', 1]] },
+  { result: 'kueh_lapis', level: 15, xp: 216, qty: 2, inputs: [['rice', 2], ['coconut', 2], ['pandan_leaves', 1], ['sugarcane', 1]] },
+  { result: 'ondeh_ondeh', level: 22, xp: 310, qty: 3, inputs: [['glutinous_rice', 1], ['coconut', 1], ['garden_pandan', 2], ['palm_sap', 2]] },
+  { result: 'kueh_salat', level: 35, xp: 490, qty: 3, inputs: [['glutinous_rice', 2], ['garden_pandan', 2], ['coconut', 2], ['egg', 1], ['sugarcane', 1]] },
+  { result: 'kueh_ubi_kayu', level: 55, xp: 840, qty: 3, inputs: [['tapioca', 2], ['coconut', 1], ['sugarcane', 1]] },
+  { result: 'pumpkin_kueh', level: 95, xp: 2240, qty: 4, inputs: [['pumpkin', 2], ['rice', 1], ['nutmeg', 1]] },
+  { result: 'violet_orh_kueh', level: 150, xp: 4900, qty: 4, inputs: [['violet_taro', 2], ['rice', 1], ['glade_ginger', 1]] },
+  { result: 'jade_ang_ku_kueh', level: 240, xp: 9500, qty: 4, inputs: [['jade_yam', 2], ['glutinous_rice', 2], ['garden_pandan', 1], ['palm_sap', 1]] },
+  { result: 'sunrise_salat', level: EMPYREAN_LEVEL, xp: 19400, qty: 4, inputs: [['sunrise_rice', 2], ['garden_pandan', 2], ['egg', 1], ['coconut', 1], ['dawn_lily', 1]] },
+];
+
+export const TRADE_RECIPES = { pottery, tea_blending: tea, papermaking: paper, kopi_brewing: kopi, kueh_making: kueh };
+
+const crop = (name, icon, value, donor, tint, examine) => ({
+  name, icon, value, stackable: true, tags: ['ingredient'], artFrom: [donor, tint], examine,
+});
+function serving(name, value, heal, healPct, donor, tint, examine) {
+  return { name, value, heal, ...(healPct ? { healPct } : {}), stackable: true, artFrom: [donor, tint], examine };
+}
+export const KOPITIAM_ITEMS = {
+  coffee_cherries: crop('Coffee cherries', '🍒', 11, 'roselle_calyx', 'saturate(1.4) brightness(.78)', 'Two beans hide in each ripe cherry. The kopi counter roasts and grinds them for you.'),
+  sugarcane: crop('Sugarcane', '🎋', 10, 'paper_reed', 'hue-rotate(34deg) saturate(1.32)', 'Press the stalks for a little sweetness in your kopi or kueh.'),
+  coconut: crop('Coconut', '🥥', 11, 'durian', 'sepia(.8) brightness(.74)', 'Grate the flesh for kueh or squeeze out rich coconut milk.'),
+  glutinous_rice: crop('Glutinous rice', '🌾', 10, 'rice', 'saturate(.55) brightness(1.08)', 'Short grains that stick together when steamed.'),
+  palm_sap: crop('Sugar palm sap', '🍯', 34, 'wildflower_honey', 'sepia(.5) brightness(.78)', 'Boils down to deep brown gula melaka at the counter or steamer.'),
+  garden_pandan: crop('Garden pandan', '🌿', 30, 'pandan_leaves', 'hue-rotate(20deg) saturate(1.5)', 'A fragrant variety grown for its deep green juice.'),
+  cacao_pod: crop('Cacao pod', '🫘', 89, 'durian', 'hue-rotate(-49deg) brightness(.81)', 'Roast the beans for a chocolate note in your kopi.'),
+  tapioca: crop('Tapioca root', '🍠', 83, 'sweet_potato', 'sepia(.9) brightness(1.1)', 'Grate and steam it with coconut to make kueh ubi kayu.'),
+  nutmeg: crop('Nutmeg', '🟤', 240, 'egg', 'sepia(1) saturate(2) brightness(.6)', 'Grate a little over a hot cup or a tray of pumpkin kueh.'),
+  pumpkin: crop('Pumpkin', '🎃', 230, 'durian', 'hue-rotate(-28deg) saturate(1.65)', 'Bright orange flesh for savoury pumpkin kueh.'),
+  vanilla_pod: crop('Vanilla pod', '🫘', 790, 'golden_bark', 'sepia(.7) brightness(.55)', 'Split this orchid pod for tiny, fragrant seeds.'),
+  violet_taro: crop('Violet taro', '🍠', 690, 'sweet_potato', 'hue-rotate(-51deg) saturate(1.34)', 'Its purple flecks show through each slice of orh kueh.'),
+  cloud_cardamom: crop('Cloud cardamom', '🌱', 1810, 'cloudleaf', 'hue-rotate(24deg) brightness(1.2)', 'Crush these highland pods into the grounds before brewing.'),
+  jade_yam: crop('Jade yam', '🍠', 1490, 'sweet_potato', 'hue-rotate(129deg) saturate(1.2)', 'Mash into a smooth filling for ang ku kueh.'),
+  star_anise: crop('Star anise', '✴️', 4970, 'moon_jasmine', 'sepia(1) saturate(2.2) brightness(.72)', 'A star of warm spice for the first brew of the day.'),
+  sunrise_rice: crop('Sunrise rice', '🌾', 4230, 'red_rice', 'hue-rotate(26deg) brightness(1.25)', 'Sticky grains turn gold in the steam.'),
+  kopi_o_kosong: serving('Kopi O kosong', 14, 10, 0, 'terracotta_teacup', 'sepia(.9) brightness(.65)', 'Black kopi, no sugar. Strained through a cloth sock.'),
+  kopi_o: serving('Kopi O', 20, 13, 0, 'terracotta_teacup', 'sepia(.8) brightness(.83)', 'Black kopi sweetened with cane sugar.'),
+  kopi: serving('Kopi', 27, 16, 0, 'milk_tea', 'sepia(.62) brightness(.85)', 'A kopitiam classic with sweet condensed milk.'),
+  kopi_gula_melaka: serving('Kopi gula melaka', 47, 20, 0, 'roselle_tea', 'sepia(.93) brightness(.72)', 'Dark palm sugar gives this cup a caramel finish.'),
+  pandan_kopi: serving('Pandan kopi', 68, 25, .12, 'mint_tea', 'hue-rotate(16deg) brightness(.87)', 'Pandan, coconut and a swirl of gula melaka.'),
+  kopi_cacao: serving('Cacao kopi', 108, 32, .16, 'milk_tea', 'sepia(.93) brightness(.71)', 'Fresh cacao and coffee beans, roasted side by side.'),
+  nutmeg_kopi: serving('Nutmeg kopi', 225, 60, .25, 'coastal_pandan_tea', 'sepia(1) saturate(1.5) brightness(.86)', 'A dusting of nutmeg over a milky brew.'),
+  vanilla_kopi: serving('Vanilla kopi', 620, 100, .31, 'golden_jasmine_tea', 'sepia(.72) brightness(1.08)', 'Vanilla and coconut blossom honey soften the roast.'),
+  cloud_kopi: serving('Cloud kopi', 1700, 135, .4, 'golden_jasmine_tea', 'hue-rotate(133deg) saturate(.77)', 'Cardamom and cloud ginger in a fragrant highland cup.'),
+  sunrise_kopi: serving('Sunrise kopi', 4600, 180, .52, 'golden_jasmine_tea', 'hue-rotate(-41deg) saturate(1.4)', 'A star of anise floats among dawn lily petals.'),
+  pulut_kelapa: serving('Pulut kelapa', 25, 12, 0, 'mint_rice_bowl', 'saturate(.62) brightness(1.1)', 'Warm sticky rice tossed with fresh grated coconut.'),
+  kueh_tutu: serving('Kueh tutu', 32, 14, 0, 'goat_milk_pudding', 'saturate(.58) brightness(1.1)', 'A little steamed rice flour cake with a sweet coconut centre.'),
+  kueh_lapis: serving('Kueh lapis', 41, 16, 0, 'roselle_honey_cake', 'hue-rotate(-25deg) brightness(1.12)', 'Pandan and coconut layers. Peel them apart one at a time.'),
+  ondeh_ondeh: serving('Ondeh ondeh', 64, 20, 0, 'goat_milk_pudding', 'hue-rotate(65deg) saturate(1.6)', 'Bite through the coconut and pandan skin for a burst of molten gula melaka.'),
+  kueh_salat: serving('Kueh salat', 87, 25, .12, 'roselle_honey_cake', 'hue-rotate(102deg) saturate(1.1)', 'Smooth pandan custard over a firm layer of coconut sticky rice.'),
+  kueh_ubi_kayu: serving('Kueh ubi kayu', 110, 32, .16, 'roselle_honey_cake', 'sepia(.84) saturate(1.25)', 'Soft steamed tapioca rolled in coconut.'),
+  pumpkin_kueh: serving('Pumpkin kueh', 226, 60, .25, 'roselle_honey_cake', 'hue-rotate(22deg) saturate(1.44)', 'A savoury wedge with chunks of golden pumpkin.'),
+  violet_orh_kueh: serving('Violet orh kueh', 620, 100, .31, 'roselle_honey_cake', 'hue-rotate(-78deg) saturate(1.14)', 'A purple taro cake fragrant with glade ginger.'),
+  jade_ang_ku_kueh: serving('Jade ang ku kueh', 1700, 135, .4, 'tualang_honey_cake', 'hue-rotate(92deg) saturate(1.2)', 'A tortoise shell stamped in pandan dough, filled with sweet jade yam.'),
+  sunrise_salat: serving('Sunrise salat', 4600, 180, .52, 'tualang_honey_cake', 'hue-rotate(-29deg) saturate(1.4)', 'Dawn lily custard glows above a golden layer of sunrise rice.'),
+};
+for (const { result } of kopi) Object.assign(KOPITIAM_ITEMS[result], { icon: '☕', drink: true });
+for (const { result } of kueh) KOPITIAM_ITEMS[result].icon = '🍥';
 
 export const TRADE_CROPS = [
   ['lemon_balm', 'Lemon balm', 14, 92, 15, 11, [3, 6], 0, 14, '#8cb15a'],

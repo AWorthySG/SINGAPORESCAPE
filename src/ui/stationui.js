@@ -6,7 +6,7 @@ import { conRecipes } from '../data/construction.js';
 import { DISHES } from '../data/cooking.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, HIGH_TIERS } from '../data/aworthyEquipment.js';
 import { COOKING, makeXp } from '../game/skilling.js';
-import { makeCap, nextJob, tradeRecipes } from '../game/autoprocess.js';
+import { makeCap, nextJob, tradeRecipes, WORKSHOP_ACTIONS } from '../game/autoprocess.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { makeInputs, makeLabel, makeQtyOf, makeQtyRow } from './makeqty.js';
 import { craftingRecipeKey, setCraftingProject } from '../game/craftingtracker.js';
@@ -381,9 +381,7 @@ export function openSmithing(ui, object) {
 }
 
 const stationActions = {
-  pottery: ['Pottery', 'Fire'],
-  tea_blending: ['Tea Blending', 'Blend'],
-  papermaking: ['Papermaking', 'Press'],
+  ...WORKSHOP_ACTIONS,
   saw: ['Sawmill', 'Saw'],
   kiln: ['Kiln', 'Fire'],
   build: ['Workbench', 'Build'],

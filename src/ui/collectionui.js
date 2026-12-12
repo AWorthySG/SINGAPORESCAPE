@@ -9,7 +9,7 @@ import { renderTrophyExchange } from './bossexchangeui.js';
 
 import { getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
-import { itemIconSVG, playIconHTML } from '../render/icons.js';
+import { itemIconSVG, playIconHTML, skillArtTint } from '../render/icons.js';
 import { portraitFor } from '../render/sprites.js';
 import { petArtSrc } from '../render/petsprite.js';
 import { hasWhiteMatte, loadCutoutPortraits } from '../render/worldcutout.js';
@@ -24,7 +24,8 @@ function petArt(id, size = 40) {
   const P = PET_BY_ID[id];
   let src = petArtSrc(id);
   if (!src) try { src = P && portraitFor(P.npcId, getNpc(P.npcId))?.src; } catch { src = null; }
-  return src ? `<img class="cl-pet-img" width="${size}" height="${size}" ${hasWhiteMatte(src) ? 'data-cutout-src' : 'src'}="${esc(src)}" alt="" loading="lazy" decoding="async" />`
+  const tint = skillArtTint[P?.skill];
+  return src ? `<img class="cl-pet-img" width="${size}" height="${size}"${tint ? ` style="filter:${tint}"` : ''} ${hasWhiteMatte(src) ? 'data-cutout-src' : 'src'}="${esc(src)}" alt="" loading="lazy" decoding="async" />`
     : `<span class="cl-pet-paw" style="font-size:${Math.round(size * 0.6)}px">${playIconHTML('ui-pets', Math.round(size * 0.8))}</span>`;
 }
 

@@ -13,7 +13,7 @@ import { ISLAND_BY_ID, ISLAND_LIFE } from '../data/islandlife.js';
 import { ISLAND_TRADES, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
-import { SKILL_GUIDES, TOOL_NAMES, allRecipes, gatherSources } from './skillguide.js';
+import { PICK_SKILLS, SKILL_GUIDES, TOOL_NAMES, allRecipes, gatherSources } from './skillguide.js';
 import { quickUse, quickUseChoice } from './quickuse.js';
 import { nextQuest, bestSource, bestGatherPick, bestWorkable } from './whatnext.js';
 import { nearOfferingShrine } from './salvage.js';
@@ -39,7 +39,7 @@ const skillName = (s) => SKILL_BY_ID[s]?.name || s;
 // Skills whose spots the bar can walk you to: the gathering ones (their best
 // source you can work, as the skill guide and "What next?" pick it) and the
 // making ones with a workstation (the guide's "where").
-export const GO_SKILLS = [...new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'thieving', 'agility',
+export const GO_SKILLS = [...new Set([...PICK_SKILLS, 'thieving', 'agility',
   ...Object.keys(SKILL_GUIDES).filter((s) => SKILL_GUIDES[s].where?.length)])];   // (Archaeology has both: its sites and its bench)
 
 /** The buff potion worth drinking now: one you carry whose kind (attack,
@@ -71,7 +71,7 @@ export function goSkill(game, skill) {
   const where = SKILL_GUIDES[skill]?.where;
   if (skill === 'beekeeping') return startBees(game);   // the hive that needs you, not just the nearest
   if (skill === 'kampong_keeping') return startKeeping(game);   // the pen that needs you, not just the nearest
-  if (where?.length && !GATHERING.has(skill)) return game.goToNearest(where);   // (Archaeology's bench is for later: Go digs)
+  if (where?.length && !PICK_SKILLS.has(skill)) return game.goToNearest(where);   // (Archaeology's bench is for later: Go digs)
   const src = bestSource(game, skill);
   if (!src) { game.msg(`There's nothing for ${skillName(skill)} I can take you to right now.`, 'system'); return false; }
   return game.goToObject(src.obj);
@@ -87,7 +87,6 @@ export function goSkill(game, skill) {
 export const LIFE_SHORTCUTS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'orchids', 'cooking', 'smithing',
   'crafting', 'fletching', 'herblore', 'construction', 'enchanting', 'tinkering', 'firemaking', 'hawkering', 'wau', 'songbirds', 'thieving', 'agility', 'slayer',
   ...[...ISLAND_LIFE, ...ISLAND_TRADES].map((s) => s.id)];
-const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'foraging']);
 // Each making skill's "Do all" (autoprocess.js nextJob) and where it is done,
 // first choice first: ore goes to the furnace before bars go to the anvil.
 const MAKING = {
@@ -109,6 +108,8 @@ const NOTHING_TO_MAKE = {
   pottery: 'Bring clay from a mine to the pottery wheel. The recipes show which clay you need.',
   tea_blending: 'Bring herbs and a pottery vessel to the tea counter. The recipes show what each blend needs.',
   papermaking: 'Gather reeds from the mint patches for your first paper at the press.',
+  kopi_brewing: 'Pick coffee cherries in a community garden, then bring them to the kopi counter.',
+  kueh_making: 'Gather coconut in a community garden, then take it to the kueh steamer.',
   cooking: 'You have nothing you can cook: catch some fish or buy something raw first.',
   smithing: 'You have nothing to smelt or smith: mine some ore first (and carry a hammer for the anvil).',
   crafting: 'You have nothing you can craft yet: gather its materials (gems, bars, hides or clay) first.',
@@ -183,9 +184,13 @@ export function lifeShortcutPlan(game, skill) {
   const check = (hint, detail, action = 'See requirements') => ({ action, blocked: true, hint, detail });
   const carried = (id) => `${getItem(id).name} ×${game.inventory.count(id).toLocaleString('en-GB')}`;
   if (ISLAND_BY_ID[skill]) return { action: 'Open guide', hint: ISLAND_BY_ID[skill].desc };
-  if (GATHERING.has(skill)) {
+  if (PICK_SKILLS.has(skill)) {
     const pick = bestGatherPick(game, skill);
-    if (pick) return { action: 'Start gathering', hint: `${pick.src.name} (lvl ${pick.src.level})` };
+    if (pick) {
+      const source = `${pick.src.name} (lvl ${pick.src.level})`;
+      const produce = skill === 'community_gardening' ? pick.src.gives.map(({ id }) => getItem(id).name).join(' and ') : '';
+      return { action: 'Start gathering', hint: produce ? `${source} · ${produce}` : source };
+    }
     if (bestWorkable(game, skill)) return check('None safe to reach from here', null, 'Check route');
     const src = gatherSources().find((s) => s.skill === skill && s.level <= game.skills.level(skill));
     const tool = TOOL_NAMES[src?.tool];
@@ -201,7 +206,7 @@ export function lifeShortcutPlan(game, skill) {
     const job = makingJob(game, skill);
     if (job) return { action: 'Make all', hint: 'Make everything you can', first: job.first };
     const example = allRecipes().find((r) => r.skill === skill && r.level <= game.skills.level(skill));
-    return { ...check('Nothing to make yet'), example };
+    return { ...check(TRADE_WORKSHOPS[skill] ? NOTHING_TO_MAKE[skill] : 'Nothing to make yet'), example };
   }
   if (skill === 'firemaking') {
     const logs = game.burnableLogs?.() || [];
@@ -255,7 +260,7 @@ export function lifeShortcutPlan(game, skill) {
 // Search runs on every keystroke. Gathering checks routes only when the
 // player starts the activity or opens the full Life skills grid.
 export function lifeCommandLabel(game, skill) {
-  return GATHERING.has(skill) ? 'Gather' : lifeShortcutPlan(game, skill).action;
+  return PICK_SKILLS.has(skill) ? 'Gather' : lifeShortcutPlan(game, skill).action;
 }
 
 export function lifeShortcutHint(game, skill) {
@@ -267,7 +272,7 @@ export function lifeShortcutHint(game, skill) {
 export function startLifeSkill(game, skill, ui = game.ui) {
   if (ISLAND_BY_ID[skill]) { ui?.openSkillGuide(skill); return !!ui; }
   if (!game.player.alive) return false;
-  if (GATHERING.has(skill)) return game.startBestGathering(skill);
+  if (PICK_SKILLS.has(skill)) return game.startBestGathering(skill);
   // Skilling, not fighting: auto battle would only pull you away again. So would
   // auto quest, off to its next step (it rode you straight back from the MRT ride
   // a shortcut had just taken).
