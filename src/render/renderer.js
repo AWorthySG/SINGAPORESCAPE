@@ -112,6 +112,9 @@ const GATHER_RING = { woodcut: '#4fa04f', mine: '#8a8fa0', fish: '#3a8fd8', hunt
 const GROUND_NODE_RINGS = new Set(['rock', 'dive', 'dig']);
 const TRIM_PARTICLE_LIMIT = 36;    // keep the latest sparks and dust when busy
 const PERFORMANCE_PARTICLE_LIMIT = 24;
+const TRIMMED_GROUND_SCALE = .84;
+const PERFORMANCE_GROUND_SCALE = .72;
+const FULL_GROUND_HOLD_MS = 1800;
 const PAINTED_COMBAT_EFFECTS = new Set([...HELD_FX, 'classAttack', 'classfx', 'blast', 'ring', 'lootfly', 'projectile']);
 const BALLISTIC_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken']);
 
@@ -929,7 +932,7 @@ export class Renderer {
       ctx = this.ctx = main;
       this.depth.finish();
       const { width, height } = this.canvas;
-      if (island && !this.island.warp(main, pj, dpr, width, height, W, ox, oy, this.depth.buf, this.depth.G)) {
+      if (island && !this.island.warp(main, pj, dpr, width, height, W, ox, oy, this.depth.buf, this.depth.G, this._groundRasterScale(timeMs))) {
         // Losing WebGL mid-frame should still leave a complete Canvas frame.
         island = this._islandFrame = cam.reliefSlopes = false;
         this._terrainPj = null;
@@ -1007,6 +1010,18 @@ export class Renderer {
       const next = destination || (!trim && this._lookAhead()[0]);
       if (next) this.island.warm(W, next, terrainProjection, destination && this._warmWaterDetail());
     }
+  }
+
+  _groundRasterScale(timeMs) {
+    const { game } = this;
+    // Keep the warning and aiming art sharp. Hold through short gaps between
+    // warnings so the WebGL surface is not resized with each cast.
+    if (game.hazards?.length || game.aim || game.cine?.intro || game.player.target?.def?.boss) {
+      this._fullGroundUntil = timeMs + FULL_GROUND_HOLD_MS;
+    }
+    if (timeMs < this._fullGroundUntil) return 1;
+    if (game.performanceDepth) return PERFORMANCE_GROUND_SCALE;
+    return game.fxTrim ? TRIMMED_GROUND_SCALE : 1;
   }
 
   // Fold the region light, sky and weather into one inexpensive flat wash.
@@ -1907,11 +1922,12 @@ export class Renderer {
     if (this._islandFrame) {
       const { ctx, _terrainPj: pj } = this;
       const canvas = this.island.canvas;
+      const sx = canvas.width / this.canvas.width, sy = canvas.height / this.canvas.height;
       const D = pj.D;
       const point = this._rimPoint ||= {};
       const x = X - ox;
       const y0 = Math.max(0, Math.round(projectFlat(pj, x, top - oy, point).y * D));
-      const y1 = Math.min(canvas.height, Math.round(projectFlat(pj, x, bot - oy, point).y * D));
+      const y1 = Math.min(this.canvas.height, Math.round(projectFlat(pj, x, bot - oy, point).y * D));
       if (y1 <= y0) return;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1920,9 +1936,9 @@ export class Renderer {
         const height = Math.min(step, y1 - y);
         const row = projectFlat(pj, x, top - oy + ((y + height / 2 - y0) / (y1 - y0)) * (bot - top), point);
         const left = Math.max(0, Math.round(row.x * D));
-        const right = Math.min(canvas.width, Math.round((row.x + TILE * row.s) * D));
+        const right = Math.min(this.canvas.width, Math.round((row.x + TILE * row.s) * D));
         const width = right - left;
-        if (width > 0) ctx.drawImage(canvas, left, y, width, height, left, y, width, height);
+        if (width > 0) ctx.drawImage(canvas, left * sx, y * sy, width * sx, height * sy, left, y, width, height);
       }
       ctx.restore();
       return;

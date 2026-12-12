@@ -69,11 +69,11 @@ const overlayFragment = `
   #else
   precision mediump float;
   #endif
-  uniform vec2 uScreenCentre, uFlatCentre, uPerspective, uToUV;
-  uniform float uDeviceScale, uHeight;
+  uniform vec2 uScreenCentre, uFlatCentre, uPerspective, uToUV, uToScreen;
+  uniform float uHeight;
   uniform sampler2D uDecals;
   void main() {
-    vec2 screen = vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y) / uDeviceScale;
+    vec2 screen = vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y) * uToScreen;
     vec2 offset = screen - uScreenCentre;
     float v = offset.y / (uPerspective.y + uPerspective.x * offset.y);
     float q = max(0.2, 1.0 - uPerspective.x * v);
@@ -146,7 +146,7 @@ export class IslandGround {
       const gl = this.canvas.getContext('webgl', { alpha: false, antialias: false, depth: true });
       if (!gl || gl.isContextLost()) return;
       const ground = program(gl, terrainVertex, terrainFragment, ['Position', 'Colour'], ['WorldCentre', 'ScreenCentre', 'ToClip', 'Perspective', 'DepthRange']);
-      const overlay = program(gl, overlayVertex, overlayFragment, ['Corner'], ['ScreenCentre', 'FlatCentre', 'Perspective', 'ToUV', 'DeviceScale', 'Height', 'Decals']);
+      const overlay = program(gl, overlayVertex, overlayFragment, ['Corner'], ['ScreenCentre', 'FlatCentre', 'Perspective', 'ToUV', 'ToScreen', 'Height', 'Decals']);
       if (!ground || !overlay) {
         if (ground) gl.deleteProgram(ground.program);
         if (overlay) gl.deleteProgram(overlay.program);
@@ -286,8 +286,8 @@ export class IslandGround {
     return false;
   }
 
-  _drawOverlay(pj, D, H, canvas, G) {
-    const { gl, overlay } = this;
+  _drawOverlay(pj, D, W, H, canvas, G) {
+    const { gl, overlay, canvas: output } = this;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     if (this.textureWidth !== canvas.width || this.textureHeight !== canvas.height) {
@@ -299,8 +299,8 @@ export class IslandGround {
     }
     gl.useProgram(overlay.program);
     gl.uniform1i(overlay.Decals, 0);
-    gl.uniform1f(overlay.DeviceScale, D);
-    gl.uniform1f(overlay.Height, H);
+    gl.uniform2f(overlay.ToScreen, W / (D * output.width), H / (D * output.height));
+    gl.uniform1f(overlay.Height, output.height);
     gl.uniform2f(overlay.ScreenCentre, pj.scx, pj.scy);
     gl.uniform2f(overlay.FlatCentre, pj.fcx, pj.fcy);
     gl.uniform2f(overlay.Perspective, pj.k, pj.c);
@@ -316,21 +316,24 @@ export class IslandGround {
 
   /** Draw visible terrain and flat decals into one offscreen frame. The
    * renderer can use the regular Canvas path when this returns false. */
-  warp(ctx, pj, D, W, H, world, ox, oy, overlayCanvas, G) {
+  warp(ctx, pj, D, W, H, world, ox, oy, overlayCanvas, G, scale = 1) {
     if (!this.ready || !W || !H) return false;
     const { canvas, gl } = this;
     if (overlayCanvas && (overlayCanvas.width > this.maxTextureSize || overlayCanvas.height > this.maxTextureSize)) return false;
     try {
-      if (canvas.width !== W) canvas.width = W;
-      if (canvas.height !== H) canvas.height = H;
-      if (gl.drawingBufferWidth !== W || gl.drawingBufferHeight !== H) return false;
-      gl.viewport(0, 0, W, H);
+      const width = Math.max(1, Math.round(W * scale)), height = Math.max(1, Math.round(H * scale));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height) return false;
+      gl.viewport(0, 0, width, height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      // Projection uses the displayed size. The viewport can shade fewer
+      // pixels while sprites, ground cues and input keep their screen positions.
       this._drawGround(pj, D, W, H, world, ox, oy);
-      if (overlayCanvas?.width && overlayCanvas?.height) this._drawOverlay(pj, D, H, overlayCanvas, G || D);
+      if (overlayCanvas?.width && overlayCanvas?.height) this._drawOverlay(pj, D, W, H, overlayCanvas, G || D);
       if (gl.isContextLost()) return false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(canvas, 0, 0);
+      ctx.drawImage(canvas, 0, 0, W, H);
       return true;
     } catch {
       for (const chunk of this.chunks.values()) gl.deleteBuffer(chunk.buffer);

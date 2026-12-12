@@ -24,7 +24,7 @@ import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
 import { FxGovernor, judgeFrames } from './render/governor.js';
 import { depthRequested } from './render/depthview.js';
 import { canvasDpr } from './render/resolution.js';
-import { preloadFx, bossFxDue, preloadBossFx, bossFxAsked } from './render/fxart.js';
+import { bossFxDue, preloadBossFx, bossFxAsked } from './render/fxart.js';
 import { clearNamePillCache } from './render/namepill.js';
 import { clearWayfindingArtCache } from './render/wayfindingArt.js';
 
@@ -32,6 +32,8 @@ const VIEW_TILES = 15;        // tiles shown across the shorter side of the scre
 const VIEW_TILES_LONG = 24;   // ...and along the longer side
 
 const MENU_UPDATE_MS = 50;    // keep simulation time moving behind quiet menus
+const QUIET_FRAME_MS = 50;    // full simulation and draw when the visible world is resting
+const INPUT_DRAW_MS = 500;   // keep the world responsive while the player is interacting
 const canvas = document.getElementById('game-canvas');
 // Opaque context: the world covers the whole canvas, so the browser can skip
 // alpha-blending it against the page every frame.
@@ -51,21 +53,22 @@ useLoopController(loop);
 loop.start();
 if (!loop.active) await loop.whenActive();
 
-// The title screen and its loading bar (title.js): it counts every picture the
-// game asks for from here on, so it has to start before the game is built.
+// Set up the title while the world and save are being prepared.
 let graphics = 'high';
 try { graphics = localStorage.getItem('singaporescape:gfx') || graphics; } catch { /* ignore */ }
 const lowGfx = graphics === 'low';
 const title = new TitleScreen(document.getElementById('splash'), { lowFx: lowGfx });
-title.trackImages();
 // Its own pictures are asked for at once: the connection is free while the world is built.
 title.warm();
-// Signed in: settle the cloud save first (a newer one from another device loads
-// straight in). Gives up after a couple of seconds offline (see cloud.js).
-await cloud().boot();
+const cloudSync = cloud();
+const cloudBoot = cloudSync.boot();
+// Let the title paint before synchronous world generation. The save can
+// arrive during world generation, and is settled before game.start reads it.
+await new Promise((resolve) => requestGameFrame(() => requestGameFrame(resolve)));
+const game = new Game({ layout: 'singapore' });
+await cloudBoot;
 if (!loop.active) await loop.whenActive();
 
-const game = new Game({ layout: 'singapore' });
 game.lowFx = lowGfx;
 game.performanceDepth = graphics === 'performance';
 const ui = new UI(game);
@@ -157,14 +160,11 @@ if (document.fonts && !document.fonts.check(hudFont)) {
 game.start();
 ui.startStarterHud();
 title.attach(game);
-// The painted critters, particles, banners and plaques (fxart.js): the ones in
-// view load as they're drawn; the rest once the title has finished loading.
-title.later(preloadFx);
+// Painted effects load when their scene first uses them.
 // The boss effects (ground warnings, cast glows: ~2 MB) wait for a boss to be
 // near or to make its entrance; the frame loop looks once a tick until then.
 let bossFxTick = -1;
 // Accounts: background cloud uploads, the Account button on the title, the cloud toast.
-const cloudSync = cloud();
 cloudSync.setPaused(!loop.active);
 cloudSync.attach(game);
 import('./ui/accountui.js').then((m) => m.initAccountUi(document.getElementById('splash'))).catch(() => {});
@@ -253,7 +253,7 @@ function hasGameplayActivity(ticked) {
   // Check incoming aggression and a confirmed resource restock on game ticks.
   // Ambient animation and enabled automation without work leave the idle clock alone.
   if (!ticked) return false;
-  if (game._inCombat()) return true;
+  if (worldInCombat) return true;
   const wait = game._gatherWaitingNode;
   return wait?.job && wait.job === game._autoLife && wait.node.respawnTimer > 0 &&
     game.autoGatherPause()?.code === 'depleted';
@@ -261,12 +261,15 @@ function hasGameplayActivity(ticked) {
 
 let lastUpdate = null;
 let menuUpdate = null;
+let worldInCombat = false;
 function updateWorld(time) {
   const dt = lastUpdate == null ? 0 : Math.min(MAX_FRAME_DELTA_MS, Math.max(0, time - lastUpdate));
   lastUpdate = time;
   const tick = game.tickCount;
   game.update(dt);
-  if (hasGameplayActivity(game.tickCount !== tick)) loop.noteActivity();
+  const ticked = game.tickCount !== tick;
+  if (ticked) worldInCombat = game._inCombat();
+  if (hasGameplayActivity(ticked)) loop.noteActivity();
   if (!title.active) game.playMs = (game.playMs || 0) + dt;
 }
 ui.onWorldViewChange = () => {
@@ -286,14 +289,22 @@ ui.onWorldViewChange = () => {
 game.bus.on('storyscene', redraw);
 
 let playFrom = -1;
+let nextQuietDraw = 0;
 function frame(gameTime, dt, elapsed) {
-  const t = now();
   const animated = wantsWorldFrame();
+  const player = game.player;
+  const quiet = animated && !title.active && !ui.modal && !game.photoMode && gameTime - loop.lastInputAt >= INPUT_DRAW_MS
+    && !player.action && !player.isMoving && !player.path?.length && !player.stick && player.alive
+    && !worldInCombat && !game.autoBattle && !game.autoQuest && !game._autoLife && !game.waves.active
+    && !game.story.scene && !game.cine.intro && !game.shakeT && !game.hazards.length && !game.effects.length;
+  if (quiet && !sceneNeedsRedraw && gameTime + 1 < nextQuietDraw) return;
+  nextQuietDraw = quiet ? gameTime + QUIET_FRAME_MS : 0;
+  const t = now();
   // Only frames of play count toward the trim and the resolution, and not the
   // first few seconds of it (governor.js judgeFrames): the title's loading and
   // the first area being made ready run slow on any phone, and a phone judged
   // by them started play at a lower resolution it didn't need.
-  if (title.active || !animated) playFrom = -1; else if (playFrom < 0) playFrom = gameTime;
+  if (title.active || !animated || quiet) playFrom = -1; else if (playFrom < 0) playFrom = gameTime;
   const judge = judgeFrames(playFrom >= 0, gameTime - playFrom);
   // One bad frame must not stop the loop: the game (and its autosave) would
   // freeze for good. Log the first error and carry on with the next frame.
@@ -309,7 +320,7 @@ function frame(gameTime, dt, elapsed) {
     // off, perfHud is null and no clock is read.
     const ph = perfHud, p0 = ph ? now() : 0;
     game.cine.held = title.active;   // region title cards wait for the title screen to go (cinematics.js)
-    if (animated) updateWorld(gameTime);
+    if (animated && !title.active) updateWorld(gameTime);
     else if (title.active || game.story.scene?.paused) lastUpdate = null;
     const p1 = ph ? now() : 0;
     const loadingTitle = title.active && !title.ready;
@@ -334,7 +345,7 @@ function frame(gameTime, dt, elapsed) {
     // The minimap is out of sight behind the title: its first painting waits
     // until the loading is done and the Enter button is in.
     if (!loadingTitle && !holdWorld) ui.renderMinimap();
-    if (game.tickCount !== bossFxTick && !bossFxAsked()) { bossFxTick = game.tickCount; if (bossFxDue(game)) preloadBossFx(); }
+    if (!title.active && game.tickCount !== bossFxTick && !bossFxAsked()) { bossFxTick = game.tickCount; if (bossFxDue(game)) preloadBossFx(); }
     // Let decoration go before lowering resolution, and recover both only
     // after the game's work and its frame intervals have settled.
     if (judge) setTrim(governor.frame(now() - t, t, elapsed));
@@ -360,6 +371,7 @@ loop.onResume = () => {
   game.audio.setPaused(false);
   cloudSync.setPaused(false);
   playFrom = -1;
+  nextQuietDraw = 0;
   lastUpdate = null;
   renderer._lastT = 0;
   redraw();

@@ -2,10 +2,8 @@
 //
 // - Title: a painted evening on Transit Road, with the mascot on the footpath.
 //   The layered skyline and live island tour cover a failed key-art load.
-// - Loading: the Enter button waits behind a progress bar driven by real image
-//   loads (every picture the game asks for while it renders the title's shots
-//   and the heroes is counted), with rotating gameplay tips, so nothing pops in
-//   once the player is let through.
+// - Loading: the Enter button waits for the title artwork. The world starts
+//   requesting the opening view behind it, independently of the progress bar.
 // - Class picker: each card's hero idles on a little stage; pointing at a card
 //   (or its Preview button) plays that class's attack in the spotlight beside
 //   its perks.
@@ -170,7 +168,7 @@ export function heroIdleArt(classId) {
   return art;
 }
 const _heroArt = new Map();   // classId -> its idle pictures, once asked for
-/** Start loading a class's idle pictures (counted by the loading bar while it runs). */
+/** Start loading a class's idle pictures for its visible preview. */
 export function warmHero(classId) {
   if (_heroArt.has(classId) || !CLASS_BY_ID[classId]) return;
   const imgs = [];
@@ -251,22 +249,36 @@ export function swingActor(actor, now) {
 export class HeroStage {
   constructor(canvas, layout, { fps = 30, still = false } = {}) {
     this.canvas = canvas; this.layout = layout; this.fps = fps; this.still = still;
-    this.visible = true; this._last = -1e9; this._drawn = 0;
-    this.ctx = canvas.getContext ? canvas.getContext('2d') : null;
+    this.visible = typeof IntersectionObserver !== 'function';
+    this._last = -1e9; this._drawn = 0;
     STAGES.add(this);
-    if (typeof IntersectionObserver === 'function') {
-      this._io = new IntersectionObserver((es) => { for (const e of es) this.visible = e.isIntersecting; });
-      this._io.observe(canvas);
+    if (!this.visible) {
+      stageObserver ||= new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+          const stage = OBSERVED_STAGES.get(target);
+          if (stage) stage.visible = isIntersecting;
+        }
+      });
+      OBSERVED_STAGES.set(canvas, this);
+      stageObserver.observe(canvas);
     }
     runStages();
   }
-  stop() { STAGES.delete(this); this._io?.disconnect(); }
+  stop() {
+    STAGES.delete(this);
+    if (OBSERVED_STAGES.get(this.canvas) !== this) return;
+    OBSERVED_STAGES.delete(this.canvas);
+    stageObserver.unobserve(this.canvas);
+  }
   draw(now) {
-    const c = this.canvas, ctx = this.ctx;
-    if (!ctx) return;
-    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    if (!this.visible) return;
+    const c = this.canvas;
     const w = c.clientWidth, h = c.clientHeight;
     if (!w || !h) return;
+    if (this.ctx === undefined) this.ctx = c.getContext?.('2d') || null;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, c.width, c.height);
@@ -280,6 +292,8 @@ export class HeroStage {
   }
 }
 const STAGES = new Set();
+const OBSERVED_STAGES = new WeakMap();
+let stageObserver;
 let _running = false;
 function runStages() {
   if (_running || typeof requestAnimationFrame !== 'function') return;
@@ -579,11 +593,9 @@ export class TitleScreen {
     this.loadMs = 0;
     this.shown = 0;          // the bar's drawn fill (0..1), never going back
     this.tracker = new LoadTracker();
-    this._untrack = () => {};
     this._preload = 0;       // frames spent on the opening shot, so its pictures are asked for
     this._rest = null;       // then frames glancing at the other shots (see frame)
-    this._loadDraws = 0;     // draws of the hidden world while loading (loadingDrawDue)
-    this._loadedAtDraw = -1; // ...and how many pictures were in at the last one
+    this._openingDrawn = false;
     this._later = [];        // jobs for once loading is done (later)
     this._sinceReady = 0;    // ms since the Enter button showed (see worldHidden)
     this._handedBack = false;   // the camera is back with the player (exit)
@@ -606,15 +618,6 @@ export class TitleScreen {
   }
 
   get keyArtActive() { return this.splash?.classList?.contains?.('title-keyart-on') ?? false; }
-
-  /** Count every picture the game creates from now until loading ends. */
-  trackImages() {
-    this._untrack = trackImages(this.tracker);
-    this.tracker.job('fonts');
-    const fontsReady = () => this.tracker.done('fonts');
-    const ready = globalThis.document?.fonts?.ready;
-    if (ready) ready.then(fontsReady, fontsReady); else fontsReady();
-  }
 
   /** Run `fn` once loading is done (at once if it already is, or there's no
    *  title): pictures that aren't on screen at the start, fetched without
@@ -650,7 +653,7 @@ export class TitleScreen {
     if (!this.still && !this.lowFx) for (const k of PETALS) fxImage(`particle-${k}`);
     this._titleArt = TITLE_START_ART.filter((s) => titleArtSrc(s) && !(s === 'clouds' && this.lowFx)).map((s) => {
       if (typeof Image !== 'function') return null;
-      const img = new Image(); img.src = titleArtSrc(s);
+      const img = this.tracker.add(new Image()); img.src = titleArtSrc(s);
       if (s === 'sky') this._sky = img;
       return img;
     });
@@ -676,31 +679,20 @@ export class TitleScreen {
     if (this.ready && !this.leaving) this._startSkylineActors();
   }
 
-  /** The game is built: hook its camera, and warm up the heroes we'll need. */
+  /** The game is built: hook its camera and show the matching entry label. */
   attach(game) {
     this.game = game;
     if (!this.splash) return;
     if (this.el.enterLabel && !game.pendingStyleChoice) this.el.enterLabel.textContent = 'Continue adventure';
     this.warm();
-    if (game.jobClass) warmHero(game.jobClass);
-    this.later(() => {
-      if (game.pendingStyleChoice || game.pendingClassChoice) {
-        for (const id of Object.keys(CLASS_BY_ID)) warmHero(id);
-      }
-    });
   }
 
-  /** While loading, is a draw of the world due? Always behind the fallback
-   *  title. Under the painted one the world can't be seen: it is drawn for the
-   *  first two frames, which ask for the opening view's pictures, then again
-   *  only once more pictures are in (one may ask for the next: a rig's limbs
-   *  after its body), not on every frame spent waiting for them. */
+  /** Prepare the opening view once behind the opaque painting. The fallback
+   *  still draws its visible tour. */
   loadingDrawDue() {
     if (!this.keyArtActive) return true;
-    const loaded = this.tracker.status().loaded;
-    if (this._loadDraws >= 2 && loaded === this._loadedAtDraw) return false;
-    this._loadDraws++;
-    this._loadedAtDraw = loaded;
+    if (this._openingDrawn) return false;
+    this._openingDrawn = true;
     return true;
   }
 
@@ -741,9 +733,9 @@ export class TitleScreen {
     const keyArt = this.keyArtActive;
     if (!this.ready) {
       this.loadMs += dt;
-      // Draw the opening view twice behind the title so its images join the
-      // loading tracker. Only the fallback skyline steers the opening camera.
-      if (this._preload < 2) {
+      // Set the opening tilt before the first view. The fallback skyline
+      // also steers the opening camera and keeps its two warm-up frames.
+      if (this._preload < (keyArt ? 1 : 2)) {
         if (!keyArt) {
           const s = TITLE_SHOTS[0];
           setTourCenter(this.game, s.from[0] * TILE, s.from[1] * TILE);
@@ -830,7 +822,7 @@ export class TitleScreen {
     this._showProgress();
     if (!keyArt && Math.floor(this.loadMs / TIP_MS) !== this._tipN) this._showTip();
     const filled = keyArt || this.still || (this.loadMs >= SKYLINE_MIN_LOAD_MS && this.shown >= 0.99);
-    if ((st.idle && filled) || this.loadMs >= LOAD_MAX_MS) { this._untrack(); this._rest = 0; }
+    if ((st.idle && filled) || this.loadMs >= LOAD_MAX_MS) this._rest = 0;
   }
 
   _showProgress() {
@@ -849,7 +841,6 @@ export class TitleScreen {
 
   _becomeReady() {
     this.ready = true;
-    this._untrack();
     this.shown = 1;
     this._showProgress();
     this.splash.classList.add('ready');
