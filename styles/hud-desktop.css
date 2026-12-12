@@ -218,6 +218,7 @@
   }
   #ability-bar #adrenaline-label { letter-spacing: 0; }
   #ability-bar #ability-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 54px)); }
+  #ability-bar #ability-buttons:has(> .set-skill) { grid-template-columns: repeat(6, minmax(0, 54px)); }
   #ability-bar .ability-btn { width: 100%; height: 54px; }
   #game-root #chatbox {
     bottom: calc(var(--dock-bottom) + 178px + var(--dk-log-lift, 0px));   /* the lift: dock.css, for the Auto card */

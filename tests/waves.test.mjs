@@ -655,7 +655,7 @@ test('monsters follow the marked lanes to the shrine and can still be lured away
   // shortest walks to the shrine. (A corner by the way in was within reach of
   // a monster come in by the north-west gap, so it passed on lucky rolls only.)
   placeAt(g, EXIT.x, EXIT.y + 1);
-  firstWave(g);
+  step(g, FIRST_WAVE_TICKS);   // sample the entrances before the monsters take a step
   const mobs = waveMobs(g);
   assert.equal(mobs.length, waveCount(1) + 1);
   const { lanes, spawnPoints, shrine } = g.waves.arena;
@@ -819,7 +819,7 @@ test('a whole wave comes at once, even the biggest (the owner\'s ask)', () => {
   placeAt(g, GATE.x - 1, GATE.y + 1);
   g.waves.enter();
   g.waves.wave = 80;
-  firstWave(g);
+  step(g, FIRST_WAVE_TICKS);
   assert.equal(g.waves.wave, 81);
   assert.ok(waveCount(81) + 3 <= MAX_ALIVE, 'room for the biggest wave');
   assert.equal(g.waves.queue.length, 0, 'none held back');
@@ -828,7 +828,11 @@ test('a whole wave comes at once, even the biggest (the owner\'s ask)', () => {
   // ...each on its own tile inside the hall.
   const tiles = new Set(waveMobs(g).map((n) => n.x * 4096 + n.y));
   assert.equal(tiles.size, out);
-  for (const n of waveMobs(g)) assert.ok(inArena(n.x, n.y));
+  const staging = new Map(g.waves.arena.lanes.map(({ id, staging: pads }) => [id, pads]));
+  for (const n of waveMobs(g)) {
+    assert.ok(inArena(n.x, n.y));
+    assert.ok(staging.get(n.gateLane)?.some((p) => p.x === n.x && p.y === n.y), 'every monster starts at its assigned entrance');
+  }
   let seen = 0;
   for (let t = 0; t < 400 && (waveMobs(g).length || g.waves.queue.length); t++) {
     tame(g); spare(g);

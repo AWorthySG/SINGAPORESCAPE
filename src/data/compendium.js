@@ -43,7 +43,7 @@ import { SIGNATURE_DROP_CHANCE } from './bossWeapons.js';
 import { CHAMPION_GEAR_DROP_CHANCE } from './championGear.js';
 import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance } from './combatDrops.js';
 import { ALTAR_XP_MULT } from './bones.js';
-import { ADREN_PER_HIT, ADREN_PER_HURT, THRESHOLD_COST, ULTIMATE_COST, LIFE_COST_FLOOR } from './abilities.js';
+import { ADREN_PER_HIT, ADREN_PER_HURT, THRESHOLD_COST, ULTIMATE_COST, LIFE_COST_FLOOR, AWORTHY_RESOLVE } from './abilities.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, ENCHANT_LABELS, enchantCost, BATTLE_CAP_RANK, KILL_XP, KILL_MULT } from '../game/mastery.js';
 import { QUALITY, QUALITY_ORDER, QUALITY_RULES, RARITY, NORMAL_GEAR_SKIP } from '../game/loot.js';
 import { MAX_REFINE, refineGain } from '../game/refine.js';
@@ -866,6 +866,7 @@ export const CHAPTERS = [
           'Bows, staves and wands follow the same ladder in wood, and bosses add their own unique pieces. The **Gear Guide** ranks every piece in a slot, best first; a green ▲ badge in your bag marks gear **Equip best** would wear in place of yours, and a red ▼ gear it would leave in the bag.',
           'Each class has a piece of equipment at fighting skill 60 and a Gilded version at 165. Find both under **Class equipment** at a crafting table, or defeat bosses and champions in the appropriate tier for a chance at your class’s piece. Look up the item in the Item Encyclopedia to see its current sources.',
           `The **A-Worthy** tier requires level ${AWORTHY_WEAR_LEVEL} in the relevant skill. Defeat the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon for crests. At Crafting level ${AWORTHY_CRAFT_LEVEL}, bring the crests and the listed materials to the **A-Worthy equipment** section of a crafting table.`,
+          `Wear the matching head, body and leg pieces of an A-Worthy set to unlock **${AWORTHY_RESOLVE.name}** on the action bar (${AWORTHY_RESOLVE.key} by default). ${AWORTHY_RESOLVE.desc} All five sets share a 60-second cooldown.`,
         ],
         see: ['equip-best', 'quality', 'mastery'],
       },

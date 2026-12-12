@@ -1,4 +1,5 @@
 import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES } from '../data/items.js';
+import { AWORTHY_SETS } from '../data/aworthyEquipment.js';
 import { ARMOUR_SETS } from '../data/sets.js';
 import { masteryBonuses, qualityBonuses, masteryType, enchantedBonuses, rankFor, migrateOld, pointsToXp, MAX_ENCHANTS, ENCHANT_STEP, taperedLine } from './mastery.js';
 import { validQuality, QUALITY_ORDER } from './loot.js';
@@ -315,6 +316,11 @@ export class Equipment {
   /** Names of the armour sets currently fully worn (for UI display). */
   activeSets() {
     return ARMOUR_SETS.filter((set) => set.pieces.every((id) => this._wearing(id))).map((s) => s.name);
+  }
+
+  /** Up to one of the matching head, body and leg sets can be worn at a time. */
+  activeAWorthySet() {
+    return AWORTHY_SETS.find(({ pieces }) => pieces.every((id) => this._wearing(id)));
   }
 
   _wearing(id) {

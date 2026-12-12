@@ -8,6 +8,7 @@ const panels = [
 
 export const PANEL_SHORTCUTS = Object.fromEntries(panels.map(([key, view]) => [view, key]));
 export const ABILITY_KEYS = ['z', 'x', 'c', 'v', 'b'];
+export const AWORTHY_RESOLVE_SHORTCUT = 'Shift+V';
 export const EQUIP_BEST_SHORTCUT = 'Shift+B';
 export const REFINE_SHORTCUT = 'Shift+R';
 export const ENCHANT_SHORTCUT = 'Shift+X';
@@ -33,6 +34,7 @@ export const KEYBOARD_GROUPS = [
     ['Use food or healing potion', 'F'], ['Toggle special attack', 'Q'],
     ['Drink assigned combat potion', COMBAT_POTION_SHORTCUT],
     ['Faith Burst', 'L'], ['Abilities', ...ABILITY_KEYS.map((key) => key.toUpperCase())],
+    ['A-Worthy Resolve (full armour set)', AWORTHY_RESOLVE_SHORTCUT],
   ]],
   ['Bank', [
     ['Deposit loot, keeping tools, coins and kept items', DEPOSIT_LOOT_SHORTCUT],
@@ -79,7 +81,12 @@ for (const [group, rows] of KEYBOARD_GROUPS) {
 REBINDABLE_KEYS.set(DEPOSIT_LOOT_SHORTCUT, 'Deposit loot (bank)');
 QUICK_SLOT_KEYS.forEach((key, i) => REBINDABLE_KEYS.set(key, `Quick action ${i + 1}`));
 
-export const shortcutLabel = (bindings, key) => bindings?.[key] || key;
+export function shortcutLabel(bindings, key) {
+  if (bindings?.[key]) return bindings[key];
+  // Keep older custom shortcuts that were already using this new default.
+  if (key === AWORTHY_RESOLVE_SHORTCUT && Object.values(bindings || {}).includes(key)) return '';
+  return key;
+}
 
 export function shortcutChord(event) {
   const shiftDigit = event.shiftKey && /^Digit([0-9])$/.exec(event.code || '');
@@ -112,6 +119,7 @@ export function readShortcutBindings(value) {
     conflicts = new Set();
     for (const key of REBINDABLE_KEYS.keys()) {
       const chord = shortcutLabel(bindings, key), other = byChord.get(chord);
+      if (!chord) continue;
       if (other) { if (bindings[other]) conflicts.add(other); if (bindings[key]) conflicts.add(key); }
       else byChord.set(chord, key);
     }
