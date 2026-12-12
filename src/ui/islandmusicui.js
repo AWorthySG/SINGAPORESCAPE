@@ -45,7 +45,7 @@ function performanceBoard(attempt) {
   }).join('');
   return `<section class="island-challenge" aria-labelledby="music-tune">
     <h3 id="music-tune">${chart.name}</h3>
-    <p>${beat ? 'Tap when the cue says Play now. You earn full completion XP at any pace.' : 'Play the highlighted note at your own pace. If you miss a note, try it again.'}</p>
+    <p>${beat ? 'Tap when the cue says Play now. Fast repeats can earn less XP.' : 'Play the highlighted note at your own pace. If you miss a note, try it again.'}</p>
     ${chart.partner ? `<p>Your partner’s call <strong>${chart.partner.map((note) => NOTE_NAMES[note]).join(' · ')}</strong> ${button('Hear partner', 'listen:partner')}</p>` : ''}
     <div class="music-phrases" aria-label="Sheet music">${phrases}</div>
     <p class="music-next" id="music-next"><strong>Next note</strong> ${NOTE_NAMES[score[next]]} <span>${next} of ${score.length} notes</span></p>
@@ -112,7 +112,7 @@ export function openIslandMusic(ui, openSkill, { back } = {}) {
     const milestone = nextUnlock('music', level), teleport = skillTeleportOf(game, 'music');
     const reward = milestone || teleport ? row('Skill perks', milestone ? `Level ${milestone.level} · ${milestone.desc}` : 'All skill perks earned', teleport ? button('Skill teleport', 'teleport', !islandReady(game)) : '') : '';
     const stageList = `<h3>Stages</h3>${stages}`, tuneList = `<h3>Tunes</h3>${tunes}`;
-    return `<p>${book.tunes.length ? 'Choose a tune at a stage. Guided play earns full XP.' : 'Visit Kampong Glam hawker lane and learn Kopi Waltz. Follow the notes at your own pace.'}</p>
+    return `<p>${book.tunes.length ? 'Choose a tune at a stage. Fast repeats can earn less XP, even in guided play.' : 'Visit Kampong Glam hawker lane and learn Kopi Waltz. Follow the notes at your own pace.'}</p>
       ${islandProgressHTML(game, 'music')}${row('Piano', 'Play a score to earn Music XP, or try the keyboard.', button('Open piano', 'piano'))}
       ${at ? tuneList + stageList : stageList + tuneList}${islandMarketHTML(game, 'music')}
       <p class="music-progression">Variations at level 25 · Duets at level 50</p>

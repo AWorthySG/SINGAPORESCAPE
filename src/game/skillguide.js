@@ -36,18 +36,21 @@ import { PERK_TRACKS, PERK_EVERY } from '../data/perks.js';
 import { SLAYER_TASKS, SLAYER_REWARDS } from '../data/slayer.js';
 import { LIFE_STAGES, LIFE_STAGES_ADV, LIFE_STAGES_WILD } from '../data/lifeskills.js';
 import { BONE_IDS, boneXp, ALTAR_XP_MULT } from '../data/bones.js';
-import { COOKING, GEM_TABLE, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX } from './skilling.js';
+import { COOKING, GEM_TABLE, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX, FIRE_XP, makeXp } from './skilling.js';
+import { fireSpecialtyRate, specialtyRate } from './lifespecialties.js';
+import { XP_RATE } from '../config.js';
 import { CODEX_IDS, championGearDrops, championClassEquipmentDrops, classEquipmentDrops, dropChances, codexHabitats } from './codex.js';
 import { DIVE_SPOT_BY_ID, PEARL_GRADES } from '../data/diving.js';
 import { DIG_SITE_BY_ID, RELIC_CHANCE, restoreRecipes } from '../data/archaeology.js';
-import { ORCHIDS, HYBRIDS, ORCHID_BY_ID, ORCHID_BY_ITEM, CROSS_SEEDLINGS } from '../data/orchids.js';
+import { ORCHIDS, HYBRIDS, ORCHID_BY_ID, ORCHID_BY_ITEM, CROSS_SEEDLINGS, POT_SHARE } from '../data/orchids.js';
 import { orchidXpMult } from './orchids.js';
 import { ENCHANT_RECIPES, SHARD, ESSENCE, parseGlyph, parseCharm } from '../data/enchanting.js';
 import { EMPYREAN_LEVEL } from '../data/tooltiers.js';
 import { APIARIES, FRAME, HONEY_YIELD, HOME_HIVE, PROPOLIS_CHANCE, JELLY_CHANCE } from '../data/beekeeping.js';
 import { TINKER_RECIPES, PARTS, REPAIR_KIT, parseGadget, GADGET_KINDS, gadgetFxText } from '../data/tinkering.js';
 import { WAU_RECIPES, KITE_BY_ID, KITE_FLIGHTS } from '../data/wau.js';
-import { SONGBIRDS } from '../data/songbirds.js';
+import { SONGBIRDS, AUTO_ANSWERS, SESSION_BASE, SESSION_ANSWER } from '../data/songbirds.js';
+import { songbirdXpMult } from './songbirds.js';
 import { CULL_GOODS, TOKEN_SHOP } from './culling.js';
 import { FARMS, FEED, PRODUCE_YIELD, HOME_PEN } from '../data/kampongkeeping.js';
 import { materialKind, materialPoints, materialFeedXp } from './materials.js';
@@ -217,11 +220,11 @@ export function allRecipes() {
   if (_recipes) return _recipes;
   const out = [];
   const add = (r) => out.push({ key: `${r.kind}:${out.length}`, stations: STATION[r.station || r.kind] || [], tool: null, note: '', ...r, level: r.level || 1 });
-  for (const s of SMELT) add({ skill: 'smithing', kind: 'smelt', output: { id: s.result, qty: 1 }, inputs: s.inputs.map((i) => ({ id: i.id, qty: i.qty })), level: s.level, xp: s.xp, note: s.successChance ? `${Math.round(s.successChance * 100)}% of smelts work` : '' });
+  for (const s of SMELT) add({ skill: 'smithing', kind: 'smelt', output: { id: s.result, qty: 1 }, inputs: s.inputs.map((i) => ({ id: i.id, qty: i.qty })), level: s.level, xp: s.xp });
   for (const s of SMITH) add({ skill: 'smithing', kind: 'smith', output: { id: s.result, qty: s.qty || 1 }, inputs: [{ id: s.bar, qty: s.barCount }], level: s.level, xp: s.xp, tool: 'hammer' });
   for (const [raw, c] of Object.entries(COOKING)) {
     const heal = ITEMS[c.result]?.healPct ? `heals ${Math.round(ITEMS[c.result].healPct * 100)}% of your life` : ITEMS[c.result]?.heal ? `heals ${ITEMS[c.result].heal}` : '';
-    add({ skill: 'cooking', kind: 'cook', output: { id: c.result, qty: 1 }, inputs: [{ id: raw, qty: 1 }], level: c.level, xp: c.xp, note: [heal, c.burnStop ? `stops burning at ${c.burnStop}` : ''].filter(Boolean).join(', ') });
+    add({ skill: 'cooking', kind: 'cook', output: { id: c.result, qty: 1 }, inputs: [{ id: raw, qty: 1 }], level: c.level, xp: c.xp, note: heal });
   }
   for (const d of DISHES) add({ skill: 'cooking', kind: 'dish', station: 'cook', output: { id: d.result, qty: 1 }, inputs: d.inputs.map((i) => ({ id: i.id, qty: i.qty })), level: d.level, xp: d.xp, note: 'never burns' });
   // CRAFT already holds the hide recipes; add any that ever drift out of it.
@@ -236,7 +239,7 @@ export function allRecipes() {
   // Orchid Breeding: each orchid potted and cut (its XP: a whole cycle at its own level), and each hybrid's cross.
   for (const o of ORCHIDS) add({ skill: 'orchids', kind: 'orchid', output: { id: o.spray, qty: o.sprays[0], max: o.sprays[1] }, inputs: [{ id: o.seedling, qty: 1 }], level: o.level,
     xp: o.xp * orchidXpMult(o.level), label: o.name, note: `blooms in ${Math.round(o.grow * TICK_S)}s, ${o.sprays[0]}-${o.sprays[1]} sprays a cut` });
-  for (const h of HYBRIDS) add({ skill: 'orchids', kind: 'cross', output: { id: h.seedling, qty: CROSS_SEEDLINGS }, inputs: [], level: h.level, xp: h.xp * 0.75 * orchidXpMult(h.level),
+  for (const h of HYBRIDS) add({ skill: 'orchids', kind: 'cross', output: { id: h.seedling, qty: CROSS_SEEDLINGS }, inputs: [], level: h.level, xp: h.xp * (1 - POT_SHARE) * orchidXpMult(h.level),
     label: `${h.name} (cross)`, note: `cross a blooming ${ORCHID_BY_ID[h.parents[0]].name.toLowerCase()} with a blooming ${ORCHID_BY_ID[h.parents[1]].name.toLowerCase()}` });
   for (const r of TINKER_RECIPES) add({ skill: 'tinkering', kind: r.group, output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
     note: r.group === 'gadgets' ? 'carry it: a small boost to a life skill' : r.group === 'kits' ? 'patches up a worn-out gadget' : '' });
@@ -245,7 +248,7 @@ export function allRecipes() {
   for (const r of WAU_RECIPES) add({ skill: 'wau', kind: 'kite', output: { id: r.result, qty: r.qty }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool,
     note: `flies in wind ${Math.round(KITE_BY_ID[r.result].wind * 100)} and up, ${KITE_FLIGHTS} flights` });
   for (const b of SONGBIRDS) add({ skill: 'songbirds', kind: 'bird', output: null, inputs: [{ id: b.feed, qty: 1 }], level: b.level, xp: b.xp, label: `${b.name} (${b.local})`,
-    note: `a fledgling costs ${b.price.toLocaleString('en-GB')} coins; its song grows to ${b.maxSong}` });
+    note: `a fledgling costs ${b.price.toLocaleString('en-GB')} coins · song up to ${b.maxSong} · each reply adds XP (auto training answers ${AUTO_ANSWERS} calls)` });
   for (const r of restoreRecipes()) add({ skill: 'archaeology', kind: 'restore', output: { id: r.result, qty: 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: 'brush' });
   for (const [id, p] of Object.entries(POTIONS)) add({ skill: 'herblore', kind: 'brew', output: { id, qty: 1 }, inputs: p.inputs.map(([i, qty]) => ({ id: i, qty })), level: p.level, xp: p.xp, label: p.name });
   for (const c of CROPS.map((x) => cropFor(x[0]))) add({ skill: 'farming', kind: 'farm', output: { id: c.id, qty: c.yield[0], max: c.yield[1] }, inputs: [{ id: c.seed, qty: 1 }], level: c.level, xp: c.plantXp, harvestXp: c.harvestXp, label: c.name,
@@ -257,7 +260,7 @@ export function allRecipes() {
   // Kampong Keeping: feed in a farm's pen (or a home pen keeping that animal) for what the animals give.
   for (const f of FARMS) add({ skill: 'kampong_keeping', kind: 'pen', output: { id: f.produce, qty: PRODUCE_YIELD[0], max: PRODUCE_YIELD[1] }, inputs: [{ id: FEED, qty: 1 }], level: f.level, xp: f.feedXp, harvestXp: f.collectXp, label: f.animal,
     stations: [f.pen, HOME_PEN], note: `${f.name}, ${f.region}; ready in ${Math.round(f.cycle * TICK_S / 60 * 10) / 10} min; a treat of ${name(f.treat).toLowerCase()} gives one more${f.extra ? `; ${name(f.extra.id).toLowerCase()}s now and then` : ''}` });
-  for (const [id, it] of Object.entries(ITEMS)) if (it.tags?.includes('log')) add({ skill: 'firemaking', kind: 'burn', output: it.ash ? { id: it.ash, qty: 1 } : null, inputs: [{ id, qty: 1 }], level: it.firemaking, xp: it.fmXp || 0, tool: 'tinderbox', label: it.name, note: 'light it anywhere' });
+  for (const [id, it] of Object.entries(ITEMS)) if (it.tags?.includes('log')) add({ skill: 'firemaking', kind: 'burn', output: it.ash ? { id: it.ash, qty: 1 } : null, inputs: [{ id, qty: 1 }], level: it.firemaking, xp: it.fmXp || 0, tool: 'tinderbox', label: it.name, note: 'light a fire on clear ground or add logs to an existing fire' });
   for (const id of BONE_IDS) add({ skill: 'prayer', kind: 'bury', output: null, inputs: [{ id, qty: 1 }], level: 1, xp: boneXp(id), label: name(id), note: `${ALTAR_XP_MULT}x the XP offered at a monument` });   // (a multiple: the row's badge shows the real XP)
   _recipes = out;
   return _recipes;
@@ -266,6 +269,28 @@ export function allRecipes() {
 export const recipeLabel = (r) => r.label || `${r.output?.qty > 1 ? `${r.output.qty} ` : ''}${name(r.output?.id)}`;
 /** Recipes for one skill, by level. */
 export const recipesFor = (skill) => allRecipes().filter((r) => r.skill === skill).sort((a, b) => a.level - b.level || recipeLabel(a).localeCompare(recipeLabel(b)));
+
+/** XP for one action at the player's current level, before temporary bonuses,
+ *  lucky rolls and the cap. A batch earns XP once regardless of its yield. */
+export function recipeActionXp(game, recipe) {
+  const { skill, kind, output } = recipe;
+  let xp = recipe.xp || 0;
+  if (kind === 'burn') {
+    xp = Math.round((xp || 40) * FIRE_XP) * fireSpecialtyRate(game, recipe.inputs[0].id, false);
+  } else if (kind === 'orchid' || kind === 'cross') {
+    // The catalogue keeps each orchid's unlock-level figure. Start from its
+    // unscaled cycle instead so the current level's multiple applies once.
+    const orchid = ORCHID_BY_ITEM[output.id];
+    const share = kind === 'cross' ? 1 - POT_SHARE : 1;
+    xp = orchid.xp * share * orchidXpMult(game?.skills?.level?.(skill) || 1) * specialtyRate(game, 'tend-orchids');
+  } else if (kind === 'bird') {
+    xp = xp * songbirdXpMult(game?.skills?.level?.(skill) || 1) * (SESSION_BASE + SESSION_ANSWER * AUTO_ANSWERS);
+  } else {
+    xp = makeXp(game, skill, xp, output?.id);
+  }
+  return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, xp) : xp * XP_RATE;
+}
+
 /** Portable tools checked by this skill's recipes, using actual item IDs. */
 export function recipeToolsFor(skill) {
   const tags = new Set(allRecipes().filter((r) => r.skill === skill && r.tool).map((r) => r.tool));
@@ -352,8 +377,8 @@ export function guideEntries(skill) {
       else if (r.kind === 'cross') detail = `At an orchid house, ${r.note}`;
       else if (r.kind === 'kite') detail = `Make at a kite-maker's bench: ${ins}; ${r.note}`;
       else if (r.kind === 'bird') detail = `Train at the bird corner: a session eats ${ins}; ${r.note}`;
-      else if (r.kind === 'burn') detail = `Burn for ${r.xp} xp${r.output ? `, leaves ${name(r.output.id)}` : ''}`;
-      else if (r.kind === 'bury') detail = `Bury for ${r.xp} xp; ${r.note}`;
+      else if (r.kind === 'burn') detail = `Burn for Firemaking XP${r.output ? `, leaves ${name(r.output.id)}` : ''}`;
+      else if (r.kind === 'bury') detail = `Bury for Prayer XP · ${r.note}`;
       else detail = `From ${ins}`;
       out.push({ level: r.level, label: recipeLabel(r), detail, objIds: r.stations.length ? r.stations : undefined, xp: r.xp, recipe: r });
     }

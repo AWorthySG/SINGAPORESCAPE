@@ -71,7 +71,7 @@ export const CROPS = [
 // as they always did.)
 export const FARM_XP_MULT = 49;
 export const CROP_XP_TUNE = {
-  chilli: 0.22, kangkong: 0.23, pandan_leaves: 0.26, lemongrass: 0.3, sweet_potato: 0.39, sireh_leaf: 0.49, red_rice: 0.54,
+  chilli: 0.22, kangkong: 0.23, pandan_leaves: 0.26, lemongrass: 0.3, lemon_balm: 0.39, sweet_potato: 0.39, sireh_leaf: 0.49, red_rice: 0.54,
   tongkat_ali: 0.56, misai_kucing: 0.64, hempedu_bumi: 1.06, butterfly_pea: 1.11, rambutan: 0.9, finger_lime: 1.04, ginseng: 1.28,
   mangosteen: 0.96, durian: 1.3,
 };
@@ -191,13 +191,13 @@ export const FLETCH = [
   { result: 'staff', qty: 1, inputs: [['logs', 2]], level: 8, xp: 14, tool: 'knife' },
   { result: 'longbow', qty: 1, inputs: [['logs', 3]], level: 10, xp: 20, tool: 'knife' },
   { result: 'bronze_arrow', qty: 15, inputs: [['arrow_shaft', 15], ['feather', 15], ['bronze_bar', 1]], level: 1, xp: 20 },
-  { result: 'arrow_shaft', qty: 24, inputs: [['gelam_logs', 1]], level: 12, xp: 8, tool: 'knife' },
-  { result: 'arrow_shaft', qty: 30, inputs: [['oak_logs', 1]], level: 15, xp: 10, tool: 'knife' },
+  { result: 'arrow_shaft', qty: 24, inputs: [['gelam_logs', 1]], level: 12, xp: 16, tool: 'knife' },
+  { result: 'arrow_shaft', qty: 30, inputs: [['oak_logs', 1]], level: 15, xp: 19, tool: 'knife' },
   { result: 'iron_arrow', qty: 15, inputs: [['arrow_shaft', 15], ['feather', 15], ['iron_bar', 1]], level: 15, xp: 38 },
   { result: 'oak_wand', qty: 1, inputs: [['oak_logs', 1]], level: 18, xp: 25, tool: 'knife' },
   { result: 'oak_shortbow', qty: 1, inputs: [['oak_logs', 2]], level: 20, xp: 33, tool: 'knife' },
   { result: 'oak_longbow', qty: 1, inputs: [['oak_logs', 3]], level: 25, xp: 50, tool: 'knife' },
-  { result: 'arrow_shaft', qty: 34, inputs: [['jelutong_logs', 1]], level: 28, xp: 13, tool: 'knife' },
+  { result: 'arrow_shaft', qty: 34, inputs: [['jelutong_logs', 1]], level: 28, xp: 34, tool: 'knife' },
   { result: 'teak_wand', qty: 1, inputs: [['teak_logs', 1]], level: 28, xp: 45, tool: 'knife' },
   { result: 'steel_arrow', qty: 15, inputs: [['arrow_shaft', 15], ['feather', 15], ['steel_bar', 1]], level: 30, xp: 75 },
   { result: 'willow_shortbow', qty: 1, inputs: [['willow_logs', 2]], level: 35, xp: 66, tool: 'knife' },
@@ -206,15 +206,15 @@ export const FLETCH = [
   { result: 'mithril_arrow', qty: 15, inputs: [['arrow_shaft', 15], ['feather', 15], ['mithril_bar', 1]], level: 45, xp: 113 },
   { result: 'maple_shortbow', qty: 1, inputs: [['maple_logs', 2]], level: 50, xp: 100, tool: 'knife' },
   { result: 'maple_longbow', qty: 1, inputs: [['maple_logs', 3]], level: 55, xp: 116, tool: 'knife' },
-  { result: 'arrow_shaft', qty: 40, inputs: [['sea_apple_logs', 1]], level: 55, xp: 20, tool: 'knife' },
+  { result: 'arrow_shaft', qty: 40, inputs: [['sea_apple_logs', 1]], level: 55, xp: 93, tool: 'knife' },
   { result: 'adamant_arrow', qty: 15, inputs: [['arrow_shaft', 15], ['feather', 15], ['adamant_bar', 1]], level: 60, xp: 150 },
   { result: 'yew_shortbow', qty: 1, inputs: [['yew_logs', 2]], level: 65, xp: 135, tool: 'knife' },
   { result: 'yew_longbow', qty: 1, inputs: [['yew_logs', 3]], level: 70, xp: 175, tool: 'knife' },
   { result: 'rune_arrow', qty: 15, inputs: [['arrow_shaft', 15], ['feather', 15], ['rune_bar', 1]], level: 75, xp: 188 },
   { result: 'magic_shortbow', qty: 1, inputs: [['magic_logs', 2]], level: 80, xp: 166, tool: 'knife' },
-  { result: 'arrow_shaft', qty: 44, inputs: [['keruing_logs', 1]], level: 82, xp: 32, tool: 'knife' },
+  { result: 'arrow_shaft', qty: 44, inputs: [['keruing_logs', 1]], level: 82, xp: 155, tool: 'knife' },
   { result: 'magic_longbow', qty: 1, inputs: [['magic_logs', 3]], level: 85, xp: 250, tool: 'knife' },
-  { result: 'arrow_shaft', qty: 80, inputs: [['empyrean_logs', 1]], level: EMPYREAN_LEVEL, xp: 209, tool: 'knife' },
+  { result: 'arrow_shaft', qty: 80, inputs: [['empyrean_logs', 1]], level: EMPYREAN_LEVEL, xp: 836, tool: 'knife' },
   { result: 'empyrean_arrow', qty: 20, inputs: [['arrow_shaft', 20], ['feather', 20], ['empyrean_bar', 1]], level: EMPYREAN_LEVEL + 4, xp: 1950 },
   // Skill chain: decoys that help Hunter (unlocks.js GATHER_CONSUMABLES).
   { result: 'bamboo_decoy', qty: 5, inputs: [['bamboo', 1], ['feather', 5]], level: 25, xp: 35, tool: 'knife' },
@@ -233,7 +233,7 @@ FLETCH.push(
   { result: 'arrow_shaft', qty: 44, inputs: [['rhu_logs', 1]], level: 46, xp: 73, tool: 'knife' },
   { result: 'rhu_shortbow', qty: 1, inputs: [['rhu_logs', 2], ['saltgrass_fibre', 2]], level: 50, xp: 124, tool: 'knife' },
   { result: 'rhu_surf_rod', qty: 1, inputs: [['rhu_logs', 3], ['pistol_shrimp_shell', 2], ['weathered_net_cord', 2]], level: 54, xp: 164, tool: 'knife' },
-  { result: 'arrow_shaft', qty: 67, inputs: [['damar_logs', 1]], level: 118, xp: 228, tool: 'knife' },
+  { result: 'arrow_shaft', qty: 67, inputs: [['damar_logs', 1]], level: 118, xp: 175, tool: 'knife' },
   { result: 'damar_resin_wand', qty: 1, inputs: [['damar_logs', 2], ['damar_resin', 2], ['changi_ink_paper', 1], ['flying_frog_membrane', 2]], level: 128, xp: 485, tool: 'knife' },
   { result: 'feather_lure', qty: 10, inputs: [['barbed_hooks', 10], ['feather', 10]], level: 25, xp: 40, tool: 'knife' },
   { result: 'bamboo_decoy', qty: 10, inputs: [['nyatoh_logs', 1], ['feather', 10]], level: 70, xp: 156, tool: 'knife' },
@@ -261,7 +261,10 @@ const _FLETCH_PIECES = [['wand', 1, 0, 0, 0.4], ['staff', 2, 0, 3, 0.65], ['bow'
   ['crossbow', 2, 1, 8, 0.9], ['longbow', 3, 0, 10, 1], ['rifle', 2, 2, 12, 1]];
 const _NO_SUCH = new Set(['obsidian_bow', 'orichalcum_bow', 'orichalcum_staff']);   // never made at these tiers
 for (const T of _FLETCH_TIERS) {
-  FLETCH.push({ result: 'arrow_shaft', qty: T.shafts, inputs: [[T.log, 1]], level: T.base, xp: Math.round(T.xp * 0.1), tool: 'knife' });
+  // A batch consumes one log, like a wand. Seraya bridges the gap
+  // between keruing (155) and damar (175) before meranti (184).
+  const shaftXp = T.log === 'seraya_logs' ? 165 : Math.round(T.xp * 0.4);
+  FLETCH.push({ result: 'arrow_shaft', qty: T.shafts, inputs: [[T.log, 1]], level: T.base, xp: shaftXp, tool: 'knife' });
   for (const [p, logs, bars, off, share] of _FLETCH_PIECES) {
     const result = `${T.k}_${p}`;
     if (_NO_SUCH.has(result)) continue;
