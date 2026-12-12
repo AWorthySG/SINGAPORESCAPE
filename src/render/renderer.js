@@ -89,7 +89,7 @@ import { drawSkyKite } from './wauart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
 import { drawClassField } from './classFieldFx.js';
 import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a ball
-import { drawProfessionShot } from './professionShots.js';
+import { drawProfessionShot, trackProfessionShotTarget } from './professionShots.js';
 import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, PILL_ROW } from './namepill.js';
@@ -813,6 +813,7 @@ export class Renderer {
       } });
     }
     if (this._rodTip) this._rodTip.x = undefined;
+    if (this._professionHand) this._professionHand.serial = undefined;
     if (heroSprite) {
       const player = game.player, c = player.renderCenter();
       const cx = c.x - ox, cy = c.y - oy;
@@ -1375,7 +1376,7 @@ export class Renderer {
           // Store one deadline at creation so a fast follow-up cannot steal it.
           const ownSwing = clock && e.attackSerial >= clock.blowFrom && e.attackSerial <= clock.blowSerial;
           e._showAt = e.wait !== undefined ? now + e.wait
-            : e.flight !== undefined ? (projectileRelease(game, e)?.time ?? now) + e.flight
+            : e.flight !== undefined ? (e.shot?._showAt || projectileRelease(game, e)?.time || now) + e.flight
               : ownSwing ? clock.firstHitAt : now;
           e._life0 = e.maxLife;
         } else if (shot) {
@@ -1424,11 +1425,24 @@ export class Renderer {
     for (const e of game.effects) {
       if (e._showAt > this._now) continue;   // waiting for the weapon to land
       if (e.type === 'classAttack') {
-        if (pj) applyRow(ctx, pj, e.y + 20 - oy);
-        drawClassAttack(ctx, e, e.x - ox, e.y - oy, fxProgress(e), !accents, calm);
+        // A guard or cast belongs to the hero even when they keep walking.
+        // The impact stays at the place the skill reached.
+        const caster = e.stage !== 'hit' ? game.player?.renderCenter?.() : null;
+        if (e.shot && !e.area) {
+          e.x = e.shot.ex;
+          e.y = e.shot.ey;
+          e.shot = null;
+        }
+        const x = caster?.x ?? e.x;
+        const y = caster ? caster.y - (e.stage === 'support' ? 2 : 9) : e.y;
+        if (pj) applyRow(ctx, pj, y + 20 - oy);
+        drawClassAttack(ctx, e, x - ox, y - oy, fxProgress(e), !accents, calm);
         continue;
       }
-      const spell = e.type === 'projectile' && isSpellShot(e);
+      const projectile = e.type === 'projectile';
+      const profession = projectile && isProfessionShot(e);
+      if (profession) trackProfessionShotTarget(e);
+      const spell = projectile && isSpellShot(e);
       if (pj && !spell) applyRow(ctx, pj, this._fxRow(e, oy, pj));   // tilted: at the row it is over
       const accent = accents && e.jobClass ? classAccent(e.jobClass) : null;
       if (e.type === 'classfx') { drawClassEffect(ctx, e, ox, oy, accents); continue; }
@@ -1592,8 +1606,8 @@ export class Renderer {
         continue;
       }
       if (e.type !== 'projectile') continue;
-      if (isProfessionShot(e)) {
-        drawProfessionShot(ctx, e, ox, oy, { rodTip: this._rodTip, hand: this._professionHand, calm, accents });
+      if (profession) {
+        drawProfessionShot(ctx, e, ox, oy, { rodTip: this._rodTip, hand: this._professionHand, calm, accents, targetTracked: true });
         continue;
       }
       if (e.kind === 'arrow') {
@@ -1699,7 +1713,7 @@ export class Renderer {
   _fxRow(e, oy, pj) {
     if (e.entity?.renderCenter && e.type !== 'projectile') return e.entity.renderCenter().y + 12 - oy;
     if (e.ey !== undefined && e.y !== undefined) {
-      const t = e.type === 'lash' ? 0.5 : e.kind === 'arrow' ? shotFlightProgress(e) : fxProgress(e);
+      const t = e.type === 'lash' ? 0.5 : e.type === 'projectile' ? shotFlightProgress(e) : fxProgress(e);
       return e.y + (e.ey - e.y) * t - oy;
     }
     return e.y !== undefined ? e.y - oy : pj.fcy;

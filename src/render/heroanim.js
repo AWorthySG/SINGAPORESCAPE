@@ -597,7 +597,7 @@ function swingClip({ w, h, wind, swing, reach = 3, lunge = 6, hop = 3, arc, back
 }
 /** A heavy overhead blow: a dip, then a slow lift onto the toes, held, a slam
  *  that squashes the body on landing and turns it through, dust kicked up. */
-function smashClip({ w, h, wind, swing, reach = 2, hold = 0.08 }) {
+function smashClip({ w, h, wind, swing, reach = 2, hold = 0.08, lift = 4, push = 5, dip = 3.2 }) {
   const c = w * 0.5, f = h + hold, o = f + 0.1, r = Math.min(0.95, o + 0.24);
   return { trail: { kind: 'arc', cx: 10, cy: -14, r: 27, a0: -2.7, a1: 0.9, spark: [44, 4] }, dust: true, hits: [h], tracks: {
     arc: T([[0, 0], ...arcKeys(c, w, h, f, r), [1, 0]]),
@@ -607,13 +607,14 @@ function smashClip({ w, h, wind, swing, reach = 2, hold = 0.08 }) {
     back: T([[0, 0], [w, -0.3], [h, 0.35, 'in'], [1, 0, 'io']]),
     strike: T([[0, 0], [h - 0.04, 0, 'lin'], [h - 0.01, 1], [o + 0.05, 1], [0.92, 0], [1, 0]]),
     reach: T([[0, 0], [h, reach, 'in'], [f, reach], [0.9, 0], [1, 0]]),
-    by: T([[0, 0], [c, -2.5, 'out'], [w, -4, 'io'], [h, 0, 'in'], [1, 0]]),
-    crouch: T([[0, 0], [c * 0.5, 1.2], [w, -1.5, 'io'], [h, 3.2, 'in'], [f + 0.1, 2.5], [1, 0, 'io']]),
+    by: T([[0, 0], [c, -lift * 0.625, 'out'], [w, -lift, 'io'], [h, 0, 'in'], [1, 0]]),
+    crouch: T([[0, 0], [c * 0.5, 1.2], [w, -lift * 0.375, 'io'], [h, dip, 'in'], [f + 0.1, dip * 0.78], [1, 0, 'io']]),
     squash: T([[0, 0], [c * 0.5, 0.06], [w, -0.07], [h - 0.01, -0.08, 'in'], [h + 0.02, 0.16, 'snap'], [f + 0.1, 0.02], [1, 0]]),
     // The whole body turns through the blow and past it.
     lean: T([[0, 0], [c, -0.2, 'out'], [w, -0.26, 'io'], [h, 0.3, 'in'], [f, 0.3], [o, 0.36, 'out'], [1, 0, 'io']]),
-    bx: T([[0, 0], [c, -1.5], [w, -2.5], [h, 5, 'in'], [h + 0.035, 3.8, 'out'], [f + 0.05, 4.4], [1, 0, 'io']]),
+    bx: T([[0, 0], [c, -1.5, 'out'], [w, -2.5, 'io'], [h, push, 'in'], [h + 0.035, push * 0.76, 'out'], [f + 0.05, push * 0.88, 'io'], [1, 0, 'io']]),
     liftF: T([[0, 0], [c, 1], [w, 2.5], [h, 0, 'in'], [1, 0]]),
+    liftB: T([[0, 0], [h, 0], [f + .045, push * .24, 'out'], [o + .08, 0, 'io'], [1, 0]]),
     impact: T(pulse(h, hold, 0.14)),
     trail: T([[0, 0], [w, 0, 'lin'], [h, 0.75, 'in'], [h + 0.08, 1, 'out'], [1, 1]]),
   } };
@@ -690,7 +691,7 @@ function castClip({ gather, fling, rise = 8, settle = 1 }) {
     smear: T([[0, 0], [gather, 0, 'lin'], [fling, 1, 'in'], [Math.min(0.95, fling + 0.2), 0], [1, 0]]),
     charge: T([[0, 0], [gather * 0.6, 0.85, 'out'], [gather, 1, 'io'], [fling + 0.02, 1], [Math.min(0.98, fling + 0.25), 0], [1, 0]]),
     cast: T([[0, 0], [gather, 0, 'lin'], [fling, 1, 'in'], [end, 0], [1, 0]]),
-    by: T([[0, 0], [gather, -rise, 'out'], [fling, -rise], [1, 0, 'in']]),
+    by: T([[0, 0], [gather, -rise, 'out'], [fling, -rise], [fling + 0.09, -rise * .73, 'out'], [1, 0, 'io']]),
     bx: T([[0, 0], [gather, -1.2, 'io'], [fling, 5, 'in'], [fling + 0.035, 4, 'out'], [1, 0, 'io']]),
     lean: T([[0, 0], [gather, -0.08, 'io'], [fling, 0.18, 'in'], [1, 0, 'io']]),
     squash: T([[0, 0], [gather, -0.05], [fling - 0.01, -0.08, 'in'], [fling + 0.03, 0.04, 'snap'], [0.9, 0], [1, 0]]),
@@ -730,6 +731,11 @@ Object.assign(CLIPS, {
     arc: { kind: 'arc', cx: 19, cy: -12, r: 19, a0: -1.9, a1: 1.25 } }),
   hook: swingClip({ w: 0.35, h: 0.43, wind: 0.5, swing: 1.35, reach: 3, lunge: 4, hop: 1, arc: { kind: 'arc', cx: 24, cy: -10, r: 15, a0: -2.0, a1: 0.8 } }),
   smash_light: smashClip({ w: 0.4, h: 0.49, wind: 0.75, swing: 1.5, hold: 0.06 }),
+  // The delivery bag swings from the hip. The crate and sack settle with
+  // more weight after the same contact beat.
+  bag_swing: smashClip({ w: 0.4, h: 0.49, wind: 0.68, swing: 1.48, lift: 2.1, push: 6.2, dip: 2.1, hold: 0.06 }),
+  crate_swing: smashClip({ w: 0.4, h: 0.49, wind: 0.83, swing: 1.32, lift: 2.3, push: 3.5, dip: 3.8, hold: 0.11 }),
+  sack_swing: smashClip({ w: 0.4, h: 0.49, wind: 0.95, swing: 1.58, lift: 3.1, push: 4.5, dip: 2.8, hold: 0.09 }),
   // The everyday weapons hold their wind-up and strike in a flash like the rest:
   // about 0.09 of the clip from the end of the wind-up (w) to the blow (h).
   briefcase_swing: smashClip({ w: 0.46, h: 0.55, wind: 0.65, swing: 1.15, hold: 0.06 }),
@@ -751,6 +757,8 @@ Object.assign(CLIPS, {
   reach_chop: swingClip({ w: 0.44, h: 0.54, wind: 0.9, swing: 1.5, reach: 8, lunge: 6, back: 0.5, hold: 0.08, over: 0.2, twist: 0.1, arc: { kind: 'arc', cx: 14, cy: -18, r: 36, a0: -2.3, a1: 0.7 } }),
   reach_thrust: { ...swingClip({ w: 0.38, h: 0.47, wind: 0.45, swing: 0.8, reach: 9, lunge: 7, hop: 1, over: 0.05, arc: { kind: 'line', x0: 18, x1: 56, y: -10 } }), tween: 0.4 },
   staff_spin: swingClip({ w: 0.38, h: 0.47, wind: 0.85, swing: 2.4, reach: 4, lunge: 5, arc: { kind: 'arc', cx: 8, cy: -14, r: 24, a0: -3.0, a1: 1.5 } }),
+  stanchion_sweep: swingClip({ w: 0.38, h: 0.47, wind: 0.62, swing: 1.82, reach: 3.6, lunge: 4, hop: 0, hold: 0.08,
+    arc: { kind: 'arc', cx: 10, cy: -14, r: 24, a0: -1.85, a1: 1.2 } }),
   // The whip: a spin on the wind-up, then a lash that cracks far out in front.
   lash: swingClip({ w: 0.42, h: 0.51, wind: 0.75, swing: 1.8, reach: 8, lunge: 4, hop: 2, hold: 0.07, over: 0.28, spin: 1, arc: { kind: 'arc', cx: 14, cy: -12, r: 40, a0: -1.7, a1: 0.9 } }),
   // The fan: a light flick of the wrist, quick and wide.
@@ -767,8 +775,8 @@ Object.assign(CLIPS, {
   censer: castClip({ gather: 0.36, fling: 0.48, rise: 3 }),
 });
 
-// These casts use the free hand for the reel, thread or page. Both feet
-// settle at the same height, and the projectile leaves on the release key.
+// These casts use the free hand for the reel, thread or page. The body sets
+// its weight first, releases on the same beat, and eases back to rest.
 const rodCast = (h, reel = false, heavy = false) => {
   const coil = h - 0.12;
   return { shot: true, hits: [h], tracks: {
@@ -776,19 +784,32 @@ const rodCast = (h, reel = false, heavy = false) => {
     strike: [[0, 0], [coil, 0], [h, 1, 'snap'], [0.81, 0.6], [1, 0]],
     reach: [[0, 0], [h, 4, 'snap'], [0.76, reel ? 0 : 2], [1, 0]],
     lean: [[0, 0], [coil, heavy ? -0.16 : -0.09], [h, 0.12, 'snap'], [0.77, reel ? -0.09 : 0.06], [1, 0]],
+    bx: [[0, 0], [coil, heavy ? -2.6 : -1.55, 'out'], [h - .025, heavy ? -2.35 : -1.45, 'io'],
+      [h, heavy ? 3.2 : 2.1, 'in'], [h + .065, 2.05, 'out'], [.76, reel ? -1.7 : .65, 'io'], [1, 0, 'io']],
+    crouch: [[0, 0], [coil, heavy ? 1.35 : .85, 'out'], [h, .28, 'in'], [.72, reel ? 1.45 : .55, 'io'], [1, 0, 'io']],
+    squash: [[0, 0], [coil, .03, 'out'], [h, -.022, 'in'], [h + .075, .025, 'out'], [1, 0, 'io']],
+    liftB: [[0, 0], [h, 0], [h + .05, heavy ? .85 : .55, 'out'], [.79, 0, 'io'], [1, 0]],
     bend: [[0, 0], [coil, heavy ? -0.9 : -0.6], [h, 0.34, 'snap'], [0.76, reel ? 0.85 : 0.15], [1, 0]],
     strike2: [[0, 0], [h, 0], [0.58, reel ? 0.85 : 0.28], [0.83, reel ? 1 : 0.2], [1, 0]],
     back: reel ? [[0, 0], [h, 0], [0.59, 0.38], [0.71, -0.27], [0.84, 0.38], [1, 0]] : [[0, 0], [1, 0]],
   } };
 };
-const handCast = (h, thread, heavy = false) => {
-  const coil = h - 0.16;
+const handCast = (h, { thread = false, heavy = false, pull = 1.25, push = 2.3, rise = 1.05 } = {}) => {
+  const coil = h - .16, hold = h - .045, follow = h + .075;
+  const extension = thread ? .75 : .45;
+  const weight = heavy ? 1.35 : 1;
   return { shot: true, hits: [h], tracks: {
-    charge: [[0, 0], [coil, 0.85], [h, 0.75], [0.78, 0.4], [1, 0]],
-    cast: [[0, 0], [coil, 0], [h, thread ? 0.75 : 0.45, 'snap'], [0.76, 0.35], [1, 0]],
-    strike2: [[0, 0], [coil, 0.4], [h, 1, 'snap'], [0.74, heavy ? 0.8 : 0.55], [1, 0]],
-    back: [[0, 0], [coil, thread ? -0.1 : 0.36], [h, thread ? 0.65 : 0.35, 'snap'], [0.8, 0.25], [1, 0]],
-    lean: [[0, 0], [coil, heavy ? -0.10 : -0.045], [h, thread ? 0.14 : 0.08, 'snap'], [0.8, 0.03], [1, 0]],
+    charge: [[0, 0], [coil, .81, 'out'], [hold, .91, 'io'], [h, .75, 'in'], [follow, .63], [.78, .4], [1, 0, 'io']],
+    cast: [[0, 0], [hold, 0, 'lin'], [h, extension, 'snap'], [follow, extension * .92, 'out'], [.76, .35], [1, 0, 'io']],
+    strike2: [[0, 0], [coil, .4, 'out'], [hold, .48, 'io'], [h, 1, 'snap'], [.74, heavy ? .8 : .55], [1, 0, 'io']],
+    back: [[0, 0], [coil, thread ? -.1 : .36, 'out'], [h, thread ? .65 : .35, 'snap'], [.8, .25], [1, 0, 'io']],
+    bx: [[0, 0], [coil, -pull * weight, 'out'], [hold, -pull * weight, 'io'], [h, push * weight, 'in'],
+      [follow, push * .76 * weight, 'out'], [1, 0, 'io']],
+    by: [[0, 0], [coil, -rise * .7, 'out'], [hold, -rise, 'io'], [h, -rise * .63, 'in'], [1, 0, 'io']],
+    lean: [[0, 0], [coil, -.045 * weight, 'out'], [hold, -.05 * weight], [h, (thread ? .14 : .08) * weight, 'snap'], [.8, .03], [1, 0, 'io']],
+    squash: [[0, 0], [coil, .027 * weight, 'out'], [hold, .027 * weight], [h, -.015 * weight, 'in'],
+      [follow, .022 * weight, 'out'], [1, 0, 'io']],
+    liftB: [[0, 0], [h, 0], [h + .045, push * .25, 'out'], [h + .21, 0, 'io'], [1, 0]],
   } };
 };
 Object.assign(CLIPS, {
@@ -796,32 +817,40 @@ Object.assign(CLIPS, {
   rod_flick: rodCast(0.34),
   rod_reel: rodCast(0.40, true),
   rod_prize: rodCast(0.51, true, true),
-  spool_cast: handCast(0.40, true),
-  spool_stitch: handCast(0.34, true),
-  spool_unpick: handCast(0.47, true, true),
-  treatment_toss: handCast(0.45, true),
-  flower_cast: handCast(0.46, false),
-  net_throw: handCast(0.50, true, true),
-  selfie_snap: handCast(0.42, true),
-  calculator_tap: handCast(0.44, false),
-  pointer_flick: handCast(0.40, false),
-  laptop_pitch: handCast(0.45, false),
-  workbook_cast: handCast(0.46, false),
-  workbook_example: handCast(0.39, false),
-  workbook_quiz: handCast(0.49, false, true),
-  workbook_marks: handCast(0.53, false, true),
+  spool_cast: handCast(0.40, { thread: true, pull: 1.8, push: 1.6 }),
+  spool_stitch: handCast(0.34, { thread: true, pull: 1.55, push: 1.35 }),
+  spool_unpick: handCast(0.47, { thread: true, heavy: true, pull: 1.8, push: 1.7 }),
+  treatment_toss: handCast(0.45, { thread: true, rise: 1.65 }),
+  flower_cast: handCast(0.46, { pull: .8, rise: 1.7 }),
+  net_throw: handCast(0.50, { thread: true, heavy: true, pull: 2.1, push: 2.55 }),
+  selfie_snap: handCast(0.42, { thread: true, pull: .8, push: 1.45, rise: .9 }),
+  calculator_tap: handCast(0.44, { pull: .65, push: 1.4, rise: .5 }),
+  pointer_flick: handCast(0.40, { pull: .85, push: 1.8, rise: .65 }),
+  laptop_pitch: handCast(0.45, { pull: 1.6, push: 2.45, rise: .6 }),
+  workbook_cast: handCast(0.46, { push: 1.95 }),
+  workbook_example: handCast(0.39, { pull: .7, push: 1.55 }),
+  workbook_quiz: handCast(0.49, { heavy: true, push: 2.7 }),
+  workbook_marks: handCast(0.53, { heavy: true, pull: 1.7, push: 2.65 }),
+  kopi_pour: handCast(0.46, { thread: true, pull: 1.3, push: 1.8, rise: 1.85 }),
+  emcee_cast: handCast(0.40, { push: 2.85, rise: 1.65 }),
+  shake_cast: handCast(0.44, { thread: true, pull: 1.7, push: 2.35, rise: 1.3 }),
+  karaoke_cast: handCast(0.40, { pull: 1.25, push: 1.45, rise: .75 }),
   // Raise and brace the camera, keeping it level until the shutter fires.
   flash_camera: { shot: true, hits: [.42], tracks: {
     charge: [[0, 0], [.32, 1, 'out'], [.53, 1], [.65, .88], [1, 0]],
     cast: [[0, 0], [.34, 0], [.42, 1, 'snap'], [.59, 0], [1, 0]],
     strike2: [[0, 0], [.32, 1, 'out'], [.52, 1], [.74, .52], [1, 0]],
     lean: [[0, 0], [.32, -.05], [.53, -.05], [1, 0]],
+    bx: [[0, 0], [.32, -.85, 'out'], [.42, -.85], [.47, -1.23, 'snap'], [.65, -.42, 'io'], [1, 0, 'io']],
+    squash: [[0, 0], [.32, .017, 'out'], [.42, .017], [.49, .026], [1, 0, 'io']],
   } },
   // Raise the paddle vertically, signal forward, then ease it back to guard.
   signal_paddle: { shot: true, hits: [.40], tracks: {
     charge: [[0, 0], [.29, 1, 'out'], [.40, .78], [.69, .53], [1, 0]],
     cast: [[0, 0], [.31, 0], [.40, 1, 'snap'], [.58, .88], [1, 0]],
     lean: [[0, 0], [.29, -.07], [.40, .07, 'snap'], [1, 0]],
+    bx: [[0, 0], [.29, -1.05, 'out'], [.35, -.98], [.40, 1.9, 'in'], [.56, 1.62, 'out'], [1, 0, 'io']],
+    by: [[0, 0], [.29, -1.08, 'out'], [.40, -.7], [1, 0, 'io']],
   } },
   // Hold the book steady in one hand, then tear along its perforation.
   parking_coupon_book: { shot: true, hits: [.46], tracks: {
@@ -829,6 +858,8 @@ Object.assign(CLIPS, {
     cast: [[0, 0], [.39, 0], [.46, 1, 'snap'], [.61, 1], [1, 0]],
     strike2: [[0, 0], [.35, 1, 'out'], [.52, 1], [.78, 0], [1, 0]],
     lean: [[0, 0], [.35, .04], [.48, .07], [1, 0]],
+    bx: [[0, 0], [.35, -.62, 'out'], [.42, -.62], [.46, 1.18, 'in'], [.54, .86, 'out'], [1, 0, 'io']],
+    squash: [[0, 0], [.35, .028, 'out'], [.46, .008, 'in'], [.54, .03, 'out'], [1, 0, 'io']],
   } },
 });
 const PROFESSION_ATTACK_CLIPS = {
@@ -1097,7 +1128,7 @@ export const WEAPON_CLIP = {
   staff: 'cast', wand: 'flick', orb: 'orb',
   knuckles: 'punch', monk_gloves: 'punch',   // a Monk's fists: one hand at a time unless paired (DUAL_CLIPS)
   wok: 'sweep', casting_rod: 'rod_cast', thread_spool: 'spool_cast',
-  delivery_bag: 'smash_light', workbook: 'workbook_cast', clipboard: 'briefcase_swing',
+  delivery_bag: 'bag_swing', workbook: 'workbook_cast', clipboard: 'briefcase_swing',
   patrol_baton: 'baton_swing', service_carbine: 'carbine', folding_umbrella: 'umbrella_sweep',
   rescue_hose: 'hose_brace', first_aid_kit: 'treatment_toss', service_spanner: 'spanner_swing',
   steering_wheel: 'wheel_turn', barber_shears: 'shears_thrust', flower_basket: 'flower_cast', rescue_net: 'net_throw',
@@ -1241,6 +1272,7 @@ export function actionPropId(game, a) {
 
 // ---------------- Sampling ----------------
 const SOFTEN_SKILL = ['bx', 'by', 'lean', 'squash', 'liftF', 'liftB'];
+const SOFTEN_COMBAT = [...SOFTEN_SKILL, 'crouch'];
 /** Sample a clip at u (0..1). Its shared hit times are indexed by hand. */
 export function sampleHeroClip(id, u, info = {}) {
   const clip = CLIPS[id] || CLIPS.idle;
@@ -1259,6 +1291,8 @@ export function sampleHeroClip(id, u, info = {}) {
       const rest = restClip.tracks[name]?.[0]?.[1] || 0;
       ch[name] = rest + (ch[name] - rest) * .72;
     }
+  } else if (clip.hits?.length && info.calm) {
+    for (const name of SOFTEN_COMBAT) ch[name] *= .42;
   }
   ch.prop = wrapWrist(ch.prop);
   ch.mix = clip.hands ? 1 : 0;
@@ -1305,7 +1339,7 @@ export function blendHeroFrame(st, frame, now) {
   }
   st.u = frame.u;
   st.frameSerial = frame.attackSerial || 0;
-  const ms = frame.kind === 'combat' ? COMBAT_BLEND_MS : frame.entryBlend ?? CLIP_BLEND_MS;
+  const ms = frame.entryBlend ?? (frame.kind === 'combat' ? COMBAT_BLEND_MS : CLIP_BLEND_MS);
   const k = st.from ? Math.min(1, Math.max(0, (now - st.t0) / ms)) : 1;
   if (k < 1) {
     const w = EASE.io(k), ch = frame.ch, f = st.from;
@@ -1516,6 +1550,9 @@ export function heroAnimFrame(game, now) {
   let frame;
   if (attacking) {
     frame = sampleHeroClip(st.blowId, bu, { kind: 'combat', ...held, ability: st.blowAbility });
+    // Even a very fast shot shows its own contact pose instead of carrying
+    // the preceding swing's recovery across the release.
+    frame.entryBlend = Math.min(COMBAT_BLEND_MS, (st.firstHitAt - st.blowAt) * .7);
     frame.attackSerial = st.blowSerial;
     st.one = null;
   } else if (crossing) {

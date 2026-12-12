@@ -155,21 +155,20 @@ export function fxOrb(ctx, x, y, r, colour, detail) {
   ctx.restore();
 }
 
-// Travel cues are keyed by element as well as colour. A frost shard and a
-// thunder bolt should still be distinguishable at a glance on pale ground.
+// Give each element a distinct silhouette even without its glow or wake.
 const ORB = { form: 'orb', size: 4, stretch: 1.18, wake: .24 };
 const BOLT = {
-  fire: { form: 'orb', size: 4.6, stretch: 1.62, wake: .32 },
+  fire: { form: 'flame', size: 4.6, stretch: 1.62, wake: .32 },
   ice: { form: 'shard', size: 4.8, stretch: 1.55, wake: .21 },
   lightning: { form: 'fork', size: 4, stretch: 1.9, wake: .19 },
-  water: { form: 'orb', size: 4.6, stretch: 1.32, wake: .28 },
+  water: { form: 'drop', size: 4.6, stretch: 1.32, wake: .28 },
   earth: { form: 'stone', size: 5.1, stretch: 1.12, wake: .16 },
   nature: { form: 'leaf', size: 4.6, stretch: 1.45, wake: .22 },
   holy: { form: 'shard', size: 4.2, stretch: 1.35, wake: .24 },
-  shadow: { form: 'orb', size: 4.2, stretch: 1.55, wake: .31 },
+  dark: { form: 'crescent', size: 4.8, stretch: 1.42, wake: .26 },
   poison: { form: 'orb', size: 4.4, stretch: 1.05, wake: .22 },
   chaos: { form: 'fork', size: 4.6, stretch: 1.42, wake: .27 },
-  blood: { form: 'orb', size: 4.3, stretch: 1.26, wake: .23 },
+  blood: { form: 'drop', size: 4.3, stretch: 1.26, wake: .23 },
 };
 
 function boltHead(ctx, r, col, form, detail) {
@@ -186,6 +185,17 @@ function boltHead(ctx, r, col, form, detail) {
   } else if (form === 'leaf') {
     ctx.quadraticCurveTo(-r * .28, -r * 1.45, -r, 0);
     ctx.quadraticCurveTo(-r * .38, r, r, 0);
+  } else if (form === 'drop') {
+    ctx.bezierCurveTo(r * .8, -r * .92, -r * .16, -r, -r, 0);
+    ctx.bezierCurveTo(-r * .16, r, r * .8, r * .92, r, 0);
+  } else if (form === 'flame') {
+    ctx.quadraticCurveTo(r * .45, -r, -r * .25, -r * .56);
+    ctx.lineTo(-r, -r * .9); ctx.lineTo(-r * .55, -r * .06); ctx.lineTo(-r * 1.15, r * .48);
+    ctx.quadraticCurveTo(r * .24, r, r, 0);
+  } else if (form === 'crescent') {
+    ctx.quadraticCurveTo(r * .08, -r * 1.34, -r, -r * .72);
+    ctx.quadraticCurveTo(r * .2, 0, -r, r * .72);
+    ctx.quadraticCurveTo(r * .08, r * 1.34, r, 0);
   } else {
     ctx.lineTo(-r * .26, -r * .78); ctx.lineTo(-r, 0); ctx.lineTo(-r * .25, r * .7);
   }

@@ -3328,7 +3328,7 @@ export class Game {
     this._abAoeAt = spot;
     if (ab) this._aimSpot = null;
     this._sigAoe = signature?.aoe || 0;
-    noteAbility(this, ab || signature, ab ? npc : null, spot);
+    noteAbility(this, ab || signature, npc, spot);
     // A dual wielder's off-hand blow: its own weapon's damage stats and crit
     // chance, everything shared, but none of the special attack's or ability's boosts.
     let off = null;
@@ -4103,7 +4103,6 @@ export class Game {
         : shot === 'arrow' && i === 0 ? { landed: dmg > 0 } : null;
       const flight = this._projectile(npc, tint, shot, offset, shotCrit, appearance);
       firstFlight ??= flight;
-      if (dmg > 0 && mods.ability && !this._abHit.used) this._abHit.flight = flight;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod });   // each arrow of a spread shows its own number
       if (gun) Rounds.roundEffect(this, npc, dmg);   // incendiary, frost or shock rounds
       if (dmg > 0) {
@@ -4237,7 +4236,6 @@ export class Game {
     const colour = (c.crit || fancy) ? spell.critTint || spell.tint : spell.tint;
     const flight = this._projectile(npc, colour, shot, 0, shot === 'bolt' ? !!(c.crit || fancy) : c.crit,
       { el: spell.element, power: el.retribution ? ClassEl.wrathBonus(this) : 0, censer: weapon === 'censer', ability: visualAbility, landed: dmg > 0 });
-    if (dmg > 0 && mods.ability) this._abHit.flight = flight;
     this.bus.emit('sfx', `atk:${this.weaponType() || 'staff'}:${spell.element}`);
     // The number shows the element: gold where it bites, grey where it's resisted, else its own colour.
     const tint = mods.race === 'strong' ? '#f5b82e' : mods.race === 'weak' ? '#9aa3b2' : ELEMENTS[spell.element]?.splat;
@@ -4581,7 +4579,7 @@ export class Game {
     // contract, a payout: professionShots.js), so it stays a moment longer.
     const contact = !appearance.landed ? 0 : kind === 'arrow' ? ARROW_CONTACT_MS
       : hasContact ? (kind === 'marking_pen' ? 205 : kind === 'pitch_slip' ? 300 : 135) : 0;
-    this.effects.push({ type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
+    const shot = { type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,
       attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',
       arc: kind === 'arrow' || kind === 'rod_hook' ? Math.min(22, dist * 0.09) : 0,
@@ -4591,7 +4589,13 @@ export class Game {
       thrown,
       ...(kind === 'marking_pen' ? { target: npc } : {}),
       // Which gun fired a bullet: the Pistoler's rounds are tiny, the Sniper's a long tracer (renderer.js).
-      gun: kind === 'bullet' ? this.weaponType() : null, ...appearance });
+      gun: kind === 'bullet' ? this.weaponType() : null, ...appearance };
+    this.effects.push(shot);
+    const skill = this._abHit;
+    if (!origin && this._hand !== 'off' && skill?.skill && !skill.used && skill.target === npc) {
+      skill.flight = life;
+      skill.shot = shot;
+    }
     return life;
   }
 
