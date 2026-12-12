@@ -18,6 +18,7 @@ import { awardQuestPayout } from './questRewards.js';
 import { awardConservationQuest } from './culling.js';
 import { getItem } from '../data/items.js';
 import { NPC } from './npc.js';
+import { canInhabit } from './habitats.js';
 import * as QC from './questchoices.js';   // the Good / Evil choice at a line's climax
 import { TEMASEK_QUEST, setTemasekCargo, temasekCargoStep } from './sealCargo.js';
 import { RIFT_OUTPOST_ESME, riftLampsActive, riftOutpostAction, riftOutpostDialogue } from './riftoutpost.js';
@@ -110,6 +111,21 @@ function addSpots(game, l) {
 }
 
 // ---------------- The named foe ----------------
+// Stay on the same piece of land as the local pack. At a narrow jetty the
+// first open tile east of a reef shark can already be too far inland.
+function foeTile(game, id, region, at) {
+  const w = game.world, island = w._walkComponent(at);
+  for (let r = 1; r <= 5; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = at.x + dx, y = at.y + dy;
+      if (w.isBlocked(x, y) || w.objectAt(x, y) || w.zoneAt(x, y)?.name !== region) continue;
+      if (canInhabit(w, id, x, y) && w._walkComponent({ x, y }) === island && !game.npcAt(x, y)) return { x, y };
+    }
+  }
+  return game._nearestFree(at.x, at.y) || at;
+}
+
 /** The line's foe, spawned beside the nearest of its kind in the region if it isn't about. */
 function ensureFoe(game, l, st) {
   const foes = (game._rqFoes ||= {});
@@ -119,12 +135,12 @@ function ensureFoe(game, l, st) {
   const gx = giver ? giver.x : game.player.x, gy = giver ? giver.y : game.player.y;
   let base = null, bd = Infinity;
   for (const n of game.npcs) {
-    if (n.npcId !== st.npc || n.rqFoe || n.temporary || game.world.zoneAt(n.spawnX, n.spawnY)?.name !== (st.where || l.region)) continue;
+    if (n.npcId !== st.npc || n.rqFoe || n.loreGuard || n.temporary || game.world.zoneAt(n.spawnX, n.spawnY)?.name !== (st.where || l.region)) continue;
     const d = (n.spawnX - gx) ** 2 + (n.spawnY - gy) ** 2;
     if (d < bd) { bd = d; base = n; }
   }
   const at = base ? { x: base.spawnX, y: base.spawnY } : { x: gx + 2, y: gy };
-  const tile = game._nearestFree(at.x + 1, at.y) || at;
+  const tile = foeTile(game, st.npc, st.where || l.region, at);
   const n = new NPC(st.npc, tile.x, tile.y, 3, {});   // (spawn options keep it from rolling champion)
   const d = n.def;
   n.def = { ...d, name: st.name, maxHp: Math.round((d.maxHp || 1) * FOE_HP_MULT), maxHit: Math.max(2, Math.round((d.maxHit || 1) * FOE_HIT_MULT)),

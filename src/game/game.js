@@ -26,6 +26,7 @@ import { installTownResidents, spaceTownResidents } from './townResidents.js';
 import { installHomecoming } from './homecoming.js';
 import { installRegionalHunts } from './regionalHunts.js';
 import { installFieldEncounters } from './fieldEncounters.js';
+import { canInhabit, waterRange } from './habitats.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
 import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
@@ -6016,15 +6017,26 @@ export class Game {
       .sort((a, b) => Math.abs(lvl(a) - cl) - Math.abs(lvl(b) - cl)).slice(0, 3);
     if (!nearest.length) return null;
     const pool = nearest.length > 1 ? nearest.filter((id) => id !== this._lastWorldBossId) : nearest;
-    const id = pool[Math.floor(Math.random() * pool.length)];
-    // A walkable tile 8-14 tiles from you, and not in or near a town.
-    let spot = null;
+    const first = Math.floor(Math.random() * pool.length);
+    const order = [...pool.slice(first), ...pool.slice(0, first)];
+    // Try the same shortlist on reachable ground 8-14 tiles away. A land boss
+    // can roam beyond its home district, but sea creatures need a real shore.
+    const island = this.world._walkComponent(p);
+    let id, spot, fallback;
     for (let tries = 0; tries < 60 && !spot; tries++) {
       const ang = Math.random() * Math.PI * 2, r = 8 + Math.random() * (WORLD_BOSS_MAX_RADIUS - 8);
       const x = Math.round(p.x + Math.cos(ang) * r), y = Math.round(p.y + Math.sin(ang) * r);
-      if (this.world.inBounds(x, y) && !this.world.isBlocked(x, y) && !this._worldBossTooNearTown(x, y)) spot = { x, y };
+      if (this.world.isBlocked(x, y) || this.world.terrainAt(x, y) === TERRAIN.WATER || this._worldBossTooNearTown(x, y)
+        || this.world.zoneAt(x, y)?.instance || this.world._walkComponent({ x, y }) !== island) continue;
+      id = order.find((kind) => canInhabit(this.world, kind, x, y));
+      if (id) spot = { x, y };
+      else fallback ??= { x, y };
     }
-    if (!spot) return null;
+    if (!spot) {
+      id = order.find((kind) => !waterRange(kind));
+      if (!id || !fallback) return null;
+      spot = fallback;
+    }
     const n = this.spawnNpc(id, spot.x, spot.y, { wander: 6 });
     const d = n.def;
     n.def = { ...d, name: `World Boss ${d.name}`,

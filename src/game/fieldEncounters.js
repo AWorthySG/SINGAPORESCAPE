@@ -1,6 +1,7 @@
 import { FIELD_MONSTER_IDS, getNpc } from '../data/npcs.js';
 import { mulberry32, TERRAIN } from '../data/world.js';
 import { reachableFrom } from '../data/gatheringLayout.js';
+import { settleHabitats } from './habitats.js';
 
 const GROUND = new Set([TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.STONE, TERRAIN.SAND]);
 
@@ -73,4 +74,5 @@ export function installFieldEncounters(game) {
   }
 
   for (const id of FIELD_MONSTER_IDS) placeMonster(id);
+  settleHabitats(game, { pools, taken, protectedGround, beginnerGround });
 }
