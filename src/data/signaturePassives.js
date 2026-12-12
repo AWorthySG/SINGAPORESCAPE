@@ -252,27 +252,29 @@ for (const { id, boss, classId } of [...LATE_SIGS, ...EXPANDED_SIGS]) {
 }
 
 const CONDITIONS = {
-  foeLow: [(c, n) => c.foeHp <= n / 100, n => `against targets at ${n}% health or lower`],
-  foeHigh: [(c, n) => c.foeHp >= n / 100, n => `against targets at ${n}% health or higher`],
-  playerLow: [(c, n) => c.playerHp <= n / 100, n => `while you are at ${n}% health or lower`],
-  playerHigh: [(c, n) => c.playerHp >= n / 100, n => `while you are at ${n}% health or higher`],
-  close: [(c, n) => c.distance <= n, n => n === 1 ? 'against adjacent targets' : `at up to ${n} tiles away`],
-  far: [(c, n) => c.distance >= n, n => `from ${n} or more tiles away`],
-  armoured: [(c, n) => c.armour >= n / 100, n => `against targets with at least ${n}% armour`],
-  weakness: [c => c.weakness === true, () => 'when the attack matches the target’s combat weakness'],
-  engaged: [c => c.engaged === true, () => 'against targets already fighting you'],
-  unengaged: [c => c.engaged === false, () => 'against targets that aren’t already fighting you'],
-  sundered: [c => c.sundered === true, () => 'against targets whose armour has been cracked'],
-  elite: [c => c.boss === true || c.champion === true, () => 'against bosses and champions'],
-  race: [(c, race) => c.race === race, race => `against ${RACES[race].name.toLowerCase()} targets`],
+  foeLow: [(c, n) => c.foeHp <= n / 100, n => `Against foes with ${n}% life or less`],
+  foeHigh: [(c, n) => c.foeHp >= n / 100, n => `Against foes with at least ${n}% life`],
+  playerLow: [(c, n) => c.playerHp <= n / 100, n => `When you have ${n}% life or less`],
+  playerHigh: [(c, n) => c.playerHp >= n / 100, n => `When you have at least ${n}% life`],
+  close: [(c, n) => c.distance <= n, n => n === 1 ? 'Against adjacent foes' : `Against foes within ${n} tiles`],
+  far: [(c, n) => c.distance >= n, n => `When attacking from at least ${n} tiles away`],
+  armoured: [(c, n) => c.armour >= n / 100, n => `Against foes with at least ${n}% armour`],
+  weakness: [c => c.weakness === true, () => 'When your attack matches the foe’s combat style weakness'],
+  engaged: [c => c.engaged === true, () => 'Against foes targeting you'],
+  unengaged: [c => c.engaged === false, () => 'Against foes that aren’t targeting you'],
+  sundered: [c => c.sundered === true, () => 'Against foes with broken or shattered armour'],
+  elite: [c => c.boss === true || c.champion === true, () => 'Against bosses and champions'],
+  race: [(c, race) => c.race === race, race => `Against ${RACES[race].name.toLowerCase()} foes`],
 };
 
 function describe({ condition, value, damage, crit, pierce }) {
   const effects = [];
-  if (damage) effects.push(`+${damage}% damage`);
-  if (crit) effects.push(`+${crit} percentage points of critical hit chance`);
-  if (pierce) effects.push(`+${pierce} armour pierce`);
-  return `${effects.join(' and ')} ${CONDITIONS[condition][1](value)}.`;
+  if (damage) effects.push(`deal ${damage}% more damage`);
+  const bonuses = [];
+  if (crit) bonuses.push(`${crit} percentage ${crit === 1 ? 'point' : 'points'} of critical hit chance`);
+  if (pierce) bonuses.push(`${pierce} armour pierce`);
+  if (bonuses.length) effects.push(`gain ${bonuses.join(' and ')}`);
+  return `${CONDITIONS[condition][1](value)}, ${effects.join(' and ')}.`;
 }
 
 const PASSIVES = new Map(Object.entries(DEFINITIONS).map(([id, [name, ...specs]]) => {

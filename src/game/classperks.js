@@ -3,55 +3,51 @@
 // speed, reach, cleave, dual wielding, crit) and its strong and weak matchups.
 // Built from the same data the combat code uses, so it stays true.
 import { LIFE_SPECIALTIES } from './lifespecialties.js';
+import { COMBAT_BEAT_MS, TICK_MS } from '../config.js';
 import { CLASS_BY_ID, starterWeapon, WEAPON_TYPE_NAMES, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, SECONDARY_WEAPON, classGatheringRate } from '../data/classes.js';
 import { getItem } from '../data/items.js';
 import { WEAPON_VS_RACE, RACES, weaponTypeName } from '../data/races.js';
+import { OFFHAND_SHARE, OPEN_WOUNDS, RANGED_TYPE_DMG } from './combat.js';
 import { swingBeats } from './gear.js';
 import { canDualWield } from './equipment.js';
+import * as Mercs from './mercenary.js';
 import { CHI, MONK_DODGE } from './monk.js';
 import { PRIEST } from './priest.js';
 import { ZEALOT, HOLY_FIRE } from './zealot.js';
+import * as Volley from './volleys.js';
 import { FISHER_BLEED } from '../data/professions.js';
-import { LIFE_COST_FLOOR } from '../data/abilities.js';
 const pct = (f) => Math.round(f * 100);
 
 // One signature line per class: the thing to remember it by.
 const SIGNATURE = {
-  rogue: 'Dual wields daggers: a second dagger in the off-hand strikes again after every swing, with its own stats (60% of its hit).',
-  swordsman: 'The all-rounder: steady damage, sturdy defence, and a solid cleave.',
-  corsair: 'Dual wields fast scimitars or heavy parangs for two strikes per swing.',
-  paladin: 'Holy maces that crush the undead, demons and armoured sea creatures.',
-  knight: 'Longswords strike from 3 tiles away, and slay dragons and reptiles.',
-  berserker: 'Heavy battleaxes with a wide cleave that mows down packs.',
-  juggernaut: 'Warhammers hit harder than anything and cleave through crowds; they crack golems.',
-  gladiator: 'Two-handed swords: the widest cleave (70%), hitting every foe within 3 tiles, and 3-tile reach.',
+  rogue: `A dagger in each hand gives you a second hit. The off-hand dagger uses its own stats and deals ${pct(OFFHAND_SHARE)}% damage.`,
+  swordsman: 'Use Parry to halve incoming damage and strike back. Sword hits also cleave nearby foes.',
+  corsair: 'Pair two scimitars for quick strikes or two parangs for heavier blows.',
+  paladin: 'Your mace hits undead, demons and aquatic foes harder.',
+  knight: 'Longswords reach 3 tiles and hit dragons and reptiles harder.',
+  berserker: 'A battleaxe swings slowly and cleaves nearby foes for a share of each hit.',
+  juggernaut: 'Warhammers strike slowly, cleave nearby foes and hit constructs harder.',
+  gladiator: `A two-handed sword reaches 3 tiles and cleaves for ${pct(CLEAVE_SHARE['2h_sword'])}% damage. It can catch foes within 3 tiles of you or your target.`,
   lancer: 'Long spears that strike from 4 tiles away.',
-  brawler: 'Claws: the quickest swings in the game and extra critical hits, with a light cleave. Your blows open wounds: the foe takes 5% more damage per stack (one stack a second), up to 30 stacks (+150%).',
-  samurai: 'Keen katanas: quick, balanced and extra critical hits.',
-  halberdier: 'Halberds: slow, huge blows from 3 tiles with a wide cleave.',
-  archer: 'Shortbows loose an arrow every 0.15s, twice as fast as a longbow, and each spread also flings an extra arrow (30% of a full one) into up to two foes within 2 tiles of your target.',
-  ranger: 'Longbows: each arrow hits 60% harder, from a little further than a shortbow, and pierces on into a monster lined up behind your target (30% of the hit; 2 monsters from Ranged 40, 3 from Ranged 70).',
-  wizard: 'Staves cast powerful spells; elemental staves supply unlimited runes of their element.',
-  sorcerer: 'Wands cast quickly: lighter spells, but more of them.',
-  priest: `Holy orbs: every spell that lands heals you ${pct(PRIEST.heal)}% of its hit, and your spells hit undead, spirits and demons ${pct(PRIEST.smite)}% harder. `
-    + 'Your skills heal and shield you, and Uplift makes every blessing count 50% more for 9s and fills a quarter of your Faith at once. '
-    + 'You cast the Light path, your own elements: Radiance dazzles, Grace wards you, Judgement hits the hurt harder and Sanctuary heals you.',
-  zealot: `A censer swung on a chain: every spell leaves the foe burning with holy fire (${pct(HOLY_FIRE.share)}% of the hit on later hits for ${HOLY_FIRE.secs}s), and the fires stack. `
-    + `Fervour: up to +${pct(ZEALOT.fervour)}% damage the more hurt you are (+${pct(ZEALOT.fervour / 2)}% at half life), with a censer in hand: an orb, your second weapon, has no Fervour and hits ${pct(1 - ZEALOT.orb)}% softer. `
-    + `Burning Oath and Pillar of Flame are paid for in life, never at ${pct(LIFE_COST_FLOOR)}% of your life or less. `
-    + 'You cast the Flame path, your own elements: Holy Fire brands that burst, Wrath stores the damage you take, Ash bursts into cinders and Blood pays 5% of your life for a cast 120% harder.',
-  dancer: 'Whips lash from 3 tiles and ricochet into 2 more monsters (3 at full Rhythm), build Rhythm for bigger hits, and help you dodge blows.',
-  sniper: 'Sniper rifles: the furthest reach in the game (32+ tiles) and each round hits about 5.5x as hard and pierces every monster within 1 tile of its path, up to 10 tiles past the target, but fires only every 1.5s. No ammo to buy.',
-  pistoler: 'Dual pistols: by far the fastest attacks in the game, each hand firing, and no ammo to buy.',
-  ninja: 'A shuriken in each hand: each attack throws both, they ricochet off your target into a second foe nearby (60% damage), and need no ammo. No shields.',
-  monk: 'Monk knuckles punch and monk gloves palm-strike: knuckles in your main hand, gloves in the off-hand, and every swing lands both (the palm at 60% of the gloves\' hit). '
-    + `Each blow builds Chi (one every ${CHI.everyMs / 1000}s, up to ${CHI.max}): +${pct(CHI.per)}% damage per Chi, and at ${CHI.max} it overflows, healing ${pct(CHI.heal)}% of your life. `
-    + `Light on your feet: ${pct(MONK_DODGE)}% of blows miss you (${pct(MONK_DODGE / 2)}% of heavy ones). No shields.`,
-  merchant: 'The strongest class in the game, paid for in coins: money talks, so your coin throws and every ally hit about twice as hard as any other class, and your coins scatter into up to 4 foes beside the target (90% each). Throws money: every coin flick from your cane costs coins (1 + 1 per 10 Ranged levels), and your skills cost coins. Hire up to 3 mercenaries at a time (Combat tab): each runs at the closest monster for 90 seconds, swings as fast as you, hits for half your damage, and earns you full XP. Every attack has a 25% chance to call up an A-Worthling, a mirror image of you that fights the same way for 25% of your damage and stays for good. Each A-Worthling swing has a 25% chance to split off a smaller one, and every A-Worthling has a small chance each moment to split off another even out of a fight, up to 6 in all. Your A-Worthlings and mercenaries share your active buffs: the damage, crit and speed boosts from your skills and your blessings count for them too. Run out of coins and you can\'t fight, so keep your purse full.',
+  brawler: `Claw hits build Open Wounds. Each stack adds ${pct(OPEN_WOUNDS.per)}% to the damage you deal to that foe. Gain one stack per second, up to ${OPEN_WOUNDS.max}.`,
+  samurai: 'Block a blow with Scabbard Check, then use Iaijutsu on the same foe for extra damage and armour pierce.',
+  halberdier: 'A halberd strikes from 3 tiles away and sweeps through nearby foes.',
+  archer: `Each shortbow shot uses one arrow and fires ${Volley.SHORTBOW_ARROWS} at the target. It also fires an extra arrow at up to ${Volley.SHORTBOW_FAN_FOES} other foes within ${Volley.SHORTBOW_FAN_TILES} tiles, for ${pct(Volley.SHORTBOW_FAN_SHARE)}% damage each.`,
+  ranger: `A longbow shot hits ${pct(RANGED_TYPE_DMG.longbow - 1)}% harder and pierces through the target into foes in line behind it. Each takes ${pct(Volley.LONGBOW_PIERCE_SHARE)}% of the shot. Hit one extra foe at first, two at Ranged 40 and three at Ranged 70.`,
+  wizard: 'Arcane Power plants a rune under a foe. Let it charge for a stronger blast or trigger it early with Meteor. An elemental staff supplies runes of its own element.',
+  sorcerer: 'Hex a foe to make Soul Siphon stronger. Chaos Storm or a kill can spread the curse to nearby foes.',
+  priest: `A direct spell heals you ${pct(PRIEST.heal)}% of its hit. Your spells deal ${pct(PRIEST.smite)}% more damage to undead, spirits and demons. The Light spellbook also offers wards and healing.`,
+  zealot: `Censer spells leave stacking holy fire that adds ${pct(HOLY_FIRE.share)}% of the original hit to later hits for ${HOLY_FIRE.secs}s. Fervour adds up to ${pct(ZEALOT.fervour)}% more censer damage as your life falls.`,
+  dancer: `Whip hits build Rhythm for extra damage and bounce to up to ${Volley.DANCE_RICOCHET} more foes, or ${Volley.DANCE_RICOCHET + 1} at full Rhythm.`,
+  sniper: `A rifle shot deals ${RANGED_TYPE_DMG.rifle}× damage and can pierce foes up to 10 tiles beyond the target. You can load rounds for extra damage or fire without ammunition.`,
+  pistoler: 'Equip a pistol in each hand to fire twice. Loaded rounds add damage. You can still fire without them.',
+  ninja: `Throw a shuriken from each hand. Each can bounce to a second foe for ${pct(Volley.RICOCHET.shuriken.share)}% damage and needs no ammunition.`,
+  monk: `Punch with monk knuckles and palm-strike with monk gloves. Hits build Chi, adding ${pct(CHI.per)}% damage per point. At ${CHI.max} Chi you recover ${pct(CHI.heal)}% of max life and return to ${CHI.keep} Chi. You also gain ${pct(MONK_DODGE)} percentage points of dodge chance, halved against heavy blows.`,
+  merchant: `Throw coins with a cane to hit your target and up to ${Mercs.ALLY_SCATTER_FOES} nearby foes for ${pct(Mercs.ALLY_SCATTER)}% damage each. You can hire up to ${Mercs.MAX_MERCS} mercenaries for ${Mercs.MERC_TICKS * TICK_MS / 1000}s. Your attacks have a ${pct(Mercs.FOLLOWER_CHANCE)}% chance to summon an A-Worthling that fights alongside you.`,
 };
 
 // The dual-wield line for a class whose off-hand holds its second weapon, not a twin.
-const DUAL_LINE = { monk: 'wear monk gloves on the other hand: a palm strike follows every punch (60% of the gloves\' hit)' };
+const DUAL_LINE = { monk: `Equip monk gloves on the other hand. Each punch is followed by a palm strike at ${pct(OFFHAND_SHARE)}% of the gloves’ damage.` };
 // "Every pair of claws": the weapon types that come in pairs.
 const PAIRED = new Set(['claws', 'knuckles']);
 
@@ -84,31 +80,30 @@ export function classPerks(classId) {
   // Swing speed in seconds (a combat beat is 0.3s; spells take half a swing, so wands cast quickest).
   let beats = swingBeats(w);
   if (cls.style === 'magic') beats *= 0.5;
-  const quick = beats < 0.5;   // scimitars and claws
-  out.push({ icon: '⚡', label: 'Speed', text: `${quick ? 'Quick weapon: ' : ''}attacks every ${secs(beats * 0.3)}s` });
-  const reach = cls.style === 'magic' ? 8 : eq.range || 2;
+  out.push({ icon: '⚡', label: 'Speed', text: `Attacks every ${secs(beats * COMBAT_BEAT_MS / 1000)}s` });
+  const reach = cls.style === 'magic' ? 8 : eq.range || (cls.style === 'ranged' ? 12 : 2);
   out.push({ icon: '📏', label: 'Reach', text: `${reach} tiles` });
   if (cls.style === 'melee') {
     const share = CLEAVE_SHARE[type];
     out.push(share
-      ? { icon: '🌀', label: 'Cleave', text: `${Math.round(share * 100)}% of each hit sweeps into up to 3 foes beside your target` }
-      : { icon: '🌀', label: 'No cleave', text: 'quick weapons trade cleave for speed' });
+      ? { icon: '🌀', label: 'Cleave', text: `${pct(share)}% of the hit goes to ${type === '2h_sword' ? 'foes within 3 tiles of you or your target' : 'up to 3 nearby foes'}` }
+      : { icon: '🌀', label: 'No cleave', text: 'Basic attacks hit one foe.' });
   }
-  if (canDualWield(w)) out.push({ icon: '⚔️', label: 'Dual wield', text: DUAL_LINE[classId] || `hold a second ${weaponTypeName(type)} in the off-hand for an extra strike` });
-  const sec = SECONDARY_WEAPON[classId]; if (sec) out.push({ icon: '🔁', label: 'Second weapon', text: `can also wield ${WEAPON_TYPE_NAMES[sec]}` });
-  if (eq.bonuses?.crit) out.push({ icon: '💥', label: 'Critical', text: `+${eq.bonuses.crit}% crit chance on every ${PAIRED.has(type) ? 'pair of ' : ''}${weaponTypeName(type)}` });
+  if (canDualWield(w, classId)) out.push({ icon: '⚔️', label: 'Dual wield', text: DUAL_LINE[classId] || `Equip a second ${weaponTypeName(type)} for an off-hand strike.` });
+  const sec = SECONDARY_WEAPON[classId]; if (sec) out.push({ icon: '🔁', label: 'Second weapon', text: `Can also wield ${WEAPON_TYPE_NAMES[sec]}` });
+  if (eq.bonuses?.crit) out.push({ icon: '💥', label: 'Critical', text: `+${eq.bonuses.crit} percentage points of critical hit chance on every ${PAIRED.has(type) ? 'pair of ' : ''}${weaponTypeName(type)}`, chip: `+${eq.bonuses.crit} pp` });
   const vs = WEAPON_VS_RACE[type];
   if (vs?.strong.length) out.push({ icon: '🎯', label: 'Strong against', text: raceList(vs.strong) });
   const fam = ARMOUR_FAMILIES[ARMOUR_FAMILY[classId]];
   if (fam) out.push({ icon: '🧥', label: 'Armour', text: `${fam.name}. ${fam.desc}` });
-  out.push({ icon: '📈', label: 'Passive perks', text: `a new perk every 20 levels in ${TRACKS[cls.style]}` });
+  out.push({ icon: '📈', label: 'Passive perks', text: `Earn a perk or rank every 20 levels in ${TRACKS[cls.style]}.` });
   return out;
 }
 
 /** A short line for tight spaces (the class picker card). */
 export function classPerkSummary(classId) {
   return classPerks(classId).slice(1).filter((p) => ['Speed', 'Reach', 'Cleave', 'No cleave', 'Dual wield', 'Critical'].includes(p.label))
-    .map((p) => (p.label === 'Speed' ? p.text.replace('Quick weapon: ', 'quick, ').replace('attacks every ', 'every ') : p.label === 'Reach' ? `${p.text} reach` : p.label === 'Cleave' ? `cleave ${p.text.split('%')[0]}%` : p.label.toLowerCase()))
+    .map((p) => (p.label === 'Speed' ? p.text.replace('Attacks every ', 'every ') : p.label === 'Reach' ? `${p.text} reach` : p.label === 'Cleave' ? `cleave ${p.text.split('%')[0]}%` : p.label.toLowerCase()))
     .join(' · ');
 }
 
@@ -124,10 +119,10 @@ export function classKeyPerks(classId) {
   const perks = classPerks(classId).slice(1);
   const find = (label) => perks.find((p) => p.label === label);
   const third = KEY_TRAIT.map(find).find(Boolean);
-  const chipText = (p) => (p.label === 'Speed' ? p.text.replace('Quick weapon: ', '').replace('attacks ', '')
-    : p.label === 'Cleave' ? `${p.text.split('%')[0]}% to 3 foes`
-      : p.label === 'Critical' ? p.text.split(' chance')[0]
-        : p.label === 'Second weapon' ? p.text.replace('can also wield ', '')
+  const chipText = (p) => (p.label === 'Speed' ? p.text.replace('Attacks ', '')
+    : p.label === 'Cleave' ? `${p.text.split('%')[0]}% splash`
+      : p.label === 'Critical' ? p.chip
+        : p.label === 'Second weapon' ? p.text.replace('Can also wield ', '')
           : p.label === 'Dual wield' || p.label === 'No cleave' ? ''
             : p.label === 'Armour' ? p.text.split('.')[0] : p.text);
   const key = [find('Speed'), find('Reach'), third].filter(Boolean);

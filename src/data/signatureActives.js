@@ -2,6 +2,7 @@ import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 import { SIG_BOSSES, authoredSigDropsFor } from './bossWeapons.js';
 import { ACTIVE_STRIKE_NOTE, EXECUTE_BELOW, SUNDER_TICKS } from './abilities.js';
 import { TICK_MS } from '../config.js';
+import { SHORTBOW_ARROWS } from '../game/volleys.js';
 
 // Class shapes set the attack cadence. The boss's motif sets the particular
 // effect and its tradeoff, so two weapons for the same class fill different roles.
@@ -158,19 +159,18 @@ const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 function describe(spec, classId) {
   const { hits, dmg, guaranteed, crit, pierce, heal, bleed, sunder, holyfire, stun, aoe, execute } = spec;
   const lines = [];
-  if (classId === 'archer') lines.push(`${hits} volleys of 3 arrows at ${dmg}× normal arrow damage.`);
-  else if (hits > 1) lines.push(`${hits} hits at ${dmg}× damage each.`);
-  else lines.push(`One hit at ${dmg}× damage.`);
-  if (guaranteed) lines.push('Rolls in the upper half of the damage range.');
-  if (crit) lines.push('Landed hits are critical.');
-  if (pierce) lines.push(`Adds ${pierce} armour pierce.`);
-  if (heal) lines.push(`Heals you for ${pct(heal)} of the damage dealt.`);
-  if (bleed) lines.push(`Bleeds for ${pct(bleed)} of the first hit on later hits for 4s.`);
-  if (sunder) lines.push(`Cracks armour for ${SUNDER_TICKS * TICK_MS / 1000}s, raising damage you deal to the target by ${pct(sunder)} before boss modifiers.`);
-  if (holyfire) lines.push(`Burns for ${pct(holyfire)} of the first hit on later hits for 5s.`);
-  if (stun) lines.push(`Interrupts the target’s wind-up and delays its next attack for at least ${plural(stun * 2, 'tick')}.`);
-  if (aoe) lines.push(`Splashes 45% damage within ${plural(aoe, 'tile')} of the target.`);
-  if (execute) lines.push(`Deals ${pct(execute)} more damage to targets below ${pct(EXECUTE_BELOW)} life.`);
+  if (classId === 'archer') lines.push(`Your next attack fires ${plural(hits, 'spread')} of ${SHORTBOW_ARROWS} arrows. Each arrow gets a ${dmg}× damage multiplier.`);
+  else lines.push(`Your next attack deals ${hits === 1 ? 'one main-hand hit' : `${hits} main-hand hits`} at ${dmg}× base damage per hit.`);
+  if (guaranteed) lines.push('Each of these hits rolls in the upper half of its damage range.');
+  if (crit) lines.push('These direct hits always crit.');
+  if (pierce) lines.push(`Gain ${pierce} armour pierce on these hits.`);
+  if (execute) lines.push(`Deal ${pct(execute)} more damage if the target starts below ${pct(EXECUTE_BELOW)} life.`);
+  if (heal) lines.push(`Recover life equal to ${pct(heal)} of the direct damage dealt.`);
+  if (bleed) lines.push(`For 4 seconds, each later hit on the target adds ${pct(bleed)} of the first hit’s damage as bleeding.`);
+  if (holyfire) lines.push(`For 5 seconds, each later hit on the target adds ${pct(holyfire)} of the first hit’s damage as holy fire.`);
+  if (sunder) lines.push(`Break the target’s armour for ${plural(SUNDER_TICKS * TICK_MS / 1000, 'second')}. Your hits deal ${pct(sunder)} more damage to it, adjusted for boss armour.`);
+  if (stun) lines.push(`Interrupt the target’s wind-up and delay its next attack for at least ${plural(stun * 2 * TICK_MS / 1000, 'second')}.`);
+  if (aoe) lines.push(`Splash eligible foes within ${plural(aoe, 'tile')} of the target for 45% of your main-hand damage before critical hits.`);
   lines.push(ACTIVE_STRIKE_NOTE);
   return lines.join(' ');
 }

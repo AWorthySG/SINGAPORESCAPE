@@ -330,8 +330,7 @@ export function signatureWeapons(RAW, classify, skip = new Set()) {
     const wielder = /^The /.test(className) ? className : `${/^(?:[AEIOU]|HDB\b)/.test(className) ? 'an' : 'a'} ${className}`;
     const boss = full.replace(/^The /, 'the ');
     items[id] = { ...base, name: `${short}'s ${ascended ? 'Ascended ' : ''}${nouns[h % nouns.length]}`, value: Math.round((base.value || 100) * 3),
-      examine: ascended ? `Signature weapon of ${boss}, ascended past the eternal tier. Made for ${wielder}'s hand.`
-        : `Signature weapon of ${boss}. Made for ${wielder}'s hand.`,
+      examine: `${ascended ? 'An ascended' : 'A'} signature weapon from ${boss}. Only ${wielder} can wield it.`,
       signature: { boss: bossId, classId, base: baseId, hue: h % 360, ...(ascended ? { ascended: true } : {}) },   // hue: its icon's tint
       equip: { ...base.equip, req: { ...(base.equip.req || {}) }, bonuses } };
     types[id] = type;
