@@ -33,23 +33,23 @@ export const TRADE_WORKSHOPS = {
 // A share of two crops from each communal plot, using the paired-pick
 // format of the wild patches. Both starter plots are in Kampong Glam.
 export const COMMUNITY_GARDENS = [
-  { objId: 'coffee_garden', name: 'Coffee and cane garden', label: 'Coffee', level: 1, xp: 55, gives: 'coffee_cherries', fibre: 'sugarcane',
+  { objId: 'coffee_garden', name: 'Coffee and cane garden', label: 'Coffee', level: 1, xp: 55, gives: 'coffee_cherries', fibre: 'sugarcane', picks: 8, respawn: 10,
     art: 'obj-roselle_thicket', tint: 'saturate(1.4) brightness(.87)', sites: [[45, 52], [45, 56], [45, 60]] },
-  { objId: 'coconut_garden', name: 'Coconut and rice garden', label: 'Coconut', level: 1, xp: 55, gives: 'coconut', fibre: 'glutinous_rice',
+  { objId: 'coconut_garden', name: 'Coconut and rice garden', label: 'Coconut', level: 1, xp: 55, gives: 'coconut', fibre: 'glutinous_rice', picks: 8, respawn: 10,
     art: 'obj-coastal_herb_bank', tint: 'hue-rotate(-23deg) saturate(1.3)', sites: [[47, 52], [47, 56], [47, 60]] },
-  { objId: 'palm_garden', name: 'Sugar palm and pandan garden', label: 'Sugar palm', level: 22, xp: 155, gives: 'palm_sap', fibre: 'garden_pandan',
+  { objId: 'palm_garden', name: 'Sugar palm and pandan garden', label: 'Sugar palm', level: 22, xp: 155, gives: 'palm_sap', fibre: 'garden_pandan', picks: 8, respawn: 12,
     art: 'obj-mint_verge', tint: 'hue-rotate(19deg) brightness(.89)', sites: [[48, 34], [50, 38], [45, 35]] },
-  { objId: 'cacao_garden', name: 'Cacao and tapioca garden', label: 'Cacao', level: 55, xp: 420, gives: 'cacao_pod', fibre: 'tapioca',
+  { objId: 'cacao_garden', name: 'Cacao and tapioca garden', label: 'Cacao', level: 55, xp: 420, gives: 'cacao_pod', fibre: 'tapioca', picks: 8, respawn: 14,
     art: 'obj-roselle_thicket', tint: 'hue-rotate(34deg) brightness(.93)', sites: [[41, 148], [44, 148], [47, 149]] },
-  { objId: 'nutmeg_garden', name: 'Nutmeg and pumpkin garden', label: 'Nutmeg', level: 95, xp: 1120, gives: 'nutmeg', fibre: 'pumpkin',
+  { objId: 'nutmeg_garden', name: 'Nutmeg and pumpkin garden', label: 'Nutmeg', level: 95, xp: 1120, gives: 'nutmeg', fibre: 'pumpkin', picks: 8, respawn: 16,
     art: 'obj-moon_jasmine_bower', tint: 'sepia(.65) saturate(1.8)', sites: [[347, 34], [349, 38], [354, 37]] },
-  { objId: 'vanilla_garden', name: 'Vanilla and taro garden', label: 'Vanilla', level: 150, xp: 2450, gives: 'vanilla_pod', fibre: 'violet_taro',
+  { objId: 'vanilla_garden', name: 'Vanilla and taro garden', label: 'Vanilla', level: 150, xp: 2450, gives: 'vanilla_pod', fibre: 'violet_taro', picks: 8, respawn: 18,
     art: 'obj-moon_jasmine_bower', tint: 'hue-rotate(83deg) brightness(1.12)', sites: [[479, 233], [479, 237], [476, 228]] },
-  { objId: 'cloud_spice_garden', name: 'Cloud spice garden', label: 'Cloud spice', level: 240, xp: 4750, gives: 'cloud_cardamom', fibre: 'jade_yam',
+  { objId: 'cloud_spice_garden', name: 'Cloud spice garden', label: 'Cloud spice', level: 240, xp: 4750, gives: 'cloud_cardamom', fibre: 'jade_yam', picks: 8, respawn: 20,
     art: 'obj-coastal_herb_bank', tint: 'hue-rotate(72deg) brightness(1.14)', sites: [[417, 338], [417, 342], [354, 295]] },
-  { objId: 'sunrise_garden', name: 'Sunrise garden', label: 'Sunrise', level: EMPYREAN_LEVEL, xp: 9700, gives: 'star_anise', fibre: 'sunrise_rice',
+  { objId: 'sunrise_garden', name: 'Sunrise garden', label: 'Sunrise', level: EMPYREAN_LEVEL, xp: 9700, gives: 'star_anise', fibre: 'sunrise_rice', picks: 8, respawn: 22,
     art: 'obj-mint_verge', tint: 'hue-rotate(-69deg) saturate(1.5)', sites: [[480, 318], [467, 330], [463, 330]] },
-].map((bed, i) => ({ ...bed, picks: 8, respawn: [10, 10, 12, 14, 16, 18, 20, 22][i] }));
+];
 
 export const ORIGINAL_FORAGE_PATCHES = [
   { objId: 'mint_verge', name: 'Mint and reeds', label: 'Mint', level: 1, xp: 55, gives: 'wild_mint', fibre: 'paper_reed', picks: 8, respawn: 10,

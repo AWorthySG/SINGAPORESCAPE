@@ -1103,7 +1103,7 @@ export const CHAPTERS = [
           { tip: 'Open the skill\'s guide from the Skills tab for every spot, recipe and requirement.' },
           () => ({ table: { head: ['Level', 'Unlock', 'Effect'], rows: unlockRows(s.id) } }),
         ].filter(Boolean),
-        see: ['skill-unlocks', 'golden-hours'],
+        see: ['skill-unlocks', 'golden-hours', ...(['community_gardening', 'kopi_brewing', 'kueh_making'].includes(s.id) ? ['kopitiam'] : [])],
       })),
       {
         id: 'gathering-streaks', title: 'Gathering streaks',
