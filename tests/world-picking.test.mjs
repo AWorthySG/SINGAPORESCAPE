@@ -83,3 +83,32 @@ test('tapping the visible edge of a bank booth selects it from outside its tile'
   game.onLeftClick(p.x, p.y);
   assert.equal(game.selectedWorldTarget()?.ref, bank);
 });
+
+test('a sign face opens directly, and the padded tap area yields to a workshop', () => {
+  const { game, camera, objects } = standIn();
+  const bench = object('fletching_bench', 20, 20);
+  objects.push(bench);
+  const base = camera.worldToScreen(centre(20), centre(20));
+  let face = false;
+  const opened = [];
+  game.ui.readWayfindingAt = (_x, _y, faceOnly = false) => {
+    if (faceOnly && !face) return false;
+    opened.push(faceOnly ? 'face' : 'padding');
+    return true;
+  };
+
+  game.onLeftClick(base.x, base.y);
+  assert.equal(game.selectedWorldTarget()?.ref, bench);
+  assert.deepEqual(opened, []);
+
+  face = true;
+  game.onLeftClick(base.x, base.y);
+  assert.equal(game.selectedWorldTarget(), null);
+  assert.deepEqual(opened, ['face']);
+
+  face = false;
+  const walk = camera.worldToScreen(centre(23), centre(20));
+  game.onLeftClick(walk.x, walk.y);
+  assert.equal(game.selectedWorldTarget(), null);
+  assert.deepEqual(opened, ['face', 'padding']);
+});

@@ -9887,10 +9887,9 @@ export class Game {
     if (!Number.isFinite(x) || !Number.isFinite(y) || this.ui?.modal || !this.player.alive || this._driving) return;
     this.worldSelection = null;
     this.actionPulse = null;
-    this.ui?.readWayfindingAt?.(x, y);
-    if (this.ui?.modal) return;
+    if (this.ui?.readWayfindingAt?.(x, y, true) || this.ui?.modal) return;
     const { x: tx, y: ty } = this.camera.screenToTile(x, y, this.world.relief);
-    if (!this.world.inBounds(tx, ty)) return;
+    if (!this.world.inBounds(tx, ty)) { this.ui?.readWayfindingAt?.(x, y); return; }
     const near = this.nearbyNpcs();
     const at = (row) => {
       if (!this.world.inBounds(tx, row)) return null;
@@ -9903,6 +9902,9 @@ export class Game {
     // neighbouring-row allowance for procedural art) also counts on open tiles.
     const picked = at(ty) || this._projectedWorldTarget(x, y, tx, ty, near) || at(ty + 1);
     if (picked) this.worldSelection = { ...picked, at: this.playMs };
+    // The larger touch target still helps on open ground around a sign, but
+    // yields to the shopkeeper or workbench the player actually tapped.
+    else this.ui?.readWayfindingAt?.(x, y);
   }
   // Right-clicking a monster offers Examine, which opens its Monster Codex entry.
   onRightClick(x, y) { this.ui?.hideContextMenu(); if (x !== undefined) this.ui?.worldRightClick?.(x, y); }

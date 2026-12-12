@@ -94,6 +94,7 @@ import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfession
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, PILL_ROW } from './namepill.js';
 import { wayfindingSign } from './wayfindingArt.js';
+import { CLEARANCE_TOWNS, InteractionClearance, keepsClear } from './interaction-clearance.js';
 import { OverheadLayout } from './overheadlayout.js';
 import { applyRow, applyScreen, makeProjection, projectFlat, rowBoxOff } from './projection.js';
 import { bakeRelief, reliefTouches, rimOver, traceGroundTile, RELIEF_SPILL } from './relief.js';
@@ -214,6 +215,7 @@ export class Renderer {
     this._washes = [];
     this._grade = [0, 0, 0, 0];
     this.react = new ObjectReactions();
+    this.clearance = new InteractionClearance();
     this.critters = new Critters();
     this.lights = new LightPass();   // night lighting and the colour grade (lighting.js)
     this.lights.festival = this.fest = new FestivalFx();   // the island dressed for a festival on the real calendar (festivalfx.js)
@@ -525,7 +527,11 @@ export class Renderer {
         : Math.max(Math.abs(p.x - prop.x), Math.abs(p.y - prop.y)) <= 1;
       const lf = prop.offshore ? -waterDrop : tileLift(W.relief, prop.x, prop.y);
       const sortY = prop.y + (prop.mounted ? .4 : prop.art ? (TILE / 2 + prop.foot - 12) / TILE : .18);
-      drawables.push({ sortY, z: prop.mounted ? 1.1 : 1, lift: lf, draw: () => drawDistrictScenery(ctx, prop, ox, oy + lf, near ? .48 : 1) });
+      drawables.push({ sortY, z: prop.mounted ? 1.1 : 1, lift: lf, draw: () => {
+        const cx = (prop.x + .5) * TILE - ox, cy = (prop.y + .5) * TILE - oy - lf;
+        const cover = this.clearance.objectAlpha(ctx, prop, cx, cy, timeMs, prop.art ? 1 : prop.scale, prop.foot);
+        drawDistrictScenery(ctx, prop, ox, oy + lf, Math.min(cover, near ? .48 : 1));
+      } });
     }
     collectHomecomingArt(game, ctx, drawables, x0, y0, x1, y1, ox, oy);
     this.fest.collect(game, () => this.ctx, x0, y0, x1, y1, ox, oy, timeMs, trim || calm, drawables);   // festival strings and poles
@@ -574,6 +580,7 @@ export class Renderer {
       const cx = o.x * TILE + TILE / 2 - ox + jx, cy = o.y * TILE + TILE / 2 - oy - lf;
       const lit = night > 0.12 && isLightSource(o);
       const tree = o.def.type === 'tree' || o.objId === 'forest_tree';
+      const decorative = !o.sign && (type === 'scenery' || (tree && !o.depleted));
       let fade = this.react.alpha(o);
       const atGateMonument = o === gateMonument;
       if (atGateMonument) {
@@ -598,13 +605,16 @@ export class Renderer {
           const r = (20 + night * 12) * flick;
           this.atmos.pool(ctx, cx, cy - 4, r, LIT_RGB, 0.32 * night);   // a baked sprite, not a gradient a frame
         }
-        if (fade < 1 && !upper) {
+        const cover = decorative ? this.clearance.objectAlpha(ctx, o, cx, cy, timeMs) : 1;
+        const alpha = upper ? cover : Math.min(fade, cover);
+        if (alpha < 1) {
           ctx.save();
-          ctx.globalAlpha = fade;
+          ctx.globalAlpha *= alpha;
         }
-        drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? fade : 1, buildingLight, lean, trim);
+        drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? Math.min(1, fade / alpha) : 1, buildingLight, lean, trim);
         if (atGateMonument) drawGateShrineHit(ctx, game, cx, cy, calm);
-        if (fade < 1 && !upper) ctx.restore();
+        if (alpha < 1) ctx.restore();
+        if (keepsClear(o)) this.clearance.protectObject(ctx, o, cx, cy, timeMs);
         if (type === 'ferry') drawTicketAttendant(ctx, o, cx, cy, game.player, timeMs, calm);
         if (type === 'stall') drawStallShutter(ctx, o, cx, cy, game.gameHour());   // rolled up at dawn, half down at night (townlife.js)
         if (type === 'transport' && route) {
@@ -634,7 +644,12 @@ export class Renderer {
       if (right < ox || left > ox + vw || base < oy || base - fw * TILE * 1.6 - 2 * TILE > oy + vh) continue;
       const cx = o.x * TILE + fw * TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy, fade = this.react.alpha(o);
       drawables.push({ sortY: o.y + 0.4, z: 1, rise: riseMark,
-        draw: () => drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, fade, buildingLight) });
+        draw: () => {
+          const cover = this.clearance.objectAlpha(ctx, o, cx, cy, timeMs);
+          if (cover < 1) { ctx.save(); ctx.globalAlpha *= cover; }
+          drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, Math.min(1, fade / cover), buildingLight);
+          if (cover < 1) ctx.restore();
+        } });
     }
     const meal = this._meal;
     if (meal) {
@@ -694,6 +709,7 @@ export class Renderer {
     // nothing that could show is left out.
     const near = this._npcsInView || (this._npcsInView = []);
     const focus = game.player.target?.mechHealer || game.player.target;
+    const town = CLEARANCE_TOWNS.has(game.currentZoneName);
     near.length = 0;
     for (let i = 0; i < npcs.length; i++) {
       const n = npcs[i];
@@ -832,6 +848,9 @@ export class Renderer {
         });
         if (sq) ctx.restore();
         if (sp) ctx.restore();
+        if (town && !n.attackable && !n.ally && !n.temporary && n.def.role && n.def.role !== 'mark') {
+          this.clearance.protect(ctx.getTransform?.(), cx + off.x, cy + off.y - 2 - 25 * sc, 34 * sc, 40 * sc);
+        }
         if (night > 0.5 && !n.def.attackable) drawNightLamp(ctx, n, cx + off.x, cy + off.y, night, timeMs, calm);   // keeping their post after dark
         if (n.mechHealer?.alive) drawHealingBeam(ctx, n, cx + off.x, cy + off.y, ox, oy, timeMs, pj, !trim, calm);
       } });
@@ -912,6 +931,7 @@ export class Renderer {
       applyScreen(main, pj);
       this.amb.drawStanding(ctx, visObjs, ox, oy, timeMs, pj);   // the cats and town birds, upright (not warped with the ground)
     }
+    this.clearance.begin(dpr, svw, svh);
     drawables.sort((a, b) => (a.sortY - b.sortY) || (a.z - b.z));
     // Tilted, each stands at its row's scale about its feet (projection.js applyRow).
     // On raised ground (relief.js) a drawable is drawn lifted, so its row is the lifted one.
@@ -2636,17 +2656,19 @@ export class Renderer {
     if (!m) return true;
     const dpr = game.camera.dpr || 1;
     const faceH = sign.boardH ?? sign.h;
+    this.clearance?.protect(m, cx, top, sign.w, faceH);
     const y = top + faceH / 2;
     const hits = this._travelHits || (this._travelHits = []);
     const hit = hits[this._travelHitCount] || (hits[this._travelHitCount] = {});
     this._travelHitCount++;
     hit.x = (cx * m.a + y * m.c + m.e) / dpr;
     hit.y = (cx * m.b + y * m.d + m.f) / dpr;
-    hit.half = Math.max(22, (sign.w * Math.abs(m.a) + faceH * Math.abs(m.c)) / (2 * dpr));
-    const faceHalfHeight = (sign.w * Math.abs(m.b) + faceH * Math.abs(m.d)) / (2 * dpr);
-    const tapHeight = Math.max(44, faceHalfHeight * 2);
+    hit.faceHalfWidth = (sign.w * Math.abs(m.a) + faceH * Math.abs(m.c)) / (2 * dpr);
+    hit.faceHalfHeight = (sign.w * Math.abs(m.b) + faceH * Math.abs(m.d)) / (2 * dpr);
+    hit.half = Math.max(22, hit.faceHalfWidth);
+    const tapHeight = Math.max(44, hit.faceHalfHeight * 2);
     // Extra tap room goes above the crest so the roof and steps still respond to Travel.
-    hit.bottom = hit.y + (crest ? faceHalfHeight : tapHeight / 2);
+    hit.bottom = hit.y + (crest ? hit.faceHalfHeight : tapHeight / 2);
     hit.top = hit.bottom - tapHeight;
     hit.obj = obj;
     hit.cx = cx;
@@ -2657,11 +2679,12 @@ export class Renderer {
     return true;
   }
 
-  wayfindingAt(x, y) {
+  wayfindingAt(x, y, faceOnly = false) {
     let best = null, distance = Infinity;
     for (let i = 0; i < this._travelHitCount; i++) {
       const hit = this._travelHits[i], dx = x - hit.x, dy = y - hit.y;
-      if (Math.abs(dx) > hit.half || y < hit.top || y > hit.bottom) continue;
+      if (faceOnly ? (Math.abs(dx) > hit.faceHalfWidth || Math.abs(dy) > hit.faceHalfHeight)
+        : (Math.abs(dx) > hit.half || y < hit.top || y > hit.bottom)) continue;
       const d = dx * dx + dy * dy;
       if (d < distance) { best = hit.obj; distance = d; }
     }

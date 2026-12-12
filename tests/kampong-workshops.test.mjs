@@ -69,6 +69,24 @@ for (const layout of ['legacy', 'singapore']) {
       const obj = mapObject(id, x, y);
       assert.ok(approaches(obj).length, `${id} still has a safe starter route`);
     }
+    for (const [id, x, y, label] of KAMPONG_WORKSHOPS.props) {
+      const sign = mapObject(id, x, y);
+      assert.equal(sign.sign, label);
+      assert.ok(approaches(sign).length >= 2, `${label} is reachable from either side`);
+    }
+    for (const [x, y] of [[55, 69], [61, 70], [62, 68], [65, 68]]) {
+      const bank = at(x, y);
+      assert.equal(world.objectAt(bank.x, bank.y), null);
+      assert.ok(reachable(bank), 'the pond and workshop have an open walk-up');
+    }
+    for (const hive of g.bees.apiaries.find(({ id }) => id === 'kampong').hives) {
+      const { x, y } = world.legacyTile(hive);
+      assert.ok(x >= 44 && x <= 49 && y >= 74 && y <= 76, 'hives stay in the glade west of the lumber court');
+    }
+    const relocatedShop = mapObject('shophouse_row_peach', 53, 82);
+    const formerStandingTile = readResumeTask(g, { kind: 'walk', x: relocatedShop.x, y: relocatedShop.y });
+    assert.ok(formerStandingTile && !world.isBlocked(formerStandingTile.x, formerStandingTile.y),
+      'an old walk to an open tile underneath a relocated frontage resumes beside it');
 
     const [lx, ly] = KAMPONG_WORKSHOPS.lumberYard;
     const [ex, ey] = KAMPONG_WORKSHOPS.enchantCircle;

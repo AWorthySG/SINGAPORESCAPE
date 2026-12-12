@@ -6,6 +6,7 @@ import { Game } from '../src/game/game.js';
 import { collectMarinaSkyline, drawDistrictFloors, drawMarinaSkylineReflection, visibleDistrictScenery } from '../src/render/districtscenery.js';
 import { wayfindingInfo } from '../src/game/wayfinding.js';
 import { wayfindingSign } from '../src/render/wayfindingArt.js';
+import { InteractionClearance } from '../src/render/interaction-clearance.js';
 import { servingPose, ticketPresence } from '../src/render/streetlife.js';
 import { ISLAND_WATER_DROP } from '../src/render/island-mesh.js';
 
@@ -18,6 +19,20 @@ const viewpoints = [
   { x: 39, y: 149, art: 'trail_marker' }, // Sungei Buloh
   { x: 49, y: 96, art: 'buoy_pile' }, // Sentosa
 ];
+
+test('foreground clearance uses the painted screen bounds and resets each frame', () => {
+  const clear = new InteractionClearance();
+  const flat = { a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 };
+  const shifted = { ...flat, f: -84 };
+  clear.begin(2, 320, 200);
+  assert.equal(clear.alpha(flat, 100, 54, 30, 20), 1, 'no protected sign has been drawn yet');
+  clear.protect(flat, 100, 50, 40, 24);
+  assert.ok(clear.alpha(shifted, 100, 96, 30, 20) < 0.5, 'a later prop overlaps the face after projection');
+  assert.equal(clear.alpha(flat, 100, 96, 30, 20), 1, 'the same prop at a different screen row stays opaque');
+  assert.equal(clear.alpha(flat, 134, 55, 30, 20), 1, 'slightly grazing the face does not fade a prop');
+  clear.begin(2, 320, 200);
+  assert.equal(clear.alpha(shifted, 100, 96, 30, 20), 1, 'earlier frames cannot fade unrelated scenery');
+});
 
 test('painted accents follow the relocated viewpoints and stay off travel lanes', () => {
   const { world } = new Game({ layout: 'singapore' });
@@ -74,6 +89,24 @@ test('the Celestial Peaks entrance keeps its own stone and a readable level acro
   assert.equal(labels.at(-1), 'Lv 360+');
   assert.ok(art.w <= 140 && art.boardH < art.h);
   assert.equal(wayfindingSign(ctx, obj, info), art, 'the painted stone is reused');
+});
+
+test('Kampong Glam workshop signs paint the destination separately from the direction', () => {
+  const labels = [], colours = [];
+  const paint = new Proxy({
+    measureText: text => ({ width: text.length * 6 }),
+    createLinearGradient: () => ({ addColorStop: (_, colour) => colours.push(colour) }),
+    fillText: text => labels.push(text),
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  const ctx = { canvas: { ownerDocument: { createElement: () => ({ getContext: () => paint }) } } };
+  const obj = { sign: 'Forge & Enchanting →', def: { type: 'scenery' } };
+  const info = wayfindingInfo({ zoneAt: () => ({ name: 'Kampong Glam' }) }, obj);
+  assert.equal(info.rows[0].bearing, 'East');
+  const art = wayfindingSign(ctx, obj, info);
+  assert.deepEqual(colours, ['#fff5dd', '#e7d9b9']);
+  assert.equal(labels.join(' '), 'Forge & Enchanting');
+  assert.ok(art.w <= 140 && art.boardH < art.h);
+  assert.equal(wayfindingSign(ctx, obj, info), art, 'the enamel board is reused');
 });
 
 test('doorstep tiles reach the path and decorative paving leaves the terrain as it was', () => {

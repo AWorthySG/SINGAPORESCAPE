@@ -118,13 +118,12 @@ test('boss drills use actual attack geometry and a defeat reports the fatal patt
 
 test('Kampong Glam shophouses use the depth treatment and the lower layer stays opaque', () => {
   const { world } = fresh();
-  for (const [objId, x, y] of [['shophouse_row_mint', 53, 73], ['shophouse_row_peach', 60, 75]]) {
+  for (const [objId, x, y] of [['shophouse_row_mint', 47, 79], ['shophouse_row_peach', 53, 82]]) {
     const row = world.objectAt(x, y);
-    assert.equal(row?.objId, objId, 'the original south-gate row is still in place');
+    assert.equal(row?.objId, objId, 'the shophouse sits clear of the workshop courtyards');
     assert.ok(isDepthShop(row));
+    assert.ok(world.landmarks.includes(row), 'the relocated row still uses the landmark draw pass');
   }
-  assert.ok(world.landmarks.some((o) => world.zoneAt(o.x, o.y)?.name === 'Kampong Glam' && isDepthShop(o)),
-    'the new town streets also have a layered shophouse');
   const slices = [];
   const ctx = { globalAlpha: 1, save() {}, restore() { this.globalAlpha = 1; }, drawImage(...args) { slices.push([this.globalAlpha, ...args.slice(1)]); } };
   const expected = [[.4, 0, 0, 200, 80, 0, 0, 100, 40], [1, 0, 80, 200, 20, 0, 40, 100, 10]];

@@ -79,10 +79,11 @@ guardPageShift();   // taps landing off-target after the iPhone keyboard (see in
 clickSecondFingerTaps();
 
 game.ui = ui;
-ui.readWayfindingAt = (x, y) => {
-  const sign = renderer.wayfindingAt(x, y);
-  if (sign) ui.openWayfinding(sign);
-  else game.examineObject(lookOnlyAt(game, x, y));   // a tapped palm or old woodland says what it is
+ui.readWayfindingAt = (x, y, faceOnly = false) => {
+  const sign = renderer.wayfindingAt(x, y, faceOnly);
+  if (sign) { ui.openWayfinding(sign); return true; }
+  if (!faceOnly) game.examineObject(lookOnlyAt(game, x, y));   // a tapped palm or old woodland says what it is
+  return false;
 };
 game.input = input;
 game.audio = new Sfx(game.bus);

@@ -23,6 +23,7 @@
 //     zone, or by a skilling ground players stand at for hours.
 import { OBJECTS } from './objects.js';
 import { SKILLING_GROUND } from './bestiaryPlace.js';
+import { KAMPONG_WORKSHOPS } from './kampongWorkshops.js';
 
 export const STATION_GAP = 4;   // tiles kept clear round every MRT station
 
@@ -31,7 +32,11 @@ export const STATION_GAP = 4;   // tiles kept clear round every MRT station
 // default), 'sand', 'shore' (land beside the water), 'water', or 'eaves' (hung off a shophouse row).
 export const LANDMARK_PLAN = [
   { region: 'Kampong Glam', at: [58, 70], reach: 16, outskirts: true, keepOut: [46, 46, 70, 64],   // out of the south gate, not on the plaza
-    lm: ['shophouse_row_mint', 'shophouse_row_peach', 'hdb_block', 'golden_dome_hall', 'dragon_playground'],
+    landmarkKeepOut: KAMPONG_WORKSHOPS.landmarkKeepOut, propKeepOut: KAMPONG_WORKSHOPS.propKeepOut,
+    landmarkBounds: [44, 65, 72, 82],
+    // Preserve the photo approaches and the Lion of Light's hall entrance.
+    landmarkAnchors: { golden_dome_hall: [60, 81], dragon_playground: [48, 73] },
+    lm: ['golden_dome_hall', 'dragon_playground', 'hdb_block', 'shophouse_row_mint', 'shophouse_row_peach'],
     props: [['kopitiam_table', 2], ['kopitiam_stool', 2], ['hawker_stall_noodle', 1], ['hawker_stall_drinks', 1], ['void_deck_bench', 1],
       ['heritage_lamp', 2], ['signboard', 1], ['trishaw', 1], ['bougainvillea_pot', 2], ['letterbox_bank', 1], ['laundry_pole', 1], ['five_foot_lantern', 2, 'eaves']] },
   { region: 'Chinatown', at: [85, 56], reach: 14,
@@ -224,19 +229,29 @@ export function placeLandmarks(ctx) {
     }
     const spots = Float64Array.from(keys).sort().map((k) => k % (MW * MH));
     const at = (k) => [k % MW, Math.floor(k / MW)];
+    const propKeptClear = (x, y) => plan.propKeepOut?.some(([left, top, right, bottom]) =>
+      x >= left && x <= right && y >= top && y <= bottom);
     for (const entry of plan.lm || []) {
       const [objId, where = 'land', art] = Array.isArray(entry) ? entry : [entry];
       const [w, d] = OBJECTS[objId].footprint;
-      for (const k of spots) {
+      const anchor = plan.landmarkAnchors?.[objId];
+      const fixed = anchor && K(anchor[0] + Math.floor((w - 1) / 2), anchor[1] - Math.floor(d / 2));
+      const candidates = anchor ? [fixed, ...spots] : spots;
+      for (const k of candidates) {
         const [x, y] = at(k);
         if (!free(x, y) || (where !== 'water' && nearSpawn(x, y))) continue;   // (a quick look at the middle first)
         // (x, y) is the footprint's middle; it stands on its front-left tile.
         const ax = x - Math.floor((w - 1) / 2), ay = y + Math.floor(d / 2);
         if (plan.keepOut && ax + w > plan.keepOut[0] - 1 && ax <= plan.keepOut[2] + 1 && ay >= plan.keepOut[1] - 1 && ay - d < plan.keepOut[3] + 1) continue;
+        const bounds = plan.landmarkBounds;
+        if (bounds && (ax < bounds[0] || ay - d + 1 < bounds[1] || ax + w - 1 > bounds[2] || ay > bounds[3])) continue;
+        if (k !== fixed && plan.landmarkKeepOut?.some(([left, top, right, bottom]) =>
+          ax + w > left && ax <= right && ay >= top && ay <= bottom)) continue;
         const fit = landmarkFits(objId, ax, ay, where);
         if (!fit) continue;
         const landmark = take(objId, ax, ay, fit.tiles);
         if (art) landmark.art = art;
+        if (plan.landmarkKeepOut && k !== fixed) landmark.wasWalkable = true;
         for (const [rx, ry] of fit.ring) reserved[K(rx, ry)] = 1;
         placed.push({ objId, x: ax, y: ay, region: plan.region });
         break;
@@ -253,7 +268,8 @@ export function placeLandmarks(ctx) {
         for (const p of placed) {
           if (!left || p.region !== plan.region || !/^shophouse_row_/.test(p.objId)) continue;
           const x = p.x + OBJECTS[p.objId].footprint[0], y = p.y;
-          if (!inB(x, y) || objAt(x, y) || !walkable(x, y) || nearSpawn(x, y)) continue;
+          if (!inB(x, y) || objAt(x, y) || !walkable(x, y) || nearSpawn(x, y)
+            || (plan.landmarkKeepOut && propKeptClear(x, y))) continue;
           take(objId, x, y, [[x, y]]);
           left--;
         }
@@ -262,7 +278,7 @@ export function placeLandmarks(ctx) {
       let i = from[where] || 0;
       for (; left && i < spots.length; i++) {
         const [x, y] = at(spots[i]);
-        if (plan.propKeepOut?.some(([l, t, r, b]) => x >= l && x <= r && y >= t && y <= b)) continue;
+        if (propKeptClear(x, y)) continue;
         if (!propFits(objId, x, y, where)) continue;
         const prop = take(objId, x, y, [[x, y]]);
         if (plan.propKeepOut) prop.wasWalkable = true;
