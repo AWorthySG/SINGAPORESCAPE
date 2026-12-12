@@ -37,5 +37,11 @@ export const COMBAT_XP_RATE = 0.014;
 // Life skills (every skill outside combat) earn this much more on top: the owner
 // asked for them to level a little faster (x1.25), then about 25% faster again.
 export const LIFE_XP_BOOST = 1.5625;
+// Gathering and production actions only. Quest rewards and other XP grants
+// keep the normal life skill rate.
+export const RESOURCE_XP_MULT = 1.20;
+export const GATHER_RATE_MULT = 1.10;
+export const MAKE_SPEED = 1.25;
+export const GATHER_SPEED = 1.25 * GATHER_RATE_MULT;
 
 export const DAY_CYCLE_MS = 10 * 60 * 1000; // one full day/night cycle = 10 real minutes
