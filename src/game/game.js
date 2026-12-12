@@ -3141,9 +3141,9 @@ export class Game {
   lifeCostBlocked(ab) { return !!ab.lifeCost && this.player.hp <= this.maxHp() * LIFE_COST_FLOOR; }
   abilityCostText(ab) {
     const coins = this.abilityCoinCost(ab);
-    const life = ab.lifeCost ? ` and ${Math.round(ab.lifeCost * 100)}% of your life` : '';
-    if (coins) return `${coins} coins${life}`;
-    return ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your life` : 'free';
+    const life = ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your current life` : '';
+    if (coins) return life ? `${coins} coins and ${life}` : `${coins} coins`;
+    return life || 'free';
   }
   _payAbility(ab) {
     const coins = this.abilityCoinCost(ab);
@@ -8033,7 +8033,7 @@ export class Game {
       return;
     }
     // A signature weapon is made for one class, even when its type is yours too.
-    if (cls && sigBarred(cls.id, s.id)) { this.msg(`The ${item.name} was made for ${aOrAn(CLASS_BY_ID[item.signature.classId].name)}'s hand: it's a trophy for you, or something to trade.`); return; }
+    if (cls && sigBarred(cls.id, s.id)) { this.msg(`Only ${aOrAn(CLASS_BY_ID[item.signature.classId].name)} can wield ${item.name}.`); return; }
     if (eq.classId && cls?.id !== eq.classId && (cls || eq.tackleBox)) {
       this.msg(`${item.name} is reserved for the ${CLASS_BY_ID[eq.classId].name} class.`, 'system');
       return;

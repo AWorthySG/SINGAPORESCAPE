@@ -111,7 +111,8 @@ import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice,
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { rankBadgeHTML } from '../render/rankart.js';   // a ranked monster's badge (Young to Divine)
-import { abilitiesFor, CLASS_TECHNIQUES } from '../data/abilities.js';
+import { abilitiesFor, ACTIVE_STRIKE_NOTE, CLASS_TECHNIQUES } from '../data/abilities.js';
+import { SHORTBOW_ARROWS } from '../game/volleys.js';
 import { weaknessOf, armourTierOf, ARMOUR_TIERS, levelFlatDmg } from '../game/combat.js';
 import { isBone } from '../data/bones.js';
 import { RACES, RACE_BONUS, raceOf, weaponsFor, weaponTypeName, WEAPON_VS_RACE } from '../data/races.js';
@@ -170,6 +171,20 @@ import { raceBadgeSrc } from '../render/raceart.js';
  *  skill it powers (the flexing Strength, the wizard, the archer). */
 const ATTR_ART = { str: 'skill-strength', int: 'skill-magic', dex: 'skill-ranged' };
 const KNOWLEDGE_SUBJECT_ART = { econ: 'item-coins', math: 'spell-maths_strike', english: 'item-codex_quill' };
+
+function skillStrikeDetails(ab, weaponType) {
+  const strike = ab.kind === 'attack' ? ab : ab.strike;
+  if (!strike) return '';
+  const hits = ab.mode === 'magic' ? 1 : strike.hits || 1;
+  const multiplier = `${strike.dmgMul ?? 1}× base damage`;
+  const details = [multiplier];
+  if (weaponType === 'shortbow') {
+    details.push(`${hits} ${hits === 1 ? 'spread' : 'spreads'} of ${SHORTBOW_ARROWS} arrows`);
+  } else if (hits > 1) details.push(`${hits} hits`);
+  if (strike.aoe) details.push(`Splash within ${strike.aoe} ${strike.aoe === 1 ? 'tile' : 'tiles'} of ${strike.groundAim ? 'the aimed spot or target' : 'the target'}`);
+  if (strike.guaranteed) details.push('Rolls at least half of max damage');
+  return `<br><span class="sk-meta">${escapeHtml(details.join(' · '))}</span>`;
+}
 
 function classPortraitHTML(classId, size) {
   const src = heroArtSrc(classId);
@@ -2367,7 +2382,7 @@ export class UI {
     const rk = this.game.equipment.masteryRank(id), lines = this.game.equipment.enchantLines(id, copy), rl = this.game.equipment.refineLevel(id, copy);
     // A boss's signature weapon: whose it is and which class it's made for.
     const sig = item.signature;
-    let html = (sig ? `<div class="gt-sig">Signature weapon of ${escapeHtml(getNpc(sig.boss).name)} · for ${escapeHtml(CLASS_BY_ID[sig.classId].name)}</div>` : '')
+    let html = (sig ? `<div class="gt-sig">${escapeHtml(CLASS_BY_ID[sig.classId].name)} signature weapon · ${escapeHtml(getNpc(sig.boss).name)}</div>` : '')
       + signatureAbilitiesHTML(item)
       // An ordinary weapon's special attack: signature ones are described just above.
       + (item.spec && !item.spec.signature ? `<div class="gt-spec"><b>Special · ${escapeHtml(item.spec.name)}</b> · ${item.spec.cost}% Special energy: `
@@ -4304,19 +4319,21 @@ export class UI {
     const standard = baseline.find((ab) => ab.key === 'C');
     const alternate = CLASS_TECHNIQUES[cls.id];
     const row = (ab, selection = '') => {
-      const cost = own ? g.abilityCostText(ab) : cls.id === 'merchant' && ab.cost ? 'paid in coins' : ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your life` : 'free';
+      const cost = own ? g.abilityCostText(ab) : cls.id === 'merchant' && ab.cost ? 'costs coins' : ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your current life` : 'free';
       const locked = own && !g.abilityUnlocked(ab);
       const bits = [cost, `${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown`];
       if (ab.unlock > 1) bits.push(`from combat level ${ab.unlock}`);
       if (selection) bits.push(selection);
+      const weapon = own && set.includes(ab) ? g.weaponType() : cls.weapon;
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
-        + `<span><b><kbd>${ab.key}</kbd> ${escapeHtml(ab.name)}</b> <i class="sk-meta">${escapeHtml(bits.join(' · '))}</i><br>${escapeHtml(ab.desc)}</span></div>`;
+        + `<span><b><kbd>${ab.key}</kbd> ${escapeHtml(ab.name)}</b> <i class="sk-meta">${escapeHtml(bits.join(' · '))}</i><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}</span></div>`;
     };
     const active = set.find((ab) => ab.key === 'C');
     const rows = set.filter((ab) => !alternate || (ab !== standard && ab !== alternate)).map((ab) => row(ab)).join('');
     const heading = own ? 'for the weapon in your hand' : `with ${aOrAn(WEAPON_TYPE_NAMES[cls.weapon].toLowerCase())}`;
     const skills = `<div class="cp-head"><b>Skills</b> · ${heading}</div><div class="cp-list">${rows}</div>`;
-    if (!alternate || !standard) return skills;
+    const note = `<div class="cp-head">${escapeHtml(ACTIVE_STRIKE_NOTE)} The damage floor is based on your strongest basic attack.</div>`;
+    if (!alternate || !standard) return skills + note;
 
     const chosen = own && g.classTechnique === alternate.id;
     const selected = chosen ? alternate : standard;
@@ -4325,7 +4342,7 @@ export class UI {
     const canEquip = own && g.abilityUnlocked(next);
     const choose = own ? `<div class="dialogue-options"><button type="button" class="dialogue-option cb-technique" data-technique="${chosen ? '' : alternate.id}"${canEquip ? '' : ' disabled'}>${canEquip ? `Equip ${escapeHtml(next.name)}` : `Unlocks at combat level ${next.unlock}`}</button></div><div class="cb-technique-status" role="status"></div>` : '';
     return skills + '<div class="cp-head"><b>C skill choice</b> · equip between fights</div>'
-      + `<div class="cp-list">${row(standard, selection(standard))}${row(alternate, selection(alternate))}</div>${choose}`;
+      + `<div class="cp-list">${row(standard, selection(standard))}${row(alternate, selection(alternate))}</div>${choose}${note}`;
   }
 
   /** A skill button's hover card: name, key, cost, cooldown and what it does. */
@@ -4335,9 +4352,8 @@ export class UI {
       : g.queuedAbility?.id === ab.id ? 'Queued · press again to cancel'
       : g.armedAbility === ab.id ? 'Armed for your next attack'
       : g.abilityActive(ab.id) ? 'Active'
-      : cd > 0 ? `Ready in ${+(cd * TICK_MS / 1000).toFixed(1)}s` : g.lifeCostBlocked(ab) ? 'Too hurt to pay for it in life' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
-    const damageFloor = ab.kind === 'attack' || ab.strike ? '<br>Minimum base damage beats a basic attack.' : '';
-    return `<b>${escapeHtml(ab.name)}</b> (${ab.key})<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}${damageFloor}<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>`;
+      : cd > 0 ? `Ready in ${+(cd * TICK_MS / 1000).toFixed(1)}s` : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
+    return `<b>${escapeHtml(ab.name)}</b> (${ab.key})<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>`;
   }
 
   // ---------------- First-time tips ----------------
