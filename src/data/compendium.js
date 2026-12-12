@@ -1373,7 +1373,7 @@ export const CHAPTERS = [
         body: [
           `Board the **MRT** at any station and ride to another for ${MRT_FARE} coins. The Wilderness and Pulau Hantu are not on the network: walk there.`,
           () => ({ table: { head: ['Station'], rows: mrtRows() } }),
-          'The Codex\'s Go button rides the MRT for you when it is quicker.',
+          `Auto Quest and **Go** routes take the MRT when it gets you there faster and you have the ${MRT_FARE}-coin fare in your bag. They can combine an MRT ride with a walk or ferry.`,
         ],
         see: ['regions', 'home'],
       },
