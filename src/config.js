@@ -1,6 +1,7 @@
 // Global tuning constants.
 export const TILE = 32;            // pixel size of one world tile
 export const MONUMENT_ART_BOX = Object.freeze([76, 196, 16]); // width, height, foot offset in world pixels
+export const BESTIARY_ART_REVISION = '?v=10'; // painted bodies, moving parts and portraits
 export const TICK_MS = 600;        // RuneScape game tick (0.6s)
 export const COMBAT_BEAT_MS = 300; // player attack clock: weapon speeds count these beats
 export const ACTIVE_SKILL_DAMAGE_MULT = 1.15;

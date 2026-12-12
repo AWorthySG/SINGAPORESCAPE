@@ -31,7 +31,14 @@ for (const [key, gaps] of Object.entries(PAINT_GAPS)) {
 }
 const cutoutProfile = (src) => {
   const key = src?.match(/(?:^|\/)assets\/(.+)\.webp(?:[?#].*)?$/)?.[1];
-  return Object.hasOwn(MATTED_ART, key) ? MATTED_ART[key] : null;
+  if (!Object.hasOwn(MATTED_ART, key)) return null;
+  // The old gap coordinates and rim trimming only fit the original paintings.
+  // The repainted creatures already have transparent edges and intentional gaps.
+  if (key.startsWith('creatures/')) {
+    const revision = src.match(/[?&]v=([^&#]+)/)?.[1];
+    if (revision && revision !== '3') return null;
+  }
+  return MATTED_ART[key];
 };
 export const hasWhiteMatte = (src) => !!cutoutProfile(src);
 

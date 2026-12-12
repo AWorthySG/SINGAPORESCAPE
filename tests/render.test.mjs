@@ -311,7 +311,7 @@ test('the starter bosses and first wildlife batch ship their native lossless pai
   };
   for (const [group, ids] of [['bosses', bosses], ['species', species]]) for (const id of ids) {
     const path = `assets/creatures/${group}/${id}.webp`;
-    assert.equal(portraitFor(id, getNpc(id)).src, `${path}?v=6`, `${id} refreshes the cached portrait`);
+    assert.equal(portraitFor(id, getNpc(id)).src, `${path}?v=10`, `${id} refreshes the cached portrait`);
     const file = new URL(`../${path}`, import.meta.url);
     const art = readFileSync(file);
     assert.equal(art.toString('ascii', 12, 16), 'VP8L', `${id} uses lossless WebP`);
@@ -715,7 +715,7 @@ test('the regional hunt art ships at source detail in the current lossless portr
   const species = WILDLIFE.filter((entry) => entry.hunt).map(({ family }) => family);
   for (const id of [...bosses, ...species]) {
     const { src } = portraitFor(id, getNpc(id));
-    assert.match(src, /\.webp\?v=5$/, id);
+    assert.match(src, /\.webp\?v=10$/, id);
     const art = readFileSync(new URL(`../${src.split('?')[0]}`, import.meta.url));
     assert.equal(art.toString('ascii', 12, 16), 'VP8L', id);
     const [w, h] = webpSize(art);
