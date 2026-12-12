@@ -2,6 +2,8 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { TICK_MS } from '../src/config.js';
+import { AWORTHY_RESOLVE } from '../src/data/abilities.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_CREST_REWARDS, AWORTHY_EQUIPMENT, AWORTHY_SETS, AWORTHY_WEAR_LEVEL } from '../src/data/aworthyEquipment.js';
 import { CLASSES, SECONDARY_WEAPON, canWear, canWield, sigBarred } from '../src/data/classes.js';
 import { CRAFT } from '../src/data/crafting.js';
@@ -28,6 +30,9 @@ function hero(id) {
 }
 const level = (g, skill, n) => { g.skills.xp[skill] = xpForLevel(n); };
 const entry = (id) => AWORTHY_EQUIPMENT.find((gear) => gear.id === id);
+const wearArmour = (g, pieces) => {
+  for (const id of pieces) g.equipment.set(getItem(id).equip.slot, id);
+};
 
 test('every class has both final-tier weapon types and five compatible armour pieces with their painted art', () => {
   const gear = AWORTHY_EQUIPMENT.map(({ id }) => getItem(id));
@@ -146,9 +151,81 @@ test('wearing the final-tier Vanguard set applies its combat bonus', () => {
   const g = hero('swordsman');
   const [set] = AWORTHY_SETS;
   const strength0 = g.equipment.bonuses().strength;
-  for (const id of set.pieces) g.equipment.set(getItem(id).equip.slot, id);
+  wearArmour(g, set.pieces);
   assert.equal(g.equipment.bonuses().strength - strength0, set.bonus.strength);
   assert.equal(g.equipment.get('head'), 'aworthy_full_helm');
+});
+
+test('only a complete matching A-Worthy armour set grants Resolve', () => {
+  const g = hero('swordsman');
+  const [vanguard, pathfinder] = AWORTHY_SETS;
+  const resolveIds = () => g.currentAbilities().filter(({ id }) => id === AWORTHY_RESOLVE.id).map(({ id }) => id);
+  for (const id of vanguard.pieces) g.inventory.add(id, 1);
+  assert.deepEqual(resolveIds(), [], 'owning all three pieces does not grant the skill');
+  wearArmour(g, [...vanguard.pieces.slice(1), pathfinder.pieces[0]]);
+  assert.equal(g.equipment.activeAWorthySet(), undefined);
+  assert.deepEqual(resolveIds(), [], 'three A-Worthy pieces from different sets do not match');
+  g.activateAbility(AWORTHY_RESOLVE.id);
+  assert.ok(!g.abilityActive(AWORTHY_RESOLVE.id), 'direct activation also requires the complete set');
+  assert.equal(g.abilityCd[AWORTHY_RESOLVE.id] || 0, 0);
+
+  for (const set of AWORTHY_SETS) {
+    wearArmour(g, set.pieces);
+    assert.equal(g.equipment.activeAWorthySet()?.id, set.id);
+    assert.deepEqual(resolveIds(), [AWORTHY_RESOLVE.id], `${set.name} grants the same single skill`);
+  }
+});
+
+test('A-Worthy Resolve is temporary and breaking the set keeps its shared cooldown', () => {
+  const g = hero('swordsman');
+  const [vanguard, pathfinder] = AWORTHY_SETS;
+  const { id, key } = AWORTHY_RESOLVE;
+  const duration = 12000 / TICK_MS, cooldown = 60000 / TICK_MS;
+  wearArmour(g, vanguard.pieces);
+  assert.equal(key.toLowerCase(), 'shift+v');
+  assert.equal(AWORTHY_RESOLVE.cost, 0);
+  assert.equal(g.abilityCostText(AWORTHY_RESOLVE), 'free');
+
+  g.player.alive = false;
+  g.activateAbility(id);
+  assert.ok(!g.abilityActive(id));
+  g.player.alive = true;
+  g.playerStun = 1;
+  g.activateAbility(id);
+  assert.ok(!g.abilityActive(id));
+  assert.equal(g.abilityCd[id] || 0, 0, 'blocked uses spend no cooldown');
+  g.playerStun = 0;
+  g.activateAbilityKey('shift+v');
+  assert.ok(g.abilityActive(id));
+  assert.equal(g.buffMod('dmg'), 0.2);
+  assert.equal(g.buffMod('reduce'), 0.15);
+  assert.equal(g.abilityCd[id], cooldown);
+
+  const advance = (ticks) => {
+    for (let i = 0; i < ticks; i++) { g.tickCount++; g._tickCombatResources(); }
+  };
+  advance(duration - 1);
+  assert.ok(g.abilityActive(id), 'Resolve lasts until the end of its last full tick');
+  advance(1);
+  assert.ok(!g.abilityActive(id));
+  assert.equal(g.buffMod('dmg'), 0);
+  assert.equal(g.buffMod('reduce'), 0);
+  assert.equal(g.abilityCd[id], cooldown - duration);
+  advance(cooldown - duration);
+  g.activateAbility(id);
+  assert.ok(g.abilityActive(id));
+
+  g.equipment.clearSlot('head');
+  assert.ok(!g.abilityActive(id), 'taking off a required piece immediately ends Resolve');
+  assert.ok(!g.currentAbilities().some((ability) => ability.id === id));
+  assert.equal(g.buffMod('dmg'), 0);
+  assert.equal(g.buffMod('reduce'), 0);
+  for (const set of [vanguard, pathfinder]) {
+    wearArmour(g, set.pieces);
+    g.activateAbility(id);
+    assert.ok(!g.abilityActive(id), 're-equipping or switching sets cannot bypass the cooldown');
+    assert.equal(g.abilityCd[id], cooldown);
+  }
 });
 
 test('the three bosses each pay their guaranteed number of crests once per native victory', () => {

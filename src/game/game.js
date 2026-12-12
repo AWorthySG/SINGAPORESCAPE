@@ -77,7 +77,7 @@ import {
   weaknessOf, WEAKNESS_BONUS, armourOf, armourMult, critChance, hitChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE,
   playerDanceVsNpc, combatXpDance, danceEvade, RHYTHM_MAX, RANGED_TYPE_DMG, combatLevelXpMult, CLASS_POWER, OPEN_WOUNDS, openWoundStacks, shatterPierce, hexStacks,
   bossTypeDmgMult, bossGrazeMult, bossBreakMult, staggerFoe, expireDamageStacks } from './combat.js';
-import { ABILITY_BY_ID, abilitiesFor, CLASS_TECHNIQUES, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
+import { ABILITY_BY_ID, abilitiesFor, AWORTHY_RESOLVE, CLASS_TECHNIQUES, ADREN_PER_HIT, ADREN_PER_HURT, CLASS_ADRENALINE, EXECUTE_BELOW, SUNDER_TICKS, LIFE_COST_FLOOR } from '../data/abilities.js';
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
 import { DOT_KINDS } from '../data/bossAbilities.js';
@@ -715,6 +715,11 @@ export class Game {
     this._preferredSpecId = null;
     this._lastAutoSpecId = null;
     this.bus.on('equipment', () => {
+      const resolve = this.stackBuffs?.[AWORTHY_RESOLVE.id];
+      if (resolve && resolve.setId !== this.equipment.activeAWorthySet()?.id) {
+        delete this.stackBuffs[AWORTHY_RESOLVE.id];
+        this.bus.emit('ability');
+      }
       const queued = this.queuedAbility || this._queuedAbilityArm;
       if (queued && queued.weapon !== this.equipment.get('weapon')) this.cancelQueuedAbility();
       if (!this._armedSpec && !this._preferredSpecId) return;
@@ -2859,11 +2864,13 @@ export class Game {
     return true;
   }
 
-  /** The action bar follows the weapon in hand and the chosen C technique. */
+  /** The action bar follows the weapon, C technique and full armour set. */
   currentAbilities() {
-    const mode = this.combatMode(), set = abilitiesFor(mode, this.jobClass);
+    const mode = this.combatMode(), base = abilitiesFor(mode, this.jobClass);
     const technique = this._equippedClassTechnique(mode);
-    return technique ? set.map((ab) => ab.key === 'C' ? technique : ab) : set;
+    const set = technique ? base.map((ab) => ab.key === 'C' ? technique : ab) : base;
+    if (this.equipment.activeAWorthySet()) set.push(AWORTHY_RESOLVE);
+    return set;
   }
 
   _canUseTechniqueChoice(ab, tell = false) {
@@ -2931,6 +2938,7 @@ export class Game {
   }
 
   requestAbility(ab) {
+    if (ab.setSkill) return this.activateAbility(ab.id);
     if (!this._canUseTechniqueChoice(ab, true)) return;
     if (this.queuedAbility?.id === ab.id || this._queuedAbilityArm?.id === ab.id) {
       this.cancelQueuedAbility();
@@ -2993,6 +3001,11 @@ export class Game {
   activateAbility(id) {
     const ab = ABILITY_BY_ID[id];
     if (!ab || !this._canUseTechniqueChoice(ab, true)) return;
+    const gearSet = ab.setSkill ? this.equipment.activeAWorthySet() : null;
+    if (ab.setSkill) {
+      if (!gearSet) { this.msg('Equip a matching A-Worthy head, body and leg set to use A-Worthy Resolve.', 'system'); return; }
+      if (!this.player.alive || this.playerStun > 0) return;
+    }
     if (!this.abilityUnlocked(ab)) { this.msg(`${ab.name} unlocks at combat level ${ab.unlock}.`, 'system'); return; }
     if ((this.abilityCd[id] || 0) > 0) { this.msg(`${ab.name} is on cooldown.`, 'system'); return; }
     if (!this.canAffordAbility(ab)) {
@@ -3013,7 +3026,7 @@ export class Game {
       this.msg(`${waitingStrike.name} is ready for your next hit. Use it before ${ab.name}.`, 'system');
       return;
     }
-    classPlaystyle(this)?.activate?.(this, ab, this._classAbilityTarget());
+    if (!ab.setSkill) classPlaystyle(this)?.activate?.(this, ab, this._classAbilityTarget());
     if (ab.kind === 'attack' && ab.instant) {
       // Instant skills fire straight away at whatever you're fighting.
       const a = this.player.action;
@@ -3040,7 +3053,7 @@ export class Game {
     this._payAbility(ab);
     this.abilityCd[id] = ab.cd;
     classSkillCue(this, ab, 'support');
-    mechAbilityUsed(this);
+    if (!ab.setSkill) mechAbilityUsed(this);
     this._abilityGains(ab);
     if (ab.kind === 'guard') {
       this.braceTicks = ab.guardTicks;
@@ -3055,6 +3068,7 @@ export class Game {
       // (the owner's call, December 2026: before, a class buff replaced the
       // last, and only the Ranger's stacked). Using one again refreshes it.
       const b = { id: ab.id, name: ab.name, ...ab.buff, until: this.tickCount + (ab.ticks || 10) };
+      if (gearSet) b.setId = gearSet.id;
       const fresh = !this.stackBuffUp(ab.id);   // topping up a running one is quiet
       this.stackBuffs[ab.id] = b;
       if (ab.rhythm) {

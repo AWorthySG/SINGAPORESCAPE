@@ -8,6 +8,7 @@ const panels = [
 
 export const PANEL_SHORTCUTS = Object.fromEntries(panels.map(([key, view]) => [view, key]));
 export const ABILITY_KEYS = ['z', 'x', 'c', 'v', 'b'];
+export const AWORTHY_RESOLVE_SHORTCUT = 'Shift+V';
 export const EQUIP_BEST_SHORTCUT = 'Shift+B';
 export const REFINE_SHORTCUT = 'Shift+R';
 export const ENCHANT_SHORTCUT = 'Shift+X';
@@ -33,6 +34,7 @@ export const KEYBOARD_GROUPS = [
     ['Use food or healing potion', 'F'], ['Toggle special attack', 'Q'],
     ['Drink assigned combat potion', COMBAT_POTION_SHORTCUT],
     ['Faith Burst', 'L'], ['Abilities', ...ABILITY_KEYS.map((key) => key.toUpperCase())],
+    ['A-Worthy Resolve (full armour set)', AWORTHY_RESOLVE_SHORTCUT],
   ]],
   ['Bank', [
     ['Deposit loot, keeping tools, coins and kept items', DEPOSIT_LOOT_SHORTCUT],

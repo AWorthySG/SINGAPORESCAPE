@@ -2,7 +2,8 @@ import { NEIGHBOURHOOD_PROFESSIONS, neighbourhoodTechniqueId } from './neighbour
 import { CLASSIC_TECHNIQUES } from './classicTechniques.js';
 import { PROFESSION_TECHNIQUES } from './professionTechniques.js';
 import { NEIGHBOURHOOD_TECHNIQUES } from './neighbourhoodTechniques.js';
-import { ACTIVE_SKILL_DAMAGE_MULT } from '../config.js';
+import { AWORTHY_RESOLVE_SHORTCUT } from './keyboard.js';
+import { ACTIVE_SKILL_DAMAGE_MULT, TICK_MS } from '../config.js';
 // Active combat abilities, each with a cooldown in game ticks. (Adrenaline,
 // which once paid for them, was taken out in December 2026: skills are free
 // apart from a Merchant's coins and a Zealot's life. `cost` is kept as the
@@ -466,7 +467,13 @@ export const CLASS_TECHNIQUES = Object.fromEntries(Object.entries(techniqueData)
   };
   return [cls, technique];
 }));
-export const ABILITY_BY_ID = Object.fromEntries([...ABILITIES, ...Object.values(CLASS_TECHNIQUES)].map((a) => [a.id, a]));
+export const AWORTHY_RESOLVE = {
+  id: 'aworthy_resolve', name: 'A-Worthy Resolve', key: AWORTHY_RESOLVE_SHORTCUT, kind: 'buff', setSkill: true,
+  artFile: 'item-aworthy_crest', cost: 0, cd: 60_000 / TICK_MS, ticks: 12_000 / TICK_MS,
+  buff: { dmg: .20, reduce: .15 },
+  desc: 'Deal 20% more damage and take 15% less damage for 12 seconds. The effect ends if you break the set.',
+};
+export const ABILITY_BY_ID = Object.fromEntries([...ABILITIES, ...Object.values(CLASS_TECHNIQUES), AWORTHY_RESOLVE].map((a) => [a.id, a]));
 
 const SLOT_ORDER = ['Z', 'X', 'C', 'V', 'B'];
 /** The five abilities on the bar, in hotkey order: your class's own where it
