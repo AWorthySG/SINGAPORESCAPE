@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { killMastery } from '../src/game/mastery.js';
 
 import { freshGame } from '../tools/balance/common.mjs';
+import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { getItem } from '../src/data/items.js';
@@ -15,6 +16,7 @@ import { equippedWeaponAppearance } from '../src/game/appearance.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
 import { captureLoadout } from '../src/game/loadouts.js';
 import { loadGame, saveGame } from '../src/game/save.js';
+import { dpsNow } from '../src/game/statsheet.js';
 
 import { BALANCE } from './balance-gate.mjs';
 /** A Corsair (or Pistoler) at level 80 holding `main` and `off`, next to a frozen huge-life dummy. */
@@ -59,6 +61,22 @@ test('Corsairs equip an owned second parang and put their shield away', () => {
   assert.equal(swings(g, t, 1).off.length, 1);
   g.equipItem(indexOf('bronze_kiteshield'));
   assert.equal(g.equipment.get('shield'), 'iron_parang');
+});
+
+test('matched scimitars and parangs have comparable single-target DPS across tiers', () => {
+  const g = new Game();
+  g.jobClass = 'corsair';
+  for (const [tier, level] of [['rune', 40], ['dragon', 60], ['eternal', 200]]) {
+    g.skills.xp.attack = xpForLevel(level);
+    const dps = (type) => {
+      const id = `${tier}_${type}`;
+      g.equipment.set('weapon', id);
+      g.equipment.set('shield', id);
+      return dpsNow(g).perSec;
+    };
+    const ratio = dps('scimitar') / dps('parang');
+    assert.ok(ratio >= 0.9 && ratio <= 1.1, `${tier} scimitar DPS is ${Math.round(ratio * 100)}% of parang DPS`);
+  }
 });
 
 test('an old parang-and-shield save preserves its items and can complete the pair later', () => {
