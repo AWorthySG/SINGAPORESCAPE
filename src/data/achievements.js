@@ -43,7 +43,7 @@ export const ACHIEVEMENTS = [
   { id: 'armed', cat: 'Collection', name: 'Armed and Ready', desc: 'Own a rune scimitar.', test: (g) => own(g, 'rune_scimitar') },
   { id: 'dragonkin', cat: 'Collection', name: 'Dragonkin', desc: 'Own a piece of Dragon equipment.', test: (g) => DRAGON_GEAR.some((id) => own(g, id)) },
   { id: 'legendary', cat: 'Collection', name: 'Legendary Loot', desc: 'Own a boss unique item.', test: (g) => UNIQUES.some((id) => own(g, id)) },
-  { id: 'pillars', cat: 'Quests', name: 'Pillars of the Island', desc: 'Earn the A-Worthy Sigil.', test: (g) => own(g, 'worthy_sigil') },
+  { id: 'pillars', cat: 'Quests', name: 'Pillars of the Island', desc: 'Earn the Sigil of the Twin Pillars.', test: (g) => own(g, 'worthy_sigil') },
   { id: 'defender', cat: 'Quests', name: 'Island Defender', desc: 'Complete the Island Defender quest.', test: (g) => g.quests.island_defender && g.quests.island_defender.state === 'done' },
   { id: 'first_task', cat: 'Slayer', name: 'Apprentice Slayer', desc: 'Complete your first Slayer task.', test: (g) => (g.slayer?.completed || 0) >= 1 },
   { id: 'task_master', cat: 'Slayer', name: 'Task Master', desc: 'Complete 10 Slayer tasks.', test: (g) => (g.slayer?.completed || 0) >= 10, progress: (g) => `${Math.min(g.slayer?.completed || 0, 10)}/10` },

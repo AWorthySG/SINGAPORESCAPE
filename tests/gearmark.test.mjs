@@ -135,7 +135,7 @@ test('the ▲ is Equip best\'s own judgement, not base stats', () => {
 const setPurpose = (g, purpose) => { g.ui = new Proxy({ _equipBestPurpose: purpose }, { get: (t, k) => (k in t ? t[k] : () => {}) }); };
 
 test('the marks follow the purpose Equip best is set to (General when none is)', () => {
-  // A level 60 Swordsman wearing the Worthy sigil: the Champion granite
+  // A level 60 Swordsman wearing the Sigil of the Twin Pillars: the Champion granite
   // amulet's monster damage wins for Packs, the sigil for General and Bosses.
   const g = newGame('swordsman', 60);
   g.equipment.set('weapon', 'rune_sword');
