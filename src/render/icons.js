@@ -1291,8 +1291,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // Items that name a sticker to borrow (`artFrom: [from, tint]`, e.g. the skill-chain goods) borrow it, tinted,
   // until their own arrives; either way that sticker's vector stays their fallback.
   for (const [id, it] of Object.entries(ITEMS)) if (it.fieldBase || it.tags?.includes('field_find')) {
-    ITEM_ART.add(id);
-    I[id] ||= I[it.fieldBase] || I.coins;
+    if (!it.artFrom) ITEM_ART.add(id);
+    I[id] ||= I[it.fieldBase] || (it.artFrom && I[it.artFrom[0]]) || I.coins;
   }
   for (const [id, it] of Object.entries(ITEMS)) if (it.artFrom) {
     if (!ITEM_ART.has(id)) { BORROW_ID[id] = it.artFrom[0]; BORROW_TINT[id] = it.artFrom[1]; }

@@ -3428,11 +3428,11 @@ export class UI {
     const g = this.game, L = g.learning;
     const render = (body) => {
       body.innerHTML = '';
-      const lvl = L.level;
+      const lvl = L.level, left = L.xpToNext;
       const head = document.createElement('div');
       head.className = 'codex-head';
-      head.innerHTML = `<span class="codex-head-art">${playIconHTML('item-codex_quill', 38)}</span><div class="codex-wis"><b>Wisdom ${lvl}</b><span>${formatNumber(Math.floor(L.xp))} xp · ${xpToNext(L.xp) > 0 ? formatNumber(xpToNext(L.xp)) + ' to next level' : 'maxed'}</span>` +
-        `<div class="codex-bar"><i style="width:${Math.round(levelProgress(L.xp) * 100)}%"></i></div></div>`;
+      head.innerHTML = `<span class="codex-head-art">${playIconHTML('item-codex_quill', 38)}</span><div class="codex-wis"><b>Wisdom ${lvl}</b><span>${formatNumber(Math.floor(L.xp))} xp · ${left > 0 ? formatNumber(left) + ' to next level' : 'maxed'}</span>` +
+        `<div class="codex-bar"><i style="width:${Math.round(L.levelProgress * 100)}%"></i></div></div>`;
       const mixed = document.createElement('button');
       mixed.className = 'wm-go'; mixed.textContent = 'Mixed revision';
       // Knowledge Strikes switch: boss specials pause for a question you can answer to interrupt them.

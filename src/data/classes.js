@@ -145,7 +145,7 @@ function classArmourAt(classId, slot, level) {
   if (!bossArmour.has(key)) {
     bossArmour.set(key, Object.keys(ITEMS).filter((id) => {
       const item = ITEMS[id];
-      return !item.fieldBase && !item.bossReward && item.equip?.family === family && item.equip?.slot === slot;
+      return !item.fieldBase && !item.bossReward && !item.sidegrade && item.equip?.family === family && item.equip?.slot === slot;
     }));
   }
   return bestClassGear(bossArmour.get(key), level);
@@ -186,7 +186,13 @@ export function equivalentArmour(id, family) {
 const _familyPieces = new Map();
 const familyPieces = (family) => {
   let list = _familyPieces.get(family);
-  if (!list) _familyPieces.set(family, (list = Object.keys(ITEMS).filter((x) => !ITEMS[x].fieldBase && !ITEMS[x].bossReward && !ITEMS[x].aworthy && ITEMS[x].equip?.family === family)));
+  if (!list) {
+    list = Object.keys(ITEMS).filter((id) => {
+      const item = ITEMS[id];
+      return !item.fieldBase && !item.bossReward && !item.aworthy && !item.sidegrade && item.equip?.family === family;
+    });
+    _familyPieces.set(family, list);
+  }
   return list;
 };
 function findEquivalentArmour(id, family) {
@@ -257,6 +263,6 @@ export function equivalentWeapon(id, type) {
   for (const w of list) if (Math.max(0, ...Object.values(ITEMS[w].equip.req || {})) <= lvl) best = w;
   return best;
 }
-// Boss uniques and boss signature weapons (bossWeapons.js) only come from their own boss, never as stand-in loot.
+// Authored rewards and workshop gear have their own sources outside the standard tier ladder.
 const UNIQUES = new Set(['tiger_kris', 'merlion_blade', 'cursed_cutlass', 'seraph_blade', 'megalodon_jaw', 'granite_maul', 'void_blade', 'leviathan_trident', 'tiger_fang',
-  ...Object.keys(ITEMS).filter((id) => ITEMS[id].fieldBase || ITEMS[id].signature || ITEMS[id].bossReward || ITEMS[id].aworthy)]);
+  ...Object.values(ITEMS).filter((it) => it.fieldBase || it.signature || it.bossReward || it.aworthy || it.sidegrade).map((it) => it.id)]);

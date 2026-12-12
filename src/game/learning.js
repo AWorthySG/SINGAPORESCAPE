@@ -3,7 +3,7 @@
 // titles mastery unlocks, and the small subject perks it grants in the game.
 // Kept apart from the combat/life skills so it can't disturb their balance.
 import { SUBJECTS, TOPICS, TOPIC_BY_ID, QUESTIONS, QUESTIONS_BY_TOPIC } from '../data/questions.js';
-import { levelForXp } from '../data/xp.js';
+import { legacyLevelForXp, legacyLevelProgress, legacyXpToNext } from '../data/xp.js';
 
 // A topic is mastered after this many correct answers, with most of the
 // recent ones right (so a lucky streak at the start doesn't count).
@@ -28,7 +28,9 @@ export class Learning {
     this.hawker = { date: null, best: 0, runs: 0 };    // hawker stall: last paid day, best profit, runs played
   }
 
-  get level() { return levelForXp(this.xp); }
+  get level() { return legacyLevelForXp(this.xp); }
+  get levelProgress() { return legacyLevelProgress(this.xp); }
+  get xpToNext() { return legacyXpToNext(this.xp); }
 
   stat(topicId) {
     return this.topics[topicId] || (this.topics[topicId] = { correct: 0, wrong: 0, recent: [], mastered: false });

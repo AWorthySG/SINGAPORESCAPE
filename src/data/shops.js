@@ -4,6 +4,7 @@ import { DIVE_GEAR, SHOP_DIVE_TIER } from './diving.js';
 import { TROWELS, SHOP_TROWEL_TIER } from './archaeology.js';
 import { SPECIES } from './orchids.js';
 import { PROFESSIONS } from './professions.js';
+import { ARMOUR_SIDEGRADE_STOCK } from './armourAlternatives.js';
 
 // Shop stock definitions.
 //   buyMul:  multiplier on item value for the price the PLAYER pays to buy.
@@ -39,12 +40,14 @@ export const SHOPS = {
       { id: 'knife', qty: 10 },
       { id: 'hunting_snare', qty: 10 },
       { id: 'bronze_dagger', qty: 5 },
+      { id: 'charcoal_wok', qty: 3 },
       { id: 'wooden_shield', qty: 5 },
       { id: 'leather_body', qty: 5 },
       { id: 'bronze_scout_hood', qty: 5 },
       { id: 'bronze_scout_jerkin', qty: 5 },
       { id: 'bronze_scout_breeches', qty: 5 },
       { id: 'bronze_med_helm', qty: 5 },
+      ...ARMOUR_SIDEGRADE_STOCK.general,
       { id: 'bronze_chainbody', qty: 5 },
       { id: 'bronze_platelegs', qty: 5 },
       { id: 'shortbow', qty: 5 },
@@ -126,6 +129,7 @@ export const SHOPS = {
       { id: 'hide_vest', qty: 10 },
       { id: 'leather_chaps', qty: 10 },
       { id: 'studded_body', qty: 6 },
+      { id: 'changi_netters_vest', qty: 4 },
       { id: 'dragonhide_coif', qty: 3 },
       { id: 'dragonhide_vambraces', qty: 3 },
       { id: 'dragonhide_chaps', qty: 3 },
@@ -171,6 +175,7 @@ export const SHOPS = {
       { id: 'mystic_hat', qty: 4 },
       { id: 'mystic_top', qty: 3 },
       { id: 'mystic_bottom', qty: 3 },
+      { id: 'ubin_wool_robe_bottom', qty: 3 },
       { id: 'air_rune', qty: 5000 },
       { id: 'water_rune', qty: 5000 },
       { id: 'earth_rune', qty: 5000 },
