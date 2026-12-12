@@ -116,8 +116,8 @@ function openVistaTile(world, x, y, region, kind, halfWidth, reserved, stops) {
   return kind === 'land' || nearShore(world, x, y, offshore);
 }
 
-function nearestVistaTile(anchor, fits) {
-  for (let r = 0; r <= VISTA_SEARCH; r++) {
+function nearestVistaTile(anchor, fits, radius = VISTA_SEARCH) {
+  for (let r = 0; r <= radius; r++) {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
@@ -366,6 +366,164 @@ function drawPlazaPavers(ctx, x, y, tx, ty) {
 
 const SKYLINE_WIDTH = 328, SKYLINE_HEIGHT = 82, SKYLINE_REFLECTION = 14;
 const SKYLINE_FRAME = [7, 128, 1043, 261];  // building paint without the transparent margin
+const COAST_WIDTH = 224, COAST_HEIGHT = 50, COAST_SEARCH = 7;
+// Changi's ferry and Coney's beach path face different water in the two
+// layouts. St John's south shore and the Tuas basin move with their parcels.
+const COAST_VIEWS = [
+  { id: 'changi', origin: [293, 47], offshore: [10, 6], legacyOffshore: [2, 10], width: 165, height: 34 },
+  { id: 'st-johns', origin: [105, 257], width: 206, height: 44 },
+  { id: 'coney', origin: [360, 193], offshore: [6, 14], legacyOffshore: [35, -16], width: 190, height: 46 },
+  { id: 'tuas', origin: [130, 307], width: 212, height: 48 },
+];
+const coastPictures = new Map();
+
+function silhouette(ctx, colour, points) {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(...points[i]);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function cargoShip(ctx, x, scale) {
+  ctx.save();
+  ctx.translate(x, 46);
+  ctx.scale(scale, scale);
+  silhouette(ctx, '#426875', [[0, -9], [8, -9], [9, -13], [95, -13], [103, -16], [96, 0], [9, 0]]);
+  ctx.fillStyle = '#a9b7a7';
+  ctx.fillRect(10, -22, 13, 9);
+  ctx.fillRect(14, -27, 7, 5);
+  ctx.fillRect(18, -31, 1, 6);
+  ctx.fillStyle = '#76979c';
+  ctx.fillRect(32, -19, 16, 6);
+  ctx.fillRect(49, -23, 15, 10);
+  ctx.fillRect(66, -18, 16, 5);
+  ctx.fillRect(11, -6, 82, 1);
+  ctx.restore();
+}
+
+function casuarina(ctx, x, y, height) {
+  const width = height * .22;
+  ctx.fillStyle = '#66877a';
+  ctx.fillRect(x - 1, y - height * .72, 2, height * .72);
+  silhouette(ctx, '#5e8578', [[x + 1, y - height], [x + width * .74, y - height * .67],
+    [x + width, y - height * .28], [x + width * .65, y - height * .16], [x, y - height * .24],
+    [x - width * .9, y - height * .19], [x - width, y - height * .42], [x - width * .6, y - height * .59]]);
+}
+
+function quayCrane(ctx, x, y, scale) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  silhouette(ctx, '#5d798c', [[-5, 0], [-11, 0], [-7, -24], [-9, -33], [3, -40], [13, -40],
+    [36, -30], [36, -27], [11, -31], [6, -30], [11, 0], [5, 0], [1, -26], [-2, -26]]);
+  ctx.fillStyle = '#738f9c';
+  ctx.fillRect(-8, -14, 17, 3);
+  ctx.fillRect(28, -29, 1, 16);
+  ctx.fillRect(24, -14, 8, 2);
+  ctx.restore();
+}
+
+const COAST_PAINT = {
+  changi(ctx) {
+    cargoShip(ctx, 134, .57);
+    cargoShip(ctx, 20, 1.17);
+    ctx.fillStyle = '#a9c8bd';
+    ctx.fillRect(35, 48, 100, 1);
+    ctx.fillRect(156, 48, 38, 1);
+  },
+  'st-johns'(ctx) {
+    silhouette(ctx, '#829f96', [[9, 43], [19, 36], [34, 31], [47, 30], [61, 33], [73, 40], [99, 43], [96, 45], [12, 45]]);
+    silhouette(ctx, '#729483', [[66, 45], [86, 39], [98, 32], [115, 22], [132, 19], [148, 22],
+      [162, 29], [180, 31], [200, 40], [218, 45], [211, 48], [79, 48]]);
+    silhouette(ctx, '#a5b2a0', [[92, 45], [128, 42], [163, 43], [210, 46], [198, 48], [115, 48]]);
+  },
+  coney(ctx) {
+    silhouette(ctx, '#8ca897', [[5, 46], [22, 35], [67, 28], [92, 30], [124, 24], [147, 29], [175, 28], [215, 42], [220, 48], [13, 48]]);
+    for (const [x, y, h] of [[38, 43, 24], [54, 46, 32], [68, 44, 27], [81, 45, 21], [116, 44, 28],
+      [132, 44, 36], [146, 46, 29], [158, 47, 28], [173, 46, 32], [187, 46, 21]]) casuarina(ctx, x, y, h);
+    silhouette(ctx, '#a2ae98', [[15, 47], [45, 44], [80, 46], [134, 44], [167, 46], [216, 47], [198, 49], [49, 49]]);
+  },
+  tuas(ctx) {
+    quayCrane(ctx, 32, 44, .88);
+    quayCrane(ctx, 119, 44, 1);
+    quayCrane(ctx, 175, 44, .83);
+    ctx.fillStyle = '#8d9b99';
+    ctx.fillRect(56, 32, 29, 12);
+    ctx.fillRect(86, 37, 23, 7);
+    ctx.fillStyle = '#adac96';
+    ctx.fillRect(59, 30, 23, 4);
+    ctx.fillRect(83, 35, 18, 4);
+    silhouette(ctx, '#7795a0', [[9, 43], [213, 43], [220, 47], [206, 48], [16, 48]]);
+  },
+};
+
+function coastPicture(id) {
+  if (coastPictures.has(id)) return coastPictures.get(id);
+  const canvas = document.createElement('canvas');
+  canvas.width = COAST_WIDTH;
+  canvas.height = COAST_HEIGHT;
+  const ctx = canvas.getContext?.('2d');
+  if (ctx) COAST_PAINT[id](ctx);
+  coastPictures.set(id, ctx ? canvas : null);
+  return coastPictures.get(id);
+}
+
+function coastWaterFits(world, x, y, width) {
+  const half = Math.ceil((width - TILE) / (2 * TILE));
+  // Leave the whole painted silhouette over water, with room around fishing,
+  // moorings and boardwalks. The nearest land can still frame the view.
+  for (let ty = y - 2; ty <= y + 1; ty++) {
+    for (let tx = x - half; tx <= x + half; tx++) {
+      if (!world.inBounds(tx, ty) || world.terrainAt(tx, ty) !== TERRAIN.WATER
+          || world.objectAt?.(tx, ty) || world.boardwalkAt?.(tx, ty)) return false;
+    }
+  }
+  return nearShore(world, x, y, true);
+}
+
+function coastInView(x, y, spec, ox, oy, vw, vh, waterDrop, margin = 0) {
+  const px = (x + .5) * TILE - ox, py = (y + .5) * TILE - oy + waterDrop;
+  return px + spec.width / 2 >= -margin && px - spec.width / 2 <= vw + margin
+    && py >= -margin && py - spec.height <= vh + margin;
+}
+
+function coastAnchors(world) {
+  return COAST_VIEWS.map((spec) => {
+    const [x, y] = spec.origin;
+    const at = world.authoredTile?.({ x, y }) || { x, y };
+    const [dx, dy] = (world.layout === 'singapore' ? spec.offshore : spec.legacyOffshore) || [0, 0];
+    return { spec, anchor: { x: at.x + dx, y: at.y + dy }, tile: undefined };
+  });
+}
+
+/** Paint one distant cutout on the existing world depth pass. Placement and
+ *  art are cached independently and resolve only near their viewpoints. */
+export function collectCoastalBackdrop(drawables, getCtx, world, ox, oy, vw, vh, waterDrop = 0) {
+  if (typeof document === 'undefined' || !document.createElement || !world.inBounds || !world.terrainAt) return;
+  const coast = sceneryFor(world).coast ||= coastAnchors(world);
+  for (const view of coast) {
+    const { spec, anchor } = view;
+    if (view.tile === undefined) {
+      if (!coastInView(anchor.x, anchor.y, spec, ox, oy, vw, vh, waterDrop, COAST_SEARCH * TILE)) continue;
+      view.tile = nearestVistaTile(anchor, (tx, ty) => coastWaterFits(world, tx, ty, spec.width), COAST_SEARCH);
+    }
+    const at = view.tile;
+    if (!at || !coastInView(at.x, at.y, spec, ox, oy, vw, vh, waterDrop)) continue;
+    const art = coastPicture(spec.id);
+    if (!art) return;
+    const x = (at.x + .5) * TILE - ox - spec.width / 2, y = (at.y + .5) * TILE - oy + waterDrop - spec.height;
+    drawables.push({ sortY: at.y + .5 - 12 / TILE, z: 1, lift: -waterDrop, draw: () => {
+      const ctx = getCtx();
+      ctx.save();
+      ctx.globalAlpha *= .64;
+      ctx.drawImage(art, x, y, spec.width, spec.height);
+      ctx.restore();
+    } });
+    return;
+  }
+}
 
 function marinaSkyline(world, ox, oy, vw, vh, waterDrop) {
   const { x, y } = sceneryFor(world).skyline;
@@ -384,7 +542,7 @@ function marinaSkyline(world, ox, oy, vw, vh, waterDrop) {
 /** The painted buildings stand upright over their row of water. */
 export function collectMarinaSkyline(drawables, getCtx, world, ox, oy, vw, vh, waterDrop = 0) {
   const skyline = marinaSkyline(world, ox, oy, vw, vh, waterDrop);
-  if (!skyline) return;
+  if (!skyline) return false;
   const { left, py, sortY } = skyline;
   // Keep the same depth as surrounding scenery while projecting the body
   // and its reflection from the same lowered waterline.
@@ -395,6 +553,7 @@ export function collectMarinaSkyline(drawables, getCtx, world, ox, oy, vw, vh, w
     ctx.drawImage(skylineImage, ...SKYLINE_FRAME, left, py - SKYLINE_HEIGHT, SKYLINE_WIDTH, SKYLINE_HEIGHT);
     ctx.restore();
   } });
+  return true;
 }
 
 /** Only the reflection follows the plane of the water. */

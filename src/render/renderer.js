@@ -1,6 +1,6 @@
 import { drawHomeAlbum, drawHomeTextile, drawIslandScarf } from './islandlife.js';
 import { drawHeritageBank, drawHeritageServiceCue, drawMarketValance, heritageLocations, heritageService, paintHeritageTiles } from './heritagewalk.js';
-import { collectMarinaSkyline, drawDistrictFloors, drawDistrictScenery, drawMarinaSkylineReflection, drawTravelPost, visibleDistrictScenery } from './districtscenery.js';
+import { collectCoastalBackdrop, collectMarinaSkyline, drawDistrictFloors, drawDistrictScenery, drawMarinaSkylineReflection, drawTravelPost, visibleDistrictScenery } from './districtscenery.js';
 import { collectHomecomingArt } from './homecoming-art.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { trackInfo } from '../game/bossfinder.js';
@@ -300,7 +300,7 @@ export class Renderer {
   }
 
   /** Paint one tile's worth of a ground texture; false if it isn't ready. */
-  _groundTile(g, t, x, y, sx, sy) {
+  _groundTile(g, t, x, y, sx, sy, span = TILE + 0.5) {
     const tex = this.groundTex;
     if (!tex?.ready) return false;
     const k = GROUND_TEX_PX / TILE;
@@ -314,7 +314,7 @@ export class Renderer {
       for (const [v, w] of vs) { if ((r -= w) < 0) { if (v.naturalWidth !== 0) img = v; break; } }
     }
     if (!img || img.naturalWidth === 0) return false;
-    g.drawImage(img, (x % k) * TILE, (y % k) * TILE, TILE, TILE, sx, sy, TILE + 0.5, TILE + 0.5);
+    g.drawImage(img, (x % k) * TILE, (y % k) * TILE, TILE, TILE, sx, sy, span, span);
     return true;
   }
 
@@ -512,7 +512,9 @@ export class Renderer {
     // Depth-sorted drawables.
     const drawables = [];
     this._travelHitCount = 0;
-    collectMarinaSkyline(drawables, () => ctx, W, ox, oy, vw, vh, waterDrop);
+    if (!collectMarinaSkyline(drawables, () => ctx, W, ox, oy, vw, vh, waterDrop)) {
+      collectCoastalBackdrop(drawables, () => ctx, W, ox, oy, vw, vh, waterDrop);
+    }
     this.critters.collectStanding(main, W, ox, oy, drawables);
     if (this._rimSeen) this._rimSeen.clear(); else this._rimSeen = new Set();   // terrace lips redrawn this frame (_rimOcclude)
     const isLightSource = (o) => o.def.type === 'fire' || o.def.type === 'furnace' || o.def.type === 'range' ||
@@ -1991,7 +1993,10 @@ export class Renderer {
     // the water's extras (terrainfx.js), baked into the chunk once.
     // It runs a few rows at a time over the next frames (see _polishChunk).
     cnv.fx = null;
-    const fill = (sg, t) => this._groundFill(sg, t), opts = { low: !!this.game.lowFx };
+    const fill = (sg, t) => this._groundFill(sg, t);
+    const opts = { low: !!this.game.lowFx, paintEdgeMaterial: (sg, t, x, y, sx, sy) => {
+      if (t === TERRAIN.STONE) this._groundTile(sg, t, x, y, sx, sy, TILE);
+    } };
     cnv.fxJob = fx.bakeSteps(g, w, tx0, ty0, tx1, ty1, fill, opts);
     // Raised ground (relief.js) goes on last, over the finished flat ground.
     if (reliefTouches(w.relief, tx0, ty0 - 1, tx1, ty1 + RELIEF_SPILL)) cnv.fxJob = this._reliefSteps(cnv.fxJob, g, tx0, ty0, tx1, ty1, fill, opts);

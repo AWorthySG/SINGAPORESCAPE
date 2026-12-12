@@ -24,13 +24,19 @@ const PAVING_SEAMS = {
   gate: { vertical: .024, horizontal: .024, tone: -.025, split: .54, stagger: true },
 };
 const SAND_MARKS = {
-  ripple: { half: 3.4, point: -1.05, tint: .042 },
-  shingle: { half: 1.75, point: -2, tint: -.075 },
-  duff: { half: 2.15, point: -1.9, tint: -.09 },
-  silt: { half: 3.1, point: -1.5, tint: -.065 },
+  ripple: { half: 5.2, point: -1.35, tint: .061 },
+  shingle: { half: 2.15, point: -2.2, tint: -.081 },
+  duff: { half: 2.45, point: -1.9, tint: -.092 },
+  silt: { half: 4.25, point: -1.15, tint: -.072 },
 };
 const STANDARD_MARK = { half: 2.4, point: -1.55, tint: -.053 };
-const ROCK_MARK = { half: 2.7, point: -1.24, tint: -.035 };
+const ROCK_MARK = { half: 3.8, point: -2.6, tint: -.088 };
+const FROST_MARK = { half: 4.4, point: -1.85, tint: .071 };
+// [half length, cross width, tonal change] for one weathered trail scuff.
+const TRAIL_MARKS = {
+  earth: [8.7, 2.1, -.083], clay: [9, 1.55, -.089], forest: [7.8, 2.5, -.095],
+  garden: [7.2, 2, .076], sand: [9.3, 1.5, -.081], scree: [6.7, 2.3, .092], ruin: [8.1, 2.35, -.10],
+};
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
@@ -92,11 +98,14 @@ function naturalCorner(x, z, neighbours) {
     else if (tile.terrain === T.SAND) sand++;
   }
   if (!count) return null;
-  const swathe = fieldNoise(x, z, 11, 51), grain = fieldNoise(x, z, 3, 79);
-  const field = .66 * swathe + .34 * grain;
+  // Long, irregular bands of sunlight and smaller cool pockets use the
+  // same two samples for every shared corner, regardless of its chunk.
+  const swathe = fieldNoise(x * .74 + z * .24, z * 1.24 - x * .24, 11, 51);
+  const grain = fieldNoise(x, z, 3.5, 79);
+  const field = .76 * swathe + .24 * grain;
   const growth = grass / count;
-  const sun = (field - .5) * lerp(.15, .31, growth);
-  const shade = (swathe - .5) * .055 * growth;
+  const sun = (field - .5) * lerp(.17, .38, growth);
+  const shade = (swathe - .5) * .095 * growth;
   // Damp sand cools and darkens at the tide line, sharing the same corner
   // sample on both sides of a chunk boundary.
   const wet = water * sand / count / 3;
@@ -104,8 +113,9 @@ function naturalCorner(x, z, neighbours) {
     clamp01(g / count + sun * .81 - wet * .085),
     clamp01(b / count + sun * lerp(1, .28, growth) - shade - wet * .043)];
   if (rock) {
-    const frost = clamp01((fieldNoise(x, z, 6, 91) - .42) / .36);
-    rgb = blend(rgb, FROST_RGB, frost * frost * (3 - 2 * frost) * .57 * rock / count);
+    const drift = fieldNoise(x * .76 + z * .38, z * 1.25, 6, 91);
+    const frost = clamp01((drift - .37) / .39);
+    rgb = blend(rgb, FROST_RGB, frost * frost * (3 - 2 * frost) * .61 * rock / count);
   }
   return { field, rgb, wet };
 }
@@ -125,10 +135,20 @@ function waterCorner(x, z, neighbours, width, height) {
     }
   }
   if (!wet) return null;
-  const noise = (hash(x, z, 23) - .5) * .027;
-  let rgb = [r / wet + noise, g / wet + noise, b / wet + noise];
   const shore = neighbours.length - wet;
-  if (shore) rgb = blend(rgb, [sr / shore, sg / shore, sb / shore], shore === 1 ? .23 : .42);
+  // Broad, diagonal bands suggest deeper channels and sunlit water. Sampling
+  // them at the existing mesh corners keeps them still and joins the chunks.
+  const current = fieldNoise(x + z * .65, z * .8, 14, 113);
+  const depth = (current - .5) * .088;
+  const grain = (hash(x, z, 23) - .5) * .014;
+  let rgb = [clamp01(r / wet + depth * .75 + grain), clamp01(g / wet + depth + grain),
+    clamp01(b / wet + depth * .55 + grain)];
+  if (shore) {
+    // The shore palette gives wetland silt, reefs and pale sand different
+    // colours. Soft irregular bands let them taper into open water.
+    const shelf = .15 + .125 * shore + .13 * current;
+    rgb = blend(rgb, [sr / shore, sg / shore, sb / shore], shelf);
+  }
   return edge < 3 ? blend(ISLAND_OCEAN_RGB, rgb, edge / 3) : rgb;
 }
 
@@ -176,6 +196,30 @@ function solidRect(out, x, z, heights, left, top, right, bottom, rgb) {
   rect(out, x, z, heights, left, top, right, bottom, [rgb, rgb, rgb, rgb], .24);
 }
 
+function paintTrailWear(out, x, z, floor, shades, profile, north, east, south, west, random) {
+  const eastPath = east.terrain === T.PATH, westPath = west.terrain === T.PATH;
+  const northPath = north.terrain === T.PATH, southPath = south.terrain === T.PATH;
+  const horizontal = Number(eastPath) + Number(westPath), vertical = Number(northPath) + Number(southPath);
+  let dx = 1, dz = 0;
+  if (horizontal === 1 && vertical === 1) {
+    // At a bend, follow the line between the two connecting trail edges.
+    dx = .707;
+    dz = (eastPath === southPath ? -1 : 1) * .707;
+  } else if (vertical > horizontal || (vertical === horizontal && hash(x, z, 15) > .5)) {
+    dx = 0;
+    dz = 1;
+  }
+  const [half, width, tone] = TRAIL_MARKS[profile?.path] || TRAIL_MARKS.earth;
+  const along = (hash(x, z, 4) - .5) * 5, across = (hash(x, z, 5) - .5) * 11;
+  const cx = (x + .5) * TILE + dx * along - dz * across;
+  const cz = (z + .5) * TILE + dz * along + dx * across;
+  const span = half * (.77 + (random - .74) * 1.55), y = floor + .24;
+  const surface = shades[across < 0 ? 0 : 2];
+  vertex(out, cx - dx * span, cz - dz * span, y, surface);
+  vertex(out, cx + dx * span, cz + dz * span, y, tint(surface, tone * .38));
+  vertex(out, cx + dx * span * .25 - dz * width, cz + dz * span * .25 + dx * width, y, tint(surface, tone));
+}
+
 function paintTop(out, world, x, z, tile, natural, water, north, east, south, west) {
   const { terrain, heights, floor, ramp, zone, profile, base } = tile;
   const random = hash(x, z);
@@ -189,13 +233,13 @@ function paintTop(out, world, x, z, tile, natural, water, north, east, south, we
   const light = Math.max(0, floor) * .0007;
   const shades = natural ? natural.map(({ rgb }) => light ? tint(rgb, light) : rgb) : [0, 1, 2, 3].map((i) => {
     const corner = hash(x + (i === 1 || i === 2 ? 1 : 0), z + (i >= 2 ? 1 : 0), 23);
-    const variation = profile?.paving === 'gate' ? .027 : paved ? .056 : .033;
+    const variation = profile?.paving === 'gate' ? .027 : paved ? .056 : path ? .018 : .033;
     const surface = tint(base, (random - .5) * variation + (corner - .5) * .027 + light);
     if (!path) return surface;
     // Dust picks up a little of the verge colour at the roadside corners.
     const before = path[(i + 3) % 4], after = path[i];
     const verge = after.natural ? after : before.natural ? before : null;
-    return verge ? blend(surface, verge.base, .13) : surface;
+    return verge ? blend(surface, verge.base, .20) : surface;
   });
   rect(out, x, z, heights, 0, 0, 1, 1, shades, 0, random > .5);
 
@@ -222,14 +266,17 @@ function paintTop(out, world, x, z, tile, natural, water, north, east, south, we
   } else if (grassy(terrain)) {
     const field = (natural[0].field + natural[1].field + natural[2].field + natural[3].field) / 4;
     const theme = profile?.grass || (terrain === T.DARKGRASS ? 'woodland' : 'meadow');
-    paintMeadowDetails(out, x, z, floor, base, theme, field);
+    paintMeadowDetails(out, x, z, floor, shades[Math.floor(random * 4)], theme, field);
+  } else if (path && random > .74) {
+    paintTrailWear(out, x, z, floor, shades, profile, north, east, south, west, random);
   } else if (random > (terrain === T.STONE ? .87 : .74)) {
     // Ripples follow the shore rather than repeating a single orientation.
     // Scatter uses the same one triangle per mark as the other ground.
-    const u = .18 + .55 * hash(x, z, 4), v = .23 + .49 * hash(x, z, 5);
+    const u = .22 + .53 * hash(x, z, 4), v = .25 + .47 * hash(x, z, 5);
     const px = (x + u) * TILE, pz = (z + v) * TILE;
     const sand = terrain === T.SAND;
-    const mark = terrain === T.STONE ? ROCK_MARK : (sand && SAND_MARKS[profile?.sand]) || STANDARD_MARK;
+    const mark = terrain === T.STONE ? (random > .95 ? FROST_MARK : ROCK_MARK)
+      : (sand && SAND_MARKS[profile?.sand]) || STANDARD_MARK;
     const y = floor + .24;
     const surface = natural ? blend(blend(shades[0], shades[1], u), blend(shades[3], shades[2], u), v) : base;
     const fleck = tint(surface, mark.tint), lightEdge = tint(fleck, .029);
