@@ -469,7 +469,7 @@ test('the new starter signatures keep their identity when another class defeats 
   }
 });
 
-test('every ordinary profession weapon and tackle box drops at its tier in the world', (t) => {
+test('ordinary profession weapons and tackle boxes drop at their tier, while high tiers are crafted', (t) => {
   const { npcSpawns } = buildWorld();
   const monsters = new Set(npcSpawns.map(({ npcId }) => npcId).filter((id) => !getNpc(id).boss));
   const weaponTypes = new Set(PROFESSIONS.map(({ weapon }) => weapon));
@@ -480,8 +480,13 @@ test('every ordinary profession weapon and tackle box drops at its tier in the w
   const weaponsAndBoxes = Object.values(ITEMS).filter((item) => !item.signature && !item.aworthy && !item.bossReward && !item.fieldBase
     && !regional.has(item.id) && (weaponTypes.has(item.equip?.weaponType) || item.equip?.tackleBox));
 
-  for (const { id } of weaponsAndBoxes) {
+  for (const { id, highTier } of weaponsAndBoxes) {
     const sources = itemSources(id).filter((s) => s.kind === 'drop' && s.chance > 0);
+    if (highTier) {
+      assert.equal(sources.length, 0, `${id} is craft-only`);
+      assert.ok(CRAFT.some((recipe) => recipe.result === id), `${id} has a crafting recipe`);
+      continue;
+    }
     assert.ok(sources.some((s) => monsters.has(s.npcId)), `${id} drops from a monster on the map`);
     // All bosses are above the Bronze tier.
     if (!id.startsWith('bronze_')) assert.ok(sources.some((s) => ALL_BOSS_IDS.includes(s.npcId)), `${id} drops from a boss`);

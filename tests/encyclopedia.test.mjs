@@ -163,7 +163,7 @@ test('the Codex shows the Fisher tackle box slot, progression and crafting sourc
   const id = 'bronze_tackle_box';
   assert.match(itemKind(id), /^Tackle box slot/);
   const html = itemEntryHTML(g, id);
-  assert.match(html, /of 28 tackle boxes/);
+  assert.match(html, /of 38 tackle boxes/);   // 19 tiers and their fieldwork fittings
   assert.match(html, /Wear \(tackle box · Fisher/);
   assert.match(html, /Where it comes from[\s\S]*Made[\s\S]*Smithing/);
   assert.match(itemEntryHTML(g, 'aworthy_tackle_box'), /Where it comes from[\s\S]*Made[\s\S]*Crafting/);

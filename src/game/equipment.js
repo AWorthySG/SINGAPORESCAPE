@@ -307,7 +307,7 @@ export class Equipment {
     const b = { attack: 0, strength: 0, defence: 0, ranged: 0, magic: 0, magicStr: 0, dance: 0 };
     for (const set of ARMOUR_SETS) {
       if (set.pieces.every((id) => this._wearing(id))) {
-        for (const k of Object.keys(set.bonus)) b[k] += set.bonus[k];
+        for (const k of Object.keys(set.bonus)) b[k] = (b[k] || 0) + set.bonus[k];
       }
     }
     return b;

@@ -29,7 +29,7 @@ const SIGNATURE = {
   juggernaut: 'Warhammers strike slowly, cleave nearby foes and hit constructs harder.',
   gladiator: `A two-handed sword reaches 3 tiles and cleaves for ${pct(CLEAVE_SHARE['2h_sword'])}% damage. It can catch foes within 3 tiles of you or your target.`,
   lancer: 'Long spears that strike from 4 tiles away.',
-  brawler: `Claw hits build Open Wounds. Each stack adds ${pct(OPEN_WOUNDS.per)}% to the damage you deal to that foe. Gain one stack per second, up to ${OPEN_WOUNDS.max}.`,
+  brawler: `Both claws and kerambits build Open Wounds. Gain up to one stack per second, each adding ${pct(OPEN_WOUNDS.per)}% damage against that foe, up to ${OPEN_WOUNDS.max} stacks.`,
   samurai: 'Block a blow with Scabbard Check, then use Iaijutsu on the same foe for extra damage and armour pierce.',
   halberdier: 'A halberd strikes from 3 tiles away and sweeps through nearby foes.',
   archer: `Each shortbow shot uses one arrow and fires ${Volley.SHORTBOW_ARROWS} at the target. It also fires an extra arrow at up to ${Volley.SHORTBOW_FAN_FOES} other foes within ${Volley.SHORTBOW_FAN_TILES} tiles, for ${pct(Volley.SHORTBOW_FAN_SHARE)}% damage each.`,
@@ -90,7 +90,10 @@ export function classPerks(classId) {
       : { icon: '🌀', label: 'No cleave', text: 'Basic attacks hit one foe.' });
   }
   if (canDualWield(w, classId)) out.push({ icon: '⚔️', label: 'Dual wield', text: DUAL_LINE[classId] || `Equip a second ${weaponTypeName(type)} for an off-hand strike.` });
-  const sec = SECONDARY_WEAPON[classId]; if (sec) out.push({ icon: '🔁', label: 'Second weapon', text: `Can also wield ${WEAPON_TYPE_NAMES[sec]}` });
+  const sec = SECONDARY_WEAPON[classId];
+  if (sec) out.push({ icon: '🔁', label: 'Second weapon', text: classId === 'brawler'
+    ? `Claws strike as one pair and can cause bleeding. Two kerambits strike separately, with the second hit at ${pct(OFFHAND_SHARE)}% power.`
+    : `Can also wield ${WEAPON_TYPE_NAMES[sec]}` });
   if (eq.bonuses?.crit) out.push({ icon: '💥', label: 'Critical', text: `+${eq.bonuses.crit} percentage points of critical hit chance on every ${PAIRED.has(type) ? 'pair of ' : ''}${weaponTypeName(type)}`, chip: `+${eq.bonuses.crit} pp` });
   const vs = WEAPON_VS_RACE[type];
   if (vs?.strong.length) out.push({ icon: '🎯', label: 'Strong against', text: raceList(vs.strong) });

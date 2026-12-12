@@ -145,7 +145,8 @@ function classArmourAt(classId, slot, level) {
   if (!bossArmour.has(key)) {
     bossArmour.set(key, Object.keys(ITEMS).filter((id) => {
       const item = ITEMS[id];
-      return !item.fieldBase && !item.bossReward && !item.sidegrade && item.equip?.family === family && item.equip?.slot === slot;
+      return !item.fieldBase && !item.bossReward && !item.sidegrade && !item.aworthy && !item.highTier
+        && item.equip?.family === family && item.equip?.slot === slot;
     }));
   }
   return bestClassGear(bossArmour.get(key), level);
@@ -189,7 +190,7 @@ const familyPieces = (family) => {
   if (!list) {
     list = Object.keys(ITEMS).filter((id) => {
       const item = ITEMS[id];
-      return !item.fieldBase && !item.bossReward && !item.aworthy && !item.sidegrade && item.equip?.family === family;
+      return !item.fieldBase && !item.bossReward && !item.aworthy && !item.highTier && !item.sidegrade && item.equip?.family === family;
     });
     _familyPieces.set(family, list);
   }
@@ -265,4 +266,4 @@ export function equivalentWeapon(id, type) {
 }
 // Authored rewards and workshop gear have their own sources outside the standard tier ladder.
 const UNIQUES = new Set(['tiger_kris', 'merlion_blade', 'cursed_cutlass', 'seraph_blade', 'megalodon_jaw', 'granite_maul', 'void_blade', 'leviathan_trident', 'tiger_fang',
-  ...Object.values(ITEMS).filter((it) => it.fieldBase || it.signature || it.bossReward || it.aworthy || it.sidegrade).map((it) => it.id)]);
+  ...Object.values(ITEMS).filter((it) => it.fieldBase || it.signature || it.bossReward || it.aworthy || it.highTier || it.sidegrade).map((it) => it.id)]);

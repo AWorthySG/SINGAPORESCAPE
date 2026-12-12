@@ -1,6 +1,6 @@
 import { BOSS_REWARDS } from './bossRewards.js';
 import { balanceBossEquipment } from './bossEquipment.js';
-import { AWORTHY_CREST, AWORTHY_CREST_REWARDS } from './aworthyEquipment.js';
+import { AWORTHY_CREST, AWORTHY_CREST_REWARDS, HIGH_TIERS } from './aworthyEquipment.js';
 import { CROPS } from './trades.js';
 import { accessoriesFor, ITEMS, PRAYER_GEAR } from './items.js';
 import { BOSS_ABILITIES } from './bossAbilities.js';
@@ -764,7 +764,7 @@ for (const [index, id] of ALL_BOSS_IDS.entries()) {
   const b = BOSS_DEFS[id];
   if (BOSS_REWARDS[id]) b.trophyDrops = BOSS_REWARDS[id];
   const crests = AWORTHY_CREST_REWARDS[id];
-  if (crests) b.victoryDrops = [{ id: AWORTHY_CREST, qty: crests }];
+  if (crests) (b.victoryDrops ||= []).push({ id: AWORTHY_CREST, qty: crests });
   const lvl = b.level || 1;
   const metal = metalFor(lvl);
   const gearLevel = b.starter ? lvl : lvl + 20;
@@ -793,6 +793,10 @@ for (const [index, id] of ALL_BOSS_IDS.entries()) {
     // Farming: rare seeds, and the high-level herbs' seeds from the strongest.
     { id: seedFor(lvl), min: 2, max: 5, weight: 8 },
   ], metal, index, specialCount);
+}
+// A fixed reward alongside any crests, outside the boss's weighted hoard.
+for (const { boss, material } of HIGH_TIERS) {
+  (BOSS_DEFS[boss].victoryDrops ||= []).push({ id: material, qty: 1 });
 }
 for (const id of ALL_BOSS_IDS) NPCS[id] = BOSS_DEFS[id];
 Object.assign(NPCS, TOWNSFOLK);

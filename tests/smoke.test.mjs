@@ -286,11 +286,11 @@ test('every equippable item has its own custom icon', () => {
   assert.ok(itemIconSVG('merlion_blade', 24).includes('assets/icons/item-merlion_blade.webp'));
 });
 
-test('every item has its own painted inventory icon including workshop variants', () => {
+test('every item has painted inventory art, including tinted high tiers and fieldwork variants', () => {
   const paintedVariants = Object.keys(ITEMS).filter((id) => ITEMS[id].sidegrade);
   const empyrean = [...GLYPH_KIND_IDS.flatMap((kind) => [glyphId(kind, 7), charmId(kind, 'empyrean')]),
     'empyrean_plank', 'empyrean_nails', 'empyrean_lantern_stand'];
-  const painted = Object.keys(ITEMS);
+  const painted = Object.keys(ITEMS).filter((id) => !ITEMS[id].highTier);
   const dir = fileURLToPath(new URL('../assets/icons/', import.meta.url));
   const files = readdirSync(dir).filter((file) => /^item-.+\.webp$/.test(file)).sort();
   const expected = painted.map((id) => `item-${id}.webp`).sort();
@@ -318,6 +318,20 @@ test('every item has its own painted inventory icon including workshop variants'
   for (const id of [...empyrean, ...paintedVariants, 'rhu_surf_rod']) {
     assert.ok(ITEMS[id] && hasIcon(id), `${id} keeps a vector fallback`);
     assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`) && !itemIconSVG(id).includes('filter:'), `${id} shows its own painting`);
+  }
+  for (const [id, item] of Object.entries(ITEMS)) {
+    if (!item.highTier) continue;
+    const [donor, tint] = item.artFrom;
+    assert.ok(ITEMS[donor] && !ITEMS[donor].highTier && tint && hasIcon(id), `${id} has a painted donor, tint and fallback`);
+    if (item.fieldBase) {
+      const [baseArt, baseTint] = ITEMS[item.fieldBase].artFrom;
+      assert.equal(ITEMS[donor].fieldBase, baseArt, `${id} uses the matching fieldwork painting`);
+      assert.equal(tint, baseTint, `${id} keeps the tier colour`);
+    }
+    const src = itemArtSrc(donor);
+    assert.equal(itemArtSrc(id), src, id);
+    const icon = itemIconSVG(id);
+    assert.ok(icon.includes(src) && icon.includes(`filter:${tint}`), `${id} shows tinted art`);
   }
   // Painted items still retain a vector fallback.
   assert.ok(hasIcon('logs') && hasIcon('raw_barramundi'));
@@ -723,7 +737,7 @@ test('standard amulets, rings and capes each suit one style, with equal ladders'
   for (const [id, it] of Object.entries(ITEMS)) {
     const eq = it.equip;
     if (!eq || !ACCESSORY_SLOTS.includes(eq.slot) || /_sash$/.test(id) || separateLadders.has(id)
-      || it.bossReward || it.championGear || it.classEquipment || it.aworthy || it.fieldBase || it.sidegrade) continue;
+      || it.bossReward || it.championGear || it.classEquipment || it.aworthy || it.highTier || it.fieldBase || it.sidegrade) continue;
     const b = eq.bonuses || {};
     if (!['attack', 'strength', 'ranged', 'magic', 'dance'].some((k) => b[k])) continue;
     assert.ok(ACCESSORY_STYLE[id] || CRAFTED[id], `${id} has a style`);

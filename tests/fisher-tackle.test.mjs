@@ -20,7 +20,7 @@ const equip = (game, id) => game.equipItem(game.inventory.slots.findIndex((s) =>
 
 test('each quiver tier has a Fisher-only tackle box with an acquisition recipe', () => {
   const ids = Object.keys(ITEMS).filter((id) => id.endsWith('_quiver'));
-  assert.equal(ids.length, 14);
+  assert.equal(ids.length, 19);
   for (const quiver of ids) {
     const id = quiver.replace('_quiver', '_tackle_box');
     const item = ITEMS[id];

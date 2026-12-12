@@ -87,6 +87,9 @@ const RANGED_OFFHAND_MULT = 4.2;
 // Compare against the strongest alternative the same class can equip.
 // Slower secondary weapons need a larger bonus to compete with fast signatures.
 const SLOT_COMPETITION = {
+  // One pair of claws makes one direct strike. Two kerambits get another
+  // strike at 60%, and both contribute haste. Leave room for the claw bleed.
+  aworthy_claws: 3.95,
   aworthy_parang: 7.6, aworthy_crossbow: 4.9, aworthy_chakram: 5.1,
   aworthy_kerambit: 3.1, aworthy_toya: 2.8, aworthy_casting_rod: 2.9, aworthy_dagger: 2.75,
   // The Delivery Rider's bag swings slowly since it moved to melee (#858): at
@@ -116,12 +119,17 @@ const WEAPON_DAMAGE_MULT = {
   aworthy_laptop: 1.28, aworthy_kettlebell: 1.26,
 };
 export function aworthyBonuses(group, base, id) {
-  if (group === 'tome') return { magic: 260, magicStr: 40, defence: 84, magPct: 18, prayer: 16 };
-  if (group === 'cape') return { attack: 50, strength: 58, ranged: 70, magic: 55, magicStr: 12, dance: 88, defence: 42, crit: 6, bossDmg: 10, lifesteal: 4 };
-  const multiplier = SLOT_COMPETITION[id] ?? STAT_MULT[group];
+  if (group === 'tome') return { magic: 390, magicStr: 60, defence: 126, magPct: 18, prayer: 16 };
+  if (group === 'cape') return { attack: 75, strength: 87, ranged: 105, magic: 83, magicStr: 18, dance: 132, defence: 63, crit: 6, bossDmg: 10, lifesteal: 4 };
+  // Move the crest gear up together, retaining the existing relative weights
+  // and keeping percentage bonuses separate from flat stats. A weapon's grip
+  // provides defence independently of the type's offensive multiplier.
+  const multiplier = 1.5 * (SLOT_COMPETITION[id] ?? STAT_MULT[group]);
   const bonuses = Object.fromEntries(Object.entries(base).map(([stat, amount]) => [
-    stat, SCALING_STATS.has(stat) ? Math.round(amount * multiplier) : amount,
+    stat, SCALING_STATS.has(stat) ? Math.round(amount * (group === 'weapon' && (stat === 'defence' || stat === 'hp')
+      ? 1.5 * STAT_MULT.weapon : multiplier)) : amount,
   ]));
+  if (id === 'aworthy_claws' && base.attack) bonuses.haste += 20;
   if (group === 'weapon' && WEAPON_DAMAGE_MULT[id] && (base.attack || base.ranged || base.magic || base.dance)) {
     const stat = base.magic ? 'magPct' : 'atkPct';
     bonuses[stat] = Math.ceil((100 + (base[stat] || 0)) * WEAPON_DAMAGE_MULT[id] - 100);
@@ -129,10 +137,34 @@ export function aworthyBonuses(group, base, id) {
   return bonuses;
 }
 
-export const AWORTHY_SETS = [
+// Six distinct steps from the previous equipment to the crest workshop. Keep
+// a bigger final jump for A-Worthy. Speed, reach and attack type never change.
+export function highTierBonuses(tier, base, peak) {
+  const share = 0.18 + (tier.level - 500) * 0.0011;
+  const bonuses = {};
+  for (const [stat, end] of Object.entries(peak)) {
+    if (stat === 'tier') continue;
+    const start = base[stat] || 0;
+    const value = Math.round(start + (end - start) * share);
+    if (value) bonuses[stat] = value;
+  }
+  return bonuses;
+}
+
+// Only the five crest sets grant A-Worthy Resolve. Every workshop range
+// rewards a matching helm, body and legs with a smaller stat bonus.
+const WORKSHOP_SETS = [
   ['vanguard', 'Vanguard', ['full_helm', 'platebody', 'platelegs'], { defence: 120, attack: 45, strength: 60 }],
   ['pathfinder', 'Pathfinder', ['scout_hood', 'scout_jerkin', 'scout_breeches'], { attack: 55, strength: 45, critDmg: 12 }],
   ['windrunner', 'Windrunner', ['hide_coif', 'hide_body', 'hide_chaps'], { ranged: 105, defence: 30 }],
   ['luminary', 'Luminary', ['hat', 'robe_top', 'robe_bottom'], { magic: 105, magicStr: 20 }],
   ['moonstep', 'Moonstep', ['headdress', 'dancer_top', 'dancer_skirt'], { dance: 135, defence: 45 }],
-].map(([id, name, keys, bonus]) => ({ id: `aworthy_${id}`, name: `A-Worthy ${name}`, pieces: keys.map((key) => `aworthy_${key}`), bonus }));
+];
+function armourSets(key, label, scale) {
+  return WORKSHOP_SETS.map(([id, name, pieces, bonus]) => ({
+    id: `${key}_${id}`, name: `${label} ${name}`, pieces: pieces.map((piece) => `${key}_${piece}`),
+    bonus: Object.fromEntries(Object.entries(bonus).map(([stat, value]) => [stat, Math.round(value * scale)])),
+  }));
+}
+export const HIGH_TIER_SETS = HIGH_TIERS.flatMap(({ key, name, level }) => armourSets(key, name, 0.5 + level / 1000));
+export const AWORTHY_SETS = armourSets('aworthy', 'A-Worthy', 1.6);

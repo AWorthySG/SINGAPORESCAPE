@@ -33,7 +33,7 @@ import { CHAMPION_GEAR } from './championGear.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
 import { TRADE_ITEMS } from './islandTrades.js';
 import { PROFESSIONS } from './professions.js';
-import { AWORTHY_CREST, AWORTHY_EQUIPMENT, AWORTHY_WEAR_LEVEL, aworthyBonuses } from './aworthyEquipment.js';
+import { AWORTHY_CREST, AWORTHY_EQUIPMENT, AWORTHY_WEAR_LEVEL, aworthyBonuses, HIGH_TIERS, highGearId, highTierBonuses } from './aworthyEquipment.js';
 import { ARMOUR_SIDEGRADES } from './armourAlternatives.js';
 import { WEAPON_SIDEGRADES } from './weaponSidegrades.js';
 import { ACCESSORY_SIDEGRADES } from './accessorySidegrades.js';
@@ -1606,17 +1606,45 @@ for (const it of Object.values(RAW)) {
 // carry over. The grip in each two-handed weapon is already in the base stats.
 RAW[AWORTHY_CREST] = { name: 'A-Worthy crest', icon: '🏅', value: 900000, stackable: true,
   examine: 'Earned from the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon. Bring it to a crafting table to make A-Worthy equipment.' };
+for (const tier of HIGH_TIERS) {
+  RAW[tier.material] = { name: tier.materialName, icon: '💎', value: 500 * tier.level, stackable: true,
+    highTier: tier.key, artFrom: [tier.art, tier.tint],
+    examine: `${tier.finish} Use it at a crafting table to make level ${tier.level} ${tier.name} gear.` };
+}
+const workshopNames = {
+  cape: 'cape', tome: 'tome', ring: 'ring', quiver: 'quiver', bow: 'shortbow',
+  hide_body: 'hide vest', robe_bottom: 'robe skirt',
+};
 for (const { id, base, name, group } of AWORTHY_EQUIPMENT) {
-  const { equip, icon, value, spec } = RAW[base];
-  const req = group === 'cape' ? { defence: AWORTHY_WEAR_LEVEL }
-    : Object.fromEntries(Object.keys(equip.req).map((skill) => [skill, AWORTHY_WEAR_LEVEL]));
+  const source = RAW[base];
+  const { equip, icon, value, spec } = source;
+  const skills = group === 'cape' ? ['defence'] : Object.keys(equip.req);
+  const requirements = (level) => Object.fromEntries(skills.map((skill) => [skill, level]));
   const bonuses = aworthyBonuses(group, equip.bonuses, id);
   if (equip.family) Object.assign(bonuses, FAMILY_STAT[equip.family](AWORTHY_WEAR_LEVEL));
   const grip = equip.grip && { ...aworthyBonuses(group, equip.grip, id), tier: 'aworthy' };
-  RAW[id] = { name, icon, value: Math.max(7000000, 3 * value), aworthy: true,
+  const peakValue = Math.max(12000000, 5 * value);
+  const common = { ...equip, ...(group === 'tome' ? { style: 'magic' } : {}) };
+  RAW[id] = { name, icon, value: peakValue, aworthy: true,
     examine: 'Pinnacle equipment made with an A-Worthy crest and finished in pearl enamel.',
     ...(spec ? { spec } : {}),
-    equip: { ...equip, req, bonuses, ...(grip ? { grip } : {}), ...(group === 'tome' ? { style: 'magic' } : {}) } };
+    equip: { ...common, req: requirements(AWORTHY_WEAR_LEVEL), bonuses, ...(grip ? { grip } : {}) } };
+
+  const label = workshopNames[id.slice('aworthy_'.length)] || source.name.replace(/^Eternal /, '');
+  for (const tier of HIGH_TIERS) {
+    const tierGrip = grip && { ...highTierBonuses(tier, equip.grip, grip), tier: tier.key };
+    const tierBonuses = highTierBonuses(tier, equip.bonuses, bonuses);
+    if (equip.family) Object.assign(tierBonuses, FAMILY_STAT[equip.family](tier.level));
+    RAW[highGearId(tier, id)] = {
+      name: `${tier.name} ${label}`, icon: group === 'cape' ? '🧣' : icon,
+      highTier: tier.key, value: Math.round(peakValue * (tier.level - 200) / 1000),
+      artFrom: [group === 'cape' ? 'warlord_cape' : base, tier.tint],
+      examine: `${tier.finish} Made with ${tier.materialName.toLowerCase()}.`,
+      ...(spec ? { spec } : {}),
+      equip: { ...common, req: requirements(tier.level), bonuses: tierBonuses,
+        ...(tierGrip ? { grip: tierGrip } : {}) },
+    };
+  }
 }
 
 addFieldworkItems(RAW);
