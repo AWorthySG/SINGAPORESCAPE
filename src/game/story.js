@@ -280,8 +280,20 @@ export class Story {
     if (item.kind === 'choice') return;   // it waits in the journal (offerChoice said so)
     this.seen.add(item.id);
     if (item.letter) g.msg(`A letter from ${item.lines[0]?.name || 'a friend'}:`, 'system');
-    for (const l of item.lines) g.msg(`${l.name}: ${l.text}`, 'system');
+    for (const l of item.lines) this._tellLine(l);
     g.bus.emit('story');
+  }
+
+  _tellLine(line) { this.game.msg(`${line.name}: ${line.text}`, 'system'); }
+
+  _sceneChanged() {
+    const s = this.scene, line = s?.line;
+    // Only a line that actually appeared joins the Log. Back revisits an existing line.
+    if (line && this._sceneLoggedThrough != null && s.i > this._sceneLoggedThrough) {
+      this._sceneLoggedThrough = s.i;
+      this._tellLine(line);
+    }
+    this.game.bus.emit('storyscene');
   }
 
   /** Something has its eye on you (or you on it): not the time for a scene. */
@@ -308,16 +320,17 @@ export class Story {
   }
 
   /** Start a scene now (the Story tab's Replay buttons call this too). */
-  playScene(item) {
+  playScene(item, { record = true } = {}) {
     const g = this.game;
     if (item.ch) item.lines = this.sceneLines(CHAPTER_BY_ID[item.ch], item.kind);   // a choice made while it waited
     const reduce = g.reduceMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     this.scene = new Cutscene(item.lines, { reduce, kind: item.kind, title: item.title, id: item.id });
     this.scene.letter = item.letter;
+    this._sceneLoggedThrough = record ? -1 : null;
     this._focusNpc = null; this._focusFor = -1;
     this.seen.add(item.id);
     g.saveSoon = true;
-    g.bus.emit('storyscene');
+    this._sceneChanged();
     return this.scene;
   }
 
@@ -326,10 +339,10 @@ export class Story {
     const c = CHAPTER_BY_ID[chId];
     if (!c || !this.seen.has(`${chId}:${part}`) || this.scene) return null;
     return this.playScene({ id: `${chId}:${part}`, lines: this.sceneLines(c, part),
-      title: `Chapter ${CHAPTERS.indexOf(c) + 1} · ${c.title}`, kind: part });
+      title: `Chapter ${CHAPTERS.indexOf(c) + 1} · ${c.title}`, kind: part }, { record: false });
   }
 
-  sceneNext() { if (this.scene?.next()) this.game.bus.emit('storyscene'); }
+  sceneNext() { if (this.scene?.next()) this._sceneChanged(); }
   sceneBack() { if (this.scene?.back()) this.game.bus.emit('storyscene'); }
   scenePause() { if (this.scene?.togglePause()) this.game.bus.emit('storyscene'); }
   sceneSkip() { if (this.scene?.skip()) this.game.bus.emit('storyscene'); }
@@ -339,7 +352,7 @@ export class Story {
   camera(base, dt) {
     const s = this.scene;
     if (!s) return base;
-    if (s.update(dt)) this.game.bus.emit('storyscene');
+    if (s.update(dt)) this._sceneChanged();
     if (s.done) { this.scene = null; this.game.bus.emit('storyscene'); return base; }
     const pan = s.pan;
     if (pan <= 0) return base;

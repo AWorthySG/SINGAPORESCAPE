@@ -352,14 +352,21 @@ test('a dialogue prints the host name once and credits a different speaker besid
   body.querySelector('.dlg-words').focus = (opts) => { focused = opts.preventScroll; };
   const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
   globalThis.document = { createElement: el };
+  const log = [];
   const ui = {
+    game: {
+      msg: (text, cls) => log.push([text, cls]),
+      handleDialogueAction() { this.msg('Neighbour <Ming>: I can use that.', 'system'); },
+    },
     el: { modalBody: body },
     openModal(title, render) { this.modal = { title, render }; render(body); },
   };
   try {
-    openConversation(ui, { npcId: 'guide', name: 'Kampong Guide' }, {
+    openConversation(ui, { npcId: 'guide', name: 'Kampong Guide', def: { dialogue: 'guide' } }, {
       start: { speaker: 'Kampong Guide', text: 'Come and meet your neighbour.', options: [{ label: 'Hello & welcome', next: 'guest' }] },
-      guest: { speaker: 'Neighbour <Ming>', text: 'That is kind of you.' },
+      guest: { speaker: 'Neighbour <Ming>', text: 'That is kind of you.',
+        options: [{ label: 'Here it is.', action: 'handIn', next: 'said' }] },
+      said: { speaker: 'Neighbour <Ming>', text: 'I can use that.', postedToLog: true },
     });
     assert.equal(ui.modal.title, 'Kampong Guide');
     assert.match(body.innerHTML, /class="dlg-portrait" aria-hidden="true"/);
@@ -371,6 +378,21 @@ test('a dialogue prints the host name once and credits a different speaker besid
     assert.doesNotMatch(body.innerHTML, /dlg-portrait/, 'the guide does not appear to deliver the neighbour’s words');
     assert.equal(focused, true);
     assert.equal(body.scrollTop, 0);
+    ui.modal.render(body);
+    assert.deepEqual(log, [
+      ['Kampong Guide: Come and meet your neighbour.', 'system'],
+      ['You: Hello & welcome', 'system'],
+      ['Neighbour <Ming>: That is kind of you.', 'system'],
+    ], 'the Log keeps plain text and does not repeat a redrawn line');
+    options.children[0].click();
+    assert.deepEqual(log.slice(3), [
+      ['You: Here it is.', 'system'],
+      ['Neighbour <Ming>: I can use that.', 'system'],
+    ], 'an acknowledgement already logged by a quest action appears once');
+    openConversation(ui, { npcId: 'villager', name: 'Villager', def: { dialogue: 'villager' } }, {
+      start: { text: 'Good morning.' },
+    });
+    assert.equal(log.length, 5, 'ordinary social dialogue stays out of the quest transcript');
   } finally {
     if (had) Object.defineProperty(globalThis, 'document', had);
     else delete globalThis.document;

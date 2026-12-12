@@ -2,6 +2,8 @@ import { speakerArt } from './storyui.js';
 import { easeHeight } from './motion.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const QUEST_DIALOGUES = new Set(['guide', 'tutor', 'priestess', 'tempter']);
+const CLOSE = { label: 'Close' };
 
 /** Keep the farewell separate when it follows other replies. */
 export function farewellSplit(options = []) {
@@ -13,9 +15,13 @@ export function farewellSplit(options = []) {
 /** Present the NPC's existing dialogue tree through native reply buttons. */
 export function openConversation(ui, npc, tree) {
   const portrait = speakerArt(npc.artId || npc.npcId);
+  let recordConversation = QUEST_DIALOGUES.has(npc.def?.dialogue) || !!npc.def?.moral || !!npc.homecoming;
+  const log = (speaker, text) => { if (recordConversation && text) ui.game?.msg?.(`${speaker}: ${text}`, 'system'); };
   const show = (id, reply) => {
     const node = tree[id];
     if (!node || id === 'end') { ui.closeModal(); return; }
+    recordConversation ||= node.questConversation || node.options?.some(({ action }) => action?.startsWith('qc:'));
+    if (!node.postedToLog) log(node.speaker || npc.name, node.text);
     // The modal title already identifies the NPC. A different voice gets
     // its own credit beside the line, without borrowing the host's face.
     const guest = node.speaker && node.speaker !== npc.name;
@@ -45,15 +51,16 @@ export function openConversation(ui, npc, tree) {
         if (option.action) b.classList.add('talk-action');
         b.addEventListener('click', () => {
           const current = ui.modal;
-          if (picked || current?.kind !== 'dialogue') return;
+          if (picked || current?.kind !== 'dialogue' || current.render !== render) return;
           picked = true;
+          if (option !== CLOSE) log('You', option.label);
           if (option.action) ui.game.handleDialogueAction(option.action);
           // A reply can open another window, such as the skilling contracts.
           if (ui.modal === current) show(option.next || 'end', option.label);
         });
         return b;
       };
-      const choices = (main.length ? main : [{ label: 'Close' }]).map((o) => button(o));
+      const choices = (main.length ? main : [CLOSE]).map((o) => button(o));
       options.append(...choices);
       if (main.length >= 8) {
         const search = document.createElement('label');

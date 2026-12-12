@@ -1830,7 +1830,7 @@ export class Game {
       case 'islandworkshop': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu(a.obj.def.skill, a.obj), 'interact:workbench');
       case 'homemenu': return this._tickArrival(a, a.target, true, () => this.bus.emit('homeopen', a.obj.def.room ? `${a.obj.def.homeTab}:${a.obj.def.room}` : a.obj.def.homeTab), 'interact:home');   // homeui.js (a piece of furniture opens its room)
       case 'openshop': return this._tickArrival(a, a.target, true, () => this.ui?.openShop(a.shop), 'interact:shop');
-      case 'talk': return this._tickArrival(a, a.target, true, () => this.ui?.openDialogue(a.npc), 'interact:talk');
+      case 'talk': return this._tickArrival(a, a.target, true, () => this.ui?.openDialogue(a.npc, null, a.questId), 'interact:talk');
       case 'storyobj': return this._tickArrival(a, a.target, true, () => this.story.useObject(a.obj));
       case 'questtalk': return this._tickArrival(a, a.target, true, () => this._autoQuestTalk(a.quest, a.npc));
       default: p.clearAction();
@@ -7793,13 +7793,13 @@ export class Game {
     return true;
   }
 
-  defaultNpcAction(npc) {
+  defaultNpcAction(npc, questId = null) {
     if (npc.attackable) return this.attackNpc(npc);
     if (npc.def.role === 'mark') return this.startPickpocket(npc);   // a Thieving mark has nothing to say
     const at = Life.holdNpc(this, npc);   // they stop and turn to you (npclife.js)
     if (npc.def.role === 'shop') return this.beginAction({ type: 'openshop', shop: npc.def.shop, target: at }, at, true);
     if (npc.def.role === 'bank') return this.beginAction({ type: 'openbank', target: at }, at, true);
-    return this.beginAction({ type: 'talk', npc, target: at }, at, true);
+    return this.beginAction({ type: 'talk', npc, target: at, ...(questId ? { questId } : {}) }, at, true);
   }
 
   catchAndRelease(obj) {
@@ -9024,7 +9024,8 @@ export class Game {
     let ok = false, tooStrong = false, wildOnly = false;
     if (g.kind === 'npc') {
       const trip = this._questNpcTravel(g.npcId, g.zone);
-      ok = this._travelAction(trip, () => this.defaultNpcAction(trip.goal.npc), resume);
+      const questId = RQ.isRegionQuest(id) && this.quests[id]?.state === 'active' ? id : null;
+      ok = this._travelAction(trip, () => this.defaultNpcAction(trip.goal.npc, questId), resume);
     } else if (g.kind === 'obj') {
       const trip = this._objectTravel(this._questObjects(g), { walkLimit: g.zone ? TOWN_ERRAND_WALK_LIMIT : 0 });
       ok = this._travelAction(trip, () => this.defaultObjectAction(trip.goal), resume);

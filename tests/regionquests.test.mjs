@@ -245,6 +245,36 @@ test('Go leads to the named foe itself, and gathering and shopping steps point t
   assert.deepEqual(gd.buy, { item: 'roti_prata', qty: 3 });
 });
 
+test('Quest Go opens the selected quest when a contact has two active conversations', () => {
+  const g = newGame();
+  const tan = g.npcs.find(({ npcId }) => npcId === 'rq_madam_tan');
+  const lanterns = g.quests.rq_chinatown, haunting = g.quests.rq_marina_bay;
+  const questId = 'rq_marina_bay';
+  const hauntStep = REGION_LINES.find(({ id }) => id === questId).steps.findIndex(({ to }) => to === tan.npcId);
+  const lanternStep = REGION_LINES.find(({ id }) => id === 'rq_chinatown').steps.length - 1;
+  Object.assign(lanterns, { state: 'active', step: lanternStep });
+  Object.assign(haunting, { state: 'active', step: hauntStep });
+  const action = (tree) => tree.start.options.find((option) => option.action?.startsWith('rq:talk:'))?.action;
+  assert.equal(action(regionDialogue(g, tan)), 'rq:talk:rq_chinatown', 'ordinary interaction keeps its original priority');
+
+  const near = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+    .map(([dx, dy]) => ({ x: tan.x + dx, y: tan.y + dy }))
+    .find(({ x, y }) => !g.world.isBlocked(x, y));
+  assert.ok(near, 'the player can stand beside Madam Tan');
+  g._placePlayer(near.x, near.y);
+  let opened;
+  g.ui = new Proxy({ openDialogue(npc, _given, selected) { opened = regionDialogue(g, npc, selected); } },
+    { get: (target, key) => target[key] || (() => {}) });
+  assert.ok(g.questTravel(questId));
+  assert.equal(action(opened), 'rq:talk:rq_marina_bay', 'Go opens the Helix Haunting reply instead');
+
+  haunting.step++;
+  assert.equal(action(opened), 'rq:talk:rq_chinatown', 'the old hint stops applying once the quest moves to a different NPC');
+  haunting.step = hauntStep;
+  haunting.state = 'done';
+  assert.equal(action(opened), 'rq:talk:rq_chinatown', 'a completed quest no longer takes priority');
+});
+
 test('unlocks: home teleport, ferries and shops', () => {
   const g = newGame();
   strong(g);
@@ -282,6 +312,27 @@ test('dialogue walks a new player through the offer', () => {
   g.handleDialogueAction(accept.action);
   assert.equal(g.quests[kg.id].state, 'active');
   assert.match(tree.start.text, /Next:/, 'the giver reminds you of the next step');
+});
+
+test('a failed regional hand-in answers as the current NPC instead of reusing a previous reply', () => {
+  const g = newGame();
+  const [kampong, chinatown] = REGION_LINES;
+  Object.assign(g.quests[kampong.id], { state: 'active', step: 1 });
+  g.inventory.add('logs', 5);
+  g.handleDialogueAction(`rq:talk:${kampong.id}`);
+
+  Object.assign(g.quests[chinatown.id], { state: 'active', step: 1 });
+  const madam = g.npcs.find((n) => n.npcId === chinatown.giver);
+  const lines = [];
+  g.bus.on('chat', ({ text }) => lines.push(text));
+  g.handleDialogueAction(`rq:talk:${chinatown.id}`);
+
+  const answer = regionDialogue(g, madam).said;
+  assert.equal(answer.speaker, madam.name);
+  assert.equal(answer.text, 'I still need 4 copper ore.');
+  assert.equal(answer.postedToLog, true);
+  assert.deepEqual(lines, [`${madam.name}: ${answer.text}`]);
+  assert.equal(g.quests[chinatown.id].step, 1);
 });
 
 test('region quest progress and unlocks survive a save and load', () => {

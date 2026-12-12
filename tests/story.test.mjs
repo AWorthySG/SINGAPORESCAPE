@@ -436,6 +436,43 @@ test('scenes: play when calm, lean the camera, end if attacked, and step aside f
   assert.equal(g.story.scene, null);
 });
 
+test('the Log records each displayed Story line once, with its speaker', () => {
+  const g = newGame(), s = g.story, base = g.player.renderCenter(), log = [];
+  const lines = [
+    { who: 'guide', name: 'Kampong Guide', text: 'The lanterns are ready.' },
+    { who: 'rq_madam_tan', name: 'Madam Tan', text: 'I’ll take them home.' },
+    { who: 'guide', name: 'Kampong Guide', text: 'We can set off now.' },
+  ];
+  const shown = lines.slice(0, 2).map(({ name, text }) => `${name}: ${text}`);
+  g.bus.on('chat', ({ text }) => log.push(text));
+  s.playScene({ id: 'log-example', lines });
+  assert.deepEqual(log, [], 'the letterbox transition has no line yet');
+  s.camera(base, SCENE_IN_MS);
+  s.camera(base, lineMs(lines[0].text));
+  assert.deepEqual(log, shown, 'the initial and timed lines keep their own names');
+  s.sceneBack();
+  s.camera(base, LINE_GUARD_MS);
+  s.sceneNext();
+  s.sceneSkip();
+  s.camera(base, SCENE_OUT_MS);
+  assert.deepEqual(log, shown, 'revisiting lines or skipping ahead does not add dialogue');
+});
+
+test('automated Story narration reaches the Log, and a replay does not repeat it', () => {
+  const g = newGame(), s = g.story, chapter = CHAPTERS[0], base = g.player.renderCenter(), log = [];
+  const expected = s.sceneLines(chapter, 'intro').map(({ name, text }) => `${name}: ${text}`);
+  g.bus.on('chat', ({ text }) => log.push(text));
+  s.scenesOn = true;
+  g.autoQuest = true;
+  s.queueScene(chapter, 'intro');
+  assert.deepEqual(log, expected);
+  g.autoQuest = false;
+  g.reduceMotion = true;
+  assert.ok(s.replay(chapter.id, 'intro'));
+  for (const line of chapter.intro) s.camera(base, lineMs(line.text));
+  assert.deepEqual(log, expected);
+});
+
 test('the Story view renders headlessly: chapters, next step with Go, lore sets', () => {
   const g = newGame();
   finish(g, ['rq_kampong_glam', 'rq_chinatown', 'pillars']);

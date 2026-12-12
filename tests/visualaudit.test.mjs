@@ -96,12 +96,15 @@ test('wide mouse layouts give the log and menu more room beside the combat dock'
   const wideMouse = String.raw`@media \(min-width: 1280px\) and \(min-height: 601px\) and \(hover: hover\) and \(pointer: fine\)`;
   assert.match(desktop, new RegExp(`${wideMouse}\\s*\\{\\s*:root \\{ --panel-w: 400px;`));
   assert.match(desktop, /--dock-panel-w: var\(--panel-w\);/);
-  assert.match(desktop, /max-width: calc\(var\(--dock-left\) - var\(--dock-edge\) - 10px\);/);
+  assert.match(desktop, /--dock-log-min: 220px;/);
+  assert.match(desktop, /--dock-left: min\(max\([^;]*var\(--dock-log-min\)[^;]*var\(--dock-right\)[^;]*\);/);
   assert.match(panels, new RegExp(`${wideMouse}\\s*\\{\\s*#game-root #sidepanel #panel-tabs \\{\\s*--panel-tab-icon-size: 34px;`));
-  assert.match(log, new RegExp(`${wideMouse}\\s*\\{\\s*#game-root #chatbox:not\\(\\.collapsed\\):not\\(\\.quiet\\) \\{ width: 540px; height: clamp\\(244px, 34dvh, 310px\\);`));
-  assert.match(log, /--log-side-room: calc\(var\(--dock-left\) - var\(--dock-edge\) - 10px\);/);
-  assert.match(log, /--log-above-dock: max\(0, sign\(360px - var\(--log-side-room\)\)\);/);
-  assert.match(log, /--log-open-bottom: calc\(var\(--dock-bottom\) \+ \(var\(--log-dock-height, 178px\) \+ 8px\) \* var\(--log-above-dock\)\);/);
+  assert.match(log, new RegExp(`${wideMouse}\\s*\\{\\s*#game-root #chatbox:not\\(\\.collapsed\\):not\\(\\.quiet\\) \\{ --log-width: 540px; width: 540px; height: clamp\\(244px, 34dvh, 310px\\);`));
+  assert.match(log, /--log-side-room: calc\(\(var\(--dock-left\) - var\(--dock-edge\) - var\(--dock-log-gap\)\) \/ var\(--log-scale\)\);/);
+  assert.match(log, /--log-above-dock: max\(0, sign\(var\(--log-min-room, 118px\) - var\(--log-side-room\)\)\);/);
+  assert.match(log, /--log-open-bottom: calc\(var\(--dock-bottom\) \/ var\(--log-scale\) \+ var\(--log-lift\) \* var\(--log-above-dock\)\);/);
+  assert.match(log, /--log-side-right: calc\(\(100vw - var\(--dock-left\) \+ var\(--dock-log-gap\)\) \/ var\(--log-scale\)\);/);
+  assert.match(log, /right: calc\(var\(--log-side-right\) \+ \(var\(--log-above-right\) - var\(--log-side-right\)\) \* var\(--log-above-dock\)\);/);
   assert.match(read('index.html'), /id="chat-tabs">[\s\S]*?id="chat-latest"[^>]* hidden>/);
 });
 

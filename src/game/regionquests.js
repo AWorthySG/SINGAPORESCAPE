@@ -204,6 +204,7 @@ function advance(game, l) {
 
 /** Do the talk or hand-in the line is waiting on. True if it moved on. */
 function stepAtNpc(game, l, useAlternative = false) {
+  game._rqSaid = '';
   const q = game.quests[l.id];
   const st = q.state === 'active' && currentStep(game, l, q);
   if (!st || (st.kind !== 'talk' && st.kind !== 'give')) return false;
@@ -212,7 +213,8 @@ function stepAtNpc(game, l, useAlternative = false) {
   const handIn = useAlternative ? alt : st;
   if (st.kind === 'give') {
     if (game.inventory.count(handIn.item) < handIn.qty) {
-      game.msg(`${getNpc(st.to || l.giver).name}: I still need ${handIn.qty} ${getItem(handIn.item).name.toLowerCase()}.`, 'system');
+      game._rqSaid = `I still need ${handIn.qty} ${getItem(handIn.item).name.toLowerCase()}.`;
+      game.msg(`${getNpc(st.to || l.giver).name}: ${game._rqSaid}`, 'system');
       return false;
     }
     game.inventory.remove(handIn.item, handIn.qty);
@@ -354,21 +356,25 @@ export function regionAction(game, action) {
 // ---------------- Dialogue ----------------
 /** A giver's conversation for the dialogue box: nodes are worked out each time
  *  they're shown, so they follow the quest as it moves on. */
-export function regionDialogue(game, npc) {
+export function regionDialogue(game, npc, questId = null) {
   const id = npc.npcId, speaker = npc.name;
   const l = LINE_BY_GIVER[id];
+  const requested = Object.hasOwn(LINE_BY_ID, questId) ? LINE_BY_ID[questId] : null;
+  const lines = requested ? [requested, ...QUEST_LINES.filter((line) => line !== requested)] : QUEST_LINES;
   const local = getDialogue(l?.localDialogue || npc.def.localDialogue);
   const localOptions = local?.start.options.filter((option) => option.next !== 'end') || [];
-  const node = (text, options = []) => ({ speaker, text, options: [...options, ...localOptions, { label: 'Goodbye.', next: 'end' }] });
+  const node = (text, options = [], questConversation = !!l) => ({
+    speaker, text, questConversation, options: [...options, ...localOptions, { label: 'Goodbye.', next: 'end' }],
+  });
   const build = () => {
-    // A step from any line that is waiting on this person comes first.
-    for (const l of QUEST_LINES) {
+    // Try the selected quest first, if its current step still needs this person.
+    for (const l of lines) {
       const q = game.quests[l.id];
       const st = q?.state === 'active' && currentStep(game, l, q);
       if (!st || (st.kind !== 'talk' && st.kind !== 'give') || (st.to || l.giver) !== id) continue;
       if (st.kind === 'talk') {
         const opening = st.opening || (l.giver === id ? 'Well? How did it go?' : (LINE_BY_GIVER[id]?.intro || local?.start.text || 'Yes?'));
-        return node(opening, [{ label: st.reply, action: `rq:talk:${l.id}`, next: 'said' }]);
+        return node(opening, [{ label: st.reply, action: `rq:talk:${l.id}`, next: 'said' }], true);
       }
       const what = getItem(st.item).name.toLowerCase();
       const options = [];
@@ -376,8 +382,8 @@ export function regionDialogue(game, npc) {
       const alt = st.alternative;
       const alternative = alt ? ` I can also use ${alt.qty} ${getItem(alt.item).name.toLowerCase()}.` : '';
       if (alternativeReady(game, alt)) options.push({ label: `Offer ${alt.qty} ${getItem(alt.item).name.toLowerCase()} instead.`, action: `rq:alternative:${l.id}`, next: 'said' });
-      return options.length ? node(`Did you bring them?${alternative}`, options)
-        : node(`I still need ${st.qty} ${what}.${alternative} ${regionGuide(game, l.id).text}.`);
+      return options.length ? node(`Did you bring them?${alternative}`, options, true)
+        : node(`I still need ${st.qty} ${what}.${alternative} ${regionGuide(game, l.id).text}.`, [], true);
     }
     if (!l) return local?.start || node('Hello there.');
     const q = game.quests[l.id];
@@ -401,7 +407,10 @@ export function regionDialogue(game, npc) {
     get offer() {
       return { speaker, text: l?.offer || '', options: [{ label: "I'll help.", action: `rq:start:${l?.id}`, next: 'start' }, { label: 'Maybe later.', next: 'end' }] };
     },
-    get said() { return { speaker, text: game._rqSaid || 'Thank you.', options: [{ label: 'Okay.', next: 'start' }] }; },
+    get said() {
+      const text = game._rqSaid;
+      return { speaker, text: text || 'Let’s check what comes next.', postedToLog: !!text, options: [{ label: 'Okay.', next: 'start' }] };
+    },
     get riftOutpost() { return id === RIFT_OUTPOST_ESME && riftLampsActive(game.quests) ? riftOutpostDialogue(game, speaker) : null; },
   };
   // The choice's outcome and reply nodes.
