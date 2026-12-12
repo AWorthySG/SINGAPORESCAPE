@@ -195,10 +195,10 @@ test('the codex pages render headlessly, a page of rows at a time', () => {
   assert.equal(monsterAtScreen({ camera: cam, npcs: [n] }, (n.x + 6) * 32, n.y * 32, 32), null);
 });
 
-test('matted Codex thumbnails have a placeholder while native lazy loading starts', () => {
+test('the transparent Drowned Admiral thumbnail loads lazily as an undiscovered silhouette', () => {
   const row = codexRowHTML(freshGame(), 'drowned_admiral');
-  assert.match(row, /class="cx-thumb cx-lazy-thumb"><span aria-hidden="true"><img[^>]*src="assets\/icons\/ui-lock\.webp"/);
-  assert.match(row, /data-cutout-src="[^"]*drowned_admiral\.webp[^"]*" src="[^"]*drowned_admiral\.webp[^"]*"/);
+  assert.match(row, /<img class="cx-thumb cx-silhouette"[^>]*src="assets\/creatures\/bosses\/drowned_admiral\.webp\?v=\d+"/);
+  assert.doesNotMatch(row, /data-cutout-src|cx-lazy-thumb/);
   assert.match(row, /alt="Unknown creature" loading="lazy"/);
 });
 
