@@ -1,8 +1,8 @@
 // A-Worthy Adventure's service worker: makes the game installable and lets it
 // open without a connection once it has been played.
-//  - Code and pages (index.html, src/, styles/, the manifest): network first, so
-//    every deploy is picked up at once (mixing old and new modules breaks the
-//    game); the cached copy is only used when offline.
+//  - Pages, the manifest and source files: network first, so the page picks up
+//    each deploy and its matching script and style files.
+//  - Content-hashed bundles: reuse the exact cached version.
 //  - Art, sounds and fonts (assets/): cache first, refreshed in the background,
 //    since they rarely change and are most of the download.
 // Only this site's own GET requests are handled; saves live in localStorage
@@ -32,6 +32,10 @@ self.addEventListener('fetch', (e) => {
   const path = url.pathname.slice(new URL(self.registration.scope).pathname.length);
   if (path.startsWith('api/')) return;   // accounts and cloud saves: always live, never cached
   const put = (res, name = CACHE) => { if (res && res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(name).then((c) => c.put(req, copy)); } return res; };
+  if (/^js\/(?:main|chunk)-[A-Z0-9]{8}\.js$|^styles\/site-[a-f0-9]{8}\.css$/.test(path)) {
+    e.respondWith(caches.match(req, { cacheName: CACHE }).then((hit) => hit || fetch(req).then(put)));
+    return;
+  }
   if (path.startsWith('assets/')) {
     // Cache first; refresh in the background.
     // Use fresh artwork at the existing URLs after the outline removal. The

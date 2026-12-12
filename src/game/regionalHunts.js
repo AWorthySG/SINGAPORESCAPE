@@ -15,8 +15,20 @@ export function installRegionalHunts(game) {
   const { world } = game;
   const stations = [...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
   const workSites = world.objects.filter((o) => o.def.skill && !o.wild);
-  const residentTiles = game.npcs.map((n) => ({ x: n.spawnX, y: n.spawnY }));
-  const lairs = game.npcs.filter((n) => n.def.boss).map((n) => ({ x: n.spawnX, y: n.spawnY }));
+  const residentClearance = new Uint8Array(world.width * world.height);
+  const lairs = [];
+  // Mark the same one-tile Chebyshev clearance once, so checking a new
+  // hunt site does not scan the whole roster for every candidate tile.
+  const reserveResident = (x, y) => {
+    const left = Math.max(0, x - 1), right = Math.min(world.width, x + 2);
+    for (let row = Math.max(0, y - 1); row < Math.min(world.height, y + 2); row++) {
+      residentClearance.fill(1, world.idx(left, row), world.idx(right, row));
+    }
+  };
+  for (const n of game.npcs) {
+    reserveResident(n.spawnX, n.spawnY);
+    if (n.def.boss) lairs.push({ x: n.spawnX, y: n.spawnY });
+  }
   const blocked = (x, y) => world.isBlocked(x, y) && !isExtraTree(world.objectAt(x, y));
 
   // Melee players need room to reach either side of a boss, and all players
@@ -34,18 +46,22 @@ export function installRegionalHunts(game) {
   function findSite(x, y, zone, boss) {
     const at = world.authoredTile({ x, y });
     for (let r = 0; r <= 24; r++) {
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        const x = at.x + dx, y = at.y + dy;
-        const object = world.objectAt(x, y);
-        if (world.zoneAt(x, y)?.name !== zone || !HUNT_GROUND.includes(world.terrainAt(x, y))
-          || blocked(x, y) || (object && !isExtraTree(object))) continue;
-        if (world.towns.some(([left, top, right, bottom]) => x >= left - 3 && x <= right + 3 && y >= top - 3 && y <= bottom + 3)
-          || stations.some((p) => distanceFrom(x, y, p) <= 9)
-          || residentTiles.some((p) => distanceFrom(x, y, p) <= 1)
-          || lairs.some((p) => distanceFrom(x, y, p) <= (boss ? 12 : 9))
-          || workSites.some((p) => distanceFrom(x, y, p) <= (boss ? 7 : 5))) continue;
-        if (hasRoom(x, y, boss ? LAIR_CLEARANCE : 1)) return { x, y };
+      for (let dy = -r; dy <= r; dy++) {
+        // Visit the perimeter in row order, jumping directly between sides.
+        const stride = Math.abs(dy) === r ? 1 : 2 * r;
+        const y = at.y + dy;
+        for (let dx = -r; dx <= r; dx += stride) {
+          const x = at.x + dx;
+          if (world.zoneAt(x, y)?.name !== zone || !HUNT_GROUND.includes(world.terrainAt(x, y))) continue;
+          const object = world.objectAt(x, y);
+          if (blocked(x, y) || (object && !isExtraTree(object))) continue;
+          if (world.towns.some(([left, top, right, bottom]) => x >= left - 3 && x <= right + 3 && y >= top - 3 && y <= bottom + 3)
+            || stations.some((p) => distanceFrom(x, y, p) <= 9)
+            || residentClearance[world.idx(x, y)]
+            || lairs.some((p) => distanceFrom(x, y, p) <= (boss ? 12 : 9))
+            || workSites.some((p) => distanceFrom(x, y, p) <= (boss ? 7 : 5))) continue;
+          if (hasRoom(x, y, boss ? LAIR_CLEARANCE : 1)) return { x, y };
+        }
       }
     }
     return null;
@@ -60,7 +76,7 @@ export function installRegionalHunts(game) {
     }
     game.spawnNpc(npcId, at.x, at.y, { wander: WANDER, overworld: !boss });
     world.npcSpawns.push({ npcId, ...at, wander: WANDER });
-    residentTiles.push(at);
+    reserveResident(at.x, at.y);
     if (boss) lairs.push(at);
   }
 

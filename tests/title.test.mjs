@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   TITLE_SHOTS, SHOT_MS, CUT_MS, titleCameraAt, LoadTracker, trackImages, LOADING_TIPS, TIP_MS, tipAt,
-  drawClassHero, swingActor, attackClipFor, previewAttackMs, titleSkylineSvg, TitleScreen,
+  drawClassHero, swingActor, attackClipFor, previewAttackMs, titleSkylineSvg, TitleScreen, HeroStage,
 } from '../src/ui/title.js';
 import { CLASSES } from '../src/data/classes.js';
 import { HERO_CLIPS } from '../src/render/heroanim.js';
@@ -141,7 +141,7 @@ test('the title is headless-safe: no splash, no browser, nothing breaks', () => 
   assert.match(titleSkylineSvg(), /^<svg [^>]*viewBox="0 0 1200 140"/);
 });
 
-test('the painted title waits for the opening view and skips the hero stage', (t) => {
+test('the painted title waits only for its own picture and skips the hero stage', (t) => {
   const previousDocument = globalThis.document;
   const bodyClasses = new Set();
   globalThis.document = { body: { classList: { add: (c) => bodyClasses.add(c), remove: (c) => bodyClasses.delete(c) } } };
@@ -152,7 +152,7 @@ test('the painted title waits for the opening view and skips the hero stage', (t
 
   for (const pendingStyleChoice of [true, false]) {
     const classes = new Set(['loading', 'title-keyart-on']);
-    const keyArt = { complete: true, naturalWidth: 1920, addEventListener() {} };
+    const keyArt = Object.assign(new EventTarget(), { complete: false, naturalWidth: 0 });
     const label = { textContent: 'Begin adventure' };
     const fill = { style: {} }, progress = { textContent: '0%' };
     const attrs = new Map([['aria-valuenow', '0']]);
@@ -167,25 +167,21 @@ test('the painted title waits for the opening view and skips the hero stage', (t
     const title = new TitleScreen(splash, { still: true });
     const camera = { cx: 2750, cy: 1200, snapped: true };
     title.attach({ camera, pendingStyleChoice });
-    const openingPicture = title.tracker.add({ complete: false });
     t.mock.method(title, '_startSkylineActors');
 
     assert.equal(label.textContent, pendingStyleChoice ? 'Begin adventure' : 'Continue adventure');
     for (let i = 0; i < 3; i++) title.frame(16);
-    assert.equal(title.ready, false, 'a pending opening image keeps the title loading');
-    assert.ok(classes.has('title-art-ready'), 'the scene can animate while the world still loads');
-    assert.equal(progress.textContent, '50%');
-    assert.equal(attrs.get('aria-valuenow'), '50');
-    assert.equal(fill.style.transform, 'scaleX(0.5)');
+    assert.equal(title.ready, false, 'its pending painting keeps the title loading');
+    assert.equal(title.tracker.items.length, 1, 'no hidden world artwork holds the title');
+    assert.equal(progress.textContent, '0%');
     assert.deepEqual([camera.cx, camera.cy], [2750, 1200], 'preload the player view instead of panning the title tour');
 
-    const latePicture = title.tracker.add({ complete: false });
+    keyArt.complete = true;
+    keyArt.naturalWidth = 1920;
+    keyArt.dispatchEvent(new Event('load'));
     title.frame(16);
-    assert.equal(progress.textContent, '50%', 'more discovered assets do not move the bar backwards');
-    openingPicture.complete = true;
-    latePicture.complete = true;
-    title.frame(16);
-    assert.equal(title.ready, true, 'settled images take the player straight to the ready title');
+    assert.equal(title.ready, true, 'the title goes straight to ready');
+    assert.ok(classes.has('title-art-ready'));
     assert.equal(progress.textContent, '100%');
     assert.equal(attrs.get('aria-valuenow'), '100');
     assert.equal(title._startSkylineActors.mock.callCount(), 0, 'the painted scene has no hero or petal stages');
@@ -196,6 +192,32 @@ test('the painted title waits for the opening view and skips the hero stage', (t
     assert.ok(entered && classes.has('hidden') && !title.worldHidden, 'reduced motion hands back the world immediately');
     assert.equal(camera.snapped, false);
   }
+});
+
+test('class stages acquire a drawing context only for visible previews', (t) => {
+  const observed = new Set();
+  let reportVisibility, contexts = 0;
+  const previous = globalThis.IntersectionObserver;
+  globalThis.IntersectionObserver = class {
+    constructor(report) { reportVisibility = report; }
+    observe(node) { observed.add(node); }
+    unobserve(node) { observed.delete(node); }
+  };
+  t.after(() => {
+    if (previous === undefined) delete globalThis.IntersectionObserver;
+    else globalThis.IntersectionObserver = previous;
+  });
+  const canvas = { clientWidth: 60, clientHeight: 60, getContext: () => { contexts++; return makeCtx(); } };
+  const stage = new HeroStage(canvas, () => []);
+  t.after(() => stage.stop());
+  assert.ok(observed.has(canvas));
+  stage.draw(0);
+  assert.equal(contexts, 0);
+  reportVisibility([{ target: canvas, isIntersecting: true }]);
+  stage.draw(16);
+  assert.equal(contexts, 1);
+  stage.stop();
+  assert.equal(observed.size, 0);
 });
 
 test('the painted title fades before resuming the renderer and opening the picker', (t) => {

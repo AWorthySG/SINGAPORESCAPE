@@ -32,6 +32,7 @@ export class LoopController {
     this._started = false;
     this._dirty = true;
     this.reason = 'stopped';
+    this.lastInputAt = -Infinity;
     this._wakeWaiters = [];
     this._visibility = () => {
       this._focused = this.doc?.hasFocus?.() ?? this._focused;
@@ -43,6 +44,7 @@ export class LoopController {
     this._showPage = () => { this._pageHidden = false; this._visibility(); };
     this._input = () => {
       if (!this._focused || this.doc?.hidden) return;
+      this.lastInputAt = this.now();
       this.noteActivity();
       if (this._idle) { this._idle = false; this._sync(); }
     };

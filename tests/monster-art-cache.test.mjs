@@ -58,6 +58,19 @@ function artworkCache() {
   };
 }
 
+test('hashed builds reuse exact cached files while the page checks for a new release', async () => {
+  const { previous, revised, request, requests, seed } = artworkCache();
+  seed('index.html');
+  seed('js/main-X5LSJXLN.js');
+  seed('styles/site-ffd5f2e3.css');
+  assert.equal(await request('js/main-X5LSJXLN.js'), previous);
+  assert.equal(await request('styles/site-ffd5f2e3.css'), previous);
+  assert.equal(requests.length, 0);
+  assert.equal(await request('js/main-8291ABCD.js'), revised);
+  assert.equal(await request('index.html'), revised);
+  assert.equal(requests.length, 2);
+});
+
 test('revised monster art loads fresh online and uses older cached art offline', async () => {
   const { previous, revised, request, seed, setOffline } = artworkCache();
   const oldPath = 'assets/creatures/species/rig/rat_body.webp';

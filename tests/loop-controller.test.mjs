@@ -111,6 +111,8 @@ test('activity resets the one-minute idle deadline and wakes an idle game', () =
   loop.start();
   advance(IDLE_DELAY_MS - 1);
   win.dispatchEvent(new Event('keydown'));
+  const pressed = loop.now();
+  assert.equal(loop.lastInputAt, pressed);
   advance(IDLE_DELAY_MS - 1);
   assert.equal(loop.active, true);
 
@@ -124,6 +126,9 @@ test('activity resets the one-minute idle deadline and wakes an idle game', () =
   win.dispatchEvent(new Event('pointermove'));
   assert.equal(loop.active, true);
   assert.equal(loop.reason, null);
+  assert.equal(loop.lastInputAt, loop.now(), 'the wake input uses the same clock as frames');
+  loop.noteActivity();
+  assert.ok(loop.lastInputAt > pressed);
   frame();
   assert.equal(drawn.length, before + 1);
 });
