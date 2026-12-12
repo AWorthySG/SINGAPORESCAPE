@@ -16,7 +16,7 @@ export const CLASSES = [
   { id: 'gladiator', name: 'Gladiator', weapon: '2h_sword', style: 'melee', desc: 'Mighty two-handed swords with long reach.' },
   { id: 'lancer', name: 'Lancer', weapon: 'spear', style: 'melee', desc: 'Long spears that reach 4 tiles.' },
   { id: 'brawler', name: 'Brawler', weapon: 'claws', style: 'melee', desc: 'Lightning-fast claws: the quickest swings in the game, and they crit often.' },
-  { id: 'samurai', name: 'Samurai', weapon: 'katana', style: 'melee', desc: 'Keen katanas: fast, balanced and deadly.' },
+  { id: 'samurai', name: 'Samurai', weapon: 'katana', style: 'melee', desc: 'Catch a blow with Scabbard Check, then answer with a stronger Iaijutsu that pierces armour.' },
   { id: 'halberdier', name: 'Halberdier', weapon: 'halberd', style: 'melee', desc: 'Slow, devastating halberds with 3-tile reach.' },
   // Added after the boss signature weapons were dealt (see LATE_CLASSES in bossWeapons.js).
   { id: 'monk', name: 'Monk', weapon: 'knuckles', style: 'melee', desc: 'Monk knuckles and gloves: a punch and a palm strike every swing, building Chi that hits harder and heals.' },
@@ -28,8 +28,8 @@ export const CLASSES = [
   { id: 'sniper', name: 'Sniper', weapon: 'rifle', style: 'ranged', desc: 'A sniper rifle: the furthest reach in the game and massive shots, but slow to fire. Load rounds in the ammo slot to hit harder.' },
   { id: 'ninja', name: 'Ninja', weapon: 'shuriken', style: 'ranged', desc: 'A shuriken in each hand: both throw every attack and ricochet into a second foe. No ammo, and no shields.' },
   // Magic
-  { id: 'wizard', name: 'Wizard', weapon: 'staff', style: 'magic', desc: 'Powerful staves; elemental staves give free runes.' },
-  { id: 'sorcerer', name: 'Sorcerer', weapon: 'wand', style: 'magic', desc: 'Quick-casting wands, lighter but faster than staves.' },
+  { id: 'wizard', name: 'Wizard', weapon: 'staff', style: 'magic', desc: 'Plant a rune that bursts under foes. Let it charge for the full blast or ignite it early with Meteor. Elemental staves supply their own runes.' },
+  { id: 'sorcerer', name: 'Sorcerer', weapon: 'wand', style: 'magic', desc: 'Hex a foe to draw more life with Soul Siphon. Defeat it or cast Chaos Storm to spread the curse.' },
   // Added after the boss signature weapons were dealt (see LATE_CLASSES in bossWeapons.js).
   { id: 'priest', name: 'Priest', weapon: 'orb', style: 'magic', desc: 'Holy orbs and the Light path, elements of your own: every spell heals you a little and smites undead, spirits and demons, and your skills lift your blessings.' },
   { id: 'zealot', name: 'Zealot', weapon: 'censer', style: 'magic', desc: 'A burning censer on a chain and the Flame path, elements of your own: holy fire that stacks on foes, blood that trades your life for far harder hits, more damage the more hurt you are, and skills paid for in life.' },

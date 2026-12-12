@@ -15,6 +15,8 @@ import { chebyshev } from '../src/core/utils.js';
 import { deadlyAt } from '../src/game/autoflow.js';
 import { planTravel } from '../src/game/travel.js';
 import { creatureState, isAsleep } from '../src/game/creaturelife.js';
+import { buildRelief } from '../src/game/relief.js';
+import { TERRACED_HILL } from './fixtures/terraced-hill.mjs';
 
 function fakeStorage() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }
 
@@ -349,16 +351,16 @@ test('regression: an unattended new Archer on auto quest + auto battle stays out
   assert.equal(inDeadly, null, `never set foot in a region far above it (${JSON.stringify(inDeadly)})`);
 });
 
-test('on Bukit Timah Hill\'s terraces auto battle never steps up or down a cliff', async () => {
+test('on a raised test hill auto battle never steps up or down a cliff', async () => {
   const { edgeOpen } = await import('../src/engine/pathfinding.js');
-  // The Singapore map the game plays on (the one with hills).
   globalThis.localStorage = fakeStorage(); clearSave();
-  const g = new Game({ layout: 'singapore' }); g.start(); g.chooseClass('swordsman');
+  const g = new Game({ layout: 'singapore', wildTrees: false }); g.start(); g.chooseClass('swordsman');
+  g.world.setRelief(buildRelief(g.world, TERRACED_HILL));
   g.ui = new Proxy({}, { get: () => () => {} });
   g.msg = () => {}; g.autoCfg.eatAt = 0; g.npcs = [];
   const p = g.player;
   const W = g.world, E = W.cliffEdges;
-  assert.ok(E, 'the world has terraces');
+  assert.ok(W.relief?.regions.length && E, 'the fixture has terraces');
   // A walkable tile on a cliff's edge, with open ground about it.
   let at = null;
   for (let i = 0; i < E.length && !at; i++) {

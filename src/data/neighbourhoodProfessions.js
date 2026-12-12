@@ -20,7 +20,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
   {
     id: 'queue_marshal', name: 'Queue Marshal', style: 'melee', armour: 'plate', secondary: 'toya',
     weapon: 'queue_stanchion', weaponName: 'queue stanchions', material: 'wool', clip: 'staff_spin', grip: 'open_house_sign', resource: 'Order', colour: '#a24757',
-    desc: 'Hold the line to build Order. Deploy a retractable barrier when someone’s cousin says they were here first.',
+    desc: 'Set a stanchion line across the approach. Stand close to build Order faster and make your finisher hit harder.',
     techniques: ['Barrier Tap', 'Back of the Queue', 'Hold the Line', 'One Straight Line'],
     gear: ['Queue lane wristband', 'ring', { defence: 7, atkPct: 3 }], aworthy: 'Priority Lane stanchion',
     bosses: ['spirit_of_badang', 'tuas_crane_colossus', 'harimau_jadian', 'rune_golem', 'nian_beast', 'sergeant_ketam', 'sand_scorpion_king'],
@@ -61,7 +61,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
   {
     id: 'event_photographer', name: 'Event Photographer', style: 'ranged', armour: 'hide', secondary: 'chakram',
     weapon: 'flash_camera', weaponName: 'flash cameras', material: 'reed_paper', clip: 'flash_camera', grip: 'flash_camera', resource: 'Exposure', colour: '#6683b7',
-    desc: 'Build Exposure while arranging the group shot. Spend it on one more photo. One more always means five.',
+    desc: 'Frame a foe with Test Flash, then move sideways for a stronger close-up or a wider group shot.',
     techniques: ['Test Flash', 'Hold That Pose', 'Swap Batteries', 'Burst Mode'],
     gear: ['Quick-release camera strap', 'ring', { crit: 5, haste: 3 }], aworthy: 'Golden Hour flash camera',
     bosses: ['spirit_of_badang', 'monsoon_weaver', 'atlas_moth_empress', 'orang_minyak', 'lion_of_light', 'kenyalang_ubin', 'jago_rooster_king'],

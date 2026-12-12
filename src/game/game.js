@@ -139,6 +139,7 @@ import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
 import { FISHER_BLEED } from '../data/professions.js';
 import { beginProfessionStrike, clearProfession, professionBlock, professionHit, reelIn, tickProfession } from './professionCombat.js';
+import { classPlaystyle, tacticalStep } from './classTactics.js';
 import { delegatedQuip, professionKillQuip } from './professionQuips.js';
 import * as Priest from './priest.js';   // the Priest's healing spells and smiting
 import * as Zealot from './zealot.js';   // the Zealot's Fervour
@@ -929,6 +930,7 @@ export class Game {
     const cls = CLASS_BY_ID[classId];
     if (!cls || this.jobClass) return;
     this.jobClass = classId;
+    if (classId === 'samurai') this.classTechnique = CLASS_TECHNIQUES.samurai.id;
     this.player.spell = classSpell(classId, this.player.spell).id;   // a Priest or a Zealot casts its own elements
     this.saveSoon = true;   // a permanent choice: don't lose it to a closed tab
     if (!this.pendingStyleChoice) {
@@ -1483,6 +1485,7 @@ export class Game {
     // Rhythm fades if the Dancer stops lashing for a few ticks.
     if (this.danceRhythm > 0 && this.tickCount - this._danceHitTick > 4) { this.danceRhythm = 0; this.bus.emit('rhythm'); }
     tickProfession(this);
+    if (this.player.alive) classPlaystyle(this)?.tick?.(this);
     Monk.tickChi(this);   // ...and so does a Monk's Chi
     ClassEl.tick(this);   // ...and a Priest's Grace ward, untended
     if (!this.player.alive) {
@@ -2429,7 +2432,7 @@ export class Game {
     if (!npc || !npc.alive) { p.stop(); p.clearAction(); return; }
     const range = this.attackRange();
     // Steering or dodging: movement is yours; keep shooting whenever in reach.
-    if (this._driving || this._dodging || this.playerStun > 0 || this.playerRoot > 0) return;
+    if (this._driving || this._dodging || this._classStepActive() || this.playerStun > 0 || this.playerRoot > 0) return;
     if (chebyshev(p.x, p.y, npc.x, npc.y) > range) {
       const avoid = this.autoBattle && this.autoCfg.dodge !== false && this.hazards.length > 0;
       const from = this.playerTile(), end = p.path.at(-1) || from;
@@ -2465,7 +2468,7 @@ export class Game {
    *  the end of the route, retry between ticks without pathfinding every frame. */
   _keepChasing() {
     const p = this.player, a = p.action;
-    if (!p.alive || a?.type !== 'attack' || this._driving || this._dodging) return;
+    if (!p.alive || a?.type !== 'attack' || this._driving || this._dodging || this._classStepActive()) return;
     if (!a.npc?.alive || chebyshev(p.x, p.y, a.npc.x, a.npc.y) <= this.attackRange()) {
       if (p.path.length) p.stop();
       return;
@@ -3006,6 +3009,7 @@ export class Game {
       this.msg(`${waitingStrike.name} is ready for your next hit. Use it before ${ab.name}.`, 'system');
       return;
     }
+    classPlaystyle(this)?.activate?.(this, ab, this._classAbilityTarget());
     if (ab.kind === 'attack' && ab.instant) {
       // Instant skills fire straight away at whatever you're fighting.
       const a = this.player.action;
@@ -3212,7 +3216,11 @@ export class Game {
   _offensiveMods(npc, mode) {
     const spec = this._takeSpec(npc);
     const signature = spec?.signature ? spec : null;
-    const ab = beginProfessionStrike(this, npc, this._takeAbility(npc));
+    const playstyle = classPlaystyle(this);
+    const armed = this._takeAbility(npc);
+    const technique = playstyle?.prepare ? playstyle.prepare(this, npc, armed) : armed;
+    const ab = beginProfessionStrike(this, npc, technique);
+    this._classStrike = playstyle?.land ? { npc, ab, land: playstyle.land } : null;
     const weak = weaknessOf(npc.def) === (mode === 'dance' ? 'melee' : mode);   // whips count as melee for weaknesses
     this._hitMode = mode === 'dance' ? 'melee' : mode;   // tags each blow that hits a weakness (_applyPlayerHit)
     // The special attack's and ability's own boosts belong to the main hand's
@@ -3519,6 +3527,11 @@ export class Game {
       if (this.player.hp <= 0) this.playerDeath();
     }
     this._damageFoeFromAttack(npc, dmg);
+    if (dmg > 0 && !opts.aoe && this._hand !== 'off' && this._classStrike?.npc === npc) {
+      const { ab, land } = this._classStrike;
+      this._classStrike = null;
+      if (this.player.alive) land(this, npc, dmg, ab);
+    }
     if (dmg > 0 && !opts.aoe && npc.hp > 0) {
       this._woundFoe(npc, dmg);
       if (rider) this._applyRider(npc, dmg, rider);
@@ -3562,6 +3575,7 @@ export class Game {
     this._lastHitDmg = 0;
     this._perkCtx = null;
     this._signatureHit = null;
+    this._classStrike = null;
     if (!npc.target) npc.target = this.player; // provoke retaliation
     if (npc.hp <= 0) {
       if (npc.alive) this.killNpc(npc);
@@ -4639,7 +4653,10 @@ export class Game {
     const blow = dmg, skillThorns = this.buffMod('thorns') + (this.braceTicks > 0 ? this.braceCounter || 0 : 0);
     if (this.braceTicks > 0) {
       dmg = Math.floor(dmg * 0.5); // the Brace ability soaks the blow
-      if (blow > 0) professionBlock(this, heavy);
+      if (blow > 0) {
+        professionBlock(this, heavy);
+        classPlaystyle(this)?.guard?.(this, npc, this.braceAbility, heavy);
+      }
     }
     if (this.buffMod('reduce')) dmg = Math.floor(dmg * (1 - Math.min(0.9, this.buffMod('reduce'))));   // a defensive class buff
     dmg = this._perkReduce(dmg, npc);
@@ -4927,6 +4944,7 @@ export class Game {
   }
 
   killNpc(npc, { byAlly = false } = {}) {
+    if (!byAlly && this.player.alive) classPlaystyle(this)?.kill?.(this, npc);
     // Alignment: heroism vs cruelty. Bosses are heroic to slay (+5 good) and
     // aggressive foes a little (+1 good per HERO_KILLS_PER_GOOD, so the moral
     // choice encounters, not grinding, decide your path). Cutting down harmless
@@ -6404,6 +6422,10 @@ export class Game {
     this.msg('Oh dear, you are dead!', 'combat');
     this.bus.emit('sfx', 'interact:defeat');
     clearProfession(this);
+    this.classField = null;
+    this._classStrike = null;
+    this._classStepPath = null;
+    classPlaystyle(this)?.reset?.(this);
     ClassEl.reset(this);   // no ward or stored Wrath carried into the next life
     // Killed by a boss you hadn't beaten yet: auto battle steers clear of it for a while.
     {
@@ -6512,6 +6534,7 @@ export class Game {
     this._autoPickRetry = null;
     this._autoRoutes = null;
     this._autoLast = null;
+    this._classStepPath = null;
     this.autoNextFoe = null;
     if (this.autoBattle) this._autoRetarget = true;   // start at once, not on the next tick
     else {
@@ -6630,7 +6653,7 @@ export class Game {
       // Casters on 'Auto' get the element that suits the target; a chosen element is kept.
       if (this.combatMode() === 'magic' && p.spellAuto) { const best = this._autoSpellFor(tgt); if (best && best.id !== p.spell) { p.spell = best.id; this.bus.emit('spell'); } }
       // 2-3. Use defensive and offensive skills (see _autoSkills).
-      this._autoSkills(tgt);
+      this._autoSkills(tgt, { reposition: !dodging });
       if (!bossTrip && !this._autoPickRetry) this._autoLineUp(tgt);
       return;
     }
@@ -7233,18 +7256,40 @@ export class Game {
     return true;
   }
 
+  _classAbilityTarget() {
+    const a = this.player.action;
+    if (a?.type === 'attack' && a.npc?.alive) return a.npc;
+    const selected = this.worldSelection;
+    return selected?.kind === 'npc' && selected.ref.alive && selected.ref.attackable ? selected.ref : null;
+  }
+
+  classPlaystyleStatus(target = this._classAbilityTarget()) {
+    return this.player.alive ? classPlaystyle(this)?.status?.(this, target) ?? null : null;
+  }
+
+  classTacticalStep(target, score) { return tacticalStep(this, target, score); }
+
+  _classStepActive() {
+    return this.autoBattle && this.player.isMoving && this._classStepPath === this.player.path;
+  }
+
   /** Use ready skills in any fight. Every buff skill goes up whenever it is
    *  ready and its last buff has run out (buffs all run side by side); attacks
    *  and counters as before, while next-hit effects take turns. */
-  _autoSkills(tgt) {
+  _autoSkills(tgt, { reposition = false } = {}) {
     if (!this.autoCfg.abilities || !tgt?.alive || !this.player.alive || this.playerStun > 0
       || this.queuedAbility || this._queuedAbilityArm) return;
     const p = this.player;
     const abilities = this.currentAbilities();
-    const ready = (key) => abilities.find((ab) => ab.key === key && (this.abilityCd[ab.id] || 0) <= 0
+    const playstyle = classPlaystyle(this);
+    const available = (key) => abilities.find((ab) => ab.key === key && (this.abilityCd[ab.id] || 0) <= 0
       && this.abilityUnlocked(ab) && this.canAffordAbility(ab));
+    const ready = (key) => {
+      const ab = available(key);
+      return ab && playstyle?.autoAllow?.(this, tgt, ab) !== false ? ab : null;
+    };
     const inRange = chebyshev(p.x, p.y, tgt.x, tgt.y) <= this.attackRange();
-    const canStrike = inRange && !this._driving && !this._dodging;
+    const canStrike = inRange && !this._driving && !this._dodging && !this._classStepActive();
     const usesStrike = (ab) => ab.kind === 'attack' || !!ab.strike;
     const life = p.hp / this.maxHp(), hurt = life < 0.5;
     let threatened;
@@ -7269,11 +7314,21 @@ export class Game {
       if (hurt || incoming()) use(c, true);
     } else if (c) {
       const emergency = hurt && (c.healFrac || c.buff?.lifesteal || c.buff?.reduce || c.buff?.dodge);
-      if (emergency || (c.kind === 'guard' && !c.strike && (hurt || incoming()))) use(c, emergency);
+      const prepareGuard = c.kind === 'guard' && !c.strike
+        && (hurt || incoming() || playstyle?.autoUseGuard?.(this, tgt, c));
+      if (emergency || prepareGuard) use(c, emergency);
     }
     if (!canStrike) return;
+    if (reposition && !strikeUsed && !p.isMoving && this.playerRoot <= 0 && !this.hazardAt(p.x, p.y)) {
+      const step = playstyle?.autoMove?.(this, tgt, available);
+      if (step) {
+        p.setPath([step], this.canRun());
+        this._classStepPath = p.path;
+        return;
+      }
+    }
 
-    for (const key of ['B', 'X', 'C', 'Z']) {
+    for (const key of playstyle?.autoPriority?.(this, tgt) || ['B', 'X', 'C', 'Z']) {
       const ab = ready(key), b = ab?.buff;
       // A defensive alternate with a strike rider still waits for danger.
       if (!ab || (key === 'C' && dangerGuard)) continue;

@@ -12,7 +12,7 @@ export const PROFESSIONS = [
     weaponName: 'woks', icon: '🍳', desc: 'Build Heat with spatula taps, then spend it on a wok sweep that catches the crowd.' },
   { id: 'fisher', name: 'Fisher', weapon: 'casting_rod', style: 'ranged', armour: 'hide', secondary: 'crossbow',
     weaponName: 'combat rods', icon: '🎣',
-    desc: `Fish and dive ${FISHER_GATHERING_BONUS}% faster. Basic casts splash into nearby foes and reel regular enemies one step closer. Keep casting at one foe to build Tension for a heavy hit. Direct hits inflict a bleed that stacks up to ${FISHER_BLEED.stacks} times.` },
+    desc: `Fish and dive ${FISHER_GATHERING_BONUS}% faster. Cast at one foe to build Tension, then step back to strengthen Reel In. Pull regular enemies closer and apply a bleed that stacks up to ${FISHER_BLEED.stacks} times.` },
   { id: 'tailor', name: 'Tailor', weapon: 'thread_spool', style: 'magic', armour: 'robes', secondary: 'wand',
     weaponName: 'thread spools', icon: '🧵', desc: 'Lay Stitches on a foe, then pull the thread to open a seam in its armour.' },
   { id: 'delivery_rider', name: 'Delivery Rider', weapon: 'delivery_bag', style: 'melee', armour: 'leather', secondary: 'toya',

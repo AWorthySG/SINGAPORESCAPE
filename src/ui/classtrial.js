@@ -6,6 +6,7 @@ import { HERO_CLIPS } from '../render/heroanim.js';
 import { swingBeats } from '../game/gear.js';
 import { HeroStage, heroReady, swingActor } from './title.js';
 import { gameNow } from '../core/loop-controller.js';
+import { makeClassDrill } from './classtrial-drills.js';
 
 const LANE_TILES = 17;
 const DUMMY_TILE = 14;
@@ -35,6 +36,7 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     <div class="class-trial-field" tabindex="0" aria-label="Practice lane" aria-describedby="class-trial-controls">
       <div class="class-trial-range" aria-hidden="true"></div>
       <img class="class-trial-dummy" src="assets/creatures/species/scarecrow.webp" width="256" height="256" alt="Straw training dummy" draggable="false">
+      <span class="class-trial-mark" role="status" hidden></span>
       <canvas aria-hidden="true"></canvas>
     </div>
     <p class="class-trial-status" role="status">Move within reach of the dummy and attack.</p>
@@ -48,16 +50,62 @@ export function mountClassTrial(body, classId, { still, onBack }) {
   trial.querySelector('.class-trial-weapon').textContent = `${item.name} · ${reach} ${reach === 1 ? 'tile' : 'tiles'} of reach · ${pace} s per attack`;
   const field = trial.querySelector('.class-trial-field');
   const dummy = trial.querySelector('.class-trial-dummy');
+  const marker = trial.querySelector('.class-trial-mark');
   const status = trial.querySelector('.class-trial-status');
   const percent = (x) => `${x / LANE_TILES * 100}%`;
   field.style.setProperty('--dummy-x', percent(DUMMY_TILE));
   field.style.setProperty('--range-left', percent(Math.max(0, DUMMY_TILE - reach)));
   field.style.setProperty('--range-right', percent(Math.max(0, LANE_TILES - DUMMY_TILE - reach)));
   const actor = { classId, fx: 1, calm: still, gait: { phase: 0, move: 0, run: false }, attackMs: Math.max(120, Math.min(380, interval * .9)) };
-  let x = START_TILE, destination = x, previousTime = gameNow();
   let nextAttack = 0, hitAt = 0, lastHit = 0, hits = 0, attackQueued = false;
   const say = (words) => { if (status.textContent !== words) status.textContent = words; };
+  const strike = (now) => {
+    if (!heroReady(classId)) return;
+    actor.fx = x <= DUMMY_TILE ? 1 : -1;
+    destination = x;
+    swingActor(actor, now);
+    lastHit = now;
+  };
+  const mark = (kind, at, label = '') => {
+    if (field.dataset.drillMark === kind && marker.textContent === label) return;
+    field.dataset.drillMark = kind;
+    marker.hidden = !kind;
+    marker.textContent = label;
+    if (kind) marker.style.left = percent(at);
+  };
+  const drill = makeClassDrill(classId, DUMMY_TILE, { say, strike, mark });
+  let x = drill ? DUMMY_TILE - drill.distance : START_TILE;
+  let destination = x, previousTime = gameNow();
   const inReach = () => Math.abs(x - DUMMY_TILE) <= reach;
+
+  if (drill) {
+    say(drill.intro);
+    if (classId === 'sorcerer') {
+      for (const offset of [-3, 1.2]) {
+        const other = dummy.cloneNode(false);
+        other.classList.add('class-trial-neighbour');
+        other.alt = '';
+        other.style.setProperty('--dummy-x', percent(DUMMY_TILE + offset));
+        field.appendChild(other);
+      }
+    }
+    const buttons = body.ownerDocument.createElement('div');
+    buttons.className = 'class-trial-skills';
+    for (const [key, label] of drill.buttons) {
+      const button = body.ownerDocument.createElement('button');
+      button.type = 'button';
+      button.innerHTML = `<kbd>${key.toUpperCase()}</kbd> ${label}`;
+      button.addEventListener('click', () => useDrill(key));
+      buttons.appendChild(button);
+    }
+    trial.querySelector('.class-trial-buttons').after(buttons);
+  }
+
+  const useDrill = (key) => {
+    attackQueued = false;
+    hitAt = 0;
+    drill.use(key, x, gameNow());
+  };
 
   const attack = (now = gameNow()) => {
     if (now < nextAttack || hitAt) { attackQueued = true; return; }
@@ -79,6 +127,7 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     if (step) actor.fx = Math.sign(step);
     actor.gait.phase += Math.abs(step);
     actor.gait.move = Number(!!step);
+    drill?.watch(now, x);
     if (hitAt && now >= hitAt) {
       hitAt = 0;
       lastHit = now;
@@ -92,7 +141,8 @@ export function mountClassTrial(body, classId, { still, onBack }) {
 
   const move = (direction, repeat = false) => {
     attackQueued = false;
-    destination = limit((repeat ? x : destination) + direction * (repeat ? 0.8 : 2.5));
+    const distance = repeat ? .8 : (drill ? 2 : 2.5);
+    destination = limit((repeat ? x : destination) + direction * distance);
   };
   field.addEventListener('click', (event) => {
     const box = field.getBoundingClientRect();
@@ -115,6 +165,12 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.toLowerCase();
     const direction = Object.hasOwn(MOVEMENT_KEYS, key) && MOVEMENT_KEYS[key];
+    if (drill?.buttons.some(([shortcut]) => shortcut === key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) useDrill(key);
+      return;
+    }
     if (!direction && key !== 'escape' && (key !== ' ' || event.target !== field)) return;
     event.preventDefault();
     event.stopPropagation();
