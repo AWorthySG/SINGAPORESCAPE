@@ -5400,42 +5400,41 @@ test('boss scaling uses f times hits and defence and f squared life, never mid-f
   assert.equal(boss.maxHp, Math.round(base.maxHp * 4));
 });
 
-test('regular and field lairs keep their authored difficulty until a one-fight rematch is selected', () => {
+test('boss lairs keep their authored difficulty until a one-fight rematch is selected', () => {
   globalThis.localStorage = fakeStorage(); clearSave();
   const game = new Game(); game.start();
-  const id = 'goblin_warchief';
-  for (const bossId of [id, fieldBossId(id)]) {
-    const boss = bossLairs(game).find((n) => n.npcId === bossId);
-    const base = boss.def;
-    game._placePlayer(boss.x + (boss.x >= 30 ? -20 : 20), boss.y);
-    game.skills.squashedCombatLevel = () => base.level * 2;
-    game.doTick();
-    assert.equal(boss.def, base, 'a normal encounter uses its authored definition');
-    assert.equal(boss.maxHp, base.maxHp);
-    assert.equal(game.setBossRematch(boss, true), false, 'defeat it first');
-    game.kills[bossId] = 1;
-    assert.equal(game.setBossRematch(boss, true), true);
-    assert.equal(boss.maxHp, base.maxHp * 4);
-    const pinned = boss.def;
-    game.skills.squashedCombatLevel = () => base.level * 3;
-    game.doTick();
-    assert.equal(boss.def, pinned, 'rematch difficulty is fixed even before the first hit');
-    assert.equal(boss.def.level, base.level);
-    assert.equal(boss.def.tierLevel, base.tierLevel);
-    boss.hp--;
-    assert.equal(game.setBossRematch(boss, false), false, 'an active fight cannot be switched');
-    boss.die();
-    boss.respawnTimer = 1;
-    assert.equal(game.setBossRematch(boss, true), true, 'arm the challenge for a respawning boss');
-    game.doTick();
-    assert.equal(boss.maxHp, base.maxHp * 9);
-    assert.equal(game.setBossRematch(boss, false), true, 'cancel before engaging');
-    assert.equal(boss.maxHp, base.maxHp);
-    boss.die();
-    boss.respawnTimer = 1;
-    game.doTick();
-    assert.equal(boss.maxHp, base.maxHp, 'normal respawns return at their authored difficulty');
-  }
+  const bossId = 'goblin_warchief';
+  const boss = bossLairs(game).find((n) => n.npcId === bossId);
+  assert.ok(boss, 'the Goblin Warchief has an authored lair');
+  const base = boss.def;
+  game._placePlayer(boss.x + (boss.x >= 30 ? -20 : 20), boss.y);
+  game.skills.squashedCombatLevel = () => base.level * 2;
+  game.doTick();
+  assert.equal(boss.def, base, 'a normal encounter uses its authored definition');
+  assert.equal(boss.maxHp, base.maxHp);
+  assert.equal(game.setBossRematch(boss, true), false, 'defeat it first');
+  game.kills[bossId] = 1;
+  assert.equal(game.setBossRematch(boss, true), true);
+  assert.equal(boss.maxHp, base.maxHp * 4);
+  const pinned = boss.def;
+  game.skills.squashedCombatLevel = () => base.level * 3;
+  game.doTick();
+  assert.equal(boss.def, pinned, 'rematch difficulty is fixed even before the first hit');
+  assert.equal(boss.def.level, base.level);
+  assert.equal(boss.def.tierLevel, base.tierLevel);
+  boss.hp--;
+  assert.equal(game.setBossRematch(boss, false), false, 'an active fight cannot be switched');
+  boss.die();
+  boss.respawnTimer = 1;
+  assert.equal(game.setBossRematch(boss, true), true, 'arm the challenge for a respawning boss');
+  game.doTick();
+  assert.equal(boss.maxHp, base.maxHp * 9);
+  assert.equal(game.setBossRematch(boss, false), true, 'cancel before engaging');
+  assert.equal(boss.maxHp, base.maxHp);
+  boss.die();
+  boss.respawnTimer = 1;
+  game.doTick();
+  assert.equal(boss.maxHp, base.maxHp, 'normal respawns return at their authored difficulty');
 });
 
 test('auto battle walks a strong player past weak monsters to ones of their level', () => {

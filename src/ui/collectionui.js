@@ -41,6 +41,13 @@ export function collectionPageHTML(game, pageId) {
       + (have ? `<span class="cl-n">x${n.toLocaleString('en-GB')}</span>` : '') + '</div>';
   }).join('');
   const done = c.done.has(p.id);
+  if (p.retired) {
+    const title = done ? `<span class="cl-reward done">Title earned: « ${esc(p.title)} »</span>` : '';
+    const defeats = Number(game.kills?.[p.npcId]) || 0;
+    const count = defeats > 0 ? ` · ${defeats.toLocaleString('en-GB')} defeat${defeats === 1 ? '' : 's'}` : '';
+    return `<div class="cl-page-head"><b>${esc(p.name)}</b><span class="cl-count">Past hunt${count}</span>${title}</div>`
+      + `<div class="cl-grid">${cells}</div>`;
+  }
   return `<div class="cl-page-head"><b>${esc(p.name)}</b> <span class="cl-count">${got} / ${total}</span>`
     + `<span class="cl-bar"><i style="width:${pct(got, total)}%"></i></span>`
     + `<span class="cl-reward${done ? ' done' : ''}">${done ? 'Complete' : 'Complete it for'}: title « ${esc(p.title)} »</span></div>`
@@ -64,11 +71,13 @@ export function openCollection(ui, pageId = null) {
   const g = ui.game;
   if (pageId) ui._clPage = pageId;
   ui.openModal('Collection log', (body) => {
-    const c = g.collection, t = c.totals(), page = PAGE_BY_ID[ui._clPage] ? ui._clPage : PAGES[0].id;
-    const groups = [...new Set(PAGES.map((p) => p.group))];
-    const opts = groups.map((gr) => `<optgroup label="${esc(gr)}">${PAGES.filter((p) => p.group === gr).map((p) => {
-      const r = c.progress(p.id);
-      return `<option value="${esc(p.id)}"${p.id === page ? ' selected' : ''}>${c.done.has(p.id) ? '✓ ' : ''}${esc(p.name)} (${r.got}/${r.total})</option>`;
+    const c = g.collection, t = c.totals(), pages = c.visiblePages();
+    const page = pages.some((p) => p.id === ui._clPage) ? ui._clPage : PAGES[0].id;
+    const groups = [...new Set(pages.map((p) => p.group))];
+    const opts = groups.map((gr) => `<optgroup label="${esc(gr)}">${pages.filter((p) => p.group === gr).map((p) => {
+      const { got, total } = c.progress(p.id);
+      const count = p.retired ? '' : ` (${got}/${total})`;
+      return `<option value="${esc(p.id)}"${p.id === page ? ' selected' : ''}>${c.done.has(p.id) ? '✓ ' : ''}${esc(p.name)}${count}</option>`;
     }).join('')}</optgroup>`).join('');
     const titles = c.titles();
     // The summary banner: the log's painted book, the counts and a meter
@@ -80,8 +89,8 @@ export function openCollection(ui, pageId = null) {
       + `<div class="cl-page">${collectionPageHTML(g, page)}</div>`
       + (titles.length ? `<label class="cl-pick">Title <select class="cl-title-sel"><option value="">None</option>${titles.map((x) => `<option value="${esc(x.id)}"${c.title === x.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>` : '')
       + `<div class="skill-group">${playIconHTML('ui-pets', 18)} Pets <small>${Object.keys(g.pets.owned).length} found</small></div><div class="cl-pets">${petsHTML(g)}</div>`;
-    const boss = PAGE_BY_ID[page]?.npcId;
-    if (boss) renderTrophyExchange(ui, body.querySelector('.cl-page'), boss, () => openCollection(ui));
+    const displayedPage = PAGE_BY_ID[page];
+    if (displayedPage?.npcId && !displayedPage.retired) renderTrophyExchange(ui, body.querySelector('.cl-page'), displayedPage.npcId, () => openCollection(ui));
     loadCutoutPortraits(body);
     body.querySelector('.cl-page-sel').addEventListener('change', (e) => { ui._clPage = e.target.value; openCollection(ui); });
     body.querySelector('.cl-title-sel')?.addEventListener('change', (e) => { c.setTitle(e.target.value || null); });

@@ -9,7 +9,7 @@
 // here without anyone having to remember this file. Kept out of game.js: the
 // game only calls `collection.onDrops / record / onGather` where loot lands.
 
-import { ALL_MONSTER_IDS, ALL_BOSS_IDS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
+import { ALL_MONSTER_IDS, ALL_BOSS_IDS, FIELD_BOSS_IDS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem } from '../data/items.js';
 import { CLUE_TIERS } from '../data/clues.js';
 import { SLAYER_REWARDS } from '../data/slayer.js';
@@ -123,7 +123,14 @@ PAGES.push({ id: REGISTRY_PAGE, name: 'Orchid Registry', group: 'Life skills', t
 // rare gifts, filled as you harvest them (game/beekeeping.js harvest).
 PAGES.push({ id: 'apiaries', name: 'Honeys of the island', group: 'Life skills', title: 'Keeper of the Bees',
   entries: uniq([...APIARIES.map((a) => a.honey), 'propolis', 'royal_jelly']).map(item) });
-export const PAGE_BY_ID = Object.fromEntries(PAGES.map((p) => [p.id, p]));
+// The archived pages are read-only. Their saved finds and titles stay with
+// the original boss, and their unavailable drops do not add new objectives.
+const pastHunts = FIELD_BOSS_IDS.map((id) => {
+  const d = getNpc(id), companion = PET_BY_ID[`pet_${id}`];
+  return { id: `boss:${id}`, npcId: id, name: d.name, group: 'Past hunts', title: `Bane of ${lowerThe(d.name)}`,
+    retired: true, entries: companion ? [pet(companion.id)] : [] };
+});
+export const PAGE_BY_ID = Object.fromEntries([...PAGES, ...pastHunts].map((p) => [p.id, p]));
 // Quick "is this item on that page?" lookups.
 const PAGE_ITEMS = new Map(PAGES.map((p) => [p.id, new Set(p.entries.filter((e) => e.kind === 'item').map((e) => e.id))]));
 const formerBossGear = (pageId, id) => pageId.startsWith('boss:') && ITEMS[id]?.equip;
@@ -143,7 +150,9 @@ export class Collection {
   }
   count(pageId, e) { return e.kind === 'pet' ? (this.game.pets?.owned[e.id] || 0) : (this.log[pageId]?.[e.id] || 0); }
   entries(pageId) {
-    const current = PAGE_BY_ID[pageId]?.entries || [];
+    const page = PAGE_BY_ID[pageId];
+    const current = page?.entries || [];
+    if (page?.retired) return [...Object.keys(this.log[pageId] || {}).map(item), ...current.filter((e) => this.has(pageId, e))];
     // Keep finds earned under earlier drop tables on the boss that paid them.
     // Only the current table can add new entries through record().
     const past = Object.keys(this.log[pageId] || {}).filter((id) =>
@@ -156,14 +165,23 @@ export class Collection {
     const entries = this.entries(pageId);
     return { got: entries.filter((e) => this.has(pageId, e)).length, total: entries.length };
   }
-  isComplete(pageId) { const { got, total } = this.progress(pageId); return total > 0 && got >= total; }
+  isComplete(pageId) {
+    if (PAGE_BY_ID[pageId]?.retired) return false;
+    const { got, total } = this.progress(pageId);
+    return total > 0 && got >= total;
+  }
+  visiblePages() {
+    const earned = pastHunts.filter((p) => (this.game.kills?.[p.npcId] || 0) > 0
+      || this.log[p.id] || this.done.has(p.id) || p.entries.some((e) => this.has(p.id, e)));
+    return [...PAGES, ...earned];
+  }
   /** Every entry on every page: { got, total }. */
   totals() {
     let got = 0, total = 0;
     for (const p of PAGES) { const r = this.progress(p.id); got += r.got; total += r.total; }
     return { got, total };
   }
-  pagesDone() { return this.done.size; }
+  pagesDone() { return PAGES.filter((p) => this.done.has(p.id)).length; }
 
   /** Note `qty` of item `id` from a source. Only items on that page count. */
   record(pageId, id, qty = 1) {
@@ -185,7 +203,7 @@ export class Collection {
    *  your Slayer task the Slayer page. */
   onDrops(npc, loot) {
     const pages = [];
-    if (npc.def?.boss && PAGE_BY_ID[`boss:${npc.npcId}`]) pages.push(`boss:${npc.npcId}`);
+    if (npc.def?.boss && PAGE_ITEMS.has(`boss:${npc.npcId}`)) pages.push(`boss:${npc.npcId}`);
     if (npc.champion && !npc.def?.boss) pages.push('champions');
     if (this.game.onSlayerTask?.(npc)) pages.push('slayer');
     for (const pg of pages) for (const l of loot) this.record(pg, l[0], l[1]);
@@ -213,7 +231,7 @@ export class Collection {
   }
 
   /** Titles you've earned: [{ id, title }]. */
-  titles() { return PAGES.filter((p) => this.done.has(p.id)).map((p) => ({ id: p.id, title: p.title })); }
+  titles() { return Object.values(PAGE_BY_ID).filter((p) => this.done.has(p.id)).map((p) => ({ id: p.id, title: p.title })); }
   /** Wear an earned title (page id) or none. Wearing one takes off a Codex title. */
   setTitle(pageId) {
     if (pageId && !this.done.has(pageId)) return false;
@@ -232,9 +250,11 @@ export class Collection {
     if (!d || typeof d !== 'object') return;
     if (d.log && typeof d.log === 'object') {
       for (const [pg, items] of Object.entries(d.log)) {
-        if (!PAGE_ITEMS.has(pg) || !items || typeof items !== 'object') continue;
+        const archived = PAGE_BY_ID[pg]?.retired, current = PAGE_ITEMS.get(pg);
+        if ((!current && !archived) || !items || typeof items !== 'object') continue;
         for (const [id, n] of Object.entries(items)) {
-          if ((PAGE_ITEMS.get(pg).has(id) || formerBossGear(pg, id)) && Number.isFinite(n) && n >= 1) (this.log[pg] ||= {})[id] = Math.floor(n);
+          const valid = archived ? real(id) : current.has(id) || formerBossGear(pg, id);
+          if (valid && Number.isFinite(n) && n >= 1) (this.log[pg] ||= {})[id] = Math.floor(n);
         }
       }
     }

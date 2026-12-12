@@ -60,6 +60,19 @@ test('mastery tiers come at 20, 200 and 2,000 kills, and a quill adds to the cou
   assert.equal(C.titleFor('mud_crab'), 'Mud crab Netter');
 });
 
+test('saved lair mastery keeps earned bonuses and titles without offering a hunt', () => {
+  const id = 'lair_boar_king';
+  const culling = C.loadCulling({ title: id, extra: { [id]: 2 }, contracts: { list: [{ id }] } });
+  const game = { kills: { [id]: 1998 }, culling };
+  const title = C.titleFor(id);
+  assert.equal(C.masteryCount(game, id), 2000);
+  assert.deepEqual(C.masterySummary(game), [0, 0, 1]);
+  assert.equal(C.raceMastery(game, raceOf(getNpc(id), id)), 0.02);
+  assert.equal(C.titleText(game), `the ${title}`);
+  assert.deepEqual(C.earnedTitles(game), [{ id, title }]);
+  assert.deepEqual(culling.contracts.list, []);
+});
+
 test('race mastery comes from tier 2 and 3 species of that race, capped at +10%', () => {
   const reptiles = ALL_MONSTER_IDS.filter((id) => raceOf(getNpc(id), id) === 'reptile' && getNpc(id).attackable);
   assert.ok(reptiles.length > 12);

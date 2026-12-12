@@ -1,5 +1,5 @@
 import { encounterSignatureDrops } from '../data/fieldEncounters.js';
-import { ALL_BOSS_IDS, getNpc } from '../data/npcs.js';
+import { ALL_BOSS_IDS, getNpc, NPCS } from '../data/npcs.js';
 import { ITEMS } from '../data/items.js';
 import { EQUIP_SLOTS } from './equipment.js';
 
@@ -19,23 +19,35 @@ export function trophyPool(boss) {
 
 export function readTrophyExchange(data) {
   const out = {};
-  for (const [boss, state] of Object.entries(data || {})) {
+  for (const [id, state] of Object.entries(data || {})) {
+    const def = NPCS[id];
+    const boss = (def?.boss ? def.fieldParent : null) || id;
     const pool = trophyPool(boss);
     if (!pool.length) continue;
-    const credit = Number.isSafeInteger(state?.credit) ? Math.max(0, state.credit) : 0;
-    const target = pool.includes(state?.target) ? state.target : pool[0];
-    out[boss] = { credit, target };
+    const previous = out[boss];
+    const item = ITEMS[state?.target]?.fieldBase || state?.target;
+    const selected = pool.includes(item) ? item : pool[0];
+    const target = id === boss ? selected : previous?.target || selected;
+    const savedCredit = Number.isSafeInteger(state?.credit) ? Math.max(0, state.credit) : 0;
     const clears = state?.huntClears;
-    if (Number.isSafeInteger(clears) && clears > 0 && clears < TROPHY_CLEARS_PER_CREDIT) out[boss].huntClears = clears;
+    const partial = Number.isSafeInteger(clears) && clears > 0 && clears < TROPHY_CLEARS_PER_CREDIT ? clears : 0;
+    const totalClears = partial + (previous?.huntClears || 0);
+    const credit = Math.min(Number.MAX_SAFE_INTEGER, savedCredit + (previous?.credit || 0) + Math.floor(totalClears / TROPHY_CLEARS_PER_CREDIT));
+    const remaining = totalClears % TROPHY_CLEARS_PER_CREDIT;
+    out[boss] = remaining ? { credit, target, huntClears: remaining } : { credit, target };
   }
   return out;
 }
 
 export function trophyState(game, boss) {
   const pool = trophyPool(boss);
-  if (!pool.length || !(game.kills?.[boss] > 0)) return null;
+  if (!pool.length) return null;
+  // Retired lair progress may have moved here before the first regular kill.
+  const saved = game.trophyExchange?.[boss];
+  if (saved) return saved;
+  if (!(game.kills?.[boss] > 0)) return null;
   const all = game.trophyExchange ??= {};
-  return all[boss] ??= { credit: 0, target: pool[0] };
+  return (all[boss] ??= { credit: 0, target: pool[0] });
 }
 
 export function trophyHuntProgress(state) {

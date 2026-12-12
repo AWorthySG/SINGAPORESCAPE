@@ -28,6 +28,7 @@ import { CLASS_TECHNIQUES } from '../data/abilities.js';
 import { geographicTile } from '../data/worldlayout.js';
 import { OBJECTS } from '../data/objects.js';
 import { ITEMS } from '../data/items.js';
+import { NPCS } from '../data/npcs.js';
 import { ARMOUR_FAMILY, SECONDARY_WEAPON, equivalentArmour, equivalentWeapon } from '../data/classes.js';
 import { maxXpFor } from '../data/xp.js';
 import { EQUIP_SLOTS, corsairParang, offhandBlocked } from './equipment.js';
@@ -692,9 +693,11 @@ function loadFields(game, data) {
   } else { game.tipsSeen = new Set(); game.tipsFromDevice = true; }
   const ac = data.settings?.autoCfg;
   if (ac && typeof ac === 'object') {
+    const target = typeof ac.target === 'string' ? ac.target : null;
+    const targetDef = NPCS[target];
     game.autoCfg = {
       eatAt: [0, 0.25, 0.4, 0.6].includes(ac.eatAt) ? ac.eatAt : 0.4,
-      target: typeof ac.target === 'string' ? ac.target : null,
+      target: (targetDef?.boss ? targetDef.fieldParent : null) || target,
       abilities: ac.abilities !== false,
       bosses: ac.bosses !== false,
       champions: ac.champions !== false,

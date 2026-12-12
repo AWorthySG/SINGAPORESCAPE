@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SAVE_KEY, TICK_MS } from '../src/config.js';
+import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { EventBus } from '../src/core/events.js';
 import { findPath, findTravelRoute } from '../src/engine/pathfinding.js';
 import { equippedWeaponAppearance, readAppearance } from '../src/game/appearance.js';
@@ -28,7 +29,7 @@ test('route details include the walk to MRT boarding and the walk after arriving
 });
 
 test('a chosen trophy is guaranteed through registered lair clears and can only be claimed once', () => {
-  const boss = 'lair_kelong_king_crab';
+  const boss = 'kelong_king_crab';
   const [, target] = trophyPool(boss);
   const bus = new EventBus();
   const game = { bus, inventory: new Inventory(bus), kills: { [boss]: 1 },
@@ -53,6 +54,20 @@ test('a chosen trophy is guaranteed through registered lair clears and can only 
   assert.equal(extraClaim, false, 'inventory listeners see the spent credits');
   assert.equal(game.inventory.count(target), 1);
   assert.equal(state.credit, 0);
+});
+
+test('retired lair trophy credits and partial clears transfer to the original boss', () => {
+  const boss = 'kelong_king_crab', old = 'lair_kelong_king_crab';
+  const [target, other] = trophyPool(boss);
+  assert.deepEqual(trophyPool(old), []);
+  const data = { credit: 2, huntClears: 12, target: fieldGearId(target) };
+  const game = { kills: { [old]: 1 }, trophyExchange: readTrophyExchange({ [old]: data }) };
+  assert.deepEqual(trophyState(game, boss), { credit: 2, huntClears: 12, target });
+  const active = { credit: 1, huntClears: 4, target: other };
+  const both = { [boss]: { credit: 4, huntClears: 1, target: other } };
+  assert.deepEqual(readTrophyExchange({ [old]: data, [boss]: active }), both);
+  assert.deepEqual(readTrophyExchange({ [boss]: active, [old]: data }), both);
+  assert.deepEqual(readTrophyExchange(both), both);
 });
 
 test('visited stops, cosmetic gear, boss credits and personal records survive a save', () => {

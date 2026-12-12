@@ -10,7 +10,7 @@ import { NPC } from '../src/game/npc.js';
 import { saveGame, clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { SIG_BOSSES, authoredSigDropsFor, sigDropsFor } from '../src/data/bossWeapons.js';
-import { ALL_BOSS_IDS, getNpc } from '../src/data/npcs.js';
+import { ALL_BOSS_IDS, FIELD_BOSS_IDS, getNpc } from '../src/data/npcs.js';
 import { PAGES, PAGE_BY_ID, RARE_FINDS } from '../src/game/collection.js';
 import { BOSS_PETS, SKILL_PETS, PET_BY_ID, LIFE_SKILL_IDS, bossPetChance, skillPetChance, rollPet, BOSS_PET_RATE, BOSS_PET_FLOOR, SKILL_PET_RATE, PET_SEED } from '../src/game/pets.js';
 import { GATE, NEXT_WAVE_TICKS, GATE_MODS, modEffects, waveBonus, wavePlan, GATE_XP } from '../src/game/waves.js';
@@ -96,6 +96,29 @@ test('a signature found before the loot rebalance stays recorded under its origi
   assert.equal(collection.count(page, entry), 2);
   assert.equal(collection.record(page, moved.id), false, 'new drops follow the revised table');
   assert.equal(collection.serialize().title, page);
+});
+
+test('a retired field lair keeps its earned drops, pet and title outside active collection goals', () => {
+  const g = newGame(), { collection } = g;
+  const npcId = FIELD_BOSS_IDS[0], pageId = `boss:${npcId}`, petId = `pet_${npcId}`;
+  const drop = getNpc(npcId).dropTable.find(({ id }) => ITEMS[id]?.fieldBase)?.id;
+  assert.ok(drop);
+  const totals = collection.totals();
+  assert.ok(PAGE_BY_ID[pageId].retired && !collection.visiblePages().some((p) => p.id === pageId));
+  g.kills[npcId] = 3;
+  assert.ok(collection.visiblePages().some((p) => p.id === pageId), 'recorded defeats alone keep the page visible');
+  g.pets.load({ owned: { [petId]: 1 }, active: petId });
+  collection.load({ log: { [pageId]: { [drop]: 2 } }, done: [pageId], title: pageId });
+
+  assert.equal(g.pets.active, petId);
+  assert.ok(collection.visiblePages().some((p) => p.id === pageId));
+  assert.deepEqual(collection.entries(pageId), [{ kind: 'item', id: drop }, { kind: 'pet', id: petId }]);
+  assert.equal(collection.serialize().log[pageId][drop], 2);
+  assert.equal(collection.titleText(), PAGE_BY_ID[pageId].title);
+  assert.equal(collection.record(pageId, drop), false);
+  assert.deepEqual(collection.totals(), totals);
+  assert.equal(collection.pagesDone(), 0);
+  assert.match(collectionPageHTML(g, pageId), /Past hunt · 3 defeats/);
 });
 
 test('casket loot, slayer rewards and life-skill rare finds land on their pages', () => {

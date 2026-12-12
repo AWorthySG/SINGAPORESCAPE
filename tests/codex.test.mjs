@@ -11,7 +11,6 @@ import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, hpScaleFor } from '../src/data/n
 import { BOSS_ABILITIES } from '../src/data/bossAbilities.js';
 import { EXPANDED_SIGS, SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE } from '../src/data/bossWeapons.js';
 import { encounterSignatureDrops, fieldBossId } from '../src/data/fieldEncounters.js';
-import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
 import { getItem } from '../src/data/items.js';
 import { CHAMPION_HP_MULT, normalMonsterDef } from '../src/game/npc.js';
@@ -235,14 +234,7 @@ test('the new signature weapons have the same Codex chance and comparison as the
     const html = codexEntryHTML(game, boss);
     assert.ok(html.includes(`data-gear-compare="${id}"`), `${id} can be compared`);
     assert.match(html, /19% per boss loot payout/);
-    const field = fieldBossId(boss);
-    const kit = fieldGearId(id);
-    const fieldEntry = codexEntry(game, field);
-    const fieldDrop = [fieldEntry.signature, ...(fieldEntry.ascended || [])].find((drop) => drop?.item === kit);
-    assert.equal(fieldDrop?.chance, encounterSignatureDrops(field).find((s) => s.id === kit)?.chance);
-    const fieldHTML = codexEntryHTML(game, field);
-    assert.match(fieldHTML, /19% chance to receive one kit/);
-    assert.ok(fieldHTML.includes(`data-gear-compare="${kit}"`), `${kit} can be compared`);
+    assert.ok(!CODEX_IDS.includes(fieldBossId(boss)), 'retired lairs do not appear in the active Codex');
   }
 });
 

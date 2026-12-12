@@ -15,7 +15,7 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { EXPANDED_SIGS, SIGNATURE_DROP_CHANCE } from '../src/data/bossWeapons.js';
-import { encounterSignatureDrops, fieldBossId } from '../src/data/fieldEncounters.js';
+import { encounterSignatureDrops } from '../src/data/fieldEncounters.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { CHAMPION_GEAR, CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
 import { classGearFor, equivalentArmour } from '../src/data/classes.js';
@@ -200,22 +200,13 @@ test('signature and champion gear keeps its true source in guides and the Collec
     assert.ok(ids.has(id), `${id} is searchable in Resources`);
     assert.deepEqual(itemSources(id).map((s) => [s.kind, s.npcId, s.chance]), [['drop', boss, SIGNATURE_DROP_CHANCE]]);
     assert.ok(PAGE_BY_ID[`boss:${boss}`].entries.some((e) => e.id === id));
-    const field = fieldBossId(boss), kit = fieldGearId(id);
-    const source = itemSources(kit).find((s) => s.signature);
-    assert.equal(source?.npcId, field, `${kit} lists its own lair`);
-    assert.equal(source?.chance, encounterSignatureDrops(field).find((s) => s.id === kit)?.chance);
+    assert.deepEqual(itemSources(fieldGearId(id)), [{ kind: 'fieldwork', from: id }]);
   }
   const signature = EXPANDED_SIGS[0];
   assert.match(itemPageHTML(g, signature.id), /Boss signature drops.*per boss loot payout/);
   assert.match(itemWhere(signature.id), /19% per boss loot payout/);
   const kitId = fieldGearId(signature.id);
-  assert.match(itemPageHTML(g, kitId), /Field signature kit drops.*per boss loot payout/);
-  const { npcId } = itemSources(kitId).find((s) => s.signature);
-  const visitor = {
-    jobClass: signature.classId === 'rogue' ? 'archer' : 'rogue',
-    player: { x: 0, y: 0 }, npcs: [{ npcId, x: 1, y: 1 }],
-  };
-  assert.equal(nearestSource(visitor, kitId, { includeLocked: true })?.npcId, npcId, 'any class can hunt for a kit');
+  assert.match(itemPageHTML(g, kitId), /Fieldwork.*Rework gear/);
 
   const champPage = PAGE_BY_ID.champions;
   for (const { id, style } of CHAMPION_GEAR) {

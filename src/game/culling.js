@@ -27,7 +27,7 @@
 // culling on auto battle earns far less Hunter XP than an hour at a trap, a
 // day's contracts give a couple of dozen tokens at most, and mastery's damage
 // is a few percent against species you already farm.
-import { getNpc } from '../data/npcs.js';
+import { FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { raceOf, RACES } from '../data/races.js';
 import { combatDropChance } from '../data/combatDrops.js';
@@ -62,6 +62,8 @@ export const RACE_MASTERY_CAP = 0.10;
 export const QUILL_KILLS = 200;
 
 const CODEX_SET = new Set(CODEX_IDS);
+// Retired lair encounters still count towards mastery and titles already earned.
+const MASTERY_SET = new Set([...CODEX_IDS, ...FIELD_BOSS_IDS]);
 // Title words by race (tier 3), and a few species with a classic of their own.
 const TITLE_WORD = {
   beast: 'Tracker', bug: 'Swatter', avian: 'Fowler', reptile: 'Wrangler', aquatic: 'Netter', flora: 'Weeder',
@@ -84,7 +86,7 @@ export function tierFor(count) {
 export function titleFor(id) {
   const d = getNpc(id);
   if (TITLE_SPECIAL[d.family]) return TITLE_SPECIAL[d.family];
-  const base = getNpc(d.family && CODEX_SET.has(d.family) ? d.family : id).name;
+  const base = getNpc(d.family && MASTERY_SET.has(d.family) ? d.family : id).name;
   return `${base} ${TITLE_WORD[raceOf(d, id)] || 'Warden'}`;
 }
 
@@ -105,7 +107,7 @@ export function raceMastery(game, race) {
   let sum = 0;
   const seen = new Set([...Object.keys(game?.kills || {}), ...Object.keys(game?.culling?.extra || {})]);
   for (const id of seen) {
-    if (!CODEX_SET.has(id)) continue;
+    if (!MASTERY_SET.has(id)) continue;
     const t = tierFor(masteryCount(game, id));
     if (t < 2 || raceOf(getNpc(id), id) !== race) continue;
     sum += MASTERY_TIERS[t - 1].race;
@@ -127,7 +129,7 @@ export function masteryDamage(game, npc) {
 export function earnedTitles(game) {
   const out = [], seen = new Set();
   for (const id of Object.keys(game?.kills || {})) {
-    if (!CODEX_SET.has(id) || tierFor(masteryCount(game, id)) < 3) continue;
+    if (!MASTERY_SET.has(id) || tierFor(masteryCount(game, id)) < 3) continue;
     const title = titleFor(id);
     if (!seen.has(title)) { seen.add(title); out.push({ id, title }); }
   }
@@ -138,7 +140,7 @@ export function earnedTitles(game) {
 export function setTitle(game, id) {
   const c = game.culling;
   if (!id) { c.title = null; game.bus.emit('culling'); return true; }
-  if (!CODEX_SET.has(id) || tierFor(masteryCount(game, id)) < 3) return false;
+  if (!MASTERY_SET.has(id) || tierFor(masteryCount(game, id)) < 3) return false;
   c.title = id;
   game.msg(`You are now known as the ${titleFor(id)}.`, 'system');
   game.bus.emit('culling');
@@ -147,14 +149,14 @@ export function setTitle(game, id) {
 /** The title you wear, as text (or null). */
 export const titleText = (game) => {
   const id = game?.culling?.title;
-  return id && CODEX_SET.has(id) && tierFor(masteryCount(game, id)) >= 3 ? `the ${titleFor(id)}` : null;
+  return id && MASTERY_SET.has(id) && tierFor(masteryCount(game, id)) >= 3 ? `the ${titleFor(id)}` : null;
 };
 
 /** How many species sit at each tier: [t1, t2, t3]. */
 export function masterySummary(game) {
   const n = [0, 0, 0];
   for (const id of Object.keys(game?.kills || {})) {
-    if (!CODEX_SET.has(id)) continue;
+    if (!MASTERY_SET.has(id)) continue;
     const t = tierFor(masteryCount(game, id));
     if (t) n[t - 1]++;
   }
@@ -506,9 +508,9 @@ export function loadCulling(data) {
   if (!data || typeof data !== 'object') return c;
   c.steward = Math.max(0, Math.floor(Number(data.steward) || 0));
   c.quill = Math.max(0, Math.floor(Number(data.quill) || 0));
-  c.title = typeof data.title === 'string' && CODEX_SET.has(data.title) ? data.title : null;
+  c.title = MASTERY_SET.has(data.title) ? data.title : null;
   if (data.extra && typeof data.extra === 'object') {
-    for (const [id, v] of Object.entries(data.extra)) if (CODEX_SET.has(id) && Number(v) > 0) c.extra[id] = Math.floor(Number(v));
+    for (const [id, v] of Object.entries(data.extra)) if (MASTERY_SET.has(id) && Number(v) > 0) c.extra[id] = Math.floor(Number(v));
   }
   const k = data.contracts;
   if (k && typeof k === 'object' && Array.isArray(k.list)) {

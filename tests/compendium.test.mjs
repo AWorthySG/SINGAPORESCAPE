@@ -30,7 +30,7 @@ import { SHRINE_TRACKS } from '../src/game/shrine.js';
 import { GATE_MODS } from '../src/game/waves.js';
 import { STATIONS } from '../src/data/transport.js';
 import { REGION_LINES } from '../src/data/regionQuests.js';
-import { ALL_MONSTER_IDS, getNpc } from '../src/data/npcs.js';
+import { ALL_BOSS_IDS, ALL_MONSTER_IDS, getNpc } from '../src/data/npcs.js';
 import { mulberry32 } from '../src/game/pets.js';
 
 const strings = (b) => {
@@ -140,7 +140,7 @@ test('the tables are built from the game\'s own data', () => {
   assert.equal(mrtRows().length, STATIONS.length);
   assert.equal(regionQuestRows().length, REGION_LINES.length);
   assert.ok(storyQuestRows().every(([name]) => !REGION_LINES.some((l) => l.name === name)), 'story quests leave out the region lines');
-  assert.equal(mechanicRows().reduce((s, r) => s + Number(r[2]), 0), Object.keys(BOSS_MECHANICS).length);
+  assert.equal(mechanicRows().reduce((s, r) => s + Number(r[2]), 0), ALL_BOSS_IDS.filter((id) => BOSS_MECHANICS[id]).length);
   assert.deepEqual(unlockRows('mining').map((r) => r[1]), SKILL_UNLOCKS.mining.map((u) => u.name));
   // The gear table lists the classic tiers and the final crest-crafted tier.
   const tiers = gearTierRows();
