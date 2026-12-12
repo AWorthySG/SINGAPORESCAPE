@@ -1,4 +1,5 @@
 const FONT = '900 12px Nunito,"Trebuchet MS",sans-serif';
+const SHOP_FONT = '800 12px Nunito,"Trebuchet MS",sans-serif';
 const STATION_FONT = '700 12px Arial,sans-serif';
 const STATION_CHIP_FONT = '700 9px Arial,sans-serif';
 const STATION_WIDTH = 122, STATION_INSET = 6, STATION_GAP = 4;
@@ -19,7 +20,7 @@ const theme = (material, motif, light, dark, edge, grain, text, trim) => ({
   material, motif, palette: { light, dark, edge, grain, text, trim },
 });
 const REGIONS = {
-  'Kampong Glam': theme('tile', 'dome', '#d4ece2', '#9fd0b7', '#355b52', '#537e6d', '#1e413b', '#f2d0a1'),
+  'Kampong Glam': theme('shophouse', 'dome', '#fff5dd', '#e7d9b9', '#294941', '#517d69', '#243a34', '#e9c681'),
   Chinatown: theme('timber', 'lantern', '#a94b40', '#813b36', '#4b302d', '#e2967c', '#fff0cc', '#e6b977'),
   'Marina Bay': theme('enamel', 'skyline', '#447584', '#316071', '#293e52', '#82a7b8', '#fff9eb', '#c1e0de'),
   'Gardens by the Bay': theme('enamel', 'supertree', '#586688', '#445477', '#343d5a', '#9da5be', '#fff7eb', '#b6d8ab'),
@@ -55,6 +56,10 @@ const REGION_ALIASES = {
   "St John's Island": 'Southern Islands', "Sisters' Islands": 'Sisters’ Islands',
 };
 const LEVEL = /:\s*(?:lvl|level)\.?\s*(\d+\+?)$/i;
+const WORKSHOP_GLYPHS = [
+  [/^workshops?\b/i, 'workshop'], [/^lumber\b|^sawmill\b/i, 'lumber'],
+  [/^forge\b|^smithing\b/i, 'forge'], [/^enchant\w*\b/i, 'enchant'],
+];
 
 let cache = new WeakMap();
 export function clearWayfindingArtCache() { cache = new WeakMap(); }
@@ -67,10 +72,12 @@ function signStyle(obj, info) {
   const named = Object.hasOwn(REGIONS, key) ? REGIONS[key] : null;
   const welcome = info.rows.length === 1 && !main.bearing;
   const local = REGIONS[info.region];
-  const region = ((info.warning || welcome) && named) || local || named;
+  const workshop = WORKSHOP_GLYPHS.find(([pattern]) => pattern.test(name))?.[1];
+  const region = ((info.warning || welcome) && named) || local || named || (workshop && REGIONS['Kampong Glam']);
   if (/^shell shallows\b/i.test(info.label)) return { ...(region || { material: 'timber', palette: STYLES.coast }), motif: 'shell' };
   if (/^sailing landing\b/i.test(info.label)) return { ...(region || { material: 'timber', palette: STYLES.coast }), motif: 'ferry' };
   const skill = obj.art?.match(/^obj-sign-(mining|woodcutting|fishing|hunter)$/)?.[1];
+  if (region?.material === 'shophouse') return { ...region, motif: skill || workshop || region.motif };
   if (region) return skill ? { ...region, motif: skill } : region;
   if (info.warning) return { material: 'timber', palette: STYLES.warning, motif: 'warning' };
   return { material: 'timber', palette: skill === 'fishing' ? STYLES.coast : STYLES.oak, motif: skill || info.kind };
@@ -95,7 +102,7 @@ function wrap(ctx, text, width, rows) {
   return lines;
 }
 
-function layoutSign(ctx, obj, info, motif) {
+function layoutSign(ctx, obj, info, { motif, material }) {
   const source = obj.def?.type === 'ferry' ? [{ name: info.label }] : info.rows;
   const level = source[0].name.match(LEVEL)?.[1];
   const maxRows = MAX_LINES - Number(!!level);
@@ -105,18 +112,20 @@ function layoutSign(ctx, obj, info, motif) {
     const arrow = text ? ARROWS.indexOf(text.charAt(0)) : -1;
     return { name: arrow >= 0 ? text.slice(1).trimStart() : text, arrow: compass >= 0 ? compass : arrow };
   });
-  const lead = INSET + (motif ? ICON_WIDTH : 0);
-  const end = INSET + (rows.some(({ arrow }) => arrow >= 0) ? ARROW_WIDTH : 0);
+  const shops = material === 'shophouse';
+  const arrows = rows.some(({ arrow }) => arrow >= 0);
+  const lead = shops ? 26 : INSET + (motif ? ICON_WIDTH : 0);
+  const end = shops ? (arrows ? 25 : 9) : INSET + (arrows ? ARROW_WIDTH : 0);
   const lines = [];
   for (const [i, { name, arrow }] of rows.entries()) {
     const room = maxRows - lines.length - (rows.length - i - 1);
-    wrap(ctx, name, MAX_WIDTH - lead - end, room).forEach((text, j) => lines.push({ text, arrow: j === 0 ? arrow : -1 }));
+    wrap(ctx, name, MAX_WIDTH - lead - end, room).forEach((text, j) => lines.push({ text, arrow: j === 0 ? arrow : -1, joint: i > 0 && j === 0 }));
   }
   if (level) lines.push({ text: `Lv ${level}`, level: true });
   const textWidth = Math.max(0, ...lines.map(({ text }) => ctx.measureText(text).width));
   const w = Math.min(MAX_WIDTH, Math.max(53, Math.ceil(textWidth + lead + end)));
   const boardH = 9 + LINE_HEIGHT * lines.length;
-  return { w, boardH, h: boardH + 7, lead, lines };
+  return { w, boardH, h: boardH + (shops ? 11 : 7), lead, lines, arrows };
 }
 
 function layoutStation(ctx, label, badges = []) {
@@ -144,6 +153,10 @@ function polygon(ctx, points) {
 // Simple emblems stay recognisable at the same size as the painted lettering.
 const REGIONAL_MOTIFS = {
   dome: [[[-5, 4], [-5, 1], [-3, 1], [-2, -2], [0, -4], [2, -2], [3, 1], [5, 1], [5, 4], [-5, 4]], [[0, -4], [0, -6]]],
+  workshop: [[[-4, 4], [3, -3]], [[0, -3], [2, -5], [5, -2], [3, 0], [0, -3]], [[-4, -5], [4, 4]], [[-5, -3], [-2, -5]]],
+  lumber: [[[-5, 2], [-4, 0], [-2, 0], [-1, 2], [-2, 4], [-4, 4], [-5, 2]], [[-1, 2], [0, 0], [3, 0], [4, 2], [3, 4], [0, 4], [-1, 2]], [[-3, -1], [-2, -4], [1, -4], [2, -1]]],
+  forge: [[[-5, 0], [5, 0], [3, 2], [1, 2], [1, 4], [-1, 4], [-1, 2], [-3, 2], [-5, 0]], [[1, -5], [1, -2]], [[-3, -3], [-2, -2]], [[4, -3], [3, -2]]],
+  enchant: [[[0, -5], [2, -1], [5, 0], [2, 1], [0, 5], [-2, 1], [-5, 0], [-2, -1], [0, -5]]],
   lantern: [[[-2, -4], [-4, -2], [-4, 1], [-2, 3], [2, 3], [4, 1], [4, -2], [2, -4], [-2, -4]], [[0, -6], [0, -4]], [[0, -3], [0, 5]]],
   skyline: [[[-6, 4], [6, 4]], [[-5, 4], [-5, -1], [-3, -1], [-3, 4]], [[-1, 4], [-1, -3], [1, -3], [1, 4]], [[3, 4], [3, -3], [5, -3], [5, 4]], [[-2, -4], [5, -4], [6, -5]]],
   supertree: [[[-5, -4], [0, -2], [5, -4], [2.5, 1], [1, 3], [1, 5]], [[-5, -4], [-2.5, 1], [-1, 3], [-1, 5]], [[0, -2], [0, 3]]],
@@ -241,6 +254,57 @@ function paintArrow(ctx, x, y, direction, tint) {
   ctx.fillStyle = tint;
   ctx.fill();
   ctx.restore();
+}
+
+function paintShophouseSign(ctx, { w, h, boardH, lead, lines, arrows }, { palette, motif }, warning) {
+  const mid = Math.round(w / 2), bottom = boardH - 1;
+  // A single cast post mounts the tile plate to a low stone foot.
+  ctx.fillStyle = 'rgba(34,46,38,.22)';
+  ctx.beginPath(); ctx.ellipse(mid + 2, h - 1.8, 9, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#29473f'; ctx.fillRect(mid - 2.8, bottom - 2, 5.6, 11);
+  ctx.fillStyle = '#769180'; ctx.fillRect(mid - 1.5, bottom - 1, 1.2, 9);
+  ctx.fillStyle = '#ad8060'; ctx.fillRect(mid - 3.5, bottom + 3.8, 7, 1.3);
+  polygon(ctx, [[mid - 5.7, h - 3.2], [mid + 5.7, h - 3.2], [mid + 7, h - 1], [mid - 7, h - 1]]);
+  ctx.fillStyle = '#6e796b'; ctx.fill();
+  ctx.fillStyle = '#a5a78f'; ctx.fillRect(mid - 5.4, h - 3.2, 10.8, .9);
+
+  polygon(ctx, [[5, 1.6], [w - 5, 1.6], [w - 1.8, 4.5], [w - 1.8, bottom - 3],
+    [w - 5, bottom], [5, bottom], [1.8, bottom - 3], [1.8, 4.5]]);
+  ctx.fillStyle = palette.grain; ctx.fill();
+  ctx.strokeStyle = palette.edge; ctx.lineWidth = 1.25; ctx.stroke();
+  const face = ctx.createLinearGradient(0, 4, 0, bottom - 2);
+  face.addColorStop(0, palette.light); face.addColorStop(1, palette.dark);
+  ctx.fillStyle = face; ctx.fillRect(4.6, 4.5, w - 9.2, bottom - 8.2);
+  ctx.fillStyle = '#b7d1a8'; ctx.fillRect(5.5, 2.7, w - 11, .8);
+  ctx.fillStyle = palette.edge; ctx.fillRect(5, bottom - 1.75, w - 10, .8);
+
+  // The pictogram is inset into a painted ceramic tile. The arrow has its
+  // own enamel strip so it cannot be mistaken for part of a destination.
+  ctx.fillStyle = '#d4d8ad'; ctx.fillRect(5.3, 4.75, 16.2, bottom - 8.6);
+  ctx.fillStyle = '#9baf86'; ctx.fillRect(21.1, 5.25, .8, bottom - 9.6);
+  if (arrows) {
+    ctx.fillStyle = palette.edge; ctx.fillRect(w - 20.5, 4.75, 15.2, bottom - 8.6);
+    ctx.fillStyle = '#8fac89'; ctx.fillRect(w - 21.25, 5.25, .75, bottom - 9.6);
+  }
+  if (warning) { ctx.fillStyle = '#b86d49'; ctx.fillRect(23, bottom - 3, w - 47, 1.2); }
+  for (const x of [5.1, w - 5.1]) {
+    ctx.fillStyle = palette.trim;
+    ctx.beginPath(); ctx.arc(x, bottom - 3.2, 1, 0, Math.PI * 2); ctx.fill();
+  }
+  paintMotif(ctx, motif, 13.3, 12.6, { ...palette, text: '#476154', trim: '#f6ecc9' });
+
+  ctx.font = SHOP_FONT;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  for (const [i, { text, arrow, level, joint }] of lines.entries()) {
+    const y = 6 + LINE_HEIGHT * (i + .5);
+    if (joint) {
+      ctx.fillStyle = '#bfb18a';
+      ctx.fillRect(lead - 1, y - LINE_HEIGHT / 2, w - lead - (arrows ? 25 : 8), .7);
+    }
+    ctx.fillStyle = level ? '#863e29' : palette.text;
+    ctx.fillText(text, lead, y);
+    if (arrow >= 0) paintArrow(ctx, w - 13, y, arrow, '#fff0c8');
+  }
 }
 
 function paintSign(ctx, { w, h, boardH, lead, lines }, { palette, motif, material }, warning) {
@@ -379,12 +443,14 @@ export function wayfindingSign(ctx, obj, info) {
   if (!paint) return null;
   const station = obj.def?.type === 'transport';
   const style = station ? null : signStyle(obj, info);
-  paint.font = FONT;
-  const box = station ? layoutStation(paint, info.label, info.station?.badges) : layoutSign(paint, obj, info, style.motif);
+  const shops = style?.material === 'shophouse';
+  paint.font = shops ? SHOP_FONT : FONT;
+  const box = station ? layoutStation(paint, info.label, info.station?.badges) : layoutSign(paint, obj, info, style);
   img.width = box.w * scale;
   img.height = box.h * scale;
   paint.scale(scale, scale);
   if (station) paintStation(paint, box);
+  else if (shops) paintShophouseSign(paint, box, style, info.warning);
   else paintSign(paint, box, style, info.warning);
   const { w, h, boardH } = box;
   const art = { img, w, h, boardH, foot: 13 };

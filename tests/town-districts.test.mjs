@@ -220,6 +220,12 @@ for (const layout of ['legacy', 'singapore']) {
               'the Boatbuilders’ crafting table has an open approach from all sides');
           }
         }
+        if (id === 'pulau_ubin' && objId === 'fletching_bench') {
+          assert.ok(!world.isBlocked(t.x, t.y + 1), 'the fletching bench has a clear front approach');
+          const oak = world.gatheringNodeAtOrigin(t.x, t.y + 1);
+          assert.equal(oak?.objId, 'oak', 'the tree moved to the woodlot and keeps its original work coordinates');
+          assert.equal(world.objectAt(oak.x, oak.y), oak);
+        }
         game._placePlayer(arrival.x, arrival.y);
         assert.ok(game.defaultObjectAction(obj), `${objId} can be used directly`);
         assert.equal(game.player.action?.type, activityActions[objId]);

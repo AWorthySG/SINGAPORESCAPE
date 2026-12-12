@@ -157,6 +157,10 @@ function prepareUbinTown(game, authored, npcTiles) {
   }
 
   const paths = [ubin.square, ...ubin.lanes].map((rect) => authoredRect(authored, rect));
+  // An upright tree immediately south of a bench can hide it while leaving
+  // its tile reachable. Keep that foreground clear along the Boatbuilders’ Yard.
+  const yard = [...ubin.annex.activities, ...ubin.annex.props.filter(([id]) => id === 'sign')];
+  const fronts = yard.map(([, x, y]) => authoredRect(authored, [x - 1, y + 1, x + 1, y + 2]));
   const danger = spawnDanger(world.width, world.mapHeight, world.npcSpawns);
   const pads = Object.fromEntries(Object.entries(ubin.workSites).map(([type, rect]) => {
     const [l, t, r, b] = authoredRect(authored, rect);
@@ -176,7 +180,10 @@ function prepareUbinTown(game, authored, npcTiles) {
   // (Not into a grove or quarry either: each keeps to its one kind.)
   const grove = (at) => world.groves.some((g) => gap(at.x, at.y, [g.x0, g.y0, g.x1, g.y1]) <= 0);
   for (const obj of world.objectsIn(...authoredRect(authored, ubin.grounds))) {
-    if (!obj.def.blocking || obj.objId === 'essence_crystal' || !paths.some((rect) => gap(obj.x, obj.y, rect) <= 0)) continue;
+    if (!obj.def.blocking || obj.objId === 'essence_crystal') continue;
+    const onPath = paths.some((rect) => gap(obj.x, obj.y, rect) <= 0);
+    const inFront = obj.def.type === 'tree' && fronts.some((rect) => gap(obj.x, obj.y, rect) <= 0);
+    if (!onPath && !inFront) continue;
     const to = pads[obj.def.type]?.find((at) => room(at) && open(at) >= 3 && spares(at) && !grove(at));
     if (to) moveUbinObject(world, obj, to);
   }
