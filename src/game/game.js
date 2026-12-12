@@ -8,7 +8,7 @@ import { gatheringSource } from '../data/gatheringLayout.js';
 import { EventBus } from '../core/events.js';
 import { gameNow } from '../core/loop-controller.js';
 import { impactCue } from '../audio/impactProfile.js';
-import { goldenMult, goldenSkills, GOLDEN_HOUR_XP, SKILL_HOURS } from '../data/skillhours.js';
+import { goldenMult, goldenSkills, GOLDEN_HOUR_XP } from '../data/skillhours.js';
 import { buildWorld, TERRAIN, zoneLevel } from '../data/world.js';
 import { geographicWorld, geographicTile, legacyTile, PORT_SITES } from '../data/worldlayout.js';
 import { buildRelief, setActiveRelief, tileLift } from './relief.js';
@@ -179,7 +179,6 @@ export { DANCE_RICOCHET, RICOCHET_SHARE, RICOCHET, SHORTBOW_ARROWS, SHORTBOW_ARR
   SHORTBOW_FAN_SHARE, FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, LONGBOW_PIERCE_TILES,
   LONGBOW_PIERCE_WIDTH, LONGBOW_PIERCE_LEVELS, longbowPierceFoes };
 
-const GOLDEN_BANNER_GAP = 50;   // ticks (30s): golden hours opening within this share one banner
 const SAVE_SOON_GAP = 5;        // ticks (3s): the least time between two key-moment saves (see doTick)
 
 // Auto quest: the dialogue actions that start and hand in each quest it can
@@ -5190,7 +5189,7 @@ export class Game {
   gameHour() { return this.dayPhase() * 24; }
   /** Life skills whose golden hours are on now (skillhours.js): +50% XP. */
   goldenSkills() { return goldenSkills(this.gameHour()); }
-  /** Announce a life skill's golden hours as they begin (one line for several). */
+  /** Announce new golden hours, sharing one banner for skills that start together. */
   _checkGoldenHours() {
     const now = goldenSkills(this.gameHour());
     const was = this._goldenWas;
@@ -5201,16 +5200,10 @@ export class Game {
     // changes: this used to fire every tick while any golden hour was on,
     // redrawing the Skills and Combat panels so often phone taps landed on
     // buttons that had just been replaced.
-    const changed = was.length !== now.length || now.some((s) => !was.includes(s));
-    if (changed && !opened.length) this.bus.emit('skills');
-    if (!opened.length) return;
-    const names = opened.map((s) => SKILL_BY_ID[s]?.name || s).join(' and ');
-    const pct = Math.round((GOLDEN_HOUR_XP - 1) * 100);
-    this.msg(`Golden hours: ${names} +${pct}% XP for half a day (${opened.map((s) => SKILL_HOURS[s].why).join('; ')}).`, 'level');
-    // Several skills can open a few ticks apart: one banner for the burst.
-    const t = this.tickCount || 0;
-    if (!(t - (this._goldenBannerAt ?? -Infinity) < GOLDEN_BANNER_GAP)) {
-      this._goldenBannerAt = t;
+    if (!opened.length && was.length === now.length) return;
+    if (opened.length) {
+      const names = opened.map((s) => SKILL_BY_ID[s]?.name || s).join(' and ');
+      const pct = Math.round((GOLDEN_HOUR_XP - 1) * 100);
       this.banner(`<span class="big">Golden hours</span>${names} +${pct}% XP`);
     }
     this.bus.emit('skills');
