@@ -1386,7 +1386,9 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   const ABILITY_SVG = {};
   // Each ability has its own icon; an ability may borrow another's with `art`.
   function abilityPaint(id) {
-    const source = ABILITY_BY_ID[id]?.art || id;
+    const ability = ABILITY_BY_ID[id];
+    if (ability?.artFile) return { file: ability.artFile, revision: '' };
+    const source = ability?.art || id;
     const revision = ABILITY_BY_ID[source]?.cls === 'civil_servant' ? briefcaseArtRevision : '';
     return { file: `ability-${source}`, revision };
   }

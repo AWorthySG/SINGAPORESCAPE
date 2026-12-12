@@ -471,7 +471,7 @@ export const AWORTHY_RESOLVE = {
   id: 'aworthy_resolve', name: 'A-Worthy Resolve', key: AWORTHY_RESOLVE_SHORTCUT, kind: 'buff', setSkill: true,
   artFile: 'item-aworthy_crest', cost: 0, cd: 60_000 / TICK_MS, ticks: 12_000 / TICK_MS,
   buff: { dmg: .20, reduce: .15 },
-  desc: 'Deal 20% more damage and take 15% less damage for 12 seconds. The effect ends if you break the set.',
+  desc: 'For 12 seconds, deal 20% more damage and take 15% less from enemy hits. The effect ends if you break the set.',
 };
 export const ABILITY_BY_ID = Object.fromEntries([...ABILITIES, ...Object.values(CLASS_TECHNIQUES), AWORTHY_RESOLVE].map((a) => [a.id, a]));
 

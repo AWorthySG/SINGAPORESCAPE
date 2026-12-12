@@ -50,6 +50,7 @@ import { SKILLS, SKILL_GROUPS } from '../data/skills.js';
 import { SKILL_GUIDES } from '../game/skillguide.js';
 import { openSkillGuide as openGuide, gatherPicksHTML, mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 import { OBJECTS } from '../data/objects.js';
+import { AWORTHY_SETS } from '../data/aworthyEquipment.js';
 import { SUBJECTS, SUBJECT_BY_ID, TOPICS, TOPIC_BY_ID } from '../data/questions.js';
 import { DAILY_COUNT } from '../game/learning.js';
 import * as Hawker from '../game/hawker.js';
@@ -111,7 +112,7 @@ import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice,
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { rankBadgeHTML } from '../render/rankart.js';   // a ranked monster's badge (Young to Divine)
-import { abilitiesFor, ACTIVE_STRIKE_NOTE, CLASS_TECHNIQUES } from '../data/abilities.js';
+import { abilitiesFor, ACTIVE_STRIKE_NOTE, AWORTHY_RESOLVE, CLASS_TECHNIQUES } from '../data/abilities.js';
 import { SHORTBOW_ARROWS } from '../game/volleys.js';
 import { weaknessOf, armourTierOf, ARMOUR_TIERS, levelFlatDmg } from '../game/combat.js';
 import { isBone } from '../data/bones.js';
@@ -143,7 +144,7 @@ import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTracker
 import { activityCaption, recordActivity } from './activitylog.js';
 import { QuickBar, typing } from './quickbar.js';
 import { openKeyboardControls, showShortcutHint } from './keyboard.js';
-import { BOSS_FINDER_SHORTCUT, ENCHANT_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT, SACRIFICE_SHORTCUT } from '../data/keyboard.js';
+import { BOSS_FINDER_SHORTCUT, ENCHANT_SHORTCUT, LOCAL_MAP_SHORTCUT, PANEL_SHORTCUTS, REFINE_SHORTCUT, SACRIFICE_SHORTCUT, shortcutLabel } from '../data/keyboard.js';
 import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
@@ -189,6 +190,28 @@ function skillStrikeDetails(ab, weaponType) {
 function classPortraitHTML(classId, size) {
   const src = heroArtSrc(classId);
   return src ? `<img src="${src}" alt="" width="${size}" height="${size}">` : '';
+}
+
+function aworthySetSkillHTML(game) {
+  const equipment = game.equipment;
+  let set = equipment.activeAWorthySet();
+  let missing = [];
+  if (!set) {
+    const worn = ['head', 'body', 'legs'].map((slot) => {
+      const id = equipment.get(slot);
+      return id && (getItem(id).fieldBase || id);
+    });
+    for (const candidate of AWORTHY_SETS) {
+      const needed = candidate.pieces.filter((id) => !worn.includes(id));
+      if (needed.length < (set ? missing.length : candidate.pieces.length)) { set = candidate; missing = needed; }
+    }
+  }
+  if (!set) return '';
+  const ready = !missing.length;
+  const slots = missing.map((id) => getItem(id).equip.slot);
+  const requirement = ready ? 'Available on your combat bar.' : `Equip the matching ${slots.join(' and ')} to unlock.`;
+  return `<div class="eq-aworthy-skill" data-ready="${ready}"><span aria-hidden="true">${abilityIconHTML(AWORTHY_RESOLVE.id, 34)}</span>`
+    + `<div><b>${escapeHtml(AWORTHY_RESOLVE.name)}</b><small>${escapeHtml(set.name)} · ${set.pieces.length - missing.length}/${set.pieces.length} worn</small><small>${requirement}</small></div></div>`;
 }
 
 function mrtBadgesHTML(badges) {
@@ -329,6 +352,10 @@ export class UI {
       for (const control of document.querySelectorAll('[data-shortcut-default]')) {
         showShortcutHint(control, this.game, control.dataset.shortcutDefault);
       }
+      const skills = this.el.combat?.querySelector('.cb-active-skills');
+      if (skills) skills._skillsKey = null;
+      this._soon('combat', () => this.renderCombatPanel());
+      this._soon('abilities', () => this.renderAbilities());
     });
     document.getElementById('open-wardrobe')?.addEventListener('click', () => openWardrobe(this));
     document.getElementById('keyboard-help')?.addEventListener('click', () => this.openKeyboardGuide());
@@ -637,7 +664,7 @@ export class UI {
     this._abilitySig = set.map((a) => a.id).join(',');
     for (const ab of set) {
       const btn = document.createElement('button');
-      btn.className = 'ability-btn';
+      btn.className = ab.setSkill ? 'ability-btn set-skill' : 'ability-btn';
       btn.dataset.ability = ab.id;
       btn.dataset.abilityKey = ab.key;
       btn.setAttribute('aria-label', ab.name);
@@ -655,7 +682,7 @@ export class UI {
         (ab.professionSpend && (ab.key === 'X' || ab.alternate) ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
         `<span class="ab-cd" aria-hidden="true"></span><span class="ab-state" aria-hidden="true" hidden></span>` +
         `<span class="ab-queue-progress" aria-hidden="true" hidden></span>`;
-      showShortcutHint(btn, this.game, ab.key.toUpperCase());
+      showShortcutHint(btn, this.game, ab.key);
       this._bindSkillAim(btn, ab);
       wrap.appendChild(btn);
       this._abilityBtns[ab.id] = btn;
@@ -875,7 +902,8 @@ export class UI {
       btn.classList.toggle('active', active);
       btn.classList.toggle('ready', ready && !state);
       btn.classList.toggle('disabled', unlocked && !ready && !state);
-      const name = `${ab.name} (${ab.key})${state ? `, ${state.toLowerCase()}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
+      const key = shortcutLabel(g.shortcutBindings, ab.key);
+      const name = `${ab.name}${key ? ` (${key})` : ''}${state ? `, ${state.toLowerCase()}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
       if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
       const stateBadge = btn.querySelector('.ab-state');
       setText(stateBadge, state);
@@ -891,6 +919,10 @@ export class UI {
       const cdEl = btn.querySelector('.ab-cd');
       if (cdEl) {
         if (!unlocked) { setStyle(cdEl, 'height', ''); setText(cdEl, `Lv ${ab.unlock}`); }
+        else if (ab.setSkill) {
+          setStyle(cdEl, 'height', `${Math.min(100, 100 * cd / ab.cd)}%`);
+          setText(cdEl, cd > 0 ? `${Math.ceil(cd * TICK_MS / 1000)}s` : '');
+        }
         else { setStyle(cdEl, 'height', cd > 0 ? `${Math.min(100, cd * 25)}%` : '0%'); setText(cdEl, cd > 0 ? String(cd) : ''); }
       }
     }
@@ -2230,6 +2262,7 @@ export class UI {
       list.appendChild(row);
     }
     this.el.equipBonuses.prepend(list);
+    this.el.equipBonuses.insertAdjacentHTML('afterbegin', aworthySetSkillHTML(this.game));
     this._filterPanelList('equipment', this.el.equipBonuses, '.eq-row', EQUIP_SLOTS.map((slot) => [slot, slot === 'shield' ? 'Off-hand' : capitalize(slot)]));
     const guide = document.createElement('button');
     guide.className = 'bestiary-open gear-guide-open';
@@ -4261,7 +4294,8 @@ export class UI {
     panel.hidden = !cls;
     if (!cls) return;
     const g = this.game;
-    const key = [cls.id, weapon, mode, g.classTechnique, g.skills.combatLevel(), cls.id === 'merchant' ? g.skills.ranged : 0].join('|');
+    const key = [cls.id, weapon, mode, g.classTechnique, g.skills.combatLevel(), cls.id === 'merchant' ? g.skills.ranged : 0,
+      g.equipment.activeAWorthySet()?.id].join('|');
     if (panel._skillsKey === key) return;
     panel._skillsKey = key;
     panel.innerHTML = this._skillsSection(cls);
@@ -4353,7 +4387,7 @@ export class UI {
     });
   }
 
-  /** The class's five skills (Z X C V B) in full: the owner found them only on
+  /** The class's active skills in full: the owner found them only on
    *  the action bar's hover, which phones never show. Yours follow the weapon in
    *  your hand, as the bar does; another class's show its own weapon's set. */
   _skillsSection(cls) {
@@ -4369,15 +4403,18 @@ export class UI {
       if (ab.unlock > 1) bits.push(`from combat level ${ab.unlock}`);
       if (selection) bits.push(selection);
       const weapon = own && set.includes(ab) ? g.weaponType() : cls.weapon;
+      const key = shortcutLabel(g.shortcutBindings, ab.key);
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
-        + `<span><b><kbd>${ab.key}</kbd> ${escapeHtml(ab.name)}</b> <i class="sk-meta">${escapeHtml(bits.join(' · '))}</i><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}</span></div>`;
+        + `<span><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta">${escapeHtml(bits.join(' · '))}</i><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}</span></div>`;
     };
     const active = set.find((ab) => ab.key === 'C');
-    const rows = set.filter((ab) => !alternate || (ab !== standard && ab !== alternate)).map((ab) => row(ab)).join('');
+    const gear = set.find((ab) => ab.setSkill);
+    const rows = set.filter((ab) => !ab.setSkill && (!alternate || (ab !== standard && ab !== alternate))).map((ab) => row(ab)).join('');
     const heading = own ? 'for the weapon in your hand' : `with ${aOrAn(WEAPON_TYPE_NAMES[cls.weapon].toLowerCase())}`;
     const skills = `<div class="cp-head"><b>Skills</b> · ${heading}</div><div class="cp-list">${rows}</div>`;
+    const setSkill = gear ? `<div class="cp-head"><b>Gear skill</b></div><div class="cp-list">${row(gear, g.equipment.activeAWorthySet()?.name)}</div>` : '';
     const note = `<div class="cp-head">${escapeHtml(ACTIVE_STRIKE_NOTE)} The damage floor is based on your strongest basic attack.</div>`;
-    if (!alternate || !standard) return skills + note;
+    if (!alternate || !standard) return skills + setSkill + note;
 
     const chosen = own && g.classTechnique === alternate.id;
     const selected = chosen ? alternate : standard;
@@ -4386,18 +4423,19 @@ export class UI {
     const canEquip = own && g.abilityUnlocked(next);
     const choose = own ? `<div class="dialogue-options"><button type="button" class="dialogue-option cb-technique" data-technique="${chosen ? '' : alternate.id}"${canEquip ? '' : ' disabled'}>${canEquip ? `Equip ${escapeHtml(next.name)}` : `Unlocks at combat level ${next.unlock}`}</button></div><div class="cb-technique-status" role="status"></div>` : '';
     return skills + '<div class="cp-head"><b>C skill choice</b> · equip between fights</div>'
-      + `<div class="cp-list">${row(standard, selection(standard))}${row(alternate, selection(alternate))}</div>${choose}${note}`;
+      + `<div class="cp-list">${row(standard, selection(standard))}${row(alternate, selection(alternate))}</div>${choose}${setSkill}${note}`;
   }
 
   /** A skill button's hover card: name, key, cost, cooldown and what it does. */
   _skillTipHTML(ab) {
     const g = this.game, cd = g.abilityCd[ab.id] || 0;
+    const key = shortcutLabel(g.shortcutBindings, ab.key);
     const state = !g.abilityUnlocked(ab) ? `🔒 Unlocks at combat level ${ab.unlock}`
       : g.queuedAbility?.id === ab.id ? 'Queued · press again to cancel'
       : g.armedAbility === ab.id ? 'Armed for your next attack'
       : g.abilityActive(ab.id) ? 'Active'
       : cd > 0 ? `Ready in ${+(cd * TICK_MS / 1000).toFixed(1)}s` : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
-    return `<b>${escapeHtml(ab.name)}</b> (${ab.key})<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>`;
+    return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>`;
   }
 
   // ---------------- First-time tips ----------------

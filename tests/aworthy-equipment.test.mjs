@@ -8,6 +8,7 @@ import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_CREST_REWARDS, AWORTHY_EQUI
 import { CLASSES, SECONDARY_WEAPON, canWear, canWield, sigBarred } from '../src/data/classes.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { ITEMS, getItem, FREE_HAND_TYPES } from '../src/data/items.js';
+import { AWORTHY_RESOLVE_SHORTCUT, keyOwner, readShortcutBindings, shortcutLabel } from '../src/data/keyboard.js';
 import { getNpc } from '../src/data/npcs.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { nextJob } from '../src/game/autoprocess.js';
@@ -174,6 +175,14 @@ test('only a complete matching A-Worthy armour set grants Resolve', () => {
     assert.equal(g.equipment.activeAWorthySet()?.id, set.id);
     assert.deepEqual(resolveIds(), [AWORTHY_RESOLVE.id], `${set.name} grants the same single skill`);
   }
+});
+
+test('Resolve preserves a saved custom shortcut already using its default', () => {
+  const key = AWORTHY_RESOLVE_SHORTCUT;
+  const bindings = readShortcutBindings({ G: key });
+  assert.equal(keyOwner(bindings, key), 'G');
+  assert.equal(shortcutLabel(bindings, key), '');
+  assert.equal(shortcutLabel(readShortcutBindings({ G: key, [key]: 'Shift+H' }), key), 'Shift+H');
 });
 
 test('A-Worthy Resolve is temporary and breaking the set keeps its shared cooldown', () => {

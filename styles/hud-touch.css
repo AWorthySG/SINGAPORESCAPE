@@ -160,6 +160,7 @@
   #game-root #ability-buttons .ability-btn:nth-child(3) { --ax: -74px; --ay: -62px; }
   #game-root #ability-buttons .ability-btn:nth-child(4) { --ax: -136px; --ay: -66px; }
   #game-root #ability-buttons .ability-btn:nth-child(5) { --ax: -72px; --ay: -126px; --sk: 60px; }
+  #game-root #ability-buttons .ability-btn.set-skill { --ax: -72px; --ay: -182px; --sk: 48px; }
   #game-root #interact-btn {
     right: var(--pad-r); left: auto; bottom: calc(var(--pad-b) + var(--atk) + 62px);
     width: 56px; height: 56px; min-height: 44px;
@@ -234,6 +235,7 @@
     bottom: var(--hud-log-bottom);   /* the food slot is over on the right here */
   }
   #game-root #interact-btn { right: calc(var(--pad-r) + 196px); bottom: var(--pad-b); width: 52px; height: 52px; }
+  #game-root #ability-buttons .ability-btn.set-skill { --ax: -134px; --ay: -126px; }
   #game-root #quick-slot { right: calc(var(--pad-r) + 202px); bottom: calc(var(--pad-b) + 62px); }
   #game-root #aim-cancel { right: calc(var(--pad-r) + 202px); bottom: calc(var(--pad-b) + 116px); }
   #game-root #sidepanel:not(.collapsed), #game-root #sidepanel.wide:not(.collapsed) {
