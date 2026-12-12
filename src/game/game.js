@@ -47,7 +47,7 @@ import { getItem, ITEMS, MELEE_REACH, QUIVER_BOW_TYPES, accessoriesFor, gearSign
 import { chebyshev, randInt, weightedPick, capitalize, damageNumber, formatNumber, aOrAn, AOrAn } from '../core/utils.js';
 import {
   TILE, TICK_MS, COMBAT_BEAT_MS, RESPAWN_TICKS, AUTOSAVE_TICKS, DAY_CYCLE_MS,
-  XP_RATE, COMBAT_XP_RATE, LEARNING_ENABLED, AGGRO_FORGET_TILES,
+  XP_RATE, COMBAT_XP_RATE, LEARNING_ENABLED, AGGRO_FORGET_TILES, GATHER_RATE_MULT, GATHER_SPEED, MAKE_SPEED,
 } from '../config.js';
 
 import { World } from './world.js';
@@ -162,7 +162,7 @@ import { payMoral, chooseQuest } from './questchoices.js';   // Good / Evil choi
 import * as Life from './npclife.js';   // living NPCs, region reputation, consequences (npclife.js)
 import { repPriceMult, repTitleText } from './reputation.js';
 import { consequencePriceMult, followBukitTimahShortcut, PAGODA_SHORTCUT_ACTION } from './consequences.js';
-import { Gathering, nodeLevel } from './gathering.js';   // gathering streaks, lucky finds, skilling contracts
+import { Gathering, GATHER_SKILL, nodeLevel } from './gathering.js';   // gathering streaks, lucky finds, skilling contracts
 import { FishSchools } from './fishschool.js';   // schools of fish visiting the spots
 import { bossToolDrop } from './bosstools.js';   // world bosses drop gathering tools of their level
 import { levelHaul } from './levelhaul.js';   // a bigger haul as your gathering level rises
@@ -518,16 +518,11 @@ const ACTIVITY_SKILLS = { woodcut: 'woodcutting', mine: 'mining', fish: 'fishing
   farm: 'farming', firemake: 'firemaking', cook: 'cooking', cookdish: 'cooking', smith: 'smithing',
   smelt: 'smithing', craft: 'crafting', agility: 'agility', hive: 'beekeeping', songbird: 'songbirds',
   pen: 'kampong_keeping', orchid: 'orchids', wau: 'wau', hawk: 'hawkering' };
-// Gathering (woodcutting, mining, fishing, Hunter) goes this much faster: every
-// 1/(GATHER_SPEED-1) ticks an extra roll, so each action takes about 20% less
-// time. (Smelting and making, MAKE_FAST, are a whole batch at once, see makeBatch
-// in autoprocess.js; Firemaking walks a tile per fire, so it gets the same boost
-// as XP instead: see FIRE_XP in skilling.js.)
-export const GATHER_SPEED = 1.25;
+// Tool gathering, picking by hand and production have independent base rates.
+export { GATHER_SPEED };
 const MAKE_FAST = new Set(['cook', 'cookdish', 'smith', 'craft', 'recipe']);
 // One item of each instant make (makeBatch in autoprocess.js runs the batch).
 const MAKE_RESOLVE = { cook: resolveCook, cookdish: resolveDish, smith: resolveSmith, craft: resolveCraft, recipe: resolveRecipe };
-const GATHER_FAST = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', ...MAKE_FAST]);
 // Thieving's numbers (Game.pickpocket, Game.stealFromStall), shared with the
 // skill guide's XP an hour (xprate.js) so the two can't drift apart.
 /** A pocket's base XP follows the first 99 resource tiers. The general life-skill XP boost still uses player level. */
@@ -1851,21 +1846,27 @@ export class Game {
     // Count the bag before and after so every item gathered pops up over you.
     const gather = GATHER_ACTIONS.has(a.type) && !a.releaseCatch;
     const before = gather ? this._bagCounts() : null;
-    const fishingOrDiving = a.type === 'fish' || a.type === 'dive';
     const picking = a.type === 'forage' || a.type === 'garden';
-    const canSpeedUp = (GATHER_FAST.has(a.type) || picking) && !a.releaseCatch && !(a.type === 'dive' && a.surface > 0);
+    const making = MAKE_FAST.has(a.type);
+    const skill = GATHER_SKILL[a.type];
+    const canSpeedUp = making || (skill && !a.releaseCatch && !obj.depleted && !(a.type === 'dive' && a.surface > 0));
     // With the skill's unlocks (skillunlocks.js); an instant make batch applies them per item itself.
-    let going = MAKE_FAST.has(a.type) || a.releaseCatch ? resolver() : runSkillAction(this, a, resolver);
-    // A gathering or making skill's extra share of a tick (GATHER_SPEED): every so often, a
-    // second roll. (Making swaps item for item, so it needs no free slot.)
-    if (going && canSpeedUp) {
-      const classRate = classGatheringRate(this.jobClass, actionSkill(a));
-      // Foraging and Community Gardening use no tools and normally pick once per tick.
-      const baseRate = picking ? 1 : GATHER_SPEED + toolSpeed(this, a, GATHER_SPEED);
-      a._quick = (a._quick || 0) + (baseRate * classRate - 1);
-      // Fishing and diving check for room in their resolvers, including existing stacks.
-      while (going && a._quick >= 1 && (fishingOrDiving || MAKE_FAST.has(a.type) || this.inventory.freeSlots() > 0) && !obj.depleted) {
-        a._quick -= 1;
+    let going = making || a.releaseCatch ? resolver() : runSkillAction(this, a, resolver);
+    // A bed can run out in eight picks, before a 10% bonus earns a full pick.
+    // Carry fractions between nodes of the same skill. Whole rolls expire if
+    // the node runs dry, so they can't be banked for a rarer resource.
+    if (canSpeedUp && (going || obj.depleted)) {
+      const classRate = classGatheringRate(this.jobClass, skill || actionSkill(a));
+      const baseRate = making ? MAKE_SPEED : picking ? GATHER_RATE_MULT : GATHER_SPEED + toolSpeed(this, a, GATHER_SPEED);
+      const credit = (making ? a._quick : this.gathering.rollCredit[skill]) || 0;
+      const extra = credit + (baseRate * classRate - 1);
+      let rolls = Math.floor(extra + 1e-9);
+      const remainder = Math.max(0, extra - rolls);
+      if (making) a._quick = remainder;
+      else this.gathering.rollCredit[skill] = remainder;
+      // Each resolver checks capacity, including room in existing stacks.
+      while (going && rolls > 0 && !obj.depleted) {
+        rolls--;
         going = runSkillAction(this, a, resolver);
       }
     }
@@ -8595,7 +8596,7 @@ export class Game {
     if (this.skills.level('farming') < c.level) { this.msg(`You need ${SKILL_BY_ID.farming.name} level ${c.level} to plant this.`); return false; }
     this.inventory.remove(seedId, 1);
     obj.crop = c.id; obj.growTotal = obj.growLeft = growTicks(this, c.grow);   // Farming unlocks grow it faster
-    this.skills.addXp('farming', c.plantXp);
+    this.skills.addXp('farming', c.plantXp, 'resource');
     Culling.awardStewardship(this, 'plant');
     this.spawnPoof(obj.x * TILE + TILE / 2, obj.y * TILE + TILE / 2, '#8a6a3a');
     this.msg(`You plant the ${c.name.toLowerCase()} seed. It will be ready in about ${Math.ceil(obj.growLeft * TICK_MS / 1000)}s.`);
@@ -8614,7 +8615,7 @@ export class Game {
     if (this.inventory.canAdd(c.id, n) <= 0) { this.msg('Your inventory is too full to harvest.'); return false; }
     this.inventory.add(c.id, n);
     awardFieldFind(this, c.id, 1);
-    this.skills.addXp('farming', c.harvestXp * n);
+    this.skills.addXp('farming', c.harvestXp * n, 'resource');
     obj.crop = null; obj.growLeft = 0; obj.growTotal = undefined;
     this.spawnSparkle({ x: obj.x, y: obj.y }, c.color, 10);
     this.msg(`You harvest ${n} ${c.name.toLowerCase()}.`);

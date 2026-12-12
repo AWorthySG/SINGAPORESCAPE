@@ -13,7 +13,7 @@ import { clearSave } from '../src/game/save.js';
 import { QUEST_PAYOUTS } from '../src/data/questRewards.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { resourceLevel, workshopLevel } from '../src/data/resourcelevels.js';
-import { XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
+import { XP_RATE, LIFE_XP_BOOST, RESOURCE_XP_MULT } from '../src/config.js';
 import { COOKING, PRODUCTION_XP_MULT, makeXpMult, makeXp, resolveRecipe } from '../src/game/skilling.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
 import { CRAFT } from '../src/data/crafting.js';
@@ -93,8 +93,8 @@ test('each making skill earns its boosted XP for one make at its station, and th
     for (const t of ['hammer', 'knife', 'chisel']) if (!g.hasTool(t)) g.inventory.add(t, 1);
     setLevel(g, skill, r.level);
     for (const [id, n] of inputs(r)) g.inventory.add(id, n);
-    const want = g.skills.xpAtLevel(skill, makeXp(g, skill, r.xp));
-    const plain = g.skills.xpAtLevel(skill, r.xp);
+    const want = g.skills.xpAtLevel(skill, makeXp(g, skill, r.xp), 'resource');
+    const plain = g.skills.xpAtLevel(skill, r.xp, 'resource');
     // The skill guide's "+N xp each" for this recipe (skillguideui.js realXp on the guide's row).
     const row = recipesFor(skill).find((x) => x.output?.id === (r.result || COOKING.raw_shark.result) && x.level === r.level);
     near(realXp(g, skill, row.xp), want, `${skill} ${row.output.id}: shown`);
@@ -117,7 +117,7 @@ test('a whole batch and "Do all" pay the boosted XP for every make, and the chat
       setLevel(g, skill, r.level);
       for (const [id, n] of inputs(r)) g.inventory.add(id, n * N);
       const said = listen(g);
-      const per = g.skills.xpAtLevel(skill, makeXp(g, skill, r.xp));
+      const per = g.skills.xpAtLevel(skill, makeXp(g, skill, r.xp), 'resource');
       const xp0 = g.skills.xp[skill];
       if (all) g.startAll({ furnace: 'smelt', anvil: 'smith', range: 'cook', craft: 'craft', fletch: 'fletching' }[type], obj);
       else start(g, obj, r);
@@ -131,20 +131,20 @@ test('a whole batch and "Do all" pay the boosted XP for every make, and the chat
   }
 });
 
-test('For you\'s rough hour for a recipe uses the boosted XP; Herblore and quest rewards stay as listed', () => {
+test('recipe estimates include production XP and quest rewards keep their usual rates', () => {
   const g = newGame();
   for (const skill of ['smithing', 'cooking', 'crafting', 'fletching']) setLevel(g, skill);
   for (const skill of ['smithing', 'cooking', 'crafting', 'fletching']) {
     const s = trainingFor(g, skill, 1)[0];
     assert.equal(s.xph, xpPerHour(g, skill, makeXp(g, skill, s.xp)), `${skill}: For you`);
   }
-  // Herblore has no multiple: a brew pays its listed XP.
+  // Herblore earns the resource bonus without a separate making multiple.
   setLevel(g, 'herblore');
   const [id, p] = Object.entries(POTIONS).find(([, x]) => x.level <= LVL);
   for (const [i, n] of p.inputs) g.inventory.add(i, n);
   let xp0 = g.skills.xp.herblore;
   resolveRecipe(g, { skill: 'herblore', recipe: { result: id, qty: 1, inputs: p.inputs, level: p.level, xp: p.xp } });
-  near(g.skills.xp.herblore - xp0, p.xp * XP_RATE * LIFE_XP_BOOST, 'herblore: as listed');
+  near(g.skills.xp.herblore - xp0, p.xp * XP_RATE * LIFE_XP_BOOST * RESOURCE_XP_MULT, 'brewing a potion');
   // Quest rewards use the listed XP without a production multiplier.
   g.quests.island_provisions.state = 'active';
   g.inventory.add('salmon', 10);

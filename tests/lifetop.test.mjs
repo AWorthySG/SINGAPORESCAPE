@@ -33,7 +33,7 @@ function watch(g) {
   const msg = g.msg.bind(g);
   g.msg = (t, c) => { said.push(t); return msg(t, c); };
   const addXp = g.skills.addXp.bind(g.skills);
-  g.skills.addXp = (id, amt) => { xp.push([id, amt]); return addXp(id, amt); };
+  g.skills.addXp = (id, amt, source) => { xp.push([id, amt]); return addXp(id, amt, source); };
   return { said, xp };
 }
 /** Run `fn` with Math.random giving `r` every time; returns how many rolls it made. */

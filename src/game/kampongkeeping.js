@@ -18,7 +18,7 @@ import { awardFieldFind } from './fieldwork.js';
 // load: older saves start with every pen unfed.
 import { FARMS, FARM_BY_ID, FEED, FEED_TICKS, COLLECT_TICKS, HOME_PEN, PRODUCE_YIELD, produceExtraChance, TREAT_BONUS } from '../data/kampongkeeping.js';
 import { getItem } from '../data/items.js';
-import { unlockFx, unlockRand } from './skillunlocks.js';
+import { gatherCycleTicks, unlockFx, unlockRand } from './skillunlocks.js';
 import { kampongBounty } from './jackpot.js';
 import { HOME_W, HOME_H } from './home.js';
 import { findApiarySpot } from './beekeeping.js';   // a farm is an apiary's shape: the same search
@@ -103,7 +103,7 @@ export class KampongKeeping {
   homeChoices() { return FARMS.filter((f) => f.level <= this.level); }
 
   /** Ticks an animal takes to be ready, after the Kampong Keeping unlocks (`grow`, as Farming's). */
-  cycleTicks(f) { return Math.max(1, Math.round(f.cycle * (1 - Math.min(0.5, unlockFx(this.game, 'kampong_keeping').grow || 0)))); }
+  cycleTicks(f) { return gatherCycleTicks(f.cycle, unlockFx(this.game, 'kampong_keeping').grow); }
   /** What you'd feed a pen now: its animal's treat if you carry one, else kampong feed, else null. */
   feedFor(o) {
     const f = this.farmOf(o), inv = this.game.inventory;
@@ -175,7 +175,7 @@ export class KampongKeeping {
     g.inventory.remove(food, 1);
     o.fed = true; o.treat = food !== FEED;
     o.readyTotal = o.readyLeft = this.cycleTicks(f);
-    g.skills.addXp('kampong_keeping', f.feedXp);
+    g.skills.addXp('kampong_keeping', f.feedXp, 'resource');
     g.msg(o.treat ? `The ${f.animal.toLowerCase()} gobble up the ${getItem(food).name.toLowerCase()}: a treat! Back in about ${Math.ceil(o.readyLeft * TICK_MS / 1000)}s.`
       : `You fill the trough. The ${f.animal.toLowerCase()} tuck in happily: back in about ${Math.ceil(o.readyLeft * TICK_MS / 1000)}s.`);
     g.bus.emit('sfx', 'interact:plant');
@@ -194,7 +194,7 @@ export class KampongKeeping {
     const got = [`${n} ${getItem(f.produce).name.toLowerCase()}`];
     if (f.extra && Math.random() < f.extra.chance) { g.inventory.add(f.extra.id, 2); awardFieldFind(g, f.extra.id, 1); got.push(`2 ${getItem(f.extra.id).name.toLowerCase()}s`); }
     g.collection?.record('kampong', f.produce, n);   // the Collection log's farm page
-    g.skills.addXp('kampong_keeping', f.collectXp * n);
+    g.skills.addXp('kampong_keeping', f.collectXp * n, 'resource');
     o.fed = false; o.readyLeft = 0; o.readyTotal = undefined; o.treat = false;
     g.spawnSparkle?.({ x: o.x, y: o.y }, f.color, 10);
     g.msg(`The ${f.animal.toLowerCase()} give you ${got.join(' and ')}. They look very pleased with themselves.`);

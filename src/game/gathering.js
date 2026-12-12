@@ -107,6 +107,7 @@ export class Gathering {
   constructor(game) {
     this.game = game;
     this.streak = null;   // { skill, count, tick } (not saved)
+    this.rollCredit = {};   // partial extra rolls by skill, reset on login
     this.contracts = { day: null, list: [], streak: 0, lastFull: null };   // saved
     // Its own dice, seeded from the clock in play (the tests pin the seed, as for pets: tests/seed.mjs).
     this.rand = mulberry32(((PET_SEED.value ?? Date.now()) ^ 0x5bd1e995) >>> 0);
@@ -191,7 +192,7 @@ export class Gathering {
     g.inventory.add('coins', coins);
     if (item) g.inventory.add(item, qty);
     // The XP as it really lands (the rates, golden hours, this streak), not the listed amount.
-    const got = xp > 0 ? g.skills.addXp(skill, xp) : 0;
+    const got = xp > 0 ? g.skills.addXp(skill, xp, 'resource') : 0;
     const what = `${coins.toLocaleString('en-GB')} coins${item ? `, ${qty > 1 ? qty + ' x ' : ''}${getItem(item).name}` : ''} and ${xpText(got)} bonus ${skillName(skill)} XP`;
     g.msg(`Lucky find! Tucked away by the ${def.name.toLowerCase()} you find ${what}.`, 'level');
     g.banner?.(`<span class="big">Lucky find!</span>${what}`);

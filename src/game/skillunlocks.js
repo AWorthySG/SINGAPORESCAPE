@@ -8,6 +8,7 @@
 // unlock never shifts the game's Math.random sequence that seeded tests replay.
 import { SKILL_UNLOCKS, UNLOCKS, UNLOCK_LEVELS, UNLOCK_TOP_MULT, SKILL_TELEPORT_TICKS, ACTION_SKILL, GATHER_KINDS, MAKE_KINDS,
   GATHER_CONSUMABLES, GATHER_BREW_KEYS } from '../data/unlocks.js';
+import { GATHER_RATE_MULT } from '../config.js';
 import { LIFE_MAX_LEVEL, towardTop } from '../data/xp.js';
 import { POTIONS } from '../data/trades.js';
 import { STATION_BY_ID } from '../data/transport.js';
@@ -222,12 +223,17 @@ export function runSkillAction(game, a, resolver) {
   return going;
 }
 
+/** Start a passive gathering cycle. Cap personal time reductions first,
+ *  then apply the global gathering rate and round once to whole ticks. */
+export const gatherCycleTicks = (ticks, reduction = 0) =>
+  Math.max(1, Math.round(ticks * (1 - Math.min(0.5, reduction)) / GATHER_RATE_MULT));
+
 /** Seeded patches: { double (chance of an extra crop), grow (share faster) }. */
 export const farmFx = (game) => unlockFx(game, 'farming');
 /** Roll a farming unlock's extra crop: 1 or 0. */
 export const extraCrop = (game) => { const n = roll(game, farmFx(game).double) ? 1 : 0; game.tinkering?.wearGadget('farming'); return n; };
 /** Grow ticks for a crop after the Community Gardening unlocks. */
-export const growTicks = (game, ticks) => Math.max(1, Math.round(ticks * (1 - Math.min(0.5, farmFx(game).grow || 0))));
+export const growTicks = (game, ticks) => gatherCycleTicks(ticks, farmFx(game).grow);
 
 /** After a fire catches: it burns longer, and a log may be kept. */
 export function afterFireLit(game, fire, logId) {

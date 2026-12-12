@@ -140,7 +140,7 @@ test('sawing, firing and building: each make pays its boosted XP, and "Do all" w
   setLevel(g, 'construction', 99);
   g.inventory.add('logs', 6); g.inventory.add('oak_logs', 4);
   const xp0 = g.skills.xp.construction;
-  const per = (r) => g.skills.xpAtLevel('construction', makeXp(g, 'construction', r.xp));
+  const per = (r) => g.skills.xpAtLevel('construction', makeXp(g, 'construction', r.xp), 'resource');
   const want = 6 * per(CONSTRUCT.find((r) => r.result === 'plank')) + 4 * per(CONSTRUCT.find((r) => r.result === 'oak_plank'));
   g.startAll('saw', saw);
   g.update(600);
@@ -233,7 +233,7 @@ test('home builds are Construction builds: level, hammer and materials gate them
   assert.equal(h.upgrade('storage'), false);
   setLevel(g, 'construction', next.level);
   if (!g.hasTool('hammer')) g.inventory.add('hammer', 1);
-  const xp0 = g.skills.xp.construction, pays = g.skills.xpAtLevel('construction', makeXp(g, 'construction', next.xp));
+  const xp0 = g.skills.xp.construction, pays = g.skills.xpAtLevel('construction', makeXp(g, 'construction', next.xp), 'resource');
   assert.equal(h.upgrade('storage'), true);
   assert.equal(h.capacity, 48);
   near(g.skills.xp.construction - xp0, pays, 'the build pays its XP');

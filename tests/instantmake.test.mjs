@@ -48,10 +48,10 @@ function listen(g) {
 }
 const station = (g, type) => g.world.objects.find((o) => o.def?.type === type);
 /** XP one make listed at `amount` is worth right now (its making multiple,
- *  makeXp, then the XP rate, life boost and golden hours). */
+ *  makeXp, then the XP rate, life and resource bonuses and golden hours). */
 function xpEach(g, skill, amount) {
   const xp0 = g.skills.xp[skill];
-  g.skills.addXp(skill, makeXp(g, skill, amount));
+  g.skills.addXp(skill, makeXp(g, skill, amount), 'resource');
   const got = g.skills.xp[skill] - xp0;
   g.skills.xp[skill] = xp0;
   return got;

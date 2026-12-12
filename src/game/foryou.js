@@ -15,8 +15,9 @@ import { getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
 import { weaponsFor, raceOf, RACES, weaponTypeName } from '../data/races.js';
 import { CLASS_BY_ID } from '../data/classes.js';
-import { XP_RATE, TICK_MS, LIFE_XP_BOOST } from '../config.js';
-import { GATHER_SPEED } from './game.js';
+import { XP_RATE, LIFE_XP_BOOST, GATHER_SPEED, GATHER_RATE_MULT, MAKE_SPEED } from '../config.js';
+import { GATHER_SKILL } from './gathering.js';
+import { resourceXpMult } from './skillset.js';
 import { CODEX_IDS, codexHabitats } from './codex.js';
 import { gatherSources, recipesFor, recipeActionXp, recipeLabel, regionsOf, itemSources } from './skillguide.js';
 import { EQUIP_SLOTS } from './equipment.js';
@@ -33,12 +34,15 @@ import { islandMethods } from './islandxp.js';
 // plots grow on their own clock, so the hourly figures cover the beds only.
 const ISLAND_SKILLS = ISLAND_LIFE.map((s) => s.id);
 export const TRAIN_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'thieving', 'agility', 'smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'wau', 'enchanting', 'tinkering', ...ISLAND_SKILLS, ...ISLAND_TRADES.map(({ id }) => id)];
-export const ACTIONS_PER_HOUR = Math.round((3600000 / TICK_MS) * GATHER_SPEED);
+export const ACTIONS_PER_HOUR = Math.round(TICKS_AN_HOUR * MAKE_SPEED);
+const nodeSkills = new Set(Object.values(GATHER_SKILL));
 
 /** Rough XP an hour from `xp` an action in `skill` at your level. */
 export function xpPerHour(game, skill, xp) {
-  const each = game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, xp) : xp * XP_RATE * LIFE_XP_BOOST;   // an action's real XP at your level
-  return Math.round(each * ACTIONS_PER_HOUR);
+  const each = game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, xp, 'resource') : xp * XP_RATE * LIFE_XP_BOOST * resourceXpMult(skill);
+  const handPicked = skill === 'foraging' || skill === 'farming';
+  const pace = handPicked ? GATHER_RATE_MULT : nodeSkills.has(skill) ? GATHER_SPEED : MAKE_SPEED;
+  return Math.round(each * TICKS_AN_HOUR * pace);
 }
 
 /** The best training spots for a skill at your level (two at most), most XP an

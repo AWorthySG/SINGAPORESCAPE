@@ -396,8 +396,8 @@ test('For you suggests a training spot for each life skill at your level, with i
   }
   assert.equal(trainingFor(g, 'woodcutting', 1)[0].rough, false, 'a tree: the guide\'s figure');
   assert.equal(trainingFor(g, 'smithing', 1)[0].rough, true, 'a recipe: rough');
-  // The rough figure follows the game's pace: XP_RATE, the life skill boost and one action a tick (sped up).
-  assert.equal(xpPerHour(g, 'mining', 10), Math.round(10 * XP_RATE * g.skills.lifeXpMult('mining') * ACTIONS_PER_HOUR));
+  // Mining gains 20% XP and 10% more rolls relative to the old 1.25 rolls per tick.
+  assert.equal(xpPerHour(g, 'mining', 10), Math.round(10 * XP_RATE * g.skills.lifeXpMult('mining') * 1.2 * TICKS_AN_HOUR * 1.375));
   // A higher level unlocks better spots.
   const low = trainingFor(g, 'mining', 1)[0];
   g.skills.xp.mining = xpForLevel(60);

@@ -177,7 +177,7 @@ export class Tinkering {
     g.inventory.add(SCRAP, got.scrap);
     if (got.fine) g.inventory.add(FINE, got.fine);
     if (got.boss) g.inventory.add(BOSS, got.boss);
-    g.skills.addXp('tinkering', makeXp(g, 'tinkering', p.xp));
+    g.skills.addXp('tinkering', makeXp(g, 'tinkering', p.xp), 'resource');
     this.takenApart++;
     if (!quiet) {
       const bits = [`${got.scrap} scrap`, got.fine ? `${got.fine} fine` : '', got.boss ? `${got.boss} boss` : ''].filter(Boolean);

@@ -11,6 +11,7 @@ import { OBJECTS } from '../src/data/objects.js';
 import { TOOL_TIERS } from '../src/data/tooltiers.js';
 import { xpForLevel, pastCapXpMult } from '../src/data/xp.js';
 import { XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
+import { SKILLS } from '../src/data/skills.js';
 import { chebyshev } from '../src/core/utils.js';
 import { feedXp, FEED_CAP } from '../src/game/materials.js';
 
@@ -38,6 +39,19 @@ function standBy(g, obj) {
   throw new Error(`no room beside ${obj.objId}`);
 }
 const gained = (g, skill, fn) => { const x0 = g.skills.xp[skill]; fn(); return g.skills.xp[skill] - x0; };
+
+test('resource awards and previews gain 20% only for gathering and production', () => {
+  const g = newGame();
+  for (const { id, group } of SKILLS) {
+    if (id === 'strength') continue;   // mirrors Melee
+    setLevel(g, id, 249);
+    const grant = g.skills.xpAtLevel(id, 10);
+    const expected = group === 'gathering' || group === 'making' ? grant * 1.2 : grant;
+    assert.equal(g.skills.xpAtLevel(id, 10, 'resource'), expected, id);
+    assert.equal(g.skills.addXp(id, 10, 'resource'), expected, id);
+    assert.equal(g.skills.addXp(id, 10), grant, id + ' ordinary reward');
+  }
+});
 
 test('life skills earn 1 + (L-99)/150 more XP past 99; combat skills, Prayer, Slayer and Agility do not', () => {
   const g = newGame();

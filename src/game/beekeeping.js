@@ -20,7 +20,7 @@ import { awardFieldFind } from './fieldwork.js';
 import { APIARIES, APIARY_BY_ID, HOME_HIVE, FRAME, SMOKER, STOCK_TICKS, HARVEST_TICKS, FORAGE_RANGE, POLLEN_RANGE,
   HONEY_YIELD, honeyExtraChance, WAX_EXTRA, PROPOLIS_CHANCE, JELLY_CHANCE, pollinationChance } from '../data/beekeeping.js';
 import { getItem } from '../data/items.js';
-import { unlockFx, unlockRand } from './skillunlocks.js';
+import { gatherCycleTicks, unlockFx, unlockRand } from './skillunlocks.js';
 import { honeyFlow } from './jackpot.js';
 import { awardStewardship } from './culling.js';
 import { HOME_W, HOME_H } from './home.js';
@@ -146,7 +146,7 @@ export class Beekeeping {
   }
 
   /** Ticks a hive takes to fill, after the Beekeeping unlocks (`grow`, as Farming's). */
-  fillTicks(a) { return Math.max(1, Math.round(a.fill * (1 - Math.min(0.5, unlockFx(this.game, 'beekeeping').grow || 0)))); }
+  fillTicks(a) { return gatherCycleTicks(a.fill, unlockFx(this.game, 'beekeeping').grow); }
 
   // ---------------- Tending ----------------
   /** A tap on a hive: walk to it and stock, harvest or check on it. */
@@ -199,7 +199,7 @@ export class Beekeeping {
     g.inventory.remove(FRAME, 1);
     o.frame = true; o.honey = a.id;
     o.fillTotal = o.fillLeft = this.fillTicks(a);
-    g.skills.addXp('beekeeping', a.stockXp);
+    g.skills.addXp('beekeeping', a.stockXp, 'resource');
     awardStewardship(g, 'hive');
     g.msg(`You slide a frame into the hive. The bees set to work on ${a.honeyName.toLowerCase()}: about ${Math.ceil(o.fillLeft * TICK_MS / 1000)}s.`);
     g.bus.emit('sfx', 'interact:plant');
@@ -222,7 +222,7 @@ export class Beekeeping {
     if (Math.random() < PROPOLIS_CHANCE) { g.inventory.add('propolis', 1); awardFieldFind(g, 'propolis', 1); got.push('some propolis'); g.collection?.record('apiaries', 'propolis'); }
     if (Math.random() < JELLY_CHANCE) { g.inventory.add('royal_jelly', 1); awardFieldFind(g, 'royal_jelly', 1); got.push('a dab of royal jelly'); g.collection?.record('apiaries', 'royal_jelly'); }
     g.collection?.record('apiaries', a.honey, n);   // the Collection log's honeys page
-    g.skills.addXp('beekeeping', a.harvestXp * n);
+    g.skills.addXp('beekeeping', a.harvestXp * n, 'resource');
     g.tinkering?.wearGadget('beekeeping');   // one use of a carried pollinator drone (tinkering.js)
     o.frame = false; o.fillLeft = 0; o.fillTotal = undefined; o.honey = undefined;
     g.spawnSparkle?.({ x: o.x, y: o.y }, a.color, 10);

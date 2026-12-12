@@ -221,7 +221,7 @@ export class HawkerStall {
     const price = this.price(c.order, c.qty), tip = this.tip(price, c), coins = price + tip;
     if (g.inventory.canAdd('coins', coins) >= coins) g.inventory.add('coins', coins);
     else g.bank.deposit('coins', coins);   // a full pack: the takings go to the bank
-    g.skills.addXp('hawkering', this.xpFor(c.order, c.qty));
+    g.skills.addXp('hawkering', this.xpFor(c.order, c.qty), 'resource');
     this.queue.splice(i, 1);
     this.streak++;
     this.bestStreak = Math.max(this.bestStreak, this.streak);

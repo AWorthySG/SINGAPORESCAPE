@@ -42,10 +42,11 @@
 //
 // Kept out of game.js; tests/xprate.test.mjs checks it against headless runs.
 import { specialtyRate, stallRestockTicks } from './lifespecialties.js';
-import { XP_RATE, TICK_MS } from '../config.js';
+import { XP_RATE, TICK_MS, GATHER_SPEED, GATHER_RATE_MULT } from '../config.js';
+import { resourceXpMult } from './skillset.js';
 import { OBJECTS } from '../data/objects.js';
 import { ITEMS } from '../data/items.js';
-import { GATHER_SPEED, pickpocketXp, stallChance, STALL_STUN_TICKS } from './game.js';
+import { pickpocketXp, stallChance, STALL_STUN_TICKS } from './game.js';
 import { thievingXpMult } from './thieving.js';
 import { bestTool, toolBonus } from './tools.js';
 import { hunterXpMult } from './culling.js';
@@ -95,7 +96,9 @@ function listedXp(game, s) {
   if (s.skill === 'archaeology' && s.objIds?.length) xp *= specialtyRate(game, 'excavate');
   return xp;
 }
-const rateOf = (game, skill) => XP_RATE * (game?.skills?.lifeXpMult ? game.skills.lifeXpMult(skill) : 1);
+const rateOf = (game, skill) => game?.skills?.xpAtLevel
+  ? game.skills.xpAtLevel(skill, 1, 'resource')
+  : XP_RATE * resourceXpMult(skill);
 
 /** The tool a source is worked with: the best one of its kind you carry or
  *  wield, its extra share of a roll a tick and its tier's bonuses. */
@@ -107,32 +110,18 @@ function toolFor(game, tag) {
     text: `with ${name}${tb.speed ? ` (+${tb.speed}% speed)` : ''}` };
 }
 
-// Rolls a visit has had by the end of each tick: one a tick, plus the extra
-// share adding up as _tickContinuous adds it, from nothing for each new visit.
-const CAPS = new Map();
-function capsFor(extra) {
-  let c = CAPS.get(extra);
-  if (!c) { c = { at: [0], acc: 0 }; CAPS.set(extra, c); }
-  return c;
-}
-function capAt(c, extra, k) {
-  while (c.at.length <= k) {
-    let n = c.at[c.at.length - 1] + 1;
-    c.acc += extra;
-    while (c.acc >= 1) { c.acc -= 1; n++; }
-    c.at.push(n);
-  }
-  return c.at[k];
-}
-
 /** Rolls and ticks a visit to a node that runs dry takes on average, given
- *  `S(n)`, the chance a visit lasts more than n rolls. A visit of R rolls
- *  takes as many ticks as it takes the rolls a tick to add up to R. */
+ *  `S(n)`, the chance a visit lasts more than n rolls. Average over the
+ *  fraction of a roll carried in from the previous node. */
 function visitPace(S, extra) {
-  const c = capsFor(extra);
   let rolls = 0, ticks = 0;
   for (let n = 0; n < LONGEST; n++) { const p = S(n); if (p < TINY) break; rolls += p; }
-  for (let k = 0; k < LONGEST; k++) { const p = S(capAt(c, extra, k)); if (p < TINY) break; ticks += p; }
+  for (let k = 0; k < LONGEST; k++) {
+    const count = k * (1 + extra), full = Math.floor(count), fraction = count - full;
+    const p = (1 - fraction) * S(full) + fraction * S(full + 1);
+    if (p < TINY) break;
+    ticks += p;
+  }
   return { rolls, ticks };
 }
 
@@ -404,7 +393,7 @@ export function xpRate(game, s) {
     return worked(t, v, def.respawn || s.respawn || 0, gem, mine ? 'grow back' : 'regrow');
   }
   if (handPicked && def.picks > 0) {
-    const extra = quickly(0), keep = Math.min(fx.keep || 0, KEEP_MOST);
+    const extra = quickly(GATHER_RATE_MULT - 1), keep = Math.min(fx.keep || 0, KEEP_MOST);
     const jp = NODE_JACKPOT.on ? jackpotBase(lvl, def.level) : 0;
     // A full patch pays the remaining picks once; Gentle hands can refresh it.
     const v = cached(`patch:${def.picks}:${jp}:${keep}:${extra}`, () => {

@@ -49,7 +49,7 @@ test('an orchid cycle and a cross follow current skill and Florist rates on the 
   for (const level of [10, 99, 300]) {
     g.skills.xp.orchids = xpForLevel(level);
     const full = house.cycleXp('pigeon_orchid');
-    const crossed = g.skills.xpAtLevel('orchids', house.cutXp('kampong_sunrise'));
+    const crossed = g.skills.xpAtLevel('orchids', house.cutXp('kampong_sunrise'), 'resource');
     near(recipeActionXp(g, cycle), full);
     near(recipeActionXp(g, cross), crossed);
     const { html } = skillListHTML(g, 'orchids', {});
@@ -73,7 +73,7 @@ test('songbird rows use the automatic answers and session rate without spending 
 test('Firemaking quotes a fresh fire and guaranteed recipes omit old failure conditions', () => {
   const g = player('berserker');
   const oak = recipesFor('firemaking').find((r) => r.inputs[0].id === 'oak_logs');
-  const expected = g.skills.xpAtLevel('firemaking', Math.round(oak.xp * FIRE_XP) * 1.25);
+  const expected = g.skills.xpAtLevel('firemaking', Math.round(oak.xp * FIRE_XP) * 1.25, 'resource');
   near(recipeActionXp(g, oak), expected);
   assert.ok(skillListHTML(g, 'firemaking', {}).html.includes(badge(expected, 'to light')));
   assert.ok(recipesFor('smithing').every((r) => !r.note.includes('of smelts work')));
@@ -93,12 +93,12 @@ test('island workshops pay once per batch, close to the ordinary XP of their mai
     const row = recipesFor(skill).find((r) => r.output.id === recipe.result);
     g.skills.xp[skill] = xpForLevel(recipe.level);
     const reward = recipeActionXp(g, row);
-    const materials = g.skills.xpAtLevel(skill, OBJECTS[objId].xp * picks);
+    const materials = g.skills.xpAtLevel(skill, OBJECTS[objId].xp * picks, 'resource');
     assert.ok(Math.abs(reward / materials - 1) < 0.02, recipe.result);
     for (const [id, qty] of recipe.inputs) g.inventory.add(id, qty);
     const before = g.skills.xp[skill];
     resolveRecipe(g, { skill, recipe, tally: {} });
-    near(g.skills.xp[skill] - before, reward);
+    near(g.skills.xp[skill], before + reward);
   }
 });
 
@@ -117,10 +117,11 @@ test('island batches improve by tier and retain their base award as the player l
   const g = player('corsair');
   for (const skill of Object.keys(TRADE_RECIPES)) {
     let previous = 0;
-    for (const row of recipesFor(skill)) {
+    const rows = recipesFor(skill);
+    for (const row of rows) {
       g.skills.xp[skill] = xpForLevel(row.level);
       const unlocked = recipeActionXp(g, row);
-      g.skills.xp[skill] = xpForLevel(400);
+      g.skills.xp[skill] = xpForLevel(rows.at(-1).level);
       const current = recipeActionXp(g, row);
       assert.ok(current >= unlocked && current > previous, row.output.id);
       previous = current;

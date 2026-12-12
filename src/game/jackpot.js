@@ -73,7 +73,7 @@ export function nodeJackpot(game, obj, { kind, left, xpEach, pick, find = 0, mul
     }
   } finally { if (held) game.inventory.release(); }
   if (!n) return 0;
-  game.skills.addXp(kind, xpEach * n);
+  game.skills.addXp(kind, xpEach * n, 'resource');
   const what = [...got].map(([id, k]) => `${k} ${getItem(id).name.toLowerCase()}`).join(', ');
   const tree = kind === 'woodcutting';
   const whole = Math.ceil(n / mult) === left;
@@ -156,7 +156,7 @@ export function huntJackpot(game, obj, { xpEach }) {
   for (let i = 0; i < n; i++) got += main.max ? between([main.min, main.max]) : 1;
   game.inventory.add(main.id, got);   // (the bag always has room)
   tallyWhole(main.id, got);
-  game.skills.addXp('hunter', xpEach * n);
+  game.skills.addXp('hunter', xpEach * n, 'resource');
   const crowd = HUNT_CROWD[obj.objId] || 'flock', name = getItem(main.id).name;
   game.msg(`It was a whole ${crowd}: you catch ${count(got)} ${many(name.toLowerCase())} at once!`, 'level');
   game.banner?.(`<span class="big">Whole ${crowd}!</span>+${count(got)} ${name}`);
@@ -189,7 +189,7 @@ export function honeyFlow(game, obj, a, rolled) {
   if (!NODE_JACKPOT.on || !(rolled > 0) || roll() >= JACKPOT_CHANCE) return 0;
   const n = rolled * SEAM_MULT * between(RECORD_STOCK);
   game.inventory.add(a.honey, n);
-  game.skills.addXp('beekeeping', a.harvestXp * n);
+  game.skills.addXp('beekeeping', a.harvestXp * n, 'resource');
   game.msg(`A honey flow! The bees were busy: the hive gives ${count(n)} more jars of ${a.honeyName.toLowerCase()}.`, 'level');
   game.banner?.(`<span class="big">Honey flow!</span>+${count(n)} ${a.honeyName}`);
   game.addHitsplat?.(game.player, 0, { text: `Honey flow! +${count(n)}` });
@@ -206,7 +206,7 @@ export function recordHarvest(game, obj, crop, rolled) {
   if (!NODE_JACKPOT.on || !(rolled > 0) || roll() >= JACKPOT_CHANCE) return 0;
   const n = rolled * SEAM_MULT * between(RECORD_STOCK);
   game.inventory.add(crop.id, n);   // (the bag always has room)
-  game.skills.addXp('farming', crop.harvestXp * n);
+  game.skills.addXp('farming', crop.harvestXp * n, 'resource');
   game.msg(`A record harvest! The patch gives ${count(n)} more ${many(crop.name.toLowerCase())}.`, 'level');
   game.banner?.(`<span class="big">Record harvest!</span>+${count(n)} ${crop.name}`);
   game.addHitsplat?.(game.player, 0, { text: `Record harvest! +${count(n)}` });
@@ -226,7 +226,7 @@ export function kampongBounty(game, obj, f, rolled) {
   if (!NODE_JACKPOT.on || !(rolled > 0) || roll() >= JACKPOT_CHANCE) return 0;
   const n = rolled * SEAM_MULT * between(RECORD_STOCK);
   game.inventory.add(f.produce, n);
-  game.skills.addXp('kampong_keeping', f.collectXp * n);
+  game.skills.addXp('kampong_keeping', f.collectXp * n, 'resource');
   const name = getItem(f.produce).name;
   game.msg(`A bumper day! The ${f.animal.toLowerCase()} are extra happy: ${count(n)} more ${many(name.toLowerCase())}.`, 'level');
   game.banner?.(`<span class="big">Bumper day!</span>+${count(n)} ${name}`);

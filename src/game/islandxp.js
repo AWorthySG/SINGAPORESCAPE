@@ -25,6 +25,7 @@
 // `node tools/balance/islandxp.mjs --fit`; tests/islandxp.test.mjs holds it.
 import { islandSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { TICK_MS } from '../config.js';
+import { resourceXpMult } from './skillset.js';
 import { PATTERNS } from '../data/islandlife.js';
 import { resourceTier } from '../data/resourcelevels.js';
 import { SAILING_PRACTICE } from '../data/sailing.js';
@@ -110,7 +111,7 @@ export function islandRunXp(game, skill, xp) {
   const lvl = game?.skills?.level?.(skill) || 1;
   const fx = 1 + (unlockFx(game, skill).activityXp || 0);
   const each = xp * islandXpMult(skill, lvl) * fx * islandSpecialtyRate(game, skill);
-  return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, each) : each;
+  return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, each, 'resource') : each * resourceXpMult(skill);
 }
 
 /** Each repeatable activity of an island skill with its XP an hour played

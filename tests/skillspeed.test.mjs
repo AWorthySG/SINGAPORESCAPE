@@ -1,6 +1,4 @@
-// Life skills go faster: gathering and making both get an extra roll every few
-// ticks (GATHER_SPEED), and Firemaking, which walks a tile per fire, gets the
-// same share as XP per log (FIRE_XP).
+// Gathering speed is independent of production speed and Firemaking's per-log bonus.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,32 +13,34 @@ function newGame() {
   clearSave();
   const g = new Game();
   g.start();
-  g.chooseStartingStyle?.('melee');
+  g.jobClass = null;   // isolate the base rate from class bonuses
   return g;
 }
 
 // How many times a skill's resolver runs over `ticks` ticks, standing beside its station.
-function callsOver(type, ticks) {
+function callsOver(type, ticks, replaceEvery = Infinity) {
   const g = newGame();
   const p = g.player;
   const obj = { x: p.x + 1, y: p.y, depleted: false, def: {} };
   let calls = 0;
-  const a = { type, obj };
-  for (let t = 0; t < ticks; t++) g._tickContinuous(a, obj, () => { calls++; return true; });
+  let a;
+  for (let t = 0; t < ticks; t++) {
+    if (t % replaceEvery === 0) a = { type, obj: { ...obj } };
+    g._tickContinuous(a, a.obj, () => { calls++; return true; });
+  }
   return calls;
 }
 
-test('making skills (cooking, smithing, crafting, fletching, Herblore) get the gathering speed-up', () => {
-  assert.equal(GATHER_SPEED, 1.25);
-  for (const type of ['cook', 'cookdish', 'smith', 'craft', 'recipe', 'woodcut', 'mine', 'fish']) {
-    const n = callsOver(type, 400);
-    // 400 ticks at 1.25 is about 500 rolls (skill unlocks can add a few more).
-    assert.ok(n >= 495, `${type}: ${n} rolls in 400 ticks`);
+test('all active gathering skills gain 10% speed, even across short picking actions', () => {
+  assert.equal(GATHER_SPEED, 1.375);
+  for (const type of ['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate']) {
+    assert.equal(callsOver(type, 400), 550, type);
   }
-  // Something that isn't a skill action stays at one a tick.
-  assert.equal(callsOver('agility', 400), 400);
+  for (const type of ['forage', 'garden']) assert.equal(callsOver(type, 400, 8), 440, type);
 });
 
-test('Firemaking gives 25% more XP a log instead', () => {
-  assert.equal(FIRE_XP, GATHER_SPEED);
+test('production, Agility and the existing Firemaking bonus keep their original rates', () => {
+  for (const type of ['cook', 'cookdish', 'smith', 'craft', 'recipe']) assert.equal(callsOver(type, 400), 500, type);
+  assert.equal(callsOver('agility', 400), 400);
+  assert.equal(FIRE_XP, 1.25);
 });

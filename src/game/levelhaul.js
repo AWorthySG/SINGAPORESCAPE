@@ -62,6 +62,6 @@ export function levelHaul(game, a, obj, before) {
   // Its XP as the node lists it (a fish by its own catch); Skills.addXp adds the rates.
   const xp = obj.def.catches?.find((c) => c.id === id)?.xp ?? obj.def.xp ?? 0;
   game.inventory.add(id, 1);
-  if (xp > 0) game.skills.addXp(skill, xp);
+  if (xp > 0) game.skills.addXp(skill, xp, 'resource');
   return id;
 }

@@ -177,7 +177,7 @@ export function resolveWoodcut(game, action) {
     game.inventory.add(def.gives, 1);
     awardFieldFind(game, def.gives);
     // A moonlit tree gives more under the moon (a bonus for night chopping, never a lock).
-    game.skills.addXp('woodcutting', def.night && game.isNight() ? def.xp * NIGHT_TREE_BONUS : def.xp);
+    game.skills.addXp('woodcutting', def.night && game.isNight() ? def.xp * NIGHT_TREE_BONUS : def.xp, 'resource');
     const wc = objCenter(obj); game.spawnPoof(wc.x, wc.y, '#caa15a');
     game.world.shake(obj, 280); game.bus.emit('sfx', 'gather:woodcutting'); // the tree judders as the log falls
     const logName = getItem(def.gives).name.toLowerCase();
@@ -252,7 +252,7 @@ export function resolveMine(game, action) {
     if (typeof obj.oresLeft !== 'number') obj.oresLeft = rollRockOres();
     game.inventory.add(yieldId, 1);
     awardFieldFind(game, yieldId);
-    game.skills.addXp('mining', def.xp);
+    game.skills.addXp('mining', def.xp, 'resource');
     const mc = rockImpactPoint(obj, game.player.renderCenter?.());
     game.spawnPoof(mc.x, mc.y, def.ore || '#cfcfcf');
     game.world.shake(obj, 280); game.bus.emit('sfx', 'gather:mining'); // the rock judders as ore breaks free
@@ -280,7 +280,7 @@ export function resolveMine(game, action) {
       if (game.inventory.canAdd(gem.id, 1) > 0) {
         game.inventory.add(gem.id, 1);
         awardFieldFind(game, gem.id);
-        game.skills.addXp('mining', GEM_XP);
+        game.skills.addXp('mining', GEM_XP, 'resource');
         const more = extraChance(pGem, lvl);   // 0 until a gem is certain
         const gem2 = more > 0 && Math.random() < more ? weightedPick(GEM_TABLE) : null;
         const two = !!gem2 && game.inventory.canAdd(gem2.id, 1) > 0;
@@ -319,7 +319,7 @@ export function resolveFish(game, action) {
     const pick = weightedPick(eligible);
     const fish = getItem(pick.id).name.replace(/^Raw /, '').toLowerCase();
     const at = objCenter(obj), points = awardStewardship(game, 'release');
-    game.skills.addXp('fishing', pick.xp);
+    game.skills.addXp('fishing', pick.xp, 'resource');
     game.spawnPoof(at.x, at.y, '#bfe3ff');
     game.bus.emit('sfx', 'gather:fishing');
     game.msg(`You release ${aOrAn(fish)} back into the water.${points ? ` +${points} Stewardship.` : ''}`);
@@ -348,7 +348,7 @@ export function resolveFish(game, action) {
     // Rare trophy catch: triple XP + a coin bonus.
     if (Math.random() < trophyChance(tb)) {
       game.inventory.add(pick.id, 1);
-      game.skills.addXp('fishing', xpEach * TROPHY_XP_MULT);
+      game.skills.addXp('fishing', xpEach * TROPHY_XP_MULT, 'resource');
       game.bus.emit('sfx', 'gather:fishing');
       game.inventory.add('coins', 50 + Math.round(pick.xp));
       game.spawnSparkle(game.player, '#ffd24a', 14); game.spawnPoof(fc.x, fc.y, '#ffe79a');
@@ -367,7 +367,7 @@ export function resolveFish(game, action) {
     const three = third > 0 && Math.random() < third && game.inventory.canAdd(pick.id, 3) >= 3;
     const n = big ? 2 : 1;
     game.inventory.add(pick.id, n + (three ? 1 : 0));
-    game.skills.addXp('fishing', xpEach * n);
+    game.skills.addXp('fishing', xpEach * n, 'resource');
     game.spawnPoof(fc.x, fc.y, '#bfe3ff');
     game.bus.emit('sfx', 'gather:fishing');
     game.msg(three ? `A huge catch! You haul in three ${nm}.` : big ? `A big catch! You haul in two ${nm}.` : `You catch ${aOrAn(nm)}.`,
@@ -388,10 +388,10 @@ function fishOddity(game, obj) {
     if (game.inventory.add('coins', coins)) game.msg('A little loose change comes up with your catch.');
   } else if (r < 0.85) {
     if (Math.random() < 0.35 && game.inventory.canAdd('pearl', 1) > 0) {
-      game.inventory.add('pearl', 1); game.skills.addXp('fishing', 25);
+      game.inventory.add('pearl', 1); game.skills.addXp('fishing', 25, 'resource');
       game.spawnSparkle(game.player, '#ffffff', 8); game.msg('You prise open an oyster and find a pearl!', 'level');
     } else {
-      const c = randInt(20, 120); game.inventory.add('coins', c); game.skills.addXp('fishing', 12);
+      const c = randInt(20, 120); game.inventory.add('coins', c); game.skills.addXp('fishing', 12, 'resource');
       game.msg(`You haul up a soggy purse of ${c} coins.`);
     }
   } else if (!game.clue && !game._holdsClue()) {
@@ -474,14 +474,14 @@ export function resolveCook(game, action) {
     if (!t && action.obj) game.bus.emit('mealready', { id: cook.result, station: action.obj });
     // Perfectly cooked: an occasional flawless dish grants bonus XP.
     if (Math.random() < 0.08) {
-      game.skills.addXp('cooking', makeXp(game, 'cooking', Math.round(cook.xp * 1.5), cook.result));
+      game.skills.addXp('cooking', makeXp(game, 'cooking', Math.round(cook.xp * 1.5), cook.result), 'resource');
       if (t) t.bonus++;
       else {
         game.spawnSparkle(game.player, '#ffd24a', 6);
         game.msg(`Perfectly cooked! A flawless ${getItem(cook.result).name.toLowerCase()}.`, 'level');
       }
     } else {
-      game.skills.addXp('cooking', makeXp(game, 'cooking', cook.xp, cook.result));
+      game.skills.addXp('cooking', makeXp(game, 'cooking', cook.xp, cook.result), 'resource');
       if (!t) game.msg(`You cook the ${getItem(cook.result).name.toLowerCase()}.`);
     }
   }
@@ -509,7 +509,7 @@ export function resolveSmelt(game, action) {
   // successChance is ignored, so every lot of ore makes a bar.
   {
     game.inventory.add(r.result, 1);
-    game.skills.addXp('smithing', makeXp(game, 'smithing', r.xp));
+    game.skills.addXp('smithing', makeXp(game, 'smithing', r.xp), 'resource');
     tally.made++;
     const lvl = game.skills.level('smithing');
     // A hot crucible occasionally yields an extra bar, and once that is
@@ -558,7 +558,7 @@ export function resolveDish(game, action) {
   if (game.inventory.canAdd(r.result, 1) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const inp of r.inputs) game.inventory.remove(inp.id, inp.qty);
   game.inventory.add(r.result, 1);
-  game.skills.addXp('cooking', makeXp(game, 'cooking', r.xp, r.result));
+  game.skills.addXp('cooking', makeXp(game, 'cooking', r.xp, r.result), 'resource');
   if (action.tally) return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));   // a batch says it once (makeBatch)
   if (action.obj) game.bus.emit('mealready', { id: r.result, station: action.obj });
   game.msg(`You prepare ${aOrAn(getItem(r.result).name.toLowerCase())}.`);
@@ -594,7 +594,7 @@ export function resolveCraft(game, action) {
   if (game.inventory.canAdd(r.result, n) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const inp of r.inputs) game.inventory.remove(inp.id, inp.qty);
   addMadeEquipment(game, action, r.result, n, lvl);
-  game.skills.addXp('crafting', makeXp(game, 'crafting', r.xp, r.result));
+  game.skills.addXp('crafting', makeXp(game, 'crafting', r.xp, r.result), 'resource');
   if (action.tally) return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));   // a batch says it once (makeBatch)
   game.spawnSparkle(game.player, '#caa15a', 6);
   game.msg(n > 1 ? `You craft ${n} ${getItem(r.result).name.toLowerCase()}s.` : `You craft ${aOrAn(getItem(r.result).name.toLowerCase())}.`);
@@ -611,7 +611,7 @@ export function resolveSmith(game, action) {
   }
   game.inventory.remove(r.bar, r.barCount);
   addMadeEquipment(game, action, r.result, r.qty || 1, makerLevel);   // upgrade stones come several to a bar
-  game.skills.addXp('smithing', makeXp(game, 'smithing', r.xp, r.result));
+  game.skills.addXp('smithing', makeXp(game, 'smithing', r.xp, r.result), 'resource');
   const t = action.tally;   // a batch (makeBatch) counts the extras and says it once
   if (!t) game.bus.emit('sfx', 'make:smithing');
   const lvl = game.skills.level('smithing');
@@ -634,9 +634,8 @@ export function resolveSmith(game, action) {
   return game.inventory.has(r.bar, r.barCount);
 }
 
-// Firemaking can't simply go faster (each fire needs its own tile, and you step
-// to the next one), so it gets the 25% the other life skills gained in speed
-// (GATHER_SPEED in game.js) as XP per log instead.
+// Each fire needs its own tile. Keep the original 25% XP per log bonus
+// independent of gathering speed.
 export const FIRE_XP = 1.25;
 
 export function resolveFiremake(game, action) {
@@ -700,7 +699,7 @@ export function resolveHunt(game, action) {
   if ((hx.double || (tb.yield > 0 && Math.random() < tb.yield)) && game.inventory.canAdd(main.id, 1) > 0) { game.inventory.add(main.id, 1); got.push(`a second ${getItem(main.id).name.toLowerCase()}`); }
   // The Night Safari's tiger trail pays more after dark (a bonus, never a lock), as the moonlit kapok does.
   const xpEach = (def.night && game.isNight() ? def.xp * NIGHT_TREE_BONUS : def.xp) * hx.xpMult;
-  game.skills.addXp('hunter', xpEach);
+  game.skills.addXp('hunter', xpEach, 'resource');
   const c = objCenter(obj); game.spawnPoof(c.x, c.y, def.color || '#caa15a');
   game.world.shake(obj, 280); game.bus.emit('sfx', 'gather:hunter');
   game.msg(`The trap springs! You catch ${got.join(' and ')}.`);
@@ -725,7 +724,7 @@ export function resolveRecipe(game, action) {
   if (game.inventory.canAdd(r.result, r.qty || 1) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const [id, n] of r.inputs) game.inventory.remove(id, n);
   addMadeEquipment(game, action, r.result, r.qty || 1, r.level);
-  game.skills.addXp(skill, makeXp(game, skill, r.xp, r.result));
+  game.skills.addXp(skill, makeXp(game, skill, r.xp, r.result), 'resource');
   if (action.tally) return r.inputs.every(([id, n]) => game.inventory.has(id, n));   // a batch says it once (makeBatch)
   if (skill === 'hawkering' && action.obj) game.bus.emit('mealready', { id: r.result, station: action.obj });
   game.spawnSparkle(game.player, skill === 'herblore' ? '#7ad08a' : '#caa15a', 6);

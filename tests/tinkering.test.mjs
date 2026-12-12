@@ -127,7 +127,7 @@ test('the bench hammers bars into cogs at the making XP; "Tinker all here" makes
   g.startRecipe('tinkering', r, b, 1);
   for (let i = 0; i < 4 && g.player.action; i++) g.update(TICK_MS);
   assert.equal(g.inventory.count('iron_cogs'), COGS_PER_BAR);
-  assert.ok(Math.abs(g.skills.xp.tinkering - xp0 - g.skills.xpAtLevel('tinkering', makeXp(g, 'tinkering', r.xp))) < 1e-6);
+  assert.ok(Math.abs(g.skills.xp.tinkering - xp0 - g.skills.xpAtLevel('tinkering', makeXp(g, 'tinkering', r.xp), 'resource')) < 1e-6);
   // With the parts for a gadget in the pack, Do all still only makes cogs.
   g.inventory.add(SCRAP, 10); g.inventory.add('coal', 10);
   assert.equal(nextJob(g, 'tinkering').recipe.group, 'cogs');
@@ -192,8 +192,9 @@ test('a carried gadget adds its bonus to its skill\'s unlocks; only the best cou
   // The toolkit serves every making skill; the seed drill speeds crops; bellows lengthen fires.
   g.inventory.add('basic_toolkit', 1);
   for (const s of ['smithing', 'crafting', 'fletching', 'cooking', 'construction']) assert.ok((unlockFx(g, s).save || 0) >= GRADES[0].fx.save, s);
+  const withoutDrill = growTicks(g, 1000);
   g.inventory.add('master_seed_drill', 1);
-  assert.ok(growTicks(g, 1000) < 1000);
+  assert.ok(growTicks(g, 1000) < withoutDrill);
   assert.deepEqual(gadgetsFor('combat'), []);
 });
 
@@ -201,7 +202,8 @@ test('a pollinator drone fills hive frames faster, and each harvest wears it', (
   const g = newGame(), a = APIARIES[0];
   const t0 = g.bees.fillTicks(a);
   g.inventory.add('grand_pollinator_drone', 1);
-  assert.equal(g.bees.fillTicks(a), Math.max(1, Math.round(a.fill * (1 - Math.min(0.5, (unlockFxAt('beekeeping', 1).grow || 0) + GRADES[3].fx.grow)))));
+  const reduction = Math.min(0.5, (unlockFxAt('beekeeping', 1).grow || 0) + GRADES[3].fx.grow);
+  assert.equal(g.bees.fillTicks(a), Math.max(1, Math.round(a.fill * (1 - reduction) / 1.10)));
   assert.ok(g.bees.fillTicks(a) < t0);
   assert.equal(unlockFx(g, 'farming').grow || 0, unlockFxAt('farming', 1).grow || 0, 'no help for the crops');
   const h = g.bees.hives.find((o) => !o.home);

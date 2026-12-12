@@ -143,11 +143,13 @@ test('potting and cutting take their ticks, however fast you tap; the orchid gro
   assert.equal(pot.kind, 'blue_vanda');
   assert.equal(g.inventory.count('blue_vanda_seedling'), 2);
   assert.ok(g.skills.xp.orchids > xp0, 'potting pays');
-  assert.equal(pot.growTotal, ORCHID_BY_ID.blue_vanda.grow);
+  assert.equal(pot.growTotal, Math.round(ORCHID_BY_ID.blue_vanda.grow / 1.10));
   assert.ok(pot.growLeft >= pot.growTotal - 1, 'and it starts growing that very tick');
   assert.equal(h.stateOf(pot), 'growing');
   assert.equal(h.tend(pot), false, 'a growing orchid just says how it is');
-  run(g, ORCHID_BY_ID.blue_vanda.grow);
+  run(g, pot.growLeft - 1);
+  assert.equal(h.stateOf(pot), 'growing');
+  run(g, 1);
   assert.equal(h.stateOf(pot), 'bloom');
   assert.ok(said.some((m) => /blue vanda is in bloom/.test(m)));
   const xp1 = g.skills.xp.orchids;
