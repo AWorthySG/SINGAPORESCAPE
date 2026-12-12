@@ -285,27 +285,24 @@ function leadFor(game, npc) {
 export function noteAbility(game, ab, target = null, spot = null) {
   const skill = target && ab && (ABILITY_BY_ID[ab.id] || ab);
   game._abHit = ab ? { tier: skill?.tier || ab.tier, name: ab.name, used: false, skill, target, spot, area: !!(ab.aoe || ab.sweep) } : null;
-  if (skill) classSkillCue(game, skill, 'cast', target);
+  if (skill) classSkillCue(game, skill, 'cast', target, { spot });
 }
 
 /** One readable cue per phase. Damage, aim and cooldowns resolve as before. */
-export function classSkillCue(game, skill, stage, target = null, { spot = null, flight, wait, area = false } = {}) {
+export function classSkillCue(game, skill, stage, target = null, { spot = null, flight, shot, wait, area = false } = {}) {
   const p = game.player.renderCenter(), foe = target?.renderCenter?.() || p;
   const aim = spot ? { x: (spot.x + .5) * TILE, y: (spot.y + .5) * TILE - tileLift(game.world.relief, spot.x, spot.y) } : foe;
   const at = stage === 'hit' ? aim : p;
-  const style = classAttackArt(game.jobClass);
+  const weaponType = game.weaponType?.();
+  const style = classAttackArt(game.jobClass, skill, stage, weaponType);
   const ultimate = skill.tier === 'ultimate';
-  const variant = skill.alternate ? 'alternate' : skill.key === 'C' || stage === 'support' ? 'utility' : 'primary';
-  const motif = stage === 'support' && skill.kind === 'guard' ? 'seal'
-    : stage === 'support' && skill.kind === 'heal' ? 'petal' : style.motif;
-  let hue = 0;
-  for (const ch of skill.id || '') hue = (hue * 31 + ch.charCodeAt(0)) % 360;
   const tierSize = ultimate ? 1.5 : skill.tier === 'threshold' ? 1.16 : .92;
   const size = stage === 'hit' && area ? Math.max(1.25, tierSize) : tierSize;
   const life = stage === 'cast' ? (ultimate ? 390 : 275) : ultimate ? 570 : 360;
-  game.effects.push({ type: 'classAttack', stage, motif, color: style.color, bright: style.bright, hue, variant, size,
+  game.effects.push({ type: 'classAttack', stage, motif: style.motif, key: skill.key, skillId: skill.id, weaponType,
+    color: style.color, bright: style.bright, size,
     x: at.x, y: at.y - (stage === 'support' ? 2 : 9), angle: Math.atan2(aim.y - p.y, aim.x - p.x),
-    area, ultimate, flight, wait, attackSerial: game.player.attackSerial, life, maxLife: life });
+    area, ultimate, flight, shot, wait, attackSerial: game.player.attackSerial, life, maxLife: life });
 }
 
 /** Mark the first real hit, including when its damage number is merged. */
@@ -313,7 +310,7 @@ export function landClassSkill(game, target, damage) {
   const cue = game._abHit;
   if (!(damage > 0) || !cue?.skill || cue.used || cue.target !== target) return;
   cue.used = true;
-  classSkillCue(game, cue.skill, 'hit', target, { spot: cue.spot, flight: cue.flight, area: cue.area });
+  classSkillCue(game, cue.skill, 'hit', target, { spot: cue.spot, flight: cue.flight, shot: cue.shot, area: cue.area });
   // The class art replaces the generic ultimate flash. Keep the skill name.
   if (cue.tier === 'ultimate' && game.cfx && motionOK(game)) {
     const { b } = leadFor(game, target), fx = game.cfx;

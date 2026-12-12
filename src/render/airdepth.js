@@ -30,9 +30,10 @@ const SHADE = '#22304a';   // the sticker ink, as every shadow in the game
 export const SHOT_BASE = 19;
 // Shots that never arc: bullets streak flat, and these spells are beams, a
 // blade falling from above, or a circle on the ground (fxdepth.js spellPose).
-const FLAT_SHOTS = new Set(['rod_hook', 'sewing_needle', 'marking_pen', 'quiz_paper', 'bullet', 'camera_flash', 'platform_signal']);
+const FLAT_SHOTS = new Set(['rod_hook', 'sewing_needle', 'marking_pen', 'bullet', 'camera_flash', 'platform_signal', 'water_jet', 'ring_flash']);
 const GROUNDED_SPELLS = new Set(['grace', 'holyfire', 'wrath', 'ash', 'bloodprice', 'judgement', 'sanctuary', 'radiance']);
-const PLAIN = new Set(['arrow', 'coin', 'shuriken', 'parking_coupon']);
+const PROP_LIFT = { flower_petals: 9, treatment_pack: 7, rescue_mesh: 9, parking_coupon: 7, quiz_paper: 5, pitch_deck: 5 };
+const PLAIN = new Set(['arrow', 'coin', 'shuriken', 'laser_dot', 'pitch_slip', ...Object.keys(PROP_LIFT)]);
 
 /** How high a thrown shot's arc peaks over a flight of `dist` world px: a
  *  shallow lob for a short throw, a little higher for a long one. */
@@ -43,7 +44,9 @@ export function throwArc(dist) {
 /** Whether a game effect is a shot that should cast a shadow while it flies. */
 export function airborne(e) {
   if (!e || e.type !== 'projectile' || FLAT_SHOTS.has(e.kind)) return false;
-  if (e.kind === 'arrow' || e.kind === 'parking_coupon') return e.life > (e.contact || 0);
+  if (e.contact && e.life <= e.contact) return false;
+  if (e.kind === 'laser_dot') return !!e.ability;   // the memo is thrown, the pointer is a beam
+  if (e.kind === 'pitch_slip' && e.el === 'fineprint') return false;
   if (PLAIN.has(e.kind)) return true;
   // The bolt waits in the censer before it flies: no shadow to get ahead of it.
   if (e.kind === 'bolt' && e.censer) return false;
@@ -65,8 +68,10 @@ export function shotFlightProgress(shot) {
 export function shotLift(e, t, spellLift = 0) {
   const k = Math.sin(clamp01(t) * Math.PI);
   if (e.kind === 'arrow') return e.crossbow ? 0 : (e.arc || 0) * k;
-  if (e.kind === 'parking_coupon') return 7 * k;
   if (e.kind === 'shuriken' || e.kind === 'coin') return throwArc(Math.hypot(e.ex - e.x, e.ey - e.y)) * k;
+  if (e.kind === 'pitch_slip') return (e.el === 'dividend' ? 10 : e.el === 'fineprint' ? 0 : 6) * k;
+  if (e.kind === 'laser_dot') return e.ability ? 6 * k : 0;
+  if (Object.hasOwn(PROP_LIFT, e.kind)) return PROP_LIFT[e.kind] * k;
   return spellLift;
 }
 
@@ -152,7 +157,7 @@ export class AirDepth {
     ctx.fillStyle = SHADE;
     for (const e of game.effects) {
       if (e._showAt > now || !airborne(e)) continue;
-      const t = e.kind === 'arrow' || e.kind === 'parking_coupon' ? shotFlightProgress(e) : clamp01(1 - e.life / e.maxLife);
+      const t = shotFlightProgress(e);
       let lift = 0, gx, gy;
       if (PLAIN.has(e.kind)) {
         const fromX = e.castX ?? e.x, fromY = e.castY ?? e.y;

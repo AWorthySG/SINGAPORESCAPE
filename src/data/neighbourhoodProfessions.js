@@ -2,7 +2,7 @@
 export const NEIGHBOURHOOD_PROFESSIONS = [
   {
     id: 'kopitiam_barista', name: 'Kopitiam Barista', style: 'magic', armour: 'robes', secondary: 'wand',
-    weapon: 'kopi_sock', weaponName: 'kopi socks', material: 'wool', clip: 'flower_cast', grip: 'flower_basket', resource: 'Tally', colour: '#b86b3b',
+    weapon: 'kopi_sock', weaponName: 'kopi socks', material: 'wool', clip: 'kopi_pour', grip: 'flower_basket', resource: 'Tally', colour: '#b86b3b',
     desc: 'Remember the whole table’s kopi orders by ear. Build Tally, then pour one round for everyone. Who ordered the kosong?',
     techniques: ['Kopi Pull', 'Whole Table Order', 'Half-Boiled Break', 'Morning Rush'],
     gear: ['Kopitiam tasting cup', 'amulet', { magPct: 4, lifesteal: 2 }], aworthy: 'First Brew kopi sock',
@@ -19,7 +19,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
   },
   {
     id: 'queue_marshal', name: 'Queue Marshal', style: 'melee', armour: 'plate', secondary: 'toya',
-    weapon: 'queue_stanchion', weaponName: 'queue stanchions', material: 'wool', clip: 'staff_spin', grip: 'open_house_sign', resource: 'Order', colour: '#a24757',
+    weapon: 'queue_stanchion', weaponName: 'queue stanchions', material: 'wool', clip: 'stanchion_sweep', grip: 'open_house_sign', resource: 'Order', colour: '#a24757',
     desc: 'Set a stanchion line across the approach. Stand close to build Order faster and make your finisher hit harder.',
     techniques: ['Barrier Tap', 'Back of the Queue', 'Hold the Line', 'One Straight Line'],
     gear: ['Queue lane wristband', 'ring', { defence: 7, atkPct: 3 }], aworthy: 'Priority Lane stanchion',
@@ -27,7 +27,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
   },
   {
     id: 'durian_seller', name: 'Durian Seller', style: 'melee', armour: 'leather', secondary: 'parang',
-    weapon: 'durian_crate', weaponName: 'durian crates', material: 'wool', clip: 'smash_light', grip: 'delivery_bag', resource: 'Ripeness', colour: '#9a9e44',
+    weapon: 'durian_crate', weaponName: 'durian crates', material: 'wool', clip: 'crate_swing', grip: 'delivery_bag', resource: 'Ripeness', colour: '#9a9e44',
     desc: 'Build Ripeness by tapping for a good one. At closing time the price comes down and the whole crate goes flying.',
     techniques: ['Check Ripeness', 'Thorny Bargain', 'Shell Guard', 'Closing-Time Crate'],
     gear: ['Durian handling gloves', 'hands', { pierce: 5, crit: 3 }], aworthy: 'Mountain King durian crate',
@@ -35,7 +35,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
   },
   {
     id: 'wedding_emcee', name: 'Wedding Emcee', style: 'magic', armour: 'robes', secondary: 'orb',
-    weapon: 'emcee_microphone', weaponName: 'emcee microphones', material: 'wool', clip: 'pointer_flick', grip: 'laser_pointer', resource: 'Applause', colour: '#a45cab',
+    weapon: 'emcee_microphone', weaponName: 'emcee microphones', material: 'wool', clip: 'emcee_cast', grip: 'laser_pointer', resource: 'Applause', colour: '#a45cab',
     desc: 'Build Applause one table at a time. On the third yam seng, project all the way to the carpark.',
     techniques: ['Mic Check', 'Raise Your Glass', 'Fill the Silence', 'Three Yam Sengs'],
     gear: ['Banquet bow tie', 'amulet', { crit: 3, magPct: 4 }], aworthy: 'Grand Banquet microphone',
@@ -52,7 +52,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
   },
   {
     id: 'karung_guni', name: 'Karung Guni Collector', style: 'melee', armour: 'leather', secondary: 'toya',
-    weapon: 'salvage_sack', weaponName: 'salvage sacks', material: 'wool', clip: 'smash_light', grip: 'delivery_bag', resource: 'Bundles', colour: '#806c4f',
+    weapon: 'salvage_sack', weaponName: 'salvage sacks', material: 'wool', clip: 'sack_swing', grip: 'delivery_bag', resource: 'Bundles', colour: '#806c4f',
     desc: 'Build Bundles out of old newspapers and broken radios. Everything has a second life, including that thing you just threw.',
     techniques: ['Sack Swing', 'Weigh the Bundle', 'Claim Scrap', 'Whole Block Pickup'],
     gear: ['Salvager’s checked towel', 'cape', { lifesteal: 3, defence: 6 }], aworthy: 'Second Life salvage sack',
@@ -68,7 +68,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
   },
   {
     id: 'bubble_tea_barista', name: 'Bubble Tea Barista', style: 'magic', armour: 'robes', secondary: 'wand',
-    weapon: 'pearl_shaker', weaponName: 'pearl shakers', material: 'wool', clip: 'calculator_tap', grip: 'calculator', resource: 'Pearls', colour: '#ba73a5',
+    weapon: 'pearl_shaker', weaponName: 'pearl shakers', material: 'wool', clip: 'shake_cast', grip: 'calculator', resource: 'Pearls', colour: '#ba73a5',
     desc: 'Build Pearls with each shake. Ask for sweetness and ice levels before the lunch queue gets ideas.',
     techniques: ['Double Shake', 'Extra Pearls', 'Less Ice', 'Lunch Queue'],
     gear: ['Pearl order bracelet', 'ring', { haste: 4, magPct: 3 }], aworthy: 'Sealed Cup pearl shaker',
@@ -77,7 +77,7 @@ export const NEIGHBOURHOOD_PROFESSIONS = [
   },
   {
     id: 'karaoke_host', name: 'Karaoke Host', style: 'magic', armour: 'robes', secondary: 'orb',
-    weapon: 'karaoke_remote', weaponName: 'karaoke remotes', material: 'reed_paper', clip: 'pointer_flick', grip: 'laser_pointer', resource: 'Encore', colour: '#7567c5',
+    weapon: 'karaoke_remote', weaponName: 'karaoke remotes', material: 'reed_paper', clip: 'karaoke_cast', grip: 'laser_pointer', resource: 'Encore', colour: '#7567c5',
     desc: 'Build Encore while hunting for the next song. Invite a duet when somebody asks for just one last chorus.',
     techniques: ['Song Select', 'Key Change', 'Mute Button', 'Last Song Already'],
     gear: ['Karaoke chorus band', 'ring', { magPct: 5, bossDmg: 3 }], aworthy: 'Showtime karaoke remote',

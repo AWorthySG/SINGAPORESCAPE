@@ -1,7 +1,7 @@
 import { drawGripHand, drawPictureTool, drawTheftGlint } from './heroanim.js';
 import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
-import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtPoint, heldMotion, hoseNozzlePoint, professionSupportPoint, releasedItem, supportPoint } from './heldWeapons.js';
+import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtId, heldArtPoint, heldMotion, hoseNozzlePoint, professionSupportPoint, releasedItem, supportPoint } from './heldWeapons.js';
 import { heroCanvasPoint } from './actorlight.js';
 import { weaponTypeOf } from '../data/classes.js';
 import { ITEMS } from '../data/items.js';
@@ -10,7 +10,10 @@ import { clamp01 } from './motionkit.js';
 
 const WEARS_ON_HAND = new Set(['claws', 'knuckles', 'monk_gloves']);
 const SUPPORT_FOREARM_LENGTH = 12;
-const TOOL_RELEASE = { flash_camera: [.55, .18], signal_paddle: [.49, .35] };
+const TOOL_RELEASE = {
+  flash_camera: [.55, .18], signal_paddle: [.49, .35], laser_pointer: [.85, .13],
+  selfie_stick: [.76, .33], laptop: [.54, .4], rescue_net: [.70, .29],
+};
 
 function shieldGrip(opts, bx, by) {
   const { anim, gait, mascotRear: rear } = opts;
@@ -52,6 +55,7 @@ function drawShield(ctx, id, { x, y, angle, width }) {
 export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShield = false, puppet = false) {
   if (alpha <= 0.001) return;
   const main = opts.weaponId, off = equippedOffhand(opts, main);
+  const mainType = weaponTypeOf(main);
   const mascot = opts.mascot;
   // Both sleeves stay opaque while the equipment fades at the moving grips.
   const work = opts.anim?.theft || mascot ? Math.min(1, opts.anim?.ch?.mix || 0) : 0;
@@ -76,7 +80,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     const [gripX, gripY] = professionSupportPoint(main, hx, hy, motion);
     support = [restX + (gripX - restX) * motion.support, restY + (gripY - restY) * motion.support];
   }
-  const swing = opts.anim?.id === 'censer' && weaponTypeOf(main) === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
+  const swing = opts.anim?.id === 'censer' && mainType === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
   const sleeveClass = puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass;
   const arm = (part, x, y, px, py, supporting = false) => {
     if (mascot) {
@@ -93,9 +97,9 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     // Keep the painted forearm at its usual size and put it next to the grip.
     const visible = supporting ? Math.min(length, SUPPORT_FOREARM_LENGTH) : length;
     const hidden = 1 - visible / (length || 1);
-    const painted = !puppet && drawEmptyArm(ctx, sleeveClass, x + dx * hidden, y + dy * hidden,
-      Math.atan2(dx, dy), visible, part === 'fist');
-    if (!painted) drawGripHand(ctx, sleeveClass, part, x, y, px, py);
+    const startX = x + dx * hidden, startY = y + dy * hidden;
+    const painted = !puppet && drawEmptyArm(ctx, sleeveClass, startX, startY, Math.atan2(dx, dy), visible, part === 'fist');
+    if (!painted) drawGripHand(ctx, sleeveClass, part, startX, startY, px, py);
     return painted;
   };
   const closeGrip = (shown, id, painted, x, y, px, py) => {
@@ -116,7 +120,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
         const anchor = TOOL_RELEASE[type];
         if (anchor) recordCast(...heldArtPoint(id, px, py, m.angle, ...anchor));
         else if (type === 'parking_coupon_book') recordCast(...professionSupportPoint(id, px, py, m));
-        else if (mascot && type === 'rescue_hose') recordCast(...hoseNozzlePoint(id, px, py, m.angle));
+        else if (type === 'rescue_hose') recordCast(...hoseNozzlePoint(id, px, py, m.angle));
       }
     }
     ctx.globalAlpha = prev;
@@ -150,8 +154,10 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
       px = support[0] * (1 - work) + px * work;
       py = support[1] * (1 - work) + py * work;
     }
-    if (!off && !mascot) recordCast(px, py);
-    const painted = arm('arm', bx, by, px, py, !!support);
+    // The Tailor and Teacher hold the spool or book steady in the main hand
+    // while the other hand flicks the needle or marking pen out.
+    if (!off && (!mascot || mainType === 'thread_spool' || mainType === 'workbook')) recordCast(px, py);
+    const painted = arm('arm', bx, by, px, py, !!support || !!off && px > bx);
     const shown = heldItem(off, px, py, m, 'off');
     closeGrip(shown, off, painted, bx, by, px, py);
   }
@@ -182,7 +188,7 @@ function swingHeldCenser(ctx, id, hx, hy, opts, pose) {
   }
   const angle = -pose.chain, shown = drawHeldItem(ctx, id, x, y, angle, { finish: opts.finish, anim: opts.anim });
   if (shown && opts.entity) {
-    const [u, v] = id === 'aworthy_censer' ? [.43, .57] : [.48, .67];
+    const [u, v] = heldArtId(id) === 'aworthy_censer' ? [.43, .57] : [.48, .67];
     const [fireX, fireY] = heldArtPoint(id, x, y, angle, u, v);
     trackCenserShot(ctx, opts.anim.u, opts.time, fireX, fireY, opts.anim.attackSerial);
   }

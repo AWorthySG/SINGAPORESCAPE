@@ -62,8 +62,10 @@ const POSE = {
   open_house_sign: [34, .2, .82, -.06], laser_pointer: [24, .24, .78, .1],
   laptop: [24, .5, .86, 0], kettlebell: [24, .5, .2, 0],
   flash_camera: [26, .22, .70, 0], signal_paddle: [28, .49, .85, .07], parking_coupon_book: [24, .19, .75, -.12],
+  queue_stanchion: [31, .35, .24, 0], durian_crate: [27, .50, .14, -.08], salvage_sack: [26, .54, .33, -.08],
+  emcee_microphone: [24, .40, .70, .09], pearl_shaker: [23, .48, .55, 0], kopi_sock: [26, .29, .72, .12],
 };
-for (const { weapon, grip } of NEIGHBOURHOOD_PROFESSIONS) POSE[weapon] = POSE[grip];
+for (const { weapon, grip } of NEIGHBOURHOOD_PROFESSIONS) POSE[weapon] ??= POSE[grip];
 const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol', 'service_carbine', 'rescue_hose']);
 // Grips on the final-tier paintings. Point-down blades turn at their hilts.
 const AWORTHY_POSE = {
@@ -98,6 +100,7 @@ const BOWS = new Set(['shortbow', 'longbow']);
 const CASTERS = new Set(['staff', 'wand', 'orb', 'censer', 'thread_spool', 'workbook', 'first_aid_kit', 'flower_basket', 'calculator', 'laser_pointer', 'laptop']);
 for (const { weapon, style } of NEIGHBOURHOOD_PROFESSIONS) if (style !== 'melee') CASTERS.add(weapon);
 const THROWN = new Set(['shuriken', 'chakram']);
+const DUAL_SWINGS = new Set(['scimitar', 'parang', 'kerambit', 'knuckles', 'shuriken']);
 const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace', 'kettlebell']);
 const THRUST = new Set(['spear', 'longsword', 'toya']);
 const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16], service_carbine: [.95, .23] };
@@ -108,7 +111,7 @@ const SIGNATURE_MOUTH = { sig_sergeant_ketam_ns_regular: [.865, .136], sig_datin
 const BOW_TIPS = { shortbow: [.83, .22, .24, .87], longbow: [.75, .13, .27, .9] };
 const AWORTHY_BOW_TIPS = { shortbow: [.79, .09, .33, .90], longbow: [.71, .06, .34, .94] };
 function bowTips(id, type) {
-  const base = ITEMS[id]?.fieldBase || id;
+  const base = heldArtId(id);
   if (base === 'supertree_canopy_longbow') return [.91, .14, .22, .89];
   return aworthy(base) ? AWORTHY_BOW_TIPS[type] : BOW_TIPS[type];
 }
@@ -132,10 +135,11 @@ const AWORTHY_HIGHLIGHT = {
   wand: [.88, .10], orb: [.50, .37], censer: [.43, .57], whip: [.72, .18], parang: [.74, .22],
   kerambit: [.32, .48], toya: [.88, .10], crossbow: [.24, .62], chakram: [.50, .85], fan: [.50, .68], monk_gloves: [.48, .17],
 };
-const aworthy = (id) => id?.startsWith('aworthy_');
+export const heldArtId = (id) => ITEMS[id]?.fieldBase || id;
+const aworthy = (id) => heldArtId(id)?.startsWith('aworthy_');
 const paintPose = (id, type) => {
-  const base = ITEMS[id]?.fieldBase || id;
-  return STICKER_POSE[base] || (aworthy(base) && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
+  const base = heldArtId(id);
+  return STICKER_POSE[base] || (base?.startsWith('aworthy_') && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
 };
 
 export const exactWeapons = (opts) => opts.weaponId !== undefined || opts.offhandWeaponId !== undefined;
@@ -171,6 +175,10 @@ export function supportPoint(id, hx, hy, motion) {
     return heldArtPoint(id, hx, hy, motion.angle, fx + (lx - fx) * cock, fy + (ly - fy) * cock);
   }
   if (type === 'rifle') return aimPoint(id, hx, hy, motion.angle, aworthy(id) ? [.61, .31] : [.59, .43]);
+  if (type === 'service_carbine') {
+    const foregrip = heldArtId(id) === 'sig_sergeant_ketam_ns_regular' ? [.76, .31] : [.64, .43];
+    return aimPoint(id, hx, hy, motion.angle, foregrip);
+  }
   return [hx - 4 * Math.cos(motion.angle) - 3 * Math.sin(motion.angle), hy - 4 * Math.sin(motion.angle) + 3 * Math.cos(motion.angle)];
 }
 
@@ -255,6 +263,15 @@ export function heldMotion(id, opts, hand = 'main') {
   }
   const casting = opts.anim?.weapon;
   if (opts.anim?.kind === 'combat') {
+    if (off && DUAL_SWINGS.has(type)) {
+      const sweep = -(ch.back || 0) / 1.35;
+      const aim = ch.strike2 || 0, reach = ch.reach2 || 0;
+      // Wind up outside the shoulder, then cross the body as the second hand strikes.
+      const x = -4.3 - carry * 5 * (1 - aim) + sweep * 4.5 + aim * 5.6 + reach * .5;
+      const y = 7.9 - aim * 5.5 - Math.max(0, -sweep) * 3;
+      return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle: sweep * .56,
+        raised: aim, recoil: 0, facing: 2 * eased((sweep + .04) / .9) - 1 };
+    }
     if (type === 'dagger') {
       const aim = (off ? ch.strike2 : ch.strike) || 0;
       const reach = (off ? ch.reach2 : ch.reach) || 0;
@@ -277,6 +294,14 @@ export function heldMotion(id, opts, hand = 'main') {
       return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle: .95 * aim, raised: aim, recoil: 0 };
     }
     const charge = ch.charge || 0, forward = ch.cast || 0;
+    if (off && !id && (casting === 'wand' || casting === 'orb' || casting === 'staff')) {
+      // Carry the cupping hand out of the charge as the spell leaves the main hand.
+      const release = opts.anim.u - opts.anim.hits?.[0];
+      const linger = Number.isFinite(release) ? 1 - eased((release + .04) / .16) : 1;
+      const cup = charge * (1 - forward) * linger;
+      return { turn: -.5 - carry + cup * (casting === 'staff' ? 1.15 : 1.85) - forward * .36,
+        length: 9 + cup * 2 + forward * 1.1, angle: 0, raised: cup, recoil: 0 };
+    }
     if (!off && type === 'flash_camera') {
       return { turn: .54 + charge * 2.18 + forward * .08 + carry * (1 - charge),
         length: 9 + charge * 2.2, angle: charge * .10 - forward * .15, raised: charge, support: ch.strike2, recoil: 0 };
@@ -304,14 +329,6 @@ export function heldMotion(id, opts, hand = 'main') {
     const cast = ch?.cast ?? swing, charge = ch?.charge || 0;
     return { turn: side * (0.54 - charge * 0.25 + cast * 0.98 + carry * (1 - cast)),
       length: 9 - charge * 1.3 + cast * 4.5, angle: cast * 0.65 - charge * 0.42, raised: cast, recoil: 0 };
-  }
-  if (off && !id && (casting === 'wand' || casting === 'orb') && opts.anim.kind === 'combat') {
-    // The free hand cups the charge, then opens away from the cast. Once
-    // released, the fading charge must not pull the empty hand in again.
-    const cast = ch.cast || 0;
-    const charge = opts.anim.u < opts.anim.hits?.[0] ? (ch.charge || 0) * (1 - cast) : 0;
-    return { turn: -.5 - carry + charge * 1.85 - cast * .36,
-      length: 9 + charge * 2 + cast * 1.1, angle: 0, raised: charge, recoil: 0 };
   }
   const strike = (off ? ch?.strike2 : ch?.strike) ?? swing;
   const sweep = off ? -(ch?.back || 0) : (ch?.sword || swing * 1.2);
@@ -343,8 +360,8 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   }
   if (image.tint) { ctx.save(); ctx.filter = image.tint; }
   if (type === 'casting_rod' && !off && (rodTip || anim?.kind === 'combat')) {
-    const art = id === 'sig_datin_berang' ? DATIN_ROD_ART : ROD_ART;
-    drawCombatRod(ctx, image, art, size, gripX, gripY, (anim?.ch.bend || 0) * (anim?.calm ? 0.12 : 0.32), rodTip);
+    const art = heldArtId(id) === 'sig_datin_berang' ? DATIN_ROD_ART : ROD_ART;
+    drawCombatRod(ctx, image, art, size, gripX, gripY, (anim?.ch?.bend || 0) * (anim?.calm ? 0.12 : 0.32), rodTip);
   } else ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
   if (image.tint) ctx.restore();
   const highlight = finish && aworthy(id) && AWORTHY_HIGHLIGHT[type];
@@ -415,7 +432,7 @@ export function heldArtPoint(id, hx, hy, angle, u, v, facing = 1) {
 const aimPoint = (id, hx, hy, angle, [u, v]) => heldArtPoint(id, hx, hy, angle, u, v);
 
 export function hoseNozzlePoint(id, hx, hy, angle) {
-  return aimPoint(id, hx, hy, SIGNATURE_MOUTH[id] ?? [.91, .31]);
+  return aimPoint(id, hx, hy, SIGNATURE_MOUTH[heldArtId(id)] ?? [.91, .31]);
 }
 
 function bowString(id, type, hx, hy, angle, draw = 0, twang = 0) {
@@ -476,7 +493,7 @@ export function drawHeldCue(ctx, id, hx, hy, motion) {
     const tip = aimPoint(id, hx, hy, angle, branded ? [.2, .65] : [.77, .32]);
     paintAmmo(ctx, start, tip, loaded);
   } else if (MOUTH[type] && recoil > 0.05 && facing > 0.1) {
-    const [u, v] = SIGNATURE_MOUTH[id] ?? (aworthy(id) ? AWORTHY_MOUTH[type] : MOUTH[type]);
+    const [u, v] = SIGNATURE_MOUTH[heldArtId(id)] ?? (aworthy(id) ? AWORTHY_MOUTH[type] : MOUTH[type]);
     const [x, y] = heldArtPoint(id, hx, hy, angle, u, v, facing);
     ctx.save();
     ctx.translate(x, y);

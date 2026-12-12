@@ -17,7 +17,9 @@ import { OBJECTS } from '../src/data/objects.js';
 import { EventBus } from '../src/core/events.js';
 import { drawPlayer } from '../src/render/sprites.js';
 import { ITEMS } from '../src/data/items.js';
-import { heldMotion } from '../src/render/heldWeapons.js';
+import { drawEquippedArms } from '../src/render/appearanceart.js';
+import { heldMotion, hoseNozzlePoint, supportPoint } from '../src/render/heldWeapons.js';
+import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { dualType } from '../src/game/equipment.js';
 import { COMBAT_BEAT_MS } from '../src/config.js';
 
@@ -621,6 +623,45 @@ test('two-handed weapons bring the far mitten to the stock throughout the strike
     }
     assert.ok(mittenGap('samurai', 'parang', 'bronze_parang', 0.5) > 10);
   } finally { if (previous === undefined) delete globalThis.Image; else globalThis.Image = previous; }
+});
+
+test('both dual-wield rhythms turn the second weapon towards the foe at its own release', () => {
+  for (const weapon of ['scimitar', 'shuriken']) {
+    for (const variant of [0, 1]) {
+      const id = weaponClipId(weapon, true, variant);
+      const hit = HERO_CLIPS[id].hits[1];
+      const grip = (u) => heldMotion(`bronze_${weapon}`, { anim: sampleHeroClip(id, u, { weapon }) }, 'off');
+      const guard = grip(0), contact = grip(hit), recovery = grip(1);
+      assert.equal(guard.facing, -1);
+      assert.equal(contact.facing, 1);
+      assert.ok(Math.sin(contact.turn) * contact.length > 8, `${id}: the second hand crosses the body's centre`);
+      assert.deepEqual(recovery, guard);
+    }
+  }
+});
+
+test('carbine support and fieldwork prop anchors stay on the matching painted grips', () => {
+  const motion = { angle: 0 };
+  const [x, y] = supportPoint('bronze_service_carbine', 0, 0, motion);
+  assert.ok(x > 6 && y < 0, 'the support hand rests underneath the foregrip ahead of the trigger');
+  const carbine = 'sig_sergeant_ketam_ns_regular', hose = 'sig_datin_berang_firefighter';
+  assert.deepEqual(supportPoint(fieldGearId(carbine), 0, 0, motion), supportPoint(carbine, 0, 0, motion));
+  assert.deepEqual(hoseNozzlePoint(fieldGearId(hose), 0, 0, .2), hoseNozzlePoint(hose, 0, 0, .2));
+});
+
+test('the Tailor and Tuition Teacher release from the painted mascot’s free hand', () => {
+  for (const weapon of ['thread_spool', 'workbook']) {
+    const id = weaponClipId(weapon), professionHand = {};
+    const anim = sampleHeroClip(id, HERO_CLIPS[id].hits[0], { weapon });
+    anim.attackSerial = 16;
+    const ctx = stubCtx(), mittens = [];
+    ctx.getTransform = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+    ctx.ellipse = (x, y) => mittens.push([x, y]);
+    drawEquippedArms(ctx, { anim, weaponId: `bronze_${weapon}`, mascot: true, professionHand }, 4, -10, -4, -10);
+    assert.equal(professionHand.serial, anim.attackSerial);
+    assert.equal(mittens.length, 2);
+    assert.deepEqual([professionHand.x, professionHand.y], mittens[0]);
+  }
 });
 
 test('drawing every class in every attack clip, dual wielding or not, works', () => {

@@ -11,9 +11,14 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { saveGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
+import { ABILITY_BY_ID, CLASS_TECHNIQUES, abilitiesFor } from '../src/data/abilities.js';
+import { classAttackArt } from '../src/data/classAttackArt.js';
+import { CLASSES, SECONDARY_WEAPON } from '../src/data/classes.js';
+import { getItem } from '../src/data/items.js';
 import { RARITY } from '../src/game/loot.js';
 import { CombatFx, FX_KIND, MAX_FX, MAX_FX_LOW, attackElement, juicePop } from '../src/render/combatfx.js';
 import { ELEMENT_FX, elementFx, spawnElement } from '../src/render/elementfx.js';
+import { HERO_CLIPS, WEAPON_CLIP } from '../src/render/heroanim.js';
 import {
   shakeFor, SHAKE_CAP, shakeAllowed, hitStopFor, HIT_STOP_CAP, HIT_STOP_SLOW, spriteDt, squashFor,
   splatMotion, lootGlow, RARITY_GLOW, juiceHit, noteAbility,
@@ -214,6 +219,54 @@ test('an ability hit gets a swoosh, an ultimate a flourish with its name, once p
   noteAbility(g, null); g.cfx.clear();
   juiceHit(g, n, 30, {});
   assert.ok(!liveKinds(g.cfx).has(FX_KIND.ARC), 'a basic attack: none');
+});
+
+test('every class action bar and optional technique resolve authored combat artwork', () => {
+  const fallback = classAttackArt(null);
+  for (const { id, style, weapon } of CLASSES) {
+    assert.notEqual(classAttackArt(id), fallback, id);
+    const abilities = abilitiesFor(style, id);
+    assert.deepEqual(abilities.map(({ key }) => key), ['Z', 'X', 'C', 'V', 'B'], id);
+    const alternate = CLASS_TECHNIQUES[id];
+    assert.equal(alternate?.alternate, true, id);
+    for (const ability of [...abilities, alternate]) {
+      assert.equal(ABILITY_BY_ID[ability.id], ability, id);
+      const stage = ability.kind === 'attack' ? 'cast' : 'support';
+      const art = classAttackArt(id, ability, stage);
+      assert.ok(art.motif && art.color && art.bright, ability.id);
+    }
+    for (const type of [weapon, SECONDARY_WEAPON[id]]) {
+      assert.ok(HERO_CLIPS[WEAPON_CLIP[type]]?.hits?.length, `${id}/${type}`);
+    }
+  }
+});
+
+test('real support and strike cues carry their action bar ids and keys', () => {
+  const g = freshGame(), n = foe(g);
+  n.hp = n.maxHp = 1e5;
+  g.activateAbilityKey('C');
+  g.activateAbilityKey('Z');
+  g.doPlayerAttack(n);
+  const cues = g.effects.filter((e) => e.type === 'classAttack');
+  assert.deepEqual(cues.map(({ stage, skillId, key }) => [stage, skillId, key]), [
+    ['support', 'parry', 'C'], ['cast', 'riposte', 'Z'], ['hit', 'riposte', 'Z'],
+  ]);
+  assert.equal(cues[0].motif, classAttackArt('swordsman', ABILITY_BY_ID.parry, 'support', g.weaponType()).motif);
+  assert.equal(cues[1].motif, classAttackArt('swordsman', ABILITY_BY_ID.riposte, 'cast', g.weaponType()).motif);
+  assert.equal(cues[2].x, n.renderCenter().x);
+});
+
+test('an armed signature Special emits one cast and one impact on its target', () => {
+  const g = freshGame(), n = foe(g);
+  n.hp = n.maxHp = 1e5;
+  const id = 'sig_kranji_buffalo_king_swordsman';
+  g.equipment.set('weapon', id);
+  g.toggleSpec(id);
+  g.doPlayerAttack(n);
+  assert.equal(g.specEnergy, 100 - getItem(id).spec.cost);
+  const cues = g.effects.filter((e) => e.type === 'classAttack');
+  assert.deepEqual(cues.map(({ stage }) => stage), ['cast', 'hit']);
+  assert.equal(cues[1].x, n.renderCenter().x);
 });
 
 test('every level-up gets stars, confetti and a "<Skill> <level>!" sticker', () => {

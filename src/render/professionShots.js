@@ -2,23 +2,29 @@
 // Teacher's worksheet. The marking pen keeps its red enamel.
 import { clamp01, easeOut, easeOutBack, seg, smooth } from './motionkit.js';
 import { drawRodHook, fxRing } from './fxdepth.js';
-import { shotLift } from './airdepth.js';
+import { shotFlightProgress, shotLift } from './airdepth.js';
 
 const INK = '#22304a';
 const PAPER = '#fff0cf';
 const MARK = '#b52836';
 const WATER = '#89dce9';
 
-export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = false, accents = true }) {
+/** Track the tether, net and pen before the renderer chooses their projected row. */
+export function trackProfessionShotTarget(shot) {
+  const target = shot.target;
+  if (!target?.alive || (shot.kind !== 'rod_hook' && shot.kind !== 'marking_pen' && shot.kind !== 'rescue_mesh')) return;
+  if (shot.kind === 'rod_hook' && !(target.hp > 0)) return;
+  const at = target.renderCenter();
+  shot.ex = at.x; shot.ey = at.y - 8;
+}
+
+export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = false, accents = true, targetTracked = false }) {
   const age = shot.maxLife - shot.life;
   const flight = shot.maxLife - (shot.contact || 0);
-  const t = clamp01(age / flight);
+  const t = shotFlightProgress(shot);
+  if (!targetTracked) trackProfessionShotTarget(shot);
   if (shot.kind === 'rod_hook') {
     // Keep the line taut through contact, then let it fade with the ripple.
-    if (shot.target?.alive && shot.target.hp > 0) {
-      const at = shot.target.renderCenter();
-      shot.ex = at.x; shot.ey = at.y - 8;
-    }
     const hook = shot.contact ? 0.85 * t + 0.15 * clamp01((age - flight) / shot.contact) : t;
     drawRodHook(ctx, shot, t, ox, oy, rodTip, calm, hook);
     if (shot.contact && age >= flight) drawRodSplash(ctx, shot, ox, oy, (age - flight) / shot.contact, calm, accents);
@@ -30,10 +36,6 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
     const transform = tip && ctx.getTransform?.();
     shot.castX = transform?.a ? (tip.x - transform.e) / transform.a + ox : shot.x;
     shot.castY = transform?.d ? (tip.y - transform.f) / transform.d + oy : shot.y;
-  }
-  if ((shot.kind === 'marking_pen' || shot.kind === 'rescue_mesh') && shot.target?.alive) {
-    const at = shot.target.renderCenter();
-    shot.ex = at.x; shot.ey = at.y - 8;
   }
   const dx = shot.ex - shot.castX, dy = shot.ey - shot.castY;
   const x = shot.castX + dx * t - ox, y = shot.castY + dy * t - oy;
@@ -59,22 +61,21 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
     }
   } else if (shot.kind === 'water_jet') {
     ctx.rotate(Math.atan2(dy, dx));
-    drawWaterJet(ctx, shot, t, progress, contact, Math.hypot(dx, dy), calm);
+    drawWaterJet(ctx, shot, t, progress, contact, Math.hypot(dx, dy), calm, accents);
   } else if (shot.kind === 'treatment_pack') {
     if (contact) fxRing(ctx, 0, 0, 3 + progress * 9, 3 + progress * 9, shot.color || '#b6eedf', 2, 1);
     else {
-      ctx.translate(0, -7 * Math.sin(t * Math.PI));
+      ctx.translate(0, -shotLift(shot, t));
       if (!calm) ctx.rotate(Math.atan2(dy, dx) + t * Math.PI);
       drawTreatmentPack(ctx, shot);
     }
   } else if (shot.kind === 'flower_petals') {
-    ctx.rotate(calm ? 0 : t * 0.7);
-    drawFlowerCast(ctx, shot, progress, contact);
+    ctx.translate(0, -shotLift(shot, t));
+    drawFlowerCast(ctx, shot, t, progress, contact, calm, accents);
   } else if (shot.kind === 'rescue_mesh') {
-    const lift = 9 * Math.sin(t * Math.PI);
-    ctx.translate(0, -lift);
+    ctx.translate(0, -shotLift(shot, t));
     ctx.rotate(contact || calm ? 0 : Math.atan2(dy, dx) + t * 0.8);
-    drawRescueMesh(ctx, shot, t, progress, contact);
+    drawRescueMesh(ctx, shot, t, progress, contact, calm, accents);
   } else if (shot.kind === 'ring_flash') {
     drawRingFlash(ctx, shot, t, progress, contact, calm);
   } else if (shot.kind === 'camera_flash') {
@@ -95,44 +96,52 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
   } else if (shot.kind === 'pitch_slip') {
     if (contact) fxRing(ctx, 0, 0, 3 + progress * 10, 2 + progress * 6, shot.color || '#efbf4a', 1.6, 1);
     else {
-      ctx.translate(0, -6 * Math.sin(t * Math.PI));
+      ctx.translate(0, -shotLift(shot, t));
       if (!calm) ctx.rotate(Math.sin(t * 9) * 0.3);
       drawPitchSlip(ctx, shot);
     }
   } else if (shot.kind === 'laser_dot') {
     if (contact) fxRing(ctx, 0, 0, 2 + progress * 8, 2 + progress * 5, shot.ability ? PAPER : '#ff4a4a', 1.6, 1);
     else if (shot.ability) {
-      ctx.translate(0, -6 * Math.sin(t * Math.PI));
+      ctx.translate(0, -shotLift(shot, t));
       if (!calm) ctx.rotate(Math.sin(t * 7) * 0.3);
       drawMemo(ctx, shot);
     } else drawLaserDot(ctx, shot.castX - ox - x, shot.castY - oy - y, shot, t, calm);
   } else if (shot.kind === 'pitch_deck') {
     if (contact) fxRing(ctx, 0, 0, 3 + progress * 11, 2 + progress * 7, shot.color || '#9fd3ff', 1.6, 1);
     else {
-      ctx.translate(0, -5 * Math.sin(t * Math.PI));
+      ctx.translate(0, -shotLift(shot, t));
       if (!calm) ctx.rotate(Math.atan2(dy, dx) * 0.25 + Math.sin(t * 7) * 0.25);
       drawPitchDeck(ctx, shot);
     }
   } else {
     const marked = shot.ability === 'full_marks' || contact;
     const size = (shot.ability === 'full_marks' ? 9 : 7) + (contact && !calm ? progress * 2 : 0);
+    ctx.translate(0, -shotLift(shot, t));
     if (!contact && !calm) ctx.rotate(Math.sin(t * 8) * 0.35);
     drawWorksheet(ctx, shot, size, marked);
   }
   ctx.restore();
 }
 
-function drawWaterJet(ctx, shot, t, progress, contact, distance, calm) {
+function drawWaterJet(ctx, shot, t, progress, contact, distance, calm, accents) {
   const wide = shot.ability === 'deluge' || shot.ability === 'sweep_the_line';
   if (contact) {
-    const size = (wide ? 7 : 4) + progress * (wide ? 12 : 6);
+    const spread = calm ? 0.55 : easeOut(progress);
+    const size = (wide ? 7 : 4) + spread * (wide ? 12 : 6);
     fxRing(ctx, 0, 0, size, size * 0.55, '#9eeaff', 1.8, 1);
+    if (accents && !calm) {
+      ctx.beginPath();
+      ctx.moveTo(0, -1); ctx.quadraticCurveTo(size * 0.38, -size * 0.58, size * 0.8, -size * 0.45);
+      ctx.moveTo(0, 1); ctx.quadraticCurveTo(size * 0.45, size * 0.45, size, size * 0.48);
+      ctx.strokeStyle = '#e6fbff'; ctx.lineWidth = 1.2 * (1 - progress); ctx.stroke();
+    }
     return;
   }
   const tail = Math.max(1, Math.min(t * distance, wide ? 42 : 27));
   const height = wide ? 4.5 : 2.4;
   const ripple = calm ? 0 : Math.sin(t * 16) * height * 0.35;
-  ctx.fillStyle = '#8bdcff';
+  ctx.fillStyle = shot.color || '#8bdcff';
   ctx.strokeStyle = '#347994'; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(-tail, 0);
   ctx.quadraticCurveTo(-tail * 0.35, -height + ripple, 0, -height);
@@ -141,7 +150,11 @@ function drawWaterJet(ctx, shot, t, progress, contact, distance, calm) {
   ctx.quadraticCurveTo(-tail * 0.45, height + ripple, -tail, 0);
   ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = '#e6fbff'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(-tail * 0.65, 0); ctx.quadraticCurveTo(-tail * 0.2, ripple - height * 0.45, 2, -height * 0.45); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-tail * 0.65, 0); ctx.quadraticCurveTo(-tail * 0.2, ripple - height * 0.45, 2, -height * 0.45);
+  if (accents && wide) {
+    ctx.moveTo(-tail * 0.78, 1); ctx.quadraticCurveTo(-tail * 0.14, ripple + height * 0.6, 1, height * 0.65);
+  }
+  ctx.stroke();
 }
 
 const spellProps = new Map();
@@ -158,36 +171,53 @@ function drawSpellProp(ctx, element, size) {
   return true;
 }
 
-function drawFlowerCast(ctx, shot, progress, contact) {
+function petal(ctx, x, y, size, bend) {
+  ctx.moveTo(x - size, y);
+  ctx.quadraticCurveTo(x - size * 0.5, y - size * 1.25, x + size * 0.85, y + bend * size);
+  ctx.quadraticCurveTo(x + size * 0.25, y + size * 0.94, x - size, y);
+  ctx.closePath();
+}
+
+function drawFlowerCast(ctx, shot, t, progress, contact, calm, accents) {
   const burst = shot.ability === 'full_display' || shot.ability === 'bouquet_burst';
-  const size = (burst ? 24 : 18) + (contact ? progress * 9 : 0);
-  if (contact) fxRing(ctx, 0, 2, size * 0.62, size * 0.42, shot.color || '#eda8c3', 1.3, 0.85);
-  if (drawSpellProp(ctx, shot.el, size)) return;
-  for (let i = 0; i < 5; i++) {
-    ctx.rotate(Math.PI * 0.4);
-    ctx.fillStyle = shot.color || '#eda8c3';
+  const colour = shot.color || '#eda8c3';
+  const size = burst ? 6 : 4.6;
+  const open = contact ? 1.4 + (calm ? 0.6 : easeOut(progress)) : 0.78;
+  const drift = calm ? 0 : Math.sin(t * Math.PI) * 2;
+  if (contact) fxRing(ctx, 0, 2, size * open * 1.45, size * open * 0.85, colour, 1.5, 0.85, false);
+  ctx.beginPath();
+  petal(ctx, size * open, -size * 0.45, size, -0.45);
+  petal(ctx, -size * open, -size * 0.55 - drift, size * 0.82, 0.2);
+  petal(ctx, -size * 0.1, size * open * 0.68 + drift, size * 0.84, 0.54);
+  ctx.fillStyle = colour; ctx.strokeStyle = INK; ctx.lineWidth = 1.15;
+  ctx.fill(); ctx.stroke();
+  if (accents && !calm) {
     ctx.beginPath();
-    ctx.ellipse(0, size * 0.18, size * 0.11, size * 0.19, 0, 0, Math.PI * 2);
-    ctx.fill();
+    petal(ctx, size * open * 0.68, -size * open * 0.82, size * 0.42, -0.14);
+    petal(ctx, -size * open * 1.1, size * open * 0.52, size * 0.38, 0.27);
+    ctx.fillStyle = '#fff0f7'; ctx.fill();
   }
 }
 
-function drawRescueMesh(ctx, shot, t, progress, contact) {
+function drawRescueMesh(ctx, shot, t, progress, contact, calm, accents) {
   const wide = shot.ability === 'rescue_sweep';
-  const radius = (wide ? 16 : 11) * (0.52 + 0.48 * t);
-  const height = radius * (contact ? 0.62 - 0.18 * progress : 0.55);
+  const opening = calm || contact ? 1 : 0.42 + 0.58 * easeOut(t);
+  const radius = (wide ? 17 : 12) * opening;
+  const height = radius * (contact ? (calm ? 0.48 : 0.73 - 0.34 * easeOut(progress)) : 0.56);
   ctx.save();
   ctx.beginPath(); ctx.ellipse(0, 0, radius, height, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#c7f1d937'; ctx.fill();
+  ctx.fillStyle = '#c7f1d94d'; ctx.fill();
   ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke();
-  ctx.strokeStyle = wide ? '#eac784' : '#a4ded0'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.strokeStyle = wide ? '#e2ffe9' : shot.color || '#a4ded0'; ctx.lineWidth = 1.2; ctx.stroke();
   ctx.clip();
-  ctx.strokeStyle = '#e5fff1'; ctx.lineWidth = 0.7;
+  ctx.strokeStyle = '#e5fff1'; ctx.lineWidth = 0.9;
   ctx.beginPath();
-  for (const offset of [-0.9, -0.45, 0, 0.45, 0.9]) {
+  const span = accents && !calm ? 2 : 1;
+  for (let i = -span; i <= span; i++) {
+    const offset = i * 0.44;
     const x = offset * radius;
-    ctx.moveTo(x - height, -height); ctx.lineTo(x + height, height);
-    ctx.moveTo(x + height, -height); ctx.lineTo(x - height, height);
+    ctx.moveTo(x - height, -height); ctx.quadraticCurveTo(x + height * 0.46, 0, x + height, height);
+    ctx.moveTo(x + height, -height); ctx.quadraticCurveTo(x - height * 0.46, 0, x - height, height);
   }
   ctx.stroke();
   ctx.restore();
@@ -318,7 +348,7 @@ function drawColdCall(ctx, shot, { t, age, progress, contact, dx, dy, bx, by, k,
   const loops = Math.max(4, Math.min(11, Math.round(Math.hypot(dx, dy) / 8)));
   const alpha = ctx.globalAlpha;
   if (!contact) {
-    const lift = 6 * Math.sin(t * Math.PI);
+    const lift = shotLift(shot, t);
     drawCord(ctx, bx, by, 0, -lift, loops, colour);
     ctx.translate(0, -lift);
     if (!calm) ctx.rotate(Math.sin(age * 0.05) * 0.3);   // it rings all the way there
@@ -389,7 +419,7 @@ function drawQuickChart(ctx, shot, { t, age, progress, contact, k, calm, accents
   const colour = shot.color || '#efbf4a';
   if (!contact) {
     // A blank chart board on its way (the bars come with the pitch).
-    ctx.translate(0, -6 * Math.sin(t * Math.PI));
+    ctx.translate(0, -shotLift(shot, t));
     if (!calm) ctx.rotate(Math.sin(age * 0.03) * 0.3);
     drawChartBoard(ctx, 13 * k, 10 * k, colour, 0, 0);
     return;
@@ -528,7 +558,7 @@ function drawDividend(ctx, shot, { t, age, progress, contact, bx, by, k, calm, a
   const r = 5.4 * k;
   if (!contact) {
     // Tossed: a high arc, flipping as it goes.
-    ctx.translate(0, -10 * Math.sin(t * Math.PI));
+    ctx.translate(0, -shotLift(shot, t));
     drawCoin(ctx, r, calm ? 1 : Math.cos(age * 0.035));
     if (accents && !calm) twinkle(ctx, -7, -4 + Math.sin(age * 0.04) * 2, 1.8);
     return;

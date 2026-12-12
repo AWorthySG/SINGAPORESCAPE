@@ -84,8 +84,15 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   const stride = calm ? 0.5 : 0.85;
   const footX = Math.min(egg * .17, h * .11);
   const flipFlop = mascotFootImage(opts.jobClass);
-  paintFoot(ctx, -footX + walk.backX * stride, feet - 2.4 - walk.liftB * stride, -.16, flipFlop, shadow);
-  paintFoot(ctx, footX + walk.frontX * stride, feet - 2.4 - walk.liftF * stride, .16, flipFlop, shadow);
+  // Blend the authored planting steps into the walk, keeping the feet close
+  // to the small mascot even on the largest swings.
+  const attack = !calm && anim?.kind === 'combat' ? anim.ch : null;
+  const weight = attack ? 1 - (gait?.move || 0) * .65 : 0;
+  const brace = Math.min(1.4, Math.max(0, attack?.crouch || 0) * .4) * weight;
+  const backLift = Math.min(2.8, Math.max(0, attack?.liftB || 0)) * weight;
+  const frontLift = Math.min(2.8, Math.max(0, attack?.liftF || 0)) * weight;
+  paintFoot(ctx, -footX + walk.backX * stride - brace, feet - 2.4 - walk.liftB * stride - backLift, -.16, flipFlop, shadow);
+  paintFoot(ctx, footX + walk.frontX * stride + brace, feet - 2.4 - walk.liftF * stride - frontLift, .16, flipFlop, shadow);
   ctx.save();
   heroCarry(ctx, walk, rear);
   const breath = calm ? 0 : Math.sin(time * .0032) * .35 * (1 - (gait?.move || 0));
