@@ -1,7 +1,5 @@
-// Where accounts and cloud saves are kept: a tiny key-value interface with two
-// implementations. In production it is Upstash Redis, reached over its REST API
-// with plain fetch (no npm packages); in tests it is an in-memory Map that
-// behaves the same way, expiry and all.
+// Account storage. Production uses the private D1 worker. Deployments with
+// existing Upstash accounts retain their data. Tests use an in-memory map.
 //
 // The interface (every method async):
 //   get(key)                      -> string | null
@@ -157,8 +155,31 @@ export function memoryStore(now = () => Date.now()) {
   };
 }
 
+// Only the server calls the Worker. Never send its credential to the browser
+// or follow redirects with account data. A service failure must never be
+// interpreted as a missing account or an empty save.
+export function workerStore(url, token, fetchImpl = globalThis.fetch) {
+  const methods = ['ping', 'get', 'set', 'setEx', 'take', 'incr', 'ttl', 'saveCas',
+    'mget', 'zadd', 'zscore', 'zrangeByScore', 'zrevrange', 'zrevrank'];
+  return Object.fromEntries(methods.map(method => [method, async (...args) => {
+    const response = await fetchImpl(url, {
+      method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000),
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ method, args }),
+    });
+    if (!response.ok) throw new Error(`Account store request failed (${response.status})`);
+    const result = await response.json();
+    if (!result || !Object.hasOwn(result, 'result')) throw new Error('Missing account store result');
+    return result.result;
+  }]));
+}
+
 /** The store for this deployment, or null when no database is connected. */
 export function storeFromEnv(env = process.env) {
   const cfg = redisConfig(env);
-  return cfg ? redisStore(cfg) : null;
+  if (cfg) return redisStore(cfg);
+  if (env.ACCOUNT_STORE_URL?.startsWith('https://') && env.ACCOUNT_STORE_TOKEN) {
+    return workerStore(env.ACCOUNT_STORE_URL, env.ACCOUNT_STORE_TOKEN);
+  }
+  return null;
 }

@@ -1,33 +1,41 @@
 # Player accounts and cloud saves
 
-Guest play is unchanged: without an account the game saves to `localStorage`
-on this device only. An account keeps a copy of the save in the cloud so a
-player can carry on from another phone or computer.
+The main game and 2.5D preview require sign-in. The browser verifies a saved
+session with the account service before it starts play. Registration, password
+recovery and save selection are available before entering the game. A new
+session needs a network connection even with the artwork pack installed.
 
 - Server: Vercel Functions in `api/` (`api/auth.js`, `api/save.js`; the logic
   is in `api/_lib/`, which Vercel does not expose as routes). Plain ESM, no npm
   dependencies. `api/` is not copied into `_site`; Vercel deploys it as
   functions alongside the static build.
-- Storage: Upstash Redis through its REST API (plain `fetch`).
+- Storage uses a dedicated Cloudflare D1 database behind an authenticated Worker.
 - Client: `src/game/cloud.js` (API calls and sync), `src/ui/accountui.js`
   (the Account window), `styles/accounts.css`.
 
-## Setup (Vercel dashboard)
+## Production storage
 
-1. **Storage → Connect Database → Upstash for Redis** (Marketplace), and
-   connect it to the `singaporescape` project for Production (and Preview if
-   wanted). This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`. A database
-   connected by hand works too with `UPSTASH_REDIS_REST_URL` and
-   `UPSTASH_REDIS_REST_TOKEN`.
-2. **Settings → Environment Variables**: add `ACCOUNT_SECRET`, a long random
-   string (at least 16 characters; e.g. `openssl rand -base64 48`). It signs
-   session tokens: changing it signs everyone out (their saves are kept).
-3. Redeploy.
+1. The Cloudflare Worker and D1 database are both named `singaporescape-accounts`.
+   The schema is in `tools/account-store/schema.sql`. Apply it to the game
+   database, then deploy `tools/account-store/worker.js` as a module with that
+   database bound as `DB`. Updates to those files require a Worker deployment
+   separate from the website release.
+2. Set a high-entropy secret binding `STORE_TOKEN` on the Worker and the
+   matching sensitive production variable `ACCOUNT_STORE_TOKEN` on Vercel.
+   Set `ACCOUNT_STORE_URL` to the Worker's HTTPS URL. Only the server uses
+   those settings. Keep a separate random `ACCOUNT_SECRET` on Vercel for
+   signing sessions. Rotating that secret signs everyone out.
+3. Redeploy Vercel after changing environment variables. A GET request to
+   `/api/auth?action=ping` confirms that the server can reach all three D1
+   tables without returning player records.
+4. Older deployments that already use Upstash keep their Redis store. The
+   `KV_REST_API_URL` and `KV_REST_API_TOKEN` pair (or equivalent
+   `UPSTASH_REDIS_REST_*` pair) takes precedence. Changing storage providers
+   requires migrating existing data.
 
-Until both are set, every API call answers **503** with a clear message and
-the game says accounts are unavailable; guest play carries on. Running
-`npm start` locally has no functions at all, so the Account window shows
-"Accounts unavailable here".
+A static server without the API cannot start a session. When the service is
+unavailable the login screen offers a retry. Use a separate database and
+secrets for any development deployment.
 
 ## API
 
@@ -43,7 +51,7 @@ All responses are JSON with `Cache-Control: no-store`. Errors are
 | `signup` | `username` (3–20 of `a-z0-9_`, case-insensitive, unique), `password` (8+), optional `email` (display only) | `{ username, email, created, token, recoveryCode }` |
 | `login` | `username`, `password` | `{ username, email, created, token }` |
 | `recover` | `username`, `recoveryCode`, `newPassword` | `{ …, token, recoveryCode }` (a new code; old sessions are signed out) |
-| `me` | (token) | `{ username, email, created }` |
+| `me` | (token) | `{ username, email, created, expiresAt }` |
 | `ping` | | `{ ok: true }`, or 503 when not set up |
 
 - Passwords and recovery codes are hashed with scrypt and a per-user salt and
@@ -66,14 +74,14 @@ nothing is stored. `?meta=1` leaves out `save` (used to compare cheaply).
 
 Body `{ baseRev, save, summary }`. `save` must be a JSON object of at most
 1.5 MB. It is stored only if the cloud's revision still equals `baseRev`
-(an atomic Lua compare-and-set), giving `{ rev, savedAt }`. Otherwise **409**
+(an atomic conditional insert or update), giving `{ rev, savedAt }`. Otherwise **409**
 `{ code: 'conflict', rev, savedAt, summary }` so the client can let the player
 choose; keeping the device's copy re-sends with `baseRev` = that `rev`.
 
 `summary` (`name`, `jobClass`, `totalLevel`, `totalXp`, `quests`, `playMs`) is
 what the "which save do you want to keep?" screen shows.
 
-## Redis keys
+## Account storage keys
 
 `awa:user:<username>` (account record JSON), `awa:save:<username>:rev`,
 `:meta`, `:data`, and `awa:rl:<kind>:<who>` (rate-limit counters).
@@ -88,8 +96,14 @@ and the last revision both agreed on (kept in `localStorage`):
 - only one side moved on since they last matched → copy it over quietly;
 - both moved on → the player chooses, seeing both summaries.
 
-On boot (before the game is built, giving up after 2.5 s) a cloud save from
-another device loads straight in. While signed in, a timer uploads a changed
+The first verified login on a device claims any unlinked guest character.
+Each subsequent account has its own device save and sync metadata. Switching
+accounts archives the previous player's progress before the new account loads.
+Signing out ends background play and returns to login. A login change in a
+different tab ends the old session too.
+
+Before the game is built the account must pass the server check and complete
+save selection. While signed in, a timer uploads a changed
 save at most once a minute and retries with back-off when offline; hiding or
 leaving the page sends a last copy with `fetch` keepalive (saves under 60 KB).
 A save pulled from the cloud goes through `importSaveCode`, so the replaced one

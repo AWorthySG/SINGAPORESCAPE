@@ -71,13 +71,19 @@ export async function requireUser(req, deps) {
   const u = await loadUser(deps, p.u);
   // A password reset bumps ver, which signs every older session out.
   if (!u || u.ver !== p.v) throw new HttpError(401, 'Please log in again.', 'bad_token');
-  return u;
+  return { ...u, expiresAt: p.exp };
 }
 
 // ---------------- POST /api/auth ----------------
 export function makeAuthHandler(getDeps = envDeps) {
   return async function handler(req, res) {
     try {
+      if (req.method === 'GET' && /[?&]action=ping(&|$)/.test(req.url || '')) {
+        const deps = getDeps();
+        ready(deps);
+        if (deps.store.ping && !await deps.store.ping()) throw new HttpError(503, 'Sign-in is unavailable.', 'no_storage');
+        return send(res, 200, { ok: true });
+      }
       if (req.method !== 'POST') throw new HttpError(405, 'Use POST.', 'method');
       checkOrigin(req);
       const deps = getDeps();
@@ -88,7 +94,10 @@ export function makeAuthHandler(getDeps = envDeps) {
         case 'signup': return send(res, 200, await signup(deps, body, ip));
         case 'login': return send(res, 200, await login(deps, body, ip));
         case 'recover': return send(res, 200, await recover(deps, body, ip));
-        case 'me': return send(res, 200, publicUser(await requireUser(req, deps)));
+        case 'me': {
+          const user = await requireUser(req, deps);
+          return send(res, 200, { ...publicUser(user), expiresAt: user.expiresAt });
+        }
         case 'ping': return send(res, 200, { ok: true });   // "are accounts working here?"
         default: throw new HttpError(400, 'Unknown action.', 'bad_action');
       }
@@ -160,11 +169,12 @@ export function makeSaveHandler(getDeps = envDeps) {
         ready(deps);
         const u = await requireUser(req, deps);
         const metaOnly = /[?&]meta=1(&|$)/.test(req.url || '');
-        const [rev, meta] = await Promise.all([deps.store.get(keys.rev(u.username)), deps.store.get(keys.meta(u.username))]);
+        const fields = [keys.rev(u.username), keys.meta(u.username)];
+        if (!metaOnly) fields.push(keys.data(u.username));
+        const [rev, meta, data] = await deps.store.mget(fields);
         const m = meta ? JSON.parse(meta) : null;
         const head = { rev: Number(rev) || 0, savedAt: m?.savedAt || null, summary: m?.summary || null, size: m?.size || 0 };
         if (metaOnly || !head.rev) return send(res, 200, { ...head, save: null });
-        const data = await deps.store.get(keys.data(u.username));
         // The save goes out as stored, without parsing and re-writing a big string.
         return send(res, 200, JSON.stringify(head).slice(0, -1) + ',"save":' + (data || 'null') + '}');
       }
