@@ -28,6 +28,7 @@ import { poseBlender } from './poseBlend.js';
 import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroCarry, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
 import { animSeed, animTempo, bossBrace, bossRecoil, bossRelease, creatureGait, creatureKinetics, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand, townGesture } from './creatureanim.js';
 import { CREATURE_RIGS, TOWN_IDLE, beginCreatureRigCarry, bossRig, carryCreatureJoint, followThrough, stride, gaitPhase, strikeFrom } from './creatureRigs.js';
+import { drawBossAccents } from './bossAccents.js';
 import { RIG_INK, rigSize, inkPart, inkRig, detailedRigPart, shadeCreatureBody } from './rigink.js';
 import { worldCutout } from './worldcutout.js';
 import { bakeBudget } from './governor.js';
@@ -171,11 +172,14 @@ const RESTORED_ART_V6 = new Set([
   'bellroot_warden', 'monsoon_weaver', 'porcelain_tide_queen',
   'mangrove_fiddler_shrimp', 'scarlet_darter', 'mosaic_shield_bug', 'copperback_horseshoe', 'rainwindow_spirit', 'banded_palm_civet',
 ]);
+const SHOWCASE_ART = new Set(['rat', 'goblin', 'mud_crab', 'swamp_slime', 'smooth_otter', 'tiger_cub',
+  'chilli_crab', 'merlion', 'eternal_wyrm']);
 function monsterArtRevision(id) {
+  if (SHOWCASE_ART.has(id)) return '?v=8';
   if (id === 'eclipse_archivist') return '?v=7';
   if (RESTORED_ART_V6.has(id)) return '?v=6';
   if (REGIONAL_ART_V5.has(id)) return '?v=5';
-  return id === 'eternal_wyrm' || id === 'strangler_fig_mother' ? '?v=4' : '?v=3';
+  return id === 'strangler_fig_mother' ? '?v=4' : '?v=3';
 }
 
 // Archetypes shipped as painted PNG art (assets/creatures/<sprite>.png). When the
@@ -514,15 +518,15 @@ const leg = (pair, amp = 0.42) => stride(pair, amp);
 const RIGS = {
   // Monster species with moving parts (assets/creatures/species/rig/<family>_<part>.webp).
   rat: {
-    kind: 'species', fit: 0.86,
+    kind: 'species', fit: 1,
     order: ['tail', 'back_far', 'front_far', 'body', 'back_near', 'front_near', 'head'],
     parts: {
-      tail: { piv: [0.1938, 0.6502], swing: (t, o) => Math.sin(travelPhase(t, o.walk, .005, .012)) * (.10 + .06 * (o.move ?? (o.moving ? 1 : 0))) + followThrough(o, .20) },
-      back_far: { piv: [0.3322, 0.4148], swing: leg(1) },
-      front_far: { piv: [0.609, 0.6054], swing: leg(0) },
-      back_near: { piv: [0.361, 0.426], swing: leg(0) },
-      front_near: { piv: [0.6378, 0.6166], swing: leg(1) },
-      head: { piv: [0.6436, 0.5538], swing: (t, o) => {
+      tail: { piv: [0.2852, 0.8242], swing: (t, o) => Math.sin(travelPhase(t, o.walk, .005, .012)) * (.10 + .06 * (o.move ?? (o.moving ? 1 : 0))) + followThrough(o, .20) },
+      back_far: { piv: [0.4258, 0.8242], swing: leg(1) },
+      front_far: { piv: [0.6641, 0.8125], swing: leg(0) },
+      back_near: { piv: [0.3398, 0.8008], swing: leg(0) },
+      front_near: { piv: [0.5273, 0.8242], swing: leg(1) },
+      head: { piv: [0.5703, 0.6719], swing: (t, o) => {
         const m = o.move ?? (o.moving ? 1 : 0);   // a sniffing nod, in step when walking; a snap forward to bite
         const rest = Math.sin(gaitPhase(t, o, 0.022)) * 0.05 * m + Math.sin(t * 0.004) * 0.035 * (1 - m);
         return strikeFrom(atkPhase(o.attackK ?? -1), rest, 0.12, -0.16);
@@ -1348,6 +1352,7 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
         c.save();
         if (opts.fieldTint && 'filter' in c) c.filter = opts.fieldTint;
         drawRig(c, rigId, rig, opts, partTime, flash, flashCol, face);
+        if (opts.boss) drawBossAccents(c, rigId, opts, t, RIGS[rigId], _rigPose.a);
         c.restore();
         if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);   // a species' parts have no crown of their own
         return;
@@ -3446,13 +3451,17 @@ function drawRootWake(ctx, x, y, w) {
   ctx.restore();
 }
 
-function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend, smallRaster) {
+const HEN_THATCH = [null, 'hue-rotate(-19deg) saturate(.94)', 'hue-rotate(13deg) saturate(.9)'];
+
+function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend, smallRaster, closeFishing = false) {
   const [mw, mh, foot] = WORLD_ART[key], frame = WORLD_ART_FRAMES[key];
   const t = obj.def.type;
   const look = t === 'scenery' && BED_LOOKS[obj.objId] ? bedLook(obj) : null;   // a flowerbed's own look
   // A bonfire (more logs on one fire, bonfire.js) stands bigger, from its base, as the drawn one did.
   const width = frame?.[2] ?? img.naturalWidth, height = frame?.[3] ?? img.naturalHeight;
-  const s = Math.min(mw / width, mh / height) * (look ? look.s : 1) * (t === 'fire' ? fireScale(obj) : 1);
+  // Leave a channel of open water between adjacent spots. The fish, hit
+  // areas and touch targets keep their usual size.
+  const s = Math.min((closeFishing ? 29 : mw) / width, mh / height) * (look ? look.s : 1) * (t === 'fire' ? fireScale(obj) : 1);
   const w = width * s, h = height * s;
   const plant = foliageKind(obj);
   const depth = rootWaterDepth(obj);
@@ -3465,7 +3474,14 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   ctx.save();
   // Spent stalls, traps and fishing spots fade back; trees and rocks swap pictures instead.
   if (obj.depleted && t !== 'tree' && t !== 'rock') ctx.globalAlpha = 0.5;
-  const tint = obj.def.backdrop ? 'saturate(.72) contrast(.88)' : (!EVENT_KEYS.has(key) && obj.def.tint) || look?.tint;
+  // Vary the thatch and the side of the pen with the trough. The animal
+  // is drawn separately and still eats, and lays, in the same place.
+  const hen = obj.objId === 'pen_hens';
+  if (hen && (Math.floor(obj.x / 2) + Math.floor(obj.y / 2)) % 2) {
+    ctx.translate(2 * cx, 0); ctx.scale(-1, 1);
+  }
+  const tint = obj.def.backdrop ? 'saturate(.72) contrast(.88)' : (!EVENT_KEYS.has(key) && obj.def.tint) || look?.tint
+    || (hen && HEN_THATCH[Math.floor(obj.x / 2) % 3]);
   const fishing = t === 'fishing';
   const cutout = worldCutout(img);
   img = (tint && 'filter' in ctx && tintedArt(img, tint, fishing)) || (fishing ? fishingWaterArt(cutout) : cutout);
@@ -3548,7 +3564,7 @@ function orchidPotArt(obj) {
 
 // `low` (low graphics) and `still` (a school swirling there) change how a
 // fishing spot's fish shows (drawCatchBadge).
-export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still = false, upperAlpha = 1, light = null, bend = 0, smallRaster = low) {
+export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still = false, upperAlpha = 1, light = null, bend = 0, smallRaster = low, closeFishing = false) {
   const t = obj.def.type;
   if (t === 'rock') return drawMiningRockSprite(ctx, obj, cx, cy, low);
   if (t === 'dive') {
@@ -3577,7 +3593,7 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
       ctx.globalAlpha *= .45;
       drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend, smallRaster);
       ctx.restore();
-    } else drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend, smallRaster);
+    } else drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend, smallRaster, closeFishing);
     if (t === 'fishing') drawCatchBadge(ctx, obj, cx, cy, time, low, still);
     else if (t === 'pen') drawPenLife(ctx, obj, r, time);
     else if (t === 'waupole' && obj.kite) {
@@ -3795,7 +3811,9 @@ const PEN_ANIMAL = 1.15;
 function drawPenLife(ctx, obj, r, time) {
   const { f, state, animal } = keepPenAnimal(obj, time);
   ctx.save();
-  ctx.translate(r.x + r.w * PEN_FLOOR[0], r.y + r.h * PEN_FLOOR[1]); ctx.scale(PEN_ANIMAL, PEN_ANIMAL);
+  const faceLeft = obj.objId === 'pen_hens' && Math.floor(obj.x / 2) % 2;
+  ctx.translate(r.x + r.w * PEN_FLOOR[0], r.y + r.h * PEN_FLOOR[1]);
+  ctx.scale(faceLeft ? -PEN_ANIMAL : PEN_ANIMAL, PEN_ANIMAL);
   drawPenAnimal(ctx, 0, -8, time, f, animal);   // (it stands about 8 px below its point)
   if (state === 'content') drawPenHeart(ctx, 0, -24, time);
   ctx.restore();

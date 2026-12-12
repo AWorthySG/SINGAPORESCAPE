@@ -13,6 +13,8 @@ const SHORT_HILT = [32, 0.265, 0.689, 0.19];
 // Some paintings put their handles somewhere other than their weapon family's grip.
 // The Molten Golem blade also points the opposite way in its inventory art.
 const STICKER_POSE = {
+  peranakan_lattice_fan: [24, .5, .65, .1],
+  rhu_surf_rod: [34, .175, .8, .02],
   bronze_sword: SHORT_HILT,
   iron_sword: SHORT_HILT,
   steel_sword: SHORT_HILT,
@@ -360,7 +362,8 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   }
   if (image.tint) { ctx.save(); ctx.filter = image.tint; }
   if (type === 'casting_rod' && !off && (rodTip || anim?.kind === 'combat')) {
-    const art = heldArtId(id) === 'sig_datin_berang' ? DATIN_ROD_ART : ROD_ART;
+    const base = heldArtId(id);
+    const art = base === 'sig_datin_berang' ? DATIN_ROD_ART : base === 'rhu_surf_rod' ? RHU_ROD_ART : ROD_ART;
     drawCombatRod(ctx, image, art, size, gripX, gripY, (anim?.ch?.bend || 0) * (anim?.calm ? 0.12 : 0.32), rodTip);
   } else ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
   if (image.tint) ctx.restore();
@@ -380,6 +383,10 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
 const ROD_ART = {
   tip: [144, 26],
   keep: [[0, 0], [160, 0], [160, 26], [134, 26], [119, 47], [94, 77], [98, 96], [110, 110], [110, 160], [0, 160]],
+};
+const RHU_ROD_ART = {
+  tip: [139, 22],
+  keep: [[0, 0], [160, 0], [160, 25], [131, 25], [110, 49], [91, 77], [103, 118], [103, 160], [0, 160]],
 };
 const DATIN_ROD_ART = {
   tip: [138, 27],

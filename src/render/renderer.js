@@ -639,7 +639,9 @@ export class Renderer {
           ctx.save();
           ctx.globalAlpha *= alpha;
         }
-        drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? Math.min(1, fade / alpha) : 1, buildingLight, lean, trim);
+        const closeFishing = type === 'fishing' && W.zoneAt(o.x, o.y)?.name === 'Sentosa Beach'
+          && (W.objectAt(o.x - 1, o.y)?.def.type === 'fishing' || W.objectAt(o.x + 1, o.y)?.def.type === 'fishing');
+        drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? Math.min(1, fade / alpha) : 1, buildingLight, lean, trim, closeFishing);
         if (atGateMonument) drawGateShrineHit(ctx, game, cx, cy, calm);
         if (alpha < 1) ctx.restore();
         if (keepsClear(o)) this.clearance.protectObject(ctx, o, cx, cy, timeMs);

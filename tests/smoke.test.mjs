@@ -13,7 +13,7 @@ import { hitChance, maxHit, attackRoll, combatXp } from '../src/game/combat.js';
 import { gatherChance } from '../src/game/skilling.js';
 import { XP_RATE } from '../src/config.js';
 import { NPCS, MONSTER_IDS, ALL_MONSTER_IDS, BOSS_IDS, getNpc, monsterHpScale } from '../src/data/npcs.js';
-import { itemArtSrc, itemIconSVG, hasIcon, skillIconSVG } from '../src/render/icons.js';
+import { itemArtSrc, itemIconSVG, hasIcon, skillIconSVG, playIconHTML } from '../src/render/icons.js';
 import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ITEMS } from '../src/data/items.js';
@@ -287,8 +287,12 @@ test('every equippable item has its own custom icon', () => {
 });
 
 test('item sticker files match the registry, including painted goods and tinted workshop variants', () => {
-  // Gear variants share the aligned sticker for their equipment kind.
-  const tintedVariants = ['rhu_surf_rod', ...Object.values(ITEMS).filter((it) => it.sidegrade && it.artFrom).map((it) => it.id)];
+  // These variants now have dedicated art despite keeping their original vector fallbacks.
+  const paintedVariants = new Set([
+    'peranakan_lattice_fan', 'fieldwork_peranakan_lattice_fan_kit', 'ubin_oyster_pendant', 'fieldwork_ubin_oyster_pendant_kit',
+    'harbour_watch_helm', 'sea_glass_bangles',
+  ]);
+  const tintedVariants = Object.values(ITEMS).filter((it) => it.sidegrade && it.artFrom && !paintedVariants.has(it.id)).map((it) => it.id);
   const empyrean = [...GLYPH_KIND_IDS.flatMap((kind) => [glyphId(kind, 7), charmId(kind, 'empyrean')]),
     'empyrean_plank', 'empyrean_nails', 'empyrean_lantern_stand'];
   const variants = new Set(tintedVariants);
@@ -329,12 +333,21 @@ test('item sticker files match the registry, including painted goods and tinted 
     checkDonor(id, donor);
     assert.ok(tint && itemIconSVG(id).includes(`filter:${tint}`), `${id} uses its declared tint`);
   }
-  for (const id of empyrean) {
+  for (const id of [...empyrean, ...paintedVariants, 'rhu_surf_rod']) {
     assert.ok(ITEMS[id] && hasIcon(id), `${id} keeps a vector fallback`);
     assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`) && !itemIconSVG(id).includes('filter:'), `${id} shows its own painting`);
   }
   // Painted items still retain a vector fallback.
   assert.ok(hasIcon('logs') && hasIcon('raw_barramundi'));
+});
+
+test('repainted items use the same revised sticker for drops, inventory and interface symbols', () => {
+  for (const id of ['attack_potion', 'laksa', 'gold_ore', 'ruby', 'arcane_shard']) {
+    const src = itemArtSrc(id);
+    assert.equal(src, `assets/icons/item-${id}.webp?v=dec-island-stickers`);
+    assert.ok(itemIconSVG(id, 32).includes(`src="${src}"`), id);
+    assert.ok(playIconHTML(`item-${id}`, 20).includes(`src="${src}"`), id);
+  }
 });
 
 test('the old PNG item sprites are gone: every item uses its sticker art', () => {

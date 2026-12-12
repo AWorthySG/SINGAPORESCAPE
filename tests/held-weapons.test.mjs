@@ -1,11 +1,11 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { drawPlayer } from '../src/render/sprites.js';
 import { AWORTHY_EQUIPMENT } from '../src/data/aworthyEquipment.js';
 import { equippedWeaponAppearance } from '../src/game/appearance.js';
 import { Equipment } from '../src/game/equipment.js';
 import { drawHeldCue, drawHeldItem, heldArtPoint, heldMotion, supportPoint } from '../src/render/heldWeapons.js';
 import { sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
-import { drawPlayer } from '../src/render/sprites.js';
 
 const blocked = new Set(), OriginalImage = globalThis.Image;
 globalThis.Image = class {
@@ -59,7 +59,14 @@ test('every A-Worthy weapon has a highlight tied to its painted grip', () => {
   assert.deepEqual(reflections, []);
 });
 
-test('the held Rhu surf rod keeps its tint at rest and through a cast', () => {
+test('the lattice fans and Rhu rod turn at the grips in the new paintings', () => {
+  for (const id of ['peranakan_lattice_fan', 'fieldwork_peranakan_lattice_fan_kit']) {
+    assert.deepEqual(heldArtPoint(id, 14, 18, .5, .5, .65), [14, 18]);
+  }
+  assert.deepEqual(heldArtPoint('rhu_surf_rod', 14, 18, .5, .175, .8), [14, 18]);
+});
+
+test('dedicated and tinted rod stickers keep their colours at rest and through a cast', () => {
   const draws = [], stack = [], noop = () => {};
   const ctx = {
     filter: 'none',
@@ -68,17 +75,22 @@ test('the held Rhu surf rod keeps its tint at rest and through a cast', () => {
     rect: noop, clip: noop, moveTo: noop, lineTo: noop, closePath: noop,
     drawImage(img) { draws.push([img.src, this.filter]); },
   };
-  const expected = ['assets/icons/item-rune_casting_rod.webp', 'sepia(.7) hue-rotate(-13deg)'];
-  assert.ok(drawHeldItem(ctx, 'rhu_surf_rod', 0, 0));
-  assert.deepEqual(draws, [expected]);
-  assert.equal(ctx.filter, 'none');
+  for (const [id, expected] of [
+    ['rhu_surf_rod', ['assets/icons/item-rhu_surf_rod.webp', 'none']],
+    ['tarnline_casting_rod', ['assets/icons/item-eternal_casting_rod.webp', 'sepia(.28) hue-rotate(106deg) saturate(.72) brightness(1.03)']],
+  ]) {
+    draws.length = 0;
+    assert.ok(drawHeldItem(ctx, id, 0, 0));
+    assert.deepEqual(draws, [expected]);
+    assert.equal(ctx.filter, 'none');
 
-  draws.length = 0;
-  const anim = { kind: 'combat', ch: { bend: .4 } };
-  assert.ok(drawHeldItem(ctx, 'rhu_surf_rod', 0, 0, 0, { anim }));
-  assert.deepEqual(draws, [expected, expected], 'both clipped shaft pieces keep the tint');
-  assert.equal(ctx.filter, 'none');
-  assert.equal(stack.length, 0);
+    draws.length = 0;
+    const anim = { kind: 'combat', ch: { bend: .4 } };
+    assert.ok(drawHeldItem(ctx, id, 0, 0, 0, { anim }));
+    assert.deepEqual(draws, [expected, expected], 'both clipped shaft pieces keep the same colours');
+    assert.equal(ctx.filter, 'none');
+    assert.equal(stack.length, 0);
+  }
 });
 
 test('the held crossbow glints at release and keeps a steady highlight in quiet modes', () => {

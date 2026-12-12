@@ -1,4 +1,5 @@
 import { TILE } from '../config.js';
+import { visitDistrictInlays } from './districtInlays.js';
 import { paintDiveShoreInlay, visitDiveShoreTiles } from './diveart.js';
 import { visitDryDistrictFloors } from './districtscenery.js';
 import { heritageTiles, landmarkPhotoTiles, paintHeritageInlay, paintPhotoInlay } from './heritagewalk.js';
@@ -61,6 +62,7 @@ export class GroundSpriteBatch {
     this.pavingTiles.clear();
     const vertices = [];
     const add = (x, y, id, paint) => this._addQuad(vertices, x, y, id, paint);
+    visitDistrictInlays(world, x0, y0, x1, y1, add);
     for (const { x, y, horizontal, kind } of heritageTiles(world, x0, y0, x1, y1)) {
       add(x, y, `heritage-${horizontal}-${kind || 'grout'}`, (g, px, py) => paintHeritageInlay(g, px, py, horizontal, kind));
     }

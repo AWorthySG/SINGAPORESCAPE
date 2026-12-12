@@ -291,9 +291,9 @@ const RIG_DATA = {
   cursed_pirate: { plan: 'biped', kind: 'species', fit: 0.939,
     order: ['cape', 'arm_far', 'leg_far', 'leg_near', 'body', 'head', 'arm_near'],
     piv: { body: [0.4314, 0.6421], head: [0.5164, 0.4666], arm_near: [0.4476, 0.6254], leg_far: [0.5533, 0.7624], leg_near: [0.3221, 0.7541], arm_far: [0.3625, 0.5703], cape: [0.1419, 0.4697], head_attack: [0.5164, 0.4666] } },
-  goblin: { plan: 'biped', kind: 'species', fit: 0.864,
+  goblin: { plan: 'biped', kind: 'species', fit: 1,
     order: ['leg_far', 'leg_near', 'body', 'head', 'arm_near'],
-    piv: { body: [0.4593, 0.6298], head: [0.5152, 0.511], arm_near: [0.4124, 0.6046], leg_near: [0.3049, 0.6159], leg_far: [0.7874, 0.493], head_attack: [0.5152, 0.511] } },
+    piv: { body: [0.5312, 0.668], head: [0.5625, 0.5664], arm_near: [0.3789, 0.668], leg_near: [0.4023, 0.8086], leg_far: [0.6406, 0.7969], head_attack: [0.5625, 0.5664] } },
   bandit: { plan: 'biped', kind: 'species', fit: 0.877,
     order: ['cape', 'arm_far', 'leg_far', 'leg_near', 'body', 'head', 'arm_near'],
     piv: { body: [0.5278, 0.6927], head: [0.544, 0.6388], arm_near: [0.5893, 0.6615], cape: [0.46, 0.6135], leg_far: [0.6441, 0.7147], leg_near: [0.4423, 0.7317], arm_far: [0.4942, 0.5349], head_attack: [0.544, 0.6388] } },
@@ -388,9 +388,12 @@ const RIG_DATA = {
   reservoir_serpent: { plan: 'boss', fit: 0.908,
     order: ['tail', 'limb2', 'base', 'head', 'gem'],
     piv: { base: [0.5147, 0.7546], head: [0.5297, 0.7115], gem: [0.2463, 0.6001], limb2: [0.4395, 0.735], tail: [0.457, 0.2675], head_roar: [0.5297, 0.7115] } },
+  // The jet is the striking limb. Turn it with the head so it starts at
+  // the mouth through the entire roar. The fin turns at the tip of the tail.
   merlion: { plan: 'boss', fit: 0.841,
-    order: ['tail', 'limb2', 'base', 'limb', 'head', 'gem'],
-    piv: { base: [0.359, 0.6786], head: [0.3502, 0.6033], limb: [0.6772, 0.4303], tail: [0.3788, 0.6611], gem: [0.5704, 0.113], limb2: [0.5494, 0.6091], head_roar: [0.3502, 0.6033], limb_strike: [0.6772, 0.4303] } },
+    order: ['tail', 'limb2', 'base', 'head', 'limb', 'gem'],
+    acting: { limb: { ...PLANS.boss.limb, swing: PLANS.boss.head.swing } },
+    piv: { base: [0.359, 0.6786], head: [0.3502, 0.6033], limb: [0.3502, 0.6033], tail: [0.126, 0.595], gem: [0.5704, 0.113], limb2: [0.611, 0.703], head_roar: [0.3502, 0.6033], limb_strike: [0.3502, 0.6033] } },
   night_safari_tiger: { plan: 'boss', fit: 0.826,
     order: ['tail', 'limb2', 'base', 'limb', 'head'],
     piv: { base: [0.5677, 0.7304], head: [0.5726, 0.5554], tail: [0.2763, 0.8098], limb2: [0.5102, 0.4989], limb: [0.534, 0.6616], head_roar: [0.5726, 0.5554], limb_strike: [0.534, 0.6616] } },
@@ -430,8 +433,9 @@ const RIG_DATA = {
   slag_titan: { plan: 'boss', fit: 0.847,
     order: ['tail', 'limb2', 'base', 'limb', 'head', 'gem'],
     piv: { base: [0.467, 0.6668], head: [0.5325, 0.469], limb: [0.7246, 0.4752], limb2: [0.2647, 0.4598], tail: [0.4989, 0.3744], gem: [0.4613, 0.5326], head_roar: [0.5325, 0.469], limb_strike: [0.7246, 0.4752] } },
+  // Both pincers sit in front of the shell, including the bun on the right.
   chilli_crab: { plan: 'boss', fit: 0.754,
-    order: ['limb2', 'base', 'limb', 'head', 'gem'],
+    order: ['base', 'head', 'limb', 'limb2', 'gem'],
     piv: { base: [0.4545, 0.5705], head: [0.7097, 0.4759], limb: [0.3181, 0.6862], limb2: [0.6998, 0.6633], gem: [0.4887, 0.1793], head_roar: [0.7097, 0.4759], limb_strike: [0.3181, 0.6862] } },
   // The painted guardian's paws stay planted while its head, tail and halo move.
   lion_of_light: { plan: 'boss', fit: 1, amp: { tail: 0.5 },
@@ -520,14 +524,14 @@ const RIG_DATA = {
     piv: { tail: [0.1595, 0.6177], back_far: [0.3333, 0.8734], front_far: [0.6358, 0.8439], back_near: [0.2631, 0.6886], front_near: [0.5298, 0.7951], body: [0.4597, 0.6951], head: [0.5907, 0.5639], head_open: [0.5907, 0.5639] } },
   // CRR-1 and CRR-2: parts of the CR-1 mud crab and kelong crab, drawn in place on
   // the sheet, so they stack straight onto the assembled picture (no fitting). The
-  // mud crab's small claw is in front of its shell, as the drawing has it. Their
-  // assembled crabs are drawn more compact than the stills (narrower for their
+  // mud crab's small claw is in front of its shell, as the drawing has it. The kelong
+  // crab is drawn more compact than its still (narrower for its
   // height), so `fit` matches the still's area rather than its height.
-  mud_crab: { plan: 'crawl', kind: 'species', fit: 0.780,
+  mud_crab: { plan: 'crawl', kind: 'species', fit: 1,
     order: ['legs_far', 'legs_near', 'body', 'claw_far', 'claw'],
     acting: { claw: { ...PLANS.crawl.claw, swing: strike(.60, .29, .05),
       shift: (t, o) => -1.45 * (atkPhase(o.attackK ?? -1)?.wind || 0) } },
-    piv: { legs_far: [0.2198, 0.6976], claw_far: [0.3539, 0.7354], legs_near: [0.6483, 0.7362], body: [0.4522, 0.5623], claw: [0.7258, 0.5239], claw_open: [0.7258, 0.5239] } },
+    piv: { legs_far: [0.2656, 0.7188], legs_near: [0.7148, 0.7188], claw_far: [0.2695, 0.707], claw: [0.7227, 0.6211], claw_open: [0.7227, 0.6211], body: [0.4531, 0.5938] } },
   kelong_crab: { plan: 'crawl', kind: 'species', fit: 0.703,
     order: ['legs_far', 'claw_far', 'legs_near', 'body', 'claw'],
     piv: { legs_far: [0.2073, 0.6242], claw_far: [0.7314, 0.5595], legs_near: [0.5943, 0.6513], body: [0.4503, 0.3935], claw: [0.384, 0.6591], claw_open: [0.384, 0.6591] } },
@@ -547,12 +551,12 @@ const RIG_DATA = {
   stray_dog: { plan: 'quad', kind: 'species', fit: 1.077, ground: 0.9344,
     order: ['tail', 'back_far', 'front_far', 'back_near', 'body', 'front_near', 'head'],
     piv: { body: [0.5106, 0.6149], head: [0.6356, 0.5428], front_near: [0.6335, 0.6445], front_far: [0.7585, 0.7038], back_near: [0.2987, 0.6636], back_far: [0.4386, 0.6911], tail: [0.3009, 0.5407], head_open: [0.6356, 0.5428] } },
-  smooth_otter: { plan: 'quad', kind: 'species', fit: 1.137, ground: 0.9405,
+  smooth_otter: { plan: 'quad', kind: 'species', fit: 1, ground: 0.992,
     order: ['tail', 'back_far', 'front_far', 'body', 'back_near', 'front_near', 'head'],
-    piv: { body: [0.514, 0.7157], head: [0.6642, 0.5896], front_near: [0.54, 0.7137], front_far: [0.7242, 0.7297], back_near: [0.3699, 0.7478], back_far: [0.478, 0.8138], tail: [0.2778, 0.8198], head_open: [0.6642, 0.5896] } },
-  swamp_slime: { plan: 'float', kind: 'species', fit: 1.017, ground: 0.9333,
+    piv: { body: [0.4961, 0.7344], head: [0.6445, 0.6914], front_near: [0.5469, 0.8203], front_far: [0.6914, 0.8125], back_near: [0.3516, 0.793], back_far: [0.4766, 0.8125], tail: [0.3203, 0.7656], head_open: [0.6445, 0.6914] } },
+  swamp_slime: { plan: 'float', kind: 'species', fit: 1, ground: 0.992,
     order: ['body', 'face'],
-    piv: { body: [0.4976, 0.8821], face: [0.5293, 0.6288], face_attack: [0.5293, 0.6288] } },
+    piv: { body: [0.5, 0.8828], face: [0.543, 0.6602], face_attack: [0.543, 0.6602] } },
   praying_mantis: { plan: 'biped', kind: 'species', fit: 1.107, ground: 0.934,
     order: ['leg_far', 'body', 'cape', 'leg_near', 'arm_far', 'arm_near', 'head'],
     piv: { body: [0.5152, 0.661], head: [0.5479, 0.4913], arm_near: [0.5239, 0.5762], arm_far: [0.5696, 0.5783], leg_near: [0.3738, 0.7328], leg_far: [0.4956, 0.7328], cape: [0.4434, 0.5827], head_attack: [0.5479, 0.4913] } },
@@ -669,9 +673,9 @@ const RIG_DATA = {
   toman_snakehead: { plan: 'swim', kind: 'species', fit: 1.105, ground: 0.9341,
     order: ['arm_far', 'tail', 'body', 'head', 'arm_near'],
     piv: { body: [0.4989, 0.7084], head: [0.5941, 0.7041], tail: [0.2324, 0.7549], arm_near: [0.5074, 0.7782], arm_far: [0.6597, 0.8015], head_attack: [0.5941, 0.7041] } },
-  tiger_cub: { plan: 'quad', kind: 'species', fit: 1.074, ground: 0.9345,
+  tiger_cub: { plan: 'quad', kind: 'species', fit: 1, ground: 0.992,
     order: ['tail', 'back_far', 'front_far', 'back_near', 'body', 'front_near', 'head'],
-    piv: { body: [0.4903, 0.6523], head: [0.5766, 0.5897], front_near: [0.5313, 0.6199], front_far: [0.6975, 0.7041], back_near: [0.3003, 0.6847], back_far: [0.4061, 0.7537], tail: [0.2939, 0.5983], head_open: [0.5766, 0.5897] } },
+    piv: { body: [0.4922, 0.7188], head: [0.6602, 0.6211], front_near: [0.5469, 0.8086], front_far: [0.6875, 0.8203], back_near: [0.3164, 0.8242], back_far: [0.4219, 0.8203], tail: [0.3008, 0.7422], head_open: [0.6602, 0.6211] } },
   // Species rigs F5 (December batch 08, RS191–RS200): uncropped 512px canvases, as F1.
   paradise_tree_snake: { plan: 'slither', kind: 'species', fit: 1.171, ground: 0.9333,
     order: ['tail', 'body', 'head'],
