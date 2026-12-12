@@ -17,6 +17,7 @@ import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG } from '../render/icons.js';
 import { LANDMARKS } from '../data/economy.js';
 import { perkText, thievingPerks } from '../game/economy.js';
+import { openCustomPurchase } from './purchaseui.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** 1.5M, 2.25B, 12.4K: coin sums on a narrow screen. */
@@ -31,15 +32,15 @@ function headHTML(game) {
 }
 
 function goodHTML(game, s) {
-  const can = s.open && s.left > 0 && game.economy.coins() >= s.price;
-  const most = Math.min(s.left, Math.floor(game.economy.coins() / s.price));
+  const most = game.economy.marketAvailable(s), can = most > 0;
   const status = !s.open ? `&#128274; Thieving ${s.need}` : s.left ? `${formatNumber(s.left)} of ${formatNumber(s.limit)} left today` : 'Sold out: new stock tomorrow';
   return `<div class="purse-good${s.open ? '' : ' locked'}${s.collector ? ' collector' : ''}">`
     + `<span class="purse-ic">${itemIconSVG(s.id, 34)}</span>`
     + `<span class="purse-txt"><b>${esc(getItem(s.id).name)}</b><small>${esc(s.note || '')}</small>`
     + `<small><b class="purse-price">${shortCoins(s.price)}</b> each · ${status}</small></span>`
-    + `<span class="purse-btns"><button type="button" class="wm-go" data-buy="${esc(s.id)}" data-n="1"${can ? '' : ' disabled'}>Buy</button>`
+    + `<span class="purse-btns buy-actions"><button type="button" class="wm-go" data-buy="${esc(s.id)}" data-n="1"${can ? '' : ' disabled'}>Buy</button>`
     + (s.limit > 1 && most > 1 && s.open ? `<button type="button" class="wm-go" data-buy="${esc(s.id)}" data-n="${most}">Buy ${shortCoins(most)}</button>` : '')
+    + (s.limit > 1 ? `<button type="button" class="wm-go buy-custom" data-custom="${esc(s.id)}" data-price="${s.price}"${can ? '' : ' disabled'}>Custom</button>` : '')
     + '</span></div>';
 }
 
@@ -108,6 +109,14 @@ export function openCoinPurse(ui, tab = 'market') {
       if (!b || ui.modal?.kind !== 'purse') return;
       const d = b.dataset, e = game.economy;
       if (d.tab) cur = d.tab;
+      else if (d.custom) {
+        ev.stopPropagation();
+        const id = d.custom, price = Number(d.price);
+        return openCustomPurchase(ui, b, {
+          name: getItem(id).name, icon: id, price,
+          available: () => e.marketLimit(id, price), buy: (n) => e.buy(id, n, price) === n,
+        });
+      }
       else if (d.buy) e.buy(d.buy, Number(d.n) || 1);
       else if (d.give) e.donate(d.give === 'all' ? Infinity : Number(d.give));
       else if (d.title !== undefined) e.setTitle(d.title || null);

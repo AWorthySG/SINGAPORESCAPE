@@ -1683,17 +1683,20 @@ export class Game {
     this.bus.emit('slayer');
   }
 
-  buySlayerReward(id) {
+  buySlayerReward(id, bundles = 1) {
     const r = SLAYER_REWARDS.find((x) => x.id === id);
-    if (!r) return;
-    if (this.slayer.points < r.cost) { this.msg('Not enough Slayer points.', 'system'); return; }
-    if (this.inventory.canAdd(id, r.qty) <= 0) { this.msg('You need more inventory space.', 'system'); return; }
-    this.slayer.points -= r.cost;
-    this.inventory.add(id, r.qty);
-    this.collection.record('slayer', id, r.qty);
-    this.msg(`You redeem ${r.qty > 1 ? r.qty + ' x ' : ''}${getItem(id).name} for ${r.cost} Slayer points.`, 'system');
+    if (!r || !Number.isSafeInteger(bundles) || bundles < 1) return false;
+    const cost = r.cost * bundles, qty = r.qty * bundles;
+    if (!Number.isSafeInteger(cost) || !Number.isSafeInteger(this.inventory.count(id) + qty)) return false;
+    if (this.slayer.points < cost) { this.msg('Not enough Slayer points.', 'system'); return false; }
+    if (this.inventory.canAdd(id, qty) < qty) { this.msg('You need more inventory space.', 'system'); return false; }
+    this.slayer.points -= cost;
+    this.inventory.add(id, qty);
+    this.collection.record('slayer', id, qty);
+    this.msg(`You redeem ${qty > 1 ? qty + ' x ' : ''}${getItem(id).name} for ${cost} Slayer points.`, 'system');
     this.bus.emit('sfx', 'interact:buy');
     this.bus.emit('slayer');
+    return true;
   }
 
   // ---------------- Player action resolution ----------------
@@ -9420,31 +9423,25 @@ export class Game {
   }
 
   buyItem(shopId, itemId, qty = 1) {
+    if (!Number.isSafeInteger(qty) || qty < 1) return 0;
     const price = this.shopUnitPrice(shopId, itemId, 'buy');
-    let bought = 0;
-    // Stackables (runes, arrows...) are bought in one go: as many as your coins
-    // cover, up to the amount asked for (a thousand at a time is common).
-    if (getItem(itemId).stackable) {
-      const n = Math.min(qty, Math.floor(this.inventory.count('coins') / price));
-      if (n <= 0) { this.msg("You don't have enough coins."); return; }
-      const got = this.inventory.add(itemId, n);   // you only pay for what fits
-      if (got <= 0) { this.msg('Your inventory is full.'); return; }
-      this.inventory.remove('coins', price * got);
-      this.msg(`You buy ${got} x ${getItem(itemId).name} for ${price * got} coins.${got < qty ? ' (That is all your coins cover.)' : ''}`);
-      this.bus.emit('sfx', 'interact:buy');
-      return;
-    }
-    for (let i = 0; i < qty; i++) {
-      if (this.inventory.count('coins') < price) { if (i === 0) this.msg("You don't have enough coins."); break; }
-      if (this.inventory.canAdd(itemId, 1) <= 0) { this.msg('Your inventory is full.'); break; }
-      this.inventory.remove('coins', price);
-      this.inventory.add(itemId, 1);
-      bought++;
-    }
-    if (bought) {
-      this.msg(`You buy ${bought} x ${getItem(itemId).name} for ${price * bought} coins.`);
-      this.bus.emit('sfx', 'interact:buy');
-    }
+    const affordable = Math.min(qty, Math.floor(this.inventory.count('coins') / price));
+    if (affordable <= 0) { this.msg("You don't have enough coins."); return 0; }
+    const n = this.inventory.canAdd(itemId, affordable);
+    if (n <= 0) { this.msg('Your inventory is full.'); return 0; }
+    if (!Number.isSafeInteger(price * n) || !Number.isSafeInteger(this.inventory.count(itemId) + n)) return 0;
+    // Even plain gear stacks in the pack. Tell listeners once, with the goods
+    // and the payment both in place, however many copies were bought.
+    const held = this.inventory.hold();
+    let bought;
+    try {
+      bought = this.inventory.add(itemId, n);
+      if (bought > 0) this.inventory.remove('coins', price * bought);
+    } finally { if (held) this.inventory.release(); }
+    if (!bought) { this.msg('Your inventory is full.'); return 0; }
+    this.msg(`You buy ${bought} x ${getItem(itemId).name} for ${price * bought} coins.${affordable < qty ? ' (That is all your coins cover.)' : ''}`);
+    this.bus.emit('sfx', 'interact:buy');
+    return bought;
   }
 
   /** The shop quotes one price per item, but each quality is a separate sale. */

@@ -15,6 +15,7 @@ import { installHawkerUI } from './hawkerui.js';
 import { installOrchidUI } from './orchidui.js';
 import { installWauUI } from './wauui.js';
 import { installSongbirdUI } from './songbirdui.js';
+import { rewardQuantity } from './purchaseui.js';
 import { installEconomyUI, coinRerollButton } from './economyui.js';
 import { installStoryUI } from './storyui.js';
 import { installOverheadHud } from './overheadhud.js';
@@ -1404,7 +1405,7 @@ export class UI {
     document.addEventListener('keydown', (e) => {
       if (!this.modal) return;
       // A held Enter must never activate a replacement row or confirm a review.
-      if (e.repeat && e.key === 'Enter' && ['bank', 'shop', 'sale-review'].includes(this.modal.kind)) {
+      if (e.repeat && e.key === 'Enter' && ['bank', 'shop', 'sale-review', 'custom-purchase', 'pestShop', 'slayerRewards', 'orchids', 'purse', 'songbirds'].includes(this.modal.kind)) {
         e.preventDefault(); e.stopImmediatePropagation();
         return;
       }
@@ -5994,18 +5995,20 @@ export class UI {
   }
 
   openSlayerRewards() {
+    const mode = { custom: false };
     const render = (body) => {
       const g = this.game;
       body.innerHTML = `<div class="modal-hint">Slayer points: <b>${g.slayer.points}</b></div>`;
       const grid = document.createElement('div');
       grid.className = 'item-grid shop';
+      const reward = rewardQuantity(body, mode);
       for (const r of SLAYER_REWARDS) {
         const it = getItem(r.id);
         grid.appendChild(this._cell(r.id, r.qty, {
           tooltip: `<b>${it.name}</b><br>Cost: ${r.cost} Slayer points`,
-          onClick: () => g.buySlayerReward(r.id),
         }));
         const last = grid.lastChild;
+        reward(this, last, r, 'Slayer points', () => g.slayer.points, (count) => g.buySlayerReward(r.id, count));
         const tag = document.createElement('span');
         tag.className = 'slayer-cost' + (g.slayer.points < r.cost ? ' short' : '');
         tag.textContent = `${r.cost}p`;

@@ -1293,3 +1293,106 @@ body.menu-big #game-root #modal-window :is(.recipe-materials > div, .recipe-tool
   }
   #game-root #modal-window .trade-offer .trade-body { column-gap: 4px; }
 }
+
+/* Exact purchases share a product card across town and specialist shops. */
+#game-root #modal-window .trade-amounts > small {
+  flex-basis: 100%;
+  color: var(--sw-muted);
+  font-weight: 800;
+}
+#game-root #modal-window .reward-quantity { margin: 10px 0; }
+#game-root #modal-window .sgx-spot:has(.buy-custom) { flex-wrap: wrap; }
+#game-root #modal-window .sgx-spot .buy-actions {
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+#game-root #modal-window .purse .purse-good .buy-actions { max-width: 100%; }
+#game-root #modal-window .buy-actions .wm-go { min-height: 44px; }
+#game-root #modal-window .buy-actions .buy-custom {
+  background: var(--sw-paper);
+  color: var(--sw-petrol);
+  border: 1.5px solid var(--sw-ink);
+}
+#game-root #modal-window .purchase-form {
+  display: grid;
+  gap: 12px;
+  max-width: 30rem;
+  margin-inline: auto;
+  min-width: 0;
+  color: var(--sw-ink);
+  font: 800 var(--fs-sm) / 1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+#game-root #modal-window .purchase-product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--sw-strip);
+  color: var(--sw-paper);
+  border: 2px solid var(--sw-ink);
+}
+#game-root #modal-window .purchase-product > div { min-width: 0; }
+#game-root #modal-window .purchase-product strong { font-size: var(--fs-lg); }
+#game-root #modal-window .purchase-product small {
+  display: block;
+  color: var(--sw-on-petrol);
+  font-size: var(--fs-sm);
+}
+#game-root #modal-window .purchase-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+#game-root #modal-window .purchase-field input {
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 2px solid var(--sw-petrol);
+  border-radius: 12px;
+  color: var(--sw-ink);
+  background: var(--sw-paper);
+  font: 900 max(16px, var(--fs-md)) / 1.2 var(--font);
+}
+#game-root #modal-window .purchase-field input[aria-invalid="true"] { border-color: var(--sw-rose); }
+#game-root #modal-window #purchase-summary {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--sw-mint-soft);
+  border-radius: 12px;
+}
+#game-root #modal-window #purchase-summary.short {
+  background: var(--sw-rose-soft);
+  color: var(--sw-rose);
+}
+#game-root #modal-window #purchase-summary strong { font-size: var(--fs-md); }
+#game-root #modal-window .purchase-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  padding-bottom: 5px;
+}
+#game-root #modal-window .purchase-form .wm-go {
+  min-height: 48px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 7px 16px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-paper);
+  color: var(--sw-ink);
+  box-shadow: var(--sw-lift);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+}
+#game-root #modal-window .purchase-form .purchase-buy { flex: 1 1 auto; background: var(--sw-mint); }
+#game-root #modal-window .purchase-form .wm-go:disabled { opacity: .55; cursor: default; }
+#game-root #modal-window .purchase-form .wm-go:enabled:hover { background: var(--sw-mint-hi); }
