@@ -24,6 +24,7 @@ import { foliageKind } from './foliage.js';
 import { bendReflection, shoreReflections, waterBelow, WaterDepth } from './waterdepth.js';
 import { districtFade, hasTransitDivider, isTransitRoad, TRANSIT_DISTRICT as TRANSIT, TRANSIT_DIVIDER } from './district-ground.js';
 import { regionalGroundColour, regionalShoreStyle } from './region-ground.js';
+import { paintGateGround } from './gate-ground.js';
 
 /** A stable 0..1 hash of a tile (and an optional salt). */
 export function tileHash(x, y, s = 0) {
@@ -1346,6 +1347,36 @@ export class TerrainFx {
     }
     g.globalAlpha = 1;
     paintDiveShoreTiles(g, world, tx0, ty0, tx1, ty1);
+    paintGateGround(world, tx0, ty0, tx1, ty1, (points, colour) => {
+      g.fillStyle = `#${colour.toString(16).padStart(6, '0')}`;
+      g.beginPath();
+      for (const [i, [x, y]] of points.entries()) {
+        if (i === 0) g.moveTo(x * TILE - ox, y * TILE - oy);
+        else g.lineTo(x * TILE - ox, y * TILE - oy);
+      }
+      g.closePath();
+      g.fill();
+    }, (x0, y0, x1, y1, colour) => {
+      g.save();
+      g.fillStyle = `#${colour.toString(16).padStart(6, '0')}`;
+      const left = x0 * TILE - ox, right = x1 * TILE - ox;
+      g.fillRect(left, y0 * TILE - oy, right - left, (y1 - y0) * TILE);
+      g.beginPath();
+      for (let y = y0; y < y1; y++) {
+        const top = y * TILE - oy;
+        g.moveTo(left, top);
+        g.lineTo(right, top);
+        for (let x = x0 + (y % 2) * .5; x < x1; x++) {
+          const at = x * TILE - ox;
+          g.moveTo(at, top);
+          g.lineTo(at, top + TILE);
+        }
+      }
+      g.strokeStyle = '#393642';
+      g.lineWidth = .85;
+      g.stroke();
+      g.restore();
+    });
     yield;
     // 3. Contact shadows, and a little darkening of the ground beside walls and buildings.
     const sh = this._shadowSprite();

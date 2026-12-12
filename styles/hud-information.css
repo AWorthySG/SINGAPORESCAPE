@@ -1,4 +1,95 @@
 /* Objectives and activity use the same materials as the navigation and combat controls. */
+#game-root #wave-hud {
+  --wv-ink: #14202b;
+  --wv-petrol: #1f4a4f;
+  --wv-paper: #fbf0de;
+  --wv-danger: #9a3f33;
+  border-color: var(--wv-ink);
+  border-inline-start: 4px solid var(--wv-petrol);
+  background: var(--wv-paper);
+  color: var(--wv-ink);
+  line-height: 1.35;
+}
+
+#game-root #wave-hud .wv-title {
+  margin-bottom: 3px;
+  color: var(--wv-petrol);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+#game-root #wave-hud .wv-body { display: grid; gap: 3px; min-width: 0; }
+#game-root #wave-hud .wv-shrine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 7px;
+  font-weight: 900;
+}
+
+#game-root #wave-hud .wv-shrine b { color: var(--wv-petrol); font-variant-numeric: tabular-nums; }
+#game-root #wave-hud .wv-shrine.low b { color: var(--wv-danger); }
+#game-root #wave-hud .wv-sbar {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 7px;
+  margin: 0;
+  border: 1px solid var(--wv-ink);
+  background: #10292c;
+}
+
+#game-root #wave-hud .wv-sbar i { background: #8fdcac; transition: none; }
+#game-root #wave-hud .wv-shrine.low .wv-sbar i { background: #f59ab8; }
+#game-root #wave-hud .wv-shrine.hit .wv-sbar { border-color: var(--wv-danger); box-shadow: 0 0 0 1px var(--wv-danger); }
+
+#game-root #wave-hud .wv-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+#game-root #wave-hud .wv-wave { font-size: inherit; }
+#game-root #wave-hud .wv-tag { background: #fde9b6; color: #7a5200; vertical-align: 0; }
+#game-root #wave-hud .wv-next b, #game-root #wave-hud .wv-mods { color: var(--wv-petrol); }
+#game-root #wave-hud .wv-threat { color: var(--wv-petrol); }
+#game-root #wave-hud .wv-threat.at-monument { color: var(--wv-danger); font-weight: 850; }
+#game-root #wave-hud .wv-approach { color: var(--wv-petrol); font-weight: 700; }
+#game-root #wave-hud .wv-leave {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1.5px solid var(--wv-ink);
+  background: #fffaf0;
+  color: var(--wv-ink);
+}
+
+#game-root #wave-hud .wv-leave:hover { background: #fff6e4; }
+#game-root #wave-hud .wv-leave:focus-visible {
+  outline: 2px solid var(--wv-ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px #8fdcac;
+}
+
+@media (pointer: coarse), (pointer: fine) and (max-width: 540px) {
+  #game-root #wave-hud {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: auto;
+    min-height: 50px;
+    padding: 2px 4px 2px 5px;
+    font-size: var(--fs-xs);
+    line-height: 1.15;
+  }
+
+  #game-root #wave-hud .wv-body { flex: 1 1 auto; gap: 2px; white-space: normal; overflow: visible; }
+  #game-root #wave-hud .wv-sbar { height: 4px; }
+  #game-root #wave-hud :is(.wv-title, .wv-best, .wv-lead, .wv-dim, .wv-mods, .wv-tag, .wv-defend, .wv-approach) { display: none; }
+  #game-root #wave-hud .wv-leave { flex: none; width: auto; margin: 0; padding-inline: 6px; }
+}
+
 #game-root #quest-tracker {
   grid-template: "title more" auto "rows rows" minmax(0, 1fr) / minmax(0, 1fr) auto;
   gap: 2px 5px;

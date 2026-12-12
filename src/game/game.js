@@ -1532,6 +1532,9 @@ export class Game {
       if (!n.ally && (Math.abs(n.x - px) > 46 || Math.abs(n.y - py) > 46)) continue;
       this._tickWorldNpc(n);
     }
+    if (this._retreatingFromAutoBattle && !this._driving && !this.player.isMoving && !this._inCombat()) {
+      this._retreatingFromAutoBattle = false;
+    }
     Mercs.flushAllies(this);
     // Copy the roster only when a temporary actually needs removing.
     if (this.hasTemps && index.sync().hasDeadTemporaries()) this.npcs = this.npcs.filter((n) => !(n.temporary && !n.alive));
@@ -4525,7 +4528,7 @@ export class Game {
   _shouldRetaliate() {
     const p = this.player;
     if (!p.autoRetaliate) return false;
-    if (this._fleeing) return false;   // auto battle is running from a fight it would lose (see _autoFlee)
+    if (this._fleeing || this._retreatingFromAutoBattle) return false;
     const t = p.action?.type;
     return !t || (t !== 'attack' && !LIFE_SKILL_ACTIONS.has(t));
   }
@@ -6467,7 +6470,7 @@ export class Game {
     // where you fell, over and over. Plain auto gather carries on near where you
     // wake (never further than a region or 30 tiles), as it always has.
     this.autoGatherBest = null;
-    this.banner(`<span class="big">Oh dear, you are dead!</span>${gate ? 'Rising at the shrine...' : 'Respawning in town...'}`);
+    this.banner(`<span class="big">Oh dear, you are dead!</span>${gate ? 'Rising at the Monument...' : 'Respawning in town...'}`);
     const p = this.player;
     p.alive = false;
     p.respawnTimer = RESPAWN_TICKS;
@@ -6501,7 +6504,7 @@ export class Game {
     p.moving = false;
     p.path = [];
     this.regenCounter = 0;
-    this.msg(back ? (this.waves.active ? 'You rise again beside the A-Worthy Shrine.' : 'You wake up outside the Endless Gate.') : `You wake up back in ${this.world.townName}.`, 'system');
+    this.msg(back ? (this.waves.active ? 'You rise again beside the A-Worthy Monument.' : 'You wake up outside the Endless Gate.') : `You wake up back in ${this.world.townName}.`, 'system');
     this.bus.emit('hp');
     this.updateRegion();
     this._travelArrived();
@@ -6550,14 +6553,18 @@ export class Game {
     this._autoLast = null;
     this._classStepPath = null;
     this.autoNextFoe = null;
-    if (this.autoBattle) this._autoRetarget = true;   // start at once, not on the next tick
-    else {
+    if (this.autoBattle) {
+      this._autoBattleStoppedByMove = false;
+      this._retreatingFromAutoBattle = false;
+      this._autoRetarget = true;
+    } else {
+      this._autoRetarget = false;
       this._questBoss = false;
       this._dodging = false;
       this._lastAutoSpecId = null;
     }
     this.msg(this.autoBattle
-      ? 'Auto battle on: you will hunt nearby monsters, eat when hurt and use your skills. Steer to pause.'
+      ? 'Auto Battle is on. Move manually to turn it off.'
       : 'Auto battle off.', 'system');
     this.bus.emit('autobattle');
   }
@@ -7592,6 +7599,22 @@ export class Game {
   setMoveInput(x, y) {
     this.moveInput.x = x || 0;
     this.moveInput.y = y || 0;
+    // Honour even a short key press that begins and ends between frames.
+    if (this.autoBattle && !this._driving && this.player.alive && !(this.playerStun > 0 || this.playerRoot > 0)
+      && Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD) this._stopAutoBattleForMove(true);
+  }
+
+  _stopAutoBattleForMove(steering = false) {
+    if (!this.autoBattle) return;
+    const p = this.player;
+    if (steering || p.action?.type === 'attack') p.stopNow();
+    if (p.action?.type === 'attack') p.clearAction();
+    if (this.bossTrack) this.bossTrack.auto = false;
+    if (this.queuedAbility?.targeted || this._queuedAbilityArm?.targeted) this.cancelQueuedAbility();
+    this._autoFight = this._autoBossTrip = this._autoResume = this._fleeing = null;
+    this._autoBattleStoppedByMove = true;
+    this._retreatingFromAutoBattle = true;
+    this.toggleAutoBattle(false);
   }
 
   // While a direction is held the player glides that way at full speed (a
@@ -7616,6 +7639,7 @@ export class Game {
       return;
     }
     if (!this._driving) {
+      this._stopAutoBattleForMove(true);
       this._driving = true;
       this.worldSelection = null;
       this._stopOnAttackRelease = false;
@@ -7652,10 +7676,15 @@ export class Game {
     this._autoLife = null;   // walking off yourself ends any auto gather loop
     this.autoGatherBest = null;   // ...and "the best you can" (a Life skills shortcut)
     const approach = this._plannedWalk(tile, 1);
-    if (approach) return this._startWalk(approach);
-    const range = this.world.isBlocked(tile.x, tile.y) ? 1 : 0;
-    const trip = planTravel(this, [tile], { range }) || (!range && planTravel(this, [tile], { range: 1 }));
-    return this._followTravel(trip, (path) => this._startWalk(path), () => this.walkTo(tile));
+    let started;
+    if (approach) started = this._startWalk(approach);
+    else {
+      const range = this.world.isBlocked(tile.x, tile.y) ? 1 : 0;
+      const trip = planTravel(this, [tile], { range }) || (!range && planTravel(this, [tile], { range: 1 }));
+      started = this._followTravel(trip, (path) => this._startWalk(path), () => this.walkTo(tile));
+    }
+    if (started && !this._autoTrip) this._stopAutoBattleForMove();
+    return started;
   }
 
   _startWalk(path) {
@@ -7723,6 +7752,7 @@ export class Game {
       return this._startWalk(path);
     }, () => this.walkToFar(tile, remainingFare), { label: tile.label || tile.name, boss: tile.boss });
     if (ok && !this._autoTrip) {
+      if (!tile.boss) this._stopAutoBattleForMove();
       if (tile.label) rememberDestination(this, tile);
     }
     if (!ok) this.msg("I can't find a path there.");
@@ -7741,6 +7771,7 @@ export class Game {
     p.setAction({ type: 'attack', npc });
     this._tickAttack(p.action, approach);   // walk only as far as weapon reach
     if (p.action?.npc !== npc) return false;
+    this._retreatingFromAutoBattle = false;
     const queued = this.queuedAbility;
     const armedTarget = this._queuedAbilityArm?.target;
     if ((queued?.targeted && queued.target !== npc) || (armedTarget && armedTarget !== npc)) this.cancelQueuedAbility();
@@ -9059,7 +9090,10 @@ export class Game {
     this._autoQuestStep = null;
     this._autoQuestMark = null;
     this._autoQuestStuck = 0;
-    if (this.autoQuest) this._autoQuestSkip = null;   // switching it back on tries everything again
+    if (this.autoQuest) {
+      this._autoQuestSkip = null;
+      this._autoBattleStoppedByMove = false;
+    }
     if (!this.autoQuest && this._autoQuestFight) {
       // Hand back a fight auto quest started for you.
       this._autoQuestFight = false;
@@ -9079,6 +9113,7 @@ export class Game {
   autoQuestStatus() {
     if (!this.autoQuest) return 'Off';
     const id = this.autoQuestPick();
+    if (id && this._autoBattleStoppedByMove && ['hunt', 'boss'].includes(this.questGuide(id).kind)) return 'Hunt paused · turn on Auto Battle to continue';
     if (id === 'slayer') return this.slayer.task ? `Slayer: ${this.slayer.task.remaining} ${this.slayer.task.name}` : 'Slayer task';
     return id ? QUESTS.find((d) => d.id === id)?.name || id : 'No quest';
   }
@@ -9114,10 +9149,13 @@ export class Game {
       this._questBoss = false;
       if (this.autoBattle && !this._autoQuestKeepBattle) this.toggleAutoBattle(false);
     }
+    // A quest hunt may normally start Auto Battle. Wait for the player to
+    // resume it after manual movement ended the fight.
+    if (fighting && this._autoBattleStoppedByMove) return;
     if (fighting && this.autoBattle) {
       // Auto battle was already on: point it at the quest's monsters (it would
       // otherwise go on fighting whatever it liked), and leave it on afterwards.
-      if (!this._autoQuestFight) {
+      if (!this._autoQuestFight || (g.kind === 'boss' && !this._questBoss)) {
         if (!this.questTravel(id)) { this.toggleAutoQuest(false, `there's nothing I can fight for "${g.text}" right now.`); return; }
         this._autoQuestFight = true;
         this._autoQuestKeepBattle = true;

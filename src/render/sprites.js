@@ -3806,8 +3806,9 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
     case 'hunt': return huntTrap(ctx, obj, cx, cy);
     case 'restore': return drawRestoreBench(ctx, cx, cy);
     case 'bank': return bank(ctx, cx, cy);
+    case 'gate_shrine': return logoMonument(ctx, cx, cy);
     case 'shrine': return obj.objId === 'shrine' ? logoMonument(ctx, cx, cy) : shrine(ctx, cx, cy, time);
-    case 'offering': case 'gate_shrine': return shrine(ctx, cx, cy, time);
+    case 'offering': return shrine(ctx, cx, cy, time);
     case 'rest': return mascotStatue(ctx, cx, cy);
     case 'agility': return agilityCourse(ctx, cx, cy);
     case 'stall': return stall(ctx, obj.objId, obj.depleted, cx, cy);

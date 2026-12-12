@@ -11,6 +11,7 @@
 // world is built first and left untouched, so no tree, rock or monster moves.
 
 import { NPC, CHAMPION_HP_MULT, normalMonsterDef } from './npc.js';
+import { ARENA, gateArenaLayout } from '../data/gate-arena.js';
 import { getNpc, ALL_MONSTER_IDS, ALL_BOSS_IDS } from '../data/npcs.js';
 import { TERRAIN } from '../data/world.js';
 import { chebyshev, weightedPick, randInt } from '../core/utils.js';
@@ -19,37 +20,12 @@ import { TILE } from '../config.js';
 import { getItem } from '../data/items.js';
 
 export const GATE_NAME = 'The Endless Gate';
+export { ARENA, EXIT, START, SHRINE, SPAWN_POINTS } from '../data/gate-arena.js';
 // Rows of open sea added below the map; the arena floats in them, far enough
 // down (14+ tiles of water) that no camera on the mainland ever shows it.
 export const ARENA_ROWS = 40;
-const ARENA_GAP = 14;
-// The arena floor (inclusive), a walled 25 x 17 hall: wide enough to dodge a
-// boss's markers, small enough to fit a phone screen or two.
-export const ARENA = { x0: 240, y0: 394, x1: 264, y1: 410 };
-const MID = { x: (ARENA.x0 + ARENA.x1) / 2, y: (ARENA.y0 + ARENA.y1) / 2 };
-// The gate stands in the north-east corner of Kampong Glam's plaza (a free
-// stone tile, off the paths), and the way out is in the arena's north wall.
+// The gate stands in the north-east corner of Kampong Glam's plaza.
 export const GATE = { x: 66, y: 48 };
-export const EXIT = { x: 252, y: ARENA.y0 };
-export const START = { x: 252, y: ARENA.y0 + 2 };
-// The A-Worthy Shrine stands in the middle of the hall (addArena puts it there),
-// and the monsters come in from the gaps along its west, south and east sides,
-// away from the way in, so you have a moment to reach the shrine first.
-export const SHRINE = { x: Math.round(MID.x), y: Math.round(MID.y) };
-export const SPAWN_POINTS = [
-  { x: ARENA.x0, y: ARENA.y0 + 3 }, { x: ARENA.x0, y: ARENA.y1 - 3 }, { x: Math.round(MID.x), y: ARENA.y1 },
-  { x: ARENA.x1, y: ARENA.y1 - 3 }, { x: ARENA.x1, y: ARENA.y0 + 3 },
-];
-
-function arenaLayout(mapHeight = ARENA.y0 - ARENA_GAP) {
-  const offsetY = mapHeight + ARENA_GAP - ARENA.y0;
-  const shift = ({ x, y }) => ({ x, y: y + offsetY });
-  return {
-    bounds: { ...ARENA, y0: ARENA.y0 + offsetY, y1: ARENA.y1 + offsetY },
-    exit: shift(EXIT), start: shift(START), shrine: shift(SHRINE),
-    spawnPoints: SPAWN_POINTS.map(shift),
-  };
-}
 
 // Pacing and limits.
 // The owner asked for no long waits: the first wave comes on the tick after you
@@ -216,7 +192,7 @@ export const GATE_LOOT = [...new Set([...waveBonus(30, 100), ...bossChest(30, 10
  *  overworld moved. The rest of the built world stays where it is. */
 export function addArena(data, authoredTile) {
   const W = data.width, H0 = data.height, H = H0 + ARENA_ROWS;
-  const { bounds, exit, shrine } = arenaLayout(H0);
+  const { bounds, exit, shrine } = gateArenaLayout(H0);
   const gate = authoredTile?.(GATE.x, GATE.y) || GATE;
   const terrain = new Uint8Array(W * H).fill(TERRAIN.WATER);
   terrain.set(data.terrain);   // the old rows, at the same indices
@@ -331,7 +307,7 @@ export function waveLeader(plan) {
 /** The A-Worthy Shrine for a fresh run. A plain object standing in for an
  *  entity, so hitsplats and the hit flash can be drawn on it. */
 function newShrine({ x, y }) {
-  return { x, y, hp: SHRINE_LIFE, maxHp: SHRINE_LIFE, hurt: 0, hitAt: -99, shrine: true,
+  return { x, y, hp: SHRINE_LIFE, maxHp: SHRINE_LIFE, hurt: 0, hitAt: -99, hitAtMs: -Infinity, shrine: true,
     renderCenter: () => ({ x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 - 14 }) };
 }
 
@@ -339,7 +315,7 @@ function newShrine({ x, y }) {
 export class Waves {
   constructor(game) {
     this.game = game;
-    this.arena = arenaLayout(game.world.mapHeight);
+    this.arena = gateArenaLayout(game.world.mapHeight);
     this.best = 0;          // the deepest wave you have reached (saved)
     this.bestByClass = {};  // ...and with each job class (saved)
     this.mods = new Set();  // modifiers picked for the next run (saved, so the choice sticks)
@@ -393,6 +369,7 @@ export class Waves {
     this.level = 0;         // its monsters' level
     this.mobs = [];         // its monsters still standing
     this.queue = [];        // ...and those still to come (beyond MAX_ALIVE)
+    this._nextLane = 0;
     this.nextAt = 0;        // tick the next wave starts (0: a wave is being fought)
     this.leader = '';       // the name of the wave's boss or (first) champion
     this._lastBossId = null;
@@ -430,7 +407,7 @@ export class Waves {
     this.runMods = GATE_MOD_IDS.filter((id) => this.mods.has(id));
     this.fx = modEffects(this.runMods);
     this.nextAt = g.tickCount + FIRST_WAVE_TICKS;
-    g.msg(`You step through ${GATE_NAME}. Monsters come in waves, each stronger than the last, and they want the A-Worthy Shrine broken. Guard it: the run ends when it falls. If you fall, you rise again beside it. Leave by the portal, or with Leave.`, 'system');
+    g.msg(`You step through ${GATE_NAME}. Intercept the monsters on the five lanes before they reach the A-Worthy Monument. If you fall, you rise beside it. Defend it for as long as you can, or leave through the portal.`, 'system');
     if (this.runMods.length) g.msg(`Modifiers: ${this.runMods.map((id) => GATE_MODS[id].name).join(', ')}.`, 'system');
     if (this.best) g.msg(`Your best: wave ${this.best}${this.classBest() ? ` (as this class: wave ${this.classBest()})` : ''}.`, 'system');
     g.bus.emit('sfx', 'travel');
@@ -468,7 +445,7 @@ export class Waves {
     const g = this.game;
     this.run.deaths++;
     g.player.respawnTimer = GATE_RESPAWN_TICKS;
-    g.msg(`You fall in ${GATE_NAME}! You'll rise beside the shrine in ${Math.round(GATE_RESPAWN_TICKS * 0.6)}s: the monsters won't wait.`, 'system');
+    g.msg(`You fall in ${GATE_NAME}. You’ll rise beside the Monument in ${Math.round(GATE_RESPAWN_TICKS * 0.6)}s. The monsters keep attacking while you’re down.`, 'system');
     return g._nearestFree(this.shrine.x, this.shrine.y + 1) || { ...this.arena.start };
   }
 
@@ -486,13 +463,32 @@ export class Waves {
       }
       return true;
     }
-    // On its way: a fresh route when it stands still (a chase it gave up ends in place).
+    // On its way: rejoin its lane if it has strayed after chasing you.
     if (!n.isMoving && n.repathCooldown <= 0) {
-      const path = findPath(g.pathCfg(), n.stepTile(), this.shrine, { reachAdjacent: true, maxNodes: 2000 });
+      const path = this._siegeRoute(n);
       if (path.length) n.setPath(path);
       n.repathCooldown = 2;
     }
     return true;
+  }
+
+  _siegeRoute(n) {
+    const g = this.game, from = n.stepTile(), cfg = g.pathCfg();
+    const lane = this.arena.lanes.find(({ id }) => id === n.gateLane);
+    if (lane) {
+      let joinAt = 0, distance = Infinity;
+      for (const [i, tile] of lane.path.entries()) {
+        const d = Math.abs(tile.x - from.x) + Math.abs(tile.y - from.y);
+        if (d <= distance) { joinAt = i; distance = d; }
+      }
+      const rest = lane.path.slice(joinAt + 1);
+      if (!rest.some((tile) => g.world.isBlocked(tile.x, tile.y))) {
+        if (distance === 0) return rest;
+        const join = findPath(cfg, from, lane.path[joinAt], { maxNodes: 200 });
+        if (join.length) return join.concat(rest);
+      }
+    }
+    return findPath(cfg, from, this.shrine, { reachAdjacent: true, maxNodes: 2000 });
   }
 
   /** A blow on the shrine: chip its life by the striker's kind and the wave. */
@@ -505,11 +501,12 @@ export class Waves {
     g._swingToward?.(n, s);
     s.hp = Math.max(0, s.hp - dmg);
     s.hitAt = g.tickCount;
+    s.hitAtMs = g.playMs;
     g.addHitsplat(s, dmg, { tint: '#c2185b' });   // raspberry, apart from the hits on you
     const now = this.shrinePct();
     for (const at of [50, 25, 10]) {
       if (before > at && now <= at && now > 0) {
-        g.msg(`The A-Worthy Shrine is at ${now}%! Drive them off it!`, 'combat');
+        g.msg(`The A-Worthy Monument has ${now}% life left. Drive the monsters back!`, 'combat');
         g.bus.emit('sfx', 'hurt:hazard');
         break;
       }
@@ -527,10 +524,10 @@ export class Waves {
     const summary = { wave: n, cleared: Math.max(0, n - 1), best: this.best, classBest: this.bestByClass[cls] || 0,
       record: n >= this.best, kills: this.run.kills, deaths: this.run.deaths, got: [...this.run.got] };
     this.lastRun = summary;
-    g.msg(`The shrine has fallen at wave ${n}! You cleared ${summary.cleared} wave${summary.cleared === 1 ? '' : 's'} and keep everything you earned.`, 'level');
+    g.msg(`The Monument fell at wave ${n}. You cleared ${summary.cleared} wave${summary.cleared === 1 ? '' : 's'} and keep everything you earned.`, 'level');
     g.addShake?.(5, 420);
     this.leave(true);
-    g.banner(`<span class="big">The shrine has fallen at wave ${n}</span>${summary.record ? 'A new best!' : `Your best: wave ${this.best}`}`, 'gatefall');
+    g.banner(`<span class="big">The Monument fell at wave ${n}</span>${summary.record ? 'A new best!' : `Your best is wave ${this.best}`}`, 'gatefall');
     g.saveSoon = true;
     g.bus.emit('gateFallen', summary);
     return summary;
@@ -573,10 +570,14 @@ export class Waves {
     this.run.kills += before - this.mobs.length;
     // A monster you've walked away from (and stopped hitting) goes back to the shrine.
     for (const n of this.mobs) {
-      if (n.target === p && n.combatLatch <= 0 && (!p.alive || chebyshev(n.x, n.y, p.x, p.y) > GATE_FORGET)) { n.target = null; n.stop(); }
+      if (n.target === p && n.combatLatch <= 0 && (!p.alive || chebyshev(n.x, n.y, p.x, p.y) > GATE_FORGET)) {
+        n.target = null;
+        n.lastTargetTile = null;
+        n.stop();
+      }
     }
-    // Reinforcements: one a tick, so they arrive in a stream rather than a heap.
-    if (this.queue.length && this.mobs.length < MAX_ALIVE) this._spawn(this.queue.shift());
+    // An occupied entrance holds reinforcements until a staging tile is free.
+    if (this.queue.length && this.mobs.length < MAX_ALIVE && this._spawn(this.queue[0])) this.queue.shift();
     if (this.wave > 0 && !this.nextAt && !this.mobs.length && !this.queue.length) this._cleared();
     if (this.nextAt && g.tickCount >= this.nextAt) { this.nextAt = 0; this._startWave(this.wave + 1); }
   }
@@ -584,7 +585,7 @@ export class Waves {
   _startWave(n) {
     const g = this.game;
     const plan = wavePlan(n, g.fightLevel(), this._lastBossId);
-    const count = plan.length;   // counted now: spawning empties the queue (the plan itself)
+    const count = plan.length;
     const boss = plan[0].def.boss ? plan[0] : null;
     if (boss) this._lastBossId = boss.id;
     // Elite waves: tougher monsters (a fresh def each, so nothing shared is changed).
@@ -596,7 +597,9 @@ export class Waves {
     this.wave = n;
     this.level = plan[0].def.level;
     this.queue = plan;
-    while (this.queue.length && this.mobs.length < MAX_ALIVE) this._spawn(this.queue.shift());
+    this._nextLane = (n - 1) % this.arena.lanes.length;
+    const taken = this._occupiedTiles();
+    while (this.queue.length && this.mobs.length < MAX_ALIVE && this._spawn(this.queue[0], taken)) this.queue.shift();
     if (n > this.best) { this.best = n; g.saveSoon = true; }
     const champs = this.mobs.filter((m) => m.champion).length;
     const leader = boss ? boss.def.name : this.mobs.find((m) => m.champion)?.name || '';
@@ -611,29 +614,35 @@ export class Waves {
     g.bus.emit('waves');
   }
 
-  /** A free floor tile for a new monster: by the next of the spawn points round
-   *  the hall's edge (in turn, so they come from every side), else anywhere. */
-  _spawnSpot() {
-    const g = this.game, p = g.player, taken = new Set(g.npcs.filter((n) => n.alive).map((n) => n.x * 4096 + n.y));
-    const { bounds, spawnPoints, shrine } = this.arena;
-    const free = (x, y) => !g.world.isBlocked(x, y) && !taken.has(x * 4096 + y) && (x !== p.x || y !== p.y)
-      && x >= bounds.x0 && x <= bounds.x1 && y >= bounds.y0 && y <= bounds.y1;
-    this._spawnN = ((this._spawnN || 0) + 1) % spawnPoints.length;
-    const sp = spawnPoints[this._spawnN];
-    for (let r = 0; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) === r && free(sp.x + dx, sp.y + dy)) return { x: sp.x + dx, y: sp.y + dy };
+  _occupiedTiles() {
+    const { world, player, npcs } = this.game;
+    const taken = new Set([world.idx(player.x, player.y)]);
+    for (const n of npcs) if (n.alive && this.inArena(n.x, n.y)) {
+      taken.add(world.idx(n.x, n.y));
+      if (n.isMoving) taken.add(world.idx(n.tx, n.ty));
     }
-    for (let tries = 0; tries < 60; tries++) {
-      const x = bounds.x0 + Math.floor(Math.random() * (bounds.x1 - bounds.x0 + 1));
-      const y = bounds.y0 + Math.floor(Math.random() * (bounds.y1 - bounds.y0 + 1));
-      if (free(x, y) && chebyshev(x, y, p.x, p.y) >= 6) return { x, y };
-    }
-    for (let y = bounds.y1; y >= bounds.y0; y--) for (let x = bounds.x0; x <= bounds.x1; x++) if (free(x, y)) return { x, y };
-    return { ...shrine };
+    return taken;
   }
 
-  _spawn(entry) {
-    const g = this.game, spot = this._spawnSpot();
+  /** Round-robin entrances, with no emergency spawn inside the arena. */
+  _spawnSpot(taken) {
+    const { world } = this.game, { lanes } = this.arena;
+    for (let i = 0; i < lanes.length; i++) {
+      const index = (this._nextLane + i) % lanes.length;
+      const lane = lanes[index];
+      for (const { x, y } of lane.staging) {
+        if (world.isBlocked(x, y) || taken.has(world.idx(x, y))) continue;
+        taken.add(world.idx(x, y));
+        this._nextLane = (index + 1) % lanes.length;
+        return { x, y, lane: lane.id };
+      }
+    }
+    return null;
+  }
+
+  _spawn(entry, taken = this._occupiedTiles()) {
+    const g = this.game, spot = this._spawnSpot(taken);
+    if (!spot) return null;
     // Spawn options make it a hand-placed spawn, so it never rolls its own champion.
     const n = new NPC(entry.id, spot.x, spot.y, 0, { aggressive: true, ignoreLevelGate: true });
     n.def = entry.def;
@@ -647,9 +656,10 @@ export class Waves {
     if (this.fx.speed !== 1) n.stepMul /= this.fx.speed;   // Swift foes
     // Home is the middle of the hall, with room to roam all of it, so it never
     // gives up the chase and walks "home" while you stand in a corner.
-    n.spawnX = Math.round(MID.x); n.spawnY = Math.round(MID.y); n.wander = 14;
+    n.spawnX = this.arena.shrine.x; n.spawnY = this.arena.shrine.y; n.wander = 14;
     n.temporary = true;   // gone when it dies; no respawn
     n.wave = true;
+    n.gateLane = spot.lane;
     n.spawnT = 350;       // fades in
     n.aoeCooldown = n.def.boss ? 5 : 0;
     n.specialCooldown = n.def.specialEvery || 9;
@@ -675,7 +685,7 @@ export class Waves {
     for (const [id, q] of sum) { g.inventory.add(id, q); g.collection?.record('gate', id, q); this.run.got.set(id, (this.run.got.get(id) || 0) + q); }
     // The shrine mends a little between waves.
     const s = this.shrine, mend = Math.min(s.maxHp - s.hp, Math.round(s.maxHp * SHRINE_MEND));
-    if (mend > 0) { s.hp += mend; g.addHitsplat(s, 0, { text: `Shrine +${Math.round(mend / s.maxHp * 100)}%` }); }
+    if (mend > 0) { s.hp += mend; g.addHitsplat(s, 0, { text: `Monument +${Math.round(mend / s.maxHp * 100)}%` }); }
     const names = { coins: 'coins', upgrade_stone: 'enhancement stones', refine_scroll: 'refine scrolls', upgrade_ward: 'upgrade wards' };
     const list = [...sum].map(([id, q]) => `${q.toLocaleString('en-GB')} ${names[id] || getItem(id).name}`).join(', ');
     const chest = n % BOSS_EVERY !== 0 ? '' : n % MILESTONE_EVERY === 0 ? 'Milestone chest' : 'Boss chest';

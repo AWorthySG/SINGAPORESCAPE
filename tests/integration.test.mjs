@@ -1084,7 +1084,7 @@ test('player attacks run on a 300ms combat beat: a scimitar swings about 9 times
   assert.ok(swings >= 24 && swings <= 32, `about 28 swings in 3s, got ${swings}`);
 });
 
-test('auto battle hunts nearby monsters, eats when hurt, can skip bosses and pauses while steering', async () => {
+test('auto battle hunts nearby monsters, eats when hurt, can skip bosses and switches off when steering', async () => {
   globalThis.localStorage = fakeStorage();
   clearSave();
   const { NPC } = await import('../src/game/npc.js');
@@ -1100,15 +1100,18 @@ test('auto battle hunts nearby monsters, eats when hurt, can skip bosses and pau
   game.npcs = [a, b, boss];
   game.autoCfg.bosses = false;   // the "skip bosses" setting
 
-  // Steering pauses it: no target is picked while a direction is held.
+  // Steering gives control back, including after the direction is released.
   game.toggleAutoBattle(true);
   game.setMoveInput(0, -1);
   for (let i = 0; i < 6; i++) game.update(100);
-  assert.ok(!(p.action && p.action.type === 'attack'), 'steering pauses auto battle');
+  assert.equal(game.autoBattle, false, 'steering switches Auto Battle off');
+  assert.notEqual(p.action?.type, 'attack');
   game.setMoveInput(0, 0);
   game.update(100);
+  assert.equal(game.autoBattle, false, 'releasing movement does not resume Auto Battle');
 
   // Low life: it eats.
+  game.toggleAutoBattle(true);
   p.hp = 3;
   game.update(600);
   assert.ok(p.hp > 3, 'auto battle eats when hurt');

@@ -16,6 +16,7 @@ import { deadlyAt } from '../src/game/autoflow.js';
 import { planTravel } from '../src/game/travel.js';
 import { creatureState, isAsleep } from '../src/game/creaturelife.js';
 import { buildRelief } from '../src/game/relief.js';
+import { TICK_MS } from '../src/config.js';
 import { TERRACED_HILL } from './fixtures/terraced-hill.mjs';
 
 function fakeStorage() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }
@@ -184,6 +185,111 @@ test('ranged fighters hold their ground while foes are in reach', () => {
     assert.ok(foes.every((n) => !n.alive), `${cls}: all shot down`);
     assert.ok(moved <= 1, `${cls}: stood its ground (moved ${moved})`);
   }
+});
+
+test('steering stops an ongoing ranged Auto Battle and lets the player retreat under attack', () => {
+  const { g, p } = arena('archer');
+  const pursuer = foe(g, 2, 0, { attacking: true });
+  pursuer.tick = () => {};   // Keep the enemy engaged until the fixture ends its pursuit.
+  p.autoRetaliate = true;
+  g.toggleAutoBattle(true);
+  g.update(16);
+  assert.equal(target(g), pursuer, 'starts with a real ranged attack action');
+  assert.ok(g.attackRange() > 1);
+
+  g.setMoveInput(-1, 0);
+  g.update(16);
+  assert.equal(g.autoBattle, false);
+  assert.equal(p.target, null);
+  assert.equal(p.action, null, 'the bow stops firing at its former Auto Battle target');
+  assert.equal(pursuer.target, p, 'manual movement does not reset enemy aggro');
+  g.resolveNpcAttack(pursuer);
+  assert.equal(p.action, null, 'retaliation does not take over while steering');
+
+  g.setMoveInput(0, 0);
+  g.update(TICK_MS);
+  g.resolveNpcAttack(pursuer);
+  assert.equal(g.autoBattle, false);
+  assert.equal(p.action, null, 'the same pursuer cannot restart the fight after release');
+  assert.equal(p.autoRetaliate, true, 'the saved retaliation option stays enabled');
+
+  pursuer.target = null;
+  g.update(TICK_MS);
+  assert.equal(g._shouldRetaliate(), true, 'ordinary retaliation returns once pursuit has ended');
+
+  g.toggleAutoBattle(true);
+  g.update(16);
+  assert.equal(target(g), pursuer);
+  g.setMoveInput(-1, 0);
+  g.setMoveInput(0, 0);
+  assert.equal(g.autoBattle, false, 'even a direction pressed and released between frames stops it');
+  assert.equal(g.attackNpc(pursuer, { swingNow: false }), true, 'an explicit attack is still available');
+  g.setMoveInput(-1, 0);
+  g.update(16);
+  assert.equal(target(g), pursuer, 'steering still allows kiting with a manually chosen ranged attack');
+});
+
+test('movement that cannot be accepted leaves Auto Battle on', () => {
+  const { g } = arena('archer');
+  g.toggleAutoBattle(true);
+  g.update(16);
+  assert.equal(g.autoBattle, true, 'neutral movement input');
+  g.setMoveInput(0.05, 0.05);
+  g.update(16);
+  assert.equal(g.autoBattle, true, 'joystick dead zone');
+
+  g.setMoveInput(-1, 0);
+  for (const status of ['playerRoot', 'playerStun']) {
+    g[status] = 1;
+    g.update(16);
+    assert.equal(g.autoBattle, true, status);
+    g[status] = 0;
+  }
+  g.update(16);
+  assert.equal(g.autoBattle, false, 'the held direction switches it off once movement is accepted');
+});
+
+test('a successful manual walk switches off Auto Battle while automatic travel leaves it on', () => {
+  const { g } = arena('archer');
+  const at = g.playerTile();
+  const destination = { x: at.x + 3, y: at.y };
+  g.toggleAutoBattle(true);
+  assert.equal(g.walkTo({ x: -1, y: -1 }), false);
+  assert.equal(g.autoBattle, true, 'a rejected route leaves Auto Battle on');
+  assert.equal(g._autoRun(() => g.walkTo(destination)), true);
+  assert.equal(g.autoBattle, true, 'walks started by automation leave Auto Battle on');
+
+  for (const method of ['walkTo', 'walkToFar']) {
+    g.toggleAutoBattle(true);
+    assert.equal(g[method](destination), true);
+    assert.equal(g.autoBattle, false, method);
+  }
+});
+
+test('an interrupted Auto Quest hunt waits until Auto Quest is turned on again', (t) => {
+  const { g } = arena('archer');
+  g.autoQuestPick = () => 'pest_control';
+  g.questGuide = () => ({ kind: 'hunt', text: 'Defeat a rat', target: 'rat' });
+  const questTravel = t.mock.method(g, 'questTravel', () => { g.toggleAutoBattle(true); return true; });
+  g.toggleAutoQuest(true);
+  g._autoQuestTick();
+  assert.equal(questTravel.mock.callCount(), 1);
+  assert.equal(g.autoBattle, true);
+
+  g.setMoveInput(-1, 0);
+  g.update(16);
+  g.setMoveInput(0, 0);
+  g.update(16);
+  g._autoQuestTick();
+  assert.equal(g.autoQuest, true, 'Auto Quest stays enabled');
+  assert.equal(g.autoBattle, false);
+  assert.equal(questTravel.mock.callCount(), 1, 'the interrupted hunt does not restart');
+  assert.match(g.autoQuestStatus(), /Hunt paused/);
+
+  g.toggleAutoQuest(false);
+  g.toggleAutoQuest(true);
+  g._autoQuestTick();
+  assert.equal(questTravel.mock.callCount(), 2, 'the explicit restart can hunt again');
 });
 
 test('a monster across water is never chased', () => {
