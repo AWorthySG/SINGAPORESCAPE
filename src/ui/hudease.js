@@ -44,6 +44,7 @@ export function interactCaption(label, target) {
 
 // ---------------- Objectives tracker fold ----------------
 export const TRACKER_KEY = 'ss_ui_tracker';
+export const TRACKER_SELECTION_KEY = 'ss_ui_tracker_selected';
 
 export function loadTrackerFolded() {
   try { return localStorage.getItem(TRACKER_KEY) === '1'; } catch { return false; }
@@ -52,19 +53,36 @@ export function saveTrackerFolded(folded) {
   try { localStorage.setItem(TRACKER_KEY, folded ? '1' : '0'); } catch { /* private window: just this visit */ }
 }
 
-/** Show the selected objective. The other objectives are available in a picker. */
-export function trackerHTML(rows, folded, { selected = 0, starter = false } = {}) {
+export function loadTrackerSelection() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(TRACKER_SELECTION_KEY));
+    return new Set(Array.isArray(stored) ? stored.filter((id) => typeof id === 'string' && id) : []);
+  } catch { return new Set(); }
+}
+
+export function saveTrackerSelection(selection) {
+  try { localStorage.setItem(TRACKER_SELECTION_KEY, JSON.stringify([...selection])); } catch { /* private window: just this visit */ }
+}
+
+/** Show the tracked objectives in selection order. Other objectives are available in the picker. */
+export function trackerHTML(rows, folded, { selected = 0, starter = false, visible } = {}) {
   if (!rows.length) return '';
-  if (starter && !folded) return `<div class="trk-rows">${rows[0]}</div>`;
+  if (starter && !folded) return `<div class="trk-rows">${visible?.[0] || rows[0]}</div>`;
+  const managed = Array.isArray(visible);
+  const shown = managed ? visible : [rows[selected] || rows[0]];
+  const count = managed ? shown.length : rows.length;
   const head = `<button type="button" class="trk-title trk-fold" aria-expanded="${folded ? 'false' : 'true'}" title="${folded ? 'Show' : 'Hide'} objectives">`
     // A painted map and pin heads the card (the star glyph shows if it can't load).
     + `<span class="trk-head">${glyphArtHTML('ui-objective', '&#9733;', 20, 'trk-head-ic')}`
-    + (folded ? `${rows.length} objective${rows.length === 1 ? '' : 's'}` : 'Objective') + '</span>'
+    + (folded ? `${count} objective${count === 1 ? '' : 's'}` : managed ? 'Objectives' : 'Objective') + '</span>'
     + `<span class="trk-chev" aria-hidden="true">${glyphArtHTML('ui-collapse', folded ? '&#9656;' : '&#9662;', 14)}</span></button>`;
   if (folded) return head;
-  // data-more: how many others wait behind Switch, shown as a "+N" badge.
-  const more = rows.length > 1 ? `<button type="button" class="trk-more" data-more="${rows.length - 1}" aria-haspopup="dialog" aria-label="Switch tracked objective">Switch</button>` : '';
-  return `<div class="trk-header">${head}${more}</div><div id="tracked-objectives" class="trk-rows">${rows[selected] || rows[0]}</div>`;
+  // data-more is the number of available objectives that aren't in the stack.
+  const untracked = rows.length - shown.length;
+  const more = rows.length > 1 ? `<button type="button" class="trk-more${managed ? ' trk-manage' : ''}"${untracked > 0 ? ` data-more="${untracked}"` : ''}`
+    + ` aria-haspopup="dialog" aria-label="${managed ? 'Choose tracked objectives' : 'Switch tracked objective'}">${managed ? 'Track' : 'Switch'}</button>` : '';
+  const stack = shown.length > 1 ? ' class="trk-rows trk-multiple" role="region" aria-label="Tracked objectives" tabindex="0"' : ' class="trk-rows"';
+  return `<div class="trk-header">${head}${more}</div><div id="tracked-objectives"${stack}>${shown.join('')}</div>`;
 }
 
 /** A progress line split for the objective card: the step it is on, and the

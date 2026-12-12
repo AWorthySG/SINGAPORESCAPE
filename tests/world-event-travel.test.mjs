@@ -106,7 +106,7 @@ test('the tracker and Journal lead to a meteor beside its blocked tile', () => {
     addEventListener(type, listener) { if (type === 'click') trackerClicks.push(listener); },
     classList: { toggle() {} },
   };
-  ui._trkChoice = `event:${meteor.id}`;
+  ui._trkChoices = new Set([`event:${meteor.id}`]);
   UI.prototype.renderTracker.call(ui);
   assert.match(ui.el.tracker.innerHTML, /trk-event-go/);
   const go = eventControl(ui.el.tracker.innerHTML, 'eventgo');

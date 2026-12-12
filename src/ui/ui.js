@@ -140,7 +140,7 @@ export const CHAT_LINES = 120;   // the chat keeps (and its log shows) this many
 export const FAITH_DRAW_MS = 100;   // the Faith orb and Blessings panel redraw at most this often in a fight
 export const MINIMAP_LONG_NAME = 16;   // a minimap area name longer than this is set smaller (setRegion)
 import { NoticeLane, afterLayout } from './noticelane.js';
-import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, sheetSnap, objectiveRowHTML, questTrackerRow } from './hudease.js';
+import { QuickSlot, interactCaption, trackerHTML, loadTrackerFolded, saveTrackerFolded, loadTrackerSelection, saveTrackerSelection, sheetSnap, objectiveRowHTML, questTrackerRow } from './hudease.js';
 import { activityCaption, recordActivity } from './activitylog.js';
 import { QuickBar, typing } from './quickbar.js';
 import { openKeyboardControls, showShortcutHint } from './keyboard.js';
@@ -997,21 +997,34 @@ export class UI {
     }
     rows.push(...contractTrackerRows(this, { withObjectives: true }), ...lifeTrackObjectives(this));
 
-    // Starting a boss route or pinning a recipe is itself a choice to track it.
-    if (bossId && bossId !== this._trkBoss) this._trkChoice = bossId;
-    else if (planId && planId !== this._trkPlan) this._trkChoice = planId;
+    // A new route or recipe adds to the objectives already on the HUD.
+    const saved = this._trkChoices ?? loadTrackerSelection();
+    const available = new Set(rows.map(({ id }) => id));
+    const choices = new Set([...saved].filter((id) => available.has(id)));
+    const pins = [[bossId, this._trkBoss], [planId, this._trkPlan]].filter(([id, old]) =>
+      id && id !== old && (old !== undefined || !saved.size));
+    if (pins.length) {
+      for (const { id } of this._trkVisible || []) if (available.has(id)) choices.add(id);
+      for (const [id] of pins) choices.add(id);
+    }
     this._trkBoss = bossId;
     this._trkPlan = planId;
-    const selected = rows.findIndex((row) => row.id === this._trkChoice);
-    if (selected < 0) this._trkChoice = null;
+    if (choices.size !== saved.size || [...choices].some((id) => !saved.has(id))) saveTrackerSelection(choices);
+    this._trkChoices = choices;
     this._trkObjectives = rows;
-    this._trkPrimary = rows[starter ? 0 : Math.max(0, selected)]?.id;
+    this._trkVisible = choices.size ? rows.filter(({ id }) => choices.has(id)) : rows.slice(0, 1);
+    const starterCard = starter && rows.length === 1;
 
     // Tap the header to fold it to one line; remembered on this device (hudease.js).
     if (this._trkFolded === undefined) {
       this._trkFolded = loadTrackerFolded();
       el.addEventListener?.('click', (e) => {
-        if (e.target.closest?.('.trk-direct-go')) { this._trkObjectives.find(({ id }) => id === this._trkPrimary)?.go?.(); return; }
+        const go = e.target.closest?.('.trk-direct-go');
+        if (go) {
+          const id = go.closest?.('[data-trk-id]')?.dataset.trkId;
+          this._trkVisible.find((row) => row.id === id)?.go?.();
+          return;
+        }
         const eventGo = e.target.closest?.('.trk-event-go');
         if (eventGo) { runWorldEventNotice(this, eventGo.dataset.act); return; }
         if (e.target.closest?.('.trk-craft-plan')) { openCraftingTracker(this); return; }
@@ -1024,35 +1037,60 @@ export class UI {
     }
     // Redrawn every tick, but only rewritten when it reads differently (a
     // rewrite costs a style and layout pass even when nothing changed).
-    const html = trackerHTML(rows.map((row) => row.html), this._trkFolded, { selected, starter });
+    const visible = this._trkVisible.map(({ id, html }) => `<div data-trk-id="${escapeHtml(id)}">${html}</div>`);
+    const html = trackerHTML(rows.map((row) => row.html), this._trkFolded, { visible, starter: starterCard });
     if (html !== this._trkHTML) {
       const active = el.ownerDocument?.activeElement;
-      const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-next', 'trk-craft-plan', 'trk-boss', 'bt-stop', 'trk-event-go', 'trk-direct-go'].find((cls) => active.classList.contains(cls));
+      const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-multiple', 'trk-next', 'trk-craft-plan', 'trk-boss', 'bt-stop', 'trk-event-go', 'trk-direct-go'].find((cls) => active.classList.contains(cls));
+      const focusId = focused && active.closest?.('[data-trk-id]')?.dataset.trkId;
+      const openedFromPicker = this._modalOpener?.classList.contains('trk-more') && el.contains(this._modalOpener);
+      const scroll = el.querySelector?.('.trk-rows')?.scrollTop || 0;
       this._trkHTML = html;
       el.innerHTML = html;
-      if (focused) (el.querySelector(`.${focused}`) || el.querySelector('.trk-fold'))?.focus({ preventScroll: true });
+      const list = el.querySelector?.('.trk-rows');
+      if (list && scroll) list.scrollTop = scroll;
+      if (openedFromPicker) this._modalOpener = el.querySelector('.trk-more') || el.querySelector('.trk-fold');
+      if (focused) {
+        const scope = focusId ? [...el.querySelectorAll('[data-trk-id]')].find((row) => row.dataset.trkId === focusId) : el;
+        (scope?.querySelector(`.${focused}`) || el.querySelector('.trk-fold'))?.focus({ preventScroll: true });
+      }
     }
     el.classList.toggle('hidden', rows.length === 0);
     el.classList.toggle('folded', !!this._trkFolded);
-    el.classList.toggle('starter-objective', starter && !this._trkFolded);
+    el.classList.toggle('starter-objective', starterCard && !this._trkFolded);
   }
 
   openObjectivePicker() {
     const render = (body) => {
+      const sync = () => {
+        const tracked = new Set(this._trkVisible.map(({ id }) => id));
+        for (const button of body.querySelectorAll('[data-objective]')) {
+          const selected = tracked.has(button.dataset.objective);
+          button.setAttribute('aria-pressed', String(selected));
+          button.setAttribute('aria-disabled', String(selected && tracked.size === 1));
+        }
+      };
       body.innerHTML = '<div class="objective-choices">' + this._trkObjectives.map(({ id, label }) => {
-        const primary = id === this._trkPrimary;
-        return `<button type="button" data-objective="${escapeHtml(id)}" aria-pressed="${primary}">${escapeHtml(label)}</button>`;
-      }).join('') + '</div>';
+        return `<button type="button" data-objective="${escapeHtml(id)}">${escapeHtml(label)}</button>`;
+      }).join('') + '</div><div class="dialogue-options trk-picker-actions"><button type="button" class="dialogue-option" data-objective-done>Done</button></div>';
+      sync();
       body.onclick = (event) => {
+        if (event.target.closest?.('[data-objective-done]')) { this.closeModal(); return; }
         const id = event.target.closest?.('[data-objective]')?.dataset.objective;
         if (!id) return;
-        if (!this._trkObjectives.some((row) => row.id === id) && this._trkObjectives.length) { render(body); return; }
-        this._trkChoice = id;
-        this.closeModal();
+        if (!this._trkObjectives.some((row) => row.id === id)) { render(body); return; }
+        const tracked = new Set(this._trkVisible.map((row) => row.id));
+        if (tracked.has(id)) {
+          if (tracked.size === 1) return;
+          tracked.delete(id);
+        } else tracked.add(id);
+        this._trkChoices = tracked;
+        saveTrackerSelection(tracked);
         this.renderTracker();
+        sync();
       };
     };
-    this.openModal('Track an objective', render);
+    this.openModal('Track objectives', render);
   }
 
   /** Arrow + distance from the player to the nearest living monster matching `pred`.
