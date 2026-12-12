@@ -40,8 +40,9 @@ export const SKILLS = [
     group: 'other', desc: 'Obstacle courses. Up to +50% movement and +75% attack speed.' },
   { id: 'slayer', name: 'Slayer', icon: '💀', color: '#5a5a5a',
     group: 'combat', desc: 'Tasks from Slayer Master Rajan. Hit task monsters harder and get extra loot.' },
-  { id: 'farming', name: 'Farming', icon: '🌱', color: '#4a9a3a',
-    group: 'gathering', desc: 'Plant seeds in farm patches and harvest the crops when they are grown.' },
+  // Keep the original save key for planted crops, garden beds and their shared level.
+  { id: 'farming', name: 'Community Gardening', icon: '🪴', color: '#438549',
+    group: 'gathering', desc: 'Plant seeds in farm patches and pick two crops at a time from shared garden beds. Both harvests train the same skill.' },
   { id: 'kampong_keeping', name: 'Kampong Keeping', icon: '🐔', color: '#c8843a',
     group: 'gathering', desc: 'Raise hens, ducks, goats, koi and more: feed them, then collect eggs, milk and wool.' },
   { id: 'hunter', name: 'Hunter', icon: '🪤', color: '#8a6a3a',

@@ -10,8 +10,6 @@ export const ISLAND_TRADES = [
     desc: 'Blend wild herbs, farmed citrus and honey into restorative teas at a tea counter.' },
   { id: 'papermaking', name: 'Papermaking', icon: '📜', color: '#8b7055', group: 'making',
     desc: 'Press reed, bark and coloured pulp into paper for teas and other crafts.' },
-  { id: 'community_gardening', name: 'Community Gardening', icon: '🪴', color: '#438549', group: 'gathering',
-    desc: 'Help tend shared beds. Each harvest gives two ingredients for kopi and kueh.' },
   { id: 'kopi_brewing', name: 'Kopi Brewing', icon: '☕', color: '#965531', group: 'making',
     desc: 'Roast coffee cherries and strain a fresh brew through a kopi sock at the kopi counter.' },
   { id: 'kueh_making', name: 'Kueh Making', icon: '🍥', color: '#a84570', group: 'making',
