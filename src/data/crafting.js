@@ -7,6 +7,9 @@ import { KEEP_CRAFT } from './kampongkeeping.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
 import { PROFESSION_CRAFT } from './professions.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_EQUIPMENT } from './aworthyEquipment.js';
+import { ARMOUR_SIDEGRADE_RECIPES } from './armourAlternatives.js';
+import { WEAPON_SIDEGRADE_RECIPES } from './weaponSidegrades.js';
+import { ACCESSORY_SIDEGRADE_RECIPES } from './accessorySidegrades.js';
 
 // Crafting recipes. Worked at a crafting table: inputs -> result. Jewelry needs a
 // chisel. Gives the materials gathered from the new mining/woodcutting nodes a use.
@@ -62,6 +65,9 @@ export const CRAFT = [
   })),
   // Player-selected gear crafts, kept out of bulk material processing.
   ...CLASS_EQUIPMENT.map(({ id, recipe }) => ({ ...recipe, result: id, tool: 'chisel', upgrade: true })),
+  ...ARMOUR_SIDEGRADE_RECIPES,
+  ...WEAPON_SIDEGRADE_RECIPES,
+  ...ACCESSORY_SIDEGRADE_RECIPES,
 
   // ---- Granite armour ----
   { result: 'granite_helm', inputs: [{ id: 'granite', qty: 1 }], level: 45, xp: 90 },

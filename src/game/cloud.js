@@ -41,7 +41,7 @@ export function saveSummary(data) {
   let totalLevel = 0, totalXp = 0;
   try {
     const sk = new Skills(null);
-    sk.load(data.skills);
+    sk.loadSave(data);
     totalLevel = sk.totalLevel(); totalXp = Math.floor(sk.totalXp());
   } catch { /* an odd save still gets a summary */ }
   const quests = data.quests && typeof data.quests === 'object' ? Object.values(data.quests).filter((q) => q?.state === 'done').length : 0;

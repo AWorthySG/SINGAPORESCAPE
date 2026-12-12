@@ -2,7 +2,7 @@ import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { XP_TABLE, levelForXp, xpForLevel, levelProgress, xpToNext } from '../src/data/xp.js';
+import { XP_TABLE, levelForXp, xpForLevel, legacyXpForLevel, levelProgress, xpToNext } from '../src/data/xp.js';
 import { Inventory } from '../src/game/inventory.js';
 import { Skills } from '../src/game/skillset.js';
 import { Equipment } from '../src/game/equipment.js';
@@ -23,11 +23,17 @@ import { PRAYERS, blessingCost } from '../src/data/prayers.js';
 import { ACHIEVEMENTS } from '../src/data/achievements.js';
 import { GLYPH_KIND_IDS, charmId, glyphId } from '../src/data/enchanting.js';
 
-test('OSRS xp table matches known values', () => {
+test('skill XP keeps early thresholds and raises each later level cost within the existing caps', () => {
   assert.equal(xpForLevel(1), 0);
   assert.equal(xpForLevel(2), 83);
   assert.equal(xpForLevel(10), 1154);
-  assert.equal(xpForLevel(99), 13034431);
+  assert.equal(legacyXpForLevel(99), 13034431);
+  const cost = (level, threshold) => threshold(level) - threshold(level - 1);
+  for (let level = 2; level <= 10; level++) assert.equal(xpForLevel(level), legacyXpForLevel(level));
+  assert.equal(cost(35, xpForLevel), Math.round(cost(35, legacyXpForLevel) * 1.075));
+  for (const level of [60, 99, 100, 9999, 30000, 99999]) {
+    assert.equal(cost(level, xpForLevel), Math.round(cost(level, legacyXpForLevel) * 1.15), `cost to reach level ${level}`);
+  }
   assert.equal(XP_TABLE.length, 100000, 'levels run to 99999 (Melee, Ranged and Magic)');
   for (let l = 2; l <= 99999; l++) assert.ok(XP_TABLE[l] > XP_TABLE[l - 1], `level ${l} costs more xp`);
   assert.ok(Number.isSafeInteger(XP_TABLE[99999]), 'the top of the table stays an exact number');
@@ -54,8 +60,8 @@ test('levelForXp inverts the table', () => {
   assert.equal(levelForXp(0), 1);
   assert.equal(levelForXp(82), 1);
   assert.equal(levelForXp(83), 2);
-  assert.equal(levelForXp(13034431), 99);
-  assert.equal(levelForXp(13034431 - 1), 98);
+  assert.equal(levelForXp(xpForLevel(99)), 99);
+  assert.equal(levelForXp(xpForLevel(99) - 1), 98);
   assert.equal(levelForXp(xpForLevel(500)), 500);
   assert.equal(levelForXp(xpForLevel(999)), 999);
   assert.equal(levelForXp(1e15), 9999, 'capped at 9999');
@@ -64,7 +70,7 @@ test('levelForXp inverts the table', () => {
 test('level progress and xp-to-next are sane', () => {
   assert.ok(levelProgress(0) === 0);
   assert.equal(xpToNext(0), 83);
-  assert.ok(xpToNext(13034431) > 0, 'level 99 is no longer the cap');
+  assert.ok(xpToNext(xpForLevel(99)) > 0, 'level 99 is no longer the cap');
   assert.equal(xpToNext(xpForLevel(9999)), 0);
   assert.ok(xpToNext(xpForLevel(999)) > 0, 'level 999 is no longer the cap');
   assert.ok(Number.isSafeInteger(XP_TABLE[9999]), 'the top of the table stays an exact number');
@@ -280,12 +286,9 @@ test('every equippable item has its own custom icon', () => {
   assert.ok(itemIconSVG('merlion_blade', 24).includes('assets/icons/item-merlion_blade.webp'));
 });
 
-test('item sticker files match the registry, with the Empyrean goods painted and one tinted variant', () => {
-  // The December art packs (IC-63/IC-64, ART-DEC3: "no more borrowed art")
-  // painted every item that used to borrow a tinted sticker or draw a vector,
-  // the Empyrean glyphs, charms and Construction goods included. Only the Rhu
-  // surf rod still borrows a sticker until its own is painted.
-  const tintedVariants = ['rhu_surf_rod'];
+test('item sticker files match the registry, including painted goods and tinted workshop variants', () => {
+  // Gear variants share the aligned sticker for their equipment kind.
+  const tintedVariants = ['rhu_surf_rod', ...Object.values(ITEMS).filter((it) => it.sidegrade && it.artFrom).map((it) => it.id)];
   const empyrean = [...GLYPH_KIND_IDS.flatMap((kind) => [glyphId(kind, 7), charmId(kind, 'empyrean')]),
     'empyrean_plank', 'empyrean_nails', 'empyrean_lantern_stand'];
   const variants = new Set(tintedVariants);
@@ -318,7 +321,7 @@ test('item sticker files match the registry, with the Empyrean goods painted and
     const file = `item-${donor}.webp`;
     assert.ok(ITEMS[id] && hasIcon(id), `${id} has a vector fallback`);
     assert.ok(files.includes(file), `${id} borrows a shipped sticker`);
-    assert.equal(itemArtSrc(id), `assets/icons/${file}`);
+    assert.equal(itemArtSrc(id).split('?')[0], `assets/icons/${file}`);
     assert.match(itemIconSVG(id), /filter:[^"]+/);
   };
   for (const id of tintedVariants) {
@@ -725,7 +728,7 @@ test('standard amulets, rings and capes each suit one style, with equal ladders'
   for (const [id, it] of Object.entries(ITEMS)) {
     const eq = it.equip;
     if (!eq || !ACCESSORY_SLOTS.includes(eq.slot) || /_sash$/.test(id) || separateLadders.has(id)
-      || it.bossReward || it.championGear || it.classEquipment || it.aworthy || it.fieldBase) continue;
+      || it.bossReward || it.championGear || it.classEquipment || it.aworthy || it.fieldBase || it.sidegrade) continue;
     const b = eq.bonuses || {};
     if (!['attack', 'strength', 'ranged', 'magic', 'dance'].some((k) => b[k])) continue;
     assert.ok(ACCESSORY_STYLE[id] || CRAFTED[id], `${id} has a style`);

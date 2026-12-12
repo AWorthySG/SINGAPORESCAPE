@@ -1,9 +1,6 @@
-// Experience curve. Levels 1-99 follow Old School RuneScape's formula exactly:
-//   points accumulates floor(l + 300 * 2^(l/7)) for l = 1..L-1, then xp = floor(points/4).
-// Past 99 the cap rises to 9999 (Defence, Hitpoints, Prayer and Slayer),
-// 30,000 for the life skills and 99999 for the fighting skills (Melee, Ranged
-// and Magic): each further level costs what 98->99 did, growing gently
-// (+1/150 per level), instead of RS's runaway doubling.
+// The original curve follows OSRS through 99, then raises each level's cost
+// at a steady rate. The current skill curve gradually adds 15% to those
+// per-level costs by level 60. XP awards use their own rules.
 import { SKILLS } from './skills.js';
 
 export const MAX_LEVEL = 9999;
@@ -18,8 +15,13 @@ export const LIFE_SKILLS = new Set(SKILLS.filter((s) => s.group !== 'combat').ma
 /** The level cap for a skill. */
 export const maxLevelFor = (id) => (COMBAT_SKILLS.has(id) ? COMBAT_MAX_LEVEL : LIFE_SKILLS.has(id) ? LIFE_MAX_LEVEL : MAX_LEVEL);
 const RS_MAX = 99;
+const CURVE_RAMP_FROM = 10;
+const CURVE_RAMP_TO = 60;
+const CURVE_INCREASE = .15;
+export const SKILL_XP_REVISION = 1;
+export const saveUsesLegacySkillXp = (save) => (save?.skillXpRevision ?? 0) < SKILL_XP_REVISION;
 
-export const XP_TABLE = (() => {
+const LEGACY_XP_TABLE = (() => {
   const table = [0, 0]; // index by level; level 1 = 0 xp.
   let points = 0;
   for (let lvl = 1; lvl < RS_MAX; lvl++) {
@@ -33,13 +35,22 @@ export const XP_TABLE = (() => {
   return table;
 })();
 
+export const XP_TABLE = (() => {
+  const table = LEGACY_XP_TABLE.slice(0, CURVE_RAMP_FROM + 1);
+  for (let level = CURVE_RAMP_FROM + 1; level <= COMBAT_MAX_LEVEL; level++) {
+    const span = LEGACY_XP_TABLE[level] - LEGACY_XP_TABLE[level - 1];
+    const ramp = Math.min(1, (level - CURVE_RAMP_FROM) / (CURVE_RAMP_TO - CURVE_RAMP_FROM));
+    table[level] = table[level - 1] + Math.round(span * (1 + CURVE_INCREASE * ramp));
+  }
+  return table;
+})();
+
 export const MAX_XP = XP_TABLE[MAX_LEVEL];
 /** The most xp a skill can hold (its cap's xp). */
 export const maxXpFor = (id) => XP_TABLE[maxLevelFor(id)];
 
-/** Life-skill XP multiplier at a level: 1 up to 99, then 1 + (L-99)/150, the
- *  same slope as the cost of a level past 99 (XP_TABLE above), so every level
- *  past 99 takes about as long at the same activity as 98->99 did. */
+/** Life-skill XP award multiplier. Its post-99 slope matches the underlying
+ *  curve so equal activities stay at a similar pace above 99. */
 export const pastCapXpMult = (level) => 1 + Math.max(0, level - RS_MAX) / 150;
 
 /** How far `level` has come from `from` (where a life-skill bonus used to stop)
@@ -67,33 +78,55 @@ export const pastSure = (p, level) => {
   return span > 0 && over > 1e-9 ? over / span : 0;
 };
 
-/** Level (1..cap) for a given total xp (binary search: skills ask this a lot). */
-export function levelForXp(xp, cap = MAX_LEVEL) {
+function levelInCurve(table, xp, cap) {
   let lo = 1, hi = cap;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (XP_TABLE[mid] <= xp) lo = mid; else hi = mid - 1;
+    if (table[mid] <= xp) lo = mid; else hi = mid - 1;
   }
   return lo;
 }
 
+/** Level (1..cap) for a given total xp (binary search: skills ask this a lot). */
+export const levelForXp = (xp, cap = MAX_LEVEL) => levelInCurve(XP_TABLE, xp, cap);
+export const legacyLevelForXp = (xp, cap = MAX_LEVEL) => levelInCurve(LEGACY_XP_TABLE, xp, cap);
+
 /** Total xp required to be exactly at the start of `level`. */
-export function xpForLevel(level) {
-  return XP_TABLE[Math.min(COMBAT_MAX_LEVEL, Math.max(1, level))];
+const levelIndex = (level) => Math.min(COMBAT_MAX_LEVEL, Math.max(1, level));
+export const xpForLevel = (level) => XP_TABLE[levelIndex(level)];
+export const legacyXpForLevel = (level) => LEGACY_XP_TABLE[levelIndex(level)];
+
+function curveProgress(table, xp, cap) {
+  const lvl = levelInCurve(table, xp, cap);
+  if (lvl >= cap) return 1;
+  return (xp - table[lvl]) / (table[lvl + 1] - table[lvl]);
 }
 
 /** Progress (0..1) of `xp` between its current level and the next. */
-export function levelProgress(xp, cap = MAX_LEVEL) {
-  const lvl = levelForXp(xp, cap);
-  if (lvl >= cap) return 1;
-  const cur = XP_TABLE[lvl];
-  const next = XP_TABLE[lvl + 1];
-  return (xp - cur) / (next - cur);
+export const levelProgress = (xp, cap = MAX_LEVEL) => curveProgress(XP_TABLE, xp, cap);
+export const legacyLevelProgress = (xp, cap = MAX_LEVEL) => curveProgress(LEGACY_XP_TABLE, xp, cap);
+
+function curveXpToNext(table, xp, cap) {
+  const lvl = levelInCurve(table, xp, cap);
+  return lvl >= cap ? 0 : table[lvl + 1] - xp;
 }
 
 /** XP remaining to next level (0 if maxed). */
-export function xpToNext(xp, cap = MAX_LEVEL) {
-  const lvl = levelForXp(xp, cap);
-  if (lvl >= cap) return 0;
-  return XP_TABLE[lvl + 1] - xp;
+export const xpToNext = (xp, cap = MAX_LEVEL) => curveXpToNext(XP_TABLE, xp, cap);
+export const legacyXpToNext = (xp, cap = MAX_LEVEL) => curveXpToNext(LEGACY_XP_TABLE, xp, cap);
+
+function translateXp(xp, cap, from, to) {
+  if (xp <= 0) return 0;
+  const level = levelInCurve(from, xp, cap);
+  if (level >= cap) return to[cap];
+  const offset = xp - from[level], span = from[level + 1] - from[level];
+  const next = to[level + 1], newSpan = next - to[level];
+  const translated = to[level] + offset / span * newSpan;
+  // A fractional amount just below a threshold can round up at high levels.
+  return translated < next ? translated : next - next * Number.EPSILON;
 }
+
+/** Preserve the save's level and its fraction towards the next threshold. */
+export const migrateLegacySkillXp = (id, xp) => translateXp(xp, maxLevelFor(id), LEGACY_XP_TABLE, XP_TABLE);
+/** Express current XP on the original scale for the combined Dance rating. */
+export const legacyEquivalentXp = (xp) => translateXp(xp, COMBAT_MAX_LEVEL, XP_TABLE, LEGACY_XP_TABLE);

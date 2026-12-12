@@ -1,7 +1,7 @@
 # A-Worthy Adventure 🇸🇬⚔️
 
 A self-contained, browser-based **RuneScape-style RPG** with a light Singapore
-theme. Tile world, click-to-move pathfinding, the authentic Old School RuneScape
+theme. Tile world, click-to-move pathfinding, an Old School RuneScape-inspired
 XP curve, gatherable skills, turn-based combat on a 0.6s game tick, a 28-slot
 inventory, worn equipment, banking, shops, NPC dialogue, and a classic tabbed
 HUD with a live minimap — all in **vanilla JavaScript with zero dependencies**.

@@ -34,6 +34,9 @@ import { CLASS_EQUIPMENT } from './classEquipment.js';
 import { TRADE_ITEMS } from './islandTrades.js';
 import { PROFESSIONS } from './professions.js';
 import { AWORTHY_CREST, AWORTHY_EQUIPMENT, AWORTHY_WEAR_LEVEL, aworthyBonuses } from './aworthyEquipment.js';
+import { ARMOUR_SIDEGRADES } from './armourAlternatives.js';
+import { WEAPON_SIDEGRADES } from './weaponSidegrades.js';
+import { ACCESSORY_SIDEGRADES } from './accessorySidegrades.js';
 
 import { aOrAn, AOrAn } from '../core/utils.js';
 const RAW = {
@@ -1219,6 +1222,7 @@ const FAMILY_STAT = {
   robes: (r) => ({ pierce: 1 + Math.floor(r / 25), magPct: 1 + Math.floor(r / 30) }),   // casters' Magic bonus %
   dancewear: (r) => ({ pierce: 1 + Math.floor(r / 25), lifesteal: 1 + Math.floor(r / 60) }),
 };
+Object.assign(RAW, ARMOUR_SIDEGRADES);
 for (const [id, it] of Object.entries(RAW)) {
   const eq = it.equip;
   if (!eq) continue;
@@ -1272,6 +1276,7 @@ for (const [bossId, rewards] of Object.entries(BOSS_REWARDS)) {
   }
 }
 Object.assign(UNIQUE_TYPE, _SIG.types);
+Object.assign(RAW, WEAPON_SIDEGRADES);
 // Shortbows are close-range bows: a quarter of the reach they had, but every
 // shot looses a spread of three arrows (see SHORTBOW_ARROWS in game.js).
 export const SHORTBOW_RANGE_MULT = 0.25;
@@ -1574,6 +1579,7 @@ for (const [id, name, slot, req, bonuses, value, , , , examine, style, artFrom] 
 for (const [id, name, slot, req, bonuses, value, examine] of TEXTILE_ACCESSORIES) {
   RAW[id] = { name, icon: slot === 'ring' ? '💍' : '📿', value, examine, equip: { slot, req, bonuses } };
 }
+Object.assign(RAW, ACCESSORY_SIDEGRADES);
 
 // ---- Stronger rings and amulets ----
 // The owner found jewellery too weak to matter (an eternal amulet gave +26

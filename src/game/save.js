@@ -29,7 +29,7 @@ import { OBJECTS } from '../data/objects.js';
 import { ITEMS } from '../data/items.js';
 import { NPCS } from '../data/npcs.js';
 import { ARMOUR_FAMILY, SECONDARY_WEAPON, equivalentArmour, equivalentWeapon } from '../data/classes.js';
-import { maxXpFor } from '../data/xp.js';
+import { maxXpFor, saveUsesLegacySkillXp, SKILL_XP_REVISION } from '../data/xp.js';
 import { EQUIP_SLOTS, corsairParang, offhandBlocked } from './equipment.js';
 import { gearBySlot, meetsReq } from './gear.js';
 import { applyCarry, planCarry } from './carry.js';
@@ -98,6 +98,7 @@ export function snapshot(game) {
       name: game.player.name,
     },
     skills: game.skills.serialize(),
+    skillXpRevision: SKILL_XP_REVISION,
     inventory: game.inventory.serialize(),
     equipment: game.equipment.serialize(),
     bank: game.bank.serialize(),
@@ -358,6 +359,7 @@ export function loadGame(game) {
     loadFields(game, data);
     migrateDeliveryRider(game, data);
     loadFirstJourney(game, data.firstJourney);
+    if (saveUsesLegacySkillXp(data)) rebaseQuestXp(game, data.skills);
     game.islandLife = data.islandLife ? restoreIslandLife(data.islandLife) : undefined;
     game.resumeTask = readResumeTask(game, data.resumeTask);
   } catch (err) {
@@ -368,6 +370,26 @@ export function loadGame(game) {
     throw err;
   }
   return true;
+}
+
+/** Keep the XP gained during an active lesson, measured against its saved start. */
+function rebaseQuestXp(game, oldXp) {
+  const rebase = (id, baseline) => {
+    const amount = oldXp?.[id];
+    const previous = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+    const earned = previous - (Number.isFinite(baseline) ? baseline : 0);
+    return game.skills.xp[id] - earned;
+  };
+  const journey = game.firstJourney;
+  if (journey?.phase === 'field' && journey.route === 'gather') {
+    journey.baseline = rebase('woodcutting', journey.baseline);
+  }
+  for (const id of ['life_skills', 'life_skills_adv', 'life_skills_wild']) {
+    const { q, stages } = game._lifeLine(id);
+    if (q.state !== 'active') continue;
+    const stage = stages[q.stage - 1];
+    if (stage?.need.xp) q.base = rebase(stage.skill, q.base);
+  }
 }
 
 function canLoadAt(game, tile) {
@@ -500,7 +522,7 @@ function migrateDeliveryRider(game, data) {
 }
 
 function loadFields(game, data) {
-  game.skills.load(data.skills);
+  game.skills.loadSave(data);
   game.inventory.load(data.inventory);
   game.equipment.load(data.equipment);
   game.bank.load(data.bank);

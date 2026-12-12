@@ -21,7 +21,7 @@ import { REGION_LINES } from '../data/regionQuests.js';
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { ALIGN_TIERS, alignmentTier } from '../data/alignment.js';
 import { QUESTS } from '../data/quests.js';
-import { xpForLevel } from '../data/xp.js';
+import { legacyXpForLevel } from '../data/xp.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
@@ -49,8 +49,8 @@ export function payMoral(game, c, side) {
   if (side === 'good') game.addGood(c.karma); else game.addEvil(c.karma);
   const gains = [`${c.karma} ${side} karma`], fl = game.fightLevel();
   if (c.skill && c.xp) {
-    // A share of the XP to the skill's next level, so it matters at any level.
-    const lvl = game.skills.level(c.skill), need = xpForLevel(lvl + 1) - xpForLevel(lvl);
+    // Keep the level-scaled award on its original XP schedule.
+    const lvl = game.skills.level(c.skill), need = legacyXpForLevel(lvl + 1) - legacyXpForLevel(lvl);
     const xp = Math.max(1, Math.round(need * c.xp / XP_RATE / game.skills.lifeXpMult(c.skill)));
     gains.push(`${xpText(game.skills.addXp(c.skill, xp))} ${SKILL_BY_ID[c.skill]?.name || c.skill} XP`);
   }

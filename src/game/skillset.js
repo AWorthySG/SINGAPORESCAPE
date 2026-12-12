@@ -1,5 +1,6 @@
 import { SKILL_IDS, SKILL_BY_ID, startLevel } from '../data/skills.js';
-import { levelForXp, xpForLevel, maxLevelFor, maxXpFor, pastCapXpMult } from '../data/xp.js';
+import { levelForXp, xpForLevel, maxLevelFor, maxXpFor, pastCapXpMult,
+  legacyEquivalentXp, legacyLevelForXp, migrateLegacySkillXp, saveUsesLegacySkillXp } from '../data/xp.js';
 import { XP_RATE, LIFE_XP_BOOST } from '../config.js';
 
 /** An XP amount as a chat line prints it: whole, with thousands commas. */
@@ -105,7 +106,12 @@ export class Skills {
    *  overall combat rating and attribute point progression. */
   agilityForCombatRating() {
     if (this.agilityOnly()) return this.agility;
-    return this._levelOf('legacyDance', this.xp.agility + this.xp.ranged, maxLevelFor('ranged'));
+    const { agility, ranged } = this.xp, cached = this._lvl.legacyDance;
+    if (cached && cached.agility === agility && cached.ranged === ranged) return cached.lvl;
+    const combined = legacyEquivalentXp(agility) + legacyEquivalentXp(ranged);
+    const lvl = legacyLevelForXp(combined, maxLevelFor('ranged'));
+    this._lvl.legacyDance = { agility, ranged, lvl };
+    return lvl;
   }
 
   /** Combat level: the RuneScape formula up to 100, then it climbs much more
@@ -143,10 +149,12 @@ export class Skills {
 
   serialize() { return { ...this.xp }; }
 
-  load(data) {
+  loadSave(save) { this.load(save?.skills, saveUsesLegacySkillXp(save)); }
+
+  load(data, legacyCurve = false) {
     if (!data) return;
     for (const id of SKILL_IDS) {
-      if (typeof data[id] === 'number') this.xp[id] = data[id];
+      if (Number.isFinite(data[id])) this.xp[id] = legacyCurve ? migrateLegacySkillXp(id, data[id]) : data[id];
     }
     // Floor every skill up to its starting baseline so older / weak saves
     // automatically receive the buffed starting stats.
