@@ -107,6 +107,7 @@ export function perfText(f) {
   lines.push(`canvas ${f.canvasW}×${f.canvasH} · ${f.dpr.toFixed(2)} of ${+f.deviceDpr.toFixed(2)}x`);
   const quality = f.performanceDepth ? 'Performance 2.5D' : `low gfx ${f.low ? 'on' : 'off'}`;
   lines.push(`res ${Math.round(f.autoScale * 100)}% · trim ${f.trim ? 'on' : 'off'} · ${quality}`);
+  if (typeof f.webglTerrain === 'boolean') lines.push(f.webglTerrain ? 'Terrain · WebGL' : 'Terrain · Canvas fallback');
   lines.push(`mobs ${f.drawn} drawn · ${f.alive} alive near`);
   lines.push(`bag ${f.bagUsed}/${f.bagSize} · chat ${f.chat.toFixed(1)} lines/s`);
   if (f.menus?.length) lines.push('Menu opening (ms, p50 / p95)', ...f.menus.map(({ name, count, p50, p95 }) =>
@@ -117,10 +118,11 @@ export function perfText(f) {
 export class PerfHud {
   /** `scale()` gives main.js's resolution step for slow frames (autoScale).
    *  Without a page (the tests) it keeps its words in `text` alone. */
-  constructor(game, canvas, scale = () => 1) {
+  constructor(game, canvas, scale = () => 1, usesWebGLTerrain = () => undefined) {
     this.game = game;
     this.canvas = canvas;
     this.scale = scale;
+    this.usesWebGLTerrain = usesWebGLTerrain;
     // The last CAP frames, a ring: when each was, its gap, and its timings.
     this.at = new Float64Array(CAP); this.gap = new Float64Array(CAP);
     this.upd = new Float64Array(CAP); this.ren = new Float64Array(CAP); this.work = new Float64Array(CAP);
@@ -204,6 +206,7 @@ export class PerfHud {
       ...(frameFigures(g.subarray(0, n), u.subarray(0, n), r.subarray(0, n), w.subarray(0, n)) || { frames: 0 }),
       canvasW: c?.width || 0, canvasH: c?.height || 0, dpr: cam?.dpr || 1,
       deviceDpr: typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, autoScale: this.scale(),
+      webglTerrain: this.usesWebGLTerrain(),
       trim: !!game.fxTrim, low: !!game.lowFx, performanceDepth: !!game.performanceDepth, drawn: counts.drawn, alive: counts.alive,
       bagUsed: bag.used, bagSize: bag.size, chat: perSecond(this.chatHist),
       menus: menuFigures(this.menuSamples),

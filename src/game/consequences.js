@@ -216,7 +216,7 @@ export function followBukitTimahShortcut(game) {
       game._placePlayer(exit.x, exit.y);
       game.activeRoute = null;
       game.updateRegion();
-      game.bus.emit('travel-arrived');
+      game._travelArrived();
       game.msg('You follow the lanterns through Hill Passage and emerge on the Bukit Timah trail.', 'system');
     };
     if (game.beginAction({ type: 'travelboard', target, resume, manualTravel: true }, target, false, path)) {

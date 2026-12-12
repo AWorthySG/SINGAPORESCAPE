@@ -20,7 +20,7 @@ import { worldCutout } from './worldcutout.js';
 //  - The far edge fades into a light haze in the sky's colour, with a few
 //    soft wisps drifting slower than the ground (a parallax layer).
 //
-// Low graphics, headless runs and the setting turned off keep the flat view.
+// Low graphics, headless runs and the setting turned off keep the flat camera.
 // Cast shadows also work on the flat ground at full graphics. Reduce motion
 // keeps the tilt still: no lean-in during fights, no easing, no drifting wisps.
 
@@ -239,7 +239,7 @@ export class DepthView {
    *  is returned scaled and clipped to the visible trapezoid, filled with
    *  `bg` or cleared for a transparent pass when `bg` is null. Returns null
    *  when there is no 2D context. */
-  begin(pj, D, bg, trim = false, performanceDepth = false) {
+  begin(pj, D, bg, trim = false, performanceDepth = false, maxTextureSize = Infinity) {
     if (!this.ok) return null;
     if (!this.buf) {
       try { this.buf = document.createElement('canvas'); this.g = this.buf.getContext('2d'); } catch { this.g = null; }
@@ -248,9 +248,10 @@ export class DepthView {
     const area = Math.max(1, pj.fw * pj.fh);
     const screens = area / Math.max(1, pj.vw * pj.vh);
     const baseScale = D * (trim ? GROUND_RES_TRIM : GROUND_RES) * Math.min(1, Math.sqrt(GROUND_SCREENS / screens));
-    const G = this.G = performanceDepth && bg === null
+    const scale = performanceDepth && bg === null
       ? Math.min(baseScale * GROUND_FX_RES, Math.sqrt(GROUND_FX_PIXELS / area))
       : baseScale;
+    const G = this.G = Math.min(scale, (maxTextureSize - 1) / Math.max(1, pj.fw, pj.fh));
     const w = Math.ceil(pj.fw * G), h = Math.ceil(pj.fh * G);
     if (this.buf.width !== w || this.buf.height !== h) { this.buf.width = w; this.buf.height = h; }
     const g = this.g;

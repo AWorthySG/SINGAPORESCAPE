@@ -96,6 +96,8 @@ test('bag counts, chat lines a second, and the readout lines', () => {
   // Quick frames keep a decimal; before any frame there is nothing to time yet.
   assert.match(perfText({ ...fig, fps: 60, frameMs: 16.67, p50: 16.6, p95: 18.25 }), /^60\.0 fps · frame p50 16\.6 · p95 18\.3\nscript 75\.0 of 16\.7 ms a frame/);
   assert.match(perfText({ ...fig, frames: 0 }), /^measuring…\ncanvas 780×1688/);
+  assert.match(perfText({ ...fig, webglTerrain: true }), /Terrain · WebGL/);
+  assert.match(perfText({ ...fig, webglTerrain: false }), /Terrain · Canvas fallback/);
 });
 
 test('the readout runs headless on a real game: frames, the window, pauses, chat, bag and canvas', () => {

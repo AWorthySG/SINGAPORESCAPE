@@ -170,7 +170,7 @@ const FLOOR_DETAILS = [
   { x: 191, y: 54, width: 2, deck: true, threshold: true },
 ];
 
-let skylineImage;
+let skylineImage, ferryDeckImage;
 const signPaint = {};
 
 /** A transport board shared by the street and its directions sheet. */
@@ -255,9 +255,16 @@ export function drawDistrictFloors(ctx, world, ox, oy, vw, vh, deckImage) {
     for (let col = 0; col < width; col++) {
       const ground = world.terrainAt(x + col, y), left = sx + col * TILE;
       if (deck && ground === TERRAIN.STONE) {
-        if (deckImage?.complete && deckImage.naturalWidth) {
-          const size = deckImage.naturalWidth / 4;
-          ctx.drawImage(deckImage, (x + col) % 4 * size, y % 4 * size, size, size, left, sy, TILE + .5, TILE + .5);
+        // WebGL does not request the Canvas ground texture set. Load just
+        // this shared material when the ferry deck first enters view.
+        if (!deckImage && !ferryDeckImage && typeof Image !== 'undefined') {
+          ferryDeckImage = new Image();
+          ferryDeckImage.src = 'assets/world/ground-wood.webp';
+        }
+        const image = deckImage?.complete && deckImage.naturalWidth ? deckImage : ferryDeckImage;
+        if (image?.complete && image.naturalWidth) {
+          const size = image.naturalWidth / 4;
+          ctx.drawImage(image, (x + col) % 4 * size, y % 4 * size, size, size, left, sy, TILE + .5, TILE + .5);
         } else {
           ctx.fillStyle = '#be986c';
           ctx.fillRect(left, sy, TILE, TILE);
@@ -331,9 +338,9 @@ function drawPlazaPavers(ctx, x, y, tx, ty) {
 const SKYLINE_WIDTH = 328, SKYLINE_HEIGHT = 82, SKYLINE_REFLECTION = 14;
 const SKYLINE_FRAME = [7, 128, 1043, 261];  // building paint without the transparent margin
 
-function marinaSkyline(world, ox, oy, vw, vh) {
+function marinaSkyline(world, ox, oy, vw, vh, waterDrop) {
   const { x, y } = sceneryFor(world).skyline;
-  const px = (x + .5) * TILE - ox, py = (y + .25) * TILE - oy;
+  const px = (x + .5) * TILE - ox, py = (y + .25) * TILE - oy + waterDrop;
   const left = px - SKYLINE_WIDTH / 2;
   if (left + SKYLINE_WIDTH < 0 || left > vw || py + SKYLINE_REFLECTION < 0 || py - SKYLINE_HEIGHT > vh) return;
   if (world.terrainAt(x, y) !== TERRAIN.WATER || typeof Image === 'undefined') return;
@@ -346,11 +353,13 @@ function marinaSkyline(world, ox, oy, vw, vh) {
 }
 
 /** The painted buildings stand upright over their row of water. */
-export function collectMarinaSkyline(drawables, getCtx, world, ox, oy, vw, vh) {
-  const skyline = marinaSkyline(world, ox, oy, vw, vh);
+export function collectMarinaSkyline(drawables, getCtx, world, ox, oy, vw, vh, waterDrop = 0) {
+  const skyline = marinaSkyline(world, ox, oy, vw, vh, waterDrop);
   if (!skyline) return;
   const { left, py, sortY } = skyline;
-  drawables.push({ sortY, z: 1, draw: () => {
+  // Keep the same depth as surrounding scenery while projecting the body
+  // and its reflection from the same lowered waterline.
+  drawables.push({ sortY, z: 1, lift: -waterDrop, draw: () => {
     const ctx = getCtx();
     ctx.save();
     ctx.globalAlpha *= .92;
@@ -360,8 +369,8 @@ export function collectMarinaSkyline(drawables, getCtx, world, ox, oy, vw, vh) {
 }
 
 /** Only the reflection follows the plane of the water. */
-export function drawMarinaSkylineReflection(ctx, world, ox, oy, vw, vh) {
-  const skyline = marinaSkyline(world, ox, oy, vw, vh);
+export function drawMarinaSkylineReflection(ctx, world, ox, oy, vw, vh, waterDrop = 0) {
+  const skyline = marinaSkyline(world, ox, oy, vw, vh, waterDrop);
   if (!skyline) return;
   const { left, py } = skyline;
   ctx.save();

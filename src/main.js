@@ -130,7 +130,7 @@ function showPerf(on) {
   if (!on) { perfHud?.remove(); perfHud = null; ui.measureMenuOpen = null; return; }
   import('./ui/perfhud.js').then((m) => {
     if (ui.perfOn && !perfHud) {
-      perfHud = new m.PerfHud(game, canvas, () => autoScale);
+      perfHud = new m.PerfHud(game, canvas, () => autoScale, () => renderer._islandFrame);
       ui.measureMenuOpen = (name, visible) => perfHud?.menuOpen(name, visible);
     }
   }).catch(() => {});
@@ -225,6 +225,7 @@ function resize() {
 }
 window.addEventListener('resize', () => { viewportChanged = true; redraw(); });
 resize();
+game.bus.on('terrainBackendChanged', redraw);
 game.bus.on('travel-arrived', () => {
   const arrival = game.player.renderCenter();
   game.camera.follow(arrival.x, arrival.y, 1, game.world);

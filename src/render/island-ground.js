@@ -1,6 +1,6 @@
 import { TILE } from '../config.js';
 import { MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
-import { GROUND_CHUNK, buildGroundChunk } from './island-mesh.js';
+import { GROUND_CHUNK, ISLAND_OCEAN_RGB, buildGroundChunk } from './island-mesh.js';
 
 const CHUNK_PX = GROUND_CHUNK * TILE;
 const MAX_LIFT = (MAX_LEVEL + 1) * RELIEF_STEP;
@@ -104,10 +104,11 @@ function program(gl, vertex, fragment, attributes, uniforms) {
 }
 
 export class IslandGround {
-  constructor() {
+  constructor(onContextChange) {
     this.canvas = null;
     this.gl = null;
     this.attempted = false;
+    this.onContextChange = onContextChange;
     this.chunks = new Map();
     this.world = this.terrain = this.relief = null;
     this.textureWidth = this.textureHeight = 0;
@@ -128,8 +129,12 @@ export class IslandGround {
           event.preventDefault();
           this.gl = null;
           this.chunks.clear();
+          this.onContextChange?.(false);
         });
-        canvas.addEventListener('webglcontextrestored', () => this._open());
+        canvas.addEventListener('webglcontextrestored', () => {
+          this._open();
+          this.onContextChange?.(!!this.gl);
+        });
       }
       const gl = this.canvas.getContext('webgl', { alpha: false, antialias: false, depth: true });
       if (!gl || gl.isContextLost()) return;
@@ -158,7 +163,9 @@ export class IslandGround {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.clearColor(22 / 255, 36 / 255, 26 / 255, 1);
+      // Border water vertices use this same colour, so the sea continues
+      // beyond the loaded map without building or caching extra chunks.
+      gl.clearColor(...ISLAND_OCEAN_RGB, 1);
       this.ground = ground;
       this.overlay = overlay;
       this.corners = corners;

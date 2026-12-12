@@ -6,6 +6,7 @@ import { Game } from '../src/game/game.js';
 import { collectMarinaSkyline, drawDistrictFloors, drawMarinaSkylineReflection, visibleDistrictScenery } from '../src/render/districtscenery.js';
 import { wayfindingInfo } from '../src/game/wayfinding.js';
 import { servingPose, ticketPresence } from '../src/render/streetlife.js';
+import { ISLAND_WATER_DROP } from '../src/render/island-mesh.js';
 
 const viewpoints = [
   { x: 447, y: 154, art: 'tiled_planter' }, // Transit Road
@@ -61,28 +62,58 @@ test('doorstep tiles reach the path and decorative paving leaves the terrain as 
   assert.deepEqual([...terrain], original);
 });
 
+test('the ferry deck shares painted wood with and without the Canvas terrain textures', () => {
+  const previous = globalThis.Image;
+  const painted = [];
+  globalThis.Image = class { complete = true; naturalWidth = 128; };
+  try {
+    const world = {
+      ferryLinks: [{ id: 'changi-ubin' }],
+      terrainAt: (x, y) => x === 189 && y === 51 ? TERRAIN.STONE : TERRAIN.WATER,
+    };
+    const ctx = { fillRect() {}, drawImage: (img, ...rects) => painted.push([img, ...rects]) };
+    const view = [189 * 32, 51 * 32, 32, 32];
+    drawDistrictFloors(ctx, world, ...view);
+    drawDistrictFloors(ctx, world, ...view);
+    const canvasWood = { complete: true, naturalWidth: 128, src: 'assets/world/ground-wood.webp' };
+    drawDistrictFloors(ctx, world, ...view, canvasWood);
+    assert.equal(painted.length, 3);
+    assert.equal(painted[0][0].src, canvasWood.src);
+    assert.equal(painted[1][0], painted[0][0], 'the deck reuses its first image');
+    assert.equal(painted[2][0], canvasWood);
+    assert.deepEqual(painted[0].slice(1), painted[2].slice(1));
+  } finally {
+    if (previous === undefined) delete globalThis.Image;
+    else globalThis.Image = previous;
+  }
+});
+
 test('Marina buildings use upright depth sorting and their reflection starts at the same waterline', () => {
   const previous = globalThis.Image;
   globalThis.Image = class { complete = true; naturalWidth = 1056; naturalHeight = 513; };
   try {
     const world = { terrainAt: () => TERRAIN.WATER };
-    const drawables = [], painted = [], flips = [];
-    const ctx = { globalAlpha: 1, save() {}, restore() {},
-      translate(x, y) { flips.push([x, y]); }, scale(x, y) { flips.push([x, y]); },
-      drawImage(image, ...rects) { painted.push([image.src, ...rects]); },
-    };
     const view = [191 * 32 - 140, 173 * 32 - 100, 480, 300];
-    drawMarinaSkylineReflection(ctx, world, ...view);
-    collectMarinaSkyline(drawables, () => ctx, world, ...view);
-    assert.equal(painted.length, 1, 'only water paint belongs on the ground pass');
-    assert.equal(drawables.length, 1, 'the city joins the upright objects');
-    assert.deepEqual(flips, [[0, 108], [1, -1]]);
-    assert.equal(drawables[0].sortY * 32 + 12 - view[1], 108);
-    drawables[0].draw();
-    assert.equal(painted[0][0], 'assets/places/marina-bay-skyline.webp');
-    assert.deepEqual(painted[1].slice(0, 5), painted[0].slice(0, 5), 'both layers use the same cropped buildings');
-    assert.equal(painted[0][6] + painted[0][8], 0, 'the flipped reflection begins at the waterline');
-    assert.equal(painted[1][6] + painted[1][8], 108, 'the skyline reaches down to the waterline');
+    for (const drop of [0, ISLAND_WATER_DROP]) {
+      const drawables = [], painted = [], flips = [];
+      const ctx = { globalAlpha: 1, save() {}, restore() {},
+        translate(x, y) { flips.push([x, y]); }, scale(x, y) { flips.push([x, y]); },
+        drawImage(image, ...rects) { painted.push([image.src, ...rects]); },
+      };
+      const waterline = 108 + drop;
+      drawMarinaSkylineReflection(ctx, world, ...view, drop);
+      collectMarinaSkyline(drawables, () => ctx, world, ...view, drop);
+      assert.equal(painted.length, 1, 'only water paint belongs on the ground pass');
+      assert.equal(drawables.length, 1, 'the city joins the upright objects');
+      assert.deepEqual(flips, [[0, waterline], [1, -1]]);
+      const { sortY, lift } = drawables[0];
+      assert.equal(sortY * 32 + 12 - view[1] - lift, waterline);
+      drawables[0].draw();
+      assert.equal(painted[0][0], 'assets/places/marina-bay-skyline.webp');
+      assert.deepEqual(painted[1].slice(0, 5), painted[0].slice(0, 5), 'both layers use the same cropped buildings');
+      assert.equal(painted[0][6] + painted[0][8], 0, 'the flipped reflection begins at the waterline');
+      assert.equal(painted[1][6] + painted[1][8], waterline, 'the skyline reaches down to the waterline');
+    }
   } finally {
     if (previous === undefined) delete globalThis.Image;
     else globalThis.Image = previous;

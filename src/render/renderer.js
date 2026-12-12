@@ -95,7 +95,7 @@ import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging
 import { namePill, drawPill, pillRes, PILL_ROW } from './namepill.js';
 import { wayfindingSign } from './wayfindingArt.js';
 import { OverheadLayout } from './overheadlayout.js';
-import { applyRow, applyScreen, projectFlat, rowBoxOff } from './projection.js';
+import { applyRow, applyScreen, makeProjection, projectFlat, rowBoxOff } from './projection.js';
 import { bakeRelief, reliefTouches, rimOver, traceGroundTile, RELIEF_SPILL } from './relief.js';
 import { tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
@@ -232,7 +232,7 @@ export class Renderer {
     this._lastT = 0;
     this.groundTex = undefined;   // painted terrain only loads when the Canvas path needs it
     this.depth = new DepthView();    // the depth view: tilted ground, cast shadows, haze (depthview.js)
-    this.island = new IslandGround();
+    this.island = new IslandGround((active) => game.bus?.emit?.('terrainBackendChanged', { active }));
     this.islandWater = new IslandWater();
     this.depthGuard = new DepthGuard();   // pauses it on a device that truly can't keep up, and tries again later
     this._pj = null;                 // this frame's projection while tilted (projection.js), else null
@@ -345,7 +345,6 @@ export class Renderer {
     }
     this._pj = pj;
     this._vw = vw; this._vh = vh;
-    this.depthGuard.frame(game, !!pj, rawDt);   // a device that truly can't keep up goes flat for a while (depthview.js)
     const night = 1 - game.daylightFactor(); // 0 (noon) .. 1 (midnight) — lights, fireflies
     // Shadows lean and stretch with the sun (shadows.js); low graphics keeps the plain ones.
     const dayPhase = game.dayPhase();
@@ -370,18 +369,33 @@ export class Renderer {
     }
     const heroSprite = game.player.alive ? playerSpriteOptions(game, heroAnim, timeMs, calm) : null;
 
-    // WebGL supplies terrain in the depth view. The existing ground effects
-    // still paint in flat coordinates on a transparent layer above it.
-    let island = !!(pj && this.island.ready);
-    const ground = pj ? this.depth.begin(pj, dpr, island ? null : '#16241a', !!game.fxTrim, !!game.performanceDepth) : null;
+    // WebGL draws the terrain at any camera angle. A tilted view projects
+    // ground effects from a transparent layer; flat effects draw straight over
+    // the terrain with no texture upload.
+    let island = this.island.ready;
+    const ground = pj ? this.depth.begin(pj, dpr, island ? null : '#16241a', !!game.fxTrim, !!game.performanceDepth,
+      island ? this.island.maxTextureSize : Infinity) : null;
     if (ground) ctx = this.ctx = ground;
     else if (pj) { pj = this._pj = null; cam.tilt = 0; ox = fox; oy = foy; vw = svw; vh = svh; this._vw = vw; this._vh = vh; }   // no canvas for it: flat, taps too
-    island &&= !!ground;
+    let terrainProjection = pj;
+    if (island && !ground) {
+      terrainProjection = this._flatGroundProjection ||= {};
+      if (terrainProjection.vw !== vw || terrainProjection.vh !== vh) makeProjection(0, vw, vh, terrainProjection);
+      terrainProjection.D = dpr;
+      const { width, height } = this.canvas;
+      island = this.island.warp(ctx, terrainProjection, dpr, width, height, W, ox, oy);
+      if (island) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this.depth.strips = 0;
+      }
+    }
+    this._terrainPj = island ? terrainProjection : null;
+    this.depthGuard.frame(game, !!pj, rawDt);
     cam.reliefSlopes = island;
     if (this._islandFrame !== island && this._waterCache) this._waterCache.t = -Infinity;
     this._islandFrame = island;
     if (!island && this.groundTex === undefined) this.groundTex = this._loadGroundTextures();
-    if (!ground) {
+    if (!ground && !island) {
       ctx.fillStyle = '#16241a';
       ctx.fillRect(0, 0, vw, vh);
     }
@@ -390,6 +404,7 @@ export class Renderer {
     const y0 = Math.max(0, Math.floor(oy / TILE) - 1);
     const x1 = Math.min(game.world.width - 1, Math.ceil((ox + vw) / TILE) + 1);
     const y1 = Math.min(game.world.height - 1, Math.ceil((oy + vh) / TILE) + 1);
+    const waterDrop = island ? ISLAND_WATER_DROP : 0;
 
     if (island || this.terrainCanvas) {
       // Blit the cached static terrain chunks for the visible slice, then animate water.
@@ -404,7 +419,6 @@ export class Renderer {
       } else this._drawTerrainChunks(ox, oy, vw, vh);
       if (!island || this._visChunks.length) {
         const wet = this._visChunks;
-        const waterDrop = island ? ISLAND_WATER_DROP : 0;
         if (this.tfx && wet) this.tfx.drawReflections(ctx, game, wet, ox, oy, vw, vh, timeMs, stillWater, heroAnim, heroSprite, waterDrop);
         // Brushstrokes, foam and water plants stay above the reflections.
         const foamDone = this._drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, stillWater, waterDrop);
@@ -416,18 +430,18 @@ export class Renderer {
     this.weather.update(game, fdt);
     const wx = this.weather.state;
     this.amb.update(game, fdt, timeMs, ox, oy, vw, vh, night, wx, trim, calm);
-    this.amb.drawWater(ctx, ox, oy, timeMs);
+    this.amb.drawWater(ctx, ox, oy - waterDrop, timeMs);
     drawDistrictFloors(ctx, W, ox, oy, vw, vh, this.groundTex?.[TERRAIN.WOOD]);
-    drawMarinaSkylineReflection(ctx, W, ox, oy, vw, vh);
+    drawMarinaSkylineReflection(ctx, W, ox, oy, vw, vh, waterDrop);
     // Rain rings, tidal flats and footprints sit on the terrain and water.
     // The raised deck covers them but still receives the shadows below.
-    this.weather.drawGround(ctx, game, ox, oy, vw, vh, timeMs, fdt, trim);
+    this.weather.drawGround(ctx, game, ox, oy, vw, vh, timeMs, fdt, trim, waterDrop);
     drawTidalFlats(ctx, W.tidalRoute, ox, oy, vw, vh);
     if (game.groundMarks) {
       game.groundMarks.wet = wx.wet; game.groundMarks.puddles = wx.wet > 0.03 && !trim && !wx.roofed && !this.weather.small();
       drawGroundMarks(ctx, game.groundMarks, ox, oy, vw, vh, game.playMs || 0, trim, calm);
     }
-    drawBoardwalkSurface(ctx, W, x0, y0, x1, y1, ox, oy);
+    drawBoardwalkSurface(ctx, W, x0, y0, x1, y1, ox, oy, waterDrop);
     const look = this.atmos.update(game, this._moodOf, fdt);
     const sky = (1 - wx.gloom * 0.84) * (1 - look.shade * 1.45) * (1 - look.cover);
     sun.sky = sky;
@@ -467,7 +481,7 @@ export class Renderer {
     // Depth-sorted drawables.
     const drawables = [];
     this._travelHitCount = 0;
-    collectMarinaSkyline(drawables, () => ctx, W, ox, oy, vw, vh);
+    collectMarinaSkyline(drawables, () => ctx, W, ox, oy, vw, vh, waterDrop);
     this.critters.collectStanding(main, W, ox, oy, drawables);
     if (this._rimSeen) this._rimSeen.clear(); else this._rimSeen = new Set();   // terrace lips redrawn this frame (_rimOcclude)
     const isLightSource = (o) => o.def.type === 'fire' || o.def.type === 'furnace' || o.def.type === 'range' ||
@@ -506,7 +520,7 @@ export class Renderer {
       const near = prop.scene ? p.x === prop.x && p.y === prop.y : prop.art
         ? Math.abs(p.x - prop.x) <= prop.span + 1 && p.y >= prop.y - prop.above && p.y <= prop.y + 1
         : Math.max(Math.abs(p.x - prop.x), Math.abs(p.y - prop.y)) <= 1;
-      const lf = prop.offshore && island ? -ISLAND_WATER_DROP : tileLift(W.relief, prop.x, prop.y);
+      const lf = prop.offshore ? -waterDrop : tileLift(W.relief, prop.x, prop.y);
       const sortY = prop.y + (prop.mounted ? .4 : prop.art ? (TILE / 2 + prop.foot - 12) / TILE : .18);
       drawables.push({ sortY, z: prop.mounted ? 1.1 : 1, lift: lf, draw: () => drawDistrictScenery(ctx, prop, ox, oy + lf, near ? .48 : 1) });
     }
@@ -871,6 +885,9 @@ export class Renderer {
       if (island && !this.island.warp(main, pj, dpr, width, height, W, ox, oy, this.depth.buf, this.depth.G)) {
         // Losing WebGL mid-frame should still leave a complete Canvas frame.
         island = this._islandFrame = cam.reliefSlopes = false;
+        this._terrainPj = null;
+        if (this._waterCache) this._waterCache.t = -Infinity;
+        if (this.groundTex === undefined) this.groundTex = this._loadGroundTextures();
         this.ctx = ground;
         ground.save();
         ground.globalCompositeOperation = 'destination-over';
@@ -939,7 +956,7 @@ export class Renderer {
     const destination = this._warmTravelTile();
     if (island && performance.now() - frameStart < 12) {
       const next = destination || (!trim && this._lookAhead()[0]);
-      if (next) this.island.warm(W, next, pj);
+      if (next) this.island.warm(W, next, terrainProjection);
     }
     this._warmRouteArt(vw, vh, frameStart, destination);
   }
@@ -1820,7 +1837,7 @@ export class Renderer {
   /** Copy a tile-wide strip of baked ground (flat px X.., top..bot) back over the scene. */
   _drawRimStrip(X, top, bot, ox, oy) {
     if (this._islandFrame) {
-      const { ctx, _pj: pj } = this;
+      const { ctx, _terrainPj: pj } = this;
       const canvas = this.island.canvas;
       const D = pj.D;
       const point = this._rimPoint ||= {};
@@ -1830,8 +1847,9 @@ export class Renderer {
       if (y1 <= y0) return;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      for (let y = y0; y < y1; y += 3) {
-        const height = Math.min(3, y1 - y);
+      const step = pj.tilt > 0 ? 3 : y1 - y0;
+      for (let y = y0; y < y1; y += step) {
+        const height = Math.min(step, y1 - y);
         const row = projectFlat(pj, x, top - oy + ((y + height / 2 - y0) / (y1 - y0)) * (bot - top), point);
         const left = Math.max(0, Math.round(row.x * D));
         const right = Math.min(canvas.width, Math.round((row.x + TILE * row.s) * D));
@@ -2071,7 +2089,7 @@ export class Renderer {
     const destination = this._warmTravelTile();
     if (!destination) return;
     const { world, camera } = this.game;
-    const pj = this._pj;
+    const pj = this._terrainPj || this._pj;
     const vw = pj?.fw ?? camera.viewW, vh = pj?.fh ?? camera.viewH;
     const start = performance.now();
     if (this._islandFrame && pj) this.island.warm(world, destination, pj);

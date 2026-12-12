@@ -231,7 +231,7 @@ export class Weather {
 
   /** Ground-level weather, drawn under everyone: puddle sheen on paths and
    *  ripples where rain hits water. */
-  drawGround(ctx, game, ox, oy, vw, vh, t, dt, low) {
+  drawGround(ctx, game, ox, oy, vw, vh, t, dt, low, waterDrop = 0) {
     const s = this.state;
     // The light pass paints the cloud shadows (drawCloudsInto); trimmed or low
     // graphics go without.
@@ -289,7 +289,7 @@ export class Weather {
         const tx = x0 + Math.floor(random() * (x1 - x0 + 1)), ty = y0 + Math.floor(random() * (y1 - y0 + 1));
         const tt = world.terrainAt(tx, ty);
         if (tt === TERRAIN.WATER) {
-          if (rp.length < RIPPLE_CAP) rp.push({ x: tx * TILE + random() * TILE, y: ty * TILE + random() * TILE, life: 0 });
+          if (rp.length < RIPPLE_CAP) rp.push({ x: tx * TILE + random() * TILE, y: ty * TILE + random() * TILE, life: 0, water: true });
           continue;
         }
         if (!paving(tt)) continue;
@@ -310,13 +310,14 @@ export class Weather {
         r.life += dt;
         if (r.life >= 650) { rp.splice(i, 1); continue; }
         const k = r.life / 650, spread = easeOut(k);
+        const y = r.y - oy + (r.water ? waterDrop : 0);
         ctx.globalAlpha = (1 - smooth(k)) * 0.62;
-        ctx.beginPath(); ctx.ellipse(r.x - ox, r.y - oy, 1.4 + spread * 9, 0.8 + spread * 5, 0, 0, TAU); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(r.x - ox, y, 1.4 + spread * 9, 0.8 + spread * 5, 0, 0, TAU); ctx.stroke();
         // A second, smaller ring a moment behind the first.
         if (k > 0.25) {
           const u = (k - 0.25) / 0.75;
           ctx.globalAlpha = Math.sin(u * Math.PI) * 0.34;
-          ctx.beginPath(); ctx.ellipse(r.x - ox, r.y - oy, 1 + u * 5, 0.7 + u * 3.4, 0, 0, TAU); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(r.x - ox, y, 1 + u * 5, 0.7 + u * 3.4, 0, 0, TAU); ctx.stroke();
         }
       }
       ctx.restore();
