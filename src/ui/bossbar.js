@@ -15,7 +15,7 @@ import { playIconHTML, mechIcon } from '../render/icons.js';
 import { foeDetails, targetTagParts } from '../render/worldlabels.js';
 import { raceBadgeSrc } from '../render/raceart.js';
 import { rankBadgeSrc } from '../render/rankart.js';
-import { rankOf } from '../data/npcs.js';
+import { ALL_BOSS_IDS, rankOf } from '../data/npcs.js';
 import { RACES } from '../data/races.js';
 import { setText } from './uifx.js';
 import { bossTypeOf } from '../game/combat.js';
@@ -250,19 +250,43 @@ function renderDebuffGroup(button, name, debuffs) {
   visible.forEach((debuff, index) => setText(button.children[index].lastElementChild, debuffCaption(debuff)));
 }
 
-function renderPortrait(button, foe, owner) {
+function fullPortrait(img, foe, owner) {
   const pr = actorPortrait(foe);
+  img.textContent = pr ? '' : 'i';
+  img.style.filter = pr?.tint || '';
+  if (pr) cutoutPortrait(pr.src, (src) => {
+    if (owner() === foe && !img.firstElementChild) img.style.backgroundImage = `url("${src}")`;
+  });
+}
+
+function renderPortrait(button, foe, owner) {
   const kind = foeKind(foe);
   button.dataset.foeKind = kind;
   button.title = `${FOE_KIND_LABELS[kind]} · Open in the Monster Codex`;
   button.setAttribute('aria-label', `${foe.name}, ${FOE_KIND_LABELS[kind]}. Open in the Monster Codex.`);
+  if (kind === 'boss') button.dataset.bossArmour = foe.def.armourType || 'thick';
+  else delete button.dataset.bossArmour;
+  if (kind === 'boss' && foe.def.color) button.style.setProperty('--boss-portrait-identity', foe.def.color);
+  else button.style.removeProperty('--boss-portrait-identity');
   const img = button.querySelector('.bp-img');
-  img.textContent = pr ? '' : 'i';
+  img.replaceChildren();
   img.style.backgroundImage = '';
-  if (pr) cutoutPortrait(pr.src, (src) => {
-    if (owner() === foe) img.style.backgroundImage = `url("${src}")`;
-  });
-  img.style.filter = pr?.tint || '';
+  img.style.filter = '';
+  if (kind === 'boss' && ALL_BOSS_IDS.includes(foe.npcId)) {
+    const face = button.ownerDocument.createElement('img');
+    face.className = 'bp-face';
+    face.alt = '';
+    face.width = face.height = 200;
+    face.decoding = 'async';
+    face.draggable = false;
+    face.addEventListener('error', () => {
+      if (owner() !== foe || face.parentNode !== img) return;
+      face.remove();
+      fullPortrait(img, foe, owner);
+    }, { once: true });
+    img.append(face);
+    face.src = `assets/creatures/boss-portraits/${foe.npcId}.webp`;
+  } else fullPortrait(img, foe, owner);
   setText(button.querySelector('.bp-badge'), kind === 'champion' ? '★' : kind === 'boss' ? '♛' : '');
 }
 

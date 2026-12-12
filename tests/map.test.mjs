@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { TERRAIN, buildWorld, zoneLevel, MRT_CLEAR } from '../src/data/world.js';
-import { NPCS, stretchLevel } from '../src/data/npcs.js';
+import { ALL_BOSS_IDS, NPCS, stretchLevel } from '../src/data/npcs.js';
 import { STATIONS, STATION_BY_ID, MRT_FARE } from '../src/data/transport.js';
 
 function fakeStorage() {
@@ -59,6 +59,17 @@ test('the whole country is one walk: every station, town NPC and boss can be rea
   // Monsters too: hardly any may be walled in.
   const stuck = game.npcs.filter((n) => n.attackable && !near(n.x, n.y));
   assert.ok(stuck.length <= game.npcs.length * 0.01, `${stuck.length} monsters walled in`);
+});
+
+test('every active boss has a walkable spawn on both map layouts', () => {
+  for (const layout of ['singapore', 'legacy']) {
+    const { world, npcs } = new Game({ layout });
+    const bosses = npcs.filter((npc) => npc.def.boss);
+    assert.deepEqual(new Set(bosses.map((npc) => npc.npcId)), new Set(ALL_BOSS_IDS), layout);
+    for (const boss of bosses) {
+      assert.ok(!world.isBlocked(boss.spawnX, boss.spawnY), `${layout}: ${boss.name} starts on walkable ground`);
+    }
+  }
 });
 
 test('roads and bridges join the regions, and walking on them is quicker', () => {
