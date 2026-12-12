@@ -4699,6 +4699,10 @@ export class UI {
   }
 
   // ---------------- Settings ----------------
+  startContentPack() {
+    return this._contentPackSettings.startAutoDownload();
+  }
+
   /** Search only reveals a setting. Even a result like Import save still
    *  needs its own deliberate button press after arriving here. */
   revealSetting(id) {

@@ -22,7 +22,7 @@ export const GRAPHICS_PRESET_NAMES = { high: 'High', performance: 'Performance 2
 // A complete alternative name should outrank a partial name elsewhere
 // (for example, “offline” should find the pack ahead of the spell “Let’s Take This Offline”).
 const SETTING_ALIASES = {
-  'Downloadable content pack': ['download', 'offline', 'artwork', 'assets', 'update download', 'preload', 'cache'],
+  'Downloadable content pack': ['download', 'automatic download', 'offline', 'artwork', 'assets', 'update download', 'preload', 'cache'],
   'Bigger menu text': ['text size', 'font size', 'large text', 'accessibility'],
   'Touch layout': ['joystick', 'button positions', 'mobile controls', 'phone controls'],
   'Keyboard shortcuts (?)': ['hotkeys', 'key bindings', 'rebind controls'],
@@ -110,13 +110,16 @@ function packSize(bytes) {
   return `${packSizeFormat.format(bytes / (unit === 'GB' ? 1e9 : 1e6))} ${unit}`;
 }
 
+const AUTO_PACK_KEY = 'singaporescape:content-pack-auto';
+
 /** The widget outlives a Settings rebuild so an in-flight download stays controllable. */
-export function contentPackSettings() {
+export function contentPackSettings(loadApi = () => import('../contentpack.js')) {
   const el = document.createElement('section');
   el.className = 'set-content-pack';
   el.setAttribute('aria-labelledby', 'set-pack-title');
   el.innerHTML = '<h3 id="set-pack-title" tabindex="-1">Downloadable content pack</h3>'
     + '<p>Preload artwork to reduce loading delays when travelling.</p>'
+    + '<label class="set-pack-auto"><input type="checkbox" checked>Download and update automatically when I enter the game</label>'
     + '<p class="set-pack-size"></p><p class="set-pack-status" role="status"></p>'
     + '<progress aria-label="Content pack download" max="1" hidden></progress>'
     + '<p class="set-pack-progress" aria-hidden="true" hidden></p>'
@@ -127,7 +130,33 @@ export function contentPackSettings() {
   const title = el.querySelector('h3'), size = el.querySelector('.set-pack-size');
   const detail = el.querySelector('.set-pack-status'), progress = el.querySelector('progress');
   const progressText = el.querySelector('.set-pack-progress');
+  const auto = el.querySelector('input');
+  try { auto.checked = localStorage.getItem(AUTO_PACK_KEY) !== '0'; } catch { /* Keep the default for this session. */ }
+  let started = false, autoRequested = false, autoInstalling = false;
   let api, status, offer, abort, operation = '', failure = '', message = '', checkedAt = 0;
+
+  function requestAuto() {
+    if (!auto.checked || navigator.connection?.saveData) return;
+    if (navigator.onLine === false) {
+      window.addEventListener('online', requestAuto, { once: true });
+      return;
+    }
+    // A player can already be checking the download size in Settings.
+    autoRequested = !operation || operation === 'check';
+    if (!operation) return el.refresh(true);
+  }
+
+  el.startAutoDownload = () => {
+    if (started) return;
+    started = true;
+    return requestAuto();
+  };
+
+  function setAuto(enabled) {
+    auto.checked = enabled;
+    if (!enabled) autoRequested = false;
+    try { localStorage.setItem(AUTO_PACK_KEY, enabled ? '1' : '0'); } catch { /* Session only. */ }
+  }
 
   function paint() {
     const active = document.activeElement;
@@ -139,7 +168,8 @@ export function contentPackSettings() {
     if (installed) sizes.push(`${packSize(status.bytes)} downloaded`);
     if (canDownload) sizes.push(`${packSize(offer.bytes)} ${update ? 'update' : 'download'}`);
     setText(size, sizes.join(' · '));
-    setText(detail, message);
+    const saving = !operation && !failure && canDownload && auto.checked && navigator.connection?.saveData;
+    setText(detail, saving ? 'Data Saver is on. You can still download manually.' : message);
     detail.classList.toggle('failed', !!failure);
     primary.hidden = !!operation || (!canDownload && !canCheck);
     setText(primary, failure === 'check' ? 'Retry check' : canCheck ? 'Check download size'
@@ -161,7 +191,7 @@ export function contentPackSettings() {
     message = 'Checking download size…';
     paint();
     try {
-      api ||= await import('../contentpack.js');
+      api ||= await loadApi();
       status = await api.contentPackStatus();
       offer = status.supported ? await api.contentPackOffer() : null;
       message = !status.supported ? 'Downloads are unavailable in this browser.'
@@ -175,15 +205,22 @@ export function contentPackSettings() {
       operation = '';
       paint();
     }
+    if (autoRequested) {
+      autoRequested = false;
+      if (auto.checked && offer && offer.version !== status.version && !navigator.connection?.saveData) {
+        return download(true);
+      }
+    }
   };
 
-  primary.addEventListener('click', async () => {
+  async function download(automatic = false) {
     if (operation) return;
     if (!offer) return el.refresh(true);
     abort = new AbortController();
+    autoInstalling = automatic;
     operation = 'download';
     failure = '';
-    message = 'Downloading artwork…';
+    message = automatic ? 'Downloading artwork in the background…' : 'Downloading artwork…';
     cancel.disabled = false;
     progress.max = offer.bytes || 1;
     progress.value = 0;
@@ -191,7 +228,7 @@ export function contentPackSettings() {
     paint();
     let nextProgressAt = 0;
     try {
-      status = await api.installContentPack({ signal: abort.signal, onProgress: ({ bytesDone, bytes }) => {
+      status = await api.installContentPack({ automatic, signal: abort.signal, onProgress: ({ bytesDone, bytes }) => {
         const now = performance.now();
         if (bytesDone < bytes && now < nextProgressAt) return;
         nextProgressAt = now + 100;
@@ -210,18 +247,29 @@ export function contentPackSettings() {
       }
     } finally {
       abort = null;
+      autoInstalling = false;
       operation = '';
       paint();
     }
-  });
-  cancel.addEventListener('click', () => {
+  }
+  function cancelDownload() {
+    setAuto(false);
     abort?.abort();
     cancel.disabled = true;
     message = 'Cancelling download…';
     paint();
+  }
+  primary.addEventListener('click', () => download());
+  cancel.addEventListener('click', cancelDownload);
+  auto.addEventListener('change', () => {
+    if (!auto.checked && autoInstalling) return cancelDownload();
+    setAuto(auto.checked);
+    paint();
+    if (auto.checked) return requestAuto();
   });
   remove.addEventListener('click', async () => {
     if (operation || !status?.installed) return;
+    setAuto(false);
     operation = 'remove';
     failure = '';
     message = 'Removing downloaded artwork…';
