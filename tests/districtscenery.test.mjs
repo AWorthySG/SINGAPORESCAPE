@@ -5,6 +5,7 @@ import { TERRAIN } from '../src/data/world.js';
 import { Game } from '../src/game/game.js';
 import { collectMarinaSkyline, drawDistrictFloors, drawMarinaSkylineReflection, visibleDistrictScenery } from '../src/render/districtscenery.js';
 import { wayfindingInfo } from '../src/game/wayfinding.js';
+import { wayfindingSign } from '../src/render/wayfindingArt.js';
 import { servingPose, ticketPresence } from '../src/render/streetlife.js';
 import { ISLAND_WATER_DROP } from '../src/render/island-mesh.js';
 
@@ -43,6 +44,36 @@ test('a ferry sign keeps the full terminal name and bearing behind its short lab
   const station = { x: 3, y: 8, def: { type: 'transport' } };
   assert.equal(wayfindingInfo({ stations: [{ x: 3, y: 8, name: 'Marina Bay' }] }, station).label, 'Marina Bay MRT');
   assert.equal(wayfindingInfo({}, { sign: 'Wilderness (N)', def: { type: 'scenery' } }).warning, true);
+});
+
+test('trail signs read each bearing and select the island where they stand', () => {
+  const trail = { sign: 'Sungei Buloh ←  Jurong → · ↓ Rain-Tree Verge', def: { type: 'scenery' } };
+  assert.deepEqual(wayfindingInfo({}, trail).rows.map(({ name, bearing }) => [name, bearing]), [
+    ['Sungei Buloh', 'West'], ['Jurong', 'East'], ['Rain-Tree Verge', 'South'],
+  ]);
+  const island = { zoneAt: () => ({ name: 'Southern Islands' }), legacyTile: () => ({ x: 40, y: 236 }) };
+  const local = { x: 502, y: 548, sign: 'Temple path', def: { type: 'scenery' } };
+  assert.equal(wayfindingInfo(island, local).region, 'Kusu Island');
+});
+
+test('the Celestial Peaks entrance keeps its own stone and a readable level across the border', () => {
+  const labels = [], colours = [];
+  const paint = new Proxy({
+    measureText: text => ({ width: text.length * 6 }),
+    createLinearGradient: () => ({ addColorStop: (_, colour) => colours.push(colour) }),
+    fillText: text => labels.push(text),
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  const ctx = { canvas: { ownerDocument: { createElement: () => ({ getContext: () => paint }) } } };
+  const world = { zoneAt: () => ({ name: 'Temasek Ruins' }) };
+  const obj = { x: 12, y: 30, sign: '⚠ The Celestial Peaks: lvl 360+', def: { type: 'scenery' } };
+  const info = wayfindingInfo(world, obj);
+  assert.equal(info.warning, true);
+  const art = wayfindingSign(ctx, obj, info);
+  assert.deepEqual(colours, ['#d9ebf1', '#acc9dc']);
+  assert.equal(labels.slice(0, -1).join(' '), 'The Celestial Peaks');
+  assert.equal(labels.at(-1), 'Lv 360+');
+  assert.ok(art.w <= 140 && art.boardH < art.h);
+  assert.equal(wayfindingSign(ctx, obj, info), art, 'the painted stone is reused');
 });
 
 test('doorstep tiles reach the path and decorative paving leaves the terrain as it was', () => {

@@ -28,6 +28,7 @@ const SAND_MARKS = {
   silt: { half: 3.1, point: -1.5, tint: -.065 },
 };
 const STANDARD_MARK = { half: 2.4, point: -1.55, tint: -.053 };
+const ROCK_MARK = { half: 2.7, point: -1.24, tint: -.035 };
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
@@ -39,6 +40,7 @@ function colour(hex) {
 }
 
 export const ISLAND_OCEAN_RGB = colour(TOP[T.WATER]);
+const FROST_RGB = colour(0xe5ecea);
 
 function tint(rgb, offset) {
   return rgb.map((channel) => Math.max(0, Math.min(1, channel + offset)));
@@ -75,19 +77,26 @@ function fieldNoise(x, z, span, seed) {
   return lerp(north, south, v);
 }
 
-/** Four tiles share a sample at each meadow corner. Blending their grass
- *  colours and sampling in world coordinates carries the same greens over
- *  a chunk border, while letting a path or a cliff keep its own edge. */
-function meadowCorner(x, z, neighbours) {
-  let r = 0, g = 0, b = 0, count = 0;
+/** Grass, sand and exposed rock meet in the same world-space colour sample.
+ *  Matching corner colours let open ground blend across tile and chunk edges. */
+function naturalCorner(x, z, neighbours) {
+  let r = 0, g = 0, b = 0, count = 0, grass = 0, rock = 0;
   for (const tile of neighbours) {
-    if (!tile.grass) continue;
-    r += tile.grass[0]; g += tile.grass[1]; b += tile.grass[2]; count++;
+    if (!tile.natural) continue;
+    r += tile.base[0]; g += tile.base[1]; b += tile.base[2]; count++;
+    if (grassy(tile.terrain)) grass++;
+    if (tile.terrain === T.STONE) rock++;
   }
   if (!count) return null;
   const field = .62 * fieldNoise(x, z, 9, 51) + .38 * fieldNoise(x, z, 4, 79);
-  const sun = (field - .5) * .31 + (hash(x, z, 23) - .5) * .025;
-  return { field, rgb: [clamp01(r / count + sun * 1.09), clamp01(g / count + sun * .82), clamp01(b / count + sun * .24)] };
+  const growth = grass / count;
+  const sun = (field - .5) * lerp(.15, .27, growth);
+  let rgb = [clamp01(r / count + sun), clamp01(g / count + sun * .84), clamp01(b / count + sun * lerp(1, .32, growth))];
+  if (rock) {
+    const frost = clamp01((fieldNoise(x, z, 6, 91) - .42) / .36);
+    rgb = blend(rgb, FROST_RGB, frost * frost * (3 - 2 * frost) * .57 * rock / count);
+  }
+  return { field, rgb };
 }
 
 /** The water surface shares a colour at each corner, including across chunks.
@@ -114,7 +123,6 @@ function waterCorner(x, z, neighbours, width, height) {
 
 function surface(world, x, z) {
   const terrain = world.terrainAt(x, z);
-  const isGrass = grassy(terrain);
   const isWater = terrain === T.WATER;
   const ramp = isWater ? 0 : rampAt(world.relief, x, z);
   const floor = isWater ? -ISLAND_WATER_DROP : levelAt(world.relief, x, z) * RELIEF_STEP;
@@ -125,7 +133,8 @@ function surface(world, x, z) {
   const zone = world.zoneAt?.(x, z);
   const profile = zone ? regionalGroundProfile(world, zone, x, z) : undefined;
   const base = groundColour(zone, profile, x, z, terrain);
-  return { terrain, ramp, floor, base, grass: isGrass ? base : null, water: isWater ? base : null,
+  const natural = grassy(terrain) || terrain === T.SAND || (terrain === T.STONE && profile?.paving === 'natural');
+  return { terrain, ramp, floor, base, natural, water: isWater ? base : null,
     zone, profile, heights: rise.map((edge) => floor + (edge ? RELIEF_STEP : 0)) };
 }
 
@@ -156,7 +165,7 @@ function solidRect(out, x, z, heights, left, top, right, bottom, rgb) {
   rect(out, x, z, heights, left, top, right, bottom, [rgb, rgb, rgb, rgb], .24);
 }
 
-function paintTop(out, world, x, z, tile, meadow, water) {
+function paintTop(out, world, x, z, tile, natural, water) {
   const { terrain, heights, floor, ramp, zone, profile, base } = tile;
   const random = hash(x, z);
   if (water) {
@@ -164,9 +173,8 @@ function paintTop(out, world, x, z, tile, meadow, water) {
     return;
   }
   const paved = terrain === T.STONE || terrain === T.WOOD;
-  const ridge = profile?.paving === 'natural';
   const light = Math.max(0, floor) * .0007;
-  const shades = meadow ? meadow.map(({ rgb }) => light ? tint(rgb, light) : rgb) : [0, 1, 2, 3].map((i) => {
+  const shades = natural ? natural.map(({ rgb }) => light ? tint(rgb, light) : rgb) : [0, 1, 2, 3].map((i) => {
     const corner = hash(x + (i === 1 || i === 2 ? 1 : 0), z + (i >= 2 ? 1 : 0), 23);
     return tint(base, (random - .5) * (paved ? .072 : .033) + (corner - .5) * .027 + light);
   });
@@ -178,7 +186,7 @@ function paintTop(out, world, x, z, tile, meadow, water) {
       if (ramp === RAMP.E || ramp === RAMP.W) solidRect(out, x, z, heights, a, 0, a + .038, 1, seam);
       else solidRect(out, x, z, heights, 0, a, 1, a + .038, seam);
     }
-  } else if (terrain === T.STONE && !ridge) {
+  } else if (terrain === T.STONE && !natural) {
     const seams = PAVING_SEAMS[profile?.paving] || STANDARD_SEAMS;
     const joint = tint(base, seams.tone);
     solidRect(out, x, z, heights, 0, 0, seams.vertical, 1, joint);
@@ -190,16 +198,16 @@ function paintTop(out, world, x, z, tile, meadow, water) {
   } else if (terrain === T.WOOD) {
     const joint = tint(base, -.10);
     for (const a of [0, .33, .67]) solidRect(out, x, z, heights, 0, a, 1, a + .036, joint);
-  } else if (meadow) {
-    const field = (meadow[0].field + meadow[1].field + meadow[2].field + meadow[3].field) / 4;
+  } else if (grassy(terrain)) {
+    const field = (natural[0].field + natural[1].field + natural[2].field + natural[3].field) / 4;
     const theme = profile?.grass || (terrain === T.DARKGRASS ? 'woodland' : 'meadow');
     paintMeadowDetails(out, x, z, floor, base, theme, field);
-  } else if (random > .74) {
-    // Sand ripples and shingle reuse the existing small ground mark.
+  } else if (random > (terrain === T.STONE ? .87 : .74)) {
+    // Sand ripples and sparse flecks of scree follow the blended surface colour.
     const u = .18 + .55 * hash(x, z, 4), v = .23 + .49 * hash(x, z, 5);
     const px = (x + u) * TILE, pz = (z + v) * TILE;
-    const mark = (terrain === T.SAND && SAND_MARKS[profile?.sand]) || STANDARD_MARK;
-    const fleck = tint(base, mark.tint);
+    const mark = terrain === T.STONE ? ROCK_MARK : (terrain === T.SAND && SAND_MARKS[profile?.sand]) || STANDARD_MARK;
+    const fleck = tint(natural ? blend(blend(shades[0], shades[1], u), blend(shades[3], shades[2], u), v) : base, mark.tint);
     vertex(out, px - mark.half, pz + 1, floor + .24, fleck);
     vertex(out, px + mark.half + .1, pz + 1, floor + .24, fleck);
     vertex(out, px + 1.8, pz + mark.point, floor + .24, fleck);
@@ -257,27 +265,27 @@ export function buildGroundChunk(world, cx, cy) {
   const out = [];
   if (x0 >= x1 || z0 >= z1) return new Float32Array();
   const rows = [];
-  let hasGrass = false, hasWater = false;
+  let hasNatural = false, hasWater = false;
   for (let z = z0 - 1; z <= z1; z++) {
     const row = [];
     for (let x = x0 - 1; x <= x1; x++) {
       const tile = surface(world, x, z);
-      hasGrass ||= !!tile.grass;
+      hasNatural ||= tile.natural;
       hasWater ||= !!tile.water;
       row.push(tile);
     }
     rows.push(row);
   }
   const tileAt = (x, z) => rows[z - z0 + 1][x - x0 + 1];
-  const meadow = [], water = [];
-  for (let z = z0; (hasGrass || hasWater) && z <= z1; z++) {
-    const grassRow = [], waterRow = [];
+  const natural = [], water = [];
+  for (let z = z0; (hasNatural || hasWater) && z <= z1; z++) {
+    const naturalRow = [], waterRow = [];
     for (let x = x0; x <= x1; x++) {
       const neighbours = [tileAt(x - 1, z - 1), tileAt(x, z - 1), tileAt(x - 1, z), tileAt(x, z)];
-      if (hasGrass) grassRow.push(meadowCorner(x, z, neighbours));
+      if (hasNatural) naturalRow.push(naturalCorner(x, z, neighbours));
       if (hasWater) waterRow.push(waterCorner(x, z, neighbours, world.width, world.height));
     }
-    meadow.push(grassRow);
+    natural.push(naturalRow);
     water.push(waterRow);
   }
   const lip = (tile) => tint(colour(TOP[tile.terrain] ?? TOP[T.GRASS]), -.1);
@@ -286,9 +294,9 @@ export function buildGroundChunk(world, cx, cy) {
       const tile = tileAt(x, z), north = tileAt(x, z - 1), east = tileAt(x + 1, z);
       const south = tileAt(x, z + 1), west = tileAt(x - 1, z);
       const i = x - x0, j = z - z0;
-      const grassCorners = tile.grass ? [meadow[j][i], meadow[j][i + 1], meadow[j + 1][i + 1], meadow[j + 1][i]] : null;
+      const naturalCorners = tile.natural ? [natural[j][i], natural[j][i + 1], natural[j + 1][i + 1], natural[j + 1][i]] : null;
       const waterCorners = tile.water ? [water[j][i], water[j][i + 1], water[j + 1][i + 1], water[j + 1][i]] : null;
-      paintTop(out, world, x, z, tile, grassCorners, waterCorners);
+      paintTop(out, world, x, z, tile, naturalCorners, waterCorners);
       const [a, b, c, d] = tile.heights;
       const left = x * TILE, right = left + TILE, top = z * TILE, bottom = top + TILE;
       // Each boundary belongs to its northwest tile, even at chunk seams.

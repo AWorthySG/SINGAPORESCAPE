@@ -58,11 +58,15 @@ test('adjacent ground chunks meet at their boundary and stop at the island edge'
   assert.equal(buildGroundChunk(world, 0, 2).length, 0);
 });
 
-test('grass keeps the same surface colours across a chunk edge between grass types', () => {
+test('grass, sand and the Peaks’ exposed stone share surface colours across chunk edges', () => {
   const world = smallWorld(GROUND_CHUNK + 2, 6);
+  const zone = { name: 'The Celestial Peaks' };
+  world.zoneAt = () => zone;
   for (let row = 0; row < world.height; row++) {
     const start = row * world.width;
+    const east = [TERRAIN.GRASS, TERRAIN.SAND, TERRAIN.STONE][Math.floor(row / 2)];
     world.terrain.fill(TERRAIN.DARKGRASS, start, start + GROUND_CHUNK);
+    world.terrain.fill(east, start + GROUND_CHUNK, start + world.width);
   }
   const seam = GROUND_CHUNK * TILE;
   function coloursOnEdge(mesh) {
