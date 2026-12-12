@@ -125,10 +125,20 @@ function waterCorner(x, z, neighbours, width, height) {
     }
   }
   if (!wet) return null;
-  const noise = (hash(x, z, 23) - .5) * .027;
-  let rgb = [r / wet + noise, g / wet + noise, b / wet + noise];
   const shore = neighbours.length - wet;
-  if (shore) rgb = blend(rgb, [sr / shore, sg / shore, sb / shore], shore === 1 ? .23 : .42);
+  // Broad, diagonal bands suggest deeper channels and sunlit water. Sampling
+  // them at the existing mesh corners keeps them still and joins the chunks.
+  const current = fieldNoise(x + z * .65, z * .8, 14, 113);
+  const depth = (current - .5) * .088;
+  const grain = (hash(x, z, 23) - .5) * .014;
+  let rgb = [clamp01(r / wet + depth * .75 + grain), clamp01(g / wet + depth + grain),
+    clamp01(b / wet + depth * .55 + grain)];
+  if (shore) {
+    // The shore palette gives wetland silt, reefs and pale sand different
+    // colours. Soft irregular bands let them taper into open water.
+    const shelf = .15 + .125 * shore + .13 * current;
+    rgb = blend(rgb, [sr / shore, sg / shore, sb / shore], shelf);
+  }
   return edge < 3 ? blend(ISLAND_OCEAN_RGB, rgb, edge / 3) : rgb;
 }
 
