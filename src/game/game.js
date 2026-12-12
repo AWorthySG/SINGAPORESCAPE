@@ -236,14 +236,12 @@ const BOSS_STACK_MULT = 100;
 // this many times what its drop table says.
 export const COIN_LOOT_MULT = 4;
 // Whip ricochet: bounces after each landed lash (one more at full Rhythm), and their share of the hit.
-// World boss: every 2 minutes (if none is about) a random boss rises near you,
-// far tougher than usual, and hunts you down. It leaves after 5 minutes unfought.
+// World boss: every 2 minutes (if none is about) a random boss rises near you
+// and hunts you down. It leaves after 5 minutes unfought.
 const WORLD_BOSS_EVERY = 200;      // ticks (0.6s each): 2 minutes
 const WORLD_BOSS_STAY = 500;       // ticks it lingers without a fight: 5 minutes
 const WORLD_BOSS_MAX_RADIUS = 14;
 const WORLD_BOSS_LAIR_GAP = 2 * WORLD_BOSS_MAX_RADIUS;
-const WORLD_BOSS_MULT = { hp: 5, hit: 2, stats: 1.5 };
-const WORLD_BOSS_LOOT_ROLLS = 3;   // its loot, three times over
 // New players are left alone: none rise until you've finished a couple of
 // quests and reached this fight level, never in the first island's towns, and
 // never within this many tiles of a bank (every town has one).
@@ -304,7 +302,7 @@ const RANGED_TOOL_SHOTS = {
 const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // A sniper round carries on in a straight line through every
 // monster up to this many tiles past the target (each takes the full hit).
-// Roaming World Bosses and opted-in rematches can scale up by this factor.
+// Opted-in boss rematches can scale up by this factor.
 const BOSS_SCALE_MAX = 100;
 // Actions that are a life skill at work: being attacked doesn't pull you off them.
 const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'forage', 'raincap', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'recipe', 'agility', 'thieve', 'stall', 'pen', 'hawk', 'orchid', 'wau', 'songbird']);
@@ -5014,15 +5012,14 @@ export class Game {
     this.checkAchievements();
     this._deathBurst(npc);
     let highlight = this.rollDrops(npc, true);
-    const extraLoot = () => {
-      const extra = this.rollDrops(npc, true, { bonusLoot: true });
-      if (extra && (!highlight || extra.score > highlight.score)) highlight = extra;
-    };
     this.pets.onKill(npc);   // a boss's very rare pet (pets.js)
     Life.lifeOnKill(this, npc, onTask);   // region reputation and the deeds townsfolk talk about
     // Slayer: a task monster sometimes drops a second helping of loot.
-    if (onTask && Math.random() < this.slayerBonus().loot / 100) { extraLoot(); this.msg('Slayer bonus: extra loot!', 'system'); }
-    if (npc.worldBoss) { for (let k = 1; k < WORLD_BOSS_LOOT_ROLLS; k++) extraLoot(); this.msg('World Boss slain! Triple loot.', 'level'); }
+    if (onTask && Math.random() < this.slayerBonus().loot / 100) {
+      const extra = this.rollDrops(npc, true, { bonusLoot: true });
+      if (extra && (!highlight || extra.score > highlight.score)) highlight = extra;
+      this.msg('Slayer bonus: extra loot!', 'system');
+    }
     if (highlight) this._showDropHighlight(highlight);
     Culling.onKill(this, npc);   // codex mastery, Pest Control contracts, Stewardship, Hunter
     this.worldEvents.onKill(npc, byAlly);   // world event credit, weekly region challenge
@@ -5858,9 +5855,8 @@ export class Game {
   }
 
   /** World boss: every WORLD_BOSS_EVERY ticks, if none is about, a random boss
-   *  (one of the few nearest your fight level) rises 8-14 tiles away:
-   *  5x its life, 2x its hits, 1.5x attack and defence, aggressive from far off
-   *  at any level. It never respawns, and leaves after WORLD_BOSS_STAY ticks
+   *  (one of the few nearest your fight level) rises 8-14 tiles away and hunts
+   *  you using its usual combat stats. It leaves after WORLD_BOSS_STAY ticks
    *  unless you're fighting it. */
   _tickWorldBoss() {
     const wb = this._worldBoss;
@@ -5917,7 +5913,6 @@ export class Game {
   }
 
   _tickWorldNpc(n) {
-    if (n.worldBoss && !n.target && !n.mech) this._scaleBoss(n, this.skills.squashedCombatLevel());
     const waitingForRematch = !n.alive && n._bossRematchLevel > 0;
     n.tick(this);
     if (waitingForRematch && n.alive) this._scaleBoss(n, n._bossRematchLevel);
@@ -5986,11 +5981,9 @@ export class Game {
     }
     if (!spot) return null;
     const n = this.spawnNpc(id, spot.x, spot.y, { wander: 6 });
-    const d = n.def, M = WORLD_BOSS_MULT;
-    n.def = { ...d, name: `World Boss ${d.name}`, maxHp: Math.round((d.maxHp || 1) * M.hp), maxHit: Math.max(2, Math.round((d.maxHit || 1) * M.hit)),
-      attack: Math.round((d.attack || 1) * M.stats), defence: Math.round((d.defence || 1) * M.stats),
+    const d = n.def;
+    n.def = { ...d, name: `World Boss ${d.name}`,
       aggressive: true, aggroRange: 16, ignoreLevelGate: true, scale: (d.scale || 1) * 1.3, worldBoss: true };
-    n.maxHp = n.hp = n.def.maxHp;
     n.worldBoss = true;
     n.worldBossUntil = this.tickCount + WORLD_BOSS_STAY;
     this._worldBoss = n;

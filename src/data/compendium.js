@@ -720,10 +720,11 @@ export const CHAPTERS = [
       },
       {
         id: 'world-bosses', title: 'World bosses',
-        summary: 'A tougher boss that rises near you and hunts you down.',
+        summary: 'A roaming boss that rises nearby and hunts you down.',
         body: [
-          'Once you have finished two quests and reached fight level 40, every 2 minutes (if none is about) a **World Boss** may rise near you: one of the bosses closest to your fight level, with 5x its life, twice as hard a hit, and more Attack and Defence. It hunts you from far off.',
-          'Beat it for **triple loot**. It leaves after 5 minutes if you do not fight it, and it never follows you into a town or near a bank, so retreating there is always safe.',
+          'Once you have finished two quests and reached fight level 40, a **World Boss** may rise near you every 2 minutes if one is not already roaming. It hunts you from far off.',
+          'The game picks a boss close to your fight level. It fights at its usual level, with the same combat stats and loot rolls as its regular counterpart.',
+          'It leaves after 5 minutes if you do not fight it. Retreat into a town and it loses your trail.',
         ],
         see: ['bosses', 'world-events'],
       },
