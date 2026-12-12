@@ -358,7 +358,7 @@ export class CombatFx {
   critStars(x, y, opts = {}) {
     this._begin();
     const big = !!opts.big;
-    this._burst(STAR, x, y, this._n(big ? 6 : 4), big ? 0.13 : 0.1, 560, GOLD, { up: -0.04, g: 0.0002, spin: 0.02, size: big ? 8 : 6.5 });
+    this._burst(STAR, x, y, this._n(big ? 6 : 4), big ? 0.13 : 0.1, 560, opts.colour ?? GOLD, { up: -0.04, g: 0.0002, spin: 0.02, size: big ? 8 : 6.5 });
     this.ring(x, y, 4, big ? 24 : 16, 200, '#ffffff', 3);
     this._end(opts.delay || 0, !!opts.melee);
   }
@@ -880,9 +880,11 @@ export function hitsplatFx(game, entity, dmg, opts = {}) {
   const crit = opts.crit || opts.critX > 0;
   const big = !opts.aoe && dmg >= (entity.maxHp || Infinity) * BIG_HIT_SHARE;
   if (crit && !(opts.aoe && fx.low)) {
-    const kind = impactKind(game.weaponType?.(), game.combatMode?.());
+    const mode = game.combatMode?.();
+    const kind = impactKind(game.weaponType?.(), mode);
     const b = blowAt(game, entity, kind);
-    fx.critStars(b.x, b.y - 6, { big: big || game._pendingCrit >= 4, delay: b.melee ? 0 : b.delay, melee: b.melee });
+    fx.critStars(b.x, b.y - 6, { big: big || game._pendingCrit >= 4, delay: b.melee ? 0 : b.delay, melee: b.melee,
+      colour: mode === 'ranged' ? '#e6f2ff' : GOLD });
   }
   if ((big || (opts.crit && game._pendingCrit >= 4)) && !game.reduceMotion) fx.pulse('big', big ? 0.9 : 0.6);
 }

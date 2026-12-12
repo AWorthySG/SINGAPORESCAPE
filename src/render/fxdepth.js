@@ -45,7 +45,7 @@ export function drawRodHook(ctx, shot, t, ox, oy, tip, calm, fade = t) {
   ctx.quadraticCurveTo(7.1, 10.2, 7, 5);
   ctx.lineTo(4.8, 7.3);
   ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
-  ctx.strokeStyle = shot.crit ? '#ffd66e' : '#d4e5ed'; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.strokeStyle = '#d4e5ed'; ctx.lineWidth = 1.4; ctx.stroke();
   ctx.restore();
 }
 

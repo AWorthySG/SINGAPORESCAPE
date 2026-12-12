@@ -78,7 +78,7 @@ export function drawProfessionShot(ctx, shot, ox, oy, { rodTip, hand, calm = fal
   } else if (shot.kind === 'ring_flash') {
     drawRingFlash(ctx, shot, t, progress, contact, calm);
   } else if (shot.kind === 'camera_flash') {
-    drawCameraFlash(ctx, shot, dx, dy, t, progress, contact, calm, accents);
+    drawCameraFlash(ctx, dx, dy, t, progress, contact, calm, accents);
   } else if (shot.kind === 'platform_signal') {
     ctx.rotate(Math.atan2(dy, dx));
     drawPlatformSignal(ctx, shot, progress, contact, calm, accents);
@@ -218,7 +218,7 @@ function drawRingFlash(ctx, shot, t, progress, contact, calm) {
 }
 
 // The camera frame stays upright while a short lens flare travels into it.
-function drawCameraFlash(ctx, shot, dx, dy, t, progress, contact, calm, accents) {
+function drawCameraFlash(ctx, dx, dy, t, progress, contact, calm, accents) {
   const radius = contact ? 8 + (calm ? 2 : 8 * easeOut(progress)) : 6;
   const pale = '#e5faff';
   if (contact) {
@@ -237,7 +237,7 @@ function drawCameraFlash(ctx, shot, dx, dy, t, progress, contact, calm, accents)
   ctx.moveTo(-x + end, y); ctx.lineTo(-x, y); ctx.lineTo(-x, y - end);
   ctx.moveTo(x - end, y); ctx.lineTo(x, y); ctx.lineTo(x, y - end);
   ctx.strokeStyle = '#334a76'; ctx.lineWidth = 2.2; ctx.stroke();
-  ctx.strokeStyle = shot.crit ? '#bce7ff' : pale; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.strokeStyle = pale; ctx.lineWidth = 1.2; ctx.stroke();
   const gleam = contact ? (calm ? 4 : 7 - 4 * progress) : 3.5;
   twinkle(ctx, 0, 0, gleam);
   if (contact && accents && !calm) twinkle(ctx, radius * 0.77, -radius * 0.72, 2.3 * (1 - progress));
@@ -254,7 +254,7 @@ function drawPlatformSignal(ctx, shot, progress, contact, calm, accents) {
   ctx.quadraticCurveTo(size * 1.65, size * 0.8, -tail, size);
   ctx.quadraticCurveTo(size * 0.38, 0, -tail, -size);
   ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = shot.crit ? '#fff2af' : '#d8ffe9'; ctx.lineWidth = 1.4;
+  ctx.strokeStyle = '#d8ffe9'; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.moveTo(size * 0.12, -size * 0.55);
   ctx.quadraticCurveTo(size * 1.2, 0, size * 0.12, size * 0.55); ctx.stroke();
   if (accents && !calm && contact) {

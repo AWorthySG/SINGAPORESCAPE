@@ -1640,8 +1640,8 @@ export class Renderer {
         }
         ctx.globalAlpha = 1;
         ctx.translate(pt.x, pt.y); ctx.rotate(ang); ctx.scale((e.crossbow ? 1 : 1.5) * look.size, 1.5 * look.size);
-        if (look.glow || e.crit) {   // the better arrows (and crits) shine as they fly
-          ctx.globalAlpha = 0.35; ctx.fillStyle = e.crit ? '#ffd24a' : look.glow;
+        if (look.glow) {
+          ctx.globalAlpha = 0.35; ctx.fillStyle = look.glow;
           ctx.beginPath(); ctx.arc(3, 0, 5, 0, Math.PI * 2); ctx.fill();
           ctx.globalAlpha = 1;
         }
@@ -1654,8 +1654,8 @@ export class Renderer {
         ctx.fillStyle = look.fletch; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 0.6;
         path2(ctx, [[-10, 0], [-6.5, -3], [-5, 0]]); ctx.fill(); ctx.stroke();
         path2(ctx, [[-10, 0], [-6.5, 3], [-5, 0]]); ctx.fill(); ctx.stroke();
-        // head: the arrow's metal (gold on a crit)
-        ctx.fillStyle = e.crit ? '#ffd24a' : look.head;
+        // The arrowhead keeps the colour of its metal.
+        ctx.fillStyle = look.head;
         path2(ctx, look.barbed ? [[7.5, 0], [1.5, -3.4], [3, 0], [1.5, 3.4]] : [[7, 0], [1.5, -2.6], [1.5, 2.6]]); ctx.fill();
         ctx.strokeStyle = '#22304A'; ctx.lineWidth = 0.7; ctx.stroke();
         ctx.restore();
@@ -1673,7 +1673,7 @@ export class Renderer {
           if (accent) strokeAccent(ctx, accent, 6.1, 0.44);
           ctx.globalAlpha = 0.35; ctx.strokeStyle = '#e8eef5'; ctx.lineWidth = 4.5;
           ctx.stroke();
-          ctx.globalAlpha = 1; ctx.strokeStyle = e.crit ? '#ffd24a' : '#ffe28a'; ctx.lineWidth = 1.6;
+          ctx.globalAlpha = 1; ctx.strokeStyle = '#ffe28a'; ctx.lineWidth = 1.6;
           ctx.beginPath(); ctx.moveTo(tx + (x - tx) * 0.35, ty + (y - ty) * 0.35); ctx.lineTo(x, y); ctx.stroke();
           ctx.translate(x, y); ctx.rotate(ang);
           ctx.fillStyle = '#c8763a'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 0.9;
@@ -1688,9 +1688,9 @@ export class Renderer {
           const tx = e.x + (e.ex - e.x) * tt - ox, ty = e.y + (e.ey - e.y) * tt - oy;
           ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y);
           if (accent) strokeAccent(ctx, accent, 2.8, 0.55);
-          ctx.globalAlpha = 0.55; ctx.strokeStyle = e.crit ? '#ffd24a' : carbine ? '#dcec9f' : '#fff0c0'; ctx.lineWidth = carbine ? 1.4 : 1;
+          ctx.globalAlpha = 0.55; ctx.strokeStyle = carbine ? '#dcec9f' : '#fff0c0'; ctx.lineWidth = carbine ? 1.4 : 1;
           ctx.stroke();
-          ctx.globalAlpha = 1; ctx.fillStyle = e.crit ? '#ffd24a' : '#e2b04a'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 0.6;
+          ctx.globalAlpha = 1; ctx.fillStyle = '#e2b04a'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 0.6;
           ctx.beginPath(); ctx.arc(x, y, carbine ? 1.5 : 1.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         }
         ctx.restore();
