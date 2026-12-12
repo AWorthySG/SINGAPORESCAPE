@@ -71,7 +71,7 @@ export const CROPS = [
 // as they always did.)
 export const FARM_XP_MULT = 49;
 export const CROP_XP_TUNE = {
-  chilli: 0.22, kangkong: 0.23, pandan_leaves: 0.26, lemongrass: 0.3, sweet_potato: 0.39, sireh_leaf: 0.49, red_rice: 0.54,
+  chilli: 0.22, kangkong: 0.23, pandan_leaves: 0.26, lemongrass: 0.3, lemon_balm: 0.39, sweet_potato: 0.39, sireh_leaf: 0.49, red_rice: 0.54,
   tongkat_ali: 0.56, misai_kucing: 0.64, hempedu_bumi: 1.06, butterfly_pea: 1.11, rambutan: 0.9, finger_lime: 1.04, ginseng: 1.28,
   mangosteen: 0.96, durian: 1.3,
 };

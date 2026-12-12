@@ -22,10 +22,9 @@ import { regionPageHTML, regionListHTML } from '../src/ui/regionui.js';
 import { addRep } from '../src/game/reputation.js';
 import { TRAIN_SKILLS, trainingFor, xpPerHour, ACTIONS_PER_HOUR, preyFor, myWeaponType, gearUpgrades } from '../src/game/foryou.js';
 import { bestIslandMethod } from '../src/game/islandxp.js';
-import { xpRate } from '../src/game/xprate.js';
-import { gatherSources } from '../src/game/skillguide.js';
+import { actionXp, TICKS_AN_HOUR, xpRate } from '../src/game/xprate.js';
+import { gatherSources, recipeActionXp } from '../src/game/skillguide.js';
 import { forYouHTML } from '../src/ui/foryouui.js';
-import { makeXp } from '../src/game/skilling.js';
 import { getNpc, ALL_MONSTER_IDS, ALL_BOSS_IDS } from '../src/data/npcs.js';
 import { REGION_FLAVOUR, CREATURE_FLAVOUR, creatureFlavour } from '../src/data/flavour.js';
 import { weaponsFor, raceOf } from '../src/data/races.js';
@@ -386,11 +385,12 @@ test('For you suggests a training spot for each life skill at your level, with i
     const [s] = trainingFor(g, skill, 1);
     assert.ok(s, `${skill} has somewhere to train at level 1`);
     assert.ok(s.level <= g.skills.level(skill), `${skill}: nothing above your level`);
-    // A node's hour is the skill guide's (xprate.js); a recipe's the rough "up to".
+    // A recipe or course obstacle has a rough pace, with the guide's XP for each action.
     const src = gatherSources().find((x) => x.skill === skill && x.level === s.level && x.name === s.name.replace(/ \(.*\)$/, ''));
     // An island skill's best activity: its panel's figure (islandxp.js, paced).
     if (s.island) assert.equal(s.xph, Math.round(bestIslandMethod(g, skill).perHour), `${skill}: the island panel's figure`);
-    else if (s.rough) assert.equal(s.xph, xpPerHour(g, skill, makeXp(g, skill, s.xp)), `${skill}: a rough figure (a make at its making multiple)`);
+    else if (s.recipe) assert.equal(s.xph, Math.round(recipeActionXp(g, s.recipe) * ACTIONS_PER_HOUR), `${skill}: an hour of makes`);
+    else if (s.rough) assert.equal(s.xph, Math.round(actionXp(g, src) * TICKS_AN_HOUR), `${skill}: an hour of crossings`);
     else assert.equal(s.xph, Math.round(xpRate(g, src).perHour), `${skill}: the guide's figure`);
     assert.ok(s.xph > 0);
   }
@@ -407,6 +407,28 @@ test('For you suggests a training spot for each life skill at your level, with i
   const html = forYouHTML(g);
   assert.match(html, /≈ [\d.,]+[KMB]? xp\/h/);
   assert.match(html, /up to ~[\d.,]+[KMB]? xp\/h/);
+});
+
+test('For you counts crossing and log bonuses once and recommends repeatable brews for Herblore', () => {
+  const g = newGame();
+  g.skills.xp.agility = xpForLevel(249);
+  const [crossing] = trainingFor(g, 'agility', 1);
+  assert.ok(crossing.rough);
+  // Course scaling stops at 99 and the post-99 rate doubles by level 249.
+  const perCrossing = crossing.xp * (5 / 16) * (1 + 99 / 10) * 2 * XP_RATE;
+  assert.equal(crossing.xph, Math.round(perCrossing * TICKS_AN_HOUR));
+
+  g.jobClass = 'berserker';
+  g.skills.xp.firemaking = xpForLevel(15);
+  const oak = trainingFor(g, 'firemaking', Infinity).find((s) => s.inputs[0].id === 'oak_logs');
+  const perLog = Math.round(ITEMS.oak_logs.fmXp * 1.25) * 1.25;   // fire bonus, then hardwood specialty
+  assert.equal(oak.xph, xpPerHour(g, 'firemaking', perLog));
+
+  g.jobClass = 'priest';
+  g.skills.xp.herblore = xpForLevel(45);
+  const [brew] = trainingFor(g, 'herblore', 1);
+  assert.equal(brew.recipe.output.id, 'healing_potion');
+  assert.equal(brew.xph, xpPerHour(g, 'herblore', brew.xp * 1.25));
 });
 
 test('For you finds prey your weapon is strong against near your level, and gear upgrades you can get', () => {

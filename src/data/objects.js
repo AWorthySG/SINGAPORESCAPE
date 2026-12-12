@@ -1220,6 +1220,11 @@ export const MINING_XP_MULT = 4;
 // unchanged. (tests/fishing-balance.test.mjs keeps the four in step.)
 export const GATHER_XP_MULT = { mining: MINING_XP_MULT, woodcutting: 2.2, hunter: 4, fishing: 2.3 };
 export const NODE_XP_TUNE = {
+  // Regional additions fit between neighbouring tiers after the skill multiplier.
+  // The pottery clays and paper mulberry have their own material progression.
+  laterite_rock: 1.17, quartz_rock: 1.12, mandai_garnet_seam: 1.85,
+  simpoh_tree: 1.37, rhu_tree: 1.77, damar_tree: 0.49,
+  quail_covey: 0.9, civet_trail: 2.3, sunbird_nest: 2.7, simurgh_perch: 2.1,
   clay_rock: 1.4, limestone_rock: 1.07, silver_rock: 1.06,  // level 1-20 rocks in order
   gold_rock: 2.12, gem_rock: 2.32,                          // were below sandstone (lvl 35)
   // Rocks now hold 10-20 ores each (skilling.js ROCK_ORES), so XP an hour follows

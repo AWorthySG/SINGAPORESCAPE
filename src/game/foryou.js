@@ -4,10 +4,9 @@
 //  - Training: for each life skill, the best node or recipe at your level and
 //    its XP an hour, best first. A node's is the skill guide's (xprate.js: an
 //    hour of auto gather there, with whole trees, seams and schools, walking
-//    and regrowth counted), so the two windows agree. A recipe's (and an
-//    Agility course's, which the guide gives none) is rough: its XP at the
-//    game's own pace (one action a tick, GATHER_SPEED, XP_RATE and the life
-//    skill boost), with fetching and banking not counted: treat it as "up to".
+//    and regrowth counted), so the two windows agree. Recipes and Agility
+//    course obstacles use the guide's XP per action at an assumed pace.
+//    Fetching supplies and walking between obstacles take extra time.
 //  - Hunting: monsters near your fight level whose race your weapon is strong
 //    against (races.js), and the regions with the most monsters at your level.
 //  - Gear: for each slot, the best piece you could wear now that beats what you
@@ -19,14 +18,13 @@ import { CLASS_BY_ID } from '../data/classes.js';
 import { XP_RATE, TICK_MS, LIFE_XP_BOOST } from '../config.js';
 import { GATHER_SPEED } from './game.js';
 import { CODEX_IDS, codexHabitats } from './codex.js';
-import { gatherSources, recipesFor, recipeLabel, regionsOf, itemSources } from './skillguide.js';
-import { makeXp } from './skilling.js';
+import { gatherSources, recipesFor, recipeActionXp, recipeLabel, regionsOf, itemSources } from './skillguide.js';
 import { EQUIP_SLOTS } from './equipment.js';
 import { gearBySlot, compareGear } from './gear.js';
 import { baseGearGame } from './gearscore.js';
 import { isObtainable } from './discovery.js';
 import { nearestSource } from './encyclopedia.js';
-import { xpRate } from './xprate.js';
+import { actionXp, TICKS_AN_HOUR, xpRate } from './xprate.js';
 import { ISLAND_LIFE } from '../data/islandlife.js';
 import { ISLAND_TRADES } from '../data/islandTrades.js';
 import { islandMethods } from './islandxp.js';
@@ -59,13 +57,16 @@ export function trainingFor(game, skill, n = 2) {
     // XP each alone put the rift eel (more a fish) above the dragon arowana,
     // which pays more an hour: rank by the hour, as the guide shows it.
     const r = xpRate(game, s);
+    // A course can pay one crossing a tick at most. Other sources without a
+    // repeatable pace, such as raincaps after a shower, shouldn't displace brews.
+    if (!r && skill !== 'agility') continue;
     out.push({ skill, name: s.spot && s.spot !== s.name ? `${s.name} (${s.spot})` : s.name, level: s.level, xp: s.xp,
-      xph: r ? Math.round(r.perHour) : xpPerHour(game, skill, s.xp), rough: !r, objIds: s.objIds, npcId: s.npcId, regions: s.objIds ? regionsOf(game, s.objIds) : [] });
+      xph: Math.round(r ? r.perHour : actionXp(game, s) * TICKS_AN_HOUR), rough: !r, objIds: s.objIds, npcId: s.npcId, regions: s.objIds ? regionsOf(game, s.objIds) : [] });
   }
-  if (!gather.length) {
+  if (!out.length) {
     for (const r of recipesFor(skill)) {
       if (r.level > lvl || !(r.xp > 0)) continue;
-      out.push({ skill, name: recipeLabel(r), level: r.level, xp: r.xp, xph: xpPerHour(game, skill, makeXp(game, skill, r.xp, r.output?.id)), rough: true, objIds: r.stations.length ? r.stations : null,
+      out.push({ skill, name: recipeLabel(r), level: r.level, xp: r.xp, xph: Math.round(recipeActionXp(game, r) * ACTIONS_PER_HOUR), rough: true, objIds: r.stations.length ? r.stations : null,
         regions: r.stations.length ? regionsOf(game, r.stations) : [], recipe: r, inputs: r.inputs });
     }
   }

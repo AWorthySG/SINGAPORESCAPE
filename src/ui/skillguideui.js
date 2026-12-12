@@ -1,4 +1,4 @@
-import { agilityMarkChance, fireSpecialtyRate, stallRestockTicks } from '../game/lifespecialties.js';
+import { agilityMarkChance, stallRestockTicks } from '../game/lifespecialties.js';
 import { thiefPurseHTML } from './economyui.js';
 import { openIslandSkill } from './islandlifeui.js';
 // The skill guides and the Resources index, drawn from src/game/skillguide.js.
@@ -24,7 +24,6 @@ import { getNpc } from '../data/npcs.js';
 import { SKILLS } from '../data/skills.js';
 import { OBJECTS } from '../data/objects.js';
 import { formatNumber, shortNumber, AOrAn } from '../core/utils.js';
-import { XP_RATE } from '../config.js';
 import { itemIconSVG, skillIconSVG, playIconHTML } from '../render/icons.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { CHAMPION_STYLE_NAME, chanceText, codexHabitats, dropPercent, nearestSpawn } from '../game/codex.js';
@@ -36,10 +35,9 @@ import { toolLadder } from '../game/tools.js';
 import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEVEL_HAUL_TOP, LEVEL_HAUL_SURE } from '../game/levelhaul.js';
 import { MAX_LEVEL, levelProgress, maxLevelFor, xpToNext } from '../data/xp.js';
 import { xpRate, actionXp } from '../game/xprate.js';
-import { FIRE_XP, makeXp } from '../game/skilling.js';
 import { rememberViewportRows } from './slotgrid.js';
 import {
-  SKILL_GUIDES, GATHER_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, recipesFor, recipeLabel, recipeKindTitle, canMake,
+  SKILL_GUIDES, GATHER_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
   regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras, recipeToolsFor,
 } from '../game/skillguide.js';
 
@@ -93,8 +91,7 @@ function startAutoGatherHTML(game, skill) {
  *  Skills.addXp adds it (golden hours, worn as a bonus on top, left out), and
  *  a make's multiple at your level (makeXp, skilling.js) as the make pays it. */
 export function realXp(game, skill, xp, result) {
-  xp = makeXp(game, skill, xp || 0, result);
-  return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, xp) : xp * XP_RATE;
+  return recipeActionXp(game, { skill, xp, output: { id: result } });
 }
 /** That XP as a badge beside a row's name. */
 export const xpBadge = (n, each = true) => `<span class="sgx-xp" title="Experience you get${each ? ' for each one' : ''}">+${formatNumber(Math.round(n))} xp${each ? ' each' : ''}</span>`;
@@ -167,6 +164,19 @@ function sourceNpcButtons(id, label, champion = false) {
     + `<button type="button" class="wm-go cx-map" data-npcmap="${esc(id)}" data-label="${esc(label)}"${kind}>Map</button></span>`;
 }
 
+function recipeXpBadge(game, r) {
+  const xp = recipeActionXp(game, r);
+  if (r.harvestXp) {
+    const [action, unit] = r.kind === 'hive' ? ['stock', 'jar'] : r.kind === 'pen' ? ['feed', 'collected'] : ['plant', 'picked'];
+    const harvest = realXp(game, r.skill, r.harvestXp);
+    return `<span class="sgx-xp" title="Experience for the first action and each item collected">+${formatNumber(Math.round(xp))} xp to ${action} · +${formatNumber(Math.round(harvest))} each ${unit}</span>`;
+  }
+  const unit = r.kind === 'orchid' ? 'per pot cycle' : r.kind === 'cross' ? 'per cross'
+    : r.kind === 'bird' ? 'per auto session' : r.kind === 'burn' ? 'to light' : r.output?.qty > 1 ? 'per batch' : '';
+  if (!unit) return xpBadge(xp);
+  return `<span class="sgx-xp" title="Experience at your current level, before temporary bonuses">+${formatNumber(Math.round(xp))} xp ${unit}</span>`;
+}
+
 function recipeRowHTML(game, r, { showSkill = false, sourceActions = false } = {}) {
   const c = canMake(game, r);
   const ins = c.inputs.map((i) => {
@@ -177,14 +187,13 @@ function recipeRowHTML(game, r, { showSkill = false, sourceActions = false } = {
     : !c.tool ? `<span class="sgx-st short">Bring ${esc(TOOL_NAMES[r.tool])}${r.kind === 'hive' ? ' to harvest' : ''}</span>`
     : c.ok ? `<span class="sgx-st ok">Can ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'make'}${c.times > 1 ? ` ×${formatNumber(c.times)}` : ''}</span>`
     : c.okWithBank ? '<span class="sgx-st bank">Inputs in the bank</span>' : '<span class="sgx-st short">Need inputs</span>';
-  const baseXp = r.kind === 'burn' ? Math.round((r.xp || 40) * FIRE_XP) * fireSpecialtyRate(game, r.inputs[0].id, false) : r.xp;
   const out = r.output ? itemBtn(r.output.id, r.output.max ? qtyText(r.output.qty, r.output.max) : r.output.qty > 1 ? `${r.output.qty} × ` : '', 24) : `<b>${esc(recipeLabel(r))}</b>`;
   const facts = [showSkill && `${skillName(r.skill)} ${r.level}`, recipeKindTitle(r.kind) !== skillName(r.skill) && recipeKindTitle(r.kind),
     r.stations.length ? `at ${r.stations.map((o) => aOrAn(OBJECTS[o]?.name.toLowerCase() || o)).join(' or ')}` : '', r.tool && `needs ${TOOL_NAMES[r.tool]}`, r.note].filter(Boolean).join(' · ');
   const stations = sourceActions && r.stations.filter((id) => nearestObject(game, [id]));
   const actions = stations?.length ? sourceObjectButtons(stations, OBJECTS[stations[0]]?.name || 'Recipe station') : '';
   return `<div class="sg-row sgx-row${c.levelOk ? '' : ' locked'}"><span class="sg-lvl">${r.level}</span>`
-    + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${r.harvestXp ? `<span class="sgx-xp" title="${r.kind === 'hive' ? 'Experience for stocking the hive, then for each jar of honey you harvest' : r.kind === 'pen' ? 'Experience for feeding the animals, then for each thing they give you' : 'Experience for planting, then for each crop you pick'}">+${formatNumber(Math.round(realXp(game, r.skill, r.xp)))} xp to ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'plant'} · +${formatNumber(Math.round(realXp(game, r.skill, r.harvestXp)))} each ${r.kind === 'hive' ? 'jar' : r.kind === 'pen' ? 'collected' : 'picked'}</span>` : xpBadge(realXp(game, r.skill, baseXp, r.output?.id))}${status}</span><span>${esc(facts)}</span>`
+    + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${recipeXpBadge(game, r)}${status}</span><span>${esc(facts)}</span>`
     + `<span class="sgx-ins">${r.kind === 'farm' || r.kind === 'burn' || r.kind === 'bury' ? '' : '<small>From</small>'}${ins}</span></span>${actions}</div>`;
 }
 
