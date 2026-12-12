@@ -407,15 +407,20 @@ export const TOKEN_SHOP = [
   { id: 'mosquito_net_cape', qty: 1, cost: 30 },
 ];
 
-export function buyTokenReward(game, id) {
+export function buyTokenReward(game, id, bundles = 1) {
   const r = TOKEN_SHOP.find((x) => x.id === id);
-  if (!r) return false;
+  if (!r || !Number.isSafeInteger(bundles) || bundles < 1) return false;
+  const cost = r.cost * bundles, qty = r.qty * bundles;
+  if (!Number.isSafeInteger(cost) || !Number.isSafeInteger(game.inventory.count(id) + qty)) return false;
   const have = game.inventory.count('pest_token');
-  if (have < r.cost) { game.msg(`You need ${r.cost} Pest Control tokens for that (you have ${have}).`); return false; }
-  if (game.inventory.canAdd(id, r.qty) < r.qty) { game.msg('Your inventory is too full.'); return false; }
-  game.inventory.remove('pest_token', r.cost);
-  game.inventory.add(id, r.qty);
-  game.msg(`You trade ${r.cost} token${r.cost === 1 ? '' : 's'} for ${r.qty > 1 ? `${r.qty} × ` : ''}${getItem(id).name}.`, 'system');
+  if (have < cost) { game.msg(`You need ${cost} Pest Control tokens for that (you have ${have}).`); return false; }
+  if (game.inventory.canAdd(id, qty) < qty) { game.msg('Your inventory is too full.'); return false; }
+  const held = game.inventory.hold();
+  try {
+    game.inventory.remove('pest_token', cost);
+    game.inventory.add(id, qty);
+  } finally { if (held) game.inventory.release(); }
+  game.msg(`You trade ${cost} token${cost === 1 ? '' : 's'} for ${qty > 1 ? `${qty} × ` : ''}${getItem(id).name}.`, 'system');
   game.bus.emit('culling');
   return true;
 }

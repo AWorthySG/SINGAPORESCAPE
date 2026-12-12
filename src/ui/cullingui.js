@@ -4,6 +4,7 @@
 // the inventory options for a forager's lamp and a Codex quill. ui.js only
 // calls in here; the page-building functions return plain strings so the
 // tests can render them without a DOM.
+import { rewardQuantity } from './purchaseui.js';
 import { getItem } from '../data/items.js';
 import { itemIconSVG } from '../render/icons.js';
 import {
@@ -95,17 +96,22 @@ export function openPestOfficer(ui, npc = null) {
 
 /** The token shop: click a reward to buy it. */
 export function openTokenShop(ui) {
+  const mode = { custom: false };
   const g = ui.game;
   const render = (body) => {
     const have = g.inventory.count('pest_token');
     body.innerHTML = `<div class="modal-hint">Pest Control tokens: <b>${n(have)}</b>. Earned from Officer Aziz's daily contracts.</div>`;
     const grid = document.createElement('div');
     grid.className = 'item-grid shop pc-shop';
+    const reward = rewardQuantity(body, mode);
     for (const r of TOKEN_SHOP) {
       const it = getItem(r.id);
       const cell = ui._cell(r.id, r.qty, {
         tooltip: `<b>${esc(it.name)}</b>${r.qty > 1 ? ` × ${r.qty}` : ''}<br><span style="opacity:.8">${esc(it.examine || '')}</span><br>Cost: ${r.cost} token${r.cost > 1 ? 's' : ''}`,
-        onClick: () => { buyTokenReward(g, r.id); render(body); },
+      });
+      reward(ui, cell, r, 'Pest Control tokens', () => g.inventory.count('pest_token'), (count) => {
+        buyTokenReward(g, r.id, count);
+        if (ui.modal.kind === 'pestShop') render(body);
       });
       const tag = document.createElement('span');
       tag.className = 'slayer-cost' + (have < r.cost ? ' short' : '');

@@ -347,13 +347,31 @@ export class OrchidHouse {
   // ---------------- The nursery ----------------
   /** What a registered hybrid's seedling costs at the nursery. */
   nurseryPrice(id) { return Math.round((ORCHID_BY_ID[id]?.value || 0) * NURSERY_MARKUP); }
+  nurseryLimit(id) {
+    const o = ORCHID_BY_ID[id], bag = this.game.inventory;
+    if (!o?.hybrid || !this.registry[id]) return 0;
+    // Pay from the pack only. Both the total and the resulting stack have
+    // to fit in an exact integer, even for a character with a large fortune.
+    const affordable = Math.floor(Math.min(Number.MAX_SAFE_INTEGER, bag.count('coins')) / this.nurseryPrice(id));
+    const room = Number.MAX_SAFE_INTEGER - bag.count(o.seedling);
+    return Math.max(0, Math.min(affordable, room, bag.canAdd(o.seedling, affordable)));
+  }
   /** Buy `n` of a registered hybrid's seedlings. */
   buySeedlings(id, n = 1) {
+    if (!Number.isSafeInteger(n) || n < 1) return false;
     const g = this.game, o = ORCHID_BY_ID[id], cost = this.nurseryPrice(id) * n;
     if (!o?.hybrid || !this.registry[id]) { g.msg('The nursery sells only hybrids in the Orchid Registry.'); return false; }
+    if (!Number.isSafeInteger(cost) || cost < 1) return false;
     if (g.inventory.count('coins') < cost) { g.msg(`That costs ${cost.toLocaleString('en-GB')} coins.`); return false; }
-    g.inventory.remove('coins', cost);
-    g.inventory.add(o.seedling, n);
+    if (n > this.nurseryLimit(id)) { g.msg('Make room for the seedlings first.'); return false; }
+    const held = g.inventory.hold();
+    try {
+      g.inventory.remove('coins', cost);
+      g.inventory.add(o.seedling, n);
+    } finally {
+      if (held) g.inventory.release();
+    }
+    g.saveSoon = true;
     g.msg(`You buy ${n} ${o.name} seedling${n > 1 ? 's' : ''}.`);
     g.bus.emit('sfx', 'interact:buy');
     g.bus.emit('orchids');

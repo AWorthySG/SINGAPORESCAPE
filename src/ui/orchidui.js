@@ -15,6 +15,7 @@ import { ORCHID_BY_ID, HYBRIDS, SHADE_TIERS, CROSS_SEEDLINGS } from '../data/orc
 import { getItem } from '../data/items.js';
 import { TICK_MS } from '../config.js';
 import { itemSourceButtonHTML, openItemSourceFromButton } from './skillguideui.js';
+import { openCustomPurchase } from './purchaseui.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const TABS = [{ id: 'pots', name: 'Pots' }, { id: 'cross', name: 'Cross' }, { id: 'nursery', name: 'Nursery' }, { id: 'shade', name: 'Shade-house' }];
@@ -66,11 +67,12 @@ function nurseryHTML(game) {
   if (!list.length) return '<div class="modal-hint">The nursery grows seedlings of every hybrid in the Orchid Registry. Breed and register one first (the Cross tab).</div>';
   const coins = game.inventory.count('coins');
   return `<div class="modal-hint">Seedlings of your registered hybrids. You have ${formatNumber(coins)} coins.</div><div class="sgx-spots">` + list.map((o) => {
-    const p = h.nurseryPrice(o.id);
+    const p = h.nurseryPrice(o.id), available = h.nurseryLimit(o.id);
     return `<div class="sgx-spot"><span class="sgx-spot-ic">${itemIconSVG(o.seedling, 30)}<span class="sgx-spot-lv">${o.level}</span></span>`
       + `<span class="sgx-spot-txt"><b>${esc(o.name)}</b><small>${formatNumber(p)} coins each · you have ${formatNumber(game.inventory.count(o.seedling))}</small></span>`
-      + `<button type="button" class="wm-go" data-buy="${esc(o.id)}" data-n="1"${coins >= p ? '' : ' disabled'}>Buy 1</button>`
-      + `<button type="button" class="wm-go" data-buy="${esc(o.id)}" data-n="10"${coins >= p * 10 ? '' : ' disabled'}>Buy 10</button></div>`;
+      + `<span class="sgx-spot-btns buy-actions"><button type="button" class="wm-go" data-buy="${esc(o.id)}" data-n="1"${available >= 1 ? '' : ' disabled'}>Buy 1</button>`
+      + `<button type="button" class="wm-go" data-buy="${esc(o.id)}" data-n="10"${available >= 10 ? '' : ' disabled'}>Buy 10</button>`
+      + `<button type="button" class="wm-go buy-custom" data-custom="${esc(o.id)}"${available >= 1 ? '' : ' disabled'}>Custom</button></span></div>`;
   }).join('') + '</div>';
 }
 
@@ -106,6 +108,14 @@ export function openOrchids(ui, house = 'botanic', tab = 'pots') {
       else if (d.cut) h.start(pots[Number(d.cut)], 'cut');
       else if (d.pot) h.tend(pots[Number(d.pot)]);
       else if (d.cross) { const c = h.crosses(house)[Number(d.cross)]; if (c) h.start(c.mother, 'cross', null, c.father); }
+      else if (d.custom) {
+        ev.stopPropagation();
+        const o = ORCHID_BY_ID[d.custom];
+        return openCustomPurchase(ui, b, {
+          name: getItem(o.seedling).name, icon: o.seedling, price: h.nurseryPrice(o.id),
+          available: () => h.nurseryLimit(o.id), buy: (n) => h.buySeedlings(o.id, n),
+        });
+      }
       else if (d.buy) h.buySeedlings(d.buy, Number(d.n) || 1);
       else if (d.build) h.buildShade();
       const sc = body.scrollTop; render(body); body.scrollTop = sc;

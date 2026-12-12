@@ -10,9 +10,10 @@
 import { setGameTimeout } from '../core/loop-controller.js';
 import { formatNumber } from '../core/utils.js';
 import { birdIconSVG, skillIconSVG, itemIconSVG } from '../render/icons.js';
-import { SONGBIRDS, SESSION_TICKS, PAUSE_AT, PRIZES, CONTEST_EVERY } from '../data/songbirds.js';
+import { BIRD_BY_ID, SONGBIRDS, SESSION_TICKS, PAUSE_AT, PRIZES, CONTEST_EVERY } from '../data/songbirds.js';
 import { isContestDay, contestIn } from '../game/songbirds.js';
 import { getItem } from '../data/items.js';
+import { openCustomPurchase } from './purchaseui.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const TABS = [{ id: 'birds', name: 'Birds' }, { id: 'keeper', name: 'Keeper' }, { id: 'contest', name: 'Contest' }];
@@ -51,10 +52,11 @@ function keeperHTML(game) {
   const B = game.songbirds, coins = game.inventory.count('coins'), room = B.birds.length < B.cages();
   return `<div class="modal-hint">Hand-reared fledglings, never caught. You can keep ${B.cages()} at your level (${room ? `${B.cages() - B.birds.length} cage${B.cages() - B.birds.length > 1 ? 's' : ''} free` : 'all full'}). You have ${formatNumber(coins)} coins.</div><div class="sgx-spots">`
     + SONGBIRDS.map((k) => {
-      const locked = k.level > B.level;
+      const locked = k.level > B.level, disabled = B.keeperLimit(k.id) > 0 ? '' : ' disabled';
       return `<div class="sgx-spot${locked ? ' locked' : ''}"><span class="sgx-spot-ic">${birdIconSVG(k.id, 30)}<span class="sgx-spot-lv">${locked ? '&#128274;' : ''}${k.level}</span></span>`
         + `<span class="sgx-spot-txt"><b>${esc(k.name)} <small>(${esc(k.local)})</small></b><small>${formatNumber(k.price)} coins · eats ${esc(getItem(k.feed).name.toLowerCase())} · song to ${k.maxSong}</small></span>`
-        + `<button type="button" class="wm-go" data-buy="${esc(k.id)}"${!locked && room && coins >= k.price ? '' : ' disabled'}>Buy</button></div>`;
+        + `<span class="sgx-spot-btns buy-actions"><button type="button" class="wm-go" data-buy="${esc(k.id)}"${disabled}>Buy</button>`
+        + `<button type="button" class="wm-go buy-custom" data-custom="${esc(k.id)}"${disabled}>Custom</button></span></div>`;
     }).join('') + '</div>';
 }
 
@@ -84,6 +86,14 @@ export function openSongbirds(ui, tab = 'birds') {
       else if (d.auto) game.toggleAutoGather(!game.autoGather);
       else if (d.train) B.train(B.hooks[0], Number(d.train));
       else if (d.sing) B.enter(Number(d.sing));
+      else if (d.custom) {
+        ev.stopPropagation();
+        const k = BIRD_BY_ID[d.custom];
+        return openCustomPurchase(ui, b, {
+          name: `${k.name} fledgling`, price: k.price,
+          available: () => B.keeperLimit(k.id), buy: (n) => !!B.buy(k.id, n),
+        });
+      }
       else if (d.buy) { if (B.buy(d.buy)) cur = 'birds'; }
       else if (d.rehome) { const uid = Number(d.rehome); if (ask === uid) { B.rehome(uid); ask = null; } else ask = uid; }
       const sc = body.scrollTop; render(body); body.scrollTop = sc;

@@ -1,3 +1,4 @@
+import { openCustomPurchase } from './purchaseui.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { getItem } from '../data/items.js';
 import { dropRarity, qualityName } from '../game/loot.js';
@@ -426,7 +427,16 @@ export function openShop(ui, shopId) {
     const [buy, sell] = frame.sides;
     addSearch(buy, 'stock', filters.buy, (text) => { filters.buy = text; fill(); });
     addSearch(sell, 'backpack', filters.sell, (text) => { filters.sell = text; fill(); });
-    buy.list.before(amounts('Buy quantity', [...presets, [100, '100']], buyQty, (n) => { buyQty = n; fill(); }, { ...amountKeys, 100: 'A' }));
+    const help = document.createElement('small');
+    help.hidden = true;
+    help.textContent = 'Choose an item to enter the amount.';
+    const quantities = amounts('Buy quantity', [...presets, [100, '100'], ['custom', 'Custom']], buyQty, (n) => {
+      buyQty = n;
+      help.hidden = n !== 'custom';
+      fill();
+    }, { ...amountKeys, 100: 'A' });
+    quantities.append(help);
+    buy.list.before(quantities);
     sell.list.before(amounts('Sell quantity', [...presets, [Infinity, 'All']], sellQty, (n) => { sellQty = n; fill(); }, amountKeys));
     const sellGear = cls && button('', () => openSaleReview(ui, shopId, otherGear, sellGear, true));
     if (sellGear) {
@@ -443,16 +453,17 @@ export function openShop(ui, shopId) {
 
   function row(id, qty, price, requested, trade, q = null) {
     const buying = trade === 'Buy';
+    const custom = buying && requested === 'custom';
     const affordable = () => game.inventory.canAdd(id, Math.floor(game.inventory.count('coins') / price));
-    const amount = Math.min(requested, buying ? affordable() : qty);
+    const amount = custom ? 0 : Math.min(requested, buying ? affordable() : qty);
     // Everything the row shows or does follows from these (its menu works out what you can afford when opened).
     const mark = markOf(id, q);
     const verb = !buying && reviewSale(game, { id, q, qty: amount }) ? 'Review' : trade;
     return slots.get(`${verb}|${id}|${q || ''}|${qty}|${price}|${requested}|${amount}|${mark || ''}`, () =>
-      makeRow(id, qty, price, trade, amount, affordable, mark, q, verb));
+      makeRow(id, qty, price, trade, amount, affordable, mark, q, verb, custom));
   }
 
-  function makeRow(id, qty, price, trade, amount, affordable, mark, q, verb) {
+  function makeRow(id, qty, price, trade, amount, affordable, mark, q, verb, custom) {
     const buying = trade === 'Buy';
     const execute = (n) => {
       if (buying) return game.buyItem(shopId, id, n);
@@ -460,23 +471,34 @@ export function openShop(ui, shopId) {
       if (reviewSale(game, copy)) return openSaleReview(ui, shopId, [copy], cell);
       game.sellItem(shopId, id, copy.qty, false, q);
     };
+    const choose = () => {
+      const unitPrice = () => game.shopUnitPrice(shopId, id, 'buy');
+      openCustomPurchase(ui, cell, {
+        name: getItem(id).name, icon: id, price: unitPrice,
+        available: () => Math.min(Number.MAX_SAFE_INTEGER - game.inventory.count(id),
+          game.inventory.canAdd(id, Math.floor(game.inventory.count('coins') / unitPrice()))),
+        buy: execute,
+      });
+    };
     const choices = [1, 5, 10];
     if (buying && getItem(id).tags?.some((t) => t === 'rune' || t === 'ammo')) choices.push(100, 1000);
     if (!buying && !choices.includes(qty)) choices.push(qty);
     const cell = itemRow(ui, id, qty, {
       detail: `${coins(price)} each${buying ? '' : ` · ${number.format(qty)} in pack`}`,
-      label: amount > 0 ? `${verb} ${number.format(amount)}` : 'Need coins',
+      label: custom ? 'Set amount' : amount > 0 ? `${verb} ${number.format(amount)}` : 'Need coins',
       total: amount > 0 ? coins(amount * price) : '',
       mark, q,
-      onClick: (event) => execute(event.shiftKey && event.detail ? 10 : amount),
+      onClick: custom ? choose : (event) => execute(event.shiftKey && event.detail ? 10 : amount),
       menu: () => {
         const available = buying ? affordable() : qty;
-        return [...new Set(choices.map((n) => Math.min(n, available)))].filter((n) => n > 0).map((n) => ({
+        const options = [...new Set(choices.map((n) => Math.min(n, available)))].filter((n) => n > 0).map((n) => ({
           label: `${!buying && reviewSale(game, { id, q, qty: n }) ? 'Review sale of' : trade} ${number.format(n)} · ${coins(n * price)}`, fn: () => execute(n),
         }));
+        if (buying) options.push({ label: 'Buy custom amount…', fn: choose });
+        return options;
       },
     });
-    cell.disabled = amount < 1;
+    cell.disabled = !custom && amount < 1;
     if (!buying || !canCompareGear(id)) return cell;
     const offer = document.createElement('div');
     offer.className = 'trade-offer';

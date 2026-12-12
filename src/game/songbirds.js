@@ -99,20 +99,28 @@ export class Songbirds {
   hunterCall() { return this.fullSong() ? HUNTER_CALL : 0; }
 
   // ---------------- Buying ----------------
-  /** Buy a hand-reared fledgling of `kind` from the corner's keeper. */
-  buy(kind) {
+  keeperLimit(kind) {
+    const k = BIRD_BY_ID[kind];
+    if (!k?.price || this.level < k.level) return 0;
+    return Math.max(0, Math.min(this.cages() - this.birds.length, Math.floor(this.game.inventory.count('coins') / k.price)));
+  }
+  /** Each fledgling needs its own cage and training record. Return the first
+   *  bird so the usual single purchase can still go straight to training. */
+  buy(kind, n = 1) {
     const g = this.game, k = BIRD_BY_ID[kind];
-    if (!k) return false;
+    if (!k?.price || !Number.isSafeInteger(n) || n < 1) return false;
     if (this.level < k.level) { g.msg(`You need a Songbird Keeping level of ${k.level} to keep ${aOrAn(k.name.toLowerCase())}.`); return false; }
     if (this.birds.length >= this.cages()) { g.msg(`You have no empty cage: you can keep ${this.cages()} bird${this.cages() > 1 ? 's' : ''} at your level. Let one go to a friend at the corner first.`); return false; }
-    if (g.inventory.count('coins') < k.price) { g.msg(`A ${k.name.toLowerCase()} fledgling costs ${k.price.toLocaleString('en-GB')} coins.`); return false; }
-    g.inventory.remove('coins', k.price);
-    const b = { uid: this.nextUid++, kind: k.id, name: k.name, song: 0, sessions: 0, contestDay: -1 };
-    this.birds.push(b);
-    g.msg(`You take home a hand-reared ${k.name.toLowerCase()} (${k.local}). Feed it ${foodName(k)} and train its song at the bird corner.`, 'level');
+    if (this.birds.length + n > this.cages()) { g.msg(`You need ${n} empty cages for those fledglings.`); return false; }
+    if (n > this.keeperLimit(kind)) { g.msg(`A ${k.name.toLowerCase()} fledgling costs ${k.price.toLocaleString('en-GB')} coins.`); return false; }
+    const birds = Array.from({ length: n }, () => ({ uid: this.nextUid++, kind: k.id, name: k.name, song: 0, sessions: 0, contestDay: -1 }));
+    this.birds.push(...birds);
+    g.inventory.remove('coins', k.price * n);
+    g.msg(n === 1 ? `You take home a hand-reared ${k.name.toLowerCase()} (${k.local}). Feed it ${foodName(k)} and train its song at the bird corner.`
+      : `You take home ${n} hand-reared ${k.name.toLowerCase()} fledglings. Feed them ${foodName(k)} and train their songs at the bird corner.`, 'level');
     g.bus.emit('songbirds');
     g.saveSoon = true;
-    return b;
+    return birds[0];
   }
   /** Give a bird to a friend at the corner (it frees a cage; no coins: birds aren't sold on). */
   rehome(uid) {

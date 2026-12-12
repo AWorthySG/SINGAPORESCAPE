@@ -138,16 +138,36 @@ export class Economy {
     out.push({ ...piece, qty: 1, collector: true, lane: true, open: lvl >= COLLECTOR_LEVEL, need: COLLECTOR_LEVEL, note: 'The collector\'s piece of the day' });
     return out.map((g) => ({ ...g, price: this.price(g), limit: this.limit(g), left: Math.max(0, this.limit(g) - (this.bought[g.id] || 0)) }));
   }
-  /** Buy up to `n` of today's good `id`. Returns how many you got. */
-  buy(id, n = 1) {
+  marketAvailable(s) {
+    if (!s?.open) return 0;
+    const bag = this.game.inventory, room = Number.MAX_SAFE_INTEGER - bag.count(s.id);
+    const n = Math.max(0, Math.min(s.left, room, Math.floor(this.coins() / s.price)));
+    return bag.canAdd(s.id, n);
+  }
+  /** A custom order stays tied to the displayed good and price. The day's
+   *  offerings, discount, unlocked lanes or coins may change while typing. */
+  marketLimit(id, price) {
+    const s = this.stock().find((x) => x.id === id);
+    return s?.price === price ? this.marketAvailable(s) : 0;
+  }
+  /** Quick buys take up to n. A confirmed custom order is all or nothing. */
+  buy(id, n = 1, quotedPrice) {
+    if (!Number.isSafeInteger(n) || n < 1) return 0;
     const g = this.game, s = this.stock().find((x) => x.id === id);
     if (!s) { g.msg?.('That isn\'t on the stall today.', 'system'); return 0; }
     if (!s.open) { g.msg?.(`The back lane only deals with thieves of level ${s.need} or more.`, 'system'); return 0; }
-    const k = Math.min(Math.floor(n), s.left, Math.floor(this.coins() / s.price));
+    const k = Math.min(n, this.marketAvailable(s));
+    if (quotedPrice !== undefined && (quotedPrice !== s.price || k !== n)) return 0;
+    if (!k && s.left && this.coins() >= s.price) { g.msg?.('Your inventory is full.', 'system'); return 0; }
     if (k <= 0) { g.msg?.(s.left ? `You need ${fmt(s.price)} coins for that.` : 'That has sold out for today. New stock tomorrow!', 'system'); return 0; }
-    this.pay(k * s.price);
-    g.inventory.add(id, k);
+    // Reserve the stock before paying, as both bag and bank changes can
+    // notify listeners synchronously.
     this.bought[id] = (this.bought[id] || 0) + k;
+    const held = g.inventory.hold();
+    try {
+      if (!this.pay(k * s.price)) { this.bought[id] -= k; return 0; }
+      g.inventory.add(id, k);
+    } finally { if (held) g.inventory.release(); }
     g.msg?.(`You buy ${k > 1 ? `${fmt(k)} x ` : ''}${getItem(id).name} at the Pasar malam for ${fmt(k * s.price)} coins.`, 'system');
     g.bus?.emit('sfx', 'interact:buy');
     g.bus?.emit('economy');
