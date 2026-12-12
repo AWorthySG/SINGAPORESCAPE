@@ -34,8 +34,8 @@ export function envDeps(env = process.env) {
 }
 
 export function ready(deps) {
-  if (!deps.store) throw new HttpError(503, 'Cloud saves are not set up on this server yet (no database is connected). You can keep playing: your progress is saved on this device.', 'no_storage');
-  if (!deps.secret || deps.secret.length < 16) throw new HttpError(503, 'Accounts are not set up on this server yet (ACCOUNT_SECRET is missing). You can keep playing: your progress is saved on this device.', 'no_secret');
+  if (!deps.store) throw new HttpError(503, 'Account storage is unavailable. Please try signing in again later.', 'no_storage');
+  if (!deps.secret || deps.secret.length < 16) throw new HttpError(503, 'Sign-in is unavailable. Please try again later.', 'no_secret');
 }
 
 export async function limit(deps, kind, who) {
