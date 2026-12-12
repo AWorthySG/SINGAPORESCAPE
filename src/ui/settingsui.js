@@ -19,25 +19,28 @@ export const SETTINGS_SECTION_ART = {
 
 export const GRAPHICS_PRESET_NAMES = { high: 'High', performance: 'Performance 2.5D', low: 'Low' };
 
-const SETTING_WORDS = {
-  'Downloadable content pack': 'download offline artwork assets update preload cache',
-  'Bigger menu text': 'text size font size large accessibility',
-  'Touch layout': 'joystick position buttons mobile phone controls',
-  'Keyboard shortcuts (?)': 'hotkeys key bindings rebind controls',
-  'Minimal HUD': 'hide panels interface',
-  'Immersive HUD': 'fade hud walking interface',
-  'Colour-blind friendly': 'colour blind colorblind accessibility',
-  'Reduce motion': 'reduced animation flashes accessibility',
-  '30 FPS battery mode': 'battery saver power frame rate',
-  'Show performance': 'fps frame times',
-  Vibration: 'haptics buzz',
-  Graphics: 'quality low high performance 2.5D',
-  Sound: 'mute audio',
+// A complete alternative name should outrank a partial name elsewhere
+// (for example, “offline” should find the pack ahead of the spell “Let’s Take This Offline”).
+const SETTING_ALIASES = {
+  'Downloadable content pack': ['download', 'offline', 'artwork', 'assets', 'update download', 'preload', 'cache'],
+  'Bigger menu text': ['text size', 'font size', 'large text', 'accessibility'],
+  'Touch layout': ['joystick', 'button positions', 'mobile controls', 'phone controls'],
+  'Keyboard shortcuts (?)': ['hotkeys', 'key bindings', 'rebind controls'],
+  'Minimal HUD': ['hide panels', 'hide interface'],
+  'Immersive HUD': ['fade hud', 'walking interface'],
+  'Colour-blind friendly': ['colour blind', 'colorblind', 'accessibility'],
+  'Reduce motion': ['reduced animation', 'flashes', 'accessibility'],
+  '30 FPS battery mode': ['battery saver', 'power', 'frame rate'],
+  'Show performance': ['fps', 'frame times'],
+  Vibration: ['haptics', 'buzz'],
+  Graphics: ['graphics quality', 'low graphics', 'high graphics', 'performance 2 5d'],
+  Sound: ['mute', 'audio'],
 };
 
 export function settingCommand(label, page) {
-  const words = [SETTING_WORDS[label], page, 'settings', label].filter(Boolean).join(' ');
-  return { kind: 'setting', id: label, label, words, page, icon: { tab: 'settings' } };
+  const aliases = SETTING_ALIASES[label] || [];
+  const words = [...aliases, page, 'settings', label].join(' ');
+  return { kind: 'setting', id: label, label, words, aliases, page, icon: { tab: 'settings' } };
 }
 
 export function graphicsPreset(game) {

@@ -788,12 +788,7 @@ export class UI {
     btn.addEventListener('pointerup', (e) => {
       if (!start) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y, d = Math.hypot(dx, dy);
-      if (!start.aiming) {
-        // A frame update may have cleared a defeated or distant target since pointerdown.
-        const lost = start.picked && !g.worldSelection && g.player.action?.npc !== start.picked;
-        if (lost && g.queuedAbility?.id !== ab.id && g._queuedAbilityArm?.id !== ab.id) g.msg('That target is no longer available. Choose another enemy.', 'system');
-        else g.useSkillAt(ab.id);
-      }
+      if (!start.aiming) g.useSkillAt(ab.id, null, start.picked);
       else if (d >= AIM_PX && !overCancel(e) && ab.groundAim) g.aimSkillAt(ab.id, g.aimSpot({ x: dx / d, y: dy / d }, (d - AIM_PX) / AIM_FAR_PX));
       else if (d >= AIM_PX && !overCancel(e)) g.useSkillAt(ab.id, { x: dx / d, y: dy / d });
       end();                                                             // dragged back: cancelled
@@ -946,6 +941,7 @@ export class UI {
     if (!this._abilityBtns) return;
     const set = g.currentAbilities();
     if (set.map((a) => a.id).join(',') !== this._abilitySig) { this._buildAbilityBar(); return this.renderAbilities(); }
+    let cooling = false;
     for (const ab of set) {
       const btn = this._abilityBtns[ab.id];
       if (!btn) continue;
@@ -956,6 +952,7 @@ export class UI {
       const armed = !queued && g.armedAbility === ab.id;
       const active = !queued && !armed && g.abilityActive(ab.id);
       const remaining = unlocked ? abilityTimeLeft(g, cd) : 0;
+      if (remaining) cooling = true;
       const queueable = !!(remaining && !queued && !armed && g.abilityQueueCandidate(ab));
       const state = queued ? 'Queued' : armed ? 'Armed' : queueable ? 'Queue' : active ? 'Active' : '';
       const time = abilityTimeLabel(remaining);
@@ -993,6 +990,15 @@ export class UI {
         setText(parts.cooldown, unlocked ? time : `Lv ${ab.unlock}`);
         setAttr(btn, 'aria-description', time ? `Cooldown remaining ${time}` : '');
       }
+    }
+    // Refresh the fractional countdown between world ticks only while needed.
+    // The game scheduler suspends this with the rest of the HUD.
+    if (cooling && !this._cooldownTimer && typeof requestAnimationFrame === 'function') {
+      const at = g.playMs;
+      this._cooldownTimer = setGameTimeout(() => {
+        this._cooldownTimer = null;
+        if (g.playMs !== at) this.renderAbilities();
+      }, 100);
     }
     this._renderClassPlaystyleCue();
   }

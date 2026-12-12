@@ -179,8 +179,9 @@ export function searchCommands(game, query, limit = CMD_LIMIT, settings = []) {
   const all = [...staticEntries(), ...settings, ...placeEntries(game), ...mine, ...lookupEntries().filter((e) => !(e.kind === 'item' && own.has(e.id)))];
   const best = new Map();
   const run = (q, mul) => {
+    const key = norm(q);
     for (const e of all) {
-      const s = Math.max(matchScore(q, e.label), e.words ? Math.round(matchScore(q, e.words) * 0.85) : 0);
+      const s = e.aliases?.includes(key) ? 980 : Math.max(matchScore(q, e.label), e.words ? Math.round(matchScore(q, e.words) * 0.85) : 0);
       // Bosses are what people look up; the shared index's extras wait behind
       // commands and your own things (items the furthest: there are nearly two
       // thousand, and "map" should still mean the World map, not Maple wand).

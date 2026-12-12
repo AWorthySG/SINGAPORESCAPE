@@ -76,11 +76,13 @@ test('the main quest drives Go, J, Shift+Q and quick actions, even when another 
   assert.deepEqual(visits, [], 'setting a quest never starts travel');
   assert.equal(nextQuest(g).id, main);
   assert.equal(runGoal(g, whatNext(g).find((goal) => goal.kind === 'quest')), true);
+  const story = g.story;
   g.story = null;
   for (const [key, shiftKey] of [['j', false], ['Q', true]]) {
     assert.ok(handleGameShortcut({ key, shiftKey, preventDefault() {} }, g, {}));
   }
   assert.deepEqual(visits, [main, main, main]);
+  g.story = story;
   const guide = g.questGuide.bind(g);
   g.questGuide = (id) => id === main ? { kind: 'none', text: 'Reach level 5.' } : guide(id);
   let alert;

@@ -9786,10 +9786,15 @@ export class Game {
 
   /** A skill button: attack skills go for the foe it was aimed at (or the
    *  current / nearest foe on a tap), then the skill is readied or fired. */
-  useSkillAt(id, dir = null) {
+  useSkillAt(id, dir = null, pressedTarget = null) {
     const ab = ABILITY_BY_ID[id];
     if (!ab || !this._canUseClassTechnique(ab, true)) return;
     if (!dir && (this.queuedAbility?.id === id || this._queuedAbilityArm?.id === id)) { this.cancelQueuedAbility(); return; }
+    // Hover updates may have cleared a distant or defeated pick since pointerdown.
+    if (pressedTarget && !this.worldSelection && (!pressedTarget.alive || this.player.action?.npc !== pressedTarget)) {
+      this.msg('That target is no longer available. Choose another enemy.', 'system');
+      return;
+    }
     let switched = false;
     this._aimSpot = null;   // a tap or a plain aim: no spot (see aimSkillAt)
     if (ab.kind === 'attack' && this.player.alive) {

@@ -140,4 +140,6 @@ test('Find locates controls by their everyday names and only reveals them', () =
     assert.equal(hits.at(-1), entry.label);
   }
   assert.equal(hits.length, 4);
+  search.update('let’s take this offline');
+  assert.equal(search.results[0].id, 'offline_strike', 'the full spell name stays first');
 });
