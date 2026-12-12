@@ -194,12 +194,12 @@ export class WorldEvents {
     return ev;
   }
 
-  // Invaders head for the town centre and ambushers follow a road. Neither
-  // can stay at a shoreline, even when the first tile happens to be coastal.
+  // Invaders head for the town centre, ambushers follow a road and a rampaging
+  // champion ranges ten tiles. None can stay at a shoreline for the whole event.
   _eventKind(ev, x, y, index = 0) {
     const w = this.game.world;
     if (!OPEN_GROUND.has(w.terrainAt(x, y))) return null;
-    const fits = (id) => (ev.kind === 'rampage' || !waterRange(id)) && canInhabit(w, id, x, y);
+    const fits = (id) => !waterRange(id) && canInhabit(w, id, x, y);
     const kinds = ev.kinds.filter(fits);
     if (!kinds.length) {
       // Use the same level ordering as waveKinds, once per event, when all
@@ -460,12 +460,13 @@ export class WorldEvents {
       if (!w.inBounds(x, y) || w.isBlocked(x, y) || chebyshev(x, y, m.x, m.y) < 3) continue;
       const id = this._eventKind(ev, x, y, made);
       if (!id) continue;
+      // An open tile across the river can be unreachable from the road.
+      const path = findPath(g.pathCfg(), { x, y }, { x: m.x, y: m.y }, { reachAdjacent: true, maxNodes: 600 });
+      if (!path.length) continue;
       const def = { ...waveMobDef(id, 1, ev.level), wave: false, name: `Bandit ${getNpc(id).name.toLowerCase()}`, aggroRange: 12 };
       const n = this._spawnMob(id, normalMonsterDef(def), x, y, ev);
       n.spawnX = m.x; n.spawnY = m.y; n.wander = 6;
-      // Straight for the merchant.
-      const path = findPath(g.pathCfg(), { x, y }, { x: m.x, y: m.y }, { reachAdjacent: true, maxNodes: 600 });
-      if (path.length) n.setPath(path);
+      n.setPath(path);
       made++;
     }
     g.msg('An ambush! Beasts leap out at the merchant.', 'combat');

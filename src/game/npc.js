@@ -5,6 +5,7 @@ import { chebyshev, randInt, uid } from '../core/utils.js';
 import { AGGRO_FORGET_TILES, MAX_AGGRO_ATTACKERS } from '../config.js';
 import { mercTick } from './mercenary.js';
 import { creatureRestDue, creatureTick } from './creaturelife.js';
+import { nearWater, waterRange } from './habitats.js';
 
 // Build a per-instance def from the shared registry entry plus spawn overrides.
 // Supported opts: { aggressive:false } pacifies a mob, { aggressive:true } makes
@@ -74,6 +75,7 @@ export class NPC extends Character {
     this._overworld = overworld;
     this._normalMonsterBase = null;
     this.def = opts ? applySpawnOpts(getNpc(npcId), opts) : getNpc(npcId);
+    this._waterRange = this.def.attackable ? waterRange(npcId) : 0;
     this.spawnX = x;
     this.spawnY = y;
     this._idleTickPhase = ((x ^ y ^ (x >> 3) ^ (y >> 2)) >>> 0) % DISTANT_IDLE_TICKS;
@@ -252,10 +254,35 @@ export class NPC extends Character {
     }
   }
 
+  // Hunt bosses and named regional foes are added after the world roster.
+  // Scripted encounters with inland homes keep their usual movement.
+  _shoreRange(game) {
+    if (!this._waterRange || this.temporary || this.wave || this.worldEvent || this.ally || this.life || this.def.fixed) return 0;
+    const wild = this._overworld || this.def.boss || this.rqFoe || this.worldBoss;
+    return wild && nearWater(game.world, this.spawnX, this.spawnY, this._waterRange) ? this._waterRange : 0;
+  }
+
+  movementCfg(game, shore = this._shoreRange(game), leash = Infinity) {
+    const base = game.pathCfg?.();
+    if (!shore || !base) return base;
+    // A raw grid bypasses isBlocked. Read it here instead so even detours
+    // stay on the bank, keeping the world's cliff edges and shared walls.
+    const { width, height, edges, grid } = base;
+    return { width, height, edges, isBlocked: (x, y) =>
+      (grid ? grid[y * width + x] === 1 : base.isBlocked(x, y))
+      || chebyshev(this.spawnX, this.spawnY, x, y) > leash || !nearWater(game.world, x, y, shore) };
+  }
+
   _combatAI(game) {
     const player = game.player;
+    const shore = this._shoreRange(game);
     // A Water spell's slow wears off.
     if (this.slowTicks > 0 && --this.slowTicks === 0) this.stepMul = this._baseStepMul || this.stepMul;
+    // A scripted pull or teleport can put a creature beyond its bank.
+    if (shore && (this.x !== this.spawnX || this.y !== this.spawnY) && !nearWater(game.world, this.x, this.y, shore)) {
+      if (this.target || (!this.isMoving && !this.aggroRetry)) this._abandonChase(game);
+      return;
+    }
     // Acquire a target through aggression. Capped so a pack of wandering
     // monsters can't all pile onto the player unprovoked at once — temporary
     // boss "adds" are exempt since ganging up is their whole point.
@@ -267,6 +294,7 @@ export class NPC extends Character {
       // Too strong for it: your fight level is only asked once it is close
       // enough to care (every aggressive monster around you asked, every tick).
       if (distToPlayer <= range && distToSpawn <= this.wander + range && !atCap
+        && (!shore || nearWater(game.world, player.x, player.y, shore + 1))
         && (this.def.ignoreLevelGate || !((game.fightLevel ? game.fightLevel() : game.skills.combatLevel()) > this.def.level * 2 + 1))) {
         this.target = player;
         if (!this.temporary) game._aggroAttackers = (game._aggroAttackers || 0) + 1;
@@ -283,6 +311,7 @@ export class NPC extends Character {
         return;
       }
       const t = this.target;
+      if (shore && !nearWater(game.world, t.x, t.y, shore + 1)) return this._abandonChase(game);
       if (this.groundMoveUntil > game.tickCount) return;
       if (this.def.boss && this.aoeCooldown <= 0 && chebyshev(this.x, this.y, t.x, t.y) <= 8) {
         game.bossHazard(this);
@@ -327,23 +356,15 @@ export class NPC extends Character {
         // Chase: path to a tile adjacent to the target. Plan from the tile we're
         // stepping onto (not the stale one) so a mid-step repath continues
         // smoothly instead of jittering backwards.
-        const stranded = !this.isMoving && !this.def.boss && !this.def.fixed && !this.wave && !this.temporary;
+        const stranded = !this.isMoving && (shore || (!this.def.boss && !this.def.fixed && !this.wave && !this.temporary));
         if (stranded || !this.lastTargetTile || this.lastTargetTile.x !== t.x || this.lastTargetTile.y !== t.y) {
+          if (shore && this.isMoving && chebyshev(this.tx, this.ty, t.x, t.y) <= 1) return this.stop();
           // No adjacent tile inside the leash can reach a player this far from home.
-          const outsideLeash = stranded && chebyshev(this.spawnX, this.spawnY, t.x, t.y) > leash + 1;
-          const path = outsideLeash ? [] : findPath(game.pathCfg(), this.stepTile(), { x: t.x, y: t.y },
+          const outsideLeash = (stranded || shore) && chebyshev(this.spawnX, this.spawnY, t.x, t.y) > leash + 1;
+          const path = outsideLeash ? [] : findPath(this.movementCfg(game, shore, leash), this.stepTile(), { x: t.x, y: t.y },
             { reachAdjacent: true, maxNodes: 2000 });
           if (path.length) this.setPath(path);
-          else if (stranded) {
-            // A wall, water, or the leash can cut off a chase. Give the
-            // monster a few ticks before looking for the player again.
-            this.target = null;
-            this.lastTargetTile = null;
-            this.aggroRetry = 4;
-            game._aggroAttackers = Math.max(0, (game._aggroAttackers || 0) - 1);
-            this._returnHome(game);
-            return;
-          }
+          else if (stranded || shore) return this._abandonChase(game);
           this.lastTargetTile = { x: t.x, y: t.y };
           this.repathCooldown = 1;
         }
@@ -356,9 +377,22 @@ export class NPC extends Character {
     this._wanderAI(game);
   }
 
+  _abandonChase(game) {
+    // A wall, the water's edge or the leash can cut off a chase.
+    if (!this.temporary && this.target === game.player) game._aggroAttackers = Math.max(0, (game._aggroAttackers || 0) - 1);
+    this.target = null;
+    this.lastTargetTile = null;
+    this.aggroRetry = 4;
+    this._returnHome(game);
+  }
+
   _returnHome(game) {
-    if (this.isMoving) return;
-    const path = findPath(game.pathCfg(), { x: this.x, y: this.y },
+    const shore = this._shoreRange(game);
+    if (this.isMoving && !shore) return;
+    if (this.isMoving) this.stop();
+    const start = this.stepTile();
+    const onBank = shore && nearWater(game.world, start.x, start.y, shore);
+    const path = findPath(this.movementCfg(game, onBank ? shore : 0), start,
       { x: this.spawnX, y: this.spawnY }, { maxNodes: 2000 });
     if (path.length) this.setPath(path);
   }
@@ -380,7 +414,7 @@ export class NPC extends Character {
     // A wander step stays inside a small box around home, so the search is
     // capped to about that box: an unreachable spot gives up quickly instead
     // of exploring 1500 tiles (the biggest per-tick cost with many monsters).
-    const base = game.pathCfg();
+    const base = this.movementCfg(game);
     const path = findPath(walk ? walk.pathCfg(this, base) : base, { x: this.x, y: this.y }, { x: tx, y: ty },
       { maxNodes: Math.min(1500, 2 * (2 * this.wander + 3) ** 2) });
     // A path that detours round water or walls out of that box is dropped, so

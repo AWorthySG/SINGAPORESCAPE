@@ -270,10 +270,12 @@ test('the tap keeps out of danger: regions far above you, and the reach of any m
   const clear = () => !reach(g.player.action.obj, 1) && g.player.path.every((t) => !reach(t));
   g.skills.xp.fishing = xpForLevel(46);
   assert.ok(startLifeSkill(g, 'fishing'));
-  assert.equal(g.player.action.obj.objId, 'sea_rod_spot', 'a red snapper run');
+  // With the sea creatures at the coast the inland route to the wetland
+  // milkfish runs (Fishing 30) is now safe, a step above red snapper (28).
+  assert.equal(g.player.action.obj.objId, 'milkfish_spot', 'a milkfish run');
   assert.ok(clear(), 'out of every such monster\'s reach, there and on the way');
   assert.equal(g.said.at(-1), "That's the best you can get to safely: Raw white pomfret (Fishing 46) lies among or past monsters that would set on you.",
-    'and it says why (a red snapper at Fishing 46 looked like a mistake)');
+    'and it says why the higher-level catch was skipped');
   assert.ok(g.world.objects.some((o) => o.objId === 'sea_rod_spot' && reach(o)), 'though the runs further along the beach lie within one');
   // Fishing 25: every pike pool in Kranji Farmlands lies within some monster's
   // reach, so with the fare it's still never the pike, and the ride keeps clear too.

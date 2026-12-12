@@ -13,9 +13,9 @@ export const waterRange = (id) => WATER_RANGE[habitatOf(id)] || 0;
 const COAST = new Set([
   'Sentosa Beach', 'Pulau Ubin', 'Changi Coast', 'Marina Bay', 'Coney Island',
   'Pulau Hantu', 'The Wilderness', 'Tekong Badlands', 'Southern Islands',
-  'The Shadow Rift', 'Tuas Docklands', 'Temasek Ruins', 'The Celestial Peaks',
+  'The Shadow Rift', 'Tuas Docklands', 'Temasek Ruins', 'The Celestial Peaks', 'Punggol Waterway',
 ]);
-const BANKS = new Set([...COAST, 'Sungei Buloh Wetlands', 'Punggol Waterway']);
+const BANKS = new Set([...COAST, 'Sungei Buloh Wetlands']);
 const WILDS = new Set(['Pulau Hantu', 'The Wilderness', 'The Shadow Rift', 'Tekong Badlands', 'Temasek Ruins']);
 const ROCK = new Set(['The Wilderness', 'Temasek Ruins', 'The Celestial Peaks', 'Tekong Badlands', 'Tuas Docklands']);
 
@@ -60,8 +60,22 @@ function districtFits(kind, name) {
 
 // Encounters need a walkable anchor so a melee character can reach them.
 // Water creatures use the very edge of the water, crabs can climb the beach.
-function fits(kind, t, name, distance) {
+function fits(kind, t, zone, distance, x, y) {
   if (t === T.WATER || t === T.WOOD || t === T.PATH) return false;
+  const name = zone?.name;
+  // These districts have inland lakes as well as a ragged outer coast
+  // (5–14 tiles deep in world.js). Only the coast supports marine life.
+  if (kind === 'marine') {
+    if (distance !== 1 || !COAST.has(name)) return false;
+    if (name === 'Punggol Waterway') return y <= zone.y0 + 15 || x >= zone.x1 - 15;
+    if (name === 'Pulau Ubin') return y <= zone.y0 + 15;
+    if (name === 'Temasek Ruins') return y >= zone.y1 - 15;
+    if (name === 'The Celestial Peaks') return y >= zone.y1 - 15 || x >= zone.x1 - 15;
+    if (name === 'The Shadow Rift' || name === 'Tekong Badlands' || name === 'Coney Island') {
+      return Math.min(y - zone.y0, zone.y1 - y, x - zone.x0, zone.x1 - x) <= 10;
+    }
+    return true;
+  }
   if (WATER_RANGE[kind]) return distance <= WATER_RANGE[kind] && districtFits(kind, name);
   switch (kind) {
     case 'forest': return t === T.GRASS || t === T.DARKGRASS;
@@ -79,7 +93,7 @@ export function canInhabit(world, id, x, y) {
   const kind = habitatOf(id);
   if (!kind || !world.inBounds(x, y)) return false;
   const distance = WATER_RANGE[kind] && nearWater(world, x, y, WATER_RANGE[kind]) ? 1 : Infinity;
-  return fits(kind, world.terrainAt(x, y), world.zoneAt(x, y)?.name, distance);
+  return fits(kind, world.terrainAt(x, y), world.zoneAt(x, y), distance, x, y);
 }
 
 // Preserve the protected routes chosen by gatheringLayout and trainingSites.
@@ -128,7 +142,7 @@ export function settleHabitats(game, { pools, taken, protectedGround, beginnerGr
     const key = zone.name + ':' + kind;
     if (!candidates.has(key)) {
       const allowed = (pools.get(zone.name) || []).filter((i) => !taken[i] && !protectedGround[i]
-        && i < w * h && fits(kind, terrain[i], zone.name, distance[i]));
+        && i < w * h && fits(kind, terrain[i], zone, distance[i], i % w, Math.floor(i / w)));
       candidates.set(key, allowed);
     }
     return candidates.get(key);
@@ -139,7 +153,7 @@ export function settleHabitats(game, { pools, taken, protectedGround, beginnerGr
     const i = world.idx(s.x, s.y), npc = homes.get(i);
     if (!npc || npc.npcId !== s.npcId || npc.def.fixed) continue;
     const kind = habitatOf(s.npcId), zone = world.zoneAt(s.x, s.y);
-    if (!kind || !zone || (fits(kind, terrain[i], zone.name, distance[i]) && !world.isBlocked(s.x, s.y))) continue;
+    if (!kind || !zone || (fits(kind, terrain[i], zone, distance[i], s.x, s.y) && !world.isBlocked(s.x, s.y))) continue;
     // Preserve the scripted training pens and town encounters.
     if (!WATER_RANGE[kind] && (s.opts?.statMul || zone.name === 'Kampong Glam' || zone.name === 'Chinatown')) continue;
     const priority = npc.def.boss ? 0 : npc.def.fieldParent ? 1 : npc.def.zone === zone.name ? 2 : 3;
@@ -192,7 +206,8 @@ export function settleHabitats(game, { pools, taken, protectedGround, beginnerGr
     if (!best) continue;
     const { x, y, guarded } = best;
     if (guarded) {
-      s.opts = { ...s.opts, aggressive: false };
+      // Keep the species' original alignment and bounty eligibility.
+      s.opts = { ...s.opts, aggressive: false, tamed: true };
       npc._spawnOpts = s.opts;
       npc.def = { ...npc.def, aggressive: false, aggroRange: 0 };
       if (npc._normalMonsterBase) npc._normalMonsterBase = { ...npc._normalMonsterBase, aggressive: false, aggroRange: 0 };

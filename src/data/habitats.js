@@ -31,7 +31,7 @@ const FAMILIES = byHabitat({
   // Mudskippers rest on exposed mud. The bullfrog uses a slime sprite but belongs by the pond.
   wetland: [
     'blackwater_ghoul', 'bullfrog', 'grey_heron', 'hantu_air', 'kingfisher', 'lumpur_slime',
-    'mangrove_terrapin', 'milky_stork', 'monitor_lizard', 'mosquito', 'mudskipper', 'puddle_wisp',
+    'mangrove_terrapin', 'milky_stork', 'monitor_lizard', 'mosquito', 'mudskipper',
     'river_otter', 'saltwater_crocodile', 'scarlet_darter', 'shore_pit_viper', 'smooth_otter',
     'swamp_slime', 'water_monitor', 'will_o_wisp',
   ],
@@ -61,11 +61,12 @@ const FAMILIES = byHabitat({
     'ancient_naga', 'bronze_warrior', 'bunker_bat', 'keris_spirit', 'majapahit_revenant', 'mud_golem',
     'ruin_wraith', 'slag_slime', 'stone_golem', 'temasek_guardian',
   ],
-  // The excavator crab is dock machinery. The transit moth follows the streetlamps.
+  // The excavator crab is dock machinery. Transit Road's moth and wisp live by
+  // streetlamps and rain puddles on the verge, away from open rivers.
   settlement: [
     'bandit', 'concrete_golem', 'dock_rat', 'drowned_sailor', 'excavator_crab', 'javan_myna',
     'kopitiam_cockroach', 'laksa_slime', 'lantern_moth', 'outlaw', 'rebar_golem', 'rock_pigeon',
-    'rust_golem', 'smuggler', 'tunnel_centipede',
+    'puddle_wisp', 'rust_golem', 'smuggler', 'tunnel_centipede',
   ],
   wilds: [
     'bajang', 'cursed_pirate', 'hantu_kum_kum', 'hantu_raya', 'imp', 'jembalang', 'jenglot', 'jinn',

@@ -26,7 +26,7 @@ import { installTownResidents, spaceTownResidents } from './townResidents.js';
 import { installHomecoming } from './homecoming.js';
 import { installRegionalHunts } from './regionalHunts.js';
 import { installFieldEncounters } from './fieldEncounters.js';
-import { canInhabit, waterRange } from './habitats.js';
+import { canInhabit, nearWater, waterRange } from './habitats.js';
 import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
 import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
@@ -6015,8 +6015,13 @@ export class Game {
     const beatable = ids.filter((id) => { const d = getNpc(id); return this._autoCanBeat({ def: d, hp: d.maxHp || 1 }); });
     const nearest = (beatable.length ? beatable : ids).filter((id) => !localBosses.has(id))
       .sort((a, b) => Math.abs(lvl(a) - cl) - Math.abs(lvl(b) - cl)).slice(0, 3);
-    if (!nearest.length) return null;
-    const pool = nearest.length > 1 ? nearest.filter((id) => id !== this._lastWorldBossId) : nearest;
+    const available = nearest.filter((id) => {
+      // A shoreline hunter can only engage a player within one step of its bank.
+      const range = waterRange(id);
+      return !range || nearWater(this.world, p.x, p.y, range + 1);
+    });
+    if (!available.length) return null;
+    const pool = available.length > 1 ? available.filter((id) => id !== this._lastWorldBossId) : available;
     const first = Math.floor(Math.random() * pool.length);
     const order = [...pool.slice(first), ...pool.slice(0, first)];
     // Try the same shortlist on reachable ground 8-14 tiles away. A land boss
@@ -6026,7 +6031,9 @@ export class Game {
     for (let tries = 0; tries < 60 && !spot; tries++) {
       const ang = Math.random() * Math.PI * 2, r = 8 + Math.random() * (WORLD_BOSS_MAX_RADIUS - 8);
       const x = Math.round(p.x + Math.cos(ang) * r), y = Math.round(p.y + Math.sin(ang) * r);
-      if (this.world.isBlocked(x, y) || this.world.terrainAt(x, y) === TERRAIN.WATER || this._worldBossTooNearTown(x, y)
+      const ground = this.world.terrainAt(x, y);
+      if (ground === TERRAIN.WATER || ground === TERRAIN.WOOD || ground === TERRAIN.PATH
+        || this.world.isBlocked(x, y) || this._worldBossTooNearTown(x, y)
         || this.world.zoneAt(x, y)?.instance || this.world._walkComponent({ x, y }) !== island) continue;
       id = order.find((kind) => canInhabit(this.world, kind, x, y));
       if (id) spot = { x, y };

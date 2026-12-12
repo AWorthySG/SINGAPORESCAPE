@@ -18,7 +18,7 @@ import { awardQuestPayout } from './questRewards.js';
 import { awardConservationQuest } from './culling.js';
 import { getItem } from '../data/items.js';
 import { NPC } from './npc.js';
-import { canInhabit } from './habitats.js';
+import { canInhabit, waterRange } from './habitats.js';
 import * as QC from './questchoices.js';   // the Good / Evil choice at a line's climax
 import { TEMASEK_QUEST, setTemasekCargo, temasekCargoStep } from './sealCargo.js';
 import { RIFT_OUTPOST_ESME, riftLampsActive, riftOutpostAction, riftOutpostDialogue } from './riftoutpost.js';
@@ -114,16 +114,21 @@ function addSpots(game, l) {
 // Stay on the same piece of land as the local pack. At a narrow jetty the
 // first open tile east of a reef shark can already be too far inland.
 function foeTile(game, id, region, at) {
-  const w = game.world, island = w._walkComponent(at);
-  for (let r = 1; r <= 5; r++) {
+  const w = game.world, island = w._walkComponent(at), aquatic = waterRange(id);
+  let fallback;
+  for (let r = 1; r <= (aquatic ? 12 : 5); r++) {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
       const x = at.x + dx, y = at.y + dy;
       if (w.isBlocked(x, y) || w.objectAt(x, y) || w.zoneAt(x, y)?.name !== region) continue;
-      if (canInhabit(w, id, x, y) && w._walkComponent({ x, y }) === island && !game.npcAt(x, y)) return { x, y };
+      const fits = canInhabit(w, id, x, y);
+      if (!fits && (aquatic || fallback)) continue;
+      if (w._walkComponent({ x, y }) !== island || game.npcAt(x, y) || (x === game.player.x && y === game.player.y)) continue;
+      if (fits) return { x, y };
+      fallback = { x, y };
     }
   }
-  return game._nearestFree(at.x, at.y) || at;
+  return fallback || game._nearestFree(at.x, at.y) || at;
 }
 
 /** The line's foe, spawned beside the nearest of its kind in the region if it isn't about. */

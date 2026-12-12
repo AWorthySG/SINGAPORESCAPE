@@ -170,7 +170,7 @@ function startFlee(game, n, s, tick) {
   const ax = Math.sign(n.x - p.x), ay = Math.sign(n.y - p.y);
   const base = ROT.findIndex(([x, y]) => x === (ax || 1) && y === ay);
   const leash = (n.wander || 0) + AGGRO_FORGET_TILES - 2;
-  const cfg = game.pathCfg?.();
+  const cfg = n.movementCfg?.(game) ?? game.pathCfg?.();
   if (!cfg || base < 0) return false;
   for (const off of FLEE_DIRS) {
     const [dx, dy] = ROT[(base + off + 8) % 8];
