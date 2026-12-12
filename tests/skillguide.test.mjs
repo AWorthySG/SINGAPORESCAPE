@@ -463,6 +463,16 @@ test('Untick all: clears every auto gather pick, says so, and the save still loa
   assert.deepEqual([...g3.gatherPicks], ['copper_rock']);
 });
 
+test('paired forage and three-mushroom harvests show one award for the entire action', () => {
+  const g = newGame();
+  const mint = Math.round(g.skills.xpAtLevel('foraging', OBJECTS.mint_verge.xp)).toLocaleString('en-US');
+  for (const html of [skillListHTML(g, 'foraging', {}).html, itemPageHTML(g, 'wild_mint'), itemPageHTML(g, 'paper_reed')]) {
+    assert.ok(html.includes(`${mint} xp per pick`));
+  }
+  const raincaps = Math.round(g.skills.xpAtLevel('herblore', 18)).toLocaleString('en-US');
+  assert.ok(itemPageHTML(g, 'raincap_mushroom').includes(`${raincaps} xp per patch`));
+});
+
 // The XP badges: each log, fish, ore and make shows the XP you really get,
 // as Skills.addXp adds it (the listed number times the XP rate and boost).
 test('the Woodcutting and Fishing lists show the real XP each log or fish gives', () => {

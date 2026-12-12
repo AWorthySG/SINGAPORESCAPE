@@ -127,6 +127,17 @@ export function xpHourNote(skill) {
     + `${XPH_COUNTS[skill] ? ` It counts ${XPH_COUNTS[skill]}.` : ''} Golden hours${tooled ? `, rested XP${skill === 'fishing' || skill === 'hunter' ? ', bait' : ''} and night bonuses` : ' and rested XP'} come on top.</div>`;
 }
 
+// Several drops can share an award. Use the same unit on the skill
+// list and each item's source page, including incidental drops.
+const gatherXpUnit = {
+  foraging: 'per pick', herblore: 'per patch', hunter: 'per catch',
+  thieving: 'per theft', mining: 'per swing', diving: 'per catch', archaeology: 'per dig',
+};
+function sourceXpBadge(game, s) {
+  const xp = actionXp(game, s), unit = gatherXpUnit[s.skill];
+  return unit ? unitXpBadge(xp, unit) : xpBadge(xp);
+}
+
 function sourceRowHTML(game, s, st) {
   const lvl = game.skills.level(s.skill);
   const ok = lvl >= s.level;
@@ -145,7 +156,7 @@ function sourceRowHTML(game, s, st) {
   const spot = s.spot && s.spot !== s.name ? ` <small>at ${esc(aOrAn(s.spot.toLowerCase()))}</small>` : '';
   return `<div class="sg-row sgx-row${ok ? '' : ' locked'}">`
     + (picking ? `<label class="sg-pick" title="Auto gather this"><input type="checkbox" data-pick="${esc(s.objIds.join(','))}"${ticked ? ' checked' : ''}></label>` : '')
-    + `<span class="sg-lvl">${s.level}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${spot} ${xpBadge(actionXp(game, s))}${xpHourBadge(game, s)}</b><span>${facts}${s.note && !s.spot ? ` · ${esc(s.note)}` : ''}</span>`
+    + `<span class="sg-lvl">${s.level}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${spot} ${sourceXpBadge(game, s)}${xpHourBadge(game, s)}</b><span>${facts}${s.note && !s.spot ? ` · ${esc(s.note)}` : ''}</span>`
     + (gives ? `<span class="sgx-gives">${gives}</span>` : '')
     + (where ? `<span class="sgx-where">&#128205; ${regionsText(where)}</span>` : '') + '</span>'
     + `<span class="sgx-btns">${s.objIds ? `<button type="button" class="wm-go" data-go="${esc(s.objIds.join(','))}"${ok ? '' : ' disabled'}>Go</button><button type="button" class="wm-go cx-map" data-map="${esc(s.objIds.join(','))}" data-label="${esc(s.name)}">Map</button>`
@@ -173,7 +184,10 @@ function recipeXpBadge(game, r) {
   }
   const unit = r.kind === 'orchid' ? 'per pot cycle' : r.kind === 'cross' ? 'per cross'
     : r.kind === 'bird' ? 'per auto session' : r.kind === 'burn' ? 'to light' : r.output?.qty > 1 ? 'per batch' : '';
-  if (!unit) return xpBadge(xp);
+  return unit ? unitXpBadge(xp, unit) : xpBadge(xp);
+}
+
+function unitXpBadge(xp, unit) {
   return `<span class="sgx-xp" title="Experience at your current level, before temporary bonuses">+${formatNumber(Math.round(xp))} xp ${unit}</span>`;
 }
 
@@ -466,7 +480,7 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
     from += `<h4>Gathered</h4>` + (hours ? '<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b>: about what an hour there pays you now, with auto gather and the best tool you carry, as its skill guide counts it.</div>' : '') + nodes.map((n) => {
       const s = n.source, ok = game.skills.level(s.skill) >= s.level;
       const zs = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : [];
-      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${s.level}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${formatNumber(Math.round(actionXp(game, s)))} xp each${n.chance < 0.999 ? ` · ${chanceText(n.chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpHourBadge(game, s)}</b>`
+      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${s.level}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${formatNumber(Math.round(actionXp(game, s)))} xp ${gatherXpUnit[s.skill] || 'each'}${n.chance < 0.999 ? ` · ${chanceText(n.chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpHourBadge(game, s)}</b>`
         + `<span>${s.tool ? `Needs ${esc(TOOL_NAMES[s.tool] || s.tool)} · ` : ''}&#128205; ${regionsText(zs)}</span></span>`
         + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
     }).join('');
