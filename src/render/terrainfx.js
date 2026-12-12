@@ -23,7 +23,7 @@ import { GroundTouch } from './groundtouch.js';
 import { foliageKind } from './foliage.js';
 import { bendReflection, shoreReflections, waterBelow, WaterDepth } from './waterdepth.js';
 import { districtFade, hasTransitDivider, isTransitRoad, TRANSIT_DISTRICT as TRANSIT, TRANSIT_DIVIDER } from './district-ground.js';
-import { regionalGroundColour, regionalShoreStyle } from './region-ground.js';
+import { regionalGroundColour, regionalGroundProfile, regionalShoreStyle } from './region-ground.js';
 import { paintGateGround } from './gate-ground.js';
 
 /** A stable 0..1 hash of a tile (and an optional salt). */
@@ -75,9 +75,9 @@ const GROUND_WASHES = {
   'The Celestial Peaks': { ...MOUNTAIN, [T.PATH]: ['#a7b5b8', 0.43], [T.STONE]: ['#aabdc6', 0.24] },
 };
 
-// Sample across world coordinates so the warm and cool clumps agree at
-// chunk borders, including under a region's own colour wash.
-const grassDapple = (x, y) => 0.64 * Math.sin(x * 0.15 + Math.sin(y * 0.19)) + 0.36 * Math.sin(y * 0.41 - x * 0.29);
+// Broad pools of colour continue through the repeated material and across
+// chunk edges. A second scale keeps the patches from falling into rows.
+const grassDapple = (x, y) => 0.65 * Math.sin(x * 0.24 + Math.sin(y * 0.31)) + 0.35 * Math.sin(y * 0.46 - x * 0.38);
 
 function commonGround(g, h, sx, sy, strength) {
   g.fillStyle = h > 0 ? '#c6bf78' : '#427861';
@@ -189,11 +189,30 @@ const RESERVOIR_SHORE = ['silt', '#687457', '#c7c4a1'];
 const GRAVEL = ['shingle', '#655947', '#cdc7af'];
 const SCREE = ['shingle', '#647984', '#d2dde3'];
 const FIELD = ['furrows', '#7c6a43', '#c8b681'];
+const DUFF = ['duff', '#6d573f', '#bb9f74'];
+const PARK = ['grass', '#618059', '#c5ce99'];
+const STONE_FRAGMENTS = ['shingle', '#6f5d54', '#ccb9a4'];
+const SAND_MATERIALS = {
+  duff: DUFF,
+  shingle: ['shingle', '#8a7865', '#deceb5'],
+  silt: ['silt', '#6e7461', '#c4bf9b'],
+  ripple: ['ripple', '#b8a275', '#f3e0b8'],
+};
+const EARTH_MATERIALS = { field: FIELD, duff: DUFF, park: PARK, wetland: SILT, bleak: GRAVEL, alpine: SCREE };
 const TRACKS = {
   'Kampong Glam': ['track', '#987a5f', '#eedab4'],
   Chinatown: ['track', '#927264', '#ead1ad'],
   'Marina Bay': ['track', '#a18f7b', '#f2e5c7'],
   'Kranji Farmlands': ['track', '#93805d', '#e1c89b'],
+};
+const PATH_MATERIALS = {
+  earth: ['track', '#8b7959', '#d7bf92'],
+  clay: ['track', '#965f50', '#dbb48f'],
+  forest: ['track', '#765f47', '#cbb08a'],
+  garden: ['track', '#958675', '#e6d6b5'],
+  sand: ['track', '#a28b63', '#ead8ae'],
+  scree: SCREE,
+  ruin: STONE_FRAGMENTS,
 };
 
 /** A tile's stamped material, independent of canvas and lighting. */
@@ -202,21 +221,24 @@ export function districtGroundPlan(world, t, x, y) {
   const region = world.zoneAt?.(x, y);
   if (!region) return null;
   const zone = region.name, earth = t === T.GRASS || t === T.DARKGRASS;
+  const profile = regionalGroundProfile(world, region, x, y);
   let material;
   if (isTransitRoad(region, t, y)) material = ASPHALT;
-  else if (t === T.STONE) material = PAVING[zone] || (zone === 'The Celestial Peaks' ? SCREE : null);
+  else if (t === T.STONE) material = PAVING[zone] || (profile?.paving === 'natural' ? SCREE : profile?.paving === 'ruin' ? STONE_FRAGMENTS : null);
   else if (t === T.SAND) {
-    material = BEACHES[zone];
+    material = BEACHES[zone] || SAND_MATERIALS[profile?.sand];
+    // Use the actual island parcel where the same region has beaches, reef and silt.
+    if (zone === 'Southern Islands' || zone === 'Coney Island') material = SAND_MATERIALS[profile?.sand] || material;
     if (zone === 'Sungei Buloh Wetlands') material = SILT;
     if (zone === 'MacRitchie Reservoir' || zone === 'Punggol Waterway') material = RESERVOIR_SHORE;
     if (zone === 'Bukit Timah' || zone === 'Tekong Badlands' || zone === 'Tuas Docklands') material = GRAVEL;
     if (zone === 'The Celestial Peaks') material = SCREE;
   } else if (earth) {
-    material = ROOTS[zone];
-    if (zone === 'Sungei Buloh Wetlands' && t === T.DARKGRASS) material = SILT;
-    if (zone === 'Kranji Farmlands') material = FIELD;
+    material = EARTH_MATERIALS[profile?.grass] || ROOTS[zone];
+    if (zone === 'Sungei Buloh Wetlands' && t === T.GRASS) material = null;
     if (zone === 'Tekong Badlands' || zone === 'Temasek Ruins' || zone === 'The Wilderness') material = GRAVEL;
-  } else if (t === T.PATH) material = TRACKS[zone] || (zone === 'Mandai Rainforest' ? ROOTS[zone] : null);
+  } else if (t === T.PATH && zone !== TRANSIT) material = TRACKS[zone]
+    || (zone === 'Mandai Rainforest' ? ROOTS[zone] : PATH_MATERIALS[profile?.path]);
   if (!material) return null;
   const strength = districtFade(region, x, y, 3);
   if (!strength) return null;
@@ -266,8 +288,10 @@ function paintAsphalt(g, world, x, y, sx, sy, p, low) {
 
 function paintNaturalGround(g, x, y, sx, sy, p, low, turn) {
   const h = tileHash(x, y, 803);
-  if (h > (low ? 0.21 : 0.43)) return;
-  const cx = sx + 10 + tileHash(x, y, 804) * 12, cy = sy + 11 + tileHash(x, y, 805) * 9;
+  // Group small marks around broad pockets of growth, wear or beach drift.
+  const cluster = .82 + grassDapple(x + 19, y - 13) * .27;
+  if (h > (low ? 0.21 : 0.43) * cluster) return;
+  const cx = sx + 9.5 + tileHash(x, y, 804) * 13, cy = sy + 10 + tileHash(x, y, 805) * 12;
   const flip = tileHash(x, y, 806) > 0.5 ? 1 : -1;
   g.fillStyle = p.ink; g.strokeStyle = p.ink;
   g.lineWidth = p.kind === 'silt' ? 2 : 1;
@@ -280,6 +304,15 @@ function paintNaturalGround(g, x, y, sx, sy, p, low, turn) {
     g.moveTo(cx - flip, cy - 2); g.quadraticCurveTo(cx + 3 * flip, cy - 3, cx + 7 * flip, cy - 1); g.stroke();
     g.fillStyle = p.light;
     g.beginPath(); g.ellipse(cx - 4 * flip, cy + 6, 2.2, 0.95, 0.55 * flip, 0, Math.PI * 2); g.fill();
+  } else if (p.kind === 'duff' || p.kind === 'grass') {
+    const needle = p.kind === 'duff';
+    g.beginPath();
+    g.moveTo(cx - 6, cy + 3); g.quadraticCurveTo(cx - 4, cy - 1, cx - 2 * flip, cy - 3);
+    g.moveTo(cx - 1, cy + 2); g.lineTo(cx + 5 * flip, cy + (needle ? 1 : -5));
+    g.moveTo(cx + 3, cy + 4); g.lineTo(cx + 7, cy + 1 + flip);
+    g.stroke();
+    g.strokeStyle = p.light;
+    g.beginPath(); g.moveTo(cx, cy - 3); g.lineTo(cx + 2 * flip, cy - 5); g.stroke();
   } else if (p.kind === 'shingle') {
     g.beginPath();
     g.ellipse(cx - 3, cy, 2.3, 1.2, flip * 0.35, 0, Math.PI * 2);
@@ -682,9 +715,9 @@ export const FOREST = new Set(['Bukit Timah', 'Jurong Forest', 'Mandai Rainfores
 export const BEACH = new Set(['Sentosa Beach', 'Southern Islands', 'Changi Coast', 'Pulau Ubin', 'Coney Island']);
 const BLOOMS = new Set(['Kampong Glam', 'Gardens by the Bay', 'Kranji Farmlands', 'Chinatown', 'Marina Bay']);
 export const BLEAK = new Set(['The Wilderness', 'The Shadow Rift', 'Tekong Badlands', 'Pulau Hantu', 'Temasek Ruins']);
-// Fresh water, where lily pads and reeds grow (not the open sea).
+// Inland water and the brackish reed beds of Sungei Buloh.
 export const FRESH = new Set(['MacRitchie Reservoir', 'Sungei Buloh Wetlands', 'Punggol Waterway', 'Kranji Farmlands',
-  'Gardens by the Bay', 'Mandai Rainforest', 'Pulau Hantu', 'Jurong Forest', 'Bukit Timah']);
+  'Gardens by the Bay', 'Mandai Rainforest', 'Jurong Forest', 'Bukit Timah']);
 
 const FLOWERS = [['flower_pink', 1], ['flower_yellow', 1], ['flower_white', 1], ['flower_lilac', 0.6]];
 /** What grows on a ground type in a region: [[detail, weight], ...] and a density (details per tile). */
@@ -807,12 +840,6 @@ function plazaDetail(world, x, y, opts, out) {
   out.push({ id, px: x * T + T / 2 + (tileHash(x, y, 400) - 0.5) * 8, py: y * T + T / 2 + 6, flip: false, s: 1 });
 }
 
-/** Is tile (x, y) water that is part of a lake, river or wetland (not the open sea)? */
-function freshWater(world, x, y) {
-  const z = world.zoneAt ? world.zoneAt(x, y) : null;
-  return !!z && FRESH.has(z.name);
-}
-
 function shoreFoam(zone) {
   if (zone === 'Sungei Buloh Wetlands') return 0.24;
   if (zone === 'Sentosa Beach') return 0.93;
@@ -823,14 +850,16 @@ function shoreFoam(zone) {
 /**
  * Lily pads and reeds for tiles [tx0, tx1) x [ty0, ty1): [{ id, px, py, flip, s, ph }].
  * Reeds stand in the shallows right at the bank; lily pads float a little way
- * out (within three tiles of land). Only in fresh water, never on a fishing spot.
+ * out in fresh water (within three tiles of land). Fishing spots stay clear.
  */
 export function waterDetailPlan(world, tx0, ty0, tx1, ty1) {
   const out = [];
   const W = TERRAIN.WATER;
   for (let y = ty0; y < ty1; y++) {
     for (let x = tx0; x < tx1; x++) {
-      if (world.terrainAt(x, y) !== W || world.objectAt(x, y) || !freshWater(world, x, y)) continue;
+      if (world.terrainAt(x, y) !== W || world.objectAt(x, y)) continue;
+      const zone = world.zoneAt?.(x, y)?.name;
+      if (!FRESH.has(zone)) continue;
       let bx = 0, by = 0;
       for (const [dx, dy] of NB.slice(0, 4)) if (world.terrainAt(x + dx, y + dy) !== W && world.inBounds?.(x + dx, y + dy) !== false) { bx += dx; by += dy; }
       const h = tileHash(x, y, 900);
@@ -840,7 +869,7 @@ export function waterDetailPlan(world, tx0, ty0, tx1, ty1) {
         out.push({ id: 'reed', px: x * TILE + fx, py: y * TILE + fy, flip: tileHash(x, y, 903) < 0.5, s: 0.85 + tileHash(x, y, 904) * 0.35, ph: h * 40 });
         continue;
       }
-      if (h > 0.86 && world.zoneAt?.(x, y)?.name !== 'Sungei Buloh Wetlands') {
+      if (h > 0.86 && zone !== 'Sungei Buloh Wetlands') {
         let near = false;
         for (let dy = -3; dy <= 3 && !near; dy++) for (let dx = -3; dx <= 3; dx++) if (world.terrainAt(x + dx, y + dy) !== W) { near = true; break; }
         if (!near) continue;
@@ -1319,7 +1348,11 @@ export class TerrainFx {
           sg.fillStyle = fill(sg, t);
           sg.setTransform(1, 0, 0, 1, 0, -sy);
           sg.fillRect(a, sy, sw, TILE);
-          for (const [x, p] of row) if (p.t === t) paintGroundWash(sg, world, t, x, y, x * TILE - ox, sy);
+          for (const [x, p] of row) if (p.t === t) {
+            const sx = x * TILE - ox;
+            opts.paintEdgeMaterial?.(sg, t, x, y, sx, sy);
+            paintGroundWash(sg, world, t, x, y, sx, sy);
+          }
           sg.setTransform(1, 0, 0, 1, 0, 0);
           sg.globalCompositeOperation = 'destination-in';
           sg.drawImage(mrow.c, a, 0, sw, TILE, a, 0, sw, TILE);
