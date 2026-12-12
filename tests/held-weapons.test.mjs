@@ -66,7 +66,7 @@ test('the lattice fans and Rhu rod turn at the grips in the new paintings', () =
   assert.deepEqual(heldArtPoint('rhu_surf_rod', 14, 18, .5, .175, .8), [14, 18]);
 });
 
-test('dedicated and tinted rod stickers keep their colours at rest and through a cast', () => {
+test('Rhu and Tarnline rods use their own paintings at rest and through a cast', () => {
   const draws = [], stack = [], noop = () => {};
   const ctx = {
     filter: 'none',
@@ -75,10 +75,8 @@ test('dedicated and tinted rod stickers keep their colours at rest and through a
     rect: noop, clip: noop, moveTo: noop, lineTo: noop, closePath: noop,
     drawImage(img) { draws.push([img.src, this.filter]); },
   };
-  for (const [id, expected] of [
-    ['rhu_surf_rod', ['assets/icons/item-rhu_surf_rod.webp', 'none']],
-    ['tarnline_casting_rod', ['assets/icons/item-eternal_casting_rod.webp', 'sepia(.28) hue-rotate(106deg) saturate(.72) brightness(1.03)']],
-  ]) {
+  for (const id of ['rhu_surf_rod', 'tarnline_casting_rod']) {
+    const expected = [`assets/icons/item-${id}.webp`, 'none'];
     draws.length = 0;
     assert.ok(drawHeldItem(ctx, id, 0, 0));
     assert.deepEqual(draws, [expected]);
