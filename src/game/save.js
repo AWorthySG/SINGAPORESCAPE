@@ -2,7 +2,7 @@ import { restoreIslandLife } from './islandlife.js';
 import { loadFirstJourney } from './firstjourney.js';
 import { readCraftingProject, readSavedCraftingProject } from './craftingtracker.js';
 import { readTrip } from './tripplanner.js';
-import { readDestinations } from './destinations.js';
+import { LANDMARK_LIMIT, readDestinations, readLandmarks } from './destinations.js';
 import { readBankKits } from './bankkits.js';
 import { readLoadouts } from './loadouts.js';
 import { readShortcutBindings } from '../data/keyboard.js';
@@ -77,6 +77,7 @@ export function snapshot(game) {
     firstJourney: game.firstJourney || undefined,
     craftingProject: readCraftingProject(game.craftingProject) || undefined,
     tripStops: game.tripStops?.length ? readTrip(game.world, game.tripStops) : undefined,
+    personalLandmarks: game.personalLandmarks?.length ? readLandmarks(game.world, game.personalLandmarks) : undefined,
     destinations: game.destinations?.favourites?.length || game.destinations?.recents?.length
       ? readDestinations(game.world, game.destinations) : undefined,
     appearance: game.appearance,
@@ -433,6 +434,13 @@ function migrateMapCoordinates(game, data) {
     }
   }
 
+  if (Array.isArray(data.personalLandmarks)) {
+    data.personalLandmarks = data.personalLandmarks.slice(0, LANDMARK_LIMIT).flatMap((point) => {
+      const tile = mapOpenTile(point);
+      return tile ? [{ ...tile, label: point.label }] : [];
+    });
+  }
+
   // The home plot keeps its authored offsets. Its patches are built by the
   // home loader before farm data restores crops to these remapped positions.
   if (Array.isArray(data.farms)) {
@@ -745,6 +753,7 @@ function loadFields(game, data) {
   game.shortcutBindings = readShortcutBindings(data.shortcutBindings);
   game.craftingProject = readSavedCraftingProject(data.craftingProject);
   game.tripStops = readTrip(game.world, data.tripStops);
+  game.personalLandmarks = readLandmarks(game.world, data.personalLandmarks);
   game.destinations = readDestinations(game.world, data.destinations);
   game.tripTarget = null;
   game.appearance = data.appearance == null ? undefined : readAppearance(data.appearance);

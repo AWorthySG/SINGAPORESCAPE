@@ -2,6 +2,8 @@ import { ALL_BOSS_IDS } from '../data/npcs.js';
 
 export const FAVOURITE_LIMIT = 8;
 export const RECENT_LIMIT = 5;
+export const LANDMARK_LIMIT = 32;
+export const LANDMARK_NAME_LIMIT = 36;
 const LIVE_BOSS_DESTINATIONS = new Set(ALL_BOSS_IDS);
 
 export function destinationKey({ x, y, boss }) { return boss ? `boss:${boss}` : `${x},${y}`; }
@@ -28,6 +30,59 @@ export function readDestinations(world, saved) {
     favourites: readList(world, saved?.favourites, FAVOURITE_LIMIT),
     recents: readList(world, saved?.recents, RECENT_LIMIT),
   };
+}
+
+// Personal landmarks always refer to a tile, even if a roaming boss or a
+// temporary event was standing there. Keep them separate from favourites.
+function landmarkTile(world, { x, y } = {}) {
+  return Number.isInteger(x) && Number.isInteger(y) && world.inBounds(x, y)
+    && y < (world.mapHeight ?? world.height) && !world.zoneAt(x, y)?.instance;
+}
+
+function landmarkName(value) {
+  return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, LANDMARK_NAME_LIMIT) : '';
+}
+
+export function readLandmarks(world, entries) {
+  const points = new Map();
+  for (const entry of Array.isArray(entries) ? entries.slice(0, LANDMARK_LIMIT) : []) {
+    const label = landmarkName(entry?.label);
+    if (!label || !landmarkTile(world, entry)) continue;
+    const { x, y } = entry;
+    points.set(`${x},${y}`, { x, y, label });
+  }
+  return [...points.values()];
+}
+
+// Capture the tile underfoot when Mark is pressed. A walk can continue
+// while the player types, so neither the route target nor the cursor will do.
+export function currentLandmark(game) {
+  const { player, world } = game;
+  if (!player.alive || game.waves?.active || !landmarkTile(world, player)) return null;
+  const { x, y } = player;
+  const previous = game.personalLandmarks?.find((p) => p.x === x && p.y === y);
+  return { x, y, label: previous?.label || world.zoneAt(x, y)?.name || 'Map pin' };
+}
+
+export function saveLandmark(game, point) {
+  const [pin] = readLandmarks(game.world, [point]);
+  if (!pin) return null;
+  const saved = game.personalLandmarks ??= [];
+  const i = saved.findIndex((p) => p.x === pin.x && p.y === pin.y);
+  if (i < 0 && saved.length >= LANDMARK_LIMIT) return null;
+  if (i < 0) saved.push(pin);
+  else saved[i] = pin;
+  game.saveSoon = true;
+  return pin;
+}
+
+export function removeLandmark(game, { x, y }) {
+  const saved = game.personalLandmarks;
+  const i = saved?.findIndex((p) => p.x === x && p.y === y) ?? -1;
+  if (i < 0) return false;
+  saved.splice(i, 1);
+  game.saveSoon = true;
+  return true;
 }
 
 export function setFavourite(game, entry) {
