@@ -5103,7 +5103,7 @@ test('roaming bosses avoid nearby lair variants and consecutive repeats', () => 
   assert.equal(next?.npcId, distant.find((id) => id !== first.npcId));
 });
 
-test('a world boss rises every 2 minutes: much tougher, aggressive, triple loot, gone once slain', () => {
+test('a world boss roams aggressively with regular boss stats and rewards', () => {
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseStartingStyle('melee');
   g.ui = new Proxy({}, { get: () => () => {} });
@@ -5120,18 +5120,31 @@ test('a world boss rises every 2 minutes: much tougher, aggressive, triple loot,
   const wb = g._tickWorldBoss();
   assert.ok(wb && wb.worldBoss && g.npcs.includes(wb), 'a world boss appeared');
   const base = getNpc(wb.npcId);
-  assert.equal(wb.maxHp, Math.round(base.maxHp * 5), '5x the life of the normal boss');
-  assert.ok(wb.def.maxHit >= base.maxHit * 2 && wb.def.aggressive && wb.def.aggroRange >= 16 && wb.def.ignoreLevelGate);
+  for (const stat of ['level', 'maxHp', 'hpScale', 'attack', 'strength', 'defence', 'maxHit', 'attackSpeed']) {
+    assert.equal(wb.def[stat], base[stat], `${stat} matches the ordinary boss`);
+  }
+  assert.equal(wb.hp, base.maxHp);
+  assert.match(wb.name, /^World Boss /);
+  assert.equal(wb.def.scale, (base.scale || 1) * 1.3, 'the roaming boss keeps its larger sprite');
+  assert.ok(wb.def.aggressive && wb.def.aggroRange >= 16 && wb.def.ignoreLevelGate);
   // The spot is picked 8-14 tiles away in a straight line (so as few as ~6 tiles
   // across on a diagonal: measuring it that way made this test flaky).
   const d = Math.hypot(wb.x - g.player.x, wb.y - g.player.y);
   assert.ok(d >= 7 && d <= 15, `it rose ${d.toFixed(1)} tiles away`);
+  g.skills.squashedCombatLevel = () => base.level * 4;
+  g._tickWorldNpc(wb);
+  assert.equal(wb.maxHp, base.maxHp, 'an idle roaming boss does not gain HP against a stronger player');
+  assert.equal(wb.def.attack, base.attack);
+  assert.equal(wb.def.defence, base.defence);
+  assert.equal(wb.def.maxHit, base.maxHit);
   g.tickCount = 400;
   assert.equal(g._tickWorldBoss(), undefined, 'only one at a time');
-  // Triple loot, then it's gone for good.
-  let rolls = 0; const roll = g.rollDrops.bind(g); g.rollDrops = (n) => { rolls++; return roll(n); };
+  // One standard payout, then it is gone for good.
+  let rolls = 0;
+  const roll = g.rollDrops.bind(g);
+  g.rollDrops = (...args) => { rolls++; return roll(...args); };
   g.killNpc(wb);
-  assert.equal(rolls, 3, 'its loot rolls three times');
+  assert.equal(rolls, 1, 'it receives a standard boss payout');
   g.doTick();
   assert.ok(!g.npcs.includes(wb) && !g._worldBoss, 'removed once slain, never respawns');
   // One left unfought wanders off after 5 minutes.
