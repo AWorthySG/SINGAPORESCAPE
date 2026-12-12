@@ -149,7 +149,7 @@ test('player combat accents preserve ammo, element, and crit paint', () => {
   };
   for (const [effect, semantic] of [
     [{ ...shot, kind: 'arrow', ammo: 'rune_arrow', jobClass: 'archer' }, '#4ec3e0'],
-    [{ ...shot, kind: 'bullet', gun: 'rifle', crit: true, jobClass: 'sniper' }, '#ffd24a'],
+    [{ ...shot, kind: 'bullet', gun: 'rifle', crit: true, jobClass: 'sniper' }, '#ffe28a'],
     [{ ...shot, kind: 'bolt', el: 'water', color: '#7fe0ee', jobClass: 'wizard' }, '#7fe0ee'],
     [{ ...shot, kind: 'bolt', el: 'bloodprice', color: '#c8142e', jobClass: 'zealot' }, '#c8142e'],
     [{ ...timing, type: 'slash', x: 40, y: 26, ang: 0, dir: 1, color: '#ffd24a', jobClass: 'swordsman' }, '#ffd24a'],

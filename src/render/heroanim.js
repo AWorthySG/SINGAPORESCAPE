@@ -25,7 +25,8 @@ import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 // pull, 0..1; negative whips it back on the cast). Painted rig arms (combat, added to the class's
 // rest pose): sword, back, strike, reach for the melee rigs, and strike2,
 // reach2 for the off hand's own lunge (dual wielding, the claws' second paw);
-// draw, release, charge, cast, kick2 for the bow, gun and staff rigs. trail
+// bowLift raises the bow before draw pulls its string. Release, charge, cast
+// and kick2 drive the rest of the bow, gun and staff poses. trail
 // and trail2 sweep 0..1; impact pulses 0..1 as a blow lands (the spark).
 // arc/arc2 walk the painted attack arms through their pictures, whip/whip2
 // turn them past (overshoot, a gun's kick), smear/smear2 are the weapon tip's
@@ -66,7 +67,7 @@ const wrapWrist = (angle) => angle < -Math.PI ? angle + TAU : angle > Math.PI ? 
 
 export const HERO_CHANNELS = ['bx', 'by', 'lean', 'squash', 'crouch', 'liftF', 'liftB', 'hand', 'off', 'prop',
   'sword', 'back', 'strike', 'reach', 'strike2', 'reach2', 'draw', 'release', 'charge', 'cast', 'kick2', 'trail', 'trail2', 'impact', 'bend',
-  'arc', 'arc2', 'whip', 'whip2', 'smear', 'smear2', 'spin', 'flash', 'blade', 'cock'];
+  'arc', 'arc2', 'whip', 'whip2', 'smear', 'smear2', 'spin', 'flash', 'blade', 'cock', 'bowLift'];
 
 /** Value of one channel's keys at time u (0..1). */
 function sampleTrack(keys, u, smoothContact = false) {
@@ -643,10 +644,12 @@ function thrustClip({ draw = 0.38, hit = 0.47, reach = 13, pull = 4, hold = 0.07
  *  (the bow arm shivers with the string), and the body is kicked back. */
 function bowClip({ full, loose }) {
   const follow = loose + 0.06;
+  const lift = full * 0.55;
   return { shot: true, tween: 0.15, hits: [loose], tracks: {
     arc: T([[0, 0], [0.05, 0.6, 'lin'], [full * 0.5, 1, 'out'], [full, 2, 'io'], [loose, 2], [follow, 3], [loose + 0.2, 3], [0.9, 4, 'io'], [0.902, 0, 'step'], [1, 0]]),
-    draw: T([[0, 0], [0.08, 0.1, 'in'], [full, 1, 'out'], [loose, 1], [follow, 0.86], [0.94, 0], [1, 0]]),
-    release: T([[0, 0], [loose, 0], [follow, 1], [loose + 0.3, 0], [1, 0]]),
+    bowLift: T([[0, 0], [lift, 0.88, 'out'], [full, 1, 'io'], [loose, 1], [follow, 0.96], [loose + 0.16, 0.87], [0.96, 0, 'io'], [1, 0]]),
+    draw: T([[0, 0], [full * 0.19, 0.03, 'in'], [lift, 0.37, 'in'], [full, 1, 'out'], [loose, 1], [follow, 0.86], [0.94, 0], [1, 0]]),
+    release: T([[0, 0], [loose, 0, 'lin'], [loose + 0.024, 0.78, 'snap'], [follow, 1, 'out'], [loose + 0.3, 0, 'io'], [1, 0]]),
     // The string snap: a quick decaying shiver of the bow arm.
     whip: T([[0, 0], [loose, 0, 'lin'], [loose + 0.03, -0.12, 'snap'], [loose + 0.07, 0.08], [loose + 0.11, -0.05], [loose + 0.16, 0.02], [loose + 0.22, 0], [1, 0]]),
     lean: T([[0, 0], [full, -0.08, 'io'], [loose, -0.08], [follow, -0.2], [1, 0, 'io']]),
