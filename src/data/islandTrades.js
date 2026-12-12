@@ -170,49 +170,49 @@ const kueh = [
 
 export const TRADE_RECIPES = { pottery, tea_blending: tea, papermaking: paper, kopi_brewing: kopi, kueh_making: kueh };
 
-const crop = (name, icon, value, donor, tint, examine) => ({
-  name, icon, value, stackable: true, tags: ['ingredient'], artFrom: [donor, tint], examine,
+const crop = (name, icon, value, examine) => ({
+  name, icon, value, stackable: true, tags: ['ingredient'], examine,
 });
-function serving(name, value, heal, healPct, donor, tint, examine) {
-  return { name, value, heal, ...(healPct ? { healPct } : {}), stackable: true, artFrom: [donor, tint], examine };
+function serving(name, value, heal, healPct, examine) {
+  return { name, value, heal, ...(healPct ? { healPct } : {}), stackable: true, examine };
 }
 export const KOPITIAM_ITEMS = {
-  coffee_cherries: crop('Coffee cherries', '🍒', 11, 'roselle_calyx', 'saturate(1.4) brightness(.78)', 'Two beans hide in each ripe cherry. The kopi counter roasts and grinds them for you.'),
-  sugarcane: crop('Sugarcane', '🎋', 10, 'paper_reed', 'hue-rotate(34deg) saturate(1.32)', 'Press the stalks for a little sweetness in your kopi or kueh.'),
-  coconut: crop('Coconut', '🥥', 11, 'durian', 'sepia(.8) brightness(.74)', 'Grate the flesh for kueh or squeeze out rich coconut milk.'),
-  glutinous_rice: crop('Glutinous rice', '🌾', 10, 'rice', 'saturate(.55) brightness(1.08)', 'Short grains that stick together when steamed.'),
-  palm_sap: crop('Sugar palm sap', '🍯', 34, 'wildflower_honey', 'sepia(.5) brightness(.78)', 'Boils down to deep brown gula melaka at the counter or steamer.'),
-  garden_pandan: crop('Garden pandan', '🌿', 30, 'pandan_leaves', 'hue-rotate(20deg) saturate(1.5)', 'A fragrant variety grown for its deep green juice.'),
-  cacao_pod: crop('Cacao pod', '🫘', 89, 'durian', 'hue-rotate(-49deg) brightness(.81)', 'Roast the beans for a chocolate note in your kopi.'),
-  tapioca: crop('Tapioca root', '🍠', 83, 'sweet_potato', 'sepia(.9) brightness(1.1)', 'Grate and steam it with coconut to make kueh ubi kayu.'),
-  nutmeg: crop('Nutmeg', '🟤', 240, 'egg', 'sepia(1) saturate(2) brightness(.6)', 'Grate a little over a hot cup or a tray of pumpkin kueh.'),
-  pumpkin: crop('Pumpkin', '🎃', 230, 'durian', 'hue-rotate(-28deg) saturate(1.65)', 'Bright orange flesh for savoury pumpkin kueh.'),
-  vanilla_pod: crop('Vanilla pod', '🫘', 790, 'golden_bark', 'sepia(.7) brightness(.55)', 'Split this orchid pod for tiny, fragrant seeds.'),
-  violet_taro: crop('Violet taro', '🍠', 690, 'sweet_potato', 'hue-rotate(-51deg) saturate(1.34)', 'Its purple flecks show through each slice of orh kueh.'),
-  cloud_cardamom: crop('Cloud cardamom', '🌱', 1810, 'cloudleaf', 'hue-rotate(24deg) brightness(1.2)', 'Crush these highland pods into the grounds before brewing.'),
-  jade_yam: crop('Jade yam', '🍠', 1490, 'sweet_potato', 'hue-rotate(129deg) saturate(1.2)', 'Mash into a smooth filling for ang ku kueh.'),
-  star_anise: crop('Star anise', '✴️', 4970, 'moon_jasmine', 'sepia(1) saturate(2.2) brightness(.72)', 'A star of warm spice for the first brew of the day.'),
-  sunrise_rice: crop('Sunrise rice', '🌾', 4230, 'red_rice', 'hue-rotate(26deg) brightness(1.25)', 'Sticky grains turn gold in the steam.'),
-  kopi_o_kosong: serving('Kopi O kosong', 14, 10, 0, 'terracotta_teacup', 'sepia(.9) brightness(.65)', 'Black kopi, no sugar. Strained through a cloth sock.'),
-  kopi_o: serving('Kopi O', 20, 13, 0, 'terracotta_teacup', 'sepia(.8) brightness(.83)', 'Black kopi sweetened with cane sugar.'),
-  kopi: serving('Kopi', 27, 16, 0, 'milk_tea', 'sepia(.62) brightness(.85)', 'A kopitiam classic with sweet condensed milk.'),
-  kopi_gula_melaka: serving('Kopi gula melaka', 47, 20, 0, 'roselle_tea', 'sepia(.93) brightness(.72)', 'Dark palm sugar gives this cup a caramel finish.'),
-  pandan_kopi: serving('Pandan kopi', 68, 25, .12, 'mint_tea', 'hue-rotate(16deg) brightness(.87)', 'Pandan, coconut and a swirl of gula melaka.'),
-  kopi_cacao: serving('Cacao kopi', 108, 32, .16, 'milk_tea', 'sepia(.93) brightness(.71)', 'Fresh cacao and coffee beans, roasted side by side.'),
-  nutmeg_kopi: serving('Nutmeg kopi', 225, 60, .25, 'coastal_pandan_tea', 'sepia(1) saturate(1.5) brightness(.86)', 'A dusting of nutmeg over a milky brew.'),
-  vanilla_kopi: serving('Vanilla kopi', 620, 100, .31, 'golden_jasmine_tea', 'sepia(.72) brightness(1.08)', 'Vanilla and coconut blossom honey soften the roast.'),
-  cloud_kopi: serving('Cloud kopi', 1700, 135, .4, 'golden_jasmine_tea', 'hue-rotate(133deg) saturate(.77)', 'Cardamom and cloud ginger in a fragrant highland cup.'),
-  sunrise_kopi: serving('Sunrise kopi', 4600, 180, .52, 'golden_jasmine_tea', 'hue-rotate(-41deg) saturate(1.4)', 'A star of anise floats among dawn lily petals.'),
-  pulut_kelapa: serving('Pulut kelapa', 25, 12, 0, 'mint_rice_bowl', 'saturate(.62) brightness(1.1)', 'Warm sticky rice tossed with fresh grated coconut.'),
-  kueh_tutu: serving('Kueh tutu', 32, 14, 0, 'goat_milk_pudding', 'saturate(.58) brightness(1.1)', 'A little steamed rice flour cake with a sweet coconut centre.'),
-  kueh_lapis: serving('Kueh lapis', 41, 16, 0, 'roselle_honey_cake', 'hue-rotate(-25deg) brightness(1.12)', 'Pandan and coconut layers. Peel them apart one at a time.'),
-  ondeh_ondeh: serving('Ondeh ondeh', 64, 20, 0, 'goat_milk_pudding', 'hue-rotate(65deg) saturate(1.6)', 'Bite through the coconut and pandan skin for a burst of molten gula melaka.'),
-  kueh_salat: serving('Kueh salat', 87, 25, .12, 'roselle_honey_cake', 'hue-rotate(102deg) saturate(1.1)', 'Smooth pandan custard over a firm layer of coconut sticky rice.'),
-  kueh_ubi_kayu: serving('Kueh ubi kayu', 110, 32, .16, 'roselle_honey_cake', 'sepia(.84) saturate(1.25)', 'Soft steamed tapioca rolled in coconut.'),
-  pumpkin_kueh: serving('Pumpkin kueh', 226, 60, .25, 'roselle_honey_cake', 'hue-rotate(22deg) saturate(1.44)', 'A savoury wedge with chunks of golden pumpkin.'),
-  violet_orh_kueh: serving('Violet orh kueh', 620, 100, .31, 'roselle_honey_cake', 'hue-rotate(-78deg) saturate(1.14)', 'A purple taro cake fragrant with glade ginger.'),
-  jade_ang_ku_kueh: serving('Jade ang ku kueh', 1700, 135, .4, 'tualang_honey_cake', 'hue-rotate(92deg) saturate(1.2)', 'A tortoise shell stamped in pandan dough, filled with sweet jade yam.'),
-  sunrise_salat: serving('Sunrise salat', 4600, 180, .52, 'tualang_honey_cake', 'hue-rotate(-29deg) saturate(1.4)', 'Dawn lily custard glows above a golden layer of sunrise rice.'),
+  coffee_cherries: crop('Coffee cherries', '🍒', 11, 'Two beans hide in each ripe cherry. The kopi counter roasts and grinds them for you.'),
+  sugarcane: crop('Sugarcane', '🎋', 10, 'Press the stalks for a little sweetness in your kopi or kueh.'),
+  coconut: crop('Coconut', '🥥', 11, 'Grate the flesh for kueh or squeeze out rich coconut milk.'),
+  glutinous_rice: crop('Glutinous rice', '🌾', 10, 'Short grains that stick together when steamed.'),
+  palm_sap: crop('Sugar palm sap', '🍯', 34, 'Boils down to deep brown gula melaka at the counter or steamer.'),
+  garden_pandan: crop('Garden pandan', '🌿', 30, 'A fragrant variety grown for its deep green juice.'),
+  cacao_pod: crop('Cacao pod', '🫘', 89, 'Roast the beans for a chocolate note in your kopi.'),
+  tapioca: crop('Tapioca root', '🍠', 83, 'Grate and steam it with coconut to make kueh ubi kayu.'),
+  nutmeg: crop('Nutmeg', '🟤', 240, 'Grate a little over a hot cup or a tray of pumpkin kueh.'),
+  pumpkin: crop('Pumpkin', '🎃', 230, 'Bright orange flesh for savoury pumpkin kueh.'),
+  vanilla_pod: crop('Vanilla pod', '🫘', 790, 'Split this orchid pod for tiny, fragrant seeds.'),
+  violet_taro: crop('Violet taro', '🍠', 690, 'Its purple flecks show through each slice of orh kueh.'),
+  cloud_cardamom: crop('Cloud cardamom', '🌱', 1810, 'Crush these highland pods into the grounds before brewing.'),
+  jade_yam: crop('Jade yam', '🍠', 1490, 'Mash into a smooth filling for ang ku kueh.'),
+  star_anise: crop('Star anise', '✴️', 4970, 'A star of warm spice for the first brew of the day.'),
+  sunrise_rice: crop('Sunrise rice', '🌾', 4230, 'Sticky grains turn gold in the steam.'),
+  kopi_o_kosong: serving('Kopi O kosong', 14, 10, 0, 'Black kopi, no sugar. Strained through a cloth sock.'),
+  kopi_o: serving('Kopi O', 20, 13, 0, 'Black kopi sweetened with cane sugar.'),
+  kopi: serving('Kopi', 27, 16, 0, 'A kopitiam classic with sweet condensed milk.'),
+  kopi_gula_melaka: serving('Kopi gula melaka', 47, 20, 0, 'Dark palm sugar gives this cup a caramel finish.'),
+  pandan_kopi: serving('Pandan kopi', 68, 25, .12, 'Pandan, coconut and a swirl of gula melaka.'),
+  kopi_cacao: serving('Cacao kopi', 108, 32, .16, 'Fresh cacao and coffee beans, roasted side by side.'),
+  nutmeg_kopi: serving('Nutmeg kopi', 225, 60, .25, 'A dusting of nutmeg over a milky brew.'),
+  vanilla_kopi: serving('Vanilla kopi', 620, 100, .31, 'Vanilla and coconut blossom honey soften the roast.'),
+  cloud_kopi: serving('Cloud kopi', 1700, 135, .4, 'Cardamom and cloud ginger in a fragrant highland cup.'),
+  sunrise_kopi: serving('Sunrise kopi', 4600, 180, .52, 'A star of anise floats among dawn lily petals.'),
+  pulut_kelapa: serving('Pulut kelapa', 25, 12, 0, 'Warm sticky rice tossed with fresh grated coconut.'),
+  kueh_tutu: serving('Kueh tutu', 32, 14, 0, 'A little steamed rice flour cake with a sweet coconut centre.'),
+  kueh_lapis: serving('Kueh lapis', 41, 16, 0, 'Pandan and coconut layers. Peel them apart one at a time.'),
+  ondeh_ondeh: serving('Ondeh ondeh', 64, 20, 0, 'Bite through the coconut and pandan skin for a burst of molten gula melaka.'),
+  kueh_salat: serving('Kueh salat', 87, 25, .12, 'Smooth pandan custard over a firm layer of coconut sticky rice.'),
+  kueh_ubi_kayu: serving('Kueh ubi kayu', 110, 32, .16, 'Soft steamed tapioca rolled in coconut.'),
+  pumpkin_kueh: serving('Pumpkin kueh', 226, 60, .25, 'A savoury wedge with chunks of golden pumpkin.'),
+  violet_orh_kueh: serving('Violet orh kueh', 620, 100, .31, 'A purple taro cake fragrant with glade ginger.'),
+  jade_ang_ku_kueh: serving('Jade ang ku kueh', 1700, 135, .4, 'A tortoise shell stamped in pandan dough, filled with sweet jade yam.'),
+  sunrise_salat: serving('Sunrise salat', 4600, 180, .52, 'Dawn lily custard glows above a golden layer of sunrise rice.'),
 };
 for (const { result } of kopi) Object.assign(KOPITIAM_ITEMS[result], { icon: '☕', drink: true });
 for (const { result } of kueh) KOPITIAM_ITEMS[result].icon = '🍥';
@@ -279,5 +279,6 @@ export const TRADE_ITEMS = {
 };
 
 export const TRADE_ITEM_ART = [
+  ...Object.keys(KOPITIAM_ITEMS),
   ...Object.keys(TRADE_ITEMS).filter((id) => !TRADE_ITEMS[id][5]), ...TRADE_CROPS.flatMap(([id]) => [id, `${id}_seed`]), 'foragers_tonic',
 ];

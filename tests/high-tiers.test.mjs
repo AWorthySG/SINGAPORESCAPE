@@ -41,7 +41,7 @@ test('each workshop design grows stronger from Sunstone through A-Worthy and kee
       assert.ok(!seen.has(id), id);
       seen.add(id);
       assert.equal(item.highTier, tier.key, id);
-      assert.ok(ITEMS[item.artFrom?.[0]], id);
+      assert.equal(item.artFrom, undefined, id);
       assert.deepEqual([equip.slot, equip.weaponType, equip.family], [model.slot, model.weaponType, model.family], id);
       assert.deepEqual(new Set(Object.values(equip.req)), new Set([tier.level]), id);
       const total = totalStats(equip);
@@ -49,6 +49,7 @@ test('each workshop design grows stronger from Sunstone through A-Worthy and kee
       higher = total;
       const fitting = ITEMS[fieldGearId(id)];
       assert.equal(fitting.fieldBase, id);
+      assert.equal(fitting.artFrom, undefined, fitting.id);
       assert.deepEqual(fitting.equip.req, item.equip.req, id);
       assert.ok(workshopRecipe(id, tier.level).inputs.some((i) => i.id === tier.material), id);
     }

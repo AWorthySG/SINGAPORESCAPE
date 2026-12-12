@@ -287,12 +287,11 @@ test('every equippable item has its own custom icon', () => {
   assert.ok(itemIconSVG('merlion_blade', 24).includes('assets/icons/item-merlion_blade.webp'));
 });
 
-test('every item has painted inventory art, including tinted high tiers, fieldwork variants and kopitiam goods', () => {
+test('every item has dedicated painted inventory art, including fieldwork variants and kopitiam goods', () => {
   const paintedVariants = Object.keys(ITEMS).filter((id) => ITEMS[id].sidegrade);
   const empyrean = [...GLYPH_KIND_IDS.flatMap((kind) => [glyphId(kind, 7), charmId(kind, 'empyrean')]),
     'empyrean_plank', 'empyrean_nails', 'empyrean_lantern_stand'];
-  const borrowed = (id) => ITEMS[id].highTier || Object.hasOwn(KOPITIAM_ITEMS, id);
-  const painted = Object.keys(ITEMS).filter((id) => !borrowed(id));
+  const painted = Object.keys(ITEMS);
   const dir = fileURLToPath(new URL('../assets/icons/', import.meta.url));
   const files = readdirSync(dir).filter((file) => /^item-.+\.webp$/.test(file)).sort();
   const expected = painted.map((id) => `item-${id}.webp`).sort();
@@ -322,18 +321,11 @@ test('every item has painted inventory art, including tinted high tiers, fieldwo
     assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`) && !itemIconSVG(id).includes('filter:'), `${id} shows its own painting`);
   }
   for (const [id, item] of Object.entries(ITEMS)) {
-    if (!borrowed(id)) continue;
-    const [donor, tint] = item.artFrom;
-    assert.ok(ITEMS[donor] && !borrowed(donor) && tint && hasIcon(id), `${id} has a painted donor, tint and fallback`);
-    if (item.fieldBase) {
-      const [baseArt, baseTint] = ITEMS[item.fieldBase].artFrom;
-      assert.equal(ITEMS[donor].fieldBase, baseArt, `${id} uses the matching fieldwork painting`);
-      assert.equal(tint, baseTint, `${id} keeps the tier colour`);
-    }
-    const src = itemArtSrc(donor);
-    assert.equal(itemArtSrc(id), src, id);
+    if (!item.highTier && !Object.hasOwn(KOPITIAM_ITEMS, id)) continue;
     const icon = itemIconSVG(id);
-    assert.ok(icon.includes(src) && icon.includes(`filter:${tint}`), `${id} shows tinted art`);
+    assert.ok(hasIcon(id), `${id} keeps a vector fallback`);
+    assert.ok(icon.includes(itemArtSrc(id)) && !icon.includes('filter:'), `${id} uses its own painting without a tint`);
+    if (item.fieldBase) assert.notEqual(itemArtSrc(id), itemArtSrc(item.fieldBase));
   }
   // Painted items still retain a vector fallback.
   assert.ok(hasIcon('logs') && hasIcon('raw_barramundi'));

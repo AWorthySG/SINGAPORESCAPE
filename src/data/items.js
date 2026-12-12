@@ -1639,7 +1639,6 @@ for (const { id, base, name, group } of AWORTHY_EQUIPMENT) {
     RAW[highGearId(tier, id)] = {
       name: `${tier.name} ${label}`, icon: group === 'cape' ? '🧣' : icon,
       highTier: tier.key, value: Math.round(peakValue * (tier.level - 200) / 1000),
-      artFrom: [group === 'cape' ? 'warlord_cape' : base, tier.tint],
       examine: `${tier.finish} Made with ${tier.materialName.toLowerCase()}.`,
       ...(spec ? { spec } : {}),
       equip: { ...common, req: requirements(tier.level), bonuses: tierBonuses,
