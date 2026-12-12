@@ -8,6 +8,7 @@
 // depend on its sequence).
 
 import { TOOL_TIERS, TOOL_KINDS, toolId } from '../data/tooltiers.js';
+import { resourceTier } from '../data/resourcelevels.js';
 import { combatDropChance } from '../data/combatDrops.js';
 import { isWorldBoss } from './mastery.js';
 import { mulberry32 } from './pets.js';
@@ -23,7 +24,7 @@ export function setBossToolRand(fn) { roll = fn; }
 /** The highest non-craft-only tool tier a boss of `level` drops, iron at least. */
 export function bossToolTier(level) {
   let best = 1;
-  TOOL_TIERS.forEach((t, i) => { if (i >= 1 && !t.craftOnly && t.level <= level) best = i; });
+  TOOL_TIERS.forEach((t, i) => { if (i >= 1 && !t.craftOnly && resourceTier(t.level) <= level) best = i; });
   return best;
 }
 

@@ -16,6 +16,7 @@ import { PHOTO_ASSIGNMENTS } from './islandlife.js';
 import { FARMS, HOME_PEN } from './kampongkeeping.js';
 import { COMMUNITY_GARDENS, FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from './islandTrades.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
+import { spaceResources } from './resourcelevels.js';
 
 export const OBJECTS = {
   seal_cargo_crate: {
@@ -892,6 +893,18 @@ export const OBJECTS = {
   hawker_counter: { name: 'Your hawker stall', label: 'Your stall', type: 'hawkstall', verb: 'Run', emoji: '🍜', blocking: true, skill: 'hawkering',
     examine: 'A stall of your own, with a wok, a till and a queue of hungry townsfolk.' },
 };
+// Translate only tiers authored here. Imported gathering tables already
+// supply their requirements, and fishing gates each catch independently.
+function spaceNodes(nodes) {
+  spaceResources(nodes);
+  for (const node of nodes) {
+    if (node.catches) spaceResources(node.catches);
+    const level = node.catches?.[0]?.level ?? node.level;
+    if (level && node.examine) node.examine = node.examine.replace(/ \d+\)$/, ` ${level})`);
+  }
+}
+spaceNodes(Object.values(OBJECTS));
+
 // Kampong Keeping's pens (kampongkeeping.js): six to a farm, placed at run time
 // by src/game/kampongkeeping.js; feed the animals, collect what they give. The
 // home's pens are built with Construction (home.js), and keep the animal you choose.
@@ -1102,7 +1115,7 @@ export const FISH_SPOTS = {
 };
 for (const [kind, list] of Object.entries(FISH_SPOTS)) {
   const k = FISH_SPOT_KINDS[kind];
-  for (const [id, name, label, fish, level, xp, examine] of list) {
+  for (const [id, name, label, fish, level, xp, examine] of spaceResources(list, 4)) {
     OBJECTS[id] = { name, label, type: 'fishing', verb: k.verb, emoji: k.emoji, blocking: false,
       skill: 'fishing', tool: k.tool, depleteChance: 0, respawn: 0,
       catches: [{ id: fish, level, xp, weight: 1 }], examine: `${examine} (Fishing ${level})` };
@@ -1202,6 +1215,7 @@ OBJECTS.mandai_garnet_seam = { ...OBJECTS.quartz_rock, name: 'Mandai garnet seam
   examine: 'Small garnets glint dark red where iron-rich earth has weathered away. (Mining 109)' };
 OBJECTS[MULBERRY_GROVE.objId] = { ...OBJECTS.oak, name: 'Paper mulberry', label: 'Mulberry',
   gives: MULBERRY_GROVE.gives, level: 22, xp: 50, examine: 'Pale bark with long fibres, ideal for papermaking.' };
+spaceNodes([OBJECTS.rhu_tree, OBJECTS.damar_tree, OBJECTS.brine_clay_seam, OBJECTS.mandai_garnet_seam, OBJECTS[MULBERRY_GROVE.objId]]);
 for (const [skill, { objId, name, verb, art, tint }] of Object.entries(TRADE_WORKSHOPS)) {
   OBJECTS[objId] = { name, type: 'islandworkshop', verb, skill, emoji: '🛠️', blocking: false, art, tint,
     examine: `A public workshop for ${name.toLowerCase()} recipes.` };

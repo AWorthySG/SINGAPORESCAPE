@@ -1,4 +1,5 @@
 import { seeded } from './bounty.js';
+import { resourceTier } from '../data/resourcelevels.js';
 
 export const sailingSides = ['Port · left', 'Starboard · right'];
 const sides = ['port', 'starboard'];
@@ -34,9 +35,10 @@ function challenge(kind, side, tide, area, random) {
 export function sailingPassage(entry, date, phase, serial, { practice = false, freight = false } = {}) {
   const tide = phase % 0.5 < 0.25 ? 'Flood' : 'Ebb';
   const random = seeded(`${date}/${entry.id}/${serial}/${tide}`);
+  const variety = Math.min(ROUTE_LEGS.length, resourceTier(entry.level) + 2);
   const route = entry.legs || [
     'channel',
-    ...entry.course.slice(1).map((_, i) => ROUTE_LEGS[(serial + i) % Math.min(ROUTE_LEGS.length, entry.level + 2)]),
+    ...entry.course.slice(1).map((_, i) => ROUTE_LEGS[(serial + i) % variety]),
   ];
   const legs = route.map((kind, i) => {
     const gustSide = random() >= 0.5 ? 1 : 0;

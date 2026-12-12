@@ -92,7 +92,7 @@ function chestHTML(game) {
 function portalsHTML(game) {
   const h = game.home;
   if (!h.owned) return '<div class="home-intro">Buy the plot first.</div>';
-  if (!h.portalTicks) return '<div class="home-intro">Build a portal frame in your portal room (Construction 45) and step through to the MRT of any region you have visited.</div>';
+  if (!h.portalTicks) return `<div class="home-intro">Build a portal frame in your portal room (Construction ${HOME_UPGRADES.portals.tiers[1].level}) and step through to the MRT of any region you have visited.</div>`;
   const wait = h.portalWait(), list = h.portalTargets();
   return `<div class="home-sub">${wait ? `Recharging: ${Math.ceil(wait * 0.6)}s` : 'Ready'} · ${esc(HOME_UPGRADES.portals.tiers[h.tiers.portals].name)}</div>`
     + (list.length ? list.map((st) => `<div class="home-row"><span><b>${esc(st.name)}</b></span><button type="button" class="wm-go" data-portal="${st.id}"${wait ? ' disabled' : ''}>Go</button></div>`).join('')

@@ -13,7 +13,7 @@
 //   Gadgets     cogs, parts and a little of the skill they serve: each, carried
 //               in your pack, gives that life skill a small boost (a better
 //               chance of a double, a node that holds, a quicker grow...).
-//               Four grades (Tinkering 10, 60, 150, 250). A gadget wears with use and stops helping when
+//               Four grades. A gadget wears with use and stops helping when
 //               it is worn out, until a repair kit in your pack patches it up
 //               (on its own: no window to open).
 //   Repair kits cogs and scrap parts.
@@ -25,6 +25,7 @@
 // Fletching do (tools/balance/productionxp.mjs). Kept free of items.js:
 // items.js reads tinkerItems() from here.
 import { TOOL_TIERS } from './tooltiers.js';
+import { resourceLevel, resourceTier, spaceResources } from './resourcelevels.js';
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -72,9 +73,9 @@ export const GADGET_KINDS = {
 };
 export const GADGET_KIND_IDS = Object.keys(GADGET_KINDS);
 // Each grade's level, cogs, parts, how many uses it lasts between repairs, XP, and its bonus by fx key.
-// Small and bounded at every grade: the best (Grand, Tinkering 250) adds about
+// Small and bounded at every grade: the best (Grand) adds about
 // what one 75-rung of the skill's own unlocks does.
-export const GRADES = [
+export const GRADES = spaceResources([
   { id: 'basic', name: 'Basic', level: 10, cogs: ['iron_cogs', 8], parts: [[SCRAP, 4]], uses: 400, xp: 480,
     fx: { double: 0.03, keep: 0.04, quick: 0.03, grow: 0.04, burn: 0.15, save: 0.02, contractCoins: 0.05 } },
   { id: 'fine', name: 'Fine', level: 60, cogs: ['mithril_cogs', 8], parts: [[SCRAP, 4], [FINE, 3]], uses: 800, xp: 2100,
@@ -83,7 +84,7 @@ export const GRADES = [
     fx: { double: 0.08, keep: 0.1, quick: 0.08, grow: 0.1, burn: 0.5, save: 0.06, contractCoins: 0.12 } },
   { id: 'grand', name: 'Grand', level: 250, cogs: ['celestial_cogs', 8], parts: [[FINE, 6], [BOSS, 4]], uses: 2500, xp: 16000,
     fx: { double: 0.1, keep: 0.13, quick: 0.1, grow: 0.13, burn: 0.7, save: 0.08, contractCoins: 0.15 } },
-];
+]);
 export const GRADE_BY_ID = Object.fromEntries(GRADES.map((g) => [g.id, g]));
 export const gadgetId = (kind, grade) => `${grade}_${kind}`;
 /** { kind, grade } for a gadget item id, or null. */
@@ -96,6 +97,7 @@ export const gadgetsFor = (skill) => GADGET_KIND_IDS.filter((k) => GADGET_KINDS[
 
 // ---------------- Repair kits ----------------
 export const REPAIR_KIT = 'repair_kit';
+const REPAIR_LEVEL = resourceLevel(20);
 
 /** Every Tinkering recipe in the shared shape: cogs, then gadgets, then the repair kit.
  *  Gadgets and kits are made by choice (`choice`): "Tinker all here" only turns
@@ -105,7 +107,7 @@ export function tinkerRecipes() {
   for (const G of GRADES) for (const [kind, K] of Object.entries(GADGET_KINDS)) {
     out.push({ result: gadgetId(kind, G.id), qty: 1, inputs: [G.cogs, ...G.parts, K.mat], level: G.level, xp: G.xp, group: 'gadgets', choice: true });
   }
-  out.push({ result: REPAIR_KIT, qty: 1, inputs: [['steel_cogs', 2], [SCRAP, 2]], level: 20, xp: 120, group: 'kits', choice: true });
+  out.push({ result: REPAIR_KIT, qty: 1, inputs: [['steel_cogs', 2], [SCRAP, 2]], level: REPAIR_LEVEL, xp: 120, group: 'kits', choice: true });
   return out;
 }
 export const TINKER_RECIPES = tinkerRecipes();
@@ -134,10 +136,10 @@ export function tinkerItems(value) {
   out[BOSS] = { name: 'Boss parts', icon: '🔩', value: 1500, stackable: true, tags: ['parts'], examine: 'A boss\'s own fittings, taken from its gear. Strange and very sturdy.' };
   for (const G of GRADES) for (const [kind, K] of Object.entries(GADGET_KINDS)) {
     const v = G.fx[K.fx];
-    out[gadgetId(kind, G.id)] = { name: `${G.name} ${K.name}`, icon: '⚙️', value: 60 * G.level, gadget: { kind, grade: G.id }, tags: ['gadget'],
+    out[gadgetId(kind, G.id)] = { name: `${G.name} ${K.name}`, icon: '⚙️', value: 60 * resourceTier(G.level), gadget: { kind, grade: G.id }, tags: ['gadget'],
       examine: `Carry it while you ${K.skills.length > 1 ? 'make things' : K.skills[0] === 'firemaking' ? 'light fires' : `train ${cap(K.skills[0])}`}: it ${K.what}, ${gadgetFxText(K.fx, v, K.skills[0])}. ${K.noWear ? 'It never wears out.' : `Lasts ${G.uses} uses between repairs.`} (Tinkering ${G.level})` };
   }
   out[REPAIR_KIT] = { name: 'Repair kit', icon: '🧰', value: 90, stackable: true, tags: ['kit'],
-    examine: 'Carry one and a worn-out gadget patches itself up with it, good as new. (Tinkering 20)' };
+    examine: `Carry one and a worn-out gadget patches itself up with it, good as new. (Tinkering ${REPAIR_LEVEL})` };
   return out;
 }

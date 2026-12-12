@@ -137,7 +137,8 @@ export class PhotoMode {
   }
 
   open(options = {}) {
-    this.walkMode = options.walk ?? !!activePhotoWalk(this.game);
+    const active = activePhotoWalk(this.game);
+    this.walkMode = options.walk !== false && !!active && this.game.skills.level('photography') >= active.walk.level;
     this.frame();
   }
 

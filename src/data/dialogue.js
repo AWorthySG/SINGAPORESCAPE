@@ -4,6 +4,7 @@
 // `action` strings are handled by the game (e.g. 'giveStarter').
 
 import { TOWN_RESIDENTS } from './townResidents.js';
+import { resourceLevel } from './resourcelevels.js';
 
 export const DIALOGUES = {
   guide: {
@@ -44,7 +45,7 @@ export const DIALOGUES = {
     },
     provisions: {
       speaker: 'Kampong Guide',
-      text: 'The kampung is hungry, lah! Catch and cook 10 salmon and bring them to me — I\'ll pay well and your skills will grow.',
+      text: `The kampung is hungry, lah! You can net salmon in Marina Bay at Fishing ${resourceLevel(30)} and grill them at Cooking ${resourceLevel(25)}. Bring me 10 cooked salmon and I’ll pay well.`,
       options: [
         { label: "I'll bring the salmon.", next: 'start', action: 'provisionsStart' },
         { label: 'Maybe later.', next: 'start' },
@@ -68,7 +69,7 @@ export const DIALOGUES = {
     },
     smith: {
       speaker: 'Kampong Guide',
-      text: 'Our blacksmith needs good steel, lah. Smelt iron and coal into 8 steel bars and bring them to me. I\'ll reward you with some sturdy gauntlets.',
+      text: `Our blacksmith needs good steel, lah. You can mine coal at Mining ${resourceLevel(30)} and smelt it with iron ore at Smithing ${resourceLevel(30)}. Bring me 8 steel bars and I’ll reward you with some sturdy gauntlets.`,
       options: [
         { label: "I'll forge the bars.", next: 'start', action: 'smithStart' },
         { label: 'Maybe later.', next: 'start' },

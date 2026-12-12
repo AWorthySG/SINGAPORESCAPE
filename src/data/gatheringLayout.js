@@ -1,4 +1,5 @@
 import { getObject } from './objects.js';
+import { resourceTier } from './resourcelevels.js';
 import { NPCS } from './npcs.js';
 import { findPath } from '../engine/pathfinding.js';
 
@@ -16,7 +17,7 @@ export function gatheringFits(def, zone) {
   if (zone?.wilderness || zone?.instance) return false;
   if (def.gives === 'rune_essence') return true;   // shared level-1 material at protected deposits
   if (!SOURCES.has(def.type)) return true;   // workshops, plots and courses have guarded grounds
-  const lv = def.catches?.[0]?.level ?? def.level ?? 1;
+  const lv = resourceTier(def.catches?.[0]?.level ?? def.level ?? 1);
   const lo = zone?.lo || 0;
   if (lo >= 290) return lv >= 100;
   if (lo >= 150) return lv >= 75;
@@ -389,7 +390,7 @@ export function arrangeGathering({ terrain, w, h, T, objects, zones, groves, res
     const origin = named && o.gatheringOrigin ? o.gatheringOrigin : o;
     const fromZone = zoneAt(origin.x, origin.y), i = idx(o.x, o.y);
     const wet = terrain[i] === T.WATER;
-    const lv = d.catches?.[0]?.level ?? d.level ?? 1;
+    const lv = resourceTier(d.catches?.[0]?.level ?? d.level ?? 1);
     const canUse = (p) => {
       const at = idx(p.x, p.y);
       if (reserved[at] || occupied.has(at) || standingRoom(p.x, p.y) < roomNeeded(d)) return false;

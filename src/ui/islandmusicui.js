@@ -1,6 +1,7 @@
 import { clearGameTimer, gameNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
+import { formatNumber } from '../core/utils.js';
 import { ISLAND_BY_ID, STAGES, TUNES } from '../data/islandlife.js';
-import { MUSIC_PROJECTS, musicBeatMs, musicBeatWindow, musicChartByKey, musicChartNotes, musicProjectChart, musicTuneChart } from '../data/islandmusic.js';
+import { MUSIC_ARRANGEMENTS, MUSIC_PROJECTS, musicBeatMs, musicBeatWindow, musicChartByKey, musicChartNotes, musicProjectChart, musicTuneChart } from '../data/islandmusic.js';
 import { atIslandSite, islandBook, islandClaimed, islandMusicAvailable, islandPractised, islandReady, islandSiteTile, learnIslandTune, musicStage, performIslandMusic, RUSHED } from '../game/islandlife.js';
 import { lifePerkText } from '../game/lifeperks.js';
 import { nextUnlock, skillTeleport, skillTeleportOf } from '../game/skillunlocks.js';
@@ -86,6 +87,8 @@ export function openIslandMusic(ui, openSkill, { back } = {}) {
 
   const songs = () => {
     const level = game.skills.level('music'), at = musicStage(game);
+    const { variation, duet } = MUSIC_ARRANGEMENTS;
+    const style = level >= duet.level ? 'duet' : level >= variation.level ? 'variation' : 'standard';
     const stages = STAGES.map((stage) => row(stage.name, stage.id === at?.id ? 'You’re here' : `Music level ${stage.level}`, atIslandSite(game, stage) ? '' : go(stage))).join('');
     const tunes = TUNES.map((tune) => {
       const known = book.tunes.includes(tune.id), performed = book.performed.includes(tune.id);
@@ -94,10 +97,9 @@ export function openIslandMusic(ui, openSkill, { back } = {}) {
       const play = (chart, label) => button(label, `play:${chart.key}`, !islandMusicAvailable(game, chart));
       const main = known ? play(standard, 'Play') : button('Learn', `learn:${tune.id}`, !islandReady(game) || !at || level < tune.level || !!teacher && teacher.id !== at.id);
       const done = islandClaimed(game, `encore:${tune.id}`);
-      const encore = known && performed && level >= 3 ? play(musicTuneChart(tune.id, 'encore'), done ? 'Encore played today' : 'Play encore') : '';
-      const arrangements = known && level >= 25 ? play(musicTuneChart(tune.id, 'variation'), 'Play variation') + (level >= 50 ? play(musicTuneChart(tune.id, 'duet'), 'Play duet') : '') : '';
+      const encore = known && performed && level >= MUSIC_ARRANGEMENTS.encore.level ? play(musicTuneChart(tune.id, 'encore'), done ? 'Encore played today' : 'Play encore') : '';
+      const arrangements = known && level >= variation.level ? play(musicTuneChart(tune.id, 'variation'), 'Play variation') + (level >= duet.level ? play(musicTuneChart(tune.id, 'duet'), 'Play duet') : '') : '';
       // The hour of its newest arrangement your level allows.
-      const style = level >= 50 ? 'duet' : level >= 25 ? 'variation' : 'standard';
       return row(tune.name, `Level ${tune.level}${islandHourText(game, 'music', musicTuneChart(tune.id, style).key)} · ${tune.notes.length} notes${performed ? ' · Performed' : ''}${teacher && !known ? ` · Learn at ${teacher.name}` : ''}`, main + encore + arrangements);
     }).join('');
     const projects = MUSIC_PROJECTS.map((project) => {
@@ -107,7 +109,7 @@ export function openIslandMusic(ui, openSkill, { back } = {}) {
       const action = at?.id === stage.id ? button(label, `play:${chart.key}`, !islandMusicAvailable(game, chart)) : level >= project.level ? go(stage) : '';
       const names = chart.phrases.map((phrase) => phrase.name).join(' · ');
       const requirement = missing.length ? ' · Perform each tune first' : '';
-      return row(project.name, `Level ${project.level}${islandHourText(game, 'music', chart.key)} · ${names}${requirement}`, action);
+      return row(project.name, `Level ${formatNumber(project.level)}${islandHourText(game, 'music', chart.key)} · ${names}${requirement}`, action);
     }).join('');
     const milestone = nextUnlock('music', level), teleport = skillTeleportOf(game, 'music');
     const reward = milestone || teleport ? row('Skill perks', milestone ? `Level ${milestone.level} · ${milestone.desc}` : 'All skill perks earned', teleport ? button('Skill teleport', 'teleport', !islandReady(game)) : '') : '';
@@ -115,14 +117,14 @@ export function openIslandMusic(ui, openSkill, { back } = {}) {
     return `<p>${book.tunes.length ? 'Choose a tune at a stage. Fast repeats can earn less XP, even in guided play.' : 'Visit Kampong Glam hawker lane and learn Kopi Waltz. Follow the notes at your own pace.'}</p>
       ${islandProgressHTML(game, 'music')}${row('Piano', 'Play a score to earn Music XP, or try the keyboard.', button('Open piano', 'piano'))}
       ${at ? tuneList + stageList : stageList + tuneList}${islandMarketHTML(game, 'music')}
-      <p class="music-progression">Variations at level 25 · Duets at level 50</p>
+      <p class="music-progression">Variations at level ${variation.level} · Duets at level ${duet.level}</p>
       <h3>Stage sets</h3>${projects}${reward}`;
   };
 
   const render = (body, focusKey) => {
     const level = game.skills.level('music');
     body.innerHTML = `<div class="island-panel island-music" style="--island-accent:${ISLAND_BY_ID.music.color}">
-      <header>${skillIconSVG('music', 32)}<div><b>Music · Level ${level}</b><small>Combat · ${lifePerkText('music', level)}</small></div></header>
+      <header>${skillIconSVG('music', 32)}<div><b>Music · Level ${formatNumber(level)}</b><small>Combat · ${lifePerkText('music', level)}</small></div></header>
       <div class="island-status" role="status">${message}</div>${attempt ? performanceBoard(attempt) : songs()}</div>`;
     const buttons = [...body.querySelectorAll('[data-music]')];
     for (const control of buttons) control.addEventListener('click', () => action(body, control.dataset.music));

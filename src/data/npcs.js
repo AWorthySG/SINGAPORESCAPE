@@ -2,6 +2,7 @@ import { BOSS_REWARDS } from './bossRewards.js';
 import { balanceBossEquipment } from './bossEquipment.js';
 import { AWORTHY_CREST, AWORTHY_CREST_REWARDS, HIGH_TIERS } from './aworthyEquipment.js';
 import { CROPS } from './trades.js';
+import { resourceLevel, resourceTier } from './resourcelevels.js';
 import { accessoriesFor, ITEMS, PRAYER_GEAR } from './items.js';
 import { BOSS_ABILITIES } from './bossAbilities.js';
 import { BOSS_MECHANICS } from './bossMechanics.js';
@@ -61,7 +62,7 @@ const ARROW_FOR = { obsidian: 'dragon_arrow', orichalcum: 'dragon_arrow', dragon
 // The best seed a monster of this level might carry.
 function seedFor(level) {
   let best = CROPS[0];
-  for (const c of CROPS) if (c[2] <= level * 0.9) best = c;
+  for (const c of CROPS) if (resourceTier(c[2]) <= level * 0.9) best = c;
   return `${best[0]}_seed`;
 }
 
@@ -720,10 +721,10 @@ const TOWNSFOLK = {
   // (role 'mark'). `thieving` is the level, the fixed XP a pick and the loot,
   // one weighted roll a pick (Game.pickpocket). Both improve the XP rate
   // over the best Thieving target at the previous tier.
-  marina_high_roller: { name: 'High roller', level: 0, attackable: false, role: 'mark', wander: 3, examine: 'Fresh from the casino, pockets jingling. (Thieving 100)',
-    thieving: { level: 100, xp: 235, loot: [{ id: 'coins', min: 150, max: 400, weight: 75 }, { id: 'casino_chip', min: 1, max: 3, weight: 25 }] } },
-  jade_merchant: { name: 'Jade merchant', level: 0, attackable: false, role: 'mark', wander: 3, examine: 'A dealer in Temasek jade, purse heavy at his belt. (Thieving 130)',
-    thieving: { level: 130, xp: 300, loot: [{ id: 'coins', min: 250, max: 600, weight: 96 }, { id: 'raw_jade', weight: 4 }] } },
+  marina_high_roller: { name: 'High roller', level: 0, attackable: false, role: 'mark', wander: 3, examine: `Fresh from the casino, pockets jingling. (Thieving ${resourceLevel(100)})`,
+    thieving: { level: resourceLevel(100), xp: 235, loot: [{ id: 'coins', min: 150, max: 400, weight: 75 }, { id: 'casino_chip', min: 1, max: 3, weight: 25 }] } },
+  jade_merchant: { name: 'Jade merchant', level: 0, attackable: false, role: 'mark', wander: 3, examine: `A dealer in Temasek jade, purse heavy at his belt. (Thieving ${resourceLevel(130)})`,
+    thieving: { level: resourceLevel(130), xp: 300, loot: [{ id: 'coins', min: 250, max: 600, weight: 96 }, { id: 'raw_jade', weight: 4 }] } },
   // The Merchant's hired mercenaries (spawned on contract, never placed in the world).
   mercenary_sellsword: { name: 'Sellsword', level: 0, attackable: false, wander: 0, examine: 'A blade for hire.' },
   mercenary_bruiser: { name: 'Bruiser', level: 0, attackable: false, wander: 0, examine: 'All muscle, paid by the hour.' },

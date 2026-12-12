@@ -3,6 +3,7 @@ import { recipeSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { EMPYREAN_LEVEL } from '../data/tooltiers.js';
+import { resourceTier, spaceResources } from '../data/resourcelevels.js';
 import { clamp, weightedPick, randInt, aOrAn } from '../core/utils.js';
 import { TILE } from '../config.js';
 import { pastSure } from '../data/xp.js';
@@ -20,8 +21,7 @@ const objCenter = (obj) => ({ x: obj.x * TILE + TILE / 2, y: obj.y * TILE + TILE
 // local hawker-dish recipes (see DISHES) and are also sold at the Hawker Centre.
 export const HERB_FORAGE = ['chilli', 'galangal', 'lemongrass', 'pandan_leaves', 'turmeric'];
 
-// Cooking definitions: raw item -> result, level, xp, and the level at which it
-// stops burning. Range cooking is more forgiving than a fire.
+// Cooking definitions: raw item -> result, tier, xp, and legacy burn-stop tier.
 export const COOKING = {
   raw_anchovy: { result: 'anchovy', level: 1, xp: 30, burnStop: 34 },
   raw_sardine: { result: 'sardine', level: 1, xp: 40, burnStop: 38 },
@@ -80,10 +80,10 @@ export const COOKING = {
   // Hunter game
   raw_venison: { result: 'venison', level: 35, xp: 105, burnStop: 66 },
   raw_boar_meat: { result: 'boar_steak', level: 50, xp: 145, burnStop: 78 },
-  // Endgame fish (Cooking 100-400). An occasional perfect dish pays half again
+  // Endgame fish (tiers 100-400). An occasional perfect dish pays half again
   // (about 4% more on average), and each tier's xp is set for ~35% more a cook
   // than the tier before (set when it was one cook a tick), starting from the seafood
-  // platter (270), the best below level 100 (tests/fish-cook.test.mjs).
+  // platter (270), the best below tier 100 (tests/fish-cook.test.mjs).
   raw_dorado: { result: 'grilled_dorado', level: 100, xp: 352, burnStop: 100 },
   raw_bluefin_tuna: { result: 'tuna_sashimi', level: 130, xp: 476, burnStop: 130 },
   raw_sailfish: { result: 'sambal_sailfish', level: 160, xp: 643, burnStop: 160 },
@@ -92,6 +92,8 @@ export const COOKING = {
   raw_dragon_arowana: { result: 'arowana_feast', level: 300, xp: 1585, burnStop: 300 },
   raw_empyrean_voidfin: { result: 'empyrean_voidfin_fillets', level: EMPYREAN_LEVEL, xp: 2140, burnStop: EMPYREAN_LEVEL },
 };
+spaceResources(Object.values(COOKING));
+spaceResources(Object.values(COOKING), 'burnStop');
 
 // Display names for the fishing tool each spot requires.
 export const FISH_TOOL_NAME = {
@@ -408,8 +410,8 @@ function fishOddity(game, obj) {
 // an hour of gathering brings in pays about what that hour of gathering did
 // (gathering earns many times its listed XP from whole trees, seams and
 // schools, and more of it the higher you go, so the multiple climbs with your
-// level). Each skill lists [your level, multiple] pairs: between two listed
-// levels it eases from one to the next (on a log scale of level, as the gaps
+// level). Each skill lists [resource tier, multiple] pairs: between two listed
+// tiers it eases from one to the next (on a log scale of tier, as the gaps
 // are), and past the last it holds. Worked out with
 // `node tools/balance/productionxp.mjs --fit`, which measures both sides.
 // Only a make pays it: quest rewards, lamps and other one-off grants of these
@@ -426,10 +428,11 @@ export const PRODUCTION_XP_MULT = {
   enchanting: [[1, 5.4], [10, 4.1], [30, 7.1], [60, 13], [99, 13], [150, 12], [200, 17], [300, 26]],
   wau: [[1, 11], [10, 16], [30, 11], [60, 16], [99, 13], [150, 23], [200, 39], [300, 57], [500, 50]],
 };
-/** The making multiple for `skill` at level `lvl` (1 for any other skill). */
-export function makeXpMult(skill, lvl) {
+/** The making multiple for `skill` at this level (1 for any other skill). */
+export function makeXpMult(skill, level) {
   const t = PRODUCTION_XP_MULT[skill];
   if (!t) return 1;
+  const lvl = resourceTier(level);
   if (lvl <= t[0][0]) return t[0][1];
   for (let i = 1; i < t.length; i++) {
     const [l1, m1] = t[i];

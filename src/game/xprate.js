@@ -84,7 +84,7 @@ export function actionXp(game, s) {
 function listedXp(game, s) {
   const lvl = game?.skills?.level?.(s.skill) || 1;
   let xp = s.xp || 0;
-  if (s.key === 'pickpocket') xp = pickpocketXp(lvl);   // anyone's pocket pays more up to level 99 (Game.pickpocket)
+  if (s.key === 'pickpocket') xp = pickpocketXp(lvl);
   if (s.skill === 'agility' && game?.agilityXpScale) xp *= game.agilityXpScale(lvl);   // Game.resolveAgility scales obstacles itself
   if (s.skill === 'hunter') xp *= hunterXpMult(game);   // Stewardship and the mosquito-net cape (culling.js)
   if (s.skill === 'thieving') {

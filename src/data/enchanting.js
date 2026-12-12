@@ -27,6 +27,7 @@
 
 import { aOrAn } from '../core/utils.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
+import { resourceLevel, spaceResources } from './resourcelevels.js';
 
 export const ESSENCE = 'rune_essence';
 export const SHARD = 'arcane_shard';
@@ -109,7 +110,7 @@ export function sideNames(side, last = 'or') {
 // and in what it takes: more essence and runes, and from tier II a crystal from
 // Mining at about the same level (quartz, a sapphire, obsidian, jade, a
 // celestial crystal).
-export const GLYPH_TIERS = [
+export const GLYPH_TIERS = spaceResources([
   { t: 1, n: 'I', level: 10, essence: 4, runes: 4, crystal: null, xp: 120, power: 1 },
   { t: 2, n: 'II', level: 36, essence: 6, runes: 8, crystal: ['quartz', 2], xp: 276, power: 1.7 },
   { t: 3, n: 'III', level: 55, essence: 8, runes: 12, crystal: ['sapphire', 1], xp: 510, power: 2.5 },
@@ -118,7 +119,7 @@ export const GLYPH_TIERS = [
   { t: 6, n: 'VI', level: 250, essence: 15, runes: 25, crystal: ['celestial_crystal', 1], xp: 2700, power: 5.5 },
   { t: 7, n: 'VII', level: EMPYREAN_LEVEL, essence: 20, runes: 32, crystal: ['empyrean_ore', 1],
     materials: [['empyrean_nacre', 2], ['dawn_silk_paper', 1]], xp: 4350, power: 6.8 },
-];
+]);
 export const MAX_TIER = GLYPH_TIERS.length;
 export const glyphId = (kind, t) => `${kind}_glyph_${t}`;
 /** { kind, t } for a glyph item id, or null. */
@@ -141,11 +142,11 @@ export const glyphPower = (t, e = 0) => (GLYPH_TIERS[t - 1]?.power || 0) * (1 + 
 
 // ---------------- Sockets ----------------
 // Which gear takes which side's glyphs, and how many: every piece one socket,
-// and a weapon a second from Enchanting 60. A dual wielder's off-hand weapon is
+// and weapons unlock a second as Enchanting rises. A dual wielder's off-hand weapon is
 // a weapon (offence); a shield, quiver or tome is armour (defence).
 export const OFFENCE_SLOTS = new Set(['weapon', 'ring', 'amulet', 'hands']);
 export const DEFENCE_SLOTS = new Set(['head', 'body', 'legs', 'shield', 'feet', 'cape']);
-export const SECOND_SOCKET_LEVEL = 60;
+export const SECOND_SOCKET_LEVEL = resourceLevel(60);
 
 // ---------------- What a kind's power does ----------------
 // A kind's power is the sum of its glyphs' (and an active charm's), up to
@@ -216,13 +217,13 @@ export const PROC_BUDGET = { offence: 0.75, defence: 0.3 };
 // One-use: snapping one gives a glyph's power (of the grade's tier) to its kind
 // for `ms`. One charm at a time; a new one takes the old one's place.
 export const CHARM_MS = 10 * 60000;
-export const CHARM_GRADES = [
+export const CHARM_GRADES = spaceResources([
   { id: 'lesser', name: 'Lesser', level: 25, tier: 2, essence: 2, runes: 3, relic: 'pottery_shard', xp: 72 },
   { id: 'greater', name: 'Greater', level: 100, tier: 4, essence: 4, runes: 6, relic: 'bronze_fragment', xp: 360 },
   { id: 'grand', name: 'Grand', level: 200, tier: 6, essence: 6, runes: 10, relic: 'star_glass', xp: 990 },
   { id: 'empyrean', name: 'Empyrean', level: EMPYREAN_LEVEL, tier: 7, essence: 8, runes: 14, relic: 'prism_glass',
     materials: [['simurgh_pinions', 1]], xp: 1720 },
-];
+]);
 export const charmId = (kind, grade) => `${kind}_charm_${grade}`;
 /** { kind, grade } for a charm item id, or null. */
 export function parseCharm(id) {
@@ -234,7 +235,7 @@ export function parseCharm(id) {
 // ---------------- Runes ----------------
 // The runes Magic casts with: the plain four and mind runes four to an
 // essence, the rarer ones two from two essence and a little something mined.
-export const RUNES = [
+export const RUNES = spaceResources([
   { result: 'air_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 1, xp: 15 },
   { result: 'mind_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 2, xp: 16.5 },
   { result: 'water_rune', qty: 4, inputs: [[ESSENCE, 1]], level: 5, xp: 18 },
@@ -244,7 +245,7 @@ export const RUNES = [
   { result: 'nature_rune', qty: 2, inputs: [[ESSENCE, 2], ['laterite', 1]], level: 27, xp: 60 },
   { result: 'death_rune', qty: 2, inputs: [[ESSENCE, 2], ['quartz', 1]], level: 40, xp: 78 },
   { result: 'blood_rune', qty: 2, inputs: [[ESSENCE, 2], ['silver_ore', 1]], level: 50, xp: 96 },
-];
+]);
 
 /** Every Enchanting recipe in the shared shape, runes first, then glyphs, then charms.
  *  Glyphs and charms are only made by choice (`choice`): "Enchant all here" turns

@@ -26,6 +26,8 @@
 // The rules live in src/game/wau.js; items.js, objects.js and the recipe
 // lists read the tables here.
 
+import { resourceLevel, spaceResources } from './resourcelevels.js';
+
 export const WAU_TOOL = 'knife';
 
 // ---------------- The kites ----------------
@@ -50,7 +52,7 @@ const KITES = [
 ];
 
 export const WAU_KITES = KITES.map(([id, name, level, inputs, xp, flyXp, wind, value, colours, examine]) => ({
-  id, name, level, inputs, xp, flyXp, wind, value, colours, examine }));
+  id, name, level: resourceLevel(level), inputs, xp, flyXp, wind, value, colours, examine }));
 export const KITE_BY_ID = Object.fromEntries(WAU_KITES.map((k) => [k.id, k]));
 /** The kite recipes, in the trades.js shape: { result, qty, inputs: [[id, n]], level, xp, tool }. */
 export const WAU_RECIPES = WAU_KITES.map((k) => ({ result: k.id, qty: 1, inputs: k.inputs, level: k.level, xp: k.xp, tool: WAU_TOOL }));
@@ -78,12 +80,12 @@ export const FESTIVAL_EVERY = 7;     // every seventh day of the island's calend
 // beside it). `breeze` is the field's own wind; the weather adds 0 to
 // WEATHER_WIND to it slot by slot (a storm grounds every kite).
 export const WEATHER_WIND = 0.3;
-export const WAU_FIELDS = [
+export const WAU_FIELDS = spaceResources([
   { id: 'barrage', name: 'Marina Bay kite field', level: 1, breeze: 0.3, anchor: { x: 186, y: 158 }, bench: true },
   { id: 'changi', name: 'Changi kite field', level: 40, breeze: 0.45, anchor: { x: 262, y: 60 } },
   { id: 'punggol', name: 'Punggol kite field', level: 90, breeze: 0.6, anchor: { x: 446, y: 56 }, bench: true },
   { id: 'peaks', name: 'Celestial Peaks kite field', level: 240, breeze: 0.75, anchor: { x: 470, y: 330 } },
-];
+]);
 export const FIELD_BY_ID = Object.fromEntries(WAU_FIELDS.map((f) => [f.id, f]));
 
 /** The kites' items (vector stickers of their own: icons.js draws each kite in its colours). */

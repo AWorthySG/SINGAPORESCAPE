@@ -31,6 +31,18 @@ export const resourceLevel = (tier) => levels[Math.min(levels.length - 1, Math.m
 /** The highest tier available at a given level, for formulas authored in tiers. */
 export const resourceTier = (level) => tiers[Math.min(RESOURCE_LEVEL_CAP, Math.max(0, Math.floor(level)))];
 
+// Crops, livestock and hives first reach their ordinary yield bonus, then
+// keep growing to about three times the old post-99 bonus at the life cap.
+// A late resource can start above 9,999, where the old slope would reverse.
+export function resourceGrowth(level, required, span) {
+  const end = resourceLevel(resourceTier(required) + span);
+  const current = Math.min(RESOURCE_LEVEL_CAP, level);
+  return {
+    progress: Math.min(1, Math.max(0, current - required) / Math.max(1, end - required)),
+    beyond: 3 * Math.max(0, current - end) / Math.max(1, RESOURCE_LEVEL_CAP - end),
+  };
+}
+
 // A few arrays share rows (e.g. recipes also collected in a workshop list).
 // Translate each field once while constructing the static data tables.
 const spaced = new WeakMap();

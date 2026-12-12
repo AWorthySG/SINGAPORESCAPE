@@ -5,6 +5,7 @@ import { CRAFT } from '../data/crafting.js';
 import { conRecipes } from '../data/construction.js';
 import { DISHES } from '../data/cooking.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, HIGH_TIERS } from '../data/aworthyEquipment.js';
+import { resourceLevel } from '../data/resourcelevels.js';
 import { COOKING, makeXp } from '../game/skilling.js';
 import { makeCap, nextJob, tradeRecipes, WORKSHOP_ACTIONS } from '../game/autoprocess.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
@@ -340,12 +341,13 @@ export function openCrafting(ui, object) {
   const game = ui.game;
   const make = (r) => game.startCraft(r, object);
   const level = game.skills.level('crafting');
-  const showPinnacle = level >= AWORTHY_CRAFT_LEVEL || game.inventory.has(AWORTHY_CREST);
-  const current = HIGH_TIERS.findLast((tier) => level >= tier.level);
+  const pinnacleLevel = resourceLevel(AWORTHY_CRAFT_LEVEL);
+  const showPinnacle = level >= pinnacleLevel || game.inventory.has(AWORTHY_CREST);
+  const current = HIGH_TIERS.findLast((tier) => level >= resourceLevel(tier.level));
   const tiers = new Map(HIGH_TIERS.map((tier) => [tier.key, {
-    name: tier.name, level: tier.level, material: tier.material, expanded: !showPinnacle && tier === current, recipes: [], make,
+    name: tier.name, level: resourceLevel(tier.level), material: tier.material, expanded: !showPinnacle && tier === current, recipes: [], make,
   }]));
-  const pinnacle = { name: 'A-Worthy equipment', level: AWORTHY_CRAFT_LEVEL, brand: true, expanded: showPinnacle, recipes: [], make };
+  const pinnacle = { name: 'A-Worthy equipment', level: pinnacleLevel, brand: true, expanded: showPinnacle, recipes: [], make };
   const classGear = { name: 'Class equipment', recipes: [], make };
   const other = { name: 'Other recipes', recipes: [], make };
   for (const recipe of CRAFT) {

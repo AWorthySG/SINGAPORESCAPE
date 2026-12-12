@@ -1,5 +1,6 @@
 import { AWORTHY_CREST } from '../data/aworthyEquipment.js';
 import { CRAFT } from '../data/crafting.js';
+import { RESOURCE_LEVEL_CAP } from '../data/resourcelevels.js';
 import { ITEMS } from '../data/items.js';
 import { SMITH } from '../data/smithing.js';
 import { canCraftQuality, QUALITY, QUALITY_ORDER, qualityRank, validQuality } from './loot.js';
@@ -34,7 +35,7 @@ export function qualityUpgradeOptions(game, id, quality = null) {
   const gearInBag = game.inventory.countQ(id, quality) > 0;
   return finishingRecipes(id, quality).map((recipe) => {
     const finish = FINISHES[next];
-    const level = recipe.level + finish.levels;
+    const level = Math.min(RESOURCE_LEVEL_CAP, recipe.level + finish.levels);
     const costs = new Map();
     for (const input of recipe.inputs) {
       // Crests and tier materials were spent when the piece was made.

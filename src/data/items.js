@@ -13,6 +13,7 @@ import { addFieldworkItems } from './fieldMaterials.js';
 //   tags       misc tags (e.g. 'log' for firemaking, 'raw' for cooking)
 
 import { CROPS, POTIONS } from './trades.js';
+import { resourceLevel, resourceTier, spaceResources } from './resourcelevels.js';
 import { conItems } from './construction.js';
 import { hawkerItems } from './hawkering.js';
 import { keepItems } from './kampongkeeping.js';
@@ -33,7 +34,7 @@ import { CHAMPION_GEAR } from './championGear.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
 import { KOPITIAM_ITEMS, TRADE_ITEMS } from './islandTrades.js';
 import { PROFESSIONS } from './professions.js';
-import { AWORTHY_CREST, AWORTHY_EQUIPMENT, AWORTHY_WEAR_LEVEL, aworthyBonuses, HIGH_TIERS, highGearId, highTierBonuses } from './aworthyEquipment.js';
+import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_EQUIPMENT, AWORTHY_WEAR_LEVEL, aworthyBonuses, HIGH_TIERS, highGearId, highTierBonuses } from './aworthyEquipment.js';
 import { ARMOUR_SIDEGRADES } from './armourAlternatives.js';
 import { WEAPON_SIDEGRADES } from './weaponSidegrades.js';
 import { ACCESSORY_SIDEGRADES } from './accessorySidegrades.js';
@@ -196,7 +197,7 @@ const RAW = {
     artFrom: ['gelam_logs', 'sepia(.45) brightness(1.08)'], examine: 'Straight-grained timber, light enough to cut into arrow shafts.' },
   keruing_logs: { name: 'Keruing logs', icon: '🪵', value: 260, tags: ['log'], firemaking: 82, fmXp: 290,
     artFrom: ['sea_apple_logs', 'sepia(.35) hue-rotate(-14deg) saturate(1.5)'], examine: 'Resinous hardwood streaked with red.' },
-  // ---- Endgame logs (Woodcutting 100-400) ----
+  // ---- Endgame logs ----
   // They fletch the obsidian to eternal bows, staves, wands, rifles and
   // crossbows (trades.js FLETCH). Each burns for about 35% more Firemaking XP
   // than the tier before (magic logs 250 -> 340 ...), and leaves an ash behind.
@@ -238,7 +239,7 @@ const RAW = {
     examine: 'Iron-rich clay that turns burnt orange in a kiln. Fire it into bricks.' },
   moonstone: { name: 'Moonstone', icon: '💎', value: 115, artFrom: ['quartz', 'hue-rotate(185deg) saturate(1.45) brightness(1.1)'],
     examine: 'A feldspar with a soft blue sheen. It can be set in a gold ring.' },
-  // ---- Endgame ores (Mining 100-400), smelted into the endgame bars ----
+  // ---- Endgame ores, smelted into the endgame bars ----
   obsidian_shard: { name: 'Obsidian shard', icon: '⬛', value: 2400, examine: 'Glassy black rock from the Tekong Badlands. It smelts into obsidian.' },
   orichalcum_ore: { name: 'Orichalcum ore', icon: '🟠', value: 3600, examine: 'Coppery-gold ore hauled out of the Tuas quarries.' },
   raw_jade: { name: 'Raw jade', icon: '🟢', value: 5200, examine: 'A rough lump of imperial jade from the Temasek Ruins.' },
@@ -322,7 +323,7 @@ const RAW = {
   // Smelted from silver and gold ore at a furnace; jewellery is made from them.
   silver_bar: { name: 'Silver bar', icon: '⬜', value: 150, examine: 'A bar of shining silver, for jewellery.' },
   gold_bar: { name: 'Gold bar', icon: '🟨', value: 360, examine: 'A heavy bar of gold, for jewellery.' },
-  // Endgame bars (Smithing 100-300): they forge the obsidian to eternal gear.
+  // Endgame bars forge the obsidian to eternal gear.
   obsidian_bar: { name: 'Obsidian bar', icon: '⬛', value: 4800, examine: 'A bar of tempered obsidian.' },
   orichalcum_bar: { name: 'Orichalcum bar', icon: '🟧', value: 7200, examine: 'A bar of orichalcum.' },
   jade_bar: { name: 'Jade bar', icon: '🟩', value: 10400, examine: 'Jade, fired hard as steel.' },
@@ -434,7 +435,7 @@ const RAW = {
   raw_flower_crab: { name: 'Raw flower crab', icon: '🦀', value: 200, tags: ['raw'], examine: 'A blue swimmer crab, spotted like a flower.' },
   chilli_flower_crab: { name: 'Chilli flower crab', icon: '🦀', value: 350, heal: 20, examine: 'Sweet blue swimmer crab in a thick chilli gravy.' },
 
-  // ---- Endgame fish (Fishing 100-400) and their dishes (Cooking 100-400) ----
+  // ---- Endgame fish and their dishes ----
   // Life at these levels runs to hundreds, so these dishes heal a share of your
   // maximum life (healPct; `heal` is the least they give) instead of a fixed
   // amount. Two also lend a short damage boost and one heals over time (`meal`,
@@ -961,6 +962,7 @@ for (const [id, [name, icon, value, heal, healPct, artFrom]] of Object.entries(T
     ...(id.endsWith('_tea') ? { drink: true, examine: 'A restorative tea. Drink it to recover health.' } : {}) };
 }
 Object.assign(RAW.mulberry_log, { tags: ['log'], firemaking: 22, fmXp: 47 });
+spaceResources(Object.values(RAW), 'firemaking');
 RAW.changi_purslane_squid.meal = { ms: 150000, fx: { reduce: 0.05 } };
 RAW.changi_purslane_squid.examine = 'Charred squid and sea purslane in a salt-glaze jar. Reduces incoming damage by 5% for 2.5 minutes.';
 for (const [id, name, lvl, , , , , heal, value] of CROPS) {
@@ -972,7 +974,8 @@ for (const [id, name, lvl, , , , , heal, value] of CROPS) {
 RAW.red_rice.examine = 'Nutty red rice used to cook myrtle quail rice.';
 for (const [id, p] of Object.entries(POTIONS)) {
   const what = p.desc || (p.fx.heal && !p.fx.dmg && !p.fx.crit ? `Restores ${Math.round(p.fx.heal * 100)}% of your life.` : `Boosts you in a fight for ${Math.round(p.ms / 60000)} minutes.`);
-  RAW[id] = { name: p.name, icon: '🧪', value: Math.round(20 + p.level * p.level * 0.6), stackable: true, potion: true, tags: ['potion'], examine: `${what} (Herblore ${p.level})`, ...(p.artFrom ? { artFrom: p.artFrom } : {}) };
+  const tier = resourceTier(p.level);
+  RAW[id] = { name: p.name, icon: '🧪', value: Math.round(20 + tier * tier * 0.6), stackable: true, potion: true, tags: ['potion'], examine: `${what} (Herblore ${p.level})`, ...(p.artFrom ? { artFrom: p.artFrom } : {}) };
 }
 Object.assign(RAW, {
   knife: { name: 'Knife', icon: '🔪', value: 6, tool: 'knife', examine: 'For fletching logs into shafts, bows, staves and wands.' },
@@ -988,18 +991,18 @@ Object.assign(RAW, {
   boar_steak: { name: 'Boar steak', icon: '🍖', value: 130, heal: 17, examine: 'A thick, smoky boar steak.' },
   // Skill-chain tools (smithing, crafting and fletching feed Fishing and Hunter; see unlocks.js GATHER_CONSUMABLES).
   barbed_hooks: { name: 'Barbed hooks', icon: '🪝', value: 6, stackable: true, artFrom: ['arrow_shaft', 'grayscale(0.8) brightness(1.1)'],
-    examine: 'Little iron hooks. Craft them with feathers into fishing lures. (Smithing 25)' },
+    examine: `Little iron hooks. Craft them with feathers into fishing lures. (Smithing ${resourceLevel(25)})` },
   feather_lure: { name: 'Feather lure', icon: '🪶', value: 12, stackable: true, artFrom: ['fishing_bait', 'hue-rotate(160deg) saturate(1.6)'],
-    examine: 'A bright lure. One is used on each catch while you carry them: +10% chance of a double catch. (Crafting 25)' },
+    examine: `A bright lure. One is used on each catch while you carry them: +10% chance of a double catch. (Crafting ${resourceLevel(25)})` },
   bamboo_decoy: { name: 'Bamboo decoy', icon: '🎋', value: 15, stackable: true, artFrom: ['arrow_shaft', 'hue-rotate(60deg) saturate(1.5)'],
-    examine: 'A carved bird decoy. One is used on each Hunter catch while you carry them: +10% chance of a second catch. (Fletching 25)' },
+    examine: `A carved bird decoy. One is used on each Hunter catch while you carry them: +10% chance of a second catch. (Fletching ${resourceLevel(25)})` },
   python_skin: { name: 'Python skin', icon: '🟨', value: 120, stackable: true, tags: ['hide'], examine: 'A patterned skin. Craft four into a studded body.' },
   civet_fur: { name: 'Civet fur', icon: '🟤', value: 190, stackable: true, tags: ['hide'], examine: 'A wiry tuft, used to brew civet trail tonic.',
     artFrom: ['colugo_fur', 'sepia(.46) brightness(.84)'] },
   croc_hide: { name: 'Crocodile hide', icon: '🟢', value: 300, stackable: true, tags: ['hide'], examine: 'Tough as armour. Craft it into dragonhide.' },
   hornbill_casque: { name: 'Hornbill casque', icon: '🟠', value: 1500, stackable: true, examine: 'A rare casque, prized by herbalists.' },
   qilin_mane: { name: 'Qilin mane', icon: '✨', value: 6000, stackable: true, examine: 'A lock of golden mane from a celestial qilin.' },
-  // Endgame Hunter catches (Hunter 100-300); each goes into its tier's Herblore brew (trades.js POTIONS).
+  // Endgame Hunter catches each go into their tier's Herblore brew (trades.js POTIONS).
   pangolin_scales: { name: 'Pangolin scales', icon: '🟤', value: 700, stackable: true, examine: 'Overlapping scales shed by a Sunda pangolin. Herbalists grind them.' },
   colugo_fur: { name: 'Colugo fur', icon: '🩶', value: 1000, stackable: true, examine: 'Soft grey fur from a gliding colugo.' },
   tiger_whisker: { name: 'Tiger whisker', icon: '〰️', value: 1500, stackable: true, examine: 'A stiff whisker from a Malayan tiger. Said to sharpen the eye.' },
@@ -1010,7 +1013,7 @@ Object.assign(RAW, {
   phoenix_ember: { name: 'Phoenix ember', icon: '🔥', value: 4600, stackable: true, examine: 'A glowing ember from a phoenix roost. It never goes out.' },
   simurgh_pinions: { name: 'Simurgh pinions', icon: '🪶', value: 6900, stackable: true, examine: 'Iridescent flight feathers for an Empyrean elixir.',
     artFrom: ['phoenix_down', 'hue-rotate(-52deg) saturate(1.25) brightness(1.12)'] },
-  // Lifted from Marina Bay's high rollers (Thieving 100). Any shop that buys everything changes them for coins.
+  // Lifted from Marina Bay's high rollers. Any shop that buys everything changes them for coins.
   casino_chip: { name: 'Casino chip', icon: '🪙', value: 250, stackable: true, examine: 'A heavy chip from the Marina Bay casino. Worth 250 coins to the right shopkeeper.' },
 });
 
@@ -1478,7 +1481,7 @@ for (const gear of CLASS_EQUIPMENT) {
       bonuses: { ...fightingStats, ...traits, defence: defence + (traits.defence || 0) } } };
 }
 
-// ---- Endgame jewellery (Crafting 100-300) ----
+// ---- Endgame jewellery ----
 // Crafted from the endgame ores and bars (crafting.js), never dropped (so they
 // stay out of ACCESSORY_STYLE and the loot tables). Each suits every fighting
 // style: it carries all three styles' stats at power P, a little above the
@@ -1606,11 +1609,11 @@ for (const it of Object.values(RAW)) {
 // Work from the finished equipment records so style, hands, speed and range
 // carry over. The grip in each two-handed weapon is already in the base stats.
 RAW[AWORTHY_CREST] = { name: 'A-Worthy crest', icon: '🏅', value: 900000, stackable: true,
-  examine: 'Earned from the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon. Bring it to a crafting table to make A-Worthy equipment.' };
+  examine: `Earned from the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon. Bring it to a crafting table to make A-Worthy equipment. (Crafting ${resourceLevel(AWORTHY_CRAFT_LEVEL)})` };
 for (const tier of HIGH_TIERS) {
   RAW[tier.material] = { name: tier.materialName, icon: '💎', value: 500 * tier.level, stackable: true,
     highTier: tier.key,
-    examine: `${tier.finish} Use it at a crafting table to make level ${tier.level} ${tier.name} gear.` };
+    examine: `${tier.finish} Use it at a crafting table to make level ${tier.level} ${tier.name} gear. (Crafting ${resourceLevel(tier.level)})` };
 }
 const workshopNames = {
   cape: 'cape', tome: 'tome', ring: 'ring', quiver: 'quiver', bow: 'shortbow',

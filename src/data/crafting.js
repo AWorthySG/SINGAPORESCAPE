@@ -10,6 +10,7 @@ import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_EQUIPMENT, HIGH_TIERS, high
 import { ARMOUR_SIDEGRADE_RECIPES } from './armourAlternatives.js';
 import { WEAPON_SIDEGRADE_RECIPES } from './weaponSidegrades.js';
 import { ACCESSORY_SIDEGRADE_RECIPES } from './accessorySidegrades.js';
+import { spaceResources } from './resourcelevels.js';
 
 // Keep the original level 425 XP rate for finished gear. Making one of the
 // two or three materials it needs gives half the XP of a non-weapon piece.
@@ -21,8 +22,7 @@ function tierCraft(result, inputs, level, group, replacements = {}) {
 
 // Crafting recipes. Worked at a crafting table: inputs -> result. Jewelry needs a
 // chisel. Gives the materials gathered from the new mining/woodcutting nodes a use.
-export const CRAFT = [
-  ...PROFESSION_CRAFT,
+const tableRecipes = [
   { result: 'polished_mandai_garnet', inputs: [{ id: 'rough_mandai_garnet', qty: 1 }], level: 112, xp: 290, tool: 'chisel' },
   { result: 'mandai_canopy_ring', inputs: [{ id: 'polished_mandai_garnet', qty: 2 }, { id: 'orichalcum_bar', qty: 1 }, { id: 'damar_resin', qty: 2 }], level: 124, xp: 486, tool: 'chisel' },
   // Dragon equipment has no smeltable bar tier. Reinforce this tackle box with hide and rune fittings.
@@ -78,20 +78,9 @@ export const CRAFT = [
   { result: 'granite_helm', inputs: [{ id: 'granite', qty: 1 }], level: 45, xp: 90 },
   { result: 'granite_legs', inputs: [{ id: 'granite', qty: 3 }], level: 55, xp: 170 },
   { result: 'granite_body', inputs: [{ id: 'granite', qty: 4 }], level: 60, xp: 230 },
+];
 
-  // ---- Hunter hides into archer armour ----
-  ...HIDE_CRAFT,
-
-  // ---- Kampong Keeping: wool knitted into blankets, shawls and quilts (kampongkeeping.js) ----
-  ...KEEP_CRAFT,
-
-  // ---- Diving: pearl jewellery, and dive gear past the shop's (diving.js) ----
-  ...diveCraftRecipes(),
-  // ---- Archaeology: trowels past the shop's (archaeology.js) ----
-  ...trowelCraftRecipes(),
-  // ---- Beekeeping: beeswax candles (beekeeping.js) ----
-  ...BEE_CRAFT,
-
+const upgrades = [
   // ---- Refine scrolls and upgrade wards (see refine.js and mastery.js) ----
   // Crafting, because it is already the trade that sets gems into metal with
   // a chisel; the feathers are the quills the smith-lore is written with
@@ -122,7 +111,7 @@ export const CRAFT = [
   { result: 'upgrade_ward', qty: 3, inputs: [{ id: 'hornbill_casque', qty: 1 }, { id: 'diamond', qty: 1 }, { id: 'rune_bar', qty: 2 }], level: 120, xp: 900, tool: 'chisel', upgrade: true },
 ];
 
-// ---- Endgame crafting (Crafting 100-300) ----
+// ---- Endgame crafting (tiers 100-300) ----
 // The endgame jewellery (items.js ENDGAME_JEWELLERY), cut from the tier's ore
 // or bar with a chisel, and the Dancer's war fans and later whips, which
 // otherwise only drop: a fan is the tier's bar beaten into ribs and fletched
@@ -146,9 +135,9 @@ const _CRAFT_TIERS = [
 ];
 for (const T of _CRAFT_TIERS) {
   const bar = `${T.k}_bar`;
-  CRAFT.push({ result: T.jewel, inputs: [{ id: T.from[0], qty: T.from[1] }], level: T.base, xp: T.xp, tool: 'chisel' });
-  CRAFT.push({ result: `${T.k}_fan`, inputs: [{ id: bar, qty: 1 }, { id: 'feather', qty: 20 }], level: T.base + 4, xp: Math.round(T.xp * 0.75) });
-  if (T.whip) CRAFT.push({ result: T.whip, inputs: [{ id: bar, qty: 2 }, { id: 'croc_hide', qty: 2 }], level: T.base + 8, xp: T.xp });
+  upgrades.push({ result: T.jewel, inputs: [{ id: T.from[0], qty: T.from[1] }], level: T.base, xp: T.xp, tool: 'chisel' });
+  upgrades.push({ result: `${T.k}_fan`, inputs: [{ id: bar, qty: 1 }, { id: 'feather', qty: 20 }], level: T.base + 4, xp: Math.round(T.xp * 0.75) });
+  if (T.whip) upgrades.push({ result: T.whip, inputs: [{ id: bar, qty: 2 }, { id: 'croc_hide', qty: 2 }], level: T.base + 8, xp: T.xp });
 }
 
 // A boss victory or a chisel supplies the same material. Each design keeps
@@ -159,8 +148,21 @@ for (const tier of HIGH_TIERS) {
     gilt_paper: 'dawn_silk_paper', wool: 'dawn_silk', naga_scale: 'simurgh_pinions',
     diamond: 'empyrean_nacre', celestial_crystal: 'prism_glass',
   };
-  CRAFT.push(tierCraft(tier.material, tier.inputs, tier.level, 'material'));
+  upgrades.push(tierCraft(tier.material, tier.inputs, tier.level, 'material'));
   for (const { id, inputs, group } of AWORTHY_EQUIPMENT) {
-    CRAFT.push(tierCraft(highGearId(tier, id), inputs, tier.level, group, materials));
+    upgrades.push(tierCraft(highGearId(tier, id), inputs, tier.level, group, materials));
   }
 }
+
+// Preserve workshop order. Profession, hide, dive and dig recipes already
+// carry skill levels. Finish the rest after calculating XP from raw tiers.
+export const CRAFT = [
+  ...PROFESSION_CRAFT,
+  ...spaceResources(tableRecipes),
+  ...HIDE_CRAFT,
+  ...spaceResources(KEEP_CRAFT),
+  ...diveCraftRecipes(),
+  ...trowelCraftRecipes(),
+  ...spaceResources(BEE_CRAFT),
+  ...spaceResources(upgrades),
+];
