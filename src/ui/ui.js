@@ -4183,30 +4183,65 @@ export class UI {
     panel?.addEventListener('change', (event) => {
       if (event.target.matches('[data-combat-passive-class]')) selected(event.target.value);
     });
+    panel?.addEventListener('click', (event) => {
+      if (!event.target.closest('button[data-passive-my-class]') || !this.game.jobClass) return;
+      selected(this.game.jobClass);
+      panel.querySelector('[data-combat-passive-class]')?.focus({ preventScroll: true });
+    });
   }
 
-  _renderClassPassives(panel = this.el.passivesPanel, classId = this._browsedPassiveClass) {
+  _rememberClassPassiveDetails(mount, disclosures) {
+    const guide = mount.querySelector('[data-passive-class]');
+    const classId = guide?.dataset.passiveClass;
+    if (!classId) return null;
+    const state = disclosures.get(classId) || new Map();
+    for (const detail of guide.querySelectorAll('details[data-passive-disclosure]')) {
+      state.set(detail.dataset.passiveDisclosure, detail.open);
+    }
+    disclosures.set(classId, state);
+    return classId;
+  }
+
+  _renderClassPassives(panel = this.el.passivesPanel, classId = this._browsedPassiveClass, disclosures) {
     const mount = panel?.querySelector('[data-combat-passives]');
     if (!mount) return;
     const html = classPassivesGuideHTML(this.game, classId);
     if (mount._passivesHTML === html) return;
+    disclosures ??= panel._passiveDisclosures ||= new Map();
+    const previousClass = this._rememberClassPassiveDetails(mount, disclosures);
+    const scroller = mount.closest('#panel-body, #modal-body');
+    const scrollTop = scroller?.scrollTop;
     const active = mount.ownerDocument.activeElement;
-    const focused = mount.contains(active) && active.matches('[data-combat-passive-class]');
-    const sameClass = mount._passivesClass === classId;
-    const opened = new Set(sameClass ? [...mount.querySelectorAll('details[open] > summary')].map((el) => el.textContent) : []);
+    const focused = mount.contains(active) ? active : null;
+    const focusKey = focused?.closest('summary')?.parentElement?.dataset.passiveDisclosure;
     mount._passivesHTML = html;
-    mount._passivesClass = classId;
     mount.innerHTML = html;
-    for (const summary of mount.querySelectorAll('details > summary')) {
-      if (opened.has(summary.textContent)) summary.parentElement.open = true;
+    const guide = mount.querySelector('[data-passive-class]');
+    const nextClass = guide?.dataset.passiveClass;
+    const state = disclosures.get(nextClass);
+    const sameClass = previousClass === nextClass;
+    let focusSummary = null;
+    for (const detail of guide?.querySelectorAll('details[data-passive-disclosure]') || []) {
+      const key = detail.dataset.passiveDisclosure;
+      if (state?.has(key)) detail.open = state.get(key);
+      if (sameClass && key === focusKey) focusSummary = detail.querySelector('summary');
     }
-    if (focused) mount.querySelector('[data-combat-passive-class]')?.focus({ preventScroll: true });
+    if (sameClass && scroller) scroller.scrollTop = scrollTop;
+    if (focused) {
+      const picker = guide?.querySelector('[data-combat-passive-class]');
+      const previousButton = focused.matches('[data-passive-my-class]') && guide?.querySelector('[data-passive-my-class]');
+      (focusSummary || previousButton || picker)?.focus({ preventScroll: true });
+    }
   }
 
   _refreshShownClassPassives() {
     const panel = this.el.passivesPanel;
-    if (!panel || this._panelHidden(panel)) return;
-    this._soon('classPassives', () => { if (!this._panelHidden(panel)) this._renderClassPassives(); }, 150);
+    const shown = () => panel && !this._panelHidden(panel);
+    if (!shown() && this.modal?.kind !== 'classperks') return;
+    this._soon('classPassives', () => {
+      if (shown()) this._renderClassPassives();
+      if (this.modal?.kind === 'classperks') this.modal.refreshClassPassives?.();
+    }, 150);
   }
 
   _bindClassTechnique(panel, refresh) {
@@ -4239,6 +4274,7 @@ export class UI {
     const cls = CLASS_BY_ID[classId];
     if (!cls) return;
     let page = 'skills', passiveClass = classId;
+    const disclosures = new Map();
     this.openModal(`${cls.name}: skills and passives`, (body) => {
       body.innerHTML = `<div class="cb-perks-panel"><div class="sg-head"><span class="class-pic">${classPortraitHTML(cls.id, 48) || itemIconSVG(starterWeapon(cls.id), 40)}</span>`
         + `<div><b>${cls.name} · ${WEAPON_TYPE_NAMES[cls.weapon]}</b><span>${cls.desc}</span></div></div>`
@@ -4248,7 +4284,13 @@ export class UI {
         + (classId === this.game.jobClass ? '<div class="dialogue-options"><button type="button" class="dialogue-option cb-signature-finder">Find my signature drops</button></div>' : '')
         + '</div>';
       const tabs = [...body.querySelectorAll('[data-class-page]')];
+      const passivePanel = body.querySelector('[data-class-details="passives"]');
+      const passiveMount = passivePanel.querySelector('[data-combat-passives]');
+      const refreshPassives = () => {
+        if (page === 'passives') this._renderClassPassives(passivePanel, passiveClass, disclosures);
+      };
       const select = (next) => {
+        if (page === 'passives' && next !== page) this._rememberClassPassiveDetails(passiveMount, disclosures);
         page = next;
         for (const tab of tabs) {
           const on = tab.dataset.classPage === page;
@@ -4256,7 +4298,7 @@ export class UI {
           tab.tabIndex = on ? 0 : -1;
         }
         for (const details of body.querySelectorAll('[data-class-details]')) details.hidden = details.dataset.classDetails !== page;
-        if (page === 'passives') this._renderClassPassives(body, passiveClass);
+        refreshPassives();
       };
       for (const [index, tab] of tabs.entries()) {
         tab.addEventListener('click', () => select(tab.dataset.classPage));
@@ -4269,10 +4311,12 @@ export class UI {
           next.focus({ preventScroll: true });
         });
       }
-      this._bindClassPassivePicker(body.querySelector('[data-class-details="passives"]'), (id) => {
+      this._bindClassPassivePicker(passivePanel, (id) => {
         passiveClass = id;
-        this._renderClassPassives(body, passiveClass);
+        refreshPassives();
       });
+      this.modal.refreshClassPassives = refreshPassives;
+      this.modal.resume = refreshPassives;
       select(page);
       const finder = body.querySelector('.cb-signature-finder');
       finder?.addEventListener('click', () => this.openBossFinder?.({

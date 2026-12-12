@@ -20,6 +20,7 @@ import { ROUND_SPEND, SPECIAL_CHANCE } from '../game/rounds.js';
 import * as Volley from '../game/volleys.js';
 import { ZEALOT } from '../game/zealot.js';
 import { skillIconSVG } from '../render/icons.js';
+import { heroArtSrc } from '../render/sprites.js';
 
 const BROWSE_CLASSES = [...CLASSES].sort((a, b) => a.name.localeCompare(b.name));
 const TARGET_METER = new Set(['fisher', 'tailor', 'ns_regular', 'wildlife_rescuer', 'financial_advisor']);
@@ -39,9 +40,10 @@ function row(name, desc, { status = '', state = '', info = '', skill = '' } = {}
     + `</div><p>${escapeHtml(desc)}</p>${info ? `<small class="class-passives-level">${escapeHtml(info)}</small>` : ''}</div></div>`;
 }
 
-function group(name, rows, { desc = '', collapsible = false } = {}) {
+function group(name, rows, { desc = '', key = '', detail = '', open = false } = {}) {
   const list = `${desc ? `<p class="cb-passive-info">${escapeHtml(desc)}</p>` : ''}<div class="cp-list">${rows.join('')}</div>`;
-  if (collapsible) return `<details class="class-passives-group"><summary class="cp-head">${escapeHtml(name)}</summary>${list}</details>`;
+  if (key) return `<details class="class-passives-group" data-passive-disclosure="${key}"${open ? ' open' : ''}>`
+    + `<summary class="cp-head"><span>${escapeHtml(name)}</span>${detail ? `<span class="class-passives-summary-detail">${escapeHtml(detail)}</span>` : ''}</summary>${list}</details>`;
   return `<section class="class-passives-group"><h4 class="cp-head">${escapeHtml(name)}</h4>${list}</section>`;
 }
 
@@ -64,7 +66,7 @@ function weaponEffects(cls, type) {
   if (wound && cls.id !== 'fisher') add(wound.label, woundDescription(wound));
   if (type === 'staff') add('Elemental runes', 'An elemental staff supplies unlimited runes of its own element while equipped. Other required runes still come from your inventory.');
   if (type === 'shortbow') add('Arrow spread', `One arrow from your quiver becomes ${Volley.SHORTBOW_ARROWS} arrows at ${pct(Volley.SHORTBOW_ARROW_DMG)} damage each. Up to ${Volley.SHORTBOW_FAN_FOES} other foes within ${Volley.SHORTBOW_FAN_TILES} tiles take a separate arrow at ${pct(Volley.SHORTBOW_FAN_SHARE)}.`);
-  if (type === 'longbow') add('Piercing arrows', `A longbow shot deals ${pct(RANGED_TYPE_DMG.longbow - 1)}% more damage. It pierces through foes lined up within ${Volley.LONGBOW_PIERCE_TILES} tiles beyond the target, dealing ${pct(Volley.LONGBOW_PIERCE_SHARE)} of the shot’s damage to each. Hit up to ${Volley.LONGBOW_PIERCE_LEVELS.map((level, i) => `${i + 1} at Ranged ${level}`).join(', ')}.`);
+  if (type === 'longbow') add('Piercing arrows', `A longbow shot deals ${pct(RANGED_TYPE_DMG.longbow - 1)} more damage. It pierces through foes lined up within ${Volley.LONGBOW_PIERCE_TILES} tiles beyond the target, dealing ${pct(Volley.LONGBOW_PIERCE_SHARE)} of the shot’s damage to each. Hit up to ${Volley.LONGBOW_PIERCE_LEVELS.map((level, i) => `${i + 1} at Ranged ${level}`).join(', ')}.`);
   if (type === 'rifle') add('Piercing rounds', `A rifle shot deals ${RANGED_TYPE_DMG.rifle}× damage. It can hit other foes within 1.5 tiles of the shot’s path, from beside the target to 10 tiles beyond it.`);
   if (ROUND_SPEND[type]) add('Loaded rounds', `Fires basic shots without ammunition. Loaded rounds add damage and each shot has a ${pct(ROUND_SPEND[type])} chance of spending one. Special rounds have a ${pct(SPECIAL_CHANCE)} chance of applying their effect on a landed hit.`);
   const ricochet = Volley.RICOCHET[type];
@@ -82,16 +84,14 @@ function weaponEffects(cls, type) {
   return out;
 }
 
-function weaponGroup(cls, type, wornType, own) {
+function weaponGroup(cls, type, wornType) {
   const id = type === cls.weapon ? starterWeapon(cls.id) : weaponsOfType(type)[0];
   const eq = getItem(id).equip;
   const name = WEAPON_TYPE_NAMES[type];
-  const matching = own && wornType === type;
-  const status = own ? (matching ? 'Equipped' : 'Equip this weapon type') : '';
-  const state = matching ? 'unlocked' : 'weapon';
+  const matching = wornType === type;
   const range = cls.style === 'magic' ? 8 : eq.range || (cls.style === 'dance' ? 3 : cls.style === 'ranged' ? 12 : MELEE_REACH);
   const period = swingBeats(id) * COMBAT_BEAT_MS / 1000 * (cls.style === 'magic' ? 0.5 : 1);
-  const rows = [row('Base attack', `The starter weapon reaches ${range} tiles and attacks every ${Number(period.toFixed(3))}s. Attack speed${cls.style === 'magic' ? ' and spell choice' : ''} can change the interval.`, { status, state })];
+  const rows = [row('Starter weapon stats', `Reaches ${range} tiles and attacks every ${Number(period.toFixed(3))}s. Attack speed${cls.style === 'magic' ? ' and spell choice' : ''} can change the interval.`)];
   const crit = eq.bonuses?.crit;
   if (crit) rows.push(row('Weapon critical chance', `The starter weapon adds ${number(crit)} percentage ${crit === 1 ? 'point' : 'points'} to your critical hit chance.`));
   if (canDualWield(id, cls.id)) {
@@ -101,12 +101,14 @@ function weaponGroup(cls, type, wornType, own) {
   const strong = cls.style !== 'magic' && WEAPON_VS_RACE[type]?.strong;
   if (strong?.length) rows.push(row('Race matchups', `+${pct(RACE_BONUS.dmg - 1)} damage against ${strong.map((race) => RACES[race].name.toLowerCase()).join(', ')}.`));
   rows.push(...weaponEffects(cls, type).map(({ name: label, desc }) => row(label, desc)));
-  return group(`${type === cls.weapon ? 'Primary' : 'Secondary'} weapon · ${name}`, rows, { collapsible: type !== cls.weapon && !matching });
+  return group(matching ? 'Equipped weapon traits' : type === cls.weapon ? 'Primary weapon traits' : 'Secondary weapon traits', rows, {
+    key: `weapon-${type}`, detail: name, open: matching,
+  });
 }
 
 function classTraits(cls, level, own) {
   const rows = [];
-  const add = (name, desc) => rows.push(row(name, desc, { status: own ? 'Inherent' : '', state: 'unlocked' }));
+  const add = (name, desc) => rows.push(row(name, desc));
   const profession = PROFESSION_RESOURCE[cls.id];
   if (profession) {
     const gain = cls.id === 'civil_servant' ? 'Gain 1 point by blocking a damaging hit while braced, or 2 from a heavy blow, once per game tick.'
@@ -137,7 +139,7 @@ function classTraits(cls, level, own) {
     add('Merchant power', `You and your allies deal ${Mercs.MERCHANT_POWER}× damage. Each Ranged level above 50 adds ${Mercs.MERCHANT_POWER_PER_LEVEL} to the multiplier, up to ${Mercs.MERCHANT_POWER_MAX}×.`);
     add('A-Worthlings', `Each attack has a ${pct(Mercs.FOLLOWER_CHANCE)} chance to summon an A-Worthling that deals ${pct(Mercs.FOLLOWER_SHARE)} of your damage. They can split into more followers with a ${pct(Mercs.SPLIT_CHANCE)} chance each time they attack and a ${pct(Mercs.PASSIVE_SPLIT_CHANCE)} chance each game tick. Total power is capped at ${Mercs.MAX_FOLLOWERS} followers.`);
   }
-  return rows.length ? group('Inherent class traits', rows) : '';
+  return rows.length ? group('Class traits', rows, { key: 'traits', detail: 'Available from the start', open: own }) : '';
 }
 
 function levelStatus(rank, own) {
@@ -147,17 +149,29 @@ function levelStatus(rank, own) {
 function milestones(cls, skill, level, own) {
   const name = skillName(skill);
   const passives = classPassives(cls.id, level);
-  const rows = passives.map((p) => {
-    const interval = passives.length * 100;
-    const nextLevel = p.unlockAt + p.rank * interval;
-    const first = `${name} ${formatNumber(p.unlockAt)} to unlock`;
-    const info = own && p.rank
-      ? `${first} · ${nextLevel <= maxLevelFor(skill) ? `next rank at ${name} ${formatNumber(nextLevel)}` : 'maximum rank'}`
-      : `${first} · ranks up every ${interval} levels`;
-    return row(p.rank ? `${p.name} · Rank ${p.rank}` : p.name, classPassiveText(p, cls.style), { ...levelStatus(p.rank, own), info, skill });
-  });
-  const desc = own ? `Your ${name} level is ${formatNumber(level)}. Class ranks stay unlocked with either weapon type.` : `Unlocks at ${name} 100, 200 and 300. Values shown at rank 1.`;
-  return group('Class milestones', rows, { desc });
+  const levelLabel = (at) => `${name} ${formatNumber(at)}`;
+  const upcoming = passives.filter((p) => !p.rank).map((p) => row(p.name, classPassiveText(p, cls.style), {
+    info: `Unlocks at ${levelLabel(p.unlockAt)}`, skill,
+  }));
+  if (!own) return group('Class unlocks', upcoming, { desc: 'Rank 1 effects. Class ranks are earned automatically as the required skill levels up.' });
+
+  const cap = maxLevelFor(skill);
+  const interval = passives.length * 100;
+  const ranked = passives.map((p) => ({ ...p, nextLevel: p.unlockAt + p.rank * interval }));
+  const next = ranked.reduce((soonest, p) => (p.nextLevel <= cap && (!soonest || p.nextLevel < soonest.nextLevel) ? p : soonest), null);
+  const unlocked = ranked.filter((p) => p.rank).map((p) => row(`${p.name} · Rank ${p.rank}`, classPassiveText(p, cls.style), {
+    info: p.nextLevel <= cap ? `Next rank at ${levelLabel(p.nextLevel)}` : 'Maximum rank', skill,
+  }));
+  const nextHTML = next ? '<div class="class-passives-next">'
+    + `<span class="class-passives-next-label">${next.rank ? 'Next rank' : 'Next unlock'}</span>`
+    + `<strong>${escapeHtml(next.name)}${next.rank ? ` · Rank ${next.rank + 1}` : ''}</strong>`
+    + `<span>${escapeHtml(levelLabel(next.nextLevel))} · ${formatNumber(next.nextLevel - level)} ${next.nextLevel - level === 1 ? 'level' : 'levels'} to go</span>`
+    + `<span>${next.rank ? 'Additional effect · ' : ''}${escapeHtml(classPassiveText({ ...next, rank: 1 }, cls.style))}</span></div>`
+    : '<div class="class-passives-next"><strong>All class ranks earned</strong></div>';
+  return nextHTML + '<section class="class-passives-milestones"><h4 class="cp-head">Unlocked class bonuses</h4>'
+    + (unlocked.length ? `<div class="cp-list">${unlocked.join('')}</div>` : '<p class="cb-passive-info">Your class bonuses unlock automatically as you level up.</p>')
+    + '</section>'
+    + (upcoming.length ? group('Upcoming class bonuses', upcoming, { key: 'upcoming', detail: `${upcoming.length} locked` }) : '');
 }
 
 function combatTrack(game, skill, own) {
@@ -165,9 +179,9 @@ function combatTrack(game, skill, own) {
   const rows = trackPerks(skill, level).map((p) => row(p.rank ? `${p.name} · Rank ${p.rank}` : p.name, p.desc, {
     ...levelStatus(p.rank, own), info: `${skillName(skill)} ${(p.index + 1) * PERK_EVERY} to unlock`, skill,
   }));
-  return group(`${skillName(skill)} combat perks`, rows, {
-    collapsible: true,
-    desc: `Effects listed per rank. A perk unlocks every ${PERK_EVERY} levels and ranks up every ${PERK_EVERY * rows.length} levels.${own ? ` Your level is ${formatNumber(level)}.` : ''}`,
+  return group(`${skillName(skill)} perks`, rows, {
+    key: `track-${skill}`, detail: own ? `Level ${formatNumber(level)}` : '',
+    desc: `Effects are shown per rank. A perk unlocks every ${PERK_EVERY} levels and ranks up every ${PERK_EVERY * rows.length} levels.`,
   });
 }
 
@@ -176,8 +190,8 @@ function lifeBonuses(game, own) {
   const rows = Object.keys(LIFE_PERKS).map((skill) => row(skillName(skill), lifePerkText(skill, level(skill)), {
     info: `Level ${formatNumber(level(skill))}`, skill,
   }));
-  return group('Life skills that boost combat', rows, {
-    collapsible: true,
+  return group('Life skill bonuses', rows, {
+    key: 'life',
     desc: own ? 'These combat bonuses come from your current life skill levels and apply to every class.'
       : `Every class gains these combat bonuses from life skills. Values shown at level ${LIFE_PERK_FULL_LEVEL}.`,
   });
@@ -192,13 +206,18 @@ export function classPassivesGuideHTML(game, classId = game.jobClass) {
   const wornType = own ? game.weaponType() : null;
   const options = BROWSE_CLASSES.map(({ id, name }) => `<option value="${id}"${id === cls.id ? ' selected' : ''}>${escapeHtml(name)}${id === game.jobClass ? ' (you)' : ''}</option>`).join('');
   const secondary = SECONDARY_WEAPON[cls.id];
-  return '<section class="class-passives-guide" aria-label="Class passives">'
-    + `<label class="cb-passive-picker"><span>Class</span><select data-combat-passive-class>${options}</select></label>`
+  const weapons = wornType === secondary ? [secondary, cls.weapon] : [cls.weapon, secondary];
+  const art = heroArtSrc(cls.id);
+  return `<section class="class-passives-guide" data-passive-class="${cls.id}" aria-label="Class passives">`
+    + `<div class="class-passives-overview"><div class="class-passives-identity"><span class="class-passives-art">${art ? `<img src="${escapeHtml(art)}" alt="" width="52" height="52" decoding="async">` : ''}</span>`
+    + `<div><span class="class-passives-own">${own ? 'Your class' : 'Class preview'}</span><h3>${escapeHtml(cls.name)}</h3><span class="class-passives-skill">${own ? `${escapeHtml(skillName(skill))} level ${formatNumber(level)}` : `Train ${escapeHtml(skillName(skill))} to unlock class bonuses`}</span></div></div></div>`
+    + `<div class="class-passives-picker-actions"><label class="cb-passive-picker"><span>Browse classes</span><select data-combat-passive-class>${options}</select></label>`
+    + (!own && game.jobClass ? '<button type="button" class="class-passives-home" data-passive-my-class>My class</button>' : '') + '</div>'
     + milestones(cls, skill, level, own)
     + classTraits(cls, level, own)
-    + weaponGroup(cls, cls.weapon, wornType, own)
-    + (secondary ? weaponGroup(cls, secondary, wornType, own) : '')
+    + weapons.filter(Boolean).map((type) => weaponGroup(cls, type, wornType)).join('')
+    + '<details class="class-passives-group class-passives-secondary" data-passive-disclosure="other"><summary class="cp-head"><span>Other combat bonuses</span><span class="class-passives-summary-detail">Combat and life skills</span></summary>'
     + [...STYLE_TRACKS[cls.style], 'defence'].map((track) => combatTrack(game, track, own)).join('')
     + lifeBonuses(game, own)
-    + '</section>';
+    + '</details></section>';
 }

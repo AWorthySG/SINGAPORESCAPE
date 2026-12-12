@@ -109,9 +109,77 @@
   color: var(--guide-petrol);
 }
 
+#game-root .class-passives-guide .class-passives-overview {
+  padding: 8px 10px;
+  border: 2px solid var(--guide-ink);
+  border-radius: 13px;
+  background: radial-gradient(80% 140% at 90% -40%, rgb(143 220 172 / 26%), #0000 70%),
+    linear-gradient(135deg, #2b6559, var(--guide-petrol) 58%, #183c40);
+  box-shadow: 0 2px 0 var(--guide-line);
+  color: var(--guide-paper);
+}
+
+#game-root .class-passives-guide .class-passives-identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+#game-root .class-passives-guide .class-passives-identity > * { min-width: 0; }
+#game-root .class-passives-guide .class-passives-art {
+  display: grid;
+  flex: 0 0 52px;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 4px;
+  border: 1.5px solid var(--guide-ink);
+  border-radius: 10px;
+  background: var(--guide-card);
+  color: var(--guide-ink);
+}
+
+#game-root .class-passives-guide .class-passives-art :is(img, svg) {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+#game-root .class-passives-guide .class-passives-overview h3 {
+  margin: 0;
+  color: inherit;
+  font-size: var(--fs-lead, 1.2rem);
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+#game-root .class-passives-guide :is(.class-passives-own, .class-passives-skill) {
+  display: block;
+  margin: 0;
+  font-size: .88em;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+#game-root .class-passives-guide .class-passives-own { color: #bee8cf; }
+#game-root .class-passives-guide .class-passives-skill { margin-top: 2px; }
+
+#game-root .class-passives-guide .class-passives-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 5px 7px;
+}
+
 #game-root .class-passives-guide .cb-passive-picker {
   display: grid;
-  gap: 5px;
+  flex: 1 1 10rem;
+  gap: 3px;
+  min-width: 0;
+  color: var(--guide-ink);
   font-weight: 850;
 }
 
@@ -125,6 +193,7 @@
   background: var(--guide-paper);
   color: var(--guide-ink);
   font: inherit;
+  font-size: max(1rem, var(--fs-sm, .95rem));
 }
 
 #game-root :is(.combat-guide, .class-passives-guide) :is(summary, select):focus-visible {
@@ -132,11 +201,56 @@
   outline-offset: 2px;
 }
 
-#game-root .class-passives-guide .class-passives-group { min-width: 0; }
-#game-root .class-passives-guide .cp-head { margin: 0 0 5px; color: var(--guide-ink); }
-#game-root .class-passives-guide .cb-passive-info { margin: 0 0 6px; color: var(--guide-muted); }
+#game-root .class-passives-guide .class-passives-home {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--guide-ink);
+  border-radius: 999px;
+  background: var(--guide-card);
+  color: var(--guide-petrol);
+  font: inherit;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+#game-root .class-passives-guide :is(summary, select, .class-passives-home):focus-visible {
+  outline: 2px solid var(--guide-ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #8fdcac;
+}
+
+#game-root .class-passives-guide .class-passives-next {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid #3f9f69;
+  border-inline-start-width: 4px;
+  border-radius: 10px;
+  background: var(--guide-mint);
+  color: var(--guide-ink);
+  line-height: 1.35;
+}
+
+#game-root .class-passives-guide .class-passives-next-label {
+  color: #1d6240;
+  font-size: .89em;
+  font-weight: 900;
+}
+
+#game-root .class-passives-guide .class-passives-milestones {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+#game-root .class-passives-guide .cp-head { margin: 0; color: var(--guide-ink); font-size: 1em; font-weight: 900; }
+#game-root .class-passives-guide .cb-passive-info { margin: 0; color: var(--guide-muted); font-size: .92em; }
 #game-root .class-passives-guide .cp-list { margin: 0; gap: 5px; }
 #game-root .class-passives-guide .cp-row {
+  min-width: 0;
   min-height: 0;
   padding: 8px 9px;
   border: 1px solid var(--guide-line);
@@ -144,10 +258,12 @@
   background: var(--guide-paper);
   box-shadow: none;
   color: var(--guide-ink);
+  cursor: default;
 }
 
 #game-root .class-passives-guide .cp-row.locked { opacity: 1; background: var(--guide-card); }
-#game-root .class-passives-guide .class-passives-copy { flex: 1; min-width: 0; }
+#game-root .class-passives-guide .cp-row b { font-size: 1em; }
+#game-root .class-passives-guide .class-passives-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #game-root .class-passives-guide .class-passives-copy p { margin: 3px 0; }
 #game-root .class-passives-guide .class-passives-name {
   display: flex;
@@ -170,27 +286,72 @@
   line-height: 1.35;
 }
 
-#game-root .class-passives-guide .cb-passive-status:is([data-state="locked"], [data-state="weapon"], [data-state="preview"]) {
+#game-root .class-passives-guide .cb-passive-status[data-state="locked"] {
   background: #fff0cf;
   color: #775010;
 }
 
-#game-root .class-passives-guide details.class-passives-group {
-  padding: 0 9px;
+#game-root .class-passives-guide :is(details.class-passives-group, details.class-passives-secondary) {
+  min-width: 0;
   border: 1px solid var(--guide-line);
-  border-radius: 10px;
+  border-radius: 11px;
   background: var(--guide-card);
 }
 
-#game-root .class-passives-guide details.class-passives-group[open] { padding-bottom: 9px; }
-#game-root .class-passives-guide details.class-passives-group > summary {
+#game-root .class-passives-guide > :is(details.class-passives-group, details.class-passives-secondary) {
+  border: 1.5px solid var(--guide-ink);
+  box-shadow: 0 2px 0 var(--guide-line);
+}
+
+#game-root .class-passives-guide :is(.class-passives-group, .class-passives-secondary)[open] { padding-bottom: 7px; }
+#game-root .class-passives-guide :is(.class-passives-group, .class-passives-secondary) > summary {
+  display: grid;
+  grid-template-columns: .5rem minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
   align-content: center;
+  gap: 2px 8px;
   min-height: 44px;
   margin: 0;
-  font-weight: 850;
+  padding: 6px 9px;
+  border-radius: 10px;
+  list-style: none;
+  font-weight: 900;
   cursor: pointer;
 }
 
+#game-root .class-passives-guide :is(.class-passives-group, .class-passives-secondary) > summary::-webkit-details-marker { display: none; }
+#game-root .class-passives-guide :is(.class-passives-group, .class-passives-secondary) > summary::before {
+  content: '';
+  grid-row: 1 / span 2;
+  width: .38rem;
+  height: .38rem;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+#game-root .class-passives-guide .class-passives-summary-detail {
+  grid-column: 2;
+  grid-row: 2;
+  color: var(--guide-muted);
+  font-size: .86em;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+#game-root .class-passives-guide :is(.class-passives-group, .class-passives-secondary)[open] > summary {
+  border-bottom: 1px solid var(--guide-line);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  background: var(--guide-mint);
+}
+
+#game-root .class-passives-guide :is(.class-passives-group, .class-passives-secondary)[open] > summary::before { transform: rotate(45deg); }
+#game-root .class-passives-guide :is(.class-passives-group, .class-passives-secondary)[open] > :not(summary) { margin: 6px 7px 0; }
+
 @media (hover: hover) {
   #game-root .combat-guide-row:not([open]) > summary:hover { background: var(--guide-card); }
+  #game-root .class-passives-guide :is(.class-passives-group, .class-passives-secondary):not([open]) > summary:hover,
+  #game-root .class-passives-guide .class-passives-home:hover { background: var(--guide-paper); }
 }

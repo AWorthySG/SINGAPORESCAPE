@@ -1,4 +1,4 @@
-// The Skills & perks window lists a class's five skills in full, and the skill
+// The Combat panel lists a class's five skills in full, and the skill
 // buttons use the game's own hover card (the browser's title tip never showed).
 import './seed.mjs';
 import { test } from 'node:test';
@@ -21,7 +21,7 @@ test('every class has five skills with a key, a cooldown and a description to li
 test('the window has a Skills section and the bar no longer relies on title tips', () => {
   assert.match(src, /_skillsSection\(cls\)/);
   assert.match(src, /<b>Skills<\/b>/);
-  assert.match(src, /Skills &amp; perks<\/button>/);
+  assert.match(src, /if \(view === 'passives'\) this\._renderClassPassives\(\);/);
   assert.doesNotMatch(src, /btn\.title = `\$\{ab\.name\}/);
   assert.match(src, /btn\._tipGet = \(\) => this\._skillTipHTML\(ab\)/);
 });

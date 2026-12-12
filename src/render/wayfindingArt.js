@@ -15,16 +15,65 @@ const STYLES = {
   ferry: { light: '#427b81', dark: '#32626d', edge: '#2b4852', grain: '#8cbdaf', text: '#fffbeb', trim: '#f0d8a4' },
 };
 
+const theme = (material, motif, light, dark, edge, grain, text, trim) => ({
+  material, motif, palette: { light, dark, edge, grain, text, trim },
+});
+const REGIONS = {
+  'Kampong Glam': theme('tile', 'dome', '#d4ece2', '#9fd0b7', '#355b52', '#537e6d', '#1e413b', '#f2d0a1'),
+  Chinatown: theme('timber', 'lantern', '#a94b40', '#813b36', '#4b302d', '#e2967c', '#fff0cc', '#e6b977'),
+  'Marina Bay': theme('enamel', 'skyline', '#447584', '#316071', '#293e52', '#82a7b8', '#fff9eb', '#c1e0de'),
+  'Gardens by the Bay': theme('enamel', 'supertree', '#586688', '#445477', '#343d5a', '#9da5be', '#fff7eb', '#b6d8ab'),
+  'Sentosa Beach': theme('timber', 'palm', '#e7ddbb', '#b8d6c3', '#45645b', '#6c9c88', '#253f3b', '#fff1cb'),
+  'Southern Islands': theme('timber', 'wave', '#cce8dc', '#9dcabe', '#42635c', '#6eab98', '#224a46', '#f5e7bd'),
+  'Lazarus Island': theme('timber', 'shell', '#f0e4b8', '#c8d9bb', '#597269', '#7f9d86', '#27483e', '#fff1cb'),
+  'Sisters’ Islands': theme('enamel', 'wave', '#5c9397', '#3f747e', '#31565f', '#86b9b7', '#fffae7', '#cde8ce'),
+  'Kusu Island': theme('tile', 'turtle', '#ead7a6', '#d8b98a', '#795f44', '#aa805b', '#46392e', '#ecedc2'),
+  'Pulau Semakau': theme('timber', 'mangrove', '#d8dec4', '#aabc9e', '#596c57', '#7d9477', '#263f37', '#ebdfae'),
+  'Bukit Timah': theme('timber', 'ridge', '#cfbb93', '#ad976e', '#574934', '#8a734c', '#332d24', '#f6dfaf'),
+  'MacRitchie Reservoir': theme('timber', 'water', '#beddce', '#88b7ab', '#466d66', '#678f83', '#183b3a', '#e4ebcf'),
+  'Sungei Buloh Wetlands': theme('timber', 'mangrove', '#bbc79d', '#9ba375', '#4d604a', '#758259', '#273a2c', '#e3dfb1'),
+  'Jurong Forest': theme('timber', 'leaf', '#c6d7ac', '#99b285', '#4f684b', '#718c63', '#243a29', '#eae3b8'),
+  'Kranji Farmlands': theme('timber', 'rice', '#e9d9a5', '#c8ac73', '#786749', '#9b8955', '#453627', '#f9e9b6'),
+  'Mandai Rainforest': theme('timber', 'fern', '#709376', '#496e59', '#324a3e', '#99b38b', '#fff4d9', '#ced8a2'),
+  'Transit Road, Nee Soon Camp': theme('enamel', 'route', '#6f818d', '#51636e', '#344249', '#96a9af', '#fff8dd', '#e6cc85'),
+  'Punggol Waterway': theme('enamel', 'bridge', '#4d8180', '#356b75', '#2c5057', '#8eb8b6', '#effbf1', '#b3d8c7'),
+  'Coney Island': theme('timber', 'casuarina', '#d5ccaa', '#ada78b', '#66634c', '#8c9474', '#3b4333', '#eae1be'),
+  'Pulau Ubin': theme('timber', 'stilt', '#ded1a6', '#bcad7d', '#665740', '#9c8659', '#463725', '#f8dfa5'),
+  'Changi Coast': theme('enamel', 'beacon', '#d9e8dd', '#a3c5bf', '#47686d', '#729897', '#22434b', '#fce2af'),
+  'Pulau Hantu': theme('stone', 'moon', '#b6aabf', '#968aa1', '#544b60', '#7d7288', '#312c40', '#e1d1dd'),
+  'Wraith Run, Pulau Hantu': theme('stone', 'moon', '#71687e', '#5a566f', '#3a354a', '#9587a1', '#fff2dc', '#bdb0cb'),
+  'Tekong Badlands': theme('stone', 'badlands', '#d7b693', '#bc987c', '#76564c', '#a77d66', '#482f2a', '#f2d6a6'),
+  'Tuas Docklands': theme('enamel', 'hook', '#46788a', '#365768', '#2d4654', '#7199a5', '#fff7e2', '#e1be7e'),
+  'Temasek Ruins': theme('stone', 'ruin', '#d6c2a0', '#b9a282', '#755c48', '#9e8364', '#45342b', '#eedeb5'),
+  'The Wilderness': theme('timber', 'warning', '#d5af88', '#ac836b', '#693e35', '#9b6147', '#4d2924', '#f2cc9c'),
+  'The Shadow Rift': theme('stone', 'rift', '#7b7191', '#5e5378', '#3d334c', '#a490b2', '#fff0e4', '#c7a6d6'),
+  'The Celestial Peaks': theme('frost', 'peaks', '#d9ebf1', '#acc9dc', '#4b7089', '#7da1b6', '#263f59', '#f8fffe'),
+  'The Endless Gate': theme('stone', 'portal', '#6a697e', '#53596e', '#3a3b53', '#8e91a9', '#fff3e9', '#dad0ef'),
+};
+const REGION_ALIASES = {
+  Wilderness: 'The Wilderness', 'Celestial Peaks': 'The Celestial Peaks', 'Shadow Rift': 'The Shadow Rift',
+  "St John's Island": 'Southern Islands', "Sisters' Islands": 'Sisters’ Islands',
+};
+const LEVEL = /:\s*(?:lvl|level)\.?\s*(\d+\+?)$/i;
+
 let cache = new WeakMap();
 export function clearWayfindingArtCache() { cache = new WeakMap(); }
 
 function signStyle(obj, info) {
-  if (info.warning || /^\s*⚠/u.test(obj.sign || '')) return { palette: STYLES.warning, motif: 'warning' };
-  if (info.kind === 'mrt' || info.kind === 'ferry') return { palette: STYLES[info.kind], motif: info.kind };
-  if (/^shell shallows\b/i.test(info.label)) return { palette: STYLES.coast, motif: 'shell' };
-  if (/^sailing landing\b/i.test(info.label)) return { palette: STYLES.coast, motif: 'ferry' };
+  if (obj.def?.type === 'ferry') return { material: 'enamel', palette: STYLES.ferry, motif: 'ferry' };
+  const main = info.rows[0];
+  const name = main.name.replace(/^\s*⚠\uFE0F?\s*/u, '').replace(LEVEL, '').trim();
+  const key = REGION_ALIASES[name] || name;
+  const named = Object.hasOwn(REGIONS, key) ? REGIONS[key] : null;
+  const welcome = info.rows.length === 1 && !main.bearing;
+  const local = REGIONS[info.region];
+  const region = ((info.warning || welcome) && named) || local || named;
+  if (/^shell shallows\b/i.test(info.label)) return { ...(region || { material: 'timber', palette: STYLES.coast }), motif: 'shell' };
+  if (/^sailing landing\b/i.test(info.label)) return { ...(region || { material: 'timber', palette: STYLES.coast }), motif: 'ferry' };
   const skill = obj.art?.match(/^obj-sign-(mining|woodcutting|fishing|hunter)$/)?.[1];
-  return { palette: skill === 'fishing' ? STYLES.coast : STYLES.oak, motif: skill };
+  if (region) return skill ? { ...region, motif: skill } : region;
+  if (info.warning) return { material: 'timber', palette: STYLES.warning, motif: 'warning' };
+  return { material: 'timber', palette: skill === 'fishing' ? STYLES.coast : STYLES.oak, motif: skill || info.kind };
 }
 
 function fitLine(ctx, text, width) {
@@ -47,9 +96,11 @@ function wrap(ctx, text, width, rows) {
 }
 
 function layoutSign(ctx, obj, info, motif) {
-  const transport = obj.def?.type === 'transport' || obj.def?.type === 'ferry';
-  const rows = (transport ? [{ name: info.label }] : info.rows).slice(0, MAX_LINES).map(({ name, bearing }) => {
-    const text = name.replace(/^\s*⚠\uFE0F?\s*/u, '');
+  const source = obj.def?.type === 'ferry' ? [{ name: info.label }] : info.rows;
+  const level = source[0].name.match(LEVEL)?.[1];
+  const maxRows = MAX_LINES - Number(!!level);
+  const rows = source.slice(0, maxRows).map(({ name, bearing }) => {
+    const text = name.replace(/^\s*⚠\uFE0F?\s*/u, '').replace(LEVEL, '');
     const compass = BEARINGS.indexOf(bearing);
     const arrow = text ? ARROWS.indexOf(text.charAt(0)) : -1;
     return { name: arrow >= 0 ? text.slice(1).trimStart() : text, arrow: compass >= 0 ? compass : arrow };
@@ -58,9 +109,10 @@ function layoutSign(ctx, obj, info, motif) {
   const end = INSET + (rows.some(({ arrow }) => arrow >= 0) ? ARROW_WIDTH : 0);
   const lines = [];
   for (const [i, { name, arrow }] of rows.entries()) {
-    const room = MAX_LINES - lines.length - (rows.length - i - 1);
+    const room = maxRows - lines.length - (rows.length - i - 1);
     wrap(ctx, name, MAX_WIDTH - lead - end, room).forEach((text, j) => lines.push({ text, arrow: j === 0 ? arrow : -1 }));
   }
+  if (level) lines.push({ text: `Lv ${level}`, level: true });
   const textWidth = Math.max(0, ...lines.map(({ text }) => ctx.measureText(text).width));
   const w = Math.min(MAX_WIDTH, Math.max(53, Math.ceil(textWidth + lead + end)));
   const boardH = 9 + LINE_HEIGHT * lines.length;
@@ -89,13 +141,52 @@ function polygon(ctx, points) {
   ctx.closePath();
 }
 
+// Simple emblems stay recognisable at the same size as the painted lettering.
+const REGIONAL_MOTIFS = {
+  dome: [[[-5, 4], [-5, 1], [-3, 1], [-2, -2], [0, -4], [2, -2], [3, 1], [5, 1], [5, 4], [-5, 4]], [[0, -4], [0, -6]]],
+  lantern: [[[-2, -4], [-4, -2], [-4, 1], [-2, 3], [2, 3], [4, 1], [4, -2], [2, -4], [-2, -4]], [[0, -6], [0, -4]], [[0, -3], [0, 5]]],
+  skyline: [[[-6, 4], [6, 4]], [[-5, 4], [-5, -1], [-3, -1], [-3, 4]], [[-1, 4], [-1, -3], [1, -3], [1, 4]], [[3, 4], [3, -3], [5, -3], [5, 4]], [[-2, -4], [5, -4], [6, -5]]],
+  supertree: [[[-5, -4], [0, -2], [5, -4], [2.5, 1], [1, 3], [1, 5]], [[-5, -4], [-2.5, 1], [-1, 3], [-1, 5]], [[0, -2], [0, 3]]],
+  palm: [[[-1, 5], [0, 1], [1, -2]], [[-5, 0], [-4, -3], [1, -2], [1, -5]], [[1, -2], [4, -3], [6, -1]]],
+  wave: [[[-6, 1], [-4, -1], [-2, -1], [0, 1], [2, 1], [4, -1], [6, -1]], [[-6, 4], [-4, 2], [-2, 2], [0, 4], [2, 4], [4, 2], [6, 2]]],
+  turtle: [[[-5, 0], [-3, -3], [2, -3], [4, -1], [6, 0], [4, 1], [2, 3], [-3, 3], [-5, 0]], [[-3, -1], [0, 0], [2, -2]], [[0, 0], [2, 2]]],
+  ridge: [[[-6, 4], [-2, -3], [0, -1], [2, -4], [6, 4]], [[-6, 4], [6, 4]]],
+  water: [[[0, -6], [-3, -1], [-3, 2], [-1, 4], [1, 4], [3, 2], [3, -1], [0, -6]], [[-1, 2], [0, 2.7]]],
+  mangrove: [[[-5, 5], [-1, 1], [-1, -3], [1, -3], [1, 1], [5, 5]], [[-4, 4], [0, 3], [4, 4]], [[-4, -2], [-3, -5], [3, -5], [4, -2]]],
+  leaf: [[[0, 5], [-4, 1], [-4, -3], [0, -4], [5, -5], [4, 0], [2, 3], [-2, 3]], [[-4, 5], [3, -2]]],
+  rice: [[[1, 5], [0, -5]], [[0, -2], [-3, -4]], [[0, -1], [3, -4]], [[0, 1], [-3, -1]], [[1, 2], [4, -1]]],
+  fern: [[[-3, 5], [0, 1], [3, -5]], [[0, 1], [-4, 1]], [[0, 1], [4, 1]], [[1, -1], [-2, -3]], [[1, -1], [5, -1]], [[2, -3], [0, -5]]],
+  route: [[[-6, 4], [-2, -4]], [[6, 4], [2, -4]], [[0, 4], [0, 1]], [[0, -1], [0, -4]]],
+  bridge: [[[-6, 3], [6, 3]], [[-5, 3], [-5, 0], [0, -3], [5, 0], [5, 3]], [[-2, 2], [-2, -1]], [[2, 2], [2, -1]]],
+  casuarina: [[[0, 5], [0, -5]], [[-5, 0], [-2, -2], [0, -4], [2, -2], [5, 0]], [[-4, 3], [-2, 0], [0, -1], [2, 0], [4, 3]]],
+  stilt: [[[-5, -1], [0, -5], [5, -1]], [[-4, -1], [4, -1], [4, 2], [-4, 2], [-4, -1]], [[-3, 2], [-3, 5]], [[3, 2], [3, 5]]],
+  beacon: [[[-3, 5], [-2, -2], [2, -2], [3, 5], [-3, 5]], [[-3, -2], [0, -5], [3, -2]], [[-4, 0], [-6, -1]], [[4, 0], [6, -1]]],
+  moon: [[[2, -5], [-1, -5], [-4, -2], [-4, 2], [-2, 4], [2, 4], [5, 2], [2, 2], [0, 0], [0, -2], [2, -5]]],
+  badlands: [[[-6, 4], [-4, 0], [-3, 0], [-2, -4], [2, -4], [3, 1], [5, 1], [6, 4], [-6, 4]]],
+  hook: [[[1, -5], [1, -1], [2.5, 0], [2.5, 2], [1, 4], [-2, 4], [-4, 2], [-4, 0]], [[-2, -5], [4, -5]]],
+  ruin: [[[-5, 4], [5, 4]], [[-4, 4], [-4, -2], [-2, -2], [-2, -4], [3, -4], [3, -1], [4, -1], [4, 4]], [[0, 4], [0, 0], [2, 0], [2, 4]]],
+  rift: [[[1, -6], [-2, -2], [1, -1], [-1, 2], [2, 3], [0, 6]], [[-2, -2], [-5, -1]], [[2, 3], [5, 1]]],
+  peaks: [[[-6, 4], [-2, -2], [0, 1], [2, -4], [6, 4], [-6, 4]], [[-4, -6], [-4, -2]], [[-6, -4], [-2, -4]]],
+  portal: [[[-5, 5], [-5, -1], [-3, -4], [0, -5], [3, -4], [5, -1], [5, 5]], [[-2, 5], [-2, 0], [0, -2], [2, 0], [2, 5]]],
+};
+
 function paintMotif(ctx, motif, x, y, palette) {
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = palette.text;
   ctx.strokeStyle = palette.edge;
   ctx.lineWidth = .75;
-  if (motif === 'shell') {
+  const local = REGIONAL_MOTIFS[motif];
+  if (local) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (const [first, ...points] of local) {
+      ctx.moveTo(...first);
+      for (const point of points) ctx.lineTo(...point);
+    }
+    ctx.lineWidth = 2.4; ctx.strokeStyle = palette.trim; ctx.stroke();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = palette.text; ctx.stroke();
+  } else if (motif === 'shell') {
     ctx.beginPath();
     ctx.moveTo(-2, 4);
     ctx.bezierCurveTo(-4, 3, -7, -1, -5, -3);
@@ -152,17 +243,23 @@ function paintArrow(ctx, x, y, direction, tint) {
   ctx.restore();
 }
 
-function paintSign(ctx, { w, h, boardH, lead, lines }, palette, motif) {
+function paintSign(ctx, { w, h, boardH, lead, lines }, { palette, motif, material }, warning) {
   const bottom = boardH - 1;
-  const face = [[6, 2], [w - 5, 2], [w - 2, 5], [w - 3, bottom - 3], [w - 6, bottom], [5, bottom - .3], [2, bottom - 4], [2, 6]];
-  // Weathered timber supports and their small contact shadows.
+  const stone = material === 'stone' || material === 'frost';
+  const frost = material === 'frost';
+  const tile = material === 'tile', metal = material === 'enamel';
+  const face = stone
+    ? [[6, 3], [w * .26, 2], [w * .48, frost ? 1 : 2.5], [w - 6, 3], [w - 2, 7], [w - 3, bottom - 4], [w - 8, bottom], [6, bottom - .4], [2, bottom - 5], [2, 7]]
+    : [[6, 2], [w - 5, 2], [w - 2, 5], [w - 2, bottom - 3], [w - 6, bottom], [5, bottom], [2, bottom - 4], [2, 6]];
+  const post = stone ? 3.9 : metal ? 2 : 2.8;
   for (const x of [Math.round(w * .22), Math.round(w * .78)]) {
     ctx.fillStyle = 'rgba(44, 39, 31, .19)';
     ctx.beginPath(); ctx.ellipse(x + 2, h - 2.3, 6.5, 1.75, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#644430';
-    polygon(ctx, [[x - 2.8, 1], [x + 2.8, 1], [x + 2.8, h - 3.3], [x - 2.8, h - 1]]);
+    ctx.fillStyle = stone || metal ? palette.edge : '#644430';
+    polygon(ctx, [[x - post, 1], [x + post, 1], [x + post, h - 3.3], [x - post, h - 1]]);
     ctx.fill();
-    ctx.fillStyle = '#ad7a50'; ctx.fillRect(x - 1.7, 1.5, 2.5, h - 5);
+    ctx.fillStyle = stone || metal ? palette.grain : '#ad7a50';
+    ctx.fillRect(x - post + 1, 1.5, post - .3, h - 5);
   }
   polygon(ctx, face);
   const finish = ctx.createLinearGradient(0, 2, 0, bottom);
@@ -171,31 +268,59 @@ function paintSign(ctx, { w, h, boardH, lead, lines }, palette, motif) {
   ctx.lineWidth = 1.3; ctx.strokeStyle = palette.edge; ctx.stroke();
   ctx.save();
   ctx.clip();
-  // Rough top bevel, seams between planks, and short broken grain marks.
   ctx.fillStyle = palette.trim;
-  ctx.fillRect(5, 3, w - 10, 1);
-  ctx.fillStyle = palette.edge; ctx.globalAlpha = .22;
-  ctx.fillRect(2, bottom - 1.7, w - 4, 1.8);
-  for (let i = 1; i < lines.length; i++) ctx.fillRect(4, 6 + i * LINE_HEIGHT, w - 8, .85);
-  ctx.strokeStyle = palette.grain; ctx.lineWidth = .6; ctx.globalAlpha = .25;
-  ctx.beginPath();
-  for (let i = 0; i < lines.length + 3; i++) {
-    const x = (i * 29 + 13) % (w - 17) + 5, y = 5 + (i * 7) % (boardH - 9);
-    ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 5, y + .5, x + 9 + i % 3, y - .3);
+  ctx.fillRect(5, stone ? 4 : 3, w - 10, stone ? 1.5 : 1);
+  if (frost) {
+    // The top edge catches frost. Keep the inscription itself clear.
+    polygon(ctx, [[4, 4], [18, 4], [15, 6], [11, 5.4], [7, 8], [5, 7]]); ctx.fill();
+    polygon(ctx, [[w - 20, 4], [w - 4, 4], [w - 4, 7], [w - 8, 6], [w - 10, 8], [w - 13, 5.5]]); ctx.fill();
   }
-  ctx.stroke();
+  ctx.fillStyle = palette.edge; ctx.globalAlpha = .22;
+  ctx.fillRect(2, bottom - 1.7, w - 4, stone ? 2.2 : 1.8);
+  if (stone) {
+    ctx.strokeStyle = palette.grain; ctx.lineWidth = .85; ctx.globalAlpha = .62;
+    ctx.beginPath();
+    for (const x of [5, w - 7]) {
+      ctx.moveTo(x, bottom - 3); ctx.lineTo(x + 2, bottom - 7); ctx.lineTo(x + .5, bottom - 10);
+    }
+    ctx.stroke();
+  } else if (tile || metal) {
+    ctx.strokeStyle = palette.trim; ctx.lineWidth = .75; ctx.globalAlpha = .64;
+    ctx.strokeRect(3.75, 4.5, w - 7.5, bottom - 7.5);
+  } else {
+    // Plank joins and broken grain follow the direction of the timber.
+    for (let i = 1; i < lines.length; i++) ctx.fillRect(4, 6 + i * LINE_HEIGHT, w - 8, .85);
+    ctx.strokeStyle = palette.grain; ctx.lineWidth = .6; ctx.globalAlpha = .25;
+    ctx.beginPath();
+    for (let i = 0; i < lines.length + 3; i++) {
+      const x = (i * 29 + 13) % (w - 17) + 5, y = 5 + (i * 7) % (boardH - 9);
+      ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 5, y + .5, x + 9 + i % 3, y - .3);
+    }
+    ctx.stroke();
+  }
   ctx.restore();
-  for (const x of [5.2, w - 5.2]) {
-    ctx.fillStyle = palette.edge;
-    ctx.beginPath(); ctx.arc(x, 5.8, .95, 0, Math.PI * 2); ctx.fill();
+  if (warning) {
+    ctx.fillStyle = '#9c543e';
+    ctx.fillRect(6, bottom - 2.5, w - 12, 1.5);
+  }
+  if (!stone) for (const x of [5.2, w - 5.2]) {
+    ctx.fillStyle = tile || metal ? palette.trim : palette.edge;
+    if (tile) polygon(ctx, [[x, 4], [x + 1.7, 5.7], [x, 7.4], [x - 1.7, 5.7]]);
+    else { ctx.beginPath(); ctx.arc(x, 5.8, .95, 0, Math.PI * 2); }
+    ctx.fill();
   }
   if (motif) paintMotif(ctx, motif, 14, 6 + LINE_HEIGHT / 2, palette);
   ctx.font = FONT;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  for (const [i, { text, arrow }] of lines.entries()) {
+  for (const [i, { text, arrow, level }] of lines.entries()) {
     const y = 6 + LINE_HEIGHT * (i + .5);
-    ctx.fillStyle = palette.text;
+    if (level) {
+      const width = ctx.measureText(text).width;
+      ctx.fillStyle = '#f8e1b2';
+      ctx.fillRect(lead - 3, y - 6.5, width + 7, 12);
+      ctx.fillStyle = '#663627';
+    } else ctx.fillStyle = palette.text;
     ctx.fillText(text, lead, y);
     if (arrow >= 0) paintArrow(ctx, w - 12, y, arrow, palette.text);
   }
@@ -260,7 +385,7 @@ export function wayfindingSign(ctx, obj, info) {
   img.height = box.h * scale;
   paint.scale(scale, scale);
   if (station) paintStation(paint, box);
-  else paintSign(paint, box, style.palette, style.motif);
+  else paintSign(paint, box, style, info.warning);
   const { w, h, boardH } = box;
   const art = { img, w, h, boardH, foot: 13 };
   cache.set(obj, { scale, info, art });
