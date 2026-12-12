@@ -27,7 +27,7 @@ const portrait = (id) => {
 
 /** A serve's XP now (as Skills.addXp adds it), and about that an hour with auto-serve. */
 function xpFigures(game, id) {
-  const h = game.hawker, each = game.skills.xpAtLevel('hawkering', h.xpFor(id));
+  const h = game.hawker, each = game.skills.xpAtLevel('hawkering', h.xpFor(id), 'resource');
   return { each, hour: each * (3600000 / TICK_MS) / h.service().ticks };
 }
 

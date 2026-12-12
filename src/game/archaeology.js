@@ -42,7 +42,7 @@ export function resolveExcavate(game, action) {
   game.inventory.add(c.id, 1);
   awardFieldFind(game, c.id);
   const xpEach = c.xp * specialtyRate(game, 'excavate');
-  game.skills.addXp('archaeology', xpEach);
+  game.skills.addXp('archaeology', xpEach, 'resource');
   // A better trowel: now and then a second one (no XP for it, as a Hunter's second catch).
   let n = 1;
   if (tb.yield > 0 && roll() < tb.yield) { game.inventory.add(c.id, 1); n++; }
@@ -79,7 +79,7 @@ export function digJackpot(game, obj, { xpEach }) {
   const n = SEAM_MULT * (HUNT_STOCK[0] + Math.floor(roll() * (HUNT_STOCK[1] - HUNT_STOCK[0] + 1)));
   game.inventory.add(c.id, n);   // (stackable: the bag always has room)
   tallyWhole(c.id, n);
-  game.skills.addXp('archaeology', xpEach * n);
+  game.skills.addXp('archaeology', xpEach * n, 'resource');
   const name = getItem(c.id).name;
   game.msg(`A rich layer! You dig up ${n.toLocaleString('en-GB')} ${many(name.toLowerCase())} at once!`, 'level');
   game.banner?.(`<span class="big">Whole trench!</span>+${n.toLocaleString('en-GB')} ${name}`);

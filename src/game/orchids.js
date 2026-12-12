@@ -25,7 +25,7 @@ import { ORCHIDS, ORCHID_BY_ID, hybridOf, ORCHID_TICKS, POT_SHARE, CROSS_SEEDLIN
   REGISTER_XP, REGISTER_COINS, NURSERY_MARKUP, BOTANIC_ANCHOR, BOTANIC_SIZE, BOTANIC_POTS, BOTANIC_BOARD,
   SHADE_SIZE, SHADE_POTS, SHADE_BOARD, SHADE_TIERS, REGISTRY_PAGE } from '../data/orchids.js';
 import { HOME_W, HOME_H } from './home.js';
-import { unlockFx } from './skillunlocks.js';
+import { gatherCycleTicks, unlockFx } from './skillunlocks.js';
 import { specialtyRate } from './lifespecialties.js';
 import { makeXp } from './skilling.js';
 import { TICK_MS } from '../config.js';
@@ -114,14 +114,14 @@ export class OrchidHouse {
   /** XP cutting a bloom of `kind` pays (a cross pays a cut of its hybrid's). */
   cutXp(kind) { return (ORCHID_BY_ID[kind]?.xp || 0) * (1 - POT_SHARE) * orchidXpMult(this.level) * specialtyRate(this.game, 'tend-orchids'); }
   /** A pot's whole cycle at your level, as Skills.addXp adds it: for the window and the guide. */
-  cycleXp(kind) { return this.game.skills.xpAtLevel(SKILL, this.potXp(kind) + this.cutXp(kind)); }
+  cycleXp(kind) { return this.game.skills.xpAtLevel(SKILL, this.potXp(kind) + this.cutXp(kind), 'resource'); }
 
   /** Ticks a `kind` takes to bloom in a house: Orchid Breeding's unlocks and a misted shade-house grow it faster. */
   growTicks(kind, house) {
     const o = ORCHID_BY_ID[kind];
     if (!o) return 0;
     const faster = (unlockFx(this.game, SKILL).grow || 0) + (house === 'home' ? SHADE_TIERS[this.shade]?.grow || 0 : 0);
-    return Math.max(1, Math.round(o.grow * (1 - Math.min(0.5, faster))));
+    return gatherCycleTicks(o.grow, faster);
   }
 
   /** The seedlings you carry that your level can pot, best first: [orchid]. */
@@ -246,7 +246,7 @@ export class OrchidHouse {
     const g = this.game, o = ORCHID_BY_ID[kind];
     g.inventory.remove(o.seedling, 1);
     pot.kind = o.id; pot.growTotal = pot.growLeft = this.growTicks(o.id, pot.house);
-    g.skills.addXp(SKILL, this.potXp(o.id));
+    g.skills.addXp(SKILL, this.potXp(o.id), 'resource');
     this.potted++;
     g.msg(`You pot the ${o.name.toLowerCase()}. It will bloom in about ${Math.ceil(pot.growLeft * TICK_MS / 1000)}s.`);
     g.bus.emit('sfx', 'interact:plant');
@@ -260,7 +260,7 @@ export class OrchidHouse {
     if (fx.spray && Math.random() < fx.spray) n++;
     g.inventory.add(o.spray, n);
     awardFieldFind(g, o.spray, 1);
-    g.skills.addXp(SKILL, this.cutXp(o.id));
+    g.skills.addXp(SKILL, this.cutXp(o.id), 'resource');
     this.cut++; this.today.cut++; this.today.sprays += n;
     pot.kind = null; pot.growLeft = 0; pot.growTotal = undefined;
     g.spawnSparkle?.({ x: pot.x, y: pot.y }, o.petal, 10);
@@ -290,7 +290,7 @@ export class OrchidHouse {
   _cross(mother, father) {
     const g = this.game, h = hybridOf(mother.kind, father.kind);
     g.inventory.add(h.seedling, CROSS_SEEDLINGS);
-    g.skills.addXp(SKILL, this.cutXp(h.id));
+    g.skills.addXp(SKILL, this.cutXp(h.id), 'resource');
     this.crossed++;
     // The pollinated flower sets its seed pod: its bloom is spent, and the pot is ready for one of the seedlings.
     mother.kind = null; mother.growLeft = 0; mother.growTotal = undefined;
@@ -398,7 +398,7 @@ export class OrchidHouse {
     this.shade++;
     this.placeHome();
     const xp = makeXp(g, 'construction', next.xp || 0);
-    if (xp > 0) g.skills.addXp('construction', xp);
+    if (xp > 0) g.skills.addXp('construction', xp, 'resource');
     g.bus.emit('sfx', 'make:construction');
     g.msg(`You build: ${next.name}. ${next.desc}.`, 'level');
     g.bus.emit('orchids');

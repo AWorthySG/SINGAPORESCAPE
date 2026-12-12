@@ -1,7 +1,14 @@
 import { SKILL_IDS, SKILL_BY_ID, startLevel } from '../data/skills.js';
 import { levelForXp, xpForLevel, maxLevelFor, maxXpFor, pastCapXpMult,
   legacyEquivalentXp, legacyLevelForXp, migrateLegacySkillXp, saveUsesLegacySkillXp } from '../data/xp.js';
-import { XP_RATE, LIFE_XP_BOOST } from '../config.js';
+import { XP_RATE, LIFE_XP_BOOST, RESOURCE_XP_MULT } from '../config.js';
+
+// Only opt in at the action that actually gathers or processes resources.
+// Shared guide rows also cover non-resource activities like Prayer and Agility.
+export function resourceXpMult(id) {
+  const group = SKILL_BY_ID[id]?.group;
+  return group === 'gathering' || group === 'making' ? RESOURCE_XP_MULT : 1;
+}
 
 /** An XP amount as a chat line prints it: whole, with thousands commas. */
 export const xpText = (n) => Math.round(n).toLocaleString('en-GB');
@@ -48,16 +55,17 @@ export class Skills {
    *  before it is earned uses this (the passing bonuses come on top, as in the
    *  skill guide); one that reports a gain prints what addXp returns. Either
    *  way the number can't drift from the XP really added. */
-  xpAtLevel(id, amount) {
+  xpAtLevel(id, amount, source) {
     if (id === 'strength') id = 'attack';
     if (!(id in this.xp)) return 0;   // as addXp: no such skill, nothing gained
-    return amount * XP_RATE * this.lifeXpMult(id);
+    const mult = source === 'resource' ? resourceXpMult(id) : 1;
+    return amount * XP_RATE * this.lifeXpMult(id) * mult;
   }
 
   /** Add experience; fires events; returns the XP really added (after the
    *  rates, and only what fits under the cap), for a line that names the gain.
    *  (The 'xp' event keeps the whole amount: pets roll on it, at the cap too.) */
-  addXp(id, amount) {
+  addXp(id, amount, source) {
     if (id === 'strength') id = 'attack';
     if (!(id in this.xp) || amount <= 0) return 0;
     const before = this.level(id);
@@ -65,7 +73,7 @@ export class Skills {
     // earns more at its own time of day. Absent (tests, headless helpers), it's 1.
     // Only a real gain asks for it: asking counts as earning XP this tick, which
     // spends rested time (playbalance.js xpMult).
-    amount = this.xpAtLevel(id, amount) * (this.timeMult ? this.timeMult(id) : 1);
+    amount = this.xpAtLevel(id, amount, source) * (this.timeMult ? this.timeMult(id) : 1);
     const x0 = this.xp[id];
     this.xp[id] = Math.min(maxXpFor(id), x0 + amount);
     if (id === 'attack' && 'strength' in this.xp) this.xp.strength = this.xp.attack;

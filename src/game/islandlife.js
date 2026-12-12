@@ -12,6 +12,7 @@ import { restorePhotography } from './photowalk.js';
 import { sailingPassage, steerPassage } from './sailing.js';
 import { islandPaceShare, islandXpMult, musicPaceMs, pianoScoreXp, sailingPaceMs, scoreBeats, textilePaceMs } from './islandxp.js';
 import { isContestDay } from './songbirds.js';
+import { resourceXpMult } from './skillset.js';
 
 export const nearIslandSite = (p, site, range = 2) => Math.max(Math.abs(p.x - site.x), Math.abs(p.y - site.y)) <= range;
 export const islandSiteTile = (world, site) => world?.authoredTile?.(site) ?? site;
@@ -109,7 +110,8 @@ export const RUSHED = 'A little rushed, so it paid for the time it took: take it
  *  (a first clear) in full. The cove's finds pay other skills, as listed. */
 function finish(game, skill, xp, message, share = 1, bonus = 0) {
   const mult = Object.hasOwn(ISLAND_BY_ID, skill) ? islandXpMult(skill, game.skills.level(skill)) : 1;
-  const amount = (xp * share + bonus) * mult * (1 + (unlockFx(game, skill).activityXp || 0)) * islandSpecialtyRate(game, skill);
+  // Apply the resource bonus to the work alone, keeping first-clear XP separate.
+  const amount = (xp * share * resourceXpMult(skill) + bonus) * mult * (1 + (unlockFx(game, skill).activityXp || 0)) * islandSpecialtyRate(game, skill);
   const earned = amount > 0 ? game.skills.addXp(skill, amount) : 0;
   game.saveSoon = true;
   game.msg(share < 1 ? `${message} ${RUSHED}` : message, 'system');

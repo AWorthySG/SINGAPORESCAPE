@@ -50,7 +50,7 @@ function listen(g) {
 const station = (g, type) => g.world.objects.find((o) => o.def?.type === type);
 function xpEach(g, skill, amount) {
   const xp0 = g.skills.xp[skill];
-  g.skills.addXp(skill, makeXp(g, skill, amount));
+  g.skills.addXp(skill, makeXp(g, skill, amount), 'resource');
   const got = g.skills.xp[skill] - xp0;
   g.skills.xp[skill] = xp0;
   return got;

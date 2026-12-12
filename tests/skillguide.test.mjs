@@ -492,11 +492,11 @@ test('Untick all: clears every auto gather pick, says so, and the save still loa
 
 test('paired forage and three-mushroom harvests show one award for the entire action', () => {
   const g = newGame();
-  const mint = Math.round(g.skills.xpAtLevel('foraging', OBJECTS.mint_verge.xp)).toLocaleString('en-US');
+  const mint = Math.round(g.skills.xpAtLevel('foraging', OBJECTS.mint_verge.xp, 'resource')).toLocaleString('en-US');
   for (const html of [skillListHTML(g, 'foraging', {}).html, itemPageHTML(g, 'wild_mint'), itemPageHTML(g, 'paper_reed')]) {
     assert.ok(html.includes(`${mint} xp per pick`));
   }
-  const raincaps = Math.round(g.skills.xpAtLevel('herblore', 18)).toLocaleString('en-US');
+  const raincaps = Math.round(g.skills.xpAtLevel('herblore', 18, 'resource')).toLocaleString('en-US');
   assert.ok(itemPageHTML(g, 'raincap_mushroom').includes(`${raincaps} xp per patch`));
 });
 

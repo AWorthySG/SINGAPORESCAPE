@@ -148,7 +148,10 @@ test('a pen: fed (two ticks), content on its own clock, then collected (three ti
   g.defaultObjectAction(p); step(g, 3);
   assert.equal(g.skills.xp.kampong_keeping, xp1, 'a content pen only says how long');
   assert.ok(said.some((m) => m.includes('content')));
-  step(g, FARM_BY_ID.hens.cycle);
+  assert.equal(p.readyTotal, Math.round(FARM_BY_ID.hens.cycle / 1.10));
+  step(g, p.readyLeft - 1);
+  assert.equal(g.keeping.state(p), 'content');
+  step(g, 1);
   assert.equal(g.keeping.state(p), 'ready');
   const eggs0 = g.inventory.count('egg');
   g.defaultObjectAction(p);
@@ -196,7 +199,7 @@ test('a bumper day: about one collection in 20 the animals give many times over,
     const xp0 = g.skills.xp.kampong_keeping, e0 = g.inventory.count('egg');
     assert.ok(g.keeping.collect(p));
     assert.ok(g.inventory.count('egg') - e0 >= 2 + 20);
-    assert.ok(g.skills.xp.kampong_keeping - xp0 >= g.skills.xpAtLevel('kampong_keeping', FARM_BY_ID.hens.collectXp) * 22 * 0.99);
+    assert.ok(g.skills.xp.kampong_keeping - xp0 >= g.skills.xpAtLevel('kampong_keeping', FARM_BY_ID.hens.collectXp, 'resource') * 22 * 0.99);
   } finally { setJackpotRand(Math.random); NODE_JACKPOT.on = false; }
 });
 
@@ -212,7 +215,7 @@ test('auto gather tends the whole farm: collects from the ready pens and feeds t
   assert.ok(fm.pens.every((o) => o.fed), 'every pen fed');
   assert.equal(g.autoGatherStatus(), 'Kampong Keeping');
   const e0 = g.inventory.count('egg');
-  step(g, FARM_BY_ID.hens.cycle + 60);
+  step(g, g.keeping.cycleTicks(FARM_BY_ID.hens));   // one cycle after the initial feeding window
   assert.ok(g.inventory.count('egg') - e0 >= 6 * 2, 'every pen collected once');
   assert.ok(fm.pens.every((o) => o.fed), 'and fed again');
 });

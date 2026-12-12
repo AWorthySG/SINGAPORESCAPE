@@ -368,11 +368,11 @@ test('each site out-earns the previous site and preserves its restoration reward
     g.inventory.add(TROWELS[TOOL_TIERS.reduce((a, t, i) => (t.level <= (b.toolLevel ?? b.lvl) ? i : a), 0)].id, 1);
     const site = DIG_SITES.find((s) => s.id === b.archaeology), src = gatherSources().find((s) => s.key === site.id);
     const r = xpRate(g, src);
-    const digsAnHour = r.perHour * (r.parts.rolls || 1) / g.skills.xpAtLevel('archaeology', src.xp);
+    const digsAnHour = r.perHour * (r.parts.rolls || 1) / g.skills.xpAtLevel('archaeology', src.xp, 'resource');
     const w = site.relics.reduce((a, x) => a + x.weight, 0);
     for (const relic of site.relics) assert.equal(restore.get(relic.id).xp, b.restoreXp, relic.id);
     const perRelic = site.relics.reduce((a, x) => a + restore.get(x.id).xp * x.weight / w, 0);
-    const restoring = digsAnHour * relicChance(g) * g.skills.xpAtLevel('archaeology', perRelic);
+    const restoring = digsAnHour * relicChance(g) * g.skills.xpAtLevel('archaeology', perRelic, 'resource');
     // Compare like for like with the tier the restoration XP was balanced
     // against. Only replace the two level bonuses that do not award relics.
     const tier = resourceTier(b.lvl);

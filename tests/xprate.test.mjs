@@ -257,7 +257,7 @@ test('Community Gardening uses shared bed unlocks for hourly rates and seeded on
     const html = skillListHTML(g, 'farming', { search: 'coffee' }).html;
     assert.match(html, /xp per pick/);
     assert.ok(html.includes(`≈ ${shortNumber(rate.perHour)} xp/hr`));
-    assert.match(skillListHTML(g, 'farming', { search: 'chilli seed' }).html, /grows in 23s/, '50 ticks reduced by 25%, rounded to 38 ticks');
+    assert.match(skillListHTML(g, 'farming', { search: 'chilli seed' }).html, /grows in 21s/, '50 ticks reduced by 25% at 1.10× speed, rounded to 34 ticks');
   } finally {
     UNLOCKS.on = unlocks;
     g.skills.xp.farming = before;

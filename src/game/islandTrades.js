@@ -123,7 +123,7 @@ export function resolveForage(game, { obj }) {
     awardFieldFind(game, def.gives);
     awardFieldFind(game, def.fibre);
   } finally { if (held) game.inventory.release(); }
-  game.skills.addXp(def.skill, def.xp * n);
+  game.skills.addXp(def.skill, def.xp * n, 'resource');
   const verb = garden ? 'harvest' : 'gather';
   const main = getItem(def.gives).name.toLowerCase(), fibre = getItem(def.fibre).name.toLowerCase();
   if (n > 1) {

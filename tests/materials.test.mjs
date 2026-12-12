@@ -55,7 +55,7 @@ test('upgrade stones are smithed from bars at an anvil, more per bar for finer m
   assert.equal(g.inventory.count('mithril_bar'), 2);
   assert.equal(g.inventory.count('upgrade_stone'), 0);
   setLevel(g, 'smithing', mith.level);
-  const xp = g.skills.xp.smithing, want = g.skills.xpAtLevel('smithing', makeXp(g, 'smithing', 50));
+  const xp = g.skills.xp.smithing, want = g.skills.xpAtLevel('smithing', makeXp(g, 'smithing', 50), 'resource');
   pinned(0.99, () => resolveSmith(g, { recipe: mith, obj }));
   assert.equal(g.inventory.count('mithril_bar'), 1, 'one bar used');
   assert.equal(g.inventory.count('upgrade_stone'), 4, 'three stones and one guaranteed extra from flawless work');
@@ -82,7 +82,7 @@ test('refine scrolls and upgrade wards are crafted from a gem, bars and feathers
   assert.equal(resolveCraft(g, { recipe: ruby, obj }), false, `level ${ruby.level} needed`);
   assert.equal(g.inventory.count('ruby'), 1);
   setLevel(g, 'crafting', ruby.level);
-  const xp = g.skills.xp.crafting, want = g.skills.xpAtLevel('crafting', makeXp(g, 'crafting', 200));
+  const xp = g.skills.xp.crafting, want = g.skills.xpAtLevel('crafting', makeXp(g, 'crafting', 200), 'resource');
   resolveCraft(g, { recipe: ruby, obj });
   assert.equal(g.inventory.count('refine_scroll'), 4);
   assert.equal(g.inventory.count('ruby'), 0); assert.equal(g.inventory.count('adamant_bar'), 0);

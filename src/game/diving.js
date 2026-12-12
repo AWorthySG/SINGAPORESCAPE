@@ -64,7 +64,7 @@ export function resolveDive(game, action) {
   const xpEach = def.night && game.isNight?.() ? c.xp * NIGHT_TREE_BONUS : c.xp;
   game.inventory.add(c.id, 1);
   awardFieldFind(game, c.id);
-  game.skills.addXp('diving', xpEach);
+  game.skills.addXp('diving', xpEach, 'resource');
   // Better gear: now and then a second one (no XP for it, as a Hunter's second catch).
   let n = 1;
   if (tb.yield > 0 && roll() < tb.yield && game.inventory.canAdd(c.id, 1) > 0) { game.inventory.add(c.id, 1); n++; }
@@ -127,7 +127,7 @@ export function diveJackpot(game, obj, { xpEach }) {
   const n = SEAM_MULT * (HUNT_STOCK[0] + Math.floor(roll() * (HUNT_STOCK[1] - HUNT_STOCK[0] + 1)));
   game.inventory.add(c.id, n);   // (stackable: the bag always has room)
   tallyWhole(c.id, n);
-  game.skills.addXp('diving', xpEach * n);
+  game.skills.addXp('diving', xpEach * n, 'resource');
   const name = getItem(c.id).name;
   game.msg(`A whole reef bed! You bring up ${n.toLocaleString('en-GB')} ${many(name.toLowerCase())} at once!`, 'level');
   game.banner?.(`<span class="big">Whole reef!</span>+${n.toLocaleString('en-GB')} ${name}`);

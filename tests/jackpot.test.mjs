@@ -43,6 +43,7 @@ test('a lucky swing brings the whole tree down: ten times every log left, XP for
   const tree = find(g, 'tree');
   tree.logsLeft = 15;
   const logs0 = g.inventory.count(tree.def.gives), xp0 = g.skills.xp.woodcutting;
+  const perLog = g.skills.xpAtLevel('woodcutting', tree.def.xp, 'resource');
   setJackpotRand(() => 0);   // the jackpot hits
   const going = resolveWoodcut(g, { obj: tree });
   assert.equal(going, false, 'nothing left to chop');
@@ -51,7 +52,7 @@ test('a lucky swing brings the whole tree down: ten times every log left, XP for
   const got = g.inventory.count(tree.def.gives) - logs0;
   // The swing's own log, then the 14 left ten times over (SEAM_MULT).
   assert.ok(got === 141 || got === 142, `1 + 14 x 10 logs (one more from a double): ${got}`);
-  assert.ok(g.skills.xp.woodcutting - xp0 >= tree.def.xp * 141 - 1e-6, 'XP for every log');
+  assert.ok(g.skills.xp.woodcutting - xp0 >= perLog * 141 - 1e-6, 'XP for every log');
   assert.ok(said.some((m) => /^The whole tree comes down at once: \d+ /.test(m)));
 });
 
@@ -60,6 +61,7 @@ test('a lucky swing breaks the whole seam free: ten times every ore left, and th
   const rock = find(g, 'copper_rock');
   rock.oresLeft = 12;
   const ore0 = g.inventory.count('copper_ore'), xp0 = g.skills.xp.mining;
+  const perOre = g.skills.xpAtLevel('mining', rock.def.xp, 'resource');
   setJackpotRand(() => 0);
   assert.equal(resolveMine(g, { obj: rock }), false);
   assert.equal(rock.depleted, true);
@@ -67,7 +69,7 @@ test('a lucky swing breaks the whole seam free: ten times every ore left, and th
   // The swing's own ore, then the 11 left ten times over (SEAM_MULT).
   assert.equal(SEAM_MULT, 10);
   assert.ok(got === 111 || got === 112, `1 + 11 x 10 ores (one more from a rich seam): ${got}`);
-  assert.ok(g.skills.xp.mining - xp0 >= rock.def.xp * 111 - 1e-6);
+  assert.ok(g.skills.xp.mining - xp0 >= perOre * 111 - 1e-6);
   assert.ok(said.some((m) => /^The whole seam breaks free: \d+ copper ore!$/.test(m)));
   // A gem rock rolls a gem for each piece.
   const gems = find(g, 'gem_rock');
@@ -161,11 +163,12 @@ test('every fishing spot can net a whole school of the fish you hooked, as often
   const catchOnce = () => { const t = tuna(); assert.equal(resolveFish(g, { obj: spot }), true, 'a spot never runs dry'); return tuna() - t; };
   // A lucky catch: the fish, and a whole school of them with XP for each.
   const xp0 = g.skills.xp.fishing;
+  const perFish = g.skills.xpAtLevel('fishing', spot.def.catches[0].xp, 'resource');
   setJackpotRand(() => 0);
   const got = catchOnce();
   // A school at any spot is sized like a whole seam: ten times a stock of 1-14 fish.
   assert.ok(got >= 1 + SEAM_MULT * WILD_STOCK[0] && got <= 2 + SEAM_MULT * WILD_STOCK[1], `the catch and a whole school: ${got}`);
-  assert.ok(g.skills.xp.fishing - xp0 >= spot.def.catches[0].xp * (got - 2) - 1e-6, 'XP for every fish');
+  assert.ok(g.skills.xp.fishing - xp0 >= perFish * (got - 2) - 1e-6, 'XP for every fish');
   assert.ok(said.some((m) => /^It was a whole school of tuna: you land \d+ at once!/.test(m)), said.slice(-3).join(' | '));
   assert.equal(g.fishSchools.netted, 1);
   // An unlucky one: just the fish (one, or two on a big catch).

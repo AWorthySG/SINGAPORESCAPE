@@ -322,7 +322,7 @@ export class Home {
     this.tiers[key]++;
     this.refresh();
     const xp = makeXp(g, 'construction', next.xp || 0);
-    if (xp > 0) g.skills.addXp('construction', xp);
+    if (xp > 0) g.skills.addXp('construction', xp, 'resource');
     g.spawnSparkle?.(g.player, '#e4c48e', 14);
     g.bus.emit('sfx', 'make:construction');
     g.msg(`You build: ${next.name}. ${next.desc}.`, 'level');

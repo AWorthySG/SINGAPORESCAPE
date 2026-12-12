@@ -170,8 +170,8 @@ test('skill teleports open at 50 and share a cooldown', () => {
 
 test('farming and firemaking unlocks apply', () => {
   const g = newGame();
-  setLevel(g, 'farming', 5); assert.equal(growTicks(g, 100), 100);
-  setLevel(g, 'farming', 99); assert.equal(growTicks(g, 100), 75);
+  setLevel(g, 'farming', 5); assert.equal(growTicks(g, 100), 91);
+  setLevel(g, 'farming', 99); assert.equal(growTicks(g, 100), 68);
   setLevel(g, 'firemaking', 10);
   const fire = { lifetime: 100 };
   afterFireLit(g, fire, 'logs');
@@ -180,7 +180,7 @@ test('farming and firemaking unlocks apply', () => {
   const patch = g.world.objects.find((o) => o.def.type === 'farm' && !o.crop);
   g.inventory.add('chilli_seed', 1);
   assert.ok(g.plantSeed(patch, 'chilli_seed'));
-  assert.ok(patch.growLeft < 50, `quicker growth (${patch.growLeft})`);
+  assert.equal(patch.growLeft, 34, 'the gathering rate and 25% time reduction apply before rounding');
   assert.equal(patch.growTotal, patch.growLeft, 'the animation uses the adjusted planting time');
   assert.equal(farmProgress(patch), 0, 'a fast-growing crop still starts as newly planted');
   patch.growLeft--;
@@ -213,7 +213,7 @@ test('past level 99 every unlock keeps growing, to x1.5 at level 9999 and on to 
   assert.deepEqual(Object.keys(mine).sort(), ['double', 'keep'], 'no new kinds of effect');
   const g = newGame();
   setLevel(g, 'farming', MAX_LEVEL);
-  assert.equal(growTicks(g, 100), 63, 'crops grow 37.5% faster at 9999 (still under the 50% limit)');
+  assert.equal(growTicks(g, 100), 57, 'the gathering rate stacks with the 37.5% reduction at 9999');
   assert.match(unlockTipText('mining', MAX_LEVEL), /each bonus now x1\.50 as strong/);
   assert.doesNotMatch(unlockTipText('mining', 99), /as strong|keep growing/);
   // Up to level 198 it has grown by under 0.5%, which would read "x1.00": the

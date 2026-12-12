@@ -151,7 +151,10 @@ test('a hive: stocked with a frame (two ticks), filled on its own clock, harvest
   g.defaultObjectAction(h); step(g, 3);
   assert.equal(g.skills.xp.beekeeping, xp1);
   assert.ok(said.some((m) => m.includes('busy filling')));
-  step(g, APIARY_BY_ID.kampong.fill);
+  assert.equal(h.fillTotal, Math.round(APIARY_BY_ID.kampong.fill / 1.10));
+  step(g, h.fillLeft - 1);
+  assert.equal(g.bees.state(h), 'filling');
+  step(g, 1);
   assert.equal(g.bees.state(h), 'full');
   // Full, but no smoker: the bees aren't disturbed.
   g.defaultObjectAction(h); step(g, 4);
@@ -194,7 +197,7 @@ test('a honey flow: about one harvest in 20 the frame gives its honey many times
     const xp0 = g.skills.xp.beekeeping;
     assert.ok(g.bees.harvest(h));
     assert.ok(g.inventory.count('wildflower_honey') >= 2 + 2 * 10, 'ten times the jars again');
-    assert.ok(g.skills.xp.beekeeping - xp0 >= g.skills.xpAtLevel('beekeeping', APIARY_BY_ID.kampong.harvestXp) * 22 * 0.99);
+    assert.ok(g.skills.xp.beekeeping - xp0 >= g.skills.xpAtLevel('beekeeping', APIARY_BY_ID.kampong.harvestXp, 'resource') * 22 * 0.99);
   } finally { setJackpotRand(Math.random); NODE_JACKPOT.on = false; }
 });
 
@@ -209,7 +212,7 @@ test('auto gather tends the whole apiary: harvests the full hives and stocks the
   step(g, 60);
   assert.ok(ap.hives.every((o) => o.frame), 'every hive stocked');
   assert.equal(g.autoGatherStatus(), 'Beekeeping');
-  step(g, APIARY_BY_ID.kampong.fill + 60);
+  step(g, g.bees.fillTicks(APIARY_BY_ID.kampong));   // one filling cycle after the initial stocking window
   assert.ok(g.inventory.count('wildflower_honey') >= 6 * 2, 'every hive harvested once');
   assert.ok(ap.hives.every((o) => o.frame), 'and stocked again');
 });

@@ -19,6 +19,7 @@ function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
+const tunaLevel = OBJECTS.harpoon_spot.catches.find((c) => c.id === 'raw_tuna').level;
 function newGame() {
   globalThis.localStorage = fakeStorage();
   clearSave();
@@ -28,7 +29,7 @@ function newGame() {
   g.ui = new Proxy({}, { get: () => () => {} });
   g.npcs = [];   // nothing to interrupt the fishing
   g.fishSchools.rand = mulberry32(7);   // its own rolls, pinned
-  g.skills.xp.fishing = xpForLevel(40);
+  g.skills.xp.fishing = xpForLevel(tunaLevel);
   for (const id of ['harpoon', 'small_net', 'fishing_rod']) if (!g.inventory.has(id)) g.inventory.add(id, 1);
   g.playMs = 0.5 * 10 * 60 * 1000;   // noon
   return g;
@@ -88,13 +89,16 @@ test('netting the school: 250-650 fish at once, XP for each, and it is used up',
   fs.rand = () => 0.1;   // under the 1 in 2: the next catch nets it
   const xpCalls = [];
   const addXp = g.skills.addXp.bind(g.skills);
-  g.skills.addXp = (id, amt) => { xpCalls.push([id, amt]); return addXp(id, amt); };
+  g.skills.addXp = (id, amt, source) => { xpCalls.push([id, amt]); return addXp(id, amt, source); };
+  const listed = OBJECTS.harpoon_spot.catches.find((c) => c.id === 'raw_tuna').xp;
+  const xp0 = g.skills.xp.fishing, perFish = g.skills.xpAtLevel('fishing', listed, 'resource');
   const t0 = tuna(g);
   const n = fs.onCatch(spot, 1);
   assert.ok(n >= SCHOOL_HAUL[0] && n <= SCHOOL_HAUL_MAX, `a haul of 250-650 (${n})`);
-  assert.equal(n, Math.min(SCHOOL_HAUL_MAX, s.size + haulBonus(40, null)));
+  assert.equal(n, Math.min(SCHOOL_HAUL_MAX, s.size + haulBonus(tunaLevel, null)));
   assert.equal(tuna(g) - t0, n, 'all of them in the bag');
-  assert.deepEqual(xpCalls, [['fishing', OBJECTS.harpoon_spot.catches.find((c) => c.id === 'raw_tuna').xp * n]], 'XP for each fish');
+  assert.deepEqual(xpCalls, [['fishing', listed * n]], 'one award for the school');
+  assert.ok(Math.abs(g.skills.xp.fishing - xp0 - perFish * n) < 1e-6, 'resource XP for every fish');
   assert.ok(said.some((m) => m.startsWith(`You land the whole school: ${n} tuna`)), 'told in the chat');
   assert.equal(fs.at(spot), null, 'used up');
   assert.equal(fs.onCatch(spot, 1), 0, 'nothing more to net');
@@ -137,7 +141,7 @@ test('a catch nets the school about 1 in 2 times (the owner doubled it from 1 in
     const s = fs.spawn(spot); s.until = Infinity;
     tries++;
     if (fs.onCatch(spot, 1) > 0) netted++;
-    // Held at level 40: a school's XP levels you up, and out-levelling the
+    // Held at the tuna unlock: a school's XP levels you up, and out-levelling the
     // fish raises the chance (jackpot.js outlevelJackpotBonus).
     g.skills.xp.fishing = xp0;
   }
@@ -165,7 +169,7 @@ test('the rest of a partially netted school stays available', () => {
   assert.equal(fs.onCatch(spot, 1), 0);
   assert.equal(fs.at(spot), s, 'still there');
   g.inventory.canAdd = (id, qty) => qty;
-  assert.equal(fs.onCatch(spot, 1), s.size + haulBonus(40, null) - 3);
+  assert.equal(fs.onCatch(spot, 1), s.size + haulBonus(tunaLevel, null) - 3);
   assert.equal(fs.at(spot), null);
   assert.equal(fs.netted, 1);
 });

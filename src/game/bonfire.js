@@ -82,7 +82,7 @@ export function burnAll(game, kinds, limit = Infinity) {
     if (coins) game.inventory.add('coins', coins);
   } finally { if (held) game.inventory.release(); }
   if (!burned) return 0;
-  game.skills.addXp('firemaking', xp);
+  game.skills.addXp('firemaking', xp, 'resource');
   game.bus.emit('sfx', 'make:firemaking');
   const size = fireLogs(here);
   game.msg(burned > 1

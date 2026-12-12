@@ -194,7 +194,7 @@ test('the table makes runes from essence at the making XP; "Enchant all here" ma
   g.startRecipe('enchanting', r, t, 1);
   for (let i = 0; i < 4 && g.player.action; i++) g.update(TICK_MS);
   assert.equal(g.inventory.count('air_rune'), r.qty);
-  assert.ok(Math.abs(g.skills.xp.enchanting - xp0 - g.skills.xpAtLevel('enchanting', makeXp(g, 'enchanting', r.xp))) < 1e-6);
+  assert.ok(Math.abs(g.skills.xp.enchanting - xp0 - g.skills.xpAtLevel('enchanting', makeXp(g, 'enchanting', r.xp), 'resource')) < 1e-6);
   // With fire runes and essence for a glyph in the pack, Do all still only turns essence into runes.
   g.inventory.add('fire_rune', 40);
   const job = nextJob(g, 'enchanting');

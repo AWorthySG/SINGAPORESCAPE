@@ -54,7 +54,7 @@ function spotHTML(game, key) {
   let html = `<div class="bld-spot"><div class="bld-now"><b>${esc(line.name)}: ${esc(now.name)}</b><small>${esc(now.desc || '')}</small></div>`;
   if (!next) return `${html}<div class="bld-done">Fully built</div></div>`;
   const lvl = game.skills.level('construction'), need = next.level || 1;
-  const xp = Math.round(game.skills.xpAtLevel('construction', makeXp(game, 'construction', next.xp || 0)));
+  const xp = Math.round(game.skills.xpAtLevel('construction', makeXp(game, 'construction', next.xp || 0), 'resource'));
   const why = h.whyNot(key);
   const mats = [...Object.entries(next.cost?.items || {}).map(([id, n]) => matChip(game, id, n)), next.cost?.coins ? matChip(game, 'coins', next.cost.coins) : ''].join('');
   html += `<div class="bld-next"><div class="bld-next-head"><span>Next: <b>${esc(next.name)}</b></span>`

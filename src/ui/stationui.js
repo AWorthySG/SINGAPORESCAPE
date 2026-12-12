@@ -36,7 +36,7 @@ export function recipeDetails(game, skill, kind, recipe) {
   const batches = Math.min(...inputs.map(({ qty, available }) => Math.floor(available / qty)));
   return {
     result: r.result, label: r.label || getItem(r.result).name, yield: r.qty || 1, level, requiredLevel: r.level, tool, inputs, batches,
-    xp: Math.round(game.skills.xpAtLevel(skill, makeXp(game, skill, r.xp, r.result))),
+    xp: Math.round(game.skills.xpAtLevel(skill, makeXp(game, skill, r.xp, r.result), 'resource')),
     ready: level >= r.level && (!tool || tool.ready) && batches > 0,
   };
 }

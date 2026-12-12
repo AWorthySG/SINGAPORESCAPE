@@ -213,7 +213,7 @@ export class FishSchools {
     recordFishHaul(g, fishId, n);
     tallyWhole(fishId, n);   // never copied by an unlock double (skillunlocks.js)
     const xpEach = (obj.def.catches.find((c) => c.id === fishId)?.xp || 0) * xpMult;
-    g.skills.addXp('fishing', xpEach * n);
+    g.skills.addXp('fishing', xpEach * n, 'resource');
     if (wild || n === want) this.netted++;
     const name = getItem(fishId).name.replace(/^Raw /, '');
     const banner = n === want ? 'Whole school!' : 'School catch!';
