@@ -1,3 +1,4 @@
+import { formatNumber } from '../core/utils.js';
 import { islandPhotoArt, ISLAND_BY_ID, LANDINGS, LOOMS, PATTERNS, PHOTO_ASSIGNMENTS, VOYAGES } from '../data/islandlife.js';
 import { PHOTO_WALKS } from '../data/photowalks.js';
 import { activePhotoWalk, cancelPhotoWalk, photographyBook, photoThumbnail, startPhotoWalk } from '../game/photowalk.js';
@@ -101,27 +102,28 @@ export function openIslandSkill(ui, skill, { back } = {}) {
           const charter = prerequisite && !book.voyages.includes(prerequisite.id) ? ` · Chart ${LANDINGS[prerequisite.to].name} first` : '';
           const certificate = islandPractised(game, 'sailing', entry.id) ? ' · Certificate earned' : '';
           const action = atIslandSite(game, dock) ? button('Practise pilotage', 'pilot:' + entry.id, !sailingPracticeRequirementsMet(game, entry)) : go(dock);
-          return row(entry.name, `Level ${entry.level}${islandHourText(game, skill, entry.id)} · ${dock.name}${certificate}${charter} · ${entry.detail}`, action);
+          return row(entry.name, `Level ${formatNumber(entry.level)}${islandHourText(game, skill, entry.id)} · ${dock.name}${certificate}${charter} · ${entry.detail}`, action);
         }).join('')
         + (book.voyages.includes('cove') && atIslandSite(game, LANDINGS.cove) ? '<h3>Cove finds</h3>' + COVE_FIND.map((f) =>
           row(f.name, book.cove.includes(f.id) ? 'Recorded' : getItem(f.item).name, button('Explore', 'cove:' + f.id, !ready || book.cove.includes(f.id)))).join('') : '');
     }
     if (skill === 'photography') {
       const active = activePhotoWalk(game), { completed } = photographyBook(game);
-      const next = active && (atIslandSite(game, active.stop, active.stop.range)
+      const paused = active && lvl < active.walk.level;
+      const next = paused ? '' : active && (atIslandSite(game, active.stop, active.stop.range)
         ? button('Open viewfinder', 'photo-walk-camera:', !ready || !game.photoCamera) : go(active.stop));
-      const current = active ? row(active.walk.name, `Stop ${active.progress.step + 1}/${active.walk.stops.length} · ${active.stop.name}`,
+      const current = active ? row(active.walk.name, paused ? `Reach level ${formatNumber(active.walk.level)} to resume, or cancel to start another walk.` : `Stop ${active.progress.step + 1}/${active.walk.stops.length} · ${active.stop.name}`,
         next + button('Cancel walk', 'photo-walk-cancel:')) : '';
       const walks = PHOTO_WALKS.map((walk) => {
         const count = completed[walk.id];
-        return row(walk.name, `Level ${walk.level}${islandHourText(game, skill, walk.id)} · ${walk.stops.length} stops${count ? ` · Completed ${count}×` : ''}`,
+        return row(walk.name, `Level ${formatNumber(walk.level)}${islandHourText(game, skill, walk.id)} · ${walk.stops.length} stops${count ? ` · Completed ${count}×` : ''}`,
           button('Start walk', 'photo-walk-start:' + walk.id, !!active || !ready || lvl < walk.level));
       }).join('');
       return '<h3>Photo walks</h3><p>Visit each stop to earn repeatable Photography XP and build your portfolio. Framing and dusk can improve a shot.</p>' + current + walks
         + '<h3>Album and commissions</h3><p>Collect a print on your first visit. Return on another day for a paid postcard commission.</p>' +
         PHOTO_ASSIGNMENTS.map((p) => {
           const collected = book.photos.includes(p.id), done = islandClaimed(game, 'photo:' + p.id);
-          const hint = collected ? (done ? 'Print collected · Submitted today' : 'Print collected · ' + islandPayout(game, skill, Math.round(p.xp * 1.5)) + ' coins for a new postcard') : 'Level ' + p.level;
+          const hint = collected && lvl >= p.level ? (done ? 'Print collected · Submitted today' : 'Print collected · ' + islandPayout(game, skill, Math.round(p.xp * 1.5)) + ' coins for a new postcard') : 'Level ' + p.level;
           return row(`<img class="island-assignment-art" src="${photoThumbnail(game, p.id) || islandPhotoArt(p)}" alt="">` + p.name, hint + ' · ' + p.detail,
             done ? '' : atIslandSite(game, p, p.range)
               ? button('Open camera', 'camera:', lvl < p.level || !game.photoCamera) : go(p));
@@ -138,15 +140,15 @@ export function openIslandSkill(ui, skill, { back } = {}) {
           : go(station);
         const display = completed ? button(hung ? 'Take down' : 'Hang at home', 'textile-display:' + p.id, !game.home?.owned) : '';
         const home = hung ? ' · On display in Kranji' : completed && !game.home?.owned ? ' · Buy your plot in Kranji to hang it' : '';
-        return row(swatch(p, printed === p.id) + p.name, `Level ${p.level}${p.free ? '' : islandHourText(game, skill, 'project:' + p.id)} · ${supplies}${completed ? ' · Finished' : ''}${home}`, work + display);
+        return row(swatch(p, printed === p.id) + p.name, `Level ${formatNumber(p.level)}${p.free ? '' : islandHourText(game, skill, 'project:' + p.id)} · ${supplies}${completed ? ' · Finished' : ''}${home}`, work + display);
       });
-      return LOOMS.map((site) => row(site.name, site.level === 1 ? 'Try a free sampler or bring a farmed dye and 8 coins for cotton.' : 'Level 8 · Paid scarf orders and larger cloth projects.',
+      return LOOMS.map((site) => row(site.name, site.level === 1 ? 'Try a free sampler or bring a farmed dye and 8 coins for cotton.' : `Level ${site.level} · Paid scarf orders and larger cloth projects.`,
         atIslandSite(game, site) ? '' : go(site))).join('') + projects[0] + '<h3>Scarf patterns</h3>'
         + '<p>Practise any pattern you can make. Chinatown orders pay once per pattern each day.</p>' + PATTERNS.map((p) => {
           const known = book.patterns.includes(p.id), made = islandClaimed(game, 'order:' + p.id);
           const dye = game.inventory.count(p.dye), coins = game.inventory.count('coins');
           const actions = (workshop ? button('Print scarf', 'print:' + p.id, !ready || lvl < p.level || dye < 1 || coins < 8) : '')
-            + (workshop?.level >= 8 && known ? button(made ? 'Order filled today' : 'Fill order', 'order:' + p.id, made || !ready || lvl < p.level || dye < 2 || coins < 16) : '')
+            + (workshop?.level >= LOOMS[1].level && known ? button(made ? 'Order filled today' : 'Fill order', 'order:' + p.id, made || !ready || lvl < p.level || dye < 2 || coins < 16) : '')
             + (known ? button(book.scarf === p.id ? 'Remove' : 'Wear', 'wear:' + p.id) : '');
           const offer = known && !made ? ` · Order: 2 dye + 16 coins for ${islandPayout(game, skill, Math.round(p.xp * 1.5))} coins` : '';
           const reward = p.reward ? ` · Order reward: ${itemSourceButtonHTML(p.reward, getItem(p.reward).name)}` : '';
@@ -171,7 +173,7 @@ export function openIslandSkill(ui, skill, { back } = {}) {
     const progress = milestone || unlocked ? row('Skill milestones',
       milestone ? `Level ${milestone.level} · ${milestone.desc}` : 'All milestones earned',
       unlocked ? button('Skill teleport', 'teleport:', !islandReady(game)) : '') : '';
-    body.innerHTML = `<div class="island-panel" style="--island-accent:${info.color}"><header>${skillIconSVG(skill, 32)}<div><b>${info.name} · Level ${game.skills.level(skill)}</b><small>${info.desc}</small><small>Combat · ${lifePerkText(skill, level)}${next ? ' · Level ' + next.level + ': ' + next.text : ''}</small></div></header>
+    body.innerHTML = `<div class="island-panel" style="--island-accent:${info.color}"><header>${skillIconSVG(skill, 32)}<div><b>${info.name} · Level ${formatNumber(level)}</b><small>${info.desc}</small><small>Combat · ${lifePerkText(skill, level)}${next ? ' · Level ' + next.level + ': ' + next.text : ''}</small></div></header>
       <div class="island-status" role="status">${message}</div>${sailingAttempt ? sailingLesson(sailingAttempt) : textileAttempt ? textileLesson() : islandProgressHTML(game, skill) + progress + islandMarketHTML(game, skill) + page()}</div>`;
     bindIslandMarket(body, (nextSkill) => openIslandSkill(ui, nextSkill));
     for (const item of body.querySelectorAll('[data-item-source]')) {

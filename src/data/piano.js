@@ -1,4 +1,5 @@
 import { CHILDHOOD_PIANO } from './piano-childhood.js';
+import { spaceResources } from './resourcelevels.js';
 
 // Right-hand arrangements for the stage's C4 to C5 keyboard.
 // Each row is a bar. A bare pitch is a quarter note; pairs give pitch and beats.
@@ -14,7 +15,7 @@ function score(info, bars) {
   return { ...info, notes, measureStarts };
 }
 
-export const PIANO_SCORES = [
+export const PIANO_SCORES = spaceResources([
   score({ id: 'mary', name: 'Mary Had a Little Lamb', level: 1, xp: 20, bpm: 96, beatsPerBar: 4, keySignature: 'C' }, [
     [64, 62, 60, 62],
     [64, 64, [64, 2]],
@@ -158,6 +159,6 @@ export const PIANO_SCORES = [
     [[67, 4]],
   ]),
   ...CHILDHOOD_PIANO.map(([info, bars]) => score(info, bars)),
-];
+]);
 
 export const pianoScoreById = (id) => PIANO_SCORES.find((score) => score.id === id) || null;

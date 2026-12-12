@@ -111,7 +111,7 @@ test('advanced pilots respect their level, chart and dock and appear in the skil
 
 test('the Ubin certificate unlocks direct charted passage without XP or another freight payment', () => {
   const game = fresh();
-  game.skills.xp.sailing = xpForLevel(25);
+  game.skills.xp.sailing = xpForLevel(SAILING_PRACTICE.find((p) => p.id === 'ubin_creeks').level);
   moor(game, 'changi');
   assert.equal(finishVoyage(game, 'ubin', VOYAGES[0].course), true);
   assert.equal(finishVoyage(game, 'changi', VOYAGES[1].course), true);

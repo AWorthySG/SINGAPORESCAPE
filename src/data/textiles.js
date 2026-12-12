@@ -1,3 +1,5 @@
+import { spaceResources } from './resourcelevels.js';
+
 export const TEXTILE_METHODS = [
   { id: 'stamp', name: 'Stamp wax', use: 'A carved block repeats one motif.' },
   { id: 'canting', name: 'Draw with a canting', use: 'A fine wax pen traces narrow outlines.' },
@@ -23,7 +25,7 @@ export const TEXTILE_SWATCHES = {
 };
 
 // The market supplies one practice cloth. Chinatown has room for larger pieces and several dye baths.
-export const TEXTILE_PROJECTS = [
+export const TEXTILE_PROJECTS = spaceResources([
   { id: 'market_sampler', name: 'Market wax-resist sampler', level: 1, xp: 4, free: true, coins: 0, dyes: [],
     art: 'chilli', hue: 0, colours: ['#934b49', '#f8e2a4', '#cd7158'], motif: 'flower', steps: [stamp, dip] },
   { id: 'kampong_panel', name: 'Kampong floral panel', level: 25, xp: 400, coins: 24, dyes: [['chilli', 1], ['pandan_leaves', 2]],
@@ -34,7 +36,7 @@ export const TEXTILE_PROJECTS = [
     art: 'pandan', hue: 102, colours: ['#414d88', '#e6d7ed', '#78a396'], motif: 'wave', steps: [brush, dip, canting, stamp, dip] },
   { id: 'heritage_hanging', name: 'Heritage gallery hanging', level: 99, xp: 2080, coins: 40, dyes: [['mangosteen', 3], ['butterfly_pea', 2]],
     art: 'sireh', hue: 55, colours: ['#5b4267', '#f2dfa2', '#cb7781'], motif: 'star', steps: [canting, dip, brush, stamp, dip, canting, dip] },
-  // Past 99: bigger cloths in the endgame crops' colours, paying more a step (as the newest rocks and trees do).
+  // Past tier 99: bigger cloths in the endgame crops' colours, paying more a step (as the newest rocks and trees do).
   { id: 'garden_city_hanging', name: 'Garden city hanging', level: 150, xp: 5800, coins: 48, dyes: [['torch_ginger', 12], ['black_nutmeg', 8]],
     art: 'pandan', hue: 40, colours: ['#3f5e3c', '#f4dca0', '#d1665f'], motif: 'flower', steps: [stamp, dip, canting, brush, dip, stamp, canting, dip] },
   { id: 'starlit_sarong', name: 'Starlit sarong', level: 200, xp: 13000, coins: 56, dyes: [['starbloom', 4], ['butterfly_pea', 6]],
@@ -43,4 +45,4 @@ export const TEXTILE_PROJECTS = [
     art: 'chilli', hue: 200, colours: ['#4b3f6b', '#f1e6f8', '#c9a4d8'], motif: 'wave', steps: [brush, dip, canting, stamp, dip, brush, canting, dip, stamp, dip] },
   { id: 'eternal_lotus_hanging', name: 'Eternal lotus hanging', level: 500, xp: 41000, coins: 80, dyes: [['eternal_lotus', 5], ['starbloom', 7]],
     art: 'sireh', hue: 20, colours: ['#6b4a2a', '#f8e7b0', '#e2a75c'], motif: 'tile', steps: [canting, dip, stamp, brush, dip, canting, stamp, dip, brush, canting, stamp, dip] },
-];
+]);

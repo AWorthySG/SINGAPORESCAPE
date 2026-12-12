@@ -36,7 +36,7 @@ test('terrain search reaches every spot beyond the nearby picker and matches yie
   assert.equal(iron.marker.obj, remote, 'select the real object for Go, not a copy or a spent event');
   assert.equal(iron.district, 'Changi Coast');
   assert.equal(iron.distance, 43);
-  assert.match(iron.needs, /Mining 15/);
+  assert.match(iron.needs, /Mining 60/);
   assert.match(iron.needs, /pickaxe/);
   assert.equal(iron.unavailable, true);
   assert.deepEqual(find('   '), []);
@@ -62,8 +62,8 @@ test('nearest usable first rechecks tools, levels, regrowth and distance without
   const game = mapGame([trout, farther, nearer]);
   const find = createTerrainSearch(game);
   assert.deepEqual(find('fish').map((r) => r.marker.obj), [nearer, farther, trout]);
-  assert.match(find('raw trout')[0].needs, /Fishing 20/);
-  game.skills.level = () => 30;
+  assert.match(find('raw trout')[0].needs, /Fishing 100/);
+  game.skills.level = () => 100;
   game.hasTool = (tag) => tag !== 'rod';
   assert.match(find('trout')[0].blocked, /fishing rod/);
   assert.equal(find('fish')[0].marker.obj, nearer);
@@ -73,7 +73,7 @@ test('nearest usable first rechecks tools, levels, regrowth and distance without
   assert.equal(find('fish')[0].marker.obj, farther);
   const oak = node('oak', 2), other = node('oak', 8);
   const trees = mapGame([oak, other]);
-  trees.skills.level = () => 20;
+  trees.skills.level = () => oak.def.level;
   const grove = createTerrainSearch(trees);
   oak.depleted = true;
   assert.equal(grove('oak logs')[0].marker.obj, other);

@@ -127,10 +127,10 @@ test('life-skill jewellery can be crafted, restored and earned from paid textile
     }
   }
 
-  const workshop = LOOMS.find((site) => site.level === 8);
+  const workshop = LOOMS[1];
   g.player.x = g.player.tx = workshop.x;
   g.player.y = g.player.ty = workshop.y;
-  g.skills.xp.textile_arts = xpForLevel(22);
+  g.skills.xp.textile_arts = xpForLevel(Math.max(...PATTERNS.map((p) => p.level)));
   g.inventory.add('coins', 100);
   for (const p of PATTERNS.filter((row) => row.reward)) {
     g.inventory.add(p.dye, 5);

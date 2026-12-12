@@ -3,7 +3,9 @@ import { fieldGearId } from '../data/fieldMaterials.js';
 import { agilityMarkChance, specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { bossPracticeTip, knownBossMove } from './bosspractice.js';
 import { updateFirstJourney } from './firstjourney.js';
-import { agilityClipId, getObject, OBJECTS } from '../data/objects.js';   // quest guides read node levels
+import { agilityClipId, OBJECTS } from '../data/objects.js';   // quest guides read node levels
+import { resourceTier } from '../data/resourcelevels.js';
+import { SMELT } from '../data/smithing.js';
 import { gatheringSource } from '../data/gatheringLayout.js';
 import { EventBus } from '../core/events.js';
 import { gameNow } from '../core/loop-controller.js';
@@ -90,7 +92,7 @@ import { PRAYER_BY_ID, FAITH_BASE } from '../data/prayers.js';
 import * as Bless from './blessings.js';
 import { isBone, boneXp, BONE_IDS, countBones, championBoneQty, RARE_BOSS_BONES, RARE_BONE_CHANCE, RARE_BONE_QTY, ALTAR_XP_MULT, ALTAR_RANGE } from '../data/bones.js';
 import {
-  resolveWoodcut, resolveMine, resolveFish, resolveCook,
+  resolveWoodcut, resolveMine, resolveFish, resolveCook, COOKING,
   resolveSmelt, smeltBatch, resolveSmith, resolveFiremake, resolveCraft, resolveDish,
   resolveHunt, resolveRecipe,
 } from './skilling.js';
@@ -160,7 +162,7 @@ import { payMoral, chooseQuest } from './questchoices.js';   // Good / Evil choi
 import * as Life from './npclife.js';   // living NPCs, region reputation, consequences (npclife.js)
 import { repPriceMult, repTitleText } from './reputation.js';
 import { consequencePriceMult, followBukitTimahShortcut, PAGODA_SHORTCUT_ACTION } from './consequences.js';
-import { Gathering } from './gathering.js';   // gathering streaks, lucky finds, skilling contracts
+import { Gathering, nodeLevel } from './gathering.js';   // gathering streaks, lucky finds, skilling contracts
 import { FishSchools } from './fishschool.js';   // schools of fish visiting the spots
 import { bossToolDrop } from './bosstools.js';   // world bosses drop gathering tools of their level
 import { levelHaul } from './levelhaul.js';   // a bigger haul as your gathering level rises
@@ -528,10 +530,10 @@ const MAKE_RESOLVE = { cook: resolveCook, cookdish: resolveDish, smith: resolveS
 const GATHER_FAST = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', ...MAKE_FAST]);
 // Thieving's numbers (Game.pickpocket, Game.stealFromStall), shared with the
 // skill guide's XP an hour (xprate.js) so the two can't drift apart.
-/** XP an ordinary pocket pays: it grows with level only up to 99 (past that the life-skill rate in addXp takes over). */
-export const pickpocketXp = (lvl) => Math.round((8 + Math.min(lvl, 99)) * 1.25);
-/** A theft's chance at a stall: a half at its level (or the stall's own `sure`), more with each level over, at most 95%. */
-export const stallChance = (def, lvl) => Math.min(0.95, (def.sure || 0.5) + (lvl - (def.level || 1)) * 0.012);
+/** A pocket's base XP follows the first 99 resource tiers. The general life-skill XP boost still uses player level. */
+export const pickpocketXp = (lvl) => Math.round((8 + Math.min(resourceTier(lvl), 99)) * 1.25);
+/** Stalls get easier as you pass their tier, up to a 95% chance. */
+export const stallChance = (def, lvl) => Math.min(0.95, (def.sure || 0.5) + (resourceTier(lvl) - resourceTier(def.level || 1)) * 0.012);
 export const STALL_STUN_TICKS = 3;   // caught at a stall: stunned this long
 // Ticks you get to answer a Knowledge Strike before the boss's special lands (~7s).
 const KS_TICKS = 12;
@@ -5624,10 +5626,8 @@ export class Game {
     }
     // Pickpocketing never fails any more (life skills never fail).
     {
-      let coins = randInt(3, 12) + Math.floor(lvl * 1.5);
+      let coins = randInt(3, 12) + Math.floor(resourceTier(lvl) * 1.5);
       this.inventory.add('coins', coins);
-      // XP grows with level only up to 99; past that the life-skill rate in
-      // addXp takes over (it used to keep growing, on top of the steeper curve).
       // Thieving's own multiple and Light fingers' coins: thieving.js.
       coins += payTheft(this, pickpocketXp(lvl), lvl, specialtyRate(this, 'pickpocket'));
       this.addEvil(1); // theft tips you toward evil
@@ -8603,8 +8603,7 @@ export class Game {
   harvestPatch(obj) {
     const c = cropFor(obj.crop);
     const lvl = this.skills.level('farming');
-    // Green fingers: higher levels coax a little more from each patch (50% at
-    // the crop's level + 50, then on to 75% at level 9999 and 100%: trades.js).
+    // Green fingers grows from this crop's unlock, even for late-game seeds.
     const rolled = randInt(c.yield[0], c.yield[1]);
     // ...and a working hive nearby pollinates it now and then (Beekeeping, beekeeping.js).
     const n = rolled + (Math.random() < greenFingersChance(lvl, c.level) ? 1 : 0) + extraCrop(this) + (this.bees?.pollinated(obj) || 0);
@@ -8928,7 +8927,17 @@ export class Game {
     if (!q) return { text: '', kind: 'none' };
     const inv = (item) => this.inventory.count(item);
     const npc = (npcId, verb = 'Talk to') => ({ kind: 'npc', npcId, text: `${verb} ${getNpc(npcId).name}` });
-    const obj = (objId, text) => ({ kind: 'obj', objId, text });
+    const required = (skill, level, action) => this.skills.level(skill) < level
+      ? { text: `Reach ${SKILL_BY_ID[skill].name} ${level} to ${action}`, kind: 'none' } : null;
+    const obj = (objId, text, action) => {
+      const d = OBJECTS[objId];
+      if (d?.skill && (d.level || d.catches)) {
+        const locked = required(d.skill, nodeLevel(d), action || `${d.verb.toLowerCase()} ${d.name.toLowerCase()}`);
+        if (locked) return locked;
+      }
+      return { kind: 'obj', objId, text };
+    };
+    const steelGate = () => required('smithing', SMELT.find((r) => r.result === 'steel_bar').level, 'smelt steel');
     const giver = { life_skills: 'skills_tutor', life_skills_adv: 'skills_tutor', life_skills_wild: 'skills_tutor', redemption: 'light_priestess', corruption: 'shadow_broker' }[id] || 'guide';
     if (q.state === 'done') return { text: 'Complete', kind: 'none' };
     if (q.state !== 'active') {
@@ -8967,12 +8976,17 @@ export class Game {
               if (short('copper_ore')) return obj('copper_rock', `${st.name}: mine copper ore (${inv('copper_ore')}/${left})`);
               if (short('tin_ore')) return obj('tin_rock', `${st.name}: mine tin ore (${inv('tin_ore')}/${left})`);
               break;
-            case 'steel_bar':
+            case 'steel_bar': {
+              const gate = steelGate();
+              if (gate) return gate;
               if (short('iron_ore')) return obj('iron_rock', `${st.name}: mine iron ore (${inv('iron_ore')}/${left})`);
               if (short('coal', 2)) return obj('coal_rock', `${st.name}: mine coal (${inv('coal')}/${left * 2})`);
               break;
+            }
             case 'anchovy': if (short('raw_anchovy')) return obj('fishing_spot', `${st.name}: catch raw anchovies (${inv('raw_anchovy')}/${left})`); break;
-            case 'trout': if (short('raw_trout')) return obj('rod_spot', `${st.name}: catch raw trout (${inv('raw_trout')}/${left})`); break;
+            case 'trout':
+              if (short('raw_trout')) return obj('rod_spot', `${st.name}: catch raw trout (${inv('raw_trout')}/${left})`);
+              return required('cooking', COOKING.raw_trout.level, 'cook trout') || obj('range', lesson);
             case 'attack_potion':
               if (!inv('chilli')) return growChilli();
               if (!inv('vial')) return buy('vial', 'a vial');
@@ -8987,8 +9001,7 @@ export class Game {
           return obj(SOURCE[st.need.item] || 'tree', lesson);
         }
         if (st.skill === 'firemaking') {
-          const log = this.inventory.slots.find((sl) => sl && getItem(sl.id).tags?.includes('log'));
-          return log ? { kind: 'light', text: 'Firemaking: light your logs' } : obj('tree', 'Firemaking: chop some logs first');
+          return this.burnableLogs().length ? { kind: 'light', text: 'Firemaking: light your logs' } : obj('tree', 'Firemaking: chop some logs first');
         }
         if (st.skill === 'hunter') return this.hasTool('snare') ? obj('bird_snare', 'Hunter: check a bird snare') : buy('hunting_snare', 'a hunting snare');
         return npc(giver);
@@ -9002,11 +9015,9 @@ export class Game {
         // and two coal, walking rock -> furnace -> rock for each bar).
         const left = 8 - inv('steel_bar');
         if (left <= 0) return npc('guide', 'Hand in to');
-        // Steel needs Smithing 30, iron Mining 15 and coal its own level: until then auto
-        // quest sets this aside (as Island Provisions does) rather than smelt iron bars.
-        const needs = [['smithing', 30, 'smelt steel'], ['mining', getObject('iron_rock').level, 'mine iron'], ['mining', getObject('coal_rock').level, 'mine coal']]
-          .find(([sk, lv]) => this.skills.level(sk) < lv);
-        if (needs) return { text: `Reach ${needs[0] === 'mining' ? 'Mining' : 'Smithing'} ${needs[1]} to ${needs[2]}`, kind: 'none' };
+        // Only require Mining for ingredients the player still needs.
+        const gate = steelGate();
+        if (gate) return gate;
         if (inv('iron_ore') < left) return obj('iron_rock', `Mine iron ore (${inv('iron_ore')}/${left})`);
         if (inv('coal') < left * 2) return obj('coal_rock', `Mine coal for the steel (${inv('coal')}/${left * 2})`);
         return { ...obj('furnace', `Smelt ${left} steel bar${left > 1 ? 's' : ''} at the furnace`), make: 'steel_bar' };
@@ -9017,14 +9028,13 @@ export class Game {
       case 'island_provisions': {
         // Catch every salmon still owed, then cook the lot in one go (a burnt
         // one just means a few more to catch). Salmon come from the salmon runs
-        // (netted, in Marina Bay: fishspots.js), and only from Fishing 30.
+        // (netted, in Marina Bay: fishspots.js).
         const left = 10 - inv('salmon');
         if (left <= 0) return npc('guide', 'Hand in to');
         if (inv('raw_salmon') < left) {
-          if (this.skills.level('fishing') < 30) return { text: 'Reach Fishing 30 to catch salmon', kind: 'none' };
-          return obj('salmon_spot', `Net salmon (${inv('raw_salmon')}/${left})`);
+          return obj('salmon_spot', `Net salmon (${inv('raw_salmon')}/${left})`, 'catch salmon');
         }
-        return obj('range', `Cook your ${left} salmon on a range`);
+        return required('cooking', COOKING.raw_salmon.level, 'cook salmon') || obj('range', `Cook your ${left} salmon on a range`);
       }
       case 'champion': return this.bossKills - (q.startBoss || 0) >= 1 ? npc('guide', 'Hand in to') : { kind: 'boss', text: 'Final trial: defeat a boss' };
       default: return npc(giver);

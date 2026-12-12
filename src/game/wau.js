@@ -18,17 +18,19 @@ import { WAU_KITES, KITE_BY_ID, WAU_FIELDS, FIELD_BY_ID, FLIGHT_TICKS, GUST_AT, 
   KITE_FLIGHTS, FESTIVAL_PRIZE, FESTIVAL_EVERY, WEATHER_WIND } from '../data/wau.js';
 import { slotWeather, hash01, WEATHER_SLOT_MS } from '../render/weather.js';
 import { DAY_CYCLE_MS } from '../config.js';
+import { resourceTier } from '../data/resourcelevels.js';
 import { TERRAIN } from '../data/world.js';
 import { HOME_W, HOME_H } from './home.js';
 
 const SKILL = 'wau';
 
-// Flying pays each flight's listed XP times this multiple at your level, eased
-// between the listed levels on a log scale and held past the last. Fitted with
+// Flying pays each flight's listed XP times this multiple at your tier, eased
+// between the listed tiers on a log scale and held past the last. Fitted with
 // `node tools/balance/wauxp.mjs --fit` so an hour of auto fly at the best field
 // and kite your level allows pays the gathering (and making) skills' hour.
 export const WAU_FLY_MULT = [[1, 840], [10, 870], [30, 960], [45, 1800], [60, 1500], [99, 1500], [150, 1900], [200, 2500], [300, 3500], [500, 2500]];
-export function wauFlyMult(lvl) {
+export function wauFlyMult(level) {
+  const lvl = resourceTier(level);
   const t = WAU_FLY_MULT;
   if (lvl <= t[0][0]) return t[0][1];
   for (let i = 1; i < t.length; i++) {

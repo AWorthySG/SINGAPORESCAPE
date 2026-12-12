@@ -24,6 +24,7 @@
 // `text` (what the line says) shows in the journal and the unlock's `label` with it.
 
 import { regionQuestPayout } from './questRewards.js';
+import { resourceLevel } from './resourcelevels.js';
 import { TOWN_ERRANDS } from './townErrands.js';
 
 export const REGION_LINES = [
@@ -329,7 +330,7 @@ export const REGION_LINES = [
     thanks: 'The forest is calm. Funny, you strike like a leopard yourself now.',
     steps: [
       { kind: 'kill', npc: 'bunian', qty: 6, text: 'Calm the bunian spirits of the rainforest' },
-      { kind: 'give', item: 'bamboo', qty: 6, via: [{ obj: 'bamboo' }], text: 'Bring Aisha 6 bamboo for new fences',
+      { kind: 'give', item: 'bamboo', qty: 6, via: [{ obj: 'bamboo' }], text: `Bring Aisha 6 bamboo for new fences (Woodcutting ${resourceLevel(8)} to cut)`,
         say: 'Strong bamboo. The fences will hold now.' },
       { kind: 'foe', npc: 'clouded_leopard', name: 'Bayang the Shadow Leopard', text: 'Defeat Bayang, the shadow leopard' },
       { kind: 'talk', text: 'Return to Zookeeper Aisha', reply: 'Bayang won’t prowl here again.',

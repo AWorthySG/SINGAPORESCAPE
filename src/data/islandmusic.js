@@ -1,4 +1,5 @@
 import { TUNES } from './islandlife.js';
+import { spaceResources } from './resourcelevels.js';
 
 // The first phrase stays recognisable. Encores reprise it with a short ending,
 // and the duets leave a phrase for the stage partner to play.
@@ -21,17 +22,18 @@ export const MUSIC_ARRANGEMENTS = {
   variation: { name: 'Variation', level: 25 },
   duet: { name: 'Duet', level: 50 },
 };
+spaceResources(Object.values(MUSIC_ARRANGEMENTS));
 
-export const MUSIC_PROJECTS = [
+export const MUSIC_PROJECTS = spaceResources([
   { id: 'hawker-set', name: 'Marina Bay evening set', stage: 'marina', level: 75, tunes: ['harbour', 'rain'], xp: 1100, bpm: 86 },
   { id: 'shore-set', name: 'Sentosa shore set', stage: 'sentosa', level: 75, tunes: ['market', 'tide'], xp: 1100, bpm: 90 },
   { id: 'festival-set', name: 'Lantern festival finale', stage: 'marina', level: 99, tunes: ['kopi', 'harbour', 'lanterns'], xp: 2000, bpm: 92 },
-  // Past 99: longer sets, paying more a beat (as the newest rocks and trees do).
+  // Past tier 99: longer sets, paying more a beat (as the newest rocks and trees do).
   { id: 'river-set', name: 'Singapore River evening set', stage: 'marina', level: 150, tunes: ['market', 'rain', 'tide', 'lanterns'], xp: 7400, bpm: 94 },
   { id: 'sunset-set', name: 'Sentosa sunset set', stage: 'sentosa', level: 200, tunes: ['kopi', 'market', 'harbour', 'tide', 'lanterns'], xp: 16700, bpm: 92 },
   { id: 'national-day-set', name: 'National Day concert', stage: 'marina', level: 300, tunes: ['kopi', 'market', 'harbour', 'rain', 'tide', 'lanterns'], xp: 45000, bpm: 96 },
   { id: 'songbook-set', name: 'Island songbook', stage: 'sentosa', level: 500, tunes: ['lanterns', 'tide', 'rain', 'harbour', 'market', 'kopi', 'lanterns'], xp: 58000, bpm: 94 },
-];
+]);
 
 const tuneById = Object.fromEntries(TUNES.map((tune) => [tune.id, tune]));
 export const encoreNotes = (tune) => [...tune.notes, ...(VOICINGS[tune.id]?.ending ?? tune.notes.slice(0, 2))];

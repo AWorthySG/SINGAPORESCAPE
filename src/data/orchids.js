@@ -20,7 +20,9 @@
 // src/game/orchids.js; items.js, objects.js and the shops read the tables here.
 
 // ---------------- The orchids ----------------
-// [id, name, level, grow (ticks), xp (one pot's cycle, before the level's
+import { resourceLevel, spaceResources } from './resourcelevels.js';
+
+// [id, name, tier, grow (ticks), xp (one pot's cycle, before the level's
 //  multiple, ORCHID_XP_MULT in game/orchids.js), sprays [min, max], value (a
 //  spray), petal colour, lip colour, parents (a hybrid), examine]
 // Species first came from the forest and the gardens; the hybrids sit between
@@ -42,7 +44,7 @@ const KINDS = [
   ['slipper_orchid', 'Slipper orchid', 80, 68, 176, [2, 3], 134, '#c8b07a', '#7a5a3a', null, 'Its lip is a little pouch, like a slipper. Slow, patient and lovely.'],
   ['monsoon_lace', 'Monsoon Lace', 90, 70, 196, [2, 3], 162, '#d0d8f0', '#6a7ab0', ['slipper_orchid', 'tiger_orchid'], 'Frilled grey-blue petals, like rain clouds over the sea.'],
   ['foxtail_orchid', 'Fox-tail orchid', 99, 72, 218, [2, 4], 196, '#f4b8d0', '#c04a7a', null, 'A long drooping spray of pink flowers, like a fox\'s tail.'],
-  // ---- Endgame orchids (Orchid Breeding 110-700) ----
+  // ---- Endgame orchids (tiers 110-700) ----
   ['straits_dawn', 'Straits Dawn', 110, 74, 246, [2, 4], 240, '#f8d8a8', '#e86a5a', ['foxtail_orchid', 'blue_vanda'], 'Peach petals with a coral lip: sunrise over the Straits.'],
   ['moonlit_vanda', 'Moonlit vanda', 125, 77, 280, [2, 4], 300, '#d8d8f8', '#8a8ad8', null, 'A pale vanda that seems to glow on a clear night.'],
   ['lantern_glow', 'Lantern Glow', 145, 80, 326, [2, 4], 380, '#f8a858', '#d84a3a', ['moonlit_vanda', 'peranakan_jewel'], 'Warm orange flowers, round as festival lanterns.'],
@@ -58,7 +60,7 @@ const KINDS = [
 ];
 
 export const ORCHIDS = KINDS.map(([id, name, level, grow, xp, sprays, value, petal, lip, parents, examine]) => ({
-  id, name, level, grow, xp, sprays, value, petal, lip, parents, hybrid: !!parents, examine,
+  id, name, level: resourceLevel(level), grow, xp, sprays, value, petal, lip, parents, hybrid: !!parents, examine,
   spray: `${id}_spray`, seedling: `${id}_seedling` }));
 export const ORCHID_BY_ID = Object.fromEntries(ORCHIDS.map((o) => [o.id, o]));
 export const HYBRIDS = ORCHIDS.filter((o) => o.hybrid);
@@ -101,13 +103,13 @@ export const SHADE_BOARD = [0, 1];
 // (pack first, then the bank) and pays Construction XP (as listed, times the
 // making multiple, as the home's builds do). `pots`: pots it holds; `grow`:
 // its orchids grow this share faster.
-export const SHADE_TIERS = [
+export const SHADE_TIERS = spaceResources([
   { name: 'No shade-house', desc: 'Grow orchids at the Botanic orchid house', pots: 0 },
   { name: 'Bamboo shade-house', desc: 'Two orchid pots beside your home', pots: 2, level: 10, xp: 300, cost: { coins: 2000, items: { plank: 20, bronze_nails: 20 } } },
   { name: 'Four-bench shade-house', desc: 'Four orchid pots', pots: 4, level: 30, xp: 900, cost: { coins: 8000, items: { oak_plank: 20, iron_nails: 30 } } },
   { name: 'Misted shade-house', desc: 'Six orchid pots, and a mister: orchids grow 5% faster', pots: 6, grow: 0.05, level: 60, xp: 2000, cost: { coins: 30000, items: { mahogany_plank: 20, mithril_nails: 30 } } },
   { name: 'Orchid conservatory', desc: 'Eight orchid pots; orchids grow 10% faster', pots: 8, grow: 0.10, level: 130, xp: 5300, cost: { coins: 120000, items: { meranti_plank: 30, orichalcum_nails: 40 } } },
-];
+]);
 
 // The Orchid Registry's page in the Collection log.
 export const REGISTRY_PAGE = 'orchid_registry';

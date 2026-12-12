@@ -1,4 +1,8 @@
-// Skill unlocks: at levels 10, 25, 50, 75 and 99 every life skill unlocks
+import { resourceLevel } from './resourcelevels.js';
+
+// Skill perks keep their original milestones. Recipe announcements follow
+// the level at which the player can actually make each product.
+// At levels 10, 25, 50, 75 and 99 most life skills unlock
 // something you can feel while you train it (the life perks in lifeperks.js
 // make you stronger in a fight instead; these make the skill itself better).
 // Each rung's `fx` adds to the rungs below it (see skillunlocks.js):
@@ -235,6 +239,10 @@ export const SKILL_UNLOCKS = {
     { level: 99, name: 'Master thief', desc: '+10% stalls left stocked and +10% double loot', fx: { keep: 0.10, double: 0.10 } },
   ],
 };
+for (const ladder of Object.values(SKILL_UNLOCKS)) {
+  for (const rung of ladder) if (rung.recipe) rung.level = resourceLevel(rung.level);
+  ladder.sort((a, b) => a.level - b.level);
+}
 export const UNLOCK_SKILLS = Object.keys(SKILL_UNLOCKS);
 
 // Which skill each continuous player action trains ('recipe' says itself).

@@ -199,6 +199,20 @@ test('skilling contracts: three a day in different gathering skills, at nodes yo
   assert.ok(getDialogue('tutor').start.options.some((o) => o.action === 'skillContracts'));
 });
 
+test('an unfinished contract for a newly locked node switches targets and keeps progress', () => {
+  const g = boot();
+  g.skills.xp.mining = 0;
+  const job = { objId: 'iron_rock', skill: 'mining', need: 35, have: 17, coins: 522, xp: 90, done: false };
+  g.gathering.load({ contracts: { day: g.todayKey(), streak: 2, list: [job, { ...job, done: true, have: 35 }] } });
+  const [moved, complete] = g.gathering.ensureContracts();
+  const node = g.world.objects.find((o) => o.objId === moved.objId);
+  assert.equal(node.def.skill, 'mining');
+  assert.equal(nodeLevel(node.def), 1);
+  assert.deepEqual([moved.have, moved.need, moved.coins, moved.xp], [17, 35, 522, 90]);
+  assert.equal(complete.objId, 'iron_rock');
+  assert.equal(g.gathering.contracts.streak, 2);
+});
+
 test('a contract counts gathers at its node, pays coins and XP when done, and a full board builds a streak', () => {
   const g = boot();
   g.todayKey = () => '2026-11-12';   // one day's board, even if the run crosses midnight

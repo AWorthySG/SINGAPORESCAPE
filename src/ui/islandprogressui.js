@@ -9,7 +9,7 @@ export function islandProgressHTML(game, skill) {
   const xp = game.skills.xp[skill] ?? 0, cap = maxLevelFor(skill);
   const remaining = Math.ceil(xpToNext(xp, cap));
   const progress = Math.floor(100 * levelProgress(xp, cap));
-  const title = remaining ? `${formatNumber(remaining)} XP to level ${game.skills.level(skill) + 1}` : 'Maximum level reached';
+  const title = remaining ? `${formatNumber(remaining)} XP to level ${formatNumber(game.skills.level(skill) + 1)}` : 'Maximum level reached';
   const best = bestIslandMethod(game, skill);
   // What an hour of the best practice pays (islandxp.js), as the skill guide's
   // badge does for a tree or rock: said once here, with what it counts.

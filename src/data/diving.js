@@ -1,5 +1,5 @@
 // Diving (gathering): dive the reefs off Sentosa, Pulau Ubin, Changi, Marina
-// Bay and Coney Island, and from level 100 the far reefs, for shells, sea glass,
+// Bay and Coney Island, and from tier 100 the far reefs, for shells, sea glass,
 // coral, pearls and the odd sunken chest.
 //
 // A dive spot is worked like a fishing spot (it never runs dry, and auto gather
@@ -14,6 +14,7 @@
 // build their entries from the tables here; divereefs.js places the reefs.
 
 import { EMPYREAN_LEVEL, EMPYREAN_TINT, TOOL_TIERS } from './tooltiers.js';
+import { resourceLevel, resourceTier, spaceResources } from './resourcelevels.js';
 
 export const DIVE_TAG = 'divegear';
 
@@ -69,7 +70,7 @@ export const SHOP_DIVE_TIER = 4;
 export const PEARL_GRADES = ['seed_pearl', 'pearl', 'lustrous_pearl', 'golden_pearl', 'perfect_pearl'];
 
 // ---------------- Dive spots ----------------
-// [id, name, label, level, catch, xp, region, [x0, y0, x1, y1], colour, examine, extra]
+// [id, name, label, tier, catch, xp, region, [x0, y0, x1, y1], colour, examine, extra]
 // Each spot holds one catch, like a fishing spot. xp was fitted (measured, not
 // guessed) so each spot pays about 1.08 times the average of the best rock and
 // tree at its own level, an hour, with auto gather and the best gear for the
@@ -95,7 +96,7 @@ const SPOTS = [
     'An old wooden tongkang rests on the seabed, trinkets spilled around it.', { chest: 3 }],
   ['black_coral_reef', 'Black coral reef', 'Black coral', 85, 'black_coral', 690, 'Coney Island', [302, 102, 396, 201], '#5a5a7a',
     'Deep water where rare black coral grows in slow, dark fans.'],
-  // ---- Endgame reefs (Diving 100-300), in the far regions like the endgame fish ----
+  // ---- Endgame reefs (tiers 100-300), in the far regions like the endgame fish ----
   ['dragon_coral_reef', 'Dragon coral reef', 'Dragon coral', 100, 'dragon_coral', 800, 'Southern Islands', [2, 206, 197, 277], '#f07a4a',
     'Fiery red coral, branched like a dragon\'s horns, round the Southern Islands.'],
   ['abyssal_pearl_bed', 'Abyssal pearl bed', 'Abyssal pearls', 130, 'abyssal_nacre', 1104, 'Tuas Docklands', [2, 282, 176, 376], '#7a8ad0',
@@ -114,8 +115,8 @@ const SPOTS = [
   ['empyrean_reef', 'Empyrean reef', 'Empyrean reef', EMPYREAN_LEVEL, 'empyrean_nacre', 4200, 'The Celestial Peaks', null, '#b0a4ec',
     'Iridescent shells nestle in a coral shelf beneath the peaks.', { pearl: { chance: 0.06, w: [0, 0, 20, 50, 30] }, chest: 2 }],
 ];
-export const DIVE_SPOTS = SPOTS.map(([id, name, label, level, gives, xp, region, rect, color, examine, extra = {}]) => ({
-  id, name, label, level, gives, xp, region, rect, color, examine, ...extra,
+export const DIVE_SPOTS = SPOTS.map(([id, name, label, tier, gives, xp, region, rect, color, examine, extra = {}]) => ({
+  id, name, label, level: resourceLevel(tier), gives, xp, region, rect, color, examine, ...extra,
 })).sort((a, b) => a.level - b.level);
 export const DIVE_SPOT_BY_ID = Object.fromEntries(DIVE_SPOTS.map((s) => [s.id, s]));
 // How many of each reef the world places, together on one stretch of shore.
@@ -123,12 +124,12 @@ export const DIVE_REEF_SIZE = 5;
 
 // ---------------- The sunken chest ----------------
 // About one dive in CHEST_RATE turns up a sunken chest (more with better gear's
-// rare-find share, and at the wreck and the palace): coins by the reef's level,
+// rare-find share, and at the wreck and the palace): coins by the reef's tier,
 // a gem, and a clue scroll if you aren't on a trail already.
 export const CHEST_RATE = 400;
 export const CHEST_GEMS = [{ id: 'sapphire', weight: 50 }, { id: 'emerald', weight: 28 }, { id: 'ruby', weight: 16 }, { id: 'diamond', weight: 6 }];
 /** The clue tier a chest from a reef of level `lvl` holds. */
-export const chestClue = (lvl) => (lvl >= 70 ? 'clue_scroll_hard' : lvl >= 30 ? 'clue_scroll_medium' : 'clue_scroll_easy');
+export const chestClue = (lvl) => (lvl >= resourceLevel(70) ? 'clue_scroll_hard' : lvl >= resourceLevel(30) ? 'clue_scroll_medium' : 'clue_scroll_easy');
 
 // ---------------- Items ----------------
 // Catches with no dedicated sticker borrow one (`artFrom`: [sticker, tint], icons.js).
@@ -175,7 +176,7 @@ const PEARL_ITEMS = {
 // Pearl jewellery (Crafting), magic-style like the pearl ring and amulet before
 // them: [id, name, slot, power P (accessoryStats), value, Crafting level, xp, inputs, sticker, tint, examine].
 // Its power steps up the magic ladder alongside the gem pieces of its band.
-export const PEARL_JEWELLERY = [
+export const PEARL_JEWELLERY = spaceResources([
   ['lustrous_pearl_ring', 'Lustrous pearl ring', 'ring', 5, 6000, 40, 115, [['silver_bar', 1], ['lustrous_pearl', 1]], 'pearl_ring', 'hue-rotate(200deg) saturate(1.5)',
     'A silver ring set with a lustrous pearl. Steadies a caster\'s hand.'],
   ['lustrous_pearl_amulet', 'Lustrous pearl amulet', 'amulet', 10, 9000, 50, 150, [['gold_bar', 1], ['lustrous_pearl', 1], ['seed_pearl', 4]], 'pearl_amulet', 'hue-rotate(200deg) saturate(1.5)',
@@ -186,7 +187,7 @@ export const PEARL_JEWELLERY = [
     'Two golden pearls on a gold chain. Spells come easier wearing it.'],
   ['perfect_pearl_amulet', 'Perfect pearl amulet', 'amulet', 20, 90000, 92, 320, [['gold_bar', 2], ['perfect_pearl', 1], ['diamond', 1]], 'pearl_amulet', 'brightness(1.2) saturate(1.4)',
     'A perfect pearl set over a diamond. The finest piece a pearl diver can make.'],
-];
+], 5);
 
 /** Every Diving item, for items.js (without the jewellery's stats: items.js adds those). */
 export function diveItems() {
@@ -217,7 +218,9 @@ export function diveCraftRecipes() {
   const out = [];
   for (const g of DIVE_GEAR) {
     if (!g.from) continue;
-    out.push({ result: g.id, inputs: [{ id: `${g.metal}_bar`, qty: 2 }, { id: g.from, qty: 4 }], level: g.level + 3, xp: Math.round(40 + g.level * 2.2), tool: 'chisel', upgrade: true });
+    const tier = resourceTier(g.level);
+    out.push({ result: g.id, inputs: [{ id: `${g.metal}_bar`, qty: 2 }, { id: g.from, qty: 4 }],
+      level: resourceLevel(tier + 3), xp: Math.round(40 + tier * 2.2), tool: 'chisel', upgrade: true });
   }
   for (const [result, , , , , level, xp, inputs] of PEARL_JEWELLERY) {
     out.push({ result, inputs: inputs.map(([id, qty]) => ({ id, qty })), level, xp, tool: 'chisel' });

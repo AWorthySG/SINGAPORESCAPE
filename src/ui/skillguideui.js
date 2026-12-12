@@ -29,7 +29,7 @@ import { signatureAbilitiesHTML } from './signatureui.js';
 import { CHAMPION_STYLE_NAME, chanceText, codexHabitats, dropPercent, nearestSpawn } from '../game/codex.js';
 import { goToSource, nearestShopkeeper } from '../game/encyclopedia.js';
 import { CLASS_BY_ID } from '../data/classes.js';
-import { growTicks, unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
+import { growTicks, unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, UNLOCK_LEVELS, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
 import { STATION_BY_ID } from '../data/transport.js';
 import { toolLadder } from '../game/tools.js';
 import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEVEL_HAUL_TOP, LEVEL_HAUL_SURE } from '../game/levelhaul.js';
@@ -169,7 +169,7 @@ function sourceRowHTML(game, s, st) {
   const spot = s.spot && s.spot !== s.name ? ` <small>at ${esc(aOrAn(s.spot.toLowerCase()))}</small>` : '';
   return `<div class="sg-row sgx-row${ok ? '' : ' locked'}">`
     + (picking ? `<label class="sg-pick" title="Auto gather this"><input type="checkbox" data-pick="${esc(s.objIds.join(','))}"${ticked ? ' checked' : ''}></label>` : '')
-    + `<span class="sg-lvl">${s.level}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${spot} ${sourceXpBadge(game, s)}${xpHourBadge(game, s)}</b><span>${facts}${s.note && !s.spot ? ` · ${esc(s.note)}` : ''}</span>`
+    + `<span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${spot} ${sourceXpBadge(game, s)}${xpHourBadge(game, s)}</b><span>${facts}${s.note && !s.spot ? ` · ${esc(s.note)}` : ''}</span>`
     + (gives ? `<span class="sgx-gives">${gives}</span>` : '')
     + (where ? `<span class="sgx-where">&#128205; ${regionsText(where)}</span>` : '') + '</span>'
     + `<span class="sgx-btns">${s.objIds ? `<button type="button" class="wm-go" data-go="${esc(s.objIds.join(','))}"${ok ? '' : ' disabled'}>Go</button><button type="button" class="wm-go cx-map" data-map="${esc(s.objIds.join(','))}" data-label="${esc(s.name)}">Map</button>`
@@ -226,7 +226,7 @@ function recipeRowHTML(game, r, { showSkill = false, sourceActions = false, patc
   const actions = ripe || (patches?.empty && c.ok)
     ? `<span class="sgx-btns"><button type="button" class="wm-go" ${ripe ? `data-harvest="${esc(r.output.id)}"` : `data-plant="${esc(r.inputs[0].id)}"`}>${ripe ? 'Harvest' : 'Plant'}</button></span>`
     : stations?.length ? sourceObjectButtons(stations, OBJECTS[stations[0]]?.name || 'Recipe station') : '';
-  return `<div class="sg-row sgx-row${c.levelOk ? '' : ' locked'}"><span class="sg-lvl">${r.level}</span>`
+  return `<div class="sg-row sgx-row${c.levelOk ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(r.level)}</span>`
     + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${recipeXpBadge(game, r)}${status}</span><span>${esc(facts)}</span>`
     + `<span class="sgx-ins">${r.kind === 'farm' || r.kind === 'burn' || r.kind === 'bury' ? '' : '<small>From</small>'}${ins}</span></span>${actions}</div>`;
 }
@@ -298,7 +298,7 @@ export function placesHTML(game, skill, fold = {}) {
     const locked = c.level > lvl;
     return `<div class="sgx-spot${locked ? ' locked' : ''}">`
       + `<span class="sgx-spot-ic">${c.icon && ITEMS[c.icon] ? itemIconSVG(c.icon, 30) : '&#128205;'}`
-      + (c.level ? `<span class="sgx-spot-lv" title="${locked ? `Needs level ${c.level}` : `Level ${c.level}`}">${locked ? '&#128274;' : ''}${c.level}</span>` : '') + '</span>'
+      + (c.level ? `<span class="sgx-spot-lv" title="${locked ? `Needs level ${c.level}` : `Level ${c.level}`}">${locked ? '&#128274;' : ''}${formatNumber(c.level)}</span>` : '') + '</span>'
       + `<span class="sgx-spot-txt"><b>${esc(c.name)}</b><small title="${c.sub.replace(/"/g, '&quot;')}">${c.sub}</small></span>`
       + (c.go ? `<span class="sgx-spot-btns"><button type="button" class="wm-go" ${c.go}>Go</button><button type="button" class="wm-go cx-map" ${c.map}>Map</button></span>` : '')
       + '</div>';
@@ -317,13 +317,15 @@ function headHTML(game, skill) {
   const id = skill === 'strength' ? 'attack' : skill;   // (Strength reads Melee's XP, as Skills.level does)
   const xp = game.skills.xp?.[id] ?? 0, cap = maxLevelFor(id), left = xpToNext(xp, cap);
   const pct = Math.round(levelProgress(xp, cap) * 100);
+  const next = !COMBAT_SKILLS.includes(skill) && guideEntries(skill).find((entry) => entry.level > lvl);
+  const goal = next ? `<small>Next at level ${formatNumber(next.level)} · ${esc(next.label)}</small>` : '';
   return `<div class="sg-head sgx-head"><span class="skill-icon">${skillIconSVG(skill, 64)}</span><div><b>${esc(skillName(skill))} <span class="sgx-lv">Level ${formatNumber(lvl)}</span></b>`
     + `<span class="sgx-head-xp"><span class="sgx-meter" aria-hidden="true"><i style="width: ${pct}%"></i></span>`
-    + `<small>${left ? `${formatNumber(Math.ceil(left))} xp to level ${formatNumber(lvl + 1)}` : 'Top level'}</small></span>`
+    + `<small>${left ? `${formatNumber(Math.ceil(left))} xp to level ${formatNumber(lvl + 1)}` : 'Top level'}</small>${goal}</span>`
     + `<span class="sgx-use">${esc(SKILL_GUIDES[skill].use)}</span></div></div>`;
 }
 
-/** A life skill's unlock ladder (10/25/50/75/99), each rung locked or unlocked,
+/** A life skill's perks and recipe milestones, each locked or unlocked,
  *  then past 99 a row saying how much more strongly their bonuses work now
  *  (they keep growing to level 30,000), with the skill's teleport button once
  *  it's open. '' for other skills. */
@@ -332,10 +334,10 @@ export function unlockLadderHTML(game, skill) {
   const ladder = unlockLadder(skill, lvl);
   if (!ladder.length) return '';
   const tp = skillTeleportOf(game, skill), wait = skillTeleportWait(game), m = unlockGrowth(lvl), shown = unlockGrowthText(lvl);
-  const growRow = m > 1 ? `<div class="sgx-unlock on"><span class="sg-lvl">${ladder[ladder.length - 1].level}+</span><span><b>&#10003; Still growing</b>`
+  const growRow = m > 1 ? `<div class="sgx-unlock on"><span class="sg-lvl">${UNLOCK_LEVELS.at(-1)}+</span><span><b>&#10003; Still growing</b>`
     + `<small>Every bonus above ${shown ? `now works ${shown} as strongly` : 'grows a little with every level'}${unlockTopText(lvl, 'it')}</small></span></div>` : '';
   return `<div class="sgx-unlocks"><b>${playIconHTML('ui-skill_unlock', 18)} Unlocks</b>${ladder.map((u) => `<div class="sgx-unlock${u.unlocked ? ' on' : ''}">`
-    + `<span class="sg-lvl">${u.level}</span><span><b>${u.unlocked ? '&#10003; ' : '&#128274; '}${esc(u.name)}</b><small>${esc(u.desc)}</small></span></div>`).join('')}`
+    + `<span class="sg-lvl">${formatNumber(u.level)}</span><span><b>${u.unlocked ? '&#10003; ' : '&#128274; '}${esc(u.name)}</b><small>${esc(u.desc)}</small></span></div>`).join('')}`
     + growRow
     + (tp ? `<button type="button" class="wm-go sgx-tp" data-skilltp="${esc(skill)}"${wait ? ' disabled' : ''}>Teleport to ${esc(STATION_BY_ID[tp]?.name || tp)}${wait ? ` (${Math.ceil(wait * 0.6)}s)` : ''}</button>` : '')
     + '</div>';
@@ -369,7 +371,7 @@ export function toolLadderHTML(game, skill, rows = toolLadder(game, skill), requ
     : 'The best tool you can use is selected from your gear and pack.';
   return `<div class="sgx-unlocks sgx-tools">${requirements}<div class="modal-hint">${useText}</div>${tiers.map((t) => {
     const rs = rows.filter((r) => r.tier === t), use = rs.some((r) => r.inUse);
-    return `<div class="sgx-unlock${rs[0].usable ? ' on' : ''}"><span class="sg-lvl">${rs[0].level}</span><span><span class="sgx-gives">${rs.map((r) => itemBtn(r.id, r.inUse ? '&#10003; ' : '', 18)).join('')}</span>`
+    return `<div class="sgx-unlock${rs[0].usable ? ' on' : ''}"><span class="sg-lvl">${formatNumber(rs[0].level)}</span><span><span class="sgx-gives">${rs.map((r) => itemBtn(r.id, r.inUse ? '&#10003; ' : '', 18)).join('')}</span>`
       + `<small>${esc(rs[0].bonus)}${use ? ' (in use)' : ''}</small></span></div>`;
   }).join('')}${lvLine}</div>`;
 }
@@ -465,7 +467,7 @@ export function combatGuideHTML(game, skill) {
   }
   const ex = combatExtras(skill, game.jobClass);   // a Priest or a Zealot sees only its own spells
   if (ex) {
-    html += `<div class="skill-group">${esc(ex.title)}</div>` + ex.rows.map((r) => `<div class="sg-row${!r.level || lvl >= r.level ? '' : ' locked'}">${r.level ? `<span class="sg-lvl">${r.level}</span>` : ''}<span class="sg-text sgx-text"><b>${r.items?.length === 1 && r.items[0] && ITEMS[r.items[0]] && !r.level ? itemBtn(r.items[0]) : esc(r.name)}</b><span>${esc(r.text)}</span>`
+    html += `<div class="skill-group">${esc(ex.title)}</div>` + ex.rows.map((r) => `<div class="sg-row${!r.level || lvl >= r.level ? '' : ' locked'}">${r.level ? `<span class="sg-lvl">${formatNumber(r.level)}</span>` : ''}<span class="sg-text sgx-text"><b>${r.items?.length === 1 && r.items[0] && ITEMS[r.items[0]] && !r.level ? itemBtn(r.items[0]) : esc(r.name)}</b><span>${esc(r.text)}</span>`
       + (r.items && r.level ? `<span class="sgx-gives">${r.items.map((id) => itemBtn(id)).join('')}</span>` : '') + '</span></div>').join('');
     if (ex.rewards) html += `<div class="skill-group">Slayer point rewards</div>` + ex.rewards.map((r) => `<div class="sg-row"><span class="sg-text sgx-text"><span class="sgx-out">${itemBtn(r.id, r.qty > 1 ? `${formatNumber(r.qty)} × ` : '')}</span><span>${r.cost} Slayer points</span></span></div>`).join('');
   }
@@ -514,7 +516,7 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
     from += `<h4>Gathered</h4>` + (hours ? '<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b>: about what an hour there pays you now, with auto gather and the best tool you carry, as its skill guide counts it.</div>' : '') + nodes.map((n) => {
       const s = n.source, ok = game.skills.level(s.skill) >= s.level;
       const zs = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : [];
-      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${s.level}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${formatNumber(Math.round(actionXp(game, s)))} xp ${gatherXpUnit[s.skill] || 'each'}${n.chance < 0.999 ? ` · ${chanceText(n.chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpHourBadge(game, s)}</b>`
+      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${formatNumber(Math.round(actionXp(game, s)))} xp ${gatherXpUnit[s.skill] || 'each'}${n.chance < 0.999 ? ` · ${chanceText(n.chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpHourBadge(game, s)}</b>`
         + `<span>${s.tool ? `Needs ${esc(TOOL_NAMES[s.tool] || s.tool)} · ` : ''}&#128205; ${regionsText(zs)}</span></span>`
         + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
     }).join('');

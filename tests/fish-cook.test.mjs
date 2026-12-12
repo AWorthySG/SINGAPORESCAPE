@@ -1,4 +1,4 @@
-// Endgame Fishing and Cooking (levels 100-400): fishing spots, fish, and their
+// Endgame Fishing and Cooking (tiers 100-400): fishing spots, fish, and their
 // dishes, which heal a share of maximum life and can grant brief boosts.
 import { seedRandom, SEED } from './seed.mjs';
 import { test } from 'node:test';
@@ -12,6 +12,7 @@ import { COOKING } from '../src/game/skilling.js';
 import { EMPYREAN_LEVEL, TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
 import { DISHES } from '../src/data/cooking.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { guideEntries } from '../src/game/skillguide.js';
@@ -56,15 +57,15 @@ const giveTools = (g) => { for (const id of Object.values(TOOL_ITEM)) if (!g.inv
 
 // Tier, spot, raw fish, its dish, the share of life it heals, and the region.
 const TIERS = [
-  { lvl: 100, spot: 'dorado_spot', raw: 'raw_dorado', dish: 'grilled_dorado', pct: 0.4, zone: 'Southern Islands' },
-  { lvl: 130, spot: 'bluefin_spot', raw: 'raw_bluefin_tuna', dish: 'tuna_sashimi', pct: 0.45, zone: 'Changi Coast' },
-  { lvl: 160, spot: 'sailfish_spot', raw: 'raw_sailfish', dish: 'sambal_sailfish', pct: 0.5, zone: 'Sentosa Beach' },
-  { lvl: 200, spot: 'moonfish_spot', raw: 'raw_moonfish', dish: 'moonfish_curry', pct: 0.55, zone: 'Punggol Waterway' },
-  { lvl: 250, spot: 'rift_eel_spot', raw: 'raw_rift_eel', dish: 'rift_eel_claypot', pct: 0.6, zone: 'Pulau Hantu' },
-  { lvl: 300, spot: 'arowana_pool', raw: 'raw_dragon_arowana', dish: 'arowana_feast', pct: 1, zone: 'The Shadow Rift' },
-  { lvl: EMPYREAN_LEVEL, spot: 'empyrean_voidfin_spot', raw: 'raw_empyrean_voidfin', dish: 'empyrean_voidfin_fillets',
+  { tier: 100, spot: 'dorado_spot', raw: 'raw_dorado', dish: 'grilled_dorado', pct: 0.4, zone: 'Southern Islands' },
+  { tier: 130, spot: 'bluefin_spot', raw: 'raw_bluefin_tuna', dish: 'tuna_sashimi', pct: 0.45, zone: 'Changi Coast' },
+  { tier: 160, spot: 'sailfish_spot', raw: 'raw_sailfish', dish: 'sambal_sailfish', pct: 0.5, zone: 'Sentosa Beach' },
+  { tier: 200, spot: 'moonfish_spot', raw: 'raw_moonfish', dish: 'moonfish_curry', pct: 0.55, zone: 'Punggol Waterway' },
+  { tier: 250, spot: 'rift_eel_spot', raw: 'raw_rift_eel', dish: 'rift_eel_claypot', pct: 0.6, zone: 'Pulau Hantu' },
+  { tier: 300, spot: 'arowana_pool', raw: 'raw_dragon_arowana', dish: 'arowana_feast', pct: 1, zone: 'The Shadow Rift' },
+  { tier: EMPYREAN_LEVEL, spot: 'empyrean_voidfin_spot', raw: 'raw_empyrean_voidfin', dish: 'empyrean_voidfin_fillets',
     pct: 1, zone: 'The Shadow Rift', minRate: 1.05 },
-];
+].map((fish) => ({ ...fish, lvl: resourceLevel(fish.tier) }));
 
 test('endgame fishing spots: a stretch of each in its region, on the shore, every spot reachable', () => {
   const g = newGame();
@@ -126,12 +127,12 @@ test('endgame fishing: caught at the level with the right tool, refused below it
 test('the moonfish spot fishes any time, with bonus XP at night', () => {
   const g = newGame();
   giveTools(g);
-  setLevel(g, 'fishing', 200);
+  setLevel(g, 'fishing', resourceLevel(200));
   const spot = g.world.objects.find((o) => o.objId === 'moonfish_spot');
   standBy(g, spot);
   const run = (setTime) => {
     seedRandom(SEED);
-    setLevel(g, 'fishing', 200);
+    setLevel(g, 'fishing', resourceLevel(200));
     setTime(g);
     g.defaultObjectAction(spot);
     let gain = 0;
@@ -158,11 +159,12 @@ test('endgame cooking: each fish cooks at its level into its dish, plain, for mo
   standBy(g, range);
   const said = listen(g);
   // Each tier pays ~35% more a cook (cooking is an instant batch now, so XP an
-  // hour follows the fishing); the best below 100 is the seafood platter dish.
-  let prevBest = Math.max(...DISHES.map((d) => d.xp), ...Object.values(COOKING).filter((c) => c.level < 100).map((c) => c.xp * 1.04));
+  // hour follows the fishing); the best below tier 100 is the seafood platter dish.
+  let prevBest = Math.max(...DISHES.map((d) => d.xp), ...Object.values(COOKING).filter((c) => c.level < resourceLevel(100)).map((c) => c.xp * 1.04));
   for (const t of TIERS) {
     const c = COOKING[t.raw];
     assert.equal(c.result, t.dish); assert.equal(c.level, t.lvl);
+    assert.equal(c.burnStop, t.lvl);
     assert.ok(c.xp * 1.04 >= prevBest * 1.35, `${t.raw}: ${c.xp} xp (+4% perfect dishes) vs ${prevBest} before`);
     prevBest = c.xp * 1.04;
     g.inventory.add(t.raw, 3);
@@ -187,7 +189,7 @@ test('endgame dishes heal a share of maximum life', () => {
   const g = newGame();
   for (const t of TIERS) {
     assert.equal(ITEMS[t.dish].healPct + (ITEMS[t.dish].meal?.regenPct || 0), t.pct, `${t.dish} heals ${t.pct * 100}% in all`);
-    setLevel(g, 'hitpoints', t.lvl);
+    setLevel(g, 'hitpoints', t.tier);
     const max = g.maxHp();
     g.player.hp = 1;
     g.inventory.add(t.dish, 1);
@@ -270,7 +272,7 @@ test('endgame Fishing XP an hour: each spot well ahead of the best before it, at
     }
     return gain * 6000 / TICKS;
   };
-  // The best spot below level 100 is the manta run (one fish to a spot since
+  // The best spot below tier 100 is the manta run (one fish to a spot since
   // Nov 2026; before that, the mixed harpoon spot with its mantas).
   let prev = 'manta_spot';
   for (const t of TIERS) {

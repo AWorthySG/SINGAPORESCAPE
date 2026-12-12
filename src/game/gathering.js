@@ -20,6 +20,7 @@
 // test suite depends on its sequence). Contracts are saved; streaks are not.
 
 import { OBJECTS } from '../data/objects.js';
+import { resourceTier } from '../data/resourcelevels.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { GEM_TABLE } from './skilling.js';
@@ -70,6 +71,12 @@ export const streakXpMult = (count) => 1 + streakTier(count) * STREAK_XP_STEP;
 export const luckyChance = (count) => (1 / LUCKY_RATE) * (1 + streakTier(count) * LUCKY_STREAK_BONUS);
 export const contractStreakMult = (streak) => 1 + Math.min(10, Math.max(0, streak)) * CONTRACT_STREAK_STEP;
 
+function contractNodes(skill, level, present) {
+  return Object.entries(OBJECTS)
+    .filter(([id, d]) => d.skill === skill && ['tree', 'rock', 'fishing', 'hunt', 'dive', 'dig'].includes(d.type) && present.has(id) && nodeLevel(d) <= level)
+    .sort((a, b) => nodeLevel(b[1]) - nodeLevel(a[1]));
+}
+
 /** Today's three contracts for a player with `levels` ({ skill: level }) in a
  *  world holding the node kinds `present` (a Set of object ids). The same day
  *  and levels always give the same board. */
@@ -82,13 +89,11 @@ export function makeContracts(day, levels, present) {
   const out = [];
   for (const skill of skills) {
     if (out.length >= CONTRACT_COUNT) break;
-    const nodes = Object.entries(OBJECTS)
-      .filter(([id, d]) => d.skill === skill && ['tree', 'rock', 'fishing', 'hunt', 'dive', 'dig'].includes(d.type) && present.has(id) && nodeLevel(d) <= lv(skill))
-      .sort((a, b) => nodeLevel(b[1]) - nodeLevel(a[1]));
+    const nodes = contractNodes(skill, lv(skill), present);
     if (!nodes.length) continue;
     const [objId, def] = nodes[Math.floor(rnd() * Math.min(3, nodes.length))];
     const need = 25 + Math.floor(rnd() * 26);
-    const level = nodeLevel(def);
+    const level = resourceTier(nodeLevel(def));
     out.push({
       skill, objId, name: def.name, need, have: 0, done: false,
       coins: Math.round(150 + level * need * 2.5),
@@ -171,7 +176,7 @@ export class Gathering {
 
   /** A little cache: coins, the skill's rare find and a burst of XP. */
   luckyFind(skill, obj) {
-    const g = this.game, def = obj.def, lvl = nodeLevel(def);
+    const g = this.game, def = obj.def, lvl = resourceTier(nodeLevel(def));
     const coins = Math.round((25 + lvl * 5) * (1 + this.rand()));
     let item = null, qty = 1;
     if (skill === 'woodcutting') item = 'birds_nest';
@@ -260,6 +265,20 @@ export class Gathering {
         .map((k) => ({ skill: k.skill, objId: k.objId, name: OBJECTS[k.objId].name, need: Math.floor(k.need),
           have: Math.max(0, Math.min(Math.floor(Number(k.have) || 0), Math.floor(k.need))), done: !!k.done,
           coins: Math.max(0, Math.floor(Number(k.coins) || 0)), xp: Math.max(0, Math.floor(Number(k.xp) || 0)) }));
+      // A saved board can ask for a resource that now needs more levels.
+      // Keep the work already counted, the promised payout and the streak.
+      let present;
+      for (const job of this.contracts.list) {
+        if (job.done) continue;
+        const level = this.game.skills.level(job.skill);
+        if (level >= nodeLevel(OBJECTS[job.objId])) continue;
+        present ||= new Set(this.game.world.objects.map((o) => o.objId));
+        const replacement = contractNodes(job.skill, level, present)[0];
+        if (replacement) {
+          job.objId = replacement[0];
+          job.name = replacement[1].name;
+        }
+      }
     }
   }
 }

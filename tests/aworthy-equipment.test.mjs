@@ -10,6 +10,7 @@ import { CRAFT } from '../src/data/crafting.js';
 import { ITEMS, getItem, FREE_HAND_TYPES } from '../src/data/items.js';
 import { AWORTHY_RESOLVE_SHORTCUT, keyOwner, readShortcutBindings, shortcutLabel } from '../src/data/keyboard.js';
 import { getNpc } from '../src/data/npcs.js';
+import { RESOURCE_LEVEL_CAP, resourceLevel } from '../src/data/resourcelevels.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { nextJob } from '../src/game/autoprocess.js';
 import { dropChances } from '../src/game/codex.js';
@@ -36,6 +37,7 @@ const wearArmour = (g, pieces) => {
 };
 
 test('every class has both final-tier weapon types and five compatible armour pieces with their painted art', () => {
+  assert.equal(resourceLevel(AWORTHY_CRAFT_LEVEL), RESOURCE_LEVEL_CAP);
   const gear = AWORTHY_EQUIPMENT.map(({ id }) => getItem(id));
   for (const cls of CLASSES) {
     const usableWeapons = gear.filter(({ equip }) => equip.weaponType && canWield(cls.id, equip.weaponType));
@@ -59,7 +61,8 @@ test('every class has both final-tier weapon types and five compatible armour pi
     }
     const recipe = CRAFT.find((r) => r.result === id);
     assert.ok(recipe.upgrade && recipe.inputs.every((i) => getItem(i.id) && i.qty > 0));
-    assert.ok(itemSources(id).some((s) => s.kind === 'recipe' && s.recipe.level === AWORTHY_CRAFT_LEVEL));
+    assert.equal(recipe.level, RESOURCE_LEVEL_CAP);
+    assert.ok(itemSources(id).some((s) => s.kind === 'recipe' && s.recipe.level === RESOURCE_LEVEL_CAP));
   }
   assert.equal(AWORTHY_SETS.length, 5);
 });
@@ -123,10 +126,10 @@ test('crafting protects crests and Equip Best uses the branded crossbow with a q
   const r = CRAFT.find((x) => x.result === 'aworthy_crossbow');
   g.inventory.add('chisel', 1);
   for (const { id, qty } of r.inputs) g.inventory.add(id, qty);
-  level(g, 'crafting', AWORTHY_CRAFT_LEVEL - 1);
+  level(g, 'crafting', r.level - 1);
   assert.equal(resolveCraft(g, { recipe: r }), false);
   assert.equal(g.inventory.count(AWORTHY_CREST), 3);
-  level(g, 'crafting', AWORTHY_CRAFT_LEVEL);
+  level(g, 'crafting', r.level);
   assert.ok(!getItem(nextJob(g, 'craft')?.recipe?.result || 'coins').aworthy);
   resolveCraft(g, { recipe: r });
   assert.equal(g.inventory.count(r.result), 1);

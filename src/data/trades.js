@@ -7,15 +7,15 @@
 
 import { PROFESSION_FLETCH } from './professions.js';
 import { EMPYREAN_LEVEL, TOOL_TIERS, TOOL_LOGS, TOOL_BAR_XP, toolId } from './tooltiers.js';
-import { towardTop } from './xp.js';
 import { BEE_POTIONS } from './beekeeping.js';
 import { TRADE_CROPS } from './islandTrades.js';
+import { resourceGrowth, resourceTier, spaceResources } from './resourcelevels.js';
 
 // Crops: [id, name, Farming level, grow ticks (600ms each), plant xp, harvest xp per crop
 //         (both before FARM_XP_MULT and CROP_XP_TUNE below),
 //         [min, max] yield, heal if edible, value, colour]. The seed is `${id}_seed`.
 // chilli, pandan_leaves and lemongrass are the existing cooking herbs.
-export const CROPS = [
+export const CROPS = spaceResources([
   ['chilli', 'Chilli', 1, 50, 8, 6, [3, 6], 0, 8, '#e04a2a'],
   ['kangkong', 'Kangkong', 5, 60, 10, 8, [3, 6], 4, 10, '#4aa04a'],
   ['pandan_leaves', 'Pandan leaves', 8, 70, 12, 9, [3, 6], 0, 7, '#3aa060'],
@@ -35,7 +35,7 @@ export const CROPS = [
   ['mangosteen', 'Mangosteen', 80, 270, 85, 66, [3, 6], 20, 120, '#7a2a5a'],
   ['durian', 'Durian', 95, 320, 105, 82, [2, 4], 30, 220, '#b8a83a'],
   // Endgame crops, slotted in level order (seedFor in npcs.js
-  // takes the last crop at or under a monster's level). Every seed is sold at
+  // takes the last crop at or under a monster's tier). Every seed is sold at
   // the farm shop. Each tier earns about 35% more XP a patch an hour than the
   // best crop you could grow before it (tests/hunt-farm-herb.test.mjs).
   ['torch_ginger', 'Torch ginger', 100, 300, 130, 104, [3, 6], 0, 600, '#e8405a'],
@@ -49,7 +49,7 @@ export const CROPS = [
   ['sunfruit', 'Sunfruit', 275, 570, 1630, 1304, [2, 4], 72, 3300, '#f4b25a'],
   ['eternal_lotus', 'Eternal lotus', 300, 600, 3230, 2584, [1, 3], 0, 4000, '#f5c84a'],
   ['dawn_lily', 'Dawn lily', EMPYREAN_LEVEL, 680, 5380, 4304, [1, 3], 0, 6200, '#ffcda8'],
-];
+], 2);
 // Farming parity (Nov 2026): a farm worked by auto gather earned about a
 // hundredth of what Mining, Woodcutting or Fishing did an hour, so every crop
 // pays FARM_XP_MULT times its listed planting and harvest XP (as GATHER_XP_MULT
@@ -92,14 +92,13 @@ export const cropFor = (id) => {
   const c = CROP_BY_ID[id];
   return c && { id: c[0], name: c[1], level: c[2], grow: c[3], plantXp: c[4], harvestXp: c[5], yield: c[6], heal: c[7], value: c[8], color: c[9], seed: `${c[0]}_seed` };
 };
-// Green fingers: the chance a harvest gives one more crop, from your Farming
-// levels above the crop's: +1% a level to GREEN_FINGERS_CAP at the crop's level
-// + 50, then a straight line on to GREEN_FINGERS_TOP at level 9999 (the owner
-// asked for life-skill bonuses all the way to 9999), and on at that pace as
-// Farming goes on to 30,000, until it is certain (about level 20,000).
+// Green fingers reaches 50% after 50 crop tiers. The remaining levels
+// increase the chance further until an extra crop is guaranteed.
 export const GREEN_FINGERS_CAP = 0.5, GREEN_FINGERS_TOP = 0.75;
-export const greenFingersChance = (lvl, cropLevel) => Math.min(1, Math.min(GREEN_FINGERS_CAP, (lvl - cropLevel) / 100)
-  + (GREEN_FINGERS_TOP - GREEN_FINGERS_CAP) * towardTop(lvl, cropLevel + 50));
+export function greenFingersChance(lvl, cropLevel) {
+  const { progress, beyond } = resourceGrowth(lvl, cropLevel, 50);
+  return Math.min(1, GREEN_FINGERS_CAP * progress + (GREEN_FINGERS_TOP - GREEN_FINGERS_CAP) * beyond);
+}
 
 // Potion effects stack with combat perks (see Game.perkMods): acc / dmg / crit add to
 // hits, reduce cuts damage taken, heal restores a share of max life at once.
@@ -180,6 +179,7 @@ export const POTIONS = {
 };
 // Beekeeping's salve and tonic, from the hive's propolis and royal jelly (beekeeping.js).
 Object.assign(POTIONS, BEE_POTIONS);
+spaceResources(Object.values(POTIONS));
 export const POTION_IDS = Object.keys(POTIONS);
 
 // Fletching recipes, worked at a fletching bench. `qty` items come out per make.
@@ -239,7 +239,7 @@ FLETCH.push(
   { result: 'bamboo_decoy', qty: 10, inputs: [['nyatoh_logs', 1], ['feather', 10]], level: 70, xp: 156, tool: 'knife' },
 );
 
-// ---- Endgame fletching (Fletching 100-300): the bows, staves, wands, rifles
+// ---- Endgame fletching (tiers 100-300): the bows, staves, wands, rifles
 // and crossbows that otherwise only drop, carved from the endgame logs ----
 // Rifles and crossbows also take the tier's bar (smithing.js), as do arrows.
 // Levels are the tier's level plus small per-piece offsets, as above. `xp` is
@@ -281,10 +281,12 @@ for (const T of _FLETCH_TIERS) {
 // little. `upgrade` keeps them out of "Fletch all" (autoprocess.js).
 TOOL_TIERS.forEach((T, i) => {
   if (!i) return;   // the tier-1 tools are bought
-  FLETCH.push({ result: toolId('rod', i), qty: 1, inputs: [[TOOL_LOGS[i], 2], [`${T.metal}_bar`, 1]], level: T.level + 2, xp: Math.round(TOOL_BAR_XP[i] * 1.5), tool: 'knife', upgrade: true });
-  FLETCH.push({ result: toolId('snare', i), qty: 1, inputs: [[TOOL_LOGS[i], 1], [`${T.metal}_bar`, 1]], level: T.level + 4, xp: Math.round(TOOL_BAR_XP[i]), tool: 'knife', upgrade: true });
-  FLETCH.push({ result: toolId('net', i), qty: 1, inputs: [[TOOL_LOGS[i], 1], [`${T.metal}_bar`, 1]], level: T.level + 2, xp: Math.round(TOOL_BAR_XP[i] * 1.5), tool: 'knife', upgrade: true });
+  const tier = resourceTier(T.level);   // apply the offsets in the same units as the rest of the table
+  FLETCH.push({ result: toolId('rod', i), qty: 1, inputs: [[TOOL_LOGS[i], 2], [`${T.metal}_bar`, 1]], level: tier + 2, xp: Math.round(TOOL_BAR_XP[i] * 1.5), tool: 'knife', upgrade: true });
+  FLETCH.push({ result: toolId('snare', i), qty: 1, inputs: [[TOOL_LOGS[i], 1], [`${T.metal}_bar`, 1]], level: tier + 4, xp: Math.round(TOOL_BAR_XP[i]), tool: 'knife', upgrade: true });
+  FLETCH.push({ result: toolId('net', i), qty: 1, inputs: [[TOOL_LOGS[i], 1], [`${T.metal}_bar`, 1]], level: tier + 2, xp: Math.round(TOOL_BAR_XP[i] * 1.5), tool: 'knife', upgrade: true });
 });
+spaceResources(FLETCH);   // shared profession rows retain the level assigned by professions.js
 
 // Hunter grounds: work a trap until it springs. `gives` are rolled on each catch
 // (`chance` defaults to 1). They reset after `respawn` ticks once they run dry.
@@ -350,6 +352,7 @@ export const HUNT = {
     gives: [{ id: 'simurgh_pinions' }], color: '#ffd0ab',
     examine: 'Iridescent flight feathers catch the light where the simurgh rests above the clouds.' },
 };
+spaceResources(Object.values(HUNT));
 
 // Authored sites for the new grounds, in the original world coordinates.
 export const HUNTER_SITES = [
@@ -360,7 +363,7 @@ export const HUNTER_SITES = [
 ];
 
 // Hunter goods worked into archer armour at a crafting table.
-export const HIDE_CRAFT = [
+export const HIDE_CRAFT = spaceResources([
   { result: 'leather_body', inputs: [{ id: 'squirrel_pelt', qty: 3 }], level: 10, xp: 40 },
   { result: 'coif', inputs: [{ id: 'lizard_skin', qty: 2 }], level: 20, xp: 60 },
   { result: 'leather_chaps', inputs: [{ id: 'lizard_skin', qty: 3 }], level: 22, xp: 75 },
@@ -369,4 +372,4 @@ export const HIDE_CRAFT = [
   { result: 'dragonhide_coif', inputs: [{ id: 'croc_hide', qty: 3 }], level: 62, xp: 230 },
   { result: 'dragonhide_chaps', inputs: [{ id: 'croc_hide', qty: 4 }], level: 65, xp: 280 },
   { result: 'dragonhide_body', inputs: [{ id: 'croc_hide', qty: 5 }], level: 70, xp: 350 },
-];
+]);

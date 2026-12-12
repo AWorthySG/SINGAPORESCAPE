@@ -1,4 +1,5 @@
 import { awardFieldFind } from './fieldwork.js';
+import { resourceTier } from '../data/resourcelevels.js';
 // Diving's rules (the tables are in src/data/diving.js): the breath meter, the
 // dive gear you carry, a dive's catch, pearls, the sunken chest and the whole
 // reef at once. Kept out of game.js: the game's tick runs resolveDive through
@@ -100,7 +101,7 @@ export function findPearl(game, pearl) {
 /** A sunken chest: coins by the reef's level, a gem, and a clue scroll if you
  *  aren't on a trail already (else more coins). */
 export function sunkenChest(game, obj, level) {
-  const coins = randInt(40, 120) + level * 12;
+  const coins = randInt(40, 120) + resourceTier(level) * 12;
   const gem = weightedPick(CHEST_GEMS).id;
   game.inventory.add('coins', coins);
   if (game.inventory.canAdd(gem, 1) > 0) game.inventory.add(gem, 1);

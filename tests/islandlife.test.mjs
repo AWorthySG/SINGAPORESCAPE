@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { Game } from '../src/game/game.js';
 import { islandPhotoArt, LANDINGS, LOOM, LOOMS, PHOTO_ASSIGNMENTS, STAGES, TUNES, VOYAGES } from '../src/data/islandlife.js';
 import { encoreNotes, exploreCove, finishIslandTune, finishVoyage, islandBook, learnIslandTune, makeIslandPattern, recordIslandPhoto, restoreIslandLife } from '../src/game/islandlife.js';
@@ -107,7 +108,9 @@ test('landings, looms and stages have art and Interact opens the right skill', (
 
 test('advanced voyages unlock in route order and freight can pay once per route per day', () => {
   const g = fresh();
-  g.skills.xp.sailing = xpForLevel(20);
+  const sentosa = VOYAGES.find((r) => r.id === 'sentosa');
+  assert.equal(sentosa.level, 60);
+  g.skills.xp.sailing = xpForLevel(sentosa.level);
   g.todayKey = () => '2026-11-28';
   const sail = (id, freight = false) => finishVoyage(g, id, VOYAGES.find((r) => r.id === id).course, { freight });
   visit(g, LANDINGS.changi);
@@ -116,6 +119,9 @@ test('advanced voyages unlock in route order and freight can pay once per route 
   assert.equal(sail('ubin'), true);
   assert.equal(sail('changi'), true);
   assert.equal(sail('marina'), true);
+  g.skills.xp.sailing = xpForLevel(sentosa.level - 1);
+  assert.equal(sail('sentosa'), false);
+  g.skills.xp.sailing = xpForLevel(sentosa.level);
   assert.equal(sail('sentosa'), true);
   assert.equal(g.currentZoneName, 'Sentosa Beach');
   assert.equal(sail('sentosa_return'), true);
@@ -133,10 +139,13 @@ test('advanced voyages unlock in route order and freight can pay once per route 
 
 test('collected photo assignments pay for fresh postcards on subsequent days', () => {
   const g = fresh();
-  g.skills.xp.photography = xpForLevel(30);
   const p = PHOTO_ASSIGNMENTS.find((a) => a.id === 'temple');
   visit(g, p);
   g.todayKey = () => '2026-11-28';
+  assert.equal(p.level, 25);
+  g.skills.xp.photography = xpForLevel(p.level - 1);
+  assert.equal(recordIslandPhoto(g), null);
+  g.skills.xp.photography = xpForLevel(p.level);
   assert.equal(recordIslandPhoto(g).id, 'temple');
   assert.equal(recordIslandPhoto(g), null);
   g.todayKey = () => '2026-11-29';
@@ -150,8 +159,12 @@ test('collected photo assignments pay for fresh postcards on subsequent days', (
 test('the Chinatown workshop buys learned designs and the Sentosa stage teaches encores', () => {
   const g = fresh();
   g.todayKey = () => '2026-11-28';
-  g.skills.xp.textile_arts = xpForLevel(22);
-  g.skills.xp.music = xpForLevel(22);
+  const tune = TUNES.find((t) => t.id === 'tide');
+  assert.equal(LOOMS[1].level, resourceLevel(8));
+  assert.equal(STAGES[2].level, 25);
+  assert.equal(tune.level, resourceLevel(12));
+  g.skills.xp.textile_arts = xpForLevel(LOOMS[1].level);
+  g.skills.xp.music = xpForLevel(tune.level);
   visit(g, LOOMS[1]);
   g.inventory.add('butterfly_pea', 4);
   assert.equal(makeIslandPattern(g, 'butterfly', { order: true }), false);
@@ -159,7 +172,6 @@ test('the Chinatown workshop buys learned designs and the Sentosa stage teaches 
   assert.equal(makeIslandPattern(g, 'butterfly', { order: true }), true);
   assert.equal(g.inventory.count('butterfly_pea'), 1);
   assert.equal(makeIslandPattern(g, 'butterfly', { order: true }), false);
-  const tune = TUNES.find((t) => t.id === 'tide');
   visit(g, STAGES[0]);
   assert.equal(learnIslandTune(g, 'tide'), false);
   visit(g, STAGES[2]);

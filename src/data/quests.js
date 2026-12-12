@@ -6,6 +6,7 @@ import { QUEST_PAYOUTS } from './questRewards.js';
 import { LIFE_STAGES, LIFE_STAGES_ADV, LIFE_STAGES_WILD, LIFE_GRAD, LIFE_GRAD_ADV, LIFE_GRAD_WILD } from './lifeskills.js';
 import { countBones } from './bones.js';
 import { REGION_QUEST_META } from './regionQuests.js';
+import { resourceLevel } from './resourcelevels.js';
 
 // Quest points needed before the Kampong Guide offers the grandmaster capstone.
 export const CHAMPION_QP = 6;
@@ -34,7 +35,7 @@ export const QUESTS = [
   },
   {
     id: 'life_skills_adv', name: 'Master of Trades', qp: 2,
-    desc: 'Cikgu Surya\'s advanced course — higher-tier gathering and crafting.',
+    desc: `Cikgu Surya’s advanced course starts with oak logs. You can chop them at Woodcutting ${resourceLevel(15)}.`,
     progress: (g) => stageProgress(g, 'life_skills_adv', LIFE_STAGES_ADV),
   },
   {
@@ -59,7 +60,7 @@ export const QUESTS = [
   },
   {
     id: 'smith_apprentice', name: "A Smith's Apprentice", qp: 1,
-    desc: 'Smelt and bring 8 steel bars to the Kampong Guide.',
+    desc: `Bring 8 steel bars to the Kampong Guide. Mine coal at Mining ${resourceLevel(30)} and smelt it with iron ore at Smithing ${resourceLevel(30)}.`,
     progress: (g) => g.quests.smith_apprentice.state === 'active' ? `${Math.min(g.inventory.count('steel_bar'), 8)}/8 bars` : '',
   },
   {
@@ -79,7 +80,7 @@ export const QUESTS = [
   },
   {
     id: 'island_provisions', name: 'Island Provisions', qp: 1,
-    desc: 'Bring 10 cooked salmon to the Kampong Guide.',
+    desc: `Bring 10 cooked salmon to the Kampong Guide. Net salmon at Fishing ${resourceLevel(30)} and grill them at Cooking ${resourceLevel(25)}.`,
     progress: (g) => g.quests.island_provisions.state === 'active' ? `${Math.min(g.inventory.count('salmon'), 10)}/10 salmon` : '',
   },
   {

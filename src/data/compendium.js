@@ -31,6 +31,7 @@ import { SKILLS, SKILL_BY_ID } from './skills.js';
 import { SKILL_HOURS, GOLDEN_HOUR_XP } from './skillhours.js';
 import { SKILL_UNLOCKS, UNLOCK_LEVELS, UNLOCK_TOP_MULT, GATHER_CONSUMABLES } from './unlocks.js';
 import { MAX_LEVEL, LIFE_MAX_LEVEL, towardTop } from './xp.js';
+import { resourceLevel } from './resourcelevels.js';
 import { STATIONS, MRT_FARE } from './transport.js';
 import { CLUE_TIERS } from './clues.js';
 import { QUESTS } from './quests.js';
@@ -57,7 +58,7 @@ import {
 } from '../game/playbalance.js';
 import { GATE_MODS, BOSS_EVERY, MILESTONE_EVERY, SECOND_CHAMPION_FROM, THIRD_CHAMPION_FROM } from '../game/waves.js';
 import { HOME_PRICE, HOME_UPGRADES } from '../game/home.js';
-import { STALL_RENT } from './hawkering.js';
+import { STALL_RENT, VIP_LEVEL, ORDER_BY_ID } from './hawkering.js';
 import { LANDMARKS, BACK_LANE_LEVEL, COLLECTOR_LEVEL, SILVER_STEP, SILVER_MAX, MARKET_OFF_STEP, MARKET_OFF_MAX } from './economy.js';
 import { GLYPH_KINDS, GLYPH_TIERS, POWER_CAP, SECOND_SOCKET_LEVEL } from './enchanting.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
@@ -488,7 +489,7 @@ export const CHAPTERS = [
             const r = SMITH.find((x) => x.result === id);
             const metal = id.replace(/_rounds$/, '');
             const shop = ['bronze', 'iron'].includes(metal) ? 'General Store, Archery Emporium' : ['steel', 'mithril', 'adamant', 'rune'].includes(metal) ? 'Archery Emporium' : 'smithing only';
-            return [it.name, `+${it.roundStr}`, r ? `level ${r.level}` : '-', shop];
+            return [it.name, `+${it.roundStr}`, r ? `level ${num(r.level)}` : '-', shop];
           }) } }),
           () => ({ table: { head: ['Special rounds (rune strength)', `Effect, on ${pct(SPECIAL_CHANCE)} of the hits that land`], rows: [
             ['Incendiary rounds', `bursts into flame for ${pct(INCENDIARY_SHARE)} more damage`],
@@ -873,7 +874,7 @@ export const CHAPTERS = [
           'Each class has a piece of equipment at fighting skill 60 and a Gilded version at 165. Find both under **Class equipment** at a crafting table, or defeat bosses and champions in the appropriate tier for a chance at your class’s piece. Look up the item in the Item Encyclopedia to see its current sources.',
           `At a crafting table, open a tier from **${HIGH_TIERS[0].name}** to **${HIGH_TIERS.at(-1).name}** to see its material and the gear your class can use. Turn off **Ready only** to browse locked recipes. You can make the materials from Empyrean resources or earn them from bosses. See [[empyrean-life-skills]] for the recipes and bosses.`,
           'Wear the head, body and leg pieces from the same workshop set to earn its stat bonus. Fieldwork fittings count towards the set.',
-          `**A-Worthy equipment** has its own section at the crafting table. Defeat the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon for crests. Bring the crests and the listed materials at **Crafting ${num(AWORTHY_CRAFT_LEVEL)}**. Wearing the gear requires level **${num(AWORTHY_WEAR_LEVEL)}** in the relevant skill.`,
+          `**A-Worthy equipment** has its own section at the crafting table. Defeat the Eternal Wyrm, Singa of Temasek or the Jade Emperor’s Dragon for crests. Bring the crests and the listed materials at **Crafting ${num(resourceLevel(AWORTHY_CRAFT_LEVEL))}**. Wearing the gear requires level **${num(AWORTHY_WEAR_LEVEL)}** in the relevant skill.`,
           `Wear the matching head, body and leg pieces of an A-Worthy set to unlock **${AWORTHY_RESOLVE.name}** on the action bar (${AWORTHY_RESOLVE.key} by default). ${AWORTHY_RESOLVE.desc} All five sets share a 60-second cooldown.`,
         ],
         see: ['equip-best', 'quality', 'mastery'],
@@ -917,7 +918,7 @@ export const CHAPTERS = [
         body: [
           'The **Enchanting** life skill makes runes, glyphs and charms at an enchanting table in Kampong Glam or Kranji. Mine rune essence at deposits across the island, including the outcrop by MacRitchie Reservoir. Glyphs past tier I take a crystal from Mining. Tier VII uses Empyrean ore, nacre and dawn-silk paper.',
           () => ({ list: Object.entries(GLYPH_KINDS).map(([k, K]) => `**${K.name}** (${K.side === 'offence' ? 'weapons, rings, amulets, gloves' : 'armour, shields, boots, capes'}): ${K.what}`) }),
-          `**Bind** a glyph onto a piece at the table. Every copy of the item shares it, and an eligible [[carry-over|gear upgrade]] can carry it over. Every piece has one socket, and a weapon a second from Enchanting ${SECOND_SOCKET_LEVEL}. ${Object.keys(GLYPH_KINDS).length} kinds and ${GLYPH_TIERS.length} tiers, from Enchanting ${GLYPH_TIERS[0].level} to ${GLYPH_TIERS.at(-1).level}. A kind's power stops at ${POWER_CAP}, so a mix pays best. The kinds that go off by chance (Ember, Frost, Storm, Venom and Echo on a blow; Riposte and Quake on a blow taken) share a limit on each side, so a full set of them still can't go off every time.`,
+          `**Bind** a glyph onto a piece at the table. Every copy of the item shares it, and an eligible [[carry-over|gear upgrade]] can carry it over. Every piece has one socket, and a weapon a second from Enchanting ${num(SECOND_SOCKET_LEVEL)}. ${Object.keys(GLYPH_KINDS).length} kinds and ${GLYPH_TIERS.length} tiers, from Enchanting ${num(GLYPH_TIERS[0].level)} to ${num(GLYPH_TIERS.at(-1).level)}. A kind's power stops at ${POWER_CAP}, so a mix pays best. The kinds that go off by chance (Ember, Frost, Storm, Venom and Echo on a blow, Riposte and Quake on a blow taken) share a limit on each side, so a full set of them still can't go off every time.`,
           '**Arcane shards** drop from every boss, from champions now and then, and rarely from strong monsters. They empower a bound glyph (+1 to +3, 12% more each), lift it out whole, or transmute it into another kind on the same side. Shattering a glyph is free; it is lost.',
           '**Charms** give a glyph\'s power for ten minutes, one at a time. Empyrean charms take prism glass from Archaeology and simurgh pinions from Hunter.',
         ],
@@ -929,7 +930,7 @@ export const CHAPTERS = [
         body: [
           'The **Tinkering** life skill is worked at a tinker\'s bench (Kampong Glam and Kranji, by the lumber yards). Hammer Smithing\'s bars into **cogs**, four to a bar, and **take spare gear apart** for scrap, fine and boss parts: another road for gear you won\'t wear, beside sacrifice and dismantle.',
           () => ({ list: Object.values(GADGET_KINDS).map((K) => `**${K.name[0].toUpperCase() + K.name.slice(1)}**: ${K.what}.`) }),
-          `**Gadgets** come in ${GRADES.length} grades (Tinkering ${GRADES.map((g) => g.level).join(', ')}). Carry one and its skill gets a small boost on top of the skill's unlocks; only the best one for a skill counts. Each use wears it (${GRADES.map((g) => g.uses).join(', ')} uses by grade); worn out, it patches itself up with a **repair kit** from your pack (the island gadgets, which pay on daily orders, never wear). Gadgets never help in a fight: that is Enchanting's job.`,
+          `**Gadgets** come in ${GRADES.length} grades (Tinkering ${GRADES.map((g) => num(g.level)).join(', ')}). Carry one to boost its skill. Only the best gadget for each skill counts. Each grade lasts ${GRADES.map((g) => num(g.uses)).join(', ')} uses respectively. A worn gadget takes a **repair kit** from your pack. Island gadgets for daily orders never wear out. For help in a fight, try Enchanting.`,
         ],
         see: ['salvage'],
       },
@@ -1051,9 +1052,10 @@ export const CHAPTERS = [
       },
       {
         id: 'skill-unlocks', title: 'Skill unlocks',
-        summary: `Every life skill unlocks something at levels ${UNLOCK_LEVELS.join(', ')}, and their bonuses keep growing to level ${num(LIFE_MAX_LEVEL)}.`,
+        summary: `New resources and recipes unlock all the way to life skill level ${num(LIFE_MAX_LEVEL)}.`,
         body: [
-          `At levels **${UNLOCK_LEVELS.join(', ')}** each life skill unlocks something you feel while training it: double yields, quick actions, kept ingredients, trees and rocks that hold, new recipes, and a teleport to its best training spot (skill teleports share a 5-minute cooldown). Each skill's article lists its ladder.`,
+          `Open a **Skill Guide** to see the levels for resources, tools and recipes. For example, you can mine iron at **Mining ${num(resourceLevel(15))}** and coal at **Mining ${num(resourceLevel(30))}**. Smelt them together at **Smithing ${num(resourceLevel(30))}** to make steel.`,
+          `Life skills also give bonuses at milestones such as **${UNLOCK_LEVELS.join(', ')}**. Each skill's article lists its own unlocks, including double yields, quicker actions or a teleport to a training spot. Skill teleports share a 5-minute cooldown.`,
           `Past the last rung every bonus they give keeps growing, a little with every level, to **x${UNLOCK_TOP_MULT}** by level ${num(MAX_LEVEL)} and on at that pace to **x${(1 + (UNLOCK_TOP_MULT - 1) * towardTop(LIFE_MAX_LEVEL, UNLOCK_LEVELS[UNLOCK_LEVELS.length - 1])).toFixed(2)}** at ${num(LIFE_MAX_LEVEL)} (teleports and recipes stay as they are). The ladders show each rung before that growth; a skill's guide shows how much more they give you now.`,
           'Separately, every 20 levels of a fighting skill or Agility unlocks a passive perk, and every level of a life skill adds a little to its life skill perk: both help in a fight.',
         ],
@@ -1072,7 +1074,7 @@ export const CHAPTERS = [
         id: 'coast-and-canopy', title: 'Coast and Canopy',
         summary: 'Local hunts, working shores and workshop recipes in Ubin, Changi and Mandai.',
         body: [
-          '**Pulau Ubin.** Chop rhu at Woodcutting 46, fish for crescent grunter at Fishing 51, and dig at the netmakers’ yard from Archaeology 52. The yard’s cord and shells from pistol shrimp go into the Rhu surf rod. Restore three netmakers’ relics for Curator Siti’s museum collection.',
+          `**Pulau Ubin.** Chop rhu at Woodcutting ${num(resourceLevel(46))}, fish for crescent grunter at Fishing ${num(resourceLevel(51))}, and dig at the netmakers’ yard from Archaeology ${num(resourceLevel(52))}. The yard’s cord and shells from pistol shrimp go into the Rhu surf rod. Restore three netmakers’ relics for Curator Siti’s museum collection.`,
           '**Changi Coast.** Mine brine clay, forage sea purslane and fish for longfin squid. At the local wheel, turn the clay into salt-glaze jars for cooking and tea. At the paper press, combine saltgrass fibre with ink from reef squid. You can cook Changi purslane squid for a brief reduction in damage taken.',
           '**Mandai Rainforest.** Gather Damar logs, glade ginger and resin, and mine garnets. Polish garnets at a crafting table to use them in rings and a mining infusion. Bring Changi ink paper and meet the local flying frogs to make a Damar resin wand.',
           'Open the relevant Skill Guide and use **Go** to reach a source. The Monster Codex lists the wildlife and its drops, and the Slayer Master assigns all three families.',
@@ -1081,15 +1083,15 @@ export const CHAPTERS = [
       },
       {
         id: 'empyrean-life-skills', title: 'Empyrean life skills',
-        summary: `Gather and craft beyond Eternal from level ${EMPYREAN_LEVEL}.`,
+        summary: `Gather and craft beyond Eternal from level ${num(resourceLevel(EMPYREAN_LEVEL))}.`,
         body: [
-          `At **level ${EMPYREAN_LEVEL}** in the relevant skill, you can work Empyrean deposits, trees, fishing spots, reefs and dig sites. Forage for dawnfern, grow dawn lilies or hunt for simurgh pinions. Open a Skill Guide and use **Go** on a source to find a route.`,
+          `At **level ${num(resourceLevel(EMPYREAN_LEVEL))}** in the relevant skill, you can work Empyrean deposits, trees, fishing spots, reefs and dig sites. Forage for dawnfern, grow dawn lilies or hunt for simurgh pinions. Open a Skill Guide and use **Go** on a source to find a route.`,
           'Smelt Empyrean ore into bars for gathering tools. Cook voidfin into fillets or brew Empyrean elixir from dawn lilies, simurgh pinions and Empyrean ash.',
           'Mine ore, dive for nacre and turn dawn silk into paper to make tier VII glyphs. Prism glass and simurgh pinions go into Empyrean charms.',
           { heading: 'Equipment materials' },
           'Bring a **chisel** and the ingredients below to a crafting table, or defeat the listed boss for the same material. Open the matching tier at the table to see how many you need for each piece of gear.',
           () => ({ table: { head: ['Material (Crafting level)', 'Ingredients', 'Boss'], rows: HIGH_TIERS.map(({ level, material, inputs, boss }) => [
-            `${itemName(material)} (${num(level)})`, inputs.map(([id, qty]) => `${qty} × ${itemName(id)}`).join(', '), getNpc(boss).name,
+            `${itemName(material)} (${num(resourceLevel(level))})`, inputs.map(([id, qty]) => `${qty} × ${itemName(id)}`).join(', '), getNpc(boss).name,
           ]) } }),
         ],
         see: ['skill-chains', 'glyphs', 'gear-tiers'],
@@ -1404,7 +1406,7 @@ export const CHAPTERS = [
         id: 'kampong-keeping', title: 'Kampong Keeping',
         summary: 'Look after farm animals: feed them, then collect eggs, milk, wool and more.',
         body: [
-          `There are **${FARMS.length} farms** round the island, from the kampong hens in Kampong Glam (level 1) to the qilin calves high in the Celestial Peaks (level 300), each six pens of one kind of animal. Fill a pen's trough with **kampong feed** (Farmer Lim sells it) and the animals eat and settle in on their own clock; then **collect** what they give: eggs, milk, wool, koi for a happy new pond, feathers and more.`,
+          `There are **${FARMS.length} farms** round the island, from the kampong hens in Kampong Glam (level 1) to the qilin calves high in the Celestial Peaks (level ${num(FARMS.at(-1).level)}). Each farm has six pens of one kind of animal. Fill a pen's trough with **kampong feed** from Farmer Lim. Once the animals have eaten, **collect** eggs, milk, wool, koi for a happy new pond, feathers and more.`,
           { list: [
             'Feed them a **treat** they love from your farm instead (each animal has its own crop, from kangkong to the peach of immortality) for one more of what they give.',
             'Build **animal pens** in your home\'s yard (Construction) for up to six of your own, and choose which animals live in each.',
@@ -1422,7 +1424,7 @@ export const CHAPTERS = [
           'Growing crops from seed and picking from shared beds both earn **Community Gardening** XP. South of the plaza, buy chilli seeds from **Farmer Lim**, plant them in a **farm patch** and return when the chillies ripen.',
           'While you wait, open **Community Gardening** in Life skills and choose a **shared bed** west of the plaza. You need no tools or seeds. Each harvest gives you both crops and one XP award. After eight harvests the bed grows back.',
           { list: [
-            'Harvest the **coffee and cane garden** twice. Take the cherries to the **kopi counter** for two cups of **Kopi O kosong**, black coffee without sugar. At level 8, sweeten it with the cane for **Kopi O**. At level 15, add condensed milk from the Hawker Auntie for **Kopi**.',
+            `Harvest the **coffee and cane garden** twice. Take the cherries to the **kopi counter** for two cups of **Kopi O kosong**, black coffee without sugar. At Kopi Brewing ${num(resourceLevel(8))}, sweeten it with the cane for **Kopi O**. At level ${num(resourceLevel(15))}, add condensed milk from the Hawker Auntie for **Kopi**.`,
             'Harvest the **coconut and rice garden** twice. The **kueh steamer** turns the coconut and glutinous rice into **pulut kelapa**. Later, look for a sugar palm and pandan garden to make **ondeh ondeh** and **kueh salat**.',
             'Eat or drink to recover health, or bring the classics to your **Marina Bay hawker stall**. Check its Menu for the Hawkering level each order needs.',
           ] },
@@ -1438,8 +1440,8 @@ export const CHAPTERS = [
           { list: [
             'Serve quickly and keep a **streak** going without anyone walking off: the tips grow, and so does the stall\'s **reputation** (and its prices).',
             '**Auto-serve** (the auto gather switch) keeps serving from what you carry, best dish first.',
-            'Levels bring more counters and faster service, **VIP regulars** with special orders and big tips (level 40), and **signature dishes** cooked at the stall\'s wok from the Hawker Auntie\'s dry goods.',
-            'From level 100 customers order the endgame dishes; at level 50 a skill unlock teleports you to Marina Bay.',
+            `Levels bring more counters and faster service, **VIP regulars** with special orders and big tips (level ${num(VIP_LEVEL)}), and **signature dishes** cooked at the stall's wok from the Hawker Auntie's dry goods.`,
+            `At Hawkering 50 you can teleport to Marina Bay. Customers start ordering grilled dorado at level ${num(ORDER_BY_ID.grilled_dorado.level)}.`,
           ] },
         ],
         see: ['skill-unlocks', 'home'],
@@ -1462,7 +1464,7 @@ export const CHAPTERS = [
         id: 'beekeeping', title: 'Beekeeping',
         summary: 'Keep bees at the island\'s apiaries and at home: frames in, honey out.',
         body: [
-          `There are **${APIARIES.length} apiaries** round the island, from the kampong hives outside Kampong Glam (level 1) to the palace garden in the Temasek Ruins (level 300), each six hives and a honey of its own. Put a **hive frame** in an empty hive and the bees fill it on their own clock; then calm them with a **bee smoker** and lift the frame out for honey and beeswax, and now and then propolis or royal jelly. Farmer Lim sells frames and smokers, and a workbench builds frames from a plank and some beeswax.`,
+          `There are **${APIARIES.length} apiaries** round the island, from the kampong hives outside Kampong Glam (level 1) to the palace garden in the Temasek Ruins (level ${num(APIARIES.at(-1).level)}). Each has six hives and a honey of its own. Put a **hive frame** in an empty hive and leave the bees to fill it. Calm them with a **bee smoker** and lift the frame out for honey and beeswax, and now and then propolis or royal jelly. Farmer Lim sells frames and smokers. You can also make frames at a workbench from a plank and beeswax.`,
           { list: [
             'Build an **apiary** in your home\'s garden (Construction) for up to six hives of your own. Their bees forage the farm patches nearby: grow a honey\'s flower there (cat\'s whiskers, butterfly pea, durian and on up) and they make that honey.',
             '**Pollination**: a crop harvested near a working hive is likelier to give one more, more so as your Beekeeping rises.',
@@ -1491,8 +1493,7 @@ export const CHAPTERS = [
         id: 'bird-corner', title: 'The bird corner',
         summary: `Songbird Keeping: keep and train ${SONGBIRDS.length} kinds of songbird, and sing them in the Sunday contest.`,
         body: [
-          'At the **bird corner** in Kampong Glam, the keeper sells **hand-reared fledglings** (no bird here is ever caught). You keep as many as your cages allow: '
-            + `${cagesAt(1)} at first, one more every 20 levels, up to ${cagesAt(9999)}.`,
+          `At the **bird corner** in Kampong Glam, the keeper sells **hand-reared fledglings** (no bird here is ever caught). You start with ${cagesAt(1)} cage and unlock more as you train, up to ${cagesAt(LIFE_MAX_LEVEL)}.`,
           { list: [
             'Hang a bird on a **cage hook** to **train** it. Each session takes a few seconds, however fast you tap. Grow its favourite food with [[skill-farming|Community Gardening]] and bring a handful for each session.',
             'Three times a session it **pauses** for you: **whistle back** in the pause (the big button) and it learns more song, for more XP. **Auto train** (the auto gather switch) answers two of three.',

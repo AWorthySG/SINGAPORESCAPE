@@ -9,6 +9,8 @@
 //   need: { xp }         — raise the stage's skill by N xp (for skills with no
 //                          turn-in item, e.g. Firemaking). The baseline is taken
 //                          when the stage begins.
+import { resourceLevel } from './resourcelevels.js';
+
 export const LIFE_STAGES = [
   {
     skill: 'woodcutting', name: 'Woodcutting',
@@ -61,37 +63,37 @@ export const LIFE_GRAD = {
 export const LIFE_STAGES_ADV = [
   {
     skill: 'woodcutting', name: 'Woodcutting',
-    teach: 'Advanced Woodcutting: oak trees (level 15) give finer logs. Bring me 5 oak logs.',
+    teach: `At Woodcutting ${resourceLevel(15)}, you can chop oak trees. Bring me 5 oak logs.`,
     need: { item: 'oak_logs', qty: 5 },
     reward: { xp: 900, coins: 400 },
   },
   {
     skill: 'firemaking', name: 'Firemaking',
-    teach: 'Burn those oak logs! Light them until your Firemaking really roars.',
+    teach: `Light logs until you earn 200 Firemaking XP. Ordinary logs will do, or try oak from Firemaking ${resourceLevel(15)}.`,
     need: { xp: 200 },
     reward: { xp: 800, coins: 400 },
   },
   {
     skill: 'mining', name: 'Mining',
-    teach: 'Iron rocks (level 15) yield tougher ore. Bring me 5 iron ore.',
+    teach: `Iron rocks yield tougher ore. Reach Mining ${resourceLevel(15)} and bring me 5 iron ore.`,
     need: { item: 'iron_ore', qty: 5 },
     reward: { xp: 900, coins: 400 },
   },
   {
     skill: 'smithing', name: 'Smithing',
-    teach: 'Steel is iron tempered with coal. Smelt 3 steel bars at the furnace and bring them to me.',
+    teach: `Mine coal at Mining ${resourceLevel(30)}. At Smithing ${resourceLevel(30)}, smelt 1 iron ore and 2 coal per bar at the furnace. Bring me 3 steel bars.`,
     need: { item: 'steel_bar', qty: 3 },
     reward: { xp: 1100, coins: 600 },
   },
   {
     skill: 'fishing', name: 'Fishing',
-    teach: 'Trout (Fishing 20) take patience. Take your rod to a trout pool and bring me 5 raw trout.',
+    teach: `From Fishing ${resourceLevel(20)}, take your rod to a trout pool and bring me 5 raw trout.`,
     need: { item: 'raw_trout', qty: 5 },
     reward: { xp: 900, coins: 400 },
   },
   {
     skill: 'cooking', name: 'Cooking',
-    teach: 'Final mastery: cook your trout to perfection and bring me 5 cooked trout.',
+    teach: `One last lesson! At Cooking ${resourceLevel(15)}, cook trout on a range or fire. Bring me 5 cooked trout.`,
     need: { item: 'trout', qty: 5 },
     reward: { xp: 1100, coins: 700 },
   },

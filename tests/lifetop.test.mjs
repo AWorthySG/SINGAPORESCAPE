@@ -1,17 +1,16 @@
-// Life-skill bonuses keep growing all the way to level 9999 (the owner's ask).
-// Each is as it was up to the level where it used to stop, then grows in a
-// straight line to its top at 9999 (towardTop, src/data/xp.js); a chance that
-// is already certain grows sideways into a chance of one more on top (pastSure,
-// and EXTRA_AT_TOP in src/game/skilling.js). The level haul, the school haul,
-// the unlocks and the life perks are checked in their own suites; this one has
-// the shared helpers, green fingers, and the extras a gather or a make gives.
+// Life-skill bonuses grow past the old cap. Once a bonus is certain, a
+// gather or craft can roll for one more item (pastSure and EXTRA_AT_TOP).
+// Green Fingers grows from each crop's unlock through the new life cap.
 import './seed.mjs';   // seeded Math.random, and the level haul, unlocks and jackpots off
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
-import { xpForLevel, MAX_LEVEL, towardTop, pastSure } from '../src/data/xp.js';
+import { xpForLevel, MAX_LEVEL, LIFE_MAX_LEVEL, towardTop, pastSure } from '../src/data/xp.js';
+import { resourceLevel, resourceTier } from '../src/data/resourcelevels.js';
+import { ITEMS } from '../src/data/items.js';
+import { bestTool } from '../src/game/tools.js';
 import { CROPS, greenFingersChance, GREEN_FINGERS_CAP, GREEN_FINGERS_TOP } from '../src/data/trades.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
 import { resolveWoodcut, resolveMine, resolveFish, resolveSmelt, resolveSmith, smeltBatch, GEM_TABLE, EXTRA_AT_TOP } from '../src/game/skilling.js';
@@ -58,8 +57,7 @@ test('towardTop and pastSure: nothing up to the old stopping level, then a strai
   assert.ok(pastSure(double, 961) > 0);
   assert.equal(pastSure(double, MAX_LEVEL), 1);
   for (const l of [1, 99, 5000, MAX_LEVEL]) assert.equal(pastSure((x) => 0.0001 * x, l), 0, 'a chance that never gets to 100% has nothing past it');
-  // A sum that is exactly 1 can come out a hair over it in floating point (rank 2
-  // Stewardship and an eternal axe at level 820): that is certain, not past it.
+  // A sum that is exactly 1 can come out a hair over it in floating point.
   const hair = (l) => 0.04 + l * 0.001 + 0.04 + 0.1;
   assert.ok(hair(820) > 1, `the sum is a hair over 1 (${hair(820)})`);
   assert.equal(pastSure(hair, 820), 0);
@@ -67,18 +65,23 @@ test('towardTop and pastSure: nothing up to the old stopping level, then a strai
   assert.equal(EXTRA_AT_TOP, 0.5, 'the chance of one more is at most a half');
 });
 
-test("green fingers: as it was up to the crop's level + 50, then on to 75% at 9999", () => {
-  assert.equal(greenFingersChance(99, 95), 0.04, 'durian at 99');
-  assert.equal(greenFingersChance(350, 300), GREEN_FINGERS_CAP, 'eternal lotus: 50% at its level + 50');
-  assert.equal(greenFingersChance(MAX_LEVEL, 300), GREEN_FINGERS_TOP);
-  const chilli = greenFingersChance(200, 1);
-  assert.ok(chilli > 0.5 && chilli < 0.51, `chilli at 200 (${chilli})`);
+test('green fingers rises to 50% across 50 crop tiers and guarantees an extra crop by the life cap', () => {
+  assert.equal(GREEN_FINGERS_CAP, .5);
+  assert.equal(GREEN_FINGERS_TOP, .75);
   for (const [id, , level] of CROPS) {
-    let prev = -1;
-    for (let l = level; l <= MAX_LEVEL; l++) {
+    const end = resourceLevel(resourceTier(level) + 50);
+    assert.equal(greenFingersChance(level - 1, level), 0, `${id} below its requirement`);
+    assert.equal(greenFingersChance(level, level), 0, id);
+    assert.equal(greenFingersChance(end, level), GREEN_FINGERS_CAP, id);
+    const top = end + Math.ceil((LIFE_MAX_LEVEL - end) / 3);
+    assert.ok(greenFingersChance(top - 1, level) < GREEN_FINGERS_TOP, id);
+    assert.ok(greenFingersChance(top, level) >= GREEN_FINGERS_TOP, id);
+    assert.equal(greenFingersChance(LIFE_MAX_LEVEL, level), 1, id);
+    let prev = 0;
+    for (let l = level; l <= LIFE_MAX_LEVEL; l++) {
       const p = greenFingersChance(l, level);
-      if (l <= level + 50) assert.equal(p, Math.min(0.5, (l - level) / 100), `${id} at ${l}, as before`);
-      assert.ok(p >= prev && p <= GREEN_FINGERS_TOP, `${id} at ${l}`);
+      if (l <= end) assert.equal(p, .5 * (l - level) / (end - level), `${id} at ${l}`);
+      assert.ok(p >= prev && p <= 1, `${id} at ${l}`);
       prev = p;
     }
   }
@@ -121,13 +124,16 @@ test('woodcutting and mining: once a double is certain, a third can come, on top
   assert.equal(swings(1646), swings(1645));
   assert.equal(swings(1647), swings(1646) + 1);
 
-  // With rank 2 Stewardship (+4%) and an eternal axe (+10%) the double is certain
-  // from level 820, where the sum comes out a hair over 1 in floating point:
-  // still no roll for a third there, only from 821.
+  // Rank 2 Stewardship adds 4%. Carrying a locked eternal axe gives no extra yield.
   g.culling.steward = 400;
   g.inventory.add('eternal_axe', 1);
-  assert.equal(chops(820), chops(819));
-  assert.equal(chops(821), chops(820) + 1);
+  assert.equal(chops(920), chops(919));
+  assert.equal(chops(921), chops(920) + 1);
+  const required = ITEMS.eternal_axe.toolLevel;
+  setLevel(g, 'woodcutting', required - 1);
+  assert.equal(bestTool(g, 'axe'), 'bronze_axe');
+  setLevel(g, 'woodcutting', required);
+  assert.equal(bestTool(g, 'axe'), 'eternal_axe');
 });
 
 test('fishing: once a big catch is certain, a third fish can come, with no XP of its own', () => {

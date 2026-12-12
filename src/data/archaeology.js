@@ -21,6 +21,7 @@
 
 import { EMPYREAN_LEVEL, EMPYREAN_TINT, TOOL_TIERS } from './tooltiers.js';
 import { RESTORED_ACCESSORIES } from './accessories.js';
+import { resourceLevel, resourceTier } from './resourcelevels.js';
 
 export const DIG_TAG = 'trowel';
 export const EMPYREAN_ARCHIVE = 'empyrean_archive';
@@ -41,7 +42,7 @@ export const TROWELS = TOOL_TIERS.map((T, i) => {
 export const SHOP_TROWEL_TIER = 4;
 
 // ---------------- Dig sites and their sets ----------------
-// [id, name, label, level, material, xp, region, seeded rectangle (or null for authored tiles), colour, examine,
+// [id, name, label, tier, material, xp, region, seeded rectangle (or null for authored tiles), colour, examine,
 //  set id, set name, set title, [[relic id, name, value, examine, sticker, tint] x3]]
 // xp was fitted (measured, not guessed) so each site pays about what the best
 // rock and tree pay an hour at its own level, with auto gather and the best
@@ -166,11 +167,11 @@ const SITES = [
 
 const SUPPLEMENTAL_DIG_SITES = new Set(['ubin_netmakers_dig', 'changi_village_dig', 'mandai_kiln_dig']);
 
-export const DIG_SITES = SITES.map(([id, name, label, level, gives, xp, region, rect, color, examine, set, setName, title, relics]) => ({
-  id, name, label, level, gives, xp, region, rect, color, examine, set, setName, title,
+export const DIG_SITES = SITES.map(([id, name, label, tier, gives, xp, region, rect, color, examine, set, setName, title, relics]) => ({
+  id, name, label, level: resourceLevel(tier), gives, xp, region, rect, color, examine, set, setName, title,
   supplemental: SUPPLEMENTAL_DIG_SITES.has(id),
   relics: relics.map(([rid, rname, value, rexamine, art, tint], i) => ({ id: rid, name: rname, value, examine: rexamine, artFrom: [art, tint],
-    encrusted: `encrusted_${rid}`, weight: [55, 30, 15][i], level: level + 3 * i })),
+    encrusted: `encrusted_${rid}`, weight: [55, 30, 15][i], level: resourceLevel(tier + 3 * i) })),
 }));
 export const DIG_SITE_BY_ID = Object.fromEntries(DIG_SITES.map((s) => [s.id, s]));
 export const DIG_SITE_SIZE = 5;   // dig spots a site holds, together
@@ -182,11 +183,9 @@ export const RELIC_CHANCE = 0.04;
 export const RELIC_SET_BONUS = 0.02;   // +2% of the chance per finished set
 // Restoring: an encrusted relic and two of its site's material, at a
 // restoration bench, with a brush. Its XP is RESTORE_XP_MULT times the site's
-// dig XP over the relic chance, times the site's RESTORE_TUNE, so restoring the
-// relics an hour of digging turns up pays what that hour of digging paid in
-// play (rich layers and all), as the making skills do for the gathering ones
-// (tools/balance/productionxp.mjs puts Smithing, Crafting and Fletching at
-// 0.99-1.01 of their gathering). The tune is measured, not guessed: at the
+// dig XP over the relic chance, times the site's RESTORE_TUNE. These rewards
+// were fitted to an hour of digging at the original levels. Higher unlock
+// levels give more rich layers without changing the relics' base XP. At the
 // higher sites the better trowels' rare-find share turns up more relics an hour
 // (up to 65% more with an Empyrean trowel), so their relics each pay less. Each
 // site is fitted at a representative level (tests/archaeology.test.mjs).
@@ -204,7 +203,7 @@ export const restoreXp = (s) => Math.round(RESTORE_XP_MULT * s.xp / RELIC_CHANCE
 // The museum's sets, one per site, lowest first. A finished set pays coins and
 // as much Archaeology XP as restoring five of its relics.
 export const MUSEUM_SETS = DIG_SITES.map((s) => ({ id: s.set, name: s.setName, title: s.title, site: s.id, level: s.level,
-  items: s.relics.map((r) => r.id), coins: Math.round(500 + s.level * s.level * 6), xp: 5 * restoreXp(s) }));
+  items: s.relics.map((r) => r.id), coins: Math.round(500 + resourceTier(s.level) ** 2 * 6), xp: 5 * restoreXp(s) }));
 export const MUSEUM_SET_BY_ID = Object.fromEntries(MUSEUM_SETS.map((m) => [m.id, m]));
 export const museumPage = (setId) => `museum:${setId}`;
 
@@ -261,14 +260,17 @@ export function restoreRecipes() {
         xp: restoreXp(s), tool: 'brush' });
     }
   }
-  for (const [result, , , , , , level, xp, inputs] of RESTORED_ACCESSORIES) {
-    out.push({ result, qty: 1, inputs, level, xp, tool: 'brush' });
+  for (const [result, , , , , , tier, xp, inputs] of RESTORED_ACCESSORIES) {
+    out.push({ result, qty: 1, inputs, level: resourceLevel(tier), xp, tool: 'brush' });
   }
   return out.sort((a, b) => a.level - b.level);
 }
 
 /** Crafting recipes for the trowels past the shop's tiers (crafting.js). */
 export function trowelCraftRecipes() {
-  return TROWELS.filter((t) => t.from).map((t) => ({ result: t.id, inputs: [{ id: `${t.metal}_bar`, qty: 2 }, { id: t.from, qty: 4 }],
-    level: t.level + 3, xp: Math.round(40 + t.level * 2.2), tool: 'chisel', upgrade: true }));
+  return TROWELS.filter((t) => t.from).map((t) => {
+    const tier = resourceTier(t.level);
+    return { result: t.id, inputs: [{ id: `${t.metal}_bar`, qty: 2 }, { id: t.from, qty: 4 }],
+      level: resourceLevel(tier + 3), xp: Math.round(40 + tier * 2.2), tool: 'chisel', upgrade: true };
+  });
 }

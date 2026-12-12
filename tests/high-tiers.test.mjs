@@ -6,6 +6,7 @@ import { CRAFT } from '../src/data/crafting.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { ITEMS } from '../src/data/items.js';
 import { getNpc } from '../src/data/npcs.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { nextJob } from '../src/game/autoprocess.js';
 import { Game } from '../src/game/game.js';
@@ -16,7 +17,7 @@ function workshopRecipe(id, level) {
   const recipes = CRAFT.filter((r) => r.result === id);
   assert.equal(recipes.length, 1, id);
   const [r] = recipes;
-  assert.deepEqual([r.level, r.tool, r.upgrade], [level, 'chisel', true], id);
+  assert.deepEqual([r.level, r.tool, r.upgrade], [resourceLevel(level), 'chisel', true], id);
   assert.ok(r.inputs.length && r.inputs.every((i) => ITEMS[i.id] && i.id !== id && Number.isInteger(i.qty) && i.qty > 0), id);
   return r;
 }
@@ -86,15 +87,15 @@ test('each high-tier bow needs its materials and Crafting level, then its Ranged
     const id = highGearId(tier, 'aworthy_bow'), recipe = workshopRecipe(id, tier.level);
     g.inventory.clear();
     g.inventory.add('chisel', 1);
-    g.skills.xp.crafting = xpForLevel(tier.level);
+    g.skills.xp.crafting = xpForLevel(recipe.level);
     resolveCraft(g, { recipe });
     assert.equal(g.inventory.count(id), 0, id);
     for (const i of recipe.inputs) g.inventory.add(i.id, i.qty);
-    g.skills.xp.crafting = xpForLevel(tier.level - 1);
+    g.skills.xp.crafting = xpForLevel(recipe.level - 1);
     resolveCraft(g, { recipe });
     assert.equal(g.inventory.count(id), 0, id);
     for (const i of recipe.inputs) assert.equal(g.inventory.count(i.id), i.qty, id);
-    g.skills.xp.crafting = xpForLevel(tier.level);
+    g.skills.xp.crafting = xpForLevel(recipe.level);
     assert.notEqual(nextJob(g, 'craft')?.recipe.result, id);
     resolveCraft(g, { recipe });
     assert.equal(g.inventory.count(id), 1, id);

@@ -27,6 +27,7 @@
 // world.js and its seeded layout are left alone. Saved as game.home (save.js),
 // optional on load: a save from before Construction keeps every tier it bought.
 import { getItem, ITEMS } from '../data/items.js';
+import { spaceResources } from '../data/resourcelevels.js';
 import { ALL_BOSS_IDS, FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { teleportPlayer } from './skillunlocks.js';
 import { makeXp } from './skilling.js';
@@ -149,6 +150,9 @@ export const HOME_UPGRADES = {
     { name: 'Hall of legends', desc: '+6% damage to bosses', boss: 6, level: 160, xp: 7200, cost: { coins: 200000, items: { chengal_plank: 30, jade_nails: 30, tok_panjang_table: 1 } } },
   ] },
 };
+// The free first tier has no requirement. Saves store the built tier index.
+for (const { tiers } of Object.values(HOME_UPGRADES)) spaceResources(tiers);
+
 // The Build window's room cards (homeui.js), each with its hotspots (upgrade lines), in order.
 export const ROOMS = [
   { id: 'parlour', name: 'Parlour', icon: '🛋️', lines: ['parlour', 'storage', 'bank'] },

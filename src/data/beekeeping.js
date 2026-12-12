@@ -7,7 +7,7 @@
 //   Harvesting  calm the bees with a bee smoker and lift the frame out (three
 //               ticks): the hive's honey, beeswax, and now and then propolis
 //               or royal jelly. Then stock it again.
-//   Apiaries    one in each of twelve regions, a level apart (1 to 300), each
+//   Apiaries    one in each of twelve regions, in tiers 1 to 300, each
 //               six hives and its own honey from the flowers around it.
 //   Home hives  built at the kampong home with Construction (the Garden's
 //               apiary, home.js). Their bees forage the farm patches nearby:
@@ -23,6 +23,7 @@
 // construction) read what's here.
 
 import { towardTop } from './xp.js';
+import { resourceGrowth, resourceLevel } from './resourcelevels.js';
 
 export const SMOKER = 'smoker';   // the bee smoker's tool tag
 export const FRAME = 'hive_frame';
@@ -77,22 +78,21 @@ const TABLE = [
     'Temasek Ruins', 'Golden hives in the old palace garden, by the lotus pond.'],
 ];
 export const APIARIES = TABLE.map(([id, name, level, honey, honeyName, value, color, flower, station, offset, fill, stockXp, harvestXp, region, examine]) => ({
-  id, name, level, honey, honeyName, value, color, flower, station, offset, fill, region, examine,
+  id, name, level: resourceLevel(level), honey, honeyName, value, color, flower, station, offset, fill, region, examine,
   stockXp, harvestXp, hive: `hive_${id}` }));
 export const APIARY_BY_ID = Object.fromEntries(APIARIES.map((a) => [a.id, a]));
 export const APIARY_BY_HONEY = Object.fromEntries(APIARIES.map((a) => [a.honey, a]));
 export const HOME_HIVE = 'home_hive';
 
 // ---------------- What a harvest gives ----------------
-// Honey: HONEY_YIELD, and one more as your level passes the apiary's (as
-// Farming's green fingers): +1% a level, to HONEY_EXTRA_CAP at the apiary's
-// level + 25, then on in a straight line to HONEY_EXTRA_TOP at 9999. Smaller
-// than green fingers: a hive's jar is most of its XP, and level 500 on the
-// palace apiary (300) still pays about what Mining and Woodcutting do.
+// Honey: HONEY_YIELD and a chance at one more jar. Reach HONEY_EXTRA_CAP
+// over the next 25 tiers, then keep growing toward the life skill cap.
 export const HONEY_YIELD = [2, 4];
 export const HONEY_EXTRA_CAP = 0.25, HONEY_EXTRA_TOP = 0.5;
-export const honeyExtraChance = (lvl, apiaryLevel) => Math.min(1, Math.min(HONEY_EXTRA_CAP, Math.max(0, lvl - apiaryLevel) / 100)
-  + (HONEY_EXTRA_TOP - HONEY_EXTRA_CAP) * towardTop(lvl, apiaryLevel + 25));
+export function honeyExtraChance(lvl, apiaryLevel) {
+  const { progress, beyond } = resourceGrowth(lvl, apiaryLevel, 25);
+  return Math.min(1, HONEY_EXTRA_CAP * progress + (HONEY_EXTRA_TOP - HONEY_EXTRA_CAP) * beyond);
+}
 // Beeswax every harvest (one, sometimes two), propolis and royal jelly now and then.
 export const WAX_EXTRA = 0.4;
 export const PROPOLIS_CHANCE = 0.12;

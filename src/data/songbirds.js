@@ -24,8 +24,10 @@
 // The rules live in src/game/songbirds.js; the bird corner's hooks and board
 // are placed at run time there.
 
+import { resourceLevel, resourceTier } from './resourcelevels.js';
+
 // ---------------- The birds ----------------
-// [id, name, local name, level, price (a fledgling), feed (a crop), xp (a session,
+// [id, name, local name, tier, price (a fledgling), feed (a crop), xp (a session,
 //  before the multiple), maxSong, colours [body, breast, wing], examine]
 const BIRDS = [
   ['zebra_dove', 'Zebra dove', 'merbok', 1, 200, 'chilli', 14, 40, ['#c8b8a8', '#e8c8b8', '#7a6a5a'], 'A gentle dove with a soft, cooing song. The bird corners\' first love.'],
@@ -43,8 +45,8 @@ const BIRDS = [
   ['eternal_songbird', 'Eternal songbird', 'burung abadi', 450, 3500000, 'eternal_lotus', 720, 160, ['#f0d870', '#fff8e0', '#c8983a'], 'A golden bird whose song, they say, has never once been the same twice.'],
 ];
 
-export const SONGBIRDS = BIRDS.map(([id, name, local, level, price, feed, xp, maxSong, colours, examine]) => ({
-  id, name, local, level, price, feed, xp, maxSong, colours, examine }));
+export const SONGBIRDS = BIRDS.map(([id, name, local, tier, price, feed, xp, maxSong, colours, examine]) => ({
+  id, name, local, level: resourceLevel(tier), price, feed, xp, maxSong, colours, examine }));
 export const BIRD_BY_ID = Object.fromEntries(SONGBIRDS.map((b) => [b.id, b]));
 
 // ---------------- Training ----------------
@@ -67,7 +69,7 @@ export const cagesAt = (lvl) => Math.min(8, 1 + Math.floor(lvl / 20));
 // Every CONTEST_EVERY-th island day, on CONTEST_DAY of the week (the day after
 // the kite festival). Each bird may sing once that day: a round of
 // CONTEST_TICKS, its score its song, its kind's standing (a tenth of its
-// level) and a little luck, against the corner's three regulars. Prizes by
+// tier) and a little luck, against the corner's three regulars. Prizes by
 // place: coins (a share of the bird's price) and XP (sessions' worth).
 export const CONTEST_EVERY = 7, CONTEST_DAY = 0;
 export const CONTEST_TICKS = 10;
@@ -79,7 +81,7 @@ export const PRIZES = [
   { place: '4th', coins: 0, xp: 1 },
 ];
 /** The three regulars' scores for a bird of `kind` (the corner's best birds at that standing). */
-export const rivalsFor = (kind) => [0.85, 0.7, 0.55].map((f) => Math.round(kind.maxSong * f + kind.level / 10));
+export const rivalsFor = (kind) => [0.85, 0.7, 0.55].map((f) => Math.round(kind.maxSong * f + resourceTier(kind.level) / 10));
 
 // ---------------- Links ----------------
 export const HUNTER_CALL = 0.05;   // a full-song bird on your roster: this much more chance of a second catch at a trap

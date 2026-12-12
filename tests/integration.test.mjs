@@ -13,8 +13,12 @@ import { fieldBossId } from '../src/data/fieldEncounters.js';
 import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { CROP_BY_SEED, cropFor } from '../src/data/trades.js';
+import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { playerAttackVsNpc } from '../src/game/combat.js';
 import { bossLairs } from '../src/game/bossfinder.js';
+
+const xpAtTier = (tier) => xpForLevel(resourceLevel(tier));
 
 // In-memory localStorage so save.js has somewhere to write.
 function fakeStorage() {
@@ -623,7 +627,7 @@ test('lobster and the new fish can be cooked (cooking gap closed)', () => {
   clearSave();
   const game = new Game();
   game.start();
-  game.skills.addXp('cooking', 5_000_000); // high cooking so nothing burns
+  game.skills.xp.cooking = xpAtTier(80); // shark
   const range = game.world.objects.find((o) => o.def.type === 'range' || o.def.type === 'fire');
   assert.ok(range, 'a cooking station exists');
   game.player.x = game.player.tx = range.x; game.player.y = game.player.ty = range.y;
@@ -1214,8 +1218,8 @@ test('agility obstacles grant XP/run energy, and finishing a lap yields a Mark o
   clearSave();
   const game = new Game();
   game.start();
-  game.skills.addXp('agility', 13000); // ~level 29, enough for every obstacle
   const find = (id) => game.world.objects.find((o) => o.objId === id);
+  game.skills.xp.agility = xpForLevel(find('agility_zip').def.level);
   const xp0 = game.skills.xp.agility;
   game.runEnergy = 0;
   // A lap is every obstacle of the course once; the zip-line rounds it off.
@@ -1251,9 +1255,11 @@ test('stealing from a stall is level-gated', () => {
   clearSave();
   const game = new Game();
   game.start();
-  const gem = game.world.objects.find((o) => o.objId === 'stall_gem'); // needs Thieving 25
+  const gem = game.world.objects.find((o) => o.objId === 'stall_gem');
+  assert.equal(gem.def.level, resourceLevel(25));
+  game.skills.xp.thieving = xpForLevel(gem.def.level - 1);
   const before = game.inventory.count('coins');
-  game.stealFromStall(gem); // level 1 player -> blocked
+  game.stealFromStall(gem);
   assert.equal(game.inventory.count('coins'), before, 'no loot below the level requirement');
   assert.ok(!gem.depleted, 'stall not disturbed');
 });
@@ -1751,7 +1757,7 @@ test('fishing: new spot types, tool gating, and freshwater/sea catches', async (
   for (const id of ['fishing_spot', 'rod_spot', 'fishing_cage', 'harpoon_spot']) {
     assert.ok(game.world.objects.some((o) => o.objId === id), `${id} is placed in the world`);
   }
-  game.skills.addXp('fishing', 2_000_000); // max fishing
+  game.skills.xp.fishing = xpAtTier(35); // tuna
 
   // Harpoon spots need a harpoon (not in the starter kit).
   const harp = game.world.objects.find((o) => o.objId === 'harpoon_spot');
@@ -1796,7 +1802,7 @@ test('Singapore fish species are defined, cookable, and catchable', async () => 
 
   const game = new Game();
   game.start();
-  game.skills.addXp('fishing', 2_000_000);
+  game.skills.xp.fishing = xpAtTier(65); // giant trevally
   // One fish to a spot (fishspots.js): each is caught at its own kind of spot.
   for (const f of [...freshwater, ...saltwater]) {
     const spot = game.world.objects.find((o) => o.def.type === 'fishing' && o.def.catches[0].id === `raw_${f}`);
@@ -1825,7 +1831,7 @@ test('extra fish species, bait & treasure are defined and catchable', async () =
   // Catchable check: tally what fishing would add (don't actually fill the pack).
   const game = new Game();
   game.start();
-  game.skills.addXp('fishing', 2_000_000);
+  game.skills.xp.fishing = xpAtTier(80); // Asian arowana
   const tally = {};
   game.inventory.add = (id, q = 1) => { tally[id] = (tally[id] || 0) + q; return q; };
   game.inventory.canAdd = () => 99;
@@ -1847,7 +1853,7 @@ test('gathering lucky finds: woodcutting doubles/nests and mining doubles/gems',
   game.skills.addXp('woodcutting', 2_000_000);
   game.skills.addXp('mining', 2_000_000);
   const tree = game.world.objects.find((o) => o.def.type === 'tree' && o.def.gives === 'logs');
-  const rock = game.world.objects.find((o) => o.def.type === 'rock');
+  const rock = game.world.objects.find((o) => o.objId === 'copper_rock');
   assert.ok(tree && rock, 'a tree and a rock exist');
 
   const hits = {};
@@ -1882,7 +1888,7 @@ test('artisan lucky finds: perfect cooks, bonus smelting/smithing, roaring fires
   ]);
   const game = new Game();
   game.start();
-  game.skills.addXp('cooking', 2_000_000);
+  game.skills.xp.cooking = xpAtTier(80);
   game.skills.addXp('smithing', 2_000_000);
   game.skills.addXp('firemaking', 2_000_000);
   const hits = {};
@@ -1912,7 +1918,7 @@ test('new tree & rock node types exist, are gatherable, and gem rocks yield gems
   const game = new Game();
   game.start();
   game.skills.addXp('woodcutting', 2_000_000);
-  game.skills.addXp('mining', 2_000_000);
+  game.skills.xp.mining = xpAtTier(40); // gem rock
 
   const trees = ['bamboo', 'angsana', 'teak', 'mangrove', 'mahogany', 'tembusu'];
   const rocks = ['clay_rock', 'limestone_rock', 'silver_rock', 'sandstone_rock', 'gem_rock', 'granite_rock'];
@@ -1947,7 +1953,7 @@ test('crafting skill: table exists, recipes consume materials and yield products
   assert.ok(game.world.objects.some((o) => o.objId === 'crafting_table'), 'a crafting table is placed');
   assert.ok(game.hasTool('chisel'), 'starter kit includes a chisel');
   assert.ok(game.hasTool('snare'), 'and a hunting snare (traps did nothing without one)');
-  game.skills.addXp('crafting', 2_000_000);
+  game.skills.xp.crafting = xpAtTier(50); // granite shield
   game.inventory.add('silver_bar', 3); game.inventory.add('sapphire', 3);
   game.inventory.add('clay', 3); game.inventory.add('granite', 4);
   const obj = { x: 0, y: 0, def: { type: 'craft' } };
@@ -1973,8 +1979,8 @@ test('jewelry requires a chisel', async () => {
   ]);
   const game = new Game();
   game.start();
-  game.skills.addXp('crafting', 2_000_000);
-  game.inventory.add('silver_ore', 2); game.inventory.add('sapphire', 2);
+  game.skills.xp.crafting = xpAtTier(16); // sapphire amulet
+  game.inventory.add('silver_bar', 2); game.inventory.add('sapphire', 2);
   // Remove the chisel from the starter kit.
   const ci = game.inventory.slots.findIndex((s) => s && s.id === 'chisel');
   if (ci >= 0) game.inventory.removeAt(ci, 1);
@@ -1991,7 +1997,7 @@ test('expanded crafting: pottery, glassblowing, gem rings and granite armour', a
   ]);
   const game = new Game();
   game.start();
-  game.skills.addXp('crafting', 2_000_000);
+  game.skills.xp.crafting = xpAtTier(60); // granite body
   const obj = { x: 0, y: 0, def: { type: 'craft' } };
 
   const expected = ['jug', 'pie_dish', 'molten_glass', 'vial', 'glass_orb', 'lantern',
@@ -2020,7 +2026,7 @@ test('combination dishes assemble cooked ingredients + pottery into meals', asyn
   ]);
   const game = new Game();
   game.start();
-  game.skills.addXp('cooking', 2_000_000);
+  game.skills.xp.cooking = xpForLevel(Math.max(...DISHES.map((d) => d.level)));
   const obj = { x: 0, y: 0, def: { type: 'range' } };
   for (const d of DISHES) {
     assert.ok(getItem(d.result).heal > 0, `${d.result} is edible`);
@@ -5179,11 +5185,10 @@ test('Agility speeds up attacks and movement for every class, both tapering to a
 });
 
 test('"Do all" at a station makes everything you can, best recipe first (smelt all, cook all)', async () => {
-  const { xpForLevel } = await import('../src/data/xp.js');
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start();
   g.npcs = g.npcs.filter((n) => !n.def.attackable);   // no interruptions
-  g.skills.xp.smithing = xpForLevel(40); g.skills.xp.cooking = xpForLevel(99);
+  g.skills.xp.smithing = xpAtTier(30); g.skills.xp.cooking = xpAtTier(15);
   for (const id of g.inventory.slots.filter(Boolean).map((s) => s.id)) g.inventory.remove(id, g.inventory.count(id));
   g.inventory.add('copper_ore', 3); g.inventory.add('tin_ore', 3);
   g.inventory.add('iron_ore', 2); g.inventory.add('coal', 4);
@@ -5949,7 +5954,7 @@ test('auto quest sets aside an accepted quest it cannot do yet and gets on with 
   const game = new Game();
   game.start();
   game.ui = new Proxy({}, { get: () => () => {} });
-  // A Smith's Apprentice needs Mining 15 for iron and Smithing 30 for steel: a new
+  // A Smith's Apprentice needs Mining for iron and coal and Smithing for steel: a new
   // player can do neither, so its guide says so and auto quest passes it over.
   game.quests.smith_apprentice.state = 'active';
   assert.equal(game.questGuide('smith_apprentice').kind, 'none');
@@ -7393,7 +7398,7 @@ test('life skills never fail: woodcutting, fishing, mining, hunting, cooking, sm
     // Cooking: never burnt.
     g.inventory.add('raw_shark', 1); g.skills.xp.cooking = 0;
     const range = find((o) => o.def?.type === 'range');
-    g.skills.addXp('cooking', 5e5);   // enough to cook it, far below the old no-burn level
+    g.skills.xp.cooking = xpForLevel(S.COOKING.raw_shark.level);
     S.resolveCook(g, { rawId: 'raw_shark', obj: range });
     assert.equal(g.inventory.count('burnt_fish'), 0, 'nothing burnt');
     assert.equal(g.inventory.count('shark'), 1);
@@ -7544,11 +7549,10 @@ test('being attacked doesn\'t pull you off a life skill; idle, you still hit bac
 });
 
 test('auto gather reaches the chosen rock kind anywhere in your region, but not in the next region', async () => {
-  const { xpForLevel } = await import('../src/data/xp.js');
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('swordsman');
   g.ui = new Proxy({}, { get: () => () => {} });
-  g.skills.xp.mining = xpForLevel(99);
+  g.skills.xp.mining = xpAtTier(85); // runite
   const zoneOf = (o) => g.world.zoneAt(o.x, o.y);
   const runite = g.world.objects.filter((o) => o.objId === 'runite_rock');
   // A region with a runite rock, and a walkable spot in that region over 30 tiles from every one of them.

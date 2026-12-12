@@ -16,19 +16,21 @@
 // The queue is not saved: customers go home when you close up.
 import { specialtyRate } from './lifespecialties.js';
 import { getItem } from '../data/items.js';
+import { resourceTier } from '../data/resourcelevels.js';
 import { getNpc } from '../data/npcs.js';
 import { RESIDENTS } from '../data/consequences.js';
 import { ORDERS, ORDER_BY_ID, SIGNATURE_IDS, serviceAt, PATIENCE, CUSTOMERS, VIP_LEVEL, VIP_CHANCE, VIPS, STALL_RENT,
   PRICE_SHARE, REP_MAX, REP_PRICE, TIP_BASE, TIP_FAST, STREAK_TOP, STREAK_TIP, VIP_TIP, REP_SERVE, REP_LOST } from '../data/hawkering.js';
 import { runSkillAction, unlockFx } from './skillunlocks.js';
 
-// Hawkering pays each serve's listed XP times this multiple at your level,
-// eased between the listed levels on a log scale (as the making skills' are,
+// Hawkering pays each serve's listed XP times this multiple at your tier,
+// eased between the listed tiers on a log scale (as the making skills' are,
 // skilling.js makeXpMult) and held past the last. Fitted with
 // `node tools/balance/hawkerxp.mjs --fit` so an hour of auto-serve at your
 // level pays the making skills' (and so gathering's) hour.
 export const HAWKER_XP_MULT = [[1, 200], [10, 195], [30, 200], [60, 250], [99, 240], [150, 360], [200, 580], [300, 990]];
-export function hawkerXpMult(lvl) {
+export function hawkerXpMult(level) {
+  const lvl = resourceTier(level);
   const t = HAWKER_XP_MULT;
   if (lvl <= t[0][0]) return t[0][1];
   for (let i = 1; i < t.length; i++) {

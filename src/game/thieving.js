@@ -26,7 +26,9 @@
 // Kept out of game.js: Game.pickpocket and Game.stealFromStall pay a theft
 // with payTheft, and the skill guide's XP an hour (xprate.js) reads the tables.
 
-// [level, multiple] pairs, eased between on a log scale (as islandXpMult).
+import { resourceTier } from '../data/resourcelevels.js';
+
+// [resource tier, multiple] pairs, eased between on a log scale (as islandXpMult).
 export const THIEVING_XP_MULT = [[1, 22.5], [10, 28.6], [20, 31.8], [30, 20.8], [45, 35.7], [60, 34.8], [80, 36], [99, 34], [130, 51.3], [150, 51.6], [200, 52.4], [250, 50.9], [300, 53.3], [500, 53.5]];
 export const THIEF_COINS_PER_XP = [[1, 0.0444], [10, 0.0296], [30, 0.0166], [60, 0.0167], [99, 0.0733], [200, 0.0386], [500, 0.0188]];
 
@@ -44,9 +46,9 @@ export function easeTable(t, lvl) {
 }
 
 /** How many times its listed XP a theft pays at Thieving `lvl`. */
-export const thievingXpMult = (lvl) => easeTable(THIEVING_XP_MULT, lvl);
+export const thievingXpMult = (lvl) => easeTable(THIEVING_XP_MULT, resourceTier(lvl));
 /** Coins a theft turns up for each point of XP it pays, at Thieving `lvl`. */
-export const thiefCoinsPerXp = (lvl) => easeTable(THIEF_COINS_PER_XP, lvl);
+export const thiefCoinsPerXp = (lvl) => easeTable(THIEF_COINS_PER_XP, resourceTier(lvl));
 
 /** Pay a theft: its listed XP times Thieving's multiple, and Light fingers'
  *  coins for it. Returns the coins (0 when the table gives none). */

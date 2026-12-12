@@ -3,7 +3,7 @@ import { ISLAND_BY_ID, ISLAND_LIFE, LANDINGS, LOOMS, PATTERNS, PHOTO_ASSIGNMENTS
 import { TICK_MS } from '../config.js';
 import { getItem } from '../data/items.js';
 import { DIRECT_PASSAGE_CERTIFICATE, SAILING_PRACTICE } from '../data/sailing.js';
-import { encoreNotes, musicBeatQuality, musicChartByKey, musicChartNotes } from '../data/islandmusic.js';
+import { MUSIC_ARRANGEMENTS, encoreNotes, musicBeatQuality, musicChartByKey, musicChartNotes } from '../data/islandmusic.js';
 import { pianoScoreById } from '../data/piano.js';
 import { TEXTILE_PROJECTS, TEXTILE_SWATCHES } from '../data/textiles.js';
 import { OBJECTS } from '../data/objects.js';
@@ -349,7 +349,7 @@ export function makeIslandPattern(game, id, { order = false, technique } = {}) {
   if (technique !== undefined && technique !== method) return false;
   const book = islandBook(game);
   const material = order ? 2 : 1, fee = 8 * material;
-  if (order && (workshop.level < 8 || !book.patterns.includes(id) || islandClaimed(game, 'order:' + id))) return false;
+  if (order && (workshop.level < LOOMS[1].level || !book.patterns.includes(id) || islandClaimed(game, 'order:' + id))) return false;
   if (game.inventory.count(pattern.dye) < material || game.inventory.count('coins') < fee) return false;
   game.inventory.take(pattern.dye, material);
   game.inventory.take('coins', fee);
@@ -393,7 +393,7 @@ export function islandMusicAvailable(game, chart) {
   if (chart.tunes) return stage.id === chart.stage && chart.tunes.every((id) => book.performed.includes(id));
   const id = chart.tune.id;
   if (!book.tunes.includes(id)) return false;
-  return chart.arrangement !== 'encore' || (stage.level >= 3 && book.performed.includes(id) && !islandClaimed(game, 'encore:' + id));
+  return chart.arrangement !== 'encore' || (stage.level >= MUSIC_ARRANGEMENTS.encore.level && book.performed.includes(id) && !islandClaimed(game, 'encore:' + id));
 }
 
 const matchesScore = (notes, score) => Array.isArray(notes) && notes.length === score.length && score.every((note, i) => note === notes[i]);

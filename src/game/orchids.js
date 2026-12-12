@@ -20,6 +20,7 @@ import { awardFieldFind } from './fieldwork.js';
 // Saved as game.orchids (save.js): the pots, the registry, the shade-house tier
 // and totals. Optional on load: an older save starts at level 1 with empty pots.
 import { getItem } from '../data/items.js';
+import { resourceTier } from '../data/resourcelevels.js';
 import { ORCHIDS, ORCHID_BY_ID, hybridOf, ORCHID_TICKS, POT_SHARE, CROSS_SEEDLINGS, KEIKI_CHANCE,
   REGISTER_XP, REGISTER_COINS, NURSERY_MARKUP, BOTANIC_ANCHOR, BOTANIC_SIZE, BOTANIC_POTS, BOTANIC_BOARD,
   SHADE_SIZE, SHADE_POTS, SHADE_BOARD, SHADE_TIERS, REGISTRY_PAGE } from '../data/orchids.js';
@@ -33,14 +34,15 @@ import { TERRAIN } from '../data/world.js';
 const SKILL = 'orchids';
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
-// Orchid Breeding pays each job's listed XP times this multiple at your level,
-// eased between the listed levels on a log scale (as Hawkering's is) and held
+// Orchid Breeding pays each job's listed XP times this multiple at your tier,
+// eased between the listed tiers on a log scale (as Hawkering's is) and held
 // past the last. Fitted with `node tools/balance/orchidxp.mjs --fit` so an hour
 // at the Botanic orchid house at your level, auto gather on and your best
 // seedlings in the pack, pays the gathering skills' hour (Mining, Woodcutting
 // and Fishing at their best).
 export const ORCHID_XP_MULT = [[1, 140], [10, 160], [30, 220], [45, 430], [60, 400], [99, 320], [150, 470], [200, 830], [300, 1500], [500, 930], [700, 740]];
-export function orchidXpMult(lvl) {
+export function orchidXpMult(level) {
+  const lvl = resourceTier(level);
   const t = ORCHID_XP_MULT;
   if (lvl <= t[0][0]) return t[0][1];
   for (let i = 1; i < t.length; i++) {

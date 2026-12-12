@@ -1,5 +1,6 @@
 // Materials and recipes shared by the island's foragers and workshops.
 import { EMPYREAN_LEVEL } from './tooltiers.js';
+import { spaceResources } from './resourcelevels.js';
 
 export const ISLAND_TRADES = [
   { id: 'foraging', name: 'Foraging', icon: '🌿', color: '#537e4f', group: 'gathering',
@@ -30,7 +31,7 @@ export const TRADE_WORKSHOPS = {
 
 // A share of two crops from each communal plot, using the paired-pick
 // format of the wild patches. Both starter plots are in Kampong Glam.
-export const COMMUNITY_GARDENS = [
+export const COMMUNITY_GARDENS = spaceResources([
   { objId: 'coffee_garden', name: 'Coffee and cane garden', label: 'Coffee', level: 1, xp: 55, gives: 'coffee_cherries', fibre: 'sugarcane', picks: 8, respawn: 10,
     art: 'obj-roselle_thicket', tint: 'saturate(1.4) brightness(.87)', sites: [[45, 52], [45, 56], [45, 60]] },
   { objId: 'coconut_garden', name: 'Coconut and rice garden', label: 'Coconut', level: 1, xp: 55, gives: 'coconut', fibre: 'glutinous_rice', picks: 8, respawn: 10,
@@ -47,7 +48,7 @@ export const COMMUNITY_GARDENS = [
     art: 'obj-coastal_herb_bank', tint: 'hue-rotate(72deg) brightness(1.14)', sites: [[417, 338], [417, 342], [354, 295]] },
   { objId: 'sunrise_garden', name: 'Sunrise garden', label: 'Sunrise', level: EMPYREAN_LEVEL, xp: 9700, gives: 'star_anise', fibre: 'sunrise_rice', picks: 8, respawn: 22,
     art: 'obj-mint_verge', tint: 'hue-rotate(-69deg) saturate(1.5)', sites: [[480, 318], [467, 330], [463, 330]] },
-];
+]);
 
 export const ORIGINAL_FORAGE_PATCHES = [
   { objId: 'mint_verge', name: 'Mint and reeds', label: 'Mint', level: 1, xp: 55, gives: 'wild_mint', fibre: 'paper_reed', picks: 8, respawn: 10,
@@ -80,7 +81,8 @@ export const REGIONAL_FORAGE_PATCHES = [
     gives: 'glade_ginger', fibre: 'damar_resin', picks: 8, respawn: 18,
     sites: [[478, 212], [481, 215], [485, 210], [490, 215]] },
 ];
-export const FORAGE_PATCHES = [...ORIGINAL_FORAGE_PATCHES, ...SUPPLEMENTAL_FORAGE_PATCHES, ...REGIONAL_FORAGE_PATCHES].sort((a, b) => a.level - b.level);
+export const FORAGE_PATCHES = spaceResources([...ORIGINAL_FORAGE_PATCHES, ...SUPPLEMENTAL_FORAGE_PATCHES, ...REGIONAL_FORAGE_PATCHES])
+  .sort((a, b) => a.level - b.level);
 
 // These anchors are translated onto the Singapore map before placement.
 export const REGIONAL_WORKSITES = [
@@ -93,11 +95,11 @@ export const REGIONAL_WORKSITES = [
   { objId: 'tea_counter', sites: [[471, 215]] },
 ];
 
-export const TRADE_MINERALS = [
+export const TRADE_MINERALS = spaceResources([
   { objId: 'river_clay_bank', name: 'River clay bank', gives: 'river_clay', level: 20, xp: 31, ore: '#a96649', sites: [[62, 65], [64, 66], [66, 64]] },
   { objId: 'kaolin_seam', name: 'Kaolin seam', gives: 'kaolin', level: 50, xp: 53, ore: '#e2dcd3', sites: [[41, 153], [43, 153], [45, 154]] },
   { objId: 'celadon_clay_seam', name: 'Celadon clay seam', gives: 'celadon_clay', level: 90, xp: 81, ore: '#a2af89', sites: [[346, 39], [348, 41], [352, 41]] },
-];
+]);
 export const MULBERRY_GROVE = {
   objId: 'paper_mulberry', gives: 'mulberry_log', sites: [[52, 31], [55, 33], [57, 31]],
 };
@@ -167,6 +169,7 @@ const kueh = [
 ];
 
 export const TRADE_RECIPES = { pottery, tea_blending: tea, papermaking: paper, kopi_brewing: kopi, kueh_making: kueh };
+for (const recipes of Object.values(TRADE_RECIPES)) spaceResources(recipes);
 
 const crop = (name, icon, value, examine) => ({
   name, icon, value, stackable: true, tags: ['ingredient'], examine,
@@ -215,10 +218,10 @@ export const KOPITIAM_ITEMS = {
 for (const { result } of kopi) Object.assign(KOPITIAM_ITEMS[result], { icon: '☕', drink: true });
 for (const { result } of kueh) KOPITIAM_ITEMS[result].icon = '🍥';
 
-export const TRADE_CROPS = [
+export const TRADE_CROPS = spaceResources([
   ['lemon_balm', 'Lemon balm', 14, 92, 15, 11, [3, 6], 0, 14, '#8cb15a'],
   ['calamansi', 'Calamansi', 44, 155, 33, 25, [2, 5], 6, 52, '#deb134'],
-];
+], 2);
 
 export const TRADE_DISHES = [
   { result: 'mint_rice_bowl', inputs: [{ id: 'bowl', qty: 1 }, { id: 'rice', qty: 1 }, { id: 'wild_mint', qty: 2 }, { id: 'cooked_chicken', qty: 1 }], level: 10, xp: 96 },

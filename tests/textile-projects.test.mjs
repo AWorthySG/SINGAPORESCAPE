@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { LOOMS, PATTERNS } from '../src/data/islandlife.js';
 import { TEXTILE_METHODS, TEXTILE_PROJECTS, TEXTILE_SWATCHES } from '../src/data/textiles.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { Game } from '../src/game/game.js';
 import { atIslandSite, displayHomeTextile, finishTextileProject, islandBook, islandPractised, islandSiteTile, makeIslandPattern, restoreIslandLife } from '../src/game/islandlife.js';
 import { saveGame } from '../src/game/save.js';
@@ -52,7 +53,7 @@ test('the market sampler checks the wax and dye steps, costs nothing and stays o
 test('larger hangings require their level, materials and workshop, then give repeat XP and persist on display', () => {
   const game = fresh(), projects = TEXTILE_PROJECTS.filter((p) => !p.free);
   game.checkAchievements = () => {};   // (a hanging pays enough to level up: the levels' achievements pay coins of their own)
-  assert.deepEqual(projects.map((project) => project.level), [25, 50, 75, 99, 150, 200, 300, 500]);
+  assert.deepEqual(projects.map((project) => project.level), [25, 50, 75, 99, 150, 200, 300, 500].map(resourceLevel));
   game.inventory.add('coins', 1000);
   for (const project of projects) {
     const steps = stepsFor(project);
@@ -97,7 +98,7 @@ test('guided printing still wears the old scarf and leaves the original Chinatow
   game.checkAchievements = () => {};   // (as above: the levels' achievement coins aside)
   assert.deepEqual(Object.keys(TEXTILE_SWATCHES), PATTERNS.map((p) => p.id));
   game.todayKey = () => '2026-11-28';
-  game.skills.xp.textile_arts = xpForLevel(22);
+  game.skills.xp.textile_arts = xpForLevel(pattern.level);
   visit(game, LOOMS[1]);
   game.inventory.add(pattern.dye, 4);
   const coins = game.inventory.count('coins'), technique = TEXTILE_SWATCHES[pattern.id].method;

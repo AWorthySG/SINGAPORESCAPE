@@ -11,6 +11,8 @@ import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY, TICK_MS } from '../src/config.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
+import { SMELT } from '../src/data/smithing.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
@@ -74,6 +76,7 @@ test('cogs for every metal, four grades of every gadget, a repair kit: each an i
     assert.ok(ITEMS[c.id] && ITEMS[c.bar], c.id);
     const r = TINKER_RECIPES.find((x) => x.result === c.id);
     assert.deepEqual(r.inputs, [[c.bar, 1]]);
+    assert.equal(r.level, SMELT.find((s) => s.result === c.bar).level, c.id);
     assert.equal(r.qty, COGS_PER_BAR);
     assert.ok(!r.choice, 'cogs are what "Tinker all here" makes');
   }
@@ -90,7 +93,9 @@ test('cogs for every metal, four grades of every gadget, a repair kit: each an i
   assert.equal(new Set(TINKER_RECIPES.map((r) => r.result)).size, TINKER_RECIPES.length);
   // The grades climb to the late game, and every boost stays small: the best
   // grade adds about one 75-rung of a skill's own unlocks.
-  assert.deepEqual(GRADES.map((G) => G.level), [10, 60, 150, 250]);
+  assert.deepEqual(GRADES.map((G) => G.level), [10, 60, 150, 250].map(resourceLevel));
+  assert.deepEqual(GRADES.map((G) => ITEMS[gadgetId('ore_sorter', G.id)].value), [600, 3600, 9000, 15000]);
+  assert.equal(TINKER_RECIPES.find((r) => r.result === REPAIR_KIT).level, resourceLevel(20));
   const caps = { double: 0.1, keep: 0.15, quick: 0.1, grow: 0.15, burn: 0.7, save: 0.08, contractCoins: 0.15 };
   for (const G of GRADES) for (const K of Object.values(GADGET_KINDS)) assert.ok(G.fx[K.fx] > 0 && G.fx[K.fx] <= caps[K.fx], `${G.id} ${K.name}`);
   for (let i = 1; i < GRADES.length; i++) for (const k of Object.keys(caps)) assert.ok(GRADES[i].fx[k] > GRADES[i - 1].fx[k], `${GRADES[i].id} beats ${GRADES[i - 1].id} at ${k}`);

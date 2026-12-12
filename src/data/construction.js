@@ -23,6 +23,7 @@
 import { aOrAn } from '../core/utils.js';
 import { BEE_BUILD } from './beekeeping.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
+import { resourceLevel, spaceResources } from './resourcelevels.js';
 
 // One row per tier: its plank, the nail that goes with it and the furniture
 // built from both. Levels follow the logs (Woodcutting) and the bars (Smithing).
@@ -39,7 +40,7 @@ const TIERS = [
     item: ['yew_bookcase', 'Yew bookcase', 'Shelves for every book in the kampong.'], flvl: 62, planks: 5, nails: 12, bricks: 2, fxp: 200 },
   { k: 'magic_plank', name: 'Magic plank', log: 'magic_logs', lvl: 75, xp: 34, nail: 'rune', smith: 85, sxp: 60,
     item: ['magic_wardrobe', 'Magic wardrobe', 'It always seems to have room for one more sarong.'], flvl: 78, planks: 5, nails: 15, bricks: 3, fxp: 290 },
-  // Endgame (Construction 100-300): the endgame logs and bars.
+  // Endgame logs and bars.
   { k: 'seraya_plank', name: 'Seraya plank', log: 'seraya_logs', lvl: 100, xp: 46, nail: 'obsidian', smith: 100, sxp: 82,
     item: ['seraya_daybed', 'Seraya daybed', 'A pale wood daybed for long, lazy afternoons.'], flvl: 100, planks: 5, nails: 15, bricks: 3, fxp: 390 },
   { k: 'meranti_plank', name: 'Meranti plank', log: 'meranti_logs', lvl: 130, xp: 62, nail: 'orichalcum', smith: 130, sxp: 110,
@@ -55,6 +56,9 @@ const TIERS = [
   { k: 'empyrean_plank', name: 'Empyrean plank', log: 'empyrean_logs', lvl: EMPYREAN_LEVEL, xp: 230, nail: 'empyrean', smith: EMPYREAN_LEVEL, sxp: 500,
     item: ['empyrean_lantern_stand', 'Empyrean lantern stand', 'Latticed wood that gives off a soft violet light.'], flvl: EMPYREAN_LEVEL, planks: 6, nails: 15, bricks: 4, fxp: 2400 },
 ];
+// All three columns also supply the level shown when examining the items.
+for (const key of ['lvl', 'smith', 'flvl']) spaceResources(TIERS, key);
+
 // Each tier's wood colour [base, highlight], for the stand-in icons (icons.js).
 export const CON_WOOD = {
   plank: ['#c8a06a', '#e4c48e'], oak_plank: ['#b08048', '#d0a46a'], teak_plank: ['#c0905e', '#dcb07e'], mahogany_plank: ['#a8584a', '#c87a62'],
@@ -99,13 +103,13 @@ export function conItems(value) {
 export const CONSTRUCT = [
   ...TIERS.map((t) => ({ result: t.k, qty: 1, inputs: [[t.log, 1]], level: t.lvl, xp: t.xp, at: ['saw'] })),
   { result: BRICK, qty: 1, inputs: [['clay', 1]], level: 1, xp: 4, at: ['kiln'] },
-  { result: BRICK, qty: 2, inputs: [['ochre_clay', 1]], level: 12, xp: 6, at: ['kiln'] },
-  { result: BRICK, qty: 2, inputs: [['laterite', 1]], level: 24, xp: 8, at: ['kiln'] },
-  { result: BRICK, qty: 3, inputs: [['shale', 1]], level: 28, xp: 12, at: ['kiln'] },
+  { result: BRICK, qty: 2, inputs: [['ochre_clay', 1]], level: resourceLevel(12), xp: 6, at: ['kiln'] },
+  { result: BRICK, qty: 2, inputs: [['laterite', 1]], level: resourceLevel(24), xp: 8, at: ['kiln'] },
+  { result: BRICK, qty: 3, inputs: [['shale', 1]], level: resourceLevel(28), xp: 12, at: ['kiln'] },
   ...TIERS.map((t) => ({ result: t.item[0], qty: 1, level: t.flvl, xp: t.fxp, at: ['build'], tool: 'hammer',
     inputs: [[t.k, t.planks], [`${t.nail}_nails`, t.nails], ...(t.bricks ? [[BRICK, t.bricks]] : [])] })),
   // Beekeeping's hive frames, at a workbench (beekeeping.js).
-  ...BEE_BUILD,
+  ...spaceResources(BEE_BUILD),
 ];
 /** Construction's station types, as an object's `type` (objects.js): the
  *  home workbench ('homebench') both saws and builds. */

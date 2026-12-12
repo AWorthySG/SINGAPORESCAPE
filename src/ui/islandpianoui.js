@@ -2,6 +2,7 @@ import { clearGameTimer, gameNow, setGameTimeout } from '../core/loop-controller
 import { formatNumber } from '../core/utils.js';
 import { STAGES } from '../data/islandlife.js';
 import { PIANO_SCORES } from '../data/piano.js';
+import { resourceLevel } from '../data/resourcelevels.js';
 import { finishPianoLesson, islandPractised, islandSiteTile, musicStage, pianoLessonAvailable, RUSHED } from '../game/islandlife.js';
 import { islandRunXp, pianoScoreXp } from '../game/islandxp.js';
 import { islandHourText } from './islandprogressui.js';
@@ -10,18 +11,20 @@ import { pianoKeyboardHTML, pianoMidiForKey, pianoNoteName, pianoStaffHTML, pian
 const action = (name, id) => `<button type="button" class="wm-go" data-piano-action="${id}">${name}</button>`;
 
 const SCORE_GROUPS = [
-  { label: 'First tunes · Levels 1–3', min: 1, max: 3 },
-  { label: 'Early practice · Levels 4–6', min: 4, max: 6 },
-  { label: 'Developing · Levels 7–24', min: 7, max: 24 },
-  { label: 'Advanced · Level 25+', min: 25, max: Infinity },
+  { label: 'First tunes', min: resourceLevel(1) },
+  { label: 'Early practice', min: resourceLevel(4) },
+  { label: 'Developing', min: resourceLevel(7) },
+  { label: 'Advanced', min: resourceLevel(25) },
 ];
 
 function scoreOptions(selected) {
-  return SCORE_GROUPS.map(({ label, min, max }) => {
-    const scores = PIANO_SCORES.filter(({ level }) => level >= min && level <= max).sort((a, b) => a.level - b.level);
+  return SCORE_GROUPS.map(({ label, min }, i) => {
+    const next = SCORE_GROUPS[i + 1]?.min ?? Infinity;
+    const scores = PIANO_SCORES.filter(({ level }) => level >= min && level < next).sort((a, b) => a.level - b.level);
     if (!scores.length) return '';
-    const options = scores.map(({ id, name, level }) => `<option value="${id}"${id === selected ? ' selected' : ''}>${name} · Level ${level}</option>`);
-    return `<optgroup label="${label}">${options.join('')}</optgroup>`;
+    const range = next === Infinity ? `Level ${min}+` : `Levels ${min}–${next - 1}`;
+    const options = scores.map(({ id, name, level }) => `<option value="${id}"${id === selected ? ' selected' : ''}>${name} · Level ${formatNumber(level)}</option>`);
+    return `<optgroup label="${label} · ${range}">${options.join('')}</optgroup>`;
   }).join('');
 }
 
@@ -82,7 +85,7 @@ export function openIslandPiano(ui, onBack = () => ui.closeModal()) {
       const mastered = islandPractised(game, 'music', `piano:${score.id}`) ? ' · Completed' : '';
       const meter = pianoTimeSignature(score);
       const tempo = meter[1] === 8 ? `♩ = ${score.bpm}` : `${score.bpm} BPM`;
-      meta.textContent = `Music ${level} · ${meter.join('/')} · ${tempo}${mastered}${progress}`;
+      meta.textContent = `Music ${formatNumber(level)} · ${meter.join('/')} · ${tempo}${mastered}${progress}`;
       controls.practice.disabled = !pianoLessonAvailable(game, score);
       controls.practice.textContent = mode === 'practice' ? 'Restart score' : mode === 'complete' ? 'Play again' : 'Play score';
       controls.travel.hidden = !!stage;
@@ -93,7 +96,7 @@ export function openIslandPiano(ui, onBack = () => ui.closeModal()) {
 
     function accessMessage() {
       const level = game.skills.level('music'), stage = musicStage(game);
-      if (level < score.level) return `Music level ${score.level} is required to earn XP with this score. You can still hear it or play freely.`;
+      if (level < score.level) return `Music level ${formatNumber(score.level)} is required to earn XP with this score. You can still hear it or play freely.`;
       if (!stage) return 'Practise at a Music stage to earn XP. Free play and score playback are available here.';
       if (!pianoLessonAvailable(game, score)) return 'Practise when it’s safe to perform at this stage.';
       const cleared = islandPractised(game, 'music', `piano:${score.id}`);

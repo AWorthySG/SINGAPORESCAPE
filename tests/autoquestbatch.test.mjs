@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -49,18 +50,22 @@ test('Smith\'s Apprentice guide: gathers ore for every bar still owed before the
   game.quests.smith_apprentice.state = 'active';
   for (const id of ['iron_ore', 'coal', 'steel_bar']) game.inventory.remove(id, game.inventory.count(id));
   const g = () => game.questGuide('smith_apprentice');
-  // A new player can't make steel yet: the guide says what to train first.
+  // The guide asks for Smithing first, then the level of the next missing ore.
+  game.skills.xp.smithing = xpForLevel(resourceLevel(30) - 1);
   assert.equal(g().kind, 'none');
-  assert.match(g().text, /^Reach Smithing 30/);
-  game.skills.xp.smithing = xpForLevel(30);
-  assert.match(g().text, /^Reach Mining 15 to mine iron/);
-  game.skills.xp.mining = xpForLevel(60);
+  assert.equal(g().text, `Reach Smithing ${resourceLevel(30)} to smelt steel`);
+  game.skills.xp.smithing = xpForLevel(resourceLevel(30));
+  assert.match(g().text, new RegExp(`^Reach Mining ${resourceLevel(15)} to mine iron`));
+  game.skills.xp.mining = xpForLevel(resourceLevel(15));
   assert.equal(g().objId, 'iron_rock');
   assert.equal(g().text, 'Mine iron ore (0/8)');
   // One ore and two coal used to send you to the furnace for a single bar.
   game.inventory.add('iron_ore', 1); game.inventory.add('coal', 2);
   assert.equal(g().objId, 'iron_rock', 'one bar\'s worth is not enough: keep mining');
   game.inventory.add('iron_ore', 7);
+  assert.equal(g().kind, 'none');
+  assert.match(g().text, new RegExp(`^Reach Mining ${resourceLevel(30)} to mine coal`));
+  game.skills.xp.mining = xpForLevel(resourceLevel(30));
   assert.equal(g().objId, 'coal_rock');
   assert.equal(g().text, 'Mine coal for the steel (2/16)');
   game.inventory.add('coal', 14);
@@ -78,8 +83,8 @@ test('Smith\'s Apprentice guide: gathers ore for every bar still owed before the
 
 test('auto quest mines all the ore, smelts all 8 steel bars in one furnace visit, then hands in once', () => {
   const game = freshGame();
-  game.skills.xp.mining = xpForLevel(60);
-  game.skills.xp.smithing = xpForLevel(60);
+  game.skills.xp.mining = xpForLevel(resourceLevel(30));
+  game.skills.xp.smithing = xpForLevel(resourceLevel(30));
   game.quests.smith_apprentice.state = 'active';
   for (const id of ['iron_ore', 'coal', 'steel_bar', 'iron_bar']) game.inventory.remove(id, game.inventory.count(id));
   const { q, visits, handIns } = runAutoQuest(game, 'smith_apprentice', 'steel_bar');
@@ -95,8 +100,8 @@ test('auto quest mines all the ore, smelts all 8 steel bars in one furnace visit
 
 test('auto quest smelts only the steel it was sent for: a spare iron ore stays ore', () => {
   const game = freshGame();
-  game.skills.xp.mining = xpForLevel(60);
-  game.skills.xp.smithing = xpForLevel(60);
+  // Having all the ingredients bypasses both Mining requirements.
+  game.skills.xp.smithing = xpForLevel(resourceLevel(30));
   game.quests.smith_apprentice.state = 'active';
   for (const id of ['iron_ore', 'coal', 'steel_bar', 'iron_bar']) game.inventory.remove(id, game.inventory.count(id));
   // A lucky swing left one ore over: "Do all" at the furnace would make it an iron bar.
@@ -110,8 +115,8 @@ test('auto quest smelts only the steel it was sent for: a spare iron ore stays o
 
 test('auto quest catches all the salmon before cooking them in one go, then hands in once', () => {
   const game = freshGame();
-  game.skills.xp.fishing = xpForLevel(60);
-  game.skills.xp.cooking = xpForLevel(70);   // past salmon's burn level: every one cooks
+  game.skills.xp.fishing = xpForLevel(resourceLevel(30));
+  game.skills.xp.cooking = xpForLevel(resourceLevel(25));
   game.quests.island_provisions.state = 'active';
   for (const id of ['raw_salmon', 'salmon']) game.inventory.remove(id, game.inventory.count(id));
   const g = game.questGuide('island_provisions');
@@ -128,11 +133,40 @@ test('auto quest catches all the salmon before cooking them in one go, then hand
   assert.ok(handIns[0] >= 10, `holding all 10 salmon (${handIns[0]})`);   // (a big catch can land one extra)
 });
 
-test('Island Provisions below Fishing 30 says so, and auto quest leaves it for later', () => {
+test('Island Provisions requires Fishing only for missing salmon and Cooking for the range', () => {
   const game = freshGame();
   game.quests.island_provisions.state = 'active';
-  assert.equal(game.questGuide('island_provisions').text, 'Reach Fishing 30 to catch salmon');
+  game.skills.xp.fishing = xpForLevel(resourceLevel(30) - 1);
+  assert.equal(game.questGuide('island_provisions').text, `Reach Fishing ${resourceLevel(30)} to catch salmon`);
   assert.notEqual(game.autoQuestPick(), 'island_provisions');
   game.inventory.add('raw_salmon', 10);
+  assert.equal(game.questGuide('island_provisions').text, `Reach Cooking ${resourceLevel(25)} to cook salmon`);
+  assert.notEqual(game.autoQuestPick(), 'island_provisions');
+  game.skills.xp.cooking = xpForLevel(resourceLevel(25));
   assert.equal(game.questGuide('island_provisions').objId, 'range', 'salmon already caught can still be cooked');
+});
+
+test('advanced lessons wait for the resource or recipe level, but accept items already in the pack', () => {
+  const game = freshGame();
+  const id = 'life_skills_adv';
+  game.quests.life_skills.state = 'done';
+  game.startLife(id);
+  const guide = () => game.questGuide(id);
+  for (const [stage, skill, tier, target] of [
+    [1, 'Woodcutting', 15, 'oak'], [3, 'Mining', 15, 'iron_rock'],
+    [4, 'Smithing', 30, 'iron_rock'], [5, 'Fishing', 20, 'rod_spot'], [6, 'Cooking', 15, 'range'],
+  ]) {
+    game.quests[id].stage = stage;
+    if (stage === 6) game.inventory.add('raw_trout', 5);
+    const key = skill.toLowerCase(), level = resourceLevel(tier);
+    game.skills.xp[key] = xpForLevel(level - 1);
+    assert.equal(guide().kind, 'none', skill);
+    assert.match(guide().text, new RegExp(`^Reach ${skill} ${level} to `));
+    assert.notEqual(game.autoQuestPick(), id, skill);
+    game.skills.xp[key] = xpForLevel(level);
+    assert.equal(guide().objId, target, skill);
+  }
+  game.skills.xp.cooking = 0;
+  game.inventory.add('trout', 5);
+  assert.equal(guide().npcId, 'skills_tutor');
 });

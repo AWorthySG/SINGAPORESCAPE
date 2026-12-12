@@ -1,4 +1,6 @@
-export const SAILING_PRACTICE = [
+import { spaceResources } from './resourcelevels.js';
+
+export const SAILING_PRACTICE = spaceResources([
   {
     id: 'changi_basics', name: 'Changi practice circuit', from: 'changi', level: 1, xp: 24,
     legs: ['channel', 'wind', 'current'], detail: 'Read the channel and try steering into a gentle crosswind.',
@@ -29,7 +31,7 @@ export const SAILING_PRACTICE = [
     legs: ['channel', 'wind', 'wash', 'current'],
     detail: 'Run out past the ferry wake and back in on the tide.',
   },
-  // Past 99: longer pilotage, paying more each leg (as the newest rocks and trees do).
+  // Past tier 99: longer pilotage, paying more each leg (as the newest rocks and trees do).
   {
     id: 'johor_strait', name: 'Johor Strait crossing', from: 'changi', level: 150, requires: 'sentosa', xp: 5400,
     legs: ['channel', 'traffic', 'current', 'set', 'wash', 'leading', 'wind', 'traffic', 'leading'],
@@ -50,6 +52,6 @@ export const SAILING_PRACTICE = [
     legs: ['wind', 'set', 'current', 'reef', 'traffic', 'wash', 'set', 'wind', 'leading', 'reef', 'set', 'channel'],
     detail: 'Sail the length of the island in a monsoon squall, wind and tide against each other the whole way.',
   },
-];
+]);
 
 export const DIRECT_PASSAGE_CERTIFICATE = 'ubin_creeks';

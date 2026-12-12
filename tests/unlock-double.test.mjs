@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { xpForLevel, MAX_LEVEL } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { UNLOCKS } from '../src/data/unlocks.js';
 import { runSkillAction } from '../src/game/skillunlocks.js';
 import { resolveWoodcut, resolveMine, resolveFish, resolveHunt } from '../src/game/skilling.js';
@@ -85,7 +86,7 @@ test('a whole seam in the same swing as an unlock double: the double is one more
 
 test('a whole school at any spot, or a passing school, in the same catch as an unlock double: the double is one more fish', () => {
   const g = newGame();
-  setLevel(g, 'fishing', 40);
+  setLevel(g, 'fishing', resourceLevel(35));
   const spot = find(g, 'harpoon_spot');
   // At any spot: a whole school of the fish you hooked, 10-140 of them.
   setJackpotRand(() => 0);
@@ -104,7 +105,7 @@ test('a whole school at any spot, or a passing school, in the same catch as an u
 
 test('an ordinary double still works: one more log, ore or fish', () => {
   const g = newGame();
-  setLevel(g, 'woodcutting', 20); setLevel(g, 'mining', 20); setLevel(g, 'fishing', 40);
+  setLevel(g, 'woodcutting', 20); setLevel(g, 'mining', 20); setLevel(g, 'fishing', resourceLevel(35));
   setJackpotRand(() => 0.99);   // no whole tree, seam or school
   const tree = find(g, 'tree');
   tree.logsLeft = 15;
@@ -148,7 +149,7 @@ test('never a copy of the gems: one more ore', () => {
 
 test('at a trap the double is one more of its main catch, never the bonus catch with it', () => {
   const g = newGame();
-  setLevel(g, 'hunter', 55);
+  setLevel(g, 'hunter', resourceLevel(55));
   g.inventory.add('boar_tusk', 1);   // a tusk already in the bag, ahead of the meat
   const pit = find(g, 'boar_pit');
   const r = withRandom(0, () => gather(g, 'hunt', pit, resolveHunt));
@@ -169,7 +170,7 @@ test('a whole flock in the same catch as an unlock double: the double is the sna
 
 test("an ordinary trap's double copies its whole catch: a bird snare's feathers, a hornbill nest's feathers", () => {
   const g = newGame();
-  setLevel(g, 'hunter', 120);
+  setLevel(g, 'hunter', resourceLevel(120));
   setJackpotRand(() => 0.99);   // no whole flock
   let r = withRandom(0.99, () => gather(g, 'hunt', find(g, 'bird_snare'), resolveHunt));
   assert.deepEqual(r.gave, { feather: 8 });

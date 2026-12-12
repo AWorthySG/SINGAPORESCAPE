@@ -11,6 +11,7 @@ import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY, DAY_CYCLE_MS } from '../src/config.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
@@ -79,7 +80,7 @@ test('Wau Kite-making is a life skill; four kite fields stand on open ground in 
   }
 });
 
-test('the kites: in level order to 450, each needing more wind, from logs and feathers (and a bar later), with a knife', () => {
+test('the kites: in level order to tier 450, each needing more wind, from logs and feathers (and a bar later), with a knife', () => {
   for (let i = 1; i < WAU_KITES.length; i++) {
     assert.ok(WAU_KITES[i].level > WAU_KITES[i - 1].level && WAU_KITES[i].wind >= WAU_KITES[i - 1].wind && WAU_KITES[i].flyXp > WAU_KITES[i - 1].flyXp, WAU_KITES[i].id);
   }
@@ -92,9 +93,11 @@ test('the kites: in level order to 450, each needing more wind, from logs and fe
     const best = WAU_FIELDS.filter((f) => f.level <= k.level).pop();
     assert.ok(k.wind <= best.breeze, `${k.id} flies at the ${best.id} field in any weather but a storm`);
   }
-  assert.ok(WAU_KITES.at(-1).level >= 450);
+  assert.equal(WAU_KITES.at(-1).level, resourceLevel(450));
+  assert.deepEqual(WAU_FIELDS.map((f) => f.level), [1, 40, 90, 240].map(resourceLevel));
   const benchRecipes = tradeRecipes('wau');
   assert.deepEqual(benchRecipes, WAU_RECIPES);
+  assert.deepEqual(benchRecipes.map((r) => r.level), WAU_KITES.map((k) => k.level));
   assert.deepEqual(benchRecipes.map((r) => r.result), WAU_KITES.map((k) => k.id), 'one bench recipe per kite');
   const standard = {
     wau_kucing: [['logs', 2], ['feather', 4]],
@@ -120,7 +123,7 @@ test('making kites at the bench: refused without a knife or the level, made with
   assert.equal(g.inventory.count('wau_kucing'), 2);
   assert.ok(g.skills.xp.wau > xp0);
   // Do all: the best kite your level and pack allow first.
-  setLevel(g, 'wau', 20);
+  setLevel(g, 'wau', resourceLevel(20));
   g.inventory.add('oak_logs', 2); g.inventory.add('feather', 6); g.inventory.add('logs', 2); g.inventory.add('feather', 4);
   assert.equal(nextJob(g, 'wau').recipe.result, 'wau_daun');
   g.startAll('wau', bench); run(g, 3);
@@ -166,8 +169,9 @@ test('auto fly launches again as each kite lands, catches two gusts of three, an
   assert.match(g.autoGatherStatus(), /fly|Kites/i);
   // Two gusts of three: the auto flight's pay.
   const xp0 = g.skills.xp.wau, f0 = g.wau.flights;
+  const expected = g.skills.xpAtLevel('wau', g.wau.flightXp('wau_kucing', 2));
   run(g, FLIGHT_TICKS);
-  if (g.wau.flights > f0) assert.ok(Math.abs((g.skills.xp.wau - xp0) - g.skills.xpAtLevel('wau', g.wau.flightXp('wau_kucing', 2))) < 1e-6);
+  if (g.wau.flights > f0) assert.ok(Math.abs((g.skills.xp.wau - xp0) - expected) < 1e-6);
   // The sky kite draws while it flies.
   assert.doesNotThrow(() => drawSkyKite(ctx, g, 0, 0, 500));
 });
@@ -175,7 +179,7 @@ test('auto fly launches again as each kite lands, catches two gusts of three, an
 test('auto fly waits for wind, then stops after its selected kite wears out', () => {
   const g = newGame(), w = g.wau, sock = w.fields[0];
   const chosen = 'wau_kucing';
-  setLevel(g, 'wau', 20);
+  setLevel(g, 'wau', resourceLevel(20));
   g.inventory.add(chosen, 1);
   g.inventory.add('wau_daun', 1);
   w.wear[chosen] = KITE_FLIGHTS - 1;
@@ -200,7 +204,7 @@ test('the wind: each field\'s breeze plus the weather\'s share; storms ground ev
     for (let s = 0; s < 30; s++) { const w = windAt(f, s * WEATHER_SLOT_MS); if (w) assert.ok(w >= f.breeze && w <= f.breeze + WEATHER_WIND); }
   }
   const g = newGame();
-  setLevel(g, 'wau', 450);
+  setLevel(g, 'wau', resourceLevel(450));
   g.inventory.add('wau_angkasa', 1);
   const calmSlot = (() => { let s = 0; while (slotWeather(s) === 2 || windAt(WAU_FIELDS[0], s * WEATHER_SLOT_MS) >= 0.75) s++; return s; })();
   g.playMs = calmSlot * WEATHER_SLOT_MS;
@@ -209,7 +213,7 @@ test('the wind: each field\'s breeze plus the weather\'s share; storms ground ev
   g.playMs = storm * WEATHER_SLOT_MS + 1;
   assert.match(g.wau.whyNot(g.wau.fields.at(-1)), /storm/);
   setLevel(g, 'wau', 1);
-  assert.match(g.wau.whyNot(g.wau.fields.at(-1)), /level of 240/);
+  assert.match(g.wau.whyNot(g.wau.fields.at(-1)), new RegExp(`level of ${resourceLevel(240)}\\b`));
 });
 
 test('festival day: every seventh day, each flight wins prize money too', () => {
@@ -244,9 +248,9 @@ test('the kite pole: hang a kite beside your home, off the plot', () => {
   assert.ok(p.x < o.x || p.x >= o.x + HOME_W || p.y < o.y || p.y >= o.y + HOME_H, 'off the home plot');
 });
 
-test('XP an hour: making kites matches the making skills, and flying the gathering hour, at levels 30, 99, 200 and 500', BALANCE, () => {
+test('XP an hour: making kites matches the making skills, and flying the gathering hour, at tiers 30, 99, 200 and 500', BALANCE, () => {
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;   // as the tools measure it (seed.mjs puts them back)
-  for (const L of [30, 99, 200, 500]) {
+  for (const L of [30, 99, 200, 500].map(resourceLevel)) {
     const g = playerAt(L, 20261112);
     const { perItem, best } = gatherHour(g);
     const avg = GATHER.reduce((a, s) => a + best[s].perHour, 0) / GATHER.length;
@@ -256,8 +260,11 @@ test('XP an hour: making kites matches the making skills, and flying the gatheri
     const fly = flyHour(g, 1500).xp;
     assert.ok(fly / avg > 0.85 && fly / avg < 1.15, `level ${L}: flying ${(fly / avg).toFixed(2)}x the gathering average`);
   }
-  for (const [l, m] of WAU_FLY_MULT) assert.ok(Math.abs(wauFlyMult(l) - m) < 1e-9, `at ${l}`);
-  for (const [l, m] of PRODUCTION_XP_MULT.wau) assert.ok(Math.abs(makeXpMult('wau', l) - m) < 1e-9, `making at ${l}`);
+});
+
+test('kite making and flying pay their original XP multiples at each new unlock level', () => {
+  for (const [tier, m] of WAU_FLY_MULT) assert.ok(Math.abs(wauFlyMult(resourceLevel(tier)) - m) < 1e-9, `flying tier ${tier}`);
+  for (const [tier, m] of PRODUCTION_XP_MULT.wau) assert.ok(Math.abs(makeXpMult('wau', resourceLevel(tier)) - m) < 1e-9, `making tier ${tier}`);
 });
 
 test('Wau Kite-making is wired in: guide, unlocks and teleport, golden hours, life perk, pet, shortcut, For you, icon, compendium', () => {
@@ -290,7 +297,7 @@ test('a save from before Wau Kite-making loads at level 1; a new save round-trip
   assert.ok(loadGame(g2));
   assert.equal(g2.skills.level('wau'), 1);
   assert.deepEqual(g2.wau.wear, {});
-  setLevel(g2, 'wau', 75);
+  setLevel(g2, 'wau', resourceLevel(75));
   g2.wau.wear.wau_helang = 3; g2.wau.flights = 41; g2.wau.prizes = 900;
   g2.inventory.add('coins', 1e6); g2.home.buy();
   g2.inventory.add('wau_merak', 1); g2.wau.hang('wau_merak');
@@ -302,7 +309,7 @@ test('a save from before Wau Kite-making loads at level 1; a new save round-trip
   assert.equal(g3.wau.prizes, 900);
   assert.equal(g3.wau.hung, 'wau_merak');
   assert.equal(g3.wau.pole?.kite, 'wau_merak', 'the pole is back up');
-  assert.equal(g3.skills.level('wau'), 75);
+  assert.equal(g3.skills.level('wau'), resourceLevel(75));
   const bad = new Game();
   bad.wau.load({ wear: { nope: 3, wau_bulan: 99 }, hung: 'nope', flights: -5 });
   assert.deepEqual(bad.wau.wear, { wau_bulan: KITE_FLIGHTS - 1 });

@@ -17,17 +17,19 @@
 import { BIRD_BY_ID, SESSION_TICKS, PAUSE_AT, PAUSE_WINDOW, SESSION_BASE, SESSION_ANSWER, AUTO_ANSWERS, SONG_STEP,
   cagesAt, CONTEST_EVERY, CONTEST_DAY, CONTEST_TICKS, CONTEST_LUCK, PRIZES, rivalsFor, HUNTER_CALL, CORNER_ANCHOR, CORNER_HOOKS } from '../data/songbirds.js';
 import { DAY_CYCLE_MS } from '../config.js';
+import { resourceTier } from '../data/resourcelevels.js';
 import { unlockFx } from './skillunlocks.js';
 import { TERRAIN } from '../data/world.js';
 
 const SKILL = 'songbirds';
 
-// Training pays each session's listed XP times this multiple at your level,
-// eased between the listed levels on a log scale and held past the last. Fitted
+// Training pays each session's listed XP times this multiple at your tier,
+// eased between the listed tiers on a log scale and held past the last. Fitted
 // with `node tools/balance/songbirdxp.mjs --fit` so an hour of auto train with
 // the best bird your level can keep pays the gathering skills' hour.
 export const SONGBIRD_XP_MULT = [[1, 720], [10, 740], [30, 1000], [45, 1800], [60, 1500], [99, 1000], [150, 1600], [200, 2000], [300, 3400], [500, 1900]];
-export function songbirdXpMult(lvl) {
+export function songbirdXpMult(level) {
+  const lvl = resourceTier(level);
   const t = SONGBIRD_XP_MULT;
   if (lvl <= t[0][0]) return t[0][1];
   for (let i = 1; i < t.length; i++) {
@@ -258,7 +260,7 @@ export class Songbirds {
   /** Score a bird's round (`luck` 0..1) against the regulars, and give its prize: the place (0 = 1st). */
   judge(uid, luck) {
     const g = this.game, b = this.bird(uid), k = this.kindOf(b);
-    const score = b.song + k.level / 10 + luck * CONTEST_LUCK;
+    const score = b.song + resourceTier(k.level) / 10 + luck * CONTEST_LUCK;
     const place = rivalsFor(k).filter((r) => r > score).length;
     const p = PRIZES[place];
     const coins = Math.round(k.price * p.coins);

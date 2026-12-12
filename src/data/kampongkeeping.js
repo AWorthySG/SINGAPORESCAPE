@@ -8,7 +8,7 @@
 //   Collecting  after the pen's `cycle` ticks it has something for you: gather
 //               the eggs, milk the goat, brush out the wool (three ticks). Then
 //               feed it again.
-//   Farms       one in each of twelve regions, a level apart (1 to 300), each
+//   Farms       one in each of twelve regions, in tiers 1 to 300, each
 //               six pens of one kind of animal: hens, ducks, goats, koi, sheep,
 //               cows, water buffalo, peafowl, angora rabbits, argus pheasants,
 //               phoenix chicks and qilin calves.
@@ -20,7 +20,7 @@
 // src/game/kampongkeeping.js; objects.js, items.js and the recipe tables read
 // what's here.
 
-import { towardTop } from './xp.js';
+import { resourceGrowth, resourceLevel } from './resourcelevels.js';
 
 export const FEED = 'kampong_feed';
 export const PENS_PER_FARM = 6;
@@ -71,18 +71,19 @@ const TABLE = [
 ];
 
 export const FARMS = TABLE.map(([id, name, animal, level, npc, produce, produceName, value, color, extra, treat, station, offset, cycle, feedXp, collectXp, region, examine]) => ({
-  id, name, animal, level, npc, produce, produceName, value, color, extra: extra ? { id: extra[0], chance: extra[1] } : null, treat, station, offset, cycle,
+  id, name, animal, level: resourceLevel(level), npc, produce, produceName, value, color, extra: extra ? { id: extra[0], chance: extra[1] } : null, treat, station, offset, cycle,
   feedXp, collectXp, region, examine, pen: `pen_${id}` }));
 export const FARM_BY_ID = Object.fromEntries(FARMS.map((f) => [f.id, f]));
 
 // ---------------- What a collection gives ----------------
-// PRODUCE_YIELD, and one more as your level passes the farm's (as Beekeeping's
-// extra jar): +1% a level to EXTRA_CAP at the farm's level + 25, then on in a
-// straight line to EXTRA_TOP at 9999. A treat adds one more, that time.
+// PRODUCE_YIELD and a chance at one more. Reach EXTRA_CAP over the next
+// 25 tiers, then keep growing toward the life skill cap. A treat adds one.
 export const PRODUCE_YIELD = [2, 4];
 export const EXTRA_CAP = 0.25, EXTRA_TOP = 0.5;
-export const produceExtraChance = (lvl, farmLevel) => Math.min(1, Math.min(EXTRA_CAP, Math.max(0, lvl - farmLevel) / 100)
-  + (EXTRA_TOP - EXTRA_CAP) * towardTop(lvl, farmLevel + 25));
+export function produceExtraChance(lvl, farmLevel) {
+  const { progress, beyond } = resourceGrowth(lvl, farmLevel, 25);
+  return Math.min(1, EXTRA_CAP * progress + (EXTRA_TOP - EXTRA_CAP) * beyond);
+}
 export const TREAT_BONUS = 1;
 
 // ---------------- Items ----------------

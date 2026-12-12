@@ -4,6 +4,8 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
+import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { clearSave } from '../src/game/save.js';
 import { startLifeSkill } from '../src/game/quickbar.js';
 import { fireStartHTML } from '../src/ui/skillguideui.js';
@@ -21,9 +23,11 @@ const fires = (g) => g.world.objects.filter((o) => o.def?.type === 'fire').lengt
 
 test('"Light a fire" burns every log, best kind first, moving on when one runs out', () => {
   const g = game();
-  g.skills.xp.firemaking = 1e6;   // high enough for oak and willow
   g.inventory.add('logs', 3); g.inventory.add('oak_logs', 2);
-  assert.deepEqual(g.burnableLogs().slice(0, 2), ['oak_logs', 'logs'].filter((id) => g.burnableLogs().includes(id)).sort((a, b) => g.burnableLogs().indexOf(a) - g.burnableLogs().indexOf(b)));
+  g.skills.xp.firemaking = xpForLevel(resourceLevel(15) - 1);
+  assert.deepEqual(g.burnableLogs(), ['logs']);
+  g.skills.xp.firemaking = xpForLevel(resourceLevel(15));
+  assert.deepEqual(g.burnableLogs(), ['oak_logs', 'logs']);
   assert.equal(g.burnableLogs()[0], 'oak_logs', 'oak first');
   const f0 = fires(g);
   assert.ok(g.startFiremaking());
@@ -34,7 +38,7 @@ test('"Light a fire" burns every log, best kind first, moving on when one runs o
 
 test('the Firemaking shortcut offers 100 logs and burns that many across log types', (t) => {
   const g = game();
-  g.skills.xp.firemaking = 1e6;
+  g.skills.xp.firemaking = xpForLevel(resourceLevel(15));
   g.inventory.add('oak_logs', 40);
   g.inventory.add('logs', 59);
 

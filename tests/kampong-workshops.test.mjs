@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { KAMPONG_WORKSHOPS } from '../src/data/kampongWorkshops.js';
 import { COMMUNITY_GARDENS, TRADE_WORKSHOPS } from '../src/data/islandTrades.js';
 import { MRT_FARE } from '../src/data/transport.js';
+import { xpForLevel } from '../src/data/xp.js';
 import { TERRAIN } from '../src/data/world.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { YARD } from '../src/game/construction.js';
@@ -136,16 +137,18 @@ for (const layout of ['legacy', 'singapore']) {
       assert.deepEqual(opened, [[...MENUS[id], obj]], `${id} opens its own normal station window`);
     }
 
-    for (const { objId, sites } of COMMUNITY_GARDENS) {
+    for (const { objId, sites, level } of COMMUNITY_GARDENS) {
       const beds = world.objects.filter((o) => o.objId === objId);
       assert.equal(beds.length, sites.length, `all ${objId} beds are present`);
       for (const bed of beds) {
         assert.equal(world.objectAt(bed.x, bed.y), bed);
         assert.equal(bed.def.skill, 'farming');
+        assert.equal(bed.def.level, level, `${objId} keeps its gardening requirement`);
         if (world.zoneAt(bed.x, bed.y)?.name !== TOWN) continue;
         const places = approaches(bed);
         assert.ok(places.length >= 2, `${objId} has safe approaches from spawn`);
         g._placePlayer(places[0].x, places[0].y);
+        g.skills.xp.farming = xpForLevel(level);
         assert.ok(g.defaultObjectAction(bed));
         assert.equal(g.player.action?.type, 'garden');
         g.player.clearAction();

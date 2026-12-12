@@ -1,10 +1,11 @@
 import { EMPYREAN_LEVEL, TOOL_TIERS, TOOL_BAR_XP, toolId } from './tooltiers.js';
 import { NAIL_SMITH } from './construction.js';
+import { resourceLevel, resourceTier, spaceResources } from './resourcelevels.js';
 
 // Smithing recipes.
 // SMELT: ore -> bar at a furnace. SMITH: bar -> item at an anvil (requires a hammer).
 
-export const SMELT = [
+export const SMELT = spaceResources([
   { result: 'bronze_bar', inputs: [{ id: 'copper_ore', qty: 1 }, { id: 'tin_ore', qty: 1 }], level: 1, xp: 6.2 },
   { result: 'iron_bar', inputs: [{ id: 'iron_ore', qty: 1 }], level: 15, xp: 12.5, successChance: 0.5 },
   { result: 'steel_bar', inputs: [{ id: 'iron_ore', qty: 1 }, { id: 'coal', qty: 2 }], level: 30, xp: 17.5 },
@@ -22,7 +23,7 @@ export const SMELT = [
   { result: 'celestial_bar', inputs: [{ id: 'celestial_crystal', qty: 1 }, { id: 'granite', qty: 1 }], level: 250, xp: 226 },
   { result: 'eternal_bar', inputs: [{ id: 'eternal_ore', qty: 1 }, { id: 'granite', qty: 1 }], level: 300, xp: 305 },
   { result: 'empyrean_bar', inputs: [{ id: 'empyrean_ore', qty: 1 }, { id: 'granite', qty: 1 }], level: EMPYREAN_LEVEL, xp: 415 },
-];
+]);
 
 export const SMITH = [
   { result: 'bronze_dagger', bar: 'bronze_bar', barCount: 1, level: 1, xp: 12.5 },
@@ -79,7 +80,7 @@ for (const M of _SMETALS) {
   }
 }
 
-// ---- Endgame metals (Smithing 100-300): the gear that otherwise only drops ----
+// ---- Endgame metals (tiers 100-300): the gear that otherwise only drops ----
 // Every metal melee weapon and plate armour piece of the obsidian to eternal
 // tiers. Levels are the tier's level plus the same small per-piece offsets as
 // above (no cap at 99 here). `xp` is per bar, each tier about 35% more than the
@@ -132,10 +133,14 @@ for (const M of [..._SMETALS, ..._ENDGAME]) {
 }
 SMITH.push({ result: 'empyrean_rounds', qty: ROUNDS_PER_BAR, bar: 'empyrean_bar', barCount: 1, level: EMPYREAN_LEVEL + 2, xp: 625 });
 
+// The rows above use raw metal tiers. Nails and tools below already carry
+// their spaced requirements, so apply recipe offsets to the original tier.
+spaceResources(SMITH);
+
 // Fisher off-hand gear uses the same metal ladder as the casting rod.
 TOOL_TIERS.forEach(({ metal, level, craftOnly }, i) => {
   if (craftOnly) return;
-  SMITH.push({ result: `${metal}_tackle_box`, bar: `${metal}_bar`, barCount: 2, level: i ? level + 2 : 1, xp: 2 * TOOL_BAR_XP[i], upgrade: true });
+  SMITH.push({ result: `${metal}_tackle_box`, bar: `${metal}_bar`, barCount: 2, level: i ? resourceLevel(resourceTier(level) + 2) : 1, xp: 2 * TOOL_BAR_XP[i], upgrade: true });
 });
 
 // ---- Nails for Construction (construction.js): fifteen from a bar, at every bar tier ----
@@ -151,7 +156,7 @@ export const SMITH_TOOL_KINDS = [['axe', 1], ['pickaxe', 2], ['harpoon', 3], ['r
 for (const [tag, off] of SMITH_TOOL_KINDS) {
   TOOL_TIERS.forEach((T, i) => {
     if (i === 0 && tag !== 'axe' && tag !== 'pickaxe') return;
-    SMITH.push({ result: toolId(tag, i), bar: `${T.metal}_bar`, barCount: 2, level: i ? T.level + off : 1, xp: 2 * TOOL_BAR_XP[i], upgrade: true, toolTag: tag });
+    SMITH.push({ result: toolId(tag, i), bar: `${T.metal}_bar`, barCount: 2, level: i ? resourceLevel(resourceTier(T.level) + off) : 1, xp: 2 * TOOL_BAR_XP[i], upgrade: true, toolTag: tag });
   });
 }
 

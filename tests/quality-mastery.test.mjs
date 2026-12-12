@@ -10,11 +10,12 @@ import assert from 'node:assert/strict';
 
 import { freshGame } from '../tools/balance/common.mjs';
 import { xpForLevel } from '../src/data/xp.js';
+import { RESOURCE_LEVEL_CAP, resourceLevel } from '../src/data/resourcelevels.js';
 import { Equipment } from '../src/game/equipment.js';
 import { Inventory } from '../src/game/inventory.js';
 import { masteryType, masteryTypeName, MASTERY_RANKS, qualityBonuses } from '../src/game/mastery.js';
 import { QUALITY, qualityName, rollCraftQuality } from '../src/game/loot.js';
-import { improveQuality } from '../src/game/gearquality.js';
+import { improveQuality, qualityUpgradeOptions } from '../src/game/gearquality.js';
 import { sacrificeXp, sacrificeGear } from '../src/game/salvage.js';
 import { dpsWith } from '../src/game/gearscore.js';
 import { saveGame, loadGame } from '../src/game/save.js';
@@ -43,7 +44,7 @@ test('the same craft roll improves with levels above this recipe', () => {
 });
 
 test('guaranteed quality improvement spends materials and upgrades only the chosen quality', () => {
-  let level = 4;
+  let level = resourceLevel(4);
   const inventory = new Inventory();
   const game = { inventory, skills: { level: () => level }, hasTool: () => true, msg() {} };
   inventory.add('bronze_sword');
@@ -51,13 +52,29 @@ test('guaranteed quality improvement spends materials and upgrades only the chos
   inventory.add('bronze_bar', 2);
   assert.equal(improveQuality(game, 'bronze_sword', 'fine'), null);
   assert.equal(inventory.count('bronze_bar'), 2);
-  level = 14;
+  level += 10;
   assert.equal(improveQuality(game, 'bronze_sword', 'fine'), null, 'requires an upgrade stone');
   inventory.add('upgrade_stone');
   assert.equal(improveQuality(game, 'bronze_sword', 'fine'), 'superior');
   assert.deepEqual(inventory.qualities('bronze_sword'), [null, 'superior']);
   assert.equal(inventory.count('bronze_bar'), 1);
   assert.equal(inventory.count('upgrade_stone'), 0);
+});
+
+test('the highest quality finish stays attainable for a recipe at the life skill cap', () => {
+  const inventory = new Inventory();
+  const game = { inventory, skills: { level: () => level }, hasTool: () => true, msg() {} };
+  let level = RESOURCE_LEVEL_CAP - 1;
+  const id = 'aworthy_bow';
+  inventory.add(id, 1, 'legendary');
+  const [plan] = qualityUpgradeOptions(game, id, 'legendary');
+  assert.equal(plan.level, RESOURCE_LEVEL_CAP);
+  assert.equal(plan.to, 'mythic');
+  assert.equal(plan.levelReady, false);
+  for (const { id: input, qty } of plan.inputs) inventory.add(input, qty);
+  assert.equal(improveQuality(game, id, 'legendary'), null);
+  level = RESOURCE_LEVEL_CAP;
+  assert.equal(improveQuality(game, id, 'legendary'), 'mythic');
 });
 
 test('mastery belongs to the gear type: weapon type, slot and armour family, or the slot alone', () => {

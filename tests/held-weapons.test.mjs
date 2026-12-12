@@ -1,6 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawPlayer } from '../src/render/sprites.js';
+import { drawEquippedArms } from '../src/render/appearanceart.js';
 import { AWORTHY_EQUIPMENT } from '../src/data/aworthyEquipment.js';
 import { equippedWeaponAppearance } from '../src/game/appearance.js';
 import { Equipment } from '../src/game/equipment.js';
@@ -222,6 +223,31 @@ test('bows and launchers release their ammo before easing through recoil', () =>
 const icon = (id) => `assets/icons/item-${id}.webp`;
 const items = (draws) => draws.filter((d) => d.src?.startsWith('assets/icons/item-'));
 const filenames = (draws) => draws.map((d) => d.src);
+
+test('the mascot Swordsman has a continuous arm from the shoulder plate to the moving grip', () => {
+  for (const [weapon, weaponId, clip] of [['sword', 'bronze_sword', 'slash'], ['parang', 'eternal_parang', 'chop']]) {
+    for (const u of [null, .12, .48, .8]) {
+      const anim = u === null ? undefined : sampleHeroClip(clip, u, { kind: 'combat', jobClass: 'swordsman', weapon });
+      const opts = { mascot: true, jobClass: 'swordsman', weaponId, anim, gait: { phase: .25, move: 1 } };
+      const sx = 12.75, sy = -19;
+      const { turn, length } = heldMotion(weaponId, opts);
+      const grip = [sx + Math.sin(turn) * length, sy + Math.cos(turn) * length];
+      const events = [];
+      let start;
+      const ctx = new Proxy({
+        globalAlpha: 1,
+        moveTo(x, y) { start = [x, y]; },
+        quadraticCurveTo(cx, cy, x, y) {
+          if (x === grip[0] && y === grip[1] && Math.hypot(start[0] - sx, start[1] - sy) <= 4) events.push('sleeve');
+        },
+        drawImage(img) { if (img.src === icon(weaponId)) events.push('item'); },
+        ellipse(x, y) { if (x === grip[0] && y === grip[1]) events.push('mitten'); },
+      }, { get: (target, key) => target[key] ?? (() => {}) });
+      drawEquippedArms(ctx, opts, sx, sy, -sx, sy);
+      assert.deepEqual(events, ['sleeve', 'item', 'mitten'], `${weapon} at ${u ?? 'rest'}`);
+    }
+  }
+});
 
 test('armour and accessories leave original front and rear class paintings unchanged', () => {
   const set = { head: 'aworthy_full_helm', body: 'aworthy_platebody', legs: 'aworthy_platelegs', feet: 'aworthy_boots',

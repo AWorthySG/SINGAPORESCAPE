@@ -1,5 +1,6 @@
 import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 import { TOOL_BAR_XP, TOOL_LOGS, TOOL_TIERS } from './tooltiers.js';
+import { resourceTier, spaceResources } from './resourcelevels.js';
 
 const FISHER_GATHERING_BONUS = 50;
 export const FISHER_BLEED = { share: 0.01, secs: 8, stacks: 30 };
@@ -78,13 +79,13 @@ const materials = {
   laptop: ['reed_paper', 2],   // the stickers (kettlebells are forged: smithing.js)
 };
 const PROFESSION_METALS = TOOL_TIERS.filter(({ craftOnly }) => !craftOnly);
-export const PROFESSION_CRAFT = PROFESSION_METALS.flatMap(({ metal, level }, i) =>
+export const PROFESSION_CRAFT = spaceResources(PROFESSION_METALS.flatMap(({ metal, level }, i) =>
   Object.entries(materials).map(([type, [id, qty]]) => ({
-    result: `${metal}_${type}`, level: level + 3, xp: Math.round(TOOL_BAR_XP[i] * 1.6), upgrade: true,
+    result: `${metal}_${type}`, level: resourceTier(level) + 3, xp: Math.round(TOOL_BAR_XP[i] * 1.6), upgrade: true,
     inputs: [{ id, qty }, { id: `${metal}_bar`, qty: 1 }],
-  })));
+  }))));
 
-export const PROFESSION_FLETCH = PROFESSION_METALS.map(({ metal, level }, i) => ({
-  result: `${metal}_casting_rod`, qty: 1, level: level + 2, xp: Math.round(TOOL_BAR_XP[i] * 1.5),
+export const PROFESSION_FLETCH = spaceResources(PROFESSION_METALS.map(({ metal, level }, i) => ({
+  result: `${metal}_casting_rod`, qty: 1, level: resourceTier(level) + 2, xp: Math.round(TOOL_BAR_XP[i] * 1.5),
   inputs: [[TOOL_LOGS[i], 2], [`${metal}_bar`, 1]], tool: 'knife', upgrade: true,
-}));
+})));

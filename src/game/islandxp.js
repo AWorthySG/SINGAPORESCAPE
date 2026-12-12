@@ -17,8 +17,8 @@
 // was), so playing at an ordinary pace always pays in full.
 //
 // XP: as the making skills do (PRODUCTION_XP_MULT, skilling.js), each island
-// skill pays a multiple of its activities' listed XP at your level, eased from
-// one listed level to the next on a log scale and held past the last, so that
+// skill pays a multiple of its activities' listed XP at your tier, eased from
+// one listed tier to the next on a log scale and held past the last, so that
 // its best repeatable activity at your level, played at its paced length, pays
 // about what an hour of Mining, Woodcutting or Fishing does there (the in-play
 // figure tools/balance/productionxp.mjs uses). Fitted with
@@ -26,6 +26,7 @@
 import { islandSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { TICK_MS } from '../config.js';
 import { PATTERNS } from '../data/islandlife.js';
+import { resourceTier } from '../data/resourcelevels.js';
 import { SAILING_PRACTICE } from '../data/sailing.js';
 import { MUSIC_PRACTICE_KEYS, musicChartByKey, musicChartNotes } from '../data/islandmusic.js';
 import { PIANO_SCORES } from '../data/piano.js';
@@ -64,7 +65,8 @@ export function islandPaceShare(game, paceMs) {
   return Math.max(0, Math.min(1, (now - last) / paceMs));
 }
 
-// [your level, multiple] pairs, eased between and held past the last. Past 99
+// [activity tier, multiple] pairs. Using tiers keeps each multiplier with
+// the activities it was fitted to when unlock levels move. Past tier 99
 // the new routes, walks, hangings and sets pay more each (as the newest rocks
 // and trees do), so the multiple holds at about 50-60 there.
 export const ISLAND_XP_MULT = {
@@ -77,12 +79,13 @@ export const ISLAND_XP_MULT = {
 export function islandXpMult(skill, lvl) {
   const t = ISLAND_XP_MULT[skill];
   if (!t) return 1;
-  if (lvl <= t[0][0]) return t[0][1];
+  const tier = resourceTier(lvl);
+  if (tier <= t[0][0]) return t[0][1];
   for (let i = 1; i < t.length; i++) {
     const [l1, m1] = t[i];
-    if (lvl > l1) continue;
+    if (tier > l1) continue;
     const [l0, m0] = t[i - 1];
-    return m0 * (m1 / m0) ** (Math.log(lvl / l0) / Math.log(l1 / l0));
+    return m0 * (m1 / m0) ** (Math.log(tier / l0) / Math.log(l1 / l0));
   }
   return t[t.length - 1][1];
 }

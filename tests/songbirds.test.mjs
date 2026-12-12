@@ -11,6 +11,7 @@ import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY, DAY_CYCLE_MS } from '../src/config.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
@@ -91,20 +92,20 @@ test('Songbird Keeping is a life skill; the bird corner stands in Kampong Glam (
   }
 });
 
-test('the birds: a ladder to 450, each eating a Farming crop, bought hand-reared into your cages, never caught', () => {
+test('the birds: a ladder to tier 450, each eating a Farming crop, bought hand-reared into your cages, never caught', () => {
   for (let i = 1; i < SONGBIRDS.length; i++) assert.ok(SONGBIRDS[i].level > SONGBIRDS[i - 1].level && SONGBIRDS[i].xp > SONGBIRDS[i - 1].xp && SONGBIRDS[i].price > SONGBIRDS[i - 1].price);
   const crops = new Set(CROPS.map((c) => c[0]));
   for (const b of SONGBIRDS) {
     assert.ok(crops.has(b.feed) && ITEMS[b.feed], `${b.id} eats a crop`);
     assert.match(birdIconSVG(b.id), new RegExp(`assets/icons/bird-${b.id}\\.webp`), `${b.id} has its portrait`);
   }
-  assert.ok(SONGBIRDS.at(-1).level >= 450);
+  assert.equal(SONGBIRDS.at(-1).level, resourceLevel(450));
   const g = newGame(), B = g.songbirds, said = listen(g);
   g.inventory.remove('coins', g.inventory.count('coins'));
   assert.equal(B.buy('zebra_dove'), false, 'no coins');
   g.inventory.add('coins', 1e7);
   assert.equal(B.buy('white_rumped_shama'), false);
-  assert.ok(said.some((m) => /level of 70/.test(m)));
+  assert.ok(said.some((m) => m.includes(`level of ${resourceLevel(70)}`)));
   assert.ok(B.buy('zebra_dove'));
   assert.equal(B.buy('zebra_dove'), false, `one cage at level 1 (${cagesAt(1)})`);
   assert.ok(B.rehome(B.birds[0].uid));
@@ -112,6 +113,10 @@ test('the birds: a ladder to 450, each eating a Farming crop, bought hand-reared
   setLevel(g, 'songbirds', 40);
   assert.equal(B.cages(), 3);
   for (let i = 0; i < 3; i++) assert.ok(B.buy('zebra_dove'));
+  setLevel(g, 'songbirds', resourceLevel(70) - 1);
+  assert.equal(B.buy('white_rumped_shama'), false);
+  setLevel(g, 'songbirds', resourceLevel(70));
+  assert.ok(B.buy('white_rumped_shama'));
 });
 
 test('a session takes its ticks however you tap; a whistle in a pause teaches more (once a pause); it eats a handful of food', () => {
@@ -219,9 +224,9 @@ test('a full-song bird teaches the Merbok\'s Call for Music, and calls the wild 
   assert.ok(Math.max(Math.abs(g.songbirds.board.x - at.x), Math.abs(g.songbirds.board.y - at.y)) <= photo.range + 2, 'the photo spot frames the corner');
 });
 
-test('XP an hour at the bird corner matches the gathering skills at levels 30, 99, 200 and 500', BALANCE, () => {
+test('XP an hour at the bird corner matches the gathering skills at tiers 30, 99, 200 and 500', BALANCE, () => {
   UNLOCKS.on = GATHER_FUN.on = FISH_SCHOOL.on = NODE_JACKPOT.on = LEVEL_HAUL.on = true;   // as the tools measure it (seed.mjs puts them back)
-  for (const L of [30, 99, 200, 500]) {
+  for (const L of [30, 99, 200, 500].map(resourceLevel)) {
     const g = playerAt(L, 20261112);
     setLevel(g, 'songbirds', L);
     const { best } = gatherHour(g);
@@ -229,7 +234,10 @@ test('XP an hour at the bird corner matches the gathering skills at levels 30, 9
     const hour = cornerHour(g, 1500);
     assert.ok(hour.xp / avg > 0.85 && hour.xp / avg < 1.15, `level ${L}: Songbird Keeping ${(hour.xp / avg).toFixed(2)}x the gathering average`);
   }
-  for (const [l, m] of SONGBIRD_XP_MULT) assert.ok(Math.abs(songbirdXpMult(l) - m) < 1e-9, `at ${l}`);
+});
+
+test('training keeps its XP multiplier at the new level for each tier', () => {
+  for (const [tier, m] of SONGBIRD_XP_MULT) assert.ok(Math.abs(songbirdXpMult(resourceLevel(tier)) - m) < 1e-9, `tier ${tier}`);
 });
 
 test('Songbird Keeping is wired in: guide, unlocks and teleport, golden hours, life perk, pet, shortcut, icon, compendium', () => {
@@ -259,7 +267,7 @@ test('a save from before Songbird Keeping loads at level 1 with no birds; a new 
   assert.ok(loadGame(g2));
   assert.equal(g2.skills.level('songbirds'), 1);
   assert.deepEqual(g2.songbirds.birds, []);
-  setLevel(g2, 'songbirds', 75);
+  setLevel(g2, 'songbirds', resourceLevel(75));
   g2.inventory.add('coins', 1e7);
   const shama = g2.songbirds.buy('white_rumped_shama'), dove = g2.songbirds.buy('zebra_dove');
   shama.song = 42; shama.sessions = 14; dove.contestDay = 21;

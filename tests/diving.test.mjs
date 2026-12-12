@@ -16,6 +16,7 @@ import { SHOPS } from '../src/data/shops.js';
 import { SKILL_BY_ID } from '../src/data/skills.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { EMPYREAN_LEVEL, TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
+import { resourceLevel, spaceResources } from '../src/data/resourcelevels.js';
 import { SKILL_UNLOCKS } from '../src/data/unlocks.js';
 import { SKILL_HOURS } from '../src/data/skillhours.js';
 import { buildWorld, TERRAIN } from '../src/data/world.js';
@@ -92,8 +93,8 @@ test('Diving is a gathering skill with reefs from level 1 to Empyrean', () => {
   const levels = DIVE_SPOTS.map((s) => s.level);
   assert.deepEqual([...levels].sort((a, b) => a - b), levels, 'listed lowest first');
   assert.equal(levels[0], 1);
-  assert.equal(levels.at(-1), EMPYREAN_LEVEL);
-  assert.ok(levels.filter((l) => l >= 100).length >= 6, 'six endgame reefs');
+  assert.equal(levels.at(-1), resourceLevel(EMPYREAN_LEVEL));
+  assert.ok(levels.filter((l) => l >= resourceLevel(100)).length >= 6, 'six endgame reefs');
   for (const s of DIVE_SPOTS) {
     const d = OBJECTS[s.id];
     assert.equal(d.type, 'dive'); assert.equal(d.skill, 'diving'); assert.equal(d.blocking, false);
@@ -120,7 +121,7 @@ test('every reef is placed in its region, in the water, with land you can walk t
       assert.equal(Math.abs(stand.x - o.x) + Math.abs(stand.y - o.y), 1, 'you can dive from the marker');
     }
     // Far regions for the endgame reefs, as the endgame fish.
-    if (s.level >= 130) assert.ok(zoneAt(os[0].x, os[0].y).far || zoneAt(os[0].x, os[0].y).lo >= 120, `${s.id} is in a far region`);
+    if (s.level >= resourceLevel(130)) assert.ok(zoneAt(os[0].x, os[0].y).far || zoneAt(os[0].x, os[0].y).lo >= 120, `${s.id} is in a far region`);
     // The game walks you there from Kampong Glam.
     const reef = g.world.objects.find((o) => o.objId === s.id);
     g.player.x = g.player.tx = 58; g.player.y = g.player.ty = 55;
@@ -153,7 +154,8 @@ test('supplemental reefs have separated banks in each layout and their catches f
   assert.ok(DISHES.find((r) => r.result === 'sea_lettuce_broth').inputs.some((i) => i.id === 'sea_lettuce'));
   const suit = CRAFT.find((r) => r.result === 'empyrean_dive_suit');
   assert.deepEqual(suit.inputs.map((i) => i.id), ['empyrean_bar', 'empyrean_nacre']);
-  assert.equal(DIVE_GEAR.at(-1).level, EMPYREAN_LEVEL);
+  assert.equal(DIVE_GEAR.at(-1).level, resourceLevel(EMPYREAN_LEVEL));
+  assert.equal(suit.level, resourceLevel(EMPYREAN_LEVEL + 3));
 });
 
 test('a dive lasts your breath, then you come up for air for a moment, then dive again', () => {
@@ -193,12 +195,13 @@ test('breath grows with level and with dive gear; the best gear you can use is p
   }
   assert.deepEqual(DIVE_GEAR.slice(0, 4).map((x) => x.id), ['snorkel', 'dive_mask', 'swim_fins', 'wetsuit']);
   const g = newGame();
-  setLevel(g, 'diving', 40);
-  assert.equal(diveBreath(g), maxBreath(40, -1), 'free-diving with no gear');
+  const level = resourceLevel(40);
+  setLevel(g, 'diving', level);
+  assert.equal(diveBreath(g), maxBreath(level, -1), 'free-diving with no gear');
   g.inventory.add('snorkel', 1); g.inventory.add('swim_fins', 1); g.inventory.add('air_tank', 1);
-  assert.equal(bestDiveGear(g), 'swim_fins', 'the air tank needs Diving 70');
-  assert.equal(diveBreath(g), levelBreath(40) + DIVE_GEAR[2].breath);
-  setLevel(g, 'diving', 70);
+  assert.equal(bestDiveGear(g), 'swim_fins', 'the air tank needs Diving 1400');
+  assert.equal(diveBreath(g), levelBreath(level) + DIVE_GEAR[2].breath);
+  setLevel(g, 'diving', resourceLevel(70));
   assert.equal(bestDiveGear(g), 'air_tank');
   // The guide's gear ladder ticks the piece in use.
   const rows = toolLadder(g, 'diving');
@@ -224,8 +227,8 @@ test('a dive gives the reef\'s catch and XP; a level too low stops it', () => {
   const reef = g.world.objects.find((o) => o.objId === 'coral_garden');
   const a = { type: 'dive', obj: reef };
   assert.equal(resolveDive(g, a), false);
-  assert.ok(said.some((t) => /Diving level of 32/.test(t)));
-  setLevel(g, 'diving', 40);
+  assert.ok(said.some((t) => /Diving level of 260\b/.test(t)));
+  setLevel(g, 'diving', resourceLevel(40));
   const xp0 = g.skills.xp.diving;
   assert.equal(resolveDive(g, a), true);
   assert.equal(g.inventory.count('coral_fragment'), 1);
@@ -244,12 +247,13 @@ test('oyster beds give pearls by grade; a sunken chest holds coins, a gem and a 
   // The chest.
   const reef = g.world.objects.find((o) => o.objId === 'sunken_junk');
   const coins = g.inventory.count('coins');
-  const r = sunkenChest(g, reef, 70);
+  const r = sunkenChest(g, reef, reef.def.catches[0].level);
+  assert.ok(r.coins >= 880 && r.coins <= 960, 'the higher requirement leaves the coin roll unchanged');
   assert.ok(g.inventory.count('coins') > coins && ITEMS[r.gem]);
   assert.equal(r.clue, 'clue_scroll_hard');
   assert.ok(g.world.groundItems.some((gi) => gi.id === 'clue_scroll_hard'), 'the clue floats up beside you');
   // Pearls and chests come from resolveDive's own dice.
-  setLevel(g, 'diving', 30);
+  setLevel(g, 'diving', resourceLevel(30));
   setDiveRand(() => 0);   // every roll lands
   try {
     const oy = g.world.objects.find((o) => o.objId === 'oyster_bed');
@@ -304,7 +308,7 @@ test('Diving has unlocks, a teleport, golden hours, a life perk and a skill guid
 
 test('auto gather dives: a ticked reef, and the Life skills shortcut to the best reef you can dive', async () => {
   const g = newGame();
-  setLevel(g, 'diving', 15);
+  setLevel(g, 'diving', resourceLevel(15));
   g.toggleGatherPick(['sea_glass_cove']);
   assert.ok(g.startGatherPicks(), 'Start walks to the ticked reef');
   for (let i = 0; i < 400 && g.player.action?.type !== 'dive'; i++) g.update(600);
@@ -315,7 +319,7 @@ test('auto gather dives: a ticked reef, and the Life skills shortcut to the best
   // The shortcut: the best reef for the level (no gear needed).
   const { startLifeSkill } = await import('../src/game/quickbar.js');
   const h = newGame();
-  setLevel(h, 'diving', 25);
+  setLevel(h, 'diving', resourceLevel(25));
   h.player.x = h.player.tx = 58; h.player.y = h.player.ty = 55;
   assert.ok(startLifeSkill(h, 'diving'));
   assert.equal(h.autoGatherBest, 'diving');
@@ -365,14 +369,14 @@ function rate(skill, id, lvl, ticks, seed) {
 }
 // The best node of each skill at each level (the measured best, as
 // fishing-balance.test.mjs picks them), and Diving's newest reef.
-const BEST = [
+const BEST = spaceResources([
   { lvl: 30, mining: 'coal_rock', woodcutting: 'willow', diving: 'oyster_bed' },
   { lvl: 99, mining: 'runite_rock', woodcutting: 'magic_tree', diving: 'black_coral_reef' },
   { lvl: 200, mining: 'fallen_star', woodcutting: 'starfall_banyan', diving: 'star_coral_trench' },
   { lvl: 500, mining: 'eternal_lode', woodcutting: 'keramat_tree', diving: 'sunken_palace' },
-];
+], 'lvl');
 
-test('Diving pays about what Mining and Woodcutting do an hour, at levels 30, 99, 200 and 500', BALANCE, () => {
+test('Diving pays about what Mining and Woodcutting do an hour, at tiers 30, 99, 200 and 500', BALANCE, () => {
   for (const b of BEST) {
     const two = (s) => (rate(s, b[s], b.lvl, 800, SEED) + rate(s, b[s], b.lvl, 800, SEED + 7919)) / 2;
     const mining = two('mining'), wood = two('woodcutting');
@@ -390,7 +394,7 @@ test('each reef pays more an hour than the one before it, at its own level, and 
     prev = r;
   }
   // xprate.js works it out from the rules: within a few percent of a headless run.
-  const lvl = 99, g = newGame();
+  const lvl = resourceLevel(99), g = newGame();
   setLevel(g, 'diving', lvl);
   g.inventory.add(DIVE_GEAR[5].id, 1);
   const src = gatherSources().find((x) => x.key === 'black_coral_reef');

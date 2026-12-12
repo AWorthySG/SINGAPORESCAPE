@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { STAGES } from '../src/data/islandlife.js';
 import { PIANO_SCORES, pianoScoreById } from '../src/data/piano.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { Game } from '../src/game/game.js';
 import { atIslandSite, finishPianoLesson, islandBook, islandPractised, islandSiteTile, pianoLessonAvailable } from '../src/game/islandlife.js';
 import { saveGame } from '../src/game/save.js';
@@ -85,8 +86,8 @@ test('Row, Row, Row Your Boat and Jesus Loves Me both earn XP at a first Music s
 test('the four advanced piano scores lengthen with each Music milestone and remain repeatable', () => {
   const game = freshGame();
   visitStage(game, STAGES[0]);
-  const advanced = PIANO_SCORES.filter(({ level }) => level >= 25);
-  assert.deepEqual(advanced.map(({ level, xp }) => [level, xp]), [[25, 190], [50, 490], [75, 1150], [99, 2050]]);
+  const advanced = PIANO_SCORES.filter(({ level }) => level >= resourceLevel(25));
+  assert.deepEqual(advanced.map(({ level, xp }) => [level, xp]), [[resourceLevel(25), 190], [resourceLevel(50), 490], [resourceLevel(75), 1150], [resourceLevel(99), 2050]]);
   let previousNoteCount = 0;
   for (const score of advanced) {
     const notes = pitches(score);

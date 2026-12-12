@@ -13,6 +13,7 @@
 // Kept free of items.js: items.js reads hawkerItems() from here.
 
 import { EMPYREAN_LEVEL } from './tooltiers.js';
+import { resourceLevel, spaceResources } from './resourcelevels.js';
 
 /** What renting the stall costs, once. */
 export const STALL_RENT = 5000;
@@ -22,8 +23,8 @@ export const STALL_RENT = 5000;
 // hawkerstall.js, fitted so an hour of auto-serve pays what the making skills
 // do). Customers only order what you have (pack and bank); most order the best
 // dish you can serve. Hawker classics first, then the Cooking dishes, then the
-// endgame dishes from level 100.
-export const ORDERS = [
+// endgame dishes from tier 100.
+export const ORDERS = spaceResources([
   { id: 'kaya_toast', level: 1, xp: 8 },
   { id: 'teh_tarik', level: 4, xp: 10 },
   { id: 'kopi_o_kosong', level: 5, xp: 11 },
@@ -61,14 +62,14 @@ export const ORDERS = [
   { id: 'rift_eel_claypot', level: 250, xp: 100 },
   { id: 'arowana_feast', level: 300, xp: 116 },
   { id: 'empyrean_voidfin_fillets', level: EMPYREAN_LEVEL, xp: 134 },
-];
+]);
 export const ORDER_BY_ID = Object.fromEntries(ORDERS.map((o) => [o.id, o]));
 
 // Signature dishes, cooked at the stall's wok from ingredients (the Hawker
 // Auntie sells the dry goods; eggs, herbs, chicken and fish from the other
 // skills). One make is instant, like every station (autoprocess.js), and pays
 // a little Hawkering XP as listed: the skill is trained by serving.
-export const SIGNATURE = [
+export const SIGNATURE = spaceResources([
   { result: 'kaya_toast', qty: 2, inputs: [['bread', 1], ['egg', 1], ['pandan_leaves', 1]], level: 1, xp: 6 },
   { result: 'teh_tarik', qty: 2, inputs: [['tea_leaves', 1], ['condensed_milk', 1]], level: 4, xp: 7 },
   { result: 'roti_prata', qty: 2, inputs: [['flour', 1], ['egg', 1]], level: 8, xp: 8 },
@@ -77,20 +78,20 @@ export const SIGNATURE = [
   { result: 'laksa', qty: 1, inputs: [['kway_teow', 1], ['mackerel', 1], ['chilli', 1]], level: 24, xp: 14 },
   { result: 'char_kway_teow', qty: 1, inputs: [['kway_teow', 1], ['egg', 1], ['chilli', 1], ['anchovy', 1]], level: 30, xp: 16 },
   { result: 'nasi_lemak', qty: 1, inputs: [['rice', 1], ['anchovy', 1], ['egg', 1], ['chilli', 1]], level: 36, xp: 18 },
-];
+]);
 export const SIGNATURE_IDS = new Set(SIGNATURE.map((r) => r.result));
 
 // The stall grows with your level: more counters (customers who can wait at
 // once), and faster service (game ticks between serves). Each row holds from
 // its level up.
-export const SERVICE = [
+export const SERVICE = spaceResources([
   { level: 1, counters: 2, ticks: 4 },
   { level: 15, counters: 3, ticks: 4 },
   { level: 30, counters: 3, ticks: 3, faster: true },
   { level: 45, counters: 4, ticks: 3 },
   { level: 60, counters: 5, ticks: 2, faster: true },
   { level: 90, counters: 6, ticks: 2 },
-];
+]);
 /** The stall's service at a Hawkering level: { counters, ticks }. */
 export function serviceAt(level) {
   let s = SERVICE[0];
@@ -104,10 +105,10 @@ export function serviceAt(level) {
 export const PATIENCE = 30;
 export const CUSTOMERS = ['villager', 'life_ah_huat', 'life_auntie_kim', 'life_faridah', 'life_hiker', 'rq_ah_peng', 'rq_aisha', 'rq_darren',
   'rq_goh', 'rq_hafiz', 'rq_kamal', 'rq_kumar', 'rq_lin', 'rq_mei_ling', 'rq_nadia', 'rq_osman', 'rq_priya', 'rq_wei_jie', 'rq_zainab'];
-// VIP regulars (Hawkering 40): now and then one of them comes by with a
+// VIP regulars (tier 40): now and then one of them comes by with a
 // special order, a signature dish or a combo of two, more patient and with a
 // much bigger tip. Their lines are in Singlish, cosy and kind.
-export const VIP_LEVEL = 40;
+export const VIP_LEVEL = resourceLevel(40);
 export const VIP_CHANCE = 0.08;
 export const VIPS = [
   { id: 'rq_uncle_seng', line: 'Uncle want the usual, ah. Take your time, no rush.' },

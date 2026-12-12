@@ -5,8 +5,9 @@ import { BEE_DISHES } from './beekeeping.js';
 // they're prepared, not just grilled. inputs -> result, gated by Cooking level.
 import { KEEP_DISHES } from './kampongkeeping.js';
 import { TRADE_DISHES } from './islandTrades.js';
+import { spaceResources } from './resourcelevels.js';
 
-export const DISHES = [
+export const DISHES = spaceResources([
   // Local hawker dishes, unlocked by gathering aromatic herbs.
   { result: 'chicken_rice', inputs: [{ id: 'bowl', qty: 1 }, { id: 'cooked_chicken', qty: 1 }, { id: 'galangal', qty: 1 }, { id: 'pandan_leaves', qty: 1 }], level: 18, xp: 120 },
   { result: 'satay', inputs: [{ id: 'cooked_chicken', qty: 1 }, { id: 'lemongrass', qty: 1 }, { id: 'turmeric', qty: 1 }], level: 22, xp: 130 },
@@ -26,4 +27,4 @@ export const DISHES = [
   // Kampong Keeping's egg and milk dishes (kampongkeeping.js).
   ...KEEP_DISHES,
   ...TRADE_DISHES,
-];
+]);
