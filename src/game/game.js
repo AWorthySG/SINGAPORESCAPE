@@ -2600,7 +2600,7 @@ export class Game {
     this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || dmg >= offMax) });
     const ranged = this.combatMode() === 'ranged';
     if (dmg > 0) {
-      this.spawnHitSparks(npc, c.crit ? '#ffd24a' : '#e6f2ff');
+      this.spawnHitSparks(npc, !ranged && c.crit ? '#ffd24a' : '#e6f2ff');
       for (const x of (ranged ? combatXpRanged : combatXp)(ranged ? this.player.rangedStyle : this.player.style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
     }
     // Area hits that follow (cleave, ricochet) stay with the main hand's crit chance.
@@ -3727,7 +3727,7 @@ export class Game {
   /** A longbow arrow passes through its target into up to longbowPierceFoes()
    *  monsters lined up behind it (nearest first), each taking LONGBOW_PIERCE_SHARE
    *  of the shot (rolling its own crit, at least 1), with Ranged XP. */
-  _longbowPierce(target, raw, style, shotDelay = 0) {
+  _longbowPierce(target, raw, style, ammo, shotDelay = 0) {
     const p = this.player;
     const dx = target.x - p.x, dy = target.y - p.y, len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len;
@@ -3762,7 +3762,7 @@ export class Game {
     const life = 120 + Math.hypot(to.x - from.x, to.y - from.y) / 0.8;
     this.effects.push({ type: 'projectile', kind: 'arrow', jobClass: this.jobClass, x: from.x, y: from.y - 8, ex: to.x, ey: to.y - 8,
       attackSerial: p.attackSerial, shotDelay,
-      color: '#d9c45a', life, maxLife: life, arc: 0, ammo: this._shotAmmo || null, crit: false, gun: null });
+      color: '#d9c45a', life, maxLife: life, arc: 0, ammo, crit: false, gun: null });
   }
 
   /** The other foes a shortbow's spread fans into: up to `n` monsters within
@@ -3780,18 +3780,18 @@ export class Game {
     return near.slice(0, n).map((e) => e[1]);
   }
 
-  /** A shortbow's fanned arrows: for each of `spreads` spreads, every foe in
+  /** A shortbow's fanned arrows: for each of the spreads, every foe in
    *  `fan` takes one extra arrow of SHORTBOW_FAN_SHARE of a full arrow (`fullMax`),
    *  rolling its own hit and crit, at least 1, with Ranged XP. */
-  _fanArrows(target, fan, spreads, fullMax, tint, shot, style, mods) {
+  _fanArrows(target, fan, fanAmmo, fullMax, tint, shot, style, mods) {
     const p = this.player, m = this.combatXpMult();
-    for (let k = 0; k < spreads; k++) {
+    for (const ammo of fanAmmo) {
       for (const o of fan) {
         if (!o.alive || o.hp <= 0) continue;
         const raw = Math.max(1, Math.round(rollHit(fullMax) * SHORTBOW_FAN_SHARE));
         const c = this._aoeCrit(this._aoeShare(activeStrikeDamage(raw, mods), target, o));
         const d = Math.min(o.hp, c.dmg);
-        this._projectile(o, c.critX ? '#ffd24a' : tint, shot, 0);
+        this._projectile(o, tint, shot, 0, !!c.critX, { ammo });
         this._damageFoeFromAttack(o, d);
         this.addHitsplat(o, d, { aoe: true, noMerge: true, tint: '#d9c45a', critX: c.critX });
         this.spawnHitSparks(o, '#cfe0a0');
@@ -4078,22 +4078,27 @@ export class Game {
       }
       boost = this._skillDamageBoost(mods, baseMax, effMax, { hits: guaranteedShots, spread, hitScale: arrowDmg, offGap });
     }
-    let spreads = 0, firstFlight;
+    const fanAmmo = fan.length ? [] : null;
+    let firstFlight;
+    this._shotAmmo = arrowId;
     for (let i = 0; i < shots && npc.hp > 0; i++) {
       // A shortbow's spread of three costs one arrow, as a single shot did before
       // spreads: paying for all three ran a new Archer's 999 arrows dry within
       // a few minutes, and auto battle then stopped for good.
-      if (noAmmo || i % spread) { /* nothing to spend */ } else if (i > 0 && !this._loadedArrow()) break;   // extra shots consume extra arrows
-      else this._spendArrow(npc);
-      if (i % spread === 0) spreads++;
+      if (!noAmmo && i % spread === 0) {
+        const ammo = this._loadedArrow();
+        if (!ammo) break;
+        this._shotAmmo = ammo;
+        fanAmmo?.push(ammo);
+        this._spendArrow(npc);
+      }
       if (gun) Rounds.spendRound(this, wpn.weaponType);
-      this._shotAmmo = noAmmo ? null : this._loadedArrow() || this._shotAmmo;   // the arrow being drawn
       let dmg = activeStrikeDamage((mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost, mods);
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
       const shotCrit = c.crit || (!fisherRod && !!fancy);
       const offset = shots > 1 ? i % (spread > 1 ? spread : shots) - ((spread > 1 ? spread : shots) - 1) / 2 : 0;
-      const flight = this._projectile(npc, shotCrit ? '#ffd24a' : tint, shot, offset, shotCrit,
+      const flight = this._projectile(npc, tint, shot, offset, shotCrit,
         professionShot ? { ability: mods.ability?.id, landed: dmg > 0, target: npc, travel: toolShot?.travel } : null);
       firstFlight ??= flight;
       if (dmg > 0 && mods.ability && !this._abHit.used) this._abHit.flight = flight;
@@ -4101,21 +4106,21 @@ export class Game {
       if (gun) Rounds.roundEffect(this, npc, dmg);   // incendiary, frost or shock rounds
       if (dmg > 0) {
         // Profession shots paint their own impact when they reach the target.
-        if (!professionShot) this.spawnHitSparks(npc, (c.crit || fancy) ? '#ffd24a' : '#cfe0a0');
+        if (!professionShot) this.spawnHitSparks(npc, '#cfe0a0');
         for (const x of combatXpRanged(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
       }
       total += dmg;
     }
     // After the target's arrows (so its own rolls are just as before), each
     // spread loosed flings its extra arrows into the foes around it.
-    if (fan.length && spreads) this._fanArrows(npc, fan, spreads, Math.max(1, Math.round(baseMax * mods.dmgM)), tint, shot, style, mods);
+    if (fanAmmo?.length) this._fanArrows(npc, fan, fanAmmo, Math.max(1, Math.round(baseMax * mods.dmgM)), tint, shot, style, mods);
     if (splashAt && raw > 0) this._fisherSplash(npc, splashAt, raw, style);
     // Dual pistols (and shurikens): the off-hand one fires its own shot, with its own power.
     let offRaw = 0;
     if (offWeapon && npc.hp > 0) {
       const oStr = offWeapon.noAmmo ? Rounds.gunShotStr(this.equipment, offWeapon) : arrowStr;
       const max = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, oStr, 'off', offWeapon.noAmmo ? 1 : arrowM).max * pr;
-      const r = this._offHandBlow(npc, max, mods, (crit) => this._projectile(npc, crit ? '#ffd24a' : '#fff2b0', shot, 0.6));
+      const r = this._offHandBlow(npc, max, mods, (crit) => this._projectile(npc, '#fff2b0', shot, 0.6, crit));
       total += r.dmg; offRaw = r.raw || 0;
     }
     this._hand = null;
@@ -4145,7 +4150,7 @@ export class Game {
     if (wpn.coins && raw > 0) Mercs.allyCleave(this, npc, raw, true);
     this._abilityAoe(npc, raw, 'ranged');
     if (wpn.weaponType === 'rifle' && raw > 0) this._riflePierce(npc, raw, style, firstFlight);
-    if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style, firstFlight);
+    if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style, arrowId, firstFlight);
     // Shots come as fast as the weapon and attack speed % allow (no floor).
     this._resetCooldown(this.attackInterval());
     this._postAttack(npc);
@@ -4545,7 +4550,7 @@ export class Game {
     return type === 'casting_rod' ? 'rod_hook' : 'bolt';
   }
 
-  _projectile(npc, color, kind = 'bolt', spread = 0, crit = color === '#ffd24a', extra = null) {
+  _projectile(npc, color, kind = 'bolt', spread = 0, crit = false, extra = null) {
     const { origin, travel, ...appearance } = extra || {};
     const from = origin ?? this.player.renderCenter();
     const to = npc.renderCenter();

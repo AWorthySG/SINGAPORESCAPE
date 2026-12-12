@@ -2,6 +2,8 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
+import { NPC } from '../src/game/npc.js';
+import { starterWeapon } from '../src/data/classes.js';
 import { airborne, shotLift } from '../src/render/airdepth.js';
 import { censerBolt, trackCenserShot } from '../src/render/censerSwing.js';
 import { drawRodHook, isSpellShot } from '../src/render/fxdepth.js';
@@ -30,6 +32,56 @@ test('a crossbow shot keeps its bolt appearance if the hero switches to a bow', 
   assert.equal(bolt.kind, arrow.kind);
   assert.equal(bolt.life, arrow.life, 'both use the existing physical shot clock');
   assert.ok(shotLift(bolt, 0.5) < shotLift(arrow, 0.5));
+});
+
+test('critical ranged shots keep their weapon and ammunition colours', () => {
+  const game = new Game();
+  const perks = game.perkMods.bind(game);
+  game.perkMods = (mode) => ({ ...perks(mode), extra: 0, arrowSave: 0 });
+  const fight = (jobClass, critical) => {
+    game.jobClass = jobClass;
+    game.equipment.set('weapon', starterWeapon(jobClass));
+    if (jobClass === 'archer') game.inventory.add('steel_arrow', 8);
+    game.equipment.setAmmo(jobClass === 'archer' ? 'rune_arrow' : null, 1);
+    game.effects.length = 0;
+    game._critHit = (damage) => Game.prototype._critHit.call(game, Math.max(1, damage), critical ? 1 : 0);
+    game._aoeCrit = (damage, area) => {
+      game._aoeCritCh = critical ? 1 : 0;
+      return Game.prototype._aoeCrit.call(game, damage, area);
+    };
+    const nearbyDummy = (dy) => {
+      const dummy = new NPC('chicken', game.player.x + 2, game.player.y + dy, 0);
+      dummy.hp = dummy.maxHp = 1e6;
+      return dummy;
+    };
+    game._shortbowFan = () => [nearbyDummy(1)];
+    game._rangedAttack(nearbyDummy(0));
+    const shots = game.effects.filter((e) => e.type === 'projectile');
+    assert.ok(shots.length > 0);
+    assert.ok(shots.every((shot) => shot.crit === critical), 'the strike flags every direct and fanned shot');
+    if (critical) assert.ok(game.effects.some((e) => e.type === 'hitsplat' && e.critX > 0), 'critical damage still uses a critical hitsplat');
+    return shots;
+  };
+  const arrowhead = (shot) => {
+    const fills = [], noop = () => {};
+    const ctx = { save: noop, restore: noop, translate: noop, rotate: noop, scale: noop,
+      beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, arc: noop, stroke: noop,
+      fill() { fills.push(this.fillStyle); } };
+    Renderer.prototype._drawProjectiles.call({ ctx, game: { effects: [shot] } }, 0, 0, true);
+    return fills.at(-1);
+  };
+
+  const arrows = fight('archer', false), critArrows = fight('archer', true);
+  assert.ok(arrows.length > 3, 'the shortbow sent an arrow into the second dummy too');
+  assert.deepEqual(critArrows.map((shot) => shot.color), arrows.map((shot) => shot.color));
+  assert.equal(game.equipment.ammo?.id, 'steel_arrow', 'the final rune arrow triggered a reload');
+  assert.ok(critArrows.every((shot) => shot.ammo === 'rune_arrow'), 'all shots in the spread retain the fired rune arrow');
+  assert.ok(arrowhead(arrows[0]), 'the archer fires a painted arrowhead');
+  assert.equal(arrowhead(critArrows[0]), arrowhead(arrows[0]));
+
+  const [flash] = fight('event_photographer', false), [criticalFlash] = fight('event_photographer', true);
+  assert.equal(flash.kind, 'camera_flash');
+  assert.equal(criticalFlash.color, flash.color, 'the camera keeps its flash colour');
 });
 
 test('thrown projectiles remember the exact item and which hand threw it', () => {

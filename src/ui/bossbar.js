@@ -285,7 +285,7 @@ function renderPortrait(button, foe, owner) {
       fullPortrait(img, foe, owner);
     }, { once: true });
     img.append(face);
-    face.src = `assets/creatures/boss-portraits/${foe.npcId}.webp`;
+    face.src = `assets/creatures/boss-portraits/${foe.npcId}.webp?v=2`;
   } else fullPortrait(img, foe, owner);
   setText(button.querySelector('.bp-badge'), kind === 'champion' ? '★' : '');
 }
