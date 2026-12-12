@@ -180,7 +180,7 @@ function warningOnRelief(rel, h) {
   const x0 = Math.max(0, h.cx - h.r), y0 = Math.max(0, h.cy - h.r);
   const x1 = Math.min(rel.w - 1, h.cx + h.r), y1 = Math.min(rel.h - 1, h.cy + h.r);
   const end = Math.min(rel.h - 1, y1 + RELIEF_SPILL);
-  if (!reliefTouches(rel, x0, y0, x1 + 1, end + 1) && !reliefTouches(rel.boardwalk, x0, y0, x1 + 1, end + 1)) return false;
+  if (!reliefTouches(rel, x0, y0, x1 + 1, end + 1)) return false;
   for (let y = y0; y <= end; y++) {
     for (let x = x0; x <= x1; x++) {
       if (levelAt(rel, x, y) || rampAt(rel, x, y)) return true;

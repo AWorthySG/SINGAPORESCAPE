@@ -51,9 +51,11 @@ function flood(world, from, cliffs) {
   return seen;
 }
 
-test('Bukit Timah uses flat ground and open elevation edges in both layouts', () => {
+test('both playable world layouts use level terrain and open elevation edges', () => {
   for (const layout of ['singapore', 'legacy']) {
     const { world } = new Game({ layout });
+    assert.equal(world.relief, null);
+    assert.equal(world.cliffEdges, null);
     const zone = world.zones.find((z) => z.name === 'Bukit Timah');
     assert.ok(zone);
     for (let y = zone.y0; y <= zone.y1; y++) for (let x = zone.x0; x <= zone.x1; x++) {
@@ -62,8 +64,9 @@ test('Bukit Timah uses flat ground and open elevation edges in both layouts', ()
       assert.equal(world.cliffEdges?.[world.idx(x, y)] ?? 0, 0);
     }
     if (layout === 'singapore') {
-      const { x, y } = world.boardwalk.deck[0];
-      assert.equal(world.heightAt(x, y), 1, 'the Buloh boardwalk still stands above water');
+      const { x, y } = world.boardwalk.entry;
+      assert.equal(world.heightAt(x, y), 0, 'the Buloh boardwalk entry meets the land at ground level');
+      assert.equal(world.isBlocked(x, y), false);
     }
   }
 });

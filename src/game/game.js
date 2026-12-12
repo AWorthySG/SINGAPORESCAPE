@@ -547,8 +547,8 @@ export class Game {
     placeNewFishingSites(data, TERRAIN.WATER);
     this.world = new World(this.bus);
     this.world.build(data, isGeographic ? { forward: geographicTile, reverse: legacyTile } : undefined);
-    // Real ground height for the regions that have hills (relief.js): only on
-    // the Singapore map the game plays on; the older layout stays flat.
+    // Ground height comes from explicitly configured regions in relief.js.
+    // The live Singapore terrain and wetland deck share ground level.
     if (isGeographic) this.world.setRelief(buildRelief(this.world));
     setActiveRelief(this.world.relief);
 
