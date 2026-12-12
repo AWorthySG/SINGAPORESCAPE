@@ -134,7 +134,7 @@ test('quality multiplies the copy\'s stats: +8% to +60%, on top of mastery', () 
   assert.equal(qualityName('rune_sword', null), 'Rune sword');
 });
 
-test('a copy keeps its quality through the pack, bank, equip and unequip, the ground, and save/load', () => {
+test('a copy keeps its quality through the pack, bank, equip and unequip, and save/load', () => {
   const g = hero();
   g.inventory.add('rune_sword', 1);
   g.inventory.add('rune_sword', 1, 'legendary');
@@ -159,12 +159,6 @@ test('a copy keeps its quality through the pack, bank, equip and unequip, the gr
   g2.unequip('weapon');
   assert.deepEqual(g2.inventory.qualities('rune_sword'), ['legendary']);
   assert.equal(g2.equipment.qualityIn('weapon'), null);
-  // Dropped on the ground and picked up again.
-  g2.dropItem(slotOf(g2, 'rune_sword', 'legendary'));
-  const gi = g2.world.groundItems.find((x) => x.id === 'rune_sword');
-  assert.equal(gi.q, 'legendary');
-  g2.doPickup(gi);
-  assert.deepEqual(g2.inventory.qualities('rune_sword'), ['legendary']);
   // Sorting keeps the copies apart.
   g2.inventory.add('rune_sword', 2);
   g2.inventory.sort();
@@ -178,7 +172,7 @@ test('a kill drop flies into the pack with its quality, named in the loot messag
   const g = hero();
   g._autoLoot([['iron_sword', 1, 'legendary', 'mythic']], g.player.x, g.player.y);
   g.tickCount += 10;
-  g._autoPickup();
+  g.collectLoot();
   assert.deepEqual(g.inventory.qualities('iron_sword'), ['mythic']);
   assert.ok(g.said.some((m) => /You loot: Mythic Iron sword/.test(m)), g.said.join('\n'));
 });

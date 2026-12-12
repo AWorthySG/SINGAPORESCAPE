@@ -541,12 +541,7 @@ export class Waves {
     g.npcs = g.npcs.filter((n) => !(n.wave || (n.temporary && !n.ally && this.inArena(n.x, n.y))));
     g.hazards = g.hazards.filter((h) => !this.inArena(h.cx, h.cy));
     if (g._ks && !g.npcs.includes(g._ks.npc)) { g.ui?.hideKnowledgeStrike?.(null, g._ks.q); g._ks = null; }
-    // Any loot still on the floor comes with you.
-    for (const gi of [...g.world.groundItems]) {
-      if (!this.inArena(gi.x, gi.y)) continue;
-      g.inventory.add(gi.id, gi.qty, gi.q);
-      g.world.removeGroundItem(gi);
-    }
+    g.collectLoot(true);   // finish collecting rewards before leaving the arena
     if (p.action?.type === 'attack') p.clearAction();
     p.target = null;
     g._dodging = false;

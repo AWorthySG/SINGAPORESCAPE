@@ -1,4 +1,5 @@
 import { chebyshev } from '../core/utils.js';
+import { CLASS_TECHNIQUE_SHORTCUT } from '../data/abilities.js';
 import { professionPoints } from './professionCombat.js';
 
 const TEST_FLASH = 'event_photographer_z';
@@ -18,6 +19,10 @@ const HOLD_RANGE = 2;
 
 const distance = (a, b) => chebyshev(a.x, a.y, b.x, b.y);
 const foeAlive = (n) => n?.alive && n.hp > 0;
+const wideAngleUnlocked = (game) => {
+  const technique = game.classTechniqueAbility();
+  return technique?.id === WIDE_ANGLE && game.abilityUnlocked(technique);
+};
 
 function photoFrame(game, target) {
   const frame = game._photoFrame;
@@ -101,7 +106,7 @@ export const photographerPlaystyle = {
     if (ab.id === WIDE_ANGLE) return !crowdInFrame(game, target);
     if (ab.id === BURST_MODE) {
       const closeReady = (game.abilityCd[CLOSE_UP] || 0) <= 1;
-      const wideReady = game.classTechnique === WIDE_ANGLE && (game.abilityCd[WIDE_ANGLE] || 0) <= 1 && crowdInFrame(game, target);
+      const wideReady = wideAngleUnlocked(game) && (game.abilityCd[WIDE_ANGLE] || 0) <= 1 && crowdInFrame(game, target);
       return !closeReady && !wideReady;
     }
     return true;
@@ -111,7 +116,7 @@ export const photographerPlaystyle = {
     const p = game.player, frame = photoFrame(game, target);
     if (!canSetUpAngle(game, frame) || p.isMoving || changedAngle(frame, p)) return null;
     const close = !!ready('X');
-    const wide = ready('C')?.id === WIDE_ANGLE && crowdInFrame(game, target);
+    const wide = ready(CLASS_TECHNIQUE_SHORTCUT)?.id === WIDE_ANGLE && crowdInFrame(game, target);
     if (!close && !wide) return null;
     const step = game.classTacticalStep?.(target, (at) => {
       if (!changedAngle(frame, at)) return -Infinity;
@@ -125,17 +130,17 @@ export const photographerPlaystyle = {
 
   autoPriority(game, target) {
     const frame = photoFrame(game, target);
-    if (!frame) return ['Z', 'B', 'X', 'C'];
-    if (!changedAngle(frame, game.player)) return ['B', 'X', 'C', 'Z'];
-    if (game.classTechnique === WIDE_ANGLE && crowdInFrame(game, target)) return ['C', 'X', 'B', 'Z'];
-    return ['X', 'B', 'C', 'Z'];
+    if (!frame) return ['Z', 'B', 'X', 'C', CLASS_TECHNIQUE_SHORTCUT];
+    if (!changedAngle(frame, game.player)) return ['B', 'X', 'C', CLASS_TECHNIQUE_SHORTCUT, 'Z'];
+    if (wideAngleUnlocked(game) && crowdInFrame(game, target)) return [CLASS_TECHNIQUE_SHORTCUT, 'X', 'B', 'C', 'Z'];
+    return ['X', 'B', 'C', CLASS_TECHNIQUE_SHORTCUT, 'Z'];
   },
 
   status(game, target) {
     const frame = photoFrame(game, target);
     if (!frame) return { text: 'Test Flash frames your target', readyKey: 'Z' };
     if (!changedAngle(frame, game.player)) return { text: 'Target framed. Move sideways for a new angle.' };
-    if (game.classTechnique === WIDE_ANGLE && crowdInFrame(game, target)) return { text: 'Group shot lined up', readyKey: 'C' };
+    if (wideAngleUnlocked(game) && crowdInFrame(game, target)) return { text: 'Group shot lined up', readyKey: CLASS_TECHNIQUE_SHORTCUT };
     if (distance(game.player, target) <= CLOSE_RANGE) return { text: 'Close-up lined up', readyKey: 'X' };
     return { text: 'New angle lined up', readyKey: 'X' };
   },
@@ -235,6 +240,7 @@ export const marshalPlaystyle = {
 
   autoAllow(game, target, ab) {
     const line = activeLine(game);
+    if (ab.id === SINGLE_FILE && line) return false;
     if (ab.id !== QUEUE_FINISHER || !line || game.tickCount + 3 >= line.until || game.player.hp < game.maxHp() * 0.5) return true;
     return lineDistance(line, game.player) !== HOLD_RANGE + 1;
   },
@@ -248,9 +254,9 @@ export const marshalPlaystyle = {
 
   autoPriority(game, target) {
     const line = activeLine(game);
-    if (!line) return ['C', 'B', 'X', 'Z'];
-    if (lineDistance(line, game.player) > HOLD_RANGE) return ['B', 'X', 'C', 'Z'];
-    return professionPoints(game, target) < 3 ? ['Z', 'X', 'B', 'C'] : ['X', 'B', 'Z', 'C'];
+    if (!line) return ['C', CLASS_TECHNIQUE_SHORTCUT, 'B', 'X', 'Z'];
+    if (lineDistance(line, game.player) > HOLD_RANGE) return ['B', 'X', 'C', CLASS_TECHNIQUE_SHORTCUT, 'Z'];
+    return professionPoints(game, target) < 3 ? ['Z', 'X', 'B', 'C', CLASS_TECHNIQUE_SHORTCUT] : ['X', 'B', 'Z', 'C', CLASS_TECHNIQUE_SHORTCUT];
   },
 
   status(game) {

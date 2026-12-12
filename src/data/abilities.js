@@ -2,8 +2,10 @@ import { NEIGHBOURHOOD_PROFESSIONS, neighbourhoodTechniqueId } from './neighbour
 import { CLASSIC_TECHNIQUES } from './classicTechniques.js';
 import { PROFESSION_TECHNIQUES } from './professionTechniques.js';
 import { NEIGHBOURHOOD_TECHNIQUES } from './neighbourhoodTechniques.js';
-import { AWORTHY_RESOLVE_SHORTCUT } from './keyboard.js';
+import { AWORTHY_RESOLVE_SHORTCUT, CLASS_TECHNIQUE_SHORTCUT } from './keyboard.js';
 import { ACTIVE_SKILL_DAMAGE_MULT, TICK_MS } from '../config.js';
+
+export { CLASS_TECHNIQUE_SHORTCUT };
 // Active combat abilities, each with a cooldown in game ticks. (Adrenaline,
 // which once paid for them, was taken out in December 2026: skills are free
 // apart from a Merchant's coins and a Zealot's life. `cost` is kept as the
@@ -461,7 +463,7 @@ const techniqueData = { ...CLASSIC_TECHNIQUES, ...PROFESSION_TECHNIQUES, ...NEIG
 export const CLASS_TECHNIQUES = Object.fromEntries(Object.entries(techniqueData).map(([cls, data]) => {
   const base = baseUtility.get(cls);
   const technique = {
-    cost: 0, cd: 12, ...data, id: `${cls}_technique`, cls, key: 'C', tier: 'basic',
+    cost: 0, cd: 12, ...data, id: `${cls}_technique`, cls, key: CLASS_TECHNIQUE_SHORTCUT, tier: 'basic',
     mode: base?.mode ?? (cls === 'dancer' ? 'dance' : null), art: data.art ?? base?.id ?? 'brace',
     unlock: data.unlock ?? CLASS_TECHNIQUE_LEVEL, alternate: true,
   };

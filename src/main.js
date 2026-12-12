@@ -350,7 +350,11 @@ loop.onPause = () => {
   game.audio.setPaused(true);
   cloudSync.setPaused(true);
   governor.pause();
-  if (!game.pendingStyleChoice) { saveGame(game); cloudSync.flushOnLeave(); }
+  if (!game.pendingStyleChoice) {
+    game.collectLoot(true);   // save earned rewards even if their drop animation was still playing
+    saveGame(game);
+    cloudSync.flushOnLeave();
+  }
 };
 loop.onResume = () => {
   game.audio.setPaused(false);

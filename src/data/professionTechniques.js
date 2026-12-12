@@ -1,5 +1,4 @@
-// Optional C techniques for the original island professions. Each competes
-// with that profession's starter utility for the same place on the bar.
+// Additional combat techniques for the original island professions.
 export const PROFESSION_TECHNIQUES = {
   hawker: {
     name: 'Wok Hei', kind: 'buff', ticks: 5, buff: { haste: 30 },

@@ -1,8 +1,8 @@
 # Class skill review
 
-Every class can choose a second C skill at combat level 25. Open **Combat → Skills & perks** between fights, with the current skill ready and any active effects finished. Your choice saves with your character and applies to the class’s combat style. Every class also has **Second Wind** on V.
+Most classes unlock an additional technique at combat level 25. Samurai starts with Scabbard Check. While using your class’s combat style, press **Shift+Z** or tap the skill marked with a mint plus. The original skill stays on **C** and each skill has its own cooldown. Open **Combat → Active skills** to see what each one does. Every class also has **Second Wind** on V.
 
-The review compared the original utility with the rest of each kit. The alternate adds a tactical choice in recovery, defence, crowd control, or resource use. The original utility stays equipped by default. The existing active-strike damage bonus also applies to damaging techniques. Merchant still pays coins for its alternate and Zealot pays current life.
+The additional technique adds a tactical choice in recovery, defence, crowd control, or resource use. The existing active-strike damage bonus also applies to damaging techniques. Merchant pays coins for Cover Premium and Zealot pays current life for Ashen Offering.
 
 The combat pass also wired the armour pierce listed on Precision Fire and Overtime Charge and corrected the neighbourhood guard description to match its 50% damage reduction.
 
@@ -10,7 +10,7 @@ The sprite pass reviewed playable class portraits and front and rear body plates
 
 ## Classic classes
 
-| Class | Z / X / B | Original C | Alternate C |
+| Class | Z / X / B | C | Class technique (Shift+Z) |
 | --- | --- | --- | --- |
 | Rogue | Backstab / Shadow Step / Assassinate | **Vanish**. Dodge and set up a critical stab. | **Crippling Feint**. Stagger a dangerous foe before it attacks. |
 | Swordsman | Riposte / Battle Focus / Heroic Strike | **Parry**. Answer a heavy blow with a strong counter. | **High Guard**. Recover a little life and weather sustained pressure. |
@@ -39,7 +39,7 @@ The sprite pass reviewed playable class portraits and front and rear body plates
 
 ## Island professions
 
-| Class | Z / X / B | Original C | Alternate C |
+| Class | Z / X / B | C | Class technique (Shift+Z) |
 | --- | --- | --- | --- |
 | Hawker | Spatula Tap / Wok Sweep / Dinner Rush | **Wok Lid**. Halve blows and gain Heat on the next tap. | **Wok Hei**. Speed up the Heat-building attack rhythm. |
 | Fisher | Flick Cast / Reel In / Prize Catch | **Steady Footing**. Brace before an incoming blow and tighten the line. | **Give Line**. Sustain through direct hits and slow the next target. |
@@ -66,7 +66,7 @@ The sprite pass reviewed playable class portraits and front and rear body plates
 
 ## Neighbourhood professions
 
-| Class | Z / X / B | Original C | Alternate C |
+| Class | Z / X / B | C | Class technique (Shift+Z) |
 | --- | --- | --- | --- |
 | Kopitiam Barista | Kopi Pull / Whole Table Order / Morning Rush | **Half-Boiled Break**. Recover life while building Tally. | **Steady Pour**. Soften sustained hits while building Tally. |
 | MRT Station Controller | Platform Signal / Stand Clear / Last Train | **Mind the Gap**. Build Dispatch in a faster firing window. | **Platform Screen**. Brace against a predictable blow and return damage. |

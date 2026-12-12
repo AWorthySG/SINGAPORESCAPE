@@ -24,7 +24,6 @@ import { serializeLiving, loadLiving } from './living.js';
 import { serializeKeep, loadKeep } from './bankkeep.js';
 import { trimBlessings, starterBlessings } from './blessings.js';
 import { classSpell } from '../data/magic.js';
-import { CLASS_TECHNIQUES } from '../data/abilities.js';
 import { geographicTile } from '../data/worldlayout.js';
 import { OBJECTS } from '../data/objects.js';
 import { ITEMS } from '../data/items.js';
@@ -148,7 +147,6 @@ export function snapshot(game) {
     // The windows' remembered tabs and filters (ui/windowease.js); optional on load.
     uiMemory: game.uiMemory && typeof game.uiMemory === 'object' ? game.uiMemory : null,
     jobClass: game.jobClass,
-    classTechnique: game.classTechnique ?? undefined,
     deliveryRiderMelee: game.jobClass === 'delivery_rider' ? true : undefined,
     potions: game.potions,
     farms: game.world.objects.filter((o) => o.def.type === 'farm' && o.crop)
@@ -592,9 +590,6 @@ function loadFields(game, data) {
   game.running = data.settings?.running ?? game.running;
   // Job class: older saves pick one on their next visit.
   game.jobClass = typeof data.jobClass === 'string' ? data.jobClass : null;
-  const technique = CLASS_TECHNIQUES[game.jobClass];
-  game.classTechnique = typeof data.classTechnique === 'string' && data.classTechnique === technique?.id && game.abilityUnlocked(technique)
-    ? technique.id : null;
   // A Priest or a Zealot casts only its own elements: a save from before they had
   // them (or any other spell not its class's) loads onto the class's first.
   game.player.spell = classSpell(game.jobClass, game.player.spell).id;

@@ -1,10 +1,10 @@
-// The Combat panel lists a class's five skills in full, and the skill
+// The Combat panel lists the standard skills and class technique in full, and the skill
 // buttons use the game's own hover card (the browser's title tip never showed).
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ABILITY_BY_ID, abilitiesFor } from '../src/data/abilities.js';
+import { ABILITY_BY_ID, CLASS_TECHNIQUES, abilitiesFor } from '../src/data/abilities.js';
 import { CLASSES } from '../src/data/classes.js';
 import { UI } from '../src/ui/ui.js';
 
@@ -26,13 +26,18 @@ test('the window has a Skills section and the bar no longer relies on title tips
   assert.match(src, /btn\._tipGet = \(\) => this\._skillTipHTML\(ab\)/);
 });
 
-test('the skill list and action bar tooltip show the shorter shared cooldown', () => {
+test('the skill list shows both class skills, and the tooltip shows the shorter shared cooldown', () => {
   const cls = CLASSES.find((c) => c.id === 'swordsman');
   const game = {
-    jobClass: cls.id, currentAbilities: () => abilitiesFor(cls.style, cls.id),
+    jobClass: cls.id, currentAbilities: () => [...abilitiesFor(cls.style, cls.id), CLASS_TECHNIQUES[cls.id]],
+    weaponType: () => cls.weapon,
     abilityCd: { second_wind: 36 }, abilityUnlocked: () => true, abilityCostText: () => 'free', abilityActive: () => false,
   };
-  assert.match(UI.prototype._skillsSection.call({ game }, cls), /Second Wind<\/b>[^<]*<i[^>]*>free · 21\.6s cooldown/);
+  const list = UI.prototype._skillsSection.call({ game }, cls);
+  assert.match(list, /Second Wind<\/b>[^<]*<i[^>]*>free · 21\.6s cooldown/);
+  assert.match(list, /<kbd>C<\/kbd> Parry/);
+  assert.match(list, /<kbd>Shift\+Z<\/kbd> High Guard/);
+  assert.doesNotMatch(list, /data-technique=|equip between fights/i);
   const tip = UI.prototype._skillTipHTML.call({ game }, ABILITY_BY_ID.second_wind);
   assert.match(tip, /21\.6s cooldown/);
   assert.match(tip, /Ready in 21\.6s/);

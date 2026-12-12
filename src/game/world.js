@@ -360,19 +360,6 @@ export class World {
     if (i !== -1) { this.groundItems.splice(i, 1); this.bus?.emit('grounditems'); }
   }
 
-  groundItemsAt(x, y) {
-    return this.groundItems.filter((g) => g.x === x && g.y === y);
-  }
-
-  topGroundItemAt(x, y) {
-    // Most recently dropped item shows on top.
-    for (let i = this.groundItems.length - 1; i >= 0; i--) {
-      const g = this.groundItems[i];
-      if (g.x === x && g.y === y) return g;
-    }
-    return null;
-  }
-
   // ---------------- Fires ----------------
   lightFire(x, y) {
     if (this.objectAt(x, y)) return null; // tile occupied

@@ -1392,12 +1392,12 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     const revision = ABILITY_BY_ID[source]?.cls === 'civil_servant' ? briefcaseArtRevision : '';
     return { file: `ability-${source}`, revision };
   }
-  // The paired arrows identify an alternate even when it borrows the same sticker.
+  // The mint plus identifies the extra class skill when it shares an icon.
   function techniqueMark(size) {
     const width = Math.max(8, Math.round(size * .39));
     return `<svg class="technique-mark" aria-hidden="true" viewBox="0 0 16 16" style="position:absolute;top:0;left:50%;transform:translateX(-50%);width:${width}px;height:${width}px;pointer-events:none">`
       + '<circle cx="8" cy="8" r="7" fill="#a9e7c0" stroke="#22304a" stroke-width="1.4"/>'
-      + '<path d="M4.4 6.4h7.1L10 4.9m1.6 4.7H4.5L6 11.1" fill="none" stroke="#22304a" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      + '<path d="M4.8 8h6.4M8 4.8v6.4" fill="none" stroke="#22304a" stroke-width="1.5" stroke-linecap="round"/></svg>';
   }
   export const abilityIconHTML = (id, size = 34, cls) => {
     const { file, revision } = abilityPaint(id);

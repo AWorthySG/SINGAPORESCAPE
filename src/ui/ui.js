@@ -112,7 +112,7 @@ import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice,
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { rankBadgeHTML } from '../render/rankart.js';   // a ranked monster's badge (Young to Divine)
-import { abilitiesFor, ACTIVE_STRIKE_NOTE, AWORTHY_RESOLVE, CLASS_TECHNIQUES } from '../data/abilities.js';
+import { abilitiesFor, ACTIVE_STRIKE_NOTE, AWORTHY_RESOLVE, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT } from '../data/abilities.js';
 import { SHORTBOW_ARROWS } from '../game/volleys.js';
 import { weaknessOf, armourTierOf, ARMOUR_TIERS, levelFlatDmg } from '../game/combat.js';
 import { isBone } from '../data/bones.js';
@@ -664,7 +664,9 @@ export class UI {
     this._abilitySig = set.map((a) => a.id).join(',');
     for (const ab of set) {
       const btn = document.createElement('button');
-      btn.className = ab.setSkill ? 'ability-btn set-skill' : 'ability-btn';
+      btn.className = 'ability-btn';
+      if (ab.setSkill) btn.classList.add('set-skill');
+      if (ab.alternate) btn.classList.add('class-technique');
       btn.dataset.ability = ab.id;
       btn.dataset.abilityKey = ab.key;
       btn.setAttribute('aria-label', ab.name);
@@ -799,7 +801,7 @@ export class UI {
     if (verb && noun && a?.nodeType === 3 && nounText) { setText(a, verb); setText(nounText, noun); }
     else if (verb && !noun && a?.nodeType === 3 && !b) setText(a, verb);
     else words.innerHTML = noun ? `${escapeHtml(verb)}<span class="ib-noun">${escapeHtml(noun)}</span>` : escapeHtml(verb);
-    btn.title = label ? [label[0], label[1]].filter(Boolean).join(' ') : 'Interact with the nearest thing (E or Space)';
+    btn.title = label ? [label[0], label[1]].filter(Boolean).join(' ') : 'Interact with the nearest thing (E)';
     btn.setAttribute?.('aria-label', btn.title);
   }
 
@@ -938,8 +940,8 @@ export class UI {
     setText(cue, text);
     setHidden(cue, !text);
     const key = String(status?.readyKey ?? '').toUpperCase();
-    const ready = text && /^[ZXCVB]$/.test(key)
-      ? this.el.abilityBar?.querySelector?.(`.ability-btn[data-ability-key="${key}"].ready`) : null;
+    const ready = text && (/^[ZXCVB]$/.test(key) || key === CLASS_TECHNIQUE_SHORTCUT.toUpperCase())
+      ? this.el.abilityBar?.querySelector?.(`.ability-btn[data-ability-key="${key}" i].ready`) : null;
     if (this._classReadyButton === ready) return;
     this._classReadyButton?.classList.remove('playstyle-ready');
     this._classReadyButton?.removeAttribute('aria-describedby');
@@ -2120,8 +2122,8 @@ export class UI {
       if (this.game.inventory.count(s.id) > 1) opts.push({ label: 'Offer all at shrine', target: item.name, fn: () => offer(Infinity) });
       opts.push({ label: 'Open shrine', target: item.name, fn: () => this.openOfferingShrine() });
     }
-    opts.push({ label: 'Drop', target: item.name, fn: () => this.game.dropItem(i, (n) => typeof confirm !== 'function'
-      || confirm(`Drop all ${n.toLocaleString()} ${item.name}? Things left on the ground vanish after about 3 minutes.`)) });
+    opts.push({ label: 'Discard', target: item.name, fn: () => this.game.discardItem(i, (n) => typeof confirm === 'function'
+      && confirm(`Permanently discard ${n.toLocaleString('en-GB')} × ${qualityName(s.id, s.q)}?`)) });
     opts.push({ label: 'Where to get', target: item.name, fn: () => openItemSourcePanel(this, s.id) });
     opts.push({ label: 'Examine', target: item.name, fn: () => this.game.msg(item.examine, 'system') });
     return opts;
@@ -4315,29 +4317,16 @@ export class UI {
     }, 150);
   }
 
-  _bindClassTechnique(panel, refresh) {
-    const pick = panel.querySelector('.cb-technique');
-    pick?.addEventListener('click', () => {
-      if (!this.game.setClassTechnique(pick.dataset.technique || null)) {
-        panel.querySelector('.cb-technique-status').textContent = 'You can change techniques once combat and any active or queued C skill have ended, and the skill is ready again.';
-        return;
-      }
-      refresh();
-      panel.querySelector('.cb-technique')?.focus({ preventScroll: true });
-    });
-  }
-
   _renderActiveSkills(cls, weapon, mode) {
     const panel = this.el.combat.querySelector('.cb-active-skills');
     panel.hidden = !cls;
     if (!cls) return;
     const g = this.game;
-    const key = [cls.id, weapon, mode, g.classTechnique, g.skills.combatLevel(), cls.id === 'merchant' ? g.skills.ranged : 0,
+    const key = [cls.id, weapon, mode, g.skills.combatLevel(), cls.id === 'merchant' ? g.skills.ranged : 0,
       g.equipment.activeAWorthySet()?.id].join('|');
     if (panel._skillsKey === key) return;
     panel._skillsKey = key;
     panel.innerHTML = this._skillsSection(cls);
-    this._bindClassTechnique(panel, () => this._renderActiveSkills(cls, weapon, mode));
   }
 
   /** Your class's perks in full: its signature, weapon speed, reach, cleave,
@@ -4394,10 +4383,6 @@ export class UI {
       finder?.addEventListener('click', () => this.openBossFinder?.({
         signatureOnly: true, back: this.rememberModal(finder), backLabel: 'Class skills and passives',
       }));
-      this._bindClassTechnique(body, () => {
-        this.modal?.render(body);
-        this.renderCombatPanel();
-      });
     });
     this.modal.kind = 'classperks';
   }
@@ -4432,36 +4417,27 @@ export class UI {
     const g = this.game, own = cls.id === g.jobClass;
     const baseline = abilitiesFor(cls.style, cls.id);
     const set = own ? g.currentAbilities() : baseline;
-    const standard = baseline.find((ab) => ab.key === 'C');
-    const alternate = CLASS_TECHNIQUES[cls.id];
-    const row = (ab, selection = '') => {
+    const technique = CLASS_TECHNIQUES[cls.id];
+    const row = (ab, detail = '') => {
       const cost = own ? g.abilityCostText(ab) : cls.id === 'merchant' && ab.cost ? 'costs coins' : ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your current life` : 'free';
       const locked = own && !g.abilityUnlocked(ab);
       const bits = [cost, `${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown`];
       if (ab.unlock > 1) bits.push(`from combat level ${ab.unlock}`);
-      if (selection) bits.push(selection);
+      if (detail) bits.push(detail);
       const weapon = own && set.includes(ab) ? g.weaponType() : cls.weapon;
       const key = shortcutLabel(g.shortcutBindings, ab.key);
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
         + `<span><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta">${escapeHtml(bits.join(' · '))}</i><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}</span></div>`;
     };
-    const active = set.find((ab) => ab.key === 'C');
     const gear = set.find((ab) => ab.setSkill);
-    const rows = set.filter((ab) => !ab.setSkill && (!alternate || (ab !== standard && ab !== alternate))).map((ab) => row(ab)).join('');
+    const rows = set.filter((ab) => !ab.setSkill && !ab.alternate).map((ab) => row(ab)).join('');
     const heading = own ? 'for the weapon in your hand' : `with ${aOrAn(WEAPON_TYPE_NAMES[cls.weapon].toLowerCase())}`;
     const skills = `<div class="cp-head"><b>Skills</b> · ${heading}</div><div class="cp-list">${rows}</div>`;
+    const techniqueDetail = own && technique && !set.includes(technique) ? 'requires your class’s combat style' : '';
+    const classSkill = technique ? `<div class="cp-head"><b>Class technique</b></div><div class="cp-list">${row(technique, techniqueDetail)}</div>` : '';
     const setSkill = gear ? `<div class="cp-head"><b>Gear skill</b></div><div class="cp-list">${row(gear, g.equipment.activeAWorthySet()?.name)}</div>` : '';
     const note = `<div class="cp-head">${escapeHtml(ACTIVE_STRIKE_NOTE)} The damage floor is based on your strongest basic attack.</div>`;
-    if (!alternate || !standard) return skills + setSkill + note;
-
-    const chosen = own && g.classTechnique === alternate.id;
-    const selected = chosen ? alternate : standard;
-    const selection = (ab) => !own || ab !== selected ? '' : active === ab ? 'Equipped' : 'Selected for your class weapon';
-    const next = chosen ? standard : alternate;
-    const canEquip = own && g.abilityUnlocked(next);
-    const choose = own ? `<div class="dialogue-options"><button type="button" class="dialogue-option cb-technique" data-technique="${chosen ? '' : alternate.id}"${canEquip ? '' : ' disabled'}>${canEquip ? `Equip ${escapeHtml(next.name)}` : `Unlocks at combat level ${next.unlock}`}</button></div><div class="cb-technique-status" role="status"></div>` : '';
-    return skills + '<div class="cp-head"><b>C skill choice</b> · equip between fights</div>'
-      + `<div class="cp-list">${row(standard, selection(standard))}${row(alternate, selection(alternate))}</div>${choose}${setSkill}${note}`;
+    return skills + classSkill + setSkill + note;
   }
 
   /** A skill button's hover card: name, key, cost, cooldown and what it does. */
@@ -6260,14 +6236,6 @@ export class UI {
       if (!kind) continue;
       const dx = o.x - px, dy = o.y - py;
       if (inView(dx, dy)) landmark(kind, W / 2 + dx * scale, H / 2 + dy * scale);
-    }
-    // Ground items use a smaller pink marker than the red enemy dots.
-    for (const g of game.world.groundItems) {
-      const dx = g.x - px, dy = g.y - py;
-      if (!inView(dx, dy)) continue;
-      const x = W / 2 + dx * scale, y = H / 2 + dy * scale;
-      ctx.fillStyle = MINIMAP_DOT.ink; ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#F28CB1'; ctx.beginPath(); ctx.arc(x, y, 1.4, 0, Math.PI * 2); ctx.fill();
     }
     // Idle enemies recede at wide zoom. Attackers, badges, objectives and the
     // selected foe stay separate so their positions are easy to pick out.

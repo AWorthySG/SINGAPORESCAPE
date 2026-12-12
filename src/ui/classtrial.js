@@ -1,6 +1,7 @@
 import { COMBAT_BEAT_MS } from '../config.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { getItem, MELEE_REACH } from '../data/items.js';
+import { shortcutChord } from '../data/keyboard.js';
 import { classSpell, ELEMENTS } from '../data/magic.js';
 import { HERO_CLIPS } from '../render/heroanim.js';
 import { swingBeats } from '../game/gear.js';
@@ -94,7 +95,7 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     for (const [key, label] of drill.buttons) {
       const button = body.ownerDocument.createElement('button');
       button.type = 'button';
-      button.innerHTML = `<kbd>${key.toUpperCase()}</kbd> ${label}`;
+      button.innerHTML = `<kbd>${key.toUpperCase().replace('SHIFT+', 'Shift+')}</kbd> ${label}`;
       button.addEventListener('click', () => useDrill(key));
       buttons.appendChild(button);
     }
@@ -165,10 +166,11 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.toLowerCase();
     const direction = Object.hasOwn(MOVEMENT_KEYS, key) && MOVEMENT_KEYS[key];
-    if (drill?.buttons.some(([shortcut]) => shortcut === key)) {
+    const skillKey = shortcutChord(event).toLowerCase();
+    if (drill?.buttons.some(([shortcut]) => shortcut === skillKey)) {
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) useDrill(key);
+      if (!event.repeat) useDrill(skillKey);
       return;
     }
     if (!direction && key !== 'escape' && (key !== ' ' || event.target !== field)) return;
