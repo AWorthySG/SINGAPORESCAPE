@@ -1,7 +1,7 @@
 /* The Combat tab dressed like the gathering dock's cards (the owner's mock-up,
    December 2026): cream cards with navy edges, a deep petrol class banner,
-   mint accents. The combat views share one tab row. Attribute allocation has
-   its own page under Combat stats.
+   copper summary accents and mint controls. The combat views share one tab
+   row. Attribute allocation has its own page under Combat stats.
    This sheet loads after combat-panel.css and repeats its selectors' weight
    where it restyles them; sizes follow the side menu's --fs-* and --bag-cell. */
 #game-root #sidepanel {
@@ -15,6 +15,9 @@
   --cp-green: #1d6a43;
   --cp-rose: #9a3f33;
   --cp-shadow: 0 3px 0 rgb(20 32 43 / 18%);
+  --cp-copper: var(--panel-colour, #754c31);
+  --cp-copper-wash: var(--panel-wash, #f7e7d8);
+  --cp-copper-edge: var(--panel-edge, #cd9a72);
 }
 
 /* ---- Sub-tabs: pills, the open one filled petrol ---- */
@@ -84,8 +87,26 @@
   background: var(--cp-cream);
   box-shadow: var(--cp-shadow);
 }
-#game-root #combat-panel .cb-card-head h3 { color: var(--cp-ink); }
+#game-root #combat-panel .cb-card-head h3 { color: var(--cp-copper); }
 #game-root #combat-panel .cb-card-head > span { color: var(--cp-muted); }
+
+#game-root #sidepanel #stats-panel .st-overview {
+  border-color: var(--cp-copper-edge);
+  background: linear-gradient(145deg, var(--cp-copper-wash), var(--cp-cream-hi) 82%);
+}
+#game-root #sidepanel #stats-panel :is(.st-overview h3, .st-sec:not([open]) > summary > span:first-child),
+#game-root #sidepanel #prayer-panel .bl-heading { color: var(--cp-copper); }
+#game-root #sidepanel #stats-panel .st-mode {
+  background: var(--cp-copper);
+  color: var(--cp-cream-hi);
+}
+#game-root #sidepanel #passives-panel .class-passives-overview {
+  background: radial-gradient(80% 140% at 90% -40%, color-mix(in srgb, var(--cp-copper-edge) 42%, transparent), transparent 70%),
+    linear-gradient(135deg, var(--cp-petrol), #183c40);
+}
+#game-root #sidepanel #prayer-panel .bl-overview {
+  background: linear-gradient(145deg, var(--cp-copper-wash), var(--cp-cream-hi) 82%);
+}
 
 #game-root #combat-panel .cb-active-skills { padding: 8px 10px; }
 #game-root #combat-panel .cb-active-skills .cp-head { margin: 0 0 6px; color: var(--cp-muted); font-size: min(var(--fs-xs), 16px); }
@@ -176,7 +197,7 @@
     radial-gradient(14% 52% at 39% 110%, #1b443f 98%, #0000 100%),
     radial-gradient(13% 48% at 70% 108%, #1b443f 98%, #0000 100%),
     radial-gradient(12% 50% at 90% 110%, #1b443f 98%, #0000 100%),
-    radial-gradient(70% 90% at 78% -20%, rgb(143 220 172 / 22%), #0000 70%),
+    radial-gradient(70% 90% at 78% -20%, color-mix(in srgb, var(--cp-copper-edge) 42%, transparent), transparent 70%),
     linear-gradient(135deg, #2b6559, var(--cp-petrol) 55%, #183c40);
 }
 #game-root #combat-panel .cb-hero-main {
@@ -207,8 +228,8 @@
   margin: 5px 0 0;
   padding: .05em .65em;
   border-radius: 999px;
-  background: var(--cp-mint);
-  color: var(--cp-ink);
+  background: var(--cp-copper-wash);
+  color: var(--cp-copper);
   font-size: var(--fs-xs);
   font-weight: 900;
 }

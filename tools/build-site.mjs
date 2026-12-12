@@ -25,7 +25,7 @@
 // an esbuild binary you already have.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,6 +36,13 @@ const PRELOAD_END = '<!-- /modulepreload -->';
 const ENTRY_TAG = '<script type="module" src="src/main.js"></script>';
 const STYLE_LINK = /^[ \t]*<link rel="stylesheet" href="(styles\/[\w.-]+\.css)" \/>\r?\n/gm;
 const PREVIEW_TAG = '<script type="module" src="../src/preview-25d/main.js"></script>';
+const PACK_VERSION_MARKER = '__AWA_CONTENT_PACK_VERSION__';
+const PACK_DIRS = new Set([
+  'audio', 'creatures', 'cursor', 'fonts', 'fx', 'icons', 'maps', 'music',
+  'places', 'postcards', 'sounds', 'story', 'title', 'ui', 'world',
+]);
+const PACK_ROOT_ART = new Set(['education-gold-nib.webp', 'logo.svg', 'logo-mark.svg', 'mascot-login.webp']);
+const PACK_MEDIA = /\.(?:webp|png|svg|woff2|ogg|mp3|wav|m4a)$/;
 
 /** The command (and leading arguments) that runs esbuild. */
 function esbuildCommand() {
@@ -58,6 +65,33 @@ function esbuild(args, input) {
 }
 
 const hash8 = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8);
+
+/** Index the optional art download from the files actually published. */
+function writeContentPack(out) {
+  const paths = [];
+  function collect(dir) {
+    for (const file of readdirSync(join(out, dir), { withFileTypes: true })) {
+      if (file.name.startsWith('.')) continue;
+      const path = `${dir}/${file.name}`;
+      if (file.isDirectory() && (dir !== 'assets' || PACK_DIRS.has(file.name))) collect(path);
+      else if (file.isFile() && (dir === 'assets' ? PACK_ROOT_ART.has(file.name) : PACK_MEDIA.test(file.name))) paths.push(path);
+    }
+  }
+  collect('assets');
+
+  const hash = createHash('sha256');
+  let bytes = 0;
+  const files = paths.sort().map((url) => {
+    const body = readFileSync(join(out, url));
+    bytes += body.length;
+    hash.update(url).update('\0').update(String(body.length)).update('\0').update(body);
+    return { url, bytes: body.length };
+  });
+  const version = hash.digest('hex');
+  writeFileSync(join(out, 'content-pack.json'), JSON.stringify({ version, bytes, fileCount: files.length }));
+  writeFileSync(join(out, 'content-pack-files.json'), JSON.stringify({ version, bytes, files }));
+  return version;
+}
 
 function buildPreview(out) {
   const dir = 'preview-25d';
@@ -125,7 +159,15 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
   }
   writeFileSync(join(out, 'index.html'), html);
 
-  // 4. The service worker's precache list names the bundle and joined sheet
+  // 4. Publish the media and build the optional pack index from those files.
+  cpSync(join(ROOT, 'manifest.webmanifest'), join(out, 'manifest.webmanifest'));
+  let packVersion = '';
+  if (assets) {
+    cpSync(join(ROOT, 'assets'), join(out, 'assets'), { recursive: true });
+    packVersion = writeContentPack(out);
+  }
+
+  // 5. The service worker's precache list names the bundle and joined sheet
   // instead of src/main.js and the separate sheets (which are not published).
   let sw = readFileSync(join(ROOT, 'sw.js'), 'utf8');
   const core = sw.match(/const CORE = \[[\s\S]*?\];/);
@@ -134,12 +176,9 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
     .replace(/'styles\/[\w.-]+\.css',\s*/g, '')
     .replace("'src/main.js'", [entry, ...eager, cssFile].map((f) => `'${f}'`).join(', '));
   if (list.includes('src/')) throw new Error('sw.js CORE list still names src/ files');
-  sw = sw.replace(core[0], list);
+  sw = sw.replace(core[0], list).replace(PACK_VERSION_MARKER, packVersion);
   writeFileSync(join(out, 'sw.js'), sw);
 
-  // 5. Everything else the site serves, unchanged.
-  cpSync(join(ROOT, 'manifest.webmanifest'), join(out, 'manifest.webmanifest'));
-  if (assets) cpSync(join(ROOT, 'assets'), join(out, 'assets'), { recursive: true });
   buildPreview(out);
 
   const size = (f) => readFileSync(join(out, f)).length;

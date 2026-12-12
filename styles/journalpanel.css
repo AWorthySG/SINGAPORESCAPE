@@ -1,6 +1,6 @@
 /* The Journal tab in the dock's new look (December 2026): cream cards with a
-   thin navy edge and a soft shadow, deep petrol headers and chosen tabs with
-   cream text, mint for meters, "active" pills and highlighted edges, and gold
+   thin navy edge and a soft shadow, plum summary banners with cream text,
+   mint for meters, "active" pills and highlighted edges, and gold
    for rewards. It dresses the Journal's four views (Quests, Awards, Story and
    Regions: questjournal.js, ui.js renderAchievementPanel, storyui.js and
    reputationui.js) and their sub-tab row. It loads after the other panel
@@ -19,6 +19,10 @@
   --jp-muted: #56656b;
   --jp-line: rgb(20 32 43 / 22%);
   --jp-shadow: 0 2px 0 rgb(20 32 43 / 16%), 0 6px 14px rgb(20 32 43 / 10%);
+  --jp-plum: var(--panel-colour, #59416d);
+  --jp-plum-wash: var(--panel-wash, #f1e7f7);
+  --jp-plum-edge: var(--panel-edge, #ac95bf);
+  --jp-summary: linear-gradient(145deg, var(--jp-plum), #443451);
 }
 
 /* ---------- Sub-tabs: cream pills, the chosen one petrol ---------- */
@@ -124,7 +128,7 @@
   padding: 10px 14px 12px;
   border: 1.5px solid var(--jp-ink);
   border-radius: 16px;
-  background: var(--jp-petrol);
+  background: var(--jp-summary);
   color: var(--jp-cream);
   box-shadow: var(--jp-shadow);
   font-size: var(--fs-xs);
@@ -137,11 +141,11 @@
   height: 52px;
   border: 1.5px solid var(--jp-ink);
   border-radius: 13px;
-  background: var(--jp-cream);
+  background: var(--jp-plum-wash);
 }
 #game-root #quest-panel .journal-tally .jt-art :is(img, svg) { display: block; width: 44px; height: 44px; object-fit: contain; }
 #game-root #quest-panel .journal-tally .jt-main { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-#game-root #quest-panel .journal-tally .jt-label { color: #cfe5dd; font-size: var(--fs-xs); font-weight: 800; }
+#game-root #quest-panel .journal-tally .jt-label { color: var(--jp-plum-wash); font-size: var(--fs-xs); font-weight: 800; }
 #game-root #quest-panel .journal-tally .jt-count { color: var(--jp-cream); font: 900 var(--fs-lg) / 1.1 var(--font); font-variant-numeric: tabular-nums; }
 #game-root #quest-panel .journal-tally .jt-count b { color: #fff; }
 #game-root #quest-panel .journal-tally .journal-meter {
@@ -230,8 +234,8 @@
   padding-inline: 14px;
 }
 
-#game-root #quest-panel :is(.journal-heading, .quest-head) { color: var(--jp-ink); font-weight: 900; }
-#game-root #quest-panel .journal-heading::after { border-top: 1.5px solid var(--jp-line); }
+#game-root #quest-panel :is(.journal-heading, .quest-head) { color: var(--jp-plum); font-weight: 900; }
+#game-root #quest-panel .journal-heading::after { border-top: 1.5px solid var(--jp-plum-edge); }
 #game-root #quest-panel .journal-empty { color: var(--jp-muted); font-size: var(--fs-xs); }
 
 /* ---------- Quests: the cards ---------- */
@@ -451,7 +455,7 @@
   padding: 12px 14px;
   border: 1.5px solid var(--jp-ink);
   border-radius: 16px;
-  background: var(--jp-petrol);
+  background: var(--jp-summary);
   color: var(--jp-cream);
   box-shadow: var(--jp-shadow);
   font: 900 var(--fs-md) / 1.15 var(--font);
@@ -463,10 +467,10 @@
   align-items: center;
   gap: 8px;
   margin: 12px 1px 7px;
-  color: var(--jp-ink);
+  color: var(--jp-plum);
   font: 900 var(--fs-md) / 1.2 var(--font);
 }
-#game-root #achievement-panel .ach-cat::after { content: ""; flex: 1; border-top: 1.5px solid var(--jp-line); }
+#game-root #achievement-panel .ach-cat::after { content: ""; flex: 1; border-top: 1.5px solid var(--jp-plum-edge); }
 #game-root #achievement-panel .ach-grid { gap: 8px; }
 #game-root #achievement-panel .ach-cell {
   padding: 9px 10px;
@@ -501,7 +505,7 @@
   overflow: hidden;
   border: 1.5px solid var(--jp-ink);
   border-radius: 16px;
-  background: var(--jp-petrol);
+  background: var(--jp-summary);
   color: var(--jp-cream);
   box-shadow: var(--jp-shadow);
   text-align: start;
@@ -513,7 +517,7 @@
   width: 100%;
   aspect-ratio: 2.7;
   max-height: 150px;
-  background: linear-gradient(150deg, #403962, var(--jp-petrol));
+  background: var(--jp-summary);
 }
 #game-root #story-panel .story-cover img {
   position: absolute;
@@ -539,11 +543,11 @@
   text-shadow: 0 2px 4px #14202b;
 }
 #game-root #story-panel .story-progress { display: grid; padding: 7px 12px 9px; }
-#game-root #story-panel .story-progress span { color: #cfe5dd; }
+#game-root #story-panel .story-progress span { color: var(--jp-plum-wash); }
 #game-root #story-panel .story-progress .journal-meter { height: 9px; background: var(--jp-track); }
 #game-root #story-panel .story-progress .journal-meter::-webkit-progress-bar { background: var(--jp-track); }
-#game-root #story-panel .story-lore-head { color: var(--jp-ink); }
-#game-root #story-panel .story-lore-head b { color: var(--jp-ink); font-weight: 900; }
+#game-root #story-panel .story-lore-head { color: var(--jp-plum); }
+#game-root #story-panel .story-lore-head b { color: inherit; font-weight: 900; }
 #game-root #story-panel .story-badge { border: 1.5px solid var(--jp-ink); background: var(--jp-cream-hi); }
 #game-root #story-panel .story-badge.got { background: var(--jp-gold-soft); box-shadow: 0 0 0 2px var(--jp-gold); }
 #game-root #story-panel .quest-row {
