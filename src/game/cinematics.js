@@ -199,8 +199,12 @@ export class Cinematics {
     // fight the lead eases back to centre, so your target stays in frame.
     const calm = calmOf(game);
     const lt = leadTarget(vx, vy, { calm, fighting: this.inFight });
-    this.lead.x = smoothDamp(this.lead.x, lt.x, this._leadSt.x, 420, dt);
-    this.lead.y = smoothDamp(this.lead.y, lt.y, this._leadSt.y, 420, dt);
+    // A thumb reversal should bring the view back through centre quickly.
+    // Keep the gentler drift when following a route, in combat or at rest.
+    const steering = game.player.stick && !calm && !this.inFight && !this.intro;
+    const leadMs = !steering ? 420 : vx * this.lead.x + vy * this.lead.y < 0 ? 165 : 270;
+    this.lead.x = smoothDamp(this.lead.x, lt.x, this._leadSt.x, leadMs, dt);
+    this.lead.y = smoothDamp(this.lead.y, lt.y, this._leadSt.y, leadMs, dt);
     let fx = c.x + this.lead.x, fy = c.y + this.lead.y;
     let zoom = !calm && (this.inFight || this.now < this._fightUntil) ? FIGHT_ZOOM : 1;
     // A first-ever visit: the camera breathes out a touch while the card shows.

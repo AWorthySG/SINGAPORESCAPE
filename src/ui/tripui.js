@@ -1,5 +1,6 @@
 import { MRT_FARE } from '../data/transport.js';
 import { changeTrip, goTripStop, previewTrip } from '../game/tripplanner.js';
+import { prepareTravelPreview } from '../game/travel.js';
 
 const describe = (legs) => !legs ? 'Route unavailable' : legs.map((l) => l.kind === 'walk'
   ? `Walk ${l.tiles} ${l.tiles === 1 ? 'tile' : 'tiles'}`
@@ -33,7 +34,7 @@ export function openTripPlanner(ui, back = () => ui.openWorldMap()) {
         hint.textContent = 'Select a landmark or tile on the playable map and choose Add stop.';
         root.append(hint);
       }
-      const routes = planned ? previewTrip(game) : null;
+      const captions = [];
       const list = document.createElement('ol');
       list.className = 'field-list';
       const edit = (fn) => { const copy = [...stops]; fn(copy); changeTrip(game, copy); draw(); };
@@ -44,7 +45,8 @@ export function openTripPlanner(ui, back = () => ui.openWorldMap()) {
         caption.textContent = `${i + 1}. ${stop.label}`;
         const info = document.createElement('p');
         info.className = 'trip-leg';
-        info.textContent = stop.done ? 'Arrived' : routes ? describe(routes[i]) : 'Queued';
+        info.textContent = stop.done ? 'Arrived' : planned ? 'Finding route…' : 'Queued';
+        if (!stop.done) captions.push([i, info]);
         const actions = document.createElement('div');
         actions.className = 'field-actions';
         if (!stop.done) actions.append(button(game.tripTarget?.index === i ? 'Resume' : 'Go to stop', () => {
@@ -62,6 +64,11 @@ export function openTripPlanner(ui, back = () => ui.openWorldMap()) {
         copy.splice(0, copy.length, ...copy.filter((s) => !s.done));
       })));
       body.replaceChildren(root);
+      if (planned && captions.length) prepareTravelPreview(game, stops, true, result => {
+        if (body.contains?.(root) === false || stops !== game.tripStops) return;
+        const routes = result ?? previewTrip(game);
+        for (const [i, info] of captions) info.textContent = stops[i].done ? 'Arrived' : describe(routes[i]);
+      });
     };
     draw();
   }, { back });

@@ -23,3 +23,21 @@ The server reuses the game's normal simulation and records elapsed time, XP, ite
 ## Production scheduler
 
 The scheduled-only Cloudflare Worker singaporescape-away-clock runs tools/away-clock.js every five minutes. Its secret binding AWAY_SCHEDULE_KEY must match the sensitive production variable in Vercel. Rotate both together. The Worker has no public route and never reads player records. The authenticated Vercel handler processes a bounded queue through the existing account store. A save revision change invalidates a concurrent checkpoint. Retired queue members have a zero score and are reused on the next handoff.
+
+## Responsiveness
+
+In Settings → Display the Performance dashboard shows recent activity for this device. The readings are collected locally. Frame time is the gap between world draws. Input timing is an estimate from a control event to the next game draw, excluding display hardware latency. Rendering time measures the browser thread's drawing work and cannot measure all GPU time.
+
+Automatic graphics responds to prolonged frame pressure and recovers in stages. The browser does not need a temperature sensor. A low frame rate alone cannot establish whether the phone is hot. Changing the visual budget never changes the gameplay tick, rewards or server work.
+
+### Reading the dashboard
+
+A tall bar in the frame graph indicates a longer gap between world draws. Compare drawing and update times while playing the same route. Use the live overlay during combat or in a crowded town. Phones show three lines to keep the world visible. The dashboard also shows recent menu, input, content-pack and save timings. Memory estimates depend on browser support. The graph excludes loading, menus covering the scene, unattended low-rate gathering and time away from the app.
+
+### Worker deployment
+
+The publishing script bundles module workers from workers/ as separate files with content hashes, includes their exact URLs in the app and adds them to the service worker cache. Direct source use keeps the original module paths. Map previews, trip calculations and selected auto-battle searches share a worker. The main game rechecks the route before use. The download worker prepares and verifies content-pack parts while the game controls cache publication. Unsupported browsers keep the foreground paths. Manual and leave-page checkpoints still write immediately.
+
+### Keeping long sessions smooth
+
+Repeated expensive frames cause Automatic graphics to reduce distant animation, then scene detail and eventually the frame target. Clear frames gradually release those limits. Stationary automatic gathering on a phone can use a 30 FPS world after five seconds without interaction. Touch, combat and movement return to the active policy. Maximum Smoothness keeps the active target during unattended gathering.

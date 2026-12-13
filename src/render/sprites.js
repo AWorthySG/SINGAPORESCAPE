@@ -2889,6 +2889,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
   const himg = hasMascot || (exact && !profession) ? null : heroBodyImage(opts.jobClass, style);
   const canPaint = hasMascot ? !!mascotView : exact ? CLASS_HERO_ART.has(opts.jobClass) && typeof Image !== 'undefined'
     : himg?.complete && himg.naturalWidth;
+  if (!canPaint || opts.prayerActive) opts.sprites?.flush();
   staged(ctx, cx, cy, opts, (c, face) => {
     // A soft golden halo while any prayer is active — the only in-world sign
     // of it otherwise living entirely in the HUD's prayer orb/panel.
@@ -2911,10 +2912,11 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       const weapon = k >= 0 && style === 'ranged' ? anim?.weapon ?? weaponTypeOf(opts.weaponId) : null;
       const pose = k >= 0 ? heroAttackPose(style === 'dance' ? 'melee' : style, k, accent, HERO_CLIPS[clip?.id]?.hits, weapon) : null;
       const t = opts.time || 0;
-      if (fancy && pose?.behind) pose.behind(c, k, t);
+      if (fancy && pose?.behind) { opts.sprites?.flush(); pose.behind(c, k, t); }
       const screen = c;
       const layer = beginHeroLight(opts.light, screen);
       if (layer) c = layer;
+      else opts.sprites?.flush();
       c.save();
       const b = _heroBody;
       // An animation clip (heroanim.js: per weapon type, life skill, idle)
@@ -2979,7 +2981,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         });
       }
       c.restore();
-      if (layer) { finishHeroLight(screen, opts.light, face); c = screen; }
+      if (layer) { finishHeroLight(screen, opts.light, face, opts.sprites); c = screen; }
       if (layered || pic) {
         // A melee clip draws its own weapon's swoosh in place of the generic crescent.
         const mirrorTrail = mascotRear || (exact && rear && opts.jobClass === 'swordsman');
@@ -3484,15 +3486,16 @@ export function worldArtMax(obj, time = 0) {
 }
 /** Draw a world picture by its key, standing on (cx, footY), fitted to its box.
  *  False while it is still loading (or headless), so the caller draws its own. */
-export function drawWorldPicture(ctx, key, cx, footY) {
+export function drawWorldPicture(ctx, key, cx, footY, sprites = null) {
   const img = worldImage(key);
   if (!img || !img.complete || !img.naturalWidth) return false;
   const [mw, mh] = WORLD_ART[key], frame = WORLD_ART_FRAMES[key];
   const width = frame?.[2] ?? img.naturalWidth, height = frame?.[3] ?? img.naturalHeight;
   const s = Math.min(mw / width, mh / height), w = width * s, h = height * s;
   const cutout = worldCutout(img), x = cx - w / 2, y = footY - h;
-  if (frame) ctx.drawImage(cutout, ...frame, x, y, w, h);
-  else ctx.drawImage(cutout, x, y, w, h);
+  if (frame) {
+    if (!sprites?.crop(cutout, ...frame, x, y, w, h)) ctx.drawImage(cutout, ...frame, x, y, w, h);
+  } else if (!sprites?.draw(cutout, x, y, w, h)) ctx.drawImage(cutout, x, y, w, h);
   return true;
 }
 // A borrowed world picture recoloured by its `tint` (a CSS filter), baked once
@@ -3564,6 +3567,24 @@ function drawRootWake(ctx, x, y, w) {
 
 const HEN_THATCH = [null, 'hue-rotate(-19deg) saturate(.94)', 'hue-rotate(13deg) saturate(.9)'];
 
+// Keep a translucent contact stamp immediately before its prop, so a row
+// of planters or benches shares one submission even when a hero passes by.
+const PROP_SHADE_BOX = { x0: -22, y0: -5, w: 44, h: 10 };
+function propShade(ctx, cx, cy, rx, ry, sprites) {
+  if (sprites) {
+    const img = cachedBitmap('prop-foot', PROP_SHADE_BOX, c => {
+      c.fillStyle = 'rgba(34,48,74,.16)';
+      ellipse(c, 0, 0, 22, 5);
+      c.fill();
+    });
+    if (img && sprites.draw(img, cx - rx, cy - ry, rx * 2, ry * 2)) return;
+    sprites.flush();
+  }
+  ctx.fillStyle = 'rgba(34,48,74,.16)';
+  ellipse(ctx, cx, cy, rx, ry);
+  ctx.fill();
+}
+
 function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend, smallRaster, closeFishing = false, sprites = null) {
   const [mw, mh, foot] = WORLD_ART[key], frame = WORLD_ART_FRAMES[key];
   const t = obj.def.type;
@@ -3577,10 +3598,9 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   const plant = foliageKind(obj);
   const depth = rootWaterDepth(obj);
   const waterY = cy + foot - h * depth;
-  if (depth) drawRootWater(ctx, cx, waterY, w);
+  if (depth) { sprites?.flush(); drawRootWater(ctx, cx, waterY, w); }
   else if (!obj.def.footprint && !plant && t !== 'fishing' && t !== 'dive' && foot > 0) {   // plants and landmarks have soft shadows in the ground layer
-    ctx.fillStyle = 'rgba(34,48,74,0.16)';
-    ellipse(ctx, cx, cy + foot - 1, Math.min(w * 0.42, 22), Math.min(h * 0.12, 5)); ctx.fill();
+    propShade(ctx, cx, cy + foot - 1, Math.min(w * 0.42, 22), Math.min(h * 0.12, 5), sprites);
   }
   ctx.save();
   // Spent stalls, traps and fishing spots fade back; trees and rocks swap pictures instead.
@@ -3611,9 +3631,12 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
     else ctx.drawImage(img, x, y, w, h);
   } else {
     const x = cx - w / 2, y = cy + foot - h;
-    if (upperAlpha < 1) drawLayeredObject(ctx, img, x, y, w, h, upperAlpha, 0.34);
-    else ctx.drawImage(img, x, y, w, h);
+    if (upperAlpha < 1) {
+      sprites?.flush();
+      drawLayeredObject(ctx, img, x, y, w, h, upperAlpha, 0.34);
+    } else if (!sprites?.draw(img, x, y, w, h)) ctx.drawImage(img, x, y, w, h);
     if (light && (obj.def.footprint || t === 'stall' || t === 'bank' || t === 'transport')) {
+      sprites?.flush();
       drawBuildingSun(ctx, img, x, y, w, h, light, upperAlpha);
     }
   }
@@ -3621,9 +3644,9 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   if (depth) drawRootWake(ctx, cx, waterY, w);
 }
 
-export function drawMiningRockSprite(ctx, obj, cx, cy, reduced, layout) {
+export function drawMiningRockSprite(ctx, obj, cx, cy, reduced, layout, sprites = null) {
   const art = worldImage(worldArtKey(obj));
-  drawMiningRock(ctx, obj, readyArt(art) ? art : null, cx, cy, reduced, layout);
+  drawMiningRock(ctx, obj, readyArt(art) ? art : null, cx, cy, reduced, layout, sprites);
 }
 
 export function miningRockSpriteLayout(obj) {
@@ -3677,7 +3700,7 @@ function orchidPotArt(obj) {
 // fishing spot's fish shows (drawCatchBadge).
 export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still = false, upperAlpha = 1, light = null, bend = 0, smallRaster = low, closeFishing = false, sprites = null) {
   const t = obj.def.type;
-  if (t === 'foodcounter') return drawStreetArt(ctx, SHOPFRONTS[obj.def.chain], cx, cy + 12, 116, 84, obj.compact ? .69 : .88);
+  if (t === 'foodcounter') return drawStreetArt(ctx, SHOPFRONTS[obj.def.chain], cx, cy + 12, 116, 84, obj.compact ? .69 : .88, sprites);
   if (t === 'rock') return drawMiningRockSprite(ctx, obj, cx, cy, low);
   if (t === 'dive') {
     drawDiveWorldBed(ctx, obj, cx, cy);

@@ -38,11 +38,17 @@ function judge(game, id, q, purpose, worn) {
   return { mark: v.slots.length ? 'up' : v.gain < 0 ? 'down' : null, slots: v.slots };
 }
 
+const bagSnapshots = new WeakMap();
+
 /** The bag's gear: each copy once ({ id, q, n }: n, how many, two at most),
  *  and a key that changes with them. */
 function bagGear(game) {
-  const copies = new Map();
   const down = game.player?.alive === false;   // (Equip best does nothing while you are down)
+  const inv = game.inventory;
+  const previous = bagSnapshots.get(inv);
+  if (previous && previous.slots === inv.slots && previous.revision === inv.gearRevision &&
+      previous.bag.down === down) return previous.bag;
+  const copies = new Map();
   let key = down ? 'down#' : '';
   for (const s of game.inventory.slots) {
     const it = s && getItem(s.id);
@@ -52,7 +58,9 @@ function bagGear(game) {
     else copies.set(k, { id: s.id, q: s.q || null, n: Math.min(2, s.qty) });
     key += `${k}:${Math.min(2, s.qty)},`;
   }
-  return { copies, key, down };
+  const bag = { copies, key, down };
+  if (Number.isFinite(inv.gearRevision)) bagSnapshots.set(inv, { slots: inv.slots, revision: inv.gearRevision, bag });
+  return bag;
 }
 
 /** The marks of every copy in the bag, settled together against Equip best's

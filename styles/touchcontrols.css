@@ -227,3 +227,13 @@
     align-content: flex-start;
   }
 }
+/* The thumb follows the pointer, including during a second-finger attack.
+   Keep the knob on its own layer only for the life of a drag. */
+#game-root #joystick.active #joystick-knob { will-change: transform; transition: none; }
+#game-root :is(#attack-btn, #target-btn, #interact-btn, .ability-btn):active,
+#game-root #attack-btn.held {
+  transition-duration: 0s;
+  outline: 2px solid var(--hud-gold, #ffda83);
+  outline-offset: -4px;
+}
+

@@ -129,12 +129,20 @@ export function codexProgress(game) {
 }
 
 /** The ids the list shows for the given search, filters and sort. */
+let byName, byLevel;
+function orderedCreatures(sort) {
+  if (sort === 'kills') return CODEX_IDS;
+  const names = (a, b) => getNpc(a).name.localeCompare(getNpc(b).name);
+  if (sort === 'name') return byName ||= CODEX_IDS.slice().sort(names);
+  return byLevel ||= CODEX_IDS.slice().sort((a, b) => getNpc(a).level - getNpc(b).level || names(a, b));
+}
+
 export function codexList(game, f = {}) {
   const hab = codexHabitats(game);
   const term = (f.search || '').trim().toLowerCase();
   const lo = Number.isFinite(f.minLevel) ? f.minLevel : 0;
   const hi = Number.isFinite(f.maxLevel) ? f.maxLevel : Infinity;
-  const ids = CODEX_IDS.filter((id) => {
+  const ids = orderedCreatures(f.sort).filter((id) => {
     const d = getNpc(id), seen = isDiscovered(game, id);
     // An undiscovered creature's name is still searchable: the list shows it
     // as "???" but players often know what they are looking for.
@@ -149,13 +157,8 @@ export function codexList(game, f = {}) {
     if (f.disc === 'unseen' && seen) return false;
     return true;
   });
-  const by = f.sort || 'level';
-  const name = (id) => getNpc(id).name;
-  ids.sort((a, b) => {
-    if (by === 'name') return name(a).localeCompare(name(b));
-    if (by === 'kills') return killsOf(game, b) - killsOf(game, a) || getNpc(a).level - getNpc(b).level;
-    return getNpc(a).level - getNpc(b).level || name(a).localeCompare(name(b));
-  });
+  // Only this order can change as the player fights.
+  if (f.sort === 'kills') ids.sort((a, b) => killsOf(game, b) - killsOf(game, a) || getNpc(a).level - getNpc(b).level);
   return ids;
 }
 

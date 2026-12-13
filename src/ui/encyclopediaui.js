@@ -67,10 +67,10 @@ const itemIcon = (id, size, seen) => (seen ? itemIconSVG(id, size) : `<span clas
 
 /** One row of the item list. An unfound item's name shows only when you are
  *  searching for it by name (you already know it). */
-export function itemRowHTML(game, id, named = false, deferArt = false) {
+export function itemRowHTML(game, id, named = false, deferArt = false, totals = null) {
   const it = getItem(id), seen = !!game?.discovery?.items.has(id);
-  const bag = game?.inventory?.count?.(id) || 0, bank = game?.bank?.count?.(id) || 0;
-  const have = bag || bank ? ` · you have ${formatNumber(bag + bank)}` : '';
+  const held = totals ? totals.get(id) || 0 : (game?.inventory?.count?.(id) || 0) + (game?.bank?.count?.(id) || 0);
+  const have = held ? ` · you have ${formatNumber(held)}` : '';
   const art = deferArt ? '<span class="ency-row-art" data-row-art aria-hidden="true"></span>' : itemIcon(id, 36, seen);
   return `<button type="button" class="cx-row ency-row${seen ? '' : ' unseen'}" data-item="${esc(id)}">${art}` +
     `<span class="cx-row-main"><span class="cx-row-top"><b>${seen || named ? esc(it.name) : '???'}</b></span>` +
@@ -90,7 +90,18 @@ function itemMatches(game, st) {
 
 const itemCount = (n, fixed) => `${formatNumber(n)} item${n === 1 ? '' : 's'}${fixed && n ? ` for <b>${esc(fixed)}</b>` : ''}`;
 const itemMore = (left) => `Show ${Math.min(ITEM_PAGE, left)} more (${formatNumber(left)} left)`;
-const itemRows = (game, ids, named, deferArt) => ids.map((id) => itemRowHTML(game, id, named, deferArt)).join('');
+// Returning to a scrolled list can restore hundreds of rows. Count each bag
+// and bank stack once for that draw, including every quality of the item.
+function itemRows(game, ids, named, deferArt) {
+  let totals = null;
+  if (ids.length > 1 && game?.inventory?.slots && game?.bank?.items) {
+    totals = new Map();
+    for (const stacks of [game.inventory.slots, game.bank.items]) {
+      for (const s of stacks) if (s) totals.set(s.id, (totals.get(s.id) || 0) + s.qty);
+    }
+  }
+  return ids.map(id => itemRowHTML(game, id, named, deferArt, totals)).join('');
+}
 
 /** The Items list: progress, shelves, search, a page of rows. */
 export function itemsListHTML(game, st, { ids, fixed, named } = itemMatches(game, st), deferArt = false) {

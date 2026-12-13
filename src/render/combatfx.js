@@ -3,6 +3,7 @@ import { classAccent } from '../data/classColours.js';
 import { RARITY } from '../game/loot.js';
 import { spawnElement } from './elementfx.js';
 import { fxImage } from './fxart.js';
+import { ArtCache } from './artCache.js';
 import { applyRow } from './projection.js';
 import { worldCreatureScale, creatureFoot } from './creatureanim.js';
 import { drawScreenPic } from './ambience.js';
@@ -101,12 +102,75 @@ export function dropArc(ms, out = {}) {
 
 /** Tidy a list of effects or particles in place (no new array each frame):
  *  drop the spent ones, and past `cap` the oldest. */
-export function keepLive(arr, cap = Infinity) {
+export function keepLive(arr, cap = Infinity, release = null) {
   let w = 0;
-  for (let i = 0; i < arr.length; i++) { const e = arr[i]; if (e.life > 0) arr[w++] = e; }
+  for (let i = 0; i < arr.length; i++) {
+    const e = arr[i];
+    if (e.life > 0) arr[w++] = e;
+    else release?.(e);
+  }
+  if (w > cap) {
+    if (release) for (let i = 0; i < w - cap; i++) release(arr[i]);
+    arr.copyWithin(0, w - cap, w);
+    w = cap;
+  }
   arr.length = w;
-  if (w > cap) arr.splice(0, w - cap);
   return arr;
+}
+
+// The damage labels and ordinary hit sparks live in the game's ordered draw
+// lists. Reuse just their records, leaving projectiles and attached effects
+// (which can still reference each other after expiry) out of these pools.
+export class ImpactPool {
+  constructor() {
+    this.labels = [];
+    this.sparks = [];
+    this.release = fx => {
+      if (fx._impactSpark) {
+        if (this.sparks.length < 96) this.sparks.push(fx);
+      } else if (fx.type === 'hitsplat' && !fx.gatherNotice && fx.entity) {
+        const key = fx.secondary === 'periodic' ? '_periodicSplat' : fx.secondary ? '_splashSplat' : '_lastSplat';
+        // A later label may already occupy this slot on the same creature.
+        if (fx.entity[key] === fx) fx.entity[key] = undefined;
+        // "Weak!" is announced once per life. Keep that fact without
+        // leaving this creature pointing at another creature's next label.
+        if (fx.entity._weakTag === fx) fx.entity._weakTag = true;
+        fx.entity = fx.text = fx.tint = undefined;
+        if (this.labels.length < 36) this.labels.push(fx);
+      }
+    };
+  }
+
+  label(entity, dmg, opts, secondary, life, fan) {
+    const fx = this.labels.pop() || { type: 'hitsplat' };
+    fx.entity = entity;
+    fx.dmg = dmg;
+    fx.secondary = secondary;
+    fx.hits = opts.hits || 1;
+    fx.crit = !secondary && !!opts.crit;
+    fx.critX = opts.critX || 0;
+    fx.aoe = !!opts.aoe;
+    fx.weak = !secondary && !!opts.weak;
+    fx.text = secondary ? undefined : opts.text;
+    fx.tint = secondary ? undefined : opts.tint;
+    fx.below = !secondary && !!opts.below;
+    fx.fan = fan;
+    fx.row = secondary ? undefined : entity._splatRow;
+    fx.life = fx.maxLife = life;
+    // The renderer delays a hit until its weapon lands, and may animate a
+    // second impact on a merged label. Neither clock survives recycling.
+    fx._showAt = fx._life0 = fx.bumps = fx._bumpSeen = fx._bumpAt = undefined;
+    return fx;
+  }
+
+  spark(x, y, vx, vy, g, life, size, color, add, art) {
+    const p = this.sparks.pop() || { _impactSpark: true };
+    p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.g = g;
+    p.life = p.maxLife = life;
+    p.size = size; p.color = color; p.add = add; p.art = art;
+    p._showAt = p._life0 = p._x0 = p._y0 = p._vy0 = undefined;
+    return p;
+  }
 }
 
 // ---------------- The effect pool ----------------
@@ -795,7 +859,7 @@ export function juicePop(age, over = 0.32) {
 // kept. A star's outline is the same width whatever its size, so a picture
 // can't be stretched from one size to another; there are a few dozen sizes.
 const STAR_PICS_MAX = 240;
-const _starPics = new Map();
+const _starPics = new ArtCache(STAR_PICS_MAX);
 /** The picture of a star of radius `r` (rounded to a quarter) in `col`, for
  *  drawing at `scale` screen pixels a unit: { cv, half } (half its width in
  *  units), or null without a canvas. */
@@ -815,7 +879,6 @@ export function starPic(r, col, scale, make = null) {
     drawStar(g, q, col);
     e = { cv, half: W / 2 / res };
   }
-  if (_starPics.size >= STAR_PICS_MAX) _starPics.delete(_starPics.keys().next().value);
   _starPics.set(key, e);
   return e;
 }

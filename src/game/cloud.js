@@ -16,7 +16,7 @@
 // and every call answers "unavailable" when there is no API (npm start).
 import { SAVE_KEY } from '../config.js';
 import { Skills } from './skillset.js';
-import { importSaveCode, saveCodeFromRaw, saveGame, suppressSaves } from './save.js';
+import { importSaveData, saveGame, suppressSaves, uploadFields } from './save.js';
 import { ownsAccountSave, selectAccountSave, SYNC_KEY } from './accountsave.js';
 
 export const ACCOUNT_KEY = 'singaporescape:account';     // { token, username, email }
@@ -162,8 +162,7 @@ export class CloudSync {
   }
   statusText() { return this.detail && this.status !== 'synced' ? this.detail : STATUS_TEXT[this.status] || ''; }
 
-  localSave() {
-    const raw = storage()?.getItem(SAVE_KEY);
+  localSave(raw = storage()?.getItem(SAVE_KEY)) {
     if (!raw) return null;
     try { const data = JSON.parse(raw); return { raw, data, summary: saveSummary(data) }; } catch { return null; }
   }
@@ -296,7 +295,7 @@ export class CloudSync {
     if (!r.ok) return this._failed(r);
     const { save, rev } = r.data;
     if (!save) { this.choice = null; return this.uploadNow(); }
-    const imp = importSaveCode(saveCodeFromRaw(JSON.stringify(save)));
+    const imp = importSaveData(save);
     if (!imp.ok) { this._set('error', imp.error); return false; }
     this._remember(rev, typeof save.savedAt === 'number' ? save.savedAt : 0);
     this.awayReport = r.data.awayReport || null;
@@ -339,11 +338,18 @@ export class CloudSync {
   async uploadNow({ baseRev, keepalive = false } = {}) {
     const account = this.account;
     if (this._handingOff || !this.currentSession(account)) return false;
-    const local = this.localSave();
-    if (!local) return false;
+    const raw = storage()?.getItem(SAVE_KEY);
+    if (!raw || (keepalive && raw.length > KEEPALIVE_MAX)) return false;
+    // The latest local checkpoint supplies just the fields needed to
+    // construct the cloud header. Saves from another tab or a fresh boot
+    // still go through the full parser. Never trust a timestamp alone.
+    const record = uploadFields(raw);
+    const summary = record ? saveSummary(record.fields) : this.localSave(raw)?.summary;
+    if (!summary) return false;
+    if (record) summary.quests = record.quests;
     const rev = baseRev ?? this.last?.rev ?? 0;
     // The stored text goes out as it is, wrapped, rather than re-serialised.
-    const body = `{"baseRev":${rev},"summary":${JSON.stringify(local.summary)},"save":${local.raw}}`;
+    const body = `{"baseRev":${rev},"summary":${JSON.stringify(summary)},"save":${raw}}`;
     // Larger saves stay on this device for the next regular upload.
     if (keepalive && (body.length > KEEPALIVE_MAX ||
       (typeof TextEncoder === 'function' && new TextEncoder().encode(body).byteLength > KEEPALIVE_MAX))) return false;
@@ -354,12 +360,12 @@ export class CloudSync {
     if (!this.currentSession(account)) return false;
     if (r.ok) {
       this._fails = 0;
-      this._remember(r.data.rev, local.summary.savedAt);
+      this._remember(r.data.rev, summary.savedAt);
       this._set('synced');
       return true;
     }
     if (r.status === 409) {
-      this.choice = { local: local.summary, cloud: { rev: r.data.rev, savedAt: r.data.savedAt, summary: r.data.summary } };
+      this.choice = { local: summary, cloud: { rev: r.data.rev, savedAt: r.data.savedAt, summary: r.data.summary } };
       this._set('conflict');
       return false;
     }

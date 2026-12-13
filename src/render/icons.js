@@ -6,6 +6,7 @@
    Exported as an ES module for the live game (ground items raster to <img>).
    ============================================================================ */
 import { CROPS, POTIONS } from '../data/trades.js';
+import { ArtCache } from './artCache.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { BESTIARY_BOSSES } from '../data/bestiary.js';
@@ -1588,27 +1589,25 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
 
   // Rasterised <img> cache for drawing item icons onto the world canvas
   // (ground item drops). Returns an HTMLImageElement that may still be loading.
-  const _imgCache = {};
+  const _imgCache = new ArtCache(192);
   export function itemIconImage(id) {
-    if (_imgCache[id] !== undefined) return _imgCache[id];
-    if (typeof Image === 'undefined') { _imgCache[id] = null; return null; }
+    const cached = _imgCache.get(id);
+    if (cached !== undefined) return cached;
+    if (typeof Image === 'undefined') return null;
     if (ITEM_ART.has(id)) {
       const img = new Image();
       img.src = itemArtSrc(id);
-      _imgCache[id] = img;
-      return img;
+      return _imgCache.set(id, img);
     }
     if (borrowedArt(id)) {
       const img = new Image();
       img.src = itemArtSrc(id);
       img.tint = borrowedArt(id).tint;   // drawGroundItem applies it, so borrowed stickers keep their colour on the ground
-      _imgCache[id] = img;
-      return img;
+      return _imgCache.set(id, img);
     }
     const inner = I[id];
-    if (!inner) { _imgCache[id] = null; return null; }
+    if (!inner) return _imgCache.set(id, null);
     const img = new Image();
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString(inner));
-    _imgCache[id] = img;
-    return img;
+    return _imgCache.set(id, img);
   }

@@ -584,7 +584,7 @@ export class UI {
     this.openArena = () => import('./arenaui.js').then((m) => m.openArena(this))
       .catch((err) => this.game.msg(`The Arena could not open: ${err?.message || err}`, 'system'));
     watchGoals(this);      // the journal's "What next?" card follows the goals
-    this.bus.on('inventory', () => this.scheduleInventory());
+    this.bus.on('inventory', (amountSlot) => this.scheduleInventory(amountSlot));
     this.bus.on('fishingtackle', () => this.renderInventory());
     installPressStates();   // pressed looks on iPhones (motion.js)
     // Gear changes come in bursts (every worn piece gains mastery on a kill), so redraw once a frame.
@@ -622,7 +622,8 @@ export class UI {
       this.addChat(text, 'combat', { kind: 'damage', hits, dealt: taken ? 0 : dmg, taken: taken ? dmg : 0 });
     });
     this.bus.on('hp', () => this._soon('hp', () => this.renderHp()));
-    this.bus.on('run', () => this.renderRun());
+    const drawRun = () => this.renderRun();
+    this.bus.on('run', () => this._coalesce('run', drawRun));
     const drawSpec = () => this.renderSpec();
     const spec = () => this._coalesce('spec', drawSpec);
     for (const event of ['spec', 'equipment']) this.bus.on(event, spec);
@@ -671,7 +672,9 @@ export class UI {
       this._scheduleEquipBestBar();
     });
     onRedraw(this, 'mercs', () => this.renderCombatPanel());
-    this.bus.on('inventory', () => this._soon('combatStock', () => this._updateCombatAvailability()));
+    this.bus.on('inventory', (amountSlot) => {
+      if (!Number.isInteger(amountSlot)) this._soon('combatStock', () => this._updateCombatAvailability());
+    });
     this.bus.on('hp', () => { if (this.game.jobClass === 'merchant') this._soon('combatStock', () => this._updateCombatAvailability()); });
     onRedraw(this, 'tick', () => { if (this._combatDrawn && !this._panelHidden(this._styleRow)) this._updateCombatTempo(); });
     // Ability and potion effects can expire with no bag or gear event.
@@ -882,16 +885,18 @@ export class UI {
   // (compacthud.js). Runs every tick.
   renderAutoBattle() {
     const g = this.game;
-    const gatherPause = g.autoGatherPause();
+    const gatherPause = g.autoGather ? g.autoGatherPause() : null;
     const travelPause = !g.player.alive ? { code: 'respawn', message: 'Waiting for respawn' }
       : g._driving ? { code: 'steering', message: 'Paused while steering' } : null;
     const questPause = travelPause || (g.waves.active ? { code: 'waves', message: 'Paused in the Endless Gate' } : null);
-    this._autoPauses = { gather: gatherPause, battle: g.autoBattle && travelPause, quest: g.autoQuest && questPause };
-    const modes = [['battle', g.autoBattle, () => travelPause?.message || g.autoStatus()],
-      ['gather', g.autoGather, () => g.autoGatherStatus(gatherPause)],
-      ['quest', g.autoQuest, () => questPause?.message || g.autoQuestStatus()]];
-    this._autoStatuses ||= {};
-    for (const [mode, on, status] of modes) this._autoStatuses[mode] = on ? status() : 'Off';
+    const pauses = this._autoPauses ||= {};
+    pauses.gather = gatherPause;
+    pauses.battle = g.autoBattle && travelPause;
+    pauses.quest = g.autoQuest && questPause;
+    const statuses = this._autoStatuses ||= {};
+    statuses.battle = g.autoBattle ? travelPause?.message || g.autoStatus() : 'Off';
+    statuses.gather = g.autoGather ? g.autoGatherStatus(gatherPause) : 'Off';
+    statuses.quest = g.autoQuest ? questPause?.message || g.autoQuestStatus() : 'Off';
   }
 
   openAutoSettings() {
@@ -1383,6 +1388,7 @@ export class UI {
     const HELD = ['renderInventory', 'renderEquipment', 'renderCombatPanel', 'renderPrayerPanel',
       'renderQuestPanel', 'renderStatsPanel', 'renderAchievementPanel', '_refreshModalIfOpen', '_refreshImprove'];
     const held = new Map();
+    this._bagPressPending = () => pressing || held.has('renderInventory');
     let pressing = false, timer = 0, since = 0;
     this._unheld = {};   // the redraws themselves, for a view coming into sight (_catchUpPanels)
     for (const name of HELD) {
@@ -2165,17 +2171,39 @@ export class UI {
 
   /** Coalesce bursts of inventory changes (auto-loot can add several items in
    *  one tick) into a single repaint on the next frame. */
-  scheduleInventory() {
+  scheduleInventory(amountSlot) {
     this._equipBestStale = true;
+    if (Number.isInteger(amountSlot)) (this._bagAmounts ||= new Set()).add(amountSlot);
+    else this._bagStructureChanged = true;
     if (this._invQueued) return;
     this._invQueued = true;
     const run = () => {
       this._invQueued = false;
-      this.renderInventory();
+      const full = this._bagStructureChanged;
+      this._bagStructureChanged = false;
+      const amounts = this._bagAmounts;
+      this._bagAmounts = null;
+      if (full || !amounts || !this._patchBagAmounts(amounts)) this.renderInventory();
       this._scheduleEquipBestBar();
       this._refreshModalIfOpen(['bank', 'shop', 'crafting-tracker']);
     };
     if (typeof requestAnimationFrame === 'function') requestGameFrame(run); else run();
+  }
+
+  // A gathered resource commonly changes only one stack. Keep the existing
+  // observer, filter and gear judgement intact, even on a very large bag.
+  _patchBagAmounts(indices) {
+    const slots = this.game.inventory.slots, cells = this._invCells;
+    if (this._invStale || cells?.length !== slots.length || this._bagPressPending?.() ||
+        this._panelHidden(this.el.inventory)) return false;
+    for (const i of indices) {
+      const s = slots[i], cell = cells[i];
+      if (!s || !cell || cell._itemId !== s.id || cell._quality !== s.q) return false;
+      if (!cell._shown || cell._amount === s.qty) continue;
+      this._inventoryAmount(cell, s);
+      if (cell._sig !== null) this._paintInventoryCell(cell, s);
+    }
+    return true;
   }
 
   // Cells are created once per slot (with listeners that read the slot live)
@@ -5263,7 +5291,10 @@ export class UI {
       tool('Session statistics', 'openDeskStats');
       tool('Performance dashboard', 'openDesktopPerformance');
       heading('Graphics & power');
-    } else heading('Graphics & camera');
+    } else {
+      heading('Graphics & camera');
+      mk('Performance dashboard', () => this.openDesktopPerformance?.()).classList.add('set-wide');
+    }
     // Low graphics draws flat and keeps the selected camera angle for later.
     let angleRow = null, depthRow = null;
     const depthEnabled = () => this.game.depthView !== false;
@@ -5643,8 +5674,12 @@ export class UI {
 
   renderRun() {
     if (!this.el.runOrb?.isConnected) return;
-    setText(this.el.runOrbVal || this.el.runOrb, `${Math.round(this.game.runEnergy)}%`);
-    this.el.runOrb.classList.toggle('active', this.game.running);
+    const orb = this.el.runOrb, value = Math.round(this.game.runEnergy);
+    if (orb._value === value && orb._running === this.game.running) return;
+    orb._value = value;
+    orb._running = this.game.running;
+    setText(this.el.runOrbVal || orb, `${value}%`);
+    orb.classList.toggle('active', this.game.running);
   }
 
   renderSpec() {

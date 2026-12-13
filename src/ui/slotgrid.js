@@ -95,6 +95,20 @@ function viewportAt(root) {
         }
       };
     },
+    // Codex "Show more" always appends. Keep all prior observations and
+    // touch just the new page, however far the player has scrolled.
+    append(scope, rows, start) {
+      const active = shelves.get(scope);
+      if (!active || active.size !== start || !active.has(rows[start - 1])) return false;
+      for (let i = start; i < rows.length; i++) {
+        const row = rows[i];
+        if (!contents.has(row)) continue;
+        active.add(row);
+        watching.add(row);
+        observer.observe(row);
+      }
+      return true;
+    },
     update(scope, rows) {
       dropRemoved();
       const previous = shelves.get(scope);
@@ -135,7 +149,9 @@ export function showViewportRows(root, scope, rows) {
 export function watchListArt(root, scope, paint, start = 0) {
   const rows = scope.querySelector('.cx-list')?.children || [];
   for (let i = start; i < rows.length; i++) {
-    const row = rows[i], art = row.querySelector('[data-row-art]');
+    const row = rows[i];
+    if (contents.has(row)) continue;
+    const art = row.querySelector('[data-row-art]');
     if (!art) continue;
     let painted = false;
     deferSlotArt(row, (show) => {
@@ -145,5 +161,6 @@ export function watchListArt(root, scope, paint, start = 0) {
       else art.replaceChildren();
     });
   }
+  if (start && viewports.get(root)?.append(scope, rows, start)) return;
   showViewportRows(root, scope, rows);
 }

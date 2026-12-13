@@ -1,3 +1,5 @@
+import { ArtCache } from './artCache.js';
+
 // Painted art for the world's small touches (assets/fx/): ambient critters,
 // drifting particles (dust, leaves, petals, sparks), the boss entrance banner,
 // the region title plaque and each region's round badge. Every picture loads
@@ -153,10 +155,11 @@ export const bossFxAsked = () => _bossFxAsked;
 
 // Tinted copies of a white picture (the plain butterfly), baked once per colour
 // on a small canvas so drawing one costs no more than any other picture.
-const _tinted = {};
+const _tinted = new ArtCache(96);
 export function fxTinted(key, colour) {
   const id = `${key}|${colour}`;
-  if (_tinted[id] !== undefined) return _tinted[id];
+  const cached = _tinted.get(id);
+  if (cached) return cached;
   const img = fxImage(key);
   if (!img || typeof document === 'undefined') return img;
   const c = document.createElement('canvas');
@@ -168,8 +171,7 @@ export function fxTinted(key, colour) {
   g.fillStyle = colour; g.fillRect(0, 0, c.width, c.height);
   g.globalCompositeOperation = 'destination-in';
   g.drawImage(img, 0, 0);
-  _tinted[id] = c;
-  return c;
+  return _tinted.set(id, c);
 }
 
 /** Draw a picture centred on (x, y), `h` pixels tall (its width to suit). */

@@ -1,3 +1,5 @@
+import { ArtCache } from './artCache.js';
+
 const FONT = '900 12px Nunito,"Trebuchet MS",sans-serif';
 const SHOP_FONT = '800 12px Nunito,"Trebuchet MS",sans-serif';
 const STATION_FONT = '700 12px Arial,sans-serif';
@@ -61,8 +63,10 @@ const WORKSHOP_GLYPHS = [
   [/^forge\b|^smithing\b/i, 'forge'], [/^enchant\w*\b/i, 'enchant'],
 ];
 
-let cache = new WeakMap();
-export function clearWayfindingArtCache() { cache = new WeakMap(); }
+// Sign objects live as long as the island. Keep canvases for recently
+// visited neighbourhoods, even if every sign has been seen in one trip.
+const cache = new ArtCache(96);
+export function clearWayfindingArtCache() { cache.clear(); }
 
 function signStyle(obj, info) {
   if (obj.def?.type === 'ferry') return { material: 'enamel', palette: STYLES.ferry, motif: 'ferry' };

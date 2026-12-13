@@ -100,7 +100,7 @@ self.addEventListener('fetch', (e) => {
     }
     return res;
   };
-  if (/^js\/(?:main|chunk)-[A-Z0-9]{8}\.js$|^styles\/site-[a-f0-9]{8}\.css$/.test(path)) {
+  if (/^js\/(?:main|chunk)-[A-Z0-9]{8}\.js$|^styles\/site-[a-f0-9]{8}\.css$|^workers\/[a-z-]+-[A-Z0-9]{8}\.js$/.test(path)) {
     e.respondWith(caches.match(req, { cacheName: CACHE }).then((hit) => hit || fetch(req).then(put)));
     return;
   }

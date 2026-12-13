@@ -30,8 +30,7 @@ export function saveDesktopOptions(changes) {
 // Count actual callback intervals, ignoring isolated missed refreshes.
 const REFRESH_RATES = [60, 75, 90, 100, 120, 144, 165, 180, 240];
 
-// Shared with phones that opt into high refresh. The more detailed rolling
-// FPS readout is only needed on computers.
+// Shared refresh matching and a bounded history for the on-demand dashboard.
 export class DesktopFrames {
   constructor() {
     this.samples = new Float32Array(900);
@@ -42,10 +41,10 @@ export class DesktopFrames {
   reset() {
     this.hz = 60;
     this.displayHz = this.retryAt = 0;
-    this.size = this.cursor = this.nextReview = 0;
+    this.size = this.cursor = 0;
     this.clearWindow();
     this.headroom = 0;
-    this.figures = null;
+    this._figures = null;
   }
 
   clearWindow() {
@@ -68,15 +67,10 @@ export class DesktopFrames {
 
   record(game, now, gap, cost) {
     if (!(gap > 0) || gap > 1000) return;
-    if (game.desktopDisplay) {
-      this.samples[this.cursor] = gap;
-      this.cursor = (this.cursor + 1) % this.samples.length;
-      this.size = Math.min(this.size + 1, this.samples.length);
-      if (now >= this.nextReview) {
-        this.nextReview = now + 1000;
-        this.summarise();
-      }
-    }
+    this.samples[this.cursor] = gap;
+    this.cursor = (this.cursor + 1) % this.samples.length;
+    this.size = Math.min(this.size + 1, this.samples.length);
+    this._figures = null;
     this.draws++;
     this.interval += gap;
     this.cost += cost;
@@ -124,6 +118,12 @@ export class DesktopFrames {
     }
   }
 
+  // Sorting every second used to add work even with the dashboard closed.
+  get figures() {
+    if (!this._figures && this.size) this.summarise();
+    return this._figures;
+  }
+
   summarise() {
     let ms = 0, n = 0, stalls = 0;
     const gaps = [];
@@ -134,8 +134,15 @@ export class DesktopFrames {
       ms += gap;
     }
     if (!n) return;
+    // Show peak frame time for successive bins, oldest to newest. A single
+    // long pause remains visible even on a high refresh display.
+    const peaks = new Float32Array(Math.min(n, 54));
+    for (let i = 0; i < n; i++) {
+      const bin = Math.floor((n - i - 1) * peaks.length / n);
+      peaks[bin] = Math.max(peaks[bin], gaps[i]);
+    }
     gaps.sort((a,b) => a - b);
-    this.figures = { fps: Math.round(n * 1000 / ms), ms: ms / n,
+    this._figures = { count: n, peaks, longest: gaps[n - 1], fps: Math.round(n * 1000 / ms), ms: ms / n,
       p95: gaps[Math.ceil(.95 * n) - 1], stalls, duration: ms };
   }
 

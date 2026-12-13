@@ -85,10 +85,12 @@ export class Player extends Character {
 
   /** Is the footprint centred at (cx, cy) clear of walls, water and objects? */
   _free(cx, cy, fromX = this.x, fromY = this.y) {
-    for (const ox of [-BODY, BODY]) for (const oy of [-BODY, BODY]) {
-      if (!this.walkable(Math.round(cx + ox), Math.round(cy + oy), fromX, fromY)) return false;
-    }
-    return true;
+    const left = Math.round(cx - BODY), right = Math.round(cx + BODY);
+    const top = Math.round(cy - BODY), bottom = Math.round(cy + BODY);
+    return this.walkable(left, top, fromX, fromY)
+      && (top === bottom || this.walkable(left, bottom, fromX, fromY))
+      && (left === right || (this.walkable(right, top, fromX, fromY)
+        && (top === bottom || this.walkable(right, bottom, fromX, fromY))));
   }
 
   /** Can the footprint travel in a straight line from a to b? */
@@ -142,7 +144,7 @@ export class Player extends Character {
   }
 
   update(dt) {
-    this._tickTimers(dt);
+    this._tickTimers(dt, false);
     // Placed somewhere new by the game (teleport, respawn, load): jump there.
     if (this.x !== this._lx || this.y !== this._ly) { this.fx = this.x; this.fy = this.y; }
     const budget = this.speed() * dt;
@@ -162,6 +164,13 @@ export class Player extends Character {
       moved = this._follow(budget);
     }
     this.moving = moved > 1e-6 || this.path.length > 0;
+    // Show a step on the frame that actually moved. A stick pressed into a
+    // wall still leaves the feet planted. Give the return to rest more time.
+    const stride = this.moving ? 1 : 0;
+    if (this.animMove !== stride) {
+      this.animMove += (stride - this.animMove) * (1 - Math.exp(-dt / (stride ? 38 : 75)));
+      if (Math.abs(this.animMove - stride) < 1e-6) this.animMove = stride;
+    }
     this.walkPhase += moved;   // one footstep per tile of ground covered
     // Keep the tile underfoot (and the tile "being stepped to") current.
     const tx = Math.round(this.fx), ty = Math.round(this.fy);

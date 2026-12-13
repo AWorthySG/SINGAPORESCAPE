@@ -43,41 +43,98 @@ export function desktopControls(ui, group, index) {
   return refresh;
 }
 
-// The readout uses the most recent active gameplay, not the deliberately
-// slow backdrop underneath the dashboard itself.
+// The readings cover recent play. Exclude the deliberately slow backdrop
+// behind this panel and never make a mobile device draw a second live chart.
+const ms = n => n == null ? '—' : n.toFixed(n >= 100 ? 0 : 1) + ' ms';
+const LOAD = ['Normal', 'Lighter scenery', 'Reduced resolution', '30 FPS protection'];
+function timeline(panel, figures) {
+  const trace = panel.querySelector('.dp-trace');
+  if (!figures?.peaks?.length) { trace.hidden = true; return; }
+  const chart = trace.querySelector('div');
+  for (const time of figures.peaks) {
+    const bar = chart.appendChild(document.createElement('i'));
+    bar.style.height = Math.min(100, Math.max(4, time * 1.25)) + '%';
+    if (time >= 50) bar.className = 'dp-slow';
+    else if (time > 35) bar.className = 'dp-late';
+  }
+  trace.querySelector('b').textContent = 'Peak ' + ms(figures.longest);
+}
+
+function advice(f, metrics, uneven, heat) {
+  if (!f || f.duration < 900) return 'Move around or start an activity for a few seconds, then reopen this panel.';
+  if (heat > 0) return 'Automatic graphics has reduced detail after sustained frame pressure. It will restore detail gradually as play settles.';
+  if (!uneven) return 'Frames look consistent. Use the overlay during a busy fight to see how the timing changes.';
+  if (metrics?.update?.p95 > Math.max(10, metrics.draw?.p95 || 0)) {
+    return 'World updates are taking longer than drawing. Close unused game tabs and compare the same area after combat.';
+  }
+  if (metrics?.draw?.p95 > 12) return 'Drawing is taking much of the frame. Try Performance 2.5D or turn on Automatic graphics.';
+  return 'Frame times vary. Check the slowest saves and recent downloads below, then compare once the content pack finishes.';
+}
+
 export function showDesktopPerformance(ui) {
   const game = ui.game;
   const paint = body => {
+    const summary = ui.readDesktopPerformance();
+    const { figures: f, metrics, art, routes } = summary;
+    const enough = f?.duration > 900;
+    const uneven = enough && (f.p95 > Math.max(36, f.ms * 1.7) || f.stalls >= 2 || f.fps < 27);
     body.innerHTML = `<section class="desk-performance">
-      <header><div><strong data-health></strong><small>Recent active play · up to 5 seconds</small></div><b data-fps></b></header>
-      <dl></dl><p data-advice></p>
+      <header><div><strong data-health></strong><small>Active play · up to 5 seconds</small></div><b data-fps></b></header>
+      <figure class="dp-trace"><div aria-hidden="true"></div><figcaption>Frame time · newest at right<b></b></figcaption></figure>
+      <dl data-frames></dl><p data-advice></p>
       <div class="dp-buttons"><button type="button" data-auto>Optimise automatically</button>
       <button type="button" data-overlay></button></div>
-      <p class="dp-note" role="status"></p></section>`;
+      <p class="dp-note" role="status"></p>
+      <details><summary>Controls, loading &amp; saves</summary><dl data-activity></dl>
+        <p>Input timing ends when the game finishes drawing. Display latency can add to it. Asset times include local cache reads.</p>
+      </details>
+      <details><summary>Graphics &amp; memory</summary><dl data-graphics></dl>
+        <p>Load protection responds to frame timing. The game cannot read your device temperature.</p>
+      </details></section>`;
     const panel = body.querySelector('.desk-performance');
+    let list = panel.querySelector('[data-frames]');
     const row = (label, value) => {
       const dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = label; dd.textContent = value;
-      panel.querySelector('dl').append(dt, dd);
+      list.append(dt, dd);
     };
     const overlay = panel.querySelector('[data-overlay]');
     const labelOverlay = () => overlay.textContent = ui.perfOn ? 'Hide live overlay' : 'Show live overlay';
     labelOverlay();
     overlay.onclick = () => { ui.setPerf(!ui.perfOn); labelOverlay(); };
-    const summary = ui.readDesktopPerformance();
-    const f = summary.figures;
-    const enough = f?.duration > 900;
-    const uneven = enough && (f.p95 > Math.max(36, f.ms * 1.7) || f.stalls >= 2 || f.fps < 27);
     panel.querySelector('[data-health]').textContent = !enough ? 'Waiting for play' : uneven ? 'Uneven frames' : 'Steady frames';
     panel.querySelector('[data-fps]').textContent = enough ? f.fps + ' FPS' : '—';
+    timeline(panel, enough && f);
     if (enough) {
-      row('Average frame', f.ms.toFixed(1) + ' ms');
-      row('95% of frames within', f.p95.toFixed(1) + ' ms');
-      row('Hitches over 80 ms', f.stalls);
+      row('Average frame', ms(f.ms));
+      row('95% of frames within', ms(f.p95));
+      row('Hitches of 80 ms or more', f.stalls);
+      row('World update · average', ms(metrics?.update?.mean));
+      row('Drawing · average', ms(metrics?.draw?.mean));
     }
+    row('Input to draw · average', ms(metrics?.inputs?.mean));
+    row('Load protection', game.graphicsProfile === 'automatic' ? LOAD[game.heatLevel || 0] : 'Manual graphics');
+    list = panel.querySelector('[data-activity]');
+    row('Input · 95% within', ms(metrics?.inputs?.p95));
+    row('Slowest world update', ms(metrics?.update?.peak));
+    row('Slowest draw', ms(metrics?.draw?.peak));
+    if (metrics?.menu) row('Last menu · ' + metrics.menu.name, ms(metrics.menu.ms));
+    row('Last save', ms(metrics?.saves?.last));
+    row('Slowest recent save', ms(metrics?.saves?.peak));
+    row('Recent assets · average', ms(metrics?.assets?.mean));
+    row('Slowest recent asset', ms(metrics?.assets?.peak));
+    row('Content pack', game.packSummary || 'Awaiting status');
+    row('Download worker', game.packWorker || 'Idle');
+    if (game.packPartMs != null) row('Last pack part', ms(game.packPartMs));
+    if (routes) {
+      row('Route worker', ({ idle: 'Idle', active: 'Active', fallback: 'Browser fallback' })[routes.status] || 'Idle');
+      row('Routes prepared', routes.previews);
+      row('Combat routes used', routes.probes);
+    }
+    list = panel.querySelector('[data-graphics]');
     row('Graphics', GRAPHICS_PRESETS[game.graphicsProfile]);
     const memory = game.performanceMemory;
-    if (memory && !game.batteryFrameRate && game.desktopDisplay.power !== 'saver') {
+    if (memory && !game.batteryFrameRate && game.desktopDisplay?.power !== 'saver') {
       const start = ['Full detail', 'Lighter effects', 'Lighter effects · 90% resolution'][memory.start];
       row('Learned start', memory.observed ? start : 'Learning during active play');
       if (memory.fight) row('Combat', 'Lighten effects on entry');
@@ -85,21 +142,27 @@ export function showDesktopPerformance(ui) {
     if (summary.displayHz) row('Browser refresh', summary.displayHz + ' Hz');
     if (summary.target != null) row('Frame target', summary.target ? summary.target + ' FPS' : 'Native refresh');
     row('World canvas', summary.width + ' × ' + summary.height);
+    if (summary.scale) row('Scene resolution', Math.round(summary.scale * 100) + '%');
     row('Terrain', summary.gpu ? 'WebGL' : 'Canvas');
     if (summary.gpu) row('Sprites batched on GPU', summary.batched ?? 0);
     row('Visible creatures', summary.drawn);
-    row('Content pack', game.packSummary || 'Awaiting status');
-    panel.querySelector('[data-advice]').textContent = !enough ? 'Play for a few seconds, then reopen this panel for a reading.'
-      : uneven ? 'Try lighter scenery and a smaller world canvas. Combat and skill timing stay the same.'
-      : 'Frame delivery looks consistent. Use the live overlay to spot changes during busy fights.';
+    if (art) {
+      row('Cached graphics', art.entries.toLocaleString());
+      row('Graphics released', art.evicted.toLocaleString());
+    }
+    row('JS memory estimate', metrics?.heapMiB != null ? metrics.heapMiB + ' MiB' : 'Unavailable');
+    panel.querySelector('[data-advice]').textContent = advice(f, metrics, uneven, game.heatLevel);
     panel.querySelector('[data-auto]').onclick = () => {
-      const saver = game.desktopDisplay.power === 'saver' || game.graphicsProfile === 'battery';
-      const defaults = game.deviceProfile.defaults;
-      ui.changeDesktopDisplay({ rate: defaults.rate, quality: uneven ? 'light' : defaults.quality, power: saver ? 'saver' : defaults.power });
+      const saver = game.desktopDisplay?.power === 'saver' || game.graphicsProfile === 'battery';
+      if (game.desktopDisplay) {
+        const defaults = game.deviceProfile.defaults;
+        ui.changeDesktopDisplay({ rate: defaults.rate, quality: uneven ? 'light' : defaults.quality, power: saver ? 'saver' : defaults.power });
+      } else if (saver) ui.setBatteryFrameRate?.(true);
       ui.setGraphics('automatic');
       ui._refreshDisplaySettings?.();
       panel.querySelector('.dp-note').textContent = 'Automatic graphics enabled. ' +
-        (uneven ? 'A lighter canvas is selected. ' : '') + (saver || game.manualBatteryLimit ? 'Your power limit is still active.' : 'Detail adjusts as you play.');
+        (uneven && game.desktopDisplay ? 'A lighter canvas is selected. ' : '') +
+        (saver || game.manualBatteryLimit ? 'Your power limit is still active.' : 'Detail adjusts as you play.');
       panel.querySelector('[data-auto]').disabled = true;
     };
   };

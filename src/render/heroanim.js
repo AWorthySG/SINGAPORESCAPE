@@ -1312,6 +1312,7 @@ export function sampleHeroClip(id, u, info = {}) {
 // 120-300ms, so they blend in far quicker, or the wind-up would be lost.
 export const CLIP_BLEND_MS = 160;
 const COMBAT_BLEND_MS = 50;
+const WORK_BLEND_MS = 92;
 const CONTACT_SETTLE_MS = 42;
 const NO_BLEND = new Set(['arc', 'arc2', 'spin', 'trail', 'trail2', 'paint', 'impact']);
 const _states = new WeakMap();
@@ -1337,7 +1338,11 @@ export function blendHeroFrame(st, frame, now) {
   if (frame.id !== st.id || restart) {
     st.from = st.out ? { ...st.out } : null;
     st.fromTheft = st.theft;
-    st.t0 = now; st.id = frame.id;
+    // A first press should already show the start of the new stance on
+    // the next paint. Advance only the blend, never a clip or a hit clock.
+    const entering = (st.id === 'idle' || st.id === 'walk') && !frame.calm;
+    const lead = entering ? frame.kind === 'skill' ? 14 : frame.kind === 'combat' ? 6 : 0 : 0;
+    st.t0 = now - lead; st.id = frame.id;
   }
   st.u = frame.u;
   st.frameSerial = frame.attackSerial || 0;
@@ -1580,6 +1585,7 @@ export function heroAnimFrame(game, now) {
       frame = sampleHeroClip(id, u, { kind: 'skill', tool: st.prop, ...held });
       frame.entryBlend = entryBlend;
     }
+    if (!frame.calm) frame.entryBlend = Math.min(WORK_BLEND_MS, frame.entryBlend ?? WORK_BLEND_MS);
     st.one = null;
   } else if (st.one && !p.isMoving && now - st.one.start < dur(CLIPS[st.one.id])) {
     const clip = CLIPS[st.one.id];

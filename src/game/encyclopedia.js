@@ -37,18 +37,22 @@ export const itemShelves = () => [{ id: 'all', name: 'All' }, ...RESOURCE_CATS];
  *  found ones first.
  *  An item you haven't found is still searchable by name, as in the Monster
  *  Codex: players often know what they are looking for. */
+const searchNames = new Map();
 export function searchItems(game, { search = '', cat = 'all', disc = 'all' } = {}) {
   const t = String(search).trim().toLowerCase();
   const d = game?.discovery;
-  const out = allItemIds().filter((id) => {
-    if (cat !== 'all' && resourceCat(id) !== cat) return false;
-    if (t && !getItem(id).name.toLowerCase().includes(t)) return false;
-    if (disc === 'seen' && !d?.items.has(id)) return false;
-    if (disc === 'unseen' && d?.items.has(id)) return false;
-    return true;
-  });
-  // Found ones first (still by name), so the list opens on what you know.
-  return d ? [...out.filter((id) => d.items.has(id)), ...out.filter((id) => !d.items.has(id))] : out;
+  const found = [], missing = [];
+  for (const id of allItemIds()) {
+    if (cat !== 'all' && resourceCat(id) !== cat) continue;
+    if (t) {
+      if (!searchNames.has(id)) searchNames.set(id, getItem(id).name.toLowerCase());
+      if (!searchNames.get(id).includes(t)) continue;
+    }
+    if (d?.items.has(id)) {
+      if (disc !== 'unseen') found.push(id);
+    } else if (disc !== 'seen') missing.push(id);
+  }
+  return found.concat(missing);
 }
 
 /** What an item is, in a few words: "Two-handed sword · Melee 40" or "Food · heals 12". */

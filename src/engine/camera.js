@@ -4,7 +4,6 @@ import { edgeLift, MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
 
 // Camera centred on a world pixel point, with smooth follow.
 const FRAME_MS = 1000 / 60;   // the follow's `smoothing` is per frame at this rate
-const STEP_MS = 4;            // the spring is stepped in slices no longer than this
 const JUMP_PX = TILE * 3;     // a target moving further than this in one frame jumped
 export class Camera {
   constructor() {
@@ -95,11 +94,9 @@ export class Camera {
    * and keeps the same lag behind a walking target as the old per-frame lerp
    * did (`smoothing` is still that lerp's amount per 60fps frame; 1 snaps).
    *
-   * The spring is stepped in small fixed slices (STEP_MS) with the target
-   * moved smoothly across the frame, so the camera glides the same at 30Hz,
-   * 60Hz and 144Hz, and a long frame (a hitch on a phone) no longer shortens
-   * the lag and jolts you a few pixels across the screen. A target that jumps
-   * (a teleport, a respawn) is chased from where it lands instead.
+   * Solve the spring once over the line the target walked this frame.
+   * Following the continuous path avoids variable lag on uneven phone frames
+   * and costs the same after a hitch. For a teleport follow the arrival only.
    */
   follow(targetX, targetY, smoothing = 0.18, clampRect = null, dt = 1000 / 60) {
     // A jump or travel resets the offset. An ordinary step keeps it.
@@ -114,24 +111,22 @@ export class Camera {
       this.cy = targetY;
       this.vx = this.vy = 0;
       this.snapped = true;
-    } else {
-      dt = Math.max(0, dt);
+    } else if (dt > 0) {
       const tau = -FRAME_MS / Math.log(1 - Math.max(1e-4, smoothing));   // the old lerp's lag (ms)
       const omega = 2 / tau;   // a critically damped spring with that lag behind a steady walk
       const px = this._tx ?? targetX, py = this._ty ?? targetY;
       const jump = Math.abs(targetX - px) > JUMP_PX || Math.abs(targetY - py) > JUMP_PX;
-      const n = Math.max(1, Math.ceil(dt / STEP_MS)), h = dt / n, decay = Math.exp(-omega * h);
-      let vx = this.vx || 0, vy = this.vy || 0, x = this.cx, y = this.cy;
-      for (let i = 1; i <= n; i++) {
-        const f = jump ? 1 : i / n;
-        const tx = px + (targetX - px) * f, ty = py + (targetY - py) * f;
-        // The exact step of a critically damped spring toward a still target.
-        let e = x - tx, tmp = (vx + omega * e) * h;
-        vx = (vx - omega * tmp) * decay; x = tx + (e + tmp) * decay;
-        e = y - ty; tmp = (vy + omega * e) * h;
-        vy = (vy - omega * tmp) * decay; y = ty + (e + tmp) * decay;
-      }
-      this.cx = x; this.cy = y; this.vx = vx; this.vy = vy;
+      const dx = jump ? 0 : targetX - px, dy = jump ? 0 : targetY - py;
+      const ex = targetX - dx - this.cx, ey = targetY - dy - this.cy;
+      const z = omega * dt, decay = Math.exp(-z);
+      // Response to the starting gap, plus its integral for constant target
+      // velocity. The series avoids subtracting nearly equal small numbers.
+      const gap = z < .001 ? z * z * (.5 - z / 3 + z * z / 8) : 1 - (1 + z) * decay;
+      const ramp = z < .001 ? z * z * (1 / 6 - z / 12 + z * z / 40) : 1 - (2 - (2 + z) * decay) / z;
+      this.cx += ex * gap + dx * ramp + this.vx * dt * decay;
+      this.cy += ey * gap + dy * ramp + this.vy * dt * decay;
+      this.vx = (this.vx * (1 - z) + ex * omega * z) * decay + dx * gap / dt;
+      this.vy = (this.vy * (1 - z) + ey * omega * z) * decay + dy * gap / dt;
     }
     this._tx = targetX; this._ty = targetY;
     this._clampView(clampRect);

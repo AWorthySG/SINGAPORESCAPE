@@ -50,8 +50,9 @@ export class LoopController {
     // A real navigation or close must stop scheduling it.
     this._leavePage = (event) => { this._pageHidden = !event.persisted; this._freeze(); };
     this._showPage = () => { this._pageHidden = false; this._thaw(); };
-    this._input = () => {
+    this._input = (event) => {
       if (!this._focused || this.doc?.hidden) return;
+      if (event?.type === 'pointerdown' || (event?.type === 'keydown' && !event.repeat)) this.onPress?.(event);
       this.lastInputAt = this.now();
       this.noteActivity();
       if (this._idle) { this._idle = false; this._sync(); }
@@ -103,6 +104,13 @@ export class LoopController {
   invalidate() {
     this._dirty = true;
     this._armFrame();
+  }
+
+  // A deliberate direction change or interaction can use the very next
+  // display callback even if the world normally draws at a lower cadence.
+  requestInputFrame() {
+    this._nextFrame = null;
+    this.invalidate();
   }
 
   requestFrame(fn) {
@@ -212,12 +220,14 @@ export class LoopController {
 
     const time = this.now();
     // A frame queued by one of these callbacks belongs on the next refresh.
-    const tasks = [...this._frames.keys()];
-    for (const id of tasks) {
-      if (!this.active) break;
-      const fn = this._frames.get(id);
-      this._frames.delete(id);
-      if (fn) this._call(fn, [time]);
+    if (this._frames.size) {
+      const tasks = [...this._frames.keys()];
+      for (const id of tasks) {
+        if (!this.active) break;
+        const fn = this._frames.get(id);
+        this._frames.delete(id);
+        if (fn) this._call(fn, [time]);
+      }
     }
 
     if (this.active && this.onFrame) {

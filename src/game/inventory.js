@@ -32,13 +32,16 @@ export class Inventory {
     this.bus = bus;
     this.minSize = size;
     this.slots = new Array(size).fill(null);
+    this.gearRevision = 0;
   }
 
   get size() { return this.slots.length; }
 
   // The optional second listener argument tells Discovery which items may be
   // new. An empty list means removal only, no hint means read the whole bag.
-  _changed(added, removed) {
+  _changed(added, removed, amountSlot) {
+    const id = added || removed;
+    if (!id || getItem(id).equip) this.gearRevision++;
     this._pad();
     const h = this._held;
     if (h) {
@@ -47,7 +50,13 @@ export class Inventory {
       if (added === undefined || (removed && h.added?.has(removed))) h.added = undefined;
       else if (added) h.added?.add(added);
     } else if (added === undefined) this.bus?.emit('inventory');
-    else this.bus?.emit('inventory', undefined, added ? [added] : []);
+    else {
+      // Only an existing material stack can take the short UI path. Arrows,
+      // runes, food and equipment can change gear or combat recommendations.
+      const material = amountSlot != null && itemCategory(id) === 'materials' &&
+        !getItem(id).tags?.some(tag => tag === 'ammo' || tag === 'rune');
+      this.bus?.emit('inventory', material ? amountSlot : undefined, added ? [added] : []);
+    }
   }
 
   /** An instant batch (thousands of makes in one tick) holds the 'inventory'
@@ -119,10 +128,12 @@ export class Inventory {
     q = validQuality(q);
     const mk = (n) => (q ? { id, qty: n, q } : { id, qty: n });
     let remaining = qty;
+    let amountSlot;
     for (let i = 0; i < this.size && remaining > 0; i++) {
       const s = this.slots[i];
       if (s && s.id === id && (s.q || null) === q && s.qty < max) {
         const put = Math.min(max - s.qty, remaining);
+        if (put === qty) amountSlot = i;
         s.qty += put; remaining -= put;
       }
     }
@@ -138,7 +149,7 @@ export class Inventory {
     }
     const added = qty - remaining;
     if (this._log && added > 0) this._note(id, added, Infinity);
-    if (added > 0) this._changed(id);
+    if (added > 0) this._changed(id, null, amountSlot);
     return added;
   }
 
@@ -172,7 +183,7 @@ export class Inventory {
       if (s.qty <= 0) this.slots[i] = null;
     }
     if (this._log && toRemove < qty) this._note(id, toRemove - qty, first);
-    if (toRemove < qty) this._changed(null, id);
+    if (toRemove < qty) this._changed(null, id, this.slots[order[0]] ? order[0] : undefined);
     return out;
   }
 
@@ -189,7 +200,7 @@ export class Inventory {
     const take = Math.min(s.qty, qty);
     s.qty -= take;
     if (s.qty <= 0) this.slots[index] = null;
-    this._changed(null, s.id);
+    this._changed(null, s.id, s.qty > 0 ? index : undefined);
     return take;
   }
 

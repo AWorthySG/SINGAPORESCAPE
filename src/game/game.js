@@ -69,10 +69,11 @@ import { creatureCastArt, worldArtBox, worldArtMax } from '../render/sprites.js'
 import { worldCreatureScale, creatureRise } from '../render/creatureanim.js';
 import { strikeLead } from '../render/motionkit.js';
 import { footFx } from './footfx.js';
-import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
+import { CombatFx, ImpactPool, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
 import { gatherText } from '../render/gatherNotices.js';
 import { classSkillCue, landClassSkill, juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } from '../render/juice.js';
 import { findPath, findTravelRoute } from '../engine/pathfinding.js';
+import { prepareProbe, preparedProbe } from '../engine/navigation.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, MAP_ROUTE_SEARCH_LIMIT, planTravel, travelFare } from './travel.js';
 import { updateTripArrival } from './tripplanner.js';
 import { rememberDestination, routeLeg } from './destinations.js';
@@ -604,6 +605,7 @@ export class Game {
     // bosses far above them); saves keep whatever the player chose.
     this.autoCfg = { eatAt: 0.4, target: null, abilities: true, bosses: false, champions: true, priority: true, dodge: true };
     this.particles = [];
+    this._impacts = new ImpactPool();
     this.cine = new Cinematics();   // camera lead/push-in, boss entrances, region title cards
     this.minimalHud = false;        // Settings > Minimal HUD (saved with the settings)
     this.colourBlind = false; this.reduceMotion = false;   // Settings > Accessibility (saved too)
@@ -1244,25 +1246,35 @@ export class Game {
     // hit adds into the newest number of its kind (which pops again) rather
     // than stacking another over the foe's name and bar; anything else (a
     // word, a crit, a shortbow's own arrow) shows, and the oldest fades early.
-    const mine = this.effects.filter((e) => e.type === 'hitsplat' && !e.secondary && !e.gatherNotice && e.entity === entity && e.life > 120);
-    if (mine.length >= SPLAT_MAX_PER && !opts.noMerge && !opts.text && !opts.critX && dmg > 0) {
-      for (let i = mine.length - 1; i >= 0; i--) {
-        const e = mine[i];
-        if (e.text || e.critX || !(e.dmg > 0) || e.aoe !== !!opts.aoe || e.crit !== !!opts.crit || e.tint !== opts.tint) continue;
-        e.dmg += dmg;
-        e.bumps = (e.bumps || 0) + 1;
-        e.hits = (e.hits || 1) + (opts.hits || 1);
-        return;
-      }
+    let count = 0, merge = null, oldest = null;
+    for (let i = 0; i < this.effects.length; i++) {
+      const e = this.effects[i];
+      if (e.type !== 'hitsplat' || e.secondary || e.gatherNotice || e.entity !== entity || e.life <= 120) continue;
+      count++;
+      oldest ||= e;
+      if (!e.text && !e.critX && e.dmg > 0 && e.aoe === !!opts.aoe && e.crit === !!opts.crit && e.tint === opts.tint) merge = e;
+    }
+    if (count >= SPLAT_MAX_PER && merge && !opts.noMerge && !opts.text && !opts.critX && dmg > 0) {
+      merge.dmg += dmg;
+      merge.bumps = (merge.bumps || 0) + 1;
+      merge.hits = (merge.hits || 1) + (opts.hits || 1);
+      return;
     }
     // Five fan positions, so quick hits sit side by side instead of in a column.
     entity._splatN = ((entity._splatN || 0) + 1) % 5;
     // ...and each new number takes the other of two rows, so back-to-back
     // numbers never overlap even where the fan wraps round.
     entity._splatRow = entity._splatRow ? 0 : 1;
-    if (mine.length >= SPLAT_MAX_PER) for (const e of mine.slice(0, mine.length - SPLAT_MAX_PER + 1)) e.life = Math.min(e.life, 120);
-    const fx = { type: 'hitsplat', entity, dmg, crit: !!opts.crit, critX: opts.critX || 0, text: opts.text, tint: opts.tint, aoe: !!opts.aoe, weak: !!opts.weak, hits: opts.hits || 1, life: opts.critX ? 1000 : opts.below ? 1600 : 800, fan: (entity._splatN - 2) * 0.8, row: entity._splatRow, below: !!opts.below };
-    fx.maxLife = fx.life;
+    if (count >= SPLAT_MAX_PER) oldest.life = 120;
+    // A hit held until its animation lands can restore an older timer.
+    if (count > SPLAT_MAX_PER) {
+      for (const e of this.effects) {
+        if (e.type !== 'hitsplat' || e.secondary || e.gatherNotice || e.entity !== entity || e.life <= 120) continue;
+        e.life = 120;
+        if (--count === SPLAT_MAX_PER) break;
+      }
+    }
+    const fx = this._impacts.label(entity, dmg, opts, undefined, opts.critX ? 1000 : opts.below ? 1600 : 800, (entity._splatN - 2) * 0.8);
     entity._lastSplat = fx;
     this.effects.push(fx);
     hitsplatFx(this, entity, dmg, opts);   // crit stars and the screen-edge pulse on big hits
@@ -1282,8 +1294,7 @@ export class Game {
       last.critX = Math.max(last.critX, critX);
       return;
     }
-    const fx = { type: 'hitsplat', entity, dmg, hits, critX, secondary: periodic ? 'periodic' : 'splash',
-      aoe: !!opts.aoe, life: 700, maxLife: 700, fan: periodic ? -1.6 : 1.6 };
+    const fx = this._impacts.label(entity, dmg, opts, periodic ? 'periodic' : 'splash', 700, periodic ? -1.6 : 1.6);
     entity[slot] = fx;
     this.effects.push(fx);
   }
@@ -1387,7 +1398,7 @@ export class Game {
     this.camera.follow(c.x, c.y, 0.22, { width: this.world.width, height: this.world.height }, dt);
 
     for (const e of this.effects) e.life -= adt;
-    keepLive(this.effects, MAX_EFFECTS);   // in place, and capped
+    keepLive(this.effects, MAX_EFFECTS, this._impacts.release);   // in place, and capped
     if (this.shakeT > 0) this.shakeT = Math.max(0, this.shakeT - dt);
     if (this._shakeHeld && !(this.player.strikeWait > 0)) { const h = this._shakeHeld; this._shakeHeld = null; this.addShake(h.mag, h.ms); }
     // Harvest-judder timers on world objects (trees/rocks being worked).
@@ -1399,7 +1410,7 @@ export class Game {
       if (p.spin) p.rot += p.spin * adt;
       if (p.sway !== undefined) { p.sway += adt * 0.004; p.vx = Math.sin(p.sway) * 0.025; }   // leaves rock side to side as they fall
     }
-    if (this.particles.length) keepLive(this.particles);
+    if (this.particles.length) keepLive(this.particles, Infinity, this._impacts.release);
     if (!this.backgroundProgress) {
       footFx(this, this._footSt);   // dust at your feet, leaves from trees you pass
       this.updateHover();
@@ -1408,10 +1419,12 @@ export class Game {
 
   // ---------------- Particles ----------------
   _pushParticle(p) {
-    if (this.backgroundProgress) return;
-    if (this.lowFx && Math.random() < 0.6) return;   // low graphics: far fewer particles
+    if (this.backgroundProgress || (this.lowFx && Math.random() < 0.6)) {
+      this._impacts.release(p);
+      return;
+    }
     this.particles.push(p);
-    if (this.particles.length > (this.lowFx ? 80 : 300)) this.particles.shift();
+    if (this.particles.length > (this.lowFx ? 80 : 300)) this._impacts.release(this.particles.shift());
   }
 
   spawnHitSparks(entity, color, jobClass = this.jobClass) {
@@ -1419,14 +1432,15 @@ export class Game {
     const c = entity.renderCenter();
     for (let i = 0; i < 7; i++) {
       const a = Math.random() * Math.PI * 2, s = 0.04 + Math.random() * 0.08;
-      this._pushParticle({ x: c.x, y: c.y - 6, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 0.03, g: 0.0004, life: 380, maxLife: 380, size: 2 + Math.random() * 1.5, color, add: true });
+      this._pushParticle(this._impacts.spark(c.x, c.y - 6, Math.cos(a) * s, Math.sin(a) * s - 0.03, 0.0004, 380, 2 + Math.random() * 1.5, color, true));
     }
   }
 
   spawnSparkle(entity, color, n = 8) {
     const c = entity.renderCenter ? entity.renderCenter() : entity;
     for (let i = 0; i < n; i++) {
-      this._pushParticle({ x: c.x + (Math.random() - 0.5) * 18, y: c.y + (Math.random() - 0.5) * 8, vx: (Math.random() - 0.5) * 0.02, vy: -0.03 - Math.random() * 0.03, g: 0, life: 700, maxLife: 700, size: 2 + Math.random() * 2, color, add: true });
+      this._pushParticle(this._impacts.spark(c.x + (Math.random() - 0.5) * 18, c.y + (Math.random() - 0.5) * 8,
+        (Math.random() - 0.5) * 0.02, -0.03 - Math.random() * 0.03, 0, 700, 2 + Math.random() * 2, color, true));
     }
   }
 
@@ -1450,7 +1464,8 @@ export class Game {
   spawnPoof(wx, wy, color) {
     for (let i = 0; i < 5; i++) {
       const a = Math.random() * Math.PI * 2, s = 0.02 + Math.random() * 0.05;
-      this._pushParticle({ x: wx, y: wy, vx: Math.cos(a) * s, vy: -0.02 - Math.random() * 0.03, g: 0.0002, life: 450, maxLife: 450, size: 2 + Math.random() * 2, color, add: false });
+      this._pushParticle(this._impacts.spark(wx, wy, Math.cos(a) * s, -0.02 - Math.random() * 0.03,
+        0.0002, 450, 2 + Math.random() * 2, color, false));
     }
   }
 
@@ -1459,7 +1474,8 @@ export class Game {
       if (Math.random() < 0.45) {
         const wx = o.x * TILE + TILE / 2 + (Math.random() - 0.5) * 8;
         const wy = o.y * TILE + TILE / 2 - 6;
-        this._pushParticle({ x: wx, y: wy, vx: (Math.random() - 0.5) * 0.01, vy: -0.03 - Math.random() * 0.02, g: -0.00002, life: 620, maxLife: 620, size: 1.4 + Math.random() * 1.4, color: '#ffae3a', add: true, art: 'ember' });
+        this._pushParticle(this._impacts.spark(wx, wy, (Math.random() - 0.5) * 0.01, -0.03 - Math.random() * 0.02,
+          -0.00002, 620, 1.4 + Math.random() * 1.4, '#ffae3a', true, 'ember'));
       }
     }
   }
@@ -3080,6 +3096,7 @@ export class Game {
   }
 
   requestAbility(ab) {
+    if (!this._autoTrip) this.ui?.onDirectInput?.();
     if (ab.setSkill) return this.activateAbility(ab.id);
     if (!this._canUseClassTechnique(ab, true)) return;
     if (this.queuedAbility?.id === ab.id || this._queuedAbilityArm?.id === ab.id) {
@@ -6763,6 +6780,9 @@ export class Game {
       this.player.setPath([], false); // stop after current step
     }
     this.player.setAction(action);
+    // A tool can come out as soon as an action starts. The actual harvest
+    // still belongs to resolvePlayerAction on its usual tick.
+    if (GATHER_SKILL[action.type] && !this._autoTrip) this.ui?.onDirectInput?.();
     // Instant interactions respond without waiting up to one full game tick.
     if (reached && !this.player.isMoving && INSTANT_ACTIONS.has(action.type)) this.resolvePlayerAction();
     return true;
@@ -7831,9 +7851,12 @@ export class Game {
     }
     const known = cache.routes.get(npc);
     if (known && known.x === npc.x && known.y === npc.y) return known.path;
-    if (this._autoRouteBudget === 0) return null;
+    if (this._autoRouteBudget === 0) {
+      prepareProbe(this, cache, npc, opts);
+      return null;
+    }
     this._autoRouteBudget--;
-    const path = findPath(cfg, origin, npc, opts);
+    const path = preparedProbe(cache, npc) ?? findPath(cfg, origin, npc, opts);
     if (cache.routes.size >= 32) cache.routes.delete(cache.routes.keys().next().value);
     cache.routes.set(npc, { x: npc.x, y: npc.y, path });
     return path;
@@ -7850,11 +7873,17 @@ export class Game {
 
   /** Joystick / WASD: the held direction as an analogue vector (screen axes). */
   setMoveInput(x, y) {
+    const oldX = this.moveInput.x, oldY = this.moveInput.y;
     this.moveInput.x = x || 0;
     this.moveInput.y = y || 0;
+    // Let the first step, a stop or a sharp turn through the frame limiter.
+    // Continuous stick travel still respects the player's graphics settings.
+    const wasHeld = Math.hypot(oldX, oldY) >= STICK_DEAD;
+    const held = Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD;
+    if (wasHeld !== held || (held && oldX * x + oldY * y <= 0)) this.ui?.onDirectInput?.();
     // Honour even a short key press that begins and ends between frames.
     if (this.autoBattle && !this._driving && this.player.alive && !(this.playerStun > 0 || this.playerRoot > 0)
-      && Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD) this._stopAutoBattleForMove(true);
+      && held) this._stopAutoBattleForMove(true);
   }
 
   _stopAutoBattleForMove(steering = false) {
@@ -7907,7 +7936,9 @@ export class Game {
       p.path = [];           // drop any clicked route
     }
     p.running = this.canRun();
-    p.stick = { x: v.x, y: v.y };
+    p.stick ??= { x: 0, y: 0 };
+    p.stick.x = v.x;
+    p.stick.y = v.y;
   }
 
   /** Drops a close-range (range 3 or less) attack target that is well out of
@@ -7993,7 +8024,7 @@ export class Game {
   walkToFar(tile, fareLimit = Infinity, confirming = false) {
     if (!this.player.alive) return false;
     const t = this._nearestFree(tile.x, tile.y);
-    const trip = t && planTravel(this, [t], { fare: fareLimit >= MRT_FARE, details: confirming,
+    const trip = t && planTravel(this, [t], { fare: fareLimit >= MRT_FARE, details: confirming, confirming,
       maxNodes: Number.isFinite(fareLimit) && confirming ? MAP_ROUTE_SEARCH_LIMIT : undefined });
     if (confirming && (!trip || travelFare(trip.legs) !== fareLimit)) {
       this.msg('The route has changed. Preview it again before travelling.', 'system');
@@ -9933,6 +9964,7 @@ export class Game {
   _pulseAction(target) {
     this.actionPulse = { ...target, at: this.playMs };
     this.worldSelection = null;
+    this.ui?.onDirectInput?.();
   }
 
   _actionNpcs(x, y, reach) {
@@ -10076,7 +10108,7 @@ export class Game {
       return false;
     }
     this._noFoeSaid = false;
-    if (picked || foe !== cur) this._pulseAction({ kind: 'npc', ref: foe });
+    if (picked || foe !== cur || !this.worldSelection) this._pulseAction({ kind: 'npc', ref: foe });
     return foe === cur || this.attackNpc(foe);
   }
 
@@ -10246,6 +10278,7 @@ export class Game {
     if (!Number.isFinite(x) || !Number.isFinite(y) || this.ui?.modal || !this.player.alive) return;
     const steering = this._driving || Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD;
     if (steering && !touch) return;
+    this.ui?.onDirectInput?.();
     if (!steering) {
       this.worldSelection = null;
       this.actionPulse = null;

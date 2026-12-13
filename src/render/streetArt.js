@@ -1,7 +1,7 @@
 // A single high-resolution painting per design shared across its placements.
 // All drawings use pavement level, at the centre of the facade, as the origin.
 const paintings = new WeakMap();
-export function drawStreetArt(ctx, design, cx, foot, width = 128, height = 92, scale = 1) {
+export function drawStreetArt(ctx, design, cx, foot, width = 128, height = 92, scale = 1, sprites = null) {
   if (!design) return;
   let canvas = paintings.get(design);
   if (!canvas && typeof document !== 'undefined') {
@@ -17,5 +17,7 @@ export function drawStreetArt(ctx, design, cx, foot, width = 128, height = 92, s
       canvas = c;
     }
   }
-  if (canvas) ctx.drawImage(canvas, cx - width * scale / 2, foot - height * scale, width * scale, height * scale);
+  if (!canvas) return;
+  const w = width * scale, h = height * scale;
+  if (!sprites?.draw(canvas, cx - w / 2, foot - h, w, h)) ctx.drawImage(canvas, cx - w / 2, foot - h, w, h);
 }
