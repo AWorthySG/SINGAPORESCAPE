@@ -4,9 +4,8 @@
 //  - Training: for each life skill, the best node or recipe at your level and
 //    its XP an hour, best first. A node's is the skill guide's (xprate.js: an
 //    hour of auto gather there, with whole trees, seams and schools, walking
-//    and regrowth counted), so the two windows agree. Recipes and Agility
-//    course obstacles use the guide's XP per action at an assumed pace.
-//    Fetching supplies and walking between obstacles take extra time.
+//    and regrowth counted), so the two windows agree. Instant recipes use
+//    an explicit comparison volume. Courses quote a crossing, not a pace.
 //  - Hunting: monsters near your fight level whose race your weapon is strong
 //    against (races.js), and the regions with the most monsters at your level.
 //  - Gear: for each slot, the best piece you could wear now that beats what you
@@ -34,6 +33,8 @@ import { islandMethods } from './islandxp.js';
 // plots grow on their own clock, so the hourly figures cover the beds only.
 const ISLAND_SKILLS = ISLAND_LIFE.map((s) => s.id);
 export const TRAIN_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'thieving', 'agility', 'smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'wau', 'enchanting', 'tinkering', ...ISLAND_SKILLS, ...ISLAND_TRADES.map(({ id }) => id)];
+// Instant batches have no hourly limit. Keep the familiar volume as a
+// comparison across recipes, labelled with its assumption wherever shown.
 export const ACTIONS_PER_HOUR = Math.round(TICKS_AN_HOUR * MAKE_SPEED);
 const nodeSkills = new Set(Object.values(GATHER_SKILL));
 
@@ -45,15 +46,15 @@ export function xpPerHour(game, skill, xp) {
   return Math.round(each * TICKS_AN_HOUR * pace);
 }
 
-/** The best training spots for a skill at your level (two at most), most XP an
- *  hour first: [{ skill, name, level, xp, xph, rough, objIds?, npcId?, regions, recipe? }]
- *  (`rough`: xph is the rough "up to", not the skill guide's figure). */
+/** Rank gathering spots by estimated hourly XP and Agility by XP per crossing.
+ *  `each` is the current reward, `xp` keeps the original catalogue amount.
+ *  A course has no continuous pace. A recipe's xph assumes ACTIONS_PER_HOUR. */
 export function trainingFor(game, skill, n = 2) {
   const lvl = game?.skills?.level?.(skill) || 1;
   // An island skill's activities: an hour of each at its paced length (islandxp.js), as its panel shows it.
   if (ISLAND_SKILLS.includes(skill)) {
     return islandMethods(game, skill).filter((m) => m.level <= lvl).sort((a, b) => b.perHour - a.perHour || b.level - a.level).slice(0, n)
-      .map((m) => ({ skill, name: m.name, level: m.level, xp: m.xp, xph: Math.round(m.perHour), rough: false, island: true, regions: [] }));
+      .map((m) => ({ skill, name: m.name, level: m.level, xp: m.xp, each: m.xp, xph: Math.round(m.perHour), rough: false, island: true, regions: [] }));
   }
   const out = [];
   const gather = gatherSources().filter((s) => s.skill === skill && s.level <= lvl && s.xp > 0);
@@ -61,21 +62,25 @@ export function trainingFor(game, skill, n = 2) {
     // XP each alone put the rift eel (more a fish) above the dragon arowana,
     // which pays more an hour: rank by the hour, as the guide shows it.
     const r = xpRate(game, s);
-    // A course can pay one crossing a tick at most. Other sources without a
-    // repeatable pace, such as raincaps after a shower, shouldn't displace brews.
+    // A course obstacle cannot be repeated until the lap is done. Sources
+    // such as raincaps after a shower shouldn't displace repeatable brews.
     if (!r && skill !== 'agility') continue;
     out.push({ skill, name: s.spot && s.spot !== s.name ? `${s.name} (${s.spot})` : s.name, level: s.level, xp: s.xp,
-      xph: Math.round(r ? r.perHour : actionXp(game, s) * TICKS_AN_HOUR), rough: !r, objIds: s.objIds, npcId: s.npcId, regions: s.objIds ? regionsOf(game, s.objIds) : [] });
+      each: actionXp(game, s), xph: r ? Math.round(r.perHour) : null, rough: !r, objIds: s.objIds, npcId: s.npcId, regions: s.objIds ? regionsOf(game, s.objIds) : [] });
   }
   if (!out.length && skill !== 'farming') {
     for (const r of recipesFor(skill)) {
       if (r.level > lvl || !(r.xp > 0)) continue;
-      out.push({ skill, name: recipeLabel(r), level: r.level, xp: r.xp, xph: Math.round(recipeActionXp(game, r) * ACTIONS_PER_HOUR), rough: true, objIds: r.stations.length ? r.stations : null,
+      const each = recipeActionXp(game, r);
+      // A bonfire lights once. Every further log feeds the same fire.
+      const repeat = r.kind === 'burn' ? recipeActionXp(game, r, { tending: true }) : each;
+      const xph = Math.round(repeat === each ? each * ACTIONS_PER_HOUR : each + repeat * (ACTIONS_PER_HOUR - 1));
+      out.push({ skill, name: recipeLabel(r), level: r.level, xp: r.xp, each, repeat, xph, rough: true, objIds: r.stations.length ? r.stations : null,
         regions: r.stations.length ? regionsOf(game, r.stations) : [], recipe: r, inputs: r.inputs });
     }
   }
-  // Most XP an hour first; among equals the higher level (usually the better reward).
-  out.sort((a, b) => b.xph - a.xph || b.level - a.level);
+  const rank = skill === 'agility' ? 'each' : 'xph';
+  out.sort((a, b) => b[rank] - a[rank] || b.level - a.level);
   // One spot per node kind (a fishing spot lists each catch).
   const seen = new Set(), pick = [];
   for (const e of out) {

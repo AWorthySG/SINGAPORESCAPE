@@ -3956,7 +3956,8 @@ input[type="range"]:focus-visible { outline: 3px solid var(--aw-sun); outline-of
    (Under .sg-text, so its colour beats .sg-text span's grey.) */
 .sg-text .sgx-xp {
   display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; vertical-align: 1px;
-  background: #e6f5dc; color: #2f6a1f; border: 1.5px solid var(--aw-ink); font-size: var(--fs-xs); font-weight: 800; white-space: nowrap;
+  background: #e6f5dc; color: #2f6a1f; border: 1.5px solid var(--aw-ink); font-size: var(--fs-xs); font-weight: 800;
+  max-width: calc(100% - 6px); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere;
 }
 /* ...and beside it, about what an hour there pays at your level (xprate.js), in blue. */
 .sg-text .sgx-xph { background: #e3eefb; color: #24508a; }

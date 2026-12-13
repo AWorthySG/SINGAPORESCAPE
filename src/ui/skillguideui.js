@@ -35,10 +35,11 @@ import { toolLadder } from '../game/tools.js';
 import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEVEL_HAUL_TOP, LEVEL_HAUL_SURE } from '../game/levelhaul.js';
 import { MAX_LEVEL, levelProgress, maxLevelFor, xpToNext } from '../data/xp.js';
 import { xpRate, actionXp } from '../game/xprate.js';
+import { xpText } from '../game/skillset.js';
 import { rememberViewportRows } from './slotgrid.js';
 import {
   SKILL_GUIDES, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, guideEntries, patchToTend, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
-  regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras, recipeToolsFor,
+  gatherXpUnit, recipeXpUnit, regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras, recipeToolsFor,
 } from '../game/skillguide.js';
 
 export const PAGE = 30;
@@ -105,7 +106,7 @@ export function realXp(game, skill, xp, result) {
   return recipeActionXp(game, { skill, xp, output: { id: result } });
 }
 /** That XP as a badge beside a row's name. */
-export const xpBadge = (n, each = true) => `<span class="sgx-xp" title="Experience you get${each ? ' for each one' : ''}">+${formatNumber(Math.round(n))} xp${each ? ' each' : ''}</span>`;
+export const xpBadge = (n, each = true) => unitXpBadge(n, each ? 'each' : '');
 /** About how much XP an hour at a gathering source pays you now (xprate.js),
  *  as a second badge, with what it counts on hover; '' where there's no
  *  honest figure (above your level, an Agility course). Per catch alone made a
@@ -117,7 +118,7 @@ export function xpHourBadge(game, s) {
   const r = xpRate(game, s);
   if (!r) return '';
   // An hour at the top end runs to billions: "12.7B" reads better than "12690M".
-  return `<span class="sgx-xp sgx-xph" title="${esc(r.why)}">≈ ${shortNumber(r.perHour)} xp/hr</span>`;
+  return `<span class="sgx-xp sgx-xph" title="${esc(r.why)} · ${xpText(r.perHour)} XP/hr">≈ ${shortNumber(Math.round(r.perHour))} xp/hr</span>`;
 }
 // What the badge counts, said once above a list that shows it: phones have no
 // hover, so its title alone left them guessing.
@@ -136,19 +137,12 @@ const XPH_COUNTS = {
 export function xpHourNote(skill) {
   const tooled = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology'].includes(skill);
   if (skill === 'farming') return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> covers shared beds with Auto Gather. It counts ${XPH_COUNTS[skill]}. Seeded crops show XP for planting and each crop harvested.</div>`;
-  return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b>: about what an hour there pays you now${tooled ? ', with auto gather and the best tool you carry' : ''}.`
+  return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> estimates a steady hour at your current level${tooled ? ' with Auto Gather and the best tool you carry' : ''}.`
     + `${XPH_COUNTS[skill] ? ` It counts ${XPH_COUNTS[skill]}.` : ''} Golden hours${tooled ? `, rested XP${skill === 'fishing' || skill === 'hunter' ? ', bait' : ''} and night bonuses` : ' and rested XP'} come on top.</div>`;
 }
 
-// Several drops can share an award. Use the same unit on the skill
-// list and each item's source page, including incidental drops.
-const gatherXpUnit = {
-  foraging: 'per pick', farming: 'per pick', herblore: 'per patch', hunter: 'per catch',
-  thieving: 'per theft', mining: 'per swing', diving: 'per catch', archaeology: 'per dig',
-};
 function sourceXpBadge(game, s) {
-  const xp = actionXp(game, s), unit = gatherXpUnit[s.skill];
-  return unit ? unitXpBadge(xp, unit) : xpBadge(xp);
+  return unitXpBadge(actionXp(game, s), gatherXpUnit[s.skill] || 'each');
 }
 
 function sourceRowHTML(game, s, st) {
@@ -193,15 +187,16 @@ function recipeXpBadge(game, r) {
   if (r.harvestXp) {
     const [action, unit] = r.kind === 'hive' ? ['stock', 'jar'] : r.kind === 'pen' ? ['feed', 'collected'] : ['plant', 'picked'];
     const harvest = realXp(game, r.skill, r.harvestXp);
-    return `<span class="sgx-xp" title="Experience for the first action and each item collected">+${formatNumber(Math.round(xp))} xp to ${action} · +${formatNumber(Math.round(harvest))} each ${unit}</span>`;
+    return `<span class="sgx-xp" title="Experience for the first action and each item collected">+${xpText(xp)} xp to ${action} · +${xpText(harvest)} each ${unit}</span>`;
   }
-  const unit = r.kind === 'orchid' ? 'per pot cycle' : r.kind === 'cross' ? 'per cross'
-    : r.kind === 'bird' ? 'per auto session' : r.kind === 'burn' ? 'to light' : r.output?.qty > 1 ? 'per batch' : '';
-  return unit ? unitXpBadge(xp, unit) : xpBadge(xp);
+  const badge = unitXpBadge(xp, recipeXpUnit(r));
+  if (r.kind !== 'burn') return badge;
+  const tending = recipeActionXp(game, r, { tending: true });
+  return tending === xp ? badge : badge + unitXpBadge(tending, 'per added log');
 }
 
 function unitXpBadge(xp, unit) {
-  return `<span class="sgx-xp" title="Experience at your current level, before temporary bonuses">+${formatNumber(Math.round(xp))} xp ${unit}</span>`;
+  return `<span class="sgx-xp" title="Experience at your current level before temporary bonuses and the XP cap">+${xpText(xp)} xp${unit ? ' ' + unit : ''}</span>`;
 }
 
 function recipeRowHTML(game, r, { showSkill = false, sourceActions = false, patches } = {}) {
@@ -446,7 +441,8 @@ export function skillListHTML(game, skill, st) {
   }
   const shown = st.shown || PAGE;
   const html = rows.slice(0, shown).map((f) => f()).join('');
-  return { total: rows.length, html: `<div class="cx-count">${formatNumber(rows.length)} ${rows.length === 1 ? 'entry' : 'entries'}${rows.length > shown ? `, showing ${formatNumber(shown)}` : ''}</div>`
+  const capNote = lvl >= maxLevelFor(skill) ? '<div class="modal-hint">XP is capped. The amounts below let you compare activities.</div>' : '';
+  return { total: rows.length, html: `<div class="cx-count">${formatNumber(rows.length)} ${rows.length === 1 ? 'entry' : 'entries'}${rows.length > shown ? `, showing ${formatNumber(shown)}` : ''}</div>` + capNote
     + (html.includes('sgx-xph"') ? xpHourNote(skill) : '') + (html || '<div class="modal-hint">Nothing matches.</div>') + pagedMore(shown, rows.length) };
 }
 
@@ -513,10 +509,10 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   const nodes = by('node').sort((a, b) => a.source.level - b.source.level);
   if (nodes.length) {
     const hours = nodes.some((n) => xpRate(game, n.source));
-    from += `<h4>Gathered</h4>` + (hours ? '<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b>: about what an hour there pays you now, with auto gather and the best tool you carry, as its skill guide counts it.</div>' : '') + nodes.map((n) => {
+    from += `<h4>Gathered</h4>` + (hours ? '<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> estimates all XP at the source before temporary bonuses and the XP cap. Travel and waiting can vary.</div>' : '') + nodes.map((n) => {
       const s = n.source, ok = game.skills.level(s.skill) >= s.level;
       const zs = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : [];
-      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${formatNumber(Math.round(actionXp(game, s)))} xp ${gatherXpUnit[s.skill] || 'each'}${n.chance < 0.999 ? ` · ${chanceText(n.chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpHourBadge(game, s)}</b>`
+      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xpText(actionXp(game, s))} xp ${gatherXpUnit[s.skill] || 'each'}${n.chance < 0.999 ? ` · ${chanceText(n.chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpHourBadge(game, s)}</b>`
         + `<span>${s.tool ? `Needs ${esc(TOOL_NAMES[s.tool] || s.tool)} · ` : ''}&#128205; ${regionsText(zs)}</span></span>`
         + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
     }).join('');

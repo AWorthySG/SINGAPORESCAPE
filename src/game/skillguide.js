@@ -36,7 +36,7 @@ import { PERK_TRACKS, PERK_EVERY } from '../data/perks.js';
 import { SLAYER_TASKS, SLAYER_REWARDS } from '../data/slayer.js';
 import { LIFE_STAGES, LIFE_STAGES_ADV, LIFE_STAGES_WILD } from '../data/lifeskills.js';
 import { BONE_IDS, boneXp, ALTAR_XP_MULT } from '../data/bones.js';
-import { COOKING, GEM_TABLE, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX, FIRE_XP, makeXp } from './skilling.js';
+import { COOKING, GEM_TABLE, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, FIRE_XP, makeXp } from './skilling.js';
 import { fireSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { XP_RATE } from '../config.js';
 import { resourceXpMult } from './skillset.js';
@@ -71,14 +71,14 @@ export const SKILL_GUIDES = {
   ...Object.fromEntries(ISLAND_TRADES.map((s) => [s.id, { use: s.desc,
     ...(TRADE_WORKSHOPS[s.id] ? { where: [TRADE_WORKSHOPS[s.id].objId] } : {}),
   }])),
-  woodcutting: { use: `Logs feed Firemaking, Fletching and Construction. Find rare endgame trees from level ${resourceLevel(100)} and cut Empyrean figs in the Shadow Rift at level ${resourceLevel(EMPYREAN_LEVEL)}. Each tree holds 10 to 20 logs, and about one swing in 20 brings the whole tree down at once: ten times the logs left in it, with XP for every log.` },
-  mining: { use: `Smelt ore into bars for Smithing and use gems and gold in Crafting. Rare veins open from level ${resourceLevel(100)}, up to the Empyrean lodes in the Celestial Peaks at level ${resourceLevel(EMPYREAN_LEVEL)}. Each rock holds 10 to 20 ores, and about one swing in 20 breaks the whole seam free at once: ten times the ore left in it, with XP for every ore.` },
-  fishing: { use: `Raw fish are cooked into food that heals you in a fight. Each kind of spot holds one fish, so where you fish picks the fish: the list below says where each is. From level ${resourceLevel(100)}, rare spots in the far regions give the endgame fish. Now and then a school of fish (a dark swirl on the water) visits a spot near you for half a minute: fish there and you may land the whole school, 250 to 751 fish at once. And at any spot, about one catch in 20 turns out to be a smaller school of the fish you hooked: 10 to 140 at once.` },
-  hunter: { use: `Pelts, skins and hides become armour; meat is cooked into food. From level ${resourceLevel(100)}, hunting grounds in the far regions give the catches for the endgame brews. About one catch in 20 springs the trap on a whole flock, nest or herd at once: 10 to 140 catches, with XP for every one.` },
-  diving: { use: `Follow the Shell shallows signs from Sentosa MRT and stand on a mask tile by the water. Dive the reefs for shells, sea glass and coral (shops buy them), and pearls from the oyster beds for pearl jewellery. A dive lasts your breath, then you come up for air: your level and dive gear (a snorkel, a mask, fins and on up) let you stay down longer. From level ${resourceLevel(100)}, reefs in the far regions. About one dive in 20 finds a whole reef bed at once: 10 to 140 catches, with XP for each, and now and then a sunken chest.` },
+  woodcutting: { use: `Logs feed Firemaking, Fletching and Construction. Find rare endgame trees from level ${resourceLevel(100)} and cut Empyrean figs in the Shadow Rift at level ${resourceLevel(EMPYREAN_LEVEL)}. Each ordinary tree holds 10 to 20 logs. A lucky chop brings the whole tree down at once for ten times the logs left, with XP for every log. The chance starts at 5% and rises with your level and axe.` },
+  mining: { use: `Smelt ore into bars for Smithing and use gems and gold in Crafting. Rare veins open from level ${resourceLevel(100)}, up to the Empyrean lodes in the Celestial Peaks at level ${resourceLevel(EMPYREAN_LEVEL)}. Each rock holds 10 to 20 ores. A lucky swing breaks the whole seam free at once for ten times the ore left, with XP for every ore. The chance starts at 5% and rises with your level and pickaxe.` },
+  fishing: { use: `Raw fish are cooked into food that heals you in a fight. Each kind of spot holds one fish, so where you fish picks the fish: the list below says where each is. From level ${resourceLevel(100)}, rare spots in the far regions give the endgame fish. Now and then a school of fish (a dark swirl on the water) visits a spot near you for half a minute: fish there and you may land the whole school, 250 to 751 fish at once. Any spot can also yield a smaller school of 10 to 140 fish. The chance starts at 5% and rises with your level and fishing tool.` },
+  hunter: { use: `Pelts, skins and hides become armour; meat is cooked into food. From level ${resourceLevel(100)}, hunting grounds in the far regions give the catches for the endgame brews. A trap can catch a whole flock, nest or herd of 10 to 140 at once, with XP for every catch. The chance starts at 5% and rises with your level.` },
+  diving: { use: `Follow the Shell shallows signs from Sentosa MRT and stand on a mask tile by the water. Dive the reefs for shells, sea glass and coral (shops buy them), and pearls from the oyster beds for pearl jewellery. A dive lasts your breath, then you come up for air: your level and dive gear (a snorkel, a mask, fins and on up) let you stay down longer. From level ${resourceLevel(100)}, reefs in the far regions. A whole reef bed gives 10 to 140 catches at once, with XP for each. The chance starts at 5% and rises with your level. You can also find a sunken chest.` },
   tinkering: { use: 'At a tinker\'s bench (the lumber yards in Kampong Glam and Kranji, or Pulau Ubin’s Boatbuilders’ Yard) hammer Smithing\'s bars into cogs, take spare gear apart for scrap, fine and boss parts (Take apart), and build gadgets that help your life skills: an ore sorter, a log winch, a tide clock, a spring trap, a dowsing compass, a bellows pump, a seed drill, fire bellows, a tinker\'s toolkit for the making skills, a pollinator drone for your hives, and for the island skills a camera rig (Photography) and a tide chart (Sailing). Carry one and it gives its skill a small boost; it wears with use, and a repair kit in your pack patches it up.', where: ['tinker_bench'] },
   enchanting: { use: `Mine rune essence from deposits across the island, starting at the outcrop by MacRitchie Reservoir. Use it at an enchanting table to make runes for Magic, glyphs and charms. Bind glyphs onto your gear at the table (Bind glyphs): Ember, Frost and Storm on weapons and jewellery, Ward, Thorns and Renewal on armour. Gear upgrades can carry glyphs over, and a weapon takes two from level ${SECOND_SOCKET_LEVEL}. Glyphs past tier I take crystals from Mining; charms take old finds from Archaeology; arcane shards from bosses and champions empower, lift out or transmute a bound glyph. At level ${resourceLevel(EMPYREAN_LEVEL)}, make tier VII glyphs using Empyrean ore, nacre and dawn-silk paper, or Empyrean charms using prism glass and simurgh pinions.`, where: ['enchanting_table', 'essence_crystal'] },
-  archaeology: { use: 'Start at the museum teaching trench in Chinatown. Dig the island\'s heritage sites for pottery shards, old coins and other finds, and now and then an encrusted relic. Clean relics at the restoration bench in Chinatown (you need a soft brush), then give the restored pieces to Curator Siti beside it: each site\'s three pieces make a museum set, with coins, XP, a title, and relics a little likelier from then on. You can dig with your hands; a trowel makes you faster. Everyday and ancient things only. About one dig in 20 hits a rich layer: 10 to 140 finds at once.', where: ['restoration_bench'] },
+  archaeology: { use: 'Start at the museum teaching trench in Chinatown. Dig the island\'s heritage sites for pottery shards, old coins and other finds, and now and then an encrusted relic. Clean relics at the restoration bench in Chinatown (you need a soft brush), then give the restored pieces to Curator Siti beside it: each site\'s three pieces make a museum set, with coins, XP, a title, and relics a little likelier from then on. You can dig with your hands; a trowel makes you faster. Everyday and ancient things only. A rich layer gives 10 to 140 finds at once. The chance starts at 5% and rises with your level.', where: ['restoration_bench'] },
   orchids: { use: 'Start at the Botanic orchid house in Bukit Timah, west of the MRT. Buy seedlings from a farm shop, pot one in an empty pot (tap it) and it blooms on its own clock; then cut its sprays, for coins, for Textile Arts\' orchid dye and for Photography\'s orchid house picture. Cut blooms now and then leave a keiki (a seedling) to pot again. When two kinds that make a hybrid bloom in the same house, cross them at the house\'s board for hybrid seedlings: a hybrid\'s first bloom registers it in the Orchid Registry (a Collection log page), with coins and XP, and the nursery sells its seedlings from then on. Build a shade-house beside your kampong home with Construction for more pots of your own. Auto gather cuts and repots for you, pot after pot.', where: ['orchid_board'] },
   beekeeping: { use: 'Keep bees at the twelve apiaries round the island (the first is just outside Kampong Glam) and, once built with Construction, at your kampong home. Put a hive frame in an empty hive; the bees fill it on their own clock, then calm them with a bee smoker and lift it out for honey and beeswax, now and then propolis or royal jelly. Farmer Lim (in Kampong Glam and Kranji) sells frames and smokers; a workbench builds frames from planks and wax. Home hives make the honey of the flowers growing in your patches nearby, and a working hive helps nearby crops give an extra one now and then. Honey goes into dishes, beeswax into candles and frames, propolis and royal jelly into brews.',
     where: [...APIARIES.map((a) => a.hive), HOME_HIVE] },
@@ -163,7 +163,7 @@ export function gatherSources() {
     } else if (d.type === 'rock') {
       const gives = d.gemRock ? GEM_TABLE.map((g) => ({ id: g.id, chance: share(GEM_TABLE, g) }))
         : [{ id: d.gives, chance: 1 }, ...GEM_TABLE.map((g) => ({ id: g.id, chance: 0.012 * share(GEM_TABLE, g), rare: true }))];
-      add({ key: id, skill: 'mining', name: d.name, level: d.level, xp: d.xp, tool: 'pickaxe', respawn: d.respawn, lasts: d.depleteChance ? Math.round(1 / d.depleteChance) : 0, objIds: [id], gives,
+      add({ key: id, skill: 'mining', name: d.name, level: d.level, xp: d.xp, tool: 'pickaxe', respawn: d.endless ? 0 : d.respawn, lasts: d.endless ? 0 : (ROCK_ORES_MIN + ROCK_ORES_MAX) / 2, objIds: [id], gives,
         note: d.gemRock ? 'Each swing chips out one gem' : 'A rare gem now and then (more often at higher level)' });
     } else if (d.type === 'fishing') {
       const all = d.catches || [];
@@ -282,13 +282,28 @@ export const recipeLabel = (r) => r.label || `${r.output?.qty > 1 ? `${r.output.
 /** Recipes for one skill, by level. */
 export const recipesFor = (skill) => allRecipes().filter((r) => r.skill === skill).sort((a, b) => a.level - b.level || recipeLabel(a).localeCompare(recipeLabel(b)));
 
+// The same activity can appear in For you, a skill list and several item pages.
+// Extra drops don't necessarily pay extra XP (e.g. two crops from one pick).
+export const gatherXpUnit = {
+  foraging: 'per pick', farming: 'per pick', herblore: 'per patch', hunter: 'per catch',
+  thieving: 'per theft', mining: 'per swing', diving: 'per catch', archaeology: 'per dig',
+  woodcutting: 'per chop', fishing: 'per fish', agility: 'per crossing',
+};
+export function recipeXpUnit(r) {
+  if (r.kind === 'orchid') return 'per pot cycle';
+  if (r.kind === 'cross') return 'per cross';
+  if (r.kind === 'bird') return 'per auto session';
+  if (r.kind === 'burn') return 'to light';
+  return r.output?.qty > 1 ? 'per batch' : 'each';
+}
+
 /** XP for one action at the player's current level, before temporary bonuses,
  *  lucky rolls and the cap. A batch earns XP once regardless of its yield. */
-export function recipeActionXp(game, recipe) {
+export function recipeActionXp(game, recipe, { tending = false } = {}) {
   const { skill, kind, output } = recipe;
   let xp = recipe.xp || 0;
   if (kind === 'burn') {
-    xp = Math.round((xp || 40) * FIRE_XP) * fireSpecialtyRate(game, recipe.inputs[0].id, false);
+    xp = Math.round((xp || 40) * FIRE_XP) * fireSpecialtyRate(game, recipe.inputs[0].id, tending);
   } else if (kind === 'orchid' || kind === 'cross') {
     // The catalogue keeps each orchid's unlock-level figure. Start from its
     // unscaled cycle instead so the current level's multiple applies once.

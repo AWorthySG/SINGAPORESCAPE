@@ -7,27 +7,38 @@ import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { formatNumber, shortNumber } from '../core/utils.js';
 import { itemIconSVG } from '../render/icons.js';
-import { bestSpotsFor } from '../game/skillguide.js';
-import { TRAIN_SKILLS, trainingFor, preyFor, strongRaces, weaponName, gearUpgrades } from '../game/foryou.js';
+import { bestSpotsFor, gatherXpUnit, recipeXpUnit } from '../game/skillguide.js';
+import { TRAIN_SKILLS, ACTIONS_PER_HOUR, trainingFor, preyFor, strongRaces, weaponName, gearUpgrades } from '../game/foryou.js';
+import { xpText } from '../game/skillset.js';
+import { maxLevelFor } from '../data/xp.js';
 import { coinNotes } from '../game/economy.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const where = (zs, n = 2) => (zs.length ? esc(zs.slice(0, n).join(', ')) + (zs.length > n ? ` +${zs.length - n}` : '') : '');
 
+function trainingXp(s) {
+  const unit = s.island ? 'per run' : s.recipe ? recipeXpUnit(s.recipe) : gatherXpUnit[s.skill];
+  const each = `${xpText(s.each)} xp ${unit || 'each'}`;
+  const tending = s.repeat != null && s.repeat !== s.each ? ` · ${xpText(s.repeat)} xp per added log` : '';
+  if (s.xph == null) return each + ' · lap bonus separate';
+  const volume = s.recipe ? ` at ${formatNumber(ACTIONS_PER_HOUR)} ${s.recipe.kind === 'burn' ? 'logs' : s.recipe.output?.qty > 1 ? 'batches' : 'crafts'}` : '';
+  return `${each}${tending} · ≈ ${shortNumber(s.xph)} xp/h${volume}`;
+}
+
 /** The whole For you page. */
 export function forYouHTML(game) {
   if (!game?.skills) return '<div class="modal-hint">Nothing to suggest yet.</div>';
-  let html = '<div class="cp-intro">What suits you right now, from your levels and what you wear. XP an hour at a tree, rock, spot or trap is an hour of auto gather there, as its skill guide counts it; '
-    + 'for making it is a rough "up to" (fetching and banking are not counted); for Sailing, Photography, Textile Arts and Music it is their best activity played at a steady pace.</div>';
+  let html = '<div class="cp-intro">XP uses your current level and class before temporary bonuses. Gathering assumes Auto Gather in a dense area. Island activities assume a steady pace. '
+    + 'Crafting is instant. Hourly examples assume you have enough supplies for the stated number of crafts, batches or logs.</div>';
   // ---- Training ----
   html += '<section class="cx-sec"><h3 class="ency-h3">Train your skills</h3>';
   for (const skill of TRAIN_SKILLS) {
-    const spots = trainingFor(game, skill, 1);
     const lvl = game.skills.level(skill);
-    const s = spots[0];
+    const capped = lvl >= maxLevelFor(skill);
+    const s = !capped && trainingFor(game, skill, 1)[0];
     html += `<div class="ency-line ency-train"><span><b><span class="ency-link" role="button" tabindex="0" data-ency="skill:${esc(skill)}">${esc(SKILL_BY_ID[skill]?.name || skill)}</span> ${formatNumber(lvl)}</b>` +
-      (s ? `: ${esc(s.name)} <small>(lvl ${formatNumber(s.level)} · ${s.rough ? 'up to ~' : '≈ '}${shortNumber(s.xph)} xp/h${s.regions.length ? ` · ${where(s.regions)}` : ''})</small>`
-        : ' <small>nothing at this level yet</small>') + '</span>' +
+      (s ? ` · ${esc(s.name)} <small>(lvl ${formatNumber(s.level)} · ${esc(trainingXp(s))}${s.regions.length ? ` · ${where(s.regions)}` : ''})</small>`
+        : capped ? ' <small>Max level · XP capped</small>' : ' <small>nothing at this level yet</small>') + '</span>' +
       (s?.objIds ? `<button type="button" class="wm-go" data-go="${esc(s.objIds.join(','))}">Go</button>` : s?.npcId ? `<button type="button" class="wm-go" data-npc="${esc(s.npcId)}">Go</button>` : '') + '</div>';
   }
   html += '</section>';
