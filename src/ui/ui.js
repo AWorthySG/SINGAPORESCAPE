@@ -25,7 +25,7 @@ import { openBank, openShop } from './tradeui.js';
 import { deferSlotArt, rememberViewportRows, showViewportRows } from './slotgrid.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { openCraftingTracker } from './craftingtrackerui.js';
-import { displayGearTier, gearSlotLabel, openGearComparison, openGearSlot } from './gearcompareui.js';
+import { displayGearTier, gearLevelText, gearSlotLabel, openGearComparison, openGearSlot } from './gearcompareui.js';
 import { openLoadouts } from './loadoutui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { craftingChecklist } from '../game/craftingtracker.js';
@@ -2614,11 +2614,13 @@ export class UI {
     const item = getItem(id), eq = item.equip;
     const t = displayGearTier(id);
     const req = meetsReq(id, this.game.skills);
-    const reqTxt = Object.entries(eq.req || {}).filter(([, l]) => l > 1).map(([k, l]) => `${capitalize(k)} ${l}`).join(', ');
+    const reqTxt = escapeHtml(gearLevelText(eq, req.ok ? null : this.game.skills));
+    const reqLine = reqTxt ? `<div class="gt-req ${req.ok ? 'ok' : 'no'}">Needs ${reqTxt}${req.ok ? ' ✓' : ''}</div>` : '';
     const rk = this.game.equipment.masteryRank(id), lines = this.game.equipment.enchantLines(id, copy), rl = this.game.equipment.refineLevel(id, copy);
     // A boss's signature weapon: whose it is and which class it's made for.
     const sig = item.signature;
-    let html = (sig ? `<div class="gt-sig">${escapeHtml(CLASS_BY_ID[sig.classId].name)} signature weapon · ${escapeHtml(getNpc(sig.boss).name)}</div>` : '')
+    let html = (req.ok ? '' : reqLine)
+      + (sig ? `<div class="gt-sig">${escapeHtml(CLASS_BY_ID[sig.classId].name)} signature weapon · ${escapeHtml(getNpc(sig.boss).name)}</div>` : '')
       + signatureAbilitiesHTML(item)
       // An ordinary weapon's special attack: signature ones are described just above.
       + (item.spec && !item.spec.signature ? `<div class="gt-spec"><b>Special · ${escapeHtml(item.spec.name)}</b> · ${item.spec.cost}% Special energy: `
@@ -2632,7 +2634,7 @@ export class UI {
       + glyphTipHTML(this.game, id)   // glyphs bound on it, and what they do (enchantui.js)
       + `<div class="gt-stats">${this._gearStats(id, false, copy, q, gearWorthNotes(this.game, id, copy, q))}</div>`
       + `<div class="gt-tier">#${t.rank} of ${t.of} ${eq.slot === 'weapon' ? weaponStyle(id) + ' weapons' : isTackleBox(id) ? 'tackle boxes' : eq.slot + ' items'}</div>`;
-    if (reqTxt) html += `<div class="gt-req ${req.ok ? 'ok' : 'no'}">Needs ${reqTxt}${req.ok ? ' ✓' : ''}</div>`;
+    if (req.ok) html += reqLine;
     if (sig && sigBarred(this.game.jobClass, id)) return html + `<div class="gt-req no">Made for ${escapeHtml(CLASS_BY_ID[sig.classId].name)}s only: a trophy for you</div>`;
     if (eq.classId) {
       const own = this.game.jobClass === eq.classId;
@@ -3300,12 +3302,12 @@ export class UI {
         const it = getItem(id);
         const req = meetsReq(id, g.skills);
         const blocked = incompatibility(id);
-        const reqTxt = Object.entries(it.equip.req || {}).filter(([, l]) => l > 1).map(([k, l]) => `${capitalize(k)} ${l}`).join(', ');
+        const reqTxt = escapeHtml(gearLevelText(it.equip));
         let tag = '';
         if (id === worn) tag = '<span class="gear-tag worn">Wearing</span>';
         else if (g.inventory.count(id)) tag = '<span class="gear-tag own">In pack</span>';
         else if (g.bank.count(id)) tag = '<span class="gear-tag own">In bank</span>';
-        if (!req.ok) tag += `<span class="gear-tag lock">Needs ${req.missing.map((m) => `${capitalize(m.skill)} ${m.lvl}`).join(', ')}</span>`;
+        if (!req.ok) tag += `<span class="gear-tag lock">Needs ${reqTxt}</span>`;
         if (blocked) tag += `<span class="gear-tag lock">${blocked}</span>`;
         if (id === best) tag += '<span class="gear-tag best">★ Best in slot</span>';
         else if (id === bestNow) tag += '<span class="gear-tag best now">★ Best you can wear now</span>';

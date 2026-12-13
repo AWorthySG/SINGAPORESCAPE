@@ -31,6 +31,8 @@ export function levelNews(game, skill, from, to) {
   for (const g of gearReqs()) {
     const need = g.req[skill];
     if (!need || !opened(need)) continue;
+    const combat = ITEMS[g.id].equip.combatLevel;
+    if (combat && (game?.skills?.combatLevel?.() ?? 0) < combat) continue;
     // Only what your class can put on: its armour family and its weapon types.
     if (game?.jobClass && (!canWear(game.jobClass, g.id) || !canWield(game.jobClass, g.type))) continue;
     const others = Object.entries(g.req).every(([s, l]) => s === skill || (game?.skills?.level?.(s) || 1) >= l);

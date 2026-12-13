@@ -29,7 +29,7 @@ import { installHomecoming } from './homecoming.js';
 import { installRegionalHunts } from './regionalHunts.js';
 import { installFieldEncounters } from './fieldEncounters.js';
 import { canInhabit, nearWater, waterRange } from './habitats.js';
-import { compareGear, deltaText, gearRating, effectiveRating, weaponStyle } from './gear.js';
+import { compareGear, deltaText, gearRating, effectiveRating, meetsReq, weaponStyle } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
 import { applyBestGear, wornSnapshot, wornChanges } from './bestpick.js';
 import { baseGearGame } from './gearscore.js';
@@ -7991,7 +7991,8 @@ export class Game {
     if (Object.keys(ITEMS).some((id) => /_quiver$/.test(id) && owns(id))) return;
     const tier = getItem(w).equip.grip?.tier || 'bronze';
     if (tier === 'aworthy' || getItem(w).highTier) return;   // Workshop quivers are crafted separately.
-    const q = ITEMS[`${tier}_quiver`] ? `${tier}_quiver` : 'bronze_quiver';
+    const matching = `${tier}_quiver`;
+    const q = ITEMS[matching] && this._canEquipNow(matching) ? matching : 'bronze_quiver';
     this.equipment.set('shield', q);
     this.msg(`You sling on ${aOrAn(getItem(q).name.toLowerCase())} to go with your ${getItem(w).name.toLowerCase()}.`, 'level');
   }
@@ -8067,7 +8068,7 @@ export class Game {
   _canEquipNow(id) {
     const it = getItem(id), eq = it.equip;
     if (!eq || it.tool) return false;
-    for (const [sk, lvl] of Object.entries(eq.req || {})) if (this.skills.level(sk) < lvl) return false;
+    if (!meetsReq(id, this.skills).ok) return false;
     const cls = this.jobClass && CLASS_BY_ID[this.jobClass];
     if (cls && eq.weaponType && !canWield(cls.id, eq.weaponType)) return false;
     if (cls && sigBarred(cls.id, id)) return false;   // another class's signature weapon
@@ -8132,11 +8133,11 @@ export class Game {
     const eq = item.equip;
     if (!eq && (Rounds.isArrow(s.id) || Rounds.isRound(s.id))) return this.loadRounds(index);   // arrows and rounds go in the ammo slot
     if (!eq) { this.msg(`You can't wield the ${item.name.toLowerCase()}.`); return; }
-    for (const [sk, lvl] of Object.entries(eq.req || {})) {
-      if (this.skills.level(sk) < lvl) {
-        this.msg(`You need ${capitalize(sk)} level ${lvl} to wear this.`);
-        return;
-      }
+    const { missing } = meetsReq(s.id, this.skills);
+    if (missing.length) {
+      const needs = missing.map(({ skill, lvl }) => `${SKILL_BY_ID[skill]?.name || capitalize(skill)} level ${lvl}`);
+      this.msg(`You need ${needs.join(' and ')} to wear this.`);
+      return;
     }
     // Job classes: only your class's weapon type can be wielded (tools are fine).
     const cls = this.jobClass && CLASS_BY_ID[this.jobClass];

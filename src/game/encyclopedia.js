@@ -11,6 +11,7 @@
 import { ITEMS, getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
 import { SKILLS } from '../data/skills.js';
+import { gearRequirementText } from './gear.js';
 import { chebyshev } from '../core/utils.js';
 import { CODEX_IDS, championSpawn } from './codex.js';
 import { RESOURCE_CATS, resourceCat, itemSources } from './skillguide.js';
@@ -55,7 +56,7 @@ export function itemKind(id) {
   const it = getItem(id), eq = it.equip;
   if (it.tool === 'rod') return 'Fishing tool';
   if (eq) {
-    const req = Object.entries(eq.req || {}).map(([s, l]) => `${s === 'attack' ? 'Melee' : s[0].toUpperCase() + s.slice(1)} ${l}`).join(', ');
+    const req = gearRequirementText(eq);
     const what = eq.weaponType === 'casting_rod' ? 'Fisher combat weapon'
       : eq.slot === 'weapon' ? (eq.weaponType || 'weapon').replace(/_/g, ' ') : eq.tackleBox ? 'tackle box slot' : `${eq.slot} slot`;
     return `${what[0].toUpperCase()}${what.slice(1)}${req ? ` · ${req}` : ''}`;

@@ -34,8 +34,7 @@ import { STAT_LABELS, swingBeats, meetsReq, compareGear, deltaText, weaponStyle 
 import { baseGearGame } from '../game/gearscore.js';
 import { gearMarker } from '../game/gearmark.js';
 import { gearMarkIcon } from './gearmarkui.js';
-import { displayGearTier, gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
-import { SKILL_BY_ID } from '../data/skills.js';
+import { displayGearTier, gearCompareButtonHTML, gearLevelText, openGearComparison } from './gearcompareui.js';
 import { modalReturnTask } from './taskreturn.js';
 import { watchListArt } from './slotgrid.js';
 
@@ -155,12 +154,14 @@ export function gearFactsHTML(game, id) {
   const slot = tackle ? 'tackle box' : eq.slot;
   const kind = eq.slot === 'weapon' ? `${STYLE_NAME[weaponStyle(id)] || ''} weapons` : tackle ? 'tackle boxes' : `${slot} pieces`;
   const rank = t.rank ? `#${formatNumber(t.rank)} of ${formatNumber(t.of)} ${kind}` : '';
-  let wear = '';
+  let wear = eq.combatLevel ? `Needs ${esc(gearLevelText(eq))}` : '';
   if (game?.skills) {
     const m = meetsReq(id, game.skills);
-    if (!m.ok) wear = `Needs ${m.missing.map((x) => `${SKILL_BY_ID[x.skill]?.name || x.skill} ${formatNumber(x.lvl)} (you have ${formatNumber(game.skills.level(x.skill))})`).join(', ')}`;
-    else if (game._canEquipNow && !game._canEquipNow(id)) wear = 'Not for your class';
-    else wear = 'You can wear it';
+    if (!m.ok) wear = `<span class="gear-tag lock">Needs ${esc(gearLevelText(eq, game.skills))}</span>`;
+    else {
+      const status = game._canEquipNow && !game._canEquipNow(id) ? 'Not for your class' : 'You can wear it';
+      wear = [wear, status].filter(Boolean).join(' · ');
+    }
   }
   let vs = '';
   const cmp = game?.equipment ? compareGear(id, baseGearGame(game).equipment, null, null, game.combatMode?.() || null) : null;
@@ -180,7 +181,7 @@ export function gearFactsHTML(game, id) {
   }
   return '<section class="ency-gearbox"><h4 class="ency-h4">As gear</h4>' +
     `<div class="ency-stats">${stats.map(([value, label]) => `<span class="ency-stat"><b>${esc(value)}</b> ${esc(label)}</span>`).join('')}</div>` +
-    `<div class="cx-note">${[rank, wear].filter(Boolean).map(esc).join(' · ')}</div>` +
+    `<div class="cx-note">${[esc(rank), wear].filter(Boolean).join(' · ')}</div>` +
     (vs ? `<div class="cx-note ency-vs"><span>${vs}</span>${gearCompareButtonHTML(id)}</div>` : '') + '</section>';
 }
 

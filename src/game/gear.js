@@ -99,15 +99,28 @@ function masteredRating(id, equipment, copy = 'main', q = null) {
   return gearRating(id, equipment.itemBonuses ? equipment.itemBonuses(id, copy, q) : undefined);
 }
 
-/** Can the player wear it yet? Lists any skill levels still missing. */
+/** Combat is the overall level on the character panel, never an XP skill
+ *  or the highest individual skill used for encounter scaling. */
+export function gearLevelRequirements(eq) {
+  const requirements = Object.entries(eq?.req || {});
+  if (eq?.combatLevel) requirements.unshift(['combat', eq.combatLevel]);
+  return requirements;
+}
+
+export function gearSkillLevel(skills, skill) {
+  return skill === 'combat' ? (skills.combatLevel?.() ?? 0) : skills.level(skill);
+}
+
+export function gearRequirementText(eq) {
+  return gearLevelRequirements(eq).map(([skill, level]) =>
+    `${skill === 'attack' ? 'Melee' : skill[0].toUpperCase() + skill.slice(1)} ${level}`).join(', ');
+}
+
+/** Can the player wear it yet? Lists any levels still missing. */
 export function meetsReq(id, skills) {
   const missing = [];
-  const eq = getItem(id).equip;
-  if (eq?.combatLevel && (skills.combatLevel?.() ?? 0) < eq.combatLevel) {
-    missing.push({ skill: 'combat', lvl: eq.combatLevel });
-  }
-  for (const [skill, lvl] of Object.entries(eq?.req || {})) {
-    if (skills.level(skill) < lvl) missing.push({ skill, lvl });
+  for (const [skill, lvl] of gearLevelRequirements(getItem(id).equip)) {
+    if (gearSkillLevel(skills, skill) < lvl) missing.push({ skill, lvl });
   }
   return { ok: missing.length === 0, missing };
 }

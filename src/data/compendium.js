@@ -874,8 +874,12 @@ export const CHAPTERS = [
         id: 'gear-tiers', title: 'Gear tiers',
         summary: 'Equipment levels from Bronze through A-Worthy.',
         body: [
-          'Weapons and armour come in metal tiers. Each needs a level in the skill it uses (Defence for armour, your fighting skill for weapons):',
-          () => ({ table: { head: ['Tier', 'Level'], rows: gearTierRows() } }),
+          'Each metal tier requires a minimum skill level. Train Defence for plate armour and the matching fighting skill for weapons.',
+          () => ({ table: { head: ['Tier', 'Skill level'], rows: gearTierRows() } }),
+          () => {
+            const eq = ITEMS.eternal_platebody.equip;
+            return `**Eternal combat gear**, including fitted pieces, requires both **overall Combat ${num(eq.combatLevel)}** and **level ${num(eq.req.defence)} in every skill listed** on the item.`;
+          },
           'Bows, staves and wands follow the same ladder in wood, and bosses add their own unique pieces. The **Gear Guide** ranks every piece in a slot, best first; a green ▲ badge in your bag marks gear **Equip best** would wear in place of yours, and a red ▼ gear it would leave in the bag.',
           'Each class has a piece of equipment at fighting skill 60 and a Gilded version at 165. Find both under **Class equipment** at a crafting table, or defeat bosses and champions in the appropriate tier for a chance at your class’s piece. Look up the item in the Item Encyclopedia to see its current sources.',
           `Workshop sets range from **${HIGH_TIERS[0].name}** at Crafting ${num(workshopLevel(HIGH_TIERS[0].level))} to **${HIGH_TIERS.at(-1).name}** at Crafting ${num(workshopLevel(HIGH_TIERS.at(-1).level))}. Open a tier at a crafting table to see its material and the gear your class can use. Turn off **Ready only** to browse locked recipes. You can make the materials from Empyrean resources or earn them from bosses. See [[empyrean-life-skills]] for the recipes and bosses.`,

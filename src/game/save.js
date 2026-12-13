@@ -509,16 +509,13 @@ function exchangeRetiredLoot(data) {
   }
 }
 
-/** Carry over existing Riders' progression when the job moves to melee. */
-function migrateDeliveryRider(game, data) {
-  const id = 'delivery_rider';
-  if (game.jobClass !== id || data.deliveryRiderMelee === true) return;
+const needsRiderMigration = (data) => data.jobClass === 'delivery_rider' && data.deliveryRiderMelee !== true;
 
-  const { skills, equipment, attrs } = game;
-  // Before this change Rider combat XP went into Agility. Use that amount as
-  // the Melee floor and keep the original skill for courses and movement.
-  skills.xp.attack = Math.max(skills.xp.attack, Math.min(skills.xp.agility, maxXpFor('attack')));
-  skills.xp.strength = skills.xp.attack;
+/** Carry over existing Riders' gear when the job moves to melee. */
+function migrateDeliveryRider(game, data) {
+  if (!needsRiderMigration(data)) return;
+
+  const { skills, equipment, attrs, jobClass: id } = game;
   // Their old combat attribute points are free to spend on Strength.
   attrs.dex = 0;
 
@@ -563,33 +560,47 @@ function migrateDeliveryRider(game, data) {
   if (converted.size) game.msg('Your replaced equipment is in the bank. Your current outfit has matching melee gear.', 'system');
 }
 
-// Fitted gear inherits the A-Worthy flag and requirements. Move only worn
-// copies, leaving mastery, glyphs and both hands' upgrade records in place.
-function bankLockedAWorthy(game) {
+// Only revalidate tiers whose requirements changed, including fieldwork copies.
+// Starter outfits can intentionally include gear above the player's level.
+function bankLockedGear(game) {
   const { equipment, skills } = game;
-  const slots = new Set();
+  const slots = new Set(), notices = new Set();
   for (const slot of EQUIP_SLOTS) {
-    const id = equipment.get(slot);
-    if (ITEMS[id]?.aworthy && !meetsReq(id, skills).ok) slots.add(slot);
+    const id = equipment.get(slot), item = ITEMS[id];
+    const combatLevel = item?.equip?.combatLevel;
+    if ((!item?.aworthy && !combatLevel) || meetsReq(id, skills).ok) continue;
+    slots.add(slot);
+    notices.add(item.aworthy
+      ? `A-Worthy gear now requires level ${AWORTHY_WEAR_LEVEL} in its listed skills.`
+      : `Eternal gear now requires Combat level ${combatLevel} and level ${combatLevel} in its listed skills.`);
   }
   if (!slots.size) return;
   // A second weapon needs a matching main hand. Ordinary shields can stay.
   if (slots.has('weapon') && ITEMS[equipment.get('shield')]?.equip?.slot === 'weapon') slots.add('shield');
+  // Move worn copies only. Mastery, glyphs and both hands' upgrade records stay intact.
   for (const slot of slots) {
     game.bank.deposit(equipment.get(slot), 1, equipment.qualityIn(slot));
     equipment.clearSlot(slot);
   }
   game.saveSoon = true;
-  game.msg(`A-Worthy gear now requires level ${AWORTHY_WEAR_LEVEL} in its listed skills. Your unequipped gear is in the bank with its upgrades intact.`, 'system');
+  game.msg(`${[...notices].join(' ')} Your unequipped gear is in the bank with its upgrades intact.`, 'system');
 }
 
 function loadFields(game, data) {
+  // Combat level depends on the class's Dance formula and final Melee XP.
+  game.jobClass = typeof data.jobClass === 'string' ? data.jobClass : null;
   game.skills.loadSave(data);
+  if (needsRiderMigration(data)) {
+    // Riders used to train Agility in combat. Keep that XP and match it in Melee.
+    const { xp } = game.skills;
+    xp.attack = Math.max(xp.attack, Math.min(xp.agility, maxXpFor('attack')));
+    xp.strength = xp.attack;
+  }
   game.inventory.load(data.inventory);
   game.equipment.load(data.equipment);
   game.bank.load(data.bank);
   assignLegacyQuality(game);   // old saves' per-item quality tally goes onto the copies you own
-  bankLockedAWorthy(game);     // before calculating max HP or fitting class-specific off-hands
+  bankLockedGear(game);     // before calculating max HP or fitting class-specific off-hands
 
   let p = data.player || {};
   // A revised gathering site can have an object on a player's former standing
@@ -675,8 +686,6 @@ function loadFields(game, data) {
     if (!Array.isArray(data.blessings) && !game.activePrayers.size) game.activePrayers = new Set(starterBlessings(game.skills.prayer, game.combatMode?.() || 'melee'));
     game.prayerPoints = typeof data.prayerPoints === 'number' && data.prayerPoints >= 0 ? Math.min(data.prayerPoints, game.maxPrayer()) : game.maxPrayer(); }
   game.running = data.settings?.running ?? game.running;
-  // Job class: older saves pick one on their next visit.
-  game.jobClass = typeof data.jobClass === 'string' ? data.jobClass : null;
   // A Priest or a Zealot casts only its own elements: a save from before they had
   // them (or any other spell not its class's) loads onto the class's first.
   game.player.spell = classSpell(game.jobClass, game.player.spell).id;

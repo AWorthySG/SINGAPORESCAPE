@@ -1,9 +1,11 @@
 import { getItem } from '../data/items.js';
+import { SKILL_BY_ID } from '../data/skills.js';
+import { formatNumber } from '../core/utils.js';
 import { NO_SHIELD_CLASSES, noShieldMsg } from '../data/classes.js';
 import { carrySummary } from '../game/carry.js';
 import { canCompareGear, gearComparison, gearRequirements } from '../game/gearcomparison.js';
 import { canDualPair, corsairParang, isTackleBox, isTwoHanded, takesQuiver } from '../game/equipment.js';
-import { gearBySlot, tierOf } from '../game/gear.js';
+import { gearBySlot, gearLevelRequirements, gearSkillLevel, tierOf } from '../game/gear.js';
 import { qualityName, qualityRank } from '../game/loot.js';
 import { ammoKind, classUsesGuns, isArrow, isRound } from '../game/rounds.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
@@ -29,6 +31,16 @@ export function displayGearTier(id) {
   const isBox = isTackleBox(id);
   const list = gearBySlot().shield.filter((piece) => isTackleBox(piece) === isBox);
   return { rank: list.indexOf(id) + 1, of: list.length };
+}
+
+/** Show all required levels together. On detail views, point out each shortfall. */
+export function gearLevelText(eq, skills = null) {
+  return gearLevelRequirements(eq).filter(([, needed]) => needed > 1).map(([skill, needed]) => {
+    const name = skill === 'combat' ? 'Combat' : SKILL_BY_ID[skill]?.name || skill;
+    const current = skills && gearSkillLevel(skills, skill);
+    const short = current != null && current < needed ? ` (you have ${formatNumber(current)})` : '';
+    return `${name} ${formatNumber(needed)}${short}`;
+  }).join(' and ');
 }
 
 const number = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });

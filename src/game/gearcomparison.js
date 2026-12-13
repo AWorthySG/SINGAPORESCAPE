@@ -4,7 +4,7 @@ import { ITEMS, getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { planCarry } from './carry.js';
 import { canDualPair, isTackleBox, isTwoHanded, offhandBlocked, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
-import { STAT_LABELS, compareGear, swingBeats, weaponStyle } from './gear.js';
+import { STAT_LABELS, compareGear, gearLevelRequirements, gearSkillLevel, swingBeats, weaponStyle } from './gear.js';
 import { baseGearGame, dpsWith, stowsOffhand } from './gearscore.js';
 import { validQuality } from './loot.js';
 import { glyphLabel } from './enchanting.js';
@@ -18,9 +18,10 @@ export function gearRequirements(game, item, slot, main) {
   const { equip: eq, id } = item;
   const cls = CLASS_BY_ID[game.jobClass];
   const checks = [];
-  for (const [skill, needed] of Object.entries(eq.req || {})) {
-    const level = game.skills.level(skill);
-    checks.push({ label: `${SKILL_BY_ID[skill]?.name || skill} level ${needed}`, detail: `You have ${level}`, met: level >= needed });
+  for (const [skill, needed] of gearLevelRequirements(eq)) {
+    const level = gearSkillLevel(game.skills, skill);
+    const name = skill === 'combat' ? 'Combat' : SKILL_BY_ID[skill]?.name || skill;
+    checks.push({ label: `${name} level ${needed}`, detail: `You have ${level}`, met: level >= needed });
   }
   if (item.signature) {
     const name = CLASS_BY_ID[item.signature.classId].name;
