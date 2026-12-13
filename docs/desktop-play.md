@@ -16,6 +16,14 @@ Open **Session statistics** or choose **Session** in the Log. Set a target level
 
 ## Graphics and power
 
+**Device profile** starts on Automatic. The game estimates your device when it opens using mobile and touch information, screen size and a battery reading when available. Resizing the browser leaves your profile alone. A laptop on an external display can look like a desktop, so you can choose Laptop or Desktop yourself. The choice stays in this browser.
+
+- **Desktop** uses automatic graphics, Match profile, Full speed and High density.
+- **Laptop** uses automatic graphics, a 60 FPS limit, Adaptive power and automatic resolution.
+- **Phone** includes tablets and uses automatic graphics, touch-friendly pacing and the immersive HUD.
+
+All three start with background progress on and the 30 FPS battery limit off. Your individual adjustments take priority. Use **Restore recommendations** in Display to reapply the current profile.
+
 **Automatic** adapts detail to active play. With **Match profile** it starts at 60 FPS and can move higher when the display and drawing time allow it. Choose 30, 60, 90, 120, 144 or Unlimited to set your own limit. Browser and display limits still apply. A power limit takes priority.
 
 **Adaptive** power use slows world drawing during Auto Gather, first to 30 FPS and then to 15 after 15 seconds without input. **Full speed** keeps the regular limit during gathering. **Save power** caps active play at 30 FPS. Combat and skill timers keep their normal speed. Background progress must be enabled to continue supported actions away from the window. Suspension by the browser or operating system can require catch-up.
