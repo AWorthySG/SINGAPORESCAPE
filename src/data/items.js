@@ -693,6 +693,7 @@ const RAW = {
 
 // ---- Generated tiered equipment (weapons + armour, bronze -> rune) ----
 // Existing hand-authored ids are preserved (the loop skips anything already defined).
+export const ETERNAL_WEAR_LEVEL = 300;
 const _METALS = [
   { k: 'bronze', n: 'Bronze', ra: 1, rd: 1, m: 1.0, v: 1 },
   { k: 'iron', n: 'Iron', ra: 1, rd: 1, m: 1.5, v: 2.4 },
@@ -707,7 +708,7 @@ const _METALS = [
   { k: 'jade', n: 'Jade', ra: 130, rd: 130, m: 19, v: 2000 },
   { k: 'starmetal', n: 'Starmetal', ra: 170, rd: 170, m: 24, v: 3600 },
   { k: 'celestial', n: 'Celestial', ra: 220, rd: 220, m: 30, v: 6500 },
-  { k: 'eternal', n: 'Eternal', ra: 300, rd: 300, m: 40, v: 12000 },
+  { k: 'eternal', n: 'Eternal', ra: ETERNAL_WEAR_LEVEL, rd: ETERNAL_WEAR_LEVEL, m: 40, v: 12000 },
 ];
 export const COMBAT_METALS = _METALS.map(({ k }) => k);
 const _WEAPONS = [
@@ -864,7 +865,7 @@ for (const [id, name, special, effect] of [
   examine: `Special rounds for pistols, sniper rifles and service carbines, as strong as rune rounds (+16 shot power), and ${effect}. `
     + 'Sold at the Archery Emporium and found in treasure caskets; they are never smithed.' };
 // Ranged armour sets above dragonhide.
-for (const [tier, label, lvl, mult, vmul] of [['starhide', 'Starhide', 120, 3.5, 30], ['eternalhide', 'Eternal hide', 250, 8, 300]]) {
+for (const [tier, label, lvl, mult, vmul] of [['starhide', 'Starhide', 120, 3.5, 30], ['eternalhide', 'Eternal hide', ETERNAL_WEAR_LEVEL, 8, 300]]) {
   for (const [t, name, slot, ranged, def] of [['coif', 'coif', 'head', 8, 6], ['body', 'body', 'body', 20, 16], ['chaps', 'chaps', 'legs', 14, 10], ['vambraces', 'vambraces', 'hands', 6, 4]]) {
     RAW[`${tier}_${t}`] = { name: `${label} ${name}`, icon: '🦺', value: Math.round((ranged + def) * 100 * vmul / 10), examine: `${label} ${name}, shimmering and light.`,
       equip: { slot, req: { ranged: lvl }, bonuses: { ranged: Math.round(ranged * mult), defence: Math.round(def * mult) } } };
@@ -875,7 +876,7 @@ for (const [id, name, lvl, magic, magicStr, value] of [['jade_staff', 'Jade staf
   ['celestial_staff', 'Celestial staff', 220, 115, 14, 4000000], ['eternal_staff', 'Eternal staff', 300, 160, 20, 12000000]]) {
   RAW[id] = { name, icon: '🪄', value, examine: 'A staff of immense power.', equip: { slot: 'weapon', combatType: 'magic', req: { magic: lvl }, bonuses: { magic, magicStr, speed: 4 } } };
 }
-for (const [tier, label, lvl, mult, vmul] of [['astral', 'Astral', 100, 4, 30], ['eternal', 'Eternal', 250, 9, 300]]) {
+for (const [tier, label, lvl, mult, vmul] of [['astral', 'Astral', 100, 4, 30], ['eternal', 'Eternal', ETERNAL_WEAR_LEVEL, 9, 300]]) {
   for (const [t, name, slot, magic, mstr] of [['hat', 'hat', 'head', 6, 1], ['robe_top', 'robe top', 'body', 10, 1], ['robe_bottom', 'robe bottom', 'legs', 8, 1]]) {
     RAW[`${tier}_${t}`] = { name: `${label} ${name}`, icon: '🥼', value: Math.round(magic * 1000 * vmul / 10), examine: `${label} robes woven with starlight.`,
       equip: { slot, req: { magic: lvl }, bonuses: { magic: Math.round(magic * mult), magicStr: Math.round(mstr * mult), defence: Math.round(4 * mult) } } };
@@ -1658,7 +1659,6 @@ for (const { id, base, name, group } of AWORTHY_EQUIPMENT) {
 // displayed Combat level reaches 300. Set both gates after deriving stats
 // and workshop variants, then let fitted copies inherit them. Gathering
 // tools retain their separate tool-skill rules.
-export const ETERNAL_WEAR_LEVEL = 300;
 for (const [id, item] of Object.entries(RAW)) {
   if (!item.equip || item.tool || !/^eternal(?:hide)?_/.test(id)) continue;
   const req = Object.fromEntries(Object.entries(item.equip.req || {})

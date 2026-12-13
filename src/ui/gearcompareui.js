@@ -39,7 +39,7 @@ export function gearLevelText(eq, skills = null) {
     const name = skill === 'combat' ? 'Combat' : SKILL_BY_ID[skill]?.name || skill;
     const current = skills && gearSkillLevel(skills, skill);
     const short = current != null && current < needed ? ` (you have ${formatNumber(current)})` : '';
-    return `${name} ${formatNumber(needed)}${short}`;
+    return `${name} ${needed}${short}`;
   }).join(' and ');
 }
 
