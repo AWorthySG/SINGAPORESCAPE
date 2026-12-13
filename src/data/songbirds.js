@@ -24,7 +24,7 @@
 // The rules live in src/game/songbirds.js; the bird corner's hooks and board
 // are placed at run time there.
 
-import { resourceLevel, resourceTier } from './resourcelevels.js';
+import { alignResourceXp, resourceLevel, resourceTier } from './resourcelevels.js';
 
 // ---------------- The birds ----------------
 // [id, name, local name, tier, price (a fledgling), feed (a crop), xp (a session,
@@ -47,6 +47,7 @@ const BIRDS = [
 
 export const SONGBIRDS = BIRDS.map(([id, name, local, tier, price, feed, xp, maxSong, colours, examine]) => ({
   id, name, local, level: resourceLevel(tier), price, feed, xp, maxSong, colours, examine }));
+alignResourceXp(SONGBIRDS);
 export const BIRD_BY_ID = Object.fromEntries(SONGBIRDS.map((b) => [b.id, b]));
 
 // ---------------- Training ----------------

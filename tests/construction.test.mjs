@@ -81,10 +81,12 @@ test('Construction is a making skill with planks, nails, bricks and furniture at
     for (const id of [t.plank, t.nails, t.furniture]) assert.ok(ITEMS[id], `${id} is an item`);
     assert.ok(ITEMS[t.log]?.tags.includes('log'), `${t.plank} comes from a log (${t.log})`);
     assert.ok(ITEMS[t.bar], `${t.nails} come from a bar (${t.bar})`);
-    // Nails: fifteen from a bar at an anvil, for less Smithing XP a bar than the tier's other pieces.
+    // Nails: fifteen from a bar, at the same level and XP as smelting that bar.
     const nail = SMITH.find((r) => r.result === t.nails);
     assert.ok(nail && nail.bar === t.bar && nail.qty === 15 && nail.barCount === 1, `${t.nails} at the anvil`);
-    assert.equal(nail.level, SMELT.find((r) => r.result === t.bar).level, t.nails);
+    const smelt = SMELT.find((r) => r.result === t.bar);
+    assert.equal(nail.level, smelt.level, t.nails);
+    assert.equal(nail.xp, smelt.xp, t.nails);
     assert.equal(CONSTRUCT.find((r) => r.result === t.plank).level, t.level, t.plank);
     const best = Math.max(...SMITH.filter((r) => r.bar === t.bar && r.result !== t.nails && !r.upgrade).map((r) => r.xp / r.barCount));
     assert.ok(nail.xp <= best, `${t.nails}: ${nail.xp} xp a bar, never more than the tier's best piece (${best})`);

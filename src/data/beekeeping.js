@@ -23,7 +23,7 @@
 // construction) read what's here.
 
 import { towardTop } from './xp.js';
-import { resourceGrowth, resourceLevel } from './resourcelevels.js';
+import { alignResourceXp, resourceGrowth, resourceLevel } from './resourcelevels.js';
 
 export const SMOKER = 'smoker';   // the bee smoker's tool tag
 export const FRAME = 'hive_frame';
@@ -80,6 +80,8 @@ const TABLE = [
 export const APIARIES = TABLE.map(([id, name, level, honey, honeyName, value, color, flower, station, offset, fill, stockXp, harvestXp, region, examine]) => ({
   id, name, level: resourceLevel(level), honey, honeyName, value, color, flower, station, offset, fill, region, examine,
   stockXp, harvestXp, hive: `hive_${id}` }));
+alignResourceXp(APIARIES, 'stockXp');
+alignResourceXp(APIARIES, 'harvestXp');
 export const APIARY_BY_ID = Object.fromEntries(APIARIES.map((a) => [a.id, a]));
 export const APIARY_BY_HONEY = Object.fromEntries(APIARIES.map((a) => [a.honey, a]));
 export const HOME_HIVE = 'home_hive';

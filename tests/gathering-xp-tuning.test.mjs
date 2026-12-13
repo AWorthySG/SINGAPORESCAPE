@@ -3,6 +3,77 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OBJECTS } from '../src/data/objects.js';
 import { CROPS, cropFor } from '../src/data/trades.js';
+import { Skills } from '../src/game/skillset.js';
+import { xpForLevel } from '../src/data/xp.js';
+import { allRecipes, gatherSources, recipeActionXp } from '../src/game/skillguide.js';
+import { actionXp } from '../src/game/xprate.js';
+import { ORDERS } from '../src/data/hawkering.js';
+import { PATTERNS, PHOTO_ASSIGNMENTS, TUNES, VOYAGES } from '../src/data/islandlife.js';
+import { TEXTILE_PROJECTS } from '../src/data/textiles.js';
+import { SAILING_PRACTICE } from '../src/data/sailing.js';
+import { PHOTO_WALKS } from '../src/data/photowalks.js';
+import { MUSIC_PROJECTS } from '../src/data/islandmusic.js';
+
+test('Paper mulberry matches Angsana and both improve on Oak', () => {
+  const game = { skills: new Skills(null) };
+  const tree = (id) => gatherSources().find((s) => s.key === id);
+  const mulberry = tree('paper_mulberry'), angsana = tree('angsana');
+  assert.equal(mulberry.level, angsana.level);
+  assert.equal(mulberry.xp, angsana.xp);
+  assert.ok(mulberry.xp >= 162.1 && mulberry.xp > tree('oak').xp);
+  game.skills.xp.woodcutting = xpForLevel(mulberry.level);
+  assert.equal(actionXp(game, mulberry), actionXp(game, angsana));
+  const firewood = allRecipes().filter((r) => r.kind === 'burn' && ['mulberry_log', 'angsana_logs'].includes(r.inputs[0].id));
+  assert.equal(firewood.length, 2);
+  for (const jobClass of [null, 'berserker']) {
+    game.jobClass = jobClass;
+    assert.equal(recipeActionXp(game, firewood[0]), recipeActionXp(game, firewood[1]));
+  }
+});
+
+function assertProgression(name, rows) {
+  const sorted = [...rows].sort((a, b) => a.level - b.level);
+  for (const [i, row] of sorted.entries()) {
+    assert.ok(row.xp > 0 && Number.isFinite(row.xp), name);
+    if (!i) continue;
+    const prev = sorted[i - 1];
+    const detail = `${name} L${prev.level} (${prev.xp}) → L${row.level} (${row.xp})`;
+    if (row.level === prev.level) assert.equal(row.xp, prev.xp, detail);
+    else assert.ok(row.xp > prev.xp, detail);
+  }
+}
+
+test('regular actions have one reward per unlock and a higher reward at the next unlock', () => {
+  // A fixed player level and no class bonuses isolate the resource itself.
+  const game = { skills: new Skills(null) };
+  const groups = new Map();
+  const add = (key, level, xp) => {
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ level, xp });
+  };
+  for (const s of gatherSources()) {
+    const pickpocket = s.skill === 'thieving' && !s.objIds;
+    add(pickpocket ? 'pickpocket' : s.skill, s.level, actionXp(game, s));
+  }
+  for (const r of allRecipes()) {
+    if (r.skill === 'prayer') continue;
+    // Restoring a relic, planting a seed and crossing a hybrid are distinct
+    // actions from digging, harvesting and growing a complete orchid.
+    const key = ['restore', 'farm', 'cross'].includes(r.kind) ? r.kind : r.skill;
+    add(key, r.level, recipeActionXp(game, r));
+    if (r.harvestXp) {
+      const harvest = r.kind === 'farm' ? 'farming' : r.kind + '-harvest';
+      add(harvest, r.level, game.skills.xpAtLevel(r.skill, r.harvestXp, 'resource'));
+    }
+  }
+  for (const [name, rows] of groups) assertProgression(name, rows);
+  assertProgression('serving', ORDERS);
+  assertProgression('textile arts', [...PATTERNS, ...TEXTILE_PROJECTS]);
+  assertProgression('sailing', [...VOYAGES, ...SAILING_PRACTICE]);
+  assertProgression('album', PHOTO_ASSIGNMENTS);
+  assertProgression('photo walks', PHOTO_WALKS);
+  assertProgression('music', [...TUNES, ...MUSIC_PROJECTS]);
+});
 
 test('regional gathering sites pay between their neighbours per ordinary action', () => {
   // Use the final object XP that resolvers and the guide read. Walking, resets

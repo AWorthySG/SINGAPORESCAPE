@@ -25,7 +25,7 @@
 // Fletching do (tools/balance/productionxp.mjs). Kept free of items.js:
 // items.js reads tinkerItems() from here.
 import { TOOL_TIERS } from './tooltiers.js';
-import { resourceLevel, resourceTier, spaceResources } from './resourcelevels.js';
+import { alignResourceXp, resourceLevel, resourceTier, spaceResources } from './resourcelevels.js';
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -108,7 +108,7 @@ export function tinkerRecipes() {
     out.push({ result: gadgetId(kind, G.id), qty: 1, inputs: [G.cogs, ...G.parts, K.mat], level: G.level, xp: G.xp, group: 'gadgets', choice: true });
   }
   out.push({ result: REPAIR_KIT, qty: 1, inputs: [['steel_cogs', 2], [SCRAP, 2]], level: REPAIR_LEVEL, xp: 120, group: 'kits', choice: true });
-  return out;
+  return alignResourceXp(out);
 }
 export const TINKER_RECIPES = tinkerRecipes();
 

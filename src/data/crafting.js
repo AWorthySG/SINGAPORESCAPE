@@ -10,7 +10,7 @@ import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_EQUIPMENT, HIGH_TIERS, high
 import { ARMOUR_SIDEGRADE_RECIPES } from './armourAlternatives.js';
 import { WEAPON_SIDEGRADE_RECIPES } from './weaponSidegrades.js';
 import { ACCESSORY_SIDEGRADE_RECIPES } from './accessorySidegrades.js';
-import { spaceWorkshop } from './resourcelevels.js';
+import { alignResourceXp, spaceWorkshop } from './resourcelevels.js';
 
 // Keep the original level 425 XP rate for finished gear. Making one of the
 // two or three materials it needs gives half the XP of a non-weapon piece.
@@ -166,3 +166,4 @@ export const CRAFT = [
   ...spaceWorkshop(BEE_CRAFT),
   ...spaceWorkshop(upgrades),
 ];
+alignResourceXp(CRAFT);

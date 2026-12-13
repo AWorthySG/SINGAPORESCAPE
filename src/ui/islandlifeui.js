@@ -123,7 +123,7 @@ export function openIslandSkill(ui, skill, { back } = {}) {
         + '<h3>Album and commissions</h3><p>Collect a print on your first visit. Return on another day for a paid postcard commission.</p>' +
         PHOTO_ASSIGNMENTS.map((p) => {
           const collected = book.photos.includes(p.id), done = islandClaimed(game, 'photo:' + p.id);
-          const hint = collected && lvl >= p.level ? (done ? 'Print collected · Submitted today' : 'Print collected · ' + islandPayout(game, skill, Math.round(p.xp * 1.5)) + ' coins for a new postcard') : 'Level ' + p.level;
+          const hint = collected && lvl >= p.level ? (done ? 'Print collected · Submitted today' : 'Print collected · ' + islandPayout(game, skill, p.orderCoins) + ' coins for a new postcard') : 'Level ' + p.level;
           return row(`<img class="island-assignment-art" src="${photoThumbnail(game, p.id) || islandPhotoArt(p)}" alt="">` + p.name, hint + ' · ' + p.detail,
             done ? '' : atIslandSite(game, p, p.range)
               ? button('Open camera', 'camera:', lvl < p.level || !game.photoCamera) : go(p));
@@ -150,7 +150,7 @@ export function openIslandSkill(ui, skill, { back } = {}) {
           const actions = (workshop ? button('Print scarf', 'print:' + p.id, !ready || lvl < p.level || dye < 1 || coins < 8) : '')
             + (workshop?.level >= LOOMS[1].level && known ? button(made ? 'Order filled today' : 'Fill order', 'order:' + p.id, made || !ready || lvl < p.level || dye < 2 || coins < 16) : '')
             + (known ? button(book.scarf === p.id ? 'Remove' : 'Wear', 'wear:' + p.id) : '');
-          const offer = known && !made ? ` · Order: 2 dye + 16 coins for ${islandPayout(game, skill, Math.round(p.xp * 1.5))} coins` : '';
+          const offer = known && !made ? ` · Order: 2 dye + 16 coins for ${islandPayout(game, skill, p.orderCoins)} coins` : '';
           const reward = p.reward ? ` · Order reward: ${itemSourceButtonHTML(p.reward, getItem(p.reward).name)}` : '';
           return row(swatch(p, printed === p.id) + p.name, `Level ${p.level}${islandHourText(game, skill, 'print:' + p.id)} · ${itemSourceButtonHTML(p.dye, getItem(p.dye).name)}${offer}${reward}`, actions);
         }).join('') + '<h3>Wall hangings</h3><p>Make larger cloths in Chinatown. Practise again whenever you have the materials.</p>'

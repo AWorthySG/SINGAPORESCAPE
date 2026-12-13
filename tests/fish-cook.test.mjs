@@ -158,15 +158,14 @@ test('endgame cooking: each fish cooks at its level into its dish, plain, for mo
   const range = g.world.objects.find((o) => o.def.type === 'range');
   standBy(g, range);
   const said = listen(g);
-  // Each tier pays ~35% more a cook (cooking is an instant batch now, so XP an
-  // hour follows the fishing); the best below tier 100 is the seafood platter dish.
-  let prevBest = Math.max(...DISHES.map((d) => d.xp), ...Object.values(COOKING).filter((c) => c.level < resourceLevel(100)).map((c) => c.xp * 1.04));
+  // Compare ordinary Cooking batches across single ingredients and dishes.
+  const recipes = [...DISHES, ...Object.values(COOKING)];
   for (const t of TIERS) {
     const c = COOKING[t.raw];
     assert.equal(c.result, t.dish); assert.equal(c.level, t.lvl);
     assert.equal(c.burnStop, t.lvl);
-    assert.ok(c.xp * 1.04 >= prevBest * 1.35, `${t.raw}: ${c.xp} xp (+4% perfect dishes) vs ${prevBest} before`);
-    prevBest = c.xp * 1.04;
+    const earlier = recipes.filter((r) => r.level < c.level);
+    assert.ok(c.xp > Math.max(...earlier.map((r) => r.xp)), `${t.raw} beats every earlier Cooking recipe`);
     g.inventory.add(t.raw, 3);
     setLevel(g, 'cooking', t.lvl - 1);
     g.startCooking(range, t.raw); step(g, 3);

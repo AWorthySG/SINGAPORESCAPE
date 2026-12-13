@@ -1,6 +1,6 @@
 // Materials and recipes shared by the island's foragers and workshops.
 import { EMPYREAN_LEVEL } from './tooltiers.js';
-import { spaceResources } from './resourcelevels.js';
+import { alignResourceXp, spaceResources } from './resourcelevels.js';
 
 export const ISLAND_TRADES = [
   { id: 'foraging', name: 'Foraging', icon: '🌿', color: '#537e4f', group: 'gathering',
@@ -169,7 +169,7 @@ const kueh = [
 ];
 
 export const TRADE_RECIPES = { pottery, tea_blending: tea, papermaking: paper, kopi_brewing: kopi, kueh_making: kueh };
-for (const recipes of Object.values(TRADE_RECIPES)) spaceResources(recipes);
+for (const recipes of Object.values(TRADE_RECIPES)) alignResourceXp(spaceResources(recipes));
 
 const crop = (name, icon, value, examine) => ({
   name, icon, value, stackable: true, tags: ['ingredient'], examine,

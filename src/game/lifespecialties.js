@@ -63,7 +63,7 @@ const WOOLLENS = new Set(['woollen_blanket', 'angora_shawl', 'cloud_quilt']);
 const COOKED_MEAT = new Set(['cooked_chicken', 'venison', 'boar_steak']);
 const MEAT_DISHES = new Set(DISHES.filter((dish) => dish.inputs.some(({ id }) => COOKED_MEAT.has(id))).map((dish) => dish.result));
 const HARDWOOD = new Set([
-  'oak_logs', 'gelam_logs', 'angsana_logs', 'teak_logs', 'mangrove_logs', 'maple_logs', 'mahogany_logs',
+  'oak_logs', 'gelam_logs', 'angsana_logs', 'mulberry_log', 'teak_logs', 'mangrove_logs', 'maple_logs', 'mahogany_logs',
   'sea_apple_logs', 'tembusu_logs', 'seraya_logs', 'meranti_logs', 'chengal_logs', 'starwood_logs',
   'moonwood_logs', 'eternal_heartwood',
 ]);

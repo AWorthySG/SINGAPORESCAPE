@@ -20,7 +20,7 @@
 // src/game/orchids.js; items.js, objects.js and the shops read the tables here.
 
 // ---------------- The orchids ----------------
-import { resourceLevel, spaceResources } from './resourcelevels.js';
+import { alignResourceXp, resourceLevel, spaceResources } from './resourcelevels.js';
 
 // [id, name, tier, grow (ticks), xp (one pot's cycle, before the level's
 //  multiple, ORCHID_XP_MULT in game/orchids.js), sprays [min, max], value (a
@@ -62,6 +62,7 @@ const KINDS = [
 export const ORCHIDS = KINDS.map(([id, name, level, grow, xp, sprays, value, petal, lip, parents, examine]) => ({
   id, name, level: resourceLevel(level), grow, xp, sprays, value, petal, lip, parents, hybrid: !!parents, examine,
   spray: `${id}_spray`, seedling: `${id}_seedling` }));
+alignResourceXp(ORCHIDS);
 export const ORCHID_BY_ID = Object.fromEntries(ORCHIDS.map((o) => [o.id, o]));
 export const HYBRIDS = ORCHIDS.filter((o) => o.hybrid);
 export const SPECIES = ORCHIDS.filter((o) => !o.hybrid);

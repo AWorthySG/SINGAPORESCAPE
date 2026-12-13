@@ -228,11 +228,11 @@ test('endgame fletching: every bow, staff, wand, rifle, crossbow and arrow of ea
       for (const [id] of r.inputs) assert.equal(g.inventory.count(id), 0, `using up the ${id}`);
       g.inventory.remove(r.result, r.qty);
     }
-    // A batch is instant now (makeBatch), so XP an hour is set by how fast you
-    // gather the inputs; per make, each tier's best still pays ~35% more.
-    const best = Math.max(...recs.map((r) => r.xp));
-    assert.ok(best >= prevBest * 1.35, `${t.metal}: best make ${best} xp vs ${prevBest} before`);
-    prevBest = best;
+    // Shafts and wands share a level. Later recipes must improve on them.
+    const wand = recs.find((r) => r.result === `${t.metal}_wand`);
+    assert.equal(shafts.xp, wand.xp, t.metal);
+    assert.ok(Math.min(...recs.map((r) => r.xp)) > prevBest, `${t.metal} improves on the previous tier's best recipe`);
+    prevBest = Math.max(...recs.map((r) => r.xp));
   }
   // The guides list the new trees, logs and recipes.
   for (const t of TIERS) {

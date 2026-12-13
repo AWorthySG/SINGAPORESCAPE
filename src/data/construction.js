@@ -23,7 +23,7 @@
 import { aOrAn } from '../core/utils.js';
 import { BEE_BUILD } from './beekeeping.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
-import { resourceLevel, spaceResources, spaceWorkshop } from './resourcelevels.js';
+import { alignResourceXp, resourceLevel, spaceResources, spaceWorkshop } from './resourcelevels.js';
 
 // One row per tier: its plank, the nail that goes with it and the furniture
 // built from both. Levels follow the logs (Woodcutting) and the bars (Smithing).
@@ -112,6 +112,7 @@ export const CONSTRUCT = [
   // Beekeeping's hive frames, at a workbench (beekeeping.js).
   ...spaceResources(BEE_BUILD),
 ];
+alignResourceXp(CONSTRUCT);
 /** Construction's station types, as an object's `type` (objects.js): the
  *  home workbench ('homebench') both saws and builds. */
 export const CON_STATIONS = ['saw', 'kiln', 'build', 'homebench'];
@@ -119,6 +120,5 @@ export const CON_STATIONS = ['saw', 'kiln', 'build', 'homebench'];
 export const conRecipes = (type) => CONSTRUCT.filter((r) => r.at.includes(type) || (type === 'homebench' && (r.at.includes('saw') || r.at.includes('build'))));
 
 // ---------------- Nails (Smithing) ----------------
-// Fifteen from a bar, at each bar's own Smithing level, for a little less XP
-// a bar than a dagger: nails are a material, never the best Smithing an hour.
+// Fifteen from a bar, at each bar's own Smithing level and XP (smithing.js).
 export const NAIL_SMITH = TIERS.map((t) => ({ result: `${t.nail}_nails`, qty: NAILS_PER_BAR, bar: `${t.nail}_bar`, barCount: 1, level: t.smith, xp: t.sxp }));
