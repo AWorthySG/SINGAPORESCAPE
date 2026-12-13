@@ -10,7 +10,19 @@ const TICK = 600;
 const conflict = () => new HttpError(409, 'Your cloud save has changed. Reconnect to load it.', 'conflict');
 const tooLarge = () => new HttpError(413, 'The save is too large to hand over.', 'too_large');
 
-async function park(deps, user, { baseRev, save }) {
+async function park(deps, user, { baseRev, save, delta, automatic }) {
+  // Only the exact acknowledged account revision may supply unchanged
+  // fields. The final CAS also catches writers racing reconstruction.
+  if (!save && delta && automatic === true && Number.isSafeInteger(baseRev) && baseRev > 0) {
+    const [rev, raw] = await deps.store.mget([keys.rev(user.username), keys.data(user.username)]);
+    if (!raw || Number(rev) !== baseRev) throw conflict();
+    if (typeof delta.fields !== 'object' || !delta.fields || Array.isArray(delta.fields) ||
+        !Array.isArray(delta.removed) || delta.removed.some(k => typeof k !== 'string')) {
+      throw new HttpError(400, 'Invalid checkpoint.', 'bad_save');
+    }
+    save = { ...JSON.parse(raw), ...delta.fields };
+    for (const key of delta.removed) delete save[key];
+  }
   if (!Number.isSafeInteger(baseRev) || baseRev < 0 || !save?.awayWork || !Number.isSafeInteger(save.savedAt)) {
     throw new HttpError(400, 'Start an automatic activity first.', 'bad_save');
   }
@@ -24,25 +36,51 @@ async function park(deps, user, { baseRev, save }) {
   const meta = {
     rev: baseRev + 1, savedAt, size, summary: cleanSummary(saveSummary(save)), awayOrigin: save.savedAt,
     away: { session, ver: user.ver, started: savedAt, through: savedAt, end: Math.min(user.expiresAt, savedAt + MAX_AWAY),
-      xp: 0, items: {}, reason: 'running' },
+      automatic: automatic === true, activity: save.awayWork.kind, skills: {}, spent: {}, xp: 0, items: {}, reason: 'running' },
   };
   // Eligibility lives in the CAS record. Queue entries are only wake-up hints.
   // Enqueue before acknowledging so a disconnect cannot orphan an accepted job.
-  await deps.store.zadd(QUEUE, savedAt + TICK, user.username);
+  await deps.store.zadd(QUEUE, savedAt + (automatic === true ? 15000 : TICK), user.username);
   const result = await deps.store.saveCas(user.username, baseRev, JSON.stringify(meta), raw);
   if (!result.ok) throw conflict();
   return { rev: result.rev, savedAt, parked: session };
 }
 
+// Return a short app switch to the original page without rebuilding its
+// world. Once the server has paid even a single tick, only resume is safe.
+async function release(deps, user, { session, rev }) {
+  const [header, raw] = await deps.store.mget([keys.meta(user.username), keys.data(user.username)]);
+  const meta = JSON.parse(header);
+  const a = meta?.away;
+  if (!a?.automatic || !raw || a.session !== session || a.ver !== user.ver || meta.rev !== rev ||
+      a.reason !== 'running' || a.through !== a.started || deps.now() - a.started > 15000) throw conflict();
+  const save = JSON.parse(raw);
+  delete save.awayWork;
+  delete meta.away;
+  delete meta.awayOrigin;
+  const data = JSON.stringify(save);
+  meta.size = Buffer.byteLength(data);
+  meta.rev++;
+  const result = await deps.store.saveCas(user.username, rev, JSON.stringify(meta), data);
+  if (!result.ok) throw conflict();
+  return { rev: result.rev };
+}
+
 function addGains(away, result) {
   for (const n of Object.values(result.xp)) away.xp += n;
-  for (const [id, qty] of Object.entries(result.items)) {
-    // Bound the report in the small metadata row. All items are in the save.
-    if (!Object.hasOwn(away.items, id) && Object.keys(away.items).length >= 96) {
-      away.more = true;
-      continue;
+  for (const field of ['skills', 'items', 'spent']) {
+    const totals = away[field] ||= {};
+    const entries = field === 'skills' ? result.xp : result[field];
+    for (const [id, qty] of Object.entries(entries || {})) {
+      // Keep a bounded receipt in the small metadata row, never truncate
+      // actual rewards. Item totals are net changes per checkpoint.
+      if (!Object.hasOwn(totals, id) && (Object.keys(totals).length >= (field === 'spent' ? 48 : 96)
+          || Buffer.byteLength(JSON.stringify(away)) + id.length + 32 > 14000)) {
+        away.more = true;
+        continue;
+      }
+      totals[id] = (totals[id] || 0) + qty;
     }
-    away.items[id] = (away.items[id] || 0) + qty;
   }
 }
 
@@ -109,6 +147,7 @@ async function update(deps, name, claim, deadline) {
   if (size > MAX_SAVE_BYTES) throw tooLarge();
   const next = { rev: rev + 1, savedAt, size, summary: { ...summary, savedAt: save.savedAt }, awayOrigin: meta.awayOrigin };
   if (claim) next.awayReport = { elapsedMs: away.through - away.started, xp: away.xp, items: away.items,
+    skills: away.skills || {}, spent: away.spent || {}, activity: away.activity,
     reason: away.reason, more: !!away.more };
   else next.away = away;
   const result = await store.saveCas(name, rev, JSON.stringify(next), raw);
@@ -167,6 +206,7 @@ export default async function handler(req, res) {
     await limit(deps, 'awayUser', user.username);
     const body = await readJson(req, MAX_SAVE_BYTES + 16384);
     if (body.action === 'push') return send(res, 200, await pushSettings(deps, user, body));
+    if (body.action === 'release') return send(res, 200, await release(deps, user, body));
     if (body.action === 'park') return send(res, 200, await park(deps, user, body));
     if (body.action === 'resume' && typeof body.session === 'string' && body.session.length === 36) {
       return send(res, 200, await update(deps, user.username, body.session, Date.now() + 9000));

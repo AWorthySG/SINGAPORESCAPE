@@ -12,6 +12,7 @@ const clamp = (value, min, max, fallback) => Number.isFinite(value) ? Math.max(m
 const preferences = (layout) => ({
   leftHanded: layout?.leftHanded === true,
   tapToMove: layout?.tapToMove === true,
+  ...(layout?.fixedStick === true ? { fixedStick: true } : {}),
   combatLift: clamp(layout?.combatLift, 0, 112, 0),
   sensitivity: clamp(layout?.sensitivity, 65, 160, 100),
   deadZone: clamp(layout?.deadZone, 4, 30, 12),
@@ -187,6 +188,7 @@ export function installTouchLayout(ui) {
           <div class="field-actions layout-hands"><button type="button">Right-handed</button><button type="button">Left-handed</button></div>
           <p>Steer with your ${options.leftHanded ? 'right' : 'left'} thumb. Tap a target with your other thumb, then use Attack or Interact.</p>
           <label class="layout-move"><input type="checkbox" ${options.tapToMove ? 'checked' : ''}> Tap empty ground to walk</label>
+          <label class="layout-move"><input type="checkbox" class="layout-floating" ${options.fixedStick ? '' : 'checked'}> Centre the joystick under my thumb</label>
           <p>Drag Move or Quick Actions anywhere there is space. Slide Combat up or down to bring the buttons within reach.</p>
           <div class="layout-preview ${mode}" aria-hidden="true"></div>
           <div class="field-list layout-fields">
@@ -216,6 +218,7 @@ export function installTouchLayout(ui) {
         }
         const fields = panel.querySelector('.layout-fields');
         panel.querySelector('.layout-move input').onchange = e => { options.tapToMove = e.target.checked; };
+        panel.querySelector('.layout-floating').onchange = e => { options.fixedStick = !e.target.checked; };
         panel.querySelectorAll('.layout-hands button').forEach((button, index) => {
           const leftHanded = index === 1;
           button.setAttribute('aria-pressed', String(options.leftHanded === leftHanded));

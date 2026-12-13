@@ -266,7 +266,9 @@ export function advanceAway(data, elapsedMs, { deadline = Date.now() + 4000, fig
     if (reason) delete save.awayWork;
     const xp = gains(data.skills, save.skills);
     delete xp.strength; // mirrors Melee
-    return { save, elapsedMs: elapsed, reason: reason || 'running', xp, items: gains(counts(data), counts(save)),
+    const before = counts(data), after = counts(save);
+    return { save, elapsedMs: elapsed, reason: reason || 'running', xp,
+      items: gains(before, after), spent: gains(after, before),
       fight: !reason && game.autoBattle ? encounter(game) : null };
   } catch {
     // Reject the entire attempt, including partially spent inputs. No caller

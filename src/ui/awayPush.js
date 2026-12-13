@@ -9,10 +9,10 @@ function readDevice() {
   catch { return null; }
 }
 
-function request(account, op, device, subscription) {
+function request(account, op, device, subscription, filter) {
   return cloud().api.call('away', {
     method: 'POST', token: account.token, keepalive: op === 'disable',
-    body: { action: 'push', op, device, subscription },
+    body: { action: 'push', op, device, subscription, filter },
   });
 }
 
@@ -46,11 +46,21 @@ export function mountAwayPush(ui, group, index) {
     return () => {};
   }
 
+  const choices = group.appendChild(document.createElement('label'));
+  choices.className = 'set-row graphics-control';
+  choices.hidden = true;
+  choices.innerHTML = '<span class="set-lbl">Notify me</span><select aria-label="Away alert events"><option value="all">All outcomes</option><option value="attention">Needs attention</option><option value="finished">Completion or time limit</option></select><span class="set-desc">Needs attention covers a full bag, missing supplies, defeat or an interruption.</span>';
+  const picker = choices.querySelector('select');
+  let filter = 'all';
   const sync = cloud();
   let account = sync.account;
   let enabled = false;
   let busy = false;
   function render(message) {
+    choices.hidden = !enabled;
+    choices.style.display = enabled ? '' : 'none';
+    picker.value = filter;
+    picker.disabled = busy;
     const blocked = Notification.permission === 'denied';
     button.disabled = busy || !account || (!enabled && blocked);
     button.textContent = enabled ? 'Turn off away alerts' : 'Turn on away alerts';
@@ -75,6 +85,7 @@ export function mountAwayPush(ui, group, index) {
       return render('Could not confirm delivery. Reconnect to manage your alerts.');
     }
     enabled = !!sub && status.data.enabled;
+    filter = status.data.filter || 'all';
     if (!enabled) await removeDevice(account, saved);
     render();
   }
@@ -103,6 +114,7 @@ export function mountAwayPush(ui, group, index) {
         return;
       }
       enabled = true;
+      filter = 'all';
       render();
     } catch (error) {
       await sub.unsubscribe().catch(() => {});
@@ -110,6 +122,18 @@ export function mountAwayPush(ui, group, index) {
       throw error;
     }
   }
+
+  picker.addEventListener('change', async () => {
+    const saved = readDevice();
+    if (!enabled || busy || !saved || !account || saved.username !== account.username) return;
+    const choice = picker.value;
+    busy = true;
+    picker.disabled = button.disabled = true;
+    const response = await request(account, 'filter', saved.device, undefined, choice);
+    busy = false;
+    if (response.ok) filter = response.data.filter;
+    render(response.ok ? 'Alert preferences saved.' : 'Could not save your preference. Please reconnect.');
+  });
 
   button.addEventListener('click', async () => {
     if (busy || !account) return;

@@ -76,10 +76,14 @@ export function graphicsControl(game, change) {
     + '<select id="graphics-profile" aria-describedby="graphics-help"></select>'
     + '<span class="set-desc" id="graphics-help" aria-live="polite"></span>';
   const picker = el.querySelector('select');
+  const mobile = !game.desktopDisplay && {
+    automatic: 'Adaptive', battery: 'Endurance · 30 FPS', performance: 'Performance · 60 FPS',
+    balanced: 'Balanced · 45–60 FPS', ultra: 'Ultra · up to 120 FPS',
+  };
   for (const [id, name] of Object.entries(GRAPHICS_PRESET_NAMES)) {
     const option = document.createElement('option');
     option.value = id;
-    option.textContent = name;
+    option.textContent = mobile?.[id] || name;
     picker.appendChild(option);
   }
   el.refresh = () => {
@@ -123,10 +127,11 @@ const SETTING_ALIASES = {
   'Colour-blind friendly': ['colour blind', 'colorblind', 'accessibility'],
   'Reduce motion': ['reduced animation', 'flashes', 'accessibility'],
   '30 FPS battery mode': ['power', 'frame rate', 'limit fps'],
+  'Automatic server handoff': ['continue offline', 'close app', 'away play', 'automatic progress'],
   'Background progress': ['background play', 'switch apps', 'switch tabs', 'pause when away', 'background combat'],
   'Show performance': ['fps', 'frame times'],
   Vibration: ['haptics', 'buzz'],
-  Graphics: ['graphics quality', 'low graphics', 'high graphics', 'performance 2 5d', 'automatic', 'adaptive', 'balanced', 'ultra', 'battery saver'],
+  Graphics: ['endurance', 'battery', 'performance', 'graphics quality', 'low graphics', 'high graphics', 'performance 2 5d', 'automatic', 'adaptive', 'balanced', 'ultra', 'battery saver'],
   Sound: ['mute', 'audio'],
 };
 
@@ -154,6 +159,8 @@ export const SETTING_NOTES = {
   'High refresh rate': 'Allow more than 60 FPS when your screen and browser support it. Uses more battery.',
   'Maximum Smoothness': 'Keep the active frame target while idle, gathering or in menus. Uses more power. Battery and frame limits still apply.',
   '30 FPS battery mode': 'Draw the world up to 30 times a second to reduce power use.',
+  'Automatic server handoff': 'Try to transfer work when the app is hidden. For a planned break, use Continue on server and wait for confirmation.',
+  'Keep screen awake': 'Prevent dimming during play where supported. Uses more battery.',
   'Background progress': 'Keep this tab open to play while idle or on another desktop. Sound pauses and visible windows refresh slowly. Missed time catches up on return. You can still die.',
   'Depth view': 'Tilt the camera to see further across the world',
   'Camera angle': 'How far the depth view leans back',

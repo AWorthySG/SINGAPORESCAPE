@@ -20,6 +20,7 @@ export function openTripPlanner(ui, back = () => ui.openWorldMap()) {
   let planned = false;
   ui.openModal('Trip planner', (body) => {
     const draw = () => {
+      game.bus?.emit('warm-route', null);
       const stops = game.tripStops || [];
       const root = document.createElement('div');
       root.className = 'field-panel trip-panel';
@@ -67,6 +68,8 @@ export function openTripPlanner(ui, back = () => ui.openWorldMap()) {
       if (planned && captions.length) prepareTravelPreview(game, stops, true, result => {
         if (body.contains?.(root) === false || stops !== game.tripStops) return;
         const routes = result ?? previewTrip(game);
+        const index = captions[0][0];
+        if (routes[index]?.length) game.bus?.emit('warm-route', { ...stops[index], legs: routes[index] });
         for (const [i, info] of captions) info.textContent = stops[i].done ? 'Arrived' : describe(routes[i]);
       });
     };

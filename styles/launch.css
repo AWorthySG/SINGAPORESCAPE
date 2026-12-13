@@ -1,0 +1,149 @@
+/* Share the Home Screen opening with touch browsers while the session is
+   checked. The sign-in and save-choice forms keep their normal layout. */
+html.app-launching body.account-required .app-account-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #84bcad88;
+  color: #fff5df;
+}
+html.app-launching .app-account-stage::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border: 2px solid #9bdfc33d;
+  border-top-color: #a0e9c2;
+  border-right-color: #a0e9c2;
+  border-radius: 50%;
+}
+@keyframes checking-adventure { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  html.app-launching .app-account-stage::before { animation: checking-adventure .85s linear infinite; }
+}
+
+/* One character, one primary action. The preview replaces the subtitle.
+   Never show personal information behind account recovery or sign-out. */
+.launch-character,
+body.account-required #splash .launch-character,
+#splash.title-keyart-on.returning .splash-sub { display: none; }
+#splash.title-keyart-on.ready.returning {
+  --launch-width: min(100%, 364px);
+  --launch-portrait: 86px;
+}
+#splash.title-keyart-on.ready.returning .splash-inner {
+  grid-template-rows: auto;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: 3px;
+  scrollbar-width: thin;
+}
+#splash.title-keyart-on.ready.returning .splash-scene {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.account-required) #splash.title-keyart-on.ready.returning .launch-character:not([hidden]) {
+  display: grid;
+  grid-template-columns: var(--launch-portrait) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: var(--launch-width);
+  margin: 20px 0 16px;
+  padding: 10px;
+  background: radial-gradient(90% 130% at 100% 0, #8fdcac38, transparent 65%), linear-gradient(125deg, #285c53, #163946);
+  color: #fff6e4;
+  border: 2px solid #14202b;
+  border-radius: 19px;
+  box-shadow: inset 0 1px 0 #c0eacf66, 0 4px 12px #07121f66;
+  text-align: left;
+}
+.launch-character canvas {
+  display: block;
+  box-sizing: border-box;
+  width: var(--launch-portrait);
+  height: var(--launch-portrait);
+  border: 2px solid #14202b;
+  border-radius: 13px;
+  background: radial-gradient(circle at center 37%, #fffaf0, #fae3b5);
+}
+.launch-info { display: grid; gap: 3px; min-width: 0; }
+.launch-info :is(.launch-name,.launch-role) {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  line-height: 1.18;
+}
+.launch-name { font-size: 19px; font-weight: 950; }
+.launch-role { color: #b6ebd1; font-size: 15px; font-weight: 800; }
+.launch-kit { display: flex; gap: 4px; margin-top: 2px; min-width: 0; }
+.launch-kit:empty { display: none; }
+.launch-kit img {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  min-width: 0;
+  object-fit: contain;
+  padding: 2px;
+  background: #fbf0de;
+  border: 1.5px solid #14202b;
+  border-radius: 8px;
+}
+#splash.title-keyart-on.ready.returning :is(.splash-action, .install-offer, .splash-account) {
+  width: var(--launch-width);
+}
+#splash.title-keyart-on.ready.returning :is(.splash-crest, .splash-action, .splash-account) { min-width: 0; }
+#splash.title-keyart-on.ready.returning #splash-enter {
+  animation: none;
+  min-height: 54px;
+  font-size: clamp(17px, 5.3vw, 21px);
+  touch-action: manipulation;
+  border: 2px solid #14202b;
+  border-radius: 17px;
+  color: #14202b;
+  background: #8fdcac;
+  box-shadow: 0 3px 0 #14202b, inset 0 1px 0 #d2ffe9;
+}
+#splash.title-keyart-on.ready.returning #splash-enter:hover { background: #a9e7c0; }
+#splash.title-keyart-on.ready.returning #splash-enter:active { transform: translateY(2px); box-shadow: 0 1px 0 #14202b; }
+#splash.title-keyart-on.ready.returning .splash-account {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 8px;
+}
+#splash.title-keyart-on.ready.returning .sa-status { font-size: 14px; }
+#splash.title-keyart-on.ready.returning .install-offer {
+  order: 1;
+  margin-block: 6px;
+}
+#splash.title-keyart-on.returning.leaving { transition: opacity .16s ease-out; }
+#splash.title-keyart-on.returning.leaving :is(.splash-inner,.splash-brand) { transition: opacity .12s ease-out; }
+@media (orientation: portrait) {
+  #splash.title-keyart-on.ready.returning { --launch-width: 100%; }
+}
+@media (max-height: 570px), (max-width: 360px) {
+  #splash.title-keyart-on.ready.returning { --launch-portrait: 68px; }
+  body:not(.account-required) #splash.title-keyart-on.ready.returning .launch-character:not([hidden]) {
+    gap: 8px;
+    margin-block: 9px;
+    padding: 7px;
+  }
+  .launch-name { font-size: 16px; }
+  .launch-role { font-size: 13px; }
+  .launch-kit { margin: 0; }
+  .launch-kit img { width: 26px; height: 26px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #splash.title-keyart-on.ready.returning { padding-top: max(12px, env(safe-area-inset-top)); }
+  #splash.title-keyart-on.ready.returning .splash-brand { display: none; }
+  #splash.title-keyart-on.ready.returning .splash-title { font-size: clamp(27px, 7.8vh, 40px); max-width: none; }
+  #splash.title-keyart-on.ready.returning .splash-scene { display: none; }
+  #splash.title-keyart-on.ready.returning .splash-inner { padding-block: 4px; }
+  #splash.title-keyart-on.ready.returning #splash-enter { min-height: 46px; padding-block: 7px; }
+}

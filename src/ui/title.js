@@ -23,6 +23,9 @@ import { canDualWield, starterOffhand } from '../game/equipment.js';
 import { TILE } from '../config.js';
 import { cosySkylineSvg, dressTitle } from './cosytitle.js';
 import { gearMarkIcon } from './gearmarkui.js';
+import { equippedWeaponAppearance } from '../game/appearance.js';
+import { ITEMS } from '../data/items.js';
+import { itemArtSrc } from '../render/icons.js';
 
 // ---------------- Painted art slots ----------------
 // Pictures that would lift the title and loading screens above the stand-ins
@@ -684,7 +687,71 @@ export class TitleScreen {
     this.game = game;
     if (!this.splash) return;
     if (this.el.enterLabel && !game.pendingStyleChoice) this.el.enterLabel.textContent = 'Continue adventure';
+    this.returning = !!(this.keyArtActive && game.player && CLASS_BY_ID[game.jobClass] &&
+      !game.pendingStyleChoice && !game.pendingClassChoice);
+    if (this.returning) {
+      this.splash.classList.add('returning');
+      if (this.el.status) this.el.status.textContent = 'Opening your last location…';
+      this._characterCard();
+    }
     this.warm();
+  }
+
+  // Only use the current in-memory character, never an unverified local save.
+  // The portrait is a single pose using the wardrobe's equipped-hand rules.
+  // Loading the images never holds the Continue button.
+  _characterCard() {
+    const card = this.splash.querySelector('.launch-character');
+    if (!card) return;
+    const game = this.game;
+    const role = CLASS_BY_ID[game.jobClass].name;
+    const level = game.skills?.combatLevel?.();
+    const zone = game.currentZoneName;
+    const name = game.player.name || role;
+    const identity = card.querySelector('.launch-name');
+    identity.textContent = name;
+    identity.title = name;
+    const sub = card.querySelector('.launch-role');
+    sub.textContent = [name === role ? null : role, level && 'Combat ' + level].filter(Boolean).join(' · ');
+    const scene = this.splash.querySelector('.splash-scene');
+    if (zone && scene) scene.textContent = zone;
+    const kit = card.querySelector('.launch-kit');
+    for (const slot of ['weapon', 'shield', 'head', 'body', 'cape', 'ring', 'amulet', 'legs', 'hands', 'feet']) {
+      if (kit.childElementCount >= 5) break;
+      const id = game.equipment?.get?.(slot);
+      const src = id && ITEMS[id] && itemArtSrc(id);
+      if (!src) continue;
+      const icon = kit.appendChild(document.createElement('img'));
+      icon.width = icon.height = 28;
+      icon.alt = icon.title = ITEMS[id].name;
+      icon.decoding = 'async';
+      icon.addEventListener('error', () => icon.remove(), { once: true });
+      icon.src = src;
+    }
+    card.hidden = false;
+    const canvas = card.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const draw = () => {
+      if (!this.active || this.leaving || !this.keyArtActive || !canvas.isConnected) return;
+      ctx.clearRect(0, 0, 160, 160);
+      ctx.save();
+      try {
+        ctx.scale(2, 2);
+        drawShadow(ctx, 40, 63);
+        drawPlayer(ctx, 40, 48, {
+          ...equippedWeaponAppearance(game.equipment, game.jobClass),
+          jobClass: game.jobClass, weaponType: game.combatMode?.(), fx: 1,
+          calm: true, finish: { time: 0, still: true },
+        });
+      } finally { ctx.restore(); }
+    };
+    // First let the world request the same hero assets. Repaint only while
+    // the card is still on screen, with a bounded retry for cold artwork.
+    this.later(() => {
+      requestGameFrame(draw);
+      for (const ms of [180, 650, 1800]) setGameTimeout(draw, ms);
+    });
   }
 
   /** Prepare the opening view once behind the opaque painting. The fallback
@@ -744,6 +811,12 @@ export class TitleScreen {
         // Start with the final tilt so the first draw requests all of its art.
         cam.tilt = depthTarget(this.game, cam);
         this._preload++;
+        return;
+      }
+      // The previous frame has drawn the character's actual opening view.
+      // A slow background image must not lock a returning player out of it.
+      if (this.returning && keyArt) {
+        this._becomeReady();
         return;
       }
       // If the fallback skyline cannot cover the other tour shots, give each
@@ -850,7 +923,7 @@ export class TitleScreen {
     // (under the painted title, once its Enter button has popped in).
     const flush = () => { for (const fn of this._later.splice(0)) { try { fn(); } catch (e) { console.error(e); } } };
     const btn = this.splash.querySelector?.('#splash-enter');
-    if (this.keyArtActive && !this.still && btn && typeof setTimeout === 'function') {
+    if (this.keyArtActive && !this.returning && !this.still && btn && typeof setTimeout === 'function') {
       this._popping = true;
       const done = () => { if (!this._popping) return; this._popping = false; clearGameTimer(timer); flush(); };
       const timer = setGameTimeout(done, ENTER_POP_MS);
@@ -936,7 +1009,7 @@ export class TitleScreen {
       const faded = (event) => {
         if (event.target === s && event.propertyName === 'opacity') finish();
       };
-      const fallback = setGameTimeout(finish, 550);
+      const fallback = setGameTimeout(finish, this.returning ? 250 : 550);
       s.addEventListener('transitionend', faded);
       s.classList.add('leaving');
       return;

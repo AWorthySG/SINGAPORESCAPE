@@ -82,6 +82,7 @@ import { openFieldRecords, openFieldWeather } from './fieldui.js';
 import { openWardrobe } from './wardrobeui.js';
 import { installTouchLayout } from './touchlayout.js';
 import { installMobilePlay } from './mobileplay.js';
+import { installPhoneDock } from './phoneDock.js';
 import { EQUIP_SLOTS, canDualPair, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, takesTackleBox, corsairParang, CORSAIR_PARANG_OFFHAND } from '../game/equipment.js';
 import { itemCategory } from '../game/inventory.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, rankProgress, enchantLabel, compareEnchantOffer, masteryTypeName, STONE as UP_STONE, WARD as UP_WARD } from '../game/mastery.js';
@@ -100,6 +101,7 @@ import { goodsKind } from '../game/offerings.js';
 import { ATTRS, ATTR_NAMES, attrSummary, attrForMode, MAX_STAT_POINTS, RESET_COST_PER_POINT, holdRepeatDelay } from '../game/attributes.js';
 import { STAT_LABELS, STAT_HELP, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, swingBeats, weaponStyle } from '../game/gear.js';
 import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
+import { requestMapPaint } from '../render/mapWorker.js';
 import { paintMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, bakeMinimapPatch, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
 import { walkingRoute, drawTravelDestination, drawWalkingRoute } from '../render/maproute.js';
 import { clearSave, suppressSaves, exportSaveCode, importSaveCode } from '../game/save.js';
@@ -126,6 +128,7 @@ import { PlayHud } from './playhud.js';
 import { WarmthChip } from './warmthchip.js';
 import { CompactHud, routeOnLifeCard } from './compacthud.js';
 import { Haptics } from './haptics.js';
+import { quickItemActions } from './touchActions.js';
 import { ImmersiveHud } from './immersivehud.js';
 import { feedAllPlan, feedAll } from '../game/feedall.js';   // "Feed materials to worn gear" in one go
 import { GEAR_PURPOSES, upgradeSlots } from '../game/bestpick.js';
@@ -451,6 +454,7 @@ export class UI {
 
     this._bindTabs();
     installMobilePlay(this);
+    this.phoneDock = installPhoneDock(this);
     this._showPanelView('inventory');
     this._bindChatTabs();
     this._buildCombatPanel();
@@ -959,6 +963,7 @@ export class UI {
   }
 
   renderAbilities() {
+    this.modal?.phoneWheel?.();
     const g = this.game;
     setStyle(this.el.adrenalineFill, 'width', `${Math.round(g.adrenaline)}%`);
     setText(this.el.adrenalineVal, `${Math.round(g.adrenaline)}%`);
@@ -1623,6 +1628,7 @@ export class UI {
       try { localStorage.setItem('ss_ui_subtab', JSON.stringify(this._subView)); } catch {}
     }
     this._renderSubtabs(tab, view);
+    this.phoneDock?.show(tab);
     this._catchUpPanels();   // before the view's scroll is put back, so it lands on what will show
     if (view === 'stats') this.renderStatsPanel();   // it only redraws while showing, so bring it up to date
     if (view === 'passives') this._renderClassPassives();
@@ -2129,6 +2135,7 @@ export class UI {
       + '<button type="button" data-select>Select</button>'
       + '<button type="button" data-fave="yes" hidden>★ Add</button><button type="button" data-fave="no" hidden>Remove ★</button>'
       + '<button type="button" data-cancel hidden>Cancel</button>';
+    this.phoneDock?.bag(actions);
     empty.before(actions);
     actions.addEventListener('click', (e) => {
       const button = e.target.closest('button');
@@ -2579,6 +2586,7 @@ export class UI {
     this._equipDrawn = true;
     this._equipStale = false;
     this._equipBestBar(layout, !animate);
+    this.phoneDock?.gear();
     const equipment = this.game.equipment;
     const worn = EQUIP_SLOTS.filter((s) => equipment.get(s));
     const indicators = new Map(worn.map((slot) => [slot, wornIndicators(this.game, slot)]));
@@ -5340,10 +5348,15 @@ export class UI {
       hint.textContent = 'For more room in Safari, tap Share → Add to Home Screen. Open A-Worthy from its new icon.';
       group.appendChild(hint);
     }
+    const wakeRow = this.toggleScreenWake && row('Keep screen awake', () => !!this.game.keepScreenOn, () => this.toggleScreenWake());
     const backgroundRow = row('Background progress', () => this.game.backgroundEnabled !== false, () => {
       this.setBackgroundEnabled?.(this.game.backgroundEnabled === false);
+      if (!this.game.backgroundEnabled && this.game.autoAway) this.toggleAutoAway?.();
+      autoRow.refresh();
       refreshDevice?.();
     });
+    const autoRow = row('Automatic server handoff', () => !!this.game.autoAway && !!this.game.backgroundEnabled,
+      () => this.toggleAutoAway?.());
     mk('Continue on server', () => this.continueOnServer?.()).classList.add('set-wide');
     const awayHint = group.appendChild(document.createElement('p'));
     awayHint.className = 'set-hint';
@@ -5403,6 +5416,7 @@ export class UI {
     this._refreshDisplaySettings = () => {
       refreshDevice?.();
       backgroundRow.refresh();
+      autoRow.refresh(); wakeRow?.refresh();
       immersiveRow?.refresh();
       profiles.refresh();
       refreshDesktop?.();
@@ -6161,6 +6175,7 @@ export class UI {
         });
         row.appendChild(b);
       }
+      quickItemActions(this, row, id);
       t.appendChild(row);
     }
     t.classList.add('touch-card');
@@ -6791,7 +6806,13 @@ export class UI {
     let mode = selected || showRoute ? 'terrain' : view || this._mapMode || 'atlas';
     const onTravel = (target, ride, fare) => this.startMapTravel(target, ride, fare);
     const terrain = () => {
+      if (this._mapBase) return this._mapBase;
+      this._warmWorldMap(true);
+      // Keep the viewport interactive while its backing picture is being
+      // painted. The full resolution bitmap replaces this flat underlay.
+      if (this._mapPainting) return this._minimapTerrain();
       this._mapBase ||= this._mapBake?.finish() || bakeMinimapPatch(world, 0, 0, world.width, world.mapHeight || world.height, 2);
+      this._mapBake = null;
       return this._mapBase || this._minimapTerrain();
     };
     const render = (body) => {
@@ -6897,7 +6918,7 @@ export class UI {
         });
       } else {
         this._mapViewport = renderTerrainMap(body, {
-          game, filters, terrain: terrain(), selected, local, landmarkControls,
+          game, filters, terrain, selected, local, landmarkControls,
           makeFavourite: (target) => favouriteControl(game, target),
           onSelect: (target) => { selected = target; game.previewMrt?.(target?.station); },
           onAddStop: (target) => { const added = addTripStop(game, target); setTripLabel(); return added; },
@@ -6922,15 +6943,31 @@ export class UI {
 
   /** Once you're playing (the title gone, a few ticks in), bake the world
    *  map's picture in spare moments, so its first opening is quick (minimapart.js). */
-  _warmWorldMap() {
-    if (this._mapBake !== undefined || this._mapBase || typeof document === 'undefined') return;
-    const sp = document.getElementById('splash');
-    if (sp && !sp.classList.contains('hidden')) return;
-    this._mapWarmAt ??= this.game.tickCount + 15;
-    if (this.game.tickCount < this._mapWarmAt) return;
-    const w = this.game.world;
-    this._mapBake = startMapBake(w, w.width, w.mapHeight || w.height, 2);
-    if (this._mapBake) bakeInSpareTime(this._mapBake, (cv) => { this._mapBase ||= cv; });
+  _warmWorldMap(immediate = false) {
+    if (this._mapBake !== undefined || this._mapBase || this._mapPainting || typeof document === 'undefined') return;
+    if (!immediate) {
+      const sp = document.getElementById('splash');
+      if (sp && !sp.classList.contains('hidden')) return;
+      this._mapWarmAt ??= this.game.tickCount + 15;
+      if (this.game.tickCount < this._mapWarmAt) return;
+    }
+    const w = this.game.world, height = w.mapHeight || w.height;
+    const present = (image) => {
+      this._mapBake = null;
+      if (this._mapBase || this.game.world !== w) { image?.close?.(); return; }
+      this._mapBase = image;
+      this._mapViewport?.refresh();
+    };
+    const fallback = () => {
+      this._mapBake = startMapBake(w, w.width, height, 2);
+      if (this._mapBake) bakeInSpareTime(this._mapBake, present);
+    };
+    this._mapPainting = requestMapPaint(w, 0, 0, w.width, height, 2, image => {
+      this._mapPainting = false;
+      if (image) present(image);
+      else fallback();
+    }, true);
+    if (!this._mapPainting) fallback();
   }
 
   _minimapTerrain() {

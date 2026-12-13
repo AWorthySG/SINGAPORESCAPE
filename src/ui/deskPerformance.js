@@ -1,3 +1,4 @@
+import { mapWorkerStats } from '../render/mapWorker.js';
 import { GRAPHICS_PRESETS } from '../render/phonePerformance.js';
 import { DESKTOP_RATES, DESKTOP_POWER } from '../render/desktopPerformance.js';
 
@@ -144,6 +145,9 @@ export function showDesktopPerformance(ui) {
     row('World canvas', summary.width + ' × ' + summary.height);
     if (summary.scale) row('Scene resolution', Math.round(summary.scale * 100) + '%');
     row('Terrain', summary.gpu ? 'WebGL' : 'Canvas');
+    if (summary.gpu && summary.textureMode) row('Ground textures', summary.textureMode);
+    row('Map painter', mapWorkerStats.status === 'active' ? 'Offscreen' : mapWorkerStats.status === 'idle' ? 'Idle' : 'Canvas');
+    row('Map images prepared', mapWorkerStats.painted);
     if (summary.gpu) row('Sprites batched on GPU', summary.batched ?? 0);
     row('Visible creatures', summary.drawn);
     if (art) {

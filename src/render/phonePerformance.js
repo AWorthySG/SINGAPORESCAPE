@@ -239,7 +239,7 @@ export class PhonePacing {
   }
 }
 
-export function worldRate(game, covered, matchedHz = 60, idle = 0, safe = false) {
+export function worldRate(game, covered, matchedHz = 60, idle = 0, safe = false, displayHz = 0) {
   const player = game.player;
   // A long stationary gathering run need not keep a phone at full refresh.
   // Any direct interaction, movement, incoming attack or warning releases it.
@@ -249,5 +249,7 @@ export function worldRate(game, covered, matchedHz = 60, idle = 0, safe = false)
   if (game.photoMode) return 0;
   if (covered) return 15;
   if (game.passiveGather || game.batteryFrameRate || game.autoRenderStep === 3) return 30;
-  return game.highRefresh ? matchedHz : 60;
+  // Match whole display periods for Balanced on 90 Hz panels.
+  if (!game.highRefresh && game.graphicsProfile === 'balanced' && displayHz === 90) return 45;
+  return game.highRefresh ? Math.min(matchedHz, 120) : 60;
 }

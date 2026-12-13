@@ -177,14 +177,15 @@ function districtQueue(plan, game) {
   const pending = new Set(plan), byPath = new Map();
   for (const part of plan) {
     if (!part.core) for (const file of part.files) {
-      if (/^assets\/(world|places|postcards)\//.test(file.url)) byPath.set(file.url, part);
+      if (/^assets\/(world|places|postcards|creatures\/(?:species|townsfolk|bosses))\/[\w.-]+$/.test(file.url)) byPath.set(file.url, part);
     }
   }
-  const near = (x, y, objects = []) => {
+  const near = (x, y, objects = [], artwork) => {
     const zone = game?.world?.zoneAt?.(x, y)?.name || game?.currentZoneName;
     const art = districtArtwork(zone);
     const paths = [art?.src, art?.scenery];
-    for (let i = 0; i < Math.min(32, objects.length); i++) {
+    if (artwork) paths.push(...artwork);
+    else for (let i = 0; i < Math.min(32, objects.length); i++) {
       const id = objects[i].objId;
       paths.push(`assets/world/obj-${id}.webp`, `assets/world/tree-${id}.webp`, `assets/world/rock-${id}.webp`);
     }

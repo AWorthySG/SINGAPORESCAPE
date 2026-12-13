@@ -81,6 +81,7 @@ export class NoticeLane {
     if (!html) return null;
     const item = this.queue.push({ ...n, html }, this.clock());
     if (n.icon) item.icon = n.icon;
+    this.ui?.phoneDock?.note(item, wordsOf(html.replace(ACT_BUTTON, '')));
     this.renderSoon();
     return item;
   }

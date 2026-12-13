@@ -3680,6 +3680,32 @@ function hookBird(ctx, obj, r, time, note) {
   ctx.restore();
 }
 const ORCHID_POT_KEYS = [0, 1, 2, 3].map((i) => `obj-orchid_pot-${i}`);
+// Resolve actual art names for the district downloader, including borrowed
+// bodies, local tree variants and workshop signs. This never starts a load.
+export function travelArtPaths(objects, npcs) {
+  const paths = new Set();
+  for (let i = 0; i < objects.length && i < 32; i++) {
+    const o = objects[i];
+    const key = STANDS_IN[o.def.type] || worldArtKey(o);
+    if (key && WORLD_ART[key]) paths.add('assets/world/' + key + '.webp');
+  }
+  for (let i = 0; i < npcs.length && i < 24; i++) {
+    const npc = npcs[i];
+    if (!npc.alive || !npc.def) continue;
+    const id = npc.artId || npc.npcId;
+    const town = townFile(id), boss = npc.def.boss && bossFile(id);
+    const species = !town && !boss && speciesFile(artFamilyOf(npc.def));
+    const path = town ? 'townsfolk/' + town : boss ? 'bosses/' + boss : species && 'species/' + species;
+    if (path) paths.add('assets/creatures/' + path + '.webp');
+  }
+  return paths;
+}
+
+export function warmRegionArt(path, decode) {
+  const key = path?.match(/^assets\/world\/([\w-]+)\.webp$/)?.[1];
+  return !!key && warmCachedArt(_worldImg, key, worldImage, key, decode);
+}
+
 /** Ask for the current painted picture. The visible sprite can request the rest of a loop. */
 export function warmObjectArt(obj, decode = false) {
   const type = obj.def.type;

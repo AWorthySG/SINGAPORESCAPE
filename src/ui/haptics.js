@@ -9,6 +9,8 @@
 
 // Patterns are on/off milliseconds, as navigator.vibrate takes them.
 export const HAPTIC_PATTERNS = {
+  tap: 7,                            // a deliberate touch on a game control
+  treasure: [15, 40, 28],           // a rare drop
   press: 12,                          // a press-and-hold opened an item's card
   crit: 10,                           // a light tick: your crit
   hurt: 30,                           // a firmer pulse: a big hit on you
@@ -21,7 +23,7 @@ export const HAPTIC_PATTERNS = {
 // How much each one matters. A stronger buzz may cut in on a weaker one (a
 // signature move's thump straight after the "big hit" pulse it also caused);
 // one as strong or weaker waits its turn.
-export const HAPTIC_STRENGTH = { press: 1, crit: 1, hurt: 2, kill: 3, levelup: 3, quest: 3, slam: 4 };
+export const HAPTIC_STRENGTH = { tap: 1, treasure: 3, press: 1, crit: 1, hurt: 2, kill: 3, levelup: 3, quest: 3, slam: 4 };
 
 export const HAPTIC_GAP_MS = 250;   // no more than one buzz in this long
 export const BIG_HIT_SHARE = 0.2;   // a hit this share of your max life is "big"
@@ -45,7 +47,9 @@ export function hapticFor(event, payload, game) {
     case 'levelup': return 'levelup';
     case 'chat': return payload && typeof payload.text === 'string' && /^Quest complete\b/.test(payload.text) ? 'quest' : null;
     // A telegraphed heavy blow, a boss's slam or its signature move landing on you.
-    case 'sfx': return payload === 'hurt:heavy' ? 'slam' : null;
+    case 'sfx':
+      if (payload === 'droprare' || payload === 'dropepic') return 'treasure';
+      return payload === 'hurt:heavy' ? 'slam' : null;
     default: return null;
   }
 }
@@ -68,10 +72,14 @@ export class Haptics {
     if (!pattern || !this.nav || g.vibration === false || g.backgroundProgress) return false;
     const strength = HAPTIC_STRENGTH[kind] || 1;
     // Auto battle lands crits all the time: only the big moments buzz then.
-    if (strength <= 1 && g.autoBattle) return false;
+    if (strength <= 1 && g.autoBattle && kind !== 'tap') return false;
+    if (globalThis.document?.hidden) return false;
     const t = this.now();
+    // A long auto-battle can have many rare rolls. Keep each alert distinct.
+    if (kind === 'treasure' && t - (this._treasureAt ?? -Infinity) < 2200) return false;
     if (t - this._last < HAPTIC_GAP_MS && strength <= this._lastStrength) return false;
     try { this.nav.vibrate(pattern); } catch { return false; }
+    if (kind === 'treasure') this._treasureAt = t;
     this._last = t;
     this._lastStrength = strength;
     return true;
@@ -79,6 +87,13 @@ export class Haptics {
 
   /** Listen on the game's bus for the moments above. */
   attach(bus = this.game.bus) {
+    if (this.nav && typeof document !== 'undefined') {
+      document.getElementById('game-root')?.addEventListener('pointerdown', event => {
+        if (event.pointerType !== 'touch' || event.button !== 0) return;
+        const button = event.target?.closest?.('#attack-btn, #interact-btn, #target-btn, .ability-btn, .tc-actions button, .tab-btn, #quickbar button');
+        if (button && !button.disabled && button.getAttribute('aria-disabled') !== 'true') this.play('tap');
+      }, { capture: true, passive: true });
+    }
     for (const ev of ['hit', 'kill', 'levelup', 'chat', 'sfx']) {
       bus.on(ev, (p) => { if (!this.nav) return; const k = hapticFor(ev, p, this.game); if (k) this.play(k); });
     }

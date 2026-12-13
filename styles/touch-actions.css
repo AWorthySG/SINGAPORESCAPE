@@ -1,0 +1,41 @@
+/* The same touch card falls back to its scrolling list in split view. */
+#game-root #tooltip .tc-wheel { display: none; }
+@media (pointer: coarse) and (min-width: 328px) and (min-height: 392px) {
+  #game-root #tooltip.touch-card:has(.tc-shortcuts) {
+    width: min(334px, calc(100% - var(--sa-l) - var(--sa-r) - 16px));
+  }
+  #game-root #tooltip.touch-card .tc-actions.tc-shortcuts {
+    display: block; max-height: none; padding: 5px 0; overflow: visible;
+  }
+  #game-root #tooltip .tc-shortcuts > button { display: none; }
+  #game-root #tooltip .tc-wheel {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 76px minmax(0,1fr);
+    grid-template-rows: 46px 68px 46px;
+    place-items: center;
+    gap: 3px;
+    background: radial-gradient(circle at center, #f5c45155 0 50px, #1f4a4f40 51px 53px, transparent 54px);
+  }
+  #game-root #tooltip .tc-wheel button {
+    width: 100%; max-width: 108px; min-width: 0; padding: 4px 3px;
+    font: 900 var(--fs-sm)/1.1 var(--font);
+    overflow-wrap: anywhere; border-radius: 24px;
+    touch-action: manipulation;
+  }
+  #game-root #tooltip .tc-wheel button:nth-child(1) { grid-area: 1 / 1 / 2 / 4; }
+  #game-root #tooltip .tc-wheel button:nth-child(2) { grid-area: 2 / 3; }
+  #game-root #tooltip .tc-wheel button:nth-child(3) { grid-area: 2 / 1; }
+  #game-root #tooltip .tc-wheel button:nth-child(4) { grid-area: 3 / 1 / 4 / 4; }
+  #game-root #tooltip .tc-actions .tc-wheel .tc-all {
+    grid-area: 2 / 2; background: #1f4a4f; color: #fffaf0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 66px; height: 66px; border-radius: 50%; border: 2px solid #14202b;
+  }
+  #game-root #tooltip .tc-wheel button:active { background: #8fdcac; transform: scale(.96); }
+}
+@media (pointer: coarse) and (orientation: landscape) and (min-width: 550px) and (min-height: 392px) and (max-height: 500px) {
+  #game-root #tooltip.touch-card:has(.tc-shortcuts) {
+    width: min(540px, calc(100% - var(--sa-l) - var(--sa-r) - 16px));
+    grid-template-columns: minmax(0,1fr) 280px;
+  }
+}

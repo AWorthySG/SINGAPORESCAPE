@@ -216,6 +216,8 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
     .replace("'src/main.js'", [entry, ...eager, ...Object.values(workers), cssFile].map((f) => `'${f}'`).join(', '));
   if (list.includes('src/')) throw new Error('sw.js CORE list still names src/ files');
   sw = sw.replace(core[0], list).replace(PACK_VERSION_MARKER, packVersion);
+  const published = [entry, ...scripts.filter(file => file !== entry), ...Object.values(workers), cssFile];
+  sw = sw.replace('const RELEASE_FILES = [];', 'const RELEASE_FILES = ' + JSON.stringify(published) + ';');
   writeFileSync(join(out, 'sw.js'), sw);
 
   buildPreview(out);

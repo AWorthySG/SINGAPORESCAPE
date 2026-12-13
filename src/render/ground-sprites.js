@@ -1,4 +1,5 @@
 import { TILE } from '../config.js';
+import { GroundCompression } from './groundCompression.js';
 import { TERRAIN } from '../data/world.js';
 import { tileHash } from './terrainfx.js';
 import { visitDistrictInlays } from './districtInlays.js';
@@ -44,9 +45,14 @@ const vertex = `
 const fragment = `
   precision mediump float;
   uniform sampler2D uAtlas;
+  uniform bool uStraight;
   varying mediump vec2 vUV;
   varying mediump float vOpacity;
-  void main() { gl_FragColor = texture2D(uAtlas, vUV) * vOpacity; }
+  void main() {
+    vec4 ink = texture2D(uAtlas, vUV);
+    if (uStraight) ink.rgb *= ink.a;
+    gl_FragColor = ink * vOpacity;
+  }
 `;
 
 // The same light and dark brushstrokes as the Canvas water. A narrow quad
@@ -82,6 +88,8 @@ export class GroundSpriteBatch {
     this.gl = gl;
     this.makeProgram = makeProgram;
     this.stamps = new Map();
+    this.compression = new GroundCompression(gl);
+    this.compressed = false;
     this.paving = [];
     this.pavingTiles = new Set();
     this.count = 0;
@@ -156,12 +164,16 @@ export class GroundSpriteBatch {
       if (this.atlasDirty) {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.texture);
-        if (this.atlasUploaded) {
+        // Newly painted stamps replace the entire compressed level first.
+        // subImage updates are legal only on the ordinary RGBA texture.
+        if (this.atlasUploaded && !this.compressed) {
           gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.atlas);
         } else {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.atlas);
         }
         if (gl.getError() !== gl.NO_ERROR) throw new Error('Ground sprite atlas upload failed');
+        this.compressed = false;
+        this.compression.schedule(this.atlas);
         this.atlasUploaded = true;
         this.atlasDirty = false;
       }
@@ -183,7 +195,7 @@ export class GroundSpriteBatch {
     this.atlas = document.createElement('canvas');
     this.atlas.width = this.atlas.height = ATLAS_SIZE;
     this.g = this.atlas.getContext('2d');
-    this.shader = this.makeProgram(gl, vertex, fragment, ['Sprite'], ['WorldCentre', 'ScreenCentre', 'ToClip', 'Perspective', 'Atlas', 'Tide']);
+    this.shader = this.makeProgram(gl, vertex, fragment, ['Sprite'], ['WorldCentre', 'ScreenCentre', 'ToClip', 'Perspective', 'Atlas', 'Tide', 'Straight']);
     this.texture = gl.createTexture();
     if (!this.g || !this.shader || !this.texture) throw new Error('Ground sprite atlas unavailable');
     gl.activeTexture(gl.TEXTURE0);
@@ -237,7 +249,16 @@ export class GroundSpriteBatch {
   draw(pj, D, W, H, ox, oy) {
     if (!this.count) return;
     const { gl, shader } = this;
+    if (this.compression.pending) {
+      const smaller = this.compression.take();
+      if (smaller) {
+        gl.deleteTexture(this.texture);
+        this.texture = smaller;
+        this.compressed = true;
+      }
+    }
     gl.useProgram(shader.program);
+    gl.uniform1i(shader.Straight, this.compressed ? 1 : 0);
     gl.uniform2f(shader.WorldCentre, ox + pj.fcx, oy + pj.fcy);
     gl.uniform2f(shader.ScreenCentre, pj.scx, pj.scy);
     gl.uniform2f(shader.ToClip, 2 * D / W, -2 * D / H);
@@ -263,6 +284,7 @@ export class GroundSpriteBatch {
   }
 
   dispose() {
+    this.compression.cancel();
     this._forgetViews();
     if (this.texture) this.gl.deleteTexture(this.texture);
     if (this.buffer) this.gl.deleteBuffer(this.buffer);

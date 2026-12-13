@@ -61,10 +61,18 @@ export async function pushSettings(deps, user, body) {
     await store.take(key);
     return { enabled: false };
   }
-  if (op === 'status') {
+  if (op === 'status' || op === 'filter') {
     const [active, raw] = await store.mget([pushKey(username), key]);
     const saved = raw && JSON.parse(raw);
-    return { enabled: !!saved && active === device && saved.expiresAt > deps.now() && saved.ver === ver };
+    const enabled = !!saved && active === device && saved.expiresAt > deps.now() && saved.ver === ver;
+    if (op === 'filter') {
+      if (!enabled || !['all', 'attention', 'finished'].includes(body.filter)) {
+        throw new HttpError(400, 'Enable alerts on this device first.');
+      }
+      saved.filter = body.filter;
+      await store.setEx(key, JSON.stringify(saved), Math.max(1, Math.ceil((saved.expiresAt - deps.now()) / 1000)));
+    }
+    return { enabled, filter: saved?.filter || 'all' };
   }
   if (op !== 'enable') throw new HttpError(400, 'Unknown notification setting.');
   if (await store.incr(keys.limit('push', username), 3600) > 12) {
@@ -124,6 +132,8 @@ export async function notifyAway(deps, username, { reason } = {}) {
     if (!raw || !account) return;
     const saved = JSON.parse(raw);
     if (saved.expiresAt <= deps.now() || saved.ver !== JSON.parse(account).ver) return;
+    const finished = reason === 'complete' || reason === 'limit';
+    if ((saved.filter === 'attention' && finished) || (saved.filter === 'finished' && !finished)) return;
     const subscription = parseSubscription(saved.subscription);
     if (await store.incr(keys.limit('awayAlert', username), 60) > 1) return;
     const response = await fetch(subscription.endpoint, {

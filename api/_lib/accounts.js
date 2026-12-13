@@ -97,7 +97,14 @@ export function makeAuthHandler(getDeps = envDeps) {
         case 'recover': return send(res, 200, await recover(deps, body, ip));
         case 'me': {
           const user = await requireUser(req, deps);
-          return send(res, 200, { ...publicUser(user), expiresAt: user.expiresAt });
+          // A returning phone can decide which save to open with the same
+          // authenticated round trip. Never send a full character on sign-in.
+          const result = { ...publicUser(user), expiresAt: user.expiresAt };
+          if (body.includeSaveHead === true) {
+            const [rev, raw] = await deps.store.mget([keys.rev(user.username), keys.meta(user.username)]);
+            result.head = saveHead(rev, raw ? JSON.parse(raw) : null);
+          }
+          return send(res, 200, result);
         }
         case 'ping': return send(res, 200, { ok: true });   // "are accounts working here?"
         default: throw new HttpError(400, 'Unknown action.', 'bad_action');
@@ -162,6 +169,13 @@ export function cleanSummary(s) {
     playMs: int(s.playMs), quests: int(s.quests), savedAt: int(s.savedAt) };
 }
 
+function saveHead(rev, meta) {
+  const head = { rev: Number(rev) || 0, savedAt: meta?.savedAt || null, summary: meta?.summary || null, size: meta?.size || 0 };
+  if (meta?.away) head.parked = meta.away.session;
+  if (meta?.awayOrigin) head.awayOrigin = meta.awayOrigin;
+  return head;
+}
+
 export function makeSaveHandler(getDeps = envDeps) {
   return async function handler(req, res) {
     try {
@@ -174,9 +188,7 @@ export function makeSaveHandler(getDeps = envDeps) {
         if (!metaOnly) fields.push(keys.data(u.username));
         const [rev, meta, data] = await deps.store.mget(fields);
         const m = meta ? JSON.parse(meta) : null;
-        const head = { rev: Number(rev) || 0, savedAt: m?.savedAt || null, summary: m?.summary || null, size: m?.size || 0 };
-        if (m?.away) head.parked = m.away.session;
-        if (m?.awayOrigin) head.awayOrigin = m.awayOrigin;
+        const head = saveHead(rev, m);
         if (m?.awayReport && !metaOnly) head.awayReport = m.awayReport;
         if (metaOnly || !head.rev) return send(res, 200, { ...head, save: null });
         // The save goes out as stored, without parsing and re-writing a big string.

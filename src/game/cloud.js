@@ -127,6 +127,23 @@ export const STATUS_TEXT = {
   error: 'Cloud save failed: your progress is still saved on this device.',
 };
 
+// Fetch keepalive is limited to roughly 64 KiB per page. On a large save
+// include only fields changed since this exact cloud acknowledgement. Never
+// diff against a timestamp guess, an export or another account's character.
+function handoffBody(local, baseRev, automatic, baseline) {
+  const request = { action: 'park', baseRev, automatic };
+  if (automatic && local.raw.length > KEEPALIVE_MAX / 2 && baseline?.rev === baseRev) {
+    const old = JSON.parse(baseline.raw);
+    const fields = Object.create(null);
+    for (const [key, value] of Object.entries(local.data)) {
+      if (JSON.stringify(value) !== JSON.stringify(old[key])) fields[key] = value;
+    }
+    const removed = Object.keys(old).filter(key => !Object.hasOwn(local.data, key));
+    return JSON.stringify({ ...request, delta: { fields, removed } });
+  }
+  return JSON.stringify({ ...request, save: local.data });
+}
+
 export class CloudSync {
   constructor({ api = new CloudApi(), now = () => Date.now(), reload = () => globalThis.location?.reload() } = {}) {
     this.api = api; this.now = now; this.reload = reload;
@@ -178,7 +195,7 @@ export class CloudSync {
 
   async _auth(body) {
     const r = await this.api.call('auth', { method: 'POST', body });
-    if (r.unavailable) { this.available = false; this.unavailableReason = r.error; }
+    if (r.unavailable) { this._fails++; this.available = false; this.unavailableReason = r.error; }
     if (!r.ok) return { ok: false, error: r.error, code: r.data?.code };
     if (!r.data?.token || !r.data.username) return { ok: false, error: 'Could not confirm your account. Please try again.' };
     this.available = true;
@@ -228,7 +245,7 @@ export class CloudSync {
     if (!account) return false;
     this._set('checking');
     try {
-      const r = await this.api.call('auth', { method: 'POST', body: { action: 'me' }, token: account.token });
+      const r = await this.api.call('auth', { method: 'POST', body: { action: 'me', includeSaveHead: true }, token: account.token });
       if (this.account !== account) return false;
       if (!r.ok) return this._failed(r);
       const { username, email, expiresAt } = r.data;
@@ -243,7 +260,7 @@ export class CloudSync {
       account.email = email || null;
       this.available = true;
       selectAccountSave(username);
-      await this.sync({ booting: true });
+      await this.sync({ booting: true, head: r.data.head });
       if (!this.currentSession(account) || this.status !== 'synced' || this.choice) return false;
       this.expiresAt = expiresAt;
       return this.canPlay;
@@ -254,11 +271,11 @@ export class CloudSync {
   }
 
   /** Compare the two saves and act on decideSync. */
-  async sync({ booting = false } = {}) {
+  async sync({ booting = false, head } = {}) {
     if (!this.account) return 'guest';
     this._set('checking');
     const account = this.account;
-    const r = await this.api.call('save?meta=1', { token: account.token });
+    const r = head ? { ok: true, data: head } : await this.api.call('save?meta=1', { token: account.token });
     if (!this.currentSession(account)) return false;
     if (!r.ok) return this._failed(r);
     if (!Number.isSafeInteger(r.data?.rev) || r.data.rev < 0) {
@@ -299,6 +316,7 @@ export class CloudSync {
     if (!imp.ok) { this._set('error', imp.error); return false; }
     this._remember(rev, typeof save.savedAt === 'number' ? save.savedAt : 0);
     this.awayReport = r.data.awayReport || null;
+    this._baseline = { account, rev, raw: JSON.stringify(save) };
     this.choice = null;
     this._set('synced');
     // Before the game is built it simply loads the new save: saving carries on.
@@ -316,22 +334,39 @@ export class CloudSync {
 
   /** The page stays frozen until the player reconnects, including after
    *  a timeout. An accepted save may have lost its reply on the network. */
-  async park(local) {
+  async park(local, automatic = false) {
     const account = this.account;
     if (!this.currentSession(account) || this._busy || this.choice || !local.data.awayWork) return false;
     this._handingOff = this._busy = true;
     try {
-      const r = await this.api.call('away', { method: 'POST', token: account.token, timeoutMs: 22000,
-        body: { action: 'park', baseRev: this.last?.rev ?? 0, save: local.data } });
+      const baseRev = this.last?.rev ?? 0;
+      const body = handoffBody(local, baseRev, automatic, this._baseline?.account === account ? this._baseline : null);
+      const keepalive = automatic && body.length <= KEEPALIVE_MAX &&
+        new TextEncoder().encode(body).byteLength <= KEEPALIVE_MAX;
+      const r = await this.api.call('away', { method: 'POST', token: account.token, timeoutMs: 22000, keepalive, body });
       if (!this.currentSession(account)) return false;
       if (!r.ok || !r.data.parked) {
         this._set('error', r.error || 'The server did not confirm. Reconnect to sync.');
         return false;
       }
       this._remember(r.data.rev, local.summary.savedAt);
+      if (automatic) this._parked = { account, session: r.data.parked, rev: r.data.rev, raw: local.raw };
       this._set('synced');
       return true;
     } finally { this._busy = false; }
+  }
+
+  async releaseQuickSwitch() {
+    const state = this._parked;
+    if (!state || !this.currentSession(state.account) || storage()?.getItem(SAVE_KEY) !== state.raw) return false;
+    const { session, rev, account } = state;
+    const r = await this.api.call('away', { method: 'POST', token: account.token, timeoutMs: 5000,
+      body: { action: 'release', session, rev } });
+    if (!r.ok || r.data.rev !== rev + 1 || !this.currentSession(account) || storage()?.getItem(SAVE_KEY) !== state.raw) return false;
+    this._remember(r.data.rev, rawSavedAt(state.raw));
+    this._parked = this._baseline = null;
+    this._handingOff = false;
+    return true;
   }
 
   /** Send this device's stored save now. -> true when the cloud has it. */
@@ -355,27 +390,52 @@ export class CloudSync {
       (typeof TextEncoder === 'function' && new TextEncoder().encode(body).byteLength > KEEPALIVE_MAX))) return false;
     this._busy = true; this._lastTry = this.now();
     if (!keepalive) this._set('pending');
-    const r = await this.api.call('save', { method: 'PUT', body, token: account.token, keepalive });
+    this._upload = this.api.call('save', { method: 'PUT', body, token: account.token, keepalive });
+    const r = await this._upload;
+    this._upload = null;
     this._busy = false;
     if (!this.currentSession(account)) return false;
     if (r.ok) {
       this._fails = 0;
+      this._uncertain = null;
       this._remember(r.data.rev, summary.savedAt);
+      this._baseline = this.game?.autoAway ? { account, rev: r.data.rev, raw } : null;
+      this.available = true;
       this._set('synced');
       return true;
+    }
+    if (r.status === 409 && r.data.rev === rev + 1 && this._uncertain?.base === rev &&
+        this._uncertain.account === account && this._uncertain.savedAt === r.data.summary?.savedAt) {
+      // A dropped reply after a successful write is common on a train.
+      // Compare exact save text before treating a conflicting revision as ours.
+      const ack = this._uncertain;
+      this._busy = true;
+      const copy = await this.api.call('save', { token: account.token });
+      this._busy = false;
+      if (!this.currentSession(account)) return false;
+      if (copy.ok && !copy.data.parked && copy.data.rev === r.data.rev && JSON.stringify(copy.data.save) === ack.raw) {
+        this._remember(copy.data.rev, ack.savedAt);
+        this._uncertain = null;
+        this._lastTry = -Infinity;
+        this._fails = 0;
+        this._set('synced');
+        if (!this._paused && ack.raw !== raw) this.tick();
+        return true;
+      }
     }
     if (r.status === 409) {
       this.choice = { local: summary, cloud: { rev: r.data.rev, savedAt: r.data.savedAt, summary: r.data.summary } };
       this._set('conflict');
       return false;
     }
+    if (r.offline && this._uncertain?.base !== rev) this._uncertain = { account, base: rev, raw, savedAt: summary.savedAt };
     this._failed(r);
     return false;
   }
 
   _failed(r) {
     if (r.status === 401) { this._signedOut(); return false; }
-    if (r.unavailable) { this.available = false; this.unavailableReason = r.error; this._set('unavailable', r.error); return false; }
+    if (r.unavailable) { this._fails++; this.available = false; this.unavailableReason = r.error; this._set('unavailable', r.error); return false; }
     if (r.offline) { this._fails++; this._set('offline'); return false; }
     this._fails++;
     this._set('error', r.error);
@@ -389,7 +449,8 @@ export class CloudSync {
    *  one the cloud took, at most once a minute (sooner retries after a failure
    *  back off). Cheap: reads one string, no JSON parse unless uploading. */
   tick() {
-    if (this._paused || !this.account || this._busy || this.choice || this.status === 'unavailable' || this.status === 'checking') return false;
+    if (this._paused || !this.account || this._busy || this._handingOff || this.choice || this.status === 'checking' ||
+        globalThis.navigator?.onLine === false) return false;
     const raw = storage()?.getItem(SAVE_KEY);
     if (!raw) return false;
     const last = this.last;
@@ -403,6 +464,14 @@ export class CloudSync {
   /** Start the background uploads once the game is running. */
   attach(game) {
     this.game = game;
+    if (typeof window !== 'undefined' && !this._online) {
+      this._online = () => {
+        if (this.status !== 'offline' && this.status !== 'unavailable') return;
+        this._lastTry = -Infinity;
+        this.tick();
+      };
+      window.addEventListener?.('online', this._online);
+    }
     this._startPoll();
   }
 

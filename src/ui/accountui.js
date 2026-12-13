@@ -40,6 +40,13 @@ export async function requireAccount() {
   let finish;
   const ready = new Promise((resolve) => { finish = resolve; });
   gate = { ready, finish, locked };
+  // A returning player may launch before Wi-Fi has reconnected. Never
+  // interrupt an account form, save choice or an in-flight retry.
+  const reconnect = () => {
+    if (gate && !pending && overlay?.dataset.view === 'retry' && sync().signedIn) verifyAccount();
+  };
+  window.addEventListener('online', reconnect);
+  ready.then(() => window.removeEventListener('online', reconnect));
   showOverlay();
   await verifyAccount();
   return ready;
@@ -105,13 +112,14 @@ export function closeAccount() {
 
 function render(view, data = {}) {
   const c = sync();
-  // Hold the installed launch art only while the account needs no input.
+  // Keep the opening painting while a verified session needs no input.
   const root = document.documentElement;
-  if (gate && root.classList.contains('app-window')) {
+  if (gate && (root.classList.contains('app-window') || root.classList.contains('app-launching') ||
+      window.matchMedia?.('(pointer: coarse)').matches)) {
     root.classList.toggle('app-launching', view === 'checking');
     if (view === 'checking') {
       const stage = document.querySelector('.app-account-stage');
-      if (stage) stage.textContent = 'Checking your account and save…';
+      if (stage) stage.textContent = 'Syncing your adventure…';
     }
   }
   overlay.dataset.view = view;
