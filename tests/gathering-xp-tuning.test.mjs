@@ -6,7 +6,9 @@ import { CROPS, cropFor } from '../src/data/trades.js';
 import { Skills } from '../src/game/skillset.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { allRecipes, gatherSources, recipeActionXp } from '../src/game/skillguide.js';
-import { actionXp } from '../src/game/xprate.js';
+import { actionXp, miningOdds } from '../src/game/xprate.js';
+import { gemChance } from '../src/game/skilling.js';
+import { FIELD_FIND_CHANCE } from '../src/data/fieldMaterials.js';
 import { ORDERS } from '../src/data/hawkering.js';
 import { PATTERNS, PHOTO_ASSIGNMENTS, TUNES, VOYAGES } from '../src/data/islandlife.js';
 import { TEXTILE_PROJECTS } from '../src/data/textiles.js';
@@ -29,6 +31,43 @@ test('Paper mulberry matches Angsana and both improve on Oak', () => {
     game.jobClass = jobClass;
     assert.equal(recipeActionXp(game, firewood[0]), recipeActionXp(game, firewood[1]));
   }
+});
+
+test('all Mining tiers step up by at least 5% and regional seams match their peers in the Codex', () => {
+  const game = { skills: new Skills(null) };
+  game.skills.xp.mining = xpForLevel(23500);
+  const rocks = gatherSources().filter((s) => s.skill === 'mining');
+  for (const [i, s] of rocks.entries()) {
+    const def = OBJECTS[s.key];
+    assert.equal(s.level, def.level, s.key);
+    assert.equal(actionXp(game, s), game.skills.xpAtLevel('mining', def.xp, 'resource'), s.key);
+    if (!i) continue;
+    const prev = rocks[i - 1];
+    if (s.level === prev.level) assert.equal(s.xp, prev.xp, s.key);
+    else assert.ok(s.xp >= prev.xp * 1.05 - 1e-8, `${prev.key} to ${s.key}`);
+  }
+  assert.equal(OBJECTS.river_clay_bank.xp, OBJECTS.silver_rock.xp);
+  assert.equal(OBJECTS.kaolin_seam.xp, OBJECTS.mithril_rock.xp);
+  assert.equal(OBJECTS.gem_rock.xp, OBJECTS.gold_rock.xp);
+  assert.ok(OBJECTS.brine_clay_seam.xp > OBJECTS.kaolin_seam.xp);
+  assert.ok(OBJECTS.moonstone_vein.xp > OBJECTS.brine_clay_seam.xp);
+  assert.ok(OBJECTS.celadon_clay_seam.xp > OBJECTS.quartzite_rock.xp);
+});
+
+test('the same cached Mining row reflects player level and pickaxe without a second gem roll at gem rocks', () => {
+  const rock = gatherSources().find((s) => s.key === 'brine_clay_seam');
+  const sapphire = rock.gives.find((g) => g.id === 'sapphire');
+  const grit = rock.gives.find((g) => g.gemFindShare === sapphire.gemShare * FIELD_FIND_CHANCE);
+  const game = { skills: new Skills(null) };
+  game.skills.xp.mining = xpForLevel(rock.level);
+  const pick = { find: 0.2 };
+  const odds = miningOdds(game, OBJECTS[rock.key], pick);
+  assert.equal(odds.gem, gemChance(rock.level, pick));
+  assert.equal(odds.dropChance(sapphire), odds.gem * 0.5);
+  assert.equal(odds.dropChance(grit), odds.gem * 0.5 * FIELD_FIND_CHANCE);
+  game.skills.xp.mining = xpForLevel(3000);
+  assert.equal(miningOdds(game, OBJECTS[rock.key], pick).gem, 1);
+  assert.equal(miningOdds(game, OBJECTS.gem_rock, pick).gem, 0);
 });
 
 function assertProgression(name, rows) {

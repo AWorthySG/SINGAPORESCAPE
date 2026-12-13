@@ -51,7 +51,7 @@ import { thievingXpMult } from './thieving.js';
 import { bestTool, toolBonus } from './tools.js';
 import { hunterXpMult } from './culling.js';
 import { unlockFx } from './skillunlocks.js';
-import { TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, doubleChance, gemChance, GEM_XP, trophyChance, TROPHY_XP_MULT, bigCatchChance } from './skilling.js';
+import { TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, doubleChance, gemChance, extraChance, GEM_XP, trophyChance, TROPHY_XP_MULT, bigCatchChance } from './skilling.js';
 import { NODE_JACKPOT, jackpotChance, jackpotBase, SEAM_MULT, HUNT_STOCK } from './jackpot.js';
 import { FISH_SCHOOL, WILD_STOCK, SCHOOL_GAP, SCHOOL_HAUL, SCHOOL_NEAR, SCHOOL_AUTO, SCHOOL_SAME_KIND, passingSchoolSize } from './fishschool.js';
 import { LEVEL_HAUL, levelHaulPct } from './levelhaul.js';
@@ -109,6 +109,25 @@ function toolFor(game, tag) {
   const name = id ? `your ${ITEMS[id].name.toLowerCase()}` : `${TOOL_NAMES[tag] || tag} (you don't carry one)`;
   return { id, speed: tb.speed, yield: tb.yield, find: tb.find, extra: (GATHER_SPEED - 1) + GATHER_SPEED * tb.speed / 100,
     text: `with ${name}${tb.speed ? ` (+${tb.speed}% speed)` : ''}` };
+}
+
+/** Odds on an eligible swing. Only the first bonus gem earns XP or a
+ *  field find. A second gem can still give the item the player is after. */
+export function miningOdds(game, def, pick = toolBonus(game, 'pickaxe')) {
+  const level = game.skills.level('mining');
+  const chance = (lv) => gemChance(lv, pick);
+  const gem = def.gemRock ? 0 : Math.min(1, chance(level));
+  const seam = NODE_JACKPOT.on ? jackpotChance(pick.find, level, def.level) : 0;
+  return {
+    gem, seam,
+    dropChance(give) {
+      if (give.gemFindShare) return gem * give.gemFindShare;
+      if (!give.gemShare) return give.chance;
+      const first = gem * give.gemShare;
+      const second = gem === 1 ? extraChance(chance, level) * give.gemShare : 0;
+      return first + (1 - first) * second;
+    },
+  };
 }
 
 /** Average ticks per visit given the chance S(n) of lasting past n actions.
@@ -391,7 +410,8 @@ export function xpRate(game, s) {
     const t = toolFor(game, s.tool);
     const mine = s.skill === 'mining';
     const dbl = Math.min(1, doubleChance(game, lvl, t));
-    const jp = NODE_JACKPOT.on ? jackpotChance(t.find, lvl, def.level) : 0;
+    const odds = mine ? miningOdds(game, def, t) : null;
+    const jp = odds ? odds.seam : NODE_JACKPOT.on ? jackpotChance(t.find, lvl, def.level) : 0;
     const extra = extraActions(t), keep = def.endless ? 0 : Math.min(fx.keep || 0, KEEP_MOST);
     if (!mine && !(def.depleteChance > 0)) {   // a world event's ancient tree never falls (and never comes down whole)
       const per = rollsPerTick(t);
@@ -399,7 +419,7 @@ export function xpRate(game, s) {
     }
     const [lo, hi] = mine ? [ROCK_ORES_MIN, ROCK_ORES_MAX] : [TREE_LOGS_MIN, TREE_LOGS_MAX];
     const v = cached(`node:${lo}:${hi}:${dbl}:${jp}:${keep}:${quick}:${extra}`, () => nodeVisit(lo, hi, dbl, jp, keep, quick, extra));
-    const gem = mine && !def.gemRock ? Math.min(1, gemChance(lvl, t)) * GEM_XP : 0;   // a lucky gem's XP a swing, on average (resolveMine)
+    const gem = (odds?.gem || 0) * GEM_XP;
     if (mine && def.endless) {
       // An essence crystal rolls a fresh seam immediately. No lost swings,
       // walking or respawn ticks, but a whole seam still pays for its stock.

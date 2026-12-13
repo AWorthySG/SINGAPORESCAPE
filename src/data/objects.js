@@ -1298,7 +1298,13 @@ for (const [id, o] of Object.entries(OBJECTS)) {
   if (skillMult !== 1) o.xp = Math.round(o.xp * skillMult * 10) / 10;
   if (tune !== 1) o.xp = Math.round(o.xp * tune * 10) / 10;
 }
-for (const rows of gatheringRows.values()) alignResourceXp(rows);
+for (const [skill, rows] of gatheringRows) {
+  // The old gem-rock tuning left Granite through Adamantite just 1 XP
+  // apart per tier. Keep the strongest payout at each unlock and put a
+  // meaningful gap between successive Mining levels, including new clays.
+  if (skill === 'mining') alignResourceXp(rows, 'xp', 'level', { minStepPct: 5 });
+  else alignResourceXp(rows);
+}
 
 export function getObject(id) {
   const obj = OBJECTS[id];
