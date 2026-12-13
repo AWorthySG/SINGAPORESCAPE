@@ -18,6 +18,7 @@ import { createBackgroundCatchup } from './ui/backgroundCatchup.js';
 import { handsOn } from './game/playbalance.js';
 import { receiveTransfer, forwardToNewHome } from './game/transfer.js';
 import { initPwa } from './pwa.js';
+import { mountInstallOffer } from './ui/installation.js';
 import { TitleScreen } from './ui/title.js';
 import { installCinematicUI } from './ui/cinematicui.js';
 import { ACCOUNT_KEY, cloud } from './game/cloud.js';
@@ -701,6 +702,7 @@ watchForImports(() => ui.showSaveReplacedElsewhere());
 // Title / splash screen dismissal.
 const splash = document.getElementById('splash');
 const splashEnter = document.getElementById('splash-enter');
+const removeInstallOffer = !desktop && title.active ? mountInstallOffer(splash) : null;
 let watchingPack = false;
 function startContentPack() {
   // Keep the pack off the critical path for the title and the first playable frame.
@@ -715,11 +717,12 @@ function startContentPack() {
 }
 if (!title.active) startContentPack();
 function hideSplash() {
-  if (!title.ready || title.leaving) return;
+  if (!title.ready || title.leaving || splash?.querySelector('.install-guide[open]')) return;
   if (!sessionCurrent()) { returnToLogin(); return; }
   game.audio.unlock();
   // Hand the camera back and open the class picker when needed.
   title.exit(() => {
+    removeInstallOffer?.();
     if (game.pendingStyleChoice || game.pendingClassChoice) ui.openStyleChoice();
     else showResumeNotice(ui);
     startContentPack();

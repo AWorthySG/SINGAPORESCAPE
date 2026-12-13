@@ -155,6 +155,8 @@ import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
 import { desktopControls } from './deskPerformance.js';
+import { isInstalled } from '../pwa.js';
+import { mountInstallSetting } from './installation.js';
 import { settingCommand, SETTING_NOTES, deviceProfileControl, graphicsControl, contentPackSettings, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
@@ -414,7 +416,12 @@ export class UI {
     document.getElementById('keyboard-help')?.addEventListener('click', () => this.openKeyboardGuide());
     document.getElementById('panel-find')?.addEventListener('click', () => this.cmdSearch.open());
     // A new size or a turned phone may show the hover line again (setHoverText).
-    window.addEventListener('resize', () => { if (this._hoverHidden) { this._hoverHidden = false; this._hoverRecheck(); } });
+    window.addEventListener('resize', () => {
+      if (this._hoverHidden) { this._hoverHidden = false; this._hoverRecheck(); }
+      if (!this._touchLayout?.matches || !this._itemAnchor) return;
+      const popup = this._cardOpen ? this.el.tooltip : this.el.contextMenu;
+      if (!popup.classList.contains('hidden')) this._placeItemPopup(popup, this._itemAnchor);
+    });
     this.el.panelHead = document.getElementById('panel-head');
     this.el.panelTitle = document.getElementById('panel-title');
     this.el.panelCollapse = document.getElementById('panel-collapse');
@@ -5181,33 +5188,15 @@ export class UI {
       else if (saved === null) this.game.msg('Saving is paused: reload the page to carry on.', 'system');
       else this.game.msg('Could not save: this browser\'s storage is full or blocked. Your progress is not being kept.', 'system');
     }); }).classList.add('set-wide');
-    // Install as an app: the browser's own install dialog where it offers one,
-    // or the Add to Home Screen steps on iPhone and iPad.
-    import('../pwa.js').then((pwa) => {
-      if (pwa.isInstalled() || p.querySelector('.install-app')) return;   // the panel can be rebuilt before this resolves
+    this._stopInstallListener?.();
+    if (!isInstalled()) {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'set-act set-wide install-app';
-      const desktop = !!this.game.desktopDisplay;
-      const show = () => {
-        btn.hidden = !desktop && !pwa.canInstall() && !pwa.isIos();
-        btn.textContent = desktop && !pwa.canInstall() ? 'Desktop installation guide' : 'Install as an app';
-      };
-      btn.addEventListener('click', async () => {
-        if (pwa.canInstall()) { if (await pwa.promptInstall()) this.game.msg('A-Worthy Adventure is installed: open it from your home screen or app list.', 'level'); }
-        else if (desktop) this.openModal('Install A-Worthy Adventure', body => {
-          body.innerHTML = '<div class="desk-install"><p>Launch directly from your Dock, Start menu or applications list.</p>'
-            + '<h3>Chrome and Edge</h3><p>Open the browser menu and choose <b>Install A-Worthy Adventure</b> or <b>Apps → Install this site as an app</b> when available.</p>'
-            + '<h3>Safari on Mac</h3><p>Choose <b>File → Add to Dock</b> in supported versions of Safari.</p>'
-            + '<p>Sign in with the same account. Artwork can be downloaded in Settings → Display. An internet connection is required to sign in.</p></div>';
-        });
-        else this.game.msg('To install on iPhone or iPad: tap the Share button in Safari, then "Add to Home Screen".', 'system');
-        show();
-      });
-      this._stopInstallListener?.();
-      this._stopInstallListener = pwa.onInstallChange(show);
-      show();
+      this._stopInstallListener = mountInstallSetting(this, btn);
       account.insertBefore(btn, acct.nextSibling);
-    }).catch(() => {});
+      index('Install A-Worthy Adventure', btn);
+    }
     // Carry a character to another browser, device or web address (saves live
     // in one site's storage, so they don't follow the player on their own).
     mk('Export save', () => this.openExportSave());
@@ -5295,7 +5284,7 @@ export class UI {
         this._refreshDisplaySettings();
       });
     if (document.fullscreenEnabled && document.documentElement.requestFullscreen &&
-        (this.game.desktopDisplay || (!window.matchMedia('(display-mode: standalone)').matches && !navigator.standalone))) {
+        (this.game.desktopDisplay || !isInstalled())) {
       const fullscreen = mk('Toggle full screen', async () => {
         try {
           if (document.fullscreenElement) await document.exitFullscreen();
@@ -5917,6 +5906,22 @@ export class UI {
   }
 
   // ---------------- Context menu ----------------
+  // Measure only on open or resize. The canvas extends under the notch, so
+  // the tapped canvas position can be outside the area usable by buttons.
+  _placeItemPopup(el, anchor) {
+    this._itemAnchor = anchor;
+    const { x, y, card } = anchor;
+    const css = this._touchLayout?.matches ? window.getComputedStyle(el) : null;
+    const edge = side => (card ? 8 : 4) + (parseFloat(css?.getPropertyValue('--sa-' + side)) || 0);
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const right = (el.offsetParent?.clientWidth || window.innerWidth) - w - edge('r');
+    const bottom = (el.offsetParent?.clientHeight || window.innerHeight) - h - edge('b');
+    const top = edge('t');
+    const preferredY = card ? (y - h - 18 >= top ? y - h - 18 : y + 18) : y;
+    el.style.left = Math.max(edge('l'), Math.min(card ? x - w / 2 : x, right)) + 'px';
+    el.style.top = Math.max(top, Math.min(preferredY, bottom)) + 'px';
+  }
+
   showContextMenu(x, y, options, title = 'Actions', opener = null) {
     this._dropTips();   // the item's description never stays up beside its menu
     const menu = this.el.contextMenu;
@@ -5932,9 +5937,7 @@ export class UI {
       menu.appendChild(item);
     }
     menu.classList.remove('hidden');
-    const mw = menu.offsetWidth, mh = menu.offsetHeight;
-    menu.style.left = Math.max(4, Math.min(x, window.innerWidth - mw - 4)) + 'px';
-    menu.style.top = Math.max(4, Math.min(y, window.innerHeight - mh - 4)) + 'px';
+    this._placeItemPopup(menu, { x, y });
     if (opener) menu.querySelector('.ctx-item')?.focus({ preventScroll: true });
   }
 
@@ -6079,9 +6082,8 @@ export class UI {
     t.classList.remove('hidden');
     this._cardOpen = true;
     this._tipOwner = owner;
-    const w = t.offsetWidth, h = t.offsetHeight;
-    t.style.left = Math.max(8, Math.min(x - w / 2, window.innerWidth - w - 8)) + 'px';
-    t.style.top = (y - h - 18 > 8 ? y - h - 18 : Math.min(y + 18, window.innerHeight - h - 8)) + 'px';
+    t.scrollTop = 0;
+    this._placeItemPopup(t, { x, y, card: true });
     if (!this._cardCloser) {
       // Any tap outside the card closes it.
       this._cardCloser = (e) => { if (this._cardOpen && !t.contains(e.target)) this.closeTouchCard(); };

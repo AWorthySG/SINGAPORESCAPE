@@ -105,6 +105,15 @@ export function closeAccount() {
 
 function render(view, data = {}) {
   const c = sync();
+  // Hold the installed launch art only while the account needs no input.
+  const root = document.documentElement;
+  if (gate && root.classList.contains('app-window')) {
+    root.classList.toggle('app-launching', view === 'checking');
+    if (view === 'checking') {
+      const stage = document.querySelector('.app-account-stage');
+      if (stage) stage.textContent = 'Checking your account and save…';
+    }
+  }
   overlay.dataset.view = view;
   overlay.querySelector('.acct-x').hidden = !!gate || view === 'choose';
   const body = overlay.querySelector('.acct-body');

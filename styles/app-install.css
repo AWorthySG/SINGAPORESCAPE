@@ -1,0 +1,123 @@
+/* The offer takes the place of the subtitle, keeping Play and Account in
+   the same column. It is never positioned over the world or a sign-in form. */
+#splash.has-install .splash-sub, #settings-panel .install-app[hidden] { display: none; }
+#splash.loading .install-offer { visibility: hidden; }
+#splash .install-offer {
+  display: flex; align-items: center; box-sizing: border-box;
+  width: min(100%, 340px); margin: 16px 0; overflow: hidden;
+  background: linear-gradient(140deg, #204c50, #132e39);
+  border: 1.5px solid #86c8b6; border-radius: 14px;
+  box-shadow: 0 4px 12px #06142155;
+}
+#splash .install-offer button {
+  min-height: 48px; border: 0; margin: 0; padding: 0; box-shadow: none;
+  color: #fff3dc; background: transparent; font-family: var(--font);
+  border-radius: 0; transform: none; translate: none;
+}
+#splash .install-offer button:active { background: #ffffff16; }
+#splash .install-offer button:focus-visible { outline: 3px solid #ffdd98; outline-offset: -4px; }
+#splash .install-offer .install-start {
+  display: flex; align-items: center; flex: 1; gap: 10px; min-width: 0;
+  text-align: left; padding: 8px 4px 8px 10px;
+}
+.install-start img, .install-platform img { flex: none; border-radius: 12px; background: #fbf0de; }
+.install-start strong, .install-start small { display: block; line-height: 1.2; }
+.install-start strong { font-size: 16px; color: #a4edbe; font-weight: 900; text-wrap: balance; }
+.install-start small { margin-top: 2px; font-size: 13px; font-weight: 700; }
+#splash .install-offer .install-later { flex: 0 0 46px; border-left: 1px solid #ffffff40; font-size: 26px; }
+@media (max-height: 480px), (max-width: 355px) {
+  #splash .install-offer { margin-block: 9px; }
+  #splash .install-start img { width: 34px; height: 34px; }
+  #splash .install-start small { display: none; }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  #splash.has-install.title-keyart-on .splash-inner { grid-template-rows: auto; }
+  #splash.has-install.title-keyart-on .splash-scene { display: none; }
+  #splash.has-install.title-keyart-on .splash-title { max-width: none; font-size: clamp(28px, 6vw, 40px); }
+  #splash.has-install.title-keyart-on #splash-enter { min-height: 48px; }
+}
+
+/* The title uses a native dialog, while Settings uses the game window. */
+#splash dialog.install-guide {
+  --app-y: max(16px, calc(env(safe-area-inset-top) + 8px), calc(env(safe-area-inset-bottom) + 8px));
+  --app-x: max(14px, calc(env(safe-area-inset-right) + 8px), calc(env(safe-area-inset-left) + 8px));
+  position: fixed; inset: 0; z-index: 12; margin: auto;
+  box-sizing: border-box; width: min(400px, calc(100vw - 2 * var(--app-x)));
+  max-height: calc(100vh - 2 * var(--app-y)); max-height: calc(100dvh - 2 * var(--app-y));
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 16px; border-radius: 20px; border: 2px solid #14202b;
+  color: #14202b; background: #fffaf0; text-align: left;
+  box-shadow: 0 5px 0 #14202b, 0 16px 48px #08131e70;
+}
+.install-guide::backdrop { background: #0b1a27bc; }
+#splash .install-guide h2 { margin: 0 0 12px; font: 900 21px/1.15 var(--font); }
+.install-instructions { color: #14202b; font: 650 16px/1.42 var(--font); }
+.install-platform {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+  background: #1f4a4f; color: #fff4df; border-radius: 14px;
+}
+.install-instructions b { font-weight: 900; }
+.install-instructions ol { list-style: none; counter-reset: step; margin: 14px 0; padding: 0; }
+.install-instructions li { position: relative; padding-left: 36px; margin: 12px 0; counter-increment: step; }
+.install-instructions li::before {
+  content: counter(step); position: absolute; top: 0; left: 0;
+  width: 25px; line-height: 25px; text-align: center; font-weight: 900;
+  background: #c0ebd0; color: #183c40; border-radius: 50%;
+}
+.install-instructions p { margin: 8px 0; padding-top: 10px; border-top: 1px solid #d3c6ae; color: #45565c; font-size: 14px; }
+#splash .install-guide button {
+  width: 100%; min-height: 46px; margin: 8px 0 2px; border-radius: 24px; border: 2px solid #14202b;
+  background: #8fdcac; color: #14202b; box-shadow: 0 2px 0 #14202b; font: 900 17px/1.2 var(--font);
+}
+
+/* Home-screen launch. The same artwork stays up from the first paint through
+   verification and world loading. The ordinary account forms and retry UI
+   take over immediately if there is a choice to make. */
+.app-welcome, .app-account-stage { display: none; }
+html.app-launching #splash.loading {
+  display: flex; justify-content: center; align-items: center;
+  padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  background: #101d28;
+}
+html.app-launching #splash.loading .title-keyart-frame {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: .64;
+}
+html.app-launching #splash.loading .title-keyart { object-position: 68% center; animation: none; }
+html.app-launching #splash.loading::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, #101d28aa 12%, #101d2870 60%, #101d28ba);
+}
+html.app-launching #splash.loading .splash-inner {
+  display: flex; flex-direction: column; align-items: center; gap: 22px;
+  width: min(100%, 420px); flex: none; margin: auto; padding: 0;
+  background: none; border: 0; box-shadow: none;
+}
+html.app-launching #splash.loading :is(.splash-crest, .splash-scene, .splash-sub, .splash-brand, .splash-account, .install-offer),
+html.app-launching body.account-required #splash.loading .splash-action { display: none; }
+html.app-launching #splash.loading .app-welcome {
+  display: grid; justify-items: center; color: #fff2d9;
+  text-align: center; text-shadow: 0 3px 12px #061421;
+}
+html.app-launching .app-welcome::before {
+  content: ''; width: clamp(70px, 21vmin, 130px); aspect-ratio: 1;
+  margin-bottom: 14px; background: url('../assets/title/kampong-guide.webp') center / contain no-repeat;
+  filter: drop-shadow(0 5px 8px #071c2b80);
+}
+.app-welcome strong { font: 1000 clamp(34px, 11vmin, 60px)/1 var(--font-display); letter-spacing: -.035em; }
+.app-welcome strong span { display: block; color: #ffda8f; }
+html.app-launching body.account-required .app-account-stage {
+  display: block; font: 800 16px/1.4 var(--font); margin-top: 22px;
+  padding: 10px 16px; background: #112b36ed; border-radius: 24px;
+}
+/* Keep the account dialog's real status announcement for screen readers. */
+html.app-launching body.account-required #acct-overlay[data-view="checking"] .acct-card {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+html.app-launching #splash.loading #splash-loader { padding: 12px 16px; animation: none; }
+html.app-launching #splash.loading #splash-loader::before { display: none; }
+@media (max-height: 360px) {
+  html.app-launching #splash.loading .splash-inner { gap: 12px; }
+  html.app-launching .app-welcome::before { margin-bottom: 6px; width: 56px; }
+  .app-welcome strong span { display: inline; }
+}
