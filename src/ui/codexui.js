@@ -15,7 +15,7 @@ import { openBossPractice } from './bosspracticeui.js';
 import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { getNpc, rankOf } from '../data/npcs.js';
-import { gearSignature, getItem } from '../data/items.js';
+import { gearSignature, getItem, wearLevel } from '../data/items.js';
 import { RACES, raceOf } from '../data/races.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, playIconHTML, mechIcon } from '../render/icons.js';
@@ -263,8 +263,15 @@ function dropRow(dr, canCompare) {
 
 /** The entry's drop sections: your class equipment, the drop table and champion gear. */
 function lootSections(e) {
-  const drops = e.drops.map((dr) => dropRow(dr, e.boss)).join('');
-  const dropsHTML = `<div class="cx-sec"><h4>Drops <small>(rough chances per kill${e.boss ? '; bosses roll ten times' : ''})</small></h4><div class="cx-drops">${drops || '<i>No notable drops.</i>'}</div></div>`;
+  const regular = [], workshop = [];
+  for (const dr of e.drops) {
+    const item = getItem(dr.id);
+    (item.equip && item.highTier ? workshop : regular).push(dr);
+  }
+  const drops = regular.map((dr) => dropRow(dr, e.boss)).join('');
+  const rareGear = workshop.length ? `<details class="cx-sec"><summary>Rare workshop gear · Lv ${wearLevel(workshop[0].id)} (${workshop.length})</summary>` +
+    `<div class="cx-drops">${workshop.map((dr) => dropRow(dr, e.boss)).join('')}</div></details>` : '';
+  const dropsHTML = `<div class="cx-sec"><h4>Drops <small>(rough chances per kill${e.boss ? ', ten rolls per boss' : ''})</small></h4><div class="cx-drops">${drops || '<i>No notable drops.</i>'}</div></div>` + rareGear;
   const championHTML = e.championDrops.length ? '<div class="cx-sec"><h4>Champion gear</h4>' +
     `<div class="cx-note">Each world champion has a ${dropPercent(e.championDrops[0].chance)} chance to drop one piece for your current combat style.</div>` +
     `<div class="cx-drops">${e.championDrops.map((dr) => dropRow(dr, true)).join('')}</div></div>` : '';

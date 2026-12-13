@@ -13,6 +13,7 @@
 import { NPC, CHAMPION_HP_MULT, normalMonsterDef } from './npc.js';
 import { ARENA, gateArenaLayout } from '../data/gate-arena.js';
 import { getNpc, ALL_MONSTER_IDS, ALL_BOSS_IDS } from '../data/npcs.js';
+import { waveDropTable } from '../data/dropEquipment.js';
 import { TERRAIN } from '../data/world.js';
 import { chebyshev, weightedPick, randInt } from '../core/utils.js';
 import { findPath } from '../engine/pathfinding.js';
@@ -244,7 +245,7 @@ export function waveBoss(n, L, previousBoss = null) {
 export function waveMobDef(id, n, L) {
   const base = getNpc(id), r = L / Math.max(1, base.level), m = waveMight(n);
   const s = (v, k = 1) => Math.max(1, Math.round((v || 1) * r * k));
-  return { ...base, level: L, maxHp: s(base.maxHp, m.hp), attack: s(base.attack), strength: s(base.strength), defence: s(base.defence),
+  return { ...base, level: L, dropTable: waveDropTable(base, L), maxHp: s(base.maxHp, m.hp), attack: s(base.attack), strength: s(base.strength), defence: s(base.defence),
     maxHit: s(base.maxHit, m.hit), aggressive: true, aggroRange: 30, ignoreLevelGate: true, wave: true };
 }
 /** The Gate's shared baseline: GATE_HP x life, GATE_HIT x max hit and
@@ -268,7 +269,7 @@ const realLife = (d) => d.maxHp * (d.hpScale || 1);
 export function waveBossDef(id, n, L, mob = gateMobDef(waveKinds(n, L)[0], n, L)) {
   const base = getNpc(id), f = L / Math.max(1, base.level), m = waveMight(n);
   const s = (v, k) => Math.max(1, Math.round((v || 1) * k));
-  return { ...base, level: L, maxHp: s(realLife(mob) * WAVE_BOSS_LIFE / (base.hpScale || 1), 1), attack: s(base.attack, f), strength: s(base.strength, f),
+  return { ...base, level: L, dropTable: waveDropTable(base, L), maxHp: s(realLife(mob) * WAVE_BOSS_LIFE / (base.hpScale || 1), 1), attack: s(base.attack, f), strength: s(base.strength, f),
     defence: s(base.defence, f), maxHit: s(base.maxHit, f * m.hit * WAVE_BOSS_HIT), aggressive: true, aggroRange: GATE_AGGRO, ignoreLevelGate: true, wave: true,
     siege: 1 };   // its life is the wave's, not a siege boss's (npcs.js bossSiegeScale), so neither are its rewards
 }

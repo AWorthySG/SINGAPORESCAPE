@@ -21,7 +21,8 @@ import { CLASS_TECHNIQUE_SHORTCUT, KEYBOARD_GROUPS } from './keyboard.js';
 import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
 import { DEBUFFS } from '../game/debuffs.js';
-import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES, FREE_HAND_TYPES } from './items.js';
+import { ITEMS, getItem, wearLevel, TWO_HANDED_TYPES, QUIVER_BOW_TYPES, FREE_HAND_TYPES } from './items.js';
+import { WORKSHOP_DROP_SHARE } from './dropEquipment.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_WEAR_LEVEL, HIGH_TIERS } from './aworthyEquipment.js';
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, RARE_DROP_TABLE, stretchLevel } from './npcs.js';
 import { RACES, WEAPON_VS_RACE, RACE_BONUS } from './races.js';
@@ -795,6 +796,10 @@ export const CHAPTERS = [
         summary: 'What monsters drop, and what the coloured beams mean.',
         body: [
           'Each monster has its own drop table. Loose loot goes into your bag automatically, even if you move away. Rarer drops mark the spot with a beam of light before they fly into your bag.',
+          'The monster’s listed level determines the equipment it can drop. For an item with several requirements, the highest one counts. Your character still needs the relevant skills to equip it.',
+          `From level ${num(HIGH_TIERS[0].level)}, **${pct(WORKSHOP_DROP_SHARE)}** of the weight for eligible gear in the monster’s table goes to a rare workshop version. The strongest eligible tier applies. A-Worthy gear still requires crest crafting.`,
+          () => ({ table: { head: ['Monster level', 'Rare equipment'], rows: HIGH_TIERS.map((t, i) =>
+            [HIGH_TIERS[i + 1] ? `${num(t.level)}–${num(HIGH_TIERS[i + 1].level - 1)}` : `${num(t.level)}+`, t.name]) } }),
           () => ({ table: { head: ['Rarity', 'What it is'], rows: rarityRows() } }),
           `Ordinary monsters drop gear sparingly: ${pct(NORMAL_GEAR_SKIP)} of their gear rolls become something else (accessories are exempt). Bosses and champions are the place to farm gear.`,
           'Elder monsters roll their table twice and Dire and Ancient ones three times. Weapons and armour of another class mostly turn into your own class\'s kind.',
@@ -806,13 +811,14 @@ export const CHAPTERS = [
         id: 'rare-table', title: 'The rare drop table',
         summary: 'A small extra chance on any kill.',
         body: [
-          'Any kill has a small chance to roll the shared **rare drop table**: 1% plus a little more the higher the monster\'s level (up to 50%). Champions get that chance once for each kill they are worth, and bosses roll it five times.',
+          'Any kill can roll the **rare drop table**. Champions get one chance for each kill they are worth, and bosses roll five times. If the monster is below an item’s minimum level, that roll gives no item.',
           () => {
             const total = RARE_DROP_TABLE.reduce((sum, entry) => sum + entry.weight, 0);
             const chances = RARE_DROP_TABLE.map((entry) => combatDropChance(entry.weight / total, entry.id));
-            const rows = RARE_DROP_TABLE.map((entry, i) => [`${entry.min ? `${num(entry.min)}–${num(entry.max)} ` : ''}${itemName(entry.id)}`, pct(chances[i], 1)]);
-            rows.push(['No item', pct(1 - chances.reduce((sum, chance) => sum + chance, 0), 1)]);
-            return { table: { head: ['Item', 'Share'], rows } };
+            const rows = RARE_DROP_TABLE.map((entry, i) => [`${entry.min ? `${num(entry.min)}–${num(entry.max)} ` : ''}${itemName(entry.id)}`,
+              wearLevel(entry.id) > 1 ? num(wearLevel(entry.id)) : 'Any', pct(chances[i], 1)]);
+            rows.push(['No item', 'Any', pct(1 - chances.reduce((sum, chance) => sum + chance, 0), 1)]);
+            return { table: { head: ['Item', 'Min. monster level', 'Share'], rows } };
           },
         ],
         see: ['drops'],

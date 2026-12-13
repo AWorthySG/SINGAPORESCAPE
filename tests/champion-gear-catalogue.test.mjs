@@ -6,10 +6,10 @@ import { accessoriesFor, getItem } from '../src/data/items.js';
 import { NPCS, RARE_DROP_TABLE } from '../src/data/npcs.js';
 import { SHOPS } from '../src/data/shops.js';
 
-test('champion tiers select the accessory slot and fighting style on the loot ladder', () => {
+test('champion combat level selects accessories by their Defence requirements and style', () => {
   assert.equal(CHAMPION_GEAR_DROP_CHANCE, 0.038);
   assert.deepEqual(championGearFor(2), []);
-  for (const [low, high, slot] of [[3, 59, 'ring'], [60, 159, 'amulet'], [160, 500, 'cape']]) {
+  for (const [low, high, slot] of [[3, 44, 'ring'], [45, 99, 'amulet'], [100, 500, 'cape']]) {
     const band = championGearFor(low);
     assert.equal(band.length, 3);
     assert.deepEqual(championGearFor(high), band);
@@ -18,13 +18,14 @@ test('champion tiers select the accessory slot and fighting style on the loot la
       assert.ok(band.includes(id));
       assert.deepEqual(rest, []);
       assert.equal(getItem(id).equip.slot, slot);
+      assert.equal(getItem(id).equip.req.defence, low);
       assert.equal(getItem(id).equip.style, style);
     }
     assert.deepEqual(championGearFor(low, 'dance'), championGearFor(low, 'melee'));
   }
   for (const npc of Object.values(NPCS)) {
     if (npc.attackable && !npc.boss && npc.level >= 3) {
-      assert.equal(championGearFor(npc.tierLevel || npc.level).length, 3, npc.name);
+      assert.equal(championGearFor(npc.level).length, 3, npc.name);
     }
   }
 });
@@ -37,11 +38,12 @@ test('champion accessories have their own metadata and stay out of ordinary loot
     ...RARE_DROP_TABLE.map(({ id }) => id),
     ...Object.values(BOSS_REWARDS).flatMap((rewards) => rewards.map(({ id }) => id)),
     ...Object.values(SHOPS).flatMap(({ stock }) => stock.map(({ id }) => id)),
-    ...[3, 60, 160, 500].flatMap((level) => accessoriesFor(level)),
+    ...[3, 45, 100, 500].flatMap((level) => accessoriesFor(level)),
   ];
   for (const { id, minLevel, style, mobDmg } of CHAMPION_GEAR) {
     const item = getItem(id);
     assert.deepEqual(item.championGear, { minLevel, style });
+    assert.equal(minLevel, item.equip.req.defence);
     assert.equal(item.equip.bonuses.mobDmg, mobDmg);
     assert.equal(item.bossReward, undefined);
     assert.ok(!ordinary.includes(id), id);

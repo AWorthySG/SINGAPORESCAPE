@@ -1,7 +1,8 @@
 // Job classes: one per weapon type. A character picks a class at the start (it
 // is permanent) and can only wield weapons of that class's type. Armour,
 // tools and everything else stay open to every class.
-import { ARMOUR_SLOTS, ITEMS, FREE_HAND_TYPES } from './items.js';
+import { ARMOUR_SLOTS, ITEMS, FREE_HAND_TYPES, wearLevel } from './items.js';
+import { workshopEquivalent } from './dropEquipment.js';
 import { PROFESSIONS, fisherGatheringRate } from './professions.js';
 
 export const CLASSES = [
@@ -132,12 +133,11 @@ export const classesForType = (t) => CLASSES.filter((c) => canWield(c.id, t));
 // for a Monk, which always wears both (its gloves on the other hand).
 const SECOND_SHARE = { monk: 0.5 };
 
-const classGearLevel = (id) => Math.max(0, ...Object.values(ITEMS[id].equip.req || {}));
 const classWeaponAt = (type, level) => bestClassGear(weaponsOfType(type).filter((id) => !UNIQUES.has(id)), level);
 const bossArmour = new Map();
 
 function bestClassGear(ids, level) {
-  return ids.filter((id) => classGearLevel(id) <= level).sort((a, b) => classGearLevel(b) - classGearLevel(a))[0] || ids[0];
+  return ids.filter((id) => wearLevel(id) <= level).sort((a, b) => wearLevel(b) - wearLevel(a))[0];
 }
 
 function classArmourAt(classId, slot, level) {
@@ -199,6 +199,7 @@ const familyPieces = (family) => {
 function findEquivalentArmour(id, family) {
   const eq = ITEMS[id]?.equip;
   if (!eq) return id;
+  if (ITEMS[id].highTier) return workshopEquivalent(id, `${family}:${eq.slot}`) || id;
   const req = (x) => Math.max(0, ...Object.values(ITEMS[x].equip.req || {}));
   const lvl = req(id);
   const metal = id.split('_')[0];
@@ -258,9 +259,10 @@ export function weaponsOfType(type) {
 
 /** The weapon of `type` that best matches another weapon's level (for loot). */
 export function equivalentWeapon(id, type) {
+  if (ITEMS[id]?.highTier) return workshopEquivalent(id, type) || id;
   const lvl = Math.max(0, ...Object.values(ITEMS[id]?.equip?.req || {}));
   const list = weaponsOfType(type).filter((w) => !UNIQUES.has(w));
-  let best = list[0];
+  let best = id;
   for (const w of list) if (Math.max(0, ...Object.values(ITEMS[w].equip.req || {})) <= lvl) best = w;
   return best;
 }

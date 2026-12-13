@@ -580,7 +580,10 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
     `<div class="sgx-drop"><span><b>${esc(q.name)}</b> <small>${esc(q.detail)}</small></span>${game.quests?.[q.questId]?.state === 'done'
       ? '<small>Completed</small>' : `<button type="button" class="wm-go" data-questgo="${esc(q.questId)}">Go</button>`}</div>`).join('') + '</div>';
   const misc = [];
-  for (const s of by('raredrop')) misc.push(`The rare drop table: a small chance on any kill (${chanceText(s.chance)} of its rolls)`);
+  for (const s of by('raredrop')) {
+    const from = s.minLevel > 1 ? `monsters of level ${s.minLevel} or higher` : 'any monster';
+    misc.push(`Rare drops from ${from} (${chanceText(s.chance)} of rare table rolls)`);
+  }
   for (const s of by('hive')) misc.push(`Harvesting any bee hive with Beekeeping (${s.chance >= 1 ? 'every harvest' : `${chanceText(s.chance)} of harvests`})`);
   for (const s of by('nest')) misc.push(`A bird's nest from Woodcutting (${chanceText(s.chance)} of nests)`);
   for (const s of by('casket')) misc.push(`${AOrAn(esc(s.tier))} clue's reward casket (${chanceText(s.chance)} a roll)`);

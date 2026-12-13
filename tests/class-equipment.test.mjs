@@ -53,6 +53,7 @@ test('every class has an obtainable pair of ranked gear pieces with art', () => 
       assert.deepEqual(bosses.map((s) => s.npcId).sort(), [...g.bosses].sort());
       assert.ok(bosses.every((s) => s.classId === cls.id && s.chance === CLASS_EQUIPMENT_DROP_CHANCE));
       assert.ok(champions.length && champions.every((s) => s.classId === cls.id && s.chance === CHAMPION_GEAR_DROP_CHANCE));
+      assert.ok(champions.every((s) => s.level >= g.wear && (g.wear === 165 || s.level < 165)), g.id);
     }
   }
 });
@@ -199,7 +200,7 @@ test('the Eclipse Archivist drops its staff and all professions have starter sig
   } finally { Math.random = previous; }
 });
 
-test('world champions roll tier-matched equipment for the player’s profession', () => {
+test('world champions roll level-matched equipment for the player’s profession', () => {
   const g = hero('hawker');
   let loot = [];
   g._autoLoot = (drops) => { loot = drops; };
@@ -211,9 +212,10 @@ test('world champions roll tier-matched equipment for the player’s profession'
       for (const [min, max] of [[60, 164], [165, Infinity]]) {
         const npcId = ALL_MONSTER_IDS.find((key) => {
           const def = getNpc(key);
-          return def.tierLevel >= min && def.tierLevel <= max && def.attackable;
+          return def.level >= min && def.level <= max && def.attackable;
         });
-        const def = getNpc(npcId), [gear] = classEquipmentFromChampion(def.tierLevel, id);
+        const def = getNpc(npcId), [gear] = classEquipmentFromChampion(def.level, id);
+        assert.equal(gear.wear, min);
         const npc = { npcId, def, x: 0, y: 0, champion: true };
         g.rollDrops(npc, true);
         assert.deepEqual(loot.filter(([item]) => getItem(item).classEquipment).map(([item]) => item), [gear.id]);
