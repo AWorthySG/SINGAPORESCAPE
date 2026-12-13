@@ -71,7 +71,7 @@ function harness(options = {}) {
     win.dispatchEvent(new Event(value ? 'focus' : 'blur'));
   }
 
-  return { loop, drawn, win, rafs, advance, frame, show, focus };
+  return { loop, drawn, win, doc, rafs, advance, frame, show, focus };
 }
 
 test('showing a hidden game does not wake it until its window also has focus', () => {
@@ -118,10 +118,24 @@ test('a single background session spans blur and hide, and ends even on pagehide
   show(true);
   focus(true);
   advance(IDLE_DELAY_MS);
-  assert.deepEqual(changes, [true, false, true, false], 'idle sleep does not run background work');
+  assert.deepEqual(changes, [true, false, true, false, true], 'idle sleep keeps the simulation running');
   focus(false);
   loop.stop();
   assert.deepEqual(changes.slice(-2), [true, false]);
+});
+
+test('browser freeze and back/forward cache keep one continuous background interval', () => {
+  const changes = [];
+  const { loop, show, win, doc } = harness({ onBackgroundChange: on => changes.push(on) });
+  loop.start();
+  show(false);
+  win.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: true }));
+  doc.dispatchEvent(new Event('freeze'));
+  doc.dispatchEvent(new Event('resume'));
+  win.dispatchEvent(new Event('pageshow'));
+  assert.deepEqual(changes, [true]);
+  show(true);
+  assert.deepEqual(changes, [true, false]);
 });
 
 test('activity resets the one-minute idle deadline and wakes an idle game', () => {
