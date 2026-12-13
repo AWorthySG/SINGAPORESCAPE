@@ -219,7 +219,7 @@ test('signature and champion gear keeps its true source in guides and the Collec
     for (const s of sources) {
       assert.ok(s.kind === 'drop' && !s.boss && s.championStyle === style && s.chance === CHAMPION_GEAR_DROP_CHANCE);
       const def = getNpc(s.npcId);
-      assert.deepEqual(championGearFor(def.tierLevel || def.level, style), [id]);
+      assert.deepEqual(championGearFor(def.level, style), [id]);
     }
     assert.ok(champPage.entries.some((e) => e.id === id));
   }

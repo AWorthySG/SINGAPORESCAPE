@@ -709,6 +709,7 @@ const _METALS = [
   { k: 'celestial', n: 'Celestial', ra: 220, rd: 220, m: 30, v: 6500 },
   { k: 'eternal', n: 'Eternal', ra: 300, rd: 300, m: 40, v: 12000 },
 ];
+export const COMBAT_METALS = _METALS.map(({ k }) => k);
 const _WEAPONS = [
   ['dagger', 'dagger', 4, 3, 4, 10], ['sword', 'sword', 5, 5, 5, 26], ['scimitar', 'scimitar', 7, 6, 4, 32],
   ['mace', 'mace', 6, 7, 5, 30], ['longsword', 'longsword', 9, 8, 5, 40], ['battleaxe', 'battleaxe', 10, 11, 6, 52],
@@ -1443,7 +1444,8 @@ export const ACCESSORY_STYLE = {
 export function accessoriesFor(level, style = null) {
   // (minP stops at 7 so the best rings, P 8, and capes, P 10, keep dropping at high levels.)
   const maxP = 3 + (level || 1) / 12, minP = Math.min(7, maxP * 0.35);
-  return Object.entries(ACCESSORY_STYLE).filter(([, [st, P]]) => P <= maxP && P >= minP && (!style || st === style)).map(([id]) => id);
+  return Object.entries(ACCESSORY_STYLE).filter(([id, [st, P]]) => P <= maxP && P >= minP
+    && (!style || st === style) && wearLevel(id) <= level).map(([id]) => id);
 }
 
 /** The fighting stats an accessory of `style` and power `P` gives. */
@@ -1662,6 +1664,11 @@ export function getItem(id) {
   const item = ITEMS[id];
   if (!item) throw new Error(`Unknown item id: ${id}`);
   return item;
+}
+
+/** Every skill on a multi-requirement piece must fit the encounter. */
+export function wearLevel(id) {
+  return Math.max(1, ...Object.values(ITEMS[id]?.equip?.req || {}));
 }
 
 // The fitting changes the stats and icon. A signature's class and effects

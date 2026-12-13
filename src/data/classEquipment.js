@@ -95,7 +95,7 @@ export const CLASS_EQUIPMENT = tiers.flatMap((tier, index) => designs.map(([clas
 export const classEquipmentFrom = (bossId, classId) =>
   CLASS_EQUIPMENT.filter((gear) => (!classId || gear.classId === classId) && gear.bosses.includes(bossId));
 
-/** A world champion can drop the best class equipment its original loot tier reaches. */
+/** World champions drop the highest class rank their combat level qualifies for. */
 export function classEquipmentFromChampion(level, classId) {
   const tier = tiers.findLast(({ wear }) => level >= wear);
   return tier ? CLASS_EQUIPMENT.filter((gear) => gear.wear === tier.wear && (!classId || gear.classId === classId)) : [];

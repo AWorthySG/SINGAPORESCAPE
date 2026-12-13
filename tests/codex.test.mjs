@@ -210,7 +210,7 @@ test('discovered monsters show one conditional champion roll and compare every s
   game.kills[id] = 1;
   game.kills.chicken = 1;
   const e = codexEntry(game, id);
-  assert.deepEqual(e.championDrops.map((d) => d.id), championGearFor(def.tierLevel || def.level));
+  assert.deepEqual(e.championDrops.map((d) => d.id), championGearFor(def.level));
   assert.deepEqual(e.championDrops.map((d) => d.style), ['melee', 'ranged', 'magic']);
   assert.ok(e.championDrops.every((d) => d.chance === CHAMPION_GEAR_DROP_CHANCE && !e.drops.some((base) => base.id === d.id)));
   assert.deepEqual(codexEntry(game, 'chicken').championDrops, []);

@@ -55,9 +55,11 @@ export const SORTS = [
 export const killsOf = (game, id) => game?.kills?.[id] || 0;
 export const isDiscovered = (game, id) => killsOf(game, id) > 0;
 
+const championLevel = (def) => def.level ?? def.tierLevel ?? 1;
+
 /** A normal monster of level 3 or more can turn up as a champion (npc.js
  *  maybeChampion); bosses never do. */
-export const championCapable = (def) => !!def.attackable && !def.boss && (def.level || 1) >= 3;
+export const championCapable = (def) => !!def.attackable && !def.boss && championLevel(def) >= 3;
 
 /** The world spawns to hunt for champion gear, whether champion this time or on a later respawn. */
 export const championSpawn = (npc) => !npc.temporary && !npc.wave && naturalSpawn(npc) && championCapable(npc.def || getNpc(npc.npcId));
@@ -67,7 +69,7 @@ export const CHAMPION_STYLE_NAME = { melee: 'Melee or Dance', ranged: 'Ranged', 
 /** One roll per world champion. Each row is conditional on that fighting style. */
 export function championGearDrops(def) {
   if (!championCapable(def)) return [];
-  return championGearFor(def.tierLevel || def.level).map((id) => ({
+  return championGearFor(championLevel(def)).map((id) => ({
     id, min: 1, max: 1, chance: CHAMPION_GEAR_DROP_CHANCE, style: getItem(id).championGear.style,
   }));
 }
@@ -77,7 +79,7 @@ export const classEquipmentDrops = (bossId, classId) => encounterClassEquipment(
 
 export function championClassEquipmentDrops(def, classId) {
   if (!championCapable(def)) return [];
-  return classEquipmentFromChampion(def.tierLevel || def.level, classId)
+  return classEquipmentFromChampion(championLevel(def), classId)
     .map((gear) => ({ id: gear.id, classId: gear.classId, min: 1, max: 1, chance: CHAMPION_GEAR_DROP_CHANCE, champion: true }));
 }
 

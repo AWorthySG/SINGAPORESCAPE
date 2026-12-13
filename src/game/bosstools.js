@@ -1,14 +1,11 @@
-// World bosses drop gathering tools: now and then a boss in the open world
-// leaves an upgraded gathering tool of the best metal its level reaches
-// (a level-70 boss adamant, a level-130 one
-// orichalcum, ... eternal from 300), never below iron (the owner's ask).
+// World bosses can drop an upgraded gathering tool once their level reaches
+// the tool's actual life skill requirement. Bronze and craft-only tools stay out.
 //
 // Kept out of game.js: rollDrops calls bossToolDrop once per kill. Rolls use
 // their own generator, so they never shift Math.random (the seeded tests
 // depend on its sequence).
 
 import { TOOL_TIERS, TOOL_KINDS, toolId } from '../data/tooltiers.js';
-import { resourceTier } from '../data/resourcelevels.js';
 import { combatDropChance } from '../data/combatDrops.js';
 import { isWorldBoss } from './mastery.js';
 import { mulberry32 } from './pets.js';
@@ -21,19 +18,19 @@ let roll = mulberry32((Date.now() ^ 0x1b873593) >>> 0);
 /** Swap the generator (tests). */
 export function setBossToolRand(fn) { roll = fn; }
 
-/** The highest non-craft-only tool tier a boss of `level` drops, iron at least. */
+/** The best eligible metal, or -1 if the boss has not reached iron. */
 export function bossToolTier(level) {
-  let best = 1;
-  TOOL_TIERS.forEach((t, i) => { if (i >= 1 && !t.craftOnly && resourceTier(t.level) <= level) best = i; });
-  return best;
+  return TOOL_TIERS.findLastIndex((tier, i) => i > 0 && !tier.craftOnly && tier.level <= level);
 }
 
 /** The boss's level for its drops: a boss grown to your level counts at that level. */
-const bossLevel = (npc) => Math.max(1, npc?.def?.scaledTo || 0, npc?.def?.tierLevel || 0, npc?.def?.level || npc?.level || 1);
+const bossLevel = (npc) => Math.max(1, npc?.def?.scaledTo || 0, npc?.def?.level || npc?.level || npc?.def?.tierLevel || 1);
 
 /** A loot entry [id, qty, rarity] for a world boss's tool drop, or null. */
 export function bossToolDrop(npc) {
-  if (!BOSS_TOOLS.on || !isWorldBoss(npc) || roll() >= BOSS_TOOL_CHANCE) return null;
+  if (!BOSS_TOOLS.on || !isWorldBoss(npc)) return null;
+  const tier = bossToolTier(bossLevel(npc));
+  if (tier < 0 || roll() >= BOSS_TOOL_CHANCE) return null;
   const kind = TOOL_KINDS[Math.floor(roll() * TOOL_KINDS.length)];
-  return [toolId(kind.tag, bossToolTier(bossLevel(npc))), 1, 'epic'];
+  return [toolId(kind.tag, tier), 1, 'epic'];
 }

@@ -44,11 +44,12 @@ test('ordinary boss equipment tables have similar variety in the world and field
   for (const boss of ALL_BOSS_IDS) {
     const def = getNpc(boss);
     const gear = def.dropTable.map(({ id }) => ITEMS[id]).filter((item) => item?.equip && !item.stackable && !gearSignature(item));
-    assert.ok(gear.length >= 58 && gear.length <= 62, `${boss} offers ${gear.length} regular equipment types`);
+    const ordinary = gear.filter((item) => !item.highTier);
+    assert.ok(ordinary.length >= 58 && ordinary.length <= 62, `${boss} offers ${ordinary.length} regular equipment types`);
     assert.equal(new Set(gear.map((item) => item.id)).size, gear.length, `${boss} has unique equipment rows`);
     if (def.fieldParent) assert.ok(gear.every((item) => item.fieldBase), `${boss} drops fieldwork variants`);
     const special = [...encounterSignatureDrops(boss, def.fieldParent), ...encounterClassEquipment(boss, def.fieldParent), ...(def.trophyDrops || [])];
-    const types = new Set([...gear.map((item) => item.id), ...special.filter((drop) => ITEMS[drop.id]?.equip).map((drop) => drop.id)]);
+    const types = new Set([...ordinary.map((item) => item.id), ...special.filter((drop) => ITEMS[drop.id]?.equip).map((drop) => drop.id)]);
     assert.ok(types.size >= 66 && types.size <= 71, `${boss} offers ${types.size} combined equipment types`);
   }
 });

@@ -31,7 +31,7 @@ function foe(game, id = 'goblin') {
   return withRoll(0.99, () => new NPC(id, game.player.x + 1, game.player.y));
 }
 
-test('only a world champion rolls a piece of its tier and current combat style at 4%', () => {
+test('only a world champion rolls a piece for its level and current combat style', () => {
   const game = started('archer');
   const { piles, special } = championLoot(game);
   const normal = foe(game);
@@ -48,12 +48,26 @@ test('only a world champion rolls a piece of its tier and current combat style a
   assert.deepEqual(special(), []);
   withRoll(CHAMPION_GEAR_DROP_CHANCE, () => game.rollDrops(champion));
   assert.deepEqual(special(), [], 'the roll must fall below the chance');
-  const chosen = championGearFor(champion.def.tierLevel || champion.def.level, 'ranged')[0];
+  const chosen = championGearFor(champion.def.level, 'ranged')[0];
   const highlight = withRoll(CHAMPION_GEAR_DROP_CHANCE - 0.001, () => game.rollDrops(champion));
   assert.equal(piles.at(-1).filter(([id]) => id === 'champion_bones').length, 1);
   assert.equal(special().length, 1, 'one special piece for the whole kill');
   assert.deepEqual(special()[0], [chosen, 1, 'legendary', 'mythic']);
   assert.equal(highlight.title, 'Champion equipment');
+});
+
+test('champions use their displayed level even when the original loot tier is lower', () => {
+  const game = started('archer');
+  const { special } = championLoot(game);
+  const champion = foe(game);
+  champion.makeChampion();
+  for (const [level, slot] of [[44, 'ring'], [45, 'amulet'], [99, 'amulet'], [100, 'cape']]) {
+    champion.def = { ...champion.def, tierLevel: 3, level };
+    const before = special().length;
+    withRoll(CHAMPION_GEAR_DROP_CHANCE - 0.001, () => game.rollDrops(champion));
+    assert.equal(special().length, before + 1);
+    assert.equal(getItem(special().at(-1)[0]).equip.slot, slot);
+  }
 });
 
 test('a slayer bonus repeats the regular champion loot and leaves the single equipment roll', () => {

@@ -1,5 +1,6 @@
 import { BOSS_REWARDS } from './bossRewards.js';
 import { balanceBossEquipment } from './bossEquipment.js';
+import { equipmentTable, gearAtLevel, withWorkshopDrops } from './dropEquipment.js';
 import { AWORTHY_CREST, AWORTHY_CREST_REWARDS, HIGH_TIERS } from './aworthyEquipment.js';
 import { CROPS } from './trades.js';
 import { resourceLevel, resourceTier } from './resourcelevels.js';
@@ -42,9 +43,7 @@ function statsFor(level) {
   };
 }
 
-// Monsters drop level-appropriate combat equipment (weapons + armour) so hunting
-// is a real way to kit out, plus coins/ore. One entry is rolled per kill.
-// Metal tier for a level, bronze to eternal, and the tier after it.
+// Supply tiers for ore and ammunition keep their original area progression.
 const METAL_TIERS = [[10, 'bronze'], [22, 'iron'], [40, 'steel'], [58, 'mithril'], [75, 'adamant'], [95, 'rune'], [125, 'dragon'],
   [150, 'obsidian'], [185, 'orichalcum'], [225, 'jade'], [270, 'starmetal'], [310, 'celestial'], [Infinity, 'eternal']];
 const PROFESSION_GEAR = [...PROFESSIONS.map(({ weapon }) => weapon), 'tackle_box'];
@@ -55,7 +54,6 @@ const PROFESSION_GEAR = [...PROFESSIONS.map(({ weapon }) => weapon), 'tackle_box
 // scrolls (tests/salvage.test.mjs).
 const PROFESSION_GEAR_WEIGHT = 1.5 * 17;
 function metalFor(level) { return METAL_TIERS.find(([max]) => level < max)[1]; }
-function nextMetal(tier) { const i = METAL_TIERS.findIndex(([, t]) => t === tier); return METAL_TIERS[Math.min(METAL_TIERS.length - 1, i + 1)][1]; }
 // Arrows of a metal tier (the endgame metals share the nearest arrow).
 const ARROW_FOR = { obsidian: 'dragon_arrow', orichalcum: 'dragon_arrow', dragon: 'dragon_arrow', jade: 'jade_arrow', starmetal: 'starmetal_arrow', celestial: 'starmetal_arrow', eternal: 'eternal_arrow' };
 
@@ -70,7 +68,6 @@ export const COIN_DROP_MULT = 3;
 function dropsFor(level) {
   const tier = metalFor(level);
   const ore = { bronze: 'copper_ore', iron: 'iron_ore', steel: 'coal', mithril: 'mithril_ore', adamant: 'adamantite_ore' }[tier] || 'runite_ore';
-  const next = nextMetal(tier);
   const t = [
     { nothing: true, weight: Math.max(6, Math.round(30 - level / 3)) },
     // Coin piles are three times what they were (COIN_DROP_MULT).
@@ -82,86 +79,48 @@ function dropsFor(level) {
   ];
   // Farming: seeds that suit the area.
   t.push({ id: seedFor(level), min: 1, max: 3, weight: 4 }, { id: seedFor(level / 2), min: 1, max: 4, weight: 4 });
-  // Archery gear: a bow of the area's tier and ranged armour, like the melee pool.
-  t.push({ id: bowFor(level), weight: 14 });         // ~1 kill in 10
-  t.push({ id: bowFor(level + 20), weight: 6 });     // often the next bow up
-  t.push({ id: bowFor(level + 40), weight: 2 });     // and now and then a much stronger one
-  for (const id of rangedArmourFor(level)) t.push({ id, weight: 3 });
-  // Magic gear: staves of the area's tier (~1 kill in 10 drops one), robes and runes.
-  const staves = stavesFor(level);
-  for (const id of staves) t.push({ id, weight: 14 / staves.length });
-  for (const id of robesFor(level)) t.push({ id, weight: 3 });
-  // Amulets, rings and capes of the area's power (all three styles), about 1 kill in 12.
-  { const acc = accessoriesFor(level); for (const id of acc) t.push({ id, weight: 12 / Math.max(1, acc.length) }); }
-  for (const r of runesFor(level)) t.push({ id: r.id, min: r.min, max: r.max, weight: r.weight });
-  t.push({ id: longbowFor(level), weight: 5 }, { id: wandFor(level), weight: 4 }, { id: tomeFor(level), weight: 2 });
-  // Dancer gear: a whip of the area's tier (~1 kill in 18), sometimes the next one up, and outfit pieces.
-  t.push({ id: whipFor(level), weight: 8 }, { id: whipFor(level + 20), weight: 2 });
-  for (const id of dancerFor(level)) t.push({ id, weight: 2 });
-  // Tier-appropriate gear pool — the main way to obtain combat equipment.
-  for (const w of ['scimitar', 'sword', 'mace', 'longsword', 'dagger', 'spear', 'claws', 'katana']) t.push({ id: `${tier}_${w}`, weight: 4 });
+  t.push(...runesFor(level));
+  return t;
+}
+
+// The first piece of each ladder selects the kind of gear. equipmentTable
+// resolves its actual design against the creature's final combat level.
+const HIDE = ['coif', 'leather_chaps', 'hide_vest', 'dragonhide_vambraces'];
+const ROBES = ['wizard_hat', 'wizard_robe_top', 'wizard_robe_bottom'];
+const DANCE = ['silk_headdress', 'silk_dancer_top', 'silk_dancer_skirt', 'silk_slippers', 'silk_bangles', 'silk_sash'];
+const outfit = (ids, weight) => ids.map((id) => ({ id, weight }));
+const MAIN_WEAPONS = ['scimitar', 'sword', 'mace', 'longsword', 'dagger', 'spear', 'claws', 'katana'];
+// Give the remaining workshop weapon types and the non-plate gloves and boots
+// direct monster sources, without increasing the total weight of those slots.
+const LATE_WEAPONS = [...MAIN_WEAPONS, 'warhammer', 'knuckles', 'monk_gloves', 'cane', 'pistol', 'rifle', 'shuriken', 'censer'];
+const LATE_LIMBS = ['boots', 'gauntlets', 'scout_boots', 'scout_gloves', 'hide_boots', 'mage_boots', 'mage_gloves'];
+function monsterTable({ level, tierLevel, dropTable }) {
+  const t = [...dropTable, { id: 'shortbow', weight: 22 }, ...outfit(HIDE, 3),
+    { id: 'staff', weight: 14 }, ...outfit(ROBES, 3),
+    { id: 'longbow', weight: 5 }, { id: 'apprentice_wand', weight: 4 }, { id: 'novice_tome', weight: 2 },
+    { id: 'leather_whip', weight: 10 }, ...outfit(DANCE, 2)];
+  const acc = accessoriesFor(level);
+  for (const id of acc) t.push({ id, weight: 12 / acc.length });
+  const prayer = PRAYER_GEAR.filter(([, , , lvl]) => lvl <= level && lvl >= level - 40);
+  for (const [id] of prayer) t.push({ id, weight: 1.5 / prayer.length });
+  const tier = gearAtLevel('bronze_sword', level).split('_')[0];
+  const late = level >= HIGH_TIERS[0].level;
+  const weapons = late ? LATE_WEAPONS : MAIN_WEAPONS;
+  for (const w of weapons) t.push({ id: `${tier}_${w}`, weight: 32 / weapons.length });
   // Secondary weapons and quivers of the area's tier (each class wields one secondary type).
   for (const w of ['parang', 'kerambit', 'toya', 'crossbow', 'chakram', 'orb', 'fan', 'quiver']) t.push({ id: `${tier}_${w}`, weight: 1.5 });
   for (const w of PROFESSION_GEAR) t.push({ id: `${tier}_${w}`, weight: PROFESSION_GEAR_WEIGHT / PROFESSION_GEAR.length });
-  // Prayer accessories of about the area's level, rarely.
-  { const pg = PRAYER_GEAR.filter(([, , , lvl]) => lvl <= level + 10 && lvl >= level - 40); for (const [id] of pg) t.push({ id, weight: 1.5 / pg.length }); }
   t.push({ id: `${tier}_dagger`, weight: 6 });       // daggers come in pairs for dual wielding: extra weight
-  for (const a of ['med_helm', 'chainbody', 'platelegs', 'plateskirt', 'kiteshield', 'buckler', 'boots', 'gauntlets']) t.push({ id: `${tier}_${a}`, weight: 3 });
+  for (const a of ['med_helm', 'chainbody', 'platelegs', 'plateskirt', 'kiteshield', 'buckler']) t.push({ id: `${tier}_${a}`, weight: 3 });
+  const limbs = late ? LATE_LIMBS : ['boots', 'gauntlets'];
+  for (const a of limbs) t.push({ id: `${tier}_${a}`, weight: 6 / limbs.length });
   if (level >= 30) t.push({ id: `${tier}_full_helm`, weight: 3 }, { id: `${tier}_platebody`, weight: 2 }, { id: `${tier}_battleaxe`, weight: 3 });
   // Scout leather for the agile melee classes (Rogue, Corsair, Brawler, Samurai).
   for (const a of ['scout_hood', 'scout_jerkin', 'scout_breeches']) t.push({ id: `${tier}_${a}`, weight: 3 });
   if (level >= 50) t.push({ id: `${tier}_2h_sword`, weight: 2 }, { id: `${tier}_halberd`, weight: 2 });
-  // A rare glimpse of the next tier up.
-  t.push({ id: `${next}_scimitar`, weight: METAL_TIERS.findIndex(([, m]) => m === next) >= 6 ? 1 : 2 });
-  return t;
-}
-
-// Bow and ranged armour that suit a monster's level.
-function bowFor(level) {
-  return level < 10 ? 'shortbow' : level < 22 ? 'oak_shortbow' : level < 40 ? 'willow_shortbow'
-    : level < 58 ? 'maple_shortbow' : level < 75 ? 'yew_shortbow' : level < 95 ? 'magic_shortbow'
-    : level < 115 ? 'dark_bow' : level < 135 ? 'crystal_bow' : level < 160 ? 'twisted_bow'
-    : level < 200 ? 'jade_bow' : level < 245 ? 'starmetal_bow' : level < 300 ? 'celestial_bow' : 'eternal_bow';
-}
-function rangedArmourFor(level) {
-  const hide = (t) => [`${t}_coif`, `${t}_body`, `${t}_chaps`, `${t}_vambraces`];
-  return level < 40 ? ['coif', 'leather_chaps', 'studded_body']
-    : level < 120 ? hide('dragonhide') : level < 250 ? hide('starhide') : hide('eternalhide');
-}
-
-// Staves, robes and runes that suit a monster's level.
-function stavesFor(level) {
-  return level < 10 ? ['staff'] : level < 20 ? ['air_staff', 'water_staff']
-    : level < 35 ? ['earth_staff', 'fire_staff', 'magic_staff'] : level < 50 ? ['nature_staff', 'mystic_staff']
-    : level < 65 ? ['chaos_staff', 'ancient_staff'] : level < 85 ? ['death_staff', 'blood_staff'] : level < 105 ? ['obsidian_staff']
-    : level < 135 ? ['jade_staff'] : level < 165 ? ['imperial_staff'] : level < 220 ? ['starmetal_staff'] : level < 300 ? ['celestial_staff'] : ['eternal_staff'];
-}
-function longbowFor(level) {
-  return level < 10 ? 'longbow' : level < 22 ? 'oak_longbow' : level < 40 ? 'willow_longbow'
-    : level < 58 ? 'maple_longbow' : level < 75 ? 'yew_longbow' : level < 95 ? 'magic_longbow' : level < 125 ? 'dragon_longbow'
-    : level < 150 ? 'obsidian_longbow' : level < 185 ? 'orichalcum_longbow' : level < 225 ? 'jade_longbow' : level < 270 ? 'starmetal_longbow'
-    : level < 310 ? 'celestial_longbow' : 'eternal_longbow';
-}
-function wandFor(level) {
-  return level < 10 ? 'apprentice_wand' : level < 25 ? 'oak_wand' : level < 35 ? 'teak_wand' : level < 50 ? 'maple_wand' : level < 75 ? 'mystic_wand'
-    : level < 95 ? 'master_wand' : level < 125 ? 'obsidian_wand' : level < 150 ? 'orichalcum_wand' : level < 185 ? 'jade_wand'
-    : level < 225 ? 'starmetal_wand' : level < 280 ? 'celestial_wand' : 'eternal_wand';
-}
-function tomeFor(level) { return level < 45 ? 'novice_tome' : level < 80 ? 'arcane_tome' : 'merlion_tome'; }
-// The Dancer's whips, one per tier, and the silk / golden dancer outfits.
-function whipFor(level) {
-  return level < 12 ? 'leather_whip' : level < 24 ? 'rattan_whip' : level < 40 ? 'studded_whip' : level < 55 ? 'serpent_whip'
-    : level < 70 ? 'coral_whip' : level < 90 ? 'orchid_whip' : level < 110 ? 'dragon_whip' : level < 140 ? 'celestial_whip'
-    : level < 185 ? 'jade_whip' : level < 225 ? 'starmetal_whip' : level < 290 ? 'astral_whip' : 'eternal_whip';
-}
-function dancerFor(level) {
-  const tier = level < 60 ? 'silk' : level < 130 ? 'golden' : level < 300 ? 'jade' : 'eternal';
-  return ['headdress', 'dancer_top', 'dancer_skirt', 'slippers', 'bangles', 'sash'].map((p) => `${tier}_${p}`);
-}
-function robesFor(level) {
-  const robes = (t) => [`${t}_hat`, `${t}_robe_top`, `${t}_robe_bottom`];
-  return level < 30 ? ['wizard_hat', 'wizard_robe_top', 'wizard_robe_bottom'] : level < 100 ? ['mystic_hat', 'mystic_top', 'mystic_bottom']
-    : level < 250 ? robes('astral') : robes('eternal');
+  // Keep the extra scimitar weight within the eligible tier.
+  t.push({ id: 'iron_scimitar', weight: tierLevel >= 75 ? 1 : 2 });
+  return withWorkshopDrops(equipmentTable(t, level), level);
 }
 export const RUNE_DROP_MULT = 3;
 function runesFor(level) {
@@ -517,10 +476,10 @@ const BOSS_DEFS = {
     [{ id: 'void_blade', weight: 8 }, { id: 'shadow_cloak', weight: 6 }, { id: 'dragon_platebody', weight: 16 }, { id: 'runite_ore', min: 3, max: 7, weight: 26 }, { id: 'occult_necklace', weight: 12 }]), fixed: true },
 };
 // ---- Open-world and endgame bosses ----
-const tierGear = (lvl, w) => [
-  { id: `${metalFor(lvl)}_platebody`, weight: 14 * w }, { id: `${metalFor(lvl)}_full_helm`, weight: 14 * w }, { id: `${metalFor(lvl)}_platelegs`, weight: 12 * w },
-  { id: `${metalFor(lvl)}_2h_sword`, weight: 10 * w }, { id: `${metalFor(lvl)}_katana`, weight: 10 * w }, { id: `${metalFor(lvl)}_halberd`, weight: 8 * w },
-  { id: `${nextMetal(metalFor(lvl))}_scimitar`, weight: 5 * w }, { id: `${nextMetal(metalFor(lvl))}_platebody`, weight: 3 * w },
+const tierGear = (_areaLevel, w) => [
+  { id: 'bronze_platebody', weight: 17 * w }, { id: 'bronze_full_helm', weight: 14 * w }, { id: 'bronze_platelegs', weight: 12 * w },
+  { id: 'bronze_2h_sword', weight: 10 * w }, { id: 'bronze_katana', weight: 10 * w }, { id: 'bronze_halberd', weight: 8 * w },
+  { id: 'bronze_scimitar', weight: 5 * w },
   { id: 'runite_ore', min: 3, max: 10, weight: 12 }, { id: 'diamond', min: 1, max: 3, weight: 8 },
 ];
 Object.assign(BOSS_DEFS, {
@@ -760,40 +719,11 @@ for (const [id, name, sprite, color, level, family, examine, drop] of TRANSIT_MO
   def.dropTable.push(drop);
   NPCS[id] = def;
 }
-// Complete the authored tables with equipment for each fighting style.
-for (const [index, id] of ALL_BOSS_IDS.entries()) {
+for (const id of ALL_BOSS_IDS) {
   const b = BOSS_DEFS[id];
   if (BOSS_REWARDS[id]) b.trophyDrops = BOSS_REWARDS[id];
   const crests = AWORTHY_CREST_REWARDS[id];
   if (crests) (b.victoryDrops ||= []).push({ id: AWORTHY_CREST, qty: crests });
-  const lvl = b.level || 1;
-  const metal = metalFor(lvl);
-  const gearLevel = b.starter ? lvl : lvl + 20;
-  const rangedArmour = b.starter && lvl < 20 ? ['coif', 'leather_chaps', 'hide_vest']
-    : rangedArmourFor(b.starter ? lvl : Math.max(40, lvl));
-  const arrow = lvl < 50 ? 'mithril_arrow' : lvl < 90 ? 'adamant_arrow' : 'rune_arrow';
-  const specialCount = (b.trophyDrops?.length || 0) + encounterClassEquipment(id).length + encounterSignatureDrops(id).length;
-  b.dropTable = balanceBossEquipment(b.dropTable || [], [
-    { id: bowFor(b.starter ? lvl : lvl + 25), weight: 20 },
-    { id: bowFor(b.starter ? lvl + 5 : lvl + 50), weight: 8 },
-    { id: arrow, min: 60, max: 200, weight: 8 },
-    ...rangedArmour.map((a) => ({ id: a, weight: 3 })),
-    // A pair-worthy dagger for dual wielders.
-    { id: !b.starter && lvl < 100 ? (lvl < 60 ? 'adamant_dagger' : 'rune_dagger') : `${metal}_dagger`, weight: 12 },
-    // Dancer loot: a whip and outfit pieces.
-    { id: whipFor(gearLevel), weight: 14 }, { id: whipFor(b.starter ? lvl + 5 : lvl + 45), weight: 5 },
-    ...dancerFor(Math.max(30, lvl)).map((a) => ({ id: a, weight: 2 })),
-    { id: longbowFor(gearLevel), weight: 8 }, { id: wandFor(gearLevel), weight: 6 }, { id: tomeFor(gearLevel), weight: 4 },
-    // Magic loot: staves, robes and big bundles of strong runes.
-    ...stavesFor(gearLevel).map((st) => ({ id: st, weight: 10 })),
-    ...robesFor(b.starter ? lvl : Math.max(30, lvl)).map((a) => ({ id: a, weight: 3 })),
-    { id: lvl < 60 ? 'death_rune' : 'blood_rune', min: 40, max: 150, weight: 8 },
-    { id: 'chaos_rune', min: 60, max: 200, weight: 6 },
-    { id: 'nature_rune', min: 20, max: 80, weight: 5 },
-    ...PROFESSION_GEAR.map((w) => ({ id: `${metal}_${w}`, weight: 2, collection: false })),
-    // Farming: rare seeds, and the high-level herbs' seeds from the strongest.
-    { id: seedFor(lvl), min: 2, max: 5, weight: 8 },
-  ], metal, index, specialCount);
 }
 // A fixed reward alongside any crests, outside the boss's weighted hoard.
 for (const { boss, material } of HIGH_TIERS) {
@@ -810,8 +740,8 @@ for (const [id, r] of Object.entries(TOWN_RESIDENTS)) {
 // Stretched levels: the old ladder (1 to ~450) packed neighbouring areas only a
 // few levels apart. Above level 15 a monster's level now climbs much faster,
 // 15 + (L - 15)^1.4 (e.g. 30 -> 59, 100 -> 518, 200 -> 1509, 450 -> ~4950), and
-// its fighting stats grow with it. The old level is kept as `tierLevel`: where
-// it lives in the world and which tier of loot it drops don't change.
+// its fighting stats grow with it. Keep the original tierLevel for habitats,
+// supplies and other non-equipment rewards.
 export const STRETCH_FROM = 15;
 export const stretchLevel = (l) => (l <= STRETCH_FROM ? l : Math.round(STRETCH_FROM + Math.pow(l - STRETCH_FROM, 1.4)));
 for (const d of Object.values(NPCS)) {
@@ -845,6 +775,37 @@ export const BOSS_TOP_LEVEL = 9999;
     for (const s of ['maxHp', 'attack', 'strength', 'defence', 'maxHit']) if (typeof d[s] === 'number') d[s] = Math.max(1, Math.round(d[s] * r));
     if (typeof d.examine === 'string') d.examine = d.examine.replace(`(level ${old})`, `(level ${lvl})`);
   }
+}
+
+// Build equipment only after stretching monster levels and fitting the boss
+// ladder. Supplies still use the original area tier. Field encounters inherit
+// the finished tables, including the correct fieldwork counterparts.
+for (const d of Object.values(NPCS)) {
+  if (!d.attackable || d.boss) continue;
+  d.dropTable = monsterTable(d);
+}
+for (const [index, id] of ALL_BOSS_IDS.entries()) {
+  const b = BOSS_DEFS[id];
+  const lvl = b.tierLevel, level = b.level;
+  const metal = gearAtLevel('bronze_sword', level).split('_')[0];
+  const arrow = lvl < 50 ? 'mithril_arrow' : lvl < 90 ? 'adamant_arrow' : 'rune_arrow';
+  const specialCount = (b.trophyDrops?.length || 0) + encounterClassEquipment(id).length + encounterSignatureDrops(id).length;
+  const shared = [
+    { id: 'shortbow', weight: 28 },
+    { id: arrow, min: 60, max: 200, weight: 8 },
+    ...outfit(HIDE, 3),
+    { id: 'bronze_dagger', weight: 12 },
+    { id: 'leather_whip', weight: 19 }, ...outfit(DANCE, 2),
+    { id: 'longbow', weight: 8 }, { id: 'apprentice_wand', weight: 6 }, { id: 'novice_tome', weight: 4 },
+    { id: 'staff', weight: 10 }, ...outfit(ROBES, 3),
+    { id: lvl < 60 ? 'death_rune' : 'blood_rune', min: 40, max: 150, weight: 8 },
+    { id: 'chaos_rune', min: 60, max: 200, weight: 6 },
+    { id: 'nature_rune', min: 20, max: 80, weight: 5 },
+    ...PROFESSION_GEAR.map((w) => ({ id: `${metal}_${w}`, weight: 2, collection: false })),
+    { id: seedFor(lvl), min: 2, max: 5, weight: 8 },
+  ];
+  const table = balanceBossEquipment(equipmentTable(b.dropTable, level), equipmentTable(shared, level), metal, index, specialCount);
+  b.dropTable = withWorkshopDrops(table, level);
 }
 
 // The reworked skills (free basics, a free class defence on C, Second Wind

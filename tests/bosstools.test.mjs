@@ -15,14 +15,31 @@ beforeEach(() => { BOSS_TOOLS.on = true; });
 afterEach(() => setBossToolRand(mulberry32(3)));
 const tierOf = (metal) => TOOL_TIERS.findIndex((t) => t.metal === metal);
 
-test('a boss drops the best tool metal its level reaches, never below iron', () => {
-  assert.equal(bossToolTier(1), tierOf('iron'));
-  assert.equal(bossToolTier(20), tierOf('iron'));
-  assert.equal(bossToolTier(70), tierOf('adamant'));
-  assert.equal(bossToolTier(99), tierOf('rune'));
-  assert.equal(bossToolTier(130), tierOf('orichalcum'));
-  assert.equal(bossToolTier(5000), tierOf('eternal'));
+test('boss tools follow the gathering requirements from iron through eternal', () => {
+  assert.equal(bossToolTier(1), -1);
+  let previous = -1;
+  for (const [i, tier] of TOOL_TIERS.entries()) {
+    if (tier.metal === 'bronze') continue;
+    assert.equal(bossToolTier(tier.level - 1), previous, `below ${tier.metal}`);
+    if (!tier.craftOnly) previous = i;
+    assert.equal(bossToolTier(tier.level), previous, tier.metal);
+  }
+  assert.equal(bossToolTier(300), tierOf('steel'));
+  assert.equal(bossToolTier(5000), tierOf('orichalcum'));
+  assert.equal(bossToolTier(30000), tierOf('eternal'));
   assert.ok(BOSS_TOOL_CHANCE > 0.2 && BOSS_TOOL_CHANCE < 0.6);
+});
+
+test('a starter boss only rolls tools when scaled up to an eligible level', () => {
+  const boss = { def: { boss: true, level: 59, tierLevel: 30 } };
+  setBossToolRand(() => 0);
+  assert.equal(bossToolDrop(boss), null);
+  boss.def.scaledTo = 60;
+  assert.deepEqual(bossToolDrop(boss), ['iron_axe', 1, 'epic']);
+  boss.def.scaledTo = 16000;
+  assert.deepEqual(bossToolDrop(boss), ['eternal_axe', 1, 'epic']);
+  setBossToolRand(() => BOSS_TOOL_CHANCE);
+  assert.equal(bossToolDrop(boss), null);
 });
 
 test('only world bosses drop tools, of every kind, and a real boss kill carries one', () => {

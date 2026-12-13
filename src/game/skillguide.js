@@ -8,7 +8,7 @@ import { FIELD_BY_HARVEST, FIELD_FIND_CHANCE, FIELD_MATERIALS, fieldGearId } fro
 // check it headlessly (tests/skillguide.test.mjs).
 import { OBJECTS } from '../data/objects.js';
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
-import { ITEMS, getItem } from '../data/items.js';
+import { ITEMS, getItem, wearLevel } from '../data/items.js';
 import { encounterSignatureDrops } from '../data/fieldEncounters.js';
 import { combatDropChance } from '../data/combatDrops.js';
 import { ARMOUR_FAMILY, CLASSES, CLASS_BY_ID, classGearOptions, equivalentArmour } from '../data/classes.js';
@@ -551,7 +551,7 @@ function bossClassGear() {
   for (const npcId of CODEX_IDS) {
     const def = getNpc(npcId);
     if (!def.boss) continue;
-    const level = Math.max(1, def.tierLevel || def.level || 1), byItem = new Map();
+    const level = def.level ?? def.tierLevel ?? 1, byItem = new Map();
     for (const cls of CLASSES) {
       for (const base of classGearOptions(cls.id, level)) {
         const id = def.fieldParent ? fieldGearId(base) : base;
@@ -599,7 +599,7 @@ export function itemSources(id) {
   for (const p of PATTERNS) if (p.reward === id) out.push({ kind: 'textileOrder', name: p.name, level: p.level });
   for (const d of dropIndex().get(id) || []) out.push({ kind: 'drop', ...d });
   const rare = RARE_DROP_TABLE.find((e) => e.id === id);
-  if (rare) out.push({ kind: 'raredrop', chance: combatDropChance(share(RARE_DROP_TABLE, rare), id) });
+  if (rare) out.push({ kind: 'raredrop', minLevel: wearLevel(id), chance: combatDropChance(share(RARE_DROP_TABLE, rare), id) });
   for (const [shopId, sh] of Object.entries(SHOPS)) {
     if ((sh.stock || []).some((e) => e.id === id)) out.push({ kind: 'shop', shopId, name: sh.name, price: Math.max(1, Math.round((getItem(id).value || 0) * (sh.buyMul ?? 1))) });
   }
