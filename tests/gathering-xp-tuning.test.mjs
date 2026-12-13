@@ -123,6 +123,12 @@ test('regular actions have one reward per unlock and a higher reward at the next
     groups.get(key).push({ level, xp });
   };
   for (const s of gatherSources()) {
+    // A water's expected return varies by tackle. Compare each species
+    // with the other resources unlocked at the same Fishing level.
+    if (s.skill === 'fishing') {
+      for (const c of OBJECTS[s.key].catches) add('fishing', c.level, game.skills.xpAtLevel('fishing', c.xp, 'resource'));
+      continue;
+    }
     const pickpocket = s.skill === 'thieving' && !s.objIds;
     add(pickpocket ? 'pickpocket' : s.skill, s.level, actionXp(game, s));
   }
