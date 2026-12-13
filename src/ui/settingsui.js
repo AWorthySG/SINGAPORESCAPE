@@ -100,6 +100,7 @@ export function graphicsControl(game, change) {
 // A complete alternative name should outrank a partial name elsewhere
 // (for example, “offline” should find the pack ahead of the spell “Let’s Take This Offline”).
 const SETTING_ALIASES = {
+  'Install A-Worthy Adventure': ['install app', 'add to home screen', 'pwa', 'iphone', 'android', 'desktop installation guide'],
   'Device profile': ['detect device', 'automatic settings', 'desktop', 'laptop', 'phone', 'recommended settings'],
   'Frame limit': ['fps', 'framerate', 'refresh', '165 hz', '144 hz', '120 hz', 'unlimited'],
   'High refresh rate': ['fps', 'framerate', '90 hz', '120 hz', 'promotion', 'mobile performance'],
@@ -206,6 +207,7 @@ function packSize(bytes) {
 
 const AUTO_PACK_KEY = 'singaporescape:content-pack-auto';
 const AUTO_PACK_RECHECK_MS = 5 * 60_000;
+const PACK_RETRIES = [15_000, 60_000, 180_000];
 
 /** The widget outlives a Settings rebuild so an in-flight download stays controllable. */
 export function contentPackSettings(loadApi = () => import('../contentpack.js'), game) {
@@ -229,9 +231,28 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
   try { auto.checked = localStorage.getItem(AUTO_PACK_KEY) !== '0'; } catch { /* Keep the default for this session. */ }
   let started = false, autoRequested = false, autoInstalling = false;
   let api, status, offer, abort, operation = '', failure = '', message = '', checkedAt = 0;
+  let retryTimer, retries = 0;
 
   function autoAllowed() {
     return auto.checked && !document.hidden && navigator.onLine !== false && !navigator.connection?.saveData;
+  }
+
+  function cancelRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = undefined;
+  }
+
+  // Network handovers do not always fire an offline event. Retry a few
+  // times, then leave the next check to the normal maintenance interval.
+  function retryLater() {
+    if (!autoAllowed() || retries >= PACK_RETRIES.length) return;
+    cancelRetry();
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      if (autoAllowed()) requestAuto(true);
+      else checkedAt = 0; // Recheck on return if a timer fired in the background.
+    }, PACK_RETRIES[retries++]);
+    message += ' We’ll retry automatically.';
   }
 
   function requestAuto(force = false) {
@@ -247,21 +268,28 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
   el.startAutoDownload = () => {
     if (started) return requestAuto();
     started = true;
-    const resume = () => requestAuto();
+    const resume = () => {
+      if (autoAllowed()) return requestAuto();
+      // Release the cross-tab lock while a home-screen app is suspended.
+      // Without Web Locks, let the browser suspend the transfer itself.
+      if (autoInstalling && (navigator.locks?.request || navigator.connection?.saveData || navigator.onLine === false)) {
+        abort?.abort('pause');
+      }
+      paint();
+    };
     window.addEventListener('online', resume);
+    window.addEventListener('offline', resume);
+    window.addEventListener('pageshow', resume);
     window.addEventListener('focus', resume);
     document.addEventListener?.('visibilitychange', resume);
     navigator.serviceWorker?.addEventListener?.('controllerchange', resume);
-    navigator.connection?.addEventListener?.('change', () => {
-      if (navigator.connection.saveData && autoInstalling) abort?.abort();
-      paint();
-      return resume();
-    });
+    navigator.connection?.addEventListener?.('change', resume);
     window.addEventListener('storage', (event) => {
       if (event.key !== AUTO_PACK_KEY) return;
       auto.checked = event.newValue !== '0';
       if (!auto.checked) {
         autoRequested = false;
+        cancelRetry();
         if (autoInstalling) abort?.abort();
       }
       paint();
@@ -272,7 +300,8 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
 
   function setAuto(enabled) {
     auto.checked = enabled;
-    if (!enabled) autoRequested = false;
+    if (!enabled) { autoRequested = false; cancelRetry(); }
+    retries = 0;
     try { localStorage.setItem(AUTO_PACK_KEY, enabled ? '1' : '0'); } catch { /* Session only. */ }
   }
 
@@ -298,7 +327,8 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     setText(primary, failure === 'check' ? 'Retry check' : canCheck ? 'Check download size'
       : failure === 'download' ? 'Retry download' : update ? 'Update download' : 'Download');
     cancel.hidden = operation !== 'download';
-    remove.hidden = !!operation || !installed;
+    remove.hidden = !!operation || !(installed || status?.partial);
+    setText(remove, installed ? 'Remove download' : 'Remove partial download');
     progress.hidden = progressText.hidden = cancel.hidden;
     if (el.contains(active) && active.hidden) {
       const next = [cancel, primary, remove].find((button) => !button.hidden);
@@ -308,6 +338,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
 
   el.refresh = async (force = false) => {
     if (operation || (!force && Date.now() - checkedAt < 60000)) return;
+    if (autoRequested) cancelRetry();
     checkedAt = Date.now();
     operation = 'check';
     failure = '';
@@ -317,14 +348,17 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
       api ||= await loadApi();
       status = await api.contentPackStatus();
       offer = status.supported ? await api.contentPackOffer() : null;
+      if (offer && offer.version === status.version) retries = 0;
       message = !status.supported ? 'Downloads are unavailable in this browser.'
+        : status.partial && offer?.version !== status.version ? 'Download interrupted. Matching artwork will be reused.'
         : !status.installed || !offer ? ''
           : offer.version === status.version ? 'Your artwork is up to date.' : 'An artwork update is available.';
     } catch {
       offer = null;
       failure = 'check';
-      if (navigator.onLine === false) checkedAt = 0;
+      if (!autoAllowed()) checkedAt = 0;
       message = 'Could not check the download. Try again when you’re online.';
+      if (autoRequested) retryLater();
     } finally {
       operation = '';
       paint();
@@ -341,11 +375,13 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
   async function download(automatic = false) {
     if (operation) return;
     if (!offer) return el.refresh(true);
+    cancelRetry();
     abort = new AbortController();
     autoInstalling = automatic;
     operation = 'download';
     failure = '';
-    message = automatic ? 'Installing artwork in the background…' : 'Installing artwork…';
+    message = status?.partial ? 'Resuming artwork download…'
+      : automatic ? 'Installing artwork in the background…' : 'Installing artwork…';
     cancel.disabled = false;
     progress.max = offer.bytes || 1;
     progress.value = 0;
@@ -359,30 +395,42 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
         nextProgressAt = now + (automatic ? 400 : 100);
         progress.max = bytes || 1;
         progress.value = bytesDone;
-        setText(progressText, `${packSize(bytesDone)} of ${packSize(bytes)}`);
+        setText(progressText, `${Math.floor(100 * bytesDone / bytes)}% · ${packSize(bytesDone)} of ${packSize(bytes)}`);
       } });
       offer = { version: status.version, bytes: status.bytes };
       checkedAt = Date.now();
+      retries = 0;
       message = 'Download complete.';
     } catch (error) {
-      if (error?.name === 'AbortError') {
-        message = 'Download cancelled.';
+      const paused = abort.signal.reason === 'pause';
+      if (paused || error?.name === 'AbortError') {
+        status = await api.contentPackStatus().catch(() => status);
+        message = paused && auto.checked ? 'Artwork download paused. It will resume when you’re back online in the game.'
+          : 'Download cancelled.';
         checkedAt = 0;
       } else if (error?.name === 'VersionError') {
         offer = null;
         failure = 'check';
         message = 'The artwork changed during the update. Check again for the latest version.';
+        if (automatic) retryLater();
       } else {
         failure = 'download';
-        if (navigator.onLine === false) checkedAt = 0;
+        if (!autoAllowed()) checkedAt = 0;
         message = error?.name === 'QuotaExceededError' ? 'Browser storage is full. Free some space and retry.'
           : 'Could not finish the download.';
+        if (automatic && (error?.name === 'NetworkError' || error?.name === 'TypeError')) {
+          status = await api.contentPackStatus().catch(() => status);
+          retryLater();
+        }
       }
     } finally {
+      const resumeNow = abort.signal.reason === 'pause' && autoAllowed();
       abort = null;
       autoInstalling = false;
       operation = '';
       paint();
+      // A quick return can precede the end of the abort and lock release.
+      if (resumeNow) requestAuto(true);
     }
   }
   function cancelDownload() {
@@ -401,7 +449,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     if (auto.checked) return requestAuto(true);
   });
   remove.addEventListener('click', async () => {
-    if (operation || !status?.installed) return;
+    if (operation || !(status?.installed || status?.partial)) return;
     setAuto(false);
     operation = 'remove';
     failure = '';

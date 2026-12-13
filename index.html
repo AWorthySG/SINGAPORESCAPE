@@ -31,6 +31,17 @@
   </script>
   <!-- /old-address forward -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <script>
+    // The browser can offer installation before the game bundle finishes loading.
+    window.awaCaptureInstall = function (event) {
+      event.preventDefault();
+      window.awaInstallOffer = event;
+    };
+    window.addEventListener('beforeinstallprompt', window.awaCaptureInstall);
+    if (navigator.standalone || window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches) {
+      document.documentElement.classList.add('app-window', 'app-launching');
+    }
+  </script>
   <title>A-Worthy Adventure – your cosy kampong adventure</title>
   <!-- Sharing: how the game looks when its link is posted (Open Graph and X/Twitter cards). -->
   <meta name="description" content="A cosy Singapore adventure you play free in your browser. Wander the kampong, sip kopi at the kopitiam, fish by the void deck, quest through shophouse streets at golden hour. Steady lah, adventurer!" />
@@ -56,7 +67,7 @@
   <link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="A-Worthy" />
   <link rel="preload" as="image" href="assets/title/transit-road-evening.webp" fetchpriority="high" />
   <link rel="preload" href="assets/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -124,6 +135,7 @@
   <link rel="stylesheet" href="styles/desk-windows.css" />
   <link rel="stylesheet" href="styles/desk-bar.css" />
   <link rel="stylesheet" href="styles/desk-layout.css" />
+  <link rel="stylesheet" href="styles/app-install.css" />
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).
@@ -150,6 +162,7 @@
     'src/game/playbalance.js',
     'src/game/transfer.js',
     'src/pwa.js',
+    'src/ui/installation.js',
     'src/ui/title.js',
     'src/ui/cinematicui.js',
     'src/game/cloud.js',
@@ -958,6 +971,10 @@
     <div class="title-particles" aria-hidden="true"></div>
     <div class="title-place" aria-hidden="true"></div>
     <div class="splash-inner">
+      <div class="app-welcome" role="status">
+        <strong>A-Worthy <span>Adventure</span></strong>
+        <span class="app-account-stage">Opening your adventure…</span>
+      </div>
       <p class="splash-scene">Transit Road, Nee Soon Camp</p>
       <div class="splash-crest">
         <img src="assets/title/mascot-sit.webp" alt="" class="splash-mascot" loading="lazy" />

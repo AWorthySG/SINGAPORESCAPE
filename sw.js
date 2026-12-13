@@ -21,7 +21,7 @@ const PACK_BODY_PREFIX = 'awa-content-pack-body-';
 const PACK_RECORD_PATH = '.a-worthy-content-pack-installed.json';
 const CORE = ['./', 'index.html', 'styles/main.css', 'styles/title.css', 'styles/story.css', 'styles/heritage.css',
   'src/main.js', 'manifest.webmanifest', 'assets/logo.svg', 'assets/logo-mark.svg', 'assets/fonts/nunito-latin-wght-normal.woff2',
-  'assets/title/transit-road-evening.webp', 'assets/education-gold-nib.webp',
+  'assets/title/transit-road-evening.webp', 'assets/title/kampong-guide.webp', 'assets/app/icon-192.png', 'assets/education-gold-nib.webp',
   'assets/maps/singapore-atlas.webp', 'assets/maps/singapore-atlas-relief.webp'];
 
 self.addEventListener('install', (e) => {

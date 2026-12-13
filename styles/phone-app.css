@@ -48,6 +48,74 @@
     transition: none !important;
     animation: none !important;
   }
+  /* The canvas and dimmer fill the display. Centre windows in the usable
+     rectangle, including the still copy that slides away on dismissal. */
+  #game-root :is(#modal-overlay, .modal-ghost) {
+    --window-limit: 80dvh;
+    padding: calc(var(--sa-t) + 6px) calc(var(--sa-r) + 6px) calc(var(--sa-b) + 6px) calc(var(--sa-l) + 6px);
+  }
+  #game-root :is(#modal-overlay, .modal-ghost) > #modal-window {
+    max-width: 100%;
+    max-height: min(100%, var(--window-limit));
+  }
+  #game-root #modal-window:has(.map-viewport) { --window-limit: 100%; }
+
+  /* Keep the long-press actions reachable on a short landscape screen.
+     The matching positions are calculated in UI._placeItemPopup. */
+  #game-root #context-menu {
+    max-width: min(330px, calc(100% - var(--sa-l) - var(--sa-r) - 8px));
+    max-height: calc(100% - var(--sa-t) - var(--sa-b) - 8px);
+  }
+  #game-root #tooltip.touch-card {
+    max-width: min(340px, calc(100% - var(--sa-l) - var(--sa-r) - 16px));
+    max-height: calc(100% - var(--sa-t) - var(--sa-b) - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  /* The launcher may be moved to either side. The tray is wider than its
+     launcher and needs its own bounds near a cutout. */
+  #game-root.custom-touch-layout #quickbar.open .qb-pop {
+    left: clamp(var(--hud-left), calc(var(--ctl-quick-x) - var(--tray-width) / 2),
+      calc(100% - var(--tray-width) - var(--hud-right)));
+    max-height: calc(100dvh - var(--ctl-quick-y) - var(--ctl-quick-size) / 2 - var(--sa-b) - 16px);
+  }
+  #game-root.custom-touch-layout.custom-quick-up #quickbar.open .qb-pop {
+    max-height: calc(var(--ctl-quick-y) - var(--ctl-quick-size) / 2 - var(--sa-t) - 16px);
+  }
+
+  /* Postcard mode is a sibling of the game, outside the HUD variables. */
+  #photo-mode .pm-x { right: calc(12px + env(safe-area-inset-right, 0px)); }
+  #photo-mode .pm-frame {
+    left: calc(16px + env(safe-area-inset-left, 0px));
+    right: calc(16px + env(safe-area-inset-right, 0px));
+  }
+  #photo-mode .pm-preview {
+    padding: calc(18px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px))
+      calc(18px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+  }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+  #game-root :is(#modal-overlay, .modal-ghost) { --window-limit: 94dvh; }
+  /* The right-hand sheet already pads its content on the right. */
+  #game-root #sidepanel.sheet-full:not(.collapsed) { max-width: calc(100% - var(--sa-l)); }
+}
+@media (pointer: coarse) and (max-width: 540px) {
+  /* Bottom sheets include the home indicator in their own padding. */
+  #game-root :is(#modal-overlay, .modal-ghost) {
+    --window-limit: 85dvh;
+    padding: calc(var(--sa-t) + 10px) var(--sa-r) 0 var(--sa-l);
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root #sidepanel.collapsed {
+    padding-left: calc(6px + var(--sa-l));
+    padding-right: calc(6px + var(--sa-r));
+  }
+  #game-root #sidepanel:not(.collapsed), #game-root #sidepanel.wide:not(.collapsed) {
+    max-height: min(85dvh, calc(100dvh - var(--sa-t) - 8px));
+    padding-inline: var(--sa-l) var(--sa-r);
+  }
 }
 @media (display-mode: standalone), (display-mode: fullscreen) {
   html, body { background: #193c45; }

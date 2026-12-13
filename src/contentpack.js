@@ -51,7 +51,19 @@ export async function contentPackStatus() {
   const storage = packStorage();
   if (!storage) return status(false);
   try {
-    return status(true, await installedRecord(storage, scopeURL()));
+    const scope = scopeURL();
+    const installed = await installedRecord(storage, scope);
+    const result = status(true, installed);
+    // A suspended app can leave a separate, unpublished staging cache. Let
+    // players clear it even if their first installation has yet to finish.
+    if (navigator.locks?.request) {
+      const prefix = bodyPrefix(scope);
+      const keys = await storage.keys();
+      if (keys.some(key => key !== installed?.cacheName && key.startsWith(prefix) && key.endsWith('-stage'))) {
+        result.partial = true;
+      }
+    }
+    return result;
   } catch {
     return status(false);
   }
@@ -186,10 +198,10 @@ async function fetchPart(part, scope, version, signal) {
   request.searchParams.set(INSTALL_QUERY, version);
   const response = await fetch(request, { signal, cache: 'no-store', redirect: 'error', priority: 'low' });
   if (response.status !== 200 || response.headers.get('Content-Type')?.includes('text/html')) {
-    throw new Error('A content pack file could not be downloaded. Try again.');
+    throw new DOMException('A content pack file could not be downloaded. Try again.', 'NetworkError');
   }
   const body = await response.blob();
-  if (body.size !== part.bytes) throw new Error('A content pack file was incomplete. Try again.');
+  if (body.size !== part.bytes) throw new DOMException('A content pack file was incomplete. Try again.', 'NetworkError');
   if (part.hash && !await matchesHash(body, part.hash)) throw new Error('A content pack download was damaged. Try again.');
   return body;
 }
@@ -331,7 +343,14 @@ export function installContentPack({ signal, onProgress, automatic = false, expe
       stopIfAborted(signal);
       await index.put(recordURL(scope), new Response(JSON.stringify(record)));
     } catch (error) {
-      await storage.delete(cacheName).catch(() => {});
+      // An app can lose connectivity or be suspended between parts. Keep
+      // its work private until cachedPart has reverified each SHA-256 hash
+      // on resume. Explicit cancellation and storage failures still clean up.
+      const interrupted = signal?.aborted ? signal.reason === 'pause'
+        : error?.name === 'NetworkError' || error?.name === 'TypeError';
+      if (!(automatic && locked && manifest.parts && interrupted)) {
+        await storage.delete(cacheName).catch(() => {});
+      }
       throw error;
     }
     refreshWorkerPack(true);
