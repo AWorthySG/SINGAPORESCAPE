@@ -3,28 +3,16 @@
 // skill feeds one offensive stat, merged with your gear's bonuses (see
 // Game.lifePerks and Equipment.extra), so the Equipment panel shows the totals.
 //
-// Tuning: a perk grows in a straight line from nothing at level 1 to its
-// level-200 value at LIFE_PERK_FULL_LEVEL (200, the highest life-skill content:
-// the Qilin trail, the Immortal elixir), so level 99 gives about half. The
-// level-200 values sit below what a top weapon gives (a level 170-300 weapon
-// has +13-25% attack speed and 150-600 power) so life skills add to gear
-// rather than replace it. Offensive stats have no caps, so they simply add to
-// gear; crit chance joins gear crit inside critChance, which stops at 100%.
+// Agility uses the same combat multiplier on its separate speed curve in Game.
 
+import { LIFE_COMBAT_MULT } from '../config.js';
 import { LIFE_MAX_LEVEL, towardTop } from '../data/xp.js';
 
+// Perks grow from zero at level 1 to their reference value at 200, then
+// 1.5x at 1000 and 2x at 9999. The last slope continues to level 30,000.
 export const LIFE_PERK_FULL_LEVEL = 200;
-// Life skills go far past 200, so a perk keeps growing after it, at half the
-// pace: another LIFE_PERK_OVER of its value by LIFE_PERK_MAX_LEVEL, the end of
-// the half-pace stretch (the owner asked to relook at the perks: levels past
-// 200 added nothing)...
 export const LIFE_PERK_MAX_LEVEL = 1000;
 export const LIFE_PERK_OVER = 0.5;
-// ...then slowly on, in a straight line, another LIFE_PERK_TOP_OVER of it by
-// level 9999, twice its level-200 value (the owner asked for life-skill bonuses
-// all the way to 9999), and on at the same pace to LIFE_PERK_TOP_LEVEL (30,000,
-// the life skills' top level), where it is at its full strength, about 3.1
-// times its level-200 value.
 export const LIFE_PERK_TOP_LEVEL = LIFE_MAX_LEVEL;
 export const LIFE_PERK_TOP_OVER = 0.5;
 
@@ -33,7 +21,7 @@ export const LIFE_PERK_TOP_OVER = 0.5;
 // +max% (see lifePerkTotals).
 // These values give most perks a similar impact on endgame damage (statworth.js).
 // Smithing's armour pierce is especially useful against armoured bosses.
-export const LIFE_PERKS = {
+const BASE_LIFE_PERKS = {
   mining: { stat: 'critDmg', max: 63, label: 'crit damage', unit: '%' },
   smithing: { stat: 'pierce', max: 15.8, label: 'armour pierce', unit: '%' },
   crafting: { stat: 'crit', max: 15.8, label: 'crit chance', unit: '%' },
@@ -79,17 +67,17 @@ export const LIFE_PERKS = {
   kopi_brewing: { stat: 'haste', max: 4.2, label: 'attack speed', unit: '%' },
   kueh_making: { stat: 'mobDmg', max: 6.3, label: 'damage vs normal monsters', unit: '%' },
 };
+// Scale once, keeping full precision until lifePerkValue rounds the level bonus.
+export const LIFE_PERKS = Object.fromEntries(Object.entries(BASE_LIFE_PERKS).map(
+  ([skill, perk]) => [skill, { ...perk, max: perk.max * LIFE_COMBAT_MULT }],
+));
 export const LIFE_PERK_SKILLS = Object.keys(LIFE_PERKS);
 // Life skill level-ups mention the perk on every multiple of this (of 50 past
 // level 200, and of LIFE_PERK_TOP_NOTE_EVERY past 1000, where it grows slowly).
 export const LIFE_PERK_NOTE_EVERY = 10;
 export const LIFE_PERK_TOP_NOTE_EVERY = 500;
 
-/** A life skill's perk value at `level`: 0 at level 1, its `max` at
- *  LIFE_PERK_FULL_LEVEL, then half as fast to (1 + LIFE_PERK_OVER) x at
- *  LIFE_PERK_MAX_LEVEL, then slowly to (1 + LIFE_PERK_OVER + LIFE_PERK_TOP_OVER) x
- *  at level 9999 and on at that pace to LIFE_PERK_TOP_LEVEL (towardTop). Percentages
- *  keep a decimal (a unit-less perk would be whole points). */
+/** Combat bonus at this level. Percentages keep one decimal place. */
 export function lifePerkValue(skill, level) {
   const p = LIFE_PERKS[skill];
   if (!p) return 0;

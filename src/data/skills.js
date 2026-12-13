@@ -1,4 +1,5 @@
 // Skill definitions. Order here drives the Skills tab layout (RS-style grid).
+import { AGILITY_ATK_MAX } from '../config.js';
 import { ISLAND_LIFE } from './islandlife.js';
 import { ISLAND_TRADES } from './islandTrades.js';
 
@@ -37,7 +38,7 @@ export const SKILLS = [
   { id: 'thieving', name: 'Thieving', icon: '🤏', color: '#7a4a8a',
     group: 'other', desc: 'Pickpocket townsfolk and steal from market stalls.' },
   { id: 'agility', name: 'Agility', icon: '🏃', color: '#3a8a9a',
-    group: 'other', desc: 'Obstacle courses. Up to +50% movement and +75% attack speed.' },
+    group: 'other', desc: `Obstacle courses. Up to +50% movement speed and +${AGILITY_ATK_MAX}% attack and casting speed.` },
   { id: 'slayer', name: 'Slayer', icon: '💀', color: '#5a5a5a',
     group: 'combat', desc: 'Tasks from Slayer Master Rajan. Hit task monsters harder and get extra loot.' },
   // Keep the original save key for planted crops, garden beds and their shared level.
