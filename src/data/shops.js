@@ -288,12 +288,12 @@ SHOPS.general.stock.push({ id: 'soft_brush', qty: 10 }, ...TROWELS.slice(0, SHOP
 // The shops region story quests open (regionQuests.js).
 Object.assign(SHOPS, REGION_SHOPS);
 
-// Put consumable tackle beside the original bait. Reusable lures come with
-// the rod and never need to be bought or replenished.
+// Both tackle counters carry every rig. Only per-cast supplies need bulk stock.
 for (const { stock } of [SHOPS.general, SHOPS.rq_siloso_shack]) {
   const bait = stock.findIndex(({ id }) => id === 'fishing_bait');
-  const extras = Object.values(TACKLE).filter(({ itemId }) => itemId && itemId !== 'fishing_bait');
-  stock.splice(bait + 1, 0, ...extras.map(({ itemId }) => ({ id: itemId, qty: stock[bait].qty })));
+  const extras = Object.values(TACKLE).filter(({ itemId }) => itemId !== 'fishing_bait');
+  stock.splice(bait + 1, 0, ...extras.map(({ itemId, consumable }) =>
+    ({ id: itemId, qty: consumable ? stock[bait].qty : 10 })));
 }
 
 export function getShop(id) {

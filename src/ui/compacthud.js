@@ -295,7 +295,8 @@ export class CompactHud {
     if (casting) el.style?.setProperty?.('--lc-cast', `${progress}%`);
     setText(this._lifeParts.skill, school ? `School · ${card.target}` : card.name);
     setText(this._lifeParts.target, school ? school.name : card.target);
-    setText(this._lifeParts.status, school ? `½ time · ${school.seconds}s ›` : casting ? `${tackle} ›` : card.status);
+    // Keep the quantity visible before a long lure name gets truncated.
+    setText(this._lifeParts.status, school ? `½ time · ${school.seconds}s ›` : casting ? `${currentTackleLabel(this.game, true)} ›` : card.status);
     const action = tackle ? `${tackle} · Choose bait or lure` : `Open the ${card.name} guide`;
     const buff = school ? `School of ${school.name} only · Half cast time · ${school.seconds}s left · ` : '';
     setAttr(el, 'aria-label', `${card.label}, ${casting ? 'Cast ' + progress + '%' : card.status} ${buff}${action}`);

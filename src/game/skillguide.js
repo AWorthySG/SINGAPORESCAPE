@@ -7,7 +7,7 @@ import { FIELD_BY_HARVEST, FIELD_FIND_CHANCE, FIELD_MATERIALS, fieldGearId } fro
 // own. Kept free of the DOM: src/ui/skillguideui.js draws it, and the tests
 // check it headlessly (tests/skillguide.test.mjs).
 import { OBJECTS } from '../data/objects.js';
-import { FISH_CAST_TICKS, TACKLE, WATER_SITES, fishingPool, selectCatches, siteLevel, tackleReason, weightedFishXp } from '../data/fishingWaters.js';
+import { FISH_CAST_TICKS, TACKLE, WATER_SITES, fishingPool, selectCatches, siteLevel, tackleForItem, tackleReason, weightedFishXp } from '../data/fishingWaters.js';
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem, wearLevel } from '../data/items.js';
 import { encounterSignatureDrops } from '../data/fieldEncounters.js';
@@ -77,7 +77,7 @@ export const SKILL_GUIDES = {
   }])),
   woodcutting: { use: `Logs feed Firemaking, Fletching and Construction. Find rare endgame trees from level ${resourceLevel(100)} and cut Empyrean figs in the Shadow Rift at level ${resourceLevel(EMPYREAN_LEVEL)}. Each ordinary tree holds 10 to 20 logs. A lucky chop brings the whole tree down at once for ten times the logs left, with XP for every log. The chance starts at 5% and rises with your level and axe.` },
   mining: { use: `Smelt ore into bars for Smithing and use gems and gold in Crafting. Rare veins open from level ${resourceLevel(100)}, up to the Empyrean lodes in the Celestial Peaks at level ${resourceLevel(EMPYREAN_LEVEL)}. Each rock holds 10 to 20 ores. A lucky swing breaks the whole seam free at once for ten times the ore left, with XP for every ore. The chance starts at 5% and rises with your level and pickaxe.` },
-  fishing: { use: `Bring a rod. Open the Bait & lure guide to find a fish and see where it bites. A dark swirl marks a school. Cast there to catch only that species in half the usual time until the school swims away. With starter gear that’s ${(FISH_CAST_TICKS * TICK_S / 2).toFixed(1)}s instead of ${(FISH_CAST_TICKS * TICK_S).toFixed(1)}s.` },
+  fishing: { use: `Bring a rod and keep your bait or lure in your bag. Start with a soft plastic grub at Kampong Glam pond. Open the Bait & lure guide to find a fish and see where it bites. A dark swirl marks a school. Cast there to catch only that species in half the usual time until the school swims away. With starter gear that’s ${(FISH_CAST_TICKS * TICK_S / 2).toFixed(1)}s instead of ${(FISH_CAST_TICKS * TICK_S).toFixed(1)}s.` },
   hunter: { use: `Pelts, skins and hides become armour; meat is cooked into food. From level ${resourceLevel(100)}, hunting grounds in the far regions give the catches for the endgame brews. A trap can catch a whole flock, nest or herd of 10 to 140 at once, with XP for every catch. The chance starts at 5% and rises with your level.` },
   diving: { use: `Follow the Shell shallows signs from Sentosa MRT and stand on a mask tile by the water. Dive the reefs for shells, sea glass and coral (shops buy them), and pearls from the oyster beds for pearl jewellery. A dive lasts your breath, then you come up for air: your level and dive gear (a snorkel, a mask, fins and on up) let you stay down longer. From level ${resourceLevel(100)}, reefs in the far regions. A whole reef bed gives 10 to 140 catches at once, with XP for each. The chance starts at 5% and rises with your level. You can also find a sunken chest.` },
   tinkering: { use: 'At a tinker\'s bench (the lumber yards in Kampong Glam and Kranji, or Pulau Ubin’s Boatbuilders’ Yard) hammer Smithing\'s bars into cogs, take spare gear apart for scrap, fine and boss parts (Take apart), and build gadgets that help your life skills: an ore sorter, a log winch, a tide clock, a spring trap, a dowsing compass, a bellows pump, a seed drill, fire bellows, a tinker\'s toolkit for the making skills, a pollinator drone for your hives, and for the island skills a camera rig (Photography) and a tide chart (Sailing). Carry one and it gives its skill a small boost; it wears with use, and a repair kit in your pack patches it up.', where: ['tinker_bench'] },
@@ -114,6 +114,7 @@ export const SKILL_GUIDES = {
 const handPicked = ISLAND_TRADES.filter((s) => s.group === 'gathering').map((s) => s.id);
 export const PICK_SKILLS = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', ...handPicked, 'farming']);
 for (const id of PICK_SKILLS) {
+  if (id === 'fishing') continue; // Schools speed up casts. They cannot be gathered all at once.
   const guide = SKILL_GUIDES[id];
   if (id === 'farming') {
     guide.use += ' At higher levels you can pick an entire shared bed more often.';
@@ -194,8 +195,8 @@ export function fishRequirement(game, source, give) {
   const level = game?.skills?.level?.('fishing') || 1;
   const options = give.tackles.map((key) => {
     const gear = TACKLE[key], needed = Math.max(give.level, give.entry?.[key] ?? siteLevel(OBJECTS[source.key], key));
-    const ready = level >= needed && (!gear.itemId || game?.inventory?.count?.(gear.itemId) > 0);
-    return { key, level: needed, name: gear.name, ready, active: ready && key === selected, reusable: !gear.itemId };
+    const ready = level >= needed && game?.inventory?.count?.(gear.itemId) > 0;
+    return { key, level: needed, name: gear.name, ready, active: ready && key === selected, reusable: !gear.consumable };
   });
   return options.sort((a, b) => Number(b.active) - Number(a.active) || Number(b.ready) - Number(a.ready)
     || a.level - b.level || Number(b.reusable) - Number(a.reusable))[0];
@@ -754,6 +755,8 @@ export function itemOtherUses(id) {
   if (!it) return [];
   const out = [];
   const add = (kind, text) => out.push({ kind, text });
+  const rig = TACKLE[tackleForItem(id)];
+  if (rig) add('fishing', `Fishing · ${rig.consumable ? 'Uses one per cast' : 'Reusable while in your bag'}. ${rig.description}`);
   if (it.tags?.includes('field_find')) add('fieldwork', 'Use two matching field finds to rework a piece of equipment in your backpack.');
   if (it.healPct) add('eat', `Eat: heals ${Math.round(it.healPct * 100)}% of your life`);
   else if (it.heal) add('eat', `Eat: heals ${it.heal} life`);
@@ -842,6 +845,7 @@ export function itemEntry(id) {
 
 export const RESOURCE_CATS = [
   { id: 'fieldwork', name: 'Field finds' },
+  { id: 'tackle', name: 'Bait & lures' },
   { id: 'ore', name: 'Ores and stone' }, { id: 'bar', name: 'Bars' }, { id: 'gem', name: 'Gems' },
   { id: 'log', name: 'Logs' }, { id: 'raw', name: 'Raw fish and meat' }, { id: 'food', name: 'Food' },
   { id: 'herb', name: 'Herbs and crops' }, { id: 'seed', name: 'Seeds' }, { id: 'hide', name: 'Hides and trophies' },
@@ -852,6 +856,7 @@ export const RESOURCE_CATS = [
 export function resourceCat(id) {
   const it = ITEMS[id];
   if (!it) return 'other';
+  if (tackleForItem(id)) return 'tackle';
   if (it.tags?.includes('field_find')) return 'fieldwork';
   const mk = materialKind(id);
   if (mk === 'feather') return 'hide';

@@ -127,12 +127,13 @@ export function resolveForage(game, { obj }) {
   game.skills.addXp(def.skill, def.xp * n, 'resource');
   const verb = reclaim ? 'reclaim' : garden ? 'harvest' : 'gather';
   const main = getItem(def.gives).name.toLowerCase(), fibre = getItem(def.fibre).name.toLowerCase();
+  const haul = { kind: 'gather', gains: [[main, n], [fibre, n]] };
   if (n > 1) {
     tallyWhole(def.gives, n - 1);
     tallyWhole(def.fibre, n - 1);
     const bonus = reclaim ? 'Whole lot! ' : 'Whole patch! ';
-    game.msg(`${n === left ? bonus : ''}You ${verb} ${n} × ${main} and ${n} × ${fibre}.`, 'level');
-  } else game.msg(`You ${verb} ${main} and ${fibre}.`);
+    game.msg(`${n === left ? bonus : ''}You ${verb} ${n} × ${main} and ${n} × ${fibre}.`, 'level', haul);
+  } else game.msg(`You ${verb} ${main} and ${fibre}.`, 'game', haul);
   game.bus.emit('sfx', garden ? 'gather:farming' : 'gather:forage');
   obj.picksLeft = left - n;
   if (obj.picksLeft > 0) return true;

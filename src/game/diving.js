@@ -72,7 +72,8 @@ export function resolveDive(game, action) {
   const fc = objCenter(obj);
   game.spawnPoof?.(fc.x, fc.y, '#bfe9ff');
   game.bus.emit('sfx', 'gather:diving');
-  game.msg(n > 1 ? `You collect two ${many(name)} from the reef.` : `You collect ${aOrAn(name)} from the reef.`);
+  game.msg(n > 1 ? `You collect two ${many(name)} from the reef.` : `You collect ${aOrAn(name)} from the reef.`,
+    'game', { kind: 'gather', name, quantity: n });
   if (def.pearl && roll() < def.pearl.chance * (1 + tb.find)) findPearl(game, def.pearl);
   if (roll() < (def.chest || 1) * (1 + tb.find) / CHEST_RATE) sunkenChest(game, obj, c.level);
   diveJackpot(game, obj, { xpEach });   // now and then the whole reef bed at once
@@ -94,7 +95,6 @@ export function findPearl(game, pearl) {
   const grade = PEARL_GRADES.indexOf(id);
   game.spawnSparkle?.(game.player, grade >= 3 ? '#ffd24a' : '#ffffff', 8 + grade * 3);
   game.msg(`You prise open an oyster and find ${aOrAn(getItem(id).name.toLowerCase())}!`, grade >= 2 ? 'level' : 'game');
-  if (grade >= 3) game.banner?.(`<span class="big">${getItem(id).name}!</span>From the oyster beds`);
   return id;
 }
 
@@ -112,7 +112,6 @@ export function sunkenChest(game, obj, level) {
   }
   const what = `${coins.toLocaleString('en-GB')} coins, ${aOrAn(getItem(gem).name.toLowerCase())}${clue ? ' and a clue scroll (it floats up beside you)' : ''}`;
   game.msg(`A sunken chest! Inside: ${what}.`, 'level');
-  game.banner?.(`<span class="big">Sunken chest!</span>${what}`);
   game.spawnSparkle?.(game.player, '#ffd24a', 16);
   game.bus.emit('sfx', 'dropepic');
   return { coins, gem, clue };
@@ -129,9 +128,8 @@ export function diveJackpot(game, obj, { xpEach }) {
   tallyWhole(c.id, n);
   game.skills.addXp('diving', xpEach * n, 'resource');
   const name = getItem(c.id).name;
-  game.msg(`A whole reef bed! You collect ${n.toLocaleString('en-GB')} ${many(name.toLowerCase())} at once!`, 'level');
-  game.banner?.(`<span class="big">Whole reef!</span>+${n.toLocaleString('en-GB')} ${name}`);
-  game.addHitsplat?.(game.player, 0, { text: `Whole reef! +${n}` });
+  game.msg(`A whole reef bed! You collect ${n.toLocaleString('en-GB')} ${many(name.toLowerCase())} at once!`,
+    'level', { kind: 'gather', name: name.toLowerCase(), quantity: n });
   const fc = objCenter(obj);
   game.spawnPoof?.(fc.x, fc.y, obj.def.color || '#bfe9ff'); game.spawnPoof?.(fc.x - 8, fc.y + 4, '#ffffff');
   game.spawnSparkle?.(game.player, '#9adcff', 14);

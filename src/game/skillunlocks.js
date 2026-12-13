@@ -194,7 +194,7 @@ export function runSkillAction(game, a, resolver, quickCast = false) {
     for (const [id, n] of before) if ((after.get(id) || 0) < n) spent.push([id, n - (after.get(id) || 0)]);
   }
   if (GATHER_KINDS.has(a.type) && gained.length) {
-    // A decoy is automatic. A lure is selected and paid for by the cast.
+    // A decoy is automatic. A feather lure is selected and paid for by the cast.
     // Check what was spent so even the last lure earns its bonus exactly once.
     const c = GATHER_CONSUMABLES[skill];
     let double = fx.double || 0;
@@ -206,7 +206,8 @@ export function runSkillAction(game, a, resolver, quickCast = false) {
     const main = doubleOf(a, plain);
     if (roll(game, double) && main && game.inventory.canAdd(main[0], main[1]) >= main[1]) {
       game.inventory.add(main[0], main[1]);
-      game.msg(`Skill unlock: a double ${getItem(main[0]).name.toLowerCase()}!`);
+      const name = getItem(main[0]).name.replace(/^Raw /, '').toLowerCase();
+      game.msg(`Skill unlock: double yield! +${main[1]} ${name}.`, 'game', { kind: 'gather', name, quantity: main[1] });
     }
   }
   if (MAKE_KINDS.has(a.type) && spent.length && gained.length && roll(game, fx.save)) {

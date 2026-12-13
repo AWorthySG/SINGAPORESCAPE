@@ -51,6 +51,7 @@ import { SKILLS, SKILL_BY_ID, SKILL_GROUPS } from '../data/skills.js';
 import { SKILL_GUIDES } from '../game/skillguide.js';
 import { openSkillGuide as openGuide, gatherPicksHTML, mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 import { openFishingTackle } from './fishingui.js';
+import { TACKLE, tackleForItem } from '../data/fishingWaters.js';
 import { OBJECTS } from '../data/objects.js';
 import { AWORTHY_SETS } from '../data/aworthyEquipment.js';
 import { SUBJECTS, SUBJECT_BY_ID, TOPICS, TOPIC_BY_ID } from '../data/questions.js';
@@ -574,6 +575,7 @@ export class UI {
       .catch((err) => this.game.msg(`The Arena could not open: ${err?.message || err}`, 'system'));
     watchGoals(this);      // the journal's "What next?" card follows the goals
     this.bus.on('inventory', () => this.scheduleInventory());
+    this.bus.on('fishingtackle', () => this.renderInventory());
     installPressStates();   // pressed looks on iPhones (motion.js)
     // Gear changes come in bursts (every worn piece gains mastery on a kill), so redraw once a frame.
     this.bus.on('equipment', () => {
@@ -2097,8 +2099,11 @@ export class UI {
         if (!sl) return '';
         const item = getItem(sl.id);
         const type = bagItemType(item);
+        const tackle = tackleForItem(sl.id);
+        const tackleInfo = tackle ? ` · ${TACKLE[tackle].consumable ? 'Consumable' : 'Reusable'}` : '';
         return itemTipTitle(sl.id, sl.q, gearMarkTag(gearMarker(this.game)(sl.id, sl.q)))
-          + `<span class="bag-item-type" data-bag-type="${type.id}">${type.label}</span>`
+          + `<span class="bag-item-type" data-bag-type="${type.id}">${type.label}${tackleInfo}</span>`
+          + (tackle ? `<div><b>${tackle === this.game.fishingTackle ? 'Selected for fishing' : 'Use for fishing'}</b></div>` : '')
           + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
       }, () => this._invOptions(i));
       deferSlotArt(cell, (show) => this._paintInventoryCell(cell, show ? this.game.inventory.slotAt(i) : null));
@@ -2112,22 +2117,26 @@ export class UI {
     // one of those changes (the endless pack holds hundreds of pieces late on,
     // and every pickup redraws it).
     this._invMarkOf = gearMarker(this.game);
+    const selectedTackle = TACKLE[this.game.fishingTackle]?.itemId;
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
       const cell = cells[i];
       const item = s && getItem(s.id);
-      const category = s && filter !== 'all' ? itemCategory(s.id) : '';
-      const label = query && s ? qualityName(s.id, s.q).toLowerCase() : '';
+      const tackle = s && (query || filter === 'tackle') && tackleForItem(s.id);
+      const category = s && filter !== 'all' ? (filter === 'tackle' && tackle ? 'tackle' : itemCategory(s.id)) : '';
+      const label = query && s ? (qualityName(s.id, s.q) + (tackle ? ` fishing tackle ${TACKLE[tackle].name}` : '')).toLowerCase() : '';
       const show = !filtering || !!s && (filter === 'all' || (category === 'coins' ? 'other' : category) === filter)
         && words.every((word) => label.includes(word));
       if (cell.hidden === show) cell.hidden = !show;
       if (!show) continue;
       if (s) filled.push(cell);
-      const identity = s ? `${s.id}|${s.qty}|${s.q || ''}` : 'empty';
+      const selected = s && s.id === selectedTackle;
+      const identity = s ? `${s.id}|${s.qty}|${s.q || ''}|${selected}` : 'empty';
       if (cell._identity === identity) continue;
       cell._identity = identity;
       cell.className = 'inv-slot' + (s ? ' filled' : '');
       cell.disabled = !s;
+      cell.removeAttribute('aria-pressed');
       if (!s) {
         this._paintInventoryCell(cell, null);
         cell.removeAttribute('aria-label');
@@ -2137,7 +2146,8 @@ export class UI {
       }
       const type = bagItemType(item);
       cell.dataset.bagType = type.id;
-      cell.setAttribute('aria-description', type.label);
+      if (type.id === 'tackle') cell.setAttribute('aria-pressed', String(selected));
+      cell.setAttribute('aria-description', type.id === 'tackle' ? (selected ? 'Selected for fishing' : 'Use for fishing') : type.label);
       const name = qualityName(s.id, s.q);
       cell.setAttribute('aria-label', s.qty === 1 ? name : `${name}, ${s.qty.toLocaleString('en-SG')}`);
     }
@@ -2179,6 +2189,8 @@ export class UI {
   _invDefault(i) {
     const s = this.game.inventory.slotAt(i);
     if (!s) return;
+    const tackle = tackleForItem(s.id);
+    if (tackle) return this.game.setFishingTackle(tackle);
     const item = getItem(s.id);
     if (item.heal) this.game.eatItem(i);
     else if (item.potion) this.game.drinkPotion(i);
@@ -2215,6 +2227,11 @@ export class UI {
     if (!s) return [];
     const item = getItem(s.id);
     const opts = [];
+    const tackle = tackleForItem(s.id);
+    if (tackle) {
+      opts.push({ label: 'Use for fishing', target: item.name, fn: () => this.game.setFishingTackle(tackle) });
+      opts.push({ label: 'Preview catches', target: item.name, fn: () => this.openFishingTackle(null, { tackleId: tackle }) });
+    }
     if (item.heal) opts.push({ label: item.drink ? 'Drink' : 'Eat', target: item.name, fn: () => this.game.eatItem(i) });
     if (item.potion) opts.push({ label: 'Drink', target: item.name, fn: () => this.game.drinkPotion(i) });
     if (item.charm) opts.push({ label: 'Snap', target: item.name, fn: () => this.game.enchanting.useCharm(i) });
@@ -5449,7 +5466,7 @@ export class UI {
   _flushLevelUps() {
     const q = this._levelUps;
     if (!q?.size) return;
-    let last = null, big = false;
+    let last = null, big = false, combatCount = 0, highlighted;
     for (const [skill, { from, to }] of q) {
       const sk = SKILLS.find((s) => s.id === skill);
       const n = to - from;
@@ -5460,17 +5477,22 @@ export class UI {
       this.addChat((n > 1
         ? `Congratulations, you just advanced ${n} ${sk.name} levels! You are now level ${to}.`
         : `Congratulations, you just advanced ${aOrAn(sk.name)} level! You are now level ${to}.`) + (news ? ` ${news}` : ''), 'level');
+      highlighted = skill;
+      // Life skills already show the pink ribbon beside the player.
+      if (sk.group !== 'combat') continue;
+      combatCount++;
       if (!big || crossesMilestone(from, to)) last = { sk, n, to, news };   // the banner names a milestone skill
       big = big || crossesMilestone(from, to);
     }
-    this.xpHud?.levelUp(last.sk.id);
-    const more = q.size > 1 ? ` (and ${q.size - 1} more skill${q.size > 2 ? 's' : ''})` : '';
+    q.clear();
+    this.xpHud?.levelUp(last?.sk.id || highlighted);
+    if (!last) return;
+    const more = combatCount > 1 ? ` (and ${combatCount - 1} more skill${combatCount > 2 ? 's' : ''})` : '';
     const kind = big ? 'milestone' : 'level';
     (this.lane ||= new NoticeLane(this)).push({ kind, key: `${kind}:${last.sk.id}`, ttl: big ? 4200 : 2800, priority: big ? 1 : -1,
       html: `<span class="nl-level-icon">${hudSkillIcon(last.sk.id, 18)}</span><span class="big">${last.sk.name} ${last.to}</span>`
         + `${last.n > 1 ? `+${last.n} levels` : 'Level up!'}${more}${last.news && big ? ` <span class="lvl-news">${escapeHtml(last.news)}</span>` : ''}`,
     });
-    q.clear();
   }
 
   // Banners go to the one notification lane (noticelane.js): a small card,

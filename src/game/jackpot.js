@@ -72,12 +72,9 @@ export function nodeJackpot(game, obj, { kind, left, xpEach, pick, find = 0, mul
   const what = [...got].map(([id, k]) => `${k} ${getItem(id).name.toLowerCase()}`).join(', ');
   const tree = kind === 'woodcutting';
   const whole = Math.ceil(n / mult) === left;
-  const title = whole ? (tree ? 'Whole tree!' : 'Whole seam!') : (tree ? 'Log haul!' : 'Ore haul!');
   const msg = whole ? (tree ? `The whole tree comes down at once: ${what}!` : `The whole seam breaks free: ${what}!`)
     : `You gather ${what} and leave the rest for later.`;
-  game.msg(msg, 'level');
-  game.banner?.(`<span class="big">${title}</span>+${n} ${getItem([...got.keys()][0]).name}${got.size > 1 ? ' and more' : ''}`);
-  game.addHitsplat?.(game.player, 0, { text: `${title} +${n}` });
+  game.msg(msg, 'level', { kind: 'gather', gains: [...got].map(([id, qty]) => [getItem(id).name.toLowerCase(), qty]) });
   const cx = (obj.x + 0.5) * TILE, cy = (obj.y + 0.5) * TILE;
   const col = tree ? '#caa15a' : (obj.def.ore || '#cfcfcf');
   game.spawnPoof?.(cx, cy, col); game.spawnPoof?.(cx - 8, cy + 4, col); game.spawnPoof?.(cx + 8, cy - 3, '#ffffff');
@@ -135,8 +132,6 @@ export function huntJackpot(game, obj, { xpEach }) {
   game.skills.addXp('hunter', xpEach * n, 'resource');
   const crowd = HUNT_CROWD[obj.objId] || 'flock', name = getItem(main.id).name;
   game.msg(`It was a whole ${crowd}: you catch ${count(got)} ${many(name.toLowerCase())} at once!`, 'level');
-  game.banner?.(`<span class="big">Whole ${crowd}!</span>+${count(got)} ${name}`);
-  game.addHitsplat?.(game.player, 0, { text: `Whole ${crowd}! +${count(got)}` });
   const cx = (obj.x + 0.5) * TILE, cy = (obj.y + 0.5) * TILE, col = obj.def.color || '#caa15a';
   game.spawnPoof?.(cx, cy, col); game.spawnPoof?.(cx - 8, cy + 4, col); game.spawnPoof?.(cx + 8, cy - 3, '#ffffff');
   game.spawnSparkle?.(game.player, '#e8c46a', 14);
@@ -167,8 +162,6 @@ export function honeyFlow(game, obj, a, rolled) {
   game.inventory.add(a.honey, n);
   game.skills.addXp('beekeeping', a.harvestXp * n, 'resource');
   game.msg(`A honey flow! The bees were busy: the hive gives ${count(n)} more jars of ${a.honeyName.toLowerCase()}.`, 'level');
-  game.banner?.(`<span class="big">Honey flow!</span>+${count(n)} ${a.honeyName}`);
-  game.addHitsplat?.(game.player, 0, { text: `Honey flow! +${count(n)}` });
   game.spawnSparkle?.({ x: obj.x, y: obj.y }, a.color, 18);
   game.spawnSparkle?.(game.player, '#ffd24a', 14);
   game.bus.emit('sfx', 'dropepic');
@@ -184,8 +177,6 @@ export function recordHarvest(game, obj, crop, rolled) {
   game.inventory.add(crop.id, n);   // (the bag always has room)
   game.skills.addXp('farming', crop.harvestXp * n, 'resource');
   game.msg(`A record harvest! The patch gives ${count(n)} more ${many(crop.name.toLowerCase())}.`, 'level');
-  game.banner?.(`<span class="big">Record harvest!</span>+${count(n)} ${crop.name}`);
-  game.addHitsplat?.(game.player, 0, { text: `Record harvest! +${count(n)}` });
   game.spawnSparkle?.({ x: obj.x, y: obj.y }, crop.color, 18);
   game.spawnSparkle?.(game.player, '#9be37a', 14);
   game.bus.emit('sfx', 'dropepic');
@@ -205,8 +196,6 @@ export function kampongBounty(game, obj, f, rolled) {
   game.skills.addXp('kampong_keeping', f.collectXp * n, 'resource');
   const name = getItem(f.produce).name;
   game.msg(`A bumper day! The ${f.animal.toLowerCase()} are extra happy: ${count(n)} more ${many(name.toLowerCase())}.`, 'level');
-  game.banner?.(`<span class="big">Bumper day!</span>+${count(n)} ${name}`);
-  game.addHitsplat?.(game.player, 0, { text: `Bumper day! +${count(n)}` });
   game.spawnSparkle?.({ x: obj.x, y: obj.y }, f.color, 18);
   game.spawnSparkle?.(game.player, '#ffd24a', 14);
   game.bus.emit('sfx', 'dropepic');

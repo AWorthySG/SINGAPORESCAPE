@@ -85,7 +85,10 @@ export const TROPHY_XP_MULT = 3;
 /** ...and otherwise of a big catch: two fish, both paid. */
 export const bigCatchChance = (game, lvl, tb, baited = false, sb = yieldBonus(game)) => 0.05 + lvl * 0.0015 + (baited ? 0.05 : 0) + sb + tb.yield;
 
-const castSupply = (game) => TACKLE[game?.fishingTackle || 'grub']?.itemId;
+function castSupply(game) {
+  const rig = TACKLE[game?.fishingTackle || 'grub'];
+  return rig?.consumable ? rig.itemId : null;
+}
 /** Baits improve big catches. A feather lure instead improves the unlock double. */
 export function usesFishingBait(game) {
   const id = castSupply(game);
@@ -535,7 +538,7 @@ export function resolveCraft(game, action) {
   game.skills.addXp('crafting', makeXp(game, 'crafting', r.xp, r.result), 'resource');
   if (action.tally) return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));   // a batch says it once (makeBatch)
   game.spawnSparkle(game.player, '#caa15a', 6);
-  game.msg(n > 1 ? `You craft ${n} ${getItem(r.result).name.toLowerCase()}s.` : `You craft ${aOrAn(getItem(r.result).name.toLowerCase())}.`);
+  game.msg(n > 1 ? `You craft ${n} × ${getItem(r.result).name}.` : `You craft ${aOrAn(getItem(r.result).name.toLowerCase())}.`);
   return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));
 }
 

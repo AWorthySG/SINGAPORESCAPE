@@ -1,4 +1,5 @@
 import { OBJECTS } from '../data/objects.js';
+import { tackleForItem } from '../data/fishingWaters.js';
 import { itemCategory } from '../game/inventory.js';
 import { COOKING, GEM_TABLE } from '../game/skilling.js';
 
@@ -6,6 +7,7 @@ const TYPES = {
   gear: { id: 'gear', label: 'Equipment' },
   tool: { id: 'tool', label: 'Tools and gadgets' },
   food: { id: 'food', label: 'Food and raw ingredients' },
+  tackle: { id: 'tackle', label: 'Fishing tackle' },
   potion: { id: 'potion', label: 'Potions' },
   plant: { id: 'plant', label: 'Herbs, crops and seeds' },
   mineral: { id: 'mineral', label: 'Ores, bars and gems' },
@@ -31,6 +33,7 @@ const materialTags = new Set(['bone', 'plank', 'brick', 'nails', 'parts', 'cogs'
 export function bagItemType(item) {
   const { id, tags = [] } = item;
   if (id === 'coins' || tags.includes('currency')) return TYPES.currency;
+  if (tackleForItem(id)) return TYPES.tackle;
   if (item.tool || item.gadget) return TYPES.tool;
   if (tags.includes('ammo') || item.equip?.slot === 'ammo') return TYPES.ammo;
   if (item.equip) return TYPES.gear;

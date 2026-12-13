@@ -1,62 +1,32 @@
-// Gathering shares the effects clock with hitsplats, but has its own space
-// and lifetime. A shower of new items cannot evict a damage number or vice versa.
+// Only short-lived status cues belong beside the player. Item quantities go
+// to the Log, and skill levels use the pink ribbon in combatfx.js.
 import { TICK_MS } from '../config.js';
 import { SURFACE_TICKS } from '../data/diving.js';
 
 const styles = {
   air:    { order: 0, ink: '#135b76', dot: '#6fd6e8' },
-  level:  { order: 1, ink: '#85500a', dot: '#ffce52' },
-  bonus:  { order: 2, ink: '#884328', dot: '#ff9f51' },
-  item:   { order: 3, ink: '#155e46', dot: '#6bcd91' },
-  streak: { order: 4, ink: '#5c4579', dot: '#c9a0ed' },
-  more:   { order: 5, ink: '#384b61', dot: '#91a9b7' },
+  tool:   { order: 1, ink: '#884328', dot: '#ff9f51' },
+  streak: { order: 2, ink: '#5c4579', dot: '#c9a0ed' },
+  more:   { order: 3, ink: '#384b61', dot: '#91a9b7' },
 };
 
-function put(game, kind, key, text, amount, format) {
-  const tick = game.tickCount || 0;
-  const life = kind === 'air' ? SURFACE_TICKS * TICK_MS : kind === 'item' ? 1600 : 2100;
-  let row = game.effects.find((e) => e.gatherNotice === kind && e.key === key && e.life > 0);
+export function gatherText(game, text) {
+  const kind = text === 'Up for air' ? 'air' : text === 'Need a hunting snare' ? 'tool'
+    : /^Streak \d+!$/.test(text) ? 'streak' : null;
+  if (!kind) return false;
+  let row = game.effects.find((e) => e.gatherNotice === kind && e.life > 0);
   if (!row) {
-    row = { type: 'hitsplat', entity: game.player, dmg: 0, gatherNotice: kind, key, _showAt: 0, since: tick };
+    row = { type: 'hitsplat', entity: game.player, dmg: 0, gatherNotice: kind, _showAt: 0 };
     game.effects.push(row);
-  }
-  // Fold a short run of catches, never an entire unattended session.
-  if (amount != null) {
-    if (tick - row.since >= 3) { row.since = tick; row.amount = 0; }
-    row.amount = (row.amount || 0) + amount;
-    text = format(row.amount);
   }
   if (row.text !== text) row.width = undefined;
   row.text = text;
-  row.life = row.maxLife = life;
-}
-
-export function gatherLevel(game, skill, name, level) {
-  // Multiple levels in a single haul share the final level of that skill.
-  put(game, 'level', skill, name + ' Lv ' + level.toLocaleString('en-GB'));
-}
-
-/** Recognise only gathering notices. A dodge, quip or incoming blow while
- * working still belongs to the ordinary combat display. */
-export function gatherText(game, text, itemId) {
-  const item = /^\+([\d,]+) (.+)$/.exec(text);
-  const bonus = /^(.+!) \+([\d,]+)(.*)$/.exec(text);
-  if (item) {
-    put(game, 'item', itemId || item[2], text, Number(item[1].replaceAll(',', '')),
-      (n) => '+' + n.toLocaleString('en-GB') + ' ' + item[2]);
-  } else if (bonus) {
-    put(game, 'bonus', bonus[1] + bonus[3], text, Number(bonus[2].replaceAll(',', '')),
-      (n) => bonus[1] + ' +' + n.toLocaleString('en-GB') + bonus[3]);
-  } else if (text === 'Up for air') put(game, 'air', 'breath', text);
-  else if (/^Streak \d+!$/.test(text)) put(game, 'streak', 'streak', text);
-  else if (text === 'Need a hunting snare') put(game, 'bonus', 'tool', text);
-  else return false;
+  row.life = row.maxLife = kind === 'air' ? SURFACE_TICKS * TICK_MS : 2100;
   return true;
 }
 
-const ROW = 15, MAX_ROWS = 5, PAD = 4;
-const compare = (a, b) => styles[a.gatherNotice].order - styles[b.gatherNotice].order
-  || (b.amount || 0) - (a.amount || 0);
+const ROW = 15, MAX_ROWS = 3, PAD = 4;
+const compare = (a, b) => styles[a.gatherNotice].order - styles[b.gatherNotice].order;
 
 // Match the actor's projection row. Each candidate clears both the standing
 // sprite and a diving player's snorkel, using the same HUD bounds as labels.

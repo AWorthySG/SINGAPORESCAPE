@@ -17,3 +17,12 @@ Locations are fictionalised. Stocked ponds, offshore fish reachable from shore, 
 - The school picks one species from the unlocked catches for your tackle. During its visit every catch at that spot is that species, including a quick cast or catch-and-release. Moving to another spot or changing to incompatible tackle removes the benefit. Ordinary casting resumes when the school leaves.
 - There are no whole-school payouts. A completed cast uses the usual bait and can still give ordinary big catches, trophies and skill bonuses. The Fishing guide quotes sustained rates without a visiting school.
 - Use the bait and lure guide to look up all species and waters for a particular choice. Its lists come from the same catch rules as the game.
+
+## Carrying tackle
+
+All 11 choices are bag items. Buying, making or looting an item adds it to the bag. Use it from the bag or choose it in Fishing → Bait & lures. The selection is shared with Auto Gather and catch-and-release.
+
+- Keep one soft plastic grub, diving minnow, surface popper, metal micro jig, sinking stickbait or Egi in the bag to use it repeatedly.
+- A cast with marine worms, live prawn bait, squid strips, tamban bait or a feather lure spends one item when it lands. A Quick cast is a second cast. A double catch on the same cast needs no extra supplies.
+- The general store and Siloso Surf Shack stock tackle. Open the item's guide to see its recipe and monster sources.
+- Every new character starts with a grub. Returning characters get a starter grub and keep their previously selected reusable lure. Moving the last copy to the bank or selling it makes that selection unavailable until a copy returns to the bag.

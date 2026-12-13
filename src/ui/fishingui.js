@@ -14,7 +14,7 @@ const tackleIds = Object.keys(TACKLE);
 const sites = Object.keys(WATER_SITES);
 const waters = { freshwater: 'Freshwater', brackish: 'Brackish water', saltwater: 'Saltwater' };
 const stock = (game, tackle) => game.inventory.count(tackle.itemId);
-const bait = Object.values(TACKLE).filter(t => t.itemId);
+const supplies = Object.values(TACKLE);
 const fishName = id => getItem(id).name.replace(/^raw (.)/i, (_, initial) => initial.toUpperCase());
 const secondsLeft = (game, school) => Math.max(0, Math.ceil((school.until - (game.tickCount || 0)) * TICK_MS / 1000));
 const currentSpot = game => game.player?.action?.type === 'fish' ? game.player.action.obj : null;
@@ -28,16 +28,20 @@ export function schoolStatus(game, spot, pool) {
   return { ...school, name: fishName(school.fishId), seconds: secondsLeft(game, school) };
 }
 
-export function currentTackleLabel(game) {
+export function currentTackleLabel(game, compact = false) {
   const rig = TACKLE[game.fishingTackle] || TACKLE.grub;
-  return rig.itemId ? `${rig.name} ×${qty(stock(game, rig))}` : rig.name;
+  const count = qty(stock(game, rig));
+  if (compact) return `×${count} · ${rig.name}`;
+  return `${rig.name} ×${count} · ${rig.consumable ? '1 per cast' : 'Reusable'}`;
 }
 
 /** All species in this water, including useful alternatives for locked fish.
  *  Odds are conditional on landing a catch, independent of time per cast. */
 export function fishingPreview(game, def, tackleId, spot = currentSpot(game)) {
-  const preview = { skills: game.skills, inventory: game.inventory, fishingTackle: tackleId };
-  const pool = fishingPool(preview, def);
+  const preview = { skills: game.skills, inventory: game.inventory, bank: game.bank, fishingTackle: tackleId };
+  // The picker can answer “what would I catch?” before buying a lure.
+  // Real casts and the Apply button still require the item in the bag.
+  const pool = selectCatches(def, tackleId, game.skills.level('fishing'));
   const school = spot?.def === def ? schoolStatus(game, spot, pool) : null;
   const total = pool.reduce((sum, fish) => sum + fish.weight, 0);
   const matches = tackleIds.map(id => ({ id, catches: selectCatches(def, id) }));
@@ -93,13 +97,14 @@ export function openFishingTackle(ui, obj, { back = ui.rememberModal?.(), releas
         <div id="fish-detail" role="status"></div>
         <div class="fish-actions">
           <button type="button" data-fish-apply></button>
-          <button type="button" data-find-bait>Find bait</button>
+          <button type="button" data-find-bait>Find item</button>
+          <button type="button" data-find-rod hidden>Find rod</button>
           ${!back ? '<button type="button" data-fish-guide>Fishing guide</button>' : ''}
         </div>
-        <small>Bring a rod. Your choice carries over to every cast, including Auto.${obj ? '' : ' Previewing a water won’t move you.'}</small>
+        <small>Keep your rod and tackle in your bag. Auto uses the same tackle. Find item shows shops, recipes and monster drops.${obj ? '' : ' Previewing a water won’t move you.'}</small>
       </section>
       <section class="fish-species">
-        <header><strong>Species here</strong><small>Chance per catch</small></header>
+        <header><strong>Species here</strong><small data-odds-label></small></header>
         <div class="fish-school" hidden>
           <b data-school-species></b>
           <span>Half cast time · <span data-school-remaining></span> left</span>
@@ -109,14 +114,14 @@ export function openFishingTackle(ui, obj, { back = ui.rememberModal?.(), releas
       <small class="fish-tips">Start with a soft plastic grub at Kampong Glam pond. Most tackle needs two unlocked species. At Fishing ${qty(siteLevel(OBJECTS.sentosa_coast, 'egi'))}, Egi targets only bigfin reef squid at Sentosa, Pulau Hantu and the Southern Islands.</small>
     </div>`;
     const el = selector => body.querySelector(selector);
-    const select = el('#fish-tackle'), apply = el('[data-fish-apply]'), find = el('[data-find-bait]');
+    const select = el('#fish-tackle'), apply = el('[data-fish-apply]'), findRod = el('[data-find-rod]');
     const previewSpot = () => obj || currentSpot(game);
     const supplyKey = () => {
       const spot = previewSpot(), school = spot && game.fishSchools?.at?.(spot);
       return [game.skills.level('fishing'), game.fishingTackle, currentSpot(game)?.def?.name,
-        spot?.x, spot?.y, school?.fishId, school?.until, ...bait.map(t => stock(game, t))].join('|');
+        spot?.x, spot?.y, school?.fishId, school?.until, game.hasTool?.('rod'), ...supplies.map(t => stock(game, t))].join('|');
     };
-    let last, findItem, shownSchool;
+    let last, shownSchool;
     const countdown = () => {
       if (!shownSchool) return;
       const timer = el('[data-school-remaining]'), text = secondsLeft(game, shownSchool) + 's';
@@ -134,15 +139,16 @@ export function openFishingTackle(ui, obj, { back = ui.rememberModal?.(), releas
       const losesSchool = !school && !reason && spot?.def === def && schoolStatus(game, spot);
       el('[data-water-kind]').textContent = waters[def.water];
       el('[data-fishing-level]').textContent = `Fishing Lv ${qty(level)}`;
-      el('[data-equipped]').textContent = `Using ${currentTackleLabel(game)}`;
+      el('[data-equipped]').textContent = `Selected · ${currentTackleLabel(game)}`;
+      el('[data-odds-label]').textContent = stock(game, rig) ? 'Chance per catch' : 'Preview only · Item missing';
       for (const opt of select.options) {
         const tackle = TACKLE[opt.value], min = siteLevel(def, opt.value);
-        const stockText = tackle.itemId ? `×${qty(stock(game, tackle))}` : 'Reusable';
+        const stockText = `×${qty(stock(game, tackle))} · ${tackle.consumable ? '1 per cast' : 'Reusable'}`;
         const gate = !Number.isFinite(min) ? ' · No match' : min > level ? ` · Lv ${qty(min)}` : '';
         const label = `${tackle.name} · ${stockText}${gate}`;
         if (opt.textContent !== label) opt.textContent = label;
       }
-      el('#fish-detail').innerHTML = `<small>${esc(rig.description)}${rig.itemId ? ' Uses one per catch.' : ''}</small>`
+      el('#fish-detail').innerHTML = `<small>${esc(rig.description)} ${rig.consumable ? 'Uses one per cast, even on release.' : 'Keep one in your bag to reuse it.'}</small>`
         + (reason ? `<small class="fish-warning">${esc(reason)}</small>` : '')
         + (stops ? `<small class="fish-warning">Switching will stop fishing at ${esc(current.name)}.</small>` : '')
         + (losesSchool ? `<small class="fish-warning">This tackle misses the ${esc(losesSchool.name)} school. Normal cast time and catches apply.</small>` : '')
@@ -156,13 +162,12 @@ export function openFishingTackle(ui, obj, { back = ui.rememberModal?.(), releas
       el('[data-fish-list]').innerHTML = speciesHTML(rows, level, chosen);
       apply.textContent = release ? 'Catch and release' : obj ? 'Cast here' : stops ? 'Stop & switch' : 'Use for fishing';
       apply.disabled = !!reason || (!!obj && missingRod);
-      findItem = missingRod ? 'fishing_rod' : rig.itemId;
-      find.hidden = !findItem;
-      find.textContent = missingRod ? 'Find rod' : chosen === 'feather' ? 'Find feather lure' : 'Find bait';
+      findRod.hidden = !missingRod;
     };
     el('[data-water]')?.addEventListener('change', e => { def = OBJECTS[e.target.value]; update(); });
     select.addEventListener('change', () => { chosen = select.value; update(); });
-    find.addEventListener('click', () => ui.openSkillGuide(null, { itemId: findItem, back: open }));
+    el('[data-find-bait]').addEventListener('click', () => ui.openSkillGuide(null, { itemId: TACKLE[chosen].itemId, back: open }));
+    findRod.addEventListener('click', () => ui.openSkillGuide(null, { itemId: 'fishing_rod', back: open }));
     el('[data-fish-guide]')?.addEventListener('click', () => ui.openSkillGuide('fishing', { back: open }));
     apply.addEventListener('click', () => {
       if (last !== supplyKey()) update();

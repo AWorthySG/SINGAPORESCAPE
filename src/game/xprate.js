@@ -354,7 +354,7 @@ export function xpRate(game, s) {
     const trophyXp = fishMean(pool, (c) => fishCatchXp(game, def, c, true));
     const expected = trophy * trophyXp + (1 - trophy) * x * (1 + big);
     const period = game.isNight?.() ? 'at night' : 'by day';
-    const bait = tackle.itemId ? ' with enough bait for the hour' : '';
+    const bait = tackle.consumable ? ' with enough tackle for the hour' : '';
     const bonuses = list(['trophies', 'big catches', quick && 'Quick cast'].filter(Boolean));
     return gathered({ rolls: casts * expected, gatherTicks: pace, haulXp: x },
       `${t.text} and ${tackle.name} ${period}, about ${fmtS(1 / pace)} per cast and ${fmt(casts * TICKS_AN_HOUR)} casts an hour${bait}. Weighted across ${pool.length} species at your level, including ${bonuses}. Temporary schools halve the cast time and limit your catch to their species while present. The estimate uses normal conditions`);

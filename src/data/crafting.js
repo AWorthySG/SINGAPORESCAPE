@@ -101,8 +101,20 @@ const upgrades = [
   { result: 'refine_scroll', qty: 2, inputs: [{ id: 'emerald', qty: 1 }, { id: 'mithril_bar', qty: 1 }, { id: 'feather', qty: 5 }], level: 52, xp: 110, tool: 'chisel', upgrade: true },
   { result: 'refine_scroll', qty: 4, inputs: [{ id: 'ruby', qty: 1 }, { id: 'adamant_bar', qty: 1 }, { id: 'feather', qty: 10 }], level: 70, xp: 200, tool: 'chisel', upgrade: true },
   { result: 'refine_scroll', qty: 7, inputs: [{ id: 'diamond', qty: 1 }, { id: 'rune_bar', qty: 1 }, { id: 'feather', qty: 10 }], level: 90, xp: 340, tool: 'chisel', upgrade: true },
-  // Skill chain: Smithing's hooks and Hunter's feathers make lures that help Fishing.
+  // Fishing supplies. As with wards, opt in at the table so "Craft all"
+  // never cuts up a catch or makes a pile of duplicate reusable lures.
+  { result: 'fishing_bait', qty: 8, inputs: [{ id: 'hunter_bait', qty: 4 }, { id: 'seashell', qty: 1 }], level: 1, xp: 6, upgrade: true },
+  { result: 'prawn_bait', qty: 5, inputs: [{ id: 'raw_anchovy', qty: 2 }, { id: 'sea_lettuce', qty: 1 }], level: 5, xp: 9, tool: 'lobster_pot', upgrade: true },
+  { result: 'tamban_bait', qty: 4, inputs: [{ id: 'raw_sardine', qty: 4 }], level: 8, xp: 12, tool: 'knife', upgrade: true },
+  { result: 'squid_bait', qty: 12, inputs: [{ id: 'raw_bigfin_reef_squid', qty: 1 }], level: 16, xp: 30, tool: 'knife', upgrade: true },
+  { result: 'squid_bait', qty: 24, inputs: [{ id: 'raw_longfin_squid', qty: 1 }], level: 28, xp: 55, tool: 'knife', upgrade: true },
+  { result: 'soft_grub_lure', inputs: [{ id: 'barbed_hooks', qty: 1 }, { id: 'beeswax', qty: 2 }], level: 1, xp: 6, upgrade: true },
+  { result: 'diving_minnow_lure', inputs: [{ id: 'barbed_hooks', qty: 2 }, { id: 'oak_logs', qty: 1 }, { id: 'sea_glass', qty: 1 }], level: 10, xp: 22, tool: 'knife', upgrade: true },
+  { result: 'surface_popper_lure', inputs: [{ id: 'barbed_hooks', qty: 2 }, { id: 'mangrove_logs', qty: 1 }, { id: 'feather', qty: 2 }], level: 15, xp: 30, tool: 'knife', upgrade: true },
+  { result: 'metal_micro_jig', inputs: [{ id: 'barbed_hooks', qty: 1 }, { id: 'iron_bar', qty: 1 }], level: 20, xp: 35, tool: 'chisel', upgrade: true },
   { result: 'feather_lure', qty: 10, inputs: [{ id: 'barbed_hooks', qty: 10 }, { id: 'feather', qty: 10 }], level: 25, xp: 40 },
+  { result: 'egi_jig', inputs: [{ id: 'barbed_hooks', qty: 2 }, { id: 'teak_logs', qty: 1 }, { id: 'pistol_shrimp_shell', qty: 1 }, { id: 'feather', qty: 2 }], level: 30, xp: 75, tool: 'knife', upgrade: true },
+  { result: 'sinking_stickbait', inputs: [{ id: 'barbed_hooks', qty: 2 }, { id: 'mahogany_logs', qty: 1 }, { id: 'steel_bar', qty: 1 }], level: 50, xp: 130, tool: 'knife', upgrade: true },
   // Wards are rare: a boss drops 1-3, a champion one time in ten. Making one
   // takes two top gems, a pearl and two adamant bars (some 6,400 coins of
   // material for a 2,500-coin ward), and the hornbill casque recipe is for

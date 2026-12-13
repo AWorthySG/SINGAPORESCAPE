@@ -76,7 +76,7 @@ export const luckyChance = (count) => (1 / LUCKY_RATE) * (1 + streakTier(count) 
 export const contractStreakMult = (streak) => 1 + Math.min(10, Math.max(0, streak)) * CONTRACT_STREAK_STEP;
 
 // A daily board must stay achievable after a change of tackle or running out
-// of bait. Quote both the unlock and pay with the free, reusable grub.
+// of bait. Quote both the unlock and pay with the reusable starter grub.
 const contractLevel = (def) => nodeLevel(def, 'grub');
 const contractPlace = (k) => k.skill === 'fishing' ? k.name : k.name.toLowerCase() + 's';
 function contractNodes(skill, level, present) {
@@ -205,7 +205,6 @@ export class Gathering {
     const got = xp > 0 ? g.skills.addXp(skill, xp, 'resource') : 0;
     const what = `${coins.toLocaleString('en-GB')} coins${item ? `, ${qty > 1 ? qty + ' x ' : ''}${getItem(item).name}` : ''} and ${xpText(got)} bonus ${skillName(skill)} XP`;
     g.msg(`Lucky find! Tucked away by the ${def.name.toLowerCase()} you find ${what}.`, 'level');
-    g.banner?.(`<span class="big">Lucky find!</span>${what}`);
     g.spawnSparkle?.(g.player, '#ffd24a', 18);
     g.bus.emit('sfx', 'dropepic');
     this.finds = (this.finds || 0) + 1;

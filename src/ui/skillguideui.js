@@ -825,19 +825,22 @@ export function openItemSourcePanel(ui, itemId, { backLabel, onBack, returnTask 
 
 // ---------------- The window ----------------
 
+function tackleStockHTML(game, tackle) {
+  const count = game.inventory.count(tackle.itemId);
+  return `<span data-rig-count="${tackle.itemId}">${formatNumber(count)}</span> in bag · ${tackle.consumable ? '1 per cast' : 'Reusable'}`;
+}
+
 export function fishingTackleHTML(game) {
-  const tackle = TACKLE[game.fishingTackle || 'grub'];
-  const stock = tackle.itemId ? formatNumber(game.inventory.count(tackle.itemId)) + ' left' : 'Reusable';
+  const tackle = TACKLE[game.fishingTackle] || TACKLE.grub;
   return `<div class="sgx-howto"><button type="button" class="wm-go" data-fishing-tackle="1">Change tackle</button> `
-    + `<b>${esc(tackle.name)}</b> · ${stock} · ${esc(tackle.description)}</div>`;
+    + `${itemBtn(tackle.itemId)} · ${tackleStockHTML(game, tackle)} · ${esc(tackle.description)}</div>`;
 }
 
 function tackleMatchesHTML(game, view) {
   const level = game.skills.level('fishing');
   const terms = (view.tackleSearch || '').trim().toLowerCase().split(/\s+/);
   const rows = tackleGuide().map(({ key, tackle, fish }) => {
-    const cost = tackle.itemId ? `1 per cast · ${formatNumber(game.inventory.count(tackle.itemId))} left` : 'Reusable';
-    const rig = `${tackle.name} ${tackle.itemId ? iname(tackle.itemId) + (tackle.coastal ? ' bait' : '') : 'reusable lure'}`;
+    const rig = `${tackle.name} ${iname(tackle.itemId)} ${tackle.consumable ? (tackle.coastal ? 'consumable bait' : 'consumable lure') : 'reusable lure'}`;
     const matches = [];
     for (const f of fish) {
       const sites = f.sites.filter(s => {
@@ -851,7 +854,7 @@ function tackleMatchesHTML(game, view) {
     const sample = matches.slice(0, 3).map(f => f.name).join(', ');
     const more = matches.length > 3 ? ` +${matches.length - 3} more` : '';
     const header = `<button type="button" class="sgx-rig-head" data-rig="${key}" aria-expanded="${open}">
-      <span><b>${esc(tackle.name)}</b>${active ? ' · Equipped' : ''} · ${cost}
+      <span><b>${esc(tackle.name)}</b>${active ? ' · Selected' : ''} · ${tackleStockHTML(game, tackle)}
       <small>${open ? esc(tackle.description) : esc(sample) + more}</small></span>
       <span>${matches.length} species ${open ? '▴' : '▾'}</span></button>`;
     if (!open) return header;
@@ -862,7 +865,7 @@ function tackleMatchesHTML(game, view) {
         <div class="sgx-btns"><select data-rig-water="${token}" aria-label="Waters for ${esc(f.name)}">${options}</select>
         <button type="button" class="wm-go" data-fishing-tackle="${key}" data-rig-preview="${token}" aria-label="Preview ${esc(f.name)} with ${esc(tackle.name)}">Preview</button></div></li>`;
     }).join('');
-    const supplies = tackle.itemId ? `<button type="button" class="sgx-rig-item" data-item="${tackle.itemId}">Find ${esc(iname(tackle.itemId).toLowerCase())} ›</button>` : '';
+    const supplies = `<button type="button" class="sgx-rig-item" data-item="${tackle.itemId}">${itemIconSVG(tackle.itemId, 28)}Find ${esc(iname(tackle.itemId))} ›</button>`;
     return header + supplies + `<ul class="sgx-rig-list">${fishRows}</ul>`;
   }).join('');
   return rows || '<p>No matches. Try “squid”, “Sentosa” or “grub”.</p>';
@@ -871,7 +874,7 @@ function tackleMatchesHTML(game, view) {
 function tackleGuideHTML(game, view, fold) {
   const section = () => `<div class="sgx-tackle">
     <input type="search" data-rig-search aria-label="Search by bait, lure, species or water" placeholder="Bait, lure, species or water…" value="${esc(view.tackleSearch)}">
-    <p>Choose a bait or lure to see every catch. Select a water and preview the odds before changing tackle. Most combinations need two unlocked species. Egi catches bigfin reef squid alone.</p>
+    <p>Choose a bait or lure to see its catches. Tap Find for shops, recipes and monster drops. Preview the odds at a water even before you own the item. Most combinations need two unlocked species. Egi catches only bigfin reef squid.</p>
     <div data-rig-list>${tackleMatchesHTML(game, view)}</div></div>`;
   return foldHTML(fold, 'tackle', 'Bait & lure guide', `${Object.keys(TACKLE).length} choices · Find a fish or water`, section, false);
 }
@@ -950,8 +953,20 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     if (PICK_SKILLS.has(sk)) {
       body.insertAdjacentHTML('beforeend', startAutoGatherHTML(game, sk));
       let running = activeLifeAuto(game) === sk;
+      const rig = sk === 'fishing' && (TACKLE[game.fishingTackle] || TACKLE.grub);
+      let quantity = rig && game.inventory.count(rig.itemId);
       if (ui.modal) ui.modal.syncLifeAuto = () => {
         if (top() !== v || !body.querySelector('.sg-picks')) return;
+        // Fishing continues behind the guide. Keep the open water selector
+        // intact, only refreshing the available waters when stock runs out.
+        if (rig) {
+          const next = game.inventory.count(rig.itemId);
+          if (next !== quantity) {
+            for (const count of body.querySelectorAll(`[data-rig-count="${rig.itemId}"]`)) count.textContent = formatNumber(next);
+            if (!next || !quantity) drawList();
+            quantity = next;
+          }
+        }
         if (running === (activeLifeAuto(game) === sk)) return;
         running = !running;
         body.querySelector('.sg-picks').outerHTML = startAutoGatherHTML(game, sk);

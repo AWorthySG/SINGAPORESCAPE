@@ -172,6 +172,7 @@ export function snapshot(game) {
     bowQuiverGiven: !!game.bowQuiverGiven,   // the one-off quiver grant (game._giveBowQuiver)
     fisherTackleGiven: !!game.fisherTackleGiven,
     fishingTackle: tackleChoice(game.fishingTackle),
+    inventoryTackle: true,
     gunRoundsGiven: !!game.gunRoundsGiven,   // the one-off rounds for guns from before the ammo slot (rounds.js)
     playMs: Math.floor(game.playMs || 0),   // time played, shown when choosing between a cloud and a device save
     settings: { running: game.running, autoCfg: game.autoCfg, autoGather: game.autoGather, gatherPicks: [...(game.gatherPicks || [])], knowledgeStrikes: game.knowledgeStrikes, minimalHud: !!game.minimalHud,
@@ -881,6 +882,16 @@ function loadFields(game, data) {
   game._fitCorsairParangs();
   game.fisherTackleGiven = data.fisherTackleGiven === true;
   game.fishingTackle = tackleChoice(data.fishingTackle);
+  // Previously these lures were menu choices. Honour the last selection once,
+  // without replacing sold lures or replenishing consumables on future loads.
+  if (!data.inventoryTackle) {
+    for (const rig of new Set([TACKLE.grub, TACKLE[game.fishingTackle]])) {
+      if (!rig.consumable && !game.inventory.count(rig.itemId) && !game.bank.count(rig.itemId)) {
+        game.inventory.add(rig.itemId, 1);
+      }
+    }
+    game.saveSoon = true;
+  }
   game._giveFisherTackle();
   // The quick bar's slots; quickbar.js cleans them on first use (older saves: none, so the defaults).
   game.quickbar = Array.isArray(data.quickbar) ? data.quickbar.map((k) => (typeof k === 'string' ? k : null)) : null;

@@ -149,6 +149,8 @@ export class CombatFx {
     this.pulseCol = 'big';
     this._vig = {};         // baked edge-glow pictures, one per colour
     this._sp = [];          // the slots the current spawner has handed out
+    this._lifeLevels = new Map();
+    this._ribbon = null;
   }
 
   get cap() { return Math.min(this.slots.length, this.low ? MAX_FX_LOW : MAX_FX); }
@@ -420,7 +422,32 @@ export class CombatFx {
       s.vx = Math.cos(a) * 0.11; s.vy = Math.sin(a) * 0.07 - 0.03; s.drag = 0.975; s.g = 0.00008; s.size = big ? 6.5 : 5; s.spin = 0.008;
     }
     this.confetti(x, y - 6, big ? 26 : 14);
-    if (text) this.label(x, y - 24, text, '#B8860B', 1500, big ? 1.2 : 1).a = 1;   // on the painted ribbon
+    if (text) this._levelRibbon(x, y - 24, text, big);
+    this._end();
+  }
+
+  _levelRibbon(x, y, text, big) {
+    this._ribbon = this.label(x, y, text, '#B8860B', 1500, big ? 1.2 : 1);
+    this._ribbon.a = 1;   // use the original painted level-up ribbon
+  }
+
+  /** Keep one pending ribbon per skill, even during long catch-up batches. */
+  queueLifeLevel(player, name, level) {
+    const pending = this._lifeLevels.get(name);
+    if (pending) pending.level = level;
+    else this._lifeLevels.set(name, { player, level });
+  }
+
+  _showNextLifeLevel() {
+    const ribbon = this._ribbon;
+    if (ribbon?.k === LABEL && ribbon.a === 1 && ribbon.life > 0) return;
+    const [name, { player, level }] = this._lifeLevels.entries().next().value;
+    this._lifeLevels.delete(name);
+    // The player may have moved while another skill was showing. Pop up
+    // above the name and oxygen bar at their current position.
+    const c = player.renderCenter();
+    this._begin();
+    this._levelRibbon(c.x, c.y - 96, `${name} ${level.toLocaleString('en-GB')}!`, isMilestoneLevel(level));
     this._end();
   }
 
@@ -468,9 +495,13 @@ export class CombatFx {
       s.rot += s.spin * step;
       i++;
     }
+    if (this._lifeLevels.size) this._showNextLifeLevel();
   }
 
-  clear() { this.live = 0; this.pulseT = 0; }
+  clear() {
+    this.live = 0; this.pulseT = 0;
+    this._lifeLevels.clear(); this._ribbon = null;
+  }
 
   // The same pool that draws the impact lights the floor at night. Delayed
   // or held impacts give off no light until the blow is visible.
