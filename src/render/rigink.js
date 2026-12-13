@@ -182,12 +182,34 @@ function cropPart(img, cv, b, r, w, h, res, ink, make) {
         out.art = art;
         // A fixed bitmap draws as cheaply as the unlit image each frame.
         if (typeof createImageBitmap === 'function') {
-          createImageBitmap(art).then((bitmap) => { out.art = bitmap; }).catch(() => {});
+          createImageBitmap(art).then((bitmap) => {
+            if (out.art === art) out.art = bitmap;
+            else bitmap.close();
+          }).catch(() => {});
         }
       }
     }
   }
   return out;
+}
+
+/** The sprite cache retired this whole rig. Drop the special high-resolution
+ *  crops too, otherwise the detail cache holds their original layers live. */
+export function releaseRigArt(imgs) {
+  _rigDone.delete(imgs);
+  for (const img of Object.values(imgs)) {
+    const part = _ink.get(img)?.part;
+    _ink.delete(img);
+    if (!part) continue;
+    part.art?.close?.();
+    part.art = null;
+    const detail = detailedCrops.get(part);
+    if (detail) {
+      detailedCrops.delete(part);
+      detailPixels -= detail.pixels;
+      detail.image.close?.();
+    }
+  }
 }
 
 function gradePart(img, { sx, sy, sw, sh }, w, h, make) {

@@ -70,7 +70,10 @@ const desktop = !phoneDevice(window);
 // Resolve the optional battery hint alongside sign-in. Input and touch
 // layout still use the actual pointer, independent of the graphics profile.
 const detectedDevice = desktop ? computerType(window) : 'phone';
-const deskFrames = desktop ? new DesktopFrames() : null;
+const cadence = new DesktopFrames();
+const observeRefresh = elapsed => cadence.refresh(elapsed);
+const smoothKey = 'singaporescape:smoothness:' + (desktop ? 'computer' : 'phone');
+const highRefreshKey = 'singaporescape:phone-high-refresh';
 const graphicsKey = desktop ? GRAPHICS_KEY + ':desktop' : GRAPHICS_KEY;
 const batteryKey = desktop ? BATTERY_KEY + ':desktop' : BATTERY_KEY;
 const graphics = initialGraphics(!desktop, graphicsKey, desktop);
@@ -126,6 +129,11 @@ if (!loop.active) await loop.whenActive();
 
 game.deviceProfile = deviceProfile(await detectedDevice);
 game.desktopDisplay = desktop ? desktopOptions(game.deviceProfile.defaults) : null;
+game.maxSmoothness = game.highRefresh = false;
+try {
+  game.maxSmoothness = localStorage.getItem(smoothKey) === '1';
+  game.highRefresh = !desktop && localStorage.getItem(highRefreshKey) === '1';
+} catch { /* Both are off by default. */ }
 try { game.manualBatteryLimit = (localStorage.getItem(batteryKey) ?? localStorage.getItem(BATTERY_KEY)) === '1'; } catch { /* storage blocked */ }
 applyGraphics(game, graphics);
 game.backgroundEnabled = true;
@@ -282,7 +290,7 @@ function setTrim(adaptive) {
 function sceneScale() {
   const preset = game.graphicsProfile;
   const factor = preset === 'battery' ? .85 : preset === 'balanced' ? .9
-    : preset === 'automatic' && game.autoRenderStep >= 2 ? .8 : 1;
+    : preset === 'automatic' && game.autoRenderStep >= 2 ? game.autoResolution : 1;
   return Math.min(factor, governor.scale);
 }
 setTrim(governor.setDepthView(wantsDepthView()));
@@ -295,26 +303,35 @@ let viewportChanged = false;
 let lastBackdrop = false;
 let lastWorldDraw = null;
 function redraw() { sceneNeedsRedraw = true; loop.invalidate(); }
-ui.setGraphics = (preset) => {
-  applyGraphics(game, preset);
-  deskFrames?.reset();
-  try { localStorage.setItem(graphicsKey, game.graphicsProfile); } catch { /* session only */ }
-  viewportChanged = true;
+function resetPresentation() {
+  cadence.reset();
   governor.pause();
   pacing.reset();
+  game.autoRenderStep = 0;
+  game.autoResolution = 1;
   lastWorldDraw = null;
   perfHud?.resetFrameGap();
   redraw();
+}
+ui.setGraphics = (preset) => {
+  applyGraphics(game, preset);
+  try { localStorage.setItem(graphicsKey, game.graphicsProfile); } catch { /* session only */ }
+  viewportChanged = true;
+  resetPresentation();
 };
 ui.setBatteryFrameRate = (on) => {
   game.manualBatteryLimit = on;
   game.batteryFrameRate = on || game.graphicsProfile === 'battery';
   try { localStorage.setItem(batteryKey, on ? '1' : '0'); } catch { /* just this visit */ }
-  pacing.reset();
-  lastWorldDraw = null;
-  governor.pause();
-  perfHud?.resetFrameGap();
-  redraw();
+  resetPresentation();
+};
+ui.setFramePreference = (name, enabled) => {
+  if (name !== 'maxSmoothness' && (name !== 'highRefresh' || desktop)) return;
+  game[name] = enabled;
+  const key = name === 'maxSmoothness' ? smoothKey : highRefreshKey;
+  try { localStorage.setItem(key, enabled ? '1' : '0'); } catch { /* session only */ }
+  resetPresentation();
+  ui._refreshDisplaySettings?.();
 };
 ui.setDeviceProfile = (choice, restore = false) => {
   const profile = deviceProfile(game.deviceProfile.detected, choice);
@@ -327,6 +344,8 @@ ui.setDeviceProfile = (choice, restore = false) => {
   // laptop detection should never turn on background play behind your back.
   if (restore) {
     ui.setBackgroundEnabled(true);
+    if (game.maxSmoothness) ui.setFramePreference('maxSmoothness', false);
+    if (game.highRefresh) ui.setFramePreference('highRefresh', false);
     if (!desktop && game.immersiveHud === false) {
       game.immersiveHud = true;
       game.saveSoon = true;
@@ -339,17 +358,16 @@ ui.setDeviceProfile = (choice, restore = false) => {
 };
 if (desktop) {
   ui.readDesktopPerformance = () => ({
-    figures: deskFrames.figures, width: canvas.width, height: canvas.height,
+    figures: cadence.figures, displayHz: cadence.displayHz, target: game.worldFrameTarget,
+    width: canvas.width, height: canvas.height,
     drawn: renderer._npcsInView?.length ?? 0, gpu: !!renderer._islandFrame,
   });
   ui.openDesktopPerformance = () => showDesktopPerformance(ui);
   ui.changeDesktopDisplay = changes => {
     Object.assign(game.desktopDisplay, changes);
     saveDesktopOptions(changes);
-    game.autoRenderStep = 0;
-    deskFrames.reset();
-    governor.pause();
-    refreshViewport();
+    viewportChanged = true;
+    resetPresentation();
     ui._refreshDisplaySettings?.();
   };
 }
@@ -388,7 +406,7 @@ function settleRotation() {
 function refreshViewport() {
   clearTimeout(resizeTimer);
   viewWidth = window.innerWidth;
-  deskFrames?.clearWindow();
+  cadence.clearWindow();
   viewportChanged = true;
   pacing.reset();
   lastWorldDraw = null;
@@ -415,7 +433,7 @@ game.bus.on('travel-arrived', () => {
 function wantsWorldFrame() {
   if (title.active) return !title.ready || !title.worldHidden || title.enterPopping || title.leaving;
   if (game.story.scene?.paused) return false;
-  if (!ui.modal || game.photoMode) return true;
+  if (!ui.modal || game.photoMode || game.maxSmoothness) return true;
   const player = game.player;
   return !!(player.action || player.isMoving || player.path?.length || player.stick ||
     game.autoBattle || game.autoQuest || game._autoLife || game.waves.active || game.story.scene || game._inCombat());
@@ -481,11 +499,11 @@ game.bus.on('storyscene', redraw);
 
 let playFrom = -1;
 let nextQuietDraw = 0;
-function frame(gameTime, dt, elapsed) {
+function frame(gameTime, dt, elapsed, stamp) {
   if (background.running) return;
   const animated = wantsWorldFrame();
   const player = game.player;
-  const quiet = animated && !title.active && !ui.modal && !game.photoMode && gameTime - loop.lastInputAt >= INPUT_DRAW_MS
+  const quiet = !game.maxSmoothness && animated && !title.active && !ui.modal && !game.photoMode && gameTime - loop.lastInputAt >= INPUT_DRAW_MS
     && !player.action && !player.isMoving && !player.path?.length && !player.stick && player.alive
     && !worldInCombat && !game.autoBattle && !game.autoQuest && !game._autoLife && !game.waves.active
     && !game.story.scene && !game.cine.intro && !game.shakeT && !game.hazards.length && !game.effects.length;
@@ -496,8 +514,8 @@ function frame(gameTime, dt, elapsed) {
   // first few seconds of it (governor.js judgeFrames): the title's loading and
   // the first area being made ready run slow on any phone, and a phone judged
   // by them started play at a lower resolution it didn't need.
-  if (title.active || !animated || quiet) playFrom = -1; else if (playFrom < 0) playFrom = gameTime;
-  const judge = judgeFrames(playFrom >= 0, gameTime - playFrom);
+  if (title.active) playFrom = -1; else if (animated && playFrom < 0) playFrom = gameTime;
+  const judge = judgeFrames(playFrom >= 0 && animated && !quiet, gameTime - playFrom);
   // One bad frame must not stop the loop: the game (and its autosave) would
   // freeze for good. Log the first error and carry on with the next frame.
   try {
@@ -532,29 +550,31 @@ function frame(gameTime, dt, elapsed) {
     // simulation continue at their own rate. Combat telegraphs take priority.
     const safeToSlow = !title.active && !game.photoMode && !worldInCombat && !player.target &&
       !player.stick && !game.hazards.length && !game.waves.active && !game.story.scene && !game.cine.intro;
-    const backdrop = safeToSlow && !!(ui.modal || (phoneControls.matches && ui.el.sidepanel?.classList.contains('sheet-full')));
+    const backdrop = !game.maxSmoothness && safeToSlow && !!(ui.modal || (phoneControls.matches && ui.el.sidepanel?.classList.contains('sheet-full')));
     if (backdrop !== lastBackdrop) {
       lastBackdrop = backdrop;
       lastWorldDraw = null;
       governor.pause();
       perfHud?.resetFrameGap();
     }
-    const rate = title.active || quiet ? 0 : deskFrames
-      ? deskFrames.rate(game, backdrop, gameTime - loop.lastInputAt, safeToSlow)
-      : worldRate(game, backdrop);
+    const rate = title.active || quiet ? 0 : desktop
+      ? cadence.rate(game, backdrop, gameTime - loop.lastInputAt, safeToSlow)
+      : worldRate(game, backdrop, cadence.hz);
     const conserving = backdrop || !!game.passiveGather;
-    const measuring = !!deskFrames && !title.active && !quiet && !conserving && animated;
-    loop.nativeRefresh = measuring && (rate === 0 || rate > 60 ||
-      (rate === 60 && game.desktopDisplay.rate === 'auto' && game.graphicsProfile === 'automatic'));
-    if (measuring && judge && !game.photoMode) deskFrames.refresh(elapsed);
+    const measuring = (desktop || game.highRefresh) && !title.active && !quiet && !conserving && animated;
+    loop.nativeRefresh = measuring && (rate === 0 || rate > 30 && rate !== 60);
+    loop.refreshLimit = rate > 60 ? rate : 0;
+    loop.onRefresh = measuring && judge && !game.photoMode ? observeRefresh : null;
     if (game.worldFrameTarget !== rate) {
-      deskFrames?.clearWindow();
+      cadence.clearWindow();
       lastWorldDraw = null;
       perfHud?.resetFrameGap();
       if (rate === 15 || game.worldFrameTarget === 15) governor.pause();
     }
     game.worldFrameTarget = rate;
-    const renderDue = pacing.due(gameTime, rate === 60 && !loop.nativeRefresh ? 0 : rate, sceneNeedsRedraw);
+    // Use the browser's presentation timestamp for pacing. A busy HUD can
+    // delay JS without changing which refresh this image is meant for.
+    const renderDue = pacing.due(stamp ?? gameTime, rate >= 60 ? 0 : rate, sceneNeedsRedraw);
     let drewWorld = false;
     const drawInterval = lastWorldDraw == null ? 0 : gameTime - lastWorldDraw;
     if (enterShows) sceneNeedsRedraw = true;
@@ -577,7 +597,7 @@ function frame(gameTime, dt, elapsed) {
     // after the game's work and its frame intervals have settled.
     if (judge && drewWorld && !conserving && !game.photoMode) {
       const work = now() - t;
-      deskFrames?.record(game, gameTime, drawInterval, work);
+      if (measuring) cadence.record(game, gameTime, drawInterval, work);
       pacing.sample(game, gameTime, work, drawInterval);
       setTrim(governor.frame(work, t, rate ? drawInterval : elapsed));
     }
@@ -641,7 +661,7 @@ function pausePresentation() {
   game.audio.setPaused(true);
   cloudSync.setPaused(true);
   governor.pause();
-  deskFrames?.clearWindow();
+  cadence.clearWindow();
   perfHud?.resetFrameGap();
   checkpoint();
   endBackgroundSaves ??= beginBackgroundSaves(() => ui.showSaveReplacedElsewhere());

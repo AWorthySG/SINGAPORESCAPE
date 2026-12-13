@@ -180,16 +180,20 @@ export class Character {
     if (this.turnT > 0) this.turnT = Math.max(0, this.turnT - dt);
     // Ease the drawn lunge/knockback offset toward where it should be (~35ms lag).
     animationEase(dt);
-    const r = this._rawOffset(_raw);
-    const ox = this._offOn ? this._offX : r.x, oy = this._offOn ? this._offY : r.y;
-    this._offX = ox + (r.x - ox) * _offsetEase;
-    this._offY = oy + (r.y - oy) * _offsetEase;
+    // Wandering and settling after a walk only affect stride. Once both
+    // offsets reach zero, skip the combat pose until another impact or swing.
+    if (this.swing > 0 || this.knock > 0 || this._offX !== 0 || this._offY !== 0) {
+      const r = this._rawOffset(_raw);
+      const ox = this._offOn ? this._offX : r.x, oy = this._offOn ? this._offY : r.y;
+      this._offX = ox + (r.x - ox) * _offsetEase;
+      this._offY = oy + (r.y - oy) * _offsetEase;
+      if (r.x === 0 && r.y === 0 && Math.abs(this._offX) < SETTLED && Math.abs(this._offY) < SETTLED) { this._offX = 0; this._offY = 0; }
+    }
     this._offOn = true;
     this.animMove += ((this.moving ? 1 : 0) - this.animMove) * _walkEase;
     // All but settled: land on exactly 0, so a character at rest can skip its
     // frames (see update). Left alone the easing creeps on through ever tinier
     // numbers and never quite arrives.
-    if (r.x === 0 && r.y === 0 && Math.abs(this._offX) < SETTLED && Math.abs(this._offY) < SETTLED) { this._offX = 0; this._offY = 0; }
     if (!this.moving && this.animMove < SETTLED) this.animMove = 0;
   }
 

@@ -31,7 +31,7 @@ import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroCar
 import { animSeed, animTempo, bossBrace, bossRecoil, bossRelease, creatureGait, creatureKinetics, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand, townGesture } from './creatureanim.js';
 import { CREATURE_RIGS, TOWN_IDLE, beginCreatureRigCarry, bossRig, carryCreatureJoint, followThrough, stride, gaitPhase, strikeFrom } from './creatureRigs.js';
 import { drawBossAccents } from './bossAccents.js';
-import { RIG_INK, rigSize, inkPart, inkRig, detailedRigPart, shadeCreatureBody } from './rigink.js';
+import { RIG_INK, rigSize, inkPart, inkRig, releaseRigArt, detailedRigPart, shadeCreatureBody } from './rigink.js';
 import { worldCutout } from './worldcutout.js';
 import { bakeBudget } from './governor.js';
 import { REGION_GIVERS } from '../data/regionQuests.js';
@@ -681,19 +681,57 @@ const RIGS = {
     piv: { base: [0.4092, 0.5963], head: [0.4866, 0.4723], limb: [0.3688, 0.5164], limb2: [0.2881, 0.5393], tail: [0.4377, 0.7323], gem: [0.5039, 0.1878], head_roar: [0.4866, 0.4723], limb_strike: [0.3688, 0.5164] } }),
   // end of boss rigs D6
 };
-const _rigImg = {};
+const _rigImg = new Map();
 const rigDir = (kind) => (kind === 'species' ? 'species/rig' : kind === 'town' ? 'townsfolk/idle' : 'bosses/rig');
 // Every layer file a rig uses: its drawn parts plus alternate pictures (open mouth, blink...).
 const rigFiles = (rig) => rig.files || rig.order;
 function rigLayers(id, rig = RIGS[id]) {
   if (!rig || typeof Image === 'undefined') return null;
-  const imgs = _rigImg[id] || (_rigImg[id] = Object.fromEntries(rigFiles(rig).map((n) => {
+  let entry = _rigImg.get(id);
+  if (!entry) {
     const revision = rig.kind === 'town' ? townArtRevision(id) : monsterArtRevision(id);
-    const img = new Image();
-    img.src = `assets/creatures/${rigDir(rig.kind)}/${id}_${n}.webp${revision}`;
-    return [n, img];
-  })));
-  return rigFiles(rig).every((n) => imgs[n].complete && imgs[n].naturalWidth) ? imgs : null;
+    const imgs = Object.fromEntries(rigFiles(rig).map((n) => {
+      const img = new Image();
+      img.src = `assets/creatures/${rigDir(rig.kind)}/${id}_${n}.webp${revision}`;
+      return [n, img];
+    }));
+    _rigImg.set(id, entry = { imgs, ready: false });
+  }
+  entry.touched = bakeBudget.at;
+  entry.ready ||= rigFiles(rig).every((n) => entry.imgs[n].complete && entry.imgs[n].naturalWidth);
+  return entry.ready ? entry.imgs : null;
+}
+
+// A long route can visit hundreds of different rigs, each with several
+// decoded layers. Retire a few cold entries at a time during spare frames.
+// Use the shared frame timestamp so drawing crowds needs no clock reads.
+let nextTrimAt = 0;
+export function trimSpriteArt(compact, spare) {
+  const now = bakeBudget.at;
+  // A struggling device may have no spare frames for minutes. In that case
+  // retire only one entry per cache after allowing three seconds of grace.
+  if (now < nextTrimAt || (!spare && now < nextTrimAt + 3000)) return;
+  nextTrimAt = now + 2000;
+  const expiry = now - (compact ? 60000 : 150000);
+  let left = spare ? 3 : 1;
+  for (const [id, entry] of _rigImg) {
+    if (entry.touched >= expiry) continue;
+    _rigImg.delete(id);
+    releaseRigArt(entry.imgs);
+    if (!--left) break;
+  }
+  for (const cache of [_stickers, _bitmaps, _townFrames]) {
+    left = spare ? 8 : 1;
+    for (const [key, entry] of cache) {
+      // These maps already keep their oldest entries first.
+      if (entry.touched >= expiry) break;
+      cache.delete(key);
+      if (cache === _stickers) stickerPixels -= entry.img.width * entry.img.height;
+      if (cache === _bitmaps) bitmapSlots -= entry.slots;
+      entry.img.close?.();
+      if (!--left) break;
+    }
+  }
 }
 export const rigIds = () => Object.keys(RIGS);
 export const rigParts = (id) => RIGS[id] && [...rigFiles(RIGS[id])];
@@ -946,7 +984,7 @@ function stRing(dst, src, r, res) {
 function bakeSticker(key, box, drawBody, res, budget) {
   if (typeof document === 'undefined' || !document.createElement) return null;
   const hit = _stickers.get(key);
-  if (hit) { _stickers.delete(key); _stickers.set(key, hit); return hit.img; }   // LRU touch
+  if (hit) { hit.touched = bakeBudget.at; _stickers.delete(key); _stickers.set(key, hit); return hit.img; }
   if (!budget.ok()) return null;
   return budget.run(() => makeSticker(key, box, drawBody, res));
 }
@@ -974,7 +1012,7 @@ function makeSticker(key, box, drawBody, res) {
   // Canvas-to-canvas draws are slow on many GPUs/phones; an ImageBitmap is
   // uploaded once and then blits cheaply every frame. Use the canvas until
   // the bitmap resolves.
-  const entry = { img: out };
+  const entry = { img: out, touched: bakeBudget.at };
   if (typeof createImageBitmap === 'function') {
     createImageBitmap(out).then((bm) => {
       if (_stickers.get(key) === entry) entry.img = bm;
@@ -1283,7 +1321,7 @@ function cachedBitmap(key, box, draw, res = BMP_RES) {
   if (typeof document === 'undefined' || !document.createElement) return null;
   const cacheKey = res === BMP_RES ? key : `${key}@${res}`;
   const hit = _bitmaps.get(cacheKey);
-  if (hit) { _bitmaps.delete(cacheKey); _bitmaps.set(cacheKey, hit); return hit.img; }
+  if (hit) { hit.touched = bakeBudget.at; _bitmaps.delete(cacheKey); _bitmaps.set(cacheKey, hit); return hit.img; }
   if (res === BMP_RES) return makeBitmap(cacheKey, box, draw, res);
   if (!bakeBudget.ok()) return cachedBitmap(key, box, draw);
   return bakeBudget.run(() => makeBitmap(cacheKey, box, draw, res));
@@ -1295,7 +1333,7 @@ function makeBitmap(key, box, draw, res) {
   if (!g) return null;
   g.setTransform(res, 0, 0, res, -box.x0 * res, -box.y0 * res);
   draw(g);
-  const entry = { img: cv, slots: (res / BMP_RES) ** 2 };
+  const entry = { img: cv, slots: (res / BMP_RES) ** 2, touched: bakeBudget.at };
   if (typeof createImageBitmap === 'function') createImageBitmap(cv).then((bm) => {
     if (_bitmaps.get(key) === entry) entry.img = bm;
     else bm.close();
@@ -1485,6 +1523,7 @@ function townFrame(id, d, imgs, h, blink, arm, ang) {
   const key = `${id}|${h}|${blink}|${arm}|${ang}`;
   const hit = _townFrames.get(key);
   if (hit) {
+    hit.touched = bakeBudget.at;
     _townFrames.delete(key);
     _townFrames.set(key, hit);
     return hit;
@@ -1508,6 +1547,7 @@ function townFrame(id, d, imgs, h, blink, arm, ang) {
   // in the world): the frame is the art alone, with the old margin kept round it.
   const out = art;
   const entry = { img: out, x: (-d.ref[0] - (d.ref[2] - d.ref[0]) / 2) * u - rim / BMP_RES, y: TOWN_ART_FEET - h * TOWN_RIM - d.ref[3] * u - rim / BMP_RES, w: W / BMP_RES, h: H / BMP_RES };
+  entry.touched = bakeBudget.at;
   _townFrames.set(key, entry);
   if (_townFrames.size > TOWN_FRAME_LIMIT) {
     const oldest = _townFrames.keys().next().value;

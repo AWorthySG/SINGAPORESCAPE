@@ -48,6 +48,8 @@ export function deviceProfileControl(ui, group, index) {
     if (picker) picker.value = choice;
     const custom = [];
     if (game.graphicsProfile !== 'automatic') custom.push('graphics');
+    if (game.maxSmoothness) custom.push('Maximum Smoothness');
+    if (game.highRefresh) custom.push('high refresh rate');
     if (game.manualBatteryLimit) custom.push('battery limit');
     if (!game.backgroundEnabled) custom.push('background progress');
     if (!defaults && game.immersiveHud === false) custom.push('immersive HUD');
@@ -82,10 +84,11 @@ export function graphicsControl(game, change) {
   }
   el.refresh = () => {
     picker.value = graphicsPreset(game);
-    const customLimit = game.desktopDisplay && game.desktopDisplay.rate !== 'auto';
+    const customLimit = game.highRefresh || (game.desktopDisplay && game.desktopDisplay.rate !== 'auto');
     const description = customLimit && ['ultra','high','balanced','performance'].includes(picker.value)
       ? { ultra: 'Sharpest artwork and full effects.', high: 'Full artwork and effects.',
         balanced: 'Depth and nearby animations with lighter scenery.', performance: 'Lighter lighting, terrain and effects with the angled camera.' }[picker.value]
+      : !game.desktopDisplay && picker.value === 'ultra' ? 'Sharpest artwork and full effects. Enable High refresh rate to go above 60 FPS.'
       : PROFILE_HELP[picker.value];
     setText(el.querySelector('.set-desc'), description);
   };
@@ -98,7 +101,9 @@ export function graphicsControl(game, change) {
 // (for example, “offline” should find the pack ahead of the spell “Let’s Take This Offline”).
 const SETTING_ALIASES = {
   'Device profile': ['detect device', 'automatic settings', 'desktop', 'laptop', 'phone', 'recommended settings'],
-  'Frame limit': ['fps', 'framerate', 'refresh', '144 hz', '120 hz', 'unlimited'],
+  'Frame limit': ['fps', 'framerate', 'refresh', '165 hz', '144 hz', '120 hz', 'unlimited'],
+  'High refresh rate': ['fps', 'framerate', '90 hz', '120 hz', 'promotion', 'mobile performance'],
+  'Maximum Smoothness': ['smooth', 'idle fps', 'gathering fps', 'menu fps', 'frame rate'],
   'Power use': ['laptop', 'battery', 'background', 'afk'],
   'World resolution': ['retina', 'screen', 'sharpness'],
   'Performance dashboard': ['optimise automatically', 'optimize', 'speed', 'fps'],
@@ -141,6 +146,8 @@ export const SETTING_NOTES = {
   Music: 'Background music',
   Ambience: 'The sounds of the world around you',
   Graphics: 'Choose a graphics profile for this device.',
+  'High refresh rate': 'Allow more than 60 FPS when your screen and browser support it. Uses more battery.',
+  'Maximum Smoothness': 'Keep the active frame target while idle, gathering or in menus. Uses more power. Battery and frame limits still apply.',
   '30 FPS battery mode': 'Draw the world up to 30 times a second to reduce power use.',
   'Background progress': 'Keep this tab open to play while idle or on another desktop. Sound pauses and visible windows refresh slowly. Missed time catches up on return. You can still die.',
   'Depth view': 'Tilt the camera to see further across the world',

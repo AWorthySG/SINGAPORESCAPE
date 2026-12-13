@@ -299,6 +299,64 @@ export class DepthView {
     if (this._clip) { this.g.restore(); this._clip = false; }
   }
 
+  // On a reduced WebGL surface keep just the attack cues at screen detail.
+  // This buffer covers their footprint in the same flat coordinates as begin().
+  // Reuse it between casts, with a ceiling for widely scattered attacks.
+  beginCues(pj, left, top, right, bottom) {
+    if (!this.ok || this._cuesUnavailable) return null;
+    const x = Math.max(0, left), y = Math.max(0, top);
+    const w = Math.min(pj.fw, right) - x, h = Math.min(pj.fh, bottom) - y;
+    if (!(w > 0 && h > 0)) return null;
+    const scale = Math.min(pj.D, 2560 / Math.max(w, h), Math.sqrt(2e6 / (w * h)));
+    const width = Math.ceil(w * scale), height = Math.ceil(h * scale);
+    try {
+      const buf = this._cueCanvas ||= document.createElement('canvas');
+      // Grow in blocks. Do not shrink again every time the player drags the
+      // aiming arrow back in, or a second wave of targets disappears.
+      const bw = Math.ceil(width / 128) * 128, bh = Math.ceil(height / 128) * 128;
+      if (Math.max(bw, buf.width) * Math.max(bh, buf.height) > 3e6) {
+        if (buf.width > bw) buf.width = bw;
+        if (buf.height > bh) buf.height = bh;
+      }
+      if (buf.width < width) buf.width = bw;
+      if (buf.height < height) buf.height = bh;
+      const g = this._cueContext ||= buf.getContext('2d');
+      if (!g || g.isContextLost?.()) return null;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, width + 1, height + 1);
+      g.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
+      this._cueX = x; this._cueY = y;
+      this._cueWidth = width; this._cueHeight = height;
+      this._cueScale = scale;
+      return g;
+    } catch {
+      this._cuesUnavailable = true;
+      return null;   // draw the warnings into the ordinary ground layer
+    }
+  }
+
+  // Same projection as warp(), over just the occupied rows. Because the
+  // horizontal scale is linear in screen Y, a narrow patch near the middle
+  // needs only a few strips. Whole destination rows leave no seams.
+  warpCues(ctx, pj, H) {
+    const D = pj.D, G = this._cueScale, w = this._cueWidth, h = this._cueHeight;
+    const u = this._cueX - pj.fcx, v = this._cueY - pj.fcy, end = v + h / G;
+    const edge = Math.max(Math.abs(u), Math.abs(u + w / G)) * pj.k / pj.c;
+    const step = Math.max(STRIP_MIN, Math.min(STRIP_MAX, Math.floor(STRIP_JUMP / edge)));
+    const first = Math.max(0, Math.floor((pj.scy + pj.c * v * rowScaleRel(pj, v)) * D));
+    const last = Math.min(H, Math.ceil((pj.scy + pj.c * end * rowScaleRel(pj, end)) * D));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    let sy = Math.max(0, (relV(pj, first / D) - v) * G);
+    for (let y = first; y < last; y += step) {
+      const y1 = Math.min(last, y + step);
+      const sy1 = Math.min(h, (relV(pj, y1 / D) - v) * G);
+      const s = rowScaleRel(pj, relV(pj, (y + y1) / (2 * D)));
+      if (sy1 > sy) ctx.drawImage(this._cueCanvas, 0, sy, w, sy1 - sy,
+        (pj.scx + u * s) * D, y, w * s * D / G, y1 - y);
+      sy = sy1;
+    }
+  }
+
   /**
    * Copy the ground canvas onto the screen through the projection: one thin
    * row at a time, each scaled to its distance. Rows are whole device pixels

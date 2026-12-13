@@ -1362,8 +1362,9 @@ export class Game {
     // come close, like their AI), so a fuller world costs no more per frame.
     // A monster's own hit-stop holds its reaction, not its walk: fast attackers
     // stopped it mid-stride again and again, and it walked in jerks (and slower).
-    { const px = this.player.x, py = this.player.y, ndt = this.hitStop > 0 ? adt : wdt;
-      for (const n of this._npcsAround()) if (n.ally || (Math.abs(n.x - px) <= UPDATE_RADIUS && Math.abs(n.y - py) <= UPDATE_RADIUS)) n.update(spriteDt(n, ndt, this.playMs), ndt); }
+    const index = this._npcIndex.sync(), ndt = this.hitStop > 0 ? adt : wdt;
+    const active = index.frameNpcs(this.player.x, this.player.y, UPDATE_RADIUS, this._npcsAround(index));
+    for (const n of active) n.update(spriteDt(n, ndt, this.playMs), ndt);
     this.playMs += dt;
     this._tickPotions(dt);
 
@@ -9934,6 +9935,14 @@ export class Game {
     this.worldSelection = null;
   }
 
+  _actionNpcs(x, y, reach) {
+    // Keep the original search limit for unusual ranges or a teleport
+    // where the player's drawn position has yet to follow the tile.
+    const p = this.player;
+    if (!(reach >= 0 && reach + chebyshev(x, y, Math.round(p.x), Math.round(p.y)) <= NEAR_RADIUS)) return this.nearbyNpcs();
+    return this._npcIndex.sync().actionNpcs(x, y, reach);
+  }
+
   _findInteract() {
     const p = this.player;
     if (!p.alive) return null;
@@ -9952,16 +9961,19 @@ export class Game {
       if (score < bestScore) { bestScore = score; best = { kind, ref }; }
     };
     const fightReach = Math.max(2, this.attackRange());
-    // Runs every frame: only the NPCs near you (nearbyNpcs reaches well past
-    // any bow), not the whole world's ten thousand.
-    for (const n of this.nearbyNpcs()) {
+    for (const n of this._actionNpcs(at.x, at.y, fightReach)) {
       if (!n.alive || n.ally) continue;   // mercenaries aren't interactable
-      if (Math.abs(n.x - at.x) > fightReach || Math.abs(n.y - at.y) > fightReach) continue;   // beyond any reach (most of the list): no need to score it
       consider('npc', n, n.x, n.y, n.attackable ? fightReach : 2);
     }
-    // Only the objects within two tiles (the world's spatial index, in list order).
+    // Keep the sorted neighbours until the tile or scenery changes. Read
+    // depletion live so the next action can use a newly replenished node.
+    const w = this.world, box = this._interactBox;
+    if (!box || box.x !== at.x || box.y !== at.y || box.objects !== w.objects || box.length !== w.objects.length || box.rev !== w._objRev) {
+      this._interactObjs = w.objectsIn(at.x - 2, at.y - 2, at.x + 2, at.y + 2, this._interactObjs);
+      this._interactBox = { x: at.x, y: at.y, objects: w.objects, length: w.objects.length, rev: w._objRev };
+    }
     let look = null;
-    for (const o of this.world.objectsIn(at.x - 2, at.y - 2, at.x + 2, at.y + 2, this._interactObjs || (this._interactObjs = []))) {
+    for (const o of this._interactObjs) {
       if (o.sign) consider('sign', o, o.x, o.y, 1);
       // A palm or old woodland beside you that you can't use: Examine, when nothing else is in reach.
       if (!o.def.verb && LOOK_ONLY.has(o.objId) && o.def.examine && chebyshev(at.x, at.y, o.x, o.y) <= 1) look ||= o;
@@ -10003,7 +10015,7 @@ export class Game {
   pickpocketNearest() {
     const at = this.playerTile();
     let best = null, bd = Infinity;
-    for (const n of this.npcs) {
+    for (const n of this._actionNpcs(at.x, at.y, 2)) {
       if (!n.alive || n.attackable || !n.def.role || n.def.moral) continue;
       const d = chebyshev(at.x, at.y, n.x, n.y);
       if (d <= 2 && d < bd) { bd = d; best = n; }
@@ -10020,10 +10032,12 @@ export class Game {
   nearestFoe(dir = null, reach = 10) {
     const p = this.player;
     let best = null, bestScore = Infinity;
-    for (const n of this.nearbyNpcs()) {
+    for (const n of this._actionNpcs(p.fx, p.fy, reach)) {
       if (!n.alive || !n.attackable) continue;
       if (n.def.fixed && n.target !== p && p.action?.npc !== n) continue;
-      const dx = n.x - p.fx, dy = n.y - p.fy, d = Math.hypot(dx, dy);
+      const dx = n.x - p.fx, dy = n.y - p.fy;
+      if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue;
+      const d = Math.hypot(dx, dy);
       if (d > reach) continue;
       let score = d - (n.target === p ? 3 : 0);
       if (dir) {
@@ -10076,7 +10090,7 @@ export class Game {
     const a = p.action;
     const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
     const dist = (n) => Math.hypot(n.x - p.fx, n.y - p.fy);
-    const foes = this.nearbyNpcs().filter((n) => n.alive && n.attackable && !n.ally && !n.temporaryAlly
+    const foes = this._actionNpcs(p.fx, p.fy, 10).filter((n) => n.alive && n.attackable && !n.ally && !n.temporaryAlly
       && !(n.def.fixed && n.target !== p && n !== cur) && dist(n) <= 10).sort((x, y) => dist(x) - dist(y));
     if (!foes.length) { this.msg('No enemies nearby.', 'system'); return null; }
     if (!this._cycle || this.playMs - this._cycle.at > 4000) this._cycle = { seen: new Set() };

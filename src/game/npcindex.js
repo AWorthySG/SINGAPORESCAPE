@@ -37,6 +37,13 @@ function observe(npc, record) {
 
 const cell = (x, y) => `${x},${y}`;
 const cellInBox = (x, y, box) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1;
+// The index observes one coordinate at a time. A move across an edge only
+// changes membership if the other coordinate is within that edge's span.
+function crossed(box, npc, field, before) {
+  if (!box || (Math.abs(before - box[field]) <= box.radius) === (Math.abs(npc[field] - box[field]) <= box.radius)) return false;
+  const other = field === 'x' ? 'y' : 'x';
+  return Math.abs(npc[other] - box[other]) <= box.radius;
+}
 const setMembership = (set, npc, member) => { if (member) set.add(npc); else set.delete(npc); };
 const arraySlot = (key, length) => typeof key === 'string' && String(Number(key)) === key
   && Number.isInteger(Number(key)) && Number(key) >= 0 && Number(key) < length;
@@ -73,6 +80,7 @@ export class NpcIndex {
 
   sync() {
     const npcs = this.raw, len = npcs.length;
+    if (this.rebuild || len !== this.length) this.frameBox = this.actionBox = null;
     if (this.rebuild || len < this.length) {
       for (const [npc, record] of this.records) {
         if (npc[WATCH]?.record === record) npc[WATCH].record = null;
@@ -131,11 +139,13 @@ export class NpcIndex {
   changed(record, field, before) {
     const npc = record.npc;
     if (field === 'x' || field === 'y') {
-      const near = this.nearBox;
-      if (near && (Math.abs(before - near[field]) <= near.radius) !== (Math.abs(npc[field] - near[field]) <= near.radius)) this.nearRevision++;
+      if (crossed(this.nearBox, npc, field, before)) this.nearRevision++;
+      if (crossed(this.frameBox, npc, field, before)) this.frameBox = null;
+      if (crossed(this.actionBox, npc, field, before)) this.actionBox = null;
       this.move(record);
     } else if (field === 'ally') {
       setMembership(this.allies, record, npc.ally);
+      this.frameBox = null;
       this.revision++;
     } else {
       if (field === 'alive' || field === 'target') setMembership(this.attackers, npc, npc.alive && npc.target);
@@ -167,6 +177,28 @@ export class NpcIndex {
 
   /** Only crossing the cached exact radius can change that list's membership. */
   watchNearby(x, y, radius) { this.nearBox = { x, y, radius }; }
+
+  /** Keep the exact update square in roster order, including distant allies.
+   *  No movement, timer or combat state is cached, just the list of bodies. */
+  frameNpcs(x, y, radius, candidates) {
+    const box = this.frameBox;
+    if (box && box.x === x && box.y === y && box.radius === radius) return box.list;
+    const list = candidates.filter(n => n.ally || (Math.abs(n.x - x) <= radius && Math.abs(n.y - y) <= radius));
+    if (!this.duplicates && !this.foreign.length) this.frameBox = { x, y, radius, list };
+    return list;
+  }
+
+  /** Interact and Attack share a small neighbourhood. Include a little room
+   *  for walking between tiles. Each action still scores current coordinates. */
+  actionNpcs(x, y, reach) {
+    const box = this.actionBox;
+    if (box && Math.abs(x - box.x) + reach <= box.radius && Math.abs(y - box.y) + reach <= box.radius) return box.list;
+    const radius = Math.max(10, reach) + 2;
+    const list = this.around(x, y, radius, false)
+      .filter(n => Math.abs(n.x - x) <= radius && Math.abs(n.y - y) <= radius);
+    if (!this.duplicates && !this.foreign.length) this.actionBox = { x, y, radius, list };
+    return list;
+  }
 
   attackerCount(player, permanentOnly = false) {
     const attacking = (npc) => npc?.alive && npc.target === player && (!permanentOnly || !npc.temporary);

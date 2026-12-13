@@ -66,7 +66,9 @@ function viewportAt(root) {
     observer.unobserve(row);
     watching.delete(row);
     nearby.delete(row);
-    contents.get(row)(false);
+    // A floating Bag can change scroll containers in a single click. A
+    // delayed removal from its previous viewport must not clear live art.
+    if (!row.isConnected || root.contains(row)) contents.get(row)(false);
   };
   const dropRemoved = () => {
     for (const [scope, rows] of shelves) {
