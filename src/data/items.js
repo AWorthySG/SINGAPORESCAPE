@@ -66,6 +66,10 @@ const RAW = {
     examine: 'A pale squid from the Changi shore. Grill it before serving.' },
   grilled_longfin_squid: { name: 'Grilled longfin squid', icon: '🦑', value: 255, heal: 27,
     artFrom: ['lobster', 'saturate(.65) brightness(1.13)'], examine: 'Tender squid, charred at the edges. It goes well with sea purslane.' },
+  raw_bigfin_reef_squid: { name: 'Raw bigfin reef squid', icon: '🦑', value: 72, tags: ['raw'],
+    artFrom: ['raw_longfin_squid', 'sepia(.62) hue-rotate(-16deg) saturate(1.5)'], examine: 'Broad fins ripple along its speckled sides. Caught with an Egi in salt water.' },
+  grilled_bigfin_reef_squid: { name: 'Grilled bigfin reef squid', icon: '🦑', value: 115, heal: 16,
+    artFrom: ['grilled_longfin_squid', 'sepia(.45) saturate(1.55) brightness(.95)'], examine: 'Sweet rings of sotong with crisp, smoky edges.' },
   rhu_surf_rod: { name: 'Rhu surf rod', icon: '🎣', value: 7400, artFrom: ['rune_casting_rod', 'sepia(.7) hue-rotate(-13deg)'],
     examine: 'A long-reach Fisher weapon reinforced with shell guides and braided line.',
     equip: { slot: 'weapon', combatType: 'ranged', weaponType: 'casting_rod', req: { ranged: 49 }, range: 10, noAmmo: true,
@@ -95,7 +99,7 @@ const RAW = {
     examine: 'A woodcutter\'s axe.', equip: { slot: 'weapon', req: { attack: 1 }, bonuses: { attack: 2, strength: 3, speed: 5 } } },
   bronze_pickaxe: { name: 'Bronze pickaxe', icon: '⛏️', value: 16, tool: 'pickaxe',
     examine: 'Used for mining.', equip: { slot: 'weapon', req: { attack: 1 }, bonuses: { attack: 2, strength: 2, speed: 5 } } },
-  small_net: { name: 'Small fishing net', icon: '🕸️', value: 5, tool: 'net', examine: 'Useful for catching small fish.' },
+  small_net: { name: 'Small fishing net', icon: '🕸️', value: 5, tool: 'net', examine: 'Optional fishing gear. Carry a rod to cast. Only your highest usable fishing tier gives a bonus.' },
   tinderbox: { name: 'Tinderbox', icon: '🧰', value: 1, tool: 'tinderbox', examine: 'Useful for lighting fires.' },
   hammer: { name: 'Hammer', icon: '🔨', value: 1, tool: 'hammer', examine: 'Good for smithing.' },
 
@@ -473,14 +477,21 @@ const RAW = {
     examine: 'A whole fish head in a fiery curry. Heals 34; for 3 minutes +12% damage to bosses and champions and 5% less damage taken.' },
 
   // ---- Fishing bait & treasure ----
-  fishing_bait: { name: 'Fishing bait', icon: '🪱', value: 2, stackable: true, tags: ['bait'], examine: 'One is used on each catch while you carry it: +5% chance of a big catch, two fish at once.' },
+  fishing_bait: { name: 'Marine worms', icon: '🪱', value: 2, stackable: true, tags: ['bait'],
+    examine: 'Soft fishing bait for the coast. Select in Fishing for +5% big catch chance. Uses one per catch.' },
+  prawn_bait: { name: 'Live prawn bait', icon: '🦐', value: 6, stackable: true, tags: ['bait'],
+    artFrom: ['raw_lobster', 'hue-rotate(-13deg) brightness(1.2)'], examine: 'A lively prawn for coastal fishing. Select in Fishing for +5% big catch chance. Uses one per catch.' },
+  squid_bait: { name: 'Squid strips', icon: '🦑', value: 5, stackable: true, tags: ['bait'],
+    artFrom: ['raw_longfin_squid', 'hue-rotate(30deg) saturate(.6) brightness(1.22)'], examine: 'Firm strips of cut squid. Select in Fishing for +5% big catch chance. Uses one per catch.' },
+  tamban_bait: { name: 'Tamban bait', icon: '🐟', value: 8, stackable: true, tags: ['bait'],
+    artFrom: ['raw_sardine', 'hue-rotate(-22deg) saturate(1.4)'], examine: 'Silvery baitfish for marine predators. Select in Fishing for +5% big catch chance. Uses one per catch.' },
   pearl: { name: 'Pearl', icon: '🦪', value: 600, examine: 'A lustrous pearl from an oyster.' },
   birds_nest: { name: "Bird's nest", icon: '🪺', value: 0, examine: 'Knocked from a tree while chopping — open it for a surprise.' },
 
   // ---- Fishing tools ----
-  fishing_rod: { name: 'Fishing rod', icon: '🎣', value: 8, tool: 'rod', examine: 'A gathering tool for catching fish at rod fishing spots.' },
-  lobster_pot: { name: 'Lobster pot', icon: '🪤', value: 20, tool: 'lobster_pot', examine: 'A cage for trapping lobsters, reef groupers, flower crabs and rift eels.' },
-  harpoon: { name: 'Harpoon', icon: '🔱', value: 30, tool: 'harpoon', examine: 'For spearing big sea creatures.' },
+  fishing_rod: { name: 'Fishing rod', icon: '🎣', value: 8, tool: 'rod', examine: 'Required to fish in any water. Choose a lure or bait in Fishing to change what bites.' },
+  lobster_pot: { name: 'Lobster pot', icon: '🪤', value: 20, tool: 'lobster_pot', examine: 'Optional fishing gear. Carry a rod to cast. Only your highest usable fishing tier gives a bonus.' },
+  harpoon: { name: 'Harpoon', icon: '🔱', value: 30, tool: 'harpoon', examine: 'Optional fishing gear. Carry a rod to cast. Only your highest usable fishing tier gives a bonus.' },
 
   // ---- More hawker fare ----
   laksa: { name: 'Laksa', icon: '🍜', value: 60, heal: 11, examine: 'Spicy coconut noodle soup. Power up!' },
@@ -1002,8 +1013,8 @@ Object.assign(RAW, {
   // Skill-chain tools (smithing, crafting and fletching feed Fishing and Hunter; see unlocks.js GATHER_CONSUMABLES).
   barbed_hooks: { name: 'Barbed hooks', icon: '🪝', value: 6, stackable: true, artFrom: ['arrow_shaft', 'grayscale(0.8) brightness(1.1)'],
     examine: `Little iron hooks. Craft them with feathers into fishing lures. (Smithing ${workshopLevel(25)})` },
-  feather_lure: { name: 'Feather lure', icon: '🪶', value: 12, stackable: true, artFrom: ['fishing_bait', 'hue-rotate(160deg) saturate(1.6)'],
-    examine: `A bright lure. One is used on each catch while you carry them: +10% chance of a double catch. (Crafting ${workshopLevel(25)})` },
+  feather_lure: { name: 'Feather lure', icon: '🪶', value: 12, stackable: true, tags: ['bait'], artFrom: ['fishing_bait', 'hue-rotate(160deg) saturate(1.6)'],
+    examine: `Select in Fishing for +10% double catch chance. Uses one per catch. (Crafting ${workshopLevel(25)})` },
   bamboo_decoy: { name: 'Bamboo decoy', icon: '🎋', value: 15, stackable: true, artFrom: ['arrow_shaft', 'hue-rotate(60deg) saturate(1.5)'],
     examine: `A carved bird decoy. One is used on each Hunter catch while you carry them: +10% chance of a second catch. (Fletching ${resourceLevel(25)})` },
   python_skin: { name: 'Python skin', icon: '🟨', value: 120, stackable: true, tags: ['hide'], examine: 'A patterned skin. Craft four into a studded body.' },

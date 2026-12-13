@@ -25,7 +25,8 @@ import { serializeKeep, loadKeep } from './bankkeep.js';
 import { trimBlessings, starterBlessings } from './blessings.js';
 import { classSpell } from '../data/magic.js';
 import { geographicTile } from '../data/worldlayout.js';
-import { OBJECTS } from '../data/objects.js';
+import { legacyWaterId, OBJECTS } from '../data/objects.js';
+import { TACKLE } from '../data/fishingWaters.js';
 import { ITEMS } from '../data/items.js';
 import { AWORTHY_WEAR_LEVEL } from '../data/aworthyEquipment.js';
 import { NPCS } from '../data/npcs.js';
@@ -37,6 +38,7 @@ import { applyCarry, planCarry } from './carry.js';
 
 const VERSION = 1;
 const GEOGRAPHIC_LAYOUT = 'singapore';
+const tackleChoice = (id) => typeof id === 'string' && Object.hasOwn(TACKLE, id) ? id : 'grub';
 // An unreadable save is copied here before a new game replaces it, so a bug or
 // a bad version check never destroys someone's progress for good.
 export const BACKUP_KEY = SAVE_KEY + '-backup';
@@ -169,6 +171,7 @@ export function snapshot(game) {
     discovery: game.discovery?.serialize(),   // encyclopedia discoveries (discovery.js)
     bowQuiverGiven: !!game.bowQuiverGiven,   // the one-off quiver grant (game._giveBowQuiver)
     fisherTackleGiven: !!game.fisherTackleGiven,
+    fishingTackle: tackleChoice(game.fishingTackle),
     gunRoundsGiven: !!game.gunRoundsGiven,   // the one-off rounds for guns from before the ammo slot (rounds.js)
     playMs: Math.floor(game.playMs || 0),   // time played, shown when choosing between a cloud and a device save
     settings: { running: game.running, autoCfg: game.autoCfg, autoGather: game.autoGather, gatherPicks: [...(game.gatherPicks || [])], knowledgeStrikes: game.knowledgeStrikes, minimalHud: !!game.minimalHud,
@@ -391,6 +394,7 @@ export function loadGame(game) {
       migrateMapCoordinates(game, data);
     }
     migrateOfferingDestinations(game, data);
+    migrateFishingSites(game, data);
     exchangeRetiredLoot(data);
     syncFieldSites(game, Number.isFinite(data.playMs) ? data.playMs : 0, data.player);
     loadFields(game, data);
@@ -407,6 +411,56 @@ export function loadGame(game) {
     throw err;
   }
   return true;
+}
+
+/** Old spot ids described a single fish. A saved work tile identifies the
+ *  exact water, even for species that used to be caught in several places.
+ *  Picks and contracts without a tile use the species' usual water. */
+function migrateFishingSites(game, data) {
+  const task = data.resumeTask;
+  const current = task?.kind === 'work' ? readResumeTask(game, task) : null;
+  const remap = (id) => {
+    if (typeof id !== 'string') return id;
+    const water = legacyWaterId(id);
+    if (!water || water === id) return id;
+    return id === task?.id && current ? current.id : water;
+  };
+  const settings = data.settings;
+  if (settings && typeof settings === 'object') {
+    if (Array.isArray(settings.gatherPicks)) settings.gatherPicks = settings.gatherPicks.map(remap);
+    if (settings.lastGatherObjId) settings.lastGatherObjId = remap(settings.lastGatherObjId);
+  }
+  const board = data.gathering?.contracts?.list;
+  if (Array.isArray(board)) {
+    for (const job of board) if (job?.skill === 'fishing') job.objId = remap(job.objId);
+  }
+  // The atlas stored generated labels, sometimes followed by "(Fishing 1)".
+  // Only migrate a recognised old site label on its water or approach tile.
+  // Never rename player landmarks or arbitrary labels at the same location.
+  let oldLabels;
+  const world = game.world;
+  const translated = world.layout === GEOGRAPHIC_LAYOUT && (data.worldLayout == null || data.worldLayout === 'legacy');
+  for (const list of [data.destinations?.favourites, data.destinations?.recents, data.tripStops]) {
+    if (!Array.isArray(list)) continue;
+    for (const point of list) {
+      if (point?.boss || typeof point?.label !== 'string' || !Number.isInteger(point.x) || !Number.isInteger(point.y)) continue;
+      oldLabels ||= new Map(Object.getOwnPropertyNames(OBJECTS).filter((id) => {
+        const water = legacyWaterId(id);
+        return water && water !== id;
+      }).map((id) => [OBJECTS[id].name, id]));
+      const id = oldLabels.get(point.label.replace(/ \(Fishing [\d,]+\)$/, ''));
+      if (!id) continue;
+      const at = translated ? geographicTile(point.x, point.y) : point;
+      if (!at) continue;
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const target = readResumeTask(game, { kind: 'work', id, x: at.x + dx, y: at.y + dy });
+        if (!target) continue;
+        Object.assign(point, { x: target.x, y: target.y, label: OBJECTS[target.id].name });
+        game.saveSoon = true;
+        break;
+      }
+    }
+  }
 }
 
 /** Keep the XP gained during an active lesson, measured against its saved start. */
@@ -826,6 +880,7 @@ function loadFields(game, data) {
   }
   game._fitCorsairParangs();
   game.fisherTackleGiven = data.fisherTackleGiven === true;
+  game.fishingTackle = tackleChoice(data.fishingTackle);
   game._giveFisherTackle();
   // The quick bar's slots; quickbar.js cleans them on first use (older saves: none, so the defaults).
   game.quickbar = Array.isArray(data.quickbar) ? data.quickbar.map((k) => (typeof k === 'string' ? k : null)) : null;

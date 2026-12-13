@@ -841,7 +841,7 @@ test('a catch from the game starts the haul with that very fish, then the hero c
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   const g = new Game(); g.start();
   const p = g.player;
-  const spot = g.world.objects.find((o) => o.objId === 'rod_spot');
+  const spot = g.world.objects.find((o) => o.objId === 'kampong_pond');
   g.skills.addXp('fishing', 2e6);   // every fish here is in reach
   const caught = [];
   g.bus.on('fishcatch', (e) => caught.push(e.id));

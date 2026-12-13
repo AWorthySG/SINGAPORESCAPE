@@ -7,6 +7,7 @@ import { FIELD_BY_HARVEST, FIELD_FIND_CHANCE, FIELD_MATERIALS, fieldGearId } fro
 // own. Kept free of the DOM: src/ui/skillguideui.js draws it, and the tests
 // check it headlessly (tests/skillguide.test.mjs).
 import { OBJECTS } from '../data/objects.js';
+import { TACKLE, WATER_SITES, fishingPool, selectCatches, siteLevel, tackleReason, weightedFishXp } from '../data/fishingWaters.js';
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem, wearLevel } from '../data/items.js';
 import { encounterSignatureDrops } from '../data/fieldEncounters.js';
@@ -76,7 +77,7 @@ export const SKILL_GUIDES = {
   }])),
   woodcutting: { use: `Logs feed Firemaking, Fletching and Construction. Find rare endgame trees from level ${resourceLevel(100)} and cut Empyrean figs in the Shadow Rift at level ${resourceLevel(EMPYREAN_LEVEL)}. Each ordinary tree holds 10 to 20 logs. A lucky chop brings the whole tree down at once for ten times the logs left, with XP for every log. The chance starts at 5% and rises with your level and axe.` },
   mining: { use: `Smelt ore into bars for Smithing and use gems and gold in Crafting. Rare veins open from level ${resourceLevel(100)}, up to the Empyrean lodes in the Celestial Peaks at level ${resourceLevel(EMPYREAN_LEVEL)}. Each rock holds 10 to 20 ores. A lucky swing breaks the whole seam free at once for ten times the ore left, with XP for every ore. The chance starts at 5% and rises with your level and pickaxe.` },
-  fishing: { use: `Raw fish are cooked into food that heals you in a fight. Each kind of spot holds one fish, so where you fish picks the fish: the list below says where each is. From level ${resourceLevel(100)}, rare spots in the far regions give the endgame fish. Now and then a school of fish (a dark swirl on the water) visits a spot near you for half a minute: fish there and you may land the whole school, 250 to 751 fish at once. Any spot can also yield a smaller school of 10 to 140 fish. The chance starts at 5% and rises with your level and fishing tool.` },
+  fishing: { use: 'Each water has its own mix of fish. Bring a rod and choose a bait or lure. You need two matching species at your level, except with Egi, which targets bigfin reef squid alone. Search for a fish to find its waters and tackle. Pick waters for Auto Gather. A dark swirl marks a passing school of 250 to 751 fish. Each cast can also land a smaller school of 10 to 140 fish. The chance starts at 5% and rises with your level and fishing gear.' },
   hunter: { use: `Pelts, skins and hides become armour; meat is cooked into food. From level ${resourceLevel(100)}, hunting grounds in the far regions give the catches for the endgame brews. A trap can catch a whole flock, nest or herd of 10 to 140 at once, with XP for every catch. The chance starts at 5% and rises with your level.` },
   diving: { use: `Follow the Shell shallows signs from Sentosa MRT and stand on a mask tile by the water. Dive the reefs for shells, sea glass and coral (shops buy them), and pearls from the oyster beds for pearl jewellery. A dive lasts your breath, then you come up for air: your level and dive gear (a snorkel, a mask, fins and on up) let you stay down longer. From level ${resourceLevel(100)}, reefs in the far regions. A whole reef bed gives 10 to 140 catches at once, with XP for each. The chance starts at 5% and rises with your level. You can also find a sunken chest.` },
   tinkering: { use: 'At a tinker\'s bench (the lumber yards in Kampong Glam and Kranji, or Pulau Ubin’s Boatbuilders’ Yard) hammer Smithing\'s bars into cogs, take spare gear apart for scrap, fine and boss parts (Take apart), and build gadgets that help your life skills: an ore sorter, a log winch, a tide clock, a spring trap, a dowsing compass, a bellows pump, a seed drill, fire bellows, a tinker\'s toolkit for the making skills, a pollinator drone for your hives, and for the island skills a camera rig (Photography) and a tide chart (Sailing). Carry one and it gives its skill a small boost; it wears with use, and a repair kit in your pack patches it up.', where: ['tinker_bench'] },
@@ -147,10 +148,55 @@ const respawnText = (ticks) => (ticks ? `respawns in ${Math.round(ticks * TICK_S
 // ---------------- Gathering ----------------
 
 let _gather = null;
+// Keep every species in the catalogue for map search, even when the
+// current tackle cannot attract it.
+function waterSource(id, def) {
+  const catches = def.catches;
+  const byTackle = Object.keys(TACKLE).map((key) => [key, new Set(selectCatches(def, key).map((c) => c.id))]);
+  const entry = Object.fromEntries(byTackle.map(([key]) => [key, siteLevel(def, key)]));
+  const gives = catches.map((c) => ({
+    id: c.id, level: c.level, xp: c.xp, night: c.night ?? def.night,
+    chance: share(catches, c), tackles: byTackle.filter(([, ids]) => ids.has(c.id)).map(([key]) => key), entry,
+  }));
+  return {
+    key: id, skill: 'fishing', name: def.name, water: def.water, level: def.level,
+    xp: weightedFishXp(catches), tool: def.tool, respawn: 0, objIds: [id], gives,
+    note: def.water + ' · ' + catches.map((c) => name(c.id) + ' (level ' + c.level + ')').join(', '),
+  };
+}
+
+/** Fish-specific requirements for search, map markers and the Codex. A lure
+ *  can need a higher level here than the species itself (two bites to cast). */
+export function fishRequirement(game, source, give) {
+  const selected = game?.fishingTackle || 'grub';
+  const level = game?.skills?.level?.('fishing') || 1;
+  const options = give.tackles.map((key) => {
+    const gear = TACKLE[key], needed = Math.max(give.level, give.entry?.[key] ?? siteLevel(OBJECTS[source.key], key));
+    const ready = level >= needed && (!gear.itemId || game?.inventory?.count?.(gear.itemId) > 0);
+    return { key, level: needed, name: gear.name, ready, active: ready && key === selected, reusable: !gear.itemId };
+  });
+  return options.sort((a, b) => Number(b.active) - Number(a.active) || Number(b.ready) - Number(a.ready)
+    || a.level - b.level || Number(b.reusable) - Number(a.reusable))[0];
+}
+
+/** Recalculate weights and availability without changing the shared catalogue. */
+export function fishingSource(game, source) {
+  const def = OBJECTS[source.key], tackle = game.fishingTackle || 'grub';
+  const pool = fishingPool(game, def), level = siteLevel(def, tackle);
+  const chances = new Map(pool.map((c) => [c.id, share(pool, c)]));
+  const gives = source.gives.map((g) => {
+    const chance = chances.get(g.fromFish || g.id) || 0;
+    return { ...g, chance: g.fromFish ? chance * FIELD_FIND_CHANCE : chance };
+  });
+  return { ...source, tackle, pool, gives, available: !!pool.length, reason: tackleReason(game, def),
+    level: Number.isFinite(level) ? level : source.level, xp: pool.length ? weightedFishXp(pool) : 0 };
+}
+
 /** Every gathering source, one per node kind: { key, skill, name, level, xp,
  *  gives: [{ id, min, max, chance }], tool, respawn (ticks), lasts (gathers
  *  before it runs dry, on average), objIds, note }. */
-export function gatherSources() {
+export function gatherSources(game) {
+  if (game) return gatherSources().map((s) => s.skill === 'fishing' ? fishingSource(game, s) : s);
   if (_gather) return _gather;
   const out = [];
   const add = (s) => out.push({ min: 1, ...s, level: s.level || 1 });
@@ -178,19 +224,15 @@ export function gatherSources() {
       add({ key: id, skill: 'mining', name: d.name, level: d.level, xp: d.xp, tool: 'pickaxe', respawn: d.endless ? 0 : d.respawn, lasts: d.endless ? 0 : (ROCK_ORES_MIN + ROCK_ORES_MAX) / 2, objIds: [id], gives,
         note: d.gemRock ? 'Each swing yields a gem' : '' });
     } else if (d.type === 'fishing') {
-      const all = d.catches || [];
-      for (const c of all) {
-        add({ key: `${id}:${c.id}`, skill: 'fishing', name: name(c.id), spot: d.name, level: c.level, xp: c.xp, tool: d.tool, respawn: 0, objIds: [id],
-          gives: [{ id: c.id, chance: all.length > 1 ? share(all, c) : 1 }], note: `${d.name}${d.night ? ' (+25% XP at night)' : ''}${all.length > 1 ? ': the share is of all its catches once you can land them all' : ''}` });
-      }
+      if (WATER_SITES[id] && d.catches?.length) add(waterSource(id, d));
     } else if (d.type === 'dive') {
-      // A reef holds one catch, as a fishing spot does; oyster beds give pearls too (diving.js).
+      // A reef holds one catch. Oyster beds give pearls too (diving.js).
       const c = d.catches[0], p = DIVE_SPOT_BY_ID[id]?.pearl;
       const pearls = p ? PEARL_GRADES.map((pid, i) => ({ id: pid, chance: p.chance * (p.w[i] || 0) / p.w.reduce((a, b) => a + b, 0), rare: true })).filter((g) => g.chance > 0) : [];
       add({ key: id, skill: 'diving', name: name(c.id), spot: d.name, level: c.level, xp: c.xp, respawn: 0, objIds: [id],   // (no tool needed: you can free-dive)
         gives: [{ id: c.id, chance: 1 }, ...pearls], note: `${d.name}${d.night ? ' (+25% XP at night)' : ''}` });
     } else if (d.type === 'dig') {
-      // A site turns up one material, as a fishing spot one fish, and its relics now and then (archaeology.js).
+      // A site turns up one material and its relics now and then (archaeology.js).
       const c = d.catches[0], site = DIG_SITE_BY_ID[d.site || id], w = site ? site.relics.reduce((a, r) => a + r.weight, 0) : 1;
       add({ key: id, skill: 'archaeology', name: name(c.id), spot: d.name, level: c.level, xp: c.xp, respawn: 0, objIds: [id],   // (no tool needed: dig with your hands)
         gives: [{ id: c.id, chance: 1 }, ...(site?.relics || []).map((r) => ({ id: r.encrusted, chance: RELIC_CHANCE * r.weight / w, rare: true }))],
@@ -224,6 +266,7 @@ export function gatherSources() {
         || s.skill === 'herblore' || (s.skill === 'hunter' && i > 0);
       const chance = together ? 1 : FIELD_FIND_CHANCE;
       return [{ id: find.id, chance: (g.chance ?? 1) * chance, rare: true,
+        ...(s.skill === 'fishing' ? { fromFish: g.id, level: g.level, tackles: g.tackles, entry: g.entry } : {}),
         ...(g.gemShare ? { gemFindShare: g.gemShare * chance } : {}) }];
     });
     s.gives.push(...survey);
@@ -485,20 +528,20 @@ export function groveList(game, kind = 'grove') {
       text: `${g.name}: ${g.count} ${tree.toLowerCase()}${g.count === 1 ? '' : 's'} (level ${d.level || 1}), ${g.region}` };
   }).sort((a, b) => a.level - b.level);
 }
-/** The world's fishing spots, one kind to each fish (fishspots.js), lowest
- *  first, for the Fishing guide: [{ objId, name, fish, level, tool, regions,
- *  count, text }]. Only kinds the world has placed (not a world event's shoal). */
+/** One guide card per water, even when it has several shore access points. */
 export function fishSpotList(game) {
   const count = new Map();
   for (const o of game?.world?.objects || []) {
-    if (o.worldEvent || OBJECTS[o.objId]?.type !== 'fishing') continue;
+    if (o.worldEvent || !WATER_SITES[o.objId]) continue;
     count.set(o.objId, (count.get(o.objId) || 0) + 1);
   }
   return [...count].map(([objId, n]) => {
-    const d = OBJECTS[objId], c = d.catches[0], regions = regionsOf(game, [objId]);
-    const fish = name(c.id).replace(/^Raw /, ''), tool = FISH_TOOL_NAME[d.tool] || d.tool;
-    return { objId, name: d.name, fish, level: c.level, tool, regions, count: n,
-      text: `${d.name}: ${fish.toLowerCase()} (level ${c.level}, ${tool}), ${regions.join(', ')}` };
+    const d = OBJECTS[objId], regions = regionsOf(game, [objId]);
+    const pool = fishingPool(game, d), min = siteLevel(d, game.fishingTackle || 'grub');
+    const level = Number.isFinite(min) ? min : d.level;
+    const fish = d.catches.map((c) => name(c.id).replace(/^Raw /, '')).join(', '), tool = FISH_TOOL_NAME[d.tool] || d.tool;
+    return { objId, name: d.name, fish, level, tool, regions, count: n, pool, water: d.water, reason: tackleReason(game, d),
+      text: `${d.name} · ${d.water} · ${fish} (level ${level}, ${tool}) · ${regions.join(', ')}` };
   }).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
 }
 /** The world's reefs, one kind to each catch (diving.js), lowest first, for the
@@ -635,7 +678,8 @@ export function itemSources(id) {
   const out = [];
   for (const s of gatherSources()) {
     const g = s.gives.find((x) => x.id === id);
-    if (g) out.push({ kind: 'node', source: s, chance: g.chance, min: g.min || 1, max: g.max || 1, rare: !!g.rare });
+    if (g) out.push({ kind: 'node', source: s, chance: g.chance, min: g.min || 1, max: g.max || 1, rare: !!g.rare,
+      ...(s.water ? { fish: g } : {}) });
   }
   if (FIELD_BY_ITEM[id]) out.push({ kind: 'fieldFind', from: FIELD_BY_ITEM[id].source });
   if (ITEMS[id]?.fieldBase) out.push({ kind: 'fieldwork', from: ITEMS[id].fieldBase });

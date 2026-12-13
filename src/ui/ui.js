@@ -50,6 +50,7 @@ import { CROP_BY_SEED } from '../data/trades.js';
 import { SKILLS, SKILL_BY_ID, SKILL_GROUPS } from '../data/skills.js';
 import { SKILL_GUIDES } from '../game/skillguide.js';
 import { openSkillGuide as openGuide, gatherPicksHTML, mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
+import { openFishingTackle } from './fishingui.js';
 import { OBJECTS } from '../data/objects.js';
 import { AWORTHY_SETS } from '../data/aworthyEquipment.js';
 import { SUBJECTS, SUBJECT_BY_ID, TOPICS, TOPIC_BY_ID } from '../data/questions.js';
@@ -3599,6 +3600,10 @@ export class UI {
     openGuide(this, skill, opts);
   }
 
+  openFishingTackle(obj, opts) {
+    openFishingTackle(this, obj, opts);
+  }
+
   /** The Knowledge Codex: Wisdom level, subject perks, your title, and a card
    *  per topic (learning objective), each with a Study button. */
   openCodex() {
@@ -5401,7 +5406,7 @@ export class UI {
 
   openBestiary(id = null) { openCodex(this, id); }
 
-  /** Right-click a monster to examine it or a fishing spot to release a catch. */
+  /** Right-click a monster to examine it or a fishing spot for casting options. */
   worldRightClick(x, y) {
     const game = this.game;
     if (this.modal) return;
@@ -5414,6 +5419,7 @@ export class UI {
       const spot = direct?.def.type === 'fishing' ? direct : game._projectedWorldTarget(x, y, tile.x, tile.y, [])?.ref;
       if (spot?.def.type !== 'fishing') return;
       this.showContextMenu(r.left + x, r.top + y, [
+        { label: 'Choose bait or lure', fn: () => this.openFishingTackle(spot) },
         { label: 'Catch and release', fn: () => game.catchAndRelease(spot) },
       ], spot.def.name);
       return;

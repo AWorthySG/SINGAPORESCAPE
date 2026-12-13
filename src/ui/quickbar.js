@@ -16,6 +16,7 @@
 // button stands down (styles/dock.css).
 import { QB_ACTIONS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutPlan, startLifeSkill, lifeAutoPlan, activeLifeAuto } from '../game/quickbar.js';
 import { autoIntent, autoPreviewHTML, lifeDetail, runAutoControl } from './lifeautoui.js';
+import { currentTackleLabel } from './fishingui.js';
 import { QUESTS } from '../data/quests.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { levelProgress, maxLevelFor } from '../data/xp.js';
@@ -202,6 +203,7 @@ export class QuickBar {
     const draw = (body) => {
       const skills = auto ? LIFE_SHORTCUTS.filter((s) => SKILL_BY_ID[s].group !== 'combat') : LIFE_SHORTCUTS;
       const active = activeLifeAuto(g), care = g.parenting?.auto;
+      let tackle = currentTackleLabel(g);
       const running = [active, care && 'parenting'].filter(Boolean);
       const hint = auto
         ? 'Tap a skill to start. Make all can use several recipes at the same station. Tap a running skill to stop it.'
@@ -209,6 +211,7 @@ export class QuickBar {
       body.innerHTML = '<div class="life-modes" role="group" aria-label="Life skill actions">'
         + `<button type="button" data-life-mode="shortcuts" aria-pressed="${!auto}">Shortcuts</button>`
         + `<button type="button" data-life-mode="auto" aria-pressed="${auto}">Auto${running.length ? ' · On' : ''}</button></div>`
+        + `<button type="button" class="life-tackle" data-fishing-tackle>${skillIconSVG('fishing', 28)}<b>Bait &amp; lures</b><span data-tackle-label>${esc(tackle)} ›</span></button>`
         + running.map((skill) => `<div class="life-auto-guide"><div class="life-auto-summary"><b>${esc(SKILL_BY_ID[skill].name)}</b><small>Auto running</small></div>`
           + `<button type="button" class="wm-go" data-life-stop="${esc(skill)}" aria-label="Stop Auto for ${esc(SKILL_BY_ID[skill].name)}">Stop Auto</button></div>`).join('')
         + `<div class="modal-hint">${hint}</div><div class="life-auto-feedback" role="status">${esc(message)}</div>`
@@ -232,6 +235,11 @@ export class QuickBar {
       // Route planning is relatively expensive. Refresh on a change of job,
       // never on every tick or each item picked up.
       if (this.ui.modal) this.ui.modal.syncLifeAuto = () => {
+        const label = currentTackleLabel(g);
+        if (tackle !== label) {
+          tackle = label;
+          body.querySelector('[data-tackle-label]').textContent = label + ' ›';
+        }
         if (active === activeLifeAuto(g) && care === g.parenting?.auto) return;
         const skill = body.ownerDocument?.activeElement?.dataset?.life;
         message = '';
@@ -242,6 +250,14 @@ export class QuickBar {
         message = '';
         redraw(`[data-life-mode="${b.dataset.lifeMode}"]`);
       }));
+      body.querySelector?.('[data-fishing-tackle]')?.addEventListener('click', () => {
+        const scroll = body.scrollTop;
+        this.ui.openFishingTackle(null, { back: () => {
+          this.ui.openModal('Life skills', draw);
+          body.scrollTop = scroll;
+          body.querySelector('[data-fishing-tackle]')?.focus({ preventScroll: true });
+        } });
+      });
       body.querySelectorAll('[data-life-stop]').forEach((b) => b.addEventListener('click', () => {
         message = runAutoControl(this.ui, b.dataset.lifeStop, 'stop');
         redraw('[data-life-mode][aria-pressed=true]');

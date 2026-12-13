@@ -25,7 +25,7 @@ import { PRAYERS } from '../data/prayers.js';
 import { ABILITIES } from '../data/abilities.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { CODEX_IDS, CHAMPION_STYLE_NAME, codexHabitats, chanceText, dropPercent } from './codex.js';
-import { itemSources, guideEntries, combatExtras } from './skillguide.js';
+import { itemSources, guideEntries, combatExtras, fishRequirement } from './skillguide.js';
 import { matchScore, norm, SKILL_WORDS } from './cmdindex.js';
 import { itemKind } from './encyclopedia.js';
 
@@ -225,7 +225,11 @@ export function itemWhere(id, game = null) {
   const srcs = itemSources(id);
   const lv = (s) => game?.skills?.level?.(s) || 1;
   const fight = game?.fightLevel?.() || game?.skills?.combatLevel?.() || 1;
-  const node = srcs.filter((s) => s.kind === 'node').sort((a, b) => a.source.level - b.source.level)[0];
+  const node = srcs.filter((s) => s.kind === 'node').map((s) => {
+    const tackle = s.fish && fishRequirement(game, s.source, s.fish);
+    return { ...s, tackle, level: tackle?.level || s.source.level };
+  }).sort((a, b) => Number(!!b.tackle?.active) - Number(!!a.tackle?.active) || a.level - b.level)[0];
+  const gear = node?.tackle ? ' · ' + (node.tackle.active ? '' : 'Select ') + node.tackle.name : '';
   const shop = srcs.filter((s) => s.kind === 'shop').sort((a, b) => a.price - b.price)[0];
   const rec = srcs.filter((s) => s.kind === 'recipe').sort((a, b) => a.recipe.level - b.recipe.level)[0];
   // The easiest monster that drops it at a fair rate, else the likeliest.
@@ -236,14 +240,14 @@ export function itemWhere(id, game = null) {
   const describeChance = drop?.signature ? dropPercent : chanceText;
   // `gap`: how many levels short you are (0 when you can now).
   const ways = [
-    node && { gap: node.source.level - lv(node.source.skill), text: `Gather: ${node.source.name} · ${skillName(node.source.skill)} ${fmt(node.source.level)}` },
+    node && { gap: node.level - lv(node.source.skill), text: `Gather: ${node.source.name} · ${skillName(node.source.skill)} ${fmt(node.level)}${gear}` },
     shop && { gap: 0, text: `Buy: ${shop.name} · ${fmt(shop.price)} gp` },
     rec && { gap: rec.recipe.level - lv(rec.recipe.skill), text: `Make: ${skillName(rec.recipe.skill)} ${fmt(rec.recipe.level)}` },
     drop && { gap: drop.level - fight - 20 + (drop.chance >= 0.01 ? 0 : 50), text: `${dropLabel}: ${drop.name} (lvl ${fmt(drop.level)}) · ${describeChance(drop.chance)}${dropCondition}${drops.length > 1 ? ` · +${fmt(drops.length - 1)} more` : ''}` },
   ].filter(Boolean);
   const way = ways.find((w) => w.gap <= 0) || ways.slice().sort((a, b) => a.gap - b.gap)[0];
   // Gathering is how most players think of a material: name it too when it isn't the pick.
-  if (way && node && way !== ways[0]) return `${way.text} · or ${skillName(node.source.skill)} ${fmt(node.source.level)}`;
+  if (way && node && way !== ways[0]) return `${way.text} · or ${skillName(node.source.skill)} ${fmt(node.level)}${gear}`;
   if (way) return way.text;
   const other = srcs[0];
   if (!other) return '';

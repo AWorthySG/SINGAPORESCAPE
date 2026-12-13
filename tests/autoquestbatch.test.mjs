@@ -120,10 +120,11 @@ test('auto quest catches all the salmon before cooking them in one go, then hand
   game.quests.island_provisions.state = 'active';
   for (const id of ['raw_salmon', 'salmon']) game.inventory.remove(id, game.inventory.count(id));
   const g = game.questGuide('island_provisions');
-  assert.equal(g.objId, 'salmon_spot', 'salmon are netted at a salmon run');
-  assert.equal(g.text, 'Net salmon (0/10)');
+  assert.equal(g.objId, 'ubin_quarry');
+  assert.equal(g.fish, 'raw_salmon');
+  assert.match(g.text, /salmon.*0\/10/);
   game.inventory.add('raw_salmon', 4);
-  assert.equal(game.questGuide('island_provisions').objId, 'salmon_spot', 'four is not ten: keep fishing');
+  assert.equal(game.questGuide('island_provisions').objId, 'ubin_quarry', 'four is not ten: keep fishing');
   game.inventory.remove('raw_salmon', 4);
   const { q, visits, handIns } = runAutoQuest(game, 'island_provisions', 'salmon');
   assert.equal(q.state, 'done', `handed in (auto quest ${game.autoQuest ? 'on' : 'off'})`);
@@ -154,7 +155,7 @@ test('advanced lessons wait for the resource or recipe level, but accept items a
   const guide = () => game.questGuide(id);
   for (const [stage, skill, tier, target] of [
     [1, 'Woodcutting', 15, 'oak'], [3, 'Mining', 15, 'iron_rock'],
-    [4, 'Smithing', 30, 'iron_rock'], [5, 'Fishing', 20, 'rod_spot'], [6, 'Cooking', 15, 'range'],
+    [4, 'Smithing', 30, 'iron_rock'], [5, 'Fishing', 20, 'kampong_pond'], [6, 'Cooking', 15, 'range'],
   ]) {
     game.quests[id].stage = stage;
     if (stage === 6) game.inventory.add('raw_trout', 5);

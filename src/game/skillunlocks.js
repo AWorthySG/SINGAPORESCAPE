@@ -7,7 +7,7 @@
 // The rolls use a small generator of their own (as culling.js does), so an
 // unlock never shifts the game's Math.random sequence that seeded tests replay.
 import { SKILL_UNLOCKS, UNLOCKS, UNLOCK_LEVELS, UNLOCK_TOP_MULT, SKILL_TELEPORT_TICKS, ACTION_SKILL, GATHER_KINDS, MAKE_KINDS,
-  GATHER_CONSUMABLES, GATHER_BREW_KEYS } from '../data/unlocks.js';
+  GATHER_CONSUMABLES, GATHER_BREW_KEYS, FEATHER_LURE_DOUBLE } from '../data/unlocks.js';
 import { GATHER_RATE_MULT } from '../config.js';
 import { LIFE_MAX_LEVEL, towardTop } from '../data/xp.js';
 import { POTIONS } from '../data/trades.js';
@@ -157,6 +157,7 @@ function doubleOf(a, plain) {
     const mine = ownProduct(a.obj?.def), hit = loot.filter(([id]) => mine.has(id));
     if (hit.length) return hit.sort((x, y) => y[1] - x[1])[0];
   }
+  if (a.type === 'fish' && a.obj?.def?.catches) return null;
   return loot.sort((x, y) => y[1] - x[1])[0] || plain[0];
 }
 
@@ -164,7 +165,7 @@ function doubleOf(a, plain) {
  *  lure or decoy spent) after a gather, inputs kept after a make, a node kept
  *  from running dry, and a second action in the same tick. Returns whether the
  *  action goes on, as the resolver does. */
-export function runSkillAction(game, a, resolver) {
+export function runSkillAction(game, a, resolver, quickCast = false) {
   const skill = actionSkill(a);
   if (!skill || !SKILL_UNLOCKS[skill]) return resolver();
   const fx = unlockFx(game, skill, a.type);
@@ -193,10 +194,12 @@ export function runSkillAction(game, a, resolver) {
     for (const [id, n] of before) if ((after.get(id) || 0) < n) spent.push([id, n - (after.get(id) || 0)]);
   }
   if (GATHER_KINDS.has(a.type) && gained.length) {
-    // A lure or decoy in the pack: one is used on each catch, for a better chance of two.
+    // A decoy is automatic. A lure is selected and paid for by the cast.
+    // Check what was spent so even the last lure earns its bonus exactly once.
     const c = GATHER_CONSUMABLES[skill];
     let double = fx.double || 0;
     if (c && game.inventory.count(c.id) > 0) { game.inventory.remove(c.id, 1); double += c.double; }
+    if (a.type === 'fish' && spent.some(([id]) => id === 'feather_lure')) double += FEATHER_LURE_DOUBLE;
     // Copy what the gather itself gave, never a whole tree, seam, school or
     // flock that came with it (jackpot.js): copying those once turned a double
     // tuna into hundreds.
@@ -219,7 +222,10 @@ export function runSkillAction(game, a, resolver) {
     going = true;
   }
   if (gained.length && a.type !== 'garden') game.tinkering?.wearGadget(skill);   // one use of the skill's gadget (tinkering.js)
-  if (going && roll(game, fx.quick)) going = resolver();
+  if (going && !quickCast && roll(game, fx.quick)) {
+    // A quick cast has its own supply cost and double roll. It cannot chain.
+    going = a.type === 'fish' ? runSkillAction(game, a, resolver, true) : resolver();
+  }
   return going;
 }
 

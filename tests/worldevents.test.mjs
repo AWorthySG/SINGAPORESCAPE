@@ -44,7 +44,7 @@ const noneLeft = (g, what) => assert.deepEqual(leftovers(g), { npcs: 0, objs: 0 
 function equip(g) {
   // No wild monster spoils a gathering test.
   g.npcs = g.npcs.filter((n) => !n.def.aggressive || n.worldEvent);
-  for (const id of ['bronze_pickaxe', 'bronze_axe', 'small_net']) if (!g.hasTool({ bronze_pickaxe: 'pickaxe', bronze_axe: 'axe', small_net: 'net' }[id])) g.inventory.add(id, 1);
+  for (const id of ['bronze_pickaxe', 'bronze_axe', 'fishing_rod']) if (!g.hasTool({ bronze_pickaxe: 'pickaxe', bronze_axe: 'axe', fishing_rod: 'rod' }[id])) g.inventory.add(id, 1);
 }
 /** A kill by the player, the way combat does it. */
 const kill = (g, n) => { n.hp = 0; g.killNpc(n); };
@@ -156,7 +156,8 @@ test('a rare fish shoal sits by the shore, pays double XP and rewards the catch'
   const spot = ev.objs[0];
   assert.equal(spot.def.type, 'fishing');
   assert.equal(g.world.terrainAt(spot.x, spot.y), 2, 'in the water');
-  const base = g.worldEvents._shoalBase();
+  const base = g.worldEvents._shoalBase(spot.objId);
+  assert.equal(base, 'sentosa_coast', 'event uses the local catch pool');
   assert.ok(spot.def.catches[spot.def.catches.length - 1].xp > 0);
   // Stand on the shore beside it and fish until the goal.
   const shore = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: spot.x + dx, y: spot.y + dy })).find((t) => !g.world.isBlocked(t.x, t.y));

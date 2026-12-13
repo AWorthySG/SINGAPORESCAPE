@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
+import { TACKLE, selectCatches, weightedFishXp } from '../src/data/fishingWaters.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
 import { chebyshev } from '../src/core/utils.js';
@@ -36,7 +37,7 @@ function newGame() {
 const noon = (g) => { g.playMs = 0.5 * 10 * 60 * 1000; };   // no night bonuses (moonfish, moonlit kapok)
 const ADJ = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 // The tiered tools each skill works with.
-const TOOLS = { fishing: ['rod', 'harpoon', 'net', 'lobster_pot'], woodcutting: ['axe'], mining: ['pickaxe'], hunter: ['snare'] };
+const TOOLS = { fishing: ['rod'], woodcutting: ['axe'], mining: ['pickaxe'], hunter: ['snare'] };
 
 // XP an hour from auto gather at the densest cluster of node `id`, XP pinned at `lvl`.
 function rate(skill, id, lvl, ticks, seed) {
@@ -46,6 +47,20 @@ function rate(skill, id, lvl, ticks, seed) {
   const tier = TOOL_TIERS.reduce((b, t, i) => (t.level <= lvl ? i : b), 0);
   for (const tag of TOOLS[skill]) g.inventory.add(toolId(tag, tier), 1);
   noon(g);
+  if (skill === 'fishing') {
+    // Price an hour without purchased bait. Compare actual waters at the
+    // pinned level using each reusable lure's weighted average catch.
+    let best = 0;
+    for (const obj of g.world.objects) {
+      if (!obj.def.water || obj.def.type !== 'fishing') continue;
+      for (const [tackle, rig] of Object.entries(TACKLE)) {
+        if (rig.itemId) continue;
+        const xp = weightedFishXp(selectCatches(obj.def, tackle, lvl));
+        if (xp > best) { best = xp; id = obj.objId; g.fishingTackle = tackle; }
+      }
+    }
+    assert.ok(best > 0);
+  }
   const all = g.world.objects.filter((o) => o.objId === id);
   const near = (o) => all.filter((p) => chebyshev(p.x, p.y, o.x, o.y) <= 15).length;
   const start = all.reduce((a, b) => (near(b) > near(a) ? b : a));
@@ -64,24 +79,23 @@ function rate(skill, id, lvl, ticks, seed) {
   return gain * 6000 / ticks;
 }
 
-// The best node of each skill at each level (Fishing: one fish to a spot since
-// Nov 2026, so the best spot is the newest one open). Fishing spots never deplete and
+// The best node of each skill at each level. Fishing spots never deplete and
 // need no walking, so one run is exact; the others walk between nodes that run
 // dry at random, so each is the mean of three seeded runs. Measured once, shared
 // by both tests below.
 const TICKS = 800;
 const BEST = [
-  { lvl: 10, fishing: 'sardine_spot', woodcutting: 'bamboo', mining: 'limestone_rock', hunter: 'bird_snare' },
-  { lvl: 60, fishing: 'cobia_spot', woodcutting: 'yew_tree', mining: 'gem_rock', hunter: 'boar_pit' },
-  { lvl: 99, fishing: 'manta_spot', woodcutting: 'magic_tree', mining: 'runite_rock', hunter: 'crocodile_trap' },
-  { lvl: 250, fishing: 'rift_eel_spot', woodcutting: 'moonlit_kapok', mining: 'skyglass_crystal', hunter: 'naga_track' },
+  { lvl: 10, woodcutting: 'bamboo', mining: 'limestone_rock', hunter: 'bird_snare' },
+  { lvl: 60, woodcutting: 'yew_tree', mining: 'gem_rock', hunter: 'boar_pit' },
+  { lvl: 99, woodcutting: 'magic_tree', mining: 'runite_rock', hunter: 'crocodile_trap' },
+  { lvl: 250, woodcutting: 'moonlit_kapok', mining: 'skyglass_crystal', hunter: 'naga_track' },
 ];
 const OTHERS = ['woodcutting', 'mining', 'hunter'];
 let measured = null;
 function rates() {
   if (measured) return measured;
   measured = BEST.map((b) => {
-    const r = { lvl: b.lvl, fishing: rate('fishing', b.fishing, b.lvl, TICKS, SEED) };
+    const r = { lvl: b.lvl, fishing: rate('fishing', null, b.lvl, TICKS, SEED) };
     const seeds = [SEED, SEED + 7919, SEED + 14111];
     for (const s of OTHERS) r[s] = seeds.reduce((sum, seed) => sum + rate(s, b[s], b.lvl, TICKS, seed), 0) / seeds.length;
     r.mid = OTHERS.map((s) => r[s]).sort((x, y) => x - y)[1];

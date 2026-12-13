@@ -2,10 +2,11 @@ import { MRT_FARE } from '../data/transport.js';
 import { zoneLevel } from '../data/world.js';
 import { SKILLS } from '../data/skills.js';
 import { ITEMS } from '../data/items.js';
+import { TACKLE, fishingPool, siteLevel } from '../data/fishingWaters.js';
 import { chebyshev } from '../core/utils.js';
 import { gatherAccess } from '../game/gatheraccess.js';
 import { nodeLevel } from '../game/gathering.js';
-import { gatherSources, TOOL_NAMES } from '../game/skillguide.js';
+import { fishRequirement, gatherSources, TOOL_NAMES } from '../game/skillguide.js';
 import { itemIconSVG, playIconHTML, skillIconSVG } from '../render/icons.js';
 import { drawTravelDestination, drawWalkingRoute, walkingRoute } from '../render/maproute.js';
 import { badgeSprite } from '../render/minimapart.js';
@@ -50,7 +51,13 @@ const OVERVIEW_ZONES = new Set(['Kampong Glam', 'Bukit Timah', 'MacRitchie Reser
 
 const ferryMarker = (point, crossing) => ({ f: 'ferry', x: point.x, y: point.y, label: point.name, crossing });
 const tooHigh = (rec, you) => rec > 0 && rec > you * 1.25 + 5;
-const requiredLevel = (d) => d?.skill && (d.level || d.catches?.length) ? nodeLevel(d) : null;
+function requiredLevel(d, game) {
+  if (d?.type === 'fishing' && d.water) {
+    const level = siteLevel(d, game.fishingTackle || 'grub');
+    return Number.isFinite(level) ? level : d.level;
+  }
+  return d?.skill && (d.level || d.catches?.length) ? nodeLevel(d) : null;
+}
 
 /** The same destination warning applies in the atlas and the terrain view. */
 export function mapTravelWarning(game, { x, y }) {
@@ -97,8 +104,8 @@ function terrainMarkers(game) {
     // Only the public Monuments take items. Home altars share their type.
     const d = obj.def, f = obj.objId === 'shrine' ? 'monument' : filterByType.get(d.type);
     if (!f || obj.worldEvent) continue;
-    const level = requiredLevel(d);
-    buckets[f].push({ f, x: obj.x, y: obj.y, obj, locked: !!level && game.skills.level(d.skill) < level,
+    const level = requiredLevel(d, game);
+    buckets[f].push({ f, x: obj.x, y: obj.y, obj, locked: d.water && d.type === 'fishing' ? !fishingPool(game, d).length : !!level && game.skills.level(d.skill) < level,
       label: level ? `${d.name} (${skillNames[d.skill] || d.skill} ${level})` : d.name });
   }
   return buckets;
@@ -120,7 +127,7 @@ function resourceOf(obj) {
     resources = new Map();
     for (const source of gatherSources()) {
       for (const id of source.objIds || []) {
-        if (!resources.has(id)) resources.set(id, { tool: source.tool, items: [] });
+        if (!resources.has(id)) resources.set(id, { key: id, tool: source.tool, items: [], fish: source.water ? source.gives.filter((g) => !g.rare) : null });
         const items = resources.get(id).items;
         for (const g of source.gives) if (!g.rare && ITEMS[g.id]) items.push(g.id);
       }
@@ -129,15 +136,31 @@ function resourceOf(obj) {
   return resources.get(obj.objId);
 }
 
-function markerRequirements(game, m, access) {
+function markerRequirements(game, m, access, terms = []) {
   const d = m.obj?.def, source = resourceOf(m.obj);
   const issue = source && access(m.obj);
   const skill = d?.skill && (skillNames[d.skill] || d.skill);
-  const level = requiredLevel(d), current = level && game.skills.level(d.skill);
+  const level = requiredLevel(d, game), current = level && game.skills.level(d.skill);
   const tool = source ? source.tool : d?.tool;
   const toolName = TOOL_NAMES[tool] || tool;
   const missing = !source && tool && !game.hasTool(tool);
   let plot = '';
+  let fishIssue = '';
+  if (source?.fish) {
+    const tackle = game.fishingTackle || 'grub', pool = fishingPool(game, d);
+    const matches = terms.length ? source.fish.filter(({ id }) => {
+      const words = ' ' + searchText(ITEMS[id].name);
+      return terms.every((term) => words.includes(term));
+    }) : [];
+    const mix = pool.map(({ id }) => ITEMS[id].name.replace(/^Raw /, '')).join(', ');
+    plot = [d.water, TACKLE[tackle].name, mix].filter(Boolean).join(' · ');
+    if (matches.length && !matches.some((g) => pool.some(({ id }) => id === g.id))) {
+      const target = matches[0], choice = fishRequirement(game, source, target);
+      const reason = [choice?.level > current && 'Fishing ' + choice.level,
+        choice && choice.key !== tackle && choice.name].filter(Boolean);
+      if (reason.length) fishIssue = ITEMS[target.id].name + ' needs ' + reason.join(' and ');
+    }
+  }
   if (d?.type === 'garden') plot = 'Shared bed · No seed needed';
   if (d?.type === 'reclaim') plot = 'Both items · No tools needed';
   if (d?.type === 'farm') {
@@ -147,8 +170,8 @@ function markerRequirements(game, m, access) {
   }
   const needs = [level ? `${current < level ? 'Needs ' : ''}${skill} ${level} · your level ${current}` : skill, plot,
     tool && !missing && issue?.code !== 'tool' && toolName].filter(Boolean).join(' · ');
-  const blocked = missing ? `Needs ${toolName}` : issue?.code === 'level' ? '' : issue?.message;
-  return { needs, blocked, unavailable: !!(issue || missing || (level && current < level) || m.dead || m.fit === 'hard') };
+  const blocked = fishIssue || (missing ? `Needs ${toolName}` : issue?.code === 'level' ? '' : issue?.message);
+  return { needs, blocked, unavailable: !!(fishIssue || issue || missing || (level && current < level) || m.dead || m.fit === 'hard') };
 }
 
 /** Search the whole terrain, independently of visible pins and the short
@@ -163,7 +186,7 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
     const category = marker.f === 'landmark' ? 'My landmarks' : markerStyle[marker.f]?.name;
     const gardening = d?.type === 'farm' ? 'farms farming seed plots' : d?.type === 'garden' ? 'gardens farming shared beds' : '';
     const reclaim = d?.type === 'reclaim' ? reclaimTags[d.variant] : '';
-    const words = ' ' + searchText([markerName(marker), marker.f, category, markerStyle[marker.f]?.keywords, district, skillNames[d?.skill], gardening, reclaim,
+    const words = ' ' + searchText([markerName(marker), marker.f, category, markerStyle[marker.f]?.keywords, district, skillNames[d?.skill], gardening, reclaim, d?.water,
       ...items.map((id) => ITEMS[id].name)].join(' '));
     return { marker, district, words, items };
   });
@@ -177,7 +200,7 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
       const crop = marker.obj?.def?.type === 'farm' && ITEMS[marker.obj.crop];
       const tags = crop ? words + ' ' + searchText(crop.name) : words;
       if (!terms.every((term) => tags.includes(term))) continue;
-      matches.push({ marker, district, items, distance: distanceTo(game.player, marker), ...markerRequirements(game, marker, access) });
+      matches.push({ marker, district, items, distance: distanceTo(game.player, marker), ...markerRequirements(game, marker, access, terms) });
     }
     return matches.sort((a, b) => Number(a.unavailable) - Number(b.unavailable) || a.distance - b.distance);
   };
@@ -347,7 +370,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     const yields = resourceOf(sel.obj)?.items || [];
     if (yields.length || sel.f === 'monument') {
       const description = document.createElement('p');
-      description.textContent = sel.f === 'monument' ? sel.obj.def.examine : yields.map((id) => ITEMS[id].name).join(' · ');
+      description.textContent = sel.f === 'monument' ? sel.obj.def.examine : (sel.f === 'fishing' ? 'All species · ' : '') + yields.map((id) => ITEMS[id].name).join(' · ');
       info.appendChild(description);
     }
     const { needs, blocked, unavailable } = markerRequirements(game, sel, gatherAccess(game));

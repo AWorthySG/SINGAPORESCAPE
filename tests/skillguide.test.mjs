@@ -22,6 +22,8 @@ import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { CHAMPION_GEAR, CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
 import { classGearFor, equivalentArmour, equivalentWeapon } from '../src/data/classes.js';
 import { OBJECTS } from '../src/data/objects.js';
+import { WATER_SITES, fishingPool } from '../src/data/fishingWaters.js';
+import { createTerrainSearch } from '../src/ui/terrainmap.js';
 import { workshopLevel } from '../src/data/resourcelevels.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
@@ -142,7 +144,12 @@ test('every gathering node, catch, trap, stall, obstacle and mark is in its guid
     if (d.type === 'tree' || d.type === 'rock' || d.type === 'stall' || d.type === 'hunt' || (d.type === 'agility' && d.skill === 'agility')) {
       assert.ok(src.some((s) => s.objIds?.includes(id) && s.level === (d.level || 1)), `${id} is a source`);
     }
-    if (d.type === 'fishing') for (const c of d.catches) assert.ok(src.some((s) => s.objIds?.includes(id) && s.gives[0].id === c.id && s.level === c.level), `${id}: ${c.id}`);
+    if (d.type === 'fishing') {
+      const waters = src.filter((s) => s.objIds?.includes(id));
+      assert.equal(waters.length, 1, id);
+      assert.equal(waters[0].level, d.level);
+      for (const c of d.catches) assert.ok(waters[0].gives.some((g) => g.id === c.id && g.level === c.level && g.tackles.length), `${id}: ${c.id}`);
+    }
   }
   for (const id of Object.keys(HUNT)) assert.ok(guideEntries('hunter').some((e) => e.objIds?.includes(id)));
   for (const [id, n] of Object.entries(NPCS)) if (n.thieving) assert.ok(src.some((s) => s.npcId === id && s.level === n.thieving.level), `pickpocket ${id}`);
@@ -554,10 +561,35 @@ test('the Woodcutting and Fishing lists show the real XP each log or fish gives'
   const wc = skillListHTML(g, 'woodcutting', {}).html;
   assert.ok(wc.includes(`+${Math.round(gained).toLocaleString('en-US')} xp per chop`), 'the Tree row shows it');
   const fish = skillListHTML(g, 'fishing', {}).html;
-  const anchovy = OBJECTS.anchovy_spot?.catches?.[0] || Object.values(OBJECTS).find((o) => o.catches)?.catches[0];
-  assert.ok(fish.includes(`+${Math.round(realXp(g, 'fishing', anchovy.xp)).toLocaleString('en-US')} xp per fish`), 'a fish row shows its XP');
-  assert.equal((fish.match(/class="sgx-xp"/g) || []).length, (fish.match(/class="sg-row sgx-row/g) || []).length, 'every fish row has a badge');
-  assert.ok(!/at a [aeiou]/.test(fish), '"an anchovy shoal", not "a anchovy shoal"');
+  const waters = gatherSources(g).filter((s) => s.skill === 'fishing' && s.available);
+  assert.ok(fish.includes(`+${Math.round(g.skills.xpAtLevel('fishing', waters[0].xp, 'resource')).toLocaleString('en-US')} xp per fish`));
+  assert.equal((fish.match(/class="sgx-xp"/g) || []).length, waters.length, 'one average per available water');
+});
+
+test('one Auto pick per water, all catches searchable, species-specific map and Codex directions', () => {
+  const g = newGame();
+  g.skills.xp.fishing = xpForLevel(30000);
+  if (!g.hasTool('rod')) g.inventory.add('fishing_rod', 1);
+  g.fishingTackle = 'grub';
+  const guide = skillListHTML(g, 'fishing', { shown: 999 });
+  assert.equal(guide.total, Object.keys(WATER_SITES).length);
+  for (const id of Object.keys(WATER_SITES)) {
+    const count = guide.html.split('data-pick="' + id + '"').length - 1;
+    assert.equal(count, Number(!!fishingPool(g, OBJECTS[id]).length), id);
+  }
+  const query = 'bigfin reef squid', fish = 'raw_bigfin_reef_squid';
+  const find = createTerrainSearch(g);
+  assert.ok(skillListHTML(g, 'fishing', { search: query }).total > 0);
+  assert.equal(skillListHTML(g, 'fishing', { search: query, filter: 'now' }).total, 0);
+  assert.match(itemPageHTML(g, fish), /Try Egi/);
+  assert.match(itemWhere(fish, g), /Egi/);
+  assert.notEqual(nearestSource(g, fish)?.kind, 'node');
+  assert.ok(find(query).some((row) => row.unavailable && row.blocked.includes('Egi')));
+  g.fishingTackle = 'egi';
+  assert.equal(skillListHTML(g, 'fishing', { search: query, filter: 'now' }).total, 3);
+  assert.match(itemPageHTML(g, fish), /100%/);
+  assert.ok(find(query).some((row) => !row.unavailable));
+  assert.equal(nearestSource(g, fish)?.kind, 'node');
 });
 
 test('high level Woodcutting uses the same full XP per chop in the guide and the item page', () => {

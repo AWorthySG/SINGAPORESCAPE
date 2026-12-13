@@ -21,7 +21,8 @@ import { placeEmpyreanArchive } from '../data/digsites.js';
 import { placeSupplementalHunterSites, placeSupplementalLandSites } from './landResourceSites.js';
 import { compactGatheringNodes, spaceGatheringNodes } from './resourceSpacing.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
-import { placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
+import { assignFishingWaters, placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
+import { TACKLE, fishingPool, tackleReason } from '../data/fishingWaters.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownAnnexes, installTownDistricts, installTownMonuments } from './townDistricts.js';
@@ -173,8 +174,8 @@ import { bossToolDrop } from './bosstools.js';   // world bosses drop gathering 
 import { levelHaul } from './levelhaul.js';   // a bigger haul as your gathering level rises
 import { recordHarvest } from './jackpot.js';   // now and then a record harvest
 import { tickWarmth, warmthBonus } from './bonfire.js';   // bonfires and their warmth
-import { bestGatherNode, bestGatherPick, bestWorkable, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherLevel, nextPickedGatherNode, safeGatherReach, safeRouteCfg, safeToGather, specialNode } from './whatnext.js';
-import { gatherAccess } from './gatheraccess.js';
+import { bestGatherNode, bestGatherPick, bestWorkable, fishUnlock, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherValue, nextPickedGatherNode, safeGatherReach, safeRouteCfg, safeToGather, specialNode } from './whatnext.js';
+import { fishingBlocker, gatherAccess } from './gatheraccess.js';
 import { Teleports } from './teleports.js';   // the Town and Grave teleports
 import { Discovery } from './discovery.js';   // encyclopedia discoveries and their rewards
 import * as Rounds from './rounds.js';   // gun rounds and the ammo slot
@@ -677,6 +678,7 @@ export class Game {
     this.wau = new WauKites(this);   // the kite fields and their benches: Wau Kite-making (wau.js)
     this.festivals = new Festivals(this);   // Singapore's festivals on the real calendar: greetings and a treat (festivals.js)
     this.gathering = new Gathering(this);   // gathering streaks, lucky finds and daily skilling contracts (gathering.js)
+    this.fishingTackle = 'grub';
     this.fishSchools = new FishSchools(this);   // a school of fish now and then at a spot near you (fishschool.js)
     this.teleports = new Teleports(this);   // the Town (K) and Grave (R) teleports (teleports.js)
     this.discovery = new Discovery(this);   // what the encyclopedia shows as found (discovery.js)
@@ -885,6 +887,7 @@ export class Game {
     placeSupplementalHunterSites(this.world, this.npcs);
     // Keep the seeded placements and all historical work coordinates stable.
     // Only retire duplicate spots after scenery and encounters have settled.
+    assignFishingWaters(this.world, TERRAIN.WATER, approaches);
     compactGatheringNodes(this.world, approaches);
     this.foodCounters = installFoodCounters(this.world, this.npcs);
     this.reclaimSites = installReclaimSites(this, approaches);
@@ -2006,6 +2009,9 @@ export class Game {
     const gone = obj.depleted || this.world.objectAt(obj.x, obj.y) !== obj;
     if (!gone && !this._autoLife?.picks) return false;
     if (this.inventory.freeSlots() <= 0) { this.msg('Your bag is full: auto gather stops.', 'system'); return false; }
+    // The catch resolver already explained an exhausted bait stack. Leave
+    // this job paused instead of changing tackle or travelling on empty.
+    if (a.type === 'fish' && this._autoFishingBlocker()) return false;
     const best = this._nextGatherNode(obj.objId, obj);
     if (!best) {
       // "The best you can" waits on its traps and trees again and again (a hunter
@@ -2049,14 +2055,24 @@ export class Game {
     const a = this.player.action, cur = a?.obj;
     if (skill !== this.autoGatherBest || !this.autoGather || this.autoBattle || !a?.best || !cur || specialNode(cur)) return;
     if (this.fishSchools.at(cur) || (a.type === 'dive' && a._underwater && a.breath > 0)) return 'wait';
-    const top = topGatherSource(this, skill);
-    if (!top || top === topGatherSource(this, skill, from)) return;   // nothing better opened
-    const next = bestGatherNode(this, skill), worth = (o) => gatherLevel(this, skill, o);
-    const up = next && worth(next) > worth(cur) && this._switchGatherSpot(a, next) ? `Auto gather moves up to the ${next.def.name.toLowerCase()}` : '';
+    const fishing = skill === 'fishing';
+    if (fishing) {
+      if (!fishUnlock(this, from, this.skills.level(skill)) || this._autoFishingBlocker()) return;
+    } else {
+      const top = topGatherSource(this, skill);
+      if (!top || top === topGatherSource(this, skill, from)) return;
+    }
+    const next = bestGatherNode(this, skill), worth = (o) => gatherValue(this, skill, o);
+    const up = next && worth(next) > worth(cur) && this._switchGatherSpot(a, next)
+      ? `Auto gather moves up to ${fishing ? next.def.name : 'the ' + next.def.name.toLowerCase()}` : '';
     const pick = bestGatherPick(this, skill), name = SKILL_BY_ID[skill]?.name || skill;
     const where = pick && this.world.zoneAt(pick.obj.x, pick.obj.y)?.name;
-    const news = pick && pick.src.level > from && pick.src.level > worth(up ? next : cur)
-      ? `${pick.src.name} (${name} ${pick.src.level}) is open now${where ? `, in ${where}` : ''}: tap Life skills > ${name} to go.` : '';
+    const newlyOpen = pick && (fishing ? pick.src.pool.some((c) => c.level > from) : pick.src.level > from);
+    let news = '';
+    if (newlyOpen && (fishing ? pick.src.xp : pick.src.level) > worth(up ? next : cur)) {
+      const change = fishing ? `Better catches now at ${pick.src.name}` : `${pick.src.name} (${name} ${pick.src.level}) is open now`;
+      news = `${change}${where && where !== pick.src.name ? `, in ${where}` : ''}: tap Life skills > ${name} to go.`;
+    }
     if (up) this.msg(news ? `${up}. ${news}` : `${up}: the best you can gather now.`, 'system');
     else if (news) this.msg(news, 'system');
   }
@@ -2130,6 +2146,8 @@ export class Game {
     const pick = bestGatherPick(this, skill), name = SKILL_BY_ID[skill]?.name || skill;
     const top = bestWorkable(this, skill);
     if (!pick) {
+      const reason = skill === 'fishing' && fishingBlocker(this);
+      if (reason) { this.msg(reason.message, 'system'); return false; }
       const fare = this.inventory.count('coins') < MRT_FARE && !this.inWilderness() ? `, or carry ${MRT_FARE} coins for the MRT` : '';
       this.msg(top ? `There's no safe way from here to anywhere you can train ${name}: move away from the monsters about you${fare}.`
         : `There's nothing for ${name} I can take you to right now.`, 'system');
@@ -2138,7 +2156,8 @@ export class Game {
     if (!this.goToObject(pick.obj, null, pick.trip)) return false;
     this._startGatheringJob(pick.obj.objId, { best: skill });
     if (this.player.action?.obj === pick.obj) this.player.action.best = true;
-    if (top && top.level > pick.src.level) this.msg(`That's the best you can get to safely: ${top.name} (${name} ${top.level}) lies among or past monsters that would set on you.`, 'system');
+    if (skill === 'fishing' && top?.xp > pick.src.xp) this.msg(`Fishing at ${pick.src.name}. No safe route to ${top.name} from here.`, 'system');
+    else if (skill !== 'fishing' && top && top.level > pick.src.level) this.msg(`That's the best you can get to safely: ${top.name} (${name} ${top.level}) lies among or past monsters that would set on you.`, 'system');
     return true;
   }
 
@@ -2146,6 +2165,10 @@ export class Game {
   startGatherPicks(skill) {
     const picks = new Set(this._gatherPicksFor(skill));
     if (!this.player.alive || !picks.size) return false;
+    if (skill === 'fishing') {
+      const reason = fishingBlocker(this, picks);
+      if (reason) { this.msg(reason.message, 'system'); return false; }
+    }
     const access = gatherAccess(this);
     const selected = this.world.objects.filter((o) => picks.has(o.objId) && !specialNode(o));
     const candidates = selected.filter((o) => !access(o));
@@ -2215,6 +2238,14 @@ export class Game {
     return found;
   }
 
+  /** Preserve the original scope while waiting for bait or a compatible lure. */
+  _autoFishingBlocker() {
+    const job = this._autoLife;
+    if (job?.kind !== 'gather' || OBJECTS[job.objId]?.type !== 'fishing') return null;
+    if (job.picks) return fishingBlocker(this, this._gatherPicksFor('fishing'));
+    return fishingBlocker(this, this.autoGatherBest ? undefined : [job.objId]);
+  }
+
   /** Auto gather for Farming and Thieving: once you're idle, carry on by
    *  yourself. Farming harvests ripe patches and replants empty ones with your
    *  best seed, patch after patch nearby; Thieving keeps picking the same
@@ -2225,7 +2256,7 @@ export class Game {
     if (!job || !this.autoGather || p.action || p.isMoving || this.autoBattle || this.waves.active || this.ui?.modal?.kind === 'bank') return;
     if (job.kind === 'gather') {
       // Resume a manual kind or advance to the next ready pick in this skill.
-      if (this.inventory.freeSlots() <= 0) return;
+      if (this.inventory.freeSlots() <= 0 || this._autoFishingBlocker()) return;
       const best = this._nextGatherNode(job.objId);
       if (best) this._gatherAt(best);
       return;
@@ -2282,7 +2313,9 @@ export class Game {
       const recent = !a && !this.player.isMoving && !this.waves.active && this.lastGatherObjId
         && this.world.objectsIn(here.x - 30, here.y - 30, here.x + 30, here.y + 30)
           .some((o) => o.objId === this.lastGatherObjId && !specialNode(o));
-      if (obj || recent) {
+      const changedWater = recent && OBJECTS[this.lastGatherObjId]?.water && gatherAccess(this)(OBJECTS[this.lastGatherObjId])
+        && this._gatherPicksFor('fishing').length;
+      if (obj || (recent && !changedWater)) {
         const id = obj?.objId || this.lastGatherObjId;
         const picks = this.gatherPicks.has(id) && (!obj || !specialNode(obj)) ? OBJECTS[id]?.skill : null;
         this._startGatheringJob(id, { picks });
@@ -2291,17 +2324,18 @@ export class Game {
         // A fresh character can tick several nodes and press Y without ever
         // having worked one. Only infer the skill when the choice is clear.
         const skills = new Set(this._gatherPicksFor().map((id) => OBJECTS[id]?.skill).filter(Boolean));
-        const picks = this.gatherPicks.has(this.lastGatherObjId) ? OBJECTS[this.lastGatherObjId]?.skill
+        const picks = changedWater ? 'fishing' : this.gatherPicks.has(this.lastGatherObjId) ? OBJECTS[this.lastGatherObjId]?.skill
           : skills.size === 1 ? [...skills][0] : null;
         if (picks) {
           const ids = this._gatherPicksFor(picks);
           let waiting;
-          const node = nextPickedGatherNode(this, ids, null, { onWait: (o) => { waiting = o; } });
+          const reason = picks === 'fishing' && fishingBlocker(this, ids);
+          const node = !reason && nextPickedGatherNode(this, ids, null, { onWait: (o) => { waiting = o; } });
           if (node || waiting) {
             this._startGatheringJob((node || waiting).objId, { picks, waiting });
             if (node) this._gatherAt(node);
             else this.msg('Auto Gather is waiting for your picked nodes to restock.', 'system');
-          } else this.msg('No selected spot is ready within safe walking distance. Use Start Auto Gather in the skill guide to plan a trip.', 'system');
+          } else this.msg(reason?.message || 'No selected spot is ready within safe walking distance. Use Start Auto Gather in the skill guide to plan a trip.', 'system');
         } else if (skills.size > 1) this.msg('You have picks in several skills. Choose a skill in Life skills to start its round.', 'system');
       }
     }
@@ -2329,6 +2363,7 @@ export class Game {
       const reason = access(waiting);
       if (reason?.code === 'depleted') return reason;
     }
+    if (!held && OBJECTS[job?.objId]?.water) return this._autoFishingBlocker();
     const kinds = job?.picks ? this._gatherPicksFor(job.picks) : [job?.objId];
     const blocked = held ? [access(held)] : kinds.map((id) => OBJECTS[id] && access(OBJECTS[id]));
     if (!blocked.length || blocked.some((reason) => !reason)) return null;
@@ -7975,8 +8010,40 @@ export class Game {
     return this.beginAction({ type: 'talk', npc, target: at, ...(questId ? { questId } : {}) }, at, true);
   }
 
+  setFishingTackle(id) {
+    if (!Object.hasOwn(TACKLE, id)) return false;
+    const rig = TACKLE[id];
+    if (rig.itemId && !this.inventory.count(rig.itemId)) {
+      this.msg(`Buy ${getItem(rig.itemId).name.toLowerCase()} at the general store or Siloso Surf Shack.`, 'system');
+      return false;
+    }
+    this.fishingTackle = id;
+    this.saveSoon = true;
+    const a = this.player.action;
+    const stopped = a?.type === 'fish' && tackleReason(this, a.obj.def);
+    if (stopped) {
+      this.player.stopNow();
+      this.player.clearAction();
+      this.activeRoute = null;
+      this.bus.emit('route');
+    }
+    this.msg(`Fishing tackle · ${rig.name}${stopped ? '. ' + stopped : ''}`, 'system');
+    this.bus.emit('fishingtackle', id);
+    this.bus.emit('autogather');
+    return true;
+  }
+
+  _checkFishingTackle(obj, opts) {
+    const why = tackleReason(this, obj.def);
+    if (!why) return true;
+    this.msg(why, 'system');
+    this.ui?.openFishingTackle?.(obj, opts);
+    return false;
+  }
+
   catchAndRelease(obj) {
     if (!this.player.alive || obj?.def?.type !== 'fishing' || obj.depleted) return false;
+    if (!this._checkFishingTackle(obj, { release: true })) return false;
     return this.beginAction({ type: 'fish', obj, releaseCatch: true, releaseTicks: 2 }, obj, true);
   }
 
@@ -7986,7 +8053,7 @@ export class Game {
     switch (t) {
       case 'tree': return this.beginAction({ type: 'woodcut', obj }, tgt, true);
       case 'rock': return this.beginAction({ type: 'mine', obj }, tgt, true);
-      case 'fishing': return this.beginAction({ type: 'fish', obj }, tgt, true);
+      case 'fishing': return this._checkFishingTackle(obj) && this.beginAction({ type: 'fish', obj }, tgt, true);
       case 'raincap': return this.beginAction({ type: 'raincap', obj }, tgt, true);
       case 'forage': case 'garden': case 'reclaim': return this.beginAction({ type: t, obj }, tgt, true);
       case 'fire': case 'range': return this.beginAction({ type: 'cookmenu', obj, target: tgt }, tgt, true);
@@ -9096,7 +9163,7 @@ export class Game {
         const met = st.need.item ? inv(st.need.item) >= st.need.qty : (this.skills.xp[st.skill] || 0) - (q.base || 0) >= st.need.xp;
         if (met) return npc(giver, 'Hand in to');
         const SOURCE = { logs: 'tree', oak_logs: 'oak', copper_ore: 'copper_rock', iron_ore: 'iron_rock', bronze_bar: 'furnace', steel_bar: 'furnace',
-          raw_anchovy: 'fishing_spot', raw_trout: 'rod_spot', anchovy: 'range', trout: 'range', chilli: 'farm_patch', attack_potion: 'apothecary_table', arrow_shaft: 'fletching_bench', plank: 'sawmill' };
+          anchovy: 'range', trout: 'range', chilli: 'farm_patch', attack_potion: 'apothecary_table', arrow_shaft: 'fletching_bench', plank: 'sawmill' };
         const buy = (item, what) => ({ ...npc('farmer', `${st.name}: buy ${what} from`), buy: { item, qty: 1 } });
         // Chillies come from a patch: harvest one that is ripe, wait for one
         // that is growing (other crops don't count), else plant or buy a seed.
@@ -9126,10 +9193,14 @@ export class Game {
               if (short('coal', 2)) return obj('coal_rock', `${st.name}: mine coal (${inv('coal')}/${left * 2})`);
               break;
             }
-            case 'anchovy': if (short('raw_anchovy')) return obj('fishing_spot', `${st.name}: catch raw anchovies (${inv('raw_anchovy')}/${left})`); break;
+            case 'raw_anchovy':
+            case 'anchovy':
+              if (short('raw_anchovy')) return this._fishQuest('sentosa_coast', 'raw_anchovy', left, st.name);
+              return { ...obj('range', lesson), make: 'anchovy', makeNeeded: left };
+            case 'raw_trout':
             case 'trout':
-              if (short('raw_trout')) return obj('rod_spot', `${st.name}: catch raw trout (${inv('raw_trout')}/${left})`);
-              return required('cooking', COOKING.raw_trout.level, 'cook trout') || obj('range', lesson);
+              if (short('raw_trout')) return this._fishQuest('kampong_pond', 'raw_trout', left, st.name);
+              return required('cooking', COOKING.raw_trout.level, 'cook trout') || { ...obj('range', lesson), make: 'trout', makeNeeded: left };
             case 'attack_potion':
               if (!inv('chilli')) return growChilli();
               if (!inv('vial')) return buy('vial', 'a vial');
@@ -9169,24 +9240,41 @@ export class Game {
       case 'big_game_hunter': return this.totalKills - (q.startKills || 0) >= 50 ? npc('guide', 'Hand in to') : { kind: 'hunt', text: 'Defeat creatures' };
       case 'mystic_trial': return inv('death_rune') >= 25 ? npc('guide', 'Hand in to') : npc('mage', 'Buy death runes from');
       case 'island_provisions': {
-        // Catch every salmon still owed, then cook the lot in one go (a burnt
-        // one just means a few more to catch). Salmon come from the salmon runs
-        // (netted, in Marina Bay: fishspots.js).
+        // Catch the outstanding salmon at the stocked quarry, then cook them.
         const left = 10 - inv('salmon');
         if (left <= 0) return npc('guide', 'Hand in to');
         if (inv('raw_salmon') < left) {
-          return obj('salmon_spot', `Net salmon (${inv('raw_salmon')}/${left})`, 'catch salmon');
+          return this._fishQuest('ubin_quarry', 'raw_salmon', left, 'Island provisions');
         }
-        return required('cooking', COOKING.raw_salmon.level, 'cook salmon') || obj('range', `Cook your ${left} salmon on a range`);
+        return required('cooking', COOKING.raw_salmon.level, 'cook salmon') || { ...obj('range', `Cook your ${left} salmon on a range`), make: 'salmon', makeNeeded: left };
       }
       case 'champion': return this.bossKills - (q.startBoss || 0) >= 1 ? npc('guide', 'Hand in to') : { kind: 'boss', text: 'Final trial: defeat a boss' };
       default: return npc(giver);
     }
   }
 
+  _fishQuest(objId, fish, qty, name) {
+    const def = OBJECTS[objId], level = def.catches.find(c => c.id === fish).level;
+    const item = getItem(fish).name.toLowerCase().replace(/^raw /, '');
+    if (this.skills.level('fishing') < level) return { kind: 'none', text: `Reach Fishing ${level} to catch ${item}` };
+    return { kind: 'obj', objId, fish, text: `${name} · ${item} at ${def.name} (${this.inventory.count(fish)}/${qty}) · Try a soft plastic grub` };
+  }
+
+  // A rig can be valid at a quest water without attracting the requested
+  // species. Never spend a player's supplies indefinitely on the wrong fish.
+  _questTackleReady(guide) {
+    if (!guide.fish || fishingPool(this, OBJECTS[guide.objId]).some(c => c.id === guide.fish)) return true;
+    const why = `Choose a soft plastic grub for ${getItem(guide.fish).name.toLowerCase()} at ${OBJECTS[guide.objId].name}.`;
+    if (this.autoQuest) this.toggleAutoQuest(false, why);
+    else this.msg(why, 'system');
+    this.ui?.openFishingTackle?.(null, { siteId: guide.objId });
+    return false;
+  }
+
   /** Quest journal "Go": walk to wherever the quest needs you next and start on it. */
   questTravel(id) {
     const g = this.questGuide(id);
+    if (!this._questTackleReady(g)) return false;
     if (!this.player.alive || g.kind === 'none') { if (g.text && g.text !== 'Complete') this.msg(g.text + '.', 'system'); return false; }
     this._questTarget = null;
     this._questFamily = null;
@@ -9352,6 +9440,10 @@ export class Game {
     // lesson has enough: stop gathering as soon as the step wants something else.
     const a = p.action;
     if (a && (GATHER_ACTIONS.has(a.type) || a.type === 'hunt' || a.type === 'dive' || a.type === 'excavate') && (g.kind !== 'obj' || a.obj?.objId !== g.objId)) { p.clearAction(); p.stop(); }
+    if (g.fish && (!p.action || a?.type === 'fish') && !this._questTackleReady(g)) {
+      if (a?.type === 'fish') { p.clearAction(); p.stop(); }
+      return;
+    }
     if (p.action || p.isMoving) return;               // busy: wait until idle
     const name = id === 'slayer' ? 'Slayer' : QUESTS.find((d) => d.id === id)?.name || id;
     // (A Slayer task's text counts down every kill; keep the step steady while hunting.)
@@ -9401,7 +9493,8 @@ export class Game {
         // A step that names what it wants makes just that, so a spare
         // ore from a lucky swing isn't smelted into a lesser bar.
         let job = nextJob(this, make);
-        for (const skip = new Set(); g.make && job && job.recipe?.result !== g.make; job = nextJob(this, make, skip)) skip.add(jobKey(job));
+        const product = next => next.rawId ? COOKING[next.rawId]?.result : next.recipe?.result;
+        for (const skip = new Set(); g.make && job && product(job) !== g.make; job = nextJob(this, make, skip)) skip.add(jobKey(job));
         if (!job) { this.toggleAutoQuest(false, `you don't have what you need to "${g.text}".`); return; }
         const limit = g.makeNeeded && Math.ceil(g.makeNeeded / (job.recipe?.qty || 1));
         this._travelAction(trip, () => g.make ? this.beginAction({ ...job, obj: o, limit }, o, true) : this.startAll(make, o), resume);

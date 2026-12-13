@@ -17,6 +17,7 @@ import {
 } from '../src/game/jackpot.js';
 import { CROPS, cropFor, HUNT } from '../src/data/trades.js';
 import { OBJECTS } from '../src/data/objects.js';
+import { siteLevel } from '../src/data/fishingWaters.js';
 import { getItem } from '../src/data/items.js';
 import { mulberry32 } from '../src/game/pets.js';
 import { SKILL_GUIDES } from '../src/game/skillguide.js';
@@ -153,23 +154,27 @@ test('an overlevelled forager can gather the remaining picks in a patch', () => 
   assert.equal(patch.picksLeft, undefined);
 });
 
+function squidSpot(g) {
+  g.fishingTackle = 'egi';
+  g.skills.xp.fishing = xpForLevel(siteLevel(OBJECTS.sentosa_coast, 'egi'));
+  return find(g, 'sentosa_coast');
+}
+
 test('every fishing spot can net a whole school of the fish you hooked, as often as a whole seam', () => {
   const g = newGame(); const said = listen(g);
-  g.skills.xp.fishing = xpForLevel(OBJECTS.harpoon_spot.catches[0].level);
-  if (!g.inventory.has('harpoon')) g.inventory.add('harpoon', 1);
+  const spot = squidSpot(g);
   FISH_SCHOOL.on = false;   // no school passing: just any spot
-  const spot = find(g, 'harpoon_spot');
-  const tuna = () => g.inventory.count('raw_tuna');
-  const catchOnce = () => { const t = tuna(); assert.equal(resolveFish(g, { obj: spot }), true, 'a spot never runs dry'); return tuna() - t; };
+  const squid = () => g.inventory.count('raw_bigfin_reef_squid');
+  const catchOnce = () => { const t = squid(); assert.equal(resolveFish(g, { obj: spot }), true, 'a spot never runs dry'); return squid() - t; };
   // A lucky catch: the fish, and a whole school of them with XP for each.
   const xp0 = g.skills.xp.fishing;
-  const perFish = g.skills.xpAtLevel('fishing', spot.def.catches[0].xp, 'resource');
+  const perFish = g.skills.xpAtLevel('fishing', spot.def.catches.find(c => c.id === 'raw_bigfin_reef_squid').xp, 'resource');
   setJackpotRand(() => 0);
   const got = catchOnce();
   // A school at any spot is sized like a whole seam: ten times a stock of 1-14 fish.
   assert.ok(got >= 1 + SEAM_MULT * WILD_STOCK[0] && got <= 2 + SEAM_MULT * WILD_STOCK[1], `the catch and a whole school: ${got}`);
   assert.ok(g.skills.xp.fishing - xp0 >= perFish * (got - 2) - 1e-6, 'XP for every fish');
-  assert.ok(said.some((m) => /^It was a whole school of tuna: you land \d+ at once!/.test(m)), said.slice(-3).join(' | '));
+  assert.ok(said.some((m) => /^It was a whole school of bigfin reef squid: you reel in \d+ at once!/.test(m)), said.slice(-3).join(' | '));
   assert.equal(g.fishSchools.netted, 1);
   // An unlucky one: just the fish (one, or two on a big catch).
   setJackpotRand(() => 0.99);
@@ -182,14 +187,13 @@ test('every fishing spot can net a whole school of the fish you hooked, as often
 
 test('at a spot a school is passing, a missed school roll still has the any-spot chance', () => {
   const g = newGame();
-  g.skills.xp.fishing = xpForLevel(OBJECTS.harpoon_spot.catches[0].level);
-  if (!g.inventory.has('harpoon')) g.inventory.add('harpoon', 1);
+  const spot = squidSpot(g);
   FISH_SCHOOL.on = true;
-  const spot = find(g, 'harpoon_spot');
   const s = g.fishSchools.spawn(spot); s.until = Infinity;
   g.fishSchools.rand = () => 0.99;   // the passing school's roll misses...
   setJackpotRand(() => 0);           // ...and the any-spot roll hits
-  const n = g.fishSchools.onCatch(spot, 1, 'raw_tuna');
+  assert.equal(g.fishSchools.onCatch(spot, 1, 'raw_anchovy'), 0);
+  const n = g.fishSchools.onCatch(spot, 1, 'raw_bigfin_reef_squid');
   assert.ok(n >= SEAM_MULT * WILD_STOCK[0] && n <= SEAM_MULT * WILD_STOCK[1], `a whole school of the fish you hooked (${n})`);
   assert.equal(g.fishSchools.at(spot), s, 'the passing school is still there for later');
 });

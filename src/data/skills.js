@@ -26,7 +26,7 @@ export const SKILLS = [
   { id: 'crafting', name: 'Crafting', icon: '💍', color: '#a86fd0',
     group: 'making', desc: 'Make pottery and jewellery at the crafting table.' },
   { id: 'fishing', name: 'Fishing', icon: '🎣', color: '#3a8aa0',
-    group: 'gathering', desc: 'Catch fish at fishing spots by the water.' },
+    group: 'gathering', desc: 'Match your lure or bait to a local water to catch fish and squid.' },
   { id: 'cooking', name: 'Cooking', icon: '🍳', color: '#9c5b1f',
     group: 'making', desc: 'Cook raw food on a fire or range so it heals you.' },
   { id: 'firemaking', name: 'Firemaking', icon: '🔥', color: '#d4761f',

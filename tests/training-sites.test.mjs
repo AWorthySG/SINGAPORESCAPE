@@ -5,6 +5,7 @@ import { reachableFrom } from '../src/data/gatheringLayout.js';
 import { SKILLS } from '../src/data/skills.js';
 import { buildWorld, TERRAIN } from '../src/data/world.js';
 import { OBJECTS } from '../src/data/objects.js';
+import { fishingWaterAt } from '../src/data/fishspots.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { jobKey, nextJob } from '../src/game/autoprocess.js';
 import { Game } from '../src/game/game.js';
@@ -17,8 +18,6 @@ const SITES = {
   nyatoh_tree: ['Jurong Forest'],
   shale_rock: ['Kranji Farmlands'],
   quartzite_rock: ['Gardens by the Bay'],
-  tiger_barb_spot: ['Pulau Ubin', 'Kranji Farmlands'],
-  sand_whiting_spot: ['Sentosa Beach'],
   changi_village_dig: ['Changi Coast'],
   mandai_kiln_dig: ['Mandai Rainforest'],
 };
@@ -74,11 +73,12 @@ for (const layout of ['legacy', 'singapore']) {
 
     if (layout === 'legacy') {
       const moved = buildWorld().objects.filter((o) => OBJECTS[o.objId].type === 'fishing'
-        && world.objectAt(o.x, o.y)?.objId !== o.objId);
+        && !world.objectAt(o.x, o.y));
       assert.ok(moved.length >= 4);
       for (const o of moved) {
         const task = readResumeTask(game, { kind: 'work', id: o.objId, x: o.x, y: o.y });
-        assert.equal(world.objectAt(task?.x, task?.y)?.objId, o.objId);
+        assert.equal(world.objectAt(task?.x, task?.y)?.def?.type, 'fishing');
+        assert.equal(task.id, fishingWaterAt(world, task.x, task.y));
       }
     }
   });

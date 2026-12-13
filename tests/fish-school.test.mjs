@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { OBJECTS } from '../src/data/objects.js';
+import { fishingPool, siteLevel } from '../src/data/fishingWaters.js';
+import { resolveFish } from '../src/game/skilling.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { chebyshev } from '../src/core/utils.js';
 import { mulberry32 } from '../src/game/pets.js';
@@ -19,7 +21,7 @@ function fakeStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
-const tunaLevel = OBJECTS.harpoon_spot.catches.find((c) => c.id === 'raw_tuna').level;
+const squidLevel = siteLevel(OBJECTS.sentosa_coast, 'egi');
 function newGame() {
   globalThis.localStorage = fakeStorage();
   clearSave();
@@ -29,8 +31,9 @@ function newGame() {
   g.ui = new Proxy({}, { get: () => () => {} });
   g.npcs = [];   // nothing to interrupt the fishing
   g.fishSchools.rand = mulberry32(7);   // its own rolls, pinned
-  g.skills.xp.fishing = xpForLevel(tunaLevel);
-  for (const id of ['harpoon', 'small_net', 'fishing_rod']) if (!g.inventory.has(id)) g.inventory.add(id, 1);
+  g.fishingTackle = 'egi';
+  g.skills.xp.fishing = xpForLevel(squidLevel);
+  if (!g.inventory.has('fishing_rod')) g.inventory.add('fishing_rod', 1);
   g.playMs = 0.5 * 10 * 60 * 1000;   // noon
   return g;
 }
@@ -48,15 +51,15 @@ function listen(g) {
   g.msg = (m, c) => { said.push(m); return msg(m, c); };
   return said;
 }
-const harpoonSpot = (g) => g.world.objects.find((o) => o.objId === 'harpoon_spot');
-const tuna = (g) => g.inventory.count('raw_tuna');
+const squidSpot = (g) => g.world.objects.find((o) => o.objId === 'sentosa_coast');
+const squid = (g) => g.inventory.count('raw_bigfin_reef_squid');
 
 beforeEach(() => { FISH_SCHOOL.on = true; });
 
 test('a school turns up at a spot near you, is announced, and swims off after its time', () => {
   const g = newGame();
   const said = listen(g);
-  const spot = harpoonSpot(g);
+  const spot = squidSpot(g);
   standBy(g, spot);
   const fs = g.fishSchools;
   step(g, 1);   // the first tick sets when the first school is due
@@ -67,7 +70,7 @@ test('a school turns up at a spot near you, is announced, and swims off after it
   const s = fs.list[0];
   assert.equal(s.obj.def.type, 'fishing');
   assert.ok(chebyshev(s.obj.x, s.obj.y, g.player.x, g.player.y) <= SCHOOL_NEAR, 'at a spot near you');
-  assert.ok(s.obj.def.catches.some((c) => c.id === s.fishId), "one of that spot's fish");
+  assert.equal(s.fishId, 'raw_bigfin_reef_squid');
   const stay = s.until - s.from;
   assert.ok(stay >= SCHOOL_STAY[0] && stay <= SCHOOL_STAY[1], `stays 20-40 seconds (${stay} ticks)`);
   assert.ok(said.some((m) => /^A school of .+ is passing the .+!$/.test(m)), 'announced in the chat');
@@ -80,26 +83,27 @@ test('a school turns up at a spot near you, is announced, and swims off after it
 test('netting the school: 250-650 fish at once, XP for each, and it is used up', () => {
   const g = newGame();
   const said = listen(g);
-  const spot = harpoonSpot(g);
+  const spot = squidSpot(g);
   standBy(g, spot);
   const fs = g.fishSchools;
   fs.nextAt = Infinity;   // no other school wanders in
   const s = fs.spawn(spot);
-  s.fishId = 'raw_tuna'; s.until = g.tickCount + 1000;
+  assert.equal(s.fishId, 'raw_bigfin_reef_squid');
+  s.until = g.tickCount + 1000;
   fs.rand = () => 0.1;   // under the 1 in 2: the next catch nets it
   const xpCalls = [];
   const addXp = g.skills.addXp.bind(g.skills);
   g.skills.addXp = (id, amt, source) => { xpCalls.push([id, amt]); return addXp(id, amt, source); };
-  const listed = OBJECTS.harpoon_spot.catches.find((c) => c.id === 'raw_tuna').xp;
+  const listed = spot.def.catches.find((c) => c.id === s.fishId).xp;
   const xp0 = g.skills.xp.fishing, perFish = g.skills.xpAtLevel('fishing', listed, 'resource');
-  const t0 = tuna(g);
+  const t0 = squid(g);
   const n = fs.onCatch(spot, 1);
   assert.ok(n >= SCHOOL_HAUL[0] && n <= SCHOOL_HAUL_MAX, `a haul of 250-650 (${n})`);
-  assert.equal(n, Math.min(SCHOOL_HAUL_MAX, s.size + haulBonus(tunaLevel, null)));
-  assert.equal(tuna(g) - t0, n, 'all of them in the bag');
+  assert.equal(n, Math.min(SCHOOL_HAUL_MAX, s.size + haulBonus(squidLevel, null)));
+  assert.equal(squid(g) - t0, n, 'all of them in the bag');
   assert.deepEqual(xpCalls, [['fishing', listed * n]], 'one award for the school');
   assert.ok(Math.abs(g.skills.xp.fishing - xp0 - perFish * n) < 1e-6, 'resource XP for every fish');
-  assert.ok(said.some((m) => m.startsWith(`You land the whole school: ${n} tuna`)), 'told in the chat');
+  assert.ok(said.some((m) => m.startsWith(`You reel in the whole school: ${n} bigfin reef squid`)), 'told in the chat');
   assert.equal(fs.at(spot), null, 'used up');
   assert.equal(fs.onCatch(spot, 1), 0, 'nothing more to net');
   assert.equal(fs.netted, 1);
@@ -131,7 +135,7 @@ test('the haul grows with Fishing level and a rune-or-better tool, to 751 at mos
 
 test('a catch nets the school about 1 in 2 times (the owner doubled it from 1 in 4); otherwise fishing goes on as normal', () => {
   const g = newGame();
-  const spot = harpoonSpot(g);
+  const spot = squidSpot(g);
   standBy(g, spot);
   const fs = g.fishSchools;
   fs.nextAt = Infinity;
@@ -141,7 +145,7 @@ test('a catch nets the school about 1 in 2 times (the owner doubled it from 1 in
     const s = fs.spawn(spot); s.until = Infinity;
     tries++;
     if (fs.onCatch(spot, 1) > 0) netted++;
-    // Held at the tuna unlock: a school's XP levels you up, and out-levelling the
+    // Held at the squid unlock: a school's XP levels you up, and out-levelling the
     // fish raises the chance (jackpot.js outlevelJackpotBonus).
     g.skills.xp.fishing = xp0;
   }
@@ -152,33 +156,33 @@ test('a catch nets the school about 1 in 2 times (the owner doubled it from 1 in
 test('the rest of a partially netted school stays available', () => {
   const g = newGame();
   const said = listen(g);
-  const spot = harpoonSpot(g);
+  const spot = squidSpot(g);
   const fs = g.fishSchools;
   fs.nextAt = Infinity;
   const s = fs.spawn(spot);
-  s.fishId = 'raw_tuna';
+  assert.equal(s.fishId, 'raw_bigfin_reef_squid');
   fs.rand = () => 0.1;
   g.inventory.canAdd = (id, qty) => Math.min(qty, 3);   // room for three
-  const t0 = tuna(g);
+  const t0 = squid(g);
   assert.equal(fs.onCatch(spot, 1), 3);
-  assert.equal(tuna(g) - t0, 3);
-  assert.ok(said.includes('You land 3 tuna from the school!'));
+  assert.equal(squid(g) - t0, 3);
+  assert.ok(said.includes('You reel in 3 bigfin reef squid from the school!'));
   assert.equal(fs.netted, 0);
   assert.equal(fs.at(spot), s);
   g.inventory.canAdd = () => 0;
   assert.equal(fs.onCatch(spot, 1), 0);
   assert.equal(fs.at(spot), s, 'still there');
   g.inventory.canAdd = (id, qty) => qty;
-  assert.equal(fs.onCatch(spot, 1), s.size + haulBonus(tunaLevel, null) - 3);
+  assert.equal(fs.onCatch(spot, 1), s.size + haulBonus(squidLevel, null) - 3);
   assert.equal(fs.at(spot), null);
   assert.equal(fs.netted, 1);
 });
 
 test('the chance to net the passing school depends on its fish’s requirement', () => {
   const g = newGame();
-  const spot = harpoonSpot(g);
+  const spot = squidSpot(g);
   const school = g.fishSchools.spawn(spot);
-  school.fishId = 'raw_tuna';
+  assert.equal(school.fishId, 'raw_bigfin_reef_squid');
   const required = spot.def.catches.find((c) => c.id === school.fishId).level;
   g.fishSchools.rand = () => 0.52;
   g.skills.xp.fishing = xpForLevel(required);
@@ -193,11 +197,13 @@ test('auto gather moves to a usable school at a spot of the same kind close by',
   const g = newGame();
   // Two known usable banks in the starter pond. Production shores now
   // deliberately avoid close copies, so set up this school-following case.
+  g.fishingTackle = 'grub';
   const [a, b] = [[62, 70], [65, 69]].map(([x, y]) => {
-    const old = g.world.objectAt(x, y);
-    assert.equal(old?.def.type, 'fishing');
-    g.world.removeObject(old);
-    return g.world.addObject('harpoon_spot', x, y);
+    const bank = g.world.authoredTile({ x, y });
+    const spot = g.world.objectAt(bank.x, bank.y);
+    if (spot?.objId === 'kampong_pond') return spot;
+    assert.ok(!spot);
+    return g.world.addObject('kampong_pond', bank.x, bank.y);
   });
   assert.ok(chebyshev(a.x, a.y, b.x, b.y) <= SCHOOL_AUTO - 2);
   standBy(g, a);
@@ -214,11 +220,11 @@ test('auto gather moves to a usable school at a spot of the same kind close by',
   g.defaultObjectAction(a); step(g, 2);
   g.fishSchools.spawn(b);
   assert.equal(g.player.action?.obj, a);
-  // Losing your harpoon between casts blocks a background follow.
+  // Losing your rod between casts blocks a background follow.
   g.fishSchools.leave(g.fishSchools.at(b));
   g.toggleAutoGather(true);
-  g.inventory.remove('harpoon', g.inventory.count('harpoon'));
-  assert.equal(g.hasTool('harpoon'), false);
+  g.inventory.remove('fishing_rod', g.inventory.count('fishing_rod'));
+  assert.equal(g.hasTool('rod'), false);
   const said = listen(g);
   assert.ok(g.fishSchools.spawn(b));
   assert.equal(g.player.action?.obj, a);
@@ -230,13 +236,13 @@ test('with the switch off, fishing is unchanged: no schools, and a school left a
     FISH_SCHOOL.on = false;
     seedRandom();
     const g = newGame();
-    const spot = harpoonSpot(g);
+    const spot = squidSpot(g);
     standBy(g, spot);
     if (withSchool) { const s = g.fishSchools.spawn(spot); s.until = Infinity; }
     g.fishSchools.rand = () => 0;   // would net on every catch, if it were on
     g.defaultObjectAction(spot);
     step(g, 200);
-    return { xp: g.skills.xp.fishing, tuna: tuna(g), schools: g.fishSchools.list.length, netted: g.fishSchools.netted };
+    return { xp: g.skills.xp.fishing, squid: squid(g), schools: g.fishSchools.list.length, netted: g.fishSchools.netted };
   };
   const plain = run(false), schooled = run(true);
   assert.equal(plain.schools, 0, 'none turned up on their own');
@@ -244,24 +250,49 @@ test('with the switch off, fishing is unchanged: no schools, and a school left a
   assert.deepEqual({ ...schooled, schools: 0 }, plain, 'the same catches and XP either way');
 });
 
-test('the chat names the spot\'s own way of fishing: a trout pool\'s school is reeled in, not netted', () => {
+test('changing tackle excludes incompatible schools and switching to Egi cannot land other species', () => {
   const g = newGame();
-  const said = listen(g);
-  const fs = g.fishSchools;
+  const fs = g.fishSchools, spot = squidSpot(g);
   fs.nextAt = Infinity;
-  fs.rand = () => 0.1;   // every catch takes the whole school
-  for (const [objId, fish, verb] of [['rod_spot', 'trout', 'reel in'], ['fishing_spot', 'anchovy', 'net'], ['harpoon_spot', 'tuna', 'land']]) {
-    const spot = g.world.objects.find((o) => o.objId === objId);
-    fs.spawn(spot);
-    const n = fs.onCatch(spot, 1);
-    assert.ok(n > 0, objId);
-    assert.ok(said.includes(`You ${verb} the whole school: ${n} ${fish}!`), said.slice(-2).join(' | '));
-  }
+  fs.rand = () => 0.1;
+  assert.equal(fs.spawn(g.world.objects.find((o) => o.objId === 'kampong_pond')), null);
+  g.skills.xp.fishing = xpForLevel(squidLevel - 1);
+  assert.equal(fs.spawn(spot), null);
+  g.skills.xp.fishing = xpForLevel(squidLevel);
+  g.fishingTackle = 'grub';
+  const stale = fs.spawn(spot);
+  assert.notEqual(stale.fishId, 'raw_bigfin_reef_squid');
+  const before = g.inventory.count(stale.fishId);
+  g.fishingTackle = 'egi';
+  assert.ok(resolveFish(g, { obj: spot }));
+  assert.equal(g.inventory.count(stale.fishId), before);
+  assert.ok(squid(g) > 0);
+  assert.equal(fs.at(spot), null);
+});
+
+test('a passing school uses the last bait’s eligible species and never costs a second bait', () => {
+  const g = newGame(), spot = squidSpot(g);
+  g.skills.xp.fishing = xpForLevel(30000);
+  g.fishingTackle = 'worm';
+  g.inventory.add('fishing_bait', 1);
+  g.inventory.add('feather_lure', 4);
+  const pool = fishingPool(g, spot.def);
+  const fs = g.fishSchools;
+  fs.rand = () => 0.1;
+  const school = fs.spawn(spot);
+  assert.ok(pool.some((c) => c.id === school.fishId));
+  assert.ok(resolveFish(g, { obj: spot }));
+  assert.ok(g.inventory.count(school.fishId) >= SCHOOL_HAUL[0]);
+  assert.equal(fs.netted, 1);
+  assert.equal(g.inventory.count('fishing_bait'), 0);
+  assert.equal(g.inventory.count('feather_lure'), 4);
+  assert.equal(resolveFish(g, { obj: spot }), false);
+  assert.equal(fs.spawn(spot), null);
 });
 
 test('the Fishing guide tells of schools', () => {
-  assert.match(SKILL_GUIDES.fishing.use, /school of fish/);
-  assert.match(SKILL_GUIDES.fishing.use, /land the whole school/);
+  assert.match(SKILL_GUIDES.fishing.use, /passing school/);
+  assert.match(SKILL_GUIDES.fishing.use, /tackle|bait/i);
   assert.ok(SKILL_GUIDES.fishing.use.includes(`${SCHOOL_HAUL[0]} to ${SCHOOL_HAUL_MAX} fish`), 'the guide gives the real range');
 });
 

@@ -18,6 +18,7 @@
 // something is retuned) or matches a constant in the module named beside it.
 // Kept free of the DOM so the tests can check it headlessly.
 import { CLASS_TECHNIQUE_SHORTCUT, KEYBOARD_GROUPS } from './keyboard.js';
+import { TACKLE } from './fishingWaters.js';
 import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
 import { DEBUFFS } from '../game/debuffs.js';
@@ -1114,6 +1115,13 @@ export const CHAPTERS = [
         summary: s.desc,
         body: [
           s.desc,
+          ...(s.id === 'fishing' ? [
+            'Open **Fishing → Bait & lures** to preview a water, its catches and your odds. Bring a **fishing rod**. The soft plastic grub catches tilapia and gourami at the Kampong Glam pond, or anchovies and sardines at Sentosa, from level 1.',
+            'Freshwater takes artificial lures. In brackish and salt water you can also try marine worms, prawns, squid strips or tamban. The general store and Siloso Surf Shack stock supplies. Each cast uses one selected consumable, even when you release your catch.',
+            'Every combination needs at least two unlocked species, with one exception. **Egi** only catches bigfin reef squid, and only that jig can catch them. Try Sentosa, Pulau Hantu or the Southern Islands. For longfin squid at Changi, try a metal micro jig instead.',
+            () => ({ table: { head: ['Tackle', 'Per cast', 'Use'], rows: Object.values(TACKLE).map(t => [t.name, t.itemId ? '1 × ' + itemName(t.itemId) : 'Reusable', t.description]) } }),
+            'Auto Gather uses your selected tackle and skips incompatible waters. If supplies run out, buy more or select a reusable lure.',
+          ] : []),
           ...(s.id === 'parenting' ? [
             'Open **Skills → Parenting** to care for your baby A-Worthling anywhere. The baby follows you alongside your pet. Switch off **Show baby on map** to hide your little one while keeping the same care routine.',
             `Choose any activity to earn XP. The highlighted activity matches the baby’s request, awards **${Math.round(CARE_MATCH_BONUS * 100)}% extra XP** and moves on to the next request. There is no deadline. No items are used.`,

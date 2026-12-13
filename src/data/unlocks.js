@@ -191,7 +191,7 @@ export const SKILL_UNLOCKS = {
   ],
   crafting: [
     { level: 10, name: 'Neat cuts', desc: '5% chance to keep your materials', fx: { save: 0.05 } },
-    { level: 25, name: 'New recipe: Feather lure', desc: 'Lures for Fishing: more double catches', recipe: 'feather_lure' },
+    { level: 25, name: 'New recipe: Feather lure', desc: 'Select a feather lure for +10% chance of a double catch', recipe: 'feather_lure' },
     { level: 50, name: 'Workshop teleport', desc: 'Teleport to the Kampong Glam workshop', teleport: 'kampong_glam' },
     { level: 75, name: 'Nimble fingers', desc: '10% chance to craft twice in one go', fx: { quick: 0.10 } },
     { level: 99, name: 'Master crafter', desc: '+10% materials kept, 5% more double crafts', fx: { save: 0.10, quick: 0.05 } },
@@ -272,8 +272,9 @@ export const MAKE_KINDS = new Set(['cook', 'cookdish', 'smith', 'craft', 'recipe
 // skill spends one and adds `double` to the double-yield chance. Made by other
 // skills, so the life skills feed one another (see the recipes they name).
 export const GATHER_CONSUMABLES = {
-  fishing: { id: 'feather_lure', double: 0.10 },
   hunter: { id: 'bamboo_decoy', double: 0.10 },
 };
+// Fishing spends only the selected tackle, once in resolveFish.
+export const FEATHER_LURE_DOUBLE = 0.10;
 // Herblore brews (trades.js POTIONS) whose fx key adds to a skill's double-yield chance.
 export const GATHER_BREW_KEYS = { fishing: 'fishYield', hunter: 'huntYield', mining: 'mineYield', foraging: 'forageYield' };

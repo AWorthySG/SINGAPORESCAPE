@@ -68,10 +68,11 @@ test('map travel and quest Go show a live path that clears when stopped or reach
   game.handleDialogueAction('lifeStart');
   game.quests.life_skills.stage = LIFE_STAGES.findIndex(({ need }) => need.item === 'raw_anchovy') + 1;
   assert.ok(game.questTravel('life_skills'));
-  const pond = player.action?.obj;
-  assert.equal(pond?.objId, 'fishing_spot');
+  assert.equal(game.questGuide('life_skills').objId, 'sentosa_coast');
   assert.ok(walkingRoute(player)?.length, 'quest Go provides the walking leg');
-  for (let i = 0; i < 40 && walkingRoute(player); i++) game.update(300);
+  for (let i = 0; i < 500 && (walkingRoute(player) || player.action?.type !== 'fish'); i++) game.update(300);
   assert.equal(walkingRoute(player), null);
-  assert.ok(Math.max(Math.abs(player.x - pond.x), Math.abs(player.y - pond.y)) <= 1, 'the player reaches the quest pond');
+  const shore = player.action?.obj;
+  assert.equal(shore?.objId, 'sentosa_coast');
+  assert.ok(Math.max(Math.abs(player.x - shore.x), Math.abs(player.y - shore.y)) <= 1, 'the player reaches the quest shore');
 });

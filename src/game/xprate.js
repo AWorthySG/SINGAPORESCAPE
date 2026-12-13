@@ -35,8 +35,8 @@
 //  - No figure (null) where there's no honest one: an Agility course's lap is
 //    mostly walking between its obstacles, which this can't know; seeded
 //    crops grow on their own clock; and anything above your level.
-//  - Left out, so they come on top: golden hours, rested XP, night bonuses,
-//    bait, daily contracts, world events, and the odd pearl or purse while
+//  - Left out, so they come on top: golden hours, rested XP, night bonuses
+//    outside Fishing, Hunter bait, daily contracts, world events, and the odd pearl or purse while
 //    fishing. (So is running out of Focus, which cuts automatic play to 70%:
 //    see playbalance.js. A full bar lasts hours, so the badge doesn't say.)
 //
@@ -45,13 +45,14 @@ import { specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { XP_RATE, TICK_MS, GATHER_SPEED, GATHER_RATE_MULT } from '../config.js';
 import { resourceXpMult } from './skillset.js';
 import { OBJECTS } from '../data/objects.js';
+import { TACKLE, fishingPool, siteLevel } from '../data/fishingWaters.js';
 import { ITEMS } from '../data/items.js';
 import { pickpocketXp, stallChance, STALL_STUN_TICKS } from './game.js';
 import { thievingXpMult } from './thieving.js';
-import { bestTool, toolBonus } from './tools.js';
+import { bestTool, toolBonus, toolBonusSource } from './tools.js';
 import { hunterXpMult } from './culling.js';
 import { unlockFx } from './skillunlocks.js';
-import { TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, doubleChance, gemChance, extraChance, GEM_XP, trophyChance, TROPHY_XP_MULT, bigCatchChance } from './skilling.js';
+import { TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, doubleChance, gemChance, extraChance, GEM_XP, trophyChance, bigCatchChance, fishCatchXp, usesFishingBait } from './skilling.js';
 import { NODE_JACKPOT, jackpotChance, jackpotBase, SEAM_MULT, HUNT_STOCK } from './jackpot.js';
 import { FISH_SCHOOL, WILD_STOCK, SCHOOL_GAP, SCHOOL_HAUL, SCHOOL_NEAR, SCHOOL_AUTO, SCHOOL_SAME_KIND, passingSchoolSize } from './fishschool.js';
 import { LEVEL_HAUL, levelHaulPct } from './levelhaul.js';
@@ -76,8 +77,8 @@ const TINY = 1e-9, LONGEST = 100000;   // (a visit's chance of lasting on, and a
 const KEEP_MOST = 0.9;   // (an unlock that kept a node standing for good would never end a visit: followed this far)
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
-/** The XP one log, ore, fish, catch, theft or crossing pays you now, as
- *  Skills.addXp adds it (golden hours, rested XP and night bonuses aside). */
+/** The XP one log, ore, fish, catch, theft or crossing pays you now. A water
+ *  shows the weighted average ordinary fish with the current day/night state. */
 export function actionXp(game, s) {
   const amount = listedXp(game, s);
   return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(s.skill, amount, 'resource') : amount * rateOf(game, s.skill);
@@ -93,7 +94,10 @@ function listedXp(game, s) {
     xp *= thievingXpMult(lvl);
     if (s.npcId || s.key === 'pickpocket') xp *= specialtyRate(game, 'pickpocket');
   }
-  if (s.skill === 'fishing' && s.tool === 'harpoon') xp *= specialtyRate(game, 'harpoon');
+  if (s.skill === 'fishing' && s.objIds?.length) {
+    const def = OBJECTS[s.objIds[0]];
+    xp = fishMean(fishingPool(game, def), (c) => fishCatchXp(game, def, c));
+  }
   if (s.skill === 'archaeology' && s.objIds?.length) xp *= specialtyRate(game, 'excavate');
   return xp;
 }
@@ -107,8 +111,10 @@ function toolFor(game, tag) {
   const id = bestTool(game, tag);
   const tb = toolBonus(game, tag);
   const name = id ? `your ${ITEMS[id].name.toLowerCase()}` : `${TOOL_NAMES[tag] || tag} (you don't carry one)`;
+  const source = tag === 'rod' && toolBonusSource(game, tag);
+  const boost = source && source !== id ? ' boosted by your ' + ITEMS[source].name.toLowerCase() : '';
   return { id, speed: tb.speed, yield: tb.yield, find: tb.find, extra: (GATHER_SPEED - 1) + GATHER_SPEED * tb.speed / 100,
-    text: `with ${name}${tb.speed ? ` (+${tb.speed}% speed)` : ''}` };
+    text: `with ${name}${boost}${tb.speed ? ` (+${tb.speed}% speed)` : ''}` };
 }
 
 /** Odds on an eligible swing. Only the first bonus gem earns XP or a
@@ -284,13 +290,19 @@ function streakOf(run) {
   return { mult: mult / k, lucky: lucky / k };
 }
 
-/** The world's fishing spots, once a game: where each is and the lowest level that can fish it. */
+function fishMean(pool, value) {
+  let weight = 0, sum = 0;
+  for (const c of pool) { weight += c.weight; sum += c.weight * value(c); }
+  return weight ? sum / weight : 0;
+}
+
+/** Cache positions only. Changing tackle can open a completely different set of waters. */
 const SPOTS = new WeakMap();
 function fishSpots(game) {
   let list = SPOTS.get(game);
   if (!list) {
     list = (game.world?.objects || []).filter((o) => o.def?.type === 'fishing' && o.def.catches && !o.worldEvent)
-      .map((o) => ({ o, objId: o.objId, x: o.x, y: o.y, lvl: Math.min(...o.def.catches.map((c) => c.level || 1)) }));
+      .map((o) => ({ o, objId: o.objId, x: o.x, y: o.y }));
     SPOTS.set(game, list);
   }
   return list;
@@ -302,8 +314,9 @@ function fishSpots(game) {
  *  while you fish, and auto gather follows one that lands close by. */
 const SHARES = new WeakMap();
 function schoolShare(game, objId, lvl) {
-  const ok = fishSpots(game).filter((p) => p.lvl <= lvl);
-  const key = `${objId}:${ok.length}`;   // (only a new kind of spot opening up changes it)
+  const tackle = game.fishingTackle || 'grub';
+  const ok = fishSpots(game).filter((p) => siteLevel(p.o.def, tackle) <= lvl);
+  const key = `${objId}:${tackle}:${ok.length}`;
   let m = SHARES.get(game);
   if (!m) { m = new Map(); SHARES.set(game, m); }
   if (!m.has(key)) {
@@ -344,15 +357,15 @@ export function xpRate(game, s) {
   // Picking by hand pays once for both items together and has no level haul.
   const handPicked = def?.type === 'forage' || def?.type === 'garden' || def?.type === 'reclaim';
   const haul = LEVEL_HAUL.on && !handPicked ? levelHaulPct(lvl) / 100 : 0;
-  const findXp = Math.round(nodeXp(def || {}, lvl) * LUCKY_XP_MULT);
+  const findXp = Math.round(nodeXp(def || {}, lvl, game.fishingTackle) * LUCKY_XP_MULT);
 
   // A gathering hour from its pieces, each in XP a tick before the rates: what
   // the rolls pay, whole trees, seams or schools, passing schools, then each
   // gathering tick's bonus haul and lucky find (and Mining's gems), all lifted
   // by the streak. `run`: gathering ticks before a gap ends the streak.
-  const gathered = ({ rolls, whole = 0, schools = 0, gems = 0, gatherTicks, run = Infinity, also = [] }, text) => {
+  const gathered = ({ rolls, whole = 0, schools = 0, gems = 0, gatherTicks, haulXp = s.xp, run = Infinity, also = [] }, text) => {
     const st = streakOf(run);
-    const p = { rolls, whole, schools, haul: gatherTicks * haul * s.xp, finds: gatherTicks * st.lucky * findXp + gems };
+    const p = { rolls, whole, schools, haul: gatherTicks * haul * haulXp, finds: gatherTicks * st.lucky * findXp + gems };
     const raw = Object.values(p).reduce((a, b) => a + b, 0);
     const parts = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, raw ? v / raw : 0]));
     const counted = [classRate > 1 && `your class's +${Math.round((classRate - 1) * 100)}% gathering speed`,
@@ -373,17 +386,25 @@ export function xpRate(game, s) {
   };
 
   if (s.skill === 'fishing' && def) {
-    const t = toolFor(game, s.tool || def.tool || 'net');
-    // resolveFish: a trophy pays its fish three times over; else a big catch
-    // lands two, both paid. Either way the catch may net a whole school.
-    const trophy = Math.min(1, trophyChance(t)), big = Math.min(1, bigCatchChance(game, lvl, t));
+    const pool = fishingPool(game, def);
+    if (!pool.length) return null;
+    const t = toolFor(game, def.tool || 'rod');
+    const tackle = TACKLE[game.fishingTackle || 'grub'];
+    const trophy = Math.min(1, trophyChance(t)), big = Math.min(1, bigCatchChance(game, lvl, t, usesFishingBait(game)));
     const per = rollsPerTick(t);
-    const wild = NODE_JACKPOT.on ? jackpotChance(t.find, lvl, s.level) * SEAM_MULT * (WILD_STOCK[0] + WILD_STOCK[1]) / 2 : 0;
+    // High-level species can have different trophy XP and school odds.
+    // Weight their expected rewards, not a product of two separate means.
+    const trophyXp = fishMean(pool, (c) => fishCatchXp(game, def, c, true));
+    const wildXp = NODE_JACKPOT.on ? fishMean(pool, (c) => fishCatchXp(game, def, c) * jackpotChance(t.find, lvl, c.level))
+      * SEAM_MULT * (WILD_STOCK[0] + WILD_STOCK[1]) / 2 : 0;
     // A cast that nets a passing school returns before the wild school roll.
     const passing = FISH_SCHOOL.on ? schoolShare(game, id, lvl) / ((SCHOOL_GAP[0] + SCHOOL_GAP[1]) / 2) : 0;
     const schools = passing ? passing * schoolSize(lvl, t) * x : 0;
-    return gathered({ rolls: per * x * (trophy * TROPHY_XP_MULT + (1 - trophy) * (1 + big)), whole: (per - passing) * x * wild, schools, gatherTicks: 1 },
-      `${t.text}, at your level: about ${fmt(per * TICKS_AN_HOUR)} casts an hour${big >= 0.995 ? ', every one a big catch (two fish)' : big > 0.005 ? `, ${Math.round(big * 100)}% of them big catches (two fish)` : ''}`);
+    const period = game.isNight?.() ? 'at night' : 'by day';
+    const bait = tackle.itemId ? ' with enough bait for the hour' : '';
+    return gathered({ rolls: per * (trophy * trophyXp + (1 - trophy) * x * (1 + big)), whole: (per - passing) * wildXp,
+      schools, gatherTicks: 1, haulXp: x },
+      `${t.text} and ${tackle.name} ${period}, about ${fmt(per * TICKS_AN_HOUR)} casts an hour${bait}. Weighted across ${pool.length} species at your level, including trophies and big catches`);
   }
   if (s.skill === 'diving' && def) {
     // resolveDive: a find a roll while you're under (a better piece of gear's
@@ -476,7 +497,7 @@ export function xpRate(game, s) {
 
 // What the figure leaves out, for its hover text.
 const onTop = (s, def) => `Golden hours and rested XP come on top${GATHERING.has(s.skill)
-  ? `, as do ${list([def?.night && 'night bonuses', (s.skill === 'fishing' || s.skill === 'hunter') && 'bait', 'daily contracts'].filter(Boolean))}` : ''}.`;
+  ? `, as do ${list([s.skill !== 'fishing' && def?.night && 'night bonuses', s.skill === 'hunter' && 'bait', 'daily contracts'].filter(Boolean))}` : ''}.`;
 const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
 const WHOLE_RESOURCES = { woodcutting: 'trees', fishing: 'schools', mining: 'seams', hunter: 'flocks', diving: 'reef beds', archaeology: 'rich layers', foraging: 'patches', farming: 'garden beds', freeganism: 'lots' };
 

@@ -16,6 +16,7 @@ import { bestGatherPick, bestGatherNode, safeToGather } from '../src/game/whatne
 import { zoneLevel } from '../src/data/world.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { resourceLevel } from '../src/data/resourcelevels.js';
+import { fishingPool } from '../src/data/fishingWaters.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { chebyshev } from '../src/core/utils.js';
 
@@ -93,23 +94,47 @@ function openLand(g, hw, hh) {
  *  test's own trees are the only ones standing. */
 const fellAll = (g) => { for (const o of g.world.objects) if (o.objId === 'tree') { o.depleted = true; o.respawnTimer = 0; } };
 
+// A known test course for rank changes. Equal starter pools favour the
+// nearer beach. At tier 15 only the pond gains climbing perch. The optional
+// distant tarn first supports the grub when salmon joins trout at tier 30.
+function fishingCourse(g, { far = false } = {}) {
+  const at = g.playerTile();
+  const distant = far && nearestOf(g, 'changi_coast', at, (o) => near(o, at) > 80 && safeToGather(g, o));
+  for (const o of g.world.objects.filter((o) => o.def.type === 'fishing')) g.world.removeObject(o);
+  const first = g.world.addObject('sentosa_coast', at.x - 1, at.y);
+  const next = g.world.addObject('kampong_pond', at.x + 4, at.y);
+  if (far) {
+    assert.ok(distant);
+    g.world.addObject('celestial_tarns', distant.x, distant.y);
+  }
+  return { first, next };
+}
+
+function fishingByMrt(g) {
+  const shore = nearestOf(g, 'sentosa_coast', g.playerTile(), (o) => safeToGather(g, o));
+  for (const o of g.world.objects.filter((o) => o.def.type === 'fishing' && o.objId !== 'kranji_reservoir')) g.world.removeObject(o);
+  // The second choice is far from the Kranji station, where the first tap
+  // takes us. The grub opens up this trout and salmon mix at tier 30.
+  g.world.addObject('celestial_tarns', shore.x, shore.y);
+}
+
 test('a selected fishing round rotates endless spots and drops an unticked target immediately', () => {
   const g = fresh({ layout: 'singapore' });
   const at = openLand(g, 5, 3);
-  const first = g.world.addObject('fishing_spot', at.x - 1, at.y);
-  const second = g.world.addObject('rod_spot', at.x + 1, at.y);
+  const first = g.world.addObject('sentosa_coast', at.x - 1, at.y);
+  const second = g.world.addObject('kampong_pond', at.x + 1, at.y);
   goHome(g, at);
   g.inventory.add('small_net', 1);
   g.inventory.add('fishing_rod', 1);
   g.skills.xp.fishing = xpAtTier(45);
-  g.toggleGatherPick(['fishing_spot', 'rod_spot']);
+  g.toggleGatherPick([first.objId, second.objId]);
   assert.ok(g.defaultObjectAction(first));
   g.toggleAutoGather();
   for (let i = 0; i < 9; i++) g.resolvePlayerAction();
   assert.equal(g.player.action?.obj, first);
   g.resolvePlayerAction();
   assert.equal(g.player.action?.obj, second);
-  g.toggleGatherPick(['rod_spot']);
+  g.toggleGatherPick([second.objId]);
   g._autoLifeTick();
   assert.equal(g.player.action?.obj, first);
   assert.equal(rides(g), 0);
@@ -284,19 +309,17 @@ test('chopping a different tree ends the guide round and continues only that kin
 });
 
 test('the tap keeps out of danger: regions far above you, and the reach of any monster that would set on you', () => {
-  // The regions alone (no monsters about): at tier 46 the best catch a safe walk
-  // reaches is Changi Coast's threadfin, the long way round by Pulau Ubin (the
-  // white pomfret there can only be reached through Gardens by the Bay), where a
-  // plain Go cuts through Tekong Badlands and Gardens by the Bay (monsters of
-  // level 200 and more).
+  // Restrict this route test to Changi Coast, where a direct walk can
+  // cross Tekong Badlands and Gardens by the Bay.
   const c = fresh();
+  for (const o of c.world.objects.filter((o) => o.def.type === 'fishing' && o.objId !== 'changi_coast')) c.world.removeObject(o);
   c.inventory.add('fishing_rod', 1);
   const start = c.playerTile(), safe = safeFor(c);
   assert.equal(c.fightLevel(), 19);
   c.skills.xp.fishing = xpAtTier(46);
   assert.ok(startLifeSkill(c, 'fishing'));
   const spot = c.player.action.obj;
-  assert.equal(spot.objId, 'threadfin_spot');
+  assert.equal(spot.objId, 'changi_coast');
   assert.equal(c.world.zoneAt(spot.x, spot.y).name, 'Changi Coast');
   assert.ok(c.player.path.length > 200, `a long walk (${c.player.path.length} steps)`);
   assert.ok(c.player.path.every(safe), 'every step of it keeps out of danger');
@@ -319,21 +342,15 @@ test('the tap keeps out of danger: regions far above you, and the reach of any m
   const clear = () => !reach(g.player.action.obj, 1) && g.player.path.every((t) => !reach(t));
   g.skills.xp.fishing = xpAtTier(46);
   assert.ok(startLifeSkill(g, 'fishing'));
-  // With the sea creatures at the coast the inland route to the wetland
-  // milkfish runs is now safe, a step above red snapper.
-  assert.equal(g.player.action.obj.objId, 'milkfish_spot', 'a milkfish run');
+  assert.ok(fishingPool(g, g.player.action.obj.def).length >= 2);
   assert.ok(clear(), 'out of every such monster\'s reach, there and on the way');
-  assert.equal(g.said.at(-1), `That's the best you can get to safely: Raw white pomfret (Fishing ${resourceLevel(46)}) lies among or past monsters that would set on you.`,
-    'and it says why the higher-level catch was skipped');
-  assert.ok(g.world.objects.some((o) => o.objId === 'sea_rod_spot' && reach(o)), 'though the runs further along the beach lie within one');
-  // At the pike unlock, every pool in Kranji Farmlands lies within some monster's
-  // reach, so with the fare it's still never the pike, and the ride keeps clear too.
+  assert.ok(g.world.objects.some((o) => o.def.water && reach(o)), 'other banks lie within reach');
+  // The MRT fare opens up distant waters. Check the destination and walk too.
   goHome(g, home);
   g.skills.xp.fishing = xpAtTier(25);
   g.inventory.add('coins', 100);
-  assert.ok(g.world.objects.filter((o) => o.objId === 'pike_spot').every((o) => reach(o, 1)));
   assert.ok(startLifeSkill(g, 'fishing'));
-  assert.notEqual(g.player.action.obj.objId, 'pike_spot');
+  assert.ok(fishingPool(g, g.player.action.obj.def).length >= 2);
   assert.ok(clear());
   assert.equal(g.autoGatherBest, 'fishing', "the tap's own ride keeps the mode on");
   // A monster left far behind still after you: the MRT won't take you, and the
@@ -422,19 +439,21 @@ test("in a monster's reach already (or on its edge, beside a node), the way on g
 
 test("the mode's own move up keeps out of every monster's reach too", () => {
   const g = fresh({ calm: false });
+  const { next } = fishingCourse(g);
   g.inventory.add('fishing_rod', 1);
-  g.skills.xp.fishing = xpAtTier(27);
+  g.skills.xp.fishing = xpAtTier(14);
   trickle(g);
   assert.ok(startLifeSkill(g, 'fishing'));
   arrive(g);
-  // Tier 28 opens red snapper, on Sentosa Beach a short walk south. The move up
-  // used to take a new fighter to the run by the sea snakes and sand scorpions,
-  // where it died within a minute (auto retaliate stays quiet while you fish).
+  // A second pond of the same kind beside an aggressive monster must be skipped.
+  const { x, y } = g.playerTile();
+  g.world.addObject(next.objId, x - 12, y);
+  g.npcs.push(new NPC('dire_goblin', x - 12, y, 0));
   const reach = reachOf(g);
-  g.skills.xp.fishing = xpAtTier(28) - 1;
-  playUntil(g, () => g.player.action?.obj?.objId === 'sea_rod_spot', 100);
+  g.skills.xp.fishing = xpAtTier(15) - 1;
+  playUntil(g, () => g.player.action?.obj === next, 100);
   const run = g.player.action?.obj;
-  assert.equal(run?.objId, 'sea_rod_spot', 'moved up to a red snapper run');
+  assert.equal(run, next, 'moved up to the safe pond');
   assert.ok(!reach(run, 1) && g.player.path.every((t) => !reach(t)), 'one out of their reach, by a walk that keeps out of it');
   assert.equal(g.autoGatherBest, 'fishing');
 });
@@ -480,33 +499,31 @@ test("walled in by monsters' reach, the shortcut says so and what would help, no
 
 test('by itself the mode stays close and on foot: a better source far away is only told about, once; a ride you choose ends it', () => {
   const g = fresh();
+  fishingByMrt(g);
   g.inventory.add('fishing_rod', 1);
   g.inventory.add('coins', 100);
   g.skills.xp.fishing = xpAtTier(25);
   trickle(g);
-  assert.ok(startLifeSkill(g, 'fishing'));   // by MRT to Kranji's pike
+  assert.ok(startLifeSkill(g, 'fishing'));
   const spot = arrive(g);
-  assert.equal(spot.objId, 'pike_spot');
+  assert.equal(spot.objId, 'kranji_reservoir');
   assert.equal(rides(g), 1);
   const at = g.playerTile();
-  // Tier 28 opens red snapper, at Sentosa Beach over 400 tiles away. It used
-  // to ride (or walk through danger) straight there, at every level-up.
-  g.skills.xp.fishing = xpAtTier(28) - 1;
-  playUntil(g, () => g.skills.level('fishing') >= resourceLevel(28));
-  assert.equal(g.skills.level('fishing'), resourceLevel(28));
+  g.skills.xp.fishing = xpAtTier(30) - 1;
+  playUntil(g, () => g.skills.level('fishing') >= resourceLevel(30));
+  assert.equal(g.skills.level('fishing'), resourceLevel(30));
   playUntil(g, () => false, 20);
   assert.equal(rides(g), 1, 'no MRT ride');
-  assert.equal(g.player.action?.obj?.objId, 'pike_spot', 'still fishing the pike');
+  assert.equal(g.player.action?.obj, spot, 'still fishing in Kranji');
   assert.ok(near(g.playerTile(), at) <= 1, 'where it was');
-  assert.deepEqual(g.said.filter((m) => /is open now/.test(m)),
-    [`Raw red snapper (Fishing ${resourceLevel(28)}) is open now, in Sentosa Beach: tap Life skills > Fishing to go.`]);
-  assert.equal(g.autoGatherStatus(), 'Best Fishing: Pike pool');
+  assert.equal(g.said.filter((m) => /Better catches now at Celestial Peaks tarns/.test(m)).length, 1);
+  assert.equal(g.autoGatherStatus(), 'Best Fishing: Kranji Reservoir');
   // You ride home yourself (the world map): that ends the mode, which used to
   // ride you straight back. Plain auto gather carries on where you land, as it
   // always has.
   assert.ok(g.mrtFromMap('kampong_glam'));
   assert.equal(g.autoGatherBest, null);
-  assert.equal(g._autoLife?.objId, 'pike_spot');
+  assert.equal(g._autoLife?.objId, spot.objId);
   const home = g.playerTile();
   playUntil(g, () => false, 20);
   assert.equal(rides(g), 2, 'no ride back');
@@ -516,13 +533,13 @@ test('by itself the mode stays close and on foot: a better source far away is on
 test('a level-up that opens nothing new leaves you be', () => {
   const g = fresh();
   g.inventory.add('fishing_rod', 1);
-  g.skills.xp.fishing = xpAtTier(25);   // no fare for Kranji's pike: the marble goby it is
+  g.skills.xp.fishing = xpAtTier(25);
   trickle(g);
   assert.ok(startLifeSkill(g, 'fishing'));
   const spot = arrive(g);
-  assert.equal(spot.objId, 'goby_spot');
+  assert.ok(fishingPool(g, spot.def).length >= 2);
   const at = g.playerTile();
-  // The next level opens nothing (the pike were open already). The mode used to try to move up
+  // The next level opens nothing. The mode used to try to move up
   // at every level-up whenever you weren't on the very best source anywhere.
   const next = resourceLevel(25) + 1;
   g.skills.xp.fishing = xpForLevel(next) - 1;
@@ -531,7 +548,7 @@ test('a level-up that opens nothing new leaves you be', () => {
   playUntil(g, () => false, 10);
   assert.equal(g.player.action?.obj, spot, 'still on the same spot');
   assert.ok(near(g.playerTile(), at) <= 1);
-  assert.ok(!g.said.some((m) => /moves up|is open now/.test(m)), 'and nothing said');
+  assert.ok(!g.said.some((m) => /moves up|Better catches/.test(m)), 'and nothing said');
   assert.equal(g.autoGatherBest, 'fishing');
 });
 
@@ -553,10 +570,8 @@ test('a level-up on a world event node (the meteorite, a rare shoal) keeps you t
   assert.ok(!g.said.some((m) => /moves up/.test(m)));
   g.worldEvents.end(false);
 
-  // A rare shoal by MacRitchie Reservoir with the mode itself on it, as following
-  // a school there leaves it (your own tap, as above, would end the mode before
-  // its level-up came): the level that opens the perch pools a few steps off
-  // (tier 15) leaves it at the shoal.
+  // A rare shoal by MacRitchie Reservoir with the mode itself on it. Perch
+  // join the same reservoir at tier 15. Nobody should be moved off the shoal.
   const h = fresh();
   h.inventory.add('fishing_rod', 1); h.inventory.add('small_net', 1);
   h.skills.xp.fishing = xpAtTier(14);
@@ -572,21 +587,19 @@ test('a level-up on a world event node (the meteorite, a rare shoal) keeps you t
   playUntil(h, () => false, 10);
   assert.equal(h.player.action?.obj, shoal, 'still fishing the shoal');
   assert.equal(h.autoGatherBest, 'fishing', 'in the mode');
-  assert.equal(bestGatherNode(h, 'fishing')?.objId, 'perch_spot', 'though a perch pool is close by');
+  assert.ok(bestGatherNode(h, 'fishing'), 'a permanent bank is close by');
   assert.ok(!h.said.some((m) => /moves up/.test(m)));
 });
 
 test('a level-up never moves the mode itself off a world event node, though a better one is a few steps away', () => {
-  // A school of fish visiting a rare shoal can lead auto gather onto it. Here the
-  // tilapia pool the tap takes you to stands in for one (marked as an event's
-  // shoal is), with MacRitchie's perch pools (tier 15) a short walk away.
   const g = fresh();
+  const { first, next } = fishingCourse(g);
   g.inventory.add('fishing_rod', 1);
   g.skills.xp.fishing = xpAtTier(14);
   trickle(g);
   assert.ok(startLifeSkill(g, 'fishing'));
   const pool = arrive(g);
-  assert.equal(pool.objId, 'tilapia_spot');
+  assert.equal(pool, first);
   pool.worldEvent = true;
   g.skills.xp.fishing = xpAtTier(15) - 1;
   playUntil(g, () => g.skills.level('fishing') >= resourceLevel(15), 60);
@@ -594,7 +607,7 @@ test('a level-up never moves the mode itself off a world event node, though a be
   playUntil(g, () => false, 10);
   assert.equal(g.player.action?.obj, pool, 'still at the event node');
   assert.equal(g.autoGatherBest, 'fishing');
-  assert.equal(bestGatherNode(g, 'fishing')?.objId, 'perch_spot', 'the pool it would have walked you to');
+  assert.equal(bestGatherNode(g, 'fishing'), next, 'the pond it would have walked you to');
 });
 
 test('a world event that ends leaves auto gather at work unless you were at its node, and the HUD never shows a mode that has stopped', () => {
@@ -757,6 +770,7 @@ test('death ends the mode: plain auto gather carries on near where you wake, nev
 
 test('a tap switches auto quest off; while you have it on again, the mode starts no trips (it decides where you go)', () => {
   const g = fresh();
+  fishingByMrt(g);
   g.inventory.add('bronze_axe', 1);
   g.inventory.add('fishing_rod', 1);
   g.inventory.add('coins', 100);
@@ -792,25 +806,25 @@ test('a tap switches auto quest off; while you have it on again, the mode starts
 
 test('one big haul moves you up to the best source close by, and one line says where a tap takes you for better', () => {
   const g = fresh();
+  const { first, next } = fishingCourse(g, { far: true });
   g.inventory.add('fishing_rod', 1); g.inventory.add('small_net', 1);
   trickle(g);
   assert.ok(startLifeSkill(g, 'fishing'));
   const shoal = arrive(g);
-  assert.equal(shoal.objId, 'fishing_spot', 'the anchovy shoal south of town');
-  // One haul from tier 24 to 44 (a level-up for each level, as Skills.addXp tells
-  // them): red snapper (28) opens a short walk away on Sentosa Beach, threadfin
-  // (42) far off at Changi Coast. The mode used to move only to the overall best,
-  // which never came close, and stayed on the anchovy for good.
-  g.skills.xp.fishing = xpAtTier(44);
-  for (let l = resourceLevel(24) + 1; l <= resourceLevel(44); l++) g.bus.emit('levelup', { skill: 'fishing', level: l });
-  playUntil(g, () => g.player.action?.obj?.objId === 'sea_rod_spot', 15);
-  assert.equal(g.player.action?.obj?.objId, 'sea_rod_spot');
-  assert.deepEqual(g.said.filter((m) => /moves up|is open now/.test(m)),
-    [`Auto gather moves up to the red snapper run. Raw threadfin (Fishing ${resourceLevel(42)}) is open now, in Changi Coast: tap Life skills > Fishing to go.`]);
+  assert.equal(shoal, first);
+  // All intervening level events are delivered together for a large haul.
+  g.skills.xp.fishing = xpAtTier(30);
+  for (let l = resourceLevel(14) + 1; l <= resourceLevel(30); l++) g.bus.emit('levelup', { skill: 'fishing', level: l });
+  playUntil(g, () => g.player.action?.obj === next, 15);
+  assert.equal(g.player.action?.obj, next);
+  const news = g.said.filter((m) => /moves up|Better catches/.test(m));
+  assert.equal(news.length, 1);
+  assert.match(news[0], /moves up to Kampong Glam stocked pond\. Better catches now at Celestial Peaks tarns/);
 });
 
 test("a new character's run of levels brings one move up, within half a minute, not a line at each", () => {
   const g = fresh();
+  const { first: start, next } = fishingCourse(g);
   g.inventory.add('fishing_rod', 1); g.inventory.add('small_net', 1);
   let first = null;
   g.bus.on('levelup', () => { first ??= g.tickCount; });
@@ -818,23 +832,32 @@ test("a new character's run of levels brings one move up, within half a minute, 
   // Fishing levels come every tick or two at first: the mode waits for them to
   // settle, but never more than 30 seconds (50 ticks). The destination depends
   // on the best nearby fish unlocked by that run of levels.
-  assert.equal(g.player.action?.obj?.objId, 'fishing_spot');
-  playUntil(g, () => g.player.action?.obj?.objId !== 'fishing_spot', 80);
-  const next = g.player.action?.obj;
-  assert.ok(next?.def.catches[0].level > 1 && next.def.catches[0].level <= g.skills.level('fishing'));
+  assert.equal(g.player.action?.obj, start);
+  // New species unlock within existing waters. Simulate several unlocks
+  // per tick without depending on starter XP multipliers.
+  g.skills.timeMult = () => 0;
+  for (let l = 2; l <= resourceLevel(15); l++) {
+    g.skills.xp.fishing = xpForLevel(l);
+    g.bus.emit('levelup', { skill: 'fishing', level: l });
+    if (!(l % 3)) g.update(600);
+  }
+  playUntil(g, () => g.player.action?.obj !== start, 30);
+  assert.equal(g.player.action?.obj, next);
+  assert.ok(fishingPool(g, next.def).some((c) => c.level > 1));
   assert.equal(next, bestGatherNode(g, 'fishing'));
   assert.ok(g.tickCount - first <= 51, `moved up ${g.tickCount - first} ticks after the first level`);
-  assert.equal(g.said.filter((m) => /moves up|is open now/.test(m)).length, 1);
+  assert.equal(g.said.filter((m) => /moves up|Better catches/.test(m)).length, 1);
 });
 
 test('the mode waits for a school of fish passing its spot to swim off before it moves up', () => {
   const g = fresh();
+  const { first, next } = fishingCourse(g);
   g.inventory.add('fishing_rod', 1);
   g.skills.xp.fishing = xpAtTier(14);
   trickle(g);
   assert.ok(startLifeSkill(g, 'fishing'));
   const pool = arrive(g);
-  assert.equal(pool.objId, 'tilapia_spot');
+  assert.equal(pool, first);
   g.fishSchools.rand = () => 0.99;   // it stays its full time (and, schools being off in tests/seed.mjs, is never netted)
   g.fishSchools.spawn(pool);
   // Tier 15 opens the perch pools a few steps away: the catch that brought it
@@ -847,29 +870,29 @@ test('the mode waits for a school of fish passing its spot to swim off before it
   // Once it has swum off, you move up.
   playUntil(g, () => !g.fishSchools.at(pool), 100);
   playUntil(g, () => g.player.action?.obj !== pool, 15);
-  assert.ok(g.player.action?.obj && g.player.action.obj !== pool);
-  assert.ok(g.said.some((m) => /^Auto gather moves up to the /.test(m)));
+  assert.equal(g.player.action?.obj, next);
+  assert.ok(g.said.some((m) => /^Auto gather moves up to /.test(m)));
 });
 
 test("best spots you can't reach safely neither stall the mode nor bring news of them", () => {
   const g = fresh();
   g.inventory.add('fishing_rod', 1);
-  g.skills.xp.fishing = xpAtTier(45);
+  g.skills.xp.fishing = xpAtTier(14);
   trickle(g);
-  // Beside Changi Coast's threadfin, where the tap's walk round by Pulau Ubin ends.
-  const spot = g.world.objects.find((o) => o.objId === 'threadfin_spot' && o.x === 287 && o.y === 75);
-  placeBeside(g, spot);
+  const { first: spot, next } = fishingCourse(g);
+  g.world.removeObject(next);
+  const danger = g.world.addObject(next.objId, next.x + 14, next.y);
+  g.npcs.push(new NPC('dire_goblin', danger.x, danger.y, 0));
+  assert.ok(!safeToGather(g, danger));
   assert.ok(startLifeSkill(g, 'fishing'));
   assert.equal(g.player.action.obj, spot);
-  // Tier 46 opens white pomfret, whose spots a few steps off can only be reached
-  // through Gardens by the Bay: no word of it (a tap would only bring you back here)...
-  g.skills.xp.fishing = xpAtTier(46) - 1;
-  playUntil(g, () => g.skills.level('fishing') >= resourceLevel(46), 100);
+  // Climbing perch unlock exclusively in the unsafe pond.
+  g.skills.xp.fishing = xpAtTier(15) - 1;
+  playUntil(g, () => g.skills.level('fishing') >= resourceLevel(15), 100);
   playUntil(g, () => false, 10);
   assert.equal(g.player.action?.obj, spot);
-  assert.ok(!g.said.some((m) => /is open now|moves up/.test(m)));
-  // ...and after an interruption (a fight, the bank) you fish on here. The mode used
-  // to spend its few tries on the pomfret's spots, and never fished again.
+  assert.ok(!g.said.some((m) => /Better catches|moves up/.test(m)));
+  // After an interruption (a fight, the bank) you keep fishing here.
   g.player.clearAction();
   playUntil(g, () => g.player.action, 3);
   assert.equal(g.player.action?.obj, spot);
@@ -878,13 +901,13 @@ test("best spots you can't reach safely neither stall the mode nor bring news of
 
 test('a school is followed only somewhere safe', () => {
   const g = fresh();
+  const { first } = fishingCourse(g);
   g.inventory.add('fishing_rod', 1);
   g.skills.xp.fishing = xpAtTier(14);
   assert.ok(startLifeSkill(g, 'fishing'));
   const pool = arrive(g);
-  assert.equal(pool.objId, 'tilapia_spot');
-  const other = nearestOf(g, pool.objId, g.playerTile(), (o) => o !== pool && near(o, g.player) <= 10);
-  assert.ok(other, 'another tilapia pool close by');
+  assert.equal(pool, first);
+  const other = g.world.addObject(pool.objId, pool.x + 10, pool.y);
   g.fishSchools.rand = () => 0.99;
   // A monster that would set on you by the other pool: auto gather used to follow
   // a school there all the same, by a plain walk.

@@ -28,6 +28,7 @@ import { edgeOpen } from '../engine/pathfinding.js';
 import { gatherSources } from './skillguide.js';
 import { zoneLevel } from '../data/world.js';
 import { OBJECTS } from '../data/objects.js';
+import { fishingPool, siteLevel, TACKLE, weightedFishXp } from '../data/fishingWaters.js';
 import { planTravel } from './travel.js';
 import { gatherAccess } from './gatheraccess.js';
 
@@ -37,7 +38,7 @@ export const NEAR_UNLOCK = 2;
 // Gathering skills the card can walk you to (each has placed objects).
 const GO_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'thieving', 'agility', 'foraging', 'farming', 'freeganism'];
 // The skill card's verb for each.
-const VERB = { woodcutting: 'Chop', mining: 'Mine', hunter: 'Trap', thieving: 'Steal from', agility: 'Run', foraging: 'Forage at', farming: 'Harvest at', freeganism: 'Reclaim from' };
+const VERB = { woodcutting: 'Chop', mining: 'Mine', fishing: 'Fish at', hunter: 'Trap', thieving: 'Steal from', agility: 'Run', foraging: 'Forage at', farming: 'Harvest at', freeganism: 'Reclaim from' };
 /** What to do there, e.g. "Chop Oak tree", "Catch Raw anchovy at an anchovy shoal". */
 const doText = (src) => (src.spot ? `${src.skill === 'diving' ? 'Dive for' : src.skill === 'archaeology' ? 'Dig up' : 'Catch'} ${src.name} at ${/^[aeiou]/i.test(src.spot) ? 'an' : 'a'} ${src.spot.toLowerCase()}` : `${VERB[src.skill] || 'Work'} ${src.name}`);
 
@@ -115,11 +116,12 @@ export function nextQuest(game) {
 /** The best source of `skill` you can work now (your level, and a tool you
  *  carry or wear), with the nearest placed object of it: { src, obj } or null. */
 export function bestSource(game, skill, filter = null) {
-  const p = game.playerTile();
+  const p = game.playerTile(), access = skill === 'fishing' ? gatherAccess(game) : null;
   for (const src of workable(game, skill)) {
     const ids = new Set(src.objIds);
     let obj = null;
-    for (const o of game.world.objects) if (ids.has(o.objId) && !o.depleted && (!obj || dist(o, p) < dist(obj, p))) obj = o;
+    for (const o of game.world.objects) if (ids.has(o.objId) && !o.depleted && (!obj || dist(o, p) < dist(obj, p))
+      && (!access || (!specialNode(o) && !access(o)))) obj = o;
     if (obj) return { src, obj };
   }
   return null;
@@ -144,14 +146,41 @@ function workable(game, skill, lvl = game.skills.level(skill)) {
   // pack. A later search sees any new tools or newly unlocked tiers.
   const tools = new Map();
   const hasTool = (t) => { if (!tools.has(t)) tools.set(t, game.hasTool(t)); return tools.get(t); };
+  if (skill === 'fishing') {
+    if (!hasTool('rod')) return [];
+    // The lowest catch sets the entry requirement, not the value of a water.
+    // Rank the actual mix on this tackle. Identical catches (e.g. Egi) go
+    // to the nearest water first rather than an arbitrary catalogue entry.
+    let rows = gatherSources(game).filter((s) => s.skill === skill && s.available && s.level <= lvl);
+    if (lvl < game.skills.level(skill)) rows = rows.map((s) => {
+      const pool = s.pool.filter((c) => c.level <= lvl);
+      return { ...s, pool, xp: weightedFishXp(pool) };
+    });
+    const p = game.playerTile?.(), closest = new Map();
+    const distance = (s) => {
+      if (!p || !game.world?.objects) return 0;
+      if (!closest.has(s)) {
+        let d = Infinity;
+        for (const o of nodesOf(game.world, s.objIds)) if (!specialNode(o) && !o.depleted) d = Math.min(d, dist(o, p));
+        closest.set(s, d);
+      }
+      return closest.get(s);
+    };
+    return rows.sort((a, b) => b.xp - a.xp || distance(a) - distance(b));
+  }
   return gatherSources().filter((s) => s.skill === skill && s.objIds?.length && s.level <= lvl && (!s.tool || hasTool(s.tool)))
     .sort((a, b) => b.level - a.level);
 }
 /** The best source of `skill` your level and tools allow, wherever it is (null for none). */
 export const bestWorkable = (game, skill) => workable(game, skill)[0] || null;
-/** The level of the best source you can work at `node` (0 for none): what it's worth to the mode. */
+/** The level of the best source you can work at `node` (0 for none). */
 export function gatherLevel(game, skill, node) {
   return node ? workable(game, skill).find((s) => s.objIds.includes(node.objId))?.level || 0 : 0;
+}
+/** Waters can improve without their entry level changing. */
+export function gatherValue(game, skill, node) {
+  if (skill !== 'fishing') return gatherLevel(game, skill, node);
+  return node ? weightedFishXp(fishingPool(game, node.def)) : 0;
 }
 /** Whether a region is safe for you to gather in or walk through (above). */
 function safeZones(game) {
@@ -423,9 +452,29 @@ export function bestGatherPick(game, skill) {
   return null;
 }
 
+/** A new species can open at a water the player already visits. */
+export function fishUnlock(game, from, to) {
+  const tackle = game.fishingTackle || 'grub';
+  const bait = TACKLE[tackle]?.itemId;
+  if (bait && !game.inventory.count(bait)) return null;
+  let next;
+  for (const s of gatherSources()) {
+    if (s.skill !== 'fishing') continue;
+    for (const f of s.gives) {
+      if (!f.fromFish && f.level > from && f.level <= to && f.tackles?.includes(tackle) && siteLevel(OBJECTS[s.key], tackle) <= to
+        && (!next || f.level < next.level)) next = { ...s, name: getItem(f.id).name, level: f.level };
+    }
+  }
+  return next;
+}
+
 /** The next new source a skill opens, if it is within NEAR_UNLOCK levels: { src, gap } or null. */
 export function nearUnlock(game, skill) {
   const lvl = game.skills.level(skill);
+  if (skill === 'fishing') {
+    const next = fishUnlock(game, lvl, lvl + NEAR_UNLOCK);
+    return next ? { src: next, gap: next.level - lvl } : null;
+  }
   const next = gatherSources().find((s) => s.skill === skill && s.objIds?.length && s.level > lvl);
   return next && next.level - lvl <= NEAR_UNLOCK ? { src: next, gap: next.level - lvl } : null;
 }
@@ -512,7 +561,8 @@ export function runGoal(game, goal) {
   if (goal.kind === 'purse') { game.ui?.openCoinPurse?.('kampong'); return true; }
   if (goal.kind === 'skill') {
     // The spot may have run dry since the card was drawn: pick again if so.
-    const o = goal.obj && !goal.obj.depleted ? goal.obj : bestSource(game, goal.skill)?.obj;
+    const o = goal.obj && !goal.obj.depleted && (goal.skill !== 'fishing' || !gatherAccess(game)(goal.obj))
+      ? goal.obj : bestSource(game, goal.skill)?.obj;
     if (!o) { game.msg(`There's nothing for ${skillName(goal.skill)} I can take you to right now.`, 'system'); return false; }
     return game.goToObject(o);   // MRT hop, the long walk and the first swing (game.js)
   }

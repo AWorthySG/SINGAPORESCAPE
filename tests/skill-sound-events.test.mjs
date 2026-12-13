@@ -40,7 +40,7 @@ test('successful gathers have one cue for each skill, including a trophy catch',
   const cases = [
     ['woodcutting', resolveWoodcut, find(game, 'tree')],
     ['mining', resolveMine, find(game, 'copper_rock')],
-    ['fishing', resolveFish, find(game, 'fishing_spot')],
+    ['fishing', resolveFish, find(game, 'kampong_pond')],
     ['hunter', resolveHunt, match((o) => o.def.type === 'hunt' && o.def.level <= 50)],
     ['diving', resolveDive, match((o) => o.def.type === 'dive' && o.def.catches[0].level === 1)],
     ['archaeology', resolveExcavate, match((o) => o.def.type === 'dig' && o.def.catches[0].level === 1)],
@@ -52,7 +52,7 @@ test('successful gathers have one cue for each skill, including a trophy catch',
     assert.deepEqual(workSounds(sounds), [`gather:${skill}`]);
   }
   sounds.length = 0;
-  withRandom(0, () => resolveFish(game, { obj: find(game, 'fishing_spot') }));
+  withRandom(0, () => resolveFish(game, { obj: cases[2][2] }));
   assert.deepEqual(workSounds(sounds), ['gather:fishing']);
   sounds.length = 0;
   resolveDive(game, { obj: cases[4][2], surface: 2 });
