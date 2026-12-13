@@ -74,3 +74,25 @@ export function spaceResources(rows, key = 'level', convert = resourceLevel) {
 }
 
 export const spaceWorkshop = (rows, key = 'level') => spaceResources(rows, key, workshopLevel);
+
+// Apply after level spacing and individual XP adjustments, once per skill
+// and comparable action. Preserve the best existing reward at each unlock,
+// raising ties or dips between tiers. The original row order matters for
+// recipes, auto gathering and drop tables, so sort only the distinct levels.
+export function alignResourceXp(rows, xpKey = 'xp', levelKey = 'level') {
+  const byLevel = new Map();
+  for (const row of rows) {
+    const level = row[levelKey], xp = row[xpKey];
+    if (!Number.isFinite(level) || !Number.isFinite(xp) || xp <= 0) continue;
+    byLevel.set(level, Math.max(byLevel.get(level) || 0, xp));
+  }
+  let last = 0;
+  for (const level of [...byLevel.keys()].sort((a, b) => a - b)) {
+    last = Math.max(byLevel.get(level), last + 1);
+    byLevel.set(level, last);
+  }
+  for (const row of rows) {
+    if (row[xpKey] > 0 && byLevel.has(row[levelKey])) row[xpKey] = byLevel.get(row[levelKey]);
+  }
+  return rows;
+}
