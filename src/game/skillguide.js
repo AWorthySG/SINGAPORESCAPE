@@ -11,7 +11,7 @@ import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem, wearLevel } from '../data/items.js';
 import { encounterSignatureDrops } from '../data/fieldEncounters.js';
 import { combatDropChance } from '../data/combatDrops.js';
-import { ARMOUR_FAMILY, CLASSES, CLASS_BY_ID, classGearOptions, equivalentArmour } from '../data/classes.js';
+import { ARMOUR_FAMILY, CLASSES, CLASS_BY_ID, canWield, classGearOptions, equivalentArmour, equivalentWeapon } from '../data/classes.js';
 import { QUESTS } from '../data/quests.js';
 import { SMELT, SMITH } from '../data/smithing.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -568,20 +568,34 @@ function bossClassGear() {
   return _bossClassGear;
 }
 
-/** Some family-specific armour is only listed in monster tables as its equivalent. */
-function armourConversionSources(id, family) {
-  const classIds = CLASSES.filter((cls) => ARMOUR_FAMILY[cls.id] === family).map((cls) => cls.id);
+// Some levels have no boss to roll a class's gear. A monster can still drop
+// it through the same class substitution that Game.rollDrops applies.
+const conversionSources = new Map();
+function classConversionSources(id, { family, weaponType }) {
+  if (conversionSources.has(id)) return conversionSources.get(id);
+  const classes = CLASSES.filter((cls) => weaponType ? cls.weapon === weaponType : ARMOUR_FAMILY[cls.id] === family);
+  if (!classes.length) return [];
+  const required = wearLevel(id);
   const matches = new Map();
   for (const [base, drops] of dropIndex()) {
-    const original = ITEMS[base]?.equip?.family;
-    if (!original || original === family || equivalentArmour(base, family) !== id) continue;
+    const eq = ITEMS[base]?.equip;
+    if (!eq || base === id || wearLevel(base) < required) continue;
+    let eligible = classes;
+    if (weaponType) {
+      if (!eq.weaponType || equivalentWeapon(base, weaponType) !== id) continue;
+      eligible = classes.filter((cls) => !canWield(cls.id, eq.weaponType));
+      if (!eligible.length) continue;
+    } else if (!eq.family || eq.family === family || equivalentArmour(base, family) !== id) continue;
+    const classIds = eligible.map((cls) => cls.id);
     for (const { npcId, name, level } of drops) {
       // Only ordinary table rolls convert. Named rewards are awarded separately.
       if (matches.has(npcId) || !getNpc(npcId).dropTable?.some((d) => d.id === base)) continue;
       matches.set(npcId, { kind: 'matchedGear', npcId, name, level, classIds, convertedFrom: base });
     }
   }
-  return [...matches.values()].sort((a, b) => a.level - b.level);
+  const sources = [...matches.values()].sort((a, b) => a.level - b.level);
+  conversionSources.set(id, sources);
+  return sources;
 }
 
 /** Every way to get an item: [{ kind, ... }]. Kinds: node (a gathering source),
@@ -718,9 +732,11 @@ export function itemEntry(id) {
   }
   const equip = ITEMS[id]?.equip;
   if (equip && !ITEMS[id].tool) {
-    const boss = bossClassGear().get(id);
-    if (boss) sources.push(...boss);
-    else if (!sources.length && equip.family) sources.push(...armourConversionSources(id, equip.family));
+    const boss = bossClassGear().get(id) || [];
+    if (!sources.length && (equip.family || equip.weaponType)) {
+      const direct = new Set(boss.map((s) => s.npcId));
+      sources.push(...boss, ...classConversionSources(id, equip).filter((s) => !direct.has(s.npcId)));
+    } else sources.push(...boss);
   }
   return { id, name: name(id), cat: resourceCat(id), sources, recipes, then, other,
     noUse: !recipes.length && !other.some((o) => o.kind !== 'shrine') };
