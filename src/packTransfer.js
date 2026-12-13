@@ -2,11 +2,11 @@
 // installer writes caches, publishes records or changes download priority.
 const INSTALL_QUERY = '__awa_content_pack';
 
-l?.aborted) throw new DOMException('The download was cancelled.', 'AbortError');
+export function stopIfAborted(signal) {
+  if (signal?.aborted) throw new DOMException('The download was cancelled.', 'AbortError');
 }
 
-async function writePack(signal, action) {
- async function matchesHash(body, expected) {
+async function matchesHash(body, expected) {
   const digest = await crypto.subtle.digest('SHA-256', await body.arrayBuffer());
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('') === expected;
 }
