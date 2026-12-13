@@ -4,26 +4,26 @@
 // beside "+N xp each"; src/game/foryou.js picks training spots by it).
 // Worked out from the game's own rules rather than by running the game, so it
 // is cheap enough for every row of a long list. Its numbers come from where
-// each rule lives (the chances in skilling.js, jackpot.js, fishschool.js,
+// each rule lives (the chances in skilling.js, jackpot.js, fishingWaters.js,
 // levelhaul.js, gathering.js, Game's thieving), so a change there moves the
 // figure too.
 //
-//  - Gathering rolls once a tick, plus an extra roll whenever GATHER_SPEED's
+//  - Most gathering rolls once a tick, plus an extra roll whenever GATHER_SPEED's
 //    share and the tool's add up to one (game.js _tickContinuous, tools.js
 //    toolSpeed), with the best tool of its kind you carry or wield (none: the
 //    plain tool, 0%), and the skill unlocks' quick actions on top. Life skills
 //    never fail, so every roll pays, as Skills.addXp adds it (XP_RATE and the
 //    life-skill boost at your level).
 //  - What a roll pays: its XP, a big catch or trophy fish, a gem, and now and
-//    then the whole tree, seam, school or flock at once (jackpot.js: ten times
-//    what is left in the tree or rock, or 10-140 fish or catches), which is
+//    then the whole tree, seam or flock at once (jackpot.js: ten times
+//    what is left in the tree or rock, or 10-140 catches), which is
 //    most of an hour.
-//    Each tick of gathering adds a chance of your level's bonus haul
+//    Each productive tick adds a chance of your level's bonus haul
 //    (levelhaul.js) and of a lucky find, and a gathering streak adds up to 10%
 //    to all of it (gathering.js).
-//  - Fishing: a spot never runs dry, and every few minutes a school passes
-//    (fishschool.js): counted are the ones that come to your kind of spot
-//    where its spots lie best for it, auto gather following them.
+//  - Fishing advances a cast over multiple ticks. Its normal rate uses the
+//    selected tackle and assumes a steady supply. Temporary schools change
+//    the species and double the pace only at one tile, so they are excluded.
 //  - Trees, rocks and traps run dry. A visit lasts until the stock runs out (a
 //    double uses one more up for no more XP, a whole tree or seam takes the
 //    rest, an unlock may keep it standing) and the rolls left in the tick it
@@ -45,7 +45,7 @@ import { specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { XP_RATE, TICK_MS, GATHER_SPEED, GATHER_RATE_MULT } from '../config.js';
 import { resourceXpMult } from './skillset.js';
 import { OBJECTS } from '../data/objects.js';
-import { TACKLE, fishingPool, siteLevel } from '../data/fishingWaters.js';
+import { TACKLE, fishingCastRate, fishingPool } from '../data/fishingWaters.js';
 import { ITEMS } from '../data/items.js';
 import { pickpocketXp, stallChance, STALL_STUN_TICKS } from './game.js';
 import { thievingXpMult } from './thieving.js';
@@ -54,7 +54,6 @@ import { hunterXpMult } from './culling.js';
 import { unlockFx } from './skillunlocks.js';
 import { TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, doubleChance, gemChance, extraChance, GEM_XP, trophyChance, bigCatchChance, fishCatchXp, usesFishingBait } from './skilling.js';
 import { NODE_JACKPOT, jackpotChance, jackpotBase, SEAM_MULT, HUNT_STOCK } from './jackpot.js';
-import { FISH_SCHOOL, WILD_STOCK, SCHOOL_GAP, SCHOOL_HAUL, SCHOOL_NEAR, SCHOOL_AUTO, SCHOOL_SAME_KIND, passingSchoolSize } from './fishschool.js';
 import { LEVEL_HAUL, levelHaulPct } from './levelhaul.js';
 import { GATHER_FUN, STREAK_GAP_TICKS, streakXpMult, luckyChance, LUCKY_XP_MULT, nodeXp } from './gathering.js';
 import { TOOL_NAMES } from './skillguide.js';
@@ -296,49 +295,6 @@ function fishMean(pool, value) {
   return weight ? sum / weight : 0;
 }
 
-/** Cache positions only. Changing tackle can open a completely different set of waters. */
-const SPOTS = new WeakMap();
-function fishSpots(game) {
-  let list = SPOTS.get(game);
-  if (!list) {
-    list = (game.world?.objects || []).filter((o) => o.def?.type === 'fishing' && o.def.catches && !o.worldEvent)
-      .map((o) => ({ o, objId: o.objId, x: o.x, y: o.y }));
-    SPOTS.set(game, list);
-  }
-  return list;
-}
-
-/** The share of passing schools that come to a spot of this kind you'd be
- *  fishing, where its spots lie best for it (fishschool.js spawn): a school
- *  picks a spot near you that your level can fish, mostly one of your kind
- *  while you fish, and auto gather follows one that lands close by. */
-const SHARES = new WeakMap();
-function schoolShare(game, objId, lvl) {
-  const tackle = game.fishingTackle || 'grub';
-  const ok = fishSpots(game).filter((p) => siteLevel(p.o.def, tackle) <= lvl);
-  const key = `${objId}:${tackle}:${ok.length}`;
-  let m = SHARES.get(game);
-  if (!m) { m = new Map(); SHARES.set(game, m); }
-  if (!m.has(key)) {
-    let best = 0;
-    for (const s of ok) {
-      if (s.objId !== objId) continue;
-      const near = ok.filter((p) => cheb(p, s) <= SCHOOL_NEAR);
-      const same = near.filter((p) => p.objId === objId).length;
-      const follow = near.filter((p) => p.objId === objId && cheb(p, s) <= SCHOOL_AUTO).length;
-      best = Math.max(best, SCHOOL_SAME_KIND * follow / same + (1 - SCHOOL_SAME_KIND) * follow / near.length);
-    }
-    m.set(key, best);
-  }
-  return m.get(key);
-}
-/** A passing school's size for you on average (its roll grown by your level and tool). */
-function schoolSize(lvl, tb) {
-  let sum = 0;
-  for (let r = SCHOOL_HAUL[0]; r <= SCHOOL_HAUL[1]; r++) sum += passingSchoolSize(r, lvl, tb);
-  return sum / (SCHOOL_HAUL[1] - SCHOOL_HAUL[0] + 1);
-}
-
 /** XP an hour at a skill-guide source (skillguide.js gatherSources) for the
  *  player as they are now, or null where there's no honest figure:
  *  { perHour, why (what it counts, plain text), parts ({ name: share of the hour }) }. */
@@ -360,17 +316,17 @@ export function xpRate(game, s) {
   const findXp = Math.round(nodeXp(def || {}, lvl, game.fishingTackle) * LUCKY_XP_MULT);
 
   // A gathering hour from its pieces, each in XP a tick before the rates: what
-  // the rolls pay, whole trees, seams or schools, passing schools, then each
+  // the rolls pay, whole trees, seams or flocks, then each productive
   // gathering tick's bonus haul and lucky find (and Mining's gems), all lifted
   // by the streak. `run`: gathering ticks before a gap ends the streak.
-  const gathered = ({ rolls, whole = 0, schools = 0, gems = 0, gatherTicks, haulXp = s.xp, run = Infinity, also = [] }, text) => {
+  const gathered = ({ rolls, whole = 0, gems = 0, gatherTicks, haulXp = s.xp, run = Infinity, also = [] }, text) => {
     const st = streakOf(run);
-    const p = { rolls, whole, schools, haul: gatherTicks * haul * haulXp, finds: gatherTicks * st.lucky * findXp + gems };
+    const p = { rolls, whole, haul: gatherTicks * haul * haulXp, finds: gatherTicks * st.lucky * findXp + gems };
     const raw = Object.values(p).reduce((a, b) => a + b, 0);
     const parts = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, raw ? v / raw : 0]));
     const counted = [classRate > 1 && `your class's +${Math.round((classRate - 1) * 100)}% gathering speed`,
       whole && `whole ${WHOLE_RESOURCES[s.skill]} at once (${pct(parts.whole)} of it)`,
-      schools && `passing schools (${pct(parts.schools)})`, ...also, haul && 'your level\'s bonus haul', gems && 'gems', st.lucky && 'lucky finds',
+      ...also, haul && 'your level\'s bonus haul', gems && 'gems', st.lucky && 'lucky finds',
       st.mult > 1 && `a gathering streak (+${Math.round((st.mult - 1) * 100)}%)`].filter(Boolean);
     return { perHour: raw * st.mult * rate * TICKS_AN_HOUR, parts,
       why: `${cap(text)}.${counted.length ? ` Counted: ${list(counted)}.` : ''} ${onTop(s, def)}` };
@@ -391,20 +347,17 @@ export function xpRate(game, s) {
     const t = toolFor(game, def.tool || 'rod');
     const tackle = TACKLE[game.fishingTackle || 'grub'];
     const trophy = Math.min(1, trophyChance(t)), big = Math.min(1, bigCatchChance(game, lvl, t, usesFishingBait(game)));
-    const per = rollsPerTick(t);
-    // High-level species can have different trophy XP and school odds.
-    // Weight their expected rewards, not a product of two separate means.
+    // Quick cast can pay for a second fish on the same tick. The streak,
+    // lucky-find and level-haul rolls still happen only once that tick.
+    const pace = fishingCastRate(t.speed, classRate);
+    const casts = pace * (1 + quick);
     const trophyXp = fishMean(pool, (c) => fishCatchXp(game, def, c, true));
-    const wildXp = NODE_JACKPOT.on ? fishMean(pool, (c) => fishCatchXp(game, def, c) * jackpotChance(t.find, lvl, c.level))
-      * SEAM_MULT * (WILD_STOCK[0] + WILD_STOCK[1]) / 2 : 0;
-    // A cast that nets a passing school returns before the wild school roll.
-    const passing = FISH_SCHOOL.on ? schoolShare(game, id, lvl) / ((SCHOOL_GAP[0] + SCHOOL_GAP[1]) / 2) : 0;
-    const schools = passing ? passing * schoolSize(lvl, t) * x : 0;
+    const expected = trophy * trophyXp + (1 - trophy) * x * (1 + big);
     const period = game.isNight?.() ? 'at night' : 'by day';
     const bait = tackle.itemId ? ' with enough bait for the hour' : '';
-    return gathered({ rolls: per * (trophy * trophyXp + (1 - trophy) * x * (1 + big)), whole: (per - passing) * wildXp,
-      schools, gatherTicks: 1, haulXp: x },
-      `${t.text} and ${tackle.name} ${period}, about ${fmt(per * TICKS_AN_HOUR)} casts an hour${bait}. Weighted across ${pool.length} species at your level, including trophies and big catches`);
+    const bonuses = list(['trophies', 'big catches', quick && 'Quick cast'].filter(Boolean));
+    return gathered({ rolls: casts * expected, gatherTicks: pace, haulXp: x },
+      `${t.text} and ${tackle.name} ${period}, about ${fmtS(1 / pace)} per cast and ${fmt(casts * TICKS_AN_HOUR)} casts an hour${bait}. Weighted across ${pool.length} species at your level, including ${bonuses}. Temporary schools halve the cast time and limit your catch to their species while present. The estimate uses normal conditions`);
   }
   if (s.skill === 'diving' && def) {
     // resolveDive: a find a roll while you're under (a better piece of gear's
@@ -499,7 +452,7 @@ export function xpRate(game, s) {
 const onTop = (s, def) => `Golden hours and rested XP come on top${GATHERING.has(s.skill)
   ? `, as do ${list([s.skill !== 'fishing' && def?.night && 'night bonuses', s.skill === 'hunter' && 'bait', 'daily contracts'].filter(Boolean))}` : ''}.`;
 const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
-const WHOLE_RESOURCES = { woodcutting: 'trees', fishing: 'schools', mining: 'seams', hunter: 'flocks', diving: 'reef beds', archaeology: 'rich layers', foraging: 'patches', farming: 'garden beds', freeganism: 'lots' };
+const WHOLE_RESOURCES = { woodcutting: 'trees', mining: 'seams', hunter: 'flocks', diving: 'reef beds', archaeology: 'rich layers', foraging: 'patches', farming: 'garden beds', freeganism: 'lots' };
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const list = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] || '');

@@ -27,7 +27,7 @@ export const EVENT_KINDS = {
   },
   shoal: {
     name: 'Rare fish shoal', icon: '🐟', colour: '#5ad1ff', secs: 240, skill: 'fishing',
-    blurb: (e) => `A rare shoal is running off ${e.place}: double Fishing XP and bonus fish while it lasts.`,
+    blurb: (e) => `A rare shoal is running off ${e.place}! Catch only ${e.species || 'the schooling fish'} in half the usual time.`,
   },
   meteor: {
     name: 'Meteor strike', icon: '☄', colour: '#ffb347', secs: 240, skill: 'mining',

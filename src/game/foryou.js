@@ -3,7 +3,7 @@
 //
 //  - Training: for each life skill, the best node or recipe at your level and
 //    its XP an hour, best first. A node's is the skill guide's (xprate.js: an
-//    hour of auto gather there, with whole trees, seams and schools, walking
+//    hour of auto gather there, with timed casts, trees, seams, walking
 //    and regrowth counted), so the two windows agree. Instant recipes use
 //    an explicit comparison volume. Courses quote a crossing, not a pace.
 //  - Hunting: monsters near your fight level whose race your weapon is strong
@@ -13,7 +13,9 @@
 import { getItem } from '../data/items.js';
 import { getNpc } from '../data/npcs.js';
 import { weaponsFor, raceOf, RACES, weaponTypeName } from '../data/races.js';
-import { CLASS_BY_ID } from '../data/classes.js';
+import { CLASS_BY_ID, classGatheringRate } from '../data/classes.js';
+import { fishingCastRate } from '../data/fishingWaters.js';
+import { toolBonus } from './tools.js';
 import { XP_RATE, LIFE_XP_BOOST, GATHER_SPEED, GATHER_RATE_MULT, MAKE_SPEED } from '../config.js';
 import { GATHER_SKILL } from './gathering.js';
 import { resourceXpMult } from './skillset.js';
@@ -42,7 +44,8 @@ const nodeSkills = new Set(Object.values(GATHER_SKILL));
 export function xpPerHour(game, skill, xp) {
   const each = game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, xp, 'resource') : xp * XP_RATE * LIFE_XP_BOOST * resourceXpMult(skill);
   const handPicked = skill === 'foraging' || skill === 'farming' || skill === 'freeganism';
-  const pace = handPicked ? GATHER_RATE_MULT : nodeSkills.has(skill) ? GATHER_SPEED : MAKE_SPEED;
+  const pace = skill === 'fishing' ? fishingCastRate(toolBonus(game, 'rod').speed, classGatheringRate(game?.jobClass, skill))
+    : handPicked ? GATHER_RATE_MULT : nodeSkills.has(skill) ? GATHER_SPEED : MAKE_SPEED;
   return Math.round(each * TICKS_AN_HOUR * pace);
 }
 

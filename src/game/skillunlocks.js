@@ -187,7 +187,7 @@ export function runSkillAction(game, a, resolver, quickCast = false) {
     }
   } else {
     const before = bagCounts(game);
-    WHOLE_HAUL.got = haul;   // a whole tree, seam, school or flock in it (jackpot.js)
+    WHOLE_HAUL.got = haul;   // a whole tree, seam or flock in it (jackpot.js)
     try { going = resolver(); } finally { WHOLE_HAUL.got = null; }
     const after = bagCounts(game);
     for (const [id, n] of after) if (n > (before.get(id) || 0)) gained.push([id, n - (before.get(id) || 0)]);
@@ -200,9 +200,8 @@ export function runSkillAction(game, a, resolver, quickCast = false) {
     let double = fx.double || 0;
     if (c && game.inventory.count(c.id) > 0) { game.inventory.remove(c.id, 1); double += c.double; }
     if (a.type === 'fish' && spent.some(([id]) => id === 'feather_lure')) double += FEATHER_LURE_DOUBLE;
-    // Copy what the gather itself gave, never a whole tree, seam, school or
-    // flock that came with it (jackpot.js): copying those once turned a double
-    // tuna into hundreds.
+    // Only the original gather can double. Whole trees, seams and flocks
+    // are tracked separately (jackpot.js).
     const plain = gained.map(([id, n]) => [id, n - (haul.get(id) || 0)]).filter(([, n]) => n > 0);
     const main = doubleOf(a, plain);
     if (roll(game, double) && main && game.inventory.canAdd(main[0], main[1]) >= main[1]) {

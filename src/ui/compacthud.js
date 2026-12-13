@@ -6,7 +6,7 @@ import { onRedraw, setText, setHidden, setAttr } from './uifx.js';
 import { TOOL_KIND } from '../data/tooltiers.js';
 import { autoUpgradeBlock } from '../game/autoupgrade.js';
 import { mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
-import { currentTackleLabel } from './fishingui.js';
+import { currentTackleLabel, schoolStatus } from './fishingui.js';
 import { skillIconSVG } from '../render/icons.js';
 import { shortcutLabel } from '../data/keyboard.js';
 
@@ -112,7 +112,7 @@ export class CompactHud {
     this._autoKey = '';
     this.game.bus.on('chat', (p) => this.onChat(p || {}));
     const draw = () => this.tick();
-    for (const ev of ['tick', 'autobattle', 'autogather', 'autoquest', 'auto-upgrades', 'route']) onRedraw(ui, ev, draw);
+    for (const ev of ['tick', 'autobattle', 'autogather', 'autoquest', 'auto-upgrades', 'route', 'fishschool']) onRedraw(ui, ev, draw);
   }
 
   onChat({ text, cls }) {
@@ -274,7 +274,10 @@ export class CompactHud {
     const p = this.game.player;
     const card = lifeCardText(activity, { acting: !!p?.action, walking: !!p?.action && p.path?.length > 0 });
     const tackle = card.skill === 'fishing' ? currentTackleLabel(this.game) : '';
-    const key = `${card.skill}|${card.target}|${card.status}|${tackle}`;
+    const casting = tackle && p?.action?.type === 'fish' && !p.path?.length;
+    const progress = casting ? Math.floor(100 * (p.action.castProgress || 0)) : null;
+    const school = casting && schoolStatus(this.game, p.action.obj);
+    const key = `${card.skill}|${card.target}|${card.status}|${tackle}|${progress}|${school?.fishId}|${school?.seconds}`;
     if (key === this._lifeKey) return;
     this._lifeKey = key;
     const el = this._lifeCurrent;
@@ -285,12 +288,17 @@ export class CompactHud {
         + '<span class="lc-status" aria-hidden="true"><i></i><span></span></span>';
       this._lifeParts = { skill: el.querySelector('.lc-skill'), target: el.querySelector('.lc-target'), status: el.querySelector('.lc-status > span') };
     }
-    setText(this._lifeParts.skill, card.name);
-    setText(this._lifeParts.target, card.target);
-    const casting = tackle && p?.action?.type === 'fish' && !p.path?.length;
-    setText(this._lifeParts.status, casting ? `${tackle} ›` : card.status);
+    // Show the school on the existing activity card. The ring around the
+    // icon is progress towards the next catch, separate from the buff timer.
+    el.classList.toggle('lc-casting', !!casting);
+    el.classList.toggle('lc-school', !!school);
+    if (casting) el.style?.setProperty?.('--lc-cast', `${progress}%`);
+    setText(this._lifeParts.skill, school ? `School · ${card.target}` : card.name);
+    setText(this._lifeParts.target, school ? school.name : card.target);
+    setText(this._lifeParts.status, school ? `½ time · ${school.seconds}s ›` : casting ? `${tackle} ›` : card.status);
     const action = tackle ? `${tackle} · Choose bait or lure` : `Open the ${card.name} guide`;
-    setAttr(el, 'aria-label', `${card.label}, ${card.status} ${action}`);
-    setAttr(el, 'title', `${card.label} · ${action}`);
+    const buff = school ? `School of ${school.name} only · Half cast time · ${school.seconds}s left · ` : '';
+    setAttr(el, 'aria-label', `${card.label}, ${casting ? 'Cast ' + progress + '%' : card.status} ${buff}${action}`);
+    setAttr(el, 'title', `${card.label} · ${buff}${action}`);
   }
 }

@@ -255,16 +255,16 @@ export function resolveFish(game, action) {
   const tool = def.tool || 'rod';
   if (!game.hasTool(tool)) { game.msg(toolTooHighMsg(game, tool) || `You need ${aOrAn(FISH_TOOL_NAME[tool] || tool)} to fish here.`); return false; }
   const lvl = game.skills.level('fishing');
-  // Snapshot before spending the final bait. A school belongs to this cast
-  // even when the next cast would require fresh supplies or a different lure.
+  // Re-evaluate at the moment the line comes in, including for Quick cast.
   const eligible = fishingPool(game, def);
   if (!eligible.length) { game.msg(tackleReason(game, def) || 'You cannot catch anything here with this tackle.'); return false; }
-  if (action.releaseCatch && --action.releaseTicks > 0) return true;
+  const school = game.fishSchools?.at(obj);
   const egi = game.fishingTackle === 'egi';
-  const oddity = !action.releaseCatch && !egi && Math.random() < 0.03;
+  const oddity = !action.releaseCatch && !school && !egi && Math.random() < 0.03;
   // Bag contents never change the published odds. Only pay for a cast if
   // the actual fish fits, and give the fish priority over incidental finds.
-  const pick = weightedPick(eligible);
+  const pick = school ? eligible.find(c => c.id === school.fishId) : weightedPick(eligible);
+  if (!pick) { game.msg('Your tackle cannot catch this school. Choose another lure or bait.'); return false; }
   if (!action.releaseCatch && game.inventory.canAdd(pick.id, 1) < 1) {
     game.msg('Your inventory is too full to hold any more fish.'); return false;
   }
@@ -310,8 +310,7 @@ export function resolveFish(game, action) {
       'game', { kind: 'gather', name: nm, quantity: n + Number(three) });
   }
   game.bus.emit('sfx', 'gather:fishing');
-  game.fishSchools?.onCatch(obj, 1, pick.id, eligible);
-  if (!egi) awardFieldFind(game, pick.id);
+  if (!school && !egi) awardFieldFind(game, pick.id);
   if (oddity) fishOddity(game, obj);
   return true; // fishing spots never deplete
 }

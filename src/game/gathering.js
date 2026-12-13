@@ -192,11 +192,13 @@ export class Gathering {
     else if (skill === 'mining') {
       let r = this.rand() * GEM_TABLE.reduce((s, e) => s + e.weight, 0);
       item = GEM_TABLE.find((e) => (r -= e.weight) < 0)?.id || GEM_TABLE[0].id;
-    } else if (skill === 'fishing' && g.fishingTackle !== 'egi') item = 'pearl';
+    } else if (skill === 'fishing' && g.fishingTackle !== 'egi' && !g.fishSchools?.at(obj)) item = 'pearl';
     else if (skill === 'hunter') { item = 'feather'; qty = 10 + Math.floor(this.rand() * 21); }
     else if (skill === 'diving') { item = 'seed_pearl'; qty = 1 + Math.floor(this.rand() * 3); }
     else if (skill === 'archaeology') { item = 'old_coin'; qty = 3 + Math.floor(this.rand() * 8); }
-    const xp = Math.round(nodeXp(def, g.skills.level(skill), g.fishingTackle) * LUCKY_XP_MULT);
+    const school = skill === 'fishing' && g.fishSchools?.at(obj);
+    const caught = school && def.catches.find(c => c.id === school.fishId);
+    const xp = Math.round((caught?.xp ?? nodeXp(def, g.skills.level(skill), g.fishingTackle)) * LUCKY_XP_MULT);
     g.inventory.add('coins', coins);
     if (item) g.inventory.add(item, qty);
     // The XP as it really lands (the rates, golden hours, this streak), not the listed amount.

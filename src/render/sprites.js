@@ -3755,7 +3755,7 @@ function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
   // Keep the same badge in reduced motion and during a visiting school.
   if (!low && still !== true && !still?.on) obj._fishCycle = f.cycle;
   const index = ((obj._fishCycle + obj.x + obj.y) >>> 0) % catches.length;
-  const id = catches[index].id;
+  const id = obj.schoolFish || catches[index].id;
   const img = id && itemIconImage(id);
   if (!img || !img.complete || !img.naturalWidth) return;
   const fish = worldCutout(img);

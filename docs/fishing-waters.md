@@ -10,3 +10,10 @@ Choose a water, fit a lure or bait, and see what can bite. The location sets the
 - [WildSingapore](https://www.wildsingapore.com/wildfacts/mollusca/cephalopoda/sqbigfin.htm) records bigfin reef squid (*Sepioteuthis lessoniana*) around southern seagrass, coral rubble and reefs. [A local eging report](https://baktao.blogspot.com/2014/05/eging-fishing-for-squids-at-labrador.html) and [Tsuribito's eging guide](https://web.tsuribito.co.jp/en/beginner/eging-for-beginners) informed the prawn-shaped Egi. In the game this jig and this squid are exclusive to each other. Longfin squid remain a different catch.
 
 Locations are fictionalised. Stocked ponds, offshore fish reachable from shore, fantasy species, availability, weights and the Egi restriction are gameplay choices. For real fishing, follow current signs, designated areas and local rules.
+
+## Casts and passing schools
+
+- A standard cast takes six game ticks (3.6 seconds). A passing school at the exact fishing spot doubles progress for the time it remains, so the same cast takes three ticks (1.8 seconds). Tool and class bonuses still apply. A partial cast keeps the progress already made when a school arrives or leaves.
+- The school picks one species from the unlocked catches for your tackle. During its visit every catch at that spot is that species, including a quick cast or catch-and-release. Moving to another spot or changing to incompatible tackle removes the benefit. Ordinary casting resumes when the school leaves.
+- There are no whole-school payouts. A completed cast uses the usual bait and can still give ordinary big catches, trophies and skill bonuses. The Fishing guide quotes sustained rates without a visiting school.
+- Use the bait and lure guide to look up all species and waters for a particular choice. Its lists come from the same catch rules as the game.

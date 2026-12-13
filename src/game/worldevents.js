@@ -5,7 +5,7 @@
 // region of the world, lasts a few minutes and is marked on the minimap, in
 // the chat, on a banner and in the quest journal (with a Go button). Kinds:
 //   invasion  monsters storm a town; defeat enough of them to drive them off
-//   shoal     a rare fish shoal by the shore: double XP and bonus fish
+//   shoal     a rare fish shoal by the shore: one species at twice the pace
 //   meteor    a fallen meteor to mine: rich ore and double XP until it crumbles
 //   escort    a lost merchant walks to safety; fight off the ambushes on his road
 //   rampage   a champion monster rampages through a region
@@ -27,7 +27,7 @@ import { fishingPool, WATER_SITES } from '../data/fishingWaters.js';
 import { getItem } from '../data/items.js';
 import { TERRAIN, zoneLevel } from '../data/world.js';
 import { findPath } from '../engine/pathfinding.js';
-import { chebyshev } from '../core/utils.js';
+import { chebyshev, weightedPick } from '../core/utils.js';
 import { TILE } from '../config.js';
 import { playIconHTML, EVENT_ICON } from '../render/icons.js';
 import { planTravel } from './travel.js';
@@ -337,11 +337,17 @@ export class WorldEvents {
     if (!spot) return false;
     const { base } = spot;
     const d = OBJECTS[base];
-    const def = { ...d, name: 'Rare fish shoal', label: 'Shoal', examine: `A glittering shoal in ${d.name}. Double XP while it lasts.`,
-      catches: d.catches.map((c) => ({ ...c, xp: c.xp * SKILL_XP_MULT,
-        ...(c.trophyXp != null ? { trophyXp: c.trophyXp * SKILL_XP_MULT } : {}) })),
+    const fish = weightedPick(fishingPool(g, d));
+    if (!fish) return false;
+    const species = getItem(fish.id).name.replace(/^Raw /, '');
+    // Keep the original water's eligibility rules. Only its temporary
+    // event object gets the school, leaving permanent banks untouched.
+    const def = { ...d, name: `${species} shoal`, label: 'Shoal', schoolFish: fish.id,
+      examine: `A glittering shoal at ${d.name}. Only ${species.toLowerCase()} bite, in half the usual time.`,
       tint: 'saturate(1.8) brightness(1.15) hue-rotate(-20deg)', worldEvent: true };
-    ev.objs.push(g.world.addObject(base, spot.x, spot.y, { def, worldEvent: true }));
+    ev.species = species;
+    const eventSchool = { fishId: fish.id, from: ev.startTick, until: ev.endTick };
+    ev.objs.push(g.world.addObject(base, spot.x, spot.y, { def, eventSchool, worldEvent: true }));
     Object.assign(ev, { x: spot.x, y: spot.y, need: GATHER_GOAL, level: g.skills.level('fishing') });
     return true;
   }
@@ -510,7 +516,7 @@ export class WorldEvents {
       ev.gathers++;
       ev.have = Math.min(ev.need, ev.gathers);
       if (ev.charges !== undefined) ev.charges--;
-      if (Math.random() < BONUS_CATCH) { g.inventory.add(first, 1); g.msg(`Event bonus: +1 ${getItem(first).name}!`, 'level'); }
+      if (ev.kind !== 'shoal' && Math.random() < BONUS_CATCH) { g.inventory.add(first, 1); g.msg(`Event bonus: +1 ${getItem(first).name}!`, 'level'); }
       if (ev.kind === 'meteor') { obj.depleted = false; obj.respawnTimer = 0; ev.remine = ev.charges > 0; }
       g.bus.emit('worldevents');
     }
@@ -646,6 +652,7 @@ export class WorldEvents {
     const trip = planTravel(g, [target], { range: 1 });
     if (!trip) { g.msg(`I can't find a path to the ${ev.name.toLowerCase()}.`, 'system'); return false; }
     const action = interact && GATHER_ACTION[ev.kind];
+    if (action === 'fish' && !g._checkFishingTackle(target)) return false;
     if (!action && !trip.path.length && !trip.st && !trip.ferry && !trip.boarding) {
       if (g.player.path.length) {
         g._autoLife = null;

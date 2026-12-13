@@ -17,7 +17,7 @@ import { FARMS, HOME_PEN } from './kampongkeeping.js';
 import { COMMUNITY_GARDENS, FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from './islandTrades.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { alignResourceXp, resourceLevel, spaceResources } from './resourcelevels.js';
-import { WATER_SITES, TACKLE, siteLevel } from './fishingWaters.js';
+import { WATER_SITES, TACKLE, siteLevel, FISH_CATCH_XP_MULT } from './fishingWaters.js';
 import { FOOD_COUNTERS } from './neighbourhoods.js';
 import { RECLAIM_SITES } from './freeganism.js';
 
@@ -1323,6 +1323,11 @@ for (const [skill, rows] of gatheringRows) {
   // meaningful gap between successive Mining levels, including new clays.
   if (skill === 'mining') alignResourceXp(rows, 'xp', 'level', { minStepPct: 5 });
   else alignResourceXp(rows);
+  // Shift XP from the old bulk school payouts into the individual fish.
+  // Apply once per species after tier alignment and the trophy coin snapshot.
+  if (skill === 'fishing') {
+    for (const c of rows) c.xp = Math.round(c.xp * FISH_CATCH_XP_MULT);
+  }
 }
 
 // Keep legacy templates addressable by id for the procedural placement pass,

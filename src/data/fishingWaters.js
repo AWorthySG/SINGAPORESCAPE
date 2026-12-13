@@ -1,6 +1,14 @@
 // Source notes in docs/fishing-waters.md. These waters describe the game's
 // geography, including stocked ponds and fantasy regions. No shop, inventory
 // or object imports here: both the world and the item catalogue use this file.
+// A cast advances only at the bank. Keep fractional progress between catches
+// so faster rods benefit at both speeds, even on the 600 ms simulation clock.
+export const FISH_CAST_TICKS = 6;
+export const FISH_CATCH_XP_MULT = 40;
+export function fishingCastRate(speed = 0, classRate = 1, school = false) {
+  return (1 + speed / 100) * classRate * (school ? 2 : 1) / FISH_CAST_TICKS;
+}
+
 const ids = (names) => names.trim().split(/\s+/).map(name => 'raw_' + name);
 const site = (name, label, water, fish, art) => ({ name, label, water, fish: ids(fish), art: 'obj-' + art });
 const fresh = (name, label, fish, art = 'rod_spot') => site(name, label, 'freshwater', fish, art);
@@ -107,7 +115,9 @@ function candidates(def, tackleId, level) {
 export function siteLevel(def, tackleId = 'grub') {
   if (!def?.water) return def?.catches?.[0]?.level ?? Infinity;
   const rows = candidates(def, tackleId, Infinity).sort((a, b) => a.level - b.level);
-  return rows[tackleId === 'egi' ? 0 : 1]?.level ?? Infinity;
+  const base = rows[tackleId === 'egi' ? 0 : 1]?.level ?? Infinity;
+  // A world-event shoal keeps a fixed species, even if you change tackle.
+  return def.schoolFish ? Math.max(base, rows.find(c => c.id === def.schoolFish)?.level ?? Infinity) : base;
 }
 
 export function selectCatches(def, tackleId = 'grub', level = 30000) {
@@ -117,7 +127,8 @@ export function selectCatches(def, tackleId = 'grub', level = 30000) {
   const rows = candidates(def, tackleId, level);
   if (rows.length < (tackleId === 'egi' ? 1 : 2)) return [];
   const rig = TACKLE[tackleId];
-  return rows.map(c => ({ ...c, weight: rig.weights[c.id] }));
+  const matches = def.schoolFish ? rows.filter(c => c.id === def.schoolFish) : rows;
+  return matches.map(c => ({ ...c, weight: rig.weights[c.id] }));
 }
 
 export function weightedFishXp(catches) {
@@ -137,6 +148,7 @@ export function tackleReason(game, def) {
   const id = game.fishingTackle || 'grub', rig = TACKLE[id];
   if (!Object.hasOwn(TACKLE, id)) return 'Choose fishing tackle first.';
   const level = siteLevel(def, id);
+  if (def.schoolFish && !Number.isFinite(level)) return `Choose tackle for the ${def.name.toLowerCase()}.`;
   if (!Number.isFinite(level)) return id === 'egi'
     ? 'Egi needs bigfin reef squid waters at Sentosa, Pulau Hantu or the Southern Islands.'
     : rig.coastal && def.water === 'freshwater' ? 'Choose an artificial lure for freshwater.'
