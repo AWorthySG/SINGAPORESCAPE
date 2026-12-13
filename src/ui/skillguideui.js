@@ -26,6 +26,8 @@ import { OBJECTS } from '../data/objects.js';
 import { formatNumber, shortNumber, AOrAn } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG, playIconHTML } from '../render/icons.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
+import { gearLevelText } from './gearcompareui.js';
+import { meetsReq } from '../game/gear.js';
 import { CHAMPION_STYLE_NAME, chanceText, codexHabitats, dropPercent, nearestSpawn } from '../game/codex.js';
 import { goToSource, nearestShopkeeper } from '../game/encyclopedia.js';
 import { CLASS_BY_ID } from '../data/classes.js';
@@ -453,6 +455,23 @@ export function skillListHTML(game, skill, st) {
     + (html.includes('sgx-xph"') ? xpHourNote(skill) : '') + (html || '<div class="modal-hint">Nothing matches.</div>') + pagedMore(shown, rows.length) };
 }
 
+/** Pieces at one skill level can have different overall Combat requirements. */
+function combatGearRows(game, tier, lvl) {
+  const groups = new Map();
+  for (const id of tier.ids) {
+    const eq = ITEMS[id].equip;
+    const needs = eq.combatLevel ? gearLevelText(eq) : '';
+    if (!groups.has(needs)) groups.set(needs, []);
+    groups.get(needs).push(id);
+  }
+  return [...groups].map(([needs, ids]) => {
+    const ok = needs ? meetsReq(ids[0], game.skills).ok : lvl >= tier.level;
+    const label = needs ? `<span>${ok ? '✓ ' : 'Needs '}${esc(needs)}</span>` : '';
+    return `<div class="sg-row${ok ? ' sgx-got' : ' locked'}"><span class="sg-lvl">${tier.level}</span><span class="sg-text sgx-text">${label}<span class="sgx-gives">`
+      + ids.slice(0, 6).map((id) => itemBtn(id)).join('') + (ids.length > 6 ? `<small>and ${ids.length - 6} more</small>` : '') + '</span></span></div>';
+  }).join('');
+}
+
 /** A fighting skill's guide: perks, gear by level, its extra list, and where to train. */
 export function combatGuideHTML(game, skill) {
   const lvl = game.skills.level(skill);
@@ -465,8 +484,7 @@ export function combatGuideHTML(game, skill) {
   const gearSkill = skill === 'hitpoints' ? null : skill;
   const tiers = gearSkill ? gearTiers(gearSkill) : [];
   if (tiers.length) {
-    html += `<div class="skill-group">Gear your level unlocks</div>` + tiers.map((tr) => `<div class="sg-row${lvl >= tr.level ? ' sgx-got' : ' locked'}"><span class="sg-lvl">${tr.level}</span><span class="sg-text sgx-text"><span class="sgx-gives">`
-      + tr.ids.slice(0, 6).map((id) => itemBtn(id)).join('') + (tr.ids.length > 6 ? `<small>and ${tr.ids.length - 6} more</small>` : '') + '</span></span></div>').join('');
+    html += '<div class="skill-group">Gear your level unlocks</div>' + tiers.map((tier) => combatGearRows(game, tier, lvl)).join('');
   }
   const ex = combatExtras(skill, game.jobClass);   // a Priest or a Zealot sees only its own spells
   if (ex) {
@@ -507,7 +525,9 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   const e = itemEntry(id);
   const it = getItem(id);
   const bag = game.inventory?.count?.(id) || 0, bank = game.bank?.count?.(id) || 0;
+  const locked = it.equip?.combatLevel && game.skills && !meetsReq(id, game.skills).ok;
   let html = `<div class="sgx-item-head">${itemIconSVG(id, 56)}<div><b>${esc(e.name)}</b><span class="cx-examine">${esc(it.examine || '')}</span>`
+    + (it.equip?.combatLevel ? `<span class="${locked ? 'gear-tag lock' : 'cx-note'}">Needs ${esc(gearLevelText(it.equip, game.skills))}</span>` : '')
     + `<span class="cx-note">${esc(RESOURCE_CATS.find((c) => c.id === e.cat)?.name || '')} · you have ${formatNumber(bag)}${bank ? `, ${formatNumber(bank)} in the bank` : ''}${it.value ? ` · worth ${formatNumber(it.value)} coins` : ''}</span></div></div>`;
   html += signatureAbilitiesHTML(it);
   // ---- Where it comes from ----

@@ -1654,6 +1654,18 @@ for (const { id, base, name, group } of AWORTHY_EQUIPMENT) {
   }
 }
 
+// A high single skill can put Eternal gear in reach long before the
+// displayed Combat level reaches 300. Set both gates after deriving stats
+// and workshop variants, then let fitted copies inherit them. Gathering
+// tools retain their separate tool-skill rules.
+export const ETERNAL_WEAR_LEVEL = 300;
+for (const [id, item] of Object.entries(RAW)) {
+  if (!item.equip || item.tool || !/^eternal(?:hide)?_/.test(id)) continue;
+  const req = Object.fromEntries(Object.entries(item.equip.req || {})
+    .map(([skill, level]) => [skill, Math.max(level, ETERNAL_WEAR_LEVEL)]));
+  item.equip = { ...item.equip, req, combatLevel: ETERNAL_WEAR_LEVEL };
+}
+
 addFieldworkItems(RAW);
 
 export const ITEMS = Object.fromEntries(
@@ -1668,7 +1680,8 @@ export function getItem(id) {
 
 /** Every skill on a multi-requirement piece must fit the encounter. */
 export function wearLevel(id) {
-  return Math.max(1, ...Object.values(ITEMS[id]?.equip?.req || {}));
+  const eq = ITEMS[id]?.equip;
+  return Math.max(1, eq?.combatLevel || 0, ...Object.values(eq?.req || {}));
 }
 
 // The fitting changes the stats and icon. A signature's class and effects

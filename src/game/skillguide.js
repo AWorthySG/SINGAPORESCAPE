@@ -15,6 +15,7 @@ import { ARMOUR_FAMILY, CLASSES, CLASS_BY_ID, canWield, classGearOptions, equiva
 import { QUESTS } from '../data/quests.js';
 import { SMELT, SMITH } from '../data/smithing.js';
 import { SKILL_BY_ID } from '../data/skills.js';
+import { gearRequirementText } from './gear.js';
 import { DISHES } from '../data/cooking.js';
 import { CRAFT } from '../data/crafting.js';
 import { CROPS, CROP_BY_SEED, POTIONS, FLETCH, HUNT, HIDE_CRAFT, cropFor } from '../data/trades.js';
@@ -685,7 +686,7 @@ export function itemOtherUses(id) {
   else if (it.heal) add('eat', `Eat: heals ${it.heal} life`);
   if (POTIONS[id]) add('drink', 'Drink: a boost in a fight for a few minutes');
   if (it.equip) {
-    const req = Object.entries(it.equip.req || {}).map(([s, l]) => `${s === 'attack' ? 'Melee' : s[0].toUpperCase() + s.slice(1)} ${l}`).join(', ');
+    const req = gearRequirementText(it.equip);
     const slot = it.equip.tackleBox ? 'tackle box · Fisher' : it.equip.slot;
     add('wear', `Wear (${slot}${req ? `, needs ${req}` : ''})`);
   }

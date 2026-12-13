@@ -59,12 +59,10 @@ function inspectGearOutfit(game, gear, includeBank = false) {
     if (!piece) return [];
     const { id } = piece;
     const k = key(piece), item = ITEMS[id];
-    // A piece that stays where it is (beside the same main hand) isn't being put
-    // on, so its requirements mustn't block the rest of the change. A new
-    // Archer's studded body is above its level, and Equip best (which swaps
-    // whole outfits) could change nothing else until Ranged 20.
+    // Keep starter exceptions such as an Archer's studded body below Ranged 20.
+    // Gear with a Combat requirement must qualify even if it stays in place.
     const stays = same(piece, current[slot]) && (slot !== 'shield' || main === current.weapon?.id);
-    const unmet = !stays && gearRequirements(game, item, slot, main).find((rule) => !rule.met);
+    const unmet = (!stays || item.equip.combatLevel) && gearRequirements(game, item, slot, main).find((rule) => !rule.met);
     let state;
     if (unmet) state = `Requires ${unmet.label}`;
     else if (slot === 'shield' && item.equip.slot === 'weapon' && !canDualPair(main, id, game.jobClass)) state = 'Incompatible off-hand';
