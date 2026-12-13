@@ -102,7 +102,11 @@ function masteredRating(id, equipment, copy = 'main', q = null) {
 /** Can the player wear it yet? Lists any skill levels still missing. */
 export function meetsReq(id, skills) {
   const missing = [];
-  for (const [skill, lvl] of Object.entries(getItem(id).equip?.req || {})) {
+  const eq = getItem(id).equip;
+  if (eq?.combatLevel && (skills.combatLevel?.() ?? 0) < eq.combatLevel) {
+    missing.push({ skill: 'combat', lvl: eq.combatLevel });
+  }
+  for (const [skill, lvl] of Object.entries(eq?.req || {})) {
     if (skills.level(skill) < lvl) missing.push({ skill, lvl });
   }
   return { ok: missing.length === 0, missing };
