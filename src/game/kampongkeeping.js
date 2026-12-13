@@ -192,13 +192,14 @@ export class KampongKeeping {
     g.inventory.add(f.produce, n);
     awardFieldFind(g, f.produce, 1);
     const got = [`${n} ${getItem(f.produce).name.toLowerCase()}`];
-    if (f.extra && Math.random() < f.extra.chance) { g.inventory.add(f.extra.id, 2); awardFieldFind(g, f.extra.id, 1); got.push(`2 ${getItem(f.extra.id).name.toLowerCase()}s`); }
+    if (f.extra && Math.random() < f.extra.chance) { g.inventory.add(f.extra.id, 2); g.bus.emit('skill-yield', { skill: 'kampong_keeping', id: f.extra.id, qty: 2 }); awardFieldFind(g, f.extra.id, 1); got.push(`2 ${getItem(f.extra.id).name.toLowerCase()}s`); }
     g.collection?.record('kampong', f.produce, n);   // the Collection log's farm page
     g.skills.addXp('kampong_keeping', f.collectXp * n, 'resource');
     o.fed = false; o.readyLeft = 0; o.readyTotal = undefined; o.treat = false;
     g.spawnSparkle?.({ x: o.x, y: o.y }, f.color, 10);
     g.msg(`The ${f.animal.toLowerCase()} give you ${got.join(' and ')}. They look very pleased with themselves.`);
-    kampongBounty(g, o, f, rolled);   // now and then a bumper day (jackpot.js)
+    const extraProduce = kampongBounty(g, o, f, rolled);
+    g.bus.emit('skill-yield', { skill: 'kampong_keeping', id: f.produce, qty: n + extraProduce });   // now and then a bumper day (jackpot.js)
     g.bus.emit('sfx', 'gather:farming');
     g.saveSoon = true;
     return true;

@@ -1,5 +1,5 @@
 import { TILE } from '../config.js';
-import { composeWashes, buildVignette } from './ambience.js';
+import { composeWashes, buildVignette, vignetteKey } from './ambience.js';
 import { timeGrade, moonDark, regionLightFor } from './atmosphere.js';
 import { projectFlat } from './projection.js';
 import { motionOK } from './juice.js';
@@ -209,6 +209,7 @@ export class LightPass {
     this._index = []; this._indexSource = null; this._indexN = -1; this._indexAt = 0;
     this._tint = new Map();                      // ...and any whose colour the district changes
     this._fixtures = new Map();                  // regional lights with their own reach and falloff
+    this._lightSlots = [];
     this._lights = [];                           // this frame's lights, reused
     this._shot = {};
     this._sky = skyWashes(0.5);
@@ -225,11 +226,13 @@ export class LightPass {
     this._vig = null; this._vigAt = '';
   }
 
-  /** The world's light-giving objects, rescanned when objects come or go
-   *  (a fire lit or burnt out) and every couple of seconds anyway. */
+  /** Follow the spatial index's revision for added, moved and expired
+   *  fixtures, with timed rescans only for worlds without revision tracking. */
   _scan(world, now) {
     const objs = world.objects;
-    if (objs === this._indexSource && objs.length === this._indexN && now - this._indexAt < 2000) return this._index;
+    const current = world._objRev == null ? now - this._indexAt < 2000 : world._objRev === this._fixtureRev;
+    if (current && objs === this._indexSource && objs.length === this._indexN) return this._index;
+    this._fixtureRev = world._objRev;
     this._index.length = 0; this._tint.clear(); this._fixtures.clear();
     for (const o of objs) {
       const coloured = DISTRICT_FIXTURES.has(o.objId), amber = TRANSIT_LIGHTS[o.objId];
@@ -252,7 +255,11 @@ export class LightPass {
   gather(game, ox, oy, vw, vh, t, pj = null) {
     const out = this._lights; out.length = 0;
     const add = (x, y, r, rgb, k, sq = 1, groundY = y, bloom = false) => {
-      if (out.length < MAX_LIGHTS) out.push({ x, y, r, rgb, k, sq, groundY, bloom });
+      if (out.length >= MAX_LIGHTS) return;
+      const light = this._lightSlots[out.length] ||= {};
+      light.x = x; light.y = y; light.r = r; light.rgb = rgb; light.k = k;
+      light.sq = sq; light.groundY = groundY; light.bloom = bloom;
+      out.push(light);
     };
     const inView = (x, y, r) => x > -r && y > -r && x < vw + r && y < vh + r;
     const movingLight = motionOK(game);
@@ -334,6 +341,7 @@ export class LightPass {
     grd.addColorStop(0.7, `rgba(${key},0.25)`);
     grd.addColorStop(1, `rgba(${key},0)`);
     g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+    if (this._glow.size >= 192) this._glow.delete(this._glow.keys().next().value);
     this._glow.set(key, cv);
     return cv;
   }
@@ -346,13 +354,20 @@ export class LightPass {
       this.g = this.layer.getContext('2d');
       if (!this.g) { this.ok = false; return null; }
     }
-    if (this.layer.width !== lw || this.layer.height !== lh) { this.layer.width = lw; this.layer.height = lh; }
+    // Camera zoom preserves aspect ratio. Keep this soft lighting surface
+    // through short zooms instead of reallocating it every animation frame.
+    const { width, height } = this.layer;
+    if (Math.abs(width - lw) > lw * .08 || Math.abs(height - lh) > lh * .08 ||
+        Math.abs(width * lh - height * lw) > lw * lh * .015) {
+      if (width !== lw) this.layer.width = lw;
+      if (height !== lh) this.layer.height = lh;
+    }
     return this.g;
   }
 
   // The renderer's soft edge vignette (ambience.js), baked once per screen size.
   _vignette(vw, vh) {
-    const at = `${vw}x${vh}`;
+    const at = vignetteKey(vw, vh);
     if (at !== this._vigAt) { this._vigAt = at; this._vig = buildVignette(vw, vh); }
     return this._vig;
   }
@@ -361,7 +376,11 @@ export class LightPass {
   _litColour(rgb) {
     const key = rgb.join(',');
     let c = this._lit.get(key);
-    if (!c) { c = rgb.map((v) => Math.round(v + (255 - v) * LIT_LIFT)); this._lit.set(key, c); }
+    if (!c) {
+      c = rgb.map((v) => Math.round(v + (255 - v) * LIT_LIFT));
+      if (this._lit.size >= 384) this._lit.delete(this._lit.keys().next().value);
+      this._lit.set(key, c);
+    }
     return c;
   }
 

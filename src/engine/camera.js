@@ -23,6 +23,8 @@ export class Camera {
     this.screenH = 0;
     this.baseZoom = 1;
     this.zoomMul = 1;
+    this.userZoom = 1;   // desktop wheel, independent of screen and cinematics
+    this.panX = this.panY = 0;
     this.dpr = 1;      // canvas pixels per CSS pixel, for the renderer's transform
     // The depth view's tilt (0 flat; the renderer eases it, see depthview.js).
     // Taps and the hover tile go through the same projection the world is drawn with.
@@ -58,8 +60,31 @@ export class Camera {
     this._applyZoom();
   }
 
+  setUserZoom(multiplier) {
+    this.userZoom = Math.max(.8, Math.min(1.8, multiplier));
+    this._applyZoom();
+  }
+
+  // Drag by the difference between two inverse-projected points. Only the
+  // camera moves, keeping hover, clicks, combat cues and HUD in agreement.
+  panBy(dx, dy, world) {
+    this._clampView(world);
+    const oldX = this.cx, oldY = this.cy;
+    const x = Math.min(TILE * 6, this.viewW * .35);
+    const y = Math.min(TILE * 6, this.viewH * .35);
+    this.cx += Math.max(-x, Math.min(x, this.panX + dx)) - this.panX;
+    this.cy += Math.max(-y, Math.min(y, this.panY + dy)) - this.panY;
+    this._clampView(world);
+    this.panX += this.cx - oldX;
+    this.panY += this.cy - oldY;
+    if (this._tx != null) {
+      this._tx += this.cx - oldX;
+      this._ty += this.cy - oldY;
+    }
+  }
+
   _applyZoom() {
-    this.zoom = this.baseZoom * this.zoomMul;
+    this.zoom = this.baseZoom * this.zoomMul * this.userZoom;
     this.viewW = this.screenW / this.zoom;
     this.viewH = this.screenH / this.zoom;
   }
@@ -77,6 +102,13 @@ export class Camera {
    * (a teleport, a respawn) is chased from where it lands instead.
    */
   follow(targetX, targetY, smoothing = 0.18, clampRect = null, dt = 1000 / 60) {
+    // A jump or travel resets the offset. An ordinary step keeps it.
+    if (!this.snapped || smoothing >= 1 || (this._tx != null &&
+        (Math.abs(targetX + this.panX - this._tx) > JUMP_PX || Math.abs(targetY + this.panY - this._ty) > JUMP_PX))) {
+      this.panX = this.panY = 0;
+    }
+    targetX += this.panX;
+    targetY += this.panY;
     if (!this.snapped || smoothing >= 1) {
       this.cx = targetX;
       this.cy = targetY;
@@ -102,6 +134,10 @@ export class Camera {
       this.cx = x; this.cy = y; this.vx = vx; this.vy = vy;
     }
     this._tx = targetX; this._ty = targetY;
+    this._clampView(clampRect);
+  }
+
+  _clampView(clampRect) {
     if (clampRect) {
       // Tilted, the view reaches further up (and wider at the top) than down:
       // keep that whole shape inside the world (render/projection.js).

@@ -259,6 +259,7 @@ export class OrchidHouse {
     let n = o.sprays[0] + Math.floor(Math.random() * (o.sprays[1] - o.sprays[0] + 1));
     if (fx.spray && Math.random() < fx.spray) n++;
     g.inventory.add(o.spray, n);
+    g.bus?.emit('skill-yield', { skill: SKILL, id: o.spray, qty: n });
     awardFieldFind(g, o.spray, 1);
     g.skills.addXp(SKILL, this.cutXp(o.id), 'resource');
     this.cut++; this.today.cut++; this.today.sprays += n;

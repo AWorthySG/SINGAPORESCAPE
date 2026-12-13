@@ -36,7 +36,12 @@ export function graphicsControl(game, change) {
   }
   el.refresh = () => {
     picker.value = graphicsPreset(game);
-    setText(el.querySelector('.set-desc'), PROFILE_HELP[picker.value]);
+    const customLimit = game.desktopDisplay && game.desktopDisplay.rate !== 'auto';
+    const description = customLimit && ['ultra','high','balanced','performance'].includes(picker.value)
+      ? { ultra: 'Sharpest artwork and full effects.', high: 'Full artwork and effects.',
+        balanced: 'Depth and nearby animations with lighter scenery.', performance: 'Lighter lighting, terrain and effects with the angled camera.' }[picker.value]
+      : PROFILE_HELP[picker.value];
+    setText(el.querySelector('.set-desc'), description);
   };
   picker.addEventListener('change', () => change(picker.value));
   el.refresh();
@@ -46,6 +51,14 @@ export function graphicsControl(game, change) {
 // A complete alternative name should outrank a partial name elsewhere
 // (for example, “offline” should find the pack ahead of the spell “Let’s Take This Offline”).
 const SETTING_ALIASES = {
+  'Frame limit': ['fps', 'framerate', 'refresh', '144 hz', '120 hz', 'unlimited'],
+  'Power use': ['laptop', 'battery', 'background', 'afk'],
+  'World resolution': ['retina', 'screen', 'sharpness'],
+  'Performance dashboard': ['optimise automatically', 'optimize', 'speed', 'fps'],
+  'Session statistics': ['xp rate', 'xp per hour', 'session tracker', 'target level'],
+  'HUD layout': ['presets', 'move hud', 'scale', 'transparency', 'minimap'],
+  'Arrange windows': ['dock', 'split screen', 'float', 'pin'],
+  'Desktop action bar': ['hotbar', 'shortcut bar', '12 slots'],
   'Downloadable content pack': ['download', 'automatic download', 'offline', 'artwork', 'assets', 'update download', 'preload', 'cache'],
   'Bigger menu text': ['text size', 'font size', 'large text', 'accessibility'],
   'Touch layout': ['joystick', 'button positions', 'mobile controls', 'phone controls', 'left handed', 'sensitivity', 'dead zone', 'tap to move', 'tap to walk'],
@@ -215,6 +228,11 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     const update = installed && offer && offer.version !== status.version;
     const canDownload = offer && (!installed || update);
     const canCheck = failure === 'check' || (status?.supported && !offer);
+    if (game?.desktopDisplay) {
+      game.packSummary = operation === 'download' ? 'Downloading' : operation === 'check' ? 'Checking'
+        : failure ? 'Needs attention' : update ? 'Update available' : installed && offer ? 'Up to date'
+        : installed ? 'Installed' : status && !status.supported ? 'Unavailable' : 'Not downloaded';
+    }
     const sizes = [];
     if (installed) sizes.push(`${packSize(status.bytes)} downloaded`);
     if (canDownload) sizes.push(`${packSize(offer.bytes)} ${update ? 'after update' : 'download'}`);

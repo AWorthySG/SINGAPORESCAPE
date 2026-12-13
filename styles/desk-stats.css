@@ -1,0 +1,123 @@
+#game-root #desk-session-open {
+  padding: 4px 9px;
+  font: 900 max(13px, var(--fs-sm))/1.15 var(--font);
+  min-height: 36px;
+  border: 1px solid #1d5556;
+  color: #164947;
+  background: #d6f1df;
+  border-radius: 7px;
+}
+.ds-board {
+  --ds-deep: #194b4c;
+  --ds-line: #c6bba5;
+  --ds-mint: #96e1b7;
+  --ds-paper: #fffaf0;
+  color: #182c37;
+  font: 750 max(14px, var(--fs-sm))/1.3 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.ds-board header, .ds-board .ds-skill, .ds-board .ds-trend, .ds-board .ds-target {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.ds-board header {
+  color: var(--ds-paper);
+  background: var(--ds-deep);
+  border-radius: 12px;
+  padding: 10px 12px;
+  justify-content: space-between;
+}
+.ds-board header label, .ds-target label { display: grid; gap: 3px; }
+.ds-board strong { display: block; font: 950 1.17em/1.3 var(--font); }
+.ds-board header strong { color: #ffdf9b; font-size: 1.5em; }
+.ds-board :is(select,input,button) {
+  min-height: 36px;
+  font: 900 1em/1.2 var(--font);
+  padding: 5px 8px;
+  border: 1.5px solid #40575d;
+  border-radius: 9px;
+  background: var(--ds-paper);
+  color: var(--ds-deep);
+}
+.ds-board select { width: 100%; max-width: 210px; }
+.ds-board .ds-skill { margin: 10px 0; }
+.ds-board .ds-icon { display: flex; }
+.ds-board .ds-skill b { margin-right: auto; }
+.ds-board button.ds-pin { background: var(--ds-mint); }
+.ds-board button.ds-pin[aria-pressed=true] { color: #fff; background: var(--ds-deep); }
+.ds-board button:disabled { opacity: .6; }
+.ds-board .ds-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(135px,100%),1fr)); gap: 6px; }
+.ds-board .ds-cards > div {
+  padding: 9px;
+  background: #f8edd8;
+  border: 1px solid var(--ds-line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.ds-board .ds-cards span, .ds-board .ds-target span { color: #435b61; }
+.ds-board .ds-target { padding: 10px 0; align-items: end; gap: 9px; }
+.ds-board .ds-target input { width: 110px; }
+.ds-board .ds-target div { margin-left: auto; align-self: center; text-align: end; }
+.ds-board .ds-target strong { color: #126044; }
+.ds-board .ds-trend { justify-content: space-between; margin: 10px 0 6px; }
+.ds-board .ds-trend span:first-child { color: var(--ds-deep); font-weight: 950; }
+.ds-board .ds-trend span:last-child { color: #486266; font-size: .9em; }
+.ds-board .ds-chart {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  height: 62px;
+  padding: 7px;
+  border-radius: 8px;
+  background: #e0eee6;
+}
+.ds-board .ds-chart i { flex: 1; background: #93b3a4; border-radius: 4px 4px 1px 1px; }
+.ds-board .ds-chart i.filled { background: #258064; }
+.ds-board .ds-chart i.filled:last-child { background: #c47424; }
+.ds-board table { border-collapse: collapse; width: 100%; font-size: .95em; }
+.ds-board th, .ds-board td { text-align: right; padding: 5px 4px; border-bottom: 1px solid var(--ds-line); }
+.ds-board th:first-child, .ds-board td:first-child { text-align: left; overflow-wrap: anywhere; }
+.ds-board th { color: #fffaf0; background: var(--ds-deep); }
+.ds-board tr.selected { background: #d7f3e3; }
+.ds-board td button { text-align: left; padding: 1px 5px; text-decoration: underline; border: 0; background: transparent; box-shadow: none; }
+.ds-board small { display: block; margin-top: 12px; color: #425758; }
+#desk-stats-pin {
+  position: absolute;
+  z-index: 29;
+  width: min(274px, calc(100% - 16px));
+  background: #1a4749;
+  border: 2px solid #172736;
+  border-radius: 13px;
+  box-shadow: 0 3px 5px #10223a48;
+  overflow: hidden;
+  padding: 4px;
+  pointer-events: auto;
+}
+#desk-stats-pin[hidden] { display: none; }
+#desk-stats-pin .ds-drag {
+  font: 900 13px/1.35 var(--font);
+  color: #fff2d9;
+  text-align: center;
+  cursor: grab;
+  touch-action: none;
+  padding: 3px;
+}
+#desk-stats-pin .ds-pins > div { display: flex; align-items: center; background: #fff7e8; border-radius: 8px; margin-top: 3px; }
+#desk-stats-pin button {
+  padding: 5px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  min-width: 32px;
+  min-height: 36px;
+  color: #172736;
+  font: 900 15px/1.15 var(--font);
+}
+#desk-stats-pin [data-open] { flex: 1; display: flex; align-items: center; text-align: start; gap: 6px; }
+#desk-stats-pin [data-open] span { min-width: 0; overflow-wrap: anywhere; }
+#desk-stats-pin small { display: block; font: 800 12px/1.3 var(--font); color: #295e53; }
+@media (pointer: coarse) {
+  #desk-stats-pin, #game-root #desk-session-open { display: none; }
+}

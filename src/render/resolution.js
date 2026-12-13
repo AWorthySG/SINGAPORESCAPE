@@ -14,8 +14,13 @@ export const MIN_DPR = 0.6;
  * `deviceDpr`. Graphics: Low caps at 1×. `scale` is the governor's resolution
  * step (1, 0.85, 0.7, 0.6).
  */
-export function canvasDpr({ deviceDpr = 1, w = 1, h = 1, lowFx = false, scale = 1, ultra = false } = {}) {
-  const cap = lowFx ? 1 : ultra ? 2 : MAX_DPR;
-  const budget = Math.sqrt((ultra ? 3.6e6 : PIXEL_BUDGET) / Math.max(1, w * h));
-  return Math.max(MIN_DPR, Math.min(cap, deviceDpr || 1, budget) * Math.min(1, scale));
+export function canvasDpr({ deviceDpr = 1, w = 1, h = 1, lowFx = false, scale = 1, ultra = false, desktopQuality } = {}) {
+  const sharp = desktopQuality === 'crisp';
+  const light = desktopQuality === 'light';
+  const cap = lowFx || light ? 1 : ultra || sharp ? 2 : MAX_DPR;
+  const pixels = light ? 1.6e6 : sharp ? 8.3e6 : desktopQuality && ultra ? 6.2e6
+    : ultra ? 3.6e6 : desktopQuality && !lowFx ? 3.7e6 : PIXEL_BUDGET;
+  const budget = Math.sqrt(pixels / Math.max(1, w * h));
+  const max = Math.min(cap, deviceDpr || 1, budget);
+  return Math.max(Math.min(MIN_DPR, max), max * Math.min(1, scale));
 }

@@ -58,4 +58,4 @@ export async function promptInstall() {
   return choice?.outcome === 'accepted';
 }
 
-export function onInstallChange(fn) { listeners.add(fn); }
+export function onInstallChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }

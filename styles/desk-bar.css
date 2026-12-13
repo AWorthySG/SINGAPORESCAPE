@@ -1,0 +1,101 @@
+/* The bar shares the desktop dock's position, opacity and scale. The original
+   Quick actions popover and six-slot bindings stay intact for touch. */
+#desk-bar[hidden] { display: none; }
+@media (min-width: 541px) and (hover: hover) and (pointer: fine) {
+  #game-root #centre-hud.desk-bar-on #quickbar .qb-slots { display: none; }
+  #game-root #centre-hud.desk-bar-on > #desk-bar {
+    grid-column: 1 / -1;
+    flex: 0 0 100%;
+    width: 100%; min-width: 0;
+    order: 100;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 4px;
+    pointer-events: auto;
+    padding-top: 4px;
+    border-top: 1px solid rgb(255 250 239 / 28%);
+  }
+  #game-root #desk-bar button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 34px;
+    width: 100%;
+    margin: 0;
+    padding: 1px 0 6px;
+    background: #fff6e4;
+    color: #205553;
+    border: 1.5px solid #112836;
+    border-radius: 9px;
+    box-shadow: inset 0 -2px #ecd3ae;
+    font: 900 17px/1 var(--font);
+  }
+  #game-root #desk-bar button:is(:hover, :focus-visible) { background: #fff0ba; outline: 2px solid #ffc858; z-index: 1; }
+  #game-root #desk-bar button.on { background: #bff4cf; box-shadow: inset 0 -3px #4aae84; }
+  #game-root #desk-bar .db-art {
+    display: grid;
+    place-items: center;
+    min-height: 26px;
+    max-width: 95%;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  #game-root #desk-bar .db-art :is(svg,img) { max-width: 100%; object-fit: contain; }
+  #game-root #desk-bar .unavailable .db-art { opacity: .5; }
+  #game-root #desk-bar :is(kbd, small) {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    padding: 0 3px;
+    border: 0;
+    border-radius: 6px 0 7px 0;
+    background: #214852;
+    color: #fff6e4;
+    font: 900 10px/12px var(--font);
+  }
+  #game-root #desk-bar small { inset: -1px auto auto -1px; background: #334d76; border-radius: 7px 0 6px 0; }
+  #game-root #desk-bar small:empty { display: none; }
+}
+@container (max-width: 394px) {
+  #game-root #centre-hud.desk-bar-on > #desk-bar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+#modal-body .db-editor { display: grid; gap: 10px; color: #152c37; }
+#modal-body .db-editor small { display: block; font: 700 var(--fs-xs)/1.25 var(--font); color: #475e63; }
+#modal-body .db-enable,
+#modal-body .db-choice,
+#modal-body .db-save { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+#modal-body .db-enable { justify-content: flex-start; font-weight: 900; cursor: pointer; }
+#modal-body .db-enable input { accent-color: #25665d; width: 20px; height: 20px; }
+#modal-body .db-preview { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; }
+#modal-body .db-editor :is(button,input[type=search],select) {
+  min-width: 0;
+  min-height: 38px;
+  border: 1.5px solid #26484b;
+  color: #14212d;
+  background: #fff7e9;
+  font: 900 var(--fs-sm)/1.15 var(--font);
+  padding: 6px;
+  border-radius: 10px;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+#modal-body .db-preview button { display: grid; justify-items: center; align-content: space-between; gap: 3px; }
+#modal-body .db-preview kbd { font: 900 12px/1 var(--font); }
+#modal-body .db-editor :is([aria-pressed=true],[data-save]) { background: #99e2b2; border-color: #145343; }
+#modal-body .db-editor button:hover { background: #ffe3a1; }
+#modal-body .db-editor button:focus-visible { outline: 3px solid #215c89; outline-offset: -3px; }
+#modal-body .db-search { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 43%); gap: 5px; }
+#modal-body .db-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(175px,100%),1fr));
+  gap: 5px;
+  padding: 2px 5px 2px 0;
+  max-height: clamp(126px, 32dvh, 310px);
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#modal-body .db-results button { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 6px; text-align: left; }
+#modal-body .db-results button[data-more] { grid-column: 1 / -1; display: block; text-align: center; background: #e7efef; }

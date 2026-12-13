@@ -1,0 +1,27 @@
+# Desktop and laptop play
+
+Open **Settings → Display** for desktop tools. Layout and display preferences stay on the device. Use **HUD layout** to arrange the play area, choose Combat, Life skills or Exploration, adjust transparency and scale, or reset the layout.
+
+## Windows and controls
+
+- Use the float button on a panel to keep it open beside another view. Drag the title, resize from the edge, dock to a side or minimise the window. **Arrange windows** brings it back. Floating windows need at least 900 × 500 pixels.
+- Use **Compare** in shop and bank windows to see your items alongside a transaction. The comparison pane is read-only. Make purchases and withdrawals in the original window.
+- Open **Desktop action bar** to choose up to 12 slots. Right-click a slot to edit it. The default shortcuts are Shift with 1 through 0, minus and equals.
+- Use Ctrl or Command with a click to select Bag item types. Shift selects a range. Ctrl or Command with A selects the filtered results for favourites.
+- Scroll over the world to zoom, drag with the middle button to pan and click the middle button to centre the view. Hold Alt to reveal nearby items and resources.
+
+## Training
+
+Open **Session statistics** or choose **Session** in the Log. Set a target level, compare training areas and pin up to three trackers. XP and output totals cover the current session. Individual skills can be reset. Reloading starts a new session. Item values are estimates based on base prices. Buying items and collecting combat loot do not count as gathering.
+
+## Graphics and power
+
+**Automatic** adapts detail to active play. With **Match profile** it starts at 60 FPS and can move higher when the display and drawing time allow it. Choose 30, 60, 90, 120, 144 or Unlimited to set your own limit. Browser and display limits still apply. A power limit takes priority.
+
+**Adaptive** power use slows world drawing during Auto Gather, first to 30 FPS and then to 15 after 15 seconds without input. **Full speed** keeps the regular limit during gathering. **Save power** caps active play at 30 FPS. Combat and skill timers keep their normal speed. Background progress must be enabled to continue supported actions away from the window. Suspension by the browser or operating system can require catch-up.
+
+**Performance dashboard** uses the last few seconds of active play. Use the live overlay for more detail. **Optimise automatically** restores automatic graphics and frame selection while respecting power limits.
+
+## Install
+
+Open **Settings → Account** for installation options. Installed copies still need an internet connection for account sign-in. The downloadable artwork pack is managed under **Settings → Display**.

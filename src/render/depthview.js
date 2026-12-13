@@ -132,7 +132,7 @@ export class DepthGuard {
     const playing = !game.cine?.held && this._play !== null && game.playMs !== this._play;
     this._play = game.playMs;
     if (!playing || !(dt > 0)) return null;
-    const batteryFrameRate = !!game.batteryFrameRate || game.autoRenderStep === 3;
+    const batteryFrameRate = !!game.batteryFrameRate || game.autoRenderStep === 3 || game.worldFrameTarget === 30;
     if (batteryFrameRate !== this._batteryFrameRate) {
       this._batteryFrameRate = batteryFrameRate;
       this.avg = this.flatAvg = this.slowMs = this.quickMs = 0;

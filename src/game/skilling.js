@@ -479,6 +479,7 @@ export function smeltBatch(game, action, sound = true) {
   if (!t || (!t.made && !t.failed)) return false;
   const name = getItem(action.recipe.result).name.toLowerCase();
   const bars = t.made + t.extra;
+  if (bars) game.bus?.emit('skill-yield', { skill: 'smithing', id: action.recipe.result, qty: bars });
   if (sound && bars > 0) game.bus.emit('sfx', 'make:smelting');
   game.msg(`You smelt ${bars} ${name}${bars === 1 ? '' : 's'}`
     + (t.extra ? ` (${t.extra} extra from a hot crucible)` : '')
