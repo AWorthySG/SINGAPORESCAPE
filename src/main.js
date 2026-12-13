@@ -13,7 +13,8 @@ import { now } from './core/utils.js';
 import { LoopController, MAX_FRAME_DELTA_MS, clearGameTimer, gameNow, requestGameFrame, setGameInterval, useLoopController } from './core/loop-controller.js';
 import { TILE } from './config.js';
 import { beginBackgroundSaves, saveGame, savesAreSuppressed, suppressSaves, watchForImports } from './game/save.js';
-import { BackgroundProgress } from './game/background.js';
+import { BackgroundProgress, hasBackgroundWork } from './game/background.js';
+import { createBackgroundCatchup } from './ui/backgroundCatchup.js';
 import { handsOn } from './game/playbalance.js';
 import { receiveTransfer, forwardToNewHome } from './game/transfer.js';
 import { initPwa } from './pwa.js';
@@ -319,9 +320,24 @@ function hasGameplayActivity(ticked) {
 }
 
 let lastUpdate = null;
+let lastWorldAt = null;
 let menuUpdate = null;
 let worldInCombat = false;
 function updateWorld(time) {
+  if (background.running) return;
+  // A desktop switch can suspend animation frames without a blur or
+  // visibility event. Pay that gap once, using the same bounded replay.
+  const wall = Date.now();
+  if (lastWorldAt != null && wall - lastWorldAt > 2000 && hasBackgroundWork(game)) {
+    pausePresentation();
+    background.start(lastWorldAt);
+    if (background.running) {
+      background.leave();
+      return;
+    }
+    resumePresentation();
+  }
+  lastWorldAt = wall;
   const dt = lastUpdate == null ? 0 : Math.min(MAX_FRAME_DELTA_MS, Math.max(0, time - lastUpdate));
   lastUpdate = time;
   const tick = game.tickCount;
@@ -333,7 +349,7 @@ function updateWorld(time) {
 ui.onWorldViewChange = () => {
   if (ui.modal && menuUpdate == null) {
     menuUpdate = setGameInterval(() => {
-      if (title.active || game.story.scene?.paused || wantsWorldFrame()) return;
+      if (background.running || title.active || game.story.scene?.paused || wantsWorldFrame()) return;
       updateWorld(gameNow());
       if (wantsWorldFrame()) redraw();
       else renderer.warmTravelPreview();
@@ -349,6 +365,7 @@ game.bus.on('storyscene', redraw);
 let playFrom = -1;
 let nextQuietDraw = 0;
 function frame(gameTime, dt, elapsed) {
+  if (background.running) return;
   const animated = wantsWorldFrame();
   const player = game.player;
   const quiet = animated && !title.active && !ui.modal && !game.photoMode && gameTime - loop.lastInputAt >= INPUT_DRAW_MS
@@ -379,7 +396,7 @@ function frame(gameTime, dt, elapsed) {
     const ph = perfHud, p0 = ph ? now() : 0;
     game.cine.held = title.active;   // region title cards wait for the title screen to go (cinematics.js)
     if (animated && !title.active) updateWorld(gameTime);
-    else if (title.active || game.story.scene?.paused) lastUpdate = null;
+    else if (title.active || game.story.scene?.paused) lastUpdate = lastWorldAt = null;
     const p1 = ph ? now() : 0;
     const loadingTitle = title.active && !title.ready;
     if (animated) title.frame(dt);   // on the title: tours the camera, runs the loading bar
@@ -429,52 +446,75 @@ function frame(gameTime, dt, elapsed) {
   }
 }
 let frameErrorLogged = false;
-// Save locally before the cloud reads the snapshot. Only the simulation
-// runs in the background. UI timers, sound, drawing and map warming sleep.
+// Save locally before the cloud reads the snapshot. The background timer
+// runs the simulation independently of sound, drawing and UI timers.
 let endBackgroundSaves;
+let awayFrame = null;
 function checkpoint() {
   if (game.pendingStyleChoice || savesAreSuppressed()) return;
   game.collectLoot(true);
   if (saveGame(game) && !loop.active) cloudSync.flushOnLeave();
 }
 function resumePresentation() {
+  catchup.hide();
+  if (awayFrame != null) cancelAnimationFrame(awayFrame);
+  awayFrame = null;
+  lastUpdate = lastWorldAt = null;
   endBackgroundSaves?.();
   endBackgroundSaves = null;
   game.audio.setPaused(false);
   cloudSync.setPaused(savesAreSuppressed());
 }
+const catchup = createBackgroundCatchup(() => background.finish());
 const background = new BackgroundProgress(game, {
   loop,
   canPlay: () => !title.active && sessionCurrent() && !cloudSync.choice && !savesAreSuppressed() && !!endBackgroundSaves?.isCurrent(),
   checkpoint,
+  onPending: catchup.show,
+  // Keep a visible second screen useful without running a full render loop.
+  // Hidden or minimised windows never request these once-a-second snapshots.
+  onPulse() {
+    if (document.hidden || awayFrame != null) return;
+    awayFrame = requestAnimationFrame(() => {
+      awayFrame = null;
+      if (document.hidden || loop.active || !background.running || !sessionCurrent()) return;
+      renderer.render(gameNow(), now(), false);
+      ui.renderHp();
+      ui.renderMinimap();
+    });
+  },
   onFinish() {
-    if (loop.active) resumePresentation();
+    if (loop.active) {
+      resumePresentation();
+      redraw();
+    }
     else cloudSync.setPaused(true);
   },
 });
-// Never spend time earned while away on a new command.
-const interruptCatchUp = () => { if (loop.active && background.running) background.finish(); };
-window.addEventListener('pointerdown', interruptCatchUp, true);
-window.addEventListener('keydown', interruptCatchUp, true);
-loop.onPause = () => {
-  background.finish();
+function pausePresentation() {
+  catchup.hide();
   game.releaseAttack();
   game.audio.setPaused(true);
   cloudSync.setPaused(true);
   governor.pause();
   perfHud?.resetFrameGap();
   checkpoint();
-  endBackgroundSaves = beginBackgroundSaves(() => ui.showSaveReplacedElsewhere());
-};
+  endBackgroundSaves ??= beginBackgroundSaves(() => ui.showSaveReplacedElsewhere());
+}
+loop.onPause = pausePresentation;
 loop.onBackgroundChange = (away) => {
   if (away) {
-    background.start();
+    background.start(lastWorldAt ?? Date.now());
+    lastWorldAt = null;
     // For signed-in players keep the usual throttled uploads of autosaves.
     if (background.running && cloudSync.signedIn) cloudSync.setPaused(false);
   } else {
     background.leave();
   }
 };
+window.addEventListener('pagehide', (event) => {
+  if (!event.persisted) background.finish();
+});
 loop.onResume = () => {
   if (!sessionCurrent()) { returnToLogin(); return; }
   if (!background.running) resumePresentation();

@@ -57,7 +57,7 @@ export const SETTING_NOTES = {
   Ambience: 'The sounds of the world around you',
   Graphics: 'Performance 2.5D uses lighter effects. Low also flattens the camera.',
   '30 FPS battery mode': 'Draw the world up to 30 times a second to reduce power use.',
-  'Background progress': 'On this device, jobs and fights can continue when you switch away. Sound and graphics pause. You can still die.',
+  'Background progress': 'Keep this tab open to play while idle or on another desktop. Sound pauses and visible windows refresh slowly. Missed time catches up on return. You can still die.',
   'Depth view': 'Tilt the camera to see further across the world',
   'Camera angle': 'How far the depth view leans back',
   'Minimal HUD': 'Hide panels while exploring. Tap or hover at the edge to bring them back.',

@@ -1,48 +1,50 @@
 import { MAX_FRAME_DELTA_MS, realNow } from '../core/loop-controller.js';
 
-// A hidden browser may wake a timer only once a minute. Limit the amount
-// owed after a device sleeps, and yield between slices even during catch-up.
+// Browser timers can be delayed for minutes. Bound the CPU time of each
+// slice, not the elapsed game time the open page still needs to simulate.
 const WAKE_MS = 1000;
-const MAX_PENDING_MS = 120_000;
 const SLICE_MS = 6;
 
-/** Run only work already in progress. Leave character creation, story
- *  scenes and manual decisions alone. An empty, idle world can sleep. */
+/** Keep the whole world ticking, even between tasks. Regeneration, enemy
+ *  spawns, cooldowns and farm growth all carry on while standing still. */
 export function hasBackgroundWork(game) {
   const p = game.player;
-  if (!game.backgroundEnabled || game.pendingStyleChoice || game.pendingClassChoice ||
-      game.story?.scene || game.ui?.modal?.kind === 'bank') return false;
-  if (!p.alive) return p.respawnTimer > 0;
-  if (p.action || p.isMoving || p.path?.length || game.autoBattle || game.autoQuest || game.waves?.active) return true;
-  if (game.autoGather && game._autoLife && game.inventory.freeSlots() > 0) return true;
-  return !!(game._farms?.some(o => o.crop && o.growLeft > 0) ||
-    game.bees?.hives?.some(o => o.frame && o.fillLeft > 0) ||
-    game.keeping?.pens?.some(o => o.fed && o.readyLeft > 0) || game._inCombat());
+  return !!(game.backgroundEnabled && !game.pendingStyleChoice && !game.pendingClassChoice &&
+    !game.story?.scene && (p.alive || p.respawnTimer > 0));
 }
 
 /** One timer independent of the frozen animation/UI clock. The same world
  *  updates pay XP and loot, consume materials, drain Focus and autosave.
  *  A late timer never translates into a single giant movement or combat step. */
 export class BackgroundProgress {
-  constructor(game, { loop, canPlay, checkpoint, onFinish, now = realNow,
+  constructor(game, { loop, canPlay, checkpoint, onFinish, onPending, onPulse, now = Date.now, budgetNow = realNow,
     setTimer = (fn, ms) => globalThis.setTimeout(fn, ms),
     clearTimer = (id) => globalThis.clearTimeout(id) }) {
-    Object.assign(this, { game, loop, canPlay, checkpoint, onFinish, now, setTimer, clearTimer });
+    Object.assign(this, { game, loop, canPlay, checkpoint, onFinish, onPending, onPulse, now, budgetNow, setTimer, clearTimer });
     this.running = false;
     this._wake = () => this._pump();
   }
 
-  start() {
-    if (this.running || !this.canPlay() || !hasBackgroundWork(this.game)) return;
+  start(since = this.now()) {
+    if (this.running) {
+      // Switching desktops again mid-replay must not restart the job or
+      // discard its pending time. Move it back off the drawing clock.
+      if (this.last != null) return;
+      this._cancelWake();
+      this.last = this.now();
+      this._schedule();
+      return;
+    }
+    if (!this.canPlay() || !hasBackgroundWork(this.game)) return;
     this.running = true;
-    this.last = this.now();
+    this.last = since;
     this.pending = this.elapsed = 0;
     this.xp = { ...this.game.skills.xp };
     this.timer = this.setTimer(this._wake, WAKE_MS);
   }
 
   // On focus, finish the fraction since the last wake. If there is a
-  // backlog, spread it over frames until the player gives another command.
+  // backlog, spread it over frames before accepting new gameplay commands.
   leave() {
     if (!this.running) return;
     this._cancelWake();
@@ -53,6 +55,8 @@ export class BackgroundProgress {
     this.clearTimer(this.timer);
     this.job?.abort();
     this.job = null;
+    if (this.frame != null) this.loop.cancelFrame(this.frame);
+    this.frame = null;
   }
 
   _schedule() {
@@ -77,10 +81,13 @@ export class BackgroundProgress {
 
   _pump(leaving = false) {
     if (!this.running) return;
-    const start = this.now();
+    const start = this.budgetNow();
     if (this.last != null) {
-      this.pending = Math.min(MAX_PENDING_MS, this.pending + Math.max(0, start - this.last));
-      this.last = leaving ? null : start;
+      // performance.now() can stop during OS sleep. Wall time measures that
+      // gap while the monotonic clock measures only the cost of this slice.
+      const current = Math.max(this.last, this.now());
+      this.pending += current - this.last;
+      this.last = leaving ? null : current;
     }
     if (!this.canPlay()) return this.finish();
     const game = this.game;
@@ -93,7 +100,7 @@ export class BackgroundProgress {
         game.update(dt);
         this.pending -= dt;
         this.elapsed += dt;
-        if (this.now() - start >= SLICE_MS) break;
+        if (this.budgetNow() - start >= SLICE_MS) break;
       }
     } catch (error) {
       console.error('Background progress stopped', error);
@@ -103,17 +110,20 @@ export class BackgroundProgress {
     }
     if (done || !hasBackgroundWork(game)) return this.finish();
     if (this.last == null) {
-      if (this.pending > 0 && this.loop.active) this.frame = this.loop.requestFrame(this._wake);
-      else this.finish();
-    } else this._schedule();
+      if (this.pending > 0 && this.loop.active) {
+        this.frame = this.loop.requestFrame(this._wake);
+        this.onPending?.(this.pending);
+      } else this.finish();
+    } else {
+      this._schedule();
+      if (!this.pending) this.onPulse?.();
+    }
   }
 
   finish() {
     if (!this.running) return;
     this.running = false;
     this._cancelWake();
-    if (this.frame != null) this.loop.cancelFrame(this.frame);
-    this.frame = null;
     if (this.elapsed && this.canPlay()) {
       this.checkpoint();
       if (this.elapsed >= 5000) {

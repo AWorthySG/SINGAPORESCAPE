@@ -24,7 +24,7 @@ function setup(cost = 0) {
   };
   const checkpoints = [];
   const work = new BackgroundProgress(game, {
-    loop, now: () => time, canPlay: () => !game.replaced,
+    loop, now: () => time, budgetNow: () => time, canPlay: () => !game.replaced,
     setTimer(fn) { assert.ok(!timer); timer = fn; return 1; },
     clearTimer() { timer = null; },
     checkpoint() { checkpoints.push(game.skills.xp.smithing); },
@@ -34,6 +34,7 @@ function setup(cost = 0) {
     work, game, steps, messages, checkpoints,
     advance(ms) { time += ms; },
     wake() { const fn = timer; timer = null; fn(); },
+    leaveAgain() { loop.active = false; work.start(); },
     resume() { loop.active = true; work.leave(); },
     frame() { const fn = frame; frame = null; fn(); },
   };
@@ -65,7 +66,7 @@ test('a slow device yields and drains only elapsed background time over frames',
   assert.equal(s.checkpoints.length, 1);
 });
 
-test('a replaced character cannot advance or checkpoint, and a finished job goes to sleep', () => {
+test('a replaced character cannot advance or checkpoint, and a finished job leaves the world running', () => {
   const s = setup();
   s.work.start();
   s.advance(1500);
@@ -79,12 +80,13 @@ test('a replaced character cannot advance or checkpoint, and a finished job goes
   t.work.start();
   t.advance(1200);
   t.wake();
-  assert.equal(t.steps.length, 1);
-  assert.equal(t.work.running, false);
+  assert.equal(t.steps.length, 12);
+  assert.equal(t.work.running, true);
+  t.resume();
   assert.equal(t.checkpoints.length, 1);
 });
 
-test('only enabled, playable tasks or outstanding growth keep the simulation awake', () => {
+test('an idle character stays in the world but a story or character choice waits for input', () => {
   const { game } = setup();
   game.backgroundEnabled = false;
   assert.equal(hasBackgroundWork(game), false);
@@ -93,10 +95,36 @@ test('only enabled, playable tasks or outstanding growth keep the simulation awa
   assert.equal(hasBackgroundWork(game), false);
   game.story.scene = null;
   game.player.action = null;
+  game.pendingClassChoice = true;
   assert.equal(hasBackgroundWork(game), false);
+  game.pendingClassChoice = false;
+  assert.equal(hasBackgroundWork(game), true);
   game.autoBattle = true;
   assert.equal(hasBackgroundWork(game), true);
   game.autoBattle = false;
   game._farms = [{ crop: 'chilli', growLeft: 4 }];
   assert.equal(hasBackgroundWork(game), true);
+});
+
+test('a suspended open tab can recover longer than two minutes without a giant update', () => {
+  const s = setup();
+  s.work.start();
+  s.advance(600_125);
+  s.resume();
+  assert.equal(s.steps.reduce((sum, dt) => sum + dt, 0), 600_125);
+  assert.equal(s.checkpoints.length, 1);
+});
+
+test('changing desktops again before replay finishes retains outstanding time exactly once', () => {
+  const s = setup(3);
+  s.work.start();
+  s.advance(950);
+  s.resume();
+  assert.equal(s.work.pending, 750);
+  s.leaveAgain();
+  s.advance(500);
+  s.resume();
+  for (let i = 0; s.work.running && i < 12; i++) s.frame();
+  assert.equal(s.steps.reduce((sum, dt) => sum + dt, 0), 1450);
+  assert.equal(s.checkpoints.length, 1);
 });
