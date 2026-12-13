@@ -36,7 +36,7 @@ import { PERK_TRACKS, PERK_EVERY } from '../data/perks.js';
 import { SLAYER_TASKS, SLAYER_REWARDS } from '../data/slayer.js';
 import { LIFE_STAGES, LIFE_STAGES_ADV, LIFE_STAGES_WILD } from '../data/lifeskills.js';
 import { BONE_IDS, boneXp, ALTAR_XP_MULT } from '../data/bones.js';
-import { COOKING, GEM_TABLE, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX, FIRE_XP, makeXp } from './skilling.js';
+import { COOKING, GEM_TABLE, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, FIRE_XP, makeXp } from './skilling.js';
 import { fireSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { XP_RATE } from '../config.js';
 import { resourceXpMult } from './skillset.js';
@@ -163,7 +163,7 @@ export function gatherSources() {
     } else if (d.type === 'rock') {
       const gives = d.gemRock ? GEM_TABLE.map((g) => ({ id: g.id, chance: share(GEM_TABLE, g) }))
         : [{ id: d.gives, chance: 1 }, ...GEM_TABLE.map((g) => ({ id: g.id, chance: 0.012 * share(GEM_TABLE, g), rare: true }))];
-      add({ key: id, skill: 'mining', name: d.name, level: d.level, xp: d.xp, tool: 'pickaxe', respawn: d.respawn, lasts: d.depleteChance ? Math.round(1 / d.depleteChance) : 0, objIds: [id], gives,
+      add({ key: id, skill: 'mining', name: d.name, level: d.level, xp: d.xp, tool: 'pickaxe', respawn: d.endless ? 0 : d.respawn, lasts: d.endless ? 0 : (ROCK_ORES_MIN + ROCK_ORES_MAX) / 2, objIds: [id], gives,
         note: d.gemRock ? 'Each swing chips out one gem' : 'A rare gem now and then (more often at higher level)' });
     } else if (d.type === 'fishing') {
       const all = d.catches || [];
@@ -282,13 +282,28 @@ export const recipeLabel = (r) => r.label || `${r.output?.qty > 1 ? `${r.output.
 /** Recipes for one skill, by level. */
 export const recipesFor = (skill) => allRecipes().filter((r) => r.skill === skill).sort((a, b) => a.level - b.level || recipeLabel(a).localeCompare(recipeLabel(b)));
 
+// The same activity can appear in For you, a skill list and several item pages.
+// Extra drops don't necessarily pay extra XP (e.g. two crops from one pick).
+export const gatherXpUnit = {
+  foraging: 'per pick', farming: 'per pick', herblore: 'per patch', hunter: 'per catch',
+  thieving: 'per theft', mining: 'per swing', diving: 'per catch', archaeology: 'per dig',
+  woodcutting: 'per chop', fishing: 'per fish', agility: 'per crossing',
+};
+export function recipeXpUnit(r) {
+  if (r.kind === 'orchid') return 'per pot cycle';
+  if (r.kind === 'cross') return 'per cross';
+  if (r.kind === 'bird') return 'per auto session';
+  if (r.kind === 'burn') return 'to light';
+  return r.output?.qty > 1 ? 'per batch' : 'each';
+}
+
 /** XP for one action at the player's current level, before temporary bonuses,
  *  lucky rolls and the cap. A batch earns XP once regardless of its yield. */
-export function recipeActionXp(game, recipe) {
+export function recipeActionXp(game, recipe, { tending = false } = {}) {
   const { skill, kind, output } = recipe;
   let xp = recipe.xp || 0;
   if (kind === 'burn') {
-    xp = Math.round((xp || 40) * FIRE_XP) * fireSpecialtyRate(game, recipe.inputs[0].id, false);
+    xp = Math.round((xp || 40) * FIRE_XP) * fireSpecialtyRate(game, recipe.inputs[0].id, tending);
   } else if (kind === 'orchid' || kind === 'cross') {
     // The catalogue keeps each orchid's unlock-level figure. Start from its
     // unscaled cycle instead so the current level's multiple applies once.
