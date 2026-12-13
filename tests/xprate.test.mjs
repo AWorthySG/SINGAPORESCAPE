@@ -10,6 +10,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
+import { GATHER_SPEED } from '../src/config.js';
+import { GEM_XP } from '../src/game/skilling.js';
+import { unlockFx } from '../src/game/skillunlocks.js';
+import { toolBonus } from '../src/game/tools.js';
 import { clearSave } from '../src/game/save.js';
 import { ITEMS, getItem } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
@@ -20,13 +24,13 @@ import { UNLOCKS } from '../src/data/unlocks.js';
 import { shortNumber } from '../src/core/utils.js';
 import { gatherSources, recipesFor } from '../src/game/skillguide.js';
 import { trainingFor } from '../src/game/foryou.js';
-import { NODE_JACKPOT, setJackpotRand } from '../src/game/jackpot.js';
-import { FISH_SCHOOL } from '../src/game/fishschool.js';
+import { NODE_JACKPOT, setJackpotRand, jackpotChance, SEAM_MULT } from '../src/game/jackpot.js';
+import { FISH_SCHOOL, SCHOOL_HAUL, WILD_STOCK, passingSchoolSize } from '../src/game/fishschool.js';
 import { LEVEL_HAUL, setHaulRand } from '../src/game/levelhaul.js';
 import { GATHER_FUN } from '../src/game/gathering.js';
 import { mulberry32 } from '../src/game/pets.js';
 import { FOCUS_MAX_MS } from '../src/game/playbalance.js';
-import { xpRate, TICKS_AN_HOUR, xpRatePaces } from '../src/game/xprate.js';
+import { actionXp, xpRate, TICKS_AN_HOUR, xpRatePaces } from '../src/game/xprate.js';
 import { skillListHTML, itemPageHTML } from '../src/ui/skillguideui.js';
 
 function fakeStorage() {
@@ -191,12 +195,50 @@ test('with every extra and the skill unlocks on, as in the real game, the estima
         const withoutPassing = perHour(g, source(c.id));
         FISH_SCHOOL.on = true;
         assert.ok(est.perHour > withoutPassing);
-        assert.ok(Math.abs(est.parts.schools - (est.perHour - withoutPassing) / est.perHour) < 1e-9);
+        // Each netted passing school displaces one chance at a wild school.
+        const tool = toolBonus(g, 'rod'), level = source(c.id).level;
+        const wild = jackpotChance(tool.find, c.lvl, level) * SEAM_MULT * (WILD_STOCK[0] + WILD_STOCK[1]) / 2;
+        const passing = passingSchoolSize((SCHOOL_HAUL[0] + SCHOOL_HAUL[1]) / 2, c.lvl, tool);
+        const netShare = est.parts.schools * (1 - wild / passing);
+        assert.ok(Math.abs(netShare - (est.perHour - withoutPassing) / est.perHour) < 1e-9);
         assert.match(est.why, /Counted: whole schools at once \(about \d+% of it\), passing schools/);
       }
     }
   } finally {
     NODE_JACKPOT.on = FISH_SCHOOL.on = LEVEL_HAUL.on = GATHER_FUN.on = UNLOCKS.on = false;
+  }
+});
+
+test('essence crystals pay every swing, even when a seam ends mid-tick', () => {
+  const g = game(), before = g.skills.xp.mining;
+  const miner = { skills: g.skills, jobClass: 'swordsman', inventory: { slots: [{ id: 'bronze_pickaxe' }] } };
+  try {
+    g.skills.xp.mining = xpForLevel(3000); // every swing also pays for a gem
+    const crystal = source('essence_crystal'), est = xpRate(miner, crystal);
+    const swing = g.skills.xpAtLevel('mining', crystal.xp + GEM_XP, 'resource');
+    assert.ok(Math.abs(est.perHour / (swing * TICKS_AN_HOUR * GATHER_SPEED * 1.5) - 1) < 1e-9);
+    assert.match(est.why, /never runs dry/);
+    assert.match(est.why, /\+50% gathering speed/);
+  } finally { g.skills.xp.mining = before; }
+});
+
+test('a quick catch can end a visit without a second keep roll', () => {
+  const g = game(), trap = source('qilin_trail'), def = OBJECTS.qilin_trail;
+  const before = g.skills.xp.hunter, dry = def.depleteChance, unlocks = UNLOCKS.on;
+  try {
+    g.skills.xp.hunter = xpForLevel(25000);
+    UNLOCKS.on = true;
+    def.depleteChance = 1;
+    const { keep, quick } = unlockFx(g, 'hunter'), est = xpRate(g, trap);
+    // Each catch empties the trap. Only keeping it and skipping a quick
+    // catch allows another action in this visit.
+    const catches = (1 + keep * quick) / (1 - keep * (1 - quick));
+    const expected = actionXp(g, trap) * catches * est.pace.perTick * TICKS_AN_HOUR;
+    assert.ok(Math.abs(est.perHour / expected - 1) < 1e-9);
+  } finally {
+    g.skills.xp.hunter = before;
+    def.depleteChance = dry;
+    UNLOCKS.on = unlocks;
   }
 });
 
@@ -232,10 +274,10 @@ test('a stall and a lone obstacle match a run; a course obstacle, seeded crop an
   // The town's lone obstacle is crossed every tick, at the XP Agility's level gives it.
   const lone = measure('agility_course', 50, [], 100);
   assert.ok(Math.abs(lone.got / lone.est.perHour - 1) < 0.01, `lone obstacle: ${Math.round(lone.got)} run, ${Math.round(lone.est.perHour)} estimated`);
-  // Its row's XP each is what a crossing really pays (Agility scales its obstacles by level).
+  // Its row's XP per crossing is what Agility pays at this level.
   const g = game();
   const row = skillListHTML(g, 'agility', { filter: 'all', search: 'agility course', shown: 30 }).html;
-  assert.ok(row.includes(`+${Math.round(lone.got / TICKS_AN_HOUR).toLocaleString('en-US')} xp each`), `a crossing pays ${lone.got / TICKS_AN_HOUR}`);
+  assert.ok(row.includes(`+${Math.round(lone.got / TICKS_AN_HOUR).toLocaleString('en-US')} xp per crossing`), `a crossing pays ${lone.got / TICKS_AN_HOUR}`);
   g.skills.xp.agility = xpForLevel(400);
   assert.equal(perHour(g, source('agility_balance')), null, 'a course: its lap is mostly walking, which the guide cannot know');
   g.skills.xp.fishing = xpForLevel(10);
@@ -298,16 +340,17 @@ function hourIn(html, name) {
   return m ? parseFloat(m[1].replace(/,/g, '')) * UNIT[m[2]] : null;
 }
 
-test('the Fishing guide shows XP an hour beside XP each, and says what it counts where a phone can read it', () => {
+test('the Fishing guide shows XP an hour beside XP per fish, and says what it counts where a phone can read it', () => {
   const g = topFisher();
   const html = skillListHTML(g, 'fishing', { filter: 'all', search: '', shown: 999 }).html;
+  assert.match(html, /xp per fish/);
   assert.match(html, /xp\/hr/);
   const rows = (html.match(/class="sg-row sgx-row/g) || []).length;
   assert.equal((html.match(/class="sgx-xp sgx-xph"/g) || []).length, rows, 'every row an endgame fisher can fish has one');
   assert.match(html, /title="With your empyrean fishing rod \(\+112% speed\), at your level: about [\d,]+ casts an hour, every one a big catch[^"]*come on top/);
   assert.match(html, /title="With your empyrean harpoon \(\+112% speed\), at your level: about [\d,]+ casts an hour, every one a big catch[^"]*come on top/);
   // What it counts is said once above the rows, not only on hover (phones have none).
-  assert.match(html, /class="modal-hint sgx-xph-note"><b>≈ xp\/hr<\/b>: about what an hour there pays you now, with auto gather and the best tool you carry\. It counts [^<]*whole schools/);
+  assert.match(html, /class="modal-hint sgx-xph-note"><b>≈ xp\/hr<\/b> estimates a steady hour at your current level with Auto Gather and the best tool you carry\. It counts [^<]*whole schools/);
   const arowana = hourIn(html, getItem('raw_dragon_arowana').name), eel = hourIn(html, getItem('raw_rift_eel').name);
   assert.ok(arowana > eel, `the dragon arowana row (${arowana}) shows more an hour than the rift eel row (${eel})`);
   const voidfin = hourIn(html, getItem('raw_empyrean_voidfin').name);

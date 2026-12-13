@@ -312,8 +312,11 @@ test('the chat counts a whole flock or a record harvest in plurals, with commas 
 test('the skill guides mention it', () => {
   assert.match(SKILL_GUIDES.woodcutting.use, /whole tree down at once/);
   assert.match(SKILL_GUIDES.mining.use, /whole seam free at once/);
-  assert.match(SKILL_GUIDES.fishing.use, /at any spot, about one catch in 20 turns out to be a smaller school of the fish you hooked: 10 to 140/);
-  assert.match(SKILL_GUIDES.hunter.use, /one catch in 20 springs the trap on a whole flock, nest or herd at once: 10 to 140/);
+  assert.match(SKILL_GUIDES.fishing.use, /smaller school of 10 to 140 fish/);
+  assert.match(SKILL_GUIDES.hunter.use, /whole flock, nest or herd of 10 to 140/);
+  for (const skill of ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']) {
+    assert.match(SKILL_GUIDES[skill].use, /starts at 5% and rises with your level/);
+  }
   assert.match(SKILL_GUIDES.farming.use, /one harvest in 20 is a record harvest: the patch gives 10 to 140 times its yield again/);
 });
 

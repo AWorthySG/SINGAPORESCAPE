@@ -79,7 +79,8 @@ const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 /** The XP one log, ore, fish, catch, theft or crossing pays you now, as
  *  Skills.addXp adds it (golden hours, rested XP and night bonuses aside). */
 export function actionXp(game, s) {
-  return listedXp(game, s) * rateOf(game, s.skill);
+  const amount = listedXp(game, s);
+  return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(s.skill, amount, 'resource') : amount * rateOf(game, s.skill);
 }
 /** ...the same before the XP rate and the life-skill boost. */
 function listedXp(game, s) {
@@ -110,19 +111,18 @@ function toolFor(game, tag) {
     text: `with ${name}${tb.speed ? ` (+${tb.speed}% speed)` : ''}` };
 }
 
-/** Rolls and ticks a visit to a node that runs dry takes on average, given
- *  `S(n)`, the chance a visit lasts more than n rolls. Average over the
- *  fraction of a roll carried in from the previous node. */
-function visitPace(S, extra) {
-  let rolls = 0, ticks = 0;
-  for (let n = 0; n < LONGEST; n++) { const p = S(n); if (p < TINY) break; rolls += p; }
+/** Average ticks per visit given the chance S(n) of lasting past n actions.
+ *  Tool and class speed carry fractions across nodes. A quick second swing
+ *  happens within an action, so it affects S rather than that credit. */
+function visitTicks(S, extra) {
+  let ticks = 0;
   for (let k = 0; k < LONGEST; k++) {
     const count = k * (1 + extra), full = Math.floor(count), fraction = count - full;
     const p = (1 - fraction) * S(full) + fraction * S(full + 1);
     if (p < TINY) break;
     ticks += p;
   }
-  return { rolls, ticks };
+  return ticks;
 }
 
 const PACE = new Map();
@@ -142,32 +142,40 @@ function cached(key, fn) {
  *  more than one still left, the whole tree or seam (chance `jp`, jackpot.js)
  *  takes the rest after this swing's, `mult` times over with XP for each,
  *  and uses it up. An unlock keeps it standing with a fresh lo..hi when it
- *  runs dry (chance `keep`). Returns S(n) for visitPace and `whole`, the
- *  pieces whole trees or seams pay in a visit. */
-function nodeVisit(lo, hi, dbl, jp, keep, mult = SEAM_MULT) {
+ *  runs dry (chance `keep`). As in runSkillAction, only a surviving action
+ *  can roll a second swing, and that swing cannot trigger keep again. */
+function nodeVisit(lo, hi, dbl, jp, keep, quick, extra, mult = SEAM_MULT) {
   const fresh = 1 / (hi - lo + 1);
   let left = new Float64Array(hi + 1);
   for (let n = lo; n <= hi; n++) left[n] = fresh;
   const S = [1];
-  let whole = 0;
-  while (S[S.length - 1] >= TINY && S.length < LONGEST) {
+  let rolls = 0, whole = 0;
+  function swing(stock, chance, refresh) {
     const next = new Float64Array(hi + 1);
     let dry = 0;
     for (let l = 1; l <= hi; l++) {
-      const m = left[l];
+      const m = stock[l] * chance;
       if (!m) continue;
+      rolls += m;
       if (l === 1) { dry += m; continue; }
       const one = m * (1 - dbl), two = m * dbl;   // no double: l left before the whole one; a double: l - 1
       whole += one * jp * mult * (l - 1); dry += one * jp; next[l - 1] += one * (1 - jp);
       if (l > 2) { whole += two * jp * mult * (l - 2); dry += two * jp; next[l - 2] += two * (1 - jp); } else dry += two;
     }
-    if (keep) for (let n = lo; n <= hi; n++) next[n] += dry * keep * fresh;
-    left = next;
+    if (refresh) for (let n = lo; n <= hi; n++) next[n] += dry * refresh * fresh;
+    return next;
+  }
+  while (S[S.length - 1] >= TINY && S.length < LONGEST) {
+    left = swing(left, 1, keep);
+    if (quick) {
+      const second = swing(left, quick, 0);
+      for (let n = 1; n <= hi; n++) left[n] = (1 - quick) * left[n] + second[n];
+    }
     let alive = 0;
     for (let l = 1; l <= hi; l++) alive += left[l];
     S.push(alive);
   }
-  return { S: (n) => (n < S.length ? S[n] : 0), whole };
+  return { ticks: visitTicks((n) => S[n] || 0, extra), rolls, whole };
 }
 
 /** The densest ground of a kind of node: the most of them within GROUND_TILES
@@ -311,9 +319,9 @@ export function xpRate(game, s) {
   const fx = unlockFx(game, s.skill, def?.type);
   const rate = rateOf(game, s.skill), x = listedXp(game, s);
   const classRate = classGatheringRate(game.jobClass, s.skill);
-  // Class bonuses and skill unlocks both increase the rolls per active tick.
-  const speed = classRate * (1 + (fx.quick || 0));
-  const quickly = (extra) => speed === 1 ? extra : (1 + extra) * speed - 1;
+  const quick = Math.min(1, fx.quick || 0);
+  const extraActions = (t) => (1 + t.extra) * classRate - 1;
+  const rollsPerTick = (t) => (1 + extraActions(t)) * (1 + quick);
   // Picking by hand pays once for both items together and has no level haul.
   const handPicked = def?.type === 'forage' || def?.type === 'garden';
   const haul = LEVEL_HAUL.on && !handPicked ? levelHaulPct(lvl) / 100 : 0;
@@ -328,7 +336,7 @@ export function xpRate(game, s) {
     const p = { rolls, whole, schools, haul: gatherTicks * haul * s.xp, finds: gatherTicks * st.lucky * findXp + gems };
     const raw = Object.values(p).reduce((a, b) => a + b, 0);
     const parts = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, raw ? v / raw : 0]));
-    const counted = [classRate > 1 && `your class's +${pct(classRate - 1)}% gathering speed`,
+    const counted = [classRate > 1 && `your class's +${Math.round((classRate - 1) * 100)}% gathering speed`,
       whole && `whole ${WHOLE_RESOURCES[s.skill]} at once (${pct(parts.whole)} of it)`,
       schools && `passing schools (${pct(parts.schools)})`, ...also, haul && 'your level\'s bonus haul', gems && 'gems', st.lucky && 'lucky finds',
       st.mult > 1 && `a gathering streak (+${Math.round((st.mult - 1) * 100)}%)`].filter(Boolean);
@@ -350,10 +358,12 @@ export function xpRate(game, s) {
     // resolveFish: a trophy pays its fish three times over; else a big catch
     // lands two, both paid. Either way the catch may net a whole school.
     const trophy = Math.min(1, trophyChance(t)), big = Math.min(1, bigCatchChance(game, lvl, t));
-    const per = 1 + quickly(t.extra);
+    const per = rollsPerTick(t);
     const wild = NODE_JACKPOT.on ? jackpotChance(t.find, lvl, s.level) * SEAM_MULT * (WILD_STOCK[0] + WILD_STOCK[1]) / 2 : 0;
-    const passing = FISH_SCHOOL.on ? schoolShare(game, id, lvl) * schoolSize(lvl, t) / ((SCHOOL_GAP[0] + SCHOOL_GAP[1]) / 2) : 0;
-    return gathered({ rolls: per * x * (trophy * TROPHY_XP_MULT + (1 - trophy) * (1 + big)), whole: per * x * wild, schools: passing * x, gatherTicks: 1 },
+    // A cast that nets a passing school returns before the wild school roll.
+    const passing = FISH_SCHOOL.on ? schoolShare(game, id, lvl) / ((SCHOOL_GAP[0] + SCHOOL_GAP[1]) / 2) : 0;
+    const schools = passing ? passing * schoolSize(lvl, t) * x : 0;
+    return gathered({ rolls: per * x * (trophy * TROPHY_XP_MULT + (1 - trophy) * (1 + big)), whole: (per - passing) * x * wild, schools, gatherTicks: 1 },
       `${t.text}, at your level: about ${fmt(per * TICKS_AN_HOUR)} casts an hour${big >= 0.995 ? ', every one a big catch (two fish)' : big > 0.005 ? `, ${Math.round(big * 100)}% of them big catches (two fish)` : ''}`);
   }
   if (s.skill === 'diving' && def) {
@@ -362,7 +372,7 @@ export function xpRate(game, s) {
     // whole reef bed at once (as Hunter's whole flock: 10-140 finds, each paid).
     const t = toolFor(game, 'divegear');
     const breath = diveBreath(game), up = diveUptime(breath);
-    const per = (1 + quickly(t.extra)) * up;
+    const per = rollsPerTick(t) * up;
     const reef = NODE_JACKPOT.on ? jackpotBase(lvl, s.level) * SEAM_MULT * (HUNT_STOCK[0] + HUNT_STOCK[1]) / 2 : 0;
     return gathered({ rolls: per * x, whole: per * x * reef, gatherTicks: up },
       `${t.id ? t.text : 'free-diving (no dive gear)'}, at your level: dives of ${breath} ticks with ${SURFACE_TICKS} up for air between, about ${fmt(per * TICKS_AN_HOUR)} finds an hour`);
@@ -372,7 +382,7 @@ export function xpRate(game, s) {
     // XP), and now and then a whole rich layer at once (10-140 finds, each paid).
     // The relics are XP later, at the bench: not counted here.
     const t = toolFor(game, 'trowel');
-    const per = 1 + quickly(t.extra);
+    const per = rollsPerTick(t);
     const layer = NODE_JACKPOT.on ? jackpotBase(lvl, s.level) * SEAM_MULT * (HUNT_STOCK[0] + HUNT_STOCK[1]) / 2 : 0;
     return gathered({ rolls: per * x, whole: per * x * layer, gatherTicks: 1 },
       `${t.id ? t.text : 'digging with your hands (no trowel)'}, at your level: about ${fmt(per * TICKS_AN_HOUR)} digs an hour`);
@@ -382,38 +392,46 @@ export function xpRate(game, s) {
     const mine = s.skill === 'mining';
     const dbl = Math.min(1, doubleChance(game, lvl, t));
     const jp = NODE_JACKPOT.on ? jackpotChance(t.find, lvl, def.level) : 0;
-    const extra = quickly(t.extra), keep = Math.min(fx.keep || 0, KEEP_MOST);
+    const extra = extraActions(t), keep = def.endless ? 0 : Math.min(fx.keep || 0, KEEP_MOST);
     if (!mine && !(def.depleteChance > 0)) {   // a world event's ancient tree never falls (and never comes down whole)
-      const per = 1 + extra;
+      const per = rollsPerTick(t);
       return gathered({ rolls: per * x, gatherTicks: 1 }, `${t.text}, at your level, at a tree that never falls`);
     }
     const [lo, hi] = mine ? [ROCK_ORES_MIN, ROCK_ORES_MAX] : [TREE_LOGS_MIN, TREE_LOGS_MAX];
-    const v = cached(`node:${lo}:${hi}:${dbl}:${jp}:${keep}:${extra}`, () => { const nv = nodeVisit(lo, hi, dbl, jp, keep); return { ...visitPace(nv.S, extra), whole: nv.whole }; });
+    const v = cached(`node:${lo}:${hi}:${dbl}:${jp}:${keep}:${quick}:${extra}`, () => nodeVisit(lo, hi, dbl, jp, keep, quick, extra));
     const gem = mine && !def.gemRock ? Math.min(1, gemChance(lvl, t)) * GEM_XP : 0;   // a lucky gem's XP a swing, on average (resolveMine)
+    if (mine && def.endless) {
+      // An essence crystal rolls a fresh seam immediately. No lost swings,
+      // walking or respawn ticks, but a whole seam still pays for its stock.
+      const per = rollsPerTick(t);
+      return gathered({ rolls: per * x, whole: per * x * v.whole / v.rolls, gems: per * gem, gatherTicks: 1 },
+        `${t.text}, at your level, at a crystal that never runs dry`);
+    }
     return worked(t, v, def.respawn || s.respawn || 0, gem, mine ? 'grow back' : 'regrow');
   }
   if (handPicked && def.picks > 0) {
-    const extra = quickly(GATHER_RATE_MULT - 1), keep = Math.min(fx.keep || 0, KEEP_MOST);
+    const extra = GATHER_RATE_MULT * classRate - 1, keep = Math.min(fx.keep || 0, KEEP_MOST);
     const jp = NODE_JACKPOT.on ? jackpotBase(lvl, def.level) : 0;
     // A full patch pays the remaining picks once; Gentle hands can refresh it.
-    const v = cached(`patch:${def.picks}:${jp}:${keep}:${extra}`, () => {
-      const visit = nodeVisit(def.picks, def.picks, 0, jp, keep, 1);
-      return { ...visitPace(visit.S, extra), whole: visit.whole };
-    });
+    const v = cached(`patch:${def.picks}:${jp}:${keep}:${quick}:${extra}`, () => nodeVisit(def.picks, def.picks, 0, jp, keep, quick, extra, 1));
     return worked({ text: 'picking by hand' }, v, def.respawn || 0, 0, 'regrow');
   }
-  if (s.skill === 'hunter' && def?.depleteChance) {
+  if (s.skill === 'hunter' && def) {
     const t = toolFor(game, 'snare');
-    const extra = quickly(t.extra);
+    const extra = extraActions(t);
     // A catch's whole flock (jackpot.js huntJackpot): about 1 in 20, 10-140
     // catches at its XP each, and the trap stays set (so the visits are as before).
     const flock = NODE_JACKPOT.on ? jackpotBase(lvl, def.level) * SEAM_MULT * (HUNT_STOCK[0] + HUNT_STOCK[1]) / 2 : 0;
     // resolveHunt: each catch may run the trap dry (unless an unlock keeps it
     // set), and a dry trap takes `respawn` ticks to reset. Kept set for good,
     // it would never run dry: no visits and no resets.
-    const end = def.depleteChance * (1 - Math.min(fx.keep || 0, 1));
-    if (!(end > 0)) { const per = 1 + extra; return gathered({ rolls: per * x, whole: per * x * flock, gatherTicks: 1 }, `${t.text}, at your level, at a trap that stays set`); }
-    const v = cached(`trap:${end}:${extra}`, () => visitPace((n) => (1 - end) ** n, extra));
+    const dry = def.depleteChance || 0;
+    const first = 1 - dry * (1 - Math.min(fx.keep || 0, 1));
+    const survive = first * (1 - quick * dry); // the second catch gets no keep roll
+    if (survive >= 1) { const per = rollsPerTick(t); return gathered({ rolls: per * x, whole: per * x * flock, gatherTicks: 1 }, `${t.text}, at your level, at a trap that stays set`); }
+    const v = cached(`trap:${survive}:${first * quick}:${extra}`, () => ({
+      rolls: (1 + first * quick) / (1 - survive), ticks: visitTicks((n) => survive ** n, extra),
+    }));
     return worked(t, { ...v, whole: v.rolls * flock }, def.respawn || s.respawn || 0, 0, 'reset');
   }
   const done = (perTick, why) => ({ perHour: perTick * x * rate * TICKS_AN_HOUR, why, parts: { rolls: 1 } });

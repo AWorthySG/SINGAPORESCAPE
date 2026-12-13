@@ -532,12 +532,24 @@ test('the Woodcutting and Fishing lists show the real XP each log or fish gives'
   const gained = g.skills.xp.woodcutting - x0;
   assert.ok(Math.abs(realXp(g, 'woodcutting', tree.def.xp) - gained) < 1e-6, `the badge's figure is what a log gives (${gained})`);
   const wc = skillListHTML(g, 'woodcutting', {}).html;
-  assert.ok(wc.includes(`+${Math.round(gained).toLocaleString('en-US')} xp each`), 'the Tree row shows it');
+  assert.ok(wc.includes(`+${Math.round(gained).toLocaleString('en-US')} xp per chop`), 'the Tree row shows it');
   const fish = skillListHTML(g, 'fishing', {}).html;
   const anchovy = OBJECTS.anchovy_spot?.catches?.[0] || Object.values(OBJECTS).find((o) => o.catches)?.catches[0];
-  assert.ok(fish.includes(`+${Math.round(realXp(g, 'fishing', anchovy.xp)).toLocaleString('en-US')} xp each`), 'a fish row shows its XP');
+  assert.ok(fish.includes(`+${Math.round(realXp(g, 'fishing', anchovy.xp)).toLocaleString('en-US')} xp per fish`), 'a fish row shows its XP');
   assert.equal((fish.match(/class="sgx-xp"/g) || []).length, (fish.match(/class="sg-row sgx-row/g) || []).length, 'every fish row has a badge');
   assert.ok(!/at a [aeiou]/.test(fish), '"an anchovy shoal", not "a anchovy shoal"');
+});
+
+test('high level Woodcutting uses the same full XP per chop in the guide and the item page', () => {
+  const g = newGame();
+  g.skills.xp.woodcutting = xpForLevel(25000);
+  g.skills.timeMult = () => assert.fail('an estimate must not spend rested time');
+  const tree = gatherSources().filter((s) => s.skill === 'woodcutting' && s.level <= 25000).at(-1);
+  const xp = Math.round(g.skills.xpAtLevel('woodcutting', tree.xp, 'resource'));
+  const label = `${xp.toLocaleString('en-GB')} xp per chop`;
+  assert.ok(xp > 100000);
+  assert.ok(skillListHTML(g, tree.skill, { search: tree.name }).html.includes(label));
+  assert.ok(itemPageHTML(g, tree.gives[0].id).includes(label));
 });
 
 test('Community Gardening combines every seed and shared bed in one searchable level progression', () => {

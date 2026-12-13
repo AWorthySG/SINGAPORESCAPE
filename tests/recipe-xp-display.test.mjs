@@ -2,7 +2,6 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventBus } from '../src/core/events.js';
-import { formatNumber } from '../src/core/utils.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { TRADE_RECIPES } from '../src/data/islandTrades.js';
 import { OBJECTS } from '../src/data/objects.js';
@@ -22,7 +21,7 @@ function player(jobClass) {
   return { bus, jobClass, skills: new Skills(bus), inventory: new Inventory(bus) };
 }
 
-const badge = (xp, unit) => `+${formatNumber(Math.round(xp))} xp ${unit}`;
+const badge = (xp, unit) => `+${Math.round(xp).toLocaleString('en-GB')} xp ${unit}`;
 const near = (value, expected) => assert.ok(Math.abs(value - expected) < 1e-6, `${value} vs ${expected}`);
 
 test('the guide and station quote one batch of arrows, including the Archer bonus', () => {
@@ -76,6 +75,11 @@ test('Firemaking quotes a fresh fire and guaranteed recipes omit old failure con
   const expected = g.skills.xpAtLevel('firemaking', Math.round(oak.xp * FIRE_XP) * 1.25, 'resource');
   near(recipeActionXp(g, oak), expected);
   assert.ok(skillListHTML(g, 'firemaking', {}).html.includes(badge(expected, 'to light')));
+  g.jobClass = 'zealot';
+  const plain = g.skills.xpAtLevel('firemaking', Math.round(oak.xp * FIRE_XP), 'resource');
+  const html = skillListHTML(g, 'firemaking', { search: 'oak' }).html;
+  assert.ok(html.includes(badge(plain, 'to light')));
+  assert.ok(html.includes(badge(plain * 1.25, 'per added log')));
   assert.ok(recipesFor('smithing').every((r) => !r.note.includes('of smelts work')));
   assert.ok(recipesFor('cooking').every((r) => !r.note.includes('stops burning')));
 });
