@@ -62,10 +62,10 @@ export const KEYBOARD_GROUPS = [
     ['Preview one copy of the focused item', '1'],
     ['Confirm the preview', 'Enter', 'A (all)'],
   ]],
-  ['Shop and Offering Shrine', [
+  ['Shop and A-Worthy Monument', [
     ['Choose a quantity on a focused shop item', '1', '5', 'X (10)', 'A (buy 100 or sell all)'],
     ['Buy or review the selected sale', 'Enter'],
-    ['Point at a shrine offering', '1', '5', 'X (10)', 'A (all)'],
+    ['Point at a monument offering', '1', '5', 'X (10)', 'A (all)'],
   ]],
 ];
 
@@ -76,7 +76,7 @@ const reserved = new Set(['W', 'A', 'S', 'D', 'O']);
 export const QUICK_SLOT_KEYS = Array.from({ length: 6 }, (_, index) => `Shift+${index + 1}`);
 export const REBINDABLE_KEYS = new Map();
 for (const [group, rows] of KEYBOARD_GROUPS) {
-  if (group === 'Bank' || group === 'Sacrifice Gear' || group === 'Shop and Offering Shrine') continue;
+  if (group === 'Bank' || group === 'Sacrifice Gear' || group === 'Shop and A-Worthy Monument') continue;
   for (const [label, ...keys] of rows) for (const key of keys) {
     const match = key.match(chordPattern);
     if (!match || reserved.has(match[1])) continue;

@@ -36,21 +36,29 @@ export class Inventory {
 
   get size() { return this.slots.length; }
 
-  _changed() {
+  // The optional second listener argument tells Discovery which items may be
+  // new. An empty list means removal only, no hint means read the whole bag.
+  _changed(added, removed) {
     this._pad();
-    if (this._held) this._held.dirty = true;   // a batch tells the bag once, at the end (hold/release)
-    else this.bus?.emit('inventory');
+    const h = this._held;
+    if (h) {
+      h.dirty = true;
+      // A load or a rolled-back addition needs the final contents at release.
+      if (added === undefined || (removed && h.added?.has(removed))) h.added = undefined;
+      else if (added) h.added?.add(added);
+    } else if (added === undefined) this.bus?.emit('inventory');
+    else this.bus?.emit('inventory', undefined, added ? [added] : []);
   }
 
   /** An instant batch (thousands of makes in one tick) holds the 'inventory'
    *  event: every listener (the bag grid, the quick-use slot, discovery) would
    *  otherwise rescan the whole pack once per item. release() tells it once.
    *  Returns whether this call took the hold (nested holds leave it to the outer). */
-  hold() { if (this._held) return false; this._held = { dirty: false }; return true; }
+  hold() { if (this._held) return false; this._held = { dirty: false, added: new Set() }; return true; }
   release() {
     const h = this._held;
     this._held = null;
-    if (h?.dirty) this.bus?.emit('inventory');
+    if (h?.dirty) this.bus?.emit('inventory', undefined, h.added);
   }
 
   /** Watch what changes (skillunlocks.js, around each make in a batch): a map of
@@ -130,7 +138,7 @@ export class Inventory {
     }
     const added = qty - remaining;
     if (this._log && added > 0) this._note(id, added, Infinity);
-    if (added > 0) this._changed();
+    if (added > 0) this._changed(id);
     return added;
   }
 
@@ -164,7 +172,7 @@ export class Inventory {
       if (s.qty <= 0) this.slots[i] = null;
     }
     if (this._log && toRemove < qty) this._note(id, toRemove - qty, first);
-    if (toRemove < qty) this._changed();
+    if (toRemove < qty) this._changed(null, id);
     return out;
   }
 
@@ -181,7 +189,7 @@ export class Inventory {
     const take = Math.min(s.qty, qty);
     s.qty -= take;
     if (s.qty <= 0) this.slots[index] = null;
-    this._changed();
+    this._changed(null, s.id);
     return take;
   }
 

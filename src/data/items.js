@@ -209,7 +209,7 @@ const RAW = {
   eternal_heartwood: { name: 'Eternal heartwood', icon: '🪵', value: 4000, tags: ['log'], firemaking: 300, fmXp: 1550, ash: 'eternal_ash', examine: 'The golden heart of a keramat tree. It is warm to the touch.' },
   empyrean_logs: { name: 'Empyrean logs', icon: '🪵', value: 6200, tags: ['log'], firemaking: EMPYREAN_LEVEL, fmXp: 2090, ash: 'empyrean_ash',
     artFrom: ['eternal_heartwood', EMPYREAN_TINT], examine: 'Violet light runs along the grain of this Rift-grown wood.' },
-  // Ashes left by burning the endgame logs for Herblore and the Offering Shrine.
+  // Ashes left by burning the endgame logs for Herblore and the A-Worthy Monument.
   fine_ash: { name: 'Fine ash', icon: '🩶', value: 150, stackable: true, tags: ['ash'], examine: 'Soft grey ash from seraya or meranti logs.' },
   ember_ash: { name: 'Ember ash', icon: '🟠', value: 300, stackable: true, tags: ['ash'], examine: 'Chengal ash that still glows with tiny embers.' },
   star_ash: { name: 'Star ash', icon: '✨', value: 600, stackable: true, tags: ['ash'], examine: 'Ash from starwood, flecked with glittering motes.' },

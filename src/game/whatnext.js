@@ -115,14 +115,8 @@ export function nextQuest(game) {
 /** The best source of `skill` you can work now (your level, and a tool you
  *  carry or wear), with the nearest placed object of it: { src, obj } or null. */
 export function bestSource(game, skill, filter = null) {
-  const lvl = game.skills.level(skill);
   const p = game.playerTile();
-  // Each kind of tool is looked for once (a look goes through the whole pack,
-  // hundreds of slots late in the game), not once per source that uses it.
-  const tools = new Map();
-  const hasTool = (t) => { if (!tools.has(t)) tools.set(t, game.hasTool(t)); return tools.get(t); };
-  const ok = gatherSources().filter((s) => s.skill === skill && s.objIds?.length && s.level <= lvl && (!s.tool || hasTool(s.tool)));
-  for (const src of ok.slice().sort((a, b) => b.level - a.level)) {
+  for (const src of workable(game, skill)) {
     const ids = new Set(src.objIds);
     let obj = null;
     for (const o of game.world.objects) if (ids.has(o.objId) && !o.depleted && (!obj || dist(o, p) < dist(obj, p))) obj = o;
@@ -145,9 +139,14 @@ export function bestSource(game, skill, filter = null) {
 // the only safe way); what the mode then does by itself stays close and on foot.
 const AUTO_NEAR = 30;   // auto gather's own trips: no further than it ever walked by itself (or across your region)
 const LEAVE = 16;       // standing in a monster's reach already, you may walk this far through it on the way out (safeRouteCfg)
-const workable = (game, skill, lvl = game.skills.level(skill)) =>
-  gatherSources().filter((s) => s.skill === skill && s.objIds?.length && s.level <= lvl && (!s.tool || game.hasTool(s.tool)))
+function workable(game, skill, lvl = game.skills.level(skill)) {
+  // Find each tool just once per search, even with hundreds of items in the
+  // pack. A later search sees any new tools or newly unlocked tiers.
+  const tools = new Map();
+  const hasTool = (t) => { if (!tools.has(t)) tools.set(t, game.hasTool(t)); return tools.get(t); };
+  return gatherSources().filter((s) => s.skill === skill && s.objIds?.length && s.level <= lvl && (!s.tool || hasTool(s.tool)))
     .sort((a, b) => b.level - a.level);
+}
 /** The best source of `skill` your level and tools allow, wherever it is (null for none). */
 export const bestWorkable = (game, skill) => workable(game, skill)[0] || null;
 /** The level of the best source you can work at `node` (0 for none): what it's worth to the mode. */

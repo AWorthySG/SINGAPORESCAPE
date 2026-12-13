@@ -1,6 +1,6 @@
 // Life-skill materials feed combat progression: upgrade stones, refine scrolls
 // and wards are crafted from them, gear mastery can be fed with them, and the
-// Offering Shrine turns them into permanent offensive blessings.
+// A-Worthy Monument turns them into permanent offensive blessings.
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -183,18 +183,27 @@ test('feeding: bars add mastery to a sword, wrong materials are refused, rank-up
   assert.ok(MASTERY_RANKS[4].xp === FEED_CAP);
 });
 
-// ---------------- 3. The Offering Shrine ----------------
+// ---------------- 3. Monument offerings ----------------
 
-test('the Offering Shrine stands in Kampong Glam and opens its window', () => {
+test('one visit to the Kampong Glam monument restores health and Faith and opens the shared window', () => {
   const calls = [];
   const g = newGame(calls);
-  const o = g.world.objects.find((x) => x.objId === 'offering_shrine');
-  assert.ok(o, 'placed');
-  assert.ok(o.x >= 44 && o.x <= 72 && o.y >= 44 && o.y <= 66, 'in Kampong Glam');
+  const o = g.world.objectAt(58, 50);
+  assert.equal(o.objId, 'shrine');
   g.player.x = g.player.tx = o.x + 1; g.player.y = g.player.ty = o.y;
+  g.player.hp = 3;
+  g.prayerPoints = 0;
+  g.inventory.add('bones', 2);
+  g.inventory.add('rune_bar', 1);
   g.defaultObjectAction(o);
-  for (let i = 0; i < 5 && !calls.some((c) => c[0] === 'openOfferingShrine'); i++) g.update(600);
-  assert.ok(calls.some((c) => c[0] === 'openOfferingShrine'));
+  for (let i = 0; i < 5 && !calls.some(([name]) => name === 'openMonument'); i++) g.update(600);
+  assert.equal(calls.filter(([name]) => name === 'openMonument').length, 1);
+  assert.equal(g.player.hp, g.maxHp());
+  assert.equal(g.prayerPoints, g.maxPrayer());
+  assert.equal(g.inventory.count('bones'), 2, 'opening the window does not spend bones');
+  assert.equal(g.inventory.count('rune_bar'), 1, 'other offerings also require a choice');
+  assert.equal(g.buryAllBones(true), 2);
+  assert.equal(g.donateToShrine('rune_bar', 1), materialPoints('rune_bar'));
 });
 
 test('shrine: donations become points, points buy ranks, and the blessings reach the real combat numbers', () => {

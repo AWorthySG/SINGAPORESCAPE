@@ -16,7 +16,7 @@ import { wouldWear } from './bestpick.js';
 //              mastery, a plate body to Plate body mastery), as materials are fed;
 //   dismantle  break it down into upgrade stones, sometimes a refine scroll,
 //              and (from the best qualities and the boss uniques) a ward.
-// (It can also be offered at the Offering Shrine for shrine points: see the
+// (It can also be offered at the A-Worthy Monument for shrine points: see the
 // end of this file.)
 //
 // What a piece is worth: its WORTH, the same for both.
@@ -388,8 +388,8 @@ export function sacrificeAll(game, targetId, filters = {}) {
   return sum;
 }
 
-// ---------------- Offering at the shrine ----------------
-// The Offering Shrine (shrine.js) takes spare gear as well as materials: any
+// ---------------- Offering at the monument ----------------
+// The A-Worthy Monument (shrine.js) takes spare gear as well as materials: any
 // class, any slot, from your pack (never what you wear), plainest copies first.
 // A piece's shrine points are its worth, scaled by your combat level:
 //   points = worth x (1 + (combat level / 36)^2), at least 1
@@ -410,7 +410,7 @@ export function sacrificeAll(game, targetId, filters = {}) {
 // gathering, not a replacement.
 export const SHRINE_GEAR_LEVEL = 36;
 
-/** How much your combat level scales gear offered at the shrine. */
+/** How much your combat level scales gear offered at the monument. */
 export function shrineLevelFactor(level) {
   return 1 + (Math.max(1, level) / SHRINE_GEAR_LEVEL) ** 2;
 }
@@ -451,7 +451,7 @@ export function previewOffer(game, id, qty = 1) {
 /** Offer up to `qty` copies of `id` from your pack (plainest first) for shrine
  *  points. Returns the points gained (0 when refused). */
 export function offerGear(game, id, qty = 1, { quiet = false } = {}) {
-  if (!isSalvageable(id)) { if (!quiet) game.msg(`The shrine won't take ${getItem(id).name.toLowerCase()} as gear.`); return 0; }
+  if (!isSalvageable(id)) { if (!quiet) game.msg(`The monument won't take ${getItem(id).name.toLowerCase()} as gear.`); return 0; }
   const pv = previewOffer(game, id, qty);
   if (!pv.n) {
     if (!quiet) game.msg(EQUIP_SLOTS.some((s) => game.equipment.get(s) === id) ? 'You can\'t offer gear you are wearing: take it off first.' : `You have no ${getItem(id).name.toLowerCase()} in your pack.`);
@@ -464,7 +464,7 @@ export function offerGear(game, id, qty = 1, { quiet = false } = {}) {
   game.bus.emit('shrine');
   if (!quiet) {
     game.spawnSparkle?.(game.player, '#ffe08a', 10);
-    game.msg(`You offer ${pv.n} x ${getItem(id).name} at the shrine: +${pv.points} shrine points.`, 'system');
+    game.msg(`You offer ${pv.n} x ${getItem(id).name} at the monument: +${pv.points} shrine points.`, 'system');
   }
   return pv.points;
 }
@@ -487,7 +487,7 @@ export function offerAll(game, filters = {}) {
   }
   if (sum.pieces) {
     game.spawnSparkle?.(game.player, '#ffe08a', 14);
-    game.msg(`You offer ${sum.pieces} piece${sum.pieces > 1 ? 's' : ''} of gear at the shrine: +${sum.points} shrine points.`, 'level');
+    game.msg(`You offer ${sum.pieces} piece${sum.pieces > 1 ? 's' : ''} of gear at the monument: +${sum.points} shrine points.`, 'level');
   } else game.msg('No spare gear matches.');
   return sum;
 }

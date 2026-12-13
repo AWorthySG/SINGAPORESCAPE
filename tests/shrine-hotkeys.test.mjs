@@ -1,6 +1,6 @@
-// Offering one item at the Offering Shrine in one tap or key press
+// Offering one item at the A-Worthy Monument in one tap or key press
 // (src/ui/shrinehot.js): the Offer / 10 / All buttons on every row, the bag's
-// "Offer at shrine" menu items and the 1 / 5 / X / A keys all offer at once,
+// "Offer at monument" menu items and the 1 / 5 / X / A keys all offer at once,
 // boss uniques included (the owner plays on a phone and wanted no confirmation).
 import './seed.mjs';
 import { test } from 'node:test';
@@ -71,7 +71,7 @@ test('coins are refused with a reason, and nothing in the pack does nothing', ()
   assert.equal(hotOffer(ui, st, sg, 'coins', 1), '');
   assert.match(sg.result, /coins/);
   assert.equal(hotOffer(ui, st, sg, 'tiger_kris', 1), '', 'not carried');
-  assert.match(TAP_HINT, /Offer at shrine/);
+  assert.match(TAP_HINT, /Offer at monument/);
   assert.match(HOT_HINT, /<kbd>A<\/kbd>/);
 });
 

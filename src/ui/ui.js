@@ -92,7 +92,7 @@ import { QUALITY, qualityName, qualityNameHTML } from '../game/loot.js';
 import { ranksCardHTML, openRanksGuide, masteryLine, masteryProgressText, qualityLine } from './ranksui.js';
 import { openSacrifice, openSacrificeFrom, openDismantle, shrineGearSection, askOffer, redraw } from './salvageui.js';
 import { hotOffer, TAP_HINT, HOT_HINT } from './shrinehot.js';
-import { shrineGoodsSection, askGoods, shrineMaxButton } from './shrineui.js';
+import { monumentPrayerSection, shrineGoodsSection, askGoods, shrineMaxButton } from './shrineui.js';
 import { goodsKind } from '../game/offerings.js';
 import { ATTRS, ATTR_NAMES, attrSummary, attrForMode, MAX_STAT_POINTS, RESET_COST_PER_POINT, holdRepeatDelay } from '../game/attributes.js';
 import { STAT_LABELS, STAT_HELP, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, swingBeats, weaponStyle } from '../game/gear.js';
@@ -1395,7 +1395,7 @@ export class UI {
     document.addEventListener('pointercancel', later, true);
   }
 
-  // Shop amounts work like the bank's. Only the shrine acts on the pointer.
+  // Shop amounts work like the bank's. Only item offerings act on the pointer.
   _initWindowHotkeys() {
     if (typeof document === 'undefined') return;
     const KEYS = { '1': 1, '5': 5, 'x': 10, 'a': Infinity };
@@ -1405,7 +1405,7 @@ export class UI {
     document.addEventListener('keydown', (e) => {
       if (!this.modal) return;
       // A held Enter must never activate a replacement row or confirm a review.
-      if (e.repeat && e.key === 'Enter' && ['bank', 'shop', 'sale-review', 'custom-purchase', 'pestShop', 'slayerRewards', 'orchids', 'purse', 'songbirds'].includes(this.modal.kind)) {
+      if (e.repeat && e.key === 'Enter' && ['bank', 'shop', 'sale-review', 'custom-purchase', 'pestShop', 'slayerRewards', 'orchids', 'purse', 'songbirds', 'shrine'].includes(this.modal.kind)) {
         e.preventDefault(); e.stopImmediatePropagation();
         return;
       }
@@ -1422,7 +1422,7 @@ export class UI {
       const n = KEYS[(e.key || '').toLowerCase()];
       const at = n && mx >= 0 ? document.elementFromPoint(mx, my) : null;
       const over = at?.closest?.('.hot');
-      // With the shrine open, an item in the bag takes the keys too (shrinehot.js).
+      // On Offer items, an item in the bag takes the keys too (shrinehot.js).
       const bag = !over && this.modal.kind === 'shrine' && typeof this.modal._hotItem === 'function' ? at?.closest?.('.inv-slot.filled') : null;
       const slot = bag ? this.game.inventory.slotAt((this._invCells || []).indexOf(bag)) : null;
       if (slot) {
@@ -2242,7 +2242,7 @@ export class UI {
       opts.push({ label: s.qty > 1 ? `Bury ${Math.min(100, s.qty)}` : 'Bury', target: item.name, fn: () => this.game.buryBones(i) });
       if (s.qty > 100) opts.push({ label: `Bury all ${s.qty}`, target: item.name, fn: () => this.game.buryBones(i, Infinity) });
       if (s.qty > 1) opts.push({ label: 'Bury one', target: item.name, fn: () => this.game.buryBones(i, 1) });
-      if (this.game.nearShrine()) opts.push({ label: 'Offer at monument', target: item.name, fn: () => this.game.buryBones(i, Infinity, true) }, { label: 'Offer all bones', target: 'every kind', fn: () => this.game.buryAllBones(true) });
+      if (this.game.nearShrine()) opts.push({ label: 'Offer for Prayer XP', target: item.name, fn: () => this.game.buryBones(i, Infinity, true) }, { label: 'Offer all bones for XP', target: 'every kind', fn: () => this.game.buryAllBones(true) });
       opts.push({ label: 'Bury all bones', target: 'every kind', fn: () => this.game.buryAllBones() });
     }
     if (s.id === 'mark_of_grace') opts.push({ label: 'Trade for XP', target: item.name, fn: () => this.game.useMarkOfGrace(i) });
@@ -2260,7 +2260,7 @@ export class UI {
       opts.push({ label: 'Sacrifice…', target: item.name, fn: () => openSacrificeFrom(this, s.id) });
       opts.push({ label: 'Dismantle', target: item.name, fn: () => openDismantle(this, s.id) });
     }
-    // Beside the Offering Shrine, anything it takes can be offered from here.
+    // Bones can also be offered as goods. Keep this distinct from Prayer XP.
     if ((isSalvageable(s.id) || goodsKind(s.id) || materialKind(s.id)) && nearOfferingShrine(this.game)) {
       // One tap offers (shrinehot.js): one, or every one you carry.
       const offer = (n) => {
@@ -2268,9 +2268,9 @@ export class UI {
         const a = { pending: null, result: null }, b = { pending: null, result: null };
         if (!hotOffer(this, a, b, s.id, n) && (a.result || b.result)) this.game.msg(String(a.result || b.result).replace(/<[^>]+>/g, ''));
       };
-      opts.push({ label: 'Offer at shrine', target: item.name, fn: () => offer(1) });
-      if (this.game.inventory.count(s.id) > 1) opts.push({ label: 'Offer all at shrine', target: item.name, fn: () => offer(Infinity) });
-      opts.push({ label: 'Open shrine', target: item.name, fn: () => this.openOfferingShrine() });
+      opts.push({ label: isBone(s.id) ? 'Offer for points' : 'Offer at monument', target: item.name, fn: () => offer(1) });
+      if (this.game.inventory.count(s.id) > 1) opts.push({ label: isBone(s.id) ? 'Offer all for points' : 'Offer all at monument', target: item.name, fn: () => offer(Infinity) });
+      opts.push({ label: 'Open monument', target: item.name, fn: () => this.openOfferingShrine() });
     }
     opts.push({ label: 'Discard', target: item.name, fn: () => this.game.discardItem(i, (n) => typeof confirm === 'function'
       && confirm(`Permanently discard ${n.toLocaleString('en-GB')} × ${qualityName(s.id, s.q)}?`)) });
@@ -3150,22 +3150,22 @@ export class UI {
     this.openModal(`Feed ${getItem(id).name}`, render);
   }
 
-  // ---------------- The Offering Shrine ----------------
-  // Donate life-skill materials, spare gear (salvageui.js) and any other item
-  // (shrineui.js) for shrine points, then spend points on ranks in five
-  // permanent offensive blessings (see shrine.js). `itemId`: something from
-  // the pack to offer straight away (from its item menu).
+  // ---------------- A-Worthy Monument ----------------
+  // The bag and quick bar go straight to offerings without praying first.
   openOfferingShrine(itemId = null) {
+    this.openMonument('items', itemId);
+  }
+
+  // Walking up to the monument has already restored health and Faith.
+  openMonument(page = 'prayer', itemId = null) {
     const g = this.game;
+    const prayer = { prayed: page === 'prayer', result: '' };
     const st = { pending: null, result: null }, stGoods = { pending: null, result: null };   // offers awaiting a second tap
     if (itemId && isSalvageable(itemId)) askOffer(this, st, itemId, 1);
     else if (itemId && goodsKind(itemId)) askGoods(this, stGoods, itemId, 1);
-    const render = (body) => {
+    const renderBlessings = (body) => {
       const sh = g.shrine;
-      body.innerHTML = '<div class="gear-intro"><p>Offer the materials your life skills gather (bars, ore, gems, logs, hides, herbs, fish and feathers), spare gear, or anything else, for '
-        + '<b>shrine points</b> (a material gives a tenth of its value; gear and other items less). Spend them on <b>blessings</b>: permanent bonuses to your fighting that never run out. '
-        + `Each rank costs a little more than the last.</p><p class="shrine-points">Shrine points: <b>${formatNumber(sh.points)}</b></p></div>`
-        + `<div class="modal-hint">${TAP_HINT}</div><div class="modal-hint hotkey-hint">${HOT_HINT}</div>`;
+      body.insertAdjacentHTML('beforeend', '<div class="modal-hint">Spend shrine points for permanent combat bonuses. Each rank costs more than the last.</div>');
       const tracks = document.createElement('div');
       tracks.className = 'gear-list shrine-tracks';
       for (const t of SHRINE_TRACK_IDS) {
@@ -3190,6 +3190,39 @@ export class UI {
         tracks.appendChild(row);
       }
       body.appendChild(tracks);
+    };
+    const render = (body) => {
+      body.replaceChildren();
+      const tabs = document.createElement('div');
+      tabs.className = 'gear-tabs';
+      tabs.setAttribute('role', 'group');
+      tabs.setAttribute('aria-label', 'Monument activities');
+      for (const [key, label] of [['prayer', 'Prayer & bones'], ['items', 'Offer items'], ['blessings', 'Blessings']]) {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = 'gear-tab' + (key === page ? ' active' : '');
+        tab.textContent = label;
+        tab.setAttribute('aria-pressed', String(key === page));
+        tab.addEventListener('click', () => {
+          if (key === page) return;
+          page = key;
+          // A previous bulk preview might include bones just used for XP.
+          st.pending = stGoods.pending = null;
+          st.result = stGoods.result = prayer.result = '';
+          render(body);
+          body.scrollTop = 0;
+          body.querySelector('.gear-tabs .active')?.focus({ preventScroll: true });
+        });
+        tabs.appendChild(tab);
+      }
+      body.appendChild(tabs);
+      // Pointing at a bag item must never spend it for points while praying.
+      this.modal._hotItem = page === 'items' ? hot : null;
+      if (page === 'prayer') return monumentPrayerSection(g, body, prayer, () => redraw(body, render));
+      body.insertAdjacentHTML('beforeend', `<p class="shrine-points" role="status">Shrine points <b>${formatNumber(g.shrine.points)}</b></p>`);
+      if (page === 'blessings') return renderBlessings(body);
+      body.insertAdjacentHTML('beforeend', '<div class="gear-intro"><p>Offer materials, spare gear or other items for shrine points to spend on <b>Blessings</b>. Materials give a tenth of their value in points.</p></div>'
+        + `<div class="modal-hint">${TAP_HINT}</div><div class="modal-hint hotkey-hint">${HOT_HINT}</div>`);
       body.insertAdjacentHTML('beforeend', '<div class="ench-head shrine-head">Offer materials</div>');
       const list = document.createElement('div');
       list.className = 'gear-list feed-list';
@@ -3221,9 +3254,10 @@ export class UI {
     };
     // A hotkey on a gear or goods row, or on an item in the bag (shrinehot.js).
     const hot = (id, n) => { hotOffer(this, st, stGoods, id, n); if (this.modal?.kind === 'shrine') redraw(this.el.modalBody, render); };
-    this.openModal('Offering Shrine', render);
+    this.openModal('A-Worthy Monument', render);
     this.modal.kind = 'shrine';
-    this.modal._hotItem = hot;
+    // The window remembers scroll by title, but each activity has its own list.
+    this.el.modalBody.scrollTop = 0;
   }
 
   // ---------------- Gear guide ----------------
@@ -6233,7 +6267,7 @@ export class UI {
 
   openWorldMap(focus = null, { back, view, local = false, returnTask } = {}) {
     const game = this.game, world = game.world;
-    const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank', 'shop']);
+    const filters = this._mapFilters ??= new Set(['mrt', 'ferry', 'boss', 'bank', 'shop', 'monument']);
     let selected = focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) ? focus : null;
     const showRoute = !view && !!game.travelDestination();
     let mode = selected || showRoute ? 'terrain' : view || this._mapMode || 'atlas';

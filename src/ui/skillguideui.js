@@ -629,7 +629,7 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   }
   const other = e.other;
   if (other.length) used += `<h4>Other uses</h4><ul class="sgx-ul">${other.map((o) => `<li>${esc(o.text)}</li>`).join('')}</ul>`;
-  if (e.noUse) used = '<div class="sgx-nouse">Used in: nothing (sell it or offer it at the shrine)</div>' + used;
+  if (e.noUse) used = '<div class="sgx-nouse">Sell it or offer it at the A-Worthy Monument.</div>' + used;
   html += `<div class="cx-sec"><h3 class="sgx-h3">Used in${e.recipes.length ? ` <small>(${e.recipes.length} recipe${e.recipes.length === 1 ? '' : 's'})</small>` : ''}</h3>${used}</div>`;
   return html;
 }

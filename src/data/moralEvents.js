@@ -4,7 +4,7 @@
 // fixed spot; talking to them opens the usual dialogue box with two choices.
 //
 // Rewards are lopsided on purpose: evil pays coins (and loot) right now, good
-// pays in XP, Offering Shrine points and the Blessed buff (+15% combat XP for
+// pays in XP, A-Worthy Monument points and the Blessed buff (+15% combat XP for
 // a while). Coins scale with your fight level (moralCoins) and XP with the
 // skill's level (a share of the XP to its next level), so an encounter is
 // still worth thinking about whenever you find it.

@@ -69,6 +69,12 @@ const POSE = {
 };
 for (const { weapon, grip } of NEIGHBOURHOOD_PROFESSIONS) POSE[weapon] ??= POSE[grip];
 const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol', 'service_carbine', 'rescue_hose']);
+// Sunstone through Aurora share a layout for each Swordsman blade.
+// Swords have their handles at the top right, parangs at the bottom left.
+const HIGH_TIER_BLADE_POSE = {
+  sword: [32, .71, .245, Math.PI + .19],
+  parang: [32, .228, .71, .19],
+};
 // Grips on the final-tier paintings. Point-down blades turn at their hilts.
 const AWORTHY_POSE = {
   dagger: [24, .72, .25, Math.PI + .17],
@@ -141,7 +147,8 @@ export const heldArtId = (id) => ITEMS[id]?.fieldBase || id;
 const aworthy = (id) => heldArtId(id)?.startsWith('aworthy_');
 const paintPose = (id, type) => {
   const base = heldArtId(id);
-  return STICKER_POSE[base] || (base?.startsWith('aworthy_') && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
+  return STICKER_POSE[base] || (ITEMS[base]?.highTier && HIGH_TIER_BLADE_POSE[type])
+    || (base?.startsWith('aworthy_') && AWORTHY_POSE[type]) || POSE[type] || STANDARD;
 };
 
 export const exactWeapons = (opts) => opts.weaponId !== undefined || opts.offhandWeaponId !== undefined;

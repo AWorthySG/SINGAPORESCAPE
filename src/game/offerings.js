@@ -5,7 +5,7 @@ import { isBone } from '../data/bones.js';
 import { materialKind, materialPoints } from './materials.js';
 import { isSalvageable } from './salvage.js';
 
-// Everything else the Offering Shrine takes. Materials (materials.js) and spare
+// Everything else the A-Worthy Monument takes. Materials (materials.js) and spare
 import { aOrAn } from '../core/utils.js';
 // gear (salvage.js) have their own rules; every other item, from food and
 // potions to runes, arrows, seeds, bones, glassware and tools, is a GOOD, worth
@@ -89,13 +89,13 @@ export function questNeeds(game) {
 
 /** Why the shrine won't take `id` as a good ('' if it will). */
 export function goodsRefusal(game, id) {
-  if (id === 'coins') return 'The shrine has no use for coins. Spend them, and offer what you buy.';
+  if (id === 'coins') return 'The monument has no use for coins. Spend them, and offer what you buy.';
   if (questNeeds(game).has(id)) return `Keep your ${getItem(id).name.toLowerCase()}: a quest you are on needs it.`;
   if (!goodsKind(id)) {
-    let it; try { it = getItem(id); } catch { return 'The shrine won\'t take that.'; }
-    if (TOKENS.has(id)) return `The shrine won't take ${aOrAn(it.name.toLowerCase())}.`;
-    if (!(it.value > 0)) return `The shrine won't take the ${it.name.toLowerCase()}: open or use it instead.`;
-    return 'The shrine won\'t take that.';
+    let it; try { it = getItem(id); } catch { return 'The monument won\'t take that.'; }
+    if (TOKENS.has(id)) return `The monument won't take ${aOrAn(it.name.toLowerCase())}.`;
+    if (!(it.value > 0)) return `The monument won't take the ${it.name.toLowerCase()}: open or use it instead.`;
+    return 'The monument won\'t take that.';
   }
   return '';
 }
@@ -121,7 +121,7 @@ export function offerGoods(game, id, qty = 1, { quiet = false } = {}) {
   const got = game.shrine.addPoints(n * goodsPoints(id));
   game.saveSoon = true;
   game.bus.emit('shrine');
-  if (!quiet) game.msg(`You offer ${n} x ${getItem(id).name} at the shrine: +${pointsText(n * goodsPoints(id))} shrine points.`, 'system');
+  if (!quiet) game.msg(`You offer ${n} x ${getItem(id).name} at the monument: +${pointsText(n * goodsPoints(id))} shrine points.`, 'system');
   return got;
 }
 
@@ -161,7 +161,7 @@ export function offerAllGoods(game, kind, opts = {}) {
     game.saveSoon = true;
     game.bus.emit('shrine');
     game.spawnSparkle?.(game.player, '#ffe08a', 12);
-    game.msg(`You offer ${sum.items} item${sum.items > 1 ? 's' : ''} at the shrine: +${sum.points} shrine points.`, 'level');
+    game.msg(`You offer ${sum.items} item${sum.items > 1 ? 's' : ''} at the monument: +${sum.points} shrine points.`, 'level');
   } else game.msg('Nothing of that kind to offer.');
   return sum;
 }

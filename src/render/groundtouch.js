@@ -26,7 +26,7 @@ const WET = new Set(['Sungei Buloh Wetlands', 'MacRitchie Reservoir', 'Mandai Ra
 
 // Things you stand at to use: stalls, the bank, ranges, furnaces, anvils, benches, shrines...
 const WORKED = new Set(['stall', 'bank', 'range', 'furnace', 'anvil', 'craft', 'fletch', 'herblore', 'shrine',
-  'offering', 'rest', 'transport', 'gate', 'saw', 'kiln', 'build', 'homebench', 'hawkstall']);
+  'rest', 'transport', 'gate', 'saw', 'kiln', 'build', 'homebench', 'hawkstall']);
 // Walls darken the ground at their foot (landmarks always do).
 const WALLS = new Set(['wall', 'fence']);
 

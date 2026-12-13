@@ -49,14 +49,21 @@ export class Discovery {
     this.places = new Set();   // resource zone ids walked into (saved)
     this.claimed = new Set();  // category ids whose reward is paid (saved)
     const bus = game.bus;
-    bus?.on('inventory', () => this.noteSlots(game.inventory?.slots));
+    bus?.on('inventory', (_, added) => {
+      if (added === undefined) this.noteSlots(game.inventory?.slots);
+      else for (const id of added) this.noteItem(id);
+    });
     bus?.on('bank', () => this.noteSlots(game.bank?.items));
     bus?.on('tick', () => this.tick());
   }
 
-  /** Note every item in a list of slots ({ id } or null). Cheap: a bag is a few dozen slots. */
+  noteItem(id) {
+    if (id && id !== 'coins' && ITEMS[id]) this.items.add(id);
+  }
+
+  /** Full refresh for loads, bank updates and events without a change list. */
   noteSlots(slots) {
-    for (const s of slots || []) if (s?.id && s.id !== 'coins' && ITEMS[s.id]) this.items.add(s.id);
+    for (const s of slots || []) this.noteItem(s?.id);
   }
 
   /** Resource zones: the gathering module already watches which one you stand in. */

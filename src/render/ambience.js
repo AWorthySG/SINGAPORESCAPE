@@ -151,7 +151,7 @@ function makeCanvas() {
 // Tall things that can hide you when you walk behind them, with roughly how
 // far their picture reaches above and to each side of the tile centre.
 const TALL = { tree: [62, 30], bank: [42, 28], transport: [38, 33], stall: [38, 28],
-  offering: [44, 27], rest: [42, 24], furnace: [38, 25], range: [34, 25] };
+  rest: [42, 24], furnace: [38, 25], range: [34, 25] };
 const [monumentWidth, monumentHeight, monumentFoot] = MONUMENT_ART_BOX;
 const monumentOcclusion = [monumentHeight - monumentFoot, monumentWidth / 2];
 const TALL_SCENERY = {
