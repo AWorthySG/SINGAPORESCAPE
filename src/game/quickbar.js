@@ -74,9 +74,14 @@ export function goSkill(game, skill) {
   if (skill === 'farming') {
     const { obj } = patchToTend(game);
     if (obj) return game.goToObject(obj);
-    const beds = selectedBeds(game);
-    const pick = beds.length ? gatheringPickFor(game, beds.flatMap((s) => s.objIds), { checkAccess: true }) : bestGatherPick(game, skill);
-    if (!pick) { game.msg('No garden bed is ready and safe to reach right now.', 'system'); return false; }
+  }
+  const selected = PICK_SKILLS.has(skill) ? game._gatherPicksFor(skill) : [];
+  if (selected.length || skill === 'farming') {
+    const pick = selected.length ? gatheringPickFor(game, selected, { checkAccess: true }) : bestGatherPick(game, skill);
+    if (!pick) {
+      game.msg(selected.length ? 'None of your picks are ready and safe to reach right now.' : 'No garden bed is ready and safe to reach right now.', 'system');
+      return false;
+    }
     return game.goToObject(pick.obj, null, pick.trip);
   }
   if (where?.length && !PICK_SKILLS.has(skill)) return game.goToNearest(where);   // (Archaeology's bench is for later: Go digs)
@@ -87,8 +92,8 @@ export function goSkill(game, skill) {
 
 // Life skill shortcuts (the owner's ask): the Life skills button on the quick
 // bar opens a grid of every life skill, and one tap goes and starts it: the
-// best tree, rock, fishing spot or trail you can work (with auto gather on and
-// kept to the best you can gather, moving up as you level), the nearest station making everything you
+// kinds you picked in the skill guide (or the best available as you level),
+// the nearest station making everything you
 // can there (best first), a fire from your logs, the farm patch that needs
 // you, the Slayer master for a task. Thieving and Agility walk to their best
 // spot, like their Go.
@@ -138,13 +143,6 @@ function makingJob(game, skill) {
   return null;
 }
 
-// Tend planted plots first. In between crops, follow the player's bed picks
-// from the skill guide, or gather at the best safe garden if none are ticked.
-function selectedBeds(game) {
-  if (!game.gatherPicks?.size) return [];
-  return gatherSources().filter((s) => s.skill === 'farming' && s.objIds?.some((id) => game.gatherPicks.has(id)));
-}
-
 function patchPlan(game) {
   const { obj, ready, seeds } = patchToTend(game);
   if (!obj) return null;
@@ -191,10 +189,14 @@ export function lifeShortcutPlan(game, skill) {
   if (skill === 'farming') {
     const patch = patchPlan(game);
     if (patch) return patch;
-    const beds = selectedBeds(game);
-    if (beds.length) return { action: 'Start gathering', hint: beds.map((s) => s.name).join(' · ') };
   }
   if (PICK_SKILLS.has(skill)) {
+    const selected = game._gatherPicksFor(skill);
+    if (selected.length) {
+      const sources = gatherSources().filter((s) => s.skill === skill);
+      const names = selected.map((id) => sources.find((s) => s.objIds?.includes(id))?.name || id);
+      return { action: 'Start gathering', hint: names.join(' · '), detail: names.length > 2 ? `${names[0]} · ${names[1]} +${names.length - 2} more` : null };
+    }
     const pick = bestGatherPick(game, skill);
     if (pick) {
       const source = `${pick.src.name} (lvl ${pick.src.level})`;
@@ -278,8 +280,7 @@ export function startLifeSkill(game, skill, ui = game.ui) {
   if (ISLAND_BY_ID[skill]) { ui?.openSkillGuide(skill); return !!ui; }
   if (!game.player.alive) return false;
   const patch = skill === 'farming' && patchToTend(game).obj;
-  if (skill === 'farming' && !patch) return game.startGatheringFromGuide(skill);
-  if (!patch && PICK_SKILLS.has(skill)) return game.startBestGathering(skill);
+  if (!patch && PICK_SKILLS.has(skill)) return game.startGatheringFromGuide(skill);
   // Skilling, not fighting: auto battle would only pull you away again. So would
   // auto quest, off to its next step (it rode you straight back from the MRT ride
   // a shortcut had just taken).

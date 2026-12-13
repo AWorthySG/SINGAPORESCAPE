@@ -72,17 +72,21 @@ export function gatherPicksHTML(game) {
 
 function startAutoGatherHTML(game, skill) {
   const beds = skill === 'farming';
-  const count = [...game.gatherPicks].filter((id) => OBJECTS[id]?.skill === skill && (!beds || OBJECTS[id].type === 'garden')).length;
+  const count = game._gatherPicksFor(skill).length;
   const job = game._autoLife;
   const current = game.player.action?.obj?.def;
   const currentSkill = current?.skill
     || (job?.kind === 'gather' && OBJECTS[job.objId]?.skill) || game.autoGatherBest;
   const active = game.autoGather && !game.autoBattle && !game.autoQuest && currentSkill === skill
     && (!beds || (current?.type !== 'farm' && job?.kind !== 'farm'));
-  const help = count ? `Uses ${formatNumber(count)} saved ${count === 1 ? 'type' : 'types'}. Change your picks below.`
-    : 'Starts at the best source you can reach. Tick types below to choose your own.';
+  const usingPicks = active && job?.picks === skill;
+  const total = `${formatNumber(count)} saved ${count === 1 ? 'type' : 'types'}`;
+  const mode = usingPicks ? 'Auto Gather active with your picks.'
+    : !active ? '' : game.autoGatherBest === skill ? 'Auto Gather active at the best source.' : 'Auto Gather active on one type.';
+  const help = !count ? 'Starts at the best source you can reach. Tick types below to choose your own.'
+    : usingPicks ? `Uses ${total}. Change your picks below.` : `Press Start Auto Gather to use ${total}.`;
   return '<div class="sgx-howto sg-picks"><button type="button" class="wm-go" data-start="1" aria-describedby="sg-gather-plan">Start Auto Gather</button>'
-    + `<span id="sg-gather-plan">${beds ? '<b>Shared beds.</b> ' : ''}${active ? '<b>Auto Gather active.</b> ' : ''}${help}</span></div>`;
+    + `<span id="sg-gather-plan">${beds ? '<b>Shared beds.</b> ' : ''}${mode ? `<b>${mode}</b> ` : ''}${help}${count > 1 ? ' Takes turns at ready spots you can safely walk to.' : ''}</span></div>`;
 }
 
 // A crop visit is a separate choice even when all the shared beds are available.
@@ -162,7 +166,7 @@ function sourceRowHTML(game, s, st) {
   const where = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : null;
   const spot = s.spot && s.spot !== s.name ? ` <small>at ${esc(aOrAn(s.spot.toLowerCase()))}</small>` : '';
   return `<div class="sg-row sgx-row${ok ? '' : ' locked'}">`
-    + (picking ? `<label class="sg-pick" title="Auto gather this"><input type="checkbox" data-pick="${esc(s.objIds.join(','))}"${ticked ? ' checked' : ''}></label>` : '')
+    + (picking ? `<label class="sg-pick" title="Auto gather this"><input type="checkbox" aria-label="Auto gather ${esc(s.name)}" data-pick="${esc(s.objIds.join(','))}"${ticked ? ' checked' : ''}></label>` : '')
     + `<span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${spot} ${sourceXpBadge(game, s)}${xpHourBadge(game, s)}</b><span>${facts}${s.note && !s.spot ? ` · ${esc(s.note)}` : ''}</span>`
     + (gives ? `<span class="sgx-gives">${gives}</span>` : '')
     + (where ? `<span class="sgx-where">&#128205; ${regionsText(where)}</span>` : '') + '</span>'
