@@ -441,6 +441,77 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   I.raincap_mushroom = `<path d="M10 13h4l1 7q-3 2-6 0z" fill="#f3d8aa" stroke="${OL}"/><path d="M3 13Q4 4 12 4t9 9q-7 4-18 0z" fill="#bb614c" stroke="${OL}" stroke-width="1.4"/><path d="M8 8h2m4 1h2" stroke="#ffe0a2" stroke-linecap="round"/>`;
   I.raincap_soup = `<ellipse cx="12" cy="9" rx="9" ry="4" fill="#c79d62" stroke="${OL}"/><path d="M3 10q1 10 9 10t9-10q-7 6-18 0z" fill="#f6e2be" stroke="${OL}" stroke-width="1.4"/><path d="M8 9q1-4 4-2l1 2m1-2 3 2" fill="none" stroke="#ac5a47" stroke-linecap="round"/>`;
   I.fishing_bait = `<path d="M6 8 q3 -3 6 0 q3 3 6 0" fill="none" stroke="#c06a5a" stroke-width="2.4" stroke-linecap="round"/><path d="M6 13 q3 -3 6 0 q3 3 6 0" fill="none" stroke="#d8806a" stroke-width="2.4" stroke-linecap="round"/><circle cx="18.5" cy="7" r="1.1" fill="${OL}"/>`;
+  // Tackle shares a glass eye and steel fittings. Keep the silhouettes distinct at bag size.
+  const lureEye = (x, y) => `<g transform="translate(${x} ${y})">
+    <circle r="1.9" fill="#ffd767" stroke="${OL}" stroke-width=".65"/>
+    <circle r="1.22" fill="${OL}"/><circle cx=".46" cy="-.48" r=".51" fill="#fff9d7"/>
+  </g>`;
+  const lureHook = (x, y) => `<g transform="translate(${x} ${y})" fill="none">
+    <path d="M0 0v4q-2.6 1.8-2.6-1.5M0 4q2.6 1.8 2.6-1.5" stroke="${OL}" stroke-width="1.7"/>
+    <path d="M0 0v4q-2.6 1.8-2.6-1.5M0 4q2.6 1.8 2.6-1.5" stroke="#b3d5ea" stroke-width=".65"/>
+  </g>`;
+  const lureIcon = (body) => `<g transform="rotate(-34 12 12)" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
+  I.soft_grub_lure = lureIcon(`
+    <path d="M18 9H8Q4 4 10 3L9 4" stroke="${OL}" stroke-width="1.9" fill="none"/>
+    <path d="M18 9H8Q4 4 10 3" stroke="#c7dcee" stroke-width=".7" fill="none"/>
+    <path d="M11 11C-1 7-2 22 8 21Q15 20 13 15Q9 19 6 16Q4 13 11 14Z" fill="#83cf35" stroke="${OL}"/>
+    <path d="M8 11C-2 10 1 23 10 19Q1 18 8 11" fill="#e2ff5d"/>
+    <path d="M19 7Q13 5 9 8Q6 11 9 14Q13 16 19 13Z" fill="#b4ea44" stroke="${OL}"/>
+    <path d="M9 12Q13 13 18 11L18 13Q13 16 9 13" fill="#53b651"/>
+    <path d="M10.7 7.7Q8.5 11 11 14M13.6 7Q11.6 10 14 14" stroke="#40863e" fill="none" stroke-width="1.2"/>
+    <path d="M9 9l.4-.5m2.5-.2.5-.5m2.4.2.6-.5" stroke="#fcffaa" stroke-width="1.2"/>
+    <circle cx="20" cy="6" r="1.3" fill="none" stroke="${OL}"/>
+    <circle cx="19" cy="10.3" r="4.2" fill="#ae518e" stroke="${OL}"/>
+    <path d="M15.3 10Q19 14 22.6 9Q22 5 18.6 6.6Q16 7 15.3 10" fill="#ff81a6"/>
+    ${lureEye(19.8, 9.8)}`);
+  I.diving_minnow_lure = lureIcon(`
+    ${lureHook(2, 11)}${lureHook(13, 14)}
+    <path d="M16 13L21 18Q24 18 23 16L19 12" fill="#acdff2" stroke="${OL}"/>
+    <path d="M18 13L22 16.5" stroke="#edfaff" stroke-width="1.2"/>
+    <path d="M1 10C7 11 10 5 17 6Q22 6 23 11Q21 16 12 14L1 12Z" fill="#abeaea" stroke="${OL}"/>
+    <path d="M2 11Q13 11 22 11Q20 15 12 13.5" fill="#fff4c8"/>
+    <path d="M2 10.5C8 11 10 6 16 6.5Q20 6 22 10Q17 7 2 10.5" fill="#1685be"/>
+    <path d="M9 9.4l.7 1.5m1.8-2.6.8 2.1m1.8-2.6.9 2.4" stroke="#205b9c" stroke-width="1.2"/>
+    <path d="M14 13Q18 15 19 13" stroke="#fd825a" fill="none" stroke-width="1.3"/>
+    <path d="M16 10Q15 12 16 13" stroke="#488ea3" fill="none"/>
+    ${lureEye(19, 10)}`);
+  I.surface_popper_lure = lureIcon(`
+    ${lureHook(3, 11)}${lureHook(14, 15)}
+    <path d="M2 10Q8 5 20 5.5V16Q9 17 2 12Z" fill="#fff6dc" stroke="${OL}"/>
+    <path d="M3 11Q9 14 17 12L18 15.6Q8 15 3 11" fill="#adc6db"/>
+    <path d="M12 6.8Q10 11 13 15L20 15.5V6Z" fill="#ee3c44"/>
+    <path d="M12 12Q15 14 19 12L19 15.5L13 15Z" fill="#ac2842"/>
+    <ellipse cx="20.5" cy="10.7" rx="2.5" ry="5.3" fill="#ff8060" stroke="${OL}"/>
+    <ellipse cx="21" cy="10.9" rx="1.3" ry="3.8" fill="#922544"/>
+    <path d="M7 9L10 8m3.5-.1 2.5-.6" stroke="#fffad1" stroke-width="1.25"/>
+    ${lureEye(15, 10.5)}`);
+  I.metal_micro_jig = lureIcon(`
+    ${lureHook(2, 11)}
+    <path d="M2 10L12 6L20 7L23 10L20 14L12 15L2 12Z" fill="#94e6ff" stroke="${OL}"/>
+    <path d="M3 10.4L12 6.5L20 7.5L22 10L11 9Z" fill="#2778df"/>
+    <path d="M3 11.5L11 9L20 10L12 14.5Z" fill="#e8f6fc"/>
+    <path d="M3 11.5L12 14.5L20 13.5L22 10L12 12Z" fill="#7a68c8"/>
+    <path d="M7 10L10 13L13 9L14 12L17 9L12 8Z" fill="#5ce6d3"/>
+    <path d="M8 12L12 8L10.8 12.6Z" fill="#fffab9"/>
+    <path d="M8 8L9 4L10 6L12 6.5L10 7.5L9 10Z" fill="#fffad8"/>
+    ${lureEye(19, 10.4)}`);
+  I.sinking_stickbait = lureIcon(`
+    ${lureHook(1.5, 11)}${lureHook(14, 14)}
+    <path d="M0 10Q11 7 20 7Q24 8 24 11Q20 16 0 12Z" fill="#ffc044" stroke="${OL}"/>
+    <path d="M1 10.5Q17 6 21 8L23 10Q15 9 1 10.5" fill="#12865e"/>
+    <path d="M4 12L22 11Q18 14 4 12" fill="#ffec83"/>
+    <path d="M7 9.5L8 11M10 9L11 10.8M13 8.5L14 10.6M16 8.2L17 10.5" stroke="#19594d" stroke-width="1.2"/>
+    <path d="M10 11.9L16 11.6" stroke="#fffbbb"/>
+    ${lureEye(20, 10.2)}`);
+  I.egi_jig = lureIcon(`
+    <path d="M6 10H1L3 6M1 10L3 14M5 7L3 10L5 13" fill="none" stroke="#b1c9df" stroke-width="1.35"/>
+    <path d="M15 13L17 18L20 18L21 13" fill="#8096b8" stroke="${OL}"/>
+    <path d="M5 9Q16 3 22 9Q26 14 20 15Q15 16 5 11Z" fill="#ff9937" stroke="${OL}"/>
+    <path d="M6 10Q17 14 23 11Q23 18 6 10" fill="#ff638a"/>
+    <path d="M8 8L11 12L10 7.5L14 12L14 6.7L17 11L18 7Q13 5.8 8 8" fill="#d72a65"/>
+    <path d="M16 13Q13 19 7 17L10 15L7 14Q11 12 16 13Z" fill="#f7637a" stroke="${OL}" stroke-width=".85"/>
+    <path d="M10 16L14 14M11 8Q14 7 17 8" stroke="#ffe9aa" fill="none" stroke-width="1.1"/>
+    ${lureEye(20, 10.8)}`);
   I.pearl = `<circle cx="12" cy="13" r="6" fill="#f0f2f5" stroke="${OL}" stroke-width="1.1"/><circle cx="10" cy="11" r="2.2" fill="#ffffff" opacity=".9"/><path d="M5 16 Q12 21 19 16" fill="none" stroke="#b6c0c8" stroke-width="1"/>`;
   I.birds_nest = `<path d="M4 13 Q12 22 20 13 Q20 18 12 19 Q4 18 4 13 Z" fill="${C.wood}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/><path d="M5 13 Q12 17 19 13" fill="none" stroke="${C.woodDk}" stroke-width="1"/><ellipse cx="9.5" cy="12" rx="2.2" ry="1.7" fill="#f0e7d4" stroke="${OL}" stroke-width="0.8"/><ellipse cx="14" cy="12.5" rx="2.2" ry="1.7" fill="#dfe8c0" stroke="${OL}" stroke-width="0.8"/>`;
   I.fishing_rod = `<path d="M5 20 L19 5" stroke="${C.wood}" stroke-width="2.2" stroke-linecap="round"/><path d="M19 5 L18 12" stroke="#cdd6dd" stroke-width="0.8"/><path d="M18 12 q2 1 0 3" fill="none" stroke="${OL}" stroke-width="1.2"/><circle cx="8" cy="17" r="1.6" fill="${C.gold}" stroke="${OL}" stroke-width="0.8"/>`;

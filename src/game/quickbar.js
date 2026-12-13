@@ -353,7 +353,9 @@ const autoBlocked = (hint, detail) => ({ blocked: true, action: 'See requirement
 
 function tackleLabel(game) {
   const tackle = TACKLE[game.fishingTackle] || TACKLE.grub;
-  return tackle.itemId ? `${tackle.name} ×${game.inventory.count(tackle.itemId).toLocaleString('en-GB')}` : tackle.name;
+  const qty = game.inventory.count(tackle.itemId);
+  if (!qty) return `${tackle.name} · Missing from bag`;
+  return tackle.consumable ? `${tackle.name} ×${qty.toLocaleString('en-GB')}` : `${tackle.name} · Reusable`;
 }
 
 function fishingPlan(game, picks, auto) {

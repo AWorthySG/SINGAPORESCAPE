@@ -50,7 +50,8 @@ export function resolveExcavate(game, action) {
   const fc = objCenter(obj);
   game.spawnPoof?.(fc.x, fc.y, def.color || '#c8a070');
   game.bus.emit('sfx', 'gather:archaeology');
-  game.msg(n > 1 ? `You dig up two ${many(name)}.` : `You dig up ${aOrAn(name)}.`);
+  game.msg(n > 1 ? `You dig up two ${many(name)}.` : `You dig up ${aOrAn(name)}.`,
+    'game', { kind: 'gather', name, quantity: n });
   const site = DIG_SITE_BY_ID[def.site || obj.objId];
   if (site && roll() < relicChance(game, tb)) findRelic(game, site, lvl);
   digJackpot(game, obj, { xpEach });   // now and then the whole trench at once
@@ -81,9 +82,8 @@ export function digJackpot(game, obj, { xpEach }) {
   tallyWhole(c.id, n);
   game.skills.addXp('archaeology', xpEach * n, 'resource');
   const name = getItem(c.id).name;
-  game.msg(`A rich layer! You dig up ${n.toLocaleString('en-GB')} ${many(name.toLowerCase())} at once!`, 'level');
-  game.banner?.(`<span class="big">Whole trench!</span>+${n.toLocaleString('en-GB')} ${name}`);
-  game.addHitsplat?.(game.player, 0, { text: `Whole trench! +${n}` });
+  game.msg(`A rich layer! You dig up ${n.toLocaleString('en-GB')} ${many(name.toLowerCase())} at once!`,
+    'level', { kind: 'gather', name: name.toLowerCase(), quantity: n });
   const fc = objCenter(obj);
   game.spawnPoof?.(fc.x, fc.y, obj.def.color || '#c8a070'); game.spawnPoof?.(fc.x - 8, fc.y + 4, '#ffffff');
   game.spawnSparkle?.(game.player, '#e8c46a', 14);

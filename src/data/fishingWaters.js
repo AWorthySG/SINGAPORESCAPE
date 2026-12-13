@@ -41,68 +41,71 @@ export const WATER_SITES = {
 // Relative weights, not percentages. Only explicitly listed species can bite.
 // Keep the selectors separate from the habitat lists so a species can react
 // to several different presentations without being stocked in every water.
-function tackle(name, description, groups, itemId, coastal = false) {
+function tackle(itemId, name, description, groups, { coastal = false, consumable = false } = {}) {
   const weights = Object.create(null);
   for (const [weight, species] of groups) for (const id of ids(species)) weights[id] = weight;
-  return { name, description, weights, itemId, coastal };
+  return { name, description, weights, itemId, coastal, consumable };
 }
 export const TACKLE = {
-  grub: tackle('Soft plastic grub', 'A small, reusable lure for pond fish, baitfish and perch. Start here.', [
+  grub: tackle('soft_grub_lure', 'Soft plastic grub', 'A small, reusable lure for pond fish, baitfish and perch. Start here.', [
     [4, 'anchovy tilapia trout glass_perchlet'],
     [3, 'sardine gourami climbing_perch tiger_barb ikan_keli marble_goby salmon'],
     [2, 'mackerel striped_mullet peacock_bass barramundi crescent_grunter sand_whiting'],
     [1, 'mangrove_jack eel red_snapper'],
   ]),
-  minnow: tackle('Diving minnow', 'A wobbling baitfish imitation for bass, barramundi and other predators.', [
+  minnow: tackle('diving_minnow_lure', 'Diving minnow', 'A wobbling baitfish imitation for bass, barramundi and other predators.', [
     [2, 'trout pike salmon marble_goby mackerel red_snapper'],
     [5, 'peacock_bass barramundi mangrove_jack speckled_temensis belida golden_snapper'],
     [3, 'giant_snakehead arowana queenfish threadfin coral_trout hybrid_grouper grouper'],
   ]),
-  popper: tackle('Surface popper', 'Splash across the surface for snakeheads, queenfish and trevallies.', [
+  popper: tackle('surface_popper_lure', 'Surface popper', 'Splash across the surface for snakeheads, queenfish and trevallies.', [
     [2, 'pike peacock_bass barramundi mangrove_jack'],
     [4, 'speckled_temensis giant_snakehead arapaima arowana queenfish longfin_trevally diamond_trevally giant_trevally'],
     [3, 'tenggiri tuna cobia dorado bluefin_tuna sailfish dragon_arowana'],
   ]),
-  jig: tackle('Metal micro jig', 'Flash through schools around piers, channels and reefs.', [
+  jig: tackle('metal_micro_jig', 'Metal micro jig', 'Flash through schools around piers, channels and reefs.', [
     [2, 'sardine mackerel red_snapper golden_snapper'],
     [4, 'queenfish tenggiri longfin_trevally diamond_trevally coral_trout longfin_squid'],
     [3, 'barramundi mangrove_jack grouper giant_trevally hybrid_grouper cobia'],
   ]),
-  deep: tackle('Sinking stickbait', 'Work the depths for offshore game fish and legendary catches.', [
+  deep: tackle('sinking_stickbait', 'Sinking stickbait', 'Work the depths for offshore game fish and legendary catches.', [
     [1, 'tuna swordfish giant_snakehead arapaima'],
     [3, 'shark dorado bluefin_tuna sailfish arowana'],
     [6, 'moonfish rift_eel dragon_arowana'],
     [12, 'empyrean_voidfin'],
   ]),
-  egi: tackle('Egi', 'Prawn-shaped squid jig. Only bigfin reef squid, at Sentosa, Pulau Hantu and the Southern Islands.', [
+  egi: tackle('egi_jig', 'Egi', 'Prawn-shaped squid jig. Only bigfin reef squid, at Sentosa, Pulau Hantu and the Southern Islands.', [
     [1, 'bigfin_reef_squid'],
-  ], undefined, true),
-  feather: tackle('Feather lure', 'Light fly for stocked trout, salmon and schooling fish. A chance of a double catch.', [
+  ], { coastal: true }),
+  feather: tackle('feather_lure', 'Feather lure', 'Light fly for stocked trout, salmon and schooling fish. A chance of a double catch.', [
     [4, 'trout salmon anchovy sardine'],
     [2, 'tilapia climbing_perch tiger_barb glass_perchlet mackerel striped_mullet milkfish'],
     [1, 'peacock_bass queenfish rabbitfish'],
-  ], 'feather_lure'),
-  worm: tackle('Marine worm', 'Fish the shallows for whiting, grunters and small estuary fish.', [
+  ], { consumable: true }),
+  worm: tackle('fishing_bait', 'Marine worm', 'Fish the shallows for whiting, grunters and small estuary fish.', [
     [2, 'anchovy sardine glass_perchlet rabbitfish'],
     [3, 'striped_mullet milkfish white_pomfret flower_crab'],
     [5, 'sand_whiting crescent_grunter'],
-  ], 'fishing_bait', true),
-  prawn: tackle('Prawn bait', 'A coastal favourite for barramundi, jacks and snapper.', [
+  ], { coastal: true, consumable: true }),
+  prawn: tackle('prawn_bait', 'Prawn bait', 'A coastal favourite for barramundi, jacks and snapper.', [
     [2, 'glass_perchlet sand_whiting white_pomfret rabbitfish flower_crab'],
     [5, 'barramundi mangrove_jack golden_snapper red_snapper'],
     [3, 'threadfin red_drum crescent_grunter grouper hybrid_grouper coral_trout lobster'],
-  ], 'prawn_bait', true),
-  squid: tackle('Squid strip', 'Tough bottom bait for grouper, rays and crustaceans.', [
+  ], { coastal: true, consumable: true }),
+  squid: tackle('squid_bait', 'Squid strip', 'Tough bottom bait for grouper, rays and crustaceans.', [
     [2, 'red_snapper golden_snapper sand_whiting crescent_grunter red_drum'],
     [4, 'lobster flower_crab grouper hybrid_grouper stingray'],
     [3, 'coral_trout cobia shark rift_eel'],
-  ], 'squid_bait', true),
-  tamban: tackle('Tamban bait', 'Oily baitfish for fast coastal predators and deep-sea catches.', [
+  ], { coastal: true, consumable: true }),
+  tamban: tackle('tamban_bait', 'Tamban bait', 'Oily baitfish for fast coastal predators and deep-sea catches.', [
     [2, 'barramundi mangrove_jack golden_snapper threadfin red_drum longfin_squid'],
     [4, 'tuna queenfish tenggiri cobia giant_trevally swordfish shark'],
     [3, 'manta_ray dorado bluefin_tuna sailfish'],
-  ], 'tamban_bait', true),
+  ], { coastal: true, consumable: true }),
 };
+
+const tackleByItem = new Map(Object.entries(TACKLE).map(([key, rig]) => [rig.itemId, key]));
+export const tackleForItem = itemId => tackleByItem.get(itemId) ?? null;
 
 function candidates(def, tackleId, level) {
   if (!def?.catches || !Object.hasOwn(TACKLE, tackleId)) return [];
@@ -140,8 +143,15 @@ export function weightedFishXp(catches) {
 export function fishingPool(game, def) {
   const id = game.fishingTackle || 'grub';
   const item = TACKLE[id]?.itemId;
-  if (item && !game.inventory?.count(item)) return [];
+  if (!item || !game.inventory?.count?.(item)) return [];
   return selectCatches(def, id, game.skills.level('fishing'));
+}
+
+export function missingTackleReason(game, rig) {
+  if (game.inventory?.count?.(rig.itemId)) return '';
+  if (game.bank?.count?.(rig.itemId)) return `Withdraw ${rig.name} from your bank or choose different tackle.`;
+  const missing = rig.consumable ? `Out of ${rig.name.toLowerCase()}.` : `You need ${rig.name} in your bag.`;
+  return `${missing} Craft it, buy it at the general store or Siloso Surf Shack, or choose different tackle.`;
 }
 
 export function tackleReason(game, def) {
@@ -154,6 +164,5 @@ export function tackleReason(game, def) {
     : rig.coastal && def.water === 'freshwater' ? 'Choose an artificial lure for freshwater.'
     : `${rig.name} has too few matches here. Choose another lure or water.`;
   if (game.skills.level('fishing') < level) return `${rig.name} needs Fishing ${level.toLocaleString('en-US')} here.`;
-  if (rig.itemId && !game.inventory?.count(rig.itemId)) return `Out of ${rig.name.toLowerCase()}. Buy more or choose a reusable lure.`;
-  return '';
+  return missingTackleReason(game, rig);
 }

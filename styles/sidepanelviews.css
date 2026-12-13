@@ -508,12 +508,13 @@
   pointer-events: none;
 }
 #game-root #sidepanel .eq-mark svg { flex: none; width: 1em; height: 1em; }
+#game-root #sidepanel :is(.eq-key, .eq-progress) .eq-mark svg { width: 1.16em; height: 1.16em; }
 #game-root #sidepanel .eq-mark-quality {
   color: var(--sv-ink);
   background: var(--sv-cream-hi);
   background: color-mix(in srgb, var(--grade, var(--sv-petrol)) 13%, var(--sv-cream-hi));
 }
-#game-root #sidepanel .eq-mark-quality svg { color: var(--grade, var(--sv-petrol)); }
+#game-root #sidepanel .eq-mark-quality svg { color: var(--grade, #09a99a); }
 #game-root #sidepanel .eq-mark-mastery { background: #ffe39d; color: #693e05; }
 #game-root #sidepanel .eq-mark-refine { background: #cdeaff; color: #124e82; }
 #game-root #sidepanel .eq-mark-enchant { background: #eddbff; color: #5e288e; }
@@ -806,6 +807,25 @@
   }
 }
 #game-root #sidepanel #inventory-grid .inv-slot:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
+[data-bag-type="tackle"] { --bag-item-tint: #ace6ee; --bag-item-border: #508ba0; }
+#game-root #sidepanel #inventory-grid .inv-slot[data-bag-type="tackle"][aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px var(--sv-mint), 0 2px 0 rgb(20 32 43 / 16%);
+}
+#game-root #sidepanel #inventory-grid .inv-slot[data-bag-type="tackle"][aria-pressed="true"]::after {
+  content: '✓';
+  position: absolute;
+  inset: 2px 2px auto auto;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--sv-ink);
+  background: var(--sv-mint);
+  color: var(--sv-ink);
+  font: 900 14px/1 sans-serif;
+  pointer-events: none;
+}
 /* The stack number: a small cream pill with an ink edge. */
 #game-root #sidepanel #inventory-grid .inv-slot .qty {
   border: 1.5px solid var(--sv-ink);

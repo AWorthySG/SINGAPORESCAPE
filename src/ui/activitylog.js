@@ -73,7 +73,7 @@ export function recordActivity(messages, text, cls, seq, at, activity, limit) {
   row.at = at;   // an open group stays open while lines keep coming
   // A skill used once can send two lines at the same moment ("Battle Focus!
   // ..." and "Ability: Battle Focus!"): the second counts as the same use.
-  const quiet = activity.quiet || (activity.name && row.lastName === activity.name && at - row.lastAt < 250);
+  const quiet = activity.quiet || (kind === 'skill' && activity.name && row.lastName === activity.name && at - row.lastAt < 250);
   if (activity.name && !activity.quiet) { row.lastName = activity.name; row.lastAt = at; }
   if (!quiet) {
     const last = row.entries.at(-1);
@@ -81,6 +81,11 @@ export function recordActivity(messages, text, cls, seq, at, activity, limit) {
     else row.entries.push({ text, cls, count: 1 });
   }
   row.quantity += activity.quantity || 0;
+  // A whole gem seam may award several different items in a single message.
+  if (activity.gains) for (const [name, qty] of activity.gains) {
+    row.items.set(name, (row.items.get(name) || 0) + qty);
+    row.quantity += qty;
+  }
   row.dealt += activity.dealt || 0;
   row.taken += activity.taken || 0;
   row.hits += activity.hits || 0;

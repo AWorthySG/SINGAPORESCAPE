@@ -22,7 +22,7 @@ import { placeSupplementalHunterSites, placeSupplementalLandSites } from './land
 import { compactGatheringNodes, spaceGatheringNodes } from './resourceSpacing.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
 import { assignFishingWaters, placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
-import { TACKLE, fishingCastRate, fishingPool, tackleReason } from '../data/fishingWaters.js';
+import { TACKLE, fishingCastRate, fishingPool, missingTackleReason, tackleReason } from '../data/fishingWaters.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownAnnexes, installTownDistricts, installTownMonuments } from './townDistricts.js';
@@ -69,7 +69,7 @@ import { creatureCastArt, worldArtBox, worldArtMax } from '../render/sprites.js'
 import { strikeLead } from '../render/motionkit.js';
 import { footFx } from './footfx.js';
 import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
-import { gatherLevel as showGatherLevel, gatherText } from '../render/gatherNotices.js';
+import { gatherText } from '../render/gatherNotices.js';
 import { classSkillCue, landClassSkill, juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } from '../render/juice.js';
 import { findPath, findTravelRoute } from '../engine/pathfinding.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, MAP_ROUTE_SEARCH_LIMIT, planTravel, travelFare } from './travel.js';
@@ -783,10 +783,11 @@ export class Game {
     });
     // Celebratory sparkle on level up; new milestones may unlock on level/quest changes.
     this.bus.on('levelup', (p) => {
-      const work = this.player.action;
-      const gathering = p?.level > 0 && p.skill && (GATHER_ACTIONS.has(work?.type) || LOCAL_GATHER_ACTIONS.has(work?.type))
-        && ((ACTIVITY_SKILLS[work.type] || work.skill) === p.skill || p.skill === 'parenting');
-      if (gathering) showGatherLevel(this, p.skill, SKILL_BY_ID[p.skill]?.name || p.skill, p.level);
+      // A single action can award several life skills or many levels. Record
+      // the final level for each ribbon before deduplicating the fireworks.
+      const skill = SKILL_BY_ID[p?.skill];
+      const life = skill && skill.group !== 'combat' && p.level > 0;
+      if (life) this.cfx.queueLifeLevel(this.player, skill.name, p.level);
       // A big hit can jump many levels at once: the celebration and the
       // achievement check run once a tick, however many levels came in it.
       if (this._lvlFxTick === this.tickCount) { this._lvlLevelUpLight(p); return; }
@@ -798,7 +799,7 @@ export class Game {
       const big = isMilestoneLevel(p?.level);
       this.spawnConfetti(c.x, c.y - 18, big ? 46 : 22);
       if (big) this.cfx.levelBurst(c.x, c.y - 10);   // milestones: a ring of light and rays as well
-      juiceLevel(this, p, big, !gathering);   // the gathering card already holds the level
+      juiceLevel(this, p, big, !life);   // life skill ribbons play one at a time
       this.effects.push({ type: 'ring', x: c.x, y: c.y - 8, color: '#F5B82E', life: 520, maxLife: 520, r0: 6, r1: big ? 52 : 34 });
       if (big) this.addShake(2, 160);
       const perk = p?.skill && perkAtLevel(p.skill, p.level);
@@ -928,6 +929,7 @@ export class Game {
 
   newGame() {
     for (const id of STARTER_TOOLS) this.inventory.add(id, 1);
+    this.inventory.add(TACKLE.grub.itemId, 1);
     this.inventory.add('coins', 150);
     this.inventory.add('kaya_toast', 5);
     this.inventory.add('chicken_rice', 3);
@@ -1203,8 +1205,7 @@ export class Game {
   addHitsplat(entity, dmg, opts = {}) {
     if (entity === this.player && dmg === 0 && opts.text && !opts.below) {
       const type = this.player.action?.type;
-      if ((opts.gatherItem || GATHER_ACTIONS.has(type) || LOCAL_GATHER_ACTIONS.has(type))
-        && gatherText(this, opts.text, opts.gatherItem)) return;
+      if ((GATHER_ACTIONS.has(type) || LOCAL_GATHER_ACTIONS.has(type)) && gatherText(this, opts.text)) return;
     }
     if (entity && dmg > 0 && !this._reeling(entity)) entity.hurt = HURT_MS; // flash the struck entity
     if (dmg > 0 && !opts.text && (entity === this.player || (entity?.attackable && !entity.ally))) {
@@ -1893,7 +1894,7 @@ export class Game {
   }
 
   _workContinuous(a, obj, resolver, gather, casts = 1) {
-    // Count the bag before and after so every item gathered pops up over you.
+    // Compare the bag before and after for collections, streaks and events.
     const before = gather ? this._bagCounts() : null;
     const picking = a.type === 'forage' || a.type === 'garden' || a.type === 'reclaim';
     const making = MAKE_FAST.has(a.type);
@@ -1926,7 +1927,12 @@ export class Game {
     }
     const productive = gather && this.gathering.onGather(a, obj, before);   // streaks, lucky finds, contracts (gathering.js)
     if (gather) {
-      levelHaul(this, a, obj, before);   // a bonus one now and then, likelier as your level rises (levelhaul.js)
+      // Each resolver logs its own haul. The level bonus comes afterwards.
+      const extraItem = levelHaul(this, a, obj, before);
+      if (extraItem) {
+        const name = getItem(extraItem).name.replace(/^Raw /, '').toLowerCase();
+        this.msg(`Level bonus · +1 ${name}`, 'game', { kind: 'gather', name, quantity: 1 });
+      }
       const after = this._bagCounts();
       if (a.type === 'fish') {
         for (const { id } of obj.def.catches || []) recordFishHaul(this, id, (after.get(id) || 0) - (before.get(id) || 0));
@@ -1934,7 +1940,6 @@ export class Game {
       let gathered = false;
       for (const [id, n] of after) {
         const got = n - (before.get(id) || 0);
-        if (got > 0 && id !== 'coins') this.addHitsplat(this.player, 0, { text: `+${got} ${getItem(id).name}`, gatherItem: id });
         if (got > 0) {
           gathered = true;
           this.collection.onGather(a.type, id, got);   // rare finds for the Collection log
@@ -8031,8 +8036,9 @@ export class Game {
   setFishingTackle(id) {
     if (!Object.hasOwn(TACKLE, id)) return false;
     const rig = TACKLE[id];
-    if (rig.itemId && !this.inventory.count(rig.itemId)) {
-      this.msg(`Buy ${getItem(rig.itemId).name.toLowerCase()} at the general store or Siloso Surf Shack.`, 'system');
+    const missing = missingTackleReason(this, rig);
+    if (missing) {
+      this.msg(missing, 'system');
       return false;
     }
     this.fishingTackle = id;

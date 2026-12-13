@@ -1116,16 +1116,17 @@ export const CHAPTERS = [
         body: [
           s.desc,
           ...(s.id === 'fishing' ? [
-            'Bring a **fishing rod**. From level 1, try the soft plastic grub for tilapia and gourami at the Kampong Glam pond or anchovies and sardines at Sentosa.',
+            'Bring a **fishing rod** and keep your selected bait or lure in your **bag**. From level 1, try the starter soft plastic grub for tilapia and gourami at Kampong Glam pond or anchovies and sardines at Sentosa.',
             'Open **Fishing → Bait & lure guide** and search for a species, tackle or water. Choose a water beside your target and tap **Preview** for the odds at your level.',
             `With starter gear a cast takes ${sec(FISH_CAST_TICKS)}. A dark swirl marks a passing school. Fish there to halve your catch time to ${sec(FISH_CAST_TICKS / 2)} and hook only that species. When the school leaves, your usual speed and catch mix return.`,
-            'Freshwater takes artificial lures. In brackish and salt water you can also try marine worms, prawns, squid strips or tamban. The general store and Siloso Surf Shack stock supplies. Each cast uses one selected consumable, even when you release your catch.',
+            'Buy tackle at the **General Store** or **Siloso Surf Shack**, craft it or collect it from monsters. Tap **Find item** in the tackle picker for shops, recipes and drops. You can preview the odds before you buy.',
+            'Freshwater takes artificial lures. In brackish and salt water you can also try marine worms, prawns, squid strips or tamban. Each cast uses one bait or feather lure, even when you release your catch. Other lures can be reused.',
             'Every combination needs at least two unlocked species, with one exception. **Egi** only catches bigfin reef squid, and only that jig can catch them. Try Sentosa, Pulau Hantu or the Southern Islands. For longfin squid at Changi, try a metal micro jig instead.',
-            () => ({ table: { head: ['Tackle', 'Per cast', 'Possible catches'], rows: Object.values(TACKLE).map(t => [
-              t.name, t.itemId ? '1 × ' + itemName(t.itemId) : 'Reusable',
+            () => ({ table: { head: ['Bag item', 'Per cast', 'Possible catches'], rows: Object.values(TACKLE).map(t => [
+              itemName(t.itemId), t.consumable ? 'Uses 1' : 'Reusable',
               Object.keys(t.weights).map(id => itemName(id).replace(/^Raw /, '')).sort().join(', '),
             ]) } }),
-            'Auto Gather uses your selected tackle and skips incompatible waters. If supplies run out, buy more or select a reusable lure.',
+            'Auto Gather uses your selected tackle and skips incompatible waters. If supplies run out, restock or select another item in your bag.',
           ] : []),
           ...(s.id === 'parenting' ? [
             'Open **Skills → Parenting** to care for your baby A-Worthling anywhere. The baby follows you alongside your pet. Switch off **Show baby on map** to hide your little one while keeping the same care routine.',

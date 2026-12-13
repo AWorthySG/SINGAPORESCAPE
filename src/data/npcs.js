@@ -64,12 +64,33 @@ function seedFor(level) {
   return `${best[0]}_seed`;
 }
 
+// Lost rigs and pockets of bait follow the same species through its ranks.
+// One ordinary loot row per family keeps the Codex and field encounters in sync.
+const TACKLE_DROPS = {
+  swamp_slime: { id: 'soft_grub_lure', weight: 4 },
+  smooth_otter: { id: 'diving_minnow_lure', weight: 4 },
+  toman_snakehead: { id: 'surface_popper_lure', weight: 4 },
+  kelong_crab: { id: 'metal_micro_jig', weight: 4 },
+  reef_shark: { id: 'sinking_stickbait', weight: 4 },
+  cursed_pirate: { id: 'egi_jig', weight: 4 },
+  hantu_laut: { id: 'egi_jig', weight: 4 },
+  kingfisher: { id: 'feather_lure', min: 4, max: 8, weight: 12 },
+  fiddler_crab: { id: 'fishing_bait', min: 5, max: 10, weight: 12 },
+  mud_crab: { id: 'fishing_bait', min: 5, max: 10, weight: 12 },
+  mangrove_fiddler_shrimp: { id: 'prawn_bait', min: 3, max: 6, weight: 12 },
+  bronze_pistol_shrimp: { id: 'prawn_bait', min: 3, max: 6, weight: 12 },
+  longfin_reef_squid: { id: 'squid_bait', min: 3, max: 6, weight: 12 },
+  saltglass_tern: { id: 'tamban_bait', min: 3, max: 6, weight: 12 },
+  white_bellied_sea_eagle: { id: 'tamban_bait', min: 3, max: 6, weight: 12 },
+};
+
 export const COIN_DROP_MULT = 3;
-function dropsFor(level) {
+function dropsFor(level, family) {
   const tier = metalFor(level);
   const ore = { bronze: 'copper_ore', iron: 'iron_ore', steel: 'coal', mithril: 'mithril_ore', adamant: 'adamantite_ore' }[tier] || 'runite_ore';
+  const empty = { nothing: true, weight: Math.max(6, Math.round(30 - level / 3)) };
   const t = [
-    { nothing: true, weight: Math.max(6, Math.round(30 - level / 3)) },
+    empty,
     // Coin piles are three times what they were (COIN_DROP_MULT).
     { id: 'coins', min: Math.max(2, Math.round(level * 0.7)) * COIN_DROP_MULT, max: Math.max(8, level * 9) * COIN_DROP_MULT, weight: 48 },
     { id: ore, min: 1, max: 3, weight: 12 },
@@ -80,6 +101,13 @@ function dropsFor(level) {
   // Farming: seeds that suit the area.
   t.push({ id: seedFor(level), min: 1, max: 3, weight: 4 }, { id: seedFor(level / 2), min: 1, max: 4, weight: 4 });
   t.push(...runesFor(level));
+  // Reassign only empty rolls, retaining the odds of all other rewards.
+  const tackle = TACKLE_DROPS[family];
+  if (tackle) {
+    const weight = Math.min(tackle.weight, empty.weight - 1);
+    empty.weight -= weight;
+    t.push({ ...tackle, weight });
+  }
   return t;
 }
 
@@ -139,7 +167,7 @@ function makeMob(id, name, sprite, color, level, zone, aggro, family) {
   return { name, level, attackable: true, sprite, color, zone, family, ...statsFor(level),
     aggressive: aggro, aggroRange: aggro ? 4 : 0, respawn: Math.min(18, Math.max(10, Math.round(10 + level / 40))), wander: 4,   // 6-11s, so high-level areas refill as fast as low ones
     examine: `${AOrAn(name.toLowerCase())} (level ${level}).`,
-    alwaysDrop: [{ id: boneForTier(level) }], dropTable: dropsFor(level) };   // better bones from stronger bands (see bones.js)
+    alwaysDrop: [{ id: boneForTier(level) }], dropTable: dropsFor(level, family) };   // better bones from stronger bands (see bones.js)
 }
 
 // Archetype bases (Singapore-flavoured). [name, sprite, color, baseLevel, zone, aggressive]

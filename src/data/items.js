@@ -476,7 +476,19 @@ const RAW = {
   fish_head_curry: { name: 'Fish head curry', icon: '🍛', value: 1200, heal: 34, meal: { ms: 180000, fx: { boss: 0.12, reduce: 0.05 } }, artFrom: ['seafood_stew', 'sepia(0.5) saturate(2) hue-rotate(-25deg)'],
     examine: 'A whole fish head in a fiery curry. Heals 34; for 3 minutes +12% damage to bosses and champions and 5% less damage taken.' },
 
-  // ---- Fishing bait & treasure ----
+  // ---- Fishing lures, bait & treasure ----
+  soft_grub_lure: { name: 'Soft plastic grub', icon: '🪱', value: 18, stackable: true, tags: ['lure'],
+    examine: 'A reusable curly tail for pond fish, perch and small coastal fish. Select it in your bag to fish.' },
+  diving_minnow_lure: { name: 'Diving minnow', icon: '🐟', value: 36, stackable: true, tags: ['lure'],
+    examine: 'A reusable baitfish imitation that wobbles below the surface for bass, barramundi and snapper.' },
+  surface_popper_lure: { name: 'Surface popper', icon: '🎣', value: 60, stackable: true, tags: ['lure'],
+    examine: 'A reusable lure that splashes across the surface to attract snakeheads, queenfish and trevallies.' },
+  metal_micro_jig: { name: 'Metal micro jig', icon: '🎣', value: 90, stackable: true, tags: ['lure'],
+    examine: 'A reusable flashing jig for mackerel, trevallies and reef fish around piers and channels.' },
+  sinking_stickbait: { name: 'Sinking stickbait', icon: '🐠', value: 280, stackable: true, tags: ['lure'],
+    examine: 'A weighted, reusable lure that sinks deep for large predators and legendary fish.' },
+  egi_jig: { name: 'Egi', icon: '🦐', value: 160, stackable: true, tags: ['lure'],
+    examine: 'A reusable prawn-shaped jig for bigfin reef squid only. Try Sentosa, Pulau Hantu or the Southern Islands.' },
   fishing_bait: { name: 'Marine worms', icon: '🪱', value: 2, stackable: true, tags: ['bait'],
     examine: 'Soft fishing bait for the coast. Select in Fishing for +5% big catch chance. Uses one per catch.' },
   prawn_bait: { name: 'Live prawn bait', icon: '🦐', value: 6, stackable: true, tags: ['bait'],
