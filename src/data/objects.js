@@ -1288,8 +1288,11 @@ export const NODE_XP_TUNE = {
 const gatheringRows = new Map();
 for (const [id, o] of Object.entries(OBJECTS)) {
   const skillMult = GATHER_XP_MULT[o.skill] || 1, tune = NODE_XP_TUNE[id] || 1;
-  // A fishing spot pays by its catches, so its factors lift each catch.
-  if (o.catches) for (const c of o.catches) c.xp = Math.round(c.xp * skillMult * tune);
+  // Apply the fishing factors to each catch. Digs and dives already carry
+  // their final values and must retain fractional XP from the site tables.
+  if (o.catches && (skillMult !== 1 || tune !== 1)) {
+    for (const c of o.catches) c.xp = Math.round(c.xp * skillMult * tune);
+  }
   if (o.skill && (o.catches || typeof o.xp === 'number')) {
     if (!gatheringRows.has(o.skill)) gatheringRows.set(o.skill, []);
     gatheringRows.get(o.skill).push(...(o.catches || [o]));
