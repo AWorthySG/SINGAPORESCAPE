@@ -12,6 +12,9 @@ import { bossBarOpponent } from './ui/bossbar.js';
 import { now } from './core/utils.js';
 import { LoopController, MAX_FRAME_DELTA_MS, clearGameTimer, gameNow, requestGameFrame, setGameInterval, useLoopController } from './core/loop-controller.js';
 import { TILE } from './config.js';
+import { PerformanceStats } from './core/performanceStats.js';
+import { trimArtCaches, artCacheStats } from './render/artCache.js';
+import { routeStats } from './engine/navigation.js';
 import { beginBackgroundSaves, saveGame, savesAreSuppressed, suppressSaves, watchForImports } from './game/save.js';
 import { handOff, welcomeBack } from './ui/awayPlay.js';
 import { BackgroundProgress, hasBackgroundWork } from './game/background.js';
@@ -140,8 +143,14 @@ try { game.manualBatteryLimit = (localStorage.getItem(batteryKey) ?? localStorag
 applyGraphics(game, graphics);
 game.backgroundEnabled = true;
 try { game.backgroundEnabled = localStorage.getItem(BACKGROUND_KEY) !== '0'; } catch { /* storage blocked */ }
+const stats = game.performanceStats = new PerformanceStats();
+stats.observeAssets();
 const ui = new UI(game);
 ui.playLoop = loop;
+loop.onPress = event => {
+  if (!title.active && !ui.modal && (event.target === canvas ||
+    (event.type === 'keydown' && !keyboardBlocked(ui, game)))) stats.press(event.timeStamp, now());
+};
 ui.noteControllerInput = () => loop._input();
 ui.continueOnServer = () => handOff(game, cloudSync, loop);
 ui.setBackgroundEnabled = (on) => {
@@ -207,15 +216,25 @@ const PERF_KEY = 'singaporescape:perf';
 let perfHud = null;
 function showPerf(on) {
   ui.perfOn = on;
-  if (!on) { perfHud?.remove(); perfHud = null; ui.measureMenuOpen = null; return; }
+  if (!on) { perfHud?.remove(); perfHud = null; return; }
   import('./ui/perfhud.js').then((m) => {
     if (ui.perfOn && !perfHud) {
       perfHud = new m.PerfHud(game, canvas, () => autoScale, () => renderer._islandFrame,
         () => renderer.island.groundSpriteCount);
-      ui.measureMenuOpen = (name, visible) => perfHud?.menuOpen(name, visible);
+
     }
   }).catch(() => {});
 }
+// Measure only openings already marked by the menu, across the next paint.
+let opening = 0;
+ui.measureMenuOpen = (name, visible) => {
+  const id = ++opening, at = now();
+  if (desktop) perfHud?.menuOpen(name, visible, at);
+  requestGameFrame(() => requestGameFrame(() => {
+    const ms = now() - at;
+    if (id === opening && !document.hidden && ms < 2000 && visible()) stats.menu = { name, ms };
+  }));
+};
 ui.perfOn = false;
 ui.setPerf = (on) => {
   try { localStorage.setItem(PERF_KEY, on ? '1' : '0'); } catch { /* storage blocked: just this visit */ }
@@ -309,6 +328,12 @@ let viewportChanged = false;
 let lastBackdrop = false;
 let lastWorldDraw = null;
 function redraw() { sceneNeedsRedraw = true; loop.invalidate(); }
+ui.onDirectInput = () => {
+  if (!loop.active || title.active) return;
+  stats.press(null, now());
+  sceneNeedsRedraw = true;
+  loop.requestInputFrame();
+};
 function resetPresentation() {
   cadence.reset();
   governor.pause();
@@ -366,14 +391,15 @@ ui.setDeviceProfile = (choice, restore = false) => {
   ui.setGraphics('automatic');
   ui._refreshDisplaySettings?.();
 };
+ui.readDesktopPerformance = () => ({
+  figures: cadence.figures, displayHz: cadence.displayHz, target: game.worldFrameTarget,
+  metrics: stats.read(cadence.figures?.count || 0), art: artCacheStats(), routes: routeStats,
+  width: canvas.width, height: canvas.height, scale: autoScale,
+  drawn: renderer._npcsInView?.length ?? 0, gpu: !!renderer._islandFrame,
+  batched: renderer._islandFrame ? renderer.island.batchedSprites : 0,
+});
+ui.openDesktopPerformance = () => showDesktopPerformance(ui);
 if (desktop) {
-  ui.readDesktopPerformance = () => ({
-    figures: cadence.figures, displayHz: cadence.displayHz, target: game.worldFrameTarget,
-    width: canvas.width, height: canvas.height,
-    drawn: renderer._npcsInView?.length ?? 0, gpu: !!renderer._islandFrame,
-    batched: renderer._islandFrame ? renderer.island.batchedSprites : 0,
-  });
-  ui.openDesktopPerformance = () => showDesktopPerformance(ui);
   ui.changeDesktopDisplay = changes => {
     Object.assign(game.desktopDisplay, changes);
     saveDesktopOptions(changes);
@@ -538,9 +564,11 @@ function frame(gameTime, dt, elapsed, stamp) {
       autoScale = sceneScale();
       resize();
     }
-    // Settings > Show performance times the update and the drawing (perfhud.js);
-    // off, perfHud is null and no clock is read.
-    const ph = perfHud, p0 = ph ? now() : 0;
+    // The small rolling dashboard samples active draws. The live overlay
+    // additionally times the rest of the frame when explicitly enabled.
+    const ph = perfHud;
+    const timing = !!ph || judge;
+    const p0 = timing ? now() : 0;
     game.cine.held = title.active;   // region title cards wait for the title screen to go (cinematics.js)
     // While gathering unattended, combine tiny update slices. Always pass
     // actual elapsed time, and wake immediately on input or danger.
@@ -548,10 +576,10 @@ function frame(gameTime, dt, elapsed, stamp) {
       !game.hazards.length && gameTime - loop.lastInputAt > 1200 && lastUpdate != null && gameTime - lastUpdate < 30;
     if (animated && !title.active && !coasting) updateWorld(gameTime);
     else if (title.active || game.story.scene?.paused) lastUpdate = lastWorldAt = null;
-    const p1 = ph ? now() : 0;
+    const p1 = timing ? now() : 0;
     const loadingTitle = title.active && !title.ready;
     if (animated) title.frame(dt);   // on the title: tours the camera, runs the loading bar
-    const p2 = ph ? now() : 0;
+
     // The frame the loading ends shows the Enter button: when the painted
     // title covers the world, the last loading view is drawn once the button
     // has popped in (title.enterPopping), so it isn't held back by a draw of
@@ -569,14 +597,15 @@ function frame(gameTime, dt, elapsed, stamp) {
       governor.pause();
       perfHud?.resetFrameGap();
     }
+    if (title.active || quiet) game.passiveGather = false;
     const rate = title.active || quiet ? 0 : desktop
       ? cadence.rate(game, backdrop, gameTime - loop.lastInputAt, safeToSlow)
-      : worldRate(game, backdrop, cadence.hz);
+      : worldRate(game, backdrop, cadence.hz, gameTime - loop.lastInputAt, safeToSlow);
     const conserving = backdrop || !!game.passiveGather;
     const measuring = (desktop || game.highRefresh) && !title.active && !quiet && !conserving && animated;
     loop.nativeRefresh = measuring && (rate === 0 || rate > 30 && rate !== 60);
     loop.refreshLimit = rate > 60 ? rate : 0;
-    loop.onRefresh = measuring && judge && !game.photoMode ? observeRefresh : null;
+    loop.onRefresh = judge && !conserving && !game.photoMode ? observeRefresh : null;
     if (game.worldFrameTarget !== rate) {
       cadence.clearWindow();
       lastWorldDraw = null;
@@ -587,7 +616,7 @@ function frame(gameTime, dt, elapsed, stamp) {
     // Use the browser's presentation timestamp for pacing. A busy HUD can
     // delay JS without changing which refresh this image is meant for.
     const renderDue = pacing.due(stamp ?? gameTime, rate >= 60 ? 0 : rate, sceneNeedsRedraw);
-    let drewWorld = false;
+    let drewWorld = false, p2 = 0, p3 = 0;
     const drawInterval = lastWorldDraw == null ? 0 : gameTime - lastWorldDraw;
     if (enterShows) sceneNeedsRedraw = true;
     // Keep the opening view cached for the fade, including the last loading
@@ -595,12 +624,15 @@ function frame(gameTime, dt, elapsed, stamp) {
     // (While loading under the painted title, only when a draw can ask for
     // pictures it hasn't yet: title.js loadingDrawDue.)
     else if (renderDue && !holdWorld && ((loadingTitle ? title.loadingDrawDue() : !title.worldHidden) || sceneNeedsRedraw)) {
+      if (timing) p2 = now();
       renderer.render(gameTime, t, animated && !quiet && !conserving);
+      if (timing || stats.pending != null) p3 = now();
+      if (stats.pending != null) stats.presented(p3);
+      trimArtCaches(gameTime, game.lowFx || game.desktopEco || game.autoRenderStep >= 1);
       sceneNeedsRedraw = false;
       drewWorld = true;
       lastWorldDraw = gameTime;
     }
-    const p3 = ph ? now() : 0;
     // The minimap is out of sight behind the title: its first painting waits
     // until the loading is done and the Enter button is in.
     if (!loadingTitle && !holdWorld && (!animated || drewWorld)) ui.renderMinimap();
@@ -609,7 +641,8 @@ function frame(gameTime, dt, elapsed, stamp) {
     // after the game's work and its frame intervals have settled.
     if (judge && drewWorld && !conserving && !game.photoMode) {
       const work = now() - t;
-      if (measuring) cadence.record(game, gameTime, drawInterval, work);
+      if (drawInterval > 0 && drawInterval <= 1000) stats.frame(p1 - p0, p3 - p2);
+      cadence.record(game, gameTime, drawInterval, work);
       pacing.sample(game, gameTime, work, drawInterval, worldInCombat, gameTime - loop.lastInputAt < INPUT_DRAW_MS);
       setTrim(governor.frame(work, t, rate ? drawInterval : elapsed));
     }
@@ -668,6 +701,8 @@ const background = new BackgroundProgress(game, {
   },
 });
 function pausePresentation() {
+  stats.pending = null;
+  opening++;
   if (loop.reason === 'idle') ui.controllerIdle?.();
   catchup.hide();
   game.releaseAttack();

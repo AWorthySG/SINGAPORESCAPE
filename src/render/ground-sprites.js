@@ -1,9 +1,11 @@
 import { TILE } from '../config.js';
+import { TERRAIN } from '../data/world.js';
+import { tileHash } from './terrainfx.js';
 import { visitDistrictInlays } from './districtInlays.js';
 import { paintDiveShoreInlay, visitDiveShoreTiles } from './diveart.js';
 import { visitDryDistrictFloors } from './districtscenery.js';
 import { heritageTiles, landmarkPhotoTiles, paintHeritageInlay, paintPhotoInlay } from './heritagewalk.js';
-import { GROUND_CHUNK } from './island-mesh.js';
+import { GROUND_CHUNK, ISLAND_WATER_DROP } from './island-mesh.js';
 
 const ATLAS_SIZE = 512;
 const STAMP_SCALE = 2;
@@ -17,13 +19,25 @@ const HISTORY_VIEWS = 3, HISTORY_BYTES = 2 * 1024 * 1024, QUAD_BYTES = 24 * 4;
 const vertex = `
   attribute vec4 aSprite;
   uniform vec2 uWorldCentre, uScreenCentre, uToClip, uPerspective;
+  uniform float uTide;
   varying mediump vec2 vUV;
+  varying mediump float vOpacity;
   void main() {
     vec2 world = aSprite.xy - uWorldCentre;
+    vOpacity = 1.0;
+    // Negative U marks the ripple stamp. All corners stay inside the same
+    // tile so a moving camera never changes the wave's phase.
+    if (aSprite.z < 0.0) {
+      vec2 tile = floor(aSprite.xy / ${TILE.toFixed(1)});
+      float flow = uTide + dot(tile, vec2(.46, .37));
+      float lift = sin(flow);
+      world += vec2(cos(flow) * 1.8, lift * 2.2);
+      vOpacity = .64 + .36 * lift;
+    }
     float q = max(0.2, 1.0 - uPerspective.x * world.y);
     vec2 screen = uScreenCentre * q + vec2(world.x, uPerspective.y * world.y);
     gl_Position = vec4(screen * uToClip + vec2(-q, q), 0.0, q);
-    vUV = aSprite.zw;
+    vUV = abs(aSprite.zw);
   }
 `;
 
@@ -31,8 +45,26 @@ const fragment = `
   precision mediump float;
   uniform sampler2D uAtlas;
   varying mediump vec2 vUV;
-  void main() { gl_FragColor = texture2D(uAtlas, vUV); }
+  varying mediump float vOpacity;
+  void main() { gl_FragColor = texture2D(uAtlas, vUV) * vOpacity; }
 `;
+
+// The same light and dark brushstrokes as the Canvas water. A narrow quad
+// shades only eight pixels of each selected tile instead of the whole sea.
+function paintRipple(g) {
+  g.fillStyle = 'rgba(30,90,140,.11)';
+  g.beginPath();
+  g.moveTo(4, 6.2);
+  g.quadraticCurveTo(13, 3.2, 29, 5.3);
+  g.quadraticCurveTo(14, 4.9, 4, 6.2);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,.205)';
+  g.beginPath();
+  g.moveTo(2, 4);
+  g.quadraticCurveTo(12, .3, 29, 3.2);
+  g.quadraticCurveTo(15, 2.9, 2, 4);
+  g.fill();
+}
 
 function viewStart(origin) {
   return Math.max(0, Math.floor((origin / TILE - 1) / GROUND_CHUNK) * GROUND_CHUNK);
@@ -114,6 +146,7 @@ export class GroundSpriteBatch {
       this.pavingTiles.add(y * world.width + x);
     });
 
+    this._ripples(vertices, world, x0, y0, x1, y1);
     if (vertices.length) {
       const gl = this.gl;
       this.buffer ||= gl.createBuffer();
@@ -150,7 +183,7 @@ export class GroundSpriteBatch {
     this.atlas = document.createElement('canvas');
     this.atlas.width = this.atlas.height = ATLAS_SIZE;
     this.g = this.atlas.getContext('2d');
-    this.shader = this.makeProgram(gl, vertex, fragment, ['Sprite'], ['WorldCentre', 'ScreenCentre', 'ToClip', 'Perspective', 'Atlas']);
+    this.shader = this.makeProgram(gl, vertex, fragment, ['Sprite'], ['WorldCentre', 'ScreenCentre', 'ToClip', 'Perspective', 'Atlas', 'Tide']);
     this.texture = gl.createTexture();
     if (!this.g || !this.shader || !this.texture) throw new Error('Ground sprite atlas unavailable');
     gl.activeTexture(gl.TEXTURE0);
@@ -186,6 +219,21 @@ export class GroundSpriteBatch {
       x, bottom, u0, v1, right, y, u1, v0, right, bottom, u1, v1);
   }
 
+  _ripples(vertices, world, x0, y0, x1, y1) {
+    let stamp;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      if (world.terrainAt(x, y) !== TERRAIN.WATER) continue;
+      const seed = tileHash(x, y, 165);
+      if (seed <= .58) continue;
+      stamp ||= this._stamp('water-ripple', paintRipple);
+      const l = x * TILE + .25, r = (x + 1) * TILE - .25;
+      const t = y * TILE + ISLAND_WATER_DROP + 4 + seed * 13, b = t + 8;
+      const u = -stamp.u0, v = stamp.v0, uu = -stamp.u1, vv = v + 8 * STAMP_SCALE / ATLAS_SIZE;
+      vertices.push(l, t, u, v, r, t, uu, v, l, b, u, vv,
+        l, b, u, vv, r, t, uu, v, r, b, uu, vv);
+    }
+  }
+
   draw(pj, D, W, H, ox, oy) {
     if (!this.count) return;
     const { gl, shader } = this;
@@ -194,6 +242,7 @@ export class GroundSpriteBatch {
     gl.uniform2f(shader.ScreenCentre, pj.scx, pj.scy);
     gl.uniform2f(shader.ToClip, 2 * D / W, -2 * D / H);
     gl.uniform2f(shader.Perspective, pj.k, pj.c);
+    gl.uniform1f(shader.Tide, ((this.surfaceTime || 0) * .00115) % (2 * Math.PI));
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.uniform1i(shader.Atlas, 0);

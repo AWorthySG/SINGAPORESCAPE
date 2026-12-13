@@ -13,23 +13,27 @@ const KEY_DIRS = {
 /** Joystick maths: a thumb offset (dx, dy) in px from where the touch landed,
  *  and the stick's reach in px, to the knob's offset (clamped to the reach) and
  *  the analogue vector (-1..1 each way). Pure, so it can be tested headlessly. */
-export function stickVector(dx, dy, reach) {
+export function stickVector(dx, dy, reach, out = {}) {
   const d = Math.hypot(dx, dy);
-  if (!(reach > 0) || d === 0) return { kx: 0, ky: 0, x: 0, y: 0 };
+  if (!(reach > 0) || d === 0) {
+    out.kx = out.ky = out.x = out.y = 0;
+    return out;
+  }
   const s = d > reach ? reach / d : 1;
-  const kx = dx * s, ky = dy * s;
-  return { kx, ky, x: kx / reach, y: ky / reach };
+  out.kx = dx * s; out.ky = dy * s;
+  out.x = out.kx / reach; out.y = out.ky / reach;
+  return out;
 }
 
 // Remap only the physical thumb travel. Keep the knob under the thumb and
 // feed the existing movement curve, which caps speed for all input methods.
-function tunedStick({ x, y }, controls) {
-  if (!controls) return { x, y };
+function tuneStick({ x, y }, controls, stick) {
+  if (!controls) { stick.x = x; stick.y = y; return; }
   const push = Math.hypot(x, y), dead = controls.deadZone / 100;
-  if (push <= dead) return { x: 0, y: 0 };
+  if (push <= dead) { stick.x = stick.y = 0; return; }
   const travel = (push - dead) / (1 - dead) * controls.sensitivity / 100;
   const scale = (STICK_DEAD + Math.min(1, travel) * (1 - STICK_DEAD)) / push;
-  return { x: x * scale, y: y * scale };
+  stick.x = x * scale; stick.y = y * scale;
 }
 
 export class MovePad {
@@ -82,7 +86,7 @@ export class MovePad {
       this.keys.clear();
       this.controller.x = this.controller.y = 0;
       this._resetStick?.();
-      this.stick = { x: 0, y: 0 };
+      this.stick.x = this.stick.y = 0;
       this._push();
     };
     window.addEventListener('blur', reset);
@@ -112,11 +116,18 @@ export class MovePad {
     // A second touch that lands on the stick while it is steering (a thumb
     // rolling or re-planting): it takes over when the old touch lifts.
     let spare = null;
+    const point = { kx: NaN, ky: NaN, x: 0, y: 0 };
     const update = (e) => {
-      const v = stickVector(e.clientX - origin.x, e.clientY - origin.y, reach);
-      knob.style.transform = `translate(calc(-50% + ${v.kx}px), calc(-50% + ${v.ky}px))`;
-      this.stick = tunedStick(v, this.game.touchControls);
-      this._push();
+      const kx = point.kx, ky = point.ky;
+      stickVector(e.clientX - origin.x, e.clientY - origin.y, reach, point);
+      if (kx !== point.kx || ky !== point.ky) {
+        knob.style.transform = `translate(-50%, -50%) translate(${point.kx}px, ${point.ky}px)`;
+      }
+      // High-rate touchscreens can deliver several samples between draws.
+      // A thumb moving within the dead zone only needs the knob updated.
+      const x = this.stick.x, y = this.stick.y;
+      tuneStick(point, this.game.touchControls, this.stick);
+      if (x !== this.stick.x || y !== this.stick.y) this._push();
     };
     const end = () => {
       spare = null;
@@ -125,7 +136,8 @@ export class MovePad {
       base.classList.remove('active');
       base.style.transform = '';
       knob.style.transform = 'translate(-50%, -50%)';
-      this.stick = { x: 0, y: 0 };
+      this.stick.x = this.stick.y = 0;
+      point.kx = point.ky = 0;
       this._push();
     };
     this._resetStick = end;
@@ -159,7 +171,7 @@ export class MovePad {
     window.addEventListener('pointermove', (e) => {
       if (e.pointerId === active) update(e);
       else if (spare && e.pointerId === spare.id) { spare.x = e.clientX; spare.y = e.clientY; }
-    });
+    }, { passive: true });
     // A normal lift can hand off to a thumb already on the stick. Cancel
     // stops the gesture outright, for example when the OS takes the touch.
     window.addEventListener('pointerup', (e) => {

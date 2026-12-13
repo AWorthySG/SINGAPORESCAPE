@@ -582,18 +582,18 @@ export function drawMarinaSkylineReflection(ctx, world, ox, oy, vw, vh, waterDro
   ctx.restore();
 }
 
-export function drawDistrictScenery(ctx, prop, ox, oy, alpha) {
+export function drawDistrictScenery(ctx, prop, ox, oy, alpha, sprites = null) {
   const x = (prop.x + .5) * TILE - ox, y = (prop.y + .5) * TILE - oy;
   ctx.save();
   ctx.globalAlpha *= alpha;
-  if (prop.design) drawStreetArt(ctx, prop.design, x, y + prop.foot, 128, 92, prop.scale);
+  if (prop.design) drawStreetArt(ctx, prop.design, x, y + prop.foot, 128, 92, prop.scale, sprites);
   else if (prop.scene === 'rift-fixture') drawRiftOutpostFixture(ctx, prop, x, y);
   else if (prop.scene) drawTownErrandScene(ctx, prop, x, y);
-  else if (prop.art) drawWorldPicture(ctx, prop.art, x, y + prop.foot);
+  else if (prop.art) drawWorldPicture(ctx, prop.art, x, y + prop.foot, sprites);
   else {
     ctx.translate(x, y);
     ctx.scale(prop.scale, prop.scale);
-    drawObjectSprite(ctx, prop, 0, 0);
+    drawObjectSprite(ctx, prop, 0, 0, 0, false, false, 1, null, 0, false, false, sprites);
   }
   ctx.restore();
 }

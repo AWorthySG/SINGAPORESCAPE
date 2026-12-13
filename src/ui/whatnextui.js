@@ -137,8 +137,8 @@ export function watchUpgrades(ui, { settleMs = 3000, debounceMs = 400 } = {}) {
     const html = equipBestNoteHTML(changes, game);
     if (!ui.showEquipBestResult?.(html)) ui.lane?.push({ kind: 'note', key: 'equipbest', tag: 'equipbest', ttl: 6000, priority: 1, html });
   });
-  game.bus.on('inventory', () => {
-    if (pending) return;
+  game.bus.on('inventory', (amountSlot) => {
+    if (pending || Number.isInteger(amountSlot)) return;
     pending = true;
     later(check, debounceMs);
   });

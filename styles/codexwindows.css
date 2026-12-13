@@ -228,6 +228,12 @@
   text-align: start;
 }
 #game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row:not(.ency-place-card) { gap: 12px; padding: 6px 18px 6px 8px; }
+/* Keep the full accessible list and its scroll position, while allowing the
+   browser to skip layout and painting inside cards several screens away. */
+#game-root #modal-body :is(.cx-results, .ency-results) .cx-list > .cx-row {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 48px;
+}
 #game-root #modal-body :is(.cx-results, .ency-wrap) .cx-row:not(.ency-place-card)::after,
 #game-root #modal-body :is(.cp-wrap, .ency-wrap) .cp-row::after,
 #game-root #modal-body .cx-guide-links .cx-guide::after,

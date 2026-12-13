@@ -155,7 +155,7 @@ function drawRockFallback(ctx, obj, rock) {
 }
 
 /** Draw the upright rock about precisely the row used in the ground pass. */
-export function drawMiningRock(ctx, obj, img, cx, cy, reduced = false, rock = rockLayout(obj, img)) {
+export function drawMiningRock(ctx, obj, img, cx, cy, reduced = false, rock = rockLayout(obj, img), sprites = null) {
   const frame = img ? frameFor(img) : null;
   const spent = obj.depleted && frame ? spentRock(img, frame) : null;
   ctx.save();
@@ -166,8 +166,14 @@ export function drawMiningRock(ctx, obj, img, cx, cy, reduced = false, rock = ro
   }
   if (frame && (!obj.depleted || spent)) {
     const w = rock.width, h = rock.height;
-    if (spent) ctx.drawImage(spent, -w / 2, -h, w, h);
-    else ctx.drawImage(img, frame.x, frame.y, frame.width, frame.height, -w / 2, -h, w, h);
-  } else drawRockFallback(ctx, obj, rock);
+    if (spent) {
+      if (!sprites?.draw(spent, -w / 2, -h, w, h)) ctx.drawImage(spent, -w / 2, -h, w, h);
+    } else if (!sprites?.crop(img, frame.x, frame.y, frame.width, frame.height, -w / 2, -h, w, h)) {
+      ctx.drawImage(img, frame.x, frame.y, frame.width, frame.height, -w / 2, -h, w, h);
+    }
+  } else {
+    sprites?.flush();
+    drawRockFallback(ctx, obj, rock);
+  }
   ctx.restore();
 }

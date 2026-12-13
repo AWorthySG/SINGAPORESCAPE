@@ -1,7 +1,7 @@
 import { TILE } from '../config.js';
 import { TERRAIN } from '../data/world.js';
 import { GROUND_CHUNK } from './island-mesh.js';
-import { waterDetailPlan } from './terrainfx.js';
+import { growBox, naturalStone, tileHash, waterDetailPlan } from './terrainfx.js';
 import { shoreReflections } from './waterdepth.js';
 import { regionalShoreStyle } from './region-ground.js';
 
@@ -47,6 +47,7 @@ export class IslandWater {
     this._reset(world);
     const out = this.inView;
     out.length = 0;
+    this.hasShore = false;
     const span = GROUND_CHUNK;
     const cx0 = Math.floor(x0 / span), cx1 = Math.floor(x1 / span);
     const cy0 = Math.floor(y0 / span), cy1 = Math.floor(y1 / span);
@@ -58,7 +59,10 @@ export class IslandWater {
         if (chunk === undefined) chunk = this.build(world, cx * span, cy * span);
         else this.cache.delete(key);
         this.cache.set(key, chunk);
-        if (chunk) out.push(chunk);
+        if (chunk) {
+          out.push(chunk);
+          if (chunk.fx.shore.length || chunk.banks.length) this.hasShore = true;
+        }
       }
     }
     this._prune();
@@ -68,7 +72,7 @@ export class IslandWater {
   build(world, x0, y0) {
     const x1 = Math.min(world.width, x0 + GROUND_CHUNK);
     const y1 = Math.min(world.height, y0 + GROUND_CHUNK);
-    const foam = [];
+    const foam = [], banks = [];
     let wet = false;
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
@@ -76,7 +80,15 @@ export class IslandWater {
         wet = true;
         for (const [sx, sy, dx, dy] of SHORE_SIDES) {
           const lx = x + dy, ly = y - dx;
-          if (lx < 0 || lx >= world.width || ly < 0 || ly >= world.height || world.terrainAt(lx, ly) === TERRAIN.WATER) continue;
+          if (lx < 0 || lx >= world.width || ly < 0 || ly >= world.height) continue;
+          const land = world.terrainAt(lx, ly);
+          if (land === TERRAIN.WATER) continue;
+          if (land === TERRAIN.WOOD || (land === TERRAIN.STONE && !naturalStone(world, lx, ly))) {
+            const seed = tileHash(x, y, 165);
+            banks.push({ x: (x + sx) * TILE - (dy > 0 ? 3 : dx < 0 ? TILE : 0),
+              y: (y + sy) * TILE - (dx < 0 ? 3 : dy < 0 ? TILE : 0),
+              across: !!dx, far: dx < 0 || dy > 0, start: 3 + seed * 7, length: 9 + seed * 10 });
+          }
           const style = regionalShoreStyle(world, world.zoneAt?.(lx, ly), lx, ly);
           if (style?.opacity === 0) continue;
           foam.push({ x: (x + sx) * TILE, y: (y + sy) * TILE, dx, dy, ...(style && { style }) });
@@ -86,11 +98,30 @@ export class IslandWater {
     if (!wet) return null;
     const water = waterDetailPlan(world, x0, y0, x1, y1);
     const refl = shoreReflections(world, x0, y0, x1, y1);
-    return { fx: { water, refl, shore: foam } };
+    return { fx: { water, refl, shore: foam }, banks };
+  }
+
+  // Docks retain the original broken highlights above the GPU swell. Only
+  // inspect the exposed edges cached at chunk creation, even on a wide bay.
+  drawBanks(ctx, ox, oy, vw, vh, box) {
+    for (const chunk of this.inView) {
+      for (const edge of chunk.banks) {
+        const x = edge.x - ox, y = edge.y - oy;
+        if (x < -TILE || y < -TILE || x > vw || y > vh) continue;
+        const { across, far, start, length } = edge;
+        const w = across ? TILE : 3, h = across ? 3 : TILE;
+        ctx.fillStyle = 'rgba(24,57,69,0.18)';
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = 'rgba(179,224,218,0.29)';
+        if (across) ctx.fillRect(x + start, y + (far ? 0 : 2), length, .8);
+        else ctx.fillRect(x + (far ? 0 : 2), y + start, .8, length);
+        growBox(box, x, y, w, h);
+      }
+    }
   }
 
   /** One foam stroke per visible shore style when the water raster refreshes. */
-  drawFoam(ctx, ox, oy, vw, vh, timeMs, still) {
+  drawFoam(ctx, ox, oy, vw, vh, timeMs, still, box) {
     const groups = new Map();
     for (const { fx } of this.inView) {
       for (const edge of fx.shore) {
@@ -114,6 +145,8 @@ export class IslandWater {
         const x = edge.x - ox, y = edge.y - oy, { dx, dy } = edge;
         const inset = 2.8, swell = 1.4 + Math.sin(time - edge.x * .037 - edge.y * .029) * 1.3;
         const sx = x - dy * inset, sy = y + dx * inset;
+        if (box) growBox(box, Math.min(x, x + dx * TILE) - 6, Math.min(y, y + dy * TILE) - 6,
+          Math.abs(dx) * TILE + 12, Math.abs(dy) * TILE + 12);
         ctx.moveTo(sx + dx * 1.5, sy + dy * 1.5);
         ctx.quadraticCurveTo(sx + dx * TILE / 2 - dy * swell, sy + dy * TILE / 2 + dx * swell,
           sx + dx * (TILE - 1.5), sy + dy * (TILE - 1.5));

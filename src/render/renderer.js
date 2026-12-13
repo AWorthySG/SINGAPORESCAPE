@@ -271,7 +271,7 @@ class FrameDrawList {
       if (pj) applyRow(ctx, pj, d.sortY * TILE + 12 - oy - (d.lift || 0), d.rise);
       if (d.batchable) d.draw(d, sprites);
       else {
-        // Hero, hit effects, warnings and any external painter stay exactly
+        // Hit effects, warnings and any external painter stay exactly
         // where they were in the stable depth order.
         sprites?.flush();
         if (d.item != null) d.draw(d);
@@ -431,7 +431,8 @@ export class Renderer {
     // Reserve more of a phone frame for input and the player's current
     // pose. Unfinished decoration already has a painted fallback.
     const automatic = game.graphicsProfile === 'automatic';
-    const constrained = !!game.desktopEco || game.autoRenderStep >= 1;
+    const heat = game.photoMode ? 0 : game.heatLevel || 0;
+    const constrained = !!game.desktopEco || game.autoRenderStep >= 1 || heat >= 2;
     const lightFrame = constrained || automatic || game.performanceDepth || game.lowFx || game.graphicsProfile === 'balanced';
     // Reserve the end of a high-refresh frame for compositing and input.
     // Even the smallest budget still lets the first missing picture bake.
@@ -521,6 +522,7 @@ export class Renderer {
       if (terrainProjection.vw !== vw || terrainProjection.vh !== vh) makeProjection(0, vw, vh, terrainProjection);
       terrainProjection.D = dpr;
       groundSprites = this.island.prepareGroundSprites(W, terrainProjection, ox, oy);
+      if (groundSprites) groundSprites.surfaceTime = stillWater ? 0 : timeMs;
       const { width, height } = this.canvas;
       island = this.island.warp(ctx, terrainProjection, dpr, width, height, W, ox, oy, null, dpr, 1, groundSprites);
       if (island) {
@@ -529,6 +531,7 @@ export class Renderer {
       }
     } else if (island) {
       groundSprites = this.island.prepareGroundSprites(W, terrainProjection, ox, oy);
+      if (groundSprites) groundSprites.surfaceTime = stillWater ? 0 : timeMs;
     }
     this._terrainPj = island ? terrainProjection : null;
     this.depthGuard.frame(game, !!pj, sampleDepth ? rawDt : 0);
@@ -564,7 +567,7 @@ export class Renderer {
         const wet = this._visChunks;
         if (this.tfx && wet) this.tfx.drawReflections(ctx, game, wet, ox, oy, vw, vh, timeMs, stillWater, heroAnim, heroSprite, waterDrop);
         // Brushstrokes, foam and water plants stay above the reflections.
-        const foamDone = this._drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, stillWater, waterDrop);
+        const foamDone = this._drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, stillWater, waterDrop, island && !!groundSprites);
         if (this.tfx && wet) this.tfx.drawWater(ctx, wet, ox, oy - waterDrop, vw, vh, timeMs, stillWater, !foamDone, trim);
       }
     } else {
@@ -663,7 +666,7 @@ export class Renderer {
     const riseTree = pj ? 0.05 * pj.tilt : 0, riseMark = pj ? 0.08 * pj.tilt : 0;
     const firstScenery = drawables.length;
     const scenery = this._districtScenery || (this._districtScenery = []);
-    const drawProp = ({ item: prop, lift: lf }) => {
+    const drawProp = ({ item: prop, lift: lf }, sprites) => {
       const p = game.player;
       const facade = prop.art || prop.design;
       const near = prop.scene ? p.x === prop.x && p.y === prop.y : facade
@@ -673,18 +676,23 @@ export class Renderer {
       const cover = prop.design
         ? this.clearance.alpha(ctx.getTransform?.(), cx, cy + prop.foot - 92 * prop.scale, 128 * prop.scale, 92 * prop.scale)
         : this.clearance.objectAlpha(ctx, prop, cx, cy, timeMs, prop.art ? 1 : prop.scale, prop.foot);
-      drawDistrictScenery(ctx, prop, ox, oy + lf, Math.min(cover, near ? .48 : 1));
+      drawDistrictScenery(ctx, prop, ox, oy + lf, Math.min(cover, near ? .48 : 1), sprites);
     };
     for (const prop of visibleDistrictScenery(W, x0 - 1, y0 - 1, x1 + 1, y1 + 1, scenery, game.npcs, game.quests)) {
       const lf = prop.offshore ? -waterDrop : tileLift(W.relief, prop.x, prop.y);
       const sortY = prop.y + (prop.mounted ? .4 : prop.art || prop.design ? (TILE / 2 + prop.foot - 12) / TILE : .18);
-      queue.add(sortY, prop.mounted ? 1.1 : 1, lf, drawProp, prop);
+      queue.add(sortY, prop.mounted ? 1.1 : 1, lf, drawProp, prop, 0,
+        !prop.scene && !!(prop.art || prop.design || prop.def?.type === 'scenery'));
     }
     collectHomecomingArt(game, ctx, drawables, x0, y0, x1, y1, ox, oy);
     this.fest.collect(game, () => this.ctx, x0, y0, x1, y1, ox, oy, timeMs, trim || calm, drawables);   // festival strings and poles
     collectBoardwalkRails(drawables, () => this.ctx, W, x0, y0, x1, y1, ox, oy);
     // Shared painters read the current frame's light, camera, fades and
     // animation clocks even when the standing order hasn't changed.
+    // Ease the breeze to zero toward the edge. Far foliage then costs a
+    // single sprite rather than three separately transformed bands.
+    const fullMotion = game.photoMode || (!lightFrame && !heat);
+    const swayRange = fullMotion ? Infinity : heat ? 6 : constrained ? 8 : 11;
     const drawStanding = ({ item: o, lift: lf, sortY }, sprites) => {
       const type = o.def.type;
       // Harvest judder: a struck tree wobbles briefly as the resource pops.
@@ -703,7 +711,9 @@ export class Renderer {
         fade = this._gateMonumentAlpha = calm ? next : next + ((this._gateMonumentAlpha ?? 1) - next) * Math.exp(-fdt / 60);
       }
       const upper = (tree && !o.depleted) || type === 'bank';
-      const lean = trim || calm ? 0 : this.react.skew(o, timeMs) + this.amb.lean(o, timeMs);
+      const range = Math.max(Math.abs(game.player.x - o.x), Math.abs(game.player.y - o.y));
+      const sway = Math.min(1, Math.max(0, (swayRange - range) / 3));
+      const lean = trim || calm || !sway ? 0 : (this.react.skew(o, timeMs) + this.amb.lean(o, timeMs)) * sway;
       // A spot's fish stops leaping while a school swirls there (fishCalm keeps when).
       const still = type === 'fishing' && (calm || fishCalm(o, game.fishSchools?.at(o), timeMs));
       const route = (o.sign || type === 'transport' || type === 'ferry') && wayfindingInfo(W, o);
@@ -711,6 +721,7 @@ export class Renderer {
       if (type !== 'transport' && o.sign && route && this._drawWayfindingSign(o, route, cx, cy, row)) return;
       if (type === 'scenery' && route?.kind && !route.warning && drawTravelPost(ctx, route.kind, cx, cy + 13, 33)) return;
       if (lit) {
+        sprites?.flush();
         // A warm light pool blooms outward after dark — fires, furnaces,
         // ranges and street lamps become the island's night-time glow.
         const flick = trim || calm ? 0.85 : 0.85 + Math.sin(timeMs * 0.01 + o.x * 3.1 + o.y) * 0.15;
@@ -725,7 +736,7 @@ export class Renderer {
       }
       const closeFishing = type === 'fishing' && W.zoneAt(o.x, o.y)?.name === 'Sentosa Beach'
         && (W.objectAt(o.x - 1, o.y)?.def.type === 'fishing' || W.objectAt(o.x + 1, o.y)?.def.type === 'fishing');
-      drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? Math.min(1, fade / alpha) : 1, buildingLight, lean, trim, closeFishing, sprites);
+      drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? Math.min(1, fade / alpha) : 1, buildingLight, lean, trim || !sway, closeFishing, sprites);
       if (atGateMonument) drawGateShrineHit(ctx, game, cx, cy, calm);
       if (alpha < 1) ctx.restore();
       if (keepsClear(o)) this.clearance.protectObject(ctx, o, cx, cy, timeMs);
@@ -770,7 +781,7 @@ export class Renderer {
         // The generic drawable transform adds 12px to its sort row. A rock's
         // shape uses exactly the same ground contact as the shadow below it.
         queue.add(o.y + (TILE / 2 + rock.foot - 12) / TILE, 1, lf,
-          () => drawMiningRockSprite(ctx, o, cx, cy, reduced, rock));
+          (_, sprites) => drawMiningRockSprite(ctx, o, cx, cy, reduced, rock, sprites), null, 0, true);
         continue;
       }
       if (type === 'dive' || type === 'dig') {
@@ -790,7 +801,9 @@ export class Renderer {
       const tree = type === 'tree' || o.objId === 'forest_tree';
       if (W.relief) this._rimOcclude(drawables, o.x, o.y, ox, oy);
       const sortY = o.y + (o.def.overhead ? 0.9 : 0.4);
-      queue.add(sortY, 1, lf, drawStanding, o, tree ? riseTree : 0, !o.sign && !o.waterRoots && !!foliageKind(o));
+      const plain = !o.sign && !o.waterRoots && o !== gateMonument && o.objId !== 'home_trophy' &&
+        (type === 'scenery' || type === 'foodcounter' || !!foliageKind(o));
+      queue.add(sortY, 1, lf, drawStanding, o, tree ? riseTree : 0, plain);
     }
     // Landmarks stand on their front-left tile, but their picture spreads across
     // the footprint and well above it, so they are found by the world's short
@@ -884,7 +897,9 @@ export class Renderer {
       near.push(n);
     }
     const crowd = near.length >= (constrained ? 10 : lightFrame ? 16 : 32);
-    const trimBystanders = constrained && !game.photoMode;
+    const trimBystanders = (constrained || heat > 0) && !game.photoMode;
+    const idleRadius2 = heat ? 16 : constrained ? 25 : 49;
+    const stillRadius2 = heat ? 49 : constrained ? 81 : 169;
     const heroTile = game.player;
     for (const n of near) {
       if (!n.alive && !(n.deathT > 0)) continue;
@@ -942,12 +957,19 @@ export class Renderer {
       const distance2 = dxTiles * dxTiles + dyTiles * dyTiles;
       const greeting = n.heroLook && !n._heroLookFailed ? -1 : waveK(n, timeMs);
       const actorFocus = n === focus || n === game.worldSelection?.npc || n === game.hover?.npc || n.def.boss ||
-        n.windup > 0 || n.castT > 0 || n.hurt > 0 || n.swing > 0 || greeting >= 0 || distance2 <= 9;
+        n.target === heroTile || n.ally || n.windup > 0 || n.telegraph > 0 || n.castT > 0 || n.hurt > 0 || n.swing > 0 || greeting >= 0 || distance2 <= 9;
+      const idleAtRange = !fullMotion && !actorFocus && distance2 > idleRadius2 && !n.isMoving &&
+        !(n.turnT > 0 || n.animMove > .01 || n.spawnT > 0 || n.target || n.champion || n.mechHealer);
+      const stillPose = idleAtRange && distance2 > stillRadius2;
+      // Stagger the remaining idle samples by spawn so the crowd never
+      // changes pose all at once. Position and hit tests stay frame accurate.
+      const stride = heat ? 100 : 66, offset = ((n.spawnX || 0) * 7 + (n.spawnY || 0) * 3) % stride;
+      const poseTime = idleAtRange ? timeMs - (timeMs + offset) % stride : timeMs;
       // Drop idle glances and secondary shading first. Walking, turns, waves
       // and every combat tell still use their uninterrupted animation clock.
       const bystander = trimBystanders && !actorFocus && distance2 > 16 && !n.attackable &&
         !n.ally && !n.temporary && !n.heroLook && !(n.spawnT > 0) && !n.mechHealer;
-      const simplify = !actorFocus && (bystander || crowd || (lightFrame && distance2 > 36));
+      const simplify = !actorFocus && (bystander || crowd || idleAtRange || (lightFrame && distance2 > 36));
       const trimActor = simplify || (game.fxTrim && !(actorFocus && lightFrame && !game.performanceDepth));
       const off = n.renderOffset ? n.renderOffset() : { x: 0, y: 0 };
       // A fresh respawn pops up out of the ground in a puff of dust, overshooting
@@ -1029,15 +1051,15 @@ export class Renderer {
             });
           } catch { n._heroLookFailed = true; }   // ...or as a duellist from then on
         } else drawCreature(ctx, n.artId || n.npcId, cx + off.x, bodyY + off.y, {
-          time: timeMs, facing: n.facing, fx: n.faceX, turn, entity: n,
+          time: poseTime, facing: n.facing, fx: n.faceX, turn, entity: n,
           moving: n.isMoving, walk: n.walkPhase, move: n.animMove, greet: greeting,
           scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family, artFamily: n.def.artFamily, fieldTint: n.def.fieldTint,
           attackK: n.swingProgress ? n.swingProgress() : -1,
           hurt, windup: n.windup > 0, windAge, castK, castCol: n.castCol,
           status: elementTint(game, n, timeMs),   // burning, chilled or cracked: a wash of the element's colour
-          low: game.lowFx || bystander,
+          low: game.lowFx || bystander || stillPose,
           trim: trimActor,
-          calm, light: bystander ? null : characterLight, sprites,
+          calm: calm || stillPose, light: bystander ? null : characterLight, sprites,
         });
         if (sq) ctx.restore();
         if (sp || alpha < 1) ctx.restore();
@@ -1080,7 +1102,9 @@ export class Renderer {
         drawables.push({ sortY: sy, z: 3, lift: c.lift || 0, draw: () => drawFishingGear(ctx, anim, cx + off.x, cy + off.y, cx, cy) });
       }
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
-      drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0, draw: () => {
+      drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0,
+        batchable: !!characterLight && !al?.aura && !heat && !constrained && heroSprite.swingK < 0,
+        draw: (_, sprites) => {
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
         const sk = heroSprite.swingK;
         const weapon = game.weaponType();
@@ -1091,7 +1115,7 @@ export class Renderer {
         const castLine = style === 'ranged' && weapon === 'casting_rod'
           && game.effects.some((e) => e.kind === 'rod_hook' && e._showAt <= timeMs);
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
-          ...heroSprite, light: characterLight, low: game.lowFx,
+          ...heroSprite, light: characterLight, low: game.lowFx, sprites,
           rodTip: castLine ? (this._rodTip ||= {}) : null,
           professionHand: professionHand ? (this._professionHand ||= {}) : null,
           finish: { time: timeMs, still: trim || calm },
@@ -1162,7 +1186,7 @@ export class Renderer {
     const mood = this.atmos.crisp(this.atmos.mood, dayPhase, wx.gloom);
     if (game.lowFx || !this.lights.ok || !this.lights.draw(ctx, game, mood, night, wx, ox, oy, vw, vh, timeMs, pj, look)) this._drawDayNight(svw, svh, night, dayPhase, mood, look, wx);
     else if (!game.fxTrim) this.cosy.draw(ctx, game, this.lights, night, ox, oy, vw, vh, timeMs, pj, wx, look);
-    this.weather.drawAir(ctx, fox, foy, svw, svh, timeMs, fdt, trim);
+    this.weather.drawAir(ctx, fox, foy, svw, svh, timeMs, fdt, trim, sprites);
     // Frames running slow (governor.js) also skip these two full-screen layers:
     // the golden hour's soft-light grade and the vignette are the costliest
     // things left to paint on a phone that can't keep up.
@@ -2480,10 +2504,11 @@ export class Renderer {
     }
   }
 
-  _drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, still = false, waterDrop = 0) {
+  _drawWaterOverlay(x0, y0, x1, y1, ox, oy, timeMs, still = false, waterDrop = 0, gpuRipples = false) {
     const { ctx, game } = this;
     const w = game.world;
     const surfaceTime = still ? 0 : timeMs;
+    if (gpuRipples && !this.islandWater.hasShore) return true;
     // The shimmer is slow, so redraw it into an offscreen layer ~11 times a
     // second (or when the view crosses a tile) and blit that layer every frame.
     // The shoreline foam (terrainfx.js) is painted into the same layer: drawn
@@ -2503,7 +2528,7 @@ export class Renderer {
         // The mesh's still shoreline is ready with its chunk. The Canvas
         // path refreshes even while still so it picks up newly baked foam.
         const expired = (!still || !waterDrop) && timeMs - wc.t >= refreshMs;
-        if (wc.terrain !== w.terrain || wc.waterDrop !== waterDrop || wc.x0 !== x0 || wc.y0 !== y0 || wc.cols !== cols || wc.rows !== rows
+        if (wc.terrain !== w.terrain || wc.waterDrop !== waterDrop || wc.gpuRipples !== gpuRipples || wc.x0 !== x0 || wc.y0 !== y0 || wc.cols !== cols || wc.rows !== rows
           || wc.dpr !== dpr || wc.still !== still || expired || timeMs < wc.t) {
           const W = Math.ceil(layerWidth * dpr), H = Math.ceil(layerHeight * dpr);
           // Only the box that holds water or foam is cleared, painted and
@@ -2531,7 +2556,9 @@ export class Renderer {
           }
           g.setTransform(dpr, 0, 0, dpr, 0, 0);
           wc.any = false;
-          for (let y = y0; y <= y1; y++) {
+          if (gpuRipples) {
+            this.islandWater.drawBanks(g, x0 * TILE, y0 * TILE - waterDrop, layerWidth, layerHeight, box);
+          } else for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
               if (w.terrainAt(x, y) !== TERRAIN.WATER) continue;
               const sx = (x - x0) * TILE, sy = (y - y0) * TILE + waterDrop;
@@ -2540,15 +2567,16 @@ export class Renderer {
               wc.any = true;
             }
           }
-          if (waterDrop) this.islandWater.drawFoam(g, x0 * TILE, y0 * TILE - waterDrop, layerWidth, layerHeight, surfaceTime, still);
+          if (waterDrop) this.islandWater.drawFoam(g, x0 * TILE, y0 * TILE - waterDrop, layerWidth, layerHeight, surfaceTime, still, gpuRipples ? box : null);
           else if (this.tfx && this._visChunks && this.tfx.drawFoam(g, this._visChunks, x0 * TILE, y0 * TILE, layerWidth, layerHeight, surfaceTime, still, box)) wc.any = true;
+          if (gpuRipples) wc.any = box.x1 > box.x0 && box.y1 > box.y0 && box.x0 < layerWidth && box.y0 < layerHeight && box.x1 > 0 && box.y1 > 0;
           // A pixel of slack all round (the foam overlaps by one, smoothing
           // reaches a little further), kept inside the layer.
           if (wc.any) {
             box.x0 = Math.max(0, Math.floor(box.x0) - 2); box.y0 = Math.max(0, Math.floor(box.y0) - 2);
             box.x1 = Math.min(layerWidth, Math.ceil(box.x1) + 2); box.y1 = Math.min(layerHeight, Math.ceil(box.y1) + 2);
           }
-          Object.assign(wc, { terrain: w.terrain, waterDrop, x0, y0, cols, rows, dpr, t: timeMs, W, H, still });
+          Object.assign(wc, { terrain: w.terrain, waterDrop, gpuRipples, x0, y0, cols, rows, dpr, t: timeMs, W, H, still });
         }
         const b = wc.box;
         if (wc.any && b && b.x1 > b.x0 && b.y1 > b.y0) {

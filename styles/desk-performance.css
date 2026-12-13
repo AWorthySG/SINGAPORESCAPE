@@ -53,3 +53,19 @@
   #splash.title-keyart-on.loading #splash-loader .sl-track { height: 9px; }
   #splash.title-keyart-on.loading #splash-loader .sl-status { font-size: 15px; }
 }
+
+/* A static sparkline keeps even short spikes legible on narrow phones. */
+.desk-performance .dp-trace { margin: 8px 0; background: #163f47; color: #fff5df; border: 2px solid #152635; border-radius: 12px; padding: 8px 10px; }
+.desk-performance .dp-trace > div {
+  display: flex; align-items: end; gap: 2px; height: 56px;
+  background: repeating-linear-gradient(0deg, #ffffff20 0 1px, transparent 1px 25%);
+}
+.desk-performance .dp-trace i { flex: 1; min-width: 0; background: #91e3ba; border-radius: 3px 3px 0 0; }
+.desk-performance .dp-trace .dp-late { background: #f6c360; }
+.desk-performance .dp-trace .dp-slow { background: #ff9baf; }
+.desk-performance .dp-trace figcaption { font-size: .85em; margin-top: 5px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px; }
+.desk-performance .dp-trace b { color: #ffe2ac; }
+.desk-performance details { margin-block: 8px; border: 2px solid #152635; border-radius: 12px; background: #fff6e4; padding-inline: 10px; }
+.desk-performance details > summary { cursor: pointer; padding-block: 11px; font-weight: 900; min-height: 44px; }
+.desk-performance :is(dt,dd) { overflow-wrap: anywhere; }
+.desk-performance .dp-note:empty { display: none; }

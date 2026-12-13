@@ -56,7 +56,10 @@ export const IMPORT_BACKUP_KEY = SAVE_KEY + '-before-import';
 let savesSuppressed = false;
 export function suppressSaves(on = true) {
   savesSuppressed = on;
-  if (on) cancelAutosave();
+  if (on) {
+    cancelAutosave();
+    uploadRecord = null;
+  }
 }
 export function savesAreSuppressed() { return savesSuppressed; }
 
@@ -99,6 +102,7 @@ export function hasSave() {
 
 export function clearSave() {
   cancelAutosave();
+  uploadRecord = null;
   storage()?.removeItem(SAVE_KEY);
 }
 
@@ -262,6 +266,25 @@ export function snapshot(game) {
 // Only retain a reference to the running game. Build the snapshot once, as
 // late as possible, so a second request never writes an older character.
 let pendingAutosave = null;
+let uploadRecord = null;
+let saveBudget = 4;
+const saveClock = () => globalThis.performance?.now?.() ?? Date.now();
+
+// Keep one compact set of upload fields, never a second mutable character.
+// Player and skill values are detached by snapshot(). Quests are live, so
+// capture the count here. Only reuse on an exact match with stored text.
+function rememberUpload(raw, data) {
+  const { player, skills, skillXpRevision, jobClass, playMs, savedAt } = data;
+  let quests = 0;
+  for (const id in data.quests) {
+    if (Object.hasOwn(data.quests, id) && data.quests[id]?.state === 'done') quests++;
+  }
+  uploadRecord = { raw, fields: { player, skills, skillXpRevision, jobClass, playMs, savedAt }, quests };
+}
+
+export function uploadFields(raw) {
+  return uploadRecord?.raw === raw ? uploadRecord : null;
+}
 
 function cancelAutosave() {
   const job = pendingAutosave;
@@ -295,7 +318,19 @@ export function autosave(game, first) {
     writeAutosave(game);
   };
   if (typeof window.requestIdleCallback === 'function' && typeof window.cancelIdleCallback === 'function') {
-    const id = window.requestIdleCallback(commit, { timeout: 300 });
+    // Idle callbacks can arrive with only a fraction of a frame left.
+    // Use the last few writes to estimate room, with one fixed deadline
+    // even during a long fight. A leave or manual save can still pre-empt it.
+    const due = saveClock() + 300;
+    let id;
+    const whenReady = (slot) => {
+      if (pendingAutosave !== job) return;
+      const remaining = due - saveClock();
+      if (remaining > 0 && slot && !slot.didTimeout && slot.timeRemaining?.() < saveBudget) {
+        id = window.requestIdleCallback(whenReady, { timeout: Math.ceil(remaining) });
+      } else commit();
+    };
+    id = window.requestIdleCallback(whenReady, { timeout: 300 });
     job.cancel = () => window.cancelIdleCallback(id);
   } else {
     // Safari without idle callbacks can still finish the current frame first.
@@ -314,16 +349,23 @@ export function saveGame(game) {
   if (savesSuppressed || (game.ownsDeviceSave && !game.ownsDeviceSave())) return null;
   const s = storage();
   if (!s) return false;
+  const start = saveClock();
   try {
-    const raw = JSON.stringify(snapshot(game));
+    const data = snapshot(game);
+    const raw = JSON.stringify(data);
     if (backgroundSaves && !backgroundSaves.isCurrent(s.getItem(SAVE_KEY))) return null;
     s.setItem(SAVE_KEY, raw);
     if (backgroundSaves) backgroundSaves.raw = raw;
+    if (game.ownsDeviceSave) rememberUpload(raw, data);
     return true;
   } catch (err) {
     // Storage full, or blocked (private browsing, site data turned off).
     console.warn('Save failed:', err);
     return false;
+  } finally {
+    const ms = saveClock() - start;
+    saveBudget = Math.max(2, Math.min(10, saveBudget * .7 + (ms + 1) * .3));
+    game.performanceStats?.save?.(ms);
   }
 }
 
@@ -399,7 +441,7 @@ export function storedSaveCode() {
   } catch { return null; }
 }
 
-/** A save's JSON text as a save code (cloud.js hands a cloud save to importSaveCode this way). */
+/** A save's JSON text as a portable save code. */
 export function saveCodeFromRaw(raw) {
   const b64 = toBase64(raw);
   return CODE_PREFIX + b64 + ':' + checksum(b64);
@@ -424,6 +466,16 @@ export function importSaveCode(code) {
     }
     let data;
     try { data = JSON.parse(fromBase64(b64)); } catch { data = null; }
+    return importSaveData(data);
+  } catch {
+    return { ok: false, error: 'This save code could not be read.' };
+  }
+}
+
+// Cloud responses are already decoded. Share validation and backup with
+// pasted saves without a round trip through UTF-8, base64 and a checksum.
+export function importSaveData(data) {
+  try {
     if (!data || typeof data !== 'object') return { ok: false, error: 'This save code could not be read.' };
     // Same rule as loadGame: a save from another version would be thrown away on load.
     if (data.version !== VERSION) return { ok: false, error: 'This save is from a different version of the game and cannot be loaded here.' };
@@ -434,13 +486,12 @@ export function importSaveCode(code) {
     }
     // Codes get shared between players, and the name ends up on screen: keep it
     // a short string (the UI escapes it too).
-    if (p.name !== undefined) p.name = typeof p.name === 'string' ? p.name.slice(0, NAME_MAX) : undefined;
+    if (p.name !== undefined) data = { ...data, player: { ...p, name: typeof p.name === 'string' ? p.name.slice(0, NAME_MAX) : undefined } };
     const s = storage();
     if (!s) return { ok: false, error: 'This browser is not letting the game store anything, so the save cannot be imported.' };
     // Marks the save as freshly imported, so another open tab of the game can
     // tell (see watchForImports). Saving again drops it, as snapshot() leaves it out.
-    data.importedAt = Date.now();
-    const raw = JSON.stringify(data);
+    const raw = JSON.stringify({ ...data, importedAt: Date.now() });
     // The backup must include progress queued just before the import.
     if (pendingAutosave && !writeAutosave(pendingAutosave.game)) {
       return { ok: false, error: 'Could not save your latest progress, so nothing was imported.' };

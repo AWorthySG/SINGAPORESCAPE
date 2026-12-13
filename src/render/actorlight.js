@@ -104,10 +104,12 @@ export function beginHeroLight(light, ctx) {
   return g;
 }
 
-export function finishHeroLight(ctx, light, face) {
+export function finishHeroLight(ctx, light, face, sprites = null) {
   const { x, y, w, h } = HERO_LAYER;
-  paintLight(heroLayer.g, light, face, HERO_BODY, HERO_LAYER);
-  ctx.drawImage(heroLayer.cv, x, y, w, h);
+  if (!sprites?.hero(heroLayer.cv, HERO_LAYER, HERO_BODY, light, face)) {
+    paintLight(heroLayer.g, light, face, HERO_BODY, HERO_LAYER);
+    ctx.drawImage(heroLayer.cv, x, y, w, h);
+  }
   heroLayer.screen = null;
 }
 

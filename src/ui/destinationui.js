@@ -1,13 +1,15 @@
 import { requestGameFrame } from '../core/loop-controller.js';
 import { currentLandmark, destinationKey, LANDMARK_LIMIT, LANDMARK_NAME_LIMIT, removeLandmark, saveLandmark, setFavourite } from '../game/destinations.js';
 import { previewMapTravel } from '../game/tripplanner.js';
+import { prepareTravelPreview } from '../game/travel.js';
 import { MRT_FARE } from '../data/transport.js';
 
 const pendingRoutes = new WeakMap();
 const openPreviews = new WeakMap();
 const routeWindow = (status) => status.closest('#modal-body') || status.parentElement;
 
-/** Let the route status paint before running the existing synchronous search. */
+/** Let the status paint before work starts. Retain the token through a
+ *  worker reply so closing the map or switching pins cancels old results. */
 function scheduleRoute(status, runSearch) {
   const windowBody = routeWindow(status);
   const previous = pendingRoutes.get(windowBody);
@@ -16,12 +18,9 @@ function scheduleRoute(status, runSearch) {
   pendingRoutes.set(windowBody, request);
   status.hidden = false;
   status.textContent = 'Finding route…';
-  const run = () => {
-    if (pendingRoutes.get(windowBody) !== request) return;
-    pendingRoutes.delete(windowBody);
-    if (!status.isConnected || status.hidden || status.closest('#modal-overlay.hidden')) return;
-    runSearch();
-  };
+  const active = () => pendingRoutes.get(windowBody) === request &&
+    status.isConnected && !status.hidden && !status.closest('#modal-overlay.hidden');
+  const run = () => { if (active()) runSearch(active); };
   if (typeof requestAnimationFrame === 'function') requestGameFrame(() => requestGameFrame(run));
   else run();
 }
@@ -64,8 +63,9 @@ export function clearMapTravelPreview(status) {
 
 export function showMapTravelPreview(status, game, target, confirm, trigger) {
   clearMapTravelPreview(status);
-  scheduleRoute(status, () => {
-    const routes = previewMapTravel(game, target);
+  scheduleRoute(status, active => prepareTravelPreview(game, [target], false, result => {
+    if (!active()) return false;
+    const routes = result ?? previewMapTravel(game, target);
     if (!routes.length) {
       status.textContent = 'Could not find a route. Try a nearer map pin.';
       return;
@@ -118,7 +118,7 @@ export function showMapTravelPreview(status, game, target, confirm, trigger) {
     status.before(panel);
     openPreviews.set(routeWindow(status), { panel, status });
     panel.focus();
-  });
+  }));
 }
 
 export function favouriteControl(game, point, changed) {

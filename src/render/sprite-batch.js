@@ -1,9 +1,9 @@
 import { ISLAND_OCEAN_RGB } from './island-mesh.js';
-import { actorStops, litActor } from './actorlight.js';
+import { actorStops, finishHeroLight, litActor } from './actorlight.js';
 
 // Share IslandGround's context after its opaque frame has been composited.
-// Only immutable, source-over images enter the atlas. A path, clip, filter,
-// mutable scratch layer or other Canvas painter is an ordering barrier.
+// Only immutable, source-over images stay in the atlas. A composed hero can
+// close a run using one refreshed slot. Other Canvas painters are barriers.
 const LIMIT = 512, MIN_RUN = 18, MAX_PASSES = 2;
 const STRIDE = 6;
 const vertex = `
@@ -25,7 +25,7 @@ const fragment = `
   uniform vec4 uTop, uShade;
   void main() {
     vec4 ink = texture2D(uAtlas, vUV);
-    if (vEffects.y > -1.5) {
+    if (vEffects.y > -15.5) {
       float t = clamp(vEffects.y, 0., 1.);
       vec4 clear = vec4(1., 1., 1., 0.);
       vec4 low = vec4(47. / 255., 60. / 255., 95. / 255., .045);
@@ -136,9 +136,37 @@ export class SpriteBatch {
     return this.draw(img, x, y, w, h, matrix, at, 0, 0, light, face);
   }
 
+  crop(img, sx, sy, sw, sh, x, y, w, h) {
+    return this.draw(img, x, y, w, h, null, 0, sy, sh, null, 1, sx, sw);
+  }
+
+  // Refresh the posed hero only when a long run is about to be composited
+  // anyway. Reuse one region, never cache a previous weapon or pose, and
+  // finish before either the scratch canvas or its texture can change.
+  hero(img, bounds, body, light, face) {
+    let submitted = false;
+    if (!this.failed && this.size >= 2048 && !this.uploads && this.passes < MAX_PASSES &&
+        this.count >= MIN_RUN && this.count < LIMIT && img.width <= 512 &&
+        (!this.light || this.light === actorStops(light))) {
+      const uv = this.images.get(img);
+      if (uv) {
+        try {
+          const gl = this.gl;
+          gl.bindTexture(gl.TEXTURE_2D, this.atlas);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, uv.x, uv.y, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          this.uploads++;
+        } catch { this.dispose(); }
+      }
+      const { x, y, w, h } = bounds;
+      submitted = this.draw(img, x, y, w, h, null, 0, 0, 0, light, face, 0, 0, body);
+    }
+    this.flush();
+    return submitted;
+  }
+
   // Rig animation already computed the part's complete matrix. Use it
   // directly, avoiding a setTransform/getTransform pair for each joint.
-  draw(img, x, y, w, h, matrix, at = 0, top = 0, height = 0, light = null, face = 1) {
+  draw(img, x, y, w, h, matrix, at = 0, top = 0, height = 0, light = null, face = 1, sourceX = 0, sourceWidth = 0, body = null) {
     if (this.failed || this.passes >= MAX_PASSES || this.skipped >= 64) return false;
     const stops = actorStops(light);
     if (this.count === LIMIT || (stops && this.light && this.light !== stops)) {
@@ -169,25 +197,26 @@ export class SpriteBatch {
     // Keep the sources only until flush, so a context loss never drops a pose.
     cmd.img = img; cmd.x = x; cmd.y = y; cmd.w = w; cmd.h = h;
     cmd.a = a; cmd.b = b; cmd.c = c; cmd.d = d; cmd.e = e; cmd.f = f;
-    cmd.alpha = alpha; cmd.top = top; cmd.height = height; cmd.width = uv.w;
-    cmd.light = light; cmd.face = face;
-    let start = -2, rayX = 0, rayY = 0;
+    cmd.alpha = alpha; cmd.top = top; cmd.height = height; cmd.left = sourceX; cmd.width = sourceWidth || uv.w;
+    cmd.light = light; cmd.face = face; cmd.hero = !!body;
+    let start = -16, rayX = 0, rayY = 0;
     if (stops) {
       this.light = stops;
       // Project each corner onto the same diagonal as paintLight. The GPU
       // interpolates the gradient across an unlit, reusable atlas entry.
       const from = .5 + stops.side * (face < 0 ? -.42 : .42);
-      const dx = (1 - 2 * from) * uv.w, dy = uv.h, length2 = dx * dx + dy * dy;
-      rayX = uv.w * dx / length2;
-      rayY = dy * dy / length2;
-      start = -from * rayX;
+      const dx = (1 - 2 * from) * (body ? body.w : uv.w), dy = body ? body.h : uv.h;
+      const length2 = dx * dx + dy * dy;
+      rayX = (body ? w : uv.w) * dx / length2;
+      rayY = (body ? h : dy) * dy / length2;
+      start = body ? ((x - body.x - from * body.w) * dx + (y - body.y) * dy) / length2 : -from * rayX;
     }
     const data = this.vertices, i = this.count++ * 4 * STRIDE, size = this.size;
     // Half-texel outer inset prevents neighbouring sprites bleeding into
     // one another. Interior foliage bands share the same UV at their join.
-    const u0 = (uv.x + .5) / size, u1 = (uv.x + uv.w - .5) / size;
-    const v0 = (uv.y + (top || .5)) / size;
-    const v1 = (uv.y + (height && top + height < uv.h ? top + height : uv.h - .5)) / size;
+    const u0 = (uv.x + sourceX + .5) / size, u1 = (uv.x + sourceX + cmd.width - .5) / size;
+    const v0 = (uv.y + top + (sourceWidth || !top ? .5 : 0)) / size;
+    const v1 = (uv.y + top + (height || uv.h) - (sourceWidth || !height || top + height >= uv.h ? .5 : 0)) / size;
     corner(data, i, X, Y, u0, v0, alpha, start);
     corner(data, i + STRIDE, X + ax, Y + ay, u1, v0, alpha, start + rayX);
     corner(data, i + 2 * STRIDE, X + bx, Y + by, u0, v1, alpha, start + rayY);
@@ -227,7 +256,8 @@ export class SpriteBatch {
         const r = this.commands[i];
         ctx.setTransform(r.a, r.b, r.c, r.d, r.e, r.f);
         ctx.globalAlpha = r.alpha;
-        if (r.height) ctx.drawImage(r.img, 0, r.top, r.width, r.height, r.x, r.y, r.w, r.h);
+        if (r.hero) finishHeroLight(ctx, r.light, r.face);
+        else if (r.height) ctx.drawImage(r.img, r.left, r.top, r.width, r.height, r.x, r.y, r.w, r.h);
         else ctx.drawImage(litActor(r.img, r.light, r.face), r.x, r.y, r.w, r.h);
       }
     } finally {

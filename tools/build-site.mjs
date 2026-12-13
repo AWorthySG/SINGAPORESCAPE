@@ -140,9 +140,21 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
 
+  // Workers need their own module graphs. Keep all their dependencies in
+  // each file so pre-caching one URL always installs a matching version.
+  const workers = {};
+  const names = readdirSync(join(ROOT, 'workers')).filter(f => f.endsWith('.js')).sort();
+  const workerDir = join(out, 'workers');
+  esbuild([...names.map(f => 'workers/' + f), '--bundle', '--format=esm', '--minify',
+    '--legal-comments=none', '--log-level=warning', '--entry-names=[name]-[hash]', '--outdir=' + workerDir]);
+  for (const file of readdirSync(workerDir).sort()) {
+    workers[file.slice(0, file.lastIndexOf('-'))] = 'workers/' + file;
+  }
+
   // 1. JavaScript: one entry, split only where the source already loads lazily.
   const meta = join(out, '.esbuild-meta.json');
   esbuild(['src/main.js', '--bundle', '--format=esm', '--splitting', '--minify', '--sourcemap',
+    '--define:__AWA_WORKERS__=' + JSON.stringify(workers),
     '--legal-comments=none', '--log-level=warning', `--outdir=${join(out, 'js')}`,
     '--entry-names=[name]-[hash]', '--chunk-names=chunk-[hash]', `--metafile=${meta}`]);
   const outputs = JSON.parse(readFileSync(meta, 'utf8')).outputs;
@@ -201,7 +213,7 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
   if (!core) throw new Error('sw.js has no CORE precache list');
   const list = core[0]
     .replace(/'styles\/[\w.-]+\.css',\s*/g, '')
-    .replace("'src/main.js'", [entry, ...eager, cssFile].map((f) => `'${f}'`).join(', '));
+    .replace("'src/main.js'", [entry, ...eager, ...Object.values(workers), cssFile].map((f) => `'${f}'`).join(', '));
   if (list.includes('src/')) throw new Error('sw.js CORE list still names src/ files');
   sw = sw.replace(core[0], list).replace(PACK_VERSION_MARKER, packVersion);
   writeFileSync(join(out, 'sw.js'), sw);

@@ -31,6 +31,7 @@ export const PROFILE_HELP = {
 export function applyGraphics(game, preset) {
   if (!Object.hasOwn(GRAPHICS_PRESETS, preset)) return;
   game.graphicsProfile = preset;
+  game.heatLevel = 0;
   game.lowFx = preset === 'low' || preset === 'battery';
   game.batteryFrameRate = !!game.manualBatteryLimit || preset === 'battery';
   const memory = performanceMemory(game);
@@ -101,6 +102,7 @@ export class PhonePacing {
     this.good = 0;
     this.pressure = 0;
     this.lastRecovery = this.lastFight = -Infinity;
+    this.load = this.cool = 0;
     this.clearSamples();
   }
   forget(game) {
@@ -124,12 +126,33 @@ export class PhonePacing {
       this.good = this.pressure = 0;
     }
     if (!period) return true;
-    if (!force && time + 0.75 < this.next) return false;
+    // A fresh tap can borrow an earlier draw. Keep the next regular slot
+    // so the tap cannot delay the first animated step after it.
+    if (time + 0.75 < this.next) return !!force;
     // Keep phase through fractional refresh intervals. Never issue a burst
     // to pay off a backlog of missed draws after leaving the app.
     this.next = this.next && time + 0.75 >= this.next && time < this.next + period
       ? this.next + period : time + period;
     return true;
+  }
+  // Browsers do not report device temperature. Treat several consecutive
+  // windows of expensive frames or worsening delivery as sustained load.
+  // A separate, slower recovery floor prevents alternating low/high quality
+  // each time a short boost in rendering speed follows a reduction.
+  updateLoad(game, stressed, close, stable, fixedRate) {
+    let level = game.heatLevel || 0;
+    this.load = Math.max(0, Math.min(12, this.load + (stressed ? 2 : close ? 1 : -1)));
+    const requested = this.load >= 11 ? 3 : this.load >= 8 ? 2 : this.load >= 5 ? 1 : 0;
+    if (requested > level) {
+      level++;
+      this.cool = 0;
+    } else if (level && stable && !close && !stressed) {
+      if (++this.cool >= 7) {
+        level--;
+        this.cool = 0;
+      }
+    } else this.cool = 0;
+    game.heatLevel = Math.min(fixedRate ? 2 : 3, level);
   }
   sample(game, time, cost, elapsed, inCombat = false, recentInput = false) {
     const player = game.player;
@@ -179,13 +202,19 @@ export class PhonePacing {
     const strained = this.late > this.frames * .18 || this.hitches >= 3 || work > budget ||
       this.pressure >= (responsive && !step ? 1 : 3);
     const spare = work < 10 && this.late < this.frames * .04 && !this.hitches;
+    const fixedRate = game.batteryFrameRate || game.desktopDisplay?.rate === '30' || game.desktopDisplay?.power === 'saver';
+    const externallyCapped = !capped && work < 13 && frameMs >= 32 && frameMs < 35 &&
+      this.late > this.frames * .9 && !this.hitches;
+    const close = !externallyCapped && work > budget * .82 && this.late >= this.frames * .05;
+    const stable = spare || externallyCapped || (capped && work < 14 && !this.hitches && this.late < this.frames * .04);
+    this.updateLoad(game, strained && !externallyCapped, close, stable, fixedRate);
     this.clearSamples();
     this.good = spare ? this.good + 1 : 0;
     // At a browser-imposed 30 Hz, avoid degrading a fast, stable scene.
-    if (work < 7 && frameMs >= 32 && frameMs < 35 && !capped) return;
-    learn(performanceMemory(game), fighting, step, strained, spare);
-    const fixedRate = game.batteryFrameRate || game.desktopDisplay?.rate === '30' || game.desktopDisplay?.power === 'saver';
-    if (strained && step < (fixedRate ? 2 : 3)) {
+    if (externallyCapped) return;
+    // Discard temporary device pressure from the persistent startup hints.
+    if (!game.heatLevel) learn(performanceMemory(game), fighting, step, strained, spare);
+    if ((strained || step < game.heatLevel) && step < (fixedRate ? 2 : 3)) {
       // Spend two windows on smaller resolution changes before dropping
       // to 30 FPS. The HUD remains at CSS resolution throughout.
       if (step === 2 && game.autoResolution === .9) game.autoResolution = .8;
@@ -197,7 +226,7 @@ export class PhonePacing {
       // If a detail increase immediately caused trouble, avoid continually
       // bouncing between sizes on a device close to its frame budget.
       this.retry = time + (time - this.lastRecovery < 10000 ? 45000 : step === 2 ? 25000 : 10000);
-    } else if (step && time >= this.retry && this.good >= 5) {
+    } else if (step > game.heatLevel && time >= this.retry && this.good >= 5) {
       if (step === 2 && game.autoResolution === .8) game.autoResolution = .9;
       else {
         game.autoRenderStep--;
@@ -210,9 +239,15 @@ export class PhonePacing {
   }
 }
 
-export function worldRate(game, covered, matchedHz = 60) {
+export function worldRate(game, covered, matchedHz = 60, idle = 0, safe = false) {
+  const player = game.player;
+  // A long stationary gathering run need not keep a phone at full refresh.
+  // Any direct interaction, movement, incoming attack or warning releases it.
+  game.passiveGather = !!(safe && !covered && !game.photoMode && !game.maxSmoothness &&
+    game.graphicsProfile === 'automatic' && idle > 5000 && game.autoGather && game._autoLife &&
+    player?.action && !player.isMoving && !player.path?.length && !player.target && !player.stick);
   if (game.photoMode) return 0;
   if (covered) return 15;
-  if (game.batteryFrameRate || game.autoRenderStep === 3) return 30;
+  if (game.passiveGather || game.batteryFrameRate || game.autoRenderStep === 3) return 30;
   return game.highRefresh ? matchedHz : 60;
 }

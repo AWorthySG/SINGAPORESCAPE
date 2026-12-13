@@ -1,3 +1,5 @@
+import { preparePart, stopIfAborted } from './packTransfer.js';
+import { workerUrl } from './core/workerUrl.js';
 import { districtArtwork } from './data/districtVisuals.js';
 
 // Full installations are published atomically. During a transfer a separate
@@ -6,7 +8,6 @@ const INDEX_CACHE = 'awa-content-pack-index';
 const BODY_PREFIX = 'awa-content-pack-body-';
 const RECORD_PATH = '.a-worthy-content-pack-installed.json';
 const READY_PATH = '.a-worthy-content-pack-ready.json';
-const INSTALL_QUERY = '__awa_content_pack';
 const VERSION = /^[a-f0-9]{64}$/;
 // The published parts store only the file bodies (see PACK_MEDIA in build-site.mjs).
 const MEDIA_TYPES = {
@@ -116,10 +117,6 @@ export async function contentPackOffer({ signal } = {}) {
   return { version, bytes, files: fileCount, coreBytes: Number.isSafeInteger(coreBytes) && coreBytes <= bytes ? coreBytes : 0 };
 }
 
-function stopIfAborted(signal) {
-  if (signal?.aborted) throw new DOMException('The download was cancelled.', 'AbortError');
-}
-
 async function writePack(signal, action) {
   const storage = packStorage();
   if (!storage) throw new Error('This browser cannot store the content pack.');
@@ -172,81 +169,6 @@ function downloadPlan({ files, parts, coreBytes = 0 }) {
   });
   if (offset !== files.length || remaining !== 0) throw invalid();
   return plan;
-}
-
-async function matchesHash(body, expected) {
-  const digest = await crypto.subtle.digest('SHA-256', await body.arrayBuffer());
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('') === expected;
-}
-
-// Old installs store individual media rather than the original .bin. Rebuild
-// one part at a time in the new manifest's exact order, then verify its bytes
-// just like a network download. This also works when part boundaries move.
-async function cachedPart(storage, cacheName, part, scope, signal, pace) {
-  if (!cacheName || !part.hash) return null;
-  const files = [];
-  try {
-    for (const file of part.files) {
-      stopIfAborted(signal);
-      const response = await storage.match(new URL(file.url, scope).href, { cacheName });
-      if (response?.status !== 200) return null;
-      const media = await response.blob();
-      if (media.size !== file.bytes) return null;
-      files.push(media);
-      if (pace && files.length % 24 === 0) await pace(signal);
-    }
-    stopIfAborted(signal);
-    const body = new Blob(files);
-    return await matchesHash(body, part.hash) ? body : null;
-  } catch {
-    stopIfAborted(signal);
-    return null; // A partial, evicted or unreadable cache is safe to redownload.
-  }
-}
-
-async function fetchPart(part, scope, version, signal) {
-  const request = new URL(part.url, scope);
-  request.searchParams.set(INSTALL_QUERY, version);
-  const response = await fetch(request, { signal, cache: 'no-store', redirect: 'error', priority: 'low' });
-  if (response.status !== 200 || response.headers.get('Content-Type')?.includes('text/html')) {
-    throw new DOMException('A content pack file could not be downloaded. Try again.', 'NetworkError');
-  }
-  const body = await response.blob();
-  if (body.size !== part.bytes) throw new DOMException('A content pack file was incomplete. Try again.', 'NetworkError');
-  if (part.hash && !await matchesHash(body, part.hash)) throw new Error('A content pack download was damaged. Try again.');
-  return body;
-}
-
-// A single swapped picture used to require the whole 4 MB part again.
-// Recover its unchanged neighbours even across part boundaries. The final
-// digest also protects against an inconsistent file/part index on deploy.
-async function patchPart(storage, caches, part, scope, version, signal, pace) {
-  if (!part.hash || !caches.length || !part.files.every((file) => file.hash)) return null;
-  const bodies = [];
-  let reused = 0;
-  for (const [index, file] of part.files.entries()) {
-    stopIfAborted(signal);
-    const url = new URL(file.url, scope).href;
-    for (const cacheName of caches) {
-      const response = await storage.match(url, { cacheName }).catch(() => null);
-      if (response?.status !== 200) continue;
-      const media = await response.blob().catch(() => null);
-      if (media?.size === file.bytes && await matchesHash(media, file.hash)) {
-        bodies[index] = media;
-        reused += file.bytes;
-        break;
-      }
-    }
-    if (pace && (index + 1) % 16 === 0) await pace(signal);
-  }
-  if (!reused) return null;
-  for (const [index, file] of part.files.entries()) {
-    stopIfAborted(signal);
-    if (!bodies[index]) bodies[index] = await fetchPart(file, scope, version, signal);
-  }
-  const body = new Blob(bodies);
-  if (!await matchesHash(body, part.hash)) throw new Error('The content pack changed. Try again.');
-  return { body, reused };
 }
 
 // Start at the player's district, then follow the travel preview or the
@@ -321,11 +243,71 @@ function packPacer(game) {
   };
 }
 
+// The installer only sends work for the current part(s). A missing worker,
+// startup failure or suspended thread falls back to the same preparation
+// code here. The installer keeps the lock and all cache writes throughout.
+function partReader(storage, signal, pace, game) {
+  const jobs = new Map();
+  let worker, nextId = 0;
+  function stop() {
+    worker?.terminate();
+    worker = null;
+    for (const job of jobs.values()) {
+      clearTimeout(job.timer);
+      job.resolve(null);
+    }
+    jobs.clear();
+    if (game) game.packWorker = 'Fallback';
+  }
+  try {
+    if (typeof Worker === 'function') {
+      worker = new Worker(workerUrl('content-transfer'), { type: 'module' });
+      worker.onerror = worker.onmessageerror = stop;
+      worker.onmessage = ({ data }) => {
+        const job = jobs.get(data?.id);
+        if (!job) return;
+        if (data.unavailable || (!data.result && !data.error)) return stop();
+        clearTimeout(job.timer);
+        jobs.delete(data.id);
+        if (data.error) job.reject(new DOMException(data.error.message, data.error.name));
+        else job.resolve(data.result);
+      };
+    }
+  } catch { stop(); }
+  if (game) game.packWorker = worker ? 'Active' : 'Fallback';
+  signal.addEventListener('abort', stop, { once: true });
+  return {
+    async read(request) {
+      stopIfAborted(signal);
+      const start = performance.now();
+      let result;
+      if (worker) {
+        result = await new Promise((resolve, reject) => {
+          const id = ++nextId;
+          jobs.set(id, { resolve, reject, timer: setTimeout(stop, 90000) });
+          try { worker.postMessage({ id, request }); }
+          catch { stop(); }
+        });
+      }
+      stopIfAborted(signal);
+      result ??= await preparePart(request, storage, signal, pace);
+      if (game) game.packPartMs = performance.now() - start;
+      return result;
+    },
+    close() {
+      signal.removeEventListener('abort', stop);
+      stop();
+      if (game) game.packWorker = 'Idle';
+    },
+  };
+}
+
 async function downloadFiles(cache, scope, manifest, signal, onProgress, { storage, staged, previous, pace, game, publish, coreOnly }) {
   const plan = downloadPlan(manifest).filter((part) => !coreOnly || part.core);
   const queue = districtQueue(plan, game);
   const ready = [];
   const transfer = new AbortController();
+  const reader = partReader(storage, transfer.signal, pace, game);
   const cancel = () => transfer.abort();
   signal?.addEventListener('abort', cancel, { once: true });
   let next = 0;
@@ -333,7 +315,14 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, { stora
   let bytesDone = 0;
   let coreDone = 0, reusedBytes = 0;
   let failure;
-  const report = () => {
+  let nextReport = 0;
+  const report = (partial = false) => {
+    // Avoid repainting menus several thousand times during an auto-install.
+    if (pace) {
+      const now = performance.now();
+      if (partial && now < nextReport) return;
+      nextReport = now + 100;
+    }
     try {
       onProgress?.({ filesDone, bytesDone, files: manifest.files.length, bytes: manifest.bytes,
         coreDone, coreBytes: manifest.coreBytes || 0, reusedBytes });
@@ -345,20 +334,16 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, { stora
         const part = queue.next();
         next++;
         if (pace) await pace(transfer.signal, !!part.hash || next % 16 === 1);
-        const inStage = staged && await cachedPart(storage, staged, part, scope, transfer.signal, pace);
+        const { inStage, body, saved } = await reader.read({
+          part, scope: scope.href, version: manifest.version, staged, previous,
+        });
+        stopIfAborted(transfer.signal);
         if (inStage) {
           bytesDone += part.bytes;
           reusedBytes += part.bytes;
           if (part.core) coreDone += part.bytes;
           filesDone += part.files.length;
         } else {
-          const reused = await cachedPart(storage, previous, part, scope, transfer.signal, pace);
-          stopIfAborted(transfer.signal);
-          const sources = previous ? [previous] : [];
-          if (!reused && staged && await cache.match(new URL(part.files[0].url, scope).href)) sources.unshift(staged);
-          const patch = reused ? null : await patchPart(storage, sources, part, scope, manifest.version, transfer.signal, pace);
-          const body = reused || patch?.body || await fetchPart(part, scope, manifest.version, transfer.signal);
-          const saved = reused ? part.bytes : patch?.reused || 0;
           let offset = 0;
           for (const file of part.files) {
             stopIfAborted(transfer.signal);
@@ -370,7 +355,7 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, { stora
             filesDone++;
             bytesDone += file.bytes;
             if (part.core) coreDone += file.bytes;
-            if (offset < part.bytes) report();
+            if (offset < part.bytes) report(true);
             if (pace && filesDone % 16 === 0) await pace(transfer.signal);
           }
           reusedBytes += saved;
@@ -396,6 +381,7 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, { stora
     stopIfAborted(signal);
     if (failure) throw failure;
   } finally {
+    reader.close();
     queue.close();
     signal?.removeEventListener('abort', cancel);
   }

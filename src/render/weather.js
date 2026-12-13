@@ -104,6 +104,7 @@ export function regionWeather(zone, base) {
 }
 
 const RAIN_CAP = 170, RAIN_CAP_LOW = 50, SNOW_CAP = 110, EMBER_CAP = 26, RIPPLE_CAP = 40, SPLASH_CAP = 36;
+const WEATHER_DETAIL = [1, .75, .55, .35];
 const FULL_RAIN = [
   { speed: 0.68, length: 0.67, width: 0.74, alpha: 0.34 },
   { speed: 0.89, length: 0.96, width: 1.06, alpha: 0.51 },
@@ -167,6 +168,8 @@ export class Weather {
     this._drops = []; this._flakes = []; this._embers = []; this._ripples = [];
     this._splashes = [];   // rain bouncing off the ground (world coordinates)
     this._puddles = [];
+    this._wetTiles = [];
+    this._detail = 1;
     this._wetObjects = [];
     this._wetLights = [];
     this._rippleCarry = 0;
@@ -195,6 +198,7 @@ export class Weather {
 
   /** Per frame: work out the sky for the region and time, and ease the ground's wetness. */
   update(game, dt) {
+    this._detail = game.photoMode ? 1 : WEATHER_DETAIL[game.heatLevel] || 1;
     const zone = game.currentZoneName || '';
     const ms = game.playMs || 0, base = weatherAt(ms, this._base);
     const w = regionWeather(zone, base), roofed = ROOFED.has(zone);
@@ -229,6 +233,25 @@ export class Weather {
     return s;
   }
 
+  // The seed and paving are fixed. Cache world positions with a small margin
+  // for panning, then move the reflections every frame with the camera.
+  _wetPaving(world, x0, y0, x1, y1) {
+    const box = this._wetBox;
+    const tiles = this._wetTiles;
+    if (box && box.world === world && box.terrain === world.terrain &&
+        x0 >= box.x0 && y0 >= box.y0 && x1 <= box.x1 && y1 <= box.y1) return tiles;
+    x0 = Math.max(0, x0 - 3); y0 = Math.max(0, y0 - 3);
+    x1 = Math.min(world.width - 1, x1 + 3); y1 = Math.min(world.height - 1, y1 + 3);
+    this._wetBox = { world, terrain: world.terrain, x0, y0, x1, y1 };
+    tiles.length = 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!paving(world.terrainAt(x, y))) continue;
+      const h = puddleSeed(x, y);
+      if (h <= .28) tiles.push(x * TILE + 8 + h * 50, y * TILE + 10 + ((h * 977) % 1) * 14, 6 + h * 26);
+    }
+    return tiles;
+  }
+
   /** Ground-level weather, drawn under everyone: puddle sheen on paths and
    *  ripples where rain hits water. */
   drawGround(ctx, game, ox, oy, vw, vh, t, dt, low, waterDrop = 0) {
@@ -253,11 +276,10 @@ export class Weather {
       ctx.globalAlpha = this.wet * (townPaving ? 0.30 : 0.32);
       ctx.fillStyle = townPaving ? '#7f97ad' : '#bed5e6';
       ctx.beginPath();
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        if (!paving(world.terrainAt(x, y))) continue;
-        const h = puddleSeed(x, y);
-        if (h > 0.28) continue;
-        const cx = x * TILE + 8 + h * 50 - ox, cy = y * TILE + 10 + ((h * 977) % 1) * 14 - oy, rx = 6 + h * 26;
+      const tiles = this._wetPaving(world, x0, y0, x1, y1);
+      for (let i = 0; i < tiles.length; i += 3) {
+        const cx = tiles[i] - ox, cy = tiles[i + 1] - oy, rx = tiles[i + 2];
+        if (cx < -rx || cy < -rx || cx > vw + rx || cy > vh + rx) continue;
         pts.push(cx, cy, rx);
         ctx.moveTo(cx + rx, cy);
         ctx.ellipse(cx, cy, rx, rx * 0.4, 0, 0, TAU);
@@ -281,7 +303,7 @@ export class Weather {
     if (s.calm) { rp.length = 0; sp.length = 0; this._rippleCarry = 0; return; }
     if (s.rain > 0.05) {
       // Carry the fractional attempts forward so faster frames do not create more rain.
-      this._rippleCarry += s.rain * dt * 0.4;
+      this._rippleCarry += s.rain * dt * .4 * this._detail;
       const tries = Math.floor(this._rippleCarry);
       this._rippleCarry -= tries;
       const random = this._visualRand;
@@ -413,7 +435,7 @@ export class Weather {
 
   /** Weather in the air, over everything: mist banks, rain or snow, embers.
    *  Low graphics keeps a thinner rain and snow and skips the rest. */
-  drawAir(ctx, ox, oy, vw, vh, t, dt, low) {
+  drawAir(ctx, ox, oy, vw, vh, t, dt, low, sprites = null) {
     const s = this.state;
     // A thinner foreground veil. The denser banks have already been drawn
     // on the terrain behind the buildings and characters.
@@ -435,7 +457,7 @@ export class Weather {
     const move = s.calm ? 0 : dt, clock = s.calm ? 0 : t;
     this._rain(ctx, vw, vh, move, low, clock);
     this._snow(ctx, vw, vh, clock, move, low);
-    if (!low) this._embersDraw(ctx, vw, vh, clock, move);
+    if (!low) this._embersDraw(ctx, vw, vh, clock, move, sprites);
   }
 
   // A soft, lumpy cloud shadow, baked once: a few overlapping round blobs.
@@ -485,7 +507,7 @@ export class Weather {
   _rain(ctx, vw, vh, dt, low, t = 0) {
     const s = this.state, drops = this._drops, random = this._visualRand;
     const small = this.small(), bands = low || small ? LIGHT_RAIN : FULL_RAIN;
-    const want = Math.round((low ? RAIN_CAP_LOW : RAIN_CAP) * (small ? 0.5 : 1) * s.rain * Math.min(1.4, (vw * vh) / (1100 * 620)));
+    const want = Math.round((low ? RAIN_CAP_LOW : RAIN_CAP) * (small ? 0.5 : 1) * s.rain * Math.min(1.4, (vw * vh) / (1100 * 620)) * this._detail);
     while (drops.length < want) drops.push({ x: random() * (vw + 80), y: random() * vh, v: 0.84 + random() * 0.33 });
     if (drops.length > want) drops.length = want;
     if (!drops.length) return;
@@ -515,7 +537,7 @@ export class Weather {
 
   _snow(ctx, vw, vh, t, dt, low) {
     const s = this.state, fl = this._flakes, random = this._visualRand;
-    const want = Math.round((low ? SNOW_CAP / 3 : SNOW_CAP) * s.snow);
+    const want = Math.round((low ? SNOW_CAP / 3 : SNOW_CAP) * s.snow * this._detail);
     while (fl.length < want) fl.push({ x: random() * vw, y: random() * vh, v: 0.6 + random() * 0.8, p: random() * 6 });
     if (fl.length > want) fl.length = want;
     if (!fl.length) return;
@@ -534,9 +556,9 @@ export class Weather {
 
   // Embers rising through the Shadow Rift: the painted ember once it has
   // loaded (fxart.js), a small orange spark until then.
-  _embersDraw(ctx, vw, vh, t, dt) {
+  _embersDraw(ctx, vw, vh, t, dt, sprites) {
     const s = this.state, em = this._embers, random = this._visualRand;
-    const want = Math.round(EMBER_CAP * s.embers);
+    const want = Math.round(EMBER_CAP * s.embers * this._detail);
     while (em.length < want) em.push({ x: random() * vw, y: vh * (0.3 + random() * 0.8), v: 0.5 + random() * 0.7, p: random() * 6 });
     if (em.length > want) em.length = want;
     if (!em.length) return;
@@ -546,9 +568,10 @@ export class Weather {
       e.y -= 0.022 * e.v * dt; e.x += Math.sin(t * 0.0016 + e.p) * 0.025 * dt;
       if (e.y < -10) { e.y = vh + 10; e.x = random() * vw; }
       ctx.globalAlpha = 0.55 + 0.4 * Math.sin(t * 0.006 + e.p * 3);
-      if (img) drawFx(ctx, img, e.x, e.y, 7 + e.v * 5);
+      if (img) drawFx(ctx, img, e.x, e.y, 7 + e.v * 5, false, sprites);
       else { ctx.fillStyle = '#ff8a3a'; ctx.beginPath(); ctx.arc(e.x, e.y, 1.6 + e.v, 0, Math.PI * 2); ctx.fill(); }
     }
+    sprites?.flush();
     ctx.restore();
   }
 }

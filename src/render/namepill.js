@@ -3,6 +3,7 @@
 // into a small bitmap, cached by words, style and drawing scale, then copied
 // with one drawImage. Headless runs paint the words directly onto the context.
 import { TAG_H } from './worldlabels.js';
+import { ArtCache } from './artCache.js';
 
 const FONT = 'Nunito,"Trebuchet MS",sans-serif';
 const INK = '#22304A';
@@ -47,7 +48,7 @@ const PAD_X = 5;          // px either side of the words
 const SHADOW_Y = 1.5;     // px the drop shadow sits below the card
 export const PILL_CAP = 96;   // pills kept; the least recently drawn goes first
 
-const cache = new Map();
+const cache = new ArtCache(PILL_CAP);
 
 /** Discard labels painted while the bundled font was still loading. */
 export function clearNamePillCache() { cache.clear(); }
@@ -100,7 +101,7 @@ function paint(ctx, text, st, w, cx, cy, badge) {
 export function namePill(ctx, text, style, res = 1, image = null) {
   const key = `${style}|${res}|${image?.src ?? ''}|${text}`;
   let p = cache.get(key);
-  if (p) { cache.delete(key); cache.set(key, p); return p; }   // most recent last
+  if (p) return p;
   const st = PILL_STYLES[style] || PILL_STYLES.town;
   const font = `${st.weight} ${st.size}px ${FONT}`;
   const h = pillHeight(st), pad = st.padding ?? PAD_X;
@@ -127,7 +128,6 @@ export function namePill(ctx, text, style, res = 1, image = null) {
   }
   p = { cv, w, h, text, st, res, badge };
   cache.set(key, p);
-  if (cache.size > PILL_CAP) cache.delete(cache.keys().next().value);
   return p;
 }
 

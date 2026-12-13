@@ -170,7 +170,7 @@ export class Character {
   }
 
   /** Combat-feel and animation timers, shared by every way of moving. */
-  _tickTimers(dt) {
+  _tickTimers(dt, animateStride = true) {
     if (this.strikeWait > 0) this.strikeWait = Math.max(0, this.strikeWait - dt);   // the flash and knock hold till it ends
     else {
       if (this.hurt > 0) this.hurt = Math.max(0, this.hurt - dt);
@@ -190,6 +190,7 @@ export class Character {
       if (r.x === 0 && r.y === 0 && Math.abs(this._offX) < SETTLED && Math.abs(this._offY) < SETTLED) { this._offX = 0; this._offY = 0; }
     }
     this._offOn = true;
+    if (!animateStride) return; // Free movement samples its actual stride after collision handling.
     this.animMove += ((this.moving ? 1 : 0) - this.animMove) * _walkEase;
     // All but settled: land on exactly 0, so a character at rest can skip its
     // frames (see update). Left alone the easing creeps on through ever tinier

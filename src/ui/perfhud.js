@@ -200,7 +200,31 @@ export class PerfHud {
     if (this.chatHist.length > WINDOW_MS / REFRESH_MS) this.chatHist.shift();
     this.chatLines = 0;
     this.shownAt = t;
-    this.text = perfText(this.figures(t));
+    const stats = this.game.performanceStats;
+    const input = stats?.inputs?.latest;
+    const save = stats?.saves?.latest;
+    if (this.game.deviceProfile?.active === 'phone') {
+      // The small overlay is a glance during play. Leave the full details
+      // and expensive inventory / creature census to the dashboard.
+      let count = 0, interval = 0, peak = 0, draw = 0, update = 0;
+      for (let i = this.head; count < this.count; count++) {
+        i = (i + CAP - 1) % CAP;
+        if (this.at[i] < t - WINDOW_MS) break;
+        interval += this.gap[i];
+        peak = Math.max(peak, this.gap[i]);
+        draw += this.ren[i];
+        update += this.upd[i];
+      }
+      this.text = count ? [
+        Math.round(1000 * count / interval) + ' FPS · peak ' + ms(peak) + ' ms',
+        'Draw ' + ms(draw / count) + ' · update ' + ms(update / count) + ' ms',
+        'Input ' + (input == null ? '—' : ms(input)) + ' · save ' + (save == null ? '—' : ms(save)) + ' ms',
+      ].join('\n') : 'Measuring…';
+    } else {
+      this.text = perfText(this.figures(t));
+      if (input != null) this.text += '\nLast input to draw · ' + ms(input) + ' ms';
+      if (save != null) this.text += '\nLast save · ' + ms(save) + ' ms';
+    }
     if (this.node) this.node.data = this.text;
   }
 

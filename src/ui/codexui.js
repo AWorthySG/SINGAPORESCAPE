@@ -32,7 +32,7 @@ import { codexSwitchHTML, renderCompendium, defaultCompendiumState } from './com
 import { renderEncyclopedia, ENCY_VIEWS } from './encyclopediaui.js';
 import { creatureFlavour } from '../data/flavour.js';
 import { districtArtwork } from '../data/districtVisuals.js';
-import { watchListArt } from './slotgrid.js';
+import { placeSlots, watchListArt } from './slotgrid.js';
 
 export const PAGE_SIZE = 40;
 const ARMOUR_ART = { plated: 'item-iron_kiteshield', warded: 'item-arcane_shard', evasive: 'skill-agility', thick: 'item-leather_body' };
@@ -128,6 +128,7 @@ export function codexRowHTML(game, id, deferArt = false) {
 }
 
 const resultCount = (n) => n === CODEX_IDS.length ? `All ${formatNumber(n)} creatures` : `${formatNumber(n)} of ${formatNumber(CODEX_IDS.length)} creatures`;
+const moreLabel = n => n ? `Show ${Math.min(PAGE_SIZE, n)} more (${formatNumber(n)} left)` : '';
 
 /** Build just the requested rows, including the label for the next page. */
 export function codexListPage(game, ids, start = 0, size = PAGE_SIZE, deferArt = false) {
@@ -135,7 +136,7 @@ export function codexListPage(game, ids, start = 0, size = PAGE_SIZE, deferArt =
   const remaining = Math.max(0, ids.length - start - page.length);
   return {
     html: page.map((id) => codexRowHTML(game, id, deferArt)).join(''),
-    more: remaining ? `Show ${Math.min(PAGE_SIZE, remaining)} more (${formatNumber(remaining)} left)` : '',
+    more: moreLabel(remaining),
   };
 }
 
@@ -326,9 +327,34 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
     clearGameTimer(searchTimer);
     searchTimer = null;
     if (!listEl) return;
-    listEl.innerHTML = codexListHTML(game, st, ids, true);
+    const shown = ids.slice(0, Math.max(PAGE_SIZE, st.shown || PAGE_SIZE));
+    const grid = listEl.querySelector('.cx-list');
+    if (grid && shown.length && grid.children.length === rendered.length) {
+      // A filter edit, sort change or a kill during paging should leave
+      // unchanged rows (including their decoded portraits) intact.
+      const kept = new Map();
+      rendered.forEach(({ id, kills }, i) => {
+        if (kills === killsOf(game, id)) kept.set(id, grid.children[i]);
+      });
+      const missing = shown.filter(id => !kept.has(id));
+      if (missing.length) {
+        const added = document.createElement('template');
+        added.innerHTML = missing.map(id => codexRowHTML(game, id, true)).join('');
+        for (const row of added.content.children) kept.set(row.dataset.id, row);
+      }
+      placeSlots(grid, shown.map(id => kept.get(id)));
+      const count = listEl.querySelector('.cx-count'), label = resultCount(ids.length);
+      if (count.textContent !== label) count.textContent = label;
+      let more = listEl.querySelector('.cx-more');
+      if (shown.length === ids.length) more?.remove();
+      else {
+        if (!more) more = listEl.appendChild(control('button', 'cx-more', { type: 'button' }));
+        const text = moreLabel(ids.length - shown.length);
+        if (more.textContent !== text) more.textContent = text;
+      }
+    } else listEl.innerHTML = codexListHTML(game, st, ids, true);
     watchPortraits();
-    rendered = ids.slice(0, Math.max(PAGE_SIZE, st.shown || PAGE_SIZE)).map((id) => ({ id, kills: killsOf(game, id) }));
+    rendered = shown.map((id) => ({ id, kills: killsOf(game, id) }));
   };
 
   const queueList = () => {
