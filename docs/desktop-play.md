@@ -24,7 +24,9 @@ Open **Session statistics** or choose **Session** in the Log. Set a target level
 
 All three start with background progress on and the 30 FPS battery limit off. Your individual adjustments take priority when you launch the game. Selecting a different device profile reapplies its graphics and power settings. **Restore recommendations** also turns background progress back on and restores the immersive HUD on phones.
 
-**Automatic** adapts detail to active play. With **Match profile** it starts at 60 FPS and can move higher when the display and drawing time allow it. Choose 30, 60, 90, 120, 144 or Unlimited to set your own limit. Browser and display limits still apply. A power limit takes priority.
+**Automatic** starts with a 60 FPS target. With **Match profile** on a computer or **High refresh rate** on a phone, it can move higher when the browser and drawing time allow it. It aims for evenly spaced frames, for example 72 or 144 FPS on a 144 Hz display. Computers also offer 30, 60, 90, 120, 144, 165 or Unlimited as manual limits. A power limit takes priority.
+
+**Maximum Smoothness** keeps the world moving at the active frame target while standing still, gathering or looking through menus. It uses more power. The frame limit, battery settings and automatic adjustments for demanding scenes still apply. Turn on **High refresh rate** separately on a compatible phone to go above 60 FPS. Neither switch changes the speed of combat, training or background progress.
 
 **Adaptive** power use slows world drawing during Auto Gather, first to 30 FPS and then to 15 after 15 seconds without input. **Full speed** keeps the regular limit during gathering. **Save power** caps active play at 30 FPS. Combat and skill timers keep their normal speed. Background progress must be enabled to continue supported actions away from the window. Suspension by the browser or operating system can require catch-up.
 
