@@ -1,4 +1,4 @@
-import { openCustomPurchase } from './purchaseui.js';
+import { openCustomPurchase, lastOrder } from './purchaseui.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { getItem } from '../data/items.js';
 import { dropRarity, qualityName } from '../game/loot.js';
@@ -229,14 +229,35 @@ export function openBank(ui) {
   let view;
   let withdrawQty = 1;
   let depositQty = Infinity;
+  let onlyFavourites = false;
+  const star = (id) => {
+    const active = ui.isBagFavourite(id);
+    return { label: active ? 'Remove from favourites' : 'Add to favourites', fn: () => {
+      ui.setBagFavourites([id], !active);
+      ui._refreshModalIfOpen?.(['bank']);
+    } };
+  };
   function build(body) {
     const frame = tradeView(body, ['Bank', 'Backpack'], ['Coins banked', 'Bank value']);
     const tracker = button('Crafting tracker', () => openCraftingTracker(ui));
     tracker.className = 'craft-plan-launch';
     frame.root.querySelector('.trade-stats').after(tracker);
-    tracker.after(bankKitPanel(game));
+    tracker.after(bankKitPanel(game, (id) => ui.isBagFavourite(id)));
     const [stored, pack] = frame.sides;
     addSearch(stored, 'bank', ui._bankSearch, (text) => { ui._bankSearch = text; fill(); });
+    const favourites = button('★', () => {
+      onlyFavourites = !onlyFavourites;
+      favourites.setAttribute('aria-pressed', String(onlyFavourites));
+      fill();
+    });
+    favourites.className = 'bank-fav-filter';
+    favourites.title = 'Show favourites only';
+    favourites.setAttribute('aria-label', favourites.title);
+    favourites.setAttribute('aria-pressed', 'false');
+    const tools = document.createElement('div');
+    tools.className = 'bank-search-tools';
+    stored.list.before(tools);
+    tools.append(stored.search.parentElement, favourites);
     stored.list.before(amounts('Withdraw quantity', [...presets, [Infinity, 'All']], withdrawQty, (n) => { withdrawQty = n; fill(); }, amountKeys));
 
     const bulk = document.createElement('div');
@@ -258,19 +279,22 @@ export function openBank(ui) {
     values[0].textContent = number.format(game.bank.count('coins'));
     values[1].textContent = coins(worth);
     const term = stored.search.value.trim();
-    const shown = game.bank.items.filter(tradeFilter(term));
+    const matches = tradeFilter(term);
+    const shown = game.bank.items.filter((slot) => (!onlyFavourites || ui.isBagFavourite(slot.id)) && matches(slot));
     // ▲ / ▼ on gear against what you wear (gearmark.js keeps each piece's mark until your gear changes).
     ui._bankMarkOf = gearMarker(game);
     const bankRows = shown.map(({ id, qty, q = null }) => {
       const amount = Math.min(withdrawQty, qty);
-      return slots.get(`${id}|${q || ''}|${qty}|${amount}`, () => itemRow(ui, id, qty, {
+      const favourite = ui.isBagFavourite(id);
+      return slots.get(`${id}|${q || ''}|${qty}|${amount}|${favourite}`, () => itemRow(ui, id, qty, {
         q, mark: () => ui._bankMarkOf(id, q), deferArt: true,
-        detail: `${number.format(qty)} banked`,
+        detail: `${favourite ? '★ ' : ''}${number.format(qty)} banked`,
         label: `Withdraw ${number.format(amount)}`,
         onClick: () => game.withdraw(id, amount, q),
         menu: () => [
           ...[1, 5, 10].map((n) => ({ label: `Withdraw ${n}`, fn: () => game.withdraw(id, n, q) })),
           { label: `Withdraw all ${number.format(qty)}`, fn: () => game.withdraw(id, qty, q) },
+          star(id),
           keepMenuItem(ui, id),
           { label: 'Info', fn: () => openEntry(ui, 'item', id) },
         ],
@@ -279,9 +303,10 @@ export function openBank(ui) {
     updateList(stored.list, bankRows, stored.search);
     showViewportRows(body, stored.list, bankRows);
     // When filtering, keep rows cached for when the player clears the search.
-    if (!term) slots.prune();
+    if (!term && !onlyFavourites) slots.prune();
     stored.empty.hidden = bankRows.length > 0;
-    stored.empty.textContent = term ? 'No matching items.' : 'Your bank is empty.';
+    stored.empty.textContent = term ? 'No matching items.' : onlyFavourites
+      ? 'No favourites in the bank. Turn off ★ and hold an item to add it.' : 'Your bank is empty.';
 
     const packRows = [];
     // Bulk deposits always cover the backpack, including hidden matches.
@@ -301,6 +326,7 @@ export function openBank(ui) {
         menu: () => [
           ...[1, 5, 10].map((n) => ({ label: `Deposit ${n}`, fn: () => game.deposit(id, n, q) })),
           { label: getItem(id).equip ? 'Deposit all of this quality' : 'Deposit all copies', fn: () => game.deposit(id, game.inventory.countQ(id, q), q) },
+          star(id),
           keepMenuItem(ui, id),
         ],
       }));
@@ -418,7 +444,8 @@ export function openShop(ui, shopId) {
   searches.set(shopId, filters);
   let otherGear = [];
   let view;
-  let buyQty = 1;
+  // Custom always opens a review, even when revisiting the same shop.
+  let buyQty = filters.custom ? 'custom' : 1;
   let sellQty = 1;
   let markOf = () => null;   // ▲ / ▼ against what you wear, taken afresh each fill (gearmark.js)
 
@@ -428,10 +455,11 @@ export function openShop(ui, shopId) {
     addSearch(buy, 'stock', filters.buy, (text) => { filters.buy = text; fill(); });
     addSearch(sell, 'backpack', filters.sell, (text) => { filters.sell = text; fill(); });
     const help = document.createElement('small');
-    help.hidden = true;
-    help.textContent = 'Choose an item to enter the amount.';
+    help.hidden = buyQty !== 'custom';
+    help.textContent = 'Choose an item to review its last amount or enter a new one.';
     const quantities = amounts('Buy quantity', [...presets, [100, '100'], ['custom', 'Custom']], buyQty, (n) => {
       buyQty = n;
+      filters.custom = n === 'custom';
       help.hidden = n !== 'custom';
       fill();
     }, { ...amountKeys, 100: 'A' });
@@ -455,15 +483,16 @@ export function openShop(ui, shopId) {
     const buying = trade === 'Buy';
     const custom = buying && requested === 'custom';
     const affordable = () => game.inventory.canAdd(id, Math.floor(game.inventory.count('coins') / price));
-    const amount = custom ? 0 : Math.min(requested, buying ? affordable() : qty);
+    const amount = custom ? (lastOrder({ icon: id }) || 0) : Math.min(requested, buying ? affordable() : qty);
+    const short = buying && (custom ? amount > affordable() : amount < requested);
     // Everything the row shows or does follows from these (its menu works out what you can afford when opened).
     const mark = markOf(id, q);
     const verb = !buying && reviewSale(game, { id, q, qty: amount }) ? 'Review' : trade;
-    return slots.get(`${verb}|${id}|${q || ''}|${qty}|${price}|${requested}|${amount}|${mark || ''}`, () =>
-      makeRow(id, qty, price, trade, amount, affordable, mark, q, verb, custom));
+    return slots.get(`${verb}|${id}|${q || ''}|${qty}|${price}|${requested}|${amount}|${mark || ''}|${short}`, () =>
+      makeRow(id, qty, price, trade, amount, affordable, mark, q, verb, custom, short));
   }
 
-  function makeRow(id, qty, price, trade, amount, affordable, mark, q, verb, custom) {
+  function makeRow(id, qty, price, trade, amount, affordable, mark, q, verb, custom, short) {
     const buying = trade === 'Buy';
     const execute = (n) => {
       if (buying) return game.buyItem(shopId, id, n);
@@ -474,7 +503,7 @@ export function openShop(ui, shopId) {
     const choose = () => {
       const unitPrice = () => game.shopUnitPrice(shopId, id, 'buy');
       openCustomPurchase(ui, cell, {
-        name: getItem(id).name, icon: id, price: unitPrice,
+        name: getItem(id).name, icon: id, price: unitPrice, funds: () => game.inventory.count('coins'),
         available: () => Math.min(Number.MAX_SAFE_INTEGER - game.inventory.count(id),
           game.inventory.canAdd(id, Math.floor(game.inventory.count('coins') / unitPrice()))),
         buy: execute,
@@ -484,9 +513,10 @@ export function openShop(ui, shopId) {
     if (buying && getItem(id).tags?.some((t) => t === 'rune' || t === 'ammo')) choices.push(100, 1000);
     if (!buying && !choices.includes(qty)) choices.push(qty);
     const cell = itemRow(ui, id, qty, {
-      detail: `${coins(price)} each${buying ? '' : ` · ${number.format(qty)} in pack`}`,
-      label: custom ? 'Set amount' : amount > 0 ? `${verb} ${number.format(amount)}` : 'Need coins',
-      total: amount > 0 ? coins(amount * price) : '',
+      detail: `${coins(price)} each${buying ? '' : ` · ${number.format(qty)} in pack`}`
+        + (short && amount ? (custom ? ' · Above limit' : ' · Max affordable') : ''),
+      label: custom ? (amount ? `Review ${number.format(amount)}` : 'Set amount') : amount > 0 ? `${verb} ${number.format(amount)}` : 'Need coins',
+      total: amount > 0 && Number.isSafeInteger(amount * price) ? coins(amount * price) : '',
       mark, q,
       onClick: custom ? choose : (event) => execute(event.shiftKey && event.detail ? 10 : amount),
       menu: () => {

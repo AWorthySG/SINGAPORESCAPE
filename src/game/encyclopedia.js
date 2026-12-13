@@ -263,7 +263,7 @@ export function findLinks(text, regionNames = []) {
 // some kinds of the shared index (lookup.js).
 export const SEARCH_GROUPS = {
   pages: ['page'], skills: ['skill'], monsters: ['monster'], items: ['item'], regions: ['place'],
-  quests: ['quest'], shops: ['shop'], powers: ['spell', 'prayer', 'ability'],
+  quests: ['quest'], awards: ['achievement'], shops: ['shop'], powers: ['spell', 'prayer', 'ability'],
 };
 
 /** Search everything at once: { monsters, items, regions, articles, skills,
@@ -274,7 +274,7 @@ export const SEARCH_GROUPS = {
  *  known word ("woodcuttimg"), and `corrected` says so. Names you haven't
  *  found yet still match: you typed them, so you know them. */
 export function searchAll(game, query) {
-  const empty = { monsters: [], items: [], regions: [], articles: [], skills: [], quests: [], shops: [], powers: [], pages: [], corrected: null };
+  const empty = { monsters: [], items: [], regions: [], articles: [], skills: [], quests: [], awards: [], shops: [], powers: [], pages: [], corrected: null };
   if (!String(query || '').trim()) return empty;
   const { hits, corrected } = searchLookup(game, query);
   const out = { ...empty, corrected };

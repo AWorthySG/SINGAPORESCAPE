@@ -17,24 +17,48 @@ export const SETTINGS_SECTION_ART = {
   Help: ['ui-help', ''],
 };
 
-export const GRAPHICS_PRESET_NAMES = { high: 'High', performance: 'Performance 2.5D', low: 'Low' };
+import { GRAPHICS_PRESETS as GRAPHICS_PRESET_NAMES, PROFILE_HELP } from '../render/phonePerformance.js';
+export { GRAPHICS_PRESET_NAMES };
+
+/** A native picker gives all profiles a single tap target on touch devices. */
+export function graphicsControl(game, change) {
+  const el = document.createElement('div');
+  el.className = 'set-row graphics-control';
+  el.innerHTML = '<label class="set-lbl" for="graphics-profile">Graphics</label>'
+    + '<select id="graphics-profile" aria-describedby="graphics-help"></select>'
+    + '<span class="set-desc" id="graphics-help" aria-live="polite"></span>';
+  const picker = el.querySelector('select');
+  for (const [id, name] of Object.entries(GRAPHICS_PRESET_NAMES)) {
+    const option = document.createElement('option');
+    option.value = id;
+    option.textContent = name;
+    picker.appendChild(option);
+  }
+  el.refresh = () => {
+    picker.value = graphicsPreset(game);
+    setText(el.querySelector('.set-desc'), PROFILE_HELP[picker.value]);
+  };
+  picker.addEventListener('change', () => change(picker.value));
+  el.refresh();
+  return el;
+}
 
 // A complete alternative name should outrank a partial name elsewhere
 // (for example, “offline” should find the pack ahead of the spell “Let’s Take This Offline”).
 const SETTING_ALIASES = {
   'Downloadable content pack': ['download', 'automatic download', 'offline', 'artwork', 'assets', 'update download', 'preload', 'cache'],
   'Bigger menu text': ['text size', 'font size', 'large text', 'accessibility'],
-  'Touch layout': ['joystick', 'button positions', 'mobile controls', 'phone controls'],
+  'Touch layout': ['joystick', 'button positions', 'mobile controls', 'phone controls', 'left handed', 'sensitivity', 'dead zone', 'tap to move', 'tap to walk'],
   'Keyboard shortcuts (?)': ['hotkeys', 'key bindings', 'rebind controls'],
   'Minimal HUD': ['hide panels', 'hide interface'],
   'Immersive HUD': ['fade hud', 'walking interface'],
   'Colour-blind friendly': ['colour blind', 'colorblind', 'accessibility'],
   'Reduce motion': ['reduced animation', 'flashes', 'accessibility'],
-  '30 FPS battery mode': ['battery saver', 'power', 'frame rate'],
+  '30 FPS battery mode': ['power', 'frame rate', 'limit fps'],
   'Background progress': ['background play', 'switch apps', 'switch tabs', 'pause when away', 'background combat'],
   'Show performance': ['fps', 'frame times'],
   Vibration: ['haptics', 'buzz'],
-  Graphics: ['graphics quality', 'low graphics', 'high graphics', 'performance 2 5d'],
+  Graphics: ['graphics quality', 'low graphics', 'high graphics', 'performance 2 5d', 'automatic', 'adaptive', 'balanced', 'ultra', 'battery saver'],
   Sound: ['mute', 'audio'],
 };
 
@@ -45,6 +69,7 @@ export function settingCommand(label, page) {
 }
 
 export function graphicsPreset(game) {
+  if (Object.hasOwn(GRAPHICS_PRESET_NAMES, game.graphicsProfile)) return game.graphicsProfile;
   if (game.lowFx) return 'low';
   return game.performanceDepth ? 'performance' : 'high';
 }
@@ -55,7 +80,7 @@ export const SETTING_NOTES = {
   Sound: 'Every sound in the game',
   Music: 'Background music',
   Ambience: 'The sounds of the world around you',
-  Graphics: 'Performance 2.5D uses lighter effects. Low also flattens the camera.',
+  Graphics: 'Choose a graphics profile for this device.',
   '30 FPS battery mode': 'Draw the world up to 30 times a second to reduce power use.',
   'Background progress': 'Keep this tab open to play while idle or on another desktop. Sound pauses and visible windows refresh slowly. Missed time catches up on return. You can still die.',
   'Depth view': 'Tilt the camera to see further across the world',
@@ -116,12 +141,12 @@ const AUTO_PACK_KEY = 'singaporescape:content-pack-auto';
 const AUTO_PACK_RECHECK_MS = 5 * 60_000;
 
 /** The widget outlives a Settings rebuild so an in-flight download stays controllable. */
-export function contentPackSettings(loadApi = () => import('../contentpack.js')) {
+export function contentPackSettings(loadApi = () => import('../contentpack.js'), game) {
   const el = document.createElement('section');
   el.className = 'set-content-pack';
   el.setAttribute('aria-labelledby', 'set-pack-title');
   el.innerHTML = '<h3 id="set-pack-title" tabindex="-1">Downloadable content pack</h3>'
-    + '<p>Keep artwork on this device for faster travel. Updates reuse unchanged files.</p>'
+    + '<p>Keep artwork on this device for faster travel. Automatic updates reuse unchanged files and slow down during play.</p>'
     + '<label class="set-pack-auto"><input type="checkbox" checked>Download on entry and keep updated while I play</label>'
     + '<p class="set-pack-size"></p><p class="set-pack-status" role="status"></p>'
     + '<progress aria-label="Content pack installation" max="1" hidden></progress>'
@@ -256,10 +281,10 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'))
     paint();
     let nextProgressAt = 0;
     try {
-      status = await api.installContentPack({ automatic, expectedVersion: offer.version, signal: abort.signal, onProgress: ({ bytesDone, bytes }) => {
+      status = await api.installContentPack({ automatic, game, expectedVersion: offer.version, signal: abort.signal, onProgress: ({ bytesDone, bytes }) => {
         const now = performance.now();
         if (bytesDone < bytes && now < nextProgressAt) return;
-        nextProgressAt = now + 100;
+        nextProgressAt = now + (automatic ? 400 : 100);
         progress.max = bytes || 1;
         progress.value = bytesDone;
         setText(progressText, `${packSize(bytesDone)} of ${packSize(bytes)}`);

@@ -38,7 +38,7 @@ export function entrySub(game, e) {
     case 'place': return 'Place';
     case 'item': if (e.lookup) return `Item · ${lookupSub(game, e)}`;
       return ['Item', e.bag && `bag ×${e.bag}`, e.worn && 'worn', e.bank && `bank ×${e.bank}`].filter(Boolean).join(' · ');
-    case 'shop': case 'spell': case 'prayer': case 'ability': return lookupSub(game, e);
+    case 'achievement': case 'shop': case 'spell': case 'prayer': case 'ability': return lookupSub(game, e);
     default: return '';
   }
 }
@@ -57,6 +57,7 @@ export function entryVerbs(game, e) {
     case 'quest': return game?.quests?.[e.id]?.state === 'done' ? ['Journal'] : ['Go', 'Journal'];
     case 'place': return ['Go', 'Map'];
     case 'monster': return ['Codex'];
+    case 'achievement': return ['Awards'];
     case 'item': { const v = VERB[itemVerb(game, e)]; return v === 'Codex' ? ['Codex'] : [v, 'Codex']; }
     case 'shop': return ['Open', 'Go'];
     case 'spell': return ['Guide'];
@@ -74,7 +75,8 @@ export function runEntry(ui, e, other = false) {
     case 'setting': return ui.revealSetting(e.id);
     case 'window': case 'action': return runQuickAction(game, e.id, ui);
     case 'skill': return verb === 'Go' ? goSkill(game, e.id) : ui.openSkillGuide(e.id);
-    case 'quest': return verb === 'Go' ? game.questTravel(e.id) : ui.showPanelView('quests');
+    case 'quest': return verb === 'Go' ? game.questTravel(e.id) : ui.revealJournalEntry('quest', e.id);
+    case 'achievement': return ui.revealJournalEntry('achievement', e.id);
     case 'place': {
       const info = regionInfo(game, e.id);
       if (!info) return false;

@@ -59,6 +59,7 @@ const GROUPS = [
   { key: 'items', title: '🎒 Items', attr: (e) => `data-item="${esc(e.id)}"`, all: 'items' },
   { key: 'regions', title: '🗺️ Places', attr: (e) => `data-region="${esc(e.id)}"` },
   { key: 'quests', title: '📜 Quests', attr: (e) => `data-quest="${esc(e.id)}"` },
+  { key: 'awards', title: '🏆 Achievements', attr: (e) => `data-achievement="${esc(e.id)}"` },
   { key: 'shops', title: '🛒 Shops', attr: (e) => `data-shop="${esc(e.id)}"` },
   { key: 'powers', title: '✨ Spells, blessings and abilities', attr: (e) => (e.kind === 'spell' ? 'data-skill="magic"' : `data-article="${e.kind === 'prayer' ? 'prayers' : 'abilities'}"`) },
   { key: 'articles', title: '📖 Compendium', attr: (e) => `data-article="${esc(e.id)}"`, all: 'compendium' },
@@ -132,7 +133,7 @@ export function shopPageHTML(game, id) {
 /** The Search page's top: one box over everything, its results, and the recent pages. */
 export function searchHTML(ui, st = {}) {
   const rec = recentPages(ui);
-  return '<div class="cp-intro">Search everything at once: monsters, items, places, skills, quests, shops, spells and the Compendium. Typos are fine.</div>' +
+  return '<div class="cp-intro">Find quests, achievements, monsters, items, places, skills, shops, spells and guides.</div>' +
     `<input type="search" class="bank-search cx-search cp-search ency-all-search" data-search="all" placeholder="Try oak logs, toman, thick skin…" aria-label="Search everything" autocomplete="off" spellcheck="false" value="${esc(st.query || '')}">` +
     `<div class="ency-search-results">${searchResultsHTML(ui, st.query)}</div>` +
     (rec.length ? `<section class="ency-recent"><h3 class="ency-h3">Recent pages</h3><div class="cp-chips">${rec.map((r) => entryChip(ui.game, r.kind, r.id)).join('')}</div></section>` : '');

@@ -2,7 +2,10 @@
 // folded log's loot preview and whether an empty adrenaline bar can hide.
 // The full log opens on request and keeps the background chat.
 import { gameNow } from '../core/loop-controller.js';
+import { hudNumber } from '../core/utils.js';
+import { levelProgress, maxLevelFor } from '../data/xp.js';
 import { onRedraw, setText, setHidden, setAttr } from './uifx.js';
+import { TRACKER_KEY } from './hudease.js';
 import { TOOL_KIND } from '../data/tooltiers.js';
 import { autoUpgradeBlock } from '../game/autoupgrade.js';
 import { mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
@@ -98,6 +101,21 @@ export function lootExcerpt(text, cls) {
 
 const now = () => (typeof performance !== 'undefined' ? gameNow() : Date.now());
 
+// A change in a step or count deserves a peek. Walking towards a marker
+// changes the distance on every tick and must not keep opening the card.
+function objectiveKey(rows) {
+  return rows.map(({ id, html }) => id + (html.match(/class="trk-(?:step|prog)[^"]*">[^<]+/g) || []).join('')).join('|');
+}
+
+function supplyLabel(action) {
+  if (action?.type === 'dive') {
+    if (action.surface > 0) return 'Refilling air';
+    if (action.maxBreath > 0) return `Air ${Math.ceil(100 * action.breath / action.maxBreath)}%`;
+  }
+  const left = action?.obj?.logsLeft ?? action?.obj?.oresLeft ?? action?.obj?.picksLeft;
+  return left > 0 ? `${left} left` : '';
+}
+
 export class CompactHud {
   constructor(ui, { clock = now } = {}) {
     this.ui = ui;
@@ -110,6 +128,7 @@ export class CompactHud {
     this._rareAt = -Infinity;
     this._rareText = '';
     this._autoKey = '';
+    try { this.trackerPinned = localStorage.getItem(TRACKER_KEY) === '0'; } catch { /* session only */ }
     this.game.bus.on('chat', (p) => this.onChat(p || {}));
     const draw = () => this.tick();
     for (const ev of ['tick', 'autobattle', 'autogather', 'autoquest', 'auto-upgrades', 'route', 'fishschool']) onRedraw(ui, ev, draw);
@@ -155,6 +174,7 @@ export class CompactHud {
     this.ui.setCombatHud?.(!!g.player?.alive && (!!g.autoBattle || fighting));
     root.classList.toggle('adr-empty', !(g.adrenaline > 0));
     const activity = g.player?.alive && !fighting && g.lifeActivity?.();
+    this.renderTouchMode(root, fighting, activity, t);
     this.renderLifeActions(root, activity);
 
     // The pause worth a chip by the pills: the one autoHudActivity picks, and
@@ -180,6 +200,59 @@ export class CompactHud {
     }
     this.renderAutoPills();
     this._renderLootPeek(t);
+  }
+
+  /** Keep the first quest and explicit player choices in control. Only
+   *  automatically fold an untouched tracker while Immersive HUD is on. */
+  foldObjectives(rows, starter) {
+    if (!this.ui._touchLayout?.matches || this.game.immersiveHud === false || starter ||
+        !rows.length || this.trackerPinned) return false;
+    const t = this.clock(), key = objectiveKey(rows);
+    if (key !== this._objectiveKey) {
+      this._objectiveKey = key;
+      this._objectiveUntil = t + 5500;
+      this.ui.immersiveHud?.wake?.();
+    }
+    if (this.ui.el.tracker.contains?.(document.activeElement)) return false;
+    return this._mode === 'combat' || t > this._objectiveUntil;
+  }
+
+  renderTouchMode(root, fighting, activity, t) {
+    if (!this.ui._touchLayout?.matches) {
+      if (this._mode) {
+        this._mode = null;
+        root.removeAttribute('data-hud-mode');
+        root.classList.remove('moves-open');
+      }
+      return;
+    }
+    const g = this.game;
+    const picked = g.worldSelection?.kind === 'npc' && g.worldSelection.ref;
+    // Keep skills out between opponents and while lining up a first strike.
+    if (fighting || g.aim || (picked?.alive && picked.attackable)) this._combatUntil = t + 1800;
+    const combat = fighting || g.autoBattle || g.waves?.active || g.hazards?.length || t < this._combatUntil;
+    const mode = activity ? 'gather' : combat ? 'combat' : 'explore';
+    if (this._mode === mode) return;
+    this._mode = mode;
+    setAttr(root, 'data-hud-mode', mode);
+    if (!this._moves) {
+      const btn = document.createElement('button');
+      btn.id = 'hud-abilities';
+      btn.type = 'button';
+      btn.setAttribute('aria-controls', 'ability-buttons');
+      btn.addEventListener('click', () => this.toggleMoves(root, !root.classList.contains('moves-open')));
+      root.appendChild(btn);
+      this._moves = btn;
+    }
+    this.toggleMoves(root, mode === 'explore' && !!document.activeElement?.closest?.('#ability-buttons'));
+  }
+
+  toggleMoves(root, expanded) {
+    root.classList.toggle('moves-open', expanded);
+    setAttr(this._moves, 'aria-expanded', expanded);
+    setAttr(this._moves, 'aria-label', expanded ? 'Hide abilities' : 'Show abilities');
+    setText(this._moves, expanded ? 'Hide' : 'Abilities');
+    this.ui.lane?.placeSoon?.();
   }
 
   _renderLootPeek(t) {
@@ -277,7 +350,17 @@ export class CompactHud {
     const casting = tackle && p?.action?.type === 'fish' && !p.path?.length;
     const progress = casting ? Math.floor(100 * (p.action.castProgress || 0)) : null;
     const school = casting && schoolStatus(this.game, p.action.obj);
-    const key = `${card.skill}|${card.target}|${card.status}|${tackle}|${progress}|${school?.fishId}|${school?.seconds}`;
+    const touch = this.ui._touchLayout?.matches;
+    const supply = touch && !p.path?.length && supplyLabel(p.action);
+    const status = school ? `½ time · ${school.seconds}s ›` : casting ? `${currentTackleLabel(this.game, true)} ›`
+      : supply || card.status;
+    // The XP ring already maintains a rolling gain history in simulation time.
+    // Share its buckets, without starting a second timer or allocating a log.
+    const showRate = touch && this.game.xpDisplay !== 'off';
+    const rate = showRate && this.ui.xpHud?.track?.ratePerHour(card.skill, this.game.playMs);
+    const rateText = showRate ? `${rate ? hudNumber(rate) : '—'} XP/h` : '';
+    const levelPct = showRate ? Math.floor(100 * levelProgress(this.game.skills.xp[card.skill] || 0, maxLevelFor(card.skill))) : null;
+    const key = `${card.skill}|${card.target}|${status}|${tackle}|${progress}|${school?.fishId}|${rateText}|${levelPct}`;
     if (key === this._lifeKey) return;
     this._lifeKey = key;
     const el = this._lifeCurrent;
@@ -285,8 +368,9 @@ export class CompactHud {
       el.dataset.skill = card.skill;
       el.innerHTML = `<span class="lc-ic" aria-hidden="true">${skillIconSVG(card.skill, 40)}</span>`
         + '<span class="lc-txt" aria-hidden="true"><small class="lc-skill"></small><b class="lc-target"></b></span>'
-        + '<span class="lc-status" aria-hidden="true"><i></i><span></span></span>';
-      this._lifeParts = { skill: el.querySelector('.lc-skill'), target: el.querySelector('.lc-target'), status: el.querySelector('.lc-status > span') };
+        + '<span class="lc-status" aria-hidden="true"><i></i><span></span></span>'
+        + '<span class="lc-rate" aria-hidden="true"></span>';
+      this._lifeParts = { skill: el.querySelector('.lc-skill'), target: el.querySelector('.lc-target'), status: el.querySelector('.lc-status > span'), rate: el.querySelector('.lc-rate') };
     }
     // Show the school on the existing activity card. The ring around the
     // icon is progress towards the next catch, separate from the buff timer.
@@ -296,10 +380,14 @@ export class CompactHud {
     setText(this._lifeParts.skill, school ? `School · ${card.target}` : card.name);
     setText(this._lifeParts.target, school ? school.name : card.target);
     // Keep the quantity visible before a long lure name gets truncated.
-    setText(this._lifeParts.status, school ? `½ time · ${school.seconds}s ›` : casting ? `${currentTackleLabel(this.game, true)} ›` : card.status);
+    setText(this._lifeParts.status, status);
+    setText(this._lifeParts.rate, rateText);
+    el.classList.toggle('lc-measuring', !!showRate);
+    if (showRate) el.style.setProperty('--lc-level', `${levelPct}%`);
     const action = tackle ? `${tackle} · Choose bait or lure` : `Open the ${card.name} guide`;
     const buff = school ? `School of ${school.name} only · Half cast time · ${school.seconds}s left · ` : '';
-    setAttr(el, 'aria-label', `${card.label}, ${casting ? 'Cast ' + progress + '%' : card.status} ${buff}${action}`);
-    setAttr(el, 'title', `${card.label} · ${buff}${action}`);
+    const detail = showRate ? `${rateText} · ${levelPct}% level progress · ` : '';
+    setAttr(el, 'aria-label', `${card.label}, ${casting ? 'Cast ' + progress + '%' : status} ${buff}${detail}${action}`);
+    setAttr(el, 'title', `${card.label} · ${buff}${detail}${action}`);
   }
 }

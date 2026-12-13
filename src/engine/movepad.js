@@ -1,3 +1,5 @@
+import { STICK_DEAD } from '../game/player.js';
+
 // Direct movement input: an on-screen joystick (touch and mouse) plus
 // W/A/S/D and the arrow keys. Both feed one analogue vector into
 // game.setMoveInput(x, y), with x/y in -1..1 (screen axes, +y = down).
@@ -17,6 +19,17 @@ export function stickVector(dx, dy, reach) {
   const s = d > reach ? reach / d : 1;
   const kx = dx * s, ky = dy * s;
   return { kx, ky, x: kx / reach, y: ky / reach };
+}
+
+// Remap only the physical thumb travel. Keep the knob under the thumb and
+// feed the existing movement curve, which caps speed for all input methods.
+function tunedStick({ x, y }, controls) {
+  if (!controls) return { x, y };
+  const push = Math.hypot(x, y), dead = controls.deadZone / 100;
+  if (push <= dead) return { x: 0, y: 0 };
+  const travel = (push - dead) / (1 - dead) * controls.sensitivity / 100;
+  const scale = (STICK_DEAD + Math.min(1, travel) * (1 - STICK_DEAD)) / push;
+  return { x: x * scale, y: y * scale };
 }
 
 export class MovePad {
@@ -87,7 +100,7 @@ export class MovePad {
     const update = (e) => {
       const v = stickVector(e.clientX - origin.x, e.clientY - origin.y, reach);
       knob.style.transform = `translate(calc(-50% + ${v.kx}px), calc(-50% + ${v.ky}px))`;
-      this.stick = { x: v.x, y: v.y };
+      this.stick = tunedStick(v, this.game.touchControls);
       this._push();
     };
     const end = () => {

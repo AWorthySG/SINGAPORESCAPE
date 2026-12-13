@@ -51,7 +51,10 @@ export const IMPORT_BACKUP_KEY = SAVE_KEY + '-before-import';
 // Set once the player deletes their save (or a save half-loaded): the page is
 // about to reload, and the leave-the-page save must not write the old game back.
 let savesSuppressed = false;
-export function suppressSaves(on = true) { savesSuppressed = on; }
+export function suppressSaves(on = true) {
+  savesSuppressed = on;
+  if (on) cancelAutosave();
+}
 export function savesAreSuppressed() { return savesSuppressed; }
 
 function storage() {
@@ -92,6 +95,7 @@ export function hasSave() {
 }
 
 export function clearSave() {
+  cancelAutosave();
   storage()?.removeItem(SAVE_KEY);
 }
 
@@ -187,7 +191,8 @@ export function snapshot(game) {
     jobClass: game.jobClass,
     deliveryRiderMelee: game.jobClass === 'delivery_rider' ? true : undefined,
     potions: game.potions,
-    farms: game.world.objects.filter((o) => o.def.type === 'farm' && o.crop)
+    // The farm tick already tracks the patch list. Home changes invalidate it.
+    farms: (game._farms || game.world.objects).filter((o) => o.def.type === 'farm' && o.crop)
       .map((o) => ({ x: o.x, y: o.y, crop: o.crop, left: o.growLeft, total: o.growTotal })),
     home: game.home?.serialize(),   // the kampong home (home.js)
     hawker: game.hawker?.serialize(),   // your hawker stall: rented, reputation, totals (hawkerstall.js)
@@ -211,10 +216,58 @@ export function snapshot(game) {
   };
 }
 
+// Only retain a reference to the running game. Build the snapshot once, as
+// late as possible, so a second request never writes an older character.
+let pendingAutosave = null;
+
+function cancelAutosave() {
+  const job = pendingAutosave;
+  pendingAutosave = null;
+  job?.cancel();
+}
+
+function writeAutosave(game) {
+  const saved = saveGame(game);
+  if (saved === false && !game.saveWarned) {
+    game.saveWarned = true;
+    game.msg('Could not save: this browser\'s storage is full or blocked. Your progress is not being kept.', 'system');
+  }
+  return saved;
+}
+
+/** Keep the first save and background checkpoints immediate. During normal
+ * play, let the frame finish before serializing and writing to localStorage. */
+export function autosave(game, first) {
+  if (savesSuppressed || game.pendingStyleChoice) return;
+  if (first || backgroundSaves || game.backgroundProgress || typeof window === 'undefined'
+      || typeof window.setTimeout !== 'function' || typeof window.clearTimeout !== 'function') {
+    writeAutosave(game);
+    return;
+  }
+  if (pendingAutosave?.game === game) return;
+  const job = { game };
+  const commit = () => {
+    if (pendingAutosave !== job) return;
+    pendingAutosave = null;
+    writeAutosave(game);
+  };
+  if (typeof window.requestIdleCallback === 'function' && typeof window.cancelIdleCallback === 'function') {
+    const id = window.requestIdleCallback(commit, { timeout: 300 });
+    job.cancel = () => window.cancelIdleCallback(id);
+  } else {
+    // Safari without idle callbacks can still finish the current frame first.
+    const id = window.setTimeout(commit, 0);
+    job.cancel = () => window.clearTimeout(id);
+  }
+  pendingAutosave = job;
+}
+
 /** true when saved, false when storage failed (full or blocked), and null when
  *  saving is paused on purpose (the page is about to reload), which is not a
  *  failure to warn the player about. */
 export function saveGame(game) {
+  // Manual saves, exports, logout and page-hide checkpoints take priority.
+  if (pendingAutosave?.game === game) cancelAutosave();
   if (savesSuppressed || (game.ownsDeviceSave && !game.ownsDeviceSave())) return null;
   const s = storage();
   if (!s) return false;
@@ -345,6 +398,10 @@ export function importSaveCode(code) {
     // tell (see watchForImports). Saving again drops it, as snapshot() leaves it out.
     data.importedAt = Date.now();
     const raw = JSON.stringify(data);
+    // The backup must include progress queued just before the import.
+    if (pendingAutosave && !writeAutosave(pendingAutosave.game)) {
+      return { ok: false, error: 'Could not save your latest progress, so nothing was imported.' };
+    }
     const current = s.getItem(SAVE_KEY);
     // A save imported but never played since (importing twice, say) is only a
     // copy of a code: keep the backup of the character it replaced instead.
