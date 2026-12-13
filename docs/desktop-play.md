@@ -34,4 +34,9 @@ All three start with background progress on and the 30 FPS battery limit off. Yo
 
 ## Install
 
-Open **Settings → Account** for installation options. Installed copies still need an internet connection for account sign-in. The downloadable artwork pack is managed under **Settings → Display**.
+Open **Settings → Account** for installation options. On phones, the title screen also offers installation. You can keep playing in the browser and install later.
+
+- On iPhone or iPad, open the game in Safari, tap **Share → Add to Home Screen**, leave **Open as Web App** on if shown, then tap **Add**.
+- On Android, accept the browser’s install prompt. If it is unavailable, open the game in Chrome and choose **Add to Home screen → Install** from its menu.
+
+Open the A-Worthy icon and sign in with the same account. The app may have separate storage from the browser. Let your cloud save sync before switching. An internet connection is required to sign in. The artwork pack downloads in the background after you enter the world. Manage it under **Settings → Display**.
