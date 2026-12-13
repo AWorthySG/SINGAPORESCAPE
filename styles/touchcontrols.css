@@ -163,3 +163,67 @@
   text-align: right;
   font-weight: 900;
 }
+#game-root .touch-layout .layout-combat label {
+  grid-template-columns: minmax(0, 7em) minmax(48px, 1fr) 6ch;
+}
+#game-root .touch-layout .layout-reserved.combat {
+  touch-action: none;
+  cursor: ns-resize;
+  background: var(--wk-mint);
+  border-color: var(--wk-ink);
+}
+
+@media (pointer: coarse) {
+  /* Keep the button offsets, hit areas and aim-cancel bounds together.
+     Individual button transforms remain free for the pressed states. */
+  #game-root.custom-touch-layout :is(#attack-btn, #target-btn, #interact-btn, #ability-buttons, #hud-abilities, #quick-slot, #aim-cancel) {
+    translate: 0 calc(-1 * var(--ctl-combat-lift, 0px));
+  }
+  #game-root #sidepanel :is(.inv-slot.filled, .equip-slot, .item-cell).holding-item {
+    outline: 3px solid var(--wk-petrol);
+    outline-offset: -4px;
+  }
+  #game-root #sidepanel [data-tip-host] { -webkit-touch-callout: none; }
+  /* A long comparison must never push every action below the screen.
+     Each area can scroll while the other stays in reach. */
+  #game-root #tooltip.touch-card:has(.tc-actions) {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+  }
+  #game-root #tooltip.touch-card:has(.tc-actions) :is(.tc-details, .tc-actions) {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding-bottom: 4px;
+  }
+  #game-root #tooltip.touch-card .tc-actions {
+    max-height: min(176px, 38dvh);
+    margin-top: 6px;
+  }
+  #game-root #tooltip.touch-card .tc-actions button {
+    flex: 1 0 auto;
+    max-width: 100%;
+    min-height: 44px;
+    white-space: normal;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) and (min-width: 550px) {
+  /* On a short screen the details and actions fit side by side. */
+  #game-root #tooltip.touch-card:has(.tc-actions) {
+    max-width: min(540px, calc(100% - var(--sa-l) - var(--sa-r) - 16px));
+    grid-template-columns: minmax(0, 1fr) minmax(144px, 40%);
+    grid-template-rows: minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  #game-root #tooltip.touch-card .tc-actions {
+    margin: 0;
+    padding: 0 0 4px 8px;
+    max-height: none;
+    border-top: 0;
+    border-left: 1.5px solid var(--wk-line);
+    align-content: flex-start;
+  }
+}

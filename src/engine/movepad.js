@@ -37,6 +37,7 @@ export class MovePad {
     this.game = game;
     this.keys = new Set();
     this.stick = { x: 0, y: 0 };
+    this.controller = { x: 0, y: 0 };
     this._buildJoystick(root);
     this._bindKeys(canUseKeys);
   }
@@ -46,9 +47,17 @@ export class MovePad {
     for (const k of this.keys) { const d = KEY_DIRS[k]; kx += d[0]; ky += d[1]; }
     const km = Math.hypot(kx, ky);
     if (km > 0) { kx /= km; ky /= km; }
-    // Keys win while held; otherwise the joystick's analogue vector.
+    // Releasing one device must not stop a player still steering on another.
     if (km > 0) this.game.setMoveInput(kx, ky);
-    else this.game.setMoveInput(this.stick.x, this.stick.y);
+    else if (this.stick.x || this.stick.y) this.game.setMoveInput(this.stick.x, this.stick.y);
+    else this.game.setMoveInput(this.controller.x, this.controller.y);
+  }
+
+  setController(x, y) {
+    if (this.controller.x === x && this.controller.y === y) return;
+    this.controller.x = x;
+    this.controller.y = y;
+    this._push();
   }
 
   _bindKeys(canUseKeys) {
@@ -69,7 +78,13 @@ export class MovePad {
     // Releasing keys (or a thumb) while the page is unfocused or hidden (an
     // iPad notification, Control Centre, the app switcher) would leave them
     // "stuck"; the joystick also recentres its knob.
-    const reset = () => { this.keys.clear(); this._resetStick?.(); this.stick = { x: 0, y: 0 }; this._push(); };
+    const reset = () => {
+      this.keys.clear();
+      this.controller.x = this.controller.y = 0;
+      this._resetStick?.();
+      this.stick = { x: 0, y: 0 };
+      this._push();
+    };
     window.addEventListener('blur', reset);
     window.addEventListener('pagehide', reset);
     document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });

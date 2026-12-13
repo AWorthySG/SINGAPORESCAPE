@@ -173,13 +173,13 @@ export function fxTinted(key, colour) {
 }
 
 /** Draw a picture centred on (x, y), `h` pixels tall (its width to suit). */
-export function drawFx(ctx, img, x, y, h, flip = false) {
+export function drawFx(ctx, img, x, y, h, flip = false, sprites = null) {
   const w = h * (img.width || img.naturalWidth) / (img.height || img.naturalHeight);
   if (flip) {
     ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1);
     ctx.drawImage(img, -w / 2, -h / 2, w, h);
     ctx.restore();
-  } else ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
+  } else if (!sprites?.draw(img, x - w / 2, y - h / 2, w, h)) ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
 }
 
 /**

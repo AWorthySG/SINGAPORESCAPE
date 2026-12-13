@@ -8,7 +8,10 @@
   "buildCommand": "node tools/build-site.mjs",
   "outputDirectory": "_site",
   "functions": {
-    "api/*.js": { "maxDuration": 10 }
+    "api/away.js": { "maxDuration": 60 },
+    "api/auth.js": { "maxDuration": 10 },
+    "api/arena.js": { "maxDuration": 10 },
+    "api/save.js": { "maxDuration": 10 }
   },
   "headers": [
     {

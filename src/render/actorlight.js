@@ -11,6 +11,18 @@ const LIGHT = {
   night:  ['rgba(180,216,255,0.27)', 'rgba(47,54,100,0.22)', -1],
 };
 
+// The sprite shader uses the same colours as the Canvas fallback.
+const linearStops = {};
+function components(css) {
+  const [r, g, b, alpha] = css.slice(5, -1).split(',').map(Number);
+  return new Float32Array([r / 255, g / 255, b / 255, alpha]);
+}
+export function actorStops(light) {
+  if (!light || !LIGHT[light]) return null;
+  const [top, shade, side] = LIGHT[light];
+  return linearStops[light] ||= { top: components(top), shade: components(shade), side };
+}
+
 export function actorLight(phase, sky) {
   if (phase < 0.26 || phase > 0.75) return 'night';
   if (sky < 0.66) return 'cloud';

@@ -13,6 +13,7 @@ import { now } from './core/utils.js';
 import { LoopController, MAX_FRAME_DELTA_MS, clearGameTimer, gameNow, requestGameFrame, setGameInterval, useLoopController } from './core/loop-controller.js';
 import { TILE } from './config.js';
 import { beginBackgroundSaves, saveGame, savesAreSuppressed, suppressSaves, watchForImports } from './game/save.js';
+import { handOff, welcomeBack } from './ui/awayPlay.js';
 import { BackgroundProgress, hasBackgroundWork } from './game/background.js';
 import { createBackgroundCatchup } from './ui/backgroundCatchup.js';
 import { handsOn } from './game/playbalance.js';
@@ -140,6 +141,9 @@ applyGraphics(game, graphics);
 game.backgroundEnabled = true;
 try { game.backgroundEnabled = localStorage.getItem(BACKGROUND_KEY) !== '0'; } catch { /* storage blocked */ }
 const ui = new UI(game);
+ui.playLoop = loop;
+ui.noteControllerInput = () => loop._input();
+ui.continueOnServer = () => handOff(game, cloudSync, loop);
 ui.setBackgroundEnabled = (on) => {
   game.backgroundEnabled = on;
   try { localStorage.setItem(BACKGROUND_KEY, on ? '1' : '0'); } catch { /* just this visit */ }
@@ -231,6 +235,7 @@ if (document.fonts && !document.fonts.check(hudFont)) {
   })).catch(() => {});
 }
 game.start();
+if (cloudSync.awayReport) welcomeBack(game, cloudSync.awayReport);
 // Immersive HUD is a character preference restored by game.start().
 ui._refreshDisplaySettings?.();
 if (desktopModules) {
@@ -308,12 +313,16 @@ function resetPresentation() {
   cadence.reset();
   governor.pause();
   pacing.reset();
-  game.autoRenderStep = 0;
-  game.autoResolution = 1;
+  applyGraphics(game, game.graphicsProfile);
   lastWorldDraw = null;
   perfHud?.resetFrameGap();
   redraw();
 }
+ui.resetPerformanceLearning = () => {
+  pacing.forget(game);
+  resetPresentation();
+  ui._refreshDisplaySettings?.();
+};
 ui.setGraphics = (preset) => {
   applyGraphics(game, preset);
   try { localStorage.setItem(graphicsKey, game.graphicsProfile); } catch { /* session only */ }
@@ -362,6 +371,7 @@ if (desktop) {
     figures: cadence.figures, displayHz: cadence.displayHz, target: game.worldFrameTarget,
     width: canvas.width, height: canvas.height,
     drawn: renderer._npcsInView?.length ?? 0, gpu: !!renderer._islandFrame,
+    batched: renderer._islandFrame ? renderer.island.batchedSprites : 0,
   });
   ui.openDesktopPerformance = () => showDesktopPerformance(ui);
   ui.changeDesktopDisplay = changes => {
@@ -502,6 +512,7 @@ let playFrom = -1;
 let nextQuietDraw = 0;
 function frame(gameTime, dt, elapsed, stamp) {
   if (background.running) return;
+  ui.pollController?.(movepad, !title.active);
   const animated = wantsWorldFrame();
   const player = game.player;
   const quiet = !game.maxSmoothness && animated && !title.active && !ui.modal && !game.photoMode && gameTime - loop.lastInputAt >= INPUT_DRAW_MS
@@ -599,7 +610,7 @@ function frame(gameTime, dt, elapsed, stamp) {
     if (judge && drewWorld && !conserving && !game.photoMode) {
       const work = now() - t;
       if (measuring) cadence.record(game, gameTime, drawInterval, work);
-      pacing.sample(game, gameTime, work, drawInterval);
+      pacing.sample(game, gameTime, work, drawInterval, worldInCombat, gameTime - loop.lastInputAt < INPUT_DRAW_MS);
       setTrim(governor.frame(work, t, rate ? drawInterval : elapsed));
     }
     if (ph) {
@@ -657,6 +668,7 @@ const background = new BackgroundProgress(game, {
   },
 });
 function pausePresentation() {
+  if (loop.reason === 'idle') ui.controllerIdle?.();
   catchup.hide();
   game.releaseAttack();
   game.audio.setPaused(true);
@@ -697,7 +709,10 @@ loop.wantsFrame = wantsWorldFrame;
 loop.invalidate();
 // A save imported in another tab: this tab's game would autosave the old
 // character back over it, so it stops saving and asks for a reload.
-watchForImports(() => ui.showSaveReplacedElsewhere());
+watchForImports(() => {
+  cloudSync.setPaused(true);
+  ui.showSaveReplacedElsewhere();
+});
 
 // Title / splash screen dismissal.
 const splash = document.getElementById('splash');

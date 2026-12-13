@@ -104,6 +104,7 @@ import { bakeRelief, reliefTouches, rimOver, traceGroundTile, RELIEF_SPILL } fro
 import { MAX_LEVEL, RELIEF_STEP, tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
 import { arrivalGroundOrigin, IslandGround } from './island-ground.js';
+import { foliageKind } from './foliage.js';
 import { IslandWater } from './island-water.js';
 import { ISLAND_WATER_DROP } from './island-mesh.js';
 import { drawGroundMarks } from './groundmarks.js';
@@ -237,14 +238,14 @@ class FrameDrawList {
     return this.rows;   // external collectors can still append their own records
   }
 
-  add(sortY, z, lift, draw, item = null, rise = 0) {
+  add(sortY, z, lift, draw, item = null, rise = 0, batchable = false) {
     const d = this.pool[this.used++] ||= {};
     d.sortY = sortY; d.z = z; d.lift = lift; d.rise = rise;
-    d.draw = draw; d.item = item;
+    d.draw = draw; d.item = item; d.batchable = batchable;
     this.rows.push(d);
   }
 
-  paint(first, end, refresh, ctx, pj, oy) {
+  paint(first, end, refresh, ctx, pj, oy, sprites) {
     const { rows, fixed, moving, compare, byScenery } = this;
     // The number of critters before the scenery can change independently.
     this.first = first;
@@ -268,9 +269,16 @@ class FrameDrawList {
       const takeFixed = m === moving.length || (f < fixed.length && compare(first + fixed[f], moving[m]) < 0);
       const d = rows[takeFixed ? first + fixed[f++] : moving[m++]];
       if (pj) applyRow(ctx, pj, d.sortY * TILE + 12 - oy - (d.lift || 0), d.rise);
-      if (d.item != null) d.draw(d);
-      else d.draw();
+      if (d.batchable) d.draw(d, sprites);
+      else {
+        // Hero, hit effects, warnings and any external painter stay exactly
+        // where they were in the stable depth order.
+        sprites?.flush();
+        if (d.item != null) d.draw(d);
+        else d.draw();
+      }
     }
+    sprites?.flush();
     // Release frame closures and world references even when the game pauses.
     rows.length = 0;
     for (let i = 0; i < this.used; i++) this.pool[i].draw = this.pool[i].item = null;
@@ -677,7 +685,7 @@ export class Renderer {
     collectBoardwalkRails(drawables, () => this.ctx, W, x0, y0, x1, y1, ox, oy);
     // Shared painters read the current frame's light, camera, fades and
     // animation clocks even when the standing order hasn't changed.
-    const drawStanding = ({ item: o, lift: lf, sortY }) => {
+    const drawStanding = ({ item: o, lift: lf, sortY }, sprites) => {
       const type = o.def.type;
       // Harvest judder: a struck tree wobbles briefly as the resource pops.
       const jx = !calm && o.shakeT > 0 ? Math.sin(o.shakeT * 0.09) * 1.7 * (o.shakeT / 280) : 0;
@@ -717,7 +725,7 @@ export class Renderer {
       }
       const closeFishing = type === 'fishing' && W.zoneAt(o.x, o.y)?.name === 'Sentosa Beach'
         && (W.objectAt(o.x - 1, o.y)?.def.type === 'fishing' || W.objectAt(o.x + 1, o.y)?.def.type === 'fishing');
-      drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? Math.min(1, fade / alpha) : 1, buildingLight, lean, trim, closeFishing);
+      drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? Math.min(1, fade / alpha) : 1, buildingLight, lean, trim, closeFishing, sprites);
       if (atGateMonument) drawGateShrineHit(ctx, game, cx, cy, calm);
       if (alpha < 1) ctx.restore();
       if (keepsClear(o)) this.clearance.protectObject(ctx, o, cx, cy, timeMs);
@@ -782,7 +790,7 @@ export class Renderer {
       const tree = type === 'tree' || o.objId === 'forest_tree';
       if (W.relief) this._rimOcclude(drawables, o.x, o.y, ox, oy);
       const sortY = o.y + (o.def.overhead ? 0.9 : 0.4);
-      queue.add(sortY, 1, lf, drawStanding, o, tree ? riseTree : 0);
+      queue.add(sortY, 1, lf, drawStanding, o, tree ? riseTree : 0, !o.sign && !o.waterRoots && !!foliageKind(o));
     }
     // Landmarks stand on their front-left tile, but their picture spreads across
     // the footprint and well above it, so they are found by the world's short
@@ -965,7 +973,9 @@ export class Renderer {
       if (n.def.boss) drawBossGlow(ctx, n, sx, sy, sc, timeMs, calm || trim);   // cast glow, heal pulse (hazardart.js)
       // (Sorted by where it stands: c.y is lifted on raised ground, c.lift says by how much.)
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
-      queue.add((c.y + (c.lift || 0)) / TILE, 2, c.lift || 0, () => {
+      const plainPose = !n.heroLook && !n.champion && !(n.reflectTicks > 0) && !n.def.fieldTint &&
+        !n.mechHealer?.alive && !(night > .5 && !n.def.attackable) && !(n.castT > 0) && !(windAge >= 0);
+      queue.add((c.y + (c.lift || 0)) / TILE, 2, c.lift || 0, (_, sprites) => {
         // A player approaching from behind can stand entirely inside the
         // silhouette. Let them and the floor warnings show through the body.
         let alpha = 1;
@@ -1027,7 +1037,7 @@ export class Renderer {
           status: elementTint(game, n, timeMs),   // burning, chilled or cracked: a wash of the element's colour
           low: game.lowFx || bystander,
           trim: trimActor,
-          calm, light: bystander ? null : characterLight,
+          calm, light: bystander ? null : characterLight, sprites,
         });
         if (sq) ctx.restore();
         if (sp || alpha < 1) ctx.restore();
@@ -1036,7 +1046,7 @@ export class Renderer {
         }
         if (night > 0.5 && !n.def.attackable) drawNightLamp(ctx, n, cx + off.x, cy + off.y, night, timeMs, calm);   // keeping their post after dark
         if (n.mechHealer?.alive) drawHealingBeam(ctx, n, cx + off.x, cy + off.y, ox, oy, timeMs, pj, !trim, calm);
-      });
+      }, null, 0, plainPose);
     }
     if (this._rodTip) this._rodTip.x = undefined;
     if (this._professionHand) this._professionHand.serial = undefined;
@@ -1128,7 +1138,9 @@ export class Renderer {
       this.amb.drawStanding(ctx, visObjs, ox, oy, timeMs, pj);   // the cats and town birds, upright (not warped with the ground)
     }
     this.clearance.begin(dpr, svw, svh);
-    queue.paint(firstScenery, endScenery, this._sceneryBox.orderDirty, ctx, pj, oy);
+    const sprites = island && !game.desktopEco && game.graphicsProfile !== 'battery'
+      ? this.island.beginSprites(ctx, drawables.length >= 24 || game.particles?.length >= 24) : null;
+    queue.paint(firstScenery, endScenery, this._sceneryBox.orderDirty, ctx, pj, oy, sprites);
     this._sceneryBox.orderDirty = false;
     this.amb.drawOver(ctx, visObjs, ox, oy, timeMs, pj);     // steam off the hawker stalls
     if (pj) {
@@ -1164,7 +1176,7 @@ export class Renderer {
     if (kite) applyRow(ctx, pj, game.player.renderCenter().y + 12 - oy);   // tilted: the string starts at your hands
     drawSkyKite(ctx, game, ox, oy, calm ? 0 : timeMs);   // your kite up on its string while you fly (wauart.js)
     if (kite) applyScreen(ctx, pj);
-    this._drawParticles(ox, oy);
+    this._drawParticles(ox, oy, sprites);
     this._drawProjectiles(ox, oy, calm);
     drawClassAuras(ctx, game, ox, oy, timeMs, pj, dive);   // a Grace ward, stored Wrath, Holy Fire's brands
     if (pj) applyScreen(ctx, pj);
@@ -2027,7 +2039,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawParticles(ox, oy) {
+  _drawParticles(ox, oy, sprites) {
     const { ctx, game } = this;
     const particles = game.particles;
     if (!particles?.length) return;
@@ -2040,6 +2052,7 @@ export class Renderer {
       : game.fxTrim || game.graphicsProfile === 'automatic' ? TRIM_PARTICLE_LIMIT
       : game.desktopDisplay && game.graphicsProfile !== 'ultra' ? 72 : particles.length;
     const first = Math.max(0, particles.length - limit);
+    if (particles.length - first < 18) sprites = null;
     for (let i = first; i < particles.length; i++) {
       const p = particles[i];
       if (p._showAt > this._now) continue;   // waiting for the weapon to land
@@ -2048,25 +2061,26 @@ export class Renderer {
       if (pj) applyRow(ctx, pj, y);
       const a = Math.max(0, Math.min(1, p.life / p.maxLife));
       ctx.globalAlpha = a;
-      if (p.add) ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = p.color;
       // Painted leaves, petals, dust puffs and embers (fxart.js), once loaded.
       const art = p.art && (p.art.startsWith('dust') ? fxTinted(`particle-${p.art}`, p.color) : fxImage(`particle-${p.art}`));
       if (art) {
-        if (p.add) ctx.globalCompositeOperation = 'source-over';   // the sticker carries its own glow
+        // The sticker carries its own glow.
         ctx.save(); ctx.translate(x, y);
         if (p.shape === 'leaf') {
           // Tumbling: turn with the spin and squash one axis to fake a flip.
           ctx.rotate(p.rot || 0);
           ctx.scale(1, Math.abs(Math.cos((p.rot || 0) * 1.7)) * 0.8 + 0.2);
-          drawFx(ctx, art, 0, 0, p.size * 5);
+          drawFx(ctx, art, 0, 0, p.size * 5, false, sprites);
         } else if (p.art.startsWith('dust')) {
           ctx.globalAlpha = a * 0.7;   // soft, and swelling as it fades
-          drawFx(ctx, art, 0, 0, p.size * (4 + (1 - a) * 2));
-        } else drawFx(ctx, art, 0, 0, p.size * 3);
+          drawFx(ctx, art, 0, 0, p.size * (4 + (1 - a) * 2), false, sprites);
+        } else drawFx(ctx, art, 0, 0, p.size * 3, false, sprites);
         ctx.restore();
         continue;
       }
+      sprites?.flush();
+      if (p.add) ctx.globalCompositeOperation = 'lighter';
       if (p.shape === 'ore-chip') {
         ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot);
         const s = p.size;
@@ -2090,6 +2104,7 @@ export class Renderer {
       }
       if (p.add) ctx.globalCompositeOperation = 'source-over';
     }
+    sprites?.flush();
     ctx.globalAlpha = 1;
     if (pj) applyScreen(ctx, pj);
   }
@@ -2417,7 +2432,8 @@ export class Renderer {
   _warmRouteArt(vw, vh, frameStart, destination, deadline = Infinity) {
     const { game } = this, { world } = game;
     const trim = game.lowFx || game.fxTrim;
-    if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held || (destination && !canWarmTravelArt())) return;
+    if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held || globalThis.navigator?.connection?.saveData
+      || (destination && !canWarmTravelArt())) return;
     const start = performance.now(), frameEnd = Math.min(deadline, frameStart + (trim ? 20 : 12));
     if (start >= frameEnd) return;
     const points = !destination && this._lookAhead();
@@ -2447,6 +2463,7 @@ export class Renderer {
         objects.sort((a, b) => priority(a) - priority(b));
         npcs.sort((a, b) => distance(a) - distance(b));
       }
+      game.prioritisePackRegion?.(x, y, objects);
       this._routeArt = job = { id, world, objects, npcs, obj: 0, npc: 0 };
     }
     if (job.obj >= job.objects.length && job.npc >= job.npcs.length) return;

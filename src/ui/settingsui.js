@@ -115,6 +115,8 @@ const SETTING_ALIASES = {
   'Downloadable content pack': ['download', 'automatic download', 'offline', 'artwork', 'assets', 'update download', 'preload', 'cache'],
   'Bigger menu text': ['text size', 'font size', 'large text', 'accessibility'],
   'Touch layout': ['joystick', 'button positions', 'mobile controls', 'phone controls', 'left handed', 'sensitivity', 'dead zone', 'tap to move', 'tap to walk'],
+  'Swipe between tabs': ['touch', 'gestures', 'mobile menu'],
+  'Game controller': ['gamepad', 'bluetooth', 'joystick', 'd-pad'],
   'Keyboard shortcuts (?)': ['hotkeys', 'key bindings', 'rebind controls'],
   'Minimal HUD': ['hide panels', 'hide interface'],
   'Immersive HUD': ['fade hud', 'walking interface'],
@@ -143,6 +145,8 @@ export function graphicsPreset(game) {
 /** A short line under a setting, by its label. Rows without one show just
  *  the label (Vibration keeps its own small print, .set-hint). */
 export const SETTING_NOTES = {
+  'Swipe between tabs': 'Swipe left or right inside an open menu. Swipe up or down to scroll.',
+  'Game controller': 'Use a connected gamepad for movement and combat on this device.',
   Sound: 'Every sound in the game',
   Music: 'Background music',
   Ambience: 'The sounds of the world around you',
@@ -208,6 +212,7 @@ function packSize(bytes) {
 const AUTO_PACK_KEY = 'singaporescape:content-pack-auto';
 const AUTO_PACK_RECHECK_MS = 5 * 60_000;
 const PACK_RETRIES = [15_000, 60_000, 180_000];
+const CORE_STORED = 'Core artwork installed. Free up storage to finish the full download.';
 
 /** The widget outlives a Settings rebuild so an in-flight download stays controllable. */
 export function contentPackSettings(loadApi = () => import('../contentpack.js'), game) {
@@ -215,23 +220,70 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
   el.className = 'set-content-pack';
   el.setAttribute('aria-labelledby', 'set-pack-title');
   el.innerHTML = '<h3 id="set-pack-title" tabindex="-1">Downloadable content pack</h3>'
-    + '<p>Keep artwork on this device for faster travel. Automatic updates reuse unchanged files and slow down during play.</p>'
+    + '<p>Install the hero, controls and terrain first. Nearby districts come next. You can play while the rest downloads.</p>'
     + '<label class="set-pack-auto"><input type="checkbox" checked>Download on entry and keep updated while I play</label>'
-    + '<p class="set-pack-size"></p><p class="set-pack-status" role="status"></p>'
+    + '<p class="set-pack-size"></p><p class="set-pack-space"></p><p class="set-pack-status" role="status"></p>'
+    + '<p class="set-pack-phase" hidden></p>'
     + '<progress aria-label="Content pack installation" max="1" hidden></progress>'
     + '<p class="set-pack-progress" aria-hidden="true" hidden></p>'
     + '<div class="set-pack-actions"><button type="button" class="set-pack-primary" hidden></button>'
     + '<button type="button" class="set-pack-cancel" hidden>Cancel</button>'
-    + '<button type="button" class="set-pack-remove" hidden>Remove download</button></div>';
-  const [primary, cancel, remove] = el.querySelectorAll('button');
+    + '<button type="button" class="set-pack-remove" hidden>Remove download</button>'
+    + '<button type="button" class="set-pack-pause" hidden>Pause</button></div>'
+    + '<div class="set-pack-keep set-pack-actions" hidden>'
+    + '<p role="status"></p><button type="button" hidden>Request persistent storage</button></div>';
+  const [primary, cancel, remove, pause, persist] = el.querySelectorAll('button');
   const title = el.querySelector('h3'), size = el.querySelector('.set-pack-size');
   const detail = el.querySelector('.set-pack-status'), progress = el.querySelector('progress');
   const progressText = el.querySelector('.set-pack-progress');
+  const phase = el.querySelector('.set-pack-phase'), space = el.querySelector('.set-pack-space');
+  const keep = el.querySelector('.set-pack-keep'), retention = keep.querySelector('p');
   const auto = el.querySelector('input');
   try { auto.checked = localStorage.getItem(AUTO_PACK_KEY) !== '0'; } catch { /* Keep the default for this session. */ }
   let started = false, autoRequested = false, autoInstalling = false;
   let api, status, offer, abort, operation = '', failure = '', message = '', checkedAt = 0;
   let retryTimer, retries = 0;
+  let freeBytes, persistenceRequested = false, storageTick = 0;
+
+  function showStorage() {
+    const info = [];
+    if (offer && status?.version !== offer.version) {
+      info.push(`${packSize(offer.bytes)} for a full copy`);
+      if (status?.installed) info.push('We keep the previous version until the update finishes.');
+    }
+    if (freeBytes != null) info.push(`About ${packSize(freeBytes)} available to this site`);
+    setText(space, info.join(' · '));
+  }
+
+  async function refreshStorage() {
+    const tick = ++storageTick;
+    try {
+      const estimate = await navigator.storage?.estimate?.();
+      if (tick !== storageTick) return;
+      const left = estimate?.quota - estimate?.usage;
+      freeBytes = Number.isFinite(left) ? Math.max(0, left) : undefined;
+      showStorage();
+    } catch { /* A browser may withhold its storage estimate. */ }
+    try {
+      if (!navigator.storage?.persist || persistenceRequested) return;
+      const protectedStorage = await navigator.storage.persisted?.();
+      if (tick !== storageTick || persistenceRequested) return;
+      keep.hidden = false;
+      persist.hidden = !!protectedStorage;
+      setText(retention, protectedStorage ? 'Persistent storage is enabled for this site.'
+        : 'Ask your browser to keep game files when device storage runs low.');
+    } catch { /* Persistence is optional. */ }
+  }
+
+  persist.addEventListener('click', async () => {
+    persistenceRequested = true;
+    persist.disabled = true;
+    let allowed = false;
+    try { allowed = await navigator.storage.persist(); } catch { /* Browser policy may decline. */ }
+    persist.hidden = true;
+    setText(retention, allowed ? 'Persistent storage is enabled for this site.'
+      : 'Your browser kept its usual storage policy. Downloads will still work.');
+  });
 
   function autoAllowed() {
     return auto.checked && !document.hidden && navigator.onLine !== false && !navigator.connection?.saveData;
@@ -311,25 +363,29 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     const update = installed && offer && offer.version !== status.version;
     const canDownload = offer && (!installed || update);
     const canCheck = failure === 'check' || (status?.supported && !offer);
-    if (game?.desktopDisplay) {
+    if (game) {
       game.packSummary = operation === 'download' ? 'Downloading' : operation === 'check' ? 'Checking'
         : failure ? 'Needs attention' : update ? 'Update available' : installed && offer ? 'Up to date'
+        : status?.coreVersion && status.coreVersion === offer?.version ? 'Core installed'
         : installed ? 'Installed' : status && !status.supported ? 'Unavailable' : 'Not downloaded';
     }
     const sizes = [];
     if (installed) sizes.push(`${packSize(status.bytes)} downloaded`);
-    if (canDownload) sizes.push(`${packSize(offer.bytes)} ${update ? 'after update' : 'download'}`);
+    if (canDownload && offer.coreBytes) sizes.push(`${packSize(offer.coreBytes)} core`);
+    if (canDownload) sizes.push(`${packSize(offer.bytes)} total`);
     setText(size, sizes.join(' · '));
+    showStorage();
     const saving = !operation && !failure && canDownload && auto.checked && navigator.connection?.saveData;
     setText(detail, saving ? 'Data Saver is on. You can still download manually.' : message);
     detail.classList.toggle('failed', !!failure);
     primary.hidden = !!operation || (!canDownload && !canCheck);
     setText(primary, failure === 'check' ? 'Retry check' : canCheck ? 'Check download size'
-      : failure === 'download' ? 'Retry download' : update ? 'Update download' : 'Download');
+      : failure === 'download' ? 'Retry download' : status?.partial ? 'Resume download' : update ? 'Update download' : 'Download');
     cancel.hidden = operation !== 'download';
+    pause.hidden = cancel.hidden || !navigator.locks?.request;
     remove.hidden = !!operation || !(installed || status?.partial);
     setText(remove, installed ? 'Remove download' : 'Remove partial download');
-    progress.hidden = progressText.hidden = cancel.hidden;
+    phase.hidden = progress.hidden = progressText.hidden = cancel.hidden;
     if (el.contains(active) && active.hidden) {
       const next = [cancel, primary, remove].find((button) => !button.hidden);
       (next || title).focus({ preventScroll: true });
@@ -347,9 +403,11 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     try {
       api ||= await loadApi();
       status = await api.contentPackStatus();
+      if (status.supported) refreshStorage();
       offer = status.supported ? await api.contentPackOffer() : null;
       if (offer && offer.version === status.version) retries = 0;
       message = !status.supported ? 'Downloads are unavailable in this browser.'
+        : status.coreVersion && status.coreVersion === offer?.version ? CORE_STORED
         : status.partial && offer?.version !== status.version ? 'Download interrupted. Matching artwork will be reused.'
         : !status.installed || !offer ? ''
           : offer.version === status.version ? 'Your artwork is up to date.' : 'An artwork update is available.';
@@ -366,6 +424,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     if (autoRequested) {
       autoRequested = false;
       if (offer && offer.version !== status.version) {
+        if (status.coreVersion === offer.version && freeBytes != null && freeBytes < offer.bytes - offer.coreBytes) return;
         if (autoAllowed()) return download(true);
         checkedAt = 0; // Deferred when the tab hid or Data Saver came on.
       }
@@ -382,21 +441,33 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     failure = '';
     message = status?.partial ? 'Resuming artwork download…'
       : automatic ? 'Installing artwork in the background…' : 'Installing artwork…';
-    cancel.disabled = false;
-    progress.max = offer.bytes || 1;
+    cancel.disabled = pause.disabled = false;
+    progress.max = offer.coreBytes || offer.bytes || 1;
     progress.value = 0;
-    setText(progressText, `${packSize(0)} of ${packSize(offer.bytes)}`);
+    setText(phase, offer.coreBytes ? 'Preparing core artwork' : 'Preparing artwork');
+    setText(progressText, `${packSize(0)} of ${packSize(progress.max)}`);
     paint();
-    let nextProgressAt = 0;
+    let nextProgressAt = 0, showingCore = !!offer.coreBytes;
     try {
-      status = await api.installContentPack({ automatic, game, expectedVersion: offer.version, signal: abort.signal, onProgress: ({ bytesDone, bytes }) => {
+      status = await api.installContentPack({ automatic, game, expectedVersion: offer.version, signal: abort.signal,
+        onProgress: ({ bytesDone, bytes, coreDone, coreBytes, reusedBytes }) => {
         const now = performance.now();
-        if (bytesDone < bytes && now < nextProgressAt) return;
+        const core = !!coreBytes && coreDone < coreBytes;
+        if (core === showingCore && bytesDone < bytes && now < nextProgressAt) return;
+        showingCore = core;
         nextProgressAt = now + (automatic ? 400 : 100);
-        progress.max = bytes || 1;
-        progress.value = bytesDone;
-        setText(progressText, `${Math.floor(100 * bytesDone / bytes)}% · ${packSize(bytesDone)} of ${packSize(bytes)}`);
+        progress.max = (core ? coreBytes : bytes) || 1;
+        progress.value = core ? coreDone : bytesDone;
+        const percent = Math.floor(100 * progress.value / progress.max);
+        if (game) game.packSummary = `${core ? 'Core' : 'Artwork'} ${percent}%`;
+        setText(phase, core ? 'Installing core artwork' : coreBytes ? 'Core installed · Preparing full pack' : 'Preparing artwork');
+        setText(progressText, `${percent}% · ${packSize(progress.value)} of ${packSize(progress.max)}`
+          + (reusedBytes ? ` · ${packSize(reusedBytes)} reused` : ''));
       } });
+      if (status.coreVersion && status.coreVersion === offer.version) {
+        message = CORE_STORED;
+        return;
+      }
       offer = { version: status.version, bytes: status.bytes };
       checkedAt = Date.now();
       retries = 0;
@@ -405,7 +476,8 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
       const paused = abort.signal.reason === 'pause';
       if (paused || error?.name === 'AbortError') {
         status = await api.contentPackStatus().catch(() => status);
-        message = paused && auto.checked ? 'Artwork download paused. It will resume when you’re back online in the game.'
+        message = paused ? auto.checked ? 'Artwork download paused. It will resume when you’re back online in the game.'
+          : 'Download paused. Resume here or turn automatic updates back on.'
           : 'Download cancelled.';
         checkedAt = 0;
       } else if (error?.name === 'VersionError') {
@@ -418,9 +490,9 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
         if (!autoAllowed()) checkedAt = 0;
         message = error?.name === 'QuotaExceededError' ? 'Browser storage is full. Free some space and retry.'
           : 'Could not finish the download.';
-        if (automatic && (error?.name === 'NetworkError' || error?.name === 'TypeError')) {
+        if (error?.name === 'NetworkError' || error?.name === 'TypeError') {
           status = await api.contentPackStatus().catch(() => status);
-          retryLater();
+          if (automatic) retryLater();
         }
       }
     } finally {
@@ -428,20 +500,22 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
       abort = null;
       autoInstalling = false;
       operation = '';
+      refreshStorage();
       paint();
       // A quick return can precede the end of the abort and lock release.
       if (resumeNow) requestAuto(true);
     }
   }
-  function cancelDownload() {
+  function cancelDownload(paused = false) {
     setAuto(false);
-    abort?.abort();
-    cancel.disabled = true;
-    message = 'Cancelling download…';
+    abort?.abort(paused ? 'pause' : undefined);
+    cancel.disabled = pause.disabled = true;
+    message = paused ? 'Pausing download…' : 'Cancelling download…';
     paint();
   }
   primary.addEventListener('click', () => download());
-  cancel.addEventListener('click', cancelDownload);
+  cancel.addEventListener('click', () => cancelDownload());
+  pause.addEventListener('click', () => cancelDownload(true));
   auto.addEventListener('change', () => {
     if (!auto.checked && autoInstalling) return cancelDownload();
     setAuto(auto.checked);
@@ -457,6 +531,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     paint();
     try {
       status = await api.removeContentPack();
+      refreshStorage();
       message = 'Download removed.';
     } catch {
       failure = 'remove';

@@ -81,6 +81,7 @@ import { addTripStop } from '../game/tripplanner.js';
 import { openFieldRecords, openFieldWeather } from './fieldui.js';
 import { openWardrobe } from './wardrobeui.js';
 import { installTouchLayout } from './touchlayout.js';
+import { installMobilePlay } from './mobileplay.js';
 import { EQUIP_SLOTS, canDualPair, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, takesTackleBox, corsairParang, CORSAIR_PARANG_OFFHAND } from '../game/equipment.js';
 import { itemCategory } from '../game/inventory.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, rankProgress, enchantLabel, compareEnchantOffer, masteryTypeName, STONE as UP_STONE, WARD as UP_WARD } from '../game/mastery.js';
@@ -158,6 +159,7 @@ import { desktopControls } from './deskPerformance.js';
 import { isInstalled } from '../pwa.js';
 import { mountInstallSetting } from './installation.js';
 import { settingCommand, SETTING_NOTES, deviceProfileControl, graphicsControl, contentPackSettings, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
+import { mountAwayPush } from './awayPush.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { depthRequested, keepDepth } from '../render/depthview.js';
@@ -448,6 +450,7 @@ export class UI {
     this._initCollapsibles();
 
     this._bindTabs();
+    installMobilePlay(this);
     this._showPanelView('inventory');
     this._bindChatTabs();
     this._buildCombatPanel();
@@ -1627,7 +1630,7 @@ export class UI {
     document.getElementById('sidepanel')?.classList.toggle('wide', view === 'skills');
     this.winMem?.panelShown(tab, view, previousScroll);   // restore after the new content has a height
     if (previous && view !== previous && active && !this._panelHidden(active)) {
-      swapIn(active, this.game, PANEL_VIEW_ORDER.indexOf(view) - PANEL_VIEW_ORDER.indexOf(previous));
+      swapIn(active, this.game, PANEL_VIEW_ORDER.indexOf(view) - PANEL_VIEW_ORDER.indexOf(previous), this._touchLayout?.matches);
     }
   }
 
@@ -5239,8 +5242,9 @@ export class UI {
       setup.classList.add('set-wide');
       const guide = document.createElement('p');
       guide.className = 'set-hint';
-      guide.textContent = 'Steer with one thumb and select a target with the other. Set your preferred hand, joystick response and tap-to-walk for each orientation.';
+      guide.textContent = 'Adjust the joystick, quick actions and combat buttons separately for portrait and landscape. Hold a bag item or equipped piece for details and actions.';
       group.appendChild(guide);
+      row('Swipe between tabs', this.swipeTabs.enabled, this.swipeTabs.toggle);
     }
     if (this.game.desktopDisplay) {
       heading('Desktop tools');
@@ -5273,6 +5277,10 @@ export class UI {
     });
     group.appendChild(profiles);
     index('Graphics', profiles.querySelector('select'));
+    mk('Reset performance learning', () => {
+      this.resetPerformanceLearning?.();
+      this.game.msg('Automatic graphics will learn fresh settings on this device as you play.', 'system');
+    }).classList.add('set-wide');
     const refreshDesktop = this.game.desktopDisplay ? desktopControls(this, group, index) : null;
     const frameSwitch = (label, key) => row(label, () => !!this.game[key],
       () => this.setFramePreference?.(key, !this.game[key]));
@@ -5305,6 +5313,12 @@ export class UI {
       this.setBackgroundEnabled?.(this.game.backgroundEnabled === false);
       refreshDevice?.();
     });
+    mk('Continue on server', () => this.continueOnServer?.()).classList.add('set-wide');
+    const awayHint = group.appendChild(document.createElement('p'));
+    awayHint.className = 'set-hint';
+    awayHint.textContent = 'Start an automatic activity or a batch, then hand it over before closing the game. Your character can work for up to 8 hours.';
+    this._pushCleanup?.();
+    this._pushCleanup = mountAwayPush(this, group, index);
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
     // not showing although on: paused to keep a slow moment smooth, or Low graphics.
     // A tap while paused turns it back on (and keeps it on for the visit).
@@ -5447,6 +5461,12 @@ export class UI {
     sec('Gameplay');
     mk('Keyboard shortcuts (?)', () => this.openKeyboardGuide());
     mk('Touch layout', () => this.openTouchLayout());
+    if (this.controller) {
+      this._controllerSwitch = row('Game controller', this.controller.enabled, this.controller.toggle);
+      const guide = group.appendChild(document.createElement('p'));
+      guide.className = 'set-hint';
+      guide.textContent = 'Pair a standard controller, press a button and release it. Move with the left stick or D-pad. A interacts, B goes back, X attacks and Y changes target. LB, RB, LT, RT and right stick click use skills 1–5. Select uses the quick slot. Start toggles the menu. Use touch or mouse inside menus.';
+    }
     // Tapping the dim space around a window closes it (windowease.js); some prefer the ✕ alone.
     row('Tap outside a window to close it', () => this.game.tapClose !== false, () => toggleTapClose(this.game));
     this._tipsBtn = row('Tips', () => this.game.tipsOn !== false, () => {
@@ -6034,27 +6054,37 @@ export class UI {
     el.addEventListener('mouseenter', (e) => { if (this._touchUsed) return; const h = get(); if (h) this.showTooltip(e, h, el); });
     el.addEventListener('mousemove', (e) => { if (!this._touchUsed) { clearGameTimer(this._tipLinger); this._tipLingerArmed = false; this.moveTooltip(e); } });
     el.addEventListener('mouseleave', () => this._lingerHide());
-    let timer = 0, sx = 0, sy = 0, fired = false, touching = false;
+    let timer = 0, sx = 0, sy = 0, fired = false, touching = false, moved = false;
+    const endHold = () => {
+      clearGameTimer(timer);
+      el.classList.remove('holding-item');
+    };
     const open = () => {
-      if (fired || !el.isConnected) return;   // the item was redrawn away mid-press
-      fired = true; clearGameTimer(timer);
+      endHold();
+      if (moved || fired || !touching || !el.isConnected || document.hidden) return;
       const h = get();
       if (!h) return;                         // nothing to show (an empty slot)
+      fired = true;
       this.haptics?.play?.('press');   // (haptics.js: a no-op where phones can't buzz)
       this.showTouchCard(sx, sy, h, actions ? actions() : [], el);
     };
     el.addEventListener('touchstart', (e) => {
-      this._touchUsed = true; touching = true; fired = false;
+      endHold();
+      this._touchUsed = true; touching = true; fired = false; moved = e.touches.length !== 1;
+      if (moved) return;
       const t = e.touches[0]; sx = t.clientX; sy = t.clientY;
-      clearGameTimer(timer);
+      if (actions) el.classList.add('holding-item');
       timer = setGameTimeout(open, 420);
     }, { passive: true });
     el.addEventListener('touchmove', (e) => {
       const t = e.touches[0];
-      if (Math.hypot(t.clientX - sx, t.clientY - sy) > 10) clearGameTimer(timer);
+      if (!moved && (e.touches.length !== 1 || Math.hypot(t.clientX - sx, t.clientY - sy) > 10)) {
+        moved = true;
+        endHold();
+      }
     }, { passive: true });
-    el.addEventListener('touchend', (e) => { touching = false; clearGameTimer(timer); if (fired) e.preventDefault(); });
-    el.addEventListener('touchcancel', () => { touching = false; clearGameTimer(timer); });
+    el.addEventListener('touchend', (e) => { touching = false; endHold(); if (fired && e.cancelable) e.preventDefault(); });
+    el.addEventListener('touchcancel', () => { touching = false; endHold(); });
     // Android turns a long press into a right-click: show our card instead of the menu.
     el.addEventListener('contextmenu', (e) => {
       if (!touching) return;
@@ -6066,14 +6096,34 @@ export class UI {
   showTouchCard(x, y, html, actions = [], owner = null) {
     const t = this.el.tooltip;
     this.hideContextMenu();
-    t.innerHTML = html;
+    const details = document.createElement('div');
+    details.className = 'tc-details';
+    details.innerHTML = html;
+    t.replaceChildren(details);
     if (actions.length) {
+      // The bag may change while the card is open, e.g. during auto-gather.
+      const slot = owner?._slotIndex;
+      const bagItem = () => Number.isInteger(slot) ? this.game.inventory.slotAt(slot) : null;
+      const before = bagItem();
+      const id = before?.id, quality = before?.q;
       const row = document.createElement('div');
       row.className = 'tc-actions';
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', 'Item actions');
       for (const o of actions) {
         const b = document.createElement('button');
+        b.type = 'button';
         b.textContent = o.label;
-        b.addEventListener('click', (e) => { e.stopPropagation(); this.closeTouchCard(); o.fn(); });
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.closeTouchCard();
+          const current = bagItem();
+          if (id && (current?.id !== id || current?.q !== quality)) {
+            this.game.msg('This bag slot has changed. Hold the item again.', 'system');
+            return;
+          }
+          o.fn();
+        });
         row.appendChild(b);
       }
       t.appendChild(row);
@@ -6084,6 +6134,7 @@ export class UI {
     this._tipOwner = owner;
     t.scrollTop = 0;
     this._placeItemPopup(t, { x, y, card: true });
+    swapIn(t, this.game);
     if (!this._cardCloser) {
       // Any tap outside the card closes it.
       this._cardCloser = (e) => { if (this._cardOpen && !t.contains(e.target)) this.closeTouchCard(); };
