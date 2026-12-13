@@ -74,6 +74,8 @@ const SKILL_PET_LOOK = {
   foraging: ['Sprig', 'civet'], pottery: ['Glaze', 'hawksbill_turtle'],
   tea_blending: ['Steam', 'puddle_wisp'], papermaking: ['Fold', 'heron'],
   kopi_brewing: ['Susu', 'puddle_wisp'], kueh_making: ['Ondeh', 'chicken'],
+  freeganism: ['Kawan', 'house_crow'],
+  parenting: ['Pipi', 'slow_loris'],
 };
 const FAMILY_NPC = new Map();
 for (const id of ALL_MONSTER_IDS) { const f = getNpc(id).family; if (f && !FAMILY_NPC.has(f)) FAMILY_NPC.set(f, id); }

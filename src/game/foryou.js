@@ -41,7 +41,7 @@ const nodeSkills = new Set(Object.values(GATHER_SKILL));
 /** Rough XP an hour from `xp` an action in `skill` at your level. */
 export function xpPerHour(game, skill, xp) {
   const each = game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, xp, 'resource') : xp * XP_RATE * LIFE_XP_BOOST * resourceXpMult(skill);
-  const handPicked = skill === 'foraging' || skill === 'farming';
+  const handPicked = skill === 'foraging' || skill === 'farming' || skill === 'freeganism';
   const pace = handPicked ? GATHER_RATE_MULT : nodeSkills.has(skill) ? GATHER_SPEED : MAKE_SPEED;
   return Math.round(each * TICKS_AN_HOUR * pace);
 }

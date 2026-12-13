@@ -258,11 +258,11 @@ export function drawClassEffect(ctx, e, ox, oy, detail = !e.low) {
 }
 
 /** The lasting looks: the ward round you, stored Wrath, and brands on foes. */
-export function drawClassAuras(ctx, game, ox, oy, timeMs = 0, pj = null) {
+export function drawClassAuras(ctx, game, ox, oy, timeMs = 0, pj = null, heroCentre = null) {
   const p = game.player;
   if (!p?.alive) return;
   const calm = !motionOK(game);
-  const c = p.renderCenter(), x = c.x - ox, y = c.y - oy;
+  const c = heroCentre || p.renderCenter(), x = c.x - ox, y = c.y - oy;
   if (pj) applyRow(ctx, pj, y + 12);   // the depth view: at your row (the caller puts it back)
   // Grace's ward: a soft golden bubble, fuller the more it holds.
   if (p.ward > 0) {

@@ -14,15 +14,12 @@
 // one tap goes and starts it (game/quickbar.js startLifeSkill). While the
 // gathering card shows, its own "Life skills ›" opens that grid, so the small
 // button stands down (styles/dock.css).
-import { QB_ACTIONS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutPlan, startLifeSkill } from '../game/quickbar.js';
-import { getItem } from '../data/items.js';
+import { QB_ACTIONS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutPlan, startLifeSkill, lifeAutoPlan, activeLifeAuto } from '../game/quickbar.js';
+import { autoIntent, autoPreviewHTML, lifeDetail, runAutoControl } from './lifeautoui.js';
 import { QUESTS } from '../data/quests.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { levelProgress, maxLevelFor } from '../data/xp.js';
 import { QUICK_SLOT_KEYS, shortcutChord, shortcutLabel } from '../data/keyboard.js';
-import { makeCap } from '../game/autoprocess.js';
-import { canMake, TOOL_NAMES } from '../game/skillguide.js';
-import { recipeDetails } from './stationui.js';
 import { openCompendium } from './codexui.js';
 import { itemIconSVG, skillIconSVG, tabIconSVG, uiIconHTML, playIconHTML, glyphArtHTML } from '../render/icons.js';
 
@@ -85,26 +82,6 @@ function barPreview(bar, labels, bindings) {
     + group('Visible on bar', visible) + group('Shortcut only', hidden) + '</div>';
 }
 
-// "Make all" can continue through several recipes, and a cook can burn.
-// Show batches the bag covers for the first job, never a promised yield.
-function lifeDetail(game, skill, plan) {
-  const material = (id, n) => `${getItem(id).name} ×${n.toLocaleString('en-GB')}`;
-  if (plan.first) {
-    const { type, recipe, rawId } = plan.first;
-    const first = recipeDetails(game, skill, type, rawId || recipe);
-    const n = Math.min(makeCap({}), first.batches);
-    const inputs = first.inputs.map(({ id, qty }) => material(id, qty * n));
-    return `<strong>${esc(first.label)} · ${n.toLocaleString('en-GB')} ${n === 1 ? 'batch' : 'batches'}</strong>${esc(inputs.join(' · '))}`;
-  }
-  if (plan.example) {
-    const { inputs, tool } = canMake(game, plan.example);
-    const missing = inputs.filter((i) => i.bag < i.qty).map((i) => material(i.id, i.qty - i.bag));
-    if (!tool) missing.push(TOOL_NAMES[plan.example.tool] || plan.example.tool);
-    if (missing.length) return `<strong>For ${esc(getItem(plan.example.output.id).name)}</strong>Bring ${esc(missing.join(' · '))}`;
-  }
-  return esc(plan.detail || plan.hint);
-}
-
 /** True when a key press belongs to a text box, not the game. */
 export const typing = (t) => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 
@@ -118,6 +95,7 @@ export class QuickBar {
     ui.openCompendium ??= (article = null) => openCompendium(ui, article);
     ui.openLifeSkills ??= () => this.openLife();
     quickbarOf(this.game);
+    this.game.bus.on('tick', () => ui.modal?.syncLifeAuto?.());
     for (const ev of ['quickbar', 'autobattle', 'autogather', 'autoquest', 'shortcuts']) this.game.bus.on(ev, () => this.render());
     // Auto quest can finish the chosen quest while a slot picker is open.
     for (const ev of ['primaryquest', 'quest']) this.game.bus.on(ev, () => {
@@ -220,18 +198,66 @@ export class QuickBar {
    *  (the Skills tab's bar) and its action. The whole card is the button. */
   openLife() {
     const g = this.game;
+    let auto = false, message = '';
     const draw = (body) => {
-      body.innerHTML = '<div class="modal-hint">Gathering follows your saved picks for each skill. With no picks, it uses the best safe spot. Make all uses every recipe you can make at that station. The card shows the first recipe and its materials.</div>'
-        + '<div class="life-grid">' + LIFE_SHORTCUTS.map((s) => {
-          const level = g.skills.level(s), plan = lifeShortcutPlan(g, s), top = level >= maxLevelFor(s);
+      const skills = auto ? LIFE_SHORTCUTS.filter((s) => SKILL_BY_ID[s].group !== 'combat') : LIFE_SHORTCUTS;
+      const active = activeLifeAuto(g), care = g.parenting?.auto;
+      const running = [active, care && 'parenting'].filter(Boolean);
+      const hint = auto
+        ? 'Tap a skill to start. Make all can use several recipes at the same station. Tap a running skill to stop it.'
+        : 'Gathering follows saved picks or the best safe spot. Make all uses every recipe you can make at that station. The card shows the first recipe and its materials.';
+      body.innerHTML = '<div class="life-modes" role="group" aria-label="Life skill actions">'
+        + `<button type="button" data-life-mode="shortcuts" aria-pressed="${!auto}">Shortcuts</button>`
+        + `<button type="button" data-life-mode="auto" aria-pressed="${auto}">Auto${running.length ? ' · On' : ''}</button></div>`
+        + running.map((skill) => `<div class="life-auto-guide"><div class="life-auto-summary"><b>${esc(SKILL_BY_ID[skill].name)}</b><small>Auto running</small></div>`
+          + `<button type="button" class="wm-go" data-life-stop="${esc(skill)}" aria-label="Stop Auto for ${esc(SKILL_BY_ID[skill].name)}">Stop Auto</button></div>`).join('')
+        + `<div class="modal-hint">${hint}</div><div class="life-auto-feedback" role="status">${esc(message)}</div>`
+        + '<div class="life-grid">' + skills.map((s) => {
+          const level = g.skills.level(s), plan = auto ? lifeAutoPlan(g, s) : lifeShortcutPlan(g, s), top = level >= maxLevelFor(s);
           const pct = Math.round(levelProgress(g.skills.xp?.[s] ?? 0, maxLevelFor(s)) * 100);
-          return `<button type="button" class="life-btn" data-life="${esc(s)}" title="${esc(plan.hint)}">`
+          const action = auto && plan.active ? 'Stop Auto' : auto && plan.blocked ? 'See requirements' : plan.action;
+          const intent = auto ? ` data-life-auto="${autoIntent(plan)}"` : '';
+          return `<button type="button" class="life-btn" data-life="${esc(s)}"${intent} title="${esc(plan.hint)}">`
             + `<span class="life-ic">${skillIconSVG(s, 64)}</span><span class="life-lv">Lv ${level}</span>`
-            + `<span class="life-txt"><b>${esc(SKILL_BY_ID[s]?.name || s)}</b><small>${lifeDetail(g, s, plan)}</small></span>`
+            + `<span class="life-txt"><b>${esc(SKILL_BY_ID[s]?.name || s)}</b><small>${auto ? autoPreviewHTML(g, s, plan) : lifeDetail(g, s, plan)}</small></span>`
             + `<span class="life-xp" title="${top ? 'Top level' : `${pct}% of the way to level ${level + 1}`}"><i style="width: ${pct}%"></i></span>`
-            + `<span class="life-go${plan.blocked ? ' life-check' : ''}">${esc(plan.action)}</span></button>`;
+            + `<span class="life-go${plan.blocked ? ' life-check' : ''}">${esc(action)}</span></button>`;
         }).join('') + '</div>';
+      const redraw = (selector) => {
+        const scroll = body.scrollTop;
+        draw(body);
+        body.scrollTop = scroll;
+        if (selector) body.querySelector?.(selector)?.focus({ preventScroll: true });
+      };
+      // Route planning is relatively expensive. Refresh on a change of job,
+      // never on every tick or each item picked up.
+      if (this.ui.modal) this.ui.modal.syncLifeAuto = () => {
+        if (active === activeLifeAuto(g) && care === g.parenting?.auto) return;
+        const skill = body.ownerDocument?.activeElement?.dataset?.life;
+        message = '';
+        redraw(skill && `[data-life="${skill}"]`);
+      };
+      body.querySelectorAll('[data-life-mode]').forEach((b) => b.addEventListener('click', () => {
+        auto = b.dataset.lifeMode === 'auto';
+        message = '';
+        redraw(`[data-life-mode="${b.dataset.lifeMode}"]`);
+      }));
+      body.querySelectorAll('[data-life-stop]').forEach((b) => b.addEventListener('click', () => {
+        message = runAutoControl(this.ui, b.dataset.lifeStop, 'stop');
+        redraw('[data-life-mode][aria-pressed=true]');
+      }));
       body.querySelectorAll('.life-btn').forEach((b) => b.addEventListener('click', () => {
+        if (auto) {
+          const { life, lifeAuto } = b.dataset;
+          if (lifeAuto === 'check') {
+            this.ui.openSkillGuide(life, { back: this.ui.rememberModal?.(b) });
+            return;
+          }
+          const modal = this.ui.modal;
+          message = runAutoControl(this.ui, life, lifeAuto);
+          if (modal === this.ui.modal) redraw(`[data-life="${life}"]`);
+          return;
+        }
         this.ui.closeModal?.();   // first: lighting a fire asks how many logs in a window of its own
         startLifeSkill(g, b.dataset.life, this.ui);
       }));

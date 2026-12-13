@@ -246,6 +246,24 @@ export class World {
     return this._gatheringOrigins.get(this.idx(x, y));
   }
 
+  /** Retire duplicate single-tile sources in one pass at the end of generation.
+   *  Older coordinates (including those from before a move) still resume work. */
+  mergeGatheringNodes(replacements) {
+    if (!replacements.size) return;
+    for (const [tile, obj] of this._gatheringOrigins) {
+      if (replacements.has(obj)) this._gatheringOrigins.set(tile, replacements.get(obj));
+    }
+    for (const [obj, kept] of replacements) {
+      const i = this.idx(obj.x, obj.y);
+      this.rememberGatheringOrigin(kept, obj);
+      this.objectByTile.delete(i);
+      this.baseBlocked[i] = Number(this.terrain[i] === TERRAIN.WATER && !this.boardwalkAt(obj.x, obj.y));
+    }
+    this.objects = this.objects.filter((o) => !replacements.has(o));
+    this._oix = this._walkComponents = null;
+    this._objRev = (this._objRev || 0) + 1;
+  }
+
   /** Re-anchor a single-tile gathering node while preserving old work coordinates. */
   moveGatheringNode(o, x, y) {
     const from = this.idx(o.x, o.y), to = this.idx(x, y);

@@ -58,7 +58,7 @@ export async function contentPackStatus() {
 }
 
 async function fetchPackInfo(scope, path, signal) {
-  const response = await fetch(new URL(path, scope), { signal, cache: 'no-store', redirect: 'error' });
+  const response = await fetch(new URL(path, scope), { signal, cache: 'no-store', redirect: 'error', priority: 'low' });
   if (response.status !== 200) throw new Error('The content pack is unavailable right now.');
   const info = await response.json().catch(() => null);
   stopIfAborted(signal);
@@ -123,9 +123,12 @@ async function clearUnusedBodies(storage, scope, ...keep) {
   await Promise.all(keys.filter((key) => key.startsWith(prefix) && !keep.includes(key)).map((key) => storage.delete(key)));
 }
 
-function refreshWorkerPack() {
+function refreshWorkerPack(updated = false) {
   try {
     navigator.serviceWorker.controller?.postMessage({ type: 'awa-content-pack-changed' });
+    // A long-lived tab can install the next deploy's media before the browser
+    // picks up its worker. Only a matching worker may serve the new pack.
+    if (updated) navigator.serviceWorker.getRegistration?.().then((reg) => reg?.update()).catch(() => {});
   } catch { /* A restarting worker will read the stored record. */ }
 }
 
@@ -147,6 +150,35 @@ function downloadPlan({ files, parts }) {
   return plan;
 }
 
+async function matchesHash(body, expected) {
+  const digest = await crypto.subtle.digest('SHA-256', await body.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('') === expected;
+}
+
+// Old installs store individual media rather than the original .bin. Rebuild
+// one part at a time in the new manifest's exact order, then verify its bytes
+// just like a network download. This also works when part boundaries move.
+async function cachedPart(storage, cacheName, part, scope, signal) {
+  if (!cacheName || !part.hash) return null;
+  const files = [];
+  try {
+    for (const file of part.files) {
+      stopIfAborted(signal);
+      const response = await storage.match(new URL(file.url, scope).href, { cacheName });
+      if (response?.status !== 200) return null;
+      const media = await response.blob();
+      if (media.size !== file.bytes) return null;
+      files.push(media);
+    }
+    stopIfAborted(signal);
+    const body = new Blob(files);
+    return await matchesHash(body, part.hash) ? body : null;
+  } catch {
+    stopIfAborted(signal);
+    return null; // A partial, evicted or unreadable cache is safe to redownload.
+  }
+}
+
 async function fetchPart(part, scope, version, signal) {
   const request = new URL(part.url, scope);
   request.searchParams.set(INSTALL_QUERY, version);
@@ -156,15 +188,11 @@ async function fetchPart(part, scope, version, signal) {
   }
   const body = await response.blob();
   if (body.size !== part.bytes) throw new Error('A content pack file was incomplete. Try again.');
-  if (part.hash) {
-    const digest = await crypto.subtle.digest('SHA-256', await body.arrayBuffer());
-    const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-    if (hash !== part.hash) throw new Error('A content pack download was damaged. Try again.');
-  }
+  if (part.hash && !await matchesHash(body, part.hash)) throw new Error('A content pack download was damaged. Try again.');
   return body;
 }
 
-async function downloadFiles(cache, scope, manifest, signal, onProgress, saved) {
+async function downloadFiles(cache, scope, manifest, signal, onProgress, { storage, staged, previous }) {
   const plan = downloadPlan(manifest);
   const transfer = new AbortController();
   const cancel = () => transfer.abort();
@@ -182,13 +210,15 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, saved) 
     try {
       while (!transfer.signal.aborted && next < plan.length) {
         const part = plan[next++];
-        if (saved && part.files.every((file) => saved.has(new URL(file.url, scope).href))) {
+        if (staged && await cachedPart(storage, staged, part, scope, transfer.signal)) {
           bytesDone += part.bytes;
           filesDone += part.files.length;
           report();
           continue;
         }
-        const body = await fetchPart(part, scope, manifest.version, transfer.signal);
+        const reused = await cachedPart(storage, previous, part, scope, transfer.signal);
+        stopIfAborted(transfer.signal);
+        const body = reused || await fetchPart(part, scope, manifest.version, transfer.signal);
         let offset = 0;
         for (const file of part.files) {
           stopIfAborted(transfer.signal);
@@ -210,8 +240,10 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, saved) 
   try {
     stopIfAborted(signal);
     report();
-    // Bound memory on phones and leave connections free for gameplay.
-    await Promise.all(Array.from({ length: Math.min(manifest.parts ? 2 : 4, plan.length) }, worker));
+    // Only one part in memory while reading, hashing and restaging old media.
+    // A first install can overlap two low-priority network transfers.
+    const parallel = previous || staged ? 1 : manifest.parts ? 2 : 4;
+    await Promise.all(Array.from({ length: Math.min(parallel, plan.length) }, worker));
     stopIfAborted(signal);
     if (failure) throw failure;
   } finally {
@@ -219,10 +251,15 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, saved) 
   }
 }
 
-export function installContentPack({ signal, onProgress, automatic = false } = {}) {
+export function installContentPack({ signal, onProgress, automatic = false, expectedVersion } = {}) {
   return writePack(signal, async (storage, scope, locked) => {
-    const manifest = await fetchManifest(scope, signal);
     const previous = await installedRecord(storage, scope);
+    // Another tab may have finished this very update while we waited for its lock.
+    if (expectedVersion && previous?.version === expectedVersion) return status(true, previous);
+    const manifest = await fetchManifest(scope, signal);
+    if (expectedVersion && manifest.version !== expectedVersion) {
+      throw new DOMException('The published content pack changed.', 'VersionError');
+    }
     if (previous?.version === manifest.version) {
       refreshWorkerPack();
       return status(true, previous);
@@ -244,8 +281,19 @@ export function installContentPack({ signal, onProgress, automatic = false } = {
     const record = { version: manifest.version, bytes: manifest.bytes, cacheName };
     try {
       const cache = await storage.open(cacheName);
-      const saved = resume ? new Set((await cache.keys()).map((request) => request.url)) : null;
-      await downloadFiles(cache, scope, manifest, signal, onProgress, saved);
+      await downloadFiles(cache, scope, manifest, signal, onProgress, {
+        storage, staged: resume ? cacheName : null, previous: previous?.cacheName,
+      });
+      if (!locked) {
+        const latest = await installedRecord(storage, scope);
+        if (latest?.cacheName !== previous?.cacheName) {
+          // A newer install or removal won the race in a browser without Web Locks.
+          if (!latest) throw new DOMException('The download was removed.', 'AbortError');
+          if (latest.version !== manifest.version) throw new DOMException('The installed pack changed.', 'VersionError');
+          await storage.delete(cacheName).catch(() => {});
+          return status(true, latest);
+        }
+      }
       const index = await storage.open(INDEX_CACHE);
       stopIfAborted(signal);
       await index.put(recordURL(scope), new Response(JSON.stringify(record)));
@@ -253,7 +301,7 @@ export function installContentPack({ signal, onProgress, automatic = false } = {
       await storage.delete(cacheName).catch(() => {});
       throw error;
     }
-    refreshWorkerPack();
+    refreshWorkerPack(true);
     if (previous) await storage.delete(previous.cacheName).catch(() => {});
     return status(true, record);
   });

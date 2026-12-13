@@ -2,6 +2,8 @@
 // replacing the old emoji rendering. Everything is drawn relative to a centre
 // point (cx, cy) with the entity's "feet" near cy + 13.
 import { BESTIARY_ART_REVISION, MONUMENT_ART_BOX } from '../config.js';
+import { SHOPFRONTS } from './shopfronts.js';
+import { drawStreetArt } from './streetArt.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
 import { drawFoliage, foliageArt, foliageKind, FOLIAGE_BASE_PIXELS } from './foliage.js';
 import { rasterDensity } from './raster.js';
@@ -51,6 +53,7 @@ import { FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { FIELD_BOSS_ART, FIELD_SPECIES_ART } from '../data/fieldEncounters.js';
 import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
 import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
+import { drawReclaimSite } from './reclaimart.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
 
@@ -3087,7 +3090,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
 // ================= OBJECTS =================
 // Objects that never animate are cached as bitmaps; trees too, with their
 // sway applied as a gentle lean about the trunk base.
-const CACHED_OBJECTS = new Set(['tree', 'anvil', 'craft', 'bank', 'rest', 'agility', 'stall', 'transport', 'scenery', 'restore']);
+const CACHED_OBJECTS = new Set(['tree', 'anvil', 'craft', 'bank', 'rest', 'agility', 'stall', 'transport', 'scenery', 'restore', 'reclaim']);
 
 // Painted world art (assets/world/<key>.webp): trees and their stumps, ore
 // rocks, stations, stalls, agility obstacles, scenery, fishing spots and Hunter
@@ -3393,6 +3396,8 @@ export function worldArtBox(obj, time = 0, out = {}, picking = false) {
  *  known before the picture loads, so the depth view can pass over one far
  *  out of view without asking for it. Null when it has no picture. */
 export function worldArtMax(obj, time = 0) {
+  if (obj.def?.type === 'reclaim') return [40, 42, 14];
+  if (obj.def?.type === 'foodcounter') return obj.compact ? [80, 58, 12] : [102, 74, 12];
   const key = worldArtKey(obj, time);
   return (key && WORLD_ART[key]) || null;
 }
@@ -3577,6 +3582,7 @@ function orchidPotArt(obj) {
 // fishing spot's fish shows (drawCatchBadge).
 export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still = false, upperAlpha = 1, light = null, bend = 0, smallRaster = low, closeFishing = false) {
   const t = obj.def.type;
+  if (t === 'foodcounter') return drawStreetArt(ctx, SHOPFRONTS[obj.def.chain], cx, cy + 12, 116, 84, obj.compact ? .69 : .88);
   if (t === 'rock') return drawMiningRockSprite(ctx, obj, cx, cy, low);
   if (t === 'dive') {
     drawDiveWorldBed(ctx, obj, cx, cy);
@@ -3835,6 +3841,7 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
   const t = obj.def.type;
   switch (t) {
     case 'tree': return tree(ctx, obj.objId, obj.depleted, cx, cy, time);
+    case 'reclaim': return drawReclaimSite(ctx, obj, cx, cy);
     case 'fishing': return fishing(ctx, cx, cy, time);
     case 'fire': {
       // A bonfire (more logs piled on, bonfire.js) is drawn bigger, from its base.

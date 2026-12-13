@@ -59,7 +59,7 @@ export const AUTO_PILLS = {
 // The activity card's status verb for each life skill: the game's own
 // gathering verbs (GATHER_VERBS in game.js) without their "at", and the rest.
 const LIFE_VERBS = { woodcutting: 'Chopping', mining: 'Mining', fishing: 'Fishing', thieving: 'Stealing',
-  foraging: 'Foraging', hunter: 'Hunting', diving: 'Diving', archaeology: 'Digging', farming: 'Tending plots',
+  foraging: 'Foraging', freeganism: 'Reclaiming', hunter: 'Hunting', diving: 'Diving', archaeology: 'Digging', farming: 'Tending plots',
   firemaking: 'Lighting fires', cooking: 'Cooking', smithing: 'Smithing', crafting: 'Crafting', agility: 'Running',
   beekeeping: 'Tending', songbirds: 'Training', kampong_keeping: 'Tending', orchids: 'Growing', wau: 'Flying',
   hawkering: 'Serving', kopi_brewing: 'Brewing', kueh_making: 'Making kueh' };

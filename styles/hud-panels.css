@@ -1192,26 +1192,22 @@ body > #acct-overlay {
   #modal-body .rc-table :is(th, td) { padding-inline: 2px; }
 }
 
-/* The worn-gear grid on the Gear tab (December 2026): 44px slots in a 224px
-   grid, so in a wide menu it sat small in the middle and each slot's mastery
-   and refine badge ("GM★12") ran over its neighbours. The slots are the bag's
-   squares now (--bag-cell, four to a row), the picture fills most of each, and
-   the badges are the bag's small corner tags. */
+/* Allow up to four worn pieces per row. Drop a column before the labels
+   and three progress indicators run into each other on a phone. */
 #game-root #sidepanel #equipment-layout {
   width: min(100%, calc(4 * 1.25 * var(--bag-cell) + 30px));
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(92px, calc(25% - 7.5px))), 1fr));
   gap: 10px;
   margin: 8px auto 12px;
 }
 #game-root #sidepanel #equipment-layout .equip-slot {
   width: 100%;
   height: auto;
-  aspect-ratio: 1;
+  aspect-ratio: 1 / 1.12;
   padding: 0;
   overflow: hidden;
 }
 #game-root #sidepanel #equipment-layout .equip-slot > :is(img, svg) { width: 80%; height: 80%; object-fit: contain; }
-#game-root #sidepanel #equipment-layout .equip-slot:has(> .up-badge) > :is(img, svg) { width: 72%; height: 72%; margin-bottom: 18%; }
 #game-root #sidepanel #equipment-layout .equip-slot.empty {
   font-size: var(--fs-cap);
   line-height: 1.1;
@@ -1228,22 +1224,6 @@ body > #acct-overlay {
 /* The ▲ / ▼ sticker (gearcompare.css .gm-badge): a fixed size per square, about
    a quarter of it, so it stays a corner mark however wide the bag is. */
 #game-root #sidepanel #inventory-grid .inv-slot :is(.gear-up, .gear-down) { --gm-size: clamp(18px, 24cqi, 24px); }
-/* Its mastery rank and refine level ("GM ★15") read as a bar along the foot of
-   the slot, about a sixth of the slot's height (the owner couldn't read it). */
-#game-root #sidepanel #equipment-layout .equip-slot .up-badge {
-  inset: auto 3px 3px 3px;
-  z-index: 2;
-  max-width: none;
-  padding: 1px 3px;
-  border-width: 1px;
-  border-radius: 7px;
-  font-size: max(12px, calc(var(--bag-cell) * 0.17));
-  line-height: 1.2;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: clip;
-}
 
 /* The HUD on a large screen (December 2026, the owner's ask): on a 2000px-plus
    window the minimap, objective card, log and bottom dock kept their laptop
@@ -1295,7 +1275,6 @@ body > #acct-overlay {
 /* Wrappers carry the A-Worthy glint or the rod's role badge. Give the wrapper
    the same share of the slot as a bare image, and scale only the artwork. */
 #game-root #sidepanel #equipment-layout .equip-slot > :is(.aworthy-icon, .rod-item-icon) { width: 80%; height: 80%; }
-#game-root #sidepanel #equipment-layout .equip-slot:has(> .up-badge) > :is(.aworthy-icon, .rod-item-icon) { width: 72%; height: 72%; margin-bottom: 18%; }
 #game-root #sidepanel #inventory-grid .inv-slot .icon > :is(.aworthy-icon, .rod-item-icon),
 #modal-body .item-grid.shop .item-cell > span:first-child :is(.aworthy-icon, .rod-item-icon) { width: 100%; height: 100%; }
 :is(#game-root #sidepanel #equipment-layout .equip-slot, #game-root #sidepanel #inventory-grid .inv-slot .icon, #modal-body .item-grid.shop .item-cell > span:first-child) > :is(.aworthy-icon, .rod-item-icon) > img {

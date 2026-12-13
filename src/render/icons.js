@@ -142,6 +142,61 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     <circle cx="7" cy="11.6" r=".9" fill="#5a544c"/>`;
 
   // ---- Hawker food ----
+  // Neighbourhood snacks use the same inked vectors in the bag and on the ground.
+  I.crispy_chicken_burger = `
+    <path d="M2.5 15H21.5Q22 21.7 16.4 21.7H7.6Q2 21.7 2.5 15Z" fill="#dd752a" stroke="${OL}" stroke-width="1.1"/>
+    <path d="M3.2 16H20.9Q19.7 20 14 20H7Q4 20 3.2 16Z" fill="#f8b554"/>
+    <path d="M2.4 12.5L5.5 11.1L18.4 11.4L21.6 12.7Q23.7 13.1 22 15.2L20 15.7Q19.2 18.1 16.1 16.7L13.2 17.5L9.6 16.8Q6.4 18.2 5.1 16.3L2.4 16Q.2 14.6 2.4 12.5Z" fill="#b44e23" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M2.5 13.9L4 12.9L6.8 13.2L10 12.4L15 13.6L21.7 13.1L20.3 14.9L17 14.6L15 16L12.9 14.7L9.5 15.7L7.1 14.6L5.2 15.4Z" fill="#f69931"/>
+    <path d="M3.3 10H21L19.4 13.3L8 12.6L4.3 13Z" fill="#ef5240" stroke="${OL}" stroke-width=".8"/>
+    <path d="M2.7 8.4H21.5Q24 11.4 20.2 11.6Q18.1 10.7 17.2 11.7Q15.7 13.2 13.5 11.7Q11.5 10.5 9.3 11.7L7 12.3L4.5 10.9Q-.1 12.4 2.7 8.4Z" fill="#86c94a" stroke="${OL}" stroke-width=".95"/>
+    <path d="M2.1 8.5C2.4 0 21.6 0 21.9 8.5Q21.9 10 19 10H5Q2.1 10 2.1 8.5Z" fill="#ed9135" stroke="${OL}" stroke-width="1.1"/>
+    <path d="M3 8.3C4 1.7 17.5 1 20.4 7.4Q12 5.9 3 8.3Z" fill="#ffbe56"/>
+    <path d="M6.1 6.3L7.4 5.5M9.8 4.5L11 4.8M12.7 6.8L13.6 6M15 4.8L16.1 5.4M17.4 7.6L18.6 7.8" fill="none" stroke="#fff0bf" stroke-width="1.05" stroke-linecap="round"/>`;
+  I.golden_fries = `
+    <g stroke="${OL}" stroke-width="1" stroke-linejoin="round">
+      <path d="M6 15L1.4 6.2L4.2 4.8L7.9 12L6.3 2.9L9.3 2.3L11.1 12L11.2 4.3L14.1 4.2L14.2 12L16.6 2.2L19.5 3L17.2 12L20.2 5.6L22.8 7L18.8 16Z" fill="#e7a12c"/>
+      <path d="M7.3 15L5.7 6.7L8.7 6L10.3 13L10.2 1.6L13.2 1.5L13.4 13.4L15.5 6L18.6 7L16.4 16Z" fill="#ffcf45"/>
+      <path d="M2 9.7Q12 15.5 22 9.7L19.6 21.2Q12 23.5 4.4 21.2Z" fill="#e44e41"/>
+    </g>
+    <path d="M3 6.4L5 10M7.5 7.6L8.1 10.6M11.5 3V10.9M16.5 7.6L15.6 11" stroke="#fff19f" stroke-width="1.05" stroke-linecap="round"/>
+    <path d="M18.7 12L17 21.3L19.1 20.8L21.3 10.8Z" fill="#a52d36"/>
+    <path d="M4 11.9L5.6 19.8" stroke="#ff9673" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M12 13.6L13.2 15.7L15.9 16.1L14 17.9L14.4 20.4L12 19.2L9.6 20.4L10 17.9L8.1 16.1L10.8 15.7Z" fill="#ffda6b"/>`;
+  I.crunchy_drumstick = `
+    <path d="M9.6 12.5L5.3 16.2C1 14.7-.1 20.3 4 20C3.7 24.2 9.3 23.1 7.9 18.8L12.3 15Z" fill="#f9edcf" stroke="${OL}" stroke-width="1.1"/>
+    <path d="M5.4 19.4L9.6 15L10.5 15.7L7 18.9Q7.8 21.7 5.5 21.6Q6.1 20.7 5.4 19.4Z" fill="#d4b587"/>
+    <path d="M6.4 14.4Q4.6 12.5 6.8 10.8L7.3 8.2L9.5 7.1Q9.8 3.8 13.1 3.5Q14 1.1 17.1 2.3L19.6 2.7L20.2 4.7Q23.4 5.9 21.7 9.1Q23.1 12.1 19.8 13.5L18.7 15.4L16.5 15.6L14.9 17Q12.8 16.5 11.2 17.9Q7.9 18.1 6.4 14.4Z" fill="#c45a20" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M7.1 13.7L7.7 10.9L9.1 10L9.4 8L10.9 7.7L11.4 5.6L14.2 4.4L15 3.1L18.5 3.9L18.1 6.4L20 6.9L19.6 9.4L16.5 9.9L15.7 12L13.9 11.6L11.8 14.5L9.3 13.9L8.8 15.3Z" fill="#ee9130"/>
+    <path d="M9.2 10.5L11 9.2L11.6 11M12.5 6.5L14.6 5.3L15.9 6.2M14 10L15.3 9M9.6 12.8L10.3 12.6" fill="none" stroke="#ffd96b" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M16.7 12.8L18.2 11.1M11.8 15.7L13.6 14.4M19.6 8L20.4 8.8" stroke="#964520" stroke-width="1.1" stroke-linecap="round"/>`;
+  I.potato_curry_puff = `
+    <g transform="rotate(-19 12 12)" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M1.5 14C2 8.3 5.4 4.6 12 4.6S22 8.3 22.5 14Q23.5 16.2 21.2 17Q20.6 19 18.1 18.4Q16.6 20.4 14.3 19.2Q12.5 20.9 10.4 19.3Q8 20.5 6.5 18.7Q4 19.5 3 17Q.4 16.5 1.5 14Z" fill="#cb6426" stroke="${OL}" stroke-width="1.1"/>
+      <path d="M2.3 13.8C3 2.6 19.6 2.1 21.7 13.6C17 17.1 6.5 17.2 2.3 13.8Z" fill="#f4a938"/>
+      <path d="M4.1 12C6 6 13 4.2 17.6 8.2Q11.4 7.1 8.7 11.5Z" fill="#ffce62"/>
+      <path d="M3 14.6L4.1 16.1M5.6 15.7L7.4 17.8M9 16.4L10.6 18.4M12.8 16.5L14.6 18.2M16.3 16L18 17.4M19.2 15L20.8 16" stroke="#ffd170" stroke-width="1.35"/>
+      <path d="M8.2 9L7.1 11.1M12.6 8.1L11.4 10.5M16.5 9L15.5 11.1" stroke="#bf6525" stroke-width="1.2"/>
+    </g>`;
+  I.fresh_soya_milk = `
+    <path d="M4.7 7.5L6.6 20.6Q12 23.8 17.4 20.6L19.3 7.5Z" fill="#fff0c7" stroke="${OL}" stroke-width="1.1"/>
+    <path d="M16 8.7L15.2 18Q13.3 21 7.1 19.9Q11.9 22.7 16.9 20.2L18.7 8Z" fill="#dec587"/>
+    <path d="M6.9 9L7.8 17" stroke="#fffadc" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M4 6H20L20.3 8.1Q12 11.7 3.7 8.1Z" fill="#49a981" stroke="${OL}" stroke-width="1"/>
+    <ellipse cx="12" cy="6" rx="8" ry="2.2" fill="#b6f2c2" stroke="${OL}" stroke-width="1"/>
+    <path d="M12.3 6L15.5 1.1L17.3 1.9L14.4 6.5Z" fill="#ec8658" stroke="${OL}" stroke-width=".85" stroke-linejoin="round"/>
+    <path d="M9.5 14.5Q7.6 11.6 9.8 11C11.5 10.5 11.3 13.6 13.1 13.2Q15.7 12.7 15.3 15.5Q14.8 19.2 11.7 18.7Q8.3 18.3 9.5 14.5Z" fill="#f3c04e" stroke="#965c2b" stroke-width=".85"/>
+    <path d="M11.7 13.1Q12.6 9.8 16.1 10.7Q15 13.8 11.7 13.1Z" fill="#388b57"/>
+    <ellipse cx="11" cy="15.3" rx=".7" ry="1" fill="#fff2ac"/>`;
+  I.red_bean_pancake = `
+    <path d="M2 11C2 4.1 17.2 1.2 21.3 7.2L22 12.9Q22.6 18.7 15 20.3Q5.2 22.6 2.3 16Z" fill="#c47636" stroke="${OL}" stroke-width="1.1"/>
+    <path d="M3 14.4Q4 16 8 16.4L13 13L21.2 12.5L21.4 15Q19.3 18.7 13.6 19.6L9.1 19.8Q4.1 18.9 3 14.4Z" fill="#ffd980"/>
+    <path d="M8 17.2Q9 15.5 12.9 14L21.1 12Q22 14.3 19.8 15.5Q17.7 16.4 15.1 16.8L12.7 16.4Q8 19 8 17.2Z" fill="#862942" stroke="${OL}" stroke-width=".85"/>
+    <path d="M10.3 16.7L12.6 15.4M16.4 15.1L18 14.5M19.2 13.9L20.2 13.5" stroke="#e07374" stroke-width="1" stroke-linecap="round"/>
+    <path d="M2 11C2 3.8 18.7.6 21.3 7.2Q22.4 9.6 21.5 11.3L12.4 13.4L7.4 16.6Q2 15.6 2 11Z" fill="#e4963a" stroke="${OL}" stroke-width="1"/>
+    <path d="M4 10.5Q6.3 4.7 15 5.4T8.8 13.4Q3 14 4 10.5Z" fill="#c86a2d"/>
+    <path d="M5.1 8.5C7.1 5.4 13.7 4.2 16.7 5.6" fill="none" stroke="#ffca68" stroke-width="1.45" stroke-linecap="round"/>
+    <path d="M9 9Q9.8 7.6 11 8.2M13 7.4L14 7.3M7.5 11L8 11.3" stroke="#eb9b47" stroke-width=".9" stroke-linecap="round"/>`;
   I.kaya_toast = `
     <path d="M4 13 C4 7 20 7 20 13 L20 17 C20 19 4 19 4 17 Z" fill="#e6c98a" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/>
     <rect x="6.5" y="12.5" width="11" height="3" rx="1" fill="#7a4a24"/>
@@ -251,6 +306,27 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   S.mining = `${oreIcon('#c8743a')}
     <rect x="13" y="3" width="2" height="12" rx="1" fill="${C.wood}" stroke="${OL}" stroke-width="1" transform="rotate(35 14 9)"/>`;
   S.fishing = rawFish(C.fish, C.fishHi);
+  S.parenting = `<g stroke="${OL}" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M11.5 5C8 1.2 15 .3 14.6 3q-.1 1-1.4.4" fill="none"/>
+    <ellipse cx="8.6" cy="20.5" rx="2.4" ry="1.5" fill="#f3c488"/>
+    <ellipse cx="15.4" cy="20.5" rx="2.4" ry="1.5" fill="#f3c488"/>
+    <path d="M12 4C6.3 4 3.7 11 4 15c.4 4.8 3.6 6 8 6s7.6-1.2 8-6c.3-4-2.3-11-8-11Z" fill="#ffe7b0"/>
+    <ellipse cx="11.7" cy="10.4" rx="6.6" ry="5.7" fill="#fff3d5" stroke="none"/>
+    <path d="M12 5.5v3.2M10.6 6.8h2.8M7.3 10.7q1-2 2.2 0m5 0q1-2 2.2 0" fill="none"/>
+    <g fill="#ff9b94" stroke="none"><ellipse cx="7.4" cy="12.3" rx="1.6" ry="1"/><ellipse cx="16.6" cy="12.3" rx="1.6" ry="1"/></g>
+    <path d="M10.6 11.6h2.8c-.2 2.6-2.6 2.6-2.8 0Z" fill="#e9655e" stroke-width=".75"/>
+    <path d="M4 14q8 3.1 16 0c.3 4.3-2.3 7-8 7s-8.3-2.7-8-7Z" fill="#44b5a8"/>
+    <path d="M8 14.5q4 1.7 8 0c.1 5-8.1 5-8 0Z" fill="#ffad78" stroke-width=".8"/>
+    <path d="m12 15.8.8 1.6 1.8.3-1.3 1.3.3 1.6-1.6-.8-1.6.8.3-1.6-1.3-1.3 1.8-.3Z" fill="#ffda59" stroke-width=".75"/>
+    <g fill="#ffe4b1"><ellipse cx="4.6" cy="14.9" rx="2.3" ry="2.1"/><ellipse cx="19.4" cy="14.9" rx="2.3" ry="2.1"/></g></g>`;
+  // A reusable bag between a pair of circling arrows.
+  S.freeganism = `<g stroke="${OL}" stroke-width="1.05" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M2.4 12.5A9.6 9.6 0 0 1 17.8 4.3L20 2.7l-.1 5.8-5.5-1.6 1.7-1A7.5 7.5 0 0 0 4.5 12.5Z" fill="#78d992"/>
+    <path d="M21.6 11.5A9.6 9.6 0 0 1 6.2 19.7L4 21.3l.1-5.8 5.5 1.6-1.7 1a7.5 7.5 0 0 0 11.6-6.6Z" fill="#39bb94"/>
+    <path d="M9.6 10V8.7a2.4 2.4 0 0 1 4.8 0V10" fill="none" stroke-width="1.5"/>
+    <path d="M7.6 9.5h8.8l1 6.8q0 1.2-1.3 1.2H7.9q-1.3 0-1.3-1.2Z" fill="#ffc764"/>
+    <path d="M8 10.8h7.9" fill="none" stroke="#fff1aa"/>
+    <path d="M12 16c-5.3-2.9-2-5.4 0-3.6 2-1.8 5.3.7 0 3.6Z" fill="#eb605c" stroke-width=".75"/></g>`;
   S.firemaking = `<path d="M12 3 C10 7 6 8 7 13 C7.5 17 10 19 12 19 C14 19 17 17 17 13 C17 10 14 9 14 6 C13 8 11 8 12 3 Z" fill="${C.flame}" stroke="${OL}" stroke-width="1.1" stroke-linejoin="round"/>
     <path d="M12 9 C11 11 10 12 11 14.5 C11.4 16.4 12.4 17 13 16 C14 14 12 13 12 9Z" fill="${C.flameHi}"/>`;
   S.cooking = `<ellipse cx="12" cy="11" rx="8" ry="4" fill="${C.stoneDk}" stroke="${OL}" stroke-width="1.1"/>
@@ -1373,7 +1449,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'farming', 'hunter', 'herblore', 'fletching', 'diving', 'construction', 'hawkering', 'archaeology', 'sailing', 'photography', 'textile_arts', 'music',
     // The seven island life skills (December batch 01, SK-3).
     'beekeeping', 'kampong_keeping', 'enchanting', 'tinkering', 'orchids', 'wau', 'songbirds',
-    ...ISLAND_TRADES.map(({ id }) => id)]);
+    ...ISLAND_TRADES.filter(({ id }) => id !== 'freeganism').map(({ id }) => id)]);
   // Songbird Keeping's painted portraits (assets/icons/bird-<kind>.webp, CR-5); a kind without one keeps its vector.
   const BIRD_ART = new Set(['zebra_dove', 'white_eye', 'red_whiskered_bulbul', 'common_iora', 'magpie_robin', 'white_rumped_shama',
     'hill_myna', 'leafbird', 'moonlit_shama', 'starsong_lark', 'jade_warbler', 'rift_nightingale', 'eternal_songbird']);

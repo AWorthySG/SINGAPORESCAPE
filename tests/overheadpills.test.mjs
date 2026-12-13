@@ -16,6 +16,7 @@ import { namePill, drawPill, clearNamePillCache, pillRes, pillCacheSize, PILL_CA
 import { BOSS_CAST_EXTENT } from '../src/render/bossmechfx.js';
 import { makeProjection, rowTransform } from '../src/render/projection.js';
 import { OverheadLayout } from '../src/render/overheadlayout.js';
+import { drawGatherNotices, gatherText } from '../src/render/gatherNotices.js';
 import { MINIMAP_RGB, paintMinimapTerrain, minimapNpcKind } from '../src/render/minimapart.js';
 import { TERRAIN } from '../src/data/world.js';
 
@@ -233,6 +234,68 @@ test('a foe shows at most three numbers at once; further plain hits add into the
   g.addHitsplat(foe, 50, { critX: 2 });
   assert.ok(g.effects.some((e) => e.text === 'Dodged!'));
   assert.ok(g.effects.some((e) => e.entity === foe && e.critX === 2 && e.dmg === 50));
+});
+
+test('a whole reef, two pickups, air and several levels share one card away from the diver', () => {
+  const g = newGame(), p = g.player;
+  const { r, ctx, ox, oy } = rendererFor(g);
+  const c = p.renderCenter();
+  r._divePose = { x: c.x + 32, y: c.y };
+  p.action = { type: 'dive', obj: { x: p.x + 1, y: p.y, def: { type: 'dive' } }, maxBreath: 8, breath: 0, surface: 2 };
+  p.hp = Math.max(1, g.maxHp() - 1);
+  g.effects.length = 0;
+  g.worldLabels = 'smart';
+  const ribbons = [];
+  g.cfx.levelPop = (x, y, label) => ribbons.push(label);
+  g.tickCount++;
+  g.bus.emit('levelup', { skill: 'diving', level: 17 });
+  g.bus.emit('levelup', { skill: 'diving', level: 18 });
+  assert.deepEqual(ribbons, [null], 'stars and confetti without a second level label');
+  for (const text of ['Whole reef! +140', '+140 Oyster', '+1 Oyster spat shell', 'Up for air', '+5 Oyster']) {
+    g.addHitsplat(p, 0, { text });
+  }
+  const notices = g.effects.filter((e) => e.gatherNotice);
+  assert.equal(notices.length, 5);
+  assert.ok(notices.every((e) => e.life > 120), 'the three-hit limit leaves notices intact');
+  r._drawOverheads(ox, oy, [], true, null, [], []);
+  const labels = ['Up for air', 'Diving Lv 18', 'Whole reef! +140', '+145 Oyster', '+1 Oyster spat shell'];
+  const rows = ctx.texts.filter((t) => labels.includes(t.s));
+  assert.deepEqual(rows.map((t) => t.s), labels);
+  assert.ok(rows.every((t, i) => !i || t.y - rows[i - 1].y >= 14));
+  const boxes = r._overhead.boxes.slice(0, r._overhead.count);
+  const card = boxes.pop();
+  assert.ok(Math.abs(card.x - (r._divePose.x - ox)) > card.hw + 30);
+  for (const box of boxes) {
+    assert.ok(Math.abs(card.x - box.x) >= card.hw + box.hw || Math.abs(card.y - box.y) >= card.hh + box.hh);
+  }
+  g.addHitsplat(p, 0, { text: 'Dodged!' });
+  assert.equal(g.effects.at(-1).gatherNotice, undefined);
+  g.addHitsplat(p, 2);
+  assert.ok(g.effects.some((e) => e.dmg === 2 && !e.gatherNotice));
+  assert.ok(notices.every((e) => e.life > 120));
+  p.clearAction();
+  g.tickCount++;
+  g.bus.emit('levelup', { skill: 'attack', level: 2 });
+  assert.equal(ribbons.at(-1), 'Attack 2!');
+});
+
+test('the projected gathering card avoids the HUD, keeps overflow bounded and yields when there is no space', () => {
+  const ctx = textCtx(), layout = new OverheadLayout(), pj = makeProjection(2, 390, 664);
+  const g = { effects: [], player: {}, tickCount: 0 };
+  for (let i = 1; i <= 9; i++) gatherText(g, '+' + i + ' Ore ' + i);
+  const hud = [{ left: 195, top: 0, right: 390, bottom: 664 }];
+  layout.begin(pj, 390, 664, 1, hud);
+  layout.at(pj.fcy);
+  const spot = drawGatherNotices(ctx, layout, pj.fcx, pj.fcy, g.effects, true);
+  assert.ok(spot && layout.boxes[0].x + layout.boxes[0].hw <= 195);
+  assert.equal(ctx.texts.length, 5);
+  assert.equal(ctx.texts.at(-1).s, '5 more · Log');
+  assert.ok(layout.blocked(spot.x, spot.y, 2, 2), 'later resource labels see the reservation');
+  hud[0].left = 0;
+  layout.begin(pj, 390, 664, 1, hud);
+  layout.at(pj.fcy);
+  assert.equal(drawGatherNotices(ctx, layout, pj.fcx, pj.fcy, g.effects, true), null);
+  assert.equal(ctx.texts.length, 5);
 });
 
 // ---------------- Minimap ----------------

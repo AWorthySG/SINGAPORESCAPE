@@ -390,11 +390,12 @@ export function juiceKill(game, npc) {
 }
 
 /** A level-up: stars round the hero, confetti and a "<Skill> <level>!" sticker. */
-export function juiceLevel(game, p, big) {
+export function juiceLevel(game, p, big, showLabel = true) {
   const fx = game.cfx;
   if (!fx || !game.player?.renderCenter) return;
   fx.low = lowOf(game);
   const c = game.player.renderCenter();
   const name = p?.skill ? String(p.skill).replace(/_/g, ' ').replace(/^\w/, (m) => m.toUpperCase()) : 'Level';
-  fx.levelPop(c.x, c.y - 10, p?.level ? `${name} ${p.level}!` : 'Level up!', big);
+  const text = p?.level ? `${name} ${p.level}!` : 'Level up!';
+  fx.levelPop(c.x, c.y - 10, showLabel ? text : null, big);
 }

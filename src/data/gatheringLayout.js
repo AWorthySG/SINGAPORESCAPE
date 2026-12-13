@@ -4,7 +4,7 @@ import { NPCS } from './npcs.js';
 import { findPath } from '../engine/pathfinding.js';
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const SOURCES = new Set(['tree', 'rock', 'fishing', 'hunt', 'dive', 'dig', 'forage', 'garden']);
+const SOURCES = new Set(['tree', 'rock', 'fishing', 'hunt', 'dive', 'dig', 'forage', 'garden', 'reclaim']);
 const FACILITIES = new Set(['farm', 'agility', 'stall', 'range', 'furnace', 'anvil', 'craft', 'fletch', 'herblore', 'restore']);
 
 export function gatheringSource(def) {

@@ -1,8 +1,11 @@
 // Small painted accents at existing viewpoints. These belong to the view,
 // so the placement seed, collision, and the objects you can use stay separate.
 import { TILE } from '../config.js';
+import { placeNeighbourhoods, estatePaths, drawEstatePaths } from './neighbourhoods.js';
+import { drawStreetArt } from './streetArt.js';
 import { getObject } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
+import { drawPlaceFloors } from './placeFloors.js';
 import { drawObjectSprite, drawWorldPicture, worldArtMax } from './sprites.js';
 import { drawTownErrandScene } from './townerrand-art.js';
 import { drawRiftOutpostFixture, riftOutpostFixtures } from './riftoutpost-art.js';
@@ -218,6 +221,13 @@ export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [
   // Resolve on the first render, after NPCs and training sites have settled.
   // These pieces never reserve tiles during gameplay generation.
   view.regional ??= placeRegionVistas(world, view.scenery, npcs);
+  view.places ??= placeNeighbourhoods(world, [...view.regional, ...view.scenery]);
+  view.courts ??= estatePaths(world, view.places);
+  for (const prop of view.places) {
+    const { x, y, span, above } = prop;
+    if (x < x0 - span || x > x1 + span || y < y0 || y > y1 + above || world.objectAt(x, y)) continue;
+    out.push(prop);
+  }
   for (const prop of view.scenery) {
     const { x, y } = prop;
     if (x < x0 || x > x1 || y < y0 || y > y1 || world.objectAt?.(x, y)) continue;
@@ -249,7 +259,10 @@ export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [
 }
 
 export function drawDistrictFloors(ctx, world, ox, oy, vw, vh, deckImage, batchedTiles) {
-  for (const { x, y, width, trim, deck, plaza, threshold } of sceneryFor(world).floors) {
+  const { floors, courts } = sceneryFor(world);
+  if (courts) drawEstatePaths(ctx, courts, ox, oy, vw, vh);
+  drawPlaceFloors(ctx, world, ox, oy, vw, vh, floors);
+  for (const { x, y, width, trim, deck, plaza, threshold } of floors) {
     const sx = x * TILE - ox, sy = y * TILE - oy;
     if (sx > vw || sx + TILE * width < 0 || sy > vh || sy + TILE < 0) continue;
     for (let col = 0; col < width; col++) {
@@ -573,7 +586,8 @@ export function drawDistrictScenery(ctx, prop, ox, oy, alpha) {
   const x = (prop.x + .5) * TILE - ox, y = (prop.y + .5) * TILE - oy;
   ctx.save();
   ctx.globalAlpha *= alpha;
-  if (prop.scene === 'rift-fixture') drawRiftOutpostFixture(ctx, prop, x, y);
+  if (prop.design) drawStreetArt(ctx, prop.design, x, y + prop.foot, 128, 92, prop.scale);
+  else if (prop.scene === 'rift-fixture') drawRiftOutpostFixture(ctx, prop, x, y);
   else if (prop.scene) drawTownErrandScene(ctx, prop, x, y);
   else if (prop.art) drawWorldPicture(ctx, prop.art, x, y + prop.foot);
   else {

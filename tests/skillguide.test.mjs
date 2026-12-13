@@ -1,4 +1,6 @@
 import { openIslandSkill } from '../src/ui/islandlifeui.js';
+import { parentingHTML } from '../src/ui/parenting.js';
+import { CARE_ACTIONS, PARENTING_MILESTONES } from '../src/data/parenting.js';
 import { ACTIVITY_SKILLS } from '../src/game/skillguide.js';
 // The skill guides and the Resources index (src/game/skillguide.js,
 // src/ui/skillguideui.js). The guides are built from the game data, and these
@@ -342,6 +344,14 @@ test('the guide pages render for every skill, a page at a time', () => {
     if (COMBAT_SKILLS.includes(s)) {
       const h = combatGuideHTML(g, s);
       assert.ok(h.includes('Best places') || h.includes('Every region'), `${s} shows where to train`);
+      continue;
+    }
+    if (s === 'parenting') {
+      const panel = parentingHTML(g);
+      for (const { id } of CARE_ACTIONS) assert.ok(panel.includes(`data-care="${id}"`));
+      for (const { name } of PARENTING_MILESTONES) assert.ok(panel.includes(name));
+      assert.match(panel, /data-nursery="auto"/);
+      assert.match(panel, /data-nursery="visible"/);
       continue;
     }
     if (ACTIVITY_SKILLS.includes(s)) {

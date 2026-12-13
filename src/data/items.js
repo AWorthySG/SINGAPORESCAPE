@@ -122,6 +122,12 @@ const RAW = {
   burnt_fish: { name: 'Burnt fish', icon: '🪨', value: 1, examine: 'Oops. Charcoal for dinner.' },
 
   // ---- Shop food (Singapore hawker fare) ----
+  crispy_chicken_burger: { name: 'Crispy chicken burger', icon: '🍔', value: 35, heal: 10, examine: 'A peppery chicken fillet with lettuce in a sesame bun.' },
+  golden_fries: { name: 'Golden fries', icon: '🍟', value: 13, heal: 4, examine: 'Best eaten piping hot, with a pinch of salt.' },
+  crunchy_drumstick: { name: 'Crunchy drumstick', icon: '🍗', value: 26, heal: 8, examine: 'A juicy drumstick in a craggy golden crust.' },
+  potato_curry_puff: { name: 'Potato curry puff', icon: '🥟', value: 17, heal: 5, examine: 'Curry potato and egg tucked in a crimped pastry shell.' },
+  fresh_soya_milk: { name: 'Fresh soya milk', icon: '🥛', value: 13, heal: 4, examine: 'A cool cup of lightly sweetened soya milk.' },
+  red_bean_pancake: { name: 'Red bean pancake', icon: '🥞', value: 20, heal: 6, examine: 'Warm, soft and filled to the edge with red bean paste.' },
   kaya_toast: { name: 'Kaya toast', icon: '🍞', value: 8, heal: 3, examine: 'Toast with kaya and butter.' },
   chicken_rice: { name: 'Chicken rice', icon: '🍚', value: 30, heal: 9, examine: 'Hainanese chicken rice. Shiok!' },
   roti_prata: { name: 'Roti prata', icon: '🫓', value: 18, heal: 6, examine: 'Crispy roti prata with curry.' },

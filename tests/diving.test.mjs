@@ -29,10 +29,63 @@ import { gatheringTrip } from '../src/game/whatnext.js';
 import { gatherSources, diveSpotList, guideEntries, GATHER_SKILLS, SKILL_GUIDES } from '../src/game/skillguide.js';
 import { xpRate } from '../src/game/xprate.js';
 import { chebyshev } from '../src/core/utils.js';
-import { TICK_MS } from '../src/config.js';
+import { TILE, TICK_MS } from '../src/config.js';
 import { breathShown, diveShoreAt, drawDiveRipples } from '../src/render/diveart.js';
+import { divePose, drawDiver } from '../src/render/diver.js';
 
 import { BALANCE } from './balance-gate.mjs';
+
+test('the dive goes from shore to reef once, then stays submerged across catches until the breath runs out', () => {
+  const bank = { x: 5.5 * TILE, y: 6.5 * TILE };
+  const action = { type: 'dive', obj: { x: 6, y: 6 }, maxBreath: 8, breath: 7 };
+  const player = { x: 5, y: 6, action, renderCenter: () => bank };
+  const game = { player, tickAcc: 0 };
+  const anim = { id: 'dive' };
+  const pose = divePose(game, anim, 0);
+  assert.equal(pose.x, bank.x);
+  divePose(game, anim, 240, pose);
+  assert.ok(pose.x > bank.x && pose.x < bank.x + TILE && pose.hop > 0);
+  const ctx = new Proxy({ globalAlpha: 1 }, { get: (target, key) => target[key] ?? (() => {}) });
+  let visible = 0;
+  const draw = (now) => drawDiver(ctx, pose.x, pose.y, pose, now, false, () => visible++);
+  for (let i = 1; i <= 7; i++) {
+    action.breath = 8 - i;
+    divePose(game, anim, i * TICK_MS, pose);
+    assert.equal(pose.depth, 1);
+    assert.equal(pose.x, bank.x + TILE);
+    draw(i * TICK_MS);
+  }
+  assert.equal(visible, 0, 'the body cannot pop up on the catch beat');
+  action.breath = 0;
+  action.surface = SURFACE_TICKS;
+  game.tickAcc = TICK_MS * .8;
+  divePose(game, { id: 'dive_surface' }, 8.8 * TICK_MS, pose);
+  draw(8.8 * TICK_MS);
+  assert.equal(visible, 1);
+  assert.equal(pose.depth, 0);
+  action.surface = 0;
+  action.breath = action.maxBreath;
+  divePose(game, anim, 10 * TICK_MS, pose);
+  divePose(game, anim, 11 * TICK_MS, pose);
+  assert.equal(pose.depth, 1);
+  assert.equal(pose.x, bank.x + TILE, 'the second plunge starts in the water');
+  assert.deepEqual([player.x, player.y], [5, 6], 'gameplay position stays on land');
+  player.action = null;
+  assert.equal(divePose(game, anim, 12 * TICK_MS, pose), null);
+});
+
+test('a walking diver stays on land and reduced motion skips the jump and swimming motion', () => {
+  const action = { type: 'dive', obj: { x: 10, y: 11 } };
+  const player = { x: 10, y: 10, action, isMoving: true, renderCenter: () => ({ x: 10.5 * TILE, y: 10.5 * TILE }) };
+  const anim = { id: 'dive', calm: true };
+  assert.equal(divePose({ player }, anim, 0), null);
+  player.isMoving = false;
+  const pose = divePose({ player }, anim, 0);
+  assert.equal(pose.depth, 1);
+  assert.equal(pose.y, 11.5 * TILE);
+  assert.equal(pose.calm, true);
+});
+
 test('the breath bar refills steadily over the actual surface pause', () => {
   const action = { type: 'dive', maxBreath: 10, breath: 0, surface: SURFACE_TICKS };
   const g = { player: { action }, tickAcc: 0 };
@@ -139,7 +192,7 @@ test('supplemental reefs have separated banks in each layout and their catches f
     g.start(); g.chooseStartingStyle('melee');
     for (const s of DIVE_SPOTS.filter((spot) => !spot.rect)) {
       const reefs = g.world.objects.filter((o) => o.objId === s.id);
-      assert.equal(reefs.length, DIVE_REEF_SIZE, `${layout}: ${s.id}`);
+      assert.ok(reefs.length >= 1 && reefs.length <= DIVE_REEF_SIZE, `${layout}: ${s.id}`);
       for (const o of reefs) {
         assert.equal(g.world.zoneAt(o.x, o.y)?.name, s.region);
         assert.equal(g.world.terrainAt(o.x, o.y), TERRAIN.WATER);
@@ -185,6 +238,52 @@ test('a dive lasts your breath, then you come up for air for a moment, then dive
   for (const r of dives) assert.equal(r.n, r.max, `a dive gathers for as many ticks as your breath: ${JSON.stringify(runs)}`);
   assert.equal(g.player.action?.type, 'dive', 'still diving afterwards');
 });
+
+// Put a second, newly available reef within arm's reach. This isolates the
+// breath and surface timers from travel time between the two shores.
+for (const mode of ['selected', 'best']) {
+  test(`${mode} auto gathering stays at one reef for the full breath and keeps the surface pause`, () => {
+    const g = newGame();
+    setLevel(g, 'diving', resourceLevel(15));
+    g.skills.timeMult = () => 0.001;
+    const first = standBy(g, 'shell_shallows');
+    const { x, y } = g.playerTile();
+    const [dx, dy] = ADJ.find(([a, b]) => !g.world.objectAt(x + a, y + b)
+      && g.world.zoneAt(x + a, y + b) === g.world.zoneAt(x, y));
+    const second = g.world.addObject('sea_glass_cove', x + dx, y + dy);
+    g.toggleAutoGather(true);
+    if (mode === 'selected') g.toggleGatherPick([first.objId, second.objId]);
+    assert.ok(g.defaultObjectAction(first));
+    if (mode === 'best') {
+      g.autoGatherBest = 'diving';
+      g.player.action.best = true;
+      g._gatherUpgradeDue = { skill: 'diving', from: 1, since: 0, at: 2 };
+    }
+    const tick = () => { g.tickCount++; g.resolvePlayerAction(); };
+    const full = diveBreath(g);
+    assert.ok(full > 10);
+    for (let remaining = full - 1; remaining > 0; remaining--) {
+      tick();
+      assert.equal(g.player.action?.obj, first);
+      assert.equal(g.player.action.breath, remaining);
+    }
+    tick();
+    assert.equal(g.player.action?.obj, second);
+    assert.equal(g.player.action.breath, 0);
+    assert.equal(g.player.action.surface, SURFACE_TICKS);
+    for (let i = 0; i < SURFACE_TICKS; i++) {
+      tick();
+      assert.equal(g.inventory.count('sea_glass'), 0);
+    }
+    tick();
+    assert.ok(g.inventory.count('sea_glass') > 0);
+    assert.ok(g.player.action.breath > 0);
+    if (mode === 'selected') {
+      g.toggleGatherPick([second.objId]);
+      assert.equal(g.player.action, null, 'manually unticking still cancels immediately');
+    }
+  });
+}
 
 test('breath grows with level and with dive gear; the best gear you can use is picked', () => {
   assert.ok(levelBreath(99) > levelBreath(50) && levelBreath(50) > levelBreath(1));
@@ -232,6 +331,7 @@ test('a dive gives the reef\'s catch and XP; a level too low stops it', () => {
   const xp0 = g.skills.xp.diving;
   assert.equal(resolveDive(g, a), true);
   assert.equal(g.inventory.count('coral_fragment'), 1);
+  assert.ok(said.some((t) => /You collect a coral fragment from the reef\./.test(t)));
   assert.ok(g.skills.xp.diving > xp0);
 });
 

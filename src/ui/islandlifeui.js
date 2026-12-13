@@ -16,6 +16,7 @@ import { lifePerkNext, lifePerkText } from '../game/lifeperks.js';
 import { bindIslandMarket, islandHourText, islandMarketHTML, islandProgressHTML } from './islandprogressui.js';
 import { skillIconSVG } from '../render/icons.js';
 import { openIslandMusic } from './islandmusicui.js';
+import { bindLifeAuto, lifeAutoHTML } from './lifeautoui.js';
 import { itemSourceButtonHTML, openItemSourceFromButton } from './skillguideui.js';
 
 const button = (label, key, disabled = false) => `<button type="button" class="wm-go" data-island="${key}"${disabled ? ' disabled' : ''}>${label}</button>`;
@@ -174,7 +175,8 @@ export function openIslandSkill(ui, skill, { back } = {}) {
       milestone ? `Level ${milestone.level} · ${milestone.desc}` : 'All milestones earned',
       unlocked ? button('Skill teleport', 'teleport:', !islandReady(game)) : '') : '';
     body.innerHTML = `<div class="island-panel" style="--island-accent:${info.color}"><header>${skillIconSVG(skill, 32)}<div><b>${info.name} · Level ${formatNumber(level)}</b><small>${info.desc}</small><small>Combat · ${lifePerkText(skill, level)}${next ? ' · Level ' + next.level + ': ' + next.text : ''}</small></div></header>
-      <div class="island-status" role="status">${message}</div>${sailingAttempt ? sailingLesson(sailingAttempt) : textileAttempt ? textileLesson() : islandProgressHTML(game, skill) + progress + islandMarketHTML(game, skill) + page()}</div>`;
+      <div class="island-status" role="status">${message}</div>${sailingAttempt ? sailingLesson(sailingAttempt) : textileAttempt ? textileLesson() : lifeAutoHTML(game, skill) + islandProgressHTML(game, skill) + progress + islandMarketHTML(game, skill) + page()}</div>`;
+    if (!sailingAttempt && !textileAttempt) bindLifeAuto(ui, body, skill);
     bindIslandMarket(body, (nextSkill) => openIslandSkill(ui, nextSkill));
     for (const item of body.querySelectorAll('[data-item-source]')) {
       item.addEventListener('click', () => openItemSourceFromButton(ui, body, item, info.name));

@@ -36,7 +36,7 @@ function stallHTML(game) {
   let html = `<div class="home-row"><span class="hwk-head">${skillIconSVG('hawkering', 26)}<span><b>Hawkering ${h.level} · <span class="hwk-stars" title="Reputation ${Math.round(h.rep)} of 100">${stars(h.stars())}</span></b>`
     + `<small>${svc.counters} counters · a serve every ${(svc.ticks * TICK_MS / 1000).toFixed(1)}s · streak ${h.streak}${h.bestStreak ? ` (best ${h.bestStreak})` : ''}</small></span></span>`
     + (open ? '<button type="button" class="wm-go" data-close="1">Close up</button>' : '<button type="button" class="wm-go" data-open="1">Open up</button>') + '</div>';
-  html += `<div class="home-row"><span><b>Auto-serve</b><small>${game.autoGather ? 'On: serving from what you carry, best first.' : 'Off: tap Serve for each customer.'}</small></span>`
+  html += `<div class="home-row"><span><b>Auto-serve</b><small>${game.autoGather ? 'On' : 'Off'} · When on, sells eligible dishes from your bag and bank, best first.</small></span>`
     + `<button type="button" class="wm-go${game.autoGather ? ' on' : ''}" data-auto="1">${game.autoGather ? 'Turn off' : 'Turn on'}</button></div>`;
   if (h.today.served) html += `<div class="home-sub">This session: ${formatNumber(h.today.served)} served, ${formatNumber(h.today.coins)} coins (${formatNumber(h.today.tips)} in tips)${h.today.walked ? `, ${h.today.walked} walked off` : ''}</div>`;
   if (!open) return `${html}<div class="modal-hint">${h.menu().length ? 'Open up to start serving.' : 'You have nothing to sell: cook some dishes first (the Menu tab says what customers order).'}</div>`;

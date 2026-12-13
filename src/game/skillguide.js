@@ -22,6 +22,7 @@ import { CROPS, CROP_BY_SEED, POTIONS, FLETCH, HUNT, HIDE_CRAFT, cropFor } from 
 import { CONSTRUCT } from '../data/construction.js';
 import { HOME_UPGRADES } from './home.js';
 import { ISLAND_LIFE, LANDINGS, PATTERNS, PHOTO_ASSIGNMENTS, TUNES, VOYAGES } from '../data/islandlife.js';
+import { PARENTING_MILESTONES } from '../data/parenting.js';
 import { ISLAND_TRADES, TRADE_RECIPES, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { MUSIC_PROJECTS, musicTuneChart } from '../data/islandmusic.js';
 import { PHOTO_WALKS } from '../data/photowalks.js';
@@ -68,6 +69,7 @@ const cycleMinutes = (ticks) => Math.round(gatherCycleTicks(ticks) * TICK_S / 60
 
 // One line on why each skill matters, and the objects to walk to.
 export const SKILL_GUIDES = {
+  parenting: { use: 'Care for your baby A-Worthling anywhere. Every activity earns XP. Match the request for extra XP and the next request.' },
   ...Object.fromEntries(ISLAND_LIFE.map((s) => [s.id, { use: s.desc }])),
   ...Object.fromEntries(ISLAND_TRADES.map((s) => [s.id, { use: s.desc,
     ...(TRADE_WORKSHOPS[s.id] ? { where: [TRADE_WORKSHOPS[s.id].objId] } : {}),
@@ -116,10 +118,12 @@ for (const id of PICK_SKILLS) {
     guide.use += ' At higher levels you can pick an entire shared bed more often.';
     continue;
   }
-  if (handPicked.includes(id)) guide.use += ' A lucky harvest can pick everything left in a patch at once.';
+  if (id === 'freeganism') {
+    guide.use += ' Start at a surplus snack tray in Kampong Glam. No tools needed. Reuse wooden stools for Rattan chairs or a Sleeping mat at home. Take cogs to Tinkering and timber to Construction. Choose several sites below to keep gathering while they restock. A lucky search recovers everything left at a site.';
+  } else if (handPicked.includes(id)) guide.use += ' A lucky harvest can pick everything left in a patch at once.';
   guide.use += ' The farther your skill level is above the resource’s requirement, the more often you gather it all at once.';
 }
-export const ACTIVITY_SKILLS = ISLAND_LIFE.map((s) => s.id);
+export const ACTIVITY_SKILLS = [...ISLAND_LIFE.map((s) => s.id), 'parenting'];
 export const GUIDE_SKILLS = Object.keys(SKILL_GUIDES);
 export const GATHER_SKILLS = [...PICK_SKILLS, 'beekeeping', 'kampong_keeping', 'thieving', 'agility'];
 // (Orchid Breeding grows on its own clock too, but its guide sits with the making skills: orchids and crosses as recipes.)
@@ -155,9 +159,11 @@ export function gatherSources() {
       add({ key: id, skill: 'woodcutting', name: d.name, level: d.level, xp: d.xp, tool: 'axe', respawn: d.respawn, lasts: d.depleteChance ? (TREE_LOGS_MIN + TREE_LOGS_MAX) / 2 : 0, objIds: [id],
         gives: [{ id: d.gives, chance: 1 }, { id: 'birds_nest', chance: 0.008, rare: true }, ...HERB_FORAGE.map((h) => ({ id: h, chance: 0.03 / HERB_FORAGE.length, rare: true }))],
         note: d.night ? '+25% XP at night' : '' });
-    } else if (d.type === 'forage' || d.type === 'garden') {
+    } else if (d.type === 'forage' || d.type === 'garden' || d.type === 'reclaim') {
+      const note = d.type === 'garden' ? 'Shared bed · Each pick gives both items'
+        : d.type === 'reclaim' ? 'Each search gives both items' : 'Pick by hand';
       add({ key: id, skill: d.skill, name: d.name, level: d.level, xp: d.xp, respawn: d.respawn, lasts: d.picks, objIds: [id],
-        gives: [d.gives, d.fibre].map((id) => ({ id, chance: 1 })), note: d.type === 'garden' ? 'Shared bed · Each pick gives both items' : 'Pick by hand' });
+        gives: [d.gives, d.fibre].map((id) => ({ id, chance: 1 })), note });
     } else if (d.type === 'raincap') {
       add({ key: id, skill: 'herblore', name: d.name, level: d.level, xp: d.xp, objIds: [id],
         gives: [{ id: 'raincap_mushroom', min: 3, max: 3, chance: 1 }], note: 'Forage just after rain' });
@@ -293,7 +299,7 @@ export const recipesFor = (skill) => allRecipes().filter((r) => r.skill === skil
 // The same activity can appear in For you, a skill list and several item pages.
 // Extra drops don't necessarily pay extra XP (e.g. two crops from one pick).
 export const gatherXpUnit = {
-  foraging: 'per pick', farming: 'per pick', herblore: 'per patch', hunter: 'per catch',
+  foraging: 'per pick', freeganism: 'per search', farming: 'per pick', herblore: 'per patch', hunter: 'per catch',
   thieving: 'per theft', mining: 'per swing', diving: 'per catch', archaeology: 'per dig',
   woodcutting: 'per chop', fishing: 'per fish', agility: 'per crossing',
 };
@@ -355,6 +361,7 @@ export function canMake(game, r) {
 const givesText = (g) => g.filter((x) => !x.rare && x.id !== 'coins').map((x) => name(x.id)).slice(0, 4).join(', ');
 /** Every entry for a skill: { level, label, detail, objIds?, xp, source?, recipe? } sorted by level. */
 const ISLAND_ENTRIES = {
+  parenting: PARENTING_MILESTONES,
   sailing: [
     ...VOYAGES.map((r) => ({ ...r, name: LANDINGS[r.from].name + ' → ' + LANDINGS[r.to].name, detail: 'Read the conditions at each marker.' })),
     ...SAILING_PRACTICE.map((p) => ({ ...p, detail: LANDINGS[p.from].name + ' · ' + p.detail })),
@@ -475,7 +482,7 @@ export function groveList(game, kind = 'grove') {
     const d = OBJECTS[g.objId] || {};
     const tree = d.name || g.objId;
     return { id: g.id, name: g.name, objId: g.objId, tree, level: d.level || 1, region: g.region, count: g.count, x: g.cx, y: g.cy,
-      text: `${g.name}: ${g.count} ${tree.toLowerCase()}s (level ${d.level || 1}), ${g.region}` };
+      text: `${g.name}: ${g.count} ${tree.toLowerCase()}${g.count === 1 ? '' : 's'} (level ${d.level || 1}), ${g.region}` };
   }).sort((a, b) => a.level - b.level);
 }
 /** The world's fishing spots, one kind to each fish (fishspots.js), lowest

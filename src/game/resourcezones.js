@@ -48,7 +48,7 @@ export function groveAt(world, x, y) {
 export function groveSummary(g) {
   const def = OBJECTS[g.objId];
   const skill = g.kind === 'quarry' ? 'Mining' : 'Woodcutting';
-  return `${g.name}: ${g.count} ${(def?.name || g.objId).toLowerCase()}s, ${skill} ${def?.level || 1}`;
+  return `${g.name}: ${g.count} ${(def?.name || g.objId).toLowerCase()}${g.count === 1 ? '' : 's'}, ${skill} ${def?.level || 1}`;
 }
 
 /** Says hello when you walk into a zone or a grove (once each time you enter). */

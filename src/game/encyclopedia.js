@@ -79,8 +79,18 @@ export function nearestNpcSpawn(game, npcId, region = null) {
   return nearestNpcOf(game, (n) => n.npcId === npcId && (!region || game.world?.zoneAt?.(n.spawnX ?? n.x, n.spawnY ?? n.y)?.name === region));
 }
 
-/** The nearest NPC who serves at this shop: { x, y, dist, npcId } or null. */
-export const nearestShopkeeper = (game, shopId) => nearestNpcOf(game, (n) => n.def?.shop === shopId);
+/** Food outlets are fixed counters. All other shops still use their keeper's spawn. */
+export function nearestShopkeeper(game, shopId) {
+  if (!shopId?.startsWith('counter_')) return nearestNpcOf(game, (n) => n.def?.shop === shopId);
+  if (!game?.player) return null;
+  let best = null;
+  for (const obj of game.foodCounters || []) {
+    if (obj.def.shop !== shopId) continue;
+    const { x, y } = obj, dist = chebyshev(game.player.x, game.player.y, x, y);
+    if (!best || dist < best.dist) best = { x, y, dist, obj };
+  }
+  return best;
+}
 
 /** A nearest NPC spawn of this kind: { x, y, dist } or null. */
 function nearestNpcOf(game, pred) {
@@ -120,6 +130,10 @@ export function nearestSource(game, id, { includeLocked = false } = {}) {
   }
   const shopIds = new Set(srcs.filter((s) => s.kind === 'shop').map((s) => s.shopId));
   if (shopIds.size) {
+    for (const shopId of shopIds) if (shopId.startsWith('counter_')) {
+      const counter = nearestShopkeeper(game, shopId);
+      if (counter) cands.push({ kind: 'shop', label: SHOPS[shopId].name, ...counter });
+    }
     const s = nearestNpcOf(game, (n) => shopIds.has(n.def?.shop));
     // The shop's own name, with who serves you there ("Kampong General Store (Shopkeeper)").
     const shop = s && SHOPS[getNpc(s.npcId).shop];
@@ -152,6 +166,7 @@ export function goToSource(game, id) {
   const s = nearestSource(game, id);
   if (!s) { game?.msg?.("I don't know anywhere near to get one of those yet.", 'system'); return false; }
   if (s.kind === 'node') return game.goToNearest(s.objIds);
+  if (s.kind === 'shop' && s.obj) return game.goToObject(s.obj);
   game.msg?.(`You head for ${s.kind === 'shop' ? s.label : `the nearest ${s.label.toLowerCase()}`}.`, 'system');
   return game.travelToTile({ x: s.x, y: s.y });
 }

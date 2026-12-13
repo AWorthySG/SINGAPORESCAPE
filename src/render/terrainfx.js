@@ -1623,7 +1623,7 @@ export class TerrainFx {
       });
       return true;
     };
-    if (player?.alive) reflectPerson(player, true);
+    if (player?.alive && !heroSprite?.diving) reflectPerson(player, true);
     if (reduced && target?.alive && target !== player) reflectPerson(target, false);
     let bosses = limits.bosses;
     // In performance mode ordinary actors get no second render on the bank.

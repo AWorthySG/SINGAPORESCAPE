@@ -12,7 +12,11 @@ import { POTIONS, cropFor } from '../data/trades.js';
 import { ISLAND_BY_ID, ISLAND_LIFE } from '../data/islandlife.js';
 import { ISLAND_TRADES, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { getItem } from '../data/items.js';
+import { OBJECTS } from '../data/objects.js';
+import { KITE_FLIGHTS } from '../data/wau.js';
 import { SKILL_BY_ID } from '../data/skills.js';
+import { islandAutoPlan } from './islandAuto.js';
+import { gatherAccess } from './gatheraccess.js';
 import { PICK_SKILLS, SKILL_GUIDES, TOOL_NAMES, allRecipes, gatherSources, patchToTend } from './skillguide.js';
 import { quickUse, quickUseChoice } from './quickuse.js';
 import { nextQuest, bestSource, bestGatherPick, bestWorkable, gatheringPickFor } from './whatnext.js';
@@ -39,7 +43,7 @@ const skillName = (s) => SKILL_BY_ID[s]?.name || s;
 // Skills whose spots the bar can walk you to: the gathering ones (their best
 // source you can work, as the skill guide and "What next?" pick it) and the
 // making ones with a workstation (the guide's "where").
-export const GO_SKILLS = [...new Set([...PICK_SKILLS, 'thieving', 'agility',
+export const GO_SKILLS = [...new Set([...PICK_SKILLS, 'thieving', 'agility', 'parenting',
   ...Object.keys(SKILL_GUIDES).filter((s) => SKILL_GUIDES[s].where?.length)])];   // (Archaeology has both: its sites and its bench)
 
 /** The buff potion worth drinking now: one you carry whose kind (attack,
@@ -68,6 +72,7 @@ export function drinkBestPotion(game) {
 
 /** "Go" to a skill's spot, like the skill guide's own Go. */
 export function goSkill(game, skill) {
+  if (skill === 'parenting') return startLifeSkill(game, skill);
   const where = SKILL_GUIDES[skill]?.where;
   if (skill === 'beekeeping') return startBees(game);   // the hive that needs you, not just the nearest
   if (skill === 'kampong_keeping') return startKeeping(game);   // the pen that needs you, not just the nearest
@@ -98,7 +103,7 @@ export function goSkill(game, skill) {
 // you, the Slayer master for a task. Thieving and Agility walk to their best
 // spot, like their Go.
 export const LIFE_SHORTCUTS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'beekeeping', 'kampong_keeping', 'orchids', 'cooking', 'smithing',
-  'crafting', 'fletching', 'herblore', 'construction', 'enchanting', 'tinkering', 'firemaking', 'hawkering', 'wau', 'songbirds', 'thieving', 'agility', 'slayer',
+  'crafting', 'fletching', 'herblore', 'construction', 'enchanting', 'tinkering', 'firemaking', 'hawkering', 'wau', 'songbirds', 'parenting', 'thieving', 'agility', 'slayer',
   ...[...ISLAND_LIFE, ...ISLAND_TRADES].map((s) => s.id)];
 // Each making skill's "Do all" (autoprocess.js nextJob) and where it is done,
 // first choice first: ore goes to the furnace before bars go to the anvil.
@@ -185,6 +190,7 @@ function startKeeping(game) {
 export function lifeShortcutPlan(game, skill) {
   const check = (hint, detail, action = 'See requirements') => ({ action, blocked: true, hint, detail });
   const carried = (id) => `${getItem(id).name} ×${game.inventory.count(id).toLocaleString('en-GB')}`;
+  if (skill === 'parenting') return { action: 'Open guide', hint: 'Care for your baby while you travel' };
   if (ISLAND_BY_ID[skill]) return { action: 'Open guide', hint: ISLAND_BY_ID[skill].desc };
   if (skill === 'farming') {
     const patch = patchPlan(game);
@@ -251,7 +257,7 @@ export function lifeShortcutPlan(game, skill) {
     if (!game.hawker?.rented) return { action: 'Visit stall', hint: 'Rent your stall at Marina Bay' };
     const count = game.hawker.menu().length;
     if (!count) return check('Nothing to sell yet', 'Cook dishes to sell');
-    return { action: 'Open stall', hint: 'Open your stall, auto-serve on', detail: `Auto-serve · ${count} ${count === 1 ? 'dish' : 'dishes'} on the menu` };
+    return { action: 'Open stall', hint: 'Open your stall, auto-serve on', detail: `Auto-serve · Sells dishes from bag and bank · ${count} ${count === 1 ? 'dish' : 'dishes'} on the menu` };
   }
   if (skill === 'orchids') {
     const house = game.orchids, pot = house?.potToTend(), hint = house?.hint() || '';
@@ -277,7 +283,7 @@ export function lifeShortcutHint(game, skill) {
 /** Go and start a life skill (a tap in the Life skills grid). Returns true when
  *  something started: a walk, a fire, a batch made on the spot. */
 export function startLifeSkill(game, skill, ui = game.ui) {
-  if (ISLAND_BY_ID[skill]) { ui?.openSkillGuide(skill); return !!ui; }
+  if (ISLAND_BY_ID[skill] || skill === 'parenting') { ui?.openSkillGuide?.(skill); return !!ui?.openSkillGuide; }
   if (!game.player.alive) return false;
   const patch = skill === 'farming' && patchToTend(game).obj;
   if (!patch && PICK_SKILLS.has(skill)) return game.startGatheringFromGuide(skill);
@@ -317,6 +323,174 @@ export function startLifeSkill(game, skill, ui = game.ui) {
     return game.goToNpc(npc);
   }
   return goSkill(game, skill);   // Thieving, Agility
+}
+
+// Auto uses the game's existing actions, including their ordinary costs,
+// movement and interruption rules. The action or waiting job is authoritative:
+// moving away, using up supplies or finishing a batch can't leave a stale flag.
+const waitingSkills = { farm: 'farming', hive: 'beekeeping', pen: 'kampong_keeping', thieve: 'thieving' };
+export function activeLifeAuto(game) {
+  const a = game.player?.action;
+  if (a?.autoLifeSkill) return a.autoLifeSkill;
+  if (a?.all || a?.type === 'firemake') return game.lifeActivity()?.skill || null;
+  if (!game.autoGather) return null;
+  if (a) {
+    if (a.type === 'waumenu') return 'wau';
+    if (a.type === 'hawkmenu' && game.hawker?.rented) return 'hawkering';
+    if (a.contest || a.releaseCatch || a.type === 'recipe' || ['cook', 'cookdish', 'smelt', 'smith', 'craft'].includes(a.type)) return null;
+    if (a.type !== 'travelboard' && a.type !== 'ferry') return game.lifeActivity()?.skill || null;
+  }
+  const job = game._autoLife;
+  if (job?.kind === 'gather') return job.picks || game.autoGatherBest || OBJECTS[job.objId]?.skill || null;
+  return waitingSkills[job?.kind] || null;
+}
+
+const autoBlocked = (hint, detail) => ({ blocked: true, action: 'See requirements', hint, detail });
+
+// An open grid should never run a path search for every gathering skill.
+// Resolve the best *reachable* spot only when this button is actually pressed.
+function gatherPlan(game, skill) {
+  const picks = game._gatherPicksFor(skill);
+  if (picks.length) {
+    const access = gatherAccess(game), reasons = picks.map((id) => access(OBJECTS[id]));
+    const hint = picks.map((id) => OBJECTS[id]?.name || id).join(' · ');
+    return reasons.every(Boolean) ? autoBlocked(hint, reasons[0].message)
+      : { action: 'Auto gather', hint, detail: 'Rotate through your available picks.' };
+  }
+  const patch = skill === 'farming' && patchPlan(game);
+  if (patch) return { ...patch, action: 'Auto tend', hint: 'Harvest ripe crops and plant your best seeds nearby.', patch: true };
+  const best = bestWorkable(game, skill);
+  if (best) return { action: 'Auto gather', hint: 'Best safe spot for your level and tools', detail: 'Up to ' + best.name };
+  const first = gatherSources().find((s) => s.skill === skill && s.level <= game.skills.level(skill));
+  return autoBlocked('No available source', TOOL_NAMES[first?.tool] ? 'Bring ' + TOOL_NAMES[first.tool] : 'Check the guide for unlocks.');
+}
+
+function autoChoice(game, skill) {
+  if (skill === 'parenting') return { action: 'Auto-care', hint: 'Meet each request while you train or explore.', detail: 'No supplies needed.' };
+  if (ISLAND_BY_ID[skill]) return islandAutoPlan(game, skill);
+  if (PICK_SKILLS.has(skill)) return gatherPlan(game, skill);
+  if (skill === 'hawkering') {
+    const stall = game.hawker;
+    if (!stall?.obj || !stall.rented) return autoBlocked('Rent the Marina Bay stall first.');
+    const count = stall.menu().length;
+    return count ? { action: 'Auto-sell', hint: 'Sell eligible dishes from your bag and bank until sold out.', detail: count + (count === 1 ? ' dish' : ' dishes') + ' on the menu' }
+      : autoBlocked('Cook dishes for your stall first.');
+  }
+  if (skill === 'songbirds') {
+    const birds = game.songbirds, bird = birds?.bestBird();
+    if (!bird || !birds.hooks.length) return autoBlocked(birds?.whyNot() || 'No cage hook is available.');
+    return { action: 'Auto train', hint: 'Train your best fed bird. Each session uses one favourite food.', detail: bird.name + ' · ' + getItem(birds.kindOf(bird).feed).name };
+  }
+  if (skill === 'orchids') {
+    if (!game.orchids?.potToTend()) return autoBlocked('Bring seedlings or wait for a bloom.');
+    return { action: 'Auto tend', hint: 'Cut blooms and fill empty pots with your seedlings.', detail: 'Crossing stays manual.' };
+  }
+  if (skill === 'beekeeping') {
+    if (!game.bees?.hiveToTend()) {
+      const usable = game.bees?.hives.filter((o) => (o.def.level || 1) <= game.skills.level(skill)) || [];
+      if (usable.some((o) => game.bees.state(o) === 'full')) return autoBlocked('Bring a bee smoker to harvest full hives.');
+      if (usable.some((o) => game.bees.state(o) === 'empty')) return autoBlocked('Bring a hive frame for each empty hive.');
+      return autoBlocked('Wait for the bees to fill their frames.');
+    }
+    return { action: 'Auto tend', hint: 'Use one frame per empty hive and harvest full ones.', detail: 'A bee smoker is required to harvest.' };
+  }
+  if (skill === 'kampong_keeping') {
+    if (!game.keeping?.penToTend()) return autoBlocked('Bring feed or treats, or wait for produce.');
+    return { action: 'Auto tend', hint: 'Collect produce and feed nearby pens.', detail: 'Uses favourite treats before kampong feed.' };
+  }
+  if (skill === 'wau' && game.wau?.kites().length) {
+    if (!game.wau.fields.some((o) => game.wau.level >= (game.wau.fieldOf(o)?.level || 1))) return autoBlocked('No kite field is available.');
+    return { action: 'Auto fly', hint: 'Fly your best kite for the wind.', detail: 'Each kite wears out after ' + KITE_FLIGHTS + ' flights.' };
+  }
+  const plan = lifeShortcutPlan(game, skill);
+  if (plan.blocked) return plan;
+  if (skill === 'thieving') return { ...plan, action: 'Auto steal', detail: 'Thefts increase evil. Getting caught hurts and stuns you.' };
+  if (skill === 'agility') return { ...plan, action: 'Auto laps', detail: 'Repeat unlocked obstacles.' };
+  if (skill === 'firemaking') return game.hasTool('tinderbox') ? plan : autoBlocked('Bring a tinderbox to light your logs.');
+  return { ...plan, hint: 'Use carried ingredients for all eligible recipes at this station.' };
+}
+
+/** Read-only preview. Parenting can run alongside any foreground activity. */
+export function lifeAutoPlan(game, skill) {
+  if (!LIFE_SHORTCUTS.includes(skill) || SKILL_BY_ID[skill]?.group === 'combat') return null;
+  const care = skill === 'parenting';
+  if (care ? game.parenting?.auto : activeLifeAuto(game) === skill) {
+    const a = game.player?.action;
+    const hint = care ? 'Caring for your baby while you play.' : a?.all || a?.type === 'firemake'
+      ? 'Finishing your batch.' : game.autoGatherStatus();
+    let detail;
+    if (!a && skill === 'beekeeping') detail = game.hasTool('smoker')
+      ? 'Waiting for honey or more hive frames.' : 'Bring a bee smoker to harvest full hives.';
+    if (!a && skill === 'kampong_keeping') detail = 'Waiting for produce or more treats and feed.';
+    if (!a && skill === 'farming' && game._autoLife?.kind === 'farm') detail = 'Waiting for ripe crops or more seeds.';
+    if (a?.type === 'orchid' && a.job === 'wait') detail = 'Bring another seedling or wait for a bloom.';
+    if (a?.type === 'hawk') detail = 'Selling dishes from your bag and bank.';
+    return { active: true, action: 'Stop Auto', hint, detail };
+  }
+  if (!game.player.alive) return { active: false, ...autoBlocked('Wait for respawn.') };
+  return { active: false, ...autoChoice(game, skill) };
+}
+
+export function stopLifeAuto(game, skill) {
+  if (skill === 'parenting') return !!game.parenting?.auto && game.parenting.setAuto(false);
+  if (!skill || activeLifeAuto(game) !== skill) return false;
+  game.player.stopNow();
+  game.player.clearAction();
+  game.activeRoute = null;
+  game.bus.emit('route');
+  if (game.autoGather) game.toggleAutoGather(false);
+  else game.msg(skillName(skill) + ' Auto stopped.', 'system');
+  return true;
+}
+
+function startAutoAction(game, skill, plan, ui) {
+  if (ISLAND_BY_ID[skill]) {
+    const obj = plan.target;
+    return game.goToObject(obj, () => game.beginAction({ type: 'islandpractice', skill, obj, plan }, obj, true),
+      null, { safe: true, fare: false });
+  }
+  if (skill === 'hawkering') {
+    const obj = game.hawker.obj;
+    return game.goToObject(obj, () => game.beginAction({ type: 'hawk', obj, autoLifeSkill: skill }, obj, true));
+  }
+  if (skill === 'wau' && !plan.first) return game.wau.goFly({ openWindow: false });
+  if (skill === 'agility') {
+    let obj = bestSource(game, skill)?.obj;
+    if (obj && game._agilityLap.has(obj.uid)) {
+      obj = game._agilityCourse(obj).find((o) => !game._agilityLap.has(o.uid) && (o.def.level || 1) <= game.skills.level(skill));
+    }
+    return !!obj && game.goToObject(obj);
+  }
+  return startLifeSkill(game, skill, ui);
+}
+
+export function startLifeAuto(game, skill, ui = game.ui) {
+  const plan = lifeAutoPlan(game, skill);
+  if (!plan || plan.active) return false;
+  if (plan.blocked) { game.msg([plan.hint, plan.detail].filter(Boolean).join(' · '), 'system'); return false; }
+  if (skill === 'parenting') {
+    const started = game.parenting.setAuto(true);
+    if (started) game.msg('Auto-care on. Your other activities can continue.', 'system');
+    return started;
+  }
+  let started;
+  if (PICK_SKILLS.has(skill) && !plan.patch) {
+    started = game.startGatheringFromGuide(skill);
+  } else {
+    if (game.autoBattle) game.toggleAutoBattle(false);
+    if (game.autoQuest) game.toggleAutoQuest(false, 'you went to train ' + skillName(skill) + '.');
+    // A finite batch ends when its supplies run out. Retire any old gathering
+    // job so it won't unexpectedly send the player back to a previous spot.
+    const repeating = !plan.first && skill !== 'firemaking';
+    if (game.autoGather || repeating) game.toggleAutoGather(repeating);
+    started = startAutoAction(game, skill, plan, ui);
+    if (!started && repeating) game.toggleAutoGather(false);
+  }
+  if (!started) return false;
+  const a = game.player.action;
+  if (a?.type === 'travelboard' || a?.type === 'ferry') a.autoLifeSkill = skill;
+  if (skill !== 'firemaking' || a?.type === 'firemake') game.msg(skillName(skill) + ' Auto · ' + plan.hint, 'system');
+  return true;
 }
 
 /** The journal's Go on the next quest step (the same quest "What next?" picks). */
@@ -379,6 +553,17 @@ export const QB_ACTIONS = (() => {
   for (const [key, label, icon, open] of WINDOWS) A[`win:${key}`] = { label, group: 'Windows', icon, run: (g, ui) => ui && open(ui, g) };
   for (const s of GO_SKILLS) A[`go:${s}`] = { label: `Go: ${skillName(s)}`, group: 'Skilling spots', icon: { skill: s }, run: (g) => goSkill(g, s) };
   for (const s of LIFE_SHORTCUTS) A[`life:${s}`] = { label: `Start: ${skillName(s)}`, group: 'Life skills', icon: { skill: s }, run: (g, ui) => startLifeSkill(g, s, ui) };
+  for (const s of LIFE_SHORTCUTS) {
+    if (SKILL_BY_ID[s]?.group === 'combat') continue;
+    const on = (g) => s === 'parenting' ? !!g.parenting?.auto : activeLifeAuto(g) === s;
+    A['auto:' + s] = { label: 'Auto: ' + skillName(s), group: 'Auto life skills', icon: { skill: s }, on,
+      run: (g, ui) => {
+        if (on(g)) return stopLifeAuto(g, s);
+        // Show what the stall can sell before enabling it from a bare icon.
+        if (s === 'hawkering') { ui?.openSkillGuide?.(s); return !!ui?.openSkillGuide; }
+        return startLifeAuto(g, s, ui);
+      } };
+  }
   return A;
 })();
 

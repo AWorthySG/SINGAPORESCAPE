@@ -43,6 +43,8 @@ export const SKILL_HOURS = {
   wau:         { from: 14, to: 2,  when: 'Afternoon', why: 'the sea breeze comes up after lunch' },
   songbirds:   { from: 5,  to: 17,  when: 'Morning',   why: 'the birds sing best in the cool of the morning, as at the old bird corners' },
   foraging:    { from: 4,  to: 16, when: 'Dawn',      why: 'leaves are fresh with morning dew' },
+  freeganism:  { from: 18, to: 6, when: 'Closing time', why: 'stalls set aside their end-of-day surplus' },
+  parenting:   { from: 18, to: 6, when: 'Bedtime', why: 'the little one settles in for stories and cuddles' },
   pottery:     { from: 11, to: 23, when: 'Afternoon', why: 'clay dries evenly in the warmer air' },
   tea_blending: { from: 17, to: 5, when: 'Evening',  why: 'the market settles down for a cup' },
   papermaking: { from: 12, to: 24, when: 'Afternoon', why: 'the afternoon breeze dries the pressed sheets' },

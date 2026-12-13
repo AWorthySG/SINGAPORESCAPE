@@ -139,6 +139,8 @@ export function installTrainingSites(game) {
   }
   // (Only on the Singapore map, where gatheringLayout.js guards the other worksites too.)
   if (unsafe.length && world.layout === 'singapore') moveEncountersOff(game, unsafe, safeReach);
+  // Reuse the connected land and protected route IDs for the final spacing pass.
+  return { reach, safeReach, danger };
 }
 
 /** Where a region had no safe ground left for a site, the monsters whose reach

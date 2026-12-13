@@ -60,7 +60,10 @@ test('all island trades have world entry points, guides, shortcuts, and painted 
       assert.equal(g.skills.level(id), 1);
       assert.ok(guideEntries(id).length >= 4);
       assert.ok(LIFE_SHORTCUTS.includes(id));
-      assert.ok(skillIconSVG(id).includes(`skill-${skillArtAlias[id] || id}.webp`));
+      if (id === 'freeganism') {
+        assert.match(skillIconSVG(id), /<svg/);
+        assert.notEqual(skillIconSVG(id), skillIconSVG('attack'));
+      } else assert.ok(skillIconSVG(id).includes(`skill-${skillArtAlias[id] || id}.webp`));
       if (skillArtAlias[id]) assert.ok(skillIconSVG(id).includes(`filter:${skillArtTint[id]}`));
       assert.ok(existsSync(new URL(`../${petArtSrc(SKILL_PETS[id].id)}`, import.meta.url)));
     }

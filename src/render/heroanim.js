@@ -1166,7 +1166,7 @@ export const FISHING = {
   harpoon: { cast: null, wait: 'fish_harpoon', haul: 'fish_harpoon_throw', waitMin: 500 },
 };
 // Player actions with their own life-skill clips. A stall serves when a dish is sold.
-export const SKILL_ACTION_TYPES = ['woodcut', 'mine', 'fish', 'forage', 'garden', 'cook', 'cookdish', 'smelt', 'smith', 'craft', 'hunt', 'dive', 'excavate',
+export const SKILL_ACTION_TYPES = ['woodcut', 'mine', 'fish', 'forage', 'garden', 'reclaim', 'cook', 'cookdish', 'smelt', 'smith', 'craft', 'hunt', 'dive', 'excavate',
   'recipe', 'firemake', 'farm', 'hive', 'pen', 'orchid', 'wau', 'songbird', 'thieve', 'stall', 'agility', 'pray', 'rest', 'bury', 'offer'];
 const RECIPE_CLIPS = {
   herblore: 'herb', hawkering: 'stir', archaeology: 'restore', pottery: 'throw_pot', tea_blending: 'blend_tea',
@@ -1185,7 +1185,7 @@ export function actionClipId(a) {
   switch (a.type) {
     case 'woodcut': return 'woodcut';
     case 'mine': return 'mine';
-    case 'forage': case 'garden': return 'forage';
+    case 'forage': case 'garden': case 'reclaim': return 'forage';
     case 'fish': return FISH_CLIP[a.obj?.def?.tool] || 'fish_net';
     case 'cook': return 'cook';
     case 'cookdish': return 'stir';
@@ -1241,7 +1241,7 @@ export function actionPropId(game, a) {
   switch (a.type) {
     case 'woodcut': return itemWithTool(game, 'axe');
     case 'mine': return itemWithTool(game, 'pickaxe');
-    case 'forage': case 'garden': return a.obj?.def?.gives || null;
+    case 'forage': case 'garden': case 'reclaim': return a.obj?.def?.gives || null;
     case 'fish': return itemWithTool(game, a.obj?.def?.tool || 'net');
     case 'cook': return a.rawId || null;
     case 'cookdish': return 'pot';
@@ -1459,7 +1459,7 @@ export function heroAnimFrame(game, now) {
   // explicitly report a successful pose, including those resolved on click.
   if (st.prevAction && !a && !p.isMoving) {
     const id = st.prevClip;
-    if (id && st.prevAction.type !== 'fish' && st.prevAt) {
+    if (id && st.prevAction.type !== 'fish' && st.prevAction.type !== 'dive' && st.prevAt) {
       const clip = CLIPS[id];
       const u = st.id === id ? st.u : clip.beat;
       st.one = { id, start: now - u * dur(clip), prop: st.prop };
@@ -1748,7 +1748,7 @@ function faceWork(p, o) {
 const FX = {
   woodcutting: 'chips', mining: 'sparks', fishing: 'splash', cooking: 'puff', smithing: 'anvil', crafting: 'glint',
   fletching: 'shavings', construction: 'shavings', enchanting: 'glint', tinkering: 'anvil', hawkering: 'puff', firemaking: 'embers',
-  farming: 'clods', foraging: 'leafbits', orchids: 'leafbits', herblore: 'leafbits', hunter: 'grass', prayer: 'holy',
+  farming: 'clods', foraging: 'leafbits', freeganism: 'glint', orchids: 'leafbits', herblore: 'leafbits', hunter: 'grass', prayer: 'holy',
 };
 function beatFx(game, skillId, a) {
   if (game.lowFx || !game._pushParticle) return;

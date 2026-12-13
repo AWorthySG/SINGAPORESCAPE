@@ -7,12 +7,12 @@ const scope = 'https://game.invalid/SINGAPORESCAPE/';
 const manifestURL = scope + 'content-pack-files.json';
 const href = (request) => request.url || String(request);
 
-function release(firstByte = 0) {
+function release(firstByte = 0, logo = 'assets/logo.svg') {
   const media = [
     ['assets/audio/step.ogg', 'audio/ogg', [firstByte, 255, 13]],
     ['assets/fonts/game.woff2', 'font/woff2', [1, 2]],
     ['assets/icons/a.webp', 'image/webp', [3, 0, 4, 5]],
-    ['assets/logo.svg', 'image/svg+xml', [6]],
+    [logo, 'image/svg+xml', [6]],
   ].map(([url, type, data]) => ({ url, type, body: Buffer.from(data) }));
   const files = media.map(({ url, body }) => ({ url, bytes: body.length }));
   const bytes = files.reduce((n, file) => n + file.bytes, 0);
@@ -107,6 +107,59 @@ test('a legacy manifest still downloads individual files', async (t) => {
   await installContentPack();
   assert.deepEqual(site.requests.sort(), [manifestURL, ...pack.downloads.keys()].sort());
   await checkInstalled(site, pack);
+});
+
+test('a new release reuses verified media and asks the browser for its matching worker', async (t) => {
+  const site = browser(t);
+  const original = site.pack;
+  await installContentPack();
+  const installed = site.stores.get('awa-content-pack-index');
+  const record = installed.get(scope + '.a-worthy-content-pack-installed.json');
+  const previous = await record.clone().json();
+  const updates = [];
+  navigator.serviceWorker.getRegistration = async () => ({ update: () => updates.push('worker') });
+  site.pack = release(10);
+  site.requests.length = 0;
+  const versions = [], expectedVersion = site.pack.manifest.version;
+  const result = await installContentPack({ expectedVersion, automatic: true, onProgress: () => {
+    versions.push(installed.get(scope + '.a-worthy-content-pack-installed.json') === record && site.stores.has(previous.cacheName));
+  } });
+  assert.equal(result.version, expectedVersion);
+  assert.notEqual(expectedVersion, original.manifest.version);
+  assert.ok(versions.length && versions.every(Boolean), 'the old pack remains live throughout staging');
+  assert.deepEqual(site.requests, [manifestURL, [...site.pack.downloads.keys()][0]]);
+  assert.deepEqual(updates, ['worker']);
+  await checkInstalled(site, site.pack);
+  site.requests.length = 0;
+  await installContentPack({ expectedVersion });
+  assert.deepEqual(site.requests, [], 'a tab arriving after installation skips even the manifest');
+});
+
+test('renamed or damaged local media falls back to network even at the same byte length', async (t) => {
+  const site = browser(t);
+  await installContentPack();
+  const cache = [...site.stores].find(([key]) => key.startsWith('awa-content-pack-body-'))[1];
+  cache.set(scope + 'assets/icons/a.webp', new Response(new Uint8Array([1, 2, 3, 4])));
+  site.requests.length = 0;
+  site.pack = release(11);
+  await installContentPack();
+  assert.deepEqual(site.requests, [manifestURL, ...site.pack.downloads.keys()]);
+  await checkInstalled(site, site.pack);
+  site.requests.length = 0;
+  site.pack = release(11, 'assets/replacement.svg');
+  await installContentPack();
+  assert.deepEqual(site.requests, [manifestURL, [...site.pack.downloads.keys()][1]]);
+  await checkInstalled(site, site.pack);
+});
+
+test('a changed release between offer and manifest leaves installed media intact', async (t) => {
+  const site = browser(t), previous = site.pack;
+  await installContentPack();
+  site.pack = release(2);
+  site.requests.length = 0;
+  await assert.rejects(installContentPack({ expectedVersion: release(1).manifest.version }), { name: 'VersionError' });
+  assert.deepEqual(site.requests, [manifestURL]);
+  await checkInstalled(site, previous);
 });
 
 test('a locked tab resumes completed parts and refetches a half-written part', async (t) => {

@@ -102,14 +102,15 @@ export function placeSupplementalIslandTrades(world) {
 export function resolveForage(game, { obj }) {
   const { def } = obj;
   const garden = def.type === 'garden';
+  const reclaim = def.type === 'reclaim';
   if (game.world.objectAt(obj.x, obj.y) !== obj) return false;
   if (obj.depleted) {
-    game.msg(garden ? 'The crops are growing back.' : 'This patch is growing back.');
+    game.msg(reclaim ? 'There’s nothing left here yet. More items will arrive soon.' : garden ? 'The crops are growing back.' : 'This patch is growing back.');
     return false;
   }
   const level = game.skills.level(def.skill);
   if (level < def.level) {
-    game.msg(`You need ${SKILL_BY_ID[def.skill].name} level ${def.level} to ${garden ? 'harvest' : 'pick'} here.`);
+    game.msg(`You need ${SKILL_BY_ID[def.skill].name} level ${def.level} to ${reclaim ? 'reclaim' : garden ? 'harvest' : 'pick'} here.`);
     return false;
   }
   const left = obj.picksLeft ?? def.picks;
@@ -124,12 +125,13 @@ export function resolveForage(game, { obj }) {
     awardFieldFind(game, def.fibre);
   } finally { if (held) game.inventory.release(); }
   game.skills.addXp(def.skill, def.xp * n, 'resource');
-  const verb = garden ? 'harvest' : 'gather';
+  const verb = reclaim ? 'reclaim' : garden ? 'harvest' : 'gather';
   const main = getItem(def.gives).name.toLowerCase(), fibre = getItem(def.fibre).name.toLowerCase();
   if (n > 1) {
     tallyWhole(def.gives, n - 1);
     tallyWhole(def.fibre, n - 1);
-    game.msg(`${n === left ? 'Whole patch! ' : ''}You ${verb} ${n} × ${main} and ${n} × ${fibre}.`, 'level');
+    const bonus = reclaim ? 'Whole lot! ' : 'Whole patch! ';
+    game.msg(`${n === left ? bonus : ''}You ${verb} ${n} × ${main} and ${n} × ${fibre}.`, 'level');
   } else game.msg(`You ${verb} ${main} and ${fibre}.`);
   game.bus.emit('sfx', garden ? 'gather:farming' : 'gather:forage');
   obj.picksLeft = left - n;

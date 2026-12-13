@@ -1,7 +1,9 @@
 // Mastery ranks and quality tiers, side by side as two coloured ladders, so a
 // player can see at a glance what each word means, what it adds and how to get
 // it. Shown at the top of the Mastery window and from the "?" in the Gear view.
-import { MASTERY_RANKS, BATTLE_CAP_RANK, rankProgress, KILL_XP, KILL_MULT } from '../game/mastery.js';
+import { MASTERY_RANKS, BATTLE_CAP_RANK, MAX_RANK, MAX_ENCHANTS, rankProgress, KILL_XP, KILL_MULT } from '../game/mastery.js';
+import { MAX_REFINE } from '../game/refine.js';
+import { getItem } from '../data/items.js';
 import { QUALITY, QUALITY_ORDER } from '../game/loot.js';
 import { playIconHTML } from '../render/icons.js';
 
@@ -10,6 +12,43 @@ const fmt = (n) => Math.round(n).toLocaleString('en-GB');
 export const MASTERY_COLOURS = ['#9aa3ad', '#5fae7a', '#3d9a8f', '#3a7bd5', '#6a4fd8', '#b0398f', '#c2410c', '#a3122a', '#0f766e'];   // (Ascended: its own burnt orange, not Legendary quality's gold; the world-boss ranks a deep crimson and a deep teal)
 /** What the world-boss ranks say about how they are earned. */
 export const WORLD_BOSS_NOTE = 'Unlocked by defeating world bosses';
+
+// Fixed silhouettes stay distinct at slot size, including without colour.
+const badgePaths = {
+  quality: 'M4 2h8l3.5 5L8 15 0.5 7z M3 6h10L11 3.7H5z',
+  mastery: 'M1 3l4 4 3-6 3 6 4-4-1.5 8.5h-11zM2.5 13h11v2h-11z',
+  refine: 'M8 .6l2.3 4.8 5.3.7-3.8 3.7.9 5.2L8 12.5 3.3 15l.9-5.2L.4 6.1l5.3-.7z',
+  enchant: 'M1 13L9 5l2 2-8 8z M12 0l1.2 2.8L16 4l-2.8 1.2L12 8l-1.2-2.8L8 4l2.8-1.2z M4 1l.8 2.2L7 4l-2.2.8L4 7l-.8-2.2L1 4l2.2-.8z M12 9l1 2 2 1-2 1-1 2-1-2-2-1 2-1z',
+};
+const symbol = (key) => `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="${badgePaths[key]}"/></svg>`;
+const badge = (key, text) => `<span class="eq-mark eq-mark-${key}">${symbol(key)}${text}</span>`;
+
+export const wornKeyHTML = '<div class="eq-key" role="group" aria-label="Equipment symbols">'
+  + badge('quality', 'Quality') + badge('mastery', 'Mastery') + badge('refine', 'Refine') + badge('enchant', 'Enchants') + '</div>';
+
+/** The tile, its accessible name and the expanded list all describe the same
+ *  equipped copy. Twin weapons share mastery, but can have different upgrades. */
+export function wornIndicators(game, slot) {
+  const eq = game.equipment, id = eq.get(slot);
+  if (!id || slot === 'ammo') return null;
+  const item = getItem(id);
+  if (item.tool || !item.equip?.bonuses) return null;
+  const copy = eq.copyIn(slot), q = eq.qualityIn(slot);
+  const quality = QUALITY[q]?.label || 'Plain';
+  const rank = eq.masteryRank(id), name = MASTERY_RANKS[rank].name;
+  const stars = eq.refineLevel(id, copy), lines = eq.enchantLines(id, copy).length;
+  const glyphs = game.enchanting?.on(id).length || 0;
+  const description = `${quality} quality. ${name} mastery, rank ${rank} of ${MAX_RANK}. Refinement ${stars} of ${MAX_REFINE}. Enchantment lines ${lines} of ${MAX_ENCHANTS}.`
+    + (glyphs ? ` ${glyphs} bound glyph${glyphs === 1 ? '' : 's'}.` : '');
+  const grade = `<span class="eq-mark eq-mark-quality" aria-hidden="true" style="--grade:${QUALITY[q]?.color || '#68737c'}">${symbol('quality')}${quality}</span>`;
+  const tile = grade + '<span class="eq-levels" aria-hidden="true">'
+    + badge('mastery', rank) + badge('refine', stars) + badge('enchant', lines) + '</span>';
+  const summary = `<span class="eq-progress" role="img" aria-label="${description}">`
+    + badge('mastery', `Mastery ${rank}/${MAX_RANK} · ${name}`) + badge('refine', `Refine ${stars}/${MAX_REFINE}`)
+    + badge('enchant', `Enchants ${lines}/${MAX_ENCHANTS}`)
+    + (glyphs ? `<span class="eq-mark eq-bound">Glyphs ${glyphs}</span>` : '') + '</span>';
+  return { copy, q, description, grade, tile, summary };
+}
 
 /** "rank 3 of 8, +45%" style facts for a mastery rank index. */
 export function masteryFacts(rank) {

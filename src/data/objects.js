@@ -17,8 +17,14 @@ import { FARMS, HOME_PEN } from './kampongkeeping.js';
 import { COMMUNITY_GARDENS, FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from './islandTrades.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { alignResourceXp, spaceResources } from './resourcelevels.js';
+import { FOOD_COUNTERS } from './neighbourhoods.js';
+import { RECLAIM_SITES } from './freeganism.js';
 
 export const OBJECTS = {
+  ...Object.fromEntries(Object.entries(FOOD_COUNTERS).map(([chain, [name]]) => [`counter_${chain}`, {
+    name, label: name, type: 'foodcounter', verb: 'Order from', emoji: '🥡', blocking: false,
+    shop: `counter_${chain}`, chain, examine: `The takeaway counter at ${name}.`,
+  }])),
   seal_cargo_crate: {
     name: 'Twelfth crate', label: 'Twelfth crate', type: 'storyobj', verb: 'Recover', emoji: '📦', blocking: false,
     examine: 'A wooden crate with the chalk shipping mark in Farah’s notes.',
@@ -1182,6 +1188,9 @@ OBJECTS.bird_corner = { name: 'Bird corner board', label: 'Bird corner', type: '
 OBJECTS.bird_hook = { name: 'Cage hook', label: 'Hook', type: 'birdhook', verb: 'Train', emoji: '🐦', blocking: true,
   skill: 'songbirds', examine: 'A tall pole with a hook at the top, for hanging a songbird\'s cage while it sings.' };
 
+for (const { objId, sites, ...site } of RECLAIM_SITES) {
+  OBJECTS[objId] = { ...site, type: 'reclaim', skill: 'freeganism', verb: 'Reclaim', emoji: '♻️', blocking: false };
+}
 for (const { objId, sites, ...patch } of FORAGE_PATCHES) {
   OBJECTS[objId] = { ...patch, type: 'forage', skill: 'foraging', verb: 'Forage', emoji: '🌿', blocking: false,
     examine: 'Pick herbs and fibres by hand. Leave the roots so the patch can grow back.' };
