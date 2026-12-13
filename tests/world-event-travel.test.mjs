@@ -11,7 +11,7 @@ import { eventDestination, eventHudState, eventsPanelHTML, wireEventsPanel } fro
 function setup(options) {
   const game = new Game(options);
   game.npcs = [];   // Nobody interrupts the route under test.
-  for (const item of ['bronze_axe', 'bronze_pickaxe', 'small_net']) game.inventory.add(item, 1);
+  for (const item of ['bronze_axe', 'bronze_pickaxe', 'fishing_rod']) game.inventory.add(item, 1);
   const notices = [], maps = [];
   const ui = {
     game, el: {}, modal: null,

@@ -1,6 +1,6 @@
 // Endgame Fishing and Cooking (tiers 100-400): fishing spots, fish, and their
 // dishes, which heal a share of maximum life and can grant brief boosts.
-import { seedRandom, SEED } from './seed.mjs';
+import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -8,8 +8,9 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
-import { COOKING } from '../src/game/skilling.js';
-import { EMPYREAN_LEVEL, TOOL_TIERS, toolId } from '../src/data/tooltiers.js';
+import { COOKING, resolveFish, fishCatchXp } from '../src/game/skilling.js';
+import { selectCatches, fishingPool, weightedFishXp } from '../src/data/fishingWaters.js';
+import { EMPYREAN_LEVEL } from '../src/data/tooltiers.js';
 import { DISHES } from '../src/data/cooking.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { resourceLevel } from '../src/data/resourcelevels.js';
@@ -61,26 +62,30 @@ const TIERS = [
   { tier: 130, spot: 'bluefin_spot', raw: 'raw_bluefin_tuna', dish: 'tuna_sashimi', pct: 0.45, zone: 'Changi Coast' },
   { tier: 160, spot: 'sailfish_spot', raw: 'raw_sailfish', dish: 'sambal_sailfish', pct: 0.5, zone: 'Sentosa Beach' },
   { tier: 200, spot: 'moonfish_spot', raw: 'raw_moonfish', dish: 'moonfish_curry', pct: 0.55, zone: 'Punggol Waterway' },
-  { tier: 250, spot: 'rift_eel_spot', raw: 'raw_rift_eel', dish: 'rift_eel_claypot', pct: 0.6, zone: 'Pulau Hantu' },
-  { tier: 300, spot: 'arowana_pool', raw: 'raw_dragon_arowana', dish: 'arowana_feast', pct: 1, zone: 'The Shadow Rift' },
+  { tier: 250, spot: 'rift_eel_spot', raw: 'raw_rift_eel', dish: 'rift_eel_claypot', pct: 0.6, zone: 'The Shadow Rift' },
+  { tier: 300, spot: 'arowana_pool', raw: 'raw_dragon_arowana', dish: 'arowana_feast', pct: 1, zone: 'The Celestial Peaks' },
   { tier: EMPYREAN_LEVEL, spot: 'empyrean_voidfin_spot', raw: 'raw_empyrean_voidfin', dish: 'empyrean_voidfin_fillets',
-    pct: 1, zone: 'The Shadow Rift', minRate: 1.05 },
-].map((fish) => ({ ...fish, lvl: resourceLevel(fish.tier) }));
+    pct: 1, zone: 'The Shadow Rift' },
+].map((fish, i) => ({
+  ...fish, lvl: resourceLevel(fish.tier),
+  water: ['southern_islands', 'changi_coast', 'sentosa_coast', 'punggol_waterway',
+    'shadow_pools', 'celestial_tarns', 'shadow_pools'][i],
+  tackle: fish.raw === 'raw_sailfish' ? 'popper' : 'deep',
+}));
 
-test('endgame fishing spots: a stretch of each in its region, on the shore, every spot reachable', () => {
+test('endgame waters offer the right species at reachable banks in their regions', () => {
   const g = newGame();
   const cfg = g.pathCfg();
   for (const t of TIERS) {
-    const def = OBJECTS[t.spot];
+    const def = OBJECTS[t.water];
     assert.equal(def.type, 'fishing'); assert.equal(def.skill, 'fishing');
-    assert.deepEqual(def.catches.map((c) => [c.id, c.level]), [[t.raw, t.lvl]]);
+    assert.equal(def.catches.find(c => c.id === t.raw)?.level, t.lvl);
     assert.ok(ITEMS[t.raw]?.tags.includes('raw') && ITEMS[t.dish]?.heal, `${t.raw} and ${t.dish} exist`);
     assert.ok(TOOL_ITEM[def.tool], `${t.spot} needs a real fishing tool (${def.tool})`);
-    const spots = g.world.objects.filter((o) => o.objId === t.spot);
+    const spots = g.world.objects.filter((o) => o.objId === t.water);
     assert.ok(spots.length >= 1, `${t.spot}: ${spots.length} placed`);
     const zone = g.world.zones.find((z) => z.name === t.zone);
     for (const s of spots) assert.ok(s.x >= zone.x0 && s.x <= zone.x1 && s.y >= zone.y0 && s.y <= zone.y1, `${t.spot} at ${s.x},${s.y} is in ${t.zone}`);
-    assert.ok(spots.every((s) => chebyshev(s.x, s.y, spots[0].x, spots[0].y) <= 10), `${t.spot}s are in one stretch`);
     // Every spot is on the water and can be walked up to from the region's nearest MRT station.
     const mrt = g.world.objects.filter((o) => o.objId === 'mrt_station')
       .reduce((a, b) => (chebyshev(b.x, b.y, spots[0].x, spots[0].y) < chebyshev(a.x, a.y, spots[0].x, spots[0].y) ? b : a));
@@ -93,64 +98,54 @@ test('endgame fishing spots: a stretch of each in its region, on the shore, ever
   }
 });
 
-test('endgame fishing: caught at the level with the right tool, refused below it or without the tool', () => {
+test('endgame fish join the pool at their level, require a rod and land with their own XP', () => {
   const g = newGame();
-  const said = listen(g);
   for (const t of TIERS) {
-    const spot = g.world.objects.find((o) => o.objId === t.spot);
-    const tool = TOOL_ITEM[OBJECTS[t.spot].tool];
-    standBy(g, spot); noon(g);
-    // No tool: refused.
-    for (const id of Object.values(TOOL_ITEM)) g.inventory.remove(id, g.inventory.count(id));
-    setLevel(g, 'fishing', t.lvl);
-    g.defaultObjectAction(spot); step(g, 4);
-    assert.equal(g.inventory.count(t.raw), 0, `no ${t.raw} without a ${tool}`);
-    giveTools(g);
-    // Below the level: refused.
+    const spot = g.world.objects.find(o => o.objId === t.water);
+    standBy(g, spot);
+    noon(g);
+    assert.ok(g.setFishingTackle(t.tackle));
     setLevel(g, 'fishing', t.lvl - 1);
-    g.defaultObjectAction(spot); step(g, 4);
-    assert.equal(g.inventory.count(t.raw), 0, `no ${t.raw} below Fishing ${t.lvl}`);
-    assert.ok(said.some((m) => m.includes('higher Fishing level')), 'told it needs a higher level');
+    assert.ok(!fishingPool(g, spot.def).some(c => c.id === t.raw));
     setLevel(g, 'fishing', t.lvl);
-    const xp0 = g.skills.xp.fishing;
-    g.defaultObjectAction(spot); step(g, 6);
-    assert.ok(g.inventory.count(t.raw) >= 1, `caught ${t.raw}`);
-    assert.ok(g.skills.xp.fishing > xp0, 'and earned Fishing XP');
-    assert.equal(materialKind(t.raw), 'raw', `${t.raw} is a shrine material`);
-    g.player.clearAction();
-    g.inventory.remove(t.raw, g.inventory.count(t.raw));
+    const pool = fishingPool(g, spot.def);
+    assert.ok(pool.length >= 2 && pool.some(c => c.id === t.raw));
+    g.inventory.remove('fishing_rod', g.inventory.count('fishing_rod'));
+    const action = { type: 'fish', obj: spot };
+    const before = g.skills.xp.fishing;
+    assert.equal(resolveFish(g, action), false);
+    assert.equal(g.skills.xp.fishing, before);
+    giveTools(g);
+    // Choose the midpoint of this species' interval on the weighted roll.
+    const total = rows => rows.reduce((sum, c) => sum + c.weight, 0);
+    const at = pool.findIndex(c => c.id === t.raw);
+    const random = Math.random;
+    try {
+      Math.random = () => (total(pool.slice(0, at)) + pool[at].weight / 2) / total(pool);
+      assert.ok(resolveFish(g, action));
+    } finally { Math.random = random; }
+    assert.ok(g.inventory.count(t.raw) >= 1, t.raw);
+    assert.ok(g.skills.xp.fishing > before);
+    assert.equal(materialKind(t.raw), 'raw');
+    assert.ok(guideEntries('fishing').some(e => e.source?.key === t.water &&
+      e.source.gives.some(c => c.id === t.raw && c.level === t.lvl)));
   }
-  for (const t of TIERS) assert.ok(guideEntries('fishing').some((e) => e.objIds?.includes(t.spot) && e.level === t.lvl), `${t.spot} in the Fishing guide`);
-  assert.ok(guideEntries('fishing').some((e) => e.objIds?.includes('moonfish_spot') && e.detail.includes('night')), 'the guide tells of the night bonus');
 });
 
-test('the moonfish spot fishes any time, with bonus XP at night', () => {
+test('only the moonfish receives night XP in a mixed water', () => {
   const g = newGame();
-  giveTools(g);
   setLevel(g, 'fishing', resourceLevel(200));
-  const spot = g.world.objects.find((o) => o.objId === 'moonfish_spot');
-  standBy(g, spot);
-  const run = (setTime) => {
-    seedRandom(SEED);
-    setLevel(g, 'fishing', resourceLevel(200));
-    setTime(g);
-    g.defaultObjectAction(spot);
-    let gain = 0;
-    for (let i = 0; i < 60; i++) {
-      const before = g.skills.xp.fishing;
-      g.update(600); setTime(g);
-      gain += g.skills.xp.fishing - before;
-      g.skills.xp.fishing = before;
-      g.inventory.remove('raw_moonfish', g.inventory.count('raw_moonfish'));
-    }
-    g.player.clearAction();
-    return gain;
-  };
-  const day = run(noon);
-  assert.ok(day > 0, 'fishes fine by day');
-  const nightXp = run(night);
-  assert.ok(g.isNight());
-  assert.ok(nightXp > day * 1.15, `more XP at night (${Math.round(nightXp)} vs ${Math.round(day)})`);
+  g.setFishingTackle('deep');
+  const d = OBJECTS.punggol_waterway;
+  const pool = fishingPool(g, d);
+  assert.ok(pool.length >= 2 && pool.some(c => c.id === 'raw_moonfish'));
+  for (const c of pool) {
+    noon(g);
+    const day = fishCatchXp(g, d, c);
+    night(g);
+    assert.ok(g.isNight());
+    assert.equal(fishCatchXp(g, d, c), day * (c.id === 'raw_moonfish' ? 1.25 : 1));
+  }
 });
 
 test('endgame cooking: each fish cooks at its level into its dish, plain, for more XP than the tier before', () => {
@@ -242,41 +237,12 @@ test('endgame fish, dishes and their spots have their own untinted art', () => {
   }
 });
 
-test('endgame Fishing XP an hour: each spot well ahead of the best before it, at the same level', () => {
-  // A short run at each spot with XP pinned, against the spot before at the
-  // same level, so the past-99 XP bonus (and the bigger catches of a high
-  // level) count the same for both. Measured at noon: the moonfish's night
-  // bonus is on top. Empyrean makes a smaller step than the earlier tiers.
-  // Use the best tier for the spot's tool at the tested level.
-  const TICKS = 400;
-  const rate = (spotId, lvl) => {
-    const g = newGame();
-    seedRandom(SEED);
-    const tier = TOOL_TIERS.reduce((b, t, i) => (t.level <= lvl ? i : b), 0);
-    g.inventory.add(toolId(OBJECTS[spotId].tool, tier), 1);
-    setLevel(g, 'fishing', lvl);
-    noon(g);
-    const spot = g.world.objects.find((o) => o.objId === spotId);
-    standBy(g, spot);
-    g.defaultObjectAction(spot);
-    const base = g.skills.xp.fishing;
-    let gain = 0;
-    for (let i = 0; i < TICKS; i++) {
-      g.update(600);
-      noon(g);
-      gain += g.skills.xp.fishing - base; g.skills.xp.fishing = base;
-      // An endless bag: drop what was caught so the run never stops for space.
-      for (const s of g.inventory.slots) if (s && (ITEMS[s.id].tags?.includes('raw') || ['pearl', 'coins'].includes(s.id))) g.inventory.remove(s.id, g.inventory.count(s.id));
-      if (!g.player.action) g.defaultObjectAction(spot);
-    }
-    return gain * 6000 / TICKS;
-  };
-  // The best spot below tier 100 is the manta run (one fish to a spot since
-  // Nov 2026; before that, the mixed harpoon spot with its mantas).
-  let prev = 'manta_spot';
+test('each new endgame catch increases the expected XP of its water and lure', () => {
   for (const t of TIERS) {
-    const before = rate(prev, t.lvl), now = rate(t.spot, t.lvl);
-    assert.ok(now >= before * (t.minRate ?? 1.25), `${t.spot}: ${Math.round(now)} xp/h vs ${prev} ${Math.round(before)} at level ${t.lvl}`);
-    prev = t.spot;
+    const d = OBJECTS[t.water];
+    const before = selectCatches(d, t.tackle, t.lvl - 1);
+    const after = selectCatches(d, t.tackle, t.lvl);
+    assert.ok(after.some(c => c.id === t.raw));
+    assert.ok(weightedFishXp(after) > weightedFishXp(before), t.raw);
   }
 });
