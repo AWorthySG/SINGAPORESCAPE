@@ -496,7 +496,7 @@ test('paired forage and three-mushroom harvests show one award for the entire ac
   for (const html of [skillListHTML(g, 'foraging', {}).html, itemPageHTML(g, 'wild_mint'), itemPageHTML(g, 'paper_reed')]) {
     assert.ok(html.includes(`${mint} xp per pick`));
   }
-  const raincaps = Math.round(g.skills.xpAtLevel('herblore', 18, 'resource')).toLocaleString('en-US');
+  const raincaps = Math.round(g.skills.xpAtLevel('herblore', OBJECTS.raincap_patch.xp, 'resource')).toLocaleString('en-US');
   assert.ok(itemPageHTML(g, 'raincap_mushroom').includes(`${raincaps} xp per patch`));
 });
 

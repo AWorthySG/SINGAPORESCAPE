@@ -109,14 +109,13 @@ test('endgame bars smelt at a furnace from ore and granite at their Smithing lev
   assert.equal(granite.level, resourceLevel(45));
   assert.equal(granite.gives, 'granite');
   assert.ok(g.world.objects.some((o) => o.objId === 'granite_rock'));
-  let prevXp = SMELT.find((r) => r.result === 'rune_bar').xp;
   for (const t of TIERS) {
     const r = SMELT.find((s) => s.result === t.bar);
     assert.ok(r, `${t.bar} has a smelting recipe`);
     assert.equal(r.level, t.smithing);
     assert.deepEqual(r.inputs, [{ id: t.ore, qty: 1 }, { id: 'granite', qty: 1 }]);
-    assert.ok(r.xp >= prevXp * 1.3, `${t.bar} smelts for about 35% more xp than the tier before`);
-    prevXp = r.xp;
+    const earlier = [...SMELT, ...SMITH].filter((x) => x.level < r.level);
+    assert.ok(r.xp > Math.max(...earlier.map((x) => x.xp)), `${t.bar} beats all earlier furnace and anvil recipes`);
     for (const i of r.inputs) g.inventory.add(i.id, i.qty * 3);
     setLevel(g, 'smithing', t.smithing - 1);
     g.startSmelt(r, furnace); step(g, 3);

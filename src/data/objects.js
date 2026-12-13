@@ -8,7 +8,7 @@
 // Gathering rate is interpolated between lowChance (lvl 1) and highChance (lvl 99).
 // depleteChance: probability the node is consumed after a successful gather.
 
-import { HUNT } from './trades.js';
+import { HUNT, RAINCAP } from './trades.js';
 import { DIVE_SPOTS, DIVE_TAG } from './diving.js';
 import { DIG_SITES, DIG_TAG } from './archaeology.js';
 import { APIARIES, HOME_HIVE } from './beekeeping.js';
@@ -16,7 +16,7 @@ import { PHOTO_ASSIGNMENTS } from './islandlife.js';
 import { FARMS, HOME_PEN } from './kampongkeeping.js';
 import { COMMUNITY_GARDENS, FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from './islandTrades.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
-import { spaceResources } from './resourcelevels.js';
+import { alignResourceXp, spaceResources } from './resourcelevels.js';
 
 export const OBJECTS = {
   seal_cargo_crate: {
@@ -518,7 +518,7 @@ export const OBJECTS = {
   // ---------------- Agility course ----------------
   agility_course: {
     name: 'Agility course', label: 'Agility', type: 'agility', verb: 'Train at', emoji: '🏃', blocking: true,
-    skill: 'agility', agilityMotion: 'jump', xp: 18, examine: 'Clamber across to train your Agility.',
+    skill: 'agility', agilityMotion: 'jump', level: 1, xp: 18, examine: 'Clamber across to train your Agility.',
   },
   // A rooftop-style obstacle loop in Bukit Timah. Train each in turn; finishing a
   // full lap (touching every obstacle) grants a bonus and a Mark of grace.
@@ -861,7 +861,7 @@ export const OBJECTS = {
   // Each has its own picture (assets/world/); `homeTab` is the panel each opens.
   home_plot: { name: 'Kampong plot', label: 'Home', type: 'home', homeTab: 'plot', verb: 'Visit', emoji: '🏡', blocking: false, examine: 'A plot of land in Kranji. Buy it and make it your kampong home.' },
   home_chest: { name: 'Storage chest', label: 'Chest', type: 'home', homeTab: 'chest', verb: 'Open', emoji: '🧰', blocking: true, examine: 'Your own storage chest. Only you have the key.' },
-  raincap_patch: { name: 'Raincap trail', label: 'Raincaps', type: 'raincap', verb: 'Forage', emoji: '🍄', blocking: false, examine: 'Raincap mushrooms sprout here after rain.' },
+  raincap_patch: { ...RAINCAP, name: 'Raincap trail', label: 'Raincaps', type: 'raincap', verb: 'Forage', emoji: '🍄', blocking: false, examine: 'Raincap mushrooms sprout here after rain.' },
   home_trophy: { name: 'Trophy wall', label: 'Trophies', type: 'home', homeTab: 'trophy', verb: 'Admire', emoji: '🏆', blocking: true, examine: 'Your boss kills and rare finds, on show.' },
   // Built with Construction (home.js HOME_UPGRADES), each with its own picture;
   // `room` is the Build window's room card each opens.
@@ -1239,7 +1239,7 @@ export const MINING_XP_MULT = 4;
 export const GATHER_XP_MULT = { mining: MINING_XP_MULT, woodcutting: 2.2, hunter: 4, fishing: 2.3 };
 export const NODE_XP_TUNE = {
   // Regional additions fit between neighbouring tiers after the skill multiplier.
-  // The pottery clays and paper mulberry have their own material progression.
+  // Shared unlocks, including pottery clays and paper mulberry, are aligned below.
   laterite_rock: 1.17, quartz_rock: 1.12, mandai_garnet_seam: 1.85,
   simpoh_tree: 1.37, rhu_tree: 1.77, damar_tree: 0.49,
   quail_covey: 0.9, civet_trail: 2.3, sunbird_nest: 2.7, simurgh_perch: 2.1,
@@ -1282,17 +1282,23 @@ export const NODE_XP_TUNE = {
   tiger_barb_spot: 1.065, sand_whiting_spot: 1.237,
   dorado_spot: 1.52, bluefin_spot: 1.5, sailfish_spot: 1.47, moonfish_spot: 1.472, rift_eel_spot: 1.421, arowana_pool: 1.35,
 };
-// (Mithril, adamantite and obsidian dip below the rock before them only at their own
-// unlock level, where the success chance is low; at the same level they rank in
-// order, so they're left alone.)
+// Apply historical balancing first, then compare the final XP per action.
+// Fish, dives and digs unlock by catch. The guide, normal actions and whole
+// hauls all read these same rows, before any bonuses or extra rolls.
+const gatheringRows = new Map();
 for (const [id, o] of Object.entries(OBJECTS)) {
   const skillMult = GATHER_XP_MULT[o.skill] || 1, tune = NODE_XP_TUNE[id] || 1;
   // A fishing spot pays by its catches, so its factors lift each catch.
   if (o.catches) for (const c of o.catches) c.xp = Math.round(c.xp * skillMult * tune);
+  if (o.skill && (o.catches || typeof o.xp === 'number')) {
+    if (!gatheringRows.has(o.skill)) gatheringRows.set(o.skill, []);
+    gatheringRows.get(o.skill).push(...(o.catches || [o]));
+  }
   if (typeof o.xp !== 'number') continue;
   if (skillMult !== 1) o.xp = Math.round(o.xp * skillMult * 10) / 10;
   if (tune !== 1) o.xp = Math.round(o.xp * tune * 10) / 10;
 }
+for (const rows of gatheringRows.values()) alignResourceXp(rows);
 
 export function getObject(id) {
   const obj = OBJECTS[id];

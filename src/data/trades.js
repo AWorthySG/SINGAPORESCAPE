@@ -8,8 +8,8 @@
 import { PROFESSION_FLETCH } from './professions.js';
 import { EMPYREAN_LEVEL, TOOL_TIERS, TOOL_LOGS, TOOL_BAR_XP, toolId } from './tooltiers.js';
 import { BEE_POTIONS } from './beekeeping.js';
-import { TRADE_CROPS } from './islandTrades.js';
-import { resourceGrowth, resourceTier, spaceResources, spaceWorkshop } from './resourcelevels.js';
+import { COMMUNITY_GARDENS, TRADE_CROPS } from './islandTrades.js';
+import { alignResourceXp, resourceGrowth, resourceTier, spaceResources, spaceWorkshop } from './resourcelevels.js';
 
 // Crops: [id, name, Farming level, grow ticks (600ms each), plant xp, harvest xp per crop
 //         (both before FARM_XP_MULT and CROP_XP_TUNE below),
@@ -66,9 +66,7 @@ export const CROPS = spaceResources([
 // torch ginger keeping its 35% step; the endgame crops 1.15-1.4x, keeping
 // theirs, tests/hunt-farm-herb.test.mjs). Golden hours, the unlocks and record
 // harvests (jackpot.js) bring that to about what the others earn in play: 1.0-1.1x
-// their average at levels 30, 99, 200 and 500. (Lingzhi, snow lotus and the peach
-// of immortality, grown for what they make, pay less than the crops before them,
-// as they always did.)
+// their average at levels 30, 99, 200 and 500 before the level alignment below.
 export const FARM_XP_MULT = 49;
 export const CROP_XP_TUNE = {
   chilli: 0.22, kangkong: 0.23, pandan_leaves: 0.26, lemongrass: 0.3, lemon_balm: 0.39, sweet_potato: 0.39, sireh_leaf: 0.49, red_rice: 0.54,
@@ -79,6 +77,12 @@ for (const c of CROPS) {
   const m = FARM_XP_MULT * (CROP_XP_TUNE[c[0]] || 1);
   c[4] = Math.round(c[4] * m); c[5] = Math.round(c[5] * m);
 }
+// Planting pays once per seed. Each crop harvested and each pick in a
+// shared bed train Community Gardening on the same harvest progression.
+alignResourceXp(CROPS, 4, 2);
+const harvests = CROPS.map((c) => ({ level: c[2], xp: c[5] }));
+alignResourceXp([...harvests, ...COMMUNITY_GARDENS]);
+harvests.forEach(({ xp }, i) => { CROPS[i][5] = xp; });
 export const CROP_BY_ID = Object.fromEntries(CROPS.map((c) => [c[0], c]));
 export const CROP_BY_SEED = Object.fromEntries(CROPS.map((c) => [`${c[0]}_seed`, c]));
 // New crops remember their actual, perk-adjusted growing time. Old saved
@@ -179,7 +183,9 @@ export const POTIONS = {
 };
 // Beekeeping's salve and tonic, from the hive's propolis and royal jelly (beekeeping.js).
 Object.assign(POTIONS, BEE_POTIONS);
-spaceResources(Object.values(POTIONS));
+// The raincap trail trains Herblore at its first unlock.
+export const RAINCAP = { level: 1, xp: 18 };
+alignResourceXp([RAINCAP, ...spaceResources(Object.values(POTIONS))]);
 export const POTION_IDS = Object.keys(POTIONS);
 
 // Fletching recipes, worked at a fletching bench. `qty` items come out per make.
@@ -286,7 +292,7 @@ TOOL_TIERS.forEach((T, i) => {
   FLETCH.push({ result: toolId('snare', i), qty: 1, inputs: [[TOOL_LOGS[i], 1], [`${T.metal}_bar`, 1]], level: tier + 4, xp: Math.round(TOOL_BAR_XP[i]), tool: 'knife', upgrade: true });
   FLETCH.push({ result: toolId('net', i), qty: 1, inputs: [[TOOL_LOGS[i], 1], [`${T.metal}_bar`, 1]], level: tier + 2, xp: Math.round(TOOL_BAR_XP[i] * 1.5), tool: 'knife', upgrade: true });
 });
-spaceResources(FLETCH);   // shared profession rows retain the level assigned by professions.js
+alignResourceXp(spaceResources(FLETCH));   // shared profession rows retain the level assigned by professions.js
 
 // Hunter grounds: work a trap until it springs. `gives` are rolled on each catch
 // (`chance` defaults to 1). They reset after `respawn` ticks once they run dry.

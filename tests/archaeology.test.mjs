@@ -350,7 +350,7 @@ test('digging pays about what Mining and Woodcutting do an hour through Empyrean
   }
 });
 
-test('each site out-earns the previous site and preserves its restoration rewards at the new levels', () => {
+test('sites out-earn earlier digs and higher restoration unlocks improve on the first relic', () => {
   let prev = 0;
   for (const s of DIG_SITES) {
     const r = rate('archaeology', s.id, s.level, 120, SEED);
@@ -370,7 +370,9 @@ test('each site out-earns the previous site and preserves its restoration reward
     const r = xpRate(g, src);
     const digsAnHour = r.perHour * (r.parts.rolls || 1) / g.skills.xpAtLevel('archaeology', src.xp, 'resource');
     const w = site.relics.reduce((a, x) => a + x.weight, 0);
-    for (const relic of site.relics) assert.equal(restore.get(relic.id).xp, b.restoreXp, relic.id);
+    const [first, second, third] = site.relics.map((relic) => restore.get(relic.id).xp);
+    assert.equal(first, b.restoreXp, site.id);
+    assert.ok(first < second && second < third, `${site.id}: each later relic pays more`);
     const perRelic = site.relics.reduce((a, x) => a + restore.get(x.id).xp * x.weight / w, 0);
     const restoring = digsAnHour * relicChance(g) * g.skills.xpAtLevel('archaeology', perRelic, 'resource');
     // Compare like for like with the tier the restoration XP was balanced

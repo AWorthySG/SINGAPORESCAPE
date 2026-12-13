@@ -13,7 +13,7 @@ import { addFieldworkItems } from './fieldMaterials.js';
 //   tags       misc tags (e.g. 'log' for firemaking, 'raw' for cooking)
 
 import { CROPS, POTIONS } from './trades.js';
-import { resourceLevel, resourceTier, spaceResources, workshopLevel } from './resourcelevels.js';
+import { alignResourceXp, resourceLevel, resourceTier, spaceResources, workshopLevel } from './resourcelevels.js';
 import { conItems } from './construction.js';
 import { hawkerItems } from './hawkering.js';
 import { keepItems } from './kampongkeeping.js';
@@ -962,7 +962,9 @@ for (const [id, [name, icon, value, heal, healPct, artFrom]] of Object.entries(T
     ...(id.endsWith('_tea') ? { drink: true, examine: 'A restorative tea. Drink it to recover health.' } : {}) };
 }
 Object.assign(RAW.mulberry_log, { tags: ['log'], firemaking: 22, fmXp: 47 });
-spaceResources(Object.values(RAW), 'firemaking');
+const firewood = Object.values(RAW).filter((item) => item.firemaking);
+spaceResources(firewood, 'firemaking');
+alignResourceXp(firewood, 'fmXp', 'firemaking');
 RAW.changi_purslane_squid.meal = { ms: 150000, fx: { reduce: 0.05 } };
 RAW.changi_purslane_squid.examine = 'Charred squid and sea purslane in a salt-glaze jar. Reduces incoming damage by 5% for 2.5 minutes.';
 for (const [id, name, lvl, , , , , heal, value] of CROPS) {

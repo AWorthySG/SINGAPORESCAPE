@@ -21,7 +21,7 @@
 
 import { EMPYREAN_LEVEL, EMPYREAN_TINT, TOOL_TIERS } from './tooltiers.js';
 import { RESTORED_ACCESSORIES } from './accessories.js';
-import { resourceLevel, resourceTier, workshopLevel } from './resourcelevels.js';
+import { alignResourceXp, resourceLevel, resourceTier, workshopLevel } from './resourcelevels.js';
 
 export const DIG_TAG = 'trowel';
 export const EMPYREAN_ARCHIVE = 'empyrean_archive';
@@ -263,7 +263,7 @@ export function restoreRecipes() {
   for (const [result, , , , , , tier, xp, inputs] of RESTORED_ACCESSORIES) {
     out.push({ result, qty: 1, inputs, level: resourceLevel(tier), xp, tool: 'brush' });
   }
-  return out.sort((a, b) => a.level - b.level);
+  return alignResourceXp(out.sort((a, b) => a.level - b.level));
 }
 
 /** Crafting recipes for the trowels past the shop's tiers (crafting.js). */

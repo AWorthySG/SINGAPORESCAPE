@@ -13,7 +13,7 @@
 // Kept free of items.js: items.js reads hawkerItems() from here.
 
 import { EMPYREAN_LEVEL } from './tooltiers.js';
-import { resourceLevel, spaceResources } from './resourcelevels.js';
+import { alignResourceXp, resourceLevel, spaceResources } from './resourcelevels.js';
 
 /** What renting the stall costs, once. */
 export const STALL_RENT = 5000;
@@ -63,6 +63,7 @@ export const ORDERS = spaceResources([
   { id: 'arowana_feast', level: 300, xp: 116 },
   { id: 'empyrean_voidfin_fillets', level: EMPYREAN_LEVEL, xp: 134 },
 ]);
+alignResourceXp(ORDERS);
 export const ORDER_BY_ID = Object.fromEntries(ORDERS.map((o) => [o.id, o]));
 
 // Signature dishes, cooked at the stall's wok from ingredients (the Hawker
@@ -79,6 +80,8 @@ export const SIGNATURE = spaceResources([
   { result: 'char_kway_teow', qty: 1, inputs: [['kway_teow', 1], ['egg', 1], ['chilli', 1], ['anchovy', 1]], level: 30, xp: 16 },
   { result: 'nasi_lemak', qty: 1, inputs: [['rice', 1], ['anchovy', 1], ['egg', 1], ['chilli', 1]], level: 36, xp: 18 },
 ]);
+// Wok recipes pay per batch, serving pays per dish.
+alignResourceXp(SIGNATURE);
 export const SIGNATURE_IDS = new Set(SIGNATURE.map((r) => r.result));
 
 // The stall grows with your level: more counters (customers who can wait at

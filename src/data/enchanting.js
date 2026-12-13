@@ -27,7 +27,7 @@
 
 import { aOrAn } from '../core/utils.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
-import { resourceLevel, spaceResources } from './resourcelevels.js';
+import { alignResourceXp, resourceLevel, spaceResources } from './resourcelevels.js';
 
 export const ESSENCE = 'rune_essence';
 export const SHARD = 'arcane_shard';
@@ -263,7 +263,7 @@ export function enchantRecipes() {
     out.push({ result: charmId(kind, G.id), qty: 1, inputs: [[ESSENCE, G.essence], ...kindRunes(kind, G.runes), [G.relic, 1], ...(G.materials || [])],
       level: G.level, xp: G.xp, group: 'charms', choice: true });
   }
-  return out;
+  return alignResourceXp(out);
 }
 export const ENCHANT_RECIPES = enchantRecipes();
 

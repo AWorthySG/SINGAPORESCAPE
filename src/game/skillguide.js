@@ -158,7 +158,7 @@ export function gatherSources() {
       add({ key: id, skill: d.skill, name: d.name, level: d.level, xp: d.xp, respawn: d.respawn, lasts: d.picks, objIds: [id],
         gives: [d.gives, d.fibre].map((id) => ({ id, chance: 1 })), note: d.type === 'garden' ? 'Shared bed · Each pick gives both items' : 'Pick by hand' });
     } else if (d.type === 'raincap') {
-      add({ key: id, skill: 'herblore', name: d.name, xp: 18, objIds: [id],
+      add({ key: id, skill: 'herblore', name: d.name, level: d.level, xp: d.xp, objIds: [id],
         gives: [{ id: 'raincap_mushroom', min: 3, max: 3, chance: 1 }], note: 'Forage just after rain' });
     } else if (d.type === 'rock') {
       const gives = d.gemRock ? GEM_TABLE.map((g) => ({ id: g.id, chance: share(GEM_TABLE, g) }))

@@ -20,7 +20,7 @@
 // src/game/kampongkeeping.js; objects.js, items.js and the recipe tables read
 // what's here.
 
-import { resourceGrowth, resourceLevel } from './resourcelevels.js';
+import { alignResourceXp, resourceGrowth, resourceLevel } from './resourcelevels.js';
 
 export const FEED = 'kampong_feed';
 export const PENS_PER_FARM = 6;
@@ -73,6 +73,8 @@ const TABLE = [
 export const FARMS = TABLE.map(([id, name, animal, level, npc, produce, produceName, value, color, extra, treat, station, offset, cycle, feedXp, collectXp, region, examine]) => ({
   id, name, animal, level: resourceLevel(level), npc, produce, produceName, value, color, extra: extra ? { id: extra[0], chance: extra[1] } : null, treat, station, offset, cycle,
   feedXp, collectXp, region, examine, pen: `pen_${id}` }));
+alignResourceXp(FARMS, 'feedXp');
+alignResourceXp(FARMS, 'collectXp');
 export const FARM_BY_ID = Object.fromEntries(FARMS.map((f) => [f.id, f]));
 
 // ---------------- What a collection gives ----------------

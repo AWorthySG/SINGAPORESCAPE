@@ -97,7 +97,8 @@ test('endgame crafting: jewellery, war fans and whips at their levels, with inpu
   standBy(g, table);
   const said = listen(g);
   let prevBest = Math.max(...CRAFT.filter((r) => r.level < workshopLevel(100)).map((r) => r.xp));
-  assert.equal(prevBest, 400, 'the upgrade ward is the best make before obsidian');
+  const ward = CRAFT.find((r) => r.result === 'upgrade_ward' && r.level === workshopLevel(80));
+  assert.ok(ward.xp >= 400 && prevBest > ward.xp, 'the ward keeps its baseline and higher unlocks improve on it');
   for (const t of TIERS) {
     const recs = CRAFT.filter((r) => [t.jewel, `${t.metal}_fan`, t.whip].includes(r.result));
     const jewel = recs.find((r) => r.result === t.jewel);
@@ -124,11 +125,11 @@ test('endgame crafting: jewellery, war fans and whips at their levels, with inpu
       g.inventory.remove(r.result, 1);
       assert.ok(guideEntries('crafting').some((e) => e.label === ITEMS[r.result].name && e.level === r.level), `${r.result} in the Crafting guide`);
     }
-    // A batch is instant now (makeBatch), so XP an hour is set by how fast you
-    // gather the inputs; per make, each tier's best still pays ~35% more.
-    const best = Math.max(...recs.map((r) => r.xp));
-    assert.ok(best >= prevBest * 1.35, `${t.metal}: best make ${best} xp vs ${prevBest} before`);
-    prevBest = best;
+    // The fan and optional whip unlock after the jewellery.
+    for (const r of recs.sort((a, b) => a.level - b.level)) {
+      assert.ok(r.xp > prevBest, `${r.result}: ${r.xp} xp vs ${prevBest} before`);
+      prevBest = r.xp;
+    }
   }
 });
 

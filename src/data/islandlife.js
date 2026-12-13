@@ -1,5 +1,7 @@
 import { TRADE_WORKSHOPS } from './islandTrades.js';
-import { spaceResources } from './resourcelevels.js';
+import { alignResourceXp, spaceResources } from './resourcelevels.js';
+import { TEXTILE_PROJECTS } from './textiles.js';
+import { SAILING_PRACTICE } from './sailing.js';
 
 export const ISLAND_LIFE = [
   { id: 'sailing', name: 'Sailing', icon: '⛵', color: '#276c80', group: 'other', desc: 'Read wind and tide, practise at the docks and chart new landings.' },
@@ -34,6 +36,7 @@ export const VOYAGES = spaceResources([
   { id: 'sentosa', from: 'marina', to: 'sentosa', requires: 'marina', level: 15, course: [1, 1, 0, 1, 0, 0], xp: 105, freight: 250 },
   { id: 'sentosa_return', from: 'sentosa', to: 'marina', level: 15, course: [0, 1, 0, 0, 1, 1], xp: 105, freight: 250 },
 ]);
+alignResourceXp([...VOYAGES, ...SAILING_PRACTICE]);
 export const PHOTO_ASSIGNMENTS = spaceResources([
   { id: 'dome', name: 'Golden dome at dusk', detail: 'Stand at the hall’s south entrance at dusk (17:00–20:00 on the island clock).', x: 62, y: 82, range: 4, dusk: true, level: 1, xp: 32, art: 'island-dome', subject: 'golden_dome_hall' },
   { id: 'market', name: 'Market colours', detail: 'Frame a postcard near the Kampong Glam food stall.', x: 64, y: 62, range: 5, level: 1, xp: 24, art: 'island-market' },
@@ -51,6 +54,9 @@ export const PHOTO_ASSIGNMENTS = spaceResources([
   { id: 'coastal_herbs', name: 'Leaves by the boardwalk', detail: 'Frame the coastal herbs from just east of the Sungei Buloh boardwalk entrance.', x: 48, y: 150, range: 1, level: 11, xp: 103, art: 'obj-coastal_herb_bank', worldArt: true },
   { id: 'evening_gardens', name: 'The Evening Gardens fountain', detail: 'Take a postcard beside the fountain in Marina Bay’s Evening Gardens, west of the promenade.', x: 169, y: 137, range: 3, level: 2, xp: 38, art: 'obj-fountain_small', worldArt: true },
 ]);
+// Commission prices retain their original values when an album print gains XP.
+for (const photo of PHOTO_ASSIGNMENTS) photo.orderCoins = Math.round(photo.xp * 1.5);
+alignResourceXp(PHOTO_ASSIGNMENTS);
 export const islandPhotoArt = (assignment) => `assets/${assignment.worldArt ? 'world' : 'postcards'}/${assignment.art}.webp`;
 export const PATTERNS = spaceResources([
   { id: 'chilli', name: 'Chilli flower', level: 1, xp: 22, dye: 'chilli', colours: ['#a24849', '#f3d49a'] },
@@ -64,6 +70,12 @@ export const PATTERNS = spaceResources([
   { id: 'roselle', name: 'Roselle crimson', level: 9, xp: 82, dye: 'roselle_calyx', art: 'chilli', hue: -14, colours: ['#8b2e53', '#fbcaaf'] },
   { id: 'cloudleaf', name: 'Cloudleaf silver', level: 18, xp: 139, dye: 'cloudleaf', art: 'pandan', hue: 52, colours: ['#518b93', '#dcebe7'] },
 ]);
+// A print and a project share one Textile Arts progression. Keep the original
+// order payments and first-completion bonuses independent of the base XP.
+for (const p of PATTERNS) p.orderCoins = Math.round(p.xp * 1.5);
+for (const project of TEXTILE_PROJECTS) project.firstXp = project.xp;
+alignResourceXp([...PATTERNS, ...TEXTILE_PROJECTS]);
+
 export const TUNES = spaceResources([
   { id: 'kopi', name: 'Kopi Waltz', notes: [0, 1, 2, 1], level: 1, xp: 17, tip: 12 },
   { id: 'market', name: 'Market Steps', notes: [1, 0, 2, 1, 0], level: 3, xp: 29, tip: 21 },

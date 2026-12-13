@@ -26,7 +26,7 @@
 // The rules live in src/game/wau.js; items.js, objects.js and the recipe
 // lists read the tables here.
 
-import { resourceLevel, spaceResources } from './resourcelevels.js';
+import { alignResourceXp, resourceLevel, spaceResources } from './resourcelevels.js';
 
 export const WAU_TOOL = 'knife';
 
@@ -53,6 +53,7 @@ const KITES = [
 
 export const WAU_KITES = KITES.map(([id, name, level, inputs, xp, flyXp, wind, value, colours, examine]) => ({
   id, name, level: resourceLevel(level), inputs, xp, flyXp, wind, value, colours, examine }));
+alignResourceXp(WAU_KITES);
 export const KITE_BY_ID = Object.fromEntries(WAU_KITES.map((k) => [k.id, k]));
 /** The kite recipes, in the trades.js shape: { result, qty, inputs: [[id, n]], level, xp, tool }. */
 export const WAU_RECIPES = WAU_KITES.map((k) => ({ result: k.id, qty: 1, inputs: k.inputs, level: k.level, xp: k.xp, tool: WAU_TOOL }));

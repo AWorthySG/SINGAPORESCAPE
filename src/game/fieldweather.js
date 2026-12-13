@@ -1,4 +1,5 @@
 import { awardFieldFind } from './fieldwork.js';
+import { RAINCAP } from '../data/trades.js';
 import { TERRAIN } from '../data/world.js';
 import { slotWeather, WEATHER_SLOT_MS } from '../render/weather.js';
 
@@ -57,7 +58,7 @@ export function gatherRaincaps(game) {
   if (!game.inventory.add('raincap_mushroom', 3)) return false;
   awardFieldFind(game, 'raincap_mushroom', 1);
   game.lastRaincapSlot = slot;
-  game.skills.addXp('herblore', 18, 'resource');
+  game.skills.addXp('herblore', RAINCAP.xp, 'resource');
   game.spawnSparkle(game.player, '#edc18b', 6);
   game.bus.emit('skillpose', { id: 'forage', prop: 'raincap_mushroom', target: game.world.raincapPatch });
   game.msg('You gather three raincap mushrooms.', 'gather');

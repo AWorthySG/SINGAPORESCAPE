@@ -289,7 +289,7 @@ export function recordIslandPhoto(game) {
   }
   const subject = candidates.find((row) => !islandClaimed(game, 'photo:' + row.id));
   if (!subject || !islandReady(game)) return null;
-  const coins = islandPayout(game, 'photography', Math.round(subject.xp * 1.5));
+  const coins = islandPayout(game, 'photography', subject.orderCoins);
   claimIslandActivity(game, 'photo:' + subject.id);
   pay(game, coins);
   finish(game, 'photography', Math.ceil(subject.xp / 2), `Postcard commission: ${subject.name}. You earn ${coins} coins.`);
@@ -330,7 +330,9 @@ export function finishTextileProject(game, id, choices) {
   for (const [dye, amount] of project.dyes) game.inventory.take(dye, amount);
   if (project.coins) game.inventory.take('coins', project.coins);
   if (!textiles.projects.includes(id)) textiles.projects.push(id);
-  earnIslandPractice(game, 'textile_arts', 'project:' + id, project.xp, { message: `You finish the ${project.name.toLowerCase()}.`, paceMs: textilePaceMs(project.steps.length, game) });
+  earnIslandPractice(game, 'textile_arts', 'project:' + id, project.xp, {
+    message: `You finish the ${project.name.toLowerCase()}.`, paceMs: textilePaceMs(project.steps.length, game), firstXp: project.firstXp,
+  });
   showTextileWork(game, workshop, choices.at(-1));
   return true;
 }
@@ -356,7 +358,7 @@ export function makeIslandPattern(game, id, { order = false, technique } = {}) {
   game.inventory.take(pattern.dye, material);
   game.inventory.take('coins', fee);
   if (order) {
-    const payout = islandPayout(game, 'textile_arts', Math.round(pattern.xp * 1.5));
+    const payout = islandPayout(game, 'textile_arts', pattern.orderCoins);
     claimIslandActivity(game, 'order:' + id);
     pay(game, payout);
     const reward = pattern.reward;
