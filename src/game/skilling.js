@@ -278,7 +278,7 @@ export function resolveFish(game, action) {
       game.inventory.add(pick.id, 1);
       game.skills.addXp('fishing', xpEach * TROPHY_XP_MULT, 'resource');
       game.bus.emit('sfx', 'gather:fishing');
-      game.inventory.add('coins', 50 + Math.round(pick.xp));
+      game.inventory.add('coins', pick.trophyCoins ?? 50 + Math.round(pick.xp));
       game.spawnSparkle(game.player, '#ffd24a', 14); game.spawnPoof(fc.x, fc.y, '#ffe79a');
       game.msg(`A TROPHY catch! A magnificent ${nm}!`, 'level');
       game.fishSchools?.onCatch(obj, pick.xp ? xpEach / pick.xp : 1, pick.id);   // maybe a whole school (fishschool.js)

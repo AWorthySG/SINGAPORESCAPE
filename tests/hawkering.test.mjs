@@ -60,6 +60,17 @@ function atStall(g, lvl = 1) {
 }
 const run = (g, n) => { for (let i = 0; i < n; i++) g.update(600); };
 
+test('Hawker hourly estimates include unlocked extra serves and VIP quantities', () => {
+  const g = newGame(), h = atStall(g);
+  assert.equal(h.autoDishesPerTick(), 1 / h.service().ticks);
+  setLevel(g, 'hawkering', VIP_LEVEL);
+  const regular = 1 / h.service().ticks;
+  assert.equal(h.autoDishesPerTick(), regular * 1.04);
+  UNLOCKS.on = true;
+  try { assert.ok(h.autoDishesPerTick() > regular * 1.04); }
+  finally { UNLOCKS.on = false; }
+});
+
 test('Hawkering is a skill; the stall stands in front of the Marina Bay hawker centre, the same every boot', () => {
   assert.equal(SKILL_BY_ID.hawkering.group, 'making');
   const g = newGame();

@@ -1,6 +1,6 @@
 import { EMPYREAN_LEVEL, TOOL_TIERS, TOOL_BAR_XP, toolId } from './tooltiers.js';
 import { NAIL_SMITH } from './construction.js';
-import { alignResourceXp, workshopLevel, resourceTier, spaceWorkshop } from './resourcelevels.js';
+import { alignResourceXp, workshopLevel, workshopTier, resourceTier, spaceWorkshop } from './resourcelevels.js';
 
 // Smithing recipes.
 // SMELT: ore -> bar at a furnace. SMITH: bar -> item at an anvil (requires a hammer).
@@ -160,7 +160,7 @@ for (const [tag, off] of SMITH_TOOL_KINDS) {
 }
 
 // The furnace and anvil share one reward per batch, including tools and nails.
-alignResourceXp([...SMELT, ...SMITH]);
+alignResourceXp([...SMELT, ...SMITH], 'xp', 'level', { tierOf: workshopTier });
 
 /** The tool recipes for the anvil's "Gathering tools" section at Smithing
  *  `level`: for each kind, every tier you can make plus the next one up, best first. */

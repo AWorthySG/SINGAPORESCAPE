@@ -14,7 +14,39 @@ import { PATTERNS, PHOTO_ASSIGNMENTS, TUNES, VOYAGES } from '../src/data/islandl
 import { TEXTILE_PROJECTS } from '../src/data/textiles.js';
 import { SAILING_PRACTICE } from '../src/data/sailing.js';
 import { PHOTO_WALKS } from '../src/data/photowalks.js';
-import { MUSIC_PROJECTS } from '../src/data/islandmusic.js';
+import { MUSIC_PROJECTS, musicTuneChart } from '../src/data/islandmusic.js';
+import { DIG_SITES, MUSEUM_SETS } from '../src/data/archaeology.js';
+import { alignResourceXp, resourceLevel, workshopLevel, workshopTier } from '../src/data/resourcelevels.js';
+
+test('dense recipe levels step once per unlock and widely spaced unlocks retain at least a 5% lead', () => {
+  for (const [level, options] of [[resourceLevel, {}], [workshopLevel, { tierOf: workshopTier }]]) {
+    const rows = [102, 101, 100, 101, 110, 111].map((tier) => ({ level: level(tier), xp: 200 }));
+    rows[5].xp = 800;
+    alignResourceXp(rows, 'xp', 'level', options);
+    assert.deepEqual(rows.map((r) => r.xp), [204.1, 202, 200, 202, 214.4, 800]);
+  }
+});
+
+test('later crops, hunting grounds, dig sites and museum sets leave their old one-point plateaus', () => {
+  const star = cropFor('starbloom'), peach = cropFor('peach_of_immortality');
+  for (const key of ['plantXp', 'harvestXp']) assert.ok(peach[key] >= star[key] * 1.05 - 1e-8);
+  assert.ok(OBJECTS.hornbill_nest.xp >= OBJECTS.pangolin_burrow.xp * 1.05 - 1e-8);
+  for (const s of DIG_SITES) assert.equal(OBJECTS[s.id].catches[0].xp, s.xp);
+  assertProgression('dig site', DIG_SITES);
+  assertProgression('museum', MUSEUM_SETS);
+});
+
+test('closely spaced catches get a meaningful XP step without raising trophy coins', () => {
+  const lobster = OBJECTS.fishing_cage.catches[0], threadfin = OBJECTS.threadfin_spot.catches[0];
+  assert.equal(OBJECTS.golden_snapper_spot.catches[0].xp, lobster.xp);
+  assert.ok(threadfin.xp >= lobster.xp * 1.02 - 1e-8);
+  assert.equal(threadfin.trophyCoins, 488);
+});
+
+test('repeatable music arrangements pay by actual unlock level', () => {
+  assertProgression('performance', [...TUNES.flatMap((tune) =>
+    ['standard', 'variation', 'duet'].map((style) => musicTuneChart(tune.id, style))), ...MUSIC_PROJECTS]);
+});
 
 test('Paper mulberry matches Angsana and both improve on Oak', () => {
   const game = { skills: new Skills(null) };

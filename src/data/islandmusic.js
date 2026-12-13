@@ -1,5 +1,5 @@
 import { TUNES } from './islandlife.js';
-import { spaceResources } from './resourcelevels.js';
+import { alignResourceXp, spaceResources } from './resourcelevels.js';
 
 // The first phrase stays recognisable. Encores reprise it with a short ending,
 // and the duets leave a phrase for the stage partner to play.
@@ -36,6 +36,17 @@ export const MUSIC_PROJECTS = spaceResources([
 ]);
 
 const tuneById = Object.fromEntries(TUNES.map((tune) => [tune.id, tune]));
+// Variations and duets unlock together for all earlier tunes. Align the
+// repeatable arrangements by their actual requirement. Daily encores keep
+// their bonus relative to the original tune.
+const arrangementXp = {};
+for (const kind of ['variation', 'duet']) {
+  const rows = TUNES.map((t) => ({
+    id: t.id, level: Math.max(t.level, MUSIC_ARRANGEMENTS[kind].level),
+    xp: kind === 'variation' ? Math.round(t.xp * 1.5) + 130 : Math.round(t.xp * 2) + 330,
+  }));
+  arrangementXp[kind] = Object.fromEntries(alignResourceXp(rows).map((r) => [r.id, r.xp]));
+}
 export const encoreNotes = (tune) => [...tune.notes, ...(VOICINGS[tune.id]?.ending ?? tune.notes.slice(0, 2))];
 
 export function musicTuneChart(tuneId, arrangement = 'standard') {
@@ -43,10 +54,10 @@ export function musicTuneChart(tuneId, arrangement = 'standard') {
   const tune = tuneById[tuneId], style = MUSIC_ARRANGEMENTS[arrangement];
   const { bpm, variation, partner, response } = VOICINGS[tune.id];
   const alternate = { standard: tune.notes, encore: encoreNotes(tune), variation: [...tune.notes, ...variation] };
-  const xp = { standard: tune.xp, encore: tune.xp * 2, variation: Math.round(tune.xp * 1.5) + 130, duet: Math.round(tune.xp * 2) + 330 };
+  const xp = arrangementXp[arrangement]?.[tune.id] ?? (arrangement === 'encore' ? tune.xp * 2 : tune.xp);
   const name = arrangement === 'standard' ? tune.name : `${tune.name} · ${style.name}`;
   return {
-    key: `tune:${tune.id}:${arrangement}`, tune, arrangement, name, bpm, xp: xp[arrangement],
+    key: `tune:${tune.id}:${arrangement}`, tune, arrangement, name, bpm, xp,
     level: Math.max(tune.level, style.level), partner: arrangement === 'duet' ? partner : null,
     phrases: arrangement === 'duet' ? [{ name: tune.name, notes: tune.notes }, { name: 'Your answer', notes: response }] : [{ name: tune.name, notes: alternate[arrangement] }],
   };

@@ -25,12 +25,6 @@ const portrait = (id) => {
   return src ? `<img class="hwk-face" src="${esc(src)}" alt="" loading="lazy">` : '<span class="hwk-face">🙂</span>';
 };
 
-/** A serve's XP now (as Skills.addXp adds it), and about that an hour with auto-serve. */
-function xpFigures(game, id) {
-  const h = game.hawker, each = game.skills.xpAtLevel('hawkering', h.xpFor(id), 'resource');
-  return { each, hour: each * (3600000 / TICK_MS) / h.service().ticks };
-}
-
 function stallHTML(game) {
   const h = game.hawker;
   if (!h.rented) {
@@ -59,16 +53,17 @@ function stallHTML(game) {
 
 function menuHTML(game) {
   const h = game.hawker, lvl = h.level;
+  const dishesPerHour = h.autoDishesPerTick() * (3600000 / TICK_MS);
   const rows = ORDERS.map((o) => {
-    const locked = o.level > lvl, x = xpFigures(game, o.id), have = h.have(o.id);
+    const locked = o.level > lvl, each = game.skills.xpAtLevel('hawkering', h.xpFor(o.id), 'resource'), have = h.have(o.id);
     return `<div class="sgx-spot${locked ? ' locked' : ''}"><span class="sgx-spot-ic">${itemIconSVG(o.id, 30)}<span class="sgx-spot-lv">${locked ? '&#128274;' : ''}${o.level}</span></span>`
       + `<span class="sgx-spot-txt"><b>${itemSourceButtonHTML(o.id, getItem(o.id).name)}</b><small>${formatNumber(h.price(o.id))} coins + tip · you have ${formatNumber(have)}</small>`
-      + `<small>${locked ? `Needs Hawkering ${o.level}` : `+${short(x.each)} xp a serve · ~${short(x.hour)} xp an hour on auto-serve`}</small></span></div>`;
+      + `<small>${locked ? `Needs Hawkering ${o.level}` : `+${short(each)} XP per dish · ~${short(each * dishesPerHour)} XP/hr on auto-serve`}</small></span></div>`;
   }).join('');
   const svc = (s) => `${s.counters} counters, a serve every ${(s.ticks * TICK_MS / 1000).toFixed(1)}s`;
   const next = SERVICE.find((s) => s.level > lvl);
   return `<div class="modal-hint">Customers order the best dish you have that your level allows (pack and bank). VIP regulars come by from level ${VIP_LEVEL} with special orders and big tips.`
-    + ` Now: ${svc(h.service())}.${next ? ` At level ${next.level}: ${svc(next)}.` : ''}</div>`
+    + ` Current service runs at ${svc(h.service())}.${next ? ` Level ${next.level} unlocks ${svc(next)}.` : ''} Hourly estimates assume a steady queue for one fully stocked dish and include Quick hands and VIP double orders when unlocked.</div>`
     + `<div class="sgx-spots">${rows}</div>`;
 }
 

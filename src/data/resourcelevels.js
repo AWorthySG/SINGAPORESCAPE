@@ -79,19 +79,23 @@ export const spaceWorkshop = (rows, key = 'level') => spaceResources(rows, key, 
 // and comparable action. Preserve the best existing reward at each unlock,
 // raising ties or dips between tiers. The original row order matters for
 // recipes, auto gathering and drop tables, so sort only the distinct levels.
-export function alignResourceXp(rows, xpKey = 'xp', levelKey = 'level', { minStepPct = 0 } = {}) {
+export function alignResourceXp(rows, xpKey = 'xp', levelKey = 'level', { minStepPct, tierOf = resourceTier } = {}) {
   const byLevel = new Map();
   for (const row of rows) {
     const level = row[levelKey], xp = row[xpKey];
     if (!Number.isFinite(level) || !Number.isFinite(xp) || xp <= 0) continue;
     byLevel.set(level, Math.max(byLevel.get(level) || 0, xp));
   }
-  let last = 0;
+  let last = 0, previousTier = 0;
   for (const level of [...byLevel.keys()].sort((a, b) => a - b)) {
-    // Round a percentage floor up to the nearest tenth, like the node tables.
-    // Apply it once per distinct unlock, even when several nodes share it.
-    const floor = minStepPct ? Math.ceil(last * 10 * (100 + minStepPct) / 100) / 10 : 0;
+    // Closely spaced unlocks (e.g. a metal's individual recipes) need a
+    // smaller step than distant unlocks. Apply 1% per underlying tier up to
+    // 5%, once per distinct level. Mining has its own fixed 5% minimum.
+    const tier = tierOf(level);
+    const pct = minStepPct ?? Math.min(5, Math.max(1, tier - previousTier));
+    const floor = Math.ceil(last * 10 * (100 + pct) / 100) / 10;
     last = Math.max(byLevel.get(level), last + 1, floor);
+    previousTier = tier;
     byLevel.set(level, last);
   }
   for (const row of rows) {
