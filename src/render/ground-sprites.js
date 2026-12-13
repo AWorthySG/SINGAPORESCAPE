@@ -10,6 +10,9 @@ const STAMP_SCALE = 2;
 const STAMP_SIZE = TILE * STAMP_SCALE;
 const CELL = STAMP_SIZE + 2;
 const CELLS_PER_ROW = Math.floor(ATLAS_SIZE / CELL);
+// Hold neighbouring views when a short camera pan or a combat zoom crosses
+// the same chunk boundary repeatedly. Each quad has six vec4 vertices.
+const HISTORY_VIEWS = 3, HISTORY_BYTES = 2 * 1024 * 1024, QUAD_BYTES = 24 * 4;
 
 const vertex = `
   attribute vec4 aSprite;
@@ -50,13 +53,47 @@ export class GroundSpriteBatch {
     this.paving = [];
     this.pavingTiles = new Set();
     this.count = 0;
+    this.history = new Map();
+    this.historyBytes = 0;
+  }
+
+  _forgetViews() {
+    for (const view of this.history.values()) if (view.buffer) this.gl.deleteBuffer(view.buffer);
+    this.history.clear();
+    this.historyBytes = 0;
+  }
+
+  _storeView() {
+    const { count, buffer, paving, pavingTiles, x0, y0, x1, y1 } = this;
+    this.history.set(`${x0},${y0},${x1},${y1}`, { count, buffer, paving, pavingTiles, x0, y0, x1, y1 });
+    this.historyBytes += count * QUAD_BYTES;
+    while (this.history.size > HISTORY_VIEWS || this.historyBytes > HISTORY_BYTES) {
+      const key = this.history.keys().next().value, view = this.history.get(key);
+      if (view.buffer) this.gl.deleteBuffer(view.buffer);
+      this.historyBytes -= view.count * QUAD_BYTES;
+      this.history.delete(key);
+    }
   }
 
   prepare(world, pj, ox, oy) {
     const x0 = viewStart(ox), y0 = viewStart(oy);
     const x1 = viewEnd(ox + pj.fw, world.width), y1 = viewEnd(oy + pj.fh, world.height);
-    if (this.world === world && this.terrain === world.terrain && this.revision === world._objRev
-        && this.x0 === x0 && this.x1 === x1 && this.y0 === y0 && this.y1 === y1) return;
+    if (this.world === world && this.terrain === world.terrain && this.revision === world._objRev) {
+      if (this.x0 === x0 && this.x1 === x1 && this.y0 === y0 && this.y1 === y1) return;
+      const key = `${x0},${y0},${x1},${y1}`, previous = this.history.get(key);
+      if (previous) {
+        this.historyBytes -= previous.count * QUAD_BYTES;
+        this.history.delete(key);
+      }
+      this._storeView();
+      if (previous) {
+        Object.assign(this, previous);
+        return;
+      }
+      this.buffer = null;
+      this.paving = [];
+      this.pavingTiles = new Set();
+    } else this._forgetViews();
 
     this.paving.length = 0;
     this.pavingTiles.clear();
@@ -79,6 +116,8 @@ export class GroundSpriteBatch {
 
     if (vertices.length) {
       const gl = this.gl;
+      this.buffer ||= gl.createBuffer();
+      if (!this.buffer) throw new Error('Ground sprite buffer unavailable');
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
       if (this.atlasDirty) {
@@ -94,6 +133,11 @@ export class GroundSpriteBatch {
         this.atlasDirty = false;
       }
     }
+    // A world revision can turn a decorated area into a plain one.
+    if (!vertices.length && this.buffer) {
+      this.gl.deleteBuffer(this.buffer);
+      this.buffer = null;
+    }
     this.count = vertices.length / 24;
     this.world = world;
     this.terrain = world.terrain;
@@ -107,9 +151,8 @@ export class GroundSpriteBatch {
     this.atlas.width = this.atlas.height = ATLAS_SIZE;
     this.g = this.atlas.getContext('2d');
     this.shader = this.makeProgram(gl, vertex, fragment, ['Sprite'], ['WorldCentre', 'ScreenCentre', 'ToClip', 'Perspective', 'Atlas']);
-    this.buffer = gl.createBuffer();
     this.texture = gl.createTexture();
-    if (!this.g || !this.shader || !this.buffer || !this.texture) throw new Error('Ground sprite atlas unavailable');
+    if (!this.g || !this.shader || !this.texture) throw new Error('Ground sprite atlas unavailable');
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -171,6 +214,7 @@ export class GroundSpriteBatch {
   }
 
   dispose() {
+    this._forgetViews();
     if (this.texture) this.gl.deleteTexture(this.texture);
     if (this.buffer) this.gl.deleteBuffer(this.buffer);
     if (this.shader) this.gl.deleteProgram(this.shader.program);

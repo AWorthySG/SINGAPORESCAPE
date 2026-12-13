@@ -137,6 +137,7 @@ function batchOne(game, a, once) {
   const made = result ? game.inventory.count(result) - have0 : 0;
   const xp = Math.round((game.skills.xp[skill] || 0) - xp0);
   if (made <= 0 && !t.burnt) return 0;
+  if (made > 0) game.bus?.emit('skill-yield', { skill, id: result, qty: made });
   const name = getItem(result).name.toLowerCase();
   const kind = a.type === 'recipe' ? a.skill : a.type;
   const notes = [];

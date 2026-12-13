@@ -10,16 +10,16 @@ export const GRAPHICS_PRESETS = {
   battery: 'Battery saver',
 };
 
-export function initialGraphics(touch) {
+export function initialGraphics(touch, key = GRAPHICS_KEY, desktop = false) {
   try {
-    const value = localStorage.getItem(GRAPHICS_KEY);
+    const value = localStorage.getItem(key) ?? localStorage.getItem(GRAPHICS_KEY);
     if (Object.hasOwn(GRAPHICS_PRESETS, value)) return value;
   } catch { /* Private browsing can block storage. */ }
-  return touch ? 'automatic' : 'high';
+  return touch || desktop ? 'automatic' : 'high';
 }
 
 export const PROFILE_HELP = {
-  automatic: 'Adapts detail to your phone. Aims for 60 FPS and settles at 30 under sustained load.',
+  automatic: 'Adjusts effects and resolution to keep motion steady. Can settle at 30 FPS under sustained load.',
   ultra: 'Sharpest artwork and full effects at native refresh. Uses the most power.',
   high: 'Full effects with a 60 FPS target.',
   balanced: 'Keeps depth and nearby animations, with lighter scenery and a 60 FPS target.',
@@ -77,7 +77,7 @@ export class PhonePacing {
       return;
     }
     const step = game.autoRenderStep;
-    const capped = game.batteryFrameRate || step === 3;
+    const capped = game.batteryFrameRate || step === 3 || game.worldFrameTarget === 30;
     this.span += elapsed;
     this.frames++;
     this.cost += Math.min(50, cost);
@@ -90,7 +90,7 @@ export class PhonePacing {
     const spare = work < 10 && this.late < this.frames * .04 && !this.hitches;
     this.clearSamples();
     this.good = spare ? this.good + 1 : 0;
-    if (strained && step < (game.batteryFrameRate ? 2 : 3)) {
+    if (strained && step < (game.batteryFrameRate || game.desktopDisplay?.rate === '30' ? 2 : 3)) {
       // At a browser-imposed 30 Hz, avoid degrading a fast, stable scene.
       if (work < 7 && this.period && frameMs >= 32 && frameMs < 35 && !capped) return;
       game.autoRenderStep++;

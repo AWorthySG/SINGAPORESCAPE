@@ -3427,12 +3427,20 @@ export function drawWorldPicture(ctx, key, cx, footY) {
 // A borrowed world picture recoloured by its `tint` (a CSS filter), baked once
 // per picture and tint. A canvas filter set at draw time costs a layer and a
 // filter pass on every draw: a bay of tinted fishing spots did that each frame.
+// Bound full-resolution tint canvases by area and count. Different fishing
+// grounds and colour variants share a 24 MiB raw-pixel allowance.
 const _tinted = new Map();
+const TINT_PIXEL_LIMIT = 6 * 1024 * 1024;
+let tintPixels = 0;
 export function tintedArt(img, tint, fishing = false) {
   if (!img || !img.naturalWidth) return null;   // not loaded yet: nothing to bake
   const key = `${img.src}|${tint}|${fishing}`;
   let c = _tinted.get(key);
-  if (c !== undefined) return c;
+  if (c !== undefined) {
+    _tinted.delete(key);
+    _tinted.set(key, c);
+    return c;
+  }
   c = null;
   if (typeof document !== 'undefined') {
     try {
@@ -3447,6 +3455,12 @@ export function tintedArt(img, tint, fishing = false) {
     } catch { c = null; }
   }
   _tinted.set(key, c);
+  if (c) tintPixels += c.width * c.height;
+  while (_tinted.size > 128 || (tintPixels > TINT_PIXEL_LIMIT && _tinted.size > 1)) {
+    const oldest = _tinted.keys().next().value, old = _tinted.get(oldest);
+    if (old) tintPixels -= old.width * old.height;
+    _tinted.delete(oldest);
+  }
   return c;
 }
 function rootWaterDepth(obj) {

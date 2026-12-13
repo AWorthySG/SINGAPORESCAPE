@@ -118,6 +118,8 @@ export class IslandGround {
     this.attempted = false;
     this.onContextChange = onContextChange;
     this.chunks = new Map();
+    this._drawList = [];
+    this._viewId = 0;
     this.world = this.terrain = this.relief = null;
     this.textureWidth = this.textureHeight = 0;
     this.groundSpriteCount = 0;
@@ -138,6 +140,7 @@ export class IslandGround {
           event.preventDefault();
           this.gl = null;
           this.chunks.clear();
+          this._drawList.length = 0;
           this._groundSprites = null;
           this.groundSpriteCount = 0;
           this.onContextChange?.(false);
@@ -213,6 +216,7 @@ export class IslandGround {
     if (this.world !== world || this.terrain !== world.terrain || this.relief !== world.relief) {
       for (const chunk of chunks.values()) gl.deleteBuffer(chunk.buffer);
       chunks.clear();
+      this._drawList.length = 0;
       this.world = world;
       this.terrain = world.terrain;
       this.relief = world.relief;
@@ -228,26 +232,43 @@ export class IslandGround {
     gl.enableVertexAttribArray(ground.Position);
     gl.enableVertexAttribArray(ground.Colour);
     const { x0, y0, x1, y1 } = groundChunkBounds(world, ox, oy, pj.fw, pj.fh, this._groundBounds ||= {});
-    this._visibleChunks = Math.max(0, x1 - x0 + 1) * Math.max(0, y1 - y0 + 1);
-    for (let cy = y0; cy <= y1; cy++) {
-      for (let cx = x0; cx <= x1; cx++) {
-        const chunk = this._chunk(world, cx, cy);
-        gl.bindBuffer(gl.ARRAY_BUFFER, chunk.buffer);
-        gl.vertexAttribPointer(ground.Position, 3, gl.FLOAT, false, FLOATS_PER_VERTEX * 4, 0);
-        gl.vertexAttribPointer(ground.Colour, 3, gl.FLOAT, false, FLOATS_PER_VERTEX * 4, 12);
-        gl.drawArrays(gl.TRIANGLES, 0, chunk.count);
+    // The camera moves continuously, but the visible mesh list only changes
+    // at chunk boundaries. Reuse the VBOs in draw order between crossings.
+    const list = this._drawList;
+    if (!list.length || this._x0 !== x0 || this._y0 !== y0 || this._x1 !== x1 || this._y1 !== y1) {
+      this._x0 = x0; this._x1 = x1; this._y0 = y0; this._y1 = y1;
+      this._viewId++;
+      list.length = 0;
+      for (let cy = y0; cy <= y1; cy++) {
+        for (let cx = x0; cx <= x1; cx++) {
+          const chunk = this._chunk(world, cx, cy);
+          chunk.visibleAt = this._viewId;
+          list.push(chunk);
+        }
       }
+      this._visibleChunks = list.length;
+      this._prune();
+    }
+    for (const chunk of list) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, chunk.buffer);
+      gl.vertexAttribPointer(ground.Position, 3, gl.FLOAT, false, FLOATS_PER_VERTEX * 4, 0);
+      gl.vertexAttribPointer(ground.Colour, 3, gl.FLOAT, false, FLOATS_PER_VERTEX * 4, 12);
+      gl.drawArrays(gl.TRIANGLES, 0, chunk.count);
     }
     gl.disableVertexAttribArray(ground.Position);
     gl.disableVertexAttribArray(ground.Colour);
     gl.disable(gl.DEPTH_TEST);
-    this._prune();
   }
 
   _prune() {
     const { gl, chunks } = this;
+    // An arrival preview cannot evict a buffer still in the active draw list.
+    // If the whole view exceeds the usual cap, retain only visible buffers.
+    const limit = Math.max(CHUNK_CACHE_CAP, this._drawList.length);
+    if (chunks.size <= limit) return;
     for (const [key, chunk] of chunks) {
-      if (chunks.size <= CHUNK_CACHE_CAP) break;
+      if (chunks.size <= limit) break;
+      if (chunk.visibleAt === this._viewId) continue;
       gl.deleteBuffer(chunk.buffer);
       chunks.delete(key);
     }
@@ -361,6 +382,7 @@ export class IslandGround {
     } catch {
       for (const chunk of this.chunks.values()) gl.deleteBuffer(chunk.buffer);
       this.chunks.clear();
+      this._drawList.length = 0;
       gl.deleteBuffer(this.corners);
       gl.deleteTexture(this.texture);
       gl.deleteProgram(this.ground.program);

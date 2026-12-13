@@ -266,6 +266,8 @@ export function closeTopWindow(ui) {
   const menu = ui.el?.contextMenu;
   if (menu && !menu.classList.contains('hidden')) { ui.hideContextMenu(); return 'menu'; }
   if (ui._cardOpen) { ui.closeTouchCard(); return 'card'; }
+  if (ui.modal && !ui.modal.locked && ui.deskWindows?.closeComparison()) return 'comparison';
+  if (!ui.modal && ui.deskWindows?.closeTop()) return 'floating';
   if (ui.modal && !ui.modal.locked) { ui.closeModal(); return 'window'; }
   if (!ui.modal && ui._closeSidePanel?.()) return 'panel';
   return null;

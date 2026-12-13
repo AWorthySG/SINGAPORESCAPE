@@ -8858,9 +8858,10 @@ export class Game {
     obj.crop = null; obj.growLeft = 0; obj.growTotal = undefined;
     this.spawnSparkle({ x: obj.x, y: obj.y }, c.color, 10);
     this.msg(`You harvest ${n} ${c.name.toLowerCase()}.`);
-    recordHarvest(this, obj, c, rolled);   // now and then the patch gives its yield many times over (jackpot.js)
+    const extraHarvest = recordHarvest(this, obj, c, rolled);   // now and then the patch gives its yield many times over (jackpot.js)
     if (Math.random() < 0.25) { this.inventory.add(c.seed, 1); this.msg(`You save ${aOrAn(c.name.toLowerCase())} seed for next time.`); }
     this.bus.emit('sfx', 'gather:farming');
+    this.bus.emit('skill-yield', { skill: 'farming', id: c.id, qty: n + extraHarvest });
     this.bus.emit('skillpose', { id: 'farm_harvest', prop: c.id, target: obj });
     return true;
   }

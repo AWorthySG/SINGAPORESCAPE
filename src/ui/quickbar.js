@@ -283,6 +283,7 @@ export class QuickBar {
 
   /** The edit window: a picker per slot, grouped like the actions. */
   openEdit() {
+    if (this.ui.deskBarActive?.()) return this.ui.openDeskBar();
     const g = this.game;
     const groups = {}, labels = {};
     for (const [key, a] of Object.entries(QB_ACTIONS)) {

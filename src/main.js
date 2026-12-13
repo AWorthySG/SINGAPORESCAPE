@@ -28,6 +28,8 @@ import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
 import { FxGovernor, judgeFrames } from './render/governor.js';
 import { depthRequested } from './render/depthview.js';
 import { applyGraphics, initialGraphics, GRAPHICS_KEY, PhonePacing, worldRate } from './render/phonePerformance.js';
+import { DesktopFrames, desktopOptions, saveDesktopOptions } from './render/desktopPerformance.js';
+import { showDesktopPerformance } from './ui/deskPerformance.js';
 import { canvasDpr } from './render/resolution.js';
 import { bossFxDue, preloadBossFx, bossFxAsked } from './render/fxart.js';
 import { clearNamePillCache } from './render/namepill.js';
@@ -63,7 +65,15 @@ loop.start();
 if (!loop.active) await loop.whenActive();
 
 // Set up the title while the world and save are being prepared.
-const graphics = initialGraphics(phoneControls.matches);
+const desktop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+const deskFrames = desktop ? new DesktopFrames() : null;
+const graphicsKey = desktop ? GRAPHICS_KEY + ':desktop' : GRAPHICS_KEY;
+const batteryKey = desktop ? BATTERY_KEY + ':desktop' : BATTERY_KEY;
+const graphics = initialGraphics(phoneControls.matches, graphicsKey, desktop);
+const desktopModules = desktop ? import('./ui/deskTools.js').catch(error => {
+  console.error('Desktop tools unavailable', error);
+  return null;
+}) : null;
 const lowGfx = graphics === 'low' || graphics === 'battery';
 const title = new TitleScreen(document.getElementById('splash'), { lowFx: lowGfx });
 // Its own pictures are asked for at once: the connection is free while the world is built.
@@ -110,7 +120,8 @@ const game = new Game({ layout: 'singapore' });
 game.ownsDeviceSave = () => cloudSync.currentSession();
 if (!loop.active) await loop.whenActive();
 
-try { game.manualBatteryLimit = localStorage.getItem(BATTERY_KEY) === '1'; } catch { /* storage blocked */ }
+game.desktopDisplay = desktop ? desktopOptions() : null;
+try { game.manualBatteryLimit = (localStorage.getItem(batteryKey) ?? localStorage.getItem(BATTERY_KEY)) === '1'; } catch { /* storage blocked */ }
 applyGraphics(game, graphics);
 game.backgroundEnabled = true;
 try { game.backgroundEnabled = localStorage.getItem(BACKGROUND_KEY) !== '0'; } catch { /* storage blocked */ }
@@ -206,6 +217,11 @@ if (document.fonts && !document.fonts.check(hudFont)) {
   })).catch(() => {});
 }
 game.start();
+if (desktopModules) {
+  const tools = await desktopModules;
+  if (tools) tools.installDesktop(ui);
+  else game.msg('Desktop tools could not load. Reopen the game to retry.', 'system');
+}
 ui.startStarterHud();
 title.attach(game);
 // Painted effects load when their scene first uses them.
@@ -254,7 +270,7 @@ function setTrim(adaptive) {
   const profile = game.graphicsProfile;
   game.performanceDepth = profile === 'performance' || (profile === 'automatic' && game.autoRenderStep >= 1);
   const unattended = profile === 'automatic' && game._autoLife && game.player.action && !game.player.target;
-  game.fxTrim = !!(game.performanceDepth || profile === 'balanced' || profile === 'battery' || unattended || adaptive);
+  game.fxTrim = !!(game.desktopEco || game.performanceDepth || profile === 'balanced' || profile === 'battery' || unattended || adaptive);
 }
 function sceneScale() {
   const preset = game.graphicsProfile;
@@ -274,7 +290,8 @@ let lastWorldDraw = null;
 function redraw() { sceneNeedsRedraw = true; loop.invalidate(); }
 ui.setGraphics = (preset) => {
   applyGraphics(game, preset);
-  try { localStorage.setItem(GRAPHICS_KEY, game.graphicsProfile); } catch { /* session only */ }
+  deskFrames?.reset();
+  try { localStorage.setItem(graphicsKey, game.graphicsProfile); } catch { /* session only */ }
   viewportChanged = true;
   governor.pause();
   pacing.reset();
@@ -285,24 +302,44 @@ ui.setGraphics = (preset) => {
 ui.setBatteryFrameRate = (on) => {
   game.manualBatteryLimit = on;
   game.batteryFrameRate = on || game.graphicsProfile === 'battery';
-  try { localStorage.setItem(BATTERY_KEY, on ? '1' : '0'); } catch { /* just this visit */ }
+  try { localStorage.setItem(batteryKey, on ? '1' : '0'); } catch { /* just this visit */ }
   pacing.reset();
   lastWorldDraw = null;
   governor.pause();
   perfHud?.resetFrameGap();
   redraw();
 };
+if (desktop) {
+  ui.readDesktopPerformance = () => ({
+    figures: deskFrames.figures, width: canvas.width, height: canvas.height,
+    drawn: renderer._npcsInView?.length ?? 0, gpu: !!renderer._islandFrame,
+  });
+  ui.openDesktopPerformance = () => showDesktopPerformance(ui);
+  ui.changeDesktopDisplay = changes => {
+    Object.assign(game.desktopDisplay, changes);
+    saveDesktopOptions(game.desktopDisplay);
+    game.autoRenderStep = 0;
+    deskFrames.reset();
+    governor.pause();
+    refreshViewport();
+    ui._refreshDisplaySettings?.();
+  };
+}
 function resize() {
   viewportChanged = false;
   const w = window.innerWidth, h = window.innerHeight;
-  const dpr = canvasDpr({ deviceDpr: window.devicePixelRatio, w, h, lowFx: game.lowFx, scale: autoScale, ultra: game.graphicsProfile === 'ultra' });
+  const dpr = canvasDpr({ deviceDpr: window.devicePixelRatio, w, h, lowFx: game.lowFx, scale: autoScale,
+    ultra: game.graphicsProfile === 'ultra', desktopQuality: game.desktopDisplay?.quality });
   const width = Math.floor(w * dpr), height = Math.floor(h * dpr);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   redraw();
   // Zoom the world in so it never looks far away: at most VIEW_TILES tiles across
   // the shorter side and VIEW_TILES_LONG along the longer one.
-  const zoom = Math.max(1, Math.min(2.2, Math.max(Math.min(w, h) / (VIEW_TILES * TILE), Math.max(w, h) / (VIEW_TILES_LONG * TILE))));
+  // Don't force the vertical view to shrink on a very wide monitor.
+  // Up to 21:9 use the normal zoom, beyond that reveal more at the sides.
+  const span = desktop ? Math.min(Math.max(w, h), Math.min(w, h) * 21 / 9) : Math.max(w, h);
+  const zoom = Math.max(1, Math.min(2.2, Math.max(Math.min(w, h) / (VIEW_TILES * TILE), span / (VIEW_TILES_LONG * TILE))));
   ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
   game.camera.resize(w, h, zoom, dpr);
 }
@@ -323,6 +360,7 @@ function settleRotation() {
 function refreshViewport() {
   clearTimeout(resizeTimer);
   viewWidth = window.innerWidth;
+  deskFrames?.clearWindow();
   viewportChanged = true;
   pacing.reset();
   lastWorldDraw = null;
@@ -446,7 +484,11 @@ function frame(gameTime, dt, elapsed) {
     // off, perfHud is null and no clock is read.
     const ph = perfHud, p0 = ph ? now() : 0;
     game.cine.held = title.active;   // region title cards wait for the title screen to go (cinematics.js)
-    if (animated && !title.active) updateWorld(gameTime);
+    // While gathering unattended, combine tiny update slices. Always pass
+    // actual elapsed time, and wake immediately on input or danger.
+    const coasting = game.passiveGather && !worldInCombat && !player.target && !player.stick &&
+      !game.hazards.length && gameTime - loop.lastInputAt > 1200 && lastUpdate != null && gameTime - lastUpdate < 30;
+    if (animated && !title.active && !coasting) updateWorld(gameTime);
     else if (title.active || game.story.scene?.paused) lastUpdate = lastWorldAt = null;
     const p1 = ph ? now() : 0;
     const loadingTitle = title.active && !title.ready;
@@ -460,20 +502,31 @@ function frame(gameTime, dt, elapsed) {
     const holdWorld = enterShows || (title.worldHidden && title.enterPopping);
     // Throttle only the covered world. Timers, HUD, direct input and
     // simulation continue at their own rate. Combat telegraphs take priority.
-    const covered = phoneControls.matches && !title.active && !game.photoMode &&
-      (ui.modal || ui.el.sidepanel?.classList.contains('sheet-full')) &&
-      !worldInCombat && !player.target && !player.stick && !game.hazards.length &&
-      !game.waves.active && !game.story.scene && !game.cine.intro;
-    const backdrop = !!covered;
+    const safeToSlow = !title.active && !game.photoMode && !worldInCombat && !player.target &&
+      !player.stick && !game.hazards.length && !game.waves.active && !game.story.scene && !game.cine.intro;
+    const backdrop = safeToSlow && !!(ui.modal || (phoneControls.matches && ui.el.sidepanel?.classList.contains('sheet-full')));
     if (backdrop !== lastBackdrop) {
       lastBackdrop = backdrop;
       lastWorldDraw = null;
       governor.pause();
       perfHud?.resetFrameGap();
     }
-    const rate = title.active || quiet ? 0 : worldRate(game, backdrop);
+    const rate = title.active || quiet ? 0 : deskFrames
+      ? deskFrames.rate(game, backdrop, gameTime - loop.lastInputAt, safeToSlow)
+      : worldRate(game, backdrop);
+    const conserving = backdrop || !!game.passiveGather;
+    const measuring = !!deskFrames && !title.active && !quiet && !conserving && animated;
+    loop.nativeRefresh = measuring && (rate === 0 || rate > 60 ||
+      (rate === 60 && game.desktopDisplay.rate === 'auto' && game.graphicsProfile === 'automatic'));
+    if (measuring && judge && !game.photoMode) deskFrames.refresh(elapsed);
+    if (game.worldFrameTarget !== rate) {
+      deskFrames?.clearWindow();
+      lastWorldDraw = null;
+      perfHud?.resetFrameGap();
+      if (rate === 15 || game.worldFrameTarget === 15) governor.pause();
+    }
     game.worldFrameTarget = rate;
-    const renderDue = pacing.due(gameTime, rate, sceneNeedsRedraw);
+    const renderDue = pacing.due(gameTime, rate === 60 && !loop.nativeRefresh ? 0 : rate, sceneNeedsRedraw);
     let drewWorld = false;
     const drawInterval = lastWorldDraw == null ? 0 : gameTime - lastWorldDraw;
     if (enterShows) sceneNeedsRedraw = true;
@@ -482,7 +535,7 @@ function frame(gameTime, dt, elapsed) {
     // (While loading under the painted title, only when a draw can ask for
     // pictures it hasn't yet: title.js loadingDrawDue.)
     else if (renderDue && !holdWorld && ((loadingTitle ? title.loadingDrawDue() : !title.worldHidden) || sceneNeedsRedraw)) {
-      renderer.render(gameTime, t, animated && !quiet && !backdrop);
+      renderer.render(gameTime, t, animated && !quiet && !conserving);
       sceneNeedsRedraw = false;
       drewWorld = true;
       lastWorldDraw = gameTime;
@@ -494,8 +547,9 @@ function frame(gameTime, dt, elapsed) {
     if (!title.active && game.tickCount !== bossFxTick && !bossFxAsked()) { bossFxTick = game.tickCount; if (bossFxDue(game)) preloadBossFx(); }
     // Let decoration go before lowering resolution, and recover both only
     // after the game's work and its frame intervals have settled.
-    if (judge && drewWorld && !backdrop && !game.photoMode) {
+    if (judge && drewWorld && !conserving && !game.photoMode) {
       const work = now() - t;
+      deskFrames?.record(game, gameTime, drawInterval, work);
       pacing.sample(game, gameTime, work, drawInterval);
       setTrim(governor.frame(work, t, rate ? drawInterval : elapsed));
     }
@@ -559,6 +613,7 @@ function pausePresentation() {
   game.audio.setPaused(true);
   cloudSync.setPaused(true);
   governor.pause();
+  deskFrames?.clearWindow();
   perfHud?.resetFrameGap();
   checkpoint();
   endBackgroundSaves ??= beginBackgroundSaves(() => ui.showSaveReplacedElsewhere());

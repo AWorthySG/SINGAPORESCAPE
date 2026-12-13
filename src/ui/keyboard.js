@@ -117,6 +117,7 @@ export function handleGameShortcut(e, game, ui) {
     return true;
   }
 
+  if (!dialog && ui.triggerDeskShortcut?.(e, bound)) return true;
   const slot = slotOfKey(e, bound);
   if (slot >= 0) {
     e.preventDefault();

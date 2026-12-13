@@ -30,6 +30,13 @@ export const KEYBOARD_GROUPS = [
     ['Close the top window or cancel your route', 'Esc'], ['Take a postcard', 'O'],
   ]],
   ['Panels', panels.map(([key, , label]) => [label, key])],
+  ['Mouse and desktop', [
+    ['Zoom the world', 'Wheel'], ['Pan the view', 'Middle drag'], ['Reset zoom and centre', 'Middle click'],
+    ['Show nearby drops and resources', 'Hold Alt'],
+    ['Use or equip once', 'Click or double-click'], ['Toggle item types', 'Ctrl / ⌘ + click'],
+    ['Select a range in the Bag', 'Shift + click'], ['Select filtered items in the Bag', 'Ctrl / ⌘ + A'],
+    ['Desktop action bar', 'Shift + 1–0, − or ='],
+  ]],
   ['Combat', [
     ['Attack nearest enemy', 'G'], ['Next enemy (while focused on the world)', 'Tab'],
     ['Use food or healing potion', 'F'], ['Toggle special attack', 'Q'],

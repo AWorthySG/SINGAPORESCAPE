@@ -219,15 +219,17 @@ export class Beekeeping {
     const wax = 1 + (Math.random() < WAX_EXTRA ? 1 : 0);
     g.inventory.add('beeswax', wax);
     awardFieldFind(g, 'beeswax'); got.push(`${wax} beeswax`);
-    if (Math.random() < PROPOLIS_CHANCE) { g.inventory.add('propolis', 1); awardFieldFind(g, 'propolis', 1); got.push('some propolis'); g.collection?.record('apiaries', 'propolis'); }
-    if (Math.random() < JELLY_CHANCE) { g.inventory.add('royal_jelly', 1); awardFieldFind(g, 'royal_jelly', 1); got.push('a dab of royal jelly'); g.collection?.record('apiaries', 'royal_jelly'); }
+    if (Math.random() < PROPOLIS_CHANCE) { g.inventory.add('propolis', 1); awardFieldFind(g, 'propolis', 1); got.push('some propolis'); g.collection?.record('apiaries', 'propolis'); g.bus.emit('skill-yield', { skill: 'beekeeping', id: 'propolis', qty: 1 }); }
+    if (Math.random() < JELLY_CHANCE) { g.inventory.add('royal_jelly', 1); awardFieldFind(g, 'royal_jelly', 1); got.push('a dab of royal jelly'); g.collection?.record('apiaries', 'royal_jelly'); g.bus.emit('skill-yield', { skill: 'beekeeping', id: 'royal_jelly', qty: 1 }); }
     g.collection?.record('apiaries', a.honey, n);   // the Collection log's honeys page
     g.skills.addXp('beekeeping', a.harvestXp * n, 'resource');
     g.tinkering?.wearGadget('beekeeping');   // one use of a carried pollinator drone (tinkering.js)
     o.frame = false; o.fillLeft = 0; o.fillTotal = undefined; o.honey = undefined;
     g.spawnSparkle?.({ x: o.x, y: o.y }, a.color, 10);
     g.msg(`The bees hum calmly as you lift out the frame: ${got.join(', ')}.`);
-    honeyFlow(g, o, a, rolled);   // now and then the frame holds its honey many times over (jackpot.js)
+    const extraHoney = honeyFlow(g, o, a, rolled);
+    g.bus.emit('skill-yield', { skill: 'beekeeping', id: 'beeswax', qty: wax });
+    g.bus.emit('skill-yield', { skill: 'beekeeping', id: a.honey, qty: n + extraHoney });   // now and then the frame holds its honey many times over (jackpot.js)
     g.bus.emit('sfx', 'gather:farming');
     g.saveSoon = true;
     return true;

@@ -1,0 +1,55 @@
+#game-root #settings-panel .desk-preference select {
+  grid-area: ctl; min-width: 0; width: 100%; min-height: 38px; padding: 4px 8px;
+  font: 900 var(--fs-sm)/1.25 var(--font); color: var(--sp-ink, #143643);
+  background: #fff7e7; border: 2px solid var(--sp-petrol, #235656); border-radius: 10px;
+}
+.desk-performance { width: min(420px, 100%); margin: 0 auto; color: #142d3c; }
+.desk-performance header {
+  background: #1a454b; color: #fff6dc; display: flex; gap: 12px; align-items: center;
+  justify-content: space-between; border-radius: 14px; padding: 12px 15px; border: 2px solid #152635;
+}
+.desk-performance strong, .desk-performance header small { display: block; }
+.desk-performance strong { font-size: 1.15em; font-weight: 900; }
+.desk-performance header b { color: #a9f3bf; font-size: 1.35em; white-space: nowrap; }
+.desk-performance dl { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); margin: 8px 0; }
+.desk-performance :is(dt,dd) { margin: 0; padding: 6px 4px; border-bottom: 1px solid #cebda3; }
+.desk-performance dd { font-weight: 900; font-variant-numeric: tabular-nums; text-align: end; }
+.desk-performance p { font-size: .95em; line-height: 1.35; margin: 8px 2px; }
+.desk-performance .dp-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.desk-performance button { flex: 1 1 136px; padding: 7px; border: 2px solid #152635; border-radius: 12px; min-height: 44px; background: #ffe3a3; font-weight: 900; color: #142d3c; }
+.desk-performance button[data-auto] { background: #90e0b0; }
+.desk-performance button:disabled { opacity: .65; }
+.desk-performance .dp-note { color: #1a5b45; font-weight: 800; }
+@media (hover: hover) and (pointer: fine) {
+  #splash.loading #splash-loader .sl-track { height: 12px; border-radius: 10px; overflow: hidden; }
+  #splash.loading #splash-loader .sl-percent { font-variant-numeric: tabular-nums; }
+  #splash.loading #splash-loader .sl-caption { align-items: center; margin: 0 0 5px; }
+  @media (min-aspect-ratio: 2/1) {
+    #game-root #modal-window { max-width: min(90vw, 1240px); }
+    #game-root #splash .splash-inner { max-width: min(600px, 42vw); }
+  }
+}
+#game-root #settings-panel .desk-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 6px;
+}
+#game-root #settings-panel .desk-tools > .set-act {
+  width: 100%; min-width: 0; margin: 0; padding: 7px; min-height: 42px; line-height: 1.12;
+}
+#game-root #settings-panel .desk-tools > .set-act:last-child {
+  grid-column: 1 / -1; background: #a6e6c0; color: #123344;
+}
+.desk-install h3 { color: #21544f; margin: 12px 0 2px; }
+.desk-install p { line-height: 1.45; margin: 3px 0; }
+
+.desk-enter-key { display: none; }
+@media (hover:hover) and (pointer:fine) and (min-width: 900px) {
+  #splash.title-keyart-on.ready #splash-enter .desk-enter-key {
+    display: inline-block; margin-inline-start: auto; background: #fff4d8;
+    color: #473419; border: 1px solid #98622d; border-bottom-width: 3px;
+    border-radius: 6px; padding: 3px 7px; font: 900 13px/1.1 var(--font);
+  }
+  #splash.title-keyart-on.loading #splash-loader .sl-track { height: 9px; }
+  #splash.title-keyart-on.loading #splash-loader .sl-status { font-size: 15px; }
+}

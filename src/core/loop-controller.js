@@ -32,6 +32,7 @@ export class LoopController {
     this._active = false;
     this._started = false;
     this._dirty = true;
+    this.nativeRefresh = false;
     this.reason = 'stopped';
     this.lastInputAt = -Infinity;
     this._wakeWaiters = [];
@@ -194,11 +195,13 @@ export class LoopController {
   _frame(stamp) {
     this._raf = null;
     if (!this.active) return;
-    if (this._nextFrame != null && stamp + FRAME_TOLERANCE_MS < this._nextFrame) {
+    // The desktop draw pacer can sample the native display rate. Running a
+    // second 60 Hz gate in that mode would make 90/120/144 Hz unreachable.
+    if (!this.nativeRefresh && this._nextFrame != null && stamp + FRAME_TOLERANCE_MS < this._nextFrame) {
       this._armFrame();
       return;
     }
-    this._nextFrame = (this._nextFrame != null && stamp < this._nextFrame + FRAME_MS
+    this._nextFrame = this.nativeRefresh ? null : (this._nextFrame != null && stamp < this._nextFrame + FRAME_MS
       ? this._nextFrame : stamp) + FRAME_MS;
 
     const time = this.now();

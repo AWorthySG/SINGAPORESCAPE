@@ -79,7 +79,7 @@ export const RARE_FINDS = {
 const FIND_SKILL = new Map();
 for (const [skill, ids] of Object.entries(RARE_FINDS)) for (const id of ids) if (!FIND_SKILL.has(id)) FIND_SKILL.set(id, skill);
 // What each gathering action trains, for onGather.
-const ACTION_SKILL = { woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', stall: 'thieving', thieve: 'thieving' };
+const ACTION_SKILL = { forage: 'foraging', garden: 'farming', reclaim: 'freeganism', woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', stall: 'thieving', thieve: 'thieving' };
 
 const item = (id) => ({ kind: 'item', id });
 const pet = (id) => ({ kind: 'pet', id });
@@ -214,6 +214,9 @@ export class Collection {
   /** Something a life-skill action brought in (`action` is the action type). */
   onGather(action, id, qty = 1) {
     const skill = ACTION_SKILL[action];
+    // The net gain for this action includes secondary finds and bonuses. A shop
+    // purchase or a bank withdrawal should never count as a gathered item.
+    if (skill && id !== 'coins') this.game.bus?.emit('skill-yield', { skill, id, qty });
     if (skill && RARE_FINDS[skill]?.includes(id)) this.record('finds', id, qty);
   }
 

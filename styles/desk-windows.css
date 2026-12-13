@@ -1,0 +1,113 @@
+/* Desktop pinning moves live sections without changing the phone sheets. */
+#game-root #sidepanel .dw-float[hidden],
+#game-root #sidepanel .dw-scroll[hidden],
+#game-root #modal-window .dw-compare[hidden],
+#game-root #modal-window .dw-strip [hidden] { display: none; }
+@media (hover:hover) and (pointer:fine) and (min-width:900px) and (min-height:500px) {
+  #game-root #sidepanel.dw-host {
+    overflow: visible; transform: none; translate: none; scale: none;
+    contain: none; animation: none; z-index: 48;
+  }
+  #game-root #sidepanel.dw-host #panel-head { border-radius: 12px 12px 0 0; }
+  #game-root #sidepanel #panel-head .dw-float {
+    display: grid; place-items: center; flex: none; width: 29px; height: 29px;
+    border: 1.5px solid #132739; border-radius: 9px; color: #122e38;
+    background: #9de2bb; font: 900 21px/1 var(--font); padding: 0;
+    box-shadow: 0 2px 0 #15283d;
+  }
+  #game-root #sidepanel #panel-head:has(.dw-float) { gap: 4px; padding-inline: 6px; }
+  #game-root #sidepanel #panel-head:has(.dw-float) #panel-find span { display:none; }
+  #game-root #sidepanel .dw-window {
+    position: fixed; box-sizing: border-box;
+    display: flex; flex-flow: column nowrap;
+    max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px);
+    background: var(--menu-paper); color: var(--menu-ink);
+    font: 700 var(--fs-sm)/1.3 var(--font);
+    box-shadow: 0 3px 0 #13203566, 0 10px 24px -8px #0e223766;
+    overflow: hidden; border: 2px solid #203143; border-radius: 14px;
+    pointer-events: auto; isolation: isolate;
+  }
+  #game-root #sidepanel .dw-window.dw-active { outline: 2px solid var(--hud-gold); }
+  .dw-head {
+    display: flex; align-items: center; gap: 4px; flex: 0 0 38px; padding: 0 6px 0 11px;
+    background: var(--hud-shell); color: var(--hud-ivory);
+  }
+  .dw-grab {
+    flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-weight: 900; font-size: 17px; line-height: 36px; cursor: grab; touch-action: none;
+  }
+  .dw-grab:active { cursor: grabbing; }
+  .dw-grab::before { content: "⠿"; font-size: 17px; color: #91d3af; margin-right: 5px; }
+  #game-root #sidepanel .dw-head button {
+    flex: 0 0 30px; height: 30px; padding: 0; border-radius: 10px;
+    background: #fff3db; color: #142a37; font-size: 18px; font-weight: 900;
+    line-height: 1; box-shadow: none; border: 1.5px solid #132739;
+  }
+  #game-root #sidepanel .dw-head button:hover, #game-root #sidepanel #panel-head .dw-float:hover { background: #f9cc7a; }
+  #game-root #sidepanel .dw-window :focus-visible { outline: 3px solid #d69632; outline-offset: -3px; }
+  .dw-scroll {
+    overflow: auto; padding: 8px 8px 24px; min-height: 0;
+    overscroll-behavior: contain; scrollbar-gutter: stable; flex: 1;
+    background: var(--menu-paper);
+  }
+  .dw-size {
+    padding: 0 2px 1px 0; display: grid; place-items: end;
+    color: #235550; background: linear-gradient(135deg,transparent 32%,#fff3db 35%);
+    width: 22px; height: 22px; position: absolute; z-index: 4;
+    right: 0; bottom: 0; cursor: nwse-resize; line-height: 1; touch-action: none;
+  }
+  .dw-mini .dw-size { display: none; }
+  #game-root #sidepanel .dw-window .panel-view[data-view="equipment"] {
+    display: block; max-height: none; width: auto;
+  }
+  #game-root #sidepanel .dw-window #inventory-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--bag-cell, 76px)), 1fr));
+  }
+  .dw-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dw-picker p { grid-column: 1/-1; margin: .4em 0; font-size: 16px; }
+  .dw-picker button { padding: 8px; font-size: 16px; font-weight: 900; }
+  #game-root #modal-window .dw-strip {
+    display: flex; flex: none; gap: 8px; align-items: center; justify-content: end;
+    padding: 5px 10px; background: #f3e9d8; border-bottom: 1px solid #d0ba9a;
+    color: #20504c; font-size: 14px;
+  }
+  #game-root #modal-window .dw-strip :is(button,select), #game-root #modal-window .dw-pages button {
+    font-size: 14px; font-weight: 900; min-height: 30px; min-width: 0;
+    margin: 0; padding: 3px 9px; width: auto; color: #152736;
+    background: var(--wk-cream-hi); box-shadow: none; border: 1.5px solid; border-radius: 9px;
+  }
+  #game-root #modal-window .dw-strip select { background: #a8e9c4; }
+  /* Keep the side reader inside the modal focus trap. The original action
+     surface retains ownership of all trades, travel and confirmations. */
+  #game-root #modal-overlay #modal-window.dw-pair {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) clamp(262px, 25vw, 364px);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    width: min(97vw, 1520px) !important; max-width: 97vw !important;
+    height: min(88dvh, 1040px); max-height: 93dvh;
+  }
+  #game-root #modal-window.dw-pair #modal-title { grid-row: 1; grid-column: 1/-1; }
+  #game-root #modal-window.dw-pair .dw-strip { grid-row: 2; grid-column: 1/-1; }
+  #game-root #modal-window.dw-pair #modal-body {
+    grid-row: 3; grid-column: 1; min-width: 0; min-height: 0; max-width: 100%; max-height: 100%;
+    overflow: auto;
+  }
+  #game-root #modal-window .dw-compare {
+    display: grid; grid-row: 3; grid-column: 2;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-width: 0; min-height: 0; background: #fbf2e0; color: var(--wk-ink);
+    border-left: 2px solid #24504f; padding: 8px; gap: 8px;
+  }
+  #game-root #modal-window .dw-compare input {
+    font-size: 16px; min-width: 0; width: 100%; box-sizing: border-box;
+    border: 1.5px solid #203343; background: #fffaf1; border-radius: 12px; padding: 8px;
+  }
+  .dw-list { overflow: auto; overscroll-behavior: contain; }
+  .dw-line {
+    display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 6px; align-items: start;
+    padding: 8px 3px; font: 800 15px/1.22 var(--font); border-bottom: 1px solid #d4c2a1;
+    overflow-wrap: anywhere;
+  }
+  .dw-line small { display: block; margin-top: 3px; font-size: 14px; color: #385255; white-space: pre-line; }
+  .dw-pages { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 14px; }
+}

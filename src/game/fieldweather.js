@@ -56,6 +56,7 @@ export function gatherRaincaps(game) {
   if (!damp) { game.msg('Raincaps appear on the forest trail just after rain.', 'system'); return false; }
   if (slot === game.lastRaincapSlot) { game.msg('The trail will grow more raincaps after the next shower.', 'system'); return false; }
   if (!game.inventory.add('raincap_mushroom', 3)) return false;
+  game.bus.emit('skill-yield', { skill: 'foraging', id: 'raincap_mushroom', qty: 3 });
   awardFieldFind(game, 'raincap_mushroom', 1);
   game.lastRaincapSlot = slot;
   game.skills.addXp('herblore', RAINCAP.xp, 'resource');

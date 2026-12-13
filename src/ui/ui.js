@@ -154,6 +154,7 @@ import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
+import { desktopControls } from './deskPerformance.js';
 import { settingCommand, SETTING_NOTES, graphicsControl, contentPackSettings, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
@@ -1578,6 +1579,7 @@ export class UI {
   /** Show one view of the side panel (and its sub-tab row), without touching
    *  which tab button is lit or folding anything. */
   _showPanelView(view) {
+    this.deskWindows?.recall(view);
     if (this.measureMenuOpen && (view === 'inventory' || view === 'skills')) {
       this.measureMenuOpen(view === 'inventory' ? 'Bag' : 'Skills',
         () => this._panelView === view && !this._panelHidden(this.el.sidepanel));
@@ -1648,6 +1650,8 @@ export class UI {
   /** True while `el`, inside a side-panel view, can't be seen: the panel is
    *  folded (as it mostly is on a phone) or another view is showing. */
   _panelHidden(el) {
+    const pinned = el?.closest?.('.dw-window');
+    if (pinned) return pinned.classList.contains('dw-mini');
     return !!(this.el.sidepanel?.classList?.contains('collapsed') || el?.closest?.('.panel-view')?.classList.contains('hidden'));
   }
 
@@ -2192,7 +2196,9 @@ export class UI {
       cell.type = 'button';
       cell.className = 'inv-slot';
       cell.setAttribute('aria-keyshortcuts', 'Shift+F10');
-      cell.addEventListener('click', () => this._invDefault(i));
+      cell.addEventListener('click', (e) => {
+        if (!this.handleDeskSlot?.(e, i)) this._invDefault(i);
+      });
       cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this._invContext(i, e); });
       cell.addEventListener('keydown', (e) => {
         if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
@@ -3548,7 +3554,7 @@ export class UI {
   renderSkills() {
     const grid = this.el.skillsGrid;
     if (!grid) return;
-    if (this.el.sidepanel?.classList?.contains('collapsed') || grid.closest?.('.panel-view')?.classList.contains('hidden')) {
+    if (this._panelHidden(grid)) {
       this._skillsStale = true;
       return;
     }
@@ -5096,13 +5102,24 @@ export class UI {
       if (pwa.isInstalled() || p.querySelector('.install-app')) return;   // the panel can be rebuilt before this resolves
       const btn = document.createElement('button');
       btn.className = 'set-act set-wide install-app';
-      const show = () => { btn.hidden = !pwa.canInstall() && !pwa.isIos(); btn.textContent = 'Install as an app'; };
+      const desktop = !!this.game.desktopDisplay;
+      const show = () => {
+        btn.hidden = !desktop && !pwa.canInstall() && !pwa.isIos();
+        btn.textContent = desktop && !pwa.canInstall() ? 'Desktop installation guide' : 'Install as an app';
+      };
       btn.addEventListener('click', async () => {
         if (pwa.canInstall()) { if (await pwa.promptInstall()) this.game.msg('A-Worthy Adventure is installed: open it from your home screen or app list.', 'level'); }
+        else if (desktop) this.openModal('Install A-Worthy Adventure', body => {
+          body.innerHTML = '<div class="desk-install"><p>Launch directly from your Dock, Start menu or applications list.</p>'
+            + '<h3>Chrome and Edge</h3><p>Open the browser menu and choose <b>Install A-Worthy Adventure</b> or <b>Apps → Install this site as an app</b> when available.</p>'
+            + '<h3>Safari on Mac</h3><p>Choose <b>File → Add to Dock</b> in supported versions of Safari.</p>'
+            + '<p>Sign in with the same account. Artwork can be downloaded in Settings → Display. An internet connection is required to sign in.</p></div>';
+        });
         else this.game.msg('To install on iPhone or iPad: tap the Share button in Safari, then "Add to Home Screen".', 'system');
         show();
       });
-      pwa.onInstallChange(show);
+      this._stopInstallListener?.();
+      this._stopInstallListener = pwa.onInstallChange(show);
       show();
       account.insertBefore(btn, acct.nextSibling);
     }).catch(() => {});
@@ -5149,6 +5166,23 @@ export class UI {
       guide.className = 'set-hint';
       guide.textContent = 'Steer with one thumb and select a target with the other. Set your preferred hand, joystick response and tap-to-walk for each orientation.';
       group.appendChild(guide);
+    } else if (this.game.desktopDisplay) {
+      heading('Desktop tools');
+      const tools = group.appendChild(document.createElement('div'));
+      tools.className = 'desk-tools';
+      const tool = (label, method) => {
+        const button = mk(label, () => {
+          if (typeof this[method] === 'function') this[method]();
+          else this.game.msg('Desktop tools are unavailable in this window. Reopen the game to retry.', 'system');
+        });
+        tools.appendChild(button);
+      };
+      tool('HUD layout', 'openDeskLayout');
+      tool('Arrange windows', 'openDeskWindows');
+      tool('Desktop action bar', 'openDeskBar');
+      tool('Session statistics', 'openDeskStats');
+      tool('Performance dashboard', 'openDesktopPerformance');
+      heading('Graphics & power');
     } else heading('Graphics & camera');
     // Low graphics draws flat and keeps the selected camera angle for later.
     let angleRow = null, depthRow = null;
@@ -5163,13 +5197,14 @@ export class UI {
     });
     group.appendChild(profiles);
     index('Graphics', profiles.querySelector('select'));
+    const refreshDesktop = this.game.desktopDisplay ? desktopControls(this, group, index) : null;
     const batteryRow = row('30 FPS battery mode', () => !!this.game.batteryFrameRate,
       () => {
         this.setBatteryFrameRate?.(!this.game.batteryFrameRate);
         this._refreshDisplaySettings();
       });
     if (document.fullscreenEnabled && document.documentElement.requestFullscreen &&
-        !window.matchMedia('(display-mode: standalone)').matches && !navigator.standalone) {
+        (this.game.desktopDisplay || (!window.matchMedia('(display-mode: standalone)').matches && !navigator.standalone))) {
       const fullscreen = mk('Toggle full screen', async () => {
         try {
           if (document.fullscreenElement) await document.exitFullscreen();
@@ -5239,6 +5274,7 @@ export class UI {
     };
     this._refreshDisplaySettings = () => {
       profiles.refresh();
+      refreshDesktop?.();
       batteryRow.hidden = this.game.graphicsProfile === 'battery';
       if (this.game.manualBatteryLimit && !batteryRow.hidden) {
         const note = profiles.querySelector('.set-desc');
@@ -5967,6 +6003,7 @@ export class UI {
     this.winMem?.leave();   // a window opened from another: remember where that one was
     this._mapViewport?.destroy();
     this._mapViewport = null;
+    this.deskWindows?.clearReference();
     const swap = !!this.modal && this.el.modalOverlay?.classList?.contains?.('hidden') === false;
     const win = this.el.modalWindow;
     if (!swap) this._modalOpener = win?.ownerDocument.activeElement;
@@ -5990,6 +6027,7 @@ export class UI {
     // sections rise in one after another (motion.js; both only visual).
     if (swap) swapIn(this.el.modalBody, this.game);
     else staggerIn(this.el.modalBody, this.game);
+    this.deskWindows?.modalOpened();
     this.onWorldViewChange?.();
   }
 
@@ -6211,6 +6249,7 @@ export class UI {
     // read after the closing copy went in, it made the browser lay it all out again.
     this.winMem?.leave();
     this._dropTips();
+    this.deskWindows?.clearReference();
     if (this.modal && typeof document !== 'undefined') playCloseGhost(this.el.modalOverlay);
     this._mapViewport?.destroy();
     this._mapViewport = null;

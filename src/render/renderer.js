@@ -321,6 +321,34 @@ export class Renderer {
     return true;
   }
 
+  // The shadow pass needs one extra tile. Gather both lists in a single
+  // spatial query and reuse their membership until a tile boundary or world
+  // revision changes. The objects themselves remain live (depletion, etc).
+  _visibleScenery(world, x0, y0, x1, y1) {
+    const box = this._sceneryBox ||= { bodies: [], casters: [] };
+    const { bodies, casters } = box;
+    const rev = world._objRev;
+    if (rev != null && box.rev === rev && box.source === world.objects && box.length === world.objects.length &&
+        box.x0 === x0 && box.y0 === y0 && box.x1 === x1 && box.y1 === y1) {
+      // The previous frame could have appended tall monuments or shopfronts.
+      bodies.length = box.bodyCount;
+      casters.length = box.casterCount;
+      return box;
+    }
+    if (world.objectsIn) world.objectsIn(x0 - 2, y0 - 1, x1 + 2, y1 + 2, casters);
+    else {
+      casters.length = 0;
+      for (const o of world.objects) {
+        if (o.x >= x0 - 2 && o.x <= x1 + 2 && o.y >= y0 - 1 && o.y <= y1 + 2) casters.push(o);
+      }
+    }
+    bodies.length = 0;
+    for (const o of casters) if (o.x >= x0 - 1 && o.x <= x1 + 1 && o.y <= y1 + 1) bodies.push(o);
+    Object.assign(box, { x0, y0, x1, y1, rev, source: world.objects, length: world.objects.length,
+      bodyCount: bodies.length, casterCount: casters.length });
+    return box;
+  }
+
   // Visual time stops during a pause. The warm-up budget uses actual work time.
   render(timeMs, frameStart = performance.now(), sampleDepth = true) {
     const { game } = this;
@@ -334,8 +362,14 @@ export class Renderer {
     // Reserve more of a phone frame for input and the player's current
     // pose. Unfinished decoration already has a painted fallback.
     const automatic = game.graphicsProfile === 'automatic';
-    const lightFrame = automatic || game.performanceDepth || game.lowFx || game.graphicsProfile === 'balanced';
-    bakeBudget.frame(lightFrame ? (game.fxTrim || game.lowFx ? 2 : 3) : undefined);
+    const constrained = !!game.desktopEco || game.autoRenderStep >= 1;
+    const lightFrame = constrained || automatic || game.performanceDepth || game.lowFx || game.graphicsProfile === 'balanced';
+    // Reserve the end of a high-refresh frame for compositing and input.
+    // Even the smallest budget still lets the first missing picture bake.
+    const rasterTargetHz = game.worldFrameTarget || (game.desktopDisplay ? 120 : 60);
+    const rasterPeriodMs = 1000 / Math.max(60, rasterTargetHz);
+    const spriteBudgetMs = constrained ? 1.5 : lightFrame ? (game.fxTrim || game.lowFx ? 2 : 3) : 6;
+    bakeBudget.frame(Math.min(spriteBudgetMs, rasterPeriodMs * .36));
     const cam = game.camera;
     const rawDt = this._lastT ? timeMs - this._lastT : 0;   // (unclamped: the depth guard tells hitches apart)
     const fdt = this._lastT ? Math.max(0, Math.min(100, rawDt)) : 16;
@@ -383,7 +417,7 @@ export class Renderer {
     sun.low = !!game.lowFx;
     // The decorative extras (reflections, critters, weather particles, the
     // second foam layer) also step down while frames run slow (governor.js).
-    const trim = !!(game.lowFx || game.fxTrim);
+    const trim = !!(game.lowFx || game.fxTrim || constrained);
     const calm = !motionOK(game);
     const stillWater = trim || calm;
     // Sample once so the hero and the reflection act on the same clock.
@@ -489,13 +523,11 @@ export class Renderer {
     const worldSun = !trim && this.depth.ok ? shadowVec(dayPhase, this._worldSun || (this._worldSun = {})) : null;
     const buildingLight = worldSun?.on ? buildingSun(worldSun, sky, this._buildingLight || (this._buildingLight = {})) : null;
     this.depth.shadows = 0;
+    const { bodies: visObjs, casters } = this._visibleScenery(W, x0, y0, x1, y1);
     if (worldSun?.on) {
       // A tall object can still cast into the view when its base is off-screen.
-      const casters = W.objectsIn ? W.objectsIn(x0 - 2, y0 - 1, x1 + 2, y1 + 2, this._casters || (this._casters = [])) : W.objects;
-      if (W.objectsIn) {
-        for (const o of tallMonuments) {
-          if (o.x < x0 - 2 || o.x > x1 + 2 || o.y < y0 - 1 || o.y > y1 + 2) casters.push(o);
-        }
+      for (const o of tallMonuments) {
+        if (o.x < x0 - 2 || o.x > x1 + 2 || o.y < y0 - 1 || o.y > y1 + 2) casters.push(o);
       }
       const lean = calm ? null : (o) => swayLean(o, timeMs, this.amb.wind) + this.react.skew(o, timeMs);
       this.depth.relief = W.relief;   // things on raised ground cast from where they stand (relief.js)
@@ -530,10 +562,7 @@ export class Renderer {
       (o.def.type === 'scenery' && o.objId === 'lamp');
     // The objects in view, kept for the node labels drawn later
     // this frame (the world holds thousands: its spatial index finds the few in view).
-    const visObjs = this._visObjs || (this._visObjs = []);
     const { bank, market } = heritageLocations(W);
-    if (W.objectsIn) W.objectsIn(x0 - 1, y0 - 1, x1 + 1, y1 + 1, visObjs);
-    else { visObjs.length = 0; for (const o of W.objects) if (!(o.x < x0 - 1 || o.x > x1 + 1 || o.y < y0 - 1 || o.y > y1 + 1)) visObjs.push(o); }
     // Keep a monument's crown in view when its plaza and the base are off-screen.
     const [monumentWidth, monumentHeight] = MONUMENT_ART_BOX;
     const wide = Math.ceil(monumentWidth / (TILE * 2));
@@ -774,7 +803,9 @@ export class Renderer {
       if (Math.max(x, tx) < -m || Math.min(x, tx) > vw + m || Math.max(y, ty) < -m || Math.min(y, ty) > vh + m) continue;
       near.push(n);
     }
-    const crowd = lightFrame && near.length >= 16;
+    const crowd = near.length >= (constrained ? 10 : lightFrame ? 16 : 32);
+    const busyDesktop = game.desktopDisplay && game.graphicsProfile !== 'ultra' && !game.photoMode;
+    const focusRadius = constrained ? 16 : 36;
     const heroTile = game.player;
     for (const n of near) {
       if (!n.alive && !(n.deathT > 0)) continue;
@@ -1059,8 +1090,12 @@ export class Renderer {
     if (!calm) game.cfx.drawPulse(ctx, svw, svh);
     this._drawCinematics(svw, svh);
     const destination = this._warmTravelTile();
-    this._warmRouteArt(vw, vh, frameStart, destination);
-    if (island && performance.now() - frameStart < 12) {
+    // Let the visible scene use the frame first, especially on 120/144 Hz displays.
+    const spareUntil = frameStart + rasterPeriodMs * .78;
+    if (performance.now() < spareUntil && (!game.desktopEco || destination)) {
+      this._warmRouteArt(vw, vh, frameStart, destination, spareUntil);
+    }
+    if (island && performance.now() < spareUntil) {
       const next = destination || (!trim && this._lookAhead()[0]);
       if (next) this.island.warm(W, next, terrainProjection, destination && this._warmWaterDetail());
     }
@@ -1904,9 +1939,10 @@ export class Renderer {
     const width = this._vw || game.camera.viewW, height = this._vh || game.camera.viewH;
     // Ambient dust and extra sparks can crowd the frame. Combat impacts,
     // projectile cues and status effects are drawn in their own passes.
-    const limit = game.graphicsProfile === 'battery' ? 12
-      : game.lowFx || game.performanceDepth ? PERFORMANCE_PARTICLE_LIMIT
-      : game.fxTrim || game.graphicsProfile === 'automatic' ? TRIM_PARTICLE_LIMIT : particles.length;
+    const limit = game.graphicsProfile === 'battery' || game.desktopEco ? 12
+      : game.lowFx || game.performanceDepth || game.autoRenderStep >= 1 ? PERFORMANCE_PARTICLE_LIMIT
+      : game.fxTrim || game.graphicsProfile === 'automatic' ? TRIM_PARTICLE_LIMIT
+      : game.desktopDisplay && game.graphicsProfile !== 'ultra' ? 72 : particles.length;
     const first = Math.max(0, particles.length - limit);
     for (let i = first; i < particles.length; i++) {
       const p = particles[i];
@@ -2186,12 +2222,16 @@ export class Renderer {
     }
     // Visible polish first, then the destination you are considering and the
     // next few seconds of the walk. Spend the same small budget as before.
-    const end = performance.now() + (game.lowFx || game.fxTrim ? 3 : 5);
+    const allowance = game.desktopEco ? 1.5 : game.lowFx || game.fxTrim ? 3 : 5;
+    const end = performance.now() + Math.min(allowance, 300 / (game.worldFrameTarget || 120));
     for (const cv of vis) if (cv.fxJob && !this._polishChunk(cv, end - performance.now())) return;
     if (performance.now() >= end) return;
     const destination = this._warmTravelTile();
     if (destination && this._warmCanvasAround(destination, vw, vh, end)) return;
     for (const point of this._lookAhead()) if (this._warmCanvasAround(point, vw, vh, end)) return;
+    // Preparing a ring larger than the cache repeatedly evicts the opposite
+    // edge of an ultrawide view. Only warm complete rings that fit.
+    if (game.desktopEco || (c1x - c0x + 3) * (c1y - c0y + 3) > TERRAIN_CHUNK_CAP) return;
     // With no new terrain along the route, prepare the usual surrounding ring.
     for (let cy = c0y - 1; cy <= c1y + 1; cy++) {
       for (let cx = c0x - 1; cx <= c1x + 1; cx++) {
@@ -2272,11 +2312,11 @@ export class Renderer {
 
   /** Load a few painted bodies and objects per frame, through their draw caches.
    *  Give the landing and its nearest surroundings first use of the budget. */
-  _warmRouteArt(vw, vh, frameStart, destination) {
+  _warmRouteArt(vw, vh, frameStart, destination, deadline = Infinity) {
     const { game } = this, { world } = game;
     const trim = game.lowFx || game.fxTrim;
     if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held || (destination && !canWarmTravelArt())) return;
-    const start = performance.now(), frameEnd = frameStart + (trim ? 20 : 12);
+    const start = performance.now(), frameEnd = Math.min(deadline, frameStart + (trim ? 20 : 12));
     if (start >= frameEnd) return;
     const points = destination ? [] : this._lookAhead();
     const point = destination || points[1] || points[0];
@@ -2334,7 +2374,7 @@ export class Renderer {
       const scale = (ctx.getTransform ? ctx.getTransform().a : 1) || 1;
       // In the adaptive trim, soften only the ripple/foam layer and refresh
       // it less often. The painted ground and hero keep the main canvas's scale.
-      const adaptive = game.fxTrim && !game.lowFx;
+      const adaptive = game.desktopEco || (game.fxTrim && !game.lowFx);
       const dpr = adaptive ? Math.min(scale, 1) : scale;
       const refreshMs = adaptive ? 260 : 90;
       const cols = x1 - x0 + 1, rows = y1 - y0 + 1, layerWidth = cols * TILE, layerHeight = rows * TILE + waterDrop;
@@ -3095,6 +3135,7 @@ export class Renderer {
       this._overheadRow(pc.y - oy + 12);
       drawGatherNotices(ctx, layout, pc.x - ox, pc.y - oy, this._gatherRows, calm);
     }
+    if (game.peekLabels && !game.photoMode) game.peekNearby?.(this, ox, oy, objs);
     this._drawNodeLabels(ox, oy, objs);
   }
 

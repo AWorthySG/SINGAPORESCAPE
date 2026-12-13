@@ -1,0 +1,82 @@
+#desk-effects, #desk-effects[hidden], #desk-effects button[hidden] { display: none; }
+@media (min-width: 541px) and (hover: hover) and (pointer: fine) {
+  /* Individual transform properties preserve the game's existing transforms,
+     breakpoints, anchored menu size and high-resolution zoom. */
+  #game-root :is(#centre-hud, #quest-tracker, #minimap-panel, #boss-bar, #chatbox, #desk-effects)[style*="--desk-dx"] {
+    translate: var(--desk-dx) var(--desk-dy) !important;
+  }
+  #game-root :is(#centre-hud, #quest-tracker, #minimap-panel, #boss-bar, #chatbox, #desk-effects)[style*="--desk-size"] {
+    scale: var(--desk-size) !important;
+  }
+  #game-root:not(.hud-calm):not(.hud-min) :is(#centre-hud, #quest-tracker, #minimap-panel, #chatbox)[style*="--desk-opacity"]:not(:hover,:focus-within) {
+    opacity: var(--desk-opacity);
+  }
+  #game-root.desk-compact #centre-hud { padding: 4px; gap: 4px; }
+  #game-root.desk-compact #chatbox #chat-log { line-height: 1.18; }
+  #game-root.desk-compact #quest-tracker .trk-rows { max-height: 7.5em; overflow-y: auto; }
+  #game-root.desk-compact #minimap-dock { padding: 3px; }
+  #desk-effects:not([hidden]) {
+    display: grid; position: absolute; z-index: 21; top: 44%; left: 12px;
+    gap: 4px; width: clamp(180px, 16vw, 256px); transform-origin: left center;
+  }
+  #desk-effects button {
+    display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 5px;
+    padding: 6px 8px; min-height: 34px; border-radius: 10px; text-align: left;
+    background: var(--hud-shell); color: var(--hud-ivory); box-shadow: var(--hud-shadow);
+    font: 800 13px/1.25 var(--font); font-variant-numeric: tabular-nums;
+    border: 1px solid var(--hud-line); min-width: 0;
+  }
+  #desk-effects .desk-debuffs { background: linear-gradient(135deg,#81384b,#512438); }
+  #desk-effects strong { color: #aff7cc; font-weight: 950; }
+  #desk-effects .desk-debuffs strong { color: #ffe9aa; }
+  #desk-effects span { overflow-wrap: anywhere; }
+  #desk-effects small {
+    grid-column: 1 / -1; white-space: pre-line; max-height: 20vh; overflow: auto;
+    font: inherit; line-height: 1.55;
+  }
+  #desk-effects button[aria-expanded=true] span, #desk-effects button[aria-expanded=false] small { display: none; }
+  #desk-effects button:focus-visible, #desk-arrange :focus-visible { outline: 3px solid #ffc962; outline-offset: 2px; }
+}
+#desk-arrange[open] {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  box-sizing: border-box; margin: 0; padding: 0; border: none; overflow: hidden;
+  background: transparent; box-shadow: none; color: #1a3342;
+  font: 800 15px/1.35 var(--font);
+}
+#desk-arrange::backdrop { background: rgb(11 31 40 / 29%); }
+#desk-arrange section {
+  position: absolute; top: 50%; left: 8px; transform: translateY(-50%); z-index: 2;
+  width: min(332px, calc(100vw - 16px)); max-height: calc(100dvh - 20px);
+  overflow: auto; box-sizing: border-box; padding: 14px;
+  background: #fff7e7; border: 2px solid #1a3342; border-radius: 16px;
+  box-shadow: 0 3px #1a3342, 0 12px 38px #0b25346b;
+}
+#desk-arrange.tools-right section { left: auto; right: 8px; }
+#desk-arrange :is(header, footer, label) { display: flex; align-items: center; gap: 8px; }
+#desk-arrange header { flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid #d2b78b; }
+#desk-arrange h2 { font-size: 20px; margin: 0; }
+#desk-arrange header small { margin-right: auto; color: #416561; }
+#desk-arrange label { min-height: 38px; margin-top: 6px; }
+#desk-arrange input, #desk-arrange select { accent-color: #166553; }
+#desk-arrange input[type=range] { margin-left: auto; min-width: 50px; width: 45%; }
+#desk-arrange output { min-width: 46px; text-align: end; font-variant-numeric: tabular-nums; }
+#desk-arrange select { flex: 1; margin-left: 20px; }
+#desk-arrange p { font-size: 14px; color: #40595e; margin: 6px 0 14px; }
+#desk-arrange section :is(button, select) {
+  font: 900 14px var(--font); border: 1.5px solid #1b3643; border-radius: 10px;
+  min-height: 34px; padding: 4px 9px; color: #1c3344; background: #f6e5c5;
+}
+#desk-arrange [data-reset] { margin-right: auto; }
+#desk-arrange section [data-save] { background: #90deb3; padding-inline: 16px; }
+#desk-arrange .desk-handle {
+  display: grid; place-items: center; position: absolute; margin: 0; padding: 0; min-width: 0; min-height: 0;
+  background: #97ffcf12; border: 2px solid #94ffd8; border-radius: 12px; box-sizing: border-box;
+  font: 900 14px var(--font); box-shadow: 0 0 0 1px #123837; cursor: grab; touch-action: none;
+}
+#desk-arrange .desk-handle.placeholder { border-style: dashed; background: #15374052; }
+#desk-arrange .desk-handle:active { cursor: grabbing; z-index: 1; }
+#desk-arrange .desk-handle span {
+  color: #f9fff9; border: 1px solid #94ffd8; background: #173c40; padding: 4px 9px;
+  border-radius: 20px; white-space: nowrap; pointer-events: none;
+}
+#desk-arrange .desk-handle:is(:focus-visible,:hover) { border-color: #ffd174; background: #ffe57724; }
