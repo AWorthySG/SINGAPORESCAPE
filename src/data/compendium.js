@@ -1192,11 +1192,12 @@ export const CHAPTERS = [
       },
       {
         id: 'auto-gather', title: 'Auto gather',
-        summary: 'Press Y and you move on when a tree, rock or spot runs dry.',
+        summary: 'Choose several resource types and take turns gathering them.',
         body: [
-          'Press **Y** to turn on **Auto Gather**. It follows the resource you’re working or resumes your last kind if it’s nearby. Choose another tree, rock or gathering spot whenever you want to switch.',
-          'Use **Start Auto Gather** in a skill guide to start with the nodes you’ve ticked for that skill. With no picks, it starts at the best reachable resource you can use. Auto Gather waits for used-up nodes to recover and shows when you need a tool.',
-          'It stops when your bag is full, and waits when nothing nearby has grown back.',
+          'Tick the types you want in a skill guide, then press **Start Auto Gather**. The **Life skills** shortcut uses the same picks. With no picks for that skill, both start at the best safe source you can use. Community Gardening’s shortcut tends your own plots first.',
+          'Auto Gather walks between your picks, skipping spots that are depleted, unsafe or missing a required tool. It moves on when a resource runs out. At endless spots such as fishing pools, it switches after ten ticks of successful gathering if another pick is ready.',
+          'Press **Y** to switch Auto Gather on or off. It follows your current resource or resumes your last kind if it’s nearby. Gathering a checked type uses your picks for that skill. Choose an unchecked type to focus on that one without losing your saved picks.',
+          'Auto Gather waits when your bag is full or your picks need time to recover. Start again from the guide to reach picks that need a separate trip.',
         ],
         see: ['auto-battle', 'skill-chains'],
       },

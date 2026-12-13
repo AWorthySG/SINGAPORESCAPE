@@ -379,6 +379,40 @@ export function safeGatherReach(game) {
   let steps;
   return (node) => safe(node) && (steps ||= safeLandNow(game).steps)(node) < Infinity;
 }
+
+/** Give each selected kind a turn, even when another kind has many nodes
+ *  nearby. Follow safe walking routes only. A spent cluster of the same
+ *  kind is worth waiting for once the other choices have had their turn. */
+export function nextPickedGatherNode(game, kinds, current, { exclude, onWait, differentOnly = false } = {}) {
+  const access = gatherAccess(game), safe = safeNodes(game);
+  const from = game.playerTile(), start = kinds.indexOf(current);
+  let steps, waiting = null, waitDist = Infinity;
+  for (let offset = 1; offset <= kinds.length; offset++) {
+    const id = kinds[(start + offset) % kinds.length];
+    if (differentOnly && id === current) continue;
+    let best = null, distance = Infinity, localWait = null;
+    for (const node of nodesOf(game.world, [id])) {
+      if (specialNode(node) || !safe(node) || access(node, { ignoreDepleted: true })) continue;
+      const walk = (steps ||= safeLandNow(game).steps)(node);
+      if (!Number.isFinite(walk)) continue;
+      if (node.depleted) {
+        if (walk < waitDist) { waiting = node; waitDist = walk; }
+        if (dist(from, node) <= AUTO_NEAR) localWait = node;
+      } else if (node !== exclude && walk < distance) {
+        best = node;
+        distance = walk;
+      }
+    }
+    if (!best) continue;
+    if (id === current && localWait && dist(from, best) > AUTO_NEAR) {
+      onWait?.(localWait);
+      return null;
+    }
+    return best;
+  }
+  if (waiting) onWait?.(waiting);
+  return null;
+}
 /** The first pick for a Life skills shortcut: the nearest ready node of the
  *  best source you can get to safely, anywhere, with that source and the trip
  *  there: { obj, src, trip } or null. A spent node beside you doesn't stop it. */

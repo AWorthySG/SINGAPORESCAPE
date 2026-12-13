@@ -34,7 +34,7 @@ import { STATION_BY_ID } from '../data/transport.js';
 import { toolLadder } from '../game/tools.js';
 import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEVEL_HAUL_TOP, LEVEL_HAUL_SURE } from '../game/levelhaul.js';
 import { MAX_LEVEL, levelProgress, maxLevelFor, xpToNext } from '../data/xp.js';
-import { xpRate, actionXp } from '../game/xprate.js';
+import { xpRate, actionXp, miningOdds } from '../game/xprate.js';
 import { xpText } from '../game/skillset.js';
 import { rememberViewportRows } from './slotgrid.js';
 import {
@@ -72,17 +72,21 @@ export function gatherPicksHTML(game) {
 
 function startAutoGatherHTML(game, skill) {
   const beds = skill === 'farming';
-  const count = [...game.gatherPicks].filter((id) => OBJECTS[id]?.skill === skill && (!beds || OBJECTS[id].type === 'garden')).length;
+  const count = game._gatherPicksFor(skill).length;
   const job = game._autoLife;
   const current = game.player.action?.obj?.def;
   const currentSkill = current?.skill
     || (job?.kind === 'gather' && OBJECTS[job.objId]?.skill) || game.autoGatherBest;
   const active = game.autoGather && !game.autoBattle && !game.autoQuest && currentSkill === skill
     && (!beds || (current?.type !== 'farm' && job?.kind !== 'farm'));
-  const help = count ? `Uses ${formatNumber(count)} saved ${count === 1 ? 'type' : 'types'}. Change your picks below.`
-    : 'Starts at the best source you can reach. Tick types below to choose your own.';
+  const usingPicks = active && job?.picks === skill;
+  const total = `${formatNumber(count)} saved ${count === 1 ? 'type' : 'types'}`;
+  const mode = usingPicks ? 'Auto Gather active with your picks.'
+    : !active ? '' : game.autoGatherBest === skill ? 'Auto Gather active at the best source.' : 'Auto Gather active on one type.';
+  const help = !count ? 'Starts at the best source you can reach. Tick types below to choose your own.'
+    : usingPicks ? `Uses ${total}. Change your picks below.` : `Press Start Auto Gather to use ${total}.`;
   return '<div class="sgx-howto sg-picks"><button type="button" class="wm-go" data-start="1" aria-describedby="sg-gather-plan">Start Auto Gather</button>'
-    + `<span id="sg-gather-plan">${beds ? '<b>Shared beds.</b> ' : ''}${active ? '<b>Auto Gather active.</b> ' : ''}${help}</span></div>`;
+    + `<span id="sg-gather-plan">${beds ? '<b>Shared beds.</b> ' : ''}${mode ? `<b>${mode}</b> ` : ''}${help}${count > 1 ? ' Takes turns at ready spots you can safely walk to.' : ''}</span></div>`;
 }
 
 // A crop visit is a separate choice even when all the shared beds are available.
@@ -124,7 +128,6 @@ export function xpHourBadge(game, s) {
 // hover, so its title alone left them guessing.
 const XPH_COUNTS = {
   woodcutting: 'whole trees, bonus hauls, lucky finds and streaks, and the walk between trees and waiting for them to regrow',
-  mining: 'whole seams, gems, bonus hauls, lucky finds and streaks, and the walk between rocks and waiting for them to grow back',
   fishing: 'big catches, trophies, whole schools and passing schools, bonus hauls, lucky finds and streaks',
   hunter: 'whole flocks, bonus hauls, lucky finds and streaks, and the walk between traps and waiting for them to reset',
   foraging: 'whole patches, lucky finds and streaks, and the walk between patches and waiting for them to regrow',
@@ -136,6 +139,7 @@ const XPH_COUNTS = {
 };
 export function xpHourNote(skill) {
   const tooled = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology'].includes(skill);
+  if (skill === 'mining') return '<div class="modal-hint sgx-xph-note"><b>XP per swing</b> is the regular reward. <b>≈ xp/hr</b> estimates one rock type with your best usable pickaxe, including whole seams, bonus gems, hauls, streaks, lucky finds, walking and respawns. You can earn more per hour at lower-level rocks because whole seams are more likely. Seam odds apply when ore remains after the swing. Only the first bonus gem adds XP.</div>';
   if (skill === 'farming') return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> covers shared beds with Auto Gather. It counts ${XPH_COUNTS[skill]}. Seeded crops show XP for planting and each crop harvested.</div>`;
   return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> estimates a steady hour at your current level${tooled ? ' with Auto Gather and the best tool you carry' : ''}.`
     + `${XPH_COUNTS[skill] ? ` It counts ${XPH_COUNTS[skill]}.` : ''} Golden hours${tooled ? `, rested XP${skill === 'fishing' || skill === 'hunter' ? ', bait' : ''} and night bonuses` : ' and rested XP'} come on top.</div>`;
@@ -152,17 +156,20 @@ function sourceRowHTML(game, s, st) {
   const ticked = picking && s.objIds.every((id) => game.gatherPicks.has(id));
   const def = s.objIds && OBJECTS[s.objIds[0]];
   const respawn = def?.type === 'stall' ? stallRestockTicks(game, def) : s.respawn;
+  const odds = def?.type === 'rock' ? miningOdds(game, def) : null;
   const facts = [s.tool && `needs ${TOOL_NAMES[s.tool] || s.tool}`,
     respawn !== undefined && s.objIds && s.skill !== 'agility' && (respawn ? `respawns in ${Math.round(respawn * 0.6)}s` : 'never runs dry'),
-    s.lasts > 1 && `about ${s.lasts} a node`].filter(Boolean).join(' · ');
+    s.lasts > 1 && `about ${s.lasts} a node`,
+    ok && odds?.seam > 0 && `${dropPercent(odds.seam)} whole seam`,
+    ok && odds?.gem > 0 && `${dropPercent(odds.gem)} bonus gem`].filter(Boolean).join(' · ');
   const gives = s.gives.map((g) => {
-    const chance = g.id === 'mark_of_grace' ? agilityMarkChance(game, g.chance) : g.chance;
+    const chance = odds ? odds.dropChance(g) : g.id === 'mark_of_grace' ? agilityMarkChance(game, g.chance) : g.chance;
     return `<span class="sgx-give${g.rare ? ' rare' : ''}">${itemBtn(g.id, qtyText(g.min || 1, g.max || 1))}<i>${chance >= 0.999 ? '' : chanceText(chance)}</i></span>`;
   }).join('');
   const where = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : null;
   const spot = s.spot && s.spot !== s.name ? ` <small>at ${esc(aOrAn(s.spot.toLowerCase()))}</small>` : '';
   return `<div class="sg-row sgx-row${ok ? '' : ' locked'}">`
-    + (picking ? `<label class="sg-pick" title="Auto gather this"><input type="checkbox" data-pick="${esc(s.objIds.join(','))}"${ticked ? ' checked' : ''}></label>` : '')
+    + (picking ? `<label class="sg-pick" title="Auto gather this"><input type="checkbox" aria-label="Auto gather ${esc(s.name)}" data-pick="${esc(s.objIds.join(','))}"${ticked ? ' checked' : ''}></label>` : '')
     + `<span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${spot} ${sourceXpBadge(game, s)}${xpHourBadge(game, s)}</b><span>${facts}${s.note && !s.spot ? ` · ${esc(s.note)}` : ''}</span>`
     + (gives ? `<span class="sgx-gives">${gives}</span>` : '')
     + (where ? `<span class="sgx-where">&#128205; ${regionsText(where)}</span>` : '') + '</span>'
@@ -512,7 +519,8 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
     from += `<h4>Gathered</h4>` + (hours ? '<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> estimates all XP at the source before temporary bonuses and the XP cap. Travel and waiting can vary.</div>' : '') + nodes.map((n) => {
       const s = n.source, ok = game.skills.level(s.skill) >= s.level;
       const zs = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : [];
-      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xpText(actionXp(game, s))} xp ${gatherXpUnit[s.skill] || 'each'}${n.chance < 0.999 ? ` · ${chanceText(n.chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpHourBadge(game, s)}</b>`
+      const chance = s.skill === 'mining' ? miningOdds(game, OBJECTS[s.key]).dropChance(s.gives.find((g) => g.id === id)) : n.chance;
+      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xpText(actionXp(game, s))} xp ${gatherXpUnit[s.skill] || 'each'}${chance < 0.999 ? ` · ${chanceText(chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpHourBadge(game, s)}</b>`
         + `<span>${s.tool ? `Needs ${esc(TOOL_NAMES[s.tool] || s.tool)} · ` : ''}&#128205; ${regionsText(zs)}</span></span>`
         + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
     }).join('');

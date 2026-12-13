@@ -56,12 +56,28 @@ test('gathering: walks to the best node you can work and starts on it, with auto
   assert.match(lifeShortcutHint(g, 'woodcutting'), /\(lvl 1\)/);
   assert.equal(g.autoGatherBest, 'woodcutting', 'and keeps to the best you can gather');
   assert.equal(g.autoGatherStatus(), 'Best Woodcutting: Tree');
-  // Even with kinds of your own ticked for auto gather, the shortcut keeps to the best.
+  // A choice from another skill leaves this one in best-source mode.
   const h = fresh();
   h.inventory.add('bronze_pickaxe', 1);
   h.gatherPicks.add('tree');
   assert.ok(startLifeSkill(h, 'mining'));
   assert.deepEqual([h.autoGather, h.autoGatherBest, h.player.action?.type], [true, 'mining', 'mine']);
+});
+
+test('the shortcut previews and starts the selected kinds for that skill, including lower tiers', () => {
+  const g = fresh();
+  g.skills.xp.mining = xpForLevel(resourceLevel(30));
+  g.inventory.add('bronze_pickaxe', 1);
+  g.toggleGatherPick(['tin_rock', 'tree', 'copper_rock']);
+  assert.equal(lifeShortcutHint(g, 'mining'), 'Tin rock · Copper rock');
+  assert.ok(runQuickAction(g, 'go:mining'));
+  assert.ok(['tin_rock', 'copper_rock'].includes(g.player.action?.obj?.objId));
+  assert.ok(runQuickAction(g, 'life:mining'));
+  assert.equal(g.autoGather, true);
+  assert.equal(g.autoGatherBest, null);
+  assert.equal(g._autoLife?.picks, 'mining');
+  assert.ok(['tin_rock', 'copper_rock'].includes(g._autoLife.objId));
+  assert.deepEqual([...g.gatherPicks], ['tin_rock', 'tree', 'copper_rock']);
 });
 
 test('the best you can: auto gather never drops to a lesser node and waits for the best to grow back; only a tap goes further for it', () => {

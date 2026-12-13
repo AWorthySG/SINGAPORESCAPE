@@ -221,7 +221,7 @@ export class QuickBar {
   openLife() {
     const g = this.game;
     const draw = (body) => {
-      body.innerHTML = '<div class="modal-hint">Gathering continues automatically at the best safe spots. Make all uses every recipe you can make at that station. The card shows the first recipe and its materials.</div>'
+      body.innerHTML = '<div class="modal-hint">Gathering follows your saved picks for each skill. With no picks, it uses the best safe spot. Make all uses every recipe you can make at that station. The card shows the first recipe and its materials.</div>'
         + '<div class="life-grid">' + LIFE_SHORTCUTS.map((s) => {
           const level = g.skills.level(s), plan = lifeShortcutPlan(g, s), top = level >= maxLevelFor(s);
           const pct = Math.round(levelProgress(g.skills.xp?.[s] ?? 0, maxLevelFor(s)) * 100);

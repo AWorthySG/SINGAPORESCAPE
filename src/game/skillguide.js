@@ -36,7 +36,7 @@ import { PERK_TRACKS, PERK_EVERY } from '../data/perks.js';
 import { SLAYER_TASKS, SLAYER_REWARDS } from '../data/slayer.js';
 import { LIFE_STAGES, LIFE_STAGES_ADV, LIFE_STAGES_WILD } from '../data/lifeskills.js';
 import { BONE_IDS, boneXp, ALTAR_XP_MULT } from '../data/bones.js';
-import { COOKING, GEM_TABLE, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, FIRE_XP, makeXp } from './skilling.js';
+import { COOKING, GEM_TABLE, gemChance, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, FIRE_XP, makeXp } from './skilling.js';
 import { fireSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { XP_RATE } from '../config.js';
 import { resourceXpMult } from './skillset.js';
@@ -161,10 +161,15 @@ export function gatherSources() {
       add({ key: id, skill: 'herblore', name: d.name, level: d.level, xp: d.xp, objIds: [id],
         gives: [{ id: 'raincap_mushroom', min: 3, max: 3, chance: 1 }], note: 'Forage just after rain' });
     } else if (d.type === 'rock') {
+      // Cache only level-one odds and the conditional gem weights. Each
+      // player sees their actual odds at render time, including field finds.
       const gives = d.gemRock ? GEM_TABLE.map((g) => ({ id: g.id, chance: share(GEM_TABLE, g) }))
-        : [{ id: d.gives, chance: 1 }, ...GEM_TABLE.map((g) => ({ id: g.id, chance: 0.012 * share(GEM_TABLE, g), rare: true }))];
+        : [{ id: d.gives, chance: 1 }, ...GEM_TABLE.map((g) => {
+          const gemShare = share(GEM_TABLE, g);
+          return { id: g.id, chance: gemChance(1, { find: 0 }) * gemShare, gemShare, rare: true };
+        })];
       add({ key: id, skill: 'mining', name: d.name, level: d.level, xp: d.xp, tool: 'pickaxe', respawn: d.endless ? 0 : d.respawn, lasts: d.endless ? 0 : (ROCK_ORES_MIN + ROCK_ORES_MAX) / 2, objIds: [id], gives,
-        note: d.gemRock ? 'Each swing chips out one gem' : 'A rare gem now and then (more often at higher level)' });
+        note: d.gemRock ? 'Each swing yields a gem' : '' });
     } else if (d.type === 'fishing') {
       const all = d.catches || [];
       for (const c of all) {
@@ -210,7 +215,9 @@ export function gatherSources() {
       if (!find) return [];
       const together = (g.rare && ['archaeology', 'diving', 'woodcutting'].includes(s.skill))
         || s.skill === 'herblore' || (s.skill === 'hunter' && i > 0);
-      return [{ id: find.id, chance: (g.chance ?? 1) * (together ? 1 : FIELD_FIND_CHANCE), rare: true }];
+      const chance = together ? 1 : FIELD_FIND_CHANCE;
+      return [{ id: find.id, chance: (g.chance ?? 1) * chance, rare: true,
+        ...(g.gemShare ? { gemFindShare: g.gemShare * chance } : {}) }];
     });
     s.gives.push(...survey);
   }

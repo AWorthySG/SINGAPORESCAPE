@@ -168,7 +168,7 @@ import { bossToolDrop } from './bosstools.js';   // world bosses drop gathering 
 import { levelHaul } from './levelhaul.js';   // a bigger haul as your gathering level rises
 import { recordHarvest } from './jackpot.js';   // now and then a record harvest
 import { tickWarmth, warmthBonus } from './bonfire.js';   // bonfires and their warmth
-import { bestGatherNode, bestGatherPick, bestWorkable, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherLevel, safeGatherReach, safeRouteCfg, safeToGather, specialNode } from './whatnext.js';
+import { bestGatherNode, bestGatherPick, bestWorkable, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherLevel, nextPickedGatherNode, safeGatherReach, safeRouteCfg, safeToGather, specialNode } from './whatnext.js';
 import { gatherAccess } from './gatheraccess.js';
 import { Teleports } from './teleports.js';   // the Town and Grave teleports
 import { Discovery } from './discovery.js';   // encyclopedia discoveries and their rewards
@@ -507,6 +507,7 @@ const CLASS_UTILITY_KEYS = ['C', CLASS_TECHNIQUE_SHORTCUT];
 const AUTO_SKILL_KEYS = ['B', 'X', ...CLASS_UTILITY_KEYS, 'Z'];
 const GATHER_VERBS = { woodcut: 'Chopping', mine: 'Mining', fish: 'Fishing at', stall: 'Stealing from', forage: 'Foraging at', garden: 'Harvesting', hunt: 'Hunting at', dive: 'Diving at', excavate: 'Digging at' };
 const GATHER_ACTIONS = new Set(Object.keys(GATHER_VERBS));
+const GATHER_TURN_TICKS = 10; // productive ticks per visit to a spot that never runs dry
 const LOCAL_GATHER_ACTIONS = new Set(['farm', 'hive', 'pen', 'thieve', 'hawk', 'orchid', 'wau', 'songbird', 'agility']);
 const ACTIVITY_SKILLS = { woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', stall: 'thieving',
   forage: 'foraging', garden: 'farming', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', thieve: 'thieving',
@@ -1865,7 +1866,7 @@ export class Game {
         going = runSkillAction(this, a, resolver);
       }
     }
-    if (gather) this.gathering.onGather(a, obj, before);   // streaks, lucky finds, contracts (gathering.js)
+    const productive = gather && this.gathering.onGather(a, obj, before);   // streaks, lucky finds, contracts (gathering.js)
     if (gather) {
       levelHaul(this, a, obj, before);   // a bonus one now and then, likelier as your level rises (levelhaul.js)
       const after = this._bagCounts();
@@ -1898,11 +1899,22 @@ export class Game {
         if (obj.objId === this._autoLife?.objId && !specialNode(obj)) a.best = true;
         else this.autoGatherBest = null;
       }
-      const previous = this._autoLife;
-      const picks = previous?.picks;
-      if (obj.objId !== previous?.objId) this._gatherWaitSaid = null;
+      if (obj.objId !== this._autoLife?.objId) this._gatherWaitSaid = null;
       this._autoLife = { kind: 'gather', objId: obj.objId };
-      if (picks && (a.gatherPick || obj.objId === previous.objId)) this._autoLife.picks = picks;
+      // A selected node starts or rejoins its skill's round, including a
+      // manual Go or Interact. An unselected node remains a manual override.
+      if (!this.autoGatherBest && !this.autoQuest && skill && this.gatherPicks.has(obj.objId) && !specialNode(obj)) {
+        this._autoLife.picks = skill;
+        const endless = obj.def.endless || a.type === 'fish' || a.type === 'dive' || a.type === 'excavate'
+          || ((a.type === 'hunt' || a.type === 'woodcut') && !obj.def.depleteChance);
+        if (endless && productive && going && this.player.action === a && !this.autoBattle && !this.waves.active) {
+          a.pickTicks = (a.pickTicks || 0) + 1;
+          if (a.pickTicks >= GATHER_TURN_TICKS && !(a.type === 'fish' && this.fishSchools.at(obj))) {
+            a.pickTicks = 0;
+            this._rotateGatherSpot(a, skill);
+          }
+        }
+      }
     }
     // "Do all": when one recipe runs out, move straight on to the next one.
     if (!going && a.all) {
@@ -1926,32 +1938,45 @@ export class Game {
     return m;
   }
 
-  /** Auto gather: the node ran dry (tree felled, rock mined out, fish moved on),
-   *  so walk to the nearest node of the same kind and keep going until the bag
-   *  is full. Anything else that stopped you (full bag, no tool, level) stops it. */
+  /** An endless spot needs an explicit turn boundary. Stay put if no other
+   *  selected kind is ready. Moving between reefs must not refill breath. */
+  _rotateGatherSpot(action, skill) {
+    const kinds = this._gatherPicksFor(skill);
+    if (kinds.length < 2) return;
+    const next = nextPickedGatherNode(this, kinds, action.obj.objId, { differentOnly: true });
+    if (!next || !this._gatherAt(next)) return;
+    if (action.type === 'dive') {
+      const { breath, maxBreath, surface } = action;
+      Object.assign(this.player.action, { breath, maxBreath, surface });
+    }
+  }
+
+  /** Move to another ready selection when this one runs dry or becomes
+   *  unusable. A manual single-kind job keeps its original stopping rules. */
   _autoGatherNext(a, obj) {
     const gone = obj.depleted || this.world.objectAt(obj.x, obj.y) !== obj;
-    if (!gone) return false;
+    if (!gone && !this._autoLife?.picks) return false;
     if (this.inventory.freeSlots() <= 0) { this.msg('Your bag is full: auto gather stops.', 'system'); return false; }
     const best = this._nextGatherNode(obj.objId, obj);
     if (!best) {
       // "The best you can" waits on its traps and trees again and again (a hunter
       // heard it 150 times in half an hour): once is enough, until it moves on.
-      if (this._gatherWaitSaid !== obj.objId) this.msg(`Auto Gather is waiting for a ready ${obj.def.name.toLowerCase()} nearby.`, 'system');
+      if (this._gatherWaitSaid !== obj.objId) this.msg(this._autoLife?.picks
+        ? 'Auto Gather is waiting for a reachable, ready pick.' : `Auto Gather is waiting for a ready ${obj.def.name.toLowerCase()} nearby.`, 'system');
       this._gatherWaitSaid = obj.objId;
       return false;
     }
     return this._gatherAt(best);
   }
 
-  /** Start on a node auto gather chose: a short walk, never an MRT ride. In
+  /** Start on a node auto gather chose by walking, never an MRT ride. In
    *  "the best you can" mode only to a node somewhere safe, by a walk that keeps
    *  out of danger (whatnext.js), and none while auto quest is on: it decides
    *  where you go (the two undid each other's trips). */
   _gatherAt(node) {
     if (gatherAccess(this)(node)) return false;
     const best = !!this.autoGatherBest;
-    const safe = best || (this.world.layout === 'singapore' && !specialNode(node));
+    const safe = best || !!this._autoLife?.picks || (this.world.layout === 'singapore' && !specialNode(node));
     if (best && this.autoQuest) return false;
     if (safe) {
       if (!safeToGather(this, node)) return false;
@@ -1962,7 +1987,6 @@ export class Game {
     const a = this.player.action;
     if (a?.obj !== node) return false;
     if (best) a.best = true;
-    if (this._autoLife?.picks) a.gatherPick = true;
     return true;
   }
 
@@ -2022,7 +2046,16 @@ export class Game {
 
   _checkGatherPicks() {
     const scope = this._autoLife?.picks;
-    if (scope && !this._gatherPicksFor(scope).length) this._autoLife = null;
+    if (!scope) return;
+    const kinds = this._gatherPicksFor(scope);
+    const a = this.player.action;
+    // A removed target may already be in hand or on the walking route.
+    // Drop only that action and let the next idle tick choose a remaining pick.
+    if (GATHER_SKILL[a?.type] === scope && !a.releaseCatch && !kinds.includes(a.obj?.objId)) {
+      this.player.clearAction();
+      this.player.stopNow();
+    }
+    if (!kinds.length) this._autoLife = null;
   }
 
   startGatheringFromGuide(skill) {
@@ -2096,10 +2129,10 @@ export class Game {
     if (this.autoGatherBest) return bestGatherNode(this, this.autoGatherBest, { exclude, onWait });
     const here = this.playerTile();
     const scope = this._autoLife?.picks;
-    const kinds = scope ? this._gatherPicksFor(scope) : [objId];
-    const picked = new Set(kinds);
-    const i = kinds.indexOf(objId);
-    const next = kinds.length > 1 ? kinds[(i + 1) % kinds.length] : null;
+    if (scope) {
+      const kinds = this._gatherPicksFor(scope);
+      if (kinds.length !== 1 || kinds[0] !== objId) return nextPickedGatherNode(this, kinds, objId, { exclude, onWait });
+    }
     // A ticked list (skill guide) is strict: only the kinds you ticked, never a
     // nearby rock or tree of the same skill (that sent auto mining to tin when
     // the ticked adamantite and runite rocks were all mined out).
@@ -2111,28 +2144,24 @@ export class Game {
     // owner asked for the whole region, so auto mining walks on to the next
     // cluster of runite by itself) and then only for the kinds in the round,
     // never a stand-in rock of the same skill.
-    const best = () => ({ turn: null, td: Infinity, round: null, rd: Infinity, same: null, sd: Infinity });
-    const near = best(), far = best();
+    let near = null, nearDist = Infinity, far = null, farDist = Infinity;
     // Kinds in the round that have nodes nearby at all (ready or not): those
     // grow back in seconds, so waiting beats a long walk to another cluster.
     let nearAny = false;
     let waiting = null, waitingDist = Infinity;
     for (const o of this.world.objects) {
-      if (!picked.has(o.objId)) continue;
+      if (o.objId !== objId || (scope && specialNode(o))) continue;
       const d = chebyshev(here.x, here.y, o.x, o.y);
-      const same = o.objId === objId;
-      const b = d <= 30 ? near : (zone && this.world.zoneAt(o.x, o.y) === zone ? far : null);
-      if (!b) continue;
+      if (d > 30 && (!zone || this.world.zoneAt(o.x, o.y) !== zone)) continue;
       if (access(o, { ignoreDepleted: true })) continue;
       if (reachable && !specialNode(o) && !reachable(o)) continue;
-      if (b === near) nearAny = true;
-      if (b === near && o.depleted && d < waitingDist) { waiting = o; waitingDist = d; }
+      if (d <= 30) nearAny = true;
+      if (d <= 30 && o.depleted && d < waitingDist) { waiting = o; waitingDist = d; }
       if (o === exclude || o.depleted) continue;
-      if (next && o.objId === next && d < b.td) { b.td = d; b.turn = o; }
-      if (!same && d < b.rd) { b.rd = d; b.round = o; }
-      if (same) { if (d < b.sd) { b.sd = d; b.same = o; } continue; }
+      if (d <= 30 && d < nearDist) { nearDist = d; near = o; }
+      if (d > 30 && d < farDist) { farDist = d; far = o; }
     }
-    const found = near.turn || near.round || near.same || (nearAny ? null : far.turn || far.round || far.same);
+    const found = near || (nearAny ? null : far);
     if (!found && waiting) onWait(waiting);
     return found;
   }
@@ -2146,7 +2175,7 @@ export class Game {
     const p = this.player;
     if (!job || !this.autoGather || p.action || p.isMoving || this.autoBattle || this.waves.active || this.ui?.modal?.kind === 'bank') return;
     if (job.kind === 'gather') {
-      // Back to the nearest node of the same kind that's ready again.
+      // Resume a manual kind or advance to the next ready pick in this skill.
       if (this.inventory.freeSlots() <= 0) return;
       const best = this._nextGatherNode(job.objId);
       if (best) this._gatherAt(best);
@@ -2198,8 +2227,26 @@ export class Game {
         && this.world.objectsIn(here.x - 30, here.y - 30, here.x + 30, here.y + 30)
           .some((o) => o.objId === this.lastGatherObjId && !specialNode(o));
       if (obj || recent) {
-        this._startGatheringJob(obj?.objId || this.lastGatherObjId);
+        const id = obj?.objId || this.lastGatherObjId;
+        const picks = this.gatherPicks.has(id) && (!obj || !specialNode(obj)) ? OBJECTS[id]?.skill : null;
+        this._startGatheringJob(id, { picks });
         this._autoLifeTick();
+      } else if (!a && !this.player.isMoving && !this.waves.active && this.gatherPicks.size) {
+        // A fresh character can tick several nodes and press Y without ever
+        // having worked one. Only infer the skill when the choice is clear.
+        const skills = new Set(this._gatherPicksFor().map((id) => OBJECTS[id]?.skill).filter(Boolean));
+        const picks = this.gatherPicks.has(this.lastGatherObjId) ? OBJECTS[this.lastGatherObjId]?.skill
+          : skills.size === 1 ? [...skills][0] : null;
+        if (picks) {
+          const ids = this._gatherPicksFor(picks);
+          let waiting;
+          const node = nextPickedGatherNode(this, ids, null, { onWait: (o) => { waiting = o; } });
+          if (node || waiting) {
+            this._startGatheringJob((node || waiting).objId, { picks, waiting });
+            if (node) this._gatherAt(node);
+            else this.msg('Auto Gather is waiting for your picked nodes to restock.', 'system');
+          } else this.msg('No selected spot is ready within safe walking distance. Use Start Auto Gather in the skill guide to plan a trip.', 'system');
+        } else if (skills.size > 1) this.msg('You have picks in several skills. Choose a skill in Life skills to start its round.', 'system');
       }
     }
     this.msg(this.autoGather ? 'Auto Gather on. Pick a resource any time to switch.' : 'Auto Gather off.', 'system');
@@ -6503,6 +6550,8 @@ export class Game {
     // where you fell, over and over. Plain auto gather carries on near where you
     // wake (never further than a region or 30 tiles), as it always has.
     this.autoGatherBest = null;
+    // A multi-pick route can span regions. Never walk back from a respawn.
+    if (this._autoLife?.picks) this._autoLife = null;
     this.banner(`<span class="big">Oh dear, you are dead!</span>${gate ? 'Rising at the Monument...' : 'Respawning in town...'}`);
     const p = this.player;
     p.alive = false;
@@ -9612,7 +9661,10 @@ export class Game {
     // can": it used to ride you straight back. Plain auto gather carries on where
     // you land, as it always has. A hop planned by automatic travel is part
     // of that trip and can carry on with the action it was taking you to.
-    if (!hop) this.autoGatherBest = null;
+    if (!hop) {
+      this.autoGatherBest = null;
+      if (this._autoLife?.picks) this._autoLife = null;
+    }
     const p = this.player;
     p.stopNow(); p.clearAction();
     p.x = p.tx = tile.x; p.y = p.ty = tile.y; p.progress = 0; p.moving = false; p.path = [];

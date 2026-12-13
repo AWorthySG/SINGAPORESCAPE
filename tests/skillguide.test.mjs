@@ -410,8 +410,18 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   g.autoGather = true;
   g._autoLife = { kind: 'gather', objId: 'tree' };
   openSkillGuide(ui, 'woodcutting');
-  assert.match(body.innerHTML, /Auto Gather active/);
-  assert.match(body.innerHTML, /Uses 1 saved type\./, 'only picks for the current skill count');
+  assert.match(body.innerHTML, /Auto Gather active on one type/);
+  assert.match(body.innerHTML, /Press Start Auto Gather to use 1 saved type\./, 'only picks for the current skill count');
+  g.autoGatherBest = 'woodcutting';
+  openSkillGuide(ui, 'woodcutting');
+  assert.match(body.innerHTML, /Auto Gather active at the best source/);
+  assert.doesNotMatch(body.innerHTML, /active with your picks/);
+  g.autoGatherBest = null;
+  g._autoLife.picks = 'woodcutting';
+  g.toggleGatherPick(['bamboo']);
+  openSkillGuide(ui, 'woodcutting');
+  assert.match(body.innerHTML, /Auto Gather active with your picks/);
+  assert.match(body.innerHTML, /Uses 2 saved types\./);
   startGathering = () => { ui.closeModal(); return true; };
   press();
   assert.equal(closed, 1, 'does not dismiss a modal the game already closed');
@@ -428,7 +438,7 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   assert.match(body.list.innerHTML, /data-pick="bird_snare"/);
   g.toggleGatherPick(['bird_snare']);
   openSkillGuide(ui, 'hunter');
-  assert.match(body.innerHTML, /Uses 1 saved type\./);
+  assert.match(body.innerHTML, /Press Start Auto Gather to use 1 saved type\./);
   press();
   assert.equal(calls.at(-1), 'hunter');
 
@@ -438,7 +448,7 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   g.toggleGatherPick(['coffee_garden']);
   openSkillGuide(ui, 'farming');
   assert.match(body.innerHTML, /Start Auto Gather/);
-  assert.match(body.innerHTML, /Uses 1 saved type\./);
+  assert.match(body.innerHTML, /Press Start Auto Gather to use 1 saved type\./);
   assert.match(body.list.innerHTML, /data-pick="coffee_garden" checked/);
   assert.match(body.innerHTML, /data-auto="1"/);
   press(toggle);

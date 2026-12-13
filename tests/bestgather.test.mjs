@@ -93,6 +93,53 @@ function openLand(g, hw, hh) {
  *  test's own trees are the only ones standing. */
 const fellAll = (g) => { for (const o of g.world.objects) if (o.objId === 'tree') { o.depleted = true; o.respawnTimer = 0; } };
 
+test('a selected fishing round rotates endless spots and drops an unticked target immediately', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 5, 3);
+  const first = g.world.addObject('fishing_spot', at.x - 1, at.y);
+  const second = g.world.addObject('rod_spot', at.x + 1, at.y);
+  goHome(g, at);
+  g.inventory.add('small_net', 1);
+  g.inventory.add('fishing_rod', 1);
+  g.skills.xp.fishing = xpAtTier(45);
+  g.toggleGatherPick(['fishing_spot', 'rod_spot']);
+  assert.ok(g.defaultObjectAction(first));
+  g.toggleAutoGather();
+  for (let i = 0; i < 9; i++) g.resolvePlayerAction();
+  assert.equal(g.player.action?.obj, first);
+  g.resolvePlayerAction();
+  assert.equal(g.player.action?.obj, second);
+  g.toggleGatherPick(['rod_spot']);
+  g._autoLifeTick();
+  assert.equal(g.player.action?.obj, first);
+  assert.equal(rides(g), 0);
+});
+
+test('a ready pick beyond 30 tiles beats a depleted local pick and another rock of the current kind', () => {
+  const g = fresh({ layout: 'singapore' });
+  g.fightLevel = () => 1000;
+  const at = openLand(g, 5, 3);
+  goHome(g, at);
+  const first = g.world.addObject('copper_rock', at.x - 1, at.y);
+  g.world.addObject('copper_rock', at.x + 1, at.y);
+  g.world.addObject('tin_rock', at.x + 2, at.y);
+  g.world.addObject('iron_rock', at.x + 3, at.y);
+  for (const o of g.world.objects) {
+    if (o.objId === 'tin_rock' || (o.objId === 'iron_rock' && near(at, o) <= 30)) o.depleted = true;
+  }
+  g.inventory.add('bronze_pickaxe', 1);
+  g.skills.xp.mining = xpAtTier(30);
+  g.toggleGatherPick(['copper_rock', 'tin_rock', 'iron_rock']);
+  g.toggleAutoGather(true);
+  first.oresLeft = 1;
+  assert.ok(g.defaultObjectAction(first));
+  g.resolvePlayerAction();
+  const next = g.player.action?.obj;
+  assert.equal(next?.objId, 'iron_rock');
+  assert.ok(near(at, next) > 30 && safeToGather(g, next));
+  assert.equal(rides(g), 0);
+});
+
 test('plain auto woodcutting skips the nearest unsafe tree after felling one', () => {
   const g = fresh({ layout: 'singapore' });
   const at = openLand(g, 10, 3);
@@ -603,16 +650,15 @@ test('a world event that ends leaves auto gather at work unless you were at its 
   k.worldEvents.end(false, 'time');
   assert.equal(k._autoLife, null);
   assert.equal(k.autoGatherStatus(), 'Pick a gathering node');
-  // Clearing your own ticked kinds (the Auto menu) leaves the mode at work, though
-  // it is on one of them; and a mode with no node in hand and none to go back to
-  // isn't shown as at work.
+  // A shortcut follows saved picks. Clearing the last pick stops the round.
   const m = fresh();
   m.inventory.add('bronze_axe', 1);
   m.gatherPicks.add('tree');
   assert.ok(startLifeSkill(m, 'woodcutting'));
+  assert.equal(m._autoLife?.picks, 'woodcutting');
   m.clearGatherPicks();
-  assert.deepEqual(m._autoLife, { kind: 'gather', objId: 'tree' });
-  m.player.clearAction(); m._autoLife = null;
+  assert.equal(m._autoLife, null);
+  assert.equal(m.player.action, null);
   assert.equal(m.autoGatherStatus(), 'Pick a gathering node');
 });
 
