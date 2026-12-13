@@ -1,4 +1,4 @@
-// The Offering Shrine in Kampong Glam: a long-term sink for every life-skill
+// A-Worthy Monuments accept offerings of every life-skill
 // material. Donating a material turns it into shrine points (a tenth of its
 // value, see materialPoints in materials.js); points buy ranks in five
 // blessings, each a permanent offensive bonus for your fighter. The bonuses
@@ -13,6 +13,16 @@
 // Ten minutes of level-appropriate gathering is roughly 300-1,000 points, so a
 // blessing's first ranks come in one sitting, rank 10 takes some 3-8 hours of
 // gathering, and five blessings at rank 25 or more are a very long goal.
+
+import { ALTAR_RANGE } from '../data/bones.js';
+
+/** Public monuments alone accept item offerings. The home altar is
+ *  for prayer and bones, and the Endless Gate has a separate objective. */
+export function nearbyMonument(game, range = ALTAR_RANGE) {
+  const p = game.player;
+  return (game.townMonuments || game.world.objects).find((o) => o.objId === 'shrine'
+    && Math.max(Math.abs(p.x - o.x), Math.abs(p.y - o.y)) <= range);
+}
 
 // id -> { name, per (the bonus each rank adds), label (shown per rank) }.
 export const SHRINE_TRACKS = {

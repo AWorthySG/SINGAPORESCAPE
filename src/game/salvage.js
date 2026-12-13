@@ -1,4 +1,5 @@
 import { getItem } from '../data/items.js';
+import { nearbyMonument } from './shrine.js';
 import { CLASS_BY_ID, canWear, canWield } from '../data/classes.js';
 import { reqLevel, MASTERY_RANKS, STONE, WARD, masteryType, masteryTypeName, rankFor } from './mastery.js';
 import { SCROLL } from './refine.js';
@@ -422,10 +423,9 @@ export function shrineGearPoints(id, q = 'plain', level = 1) {
 
 const offerLevel = (game) => game.skills.combatLevel();
 
-/** Is the Offering Shrine within reach (for the pack's "Offer at shrine")? */
-export function nearOfferingShrine(game, range = 3) {
-  const p = game.player;
-  return game.world.objects.some((o) => o.def.type === 'offering' && Math.max(Math.abs(p.x - o.x), Math.abs(p.y - o.y)) <= range);
+/** The pack's offering action uses the same reach as bone offerings. */
+export function nearOfferingShrine(game, range) {
+  return !!nearbyMonument(game, range);
 }
 
 /** The gear in your pack the shrine would take, best first:
