@@ -707,11 +707,13 @@ export class Renderer {
       }
     }
     const fishSchoolTick = (game.tickCount || 0) + Math.max(0, Math.min(1, game.tickAcc / TICK_MS || 0));
-    for (const sc of game.fishSchools?.list || []) {   // a school of fish at a spot (fishschool.js): one or two at most
-      const o = sc.obj;
-      if (o.x < x0 - 1 || o.x > x1 + 1 || o.y < y0 - 1 || o.y > y1 + 1) continue;
+    const drawSchool = (o, sc) => {
+      if (o.x < x0 - 1 || o.x > x1 + 1 || o.y < y0 - 1 || o.y > y1 + 1) return;
       drawables.push({ sortY: o.y + 0.41, z: 1, draw: () => drawFishSchool(ctx, o.x * TILE + TILE / 2 - ox, o.y * TILE + TILE / 2 - oy, timeMs, sc, fishSchoolTick, !!game.lowFx || calm) });
-    }
+    };
+    for (const sc of game.fishSchools?.list || []) drawSchool(sc.obj, sc);
+    const shoal = game.worldEvents?.active?.objs?.[0];
+    if (shoal?.eventSchool) drawSchool(shoal, shoal.eventSchool);
     { const gr = game.play?.grave;   // your gravestone, where you last fell (playbalance.js)
       const lf = gr ? tileLift(W.relief, gr.x, gr.y) : 0;
       if (gr && gr.x >= x0 && gr.x <= x1 && gr.y >= y0 && gr.y <= y1) drawables.push({ sortY: gr.y + 0.3, z: 1, lift: lf, draw: () => drawGrave(ctx, gr.x * TILE + TILE / 2 - ox, gr.y * TILE + TILE * 0.8 - oy - lf, timeMs) }); }

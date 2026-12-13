@@ -1,10 +1,5 @@
-// The whole tree, the whole rock: now and then a swing brings down every log
-// left in a tree, or breaks a rock's whole seam free, at once, with XP for each
-// (the owner's ask, after the fish schools' "whole school" catch). It uses the
-// tree or rock up, as if you had chopped or mined it to the end. Every fishing
-// spot has the same chance of a whole school (schoolJackpot, fishschool.js),
-// every trap of a whole flock (huntJackpot), every harvest of a record one
-// (recordHarvest) and every hive of a honey flow (honeyFlow).
+// Whole-node bonuses for finite resources, Hunter, farming and hives.
+// Fishing schools have their own timing mechanic in fishschool.js.
 //
 // Kept out of skilling.js: resolveWoodcut and resolveMine call `nodeJackpot`
 // once per swing, after that swing's own log or ore, resolveHunt calls
@@ -32,7 +27,7 @@ export const outlevelJackpotBonus = (lvl, required = lvl) => Math.min(OUTLEVEL_M
 /** The chance at skill level `lvl` and node level `required`, before the tool's bonus. */
 export const jackpotBase = (lvl = 1, required = lvl) => Math.min(1,
   JACKPOT_CHANCE + JACKPOT_PER_100 * Math.floor(Math.max(0, lvl) / 100) + outlevelJackpotBonus(lvl, required));
-/** A swing's or catch's chance of the whole tree, seam or school with a tool of
+/** A swing's or catch's chance of the whole tree, seam or flock with a tool of
  *  find share `find`, at skill level `lvl` (also the skill guide's XP an hour, xprate.js). */
 export const jackpotChance = (find = 0, lvl = 1, required = lvl) => Math.min(1,
   jackpotBase(lvl, required) * (1 + Math.min(1, find) * JACKPOT_TOOL_BONUS));
@@ -91,14 +86,6 @@ export function nodeJackpot(game, obj, { kind, left, xpEach, pick, find = 0, mul
   return n;
 }
 
-/** Fishing's whole school, at any spot (the owner's ask: a whole school for every
- *  fishing spot, as rocks have their whole seam and trees their whole tree): does
- *  this catch net one? As likely as a whole seam, more so with better tools.
- *  The school itself (its size, the fish, the XP) is fishschool.js's. */
-export function schoolJackpot(find = 0, lvl = 1, required = lvl) {
-  return rollNodeJackpot(find, lvl, required);
-}
-
 /** The pick for a rock: its ore, or a fresh gem each time for a gem rock. */
 export const rockPick = (def, table) => (def.gemRock ? () => weightedPick(table).id : () => def.gives);
 
@@ -109,19 +96,8 @@ export const rockPick = (def, table) => (def.gemRock ? () => weightedPick(table)
 export const WHOLE_HAUL = { got: null };
 export function tallyWhole(id, n) { const m = WHOLE_HAUL.got; if (m && n > 0) m.set(id, (m.get(id) || 0) + n); }
 
-// Hunter's whole flock (the owner's ask: in play Hunter earned about a fifth of
-// what Mining, Woodcutting and Fishing did an hour, having no burst of its own,
-// and about four fifths of theirs comes from their whole seams, trees and
-// schools). Now and then a trap springs on a whole flock, nest or herd at once:
-// about one catch in 20, and sized like a whole school at any spot, ten times a
-// stock of 1-14 catches (10-140), with XP for each. A trap holds no count to use
-// up, so it stays set, as a fishing spot does after its whole school (using the
-// trap up was tried, but the walk between the far-apart crocodile traps then
-// cost a third of Hunter's XP an hour at level 99). A better snare doesn't make
-// it likelier, as a better pickaxe does a whole seam: with nothing used up, the
-// endgame snares' find share lifted Hunter about a quarter past the others at
-// level 500.
-export const HUNT_STOCK = [1, 14];   // as fishschool.js WILD_STOCK
+// Hunter traps can yield a full flock, nest or herd without using up the trap.
+export const HUNT_STOCK = [1, 14];
 // What each trap springs on all at once ("Whole nest!"); a trap not listed: a flock.
 export const HUNT_CROWD = {
   bird_snare: 'flock', squirrel_trap: 'nest', quail_covey: 'covey', lizard_snare: 'nest', mousedeer_trail: 'herd', boar_pit: 'herd',

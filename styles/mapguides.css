@@ -822,6 +822,47 @@
 }
 #game-root #modal-body .sgx-fold-head:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: -3px; }
 #game-root #modal-body .sgx-fold-body { padding: 10px 12px 12px; }
+
+/* Bait & lure guide. Keep one expanded catch list at a time, with a native
+   water selector so a species found across the island still fits one row. */
+#game-root #modal-body .sgx-tackle { color: var(--mg-ink); font: 750 var(--fs-xs)/1.4 var(--font); }
+#game-root #modal-body .sgx-tackle p { margin: 8px 2px 12px; }
+#game-root #modal-body .sgx-tackle :is(input, select) {
+  min-width: 0; width: 100%; box-sizing: border-box; min-height: 44px;
+  padding: 6px 10px; border: 1.5px solid var(--mg-ink); border-radius: 10px;
+  background: var(--mg-cream-hi); color: var(--mg-ink);
+  font: 750 max(16px, var(--fs-xs))/1.25 var(--font);
+}
+#game-root #modal-body .sgx-rig-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  width: 100%; min-height: 48px; padding: 9px 10px; margin: 6px 0 0;
+  border: 1.5px solid var(--mg-line); border-radius: 10px; color: var(--mg-ink);
+  background: var(--mg-cream-hi); text-align: left; white-space: normal;
+  font: inherit; cursor: pointer;
+}
+#game-root #modal-body .sgx-rig-head[aria-expanded=true] { background: var(--mg-mint-soft); border-color: var(--mg-petrol); }
+#game-root #modal-body .sgx-rig-head b { font-size: var(--fs-sm); }
+#game-root #modal-body .sgx-rig-head small { display: block; color: var(--mg-muted); font-size: var(--fs-xs); }
+#game-root #modal-body .sgx-rig-head span:last-child { flex: none; color: var(--mg-petrol); font-weight: 900; }
+#game-root #modal-body .sgx-rig-list { margin: 0; padding: 0; list-style: none; }
+#game-root #modal-body .sgx-rig-list li {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--mg-line);
+}
+#game-root #modal-body .sgx-rig-item {
+  display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 2px;
+  color: var(--mg-petrol); background: transparent; border: none; text-decoration: underline;
+  font: 900 var(--fs-sm)/1.2 var(--font); text-align: left; white-space: normal; cursor: pointer;
+}
+#game-root #modal-body .sgx-rig-list .sgx-btns { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+#game-root #modal-body .sgx-tackle :focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 1px; }
+@container sgx-fold (max-width: 650px) {
+  #game-root #modal-body .sgx-rig-list li { grid-template-columns: minmax(0, 1fr); }
+  #game-root #modal-body .sgx-rig-head { flex-direction: column; align-items: start; gap: 2px; }
+}
+@container sgx-fold (max-width: 420px) {
+  #game-root #modal-body .sgx-rig-list .sgx-btns { grid-template-columns: minmax(0, 1fr); }
+}
 /* On a narrow card (a phone) the summary goes under the name rather than
    wrapping inside its pill; the chevron stays on the right. */
 @container sgx-fold (max-width: 560px) {

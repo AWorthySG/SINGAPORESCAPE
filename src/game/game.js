@@ -22,7 +22,7 @@ import { placeSupplementalHunterSites, placeSupplementalLandSites } from './land
 import { compactGatheringNodes, spaceGatheringNodes } from './resourceSpacing.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
 import { assignFishingWaters, placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
-import { TACKLE, fishingPool, tackleReason } from '../data/fishingWaters.js';
+import { TACKLE, fishingCastRate, fishingPool, tackleReason } from '../data/fishingWaters.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownAnnexes, installTownDistricts, installTownMonuments } from './townDistricts.js';
@@ -179,7 +179,7 @@ import { fishingBlocker, gatherAccess } from './gatheraccess.js';
 import { Teleports } from './teleports.js';   // the Town and Grave teleports
 import { Discovery } from './discovery.js';   // encyclopedia discoveries and their rewards
 import * as Rounds from './rounds.js';   // gun rounds and the ammo slot
-import { bestTool, toolSpeed } from './tools.js';   // tiered gathering tools
+import { bestTool, toolBonus, toolSpeed } from './tools.js';   // tiered gathering tools
 // Blows that reach past their target (volleys.js, shared with Equip best's estimate).
 import { DANCE_RICOCHET, RICOCHET_SHARE, RICOCHET, SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_TILES, SHORTBOW_FAN_FOES,
   SHORTBOW_FAN_SHARE, FISHER_SPLASH_TILES, FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, LONGBOW_PIERCE_TILES,
@@ -1868,26 +1868,44 @@ export class Game {
     }
     this.player.stop();
     const gather = GATHER_ACTIONS.has(a.type) && !a.releaseCatch;
+    // Fish only after a full cast at this bank. Waiting costs no bait and
+    // runs no rewards, unlock rolls, contract hooks or inventory scans.
+    // The school doubles the current tick's contribution, so a visit never
+    // restarts a partly completed cast or leaks speed to a different bank.
+    let casts = 1;
+    if (a.type === 'fish' && this.hasTool(obj.def.tool || 'rod') && fishingPool(this, obj.def).length) {
+      const speed = toolBonus(this, obj.def.tool || 'rod').speed;
+      const rate = fishingCastRate(speed, classGatheringRate(this.jobClass, 'fishing'), !!this.fishSchools.at(obj));
+      const progress = (a.castProgress || 0) + rate;
+      casts = Math.floor(progress + 1e-9);
+      a.castProgress = Math.max(0, progress - casts);
+      if (!casts) return;
+    }
     // A single gathering tick can deliver several swings, a whole seam and
     // bonus finds. Let inventory listeners read the finished bag just once.
     // Every gain is still recorded immediately for unlocks, XP and the log.
     const held = gather && this.inventory.hold();
     try {
-      return this._workContinuous(a, obj, resolver, gather);
+      return this._workContinuous(a, obj, resolver, gather, casts);
     } finally {
       if (held) this.inventory.release();
     }
   }
 
-  _workContinuous(a, obj, resolver, gather) {
+  _workContinuous(a, obj, resolver, gather, casts = 1) {
     // Count the bag before and after so every item gathered pops up over you.
     const before = gather ? this._bagCounts() : null;
     const picking = a.type === 'forage' || a.type === 'garden' || a.type === 'reclaim';
     const making = MAKE_FAST.has(a.type);
     const skill = GATHER_SKILL[a.type];
-    const canSpeedUp = making || (skill && !a.releaseCatch && !obj.depleted && !(a.type === 'dive' && a.surface > 0));
+    const canSpeedUp = making || (skill && a.type !== 'fish' && !a.releaseCatch && !obj.depleted && !(a.type === 'dive' && a.surface > 0));
     // With the skill's unlocks (skillunlocks.js); an instant make batch applies them per item itself.
     let going = making || a.releaseCatch ? resolver() : runSkillAction(this, a, resolver);
+    // A Fisher with a top-tier rod can occasionally finish two casts on
+    // one school tick. Each completed cast pays its own bait and XP.
+    if (a.type === 'fish' && !a.releaseCatch) {
+      for (let i = 1; going && i < casts; i++) going = runSkillAction(this, a, resolver);
+    }
     // A bed can run out in eight picks, before a 10% bonus earns a full pick.
     // Carry fractions between nodes of the same skill. Whole rolls expire if
     // the node runs dry, so they can't be banked for a rarer resource.
@@ -8018,6 +8036,7 @@ export class Game {
       return false;
     }
     this.fishingTackle = id;
+    this.fishSchools.prune();
     this.saveSoon = true;
     const a = this.player.action;
     const stopped = a?.type === 'fish' && tackleReason(this, a.obj.def);
@@ -8044,7 +8063,7 @@ export class Game {
   catchAndRelease(obj) {
     if (!this.player.alive || obj?.def?.type !== 'fishing' || obj.depleted) return false;
     if (!this._checkFishingTackle(obj, { release: true })) return false;
-    return this.beginAction({ type: 'fish', obj, releaseCatch: true, releaseTicks: 2 }, obj, true);
+    return this.beginAction({ type: 'fish', obj, releaseCatch: true }, obj, true);
   }
 
   defaultObjectAction(obj) {

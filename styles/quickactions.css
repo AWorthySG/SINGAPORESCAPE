@@ -153,6 +153,19 @@
   outline-offset: 2px;
 }
 #game-root #modal-body .fish-species ul { margin: 6px 0 0; padding: 0; list-style: none; }
+#game-root #modal-body .fish-school {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 7px 10px;
+  margin-top: 8px;
+  border-radius: 10px;
+  color: var(--mg-petrol);
+  background: var(--mg-sky-soft);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
 #game-root #modal-body .fish-species li {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) auto;

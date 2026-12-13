@@ -526,6 +526,20 @@ body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: n
 #game-root #life-current .lc-status i { flex: none; width: .65em; height: .65em; border-radius: 50%; background: #1f6e47; }
 #game-root #life-current[data-skill="fishing"] .lc-status { min-width: 0; max-width: 48%; }
 #game-root #life-current[data-skill="fishing"] .lc-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#game-root #life-current.lc-casting .lc-ic {
+  background: radial-gradient(circle closest-side, #e0f6f2 78%, transparent 80%),
+              conic-gradient(#126c68 var(--lc-cast), #a1cec9 0);
+}
+#game-root #life-current.lc-casting .lc-ic :is(img, svg) { width: 75%; height: 75%; }
+#game-root #life-actions #life-current.lc-school { border-color: #55c8d7; box-shadow: 0 3px 0 #348797, 0 6px 14px rgb(0 0 0 / 16%); }
+#game-root #life-current.lc-school .lc-skill { color: #116676; }
+#game-root #life-current.lc-school .lc-status {
+  background: #aeeaf0;
+  color: #124956;
+  font-variant-numeric: tabular-nums;
+  padding-inline: .6em;
+}
+#game-root #life-current.lc-school .lc-status i { display: none; }
 /* Life skills: an open book, the words on two lines and a chevron. */
 #game-root #life-actions #life-choose { flex: none; }
 #game-root #life-choose .lch-ic { flex: none; font-size: calc(var(--lc-icon) * .72); line-height: 1; }

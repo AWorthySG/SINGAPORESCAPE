@@ -18,7 +18,7 @@
 // something is retuned) or matches a constant in the module named beside it.
 // Kept free of the DOM so the tests can check it headlessly.
 import { CLASS_TECHNIQUE_SHORTCUT, KEYBOARD_GROUPS } from './keyboard.js';
-import { TACKLE } from './fishingWaters.js';
+import { TACKLE, FISH_CAST_TICKS } from './fishingWaters.js';
 import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
 import { DEBUFFS } from '../game/debuffs.js';
@@ -1116,10 +1116,15 @@ export const CHAPTERS = [
         body: [
           s.desc,
           ...(s.id === 'fishing' ? [
-            'Open **Fishing → Bait & lures** to preview a water, its catches and your odds. Bring a **fishing rod**. The soft plastic grub catches tilapia and gourami at the Kampong Glam pond, or anchovies and sardines at Sentosa, from level 1.',
+            'Bring a **fishing rod**. From level 1, try the soft plastic grub for tilapia and gourami at the Kampong Glam pond or anchovies and sardines at Sentosa.',
+            'Open **Fishing → Bait & lure guide** and search for a species, tackle or water. Choose a water beside your target and tap **Preview** for the odds at your level.',
+            `With starter gear a cast takes ${sec(FISH_CAST_TICKS)}. A dark swirl marks a passing school. Fish there to halve your catch time to ${sec(FISH_CAST_TICKS / 2)} and hook only that species. When the school leaves, your usual speed and catch mix return.`,
             'Freshwater takes artificial lures. In brackish and salt water you can also try marine worms, prawns, squid strips or tamban. The general store and Siloso Surf Shack stock supplies. Each cast uses one selected consumable, even when you release your catch.',
             'Every combination needs at least two unlocked species, with one exception. **Egi** only catches bigfin reef squid, and only that jig can catch them. Try Sentosa, Pulau Hantu or the Southern Islands. For longfin squid at Changi, try a metal micro jig instead.',
-            () => ({ table: { head: ['Tackle', 'Per cast', 'Use'], rows: Object.values(TACKLE).map(t => [t.name, t.itemId ? '1 × ' + itemName(t.itemId) : 'Reusable', t.description]) } }),
+            () => ({ table: { head: ['Tackle', 'Per cast', 'Possible catches'], rows: Object.values(TACKLE).map(t => [
+              t.name, t.itemId ? '1 × ' + itemName(t.itemId) : 'Reusable',
+              Object.keys(t.weights).map(id => itemName(id).replace(/^Raw /, '')).sort().join(', '),
+            ]) } }),
             'Auto Gather uses your selected tackle and skips incompatible waters. If supplies run out, buy more or select a reusable lure.',
           ] : []),
           ...(s.id === 'parenting' ? [
@@ -1290,7 +1295,7 @@ export const CHAPTERS = [
         body: [
           `Every ${Math.round(EVENT_GAP[0] * TICK_MS / 60000)} to ${Math.round(EVENT_GAP[1] * TICK_MS / 60000)} minutes of play a **world event** starts in a region. It is marked on the minimap and in the Journal with a **Go** button, and pays by your share of it.`,
           () => ({ table: { head: ['Event', 'Lasts'], rows: eventRows() } }),
-          'Skilling events (shoal, meteor, ancient tree) pay double XP and bonus resources.',
+          'Meteor and ancient tree events pay double XP and bonus resources. A rare fish shoal halves catch time and limits catches to the shoal’s species. You still earn the event completion reward.',
         ],
         see: ['bounties', 'world-bosses'],
       },

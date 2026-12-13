@@ -7,7 +7,7 @@ import { FIELD_BY_HARVEST, FIELD_FIND_CHANCE, FIELD_MATERIALS, fieldGearId } fro
 // own. Kept free of the DOM: src/ui/skillguideui.js draws it, and the tests
 // check it headlessly (tests/skillguide.test.mjs).
 import { OBJECTS } from '../data/objects.js';
-import { TACKLE, WATER_SITES, fishingPool, selectCatches, siteLevel, tackleReason, weightedFishXp } from '../data/fishingWaters.js';
+import { FISH_CAST_TICKS, TACKLE, WATER_SITES, fishingPool, selectCatches, siteLevel, tackleReason, weightedFishXp } from '../data/fishingWaters.js';
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem, wearLevel } from '../data/items.js';
 import { encounterSignatureDrops } from '../data/fieldEncounters.js';
@@ -77,7 +77,7 @@ export const SKILL_GUIDES = {
   }])),
   woodcutting: { use: `Logs feed Firemaking, Fletching and Construction. Find rare endgame trees from level ${resourceLevel(100)} and cut Empyrean figs in the Shadow Rift at level ${resourceLevel(EMPYREAN_LEVEL)}. Each ordinary tree holds 10 to 20 logs. A lucky chop brings the whole tree down at once for ten times the logs left, with XP for every log. The chance starts at 5% and rises with your level and axe.` },
   mining: { use: `Smelt ore into bars for Smithing and use gems and gold in Crafting. Rare veins open from level ${resourceLevel(100)}, up to the Empyrean lodes in the Celestial Peaks at level ${resourceLevel(EMPYREAN_LEVEL)}. Each rock holds 10 to 20 ores. A lucky swing breaks the whole seam free at once for ten times the ore left, with XP for every ore. The chance starts at 5% and rises with your level and pickaxe.` },
-  fishing: { use: 'Each water has its own mix of fish. Bring a rod and choose a bait or lure. You need two matching species at your level, except with Egi, which targets bigfin reef squid alone. Search for a fish to find its waters and tackle. Pick waters for Auto Gather. A dark swirl marks a passing school of 250 to 751 fish. Each cast can also land a smaller school of 10 to 140 fish. The chance starts at 5% and rises with your level and fishing gear.' },
+  fishing: { use: `Bring a rod. Open the Bait & lure guide to find a fish and see where it bites. A dark swirl marks a school. Cast there to catch only that species in half the usual time until the school swims away. With starter gear that’s ${(FISH_CAST_TICKS * TICK_S / 2).toFixed(1)}s instead of ${(FISH_CAST_TICKS * TICK_S).toFixed(1)}s.` },
   hunter: { use: `Pelts, skins and hides become armour; meat is cooked into food. From level ${resourceLevel(100)}, hunting grounds in the far regions give the catches for the endgame brews. A trap can catch a whole flock, nest or herd of 10 to 140 at once, with XP for every catch. The chance starts at 5% and rises with your level.` },
   diving: { use: `Follow the Shell shallows signs from Sentosa MRT and stand on a mask tile by the water. Dive the reefs for shells, sea glass and coral (shops buy them), and pearls from the oyster beds for pearl jewellery. A dive lasts your breath, then you come up for air: your level and dive gear (a snorkel, a mask, fins and on up) let you stay down longer. From level ${resourceLevel(100)}, reefs in the far regions. A whole reef bed gives 10 to 140 catches at once, with XP for each. The chance starts at 5% and rises with your level. You can also find a sunken chest.` },
   tinkering: { use: 'At a tinker\'s bench (the lumber yards in Kampong Glam and Kranji, or Pulau Ubin’s Boatbuilders’ Yard) hammer Smithing\'s bars into cogs, take spare gear apart for scrap, fine and boss parts (Take apart), and build gadgets that help your life skills: an ore sorter, a log winch, a tide clock, a spring trap, a dowsing compass, a bellows pump, a seed drill, fire bellows, a tinker\'s toolkit for the making skills, a pollinator drone for your hives, and for the island skills a camera rig (Photography) and a tide chart (Sailing). Carry one and it gives its skill a small boost; it wears with use, and a repair kit in your pack patches it up.', where: ['tinker_bench'] },
@@ -163,6 +163,28 @@ function waterSource(id, def) {
     xp: weightedFishXp(catches), tool: def.tool, respawn: 0, objIds: [id], gives,
     note: def.water + ' · ' + catches.map((c) => name(c.id) + ' (level ' + c.level + ')').join(', '),
   };
+}
+
+// Reverse the same catch lists used by the water cards. Only actual catches
+// belong here, never the extra field materials that can accompany them.
+let _tackleGuide;
+export function tackleGuide() {
+  if (_tackleGuide) return _tackleGuide;
+  const waters = gatherSources().filter(s => s.skill === 'fishing');
+  _tackleGuide = Object.entries(TACKLE).map(([key, tackle]) => {
+    const catches = new Map();
+    for (const source of waters) for (const give of source.gives) {
+      if (give.fromFish || !give.tackles?.includes(key)) continue;
+      const id = give.id, level = Math.max(give.level, give.entry[key]);
+      if (!catches.has(id)) catches.set(id, { id, name: name(id).replace(/^Raw /, ''), sites: [] });
+      catches.get(id).sites.push({ id: source.key, name: source.name, water: source.water, level });
+    }
+    const fish = [...catches.values()];
+    for (const f of fish) f.sites.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+    fish.sort((a, b) => a.sites[0].level - b.sites[0].level || a.name.localeCompare(b.name));
+    return { key, tackle, fish };
+  });
+  return _tackleGuide;
 }
 
 /** Fish-specific requirements for search, map markers and the Codex. A lure

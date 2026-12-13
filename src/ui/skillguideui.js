@@ -45,7 +45,7 @@ import { xpRate, actionXp, miningOdds } from '../game/xprate.js';
 import { xpText } from '../game/skillset.js';
 import { rememberViewportRows } from './slotgrid.js';
 import {
-  SKILL_GUIDES, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, fishRequirement, fishingSource, guideEntries, patchToTend, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
+  SKILL_GUIDES, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, fishRequirement, fishingSource, tackleGuide, guideEntries, patchToTend, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
   gatherXpUnit, recipeXpUnit, regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras, recipeToolsFor,
 } from '../game/skillguide.js';
 
@@ -134,7 +134,6 @@ export function xpHourBadge(game, s) {
 // hover, so its title alone left them guessing.
 const XPH_COUNTS = {
   woodcutting: 'whole trees, bonus hauls, lucky finds and streaks, and the walk between trees and waiting for them to regrow',
-  fishing: 'big catches, trophies, whole schools and passing schools, bonus hauls, lucky finds and streaks',
   hunter: 'whole flocks, bonus hauls, lucky finds and streaks, and the walk between traps and waiting for them to reset',
   foraging: 'whole patches, lucky finds and streaks, and the walk between patches and waiting for them to regrow',
   freeganism: 'clearing a whole site, lucky finds and streaks, walking between sites and waiting for them to restock',
@@ -146,7 +145,7 @@ const XPH_COUNTS = {
 };
 export function xpHourNote(skill) {
   const tooled = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology'].includes(skill);
-  if (skill === 'fishing') return '<div class="modal-hint sgx-xph-note"><b>XP per fish</b> averages ordinary catches using the percentages shown. <b>≈ xp/hr</b> assumes enough of your selected tackle and the current day or night conditions for an hour. It includes your rod bonuses, big catches, trophies, whole schools, bonus hauls, lucky finds and streaks. Golden hours and rested XP come on top.</div>';
+  if (skill === 'fishing') return '<div class="modal-hint sgx-xph-note"><b>XP per fish</b> averages ordinary catches using the percentages shown. <b>≈ XP/hr</b> assumes enough tackle and steady day or night conditions. It includes gear speed, big catches, trophies, bonus hauls, lucky finds and streaks. Passing schools temporarily change your catch and speed. The estimate excludes schools, golden hours and rested XP.</div>';
   if (skill === 'mining') return '<div class="modal-hint sgx-xph-note"><b>XP per swing</b> is the regular reward. <b>≈ xp/hr</b> estimates one rock type with your best usable pickaxe, including whole seams, bonus gems, hauls, streaks, lucky finds, walking and respawns. You can earn more per hour at lower-level rocks because whole seams are more likely. Seam odds apply when ore remains after the swing. Only the first bonus gem adds XP.</div>';
   if (skill === 'farming') return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> covers shared beds with Auto Gather. It counts ${XPH_COUNTS[skill]}. Seeded crops show XP for planting and each crop harvested.</div>`;
   return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> estimates a steady hour at your current level${tooled ? ' with Auto Gather and the best tool you carry' : ''}.`
@@ -275,7 +274,7 @@ export function foldHTML(fold, key, title, summary, inner, open = true) {
   const on = key in (fold || {}) ? !!fold[key] : open;
   return `<div class="sgx-fold${on ? ' open' : ''}"><button type="button" class="sgx-fold-head" data-fold="${esc(key)}" data-open="${on ? 1 : 0}" aria-expanded="${on}">`
     + `<b>${esc(title)}</b>${summary ? `<small>${esc(summary)}</small>` : ''}<i aria-hidden="true">&#9662;</i></button>`
-    + (on ? `<div class="sgx-fold-body">${inner}</div>` : '') + '</div>';
+    + (on ? `<div class="sgx-fold-body">${typeof inner === 'function' ? inner() : inner}</div>` : '') + '</div>';
 }
 
 /** The places a skill's guide points to, one card each: [{ icon, name, level,
@@ -833,6 +832,50 @@ export function fishingTackleHTML(game) {
     + `<b>${esc(tackle.name)}</b> · ${stock} · ${esc(tackle.description)}</div>`;
 }
 
+function tackleMatchesHTML(game, view) {
+  const level = game.skills.level('fishing');
+  const terms = (view.tackleSearch || '').trim().toLowerCase().split(/\s+/);
+  const rows = tackleGuide().map(({ key, tackle, fish }) => {
+    const cost = tackle.itemId ? `1 per cast · ${formatNumber(game.inventory.count(tackle.itemId))} left` : 'Reusable';
+    const rig = `${tackle.name} ${tackle.itemId ? iname(tackle.itemId) + (tackle.coastal ? ' bait' : '') : 'reusable lure'}`;
+    const matches = [];
+    for (const f of fish) {
+      const sites = f.sites.filter(s => {
+        const text = `${rig} ${f.name} ${s.name} ${s.water}`.toLowerCase();
+        return terms.every(t => text.includes(t));
+      });
+      if (sites.length) matches.push({ ...f, sites });
+    }
+    if (!matches.length) return '';
+    const active = key === (game.fishingTackle || 'grub'), open = view.tackleOpen === key;
+    const sample = matches.slice(0, 3).map(f => f.name).join(', ');
+    const more = matches.length > 3 ? ` +${matches.length - 3} more` : '';
+    const header = `<button type="button" class="sgx-rig-head" data-rig="${key}" aria-expanded="${open}">
+      <span><b>${esc(tackle.name)}</b>${active ? ' · Equipped' : ''} · ${cost}
+      <small>${open ? esc(tackle.description) : esc(sample) + more}</small></span>
+      <span>${matches.length} species ${open ? '▴' : '▾'}</span></button>`;
+    if (!open) return header;
+    const fishRows = matches.map(f => {
+      const token = key + '-' + f.id;
+      const options = f.sites.map(s => `<option value="${s.id}"${view.tackleSites?.[token] === s.id ? ' selected' : ''}>${esc(s.name)} · Lv ${formatNumber(s.level)}${s.level > level ? ' (locked)' : ''}</option>`).join('');
+      return `<li><button type="button" class="sgx-rig-item" data-item="${f.id}">${itemIconSVG(f.id, 28)}<span>${esc(f.name)} <small>from Lv ${formatNumber(f.sites[0].level)}</small></span></button>
+        <div class="sgx-btns"><select data-rig-water="${token}" aria-label="Waters for ${esc(f.name)}">${options}</select>
+        <button type="button" class="wm-go" data-fishing-tackle="${key}" data-rig-preview="${token}" aria-label="Preview ${esc(f.name)} with ${esc(tackle.name)}">Preview</button></div></li>`;
+    }).join('');
+    const supplies = tackle.itemId ? `<button type="button" class="sgx-rig-item" data-item="${tackle.itemId}">Find ${esc(iname(tackle.itemId).toLowerCase())} ›</button>` : '';
+    return header + supplies + `<ul class="sgx-rig-list">${fishRows}</ul>`;
+  }).join('');
+  return rows || '<p>No matches. Try “squid”, “Sentosa” or “grub”.</p>';
+}
+
+function tackleGuideHTML(game, view, fold) {
+  const section = () => `<div class="sgx-tackle">
+    <input type="search" data-rig-search aria-label="Search by bait, lure, species or water" placeholder="Bait, lure, species or water…" value="${esc(view.tackleSearch)}">
+    <p>Choose a bait or lure to see every catch. Select a water and preview the odds before changing tackle. Most combinations need two unlocked species. Egi catches bigfin reef squid alone.</p>
+    <div data-rig-list>${tackleMatchesHTML(game, view)}</div></div>`;
+  return foldHTML(fold, 'tackle', 'Bait & lure guide', `${Object.keys(TACKLE).length} choices · Find a fish or water`, section, false);
+}
+
 /** Open a skill's guide (skill set) or the Resources index (skill null, maybe at an item). */
 export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = {}) {
   if (openIslandSkill(ui, skill, { back })) return;
@@ -934,7 +977,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     if (sk === 'hunter') body.insertAdjacentHTML('beforeend', HUNTER_START);
     if (sk === 'diving') body.insertAdjacentHTML('beforeend', DIVING_START);
     if (sk === 'archaeology') body.insertAdjacentHTML('beforeend', ARCHAEOLOGY_START);
-    if (sk === 'fishing') body.insertAdjacentHTML('beforeend', fishingTackleHTML(game) +
+    if (sk === 'fishing') body.insertAdjacentHTML('beforeend', fishingTackleHTML(game) + tackleGuideHTML(game, v, fold) +
       '<div class="modal-hint">Release one fish at a spot you can use. While Neutral, you earn Stewardship points as well as Fishing XP. <button type="button" class="wm-go" data-release-fish="1">Catch and release</button></div>');
     if (sk === 'thieving') body.insertAdjacentHTML('beforeend', thiefPurseHTML(game));   // its coin perks (economyui.js)
     // The unlock and tool ladders fold away (closed at first): the owner found the
@@ -976,6 +1019,18 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
 
   // The search box redraws only the list, so it keeps focus (and the phone keyboard) while typing.
   const wireSearch = (body) => {
+    const rigSearch = body.querySelector('[data-rig-search]');
+    if (rigSearch) {
+      const results = body.querySelector('[data-rig-list]');
+      rigSearch.addEventListener('input', () => {
+        top().tackleSearch = rigSearch.value;
+        results.innerHTML = tackleMatchesHTML(game, top());
+      });
+      results.addEventListener('change', e => {
+        const token = e.target.dataset.rigWater;
+        if (token) (top().tackleSites ||= {})[token] = e.target.value;
+      });
+    }
     const inp = body.querySelector('.sgx-search');
     if (!inp) return;
     inp.addEventListener('input', () => { const v = top(); v.search = inp.value; v.shown = PAGE; drawList(); });
@@ -1033,17 +1088,26 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       const modal = ui.modal;
       if (game.goToObject(obj, plant) && ui.modal === modal) ui.closeModal();
     }
+    else if (d.rig) {
+      const results = body.querySelector('[data-rig-list]');
+      v.tackleOpen = v.tackleOpen === d.rig ? null : d.rig;
+      results.innerHTML = tackleMatchesHTML(game, v);
+      const header = results.querySelector(`[data-rig="${d.rig}"]`);
+      header?.focus({ preventScroll: true });
+      header?.scrollIntoView?.({ block: 'nearest' });
+    }
     else if (d.fishingTackle) {
       const scroll = body.scrollTop;
       // Returning after changing tackle needs fresh odds and buttons. Keep
       // the player's current filters and scroll position through the trip.
-      ui.openFishingTackle(null, { back: () => {
+      const siteId = d.rigPreview ? body.querySelector(`[data-rig-water="${d.rigPreview}"]`).value : undefined;
+      ui.openFishingTackle(null, { siteId, tackleId: d.rigPreview ? d.fishingTackle : undefined, back: () => {
         for (const page of stack) delete page.nodes;
         ui.openModal(titleFor(top()), render, { returnTask });
         ui.modal.kind = 'skillguide';
         ui.modal.guideClick = onClick;
         body.scrollTop = scroll;
-        body.querySelector('[data-fishing-tackle]')?.focus({ preventScroll: true });
+        body.querySelector(d.rigPreview ? `[data-rig-preview="${d.rigPreview}"]` : '[data-fishing-tackle]')?.focus({ preventScroll: true });
       } });
     }
     else if (d.releaseFish) {
