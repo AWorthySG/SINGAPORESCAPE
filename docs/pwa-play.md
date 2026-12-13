@@ -7,3 +7,19 @@ Install the web app from the browser or play directly at adventure.a-worthy.com.
 Background progress covers switching away from a running game. For a longer break, start eligible work, then choose Continue on server in Settings. Wait for the handoff before closing the app. The game pauses on this device and the server works from that exact save. Combat carries risk and production uses real ingredients. Return to the game to collect the latest save before playing again.
 
 Server play is opt-in. It ends when work stops, when you resume, or after eight hours. Notifications are optional. The phone does not need to keep rendering while the app is closed.
+
+## Controls and graphics
+
+Under Settings → Display, use Automatic to learn a starting level of detail during active play. The hints live on this browser for up to 14 days and can be reset there. A learned hint never forces a permanent frame cap. Scenes with enough eligible sprites use the terrain WebGL surface for batched draws and lighting. The hero, HUD and combat warnings retain their precise drawing order. Unsupported devices use Canvas.
+
+Move the combat controls to suit your thumb. Portrait and landscape have separate placements. Swipe across the panel to change tabs. Standard gamepads are opt-in and menus still use touch or mouse.
+
+## Returning and notifications
+
+Use Settings → Display → Background progress and Continue on server. The clock runs every five minutes and a return also requests the time since the latest checkpoint. You can enable Away alerts for the last selected browser until its login expires. On iPhone and iPad, open the installed app from the Home Screen to enable notifications. Permission, device settings and connectivity affect delivery.
+
+The server reuses the game's normal simulation and records elapsed time, XP, items, health, Focus and supplies. Timed events, special runs and temporary nodes cannot be handed off. Server checkpoints retain health for a matched active overworld opponent. Creatures are reconstructed on handoff, so target selection and temporary combat effects can change. At the first stop or the time limit, normal rested time resumes. Under heavy load the return report lists only completed time. The item log summarises increases in held quantities.
+
+## Production scheduler
+
+The scheduled-only Cloudflare Worker singaporescape-away-clock runs tools/away-clock.js every five minutes. Its secret binding AWAY_SCHEDULE_KEY must match the sensitive production variable in Vercel. Rotate both together. The Worker has no public route and never reads player records. The authenticated Vercel handler processes a bounded queue through the existing account store. A save revision change invalidates a concurrent checkpoint. Retired queue members have a zero score and are reused on the next handoff.

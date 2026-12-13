@@ -132,7 +132,10 @@ function batchOne(game, a, once) {
   // burns still counts as one of them (five raw fish off the pile, as asked).
   const cap = makeCap(a);
   try {
-    for (let n = 0; n < cap && once(); n++) { /* keep making */ }
+    for (let n = 0; n < cap; n++) {
+      if (n % 64 === 0) game.checkAwayBudget?.();
+      if (!once()) break;
+    }
   } finally { a.tally = null; }
   const made = result ? game.inventory.count(result) - have0 : 0;
   const xp = Math.round((game.skills.xp[skill] || 0) - xp0);

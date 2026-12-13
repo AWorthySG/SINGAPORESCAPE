@@ -79,8 +79,11 @@ export function foliageOffset(lean, height, fraction) {
  * The bottom remains anchored. The upper bands can fade when a player is behind.
  * Below the waterline, the water shows through the submerged part of the roots.
  */
-export function drawFoliage(ctx, img, x, y, w, h, lean, upperAlpha, depth = 0) {
-  if (!lean && upperAlpha >= 1 && !depth) { ctx.drawImage(img, x, y, w, h); return; }
+export function drawFoliage(ctx, img, x, y, w, h, lean, upperAlpha, depth = 0, sprites = null) {
+  if (!lean && upperAlpha >= 1 && !depth) {
+    if (!sprites?.draw(img, x, y, w, h)) ctx.drawImage(img, x, y, w, h);
+    return;
+  }
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
   const root = Math.round(ih * 0.77);
   const waterline = depth ? Math.round(ih * (1 - depth)) : ih;
@@ -96,7 +99,9 @@ export function drawFoliage(ctx, img, x, y, w, h, lean, upperAlpha, depth = 0) {
     if (end <= root) ctx.globalAlpha *= upperAlpha;
     if (top >= waterline) ctx.globalAlpha *= 0.48;
     if (shear) ctx.transform(1, 0, shear, 1, dx - yy * shear, 0);
-    ctx.drawImage(img, 0, top, iw, end - top, x, yy, w, dh);
+    if (!sprites?.draw(img, x, yy, w, dh, null, 0, top, end - top)) {
+      ctx.drawImage(img, 0, top, iw, end - top, x, yy, w, dh);
+    }
     ctx.restore();
     top = end;
     dx = next;

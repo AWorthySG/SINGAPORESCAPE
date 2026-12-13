@@ -269,20 +269,29 @@ export class CloudSync {
     this.available = true;
     const local = this.localSave();
     const cloud = r.data;
-    const what = decideSync({ local: local?.summary, cloud, last: this.last });
+    let what = decideSync({ local: local?.summary, cloud, last: this.last });
+    // Server ticks legitimately change the revision without a device upload.
+    // An interrupted handoff may even have lost its original acknowledgement.
+    if (cloud.awayOrigin && local?.data.awayWork && cloud.awayOrigin === local.summary.savedAt) what = 'download';
+    if (cloud.parked) what = what === 'choose' || what === 'upload' ? 'choose' : 'download';
     if (what === 'none' || what === 'link') { this._remember(cloud.rev, cloud.summary?.savedAt || local?.summary.savedAt || 0); this._set('synced'); }
     else if (what === 'upload') await this.uploadNow();
-    else if (what === 'download') await this.takeCloud({ booting });
+    else if (what === 'download') await this.takeCloud({ booting, parked: cloud.parked });
     else { this.choice = { local: local.summary, cloud }; this._set('conflict'); }
     return what;
   }
 
   /** Replace this device's save with the cloud's (the one here is kept as the
    *  usual import backup). Reloads the page when a game is already running. */
-  async takeCloud({ booting = false } = {}) {
+  async takeCloud({ booting = false, parked = this.choice?.cloud?.parked } = {}) {
     const account = this.account;
     if (!this.currentSession(account)) return false;
-    const r = await this.api.call('save', { token: account.token });
+    let r = parked ? { ok: true, data: { parked } } : await this.api.call('save', { token: account.token });
+    if (!this.currentSession(account)) return false;
+    if (r.ok && r.data.parked) {
+      r = await this.api.call('away', { method: 'POST', token: account.token, timeoutMs: 24000,
+        body: { action: 'resume', session: r.data.parked } });
+    }
     if (!this.currentSession(account)) return false;
     if (!r.ok) return this._failed(r);
     const { save, rev } = r.data;
@@ -290,6 +299,7 @@ export class CloudSync {
     const imp = importSaveCode(saveCodeFromRaw(JSON.stringify(save)));
     if (!imp.ok) { this._set('error', imp.error); return false; }
     this._remember(rev, typeof save.savedAt === 'number' ? save.savedAt : 0);
+    this.awayReport = r.data.awayReport || null;
     this.choice = null;
     this._set('synced');
     // Before the game is built it simply loads the new save: saving carries on.
@@ -305,10 +315,30 @@ export class CloudSync {
     return this.uploadNow({ baseRev: rev });
   }
 
+  /** The page stays frozen until the player reconnects, including after
+   *  a timeout. An accepted save may have lost its reply on the network. */
+  async park(local) {
+    const account = this.account;
+    if (!this.currentSession(account) || this._busy || this.choice || !local.data.awayWork) return false;
+    this._handingOff = this._busy = true;
+    try {
+      const r = await this.api.call('away', { method: 'POST', token: account.token, timeoutMs: 22000,
+        body: { action: 'park', baseRev: this.last?.rev ?? 0, save: local.data } });
+      if (!this.currentSession(account)) return false;
+      if (!r.ok || !r.data.parked) {
+        this._set('error', r.error || 'The server did not confirm. Reconnect to sync.');
+        return false;
+      }
+      this._remember(r.data.rev, local.summary.savedAt);
+      this._set('synced');
+      return true;
+    } finally { this._busy = false; }
+  }
+
   /** Send this device's stored save now. -> true when the cloud has it. */
   async uploadNow({ baseRev, keepalive = false } = {}) {
     const account = this.account;
-    if (!this.currentSession(account)) return false;
+    if (this._handingOff || !this.currentSession(account)) return false;
     const local = this.localSave();
     if (!local) return false;
     const rev = baseRev ?? this.last?.rev ?? 0;

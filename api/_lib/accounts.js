@@ -24,6 +24,7 @@ export const LIMITS = {
   recoverIp: [10, 3600],
   recoverUser: [5, 3600],
   saveUser: [240, 3600],
+  awayUser: [60, 3600],
   arenaUser: [600, 3600],       // every Arena call (arena.js)
   arenaChallenge: [90, 3600],   // duel tickets
 };
@@ -174,6 +175,9 @@ export function makeSaveHandler(getDeps = envDeps) {
         const [rev, meta, data] = await deps.store.mget(fields);
         const m = meta ? JSON.parse(meta) : null;
         const head = { rev: Number(rev) || 0, savedAt: m?.savedAt || null, summary: m?.summary || null, size: m?.size || 0 };
+        if (m?.away) head.parked = m.away.session;
+        if (m?.awayOrigin) head.awayOrigin = m.awayOrigin;
+        if (m?.awayReport && !metaOnly) head.awayReport = m.awayReport;
         if (metaOnly || !head.rev) return send(res, 200, { ...head, save: null });
         // The save goes out as stored, without parsing and re-writing a big string.
         return send(res, 200, JSON.stringify(head).slice(0, -1) + ',"save":' + (data || 'null') + '}');

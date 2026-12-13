@@ -19,6 +19,7 @@ const PACK_ENABLED = /^[a-f0-9]{64}$/.test(PACK_VERSION);
 const PACK_INDEX = 'awa-content-pack-index';
 const PACK_BODY_PREFIX = 'awa-content-pack-body-';
 const PACK_RECORD_PATH = '.a-worthy-content-pack-installed.json';
+const PACK_READY_PATH = '.a-worthy-content-pack-ready.json';
 const CORE = ['./', 'index.html', 'styles/main.css', 'styles/title.css', 'styles/story.css', 'styles/heritage.css',
   'src/main.js', 'manifest.webmanifest', 'assets/logo.svg', 'assets/logo-mark.svg', 'assets/fonts/nunito-latin-wght-normal.woff2',
   'assets/title/transit-road-evening.webp', 'assets/title/kampong-guide.webp', 'assets/app/icon-192.png', 'assets/education-gold-nib.webp',
@@ -54,11 +55,20 @@ function currentPackCache() {
   if (!packCache) {
     const scope = new URL(self.registration.scope);
     const prefix = PACK_BODY_PREFIX + encodeURIComponent(scope.pathname) + '-' + PACK_VERSION + '-';
-    packCache = caches.match(new URL(PACK_RECORD_PATH, scope).href, { cacheName: PACK_INDEX })
-      .then((response) => response?.json())
-      .then((record) => record?.version === PACK_VERSION && typeof record.cacheName === 'string'
-        && record.cacheName.startsWith(prefix) ? record.cacheName : null)
-      .catch(() => null);
+    const read = async (path) => {
+      const response = await caches.match(new URL(path, scope).href, { cacheName: PACK_INDEX });
+      const record = await response?.json();
+      return record?.version === PACK_VERSION && typeof record.cacheName === 'string'
+        && record.cacheName.startsWith(prefix) ? record : null;
+    };
+    packCache = read(PACK_RECORD_PATH).then(async (installed) => {
+      if (installed) return { cacheName: installed.cacheName };
+      // A paused transfer is never treated as installed. Only the exact
+      // files already verified and published for this build are usable.
+      const ready = await read(PACK_READY_PATH);
+      return ready && Array.isArray(ready.files) && ready.cacheName === prefix + 'stage'
+        ? { cacheName: ready.cacheName, files: new Set(ready.files) } : null;
+    }).catch(() => null);
   }
   return packCache;
 }
@@ -105,10 +115,10 @@ self.addEventListener('fetch', (e) => {
       && /^assets\/(?:icons\/(?:item|ability)-[\w-]+\.webp|world\/.+\.webp|creatures\/(?:(?:species|bosses|boss-portraits)\/.+\.webp|hero\/(?:(?:rig|mascot)\/)?[\w-]+\.webp|(?:crab|fowl|serpent|spider)\.png))$/.test(path);
     e.respondWith((async () => {
       if (PACK_ENABLED && (!url.search || /^\?v=[\w.-]+$/.test(url.search)) && !req.headers?.has('Range')) {
-        const cacheName = await currentPackCache();
-        if (cacheName) {
+        const pack = await currentPackCache();
+        if (pack && (!pack.files || pack.files.has(path))) {
           // Art revision queries point to this deploy's same static file.
-          const packed = await caches.match(url.origin + url.pathname, { cacheName }).catch(() => null);
+          const packed = await caches.match(url.origin + url.pathname, { cacheName: pack.cacheName }).catch(() => null);
           if (packed) return packed;
         }
       }
@@ -135,4 +145,39 @@ self.addEventListener('fetch', (e) => {
     caches.match(req, { cacheName: CACHE }).then((hit) => hit
       || (req.mode === 'navigate' ? caches.match('index.html', { cacheName: CACHE }) : undefined))
       .then((res) => res || Response.error())));
+});
+
+// A single, replaceable alert per finished away activity. Never render text,
+// links, account names or other private game data from a push payload.
+self.addEventListener('push', (event) => {
+  let reason;
+  try { reason = event.data?.json()?.reason; } catch { /* Use generic copy. */ }
+  const reasons = {
+    complete: 'Your activity is complete. Open the game to see your progress.',
+    death: 'Your adventure ended in defeat. Return to recover and try again.',
+    full: 'Your bag is full. Make room to keep gathering.',
+    supplies: 'Your activity paused. Restock your supplies to continue.',
+    interrupted: 'Your activity paused. Open the game to pick up where you left off.',
+    limit: 'You reached the eight-hour away limit. Return to continue your adventure.',
+    unavailable: 'Away progress paused. Open the game to resume.',
+  };
+  const body = Object.hasOwn(reasons, reason) ? reasons[reason] : 'Open the game to review your away progress.';
+  event.waitUntil(self.registration.showNotification('A-Worthy Adventure', {
+    body, tag: 'awa-away', icon: new URL('assets/app/icon-192.png', self.registration.scope).href,
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  if (event.notification.tag !== 'awa-away') return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const root = new URL(self.registration.scope);
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const win of windows) {
+      const url = new URL(win.url);
+      if (url.origin !== root.origin || (url.pathname !== root.pathname && url.pathname !== root.pathname + 'index.html')) continue;
+      try { await win.focus(); return; } catch { /* Closed during the lookup. */ }
+    }
+    await self.clients.openWindow(root.href);
+  })());
 });

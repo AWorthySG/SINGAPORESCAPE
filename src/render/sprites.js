@@ -773,7 +773,7 @@ function growRigBox(box, x0, y0, w, h, px, py, a, s, shift = 0) {
 // drawImage: a pack of rigged monsters on screen made thousands of those calls
 // a frame. The matrix is the one the steps built, so the picture is the same.
 const _rigPose = { img: [], k: [], m: new Float64Array(6 * 12), gr: new Float64Array(12), a: new Float64Array(12), shift: new Float64Array(12) };
-export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, res = 0, lightFace = 1) {
+export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, res = 0, lightFace = 1, sprites = null) {
   const order = rig.order, n = order.length, P = _rigPose;
   if (n > P.a.length) { P.m = new Float64Array(n * 6); P.gr = new Float64Array(n); P.a = new Float64Array(n); P.shift = new Float64Array(n); }
   const carry = beginCreatureRigCarry(rig, opts, t);
@@ -827,16 +827,20 @@ export function drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box = null, re
       else growRigBox(box, dx, dy, dw, dh, 0, 0, 0, 1);
     }
     const o = i * 6;
-    if (B) g.setTransform(M[o], M[o + 1], M[o + 2], M[o + 3], M[o + 4], M[o + 5]);
-    else { g.save(); g.transform(M[o], M[o + 1], M[o + 2], M[o + 3], M[o + 4], M[o + 5]); }
-    if (!pass) g.drawImage(k.cv, dx, dy, dw, dh);
-    else if (k?.art) {
+    let picture = pass ? img : k.cv;
+    if (pass && k?.art) {
       const detailed = sharp && (M[o] ** 2 + M[o + 1] ** 2 > bakedDensity2 || M[o + 2] ** 2 + M[o + 3] ** 2 > bakedDensity2);
       const art = detailed ? detailedRigPart(img, k, bakeBudget) : k.art;
-      g.drawImage(litActor(art, opts.light, lightFace), dx, dy, dw, dh);
+      if (sprites?.actor(art, dx, dy, dw, dh, opts.light, lightFace, M, o)) continue;
+      picture = litActor(art, opts.light, lightFace);
     }
-    else if (k && k.sw > 0) g.drawImage(img, k.sx, k.sy, k.sw, k.sh, dx, dy, dw, dh);   // just the painted part of the layer
-    else g.drawImage(img, dx, dy, dw, dh);
+    const crop = pass && !k?.art && k?.sw > 0;
+    if (crop) sprites?.flush();
+    else if (!(pass && k?.art) && sprites?.draw(picture, dx, dy, dw, dh, M, o)) continue;
+    if (B) g.setTransform(M[o], M[o + 1], M[o + 2], M[o + 3], M[o + 4], M[o + 5]);
+    else { g.save(); g.transform(M[o], M[o + 1], M[o + 2], M[o + 3], M[o + 4], M[o + 5]); }
+    if (crop) g.drawImage(img, k.sx, k.sy, k.sw, k.sh, dx, dy, dw, dh);
+    else g.drawImage(picture, dx, dy, dw, dh);
     if (!B) g.restore();
   }
   if (B) g.setTransform(ba, bb, bc, bd, be, bf);
@@ -878,10 +882,11 @@ function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace) {
     c.save();
     const b0 = rig.body && rig.body(t, opts);
     if (b0) c.transform(b0.sx, 0, -b0.lean, b0.sy, 13.5 * b0.lean, 13.5 * (1 - b0.sy) + b0.dy);
-    drawRigParts(c, rig, imgs, opts, t, x0, y0, w, h, null, res, lightFace);
+    drawRigParts(c, rig, imgs, opts, t, x0, y0, w, h, null, res, lightFace, opts.sprites);
     c.restore();
     return;
   }
+  opts.sprites?.flush();   // flash and transparency use a mutable scratch canvas
   const wanted = opts.low || opts.trim ? res : rasterDensity(c);
   const frameRes = Math.max(res, wanted > 6 ? 8 : wanted > 4 ? 6 : wanted > 3 ? 4 : 3);
   let frame = _rigFrames.get(frameRes);
@@ -1379,6 +1384,7 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       const sd = animSeed(opts.entity, cx);
       const quiet = opts.calm || opts.still;
       const partTime = quiet ? sd * 7 : opts.boss ? t : t + sd * 7;
+      if (opts.boss || opts.castK > 0) opts.sprites?.flush();
       if (opts.boss && !opts.pet) bossAura(c, quiet ? 0 : t, col);   // a pet (pets.js) is a boss in miniature, without the menace
       if (opts.castK > 0) castBurst(c, opts.castK, opts.castCol || col, !opts.low && !opts.trim, quiet, opts.boss);
       creaturePose(c, opts, t, sd);
@@ -1403,7 +1409,10 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
         c.save();
         if (opts.fieldTint && 'filter' in c) c.filter = opts.fieldTint;
         drawRig(c, rigId, rig, opts, partTime, flash, flashCol, face);
-        if (opts.boss) drawBossAccents(c, rigId, opts, t, RIGS[rigId], _rigPose.a);
+        if (opts.boss) {
+          opts.sprites?.flush();
+          drawBossAccents(c, rigId, opts, t, RIGS[rigId], _rigPose.a);
+        }
         c.restore();
         if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);   // a species' parts have no crown of their own
         return;
@@ -1438,8 +1447,15 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
         // Packs keep their body bob and lunges in low graphics with a single sticker.
         const kind = (bimg || simg) && !opts.still && (opts.boss || fullParts) ? creaturePuppetKind(opts.sprite, opts.family) : null;
         const inf = kind ? puppetInfo(key, sticker) : null;
-        const put = (img) => (inf ? drawPuppet(c, img, kind, inf, opts, quiet ? 0 : t, sd) : c.drawImage(img, ST_X0, ST_Y0, ST_W, ST_H));
-        put(litActor(sticker, opts.light, face));
+        if (inf) opts.sprites?.flush();
+        const put = (img) => {
+          if (inf) drawPuppet(c, img, kind, inf, opts, quiet ? 0 : t, sd);
+          else if (!opts.sprites?.draw(img, ST_X0, ST_Y0, ST_W, ST_H)) c.drawImage(img, ST_X0, ST_Y0, ST_W, ST_H);
+        };
+        if (inf || !opts.sprites?.actor(sticker, ST_X0, ST_Y0, ST_W, ST_H, opts.light, face)) {
+          if (inf) put(litActor(sticker, opts.light, face));
+          else c.drawImage(litActor(sticker, opts.light, face), ST_X0, ST_Y0, ST_W, ST_H);
+        }
         // A white flash over the body when struck, a red pulse while a heavy blow charges.
         if (flash > 0.01) {
           const tint = monsterTint(sticker, flashCol);
@@ -1450,7 +1466,11 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
             c.globalAlpha = alpha;
           }
         }
-      } else drawBody(c);   // use the painted picture while its outline waits for a frame's bake allowance
+      } else {
+        opts.sprites?.flush();
+        drawBody(c);   // use the painted picture while its outline waits for a frame's bake allowance
+      }
+      if (opts.boss) opts.sprites?.flush();
       if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);  // insignia unless the boss art has its own crown
     }, true);   // creaturePose owns the body lift above its plant line
   }
@@ -1497,9 +1517,12 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
       if (still) { const b = breath(opts.time || 0, sd, animTempo(sd)); c.translate(0, TOWN_ART_FEET); c.scale(1 - b * 0.5, 1 + b); c.translate(0, -TOWN_ART_FEET); }
       // A borrowed picture, recoloured (baked once, see tintedArt).
       const pic = TOWN_TINT[npcId] && 'filter' in c ? tintedArt(timg, TOWN_TINT[npcId]) || timg : timg;
-      c.drawImage(litActor(pic, opts.light, face), -w / 2, TOWN_ART_FEET - h, w, h);
+      if (!opts.sprites?.actor(pic, -w / 2, TOWN_ART_FEET - h, w, h, opts.light, face)) {
+        c.drawImage(litActor(pic, opts.light, face), -w / 2, TOWN_ART_FEET - h, w, h);
+      }
     });
   }
+  opts.sprites?.flush();
   return staged(ctx, cx, cy, opts, (c) => {
     const q = strideKey();
     const was = _anim.stride; _anim.stride = q;
@@ -1582,7 +1605,9 @@ function drawTownIdle(c, id, imgs, h, seed, opts, face) {
   const b = opts.calm ? 0 : Math.sin(t * 0.0026 + ph) * 0.012 * (1 - move);
   const nod = opts.calm ? 0 : step * 0.025 + (acting?.rock || 0) + (d.piv.arm_wave ? 0 : Math.sin(w * Math.PI * 2) * greet * 0.05);
   c.save(); c.translate(0, TOWN_ART_FEET - (acting?.lift || 0)); c.rotate(nod); c.scale(1 - b * 0.5, 1 + b); c.translate(0, -TOWN_ART_FEET);
-  c.drawImage(litActor(f.img, opts.light, face), f.x, f.y, f.w, f.h);
+  if (!opts.sprites?.actor(f.img, f.x, f.y, f.w, f.h, opts.light, face)) {
+    c.drawImage(litActor(f.img, opts.light, face), f.x, f.y, f.w, f.h);
+  }
   c.restore();
   return true;
 }
@@ -3539,7 +3564,7 @@ function drawRootWake(ctx, x, y, w) {
 
 const HEN_THATCH = [null, 'hue-rotate(-19deg) saturate(.94)', 'hue-rotate(13deg) saturate(.9)'];
 
-function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend, smallRaster, closeFishing = false) {
+function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend, smallRaster, closeFishing = false, sprites = null) {
   const [mw, mh, foot] = WORLD_ART[key], frame = WORLD_ART_FRAMES[key];
   const t = obj.def.type;
   const look = t === 'scenery' && BED_LOOKS[obj.objId] ? bedLook(obj) : null;   // a flowerbed's own look
@@ -3575,7 +3600,7 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
     img = foliageArt(img, smallRaster ? FOLIAGE_BASE_PIXELS : Math.max(w, h) * rasterDensity(ctx));
     ctx.translate(cx, cy + foot);
     if (look?.flip) ctx.scale(-1, 1);
-    drawFoliage(ctx, img, -w / 2, -h, w, h, look?.flip ? -bend : bend, upperAlpha, depth);
+    drawFoliage(ctx, img, -w / 2, -h, w, h, look?.flip ? -bend : bend, upperAlpha, depth, sprites);
   } else if (depth) {
     drawFoliage(ctx, img, cx - w / 2, cy + foot - h, w, h, 0, 1, depth);
   } else if (t === 'fishing') {
@@ -3650,7 +3675,7 @@ function orchidPotArt(obj) {
 
 // `low` (low graphics) and `still` (a school swirling there) change how a
 // fishing spot's fish shows (drawCatchBadge).
-export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still = false, upperAlpha = 1, light = null, bend = 0, smallRaster = low, closeFishing = false) {
+export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still = false, upperAlpha = 1, light = null, bend = 0, smallRaster = low, closeFishing = false, sprites = null) {
   const t = obj.def.type;
   if (t === 'foodcounter') return drawStreetArt(ctx, SHOPFRONTS[obj.def.chain], cx, cy + 12, 116, 84, obj.compact ? .69 : .88);
   if (t === 'rock') return drawMiningRockSprite(ctx, obj, cx, cy, low);
@@ -3680,7 +3705,7 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
       ctx.globalAlpha *= .45;
       drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend, smallRaster);
       ctx.restore();
-    } else drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend, smallRaster, closeFishing);
+    } else drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend, smallRaster, closeFishing, sprites);
     if (t === 'garden') gardenStake(ctx, cx, cy);
     else if (t === 'fishing') drawCatchBadge(ctx, obj, cx, cy, time, low, still);
     else if (t === 'pen') drawPenLife(ctx, obj, r, time);
@@ -3690,6 +3715,7 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
     } else if (t === 'birdhook') hookBird(ctx, obj, r, low ? 0 : time, true);
     return;
   }
+  sprites?.flush();   // procedural stand-in while the picture loads
   if (obj.def.footprint) return;   // a landmark has no drawn stand-in: it appears once its picture loads
   if (obj.waterRoots) {
     const level = obj.depleted ? 6 : 8, w = obj.depleted ? 30 : 46;

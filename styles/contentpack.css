@@ -1,0 +1,31 @@
+/* The first install and later updates share the same Settings card. */
+#game-root #settings-panel .set-content-pack .set-pack-phase {
+  margin-top: 4px;
+  color: var(--sp-petrol);
+  font-weight: 900;
+}
+#game-root #settings-panel .set-content-pack .set-pack-progress {
+  font-variant-numeric: tabular-nums;
+  color: var(--sp-ink);
+  font-weight: 800;
+}
+#game-root #settings-panel .set-content-pack progress {
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+#game-root #settings-panel .set-content-pack .set-pack-pause {
+  order: -1;
+  background: var(--sp-mint);
+}
+#game-root #settings-panel .set-content-pack .set-pack-keep:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  border-top: 1px solid var(--sp-muted);
+  padding-top: 8px;
+}
+#game-root #settings-panel .set-pack-keep p { flex: 1 1 175px; }
+#game-root #settings-panel .set-pack-keep button { flex: 1 1 155px; }
+#game-root #settings-panel .set-pack-space:empty { display: none; }

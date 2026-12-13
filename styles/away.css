@@ -1,0 +1,40 @@
+.away-card {
+  box-sizing: border-box;
+  width: min(24rem, 90vw);
+  max-height: 80dvh;
+  padding: 1.2rem;
+  margin: auto;
+  font: inherit;
+  color: #152936;
+  background: #fff6e4;
+  border: 3px solid #152936;
+  border-radius: 19px;
+  box-shadow: 0 5px 0 #122331, 0 14px 36px #09293455;
+  text-align: center;
+  overscroll-behavior: contain;
+}
+.away-card::backdrop { background: #0c253eb8; }
+.away-card h2 { margin: 0; font-size: 1.35rem; line-height: 1.2; }
+.away-card p { line-height: 1.4; font-size: 1rem; margin: .75rem auto 1rem; }
+.away-card button {
+  font: inherit;
+  font-weight: 900;
+  color: inherit;
+  background: #91dfb2;
+  border-radius: 99px;
+  padding: .55rem 1.4rem;
+  min-height: 44px;
+  border: 2px solid #142534;
+  box-shadow: 0 2px 0 #142534;
+  touch-action: manipulation;
+}
+.away-card button:disabled { opacity: .65; }
+.away-card button:active { box-shadow: none; transform: translateY(2px); }
+.away-card button + button {
+  display: block;
+  margin: .5rem auto 0;
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+.away-card button:focus-visible { outline: 3px solid #28619a; outline-offset: 2px; }

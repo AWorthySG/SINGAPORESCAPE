@@ -11,6 +11,9 @@ import { readTrophyExchange } from './bossexchange.js';
 import { readFieldRecords } from './fieldrecords.js';
 import { syncFieldSites } from './fieldweather.js';
 import { captureResumeTask, readResumeTask } from './resumetask.js';
+import { activeLifeAuto } from './quickbar.js';
+import { jobKey } from './autoprocess.js';
+import { GATHER_SKILL } from './gathering.js';
 import { POTIONS, CROP_BY_ID } from '../data/trades.js';
 import { isCombatPotion } from './quickuse.js';
 import { SAVE_KEY } from '../config.js';
@@ -99,6 +102,45 @@ export function clearSave() {
   storage()?.removeItem(SAVE_KEY);
 }
 
+// A live activity is separate from the optional "resume my trip" prompt.
+// Never serialise callbacks, NPCs, recipes or reward amounts into an away job.
+export function captureAwayWork(game) {
+  if (!game.awayEnabled || !game.backgroundEnabled || !game.player.alive || !game.jobClass ||
+      game.pendingStyleChoice || game.pendingClassChoice || game.story?.scene || game.waves?.active ||
+      game.worldEvents?.ownsTravel?.() || game._respawnAt) return;
+  const a = game.player.action, job = game._autoLife;
+  if (a?.obj?.worldEvent || a?.releaseCatch || a?.contest) return;
+  const base = { v: 1, tick: Math.floor(game.tickAcc || 0) };
+  if (game.autoQuest && !game._autoBattleStoppedByMove) {
+    const id = game.autoQuestPick();
+    if (id) return { ...base, kind: 'quest', id };
+  }
+  if (game.autoBattle) return { ...base, kind: 'battle' };
+  const site = (obj) => ({ id: obj.objId, x: obj.x, y: obj.y });
+  if (a?.type === 'firemake') {
+    return { ...base, kind: 'fire', id: a.logId, all: !!a.all, limit: Number.isFinite(a.count) ? a.count : null };
+  }
+  if (a?.obj && ['smelt', 'smith', 'craft', 'cook', 'cookdish', 'recipe'].includes(a.type)) {
+    return { ...base, kind: 'make', ...site(a.obj), key: jobKey(a), all: a.all || null,
+      limit: Number.isFinite(a.limit) ? a.limit : null };
+  }
+  const active = game.autoGather && a?.obj && Object.hasOwn(GATHER_SKILL, a.type);
+  if (active || (game.autoGather && (!a || a.type === 'attack') && job?.kind === 'gather')) {
+    const target = active ? site(a.obj) : { id: job.objId };
+    const work = { ...base, kind: 'gather', ...target, best: game.autoGatherBest || null };
+    if (a?.pickTicks) work.pickTicks = a.pickTicks;
+    if (a?.type === 'fish') work.cast = a.castProgress || 0;
+    if (a?.type === 'dive' && a.breath != null) {
+      work.breath = a.breath;
+      work.surface = a.surface || 0;
+    }
+    return work;
+  }
+  const skill = activeLifeAuto(game);
+  if (skill) return { ...base, kind: 'life', skill, waiting: !a ? job?.kind : undefined };
+  if (game.parenting?.auto) return { ...base, kind: 'care' };
+}
+
 export function snapshot(game) {
   // Saved while dead (closing the tab during the respawn wait): store the
   // respawn spot and full health, so reloading can't skip the trip back to town.
@@ -110,6 +152,7 @@ export function snapshot(game) {
     version: VERSION,
     worldLayout: game.world.layout === GEOGRAPHIC_LAYOUT ? GEOGRAPHIC_LAYOUT : undefined,
     savedAt: Date.now(),
+    awayWork: captureAwayWork(game),
     firstJourney: game.firstJourney || undefined,
     craftingProject: readCraftingProject(game.craftingProject) || undefined,
     tripStops: game.tripStops?.length ? readTrip(game.world, game.tripStops) : undefined,
@@ -238,7 +281,7 @@ function writeAutosave(game) {
 /** Keep the first save and background checkpoints immediate. During normal
  * play, let the frame finish before serializing and writing to localStorage. */
 export function autosave(game, first) {
-  if (savesSuppressed || game.pendingStyleChoice) return;
+  if (game.awaySimulation || savesSuppressed || game.pendingStyleChoice) return;
   if (first || backgroundSaves || game.backgroundProgress || typeof window === 'undefined'
       || typeof window.setTimeout !== 'function' || typeof window.clearTimeout !== 'function') {
     writeAutosave(game);
@@ -430,7 +473,11 @@ function importedUnplayed(raw) {
 export function watchForImports(onImport) {
   if (typeof window === 'undefined' || !window.addEventListener) return;
   window.addEventListener('storage', (e) => {
-    if (savesSuppressed || e.key !== SAVE_KEY || !e.newValue || !importedUnplayed(e.newValue)) return;
+    if (savesSuppressed || e.key !== SAVE_KEY || !e.newValue) return;
+    // Freeze sibling tabs as soon as one transfers play to the server.
+    // Otherwise a stale tab could borrow its sibling's new cloud revision.
+    const parking = e.newValue.slice(0, 240).includes('"awayWork":{');
+    if (!parking && !importedUnplayed(e.newValue)) return;
     suppressSaves();
     onImport();
   });
@@ -448,19 +495,7 @@ export function loadGame(game) {
     return false;
   }
   try {
-    if (game.world.layout === GEOGRAPHIC_LAYOUT && (data.worldLayout == null || data.worldLayout === 'legacy')) {
-      migrateMapCoordinates(game, data);
-    }
-    migrateOfferingDestinations(game, data);
-    migrateFishingSites(game, data);
-    exchangeRetiredLoot(data);
-    syncFieldSites(game, Number.isFinite(data.playMs) ? data.playMs : 0, data.player);
-    loadFields(game, data);
-    migrateDeliveryRider(game, data);
-    loadFirstJourney(game, data.firstJourney);
-    if (saveUsesLegacySkillXp(data)) rebaseQuestXp(game, data.skills);
-    game.islandLife = data.islandLife ? restoreIslandLife(data.islandLife) : undefined;
-    game.resumeTask = readResumeTask(game, data.resumeTask);
+    restoreSnapshot(game, data);
   } catch (err) {
     // Right version but bad data: keep a copy, and stop the half-loaded game
     // saving over the original before the error reaches the player.
@@ -468,6 +503,26 @@ export function loadGame(game) {
     suppressSaves();
     throw err;
   }
+  return true;
+}
+
+// The server restores a private copy. It never touches device storage, backs up
+// a different player's save or suppresses saves for subsequent requests.
+export function restoreSnapshot(game, data) {
+  if (data?.version !== VERSION) return false;
+  if (game.world.layout === GEOGRAPHIC_LAYOUT && (data.worldLayout == null || data.worldLayout === 'legacy')) {
+    migrateMapCoordinates(game, data);
+  }
+  migrateOfferingDestinations(game, data);
+  migrateFishingSites(game, data);
+  exchangeRetiredLoot(data);
+  syncFieldSites(game, Number.isFinite(data.playMs) ? data.playMs : 0, data.player);
+  loadFields(game, data);
+  migrateDeliveryRider(game, data);
+  loadFirstJourney(game, data.firstJourney);
+  if (saveUsesLegacySkillXp(data)) rebaseQuestXp(game, data.skills);
+  game.islandLife = data.islandLife ? restoreIslandLife(data.islandLife) : undefined;
+  game.resumeTask = readResumeTask(game, data.resumeTask);
   return true;
 }
 
@@ -861,7 +916,8 @@ function loadFields(game, data) {
     if (ok(br?.lost)) for (const [k, v] of Object.entries(br.lost)) if (typeof v === 'number' && v > 0) game.bossRecord.lost[k] = Math.floor(v);
   }
   // Focus, Rested XP and the gravestone; older saves start with a full bar. Time since the save counts as time away.
-  loadPlay(game, data.play, data.savedAt);
+  // The same seconds cannot both earn rested XP and count as active play.
+  loadPlay(game, data.play, game.awaySimulation ? null : data.savedAt);
   // The Endless Gate: your best wave (older saves: none yet).
   // Time played (older saves: not counted yet).
   game.playMs = typeof data.playMs === 'number' && data.playMs > 0 ? data.playMs : 0;

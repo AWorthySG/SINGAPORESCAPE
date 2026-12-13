@@ -66,6 +66,7 @@ export function burnAll(game, kinds, limit = Infinity) {
       const lightingRate = fireSpecialtyRate(game, id, tending);
       const tendingRate = fireSpecialtyRate(game, id, true);
       for (let i = 0; i < n; i++) {
+        if (i % 4096 === 0) game.checkAwayBudget?.();
         const rate = i === 0 ? lightingRate : tendingRate;
         // A fire occasionally roars up for bonus XP; rarely, something glints in the embers.
         if (Math.random() < 0.10) { xp += Math.round(base * 1.5) * rate; roars++; } else xp += base * rate;

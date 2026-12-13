@@ -70,13 +70,13 @@ const entrances = new WeakMap();
 
 /** Start the new page at readable opacity. Side-panel tabs follow their order;
  *  modal contents rise a little inside the existing window. */
-export function swapIn(el, game, direction = 0) {
+export function swapIn(el, game, direction = 0, touch = false) {
   entrances.get(el)?.cancel();
   entrances.delete(el);
   if (motionOff(game) || typeof el?.animate !== 'function') return;
-  const transform = direction ? `translateX(${Math.sign(direction) * 6}px)` : 'translateY(4px)';
+  const transform = direction ? `translateX(${Math.sign(direction) * (touch ? 16 : 6)}px)` : 'translateY(4px)';
   const animation = el.animate([{ opacity: .72, transform }, { opacity: 1, transform: 'none' }],
-    { duration: direction ? DUR.fast : DUR.med, easing: EASE.std });
+    { duration: direction && !touch ? DUR.fast : DUR.med, easing: EASE.std });
   entrances.set(el, animation);
   animation.onfinish = animation.oncancel = () => { if (entrances.get(el) === animation) entrances.delete(el); };
 }

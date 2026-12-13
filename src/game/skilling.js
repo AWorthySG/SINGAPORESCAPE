@@ -474,7 +474,12 @@ export function smeltBatch(game, action, sound = true) {
   action.tally = null;
   const cap = makeCap(action);   // the amount chosen at the furnace, or all of it
   // A pet roll for every bar, and the bag and XP told once for the lot (autoprocess.js).
-  batched(game, () => { for (let n = 0; n < cap && resolveSmelt(game, action); n++) { /* keep smelting */ } });
+  batched(game, () => {
+    for (let n = 0; n < cap; n++) {
+      if (n % 64 === 0) game.checkAwayBudget?.();
+      if (!resolveSmelt(game, action)) break;
+    }
+  });
   const t = action.tally;
   if (!t || (!t.made && !t.failed)) return false;
   const name = getItem(action.recipe.result).name.toLowerCase();

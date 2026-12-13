@@ -2,6 +2,7 @@ import { TILE } from '../config.js';
 import { MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
 import { GROUND_CHUNK, ISLAND_OCEAN_RGB, buildGroundChunk } from './island-mesh.js';
 import { GroundSpriteBatch } from './ground-sprites.js';
+import { SpriteBatch } from './sprite-batch.js';
 
 const CHUNK_PX = GROUND_CHUNK * TILE;
 const MAX_LIFT = (MAX_LEVEL + 1) * RELIEF_STEP;
@@ -142,6 +143,7 @@ export class IslandGround {
           this.chunks.clear();
           this._drawList.length = 0;
           this._groundSprites = null;
+          this._sprites = null;
           this.groundSpriteCount = 0;
           this.onContextChange?.(false);
         });
@@ -150,7 +152,9 @@ export class IslandGround {
           this.onContextChange?.(!!this.gl);
         });
       }
-      const gl = this.canvas.getContext('webgl', { alpha: false, antialias: false, depth: true });
+      // The island is opaque. A later pass reuses this buffer for transparent
+      // sprite groups without another context or another full-size surface.
+      const gl = this.canvas.getContext('webgl', { alpha: true, antialias: false, depth: true });
       if (!gl || gl.isContextLost()) return;
       const ground = program(gl, terrainVertex, terrainFragment, ['Position', 'Colour'], ['WorldCentre', 'ScreenCentre', 'ToClip', 'Perspective', 'DepthRange']);
       const overlay = program(gl, overlayVertex, overlayFragment, ['Corner'], ['ScreenCentre', 'FlatCentre', 'Perspective', 'ToUV', 'ToScreen', 'Height', 'Decals']);
@@ -188,6 +192,7 @@ export class IslandGround {
       this.maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
       this._groundSprites = null;
       this._groundSpritesUnavailable = false;
+      this._sprites = null;
       this.gl = gl;
     } catch {
       this.gl = null;
@@ -355,10 +360,25 @@ export class IslandGround {
     }
   }
 
+  beginSprites(ctx, crowded) {
+    const gl = this.gl;
+    if (!gl || !crowded || !ctx.getTransform || !ctx.imageSmoothingEnabled || this._sprites?.failed) return null;
+    if (!this._sprites) {
+      const compact = typeof navigator !== 'undefined' && navigator.deviceMemory <= 4;
+      const size = Math.min(this.maxTextureSize, compact ? 1024 : 2048);
+      const sprites = this._sprites = new SpriteBatch(gl, size);
+      try { sprites.open(program); } catch { sprites.dispose(); return null; }
+    }
+    return this._sprites.begin(ctx);
+  }
+
+  get batchedSprites() { return this._sprites?.drawn || 0; }
+
   /** Draw visible terrain and flat decals into one offscreen frame. The
    * renderer can use the regular Canvas path when this returns false. */
   warp(ctx, pj, D, W, H, world, ox, oy, overlayCanvas, G, scale = 1, batch = null) {
     this.groundSpriteCount = 0;
+    if (this._sprites) this._sprites.drawn = 0;
     if (!this.ready || !W || !H) return false;
     const { canvas, gl } = this;
     if (overlayCanvas && (overlayCanvas.width > this.maxTextureSize || overlayCanvas.height > this.maxTextureSize)) return false;
@@ -389,6 +409,8 @@ export class IslandGround {
       gl.deleteProgram(this.overlay.program);
       this._groundSprites?.dispose();
       this._groundSprites = null;
+      this._sprites?.dispose();
+      this._sprites = null;
       this.gl = null;
       return false;
     }

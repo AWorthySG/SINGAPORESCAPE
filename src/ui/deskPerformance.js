@@ -76,10 +76,17 @@ export function showDesktopPerformance(ui) {
       row('Hitches over 80 ms', f.stalls);
     }
     row('Graphics', GRAPHICS_PRESETS[game.graphicsProfile]);
+    const memory = game.performanceMemory;
+    if (memory && !game.batteryFrameRate && game.desktopDisplay.power !== 'saver') {
+      const start = ['Full detail', 'Lighter effects', 'Lighter effects · 90% resolution'][memory.start];
+      row('Learned start', memory.observed ? start : 'Learning during active play');
+      if (memory.fight) row('Combat', 'Lighten effects on entry');
+    }
     if (summary.displayHz) row('Browser refresh', summary.displayHz + ' Hz');
     if (summary.target != null) row('Frame target', summary.target ? summary.target + ' FPS' : 'Native refresh');
     row('World canvas', summary.width + ' × ' + summary.height);
     row('Terrain', summary.gpu ? 'WebGL' : 'Canvas');
+    if (summary.gpu) row('Sprites batched on GPU', summary.batched ?? 0);
     row('Visible creatures', summary.drawn);
     row('Content pack', game.packSummary || 'Awaiting status');
     panel.querySelector('[data-advice]').textContent = !enough ? 'Play for a few seconds, then reopen this panel for a reading.'

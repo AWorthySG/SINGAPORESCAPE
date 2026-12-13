@@ -12,6 +12,7 @@ const clamp = (value, min, max, fallback) => Number.isFinite(value) ? Math.max(m
 const preferences = (layout) => ({
   leftHanded: layout?.leftHanded === true,
   tapToMove: layout?.tapToMove === true,
+  combatLift: clamp(layout?.combatLift, 0, 112, 0),
   sensitivity: clamp(layout?.sensitivity, 65, 160, 100),
   deadZone: clamp(layout?.deadZone, 4, 30, 12),
 });
@@ -63,7 +64,20 @@ export function touchFrame(mode, width, height, safe = {}) {
     stick: centre(safe.leftHanded ? right - stick / 2 : left + stick / 2, bottom - stick / 2, stick),
     quick: centre(right - 22 - (portrait ? 0 : short ? map + 66 : 58), top + 22 + (short ? 0 : map + 80), 44),
   };
-  return { width, height, left, right, top, bottom, zones, defaults, leftHanded: !!safe.leftHanded };
+  // In a short landscape viewport the travel buttons sit beside the map.
+  const clearance = top + map + (short ? 16 : 88);
+  const maxLift = Math.max(0, Math.min(112, bottom - 239 - clearance));
+  return { width, height, left, right, top, bottom, zones, defaults, maxLift, leftHanded: !!safe.leftHanded };
+}
+
+// Move the whole fan, including the food slot and cancel target. Keep its
+// collision box in step so saved controls can be re-fitted after rotation.
+function placeCombat(frame, requested) {
+  const combat = frame.zones.find(box => box.name === 'Combat');
+  const lift = clamp(requested, 0, frame.maxLift, 0);
+  combat.bottom = frame.bottom - lift;
+  combat.top = combat.bottom - 239;
+  return lift;
 }
 
 /** Snap to the nearest unoccupied space, checking each edge of the fixed
@@ -133,7 +147,10 @@ export function installTouchLayout(ui) {
     root.classList.toggle('left-handed', ui.game.touchControls.leftHanded);
     root.classList.toggle('custom-touch-layout', !!layouts[mode]);
     if (!layouts[mode]) return;
-    const layout = fitTouchLayout(layouts[mode], frameFor(mode));
+    const frame = frameFor(mode);
+    const lift = placeCombat(frame, ui.game.touchControls.combatLift);
+    root.style.setProperty('--ctl-combat-lift', lift + 'px');
+    const layout = fitTouchLayout(layouts[mode], frame);
     for (const key of CONTROLS) {
       root.style.setProperty(`--ctl-${key}-x`, `${layout[key].x}%`);
       root.style.setProperty(`--ctl-${key}-y`, `${layout[key].y}%`);
@@ -162,6 +179,7 @@ export function installTouchLayout(ui) {
       const edit = (preset) => {
         const options = preset || preferences(layouts[mode]);
         const frame = frameFor(mode, options.leftHanded);
+        placeCombat(frame, options.combatLift);
         const draft = fitTouchLayout(preset ? frame.defaults : layouts[mode] || frame.defaults, frame);
         const panel = document.createElement('div');
         panel.className = 'field-panel touch-layout';
@@ -169,9 +187,13 @@ export function installTouchLayout(ui) {
           <div class="field-actions layout-hands"><button type="button">Right-handed</button><button type="button">Left-handed</button></div>
           <p>Steer with your ${options.leftHanded ? 'right' : 'left'} thumb. Tap a target with your other thumb, then use Attack or Interact.</p>
           <label class="layout-move"><input type="checkbox" ${options.tapToMove ? 'checked' : ''}> Tap empty ground to walk</label>
-          <p>Drag the controls or use the sliders. Shaded areas are reserved.</p>
+          <p>Drag Move or Quick Actions anywhere there is space. Slide Combat up or down to bring the buttons within reach.</p>
           <div class="layout-preview ${mode}" aria-hidden="true"></div>
           <div class="field-list layout-fields">
+            <fieldset class="layout-feel layout-combat"><legend>Combat buttons</legend>
+              <label>Raise by <input type="range" min="0" max="${frame.maxLift}" ${frame.maxLift ? '' : 'disabled'}><output></output></label>
+              <small>${frame.maxLift ? 'Attack, skills, food and targeting move together.' : 'There is no spare height in this view.'}</small>
+            </fieldset>
             <fieldset class="layout-feel"><legend>Joystick response</legend>
               <label>Sensitivity <input type="range" min="65" max="160" step="5" data-setting="sensitivity"><output></output></label>
               <label>Dead zone <input type="range" min="4" max="30" data-setting="deadZone"><output></output></label>
@@ -184,6 +206,7 @@ export function installTouchLayout(ui) {
         for (const box of frame.zones) {
           const area = document.createElement('span');
           area.className = 'layout-reserved';
+          if (box.name === 'Combat') area.classList.add('combat');
           area.textContent = box.name;
           area.style.left = `${100 * box.left / frame.width}%`;
           area.style.top = `${100 * box.top / frame.height}%`;
@@ -213,7 +236,15 @@ export function installTouchLayout(ui) {
           button.onclick = () => { mode = MODES[index]; edit(); };
         });
         const controls = {};
+        const combatPreview = preview.querySelector('.combat');
+        const combat = frame.zones.find(box => box.name === 'Combat');
+        const slider = fields.querySelector('.layout-combat input');
         const draw = () => {
+          const lift = placeCombat(frame, options.combatLift);
+          combatPreview.style.top = `${100 * combat.top / frame.height}%`;
+          slider.value = lift;
+          slider.setAttribute('aria-valuetext', lift + 'px');
+          slider.nextElementSibling.textContent = lift + 'px';
           const fitted = fitTouchLayout(draft, frame);
           for (const key of CONTROLS) {
             const { x, y, size } = fitted[key];
@@ -252,6 +283,18 @@ export function installTouchLayout(ui) {
           };
           fields.append(field);
         }
+        slider.oninput = () => { options.combatLift = slider.valueAsNumber; draw(); };
+        let origin;
+        combatPreview.onpointerdown = (event) => {
+          if (event.button !== 0 || !event.isPrimary || !frame.maxLift) return;
+          origin = { y: event.clientY, lift: slider.valueAsNumber, scale: frame.height / preview.getBoundingClientRect().height };
+          combatPreview.setPointerCapture(event.pointerId);
+        };
+        combatPreview.onpointermove = (event) => {
+          if (!combatPreview.hasPointerCapture(event.pointerId)) return;
+          options.combatLift = clamp(origin.lift + (origin.y - event.clientY) * origin.scale, 0, frame.maxLift, 0);
+          draw();
+        };
         draw();
         panel.querySelector('.field-primary').onclick = () => {
           layouts[mode] = { ...fitTouchLayout(draft, frame), ...options };

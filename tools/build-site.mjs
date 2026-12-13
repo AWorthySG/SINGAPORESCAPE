@@ -43,6 +43,9 @@ const PACK_DIRS = new Set([
 ]);
 const PACK_ROOT_ART = new Set(['education-gold-nib.webp', 'logo.svg', 'logo-mark.svg', 'mascot-login.webp']);
 const PACK_MEDIA = /\.(?:webp|png|svg|woff2|ogg|mp3|wav|m4a)$/;
+// Keep the first playable set small. Music, long-tail item art and individual
+// destinations can arrive while the player is already travelling.
+const PACK_CORE = /^assets\/(?:fonts\/|cursor\/|icons\/(?:icon|ui|tab)-|creatures\/hero\/(?:rig\/|mascot\/|[\w-]+\.webp$)|world\/(?:ground-|tree-(?:tree|oak|willow)\.|obj-(?:mrt_station|golden_dome_hall|heritage_lamp)\.)|title\/(?:transit-road-evening|kampong-guide)\.)/;
 
 /** The command (and leading arguments) that runs esbuild. */
 function esbuildCommand() {
@@ -96,20 +99,24 @@ export function writeContentPack(out, maxPartBytes = 4 * 1024 * 1024) {
   }
 
   const hash = createHash('sha256');
-  let bytes = 0;
-  const files = paths.sort().map((url) => {
+  let bytes = 0, coreBytes = 0;
+  const isCore = (url) => PACK_CORE.test(url) || PACK_ROOT_ART.has(url.slice('assets/'.length));
+  paths.sort();
+  const core = paths.filter(isCore);
+  const files = [...core, ...paths.filter((url) => !isCore(url))].map((url, index) => {
     const body = readFileSync(join(out, url));
-    if (partBytes + body.length > maxPartBytes) flushPart();
+    if (index === core.length || partBytes + body.length > maxPartBytes) flushPart();
     pending.push(body);
     partBytes += body.length;
     bytes += body.length;
+    if (index < core.length) coreBytes += body.length;
     hash.update(url).update('\0').update(String(body.length)).update('\0').update(body);
-    return { url, bytes: body.length };
+    return { url, bytes: body.length, hash: createHash('sha256').update(body).digest('hex') };
   });
   flushPart();
   const version = hash.digest('hex');
-  writeFileSync(join(out, 'content-pack.json'), JSON.stringify({ version, bytes, fileCount: files.length }));
-  writeFileSync(join(out, 'content-pack-files.json'), JSON.stringify({ version, bytes, files, parts }));
+  writeFileSync(join(out, 'content-pack.json'), JSON.stringify({ version, bytes, coreBytes, fileCount: files.length }));
+  writeFileSync(join(out, 'content-pack-files.json'), JSON.stringify({ version, bytes, coreBytes, files, parts }));
   return version;
 }
 
