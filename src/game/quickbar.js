@@ -13,10 +13,11 @@ import { ISLAND_BY_ID, ISLAND_LIFE } from '../data/islandlife.js';
 import { ISLAND_TRADES, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { getItem } from '../data/items.js';
 import { OBJECTS } from '../data/objects.js';
+import { TACKLE } from '../data/fishingWaters.js';
 import { KITE_FLIGHTS } from '../data/wau.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { islandAutoPlan } from './islandAuto.js';
-import { gatherAccess } from './gatheraccess.js';
+import { fishingBlocker, gatherAccess } from './gatheraccess.js';
 import { PICK_SKILLS, SKILL_GUIDES, TOOL_NAMES, allRecipes, gatherSources, patchToTend } from './skillguide.js';
 import { quickUse, quickUseChoice } from './quickuse.js';
 import { nextQuest, bestSource, bestGatherPick, bestWorkable, gatheringPickFor } from './whatnext.js';
@@ -81,10 +82,12 @@ export function goSkill(game, skill) {
     if (obj) return game.goToObject(obj);
   }
   const selected = PICK_SKILLS.has(skill) ? game._gatherPicksFor(skill) : [];
-  if (selected.length || skill === 'farming') {
+  if (selected.length || skill === 'farming' || skill === 'fishing') {
     const pick = selected.length ? gatheringPickFor(game, selected, { checkAccess: true }) : bestGatherPick(game, skill);
     if (!pick) {
-      game.msg(selected.length ? 'None of your picks are ready and safe to reach right now.' : 'No garden bed is ready and safe to reach right now.', 'system');
+      const reason = skill === 'fishing' && fishingBlocker(game, selected.length ? selected : undefined);
+      game.msg(reason?.message || (selected.length ? 'None of your picks are ready and safe to reach right now.'
+        : skill === 'fishing' ? 'No suitable water is safe to reach from here.' : 'No garden bed is ready and safe to reach right now.'), 'system');
       return false;
     }
     return game.goToObject(pick.obj, null, pick.trip);
@@ -198,6 +201,7 @@ export function lifeShortcutPlan(game, skill) {
   }
   if (PICK_SKILLS.has(skill)) {
     const selected = game._gatherPicksFor(skill);
+    if (skill === 'fishing') return fishingPlan(game, selected, false);
     if (selected.length) {
       const sources = gatherSources().filter((s) => s.skill === skill);
       const names = selected.map((id) => sources.find((s) => s.objIds?.includes(id))?.name || id);
@@ -347,10 +351,30 @@ export function activeLifeAuto(game) {
 
 const autoBlocked = (hint, detail) => ({ blocked: true, action: 'See requirements', hint, detail });
 
+function tackleLabel(game) {
+  const tackle = TACKLE[game.fishingTackle] || TACKLE.grub;
+  return tackle.itemId ? `${tackle.name} ×${game.inventory.count(tackle.itemId).toLocaleString('en-GB')}` : tackle.name;
+}
+
+function fishingPlan(game, picks, auto) {
+  const label = tackleLabel(game), action = auto ? 'Auto gather' : 'Start gathering';
+  if (picks.length) {
+    const access = gatherAccess(game), ready = picks.filter((id) => !access(OBJECTS[id]));
+    if (!ready.length) return autoBlocked(label, fishingBlocker(game, picks)?.message);
+    const skipped = picks.length - ready.length;
+    return { action, hint: ready.map((id) => OBJECTS[id].name).join(' · '),
+      detail: skipped ? `${label} · Skipping ${skipped} unavailable pick${skipped === 1 ? '' : 's'}` : label };
+  }
+  const best = auto ? bestWorkable(game, 'fishing') : bestGatherPick(game, 'fishing')?.src;
+  if (!best) return autoBlocked(label, fishingBlocker(game)?.message || 'No suitable water is safe to reach from here.');
+  return { action, hint: auto ? 'Best safe water for ' + label : best.name, detail: auto ? 'Up to ' + best.name : label };
+}
+
 // An open grid should never run a path search for every gathering skill.
 // Resolve the best *reachable* spot only when this button is actually pressed.
 function gatherPlan(game, skill) {
   const picks = game._gatherPicksFor(skill);
+  if (skill === 'fishing') return fishingPlan(game, picks, true);
   if (picks.length) {
     const access = gatherAccess(game), reasons = picks.map((id) => access(OBJECTS[id]));
     const hint = picks.map((id) => OBJECTS[id]?.name || id).join(' · ');
@@ -419,6 +443,7 @@ export function lifeAutoPlan(game, skill) {
     const hint = care ? 'Caring for your baby while you play.' : a?.all || a?.type === 'firemake'
       ? 'Finishing your batch.' : game.autoGatherStatus();
     let detail;
+    if (skill === 'fishing') detail = tackleLabel(game);
     if (!a && skill === 'beekeeping') detail = game.hasTool('smoker')
       ? 'Waiting for honey or more hive frames.' : 'Bring a bee smoker to harvest full hives.';
     if (!a && skill === 'kampong_keeping') detail = 'Waiting for produce or more treats and feed.';
@@ -531,6 +556,7 @@ const WINDOWS = [
   // Preserve the old shortcut ID in saved quick bars.
   ['shrine', 'A-Worthy Monument', { ui: 'blessing-slot' }, (ui, g) => (nearOfferingShrine(g) ? ui.openOfferingShrine() : g.goToNearest(['shrine']))],
   ['life', 'Life skills', { tab: 'skills' }, (ui) => ui.openLifeSkills?.()],   // (added by src/ui/quickbar.js)
+  ['tackle', 'Fishing bait & lures', { skill: 'fishing' }, (ui) => ui.openFishingTackle?.()],
   ['purse', 'Coin purse', { item: 'coins' }, (ui) => ui.openCoinPurse?.()],   // what coins are for (added by src/ui/economyui.js)
 ];
 

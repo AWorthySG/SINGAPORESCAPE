@@ -16,7 +16,8 @@ import { PHOTO_ASSIGNMENTS } from './islandlife.js';
 import { FARMS, HOME_PEN } from './kampongkeeping.js';
 import { COMMUNITY_GARDENS, FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from './islandTrades.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
-import { alignResourceXp, spaceResources } from './resourcelevels.js';
+import { alignResourceXp, resourceLevel, spaceResources } from './resourcelevels.js';
+import { WATER_SITES, TACKLE, siteLevel } from './fishingWaters.js';
 import { FOOD_COUNTERS } from './neighbourhoods.js';
 import { RECLAIM_SITES } from './freeganism.js';
 
@@ -369,12 +370,8 @@ export const OBJECTS = {
   },
 
   // ---------------- Fishing ----------------
-  // One fish to a spot (Nov 2026): each kind of spot catches one species, and
-  // each species comes from one kind of spot, so where you fish picks the fish.
-  // These five keep their ids (saves and quests name them) and the headline
-  // catch of the mixed spots they used to be; the other species have spots of
-  // their own (FISH_SPOTS below), and fishspots.js shares the world's spots out
-  // between them, region by region.
+  // Historical templates retain their ids for saves and seeded generation.
+  // Convert to local waters after tuning one XP value per species below.
   fishing_spot: {
     name: 'Anchovy shoal', label: 'Anchovy', type: 'fishing', verb: 'Net', emoji: '🎣', blocking: false,
     skill: 'fishing', tool: 'net', depleteChance: 0, respawn: 0,
@@ -1308,6 +1305,16 @@ for (const [skill, rows] of gatheringRows) {
   // Trophy coins were tied to catch XP before the wider tier spacing.
   // Keep the old coin amounts while raising XP for ordinary and rare fish.
   if (skill === 'fishing') {
+    // A starter can always get two different bites in the pond or at the
+    // beach. Align starter XP before applying the progression curve.
+    const starter = rows.find(c => c.id === 'raw_anchovy');
+    for (const row of rows) {
+      if (['raw_sardine', 'raw_tilapia', 'raw_gourami'].includes(row.id)) {
+        row.level = 1;
+        row.xp = starter.xp;
+      }
+    }
+    rows.push({ id: 'raw_bigfin_reef_squid', level: resourceLevel(35), xp: rows.find(c => c.id === 'raw_tuna').xp, weight: 1 });
     alignResourceXp(rows, 'xp', 'level', { minStepPct: 0 });
     for (const catchRow of rows) catchRow.trophyCoins = 50 + Math.round(catchRow.xp);
   }
@@ -1316,6 +1323,32 @@ for (const [skill, rows] of gatheringRows) {
   // meaningful gap between successive Mining levels, including new clays.
   if (skill === 'mining') alignResourceXp(rows, 'xp', 'level', { minStepPct: 5 });
   else alignResourceXp(rows);
+}
+
+// Keep legacy templates addressable by id for the procedural placement pass,
+// but never offer them as choices in guides, Auto, contracts or searches.
+const fishRows = new Map(gatheringRows.get('fishing').map(c => [c.id, c]));
+const oldWaters = new Map();
+const preferredWater = {
+  raw_anchovy: 'sentosa_coast', raw_sardine: 'sentosa_coast', raw_trout: 'kampong_pond',
+  raw_salmon: 'ubin_quarry', raw_crescent_grunter: 'ubin_coast', raw_longfin_squid: 'changi_coast',
+};
+for (const [id, old] of Object.entries(OBJECTS)) {
+  if (old.type !== 'fishing' || !old.catches?.length) continue;
+  const species = old.catches[0].id;
+  if (old.night) old.catches[0].night = true;
+  oldWaters.set(id, preferredWater[species] || Object.keys(WATER_SITES).find(key => WATER_SITES[key].fish.includes(species)));
+  Object.defineProperty(OBJECTS, id, { enumerable: false });
+}
+export function legacyWaterId(id) { return oldWaters.get(id); }
+
+for (const [id, site] of Object.entries(WATER_SITES)) {
+  const { name, label, water, art } = site;
+  const catches = site.fish.map(species => fishRows.get(species)).sort((a, b) => a.level - b.level);
+  const def = OBJECTS[id] = { name, label, water, art, catches, type: 'fishing', verb: 'Fish', emoji: '🎣',
+    skill: 'fishing', tool: 'rod', blocking: false, depleteChance: 0, respawn: 0 };
+  def.level = Math.min(...Object.keys(TACKLE).map(key => siteLevel(def, key)));
+  def.examine = `${name} · ${water} · ${catches.length} species. Choose bait or a lure in Fishing to see what can bite. (Fishing ${def.level})`;
 }
 
 export function getObject(id) {

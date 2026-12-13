@@ -14,7 +14,7 @@ import { SKILLS } from '../data/skills.js';
 import { gearRequirementText } from './gear.js';
 import { chebyshev } from '../core/utils.js';
 import { CODEX_IDS, championSpawn } from './codex.js';
-import { RESOURCE_CATS, resourceCat, itemSources } from './skillguide.js';
+import { RESOURCE_CATS, resourceCat, itemSources, fishRequirement } from './skillguide.js';
 import { searchArticles } from '../data/compendium.js';
 import { SHOPS } from '../data/shops.js';
 import { GLYPH_KINDS, parseGlyph, parseCharm } from '../data/enchanting.js';
@@ -118,7 +118,14 @@ export function nearestSource(game, id, { includeLocked = false } = {}) {
   const cands = [];
   const srcs = itemSources(id);
   const nodeObjs = new Set();
-  for (const s of srcs) if (s.kind === 'node' && s.source.objIds && (includeLocked || level(s.source.skill) >= s.source.level)) for (const o of s.source.objIds) nodeObjs.add(o);
+  for (const s of srcs) {
+    if (s.kind !== 'node' || !s.source.objIds) continue;
+    if (!includeLocked) {
+      if (level(s.source.skill) < s.source.level) continue;
+      if (s.fish && (!game.hasTool?.('rod') || !fishRequirement(game, s.source, s.fish)?.active)) continue;
+    }
+    for (const o of s.source.objIds) nodeObjs.add(o);
+  }
   if (nodeObjs.size) {
     let best = null;
     for (const o of game.world?.objects || []) {
@@ -164,7 +171,13 @@ export function nearestSource(game, id, { includeLocked = false } = {}) {
  *  started on (the skill guide's Go); a shop or a monster is travelled to. */
 export function goToSource(game, id) {
   const s = nearestSource(game, id);
-  if (!s) { game?.msg?.("I don't know anywhere near to get one of those yet.", 'system'); return false; }
+  if (!s) {
+    const fish = itemSources(id).filter((n) => n.fish).map((n) => ({ water: n.source.name, ...fishRequirement(game, n.source, n.fish) }))
+      .filter((f) => f.name).sort((a, b) => Number(b.ready) - Number(a.ready) || a.level - b.level)[0];
+    game?.msg?.(fish ? `Bring a rod and select ${fish.name} at ${fish.water} (Fishing ${fish.level}).`
+      : "I don't know anywhere near to get one of those yet.", 'system');
+    return false;
+  }
   if (s.kind === 'node') return game.goToNearest(s.objIds);
   if (s.kind === 'shop' && s.obj) return game.goToObject(s.obj);
   game.msg?.(`You head for ${s.kind === 'shop' ? s.label : `the nearest ${s.label.toLowerCase()}`}.`, 'system');

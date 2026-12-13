@@ -3,6 +3,7 @@ import { recipeSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { COOKING } from '../data/cooking.js';
+import { fishingPool, tackleReason, TACKLE } from '../data/fishingWaters.js';
 import { resourceTier, workshopTier } from '../data/resourcelevels.js';
 import { clamp, weightedPick, randInt, aOrAn } from '../core/utils.js';
 import { TILE } from '../config.js';
@@ -83,6 +84,20 @@ export const trophyChance = (tb) => 0.02 * (1 + tb.find);
 export const TROPHY_XP_MULT = 3;
 /** ...and otherwise of a big catch: two fish, both paid. */
 export const bigCatchChance = (game, lvl, tb, baited = false, sb = yieldBonus(game)) => 0.05 + lvl * 0.0015 + (baited ? 0.05 : 0) + sb + tb.yield;
+
+const castSupply = (game) => TACKLE[game?.fishingTackle || 'grub']?.itemId;
+/** Baits improve big catches. A feather lure instead improves the unlock double. */
+export function usesFishingBait(game) {
+  const id = castSupply(game);
+  return !!id && id !== 'feather_lure';
+}
+
+/** The species actually landed determines XP, including in mixed schools. */
+export function fishCatchXp(game, def, pick, trophy = false) {
+  const base = trophy ? (pick.trophyXp ?? pick.xp * TROPHY_XP_MULT) : pick.xp;
+  const night = (pick.night ?? def.night) && game?.isNight?.();
+  return base * (night ? NIGHT_TREE_BONUS : 1) * specialtyRate(game, 'fish');
+}
 
 export function resolveWoodcut(game, action) {
   const { obj } = action;
@@ -237,53 +252,47 @@ export function resolveMine(game, action) {
 export function resolveFish(game, action) {
   const { obj } = action;
   const def = obj.def;
-  const tool = def.tool || 'net';
+  const tool = def.tool || 'rod';
   if (!game.hasTool(tool)) { game.msg(toolTooHighMsg(game, tool) || `You need ${aOrAn(FISH_TOOL_NAME[tool] || tool)} to fish here.`); return false; }
   const lvl = game.skills.level('fishing');
-  const eligible = def.catches.filter((c) => lvl >= c.level);
-  if (!eligible.length) { game.msg('You need a higher Fishing level to catch anything here.'); return false; }
+  // Snapshot before spending the final bait. A school belongs to this cast
+  // even when the next cast would require fresh supplies or a different lure.
+  const eligible = fishingPool(game, def);
+  if (!eligible.length) { game.msg(tackleReason(game, def) || 'You cannot catch anything here with this tackle.'); return false; }
+  if (action.releaseCatch && --action.releaseTicks > 0) return true;
+  const egi = game.fishingTackle === 'egi';
+  const oddity = !action.releaseCatch && !egi && Math.random() < 0.03;
+  // Bag contents never change the published odds. Only pay for a cast if
+  // the actual fish fits, and give the fish priority over incidental finds.
+  const pick = weightedPick(eligible);
+  if (!action.releaseCatch && game.inventory.canAdd(pick.id, 1) < 1) {
+    game.msg('Your inventory is too full to hold any more fish.'); return false;
+  }
+  const supply = castSupply(game), baited = usesFishingBait(game);
+  if (supply && !game.inventory.remove(supply, 1)) {
+    game.msg(tackleReason(game, def) || 'You are out of the selected tackle.'); return false;
+  }
   if (action.releaseCatch) {
-    if (--action.releaseTicks > 0) return true;
-    const pick = weightedPick(eligible);
     const fish = getItem(pick.id).name.replace(/^Raw /, '').toLowerCase();
     const at = objCenter(obj), points = awardStewardship(game, 'release');
-    game.skills.addXp('fishing', pick.xp, 'resource');
+    game.skills.addXp('fishing', fishCatchXp(game, def, pick), 'resource');
     game.spawnPoof(at.x, at.y, '#bfe3ff');
     game.bus.emit('sfx', 'gather:fishing');
     game.msg(`You release ${aOrAn(fish)} back into the water.${points ? ` +${points} Stewardship.` : ''}`);
     return false;
   }
-  if (!eligible.some((c) => game.inventory.canAdd(c.id, 1) > 0)) {
-    game.msg('Your inventory is too full to hold any more fish.'); return false;
-  }
-  const tb = toolBonus(game, tool);   // a better rod or harpoon: more big and trophy catches (tooltiers.js)
-  // Now and then you snag something else as well (never instead of a fish).
-  if (Math.random() < 0.03) fishOddity(game, obj);
-
-  const baited = game.inventory.count('fishing_bait') > 0;
-  const pick = weightedPick(eligible);
-  // Moonfish rise by moonlight: more XP at night (a bonus, never a lock).
-  const xpEach = (def.night && game.isNight() ? pick.xp * NIGHT_TREE_BONUS : pick.xp)
-    * (tool === 'harpoon' ? specialtyRate(game, 'harpoon') : 1);
+  const tb = toolBonus(game, tool);
   // Purely cosmetic: the hero's haul animation lands this very fish (heroanim.js).
   game.bus.emit('fishcatch', { id: pick.id, objId: obj.objId, action });
-  // Every cast catches a fish (life skills never fail).
-  {
-    if (baited) game.inventory.remove('fishing_bait', 1);
-    awardFieldFind(game, pick.id);
-    const fc = objCenter(obj);
-    const nm = getItem(pick.id).name.replace(/^Raw /, '').toLowerCase();
-    // Rare trophy catch: triple XP + a coin bonus.
-    if (Math.random() < trophyChance(tb)) {
-      game.inventory.add(pick.id, 1);
-      game.skills.addXp('fishing', xpEach * TROPHY_XP_MULT, 'resource');
-      game.bus.emit('sfx', 'gather:fishing');
-      game.inventory.add('coins', pick.trophyCoins ?? 50 + Math.round(pick.xp));
-      game.spawnSparkle(game.player, '#ffd24a', 14); game.spawnPoof(fc.x, fc.y, '#ffe79a');
-      game.msg(`A TROPHY catch! A magnificent ${nm}!`, 'level');
-      game.fishSchools?.onCatch(obj, pick.xp ? xpEach / pick.xp : 1, pick.id);   // maybe a whole school (fishschool.js)
-      return true;
-    }
+  const fc = objCenter(obj);
+  const nm = getItem(pick.id).name.replace(/^Raw /, '').toLowerCase();
+  if (Math.random() < trophyChance(tb)) {
+    game.inventory.add(pick.id, 1);
+    game.skills.addXp('fishing', fishCatchXp(game, def, pick, true), 'resource');
+    game.inventory.add('coins', pick.trophyCoins ?? 50 + Math.round(pick.xp));
+    game.spawnSparkle(game.player, '#ffd24a', 14); game.spawnPoof(fc.x, fc.y, '#ffe79a');
+    game.msg(`A TROPHY catch! A magnificent ${nm}!`, 'level');
+  } else {
     // A "big catch" reels in two at once — more likely at higher levels / with bait.
     // Once it is certain, a third fish can come too (EXTRA_AT_TOP), with no XP:
     // spots never run dry, so XP for it would lift Fishing's XP an hour past the
@@ -295,13 +304,15 @@ export function resolveFish(game, action) {
     const three = third > 0 && Math.random() < third && game.inventory.canAdd(pick.id, 3) >= 3;
     const n = big ? 2 : 1;
     game.inventory.add(pick.id, n + (three ? 1 : 0));
-    game.skills.addXp('fishing', xpEach * n, 'resource');
+    game.skills.addXp('fishing', fishCatchXp(game, def, pick) * n, 'resource');
     game.spawnPoof(fc.x, fc.y, '#bfe3ff');
-    game.bus.emit('sfx', 'gather:fishing');
     game.msg(three ? `A huge catch! You haul in three ${nm}.` : big ? `A big catch! You haul in two ${nm}.` : `You catch ${aOrAn(nm)}.`,
       'game', { kind: 'gather', name: nm, quantity: n + Number(three) });
-    game.fishSchools?.onCatch(obj, pick.xp ? xpEach / pick.xp : 1, pick.id);   // maybe a whole school (fishschool.js)
   }
+  game.bus.emit('sfx', 'gather:fishing');
+  game.fishSchools?.onCatch(obj, 1, pick.id, eligible);
+  if (!egi) awardFieldFind(game, pick.id);
+  if (oddity) fishOddity(game, obj);
   return true; // fishing spots never deplete
 }
 

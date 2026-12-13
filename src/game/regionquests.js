@@ -183,6 +183,7 @@ export function regionGuide(game, id) {
       if (l.townErrand && (left <= 0 || alternativeReady(game, st.alternative))) return talk(recipient, `Hand in to ${getNpc(recipient).name}`);
       if (left <= 0) return talk(recipient, `${st.text} (${st.qty}/${st.qty})`);
       for (const v of st.via) {
+        if (v.fish && inv(v.fish) < left) return game._fishQuest(v.obj, v.fish, left, st.text);
         if (v.need) {
           const needed = v.qty ?? left;
           if (inv(v.need) < needed) return { kind: 'obj', objId: v.obj, ...local,

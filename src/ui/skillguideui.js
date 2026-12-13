@@ -36,6 +36,8 @@ import { goToSource, nearestShopkeeper } from '../game/encyclopedia.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { growTicks, unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, UNLOCK_LEVELS, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
 import { STATION_BY_ID } from '../data/transport.js';
+import { TACKLE, tackleReason } from '../data/fishingWaters.js';
+import { fishCatchXp } from '../game/skilling.js';
 import { toolLadder } from '../game/tools.js';
 import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEVEL_HAUL_TOP, LEVEL_HAUL_SURE } from '../game/levelhaul.js';
 import { MAX_LEVEL, levelProgress, maxLevelFor, xpToNext } from '../data/xp.js';
@@ -43,7 +45,7 @@ import { xpRate, actionXp, miningOdds } from '../game/xprate.js';
 import { xpText } from '../game/skillset.js';
 import { rememberViewportRows } from './slotgrid.js';
 import {
-  SKILL_GUIDES, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, guideEntries, patchToTend, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
+  SKILL_GUIDES, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, fishRequirement, fishingSource, guideEntries, patchToTend, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
   gatherXpUnit, recipeXpUnit, regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras, recipeToolsFor,
 } from '../game/skillguide.js';
 
@@ -144,6 +146,7 @@ const XPH_COUNTS = {
 };
 export function xpHourNote(skill) {
   const tooled = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology'].includes(skill);
+  if (skill === 'fishing') return '<div class="modal-hint sgx-xph-note"><b>XP per fish</b> averages ordinary catches using the percentages shown. <b>≈ xp/hr</b> assumes enough of your selected tackle and the current day or night conditions for an hour. It includes your rod bonuses, big catches, trophies, whole schools, bonus hauls, lucky finds and streaks. Golden hours and rested XP come on top.</div>';
   if (skill === 'mining') return '<div class="modal-hint sgx-xph-note"><b>XP per swing</b> is the regular reward. <b>≈ xp/hr</b> estimates one rock type with your best usable pickaxe, including whole seams, bonus gems, hauls, streaks, lucky finds, walking and respawns. You can earn more per hour at lower-level rocks because whole seams are more likely. Seam odds apply when ore remains after the swing. Only the first bonus gem adds XP.</div>';
   if (skill === 'farming') return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> covers shared beds with Auto Gather. It counts ${XPH_COUNTS[skill]}. Seeded crops show XP for planting and each crop harvested.</div>`;
   return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> estimates a steady hour at your current level${tooled ? ' with Auto Gather and the best tool you carry' : ''}.`
@@ -151,24 +154,42 @@ export function xpHourNote(skill) {
 }
 
 function sourceXpBadge(game, s) {
+  if (s.skill === 'fishing' && !s.available) return '';
   return unitXpBadge(actionXp(game, s), gatherXpUnit[s.skill] || 'each');
+}
+
+function fishAvailability(game, s, g) {
+  const parts = [];
+  if (g.chance) parts.push(dropPercent(g.chance));
+  else {
+    const option = fishRequirement(game, s, g);
+    if (option?.level > game.skills.level('fishing')) parts.push('Lv ' + formatNumber(option.level));
+    if (option && option.key !== s.tackle) parts.push('Try ' + option.name);
+  }
+  if (g.night) parts.push(g.chance && game.isNight?.() ? 'Night bonus active' : 'Night bonus');
+  return parts.join(' · ');
 }
 
 function sourceRowHTML(game, s, st) {
   const lvl = game.skills.level(s.skill);
-  const ok = lvl >= s.level;
-  const picking = PICK_SKILLS.has(s.skill) && ok && s.objIds;
+  const fish = s.skill === 'fishing';
+  const ok = lvl >= s.level && (!fish || s.available);
+  const picking = PICK_SKILLS.has(s.skill) && s.objIds && (ok || fish && s.objIds.some((id) => game.gatherPicks.has(id)));
   const ticked = picking && s.objIds.every((id) => game.gatherPicks.has(id));
   const def = s.objIds && OBJECTS[s.objIds[0]];
   const respawn = def?.type === 'stall' ? stallRestockTicks(game, def) : s.respawn;
   const reclaim = def?.type === 'reclaim';
   const odds = def?.type === 'rock' ? miningOdds(game, def) : null;
-  const facts = [s.tool && `needs ${TOOL_NAMES[s.tool] || s.tool}`,
+  const facts = [fish && esc(s.water), fish && esc(s.reason || TACKLE[s.tackle].name), s.tool && `needs ${TOOL_NAMES[s.tool] || s.tool}`,
     respawn !== undefined && s.objIds && s.skill !== 'agility' && (respawn ? `${reclaim ? 'restocks' : 'respawns'} in ${Math.round(respawn * 0.6)}s` : 'never runs dry'),
     s.lasts > 1 && (reclaim ? `${s.lasts} searches per site` : `about ${s.lasts} a node`),
     ok && odds?.seam > 0 && `${dropPercent(odds.seam)} whole seam`,
     ok && odds?.gem > 0 && `${dropPercent(odds.gem)} bonus gem`].filter(Boolean).join(' · ');
-  const gives = s.gives.map((g) => {
+  const catchHTML = (g) => `<span class="sgx-give sgx-fish${g.rare ? ' rare' : ''}">${itemBtn(g.id)}<i>${esc(fishAvailability(game, s, g))}</i></span>`;
+  const other = fish ? s.gives.filter((g) => !g.chance) : [];
+  const hidden = other.length && s.available && !st.search && st.filter !== 'next';
+  const gives = (fish ? s.gives.filter((g) => !hidden || g.chance).sort((a, b) => b.chance - a.chance) : s.gives).map((g) => {
+    if (fish) return catchHTML(g);
     const chance = odds ? odds.dropChance(g) : g.id === 'mark_of_grace' ? agilityMarkChance(game, g.chance) : g.chance;
     return `<span class="sgx-give${g.rare ? ' rare' : ''}">${itemBtn(g.id, qtyText(g.min || 1, g.max || 1))}<i>${chance >= 0.999 ? '' : chanceText(chance)}</i></span>`;
   }).join('');
@@ -176,8 +197,9 @@ function sourceRowHTML(game, s, st) {
   const spot = s.spot && s.spot !== s.name ? ` <small>at ${esc(aOrAn(s.spot.toLowerCase()))}</small>` : '';
   return `<div class="sg-row sgx-row${ok ? '' : ' locked'}">`
     + (picking ? `<label class="sg-pick" title="Auto gather this"><input type="checkbox" aria-label="Auto gather ${esc(s.name)}" data-pick="${esc(s.objIds.join(','))}"${ticked ? ' checked' : ''}></label>` : '')
-    + `<span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${spot} ${sourceXpBadge(game, s)}${xpHourBadge(game, s)}</b><span>${facts}${s.note && !s.spot ? ` · ${esc(s.note)}` : ''}</span>`
+    + `<span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${spot} ${sourceXpBadge(game, s)}${xpHourBadge(game, s)}</b><span>${facts}${s.note && !s.spot && !fish ? ` · ${esc(s.note)}` : ''}</span>`
     + (gives ? `<span class="sgx-gives">${gives}</span>` : '')
+    + (hidden ? `<details class="sgx-fish-more"><summary>Other catches (${other.length})</summary><span class="sgx-gives">${other.map(catchHTML).join('')}</span></details>` : '')
     + (where ? `<span class="sgx-where">&#128205; ${regionsText(where)}</span>` : '') + '</span>'
     + `<span class="sgx-btns">${s.objIds ? `<button type="button" class="wm-go" data-go="${esc(s.objIds.join(','))}"${ok ? '' : ' disabled'}>Go</button><button type="button" class="wm-go cx-map" data-map="${esc(s.objIds.join(','))}" data-label="${esc(s.name)}">Map</button>`
       : s.npcId ? `<button type="button" class="wm-go" data-npc="${esc(s.npcId)}">Go</button>` : ''}</span></div>`;
@@ -258,7 +280,7 @@ export function foldHTML(fold, key, title, summary, inner, open = true) {
 
 /** The places a skill's guide points to, one card each: [{ icon, name, level,
  *  sub, go, map, label }]. Stations (a furnace, a range), Woodcutting's groves
- *  and Mining's quarries (groves.js), and Fishing's kinds of spot (fishspots.js).
+ *  and Mining's quarries (groves.js), and Fishing's waters.
  *  `go`/`map` are the button data (data-go/data-map, or data-grove/data-gmap). */
 export function placeCards(game, skill) {
   const cards = [];
@@ -287,7 +309,8 @@ export function placeCards(game, skill) {
   }
   if (skill === 'fishing') {
     for (const f of fishSpotList(game)) {
-      cards.push({ icon: OBJECTS[f.objId]?.catches?.[0]?.id || null, name: f.name, level: f.level, sub: `${esc(f.tool)} · ${regionsText(f.regions, 2)}`,
+      const mix = f.reason || f.pool.map((c) => iname(c.id).replace(/^Raw /, '')).join(', ');
+      cards.push({ icon: f.pool[0]?.id || OBJECTS[f.objId].catches[0].id, name: f.name, level: f.level, sub: `${esc(f.water)} · ${esc(mix)} · ${regionsText(f.regions, 2)}`,
         go: `data-go="${esc(f.objId)}"`, map: `data-map="${esc(f.objId)}" data-label="${esc(f.name)}"` });
     }
   }
@@ -301,7 +324,7 @@ export function placesHTML(game, skill, fold = {}) {
   const cards = placeCards(game, skill);
   if (!cards.length) return '';
   const lvl = game.skills.level(skill);
-  const title = skill === 'fishing' ? 'Fishing spots' : skill === 'diving' ? 'Reefs' : skill === 'archaeology' ? 'Dig sites and the museum' : skill === 'woodcutting' ? 'Groves' : skill === 'mining' ? 'Quarries' : 'Where to go';
+  const title = skill === 'fishing' ? 'Fishing waters' : skill === 'diving' ? 'Reefs' : skill === 'archaeology' ? 'Dig sites and the museum' : skill === 'woodcutting' ? 'Groves' : skill === 'mining' ? 'Quarries' : 'Where to go';
   const html = '<div class="sgx-spots">' + cards.map((c) => {
     const locked = c.level > lvl;
     return `<div class="sgx-spot${locked ? ' locked' : ''}">`
@@ -375,6 +398,7 @@ export function toolLadderHTML(game, skill, rows = toolLadder(game, skill), requ
   const lv = game.skills.level(skill), lp = levelHaulPct(lv);
   const lvLine = `<div class="sgx-unlock on"><span class="sg-lvl">${lv}</span><span><b>Your level</b> <small>${Math.round(lp * 10) / 10}% chance of a bonus one with each haul (+${LEVEL_HAUL_PER}% a level to ${LEVEL_HAUL_CAP}% at level ${LEVEL_HAUL_CAP_LEVEL}, then slowly on to ${LEVEL_HAUL_TOP}% at level ${formatNumber(MAX_LEVEL)} and 100% at ${formatNumber(LEVEL_HAUL_SURE)})</small></span></div>`;
   const useText = skill === 'archaeology' ? 'Trowels speed up digging. You can also dig by hand.'
+    : skill === 'fishing' ? 'Carry a rod. Only the best tier among your usable rod, net, pot and harpoon gives bonuses.'
     : skill === 'diving' ? 'Dive gear gives you more breath. You can also dive without gear.'
     : 'The best tool you can use is selected from your gear and pack.';
   return `<div class="sgx-unlocks sgx-tools">${requirements}<div class="modal-hint">${useText}</div>${tiers.map((t) => {
@@ -435,10 +459,13 @@ export function skillListHTML(game, skill, st) {
         ...(recipe ? ['Seeded crops', iname(recipe.output.id)] : ['Shared beds'])].some((word) => word.toLowerCase().includes(t));
     }).map(({ source, recipe }) => () => source ? sourceRowHTML(game, source, st) : recipeRowHTML(game, recipe, { patches }));
   } else if (GATHER_SKILLS.includes(skill) && !CHECKIN_SKILLS.has(skill) && st.filter !== 'restore') {
-    let list = gatherSources().filter((s) => s.skill === skill);
-    if (t) list = list.filter((s) => s.name.toLowerCase().includes(t) || s.gives.some((g) => iname(g.id).toLowerCase().includes(t)) || regionsOf(game, s.objIds || []).some((z) => z.toLowerCase().includes(t)));
-    if (st.filter === 'now') list = list.filter((s) => s.level <= lvl && (!s.tool || game.hasTool(s.tool)));
-    if (st.filter === 'next') list = list.filter((s) => s.level > lvl);
+    let list = gatherSources(skill === 'fishing' ? game : null).filter((s) => s.skill === skill);
+    if (skill === 'fishing') list.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+    if (t) list = list.filter((s) => s.name.toLowerCase().includes(t) || s.water?.includes(t)
+      || s.gives.some((g) => (skill !== 'fishing' || st.filter !== 'now' || g.chance) && iname(g.id).toLowerCase().includes(t))
+      || regionsOf(game, s.objIds || []).some((z) => z.toLowerCase().includes(t)));
+    if (st.filter === 'now') list = list.filter((s) => s.available !== false && s.level <= lvl && (!s.tool || game.hasTool(s.tool)));
+    if (st.filter === 'next') list = list.filter((s) => s.level > lvl || (skill === 'fishing' && s.gives.some((g) => g.level > lvl)));
     rows = list.map((s) => () => sourceRowHTML(game, s, st));
   } else {
     let list = recipesFor(skill);   // (Archaeology's Restoring chip: its bench's recipes)
@@ -540,9 +567,22 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   const nodes = by('node').sort((a, b) => a.source.level - b.source.level);
   if (nodes.length) {
     const hours = nodes.some((n) => xpRate(game, n.source));
+    if (nodes.some((n) => n.source.skill === 'fishing')) from += fishingTackleHTML(game);
     from += `<h4>Gathered</h4>` + (hours ? '<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> estimates all XP at the source before temporary bonuses and the XP cap. Travel and waiting can vary.</div>' : '') + nodes.map((n) => {
       const s = n.source, ok = game.skills.level(s.skill) >= s.level;
       const zs = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : [];
+      if (s.skill === 'fishing') {
+        const water = fishingSource(game, s), g = water.gives.find((give) => give.id === id);
+        const def = OBJECTS[s.key], fish = def.catches.find((c) => c.id === (g.fromFish || id));
+        const baseXp = fishCatchXp(game, def, fish);
+        const xp = game.skills.xpAtLevel?.('fishing', baseXp, 'resource') ?? realXp(game, 'fishing', baseXp);
+        const status = [fishAvailability(game, water, g), water.reason].filter(Boolean).join(' · ');
+        const tackle = g.tackles.map((key) => TACKLE[key].name).join(', ');
+        return `<div class="sg-row sgx-row${g.chance ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(g.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}`
+          + ` <small>${esc(s.water)} · ${xpText(xp)} xp per fish · ${esc(status)}</small>${g.chance ? xpHourBadge(game, water) : ''}</b>`
+          + `<span>Rod · ${esc(tackle)} · &#128205; ${regionsText(zs)}</span></span>`
+          + sourceObjectButtons(s.objIds, s.name, { unlocked: g.chance > 0, tool: s.tool }) + '</div>';
+      }
       const chance = s.skill === 'mining' ? miningOdds(game, OBJECTS[s.key]).dropChance(s.gives.find((g) => g.id === id)) : n.chance;
       return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xpText(actionXp(game, s))} xp ${gatherXpUnit[s.skill] || 'each'}${chance < 0.999 ? ` · ${chanceText(chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpHourBadge(game, s)}</b>`
         + `<span>${s.tool ? `Needs ${esc(TOOL_NAMES[s.tool] || s.tool)} · ` : ''}&#128205; ${regionsText(zs)}</span></span>`
@@ -653,10 +693,15 @@ export function handleItemSourceAction(ui, d, { trigger, showStatus, returnTask 
       if (returnTask) ui.setSourceReturn?.(returnTask);
     } else showStatus?.('There is no route to this source right now. Check its location on the map.');
   };
-  if (d.gosrc) travel(() => goToSource(game, d.gosrc));
+  if (d.fishingTackle) ui.openFishingTackle?.(null, { back: ui.rememberModal?.(trigger) });
+  else if (d.gosrc) travel(() => goToSource(game, d.gosrc));
   else if (d.questgo) travel(() => game.questTravel(d.questgo));
   else if (d.go) {
-    if (d.gatherTool && !game.hasTool?.(d.gatherTool)) {
+    const def = OBJECTS[d.go], fish = def?.type === 'fishing';
+    const issue = fish && tackleReason(game, def);
+    if (issue) report(issue);
+    else if (fish && !game.hasTool('rod')) report('Bring a fishing rod you can use.');
+    else if (d.gatherTool && !game.hasTool?.(d.gatherTool)) {
       report(`Bring ${TOOL_NAMES[d.gatherTool] || d.gatherTool} you can use to gather here.`);
     } else travel(() => game.goToNearest(d.go.split(',')));
   } else if (d.tendMap) {
@@ -781,6 +826,13 @@ export function openItemSourcePanel(ui, itemId, { backLabel, onBack, returnTask 
 
 // ---------------- The window ----------------
 
+export function fishingTackleHTML(game) {
+  const tackle = TACKLE[game.fishingTackle || 'grub'];
+  const stock = tackle.itemId ? formatNumber(game.inventory.count(tackle.itemId)) + ' left' : 'Reusable';
+  return `<div class="sgx-howto"><button type="button" class="wm-go" data-fishing-tackle="1">Change tackle</button> `
+    + `<b>${esc(tackle.name)}</b> · ${stock} · ${esc(tackle.description)}</div>`;
+}
+
 /** Open a skill's guide (skill set) or the Resources index (skill null, maybe at an item). */
 export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = {}) {
   if (openIslandSkill(ui, skill, { back })) return;
@@ -882,7 +934,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     if (sk === 'hunter') body.insertAdjacentHTML('beforeend', HUNTER_START);
     if (sk === 'diving') body.insertAdjacentHTML('beforeend', DIVING_START);
     if (sk === 'archaeology') body.insertAdjacentHTML('beforeend', ARCHAEOLOGY_START);
-    if (sk === 'fishing') body.insertAdjacentHTML('beforeend',
+    if (sk === 'fishing') body.insertAdjacentHTML('beforeend', fishingTackleHTML(game) +
       '<div class="modal-hint">Release one fish at a spot you can use. While Neutral, you earn Stewardship points as well as Fishing XP. <button type="button" class="wm-go" data-release-fish="1">Catch and release</button></div>');
     if (sk === 'thieving') body.insertAdjacentHTML('beforeend', thiefPurseHTML(game));   // its coin perks (economyui.js)
     // The unlock and tool ladders fold away (closed at first): the owner found the
@@ -981,12 +1033,23 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       const modal = ui.modal;
       if (game.goToObject(obj, plant) && ui.modal === modal) ui.closeModal();
     }
+    else if (d.fishingTackle) {
+      const scroll = body.scrollTop;
+      // Returning after changing tackle needs fresh odds and buttons. Keep
+      // the player's current filters and scroll position through the trip.
+      ui.openFishingTackle(null, { back: () => {
+        for (const page of stack) delete page.nodes;
+        ui.openModal(titleFor(top()), render, { returnTask });
+        ui.modal.kind = 'skillguide';
+        ui.modal.guideClick = onClick;
+        body.scrollTop = scroll;
+        body.querySelector('[data-fishing-tackle]')?.focus({ preventScroll: true });
+      } });
+    }
     else if (d.releaseFish) {
-      const level = game.skills.level('fishing');
-      const ids = fishSpotList(game).filter(({ objId, level: needed }) =>
-        level >= needed && game.hasTool(OBJECTS[objId].tool || 'net')).map(({ objId }) => objId);
+      const ids = fishSpotList(game).filter(({ pool }) => pool.length && game.hasTool('rod')).map(({ objId }) => objId);
       if (ids.length) game.goToNearest(ids, (obj) => game.catchAndRelease(obj), { safe: true });
-      else game.msg('Bring a fishing tool you can use at your level to catch and release.', 'system');
+      else game.msg('Bring a rod and choose tackle that attracts fish at your level.', 'system');
     }
     else if (d.fire) { ui.closeModal(); ui.askFireLogs ? ui.askFireLogs(null) : game.startFiremaking(); }
     else if (d.purse) ui.openCoinPurse?.(d.purse);

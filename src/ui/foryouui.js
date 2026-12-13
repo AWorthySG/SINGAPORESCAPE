@@ -18,7 +18,7 @@ const where = (zs, n = 2) => (zs.length ? esc(zs.slice(0, n).join(', ')) + (zs.l
 
 function trainingXp(s) {
   const unit = s.island ? 'per run' : s.recipe ? recipeXpUnit(s.recipe) : gatherXpUnit[s.skill];
-  const each = `${xpText(s.each)} xp ${unit || 'each'}`;
+  const each = `${s.skill === 'fishing' ? 'avg ' : ''}${xpText(s.each)} xp ${unit || 'each'}`;
   const tending = s.repeat != null && s.repeat !== s.each ? ` · ${xpText(s.repeat)} xp per added log` : '';
   if (s.xph == null) return each + ' · lap bonus separate';
   const volume = s.recipe ? ` at ${formatNumber(ACTIONS_PER_HOUR)} ${s.recipe.kind === 'burn' ? 'logs' : s.recipe.output?.qty > 1 ? 'batches' : 'crafts'}` : '';
@@ -38,7 +38,7 @@ export function forYouHTML(game) {
     const s = !capped && trainingFor(game, skill, 1)[0];
     html += `<div class="ency-line ency-train"><span><b><span class="ency-link" role="button" tabindex="0" data-ency="skill:${esc(skill)}">${esc(SKILL_BY_ID[skill]?.name || skill)}</span> ${formatNumber(lvl)}</b>` +
       (s ? ` · ${esc(s.name)} <small>(lvl ${formatNumber(s.level)} · ${esc(trainingXp(s))}${s.regions.length ? ` · ${where(s.regions)}` : ''})</small>`
-        : capped ? ' <small>Max level · XP capped</small>' : ' <small>nothing at this level yet</small>') + '</span>' +
+        : capped ? ' <small>Max level · XP capped</small>' : skill === 'fishing' ? ' <small>Try a different bait or lure in Fishing.</small>' : ' <small>nothing at this level yet</small>') + '</span>' +
       (s?.objIds ? `<button type="button" class="wm-go" data-go="${esc(s.objIds.join(','))}">Go</button>` : s?.npcId ? `<button type="button" class="wm-go" data-npc="${esc(s.npcId)}">Go</button>` : '') + '</div>';
   }
   html += '</section>';

@@ -3650,8 +3650,8 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
   return drawObjectRaw(ctx, obj, cx, cy, time);
 }
 
-// Each kind of fishing spot holds one fish (fishspots.js), but most share one
-// of five pictures, so each spot shows its own fish: the painted item icon
+// Show a sample of the local species, changing while the fish is underwater.
+// The painted item icon
 // lies half-sunk in the water, bobbing, and every five to seven
 // seconds ducks under and leaps out in a short arc, turning with it and
 // heading the other way each time, with rings where it leaves and lands. Each
@@ -3665,7 +3665,7 @@ export const CATCH_FISH = 22;    // px across: the fish
 export const FISH_LEAP = 12;
 export const FISH_LEAP_EVERY = [5000, 7000];   // ms from one leap to the next
 const FISH_AT = [2, 5];   // its resting place in the water, from the tile's centre
-const FISH_AT_OWN = { arowana_pool: [2, 0] };   // (a walled pond holds its water higher)
+const FISH_AT_OWN = { arowana_pool: [2, 0], celestial_tarns: [2, 0] };   // (a walled pond holds its water higher)
 const LEAP_SPAN = 7;      // px it carries along
 const LEAP_MS = 520;      // ms in the air; its arc runs on a quarter of that under water at each end
 const LEAP_UNDER = 0.25;
@@ -3701,6 +3701,7 @@ function tileHash(x, y, salt) {
 export function fishLeap(x, y, time, still = false, out = {}) {
   const every = FISH_LEAP_EVERY[0] + (FISH_LEAP_EVERY[1] - FISH_LEAP_EVERY[0]) * tileHash(x, y, 1);
   const T = time + every * tileHash(x, y, 2), n = Math.floor(T / every), u = T - n * every;
+  out.cycle = n;
   const bob = Math.sin(time * 0.004 + x * 2.3 + y) * 0.8;
   out.dx = 0; out.lift = bob; out.turn = Math.sin(time * 0.0021 + x + y * 1.7) * 0.05; out.dir = 0; out.ring = -1; out.rx = 0;
   if (still === true) return out;
@@ -3748,7 +3749,13 @@ export function fishCalm(obj, school, time) {
 }
 const _fish = {};
 function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
-  const id = !obj.worldEvent && obj.def.catches?.[0]?.id;
+  const catches = obj.def.catches;
+  if (obj.worldEvent || !catches?.length) return;
+  const f = low ? null : fishLeap(obj.x, obj.y, time, still, _fish);
+  // Keep the same badge in reduced motion and during a visiting school.
+  if (!low && still !== true && !still?.on) obj._fishCycle = f.cycle;
+  const index = ((obj._fishCycle + obj.x + obj.y) >>> 0) % catches.length;
+  const id = catches[index].id;
   const img = id && itemIconImage(id);
   if (!img || !img.complete || !img.naturalWidth) return;
   const fish = worldCutout(img);
@@ -3763,7 +3770,7 @@ function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
     ctx.restore();
     return;
   }
-  const f = fishLeap(obj.x, obj.y, time, still, _fish), s = CATCH_FISH;
+  const s = CATCH_FISH;
   // Its place in the water, riding the swell with the spot's picture (drawWorldArt).
   const at = FISH_AT_OWN[obj.objId] || FISH_AT;
   const x = cx + at[0], w = cy + at[1] + Math.sin(time * 0.003 + obj.x + obj.y * 0.7) * 1.2;   // w: the water line

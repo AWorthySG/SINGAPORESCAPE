@@ -299,8 +299,11 @@ test('Stewardship comes from conservation work while Neutral and its perks rest 
 
 test('catch and release trains Fishing once and adds Stewardship without keeping the fish', () => {
   const g = newGame();
-  g.inventory.add('net', 1);
-  const spot = g.world.objects.find((o) => o.objId === 'fishing_spot');
+  g.inventory.add('fishing_rod', 1);
+  g.inventory.add('fishing_bait', 2);
+  g.inventory.add('feather_lure', 1);
+  g.fishingTackle = 'worm';
+  const spot = g.world.objects.find((o) => o.objId === 'sentosa_coast');
   const p = g.player;
   p.stopNow();
   p.x = p.tx = spot.x;
@@ -308,7 +311,10 @@ test('catch and release trains Fishing once and adds Stewardship without keeping
   const before = g.skills.xp.fishing;
   assert.ok(g.catchAndRelease(spot));
   g.resolvePlayerAction();
+  assert.equal(g.inventory.count('fishing_bait'), 2);
   g.resolvePlayerAction();
+  assert.equal(g.inventory.count('fishing_bait'), 1);
+  assert.equal(g.inventory.count('feather_lure'), 1);
   assert.ok(g.skills.xp.fishing > before);
   assert.equal(g.culling.steward, C.STEWARDSHIP_WORK.release);
   assert.ok(spot.def.catches.every(({ id }) => !g.inventory.count(id)));

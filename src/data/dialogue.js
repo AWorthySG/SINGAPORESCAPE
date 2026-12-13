@@ -45,7 +45,7 @@ export const DIALOGUES = {
     },
     provisions: {
       speaker: 'Kampong Guide',
-      text: `The kampung is hungry, lah! You can net salmon in Marina Bay at Fishing ${resourceLevel(30)} and grill them at Cooking ${resourceLevel(25)}. Bring me 10 cooked salmon and I’ll pay well.`,
+      text: `The kampung is hungry, lah! Try a soft plastic grub at Pulau Ubin’s stocked quarry from Fishing ${resourceLevel(30)} and grill the salmon at Cooking ${resourceLevel(25)}. Bring me 10 cooked salmon and I’ll pay well.`,
       options: [
         { label: "I'll bring the salmon.", next: 'start', action: 'provisionsStart' },
         { label: 'Maybe later.', next: 'start' },

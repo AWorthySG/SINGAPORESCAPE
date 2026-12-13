@@ -18,12 +18,14 @@ export function canUseTool(game, id) {
   return (game?.skills?.level?.(it.toolSkill) ?? 1) >= it.toolLevel;
 }
 
-/** The ids of every tool of `tag` the player wields or carries. */
-function carried(game, tag) {
+/** The ids of every tool of `tag` the player wields or carries, optionally
+ *  including other tool kinds that can contribute a bonus to the same skill. */
+function carried(game, tag, skill = null) {
   const out = [];
+  const matches = (id) => ITEMS[id]?.tool === tag || (skill && ITEMS[id]?.toolSkill === skill);
   const w = game?.equipment?.get?.('weapon');
-  if (w && ITEMS[w]?.tool === tag) out.push(w);
-  for (const s of game?.inventory?.slots || []) if (s && ITEMS[s.id]?.tool === tag) out.push(s.id);
+  if (w && matches(w)) out.push(w);
+  for (const s of game?.inventory?.slots || []) if (s && matches(s.id)) out.push(s.id);
   return out;
 }
 
@@ -36,11 +38,27 @@ export function bestTool(game, tag) {
   return best;
 }
 
+// A rod is always needed to cast. Players who upgraded other fishing gear
+// keep the benefit of the strongest usable tier, without stacking bonuses or
+// changing the rod shown in the player's hands.
+export function toolBonusSource(game, tag) {
+  if (tag !== 'rod') return bestTool(game, tag);
+  let rod = null, support = null;
+  for (const id of carried(game, tag, 'fishing')) {
+    if (!canUseTool(game, id)) continue;
+    const it = ITEMS[id];
+    if (it.tool === 'rod') {
+      if (!rod || it.toolTier > ITEMS[rod].toolTier) rod = id;
+    } else if (!support || it.toolTier > ITEMS[support].toolTier) support = id;
+  }
+  return rod && support && ITEMS[support].toolTier > ITEMS[rod].toolTier ? support : rod;
+}
+
 /** What the tool in use gives: its tier's { speed, yield, find } (zero without a tiered one). */
 const NONE = { speed: 0, yield: 0, find: 0 };
 export function toolBonus(game, tag) {
   if (!TOOL_KIND[tag] && tag !== DIVE_TAG && tag !== DIG_TAG) return NONE;
-  const id = bestTool(game, tag);
+  const id = toolBonusSource(game, tag);
   return id ? TOOL_TIERS[tierOf(ITEMS[id])] : NONE;
 }
 
@@ -49,7 +67,7 @@ export function actionToolTag(a) {
   switch (a?.type) {
     case 'woodcut': return 'axe';
     case 'mine': return 'pickaxe';
-    case 'fish': return a.obj?.def?.tool || 'net';
+    case 'fish': return a.obj?.def?.tool || 'rod';
     case 'hunt': return 'snare';
     case 'dive': return DIVE_TAG;
     case 'excavate': return DIG_TAG;
@@ -95,9 +113,10 @@ export function toolLadder(game, skill) {
     }
     return rows;
   }
+  const fishingBonus = skill === 'fishing' ? toolBonusSource(game, 'rod') : null;
   for (const K of TOOL_KINDS) {
     if (K.skill !== skill) continue;
-    const using = bestTool(game, K.tag);
+    const using = skill === 'fishing' ? fishingBonus : bestTool(game, K.tag);
     TOOL_TIERS.forEach((T, i) => {
       const id = toolId(K.tag, i);
       rows.push({ id, tag: K.tag, tier: i, level: T.level, bonus: toolBonusText(T) || 'the basic tool',

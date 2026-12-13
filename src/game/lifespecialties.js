@@ -17,7 +17,7 @@ export const LIFE_SPECIALTIES = {
   berserker: xp('Firemaking', 'burn-hardwood', 'burning hardwood logs'),
   juggernaut: xp('Construction', 'fire-brick', 'firing bricks'),
   gladiator: xp('Cooking', 'cook-meat', 'cooking meat'),
-  lancer: xp('Fishing', 'harpoon', 'fishing with a harpoon'),
+  lancer: xp('Fishing', 'fish', 'fishing'),
   brawler: xp('Agility', 'finish-lap', 'completing full obstacle courses'),
   samurai: xp('Smithing', 'forge-katana', 'forging katanas'),
   halberdier: xp('Construction', 'saw-plank', 'sawing planks'),

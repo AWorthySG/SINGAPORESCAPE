@@ -57,10 +57,9 @@ export function trainingFor(game, skill, n = 2) {
       .map((m) => ({ skill, name: m.name, level: m.level, xp: m.xp, each: m.xp, xph: Math.round(m.perHour), rough: false, island: true, regions: [] }));
   }
   const out = [];
-  const gather = gatherSources().filter((s) => s.skill === skill && s.level <= lvl && s.xp > 0);
+  const gather = gatherSources(skill === 'fishing' ? game : null).filter((s) => s.skill === skill && s.level <= lvl && s.xp > 0);
   for (const s of gather) {
-    // XP each alone put the rift eel (more a fish) above the dragon arowana,
-    // which pays more an hour: rank by the hour, as the guide shows it.
+    // Use the same hourly estimate and active tackle as the guide.
     const r = xpRate(game, s);
     // A course obstacle cannot be repeated until the lap is done. Sources
     // such as raincaps after a shower shouldn't displace repeatable brews.
@@ -81,7 +80,7 @@ export function trainingFor(game, skill, n = 2) {
   }
   const rank = skill === 'agility' ? 'each' : 'xph';
   out.sort((a, b) => b[rank] - a[rank] || b.level - a.level);
-  // One spot per node kind (a fishing spot lists each catch).
+  // One spot per node kind.
   const seen = new Set(), pick = [];
   for (const e of out) {
     const k = e.objIds ? e.objIds.join(',') + (e.recipe ? e.name : '') : e.npcId || e.name;

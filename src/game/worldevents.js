@@ -22,6 +22,8 @@ import { NPC, normalMonsterDef } from './npc.js';
 import { ALL_MONSTER_IDS, getNpc } from '../data/npcs.js';
 import { canInhabit, waterRange } from './habitats.js';
 import { OBJECTS } from '../data/objects.js';
+import { fishingWaterAt } from '../data/fishspots.js';
+import { fishingPool, WATER_SITES } from '../data/fishingWaters.js';
 import { getItem } from '../data/items.js';
 import { TERRAIN, zoneLevel } from '../data/world.js';
 import { findPath } from '../engine/pathfinding.js';
@@ -157,15 +159,25 @@ export class WorldEvents {
     });
   }
 
-  /** A water tile by the shore of zone z (an open land tile next to it). */
+  /** Look near a permanent spot, on the same water, using the player's
+   *  actual level and tackle. A shoal must have its own dry casting tile. */
   _shoreSpot(z) {
     const w = this.game.world;
-    for (let i = 0; i < 800; i++) {
-      const x = z.x0 + Math.floor(Math.random() * (z.x1 - z.x0 + 1)), y = z.y0 + Math.floor(Math.random() * (z.y1 - z.y0 + 1));
-      if (w.terrainAt(x, y) !== 2 || w.objectAt(x, y) || w.zoneAt(x, y) !== z) continue;   // 2: water
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (!w.isBlocked(x + dx, y + dy) && !w.objectAt(x + dx, y + dy)) return { x, y };
+    const banks = w.objectsIn(z.x0, z.y0, z.x1, z.y1).filter((o) => o.def.type === 'fishing'
+      && !o.worldEvent && w.zoneAt(o.x, o.y) === z && this._shoalBase(o.objId));
+    const open = (x, y) => !w.isBlocked(x, y) && w.terrainAt(x, y) !== TERRAIN.WATER;
+    while (banks.length) {
+      const [bank] = banks.splice(Math.floor(Math.random() * banks.length), 1);
+      const candidates = [];
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const x = bank.x + dx, y = bank.y + dy;
+        if (w.terrainAt(x, y) !== TERRAIN.WATER || w.objectAt(x, y) || w.boardwalkAt(x, y)
+          || w.zoneAt(x, y) !== z || fishingWaterAt(w, x, y) !== bank.objId) continue;
+        if (CARDINAL.some(([a, b]) => open(x + a, y + b) && !w.objectAt(x + a, y + b))) {
+          candidates.push({ x, y, base: bank.objId });
+        }
       }
+      if (candidates.length) return candidates[Math.floor(Math.random() * candidates.length)];
     }
     return null;
   }
@@ -312,27 +324,23 @@ export class WorldEvents {
     return false;
   }
 
-  /** The best fishing spot you can fish at now (tool in hand, a catch at your level). */
-  _shoalBase() {
-    const g = this.game, lvl = g.skills.level('fishing');
-    let best = null, bx = -1;
-    for (const [id, d] of Object.entries(OBJECTS)) {
-      if (d.type !== 'fishing' || d.night || !d.catches || !g.hasTool(d.tool || 'net')) continue;
-      const ok = d.catches.filter((c) => lvl >= c.level);
-      const top = ok.reduce((m, c) => Math.max(m, c.xp), -1);
-      if (ok.length && top > bx) { best = id; bx = top; }
-    }
-    return best;
+  /** The scheduler asks about any water. Placement checks a specific bank. */
+  _shoalBase(id) {
+    const g = this.game;
+    if (!g.hasTool('rod')) return null;
+    const eligible = (key) => fishingPool(g, OBJECTS[key]).length > 0;
+    return id ? (eligible(id) ? id : null) : Object.keys(WATER_SITES).find(eligible) || null;
   }
 
   _setup_shoal(ev, z) {
-    const g = this.game, base = this._shoalBase();
-    if (!base) return false;
-    const spot = this._shoreSpot(z);
+    const g = this.game, spot = this._shoreSpot(z);
     if (!spot) return false;
+    const { base } = spot;
     const d = OBJECTS[base];
-    const def = { ...d, name: 'Rare fish shoal', label: 'Shoal', examine: 'A glittering shoal of rare fish! Double XP while it lasts.',
-      catches: d.catches.map((c) => ({ ...c, xp: c.xp * SKILL_XP_MULT })), tint: 'saturate(1.8) brightness(1.15) hue-rotate(-20deg)', worldEvent: true };
+    const def = { ...d, name: 'Rare fish shoal', label: 'Shoal', examine: `A glittering shoal in ${d.name}. Double XP while it lasts.`,
+      catches: d.catches.map((c) => ({ ...c, xp: c.xp * SKILL_XP_MULT,
+        ...(c.trophyXp != null ? { trophyXp: c.trophyXp * SKILL_XP_MULT } : {}) })),
+      tint: 'saturate(1.8) brightness(1.15) hue-rotate(-20deg)', worldEvent: true };
     ev.objs.push(g.world.addObject(base, spot.x, spot.y, { def, worldEvent: true }));
     Object.assign(ev, { x: spot.x, y: spot.y, need: GATHER_GOAL, level: g.skills.level('fishing') });
     return true;

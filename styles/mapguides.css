@@ -41,6 +41,11 @@
   --mg-lift: 0 2px 0 rgb(20 32 43 / 20%);
 }
 
+.sgx-fish-more { margin-top: 4px; }
+.sgx-fish-more summary { cursor: pointer; font-size: var(--fs-xs); font-weight: 800; }
+.sgx-gives .sgx-fish { max-width: 100%; flex-wrap: wrap; }
+.sgx-gives .sgx-fish i { white-space: normal; overflow-wrap: anywhere; }
+
 /* ================= Life skills (quickbar.js openLife) ================= */
 /* Four cards a row on a desktop window, two on a phone. */
 #game-root #modal-body .life-grid {

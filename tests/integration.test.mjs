@@ -8,6 +8,7 @@ import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave, suppressSaves, BACKUP_KEY, IMPORT_BACKUP_KEY, snapshot, exportSaveCode, importSaveCode } from '../src/game/save.js';
 import { SAVE_KEY, XP_RATE, COMBAT_XP_RATE } from '../src/config.js';
 import { ITEMS } from '../src/data/items.js';
+import { fishingPool, selectCatches, TACKLE } from '../src/data/fishingWaters.js';
 import { getNpc, ALL_BOSS_IDS } from '../src/data/npcs.js';
 import { fieldBossId } from '../src/data/fieldEncounters.js';
 import { chebyshev } from '../src/core/utils.js';
@@ -1748,35 +1749,57 @@ test('boss "summon" adds are exempt from the aggro cap so the encounter mechanic
   assert.ok(adds.every((a) => a.target === game.player), 'summoned adds always join the fight, cap or not');
 });
 
-test('fishing: new spot types, tool gating, and freshwater/sea catches', async () => {
+function landSpecies(game, resolveFish, fish) {
+  const id = 'raw_' + fish;
+  for (const obj of game.world.objects) {
+    if (!obj.def.water || obj.def.type !== 'fishing' || !obj.def.catches.some(c => c.id === id)) continue;
+    for (const [rig, { itemId }] of Object.entries(TACKLE)) {
+      const pool = selectCatches(obj.def, rig, game.skills.level('fishing'));
+      const i = pool.findIndex(c => c.id === id);
+      if (i < 0) continue;
+      game.fishingTackle = rig;
+      if (itemId) game.inventory.add(itemId, 1);
+      // Aim at the centre of this species' interval on the weighted roll.
+      const sum = rows => rows.reduce((n, c) => n + c.weight, 0);
+      const aim = (sum(pool.slice(0, i)) + pool[i].weight / 2) / sum(pool);
+      const original = Math.random;
+      let skipOddity = rig !== 'egi';
+      Math.random = () => {
+        if (skipOddity) { skipOddity = false; return 0.99; }
+        return aim;
+      };
+      const before = game.inventory.count(id);
+      try { assert.ok(resolveFish(game, { obj })); } finally { Math.random = original; }
+      assert.ok(game.inventory.count(id) > before, id);
+      return;
+    }
+  }
+  assert.fail('No water and tackle for ' + id);
+}
+
+test('fishing requires a rod and chooses among eligible species in each water', async () => {
   globalThis.localStorage = fakeStorage();
   clearSave();
   const { resolveFish } = await import('../src/game/skilling.js');
   const game = new Game();
   game.start();
-  for (const id of ['fishing_spot', 'rod_spot', 'fishing_cage', 'harpoon_spot']) {
-    assert.ok(game.world.objects.some((o) => o.objId === id), `${id} is placed in the world`);
-  }
-  game.skills.xp.fishing = xpAtTier(35); // tuna
-
-  // Harpoon spots need a harpoon (not in the starter kit).
-  const harp = game.world.objects.find((o) => o.objId === 'harpoon_spot');
-  assert.ok(!game.hasTool('harpoon'), 'starter kit has no harpoon');
-  const seaIds = ['raw_tuna', 'raw_swordfish', 'raw_stingray', 'raw_shark', 'raw_manta_ray'];
-  const seaBefore = seaIds.reduce((s, id) => s + game.inventory.count(id), 0);
-  resolveFish(game, { obj: harp });
-  assert.equal(seaIds.reduce((s, id) => s + game.inventory.count(id), 0), seaBefore, 'no harpoon, no catch');
-  game.inventory.add('harpoon', 1);
-  for (let i = 0; i < 150; i++) resolveFish(game, { obj: harp });
-  assert.ok(seaIds.reduce((s, id) => s + game.inventory.count(id), 0) > seaBefore, 'harpoon catches sea fish');
-
-  // Rod spots use the starter fishing rod for freshwater fish.
   assert.ok(game.hasTool('rod'), 'starter kit includes a fishing rod');
-  const rod = game.world.objects.find((o) => o.objId === 'rod_spot');
-  const freshIds = ['raw_pike', 'raw_eel', 'raw_trout'];
-  const freshBefore = freshIds.reduce((s, id) => s + game.inventory.count(id), 0);
-  for (let i = 0; i < 150; i++) resolveFish(game, { obj: rod });
-  assert.ok(freshIds.reduce((s, id) => s + game.inventory.count(id), 0) > freshBefore, 'rod catches freshwater fish');
+  game.skills.xp.fishing = xpForLevel(30000);
+  const landed = [];
+  game.bus.on('fishcatch', ({ id }) => landed.push(id));
+  for (const water of ['freshwater', 'brackish', 'saltwater']) {
+    const obj = game.world.objects.find(o => o.def.water === water && fishingPool(game, o.def).length);
+    assert.ok(obj, water);
+    game.inventory.clear();
+    game.inventory.add('harpoon', 1);
+    assert.equal(resolveFish(game, { obj }), false);
+    game.inventory.add('fishing_rod', 1);
+    const ids = new Set(fishingPool(game, obj.def).map(c => c.id));
+    landed.length = 0;
+    for (let i = 0; i < 60; i++) assert.ok(resolveFish(game, { obj }));
+    assert.ok(new Set(landed).size >= 2);
+    assert.ok(landed.every(id => ids.has(id)));
+  }
 });
 
 test('every new fish is cookable', async () => {
@@ -1802,14 +1825,8 @@ test('Singapore fish species are defined, cookable, and catchable', async () => 
 
   const game = new Game();
   game.start();
-  game.skills.xp.fishing = xpAtTier(65); // giant trevally
-  // One fish to a spot (fishspots.js): each is caught at its own kind of spot.
-  for (const f of [...freshwater, ...saltwater]) {
-    const spot = game.world.objects.find((o) => o.def.type === 'fishing' && o.def.catches[0].id === `raw_${f}`);
-    assert.ok(spot, `${f} has a spot in the world`);
-    resolveFish(game, { obj: spot });
-    assert.ok(game.inventory.count(`raw_${f}`) > 0, `caught a ${f}`);
-  }
+  game.skills.xp.fishing = xpForLevel(30000);
+  for (const f of [...freshwater, ...saltwater]) landSpecies(game, resolveFish, f);
 });
 
 test('extra fish species, bait & treasure are defined and catchable', async () => {
@@ -1828,20 +1845,10 @@ test('extra fish species, bait & treasure are defined and catchable', async () =
     assert.ok(getItem(id), `${id} is defined`);
   }
 
-  // Catchable check: tally what fishing would add (don't actually fill the pack).
   const game = new Game();
   game.start();
-  game.skills.xp.fishing = xpAtTier(80); // Asian arowana
-  const tally = {};
-  game.inventory.add = (id, q = 1) => { tally[id] = (tally[id] || 0) + q; return q; };
-  game.inventory.canAdd = () => 99;
-  // One fish to a spot (fishspots.js): each extra species at its own kind of spot.
-  for (const f of extra) {
-    const spot = game.world.objects.find((o) => o.def.type === 'fishing' && o.def.catches[0].id === `raw_${f}`);
-    assert.ok(spot, `${f} has a spot in the world`);
-    resolveFish(game, { obj: spot });
-    assert.ok(tally[`raw_${f}`] > 0, `caught a ${f}`);
-  }
+  game.skills.xp.fishing = xpForLevel(30000);
+  for (const f of extra) landSpecies(game, resolveFish, f);
 });
 
 test('gathering lucky finds: woodcutting doubles/nests and mining doubles/gems', async () => {
@@ -6121,7 +6128,7 @@ test('the starter ring is safe: no ambushers near spawn, no Wilderness spill-ove
   // tiles of the nearest tree, copper and tin rocks and fishing spots.
   const near = (id) => game.world.objects.filter((o) => o.objId === id)
     .reduce((b, o) => (!b || chebyshev(o.x, o.y, rp.x, rp.y) < chebyshev(b.x, b.y, rp.x, rp.y) ? o : b), null);
-  const safe = [{ x: rp.x, y: rp.y, r: 30 }, ...['tree', 'copper_rock', 'tin_rock', 'fishing_spot', 'rod_spot'].map((id) => ({ ...near(id), r: 10 }))];
+  const safe = [{ x: rp.x, y: rp.y, r: 30 }, ...['tree', 'copper_rock', 'tin_rock', 'kampong_pond'].map((id) => ({ ...near(id), r: 10 }))];
   const ambushers = game.npcs.filter((n) => n.attackable && n.def.aggressive
     && safe.some((c) => chebyshev(n.spawnX, n.spawnY, c.x, c.y) <= c.r));
   assert.deepEqual(ambushers.map((n) => `${n.npcId}@${n.spawnX},${n.spawnY}`), []);
@@ -6187,8 +6194,8 @@ test("Cikgu Surya's fishing lesson points to the pond by town", async () => {
   // The nearest spot of that kind from the respawn point, as the journal's Go picks it.
   const spots = game.world.objects.filter((o) => o.objId === g.objId);
   const near = spots.reduce((b, o) => (!b || chebyshev(o.x, o.y, rp.x, rp.y) < chebyshev(b.x, b.y, rp.x, rp.y) ? o : b), null);
-  assert.ok(near && chebyshev(near.x, near.y, rp.x, rp.y) <= 20, `fishing lesson target ${near?.x},${near?.y} is near spawn`);
-  assert.ok(game.world.objects.some((o) => o.objId === 'rod_spot' && chebyshev(o.x, o.y, rp.x, rp.y) <= 25), 'a rod spot by town too');
+  assert.ok(near && fishingPool(game, near.def).some(c => c.id === 'raw_anchovy'), 'the lesson points to water where anchovies bite');
+  assert.ok(game.world.objects.some((o) => o.objId === 'kampong_pond' && chebyshev(o.x, o.y, rp.x, rp.y) <= 25), 'a rod spot by town too');
   // Go walks there from the respawn point.
   assert.ok(game.questTravel('life_skills'), 'Go finds the way to the pond');
 });
@@ -7388,7 +7395,7 @@ test('life skills never fail: woodcutting, fishing, mining, hunting, cooking, sm
     for (const [label, obj, fn] of [
       ['woodcutting', find((o) => o.objId === 'tree'), S.resolveWoodcut],
       ['mining', find((o) => o.objId === 'copper_rock'), S.resolveMine],
-      ['fishing', find((o) => o.objId === 'fishing_spot'), S.resolveFish],
+      ['fishing', find((o) => o.objId === 'kampong_pond'), S.resolveFish],
       ['hunting', find((o) => o.def?.type === 'hunt' && (o.def.level || 1) <= g.skills.level('hunter')), S.resolveHunt],
     ]) {
       assert.ok(obj, `a ${label} spot exists`);

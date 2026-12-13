@@ -18,6 +18,8 @@
 // sequence). Schools are not saved.
 
 import { getItem } from '../data/items.js';
+import { fishingPool } from '../data/fishingWaters.js';
+import { fishCatchXp } from './skilling.js';
 import { chebyshev } from '../core/utils.js';
 import { TILE } from '../config.js';
 import { recordFishHaul } from './fieldrecords.js';
@@ -96,9 +98,13 @@ export class FishSchools {
 
   tick() {
     const g = this.game, t = g.tickCount || 0;
-    // Schools that have stayed their time swim off.
+    // A change of tackle can also make a school unavailable. Don't let an
+    // unreachable school pin auto gather at that spot.
     if (this.list.length) {
-      for (const s of this.list.slice()) if (t >= s.until) this.leave(s, true);
+      for (const s of this.list.slice()) {
+        if (t >= s.until) this.leave(s, true);
+        else if (!fishingPool(g, s.obj.def).some((c) => c.id === s.fishId)) this.leave(s);
+      }
     }
     if (!FISH_SCHOOL.on) return;
     if (this.nextAt === null) { this.nextAt = t + this._between(SCHOOL_GAP); return; }
@@ -106,16 +112,16 @@ export class FishSchools {
     this.nextAt = t + (this.list.length < SCHOOL_MAX && this.spawn() ? this._between(SCHOOL_GAP) : RETRY);
   }
 
-  /** Fishing spots near you that a school could visit: ones your level can fish. */
+  /** Fishing spots near you with an eligible catch for your current tackle. */
   _spots() {
-    const g = this.game, p = g.playerTile(), lvl = g.skills.level('fishing'), out = [];
+    const g = this.game, p = g.playerTile(), out = [];
     const W = g.world, r = SCHOOL_NEAR;
     const near = [];
     if (W.objectsIn) W.objectsIn(p.x - r, p.y - r, p.x + r, p.y + r, near);
     else for (const o of W.objects) if (chebyshev(p.x, p.y, o.x, o.y) <= r) near.push(o);
     for (const o of near) {
       if (o.def?.type !== 'fishing' || !o.def.catches || this.at(o)) continue;
-      if (!o.def.catches.some((c) => (c.level || 1) <= lvl)) continue;
+      if (!fishingPool(g, o.def).length) continue;
       out.push(o);
     }
     return out;
@@ -136,10 +142,11 @@ export class FishSchools {
       }
       obj = spots[Math.floor(this.rand() * spots.length)];
     }
-    if (this.at(obj)) return this.at(obj);
-    const lvl = g.skills.level('fishing');
-    const ok = obj.def.catches.filter((c) => (c.level || 1) <= lvl);
-    const list = ok.length ? ok : obj.def.catches;
+    const list = fishingPool(g, obj.def);
+    const existing = this.at(obj);
+    if (existing && list.some((c) => c.id === existing.fishId)) return existing;
+    if (existing) this.leave(existing);
+    if (!list.length) return null;
     // One kind of fish to a school, rolled like a catch there (tuna more often than sharks).
     let r = this.rand() * list.reduce((n, c) => n + (c.weight || 1), 0);
     const fish = list.find((c) => (r -= c.weight || 1) < 0) || list[0];
@@ -159,7 +166,7 @@ export class FishSchools {
   /** Auto gather fishing a spot of the same kind close by moves to the school. */
   _autoFollow(s) {
     const g = this.game, a = g.player.action;
-    if (!g.autoGather || a?.type !== 'fish' || !a.obj || a.obj === s.obj || a.obj.objId !== s.obj.objId) return;
+    if (!g.autoGather || a?.type !== 'fish' || a.releaseCatch || !a.obj || a.obj === s.obj || a.obj.objId !== s.obj.objId) return;
     const p = g.playerTile();
     if (chebyshev(p.x, p.y, s.obj.x, s.obj.y) > SCHOOL_AUTO) return;
     if (g._gatherAt(s.obj)) g.msg('Auto gather follows the school.', 'system');
@@ -175,20 +182,23 @@ export class FishSchools {
     g.bus.emit('fishschool');
   }
 
-  /** A fish was just caught at `obj` (resolveFish); `xpMult` is what that
-   *  catch's XP was multiplied by (moonfish by moonlight), `caughtId` the fish.
+  /** A fish was just caught at `obj` (resolveFish). Use that cast's pool and
+   *  each school's own XP, even if the cast spent the last piece of bait.
    *  Now and then the whole school comes up in the net: a school passing the
    *  spot, or (at any spot) a school of the fish just hooked. Returns how many
    *  fish it added (0 if none). */
-  onCatch(obj, xpMult = 1, caughtId = null) {
+  onCatch(obj, xpMult = 1, caughtId = null, pool = fishingPool(this.game, obj.def)) {
     const g = this.game;
     const s = FISH_SCHOOL.on ? this.at(obj) : null;
+    const hooked = caughtId && pool.find((c) => c.id === caughtId);
+    if (caughtId && !hooked) return 0;
+    const passing = s && pool.find((c) => c.id === s.fishId);
+    if (s && !passing) this.leave(s);
     const lvl = g.skills.level('fishing');
-    const tb = toolBonus(g, obj.def.tool || 'net');
-    const required = (id) => obj.def.catches.find((c) => c.id === id)?.level;
-    if (s && this.rand() < passingSchoolChance(lvl, required(s.fishId))) {
+    const tb = toolBonus(g, obj.def.tool || 'rod');
+    if (passing && this.rand() < passingSchoolChance(lvl, passing.level)) {
       const want = s.remaining ?? passingSchoolSize(s.size, lvl, tb);
-      const n = this._net(obj, s.fishId, want, xpMult, false);
+      const n = this._net(obj, passing, want, xpMult, false);
       if (n) {
         s.remaining = want - n;
         if (s.remaining === 0) this.leave(s);
@@ -197,22 +207,22 @@ export class FishSchools {
     }
     // And at any spot (a school passing or not): now and then a whole school, as
     // often as a whole seam or tree (the owner's ask), of the fish you hooked.
-    if (!caughtId) return 0;
-    if (!schoolJackpot(tb.find, lvl, required(caughtId))) return 0;
-    return this._net(obj, caughtId, SEAM_MULT * this._between(WILD_STOCK), xpMult, true);
+    if (!hooked || !schoolJackpot(tb.find, lvl, hooked.level)) return 0;
+    return this._net(obj, hooked, SEAM_MULT * this._between(WILD_STOCK), xpMult, true);
   }
 
   /** Net up to `want` fish in a school of `fishId` at `obj`: into the bag,
    *  XP for each, and a splash. `wild`: no school
    *  was seen passing, it came up with the fish you hooked. Returns how many. */
-  _net(obj, fishId, want, xpMult, wild) {
+  _net(obj, pick, want, xpMult, wild) {
     const g = this.game;
+    const fishId = pick.id;
     const room = Math.min(want, g.inventory.canAdd(fishId, want));
     const n = room > 0 ? g.inventory.add(fishId, room) : 0;
     if (n <= 0) return 0;
     recordFishHaul(g, fishId, n);
     tallyWhole(fishId, n);   // never copied by an unlock double (skillunlocks.js)
-    const xpEach = (obj.def.catches.find((c) => c.id === fishId)?.xp || 0) * xpMult;
+    const xpEach = fishCatchXp(g, obj.def, pick) * xpMult;
     g.skills.addXp('fishing', xpEach * n, 'resource');
     if (wild || n === want) this.netted++;
     const name = getItem(fishId).name.replace(/^Raw /, '');

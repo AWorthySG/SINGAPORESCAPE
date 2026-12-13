@@ -524,6 +524,8 @@ body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: n
   font: 800 var(--lc-status) / 1 var(--font);
 }
 #game-root #life-current .lc-status i { flex: none; width: .65em; height: .65em; border-radius: 50%; background: #1f6e47; }
+#game-root #life-current[data-skill="fishing"] .lc-status { min-width: 0; max-width: 48%; }
+#game-root #life-current[data-skill="fishing"] .lc-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Life skills: an open book, the words on two lines and a chevron. */
 #game-root #life-actions #life-choose { flex: none; }
 #game-root #life-choose .lch-ic { flex: none; font-size: calc(var(--lc-icon) * .72); line-height: 1; }
@@ -572,6 +574,7 @@ body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: n
   #game-root #life-current .lc-txt { grid-area: txt; }
   #game-root #life-current .lc-skill { display: none; }
   #game-root #life-current .lc-status { grid-area: st; justify-self: start; padding: 2px 7px; }
+  #game-root #life-current[data-skill="fishing"] .lc-status { max-width: 100%; }
 }
 /* Turned phones: the cards join the top row between the HP card and the ⋯
    button (hud-touch.css places those). */

@@ -1,6 +1,5 @@
-// One fish to a spot (Nov 2026): every kind of fishing spot catches one
-// species, every species comes from one kind of spot, and the kinds are spread
-// over the world's regions (fishspots.js), so where you fish picks the fish.
+// Fishing uses local waters, leveled catch pools and selected tackle.
+import { WATER_SITES, TACKLE, selectCatches, siteLevel, fishingPool } from '../src/data/fishingWaters.js';
 import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,13 +10,8 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { COOKING } from '../src/game/skilling.js';
-import { TOOL_TIERS } from '../src/data/tooltiers.js';
 import { xpForLevel } from '../src/data/xp.js';
-import { FISH_SPOT_PLAN, MIXED_FISH_SPOTS } from '../src/data/fishspots.js';
-import { buildWorld, TERRAIN } from '../src/data/world.js';
-import { geographicWorld } from '../src/data/worldlayout.js';
 import { fishSpotList, guideEntries } from '../src/game/skillguide.js';
-import { gatheringTrip } from '../src/game/whatnext.js';
 import { worldArt, drawObjectSprite, fishLeap, fishCalm, CATCH_BADGE, CATCH_FISH, FISH_LEAP, FISH_LEAP_EVERY, FISH_FACING } from '../src/render/sprites.js';
 import { itemArtSrc } from '../src/render/icons.js';
 
@@ -38,7 +32,7 @@ function game() {
 }
 
 const SPOTS = Object.keys(OBJECTS).filter((id) => OBJECTS[id].type === 'fishing');
-// Every species with a dedicated fishing spot, including the endgame fisheries.
+// Historical fish and the new Egi target.
 const FISH = ['raw_anchovy', 'raw_sardine', 'raw_mackerel', 'raw_trout', 'raw_salmon', 'raw_tilapia', 'raw_climbing_perch', 'raw_ikan_keli',
   'raw_marble_goby', 'raw_pike', 'raw_peacock_bass', 'raw_belida', 'raw_eel', 'raw_speckled_temensis', 'raw_giant_snakehead', 'raw_arapaima',
   'raw_arowana', 'raw_red_snapper', 'raw_milkfish', 'raw_barramundi', 'raw_mangrove_jack', 'raw_queenfish', 'raw_red_drum', 'raw_golden_snapper',
@@ -46,28 +40,70 @@ const FISH = ['raw_anchovy', 'raw_sardine', 'raw_mackerel', 'raw_trout', 'raw_sa
   'raw_hybrid_grouper', 'raw_giant_trevally', 'raw_lobster', 'raw_grouper', 'raw_tuna', 'raw_swordfish', 'raw_stingray', 'raw_shark',
   'raw_manta_ray', 'raw_dorado', 'raw_bluefin_tuna', 'raw_sailfish', 'raw_moonfish', 'raw_rift_eel', 'raw_dragon_arowana',
   'raw_gourami', 'raw_striped_mullet', 'raw_rabbitfish', 'raw_tiger_barb', 'raw_sand_whiting', 'raw_glass_perchlet', 'raw_flower_crab', 'raw_empyrean_voidfin',
-  'raw_crescent_grunter', 'raw_longfin_squid'];
-const TOOLS = new Set(['net', 'rod', 'harpoon', 'lobster_pot']);
+  'raw_crescent_grunter', 'raw_longfin_squid', 'raw_bigfin_reef_squid'];
+const SQUID = 'raw_bigfin_reef_squid';
 
-test('every spot kind catches one species, and every fish comes from exactly one kind of spot', () => {
-  const from = new Map();
+test('each habitat has unique, obtainable catches with a consistent level and XP across waters', () => {
+  assert.deepEqual(new Set(SPOTS), new Set(Object.keys(WATER_SITES)));
+  const seen = new Map();
   for (const id of SPOTS) {
     const d = OBJECTS[id];
-    assert.equal(d.catches.length, 1, `${id} catches one species`);
-    const c = d.catches[0];
-    assert.ok(ITEMS[c.id]?.tags.includes('raw') && COOKING[c.id], `${id}: ${c.id} is a raw fish that cooks`);
-    assert.ok(TOOLS.has(d.tool), `${id} needs a real fishing tool (${d.tool})`);
-    assert.ok(d.name && d.label && d.verb && d.examine, `${id} has a name, label, verb and examine text`);
-    if (c.level > 1) assert.match(d.examine, new RegExp(`\\(Fishing ${c.level}\\)`), `${id}'s examine gives its level`);
-    // A spot without a picture of its own borrows one of the old spots' pictures.
-    assert.ok(worldArt().has(d.art || `obj-${id}`), `${id} has a picture`);
-    assert.ok(!from.has(c.id), `${c.id} comes from ${from.get(c.id)} and ${id}`);
-    from.set(c.id, id);
+    assert.equal(d.tool, 'rod');
+    assert.equal(d.catches.length, new Set(d.catches.map(c => c.id)).size);
+    assert.ok(d.catches.length >= 2 && d.name && d.label && d.verb && d.examine);
+    assert.ok(worldArt().has(d.art));
+    const possible = new Set(Object.keys(TACKLE).flatMap(key => selectCatches(d, key).map(c => c.id)));
+    for (const c of d.catches) {
+      assert.ok(possible.has(c.id), id + ' can yield ' + c.id);
+      assert.ok(ITEMS[c.id]?.tags.includes('raw') && COOKING[c.id]);
+      if (seen.has(c.id)) assert.deepEqual(c, seen.get(c.id));
+      seen.set(c.id, c);
+    }
   }
-  assert.deepEqual([...from.keys()].sort(), [...FISH].sort(), 'every fish has its one spot, and nothing else is caught');
-  // The old ids keep their headline catch: saves, quests and contracts name them.
-  for (const [id, fish] of [['fishing_spot', 'raw_anchovy'], ['rod_spot', 'raw_trout'], ['sea_rod_spot', 'raw_red_snapper'],
-    ['fishing_cage', 'raw_lobster'], ['harpoon_spot', 'raw_tuna']]) assert.equal(from.get(fish), id, `${fish} from ${id}`);
+  assert.deepEqual([...seen.keys()].sort(), [...FISH].sort());
+  const sorted = [...seen.values()].sort((a, b) => a.level - b.level);
+  for (const [i, c] of sorted.entries()) if (i) {
+    const prev = sorted[i - 1];
+    assert.ok(c.level === prev.level ? c.xp === prev.xp : c.xp > prev.xp, c.id);
+  }
+});
+
+test('only Egi can yield a single species, even part way through an unlock ladder', () => {
+  for (const [key, rig] of Object.entries(TACKLE)) {
+    const caught = new Set();
+    for (const id of SPOTS) {
+      const d = OBJECTS[id];
+      for (const level of new Set([1, ...d.catches.map(c => c.level), 30000])) {
+        const pool = selectCatches(d, key, level);
+        assert.equal(!!pool.length, level >= siteLevel(d, key), id + ' ' + key);
+        if (!pool.length) continue;
+        assert.ok(!rig.coastal || d.water !== 'freshwater');
+        for (const c of pool) {
+          assert.ok(c.weight > 0 && c.level <= level);
+          assert.equal(c.id === SQUID, key === 'egi');
+          caught.add(c.id);
+        }
+        if (key === 'egi') {
+          assert.equal(d.water, 'saltwater');
+          assert.deepEqual(pool.map(c => c.id), [SQUID]);
+        } else assert.ok(new Set(pool.map(c => c.id)).size >= 2);
+      }
+    }
+    assert.ok(key === 'egi' ? caught.size === 1 : caught.size > 1);
+  }
+  assert.deepEqual(SPOTS.filter(id => siteLevel(OBJECTS[id], 'egi') === 313).sort(),
+    ['hantu_lagoon', 'sentosa_coast', 'southern_islands']);
+});
+
+test('the starting grub works on both sides of the coast and empty bait never falls back', () => {
+  const g = { fishingTackle: 'grub', skills: { level: () => 1 }, inventory: { count: () => 0 } };
+  assert.deepEqual(fishingPool(g, OBJECTS.kampong_pond).map(c => c.id).sort(), ['raw_gourami', 'raw_tilapia']);
+  assert.deepEqual(fishingPool(g, OBJECTS.sentosa_coast).map(c => c.id).sort(), ['raw_anchovy', 'raw_sardine']);
+  g.fishingTackle = 'worm';
+  assert.deepEqual(fishingPool(g, OBJECTS.sentosa_coast), []);
+  g.inventory.count = () => 1;
+  assert.equal(fishingPool(g, OBJECTS.sentosa_coast).length, 2);
+  assert.deepEqual(fishingPool(g, OBJECTS.kampong_pond), []);
 });
 
 test('every spot kind remains on shore water you can walk up to', () => {
@@ -93,145 +129,42 @@ test('every spot kind remains on shore water you can walk up to', () => {
       assert.ok(N8.some(([dx, dy]) => W.inBounds(o.x + dx, o.y + dy) && seen[(o.y + dy) * W.width + o.x + dx]), `${id} at ${o.x},${o.y} can be reached`);
     }
   }
-  // The old mixed spots outside the plan's regions are only the town pond's two.
-  const planned = new Set(FISH_SPOT_PLAN.flatMap((p) => p.regions));
-  const left = W.objects.filter((o) => MIXED_FISH_SPOTS.includes(o.objId) && !planned.has(W.zoneAt(o.x, o.y)?.name));
-  assert.deepEqual(left.map((o) => o.objId).sort(), ['fishing_spot', 'rod_spot'], 'only the town pond is left as it was');
-  // The plan names real regions and real spots, each spot once.
-  const names = new Set(W.zones.map((z) => z.name)), kinds = FISH_SPOT_PLAN.flatMap((p) => p.spots);
-  for (const r of planned) assert.ok(names.has(r), `${r} is a region`);
-  for (const id of kinds) assert.equal(OBJECTS[id]?.type, 'fishing', `${id} is a fishing spot`);
-  assert.equal(new Set(kinds).size, kinds.length, 'each spot kind in one place in the plan');
 });
 
-test('the species are spread out: each keeps to a region or two, and no region has them all', () => {
-  const g = game(), W = g.world;
-  const regionsOf = new Map(), kindsIn = new Map();
-  for (const o of W.objects) {
-    if (OBJECTS[o.objId]?.type !== 'fishing') continue;
-    // (Regions the plan takes together, like MacRitchie and Bukit Timah, count as one place.)
-    const zn = W.zoneAt(o.x, o.y)?.name, z = FISH_SPOT_PLAN.find((p) => p.regions.includes(zn))?.regions.join(' and ') || zn || 'town pond';
-    if (!regionsOf.has(o.objId)) regionsOf.set(o.objId, new Set());
-    regionsOf.get(o.objId).add(z);
-    if (!kindsIn.has(z)) kindsIn.set(z, new Set());
-    kindsIn.get(z).add(o.objId);
-  }
-  for (const [id, zs] of regionsOf) assert.ok(zs.size <= 2, `${id} is in ${[...zs].join(', ')}`);
-  assert.ok(kindsIn.size >= 15, `fishing in ${kindsIn.size} regions`);
-  for (const [z, ids] of kindsIn) assert.ok(ids.size <= (z === 'Changi Coast' ? 8 : 7), `${z} has ${ids.size} kinds of spot`);
-  // Within a region, each kind keeps to its own stretch of shore rather than
-  // being dotted among the others: the middles of neighbouring kinds' stretches
-  // stand apart.
-  for (const plan of FISH_SPOT_PLAN) {
-    if (plan.spots.length < 2) continue;
-    const pts = (id) => W.objects.filter((o) => o.objId === id && plan.regions.includes(W.zoneAt(o.x, o.y)?.name));
-    const mid = (ps) => ({ x: ps.reduce((s, p) => s + p.x, 0) / ps.length, y: ps.reduce((s, p) => s + p.y, 0) / ps.length });
-    const centres = plan.spots.map((id) => mid(pts(id)));
-    for (let i = 1; i < centres.length; i++) {
-      assert.ok(Math.hypot(centres[i].x - centres[i - 1].x, centres[i].y - centres[i - 1].y) > 3, `${plan.spots[i]} has its own stretch, apart from ${plan.spots[i - 1]}`);
-    }
-  }
-});
-
-test('supplemental fisheries add safe shore spots and historical tiles still lead to their species', () => {
-  const sites = new Map([
-    ['gourami_spot', ['MacRitchie Reservoir', 5]],
-    ['striped_mullet_spot', ['Sungei Buloh Wetlands', 6]],
-    ['rabbitfish_spot', ['Southern Islands', 5]],
-    ['glass_perchlet_spot', ['Sungei Buloh Wetlands', 6]],
-    ['flower_crab_spot', ['Marina Bay', 6]],
-    ['empyrean_voidfin_spot', ['The Shadow Rift', 6]],
-    ['ubin_grunter_run', ['Pulau Ubin', 5]],
-    ['changi_squid_run', ['Changi Coast', 5]],
-  ]);
-  const g = new Game({ layout: 'singapore' });
-  g.start();
-  g.chooseStartingStyle('melee');
-  const old = geographicWorld(buildWorld()).objects.filter((o) => OBJECTS[o.objId].type === 'fishing');
-  const current = g.world.objects.filter((o) => o.def.type === 'fishing');
-  const added = new Set([...sites.keys(), 'tiger_barb_spot', 'sand_whiting_spot']);
-  // Training-site placement and compaction retain saved shoreline bookmarks.
-  // (A spot's gatheringOrigin is where the world was first authored, before
-  // the Singapore layout moved it, so it can't stand for the tile here.)
-  const kept = current.filter((o) => !added.has(o.objId)), found = new Set();
-  assert.ok(kept.length < old.length);
-  for (const o of old) {
-    const there = g.world.objectAt(o.x, o.y);
-    const now = there?.objId === o.objId ? there : g.world.gatheringNodeAtOrigin(o.x, o.y);
-    assert.equal(now?.objId, o.objId, `${o.objId} at ${o.x},${o.y} is kept`);
-    found.add(now);
-  }
-  assert.deepEqual(found, new Set(kept), 'old bookmarks resolve to every surviving spot');
-  for (const [id, [region, count]] of sites) {
-    const nodes = current.filter((o) => o.objId === id);
-    assert.ok(nodes.length >= 1 && nodes.length <= count, id);
-    for (const o of nodes) {
-      assert.equal(g.world.terrainAt(o.x, o.y), TERRAIN.WATER);
-      assert.equal(g.world.zoneAt(o.x, o.y)?.name, region);
-      assert.ok(gatheringTrip(g, o), `${id} at ${o.x},${o.y} has a protected route`);
-    }
-  }
-});
-
-// XP an hour at a spot, as a share: its fish's XP a cast, times the casts the
-// best tool for the level adds.
-function spotRate(id, lvl) {
-  const d = OBJECTS[id], speed = TOOL_TIERS.findLast((t) => t.level <= lvl).speed;
-  return d.catches[0].xp * (1 + speed / 100);
-}
-
-test('the Fishing ladder: each spot out-earns every spot below it, at its own unlock level', () => {
-  // Every cast catches and every spot casts at the same pace, so XP an hour
-  // follows XP a cast times the tool's speed (big and trophy catches come at the
-  // same rate everywhere at a level). NODE_XP_TUNE (objects.js) sets each spot.
-  const lvl = (id) => OBJECTS[id].catches[0].level;
-  for (const id of SPOTS) {
-    const L = lvl(id);
-    for (const below of SPOTS.filter((b) => lvl(b) < L)) {
-      assert.ok(spotRate(id, L) > spotRate(below, L), `${id} (${Math.round(spotRate(id, L))}) beats ${below} (${Math.round(spotRate(below, L))}) at ${L}`);
-    }
-  }
-});
-
-test('the Fishing guide lists every spot kind with its fish, level, tool and regions, with Go and Map', () => {
-  const g = game();
-  const list = fishSpotList(g);
-  assert.deepEqual(list.map((f) => f.objId).sort(), [...SPOTS].sort(), 'every spot kind is listed');
+test('the guide lists every placed water and species, including unavailable tackle choices', () => {
+  const g = game(), list = fishSpotList(g);
+  assert.deepEqual(list.map(f => f.objId).sort(), [...SPOTS].sort());
   for (const f of list) {
-    const d = OBJECTS[f.objId];
-    assert.equal(f.level, d.catches[0].level);
-    assert.ok(f.regions.length >= 1 && f.count >= 1, `${f.objId} is somewhere`);
-    assert.equal(f.count, g.world.objects.filter((o) => o.objId === f.objId).length);
-    assert.ok(f.text.includes(f.name) && f.text.includes(`level ${f.level}`) && f.text.includes(f.regions[0]), f.text);
+    assert.equal(f.count, g.world.objects.filter(o => o.objId === f.objId).length);
+    assert.deepEqual(f.pool, fishingPool(g, OBJECTS[f.objId]));
+    assert.ok(f.text.includes(f.name) && f.text.includes(f.water));
   }
-  for (let i = 1; i < list.length; i++) assert.ok(list[i].level >= list[i - 1].level, 'lowest first');
-  assert.ok(list.find((f) => f.objId === 'salmon_spot').text.includes('Marina Bay'), 'salmon in Marina Bay');
-  // The skill guide's own rows name the one spot each fish comes from.
   const rows = guideEntries('fishing');
-  for (const fish of FISH) assert.equal(rows.filter((e) => e.source?.gives[0].id === fish).length, 1, `${fish}: one row`);
-  // The window gives each kind Go and Map buttons, as it does the groves.
-  const ui = readFileSync(new URL('../src/ui/skillguideui.js', import.meta.url), 'utf8');
-  assert.match(ui, /fishSpotList\(game\)[\s\S]{0,400}data-go="\$\{esc\(f\.objId\)\}"[\s\S]{0,200}data-map="\$\{esc\(f\.objId\)\}"/);
+  for (const fish of FISH) assert.ok(rows.some(e => e.source?.gives.some(r => r.id === fish)), fish);
 });
 
-test('quests that ask for fish send you to the one spot that has them', () => {
+test('a fishing quest stops before spending the wrong bait and accepts a compatible lure', () => {
   const g = game();
   g.quests.island_provisions.state = 'active';
-  g.skills.xp.fishing = xpForLevel(40);
+  g.skills.xp.fishing = xpForLevel(313);
   for (const id of ['raw_salmon', 'salmon']) g.inventory.remove(id, g.inventory.count(id));
-  assert.equal(g.questGuide('island_provisions').objId, 'salmon_spot', 'salmon are netted at a salmon run');
+  const step = g.questGuide('island_provisions');
+  assert.equal(step.objId, 'ubin_quarry');
+  assert.ok(g.setFishingTackle('egi'));
+  assert.equal(g._questTackleReady(step), false);
+  assert.ok(g.setFishingTackle('grub'));
+  assert.ok(g._questTackleReady(step));
 });
 
-test('every spot kind\'s fish has a sticker of its own, so spots sharing a picture tell apart', () => {
+test('all local catches have a sticker and known orientations stay valid', () => {
   for (const id of SPOTS) {
     for (const { id: fish } of OBJECTS[id].catches) {
-      // Its own painted icon: never another fish's, recoloured (a borrowed sticker).
-      assert.equal(itemArtSrc(fish), `assets/icons/item-${fish}.webp`, `${id}: ${fish} has its own sticker`);
-      assert.ok(existsSync(new URL(`../assets/icons/item-${fish}.webp`, import.meta.url)), `${fish}'s sticker is on disk`);
+      const source = itemArtSrc(fish)?.split('?')[0];
+      assert.ok(source && existsSync(new URL('../' + source, import.meta.url)), fish);
     }
   }
   // The way each sticker faces (so it leaps head first) names only fish caught at spots.
-  const caught = new Set(SPOTS.map((id) => OBJECTS[id].catches[0].id));
+  const caught = new Set(SPOTS.flatMap(id => OBJECTS[id].catches.map(c => c.id)));
   for (const [fish, face] of Object.entries(FISH_FACING)) {
     assert.ok(caught.has(fish), `${fish} is caught at a spot`);
     assert.ok(['left', 'up'].includes(face), `${fish}: ${face}`);
@@ -337,7 +270,6 @@ test('a school coming or going lets a leap under way finish and the next begin f
 
 test('the fish is drawn as one sticker over its spot; low graphics keeps the little badge', () => {
   const src = readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
-  assert.match(src, /const id = !obj\.worldEvent && obj\.def\.catches\?\.\[0\]\?\.id;/, 'its one fish; not on a world event shoal');
   // The renderer passes the low-motion option and whether a school is at the spot.
   const rsrc = readFileSync(new URL('../src/render/renderer.js', import.meta.url), 'utf8');
   assert.match(rsrc, /const still = o\.def\.type === 'fishing' && \(calm \|\| fishCalm\(o, game\.fishSchools\?\.at\(o\), timeMs\)\);/);
@@ -383,28 +315,12 @@ test('the fish is drawn as one sticker over its spot; low graphics keeps the lit
   } finally { delete globalThis.Image; }
 });
 
-test('every fishing spot has a picture of its own (FS4, FS5), and the crabs move their CR-1 repaints', async () => {
-  // The Asian arowana pool was the last to borrow one (the freshwater rod's) until
-  // it was redrawn as a wild jungle pool; any spot listed here may still borrow.
-  const WAITING = {};
-  const pics = new Map();
+test('water art uses registered game assets, and the crabs move their repaints', async () => {
   for (const id of SPOTS) {
-    const d = OBJECTS[id], key = d.art || `obj-${id}`;
-    assert.equal(d.art, WAITING[id], `${id} ${WAITING[id] ? 'borrows ' + WAITING[id] : 'has no borrowed picture'}`);
-    assert.ok(!d.tint && worldArt().has(key), `${id}: ${key} is registered`);
-    const file = new URL(`../assets/world/${key}.webp`, import.meta.url);
-    assert.ok(existsSync(file), `${key} is on disk`);
-    if (!WAITING[id]) {
-      const bytes = readFileSync(file).toString('base64');
-      assert.ok(!pics.has(bytes), `${id} and ${pics.get(bytes)} share a painting`);
-      pics.set(bytes, id);
-    }
-    if (key !== `obj-${id}`) assert.ok(!worldArt().has(`obj-${id}`), `${id} has no unused picture of its own`);
+    const key = OBJECTS[id].art;
+    assert.ok(worldArt().has(key));
+    assert.ok(existsSync(new URL('../assets/world/' + key + '.webp', import.meta.url)));
   }
-  assert.ok(pics.size >= 45, `${pics.size} spots with pictures of their own`);
-  assert.equal(OBJECTS.asian_arowana_spot.art, undefined, 'the Asian arowana pool has its own picture');
-  assert.notEqual(readFileSync(new URL('../assets/world/obj-asian_arowana_spot.webp', import.meta.url)).toString('base64'),
-    readFileSync(new URL('../assets/world/obj-arowana_pool.webp', import.meta.url)).toString('base64'), 'not the endgame Arowana pool\'s');
   // The mud crab's old parts were cut from the old green crab and retired; CRR-1 and
   // CRR-2 cut the repaints themselves into parts, so both crabs walk and snap again.
   const { CREATURE_RIGS } = await import('../src/render/creatureRigs.js');

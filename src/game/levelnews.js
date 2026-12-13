@@ -25,7 +25,10 @@ function gearReqs() {
  *  class can wear, and only once every other skill it asks for is met too. */
 export function levelNews(game, skill, from, to) {
   const opened = (lvl) => lvl > from && lvl <= to;
-  const gather = [...new Set(gatherSources().filter((s) => s.skill === skill && opened(s.level)).map((s) => s.name))];
+  const gather = [...new Set(gatherSources().filter((s) => s.skill === skill).flatMap((s) => {
+    if (skill === 'fishing') return s.gives.filter((g) => !g.rare && opened(g.level)).map((g) => ITEMS[g.id].name);
+    return opened(s.level) ? [s.name] : [];
+  }))];
   const make = [...new Set(allRecipes().filter((r) => r.skill === skill && opened(r.level) && r.kind !== 'bury').map(recipeLabel))];
   const gear = [];
   for (const g of gearReqs()) {

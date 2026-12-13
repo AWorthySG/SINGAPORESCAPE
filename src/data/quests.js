@@ -80,7 +80,7 @@ export const QUESTS = [
   },
   {
     id: 'island_provisions', name: 'Island Provisions', qp: 1,
-    desc: `Bring 10 cooked salmon to the Kampong Guide. Net salmon at Fishing ${resourceLevel(30)} and grill them at Cooking ${resourceLevel(25)}.`,
+    desc: `Bring 10 cooked salmon to the Kampong Guide. Fish with a soft plastic grub at Pulau Ubin’s stocked quarry from Fishing ${resourceLevel(30)} and grill the salmon at Cooking ${resourceLevel(25)}.`,
     progress: (g) => g.quests.island_provisions.state === 'active' ? `${Math.min(g.inventory.count('salmon'), 10)}/10 salmon` : '',
   },
   {

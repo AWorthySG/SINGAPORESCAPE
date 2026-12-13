@@ -60,6 +60,7 @@ export const COOKING = {
   raw_flower_crab: { result: 'chilli_flower_crab', level: 59, xp: 185, burnStop: 87 },
   raw_crescent_grunter: { result: 'grilled_crescent_grunter', level: 48, xp: 139, burnStop: 77 },
   raw_longfin_squid: { result: 'grilled_longfin_squid', level: 64, xp: 177, burnStop: 87 },
+  raw_bigfin_reef_squid: { result: 'grilled_bigfin_reef_squid', level: 35, xp: 99, burnStop: 63 },
   // Hunter game
   raw_venison: { result: 'venison', level: 35, xp: 105, burnStop: 66 },
   raw_boar_meat: { result: 'boar_steak', level: 50, xp: 145, burnStop: 78 },

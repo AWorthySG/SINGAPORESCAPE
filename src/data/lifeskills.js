@@ -38,7 +38,7 @@ export const LIFE_STAGES = [
   },
   {
     skill: 'fishing', name: 'Fishing',
-    teach: 'Time to fish. Take your net to a fishing spot at the pond just south of town and bring me 5 raw anchovies.',
+    teach: 'Take your fishing rod to Sentosa beach and bring me 5 raw anchovies. Use the soft plastic grub in Fishing → Bait & lures. Sardines bite there too!',
     need: { item: 'raw_anchovy', qty: 5 },
     reward: { xp: 320, coins: 150 },
   },
@@ -87,7 +87,7 @@ export const LIFE_STAGES_ADV = [
   },
   {
     skill: 'fishing', name: 'Fishing',
-    teach: `From Fishing ${resourceLevel(20)}, take your rod to a trout pool and bring me 5 raw trout.`,
+    teach: `From Fishing ${resourceLevel(20)}, cast a soft plastic grub at the stocked pond south of town. Bring me 5 raw trout.`,
     need: { item: 'raw_trout', qty: 5 },
     reward: { xp: 900, coins: 400 },
   },

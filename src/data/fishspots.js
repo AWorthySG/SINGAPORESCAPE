@@ -1,7 +1,7 @@
-// Where each fish is caught. Every fishing spot holds one species (objects.js),
-// so the player picks a fish by where they go: anchovies and tilapia by
-// MacRitchie, mangrove fish in the Sungei Buloh wetlands, reef fish round the
-// Southern Islands, mantas off the Tuas wharves, and so on.
+// Keep the original species ids during procedural placement. The terrain,
+// encounter and safety passes use those ids and their original levels to
+// choose sites. assignFishingWaters replaces them with local water bodies
+// after the last of those passes, including relocated and supplemental spots.
 //
 // world.js lays the spots out as it always has (five old mixed kinds: net, rod,
 // coastal rod, cage and harpoon), then calls assignFishSpots() once everything
@@ -13,7 +13,7 @@
 // (Most endgame spots have their own fisheries in world.js and
 // the town pond south of Kampong Glam keeps its anchovy shoal and trout pool.)
 
-import { getObject } from './objects.js';
+import { getObject, legacyWaterId } from './objects.js';
 
 // The old mixed spots, which world.js places and this file shares out.
 export const MIXED_FISH_SPOTS = ['fishing_spot', 'rod_spot', 'sea_rod_spot', 'fishing_cage', 'harpoon_spot'];
@@ -139,4 +139,120 @@ export function assignFishSpots({ objects, zones }) {
       for (let c = 0; c < each + (n < extra ? 1 : 0); c++) mine[i++].objId = objId;
     });
   }
+}
+
+// Coordinates below refer to the authored map, before its districts are
+// rearranged into Singapore. One district can have several unrelated banks.
+// The town's pond also lies just outside the original Kampong Glam zone.
+const DISTRICT_WATER = {
+  'MacRitchie Reservoir': 'macritchie_reservoir',
+  'Bukit Timah': 'macritchie_reservoir',
+  'Sentosa Beach': 'sentosa_coast',
+  'Sungei Buloh Wetlands': 'sungei_buloh',
+  'Changi Coast': 'changi_coast',
+  'Pulau Hantu': 'hantu_lagoon',
+  'Wraith Run, Pulau Hantu': 'hantu_lagoon',
+  'Southern Islands': 'southern_islands',
+  'Tuas Docklands': 'tuas_harbour',
+  'The Shadow Rift': 'shadow_pools',
+  'The Celestial Peaks': 'celestial_tarns',
+};
+
+export function fishingWaterAt(world, x, y) {
+  const p = world.legacyTile({ x, y });
+  const inside = (left, top, right, bottom) => p.x >= left && p.x <= right && p.y >= top && p.y <= bottom;
+  const zone = world.zoneAt(x, y)?.name;
+  if ((!zone || zone === 'Kampong Glam') && inside(62, 69, 67, 72)) return 'kampong_pond';
+  switch (zone) {
+    case 'Pulau Ubin': return inside(170, 65, 186, 79) ? 'ubin_quarry' : 'ubin_coast';
+    case 'Marina Bay': return inside(177, 167, 211, 189) ? 'marina_reservoir' : 'marina_coast';
+    case 'Coney Island': return inside(336, 153, 352, 167) ? 'coney_pond' : 'coney_coast';
+    // Only inland water counts as lake or reservoir. Generation can also
+    // put an old spot on the open sea along the outer edges of these parcels.
+    case 'Gardens by the Bay':
+      return inside(315, 27, 341, 45) || inside(357, 64, 379, 80) ? 'gardens_lakes' : null;
+    case 'Punggol Waterway':
+      return inside(484, 14, 516, 32) || inside(403, 54, 533, 89) ? 'punggol_waterway' : null;
+    case 'Kranji Farmlands': return inside(404, 90, 522, 179) ? 'kranji_reservoir' : null;
+    case 'Mandai Rainforest': return inside(417, 180, 520, 270) ? 'mandai_streams' : null;
+    default: return DISTRICT_WATER[zone] || null;
+  }
+}
+
+// Bank anchors for waters which the historic layout can miss altogether.
+// The final number is the search radius. Never turn land into water or
+// evict a tree, reef or a saved destination to make a new fishing spot.
+const BANKS = {
+  kampong_pond: [62, 70, 5],
+  macritchie_reservoir: [35, 54, 20],
+  ubin_quarry: [178, 72, 8],
+  ubin_coast: [204, 84, 10],
+  marina_reservoir: [194, 178, 16],
+  marina_coast: [187, 196, 16],
+  coney_pond: [344, 160, 8],
+  coney_coast: [394, 145, 28],
+  gardens_lakes: [328, 36, 16],
+  kranji_reservoir: [510, 105, 16],
+  punggol_waterway: [472, 66, 26],
+  mandai_streams: [440, 220, 26],
+  sungei_buloh: [34, 140, 21],
+  sentosa_coast: [58, 98, 20],
+  changi_coast: [286, 63, 35],
+  hantu_lagoon: [135, 40, 20],
+  southern_islands: [96, 240, 25],
+  tuas_harbour: [74, 330, 26],
+  shadow_pools: [330, 230, 20],
+  celestial_tarns: [410, 300, 17],
+};
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+function findBank(world, id, water, { reach, safeReach, danger }) {
+  const [ax, ay, radius] = BANKS[id];
+  const centre = world.authoredTile({ x: ax, y: ay });
+  let best = null, bestScore = Infinity;
+  for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+    const x = centre.x + dx, y = centre.y + dy;
+    if (!world.inBounds(x, y) || world.terrainAt(x, y) !== water || !world.isBlocked(x, y)
+      || world.objectAt(x, y) || world.gatheringNodeAtOrigin(x, y) || fishingWaterAt(world, x, y) !== id) continue;
+    const land = SIDES.map(([a, b]) => [x + a, y + b])
+      .filter(([u, v]) => !world.isBlocked(u, v) && world.terrainAt(u, v) !== water && reach[world.idx(u, v)]);
+    if (!land.length) continue;
+    const safe = !danger[world.idx(x, y)] && land.some(([u, v]) => safeReach[world.idx(u, v)]);
+    const crowded = world.objectsIn(x - 2, y - 2, x + 2, y + 2).some((o) =>
+      o.def.skill && (o.def.type !== 'fishing' || Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) < 2));
+    const score = Math.abs(dx) + Math.abs(dy) + (crowded ? 90 : 0) + (safe ? 0 : 200)
+      + (world.zoneAt(x, y)?.wilderness ? 500 : 0);
+    if (score < bestScore) { best = { x, y }; bestScore = score; }
+  }
+  return best;
+}
+
+/** Give both layouts the same fisheries. Keep the original instance so
+ *  gathering origins still point to it when nearby duplicates are merged. */
+export function assignFishingWaters(world, water, approaches) {
+  const byWater = new Map(), displaced = [];
+  for (const spot of world.objects) {
+    if (spot.def.type !== 'fishing' || spot.worldEvent) continue;
+    const id = fishingWaterAt(world, spot.x, spot.y);
+    if (!id || world.terrainAt(spot.x, spot.y) !== water) {
+      displaced.push(spot);
+      continue;
+    }
+    spot.objId = id;
+    spot.def = getObject(id);
+    byWater.set(id, spot);
+  }
+  for (const id of Object.keys(BANKS)) {
+    if (byWater.has(id)) continue;
+    const bank = findBank(world, id, water, approaches);
+    if (bank) byWater.set(id, world.addObject(id, bank.x, bank.y));
+  }
+  // A few historic placements can land in open sea outside any named
+  // district. Retire these rather than show a freshwater icon offshore.
+  // mergeGatheringNodes carries both the current and any former work tiles.
+  const redirects = new Map();
+  for (const spot of displaced) {
+    const replacement = byWater.get(legacyWaterId(spot.objId)) || byWater.get('sentosa_coast');
+    if (replacement) redirects.set(spot, replacement);
+  }
+  world.mergeGatheringNodes(redirects);
 }

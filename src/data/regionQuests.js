@@ -135,7 +135,7 @@ export const REGION_LINES = [
     thanks: 'The chicks hatched this morning! I set some snares for you along the boardwalk.',
     steps: [
       { kind: 'kill', npc: 'monitor_lizard', qty: 6, text: 'Drive off monitor lizards from the nests' },
-      { kind: 'give', item: 'raw_anchovy', qty: 5, via: [{ obj: 'fishing_spot' }], text: 'Catch 5 anchovies for Mei Ling’s rescued herons',
+      { kind: 'give', item: 'raw_anchovy', qty: 5, via: [{ obj: 'sentosa_coast', fish: 'raw_anchovy' }], text: 'Catch 5 anchovies at Sentosa for Mei Ling’s rescued herons',
         say: 'Fresh fish! The herons will be so happy.' },
       { kind: 'foe', npc: 'monitor_lizard', name: 'Biawak Besar', text: 'Defeat Biawak Besar, the egg thief' },
       { kind: 'talk', text: 'Tell Mei Ling the nests are safe', reply: 'Biawak Besar has gone.',
@@ -151,7 +151,7 @@ export const REGION_LINES = [
     thanks: 'Best barbecue Siloso has ever had. My surf shack is open to you any time.',
     steps: [
       { kind: 'kill', npc: 'box_jellyfish', qty: 6, text: 'Clear box jellyfish from the shallows' },
-      { kind: 'give', item: 'anchovy', qty: 4, via: [{ need: 'raw_anchovy', obj: 'fishing_spot' }, { obj: 'range' }],
+      { kind: 'give', item: 'anchovy', qty: 4, via: [{ need: 'raw_anchovy', obj: 'sentosa_coast', fish: 'raw_anchovy' }, { obj: 'range', make: true }],
         text: 'Grill 4 anchovies for Darren’s beach barbecue', say: 'Smells amazing. The barbecue is on!' },
       { kind: 'foe', npc: 'sand_scorpion', name: 'Kala Jengking', text: 'Defeat Kala Jengking, the dune scorpion' },
       { kind: 'talk', text: 'Tell Darren the beach is safe', reply: 'The beach is clear.',

@@ -6,6 +6,7 @@ import { onRedraw, setText, setHidden, setAttr } from './uifx.js';
 import { TOOL_KIND } from '../data/tooltiers.js';
 import { autoUpgradeBlock } from '../game/autoupgrade.js';
 import { mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
+import { currentTackleLabel } from './fishingui.js';
 import { skillIconSVG } from '../render/icons.js';
 import { shortcutLabel } from '../data/keyboard.js';
 
@@ -248,6 +249,7 @@ export class CompactHud {
       this._lifeCurrent = bar.querySelector('#life-current');
       this._lifeCurrent.onclick = () => {
         const current = this.game.lifeActivity();
+        if (current?.skill === 'fishing') return this.ui.openFishingTackle();
         if (current) this.ui.openSkillGuide(current.skill);
       };
       bar.querySelector('#life-choose').onclick = () => this.ui.openLifeSkills?.();
@@ -271,7 +273,8 @@ export class CompactHud {
     // a status pill. Rebuilt only when one of those changes (this runs every tick).
     const p = this.game.player;
     const card = lifeCardText(activity, { acting: !!p?.action, walking: !!p?.action && p.path?.length > 0 });
-    const key = `${card.skill}|${card.target}|${card.status}`;
+    const tackle = card.skill === 'fishing' ? currentTackleLabel(this.game) : '';
+    const key = `${card.skill}|${card.target}|${card.status}|${tackle}`;
     if (key === this._lifeKey) return;
     this._lifeKey = key;
     const el = this._lifeCurrent;
@@ -284,8 +287,10 @@ export class CompactHud {
     }
     setText(this._lifeParts.skill, card.name);
     setText(this._lifeParts.target, card.target);
-    setText(this._lifeParts.status, card.status);
-    setAttr(el, 'aria-label', `${card.label}, ${card.status} Open the ${card.name} guide`);
-    setAttr(el, 'title', `${card.label} · open ${card.name} guide`);
+    const casting = tackle && p?.action?.type === 'fish' && !p.path?.length;
+    setText(this._lifeParts.status, casting ? `${tackle} ›` : card.status);
+    const action = tackle ? `${tackle} · Choose bait or lure` : `Open the ${card.name} guide`;
+    setAttr(el, 'aria-label', `${card.label}, ${card.status} ${action}`);
+    setAttr(el, 'title', `${card.label} · ${action}`);
   }
 }

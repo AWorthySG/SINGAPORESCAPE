@@ -1,3 +1,5 @@
+import { legacyWaterId } from '../data/objects.js';
+
 // Save a destination, not an in-flight action or a reference to a creature.
 const WORK = new Set(['tree', 'rock', 'fishing', 'farm', 'dive', 'dig', 'forage', 'garden', 'reclaim']);
 
@@ -24,9 +26,12 @@ export function readResumeTask(game, raw) {
   const world = game.world;
   if (raw.kind === 'work') {
     const here = world.objectAt(raw.x, raw.y);
-    const obj = here?.objId === raw.id ? here : world.gatheringNodeAtOrigin?.(raw.x, raw.y);
-    if (!WORK.has(obj?.def?.type) || obj.objId !== raw.id) return null;
-    return { kind: raw.kind, x: obj.x, y: obj.y, id: raw.id };
+    const water = typeof raw.id === 'string' && legacyWaterId(raw.id);
+    const compatible = (o) => o && !o.worldEvent && (o.objId === raw.id ||
+      (water && water !== raw.id && o.def.type === 'fishing'));
+    const obj = compatible(here) ? here : world.gatheringNodeAtOrigin?.(raw.x, raw.y);
+    if (!WORK.has(obj?.def?.type) || !compatible(obj)) return null;
+    return { kind: raw.kind, x: obj.x, y: obj.y, id: obj.objId };
   }
   if (world.isBlocked(raw.x, raw.y)) {
     const o = world.objectAt(raw.x, raw.y);

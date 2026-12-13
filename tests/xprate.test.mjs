@@ -11,11 +11,12 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { GATHER_SPEED } from '../src/config.js';
-import { GEM_XP } from '../src/game/skilling.js';
+import { GEM_XP, bigCatchChance, fishCatchXp, trophyChance } from '../src/game/skilling.js';
+import { fishingPool, weightedFishXp } from '../src/data/fishingWaters.js';
 import { unlockFx } from '../src/game/skillunlocks.js';
 import { toolBonus } from '../src/game/tools.js';
 import { clearSave } from '../src/game/save.js';
-import { ITEMS, getItem } from '../src/data/items.js';
+import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { resourceLevel } from '../src/data/resourcelevels.js';
@@ -129,15 +130,10 @@ function measure(objId, lvl, tools, ticks, { auto = false } = {}) {
 }
 const near = (r, lo, hi, what) => assert.ok(r > lo && r < hi, what);
 
-test('the estimate matches a headless run: a spot for each fishing tool, an endgame spot, trees, rocks and traps worked by auto gather', () => {
+test('the estimate matches a headless run at fishing waters, trees, rocks and traps', () => {
   const cases = [
-    { id: 'sardine_spot', lvl: 20, tools: ['small_net'] },
-    atTier('rod_spot', 60, 'rod'),
-    atTier('swordfish_spot', 99, 'harpoon'),
-    { id: 'fishing_cage', lvl: resourceLevel(45), tools: ['lobster_pot'] },
-    // Every cast a big catch with the best tool.
-    atTier('arowana_pool', 819, 'rod'),
-    atTier('empyrean_voidfin_spot', 819, 'harpoon'),
+    atTier('kampong_pond', 1, 'rod'),
+    atTier('sentosa_coast', 1, 'rod'),
     atTier('yew_tree', 70, 'axe', true),
     // A magic tree takes 90 ticks to regrow: a fast chopper walks the grove
     // from one ready tree to the next.
@@ -176,19 +172,20 @@ test('with every extra and the skill unlocks on, as in the real game, the estima
   g.gathering.rand = mulberry32(13); g.fishSchools.rand = mulberry32(14);
   try {
     const cases = [
-      atTier('arowana_pool', 819, 'rod'),
+      atTier('sentosa_coast', 819, 'rod'),
       atTier('keramat_tree', 819, 'axe'),
       atTier('runite_rock', 99, 'pickaxe'),
       atTier('lizard_snare', 99, 'snare'),
     ];
     for (const c of cases) {
+      g.fishingTackle = c.id === 'sentosa_coast' ? 'egi' : 'grub';
       const { got, est } = measure(c.id, c.lvl, c.tools, 2400, { auto: true });
-      const whole = { arowana_pool: 'schools', lizard_snare: 'flocks' }[c.id] || 'trees and seams';
+      const whole = { sentosa_coast: 'schools', lizard_snare: 'flocks' }[c.id] || 'trees and seams';
       assert.ok(est.parts.whole > 0.5, `${c.id}: whole ${whole} are most of the hour (${est.parts.whole.toFixed(2)})`);
       // A trap's whole flock (10-140 catches, about 1 in 20) is counted and said.
       if (c.id === 'lizard_snare') assert.match(est.why, /Counted: whole flocks at once \(about \d+% of it\)/);
       near(got / est.perHour, 0.85, 1.15, `${c.id} at level ${c.lvl}, everything on: ran ${Math.round(got).toLocaleString()} xp/h against ${Math.round(est.perHour).toLocaleString()} estimated (${(got / est.perHour).toFixed(3)}x)`);
-      if (c.id === 'arowana_pool') {
+      if (c.id === 'sentosa_coast') {
         // Whole schools are much more frequent at the higher unlock level.
         // Check the exact contribution of passing schools independently.
         FISH_SCHOOL.on = false;
@@ -196,7 +193,7 @@ test('with every extra and the skill unlocks on, as in the real game, the estima
         FISH_SCHOOL.on = true;
         assert.ok(est.perHour > withoutPassing);
         // Each netted passing school displaces one chance at a wild school.
-        const tool = toolBonus(g, 'rod'), level = source(c.id).level;
+        const tool = toolBonus(g, 'rod'), level = fishingPool(g, OBJECTS[c.id])[0].level;
         const wild = jackpotChance(tool.find, c.lvl, level) * SEAM_MULT * (WILD_STOCK[0] + WILD_STOCK[1]) / 2;
         const passing = passingSchoolSize((SCHOOL_HAUL[0] + SCHOOL_HAUL[1]) / 2, c.lvl, tool);
         const netShare = est.parts.schools * (1 - wild / passing);
@@ -281,7 +278,7 @@ test('a stall and a lone obstacle match a run; a course obstacle, seeded crop an
   g.skills.xp.agility = xpForLevel(400);
   assert.equal(perHour(g, source('agility_balance')), null, 'a course: its lap is mostly walking, which the guide cannot know');
   g.skills.xp.fishing = xpForLevel(10);
-  assert.equal(perHour(g, source('arowana_pool')), null, 'nothing for a spot above your level');
+  assert.equal(perHour(g, source('celestial_tarns')), null, 'nothing for a spot above your level');
   assert.equal(perHour(g, recipesFor('farming')[0]), null, 'seeded crops grow on their own clock');
 });
 
@@ -309,63 +306,73 @@ test('Community Gardening uses shared bed unlocks for hourly rates and seeded on
 /** The player at tier 819 by default, with their best tool of each kind. */
 function topFisher(lvl = resourceLevel(819)) {
   const g = game();
-  setUp(g, 'arowana_pool', lvl, ['rod', 'harpoon', 'net', 'lobster_pot'].map((tag) => best(tag, lvl)));
+  g.fishingTackle = 'deep';
+  setUp(g, 'shadow_pools', lvl, ['rod', 'harpoon', 'net', 'lobster_pot'].map((tag) => best(tag, lvl)));
   return g;
 }
 
-test('the endgame Fishing ladder climbs an hour at tier 819 with the best tools', () => {
+test('For you ranks unlocked waters by the same tackle-specific rate as the guide', () => {
   const g = topFisher();
-  const ladder = ['dorado_spot', 'bluefin_spot', 'sailfish_spot', 'moonfish_spot', 'rift_eel_spot', 'arowana_pool', 'empyrean_voidfin_spot'];
-  const rates = ladder.map((id) => perHour(g, source(id)));
-  for (let i = 1; i < ladder.length; i++) {
-    assert.ok(rates[i] > rates[i - 1], `${ladder[i]} (${Math.round(rates[i]).toLocaleString()} xp/h) beats ${ladder[i - 1]} (${Math.round(rates[i - 1]).toLocaleString()})`);
-  }
-  // For you ranks both of the top fisheries by the same hourly estimates.
   const picks = trainingFor(g, 'fishing', 2);
-  assert.deepEqual(picks.map((p) => p.objIds[0]), ['empyrean_voidfin_spot', 'arowana_pool']);
+  assert.equal(picks.length, 2);
+  assert.ok(picks[0].xph >= picks[1].xph);
   for (const pick of picks) {
     assert.equal(pick.xph, Math.round(perHour(g, source(pick.objIds[0]))));
     assert.equal(pick.rough, false);
   }
-  const belowEmpyrean = topFisher(resourceLevel(EMPYREAN_LEVEL) - 1);
-  assert.equal(perHour(belowEmpyrean, source('empyrean_voidfin_spot')), null);
-  assert.equal(trainingFor(belowEmpyrean, 'fishing', 1)[0].objIds[0], 'arowana_pool');
+  const high = perHour(g, source('shadow_pools'));
+  const below = topFisher(resourceLevel(EMPYREAN_LEVEL) - 1);
+  assert.ok(perHour(below, source('shadow_pools')) > 0, 'other deep-water species remain available');
+  assert.ok(perHour(below, source('shadow_pools')) < high);
+  below.fishingTackle = 'egi';
+  assert.equal(perHour(below, source('shadow_pools')), null);
+  assert.ok(trainingFor(below, 'fishing', 3).every((row) => OBJECTS[row.objIds[0]].catches.some((c) => c.id === 'raw_bigfin_reef_squid')));
 });
 
-// "≈ 12.7B xp/hr" and the like, back to a number.
-const UNIT = { '': 1, K: 1e3, M: 1e6, B: 1e9 };
-function hourIn(html, name) {
-  const row = html.split('<div class="sg-row').slice(1).find((r) => r.includes(`<b>${name}`));
-  const m = row?.match(/≈ ([\d.,]+)([KMB]?) xp\/hr/);
-  return m ? parseFloat(m[1].replace(/,/g, '')) * UNIT[m[2]] : null;
-}
+test('tackle-specific catch weights, trophy pay, night bonuses and consumable availability reach XP estimates', () => {
+  const g = topFisher(), def = OBJECTS.celestial_tarns, s = source('celestial_tarns');
+  const pool = fishingPool(g, def);
+  const each = (xp) => g.skills.xpAtLevel('fishing', xp, 'resource');
+  const ordinary = weightedFishXp(pool.map((c) => ({ ...c, xp: fishCatchXp(g, def, c) })));
+  assert.ok(Math.abs(actionXp(g, s) / each(ordinary) - 1) < 1e-10);
+  const tool = toolBonus(g, 'rod'), level = g.skills.level('fishing');
+  const trophy = trophyChance(tool), big = Math.min(1, bigCatchChance(g, level, tool));
+  const average = weightedFishXp(pool.map((c) => ({ ...c, xp: trophy * fishCatchXp(g, def, c, true)
+    + (1 - trophy) * (1 + big) * fishCatchXp(g, def, c) })));
+  const day = perHour(g, s);
+  const expected = each(average) * TICKS_AN_HOUR * GATHER_SPEED * (1 + tool.speed / 100);
+  assert.ok(Math.abs(day / expected - 1) < 1e-9);
+  const night = g.isNight;
+  try {
+    g.isNight = () => true;
+    assert.ok(perHour(g, s) > day);
+  } finally { g.isNight = night; }
+  g.fishingTackle = 'worm';
+  assert.equal(perHour(g, s), null, 'coastal bait is not valid in a freshwater tarn');
+  const beach = source('sentosa_coast');
+  assert.equal(perHour(g, beach), null, 'no bait');
+  g.inventory.add('fishing_bait', 1);
+  assert.ok(perHour(g, beach) > 0);
+  assert.equal(g.inventory.count('fishing_bait'), 1, 'a preview never consumes bait');
+});
 
-test('the Fishing guide shows XP an hour beside XP per fish, and says what it counts where a phone can read it', () => {
+test('Fishing guide shows a weighted rate per usable water, shared with the item Codex', () => {
   const g = topFisher();
-  const html = skillListHTML(g, 'fishing', { filter: 'all', search: '', shown: 999 }).html;
+  const list = () => skillListHTML(g, 'fishing', { filter: 'all', search: '', shown: 999 }).html;
+  const html = list();
   assert.match(html, /xp per fish/);
-  assert.match(html, /xp\/hr/);
-  const rows = (html.match(/class="sg-row sgx-row/g) || []).length;
-  assert.equal((html.match(/class="sgx-xp sgx-xph"/g) || []).length, rows, 'every row an endgame fisher can fish has one');
-  assert.match(html, /title="With your empyrean fishing rod \(\+112% speed\), at your level: about [\d,]+ casts an hour, every one a big catch[^"]*come on top/);
-  assert.match(html, /title="With your empyrean harpoon \(\+112% speed\), at your level: about [\d,]+ casts an hour, every one a big catch[^"]*come on top/);
-  // What it counts is said once above the rows, not only on hover (phones have none).
-  assert.match(html, /class="modal-hint sgx-xph-note"><b>≈ xp\/hr<\/b> estimates a steady hour at your current level with Auto Gather and the best tool you carry\. It counts [^<]*whole schools/);
-  const arowana = hourIn(html, getItem('raw_dragon_arowana').name), eel = hourIn(html, getItem('raw_rift_eel').name);
-  assert.ok(arowana > eel, `the dragon arowana row (${arowana}) shows more an hour than the rift eel row (${eel})`);
-  const voidfin = hourIn(html, getItem('raw_empyrean_voidfin').name);
-  assert.ok(voidfin > arowana, `the Empyrean voidfin row (${voidfin}) shows more an hour than the dragon arowana row (${arowana})`);
-  // The badge is the estimate, shortened for show.
-  assert.ok(html.includes(`≈ ${shortNumber(perHour(g, source('arowana_pool')))} xp/hr`));
-  assert.equal(voidfin, hourIn(itemPageHTML(g, 'raw_empyrean_voidfin'), getItem('raw_empyrean_voidfin').name));
-  // An item's page shows it on the rows where it's gathered.
-  assert.match(itemPageHTML(g, 'raw_dragon_arowana'), /≈ [\d.,]+[KMB]? xp\/hr/);
-  // A new fisher: the spots above their level show no figure yet.
+  assert.match(html, /averages ordinary catches/);
+  assert.match(html, /including trophies and big catches/);
+  assert.match(html, /Sinking stickbait/);
+  const rows = () => gatherSources(g).filter((s) => s.skill === 'fishing' && s.available);
+  assert.equal((html.match(/class="sgx-xp sgx-xph"/g) || []).length, rows().length);
+  const badge = '≈ ' + shortNumber(Math.round(perHour(g, source('shadow_pools')))) + ' xp/hr';
+  assert.ok(html.includes(badge));
+  assert.ok(itemPageHTML(g, 'raw_empyrean_voidfin').includes(badge));
   g.skills.xp.fishing = xpForLevel(1);
-  const low = skillListHTML(g, 'fishing', { filter: 'all', search: '', shown: 999 }).html;
-  assert.equal((low.match(/class="sgx-xp sgx-xph"/g) || []).length, gatherSources().filter((s) => s.skill === 'fishing' && s.level <= 1).length);
-  // Nothing to explain where no row has one.
-  assert.doesNotMatch(skillListHTML(g, 'fishing', { filter: 'next', search: '', shown: 30 }).html, /sgx-xph-note/);
+  assert.doesNotMatch(list(), /sgx-xph-note/);
+  g.fishingTackle = 'grub';
+  assert.equal((list().match(/class="sgx-xp sgx-xph"/g) || []).length, rows().length);
 });
 
 test('the estimate is cheap: the paces are worked out once, then every row reads them', () => {

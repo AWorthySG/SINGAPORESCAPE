@@ -19,7 +19,8 @@
 // Rolls use their own generator, so they never shift Math.random (the seeded
 // test suite depends on its sequence). Contracts are saved; streaks are not.
 
-import { OBJECTS } from '../data/objects.js';
+import { legacyWaterId, OBJECTS } from '../data/objects.js';
+import { selectCatches, siteLevel, weightedFishXp } from '../data/fishingWaters.js';
 import { resourceTier } from '../data/resourcelevels.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -49,14 +50,17 @@ export const CONTRACT_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'd
 const VERB = { woodcutting: 'Chop', mining: 'Mine', fishing: 'Fish', hunter: 'Check', diving: 'Dive', archaeology: 'Dig' };
 const skillName = (id) => SKILL_BY_ID[id]?.name || id;
 
-/** A node's entry level (a fishing spot's lowest catch). */
-export function nodeLevel(def) {
+/** A node's entry level, either on the selected tackle or any suitable rig. */
+export function nodeLevel(def, tackleId) {
+  if (def.type === 'fishing' && def.water) return tackleId ? siteLevel(def, tackleId) : def.level;
   if (def.catches) return Math.min(...def.catches.map((c) => c.level || 1));
   return def.level || 1;
 }
 /** Roughly what one gather at a node is worth in XP at `lvl` (fishing: the
  *  average of the catches you can land). */
-export function nodeXp(def, lvl = 1) {
+export function nodeXp(def, lvl = 1, tackleId = 'grub') {
+  // The last piece of bait may already have been spent on this catch.
+  if (def.type === 'fishing' && def.water) return weightedFishXp(selectCatches(def, tackleId, lvl));
   if (def.catches) {
     const ok = def.catches.filter((c) => (c.level || 1) <= lvl);
     const list = ok.length ? ok : def.catches;
@@ -71,10 +75,14 @@ export const streakXpMult = (count) => 1 + streakTier(count) * STREAK_XP_STEP;
 export const luckyChance = (count) => (1 / LUCKY_RATE) * (1 + streakTier(count) * LUCKY_STREAK_BONUS);
 export const contractStreakMult = (streak) => 1 + Math.min(10, Math.max(0, streak)) * CONTRACT_STREAK_STEP;
 
+// A daily board must stay achievable after a change of tackle or running out
+// of bait. Quote both the unlock and pay with the free, reusable grub.
+const contractLevel = (def) => nodeLevel(def, 'grub');
+const contractPlace = (k) => k.skill === 'fishing' ? k.name : k.name.toLowerCase() + 's';
 function contractNodes(skill, level, present) {
   return Object.entries(OBJECTS)
-    .filter(([id, d]) => d.skill === skill && ['tree', 'rock', 'fishing', 'hunt', 'dive', 'dig'].includes(d.type) && present.has(id) && nodeLevel(d) <= level)
-    .sort((a, b) => nodeLevel(b[1]) - nodeLevel(a[1]));
+    .filter(([id, d]) => d.skill === skill && ['tree', 'rock', 'fishing', 'hunt', 'dive', 'dig'].includes(d.type) && present.has(id) && contractLevel(d) <= level)
+    .sort((a, b) => contractLevel(b[1]) - contractLevel(a[1]));
 }
 
 /** Today's three contracts for a player with `levels` ({ skill: level }) in a
@@ -93,7 +101,7 @@ export function makeContracts(day, levels, present) {
     if (!nodes.length) continue;
     const [objId, def] = nodes[Math.floor(rnd() * Math.min(3, nodes.length))];
     const need = 25 + Math.floor(rnd() * 26);
-    const level = resourceTier(nodeLevel(def));
+    const level = resourceTier(contractLevel(def));
     out.push({
       skill, objId, name: def.name, need, have: 0, done: false,
       coins: Math.round(150 + level * need * 2.5),
@@ -177,18 +185,18 @@ export class Gathering {
 
   /** A little cache: coins, the skill's rare find and a burst of XP. */
   luckyFind(skill, obj) {
-    const g = this.game, def = obj.def, lvl = resourceTier(nodeLevel(def));
+    const g = this.game, def = obj.def, lvl = resourceTier(nodeLevel(def, g.fishingTackle || 'grub'));
     const coins = Math.round((25 + lvl * 5) * (1 + this.rand()));
     let item = null, qty = 1;
     if (skill === 'woodcutting') item = 'birds_nest';
     else if (skill === 'mining') {
       let r = this.rand() * GEM_TABLE.reduce((s, e) => s + e.weight, 0);
       item = GEM_TABLE.find((e) => (r -= e.weight) < 0)?.id || GEM_TABLE[0].id;
-    } else if (skill === 'fishing') item = 'pearl';
+    } else if (skill === 'fishing' && g.fishingTackle !== 'egi') item = 'pearl';
     else if (skill === 'hunter') { item = 'feather'; qty = 10 + Math.floor(this.rand() * 21); }
     else if (skill === 'diving') { item = 'seed_pearl'; qty = 1 + Math.floor(this.rand() * 3); }
     else if (skill === 'archaeology') { item = 'old_coin'; qty = 3 + Math.floor(this.rand() * 8); }
-    const xp = Math.round(nodeXp(def, g.skills.level(skill)) * LUCKY_XP_MULT);
+    const xp = Math.round(nodeXp(def, g.skills.level(skill), g.fishingTackle) * LUCKY_XP_MULT);
     g.inventory.add('coins', coins);
     if (item) g.inventory.add(item, qty);
     // The XP as it really lands (the rates, golden hours, this streak), not the listed amount.
@@ -223,7 +231,7 @@ export class Gathering {
       if (k.done || k.skill !== skill || k.objId !== obj.objId) continue;
       k.have = Math.min(k.need, k.have + 1);
       if (k.have >= k.need) this.completeContract(k);
-      else if (k.have % 10 === 0) this.game.msg(`Contract: ${k.have}/${k.need} at ${k.name.toLowerCase()}s.`, 'system');
+      else if (k.have % 10 === 0) this.game.msg(`Contract: ${k.have}/${k.need} at ${contractPlace(k)}.`, 'system');
       this.game.bus.emit('skillcontracts');
     }
   }
@@ -235,7 +243,7 @@ export class Gathering {
     const coins = Math.round(k.coins * mult);
     g.inventory.add('coins', coins);
     const xp = xpText(g.skills.addXp(k.skill, k.xp));   // k.xp is listed XP: say what really landed
-    g.msg(`Skilling contract done: ${k.need} at ${k.name.toLowerCase()}s! +${coins.toLocaleString('en-GB')} coins and ${xp} ${skillName(k.skill)} XP.`, 'level');
+    g.msg(`Skilling contract done: ${k.need} at ${contractPlace(k)}! +${coins.toLocaleString('en-GB')} coins and ${xp} ${skillName(k.skill)} XP.`, 'level');
     g.banner?.(`<span class="big">Contract complete!</span>+${coins.toLocaleString('en-GB')} coins · +${xp} ${skillName(k.skill)} XP`);
     g.spawnSparkle?.(g.player, '#ffd24a', 14);
     if (c.list.length && c.list.every((x) => x.done)) {
@@ -250,7 +258,7 @@ export class Gathering {
   }
 
   /** A line for a contract: "Chop 40 at Oak trees". */
-  static contractText(k) { return `${VERB[k.skill] || 'Gather'} ${k.need} at ${k.name.toLowerCase()}s`; }
+  static contractText(k) { return `${VERB[k.skill] || 'Gather'} ${k.need} at ${contractPlace(k)}`; }
 
   serialize() { return { contracts: this.contracts }; }
   /** Restore from a save (older saves: no contracts yet). Anything odd is dropped. */
@@ -262,7 +270,9 @@ export class Gathering {
     if (typeof c.streak === 'number' && c.streak > 0) this.contracts.streak = Math.floor(c.streak);
     if (typeof c.lastFull === 'string') this.contracts.lastFull = c.lastFull;
     if (Array.isArray(c.list)) {
-      this.contracts.list = c.list.filter((k) => k && OBJECTS[k.objId] && CONTRACT_SKILLS.includes(k.skill) && k.need > 0)
+      this.contracts.list = c.list
+        .map((k) => k?.skill === 'fishing' ? { ...k, objId: legacyWaterId(k.objId) || k.objId } : k)
+        .filter((k) => k && OBJECTS[k.objId] && CONTRACT_SKILLS.includes(k.skill) && k.need > 0)
         .map((k) => ({ skill: k.skill, objId: k.objId, name: OBJECTS[k.objId].name, need: Math.floor(k.need),
           have: Math.max(0, Math.min(Math.floor(Number(k.have) || 0), Math.floor(k.need))), done: !!k.done,
           coins: Math.max(0, Math.floor(Number(k.coins) || 0)), xp: Math.max(0, Math.floor(Number(k.xp) || 0)) }));
@@ -272,7 +282,7 @@ export class Gathering {
       for (const job of this.contracts.list) {
         if (job.done) continue;
         const level = this.game.skills.level(job.skill);
-        if (level >= nodeLevel(OBJECTS[job.objId])) continue;
+        if (level >= contractLevel(OBJECTS[job.objId])) continue;
         present ||= new Set(this.game.world.objects.map((o) => o.objId));
         const replacement = contractNodes(job.skill, level, present)[0];
         if (replacement) {

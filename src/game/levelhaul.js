@@ -17,6 +17,8 @@
 // tests (it scales every skill alike, so it doesn't change how they compare).
 
 import { mulberry32 } from './pets.js';
+import { fishCatchXp } from './skilling.js';
+import { selectCatches } from '../data/fishingWaters.js';
 import { towardTop, MAX_LEVEL } from '../data/xp.js';
 
 export const LEVEL_HAUL = { on: true };
@@ -46,7 +48,10 @@ export function levelHaul(game, a, obj, before) {
   if (roll() * 100 >= levelHaulPct(game.skills.level(skill))) return null;
   // What this action gave: the node's own product if it gave one (a log, not
   // the bird's nest that fell with it), else whatever it gave most of (never coins).
-  const own = new Set([obj.def.gives, ...(obj.def.catches || []).map((c) => c.id)].filter(Boolean));
+  const catches = skill === 'fishing'
+    ? selectCatches(obj.def, game.fishingTackle || 'grub', game.skills.level(skill))
+    : obj.def.catches;
+  const own = new Set([obj.def.gives, ...(catches || []).map((c) => c.id)].filter(Boolean));
   // The bag counted once (counting each slot's item over the whole bag took the
   // square of its size, and a late game's bag holds hundreds of things).
   const now = new Map();
@@ -59,8 +64,10 @@ export function levelHaul(game, a, obj, before) {
     if ((isOwn && !mine) || (isOwn === mine && got > most)) { most = got; id = sid; mine = isOwn; }
   }
   if (!id || game.inventory.canAdd(id, 1) <= 0) return null;
-  // Its XP as the node lists it (a fish by its own catch); Skills.addXp adds the rates.
-  const xp = obj.def.catches?.find((c) => c.id === id)?.xp ?? obj.def.xp ?? 0;
+  // Check the selected tackle without requiring another piece of bait.
+  const pick = catches?.find((c) => c.id === id);
+  if (skill === 'fishing' && !pick) return null;
+  const xp = skill === 'fishing' ? fishCatchXp(game, obj.def, pick) : (pick?.xp ?? obj.def.xp ?? 0);
   game.inventory.add(id, 1);
   if (xp > 0) game.skills.addXp(skill, xp, 'resource');
   return id;

@@ -228,7 +228,7 @@ test('Go leads to the named foe itself, and gathering and shopping steps point t
   g.handleDialogueAction(`rq:start:${sentosa.id}`);
   const q = g.quests[sentosa.id];
   q.step = 1;   // grill anchovies: catch them first, then the range
-  assert.equal(g.questGuide(sentosa.id).objId, 'fishing_spot');
+  assert.equal(g.questGuide(sentosa.id).objId, 'sentosa_coast');
   g.inventory.add('raw_anchovy', 4);
   assert.equal(g.questGuide(sentosa.id).objId, 'range');
   q.step = 2;

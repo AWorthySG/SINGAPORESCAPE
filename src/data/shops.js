@@ -1,4 +1,5 @@
 import { REGION_SHOPS } from './regionQuests.js';
+import { TACKLE } from './fishingWaters.js';
 import { FOOD_COUNTERS } from './neighbourhoods.js';
 import { TOOL_KINDS, SHOP_TOOL_TIER, toolId } from './tooltiers.js';
 import { DIVE_GEAR, SHOP_DIVE_TIER } from './diving.js';
@@ -286,6 +287,14 @@ SHOPS.general.stock.push({ id: 'soft_brush', qty: 10 }, ...TROWELS.slice(0, SHOP
 
 // The shops region story quests open (regionQuests.js).
 Object.assign(SHOPS, REGION_SHOPS);
+
+// Put consumable tackle beside the original bait. Reusable lures come with
+// the rod and never need to be bought or replenished.
+for (const { stock } of [SHOPS.general, SHOPS.rq_siloso_shack]) {
+  const bait = stock.findIndex(({ id }) => id === 'fishing_bait');
+  const extras = Object.values(TACKLE).filter(({ itemId }) => itemId && itemId !== 'fishing_bait');
+  stock.splice(bait + 1, 0, ...extras.map(({ itemId }) => ({ id: itemId, qty: stock[bait].qty })));
+}
 
 export function getShop(id) {
   const shop = SHOPS[id];
