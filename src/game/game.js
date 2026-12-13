@@ -46,7 +46,7 @@ import { Shrine, SHRINE_TRACKS, trackText, maxAffordable } from './shrine.js';
 import { getItem, ITEMS, MELEE_REACH, QUIVER_BOW_TYPES, accessoriesFor, gearSignature } from '../data/items.js';
 import { chebyshev, randInt, weightedPick, capitalize, damageNumber, formatNumber, aOrAn, AOrAn } from '../core/utils.js';
 import {
-  TILE, TICK_MS, COMBAT_BEAT_MS, RESPAWN_TICKS, AUTOSAVE_TICKS, DAY_CYCLE_MS,
+  TILE, TICK_MS, COMBAT_BEAT_MS, AGILITY_ATK_MAX, RESPAWN_TICKS, AUTOSAVE_TICKS, DAY_CYCLE_MS,
   XP_RATE, COMBAT_XP_RATE, LEARNING_ENABLED, AGGRO_FORGET_TILES, GATHER_RATE_MULT, GATHER_SPEED, MAKE_SPEED,
 } from '../config.js';
 
@@ -273,16 +273,11 @@ const GUARD_STAY = 150;       // ticks a guard waits about without a fight befor
 // GREET_EVERY ticks), warmly or nervously by your alignment. A Paragon also
 // gets one small gift a day from a grateful local.
 const GREET_EVERY = 8, GREET_RANGE = 6;
-// Agility quickens every class's movement and attacks. Both bonuses taper
-// towards a cap (half of it at the _HALF level), in line with the life-skill
-// perks: movement used to grow without limit (+1000% at 9999, crossing the map
-// in seconds) and attack speed tapered to +100%, ten times Fletching's full perk.
-// Movement: about +12% at 99, +38% at 1000, +49% at 9999, +49.5% at 30,000.
-// Attacks:  about +7% at 99, +38% at 1000, +70% at 9999, +74% at 30,000 (the
-// owner raised the cap from 30% to 75%). Agility goes on to 30,000 with the
-// other life skills, but these keep their caps, so walking and auto-travel stay sane.
+// Both Agility bonuses reach half their cap at the corresponding _HALF level.
+// Only the attack and casting speed cap scales with life skill combat bonuses.
 export const AGILITY_MOVE_MAX = 50, AGILITY_MOVE_HALF = 300;
-export const AGILITY_ATK_MAX = 75, AGILITY_ATK_HALF = 1000;
+export { AGILITY_ATK_MAX };
+export const AGILITY_ATK_HALF = 1000;
 // Merchant: every coin throw costs 1 coin + 1 per 10 Ranged levels, and skills
 // cost coins instead of adrenaline (the adrenaline cost x this, x2 per 100 Ranged).
 const COIN_SKILL_MULT = 20;

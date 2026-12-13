@@ -31,11 +31,29 @@ const mob = (game) => game.npcs.find((n) => n.attackable && !n.def.boss && !n.ch
 const bossOf = (n) => ({ ...n, def: { ...n.def, boss: true }, npcId: n.npcId, champion: false });
 const dmgM = (game, npc, mode = 'melee') => game._offensiveMods(npc, mode).dmgM;
 
-test('life perks: nothing at level 1, the table value at level 200, rising in between and on to 30,000', () => {
+test('life perks: every combat coefficient gains 20% before rounding', () => {
+  const previous = {
+    mining: 63, smithing: 15.8, crafting: 15.8, fishing: 10.5, cooking: 21,
+    firemaking: 15.8, woodcutting: 15.8, fletching: 15.8, herblore: 8.4, hunter: 21,
+    farming: 37.8, kampong_keeping: 15.8, thieving: 12.6, diving: 10.5, construction: 15.8,
+    hawkering: 12.6, archaeology: 31.5, orchids: 15.8, enchanting: 10.5, beekeeping: 8.4,
+    tinkering: 8.4, wau: 6.3, songbirds: 8.4, sailing: 8.4, photography: 8.4,
+    textile_arts: 4.2, music: 8.4, foraging: 6.3, pottery: 4.2, tea_blending: 3.2,
+    papermaking: 4.2, kopi_brewing: 4.2, kueh_making: 6.3,
+  };
+  assert.deepEqual(new Set(LIFE_PERK_SKILLS), new Set(Object.keys(previous)));
+  for (const [skill, base] of Object.entries(previous)) {
+    assert.ok(Math.abs(LIFE_PERKS[skill].max - base * 1.2) < 1e-9, skill);
+  }
+  // Woodcutting scales from 18.96, even though the level-200 display rounds it to 19.
+  assert.equal(lifePerkValue('woodcutting', 600), 23.7);
+});
+
+test('life perks: nothing at level 1, the rounded table value at level 200, rising in between and on to 30,000', () => {
   for (const s of LIFE_PERK_SKILLS) {
     assert.equal(lifePerkValue(s, 1), 0, `${s} gives nothing at level 1`);
-    assert.equal(lifePerkValue(s, LIFE_PERK_FULL_LEVEL), LIFE_PERKS[s].max, `${s} is its table value at ${LIFE_PERK_FULL_LEVEL}`);
-    // Past 200 it keeps growing, half as fast, to 1.5x at LIFE_PERK_MAX_LEVEL,
+    assert.equal(lifePerkValue(s, LIFE_PERK_FULL_LEVEL), Math.round(LIFE_PERKS[s].max * 10) / 10, `${s} at ${LIFE_PERK_FULL_LEVEL}`);
+    // Past 200 it keeps growing to 1.5x at LIFE_PERK_MAX_LEVEL,
     // then slowly on to 2x at level 9999, and on at that pace to its full
     // strength, about 3.1x, at 30,000.
     const top = Math.round(LIFE_PERKS[s].max * (1 + LIFE_PERK_OVER) * 10) / 10;
@@ -81,21 +99,21 @@ test('life perks: the increased combat bonuses stack on top of gear', () => {
   for (const s of LIFE_PERK_SKILLS) setLevel(game, s, LIFE_PERK_FULL_LEVEL);
   const after = game.equipment.bonuses();
   const gain = (stat) => Number((after[stat] - before[stat]).toFixed(1));
-  assert.equal(gain('critDmg'), 94.5, 'Mining and Archaeology: crit damage');
-  assert.equal(gain('pierce'), 36.8, 'Smithing, Sailing, Tinkering and Pottery: armour pierce');
-  assert.equal(gain('crit'), 36.8, 'Crafting, Photography, Beekeeping and Papermaking: crit chance');
-  assert.equal(gain('magPct'), 36.8, 'Firemaking: Magic bonus, and Fishing and Diving: damage for every style');
-  assert.equal(gain('atkPct'), 36.8, 'Woodcutting: Physical bonus, and Fishing and Diving: damage for every style');
-  assert.equal(gain('lifesteal'), 15.8, 'Herblore, Textile Arts and Tea Blending: lifesteal');
-  assert.equal(gain('haste'), 41, 'Fletching, Hawkering, Music and Kopi Brewing: attack speed');
-  assert.equal(gain('bossDmg'), 31.5, 'Hunter and Enchanting: boss and champion damage');
-  assert.equal(gain('mobDmg'), 57.8, 'Cooking, Construction, Songbird Keeping, Foraging and Kueh Making: normal monster damage');
-  assert.equal(gain('aoe'), 69.4, 'Community Gardening, Kampong Keeping and Orchid Breeding: area damage');
-  assert.equal(gain('extra'), 18.9, 'Thieving and Wau Kite-making: extra strike chance');
+  assert.equal(gain('critDmg'), 113.4, 'Mining and Archaeology: crit damage');
+  assert.equal(gain('pierce'), 44.2, 'Smithing, Sailing, Tinkering and Pottery: armour pierce');
+  assert.equal(gain('crit'), 44.2, 'Crafting, Photography, Beekeeping and Papermaking: crit chance');
+  assert.equal(gain('magPct'), 44.2, 'Firemaking: Magic bonus, and Fishing and Diving: damage for every style');
+  assert.equal(gain('atkPct'), 44.2, 'Woodcutting: Physical bonus, and Fishing and Diving: damage for every style');
+  assert.equal(gain('lifesteal'), 18.9, 'Herblore, Textile Arts and Tea Blending: lifesteal');
+  assert.equal(gain('haste'), 49.2, 'Fletching, Hawkering, Music and Kopi Brewing: attack speed');
+  assert.equal(gain('bossDmg'), 37.8, 'Hunter and Enchanting: boss and champion damage');
+  assert.equal(gain('mobDmg'), 69.5, 'Cooking, Construction, Songbird Keeping, Foraging and Kueh Making: normal monster damage');
+  assert.equal(gain('aoe'), 83.4, 'Community Gardening, Kampong Keeping and Orchid Breeding: area damage');
+  assert.equal(gain('extra'), 22.7, 'Thieving and Wau Kite-making: extra strike chance');
   assert.equal(gain('strength'), 0, 'Fishing uses percentage damage');
   // Halfway-ish levels give part of it.
   setLevel(game, 'mining', 99); setLevel(game, 'archaeology', 1);   // (Archaeology shares the stat)
-  assert.ok(game.equipment.bonuses().critDmg - before.critDmg > 25 && game.equipment.bonuses().critDmg - before.critDmg < 35);
+  assert.ok(Math.abs(game.equipment.bonuses().critDmg - before.critDmg - 37.2) < 1e-9);
 });
 
 test('life perks: Woodcutting, Smithing and Cooking raise damage against a normal monster; Hunter does not', () => {
@@ -103,10 +121,10 @@ test('life perks: Woodcutting, Smithing and Cooking raise damage against a norma
   const n = mob(game);
   const base = dmgM(game, n);
   setLevel(game, 'woodcutting', LIFE_PERK_FULL_LEVEL);
-  assert.ok(Math.abs(dmgM(game, n) / base - 1.158) < 1e-9, 'Woodcutting: +15.8% physical damage');
+  assert.ok(Math.abs(dmgM(game, n) / base - 1.19) < 1e-9, 'Woodcutting: +19% physical damage');
   setLevel(game, 'woodcutting', 1);
   setLevel(game, 'cooking', LIFE_PERK_FULL_LEVEL);
-  assert.ok(Math.abs(dmgM(game, n) / base - 1.21) < 1e-9, 'Cooking: +21% against normal monsters');
+  assert.ok(Math.abs(dmgM(game, n) / base - 1.252) < 1e-9, 'Cooking: +25.2% against normal monsters');
   setLevel(game, 'cooking', 1);
   setLevel(game, 'hunter', LIFE_PERK_FULL_LEVEL);
   assert.ok(Math.abs(dmgM(game, n) / base - 1) < 1e-9, 'Hunter does nothing against a normal monster');
@@ -115,7 +133,7 @@ test('life perks: Woodcutting, Smithing and Cooking raise damage against a norma
   setLevel(game, 'smithing', LIFE_PERK_FULL_LEVEL);
   const a = armourOf(n.def, { champion: n.champion, fightLevel: game.fightLevel() });
   const weak = weaknessOf(n.def) === 'melee';   // a weakness gets past half the armour
-  const want = armourMult(a, pierce0 + 15.8, weak) / armourMult(a, pierce0, weak);
+  const want = armourMult(a, pierce0 + 19, weak) / armourMult(a, pierce0, weak);
   assert.ok(want > 1 && Math.abs(dmgM(game, n) / base - want) < 1e-9, 'Smithing: armour pierce adds damage');
 });
 
@@ -125,7 +143,7 @@ test('life perks: Hunter raises damage against bosses and champions; Cooking doe
   const base = dmgM(game, b);
   setLevel(game, 'hunter', LIFE_PERK_FULL_LEVEL);
   const perk = game.perkMods('melee').boss || 0;
-  assert.ok(Math.abs(dmgM(game, b) / base - (1 + perk + 0.21) / (1 + perk)) < 1e-9, 'Hunter: +21% boss damage');
+  assert.ok(Math.abs(dmgM(game, b) / base - (1 + perk + 0.252) / (1 + perk)) < 1e-9, 'Hunter: +25.2% boss damage');
   setLevel(game, 'hunter', 1);
   setLevel(game, 'cooking', LIFE_PERK_FULL_LEVEL);
   assert.ok(Math.abs(dmgM(game, b) / base - 1) < 1e-9, 'Cooking does nothing against a boss');
@@ -136,7 +154,7 @@ test('life perks: Firemaking boosts spells only', () => {
   const n = mob(game);
   const magic0 = dmgM(game, n, 'magic'), melee0 = dmgM(game, n, 'melee');
   setLevel(game, 'firemaking', LIFE_PERK_FULL_LEVEL);
-  assert.ok(Math.abs(dmgM(game, n, 'magic') / magic0 - 1.158) < 1e-9);
+  assert.ok(Math.abs(dmgM(game, n, 'magic') / magic0 - 1.19) < 1e-9);
   assert.ok(Math.abs(dmgM(game, n, 'melee') / melee0 - 1) < 1e-9);
 });
 
@@ -149,7 +167,7 @@ test('life perks: Crafting raises crit chance', () => {
   setLevel(game, 'crafting', LIFE_PERK_FULL_LEVEL);
   const cMax = game._offensiveMods(n, 'melee').critCh;
   assert.ok(c0 < c50 && c50 < cMax);
-  assert.ok(Math.abs(cMax - c0 - 0.158) < 1e-9, 'Crafting: +15.8% crit chance');
+  assert.ok(Math.abs(cMax - c0 - 0.19) < 1e-9, 'Crafting: +19% crit chance');
 });
 
 test('life perks: Fishing adds damage to every style', () => {
@@ -157,16 +175,16 @@ test('life perks: Fishing adds damage to every style', () => {
   const n = mob(game);
   const m0 = dmgM(game, n, 'melee'), g0 = dmgM(game, n, 'magic');
   setLevel(game, 'fishing', LIFE_PERK_FULL_LEVEL);
-  assert.ok(Math.abs(dmgM(game, n, 'melee') / m0 - 1.105) < 1e-9, 'melee (and ranged): +10.5%');
-  assert.ok(Math.abs(dmgM(game, n, 'magic') / g0 - 1.105) < 1e-9, 'magic: +10.5%');
+  assert.ok(Math.abs(dmgM(game, n, 'melee') / m0 - 1.126) < 1e-9, 'melee (and ranged): +12.6%');
+  assert.ok(Math.abs(dmgM(game, n, 'magic') / g0 - 1.126) < 1e-9, 'magic: +12.6%');
 });
 
 test('life perks: Fletching shortens the time between attacks', () => {
   const game = newGame();
   const t0 = game.attackInterval();
   setLevel(game, 'fletching', LIFE_PERK_FULL_LEVEL);
-  const gear = game.equipment._haste() - 15.8;
-  assert.ok(Math.abs(game.attackInterval() / t0 - (100 + gear) / (115.8 + gear)) < 1e-9, 'Fletching: +15.8% attack speed');
+  const gear = game.equipment._haste() - 19;
+  assert.ok(Math.abs(game.attackInterval() / t0 - (100 + gear) / (119 + gear)) < 1e-9, 'Fletching: +19% attack speed');
 });
 
 test('life perks: Herblore heals a share of the damage you deal', () => {
@@ -181,7 +199,7 @@ test('life perks: Herblore heals a share of the damage you deal', () => {
   game.player.hp = 1;
   setLevel(game, 'herblore', LIFE_PERK_FULL_LEVEL);
   game._applyPlayerHit(n, 250);
-  assert.equal(game.player.hp - 1 - gearHeal, Math.round(250 * (n.def?.hpScale || 1) * 0.084), 'Herblore: +8.4% lifesteal');
+  assert.equal(game.player.hp - 1 - gearHeal, Math.round(250 * (n.def?.hpScale || 1) * 0.101), 'Herblore: +10.1% lifesteal');
 });
 
 test('life perks: Community Gardening combines both area bonuses and leaves damage over time unchanged', () => {
@@ -189,8 +207,8 @@ test('life perks: Community Gardening combines both area bonuses and leaves dama
   game._aoeCritCh = 0;   // no crits: compare plain damage
   assert.equal(game._aoeCrit(100).dmg, 100);
   setLevel(game, 'farming', LIFE_PERK_FULL_LEVEL);
-  assert.equal(lifePerkValue('farming', LIFE_PERK_FULL_LEVEL), 37.8);
-  assert.equal(game._aoeCrit(200).dmg, 276, 'Community Gardening gives +37.8% area damage');
+  assert.equal(lifePerkValue('farming', LIFE_PERK_FULL_LEVEL), 45.4);
+  assert.equal(game._aoeCrit(200).dmg, 291, 'Community Gardening gives +45.4% area damage');
   assert.equal(game._aoeCrit(100, false).dmg, 100, 'an ignite tick is not an area hit');
 });
 
@@ -199,7 +217,7 @@ test('life perks: Thieving adds a chance of an extra strike', () => {
   const n = mob(game);
   const rand = Math.random;
   try {
-    Math.random = () => 0.123;  // between the former 12% and the current 12.6%
+    Math.random = () => 0.14;  // between the former 12.6% and the current 15.1%
     const h0 = game._offensiveMods(n, 'melee').hits;
     setLevel(game, 'thieving', LIFE_PERK_FULL_LEVEL);
     const h1 = game._offensiveMods(n, 'melee').hits;
