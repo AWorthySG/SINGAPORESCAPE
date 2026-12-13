@@ -73,6 +73,7 @@ export function installDeskWindows(ui) {
     ui._dropTips?.();
     e.section.classList.add('hidden');
     e.anchor.replaceWith(e.section);
+    if (e.key === 'inventory') { ui._invViewport = null; ui._invStale = true; }
     e.frame.remove();
     windows.delete(e.key);
     if (lastActive === e) lastActive = null;
@@ -173,6 +174,9 @@ export function installDeskWindows(ui) {
     // stays in the main dock, so there is never an empty panel.
     const next = ['inventory', 'equipment', 'skills', 'stats', 'quests', 'settings'].find(id => !windows.has(id));
     ui.showPanelView(next);
+    // Reattach the Bag's deferred thumbnails to the new scrolling container
+    // after the old observer has released the panel.
+    if (key === 'inventory') ui._soon('floatBag', () => ui.renderInventory());
     scroll.scrollTop = top;
     title.focus({ preventScroll: true });
   }

@@ -2,11 +2,14 @@ import { requestGameFrame } from '../core/loop-controller.js';
 import { afterLayout } from './noticelane.js';
 
 const BLOCKERS = [
-  '#hp-bar', '#boss-bar', '#quest-tracker', '#wave-hud', '#minimap-panel', '#minimap-dock', '#minimap-panel.collapsed #region-label',
-  '#chatbox', '#sidepanel:not(.collapsed)', '#panel-menu', '#quickbar', '#quick-slot', '#notice-lane .nl-card',
+  '#hp-bar', '#boss-bar', '#quest-tracker', '#wave-hud', '#minimap-panel', '#minimap-dock', '#region-label',
+  '#chatbox', '#sidepanel', '#panel-menu', '#quickbar', '#quick-slot', '#notice-lane .nl-card',
   '#combat-resources .orb', '#adrenaline', '#ability-buttons button', '#auto-seg', '#auto-pause',
-  '#xp-hud:not(.idle)', '#attack-btn', '#target-btn', '#interact-btn', '#joystick',
+  '#xp-hud', '#attack-btn', '#target-btn', '#interact-btn', '#joystick',
 ].join(',');
+// These hosts can add or replace whole controls during play. Changes inside
+// counters, health bars and cooldowns only matter if they resize a control.
+const HOSTS = '#centre-hud,#ability-bar,#ability-buttons,#combat-resources,#notice-lane,#minimap-panel,#minimap-dock';
 const PAD = 3;
 
 /** Keep a snapshot of the touch HUD in CSS pixels relative to the world canvas. */
@@ -16,24 +19,50 @@ export function installOverheadHud(ui) {
   const touch = ui._touchLayout;
   if (!root || !canvas || !touch) return;
 
-  // The HUD only moves when the page changes (or the window does, or a
-  // transition or animation ends): a tick with no change since the last
-  // measure keeps the boxes it has, rather than reading thirty elements'
-  // places again (a forced look at the layout, every 0.6 s).
-  let pending = false, changed = true;
-  if (typeof MutationObserver === 'function') {
-    const watch = new MutationObserver(() => { changed = true; });
-    watch.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
-    // (Classes on <body> and <html> move the HUD too: a boss fight, text size.)
-    for (const el of [document.body, document.documentElement]) if (el && el !== root) watch.observe(el, { attributes: true });
-  }
+  let pending = false, changed = true, rebuild = true, blockers = [];
+  const watched = new Set();
+  const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { changed = true; }) : null;
+  const watch = typeof MutationObserver === 'function' ? new MutationObserver(records => {
+    for (const r of records) {
+      if (r.type === 'childList') rebuild = changed = true;
+      else if (r.oldValue !== r.target.getAttribute(r.attributeName)) changed = true;
+    }
+  }) : null;
+
+  const disconnect = () => {
+    sizes?.disconnect();
+    watch?.disconnect();
+    watched.clear();
+    blockers = [];
+  };
+  const connect = () => {
+    disconnect();
+    rebuild = false;
+    blockers = root.querySelectorAll(BLOCKERS);
+    const hosts = new Set([root, ...root.querySelectorAll(HOSTS)]);
+    for (const el of [...hosts, ...blockers, document.body, document.documentElement]) {
+      if (!el || watched.has(el)) continue;
+      watched.add(el);
+      sizes?.observe(el);
+      // Individual buttons frequently change cooldown styling. Their size
+      // and their host's layout mode already capture moves and visibility.
+      if (!el.id && !hosts.has(el) && el !== document.body && el !== document.documentElement) continue;
+      const attributeFilter = ['class', 'hidden', 'data-hud-mode'];
+      if (el === root || el === document.documentElement || el.id === 'notice-lane' ||
+          el.id === 'sidepanel' || el.id === 'joystick') attributeFilter.push('style');
+      watch?.observe(el, { childList: hosts.has(el), attributeFilter, attributeOldValue: true });
+    }
+  };
   const measure = () => {
     pending = false;
     changed = false;
     if (!touch.matches) { ui.game.overheadHud = null; return; }
     const origin = canvas.getBoundingClientRect();
     const boxes = [];
-    for (const element of root.querySelectorAll(BLOCKERS)) {
+    for (const element of blockers) {
+      if (element.id === 'region-label' && !element.closest('#minimap-panel.collapsed')) continue;
+      if (element.id === 'sidepanel' && element.classList.contains('collapsed')) continue;
+      if (element.id === 'xp-hud' && element.classList.contains('idle')) continue;
       const r = element.getBoundingClientRect();
       if (!r.width || !r.height || r.right <= origin.left || r.left >= origin.right || r.bottom <= origin.top || r.top >= origin.bottom) continue;
       const style = getComputedStyle(element);
@@ -43,19 +72,30 @@ export function installOverheadHud(ui) {
     }
     ui.game.overheadHud = boxes;
   };
-  const schedule = (e) => {
-    if (e) changed = true;   // a resize, a transition's end, a touch: look again
-    if (pending || !changed) return;
+  const schedule = () => {
+    if (pending || !touch.matches || (!changed && !rebuild && watch && sizes)) return;
+    if (rebuild || !watch) connect();
     pending = true;
     if (!afterLayout(measure)) requestGameFrame(measure);
   };
 
-  ui.game.bus.on('tick', () => schedule());
-  const again = () => schedule(true);
-  touch.addEventListener?.('change', again);
+  const again = () => { changed = true; schedule(); };
+  const settled = e => { if (watched.has(e.target)) again(); };
+  const mode = () => {
+    if (!touch.matches) {
+      disconnect();
+      ui.game.overheadHud = null;
+      return;
+    }
+    rebuild = true;
+    again();
+  };
+  ui.game.bus.on('tick', schedule);
+  touch.addEventListener?.('change', mode);
   window.addEventListener('resize', again);
-  root.addEventListener('transitionend', again);
-  root.addEventListener('animationend', again);
-  root.addEventListener('pointerup', again);
-  schedule();
+  root.addEventListener('transitionend', settled);
+  root.addEventListener('animationend', settled);
+  // Re-read after a tap opens or folds a panel, even with reduced motion.
+  root.addEventListener('pointerup', e => { if (touch.matches && e.target !== canvas) again(); });
+  mode();
 }

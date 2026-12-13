@@ -33,6 +33,7 @@ export class LoopController {
     this._started = false;
     this._dirty = true;
     this.nativeRefresh = false;
+    this.refreshLimit = 0;
     this.reason = 'stopped';
     this.lastInputAt = -Infinity;
     this._wakeWaiters = [];
@@ -136,7 +137,7 @@ export class LoopController {
     }
     this._active = active;
     const now = this._realNow();
-    this._lastFrame = this._nextFrame = null;
+    this._lastFrame = this._nextFrame = this._refreshAt = null;
     if (!active) {
       this._pausedAt = now;
       if (this._raf != null) this._cancel(this._raf);
@@ -195,14 +196,19 @@ export class LoopController {
   _frame(stamp) {
     this._raf = null;
     if (!this.active) return;
-    // The desktop draw pacer can sample the native display rate. Running a
-    // second 60 Hz gate in that mode would make 90/120/144 Hz unreachable.
-    if (!this.nativeRefresh && this._nextFrame != null && stamp + FRAME_TOLERANCE_MS < this._nextFrame) {
+    // Observe the browser clock before applying our own limit. Learning the
+    // display rate should not require simulating the whole game at that rate.
+    if (this.onRefresh && this._refreshAt != null) this.onRefresh(stamp - this._refreshAt);
+    this._refreshAt = stamp;
+    // A 72 FPS world on a 144 Hz display needs only 72 foreground updates.
+    // Lower power draw limits stay in the renderer so input can still run at 60.
+    const period = !this.nativeRefresh ? FRAME_MS : this.refreshLimit ? 1000 / this.refreshLimit : 0;
+    if (period && this._nextFrame != null && stamp + FRAME_TOLERANCE_MS < this._nextFrame) {
       this._armFrame();
       return;
     }
-    this._nextFrame = this.nativeRefresh ? null : (this._nextFrame != null && stamp < this._nextFrame + FRAME_MS
-      ? this._nextFrame : stamp) + FRAME_MS;
+    this._nextFrame = !period ? null : (this._nextFrame != null && stamp < this._nextFrame + period
+      ? this._nextFrame : stamp) + period;
 
     const time = this.now();
     // A frame queued by one of these callbacks belongs on the next refresh.
@@ -220,7 +226,7 @@ export class LoopController {
         const elapsed = animated && this._lastFrame != null ? Math.max(0, time - this._lastFrame) : 0;
         this._lastFrame = animated ? time : null;
         this._dirty = false;
-        this._call(this.onFrame, [time, Math.min(MAX_FRAME_DELTA_MS, elapsed), elapsed]);
+        this._call(this.onFrame, [time, Math.min(MAX_FRAME_DELTA_MS, elapsed), elapsed, stamp]);
       } else this._lastFrame = null;
     }
     this._armFrame();

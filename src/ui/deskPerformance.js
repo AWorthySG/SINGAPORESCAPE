@@ -3,7 +3,7 @@ import { DESKTOP_RATES, DESKTOP_POWER } from '../render/desktopPerformance.js';
 
 const choices = [
   ['rate', 'Frame limit', DESKTOP_RATES.map(key => [key, key === 'auto' ? 'Match profile' : key === 'unlimited' ? 'Unlimited' : key + ' FPS']),
-    'Limits world drawing only. Your display and browser can impose a lower limit.'],
+    'Match profile lets Automatic graphics choose a steady rate up to 165 FPS. The display and browser can impose a lower limit.'],
   ['power', 'Power use', DESKTOP_POWER.map((key,i) => [key, ['Adaptive', 'Full speed', 'Save power'][i]]),
     'Adaptive slows unattended gathering. Full speed keeps your normal limit. Save power also limits active play to 30 FPS.'],
   ['quality', 'World resolution', [['auto', 'Automatic'], ['crisp', 'High density'], ['light', 'Lightweight']],
@@ -33,7 +33,9 @@ export function desktopControls(ui, group, index) {
       const g = ui.game;
       control.value = g.desktopDisplay[key];
       const capped = g.batteryFrameRate || g.desktopDisplay.power === 'saver';
-      note.textContent = key === 'rate' && capped ? 'Power settings currently limit world drawing to 30 FPS.' : hint;
+      note.textContent = key === 'rate' && capped ? 'Power settings currently limit world drawing to 30 FPS.'
+        : key === 'power' && g.maxSmoothness && control.value === 'adaptive'
+          ? 'Maximum Smoothness keeps your active frame target during unattended gathering.' : hint;
     });
   }
   const refresh = () => selectList.forEach(fn => fn());
@@ -74,6 +76,8 @@ export function showDesktopPerformance(ui) {
       row('Hitches over 80 ms', f.stalls);
     }
     row('Graphics', GRAPHICS_PRESETS[game.graphicsProfile]);
+    if (summary.displayHz) row('Browser refresh', summary.displayHz + ' Hz');
+    if (summary.target != null) row('Frame target', summary.target ? summary.target + ' FPS' : 'Native refresh');
     row('World canvas', summary.width + ' × ' + summary.height);
     row('Terrain', summary.gpu ? 'WebGL' : 'Canvas');
     row('Visible creatures', summary.drawn);

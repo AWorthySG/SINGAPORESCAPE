@@ -35,6 +35,7 @@ export function applyGraphics(game, preset) {
   game.performanceDepth = preset === 'performance';
   game.batteryFrameRate = !!game.manualBatteryLimit || preset === 'battery';
   game.autoRenderStep = 0;
+  game.autoResolution = 1;
 }
 
 const SECOND = 1000;
@@ -81,31 +82,44 @@ export class PhonePacing {
     this.span += elapsed;
     this.frames++;
     this.cost += Math.min(50, cost);
-    if (elapsed > (capped ? 41 : 23)) this.late++;
+    // A matched 45 FPS frame legitimately takes 22.2 ms. At high
+    // refresh, the display matcher handles drops above the 60 FPS target.
+    const target = Math.min(60, game.worldFrameTarget || 60);
+    if (elapsed > (capped ? 41 : 1380 / target)) this.late++;
     if (elapsed > 65) this.hitches++;
     if (this.span < WINDOW_MS) return;
     const work = this.cost / this.frames;
     const frameMs = this.span / this.frames;
-    const strained = this.late > this.frames * .18 || this.hitches >= 3 || work > (capped ? 25 : 14);
+    const strained = this.late > this.frames * .18 || this.hitches >= 3 || work > (capped ? 25 : 840 / target);
     const spare = work < 10 && this.late < this.frames * .04 && !this.hitches;
     this.clearSamples();
     this.good = spare ? this.good + 1 : 0;
     if (strained && step < (game.batteryFrameRate || game.desktopDisplay?.rate === '30' ? 2 : 3)) {
       // At a browser-imposed 30 Hz, avoid degrading a fast, stable scene.
-      if (work < 7 && this.period && frameMs >= 32 && frameMs < 35 && !capped) return;
-      game.autoRenderStep++;
+      if (work < 7 && frameMs >= 32 && frameMs < 35 && !capped) return;
+      // Spend two windows on smaller resolution changes before dropping
+      // to 30 FPS. The HUD remains at CSS resolution throughout.
+      if (step === 2 && game.autoResolution === .9) game.autoResolution = .8;
+      else {
+        game.autoRenderStep++;
+        if (step === 1) game.autoResolution = .9;
+      }
       this.retry = time + (step === 2 ? 25000 : 10000);
     } else if (step && time >= this.retry && this.good >= 5) {
-      game.autoRenderStep--;
+      if (step === 2 && game.autoResolution === .8) game.autoResolution = .9;
+      else {
+        game.autoRenderStep--;
+        if (step === 2) game.autoResolution = 1;
+      }
       this.good = 0;
       this.retry = time + 10000;
     }
   }
 }
 
-export function worldRate(game, covered) {
+export function worldRate(game, covered, matchedHz = 60) {
   if (game.photoMode) return 0;
   if (covered) return 15;
   if (game.batteryFrameRate || game.autoRenderStep === 3) return 30;
-  return game.graphicsProfile === 'ultra' ? 0 : 60;
+  return game.highRefresh ? matchedHz : 60;
 }

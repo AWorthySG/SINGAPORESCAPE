@@ -557,7 +557,7 @@ export class UI {
     this.lane ||= new NoticeLane(this);   // the one notification lane (noticelane.js)
     this.bus.on('celebration', (award) => this.showCelebration(award));
     this.quickSlot = new QuickSlot(this);   // food / potion button beside Attack (hudease.js)
-    onRedraw(this, 'tick', () => this.lane.placeSoon());
+    onRedraw(this, 'tick', () => { if (this.lane.queue.items.length) this.lane.placeSoon(); });
     onRedraw(this, 'tick', () => this._warmWorldMap());
     this.xpHud = new XpDisplay(this);   // XP counter, progress ring and level-up toasts (xpdisplay.js)
     this.compactHud = new CompactHud(this);   // Auto status and quiet chat (compacthud.js)
@@ -658,7 +658,7 @@ export class UI {
     onRedraw(this, 'spell', () => this.renderCombatPanel());
     for (const ev of ['stats', 'spell', 'potions']) this.bus.on(ev, () => {
       this._equipBestStale = true;
-      if (this._eqBestBar && !this._panelHidden(this._eqBestBar)) this._soon('equipBestBar', () => this._refreshEquipBestBar());
+      this._scheduleEquipBestBar();
     });
     onRedraw(this, 'mercs', () => this.renderCombatPanel());
     this.bus.on('inventory', () => this._soon('combatStock', () => this._updateCombatAvailability()));
@@ -2162,7 +2162,7 @@ export class UI {
     const run = () => {
       this._invQueued = false;
       this.renderInventory();
-      this._refreshEquipBestBar();
+      this._scheduleEquipBestBar();
       this._refreshModalIfOpen(['bank', 'shop', 'crafting-tracker']);
     };
     if (typeof requestAnimationFrame === 'function') requestGameFrame(run); else run();
@@ -2186,6 +2186,9 @@ export class UI {
     const slots = this.game.inventory.slots;
     const filter = this._invTools?.filter.value || 'all';
     const query = this._invTools?.search.value.trim().toLowerCase() || '';
+    const sameFilter = filter === this._invFilter && query === this._invQuery;
+    this._invFilter = filter;
+    this._invQuery = query;
     const words = query ? query.split(/\s+/) : [];
     const filtering = filter !== 'all' || !!query;
     const filled = [];
@@ -2193,6 +2196,7 @@ export class UI {
     while (cells.length < slots.length) {
       const i = cells.length;
       const cell = document.createElement('button');
+      cell._slotIndex = i;
       cell.type = 'button';
       cell.className = 'inv-slot';
       cell.setAttribute('aria-keyshortcuts', 'Shift+F10');
@@ -2227,45 +2231,71 @@ export class UI {
     // gear, levels, class or style, so gearmark.js keeps each piece's mark until
     // one of those changes (the endless pack holds hundreds of pieces late on,
     // and every pickup redraws it).
-    this._invMarkOf = gearMarker(this.game);
+    this._invMarkOf = null;   // only compute gear comparisons if a visible cell needs one
     const selectedTackle = TACKLE[this.game.fishingTackle]?.itemId;
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
       const cell = cells[i];
-      const item = s && getItem(s.id);
-      const tackle = s && (query || filter === 'tackle') && tackleForItem(s.id);
       const favourite = !!s && this.isBagFavourite(s.id);
       const picked = s && this._bagSelection?.has(s.id);
+      const selected = s && s.id === selectedTackle;
+      // A stack growing cannot change a search result. Remember membership
+      // even for filtered-out cells so an active search stays cheap on loot.
+      const unchanged = cell._itemId === s?.id && cell._quality === s?.q &&
+        cell._favourite === favourite && cell._picked === picked && cell._selected === selected;
+      const shownBefore = cell._shown;
+      if (sameFilter && unchanged) {
+        if (!s || !cell._shown) continue;
+        filled.push(cell);
+        if (cell._amount !== s.qty) this._inventoryAmount(cell, s);
+        continue;
+      }
+      cell._itemId = s?.id;
+      cell._quality = s?.q;
+      cell._favourite = favourite;
+      cell._picked = picked;
+      cell._selected = selected;
+      const tackle = s && (query || filter === 'tackle') && tackleForItem(s.id);
       const category = s && filter !== 'all' ? (filter === 'tackle' && tackle ? 'tackle' : itemCategory(s.id)) : '';
       const label = query && s ? (qualityName(s.id, s.q) + (tackle ? ` fishing tackle ${TACKLE[tackle].name}` : '')).toLowerCase() : '';
       const show = !filtering || !!s && (filter === 'favourites' ? favourite : filter === 'all' || (category === 'coins' ? 'other' : category) === filter)
         && words.every((word) => label.includes(word));
+      cell._shown = show;
       if (cell.hidden === show) cell.hidden = !show;
       if (!show) continue;
       if (s) filled.push(cell);
-      const selected = s && s.id === selectedTackle;
-      const identity = s ? `${s.id}|${s.qty}|${s.q || ''}|${selected}|${favourite}|${picked}` : 'empty';
-      if (cell._identity === identity) continue;
-      cell._identity = identity;
+      if (unchanged && shownBefore && cell._amount === s?.qty) continue;
       cell.className = 'inv-slot' + (s ? ' filled' : '') + (favourite ? ' bag-favourite' : '') + (picked ? ' bag-picked' : '');
       cell.disabled = !s;
       cell.removeAttribute('aria-pressed');
       if (!s) {
+        cell._amount = undefined;
         this._paintInventoryCell(cell, null);
         cell.removeAttribute('aria-label');
         cell.removeAttribute('aria-description');
         delete cell.dataset.bagType;
         continue;
       }
-      const type = bagItemType(item);
+      const type = bagItemType(getItem(s.id));
       cell.dataset.bagType = type.id;
       if (this._bagSelection || type.id === 'tackle') cell.setAttribute('aria-pressed', String(this._bagSelection ? picked : selected));
       const action = this._bagSelection ? 'Select this item type' : type.id === 'tackle' ? (selected ? 'Selected for fishing' : 'Use for fishing') : type.label;
       cell.setAttribute('aria-description', (favourite ? 'Favourite. ' : '') + action);
-      const name = qualityName(s.id, s.q);
-      cell.setAttribute('aria-label', s.qty === 1 ? name : `${name}, ${s.qty.toLocaleString('en-SG')}`);
+      this._inventoryAmount(cell, s);
     }
-    showViewportRows(grid.closest?.('#panel-body'), grid, filled);
+    const root = grid.closest?.('.dw-scroll, #panel-body');
+    if (root !== this._invViewport || filled.length !== this._invRows?.length ||
+        filled.some((cell, i) => cell !== this._invRows[i])) {
+      this._invViewport = root;
+      this._invRows = filled;
+      showViewportRows(root, grid, filled);
+    } else {
+      // The observer still owns exactly these buttons. Only mounted icons
+      // need checking, including gear whose rank or comparison could change.
+      for (const cell of filled) if (cell._sig !== null) {
+        this._paintInventoryCell(cell, slots[cell._slotIndex]);
+      }
+    }
     const empty = this._invTools?.empty;
     if (empty) {
       empty.hidden = filled.length > 0;
@@ -2278,6 +2308,12 @@ export class UI {
     }
   }
 
+  _inventoryAmount(cell, s) {
+    cell._amount = s.qty;
+    const name = qualityName(s.id, s.q);
+    cell.setAttribute('aria-label', s.qty === 1 ? name : `${name}, ${s.qty.toLocaleString('en-SG')}`);
+  }
+
   _paintInventoryCell(cell, s) {
     if (!s) {
       if (cell._sig !== null) cell.replaceChildren();
@@ -2286,12 +2322,22 @@ export class UI {
     }
     const item = getItem(s.id), eq = this.game.equipment;
     const up = item.equip ? eq.masteryRank(s.id) : 0, rl = item.equip ? eq.refineLevel(s.id) : 0;
-    const mark = item.equip ? this._invMarkOf(s.id, s.q) : null;
-    const sig = `${s.id}|${s.qty}|${up}|${rl}|${mark || ''}|${s.q || ''}|${item.equip ? glyphSig(this.game, s.id) : ''}`;
-    if (cell._sig === sig) return;
+    const mark = item.equip ? (this._invMarkOf ||= gearMarker(this.game))(s.id, s.q) : null;
+    const stack = item.stackable || s.qty > 1;
+    const sig = `${s.id}|${stack}|${up}|${rl}|${mark || ''}|${s.q || ''}|${item.equip ? glyphSig(this.game, s.id) : ''}`;
+    const changed = cell._paintedQty !== s.qty;
+    cell._paintedQty = s.qty;
+    if (cell._sig === sig) {
+      if (stack && changed) {
+        const qty = cell.querySelector('.qty'), label = stackLabel(s.qty);
+        qty.className = `qty ${label.cls}`;
+        setText(qty, label.text);
+      }
+      return;
+    }
     cell._sig = sig;
     let html = `<span class="icon">${itemIconSVG(s.id, 32)}</span>`;
-    if (item.stackable || s.qty > 1) {
+    if (stack) {
       const lbl = stackLabel(s.qty);
       html += `<span class="qty ${lbl.cls}">${lbl.text}</span>`;
     }
@@ -2494,7 +2540,7 @@ export class UI {
     let receiptCount = 0;
     this._equipDrawn = true;
     this._equipStale = false;
-    this._equipBestBar(layout);
+    this._equipBestBar(layout, !animate);
     const equipment = this.game.equipment;
     const worn = EQUIP_SLOTS.filter((s) => equipment.get(s));
     const indicators = new Map(worn.map((slot) => [slot, wornIndicators(this.game, slot)]));
@@ -2566,7 +2612,7 @@ export class UI {
     const showBonuses = !!this.el.equipBonuses.querySelector('.eq-totals')?.open;
     let specLine = '';
     try { const sp = wid && getItem(wid).spec; if (sp) specLine = `<div class="row"><span>Special</span><span>${sp.name} (${sp.cost}%)</span></div>`; } catch {}
-    this.el.equipBonuses.innerHTML =
+    const totals =
       `<details class="eq-totals"${showBonuses ? ' open' : ''}><summary>Equipment bonuses</summary><div class="row"><span>Melee attack</span><span>+${b.attack}</span></div>` +
       `<div class="row"><span>Melee power</span><span>+${b.strength}</span></div>` +
       `<div class="row"><span>Defence bonus</span><span>+${b.defence}</span></div>` +
@@ -2587,6 +2633,21 @@ export class UI {
       `<div class="row"><span>Time between attacks</span><span>${speed * 0.3 < 0.1 ? (speed * 0.3).toFixed(3) : speed * 0.3 < 0.3 ? (speed * 0.3).toFixed(2) : (speed * 0.3).toFixed(1)}s</span></div>` +
       specLine +
       (sets.length ? `<div class="row set-bonus"><span>Set bonus</span><span>${sets.join(', ')}</span></div>` : '') + '</details>';
+    // Mastery XP changes on a kill. Most of the time, only the inside of an
+    // open row can show that change. Keep the summaries, focus and handlers.
+    const stats = new Map();
+    const setSkill = aworthySetSkillHTML(this.game);
+    let viewKey = totals + setSkill;
+    for (const slot of worn) {
+      const line = this._gearStats(equipment.get(slot), false, equipment.copyIn(slot), equipment.qualityIn(slot));
+      stats.set(slot, line);
+      viewKey += `|${slot}:${cells.get(slot)._wornSignature}:${line}`;
+    }
+    if (viewKey === this._wornViewKey) {
+      for (const row of this.el.equipBonuses.querySelectorAll('details.eq-row[open]')) row._showGearDetail();
+      return;
+    }
+    this.el.equipBonuses.innerHTML = totals;
     // What you're wearing, slot by slot: name, mastery rank and stats. Tap a
     // row to open its full details (tier, requirements, class armour note).
     const list = document.createElement('div');
@@ -2610,19 +2671,32 @@ export class UI {
       row.innerHTML = `<summary class="item-plate"><span class="eq-ic item-plate-art">${itemIconSVG(id, 44)}</span>`
         + `<span class="eq-txt item-plate-copy"><span class="eq-slot-line"><span class="eq-slot">${slotLabel}</span>${info?.grade || ''}${fam}</span>`
         + `<b class="eq-name item-plate-title">${info ? escapeHtml(getItem(id).name) : qualityNameHTML(id, q, escapeHtml)}</b>${info?.summary || ''}`
-        + `<span class="eq-stats">${this._gearStats(id, false, copy, q)}</span></span></summary>`
-        + `<div class="eq-detail">${this._gearTip(id, copy, q)}</div>`;
+        + `<span class="eq-stats">${stats.get(slot)}</span></span></summary>`
+        + '<div class="eq-detail"><div></div></div>';
+      // Gear comparisons can be expensive. Build them on expansion and
+      // leave the action buttons in place when mastery text changes.
+      const detail = row.querySelector('.eq-detail');
+      row._showGearDetail = () => {
+        if (!row.open) return;
+        const html = this._gearTip(id, copy, q);
+        if (detail._html !== html) {
+          detail.firstElementChild.innerHTML = html;
+          detail._html = html;
+        }
+      };
+      row.addEventListener('toggle', row._showGearDetail);
+      if (row.open) row._showGearDetail();
       const swap = document.createElement('button');
       swap.className = 'eq-swap'; swap.type = 'button'; swap.textContent = 'Swap';
       swap.addEventListener('click', () => openGearSlot(this, slot));
       const off = document.createElement('button');
       off.className = 'eq-remove'; off.type = 'button'; off.textContent = 'Unequip';
       off.addEventListener('click', () => this.game.unequip(slot));
-      row.querySelector('.eq-detail').append(swap, off);
+      detail.append(swap, off);
       list.appendChild(row);
     }
     this.el.equipBonuses.prepend(list);
-    this.el.equipBonuses.insertAdjacentHTML('afterbegin', aworthySetSkillHTML(this.game));
+    this.el.equipBonuses.insertAdjacentHTML('afterbegin', setSkill);
     this._filterPanelList('equipment', this.el.equipBonuses, '.eq-row', EQUIP_SLOTS.map((slot) => [slot, slot === 'shield' ? 'Off-hand' : capitalize(slot)]));
     const guide = document.createElement('button');
     guide.className = 'bestiary-open gear-guide-open';
@@ -2646,14 +2720,16 @@ export class UI {
     rf.textContent = `Refine gear (★1 to ★${MAX_REFINE})`;
     rf.addEventListener('click', () => this.openMastery());
     this.el.equipBonuses.appendChild(rf);
+    this._wornViewKey = viewKey;
   }
 
   /** "Equip best in slot", pinned to the top of the Gear view: one tap puts on
    *  the strongest gear in the bag, and it says how many pieces would change.
    *  (It sat below the worn slots, so on a phone's short sheet the owner had to
    *  scroll down to it and back up to see what changed.) */
-  _equipBestBar(layout) {
+  _equipBestBar(layout, opening) {
     let bar = this._eqBestBar;
+    const first = !bar;
     if (!bar) {
       bar = this._eqBestBar = document.createElement('div');
       bar.className = 'eq-bestbar';
@@ -2719,7 +2795,8 @@ export class UI {
       bar.querySelector('.eq-loadouts').addEventListener('click', () => openLoadouts(this));
       layout.parentNode?.insertBefore(bar, layout);
     }
-    this._updateEquipBestBar(bar);
+    if (first || opening) this._updateEquipBestBar(bar);
+    else this._scheduleEquipBestBar();
     // It pins just under the Bag / Gear switch, which is pinned too: measured
     // after the browser's own layout (next frame), so this forces none.
     if (!this._touchLayout?.matches && typeof requestAnimationFrame === 'function') requestGameFrame(() => {
@@ -2729,6 +2806,14 @@ export class UI {
       const under = st && st.offsetParent && getComputedStyle(st).position === 'sticky' ? st.getBoundingClientRect().bottom - pb.getBoundingClientRect().top : 0;
       bar.style.top = `${Math.round(under - pad)}px`;
     });
+  }
+
+  // Refresh the preview on the frame after a burst of loot or gear swaps.
+  // Opening the panel or changing the scoring purpose stays immediate.
+  _scheduleEquipBestBar() {
+    if (this._eqBestBar && this._equipBestStale && !this._panelHidden(this._eqBestBar)) {
+      this._soon('equipBestBar', () => this._refreshEquipBestBar());
+    }
   }
 
   _refreshEquipBestBar() {
@@ -5200,6 +5285,10 @@ export class UI {
     group.appendChild(profiles);
     index('Graphics', profiles.querySelector('select'));
     const refreshDesktop = this.game.desktopDisplay ? desktopControls(this, group, index) : null;
+    const frameSwitch = (label, key) => row(label, () => !!this.game[key],
+      () => this.setFramePreference?.(key, !this.game[key]));
+    const highRefreshRow = this.game.desktopDisplay ? null : frameSwitch('High refresh rate', 'highRefresh');
+    const smoothRow = frameSwitch('Maximum Smoothness', 'maxSmoothness');
     const batteryRow = row('30 FPS battery mode', () => !!this.game.batteryFrameRate,
       () => {
         this.setBatteryFrameRate?.(!this.game.batteryFrameRate);
@@ -5283,6 +5372,13 @@ export class UI {
       immersiveRow?.refresh();
       profiles.refresh();
       refreshDesktop?.();
+      smoothRow.refresh();
+      highRefreshRow?.refresh();
+      if (highRefreshRow) {
+        highRefreshRow.querySelector('.set-desc').textContent = this.game.batteryFrameRate
+          ? 'Battery mode limits the world to 30 FPS. Your high refresh preference is kept.'
+          : SETTING_NOTES['High refresh rate'];
+      }
       batteryRow.hidden = this.game.graphicsProfile === 'battery';
       if (this.game.manualBatteryLimit && !batteryRow.hidden) {
         const note = profiles.querySelector('.set-desc');
@@ -6778,6 +6874,28 @@ export class UI {
     }
   }
 
+  // The world index returns every tree and rock in draw order. Keep just
+  // the services in a slightly larger square, so that walking and zooming
+  // rarely need another sort. NPCs and badge placement stay live.
+  _minimapServices(world, px, py, radius) {
+    const last = this._mmServices;
+    if (last && last.objects === world.objects && last.rev === world._objRev &&
+        last.length === world.objects.length && Math.abs(px - last.x) + radius <= last.reach &&
+        Math.abs(py - last.y) + radius <= last.reach) return last.list;
+    const x = Math.round(px), y = Math.round(py);
+    const reach = Math.max(radius, Math.ceil((this._mmSize || this.el.minimap.width) / (8 * MINIMAP_ZOOMS[0]))) + 8;
+    const nearby = world.objectsIn ? world.objectsIn(x - reach, y - reach, x + reach, y + reach,
+      this._mmObjs || (this._mmObjs = [])) : world.objects;
+    const list = [];
+    for (const o of nearby) {
+      const kind = minimapObjectBadge(o);
+      if (kind) list.push({ kind, x: o.x, y: o.y });
+    }
+    if (this._mmObjs) this._mmObjs.length = 0;
+    this._mmServices = { objects: world.objects, rev: world._objRev, length: world.objects.length, x, y, reach, list };
+    return list;
+  }
+
   renderMinimap() {
     // Run at ~7 fps normally. Briefly paint sooner during a zoom.
     const now = (typeof performance !== 'undefined' ? gameNow() : Date.now());
@@ -6838,10 +6956,8 @@ export class UI {
       drawWalkingRoute(ctx, game.player, (x) => W / 2 + (x - px) * scale, (y) => H / 2 + (y - py) * scale, 2.5, destination);
     }
     const inView = (dx, dy) => dx * dx + dy * dy <= (radius + 0.5) * (radius + 0.5);
-    // Landmarks: sticker badges for the places you look for (bank, MRT,
-    // anvils and furnaces, shrines, stalls); trees, rocks and buildings are
-    // in the baked ground. Just those in the minimap's square (spatial index).
-    const mmObjs = game.world.objectsIn ? game.world.objectsIn(Math.floor(px - radius), Math.floor(py - radius), Math.ceil(px + radius), Math.ceil(py + radius), this._mmObjs || (this._mmObjs = [])) : game.world.objects;
+    // Merge fixed services with moving bosses and shopkeepers before
+    // resolving collisions. The closest badge of each priority wins.
     const landmarks = this._mmLandmarks || (this._mmLandmarks = []);
     landmarks.length = 0;
     const landmark = (kind, x, y) => {
@@ -6850,11 +6966,9 @@ export class UI {
       if (dist < 11 ** 2 || dist > (MR - 6) ** 2) return;
       landmarks.push({ kind, x, y, dist });
     };
-    for (const o of mmObjs) {
-      const kind = minimapObjectBadge(o);
-      if (!kind) continue;
+    for (const o of this._minimapServices(game.world, px, py, radius)) {
       const dx = o.x - px, dy = o.y - py;
-      if (inView(dx, dy)) landmark(kind, W / 2 + dx * scale, H / 2 + dy * scale);
+      if (inView(dx, dy)) landmark(o.kind, W / 2 + dx * scale, H / 2 + dy * scale);
     }
     // Idle enemies recede at wide zoom. Attackers, badges, objectives and the
     // selected foe stay separate so their positions are easy to pick out.

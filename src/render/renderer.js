@@ -46,7 +46,7 @@ function nearBoss(n, boss, radius = 7) {
 }
 import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { raceBadgeImage } from './raceart.js';
-import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt, canWarmTravelArt, playerSpriteOptions, worldArtBox, worldArtMax } from './sprites.js';
+import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt, canWarmTravelArt, trimSpriteArt, playerSpriteOptions, worldArtBox, worldArtMax } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, projectileRelease, SERVE_RELEASE_MS } from './heroanim.js';
 import { fieldForecast } from '../game/fieldweather.js';
@@ -101,7 +101,7 @@ import { OverheadLayout } from './overheadlayout.js';
 import { drawGatherNotices } from './gatherNotices.js';
 import { applyRow, applyScreen, makeProjection, projectFlat, rowBoxOff } from './projection.js';
 import { bakeRelief, reliefTouches, rimOver, traceGroundTile, RELIEF_SPILL } from './relief.js';
-import { tileLift } from '../game/relief.js';
+import { MAX_LEVEL, RELIEF_STEP, tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
 import { arrivalGroundOrigin, IslandGround } from './island-ground.js';
 import { IslandWater } from './island-water.js';
@@ -216,6 +216,66 @@ export const groundTextures = () => new Set([...Object.values(GROUND_TEX),
   ...Object.values(REGION_GROUND).flatMap((r) => Object.values(r).map((e) => e.tex).filter(Boolean))]);
 
 const LIT_RGB = [255, 190, 110];   // the warm pool round lamps and fires drawn with them
+
+// Keep only the order of the fixed scenery, never rendered pixels or poses.
+// Original indices break ties exactly like one stable sort of the whole scene.
+class FrameDrawList {
+  constructor() {
+    this.rows = [];
+    this.pool = [];
+    this.fixed = [];
+    this.moving = [];
+    this.compare = (i, j) => {
+      const a = this.rows[i], b = this.rows[j];
+      return a.sortY - b.sortY || a.z - b.z || i - j;
+    };
+    this.byScenery = (i, j) => this.compare(this.first + i, this.first + j);
+  }
+
+  begin() {
+    this.used = this.rows.length = 0;
+    return this.rows;   // external collectors can still append their own records
+  }
+
+  add(sortY, z, lift, draw, item = null, rise = 0) {
+    const d = this.pool[this.used++] ||= {};
+    d.sortY = sortY; d.z = z; d.lift = lift; d.rise = rise;
+    d.draw = draw; d.item = item;
+    this.rows.push(d);
+  }
+
+  paint(first, end, refresh, ctx, pj, oy) {
+    const { rows, fixed, moving, compare, byScenery } = this;
+    // The number of critters before the scenery can change independently.
+    this.first = first;
+    if (refresh || fixed.length !== end - first) {
+      fixed.length = 0;
+      for (let i = 0; i < end - first; i++) fixed.push(i);
+      fixed.sort(byScenery);
+    } else {
+      // Rock depletion, festival props and tall off-screen art can change
+      // depth even within a single visibility box. Repair only if necessary.
+      for (let i = 1; i < fixed.length; i++) {
+        if (byScenery(fixed[i - 1], fixed[i]) > 0) { fixed.sort(byScenery); break; }
+      }
+    }
+    moving.length = 0;
+    for (let i = 0; i < first; i++) moving.push(i);
+    for (let i = end; i < rows.length; i++) moving.push(i);
+    moving.sort(compare);
+    let f = 0, m = 0;
+    while (f < fixed.length || m < moving.length) {
+      const takeFixed = m === moving.length || (f < fixed.length && compare(first + fixed[f], moving[m]) < 0);
+      const d = rows[takeFixed ? first + fixed[f++] : moving[m++]];
+      if (pj) applyRow(ctx, pj, d.sortY * TILE + 12 - oy - (d.lift || 0), d.rise);
+      if (d.item != null) d.draw(d);
+      else d.draw();
+    }
+    // Release frame closures and world references even when the game pauses.
+    rows.length = 0;
+    for (let i = 0; i < this.used; i++) this.pool[i].draw = this.pool[i].item = null;
+  }
+}
 
 export class Renderer {
   constructor(game, canvas, ctx) {
@@ -346,7 +406,7 @@ export class Renderer {
     bodies.length = 0;
     for (const o of casters) if (o.x >= x0 - 1 && o.x <= x1 + 1 && o.y <= y1 + 1) bodies.push(o);
     Object.assign(box, { x0, y0, x1, y1, rev, source: world.objects, length: world.objects.length,
-      bodyCount: bodies.length, casterCount: casters.length });
+      bodyCount: bodies.length, casterCount: casters.length, orderDirty: true });
     return box;
   }
 
@@ -552,7 +612,8 @@ export class Renderer {
     }
 
     // Depth-sorted drawables.
-    const drawables = [];
+    const queue = this._drawList ||= new FrameDrawList();
+    const drawables = queue.begin();
     this._travelHitCount = 0;
     if (!collectMarinaSkyline(drawables, () => ctx, W, ox, oy, vw, vh, waterDrop)) {
       collectCoastalBackdrop(drawables, () => ctx, W, ox, oy, vw, vh, waterDrop);
@@ -586,74 +647,43 @@ export class Renderer {
     this.amb.drawDistrictGround(ctx, visObjs, ox, oy);
     this.fest.drawGround(ctx, game, x0, y0, x1, y1, ox, oy, timeMs, trim || calm);   // kolam and oil lamps (festivalfx.js)
     drawClassField(ctx, game.classField, game.tickCount, W.relief, ox, oy, vw, vh);
-    this._drawGroundDecals(ox, oy, timeMs);
-    this._drawHazards(ox, oy, timeMs, vw, vh, !trim, calm);
+    const cues = ground && island && groundRasterScale < 1 && (game.aim || game.hazards?.length)
+      ? this._beginCombatCues(pj, ox, oy) : null;
+    this._drawGroundDecals(ox, oy, timeMs, cues || ctx);
+    this._drawHazards(ox, oy, timeMs, vw, vh, !trim, calm, cues || ctx);
     // Tilted, trees and landmarks stand a touch taller than flat (see the drawables loop).
     const riseTree = pj ? 0.05 * pj.tilt : 0, riseMark = pj ? 0.08 * pj.tilt : 0;
+    const firstScenery = drawables.length;
     const scenery = this._districtScenery || (this._districtScenery = []);
-    for (const prop of visibleDistrictScenery(W, x0 - 1, y0 - 1, x1 + 1, y1 + 1, scenery, game.npcs, game.quests)) {
+    const drawProp = ({ item: prop, lift: lf }) => {
       const p = game.player;
       const facade = prop.art || prop.design;
       const near = prop.scene ? p.x === prop.x && p.y === prop.y : facade
         ? Math.abs(p.x - prop.x) <= prop.span + 1 && p.y >= prop.y - prop.above && p.y <= prop.y + 1
         : Math.max(Math.abs(p.x - prop.x), Math.abs(p.y - prop.y)) <= 1;
+      const cx = (prop.x + .5) * TILE - ox, cy = (prop.y + .5) * TILE - oy - lf;
+      const cover = prop.design
+        ? this.clearance.alpha(ctx.getTransform?.(), cx, cy + prop.foot - 92 * prop.scale, 128 * prop.scale, 92 * prop.scale)
+        : this.clearance.objectAlpha(ctx, prop, cx, cy, timeMs, prop.art ? 1 : prop.scale, prop.foot);
+      drawDistrictScenery(ctx, prop, ox, oy + lf, Math.min(cover, near ? .48 : 1));
+    };
+    for (const prop of visibleDistrictScenery(W, x0 - 1, y0 - 1, x1 + 1, y1 + 1, scenery, game.npcs, game.quests)) {
       const lf = prop.offshore ? -waterDrop : tileLift(W.relief, prop.x, prop.y);
-      const sortY = prop.y + (prop.mounted ? .4 : facade ? (TILE / 2 + prop.foot - 12) / TILE : .18);
-      drawables.push({ sortY, z: prop.mounted ? 1.1 : 1, lift: lf, draw: () => {
-        const cx = (prop.x + .5) * TILE - ox, cy = (prop.y + .5) * TILE - oy - lf;
-        const cover = prop.design
-          ? this.clearance.alpha(ctx.getTransform?.(), cx, cy + prop.foot - 92 * prop.scale, 128 * prop.scale, 92 * prop.scale)
-          : this.clearance.objectAlpha(ctx, prop, cx, cy, timeMs, prop.art ? 1 : prop.scale, prop.foot);
-        drawDistrictScenery(ctx, prop, ox, oy + lf, Math.min(cover, near ? .48 : 1));
-      } });
+      const sortY = prop.y + (prop.mounted ? .4 : prop.art || prop.design ? (TILE / 2 + prop.foot - 12) / TILE : .18);
+      queue.add(sortY, prop.mounted ? 1.1 : 1, lf, drawProp, prop);
     }
     collectHomecomingArt(game, ctx, drawables, x0, y0, x1, y1, ox, oy);
     this.fest.collect(game, () => this.ctx, x0, y0, x1, y1, ox, oy, timeMs, trim || calm, drawables);   // festival strings and poles
     collectBoardwalkRails(drawables, () => this.ctx, W, x0, y0, x1, y1, ox, oy);
-    for (const o of visObjs) {
-      if (o.def.footprint) continue;   // landmarks: below, by their own list
+    // Shared painters read the current frame's light, camera, fades and
+    // animation clocks even when the standing order hasn't changed.
+    const drawStanding = ({ item: o, lift: lf, sortY }) => {
       const type = o.def.type;
-      const lf = tileLift(W.relief, o.x, o.y);   // on raised ground (relief.js) it's drawn lifted, its row too
-      if (type === 'raincap') {
-        const f = fieldForecast(game.playMs);
-        const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - lf;
-        const ready = f.damp && game.lastRaincapSlot !== f.slot;
-        // The painted trail, bare or sprouted; fieldart.js draws it while that loads.
-        drawables.push({ sortY: o.y + 0.4, z: 1, lift: lf,
-          draw: () => drawWorldPicture(ctx, `obj-raincap_patch-${ready ? 1 : 0}`, cx, cy + 13) || drawRaincapPatch(ctx, cx, cy, ready) });
-        continue;
-      }
-      if (type === 'rock') {
-        const rock = miningRockSpriteLayout(o), cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - lf;
-        const selected = !o.depleted && (game.hover?.obj === o || game.player.action?.obj === o);
-        const reduced = calm || game.lowFx;
-        const pulse = selected && !reduced ? 1 + Math.sin(timeMs * 0.006) * 0.065 : 1;
-        drawMiningGround(ctx, cx, cy, rock, selected, pulse);
-        // The generic drawable transform adds 12px to its sort row. A rock's
-        // shape uses exactly the same ground contact as the shadow below it.
-        drawables.push({ sortY: o.y + (TILE / 2 + rock.foot - 12) / TILE, z: 1, lift: lf,
-          draw: () => drawMiningRockSprite(ctx, o, cx, cy, reduced, rock) });
-        continue;
-      }
-      if (type === 'dive' || type === 'dig') {
-        const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - lf;
-        const selected = game.hover?.obj === o || game.player.action?.obj === o;
-        if (type === 'dive') {
-          drawDiveWorldBed(ctx, o, cx, cy);
-          drawables.push({ sortY: o.y + (TILE / 2 + DIVE_WATER_Y - 12) / TILE, z: 1, lift: lf,
-            draw: () => drawDiveMarker(ctx, o, cx, cy, timeMs, trim || calm, selected) });
-        } else {
-          drawDigGround(ctx, cx, cy, selected);
-          drawables.push({ sortY: o.y + (TILE / 2 + DIG_SITE_BOX[2] - 12) / TILE, z: 1, lift: lf,
-            draw: () => drawObjectSprite(ctx, o, cx, cy, timeMs) });
-        }
-        continue;
-      }
       // Harvest judder: a struck tree wobbles briefly as the resource pops.
       const jx = !calm && o.shakeT > 0 ? Math.sin(o.shakeT * 0.09) * 1.7 * (o.shakeT / 280) : 0;
       const cx = o.x * TILE + TILE / 2 - ox + jx, cy = o.y * TILE + TILE / 2 - oy - lf;
       const lit = night > 0.12 && isLightSource(o);
-      const tree = o.def.type === 'tree' || o.objId === 'forest_tree';
+      const tree = type === 'tree' || o.objId === 'forest_tree';
       const decorative = !o.sign && (type === 'scenery' || (tree && !o.depleted));
       let fade = this.react.alpha(o);
       if (type === 'foodcounter' && Math.abs(game.player.x - o.x) <= 1 && game.player.y <= o.y && game.player.y >= o.y - 2) {
@@ -667,52 +697,92 @@ export class Renderer {
       const upper = (tree && !o.depleted) || type === 'bank';
       const lean = trim || calm ? 0 : this.react.skew(o, timeMs) + this.amb.lean(o, timeMs);
       // A spot's fish stops leaping while a school swirls there (fishCalm keeps when).
-      const still = o.def.type === 'fishing' && (calm || fishCalm(o, game.fishSchools?.at(o), timeMs));
+      const still = type === 'fishing' && (calm || fishCalm(o, game.fishSchools?.at(o), timeMs));
+      const route = (o.sign || type === 'transport' || type === 'ferry') && wayfindingInfo(W, o);
+      const row = sortY * TILE + 12 - oy - lf;
+      if (type !== 'transport' && o.sign && route && this._drawWayfindingSign(o, route, cx, cy, row)) return;
+      if (type === 'scenery' && route?.kind && !route.warning && drawTravelPost(ctx, route.kind, cx, cy + 13, 33)) return;
+      if (lit) {
+        // A warm light pool blooms outward after dark — fires, furnaces,
+        // ranges and street lamps become the island's night-time glow.
+        const flick = trim || calm ? 0.85 : 0.85 + Math.sin(timeMs * 0.01 + o.x * 3.1 + o.y) * 0.15;
+        const r = (20 + night * 12) * flick;
+        this.atmos.pool(ctx, cx, cy - 4, r, LIT_RGB, 0.32 * night);   // a baked sprite, not a gradient a frame
+      }
+      const cover = decorative ? this.clearance.objectAlpha(ctx, o, cx, cy, timeMs) : 1;
+      const alpha = upper ? cover : Math.min(fade, cover);
+      if (alpha < 1) {
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+      }
+      const closeFishing = type === 'fishing' && W.zoneAt(o.x, o.y)?.name === 'Sentosa Beach'
+        && (W.objectAt(o.x - 1, o.y)?.def.type === 'fishing' || W.objectAt(o.x + 1, o.y)?.def.type === 'fishing');
+      drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? Math.min(1, fade / alpha) : 1, buildingLight, lean, trim, closeFishing);
+      if (atGateMonument) drawGateShrineHit(ctx, game, cx, cy, calm);
+      if (alpha < 1) ctx.restore();
+      if (keepsClear(o)) this.clearance.protectObject(ctx, o, cx, cy, timeMs);
+      if (type === 'ferry') drawTicketAttendant(ctx, o, cx, cy, game.player, timeMs, calm);
+      if (type === 'stall') drawStallShutter(ctx, o, cx, cy, game.gameHour());   // rolled up at dawn, half down at night (townlife.js)
+      if (type === 'transport' && route) {
+        const art = worldArtBox(o, timeMs, this._stationArtBox ||= {});
+        const fit = !art && worldArtMax(o, timeMs);
+        const roof = cy + (art?.foot ?? fit?.[2] ?? 13) - (art?.h ?? fit?.[1] ?? 30);
+        this._drawWayfindingSign(o, route, cx + (art?.offsetX || 0), cy, row, roof, art?.roofMounts);
+      } else if (type === 'ferry' && route && !this._drawWayfindingSign(o, route, cx + 31, cy + 11, row)) {
+        drawTravelPost(ctx, route.kind, cx + 23, cy + 12, 25);
+      }
+      if (type === 'hawkstall') {
+        if (this._nextServe?.at <= timeMs) { this._servedDish = this._nextServe; this._nextServe = null; }
+        const tray = this._servedDish;
+        if (tray?.station === o && !drawServedDish(ctx, tray.img, cx, cy, timeMs - tray.at, calm)) this._servedDish = null;
+      }
+      if (o.objId === 'home_trophy') drawRecordTrophies(ctx, game, cx, cy);
+      if (o.objId === 'bank_booth' && o.x === bank.x && o.y === bank.y) drawHeritageBank(ctx, cx, cy);
+      if (o.objId === 'stall_food' && o.x === market.x && o.y === market.y) drawMarketValance(ctx, cx, cy, timeMs, trim || calm);
+    };
+    for (const o of visObjs) {
+      if (o.def.footprint) continue;   // landmarks: below, by their own list
+      const type = o.def.type;
+      const lf = tileLift(W.relief, o.x, o.y);   // on raised ground (relief.js) it's drawn lifted, its row too
+      if (type === 'raincap') {
+        const f = fieldForecast(game.playMs);
+        const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - lf;
+        const ready = f.damp && game.lastRaincapSlot !== f.slot;
+        // The painted trail, bare or sprouted; fieldart.js draws it while that loads.
+        queue.add(o.y + 0.4, 1, lf,
+          () => drawWorldPicture(ctx, `obj-raincap_patch-${ready ? 1 : 0}`, cx, cy + 13) || drawRaincapPatch(ctx, cx, cy, ready));
+        continue;
+      }
+      if (type === 'rock') {
+        const rock = miningRockSpriteLayout(o), cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - lf;
+        const selected = !o.depleted && (game.hover?.obj === o || game.player.action?.obj === o);
+        const reduced = calm || game.lowFx;
+        const pulse = selected && !reduced ? 1 + Math.sin(timeMs * 0.006) * 0.065 : 1;
+        drawMiningGround(ctx, cx, cy, rock, selected, pulse);
+        // The generic drawable transform adds 12px to its sort row. A rock's
+        // shape uses exactly the same ground contact as the shadow below it.
+        queue.add(o.y + (TILE / 2 + rock.foot - 12) / TILE, 1, lf,
+          () => drawMiningRockSprite(ctx, o, cx, cy, reduced, rock));
+        continue;
+      }
+      if (type === 'dive' || type === 'dig') {
+        const cx = o.x * TILE + TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy - lf;
+        const selected = game.hover?.obj === o || game.player.action?.obj === o;
+        if (type === 'dive') {
+          drawDiveWorldBed(ctx, o, cx, cy);
+          queue.add(o.y + (TILE / 2 + DIVE_WATER_Y - 12) / TILE, 1, lf,
+            () => drawDiveMarker(ctx, o, cx, cy, timeMs, trim || calm, selected));
+        } else {
+          drawDigGround(ctx, cx, cy, selected);
+          queue.add(o.y + (TILE / 2 + DIG_SITE_BOX[2] - 12) / TILE, 1, lf,
+            () => drawObjectSprite(ctx, o, cx, cy, timeMs));
+        }
+        continue;
+      }
+      const tree = type === 'tree' || o.objId === 'forest_tree';
       if (W.relief) this._rimOcclude(drawables, o.x, o.y, ox, oy);
       const sortY = o.y + (o.def.overhead ? 0.9 : 0.4);
-      drawables.push({ sortY, z: 1, rise: tree ? riseTree : 0, lift: lf, draw: () => {   // (a hanging lantern goes over your head)
-        const route = (o.sign || type === 'transport' || type === 'ferry') && wayfindingInfo(W, o);
-        const row = sortY * TILE + 12 - oy - lf;
-        if (type !== 'transport' && o.sign && route && this._drawWayfindingSign(o, route, cx, cy, row)) return;
-        if (type === 'scenery' && route?.kind && !route.warning && drawTravelPost(ctx, route.kind, cx, cy + 13, 33)) return;
-        if (lit) {
-          // A warm light pool blooms outward after dark — fires, furnaces,
-          // ranges and street lamps become the island's night-time glow.
-          const flick = trim || calm ? 0.85 : 0.85 + Math.sin(timeMs * 0.01 + o.x * 3.1 + o.y) * 0.15;
-          const r = (20 + night * 12) * flick;
-          this.atmos.pool(ctx, cx, cy - 4, r, LIT_RGB, 0.32 * night);   // a baked sprite, not a gradient a frame
-        }
-        const cover = decorative ? this.clearance.objectAlpha(ctx, o, cx, cy, timeMs) : 1;
-        const alpha = upper ? cover : Math.min(fade, cover);
-        if (alpha < 1) {
-          ctx.save();
-          ctx.globalAlpha *= alpha;
-        }
-        const closeFishing = type === 'fishing' && W.zoneAt(o.x, o.y)?.name === 'Sentosa Beach'
-          && (W.objectAt(o.x - 1, o.y)?.def.type === 'fishing' || W.objectAt(o.x + 1, o.y)?.def.type === 'fishing');
-        drawObjectSprite(ctx, o, cx, cy, timeMs, !!game.lowFx || calm, still, upper ? Math.min(1, fade / alpha) : 1, buildingLight, lean, trim, closeFishing);
-        if (atGateMonument) drawGateShrineHit(ctx, game, cx, cy, calm);
-        if (alpha < 1) ctx.restore();
-        if (keepsClear(o)) this.clearance.protectObject(ctx, o, cx, cy, timeMs);
-        if (type === 'ferry') drawTicketAttendant(ctx, o, cx, cy, game.player, timeMs, calm);
-        if (type === 'stall') drawStallShutter(ctx, o, cx, cy, game.gameHour());   // rolled up at dawn, half down at night (townlife.js)
-        if (type === 'transport' && route) {
-          const art = worldArtBox(o, timeMs, this._stationArtBox ||= {});
-          const fit = !art && worldArtMax(o, timeMs);
-          const roof = cy + (art?.foot ?? fit?.[2] ?? 13) - (art?.h ?? fit?.[1] ?? 30);
-          this._drawWayfindingSign(o, route, cx + (art?.offsetX || 0), cy, row, roof, art?.roofMounts);
-        } else if (type === 'ferry' && route && !this._drawWayfindingSign(o, route, cx + 31, cy + 11, row)) {
-          drawTravelPost(ctx, route.kind, cx + 23, cy + 12, 25);
-        }
-        if (type === 'hawkstall') {
-          if (this._nextServe?.at <= timeMs) { this._servedDish = this._nextServe; this._nextServe = null; }
-          const tray = this._servedDish;
-          if (tray?.station === o && !drawServedDish(ctx, tray.img, cx, cy, timeMs - tray.at, calm)) this._servedDish = null;
-        }
-        if (o.objId === 'home_trophy') drawRecordTrophies(ctx, game, cx, cy);
-        if (o.objId === 'bank_booth' && o.x === bank.x && o.y === bank.y) drawHeritageBank(ctx, cx, cy);
-        if (o.objId === 'stall_food' && o.x === market.x && o.y === market.y) drawMarketValance(ctx, cx, cy, timeMs, trim || calm);
-      } });
+      queue.add(sortY, 1, lf, drawStanding, o, tree ? riseTree : 0);
     }
     // Landmarks stand on their front-left tile, but their picture spreads across
     // the footprint and well above it, so they are found by the world's short
@@ -722,14 +792,14 @@ export class Renderer {
       const left = o.x * TILE - TILE, right = (o.x + fw + 1) * TILE, base = (o.y + 1) * TILE;
       if (right < ox || left > ox + vw || base < oy || base - fw * TILE * 1.6 - 2 * TILE > oy + vh) continue;
       const cx = o.x * TILE + fw * TILE / 2 - ox, cy = o.y * TILE + TILE / 2 - oy, fade = this.react.alpha(o);
-      drawables.push({ sortY: o.y + 0.4, z: 1, rise: riseMark,
-        draw: () => {
-          const cover = this.clearance.objectAlpha(ctx, o, cx, cy, timeMs);
-          if (cover < 1) { ctx.save(); ctx.globalAlpha *= cover; }
-          drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, Math.min(1, fade / cover), buildingLight);
-          if (cover < 1) ctx.restore();
-        } });
+      queue.add(o.y + 0.4, 1, 0, () => {
+        const cover = this.clearance.objectAlpha(ctx, o, cx, cy, timeMs);
+        if (cover < 1) { ctx.save(); ctx.globalAlpha *= cover; }
+        drawObjectSprite(ctx, o, cx, cy, timeMs, false, false, Math.min(1, fade / cover), buildingLight);
+        if (cover < 1) ctx.restore();
+      }, o, riseMark);
     }
+    const endScenery = drawables.length;
     const meal = this._meal;
     if (meal) {
       const k = (timeMs - meal.born) / 1120, { x, y } = meal.station;
@@ -751,33 +821,34 @@ export class Renderer {
     { const gr = game.play?.grave;   // your gravestone, where you last fell (playbalance.js)
       const lf = gr ? tileLift(W.relief, gr.x, gr.y) : 0;
       if (gr && gr.x >= x0 && gr.x <= x1 && gr.y >= y0 && gr.y <= y1) drawables.push({ sortY: gr.y + 0.3, z: 1, lift: lf, draw: () => drawGrave(ctx, gr.x * TILE + TILE / 2 - ox, gr.y * TILE + TILE * 0.8 - oy - lf, timeMs) }); }
+    const drawDrop = ({ item: g, lift: lf }) => {
+      // (Worked out at draw time, after the hero's clip has noted this frame's blow.)
+      if (g.born != null && !g._fx) {
+        // First sight: a drop from a blow still being swung waits for the strike; coins sparkle as they land.
+        g._fx = true;
+        const clk = strikeClock(game);
+        if (clk && Math.abs(g.born - clk.blowAt) < 80 && clk.hitTimes[0] > g.born) g.born = clk.hitTimes[0];
+        dropFx(game, g, g.x * TILE + TILE / 2 + (g.ox || 0), g.y * TILE + TILE * 0.62 + (g.oy || 0), g.born - timeMs);
+      }
+      // Fresh drops bounce out of the body in an arc and settle (combatfx.js dropArc).
+      const ms = g.born != null ? timeMs - g.born : 1e9;
+      if (ms < 0) return;   // still waiting for the blow that dropped it to land
+      const arc = dropArc(ms, this._arc || (this._arc = {}));
+      const cx = g.x * TILE + TILE / 2 - ox + (g.ox || 0) * arc.k, cy = g.y * TILE + TILE * 0.62 - oy - lf + (g.oy || 0) * arc.k - arc.h;
+      // Uncommon and up glow in their rarity's colour; rare and up stand in a
+      // beam of light once they've landed, legendary ones sparkle (juice.js).
+      drawLootGlow(ctx, g.rarity, cx, cy, ms, timeMs, !!(game.lowFx || game.fxTrim), !motionOK(game));
+      if (g.id === 'coins') drawCoinGlint(ctx, cx, cy, timeMs, g.x + g.y);   // coins catch the light now and then
+      if (arc.land > 0) {   // a little squash as it touches down
+        ctx.save(); ctx.translate(cx, cy + 6); ctx.scale(1 + arc.land * 0.22, 1 - arc.land * 0.22); ctx.translate(-cx, -(cy + 6));
+        drawGroundItem(ctx, g.id, cx, cy);
+        ctx.restore();
+      } else drawGroundItem(ctx, g.id, cx, cy);
+    };
     for (const g of game.world.groundItems) {
       if (g.x < x0 || g.x > x1 || g.y < y0 || g.y > y1) continue;
       const lf = tileLift(W.relief, g.x, g.y);
-      drawables.push({ sortY: g.y - 0.3, z: 0, lift: lf, draw: () => {
-        // (Worked out at draw time, after the hero's clip has noted this frame's blow.)
-        if (g.born != null && !g._fx) {
-          // First sight: a drop from a blow still being swung waits for the strike; coins sparkle as they land.
-          g._fx = true;
-          const clk = strikeClock(game);
-          if (clk && Math.abs(g.born - clk.blowAt) < 80 && clk.hitTimes[0] > g.born) g.born = clk.hitTimes[0];
-          dropFx(game, g, g.x * TILE + TILE / 2 + (g.ox || 0), g.y * TILE + TILE * 0.62 + (g.oy || 0), g.born - timeMs);
-        }
-        // Fresh drops bounce out of the body in an arc and settle (combatfx.js dropArc).
-        const ms = g.born != null ? timeMs - g.born : 1e9;
-        if (ms < 0) return;   // still waiting for the blow that dropped it to land
-        const arc = dropArc(ms, this._arc || (this._arc = {}));
-        const cx = g.x * TILE + TILE / 2 - ox + (g.ox || 0) * arc.k, cy = g.y * TILE + TILE * 0.62 - oy - lf + (g.oy || 0) * arc.k - arc.h;
-        // Uncommon and up glow in their rarity's colour; rare and up stand in a
-        // beam of light once they've landed, legendary ones sparkle (juice.js).
-        drawLootGlow(ctx, g.rarity, cx, cy, ms, timeMs, !!(game.lowFx || game.fxTrim), !motionOK(game));
-        if (g.id === 'coins') drawCoinGlint(ctx, cx, cy, timeMs, g.x + g.y);   // coins catch the light now and then
-        if (arc.land > 0) {   // a little squash as it touches down
-          ctx.save(); ctx.translate(cx, cy + 6); ctx.scale(1 + arc.land * 0.22, 1 - arc.land * 0.22); ctx.translate(-cx, -(cy + 6));
-          drawGroundItem(ctx, g.id, cx, cy);
-          ctx.restore();
-        } else drawGroundItem(ctx, g.id, cx, cy);
-      } });
+      queue.add(g.y - 0.3, 0, lf, drawDrop, g);
     }
     // Only NPCs near the player can be on screen (the world holds thousands).
     const npcs = game.nearbyNpcs ? game.nearbyNpcs() : game.npcs;
@@ -805,8 +876,7 @@ export class Renderer {
       near.push(n);
     }
     const crowd = near.length >= (constrained ? 10 : lightFrame ? 16 : 32);
-    const busyDesktop = game.desktopDisplay && game.graphicsProfile !== 'ultra' && !game.photoMode;
-    const focusRadius = constrained ? 16 : 36;
+    const trimBystanders = constrained && !game.photoMode;
     const heroTile = game.player;
     for (const n of near) {
       if (!n.alive && !(n.deathT > 0)) continue;
@@ -828,7 +898,7 @@ export class Renderer {
         // and faster while it skids back, a thump on the ground, then fade (creatureanim.js).
         const d = deathPose(k, this._deathPose || (this._deathPose = {}));
         const rot = d.rot, dsx = d.sx, dsy = d.sy, da = d.a, slide = calm ? 0 : dir * d.slide * 6 * sc;
-        drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE - 0.01, z: 1, lift: c.lift || 0, draw: () => {
+        queue.add((c.y + (c.lift || 0)) / TILE - 0.01, 1, c.lift || 0, () => {
           ctx.save();
           ctx.globalAlpha = da;
           const pivot = n.def.boss ? footY : cy + 11 * sc;
@@ -846,7 +916,7 @@ export class Renderer {
           });
           ctx.restore();
           ctx.globalAlpha = 1;
-        } });
+        });
         continue;
       }
       // Skip anything off-screen (with room for big bosses): the world holds
@@ -861,9 +931,15 @@ export class Renderer {
       // Distant bystanders can use the single painted sprite. Keep nearby
       // attack poses, bosses, telegraphs and the selected target animated.
       const dxTiles = n.x - heroTile.x, dyTiles = n.y - heroTile.y;
-      const actorFocus = n === focus || n === game.worldSelection?.npc || n.def.boss ||
-        n.windup > 0 || n.castT > 0 || n.hurt > 0 || dxTiles * dxTiles + dyTiles * dyTiles <= 9;
-      const simplify = !actorFocus && (crowd || (lightFrame && dxTiles * dxTiles + dyTiles > 36));
+      const distance2 = dxTiles * dxTiles + dyTiles * dyTiles;
+      const greeting = n.heroLook && !n._heroLookFailed ? -1 : waveK(n, timeMs);
+      const actorFocus = n === focus || n === game.worldSelection?.npc || n === game.hover?.npc || n.def.boss ||
+        n.windup > 0 || n.castT > 0 || n.hurt > 0 || n.swing > 0 || greeting >= 0 || distance2 <= 9;
+      // Drop idle glances and secondary shading first. Walking, turns, waves
+      // and every combat tell still use their uninterrupted animation clock.
+      const bystander = trimBystanders && !actorFocus && distance2 > 16 && !n.attackable &&
+        !n.ally && !n.temporary && !n.heroLook && !(n.spawnT > 0) && !n.mechHealer;
+      const simplify = !actorFocus && (bystander || crowd || (lightFrame && distance2 > 36));
       const trimActor = simplify || (game.fxTrim && !(actorFocus && lightFrame && !game.performanceDepth));
       const off = n.renderOffset ? n.renderOffset() : { x: 0, y: 0 };
       // A fresh respawn pops up out of the ground in a puff of dust, overshooting
@@ -885,11 +961,11 @@ export class Renderer {
         ? bossShadowPose(n.swingProgress?.(), windAge, n.castT > 0 ? 1 - n.castT / 700 : 0, this._bossShadowPose ||= {}) : null;
       const cast = !simplify && worldSun?.on && this.depth.castCreatureShadow(ctx, n.artId || n.npcId, n.def, sx, sy, sc,
         calm ? face : turnFacing(face, turn), worldSun, sky * (sp?.a ?? 1), posing);
-      drawCreatureContact(ctx, sx, sy, sc, n.def, sun, squash, sp, trim || cast);
+      drawCreatureContact(ctx, sx, sy, sc, n.def, sun, squash, sp, trim || cast || bystander);
       if (n.def.boss) drawBossGlow(ctx, n, sx, sy, sc, timeMs, calm || trim);   // cast glow, heal pulse (hazardart.js)
       // (Sorted by where it stands: c.y is lifted on raised ground, c.lift says by how much.)
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
-      drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0, draw: () => {
+      queue.add((c.y + (c.lift || 0)) / TILE, 2, c.lift || 0, () => {
         // A player approaching from behind can stand entirely inside the
         // silhouette. Let them and the floor warnings show through the body.
         let alpha = 1;
@@ -944,14 +1020,14 @@ export class Renderer {
           } catch { n._heroLookFailed = true; }   // ...or as a duellist from then on
         } else drawCreature(ctx, n.artId || n.npcId, cx + off.x, bodyY + off.y, {
           time: timeMs, facing: n.facing, fx: n.faceX, turn, entity: n,
-          moving: n.isMoving, walk: n.walkPhase, move: n.animMove, greet: waveK(n, timeMs),
+          moving: n.isMoving, walk: n.walkPhase, move: n.animMove, greet: greeting,
           scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family, artFamily: n.def.artFamily, fieldTint: n.def.fieldTint,
           attackK: n.swingProgress ? n.swingProgress() : -1,
           hurt, windup: n.windup > 0, windAge, castK, castCol: n.castCol,
           status: elementTint(game, n, timeMs),   // burning, chilled or cracked: a wash of the element's colour
-          low: game.lowFx,   // low graphics: monsters and townsfolk skip their moving parts
+          low: game.lowFx || bystander,
           trim: trimActor,
-          calm, light: characterLight,
+          calm, light: bystander ? null : characterLight,
         });
         if (sq) ctx.restore();
         if (sp || alpha < 1) ctx.restore();
@@ -960,7 +1036,7 @@ export class Renderer {
         }
         if (night > 0.5 && !n.def.attackable) drawNightLamp(ctx, n, cx + off.x, cy + off.y, night, timeMs, calm);   // keeping their post after dark
         if (n.mechHealer?.alive) drawHealingBeam(ctx, n, cx + off.x, cy + off.y, ox, oy, timeMs, pj, !trim, calm);
-      } });
+      });
     }
     if (this._rodTip) this._rodTip.x = undefined;
     if (this._professionHand) this._professionHand.serial = undefined;
@@ -1046,15 +1122,14 @@ export class Renderer {
       }
       if (island) this.depth.strips = 0;
       else this.depth.warp(main, pj, dpr, width, height);
+      // Include this frame's cues even if WebGL failed during composition.
+      if (cues) this.depth.warpCues(main, pj, height);
       applyScreen(main, pj);
       this.amb.drawStanding(ctx, visObjs, ox, oy, timeMs, pj);   // the cats and town birds, upright (not warped with the ground)
     }
     this.clearance.begin(dpr, svw, svh);
-    drawables.sort((a, b) => (a.sortY - b.sortY) || (a.z - b.z));
-    // Tilted, each stands at its row's scale about its feet (projection.js applyRow).
-    // On raised ground (relief.js) a drawable is drawn lifted, so its row is the lifted one.
-    if (pj) { for (const d of drawables) { applyRow(ctx, pj, d.sortY * TILE + 12 - oy - (d.lift || 0), d.rise); d.draw(); } }
-    else for (const d of drawables) d.draw();
+    queue.paint(firstScenery, endScenery, this._sceneryBox.orderDirty, ctx, pj, oy);
+    this._sceneryBox.orderDirty = false;
     this.amb.drawOver(ctx, visObjs, ox, oy, timeMs, pj);     // steam off the hawker stalls
     if (pj) {
       applyScreen(ctx, pj);
@@ -1101,23 +1176,32 @@ export class Renderer {
     this._drawHurtFlash(svw, svh, timeMs);
     if (!calm) game.cfx.drawPulse(ctx, svw, svh);
     this._drawCinematics(svw, svh);
+    // Give the visible scene first use of the frame. Leave extra headroom for
+    // input and compositing during combat, especially on fast displays.
+    const fighting = game.hazards?.length || game.aim || game.player.target || game.cine?.intro;
+    const spareUntil = frameStart + rasterPeriodMs * (fighting || constrained ? .65 : .78);
+    trimSpriteArt(constrained || !game.desktopDisplay, performance.now() + .5 < spareUntil);
+    if (performance.now() >= spareUntil) return;
     const destination = this._warmTravelTile();
-    // Let the visible scene use the frame first, especially on 120/144 Hz displays.
-    const spareUntil = frameStart + rasterPeriodMs * .78;
-    if (performance.now() < spareUntil && (!game.desktopEco || destination)) {
-      this._warmRouteArt(vw, vh, frameStart, destination, spareUntil);
-    }
-    if (island && performance.now() < spareUntil) {
+    if (!destination && (fighting || game.desktopEco)) return;
+    // Don't spend a whole empty frame on speculative terrain, or start a
+    // GPU upload on the last fraction of a millisecond before the deadline.
+    const end = Math.min(spareUntil, performance.now() + (destination ? 2 : 1.5));
+    this._warmRouteArt(vw, vh, frameStart, destination, end);
+    if (performance.now() + .35 >= end) return;
+    if (island) {
       const next = destination || (!trim && this._lookAhead()[0]);
       if (next) this.island.warm(W, next, terrainProjection, destination && this._warmWaterDetail());
+    } else if (this.terrainCanvas && this._warmCanvasView) {
+      this._warmCanvasRoute(vw, vh, destination, end);
     }
   }
 
   _groundRasterScale(timeMs) {
     const { game } = this;
-    // Keep the warning and aiming art sharp. Hold through short gaps between
-    // warnings so the WebGL surface is not resized with each cast.
-    if (game.hazards?.length || game.aim || game.cine?.intro || game.player.target?.def?.boss || game.player.target?.worldBoss) {
+    // An attack no longer forces a full-size terrain and effects upload.
+    // Keep the full surface during a cinematic and its camera transition.
+    if (game.cine?.intro || game.photoMode) {
       this._fullGroundUntil = timeMs + FULL_GROUND_HOLD_MS;
     }
     if (timeMs < this._fullGroundUntil) return 1;
@@ -2204,7 +2288,7 @@ export class Renderer {
     return cv;
   }
 
-  /** Blit the visible terrain, then spend the remaining bake time ahead of travel. */
+  /** Blit and polish the visible terrain. Save look-ahead for the frame's end. */
   _drawTerrainChunks(ox, oy, vw, vh) {
     const { ctx, game } = this;
     const span = TERRAIN_CHUNK * TILE;
@@ -2232,18 +2316,23 @@ export class Renderer {
         ctx.drawImage(cv, sx, sy, sw, sh, left / scale, top / scale, (right - left) / scale, (bottom - top) / scale);
       }
     }
-    // Visible polish first, then the destination you are considering and the
-    // next few seconds of the walk. Spend the same small budget as before.
-    const allowance = game.desktopEco ? 1.5 : game.lowFx || game.fxTrim ? 3 : 5;
-    const end = performance.now() + Math.min(allowance, 300 / (game.worldFrameTarget || 120));
+    const view = this._warmCanvasView ||= {};
+    view.ready = false;
+    const allowance = game.desktopEco ? 1 : game.lowFx || game.fxTrim ? 2 : 3;
+    const end = performance.now() + Math.min(allowance, 200 / (game.worldFrameTarget || 120));
     for (const cv of vis) if (cv.fxJob && !this._polishChunk(cv, end - performance.now())) return;
-    if (performance.now() >= end) return;
-    const destination = this._warmTravelTile();
+    view.c0x = c0x; view.c0y = c0y; view.c1x = c1x; view.c1y = c1y;
+    view.ready = true;
+  }
+
+  _warmCanvasRoute(vw, vh, destination, end) {
+    const { ready, c0x, c0y, c1x, c1y } = this._warmCanvasView;
+    if (!ready) return;
     if (destination && this._warmCanvasAround(destination, vw, vh, end)) return;
     for (const point of this._lookAhead()) if (this._warmCanvasAround(point, vw, vh, end)) return;
     // Preparing a ring larger than the cache repeatedly evicts the opposite
     // edge of an ultrawide view. Only warm complete rings that fit.
-    if (game.desktopEco || (c1x - c0x + 3) * (c1y - c0y + 3) > TERRAIN_CHUNK_CAP) return;
+    if (destination || this.game.fxTrim || (c1x - c0x + 3) * (c1y - c0y + 3) > TERRAIN_CHUNK_CAP) return;
     // With no new terrain along the route, prepare the usual surrounding ring.
     for (let cy = c0y - 1; cy <= c1y + 1; cy++) {
       for (let cx = c0x - 1; cx <= c1x + 1; cx++) {
@@ -2257,6 +2346,7 @@ export class Renderer {
     if (!this.terrainCanvas || cx < 0 || cy < 0 || cx * TERRAIN_CHUNK >= width || cy * TERRAIN_CHUNK >= height) return false;
     const cached = this.terrainCanvas.chunks.get(`${cx},${cy}`);
     if (cached && !cached.fxJob) return false;
+    if (performance.now() >= end) return true;
     const next = cached || this._chunk(cx, cy, true);
     if (next) this._polishChunk(next, end - performance.now());
     return true;
@@ -2311,8 +2401,8 @@ export class Renderer {
     const pj = this._arrivalProjection(camera.viewW, camera.viewH);
     const { fw: vw, fh: vh } = pj;
     const start = performance.now();
-    this._warmRouteArt(vw, vh, start, destination);
-    if (performance.now() - start >= 2) return;
+    this._warmRouteArt(vw, vh, start, destination, start + 2);
+    if (performance.now() - start >= 1.65) return;
     if (this._islandFrame) this.island.warm(world, destination, pj, this._warmWaterDetail());
     else this._warmCanvasAround(destination, vw, vh, start + 2);
   }
@@ -2330,7 +2420,7 @@ export class Renderer {
     if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held || (destination && !canWarmTravelArt())) return;
     const start = performance.now(), frameEnd = Math.min(deadline, frameStart + (trim ? 20 : 12));
     if (start >= frameEnd) return;
-    const points = destination ? [] : this._lookAhead();
+    const points = !destination && this._lookAhead();
     const point = destination || points[1] || points[0];
     if (!point) { this._routeArt = null; return; }
     const snap = destination ? 1 : 4;
@@ -2604,8 +2694,48 @@ export class Renderer {
     }
   }
 
+  /** Bound the active warnings in flat world pixels, before the depth warp.
+   *  Include lifted tiles, painted arrowheads and the meteor's entire descent. */
+  _beginCombatCues(pj, ox, oy) {
+    const { game } = this;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const include = (x, y, rx, ry = rx, above = ry) => {
+      x0 = Math.min(x0, x - rx); x1 = Math.max(x1, x + rx);
+      y0 = Math.min(y0, y - above); y1 = Math.max(y1, y + ry);
+    };
+    const lift = game.world.relief ? (MAX_LEVEL + 1) * RELIEF_STEP : 0;
+    for (const h of game.hazards || []) {
+      const x = (h.cx + .5) * TILE, y = (h.cy + .5) * TILE;
+      const r = (h.r + .5) * TILE;
+      const pad = h.kind === 'line' ? 2 * TILE : 6;
+      include(x, y, r + pad, r + pad, Math.max(r + pad, 24 / pj.c) + lift);
+      if (h.kind === 'meteors') include(x, y, 2 * r, r, 6 * r / pj.c);
+      if (h.safe) {
+        const s = h.safe, size = (s.r + .5) * TILE + 6;
+        include((s.cx + .5) * TILE, (s.cy + .5) * TILE, size, size, size + lift);
+      }
+    }
+    const aim = game.aim;
+    if (aim && game.player.alive && (aim.spot || aim.dir)) {
+      const c = game.player.renderCenter();
+      include(c.x, c.y + 8, 16);
+      if (aim.spot) {
+        const { x, y } = aim.spot;
+        include((x + .5) * TILE, (y + .5) * TILE - tileLift(game.world.relief, x, y), ((aim.radius || 3) + .5) * TILE + 6);
+      } else {
+        const len = Math.min(10, Math.max(4, game.attackRange())) * TILE;
+        include(c.x + aim.dir.x * len, c.y + 8 + aim.dir.y * len * .8, 24);
+      }
+      if (aim.foe?.alive) {
+        const f = aim.foe.renderCenter(), sc = worldCreatureScale(aim.foe.def);
+        include(f.x, f.y + creatureFoot(aim.foe.def, sc), 19 * sc + 6);
+      }
+    }
+    return this.depth.beginCues(pj, x0 - ox, y0 - oy, x1 - ox, y1 - oy);
+  }
+
   /** Boss warnings and the part of each explosion that travels along the floor. */
-  _drawHazards(ox, oy, timeMs, vw, vh, detail, calm) {
+  _drawHazards(ox, oy, timeMs, vw, vh, detail, calm, cueContext = this.ctx) {
     const { ctx, game } = this;
     for (const e of game.effects) {
       if (e.type !== 'blast' || e._showAt > timeMs) continue;
@@ -2614,7 +2744,7 @@ export class Renderer {
       drawBossShockwave(ctx, e, ox, oy, detail && e.primary !== false, calm);
     }
     // (Painted where the art has loaded; the badges stand back up in the depth view.)
-    if (game.hazards?.length) drawBossHazards(ctx, game.hazards, ox, oy, timeMs, detail, calm,
+    if (game.hazards?.length) drawBossHazards(cueContext, game.hazards, ox, oy, timeMs, detail, calm,
       this._pj ? 1 / this._pj.c : 1, game.world.relief, this._islandFrame);
   }
 
@@ -2638,8 +2768,8 @@ export class Renderer {
     this.ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
   }
 
-  _drawGroundDecals(ox, oy, timeMs = gameNow()) {
-    const { ctx, game } = this;
+  _drawAim(ctx, ox, oy) {
+    const { game } = this;
     // Aiming a skill (dragging off its button): an arrow on the ground the way
     // it's pointed, and a ring on the foe it will go for.
     const aim = game.aim;
@@ -2704,6 +2834,11 @@ export class Renderer {
       }
       ctx.restore();
     }
+  }
+
+  _drawGroundDecals(ox, oy, timeMs = gameNow(), cueContext = this.ctx) {
+    const { ctx, game } = this;
+    if (game.aim) this._drawAim(cueContext, ox, oy);
     if (game.input && game.input.inside) {
       const tile = game.camera.screenToTile(game.input.mx, game.input.my, game.world?.relief);
       if (game.world.inBounds(tile.x, tile.y)) {

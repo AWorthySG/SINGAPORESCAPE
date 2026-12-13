@@ -228,13 +228,25 @@ export class LightPass {
 
   /** Follow the spatial index's revision for added, moved and expired
    *  fixtures, with timed rescans only for worlds without revision tracking. */
-  _scan(world, now) {
+  _scan(world, now, ox, oy, vw, vh) {
     const objs = world.objects;
     const current = world._objRev == null ? now - this._indexAt < 2000 : world._objRev === this._fixtureRev;
-    if (current && objs === this._indexSource && objs.length === this._indexN) return this._index;
+    // Allow eight tiles for the widest pool, building footprint and height.
+    // Keep another six on each side to reuse this list while walking.
+    const indexed = world.objectsIn && Number.isFinite(ox);
+    const x0 = Math.floor(ox / TILE) - 8, y0 = Math.floor(oy / TILE) - 8;
+    const x1 = Math.ceil((ox + vw) / TILE) + 8, y1 = Math.ceil((oy + vh) / TILE) + 8;
+    const box = this._bounds;
+    const covered = indexed ? box && box.x0 <= x0 && box.y0 <= y0 && box.x1 >= x1 && box.y1 >= y1 : !box;
+    if (current && covered && objs === this._indexSource && objs.length === this._indexN) return this._index;
+    let candidates = objs;
+    if (indexed) {
+      const b = this._bounds = { x0: x0 - 6, y0: y0 - 6, x1: x1 + 6, y1: y1 + 6 };
+      candidates = world.objectsIn(b.x0, b.y0, b.x1, b.y1, this._candidates ||= []);
+    } else this._bounds = null;
     this._fixtureRev = world._objRev;
     this._index.length = 0; this._tint.clear(); this._fixtures.clear();
-    for (const o of objs) {
+    for (const o of candidates) {
       const coloured = DISTRICT_FIXTURES.has(o.objId), amber = TRANSIT_LIGHTS[o.objId];
       if (!LIGHTS[o.objId] && !amber) continue;
       if (coloured || amber) {
@@ -254,16 +266,31 @@ export class LightPass {
    *  each light is moved to where it lands on the tilted screen. */
   gather(game, ox, oy, vw, vh, t, pj = null) {
     const out = this._lights; out.length = 0;
-    const add = (x, y, r, rgb, k, sq = 1, groundY = y, bloom = false) => {
-      if (out.length >= MAX_LIGHTS) return;
-      const light = this._lightSlots[out.length] ||= {};
+    const add = (x, y, r, rgb, k, sq = 1, groundY = y, bloom = false, actor = false) => {
+      let index = out.length;
+      if (index >= MAX_LIGHTS) {
+        // A crowded market or festival should never crowd out the hero or a boss.
+        if (!actor) return;
+        do index--; while (index >= 0 && out[index].actor);
+        if (index < 0) return;
+      }
+      if (pj) {
+        const p = projectFlat(pj, x, groundY, this._pp || (this._pp = {}));
+        x = p.x; y = p.y + (y - groundY) * p.s; groundY = p.y; r *= p.s;
+        // The wide flat bounds include areas outside the tilted screen.
+        const reach = r * POOL_REACH;
+        if (x < -reach || x > pj.vw + reach || Math.max(y, groundY) < -reach || Math.min(y, groundY) > pj.vh + reach) return;
+      }
+      const light = this._lightSlots[index] ||= {};
       light.x = x; light.y = y; light.r = r; light.rgb = rgb; light.k = k;
-      light.sq = sq; light.groundY = groundY; light.bloom = bloom;
-      out.push(light);
+      light.sq = sq; light.groundY = groundY; light.bloom = bloom; light.actor = actor;
+      out[index] = light;
     };
     const inView = (x, y, r) => x > -r && y > -r && x < vw + r && y < vh + r;
     const movingLight = motionOK(game);
-    for (const o of this._scan(game.world, t)) {
+    const limitFlicker = game.autoRenderStep >= 1 || game.desktopEco;
+    for (const o of this._scan(game.world, t, ox, oy, vw, vh)) {
+      if (out.length >= MAX_LIGHTS) break;
       const L = this._fixtures.get(o) || lightFor(o);
       if (!L) continue;
       const width = o.def?.footprint?.[0] || 1;
@@ -271,8 +298,10 @@ export class LightPass {
       const y = row + L.y, groundY = row + Math.max(L.y + 4, L.win ? 12 : 6);
       if (!inView(x, y, L.r)) continue;
       let k = 1;
-      if (L.flicker) k -= L.flicker * (movingLight ? 0.5 + 0.5 * Math.sin(t * 0.017 + o.x * 2.3) * Math.sin(t * 0.0071 + o.y) : 0.5);
-      if (L.pulse) k -= L.pulse * (movingLight ? 0.5 + 0.5 * Math.sin(t * 0.0023 + o.x + o.y * 1.7) : 0.5);
+      const animate = movingLight && (!limitFlicker || !game.player ||
+        (Math.abs(o.x - game.player.x) <= 8 && Math.abs(o.y - game.player.y) <= 8));
+      if (L.flicker) k -= L.flicker * (animate ? 0.5 + 0.5 * Math.sin(t * 0.017 + o.x * 2.3) * Math.sin(t * 0.0071 + o.y) : 0.5);
+      if (L.pulse) k -= L.pulse * (animate ? 0.5 + 0.5 * Math.sin(t * 0.0023 + o.x + o.y * 1.7) : 0.5);
       const tint = this._tint.get(o);
       add(x, y, L.r, tint || L.rgb, k, 0.69, groundY, !!(tint || L.bloom));
     }
@@ -283,7 +312,8 @@ export class LightPass {
     const p = game.player;
     if (p && p.alive) {
       const c = p.renderCenter();
-      add(c.x - ox, c.y + PLAYER_LIGHT.y - oy, PLAYER_LIGHT.r, PLAYER_LIGHT.rgb, 0.85);
+      const y = c.y + PLAYER_LIGHT.y - oy;
+      add(c.x - ox, y, PLAYER_LIGHT.r, PLAYER_LIGHT.rgb, 0.85, 1, y, false, true);
     }
     // Spells in flight and blasts light up the ground under them.
     for (const e of game.effects || []) {
@@ -317,11 +347,7 @@ export class LightPass {
       const c = n.renderCenter(), r = BOSS_LIGHT_R * Math.min(1.6, n.def.scale || 1);
       const x = c.x - ox, y = c.y - 10 - oy;
       if (inView(x, y, r)) add(x, y, r, hexRgb(n.castT > 0 ? n.castCol : n.def.color, [230, 90, 120]),
-        n.castT > 0 ? 0.88 + 0.12 * (n.castT / 700) : 0.85 + (movingLight ? Math.sin(t * 0.004) * 0.1 : 0));
-    }
-    if (pj) for (const L of out) {
-      const p = projectFlat(pj, L.x, L.groundY, this._pp || (this._pp = {}));
-      L.x = p.x; L.y = p.y + (L.y - L.groundY) * p.s; L.groundY = p.y; L.r *= p.s;
+        n.castT > 0 ? 0.88 + 0.12 * (n.castT / 700) : 0.85 + (movingLight ? Math.sin(t * 0.004) * 0.1 : 0), 1, y, false, true);
     }
     return out;
   }
