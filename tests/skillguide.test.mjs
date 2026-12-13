@@ -13,12 +13,12 @@ import { readFileSync } from 'node:fs';
 
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
-import { ITEMS } from '../src/data/items.js';
+import { ITEMS, wearLevel } from '../src/data/items.js';
 import { EXPANDED_SIGS, SIGNATURE_DROP_CHANCE } from '../src/data/bossWeapons.js';
 import { encounterSignatureDrops } from '../src/data/fieldEncounters.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { CHAMPION_GEAR, CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
-import { classGearFor, equivalentArmour } from '../src/data/classes.js';
+import { classGearFor, equivalentArmour, equivalentWeapon } from '../src/data/classes.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { workshopLevel } from '../src/data/resourcelevels.js';
 import { xpForLevel } from '../src/data/xp.js';
@@ -198,11 +198,16 @@ test('signature and champion gear keeps its true source in guides and the Collec
   const g = newGame();
   const ids = indexIds();
   for (const { id } of EXPANDED_SIGS) {
-    const boss = ALL_BOSS_IDS.find((npcId) => encounterSignatureDrops(npcId).some((s) => s.id === id));
-    assert.ok(boss, `${id} has a boss source`);
+    const bosses = ALL_BOSS_IDS.filter((npcId) => encounterSignatureDrops(npcId).some((s) => s.id === id));
+    assert.ok(bosses.length, `${id} has a boss source`);
     assert.ok(ids.has(id), `${id} is searchable in Resources`);
-    assert.deepEqual(itemSources(id).map((s) => [s.kind, s.npcId, s.chance]), [['drop', boss, SIGNATURE_DROP_CHANCE]]);
-    assert.ok(PAGE_BY_ID[`boss:${boss}`].entries.some((e) => e.id === id));
+    const sources = itemSources(id);
+    assert.deepEqual(sources.map((s) => s.npcId).sort(), bosses.sort());
+    for (const s of sources) {
+      assert.equal(s.kind, 'drop');
+      assert.equal(s.chance, SIGNATURE_DROP_CHANCE);
+      assert.ok(PAGE_BY_ID[`boss:${s.npcId}`].entries.some((e) => e.id === id));
+    }
     assert.deepEqual(itemSources(fieldGearId(id)), [{ kind: 'fieldwork', from: id }]);
   }
   const signature = EXPANDED_SIGS[0];
@@ -245,19 +250,32 @@ test('signature and champion gear keeps its true source in guides and the Collec
 });
 
 test('the item guide names bosses that can roll gear for your class', () => {
-  const { sources } = itemEntry('dragon_knuckles');
-  assert.deepEqual(itemSources('dragon_knuckles'), [], 'keeps the discovery checklist based on its existing sources');
+  const boss = getNpc('boar_king');
+  const rolls = [0, 0.9];   // choose a weapon and the Monk's primary type
+  const id = classGearFor('monk', boss.level, () => rolls.shift());
+  assert.equal(id, 'celestial_knuckles');
+  const { sources } = itemEntry(id);
   const source = sources.find((s) => s.npcId === 'boar_king');
   assert.equal(source.kind, 'matchedGear');
   assert.deepEqual(source.classIds, ['monk']);
-  const boss = getNpc(source.npcId);
-  const rolls = [0, 0.9];   // choose a weapon and the Monk's primary type
-  assert.equal(classGearFor('monk', boss.tierLevel || boss.level, () => rolls.shift()), 'dragon_knuckles');
 
-  const html = itemPageHTML({ jobClass: 'monk' }, 'dragon_knuckles');
+  const html = itemPageHTML({ jobClass: 'monk' }, id);
   assert.match(html, /Class-matched combat drops/);
   assert.match(html, /The Boar King.*?for your class.*?data-npc="boar_king"/);
-  assert.match(itemPageHTML({ jobClass: 'wizard' }, 'dragon_knuckles'), /The Boar King.*?for Monk/);
+  assert.match(itemPageHTML({ jobClass: 'wizard' }, id), /The Boar King.*?for Monk/);
+});
+
+test('the guide shows ordinary monster conversions between boss levels', () => {
+  const id = 'dragon_knuckles';
+  assert.deepEqual(itemSources(id), [], 'keeps the discovery checklist based on its existing sources');
+  const { sources } = itemEntry(id);
+  assert.ok(!sources.some((s) => s.npcId === 'boar_king'));
+  const source = sources.find((s) => s.convertedFrom && !getNpc(s.npcId).boss);
+  assert.ok(source && source.level >= wearLevel(id) && source.level < wearLevel('obsidian_knuckles'));
+  assert.deepEqual(source.classIds, ['monk']);
+  assert.ok(getNpc(source.npcId).dropTable.some((d) => d.id === source.convertedFrom));
+  assert.equal(equivalentWeapon(source.convertedFrom, 'knuckles'), id);
+  assert.match(itemPageHTML({ jobClass: 'monk' }, id), /for your class · converts from/);
 });
 
 test('the item guide identifies named quests and armour conversions as gear sources', () => {
@@ -271,10 +289,11 @@ test('the item guide identifies named quests and armour conversions as gear sour
     assert.ok(html.includes(name));
     assert.ok(html.includes(`data-questgo="${questId}"`));
   }
-  const converted = itemEntry('rune_hide_vambraces').sources.find((s) => s.npcId === 'penanggal');
+  const converted = itemEntry('rune_hide_vambraces').sources.find((s) => s.convertedFrom === 'rune_gauntlets');
   assert.equal(converted.kind, 'matchedGear');
   assert.ok(converted.classIds.includes('archer'));
-  assert.ok(getNpc('penanggal').dropTable.some((d) => d.id === converted.convertedFrom));
+  assert.ok(converted.level >= wearLevel('rune_gauntlets') && converted.level < wearLevel('dragon_gauntlets'));
+  assert.ok(getNpc(converted.npcId).dropTable.some((d) => d.id === converted.convertedFrom));
   assert.equal(equivalentArmour(converted.convertedFrom, 'hide'), 'rune_hide_vambraces');
   assert.match(itemPageHTML({ jobClass: 'archer' }, 'rune_hide_vambraces'), /converts from Rune gauntlets/);
   assert.match(itemPageHTML({}, 'dragon_sq_shield'), /No acquisition source is listed for this item/);
