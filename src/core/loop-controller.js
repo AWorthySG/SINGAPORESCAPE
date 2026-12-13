@@ -37,12 +37,17 @@ export class LoopController {
     this._wakeWaiters = [];
     this._visibility = () => {
       this._focused = this.doc?.hasFocus?.() ?? this._focused;
+      if (this._focused && !this.doc?.hidden) this._idle = false;
       this._sync();
     };
-    this._focus = () => { this._focused = true; this._sync(); };
+    this._focus = () => { this._focused = true; this._idle = false; this._sync(); };
     this._blur = () => { this._focused = false; this._sync(); };
-    this._leavePage = () => { this._pageHidden = true; this._sync(); };
-    this._showPage = () => { this._pageHidden = false; this._visibility(); };
+    this._freeze = () => { this._frozen = true; this._sync(); };
+    this._thaw = () => { this._frozen = false; this._visibility(); };
+    // A page in the back/forward cache still owns its in-memory simulation.
+    // A real navigation or close must stop scheduling it.
+    this._leavePage = (event) => { this._pageHidden = !event.persisted; this._freeze(); };
+    this._showPage = () => { this._pageHidden = false; this._thaw(); };
     this._input = () => {
       if (!this._focused || this.doc?.hidden) return;
       this.lastInputAt = this.now();
@@ -65,6 +70,8 @@ export class LoopController {
     this._started = true;
     this._focused = this.doc?.hasFocus?.() ?? true;
     this.doc?.addEventListener('visibilitychange', this._visibility);
+    this.doc?.addEventListener('freeze', this._freeze);
+    this.doc?.addEventListener('resume', this._thaw);
     this.win?.addEventListener('focus', this._focus);
     this.win?.addEventListener('blur', this._blur);
     this.win?.addEventListener('pagehide', this._leavePage);
@@ -77,6 +84,8 @@ export class LoopController {
     if (!this._started) return;
     this._started = false;
     this.doc?.removeEventListener('visibilitychange', this._visibility);
+    this.doc?.removeEventListener('freeze', this._freeze);
+    this.doc?.removeEventListener('resume', this._thaw);
     this.win?.removeEventListener('focus', this._focus);
     this.win?.removeEventListener('blur', this._blur);
     this.win?.removeEventListener('pagehide', this._leavePage);
@@ -111,12 +120,12 @@ export class LoopController {
   }
 
   _sync() {
-    this.reason = !this._started ? 'stopped' : this.doc?.hidden || this._pageHidden ? 'hidden'
+    this.reason = !this._started ? 'stopped' : this.doc?.hidden || this._pageHidden || this._frozen ? 'hidden'
       : !this._focused ? 'blur' : this._idle ? 'idle' : null;
     const active = this.reason === null;
     // A tab switch can be followed by pagehide without another pause.
     // Keep background work separate from the frozen presentation clock.
-    const background = !this._pageHidden && (this.reason === 'blur' || this.reason === 'hidden');
+    const background = this._started && !this._pageHidden && !active;
     const changed = background !== this._background;
     this._background = background;
     if (active === this._active) {
