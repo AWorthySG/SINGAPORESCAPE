@@ -333,6 +333,7 @@ test('a better off-hand carrying stars and lines is shown and protected from bul
 
 test('Equip best transfers a glyph when upgrading the off-hand', () => {
   const g = newGame('rogue');
+  g.skills.xp.attack = g.skills.xp.defence = g.skills.xp.hitpoints = xpForLevel(300);
   g.inventory.clear();
   g.equipment.set('weapon', 'eternal_dagger');
   g.equipment.set('shield', 'bronze_dagger');
