@@ -20,15 +20,22 @@ const PET_ART_PX = 28;   // a pet picture's box on the map (its 256px canvas, sh
 export const petArtAlias = {
   ...Object.fromEntries(Object.entries(skillArtAlias).map(([skill, donor]) => [`pet_${skill}`, `pet_${donor}`])),
   [LEGACY_GARDEN_PET.id]: 'pet_farming',
+  pet_freeganism: 'pet_hawkering', // Kawan and Gagak are both house crows.
+  pet_parenting: 'pet_agility', // Pipi and Zippy are slow lorises.
 };
-export const petArtTint = (id) => id === LEGACY_GARDEN_PET.id ? 'hue-rotate(28deg) saturate(1.32)' : skillArtTint[PET_BY_ID[id]?.skill];
+export const petArtTint = (id) => {
+  if (id === LEGACY_GARDEN_PET.id) return 'hue-rotate(28deg) saturate(1.32)';
+  if (id === 'pet_freeganism') return 'hue-rotate(125deg) saturate(1.24)';
+  if (id === 'pet_parenting') return 'hue-rotate(-26deg) saturate(1.2) brightness(1.07)';
+  return skillArtTint[PET_BY_ID[id]?.skill];
+};
 /** Pets with a painted picture of their own (assets/creatures/pets/<id>.webp). */
 export const PET_ART = new Set(['pet_mining', 'pet_smithing', 'pet_crafting', 'pet_fishing', 'pet_cooking', 'pet_firemaking',
   'pet_woodcutting', 'pet_thieving', 'pet_agility', 'pet_farming', 'pet_hunter', 'pet_herblore', 'pet_fletching',
   'pet_diving', 'pet_construction', 'pet_hawkering', 'pet_archaeology',
   'pet_sailing', 'pet_photography', 'pet_textile_arts', 'pet_music',
   'pet_beekeeping', 'pet_enchanting', 'pet_kampong_keeping', 'pet_tinkering', 'pet_orchids', 'pet_wau', 'pet_songbirds',
-  ...ISLAND_TRADES.filter(({ id }) => !skillArtAlias[id]).map(({ id }) => `pet_${id}`)]);
+  ...ISLAND_TRADES.map(({ id }) => `pet_${id}`).filter((id) => !petArtAlias[id])]);
 // Pets still waiting on a painted picture of their own: they wear their
 // creature's art until it arrives (then the id goes, as the file comes in:
 // tests/render.test.mjs keeps the two in step).

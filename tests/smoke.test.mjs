@@ -287,11 +287,23 @@ test('every equippable item has its own custom icon', () => {
   assert.ok(itemIconSVG('merlion_blade', 24).includes('assets/icons/item-merlion_blade.webp'));
 });
 
-test('every item has dedicated painted inventory art, including fieldwork variants and kopitiam goods', () => {
+test('every item has dedicated inventory art, including fieldwork variants and neighbourhood snacks', () => {
   const paintedVariants = Object.keys(ITEMS).filter((id) => ITEMS[id].sidegrade);
   const empyrean = [...GLYPH_KIND_IDS.flatMap((kind) => [glyphId(kind, 7), charmId(kind, 'empyrean')]),
     'empyrean_plank', 'empyrean_nails', 'empyrean_lantern_stand'];
-  const painted = Object.keys(ITEMS);
+  const snacks = ['crispy_chicken_burger', 'golden_fries', 'crunchy_drumstick',
+    'potato_curry_puff', 'fresh_soya_milk', 'red_bean_pancake'];
+  const drawings = new Set();
+  for (const id of snacks) {
+    assert.ok(ITEMS[id] && hasIcon(id), id);
+    assert.equal(itemArtSrc(id), null, `${id} needs no external sticker`);
+    const icon = itemIconSVG(id);
+    assert.match(icon, /^<svg .*viewBox="0 0 24 24"/);
+    assert.match(icon, /<path /);
+    drawings.add(icon);
+  }
+  assert.equal(drawings.size, snacks.length);
+  const painted = Object.keys(ITEMS).filter((id) => !snacks.includes(id));
   const dir = fileURLToPath(new URL('../assets/icons/', import.meta.url));
   const files = readdirSync(dir).filter((file) => /^item-.+\.webp$/.test(file)).sort();
   const expected = painted.map((id) => `item-${id}.webp`).sort();
@@ -340,7 +352,7 @@ test('repainted items use the same revised sticker for drops, inventory and inte
   }
 });
 
-test('the old PNG item sprites are gone: every item uses its sticker art', () => {
+test('the old PNG item sprites are gone', () => {
   // assets/items/*.png were superseded by assets/icons/item-*.webp (checked
   // above) and never loaded any more, so they were removed.
   assert.equal(existsSync(fileURLToPath(new URL('../assets/items/', import.meta.url))), false);

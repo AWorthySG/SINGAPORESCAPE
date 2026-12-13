@@ -1028,3 +1028,157 @@ body.menu-big #game-root #modal-body .wm-chip { white-space: normal; overflow-wr
   gap: 4px;
 }
 #game-root #modal-body .wm-map-side .wm-chip { min-width: 0; padding-inline: 7px; }
+
+/* Parenting. The care buttons keep their positions while the request and
+   countdown change. Narrow sheets can wrap them into two or three columns. */
+#game-root #modal-body .nursery {
+  container-type: inline-size;
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  color: var(--mg-ink);
+  font: 750 var(--fs-sm) / 1.3 var(--font);
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .nursery-scene {
+  display: grid;
+  grid-template-columns: min(29%, 94px) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at top left, #f6e6ad, #f6e6ad00 55%), linear-gradient(135deg,#fae8cc,#d9f1dc);
+  box-shadow: var(--mg-lift);
+}
+#game-root #modal-body .nursery canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff7d6 70%, #ffedb4 95%, #e59659 96%, #f2b067 99%, transparent);
+}
+#game-root #modal-body .nursery-scene small,
+#game-root #modal-body .nursery-time,
+#game-root #modal-body .nursery details small {
+  font: 900 var(--fs-cap) / 1.3 var(--font);
+  color: var(--mg-petrol);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .nursery-scene b {
+  display: block;
+  margin-block: 3px;
+  font: 950 var(--fs-md) / 1.18 var(--font);
+}
+#game-root #modal-body .nursery p {
+  margin: 0;
+  font: 750 var(--fs-xs) / 1.36 var(--font);
+}
+#game-root #modal-body .nursery-time { display: flex; gap: 12px; align-items: center; }
+#game-root #modal-body .nursery-time progress {
+  flex: 1 0 36px;
+  height: 11px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 20px;
+  overflow: hidden;
+  accent-color: var(--mg-mint);
+  background: var(--mg-track);
+}
+#game-root #modal-body .nursery progress::-webkit-progress-bar { background: var(--mg-track); }
+#game-root #modal-body .nursery progress::-webkit-progress-value { background: var(--mg-mint); }
+#game-root #modal-body .nursery progress::-moz-progress-bar { background: var(--mg-mint); }
+#game-root #modal-body .nursery-actions,
+#game-root #modal-body .nursery-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#game-root #modal-body .nursery button {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  border: 2px solid var(--mg-ink);
+  color: var(--mg-ink);
+  background: var(--mg-cream-hi);
+  box-shadow: var(--mg-lift);
+  text-shadow: none;
+  white-space: normal;
+  font: 900 var(--fs-xs) / 1.2 var(--font);
+  border-radius: 14px;
+}
+#game-root #modal-body .nursery button[data-care] {
+  flex: 1 0 min(100%, 5.4em);
+  text-align: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 3px 6px;
+}
+#game-root #modal-body .nursery [data-care] small {
+  color: var(--mg-petrol);
+  font: 850 var(--fs-cap) / 1.15 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .nursery [data-care] span {
+  visibility: hidden;
+  font-size: var(--fs-cap);
+  border-radius: 2em;
+  padding: 1px 7px;
+  background: var(--mg-petrol);
+  color: var(--mg-on-petrol);
+}
+#game-root #modal-body .nursery [data-care].requested { background: var(--mg-mint); }
+#game-root #modal-body .nursery [data-care].requested span { visibility: visible; }
+#game-root #modal-body .nursery button[aria-disabled="true"] { cursor: default; box-shadow: none; opacity: .78; }
+#game-root #modal-body .nursery-toggles button {
+  flex: 1 0 min(100%, 12em);
+  justify-content: space-between;
+  gap: 8px;
+  text-align: start;
+  padding: 8px 10px;
+}
+#game-root #modal-body .nursery-toggles b {
+  min-width: 3em;
+  padding: 4px 6px;
+  background: var(--mg-locked);
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 20px;
+  text-align: center;
+}
+#game-root #modal-body .nursery-toggles [aria-checked="true"] { background: var(--mg-mint-soft); }
+#game-root #modal-body .nursery-toggles [aria-checked="true"] b { background: var(--mg-mint); }
+#game-root #modal-body .nursery button:focus-visible,
+#game-root #modal-body .nursery summary:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
+@media (hover: hover) {
+  #game-root #modal-body .nursery button:not([aria-disabled="true"]):hover { background: var(--mg-mint-hi); }
+}
+#game-root #modal-body .nursery button:not([aria-disabled="true"]):active { translate: 0 2px; box-shadow: none; }
+#game-root #modal-body .nursery .nursery-tip { color: var(--mg-muted); }
+#game-root #modal-body .nursery details {
+  border: 1.5px solid var(--mg-ink);
+  background: var(--mg-cream);
+  border-radius: 14px;
+  padding: 0 12px;
+}
+#game-root #modal-body .nursery summary {
+  padding: 12px 0;
+  font-weight: 900;
+  cursor: pointer;
+}
+#game-root #modal-body .nursery details small { display: inline-block; margin-inline-start: 8px; }
+#game-root #modal-body .nursery ul {
+  margin: 6px 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+}
+#game-root #modal-body .nursery li { padding: 8px 5px; border-top: 1px solid var(--mg-line); }
+#game-root #modal-body .nursery li b { display: block; color: var(--mg-petrol); }
+#game-root #modal-body .nursery li.reached b::before { content: '✓ '; }
+#game-root #modal-body .nursery li[aria-current="step"] { background: var(--mg-mint-soft); border-radius: 8px; }
+@container (max-width: 405px) {
+  #game-root #modal-body .nursery-scene { gap: 8px; padding: 10px; }
+  #game-root #modal-body .nursery button[data-care] { flex-basis: 28%; }
+}

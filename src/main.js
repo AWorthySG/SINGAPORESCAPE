@@ -536,9 +536,17 @@ watchForImports(() => ui.showSaveReplacedElsewhere());
 // Title / splash screen dismissal.
 const splash = document.getElementById('splash');
 const splashEnter = document.getElementById('splash-enter');
+let watchingPack = false;
 function startContentPack() {
   // Keep the pack off the critical path for the title and the first playable frame.
-  workerRegistered.then((ready) => ready && ui.startContentPack()).catch(() => {});
+  workerRegistered.then((ready) => {
+    if (!ready || watchingPack) return;
+    watchingPack = true;
+    // The game clock suspends this timer while hidden or idle. Returning to
+    // the tab and getting back online are handled by the same Settings widget.
+    loop.setInterval(() => ui.startContentPack(), 30 * 60_000);
+    return ui.startContentPack();
+  }).catch(() => {});
 }
 if (!title.active) startContentPack();
 function hideSplash() {

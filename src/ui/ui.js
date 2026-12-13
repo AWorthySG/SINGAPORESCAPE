@@ -89,7 +89,7 @@ import { MATERIAL_KINDS, feedKind, FEED_CAP, FEED_CAP_RANK, materialKind } from 
 import { SHRINE_TRACKS, SHRINE_TRACK_IDS, trackText } from '../game/shrine.js';
 import { isSalvageable, sameKind, nearOfferingShrine } from '../game/salvage.js';
 import { QUALITY, qualityName, qualityNameHTML } from '../game/loot.js';
-import { ranksCardHTML, openRanksGuide, masteryLine, masteryProgressText, qualityLine } from './ranksui.js';
+import { ranksCardHTML, openRanksGuide, masteryLine, masteryProgressText, qualityLine, wornIndicators, wornKeyHTML } from './ranksui.js';
 import { openSacrifice, openSacrificeFrom, openDismantle, shrineGearSection, askOffer, redraw } from './salvageui.js';
 import { hotOffer, TAP_HINT, HOT_HINT } from './shrinehot.js';
 import { monumentPrayerSection, shrineGoodsSection, askGoods, shrineMaxButton } from './shrineui.js';
@@ -526,6 +526,9 @@ export class UI {
     });
 
     // Bus subscriptions.
+    const updateCare = () => this.modal?.refreshParenting?.();
+    onRedraw(this, 'parenting', updateCare);
+    onRedraw(this, 'tick', updateCare);
     onRedraw(this, 'tick', () => { this.renderAutoBattle(); this.updateBossBar(); this.updateDayNight(); this.renderTracker(); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
     const eventAndRoute = () => { this.renderRouteCard(); renderEventHud(this); };
     onRedraw(this, 'tick', eventAndRoute);
@@ -2351,7 +2354,10 @@ export class UI {
     this._equipDrawn = true;
     this._equipStale = false;
     this._equipBestBar(layout);
-    layout.innerHTML = '';
+    const equipment = this.game.equipment;
+    const worn = EQUIP_SLOTS.filter((s) => equipment.get(s));
+    const indicators = new Map(worn.map((slot) => [slot, wornIndicators(this.game, slot)]));
+    layout.innerHTML = worn.some((slot) => indicators.get(slot)) ? wornKeyHTML : '';
     for (const slot of EQUIP_LAYOUT) {
       const id = this.game.equipment.get(slot);
       const cell = document.createElement('button');
@@ -2367,20 +2373,21 @@ export class UI {
         if (focusSlot === slot) cell.focus({ preventScroll: true });
         continue;
       }
-      const q = this.game.equipment.qualityIn(slot);   // the worn copy's own quality
+      const info = indicators.get(slot);
+      const q = info ? info.q : equipment.qualityIn(slot);
       const previous = shown.get(slot);
       const key = id ? `${id}|${q || ''}` : '';
       shown.set(slot, key);
       if (id) {
         const item = getItem(id);
-        cell.className = 'equip-slot filled';
+        cell.className = 'equip-slot filled' + (info ? ' eq-levelled' : '');
         const label = gearSlotLabel(slot, this.game.jobClass);
-        cell.setAttribute('aria-label', `${label}, ${qualityName(id, q)}. Swap or unequip`);
-        cell.innerHTML = itemIconSVG(id, 32);
-        const copy = this.game.equipment.copyIn(slot);   // a twin pair's off-hand copy has its own ★ and lines
-        if (this.game.equipment.masteryRank(id) || this.game.equipment.refineLevel(id, copy)) cell.insertAdjacentHTML('beforeend', this._gearBadge(id, copy));
-        if (q) cell.insertAdjacentHTML('beforeend', this._qualityPip(q));
-        cell.insertAdjacentHTML('beforeend', glyphMark(this.game, id));   // glyphs bound on it (enchantui.js)
+        const description = info ? `${item.name}. ${info.description}` : `${qualityName(id, q)}.`;
+        cell.setAttribute('aria-label', `${label}, ${description} Swap or unequip`);
+        const copy = info?.copy || equipment.copyIn(slot);
+        if (info && QUALITY[q]) cell.style.setProperty('--eq-ring', QUALITY[q].color);
+        // Keep the art first for the equip animation and the A-Worthy glint.
+        cell.innerHTML = itemIconSVG(id, 32) + (info ? info.tile : this._qualityPip(q)) + glyphMark(this.game, id);
         // Keep the direct actions on hold and right-click, including this copy's upgrades.
         const gear = !!item.equip?.bonuses && !item.tool;
         const acts = () => [{ label: 'Swap', target: item.name, fn: choose },
@@ -2431,7 +2438,6 @@ export class UI {
       (sets.length ? `<div class="row set-bonus"><span>Set bonus</span><span>${sets.join(', ')}</span></div>` : '') + '</details>';
     // What you're wearing, slot by slot: name, mastery rank and stats. Tap a
     // row to open its full details (tier, requirements, class armour note).
-    const worn = EQUIP_SLOTS.filter((s) => this.game.equipment.get(s));
     const list = document.createElement('div');
     list.className = 'eq-list';
     list.innerHTML = `<div class="eq-head">Equipped (${worn.length}/${EQUIP_SLOTS.length})</div>`;
@@ -2439,20 +2445,20 @@ export class UI {
     for (const slot of worn) {
       const id = this.game.equipment.get(slot);
       const eq = getItem(id).equip;
-      const rk = this.game.equipment.masteryRank(id), copy = this.game.equipment.copyIn(slot), rl = this.game.equipment.refineLevel(id, copy);
-      const q = this.game.equipment.qualityIn(slot);
+      const info = indicators.get(slot);
+      const copy = info?.copy || equipment.copyIn(slot), q = info ? info.q : equipment.qualityIn(slot);
       const fam = eq.family ? `<span class="eq-fam">${ARMOUR_FAMILIES[eq.family].name}</span>` : '';
       const row = document.createElement('details');
       row.className = 'eq-row';
       row.dataset.slot = slot;
       const slotLabel = gearSlotLabel(slot, this.game.jobClass, slot === 'shield' && this.game.equipment.isDualWielding() ? 'Off-hand' : capitalize(slot));
-      row.dataset.search = `${getItem(id).name} ${slotLabel} ${q || ''}`;
+      row.dataset.search = `${getItem(id).name} ${slotLabel} ${info?.description || q || ''}`;
       row.open = openDetails.has(slot);
       // Its stats sit on the row itself, so every worn piece shows what it gives
       // without a tap (the open row hides its own copy: .eq-detail .gt-stats).
       row.innerHTML = `<summary class="item-plate"><span class="eq-ic item-plate-art">${itemIconSVG(id, 44)}</span>`
-        + `<span class="eq-txt item-plate-copy"><span class="eq-slot">${slotLabel}</span>`
-        + `<b class="eq-name item-plate-title">${qualityNameHTML(id, q, escapeHtml)}${rl ? ` <span class="refine-tag">${refineTag(rl)}</span>` : ''}</b>${rk ? `<span class="eq-mastery">${masteryTypeName(id)} mastery: ${MASTERY_RANKS[rk].name}</span>` : ''}${fam}`
+        + `<span class="eq-txt item-plate-copy"><span class="eq-slot-line"><span class="eq-slot">${slotLabel}</span>${info?.grade || ''}${fam}</span>`
+        + `<b class="eq-name item-plate-title">${info ? escapeHtml(getItem(id).name) : qualityNameHTML(id, q, escapeHtml)}</b>${info?.summary || ''}`
         + `<span class="eq-stats">${this._gearStats(id, false, copy, q)}</span></span></summary>`
         + `<div class="eq-detail">${this._gearTip(id, copy, q)}</div>`;
       const swap = document.createElement('button');
@@ -2581,7 +2587,7 @@ export class UI {
     return true;
   }
 
-  /** The little corner badge on a gear icon: its mastery rank and refine level ("M★7"). */
+  /** The bag's compact mastery and refine badge. Worn slots use wornIndicators. */
   _gearBadge(id, copy = 'main') {
     const rk = this.game.equipment.masteryRank(id), rl = this.game.equipment.refineLevel(id, copy);
     const title = [rk ? `${masteryTypeName(id)} mastery: ${MASTERY_RANKS[rk].name}` : '', rl ? `Refined ${refineTag(rl)}` : ''].filter(Boolean).join(', ');

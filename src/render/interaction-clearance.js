@@ -2,9 +2,9 @@ import { worldArtBox, worldArtMax } from './sprites.js';
 import { TOWN_DISTRICTS } from '../data/townDistricts.js';
 
 const SERVICES = new Set([
-  'transport', 'ferry', 'bank', 'range', 'furnace', 'anvil', 'craft', 'herblore', 'fletch',
+  'transport', 'ferry', 'foodcounter', 'bank', 'range', 'furnace', 'anvil', 'craft', 'herblore', 'fletch',
   'tinker', 'enchant', 'restore', 'saw', 'kiln', 'build', 'homebench', 'hawkstall',
-  'waubench', 'orchidboard', 'birdcorner', 'islandworkshop', 'garden',
+  'waubench', 'orchidboard', 'birdcorner', 'islandworkshop', 'garden', 'reclaim',
 ]);
 const BAND = 64;
 const CLEAR_ALPHA = 0.28;

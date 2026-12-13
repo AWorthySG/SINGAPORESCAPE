@@ -1,5 +1,6 @@
 import { chebyshev } from '../core/utils.js';
 import { gatheringSource, keepsLane, reachableFrom, spawnDanger } from '../data/gatheringLayout.js';
+import { OBJECTS } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
 import { EDGE } from './relief.js';
 
@@ -8,6 +9,69 @@ const MAX_MOVE = 3;
 const LESSON_NODES = new Set(['tree', 'copper_rock', 'tin_rock']);
 const within = (x, y, area) => x >= area.x0 && x <= area.x1 && y >= area.y0 && y <= area.y1;
 const terrainKind = (t) => t === TERRAIN.DARKGRASS ? TERRAIN.GRASS : t;
+
+// A single permanent spot serves the nearby stretch of shore or clearing.
+// Longer shores can still host a second spot within a passing school's range.
+const SAME_SPOT_RADIUS = 7;
+
+export function compactGatheringNodes(world, { reach, safeReach, danger }) {
+  const groups = new Map(), replacements = new Map(), changedSites = new Set();
+  for (const o of world.objects) {
+    const { x, y, objId, def } = o;
+    // The explicit zero covers fishing, reefs, digs and endless ore. Crops
+    // and forage use a finite pick count instead. Preserve events and special
+    // definitions such as the museum teaching trench.
+    if (def.depleteChance !== 0 || !gatheringSource(def) || o.worldEvent || def !== OBJECTS[objId]
+      || y >= world.mapHeight || world.objectAt(x, y) !== o) continue;
+    const old = world.gatheringNodeAtOrigin(x, y);
+    if (old && old.objId !== objId) continue; // this tile already forwards another resource
+    const zone = world.zoneAt(x, y);
+    const site = world.groves.find((g) => g.objId === objId && within(x, y, g))
+      || world.resourceZones.find((z) => z.skill === def.skill && within(x, y, z));
+    // Positive IDs denote walkable land masses. Negative IDs distinguish
+    // protected approaches within them, including opposite banks of a strait.
+    const approaches = new Set();
+    for (const [dx, dy] of SIDES) {
+      if (world.isBlocked(x + dx, y + dy)) continue;
+      const i = world.idx(x + dx, y + dy);
+      if (reach[i]) approaches.add(reach[i]);
+      if (safeReach[i] && !danger[world.idx(x, y)]) approaches.add(-safeReach[i]);
+    }
+    if (!approaches.size) continue;
+    if (!groups.has(objId)) groups.set(objId, []);
+    groups.get(objId).push({ o, zone, site, approaches: [...approaches] });
+  }
+  const distance = (a, b) => chebyshev(a.o.x, a.o.y, b.o.x, b.o.y);
+  for (const group of groups.values()) {
+    // Keep a central spot with the most available approaches. A named
+    // worksite always retains its own copy of every species or material.
+    for (const a of group) {
+      a.coverage = group.reduce((sum, b) => a.zone === b.zone && a.site === b.site
+        ? sum + Math.max(0, SAME_SPOT_RADIUS + 1 - distance(a, b)) : sum, 0);
+    }
+    group.sort((a, b) => Number(!!b.site) - Number(!!a.site)
+      || b.approaches.length - a.approaches.length || b.coverage - a.coverage);
+    const kept = [];
+    for (const a of group) {
+      const other = kept.find((b) => a.zone === b.zone && (!a.site || a.site === b.site)
+        && distance(a, b) <= SAME_SPOT_RADIUS && a.approaches.every((id) => b.approaches.includes(id)));
+      if (!other) { kept.push(a); continue; }
+      replacements.set(a.o, other.o);
+      if (a.site) {
+        changedSites.add(a.site);
+        if (a.site.cx === a.o.x && a.site.cy === a.o.y) {
+          a.site.cx = other.o.x;
+          a.site.cy = other.o.y;
+        }
+      }
+    }
+  }
+  world.mergeGatheringNodes(replacements);
+  for (const site of changedSites) {
+    site.count = world.objectsIn(site.x0, site.y0, site.x1, site.y1)
+      .filter((o) => site.objId ? o.objId === site.objId : o.def.skill === site.skill).length;
+  }
+}
 
 // Leave one clear tile between outdoor nodes and two between different skills.
 // Only incidental clusters from seeded placement can move. Named worksites,

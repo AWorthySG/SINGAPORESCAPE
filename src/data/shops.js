@@ -1,4 +1,5 @@
 import { REGION_SHOPS } from './regionQuests.js';
+import { FOOD_COUNTERS } from './neighbourhoods.js';
 import { TOOL_KINDS, SHOP_TOOL_TIER, toolId } from './tooltiers.js';
 import { DIVE_GEAR, SHOP_DIVE_TIER } from './diving.js';
 import { TROWELS, SHOP_TROWEL_TIER } from './archaeology.js';
@@ -10,6 +11,9 @@ import { ARMOUR_SIDEGRADE_STOCK } from './armourAlternatives.js';
 //   buyMul:  multiplier on item value for the price the PLAYER pays to buy.
 //   sellMul: multiplier on item value for the price the player RECEIVES when selling.
 export const SHOPS = {
+  ...Object.fromEntries(Object.entries(FOOD_COUNTERS).map(([chain, [name, ...menu]]) => [`counter_${chain}`, {
+    name, buyMul: 1, sellMul: .5, buysAnything: false, stock: menu.map((id) => ({ id, qty: 50 })),
+  }])),
   general: {
     name: 'Kampong General Store',
     buyMul: 1.0,

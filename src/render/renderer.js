@@ -52,6 +52,7 @@ import { heroAnimFrame, drawFishingGear, strikeClock, projectileRelease, SERVE_R
 import { fieldForecast } from '../game/fieldweather.js';
 import { drawRaincapPatch, drawRecordTrophies, drawTidalFlats } from './fieldart.js';
 import { petDrawable } from './petsprite.js';
+import { babyDrawable } from './baby.js';
 import { RARITY } from '../game/loot.js';
 // The effects a melee blow spawns that wait for its strike (see _holdForStrike).
 const HELD_FX = new Set(['slash', 'cleave', 'swipe', 'lash']);
@@ -84,6 +85,7 @@ import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
 import { playerBarVisible, drawPlayerHp } from './playerhp.js';
 import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker, paintDiveShoreTiles } from './diveart.js';
+import { divePose, drawDiver } from './diver.js';
 import { DIG_SITE_BOX, drawDigGround } from './digart.js';
 import { drawSkyKite } from './wauart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
@@ -96,6 +98,7 @@ import { namePill, drawPill, pillRes, PILL_ROW } from './namepill.js';
 import { wayfindingSign } from './wayfindingArt.js';
 import { CLEARANCE_TOWNS, InteractionClearance, keepsClear } from './interaction-clearance.js';
 import { OverheadLayout } from './overheadlayout.js';
+import { drawGatherNotices } from './gatherNotices.js';
 import { applyRow, applyScreen, makeProjection, projectFlat, rowBoxOff } from './projection.js';
 import { bakeRelief, reliefTouches, rimOver, traceGroundTile, RELIEF_SPILL } from './relief.js';
 import { tileLift } from '../game/relief.js';
@@ -392,6 +395,8 @@ export class Renderer {
       this._shieldGuard = 0;
     }
     const heroSprite = game.player.alive ? playerSpriteOptions(game, heroAnim, timeMs, calm) : null;
+    const dive = this._divePose = divePose(game, heroAnim, timeMs, this._divePose);
+    if (dive) heroSprite.diving = true;
 
     // WebGL draws the terrain at any camera angle. A tilted view projects
     // ground effects from a transparent layer; flat effects draw straight over
@@ -533,7 +538,11 @@ export class Renderer {
       if (o.x < x0 - wide || o.x > x1 + wide || o.y < y0 - 1 || o.y > y1 + tall) continue;
       if (o.x < x0 - 1 || o.x > x1 + 1 || o.y > y1 + 1) visObjs.push(o);
     }
-    // An MRT crest can still be in view several tiles above the entrance.
+    // Shopfronts and MRT crests can extend into view from outside the window.
+    for (const shop of game.foodCounters || []) {
+      if (shop.x < x0 - 2 || shop.x > x1 + 2 || shop.y < y0 - 1 || shop.y > y1 + 2) continue;
+      if (shop.x < x0 - 1 || shop.x > x1 + 1 || shop.y > y1 + 1) visObjs.push(shop);
+    }
     for (const { x, y } of W.stations || []) {
       if (x < x0 - 2 || x > x1 + 2 || y < y0 - 1 || y > y1 + 3) continue;
       if (x >= x0 - 1 && x <= x1 + 1 && y <= y1 + 1) continue;
@@ -550,14 +559,17 @@ export class Renderer {
     const scenery = this._districtScenery || (this._districtScenery = []);
     for (const prop of visibleDistrictScenery(W, x0 - 1, y0 - 1, x1 + 1, y1 + 1, scenery, game.npcs, game.quests)) {
       const p = game.player;
-      const near = prop.scene ? p.x === prop.x && p.y === prop.y : prop.art
+      const facade = prop.art || prop.design;
+      const near = prop.scene ? p.x === prop.x && p.y === prop.y : facade
         ? Math.abs(p.x - prop.x) <= prop.span + 1 && p.y >= prop.y - prop.above && p.y <= prop.y + 1
         : Math.max(Math.abs(p.x - prop.x), Math.abs(p.y - prop.y)) <= 1;
       const lf = prop.offshore ? -waterDrop : tileLift(W.relief, prop.x, prop.y);
-      const sortY = prop.y + (prop.mounted ? .4 : prop.art ? (TILE / 2 + prop.foot - 12) / TILE : .18);
+      const sortY = prop.y + (prop.mounted ? .4 : facade ? (TILE / 2 + prop.foot - 12) / TILE : .18);
       drawables.push({ sortY, z: prop.mounted ? 1.1 : 1, lift: lf, draw: () => {
         const cx = (prop.x + .5) * TILE - ox, cy = (prop.y + .5) * TILE - oy - lf;
-        const cover = this.clearance.objectAlpha(ctx, prop, cx, cy, timeMs, prop.art ? 1 : prop.scale, prop.foot);
+        const cover = prop.design
+          ? this.clearance.alpha(ctx.getTransform?.(), cx, cy + prop.foot - 92 * prop.scale, 128 * prop.scale, 92 * prop.scale)
+          : this.clearance.objectAlpha(ctx, prop, cx, cy, timeMs, prop.art ? 1 : prop.scale, prop.foot);
         drawDistrictScenery(ctx, prop, ox, oy + lf, Math.min(cover, near ? .48 : 1));
       } });
     }
@@ -610,6 +622,9 @@ export class Renderer {
       const tree = o.def.type === 'tree' || o.objId === 'forest_tree';
       const decorative = !o.sign && (type === 'scenery' || (tree && !o.depleted));
       let fade = this.react.alpha(o);
+      if (type === 'foodcounter' && Math.abs(game.player.x - o.x) <= 1 && game.player.y <= o.y && game.player.y >= o.y - 2) {
+        fade = Math.min(fade, .42);
+      }
       const atGateMonument = o === gateMonument;
       if (atGateMonument) {
         const next = gateShrineAlpha(game, o);
@@ -891,7 +906,15 @@ export class Renderer {
     }
     if (this._rodTip) this._rodTip.x = undefined;
     if (this._professionHand) this._professionHand.serial = undefined;
-    if (heroSprite) {
+    if (dive) {
+      // Keep the whole dive in the reef's depth order, without the standing
+      // hero's equipment effects, land shadow or reflection on the shore.
+      drawables.push({ sortY: (dive.y + dive.lift) / TILE, z: 2, lift: dive.lift, draw: () => {
+        drawDiver(ctx, dive.x - ox, dive.y - oy, dive, timeMs, trim, () => {
+          drawPlayer(ctx, 0, -2, { ...heroSprite, light: characterLight, low: game.lowFx });
+        });
+      } });
+    } else if (heroSprite) {
       const player = game.player, c = player.renderCenter();
       const cx = c.x - ox, cy = c.y - oy;
       const off = player.renderOffset ? player.renderOffset() : { x: 0, y: 0 };
@@ -936,6 +959,8 @@ export class Renderer {
       } });
     }
     { const pet = petDrawable(game, main, ox, oy, vw, vh, timeMs); if (pet) drawables.push(pet); }   // your pet (petsprite.js)
+    const baby = babyDrawable(game, main, ox, oy, timeMs, calm);
+    if (baby) drawables.push(baby);
     this._holdForStrike(timeMs);
     // A melee blow's impact waits for the weapon to land, like its hitsplat.
     { const clk = strikeClock(game); game.cfx.armFresh(clk && timeMs - clk.blowAt < 60 ? clk.firstHitAt - timeMs : this._foeWait); }
@@ -1008,7 +1033,7 @@ export class Renderer {
     if (kite) applyScreen(ctx, pj);
     this._drawParticles(ox, oy);
     this._drawProjectiles(ox, oy, calm);
-    drawClassAuras(ctx, game, ox, oy, timeMs, pj);   // a Grace ward, stored Wrath, Holy Fire's brands
+    drawClassAuras(ctx, game, ox, oy, timeMs, pj, dive);   // a Grace ward, stored Wrath, Holy Fire's brands
     if (pj) applyScreen(ctx, pj);
     // Impacts, crit stars, coin sparkles, level-up light (combatfx.js).
     game.cfx.draw(ctx, ox, oy, pj, !trim, calm);
@@ -2850,6 +2875,7 @@ export class Renderer {
       ctx.strokeText(al.label, px, py - 67);
       ctx.fillStyle = al.color;
       ctx.fillText(al.label, px, py - 67);
+      if (this._gatherRows?.length) this._place(px, py - 70, ctx.measureText(al.label).width / 2 + 2, 7);
       ty = py - 78;
     }
     // A Codex title (from a mastered topic) sits above the name, in gold.
@@ -2860,6 +2886,7 @@ export class Renderer {
       ctx.strokeText(`« ${title} »`, px, ty);
       ctx.fillStyle = '#FFD24A';
       ctx.fillText(`« ${title} »`, px, ty);
+      if (this._gatherRows?.length) this._place(px, ty - 3, ctx.measureText(`« ${title} »`).width / 2 + 2, 7);
     }
   }
 
@@ -2900,15 +2927,17 @@ export class Renderer {
       : game.playerRoot > 0 ? ROOTED_STATUS : game.playerStun > 0 ? STUNNED_STATUS : null;
     // Your name and status pill (drawn later, over everyone) hold their spots
     // first, so a name standing by you steps aside instead of printing over them.
-    const pc = game.player.alive ? game.player.renderCenter() : null;
+    const pc = game.player.alive ? this._divePose || game.player.renderCenter() : null;
     const smart = mode === 'smart';
     const target = game.player.target;
     const fight = smart && pc && !game.photoMode ? engagedBoss(game.player, visible) : null;
     const showPlayerBar = pc && playerBarVisible(game);
+    const breathY = this._divePose ? (showPlayerBar ? 36 : 42) : (showPlayerBar ? 58 : 48);
     let ambientBubbles = 0;
     if (pc) {
       this._overheadRow(pc.y - oy + 12);
       if (showPlayerBar) this._place(pc.x - ox, pc.y - oy - 47, 24);
+      if (this._divePose) this._place(pc.x - ox, pc.y - oy - breathY + 2, 25, 6);
       if (ownName) this._place(pc.x - ox, pc.y - oy - OWN_NAME_Y, namePill(ctx, game.player.name, 'own', this._pillRes).w / 2 + 1);
       if (status) {
         ctx.font = '900 10px Nunito,"Trebuchet MS",sans-serif';
@@ -3026,8 +3055,7 @@ export class Renderer {
       }
     }
     if (game.player.alive) {
-      const c = game.player.renderCenter();
-      const px = c.x - ox, py = c.y - oy;
+      const px = pc.x - ox, py = pc.y - oy;
       this._overheadRow(py + 12);
       // Your own bar, in a fight or while hurt (not only with a target), with
       // a drain trail on each loss (playerhp.js). A foe's blow still on its
@@ -3035,7 +3063,7 @@ export class Renderer {
       const hpf = game.player.hp / game.maxHp();
       if (!(game.player.strikeWait > 0) || !(this._hpShown >= 0)) this._hpShown = hpf;
       if (showPlayerBar) drawPlayerHp(ctx, px, py - 48, this._hpShown, this._hpTrail || (this._hpTrail = {}), this._now || 0, game.colourBlind);
-      if (game.player.action?.type === 'dive') drawBreathBar(ctx, game, px + 4, py - (showPlayerBar ? 58 : 48), this._now || 0);
+      if (game.player.action?.type === 'dive') drawBreathBar(ctx, game, px + 4, py - breathY, this._now || 0);
       if (status) {
         ctx.font = '900 10px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center';
         const tw = ctx.measureText(status[0]).width + 10;
@@ -3046,6 +3074,10 @@ export class Renderer {
       if (ownName) this._drawOwnName(px, py, status);
     }
     this._drawGatherRing(ox, oy);
+    if (pc && this._gatherRows?.length && !game.photoMode) {
+      this._overheadRow(pc.y - oy + 12);
+      drawGatherNotices(ctx, layout, pc.x - ox, pc.y - oy, this._gatherRows, calm);
+    }
     this._drawNodeLabels(ox, oy, objs);
   }
 
@@ -3111,9 +3143,13 @@ export class Renderer {
   /** Hit numbers (drawn before the names and bars, which sit over them). */
   _drawSplats(ox, oy) {
     const { ctx, game } = this;
+    const notices = this._gatherRows ||= [];
+    notices.length = 0;
     for (const e of game.effects) {
       if (e.type !== 'hitsplat' || e._showAt > this._now) continue;
-      const c = e.entity.renderCenter ? e.entity.renderCenter() : { x: e.entity.x * TILE, y: e.entity.y * TILE };
+      if (e.gatherNotice) { if (e.life > 0) notices.push(e); continue; }
+      const c = e.entity === game.player && this._divePose ? this._divePose
+        : e.entity.renderCenter ? e.entity.renderCenter() : { x: e.entity.x * TILE, y: e.entity.y * TILE };
       if (this._pj) applyRow(ctx, this._pj, e.entity.shrine ? gateShrineRow(e.entity.y, oy) : c.y - oy + 12);
       const age = e.maxLife - e.life;
       // Rise from above the head and fan out sideways so rapid hits don't stack
@@ -3263,6 +3299,10 @@ export class Renderer {
       : o.y * TILE - oy - (o.def.type === 'tree' ? 26 : 4);
     ctx.save();
     if (this._pj) applyRow(ctx, this._pj, midY + (rock?.foot ?? 13));
+    if (this._gatherRows?.length) {
+      this._overhead?.at(midY + (rock?.foot ?? 13));
+      this._place(cx, cy, 11, 11);
+    }
     ctx.lineCap = 'round';
     ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

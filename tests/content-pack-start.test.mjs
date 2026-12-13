@@ -19,8 +19,8 @@ function element() {
 function browser(t, version = null) {
   const settings = new Map(), downloads = [];
   const globals = {
-    window: element(), document: { createElement: element, readyState: 'loading' },
-    location: { protocol: 'https:' }, navigator: { onLine: true, connection: {}, serviceWorker: {} },
+    window: element(), document: { ...element(), createElement: element, readyState: 'loading' },
+    location: { protocol: 'https:' }, navigator: { onLine: true, connection: element(), serviceWorker: {} },
     localStorage: { getItem: (key) => settings.get(key), setItem: (key, value) => settings.set(key, value) },
   };
   for (const [key, value] of Object.entries(globals)) {
@@ -35,9 +35,9 @@ function browser(t, version = null) {
   const api = {
     contentPackStatus: status,
     contentPackOffer: () => ({ version: 'current', bytes: 42 }),
-    installContentPack({ automatic }) {
+    installContentPack({ automatic, expectedVersion }) {
       downloads.push(automatic);
-      version = 'current';
+      version = expectedVersion;
       return status();
     },
     removeContentPack() { version = null; return status(); },
@@ -99,6 +99,49 @@ test('Data Saver leaves the manual download available', async (t) => {
   assert.match(widget.querySelector('.set-pack-status').textContent, /Data Saver/);
   await widget.querySelector('primary').on.click();
   assert.deepEqual(downloads, [false]);
+});
+
+test('long sessions coalesce return events and only install when the offer changes', async (t) => {
+  const { widget, downloads, api } = browser(t, 'current');
+  let now = 1_000_000, version = 'current', checks = 0;
+  t.mock.method(Date, 'now', () => now);
+  api.contentPackOffer = () => { checks++; return { version, bytes: 42 }; };
+  await widget.startAutoDownload();
+  await window.on.focus();
+  await document.on.visibilitychange();
+  assert.equal(checks, 1);
+  version = 'next';
+  now += 30 * 60_000;
+  document.hidden = true;
+  await widget.startAutoDownload();
+  await window.on.online();
+  assert.equal(checks, 1);
+  document.hidden = false;
+  await Promise.all([document.on.visibilitychange(), window.on.focus(), window.on.online()]);
+  assert.equal(checks, 2);
+  assert.deepEqual(downloads, [true]);
+  now += 30 * 60_000;
+  await widget.startAutoDownload();
+  assert.equal(checks, 3);
+  assert.deepEqual(downloads, [true], 'a current pack needs no install');
+});
+
+test('Data Saver and another tab’s opt-out apply to future and pending checks', async (t) => {
+  const { widget, downloads, api } = browser(t);
+  navigator.connection.saveData = true;
+  await widget.startAutoDownload();
+  await window.on.focus();
+  assert.deepEqual(downloads, []);
+  const offer = Promise.withResolvers();
+  api.contentPackOffer = () => offer.promise;
+  navigator.connection.saveData = false;
+  const pending = navigator.connection.on.change();
+  window.on.storage({ key: 'singaporescape:content-pack-auto', newValue: '0' });
+  offer.resolve({ version: 'next', bytes: 42 });
+  await pending;
+  await widget.startAutoDownload();
+  assert.equal(widget.querySelector('input').checked, false);
+  assert.deepEqual(downloads, []);
 });
 
 test('a background download can be cancelled in Settings and stays off on re-entry', async (t) => {

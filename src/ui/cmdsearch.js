@@ -88,6 +88,7 @@ export function runEntry(ui, e, other = false) {
       const k = nearestShopkeeper(game, e.id) || (shopKeeper(e.id) && nearestNpcSpawn(game, shopKeeper(e.id).id));
       if (!k) { game.msg("That shop isn't open in your world yet.", 'system'); return false; }
       game.msg(`You head for ${e.label}.`, 'system');
+      if (k.obj) return game.goToObject(k.obj);
       return game.travelToTile({ x: k.x, y: k.y });
     }
     case 'spell': return ui.openSkillGuide('magic');   // its spell list

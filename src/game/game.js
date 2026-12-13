@@ -1,4 +1,6 @@
 import { awardFieldFind } from './fieldwork.js';
+import { installFoodCounters } from './foodCounters.js';
+import { installReclaimSites } from './freeganism.js';
 import { fieldGearId } from '../data/fieldMaterials.js';
 import { agilityMarkChance, specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { bossPracticeTip, knownBossMove } from './bosspractice.js';
@@ -17,7 +19,7 @@ import { buildRelief, setActiveRelief, tileLift } from './relief.js';
 import { arrangeMining } from '../data/miningLayout.js';
 import { placeEmpyreanArchive } from '../data/digsites.js';
 import { placeSupplementalHunterSites, placeSupplementalLandSites } from './landResourceSites.js';
-import { spaceGatheringNodes } from './resourceSpacing.js';
+import { compactGatheringNodes, spaceGatheringNodes } from './resourceSpacing.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
 import { placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
@@ -66,6 +68,7 @@ import { creatureCastArt, worldArtBox, worldArtMax } from '../render/sprites.js'
 import { strikeLead } from '../render/motionkit.js';
 import { footFx } from './footfx.js';
 import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
+import { gatherLevel as showGatherLevel, gatherText } from '../render/gatherNotices.js';
 import { classSkillCue, landClassSkill, juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } from '../render/juice.js';
 import { findPath, findTravelRoute } from '../engine/pathfinding.js';
 import { hasMrtFareAndClearance, legalMrtDeparture, MAP_ROUTE_SEARCH_LIMIT, planTravel, travelFare } from './travel.js';
@@ -106,6 +109,7 @@ import { placeLumberYards } from './construction.js';
 import { Tinkering } from './tinkering.js';
 import * as Ench from './enchanting.js';
 import { placeIslandSites } from './islandlife.js';
+import { tickIslandAuto } from './islandAuto.js';
 import { moveRiverClayToBank, placeIslandTrades, placeSupplementalIslandTrades, resolveForage } from './islandTrades.js';
 import { HawkerStall } from './hawkerstall.js';
 import { OrchidHouse } from './orchids.js';
@@ -137,6 +141,7 @@ import { Learning } from './learning.js';
 import { Waves, addArena } from './waves.js';
 import { Collection } from './collection.js';
 import { Pets } from './pets.js';
+import { Parenting } from './parenting.js';
 import { WorldEvents } from './worldevents.js';
 import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
@@ -303,7 +308,7 @@ const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
 // Opted-in boss rematches can scale up by this factor.
 const BOSS_SCALE_MAX = 100;
 // Actions that are a life skill at work: being attacked doesn't pull you off them.
-const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'forage', 'garden', 'raincap', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'recipe', 'agility', 'thieve', 'stall', 'pen', 'hawk', 'orchid', 'wau', 'songbird']);
+const LIFE_SKILL_ACTIONS = new Set(['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate', 'forage', 'garden', 'reclaim', 'raincap', 'farm', 'hive', 'cook', 'cookdish', 'craft', 'smelt', 'smith', 'recipe', 'agility', 'thieve', 'stall', 'pen', 'hawk', 'orchid', 'wau', 'songbird', 'islandpractice']);
 // Agility XP for slipping a monster's blow: this many times its max hit (about
 // what landing an average hit of that size would give a fighting skill).
 export const DODGE_AGILITY_XP = 2;
@@ -505,12 +510,12 @@ const ALCHEMY = { level: 21, xp: 65, runes: { nature_rune: 1, fire_rune: 5 } };
 const INSTANT_ACTIONS = new Set(['cookmenu', 'smeltmenu', 'smithmenu', 'craftmenu', 'fletchmenu', 'herbmenu', 'farm', 'pray', 'rest', 'transport', 'ferry', 'openbank', 'openshop', 'talk', 'homemenu', 'islandmenu', 'islandworkshop', 'resume-recipe']);
 const CLASS_UTILITY_KEYS = ['C', CLASS_TECHNIQUE_SHORTCUT];
 const AUTO_SKILL_KEYS = ['B', 'X', ...CLASS_UTILITY_KEYS, 'Z'];
-const GATHER_VERBS = { woodcut: 'Chopping', mine: 'Mining', fish: 'Fishing at', stall: 'Stealing from', forage: 'Foraging at', garden: 'Harvesting', hunt: 'Hunting at', dive: 'Diving at', excavate: 'Digging at' };
+const GATHER_VERBS = { woodcut: 'Chopping', mine: 'Mining', fish: 'Fishing at', stall: 'Stealing from', forage: 'Foraging at', garden: 'Harvesting', reclaim: 'Reclaiming from', hunt: 'Hunting at', dive: 'Diving at', excavate: 'Digging at' };
 const GATHER_ACTIONS = new Set(Object.keys(GATHER_VERBS));
-const GATHER_TURN_TICKS = 10; // productive ticks per visit to a spot that never runs dry
-const LOCAL_GATHER_ACTIONS = new Set(['farm', 'hive', 'pen', 'thieve', 'hawk', 'orchid', 'wau', 'songbird', 'agility']);
+const GATHER_TURN_TICKS = 10; // productive ticks at an endless spot, except diving (one breath)
+const LOCAL_GATHER_ACTIONS = new Set(['farm', 'hive', 'pen', 'thieve', 'hawk', 'orchid', 'wau', 'songbird', 'agility', 'islandpractice']);
 const ACTIVITY_SKILLS = { woodcut: 'woodcutting', mine: 'mining', fish: 'fishing', stall: 'thieving',
-  forage: 'foraging', garden: 'farming', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', thieve: 'thieving',
+  forage: 'foraging', garden: 'farming', reclaim: 'freeganism', hunt: 'hunter', dive: 'diving', excavate: 'archaeology', thieve: 'thieving',
   farm: 'farming', firemake: 'firemaking', cook: 'cooking', cookdish: 'cooking', smith: 'smithing',
   smelt: 'smithing', craft: 'crafting', agility: 'agility', hive: 'beekeeping', songbird: 'songbirds',
   pen: 'kampong_keeping', orchid: 'orchids', wau: 'wau', hawk: 'hawkering' };
@@ -656,6 +661,7 @@ export class Game {
     this.waves = new Waves(this);     // the Endless Gate: a run of monster waves, and your best wave
     this.collection = new Collection(this);   // the Collection log: every source's unique drops (collection.js)
     this.pets = new Pets(this);       // rare boss and life-skill pets, and the one following you (pets.js)
+    this.parenting = new Parenting(this);
     this.worldEvents = new WorldEvents(this);   // roaming world events and weekly region challenges (worldevents.js)
     this.story = new Story(this);     // the main story's chapters, lore pages, story events and scenes (story.js)
     installSkillUnlocks(this);        // life skill unlocks at 10/25/50/75/99 (skillunlocks.js)
@@ -775,6 +781,10 @@ export class Game {
     });
     // Celebratory sparkle on level up; new milestones may unlock on level/quest changes.
     this.bus.on('levelup', (p) => {
+      const work = this.player.action;
+      const gathering = p?.level > 0 && p.skill && (GATHER_ACTIONS.has(work?.type) || LOCAL_GATHER_ACTIONS.has(work?.type))
+        && ((ACTIVITY_SKILLS[work.type] || work.skill) === p.skill || p.skill === 'parenting');
+      if (gathering) showGatherLevel(this, p.skill, SKILL_BY_ID[p.skill]?.name || p.skill, p.level);
       // A big hit can jump many levels at once: the celebration and the
       // achievement check run once a tick, however many levels came in it.
       if (this._lvlFxTick === this.tickCount) { this._lvlLevelUpLight(p); return; }
@@ -786,7 +796,7 @@ export class Game {
       const big = isMilestoneLevel(p?.level);
       this.spawnConfetti(c.x, c.y - 18, big ? 46 : 22);
       if (big) this.cfx.levelBurst(c.x, c.y - 10);   // milestones: a ring of light and rays as well
-      juiceLevel(this, p, big);   // stars round you, confetti and a "<Skill> <level>!" sticker
+      juiceLevel(this, p, big, !gathering);   // the gathering card already holds the level
       this.effects.push({ type: 'ring', x: c.x, y: c.y - 8, color: '#F5B82E', life: 520, maxLife: 520, r0: 6, r1: big ? 52 : 34 });
       if (big) this.addShake(2, 160);
       const perk = p?.skill && perkAtLevel(p.skill, p.level);
@@ -862,7 +872,7 @@ export class Game {
     spaceGatheringNodes(this.world, this.npcs);
     // The training sites search wide for their ground, so they come after the
     // authored sites and keep their spacing from every one of them.
-    installTrainingSites(this);
+    const approaches = installTrainingSites(this);
     installFieldEncounters(this);
     // Natural trees fill the ground left by all the sites, including the
     // expanded towns and their relocated neighbours and patrols.
@@ -873,6 +883,11 @@ export class Game {
     spaceTownResidents(this);
     installHomecoming(this);
     placeSupplementalHunterSites(this.world, this.npcs);
+    // Keep the seeded placements and all historical work coordinates stable.
+    // Only retire duplicate spots after scenery and encounters have settled.
+    compactGatheringNodes(this.world, approaches);
+    this.foodCounters = installFoodCounters(this.world, this.npcs);
+    this.reclaimSites = installReclaimSites(this, approaches);
   }
 
   // ---------------- Lifecycle ----------------
@@ -1183,6 +1198,11 @@ export class Game {
   _reeling(e) { return e !== this.player && e.hurt > HURT_MS - HURT_REPLAY_MS; }
 
   addHitsplat(entity, dmg, opts = {}) {
+    if (entity === this.player && dmg === 0 && opts.text && !opts.below) {
+      const type = this.player.action?.type;
+      if ((opts.gatherItem || GATHER_ACTIONS.has(type) || LOCAL_GATHER_ACTIONS.has(type))
+        && gatherText(this, opts.text, opts.gatherItem)) return;
+    }
     if (entity && dmg > 0 && !this._reeling(entity)) entity.hurt = HURT_MS; // flash the struck entity
     if (dmg > 0 && !opts.text && (entity === this.player || (entity?.attackable && !entity.ally))) {
       const taken = entity === this.player;
@@ -1219,7 +1239,7 @@ export class Game {
     // hit adds into the newest number of its kind (which pops again) rather
     // than stacking another over the foe's name and bar; anything else (a
     // word, a crit, a shortbow's own arrow) shows, and the oldest fades early.
-    const mine = this.effects.filter((e) => e.type === 'hitsplat' && !e.secondary && e.entity === entity && e.life > 120);
+    const mine = this.effects.filter((e) => e.type === 'hitsplat' && !e.secondary && !e.gatherNotice && e.entity === entity && e.life > 120);
     if (mine.length >= SPLAT_MAX_PER && !opts.noMerge && !opts.text && !opts.critX && dmg > 0) {
       for (let i = mine.length - 1; i >= 0; i--) {
         const e = mine[i];
@@ -1530,6 +1550,7 @@ export class Game {
     if (this.player.alive) this.updateRegion();
     this.world.tick();
     this._tickFarms();
+    this.parenting.tick();
     if (!this.backgroundProgress) {
       this._spawnEmbers();
       if (this.player.alive) this._spawnAmbient();
@@ -1718,7 +1739,7 @@ export class Game {
       case 'mine': return this._tickContinuous(a, a.obj, () => resolveMine(this, a));
       case 'raincap': return this._tickArrival(a, a.obj, true, () => gatherRaincaps(this), 'gather:forage');
       case 'fish': return this._tickContinuous(a, a.obj, () => resolveFish(this, a));
-      case 'forage': case 'garden': return this._tickContinuous(a, a.obj, () => resolveForage(this, a));
+      case 'forage': case 'garden': case 'reclaim': return this._tickContinuous(a, a.obj, () => resolveForage(this, a));
       // Making is instant too, like smelting: the whole batch (and with "Do all"
       // every recipe after it) at once, each item still its own roll (autoprocess.js).
       case 'cook': case 'cookdish': case 'smith': case 'craft': case 'recipe':
@@ -1753,7 +1774,13 @@ export class Game {
       case 'conmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('construction', a.obj), 'interact:workbench');
       // Hawkering: walk up to your stall (open it, once rented), and run it while you stand there.
       case 'hawkmenu': return this._tickArrival(a, a.obj, true, () => { if (this.hawker.rented) this.hawker.open(); this.bus.emit('hawkeropen'); });
-      case 'hawk': return this.hawker.tickAction(a);
+      case 'hawk':
+        this.hawker.tickAction(a);
+        if (a.autoLifeSkill === 'hawkering' && p.action === a && !this.hawker.menu().length) {
+          p.stopNow(); p.clearAction();
+          this.msg('Your stall has sold out. Cook more dishes to serve again.', 'system');
+        }
+        return;
       // Orchid Breeding: an orchid house's board opens its window; the work at a pot runs there (orchids.js).
       case 'orchidmenu': return this._tickArrival(a, a.obj, true, () => this.bus.emit('orchidopen', a.obj.house));
       case 'orchid': return this.orchids.tickAction(a);
@@ -1805,6 +1832,13 @@ export class Game {
       });
       case 'openbank': return this._tickArrival(a, a.target, true, () => this.ui?.openBank(), 'interact:bank');
       case 'islandmenu': return this._tickArrival(a, a.target, true, () => this.ui?.openSkillGuide?.(a.obj.def.skill));
+      case 'islandpractice':
+        if (!this._isReached(a.obj, true)) {
+          if (!p.isMoving) p.clearAction();
+          return;
+        }
+        p.stop();
+        return tickIslandAuto(this, a);
       case 'islandworkshop': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu(a.obj.def.skill, a.obj), 'interact:workbench');
       case 'homemenu': return this._tickArrival(a, a.target, true, () => this.bus.emit('homeopen', a.obj.def.room ? `${a.obj.def.homeTab}:${a.obj.def.room}` : a.obj.def.homeTab), 'interact:home');   // homeui.js (a piece of furniture opens its room)
       case 'openshop': return this._tickArrival(a, a.target, true, () => this.ui?.openShop(a.shop), 'interact:shop');
@@ -1845,7 +1879,7 @@ export class Game {
   _workContinuous(a, obj, resolver, gather) {
     // Count the bag before and after so every item gathered pops up over you.
     const before = gather ? this._bagCounts() : null;
-    const picking = a.type === 'forage' || a.type === 'garden';
+    const picking = a.type === 'forage' || a.type === 'garden' || a.type === 'reclaim';
     const making = MAKE_FAST.has(a.type);
     const skill = GATHER_SKILL[a.type];
     const canSpeedUp = making || (skill && !a.releaseCatch && !obj.depleted && !(a.type === 'dive' && a.surface > 0));
@@ -1879,7 +1913,7 @@ export class Game {
       let gathered = false;
       for (const [id, n] of after) {
         const got = n - (before.get(id) || 0);
-        if (got > 0 && id !== 'coins') this.addHitsplat(this.player, 0, { text: `+${got} ${getItem(id).name}` });
+        if (got > 0 && id !== 'coins') this.addHitsplat(this.player, 0, { text: `+${got} ${getItem(id).name}`, gatherItem: id });
         if (got > 0) {
           gathered = true;
           this.collection.onGather(a.type, id, got);   // rare finds for the Collection log
@@ -1911,10 +1945,16 @@ export class Game {
         const endless = obj.def.endless || a.type === 'fish' || a.type === 'dive' || a.type === 'excavate'
           || ((a.type === 'hunt' || a.type === 'woodcut') && !obj.def.depleteChance);
         if (endless && productive && going && this.player.action === a && !this.autoBattle && !this.waves.active) {
-          a.pickTicks = (a.pickTicks || 0) + 1;
-          if (a.pickTicks >= GATHER_TURN_TICKS && !(a.type === 'fish' && this.fishSchools.at(obj))) {
-            a.pickTicks = 0;
-            this._rotateGatherSpot(a, skill);
+          if (a.type === 'dive') {
+            // A single breath can span many catches, including bonus rolls
+            // on the last tick. Change reefs only as the diver comes up.
+            if (a.breath === 0 && a.surface > 0) this._rotateGatherSpot(a, skill);
+          } else {
+            a.pickTicks = (a.pickTicks || 0) + 1;
+            if (a.pickTicks >= GATHER_TURN_TICKS && !(a.type === 'fish' && this.fishSchools.at(obj))) {
+              a.pickTicks = 0;
+              this._rotateGatherSpot(a, skill);
+            }
           }
         }
       }
@@ -1947,11 +1987,17 @@ export class Game {
     const kinds = this._gatherPicksFor(skill);
     if (kinds.length < 2) return;
     const next = nextPickedGatherNode(this, kinds, action.obj.objId, { differentOnly: true });
-    if (!next || !this._gatherAt(next)) return;
+    if (next) this._switchGatherSpot(action, next);
+  }
+
+  /** Selected rounds and newly unlocked reefs both owe the full pause for air. */
+  _switchGatherSpot(action, next) {
+    if (!this._gatherAt(next)) return false;
     if (action.type === 'dive') {
       const { breath, maxBreath, surface } = action;
       Object.assign(this.player.action, { breath, maxBreath, surface });
     }
+    return true;
   }
 
   /** Move to another ready selection when this one runs dry or becomes
@@ -2002,11 +2048,11 @@ export class Game {
   _autoGatherUpgrade({ skill, from }) {
     const a = this.player.action, cur = a?.obj;
     if (skill !== this.autoGatherBest || !this.autoGather || this.autoBattle || !a?.best || !cur || specialNode(cur)) return;
-    if (this.fishSchools.at(cur)) return 'wait';
+    if (this.fishSchools.at(cur) || (a.type === 'dive' && a._underwater && a.breath > 0)) return 'wait';
     const top = topGatherSource(this, skill);
     if (!top || top === topGatherSource(this, skill, from)) return;   // nothing better opened
     const next = bestGatherNode(this, skill), worth = (o) => gatherLevel(this, skill, o);
-    const up = next && worth(next) > worth(cur) && this._gatherAt(next) ? `Auto gather moves up to the ${next.def.name.toLowerCase()}` : '';
+    const up = next && worth(next) > worth(cur) && this._switchGatherSpot(a, next) ? `Auto gather moves up to the ${next.def.name.toLowerCase()}` : '';
     const pick = bestGatherPick(this, skill), name = SKILL_BY_ID[skill]?.name || skill;
     const where = pick && this.world.zoneAt(pick.obj.x, pick.obj.y)?.name;
     const news = pick && pick.src.level > from && pick.src.level > worth(up ? next : cur)
@@ -2205,7 +2251,7 @@ export class Game {
     const seed = this._bestPlantableSeed();
     const here = this.playerTile();
     let best = null, bd = Infinity;
-    for (const o of this.world.objects) {
+    for (const o of this.world.objectsIn(here.x - 20, here.y - 20, here.x + 20, here.y + 20)) {
       if (o.def?.type !== 'farm') continue;
       const ripe = o.crop && !(o.growLeft > 0);
       if (!ripe && (o.crop || !seed)) continue;
@@ -2221,6 +2267,13 @@ export class Game {
   toggleAutoGather(on) {
     const resume = on === undefined;
     this.autoGather = resume ? !this.autoGather : !!on;
+    // Cancelling practice or a trip must also cancel its pending arrival.
+    const action = this.player.action;
+    if (!this.autoGather && (action?.type === 'islandpractice' || action?.autoLifeSkill)) {
+      this.player.stopNow(); this.player.clearAction();
+      this.activeRoute = null;
+      this.bus.emit('route');
+    }
     this.autoGatherBest = null;  // (a Life skills shortcut sets it again after switching it on)
     this._autoLife = null;
     if (this.autoGather && resume && this.player.alive) {
@@ -2301,13 +2354,16 @@ export class Game {
     if (a?.type === 'wau') return a.t > 0 ? 'Auto fly' : 'Kites: waiting for wind';   // (wau.js)
     if (a?.type === 'songbird') return 'Auto train';   // (songbirds.js)
     if (a?.type === 'agility') return 'Running an agility course';
+    if (a?.type === 'islandpractice') return a.plan.hint;
+    if (a?.autoLifeSkill) return `Heading to ${SKILL_BY_ID[a.autoLifeSkill]?.name || a.autoLifeSkill}`;
     if (this._autoLife?.kind === 'gather') return 'Waiting for a ready node';
     return 'Pick a gathering node';
   }
 
   lifeActivity() {
     const action = this.player.action;
-    const skill = action ? ACTIVITY_SKILLS[action.type] || (action.type === 'recipe' && action.skill) : this.autoGatherBest;
+    const skill = action ? ACTIVITY_SKILLS[action.type] || action.autoLifeSkill ||
+      (['recipe', 'islandpractice'].includes(action.type) && action.skill) : this.autoGatherBest;
     const def = SKILL_BY_ID[skill];
     return def ? { skill: def.id, name: def.name, action: action?.type, target: action?.obj?.def?.name || action?.npc?.name } : null;
   }
@@ -2336,12 +2392,12 @@ export class Game {
   }
 
   /** Approach an object and start the chosen action when you arrive. */
-  goToObject(obj, start = null, trip = null, { safe: safeRequested = false } = {}) {
+  goToObject(obj, start = null, trip = null, { safe: safeRequested = false, fare = true } = {}) {
     if (!this.player.alive) return false;
     const safe = safeRequested || (this.world.layout === 'singapore' && gatheringSource(obj.def) && !specialNode(obj));
-    trip ??= (safeRequested ? null : this._kampongWorkshopTrip([obj])) ?? (safe ? gatheringTrip(this, obj) : planTravel(this, [obj], { range: 1 }));
+    trip ??= (safeRequested || !fare ? null : this._kampongWorkshopTrip([obj])) ?? (safe ? gatheringTrip(this, obj, { fare }) : planTravel(this, [obj], { range: 1, fare }));
     const modal = this.ui?.modal;
-    const ok = this._travelAction(trip, start || (() => this.defaultObjectAction(obj)), () => this.goToObject(obj, start, null, { safe: safeRequested }));
+    const ok = this._travelAction(trip, start || (() => this.defaultObjectAction(obj)), () => this.goToObject(obj, start, null, { safe: safeRequested, fare }));
     this.msg(ok ? `You head for the ${obj.def.name.toLowerCase()}.` : safe ? "I can't find a safe route to that spot." : "I can't find the way there.", 'system');
     if (ok && !this._autoTrip && this.ui?.modal === modal) this.ui?.closeModal();
     return ok;
@@ -2478,6 +2534,9 @@ export class Game {
     this.player.stop();
     this.player.clearAction();
     const result = onArrive();
+    // Keep a multi-leg Auto trip cancellable across ferry and MRT transfers.
+    const next = this.player.action;
+    if (a.autoLifeSkill && (next?.type === 'ferry' || next?.type === 'travelboard')) next.autoLifeSkill = a.autoLifeSkill;
     if (cue && result !== false) this.bus.emit('sfx', cue);
   }
 
@@ -7929,7 +7988,7 @@ export class Game {
       case 'rock': return this.beginAction({ type: 'mine', obj }, tgt, true);
       case 'fishing': return this.beginAction({ type: 'fish', obj }, tgt, true);
       case 'raincap': return this.beginAction({ type: 'raincap', obj }, tgt, true);
-      case 'forage': case 'garden': return this.beginAction({ type: t, obj }, tgt, true);
+      case 'forage': case 'garden': case 'reclaim': return this.beginAction({ type: t, obj }, tgt, true);
       case 'fire': case 'range': return this.beginAction({ type: 'cookmenu', obj, target: tgt }, tgt, true);
       case 'furnace': return this.beginAction({ type: 'smeltmenu', obj, target: tgt }, tgt, true);
       case 'anvil': return this.beginAction({ type: 'smithmenu', obj, target: tgt }, tgt, true);
@@ -7956,6 +8015,7 @@ export class Game {
       case 'hive': return this.bees.tend(obj);   // stock or harvest a hive (beekeeping.js)
       case 'pen': return this.keeping.tend(obj);   // feed or collect from an animal pen (kampongkeeping.js)
       case 'bank': return this.beginAction({ type: 'openbank', target: tgt }, tgt, true);
+      case 'foodcounter': return this.beginAction({ type: 'openshop', shop: obj.def.shop, target: tgt }, tgt, true);
       case 'shrine': return this.beginAction({ type: 'pray', obj }, tgt, true);
       case 'rest': return this.beginAction({ type: 'rest', obj }, tgt, true);
       case 'agility': return this.beginAction({ type: 'agility', obj }, tgt, true);

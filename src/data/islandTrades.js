@@ -15,6 +15,8 @@ export const ISLAND_TRADES = [
     desc: 'Roast coffee cherries and strain a fresh brew through a kopi sock at the kopi counter.' },
   { id: 'kueh_making', name: 'Kueh Making', icon: '🍥', color: '#a84570', group: 'making',
     desc: 'Steam coconut rice and colourful trays of kueh at the Kampong Glam steamer.' },
+  { id: 'freeganism', name: 'Freeganism', icon: '♻️', color: '#23856b', group: 'gathering',
+    desc: 'Collect shared meals and give spare timber, fittings and machine parts another use. Start at the surplus snack trays in Kampong Glam.' },
 ];
 
 export const TRADE_WORKSHOPS = {

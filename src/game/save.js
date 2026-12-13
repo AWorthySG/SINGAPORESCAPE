@@ -162,6 +162,7 @@ export function snapshot(game) {
     waveMods: [...(game.waves?.mods || [])],
     collection: game.collection?.serialize(),
     pets: game.pets?.serialize(),
+    parenting: game.parenting?.serialize(),
     gathering: game.gathering?.serialize(),   // daily skilling contracts (gathering.js)
     worldEvents: game.worldEvents?.serialize(),
     story: game.story?.serialize(),   // story chapters, lore pages, lore guardians (story.js)
@@ -765,6 +766,7 @@ function loadFields(game, data) {
   // The Collection log and pets (older saves: empty).
   game.collection?.load(data.collection);
   game.pets?.load(data.pets);
+  game.parenting?.load(data.parenting);
   game.gathering?.load(data.gathering);   // skilling contracts (older saves: none yet)
   // World events' schedule and the weekly region challenge (older saves: none yet).
   game.worldEvents?.load(data.worldEvents);

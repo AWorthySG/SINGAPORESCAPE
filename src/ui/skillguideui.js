@@ -1,6 +1,9 @@
 import { agilityMarkChance, stallRestockTicks } from '../game/lifespecialties.js';
 import { thiefPurseHTML } from './economyui.js';
 import { openIslandSkill } from './islandlifeui.js';
+import { mountParenting, parentingHTML } from './parenting.js';
+import { activeLifeAuto, lifeAutoPlan } from '../game/quickbar.js';
+import { bindLifeAuto, lifeAutoHTML, runAutoControl } from './lifeautoui.js';
 // The skill guides and the Resources index, drawn from src/game/skillguide.js.
 //
 //  - A gathering skill's guide lists every node (level, XP, what it gives and
@@ -45,12 +48,6 @@ import {
 } from '../game/skillguide.js';
 
 export const PAGE = 30;
-const AUTO_TEXT = {
-  farming: 'at farm patches, keep harvesting and replanting your best seeds nearby',
-  beekeeping: 'harvest full hives and stock empty ones with your frames, hive after hive',
-  kampong_keeping: 'collect from the animals that are ready and feed the hungry ones, pen after pen',
-  thieving: 'keep picking the same pocket after each try',
-};
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const iname = (id) => (ITEMS[id] ? getItem(id).name : id);
@@ -87,8 +84,13 @@ function startAutoGatherHTML(game, skill) {
     : !active ? '' : game.autoGatherBest === skill ? 'Auto Gather active at the best source.' : 'Auto Gather active on one type.';
   const help = !count ? 'Starts at the best source you can reach. Tick types below to choose your own.'
     : usingPicks ? `Uses ${total}. Change your picks below.` : `Press Start Auto Gather to use ${total}.`;
-  return '<div class="sgx-howto sg-picks"><button type="button" class="wm-go" data-start="1" aria-describedby="sg-gather-plan">Start Auto Gather</button>'
-    + `<span id="sg-gather-plan">${beds ? '<b>Shared beds.</b> ' : ''}${mode ? `<b>${mode}</b> ` : ''}${help}${count > 1 ? ' Takes turns at ready spots you can safely walk to.' : ''}</span></div>`;
+  const plan = lifeAutoPlan(game, skill);
+  const running = plan.active;
+  const requirement = plan.blocked ? ` <b>${esc(plan.detail || plan.hint)}</b>` : '';
+  const stop = running ? '<button type="button" class="wm-go" data-stop-gather="1">Stop Auto</button>' : '';
+  const start = !running || !active || (count && !usingPicks) ? '<button type="button" class="wm-go" data-start="1" aria-describedby="sg-gather-plan">Start Auto Gather</button>' : '';
+  return `<div class="sgx-howto sg-picks">${stop}${start}`
+    + `<span id="sg-gather-plan">${beds ? '<b>Shared beds.</b> ' : ''}${mode ? `<b>${mode}</b> ` : ''}${help}${count > 1 ? ' Takes turns at ready spots you can safely walk to.' : ''}${requirement}</span></div>`;
 }
 
 // A crop visit is a separate choice even when all the shared beds are available.
@@ -133,6 +135,7 @@ const XPH_COUNTS = {
   fishing: 'big catches, trophies, whole schools and passing schools, bonus hauls, lucky finds and streaks',
   hunter: 'whole flocks, bonus hauls, lucky finds and streaks, and the walk between traps and waiting for them to reset',
   foraging: 'whole patches, lucky finds and streaks, and the walk between patches and waiting for them to regrow',
+  freeganism: 'clearing a whole site, lucky finds and streaks, walking between sites and waiting for them to restock',
   farming: 'whole garden beds, lucky finds, streaks, walking between beds and waiting for plants to regrow',
   diving: 'whole reef beds, bonus hauls, lucky finds and streaks, and the pauses to come up for air',
   archaeology: 'rich layers, bonus hauls, lucky finds and streaks (restoring the relics you find pays on top)',
@@ -158,10 +161,11 @@ function sourceRowHTML(game, s, st) {
   const ticked = picking && s.objIds.every((id) => game.gatherPicks.has(id));
   const def = s.objIds && OBJECTS[s.objIds[0]];
   const respawn = def?.type === 'stall' ? stallRestockTicks(game, def) : s.respawn;
+  const reclaim = def?.type === 'reclaim';
   const odds = def?.type === 'rock' ? miningOdds(game, def) : null;
   const facts = [s.tool && `needs ${TOOL_NAMES[s.tool] || s.tool}`,
-    respawn !== undefined && s.objIds && s.skill !== 'agility' && (respawn ? `respawns in ${Math.round(respawn * 0.6)}s` : 'never runs dry'),
-    s.lasts > 1 && `about ${s.lasts} a node`,
+    respawn !== undefined && s.objIds && s.skill !== 'agility' && (respawn ? `${reclaim ? 'restocks' : 'respawns'} in ${Math.round(respawn * 0.6)}s` : 'never runs dry'),
+    s.lasts > 1 && (reclaim ? `${s.lasts} searches per site` : `about ${s.lasts} a node`),
     ok && odds?.seam > 0 && `${dropPercent(odds.seam)} whole seam`,
     ok && odds?.gem > 0 && `${dropPercent(odds.gem)} bonus gem`].filter(Boolean).join(' · ');
   const gives = s.gives.map((g) => {
@@ -265,7 +269,7 @@ export function placeCards(game, skill) {
   }
   if (skill === 'woodcutting' || skill === 'mining') {
     for (const g of groveList(game, skill === 'mining' ? 'quarry' : 'grove')) {
-      cards.push({ icon: OBJECTS[g.objId]?.gives || null, name: g.name, level: g.level, sub: `${esc(g.region)} · ${g.count} ${esc(g.tree.toLowerCase())}s`,
+      cards.push({ icon: OBJECTS[g.objId]?.gives || null, name: g.name, level: g.level, sub: `${esc(g.region)} · ${g.count} ${esc(g.tree.toLowerCase())}${g.count === 1 ? '' : 's'}`,
         go: `data-grove="${esc(g.id)}"`, map: `data-gmap="${esc(g.id)}"` });
     }
   }
@@ -669,6 +673,7 @@ export function handleItemSourceAction(ui, d, { trigger, showStatus, returnTask 
   } else if (d.shopgo || d.shopmap) {
     const id = d.shopgo || d.shopmap, spot = nearestShopkeeper(game, id);
     if (d.shopmap) map(spot, d.label || '');
+    else if (spot?.obj) travel(() => game.goToObject(spot.obj));
     else if (spot) {
       const keeper = (game.npcs || []).find((n) => n.alive && n.def?.shop === id && n.npcId === spot.npcId
         && (n.spawnX ?? n.x) === spot.x && (n.spawnY ?? n.y) === spot.y);
@@ -847,14 +852,38 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const sk = v.skill;
     const fold = foldsFor(sk);
     body.insertAdjacentHTML('beforeend', headHTML(game, sk));
-    if (PICK_SKILLS.has(sk)) body.insertAdjacentHTML('beforeend', startAutoGatherHTML(game, sk));
+    if (PICK_SKILLS.has(sk)) {
+      body.insertAdjacentHTML('beforeend', startAutoGatherHTML(game, sk));
+      let running = activeLifeAuto(game) === sk;
+      if (ui.modal) ui.modal.syncLifeAuto = () => {
+        if (top() !== v || !body.querySelector('.sg-picks')) return;
+        if (running === (activeLifeAuto(game) === sk)) return;
+        running = !running;
+        body.querySelector('.sg-picks').outerHTML = startAutoGatherHTML(game, sk);
+      };
+    } else if (sk !== 'parenting' && !COMBAT_SKILLS.includes(sk)) {
+      body.insertAdjacentHTML('beforeend', lifeAutoHTML(game, sk));
+      bindLifeAuto(ui, body, sk);
+    }
     if (sk === 'farming') body.insertAdjacentHTML('beforeend', cropCheckInHTML(game));
+    if (sk === 'parenting') {
+      const unlocks = () => {
+        const ladder = unlockLadder(sk, game.skills.level(sk));
+        return foldHTML(fold, 'unlocks', 'Unlocks', `${ladder.filter((u) => u.unlocked).length} of ${ladder.length} open`, unlockLadderHTML(game, sk), false);
+      };
+      body.insertAdjacentHTML('beforeend', parentingHTML(game) + unlocks());
+      mountParenting(ui, body, (levelChanged) => {
+        body.querySelector('.sgx-head').outerHTML = headHTML(game, sk);
+        const ladder = body.querySelector('.sgx-fold');
+        if (levelChanged && ladder) ladder.outerHTML = unlocks();
+      });
+      return;
+    }
     if (sk === 'hunter') body.insertAdjacentHTML('beforeend', HUNTER_START);
     if (sk === 'diving') body.insertAdjacentHTML('beforeend', DIVING_START);
     if (sk === 'archaeology') body.insertAdjacentHTML('beforeend', ARCHAEOLOGY_START);
     if (sk === 'fishing') body.insertAdjacentHTML('beforeend',
       '<div class="modal-hint">Release one fish at a spot you can use. While Neutral, you earn Stewardship points as well as Fishing XP. <button type="button" class="wm-go" data-release-fish="1">Catch and release</button></div>');
-    if (sk === 'firemaking') body.insertAdjacentHTML('beforeend', fireStartHTML(game));
     if (sk === 'thieving') body.insertAdjacentHTML('beforeend', thiefPurseHTML(game));   // its coin perks (economyui.js)
     // The unlock and tool ladders fold away (closed at first): the owner found the
     // gathering guides a long wall to scroll past before the spots and nodes.
@@ -862,8 +891,8 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const tiers = toolLadder(game, sk), required = recipeToolsFor(sk);
     body.insertAdjacentHTML('beforeend', foldHTML(fold, 'unlocks', 'Unlocks', `${ul.filter((u) => u.unlocked).length} of ${ul.length} open`, unlockLadderHTML(game, sk), false));
     body.insertAdjacentHTML('beforeend', foldHTML(fold, 'tools', 'Tools', toolSummary(game, tiers, required), toolLadderHTML(game, sk, tiers, required), false));
-    if (AUTO_TEXT[sk]) {
-      body.insertAdjacentHTML('beforeend', `<button type="button" class="sg-auto${game.autoGather ? ' on' : ''}" data-auto="1"><span class="ab-switch" aria-hidden="true"><i></i></span><span><b>Auto gather</b> ${game.autoGather ? 'On' : 'Off'}: ${AUTO_TEXT[sk]}</span></button>`);
+    if (sk === 'farming') {
+      body.insertAdjacentHTML('beforeend', `<button type="button" class="sg-auto${game.autoGather ? ' on' : ''}" data-auto="1" aria-pressed="${!!game.autoGather}"><span class="ab-switch" aria-hidden="true"><i></i></span><span><b>Auto Gather setting</b> · ${game.autoGather ? 'On' : 'Off'}. At seeded patches, harvest and replant your best seeds nearby.</span></button>`);
     }
     if (sk !== 'farming') body.insertAdjacentHTML('beforeend', placesHTML(game, sk, fold));
     if (COMBAT_SKILLS.includes(sk)) {
@@ -929,6 +958,11 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       }
     }
     else if (d.auto) { game.toggleAutoGather(!game.autoGather); render(body); }
+    else if (d.stopGather) {
+      runAutoControl(ui, v.skill, 'stop');
+      render(body);
+      body.querySelector('[data-start]')?.focus({ preventScroll: true });
+    }
     else if (d.untick) { game.clearGatherPicks(); const sc = body.scrollTop; render(body); body.scrollTop = sc; }
     else if (d.start) {
       const modal = ui.modal;

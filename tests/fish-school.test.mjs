@@ -191,14 +191,15 @@ test('the chance to net the passing school depends on its fish’s requirement',
 
 test('auto gather moves to a usable school at a spot of the same kind close by', () => {
   const g = newGame();
-  const all = g.world.objects.filter((o) => o.objId === 'harpoon_spot');
-  let pair = null;
-  for (const a of all) {
-    const b = all.find((o) => o !== a && chebyshev(a.x, a.y, o.x, o.y) >= 3 && chebyshev(a.x, a.y, o.x, o.y) <= SCHOOL_AUTO - 2);
-    if (b) { pair = [a, b]; break; }
-  }
-  assert.ok(pair, 'two harpoon spots a few tiles apart');
-  const [a, b] = pair;
+  // Two known usable banks in the starter pond. Production shores now
+  // deliberately avoid close copies, so set up this school-following case.
+  const [a, b] = [[62, 70], [65, 69]].map(([x, y]) => {
+    const old = g.world.objectAt(x, y);
+    assert.equal(old?.def.type, 'fishing');
+    g.world.removeObject(old);
+    return g.world.addObject('harpoon_spot', x, y);
+  });
+  assert.ok(chebyshev(a.x, a.y, b.x, b.y) <= SCHOOL_AUTO - 2);
   standBy(g, a);
   g.fishSchools.nextAt = Infinity;
   g.toggleAutoGather(true);

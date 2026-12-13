@@ -19,7 +19,7 @@ const FILTERS = [
   { id: 'mrt', name: 'MRT', badge: 'mrt' },
   { id: 'ferry', name: 'Ferries', badge: 'ferry' },
   { id: 'bank', name: 'Banks', badge: 'bank', types: ['bank'] },
-  { id: 'shop', name: 'Shops', badge: 'shop' },
+  { id: 'shop', name: 'Shops', badge: 'shop', types: ['foodcounter'] },
   { id: 'monument', name: 'Monuments', badge: 'shrine', keywords: 'shrine offerings prayer faith bones items blessings donate' },
   { id: 'boss', name: 'Bosses', badge: 'boss' },
   // Not a layer of its own: with it on, the boss pins too strong for you are hidden.
@@ -29,6 +29,7 @@ const FILTERS = [
   { id: 'fishing', name: 'Fishing', colour: '#79caec', types: ['fishing'] },
   { id: 'dive', name: 'Diving', colour: '#50dbcf', types: ['dive'] },
   { id: 'forage', name: 'Foraging', colour: '#8aba91', types: ['forage'] },
+  { id: 'reclaim', name: 'Freeganism', colour: '#57eeb3', types: ['reclaim'] },
   { id: 'farm', name: 'Community Gardening', colour: '#aada84', types: ['farm', 'garden'] },
   { id: 'dig', name: 'Excavation', colour: '#c3976b', types: ['dig'] },
   { id: 'hunt', name: 'Traps', colour: '#dcac79', types: ['hunt'] },
@@ -37,6 +38,12 @@ const FILTERS = [
 const filterByType = new Map(FILTERS.flatMap((f) => (f.types || []).map((type) => [type, f.id])));
 const markerStyle = Object.fromEntries(FILTERS.map((f) => [f.id, f]));
 const skillNames = Object.fromEntries(SKILLS.map((s) => [s.id, s.name]));
+const reclaimTags = {
+  tray: 'surplus food hawker snacks',
+  donation: 'donation second hand secondhand reuse',
+  recycling: 'blue bins recycling recyclables',
+  salvage: 'garbage dump waste salvage scrap',
+};
 const INK = '#22304a';
 const OVERVIEW_ZONES = new Set(['Kampong Glam', 'Bukit Timah', 'MacRitchie Reservoir', 'Marina Bay',
   'Chinatown', 'Jurong East', 'Changi Coast', 'Sentosa Beach', 'Pulau Ubin', 'Sungei Buloh Wetlands']);
@@ -132,6 +139,7 @@ function markerRequirements(game, m, access) {
   const missing = !source && tool && !game.hasTool(tool);
   let plot = '';
   if (d?.type === 'garden') plot = 'Shared bed · No seed needed';
+  if (d?.type === 'reclaim') plot = 'Both items · No tools needed';
   if (d?.type === 'farm') {
     const { crop, growLeft } = m.obj;
     const status = growLeft > 0 ? `Growing · ${Math.ceil(growLeft * 0.6)}s left` : 'Ready to harvest';
@@ -154,7 +162,8 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
     const items = resourceOf(marker.obj)?.items || [];
     const category = marker.f === 'landmark' ? 'My landmarks' : markerStyle[marker.f]?.name;
     const gardening = d?.type === 'farm' ? 'farms farming seed plots' : d?.type === 'garden' ? 'gardens farming shared beds' : '';
-    const words = ' ' + searchText([markerName(marker), marker.f, category, markerStyle[marker.f]?.keywords, district, skillNames[d?.skill], gardening,
+    const reclaim = d?.type === 'reclaim' ? reclaimTags[d.variant] : '';
+    const words = ' ' + searchText([markerName(marker), marker.f, category, markerStyle[marker.f]?.keywords, district, skillNames[d?.skill], gardening, reclaim,
       ...items.map((id) => ITEMS[id].name)].join(' '));
     return { marker, district, words, items };
   });

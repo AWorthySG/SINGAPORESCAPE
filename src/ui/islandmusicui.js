@@ -8,6 +8,7 @@ import { nextUnlock, skillTeleport, skillTeleportOf } from '../game/skillunlocks
 import { skillIconSVG } from '../render/icons.js';
 import { bindIslandMarket, islandHourText, islandMarketHTML, islandProgressHTML } from './islandprogressui.js';
 import { openIslandPiano } from './islandpianoui.js';
+import { bindLifeAuto, lifeAutoHTML } from './lifeautoui.js';
 
 const NOTE_NAMES = ['Low', 'Middle', 'High'];
 const button = (label, key, disabled = false, attrs = '') => `<button type="button" class="wm-go" data-music="${key}"${disabled ? ' disabled' : ''}${attrs}>${label}</button>`;
@@ -125,11 +126,15 @@ export function openIslandMusic(ui, openSkill, { back } = {}) {
     const level = game.skills.level('music');
     body.innerHTML = `<div class="island-panel island-music" style="--island-accent:${ISLAND_BY_ID.music.color}">
       <header>${skillIconSVG('music', 32)}<div><b>Music · Level ${formatNumber(level)}</b><small>Combat · ${lifePerkText('music', level)}</small></div></header>
-      <div class="island-status" role="status">${message}</div>${attempt ? performanceBoard(attempt) : songs()}</div>`;
+      <div class="island-status" role="status">${message}</div>${attempt ? performanceBoard(attempt) : lifeAutoHTML(game, 'music') + songs()}</div>`;
     const buttons = [...body.querySelectorAll('[data-music]')];
     for (const control of buttons) control.addEventListener('click', () => action(body, control.dataset.music));
     if (focusKey) buttons.find((control) => control.dataset.music === focusKey && !control.disabled)?.focus({ preventScroll: true });
-    if (!attempt) { bindIslandMarket(body, openSkill); return; }
+    if (!attempt) {
+      bindLifeAuto(ui, body, 'music', () => cancelPreview());
+      bindIslandMarket(body, openSkill);
+      return;
+    }
     const panel = body.querySelector('.island-music');
     panel.addEventListener('keydown', (event) => {
       if (!/^[123]$/.test(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;

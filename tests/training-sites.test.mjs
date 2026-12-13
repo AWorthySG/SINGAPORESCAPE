@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import { reachableFrom } from '../src/data/gatheringLayout.js';
 import { SKILLS } from '../src/data/skills.js';
-import { TERRAIN } from '../src/data/world.js';
+import { buildWorld, TERRAIN } from '../src/data/world.js';
+import { OBJECTS } from '../src/data/objects.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { jobKey, nextJob } from '../src/game/autoprocess.js';
 import { Game } from '../src/game/game.js';
@@ -65,14 +66,19 @@ for (const layout of ['legacy', 'singapore']) {
         assert.ok(!near.def.skill || near.def.skill === def.skill, `${objId} is separate from ${near.objId}`);
       }
     }
-    for (const id of Object.keys(SITES)) assert.ok(counts.get(id) >= 5, `${id} has at least five spots`);
+    for (const id of Object.keys(SITES)) {
+      const count = counts.get(id);
+      if (OBJECTS[id].depleteChance === 0) assert.ok(count >= 1 && count <= 5, id);
+      else assert.ok(count >= 5, `${id} has at least five spots`);
+    }
 
     if (layout === 'legacy') {
-      const moved = world.objects.filter((o) => o.def.type === 'fishing' && o.gatheringOrigin);
+      const moved = buildWorld().objects.filter((o) => OBJECTS[o.objId].type === 'fishing'
+        && world.objectAt(o.x, o.y)?.objId !== o.objId);
       assert.ok(moved.length >= 4);
       for (const o of moved) {
-        const oldTask = { kind: 'work', id: o.objId, ...o.gatheringOrigin };
-        assert.deepEqual(readResumeTask(game, oldTask), { kind: 'work', id: o.objId, x: o.x, y: o.y });
+        const task = readResumeTask(game, { kind: 'work', id: o.objId, x: o.x, y: o.y });
+        assert.equal(world.objectAt(task?.x, task?.y)?.objId, o.objId);
       }
     }
   });

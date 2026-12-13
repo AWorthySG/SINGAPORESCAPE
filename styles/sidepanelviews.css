@@ -492,6 +492,99 @@
 }
 #game-root #sidepanel #equipment-layout .equip-slot:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
 
+/* Each category keeps one shape, colour and position in the key, on every
+   tile and in the equipped list. Everything in a tile is one touch target. */
+#game-root #sidepanel .eq-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .24em;
+  padding: .16em .45em;
+  border-radius: 7px;
+  white-space: nowrap;
+  font: 900 clamp(13px, calc(var(--bag-cell) * .17), 20px) / 1.22 var(--font);
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px rgb(20 32 43 / 14%);
+  pointer-events: none;
+}
+#game-root #sidepanel .eq-mark svg { flex: none; width: 1em; height: 1em; }
+#game-root #sidepanel .eq-mark-quality {
+  color: var(--sv-ink);
+  background: var(--sv-cream-hi);
+  background: color-mix(in srgb, var(--grade, var(--sv-petrol)) 13%, var(--sv-cream-hi));
+}
+#game-root #sidepanel .eq-mark-quality svg { color: var(--grade, var(--sv-petrol)); }
+#game-root #sidepanel .eq-mark-mastery { background: #ffe39d; color: #693e05; }
+#game-root #sidepanel .eq-mark-refine { background: #cdeaff; color: #124e82; }
+#game-root #sidepanel .eq-mark-enchant { background: #eddbff; color: #5e288e; }
+#game-root #sidepanel .eq-bound { background: #d2efdf; color: #155a48; }
+#game-root #sidepanel #equipment-layout { container: worn-grid / inline-size; }
+#game-root #sidepanel .eq-key {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+#game-root #sidepanel .eq-key .eq-mark { padding-inline: .2em; font-size: clamp(13px, 3.5cqi, 20px); }
+@container worn-grid (max-width: 356px) {
+  #game-root #sidepanel .eq-key { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+#game-root #sidepanel #equipment-layout .equip-slot.eq-levelled {
+  container-type: inline-size;
+  display: grid;
+  grid-template: 21% 56% 23% / minmax(0, 1fr);
+  place-items: center;
+  box-shadow: inset 0 0 0 2.5px var(--eq-ring, transparent), 0 2px 0 rgb(20 32 43 / 16%);
+}
+#game-root #sidepanel #equipment-layout .eq-levelled > :is(img, svg, .aworthy-icon, .rod-item-icon) {
+  grid-area: 2 / 1;
+  width: auto;
+  height: 100%;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+}
+#game-root #sidepanel .eq-levelled > .eq-mark-quality {
+  grid-area: 1 / 1;
+  z-index: 1;
+  margin-top: 3px;
+  padding: 0 .26em;
+  font-size: clamp(12px, 13.5cqi, 21px);
+}
+#game-root #sidepanel .eq-levels {
+  grid-area: 3 / 1;
+  display: grid;
+  grid-template-columns: 1fr 1.32fr 1fr;
+  align-self: stretch;
+  justify-self: stretch;
+  margin: 0 3px 3px;
+  border-radius: 5px 5px 9px 9px;
+  overflow: hidden;
+  z-index: 1;
+  pointer-events: none;
+}
+#game-root #sidepanel .eq-levels .eq-mark {
+  padding: 0;
+  gap: .06em;
+  border-radius: 0;
+  font-size: clamp(13px, 14.6cqi, 22px);
+  box-shadow: none;
+}
+#game-root #sidepanel .eq-levels .eq-mark + .eq-mark { border-left: 1px solid var(--sv-line); }
+#game-root #sidepanel .eq-levels svg { width: .9em; height: .9em; }
+#game-root #sidepanel .eq-levelled .glyph-pips {
+  top: 24%;
+  left: 4px;
+  bottom: auto;
+  flex-direction: column;
+}
+#game-root #sidepanel .eq-levelled .glyph-pips i { width: clamp(9px, 10cqi, 14px); height: clamp(9px, 10cqi, 14px); }
+#game-root #sidepanel .eq-slot-line,
+#game-root #sidepanel .eq-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+#game-root #sidepanel .eq-slot-line { gap: 3px 7px; }
+#game-root #sidepanel .eq-progress { margin-block: 4px; }
+#game-root #sidepanel .eq-progress .eq-mark { white-space: normal; overflow-wrap: anywhere; }
+
 /* ---------- Gear: rows that open something (a cream card and a chevron) ---------- */
 #game-root #sidepanel .panel-view[data-view="equipment"] .gear-guide-open:not(.eq-best, .eq-improve, .eq-loadouts) {
   display: flex;

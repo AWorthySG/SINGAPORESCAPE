@@ -35,9 +35,9 @@ export const MAX_GOALS = 3;
 // A gathering skill this close to its next new source gets a nudge.
 export const NEAR_UNLOCK = 2;
 // Gathering skills the card can walk you to (each has placed objects).
-const GO_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'thieving', 'agility', 'foraging', 'farming'];
+const GO_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'thieving', 'agility', 'foraging', 'farming', 'freeganism'];
 // The skill card's verb for each.
-const VERB = { woodcutting: 'Chop', mining: 'Mine', hunter: 'Trap', thieving: 'Steal from', agility: 'Run', foraging: 'Forage at', farming: 'Harvest at' };
+const VERB = { woodcutting: 'Chop', mining: 'Mine', hunter: 'Trap', thieving: 'Steal from', agility: 'Run', foraging: 'Forage at', farming: 'Harvest at', freeganism: 'Reclaim from' };
 /** What to do there, e.g. "Chop Oak tree", "Catch Raw anchovy at an anchovy shoal". */
 const doText = (src) => (src.spot ? `${src.skill === 'diving' ? 'Dive for' : src.skill === 'archaeology' ? 'Dig up' : 'Catch'} ${src.name} at ${/^[aeiou]/i.test(src.spot) ? 'an' : 'a'} ${src.spot.toLowerCase()}` : `${VERB[src.skill] || 'Work'} ${src.name}`);
 
@@ -347,13 +347,13 @@ export function bestGatherNode(game, skill, { exclude = null, onWait } = {}) {
   return result?.obj || null;
 }
 /** A safe trip to this exact node, including a crossing when needed. */
-export function gatheringTrip(game, node) {
-  return gatheringTravel(game, [node]);
+export function gatheringTrip(game, node, options) {
+  return gatheringTravel(game, [node], options);
 }
 
-export function gatheringTravel(game, candidates, { walkLimit = 0, preferFastTravel } = {}) {
+export function gatheringTravel(game, candidates, { walkLimit = 0, preferFastTravel, fare = true } = {}) {
   const safe = safeNodes(game);
-  return planTravel(game, candidates.filter(safe), { range: 1, cfg: safeRouteCfg(game), walkLimit, preferFastTravel });
+  return planTravel(game, candidates.filter(safe), { range: 1, cfg: safeRouteCfg(game), walkLimit, preferFastTravel, fare });
 }
 
 /** Keep the recommended source near where you are, then compare routes to it. */

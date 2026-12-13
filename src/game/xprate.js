@@ -342,7 +342,7 @@ export function xpRate(game, s) {
   const extraActions = (t) => (1 + t.extra) * classRate - 1;
   const rollsPerTick = (t) => (1 + extraActions(t)) * (1 + quick);
   // Picking by hand pays once for both items together and has no level haul.
-  const handPicked = def?.type === 'forage' || def?.type === 'garden';
+  const handPicked = def?.type === 'forage' || def?.type === 'garden' || def?.type === 'reclaim';
   const haul = LEVEL_HAUL.on && !handPicked ? levelHaulPct(lvl) / 100 : 0;
   const findXp = Math.round(nodeXp(def || {}, lvl) * LUCKY_XP_MULT);
 
@@ -434,7 +434,8 @@ export function xpRate(game, s) {
     const jp = NODE_JACKPOT.on ? jackpotBase(lvl, def.level) : 0;
     // A full patch pays the remaining picks once; Gentle hands can refresh it.
     const v = cached(`patch:${def.picks}:${jp}:${keep}:${quick}:${extra}`, () => nodeVisit(def.picks, def.picks, 0, jp, keep, quick, extra, 1));
-    return worked({ text: 'picking by hand' }, v, def.respawn || 0, 0, 'regrow');
+    const reclaim = def.type === 'reclaim';
+    return worked({ text: reclaim ? 'reclaiming by hand' : 'picking by hand' }, v, def.respawn || 0, 0, reclaim ? 'restock' : 'regrow');
   }
   if (s.skill === 'hunter' && def) {
     const t = toolFor(game, 'snare');
@@ -477,7 +478,7 @@ export function xpRate(game, s) {
 const onTop = (s, def) => `Golden hours and rested XP come on top${GATHERING.has(s.skill)
   ? `, as do ${list([def?.night && 'night bonuses', (s.skill === 'fishing' || s.skill === 'hunter') && 'bait', 'daily contracts'].filter(Boolean))}` : ''}.`;
 const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
-const WHOLE_RESOURCES = { woodcutting: 'trees', fishing: 'schools', mining: 'seams', hunter: 'flocks', diving: 'reef beds', archaeology: 'rich layers', foraging: 'patches', farming: 'garden beds' };
+const WHOLE_RESOURCES = { woodcutting: 'trees', fishing: 'schools', mining: 'seams', hunter: 'flocks', diving: 'reef beds', archaeology: 'rich layers', foraging: 'patches', farming: 'garden beds', freeganism: 'lots' };
 
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const list = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] || '');

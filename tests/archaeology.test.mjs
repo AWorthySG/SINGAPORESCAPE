@@ -92,7 +92,8 @@ test('seeded sites are placed in their regions and reachable, and the museum sta
   const g = newGame();
   for (const s of DIG_SITES) {
     const os = (s.supplemental || !s.rect ? g.world.objects : w.objects).filter((o) => o.objId === s.id);
-    assert.equal(os.length, DIG_SITE_SIZE, `${s.id}: ${os.length} placed`);
+    if (s.supplemental || !s.rect) assert.ok(os.length >= 1 && os.length <= DIG_SITE_SIZE, s.id);
+    else assert.equal(os.length, DIG_SITE_SIZE, `${s.id}: ${os.length} seeded`);
     for (const o of os) {
       const region = o.art === TEACHING_DIG_ART ? 'Chinatown' : s.region;
       assert.equal(zoneAt(o.x, o.y)?.name, region, `${s.id} in ${region}`);
@@ -121,14 +122,14 @@ test('seeded sites are placed in their regions and reachable, and the museum sta
   assert.equal(bare.objects.filter((o) => OBJECTS[o.objId]?.type === 'dig').length, 0);
 });
 
-test('the Empyrean archive has five divided trenches off the Peaks crossing in both layouts', () => {
+test('the Empyrean archive remains accessible off the Peaks crossing in both layouts', () => {
   for (const layout of ['legacy', 'singapore']) {
     const g = new Game({ layout });
     const arrival = g.world.ferryLinks.find((link) => link.id === 'peaks-crossing')?.to || g.world.station('celestial_peaks');
     g.player.x = g.player.tx = arrival.x;
     g.player.y = g.player.ty = arrival.y;
     const spots = g.world.objects.filter((o) => o.objId === EMPYREAN_ARCHIVE);
-    assert.equal(spots.length, DIG_SITE_SIZE, layout);
+    assert.ok(spots.length >= 1 && spots.length < DIG_SITE_SIZE, layout);
     for (const spot of spots) {
       assert.equal(g.world.zoneAt(spot.x, spot.y)?.name, 'The Celestial Peaks', layout);
       assert.ok(spots.every((other) => other === spot || chebyshev(spot.x, spot.y, other.x, other.y) >= 3), layout);

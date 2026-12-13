@@ -1,9 +1,44 @@
 // Mastery ranks and quality tiers are spelt out (ranksui.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ranksCardHTML, masteryLine, masteryProgressText, qualityLine, masteryFacts } from '../src/ui/ranksui.js';
+import { ranksCardHTML, masteryLine, masteryProgressText, qualityLine, masteryFacts, wornIndicators, wornKeyHTML } from '../src/ui/ranksui.js';
 import { MASTERY_RANKS } from '../src/game/mastery.js';
 import { QUALITY } from '../src/game/loot.js';
+import { Equipment } from '../src/game/equipment.js';
+
+test('worn indicators distinguish shared mastery from each hand’s actual upgrades', () => {
+  const equipment = new Equipment(), id = 'bronze_dagger';
+  const game = { equipment, enchanting: { on: () => [{ k: 'ember', t: 1, e: 0 }] } };
+  equipment.set('weapon', id, 'legendary');
+  equipment.set('shield', id, 'fine');
+  equipment.setMastery(id, MASTERY_RANKS[7].xp);
+  equipment.refines[id] = 15;
+  equipment.offRefines[id] = 2;
+  equipment.enchants[id] = [{ stat: 'crit', value: 1 }, { stat: 'haste', value: 2 }];
+  equipment.offEnchants[id] = [{ stat: 'crit', value: 1 }];
+  const main = wornIndicators(game, 'weapon'), off = wornIndicators(game, 'shield');
+  for (const [key, value] of [['quality', 'Legendary'], ['mastery', 7], ['refine', 15], ['enchant', 2]]) {
+    assert.ok(wornKeyHTML.includes('eq-mark-' + key));
+    assert.match(main.tile, new RegExp(`eq-mark-${key}".*?</svg>${value}</span>`));
+  }
+  assert.match(main.summary, /Mastery 7\/8 · Exalted/);
+  assert.match(main.summary, /Refine 15\/15/);
+  assert.match(main.summary, /Enchants 2\/3/);
+  assert.match(main.summary, /Glyphs 1/);
+  assert.match(off.description, /Fine quality.*Exalted mastery, rank 7 of 8.*Refinement 2 of 15.*Enchantment lines 1 of 3/);
+  assert.match(off.summary, /Refine 2\/15/);
+  assert.match(off.summary, /Enchants 1\/3/);
+});
+
+test('starting gear shows zeroes while empty slots and ammo have no gear levels', () => {
+  const equipment = new Equipment();
+  equipment.set('weapon', 'bronze_dagger');
+  const info = wornIndicators({ equipment }, 'weapon');
+  assert.match(info.description, /Plain quality.*Novice mastery, rank 0 of 8.*Refinement 0 of 15.*Enchantment lines 0 of 3/);
+  assert.equal(wornIndicators({ equipment }, 'ring'), null);
+  equipment.setAmmo('bronze_arrow', 12);
+  assert.equal(wornIndicators({ equipment }, 'ammo'), null);
+});
 
 test('mastery and quality never share a name', () => {
   const m = new Set(MASTERY_RANKS.map((r) => r.name));

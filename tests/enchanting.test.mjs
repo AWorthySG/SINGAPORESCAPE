@@ -143,7 +143,8 @@ for (const layout of ['legacy', 'singapore']) {
     const regions = new Set();
     for (const { id, name, stop, sites } of ESSENCE_DEPOSITS) {
       const area = world.groves.find((zone) => zone.id === id && zone.kind === 'quarry');
-      assert.equal(area?.count, sites.length, name);
+      assert.ok(area?.count >= 1 && area.count <= sites.length, name);
+      assert.equal(world.objectAt(area.cx, area.cy)?.objId, 'essence_crystal');
       const station = world.station(stop);
       const arrival = station.access === 'ferry'
         ? world.ferryLinks.flatMap(({ from, to }) => [from, to]).find((port) => port.placeId === stop)
@@ -151,7 +152,7 @@ for (const layout of ['legacy', 'singapore']) {
       game._placePlayer(arrival.x, arrival.y);
       const safe = safeRouteCfg(game);
       const rocks = world.objectsIn(area.x0, area.y0, area.x1, area.y1).filter((o) => o.objId === 'essence_crystal');
-      assert.equal(rocks.length, sites.length);
+      assert.equal(rocks.length, area.count);
       for (const rock of rocks) {
         const region = world.zoneAt(rock.x, rock.y)?.name;
         assert.notEqual(region, 'Kampong Glam');

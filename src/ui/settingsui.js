@@ -113,6 +113,7 @@ function packSize(bytes) {
 }
 
 const AUTO_PACK_KEY = 'singaporescape:content-pack-auto';
+const AUTO_PACK_RECHECK_MS = 5 * 60_000;
 
 /** The widget outlives a Settings rebuild so an in-flight download stays controllable. */
 export function contentPackSettings(loadApi = () => import('../contentpack.js')) {
@@ -120,10 +121,10 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'))
   el.className = 'set-content-pack';
   el.setAttribute('aria-labelledby', 'set-pack-title');
   el.innerHTML = '<h3 id="set-pack-title" tabindex="-1">Downloadable content pack</h3>'
-    + '<p>Preload artwork to reduce loading delays when travelling.</p>'
-    + '<label class="set-pack-auto"><input type="checkbox" checked>Download and update automatically when I enter the game</label>'
+    + '<p>Keep artwork on this device for faster travel. Updates reuse unchanged files.</p>'
+    + '<label class="set-pack-auto"><input type="checkbox" checked>Download on entry and keep updated while I play</label>'
     + '<p class="set-pack-size"></p><p class="set-pack-status" role="status"></p>'
-    + '<progress aria-label="Content pack download" max="1" hidden></progress>'
+    + '<progress aria-label="Content pack installation" max="1" hidden></progress>'
     + '<p class="set-pack-progress" aria-hidden="true" hidden></p>'
     + '<div class="set-pack-actions"><button type="button" class="set-pack-primary" hidden></button>'
     + '<button type="button" class="set-pack-cancel" hidden>Cancel</button>'
@@ -137,21 +138,44 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'))
   let started = false, autoRequested = false, autoInstalling = false;
   let api, status, offer, abort, operation = '', failure = '', message = '', checkedAt = 0;
 
-  function requestAuto() {
-    if (!auto.checked || navigator.connection?.saveData) return;
-    if (navigator.onLine === false) {
-      window.addEventListener('online', requestAuto, { once: true });
-      return;
-    }
-    // A player can already be checking the download size in Settings.
-    autoRequested = !operation || operation === 'check';
-    if (!operation) return el.refresh(true);
+  function autoAllowed() {
+    return auto.checked && !document.hidden && navigator.onLine !== false && !navigator.connection?.saveData;
+  }
+
+  function requestAuto(force = false) {
+    if (!autoAllowed()) return;
+    // Share a check already in progress. Coalesce the burst of focus, visible
+    // and online events a phone can deliver after the screen unlocks.
+    if (operation === 'check') { autoRequested = true; return; }
+    if (operation || (!force && checkedAt && Date.now() - checkedAt < AUTO_PACK_RECHECK_MS)) return;
+    autoRequested = true;
+    return el.refresh(true);
   }
 
   el.startAutoDownload = () => {
-    if (started) return;
+    if (started) return requestAuto();
     started = true;
-    return requestAuto();
+    const resume = () => requestAuto();
+    window.addEventListener('online', resume);
+    window.addEventListener('focus', resume);
+    document.addEventListener?.('visibilitychange', resume);
+    navigator.serviceWorker?.addEventListener?.('controllerchange', resume);
+    navigator.connection?.addEventListener?.('change', () => {
+      if (navigator.connection.saveData && autoInstalling) abort?.abort();
+      paint();
+      return resume();
+    });
+    window.addEventListener('storage', (event) => {
+      if (event.key !== AUTO_PACK_KEY) return;
+      auto.checked = event.newValue !== '0';
+      if (!auto.checked) {
+        autoRequested = false;
+        if (autoInstalling) abort?.abort();
+      }
+      paint();
+      if (auto.checked) return requestAuto(true);
+    });
+    return requestAuto(true);
   };
 
   function setAuto(enabled) {
@@ -168,7 +192,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'))
     const canCheck = failure === 'check' || (status?.supported && !offer);
     const sizes = [];
     if (installed) sizes.push(`${packSize(status.bytes)} downloaded`);
-    if (canDownload) sizes.push(`${packSize(offer.bytes)} ${update ? 'update' : 'download'}`);
+    if (canDownload) sizes.push(`${packSize(offer.bytes)} ${update ? 'after update' : 'download'}`);
     setText(size, sizes.join(' · '));
     const saving = !operation && !failure && canDownload && auto.checked && navigator.connection?.saveData;
     setText(detail, saving ? 'Data Saver is on. You can still download manually.' : message);
@@ -202,6 +226,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'))
     } catch {
       offer = null;
       failure = 'check';
+      if (navigator.onLine === false) checkedAt = 0;
       message = 'Could not check the download. Try again when you’re online.';
     } finally {
       operation = '';
@@ -209,8 +234,9 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'))
     }
     if (autoRequested) {
       autoRequested = false;
-      if (auto.checked && offer && offer.version !== status.version && !navigator.connection?.saveData) {
-        return download(true);
+      if (offer && offer.version !== status.version) {
+        if (autoAllowed()) return download(true);
+        checkedAt = 0; // Deferred when the tab hid or Data Saver came on.
       }
     }
   };
@@ -222,7 +248,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'))
     autoInstalling = automatic;
     operation = 'download';
     failure = '';
-    message = automatic ? 'Downloading artwork in the background…' : 'Downloading artwork…';
+    message = automatic ? 'Installing artwork in the background…' : 'Installing artwork…';
     cancel.disabled = false;
     progress.max = offer.bytes || 1;
     progress.value = 0;
@@ -230,7 +256,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'))
     paint();
     let nextProgressAt = 0;
     try {
-      status = await api.installContentPack({ automatic, signal: abort.signal, onProgress: ({ bytesDone, bytes }) => {
+      status = await api.installContentPack({ automatic, expectedVersion: offer.version, signal: abort.signal, onProgress: ({ bytesDone, bytes }) => {
         const now = performance.now();
         if (bytesDone < bytes && now < nextProgressAt) return;
         nextProgressAt = now + 100;
@@ -239,11 +265,19 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'))
         setText(progressText, `${packSize(bytesDone)} of ${packSize(bytes)}`);
       } });
       offer = { version: status.version, bytes: status.bytes };
+      checkedAt = Date.now();
       message = 'Download complete.';
     } catch (error) {
-      if (error?.name === 'AbortError') message = 'Download cancelled.';
-      else {
+      if (error?.name === 'AbortError') {
+        message = 'Download cancelled.';
+        checkedAt = 0;
+      } else if (error?.name === 'VersionError') {
+        offer = null;
+        failure = 'check';
+        message = 'The artwork changed during the update. Check again for the latest version.';
+      } else {
         failure = 'download';
+        if (navigator.onLine === false) checkedAt = 0;
         message = error?.name === 'QuotaExceededError' ? 'Browser storage is full. Free some space and retry.'
           : 'Could not finish the download.';
       }
@@ -267,7 +301,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'))
     if (!auto.checked && autoInstalling) return cancelDownload();
     setAuto(auto.checked);
     paint();
-    if (auto.checked) return requestAuto();
+    if (auto.checked) return requestAuto(true);
   });
   remove.addEventListener('click', async () => {
     if (operation || !status?.installed) return;

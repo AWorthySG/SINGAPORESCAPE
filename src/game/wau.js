@@ -218,12 +218,12 @@ export class WauKites {
   kiteName(id) { return KITE_BY_ID[id]?.name.toLowerCase() || 'kite'; }
   /** The Life skills shortcut: to the windiest field your level may use where
    *  one of your kites flies now (else the first field), auto fly on. */
-  goFly() {
+  goFly({ openWindow = true } = {}) {
     const g = this.game, ok = this.fields.filter((o) => this.level >= (this.fieldOf(o)?.level || 1));
     const pick = [...ok].reverse().find((o) => this.bestKite(o)) || ok[0];
     if (!pick) return false;
     if (!g.autoGather) g.toggleAutoGather(true);
-    return g.goToObject(pick);
+    return g.goToObject(pick, openWindow ? null : () => this.fly(pick));
   }
 
   // ---------------- The kite at home ----------------

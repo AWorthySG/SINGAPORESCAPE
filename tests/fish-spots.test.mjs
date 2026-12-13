@@ -70,7 +70,7 @@ test('every spot kind catches one species, and every fish comes from exactly one
     ['fishing_cage', 'raw_lobster'], ['harpoon_spot', 'raw_tuna']]) assert.equal(from.get(fish), id, `${fish} from ${id}`);
 });
 
-test('every spot kind is placed at least five times, on shore water you can walk up to', () => {
+test('every spot kind remains on shore water you can walk up to', () => {
   const g = game(), W = g.world;
   // Every tile you can walk to from Kampong Glam (four ways: a stricter walk than the game's).
   const seen = new Uint8Array(W.width * W.height), start = W.spawnPoint || { x: 58, y: 55 };
@@ -87,7 +87,7 @@ test('every spot kind is placed at least five times, on shore water you can walk
   const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
   for (const id of SPOTS) {
     const placed = W.objects.filter((o) => o.objId === id);
-    assert.ok(placed.length >= 5, `${id}: ${placed.length} placed`);
+    assert.ok(placed.length >= 1, `${id}: ${placed.length} placed`);
     for (const o of placed) {
       assert.equal(W.terrainAt(o.x, o.y), 2, `${id} at ${o.x},${o.y} is on water`);
       assert.ok(N8.some(([dx, dy]) => W.inBounds(o.x + dx, o.y + dy) && seen[(o.y + dy) * W.width + o.x + dx]), `${id} at ${o.x},${o.y} can be reached`);
@@ -133,7 +133,7 @@ test('the species are spread out: each keeps to a region or two, and no region h
   }
 });
 
-test('supplemental fisheries add safe shore spots without losing existing fishing sites', () => {
+test('supplemental fisheries add safe shore spots and historical tiles still lead to their species', () => {
   const sites = new Map([
     ['gourami_spot', ['MacRitchie Reservoir', 5]],
     ['striped_mullet_spot', ['Sungei Buloh Wetlands', 6]],
@@ -150,22 +150,21 @@ test('supplemental fisheries add safe shore spots without losing existing fishin
   const old = geographicWorld(buildWorld()).objects.filter((o) => OBJECTS[o.objId].type === 'fishing');
   const current = g.world.objects.filter((o) => o.def.type === 'fishing');
   const added = new Set([...sites.keys(), 'tiger_barb_spot', 'sand_whiting_spot']);
-  // Training-site placement can rescue an old spot using its saved shoreline
-  // bookmark: every old spot is still on its tile, or its tile leads to it.
+  // Training-site placement and compaction retain saved shoreline bookmarks.
   // (A spot's gatheringOrigin is where the world was first authored, before
   // the Singapore layout moved it, so it can't stand for the tile here.)
   const kept = current.filter((o) => !added.has(o.objId)), found = new Set();
-  assert.equal(kept.length, old.length);
+  assert.ok(kept.length < old.length);
   for (const o of old) {
     const there = g.world.objectAt(o.x, o.y);
     const now = there?.objId === o.objId ? there : g.world.gatheringNodeAtOrigin(o.x, o.y);
     assert.equal(now?.objId, o.objId, `${o.objId} at ${o.x},${o.y} is kept`);
     found.add(now);
   }
-  assert.equal(found.size, old.length, 'each old spot is a spot of its own');
+  assert.deepEqual(found, new Set(kept), 'old bookmarks resolve to every surviving spot');
   for (const [id, [region, count]] of sites) {
     const nodes = current.filter((o) => o.objId === id);
-    assert.equal(nodes.length, count, id);
+    assert.ok(nodes.length >= 1 && nodes.length <= count, id);
     for (const o of nodes) {
       assert.equal(g.world.terrainAt(o.x, o.y), TERRAIN.WATER);
       assert.equal(g.world.zoneAt(o.x, o.y)?.name, region);
@@ -201,7 +200,8 @@ test('the Fishing guide lists every spot kind with its fish, level, tool and reg
   for (const f of list) {
     const d = OBJECTS[f.objId];
     assert.equal(f.level, d.catches[0].level);
-    assert.ok(f.regions.length >= 1 && f.count >= 5, `${f.objId} is somewhere`);
+    assert.ok(f.regions.length >= 1 && f.count >= 1, `${f.objId} is somewhere`);
+    assert.equal(f.count, g.world.objects.filter((o) => o.objId === f.objId).length);
     assert.ok(f.text.includes(f.name) && f.text.includes(`level ${f.level}`) && f.text.includes(f.regions[0]), f.text);
   }
   for (let i = 1; i < list.length; i++) assert.ok(list[i].level >= list[i - 1].level, 'lowest first');

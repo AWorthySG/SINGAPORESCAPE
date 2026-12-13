@@ -66,6 +66,8 @@ const BASE_LIFE_PERKS = {
   papermaking: { stat: 'crit', max: 4.2, label: 'crit chance', unit: '%' },
   kopi_brewing: { stat: 'haste', max: 4.2, label: 'attack speed', unit: '%' },
   kueh_making: { stat: 'mobDmg', max: 6.3, label: 'damage vs normal monsters', unit: '%' },
+  freeganism: { stat: 'lifesteal', max: 3.2, label: 'lifesteal', unit: '%' },
+  parenting: { stat: 'dmgPct', max: 3.2, label: 'damage (every style)', unit: '%' },
 };
 // Scale once, keeping full precision until lifePerkValue rounds the level bonus.
 export const LIFE_PERKS = Object.fromEntries(Object.entries(BASE_LIFE_PERKS).map(

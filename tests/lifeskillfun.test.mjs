@@ -48,7 +48,7 @@ const ZONES = {
   tekong_deep_mine: { skill: 'mining', region: 'Tekong Badlands', min: 16 },
   jurong_timberland: { skill: 'woodcutting', region: 'Jurong Forest', min: 20 },
   coney_old_growth: { skill: 'woodcutting', region: 'Coney Island', min: 15 },
-  changi_pier: { skill: 'fishing', region: 'Changi Coast', min: 15 },
+  changi_pier: { skill: 'fishing', region: 'Changi Coast', min: 4 },
   buloh_hunting: { skill: 'hunter', region: 'Sungei Buloh Wetlands', min: 15 },
 };
 
@@ -64,8 +64,9 @@ test('resource zones: dense with their skill\'s nodes, signposted, in their regi
     assert.equal(g.world.zoneAt(z.cx, z.cy)?.name, want.region, `${z.name} lies in ${want.region}`);
     const nodes = g.world.objects.filter((o) => o.def.skill === z.skill && o.x >= z.x0 && o.x <= z.x1 && o.y >= z.y0 && o.y <= z.y1);
     assert.ok(nodes.length >= want.min, `${z.name}: ${nodes.length} nodes`);
-    // Far denser than the region around it: at least one node per 10 tiles of its patch.
-    assert.ok(nodes.length * 10 >= (z.x1 - z.x0 + 1) * (z.y1 - z.y0 + 1), `${z.name} is dense`);
+    // Only finite resources need dense patches to keep gathering during regrowth.
+    if (z.skill === 'fishing') assert.equal(z.count, nodes.length);
+    else assert.ok(nodes.length * 10 >= (z.x1 - z.x0 + 1) * (z.y1 - z.y0 + 1), `${z.name} is dense`);
     assert.ok(new Set(nodes.map((o) => o.objId)).size >= 4, `${z.name} has a spread of tiers`);
     const sign = g.world.objects.find((o) => o.objId === 'sign' && o.x === z.cx && o.y === z.cy);
     assert.equal(sign?.sign, z.name, `${z.name} has its signpost`);

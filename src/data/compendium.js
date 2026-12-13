@@ -29,6 +29,8 @@ import { RACES, WEAPON_VS_RACE, RACE_BONUS } from './races.js';
 import { ELEMENTS, SPELLS, ELEMENT_MATCHUP } from './magic.js';
 import { PRAYERS, BLESSING_SLOT_LADDER, FAITH_BASE, FAITH_GAIN, burstPower, STACK_SHARE, STACK_CAP } from './prayers.js';
 import { SKILLS, SKILL_BY_ID } from './skills.js';
+import { RECLAIM_SITES } from './freeganism.js';
+import { CARE_ACTIONS, CARE_MATCH_BONUS, PARENTING_MILESTONES } from './parenting.js';
 import { SKILL_HOURS, GOLDEN_HOUR_XP } from './skillhours.js';
 import { SKILL_UNLOCKS, UNLOCK_LEVELS, UNLOCK_TOP_MULT, GATHER_CONSUMABLES } from './unlocks.js';
 import { MAX_LEVEL, LIFE_MAX_LEVEL, towardTop } from './xp.js';
@@ -1112,11 +1114,26 @@ export const CHAPTERS = [
         summary: s.desc,
         body: [
           s.desc,
+          ...(s.id === 'parenting' ? [
+            'Open **Skills → Parenting** to care for your baby A-Worthling anywhere. The baby follows you alongside your pet. Switch off **Show baby on map** to hide your little one while keeping the same care routine.',
+            `Choose any activity to earn XP. The highlighted activity matches the baby’s request, awards **${Math.round(CARE_MATCH_BONUS * 100)}% extra XP** and moves on to the next request. There is no deadline. No items are used.`,
+            () => ({ table: { head: ['Activity', 'What to do'], rows: CARE_ACTIONS.map((a) => [a.name, a.detail]) } }),
+            'Turn on **Auto-care** to follow the routine while you explore, gather or fight. Turn it off to choose activities yourself. The **Care journal** counts each activity, and the **Milestones** list records the moments you share.',
+            'Each milestone raises the base XP of all five activities. The care buttons show the XP at your level before temporary boosts.',
+            () => ({ table: { head: ['Level', 'Milestone', 'Memory'], rows: PARENTING_MILESTONES.map((m) => [num(m.level), m.name, m.detail]) } }),
+          ] : []),
+          ...(s.id === 'freeganism' ? [
+            'Start at a **Surplus snack tray** in Kampong Glam. Choose **Reclaim** to collect both items in a row below. The pair earns XP once per search. You need no tools. Food comes from sharing trays where neighbours and stalls set it aside.',
+            'Look for second-hand furniture at void decks. Save wooden stools for **Rattan chairs** or a **Sleeping mat** at home. Use recovered cogs in Tinkering and planks and nails in Construction. Check Tuas and Semakau for high-level materials.',
+            () => ({ table: { head: ['Level', 'Search site', 'Finds'], rows: RECLAIM_SITES.map((r) => [num(r.level), r.name, `${itemName(r.gives)} + ${itemName(r.fibre)}`]) } }),
+            'Use the **Freeganism** map filter or search for the item you want. Tick several sources in the skill guide and start **Auto Gather** to move between them as they restock.',
+          ] : []),
           SKILL_HOURS[s.id] ? `Golden hour: **${SKILL_HOURS[s.id].when}** (${SKILL_HOURS[s.id].why}).` : null,
           { tip: 'Open the skill\'s guide from the Skills tab for every spot, recipe and requirement.' },
           () => ({ table: { head: ['Level', 'Unlock', 'Effect'], rows: unlockRows(s.id) } }),
         ].filter(Boolean),
-        see: ['skill-unlocks', 'golden-hours', ...(['farming', 'kopi_brewing', 'kueh_making'].includes(s.id) ? ['kopitiam'] : [])],
+        see: ['skill-unlocks', 'golden-hours', ...(['farming', 'kopi_brewing', 'kueh_making'].includes(s.id) ? ['kopitiam'] : []),
+          ...(s.id === 'freeganism' ? ['auto-gather', 'home', 'skill-tinkering', 'skill-construction'] : [])],
       })),
       {
         id: 'gathering-streaks', title: 'Gathering streaks',
@@ -1197,8 +1214,11 @@ export const CHAPTERS = [
       },
       {
         id: 'auto-gather', title: 'Auto gather',
-        summary: 'Choose several resource types and take turns gathering them.',
+        summary: 'Start and stop automatic life skills, choose resources and see what each job uses.',
         body: [
+          'Open **Life skills → Auto** to choose a skill. The cards show supplies and requirements. Tap a running skill to **Stop Auto**. You can also start or stop from the skill’s guide.',
+          '**Make all** can use materials for several recipes at the same station. **Firemaking** lets you choose how many logs to burn. **Auto-sell** sells eligible dishes from both your bag and bank.',
+          'Sailing, Photography, Textile Arts and Music repeat free practice for XP. Play the activities yourself for orders, discoveries and daily rewards. **Auto-care** can run alongside another skill.',
           'Tick the types you want in a skill guide, then press **Start Auto Gather**. The **Life skills** shortcut uses the same picks. With no picks for that skill, both start at the best safe source you can use. Community Gardening’s shortcut tends your own plots first.',
           'Auto Gather walks between your picks, skipping spots that are depleted, unsafe or missing a required tool. It moves on when a resource runs out. At endless spots such as fishing pools, it switches after ten ticks of successful gathering if another pick is ready.',
           'Press **Y** to switch Auto Gather on or off. It follows your current resource or resumes your last kind if it’s nearby. Gathering a checked type uses your picks for that skill. Choose an unchecked type to focus on that one without losing your saved picks.',

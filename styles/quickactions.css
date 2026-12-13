@@ -36,6 +36,92 @@
   overflow-wrap: anywhere;
 }
 #game-root #modal-body .life-go.life-check { color: var(--qa-rose); background: var(--qa-rose-soft); }
+#game-root #modal-body .life-modes {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 18px;
+  background: var(--mg-cream);
+  margin-bottom: 10px;
+}
+#game-root #modal-body .life-modes button {
+  flex: 1;
+  min-height: 44px;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  border-radius: 12px;
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+  color: var(--mg-petrol);
+}
+#game-root #modal-body .life-modes button[aria-pressed=true] {
+  background: var(--mg-petrol-band);
+  color: var(--mg-on-petrol);
+}
+#game-root #modal-body .life-modes [data-life-mode=auto]::before {
+  content: "";
+  display: inline-block;
+  width: 1.45em;
+  height: 1.45em;
+  vertical-align: middle;
+  margin-right: .3em;
+  background: url('../assets/icons/ui-auto-gather.webp') center / contain no-repeat;
+}
+#game-root #modal-body .life-auto-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  margin: 0 0 10px;
+  border-radius: 16px;
+  border: 2px solid var(--mg-ink);
+  background: var(--mg-mint-soft);
+  color: var(--mg-ink);
+  box-shadow: var(--mg-shadow);
+}
+#game-root #modal-body .life-auto-summary { flex: 1 1 14em; min-width: 0; }
+#game-root #modal-body .life-auto-summary b { font: 900 var(--fs-sm) / 1.2 var(--font); }
+#game-root #modal-body .life-auto-summary small,
+#game-root #modal-body .life-auto-feedback {
+  display: block;
+  overflow-wrap: anywhere;
+  font: 700 var(--fs-xs) / 1.35 var(--font);
+  color: var(--mg-petrol);
+}
+#game-root #modal-body .life-auto-feedback { flex: 1 1 100%; font-weight: 900; }
+#game-root #modal-body .life-auto-feedback:empty { display: none; }
+#game-root #modal-body .life-auto-summary :is(small span, strong),
+#game-root #modal-body .life-txt small span { display: block; }
+#game-root #modal-body .life-auto-guide button {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 999px;
+  background: var(--mg-mint);
+  color: var(--mg-ink);
+  box-shadow: 0 2px 0 var(--mg-ink);
+  font: 900 var(--fs-xs) / 1.2 var(--font);
+  white-space: normal;
+}
+#game-root #modal-body .life-btn[data-life-auto=stop] { background: var(--mg-mint-soft); }
+#game-root #modal-body .life-btn[data-life-auto=stop] .life-go,
+#game-root #modal-body .life-auto-guide button[data-life-auto=stop],
+#game-root #modal-body .life-auto-guide button[data-life-stop],
+#game-root #modal-body .sg-picks .wm-go[data-stop-gather] {
+  background: var(--mg-rose-soft);
+  color: var(--mg-rose);
+}
+#game-root #modal-body .life-auto-guide:has([data-life-auto=check]) { background: var(--mg-gold-soft); }
+#game-root #modal-body .life-auto-guide [data-life-auto=check] { background: var(--mg-cream-hi); }
+#game-root #modal-body :is(.life-modes, .life-auto-guide) button:focus-visible {
+  outline: 3px solid var(--mg-petrol);
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  #game-root #modal-body .life-auto-guide button { width: 100%; }
+}
 @media (hover: hover) {
   #game-root #modal-body .life-btn:hover .life-check { background: var(--qa-cream-hi); }
 }

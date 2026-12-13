@@ -74,6 +74,8 @@ export const SKILLS = [
     group: 'other', desc: 'Keep songbirds, train their songs at the bird corner and enter the Sunday contest.' },
   ...ISLAND_LIFE,
   ...ISLAND_TRADES,
+  { id: 'parenting', name: 'Parenting', icon: '🍼', color: '#b45378', group: 'other',
+    desc: 'Care for your baby A-Worthling on your travels. Offer a bottle, cuddle, play, share a story or settle your little one for a nap.' },
 ];
 
 // Skills panel sections, in display order.
