@@ -159,7 +159,7 @@ export function itemVerb(game, e) {
 // The rest of the shared index (lookup.js) that this box didn't have: every
 // item (not only yours), shops, spells, blessings, abilities and region
 // quests. Below a command or something you carry when the match is as good.
-const LOOKUP_KINDS = new Set(['item', 'shop', 'spell', 'prayer', 'ability', 'quest']);
+const LOOKUP_KINDS = new Set(['item', 'shop', 'spell', 'prayer', 'ability', 'quest', 'achievement']);
 let EXTRA = null;
 function lookupEntries() {
   if (EXTRA) return EXTRA;

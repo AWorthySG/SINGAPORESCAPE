@@ -6,6 +6,33 @@ import { itemIconSVG } from '../render/icons.js';
 const format = new Intl.NumberFormat('en-GB').format;
 const positive = (n) => Number.isSafeInteger(n) && n > 0;
 
+// Per-device order history only prefills the review form. Never turn a
+// previously confirmed quantity into a single-tap purchase on a later visit.
+const HISTORY_KEY = 'ss_purchase_sizes_v1';
+const HISTORY_LIMIT = 96;
+let sizes;
+function orderSizes() {
+  if (!sizes) {
+    sizes = new Map();
+    try {
+      const entries = JSON.parse(localStorage.getItem(HISTORY_KEY));
+      if (Array.isArray(entries)) for (const pair of entries.slice(-HISTORY_LIMIT)) {
+        if (Array.isArray(pair) && typeof pair[0] === 'string' && positive(pair[1])) sizes.set(pair[0], pair[1]);
+      }
+    } catch { /* Use session memory if storage is unavailable. */ }
+  }
+  return sizes;
+}
+const orderId = ({ icon, name, currency = 'coins', bundle = 1 }) => JSON.stringify([icon || name, currency, bundle]);
+export const lastOrder = (offer) => orderSizes().get(orderId(offer));
+function rememberOrder(offer, count) {
+  const history = orderSizes(), key = orderId(offer);
+  history.delete(key);
+  history.set(key, count);
+  if (history.size > HISTORY_LIMIT) history.delete(history.keys().next().value);
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify([...history])); } catch { /* Session only. */ }
+}
+
 export function purchaseQuote(offer, value) {
   const { bundle = 1 } = offer;
   const price = typeof offer.price === 'function' ? offer.price() : offer.price;
@@ -44,7 +71,9 @@ export function openCustomPurchase(ui, trigger, offer) {
   form.innerHTML = '<div class="purchase-product">' + (icon ? itemIconSVG(icon, 48) : '')
     + '<div><strong></strong><small></small></div></div>'
     + '<label for="purchase-count">' + (bundle > 1 ? 'Number of bundles' : 'Quantity') + '</label>'
-    + '<div class="purchase-field"><input id="purchase-count" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-describedby="purchase-summary" placeholder="Enter amount">'
+    + '<div class="purchase-field"><button type="button" class="wm-go purchase-minus" aria-label="Decrease quantity">−</button>'
+    + '<input id="purchase-count" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-describedby="purchase-summary" placeholder="Amount">'
+    + '<button type="button" class="wm-go purchase-plus" aria-label="Increase quantity">+</button>'
     + '<button type="button" class="wm-go purchase-max">Max</button></div>'
     + '<div id="purchase-summary" role="status"><span></span><strong></strong></div>'
     + '<div class="purchase-buttons"><button type="button" class="wm-go purchase-cancel">Cancel</button>'
@@ -52,14 +81,19 @@ export function openCustomPurchase(ui, trigger, offer) {
   form.querySelector('.purchase-product strong').textContent = name;
   const each = form.querySelector('.purchase-product small');
   const input = form.querySelector('input'), max = form.querySelector('.purchase-max');
+  const minus = form.querySelector('.purchase-minus'), plus = form.querySelector('.purchase-plus');
+  const saved = lastOrder(offer);
+  if (saved) input.value = String(saved);
   const submit = form.querySelector('.purchase-buy');
   const summary = form.querySelector('#purchase-summary');
   const info = summary.querySelector('span'), total = summary.querySelector('strong');
   let shown, done = false;
   function update() {
     shown = purchaseQuote(offer, input.value.trim());
-    const { limit, valid, ok, price, units, cost } = shown;
+    const { limit, valid, ok, price, units, cost, count } = shown;
     max.disabled = limit === 0;
+    minus.disabled = !positive(count) || count < 2;
+    plus.disabled = !limit || (input.value !== '' && (!valid || count >= limit));
     each.textContent = (bundle > 1 ? `${format(bundle)} per bundle · ` : '')
       + `${format(price)} ${currency} ${bundle > 1 ? 'per bundle' : 'each'}`;
     const invalid = !ok && (input.value !== '' || limit === 0);
@@ -67,12 +101,22 @@ export function openCustomPurchase(ui, trigger, offer) {
     summary.classList.toggle('short', invalid);
     info.textContent = !limit ? 'None available to buy right now.'
       : !valid && input.value ? 'Enter a positive whole number.'
-        : `Maximum of ${format(limit)} ${limit === 1 ? noun.slice(0, -1) : noun}`;
+        : `${valid && count > limit ? 'Too many · ' : ''}Max ${format(limit)} ${limit === 1 ? noun.slice(0, -1) : noun}`;
     total.textContent = valid ? `${format(units)} × ${name} · ${format(cost)} ${currency}` : '';
+    if (valid && offer.funds) {
+      const balance = offer.funds() - cost;
+      info.textContent += ' · ' + format(Math.abs(balance)) + ' ' + currency + (balance < 0 ? ' short' : ' left');
+    }
     submit.disabled = !ok;
     submit.textContent = ok ? `Buy ${format(units)}` : 'Buy';
   }
   input.oninput = update;
+  function step(delta) {
+    input.value = String(shown.count + delta);
+    update();
+  }
+  minus.onclick = () => step(-1);
+  plus.onclick = () => step(1);
   max.onclick = () => {
     input.value = String(purchaseQuote(offer, '').limit || '');
     update();
@@ -100,7 +144,8 @@ export function openCustomPurchase(ui, trigger, offer) {
     }
     done = true;
     submit.disabled = true;
-    offer.buy(shown.count);
+    const result = offer.buy(shown.count);
+    if (result !== false && result !== 0) rememberOrder(offer, shown.count);
     if (ui.modal === modal) back();
   };
   update();
@@ -108,6 +153,7 @@ export function openCustomPurchase(ui, trigger, offer) {
   const modal = ui.modal;
   modal.kind = 'custom-purchase';
   input.focus();
+  if (saved) input.select();
 }
 
 // Point and token shops have item grids. Preserve one-tap purchases by
@@ -133,7 +179,7 @@ export function rewardQuantity(body, mode) {
   return (ui, cell, r, currency, funds, buy) => {
     const name = getItem(r.id).name;
     const open = () => openCustomPurchase(ui, cell, {
-      name, icon: r.id, price: r.cost, currency, bundle: r.qty, buy,
+      name, icon: r.id, price: r.cost, currency, bundle: r.qty, funds, buy,
       available: () => Math.min(Math.floor(funds() / r.cost),
         Math.floor((Number.MAX_SAFE_INTEGER - ui.game.inventory.count(r.id)) / r.qty)),
     });

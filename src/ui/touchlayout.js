@@ -1,3 +1,5 @@
+import { requestGameFrame } from '../core/loop-controller.js';
+
 const KEY = 'ss_touch_layout_v1';
 const MODES = ['portrait', 'landscape'];
 const CONTROLS = ['stick', 'quick'];
@@ -7,6 +9,12 @@ const BASE = {
 };
 const limits = { stick: [72, 144], quick: [44, 68] };
 const clamp = (value, min, max, fallback) => Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
+const preferences = (layout) => ({
+  leftHanded: layout?.leftHanded === true,
+  tapToMove: layout?.tapToMove === true,
+  sensitivity: clamp(layout?.sensitivity, 65, 160, 100),
+  deadZone: clamp(layout?.deadZone, 4, 30, 12),
+});
 
 export function readTouchLayouts(value) {
   const layouts = {};
@@ -18,6 +26,7 @@ export function readTouchLayouts(value) {
       return [key, { x: clamp(ctrl.x, 0, 100, fallback.x), y: clamp(ctrl.y, 0, 100, fallback.y),
         size: clamp(ctrl.size, ...limits[key], fallback.size) }];
     }));
+    Object.assign(layouts[mode], preferences(value[mode]));
   }
   return layouts;
 }
@@ -40,13 +49,21 @@ export function touchFrame(mode, width, height, safe = {}) {
     { name: 'Combat', left: right - (short ? 248 : 197), right, top: bottom - 239, bottom },
     { name: 'Auto', left, right: left + autoWidth, top: bottom - stick - 8 - autoHeight, bottom: bottom - stick - 8 },
   ];
+  if (safe.leftHanded) {
+    // Mirror the lower controls, keeping the minimap in the same corner.
+    for (const box of zones.slice(1)) {
+      const offset = box.left - left;
+      box.left = left + right - box.right;
+      box.right = right - offset;
+    }
+  }
   if (dock) zones.push({ name: 'HP and menu', left: 0, right: width, top: height - dock, bottom: height });
   const centre = (x, y, size) => ({ x: 100 * x / width, y: 100 * y / height, size });
   const defaults = {
-    stick: centre(left + stick / 2, bottom - stick / 2, stick),
+    stick: centre(safe.leftHanded ? right - stick / 2 : left + stick / 2, bottom - stick / 2, stick),
     quick: centre(right - 22 - (portrait ? 0 : short ? map + 66 : 58), top + 22 + (short ? 0 : map + 80), 44),
   };
-  return { width, height, left, right, top, bottom, zones, defaults };
+  return { width, height, left, right, top, bottom, zones, defaults, leftHanded: !!safe.leftHanded };
 }
 
 /** Snap to the nearest unoccupied space, checking each edge of the fixed
@@ -74,7 +91,7 @@ export function fitTouchLayout(layout, frame) {
       }
     }
     // Extremely small split-screen windows can have no free space at all.
-    const { cx, cy, size } = best || { cx: key === 'stick' ? left + 36 : right - 22,
+    const { cx, cy, size } = best || { cx: key === 'stick' ? (frame.leftHanded ? right - 36 : left + 36) : right - 22,
       cy: key === 'stick' ? bottom - 36 : top + 22, size: limits[key][0] };
     result[key] = { x: cx * 100 / width, y: cy * 100 / height, size };
     blocked.push({ left: cx - size / 2, right: cx + size / 2, top: cy - size / 2, bottom: cy + size / 2 });
@@ -89,16 +106,17 @@ export function installTouchLayout(ui) {
   const root = document.getElementById('game-root');
   const media = window.matchMedia('(orientation: landscape)');
   const modeNow = () => media.matches ? 'landscape' : 'portrait';
-  const frameFor = (mode) => {
+  const frameFor = (mode, leftHanded = !!layouts[mode]?.leftHanded) => {
     const w = root.clientWidth || window.innerWidth, h = root.clientHeight || window.innerHeight;
-    if (mode !== modeNow()) return touchFrame(mode, h, w);
+    if (mode !== modeNow()) return touchFrame(mode, h, w, { leftHanded });
     const css = getComputedStyle(root);
     const px = (key) => parseFloat(css.getPropertyValue('--' + key)) || 0;
     const frame = touchFrame(mode, w, h, {
+      leftHanded,
       left: px('sa-l'), right: px('sa-r'), top: px('sa-t'), bottom: px('sa-b'),
       dock: 3 * px('pb-pad') + px('pb-vit') + px('pb-adr') + px('pb-tabs'),
     });
-    if (!layouts[mode] && window.matchMedia('(pointer: coarse)').matches) {
+    if (!layouts[mode] && !leftHanded && window.matchMedia('(pointer: coarse)').matches) {
       for (const [key, id] of [['stick', 'joystick'], ['quick', 'quickbar']]) {
         const r = document.getElementById(id)?.getBoundingClientRect();
         if (r?.width && r.height) frame.defaults[key] = {
@@ -111,6 +129,8 @@ export function installTouchLayout(ui) {
   };
   const apply = () => {
     const mode = modeNow();
+    ui.game.touchControls = preferences(layouts[mode]);
+    root.classList.toggle('left-handed', ui.game.touchControls.leftHanded);
     root.classList.toggle('custom-touch-layout', !!layouts[mode]);
     if (!layouts[mode]) return;
     const layout = fitTouchLayout(layouts[mode], frameFor(mode));
@@ -125,22 +145,39 @@ export function installTouchLayout(ui) {
     try { localStorage.setItem(KEY, JSON.stringify(layouts)); } catch { /* usable for this visit */ }
     apply();
   };
-  media.addEventListener('change', apply);
-  window.addEventListener('resize', apply);
+  // Safari changes the visible height repeatedly as its bars slide.
+  let queued = false;
+  const refit = () => {
+    if (queued) return;
+    queued = true;
+    requestGameFrame(() => { queued = false; apply(); });
+  };
+  media.addEventListener('change', refit);
+  window.addEventListener('resize', refit);
   apply();
 
   ui.openTouchLayout = () => {
     let mode = modeNow();
     ui.openModal('Touch layout', (body) => {
-      const edit = () => {
-        const frame = frameFor(mode);
-        const draft = fitTouchLayout(layouts[mode] || frame.defaults, frame);
+      const edit = (preset) => {
+        const options = preset || preferences(layouts[mode]);
+        const frame = frameFor(mode, options.leftHanded);
+        const draft = fitTouchLayout(preset ? frame.defaults : layouts[mode] || frame.defaults, frame);
         const panel = document.createElement('div');
         panel.className = 'field-panel touch-layout';
         panel.innerHTML = `<div class="field-actions layout-orientation"><button type="button">Portrait</button><button type="button">Landscape</button></div>
+          <div class="field-actions layout-hands"><button type="button">Right-handed</button><button type="button">Left-handed</button></div>
+          <p>Steer with your ${options.leftHanded ? 'right' : 'left'} thumb. Tap a target with your other thumb, then use Attack or Interact.</p>
+          <label class="layout-move"><input type="checkbox" ${options.tapToMove ? 'checked' : ''}> Tap empty ground to walk</label>
           <p>Drag the controls or use the sliders. Shaded areas are reserved.</p>
           <div class="layout-preview ${mode}" aria-hidden="true"></div>
-          <div class="field-list layout-fields"></div>
+          <div class="field-list layout-fields">
+            <fieldset class="layout-feel"><legend>Joystick response</legend>
+              <label>Sensitivity <input type="range" min="65" max="160" step="5" data-setting="sensitivity"><output></output></label>
+              <label>Dead zone <input type="range" min="4" max="30" data-setting="deadZone"><output></output></label>
+              <small>Higher sensitivity reaches full speed sooner. A larger dead zone ignores small thumb movements.</small>
+            </fieldset>
+          </div>
           <div class="field-actions"><button type="button" class="field-primary">Save ${mode} layout</button><button type="button" class="layout-reset">Reset ${mode}</button></div>`;
         const preview = panel.querySelector('.layout-preview');
         preview.style.aspectRatio = `${frame.width} / ${frame.height}`;
@@ -155,6 +192,22 @@ export function installTouchLayout(ui) {
           preview.append(area);
         }
         const fields = panel.querySelector('.layout-fields');
+        panel.querySelector('.layout-move input').onchange = e => { options.tapToMove = e.target.checked; };
+        panel.querySelectorAll('.layout-hands button').forEach((button, index) => {
+          const leftHanded = index === 1;
+          button.setAttribute('aria-pressed', String(options.leftHanded === leftHanded));
+          button.onclick = () => { if (options.leftHanded !== leftHanded) edit({ ...options, leftHanded }); };
+        });
+        for (const input of fields.querySelectorAll('[data-setting]')) {
+          const key = input.dataset.setting;
+          input.value = options[key];
+          input.oninput = () => {
+            options[key] = input.valueAsNumber;
+            input.nextElementSibling.textContent = input.value + '%';
+            input.setAttribute('aria-valuetext', input.value + '%');
+          };
+          input.oninput();
+        }
         [...panel.querySelectorAll('.layout-orientation button')].forEach((button, index) => {
           button.setAttribute('aria-pressed', String(MODES[index] === mode));
           button.onclick = () => { mode = MODES[index]; edit(); };
@@ -200,7 +253,11 @@ export function installTouchLayout(ui) {
           fields.append(field);
         }
         draw();
-        panel.querySelector('.field-primary').onclick = () => { layouts[mode] = fitTouchLayout(draft, frame); save(); ui.closeModal(); };
+        panel.querySelector('.field-primary').onclick = () => {
+          layouts[mode] = { ...fitTouchLayout(draft, frame), ...options };
+          save();
+          ui.closeModal();
+        };
         panel.querySelector('.layout-reset').onclick = () => { delete layouts[mode]; save(); edit(); };
         body.replaceChildren(panel);
       };

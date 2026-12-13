@@ -118,7 +118,7 @@ import { WauKites } from './wau.js';
 import { Songbirds } from './songbirds.js';
 import { Festivals } from './festivals.js';
 import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from '../data/trades.js';
-import { saveGame, loadGame, hasSave } from './save.js';
+import { autosave, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
 import { getShop } from '../data/shops.js';
 import { RARE_DROP_TABLE, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS, stretchLevel } from '../data/npcs.js';
@@ -854,7 +854,7 @@ export class Game {
     this.regenCounter = 0;
     this.autosaveCounter = 0;
     this.saveSoon = false;        // set by key moments: save on the next tick
-    this._savedTick = -Infinity;  // the tick doTick last saved on
+    this._savedTick = -Infinity;  // the tick doTick last requested an autosave
     this.starterGiven = false;
     installFieldSites(this);
     placeIslandTrades(this.world);
@@ -1575,6 +1575,13 @@ export class Game {
     this._autoUpgradeTick();
 
     if (this.tickCount % 100 === 1) this.ensureBounties();   // roll over at local midnight
+    // Temporary enemies can disappear before their skip window ends. Keep
+    // only active windows, even if Auto Battle has since been switched off.
+    if (this.tickCount % 100 === 25) {
+      for (const timers of [this._autoSkip, this._autoFled]) {
+        for (const [id, until] of timers) if (until <= this.tickCount) timers.delete(id);
+      }
+    }
     // Big moments (a class picked, a quest done, anything with a banner) save on
     // the next tick rather than waiting up to 30s for the autosave.
     // Not before a brand-new player has picked a class: a classless save would
@@ -1584,10 +1591,9 @@ export class Game {
     // they come at most every SAVE_SOON_GAP ticks. (Leaving the page saves at once.)
     const soon = this.saveSoon && this.tickCount - this._savedTick >= SAVE_SOON_GAP;
     if ((++this.autosaveCounter >= AUTOSAVE_TICKS || soon) && !this.pendingStyleChoice) {
+      const first = this._savedTick === -Infinity;
       this.autosaveCounter = 0; this.saveSoon = false; this._savedTick = this.tickCount;
-      // Storage full or blocked: say so once instead of failing silently forever.
-      // (null is saving paused before a reload, which is not a failure.)
-      if (saveGame(this) === false && !this.saveWarned) { this.saveWarned = true; this.msg('Could not save: this browser\'s storage is full or blocked. Your progress is not being kept.', 'system'); }
+      autosave(this, first);
     }
     // Catch wealth / collection milestones that don't fire a dedicated event.
     if (this.tickCount % 10 === 0) this.checkAchievements();
@@ -7886,7 +7892,10 @@ export class Game {
     if (!this._driving) {
       this._stopAutoBattleForMove(true);
       this._driving = true;
-      this.worldSelection = null;
+      // A second thumb may have selected a target between the first stick
+      // movement and this frame. Keep it, without starting any interaction.
+      if (this.worldSelection?.whileSteering) this.worldSelection.whileSteering = false;
+      else this.worldSelection = null;
       this._stopOnAttackRelease = false;
       this._autoLife = null;   // steering away ends any auto gather loop
       this.autoGatherBest = null;   // ...and "the best you can" (a Life skills shortcut)
@@ -10214,16 +10223,20 @@ export class Game {
     return picked;
   }
 
-  // Tapping a landmark can read its sign. Other taps select actors or
-  // resources for the action controls. Steering stays on the joystick/WASD.
-  onLeftClick(x, y) {
+  // Selection is separate from activation. A second thumb can pick a target
+  // without taking control from the stick or immediately attacking it.
+  onLeftClick(x, y, touch = false) {
     this.ui?.hideContextMenu?.();
-    if (!Number.isFinite(x) || !Number.isFinite(y) || this.ui?.modal || !this.player.alive || this._driving) return;
-    this.worldSelection = null;
-    this.actionPulse = null;
-    if (this.ui?.readWayfindingAt?.(x, y, true) || this.ui?.modal) return;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || this.ui?.modal || !this.player.alive) return;
+    const steering = this._driving || Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD;
+    if (steering && !touch) return;
+    if (!steering) {
+      this.worldSelection = null;
+      this.actionPulse = null;
+      if (this.ui?.readWayfindingAt?.(x, y, true) || this.ui?.modal) return;
+    }
     const { x: tx, y: ty } = this.camera.screenToTile(x, y, this.world.relief);
-    if (!this.world.inBounds(tx, ty)) { this.ui?.readWayfindingAt?.(x, y); return; }
+    if (!this.world.inBounds(tx, ty)) { if (!steering) this.ui?.readWayfindingAt?.(x, y); return; }
     const near = this.nearbyNpcs();
     const at = (row) => {
       if (!this.world.inBounds(tx, row)) return null;
@@ -10235,10 +10248,31 @@ export class Game {
     // Give occupied tiles the direct tap. Painted overlap (and the old
     // neighbouring-row allowance for procedural art) also counts on open tiles.
     const picked = at(ty) || this._projectedWorldTarget(x, y, tx, ty, near) || at(ty + 1);
-    if (picked) this.worldSelection = { ...picked, at: this.playMs };
+    if (picked) {
+      this.worldSelection = { ...picked, at: this.playMs, whileSteering: steering && !this._driving };
+      this.actionPulse = null;
+      if (touch && this.selectedWorldTarget()) {
+        this.updateHover();
+        this.ui?.haptics?.play('press');
+      }
+      return;
+    }
+    if (steering) return;
     // The larger touch target still helps on open ground around a sign, but
     // yields to the shopkeeper or workbench the player actually tapped.
-    else this.ui?.readWayfindingAt?.(x, y);
+    if (this.ui?.readWayfindingAt?.(x, y) || !touch || !this.touchControls?.tapToMove) return;
+    if (this.playerStun > 0 || this.playerRoot > 0 || this._dodging || this._classStepActive()
+        || this.world.isBlocked(tx, ty) || this.world.objectAt(tx, ty)
+        || near.some(n => n.alive && n.x === tx && n.y === ty)) return;
+    // A screen tap can only start a direct, local walk. Never spend money
+    // on a ferry or route to a neighbouring tile on an inaccessible shore.
+    const path = findPath(this.pathCfg(), this.playerTile(), { x: tx, y: ty }, { maxNodes: 1200 });
+    if (!path.length) return;
+    this._stopAutoBattleForMove();
+    this._autoLife = null;
+    this.autoGatherBest = null;
+    this._startWalk(path);
+    this.ui?.haptics?.play('press');
   }
   // Right-clicking a monster offers Examine, which opens its Monster Codex entry.
   onRightClick(x, y) { this.ui?.hideContextMenu(); if (x !== undefined) this.ui?.worldRightClick?.(x, y); }

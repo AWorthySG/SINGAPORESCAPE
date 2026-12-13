@@ -331,7 +331,11 @@ export class Renderer {
     if (this._ctxMain && this.ctx === this.depth.g) this.ctx = this._ctxMain;   // a frame that failed mid-ground
     const main = this._ctxMain = this.ctx;
     let ctx = main;
-    bakeBudget.frame();   // this frame's allowance for one-off bakes (governor.js)
+    // Reserve more of a phone frame for input and the player's current
+    // pose. Unfinished decoration already has a painted fallback.
+    const automatic = game.graphicsProfile === 'automatic';
+    const lightFrame = automatic || game.performanceDepth || game.lowFx || game.graphicsProfile === 'balanced';
+    bakeBudget.frame(lightFrame ? (game.fxTrim || game.lowFx ? 2 : 3) : undefined);
     const cam = game.camera;
     const rawDt = this._lastT ? timeMs - this._lastT : 0;   // (unclamped: the depth guard tells hitches apart)
     const fdt = this._lastT ? Math.max(0, Math.min(100, rawDt)) : 16;
@@ -770,6 +774,8 @@ export class Renderer {
       if (Math.max(x, tx) < -m || Math.min(x, tx) > vw + m || Math.max(y, ty) < -m || Math.min(y, ty) > vh + m) continue;
       near.push(n);
     }
+    const crowd = lightFrame && near.length >= 16;
+    const heroTile = game.player;
     for (const n of near) {
       if (!n.alive && !(n.deathT > 0)) continue;
       const c = n.renderCenter();
@@ -817,6 +823,13 @@ export class Renderer {
       // view can stand there. Skip one whose whole box (with room for its
       // rings and lunges) lands off screen at its row, as it would be drawn.
       if (pj && rowBoxOff(pj, cy + 12, cx - pad - 8, cy - pad - 16, cx + pad + 8, cy + pad)) continue;
+      // Distant bystanders can use the single painted sprite. Keep nearby
+      // attack poses, bosses, telegraphs and the selected target animated.
+      const dxTiles = n.x - heroTile.x, dyTiles = n.y - heroTile.y;
+      const actorFocus = n === focus || n === game.worldSelection?.npc || n.def.boss ||
+        n.windup > 0 || n.castT > 0 || n.hurt > 0 || dxTiles * dxTiles + dyTiles * dyTiles <= 9;
+      const simplify = !actorFocus && (crowd || (lightFrame && dxTiles * dxTiles + dyTiles > 36));
+      const trimActor = simplify || (game.fxTrim && !(actorFocus && lightFrame && !game.performanceDepth));
       const off = n.renderOffset ? n.renderOffset() : { x: 0, y: 0 };
       // A fresh respawn pops up out of the ground in a puff of dust, overshooting
       // a little and settling, as it fades in (creatureanim.js).
@@ -835,7 +848,7 @@ export class Renderer {
       const face = (n.faceX || n.facing?.dx || 1) < 0 ? -1 : 1;
       const posing = worldSun?.on && !calm && n.def.boss && n === focus
         ? bossShadowPose(n.swingProgress?.(), windAge, n.castT > 0 ? 1 - n.castT / 700 : 0, this._bossShadowPose ||= {}) : null;
-      const cast = worldSun?.on && this.depth.castCreatureShadow(ctx, n.artId || n.npcId, n.def, sx, sy, sc,
+      const cast = !simplify && worldSun?.on && this.depth.castCreatureShadow(ctx, n.artId || n.npcId, n.def, sx, sy, sc,
         calm ? face : turnFacing(face, turn), worldSun, sky * (sp?.a ?? 1), posing);
       drawCreatureContact(ctx, sx, sy, sc, n.def, sun, squash, sp, trim || cast);
       if (n.def.boss) drawBossGlow(ctx, n, sx, sy, sc, timeMs, calm || trim);   // cast glow, heal pulse (hazardart.js)
@@ -894,7 +907,7 @@ export class Renderer {
           hurt, windup: n.windup > 0, windAge, castK, castCol: n.castCol,
           status: elementTint(game, n, timeMs),   // burning, chilled or cracked: a wash of the element's colour
           low: game.lowFx,   // low graphics: monsters and townsfolk skip their moving parts
-          trim: game.fxTrim,   // frames running slow: monster packs skip theirs too (governor.js)
+          trim: trimActor,
           calm, light: characterLight,
         });
         if (sq) ctx.restore();
@@ -1891,7 +1904,9 @@ export class Renderer {
     const width = this._vw || game.camera.viewW, height = this._vh || game.camera.viewH;
     // Ambient dust and extra sparks can crowd the frame. Combat impacts,
     // projectile cues and status effects are drawn in their own passes.
-    const limit = game.performanceDepth ? PERFORMANCE_PARTICLE_LIMIT : game.fxTrim && !game.lowFx ? TRIM_PARTICLE_LIMIT : particles.length;
+    const limit = game.graphicsProfile === 'battery' ? 12
+      : game.lowFx || game.performanceDepth ? PERFORMANCE_PARTICLE_LIMIT
+      : game.fxTrim || game.graphicsProfile === 'automatic' ? TRIM_PARTICLE_LIMIT : particles.length;
     const first = Math.max(0, particles.length - limit);
     for (let i = first; i < particles.length; i++) {
       const p = particles[i];

@@ -27,6 +27,7 @@ import { installLinks } from './ui/links.js';
 import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
 import { FxGovernor, judgeFrames } from './render/governor.js';
 import { depthRequested } from './render/depthview.js';
+import { applyGraphics, initialGraphics, GRAPHICS_KEY, PhonePacing, worldRate } from './render/phonePerformance.js';
 import { canvasDpr } from './render/resolution.js';
 import { bossFxDue, preloadBossFx, bossFxAsked } from './render/fxart.js';
 import { clearNamePillCache } from './render/namepill.js';
@@ -38,7 +39,7 @@ const VIEW_TILES_LONG = 24;   // ...and along the longer side
 const MENU_UPDATE_MS = 50;    // keep simulation time moving behind quiet menus
 const QUIET_FRAME_MS = 50;    // full simulation and draw when the visible world is resting
 const INPUT_DRAW_MS = 500;   // keep the world responsive while the player is interacting
-const BATTERY_FRAME_MS = 1000 / 30;
+const phoneControls = window.matchMedia('(pointer: coarse)');
 const BATTERY_KEY = 'singaporescape:battery-frames';
 const BACKGROUND_KEY = 'singaporescape:background-progress';
 const canvas = document.getElementById('game-canvas');
@@ -62,9 +63,8 @@ loop.start();
 if (!loop.active) await loop.whenActive();
 
 // Set up the title while the world and save are being prepared.
-let graphics = 'high';
-try { graphics = localStorage.getItem('singaporescape:gfx') || graphics; } catch { /* ignore */ }
-const lowGfx = graphics === 'low';
+const graphics = initialGraphics(phoneControls.matches);
+const lowGfx = graphics === 'low' || graphics === 'battery';
 const title = new TitleScreen(document.getElementById('splash'), { lowFx: lowGfx });
 // Its own pictures are asked for at once: the connection is free while the world is built.
 title.warm();
@@ -110,9 +110,8 @@ const game = new Game({ layout: 'singapore' });
 game.ownsDeviceSave = () => cloudSync.currentSession();
 if (!loop.active) await loop.whenActive();
 
-game.lowFx = lowGfx;
-game.performanceDepth = graphics === 'performance';
-try { game.batteryFrameRate = localStorage.getItem(BATTERY_KEY) === '1'; } catch { /* storage blocked */ }
+try { game.manualBatteryLimit = localStorage.getItem(BATTERY_KEY) === '1'; } catch { /* storage blocked */ }
+applyGraphics(game, graphics);
 game.backgroundEnabled = true;
 try { game.backgroundEnabled = localStorage.getItem(BACKGROUND_KEY) !== '0'; } catch { /* storage blocked */ }
 const ui = new UI(game);
@@ -133,7 +132,7 @@ game.ui = ui;
 ui.readWayfindingAt = (x, y, faceOnly = false) => {
   const sign = renderer.wayfindingAt(x, y, faceOnly);
   if (sign) { ui.openWayfinding(sign); return true; }
-  if (!faceOnly) game.examineObject(lookOnlyAt(game, x, y));   // a tapped palm or old woodland says what it is
+  if (!faceOnly) return game.examineObject(lookOnlyAt(game, x, y));   // a tapped palm or old woodland says what it is
   return false;
 };
 game.input = input;
@@ -222,9 +221,9 @@ import('./ui/photomode.js').then((m) => m.initPhotoMode(game, canvas)).catch(() 
 
 // Input wiring.
 // Clicks and the action keys count as hands-on play, which refills Focus (playbalance.js).
-input.onLeftClick((x, y) => {
+input.onLeftClick((x, y, event) => {
   if (title.active) return;
-  handsOn(game); game.onLeftClick(x, y);
+  handsOn(game); game.onLeftClick(x, y, event?.type === 'touchstart');
 });
 input.onRightClick((x, y) => {
   if (title.active) return;
@@ -250,21 +249,44 @@ input.onKey((e) => {
 
 const governor = new FxGovernor();
 const wantsDepthView = () => depthRequested(game) && !game.depthPaused;
-function setTrim(adaptive) { game.fxTrim = game.performanceDepth || adaptive; }
+const pacing = new PhonePacing();
+function setTrim(adaptive) {
+  const profile = game.graphicsProfile;
+  game.performanceDepth = profile === 'performance' || (profile === 'automatic' && game.autoRenderStep >= 1);
+  const unattended = profile === 'automatic' && game._autoLife && game.player.action && !game.player.target;
+  game.fxTrim = !!(game.performanceDepth || profile === 'balanced' || profile === 'battery' || unattended || adaptive);
+}
+function sceneScale() {
+  const preset = game.graphicsProfile;
+  const factor = preset === 'battery' ? .85 : preset === 'balanced' ? .9
+    : preset === 'automatic' && game.autoRenderStep >= 2 ? .8 : 1;
+  return Math.min(factor, governor.scale);
+}
 setTrim(governor.setDepthView(wantsDepthView()));
 
 // Resize handling with device-pixel-ratio scaling for crisp rendering, within
 // a pixel budget (resolution.js). `autoScale` adapts if frames keep running slow.
-let autoScale = governor.scale;
+let autoScale = sceneScale();
 let sceneNeedsRedraw = true;
 let viewportChanged = false;
-let nextBatteryDraw = 0;
+let lastBackdrop = false;
 let lastWorldDraw = null;
 function redraw() { sceneNeedsRedraw = true; loop.invalidate(); }
+ui.setGraphics = (preset) => {
+  applyGraphics(game, preset);
+  try { localStorage.setItem(GRAPHICS_KEY, game.graphicsProfile); } catch { /* session only */ }
+  viewportChanged = true;
+  governor.pause();
+  pacing.reset();
+  lastWorldDraw = null;
+  perfHud?.resetFrameGap();
+  redraw();
+};
 ui.setBatteryFrameRate = (on) => {
-  game.batteryFrameRate = on;
+  game.manualBatteryLimit = on;
+  game.batteryFrameRate = on || game.graphicsProfile === 'battery';
   try { localStorage.setItem(BATTERY_KEY, on ? '1' : '0'); } catch { /* just this visit */ }
-  nextBatteryDraw = 0;
+  pacing.reset();
   lastWorldDraw = null;
   governor.pause();
   perfHud?.resetFrameGap();
@@ -273,7 +295,7 @@ ui.setBatteryFrameRate = (on) => {
 function resize() {
   viewportChanged = false;
   const w = window.innerWidth, h = window.innerHeight;
-  const dpr = canvasDpr({ deviceDpr: window.devicePixelRatio, w, h, lowFx: game.lowFx, scale: autoScale });
+  const dpr = canvasDpr({ deviceDpr: window.devicePixelRatio, w, h, lowFx: game.lowFx, scale: autoScale, ultra: game.graphicsProfile === 'ultra' });
   const width = Math.floor(w * dpr), height = Math.floor(h * dpr);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
@@ -284,7 +306,36 @@ function resize() {
   ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
   game.camera.resize(w, h, zoom, dpr);
 }
-window.addEventListener('resize', () => { viewportChanged = true; redraw(); });
+// Safari animates its toolbars over several resize events. Hold the previous
+// backing store through height-only transitions and settle at the final size.
+// Rotation, split view, resume and fullscreen transitions take effect at once.
+let resizeTimer, turnTimer, viewWidth = window.innerWidth;
+const gameRoot = document.getElementById('game-root');
+function settleRotation() {
+  clearTimeout(turnTimer);
+  gameRoot.classList.add('viewport-turn');
+  turnTimer = setTimeout(() => {
+    gameRoot.classList.remove('viewport-turn');
+    refreshViewport();
+  }, 250);
+  refreshViewport();
+}
+function refreshViewport() {
+  clearTimeout(resizeTimer);
+  viewWidth = window.innerWidth;
+  viewportChanged = true;
+  pacing.reset();
+  lastWorldDraw = null;
+  redraw();
+}
+window.addEventListener('resize', () => {
+  if (!phoneControls.matches || window.innerWidth !== viewWidth) return refreshViewport();
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(refreshViewport, 100);
+});
+document.addEventListener('fullscreenchange', refreshViewport);
+window.addEventListener('pageshow', refreshViewport);
+window.addEventListener('orientationchange', settleRotation);
 resize();
 game.bus.on('terrainBackendChanged', redraw);
 game.bus.on('travel-arrived', () => {
@@ -387,8 +438,8 @@ function frame(gameTime, dt, elapsed) {
     setTrim(governor.setDepthView(wantsDepthView()));
     // Apply a quality change just before drawing, so reallocating the canvas
     // never clears the frame the player is about to see.
-    if (viewportChanged || autoScale !== governor.scale) {
-      autoScale = governor.scale;
+    if (viewportChanged || autoScale !== sceneScale()) {
+      autoScale = sceneScale();
       resize();
     }
     // Settings > Show performance times the update and the drawing (perfhud.js);
@@ -407,10 +458,22 @@ function frame(gameTime, dt, elapsed) {
     // a world no one can see yet, the first of the newly arrived pictures.
     const enterShows = loadingTitle && title.ready && title.worldHidden;
     const holdWorld = enterShows || (title.worldHidden && title.enterPopping);
-    // Battery mode paces world drawing. Input, simulation and UI jobs still
-    // use the normal clock, and an invalidated view can paint immediately.
-    const battery = game.batteryFrameRate && !title.active && !game.photoMode && !quiet;
-    const renderDue = !battery || sceneNeedsRedraw || gameTime + 0.5 >= nextBatteryDraw;
+    // Throttle only the covered world. Timers, HUD, direct input and
+    // simulation continue at their own rate. Combat telegraphs take priority.
+    const covered = phoneControls.matches && !title.active && !game.photoMode &&
+      (ui.modal || ui.el.sidepanel?.classList.contains('sheet-full')) &&
+      !worldInCombat && !player.target && !player.stick && !game.hazards.length &&
+      !game.waves.active && !game.story.scene && !game.cine.intro;
+    const backdrop = !!covered;
+    if (backdrop !== lastBackdrop) {
+      lastBackdrop = backdrop;
+      lastWorldDraw = null;
+      governor.pause();
+      perfHud?.resetFrameGap();
+    }
+    const rate = title.active || quiet ? 0 : worldRate(game, backdrop);
+    game.worldFrameTarget = rate;
+    const renderDue = pacing.due(gameTime, rate, sceneNeedsRedraw);
     let drewWorld = false;
     const drawInterval = lastWorldDraw == null ? 0 : gameTime - lastWorldDraw;
     if (enterShows) sceneNeedsRedraw = true;
@@ -419,26 +482,25 @@ function frame(gameTime, dt, elapsed) {
     // (While loading under the painted title, only when a draw can ask for
     // pictures it hasn't yet: title.js loadingDrawDue.)
     else if (renderDue && !holdWorld && ((loadingTitle ? title.loadingDrawDue() : !title.worldHidden) || sceneNeedsRedraw)) {
-      renderer.render(gameTime, t, animated && !quiet);
+      renderer.render(gameTime, t, animated && !quiet && !backdrop);
       sceneNeedsRedraw = false;
       drewWorld = true;
       lastWorldDraw = gameTime;
-      // Keep the target cadence across small refresh-rate differences. After a
-      // hitch or an immediate redraw, start the interval from this frame.
-      const onPace = nextBatteryDraw > 0 && gameTime + 0.5 >= nextBatteryDraw
-        && gameTime < nextBatteryDraw + BATTERY_FRAME_MS;
-      nextBatteryDraw = battery ? (onPace ? nextBatteryDraw : gameTime) + BATTERY_FRAME_MS : 0;
     }
     const p3 = ph ? now() : 0;
     // The minimap is out of sight behind the title: its first painting waits
     // until the loading is done and the Enter button is in.
-    if (!loadingTitle && !holdWorld) ui.renderMinimap();
+    if (!loadingTitle && !holdWorld && (!animated || drewWorld)) ui.renderMinimap();
     if (!title.active && game.tickCount !== bossFxTick && !bossFxAsked()) { bossFxTick = game.tickCount; if (bossFxDue(game)) preloadBossFx(); }
     // Let decoration go before lowering resolution, and recover both only
     // after the game's work and its frame intervals have settled.
-    if (judge && drewWorld) setTrim(governor.frame(now() - t, t, battery ? drawInterval : elapsed));
+    if (judge && drewWorld && !backdrop && !game.photoMode) {
+      const work = now() - t;
+      pacing.sample(game, gameTime, work, drawInterval);
+      setTrim(governor.frame(work, t, rate ? drawInterval : elapsed));
+    }
     if (ph) {
-      if (!animated || title.active || quiet) ph.resetFrameGap();
+      if (!animated || title.active || quiet || backdrop) ph.resetFrameGap();
       else if (drewWorld) ph.frame(t, p1 - p0, p3 - p2);   // leave the readout's own work out of the timing
     }
   } catch (err) {
@@ -520,11 +582,11 @@ loop.onResume = () => {
   if (!background.running) resumePresentation();
   playFrom = -1;
   nextQuietDraw = 0;
-  nextBatteryDraw = 0;
+  pacing.reset();
   lastWorldDraw = null;
   lastUpdate = null;
   renderer._lastT = 0;
-  redraw();
+  refreshViewport();
 };
 loop.onFrame = frame;
 loop.wantsFrame = wantsWorldFrame;

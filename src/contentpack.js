@@ -69,7 +69,7 @@ async function fetchPackInfo(scope, path, signal) {
   return info;
 }
 
-async function fetchManifest(scope, signal) {
+async function fetchManifest(scope, signal, pace) {
   const manifest = await fetchPackInfo(scope, 'content-pack-files.json', signal);
   if (!Array.isArray(manifest.files) || !manifest.files.length) throw new Error('The content pack has an invalid file list.');
   const seen = new Set();
@@ -83,6 +83,7 @@ async function fetchManifest(scope, signal) {
     seen.add(file.url);
     bytes += file.bytes;
     if (bytes > manifest.bytes) throw new Error('The content pack has an invalid file size.');
+    if (pace && seen.size % 512 === 0) await pace(signal);
   }
   if (manifest.bytes !== bytes) throw new Error('The content pack has an invalid file size.');
   return manifest;
@@ -158,7 +159,7 @@ async function matchesHash(body, expected) {
 // Old installs store individual media rather than the original .bin. Rebuild
 // one part at a time in the new manifest's exact order, then verify its bytes
 // just like a network download. This also works when part boundaries move.
-async function cachedPart(storage, cacheName, part, scope, signal) {
+async function cachedPart(storage, cacheName, part, scope, signal, pace) {
   if (!cacheName || !part.hash) return null;
   const files = [];
   try {
@@ -169,6 +170,7 @@ async function cachedPart(storage, cacheName, part, scope, signal) {
       const media = await response.blob();
       if (media.size !== file.bytes) return null;
       files.push(media);
+      if (pace && files.length % 24 === 0) await pace(signal);
     }
     stopIfAborted(signal);
     const body = new Blob(files);
@@ -192,7 +194,34 @@ async function fetchPart(part, scope, version, signal) {
   return body;
 }
 
-async function downloadFiles(cache, scope, manifest, signal, onProgress, { storage, staged, previous }) {
+// Give visible scenery, travel previews and input the first turn. The clock
+// here is independent of game ticks, which stop in an idle or hidden tab.
+// Keep a finite timeout so a long battle never starves an automatic update.
+function packPacer(game) {
+  let zone, nextSlice = 0;
+  return async (signal, newPart = false) => {
+    stopIfAborted(signal);
+    const now = performance.now(), entering = zone !== game.currentZoneName;
+    if (!newPart && !entering && now < nextSlice) return;
+    zone = game.currentZoneName;
+    const player = game.player;
+    const strained = game.autoRenderStep >= 1;
+    const busy = strained || player?.isMoving || player?.stick || player?.target || player?.action || game.waves?.active;
+    const pause = entering ? 450 : newPart && strained ? 300 : newPart && busy ? 100 : 0;
+    if (pause) await new Promise((done) => setTimeout(done, pause));
+    stopIfAborted(signal);
+    if (typeof globalThis.requestIdleCallback === 'function') {
+      await new Promise((done) => requestIdleCallback(done, { timeout: busy ? 100 : 50 }));
+    } else {
+      // Safari may not expose requestIdleCallback.
+      await new Promise((done) => setTimeout(done, busy ? 24 : 8));
+    }
+    stopIfAborted(signal);
+    nextSlice = performance.now() + (busy ? 48 : 100);
+  };
+}
+
+async function downloadFiles(cache, scope, manifest, signal, onProgress, { storage, staged, previous, pace }) {
   const plan = downloadPlan(manifest);
   const transfer = new AbortController();
   const cancel = () => transfer.abort();
@@ -210,13 +239,14 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, { stora
     try {
       while (!transfer.signal.aborted && next < plan.length) {
         const part = plan[next++];
-        if (staged && await cachedPart(storage, staged, part, scope, transfer.signal)) {
+        if (pace) await pace(transfer.signal, !!part.hash || next % 16 === 1);
+        if (staged && await cachedPart(storage, staged, part, scope, transfer.signal, pace)) {
           bytesDone += part.bytes;
           filesDone += part.files.length;
           report();
           continue;
         }
-        const reused = await cachedPart(storage, previous, part, scope, transfer.signal);
+        const reused = await cachedPart(storage, previous, part, scope, transfer.signal, pace);
         stopIfAborted(transfer.signal);
         const body = reused || await fetchPart(part, scope, manifest.version, transfer.signal);
         let offset = 0;
@@ -230,6 +260,7 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, { stora
           filesDone++;
           bytesDone += file.bytes;
           report();
+          if (pace && filesDone % 16 === 0) await pace(transfer.signal);
         }
       }
     } catch (error) {
@@ -241,8 +272,8 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, { stora
     stopIfAborted(signal);
     report();
     // Only one part in memory while reading, hashing and restaging old media.
-    // A first install can overlap two low-priority network transfers.
-    const parallel = previous || staged ? 1 : manifest.parts ? 2 : 4;
+    // Automatic installs also leave room for the player's current district.
+    const parallel = previous || staged || pace ? 1 : manifest.parts ? 2 : 4;
     await Promise.all(Array.from({ length: Math.min(parallel, plan.length) }, worker));
     stopIfAborted(signal);
     if (failure) throw failure;
@@ -251,12 +282,14 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, { stora
   }
 }
 
-export function installContentPack({ signal, onProgress, automatic = false, expectedVersion } = {}) {
+export function installContentPack({ signal, onProgress, automatic = false, expectedVersion, game } = {}) {
   return writePack(signal, async (storage, scope, locked) => {
     const previous = await installedRecord(storage, scope);
     // Another tab may have finished this very update while we waited for its lock.
     if (expectedVersion && previous?.version === expectedVersion) return status(true, previous);
-    const manifest = await fetchManifest(scope, signal);
+    const pace = automatic && game ? packPacer(game) : null;
+    if (pace) await pace(signal, true);
+    const manifest = await fetchManifest(scope, signal, pace);
     if (expectedVersion && manifest.version !== expectedVersion) {
       throw new DOMException('The published content pack changed.', 'VersionError');
     }
@@ -282,7 +315,7 @@ export function installContentPack({ signal, onProgress, automatic = false, expe
     try {
       const cache = await storage.open(cacheName);
       await downloadFiles(cache, scope, manifest, signal, onProgress, {
-        storage, staged: resume ? cacheName : null, previous: previous?.cacheName,
+        storage, staged: resume ? cacheName : null, previous: previous?.cacheName, pace,
       });
       if (!locked) {
         const latest = await installedRecord(storage, scope);

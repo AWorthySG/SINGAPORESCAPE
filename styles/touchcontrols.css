@@ -110,3 +110,56 @@
   height: 44px;
 }
 #game-root .touch-layout .layout-fields input { min-height: 44px; }
+
+/* Left-handed play puts the actions under the left thumb. Moving anchors
+   instead of flipping the HUD keeps icons, aiming and labels upright. */
+@media (pointer: coarse) {
+  #game-root.left-handed :is(#attack-btn, #ability-buttons, #interact-btn, #aim-cancel) {
+    left: var(--hud-left);
+    right: auto;
+  }
+  #game-root.left-handed #ability-buttons .ability-btn {
+    left: calc(50% - var(--sk) / 2 - var(--ax, 0px));
+  }
+  #game-root.left-handed #target-btn { left: calc(var(--hud-left) + 3px); right: auto; }
+  #game-root.left-handed #quick-slot { left: calc(var(--hud-left) + 139px); right: auto; }
+  #game-root.left-handed :is(#ability-bar, #chatbox) { left: auto; right: var(--hud-right); }
+  #game-root.left-handed #centre-hud #ability-bar { align-items: flex-end; }
+  #game-root.left-handed #ability-bar .auto-row { left: auto; right: 0; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #game-root.left-handed #interact-btn { left: calc(var(--hud-left) + 196px); }
+  #game-root.left-handed :is(#quick-slot, #aim-cancel) { left: calc(var(--hud-left) + 202px); }
+  #game-root.left-handed #chatbox { right: calc(var(--hud-right) + var(--hud-stick) + 32px); }
+  #game-root.left-handed #centre-hud #ability-bar { align-items: center; }
+  #game-root.left-handed #ability-bar .auto-row,
+  #game-root.left-handed #auto-pause:not([hidden]) { left: auto; right: calc(100% + 8px); }
+}
+
+#game-root .touch-layout :is(.layout-orientation, .layout-hands) button {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+#game-root .touch-layout .layout-move {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 800;
+}
+#game-root .touch-layout .layout-move input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--wk-petrol);
+}
+#game-root .touch-layout .layout-feel { grid-column: 1 / -1; }
+#game-root .touch-layout .layout-feel label {
+  grid-template-columns: minmax(0, 7em) minmax(48px, 1fr) 4ch;
+  align-items: center;
+  gap: 8px;
+}
+#game-root .touch-layout .layout-feel output {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-weight: 900;
+}

@@ -17,6 +17,7 @@
 // once a frame. Off, it costs nothing; on, a few clock reads a frame, and the
 // words change at most twice a second. It only reads the game, never changes it.
 import { requestGameFrame } from '../core/loop-controller.js';
+import { GRAPHICS_PRESETS } from '../render/phonePerformance.js';
 import { TILE } from '../config.js';
 import { now } from '../core/utils.js';
 
@@ -111,7 +112,10 @@ export function perfText(f) {
   lines.push(`canvas ${f.canvasW}×${f.canvasH} · ${f.dpr.toFixed(2)} of ${+f.deviceDpr.toFixed(2)}x`);
   const quality = f.performanceDepth ? 'Performance 2.5D' : `low gfx ${f.low ? 'on' : 'off'}`;
   lines.push(`res ${Math.round(f.autoScale * 100)}% · trim ${f.trim ? 'on' : 'off'} · ${quality}`);
-  if (f.batteryFrameRate) lines.push('Battery mode · 30 fps world draw cap');
+  if (f.profile && GRAPHICS_PRESETS[f.profile]) {
+    const target = f.targetHz ? f.targetHz + ' fps target' : 'native refresh';
+    lines.push(GRAPHICS_PRESETS[f.profile] + ' · ' + target);
+  } else if (f.batteryFrameRate) lines.push('Battery mode · 30 fps world draw cap');
   if (typeof f.webglTerrain === 'boolean') lines.push(f.webglTerrain ? 'Terrain · WebGL' : 'Terrain · Canvas fallback');
   if (f.webglTerrain && f.batchedGroundSprites > 0) lines.push(`Ground artwork · ${f.batchedGroundSprites} tiles batched`);
   lines.push(`mobs ${f.drawn} drawn · ${f.alive} alive near`);
@@ -218,6 +222,7 @@ export class PerfHud {
       deviceDpr: typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, autoScale: this.scale(),
       webglTerrain: this.usesWebGLTerrain(),
       batchedGroundSprites: this.groundSpriteCount(),
+      profile: game.graphicsProfile, targetHz: game.worldFrameTarget,
       trim: !!game.fxTrim, low: !!game.lowFx, performanceDepth: !!game.performanceDepth, batteryFrameRate: !!game.batteryFrameRate,
       drawn: counts.drawn, alive: counts.alive,
       bagUsed: bag.used, bagSize: bag.size, chat: perSecond(this.chatHist),

@@ -37,6 +37,19 @@ self.addEventListener('activate', (e) => {
 });
 
 let packCache;
+// Cache hits in a busy town often reference the same handful of sprites.
+// Refresh each URL at most once per short visit, without competing with a
+// foreground miss. Cache misses and explicit reloads always bypass the timer.
+const refreshedArt = new Map();
+function recentlyRefreshed(req) {
+  if (req.cache === 'reload' || req.cache === 'no-cache' || req.cache === 'no-store') return false;
+  const now = Date.now();
+  if (now - (refreshedArt.get(req.url) ?? 0) < 120_000) return true;
+  refreshedArt.delete(req.url);
+  if (refreshedArt.size >= 512) refreshedArt.delete(refreshedArt.keys().next().value);
+  refreshedArt.set(req.url, now);
+  return false;
+}
 function currentPackCache() {
   if (!packCache) {
     const scope = new URL(self.registration.scope);
@@ -53,6 +66,7 @@ function currentPackCache() {
 self.addEventListener('message', (e) => {
   if (!PACK_ENABLED || e.data?.type !== 'awa-content-pack-changed') return;
   packCache = undefined;
+  refreshedArt.clear();
   e.waitUntil(currentPackCache());
 });
 
@@ -68,7 +82,14 @@ self.addEventListener('fetch', (e) => {
   if (path === 'content-pack.json' || path === 'content-pack-files.json') return;
   // Pack installation fetches this deploy's actual files without reading or warming ordinary caches.
   if (path.startsWith('assets/') && /^\?__awa_content_pack=[a-f0-9]{64}$/.test(url.search)) return;
-  const put = (res, name = CACHE) => { if (res && res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(name).then((c) => c.put(req, copy)); } return res; };
+  const put = (res, name = CACHE) => {
+    if (res?.status === 200 && res.type === 'basic') {
+      const copy = res.clone();
+      const store = caches.open(name).then((c) => c.put(req, copy)).catch(() => {});
+      e.waitUntil(store);
+    }
+    return res;
+  };
   if (/^js\/(?:main|chunk)-[A-Z0-9]{8}\.js$|^styles\/site-[a-f0-9]{8}\.css$/.test(path)) {
     e.respondWith(caches.match(req, { cacheName: CACHE }).then((hit) => hit || fetch(req).then(put)));
     return;
@@ -92,14 +113,19 @@ self.addEventListener('fetch', (e) => {
         }
       }
       const hit = await caches.match(req, { cacheName }).catch(() => null);
+      if (hit && recentlyRefreshed(req)) return hit;
       // A player may go offline before the updated picture has been fetched.
-      const net = fetch(req, revisedArt && !hit ? { cache: 'reload' } : undefined)
+      const net = fetch(req, hit ? { priority: 'low' } : revisedArt ? { cache: 'reload' } : undefined)
         .then((res) => put(res, cacheName))
-        .catch(async () => hit
-          || (artRevision && await caches.match(req, { cacheName, ignoreSearch: true }))
-          || (islandArt && await caches.match(req, { cacheName: ART_CACHE, ignoreSearch: artRevision }))
-          || (revisedArt ? caches.match(req, { cacheName: CACHE, ignoreSearch: artRevision }) : undefined));
-      return hit || net;
+        .catch(async () => {
+          refreshedArt.delete(req.url);
+          return hit || (artRevision && await caches.match(req, { cacheName, ignoreSearch: true }))
+            || (islandArt && await caches.match(req, { cacheName: ART_CACHE, ignoreSearch: artRevision }))
+            || (revisedArt ? caches.match(req, { cacheName: CACHE, ignoreSearch: artRevision }) : undefined);
+        });
+      if (!hit) return net;
+      e.waitUntil(net);
+      return hit;
     })());
     return;
   }

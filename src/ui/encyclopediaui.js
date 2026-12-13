@@ -308,7 +308,11 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
     if (d.view) { if (d.view !== view) flip?.(d.view); return; }
     if (d.back) { toList(d.back); return; }
     if (d.shop) { if (!st.search.shop && view === 'search') st.search.listScroll = body.scrollTop; st.search.shop = d.shop; noteRecent(ui, 'shop', d.shop); if (view !== 'search') flip?.('search'); else redraw(true); return; }
-    if (d.quest) { ui.closeModal?.(); ui.showPanelView?.('quests'); return; }
+    if (d.quest || d.achievement) {
+      ui.closeModal?.();
+      ui.revealJournalEntry(d.quest ? 'quest' : 'achievement', d.quest || d.achievement);
+      return;
+    }
     if (d.questgo) { ui.closeModal?.(); game.questTravel?.(d.questgo); return; }
     if (d.item) {
       if (!its.id) {

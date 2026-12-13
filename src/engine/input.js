@@ -1,4 +1,4 @@
-import { setGameTimeout } from '../core/loop-controller.js';
+import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
 
 // Mouse / touch / keyboard input. Reports screen-space coordinates; the game
 // translates those into world/UI interactions.
@@ -33,11 +33,12 @@ export class Input {
       this.handlers.right?.(this.mx, this.my, e);
     });
 
-    // Basic touch support: tap = left click.
+    // touches[0] may be the thumb steering. Only the new contact tapped here.
     canvas.addEventListener('touchstart', (e) => {
-      if (!e.touches.length) return;
+      const touch = e.changedTouches?.[0] || e.targetTouches?.[0] || e.touches[0];
+      if (!touch) return;
       this._touchAt = e.timeStamp;
-      this._setMouse(e.touches[0]);
+      this._setMouse(touch);
       this.handlers.left?.(this.mx, this.my, e);
     }, { passive: true });
 
@@ -85,12 +86,20 @@ export function guardPageShift(win = globalThis.window) {
       }
     } finally { busy = false; }
   };
-  doc.addEventListener('focusout', () => setGameTimeout(reset, 80), true);   // the keyboard has closed (unless focus moved to another box)
-  win.addEventListener('scroll', reset, { passive: true });
-  win.visualViewport?.addEventListener?.('resize', () => setGameTimeout(reset, 80));
-  win.visualViewport?.addEventListener?.('scroll', () => setGameTimeout(reset, 80));
-  win.addEventListener('orientationchange', () => setGameTimeout(reset, 300));
-  doc.addEventListener('visibilitychange', () => { if (!doc.hidden) reset(); });
+  // Safari emits scroll and resize bursts as the keyboard and toolbar slide.
+  // Repair the offset once when they settle instead of on every animation step.
+  let timer;
+  const schedule = (delay) => {
+    if (timer != null) clearGameTimer(timer);
+    timer = setGameTimeout(() => { timer = null; reset(); }, delay);
+  };
+  const settle = () => schedule(80);
+  doc.addEventListener('focusout', settle, true);
+  win.addEventListener('scroll', settle, { passive: true });
+  win.visualViewport?.addEventListener?.('resize', settle);
+  win.visualViewport?.addEventListener?.('scroll', settle);
+  win.addEventListener('orientationchange', () => schedule(300));
+  doc.addEventListener('visibilitychange', () => { if (!doc.hidden) settle(); });
   return reset;
 }
 
@@ -107,17 +116,15 @@ export function guardTouchZoom(doc = globalThis.document) {
   if (!doc?.addEventListener) return;
   const stop = (e) => { if (e.cancelable) e.preventDefault(); };
   const active = { passive: false };
-  doc.addEventListener('gesturestart', stop, active);
-  doc.addEventListener('gesturechange', stop, active);
-  doc.addEventListener('dblclick', stop, active);
-  // Safari reports a pinch's scale on touchmove; one-finger scrolls are untouched.
-  // Only WebKit (which has gesture events) gives touchmove a scale: elsewhere
-  // the listener could never act, and a page-wide touchmove listener that may
-  // cancel makes the browser wait for the busy game thread before every list
-  // starts to scroll. (Chrome keeps pinches out with user-scalable=no.)
+  const playGesture = (e) => { if (e.target?.closest?.(PLAY_SURFACE)) stop(e); };
+  doc.addEventListener('gesturestart', playGesture, active);
+  doc.addEventListener('gesturechange', playGesture, active);
+  doc.addEventListener('dblclick', playGesture, active);
+  // Keep cancellable touchmove handlers off the page and scrolling panels.
+  // The controls themselves already use touch-action: none.
   const win = doc.defaultView || globalThis.window;
   if (win && ('GestureEvent' in win || 'ongesturestart' in win)) {
-    doc.addEventListener('touchmove', (e) => {
+    doc.getElementById?.('game-canvas')?.addEventListener('touchmove', (e) => {
       if (e.touches?.length > 1 && typeof e.scale === 'number' && e.scale !== 1) stop(e);
     }, active);
   }

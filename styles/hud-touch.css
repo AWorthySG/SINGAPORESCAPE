@@ -1,12 +1,15 @@
 /* Touch keeps the playfield between its status strip and the two thumb zones. */
 #game-root #panel-menu { display: none; }
+#hud-abilities, #life-current .lc-rate { display: none; }
 
 @media (pointer: coarse) {
   #game-root {
     --hud-left: calc(10px + var(--sa-l));
     --hud-right: calc(10px + var(--sa-r));
     --hud-top: calc(8px + var(--sa-t));
-    --hud-map-size: clamp(98px, 23dvw, 144px);
+    /* The whole map face still opens the local map. Keep its zoom button
+       and the travel dock at their full touch sizes. */
+    --hud-map-size: clamp(88px, 21dvw, 128px);
     --hud-nav-width: max(154px, var(--hud-map-size));
     --hud-map-bottom: calc(var(--hud-map-size) + 72px);
     --hud-nav-top: calc(var(--hud-top) + var(--hud-map-bottom) + var(--hud-route-space, 0px) + var(--hud-task-space, 0px) + var(--hud-event-space, 0px) + 8px);
@@ -15,7 +18,7 @@
     --hud-strip-width: min(320px, var(--hud-strip-room));
     --hud-boss-top: calc(var(--hud-top) + 36px);
     --hud-boss-row: 0px;
-    --hud-boss-portrait-growth: 62px;
+    --hud-boss-portrait-growth: 34px;
     --hud-wave-row: 0px;
     --hud-tracker-top: calc(var(--hud-boss-top) + var(--hud-boss-row) + var(--hud-wave-row));
     --hud-stick: clamp(92px, 25dvw, 114px);
@@ -49,12 +52,41 @@
     max-width: var(--hud-strip-width); height: 28px; transform: none;
   }
   #game-root #boss-bar {
+    --boss-card-scale: 1;
+    --boss-portrait-scale: 1;
     top: var(--hud-boss-top); left: var(--hud-left); width: min(440px, var(--hud-strip-room));
     max-width: none; height: auto; min-width: 0; transform: none;
     margin: 0; padding: 3px 5px; gap: 4px;
   }
   #game-root #boss-bar #boss-bar-portrait,
-  #game-root #boss-bar.normal #boss-bar-portrait { --boss-portrait-edge: 88px; margin: 0; }
+  #game-root #boss-bar.normal #boss-bar-portrait { --boss-portrait-edge: 54px; margin: 0; }
+  /* Give the name its own line above the rank and level on a narrow
+     encounter card. Vitals, warnings and debuffs get the full width. */
+  @container target-card (max-width: 298px) {
+    #game-root #boss-bar #boss-bar-portrait,
+    #game-root #boss-bar.normal #boss-bar-portrait { grid-area: 1 / 1; --boss-portrait-edge: 46px; }
+    #game-root #boss-bar #boss-bar-main { display: contents; }
+    #game-root #boss-bar #boss-bar-head { grid-area: 1 / 2; margin: 0; }
+    #game-root #boss-bar #boss-bar-name {
+      flex-wrap: wrap; gap: 2px 4px; align-items: center; overflow: visible; font-size: 13px;
+    }
+    #game-root #boss-bar #boss-bar-name .bb-name {
+      display: block; flex: 0 0 100%; order: -1; overflow-wrap: anywhere; text-wrap: pretty;
+    }
+    #game-root #boss-bar #boss-bar-name .bb-lvl { display: block; font-size: 11px; }
+    #game-root #boss-bar #boss-bar-vitals { grid-column: 1 / -1; grid-template-columns: minmax(30px, 1fr) auto; gap: 4px; }
+    #game-root #boss-bar #boss-bar-life { font-size: 12px; }
+    #game-root #boss-bar :is(#boss-bar-cast, #boss-bar-warnings, #boss-bar-race, #class-playstyle-cue,
+        #boss-bar-debuffs, #boss-bar-target) {
+      grid-column: 1 / -1; grid-row: auto; margin-top: 0;
+    }
+    /* The debuff button precedes the portrait's details in source order. */
+    #game-root #boss-bar #boss-bar-debuffs { order: 1; }
+    #game-root #boss-bar #boss-bar-target { order: 2; }
+  }
+  @container target-card (max-width: 154px) {
+    #game-root #boss-bar #boss-bar-vitals { grid-template-columns: 1fr; }
+  }
   #game-root #wave-hud {
     top: calc(var(--hud-boss-top) + var(--hud-boss-row)); left: var(--hud-left);
     width: var(--hud-strip-width); min-width: 0; max-width: none; height: 50px;
@@ -206,7 +238,7 @@
    opens from the right, leaving the joystick on the uncovered side. */
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
   #game-root {
-    --hud-map-size: clamp(74px, 17dvw, 94px);
+    --hud-map-size: clamp(74px, 14dvw, 88px);
     --hud-nav-member-r: calc(var(--hud-right) + var(--hud-map-size) + 8px);
     --hud-res-right: calc(var(--hud-right) + 162px);
     --hud-nav-width: 294px;
@@ -294,4 +326,68 @@
 
 @media (max-width: 380px) {
   #game-root { --hud-boss-extra: 8px; }
+}
+
+/* The skill fan is a single control until a fight, target or manual tap.
+   Its open-state toggle takes the cancel slot and steps aside when aiming. */
+@media (pointer: coarse) {
+  #game-root[data-hud-mode="explore"]:not(.moves-open) #ability-buttons { display: none; }
+  #game-root[data-hud-mode="explore"] #hud-abilities {
+    --moves-r: calc(var(--pad-r) + var(--atk) + 9px);
+    position: fixed; z-index: 27; right: var(--moves-r); bottom: calc(var(--pad-b) + 8px);
+    display: grid; place-items: center; min-width: 52px; height: 48px; padding-inline: 7px;
+    background: var(--hud-shell); color: var(--hud-ivory); border: 1.5px solid var(--hud-gold);
+    border-radius: 17px; box-shadow: var(--hud-shadow); font: 900 12px/1 var(--font);
+    touch-action: manipulation; pointer-events: auto;
+  }
+  #game-root[data-hud-mode="explore"].moves-open #hud-abilities {
+    --moves-r: var(--pad-r); bottom: calc(var(--pad-b) + 190px); min-width: 46px; height: 44px;
+  }
+  #game-root[data-hud-mode="explore"].left-handed #hud-abilities { left: var(--moves-r); right: auto; }
+  #game-root[data-hud-mode="explore"]:has(#aim-cancel:not(.hidden)) #hud-abilities { display: none; }
+  #game-root #hud-abilities:focus-visible { outline: 3px solid var(--hud-gold); outline-offset: 2px; }
+  #game-root #hud-abilities:active { transform: translateY(2px); }
+  #game-root[data-hud-mode="combat"] #hp-bar.low { outline: 2px solid #ffb4a7; }
+  #game-root[data-hud-mode="gather"] #auto-seg .auto-pill[data-auto="gather"]:not(.on) {
+    box-shadow: inset 0 0 0 2px #278467;
+  }
+  /* Show real gains on the same card as the active node. The bottom
+     mint bar tracks the skill level, the icon ring still tracks a cast. */
+  #game-root.life-active #life-actions #life-current.lc-measuring {
+    position: relative;
+    grid-template: "ic txt" auto "ic st" auto "ic rate" auto / var(--lc-icon) minmax(0, 1fr);
+    align-content: center; gap: 1px 5px; padding: 0 7px 3px 4px;
+  }
+  #game-root.life-active #life-current.lc-measuring .lc-rate {
+    display: block; grid-area: rate; color: #285e55;
+    font: 850 11px/1.15 var(--font); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis;
+  }
+  #game-root.life-active #life-current.lc-measuring::after {
+    content: ""; position: absolute;
+    inset: auto 13px 2px; height: 3px; border-radius: 3px;
+    background: linear-gradient(to right, #207c64 var(--lc-level), #d3ddd5 var(--lc-level));
+  }
+  #game-root.life-active #life-current .lc-status { max-width: 100%; min-width: 0; }
+  #game-root.life-active #life-current .lc-status span { overflow: hidden; text-overflow: ellipsis; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root.life-active:has(#life-current.lc-measuring) { --pb-vit: 60px; }
+  #game-root.life-active #centre-hud #hp-bar { padding-inline: 7px; }
+  #game-root.life-active #life-actions #life-choose { width: 44px; height: 44px; }
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 370px) {
+  #game-root.life-active { --pb-life-hp: 108px; --lc-icon: 24px; --lc-target: 13px; }
+  #game-root.life-active #centre-hud #hp-bar .hpb-label { display: none; }
+  #game-root.life-active #life-current .lc-status { padding-inline: 3px; }
+  #game-root.life-active #life-current .lc-status i { display: none; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #game-root.life-active #life-actions #life-current.lc-measuring { height: 58px; }
+  #game-root.life-active #life-actions #life-choose { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  #game-root.life-active #life-choose :is(.lch-txt, .lch-chev) { display: none; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #game-root[data-hud-mode="explore"].moves-open #hud-abilities {
+    --moves-r: calc(var(--pad-r) + 202px); bottom: calc(var(--pad-b) + 116px);
+  }
 }

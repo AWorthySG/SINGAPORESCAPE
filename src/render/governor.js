@@ -126,11 +126,11 @@ export class FxGovernor {
  */
 export class BakeBudget {
   constructor(ms = 6, idle = 250, clock = () => performance.now()) {
-    this.ms = ms; this.idle = idle; this.clock = clock;
+    this.defaultMs = this.ms = ms; this.idle = idle; this.clock = clock;
     this.spent = 0; this.at = -Infinity;
   }
   /** A new frame: a fresh allowance. */
-  frame() { this.spent = 0; this.at = this.clock(); }
+  frame(ms = this.defaultMs) { this.ms = ms; this.spent = 0; this.at = this.clock(); }
   /** Whether a bake may run now. */
   ok() {
     if (this.spent >= this.ms && this.clock() - this.at >= this.idle) this.frame();

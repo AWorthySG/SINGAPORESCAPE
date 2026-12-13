@@ -7,10 +7,10 @@ function button(label, run) {
   return control;
 }
 
-export function bankKitPanel(game) {
+export function bankKitPanel(game, isFavourite = () => false) {
   const kits = game.bankKits ??= [];
   const panel = document.createElement('details'); panel.className = 'saved-setup bank-kits';
-  const heading = document.createElement('summary'); heading.textContent = 'Bank kits';
+  const heading = document.createElement('summary');
   const list = document.createElement('div'); list.className = 'saved-setup-list';
   const editor = document.createElement('div');
   const status = document.createElement('p'); status.setAttribute('role', 'status'); status.hidden = true;
@@ -18,11 +18,15 @@ export function bankKitPanel(game) {
   panel.append(heading, list, editor, status);
 
   function draw() {
+    heading.textContent = kits.length ? `Bank kits · ${kits.length} saved` : 'Bank kits · Save a set';
     list.replaceChildren();
     editor.replaceChildren();
     for (const [index, kit] of kits.entries()) {
       const row = document.createElement('div'); row.className = 'saved-setup-row';
       const name = document.createElement('strong'); name.textContent = kit.name;
+      const contents = document.createElement('small');
+      contents.textContent = kit.items.map(({ id, qty }) => `${qty.toLocaleString('en-GB')} × ${ITEMS[id].name}`).join(' · ');
+      name.append(contents);
       const restock = button('Restock', () => {
         const { moved, missing } = restockKit(game, kit);
         const needed = missing.map(({ id, qty }) => `${qty.toLocaleString()} × ${ITEMS[id].name}`).join(', ');
@@ -33,11 +37,24 @@ export function bankKitPanel(game) {
       list.append(row);
     }
     const add = button('New kit', () => edit(-1)); add.disabled = kits.length >= BANK_KIT_LIMIT;
-    list.append(add);
+    const starred = button('From favourites', () => {
+      const ids = [...new Set([...game.inventory.slots, ...game.bank.items]
+        .filter((slot) => slot && isFavourite(slot.id)).map(({ id }) => id))];
+      if (!ids.length) {
+        tell('Hold an item in the bank or bag and add it to your favourites first.');
+        return;
+      }
+      const items = ids.slice(0, KIT_ITEM_LIMIT).map((id) => ({ id, qty: game.inventory.count(id) || 1 }));
+      edit(-1, items);
+      tell((ids.length > KIT_ITEM_LIMIT ? `First ${KIT_ITEM_LIMIT} favourites shown. ` : '') +
+        'Review the target amounts. Restock withdraws only what is missing from your bag.');
+    });
+    starred.disabled = add.disabled;
+    list.append(add, starred);
     return add;
   }
 
-  function edit(index) {
+  function edit(index, template) {
     const existing = kits[index];
     const name = document.createElement('input'); name.type = 'text'; name.maxLength = 40; name.placeholder = 'Kit name';
     name.setAttribute('aria-label', 'Kit name'); name.value = existing?.name || '';
@@ -74,7 +91,7 @@ export function bankKitPanel(game) {
       kits.splice(index, 1); game.saveSoon = true; tell(`${existing.name} deleted.`); cancel();
     }));
     editor.replaceChildren(name, rows, actions);
-    for (const entry of existing?.items || [{}]) addRow(entry);
+    for (const entry of existing?.items || template || [{}]) addRow(entry);
     tell(''); name.focus();
   }
   draw();

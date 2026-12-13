@@ -63,7 +63,7 @@ import { moralDialogue, MORAL_BY_ID, MORAL_EVENTS, moralCoins } from '../data/mo
 import { ALL_MONSTER_IDS as MONSTER_IDS, ALL_BOSS_IDS as BOSS_IDS, getNpc, rankOf } from '../data/npcs.js';
 import { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor } from '../data/bossWeapons.js';
 import { levelProgress, xpToNext, maxLevelFor } from '../data/xp.js';
-import { stackLabel, capitalize, formatNumber, shortNumber, aOrAn } from '../core/utils.js';
+import { stackLabel, capitalize, formatNumber, shortNumber, hudNumber, aOrAn } from '../core/utils.js';
 import { RHYTHM_MAX, levelBonuses, playerMagicVsNpc } from '../game/combat.js';
 import { CHI, chiStacks } from '../game/monk.js';
 import { PROFESSION_MAX, PROFESSION_RESOURCE, professionPoints } from '../game/professionCombat.js';
@@ -108,7 +108,7 @@ import { combatStatGuideHTML } from './combatstatguide.js';
 import { gearWorthNotes, gearSwapWorth, fmtWorth, worthTable } from '../game/statworth.js';
 import { openCodex, monsterAtScreen, openCompendium } from './codexui.js';
 import { setLinkedText } from './links.js';   // names that open their encyclopedia entry
-import { openEntry } from './encyclopediaui.js';
+import { openEntry, openSearch } from './encyclopediaui.js';
 import { openPestOfficer, contractTrackerRows, stewardLineHTML, cullingInvOptions } from './cullingui.js';
 import { openMuseum } from './museumui.js';
 import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice, eventDestination } from './worldeventsui.js';
@@ -154,7 +154,7 @@ import { CmdSearch } from './cmdsearch.js';
 import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
-import { settingCommand, SETTING_NOTES, GRAPHICS_PRESET_NAMES, contentPackSettings, graphicsPreset, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
+import { settingCommand, SETTING_NOTES, graphicsControl, contentPackSettings, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { depthRequested, keepDepth } from '../render/depthview.js';
@@ -257,7 +257,7 @@ export const PANEL_TABS = {
   quests: ['quests', 'achievements', 'story'],
   settings: ['settings'],
 };
-const SUBTAB_LABELS = { inventory: 'Bag', equipment: 'Worn gear', combat: 'Active skills', prayer: 'Blessings', stats: 'Combat stats', passives: 'Class passives', quests: 'Quests', achievements: 'Awards', story: 'Story', regions: 'Regions' };
+const SUBTAB_LABELS = { inventory: 'Bag', equipment: 'Worn gear', combat: 'Abilities', prayer: 'Blessings', stats: 'Stats', passives: 'Passives', quests: 'Quests', achievements: 'Awards', story: 'Story', regions: 'Regions' };
 /** The tab that holds a view ('prayer' -> 'combat'). */
 export const tabOfView = (view) => Object.keys(PANEL_TABS).find((t) => PANEL_TABS[t].includes(view)) || null;
 const PANEL_VIEW_ORDER = Object.values(PANEL_TABS).flat();
@@ -427,16 +427,15 @@ export class UI {
       this._touchLayout = matchMedia('(pointer: coarse)');
       this._touchLandscape = matchMedia('(pointer: coarse) and (orientation: landscape)');
       this._shortPortrait = matchMedia('(pointer: coarse) and (orientation: portrait) and (max-height: 680px)');
-      this._shortPortrait.addEventListener?.('change', () => {
-        if (this._shortPortrait.matches) {
-          this._fullForBag();
-          syncPanelControls(this.el.sidepanel);
-        }
-      });
       const compact = matchMedia(COMPACT_MENU);
-      const set = () => this.el.sidepanel.classList.toggle('compact-ui', compact.matches);
+      const set = () => {
+        this.el.sidepanel.classList.toggle('compact-ui', compact.matches);
+        if (!this._collapse) return;
+        this._fullForBag();
+        syncPanelControls(this.el.sidepanel);
+      };
       set();
-      compact.addEventListener?.('change', set);
+      for (const media of [compact, this._shortPortrait, this._touchLandscape]) media.addEventListener?.('change', set);
     }
     this._initCollapsibles();
 
@@ -668,6 +667,8 @@ export class UI {
     onRedraw(this, 'tick', () => {
       const bar = this._eqBestBar;
       if (bar && !this._panelHidden(bar) && this._equipBestEffects !== gearEffectsKey(this.game)) this._updateEquipBestBar(bar);
+      if (this._touchLayout?.matches && this._panelView === 'skills' && this.game.playMs >= this._nextSkillPace
+        && !this._panelHidden(this.el.skillsGrid)) this._renderSkillPace();
     });
     this.bus.on('achievement', () => this._soon('achievements', () => this.renderAchievementPanel()));
     // The Stats tab: anything that changes a final stat redraws it (a few times a second at most),
@@ -1118,7 +1119,8 @@ export class UI {
         if (e.target.closest?.('.trk-craft-plan')) { openCraftingTracker(this); return; }
         if (e.target.closest?.('.trk-more')) { this.openObjectivePicker(); return; }
         if (!e.target.closest?.('.trk-fold')) return;
-        this._trkFolded = !this._trkFolded;
+        this._trkFolded = !el.classList.contains('folded');
+        if (this.compactHud) this.compactHud.trackerPinned = !this._trkFolded;
         saveTrackerFolded(this._trkFolded);
         this.renderTracker();
       });
@@ -1126,7 +1128,8 @@ export class UI {
     // Redrawn every tick, but only rewritten when it reads differently (a
     // rewrite costs a style and layout pass even when nothing changed).
     const visible = this._trkVisible.map(({ id, html }) => `<div data-trk-id="${escapeHtml(id)}"${id === mainId ? ' class="trk-primary"' : ''}>${html}</div>`);
-    const html = trackerHTML(rows.map((row) => row.html), this._trkFolded, { visible, starter: starterCard });
+    const folded = this._trkFolded || this.compactHud?.foldObjectives(this._trkVisible, starterCard);
+    const html = trackerHTML(rows.map((row) => row.html), folded, { visible, starter: starterCard });
     if (html !== this._trkHTML) {
       const active = el.ownerDocument?.activeElement;
       const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-multiple', 'trk-next', 'trk-craft-plan', 'trk-boss', 'bt-stop', 'trk-event-go', 'trk-direct-go'].find((cls) => active.classList.contains(cls));
@@ -1144,8 +1147,8 @@ export class UI {
       }
     }
     el.classList.toggle('hidden', rows.length === 0);
-    el.classList.toggle('folded', !!this._trkFolded);
-    el.classList.toggle('starter-objective', starterCard && !this._trkFolded);
+    el.classList.toggle('folded', !!folded);
+    el.classList.toggle('starter-objective', starterCard && !folded);
   }
 
   openObjectivePicker() {
@@ -1294,6 +1297,7 @@ export class UI {
       const foldingPanel = key === 'panel' && collapsed && !panel.classList.contains('collapsed');
       if (key === 'panel') this.xpHud?.closeTip();
       if (foldingPanel) this.winMem?.panelFold();
+      if (foldingPanel && this._bagSelection) { this._bagSelection = null; this._invStale = true; }
       const focusMenu = foldingPanel && panel.contains(panel.ownerDocument?.activeElement);
       const focusLog = key === 'chat' && collapsed && panel.ownerDocument?.activeElement && panel.contains(panel.ownerDocument.activeElement);
       // A phone's sheet slides away rather than vanishing (motion.js; the panel folds at once).
@@ -1458,28 +1462,30 @@ export class UI {
       const enabled = () => snap ? portrait.matches || sidePanel.matches : phone.matches;
       let start = null, d = 0, up = 0;
       const move = (e) => {
-        if (!start) return;
+        if (!start || e.pointerId !== start.id) return;
         const raw = side() ? e.clientX - start.x : e.clientY - start.y;
         d = Math.max(0, raw);
-        up = snap && !side() ? Math.max(0, -raw) : 0;
+        up = snap ? Math.max(0, -raw) : 0;
         // Only a real drag takes the pointer: capturing it on pointerdown
         // would steer a plain tap's events to the grip as well.
         if ((d >= 6 || up >= 6) && !start.captured) { start.captured = true; start.grip.setPointerCapture?.(e.pointerId); }
         sheet.style.transform = side() ? `translateX(${d}px)` : `translateY(${d}px)`;
         if (snap && !side()) sheet.style.height = up ? `${Math.min(start.h + up, (globalThis.innerHeight || 800) * 0.85)}px` : '';
+        if (snap && side()) sheet.style.width = up ? `min(${start.h + up}px, 92dvw, 572px)` : '';
       };
-      const end = () => {
-        if (!start) return;
+      const end = (e) => {
+        if (!start || e.pointerId !== start.id) return;
         const tap = d < 6 && up < 6 && start.handle;
         const h = start.h;
         start = null;
         sheet._dragD = d;   // a sheet let go part-way down slides away from there (motion.js)
         sheet.style.transition = ''; sheet.style.transform = ''; sheet.style.height = '';
-        if (snap && !side() && !tap) {
+        if (snap && side()) sheet.style.width = '';
+        if (e.type === 'pointercancel') { d = up = sheet._dragD = 0; return; }
+        if (snap && !tap) {
           const to = sheetSnap({ full: sheet.classList.contains('sheet-full'), dy: d || -up, h });
           if (to === 'full' || to === 'half') {
-            sheet.classList.toggle('sheet-full', to === 'full');
-            syncPanelControls(sheet);
+            this._setSheetSize(to === 'full');
           } else if (to === 'close') close();
         } else if (d > 70 || tap) close();
         d = 0; up = 0; sheet._dragD = 0;
@@ -1488,20 +1494,21 @@ export class UI {
         if (!g) continue;
         g.addEventListener('pointerdown', (e) => {
           // Anything pressable in the header (fold, close) keeps its own taps.
-          if (!enabled() || !isOpen() || !sheetDragStarts(e.target)) return;
-          start = { x: e.clientX, y: e.clientY, handle: g.classList.contains('sheet-handle'), grip: g, captured: false, h: sheet.getBoundingClientRect?.().height || 0 };
-          d = 0;
+          if (start || !enabled() || !isOpen() || !sheetDragStarts(e.target)) return;
+          const bounds = sheet.getBoundingClientRect?.();
+          start = { id: e.pointerId, x: e.clientX, y: e.clientY, handle: g.classList.contains('sheet-handle'), grip: g,
+            captured: false, h: (side() ? bounds?.width : bounds?.height) || 0 };
+          d = up = 0;
           sheet.style.transition = 'none';
         });
         g.addEventListener('pointermove', move);
         g.addEventListener('pointerup', end);
-        g.addEventListener('pointercancel', () => { d = 0; end(); });
+        g.addEventListener('pointercancel', end);
       }
     };
     const panel = this.el.sidepanel;
     panel?.querySelector('#panel-expand')?.addEventListener('click', () => {
-      panel.classList.toggle('sheet-full');
-      syncPanelControls(panel);
+      this._setSheetSize(!panel.classList.contains('sheet-full'));
     });
     wire(panel, [panel?.querySelector('.sheet-handle'), this.el.panelHead],
       () => this._collapseApply?.panel?.(true), () => !panel.classList.contains('collapsed'), true);
@@ -1578,6 +1585,10 @@ export class UI {
     this.xpHud?.closeTip();
     const tab = tabOfView(view) || view;
     const previous = this._panelView;
+    if (previous === 'inventory' && view !== previous && this._bagSelection) {
+      this._bagSelection = null;
+      this._invStale = true;
+    }
     const previousScroll = this.winMem ? this.winMem.panelTop() : document.getElementById('panel-body')?.scrollTop;
     this._panelView = view;
     if (tab !== tabOfView(previous)) this._fullForBag();
@@ -1611,12 +1622,27 @@ export class UI {
     }
   }
 
-  /** Open taller on short phones and for long lists. Once reduced, keep
-   *  that height when moving between views on the same tab. */
+  _sheetKey() {
+    const tab = tabOfView(this._panelView) || this._panelView || 'inventory';
+    return (this._touchLandscape?.matches ? 'landscape-' : 'portrait-') + tab;
+  }
+
+  _setSheetSize(full) {
+    const sizes = this._collapse.sheets ||= {};
+    sizes[this._sheetKey()] = full;
+    this._saveCollapse();
+    this.el.sidepanel.classList.toggle('sheet-full', full);
+    syncPanelControls(this.el.sidepanel);
+    this.lane?.placeSoon?.();
+  }
+
+  /** Each tab keeps its own height in portrait and width in landscape. */
   _fullForBag() {
     const p = this.el?.sidepanel;
     if (!p || p.classList.contains('collapsed') || !p.classList.contains('compact-ui')) return;
-    if (this._shortPortrait?.matches || ['inventory', 'equipment', 'skills'].includes(this._panelView)) p.classList.add('sheet-full');
+    const saved = this._collapse?.sheets?.[this._sheetKey()];
+    const tall = !this._touchLandscape?.matches && (this._shortPortrait?.matches || ['inventory', 'equipment', 'skills'].includes(this._panelView));
+    p.classList.toggle('sheet-full', saved ?? tall);
   }
 
   /** True while `el`, inside a side-panel view, can't be seen: the panel is
@@ -1637,6 +1663,7 @@ export class UI {
     else if (this._equipBestStale) this._refreshEquipBestBar();
     if (this._combatStale) draw('renderCombatPanel');
     if (this._skillsStale) draw('renderSkills');
+    else if (this._panelView === 'skills' && !this._panelHidden(this.el.skillsGrid)) this._renderSkillPace();
     if (this._questStale) draw('renderQuestPanel');
     if (this._achStale) draw('renderAchievementPanel');
     if (this._alignStale) draw('renderAlignment');
@@ -1647,6 +1674,21 @@ export class UI {
     const row = document.getElementById('panel-subtabs');
     if (!row) return;
     const views = PANEL_TABS[tab] || [], combat = tab === 'combat';
+    if (tab === 'quests' && !this._journalSearch) {
+      const search = this._journalSearch = document.createElement('button');
+      search.type = 'button';
+      search.className = 'journal-find-all';
+      search.innerHTML = '<img src="assets/icons/ui-search.webp" alt="" width="22" height="22"><span>Search quests, monsters, items &amp; awards</span>';
+      search.setAttribute('aria-haspopup', 'dialog');
+      search.addEventListener('click', () => {
+        openSearch(this, this._ency?.search?.query || '');
+        const input = this.el.modalBody?.querySelector('[data-search="all"]');
+        input?.focus();
+        input?.select();
+      });
+      row.after(search);
+    }
+    if (this._journalSearch) this._journalSearch.hidden = tab !== 'quests';
     row.classList.toggle('hidden', views.length < 2);
     if (row.dataset.tab !== tab) {
       row.dataset.tab = tab;
@@ -2004,6 +2046,10 @@ export class UI {
         const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
         const filter = select?.value;
         const active = terms.length > 0 || !!filter;
+        if (view === 'equipment') {
+          panel.classList.toggle('gear-filtered', active);
+          this._syncGearFilterLabel?.();
+        }
         const groups = new Set();
         let visible = 0;
         for (const row of list.querySelectorAll(selector)) {
@@ -2024,6 +2070,27 @@ export class UI {
     tools._apply();
   }
 
+  // Share favourite item designs across the Bag and bank on this device.
+  // A favourite is a shortcut only. It never consumes, moves or sells items.
+  isBagFavourite(id) {
+    if (!this._bagFavourites) {
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem('ss_bag_favourites')); } catch {}
+      this._bagFavourites = new Set(Array.isArray(saved) ? saved.filter(s => typeof s === 'string') : []);
+    }
+    return this._bagFavourites.has(id);
+  }
+
+  setBagFavourites(ids, on) {
+    for (const id of ids) {
+      if (this.isBagFavourite(id) === on) continue;
+      if (on) this._bagFavourites.add(id);
+      else this._bagFavourites.delete(id);
+    }
+    try { localStorage.setItem('ss_bag_favourites', JSON.stringify([...this._bagFavourites])); } catch {}
+    this.renderInventory();
+  }
+
   _buildInvBar() {
     if (this._invTools) return;
     const search = document.getElementById('inv-search'), filter = document.getElementById('inv-filter');
@@ -2034,6 +2101,43 @@ export class UI {
     clear.textContent = 'Clear all filters';
     this._invTools = { search, filter, empty, clear };
     const changed = () => { this._dropTips(); this.renderInventory(); };
+    filter.add(new Option('Favourites', 'favourites'), 1);
+    const actions = document.createElement('div');
+    actions.className = 'bag-shortcuts';
+    actions.innerHTML = '<button type="button" data-filter="favourites">★ Favourites</button>'
+      + '<button type="button" data-filter="gear">Gear</button><button type="button" data-filter="food">Food</button>'
+      + '<button type="button" data-select>Select</button>'
+      + '<button type="button" data-fave="yes" hidden>★ Add</button><button type="button" data-fave="no" hidden>Remove ★</button>'
+      + '<button type="button" data-cancel hidden>Cancel</button>';
+    empty.before(actions);
+    actions.addEventListener('click', (e) => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      const { filter: category, fave, select } = button.dataset;
+      if (category) filter.value = filter.value === category ? 'all' : category;
+      else if (select != null) this._bagSelection = new Set();
+      else {
+        const ids = this._bagSelection;
+        this._bagSelection = null;
+        if (fave && ids?.size) return this.setBagFavourites(ids, fave === 'yes');
+      }
+      changed();
+    });
+    this._invTools.sync = () => {
+      const selected = this._bagSelection;
+      for (const b of actions.querySelectorAll('[data-filter]')) {
+        b.hidden = !!selected;
+        setAttr(b, 'aria-pressed', filter.value === b.dataset.filter);
+      }
+      actions.querySelector('[data-select]').hidden = !!selected;
+      actions.querySelector('[data-cancel]').hidden = !selected;
+      for (const b of actions.querySelectorAll('[data-fave]')) {
+        b.hidden = !selected;
+        b.disabled = !selected?.size;
+        if (selected) setText(b, (b.dataset.fave === 'yes' ? '★ Add' : 'Remove ★') + ` (${selected.size})`);
+      }
+      this.el.inventory.classList.toggle('selecting', !!selected);
+    };
     clear.addEventListener('click', (event) => {
       search.value = '';
       filter.value = 'all';
@@ -2063,17 +2167,18 @@ export class UI {
   // Cells are created once per slot (with listeners that read the slot live)
   // and only re-painted when that slot's contents actually change.
   renderInventory() {
-    this._buildInvBar();
     const grid = this.el.inventory;
     // While the bag can't be seen (the panel folded, as it mostly is on a phone,
     // or another tab open) just note it is out of date: every pickup redrew
     // hundreds of hidden cells, and a whole seam or a busy fight brings many.
     // It catches up when shown (_showPanelView, and unfolding the panel).
-    if (this._invCells?.length && (this.el.sidepanel?.classList?.contains('collapsed') || grid?.closest?.('.panel-view')?.classList.contains('hidden'))) {
+    if (this._panelHidden(grid)) {
       this._invStale = true;
       return;
     }
     this._invStale = false;
+    this._buildInvBar();
+    this._invTools?.sync();
     const slots = this.game.inventory.slots;
     const filter = this._invTools?.filter.value || 'all';
     const query = this._invTools?.search.value.trim().toLowerCase() || '';
@@ -2123,18 +2228,20 @@ export class UI {
       const cell = cells[i];
       const item = s && getItem(s.id);
       const tackle = s && (query || filter === 'tackle') && tackleForItem(s.id);
+      const favourite = !!s && this.isBagFavourite(s.id);
+      const picked = s && this._bagSelection?.has(s.id);
       const category = s && filter !== 'all' ? (filter === 'tackle' && tackle ? 'tackle' : itemCategory(s.id)) : '';
       const label = query && s ? (qualityName(s.id, s.q) + (tackle ? ` fishing tackle ${TACKLE[tackle].name}` : '')).toLowerCase() : '';
-      const show = !filtering || !!s && (filter === 'all' || (category === 'coins' ? 'other' : category) === filter)
+      const show = !filtering || !!s && (filter === 'favourites' ? favourite : filter === 'all' || (category === 'coins' ? 'other' : category) === filter)
         && words.every((word) => label.includes(word));
       if (cell.hidden === show) cell.hidden = !show;
       if (!show) continue;
       if (s) filled.push(cell);
       const selected = s && s.id === selectedTackle;
-      const identity = s ? `${s.id}|${s.qty}|${s.q || ''}|${selected}` : 'empty';
+      const identity = s ? `${s.id}|${s.qty}|${s.q || ''}|${selected}|${favourite}|${picked}` : 'empty';
       if (cell._identity === identity) continue;
       cell._identity = identity;
-      cell.className = 'inv-slot' + (s ? ' filled' : '');
+      cell.className = 'inv-slot' + (s ? ' filled' : '') + (favourite ? ' bag-favourite' : '') + (picked ? ' bag-picked' : '');
       cell.disabled = !s;
       cell.removeAttribute('aria-pressed');
       if (!s) {
@@ -2146,8 +2253,9 @@ export class UI {
       }
       const type = bagItemType(item);
       cell.dataset.bagType = type.id;
-      if (type.id === 'tackle') cell.setAttribute('aria-pressed', String(selected));
-      cell.setAttribute('aria-description', type.id === 'tackle' ? (selected ? 'Selected for fishing' : 'Use for fishing') : type.label);
+      if (this._bagSelection || type.id === 'tackle') cell.setAttribute('aria-pressed', String(this._bagSelection ? picked : selected));
+      const action = this._bagSelection ? 'Select this item type' : type.id === 'tackle' ? (selected ? 'Selected for fishing' : 'Use for fishing') : type.label;
+      cell.setAttribute('aria-description', (favourite ? 'Favourite. ' : '') + action);
       const name = qualityName(s.id, s.q);
       cell.setAttribute('aria-label', s.qty === 1 ? name : `${name}, ${s.qty.toLocaleString('en-SG')}`);
     }
@@ -2155,9 +2263,10 @@ export class UI {
     const empty = this._invTools?.empty;
     if (empty) {
       empty.hidden = filled.length > 0;
-      if (!filled.length && this._invTools.noMatch !== filtering) {
-        this._invTools.noMatch = filtering;
-        empty.textContent = filtering ? 'No items match. Try another name or category.' : 'Your bag is empty.';
+      const noMatch = filter + ':' + !!query;
+      if (!filled.length && this._invTools.noMatch !== noMatch) {
+        this._invTools.noMatch = noMatch;
+        empty.textContent = filter === 'favourites' && !query ? 'No favourites here yet. Hold an item or use Select to add favourites.' : filtering ? 'No items match. Try another name or category.' : 'Your bag is empty.';
         if (filtering) empty.appendChild(this._invTools.clear);
       }
     }
@@ -2189,6 +2298,11 @@ export class UI {
   _invDefault(i) {
     const s = this.game.inventory.slotAt(i);
     if (!s) return;
+    if (this._bagSelection) {
+      if (!this._bagSelection.delete(s.id)) this._bagSelection.add(s.id);
+      this.renderInventory();
+      return;
+    }
     const tackle = tackleForItem(s.id);
     if (tackle) return this.game.setFishingTackle(tackle);
     const item = getItem(s.id);
@@ -2225,6 +2339,7 @@ export class UI {
   _invOptions(i) {
     const s = this.game.inventory.slotAt(i);
     if (!s) return [];
+    if (this._bagSelection) return [{ label: this._bagSelection.has(s.id) ? 'Deselect' : 'Select', fn: () => this._invDefault(i) }];
     const item = getItem(s.id);
     const opts = [];
     const tackle = tackleForItem(s.id);
@@ -2293,6 +2408,8 @@ export class UI {
       if (this.game.inventory.count(s.id) > 1) opts.push({ label: isBone(s.id) ? 'Offer all for points' : 'Offer all at monument', target: item.name, fn: () => offer(Infinity) });
       opts.push({ label: 'Open monument', target: item.name, fn: () => this.openOfferingShrine() });
     }
+    const favourite = this.isBagFavourite(s.id);
+    opts.push({ label: favourite ? 'Remove from favourites' : '★ Add to favourites', fn: () => this.setBagFavourites([s.id], !favourite) });
     opts.push({ label: 'Discard', target: item.name, fn: () => this.game.discardItem(i, (n) => typeof confirm === 'function'
       && confirm(`Permanently discard ${n.toLocaleString('en-GB')} × ${qualityName(s.id, s.q)}?`)) });
     opts.push({ label: 'Where to get', target: item.name, fn: () => openItemSourcePanel(this, s.id) });
@@ -2363,7 +2480,7 @@ export class UI {
     // Out of sight (the panel folded, or the Bag showing) it only notes it is
     // out of date: every kill's gear mastery rebuilt it unseen. It catches up
     // when it shows (_catchUpPanels).
-    if (this._equipDrawn && this._panelHidden(layout)) { this._equipStale = true; return; }
+    if (this._panelHidden(layout)) { this._equipStale = true; return; }
     const shown = this._equipShown || (this._equipShown = new Map());
     const animate = this._equipDrawn && !this._equipStale;
     const lastFocus = document.activeElement;
@@ -2375,10 +2492,22 @@ export class UI {
     const equipment = this.game.equipment;
     const worn = EQUIP_SLOTS.filter((s) => equipment.get(s));
     const indicators = new Map(worn.map((slot) => [slot, wornIndicators(this.game, slot)]));
-    layout.innerHTML = worn.some((slot) => indicators.get(slot)) ? wornKeyHTML : '';
+    const legend = layout.querySelector('.eq-key');
+    if (!worn.some((slot) => indicators.get(slot))) legend?.remove();
+    else if (!legend) layout.insertAdjacentHTML('afterbegin', wornKeyHTML);
+    // Keep unchanged tiles (and their touch handlers and focus) in place.
+    // Mastery advances frequently, but a visible rank rarely changes.
+    const cells = this._wornCells ||= new Map();
     for (const slot of EQUIP_LAYOUT) {
       const id = this.game.equipment.get(slot);
+      const info = indicators.get(slot);
+      const q = info ? info.q : equipment.qualityIn(slot);
+      const old = cells.get(slot);
+      const signature = slot === 'ammo' ? null : [id, q, this.game.jobClass, info?.copy, info?.description, id && glyphSig(this.game, id)].join('|');
+      if (signature && old?._wornSignature === signature) continue;
       const cell = document.createElement('button');
+      cell._wornSignature = signature;
+      cells.set(slot, cell);
       cell.type = 'button';
       cell.dataset.slot = slot;
       cell.setAttribute('aria-haspopup', 'dialog');
@@ -2387,12 +2516,10 @@ export class UI {
       cell.addEventListener('keydown', (e) => { if (e.key === ' ') e.stopPropagation(); });
       if (slot === 'ammo') {
         this._ammoCell(cell);
-        layout.appendChild(cell);
+        if (old) old.replaceWith(cell); else layout.appendChild(cell);
         if (focusSlot === slot) cell.focus({ preventScroll: true });
         continue;
       }
-      const info = indicators.get(slot);
-      const q = info ? info.q : equipment.qualityIn(slot);
       const previous = shown.get(slot);
       const key = id ? `${id}|${q || ''}` : '';
       shown.set(slot, key);
@@ -2418,7 +2545,7 @@ export class UI {
         cell.textContent = gearSlotLabel(slot, this.game.jobClass);
         cell.setAttribute('aria-label', `${cell.textContent}, empty. Choose gear from your bag`);
       }
-      layout.appendChild(cell);
+      if (old) old.replaceWith(cell); else layout.appendChild(cell);
       if (animate && key && previous !== key && receiptCount < 4) {
         equipIn(cell.firstElementChild, this.game);
         receiptCount++;
@@ -2525,7 +2652,7 @@ export class UI {
       bar = this._eqBestBar = document.createElement('div');
       bar.className = 'eq-bestbar';
       // Beside it, every safe upgrade on what you wear in one go (smartgearui.js).
-      bar.innerHTML = `<button type="button" class="bestiary-open gear-guide-open eq-best">${inlineIcon(tabIconSVG('equipment', 18))} Equip best in slot <span class="eq-best-n hidden"></span></button>`
+      bar.innerHTML = `<button type="button" class="bestiary-open gear-guide-open eq-best">${inlineIcon(tabIconSVG('equipment', 18))} <span>Equip best<span class="eq-long"> in slot</span></span> <span class="eq-best-n hidden"></span></button>`
         + '<button type="button" class="bestiary-open gear-guide-open eq-improve"></button>'
         + '<button type="button" class="bestiary-open gear-guide-open eq-loadouts">Loadouts</button>'
         + '<div class="eq-best-purpose as-seg" role="group" aria-labelledby="eq-best-purpose-label">'
@@ -2540,8 +2667,31 @@ export class UI {
       const rationale = bar.querySelector('.eq-best-rationale');
       best.setAttribute('aria-describedby', 'eq-best-rationale');
       const choices = bar.querySelectorAll('[data-equip-purpose]');
+      const panel = layout.closest('.panel-view');
+      const controls = panel?.querySelector('[data-list-controls="equipment"]');
+      if (controls) {
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'gear-filter-toggle';
+        controls.id = 'gear-search-tools';
+        bar.querySelector('.eq-best-purpose').id = 'gear-purpose-tools';
+        toggle.setAttribute('aria-controls', 'gear-search-tools gear-purpose-tools eq-best-rationale');
+        this._syncGearFilterLabel = () => {
+          const full = panel.classList.contains('gear-options');
+          const active = panel.classList.contains('gear-filtered');
+          const purpose = EQUIP_BEST_AIMS[this._equipBestPurpose || 'general'][0];
+          setText(toggle, `${purpose} · ${active ? 'Filters on' : 'Search & purpose'} ${full ? '▴' : '▾'}`);
+          setAttr(toggle, 'aria-expanded', full);
+        };
+        toggle.addEventListener('click', () => {
+          panel.classList.toggle('gear-options');
+          this._syncGearFilterLabel();
+        });
+        controls.before(toggle);
+      }
       const selectPurpose = (purpose) => {
         this._equipBestPurpose = purpose;
+        this._syncGearFilterLabel?.();
         for (const option of choices) {
           const selected = option.dataset.equipPurpose === purpose;
           option.classList.toggle('active', selected);
@@ -2566,7 +2716,7 @@ export class UI {
     this._updateEquipBestBar(bar);
     // It pins just under the Bag / Gear switch, which is pinned too: measured
     // after the browser's own layout (next frame), so this forces none.
-    if (typeof requestAnimationFrame === 'function') requestGameFrame(() => {
+    if (!this._touchLayout?.matches && typeof requestAnimationFrame === 'function') requestGameFrame(() => {
       const pb = document.getElementById('panel-body'), st = document.getElementById('panel-subtabs');
       if (!pb || !bar.isConnected) return;
       const pad = parseFloat(getComputedStyle(pb).paddingTop) || 0;
@@ -3441,6 +3591,7 @@ export class UI {
         setText(row.golden, lit ? '✨ Golden hours now: +50% XP' : `Golden hours: ${windowLabel(row.id)}`);
       }
     }
+    this._renderSkillPace();
     if (changedLevel && this.el.skillsTotal) this.el.skillsTotal.innerHTML = this._skillsBanner(rows);
     if (codex) {
       const L = g.learning, dailyReady = !L.dailyDone(g.todayKey());
@@ -3453,6 +3604,20 @@ export class UI {
       }
     }
     this.renderAlignment();
+  }
+
+  /** Read the HUD's rolling XP history, including when the HUD itself is off.
+   *  Let rates decay while this sheet is open even if the player stops. */
+  _renderSkillPace() {
+    if (!this._skillsPanel || !this._touchLayout?.matches) return;
+    const now = this.game.playMs ?? gameNow();
+    this._nextSkillPace = now + 15000;
+    for (const row of this._skillsPanel.rows) {
+      const rate = this.xpHud?.track?.ratePerHour(row.id, now);
+      const next = xpToNext(row.xp, row.maxLevel);
+      const progress = next > 0 ? `${hudNumber(next)} XP to next` : 'Max level';
+      setText(row.pace, rate ? `${progress} · ${hudNumber(rate)} XP/h` : progress);
+    }
   }
 
   /** The Skills tab's petrol summary (sidepanelviews.css): total level, how
@@ -3471,6 +3636,25 @@ export class UI {
   /** Mount the Skills controls once so ticks keep their focus and tooltip. */
   _buildSkillsGrid(grid) {
     this._initSkillJumps(grid);
+    const controls = grid.closest('.panel-view')?.querySelector('[data-list-controls="skills"]');
+    if (controls) {
+      const details = document.createElement('button');
+      details.type = 'button';
+      details.className = 'skill-details-toggle';
+      details.setAttribute('aria-controls', 'skills-grid');
+      const show = (expanded) => {
+        setAttr(details, 'aria-expanded', expanded);
+        setText(details, expanded ? 'Compact' : 'Details');
+        grid.classList.toggle('skill-expanded', expanded);
+      };
+      show(!!this._collapse?.skillDetails);
+      details.addEventListener('click', () => {
+        this._collapse.skillDetails = !this._collapse.skillDetails;
+        show(this._collapse.skillDetails);
+        this._saveCollapse();
+      });
+      controls.appendChild(details);
+    }
     // One labelled row per skill (icon, name, what it's for, level), grouped
     // into Combat / Gathering / Production / Other. The skills come first; the
     // perk and Resources links follow as one row of small chips under them
@@ -3533,13 +3717,13 @@ export class UI {
           `<span class="skill-icon">${skillIconSVG(sk.id, 44)}</span>` +
           `<span class="skill-text"><b class="skill-name">${sk.name}</b><span class="skill-desc">${sk.desc || ''}</span>` +
           (tags ? `<span class="skill-tags">${tags}</span>` : '') +
-          '<span class="skill-xp" aria-hidden="true"><span class="xp-bar"></span></span></span>' +
+          '<span class="skill-pace"></span><span class="skill-xp" aria-hidden="true"><span class="xp-bar"></span></span></span>' +
           '<span class="skill-lvl"><span class="skill-level-label">Lvl</span><span class="cur"></span></span>';
         const maxLevel = maxLevelFor(sk.id);
         const q = (selector) => cell.querySelector(selector);
         rows.push({
           id: sk.id, cell, maxLevel, xp: null, level: null, lit: null,
-          levelText: q('.cur'), bar: q('.xp-bar'), ranks: q('.perk-ranks'),
+          levelText: q('.cur'), bar: q('.xp-bar'), pace: q('.skill-pace'), ranks: q('.perk-ranks'),
           life: q('.life-perk'), slayer: q('.slayer-perk'), golden: q('.golden'),
         });
         this._tip(cell, () => {
@@ -4131,15 +4315,19 @@ export class UI {
         <div class="cb-combat-level"><b></b><span>Combat level</span></div>
       </div>
     </section>
+    <details class="cb-setup">
+      <summary>Combat settings</summary>
+      <section class="cb-utility" aria-label="Combat controls">
+        <label class="auto-retal combat-card"><span class="cb-retal-text">Auto retaliate</span><input type="checkbox" id="auto-retal-cb" role="switch"><span class="cb-switch" aria-hidden="true"></span></label>
+        <button type="button" class="cb-nav cb-auto-options">Auto Battle settings</button>
+      </section>
+    </details>
     <section class="cb-active-skills combat-card" hidden aria-label="Active skills for your equipped weapon"></section>
     <dl class="cb-metrics combat-card">
       <div class="cb-metric cb-weapon"><dt>Equipped weapon</dt><dd><span class="cb-weapon-icon" aria-hidden="true"></span><span class="cb-weapon-name"></span></dd></div>
       <div class="cb-metric cb-reach"><dt>Reach</dt><dd></dd></div>
       <div class="cb-metric cb-tempo"><dt>Attack interval</dt><dd></dd></div>
     </dl>
-    <section class="cb-utility" aria-label="Combat controls">
-      <label class="auto-retal combat-card"><span class="cb-retal-text">Auto retaliate</span><input type="checkbox" id="auto-retal-cb" role="switch"><span class="cb-switch" aria-hidden="true"></span></label>
-    </section>
     <section class="cb-specials combat-card" hidden aria-labelledby="combat-specials-title">
       <div class="cb-card-head"><h3 id="combat-specials-title">Weapon specials</h3><span class="cb-spec-energy"></span></div>
       <div class="cb-spec-list"></div>
@@ -4167,6 +4355,7 @@ export class UI {
       if (option && option.getAttribute('aria-disabled') !== 'true') this.game.toggleSpec(option.dataset.weaponSpecial);
     });
     const cb = panel.querySelector('#auto-retal-cb');
+    panel.querySelector('.cb-auto-options').addEventListener('click', () => this.openAutoSettings());
     cb.addEventListener('change', () => { this.game.player.autoRetaliate = cb.checked; });
     panel.querySelector('.cb-signature-finder').addEventListener('click', () => this.openBossFinder?.({ signatureOnly: true }));
     panel.querySelector('.cb-debuff-guide').addEventListener('click', () => openCompendium(this, 'combat-debuffs'));
@@ -4952,25 +5141,51 @@ export class UI {
 
     // ---- Display: what is drawn, and how (accessibility included) ----
     sec('Display');
-    heading('Graphics & camera');
+    if (window.matchMedia?.('(pointer: coarse)').matches) {
+      heading('Phone controls & performance');
+      const setup = mk('Touch layout', () => this.openTouchLayout());
+      setup.classList.add('set-wide');
+      const guide = document.createElement('p');
+      guide.className = 'set-hint';
+      guide.textContent = 'Steer with one thumb and select a target with the other. Set your preferred hand, joystick response and tap-to-walk for each orientation.';
+      group.appendChild(guide);
+    } else heading('Graphics & camera');
     // Low graphics draws flat and keeps the selected camera angle for later.
     let angleRow = null, depthRow = null;
     const depthEnabled = () => this.game.depthView !== false;
-    cycle('Graphics', () => GRAPHICS_PRESET_NAMES[graphicsPreset(this.game)], () => {
-      const game = this.game;
-      const preset = { high: 'performance', performance: 'low', low: 'high' }[graphicsPreset(game)];
-      game.lowFx = preset === 'low';
-      game.performanceDepth = preset === 'performance';
-      if (game.performanceDepth) {
-        if (!depthEnabled()) { game.depthView = true; game.saveSoon = true; }
-        game.depthPaused = false;
+    const profiles = graphicsControl(this.game, preset => {
+      this.setGraphics(preset);
+      if (preset === 'performance') {
+        if (!depthEnabled()) { this.game.depthView = true; this.game.saveSoon = true; }
+        this.game.depthPaused = false;
       }
-      try { localStorage.setItem('singaporescape:gfx', preset); } catch {}
-      window.dispatchEvent(new Event('resize'));   // re-size the canvas for the new quality
-      this._refreshDisplaySettings?.();
+      this._refreshDisplaySettings();
     });
-    row('30 FPS battery mode', () => !!this.game.batteryFrameRate,
-      () => this.setBatteryFrameRate?.(!this.game.batteryFrameRate));
+    group.appendChild(profiles);
+    index('Graphics', profiles.querySelector('select'));
+    const batteryRow = row('30 FPS battery mode', () => !!this.game.batteryFrameRate,
+      () => {
+        this.setBatteryFrameRate?.(!this.game.batteryFrameRate);
+        this._refreshDisplaySettings();
+      });
+    if (document.fullscreenEnabled && document.documentElement.requestFullscreen &&
+        !window.matchMedia('(display-mode: standalone)').matches && !navigator.standalone) {
+      const fullscreen = mk('Toggle full screen', async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+        } catch {
+          this.game.msg('Full screen is unavailable in this browser. You can install the game from the browser menu.', 'system');
+        }
+      });
+      fullscreen.classList.add('set-wide');
+    } else if (navigator.maxTouchPoints && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) &&
+        !navigator.standalone && !window.matchMedia('(display-mode: standalone)').matches) {
+      const hint = document.createElement('p');
+      hint.className = 'set-install-hint';
+      hint.textContent = 'For more room in Safari, tap Share → Add to Home Screen. Open A-Worthy from its new icon.';
+      group.appendChild(hint);
+    }
     row('Background progress', () => this.game.backgroundEnabled !== false,
       () => this.setBackgroundEnabled?.(this.game.backgroundEnabled === false));
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
@@ -4984,7 +5199,7 @@ export class UI {
         if (game.depthView) keepDepth(game);
       }
       game.saveSoon = true;
-      if (game.depthView && game.lowFx) game.msg('Choose High or Performance 2.5D to use Depth view.', 'system');
+      if (game.depthView && game.lowFx) game.msg('Choose Automatic, Balanced or a higher graphics profile to use Depth view.', 'system');
       angleRow?.refresh();
     });
     {
@@ -4993,7 +5208,7 @@ export class UI {
         plain();
         const g = this.game;
         lbl.textContent = !depthEnabled() ? 'Depth view'
-          : g.lowFx ? 'Depth view (flat on Low graphics)'
+          : g.lowFx ? 'Depth view (flat in this profile)'
             : g.depthPaused ? 'Depth view (paused to keep things smooth)' : 'Depth view';
       };
     }
@@ -5022,7 +5237,16 @@ export class UI {
       }
       angleRow.classList.toggle('off', !depthRequested(this.game));
     };
-    this._refreshDisplaySettings = () => { depthRow.refresh(); angleRow.refresh(); p.setBanner?.refresh(); };
+    this._refreshDisplaySettings = () => {
+      profiles.refresh();
+      batteryRow.hidden = this.game.graphicsProfile === 'battery';
+      if (this.game.manualBatteryLimit && !batteryRow.hidden) {
+        const note = profiles.querySelector('.set-desc');
+        note.textContent += ' Your 30 FPS limit is on.';
+      }
+      batteryRow.refresh();
+      depthRow.refresh(); angleRow.refresh(); p.setBanner?.refresh();
+    };
     this._refreshDisplaySettings();
     // A small readout of frame times and what fills each frame, for a screenshot
     // of what is slow (perfhud.js; main.js keeps the choice on this device).
@@ -5084,9 +5308,9 @@ export class UI {
     });
     const vibHint = group.appendChild(document.createElement('div'));
     vibHint.className = 'set-hint';
-    vibHint.textContent = 'Android phones only: iPhones don\'t let web games vibrate.';
+    vibHint.textContent = 'Available in supported browsers. Safari on iPhone does not support vibration.';
     heading('Downloads');
-    group.appendChild(this._contentPackSettings ||= contentPackSettings());
+    group.appendChild(this._contentPackSettings ||= contentPackSettings(undefined, this.game));
     index('Downloadable content pack', this._contentPackSettings);
 
     // ---- Gameplay ----
@@ -5345,6 +5569,34 @@ export class UI {
   renderPrayerPanel() { renderBlessingsPanel(this); }
 
   // ---------------- Quest journal ----------------
+  // Jump from either search box to the actual card, even if the journal
+  // last showed another quest status or had a different filter applied.
+  revealJournalEntry(kind, id) {
+    const quest = kind === 'quest';
+    if (quest) {
+      const state = this.game.quests[id]?.state;
+      this._journalView = state === 'active' || state === 'done' ? state : 'notStarted';
+      const filter = document.querySelector('[data-list-controls="quests"] input');
+      if (filter) filter.value = '';
+      this._questStale = true;
+    }
+    const view = quest ? 'quests' : 'achievements';
+    this.showPanelView(view);
+    requestGameFrame(() => {
+      if (this._panelView !== view) return;
+      const panel = quest ? this.el.questPanel : this.el.achievementPanel;
+      const cards = panel.querySelectorAll(quest ? '.journal-card' : '.ach-cell');
+      const card = [...cards].find((el) => el.dataset[kind] === id);
+      if (!card) return;
+      const brief = card.querySelector('.journal-brief');
+      if (brief) brief.open = true;
+      card.tabIndex = -1;
+      card.focus({ preventScroll: true });
+      card.scrollIntoView({ block: 'center', inline: 'nearest' });
+    });
+    return true;
+  }
+
   renderQuestPanel() {
     if (this._questDrawn && this._panelHidden(this.el.questPanel)) { this._questStale = true; return; }
     this._questDrawn = true;
@@ -5388,7 +5640,7 @@ export class UI {
         // "12/25"-style progress also fills a thin bar along the card's foot.
         const m = /^\s*([\d,]+)\s*\/\s*([\d,]+)/.exec(prog);
         const frac = m ? Math.min(1, Number(m[1].replace(/,/g, '')) / (Number(m[2].replace(/,/g, '')) || 1)) : 0;
-        html += `<div class="ach-cell ${done ? 'done' : 'locked'}" title="${escapeHtml(a.desc)}">` +
+        html += `<div class="ach-cell ${done ? 'done' : 'locked'}" data-achievement="${escapeHtml(a.id)}" title="${escapeHtml(a.desc)}">` +
           `<div class="ach-top"><b>${escapeHtml(a.name)}</b>` +
           (done ? '<span class="ach-tick">&#10003;</span>' : (prog ? `<span class="ach-prog">${escapeHtml(prog)}</span>` : '')) + '</div>' +
           `<span class="ach-desc">${escapeHtml(a.desc)}</span>` +

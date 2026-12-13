@@ -184,10 +184,19 @@ export function bossPortraitSrc(id) {
 // sprite; until then (and in headless tests) the vector drawing is used.
 const CREATURE_PNGS = new Set(['crab', 'fowl', 'serpent', 'spider']);
 const _creatureImg = {};
-function creatureImage(sprite) {
+// On a cold phone the scene competes with speculative travel pictures and
+// a background pack install. Set the browser's priority *before* src.
+function sceneImage(priority) {
+  const img = new Image();
+  img.decoding = 'async';
+  img.fetchPriority = priority;
+  return img;
+}
+
+function creatureImage(sprite, priority = 'high') {
   if (_creatureImg[sprite] !== undefined) return _creatureImg[sprite];
   if (typeof Image === 'undefined' || !CREATURE_PNGS.has(sprite)) { _creatureImg[sprite] = null; return null; }
-  const img = new Image();
+  const img = sceneImage(priority);
   img.src = `assets/creatures/${sprite}.png?v=3`;
   _creatureImg[sprite] = img;
   return img;
@@ -254,12 +263,12 @@ const speciesFile = (family) => (SPECIES_ART.has(family) ? family : SPECIES_ALIA
 // own painting and parts (def.artFamily) where it has them, else its family's.
 const artFamilyOf = (d) => d.artFamily || d.family;
 const _speciesImg = {};
-function speciesImage(family) {
+function speciesImage(family, priority = 'high') {
   const file = family && speciesFile(family);
   if (!file) return null;
   if (_speciesImg[file] !== undefined) return _speciesImg[file];
   if (typeof Image === 'undefined') return null;
-  const img = new Image();
+  const img = sceneImage(priority);
   img.src = `assets/creatures/species/${file}.webp${monsterArtRevision(file)}`;
   _speciesImg[file] = img;
   return img;
@@ -303,12 +312,12 @@ const bossFile = (id) => (BOSS_ART.has(id) ? id : BOSS_ALIAS[id] || null);
 const artTint = (npcId, def) => def.fieldTint || (def.boss && bossFile(npcId) ? (BOSS_ART.has(npcId) ? null : BOSS_TINT[npcId])
   : SPECIES_ART.has(artFamilyOf(def)) ? null : SPECIES_TINT[artFamilyOf(def)]) || null;
 const _bossImg = {};
-function bossImage(id) {
+function bossImage(id, priority = 'high') {
   const file = id && bossFile(id);
   if (!file) return null;
   if (_bossImg[file] !== undefined) return _bossImg[file];
   if (typeof Image === 'undefined') return null;
-  const img = new Image();
+  const img = sceneImage(priority);
   img.src = `assets/creatures/bosses/${file}.webp${monsterArtRevision(file)}`;
   _bossImg[file] = img;
   return img;
@@ -368,12 +377,12 @@ export function townPortrait(id) {
   return src ? { src, filter: TOWN_ART.has(id) ? '' : TOWN_TINT[id] || '' } : null;
 }
 const _townImg = {};
-function townImage(id) {
+function townImage(id, priority = 'high') {
   const file = townFile(id);
   if (_townImg[file] !== undefined) return _townImg[file];
   const src = townArtSrc(file);
   if (!src || typeof Image === 'undefined') return null;
-  const img = new Image();
+  const img = sceneImage(priority);
   img.src = src;
   _townImg[file] = img;
   return img;
@@ -1008,13 +1017,14 @@ export function creatureCastImage(npcId, def) {
 
 const travelDecodeAsked = new WeakSet();
 let travelDecodes = 0;
+const travelDecodeLimit = globalThis.matchMedia?.('(pointer: coarse)')?.matches ? 2 : 4;
 
 /** Leave room for the pictures on screen while preparing another district. */
-export function canWarmTravelArt() { return travelDecodes < 4; }
+export function canWarmTravelArt() { return travelDecodes < travelDecodeLimit; }
 
 function warmCachedArt(cache, key, load, id, decode) {
   const fresh = cache[key] === undefined;
-  const img = fresh ? load(id) : cache[key];
+  const img = fresh ? load(id, decode ? 'auto' : 'low') : cache[key];
   if (decode && img?.decode && canWarmTravelArt() && !travelDecodeAsked.has(img)) {
     travelDecodeAsked.add(img);
     travelDecodes++;
@@ -3317,11 +3327,11 @@ const restoredWorldArt = new Set([
   ...WORKSHOP_ART,
   ...TRADE_MINERALS.map(({ objId }) => `rock-${objId}`),
 ]);
-function worldImage(key) {
+function worldImage(key, priority = 'high') {
   if (!WORLD_ART[key]) return null;
   if (_worldImg[key] !== undefined) return _worldImg[key];
   if (typeof Image === 'undefined') { _worldImg[key] = null; return null; }
-  const img = new Image();
+  const img = sceneImage(priority);
   const version = key === 'obj-shrine' ? '?v=6' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
   img.src = `assets/world/${key}.webp${version}`;
   _worldImg[key] = img;

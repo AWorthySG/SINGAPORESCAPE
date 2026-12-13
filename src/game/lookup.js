@@ -18,6 +18,7 @@ import { ITEMS, getItem } from '../data/items.js';
 import { getNpc, NPCS } from '../data/npcs.js';
 import { SKILLS, SKILL_BY_ID } from '../data/skills.js';
 import { QUESTS } from '../data/quests.js';
+import { ACHIEVEMENTS } from '../data/achievements.js';
 import { REGION_LINES, REGION_SHOPS, REGION_GIVERS } from '../data/regionQuests.js';
 import { SHOPS } from '../data/shops.js';
 import { SPELLS } from '../data/magic.js';
@@ -81,6 +82,7 @@ export function lookupIndex() {
   for (const id of CODEX_IDS) { const d = getNpc(id); add({ kind: 'monster', id, label: d.name, words: d.boss ? 'boss' : '', boss: !!d.boss, level: d.level || 1 }); }
   for (const s of SKILLS) if (!s.hidden) add({ kind: 'skill', id: s.id, label: s.name, words: `${SKILL_WORDS[s.id] || ''} skill train unlock` });
   for (const q of QUESTS) add({ kind: 'quest', id: q.id, label: q.name, words: 'quest' });
+  for (const a of ACHIEVEMENTS) add({ kind: 'achievement', id: a.id, label: a.name, words: `award achievement ${a.cat} ${a.desc}` });
   const story = new Set(QUESTS.map((q) => q.id));   // the region quests are mostly in QUESTS already
   for (const l of REGION_LINES) if (!story.has(l.id)) add({ kind: 'quest', id: l.id, label: l.name, words: `quest ${l.region}`, region: l.region });
   for (const [id, sh] of Object.entries({ ...SHOPS, ...REGION_SHOPS })) {
@@ -294,6 +296,10 @@ export function lookupSub(game, e) {
       return [`${e.boss ? 'Boss' : 'Creature'} · level ${fmt(e.level)}`, zs.length ? `${zs[0]}${zs.length > 1 ? ` +${zs.length - 1}` : ''}` : '', k ? `${fmt(k)} killed` : 'not met yet'].filter(Boolean).join(' · ');
     }
     case 'skill': return [`Skill · your level ${fmt(game?.skills?.level?.(e.id) || 1)}`, skillNext(game, e.id)].filter(Boolean).join(' · ');
+    case 'achievement': {
+      const award = ACHIEVEMENTS.find((a) => a.id === e.id);
+      return `Award · ${game?.achievements?.has(e.id) ? 'Unlocked' : 'Locked'} · ${award?.desc || e.label}`;
+    }
     case 'quest': {
       const st = game?.quests?.[e.id]?.state;
       const q = QUESTS.find((x) => x.id === e.id) || REGION_LINES.find((x) => x.id === e.id);

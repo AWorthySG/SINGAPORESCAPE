@@ -1,0 +1,218 @@
+/* Worn gear keeps its painted badges. On a phone, put the optional filters
+   and explanations behind their own controls. */
+#game-root #sidepanel :is(.gear-filter-toggle, .skill-details-toggle, .skill-pace) { display: none; }
+
+/* Favourites apply to an item design across Bag and Bank. Keep an explicit
+   selection mode so an ordinary tap can always use an item straight away. */
+#game-root #sidepanel .bag-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+#game-root #sidepanel :is(.bag-shortcuts button, .skill-details-toggle, .gear-filter-toggle) {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 3px 8px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 16px;
+  background: var(--sv-cream-hi);
+  color: var(--sv-ink);
+  box-shadow: var(--sv-pill-shadow);
+  font: 900 14px/1.15 var(--font);
+}
+#game-root #sidepanel .bag-shortcuts [hidden] { display: none; }
+#game-root #sidepanel .bag-shortcuts button:disabled { opacity: .58; }
+#game-root #sidepanel .bag-shortcuts button[data-filter="favourites"] { background: var(--sv-gold-soft); }
+#game-root #sidepanel .bag-shortcuts button[data-fave="yes"] { background: var(--sv-mint); }
+#game-root #sidepanel .bag-shortcuts button[aria-pressed="true"],
+#game-root #sidepanel .gear-filtered .gear-filter-toggle,
+#game-root #sidepanel .skill-details-toggle[aria-expanded="true"] {
+  color: var(--sv-cream-hi);
+  background: var(--sv-petrol);
+}
+#game-root #sidepanel :is(.bag-shortcuts button, .skill-details-toggle, .gear-filter-toggle):focus-visible {
+  outline: 3px solid var(--sv-petrol);
+  outline-offset: 2px;
+}
+#game-root #sidepanel #inventory-grid .inv-slot.bag-favourite::before,
+#game-root #sidepanel #inventory-grid.selecting .inv-slot.filled::before {
+  content: '★';
+  display: grid;
+  place-items: center;
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  z-index: 2;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--sv-ink);
+  border-radius: 50%;
+  background: var(--sv-gold);
+  color: var(--sv-ink);
+  font: 900 13px/1 sans-serif;
+  pointer-events: none;
+}
+#game-root #sidepanel #inventory-grid.selecting .inv-slot.filled::before { content: ''; background: var(--sv-cream-hi); }
+#game-root #sidepanel #inventory-grid.selecting .inv-slot.filled.bag-picked::before { content: '✓'; background: var(--sv-mint); }
+#game-root #sidepanel #inventory-grid.selecting .inv-slot.filled.bag-picked {
+  border-color: var(--sv-petrol);
+  background: var(--sv-mint-soft);
+  box-shadow: inset 0 0 0 3px var(--sv-mint);
+}
+#game-root #sidepanel #inventory-grid.selecting .inv-slot[data-bag-type="tackle"]::after { content: none; }
+
+@media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-height: 500px) {
+  /* One dock in the open sheet, under the scrolling body. */
+  #game-root #sidepanel:not(.collapsed) #panel-tabs {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+    border: 0;
+    border-top: 1px solid var(--hud-gold);
+    padding: 3px;
+  }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn {
+    display: flex;
+    flex-flow: column nowrap;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 52px;
+    gap: 2px;
+    padding: 2px 0;
+    border-radius: 10px;
+  }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn :is(img, svg) { width: 26px !important; height: 26px !important; }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label {
+    display: block; font-size: clamp(11px, 3.1vw, 14px); letter-spacing: -.01em;
+  }
+  #game-root #sidepanel:not(.collapsed) #panel-body {
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scroll-padding-block: 8px;
+    padding: 7px 8px 12px;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+  }
+  #game-root #sidepanel #panel-head { gap: 4px; }
+  #game-root #sidepanel #panel-head #panel-title { font-size: min(var(--fs-md), 20px); }
+  #game-root #sidepanel #panel-head :is(#panel-pin, #panel-expand) { font-size: 14px; }
+  #game-root #sidepanel #panel-head #panel-expand { display: inline-flex; }
+  #game-root #sidepanel #panel-head #panel-find span { display: none; }
+  #game-root #sidepanel .panel-view :is(.panel-tools input, .panel-tools select, #inv-search, #inv-filter) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  #game-root #sidepanel #inventory-bar { --inv-control: 44px; margin-bottom: 5px; }
+  #game-root #sidepanel #inventory-bar :is(.inv-search, #inv-sort) { min-height: 44px; }
+  #game-root #sidepanel #inventory-grid {
+    grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+    gap: 5px;
+  }
+  #game-root #sidepanel #inventory-grid .inv-slot {
+    width: 100%; height: auto; aspect-ratio: 1; min-height: 52px;
+  }
+  #game-root #sidepanel .bag-shortcuts button { min-height: 44px; padding-inline: 5px; }
+  #game-root #sidepanel .bag-shortcuts button[data-select] { background: var(--sv-mint-soft); }
+
+  /* Worn gear starts within thumb reach. Filtering goes straight to the
+     matching rows and keeps an accessible way back to all equipment. */
+  #game-root #sidepanel .gear-filter-toggle {
+    display: block; width: 100%; min-height: 44px; margin: 0 0 5px;
+    background: var(--sv-mint-soft);
+  }
+  #game-root #sidepanel .gear-filtered .gear-filter-toggle { background: var(--sv-petrol); }
+  #game-root #sidepanel .panel-view[data-view="equipment"]:not(.gear-options)
+      :is([data-list-controls="equipment"], .eq-best-purpose, .eq-best-rationale),
+  #game-root #sidepanel .panel-view.gear-filtered :is(#equipment-layout, #open-wardrobe, .eq-aworthy-skill),
+  #game-root #sidepanel .eq-bestbar .eq-long { display: none; }
+  #game-root #sidepanel .eq-bestbar { gap: 5px; margin: 0; padding: 0; }
+  #game-root #sidepanel .eq-bestbar :is(.eq-best, .eq-improve, .eq-loadouts) {
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    white-space: normal;
+    min-width: 0;
+    width: auto;
+    min-height: 44px;
+    padding: 3px 4px;
+    font-size: 14px;
+    gap: 2px;
+    line-height: 1.1;
+  }
+  #game-root #sidepanel .eq-bestbar .eq-best { flex-grow: 1.3; }
+  #game-root #sidepanel .eq-bestbar .eq-best .ui-ic { display: none; }
+  #game-root #sidepanel .eq-bestbar .eq-best-n { font-size: 12px; padding-inline: 4px; }
+  #game-root #sidepanel .eq-bestbar .as-opt { min-height: 44px; }
+  #game-root #sidepanel #equipment-layout {
+    width: 100%; margin: 8px auto; gap: 6px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(84px, calc(25% - 4.5px))), 1fr));
+  }
+  #game-root #sidepanel #equipment-layout .equip-slot { aspect-ratio: 1 / 1.08; }
+  #game-root #sidepanel #equipment-layout .eq-levels .eq-mark { font-size: clamp(11px, 14cqi, 16px); }
+  #game-root #sidepanel #equipment-layout .eq-key { gap: 3px; }
+  #game-root #sidepanel #equipment-layout .eq-key .eq-mark { font-size: 13px; }
+
+  /* Show just the progress that changes. Details brings back descriptions,
+     passive bonuses and the golden-hour schedule on every skill. */
+  #game-root #sidepanel .skill-details-toggle { display: block; min-height: 44px; flex: none; padding-inline: 7px; }
+  #game-root #sidepanel .panel-tools[data-list-controls="skills"] { gap: 4px; margin-bottom: 6px; }
+  #game-root #sidepanel .panel-tools[data-list-controls="skills"] select { max-width: 34%; }
+  #game-root #sidepanel #skills-total { gap: 2px 8px; margin-bottom: 4px; padding: 5px 8px; border-radius: 12px; }
+  #game-root #sidepanel #skills-total .sk-art { grid-row: span 2; width: 38px; height: 38px; border-radius: 10px; }
+  #game-root #sidepanel #skills-total .sk-art :is(img, svg) { width: 32px; height: 32px; }
+  #game-root #sidepanel #skills-total .sk-label { font-size: 13px; }
+  #game-root #sidepanel #skills-total .sk-count { font-size: 18px; }
+  #game-root #sidepanel #skills-total .sk-stats { grid-column: 3; grid-row: 1 / span 2; gap: 2px; }
+  #game-root #sidepanel #skills-total .sk-stats > span { font-size: 12px; padding-inline: 6px; }
+  #game-root #sidepanel #skills-total .sk-meter { grid-column: 2; height: 6px; }
+  #game-root #sidepanel #skills-jump { padding: 4px 0; gap: 4px; margin-bottom: 5px; }
+  #game-root #sidepanel #skills-jump button { min-height: 44px; padding-inline: 2px; font-size: 14px; }
+  #game-root #sidepanel #skills-grid { gap: 6px; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) :is(.skill-desc, .skill-tags) { display: none; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-cell {
+    grid-template-columns: 40px minmax(0, 1fr) auto 9px;
+    grid-template-rows: auto auto auto;
+    gap: 2px 6px;
+    min-height: 62px;
+    padding: 6px;
+  }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-cell[hidden] { display: none; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-cell.has-guide::after { grid-row: 1 / 4; grid-column: 4; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-icon { grid-row: 1 / 4; width: 40px; height: 40px; border-radius: 10px; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-icon :is(img, svg) { width: 34px; height: 34px; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-name { font-size: 16px; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-lvl { grid-column: 3; grid-row: 1; padding-inline: 5px; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-lvl .cur { font-size: 15px; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-pace {
+    display: block; grid-row: 2; grid-column: 2 / 4; color: #385c59;
+    font: 800 13px/1.2 var(--font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+  }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-xp { grid-row: 3; grid-column: 2 / 4; height: 7px; margin-top: 0; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-cell:has(.golden.on) .skill-icon { background: var(--sv-gold-soft); border-color: #aa6805; }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root #sidepanel:not(.collapsed), #game-root #sidepanel.wide:not(.collapsed) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "head" "body" "tabs";
+  }
+  #game-root #sidepanel:not(.collapsed) .sheet-handle { left: 0; width: 64px; }
+  #game-root #sidepanel:not(.collapsed) .sheet-handle::before { top: 4px; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #game-root #sidepanel:not(.collapsed), #game-root #sidepanel.wide:not(.collapsed) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "handle head" "handle body" "handle tabs";
+  }
+  #game-root #sidepanel.sheet-full:not(.collapsed) { width: min(92dvw, 572px); }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn { min-height: 46px; }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label { font-size: 12px; }
+}
+@media (pointer: coarse) and (max-width: 360px) {
+  #game-root #sidepanel .bag-shortcuts button { font-size: 13px; }
+  #game-root #sidepanel #skills-jump button { font-size: 13px; }
+  #game-root #sidepanel:not(.collapsed) #panel-tabs .tab-btn .tab-label { font-size: 11px; }
+}

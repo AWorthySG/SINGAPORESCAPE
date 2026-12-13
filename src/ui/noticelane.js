@@ -97,6 +97,7 @@ export class NoticeLane {
 
   has(kind) { return this.queue.has(kind); }
   setWarning(active) {
+    if (active && this.ui?._touchLayout?.matches) this.listOpen = false;
     if (this.queue.setWarning(active, this.clock())) this.renderSoon();
   }
   clock() { return this._pausedAt ?? gameNow(); }
@@ -176,6 +177,9 @@ export class NoticeLane {
       const n = c.querySelector('.nl-count');
       if (n && n.textContent !== old.querySelector('.nl-count')?.textContent) bump(n, 'ui-bump-big', this.ui?.game);
     }
+    // Phones have room for just the incoming card. Avoid drawing the
+    // departing copy over it when the queue is busy or a warning takes over.
+    if (this.ui?._touchLayout?.matches) return;
     for (const old of was.values()) {
       old.classList.add('nl-leaving');
       old.setAttribute('aria-hidden', 'true');
@@ -308,6 +312,7 @@ export function laneMode() {
 const IDS = ['region-label', 'quest-tracker', 'boss-bar', 'wave-hud', 'minimap-panel', 'minimap-dock',
   'hp-bar', 'sidepanel', 'quickbar', 'quick-slot', 'combat-resources', 'adrenaline', 'xp-hud', 'joystick', 'ability-bar',
   'attack-btn', 'interact-btn', 'auto-seg', 'auto-pause', 'chatbox'];
+const TOUCH_IDS = IDS.concat('hud-abilities', 'target-btn', 'aim-cancel', 'life-actions');
 
 /** Reserve the sheet's destination as soon as it starts opening. Its painted
  *  bounds slide and briefly overshoot, independently of layout. */
@@ -325,11 +330,21 @@ export function sheetBounds(panel) {
 /** The on-screen boxes the lane steers round, by id (missing when hidden). */
 function liveBoxes() {
   const out = {};
-  for (const id of IDS) {
+  const root = document.getElementById('game-root'), mode = root?.dataset?.hudMode;
+  for (const id of mode ? TOUCH_IDS : IDS) {
     const e = document.getElementById(id);
     if (!e || e.classList.contains('hidden') || e.classList.contains('idle')) continue;
     const r = id === 'sidepanel' ? sheetBounds(e) : e.getBoundingClientRect();
     if (r.width && r.height) out[id] = r;
+  }
+  // The ability fan's buttons sit outside their parent, over the canvas.
+  // On short phones keep the notice lane clear of the actual thumb targets.
+  if (mode === 'combat' || (mode === 'explore' && root.classList.contains('moves-open'))) {
+    let i = 0;
+    for (const button of document.querySelectorAll('#ability-buttons .ability-btn')) {
+      const r = button.getBoundingClientRect();
+      if (r.width && r.height) out[`ability-${i++}`] = r;
+    }
   }
   if (document.querySelector('#modal-overlay:not(.hidden)')) out.modal = true;
   return out;
