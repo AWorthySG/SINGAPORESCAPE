@@ -36,14 +36,40 @@ async function cachedPart(storage, cacheName, part, scope, signal, pace) {
   }
 }
 
+// A mobile connection may change networks between parts. Limit retries to
+// temporary transport failures, never bad content or a cancelled transfer.
+async function download(request, signal) {
+  for (let attempt = 0; ; attempt++) {
+    stopIfAborted(signal);
+    try {
+      const response = await fetch(request, { signal, cache: 'no-store', redirect: 'error', priority: 'low' });
+      if (response.status === 200 && !response.headers.get('Content-Type')?.includes('text/html')) {
+        return await response.blob();
+      }
+      response.body?.cancel().catch(() => {});
+      if (![408, 502, 503, 504].includes(response.status)) break;
+    } catch (err) {
+      stopIfAborted(signal);
+      if (err.name !== 'TypeError' && err.name !== 'NetworkError') throw err;
+    }
+    if (attempt >= 2 || globalThis.navigator?.onLine === false) break;
+    await new Promise(resolve => {
+      const timer = setTimeout(done, attempt ? 1500 : 500);
+      function done() {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', done);
+        resolve();
+      }
+      signal?.addEventListener('abort', done, { once: true });
+    });
+  }
+  throw new DOMException('A content pack file could not be downloaded. Try again.', 'NetworkError');
+}
+
 async function fetchPart(part, scope, version, signal) {
   const request = new URL(part.url, scope);
   request.searchParams.set(INSTALL_QUERY, version);
-  const response = await fetch(request, { signal, cache: 'no-store', redirect: 'error', priority: 'low' });
-  if (response.status !== 200 || response.headers.get('Content-Type')?.includes('text/html')) {
-    throw new DOMException('A content pack file could not be downloaded. Try again.', 'NetworkError');
-  }
-  const body = await response.blob();
+  const body = await download(request, signal);
   if (body.size !== part.bytes) throw new DOMException('A content pack file was incomplete. Try again.', 'NetworkError');
   if (part.hash && !await matchesHash(body, part.hash)) throw new Error('A content pack download was damaged. Try again.');
   return body;

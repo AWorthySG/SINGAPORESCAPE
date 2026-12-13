@@ -1,0 +1,281 @@
+// Phone shortcuts reuse the regular game commands and the existing panel and
+// modal navigation. Nothing here polls for input or runs its own frame loop.
+import { TICK_MS } from '../config.js';
+import { EQUIP_SLOTS } from '../game/equipment.js';
+import { startLifeSkill } from '../game/quickbar.js';
+import { itemIconSVG, skillIconSVG, abilityIconHTML } from '../render/icons.js';
+import { gearSlotLabel, openGearSlot } from './gearcompareui.js';
+import { drawWardrobe } from './wardrobeui.js';
+
+function node(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  return el;
+}
+
+function button(text, run, icon) {
+  const b = node('button', 'pd-action');
+  b.type = 'button';
+  if (icon) {
+    const art = node('span', 'pd-art');
+    art.setAttribute('aria-hidden', 'true');
+    art.innerHTML = icon;
+    b.append(art);
+  }
+  b.append(node('span', '', text));
+  b.onclick = run;
+  return b;
+}
+
+function leavePanel(ui) {
+  if (!ui._collapse.panelPinned && !ui.el.sidepanel.classList.contains('collapsed')) ui._collapseApply.panel(true);
+}
+
+function compareSlots(ui) {
+  const g = ui.game;
+  ui.openModal('Compare gear', body => {
+    const list = node('div', 'pd-slots');
+    for (const slot of EQUIP_SLOTS) {
+      const id = g.equipment.get(slot);
+      const b = button(gearSlotLabel(slot, g.jobClass, undefined, id), () => {
+        const back = ui.rememberModal(b);
+        openGearSlot(ui, slot);
+        ui.setModalBack(back, 'Compare gear');
+      }, id && itemIconSVG(id, 36));
+      if (!id) b.prepend(node('small', '', 'Empty'));
+      list.append(b);
+    }
+    body.replaceChildren(node('p', 'pd-hint', 'Choose a slot to compare worn gear with items in your bag.'), list);
+  });
+}
+
+function abilityWheel(ui) {
+  const g = ui.game;
+  const key = 'ss_phone_wheel_' + g.jobClass;
+  let order = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(saved)) order = [...new Set(saved)];
+  } catch { /* Per-device preference, optional in private browsing. */ }
+  let page = 0, moving = false;
+  leavePanel(ui);
+  ui.openModal('Ability wheel', body => {
+    const abilities = g.currentAbilities();
+    const byId = new Map(abilities.map(ab => [ab.id, ab]));
+    const ids = [...new Set([...order.filter(id => byId.has(id)), ...byId.keys()])];
+    const pages = Math.max(1, Math.ceil(ids.length / 6));
+    page = Math.min(page, pages - 1);
+    const wheel = node('div', 'pd-wheel');
+    const target = node('div', 'pd-target');
+    const hint = node('p', 'pd-hint', moving ? 'Choose an ability to put first on the wheel.' : 'Tap to use. Hold Combat in the dock to reopen.');
+    const controls = node('div', 'pd-controls');
+    const redraw = () => ui.modal.render(body);
+    const skills = [];
+    const current = () => {
+      const action = g.player.action;
+      const selected = g.worldSelection?.kind === 'npc' && g.worldSelection.ref;
+      const foe = selected?.alive ? selected : action?.type === 'attack' && action.npc;
+      return foe?.alive && foe.attackable ? foe : null;
+    };
+    const update = () => {
+      if (!wheel.isConnected) return;
+      const name = current()?.def?.name || 'Auto target';
+      if (target.textContent !== name) target.textContent = name;
+      for (const { ab, b, status } of skills) {
+        const locked = !g.abilityUnlocked(ab);
+        const ticks = g.abilityCd[ab.id] || 0;
+        const time = Math.max(1, Math.ceil((ticks * TICK_MS - (g.tickAcc || 0)) / 1000));
+        const label = moving ? 'Put first' : locked ? 'Lv ' + ab.unlock :
+          g.queuedAbility?.id === ab.id ? 'Queued' : g.armedAbility === ab.id ? 'Armed' :
+          ticks ? (g.abilityQueueCandidate(ab) ? 'Queue' : time + 's') :
+          g.abilityActive(ab.id) ? 'Active' : g.canAffordAbility(ab) ? 'Ready' :
+          g.lifeCostBlocked(ab) ? 'Low HP' : 'Low coins';
+        if (label === status.textContent) continue;
+        status.textContent = label;
+        b.disabled = !moving && locked;
+        b.classList.toggle('pd-ready', label === 'Ready');
+      }
+    };
+    const next = button('Attack next', () => {
+      g.nextTarget();
+      update();
+    });
+    next.classList.add('pd-next');
+    next.disabled = moving;
+    wheel.append(next);
+    const slice = ids.slice(page * 6, page * 6 + 6);
+    slice.forEach((id, i) => {
+      const ab = byId.get(id);
+      const b = button(ab.name, () => {
+        if (!g.currentAbilities().some(x => x.id === id)) return redraw();
+        if (moving) {
+          order = [id, ...ids.filter(other => other !== id)];
+          try { localStorage.setItem(key, JSON.stringify(order)); } catch { /* This visit only. */ }
+          page = 0;
+          moving = false;
+          return redraw();
+        }
+        const picked = ab.kind === 'attack' ? current() : null;
+        ui.closeModal();
+        g.useSkillAt(id, null, picked);
+      }, abilityIconHTML(id, 34));
+      const rad = i * 2 * Math.PI / slice.length;
+      b.style.left = (50 + 37 * Math.sin(rad)) + '%';
+      b.style.top = (50 - 37 * Math.cos(rad)) + '%';
+      b.classList.add('pd-ability');
+      const status = node('small');
+      b.append(status);
+      skills.push({ ab, b, status });
+      wheel.append(b);
+    });
+    if (pages > 1) controls.append(button('Next · ' + (page + 1) + '/' + pages, () => {
+      page = (page + 1) % pages;
+      redraw();
+    }));
+    controls.append(button(moving ? 'Cancel' : 'Put first', () => { moving = !moving; redraw(); }));
+    body.replaceChildren(target, wheel, controls, hint);
+    ui.modal.phoneWheel = update;
+    update();
+  });
+}
+
+// Keep a short, plain-text history of the transient lane. No interactive
+// content is replayed, and a notice repeated in the lane still takes one row.
+function recentNotices(ui, journal) {
+  const entries = [];
+  let unread = false;
+  const inbox = button('Notices', open);
+  const mark = value => {
+    if (value === unread) return;
+    unread = value;
+    journal.classList.toggle('pd-unread', unread);
+    inbox.firstElementChild.textContent = unread ? 'New notices' : 'Notices';
+    journal.setAttribute('aria-description', unread ? 'New notices. Hold to read.' : 'Hold to read recent notices.');
+  };
+  function open() {
+    ui.openModal('Recent notices', body => {
+      mark(false);
+      const list = node('ol', 'pd-history');
+      const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+      for (const entry of entries) {
+        const row = node('li');
+        row.append(node('time', '', clock.format(entry.at)), node('span', '', entry.text));
+        if (entry.count > 1) row.append(node('b', '', '×' + entry.count));
+        list.append(row);
+      }
+      const clear = button('Clear notices', () => {
+        entries.length = 0;
+        ui.modal.render(body);
+      });
+      body.replaceChildren(...(entries.length ? [list, clear] : [node('p', 'pd-hint', 'No recent notices.')]));
+    });
+  }
+  function note(item, words) {
+    if (!words) return;
+    const index = entries.findIndex(entry => entry.id === item.id);
+    if (index !== -1) entries.splice(index, 1);
+    const text = words.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
+    entries.unshift({ id: item.id, at: Date.now(), count: item.count, text });
+    if (entries.length > 24) entries.pop();
+    mark(true);
+  }
+  return { inbox, open, note };
+}
+
+function dockGestures(ui, tabs, shortcuts) {
+  let press;
+  const free = () => ui._touchLayout.matches && !ui.modal && !ui._cardOpen;
+  const cancel = () => { press = null; };
+  tabs.addEventListener('touchstart', event => {
+    cancel();
+    const b = event.target.closest('.tab-btn');
+    if (!b || !free() || event.touches.length !== 1) return;
+    const t = event.touches[0];
+    press = { b, id: t.identifier, x: t.clientX, y: t.clientY, time: event.timeStamp };
+  }, { passive: true });
+  tabs.addEventListener('touchcancel', cancel, { passive: true });
+  tabs.addEventListener('touchend', event => {
+    const start = press;
+    cancel();
+    if (!start || !free() || event.defaultPrevented || !event.cancelable || event.touches.length) return;
+    const t = event.changedTouches[0];
+    if (t.identifier !== start.id) return;
+    const dx = Math.abs(t.clientX - start.x), dy = t.clientY - start.y;
+    const b = start.b;
+    const shortcut = shortcuts[b.dataset.view];
+    if (shortcut && dx < 12 && Math.abs(dy) < 12 && event.timeStamp - start.time > 420) {
+      event.preventDefault();
+      shortcut();
+    } else if (ui.swipeTabs?.enabled() && Math.abs(dy) > Math.max(40, dx * 1.8)) {
+      event.preventDefault();
+      if (dy > 0) return ui._collapseApply.panel(true);
+      if (ui.el.sidepanel.classList.contains('collapsed') || !b.classList.contains('active')) b.click();
+      ui._setSheetSize(true);
+    }
+  }, { passive: false });
+}
+
+export function installPhoneDock(ui) {
+  if (!ui._touchLayout?.matches || ui.game.deviceProfile?.detected !== 'phone') return null;
+  const tabs = document.getElementById('panel-tabs');
+  const subtabs = document.getElementById('panel-subtabs');
+  const journal = tabs?.querySelector('[data-view="quests"]');
+  if (!journal || !subtabs) return null;
+  ui.el.sidepanel.classList.add('phone-enhanced');
+  const tools = node('div', 'pd-tools');
+  subtabs.after(tools);
+  const notices = recentNotices(ui, journal);
+  const canvas = node('canvas');
+  const gear = () => { if (canvas.isConnected) drawWardrobe(canvas, ui.game, 2); };
+  const preview = button('Preview', () => document.getElementById('open-wardrobe').click());
+  preview.classList.add('pd-preview');
+  preview.prepend(canvas);
+  const shortcuts = {
+    equipment: () => compareSlots(ui),
+    skills: () => ui.openLifeSkills?.(),
+    combat: () => abilityWheel(ui),
+    quests: notices.open,
+  };
+  dockGestures(ui, tabs, shortcuts);
+  for (const [view, label] of Object.entries({ equipment: 'compare gear', skills: 'choose a life skill', combat: 'open the ability wheel', quests: 'read recent notices' })) {
+    tabs.querySelector('[data-view="' + view + '"]')?.setAttribute('aria-description', 'Hold to ' + label + '. Swipe up to expand.');
+  }
+  const actions = {
+    equipment: [preview, button('Compare gear', shortcuts.equipment)],
+    skills: () => [button('Life skills', shortcuts.skills), ...[
+      ['mining', 'Mine'], ['woodcutting', 'Chop'], ['fishing', 'Fish'], ['diving', 'Dive'],
+      ['farming', 'Garden'], ['hunter', 'Hunt'], ['archaeology', 'Dig'],
+    ].map(([id, label]) => button(label, () => {
+      leavePanel(ui);
+      startLifeSkill(ui.game, id, ui);
+    }, skillIconSVG(id, 24)))],
+    combat: [button('Ability wheel', shortcuts.combat), button('Attack next', () => {
+      leavePanel(ui);
+      ui.game.nextTarget();
+    })],
+    quests: [notices.inbox, button('Game log', () => {
+      leavePanel(ui);
+      ui._collapseApply.chat(false);
+    })],
+  };
+  function show(tab) {
+    if (tools.dataset.tab !== tab) {
+      tools.dataset.tab = tab;
+      if (typeof actions[tab] === 'function') actions[tab] = actions[tab]();
+      tools.hidden = !actions[tab];
+      tools.replaceChildren(...(actions[tab] || []));
+      tools.scrollLeft = 0;
+    }
+    gear();
+  }
+  function bag(actions) {
+    for (const [id, text] of [['materials', 'Materials'], ['tackle', 'Bait & lures']]) {
+      const b = node('button', '', text);
+      b.type = 'button';
+      b.dataset.filter = id;
+      actions.append(b);
+    }
+  }
+  return { show, gear, bag, note: notices.note };
+}

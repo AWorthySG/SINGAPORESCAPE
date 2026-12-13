@@ -5703,7 +5703,7 @@ export class Game {
       if (RARITY[rarity].rank > RARITY[best].rank) best = rarity;
     });
     if (best !== 'common') {
-      this.bus.emit('sfx', best === 'rare' ? 'droprare' : 'dropepic');
+      this.bus.emit('sfx', best === 'rare' ? 'droprare' : 'dropepic', { x, y });
       if (best === 'legendary') this.addShake(3, 240);
     }
   }

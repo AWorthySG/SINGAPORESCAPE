@@ -91,6 +91,8 @@ export class MovePad {
     };
     window.addEventListener('blur', reset);
     window.addEventListener('pagehide', reset);
+    if (window.screen?.orientation?.addEventListener) window.screen.orientation.addEventListener('change', reset);
+    else window.addEventListener('orientationchange', reset);
     document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
   }
 
@@ -148,10 +150,11 @@ export class MovePad {
       const { left, right, top, bottom, width, height } = home;
       reach = Math.max(24, width / 2 - 8);
       active = id;
-      origin = { x, y };
+      const fixed = this.game.touchControls?.fixedStick;
+      origin = fixed ? { x: left + width / 2, y: top + height / 2 } : { x, y };
       const tx = Math.min(window.innerWidth - 4 - right, Math.max(4 - left, x - left - width / 2));
       const ty = Math.min(window.innerHeight - 4 - bottom, Math.max(4 - top, y - top - height / 2));
-      base.style.transform = `translate(${tx}px, ${ty}px)`;
+      base.style.transform = fixed ? '' : `translate(${tx}px, ${ty}px)`;
       try { base.setPointerCapture(id); } catch { /* the window still follows the pointer */ }
       base.classList.add('active');
       update({ clientX: x, clientY: y });

@@ -13,6 +13,8 @@ import { placeDiveSpots } from './divereefs.js';
 import { placeDigSites } from './digsites.js';
 import { placeBestiary } from './bestiaryPlace.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
+import { TERRAIN } from './terrain.js';
+export { TERRAIN };
 
 // How many of each monster kind populate the world.
 export const MONSTER_COPIES = 5;
@@ -27,16 +29,6 @@ export const STARTER_LAIR_GAP = 7;
 // The level a region recommends, on the same (stretched) scale its monsters
 // display: zone bands are written in the old tier levels. 0 for the old island zones.
 export const zoneLevel = (z) => (z && z.lo ? stretchLevel(z.lo) : 0);
-
-export const TERRAIN = {
-  GRASS: 0,
-  PATH: 1,
-  WATER: 2,
-  SAND: 3,
-  STONE: 4,
-  WOOD: 5,
-  DARKGRASS: 6,
-};
 
 export function mulberry32(seed) {
   let a = seed >>> 0;

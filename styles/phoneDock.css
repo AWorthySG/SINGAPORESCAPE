@@ -1,0 +1,211 @@
+/* Draw the touch shortcuts only on a phone dock. Leave the existing dock
+   geometry (and the safe area it reserves for the world) intact. */
+#game-root #sidepanel.phone-enhanced #panel-tabs .tab-btn {
+  position: relative;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  border-radius: 12px;
+}
+#game-root #sidepanel.phone-enhanced #panel-tabs .tab-btn.pd-unread::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 8%;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--sv-ink);
+  border-radius: 50%;
+  background: var(--sv-gold);
+  pointer-events: none;
+}
+#game-root #sidepanel.phone-enhanced #panel-tabs .tab-btn:active {
+  box-shadow: inset 0 2px 0 rgb(20 32 43 / 30%);
+  background: var(--panel-wash);
+}
+#game-root #sidepanel.phone-enhanced #panel-tabs .tab-btn:active .tab-label { color: var(--sv-ink); }
+#game-root #sidepanel.phone-enhanced :is(#open-wardrobe, .pd-tools[hidden]) { display: none; }
+
+/* One horizontal row for filters, another for the active menu's shortcuts.
+   Independent native scroll areas leave the inventory's vertical fling alone. */
+#game-root #sidepanel.phone-enhanced :is(.pd-tools, .bag-shortcuts) {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 4px;
+  padding: 3px 2px 5px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sv-petrol) transparent;
+}
+#game-root #sidepanel.phone-enhanced .bag-shortcuts button,
+#game-root #sidepanel.phone-enhanced .pd-tools[data-tab="skills"] button {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 10px;
+  scroll-snap-align: start;
+  white-space: nowrap;
+}
+#game-root #sidepanel.phone-enhanced .pd-tools button { flex: 1 1 0; }
+#game-root #sidepanel.phone-enhanced .pd-tools button:first-child { background: var(--sv-mint-soft); }
+#game-root #sidepanel.phone-enhanced .pd-tools .pd-preview {
+  padding: 0 6px;
+  background: linear-gradient(120deg, var(--sv-mint-soft), var(--sv-cream-hi));
+}
+#game-root #sidepanel.phone-enhanced .pd-tools canvas { width: 54px; height: 54px; }
+#game-root :is(#sidepanel.phone-enhanced, #modal-body) button.pd-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 15px;
+  border: 1.5px solid var(--sv-ink);
+  background: var(--sv-cream-hi);
+  color: var(--sv-ink);
+  box-shadow: var(--sv-pill-shadow);
+  font: 900 14px/1.12 var(--font);
+  text-align: center;
+  touch-action: manipulation;
+}
+#game-root :is(#sidepanel.phone-enhanced, #modal-body) .pd-art {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+#game-root :is(#sidepanel.phone-enhanced, #modal-body) button.pd-action:focus-visible {
+  outline: 3px solid var(--sv-petrol);
+  outline-offset: 2px;
+}
+#game-root :is(#sidepanel.phone-enhanced, #modal-body) button.pd-action:active {
+  box-shadow: inset 0 2px 0 rgb(20 32 43 / 20%);
+}
+#game-root #modal-body .pd-hint {
+  font: 800 14px/1.25 var(--font);
+  text-align: center;
+  margin: 8px 0;
+}
+#game-root #modal-body .pd-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 8px 0;
+}
+#game-root #modal-body .pd-slots button {
+  justify-content: flex-start;
+  padding-inline: 7px;
+  min-height: 56px;
+}
+#game-root #modal-body .pd-slots small { color: var(--sv-petrol); }
+#game-root #modal-body .pd-history {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+#game-root #modal-body .pd-history li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--sv-ink);
+  background: var(--sv-cream-hi);
+  border-radius: 12px;
+  color: var(--sv-ink);
+  font: 800 15px/1.28 var(--font);
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .pd-history time {
+  flex: none;
+  color: var(--sv-petrol);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .pd-history b {
+  background: var(--sv-gold-soft);
+  padding: 1px 5px;
+  border-radius: 8px;
+  margin-left: auto;
+}
+
+/* At six positions, even a 280px wheel leaves at least 44px per button. */
+#game-root #modal-body .pd-target {
+  width: fit-content;
+  margin: 0 auto 8px;
+  background: var(--sv-petrol);
+  color: var(--sv-cream-hi);
+  padding: 5px 14px;
+  border-radius: 20px;
+  font: 900 15px/1.15 var(--font);
+  text-align: center;
+}
+#game-root #modal-body .pd-wheel {
+  position: relative;
+  width: min(100%, 336px);
+  aspect-ratio: 1;
+  margin: 10px auto;
+  border: 2px solid var(--sv-ink);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--sv-petrol) 39%, var(--sv-gold) 39% 40%, var(--sv-petrol) 40% 68%, var(--sv-gold) 68%);
+}
+#game-root #modal-body .pd-wheel button.pd-action {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  width: 29%;
+  gap: 1px;
+  padding: 3px;
+  font-size: 12px;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .pd-wheel button.pd-next {
+  width: 28%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 14px;
+  background: var(--sv-gold-soft);
+}
+#game-root #modal-body .pd-wheel .pd-ability > span:not(.pd-art) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#game-root #modal-body .pd-wheel button.pd-ready { background: var(--sv-mint-soft); }
+#game-root #modal-body .pd-wheel button:disabled { opacity: .8; }
+#game-root #modal-body .pd-wheel small { font-size: 11px; color: var(--sv-petrol); }
+#game-root #modal-body .pd-controls { display: flex; gap: 8px; justify-content: center; }
+
+@media (max-width: 360px), (max-height: 500px) {
+  #game-root #modal-body .pd-wheel {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    width: 100%;
+    padding: 6px;
+    border-radius: 16px;
+    aspect-ratio: auto;
+  }
+  #game-root #modal-body .pd-wheel button.pd-action {
+    position: static;
+    transform: none;
+    width: 100%;
+    aspect-ratio: auto;
+  }
+  #game-root #modal-body .pd-wheel button.pd-next {
+    grid-column: 1 / -1;
+    border-radius: 12px;
+  }
+}

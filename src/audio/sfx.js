@@ -147,11 +147,30 @@ export class Sfx {
   /** Create / resume the AudioContext — must be called from a user gesture. */
   unlock() {
     if (this._paused) return;
+    if (this.ctx?.state === 'closed') this._forgetGraph();
     if (this.ctx) return this._resumeAudio();
     const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
     if (!AC) return;
     try {
-      this.ctx = new AC();
+      const ctx = this.ctx = new AC();
+      // Safari may interrupt the context for a call, Siri or a route change
+      // without blurring the page. Never run the music schedulers in silence.
+      ctx.addEventListener?.('statechange', () => {
+        if (ctx !== this.ctx) return;
+        if (ctx.state === 'running') {
+          this._autoResumeTried = false;
+          if (!this._paused && !globalThis.document?.hidden) this._startAudioTimers();
+          return;
+        }
+        this._stopAudioTimers();
+        if (ctx.state === 'closed') this._forgetGraph();
+        else if (!this._paused && !globalThis.document?.hidden && !this._autoResumeTried) {
+          this._autoResumeTried = true;
+          // An OS interruption can leave resume pending until audio is free.
+          // If autoplay is restricted, the next touch retries via unlock().
+          this._resumeAudio();
+        }
+      });
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : MASTER * this.volume;
       this.master.connect(this.ctx.destination);
@@ -165,7 +184,31 @@ export class Sfx {
       this._startMusic();
       this._startAmbience();
       this._resumeAudio();
-    } catch { this.ctx = null; }
+    } catch {
+      const broken = this.ctx;
+      this._forgetGraph();
+      try { broken?.close?.()?.catch?.(() => {}); } catch { /* already closed */ }
+    }
+  }
+
+  _stopAudioTimers() {
+    if (this._musicTimer !== null) clearInterval(this._musicTimer);
+    if (this._ambTimer !== null) clearInterval(this._ambTimer);
+    this._musicTimer = this._ambTimer = null;
+  }
+
+  // A closed context is final. Drop references to all of its nodes and
+  // clock-based cooldowns so a subsequent user gesture can create a fresh
+  // graph with the same volume settings and no duplicate listeners.
+  _forgetGraph() {
+    this._stopAudioTimers();
+    this.ctx = this.master = this.musicGain = this.sfxGain = null;
+    this._piano = this._noiseBuf = this.music = this.mood = this.amb = null;
+    this._out = this.sfxIn = this.ambIn = this.reverb = this.wetSend = null;
+    this.panners.length = 0;
+    this._space.wet = this._space.hz = -1;
+    this._last = this._lastKill = this._lastLevel = this._lastPick = null;
+    this._autoResumeTried = false;
   }
 
   /** Pause the sound graph and its schedulers until the page is active again. */
@@ -175,9 +218,7 @@ export class Sfx {
     // Queue the resume even if the browser has not yet reported the suspend.
     // Visibility can change twice before the audio thread sees either request.
     if (!paused) return this._resumeAudio(true);
-    if (this._musicTimer !== null) clearInterval(this._musicTimer);
-    if (this._ambTimer !== null) clearInterval(this._ambTimer);
-    this._musicTimer = this._ambTimer = null;
+    this._stopAudioTimers();
     if (this.ctx?.state === 'closed') return;
     const suspension = this.ctx?.suspend?.();
     return suspension?.catch(() => {});
@@ -187,7 +228,8 @@ export class Sfx {
     const ctx = this.ctx;
     if (!ctx || this._paused || ctx.state === 'closed') return;
     if (!force && ctx.state === 'running') { this._startAudioTimers(); return; }
-    const resume = ctx.resume?.();
+    let resume;
+    try { resume = ctx.resume?.(); } catch { return; }
     if (!resume) { this._startAudioTimers(); return; }
     return resume.then(() => {
       if (this.ctx === ctx) this._startAudioTimers();
@@ -195,7 +237,7 @@ export class Sfx {
   }
 
   _startAudioTimers() {
-    if (this._paused || !this.ctx) return;
+    if (this._paused || !this.ctx || (this.ctx.state && this.ctx.state !== 'running')) return;
     if (this.music && this._musicTimer === null) {
       this._musicTick();
       this._musicTimer = setInterval(() => this._musicTick(), MUSIC_UPDATE_MS);

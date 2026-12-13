@@ -563,7 +563,13 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = '#76b4c4'; c.fillRect(0, 0, f.width, f.height);
-    c.drawImage(terrain, f.left, f.top, width * f.scale, height * f.scale);
+    const ground = typeof terrain === 'function' ? terrain() : terrain;
+    if (ground) {
+      // The low-resolution underlay can include the sea below the country.
+      // Crop it to the same tile extent as the worker's finished picture.
+      const sourceH = Math.min(ground.height, ground.width * height / width);
+      c.drawImage(ground, 0, 0, ground.width, sourceH, f.left, f.top, width * f.scale, height * f.scale);
+    }
     c.fillStyle = '#fff2d41f'; c.fillRect(0, 0, f.width, f.height);
     const X = (x) => f.left + (x + 0.5) * f.scale, Y = (y) => f.top + (y + 0.5) * f.scale;
     const inside = (x, y, pad = 0) => x >= pad && y >= pad && x < f.width - pad && y < f.height - pad;

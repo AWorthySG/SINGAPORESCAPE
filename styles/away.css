@@ -38,3 +38,20 @@
   border-color: transparent;
 }
 .away-card button:focus-visible { outline: 3px solid #28619a; outline-offset: 2px; }
+.sync-return {
+  position: fixed; inset: 0; z-index: 2147483600; display: grid; place-items: center;
+  background: #122e40d9; color: #fff5df; font: 900 1.1rem/1.35 var(--font); text-align: center;
+  padding: 20px;
+}
+.away-card .away-summary { text-align: start; margin-bottom: .85rem; }
+.away-card .away-summary summary {
+  cursor: pointer; padding: .6rem; font-weight: 900; background: #f8e6c4;
+  border-radius: 10px; margin-top: .35rem;
+}
+.away-card .away-summary ul { list-style: none; margin: 0; padding: .15rem .45rem .35rem; }
+.away-card .away-summary li {
+  display: flex; gap: 8px; justify-content: space-between; align-items: baseline;
+  border-bottom: 1px solid #d7c9ae; font-size: .9rem; padding: .28rem 0;
+}
+.away-card .away-summary b { font-variant-numeric: tabular-nums; white-space: nowrap; color: #155946; }
+.away-card .away-summary .spent b { color: #9b4729; }

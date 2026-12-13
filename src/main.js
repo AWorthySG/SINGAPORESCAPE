@@ -17,6 +17,8 @@ import { trimArtCaches, artCacheStats } from './render/artCache.js';
 import { routeStats } from './engine/navigation.js';
 import { beginBackgroundSaves, saveGame, savesAreSuppressed, suppressSaves, watchForImports } from './game/save.js';
 import { handOff, welcomeBack } from './ui/awayPlay.js';
+import { canHandOff, initAutoAway, installAutoAway } from './ui/autoAway.js';
+import { installScreenWake } from './ui/screenAwake.js';
 import { BackgroundProgress, hasBackgroundWork } from './game/background.js';
 import { createBackgroundCatchup } from './ui/backgroundCatchup.js';
 import { handsOn } from './game/playbalance.js';
@@ -157,6 +159,8 @@ ui.setBackgroundEnabled = (on) => {
   game.backgroundEnabled = on;
   try { localStorage.setItem(BACKGROUND_KEY, on ? '1' : '0'); } catch { /* just this visit */ }
 };
+const returningToPlay = initAutoAway(game, ui, cloudSync);
+installScreenWake(game, ui, loop, title);
 installLinks(ui);   // names in the chat, quests and Codex open their entry (links.js)
 installCinematicUI(game);   // first-visit title cards and boss letterboxing (cinematicui.js)
 const renderer = new Renderer(game, canvas, ctx);
@@ -254,7 +258,14 @@ if (document.fonts && !document.fonts.check(hudFont)) {
   })).catch(() => {});
 }
 game.start();
-if (cloudSync.awayReport) welcomeBack(game, cloudSync.awayReport);
+function showAwayReport() {
+  const report = cloudSync.awayReport;
+  if (!report) return false;
+  cloudSync.awayReport = null;
+  welcomeBack(game, report);
+  return true;
+}
+if (!title.active) showAwayReport();
 // Immersive HUD is a character preference restored by game.start().
 ui._refreshDisplaySettings?.();
 if (desktopModules) {
@@ -349,6 +360,10 @@ ui.resetPerformanceLearning = () => {
   ui._refreshDisplaySettings?.();
 };
 ui.setGraphics = (preset) => {
+  if (!desktop && ['ultra', 'performance', 'balanced', 'battery'].includes(preset)) {
+    game.highRefresh = preset === 'ultra';
+    try { localStorage.setItem(highRefreshKey, game.highRefresh ? '1' : '0'); } catch { /* session only */ }
+  }
   applyGraphics(game, preset);
   try { localStorage.setItem(graphicsKey, game.graphicsProfile); } catch { /* session only */ }
   viewportChanged = true;
@@ -392,6 +407,7 @@ ui.setDeviceProfile = (choice, restore = false) => {
   ui._refreshDisplaySettings?.();
 };
 ui.readDesktopPerformance = () => ({
+  textureMode: renderer.island.groundTextureMode,
   figures: cadence.figures, displayHz: cadence.displayHz, target: game.worldFrameTarget,
   metrics: stats.read(cadence.figures?.count || 0), art: artCacheStats(), routes: routeStats,
   width: canvas.width, height: canvas.height, scale: autoScale,
@@ -456,7 +472,8 @@ window.addEventListener('resize', () => {
 });
 document.addEventListener('fullscreenchange', refreshViewport);
 window.addEventListener('pageshow', refreshViewport);
-window.addEventListener('orientationchange', settleRotation);
+if (window.screen?.orientation?.addEventListener) window.screen.orientation.addEventListener('change', settleRotation);
+else window.addEventListener('orientationchange', settleRotation);
 resize();
 game.bus.on('terrainBackendChanged', redraw);
 game.bus.on('travel-arrived', () => {
@@ -600,7 +617,7 @@ function frame(gameTime, dt, elapsed, stamp) {
     if (title.active || quiet) game.passiveGather = false;
     const rate = title.active || quiet ? 0 : desktop
       ? cadence.rate(game, backdrop, gameTime - loop.lastInputAt, safeToSlow)
-      : worldRate(game, backdrop, cadence.hz, gameTime - loop.lastInputAt, safeToSlow);
+      : worldRate(game, backdrop, cadence.hz, gameTime - loop.lastInputAt, safeToSlow, cadence.displayHz);
     const conserving = backdrop || !!game.passiveGather;
     const measuring = (desktop || game.highRefresh) && !title.active && !quiet && !conserving && animated;
     loop.nativeRefresh = measuring && (rate === 0 || rate > 30 && rate !== 60);
@@ -659,10 +676,10 @@ let frameErrorLogged = false;
 // runs the simulation independently of sound, drawing and UI timers.
 let endBackgroundSaves;
 let awayFrame = null;
-function checkpoint() {
+function checkpoint(deferUpload = false) {
   if (game.pendingStyleChoice || savesAreSuppressed()) return;
   game.collectLoot(true);
-  if (saveGame(game) && !loop.active) cloudSync.flushOnLeave();
+  if (saveGame(game) && !loop.active && !deferUpload) cloudSync.flushOnLeave();
 }
 function resumePresentation() {
   catchup.hide();
@@ -711,7 +728,9 @@ function pausePresentation() {
   governor.pause();
   cadence.clearWindow();
   perfHud?.resetFrameGap();
-  checkpoint();
+  checkpoint(!title.active && (loop.reason === 'hidden' || loop.reason === 'blur') &&
+    navigator.onLine !== false && !cloudSync.choice && !background.pending && canHandOff(game));
+  ui.refreshScreenWake?.();
   endBackgroundSaves ??= beginBackgroundSaves(() => ui.showSaveReplacedElsewhere());
 }
 loop.onPause = pausePresentation;
@@ -729,6 +748,7 @@ window.addEventListener('pagehide', (event) => {
   if (!event.persisted) background.finish();
 });
 loop.onResume = () => {
+  ui.refreshScreenWake?.();
   if (!sessionCurrent()) { returnToLogin(); return; }
   if (!background.running) resumePresentation();
   playFrom = -1;
@@ -739,6 +759,7 @@ loop.onResume = () => {
   renderer._lastT = 0;
   refreshViewport();
 };
+installAutoAway(game, cloudSync, loop, background, title, sessionCurrent, () => !!endBackgroundSaves?.isCurrent());
 loop.onFrame = frame;
 loop.wantsFrame = wantsWorldFrame;
 loop.invalidate();
@@ -774,12 +795,16 @@ function hideSplash() {
   title.exit(() => {
     removeInstallOffer?.();
     if (game.pendingStyleChoice || game.pendingClassChoice) ui.openStyleChoice();
-    else showResumeNotice(ui);
+    else if (!showAwayReport()) showResumeNotice(ui);
+    ui.refreshScreenWake?.();
     startContentPack();
   });
   redraw();
 }
 splashEnter && splashEnter.addEventListener('click', hideSplash);
+if (returningToPlay && title.active && game.jobClass && !game.pendingStyleChoice && !game.pendingClassChoice) {
+  title.later(() => { if (sessionCurrent() && title.active) hideSplash(); });
+}
 splash && splash.addEventListener('click', (e) => { if (e.target === splash) hideSplash(); });
 
 // Expose for debugging in the console.

@@ -2,6 +2,7 @@
 // always go through account sync when returning, even on an ambiguous timeout.
 import { captureAwayWork, saveGame, savesAreSuppressed, suppressSaves } from '../game/save.js';
 import { ITEMS } from '../data/items.js';
+import { SKILL_BY_ID } from '../data/skills.js';
 
 function panel(title, description, action, onClick) {
   const box = document.createElement('dialog');
@@ -100,5 +101,30 @@ export function welcomeBack(game, report) {
   game.msg(summary, 'system');
   for (const item of drops) game.msg('Away · ' + item, 'system');
   if (report.more) game.msg('More items were added. Check your bag and bank for the complete totals.', 'system');
-  const { box } = panel('Welcome back', summary + (drops.length ? ' See your log for items.' : ''), 'Continue', () => box.close());
+  const { box, button } = panel('Welcome back', summary, 'Continue', () => box.close());
+  const receipt = document.createElement('div');
+  receipt.className = 'away-summary';
+  box.insertBefore(receipt, button);
+  function group(title, values, catalogue, spent = false) {
+    const entries = Object.entries(values || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+    if (!entries.length) return;
+    const section = receipt.appendChild(document.createElement('details'));
+    section.open = entries.length <= 5;
+    if (spent) section.className = 'spent';
+    section.appendChild(document.createElement('summary')).textContent = title + ' · ' + entries.length;
+    const list = section.appendChild(document.createElement('ul'));
+    for (const [id, amount] of entries) {
+      const line = list.appendChild(document.createElement('li'));
+      line.appendChild(document.createElement('span')).textContent = catalogue[id]?.name || id;
+      line.appendChild(document.createElement('b')).textContent = (spent ? '−' : '+') + amount.toLocaleString('en-GB', { maximumFractionDigits: 1 });
+    }
+  }
+  group('XP by skill', report.skills, SKILL_BY_ID);
+  group('Items gained', report.items, ITEMS);
+  group('Supplies used or lost', report.spent, ITEMS, true);
+  if (drops.length || Object.keys(report.spent || {}).length) {
+    receipt.appendChild(document.createElement('small')).textContent = 'Item changes are net amounts at each checkpoint.' +
+      (report.more ? ' Some rows are omitted. Your bag and bank have the full totals.' : '');
+  }
+  if (activities[report.activity]) box.querySelector('h2').textContent = activities[report.activity] + ' report';
 }

@@ -25,18 +25,56 @@ const CORE = ['./', 'index.html', 'styles/main.css', 'styles/title.css', 'styles
   'assets/title/transit-road-evening.webp', 'assets/title/kampong-guide.webp', 'assets/app/icon-192.png', 'assets/education-gold-nib.webp',
   'assets/maps/singapore-atlas.webp', 'assets/maps/singapore-atlas-relief.webp'];
 
-self.addEventListener('install', (e) => {
-  const files = CORE.map((path) => path === './' || path === 'index.html' ? new Request(path, { cache: 'reload' }) : path);
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(files)).catch(() => {}).then(() => self.skipWaiting()));
+// Production fills this with all versioned files, including lazy chunks.
+// Retain the preceding release for a tab that is still finishing a session.
+const RELEASE_FILES = [];
+const HASHED = /^(?:js\/(?:main|chunk)-[A-Z0-9]{8}\.js|styles\/site-[a-f0-9]{8}\.css|workers\/[a-z-]+-[A-Z0-9]{8}\.js)$/;
+async function trimBundles() {
+  if (!RELEASE_FILES.length) return;
+  const cache = await caches.open(CACHE);
+  const scope = self.registration.scope;
+  const key = new URL('.awa-bundles', scope).href;
+  const old = await cache.match(key);
+  const record = old ? await old.json() : {};
+  const previous = record.current?.[0] === RELEASE_FILES[0] ? record.previous : record.current;
+  await cache.put(key, Response.json({ current: RELEASE_FILES, previous }));
+  // The first deployment does not know which lazy modules older pages use.
+  if (!Array.isArray(previous)) return;
+  const retain = new Set([...RELEASE_FILES, ...previous].map(path => new URL(path, scope).href));
+  for (const req of await cache.keys()) {
+    if (req.url.startsWith(scope) && HASHED.test(req.url.slice(scope.length)) && !retain.has(req.url)) {
+      await cache.delete(req);
+    }
+  }
+}
+
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const files = CORE.filter(path => !path.startsWith('assets/'));
+    // Page and executable shell are atomic. A missed artwork request must
+    // not discard the update, and a missing script must not replace it.
+    await cache.addAll(files.map(path => path === './' || path === 'index.html' ? new Request(path, { cache: 'reload' }) : path));
+    await self.skipWaiting();
+    if (!self.navigator?.connection?.saveData) {
+      await Promise.allSettled(CORE.filter(path => path.startsWith('assets/')).map(async path => {
+        if (!await cache.match(path)) await cache.add(new Request(path, { priority: 'low' }));
+      }));
+    }
+  })());
 });
 
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('awa-') && k !== CACHE && k !== ART_CACHE && k !== ISLAND_ART_CACHE
-      && k !== PACK_INDEX && !k.startsWith(PACK_BODY_PREFIX)).map((k) => caches.delete(k))))
-    .then(() => self.clients.claim()));
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k.startsWith('awa-') && k !== CACHE && k !== ART_CACHE &&
+      k !== ISLAND_ART_CACHE && k !== PACK_INDEX && !k.startsWith(PACK_BODY_PREFIX)).map(k => caches.delete(k)));
+    await self.clients.claim();
+    await trimBundles().catch(() => {});
+  })());
 });
 
+let revalidating = 0;
 let packCache;
 // Cache hits in a busy town often reference the same handful of sprites.
 // Refresh each URL at most once per short visit, without competing with a
@@ -100,8 +138,8 @@ self.addEventListener('fetch', (e) => {
     }
     return res;
   };
-  if (/^js\/(?:main|chunk)-[A-Z0-9]{8}\.js$|^styles\/site-[a-f0-9]{8}\.css$|^workers\/[a-z-]+-[A-Z0-9]{8}\.js$/.test(path)) {
-    e.respondWith(caches.match(req, { cacheName: CACHE }).then((hit) => hit || fetch(req).then(put)));
+  if (HASHED.test(path)) {
+    e.respondWith(caches.match(req, { cacheName: CACHE }).catch(() => null).then(hit => hit || fetch(req).then(put)));
     return;
   }
   if (path.startsWith('assets/')) {
@@ -122,11 +160,19 @@ self.addEventListener('fetch', (e) => {
           if (packed) return packed;
         }
       }
-      const hit = await caches.match(req, { cacheName }).catch(() => null);
-      if (hit && recentlyRefreshed(req)) return hit;
+      let hit = await caches.match(req, { cacheName }).catch(() => null);
+      if (!hit && cacheName !== CACHE && CORE.includes(path)) {
+        hit = await caches.match(req, { cacheName: CACHE }).catch(() => null);
+      }
+      // Do not flood the radio with low-priority revalidations in town.
+      if (hit && (revalidating >= 2 || self.navigator?.connection?.saveData || recentlyRefreshed(req))) return hit;
+      if (hit) revalidating++;
       // A player may go offline before the updated picture has been fetched.
       const net = fetch(req, hit ? { priority: 'low' } : revisedArt ? { cache: 'reload' } : undefined)
-        .then((res) => put(res, cacheName))
+        .then(res => {
+          if (res.status >= 500) throw new Error('Temporary artwork outage');
+          return put(res, cacheName);
+        })
         .catch(async () => {
           refreshedArt.delete(req.url);
           return hit || (artRevision && await caches.match(req, { cacheName, ignoreSearch: true }))
@@ -134,14 +180,17 @@ self.addEventListener('fetch', (e) => {
             || (revisedArt ? caches.match(req, { cacheName: CACHE, ignoreSearch: artRevision }) : undefined);
         });
       if (!hit) return net;
-      e.waitUntil(net);
+      e.waitUntil(net.finally(() => { revalidating--; }));
       return hit;
     })());
     return;
   }
   // Network first; fall back to the cache (and to the game's page for navigations).
   const page = req.mode === 'navigate' || path.endsWith('.html');
-  e.respondWith(fetch(req, page ? { cache: 'no-cache' } : undefined).then(put).catch(() =>
+  e.respondWith(fetch(req, page ? { cache: 'no-cache' } : undefined).then(response => {
+    if (page && response.status >= 500) throw new Error('Temporary outage');
+    return put(response);
+  }).catch(() =>
     caches.match(req, { cacheName: CACHE }).then((hit) => hit
       || (req.mode === 'navigate' ? caches.match('index.html', { cacheName: CACHE }) : undefined))
       .then((res) => res || Response.error())));

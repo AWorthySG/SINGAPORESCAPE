@@ -71,6 +71,8 @@ export class LoopController {
   start() {
     if (this._started) return;
     this._started = true;
+    // A paused server handoff may have detached the pageshow/resume handlers.
+    if (!this.doc?.hidden) this._pageHidden = this._frozen = false;
     this._focused = this.doc?.hasFocus?.() ?? true;
     this.doc?.addEventListener('visibilitychange', this._visibility);
     this.doc?.addEventListener('freeze', this._freeze);

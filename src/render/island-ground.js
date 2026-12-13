@@ -139,6 +139,9 @@ export class IslandGround {
         const canvas = this.canvas = document.createElement('canvas');
         canvas.addEventListener('webglcontextlost', (event) => {
           event.preventDefault();
+          this._groundSprites?.compression.cancel();
+          // After a lost context, restore with a smaller texture budget.
+          this._lostContext = true;
           this.gl = null;
           this.chunks.clear();
           this._drawList.length = 0;
@@ -269,7 +272,7 @@ export class IslandGround {
     const { gl, chunks } = this;
     // An arrival preview cannot evict a buffer still in the active draw list.
     // If the whole view exceeds the usual cap, retain only visible buffers.
-    const limit = Math.max(CHUNK_CACHE_CAP, this._drawList.length);
+    const limit = Math.max(this._compact ? 24 : CHUNK_CACHE_CAP, this._drawList.length);
     if (chunks.size <= limit) return;
     for (const [key, chunk] of chunks) {
       if (chunks.size <= limit) break;
@@ -284,7 +287,7 @@ export class IslandGround {
   warm(world, tile, pj, warmDetail) {
     if (!tile || !pj?.fw || !pj.fh || !world.inBounds(tile.x, tile.y) || !this.gl || this.gl.isContextLost()
         || this.world !== world || this.terrain !== world.terrain || this.relief !== world.relief) return false;
-    const limit = Math.min(WARM_CHUNK_CAP, CHUNK_CACHE_CAP - this._visibleChunks);
+    const limit = Math.min(WARM_CHUNK_CAP, (this._compact ? 24 : CHUNK_CACHE_CAP) - this._visibleChunks);
     if (limit <= 0) return false;
     const { x: ox, y: oy } = arrivalGroundOrigin(world, tile, pj, this._arrivalOrigin ||= {});
     const tx = Math.floor(tile.x / GROUND_CHUNK), ty = Math.floor(tile.y / GROUND_CHUNK);
@@ -360,11 +363,34 @@ export class IslandGround {
     }
   }
 
+  // At a frame boundary no sprite run is in flight. Keep the compact atlas
+  // through short recoveries, avoiding repeated reallocations in one fight.
+  textureBudget(time, pressure) {
+    if (pressure) this._lastPressure = time;
+    const compact = this._lostContext || pressure || time - (this._lastPressure ?? -Infinity) < 60000;
+    if (this._compact === compact) return;
+    this._compact = compact;
+    if (compact) {
+      this._prune();
+      this._groundSprites?._forgetViews();
+    }
+    if (this._sprites && !this._sprites.failed && !this._smallDevice && this.maxTextureSize > 1024) {
+      this._sprites.dispose();
+      this._sprites = null;
+    }
+  }
+
+  get groundTextureMode() {
+    const batch = this._groundSprites;
+    return batch?.compressed ? batch.compression.format.name : batch?.atlasUploaded ? 'RGBA' : 'Idle';
+  }
+
   beginSprites(ctx, crowded) {
     const gl = this.gl;
     if (!gl || !crowded || !ctx.getTransform || !ctx.imageSmoothingEnabled || this._sprites?.failed) return null;
     if (!this._sprites) {
-      const compact = typeof navigator !== 'undefined' && navigator.deviceMemory <= 4;
+      this._smallDevice ??= typeof navigator !== 'undefined' && navigator.deviceMemory <= 4;
+      const compact = this._compact || this._smallDevice;
       const size = Math.min(this.maxTextureSize, compact ? 1024 : 2048);
       const sprites = this._sprites = new SpriteBatch(gl, size);
       try { sprites.open(program); } catch { sprites.dispose(); return null; }

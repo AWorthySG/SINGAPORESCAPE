@@ -46,7 +46,9 @@ function nearBoss(n, boss, radius = 7) {
 }
 import { labelMode, objectLabelAlpha, npcNameVisible, questNpcIds, foeInBattleStrip, targetTagParts, targetTagY, TAG_H, elementTint } from './worldlabels.js';
 import { raceBadgeImage } from './raceart.js';
-import { drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt, canWarmTravelArt, trimSpriteArt, playerSpriteOptions, worldArtBox, worldArtMax } from './sprites.js';
+import { TravelForecast, canPredict, canStreamArt, routeLanding } from './travelForecast.js';
+import { districtArtwork } from '../data/districtVisuals.js';
+import { warmRegionArt, travelArtPaths, drawCreature, drawPlayer, drawObjectSprite, drawGroundItem, drawMiningRockSprite, miningRockSpriteLayout, drawDiveWorldBed, fishCalm, drawWorldPicture, warmCreatureArt, warmObjectArt, canWarmTravelArt, trimSpriteArt, playerSpriteOptions, worldArtBox, worldArtMax } from './sprites.js';
 import { drawMiningGround, rockLayout } from './miningRock.js';
 import { heroAnimFrame, drawFishingGear, strikeClock, projectileRelease, SERVE_RELEASE_MS } from './heroanim.js';
 import { fieldForecast } from '../game/fieldweather.js';
@@ -334,14 +336,19 @@ export class Renderer {
       if (worked?.id !== 'serve' || !worked.target) return;
       this._nextServe = { img: itemIconImage(worked.prop), station: worked.target, at: gameNow() + SERVE_RELEASE_MS };
     });
+    this._travelForecast = new TravelForecast();
     const preview = (kind, tile) => {
-      if (tile) this._travelPreview = { ...tile, kind, world: game.world, modal: game.ui?.modal, until: gameNow() + WARM_TRAVEL_MS };
+      if (tile) this._travelPreview = { ...tile, kind, world: game.world, modal: game.ui?.modal, firstUntil: gameNow() + 1200, until: gameNow() + WARM_TRAVEL_MS };
       else if (this._travelPreview?.kind === kind) this._travelPreview = null;
     };
+    game.bus?.on('warm-route', (tile) => preview('route', tile));
     game.bus?.on('warm-mrt', (tile) => preview('mrt', tile));
     game.bus?.on('warm-ferry', (tile) => preview('ferry', tile));
     game.bus?.on('warm-portal', (tile) => preview('portal', tile));
-    game.bus?.on('travel-arrived', () => { this._travelPreview = null; this._routeArt = null; });
+    game.bus?.on('travel-arrived', () => {
+      this._travelPreview = this._routeArt = null;
+      this._travelForecast.reset();
+    });
   }
 
   /** Start loading the painted ground; once every texture is in, re-bake the
@@ -510,6 +517,7 @@ export class Renderer {
     // ground effects from a transparent layer; flat effects draw straight over
     // the terrain with no texture upload.
     let island = this.island.ready;
+    if (island) this.island.textureBudget(timeMs, heat >= 2 || game.lowFx || game.batteryFrameRate);
     const groundRasterScale = pj && island ? this._groundRasterScale(timeMs) : 1;
     const ground = pj ? this.depth.begin(pj, dpr, island ? null : '#16241a', !!game.fxTrim, !!game.performanceDepth,
       island ? this.island.maxTextureSize : Infinity, timeMs < this._fullGroundUntil) : null;
@@ -1219,7 +1227,7 @@ export class Renderer {
     trimSpriteArt(constrained || !game.desktopDisplay, performance.now() + .5 < spareUntil);
     if (performance.now() >= spareUntil) return;
     const destination = this._warmTravelTile();
-    if (!destination && (fighting || game.desktopEco)) return;
+    if (!destination && (fighting || game.desktopEco || !canPredict(game))) return;
     // Don't spend a whole empty frame on speculative terrain, or start a
     // GPU upload on the last fraction of a millisecond before the deadline.
     const end = Math.min(spareUntil, performance.now() + (destination ? 2 : 1.5));
@@ -2423,7 +2431,9 @@ export class Renderer {
       return (at && this.game._nearestFree(at.x, at.y)) || world.respawnPoint;
     }
     if (waves && !waves.active && action?.type === 'gate') return waves.arena.start;
-    return this._travelPreview || null;
+    if (!this._travelPreview) return null;
+    if (pending.kind === 'route' && !canPredict(this.game)) return null;
+    return routeLanding(world, pending, gameNow());
   }
 
   _arrivalProjection(vw, vh) {
@@ -2448,7 +2458,11 @@ export class Renderer {
 
   _lookAhead() {
     const p = this.game.player;
-    return routeWarmPoints(p.alive && !p.stick ? p.path : null, this._warmPoints ||= []);
+    const out = this._warmPoints ||= [];
+    if (p.stick && canPredict(this.game)) {
+      return this._travelForecast.freeWalk(p, this.game.world, gameNow(), out);
+    }
+    return routeWarmPoints(p.alive && !p.stick ? p.path : null, out);
   }
 
   /** Load a few painted bodies and objects per frame, through their draw caches.
@@ -2456,8 +2470,11 @@ export class Renderer {
   _warmRouteArt(vw, vh, frameStart, destination, deadline = Infinity) {
     const { game } = this, { world } = game;
     const trim = game.lowFx || game.fxTrim;
-    if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held || globalThis.navigator?.connection?.saveData
-      || (destination && !canWarmTravelArt())) return;
+    if (typeof Image === 'undefined' || !world.objectsIn || game.cine?.held ||
+        !canWarmTravelArt() || !canStreamArt() || game.batteryFrameRate ||
+        game.desktopDisplay?.power === 'saver' || game.heatLevel >= 2) return;
+    const forecast = this._travelForecast;
+    if (!destination && frameStart < forecast.nextImage) return;
     const start = performance.now(), frameEnd = Math.min(deadline, frameStart + (trim ? 20 : 12));
     if (start >= frameEnd) return;
     const points = !destination && this._lookAhead();
@@ -2487,19 +2504,29 @@ export class Renderer {
         objects.sort((a, b) => priority(a) - priority(b));
         npcs.sort((a, b) => distance(a) - distance(b));
       }
-      game.prioritisePackRegion?.(x, y, objects);
-      this._routeArt = job = { id, world, objects, npcs, obj: 0, npc: 0 };
+      const zone = world.zoneAt?.(x, y)?.name;
+      const landmark = zone && zone !== game.currentZoneName && districtArtwork(zone)?.src;
+      game.prioritisePackRegion?.(x, y, objects, travelArtPaths(objects, npcs));
+      this._routeArt = job = { id, world, objects, npcs, obj: 0, npc: 0, landmark };
+    }
+    if (performance.now() >= frameEnd) return;
+    if (!destination) forecast.nextImage = frameStart + (trim ? 150 : 75);
+    // Share the normal draw caches and decode cap. Each walking slice may
+    // queue one picture only. A committed landing can use both slots.
+    let requests = trim || !destination ? 1 : 2;
+    const end = Math.min(start + 1, frameEnd);
+    const decode = !!destination || !trim;
+    if (job.landmark) {
+      if (warmRegionArt(job.landmark, decode)) requests--;
+      job.landmark = null;
     }
     if (job.obj >= job.objects.length && job.npc >= job.npcs.length) return;
-    let requests = trim ? 1 : 2;
-    const end = Math.min(start + 1, frameEnd);
-    const decode = !!destination;
     for (let checked = 0; requests && checked < 96 && performance.now() < end; checked++) {
       if (decode && !canWarmTravelArt()) break;
       const o = job.objects[job.obj++];
       if (o && warmObjectArt(o, decode)) requests--;
       const n = requests && (!decode || canWarmTravelArt()) && job.npcs[job.npc++];
-      if (n?.alive && n.x >= left && n.x <= right && n.y >= top && n.y <= bottom && warmCreatureArt(n.npcId, n.def, decode)) requests--;
+      if (n?.alive && n.x >= left && n.x <= right && n.y >= top && n.y <= bottom && warmCreatureArt(n.artId || n.npcId, n.def, decode)) requests--;
       if (job.obj >= job.objects.length && job.npc >= job.npcs.length) break;
     }
   }

@@ -107,7 +107,17 @@ export class MapViewport {
       e.stopPropagation();
     });
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || this.pointers.size >= 2) return;
+      // A tap during a coast stops the map without selecting a destination.
+      this.stopTap = this.sliding;
+      if (!this.pointers.size) {
+        cancelGameFrame(this.raf);
+        this.target = this.view;
+        this.updateControls(this.view);
+      }
+      this.vx = this.vy = 0;
+      this.motionAt = e.timeStamp;
+      this.sliding = false;
       const p = local(e);
       this.pointers.set(e.pointerId, p);
       if (this.pointers.size !== 1) {
@@ -122,7 +132,10 @@ export class MapViewport {
       const prev = this.pointers.get(e.pointerId);
       if (!prev) return;
       const p = local(e);
-      const second = [...this.pointers].find(([id]) => id !== e.pointerId)?.[1];
+      let second;
+      if (this.pointers.size > 1) {
+        for (const candidate of this.pointers.values()) if (candidate !== prev) second = candidate;
+      }
       this.pointers.set(e.pointerId, p);
       if (second) {
         const before = Math.hypot(prev.x - second.x, prev.y - second.y);
@@ -135,17 +148,34 @@ export class MapViewport {
         }
       } else if (this.dragging || Math.hypot(p.x - this.start.x, p.y - this.start.y) >= 5) {
         this.dragging = true;
-        el.setPointerCapture(e.pointerId);
-        this.pan(p.x - prev.x, p.y - prev.y, false);
+        if (!el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId);
+        const dx = p.x - prev.x, dy = p.y - prev.y;
+        const dt = clamp(e.timeStamp - this.motionAt, 4, 80);
+        this.motionAt = e.timeStamp;
+        const mix = 1 - Math.exp(-dt / 26);
+        this.vx += (dx / dt - this.vx) * mix;
+        this.vy += (dy / dt - this.vy) * mix;
+        this.pan(dx, dy, false);
       }
     });
-    const end = (e) => { this.pointers.delete(e.pointerId); };
+    const end = (e) => {
+      if (!this.pointers.delete(e.pointerId)) return;
+      if (this.pointers.size) {
+        // Lifting the first finger ends pinching. Start any following flick
+        // with fresh samples from the remaining finger.
+        this.vx = this.vy = 0;
+        this.motionAt = e.timeStamp;
+        return;
+      }
+      if (e.type === 'pointerup' && e.pointerType === 'touch' && this.dragging &&
+          e.timeStamp - this.motionAt < 85 && !this.still()) this.glide();
+    };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
     el.addEventListener('lostpointercapture', end);
     el.addEventListener('pointerleave', (e) => { if (!el.hasPointerCapture(e.pointerId)) end(e); });
     el.addEventListener('click', (e) => {
-      if (e.detail && this.dragging) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (e.detail && (this.dragging || this.stopTap)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
       if (select) select(local(e), this.frame());
     }, true);
     this.resize = new ResizeObserver(() => {
@@ -179,12 +209,49 @@ export class MapViewport {
     if (f) this.move({ x: f.x - dx / f.scale, y: f.y - dy / f.scale, zoom: f.zoom }, animate);
   }
 
+  // Velocity is in CSS px/ms. Integrating exponential drag over each frame
+  // keeps the stopping point consistent on a 30 Hz or 120 Hz display.
+  glide() {
+    const speed = Math.hypot(this.vx, this.vy);
+    if (speed < .15 || this.view.zoom <= 1) return;
+    const scale = Math.min(1, 2.6 / speed);
+    let vx = this.vx * scale, vy = this.vy * scale;
+    let last = gameNow();
+    cancelGameFrame(this.raf);
+    this.sliding = true;
+    const step = time => {
+      if (!this.el.isConnected || this.pointers.size || !this.sliding || this.still()) {
+        this.sliding = false;
+        return;
+      }
+      const f = this.frame(), dt = time - last;
+      if (!f || dt > 120) { this.sliding = false; return; }
+      last = time;
+      const decay = Math.exp(-dt / 165);
+      const travel = 165 * (1 - decay) / f.scale;
+      const target = this.frame({ x: f.x - vx * travel, y: f.y - vy * travel, zoom: f.zoom });
+      if (!target) return;
+      vx = target.x === f.x && dt > 0 ? 0 : vx * decay;
+      vy = target.y === f.y && dt > 0 ? 0 : vy * decay;
+      this.view = this.target = target;
+      this.refresh();
+      if (Math.abs(vx) + Math.abs(vy) > .03) this.raf = requestGameFrame(step);
+      else this.sliding = false;
+    };
+    this.raf = requestGameFrame(step);
+  }
+
   move(view, animate = true) {
+    this.sliding = false;
     cancelGameFrame(this.raf);
     this.target = this.frame(view) ?? view;
     if (!animate || this.still()) {
       this.view = this.target;
-      this.refresh();
+      // A pinch can send two streams of moves before the next paint.
+      // Preserve both anchor changes, drawing only their final result.
+      if (this.pointers.size) {
+        this.raf = requestGameFrame(() => { if (this.el.isConnected) this.refresh(); });
+      } else this.refresh();
       return;
     }
     const from = this.frame() ?? this.view, to = this.target, start = gameNow();
@@ -203,6 +270,7 @@ export class MapViewport {
   }
 
   destroy() {
+    this.sliding = false;
     cancelGameFrame(this.raf);
     this.resize.disconnect();
     this.pointers.clear();

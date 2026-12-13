@@ -40,6 +40,9 @@
     window.addEventListener('beforeinstallprompt', window.awaCaptureInstall);
     if (navigator.standalone || window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches) {
       document.documentElement.classList.add('app-window', 'app-launching');
+    } else if (window.matchMedia?.('(pointer: coarse)').matches) {
+      // Share the branded launch without treating a browser tab as installed.
+      document.documentElement.classList.add('app-launching');
     }
   </script>
   <title>A-Worthy Adventure – your cosy kampong adventure</title>
@@ -70,6 +73,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="A-Worthy" />
   <link rel="preload" as="image" href="assets/title/transit-road-evening.webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="assets/title/kampong-guide.webp" />
   <link rel="preload" href="assets/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="styles/main.css" />
   <link rel="stylesheet" href="styles/story.css" />
@@ -138,6 +142,9 @@
   <link rel="stylesheet" href="styles/desk-bar.css" />
   <link rel="stylesheet" href="styles/desk-layout.css" />
   <link rel="stylesheet" href="styles/app-install.css" />
+  <link rel="stylesheet" href="styles/launch.css" />
+  <link rel="stylesheet" href="styles/phoneDock.css" />
+  <link rel="stylesheet" href="styles/touch-actions.css" />
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).
@@ -444,6 +451,15 @@
     'src/ui/settingsui.js',
     'src/ui/awayPush.js',
     'src/ui/awayPlay.js',
+    'src/ui/autoAway.js',
+    'src/ui/screenAwake.js',
+    'src/ui/phoneDock.js',
+    'src/ui/touchActions.js',
+    'src/render/travelForecast.js',
+    'src/data/terrain.js',
+    'src/render/mapPaint.js',
+    'src/render/mapWorker.js',
+    'src/render/groundCompression.js',
     'src/ui/mobileplay.js',
     'src/ui/tips.js',
     'src/render/worldlabels.js',
@@ -994,6 +1010,15 @@
         <strong class="splash-tagline">Always an adventure with A-Worthy</strong>
         Explore the A-Worthy World, any way you like.
       </p>
+      <!-- Filled only after this account's character has been restored. -->
+      <section class="launch-character" aria-label="Your adventurer" hidden>
+        <canvas width="160" height="160" aria-hidden="true"></canvas>
+        <div class="launch-info">
+          <strong class="launch-name"></strong>
+          <span class="launch-role"></span>
+          <div class="launch-kit" role="group" aria-label="Equipped gear"></div>
+        </div>
+      </section>
       <div class="splash-action">
         <div id="splash-loader">
           <div class="sl-caption">
