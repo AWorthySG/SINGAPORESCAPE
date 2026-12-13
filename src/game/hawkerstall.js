@@ -23,6 +23,9 @@ import { ORDERS, ORDER_BY_ID, SIGNATURE_IDS, serviceAt, PATIENCE, CUSTOMERS, VIP
   PRICE_SHARE, REP_MAX, REP_PRICE, TIP_BASE, TIP_FAST, STREAK_TOP, STREAK_TIP, VIP_TIP, REP_SERVE, REP_LOST } from '../data/hawkering.js';
 import { runSkillAction, unlockFx } from './skillunlocks.js';
 
+const VIP_DOUBLE_CHANCE = 0.5;
+const ARRIVAL_DELAY_CHANCE = 0.3;
+
 // Hawkering pays each serve's listed XP times this multiple at your tier,
 // eased between the listed tiers on a log scale (as the making skills' are,
 // skilling.js makeXpMult) and held past the last. Fitted with
@@ -109,6 +112,14 @@ export class HawkerStall {
   /** XP one serve of `qty` of a dish pays (before the life-skill rates Skills.addXp adds). */
   xpFor(id, qty = 1) { return (ORDER_BY_ID[id]?.xp || 0) * qty * hawkerXpMult(this.level); }
 
+  /** Approximate throughput for a stocked, single-dish menu. Quick hands
+   *  can serve a second customer, while a VIP can order two dishes. */
+  autoDishesPerTick() {
+    const quick = Math.min(1, unlockFx(this.game, 'hawkering', 'hawk').quick || 0);
+    const customers = Math.min((1 + quick) / this.service().ticks, 1 / (1 + ARRIVAL_DELAY_CHANCE));
+    return customers * (this.level >= VIP_LEVEL ? 1 + VIP_CHANCE * VIP_DOUBLE_CHANCE : 1);
+  }
+
   // ---------------- Renting and opening ----------------
   rent() {
     const g = this.game;
@@ -173,7 +184,7 @@ export class HawkerStall {
     if (vip && sig.length) order = sig[sig.length - 1];
     else if (r() < 0.25) order = menu[Math.floor(r() * menu.length)];
     const left = this.have(order.id) - (held.get(order.id) || 0);
-    const qty = vip && left >= 2 && r() < 0.5 ? 2 : 1;
+    const qty = vip && left >= 2 && r() < VIP_DOUBLE_CHANCE ? 2 : 1;
     const who = vip ? VIPS[Math.floor(r() * VIPS.length)] : { id: CUSTOMERS[Math.floor(r() * CUSTOMERS.length)] };
     const max = PATIENCE * (vip ? 2 : 1);
     let name = RESIDENTS[who.id]?.name || 'Customer';   // a resident of the living world, or a townsperson
@@ -181,7 +192,7 @@ export class HawkerStall {
     this.queue.push({ npcId: who.id, name, order: order.id, qty, patience: max, max, vip, line: who.line || '' });
     if (vip) this.game.msg(`VIP regular: ${name} wants ${qty > 1 ? `two ${getItem(order.id).name.toLowerCase()}` : getItem(order.id).name.toLowerCase()}. "${who.line}"`, 'level');
     // A busy hawker centre: a free counter fills again in a tick or two.
-    this.nextArrival = this.t + 1 + (r() < 0.3 ? 1 : 0);
+    this.nextArrival = this.t + 1 + (r() < ARRIVAL_DELAY_CHANCE ? 1 : 0);
     this.game.bus.emit('hawker');
   }
 

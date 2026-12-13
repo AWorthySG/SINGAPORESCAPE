@@ -1299,6 +1299,12 @@ for (const [id, o] of Object.entries(OBJECTS)) {
   if (tune !== 1) o.xp = Math.round(o.xp * tune * 10) / 10;
 }
 for (const [skill, rows] of gatheringRows) {
+  // Trophy coins were tied to catch XP before the wider tier spacing.
+  // Keep the old coin amounts while raising XP for ordinary and rare fish.
+  if (skill === 'fishing') {
+    alignResourceXp(rows, 'xp', 'level', { minStepPct: 0 });
+    for (const catchRow of rows) catchRow.trophyCoins = 50 + Math.round(catchRow.xp);
+  }
   // The old gem-rock tuning left Granite through Adamantite just 1 XP
   // apart per tier. Keep the strongest payout at each unlock and put a
   // meaningful gap between successive Mining levels, including new clays.

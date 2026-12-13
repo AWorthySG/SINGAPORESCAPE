@@ -334,7 +334,7 @@ function rate(skill, id, lvl, ticks, seed, toolLevel = lvl) {
 }
 const BEST = spaceResources([
   { lvl: 30, mining: 'coal_rock', woodcutting: 'willow', archaeology: 'river_godowns', restoreXp: 21788 },
-  { lvl: 99, mining: 'runite_rock', woodcutting: 'magic_tree', archaeology: 'kelong_dig', restoreXp: 65610 },
+  { lvl: 99, mining: 'runite_rock', woodcutting: 'magic_tree', archaeology: 'kelong_dig', restoreXp: 69437 },
   { lvl: 200, mining: 'fallen_star', woodcutting: 'starfall_banyan', archaeology: 'stargazer_terrace', restoreXp: 157815 },
   { lvl: 500, toolLevel: resourceLevel(300), mining: 'eternal_lode', woodcutting: 'keramat_tree', archaeology: 'temasek_palace_dig', restoreXp: 295016 },
   { lvl: 500, mining: 'empyrean_lode', woodcutting: 'empyrean_fig', archaeology: EMPYREAN_ARCHIVE, restoreXp: 324394 },

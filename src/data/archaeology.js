@@ -173,6 +173,8 @@ export const DIG_SITES = SITES.map(([id, name, label, tier, gives, xp, region, r
   relics: relics.map(([rid, rname, value, rexamine, art, tint], i) => ({ id: rid, name: rname, value, examine: rexamine, artFrom: [art, tint],
     encrusted: `encrusted_${rid}`, weight: [55, 30, 15][i], level: resourceLevel(tier + 3 * i) })),
 }));
+// The dig, the bench and the museum must start from the same site XP.
+alignResourceXp(DIG_SITES);
 export const DIG_SITE_BY_ID = Object.fromEntries(DIG_SITES.map((s) => [s.id, s]));
 export const DIG_SITE_SIZE = 5;   // dig spots a site holds, together
 
@@ -194,7 +196,7 @@ export const RESTORE_XP_MULT = 4.5;
 export const RESTORE_TUNE = {
   kampong_ruins: 1.06, coastal_midden: 1.07, river_godowns: 1.07, ubin_dig: 1.07, fort_canning_dig: 1.08, kelong_dig: 1.08,
   plantation_dig: 1.02, hermit_camp: 0.94, old_shipyard: 0.87, stargazer_terrace: 0.84, buried_courtyard: 0.79, temasek_palace_dig: 0.82,
-  changi_village_dig: 1.08, mandai_kiln_dig: 1.02,
+  ubin_netmakers_dig: 1.07, changi_village_dig: 1.08, mandai_kiln_dig: 1.02,
   [EMPYREAN_ARCHIVE]: 0.79,
 };
 /** A relic of site `s` restored: its XP as listed (before the rates). */
@@ -204,6 +206,7 @@ export const restoreXp = (s) => Math.round(RESTORE_XP_MULT * s.xp / RELIC_CHANCE
 // as much Archaeology XP as restoring five of its relics.
 export const MUSEUM_SETS = DIG_SITES.map((s) => ({ id: s.set, name: s.setName, title: s.title, site: s.id, level: s.level,
   items: s.relics.map((r) => r.id), coins: Math.round(500 + resourceTier(s.level) ** 2 * 6), xp: 5 * restoreXp(s) }));
+alignResourceXp(MUSEUM_SETS);
 export const MUSEUM_SET_BY_ID = Object.fromEntries(MUSEUM_SETS.map((m) => [m.id, m]));
 export const museumPage = (setId) => `museum:${setId}`;
 
@@ -263,7 +266,9 @@ export function restoreRecipes() {
   for (const [result, , , , , , tier, xp, inputs] of RESTORED_ACCESSORIES) {
     out.push({ result, qty: 1, inputs, level: resourceLevel(tier), xp, tool: 'brush' });
   }
-  return alignResourceXp(out.sort((a, b) => a.level - b.level));
+  // The site XP already includes the full step between digs. Its three
+  // individual relic unlocks need only the smaller recipe increment.
+  return alignResourceXp(out.sort((a, b) => a.level - b.level), 'xp', 'level', { minStepPct: 1 });
 }
 
 /** Crafting recipes for the trowels past the shop's tiers (crafting.js). */
