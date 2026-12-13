@@ -23,3 +23,9 @@ The server reuses the game's normal simulation and records elapsed time, XP, ite
 ## Production scheduler
 
 The scheduled-only Cloudflare Worker singaporescape-away-clock runs tools/away-clock.js every five minutes. Its secret binding AWAY_SCHEDULE_KEY must match the sensitive production variable in Vercel. Rotate both together. The Worker has no public route and never reads player records. The authenticated Vercel handler processes a bounded queue through the existing account store. A save revision change invalidates a concurrent checkpoint. Retired queue members have a zero score and are reused on the next handoff.
+
+## Responsiveness
+
+In Settings → Display the Performance dashboard shows recent activity for this device. The readings are collected locally. Frame time is the gap between world draws. Input timing is an estimate from a control event to the next game draw, excluding display hardware latency. Rendering time measures the browser thread's drawing work and cannot measure all GPU time.
+
+Automatic graphics responds to prolonged frame pressure and recovers in stages. The browser does not need a temperature sensor. A low frame rate alone cannot establish whether the phone is hot. Changing the visual budget never changes the gameplay tick, rewards or server work.
