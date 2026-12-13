@@ -4,6 +4,7 @@ import { RARITY } from '../game/loot.js';
 import { spawnElement } from './elementfx.js';
 import { fxImage } from './fxart.js';
 import { applyRow } from './projection.js';
+import { worldCreatureScale, creatureFoot } from './creatureanim.js';
 import { drawScreenPic } from './ambience.js';
 import { fxFade, fxGlow, fxRing } from './fxdepth.js';
 
@@ -945,6 +946,6 @@ export function spawnFx(game, npc) {
   const fx = game.cfx;
   if (!fx || !npc?.renderCenter) return;
   fx.low = lowOf(game);
-  const c = npc.renderCenter(), sc = npc.def?.scale || 1;
-  fx.spawnPuff(c.x, c.y + 11 * sc, Math.min(2, 0.8 + sc * 0.2));
+  const c = npc.renderCenter(), sc = worldCreatureScale(npc.def);
+  fx.spawnPuff(c.x, c.y + creatureFoot(npc.def, sc) - sc, Math.min(2, 0.8 + sc * 0.2));
 }

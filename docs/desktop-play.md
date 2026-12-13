@@ -22,7 +22,7 @@ Open **Session statistics** or choose **Session** in the Log. Set a target level
 - **Laptop** uses automatic graphics, a 60 FPS limit, Adaptive power and automatic resolution.
 - **Phone** includes tablets and uses automatic graphics, touch-friendly pacing and the immersive HUD.
 
-All three start with background progress on and the 30 FPS battery limit off. Your individual adjustments take priority. Use **Restore recommendations** in Display to reapply the current profile.
+All three start with background progress on and the 30 FPS battery limit off. Your individual adjustments take priority when you launch the game. Selecting a different device profile reapplies its graphics and power settings. **Restore recommendations** also turns background progress back on and restores the immersive HUD on phones.
 
 **Automatic** adapts detail to active play. With **Match profile** it starts at 60 FPS and can move higher when the display and drawing time allow it. Choose 30, 60, 90, 120, 144 or Unlimited to set your own limit. Browser and display limits still apply. A power limit takes priority.
 

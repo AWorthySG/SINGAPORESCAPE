@@ -29,6 +29,7 @@ import { FxGovernor, judgeFrames } from './render/governor.js';
 import { depthRequested } from './render/depthview.js';
 import { applyGraphics, initialGraphics, GRAPHICS_KEY, PhonePacing, worldRate } from './render/phonePerformance.js';
 import { DesktopFrames, desktopOptions, saveDesktopOptions } from './render/desktopPerformance.js';
+import { computerType, deviceProfile, phoneDevice } from './render/deviceProfile.js';
 import { showDesktopPerformance } from './ui/deskPerformance.js';
 import { canvasDpr } from './render/resolution.js';
 import { bossFxDue, preloadBossFx, bossFxAsked } from './render/fxart.js';
@@ -65,11 +66,14 @@ loop.start();
 if (!loop.active) await loop.whenActive();
 
 // Set up the title while the world and save are being prepared.
-const desktop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+const desktop = !phoneDevice(window);
+// Resolve the optional battery hint alongside sign-in. Input and touch
+// layout still use the actual pointer, independent of the graphics profile.
+const detectedDevice = desktop ? computerType(window) : 'phone';
 const deskFrames = desktop ? new DesktopFrames() : null;
 const graphicsKey = desktop ? GRAPHICS_KEY + ':desktop' : GRAPHICS_KEY;
 const batteryKey = desktop ? BATTERY_KEY + ':desktop' : BATTERY_KEY;
-const graphics = initialGraphics(phoneControls.matches, graphicsKey, desktop);
+const graphics = initialGraphics(!desktop, graphicsKey, desktop);
 const desktopModules = desktop ? import('./ui/deskTools.js').catch(error => {
   console.error('Desktop tools unavailable', error);
   return null;
@@ -120,7 +124,8 @@ const game = new Game({ layout: 'singapore' });
 game.ownsDeviceSave = () => cloudSync.currentSession();
 if (!loop.active) await loop.whenActive();
 
-game.desktopDisplay = desktop ? desktopOptions() : null;
+game.deviceProfile = deviceProfile(await detectedDevice);
+game.desktopDisplay = desktop ? desktopOptions(game.deviceProfile.defaults) : null;
 try { game.manualBatteryLimit = (localStorage.getItem(batteryKey) ?? localStorage.getItem(BATTERY_KEY)) === '1'; } catch { /* storage blocked */ }
 applyGraphics(game, graphics);
 game.backgroundEnabled = true;
@@ -217,6 +222,8 @@ if (document.fonts && !document.fonts.check(hudFont)) {
   })).catch(() => {});
 }
 game.start();
+// Immersive HUD is a character preference restored by game.start().
+ui._refreshDisplaySettings?.();
 if (desktopModules) {
   const tools = await desktopModules;
   if (tools) tools.installDesktop(ui);
@@ -309,6 +316,27 @@ ui.setBatteryFrameRate = (on) => {
   perfHud?.resetFrameGap();
   redraw();
 };
+ui.setDeviceProfile = (choice, restore = false) => {
+  const profile = deviceProfile(game.deviceProfile.detected, choice);
+  game.deviceProfile = profile;
+  if (desktop) {
+    Object.assign(game.desktopDisplay, profile.defaults);
+    saveDesktopOptions(null);
+  }
+  // An explicit reset also restores opt-in settings. Merely correcting a
+  // laptop detection should never turn on background play behind your back.
+  if (restore) {
+    ui.setBackgroundEnabled(true);
+    if (!desktop && game.immersiveHud === false) {
+      game.immersiveHud = true;
+      game.saveSoon = true;
+      ui.immersiveHud?.wake();
+    }
+  }
+  ui.setBatteryFrameRate(false);
+  ui.setGraphics('automatic');
+  ui._refreshDisplaySettings?.();
+};
 if (desktop) {
   ui.readDesktopPerformance = () => ({
     figures: deskFrames.figures, width: canvas.width, height: canvas.height,
@@ -317,7 +345,7 @@ if (desktop) {
   ui.openDesktopPerformance = () => showDesktopPerformance(ui);
   ui.changeDesktopDisplay = changes => {
     Object.assign(game.desktopDisplay, changes);
-    saveDesktopOptions(game.desktopDisplay);
+    saveDesktopOptions(changes);
     game.autoRenderStep = 0;
     deskFrames.reset();
     governor.pause();

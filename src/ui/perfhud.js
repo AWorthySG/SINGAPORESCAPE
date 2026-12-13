@@ -18,6 +18,7 @@
 // words change at most twice a second. It only reads the game, never changes it.
 import { requestGameFrame } from '../core/loop-controller.js';
 import { GRAPHICS_PRESETS } from '../render/phonePerformance.js';
+import { worldCreatureScale } from '../render/creatureanim.js';
 import { TILE } from '../config.js';
 import { now } from '../core/utils.js';
 
@@ -68,7 +69,7 @@ export function creatureCounts(npcs, cam) {
   for (const n of npcs) {
     if (n.attackable && !n.ally) alive++;
     if (!n.alive && !(n.deathT > 0)) continue;
-    const pad = 48 * (n.def?.scale || 1);
+    const pad = 48 * worldCreatureScale(n.def);
     const cx = n.x * TILE + TILE / 2 - ox, cy = n.y * TILE + TILE / 2 - oy;
     if (cx >= -pad && cy >= -pad && cx <= vw + pad && cy <= vh + pad) drawn++;
   }

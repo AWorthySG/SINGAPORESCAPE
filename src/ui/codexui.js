@@ -20,6 +20,7 @@ import { RACES, raceOf } from '../data/races.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, playIconHTML, mechIcon } from '../render/icons.js';
 import { portraitFor } from '../render/sprites.js';
+import { worldCreatureScale } from '../render/creatureanim.js';
 import { rankBadgeHTML } from '../render/rankart.js';
 import { cutoutPortrait, hasWhiteMatte, loadCutoutPortraits } from '../render/worldcutout.js';
 import {
@@ -191,9 +192,9 @@ export function codexEntryHTML(game, id) {
     `<div class="cx-entry-name">${e.discovered ? rankBadgeHTML(rankOf(getNpc(id))) + esc(e.name) : '???'}${e.boss ? ' <span class="cx-tag boss">Boss</span>' : ''}</div>` +
     `<div class="cx-entry-lvl">Level ${formatNumber(e.level)}` +
     (e.discovered ? ` · <span title="${esc(e.race.desc)}">${e.race.icon} ${esc(e.race.name)}</span>` : '') + '</div>' +
-    (e.discovered && e.examine ? `<div class="cx-examine">${esc(e.examine)}</div>` : '') +
     `<div class="cx-entry-kc">${e.discovered ? `You've defeated ${formatNumber(e.kills)}.` : 'Not yet discovered.'}</div>` +
-    '</div></div>';
+    '</div></div>' +
+    `<div class="cx-sec cx-description"><h4>Description</h4><p>${esc(e.description)}</p></div>`;
   const whereHTML = `<div class="cx-sec"><h4>Where it lives</h4><div class="cx-zones">${where}</div><div class="cx-go-row"></div></div>`;
   // A boss's mechanic (bossMechanics.js): shown from the start, so you can learn it before the fight.
   const m = e.mechanic;
@@ -555,14 +556,24 @@ export function codexGo(game, id, spot) {
 export function monsterAtScreen(game, sx, sy, tile = 32) {
   const cam = game?.camera;
   if (!cam?.screenToWorld) return null;
+  // Use the same upright hit area as a tap, including a tall boss viewed
+  // across a slope. Keep the forgiving radius for small targets.
+  const nearby = game.nearbyNpcs?.();
+  const projected = nearby && game._projectedWorldTarget && cam.screenToTile;
+  if (projected) {
+    const t = cam.screenToTile(sx, sy, game.world.relief);
+    const hit = game._projectedWorldTarget(sx, sy, t.x, t.y, nearby);
+    if (hit?.kind === 'npc' && hit.ref.def.attackable && CODEX_SET.has(hit.ref.npcId)) return hit.ref;
+  }
   const w = cam.screenToWorld(sx, sy);
   let best = null, bd = Infinity;
-  for (const n of game.npcs) {
+  for (const n of nearby || game.npcs) {
     if (!n.alive || !n.def?.attackable || !CODEX_SET.has(n.npcId)) continue;
     const k = n.moving ? n.progress || 0 : 0;
     const fx = n.x + ((n.tx ?? n.x) - n.x) * k, fy = n.y + ((n.ty ?? n.y) - n.y) * k;
-    const size = Math.max(1, n.def.scale || 1);
-    const cx = (fx + 0.5) * tile, cy = (fy + 0.5) * tile - tile * 0.35 * size;
+    if (projected && n.def.boss) continue;
+    const size = Math.max(1, worldCreatureScale(n.def));
+    const cx = (fx + 0.5) * tile, cy = (fy + 0.5) * tile + (n.def.boss ? 11.5 - 17 * size : -tile * .35 * size);
     const d = Math.hypot(w.x - cx, (w.y - cy) * 0.8);
     if (d < tile * 0.75 * size && d < bd) { bd = d; best = n; }
   }

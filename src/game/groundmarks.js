@@ -118,7 +118,7 @@ export function stepMarks(world, marks, who, fromX, fromY, now, opts = {}) {
   // Feet stand a little below the tile's middle; on the narrow causeway of the
   // tidal flats keep the prints on the mud strip.
   const mx = x * TILE + TILE / 2, my = y * TILE + TILE / 2;
-  const cx = mx, cy = my + (flat ? 5 : 10 * scale);
+  const cx = mx, cy = my + (flat ? 5 : who.def?.boss ? 10 : 10 * scale);
   if (opts.prints !== false) {
     const kind = printKind(t, marks.wet, flat);
     if (kind) {

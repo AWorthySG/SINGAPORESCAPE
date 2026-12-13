@@ -56,7 +56,7 @@ export function fieldMonster(base, id, index) {
     aggressive: false, aggroRange: 0, wander: 2, noDice: true,
     maxHp: Math.max(2, Math.round(base.maxHp * form.hp)), defence: Math.max(1, Math.round(base.defence * form.defence)),
     maxHit: Math.max(1, Math.round(base.maxHit * form.hit)), attackSpeed: Math.max(2, (base.attackSpeed || 4) + form.speed),
-    examine: `${form.lore} Found in ${base.zone} (level ${base.level}).` };
+    fieldLore: form.lore, examine: `${form.lore} Found in ${base.zone} (level ${base.level}).` };
 }
 
 // Different arena patterns and interrupts at each second lair. The cast

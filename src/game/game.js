@@ -66,6 +66,7 @@ import { Cinematics } from './cinematics.js';
 import { leafArt } from '../render/fxart.js';
 import { rowScaleRel } from '../render/projection.js';
 import { creatureCastArt, worldArtBox, worldArtMax } from '../render/sprites.js';
+import { worldCreatureScale, creatureRise } from '../render/creatureanim.js';
 import { strikeLead } from '../render/motionkit.js';
 import { footFx } from './footfx.js';
 import { CombatFx, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
@@ -10212,13 +10213,13 @@ export class Game {
     }
     for (const n of near) {
       if (!n.alive || n.ally || n.temporaryAlly) continue;
-      const size = n.def?.scale || 1;
+      const size = worldCreatureScale(n.def);
       if (Math.abs(n.x - tx) > 2 + size * 2 || Math.abs(n.y - ty) > 2 + size * 2) continue;
       const c = n.renderCenter(), off = n.renderOffset?.();
       const pose = creatureCastArt(n.artId || n.npcId, n.def, art);
       const w = pose ? pose.img.naturalWidth * pose.fit : n.attackable ? 44 : 36;
       const h = pose ? pose.img.naturalHeight * pose.fit : n.attackable ? 34 : 40;
-      hit('npc', n, c.x + (off?.x || 0), c.y - 2 + (off?.y || 0), c.y + 12, c.y + (c.lift || 0),
+      hit('npc', n, c.x + (off?.x || 0), c.y - 2 - creatureRise(n.def, size) + (off?.y || 0), c.y + 12, c.y + (c.lift || 0),
         w * size, h * size, (n.attackable ? 13.5 : 15) * size);
     }
     return picked;

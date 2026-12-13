@@ -18,6 +18,7 @@
 // No religious symbols anywhere: beams, blades, circles, flames and sparks.
 import { ELEMENTS } from '../data/magic.js';
 import { applyRow } from './projection.js';
+import { worldCreatureScale, creatureBarY, creatureFoot } from './creatureanim.js';
 import { motionOK } from './juice.js';
 import { fxFade, fxGlow, fxOrb, fxRing, fxWave, spellPose } from './fxdepth.js';
 import { easeOut, smooth } from './motionkit.js';
@@ -302,9 +303,10 @@ export function drawClassAuras(ctx, game, ox, oy, timeMs = 0, pj = null, heroCen
   for (const n of game.nearbyNpcs ? game.nearbyNpcs() : []) {
     const b = n.brand;
     if (!b || !(b.until > t) || !n.alive) continue;
-    const nc = n.renderCenter(), nx = nc.x - ox, ny = nc.y - oy - (20 * (n.def.scale || 1)) - 14;
+    const sc = worldCreatureScale(n.def);
+    const nc = n.renderCenter(), nx = nc.x - ox, ny = nc.y - oy + creatureBarY(n.def, sc) - 8;
     if (nx < -40 || nx > vw + 40 || ny < -40 || ny > vh + 40) continue;
-    if (pj) applyRow(ctx, pj, nc.y - oy + 12 * (n.def.scale || 1));
+    if (pj) applyRow(ctx, pj, nc.y - oy + creatureFoot(n.def, sc));
     ctx.save();
     for (let i = 0; i < b.n; i++) {
       const px = nx + (i - (b.n - 1) / 2) * 9, fl = calm ? 0 : Math.sin(timeMs * 0.02 + i) * 0.8;

@@ -3,10 +3,11 @@
 // the DOM so the tests can check it headlessly.
 //
 // A creature is "discovered" once you've defeated one (game.kills, which the
-// save already keeps), so the codex needs no saved state of its own. Until
-// then it shows only the creature's level and where it lives, in the spirit of
-// the old Bestiary, which hid drops until the first kill.
-import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc } from '../data/npcs.js';
+// save already keeps). Field notes are available before discovery, while
+// detailed combat stats and ordinary loot still wait for the first kill.
+import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, rankOf } from '../data/npcs.js';
+import { MONSTER_DESCRIPTIONS } from '../data/monsterDescriptions.js';
+import { BOSS_DESCRIPTIONS } from '../data/bossDescriptions.js';
 import { getItem } from '../data/items.js';
 import { RACES, raceOf, weaponsFor, weaponTypeName } from '../data/races.js';
 import { armourTierOf, ARMOUR_TIERS, bossTypeOf } from './combat.js';
@@ -213,6 +214,30 @@ function creatureLoot(game, id, d) {
   return loot;
 }
 
+const RANK_NOTES = {
+  young: 'This youngster still hangs back while the adults go ahead.',
+  wild: 'This wild one knows every shortcut through its territory.',
+  feral: 'Even its own kind give this feral one a wide berth.',
+  elder: 'The younger ones watch this elder for the first sign of danger.',
+  dire: 'A dire specimen leaves such deep marks that trackers often overestimate its size.',
+  ancient: 'The oldest maps of the island already mark this one’s territory.',
+  mythic: 'Stories of this one travelled between the islands on the first fishing boats.',
+  primordial: 'Its likeness appears on stones older than the Rift itself.',
+  eternal: 'Every generation of travellers describes the same creature, unchanged.',
+  celestial: 'Its shadow points towards the peaks even at noon.',
+  divine: 'On a clear night the stars above the peaks trace its outline.',
+};
+
+function creatureDescription(d, id) {
+  const source = d.fieldParent || id;
+  const base = d.fieldParent ? getNpc(source) : d;
+  // The existing bestiary, starter bosses and wildlife keep their authored
+  // story in Examine. The header already shows the current scaled level.
+  const story = (base.boss ? BOSS_DESCRIPTIONS[source] : MONSTER_DESCRIPTIONS[source] || MONSTER_DESCRIPTIONS[base.family])
+    || base.examine.replace(/\s*\(level [\d,]+\)\.?$/i, '');
+  return [story, RANK_NOTES[rankOf(base)], d.fieldLore].filter(Boolean).join(' ');
+}
+
 /** Everything the entry page shows about one creature. Matchups, stats and
  *  the boss's signature move are only filled in once it is discovered; so are
  *  an ordinary creature's drops, but a boss shows its drops from the start. */
@@ -224,6 +249,7 @@ export function codexEntry(game, id) {
   const scale = d.hpScale || 1;
   const e = {
     id, name: d.name, level: d.level, boss: !!d.boss, fieldParent: d.fieldParent, kills, discovered: seen,
+    description: creatureDescription(d, id),
     zones: codexHabitats(game).get(id) || [],
     race: { id: rid, name: race.name, icon: race.icon, desc: race.desc },
     championCapable: championCapable(d),

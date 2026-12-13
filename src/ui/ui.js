@@ -155,7 +155,7 @@ import { addCollectionButton } from './collectionui.js';
 import { renderHpBar } from './hpbar.js';
 import { PanelSizer } from './panelsize.js';
 import { desktopControls } from './deskPerformance.js';
-import { settingCommand, SETTING_NOTES, graphicsControl, contentPackSettings, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
+import { settingCommand, SETTING_NOTES, deviceProfileControl, graphicsControl, contentPackSettings, sectionArt, noteHTML, fillNote, showSettingsPage, settingsBanner } from './settingsui.js';
 import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from './tips.js';
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { depthRequested, keepDepth } from '../render/depthview.js';
@@ -5158,15 +5158,17 @@ export class UI {
 
     // ---- Display: what is drawn, and how (accessibility included) ----
     sec('Display');
+    const refreshDevice = this.game.deviceProfile ? deviceProfileControl(this, group, index) : null;
     if (window.matchMedia?.('(pointer: coarse)').matches) {
-      heading('Phone controls & performance');
+      heading('Touch controls');
       const setup = mk('Touch layout', () => this.openTouchLayout());
       setup.classList.add('set-wide');
       const guide = document.createElement('p');
       guide.className = 'set-hint';
       guide.textContent = 'Steer with one thumb and select a target with the other. Set your preferred hand, joystick response and tap-to-walk for each orientation.';
       group.appendChild(guide);
-    } else if (this.game.desktopDisplay) {
+    }
+    if (this.game.desktopDisplay) {
       heading('Desktop tools');
       const tools = group.appendChild(document.createElement('div'));
       tools.className = 'desk-tools';
@@ -5221,8 +5223,10 @@ export class UI {
       hint.textContent = 'For more room in Safari, tap Share → Add to Home Screen. Open A-Worthy from its new icon.';
       group.appendChild(hint);
     }
-    row('Background progress', () => this.game.backgroundEnabled !== false,
-      () => this.setBackgroundEnabled?.(this.game.backgroundEnabled === false));
+    const backgroundRow = row('Background progress', () => this.game.backgroundEnabled !== false, () => {
+      this.setBackgroundEnabled?.(this.game.backgroundEnabled === false);
+      refreshDevice?.();
+    });
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
     // not showing although on: paused to keep a slow moment smooth, or Low graphics.
     // A tap while paused turns it back on (and keeps it on for the visit).
@@ -5272,7 +5276,11 @@ export class UI {
       }
       angleRow.classList.toggle('off', !depthRequested(this.game));
     };
+    let immersiveRow;
     this._refreshDisplaySettings = () => {
+      refreshDevice?.();
+      backgroundRow.refresh();
+      immersiveRow?.refresh();
       profiles.refresh();
       refreshDesktop?.();
       batteryRow.hidden = this.game.graphicsProfile === 'battery';
@@ -5304,10 +5312,11 @@ export class UI {
       this._minimalHudTick();
     });
     // The secondary HUD fades while you explore and comes back on a touch (immersivehud.js).
-    row('Immersive HUD', () => this.game.immersiveHud !== false, () => {
+    immersiveRow = row('Immersive HUD', () => this.game.immersiveHud !== false, () => {
       this.game.immersiveHud = this.game.immersiveHud === false;
       this.game.saveSoon = true;
       this.immersiveHud?.wake?.();
+      refreshDevice?.();
     });
     // XP display: Combined / Per skill / Off (xpdisplay.js).
     cycle('XP display', () => XP_DISPLAY_NAMES[xpDisplayMode(this.game)], () => {
