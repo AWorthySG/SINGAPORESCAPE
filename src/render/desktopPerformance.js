@@ -4,18 +4,26 @@ export const DESKTOP_RATES = ['auto', '30', '60', '90', '120', '144', 'unlimited
 export const DESKTOP_POWER = ['adaptive', 'quality', 'saver'];
 const STORAGE_KEY = 'singaporescape:desktop-display-v1';
 
-export function desktopOptions() {
-  let stored;
-  try { stored = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { /* device storage unavailable */ }
+function readOptions() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { return null; }
+}
+
+export function desktopOptions(defaults = { rate: 'auto', power: 'adaptive', quality: 'auto' }) {
+  const stored = readOptions();
   return {
-    rate: DESKTOP_RATES.includes(stored?.rate) ? stored.rate : 'auto',
-    power: DESKTOP_POWER.includes(stored?.power) ? stored.power : 'adaptive',
-    quality: ['auto', 'crisp', 'light'].includes(stored?.quality) ? stored.quality : 'auto',
+    rate: DESKTOP_RATES.includes(stored?.rate) ? stored.rate : defaults.rate,
+    power: DESKTOP_POWER.includes(stored?.power) ? stored.power : defaults.power,
+    quality: ['auto', 'crisp', 'light'].includes(stored?.quality) ? stored.quality : defaults.quality,
   };
 }
 
-export function saveDesktopOptions(options) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(options)); } catch { /* session only */ }
+// Save only deliberate changes. Choosing a frame limit should not freeze
+// automatic resolution and power choices on subsequent launches.
+export function saveDesktopOptions(changes) {
+  try {
+    if (changes) localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readOptions(), ...changes }));
+    else localStorage.removeItem(STORAGE_KEY);
+  } catch { /* session only */ }
 }
 
 // Detect sustainable presentation from actual game frames. A display's

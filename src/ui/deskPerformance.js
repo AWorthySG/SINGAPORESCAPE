@@ -83,7 +83,8 @@ export function showDesktopPerformance(ui) {
       : 'Frame delivery looks consistent. Use the live overlay to spot changes during busy fights.';
     panel.querySelector('[data-auto]').onclick = () => {
       const saver = game.desktopDisplay.power === 'saver' || game.graphicsProfile === 'battery';
-      ui.changeDesktopDisplay({ rate: 'auto', quality: uneven ? 'light' : 'auto', power: saver ? 'saver' : 'adaptive' });
+      const defaults = game.deviceProfile.defaults;
+      ui.changeDesktopDisplay({ rate: defaults.rate, quality: uneven ? 'light' : defaults.quality, power: saver ? 'saver' : defaults.power });
       ui.setGraphics('automatic');
       ui._refreshDisplaySettings?.();
       panel.querySelector('.dp-note').textContent = 'Automatic graphics enabled. ' +

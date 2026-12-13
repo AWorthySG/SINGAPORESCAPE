@@ -5,6 +5,21 @@
 
 import { clamp01, seg, smooth, travelPhase } from './motionkit.js';
 
+// Only the live encounter grows. Keep the authored scale for pet versions,
+// portraits and game rules. World spawns already have a 30% bonus in def.scale.
+export function worldCreatureScale(def) {
+  const base = def?.scale || 1;
+  if (!def?.boss && !def?.worldBoss) return base;
+  const tier = def.worldBoss ? 1.3 : 1;
+  return Math.max(base, 2.8 * tier, 1.4 * tier + .8 * base);
+}
+
+// Monster paintings and rigs share a 13.5 px baseline. Grow a boss straight
+// up from its tile, keeping the contact shadow and tap target on the same row.
+export const creatureRise = (def, scale) => def?.boss || def?.worldBoss ? 13.5 * (scale - 1) : 0;
+export const creatureFoot = (def, scale) => def?.boss || def?.worldBoss ? 12 : 12 * scale;
+export const creatureBarY = (def, scale) => def?.boss || def?.worldBoss ? 12 - 34 * scale - 10 : -20 * scale - 6;
+
 // ---------------- A rhythm of its own ----------------
 // Each creature breathes, bobs and fidgets on its own phase and tempo, so a
 // pack never moves in lock-step. The phase belongs to the creature itself

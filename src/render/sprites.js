@@ -891,7 +891,13 @@ function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace) {
     return tc;
   };
   c.drawImage(cv, ST_X0, ST_Y0, ST_W, ST_H);
-  if (flash > 0.01) { c.globalAlpha = flash; c.drawImage(tinted(flashCol), ST_X0, ST_Y0, ST_W, ST_H); c.globalAlpha = 1; }
+  if (flash > 0.01) {
+    // Preserve the silhouette's fade while a player stands behind a boss.
+    const opacity = c.globalAlpha;
+    c.globalAlpha = opacity * flash;
+    c.drawImage(tinted(flashCol), ST_X0, ST_Y0, ST_W, ST_H);
+    c.globalAlpha = opacity;
+  }
 }
 
 // Draw a painted creature sprite centred horizontally with its feet on the tile.

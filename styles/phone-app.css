@@ -4,7 +4,7 @@
   grid-template-areas: "lbl ctl" "desc desc";
   gap: 6px 8px;
 }
-#graphics-profile {
+#graphics-profile, #device-profile {
   grid-area: ctl;
   width: 100%;
   min-width: 0;

@@ -79,7 +79,7 @@ import { sunShadow, drawSunShadow, drawCreatureContact, footfall, heroShadowPose
 import { actorLight } from './actorlight.js';
 import { dropArc, dropFx, spawnFx, pickupFx } from './combatfx.js';
 import { applySquash, splatMotion, drawCritBurst, drawMissPuff, drawLootGlow, drawCoinGlint, motionOK } from './juice.js';
-import { spawnPose, deathPose, windupAge, lionTell } from './creatureanim.js';
+import { spawnPose, deathPose, windupAge, lionTell, worldCreatureScale, creatureRise, creatureFoot, creatureBarY } from './creatureanim.js';
 import { smooth, seg, arc as arcUp, turnFacing, turnWidth } from './motionkit.js';
 import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
@@ -126,9 +126,10 @@ function combatBoxOff(pj, row, vw, vh, x0, y0, x1, y1) {
     : vw > 0 && vh > 0 && (x1 < 0 || x0 > vw || y1 < 0 || y0 > vh);
 }
 
-function overheadInView(x, y, tx, ty, vw, vh) {
+function overheadInView(x, y, tx, ty, vw, vh, def) {
+  const bottom = vh + (def?.boss ? 34 * worldCreatureScale(def) + 60 : 60);
   return !((x < -90 && tx < -90) || (x > vw + 90 && tx > vw + 90)
-    || (y < -90 && ty < -90) || (y > vh + 60 && ty > vh + 60));
+    || (y < -90 && ty < -90) || (y > bottom && ty > bottom));
 }
 // The pill over your head while a boss's signature move holds you: [words, colour].
 const PLAYER_DOT_STATUS = { poison: ['Poisoned', '#2f8a2a'], burn: ['Burning', '#c0501a'], bleed: ['Bleeding', '#a01a2a'], chill: ['Chilled', '#2a7a9a'] };
@@ -798,8 +799,8 @@ export class Renderer {
       const x = n.x * TILE + TILE / 2 - ox, y = n.y * TILE + TILE / 2 - oy;
       const tx = n.tx * TILE + TILE / 2 - ox, ty = n.ty * TILE + TILE / 2 - oy;
       // Labels have their own margins. Keep them independent of body size.
-      if (n.alive && overheadInView(x, y, n.moving ? tx : x, n.moving ? ty : y, vw, vh)) overhead.push(n);
-      const m = Math.max(40, 48 * (n.def.scale || 1)) + TILE;
+      if (n.alive && overheadInView(x, y, n.moving ? tx : x, n.moving ? ty : y, vw, vh, n.def)) overhead.push(n);
+      const m = Math.max(40, 48 * worldCreatureScale(n.def)) + TILE;
       if (Math.max(x, tx) < -m || Math.min(x, tx) > vw + m || Math.max(y, ty) < -m || Math.min(y, ty) > vh + m) continue;
       near.push(n);
     }
@@ -811,10 +812,12 @@ export class Renderer {
       if (!n.alive && !(n.deathT > 0)) continue;
       const c = n.renderCenter();
       const cx = c.x - ox, cy = c.y - oy;
-      const sc = n.def.scale || 1;
+      const sc = worldCreatureScale(n.def);
+      const bodyY = cy - 2 - creatureRise(n.def, sc), footY = cy + creatureFoot(n.def, sc);
       if (!n.alive) {
         // Death animation: keel over about the feet while fading out.
-        if (cx < -40 || cy < -40 || cx > vw + 40 || cy > vh + 40) continue;
+        const margin = n.def.boss ? 48 * sc : 40;
+        if (cx < -margin || cy < -margin || cx > vw + margin || cy > vh + margin) continue;
         if (pj && rowBoxOff(pj, cy - 0.01 * TILE + 12, cx - 56 * sc, cy - 64 * sc, cx + 56 * sc, cy + 40 * sc)) continue;   // tilted, off the screen's side (see below)
         const k = 1 - n.deathT / 420; // 0 -> 1 over the fall
         // It falls away from the killing blow (the way it was knocked), or
@@ -828,11 +831,12 @@ export class Renderer {
         drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE - 0.01, z: 1, lift: c.lift || 0, draw: () => {
           ctx.save();
           ctx.globalAlpha = da;
-          ctx.translate(cx + slide, cy + 11 * sc);
+          const pivot = n.def.boss ? footY : cy + 11 * sc;
+          ctx.translate(cx + slide, pivot);
           ctx.rotate(dir * rot * Math.PI * 0.5);
           ctx.scale(dsx, dsy);
-          ctx.translate(-cx, -(cy + 11 * sc));
-          drawCreature(ctx, n.artId || n.npcId, cx, cy - 2, {
+          ctx.translate(-cx, -pivot);
+          drawCreature(ctx, n.artId || n.npcId, cx, bodyY, {
             time: timeMs, facing: n.facing, fx: n.faceX, moving: false, hurt: n.hurt,
             scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family, artFamily: n.def.artFamily, fieldTint: n.def.fieldTint,
             // It falls as it stood: in low graphics or slow frames a pack monster was
@@ -875,7 +879,7 @@ export class Renderer {
       const squash = Math.max(footfall(n.walkPhase, move > 0) * move * 0.6, land);
       // Put all character shadows on the terrain so foreground shadows never
       // darken the bodies behind them. Follow footfalls, lunges and knockback.
-      const sx = cx + off.x, sy = cy + 12 * sc + off.y;
+      const sx = cx + off.x, sy = footY + off.y;
       const face = (n.faceX || n.facing?.dx || 1) < 0 ? -1 : 1;
       const posing = worldSun?.on && !calm && n.def.boss && n === focus
         ? bossShadowPose(n.swingProgress?.(), windAge, n.castT > 0 ? 1 - n.castT / 700 : 0, this._bossShadowPose ||= {}) : null;
@@ -886,15 +890,23 @@ export class Renderer {
       // (Sorted by where it stands: c.y is lifted on raised ground, c.lift says by how much.)
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
       drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0, draw: () => {
-        if (sp) {
-          const fy = cy + 12 * sc + off.y;
-          ctx.save(); ctx.globalAlpha = sp.a;
-          ctx.translate(cx + off.x, fy); ctx.scale(sp.sx, sp.sy); ctx.translate(-(cx + off.x), -fy);
+        // A player approaching from behind can stand entirely inside the
+        // silhouette. Let them and the floor warnings show through the body.
+        let alpha = 1;
+        if (n.def.boss && heroSprite) {
+          const hero = dive || heroTile.renderCenter();
+          const behind = c.y + (c.lift || 0) > hero.y + (hero.lift || 0);
+          if (behind && hero.y > c.y - 34 * sc && Math.abs(hero.x - c.x) < 18 * sc + 10) alpha = .45;
+          else if (game.hazards?.length) alpha = .8;
+        }
+        if (sp || alpha < 1) {
+          ctx.save(); ctx.globalAlpha *= alpha * (sp?.a ?? 1);
+          if (sp) { ctx.translate(sx, sy); ctx.scale(sp.sx, sp.sy); ctx.translate(-sx, -sy); }
         }
         if (n.reflectTicks > 0) {
           // Boss buff: a spiky gold ring while reflecting.
           ctx.save();
-          const R = 22 * sc, by = cy - 6 * sc;
+          const R = 22 * sc, by = bodyY + 2 - 6 * sc;
           ctx.globalAlpha = 0.9; ctx.strokeStyle = '#F5B82E'; ctx.lineWidth = 2.5; ctx.beginPath();
           for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2 + timeMs * 0.002, rr2 = R + 4 + (i % 2 ? 5 : 0); ctx.lineTo(cx + Math.cos(a) * rr2, by + Math.sin(a) * rr2); }
           ctx.stroke();
@@ -914,10 +926,10 @@ export class Renderer {
         const castK = n.castT > 0 ? 1 - n.castT / 700 : 0;
         if (!trim && n.npcId === 'lion_of_light' && (windAge >= 0 || castK > 0)) {
           const glow = lionTell(windAge, castK).glow;
-          if (glow > 0) this.atmos.pool(ctx, cx + off.x, cy + off.y - 14 * sc, 21 * sc, [255, 193, 72], glow * .42);
+          if (glow > 0) this.atmos.pool(ctx, cx + off.x, bodyY + 2 + off.y - 14 * sc, 21 * sc, [255, 193, 72], glow * .42);
         }
         // Struck: squash, stretch and wobble about its feet as the blow lands (juice.js).
-        const sq = applySquash(ctx, n, hurt, cx + off.x, cy + 12 * sc + off.y);
+        const sq = applySquash(ctx, n, hurt, sx, sy);
         // An Arena ghost (game/arena.js) is drawn as its owner's class hero.
         const hl = n.heroLook;
         if (hl && !n._heroLookFailed) {
@@ -930,7 +942,7 @@ export class Renderer {
               gait: { phase: n.walkPhase, move: n.animMove, run: false, turn },
             });
           } catch { n._heroLookFailed = true; }   // ...or as a duellist from then on
-        } else drawCreature(ctx, n.artId || n.npcId, cx + off.x, cy - 2 + off.y, {
+        } else drawCreature(ctx, n.artId || n.npcId, cx + off.x, bodyY + off.y, {
           time: timeMs, facing: n.facing, fx: n.faceX, turn, entity: n,
           moving: n.isMoving, walk: n.walkPhase, move: n.animMove, greet: waveK(n, timeMs),
           scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family, artFamily: n.def.artFamily, fieldTint: n.def.fieldTint,
@@ -942,7 +954,7 @@ export class Renderer {
           calm, light: characterLight,
         });
         if (sq) ctx.restore();
-        if (sp) ctx.restore();
+        if (sp || alpha < 1) ctx.restore();
         if (town && !n.attackable && !n.ally && !n.temporary && n.def.role && n.def.role !== 'mark') {
           this.clearance.protect(ctx.getTransform?.(), cx + off.x, cy + off.y - 2 - 25 * sc, 34 * sc, 40 * sc);
         }
@@ -2652,10 +2664,11 @@ export class Renderer {
       ctx.setLineDash([]);
       const foe = aim.foe && aim.foe.alive ? aim.foe : null;
       if (foe) {
-        const fc = foe.renderCenter(), fsc = foe.def.scale || 1;
-        if (!drawMarker(ctx, 'aim-ring', fc.x - ox, fc.y - oy + 12 * fsc, 38 * fsc)) {
+        const fc = foe.renderCenter(), fsc = worldCreatureScale(foe.def);
+        const fy = fc.y - oy + creatureFoot(foe.def, fsc);
+        if (!drawMarker(ctx, 'aim-ring', fc.x - ox, fy, 38 * fsc)) {
           ctx.strokeStyle = '#C0392B'; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.ellipse(fc.x - ox, fc.y - oy + 12 * fsc, 15 * fsc, 6.5 * fsc, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(fc.x - ox, fy, 15 * fsc, 6.5 * fsc, 0, 0, Math.PI * 2); ctx.stroke();
         }
       }
       ctx.restore();
@@ -2667,9 +2680,10 @@ export class Renderer {
       const foe = aim.foe && aim.foe.alive ? aim.foe : null;
       ctx.save();
       // Painted once loaded (markerart.js): the arrow, and the red ring on its foe.
-      const fc = foe && foe.renderCenter(), fsc = foe ? foe.def.scale || 1 : 1;
+      const fc = foe && foe.renderCenter(), fsc = worldCreatureScale(foe?.def);
+      const fy = foe && fc.y - oy + creatureFoot(foe.def, fsc);
       const painted = drawAimArrow(ctx, sx, sy, ex + aim.dir.x * 10, ey + aim.dir.y * 8, 22)
-        && (!foe || drawMarker(ctx, 'aim-ring', fc.x - ox, fc.y - oy + 12 * fsc, 38 * fsc));
+        && (!foe || drawMarker(ctx, 'aim-ring', fc.x - ox, fy, 38 * fsc));
       if (!painted) {
         ctx.lineCap = 'round';
         ctx.strokeStyle = 'rgba(34,48,74,0.35)'; ctx.lineWidth = 12;
@@ -2685,7 +2699,7 @@ export class Renderer {
         ctx.closePath(); ctx.fill();
         if (foe) {
           ctx.strokeStyle = '#C0392B'; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.ellipse(fc.x - ox, fc.y - oy + 12 * fsc, 15 * fsc, 6.5 * fsc, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(fc.x - ox, fy, 15 * fsc, 6.5 * fsc, 0, 0, Math.PI * 2); ctx.stroke();
         }
       }
       ctx.restore();
@@ -2709,8 +2723,8 @@ export class Renderer {
       let cx, cy, rx, col;
       if (hv.npc && hv.npc.alive) {
         const c = hv.npc.renderCenter();
-        const sc = hv.npc.def.scale || 1;
-        cx = c.x - ox; cy = c.y - oy + 12 * sc; rx = 11 * sc * pulse;
+        const sc = worldCreatureScale(hv.npc.def);
+        cx = c.x - ox; cy = c.y - oy + creatureFoot(hv.npc.def, sc); rx = 11 * sc * pulse;
         col = hv.npc.attackable ? 'rgba(255,122,90,0.85)' : 'rgba(127,224,208,0.85)';
       } else if (hv.obj && !hv.obj.depleted && (intent || !GROUND_NODE_RINGS.has(hv.obj.def?.type))) {
         cx = hv.obj.x * TILE + TILE / 2 - ox; cy = hv.obj.y * TILE + TILE * 0.72 - oy - tileLift(game.world?.relief, hv.obj.x, hv.obj.y);
@@ -2960,7 +2974,7 @@ export class Renderer {
         const x = n.x * TILE + TILE / 2 - ox, y = n.y * TILE + TILE / 2 - oy;
         const tx = n.moving ? n.tx * TILE + TILE / 2 - ox : x;
         const ty = n.moving ? n.ty * TILE + TILE / 2 - oy : y;
-        return overheadInView(x, y, tx, ty, vw, vh);
+        return overheadInView(x, y, tx, ty, vw, vh, n.def);
       });
     }
     const layout = this._overhead ||= new OverheadLayout();
@@ -3014,9 +3028,9 @@ export class Renderer {
       if (!boss && n.combatLatch <= 0 && n.telegraph <= 0 && !targeted && n.chatTimer <= 0 && !moral && !named) continue;
       const c = n.renderCenter();
       // A lifted or lunging sprite can still draw outside the view.
-      if (c.x - ox < -90 || c.x - ox > vw + 90 || c.y - oy < -90 || c.y - oy > vh + 60) continue;
-      const sc = n.def.scale || 1;
-      const yo = -(20 * sc) - 6;
+      const sc = worldCreatureScale(n.def);
+      if (c.x - ox < -90 || c.x - ox > vw + 90 || c.y - oy < -90 || c.y - oy > vh + 60 + (boss ? 34 * sc : 0)) continue;
+      const yo = creatureBarY(n.def, sc);
       const focusedTown = smart && !n.attackable && game.hover?.npc === n;
       const required = boss || targeted || focusedTown || moral || (named && questNpcIds(game).has(n.npcId));
       const a = actors[count] ||= {};
@@ -3086,7 +3100,7 @@ export class Renderer {
         drawPill(ctx, pill, px, py);
       }
       if (targeted && !foeInBattleStrip(game, n, mode)) {
-        const centre = c.x - ox, feet = c.y - oy + 16 * sc + TAG_H / 2 + 3;
+        const centre = c.x - ox, feet = c.y - oy + creatureFoot(n.def, sc) + 4 * sc + TAG_H / 2 + 3;
         // The race and matchup tag keeps clear of warnings and names. The
         // portrait and Codex still carry the full target details (foeDetails).
         let home = c.y - oy + targetTagY(sc, yo, n.def.sprite);
@@ -3150,15 +3164,15 @@ export class Renderer {
       if (!selected && !healer && n !== next) continue;
       const c = n.renderCenter(), x = c.x - ox, y = c.y - oy;
       if (x < -60 || x > vw + 60 || y < -40 || y > vh + 75) continue;
-      const sc = n.def.scale || 1;
+      const sc = worldCreatureScale(n.def), fy = y + creatureFoot(n.def, sc);
       this._overheadRow(y + 12);
-      if (selected) this._lockOn(x, y + 12 * sc, sc, time, calm);
-      else if (n === next) this._nextMark(x, y + 12 * sc, sc);
+      if (selected) this._lockOn(x, fy, sc, time, calm);
+      else if (n === next) this._nextMark(x, fy, sc);
       if (healer) {
-        let hy = y + targetTagY(sc, -20 * sc - 6, n.def.sprite);
+        let hy = y + targetTagY(sc, creatureBarY(n.def, sc), n.def.sprite);
         for (let k = 0; k < 3 && this._placeHits(x, hy, 8); k++) hy -= PILL_ROW;
         if (this._placeHits(x, hy, 8, PILL_ROW / 2, true)) {
-          hy = y + 14 * sc + 10;
+          hy = fy + 2 * sc + 10;
           for (let k = 0; k < 3 && this._placeHits(x, hy, 8); k++) hy += PILL_ROW;
         }
         this._place(x, hy, 8);
@@ -3176,8 +3190,9 @@ export class Renderer {
     for (const n of npcs) {
       if (!n.alive || n.mech?.type !== 'cast') continue;
       const c = n.renderCenter(), x = c.x - ox, y = c.y - oy;
-      if (x < -60 || x > vw + 60 || y < -40 || y > vh + 75) continue;
-      const hw = bossCastHalfWidth(ctx, n.mech.md.name), sc = n.def.scale || 1;
+      const sc = worldCreatureScale(n.def);
+      if (x < -60 || x > vw + 60 || y < -40 || y > vh + 34 * sc + 12) continue;
+      const hw = bossCastHalfWidth(ctx, n.mech.md.name);
       // Use this creature's projected row when checking the screen edges.
       this._overheadRow(y + 12);
       const row = pj && this._overhead.row;
@@ -3188,7 +3203,7 @@ export class Renderer {
       while (cy >= minY && this._placeHits(x, cy + mid, hw, hh)) cy -= PILL_ROW;
       if (cy < minY) {
         // Near the top, move under the boss's feet rather than off screen.
-        cy = Math.max(minY, y + 16 * sc + above + 12);
+        cy = Math.max(minY, y + creatureFoot(n.def, sc) + 4 * sc + above + 12);
         while (cy <= maxY && this._placeHits(x, cy + mid, hw, hh)) cy += PILL_ROW;
       }
       // In a packed fight the interrupt cue takes priority over a label.
@@ -3216,6 +3231,9 @@ export class Renderer {
       // Each number springs in, hops sideways in a little arc and fades as it rises (juice.js).
       const m = splatMotion(e, age, this._splatM || (this._splatM = {}));
       let px = c.x - ox + splatSide(e) * 13 + m.dx, py = c.y - oy - 26 - (e.row || 0) * 11 + m.dy;
+      // Start a little higher on a large boss, without sending the damage
+      // numbers off a small screen when its head is already above the view.
+      if (e.entity.def?.boss) py -= Math.min(Math.max(0, py - 36), 14 * (worldCreatureScale(e.entity.def) - 1));
       // A class's kill line (professionQuips.js) sits under the hero's feet and
       // drifts a little lower, clear of the XP counter that docks under the
       // minimap on phones: rising from the head, it ran into that counter.

@@ -1,6 +1,7 @@
 import { MONUMENT_ART_BOX, TILE } from '../config.js';
 import { applyRow } from './projection.js';
 import { worldArtBox } from './sprites.js';
+import { worldCreatureScale, creatureFoot } from './creatureanim.js';
 
 const FLASH_MS = 200;
 const CARD_W = 76, CARD_H = 25;
@@ -22,8 +23,8 @@ function overlapsMonument(unit, shrine) {
   if (!unit.alive || unit.y > shrine.y || shrine.y - unit.y > 7 || Math.abs(unit.x - shrine.x) > 3) return false;
   const c = unit.renderCenter();
   const cx = (shrine.x + .5) * TILE, cy = (shrine.y + .5) * TILE;
-  const size = unit.def?.scale || 1;
-  return c.y + (c.lift || 0) < cy - 3.2 && c.y + 14 * size > cy + FOOT - HEIGHT
+  const size = worldCreatureScale(unit.def);
+  return c.y + (c.lift || 0) < cy - 3.2 && c.y + creatureFoot(unit.def, size) + 2 * size > cy + FOOT - HEIGHT
     && Math.abs(c.x - cx) < WIDTH / 2 + 12 * size;
 }
 

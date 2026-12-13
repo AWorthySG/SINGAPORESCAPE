@@ -20,6 +20,52 @@ export const SETTINGS_SECTION_ART = {
 import { GRAPHICS_PRESETS as GRAPHICS_PRESET_NAMES, PROFILE_HELP } from '../render/phonePerformance.js';
 export { GRAPHICS_PRESET_NAMES };
 
+const DEVICE_NAMES = { desktop: 'Desktop', laptop: 'Laptop', phone: 'Phone' };
+
+export function deviceProfileControl(ui, group, index) {
+  const game = ui.game;
+  const el = group.appendChild(document.createElement('div'));
+  el.className = 'set-row graphics-control';
+  el.innerHTML = (game.desktopDisplay
+    ? '<label class="set-lbl" for="device-profile">Device profile</label><select id="device-profile" aria-describedby="device-help"></select>'
+    : '<span class="set-lbl">Device profile</span><span class="set-val">Auto · Phone</span>')
+    + '<span id="device-help" class="set-desc" role="status"></span>';
+  const picker = el.querySelector('select');
+  if (picker) {
+    picker.add(new Option('Auto · ' + DEVICE_NAMES[game.deviceProfile.detected], 'auto'));
+    for (const id of ['laptop', 'desktop']) picker.add(new Option(DEVICE_NAMES[id], id));
+    picker.addEventListener('change', () => ui.setDeviceProfile(picker.value));
+  } else el.tabIndex = -1;
+  index('Device profile', picker || el);
+  const restore = group.appendChild(document.createElement('button'));
+  restore.className = 'set-act set-wide';
+  restore.type = 'button';
+  restore.textContent = 'Restore recommendations';
+  restore.addEventListener('click', () => ui.setDeviceProfile(game.deviceProfile.choice, true));
+  index(restore.textContent, restore);
+  return () => {
+    const { active, choice, defaults } = game.deviceProfile;
+    if (picker) picker.value = choice;
+    const custom = [];
+    if (game.graphicsProfile !== 'automatic') custom.push('graphics');
+    if (game.manualBatteryLimit) custom.push('battery limit');
+    if (!game.backgroundEnabled) custom.push('background progress');
+    if (!defaults && game.immersiveHud === false) custom.push('immersive HUD');
+    if (defaults) {
+      for (const [key, label] of [['rate', 'frame limit'], ['power', 'power use'], ['quality', 'resolution']]) {
+        if (game.desktopDisplay[key] !== defaults[key]) custom.push(label);
+      }
+    }
+    const summary = active === 'phone' ? 'Automatic graphics and immersive HUD.'
+      : active === 'desktop' ? 'High density, full speed and automatic frame limit.'
+      : 'Up to 60 FPS, adaptive power and automatic resolution.';
+    setText(el.querySelector('.set-desc'), custom.length
+      ? 'Custom settings override this profile for ' + custom.join(', ') + '.'
+      : summary + ' Background progress is on.');
+    restore.disabled = !custom.length;
+  };
+}
+
 /** A native picker gives all profiles a single tap target on touch devices. */
 export function graphicsControl(game, change) {
   const el = document.createElement('div');
@@ -51,6 +97,7 @@ export function graphicsControl(game, change) {
 // A complete alternative name should outrank a partial name elsewhere
 // (for example, “offline” should find the pack ahead of the spell “Let’s Take This Offline”).
 const SETTING_ALIASES = {
+  'Device profile': ['detect device', 'automatic settings', 'desktop', 'laptop', 'phone', 'recommended settings'],
   'Frame limit': ['fps', 'framerate', 'refresh', '144 hz', '120 hz', 'unlimited'],
   'Power use': ['laptop', 'battery', 'background', 'afk'],
   'World resolution': ['retina', 'screen', 'sharpness'],

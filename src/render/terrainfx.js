@@ -18,6 +18,7 @@ import { TILE } from '../config.js';
 import { visitDistrictInlays } from './districtInlays.js';
 import { TERRAIN } from '../data/world.js';
 import { drawCreature, drawPlayer, playerSpriteOptions, worldArtBox } from './sprites.js';
+import { worldCreatureScale, creatureRise, creatureFoot } from './creatureanim.js';
 import { paintHeritageTiles } from './heritagewalk.js';
 import { paintDiveShoreTiles } from './diveart.js';
 import { GroundTouch } from './groundtouch.js';
@@ -1597,12 +1598,12 @@ export class TerrainFx {
     }
     const reflectPerson = (p, hero) => {
       const c = p.renderCenter();
-      const off = hero ? p.renderOffset?.() : null;
+      const off = hero || p.def?.boss ? p.renderOffset?.() : null;
       const cx = c.x - ox + (off?.x || 0), cy = c.y - oy + (off?.y || 0);
-      if (cx < -40 || cx > vw + 40 || cy < -40 || cy > vh + 80) return false;
+      const sc = worldCreatureScale(p.def), margin = p.def?.boss ? 40 * sc : 40;
+      if (cx < -margin || cx > vw + margin || cy < -margin || cy > vh + 80) return false;
       const tiles = waterBelow(w, Math.round(c.x / TILE - 0.5), Math.round((c.y + (c.lift || 0)) / TILE - 0.5));
       if (!tiles.length) return false;
-      const sc = (p.def && p.def.scale) || 1;
       let reflection = null;
       if (hero) {
         const sprite = heroSprite || playerSpriteOptions(game, heroAnim, timeMs, still);
@@ -1612,11 +1613,11 @@ export class TerrainFx {
           fish: anim.fish && { ...anim.fish }, kite: anim.kite && { ...anim.kite } } };
       }
       const motion = hero || p === target || p.def?.boss ? rippleTime : 0;
-      this._reflect(ctx, tiles, ox, waterOy, cx, cy + (hero ? 13 : 12 * sc) + waterDrop, motion, p.x, () => {
+      this._reflect(ctx, tiles, ox, waterOy, cx, cy + (hero ? 13 : creatureFoot(p.def, sc)) + waterDrop, motion, p.x, () => {
         if (reflection) {
           drawPlayer(ctx, cx, cy - 2, reflection);
         } else {
-          drawCreature(ctx, p.artId || p.npcId, cx, cy - 2, { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving,
+          drawCreature(ctx, p.artId || p.npcId, cx, cy - 2 - creatureRise(p.def, sc), { time: surfaceTime, calm: still, facing: p.facing, fx: p.faceX, moving: p.isMoving,
             scale: sc, sprite: p.def.sprite, color: p.def.color, boss: p.def.boss, family: p.def.family, artFamily: p.def.artFamily,
             fieldTint: p.def.fieldTint, low: true });
         }

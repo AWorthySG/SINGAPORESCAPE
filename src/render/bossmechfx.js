@@ -2,7 +2,7 @@
 import { TILE } from '../config.js';
 import { inHazard } from '../game/bossmech.js';
 import { levelAt, rampAt, tileLift } from '../game/relief.js';
-import { hazardIn, hazardPulse } from './creatureanim.js';
+import { hazardIn, hazardPulse, creatureRise, worldCreatureScale } from './creatureanim.js';
 import { fxFade, fxGlow, fxProgress, fxRing, fxWave } from './fxdepth.js';
 import { clamp01, easeOut, smooth } from './motionkit.js';
 import { applyScreen, projectFlat } from './projection.js';
@@ -75,7 +75,8 @@ const _from = {}, _to = {};
 export function drawHealingBeam(ctx, n, cx, cy, ox, oy, timeMs, pj, detail, calm) {
   const boss = n.mechHealer, b = boss.renderCenter();
   const bOff = boss.renderOffset?.();
-  let x = cx, y = cy - 6, bx = b.x - ox + (bOff?.x ?? 0), by = b.y - oy - 6 + (bOff?.y ?? 0);
+  const lift = creatureRise(boss.def, worldCreatureScale(boss.def));
+  let x = cx, y = cy - 6, bx = b.x - ox + (bOff?.x ?? 0), by = b.y - oy - 6 - lift + (bOff?.y ?? 0);
   ctx.save();
   if (pj) {
     // Project both ends independently so the tether reaches each character
