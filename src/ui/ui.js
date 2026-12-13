@@ -4008,7 +4008,7 @@ export class UI {
   openLifePerks() {
     const g = this.game;
     const render = (body) => {
-      body.innerHTML = `<div class="modal-hint">Each life skill adds one combat stat that grows with every level to level ${LIFE_PERK_FULL_LEVEL}, then half as fast to level ${LIFE_PERK_MAX_LEVEL}, then slowly on to its full strength at level ${formatNumber(LIFE_PERK_TOP_LEVEL)}. They work in every style and stack on top of your gear (they are counted in the Equipment panel's totals).</div>`;
+      body.innerHTML = `<div class="modal-hint">The perks below stack with your gear and appear in your Equipment totals. They grow fastest up to level ${LIFE_PERK_FULL_LEVEL} and keep growing to level ${formatNumber(LIFE_PERK_TOP_LEVEL)}.<br>Agility gives you a separate <b>+${g.agilityAttackSpeed().toFixed(1)}% attack and casting speed</b>.</div>`;
       const list = document.createElement('div'); list.className = 'perk-list';
       for (const s of LIFE_PERK_SKILLS) {
         const lvl = g.skills.level(s), next = lifePerkNext(s, lvl);

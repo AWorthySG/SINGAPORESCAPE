@@ -64,17 +64,17 @@ const BONUS = {
 const KEYS = ['perk.mining', 'perk.fishing', 'perk.herblore', 'perk.thieving', 'unlockGrowth', 'levelHaulPct', 'schoolBonus', 'schoolBonusTop', 'jackpotBase', 'jackpotBestTool', 'extraLogsOre', 'extraFish', 'extraGem', 'extraSmith'];
 const EXPECTED = {
   1: [0, 0, 0, 0, 1, 0, 0, 50, 0.05, 0.075, 0, 0, 0, 0],
-  50: [15.5, 2.6, 2.1, 3.1, 1, 9.8, 50, 100, 0.05, 0.075, 0, 0, 0, 0],
-  99: [31, 5.2, 4.1, 6.2, 1, 19.6, 50, 100, 0.05, 0.075, 0, 0, 0, 0],
-  200: [63, 10.5, 8.4, 12.6, 1.005101010101, 39.8, 100, 150, 0.055, 0.0825, 0, 0, 0, 0],
-  251: [65, 10.8, 8.7, 13, 1.007676767677, 50, 100, 150, 0.055, 0.0825, 0, 0, 0, 0],
-  500: [74.8, 12.5, 10, 15, 1.020252525253, 50.638592531801, 102, 152, 0.0625, 0.09375, 0, 0, 0, 0],
-  960: [92.9, 15.5, 12.4, 18.6, 1.043484848485, 51.818321707017, 104, 154, 0.0725, 0.10875, 0, 0.017439584297, 0, 0],
-  1000: [94.5, 15.8, 12.6, 18.9, 1.045505050505, 51.920906852688, 104, 154, 0.075, 0.1125, 0.002212634141, 0.019575043599, 0, 0.001661313545],
-  1647: [96.8, 16.1, 12.9, 19.4, 1.078181818182, 53.580221583915, 107, 157, 0.09, 0.135, 0.038001991371, 0.054116097804, 0.000019954504, 0.037490309004],
-  5000: [108.5, 18.1, 14.5, 21.7, 1.247525252525, 62.179421419778, 124, 174, 0.175, 0.2625, 0.223476048235, 0.233120973769, 0.200742307539, 0.223169786244],
-  9998: [126, 21, 16.8, 25.2, 1.499949494949, 74.997435371358, 149, 199, 0.2975, 0.44625, 0.499944684146, 0.499946613517, 0.499940136489, 0.499944622882],
-  9999: [126, 21, 16.8, 25.2, 1.5, 75, 150, 200, 0.2975, 0.44625, 0.5, 0.5, 0.5, 0.5],
+  50: [18.6, 3.1, 2.5, 3.7, 1, 9.8, 50, 100, 0.05, 0.075, 0, 0, 0, 0],
+  99: [37.2, 6.2, 5, 7.4, 1, 19.6, 50, 100, 0.05, 0.075, 0, 0, 0, 0],
+  200: [75.6, 12.6, 10.1, 15.1, 1.005101010101, 39.8, 100, 150, 0.055, 0.0825, 0, 0, 0, 0],
+  251: [78, 13, 10.4, 15.6, 1.007676767677, 50, 100, 150, 0.055, 0.0825, 0, 0, 0, 0],
+  500: [89.8, 15, 12, 18, 1.020252525253, 50.638592531801, 102, 152, 0.0625, 0.09375, 0, 0, 0, 0],
+  960: [111.5, 18.6, 14.9, 22.3, 1.043484848485, 51.818321707017, 104, 154, 0.0725, 0.10875, 0, 0.017439584297, 0, 0],
+  1000: [113.4, 18.9, 15.1, 22.7, 1.045505050505, 51.920906852688, 104, 154, 0.075, 0.1125, 0.002212634141, 0.019575043599, 0, 0.001661313545],
+  1647: [116.1, 19.4, 15.5, 23.2, 1.078181818182, 53.580221583915, 107, 157, 0.09, 0.135, 0.038001991371, 0.054116097804, 0.000019954504, 0.037490309004],
+  5000: [130.2, 21.7, 17.4, 26, 1.247525252525, 62.179421419778, 124, 174, 0.175, 0.2625, 0.223476048235, 0.233120973769, 0.200742307539, 0.223169786244],
+  9998: [151.2, 25.2, 20.2, 30.2, 1.499949494949, 74.997435371358, 149, 199, 0.2975, 0.44625, 0.499944684146, 0.499946613517, 0.499940136489, 0.499944622882],
+  9999: [151.2, 25.2, 20.2, 30.2, 1.5, 75, 150, 200, 0.2975, 0.44625, 0.5, 0.5, 0.5, 0.5],
 };
 // The chances among them, which stop at 100% (levelHaulPct is a percentage).
 const CHANCE = { levelHaulPct: 100, chilli: 1, lotus: 1, jackpotBase: 1, jackpotBestTool: 1, extraLogsOre: 1, extraFish: 1, extraGem: 1, extraSmith: 1 };
@@ -151,8 +151,8 @@ test('past 9999 unlocked bonuses keep growing at the same pace, up to 30,000', (
     const below = f(MAX_LEVEL) - f(MAX_LEVEL - 1000), above = f(MAX_LEVEL + 1000) - f(MAX_LEVEL);
     assert.ok(Math.abs(above - below) <= 1.01 && above > 0, `${k}: +${below} over the 1000 levels below 9999, +${above} over the 1000 above`);
   }
-  assert.equal(lifePerkValue('mining', 20000), 161);
-  assert.equal(lifePerkValue('mining', LIFE_MAX_LEVEL), 196);
+  assert.equal(lifePerkValue('mining', 20000), 193.2);
+  assert.equal(lifePerkValue('mining', LIFE_MAX_LEVEL), 235.2);
   assert.equal(unlockGrowth(LIFE_MAX_LEVEL).toFixed(2), '2.51');
   assert.equal(levelHaulPct(LEVEL_HAUL_SURE), 100);
   assert.ok(levelHaulPct(LEVEL_HAUL_SURE - 1) < 100);
@@ -200,8 +200,8 @@ test('a life skill trains to 30,000 in a headless game, and a save at the old 99
   assert.equal(g2.skills.level('mining'), LIFE_MAX_LEVEL);
   assert.equal(g2.skills.level('defence'), MAX_LEVEL);
   // Agility's movement and attack speed keep their ceilings (game.js).
-  assert.ok(g.agilitySpeed() < 50 && g.agilityAttackSpeed() < 75, `${g.agilitySpeed()}% / ${g.agilityAttackSpeed()}%`);
-  assert.equal(g.agilityAttackSpeed().toFixed(2), '74.33', 'attack speed with the higher-level bonus');
+  assert.ok(g.agilitySpeed() < 50 && g.agilityAttackSpeed() < 90, `${g.agilitySpeed()}% / ${g.agilityAttackSpeed()}%`);
+  assert.equal(g.agilityAttackSpeed().toFixed(2), '89.20', 'attack speed with the higher-level bonus');
 });
 
 test("the skill guide's XP an hour stays a real number at 30,000, with every extra on", () => {
