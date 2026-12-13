@@ -290,7 +290,7 @@ export function unlockRows(skill) {
   return (SKILL_UNLOCKS[skill] || []).map((u) => [num(u.level), u.name, u.desc]);
 }
 
-/** Offering Shrine blessings. */
+/** A-Worthy Monument blessings. */
 export function shrineRows() {
   return Object.values(SHRINE_TRACKS).map((t) => [t.name, t.label]);
 }
@@ -394,7 +394,7 @@ export const CHAPTERS = [
         body: [
           'Click the ground to walk there, or steer with **W A S D** or the **arrow keys**. Click a monster to attack it, and a tree, rock, person or shop to use it. Right-click for every option, and right-click a monster to look it up in the Monster Codex.',
           { keys: KEYBOARD_GROUPS.slice(0, -1).flatMap(([, rows]) => rows.map(([label, ...keys]) => [keys.join(' / '), label])) },
-          { tip: 'In a shop or at the Offering Shrine, point at an item and press **1**, **5**, **X** (ten) or **A** (all) to buy, sell or offer that many at once.' },
+          { tip: 'In a shop or at the A-Worthy Monument, point at an item and press **1**, **5**, **X** (ten) or **A** (all) to buy, sell or offer that many at once.' },
         ],
         see: ['controls-phone', 'auto-battle'],
       },
@@ -1028,10 +1028,11 @@ export const CHAPTERS = [
         see: ['mastery', 'offering-shrine', 'upgrade-materials'],
       },
       {
-        id: 'offering-shrine', title: 'The Offering Shrine',
-        summary: 'Turn materials into permanent combat blessings.',
+        id: 'offering-shrine', title: 'The A-Worthy Monument',
+        summary: 'Pray, offer bones for Prayer XP or give items for permanent blessings.',
         body: [
-          () => `The **Offering Shrine** in Kampong Glam takes life-skill materials (worth a tenth of their value in shrine points), spare gear, and other goods (their value ÷ ${GOODS_RATE}). Points buy ranks in five blessings, each a permanent bonus in every fight:`,
+          `Use any **A-Worthy Monument** to restore health and Faith. Under **Prayer & bones**, offer bones for **${ALTAR_XP_MULT}×** the Prayer XP from burying them.`,
+          () => `Choose **Offer items** to earn shrine points from life-skill materials (a tenth of their value), spare gear and other goods (their value ÷ ${GOODS_RATE}). Bones given here earn points instead of Prayer XP. Spend points under **Blessings** to improve these permanent combat bonuses.`,
           () => ({ table: { head: ['Blessing', 'Each rank'], rows: shrineRows() } }),
           `Ranks have no cap; each costs more than the last (rank 1: ${num(shrineCost(1))} points, rank 10: ${num(shrineCost(10))}, rank 25: ${num(shrineCost(25))}).`,
         ],

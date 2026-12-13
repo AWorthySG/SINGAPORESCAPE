@@ -190,8 +190,19 @@ test('different sword paintings pivot at their own handles, including point-down
     ['merlion_blade', [.20, .73], [.91, .16]],
     ['dragon_sword', [.19, .73], [.92, .18]],
     ['sig_molten_golem', [.74, .21], [.14, .9]],
+    ['sunstone_sword', [.706, .262], [.09, .95]],
+    ['tempest_sword', [.706, .237], [.09, .95]],
+    ['verdant_sword', [.719, .25], [.09, .95]],
+    ['eclipse_sword', [.713, .238], [.09, .95]],
+    ['aurora_sword', [.713, .244], [.09, .95]],
+    ['fieldwork_aurora_sword_kit', [.713, .244], [.09, .95]],
     ['aworthy_sword', [.71, .22], [.12, .95]],
     ['eternal_parang', [.28, .75], [.9, .1]],
+    ['sunstone_parang', [.224, .73], [.906, .094]],
+    ['tempest_parang', [.226, .69], [.887, .069]],
+    ['verdant_parang', [.23, .718], [.893, .062]],
+    ['eclipse_parang', [.224, .704], [.896, .1]],
+    ['aurora_parang', [.228, .71], [.9, .065]],
   ]) {
     for (const facing of [1, -1]) {
       const [x, y] = heldArtPoint(id, ...grip, 0, ...handle, facing);

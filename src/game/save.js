@@ -389,6 +389,7 @@ export function loadGame(game) {
     if (game.world.layout === GEOGRAPHIC_LAYOUT && (data.worldLayout == null || data.worldLayout === 'legacy')) {
       migrateMapCoordinates(game, data);
     }
+    migrateOfferingDestinations(game, data);
     exchangeRetiredLoot(data);
     syncFieldSites(game, Number.isFinite(data.playMs) ? data.playMs : 0, data.player);
     loadFields(game, data);
@@ -481,6 +482,22 @@ function migrateMapCoordinates(game, data) {
       const tile = mapPoint(farm);
       return tile ? [{ ...farm, ...tile }] : [];
     });
+  }
+}
+
+// The route card could save the old shrine or its approach tile. Redirect only
+// those labelled routes, before the destination readers remove duplicates.
+// Player-created landmarks keep their chosen coordinates.
+function migrateOfferingDestinations(game, data) {
+  const oldSite = ({ x, y }) => Math.abs(x - 54) <= 1 && Math.abs(y - 60) <= 1;
+  for (const list of [data.destinations?.favourites, data.destinations?.recents, data.tripStops]) {
+    if (!Array.isArray(list)) continue;
+    for (const point of list) {
+      if (point?.label !== 'Offering Shrine' || point.boss || !Number.isInteger(point.x) || !Number.isInteger(point.y)) continue;
+      if (!oldSite(point) && !oldSite(game.world.legacyTile(point))) continue;
+      Object.assign(point, game.world.authoredTile({ x: 58, y: 50 }), { label: OBJECTS.shrine.name });
+      game.saveSoon = true;
+    }
   }
 }
 
@@ -651,7 +668,7 @@ function loadFields(game, data) {
       completed: Number(data.slayer.completed) || 0,
     };
   }
-  // Offering Shrine points and blessings (older saves have none).
+  // The Monument keeps the original save key for offering points and blessings.
   game.shrine.load(data.shrine);
   if (data.bounties && typeof data.bounties === 'object' && Array.isArray(data.bounties.list)) {
     const b = data.bounties;

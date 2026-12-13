@@ -42,7 +42,7 @@ import { autoUpgradesPaused, runAutoUpgrades } from './autoupgrade.js';
 import { payTheft } from './thieving.js';
 import { Economy } from './economy.js';
 import { materialKind, materialPoints, feedKind, feedXp, FEED_CAP, FEED_CAP_RANK } from './materials.js';
-import { Shrine, SHRINE_TRACKS, trackText, maxAffordable } from './shrine.js';
+import { Shrine, SHRINE_TRACKS, trackText, maxAffordable, nearbyMonument } from './shrine.js';
 import { getItem, ITEMS, MELEE_REACH, QUIVER_BOW_TYPES, accessoriesFor, gearSignature, wearLevel } from '../data/items.js';
 import { chebyshev, randInt, weightedPick, capitalize, damageNumber, formatNumber, aOrAn, AOrAn } from '../core/utils.js';
 import {
@@ -502,7 +502,7 @@ export const BONE_PRAYER_XP = getItem('bones').prayerXp;   // plain bones; every
 const ALCHEMY = { level: 21, xp: 65, runes: { nature_rune: 1, fire_rune: 5 } };
 
 // Actions that can fire the instant you press (no random roll to exploit by spamming).
-const INSTANT_ACTIONS = new Set(['cookmenu', 'smeltmenu', 'smithmenu', 'craftmenu', 'fletchmenu', 'herbmenu', 'farm', 'pray', 'rest', 'transport', 'ferry', 'openbank', 'openshop', 'talk', 'shrinemenu', 'homemenu', 'islandmenu', 'islandworkshop', 'resume-recipe']);
+const INSTANT_ACTIONS = new Set(['cookmenu', 'smeltmenu', 'smithmenu', 'craftmenu', 'fletchmenu', 'herbmenu', 'farm', 'pray', 'rest', 'transport', 'ferry', 'openbank', 'openshop', 'talk', 'homemenu', 'islandmenu', 'islandworkshop', 'resume-recipe']);
 const CLASS_UTILITY_KEYS = ['C', CLASS_TECHNIQUE_SHORTCUT];
 const AUTO_SKILL_KEYS = ['B', 'X', ...CLASS_UTILITY_KEYS, 'Z'];
 const GATHER_VERBS = { woodcut: 'Chopping', mine: 'Mining', fish: 'Fishing at', stall: 'Stealing from', forage: 'Foraging at', garden: 'Harvesting', hunt: 'Hunting at', dive: 'Diving at', excavate: 'Digging at' };
@@ -551,7 +551,7 @@ export class Game {
     this.skills.timeMult = (id) => goldenMult(id, this.gameHour()) * Play.xpMult(this) * (this.gathering?.xpMult(id) ?? 1);   // golden hours (skillhours.js), rested and tired, gathering streaks
     this.inventory = new Inventory(this.bus);
     this.equipment = new Equipment(this.bus);
-    this.shrine = new Shrine();   // the Offering Shrine's blessings (see shrine.js)
+    this.shrine = new Shrine();   // the A-Worthy Monument's blessings (see shrine.js)
     this.equipment.extra = () => this.outsideBonuses();   // life skill perks and shrine blessings count with your gear
     // compareGear's verdict tries pieces on to weigh your damage (gearscore.js), which needs the game. Hidden from loops and copies.
     Object.defineProperty(this.equipment, 'game', { value: this, configurable: true });
@@ -1135,7 +1135,7 @@ export class Game {
   }
 
   /** Every bonus from outside your gear, merged once for Equipment.extra:
-   *  life skill perks plus the Offering Shrine's blessings. Kept until either changes. */
+   *  life skill perks plus the A-Worthy Monument's blessings. Kept until either changes. */
   outsideBonuses() {
     const lp = this.lifePerks(), rev = this.shrine.rev, c = this._outsideCache;
     const kc = this.karmaCombat(), kKey = `${kc.side}${kc.tier}`, rq = RQ.regionPerks(this), warm = this.warmth || 0;
@@ -1773,18 +1773,9 @@ export class Game {
       case 'smithmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openSmithMenu(a.obj), 'interact:workbench');
       case 'craftmenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openCraftMenu(a.obj), 'interact:workbench');
       case 'resume-recipe': return this._tickArrival(a, a.target, true, a.resume, 'interact:workbench');
-      case 'shrinemenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openOfferingShrine(), 'interact:altar');
       case 'pray': return this._tickArrival(a, a.obj, true, () => {
-        this.player.hp = this.maxHp();
-        this.prayerPoints = this.maxPrayer();
-        this.bus.emit('hp'); this.bus.emit('prayer');
-        this.spawnSparkle(this.player, '#9adcff', 16);
-        this.bus.emit('skillpose', { id: 'pray', target: a.obj });
-        const home = a.obj?.def?.homeAltar;   // your own altar (a Construction build, home.js)
-        this.msg(home ? 'You kneel at your home altar. Your health and Faith are restored.' : 'You kneel at the A-Worthy Monument. Your health and Faith are restored.', 'system');
-        if (this.inventory.slots.some((x) => x && isBone(x.id))) this.msg(`You could offer your bones here for ${home ? this.home.altarMult() : ALTAR_XP_MULT}x Prayer XP (right-click them).`, 'system');
-        this.addGood(1); // devotion is a small good
-        if (!home) this.markPillar('monument');
+        if (a.obj.def.homeAltar) this._prayAt(a.obj);
+        else if (this.prayAtMonument()) this.ui?.openMonument?.();
       }, 'interact:altar');
       case 'rest': return this._tickArrival(a, a.obj, true, () => {
         this.player.hp = this.maxHp();
@@ -1839,8 +1830,20 @@ export class Game {
       return;
     }
     this.player.stop();
-    // Count the bag before and after so every item gathered pops up over you.
     const gather = GATHER_ACTIONS.has(a.type) && !a.releaseCatch;
+    // A single gathering tick can deliver several swings, a whole seam and
+    // bonus finds. Let inventory listeners read the finished bag just once.
+    // Every gain is still recorded immediately for unlocks, XP and the log.
+    const held = gather && this.inventory.hold();
+    try {
+      return this._workContinuous(a, obj, resolver, gather);
+    } finally {
+      if (held) this.inventory.release();
+    }
+  }
+
+  _workContinuous(a, obj, resolver, gather) {
+    // Count the bag before and after so every item gathered pops up over you.
     const before = gather ? this._bagCounts() : null;
     const picking = a.type === 'forage' || a.type === 'garden';
     const making = MAKE_FAST.has(a.type);
@@ -5638,12 +5641,40 @@ export class Game {
     else this.msg('You have no bones.');
     return total;
   }
-  /** Close enough to an A-Worthy Monument to offer bones there. */
-  nearShrine() { const p = this.player; return this.world.objects.some((o) => o.def.type === 'shrine' && chebyshev(p.x, p.y, o.x, o.y) <= ALTAR_RANGE); }
+  /** Prayer never spends a bone or other item. Bag shortcuts to the
+   *  offerings window also allow a deliberate prayer while still in reach. */
+  prayAtMonument() {
+    const obj = nearbyMonument(this);
+    if (!obj || !this.player.alive) {
+      this.msg('Stand beside an A-Worthy Monument to pray.');
+      return false;
+    }
+    this._prayAt(obj);
+    return true;
+  }
+
+  _prayAt(obj) {
+    const home = obj.def.homeAltar;
+    this.player.hp = this.maxHp();
+    this.prayerPoints = this.maxPrayer();
+    this.bus.emit('hp'); this.bus.emit('prayer');
+    this.spawnSparkle(this.player, '#9adcff', 16);
+    this.bus.emit('skillpose', { id: 'pray', target: obj });
+    this.msg(home ? 'You kneel at your home altar. Your health and Faith are restored.' : 'You kneel at the A-Worthy Monument. Your health and Faith are restored.', 'system');
+    if (home && this.inventory.slots.some((x) => x && isBone(x.id))) this.msg(`You could offer your bones here for ${this.home.altarMult()}x Prayer XP (right-click them).`, 'system');
+    this.addGood(1);
+    if (!home) this.markPillar('monument');
+  }
+
+  /** The bag asks about bone offerings often. Limit the search to nearby cells. */
+  _nearbyAltars() {
+    const { x, y } = this.player, r = ALTAR_RANGE;
+    return this.world.objectsIn(x - r, y - r, x + r, y + r).filter((o) => o.def.type === 'shrine');
+  }
+  nearShrine() { return this._nearbyAltars().length > 0; }
   /** What offering bones pays here: ALTAR_XP_MULT at a monument, less at a home altar (home.js) until its top tier. */
   altarMult() {
-    const p = this.player;
-    const near = this.world.objects.filter((o) => o.def.type === 'shrine' && chebyshev(p.x, p.y, o.x, o.y) <= ALTAR_RANGE);
+    const near = this._nearbyAltars();
     return near.some((o) => !o.def.homeAltar) || !near.length ? ALTAR_XP_MULT : this.home.altarMult();
   }
 
@@ -7926,7 +7957,6 @@ export class Game {
       case 'pen': return this.keeping.tend(obj);   // feed or collect from an animal pen (kampongkeeping.js)
       case 'bank': return this.beginAction({ type: 'openbank', target: tgt }, tgt, true);
       case 'shrine': return this.beginAction({ type: 'pray', obj }, tgt, true);
-      case 'offering': return this.beginAction({ type: 'shrinemenu', obj, target: tgt }, tgt, true);
       case 'rest': return this.beginAction({ type: 'rest', obj }, tgt, true);
       case 'agility': return this.beginAction({ type: 'agility', obj }, tgt, true);
       case 'stall':
@@ -8351,7 +8381,7 @@ export class Game {
     return n * per;
   }
 
-  // ---------------- The Offering Shrine ----------------
+  // ---------------- The A-Worthy Monument ----------------
   // Donate any life-skill material for shrine points (a tenth of its value),
   // then spend them on ranks in five permanent offensive blessings (shrine.js).
 
@@ -8368,12 +8398,12 @@ export class Game {
   /** Donate up to `qty` of a material. Returns the shrine points gained. */
   donateToShrine(matId, qty = 1) {
     const per = materialPoints(matId);
-    if (!per) { this.msg('The shrine accepts only gathered materials: bars, ore, gems, logs, hides, herbs, fish and feathers.'); return 0; }
+    if (!per) { this.msg('Select a material to offer at the monument.'); return 0; }
     const n = Math.min(Math.max(1, Math.floor(qty)), this.inventory.count(matId));
     if (n <= 0) return 0;
     this.inventory.remove(matId, n);
     this.shrine.points += n * per;
-    this.msg(`You offer ${n} x ${getItem(matId).name} at the shrine: +${n * per} shrine points.`, 'system');
+    this.msg(`You offer ${n} x ${getItem(matId).name} at the monument: +${n * per} shrine points.`, 'system');
     this.bus.emit('sfx', 'interact:offer');
     this.bus.emit('shrine');
     this.saveSoon = true;
@@ -8390,7 +8420,7 @@ export class Game {
     this.equipment._changed();   // the Equipment panel's totals now include it
     this.spawnSparkle(this.player, '#ffe08a', 16);
     this.bus.emit('sfx', 'level');
-    this.msg(`The shrine glows. ${t.name} rank ${r}: ${trackText(track, r)}.`, 'level');
+    this.msg(`The monument glows. ${t.name} rank ${r}: ${trackText(track, r)}.`, 'level');
     if (r % 10 === 0) this.banner(`<span class="big">${t.name} ${r}!</span>${trackText(track, r)}`);
     this.bus.emit('shrine');
     return true;
@@ -8410,7 +8440,7 @@ export class Game {
     this.equipment._changed();
     this.spawnSparkle(this.player, '#ffe08a', 16);
     this.bus.emit('sfx', 'level');
-    this.msg(`The shrine glows. ${t.name} +${ranks} rank${ranks > 1 ? 's' : ''} (${r0} → ${r1}): ${trackText(track, r1)}.`, 'level');
+    this.msg(`The monument glows. ${t.name} +${ranks} rank${ranks > 1 ? 's' : ''} (${r0} → ${r1}): ${trackText(track, r1)}.`, 'level');
     // A banner when the ranks passed a tenth rank, as single rank-ups give.
     if (Math.floor(r1 / 10) > Math.floor(r0 / 10)) this.banner(`<span class="big">${t.name} ${r1}!</span>${trackText(track, r1)}`);
     this.bus.emit('shrine');

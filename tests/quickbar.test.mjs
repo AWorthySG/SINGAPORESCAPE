@@ -157,13 +157,18 @@ test('each action calls the game method its own button uses', () => {
   runQuickAction(g, 'win:mastery', ui); assert.equal(last()[0], 'openMastery');
   runQuickAction(g, 'win:improve', ui); assert.equal(last()[0], 'openImproveGear', 'every safe upgrade on worn gear (smartgearui.js)');
   runQuickAction(g, 'win:compendium', ui); assert.equal(last()[0], 'openCompendium');
-  runQuickAction(g, 'win:shrine', ui); assert.deepEqual(last(), ['goToNearest', ['offering_shrine']], 'away from the shrine: walk there');
+  runQuickAction(g, 'win:shrine', ui); assert.deepEqual(last(), ['goToNearest', ['shrine']], 'walk to a public monument');
 
   // Skilling spots: the skill guide's Go (a workstation, or the best source you can work).
   runQuickAction(g, 'go:smithing', ui); assert.deepEqual(last(), ['goToNearest', ['furnace', 'anvil']]);
   g.inventory.add('bronze_axe', 1);
   runQuickAction(g, 'go:woodcutting', ui); assert.equal(last()[0], 'goToObject');
   assert.equal(last()[1].objId, 'tree', 'the plain tree a new character can chop');
+
+  const monument = g.world.objects.find((o) => o.objId === 'shrine');
+  g.player.x = monument.x + 1; g.player.y = monument.y;
+  runQuickAction(g, 'win:shrine', ui);
+  assert.equal(last()[0], 'openOfferingShrine', 'a saved offering shortcut still opens item offerings directly');
 
   assert.equal(runQuickAction(g, 'nope', ui), false);
 });

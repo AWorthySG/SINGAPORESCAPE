@@ -169,7 +169,7 @@ export function openKeyboardControls(ui, { focusSearch = false } = {}) {
     </div><p class="keyboard-guide-empty" role="status" hidden>No matching shortcuts.</p>`
       + '<div class="keyboard-guide">' + groups.map(([heading, rows]) =>
       `<section><h3>${heading}</h3><dl>${rows.map(([label, ...keys]) =>
-        `<div><dt>${label}</dt><dd>${keys.map((key) => `<kbd${REBINDABLE_KEYS.has(key) && (heading !== 'Bank' && heading !== 'Shop and Offering Shrine' || key === DEPOSIT_LOOT_SHORTCUT) && game ? ` data-binding="${key}"` : ''}>${key}</kbd>`).join('')}</dd></div>`
+        `<div><dt>${label}</dt><dd>${keys.map((key) => `<kbd${REBINDABLE_KEYS.has(key) && (heading !== 'Bank' && heading !== 'Shop and A-Worthy Monument' || key === DEPOSIT_LOOT_SHORTCUT) && game ? ` data-binding="${key}"` : ''}>${key}</kbd>`).join('')}</dd></div>`
       ).join('')}</dl></section>`
     ).join('') + '</div>';
 

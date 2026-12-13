@@ -98,15 +98,15 @@ const JOBS = [
     ],
   },
   {
-    id: 'shrine', name: 'Offer gear at the shrine',
+    id: 'shrine', name: 'Offer gear at the monument',
     setup: `(() => { J.town(); J.give('bronze_sword', 1); window.__pts = SS.game.shrine.points; })()`,
     done: `SS.game.shrine.points > window.__pts`,
     ways: [
       { name: 'Map, Travel, a step, Interact, offer', run: async (h) => {
-        await h.tap('#map-btn'); await h.mapTap(`J.nearest('offering_shrine')`); await h.mapGo(); await h.settle(`J.still()`);
-        await h.nudge(`J.nearest('offering_shrine')`); await h.interact(`J.nearest('offering_shrine')`); await h.settle(`!!SS.ui.modal`); await h.offer();
+        await h.tap('#map-btn'); await h.mapTap(`J.nearest('shrine')`); await h.mapGo(); await h.settle(`J.still()`);
+        await h.nudge(`J.nearest('shrine')`); await h.interact(`J.nearest('shrine')`); await h.settle(`!!SS.ui.modal`); await h.offer();
       } },
-      { name: 'Search "shrine", offer', run: async (h) => { await h.search('shrine'); await h.settle(`!!SS.ui.modal`); await h.offer(); } },
+      { name: 'Search "A-Worthy Monument", offer', run: async (h) => { await h.search('A-Worthy Monument'); await h.settle(`!!SS.ui.modal`); await h.offer(); } },
     ],
   },
   {
@@ -206,7 +206,7 @@ const PAGE_HELPERS = `window.J = {
   next(id) { const o = J.nearest(id); for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1]]) { if (!SS.game.world.isBlocked(o.x + dx, o.y + dy)) { J.place(o.x + dx, o.y + dy); break; } } SS.game.player.facing = { dx: 0, dy: 0 }; return o; },
   // A free tile about r away from o with no map marker (bank, station, shop...) near it, so a tap on the map picks the ground.
   openGround(o, r) {
-    const busy = SS.game.world.objects.filter((x) => ['bank', 'transport', 'offering', 'shrine'].includes(x.def.type));
+    const busy = SS.game.world.objects.filter((x) => ['bank', 'transport', 'shrine'].includes(x.def.type));
     for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       const x = o.x + dx * r, y = o.y + dy * r;
       if (!SS.game.world.isBlocked(x, y) && !busy.some((b) => Math.max(Math.abs(b.x - x), Math.abs(b.y - y)) < 8)) return [x, y];
@@ -311,6 +311,7 @@ function makeH(page, mode, tally) {
     },
     /** In the shrine window: offer the spare gear (and confirm if it asks). */
     async offer() {
+      await h.tap('#modal-body button:has-text("Offer items")');
       await h.tap('#modal-body .salvage-row:has(img[src*="bronze_sword"]) .qty-btns button');
       await h.tap('#modal-body .salvage-go');
     },

@@ -20,6 +20,7 @@ const FILTERS = [
   { id: 'ferry', name: 'Ferries', badge: 'ferry' },
   { id: 'bank', name: 'Banks', badge: 'bank', types: ['bank'] },
   { id: 'shop', name: 'Shops', badge: 'shop' },
+  { id: 'monument', name: 'Monuments', badge: 'shrine', keywords: 'shrine offerings prayer faith bones items blessings donate' },
   { id: 'boss', name: 'Bosses', badge: 'boss' },
   // Not a layer of its own: with it on, the boss pins too strong for you are hidden.
   { id: 'bossfit', name: 'For my level', badge: 'boss', only: 'boss' },
@@ -86,7 +87,8 @@ function terrainMarkers(game) {
   const wb = worldBossOf(game);
   if (wb) buckets.boss.unshift({ f: 'boss', x: wb.x, y: wb.y, label: `${wb.name} (roaming)`, boss: wb.npcId, fit: fit(wb.npcId) });
   for (const obj of game.world.objects) {
-    const d = obj.def, f = filterByType.get(d.type);
+    // Only the public Monuments take items. Home altars share their type.
+    const d = obj.def, f = obj.objId === 'shrine' ? 'monument' : filterByType.get(d.type);
     if (!f || obj.worldEvent) continue;
     const level = requiredLevel(d);
     buckets[f].push({ f, x: obj.x, y: obj.y, obj, locked: !!level && game.skills.level(d.skill) < level,
@@ -152,7 +154,7 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
     const items = resourceOf(marker.obj)?.items || [];
     const category = marker.f === 'landmark' ? 'My landmarks' : markerStyle[marker.f]?.name;
     const gardening = d?.type === 'farm' ? 'farms farming seed plots' : d?.type === 'garden' ? 'gardens farming shared beds' : '';
-    const words = ' ' + searchText([markerName(marker), marker.f, category, district, skillNames[d?.skill], gardening,
+    const words = ' ' + searchText([markerName(marker), marker.f, category, markerStyle[marker.f]?.keywords, district, skillNames[d?.skill], gardening,
       ...items.map((id) => ITEMS[id].name)].join(' '));
     return { marker, district, words, items };
   });
@@ -334,10 +336,10 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     detail.textContent = [district !== heading.textContent && district, `${tileText(dist)} away`, sel.crossing && `Boards for ${sel.crossing.name}`].filter(Boolean).join(' · ');
     info.appendChild(detail);
     const yields = resourceOf(sel.obj)?.items || [];
-    if (yields.length) {
-      const loot = document.createElement('p');
-      loot.textContent = yields.map((id) => ITEMS[id].name).join(' · ');
-      info.appendChild(loot);
+    if (yields.length || sel.f === 'monument') {
+      const description = document.createElement('p');
+      description.textContent = sel.f === 'monument' ? sel.obj.def.examine : yields.map((id) => ITEMS[id].name).join(' · ');
+      info.appendChild(description);
     }
     const { needs, blocked, unavailable } = markerRequirements(game, sel, gatherAccess(game));
     if (needs) {
@@ -437,7 +439,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       group.label = f.badge ? f.name : `Nearby · ${f.name}`;
       const listed = f.badge ? markers[f.id].filter(fair) : [...markers[f.id]].sort((a, b) => distanceTo(player, a) - distanceTo(player, b)).slice(0, 16);
       for (const m of [...listed].sort((a, b) => a.label.localeCompare(b.label))) {
-        group.appendChild(new Option(markerName(m), String(choices.length)));
+        const label = m.f === 'monument' ? `${m.label} · ${districtAt(world, m)}` : markerName(m);
+        group.appendChild(new Option(label, String(choices.length)));
         choices.push(m);
       }
       choose.appendChild(group);

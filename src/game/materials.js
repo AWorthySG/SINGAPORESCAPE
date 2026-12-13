@@ -5,7 +5,7 @@ import { MASTERY_RANKS } from './mastery.js';
 // Life-skill materials as a road to combat progression. Two sinks use them:
 //   feeding gear mastery (Gear Mastery window): spend materials on an item
 //     type to add mastery XP, as kills do;
-//   the Offering Shrine in Kampong Glam (shrine.js): donate any material for
+//   any A-Worthy Monument (shrine.js): donate any material for
 //     shrine points that buy permanent offensive blessings.
 // (The third road, crafting upgrade stones, refine scrolls and wards, is plain
 // recipes in smithing.js and crafting.js.)

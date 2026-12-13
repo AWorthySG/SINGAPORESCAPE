@@ -1,6 +1,6 @@
-// Offering one item at the Offering Shrine in a single tap or key press: the
-// Offer / 10 / All buttons on every row of the shrine window, the bag's
-// "Offer at shrine" menu items, and the hotkeys (ui._initWindowHotkeys: point
+// Offering one item at the A-Worthy Monument in a single tap or key press: the
+// Offer / 10 / All buttons on the Offer items page, the bag's
+// "Offer at monument" menu items, and the hotkeys (ui._initWindowHotkeys: point
 // at a row, or at an item in your bag while the window is open, and press 1, 5,
 // X (10) or A (all)).
 //
@@ -16,7 +16,7 @@ import { goodsRefusal, goodsPoints, offerGoods, pointsText } from '../game/offer
 
 /** The window's hint lines: one for taps (every device), one for the keys
  *  (hidden on touch screens, as the shop's is). */
-export const TAP_HINT = 'Tap <b>Offer</b>, <b>10</b> or <b>All</b> on any row to offer it at once, or long-press an item in your bag: <b>Offer at shrine</b>.';
+export const TAP_HINT = 'Tap <b>Offer</b>, <b>10</b> or <b>All</b> to offer items immediately. You can also hold an item in your bag and choose <b>Offer at monument</b>.';
 export const HOT_HINT = 'Or point at a row, or at an item in your bag, and press <kbd>1</kbd> <kbd>5</kbd> <kbd>X</kbd> (10) or <kbd>A</kbd> (all).';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -1,4 +1,4 @@
-// Offering things at the Offering Shrine besides materials: spare gear
+// Offering things at an A-Worthy Monument besides materials: spare gear
 // (src/game/salvage.js, "Offering at the shrine"), any class, any slot, for
 // shrine points scaled by the piece's worth and your combat level; and any other
 // item (src/game/offerings.js) at a 25th of a material's worth.
@@ -7,7 +7,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
-import { clearSave } from '../src/game/save.js';
+import { clearSave, loadGame, snapshot } from '../src/game/save.js';
+import { SAVE_KEY, XP_RATE } from '../src/config.js';
+import { ALTAR_RANGE, ALTAR_XP_MULT, boneXp } from '../src/data/bones.js';
+import { OBJECTS } from '../src/data/objects.js';
+import { createTerrainSearch } from '../src/ui/terrainmap.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { materialPoints } from '../src/game/materials.js';
 import {
@@ -15,7 +19,6 @@ import {
   previewOffer, offerGear, previewOfferAll, offerAll, nearOfferingShrine,
 } from '../src/game/salvage.js';
 import { gearHour } from '../tools/balance/shrine.mjs';
-import { snapshot } from '../src/game/save.js';
 import { goodsKind, goodsPoints, goodsRefusal, shrineGoods, offerGoods, bulkGoods, offerAllGoods, questNeeds, GOODS_RATE } from '../src/game/offerings.js';
 
 function fakeStorage() {
@@ -126,14 +129,65 @@ test('material offerings are unchanged, and gear never shows among them', () => 
   assert.equal(g.inventory.count('rune_platebody'), 1);
 });
 
-test('the pack offers "Offer at shrine" only beside the Offering Shrine', () => {
+test('every public monument accepts item offerings within the same range as bones', () => {
   const g = newGame('swordsman');
-  const o = g.world.objects.find((x) => x.objId === 'offering_shrine');
-  g.player.x = o.x + 40; g.player.y = o.y;
-  assert.equal(nearOfferingShrine(g), false);
-  g.player.x = o.x + 1; g.player.y = o.y + 1;
-  assert.equal(nearOfferingShrine(g), true);
+  const monuments = g.world.objects.filter((o) => o.objId === 'shrine');
+  assert.ok(monuments.length > 1);
+  for (const o of monuments) {
+    g.player.x = o.x + ALTAR_RANGE; g.player.y = o.y + ALTAR_RANGE;
+    assert.ok(g.nearShrine() && nearOfferingShrine(g));
+    g.player.x++;
+    assert.equal(nearOfferingShrine(g), false);
+  }
+  for (const objId of ['home_altar', 'gate_shrine']) {
+    const obj = { objId, def: OBJECTS[objId], x: 1, y: 2 };
+    const spot = { player: { x: 2, y: 2 }, world: { objects: [obj] }, townMonuments: [] };
+    assert.equal(nearOfferingShrine(spot), false, objId);
+  }
 });
+
+test('offering bones for points and for Prayer XP spends one copy per choice', () => {
+  const g = newGame();
+  const o = g.world.objects.find((obj) => obj.objId === 'shrine');
+  g.player.x = o.x + 1; g.player.y = o.y;
+  const id = 'dragon_bones', xp = g.skills.xp.prayer, points = g.shrine.points;
+  g.inventory.add(id, 2);
+  assert.equal(offerGoods(g, id, 1), goodsPoints(id));
+  assert.equal(g.skills.xp.prayer, xp);
+  assert.equal(g.inventory.count(id), 1);
+  assert.equal(g.buryBones(g.inventory.slots.findIndex((s) => s?.id === id), 1, true), 1);
+  assert.equal(g.skills.xp.prayer - xp, boneXp(id) * ALTAR_XP_MULT * XP_RATE);
+  assert.equal(g.shrine.points - points, goodsPoints(id));
+  assert.equal(g.inventory.count(id), 0);
+});
+
+for (const layout of ['legacy', 'singapore']) {
+  test(`${layout} map and saved shrine routes point to the monument without moving personal landmarks`, () => {
+    globalThis.localStorage = fakeStorage();
+    const g = new Game({ layout, wildTrees: false });
+    g.start();
+    const { world } = g;
+    assert.ok(!world.objects.some((o) => o.objId === 'offering_shrine'));
+    const results = createTerrainSearch(g)('offering shrine');
+    const monuments = world.objects.filter((o) => o.objId === 'shrine');
+    assert.equal(results.length, monuments.length);
+    for (const o of monuments) {
+      assert.ok(results.some(({ marker }) => marker.f === 'monument' && marker.obj === o));
+    }
+
+    const retired = { ...world.authoredTile({ x: 54, y: 60 }), label: 'Offering Shrine' };
+    const target = { ...world.authoredTile({ x: 58, y: 50 }), label: 'A-Worthy Monument' };
+    const save = snapshot(g);
+    save.destinations = { favourites: [retired], recents: [{ ...retired, x: retired.x + 1 }] };
+    save.tripStops = [{ ...retired, done: true }];
+    save.personalLandmarks = [retired];
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    assert.equal(loadGame(g), true);
+    assert.deepEqual(g.destinations, { favourites: [target], recents: [target] });
+    assert.deepEqual(g.tripStops, [{ ...target, done: true }]);
+    assert.deepEqual(g.personalLandmarks, [retired]);
+  });
+}
 
 test('balance: an hour of drops: gear is worth thousands of points early and grows with level; other loot stays small', () => {
   // tools/balance/shrine.mjs compares these with an hour of gathering: gear

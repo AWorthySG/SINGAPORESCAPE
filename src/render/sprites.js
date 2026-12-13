@@ -1458,11 +1458,18 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
 const _townRigs = {};
 const townRig = (id) => _townRigs[id] || (_townRigs[id] = { kind: 'town', files: Object.keys(TOWN_IDLE[id].piv) });
 const _townFrames = new Map();
+// Visiting more districts should not keep every pose (and its lighting copies)
+// alive for the entire session. Keep the most recently used poses warm.
+const TOWN_FRAME_LIMIT = 256;
 const TOWN_RIM = 0.03;   // margin round a townsfolk frame (once their white rim), as a share of their height
 function townFrame(id, d, imgs, h, blink, arm, ang) {
   const key = `${id}|${h}|${blink}|${arm}|${ang}`;
   const hit = _townFrames.get(key);
-  if (hit) return hit;
+  if (hit) {
+    _townFrames.delete(key);
+    _townFrames.set(key, hit);
+    return hit;
+  }
   if (typeof document === 'undefined') return null;
   const u = (h * (1 - 2 * TOWN_RIM)) / (d.ref[3] - d.ref[1]);   // local units per layer pixel
   const q = u * BMP_RES, rim = Math.max(1, Math.round(h * TOWN_RIM * BMP_RES));
@@ -1482,8 +1489,16 @@ function townFrame(id, d, imgs, h, blink, arm, ang) {
   // in the world): the frame is the art alone, with the old margin kept round it.
   const out = art;
   const entry = { img: out, x: (-d.ref[0] - (d.ref[2] - d.ref[0]) / 2) * u - rim / BMP_RES, y: TOWN_ART_FEET - h * TOWN_RIM - d.ref[3] * u - rim / BMP_RES, w: W / BMP_RES, h: H / BMP_RES };
-  if (typeof createImageBitmap === 'function') createImageBitmap(out).then((bm) => { entry.img = bm; }).catch(() => {});
   _townFrames.set(key, entry);
+  if (_townFrames.size > TOWN_FRAME_LIMIT) {
+    const oldest = _townFrames.keys().next().value;
+    _townFrames.get(oldest).img.close?.();
+    _townFrames.delete(oldest);
+  }
+  if (typeof createImageBitmap === 'function') createImageBitmap(out).then((bm) => {
+    if (_townFrames.get(key) === entry) entry.img = bm;
+    else bm.close?.();
+  }).catch(() => {});
   return entry;
 }
 function drawTownIdle(c, id, imgs, h, seed, opts, face) {
@@ -3121,7 +3136,7 @@ const WORLD_ART = {
   'rock-empty': [36, 32, 14],
   'obj-furnace': [50, 50, 16], 'obj-anvil': [40, 38, 15], 'obj-range': [50, 46, 16], 'obj-crafting_table': [52, 42, 16],
   'obj-apothecary_table': [52, 42, 16], 'obj-fletching_bench': [52, 42, 16], 'obj-bank_booth': [56, 54, 16],
-  'obj-shrine': MONUMENT_ART_BOX, 'obj-gate_shrine': [54, 56, 16], 'obj-offering_shrine': [54, 56, 16], 'obj-mascot_statue': [48, 54, 16],
+  'obj-shrine': MONUMENT_ART_BOX, 'obj-gate_shrine': [54, 56, 16], 'obj-mascot_statue': [48, 54, 16],
   [MRT_FALLBACK]: [96, 66, 16],
   'obj-mrt-sentosa': [118, 76, 16], 'obj-mrt-chinatown': [110, 84, 16], 'obj-mrt-garden': [114, 82, 16],
   'obj-mrt-marina': [118, 84, 16], 'obj-mrt-punggol': [112, 74, 16], 'obj-mrt-changi': [118, 78, 16],
@@ -3249,7 +3264,7 @@ function worldArtKey(obj, time = 0) {
   if (t === 'tree') return obj.depleted ? `stump-${obj.def.borrow || obj.objId}` : `tree-${obj.def.borrow || obj.objId}`;
   if (obj.art && WORLD_ART[obj.art]) return obj.art;   // one object's own picture (a resource zone's signpost)
   if (t === 'scenery' && BED_LOOKS[obj.objId]) return bedLook(obj).key;   // a flowerbed's own look
-  return obj.def.art || `obj-${obj.objId}`;   // an object may borrow another's picture (the Offering Shrine)
+  return obj.def.art || `obj-${obj.objId}`;   // an object may borrow another's picture
 }
 // Flowerbeds and shrubs line the town plazas tile after tile, and one sticker
 // repeated forty times reads as wallpaper. So each takes its look from its
@@ -3847,7 +3862,6 @@ function drawObjectRaw(ctx, obj, cx, cy, time) {
     case 'bank': return bank(ctx, cx, cy);
     case 'gate_shrine': return logoMonument(ctx, cx, cy);
     case 'shrine': return obj.objId === 'shrine' ? logoMonument(ctx, cx, cy) : shrine(ctx, cx, cy, time);
-    case 'offering': return shrine(ctx, cx, cy, time);
     case 'rest': return mascotStatue(ctx, cx, cy);
     case 'agility': return agilityCourse(ctx, cx, cy);
     case 'stall': return stall(ctx, obj.objId, obj.depleted, cx, cy);
@@ -4437,6 +4451,7 @@ function groundIcon(id, img, s) {
     g.drawImage(img, 0, 0, px, px);
   }
   _groundIcons.set(id, c);
+  if (_groundIcons.size > 384) _groundIcons.delete(_groundIcons.keys().next().value);
   return c;
 }
 const GROUND_GLOW_BOX = { x0: -12, y0: -12, w: 24, h: 24 };

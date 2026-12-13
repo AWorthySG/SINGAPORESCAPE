@@ -489,14 +489,8 @@ export const OBJECTS = {
 
   // ---------------- A-Worthy Monument (the A Worthy logo) ----------------
   shrine: {
-    name: 'A-Worthy Monument', type: 'shrine', verb: 'Pray at', emoji: '✝️', blocking: true,
-    examine: 'A towering stone sculpture of the A-Worthy mark. Praying here mends your wounds.',
-  },
-
-  // ---------------- Offering Shrine (material donations, see shrine.js) ----------------
-  offering_shrine: {
-    name: 'Offering Shrine', type: 'offering', verb: 'Offer at', emoji: '⛩️', blocking: true,
-    examine: 'A crystal shrine heaped with ore, gems, logs and herbs. Offerings here bless your fighting for good.',
+    name: 'A-Worthy Monument', type: 'shrine', verb: 'Pray or offer at', emoji: '✝️', blocking: true,
+    examine: 'Pray to restore health and Faith, offer bones for Prayer XP, or offer items for permanent blessings.',
   },
 
   // ---------------- A-Worthy Mascot Statue (rest point) ----------------

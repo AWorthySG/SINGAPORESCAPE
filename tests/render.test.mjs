@@ -973,9 +973,10 @@ test('art batch 1: weapon and armour types, signature weapons, bones and trinket
     const html = itemIconSVG(id, 24);
     assert.ok(html.includes(`assets/icons/item-${id}.webp`) && !html.includes('filter:'), `${id} has its own untinted sticker`);
   }
-  // The endgame rocks and the Offering Shrine have their own pictures too.
+  // The endgame rocks and the combined monument have their own pictures too.
   for (const id of ['obsidian_vein', 'orichalcum_rock', 'jade_seam', 'fallen_star', 'skyglass_crystal', 'eternal_lode']) assert.ok(worldArt().has(`rock-${id}`), id);
-  assert.ok(worldArt().has('obj-offering_shrine') && !OBJECTS.offering_shrine.art && !OBJECTS.offering_shrine.tint, 'offering shrine');
+  assert.ok(worldArt().has('obj-shrine') && !OBJECTS.shrine.art && !OBJECTS.shrine.tint, 'A-Worthy Monument');
+  assert.ok(!worldArt().has('obj-offering_shrine'), 'no separate offering building');
 });
 
 test('title art stays in lock-step with assets/title/ and fills a declared slot', async () => {

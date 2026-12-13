@@ -31,6 +31,7 @@ test('Swordsman strike winds up, reaches forward and recovers to idle', () => {
 test('equipped Swordsman blades cut out of a raised guard at their own impact beat', () => {
   for (const [weaponId, tip] of [
     ['bronze_sword', [.81, .26]], ['aworthy_sword', [.12, .95]],
+    ['aurora_sword', [.09, .95]], ['aurora_parang', [.9, .065]],
     ['sig_molten_golem', [.14, .90]], ['eternal_parang', [.90, .10]],
   ]) {
     const weapon = weaponTypeOf(weaponId), clip = weaponClipId(weapon);

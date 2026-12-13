@@ -78,7 +78,6 @@ export const LIGHTS = {
   jade_seam: { r: 46, rgb: [120, 240, 170], y: -6, pulse: 0.15 },
   orichalcum_rock: { r: 46, rgb: [255, 190, 110], y: -6, pulse: 0.15 },
   shrine: { r: 92, rgb: [255, 236, 170], y: -20, pulse: 0.1 },
-  offering_shrine: { r: 82, rgb: [255, 220, 150], y: -18, pulse: 0.1 },
   mascot_statue: { r: 60, rgb: [255, 230, 180], y: -18 },
   wave_gate: { r: 104, rgb: [196, 120, 255], y: -16, pulse: 0.2 },
   wave_exit: { r: 92, rgb: [140, 220, 255], y: -16, pulse: 0.2 },

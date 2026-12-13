@@ -95,7 +95,7 @@ export const SKILL_GUIDES = {
   herblore: { use: `Potions that boost you in a fight for several minutes. From level ${resourceLevel(100)}, endgame crops, Hunter catches and ashes brew far stronger ones.`, where: ['apothecary_table'] },
   construction: { use: `Saw logs into planks at a sawmill, fire clay into bricks at a kiln, and build furniture from planks, nails (hammered from bars with Smithing) and bricks at a workbench. All three stand at the lumber yards in Kampong Glam and by Kranji Village, where there’s also a public anvil. Pulau Ubin’s Boatbuilders’ Yard has a public sawmill. Then build up your kampong home room by room in its Build window: each build pays a lump of Construction XP and gives your home a perk. From level ${resourceLevel(100)} the endgame logs and bars make the finest furniture.`, where: ['sawmill', 'kiln', 'workbench'] },
   hawkering: { use: `Rent your own stall at the Marina Bay hawker centre (${STALL_RENT.toLocaleString('en-GB')} coins) and serve the townsfolk who queue: each wants a dish you have (from your pack, or your bank), pays about a shop's price plus a tip, and gives Hawkering XP. Serve before their patience runs out; a long streak brings bigger tips and the stall's reputation grows. Turn on auto-serve (the auto gather switch) to keep serving from what you carry. Levels bring more counters, faster service, VIP regulars and signature dishes cooked at the stall's wok; from level ${ORDER_BY_ID.grilled_dorado.level} customers ask for the endgame dishes. Your stall's Menu tab lists every order.`, where: ['hawker_counter'] },
-  firemaking: { use: 'Light a fire anywhere to cook on (use logs from your bag; you need a tinderbox). The endgame logs leave ashes, which Herblore and the Offering Shrine take.' },
+  firemaking: { use: 'Light a fire anywhere to cook on (use logs from your bag; you need a tinderbox). The endgame logs leave ashes, which Herblore and the A-Worthy Monument take.' },
   thieving: { use: `Pick pockets for coins, or steal from stalls for food, gems, spices, dyes, seeds, fish and jewellery. From level ${resourceLevel(100)}, pick rich marks’ pockets and crack locked chests in the far regions.` },
   agility: { use: `Train by running obstacle courses or fighting as a Dancer. Courses can award Marks of grace. From level ${resourceLevel(100)}, six long courses open up across the island.` },
   // Fighting skills: a short reference (perks, gear and where to train).
@@ -727,10 +727,10 @@ export function itemOtherUses(id) {
   if (KITE_BY_ID[id]) add('fly', `Fly it at a kite field (Wau Kite-making ${KITE_BY_ID[id].level}, wind ${Math.round(KITE_BY_ID[id].wind * 100)} and up), or hang it at home`);
   // No number: boneXp is before the XP rate, and the bury row on the same page shows the real one.
   if (BONE_IDS.includes(id)) add('prayer', `Bury for Prayer XP, or offer at a monument for ${ALTAR_XP_MULT}x as much`);
-  // The Offering Shrine: materials and goods for blessing points, gear by salvage.
-  if (mk) add('shrine', `Offering Shrine: ${materialPoints(id)} points each`);
-  else if (goodsKind(id)) add('shrine', `Offering Shrine: ${Math.round(goodsPoints(id) * 100) / 100} points each`);
-  else if (isSalvageable(id)) add('shrine', 'Dismantle for upgrade stones, sacrifice to gear of its kind, or offer at the Offering Shrine');
+  // The A-Worthy Monument: materials and goods for blessing points, gear by salvage.
+  if (mk) add('shrine', `Offer at a monument for ${materialPoints(id)} shrine points each`);
+  else if (goodsKind(id)) add('shrine', `Offer at a monument for ${Math.round(goodsPoints(id) * 100) / 100} shrine points each`);
+  else if (isSalvageable(id)) add('shrine', 'Dismantle for upgrade stones, sacrifice to gear of its kind, or offer at the A-Worthy Monument');
   return out;
 }
 
