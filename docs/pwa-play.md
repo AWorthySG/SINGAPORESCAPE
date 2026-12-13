@@ -41,3 +41,7 @@ The publishing script bundles module workers from workers/ as separate files wit
 ### Keeping long sessions smooth
 
 Repeated expensive frames cause Automatic graphics to reduce distant animation, then scene detail and eventually the frame target. Clear frames gradually release those limits. Stationary automatic gathering on a phone can use a 30 FPS world after five seconds without interaction. Touch, combat and movement return to the active policy. Maximum Smoothness keeps the active target during unattended gathering.
+
+## Mobile sessions
+
+Automatic server handoff is a separate opt-in. It can spend resources and continue combat while you are away. The device pauses its usual background replay when handing over. Server checkpoints use the same account revision as manual play. An interrupted request must be reconciled before play can continue. Manual handoff remains available for a planned break.
