@@ -54,6 +54,13 @@ function workerState(worker) {
     : 'Local fallback · retry on next autosave';
   return ({ active: 'Active', recovered: 'Recovered', unavailable: 'Local fallback', idle: 'Awaiting autosave' })[worker.state] || 'Awaiting autosave';
 }
+function drawingWorkerState(worker, active, fallback) {
+  if (worker.status === 'retry') {
+    const seconds = Math.ceil((worker.retryAt - performance.now()) / 1000);
+    return seconds > 0 ? fallback + ' · retry in ' + seconds + ' s or later' : fallback + ' · retry on demand';
+  }
+  return worker.status === 'active' ? active : worker.status === 'fallback' ? fallback : 'Idle';
+}
 const duration = n => n < 1000 ? ms(n) : n < 60000 ? (n / 1000).toFixed(1) + ' s'
   : Math.floor(n / 60000) + ' min ' + Math.floor(n % 60000 / 1000) + ' s';
 const LOAD = ['Normal', 'Lighter scenery', 'Reduced resolution', '30 FPS protection'];
@@ -171,7 +178,8 @@ export function showDesktopPerformance(ui) {
     row('Download worker', game.packWorker || 'Idle');
     if (game.packPartMs != null) row('Last pack part', ms(game.packPartMs));
     if (routes) {
-      row('Route worker', ({ idle: 'Idle', active: 'Active', fallback: 'Browser fallback' })[routes.status] || 'Idle');
+      row('Route worker', drawingWorkerState(routes, 'Active', 'Browser fallback'));
+      if (routes.failures) row('Route failures · recoveries', routes.failures + ' · ' + routes.recoveries);
       row('Routes prepared', routes.previews);
       row('Combat routes used', routes.probes);
     }
@@ -225,7 +233,8 @@ export function showDesktopPerformance(ui) {
     if (summary.scale) row('Scene resolution', Math.round(summary.scale * 100) + '%');
     row('Terrain', summary.gpu ? 'WebGL' : 'Canvas');
     if (summary.gpu && summary.textureMode) row('Ground textures', summary.textureMode);
-    row('Map painter', mapWorkerStats.status === 'active' ? 'Offscreen' : mapWorkerStats.status === 'idle' ? 'Idle' : 'Canvas');
+    row('Map painter', drawingWorkerState(mapWorkerStats, 'Offscreen', 'Canvas'));
+    if (mapWorkerStats.failures) row('Map failures · recoveries', mapWorkerStats.failures + ' · ' + mapWorkerStats.recoveries);
     row('Map images prepared', mapWorkerStats.painted);
     if (summary.gpu) row('Sprites batched on GPU', summary.batched ?? 0);
     row('Visible creatures', summary.drawn);
