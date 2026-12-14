@@ -48,13 +48,17 @@ test('training bonuses follow their own skill, expire on the game clock and neve
   p.setMode('fishing', 'assisted');
   game.bus.emit('xp', { skill: 'fishing' });
   assert.ok(p.entries.fishing.offer > game.playMs);
-  assert.equal(p.finish('fishing', 'assisted', 1).pct, 25);
-  assert.equal(preview('fishing'), baseline * 1.25);
+  assert.equal(p.finish('fishing', 'assisted', 0).pct, 0);
+  assert.equal(p.finish('fishing', 'assisted', .51).pct, 26);
+  assert.equal(p.finish('fishing', 'assisted', 1).pct, 50);
+  assert.equal(preview('fishing'), baseline * 1.5);
   p.setMode('fishing', 'active');
   assert.equal(preview('fishing'), baseline);
-  p.finish('fishing', 'active', 1, 'Line control');
+  assert.equal(p.finish('fishing', 'active', .5).pct, 75);
+  assert.equal(preview('fishing'), baseline * 1.75);
+  assert.equal(p.finish('fishing', 'active', 1, 'Line control').pct, 100);
   assert.equal(p.finish('fishing', 'active', .5).applied, false);
-  assert.equal(preview('fishing'), baseline * 1.5);
+  assert.equal(preview('fishing'), baseline * 2);
   assert.equal(preview('mining'), mining);
   assert.equal(p.entries.fishing.best, 100);
   game.playMs += ROUND_MS;
@@ -98,11 +102,40 @@ test('the fish album and festival marks survive a save, while old saves start in
   assert.equal(Object.keys(restored.lifePlay.album).length, 0);
 });
 
+test('reloading preserves a full Active bonus and its original expiry after a weaker replay', () => {
+  const game = create(), p = game.lifePlay;
+  p.setMode('cooking', 'active');
+  p.finish('cooking', 'active', 1);
+  const expires = game.playMs + ROUND_MS;
+  game.playMs += 15000;
+  p.finish('cooking', 'active', .5);
+  const restored = create();
+  restored.playMs = game.playMs;
+  restored.lifePlay.load(JSON.parse(JSON.stringify(p.serialize())));
+  assert.equal(restored.lifePlay.bonus('cooking'), 100);
+  restored.playMs = expires;
+  assert.equal(restored.lifePlay.bonus('cooking'), 0);
+});
+
+test('existing saves keep the bonus already earned until a new round improves it', () => {
+  const g = create(), p = g.lifePlay;
+  p.load({ entries: {
+    fishing: { mode: 'assisted', until: g.playMs + 10000, pct: 25 },
+    cooking: { mode: 'active', until: g.playMs + 10000, pct: 50 },
+  } });
+  assert.equal(p.bonus('fishing'), 25);
+  assert.equal(p.bonus('cooking'), 50);
+  p.finish('fishing', 'assisted', 1);
+  p.finish('cooking', 'active', 1);
+  assert.equal(p.bonus('fishing'), 50);
+  assert.equal(p.bonus('cooking'), 100);
+});
+
 test('an old or malformed import cannot store an unbounded buff', () => {
   const g = create(), p = g.lifePlay;
   p.load({ entries: { cooking: { mode: 'assisted', until: 1e14, pct: 99 }, attack: { mode: 'active' } } });
   assert.equal(p.mode('attack'), 'auto');
-  assert.equal(p.bonus('cooking'), 25);
+  assert.equal(p.bonus('cooking'), 50);
   g.playMs += ROUND_MS;
   assert.equal(p.bonus('cooking'), 0);
 });

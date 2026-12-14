@@ -14,6 +14,13 @@ const label = s => typeof s === 'string' ? s.slice(0, 64) : '';
 const item = id => typeof id === 'string' && Object.hasOwn(ITEMS, id);
 const gradeFor = score => score >= 98 ? 4 : score >= 85 ? 3 : score >= 65 ? 2 : score >= 40 ? 1 : 0;
 
+// Percentage points above normal training. Use the same curve for the
+// round, the displayed maximum and the cap on a saved bonus.
+export function activityXpPercent(mode, score) {
+  if (!score || mode === 'auto') return 0;
+  return (mode === 'active' ? 50 : 0) + Math.round(score / 2);
+}
+
 // Bound custom albums. Never restore object prototypes from an imported save.
 function clean(value, depth = 0, budget = { left: 420 }) {
   if (depth > 5 || --budget.left < 0) return null;
@@ -66,7 +73,7 @@ export class LifePlay {
       const mode = MODES.includes(s.mode) ? s.mode : 'auto';
       const until = mode === 'auto' ? 0 : clamp(s.until, now + ROUND_MS);
       this.entries[skill] = {
-        mode, until, offer: 0, next: until, pct: clamp(s.pct, mode === 'active' ? 50 : 25),
+        mode, until, offer: 0, next: until, pct: clamp(s.pct, activityXpPercent(mode, 100)),
         rounds: clamp(s.rounds), best: clamp(s.best, 100), last: clamp(s.last, 100),
         pending: until > now ? clamp(s.pending, 4) : 0, data: clean(s.data) || {},
         record: label(s.record), masterpiece: label(s.masterpiece), grade: clamp(s.grade, 4),
@@ -106,7 +113,7 @@ export class LifePlay {
     const s = this.entries[skill];
     if (!s || s.mode !== mode || mode === 'auto') return null;
     const score = clamp(Math.round(value * 100), 100);
-    const pct = score ? (mode === 'active' ? 25 : 0) + Math.round(score / 4) : 0;
+    const pct = activityXpPercent(mode, score);
     const grade = gradeFor(score);
     s.rounds++;
     s.last = score;

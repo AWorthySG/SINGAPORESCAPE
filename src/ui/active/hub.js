@@ -1,5 +1,5 @@
 import { SKILL_BY_ID } from '../../data/skills.js';
-import { LIFE_IDS, GRADES, MODES, PREMIUM } from '../../game/lifePlay.js';
+import { LIFE_IDS, GRADES, MODES, PREMIUM, activityXpPercent } from '../../game/lifePlay.js';
 import { skillIconSVG } from '../../render/icons.js';
 import { bindRecords, recordsHTML } from './records.js';
 import { awardFestival, bindFestivals, festivalHTML } from './festivals.js';
@@ -38,8 +38,8 @@ for (const [group, load, skills] of groups) {
 const names = { auto: 'Auto', assisted: 'Assisted', active: 'Active' };
 const descriptions = {
   auto: 'Train as usual at 100% XP. Choose Assisted or Active to join an optional round.',
-  assisted: 'Look for Play now while training. Follow the hints for up to 25% extra XP. You can ignore every invitation.',
-  active: 'Play at your own pace. A successful round earns 25–50% extra XP, based on your score.',
+  assisted: `Look for Play now while training. Follow the hints for up to ${activityXpPercent('assisted', 100)}% extra XP. You can skip any invitation.`,
+  active: `Score at least one point for ${activityXpPercent('active', 1)}–${activityXpPercent('active', 100)}% extra XP. A perfect round doubles your training XP.`,
 };
 const tabs = ['Activities', 'Records', 'Festivals'];
 const tabButtons = selected => `<nav class="lp-tabs" aria-label="Life skill activities">${tabs.map((name, i) =>
