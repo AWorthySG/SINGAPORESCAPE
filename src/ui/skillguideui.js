@@ -635,8 +635,9 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
       + '</div>' + (list.length > shownN ? `<button type="button" class="cx-more" data-all="${key}">Show all ${formatNumber(list.length)}</button>` : '');
   };
   const drops = by('drop');
-  from += dropList('Monster drops', drops.filter((d) => !d.boss && !d.championStyle && !d.champion), 'allDrops', 8);
-  from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature && !d.classId && !d.bossTool), 'allBoss', 4);
+  from += dropList('Monster drops', drops.filter((d) => !d.boss && !d.championStyle && !d.champion && !d.gunClass), 'allDrops', 8);
+  from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature && !d.classId && !d.bossTool && !d.gunClass), 'allBoss', 4);
+  from += dropList('Converted arrow drops', drops.filter(d => d.gunClass), 'allGunDrops', 8, 'per kill for gun classes');
   from += dropList('World boss tools', drops.filter((d) => d.bossTool), 'allBoss', 4, 'per world boss loot payout');
   const signatures = drops.filter((d) => d.signature);
   const signatureClass = CLASS_BY_ID[signatures[0]?.classId]?.name;

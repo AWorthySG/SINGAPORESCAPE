@@ -21,6 +21,7 @@ import { BOSS_LOOT_ROLLS, CHAMPION_LOOT_KILLS, combatDropChance, combatDropQuant
   DROP_QUALITY_TIERS, lootTier, rewardLevel } from '../data/combatDrops.js';
 import { HIGH_TIERS } from '../data/aworthyEquipment.js';
 import { bossToolChances } from './bosstools.js';
+import { classUsesGuns, roundsForArrow } from './rounds.js';
 import { CHAMPION_HP_MULT, naturalSpawn, normalMonsterDef } from './npc.js';
 import { NORMAL_GEAR_SKIP, QUALITY, QUALITY_ORDER } from './loot.js';
 import { chebyshev } from '../core/utils.js';
@@ -181,9 +182,10 @@ export function codexList(game, f = {}) {
 /** Chance of a table drop before class conversion and player bonuses.
  * Bosses retry empty rows five times. Skipped ordinary gear gets six
  * attempts at a non-gear result, never another piece of gear. */
-export function dropChances(def) {
+export function dropChances(def, classId = null) {
   const table = def.dropTable || [];
   const boss = !!def.boss;
+  const gunTier = classId && classUsesGuns(classId) ? lootTier(rewardLevel(def), boss) : 0;
   const eligible = id => eligibleDrop(def, id);
   const total = table.reduce((s, e) => s + (e.weight || 0), 0) || 1;
   let empty = 0, gear = 0, skipped = 0;
@@ -206,9 +208,10 @@ export function dropChances(def) {
     if (boss) p *= attempts;
     else if (!eq) p *= 1 + skipped * attempts;
     else if (!eq.style) p *= 1 - NORMAL_GEAR_SKIP;
-    const m = merged.get(e.id) || { id: e.id, p: 0, min: e.min || 1, max: e.max || 1 };
+    const id = (gunTier && roundsForArrow(e.id, gunTier)) || e.id;
+    const m = merged.get(id) || { id, p: 0, min: e.min || 1, max: e.max || 1 };
     m.p += p; m.min = Math.min(m.min, e.min || 1); m.max = Math.max(m.max, e.max || 1);
-    merged.set(e.id, m);
+    merged.set(id, m);
   }
   const rolls = boss ? BOSS_LOOT_ROLLS : rankLootRolls(def);
   const range = ({ id, min = 1, max = min }) => {
@@ -250,7 +253,7 @@ function creatureLoot(game, id, d) {
   const loot = {
     gearLimit: Math.min(tier, HIGH_TIERS.at(-1).level),
     qualityLimit: QUALITY[QUALITY_ORDER.findLast(key => DROP_QUALITY_TIERS[key] <= tier)]?.label,
-    drops: dropChances(d),
+    drops: dropChances(d, game?.jobClass),
     rolls: d.boss ? BOSS_LOOT_ROLLS : rankLootRolls(d),
     championRolls: championCapable(d) ? CHAMPION_LOOT_KILLS : 0,
     classDrops: game?.jobClass ? (d.boss ? classEquipmentDrops(id, game.jobClass) : championClassEquipmentDrops(d, game.jobClass)) : [],

@@ -13,7 +13,7 @@ import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 import { combatDropChance } from './combatDrops.js';
 import { PROFESSIONS } from './professions.js';
 import { WILDLIFE_BOSSES } from './wildlife.js';
-import { signatureDistribution, TARGET_SOURCES } from './signatureDistribution.js';
+import { bandOf, signatureDistribution, TARGET_SOURCES } from './signatureDistribution.js';
 
 /** Chance of a signature weapon per boss loot roll. */
 export const SIGNATURE_DROP_CHANCE = combatDropChance(0.2);
@@ -251,6 +251,7 @@ let DROP_SOURCES = planned;
 // for kills, trophy exchange, collections and both directions of the Codex.
 export function fitSignatureDrops(ids, definitions, minimumDropLevel) {
   const bosses = [...ids].sort((a, b) => definitions[a].level - definitions[b].level);
+  const band = boss => bandOf(definitions[boss].tierLevel);
   const fits = (boss, entry) => minimumDropLevel(entry.id, true) <= definitions[boss].level;
   const all = new Map(), counts = new Map(), byClass = new Map(), routes = new Map();
   function add(boss, entry) {
@@ -309,10 +310,6 @@ export function fitSignatureDrops(ids, definitions, minimumDropLevel) {
     for (let i = list.length - 1; i >= 0 && list.length > 4; i--) {
       const { id, classId } = list[i];
       if (byClass.get(classId) <= TARGET_SOURCES || counts.get(id) <= 1 || id === sigIdFor(boss)) continue;
-      const band = (b) => {
-        const level = definitions[b].tierLevel;
-        return level < 70 ? 0 : level < 150 ? 1 : level < ASCENDED_LEVEL ? 2 : 3;
-      };
       if (!bosses.some(b => b !== boss && band(b) === band(boss) && routes.get(b).some(s => s.classId === classId))) continue;
       list.splice(i, 1);
       counts.set(id, counts.get(id) - 1);

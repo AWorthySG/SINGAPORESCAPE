@@ -59,6 +59,7 @@ import { WAU_RECIPES, KITE_BY_ID, KITE_FLIGHTS } from '../data/wau.js';
 import { SONGBIRDS, AUTO_ANSWERS, SESSION_BASE, SESSION_ANSWER } from '../data/songbirds.js';
 import { songbirdXpMult } from './songbirds.js';
 import { CULL_GOODS, isHarmless, TOKEN_SHOP } from './culling.js';
+import { roundsForArrow } from './rounds.js';
 import { FARMS, FEED, PRODUCE_YIELD, HOME_PEN } from '../data/kampongkeeping.js';
 import { materialKind, materialPoints, materialFeedXp } from './materials.js';
 import { goodsKind, goodsPoints } from './offerings.js';
@@ -665,6 +666,13 @@ function dropIndex() {
       if (d.bossTool) source.bossTool = true;
       if (d.classId) source.classId = d.classId;
       _drops.get(d.id).push(source);
+      if (d.id.endsWith('_arrow')) {
+        const ammo = roundsForArrow(d.id, lootTier(def.level, def.boss));
+        if (ammo) {
+          if (!_drops.has(ammo)) _drops.set(ammo, []);
+          _drops.get(ammo).push({ ...source, gunClass: true });
+        }
+      }
     }
   }
   for (const list of _drops.values()) list.sort((a, b) => b.chance - a.chance || a.level - b.level);

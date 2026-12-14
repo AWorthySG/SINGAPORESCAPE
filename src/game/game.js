@@ -126,7 +126,7 @@ import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from
 import { autosave, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
 import { getShop } from '../data/shops.js';
-import { gearRetention, minimumDropLevel, supplyAtLevel } from '../data/dropEquipment.js';
+import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
 import { RARE_DROP_TABLE, rollRankLoot, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS, stretchLevel } from '../data/npcs.js';
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js';
@@ -5623,8 +5623,8 @@ export class Game {
         if (l[0] !== original && !eligible(l[0])) l[0] = original;
         // Arrows drop as rounds of the same metal for a gun user.
         if (Rounds.classUsesGuns(this.jobClass)) {
-          const rounds = Rounds.roundsForArrow(l[0]);
-          if (rounds) l[0] = supplyAtLevel(rounds, tier) || original;
+          const rounds = Rounds.roundsForArrow(l[0], tier);
+          if (rounds) l[0] = rounds;
         }
       }
     }

@@ -11,6 +11,10 @@ import { encounterClassEquipment, encounterSignatureDrops } from '../src/data/fi
 import { lootTier, rewardLevel } from '../src/data/combatDrops.js';
 import { minimumDropLevel, waveDropTable } from '../src/data/dropEquipment.js';
 import { rollQuality } from '../src/game/loot.js';
+import { Game } from '../src/game/game.js';
+import { bossBonusDrops, dropChances } from '../src/game/codex.js';
+import { BOSS_TOOL_CHANCE, bossToolTier } from '../src/game/bosstools.js';
+import { TOOL_KINDS, toolId } from '../src/data/tooltiers.js';
 
 test('every encounter and named reward respects the final level ladder', () => {
   const errors = new Set();
@@ -40,6 +44,55 @@ test('every encounter and named reward respects the final level ladder', () => {
   }
   console.log({ monsters: ALL_MONSTER_IDS.length, bosses: ALL_BOSS_IDS.length, legacy: FIELD_BOSS_IDS.length, rows });
   assert.deepEqual([...errors], []);
+});
+
+test('world boss tool rows and per-pick quantities follow the payout', () => {
+  for (const id of ALL_BOSS_IDS) {
+    const def = NPCS[id], tier = bossToolTier(def.level);
+    const tools = bossBonusDrops(id).filter(d => d.bossTool);
+    assert.deepEqual(tools.map(d => d.id), tier < 0 ? [] : TOOL_KINDS.map(k => toolId(k.tag, tier)), id);
+    for (const d of tools) assert.equal(d.chance, BOSS_TOOL_CHANCE / TOOL_KINDS.length);
+  }
+  const coins = { id: 'coins', weight: 1, min: 5, max: 10 };
+  for (const [boss, min, max] of [[false, 20, 40], [true, 3000, 6000]]) {
+    const [d] = dropChances({ boss, level: 133, siege: 1.5, dropTable: [coins] });
+    assert.deepEqual([d.min, d.max], [min, max]);
+  }
+});
+
+test('the Codex converts ammunition at the same level as the gun class payout', () => {
+  const dropTable = [{ id: 'dragon_arrow', min: 20, max: 60, weight: 1 }];
+  for (const [level, expected] of [[240, 'rune_rounds'], [320, 'obsidian_rounds']]) {
+    const def = { level, dropTable };
+    const [archer] = dropChances(def, 'archer');
+    const [pistoler] = dropChances(def, 'pistoler');
+    assert.equal(archer.id, 'dragon_arrow');
+    assert.deepEqual(pistoler, { ...archer, id: expected });
+  }
+});
+
+test('forced lucky kills still gate guaranteed, ordinary, bonus and trophy gear', () => {
+  const game = new Game();
+  game.chooseClass('ranger');
+  const over = { id: 'jade_longbow', weight: 1, chance: 1, qty: 1 };
+  const previous = Math.random;
+  try {
+    Math.random = () => 0;
+    for (const npcId of ['goblin', 'macaque_alpha']) {
+      const def = { ...NPCS[npcId], level: 133, scaledTo: 9999, alwaysDrop: [over], dropTable: [over],
+        trophyDrops: [over], victoryDrops: [over] };
+      for (const bonusLoot of [false, true]) {
+        let loot;
+        game._autoLoot = drops => { loot = drops; };
+        game.rollDrops({ npcId, def, champion: !def.boss, x: 0, y: 0 }, true, { bonusLoot });
+        assert.ok(loot.length > 0);
+        for (const [id, , , quality] of loot) {
+          assert.ok(minimumDropLevel(id, def.boss) <= 133, npcId + ' -> ' + id);
+          if (quality) assert.ok((def.boss ? ['fine', 'superior', 'epic'] : ['fine', 'superior']).includes(quality));
+        }
+      }
+    }
+  } finally { Math.random = previous; }
 });
 
 test('boss and item catalogues list only actual sources and every signature has a home', () => {

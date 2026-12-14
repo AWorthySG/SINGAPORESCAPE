@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Game, rankLootRolls, rollRankLoot, monsterRank, RANK_LOOT_ROLLS, CLASS_POWER } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import * as combat from '../src/game/combat.js';
+import { autoAttackPower } from '../src/game/attackPace.js';
 import { ALL_MONSTER_IDS, getNpc } from '../src/data/npcs.js';
 import { dropChances } from '../src/game/codex.js';
 
@@ -73,11 +74,12 @@ test('every class hits 20% harder', () => {
   const npc = g.npcs.find((n) => n.def.attackable && !n.def.boss);
   npc.hp = 1e9; npc.maxHp = 1e9;
   const mode = g.combatMode();
-  // A fresh character against a monster with no weakness or race edge: the
-  // damage multiplier is armour times CLASS_POWER (nothing else is in play yet).
+  // Compare class power at the original cadence. The slower basic attack
+  // compensates for recovery time with a larger hit.
   const { armourOf, armourMult } = combat;
   const m = g._offensiveMods(npc, mode);
   const armour = armourMult(armourOf(npc.def, { champion: npc.champion, fightLevel: g.fightLevel() }), g.equipment.bonuses().pierce, m.weak);
-  if (!m.weak && !m.race) assert.ok(Math.abs(m.dmgM / armour - CLASS_POWER) < 0.25, `x${(m.dmgM / armour).toFixed(3)} over armour`);
-  assert.ok(m.dmgM >= armour * CLASS_POWER * 0.999, 'at least the class power on top of armour');
+  const normalized = m.dmgM / autoAttackPower(g.rawAttackInterval(null, mode));
+  if (!m.weak && !m.race) assert.ok(Math.abs(normalized / armour - CLASS_POWER) < 0.25, `x${(normalized / armour).toFixed(3)} over armour`);
+  assert.ok(normalized >= armour * CLASS_POWER * 0.999, 'at least the class power on top of armour');
 });
