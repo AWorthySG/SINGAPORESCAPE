@@ -257,7 +257,7 @@ function signaturesHTML(game, e) {
 function dropRow(dr, canCompare) {
   const it = getItem(dr.id);
   const qty = dr.max > 1 ? (dr.min === dr.max ? `${formatNumber(dr.min)} × ` : `${formatNumber(dr.min)}–${formatNumber(dr.max)} × `) : '';
-  const detail = CHAMPION_STYLE_NAME[dr.style] || chanceText(dr.chance);
+  const detail = CHAMPION_STYLE_NAME[dr.style] || (dr.bossTool ? dropPercent(dr.chance) : chanceText(dr.chance));
   const row = `<div class="cx-drop" title="${esc(it.name)}" role="button" tabindex="0" data-ency="item:${esc(dr.id)}">${itemIconSVG(dr.id, 24)}<span class="cx-drop-name">${qty}${esc(it.name)}</span><span class="cx-drop-chance${dr.always ? ' always' : ''}">${detail}</span></div>`;
   const compare = canCompare && gearCompareButtonHTML(dr.id);
   return compare ? `<div class="cx-reward-compare">${row}${compare}</div>` : row;
@@ -274,7 +274,14 @@ function lootSections(e) {
   const rareGear = workshop.length ? `<details class="cx-sec"><summary>Rare workshop gear · Lv ${wearLevel(workshop[0].id)} (${workshop.length})</summary>` +
     `<div class="cx-drops">${workshop.map((dr) => dropRow(dr, e.boss)).join('')}</div></details>` : '';
   const limits = e.qualityLimit ? `<div class="cx-note">Gear up to tier ${formatNumber(e.gearLimit)} · Up to ${esc(e.qualityLimit)} quality</div>` : '';
-  const dropsHTML = `<div class="cx-sec"><h4>Drops <small>(rough chances per kill${e.boss ? ', ten rolls per boss' : ''})</small></h4>${limits}<div class="modal-hint">Table odds include rank and gear rarity. Class swaps and bonus rolls can change your loot.</div><div class="cx-drops">${drops || '<i>No notable drops.</i>'}</div></div>` + rareGear;
+  const rolls = e.boss ? `${e.rolls} table rolls per boss` : e.rolls > 1 ? `${e.rolls} table rolls on average` : '1 table roll';
+  const champions = e.championRolls ? ` Champions get ${e.championRolls} table rolls instead.` : '';
+  const tools = e.toolDrops?.length ? `<details class="cx-sec"><summary>World boss tools · ${dropPercent(e.toolDrops.reduce((sum, d) => sum + d.chance, 0))}</summary>` +
+    '<div class="modal-hint">One tool at most per loot payout. Each tool’s chance is shown below.</div>' +
+    `<div class="cx-drops">${e.toolDrops.map(dr => dropRow(dr, false)).join('')}</div></details>` : '';
+  const dropsHTML = `<div class="cx-sec"><h4>Drops <small>(rough chances per kill)</small></h4>${limits}` +
+    `<div class="modal-hint">${rolls}.${champions} Quantities are per successful pick. Odds include gear rarity, before class swaps and bonus rolls.</div>` +
+    `<div class="cx-drops">${drops || '<i>No notable drops.</i>'}</div></div>` + rareGear + tools;
   const championHTML = e.championDrops.length ? '<div class="cx-sec"><h4>Champion gear</h4>' +
     `<div class="cx-note">Each world champion has a ${dropPercent(e.championDrops[0].chance)} chance to drop one piece for your current combat style.</div>` +
     `<div class="cx-drops">${e.championDrops.map((dr) => dropRow(dr, true)).join('')}</div></div>` : '';

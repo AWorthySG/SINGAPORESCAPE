@@ -154,15 +154,18 @@ test('stats shown match the definition, in the scaled numbers the game uses', ()
   assert.ok(codexEntryHTML(game, big).includes('Numbers ×1/'), 'a big monster says its numbers are scaled');
   // A boss shows its signature weapon, move and ground attacks.
   const e = codexEntry(game, boss);
-  assert.equal(e.signature.item, `sig_${boss}`);
+  const [primary] = encounterSignatureDrops(boss);
+  assert.equal(e.signature.item, primary.id);
   assert.equal(e.ability.name, BOSS_ABILITIES[boss].name);
   assert.equal(e.ability.hazards.length, BOSS_ABILITIES[boss].hazards.length);
   const html = codexEntryHTML(game, boss);
-  assert.ok(html.includes(getItem(`sig_${boss}`).name) && html.includes(BOSS_ABILITIES[boss].name));
+  assert.ok(html.includes(getItem(primary.id).name) && html.includes(BOSS_ABILITIES[boss].name));
   // Drop chances are sensible: between 0 and 1, always-drops at 1.
   for (const dr of dropChances(getNpc(boss))) assert.ok(dr.chance > 0 && dr.chance <= 1);
   assert.equal(chanceText(1), 'Always');
   assert.equal(chanceText(0.1), '1 in 10');
+  assert.doesNotMatch(chanceText(0.9995), /Always|100%/);
+  assert.match(chanceText(1 / 2000000).replaceAll(',', ''), /2000000/);
 });
 
 test('the codex pages render headlessly, a page of rows at a time', () => {
@@ -227,7 +230,7 @@ test('the new signature weapons have the same Codex chance and comparison as the
     assert.ok(boss, `${id} has a boss source`);
     game.kills[boss] = 1;
     const e = codexEntry(game, boss);
-    const match = e.ascended.find((drop) => drop.item === id);
+    const match = [e.signature, ...e.ascended].find((drop) => drop.item === id);
     assert.equal(match?.classId, classId);
     assert.equal(match?.chance, SIGNATURE_DROP_CHANCE);
     assert.deepEqual(e.championDrops, []);

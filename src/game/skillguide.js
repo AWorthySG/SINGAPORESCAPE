@@ -11,7 +11,6 @@ import { OBJECTS } from '../data/objects.js';
 import { FISH_CAST_TICKS, TACKLE, WATER_SITES, fishingPool, selectCatches, siteLevel, tackleForItem, tackleReason, weightedFishXp } from '../data/fishingWaters.js';
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem, wearLevel } from '../data/items.js';
-import { encounterSignatureDrops } from '../data/fieldEncounters.js';
 import { combatDropChance, lootTier } from '../data/combatDrops.js';
 import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
 import { ARMOUR_FAMILY, CLASSES, CLASS_BY_ID, canWield, classGearOptions, equivalentArmour, equivalentWeapon } from '../data/classes.js';
@@ -45,7 +44,7 @@ import { COOKING, GEM_TABLE, gemChance, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_M
 import { fireSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { XP_RATE } from '../config.js';
 import { resourceXpMult } from './skillset.js';
-import { CODEX_IDS, championGearDrops, championClassEquipmentDrops, classEquipmentDrops, dropChances, codexHabitats } from './codex.js';
+import { CODEX_IDS, bossBonusDrops, championGearDrops, championClassEquipmentDrops, classEquipmentDrops, dropChances, codexHabitats } from './codex.js';
 import { DIVE_SPOT_BY_ID, PEARL_GRADES } from '../data/diving.js';
 import { DIG_SITE_BY_ID, RELIC_CHANCE, restoreRecipes } from '../data/archaeology.js';
 import { ORCHIDS, HYBRIDS, ORCHID_BY_ID, ORCHID_BY_ITEM, CROSS_SEEDLINGS, POT_SHARE } from '../data/orchids.js';
@@ -657,13 +656,13 @@ function dropIndex() {
   _drops = new Map();
   for (const npcId of CODEX_IDS) {
     const def = getNpc(npcId);
-    const signatures = def.boss ? encounterSignatureDrops(npcId, def.fieldParent).map((drop) => ({ ...drop, min: 1, max: 1, signature: true })) : [];
-    for (const d of [...dropChances(def), ...signatures, ...championGearDrops(def), ...(def.boss ? classEquipmentDrops(npcId) : championClassEquipmentDrops(def))]) {
+    for (const d of [...dropChances(def), ...bossBonusDrops(npcId, def), ...championGearDrops(def), ...(def.boss ? classEquipmentDrops(npcId) : championClassEquipmentDrops(def))]) {
       if (!_drops.has(d.id)) _drops.set(d.id, []);
       const source = { npcId, name: def.name, level: def.level, chance: d.chance, boss: !!def.boss, min: d.min, max: d.max };
       if (d.style) source.championStyle = d.style;
       if (d.champion) source.champion = true;
       if (d.signature) source.signature = true;
+      if (d.bossTool) source.bossTool = true;
       if (d.classId) source.classId = d.classId;
       _drops.get(d.id).push(source);
     }

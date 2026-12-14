@@ -17,8 +17,10 @@ import { encounterClassEquipment, encounterSignatureDrops } from '../data/fieldE
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { CLASS_BY_ID } from '../data/classes.js';
-import { combatDropChance, DROP_QUALITY_TIERS, lootTier, rewardLevel } from '../data/combatDrops.js';
+import { BOSS_LOOT_ROLLS, CHAMPION_LOOT_KILLS, combatDropChance, combatDropQuantity,
+  DROP_QUALITY_TIERS, lootTier, rewardLevel } from '../data/combatDrops.js';
 import { HIGH_TIERS } from '../data/aworthyEquipment.js';
+import { bossToolChances } from './bosstools.js';
 import { CHAMPION_HP_MULT, naturalSpawn, normalMonsterDef } from './npc.js';
 import { NORMAL_GEAR_SKIP, QUALITY, QUALITY_ORDER } from './loot.js';
 import { chebyshev } from '../core/utils.js';
@@ -58,11 +60,11 @@ export const SORTS = [
 export const killsOf = (game, id) => game?.kills?.[id] || 0;
 export const isDiscovered = (game, id) => killsOf(game, id) > 0;
 
-const championLevel = (def) => def.level ?? def.tierLevel ?? 1;
+const eligibleDrop = (def, id) => minimumDropLevel(id, def.boss) <= rewardLevel(def);
 
 /** A normal monster of level 3 or more can turn up as a champion (npc.js
  *  maybeChampion); bosses never do. */
-export const championCapable = (def) => !!def.attackable && !def.boss && championLevel(def) >= 3;
+export const championCapable = (def) => !!def.attackable && !def.boss && rewardLevel(def) >= 3;
 
 /** The world spawns to hunt for champion gear, whether champion this time or on a later respawn. */
 export const championSpawn = (npc) => !npc.temporary && !npc.wave && naturalSpawn(npc) && championCapable(npc.def || getNpc(npc.npcId));
@@ -72,18 +74,30 @@ export const CHAMPION_STYLE_NAME = { melee: 'Melee or Dance', ranged: 'Ranged', 
 /** One roll per world champion. Each row is conditional on that fighting style. */
 export function championGearDrops(def) {
   if (!championCapable(def)) return [];
-  return championGearFor(championLevel(def)).map((id) => ({
+  return championGearFor(rewardLevel(def)).filter(id => eligibleDrop(def, id)).map((id) => ({
     id, min: 1, max: 1, chance: CHAMPION_GEAR_DROP_CHANCE, style: getItem(id).championGear.style,
   }));
 }
 
-export const classEquipmentDrops = (bossId, classId) => encounterClassEquipment(bossId, null, classId)
-  .map((gear) => ({ id: gear.id, classId: gear.classId, min: 1, max: 1, chance: CLASS_EQUIPMENT_DROP_CHANCE }));
+export function classEquipmentDrops(bossId, classId) {
+  const def = getNpc(bossId);
+  if (!def.boss) return [];
+  return encounterClassEquipment(bossId, def.fieldParent, classId).filter(gear => eligibleDrop(def, gear.id))
+    .map((gear) => ({ id: gear.id, classId: gear.classId, min: 1, max: 1, chance: CLASS_EQUIPMENT_DROP_CHANCE }));
+}
 
 export function championClassEquipmentDrops(def, classId) {
   if (!championCapable(def)) return [];
-  return classEquipmentFromChampion(championLevel(def), classId)
+  return classEquipmentFromChampion(rewardLevel(def), classId).filter(gear => eligibleDrop(def, gear.id))
     .map((gear) => ({ id: gear.id, classId: gear.classId, min: 1, max: 1, chance: CHAMPION_GEAR_DROP_CHANCE, champion: true }));
+}
+
+/** Independent rolls, separate from the boss's ten weighted picks. */
+export function bossBonusDrops(id, def = getNpc(id)) {
+  if (!def.boss) return [];
+  const signatures = encounterSignatureDrops(id, def.fieldParent)
+    .map(drop => ({ ...drop, min: 1, max: 1, signature: true }));
+  return signatures.concat(bossToolChances(def)).filter(drop => eligibleDrop(def, drop.id));
 }
 
 /** Which regions each creature lives in, read from where the world actually
@@ -170,7 +184,7 @@ export function codexList(game, f = {}) {
 export function dropChances(def) {
   const table = def.dropTable || [];
   const boss = !!def.boss;
-  const eligible = id => minimumDropLevel(id, boss) <= rewardLevel(def);
+  const eligible = id => eligibleDrop(def, id);
   const total = table.reduce((s, e) => s + (e.weight || 0), 0) || 1;
   let empty = 0, gear = 0, skipped = 0;
   for (const e of table) {
@@ -186,7 +200,7 @@ export function dropChances(def) {
   for (let n = 0; n < 5; n++) attempts = 1 + repeat * attempts;
   const merged = new Map();
   for (const e of table) {
-    if (e.nothing || !eligible(e.id)) continue;
+    if (e.nothing || !(e.weight > 0) || !eligible(e.id)) continue;
     const eq = getItem(e.id).equip;
     let p = combatDropChance((e.weight || 0) / total, e.id) * gearRetention(e.id, boss);
     if (boss) p *= attempts;
@@ -196,26 +210,38 @@ export function dropChances(def) {
     m.p += p; m.min = Math.min(m.min, e.min || 1); m.max = Math.max(m.max, e.max || 1);
     merged.set(e.id, m);
   }
-  const rolls = boss ? 10 : rankLootRolls(def);
+  const rolls = boss ? BOSS_LOOT_ROLLS : rankLootRolls(def);
+  const range = ({ id, min = 1, max = min }) => {
+    const stackable = getItem(id).stackable;
+    return { min: combatDropQuantity(def, id, min, stackable), max: combatDropQuantity(def, id, max, stackable) };
+  };
   const out = [...merged.values()].map((m) => {
     const p = Math.min(1, m.p);
-    return { ...m, chance: 1 - (1 - p) ** Math.floor(rolls) * (1 - (rolls % 1) * p) };
+    const chance = rolls === 1 || p === 1 ? p :
+      Math.min(1 - Number.EPSILON, 1 - (1 - p) ** Math.floor(rolls) * (1 - (rolls % 1) * p));
+    return { ...m, ...range(m), chance };
   });
+  // These are granted after the stack multipliers in Game.rollDrops.
   if (boss) for (const { id, chance } of def.trophyDrops || []) if (eligible(id)) out.push({ id, chance, min: 1, max: 1 });
   if (boss) for (const { id, qty } of def.victoryDrops || []) if (eligible(id)) out.push({ id, chance: 1, min: qty, max: qty, always: true });
-  for (const a of def.alwaysDrop || []) if (eligible(a.id)) out.push({ id: a.id, chance: 1, min: a.min || 1, max: a.max || 1, always: true });
+  for (const a of def.alwaysDrop || []) if (eligible(a.id)) out.push({ id: a.id, chance: 1, ...range(a), always: true });
   return out.sort((a, b) => b.chance - a.chance || getItem(a.id).name.localeCompare(getItem(b.id).name));
 }
 
 /** "Always", "1 in 12" or "35%": short and easy to compare. */
 export function chanceText(c) {
-  if (c >= 0.999) return 'Always';
-  if (c >= 0.2) return `${Math.round(c * 100)}%`;
-  return `1 in ${Math.max(2, Math.round(1 / Math.max(c, 1e-6))).toLocaleString('en-GB')}`;
+  if (!(c > 0)) return '0%';
+  if (c >= 1) return 'Always';
+  if (c >= 0.2) return dropPercent(c);
+  return `1 in ${Math.round(1 / c).toLocaleString('en-GB')}`;
 }
 
-/** Explicit drop percentages for named rewards, with one decimal where needed. */
-export const dropPercent = (chance) => `${Math.round(chance * 1000) / 10}%`;
+/** Rounding cannot turn a possible miss into a guaranteed reward. */
+export function dropPercent(chance) {
+  if (chance > 0 && chance < 0.0001) return 'Under 0.01%';
+  if (chance < 1 && chance > 0.9999) return '>99.99%';
+  return `${Math.round(chance * 10000) / 100}%`;
+}
 
 /** What a creature drops: its loot table, your class's gear, champion gear
  *  and a boss's signature weapons. */
@@ -225,11 +251,15 @@ function creatureLoot(game, id, d) {
     gearLimit: Math.min(tier, HIGH_TIERS.at(-1).level),
     qualityLimit: QUALITY[QUALITY_ORDER.findLast(key => DROP_QUALITY_TIERS[key] <= tier)]?.label,
     drops: dropChances(d),
+    rolls: d.boss ? BOSS_LOOT_ROLLS : rankLootRolls(d),
+    championRolls: championCapable(d) ? CHAMPION_LOOT_KILLS : 0,
     classDrops: game?.jobClass ? (d.boss ? classEquipmentDrops(id, game.jobClass) : championClassEquipmentDrops(d, game.jobClass)) : [],
     championDrops: championGearDrops(d),
   };
   if (d.boss) {
-    const [first, ...more] = encounterSignatureDrops(id, d.fieldParent).map(({ id: item, classId, chance }) => ({
+    const extra = bossBonusDrops(id, d);
+    loot.toolDrops = extra.filter(drop => drop.bossTool);
+    const [first, ...more] = extra.filter(drop => drop.signature).map(({ id: item, classId, chance }) => ({
       item, classId, chance, className: CLASS_BY_ID[classId].name,
     }));
     if (first) loot.signature = first;

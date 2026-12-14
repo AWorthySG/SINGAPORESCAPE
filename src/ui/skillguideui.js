@@ -621,13 +621,14 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   const dropList = (title, list, key, n, condition = 'rough chance a kill') => {
     if (!list.length) return '';
     const shownN = st[key] ? list.length : n;
-    const describeChance = list[0].signature ? dropPercent : chanceText;
+    const describeChance = list[0].signature || list[0].bossTool ? dropPercent : chanceText;
     return `<h4>${title} <small>(${formatNumber(list.length)} · ${esc(condition)})</small></h4><div class="sgx-drops">`
       + list.slice(0, shownN).map((d) => {
         const who = d.classIds?.includes(game.jobClass) ? 'your class' : d.classIds?.map((id) => CLASS_BY_ID[id].name).join(', ');
         const conversion = d.convertedFrom ? ` · converts from ${iname(d.convertedFrom)}` : '';
         const where = (hab.get(d.npcId) || []).slice(0, 2).join(', ');
-        const chance = who ? '' : `<i>${d.max > 1 ? `${formatNumber(d.min)}-${formatNumber(d.max)} · ` : ''}${describeChance(d.chance)}</i>`;
+        const amount = d.max > 1 ? (d.min === d.max ? formatNumber(d.min) : `${formatNumber(d.min)}–${formatNumber(d.max)}`) : '';
+        const chance = who ? '' : `<i>${amount ? `${amount} per pick · ` : ''}${describeChance(d.chance)}</i>`;
         return `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)}${where ? ` · ${esc(where)}` : ''}${who ? ` · for ${esc(who + conversion)}` : ''}</small></span>${chance}`
           + sourceNpcButtons(d.npcId, d.name, !!(d.championStyle || d.champion)) + '</div>';
       }).join('')
@@ -635,7 +636,8 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   };
   const drops = by('drop');
   from += dropList('Monster drops', drops.filter((d) => !d.boss && !d.championStyle && !d.champion), 'allDrops', 8);
-  from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature && !d.classId), 'allBoss', 4);
+  from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature && !d.classId && !d.bossTool), 'allBoss', 4);
+  from += dropList('World boss tools', drops.filter((d) => d.bossTool), 'allBoss', 4, 'per world boss loot payout');
   const signatures = drops.filter((d) => d.signature);
   const signatureClass = CLASS_BY_ID[signatures[0]?.classId]?.name;
   from += dropList('Boss signature drops', signatures, 'allSignatures', 4, `per boss loot payout${signatureClass ? ` · for ${signatureClass}` : ''}`);

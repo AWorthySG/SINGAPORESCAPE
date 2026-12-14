@@ -22,6 +22,20 @@ export const combatDropChance = (chance, id) => id === 'coins' ? chance : chance
 
 export const CHAMPION_ACCESSORY_DROP_CHANCE = combatDropChance(0.5);
 export const CHAMPION_WARD_CHANCE = combatDropChance(0.2);
+export const BOSS_LOOT_ROLLS = 10;
+export const CHAMPION_LOOT_KILLS = 30;
+export const COIN_LOOT_MULT = 4;
+const BOSS_STACK_MULT = 100;
+
+// One successful pick, before combining repeats. Upgrade supplies already
+// include siege in their own rolls. Fixed victory rewards arrive afterwards.
+export function combatDropQuantity(def, id, qty, stackable) {
+  if (def.boss && stackable && id !== 'upgrade_stone' && id !== 'upgrade_ward' && id !== 'refine_scroll') {
+    const mult = BOSS_STACK_MULT * (def.siege || 1);
+    if (mult > 1) qty = Math.round(qty * mult);
+  }
+  return id === 'coins' ? Math.round(qty * COIN_LOOT_MULT) : qty;
+}
 
 /** Check an item selected from a weighted combat table after its rerolls. */
 export function keepCombatDrop(id, rand = Math.random, retention = 1) {
