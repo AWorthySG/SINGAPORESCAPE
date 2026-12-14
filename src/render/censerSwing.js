@@ -18,7 +18,7 @@
 //   graphics keeps only the glow; Reduce motion damps the wobble and drops the
 //   flicker. No religious symbols: flame, smoke and sparks only.
 // Clip progress u runs 0..1 over the game's swing time (heroanim.js 'censer').
-import { HERO_CLIPS } from './heroanim.js';
+import { CENSER_RELEASE } from './castTiming.js';
 import { heroLit } from './herolight.js';
 import { heroCanvasPoint } from './actorlight.js';
 import { classSpell } from '../data/magic.js';
@@ -39,7 +39,7 @@ const ARM_BOXES = [[0, 0, 92, 38], [0, 0, 68, 70]];
 const CENSER_RINGS = [[78, 74, 11], [79, 113, 35]];
 
 /** When the spell leaves the censer (0..1 through the clip). */
-export const CENSER_RELEASE = HERO_CLIPS.censer.hits[0];
+export { CENSER_RELEASE };
 
 // ---------------- The swing, worked out once ----------------
 const ease = { io: (x) => x * x * (3 - 2 * x), in: (x) => x * x, out: (x) => 1 - (1 - x) * (1 - x), lin: (x) => x };
