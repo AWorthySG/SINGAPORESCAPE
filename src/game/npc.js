@@ -79,10 +79,21 @@ export function npcMovementCfg(game, spawnX, spawnY, shore, leash = Infinity) {
     || chebyshev(spawnX, spawnY, x, y) > leash || !nearWater(game.world, x, y, shore) };
 }
 
+// NpcIndex (npcindex.js) files NPCs by cell and keeps small groups (allies,
+// attackers, summons), so it must hear when one of six fields changes. Their
+// accessors are defined once, here on the prototype, over plain `_x`-style
+// fields: redefining them on each NPC left every NPC a slow dictionary-mode
+// object. So `{ ...npc }` copies `_x`, not `x`.
+function indexed(npc, field, before) { const r = npc._indexRecord; r.index.changed(r, field, before); }
+
 // A world NPC. Monsters fight/wander; townsfolk just wander or stand still.
 export class NPC extends Character {
   constructor(npcId, x, y, wander = 0, opts = null, overworld = false) {
     super(x, y);
+    // The watched fields' storage (Character has set x and y), made up front
+    // so every NPC keeps one shape, and the index's entry while it has one.
+    this._alive = undefined; this._target = undefined; this._ally = undefined; this._temporary = undefined;
+    this._indexRecord = null;
     this.entityId = uid();
     this.npcId = npcId;
     // Per-spawn tweaks (e.g. gentle starter monsters) override a private copy of
@@ -195,6 +206,19 @@ export class NPC extends Character {
     this.def = stronger;
     this.maxHp = this.hp = stronger.maxHp;
   }
+
+  get x() { return this._x; }
+  set x(v) { const was = this._x; if (was !== v) { this._x = v; if (this._indexRecord) indexed(this, 'x', was); } }
+  get y() { return this._y; }
+  set y(v) { const was = this._y; if (was !== v) { this._y = v; if (this._indexRecord) indexed(this, 'y', was); } }
+  get alive() { return this._alive; }
+  set alive(v) { const was = this._alive; if (was !== v) { this._alive = v; if (this._indexRecord) indexed(this, 'alive', was); } }
+  get target() { return this._target; }
+  set target(v) { const was = this._target; if (was !== v) { this._target = v; if (this._indexRecord) indexed(this, 'target', was); } }
+  get ally() { return this._ally; }
+  set ally(v) { const was = this._ally; if (was !== v) { this._ally = v; if (this._indexRecord) indexed(this, 'ally', was); } }
+  get temporary() { return this._temporary; }
+  set temporary(v) { const was = this._temporary; if (was !== v) { this._temporary = v; if (this._indexRecord) indexed(this, 'temporary', was); } }
 
   get attackable() { return !!this.def.attackable && this.alive; }
   get name() { return this.def.name; }
