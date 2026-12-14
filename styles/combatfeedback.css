@@ -30,7 +30,7 @@
   pointer-events: none;
 }
 #game-root #ability-buttons .ability-btn .ab-cd:empty { display: none; }
-#game-root #ability-buttons .ability-btn.disabled:has(.ab-cd:not(:empty)) { opacity: 1; filter: none; }
+#game-root #ability-buttons .ability-btn.disabled.cd-on { opacity: 1; filter: none; }
 #game-root #ability-buttons .ability-btn.queueable { border-color: var(--cf-mint); }
 #game-root #ability-buttons .ability-btn.queueable .ab-cost { visibility: hidden; }
 #game-root #ability-buttons .ability-btn.queueable .ab-state {

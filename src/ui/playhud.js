@@ -6,6 +6,7 @@
 
 import * as Play from '../game/playbalance.js';
 import { onRedraw } from './uifx.js';
+import { hudFlag } from './hudflags.js';
 import { TICK_MS } from '../config.js';
 import { uiIconHTML, playIconHTML } from '../render/icons.js';
 
@@ -70,6 +71,10 @@ export class PlayHud {
     r.title = pl.rested > 0 ? this.restedTip() : '';
     const gb = el.querySelector('.ph-grave');
     gb.classList.toggle('hidden', !g);
+    // The dock and the log step up for the Grave row; Focus drops its label
+    // beside either button (hudflags.js, dock.css).
+    hudFlag('grave-on', !!g);
+    el.classList.toggle('ph-badge-on', pl.rested > 0 || !!g);
     gb.querySelector('.ph-grave-t').textContent = graveText;
     gb.title = g ? `Your gravestone holds ${Play.graveSummary(g)}. Walk back to it, or tap to have it brought to you for ${Play.graveFee(this.game)} coins.` : '';
   }

@@ -153,6 +153,31 @@ Auto menu (`#auto-menu-btn`, `.auto-row`) and the first combat sheet
 (`styles/combat-panel.css`). Clearing them out is a job in the handover. Until
 then, don't edit old sheets for a restyle: override from your own sheet.
 
+### State flags instead of :has()
+
+Don't make one part of the HUD read another's state with `:has()` on a
+container (`#game-root:has(#minimap-panel.collapsed)`, `body:has(...)`,
+`#sidepanel:has(...)`). Chrome re-checks such a rule, and restyles everything
+under the container, whenever anything the `:has()` names changes anywhere
+inside it; in a fight on a throttled phone that was a third of the main thread.
+The code that changes the state sets a flag instead (`src/ui/hudflags.js`):
+
+| Flag | Means |
+|---|---|
+| `#game-root.panel-open`, `.panel-wide`, `.panel-big`, `.panel-full` | the side menu is open (and wide / enlarged / a full-height sheet) |
+| `#sidepanel[data-active-tab]`, `#sidepanel[data-subtabs]` | the lit tab; the tab whose sub-tab row shows |
+| `#game-root.map-collapsed`, `.map-long-name`, `.log-open` | the map is folded; the area name takes two lines; the log is open |
+| `#game-root.route-on`, `.task-return-on`, `.world-event-on`, `.tp-grave-on` | the cards and the Grave button under the map |
+| `#game-root.grave-on`, `.auto-pause-on`, `.quickbar-open`, `.spec-off`, `.aim-on`, `.life-measuring` | the dock's Grave row, pause chip, open quick bar, no Special, aiming, a gathering card's rate |
+| `body.boss-on` + `#game-root.boss-normal`, `.boss-warn`, `.boss-has-target`, `.boss-debuffs`, `.boss-target-debuffs` | the battle card and what it shows |
+| `body.wave-on`, `body.story-shown`, `#game-root.story-on` | the Endless Gate panel; a chapter scene shows / plays |
+
+The dock's rules that follow the side menu read it as a sibling instead
+(`#game-root #sidepanel:not(.collapsed) ~ #centre-hud`): same weight as the
+`:has()` they replaced, no flag needed. `:has()` is still fine inside a window
+(`#modal-window:has(.trade-view)`) and on a small leaf (`.inv-slot:has(> .q-pip)`).
+`tests/hudflags.test.mjs` keeps the HUD containers free of it.
+
 ---
 
 ## Restyling a new area: the recipe

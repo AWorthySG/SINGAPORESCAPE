@@ -7,6 +7,7 @@ import { gameNow } from '../core/loop-controller.js';
 import { EVENT_KINDS } from '../data/worldevents.js';
 import { playIconHTML, EVENT_ICON } from '../render/icons.js';
 import { chebyshev } from '../core/utils.js';
+import { hudFlag } from './hudflags.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pctOf = (a, b) => (b ? Math.max(0, Math.min(100, Math.floor((a / b) * 100))) : 0);
@@ -43,6 +44,7 @@ export function renderEventHud(ui) {
     ui._eventHudId = id;
     const hadFocus = card.contains(card.ownerDocument.activeElement);
     card.hidden = !state;
+    hudFlag('world-event-on', !!state);   // the rows under the map make room (hudflags.js)
     if (!state) {
       card.replaceChildren();
       if (hadFocus) (ui.el.mapBtn?.getClientRects().length ? ui.el.mapBtn

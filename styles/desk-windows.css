@@ -15,8 +15,8 @@
     background: #9de2bb; font: 900 21px/1 var(--font); padding: 0;
     box-shadow: 0 2px 0 #15283d;
   }
-  #game-root #sidepanel #panel-head:has(.dw-float) { gap: 4px; padding-inline: 6px; }
-  #game-root #sidepanel #panel-head:has(.dw-float) #panel-find span { display:none; }
+  #game-root #sidepanel #panel-head.dw-has-float { gap: 4px; padding-inline: 6px; }
+  #game-root #sidepanel #panel-head.dw-has-float #panel-find span { display:none; }
   #game-root #sidepanel .dw-window {
     position: fixed; box-sizing: border-box;
     display: flex; flex-flow: column nowrap;

@@ -9,6 +9,7 @@ import { GATE_NAME, BOSS_EVERY, GATE_MODS, GATE_MOD_IDS, waveLevel } from '../ga
 import { CLASS_BY_ID } from '../data/classes.js';
 import { getItem } from '../data/items.js';
 import { playIconHTML } from '../render/icons.js';
+import { bodyFlag } from './hudflags.js';
 
 export class WaveHud {
   constructor(ui) {
@@ -41,8 +42,10 @@ export class WaveHud {
   render() {
     const w = this.game.waves, el = this._panel();
     if (!el) return;
-    if (!w?.active) { el.classList.add('hidden'); this._last = ''; return; }
+    // body.wave-on: the rows under the panel step down for it (hudflags.js).
+    if (!w?.active) { el.classList.add('hidden'); bodyFlag('wave-on', false); this._last = ''; return; }
     el.classList.remove('hidden');
+    bodyFlag('wave-on', true);
     const cd = w.countdown();
     const next = w.wave + 1;
     const bossWave = w.wave > 0 && w.wave % BOSS_EVERY === 0;

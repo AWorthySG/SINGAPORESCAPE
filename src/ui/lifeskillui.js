@@ -12,6 +12,7 @@ import { SKILL_BY_ID } from '../data/skills.js';
 import { xpText } from '../game/skillset.js';
 import { skillIconSVG, uiIconHTML } from '../render/icons.js';
 import { onRedraw } from './uifx.js';
+import { hudFlag } from './hudflags.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const skillName = (id) => SKILL_BY_ID[id]?.name || id;
@@ -100,6 +101,7 @@ class TeleportButtons {
     set(el.querySelector('#tp-town'), town);
     const gb = el.querySelector('#tp-grave');
     gb.classList.toggle('hidden', !T.hasGrave());
+    hudFlag('tp-grave-on', T.hasGrave());   // the map dock makes room for it (hudflags.js)
     set(gb, grave);
   }
 }

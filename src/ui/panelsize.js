@@ -13,6 +13,8 @@
 // a "Bigger menu text" switch, off unless chosen. The choice is remembered on
 // this device only; headless (the tests) there is no page.
 
+import { panelFlags } from './hudflags.js';
+
 /** Height meaning "all the free height" (any window is shorter). */
 export const PANEL_FULL = 9999;
 export const PANEL_MAX_W = 960;   // the widest the side panel can grow
@@ -129,6 +131,7 @@ export function applyPanelSize(panel, r, baseW = 320, bigText = false) {
   panel.classList?.toggle('ps-big', !!r.big);
   panel.classList?.toggle('ps-tall', r.h > 0);
   panel.classList?.toggle('menu-big', !!bigText);
+  panelFlags(panel);   // the dock reads the enlarged state from #game-root (hudflags.js)
 }
 
 /** The size the side panel takes on its own (the owner's ask, December 2026:

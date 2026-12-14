@@ -134,8 +134,9 @@ export function bump(el, cls = 'ui-bump', game) {
 /** A copy of `el` left where it was, playing `cls` (an exit) and removing
  *  itself: the real element has already gone or changed. The copy keeps the
  *  ids inside it (so its own styles apply) but sits after the real element,
- *  so lookups by id still find the real one first; it takes no taps. */
-export function exitGhost(el, cls, { game, costly = false, prune } = {}) {
+ *  so lookups by id still find the real one first; it takes no taps.
+ *  `onDone` runs once the copy has gone. */
+export function exitGhost(el, cls, { game, costly = false, prune, onDone } = {}) {
   if (motionOff(game, costly) || !el?.isConnected || typeof el.cloneNode !== 'function') return null;
   const ghost = el.cloneNode(!prune);
   if (prune) for (const c of el.children) if (!prune(c)) ghost.appendChild(c.cloneNode(true));
@@ -143,7 +144,7 @@ export function exitGhost(el, cls, { game, costly = false, prune } = {}) {
   ghost.setAttribute('aria-hidden', 'true');
   ghost.inert = true;
   el.after(ghost);
-  const done = () => ghost.remove();
+  const done = () => { if (!ghost.isConnected) return; ghost.remove(); onDone?.(); };
   ghost.addEventListener('animationend', (e) => { if (e.target === ghost) done(); });
   setGameTimeout(done, DUR.slow + 200);   // in case the animation never runs
   return ghost;
@@ -153,13 +154,14 @@ export function exitGhost(el, cls, { game, costly = false, prune } = {}) {
  *  a phone on its side) when folded, as the windows' sheets do, instead of
  *  vanishing. The panel is already folded; a copy of the open sheet (just the
  *  showing view, not the hidden ones) plays the exit. `top`: where the body
- *  is scrolled, when the caller knows (WindowMemory.panelTop). */
-export function sheetCloseGhost(panel, game, top = null) {
+ *  is scrolled, when the caller knows (WindowMemory.panelTop). `onDone` runs
+ *  once the copy has gone. */
+export function sheetCloseGhost(panel, game, top = null, onDone = null) {
   if (!panel || typeof matchMedia !== 'function') return null;
   const side = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 500px)').matches;
   if (!side && !matchMedia('(pointer: coarse) and (orientation: portrait)').matches) return null;
   // Copy the panel as it was open: put its open classes back on the copy.
-  const ghost = exitGhost(panel, 'sheet-ghost', { game, costly: true, prune: (c) => c.id === 'panel-body' });
+  const ghost = exitGhost(panel, 'sheet-ghost', { game, costly: true, prune: (c) => c.id === 'panel-body', onDone });
   if (!ghost) return null;
   ghost.classList.remove('collapsed');
   const body = panel.querySelector?.('#panel-body');

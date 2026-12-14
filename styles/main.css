@@ -1979,12 +1979,6 @@ body.boss-on #tip-toast { top: 132px; }
    (z-index 27), as it already does in portrait. Fold it to fight. */
 @media (max-height: 500px) {
   #sidepanel:not(.collapsed) { z-index: 28; }
-  /* The first-run tip moves into the space left of the open panel instead of
-     covering its cards. A wide panel takes about 370px (360 + its 10px margin),
-     so the tip centres in what is left of the screen with ~15px either side.
-     Only left moves (it still centres with translateX(-50%)), so its pop-in
-     animation still lines up. */
-  body:has(#sidepanel:not(.collapsed)) #tip-toast { left: calc((100vw - 380px) / 2); width: min(400px, calc(100vw - 400px)); }
   /* The orbs move into a column clear of the minimap ring, so Special isn't half
      hidden behind it. Steps of 54px leave room for each orb (36px) and its
      caption pill. (Units are before the minimap's 0.8 scale.) */
@@ -1994,7 +1988,7 @@ body.boss-on #tip-toast { top: 132px; }
   #spec-orb { bottom: 104px; }
   /* An open panel covers the minimap, so the orb column hides with it rather
      than leaving its caption pills floating beside the panel. */
-  body:has(#sidepanel:not(.collapsed)) #minimap-panel .orb { visibility: hidden; }
+  #game-root.panel-open #minimap-panel .orb { visibility: hidden; }
   /* Compact dialogues: a smaller title and options in two columns, so most of
      a long conversation fits without scrolling. */
   #modal-window { width: min(780px, 94vw); max-height: 94dvh; }
@@ -2033,7 +2027,6 @@ body.boss-on #tip-toast { top: 132px; }
      waits at 220px and is at most ~90px tall, so the panel starts at 316px. */
   #sidepanel:not(.collapsed) { top: 316px; bottom: 6px; }
   #panel-body { height: auto; max-height: none; }
-  body:has(#sidepanel:not(.collapsed)) #tip-toast { top: 220px; bottom: auto; }
   /* Objectives: the minimap column takes 142px (128px + margins), so the
      tracker can have the rest; names stop wrapping and the distances come back. */
   #quest-tracker { max-width: calc(100vw - 142px); }
@@ -2269,7 +2262,7 @@ body.boss-on #tip-toast { top: 132px; }
   border-radius: 12px; box-shadow: var(--shadow-sticker-sm); padding: 6px 10px 8px; font-size: var(--fs-sm); line-height: 1.45;
 }
 #wave-hud.hidden { display: none; }
-#game-root:has(#wave-hud:not(.hidden)) #quest-tracker { display: none; }
+body.wave-on #game-root #quest-tracker { display: none; }
 
 /* Stop repeating CSS animations, including pseudo elements, alongside the game clock. */
 .game-loop-paused *, .game-loop-paused *::before, .game-loop-paused *::after {
@@ -2502,7 +2495,7 @@ body #tip-toast.tip-strip { font-size: var(--fs-xs); padding: 4px 6px 4px 7px; b
   }
   /* Rows of the info strip that are showing; the rows below step down. */
   body.boss-on { --boss-h: 54px; }
-  body:has(#wave-hud:not(.hidden)) { --wave-h: 56px; }
+  body.wave-on { --wave-h: 56px; }
 
   /* The auto switches fold into one Auto button above the joystick; it turns
      rust while any of the three is on, and opens the card of switches + gear. */
@@ -2516,8 +2509,6 @@ body #tip-toast.tip-strip { font-size: var(--fs-xs); padding: 4px 6px 4px 7px; b
     background: var(--aw-card); color: var(--aw-text); border-radius: 999px;
   }
   #auto-menu-btn .am-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--aw-muted); border: 1.5px solid var(--aw-ink); }
-  #ability-bar:has(.ab-btn.on) #auto-menu-btn { background: var(--aw-accent); color: var(--aw-white); }
-  #ability-bar:has(.ab-btn.on) #auto-menu-btn .am-dot { background: var(--aw-sun); }
   /* Open, the card rises above the tip (60) but stays under the sheets (70). */
   #ability-bar.auto-open { z-index: 65; }
   #ability-bar.auto-open #auto-menu-btn { box-shadow: 0 0 0 3px var(--aw-sun), var(--shadow-sticker-sm); }

@@ -25,7 +25,7 @@ test('a place name by the side of the screen slides in to stay whole', () => {
 
 test('a chapter scene clears the playing HUD from round its title bar and caption', () => {
   const story = read('styles/story.css');
-  const rule = story.match(/#game-root:has\(> \.story-scene\.on\) > :not\(([^)]*)\),\s*#game-root:has\(> \.story-scene\.on\) > #centre-hud > \* \{([^}]*)\}/);
+  const rule = story.match(/#game-root\.story-on > :not\(([^)]*)\),\s*body #game-root\.story-on > #centre-hud > \* \{([^}]*)\}/);
   assert.ok(rule, 'the HUD-hiding rule is there');
   for (const kept of ['#game-canvas', '.story-scene', '#modal-overlay', '#notice-lane']) assert.ok(rule[1].includes(kept), `${kept} stays`);
   assert.match(rule[2], /visibility: hidden/);
@@ -42,14 +42,14 @@ test('the touch layout keeps the log, the map dock and the sheet clear of their 
   // The open log starts above the slot; the folded log with a preview stops short of it.
   const openBottom = px(/#chatbox:not\(\.collapsed\) \{ bottom: max\(var\(--hud-log-bottom\), calc\(var\(--pad-b\) \+ (\d+)px\)\)/);
   assert.ok(openBottom >= slotBottom + slotSize + 4, 'open log clears the food slot');
-  const peekGap = px(/#chatbox\.collapsed:has\(#chat-peek:not\(:empty\)\) \{[^}]*var\(--hud-right\) - (\d+)px\)\)/);
+  const peekGap = px(/#chatbox\.collapsed\.peek-on \{[^}]*var\(--hud-right\) - (\d+)px\)\)/);
   assert.ok(peekGap >= slotRight + slotSize + 4, 'log preview stops short of the food slot');
   // The landscape layout keeps the folded log near the joystick and lifts the reading area above it.
   assert.match(touch, /bottom: var\(--hud-log-bottom\);\s+\/\* the food slot is over on the right here \*\//);
   // A two-line area name in the dock moves the row below it down.
-  assert.match(touch, /#game-root:has\(#minimap-panel:not\(\.collapsed\) #minimap-region\.long\) \{ --hud-map-bottom: calc\(var\(--hud-map-size\) \+ 86px\); \}/);
+  assert.match(touch, /#game-root\.map-long-name:not\(\.map-collapsed\) \{ --hud-map-bottom: calc\(var\(--hud-map-size\) \+ 86px\); \}/);
   // A full-height phone sheet hides what it would cut in half.
-  assert.match(touch, /#game-root:has\(#sidepanel\.sheet-full:not\(\.collapsed\)\) :is\(#minimap-dock, #quest-tracker, #wave-hud\) \{ visibility: hidden;/);
+  assert.match(touch, /#game-root\.panel-full :is\(#minimap-panel #minimap-dock, #quest-tracker, #wave-hud\) \{ visibility: hidden;/);
   // The open log has full-size tap targets and sits above the joystick in landscape.
   const info = read('styles/hud-information.css');
   assert.match(info, /#game-root #chatbox :is\(#chat-pin, #chat-size, \.chat-tab, #chat-latest:not\(\[hidden\]\)\) \{ min-width: 44px; min-height: 44px; \}/);

@@ -82,8 +82,6 @@
   }
   #auto-menu-btn:hover { background: var(--aw-hover); }
   #auto-menu-btn .am-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--aw-muted); border: 1.5px solid var(--aw-ink); }
-  #ability-bar:has(.ab-btn.on) #auto-menu-btn { background: var(--aw-accent); color: var(--aw-white); }
-  #ability-bar:has(.ab-btn.on) #auto-menu-btn .am-dot { background: var(--aw-sun); }
   #ability-bar.auto-open #auto-menu-btn { box-shadow: 0 0 0 3px var(--aw-sun), var(--shadow-sticker-sm); }
   #ability-bar .auto-row {
     display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
@@ -389,7 +387,10 @@ body.cb-safe #hp-bar.low::after {
     position: absolute; top: 0; left: 36%; width: 28%; height: 44px; z-index: 1;
   }
   #sidepanel:not(.collapsed) .sheet-handle::before { top: 19px; }
-  #sidepanel.sheet-full:not(.collapsed):has([data-view="inventory"]:not(.hidden)) { height: auto; }
+  /* (Its old :has([data-view="inventory"]:not(.hidden)) always held: the Bag's
+     tab button carries that attribute. Upright phones size the full sheet in
+     hud-touch.css, which outweighs this either way.) */
+  #sidepanel.sheet-full:not(.collapsed) { height: auto; }
   #sidepanel:not(.collapsed) #panel-body { height: auto; }
 }
 /* Gear: the worn slots on narrow sheets sit beside their totals. */
@@ -795,9 +796,9 @@ body.reduce-motion :is(#modal-window, #sidepanel, .modal-ghost, .modal-ghost #mo
 @media (min-width: 541px) and (max-width: 1023px) and (hover: hover) and (pointer: fine),
        (min-width: 541px) and (max-height: 500px) and (orientation: landscape) and (hover: hover) and (pointer: fine) {
   #game-root { --docked-panel-w: min(var(--panel-w), 42vw); }
-  #game-root:has(#sidepanel.wide:not(.collapsed)) { --docked-panel-w: min(360px, 42vw); }
+  #game-root.panel-wide { --docked-panel-w: min(360px, 42vw); }
   #game-root #sidepanel:not(.collapsed) { width: var(--docked-panel-w); }
-  #game-root:has(#sidepanel:not(.collapsed)) #centre-hud {
+  #game-root #sidepanel:not(.collapsed) ~ #centre-hud {
     position: absolute; display: block; inset: 0 calc(var(--docked-panel-w) + 10px) 0 0; pointer-events: none;
   }
   #ability-bar { left: 50%; right: auto; bottom: 8px; width: max-content; transform: translateX(-50%); }
@@ -812,7 +813,7 @@ body.reduce-motion :is(#modal-window, #sidepanel, .modal-ghost, .modal-ghost #mo
 /* A user-resized menu already fits beside the centred controls (panelsize.js). */
 @media (min-width: 900px) and (max-width: 1023px) and (min-height: 501px) and (hover: hover) and (pointer: fine) {
   #game-root #sidepanel.ps-big:not(.collapsed) { width: var(--ps-w, var(--panel-w)); }
-  #game-root:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud { display: contents; }
+  #game-root #sidepanel.ps-big:not(.collapsed) ~ #centre-hud { display: contents; }
 }
 
 /* Desktop: a bottom tab dock leaves the full panel width for its content.

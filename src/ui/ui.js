@@ -190,6 +190,7 @@ import { regionDialogue } from '../game/regionquests.js';
 import { installLifeSkillUI, lifeTrackObjectives } from './lifeskillui.js';
 import { isRound, isArrow, isGunId, isBowId } from '../game/rounds.js';
 import { raceBadgeSrc } from '../render/raceart.js';
+import { hudFlag, panelFlags } from './hudflags.js';
 
 /** Each attribute's picture on the Combat tab's Attributes page: the painted
  *  skill it powers (the flexing Strength, the wizard, the archer). */
@@ -329,6 +330,7 @@ function syncPanelControls(panel) {
     setText(expand, full ? 'Reduce' : 'Expand');
     setAttr(expand, 'aria-expanded', full);
   }
+  panelFlags(panel);   // the dock and the panel's colours read these (hudflags.js)
 }
 
 export class UI {
@@ -792,6 +794,8 @@ export class UI {
       this._abilityBtns[ab.id] = btn;
       this._abilityByKey.set(ab.key.toUpperCase(), btn);
     }
+    wrap.classList.toggle('has-set-skill', set.some((ab) => ab.setSkill));
+    wrap.classList.toggle('has-technique', set.some((ab) => ab.alternate));
   }
 
   /** A tap uses the skill on your selected, current or nearest foe.
@@ -810,7 +814,7 @@ export class UI {
       const r = cancelEl.getBoundingClientRect();
       return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     };
-    const end = () => { start = null; g.aim = null; btn.classList.remove('aiming'); cancelEl?.classList.add('hidden'); cancelEl?.classList.remove('hot'); };
+    const end = () => { start = null; g.aim = null; btn.classList.remove('aiming'); cancelEl?.classList.add('hidden'); cancelEl?.classList.remove('hot'); hudFlag('aim-on', false); };
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       const picked = ab.kind === 'attack' && g.worldSelection?.kind === 'npc' ? g.worldSelection.ref : null;
@@ -824,6 +828,7 @@ export class UI {
       start.aiming = true;
       btn.classList.add('aiming');
       cancelEl?.classList.remove('hidden');
+      hudFlag('aim-on', !!cancelEl);
       const hot = overCancel(e);
       cancelEl?.classList.toggle('hot', hot);
       if (hot) { g.aim = { dir: null, cancel: true }; return; }
@@ -1037,12 +1042,16 @@ export class UI {
         setHidden(progress, !queued);
       }
       if (parts.profession) setText(parts.profession, `${professionPoints(g)}/${PROFESSION_MAX}`);
-      if (parts.remaining !== remaining || parts.cooldownUnlocked !== unlocked) {
-        parts.remaining = remaining; parts.cooldownUnlocked = unlocked;
+      // Written only when the countdown shown changes (every tenth of a
+      // second), not on every redraw: each write restyles the button.
+      if (parts.time !== time || parts.cooldownUnlocked !== unlocked) {
+        parts.time = time; parts.cooldownUnlocked = unlocked;
         const fraction = remaining / (Math.max(1, ab.cd || 1) * TICK_MS);
         setStyle(parts.meter, 'transform', `scaleY(${Math.min(1, fraction)})`);
         setText(parts.cooldown, unlocked ? time : `Lv ${ab.unlock}`);
         setAttr(btn, 'aria-description', time ? `Cooldown remaining ${time}` : '');
+        const shown = !unlocked || !!time;   // a countdown or the unlock level (combatfeedback.css)
+        if (parts.cdOn !== shown) { parts.cdOn = shown; btn.classList.toggle('cd-on', shown); }
       }
     }
     // Refresh the fractional countdown between world ticks only while needed.
@@ -1225,6 +1234,7 @@ export class UI {
       const scroll = el.querySelector?.('.trk-rows')?.scrollTop || 0;
       this._trkHTML = html;
       el.innerHTML = html;
+      el.classList.toggle('trk-many', !!el.querySelector?.('.trk-multiple'));
       const list = el.querySelector?.('.trk-rows');
       if (list && scroll) list.scrollTop = scroll;
       if (openedFromPicker) this._modalOpener = el.querySelector('.trk-more') || el.querySelector('.trk-fold');
@@ -1388,10 +1398,14 @@ export class UI {
       const focusMenu = foldingPanel && panel.contains(panel.ownerDocument?.activeElement);
       const focusLog = key === 'chat' && collapsed && panel.ownerDocument?.activeElement && panel.contains(panel.ownerDocument.activeElement);
       // A phone's sheet slides away rather than vanishing (motion.js; the panel folds at once).
-      if (key === 'panel' && wired && collapsed && !panel.classList.contains('collapsed')) sheetCloseGhost(panel, this.game, this.winMem?.panelTop());
+      if (key === 'panel' && wired && collapsed && !panel.classList.contains('collapsed')) sheetCloseGhost(panel, this.game, this.winMem?.panelTop(), () => panelFlags(panel));
       panel.classList.toggle('collapsed', collapsed);
       if (collapsed) panel.classList.remove('sheet-full');
       if (key === 'panel' && !collapsed) this._fullForBag();
+      // What the rest of the HUD reads about these (hudflags.js).
+      if (key === 'panel') panelFlags(panel);
+      if (key === 'minimap') hudFlag('map-collapsed', collapsed);
+      if (key === 'chat') hudFlag('log-open', !collapsed);
       if (key === 'panel' && !collapsed && this._invStale) this.renderInventory();   // the bag skipped redraws while folded
       if (key === 'panel' && !collapsed) {
         this._catchUpPanels();
@@ -1706,6 +1720,7 @@ export class UI {
     }
     // The skills list carries a name + description per row, so it gets more room.
     document.getElementById('sidepanel')?.classList.toggle('wide', view === 'skills');
+    panelFlags(this.el?.sidepanel);
     this.winMem?.panelShown(tab, view, previousScroll);   // restore after the new content has a height
     if (previous && view !== previous && active && !this._panelHidden(active)) {
       swapIn(active, this.game, PANEL_VIEW_ORDER.indexOf(view) - PANEL_VIEW_ORDER.indexOf(previous), this._touchLayout?.matches);
@@ -1784,6 +1799,7 @@ export class UI {
     row.classList.toggle('hidden', views.length < 2);
     if (row.dataset.tab !== tab) {
       row.dataset.tab = tab;
+      if (this.el?.sidepanel) this.el.sidepanel.dataset.subtabs = tab;   // for the Combat header's colours (hudflags.js)
       if (views.length > 1) row.setAttribute('aria-label', combat ? 'Combat views' : 'Journal views');
       else row.removeAttribute('aria-label');
       row.innerHTML = views.length < 2 ? '' : views.map((v) => {
@@ -1904,6 +1920,7 @@ export class UI {
       label.classList.toggle('wild', wild);
       label.classList.toggle('long', caption.length > MINIMAP_LONG_NAME);
     }
+    hudFlag('map-long-name', !!this.el.minimapRegion && caption.length > MINIMAP_LONG_NAME);
   }
 
   // ---------------- Hover text ----------------
@@ -4816,7 +4833,7 @@ export class UI {
     s.meter.style.setProperty('--fill', String(Math.min(1, g.statPoints() / MAX_STAT_POINTS)));
     // The overview's Attributes row counts the points waiting to be spent.
     const count = this._combatStatsNav?.querySelector('.cb-nav-count');
-    if (count) { count.hidden = !free; set(count, free ? `${formatNumber(free)} unspent` : ''); }
+    if (count) { count.hidden = !free; count.parentElement?.classList.toggle('has-count', !!free); set(count, free ? `${formatNumber(free)} unspent` : ''); }
     for (const k of ATTRS) {
       const r = s.rows[k];
       r.row.classList.toggle('main', k === main);
@@ -5928,6 +5945,7 @@ export class UI {
     setText(el.specOrbVal, energy);
     orb.classList.toggle('armed', armed);
     orb.classList.toggle('disabled', !spec);
+    hudFlag('spec-off', !spec);
     const fill = Math.max(0, Math.min(1, energy / 100)).toFixed(3);   // the bar's width (vitals.css), written on a change
     if (orb.style.getPropertyValue?.('--fill') !== fill) orb.style.setProperty('--fill', fill);
     if (orb._specArmed !== armed) {
@@ -7008,6 +7026,7 @@ export class UI {
     // (Walking to the gathering card's own target: that card says so, compacthud.js.)
     const shown = !!route && !routeOnLifeCard(this.game, route);
     setHidden(card, !shown);
+    hudFlag('route-on', shown);
     if (!shown) return;
     setText(card.querySelector('strong'), route.label);
     setText(card.querySelector('small'), route.leg || 'Walking');
@@ -7019,6 +7038,7 @@ export class UI {
     const card = globalThis.document?.getElementById('task-return');
     if (!card) return;
     card.hidden = !task;
+    hudFlag('task-return-on', !!task);
     if (!task) return;
     const button = card.querySelector('#task-return-open');
     setText(button.querySelector('strong'), task.label);

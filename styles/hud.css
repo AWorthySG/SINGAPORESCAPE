@@ -506,7 +506,6 @@ body #boss-bar:not(.hidden) {
 }
 
 @media (pointer: coarse) {
-  #game-root #ability-bar #auto-menu-btn:has(.am-mark .hud-control-art.paint-ready:not([hidden])) { max-width: 128px; }
   #joystick {
     border-color: var(--hud-gold);
     background: radial-gradient(circle at 50% 35%, #416362, #1e3539);
@@ -541,12 +540,12 @@ body #boss-bar:not(.hidden) {
   #minimap-dock :is(#map-btn, #tp-row .tp-btn) { padding-inline: 3px; }
   #minimap-dock #tp-row #tp-grave .tp-ic { width: 14px; height: 14px; }
   #game-root #minimap-panel #minimap-dock { width: max(134px, 100%); }
-  #game-root #minimap-panel #minimap-dock:has(#tp-grave:not(.hidden)) { width: max(160px, 100%); }
+  #game-root.tp-grave-on #minimap-panel #minimap-dock { width: max(160px, 100%); }
   #minimap-dock #tp-row :is(#tp-town, #tp-grave) { flex-basis: 0; }
-  #minimap-dock:has(#tp-grave:not(.hidden)) :is(#map-btn, #tp-row #tp-town) { column-gap: 2px; }
-  #minimap-dock:has(#tp-grave:not(.hidden)) #map-btn { flex-basis: 4px; }
-  #minimap-dock:has(#tp-grave:not(.hidden)) #tp-row #tp-town { flex-basis: 7px; }
-  #minimap-dock:has(#tp-grave:not(.hidden)) :is(#map-btn img, #tp-row #tp-town .tp-ic) { width: 16px; height: 16px; }
+  #game-root.tp-grave-on #minimap-dock :is(#map-btn, #tp-row #tp-town) { column-gap: 2px; }
+  #game-root.tp-grave-on #minimap-dock #map-btn { flex-basis: 4px; }
+  #game-root.tp-grave-on #minimap-dock #tp-row #tp-town { flex-basis: 7px; }
+  #game-root.tp-grave-on #minimap-dock :is(#map-btn img, #tp-row #tp-town .tp-ic) { width: 16px; height: 16px; }
 }
 @media (pointer: coarse) and (max-width: 540px) {
   #minimap-dock #tp-row #tp-grave .tp-ic { display: none; }
