@@ -61,6 +61,7 @@ import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTac
 import { Bank } from './bank.js';
 import { trainingTick, trainingYield } from './training.js';
 import { Player, STICK_DEAD } from './player.js';
+import { characterAtRest } from './character.js';
 import { NPC, CHAMPION_XP_MULT, DISTANT_IDLE_TICKS, WANDER_VIEW, naturalSpawn, npcMovementCfg } from './npc.js';
 import { NpcIndex } from './npcindex.js';
 import { Camera } from '../engine/camera.js';
@@ -1339,8 +1340,38 @@ export class Game {
     if (attacker === this.player) attacker.swingAim = { target, facing: attacker.facing, faceX: attacker.faceX };
   }
 
+  // Between two gathering rolls, a settled NPC's update does nothing.
+  // Exclude only those bodies for this synchronous stretch. Moving NPCs
+  // still take every step, in roster order. Each tick sees the full list.
+  _gatherReplayActors(batch, all, index, dt, retryAutoPick) {
+    const p = this.player, untilTick = TICK_MS - this.tickAcc;
+    if (dt >= untilTick || !p.alive || !GATHER_ACTIONS.has(p.action?.type) ||
+      p.moving || p.stick || p.path.length || p.target || this.attackHeld || this.autoBattle ||
+      this._autoRetarget || retryAutoPick || this.playerStun || this.cine.intro || this.cine.title ||
+      this.cine.inFight || this.story.scene) {
+      batch.list = null;
+      return all;
+    }
+    if (batch.list === all && batch.tick === this.tickCount) return batch.actors;
+    batch.list = null;
+    if (batch.remaining < 2 * dt || 2 * dt >= untilTick || index.duplicates || index.foreign.length ||
+      index.attackerCount(p) || (this.blessedMs > 0 && this.blessedMs <= untilTick) ||
+      this.meal?.ms <= untilTick) return all;
+    // Expiry callbacks, cutscenes and custom update hooks can wake a
+    // previously resting body before the next world tick.
+    for (const id in this.potions) if (this.potions[id] <= untilTick) return all;
+    batch.actors.length = 0;
+    for (const n of all) {
+      if (n.update !== NPC.prototype.update) return all;
+      if (n.deathT > 0 || n.spawnT > 0 || n.castT > 0 || !characterAtRest(n)) batch.actors.push(n);
+    }
+    batch.list = all;
+    batch.tick = this.tickCount;
+    return batch.actors;
+  }
+
   // ---------------- Frame update (called from RAF) ----------------
-  update(dt) {
+  update(dt, replayBatch = null) {
     // Ticks and on-kill retargeting share the same search budget for this frame.
     this._autoRouteBudget = AUTO_ROUTE_PROBES_PER_FRAME;
     const retryAutoPick = this._autoPickRetry;
@@ -1362,7 +1393,8 @@ export class Game {
     // A monster's own hit-stop holds its reaction, not its walk: fast attackers
     // stopped it mid-stride again and again, and it walked in jerks (and slower).
     const index = this._npcIndex.sync(), ndt = this.hitStop > 0 ? adt : wdt;
-    const active = index.frameNpcs(this.player.x, this.player.y, UPDATE_RADIUS, this._npcsAround(index));
+    const nearby = index.frameNpcs(this.player.x, this.player.y, UPDATE_RADIUS, this._npcsAround(index));
+    const active = replayBatch ? this._gatherReplayActors(replayBatch, nearby, index, dt, retryAutoPick) : nearby;
     for (const n of active) n.update(spriteDt(n, ndt, this.playMs), ndt);
     this.playMs += dt;
     this._tickPotions(dt);

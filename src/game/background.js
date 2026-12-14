@@ -4,6 +4,15 @@ import { MAX_FRAME_DELTA_MS, realNow } from '../core/loop-controller.js';
 // slice, not the elapsed game time the open page still needs to simulate.
 const WAKE_MS = 1000;
 const SLICE_MS = 6;
+const MIN_SLICE_MS = 2;
+
+// Recent foreground cadence is a better budget than a device label. Leave
+// more of a fast display's frame free, and back off sharply after a hitch.
+function nextBudget(previous, gap) {
+  if (!(gap > 0)) return previous;
+  if (gap > 22) return Math.max(MIN_SLICE_MS, previous * 0.6);
+  return Math.max(MIN_SLICE_MS, Math.min(SLICE_MS, gap * 0.4, previous + 0.5));
+}
 
 /** Keep the whole world ticking, even between tasks. Regeneration, enemy
  *  spawns, cooldowns and farm growth all carry on while standing still. */
@@ -18,19 +27,23 @@ export function hasBackgroundWork(game) {
  *  A late timer never translates into a single giant movement or combat step. */
 export class BackgroundProgress {
   constructor(game, { loop, canPlay, checkpoint, onStart, onFinish, onPending, onPulse, now = Date.now, budgetNow = realNow,
+    inputPending = globalThis.navigator?.scheduling?.isInputPending?.bind(globalThis.navigator.scheduling),
     requestIdle = globalThis.requestIdleCallback?.bind(globalThis),
     cancelIdle = globalThis.cancelIdleCallback?.bind(globalThis),
     setTimer = (fn, ms) => globalThis.setTimeout(fn, ms),
     clearTimer = (id) => globalThis.clearTimeout(id) }) {
     Object.assign(this, { game, loop, canPlay, checkpoint, onStart, onFinish, onPending, onPulse, now, budgetNow, setTimer, clearTimer });
     this.running = false;
+    this.inputPending = inputPending;
     this.requestIdle = requestIdle;
     this.cancelIdle = cancelIdle;
     this._wake = () => this._pump();
-    this._frameWake = () => {
+    this._frameWake = stamp => {
       this.frame = null;
       this._cancelIdle();
-      this._pump();
+      this.frameBudget = nextBudget(this.frameBudget, stamp - this.frameAt);
+      this.frameAt = stamp;
+      this._pump(false, this.frameBudget);
     };
     // Borrow at most one short idle slot between frames. The frame remains
     // scheduled, so busy browsers and those without idle callbacks still
@@ -38,8 +51,8 @@ export class BackgroundProgress {
     this._idleWake = deadline => {
       this.idle = null;
       if (!this.loop.active || this.last != null || this.frame == null) return;
-      const spare = Math.min(4, deadline.timeRemaining() - 2);
-      if (spare >= 2) this._pump(false, spare);
+      const spare = Math.min(this.frameBudget, deadline.timeRemaining() - 2);
+      if (spare >= Math.max(MIN_SLICE_MS, this.stepCost) && !this.inputPending?.()) this._pump(false, spare);
     };
   }
 
@@ -57,6 +70,7 @@ export class BackgroundProgress {
     this.running = true;
     this.last = since;
     this.pending = this.elapsed = this.replayed = this.replayWork = 0;
+    this.stepCost = 0;
     this.saveBatch = { write: null, next: 0 };
     this.xp = { ...this.game.skills.xp };
     this.onStart?.();
@@ -69,6 +83,8 @@ export class BackgroundProgress {
     if (!this.running) return;
     this._cancelWake();
     this.replayed = this.replayWork = 0;
+    this.frameBudget = SLICE_MS;
+    this.frameAt = this.loop.now?.();
     this._pump(true);
   }
 
@@ -130,18 +146,33 @@ export class BackgroundProgress {
     if (!replay && (this.pending > WAKE_MS * 2 || this.saveBatch.write)) {
       game.backgroundSaveBatch = this.saveBatch;
     }
+    // A quiet gathering interval can share a smaller actor list. Never
+    // retain that list across a yield: player input and the world can change.
+    const replayBatch = game.skipPresentation && this.pending >= 2 * MAX_FRAME_DELTA_MS
+      ? { remaining: this.pending, actors: [] } : null;
     let spent = 0;
+    let nextInputCheck = 0;
     let done = false;
     try {
       while (this.pending > 0) {
         if (!hasBackgroundWork(game)) { done = true; break; }
         const dt = Math.min(this.pending, MAX_FRAME_DELTA_MS);
-        game.update(dt);
+        if (replayBatch) replayBatch.remaining = this.pending;
+        game.update(dt, replayBatch);
         this.pending -= dt;
         this.elapsed += dt;
         if (replay) this.replayed += dt;
+        const previous = spent;
         spent = this.budgetNow() - start;
-        if (spent >= budget) break;
+        const cost = Math.max(0, spent - previous);
+        this.stepCost = this.stepCost ? this.stepCost * 0.75 + cost * 0.25 : cost;
+        // Do at least one complete step. A costly tick can exceed the
+        // budget on its own, but shouldn't be followed by another one.
+        if (spent >= budget || spent + this.stepCost > budget) break;
+        if (replay && this.inputPending && spent >= nextInputCheck) {
+          if (this.inputPending()) break;
+          nextInputCheck = spent + 1;
+        }
       }
     } catch (error) {
       console.error('Background progress stopped', error);
