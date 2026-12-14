@@ -60,12 +60,12 @@ export function contractTrackerRows(ui, { withObjectives = false } = {}) {
   const unfinished = list.filter((x) => !x.done);
   for (const c of withObjectives ? unfinished : unfinished.slice(0, 2)) {
     const name = cap(plural(c.name));
-    rows.push({ id: `pest:${c.id}`, label: `Pest Control · ${name}`,
-      html: `<div class="trk-row"><span class="trk-ic trk-pest" title="Pest Control contract">&#10047;</span>${esc(name)} <span class="trk-prog">${n(c.have)}/${n(c.need)}</span>${ui._trkPointer ? ui._trkPointer((m) => m.npcId === c.id, `id:${c.id}`) : ''}</div>` });
+    rows.push({ id: `pest:${c.id}`, label: `Pest Control · ${name}`, progressKey: c.have,
+      get html() { return `<div class="trk-row"><span class="trk-ic trk-pest" title="Pest Control contract">&#10047;</span>${esc(name)} <span class="trk-prog">${n(c.have)}/${n(c.need)}</span>${ui._trkPointer ? ui._trkPointer((m) => m.npcId === c.id, `id:${c.id}`) : ''}</div>`; } });
   }
   const ready = list.filter((x) => x.done && !x.claimed).length;
-  if (ready) rows.push({ id: 'pest:hand-in', label: 'Hand in contracts to Officer Aziz',
-    html: `<div class="trk-row"><span class="trk-ic trk-pest">&#10047;</span>Hand in ${ready} contract${ready > 1 ? 's' : ''} to Officer Aziz</div>` });
+  if (ready) rows.push({ id: 'pest:hand-in', label: 'Hand in contracts to Officer Aziz', progressKey: ready,
+    get html() { return `<div class="trk-row"><span class="trk-ic trk-pest">&#10047;</span>Hand in ${ready} contract${ready > 1 ? 's' : ''} to Officer Aziz</div>`; } });
   return withObjectives ? rows : rows.map((row) => row.html);
 }
 

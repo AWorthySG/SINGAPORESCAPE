@@ -96,14 +96,17 @@ export function bestBossHTML(game, best) {
   return `<div class="bf-best${best.fair ? '' : ' bf-best-far'}" data-id="${esc(e.id)}">${portraitHTML(e.id, e.discovered)}<p>${text}</p>${acts}</div>`;
 }
 
+export function bossTrackStatus(t) {
+  return t.status && t.status.state !== 'alive' ? statusText(t.status) : `Lvl ${formatNumber(t.level)}`;
+}
+
 /** The objective tracker's row while a boss is tracked (Go): its name, alive
  *  or back in Ns, an arrow and how far, and Stop. Tapping the row sets off
  *  again (after you wandered or a trip gave up). Plain strings, for the tests. */
-export function bossTrackRows(ui) {
-  const t = trackInfo(ui.game);
+export function bossTrackRows(ui, t = trackInfo(ui.game)) {
   if (!t) return [];
   // Alive: its level; otherwise when it is back (the line is short on a phone).
-  const st = t.status && t.status.state !== 'alive' ? statusText(t.status) : `Lvl ${formatNumber(t.level)}`;
+  const st = bossTrackStatus(t);
   const ptr = t.dist <= ARRIVE ? '<span class="bt-dist here">here</span>'
     : `<span class="trk-arrow bt-arrow" style="transform:rotate(${t.deg}deg)">&#10148;</span><span class="bt-dist">${formatNumber(t.dist)}m</span>`;
   // Its name up to the comma ("Kenyalang", not "Kenyalang, the Hornbill of Ubin"):

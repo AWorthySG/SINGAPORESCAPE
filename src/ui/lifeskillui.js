@@ -11,6 +11,7 @@ import { Teleports, TOWN_KEY, GRAVE_KEY, CAST_TICKS, TOWN_COOLDOWN_TICKS } from 
 import { SKILL_BY_ID } from '../data/skills.js';
 import { xpText } from '../game/skillset.js';
 import { skillIconSVG, uiIconHTML } from '../render/icons.js';
+import { onRedraw } from './uifx.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const skillName = (id) => SKILL_BY_ID[id]?.name || id;
@@ -22,16 +23,16 @@ export function lifeTrackObjectives(ui) {
   if (s && s.count >= 5) {
     const tier = streakTier(s.count);
     const label = `${skillName(s.skill)} streak`;
-    rows.push({ id: `streak:${s.skill}`, label,
-      html: `<div class="trk-row"><span class="trk-ic">${skillIconSVG(s.skill, 14)}</span>${esc(label)} <span class="trk-prog">${s.count}${tier ? ` · +${Math.round(tier * STREAK_XP_STEP * 100)}% XP` : ''}</span></div>` });
+    rows.push({ id: `streak:${s.skill}`, label, progressKey: s.count,
+      get html() { return `<div class="trk-row"><span class="trk-ic">${skillIconSVG(s.skill, 14)}</span>${esc(label)} <span class="trk-prog">${s.count}${tier ? ` · +${Math.round(tier * STREAK_XP_STEP * 100)}% XP` : ''}</span></div>`; } });
   }
   const c = g.gathering?.contracts;
   if (c && c.day === g.todayKey?.()) {
     for (const [index, k] of c.list.entries()) {
       if (k.done) continue;
       const label = Gathering.contractText(k);
-      rows.push({ id: `skilling:${c.day}:${index}`, label,
-        html: `<div class="trk-row"><span class="trk-ic">${skillIconSVG(k.skill, 14)}</span>${esc(label)} <span class="trk-prog">${k.have}/${k.need}</span></div>` });
+      rows.push({ id: `skilling:${c.day}:${index}`, label, progressKey: k.have,
+        get html() { return `<div class="trk-row"><span class="trk-ic">${skillIconSVG(k.skill, 14)}</span>${esc(label)} <span class="trk-prog">${k.have}/${k.need}</span></div>`; } });
     }
   }
   return rows;
@@ -109,7 +110,8 @@ export function installLifeSkillUI(ui) {
   ui._lifeSkillUI = true;
   const bus = ui.game.bus;
   const tp = new TeleportButtons(ui);
-  for (const ev of ['tick', 'teleport', 'play']) bus.on(ev, () => tp.render());
+  const draw = () => tp.render();
+  for (const ev of ['tick', 'teleport', 'play']) onRedraw(ui, ev, draw, true);
   tp.render();
   // The dialogue closes itself after its option runs, so open the board just after.
   bus.on('skillcontractsopen', () => setGameTimeout(() => openSkillContracts(ui), 0));

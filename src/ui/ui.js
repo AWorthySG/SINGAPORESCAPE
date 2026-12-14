@@ -1,7 +1,7 @@
-import { clearGameTimer, gameNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
+import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
-import { installBossFinder, bossTrackRows, drawBossLairs } from './bossfinderui.js';
-import { goToBoss } from '../game/bossfinder.js';
+import { installBossFinder, bossTrackRows, bossTrackStatus, drawBossLairs } from './bossfinderui.js';
+import { goToBoss, trackInfo } from '../game/bossfinder.js';
 import { rememberDestination } from '../game/destinations.js';
 import { favouriteControl, mountLandmarkControls, mountSavedDestinations } from './destinationui.js';
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred } from '../data/classes.js';
@@ -27,7 +27,7 @@ import { deferSlotArt, rememberViewportRows, showViewportRows } from './slotgrid
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { displayGearTier, gearLevelText, gearSlotLabel, openGearComparison, openGearSlot } from './gearcompareui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
-import { craftingChecklist } from '../game/craftingtracker.js';
+import { craftingChecklist, craftingPlan } from '../game/craftingtracker.js';
 import { installPathUI } from './pathui.js';   // your path, Crossroads, quest choices
 import { installReputationUI } from './reputationui.js';
 import { personalise } from '../game/memory.js';
@@ -164,12 +164,25 @@ import { TIPS, TIPS_KEY, TIP_MS, nextTip, markTipSeen, tipsSeen, tipText } from 
 import { labelMode, nextLabelMode, LABEL_MODE_NAMES, questNpcIds } from '../render/worldlabels.js';
 import { depthRequested, keepDepth } from '../render/depthview.js';
 import { installDepthNote } from './depthnote.js';
-import { onRedraw, applyAccessibility, playCloseGhost, inlineIcon, setAttr, setText, setHidden, setStyle } from './uifx.js';
+import { onRedraw, drawHud, applyAccessibility, playCloseGhost, inlineIcon, setAttr, setText, setHidden, setStyle } from './uifx.js';
+
+const RESUME_FIRST = new Set(['hp', 'prayer', 'abilities', 'spec', 'run', 'quickslot']);
+const RESUME_HUD_MS = 2;
+const RESUME_HUD_BATCH = 6;
+
+// Capture work at scheduling time as well as at execution. This includes the
+// last short slice of a return, even if catch-up never needed another frame.
+function holdDraw(ui, draw, urgent) {
+  if (ui.game?.backgroundProgress && typeof requestAnimationFrame === 'function') ui.holdReplayDraws?.();
+  if (!ui._replayDraws) return false;
+  ui._replayDraws.set(draw, urgent);
+  return true;
+}
 import { installPressStates, easeHeight, swapIn, equipIn, staggerIn, bump, sheetCloseGhost, motionOff } from './motion.js';
 import { mechLabel } from '../game/bossmech.js';
 import { foeDebuffs } from '../game/debuffs.js';
 import { battleBarFoe, renderBossBar, watchBossBarSize } from './bossbar.js';
-import { whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
+import { nextTrackerGoal, whatNextTrackerRows, watchUpgrades, watchGoals } from './whatnextui.js';
 import { levelNews, levelNewsText } from '../game/levelnews.js';
 import { XpDisplay } from './xpdisplay.js';
 import { crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_NAMES } from '../game/xptrack.js';
@@ -542,7 +555,8 @@ export class UI {
     const updateCare = () => this.modal?.refreshParenting?.();
     onRedraw(this, 'parenting', updateCare);
     onRedraw(this, 'tick', updateCare);
-    onRedraw(this, 'tick', () => { this.renderAutoBattle(); this.updateBossBar(); this.updateDayNight(); this.renderTracker(); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
+    onRedraw(this, 'tick', () => { this.renderAutoBattle(); this.updateBossBar(); }, true);
+    onRedraw(this, 'tick', () => { this.updateDayNight(); this.renderTracker(true); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
     const eventAndRoute = () => { this.renderRouteCard(); renderEventHud(this); };
     onRedraw(this, 'tick', eventAndRoute);
     onRedraw(this, 'route', eventAndRoute);
@@ -586,7 +600,7 @@ export class UI {
       .catch((err) => this.game.msg(`The Arena could not open: ${err?.message || err}`, 'system'));
     watchGoals(this);      // the journal's "What next?" card follows the goals
     this.bus.on('inventory', (amountSlot) => this.scheduleInventory(amountSlot));
-    this.bus.on('fishingtackle', () => this.renderInventory());
+    this.bus.on('fishingtackle', () => this.scheduleInventory());
     installPressStates();   // pressed looks on iPhones (motion.js)
     // Gear changes come in bursts (every worn piece gains mastery on a kill), so redraw once a frame.
     this.bus.on('equipment', () => {
@@ -647,15 +661,19 @@ export class UI {
     // transition): most of the page's extra work in such a fight.
     this.bus.on('prayer', () => this._soon('prayer', () => { this.renderPrayer(); this.renderPrayerPanel(); }, FAITH_DRAW_MS));
     onRedraw(this, 'skills', () => this.renderPrayerPanel());
-    this.bus.on('quest', () => { this._wnTrack = null; this.renderQuestPanel(); this._trackerSoon(); });
+    this.bus.on('quest', () => { this._wnTrack = null; this._soon('journalProgress', () => this.renderQuestPanel()); this._trackerSoon(); });
     this.bus.on('shortcuts', () => this.renderQuestPanel());
-    this.bus.on('primaryquest', () => {
+    onRedraw(this, 'primaryquest', () => {
       this._wnTrack = null;
       this.renderQuestPanel();
       this.renderTracker();
       const list = this.el.tracker?.querySelector('.trk-rows');
       if (list) list.scrollTop = 0;
     });
+    // The next tick samples these only if a tracked row uses them. XP and
+    // inventory events often arrive many times in the same combat beat.
+    const dirtyProgress = () => { this._trkInputsChanged = true; };
+    for (const ev of ['inventory', 'bank', 'skills', 'levelup', 'xp', 'karma', 'equipment']) this.bus.on(ev, dirtyProgress);
     // Item totals and skill lessons can change without a quest hand-in.
     for (const event of ['inventory', 'skills']) this.bus.on(event, () => {
       this._soon('journalProgress', () => this.renderQuestPanel(), 700);
@@ -692,7 +710,7 @@ export class UI {
       this.bus.on(ev, () => this._soon('statsTab', () => this.renderStatsPanel(), 300));
     }
     this.bus.on('slayer', () => { this._refreshModalIfOpen(['slayer', 'slayerRewards']); this._trackerSoon(); });
-    this.bus.on('bank', () => this._refreshModalIfOpen(['bank', 'crafting-tracker']));
+    onRedraw(this, 'bank', () => this._refreshModalIfOpen(['bank', 'crafting-tracker']));
     this.bus.on('skills', () => this._soon('craftingTracker', () => this._refreshModalIfOpen(['crafting-tracker'])));
     // Culling (culling.js): contracts, Stewardship and the token shop, a few times a second at most.
     this.bus.on('culling', () => this._soon('culling', () => { this._refreshModalIfOpen(['pest', 'pestShop']); this.renderTracker(); this.renderAlignment(); }, 250));
@@ -1050,56 +1068,91 @@ export class UI {
   }
 
   // ---------------- Objective tracker ----------------
-  renderTracker() {
+  renderTracker(fromTick = false) {
     const el = this.el.tracker;
     if (!el) return;
-    this._trkDirty = false;   // drawn now: a redraw queued by _trackerSoon has nothing left to do
     const g = this.game;
     if (this._starterHud && !g.jobClass) { el.classList.add('hidden'); return; }
+    const goal = nextTrackerGoal(this);
+    const event = g.worldEvents?.current?.();
+    const streak = g.gathering?.streak;
+    const prior = this._trkSnapshot;
+    // Pointers can move while the player stands still. Refresh those, boss
+    // status and event timers every tick while shown. A stationary quest or
+    // recipe waits for its inputs, a selection, or a new goal suggestion.
+    if (fromTick && prior && !this._trkDirty && prior.suggestion === this._wnTrack &&
+        prior.boss === g.bossTrack && prior.plan === g.craftingProject && prior.event === event?.id &&
+        prior.main === g.primaryQuestId && prior.auto === g.autoQuestId &&
+        prior.zones === g.zonesVisited?.size && prior.streak === streak && prior.count === streak?.count &&
+        !(prior.inputs && this._trkInputsChanged) && (!prior.live || this._trkFolded) &&
+        prior.folded === !!(this._trkFolded || this.compactHud?.foldObjectives(this._trkVisible, prior.starter))) return;
+    this._trkDirty = false;
+    this._trkInputsChanged = false;
     const rows = [];
     const mainId = g.primaryQuestId && `quest:${g.primaryQuestId}`;
-    const add = (id, label, html, go) => {
-      if (!html) return;
-      const row = go ? `<div class="trk-direct">${html}<button type="button" class="trk-go trk-direct-go" aria-label="Go to ${escapeHtml(label)}">Go</button></div>` : html;
-      const entry = { id, label, html: row, go };
+    // The picker needs IDs and labels for every objective. Build only the
+    // rows the player can actually see, including their nearest-NPC lookups.
+    const add = (id, label, draw, go = null, progress = '') => {
+      const entry = {
+        id, label, go,
+        get progressKey() { return typeof progress === 'function' ? progress() : progress; },
+        get html() {
+          const html = draw(this);
+          return this.go ? `<div class="trk-direct">${html}<button type="button" class="trk-go trk-direct-go" aria-label="Go to ${escapeHtml(label)}">Go</button></div>` : html;
+        },
+      };
       if (id === mainId) rows.unshift(entry);
       else rows.push(entry);
     };
-    const [boss] = bossTrackRows(this);
-    const bossId = boss ? `boss:${g.bossTrack.id}` : null;
-    if (boss) add(bossId, 'Boss route', boss);
+    const bossId = g.bossTrack && g.player ? `boss:${g.bossTrack.id}` : null;
+    if (bossId) {
+      let info;
+      add(bossId, 'Boss route', () => bossTrackRows(this, info ??= trackInfo(g))[0], null,
+        () => bossTrackStatus(info ??= trackInfo(g)));
+    }
 
-    const plan = craftingChecklist(g);
+    const plan = craftingPlan(g);
     const planId = plan ? `craft:${plan.pin.key}` : null;
     if (plan) {
       const name = getItem(plan.recipe.output.id).name;
-      add(planId, `Crafting · ${name}`, `<button type="button" class="trk-row trk-craft-plan" aria-label="Open crafting tracker for ${escapeHtml(name)}"><span class="trk-ic" aria-hidden="true">${glyphArtHTML('skill-crafting', '&#9733;', 21)}</span><b>${escapeHtml(name)}</b> <span class="trk-prog">${plan.covered}/${plan.materials.length} ingredients</span></button>`);
+      let checklist;
+      const progress = () => {
+        checklist ??= craftingChecklist(g, plan);
+        return `${checklist.covered}/${checklist.materials.length} ingredients`;
+      };
+      add(planId, `Crafting · ${name}`, () => `<button type="button" class="trk-row trk-craft-plan" aria-label="Open crafting tracker for ${escapeHtml(name)}"><span class="trk-ic" aria-hidden="true">${glyphArtHTML('skill-crafting', '&#9733;', 21)}</span><b>${escapeHtml(name)}</b> <span class="trk-prog">${progress()}</span></button>`, null, progress);
     }
 
-    const [next] = whatNextTrackerRows(this);
-    const goal = this._wnTrack?.goal;
-    const starter = !plan && !boss && !!this._starterHud && goal?.kind === 'journey';
+    const next = goal && (() => whatNextTrackerRows(this, goal)[0]);
+    const starter = !plan && !bossId && !!this._starterHud && goal?.kind === 'journey';
     if (starter) add(`next:${goal.key}`, 'Your first quest', next);
     const activeQuests = QUESTS.filter((q) => g.quests[q.id]?.state === 'active');
     activeQuests.sort((a, b) => Number(b.id === g.autoQuestId) - Number(a.id === g.autoQuestId));
     for (const quest of activeQuests) {
-      const guide = g.questGuide(quest.id);
-      const go = guide.kind !== 'none' ? () => g.questTravel(quest.id) : null;
-      const main = quest.id === g.primaryQuestId;
-      const progress = (!go && guide.text) || quest.progress?.(g) || guide.text;
-      const display = main ? { ...quest, name: `Main · ${quest.name}` } : quest;
-      add(`quest:${quest.id}`, quest.name, questTrackerRow(g, display, progress, guide), go);
+      let guide, text;
+      const progress = () => {
+        if (!guide) {
+          guide = g.questGuide(quest.id);
+          text = (guide.kind === 'none' && guide.text) || quest.progress?.(g) || guide.text;
+        }
+        return text;
+      };
+      add(`quest:${quest.id}`, quest.name, row => {
+        const display = quest.id === g.primaryQuestId ? { ...quest, name: `Main · ${quest.name}` } : quest;
+        const html = questTrackerRow(g, display, progress(), guide);
+        if (guide.kind !== 'none') row.go = () => g.questTravel(quest.id);
+        return html;
+      }, null, progress);
     }
     if (g.slayer?.task) {
       const t = g.slayer.task;
-      add(`slayer:${t.family}`, `Slayer · ${t.name}`, `<div class="trk-row"><span class="trk-ic trk-slayer">${glyphArtHTML('skill-slayer', '&#9760;', 21)}</span>${Number(t.remaining) || 0} ${escapeHtml(t.name)} <span class="trk-buff" title="Slayer bonus against your task">+${g.slayerBonus().dmg}% dmg</span>${this._trkPointer((n) => n.def.family === t.family, `fam:${t.family}`)}</div>`, () => g.goToHunt({ family: t.family }));
+      add(`slayer:${t.family}`, `Slayer · ${t.name}`, () => `<div class="trk-row"><span class="trk-ic trk-slayer">${glyphArtHTML('skill-slayer', '&#9760;', 21)}</span>${Number(t.remaining) || 0} ${escapeHtml(t.name)} <span class="trk-buff" title="Slayer bonus against your task">+${g.slayerBonus().dmg}% dmg</span>${this._trkPointer((n) => n.def.family === t.family, `fam:${t.family}`)}</div>`, () => g.goToHunt({ family: t.family }), t.remaining);
     }
-    const event = g.worldEvents?.current?.();
-    if (event) add(`event:${event.id}`, event.name, eventTrackerRows(this)[0]);
+    if (event) add(`event:${event.id}`, event.name, () => eventTrackerRows(this)[0]);
     if (next && !starter && !(mainId && goal.quest === g.primaryQuestId)) add(`next:${goal.key}`, `Next step · ${goal.title}`, next);
     for (const t of (g.bounties?.list || []).filter((x) => !x.done)) {
-      add(`bounty:${t.id}`, `Bounty · ${t.name}`, objectiveRowHTML({ ic: 'trk-bounty', art: glyphArtHTML('ui-bounty', '&#9733;', 24), name: t.name, progress: `${Number(t.have) || 0}/${Number(t.need) || 0}`,
-        after: this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`) }), () => g.goToHunt({ npcId: t.id, zone: t.zone }));
+      add(`bounty:${t.id}`, `Bounty · ${t.name}`, () => objectiveRowHTML({ ic: 'trk-bounty', art: glyphArtHTML('ui-bounty', '&#9733;', 24), name: t.name, progress: `${Number(t.have) || 0}/${Number(t.need) || 0}`,
+        after: this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`) }), () => g.goToHunt({ npcId: t.id, zone: t.zone }), t.have);
     }
     rows.push(...contractTrackerRows(this, { withObjectives: true }), ...lifeTrackObjectives(this));
 
@@ -1144,11 +1197,17 @@ export class UI {
         this.renderTracker();
       });
     }
-    // Redrawn every tick, but only rewritten when it reads differently (a
-    // rewrite costs a style and layout pass even when nothing changed).
-    const visible = this._trkVisible.map(({ id, html }) => `<div data-trk-id="${escapeHtml(id)}"${id === mainId ? ' class="trk-primary"' : ''}>${html}</div>`);
     const folded = this._trkFolded || this.compactHud?.foldObjectives(this._trkVisible, starterCard);
-    const html = trackerHTML(rows.map((row) => row.html), folded, { visible, starter: starterCard });
+    this._trkSnapshot = {
+      suggestion: this._wnTrack, boss: g.bossTrack, plan: g.craftingProject, event: event?.id,
+      main: g.primaryQuestId, auto: g.autoQuestId, zones: g.zonesVisited?.size, streak, count: streak?.count,
+      starter: starterCard, folded: !!folded,
+      inputs: !this._trkFolded && this._trkVisible.some(({ id }) => /^(quest|craft):/.test(id)),
+      live: this._trkVisible.some(({ id }) => /^(boss|event|bounty|pest|slayer):/.test(id)),
+    };
+    // When folded, trackerHTML reads only the number of visible rows.
+    const visible = folded ? this._trkVisible : this._trkVisible.map(({ id, html }) => `<div data-trk-id="${escapeHtml(id)}"${id === mainId ? ' class="trk-primary"' : ''}>${html}</div>`);
+    const html = trackerHTML(rows, folded, { visible, starter: starterCard });
     if (html !== this._trkHTML) {
       const active = el.ownerDocument?.activeElement;
       const focused = active && el.contains(active) && ['trk-fold', 'trk-more', 'trk-multiple', 'trk-next', 'trk-craft-plan', 'trk-boss', 'bt-stop', 'trk-event-go', 'trk-direct-go'].find((cls) => active.classList.contains(cls));
@@ -2008,14 +2067,61 @@ export class UI {
     log.scrollTop = log.scrollHeight;
   }
 
+  // The once-per-second snapshot for a still-visible second window needs
+  // current controls, but never wakes the queued bag, journal or log.
+  renderBackgroundControls() {
+    drawHud(this, () => {
+      this.renderAutoBattle();
+      this.updateBossBar();
+      this.renderAbilities();
+      this.renderPrayer();
+      this.renderSpec();
+      this.quickSlot?.render();
+      this.compactHud?.tick();
+    });
+  }
+
   // Only coalesced draws from current state wait for replay. Queued draws
   // from the hidden tab are included. Accounting and chat still see every event.
-  holdReplayDraws() { this._replayDraws ??= new Set(); }
+  holdReplayDraws() { this._replayDraws ??= new Map(); }
   releaseReplayDraws() {
     const draws = this._replayDraws;
     if (!draws) return;
     this._replayDraws = null;
-    for (const draw of draws) requestGameFrame(draw);
+    // A second window switch can interrupt an earlier drain. Keep one shared
+    // backlog and one frame callback, including across those interruptions.
+    const backlog = this._resumeDraws ??= new Map();
+    for (const [draw, urgent] of draws) backlog.set(draw, urgent);
+    if (!backlog.size || this._resumeScheduled) return;
+    this._resumeScheduled = true;
+    const run = draw => {
+      backlog.delete(draw);
+      try { draw(); }
+      catch (err) { console.error('Error refreshing the HUD:', err); }
+    };
+    const drain = () => {
+      if (this._replayDraws) {
+        for (const [draw, urgent] of backlog) this._replayDraws.set(draw, urgent);
+        backlog.clear();
+      }
+      const start = realNow();
+      // Health, target and play controls are ready on the first refresh.
+      let drewUrgent = false;
+      for (const [draw, urgent] of backlog) if (urgent) { run(draw); drewUrgent = true; }
+      let count = 0;
+      for (const draw of backlog.keys()) {
+        if (count >= RESUME_HUD_BATCH || ((drewUrgent || count) && realNow() - start >= RESUME_HUD_MS)) break;
+        run(draw);
+        count++;
+      }
+      if (backlog.size) requestGameFrame(drain);
+      else this._resumeScheduled = false;
+    };
+    if (typeof requestAnimationFrame === 'function') requestGameFrame(drain);
+    else {
+      for (const draw of backlog.keys()) run(draw);
+      this._resumeScheduled = false;
+    }
   }
 
   /** Run `fn` once on the next animation frame, however many times it is asked
@@ -2026,10 +2132,13 @@ export class UI {
     q.fn = fn;
     if (q.pending) return;
     q.pending = true;
+    const urgent = RESUME_FIRST.has(key);
     const run = () => {
-      if (this._replayDraws) { this._replayDraws.add(run); return; }
-      q.pending = false; q.last = gameNow(); q.fn();
+      if (holdDraw(this, run, urgent)) return;
+      q.pending = false; q.last = gameNow();
+      drawHud(this, q.fn);
     };
+    if (holdDraw(this, run, urgent)) return;
     if (typeof requestAnimationFrame === 'undefined') { run(); return; }
     const wait = this.game?.backgroundProgress ? 0 : q.last + minMs - gameNow();
     if (wait > 0) setGameTimeout(() => requestGameFrame(run), wait);
@@ -2040,18 +2149,19 @@ export class UI {
    *  times it is asked for before then (keyed by `key`). Unlike _soon it lands
    *  in the same frame: the browser paints only after the task, so a redraw a
    *  burst of events each asked for shows at the very same moment, done once. */
-  _coalesce(key, fn) {
+  _coalesce(key, fn, urgent = RESUME_FIRST.has(key)) {
     const q = this._coalesceQ || (this._coalesceQ = new Map());
     const queued = q.has(key);
     q.set(key, fn);
     if (queued) return;
     const flush = () => {
-      if (this._replayDraws) { this._replayDraws.add(flush); return; }
+      if (holdDraw(this, flush, urgent)) return;
       const f = q.get(key);
       q.delete(key);
       // Like the event bus: one bad redraw is logged, never thrown at the page.
-      try { f(); } catch (err) { console.error(`Error in queued redraw "${key}":`, err); }
+      try { drawHud(this, f); } catch (err) { console.error(`Error in queued redraw "${key}":`, err); }
     };
+    if (holdDraw(this, flush, urgent)) return;
     // Microtasks still run between background batches. A game frame waits
     // until the player returns, keeping only the latest draw for each key.
     if (this.game?.backgroundProgress && typeof requestAnimationFrame === 'function') requestGameFrame(flush);
@@ -2206,7 +2316,7 @@ export class UI {
       this._scheduleEquipBestBar();
       this._refreshModalIfOpen(['bank', 'shop', 'crafting-tracker']);
     };
-    if (typeof requestAnimationFrame === 'function') requestGameFrame(run); else run();
+    this._soon('inventory', run);
   }
 
   // A gathered resource commonly changes only one stack. Keep the existing
