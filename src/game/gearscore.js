@@ -24,6 +24,7 @@
 // Math.random.
 import { gearSignature, getItem, ITEMS } from '../data/items.js';
 import { CLEAVE_SHARE } from '../data/classes.js';
+import { SECOND_SOCKET_LEVEL } from '../data/enchanting.js';
 import { signaturePassiveBonus } from '../data/signaturePassives.js';
 import {
   DANCE_RICOCHET, FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, RICOCHET, RICOCHET_SHARE,
@@ -63,6 +64,28 @@ export function baseGearGame(game) {
 // power, your levels, class, attributes, combat style and usable ammunition.
 const memo = new WeakMap();
 
+// The skills a gear score reads (tests/gearcheck.test.mjs traced every read):
+// the fighting skills and Agility for your hits, speed and requirements, and
+// the combat level (bosses' armour, Combat requirements). Slayer only counts
+// against a task monster, never here. Strength is Melee's mirror.
+const SCORE_SKILLS = ['attack', 'hitpoints', 'defence', 'ranged', 'magic', 'prayer', 'agility'];
+const perkText = new WeakMap();
+
+/** The levels behind gear scores, Equip best's plan and the ▲ / ▼ marks, as a
+ *  key. Life skills count only by what they do in a fight: their perks
+ *  (Game.lifePerks, in your bonuses) and Enchanting's second weapon socket
+ *  (which glyphs a weapon takes over). Every level of every skill used to be
+ *  in these keys, so a Woodcutting level while gathering threw them all away. */
+export function gearLevelsKey(game) {
+  const sk = game.skills;
+  let key = '';
+  for (const s of SCORE_SKILLS) key += `${sk.level(s)},`;
+  const perks = game.lifePerks?.();
+  let text = perks ? perkText.get(perks) : '';
+  if (text === undefined) perkText.set(perks, text = JSON.stringify(perks));
+  return `${key}${sk.combatLevel()}|${sk.level('enchanting') >= SECOND_SOCKET_LEVEL}|${text}`;
+}
+
 /** Live effects that may change the score without a gear or level change. */
 export function gearEffectsKey(game) {
   const p = game.player, charm = game.enchanting?.charm;
@@ -81,8 +104,28 @@ function stateKey(game) {
   const arrow = mode === 'ranged' ? game._arrowInUse() || '' : '';
   const spell = mode === 'magic' ? currentSpell(game).id : '';
   return `${game.jobClass}|${j(eq.slots)}|${j(eq.slotQuality)}|${j(eq.refines)}|${j(eq.offRefines)}|${j(eq.enchants)}|${j(eq.offEnchants)}`
-    + `|${j(eq.mastery)}|${rounds}|${arrow}|${spell}|${j(game.skills.xp)}|${j(game.attrs || null)}`
-    + `|${p.style}|${p.rangedStyle}|${p.danceStyle}|${glyphs?.gale || 0}|${glyphs?.precision || 0}|${glyphs?.sunder || 0}|${gearEffectsKey(game)}`;
+    + `|${j(eq.mastery)}|${rounds}|${arrow}|${spell}|${gearLevelsKey(game)}|${j(game.attrs || null)}`
+    + `|${p.style}|${p.rangedStyle}|${p.danceStyle}|${j(glyphs || null)}|${gearEffectsKey(game)}`;
+}
+
+// Equip best's plan is made on a private copy of your gear and bag (bestpick.js
+// previewBestGear), a new one each time. Its scores are kept with yours, so the
+// next plan (after a pickup, say) finds the pieces it weighed already weighed:
+// the key holds the whole state a score is worked out from.
+const memoOwner = new WeakMap();
+/** Keep `view`'s full-upgrade scores with `game`'s (a copy of its gear). */
+export function shareGearScores(view, game) { memoOwner.set(view, memoOwner.get(game) || game); }
+
+const potentialMemo = new WeakMap();
+const POTENTIAL_MEMO_MAX = 4096;
+/** The full-upgrade score kept under `key`, else `score()`, kept. */
+function potential(game, key, score) {
+  const owner = memoOwner.get(game) || game;
+  let scores = potentialMemo.get(owner);
+  if (!scores || scores.size >= POTENTIAL_MEMO_MAX) potentialMemo.set(owner, scores = new Map());
+  let v = scores.get(key);
+  if (v === undefined) scores.set(key, v = score());
+  return v;
 }
 
 /** Expected damage per attack beat with what you wear now (relative: an
@@ -295,8 +338,6 @@ function legalEnchantSets(id) {
   return sets;
 }
 
-const potentialMemo = new WeakMap();
-
 function bestEnchantScore(game, slot, id, q, enchants, purpose, keepBest = false) {
   const eq = game.equipment;
   const mode = game.combatMode();
@@ -358,28 +399,24 @@ function projectUpgrades(game, slot, id, fn) {
 export function fullyUpgradedScore(game, slot, id, q = null, purpose = 'legacy') {
   return tryOn(game, slot, id, q, () => projectUpgrades(game, slot, id, (enchants) => {
     if (!enchants || outOfAttacks(game, purpose, slot)) return scoreWorn(game, slot, id, q, purpose);
-    let scores = potentialMemo.get(game);
-    if (!scores || scores.size >= 2048) potentialMemo.set(game, scores = new Map());
-    const key = `${purpose}|${slot}|${stateKey(game)}`;
-    if (scores.has(key)) return scores.get(key);
-    const score = bestEnchantScore(game, slot, id, q, enchants, purpose);
-    scores.set(key, score);
-    return score;
+    return potential(game, `${purpose}|${slot}|${stateKey(game)}`, () => bestEnchantScore(game, slot, id, q, enchants, purpose));
   }));
 }
 
 /** Project both hands in the same outfit. Once each hand has chosen lines,
- *  let the main hand reconsider with the off-hand's chosen lines in place. */
+ *  let the main hand reconsider with the off-hand's chosen lines in place.
+ *  (Kept like a single piece's score: Equip best weighs every pair in the
+ *  bag, and did so afresh for each pickup.) */
 export function fullyUpgradedHandsScore(game, main, off, purpose) {
   return tryOn(game, 'weapon', main.id, main.q, () => tryOn(game, 'shield', off?.id, off?.q, () => {
     if (outOfAttacks(game, purpose)) return -Infinity;
     if (!off) return fullyUpgradedScore(game, 'weapon', main.id, main.q, purpose);
-    return projectUpgrades(game, 'weapon', main.id, (mainLines) => projectUpgrades(game, 'shield', off.id, (offLines) => {
+    return potential(game, `${purpose}|hands|${stateKey(game)}`, () => projectUpgrades(game, 'weapon', main.id, (mainLines) => projectUpgrades(game, 'shield', off.id, (offLines) => {
       if (mainLines) bestEnchantScore(game, 'weapon', main.id, main.q, mainLines, purpose, true);
       if (offLines) bestEnchantScore(game, 'shield', off.id, off.q, offLines, purpose, true);
       if (!mainLines) return scoreWorn(game, 'weapon', main.id, main.q, purpose);
       mainLines[main.id] = undefined;
       return bestEnchantScore(game, 'weapon', main.id, main.q, mainLines, purpose);
-    }));
+    })));
   }));
 }
