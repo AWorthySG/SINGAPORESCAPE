@@ -1,4 +1,4 @@
-import { COMBAT_BEAT_MS, TICK_MS } from '../config.js';
+import { TICK_MS } from '../config.js';
 import { formatNumber } from '../core/utils.js';
 import { classPassives, classPassiveText, CLASS_SKILL } from '../data/classPassives.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, CLEAVE_SHARE, starterWeapon, weaponsOfType } from '../data/classes.js';
@@ -10,7 +10,7 @@ import { maxLevelFor } from '../data/xp.js';
 import { OFFHAND_SHARE, OPEN_WOUNDS, RHYTHM_MAX, RHYTHM_DMG, RANGED_TYPE_DMG, DANCE_EVADE_MAX, danceEvade } from '../game/combat.js';
 import { canDualWield } from '../game/equipment.js';
 import { WOUNDS, WOUND_BY_WEAPON } from '../game/game.js';
-import { swingBeats } from '../game/gear.js';
+import { baseAttackSeconds } from '../game/gear.js';
 import { LIFE_PERKS, LIFE_PERK_FULL_LEVEL, lifePerkText } from '../game/lifeperks.js';
 import * as Mercs from '../game/mercenary.js';
 import { CHI, MONK_DODGE } from '../game/monk.js';
@@ -90,7 +90,7 @@ function weaponGroup(cls, type, wornType) {
   const name = WEAPON_TYPE_NAMES[type];
   const matching = wornType === type;
   const range = cls.style === 'magic' ? 8 : eq.range || (cls.style === 'dance' ? 3 : cls.style === 'ranged' ? 12 : MELEE_REACH);
-  const period = swingBeats(id) * COMBAT_BEAT_MS / 1000 * (cls.style === 'magic' ? 0.5 : 1);
+  const period = baseAttackSeconds(id, cls.id);
   const rows = [row('Starter weapon stats', `Reaches ${range} tiles and attacks every ${Number(period.toFixed(3))}s. Attack speed${cls.style === 'magic' ? ' and spell choice' : ''} can change the interval.`)];
   const crit = eq.bonuses?.crit;
   if (crit) rows.push(row('Weapon critical chance', `The starter weapon adds ${number(crit)} percentage ${crit === 1 ? 'point' : 'points'} to your critical hit chance.`));

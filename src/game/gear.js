@@ -1,5 +1,8 @@
+import { COMBAT_BEAT_MS } from '../config.js';
 import { ITEMS, getItem } from '../data/items.js';
-import { EQUIP_SLOTS, QUICK_TYPES, canDualPair } from './equipment.js';
+import { classSpell, ELEMENTS } from '../data/magic.js';
+import { DEFAULT_WEAPON_SPEED, EQUIP_SLOTS, MELEE_SPEED_MULT, QUICK_TYPES, canDualPair } from './equipment.js';
+import { pacedAttackBeats } from './attackPace.js';
 import { gearScore } from './gearscore.js';
 
 // Gear guide: one comparable "rating" per piece of equipment, plus helpers to
@@ -19,10 +22,10 @@ export const STAT_HELP = [
   ['Ranged / Magic', 'damage with ranged weapons or spells'],
   ['Dance', 'damage with whips, war fans and delivery bags'],
   ['Defence', 'how often enemies miss you'],
-  ['Speed', 'time between swings — lower is faster'],
+  ['Speed', 'base time between attacks in seconds — lower is faster'],
   ['Armour pierce', 'extra damage on every hit, as a % (plate armour)'],
   ['Crit damage', 'makes critical hits (x2, or x4 on a mega crit) bigger still (scout leather)'],
-  ['Attack speed', 'more attacks: +100% attacks twice as often, with no cap (every weapon, hide)'],
+  ['Attack speed', 'increases your attack rate. At high speeds, more of the bonus goes into each hit.'],
   ['Physical damage bonus', 'more damage from melee and ranged hits (bows, pistols, shurikens, swords, hide)'],
   ['Magic bonus', 'more damage from spells (staves, wands, robes)'],
   ['Lifesteal', 'heals you by a share of the damage you deal (dancewear)'],
@@ -42,6 +45,17 @@ export function swingBeats(id) {
   if (eq?.weaponType === 'pistol') return 0.25;
   if (eq?.weaponType === 'shuriken' || eq?.weaponType === 'shortbow') return 0.5;
   return Math.max(1, (eq?.bonuses?.speed || 5) - 3) * melee;
+}
+
+/** Base interval for the Codex and gear comparisons. Class previews include
+ * their starting spell. Actual attacks also account for haste and buffs. */
+export function baseAttackSeconds(id, classId = null) {
+  let raw = id ? swingBeats(id) : Math.max(1, DEFAULT_WEAPON_SPEED - 3) * MELEE_SPEED_MULT;
+  if (id && weaponStyle(id) === 'magic') {
+    const spell = classId && classSpell(classId);
+    raw *= .5 * (ELEMENTS[spell?.element]?.castSpeed || 1);
+  }
+  return pacedAttackBeats(raw) * COMBAT_BEAT_MS / 1000;
 }
 
 /** How good a piece is for YOU right now: its stats with its mastery and enchantments,
@@ -137,8 +151,8 @@ export function statDeltas(mine, theirs, id, worn) {
     if (d) deltas.push({ key: k, label: STAT_LABELS[k], delta: d });
   }
   if (getItem(id).equip?.slot === 'weapon') {
-    const d = swingBeats(id) - (worn ? swingBeats(worn) : 2);
-    if (d) deltas.push({ key: 'speed', label: 'Speed', delta: +(d * 0.3).toFixed(1), lowerIsBetter: true });
+    const d = Number((baseAttackSeconds(id) - baseAttackSeconds(worn)).toFixed(3));
+    if (d) deltas.push({ key: 'speed', label: 'Speed', delta: d, lowerIsBetter: true });
   }
   return deltas;
 }

@@ -1,10 +1,9 @@
-import { COMBAT_BEAT_MS } from '../config.js';
 import { ARMOUR_FAMILIES, CLASS_BY_ID, WEAPON_TYPE_NAMES, canWear, canWield, noShieldMsg, shieldBarred, sigBarred } from '../data/classes.js';
 import { ITEMS, getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { planCarry } from './carry.js';
 import { canDualPair, isTackleBox, isTwoHanded, offhandBlocked, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
-import { STAT_LABELS, compareGear, gearLevelRequirements, gearSkillLevel, swingBeats, weaponStyle } from './gear.js';
+import { STAT_LABELS, baseAttackSeconds, compareGear, gearLevelRequirements, gearSkillLevel, weaponStyle } from './gear.js';
 import { baseGearGame, dpsWith, stowsOffhand } from './gearscore.js';
 import { validQuality } from './loot.js';
 import { glyphLabel } from './enchanting.js';
@@ -56,8 +55,8 @@ function compareStats(id, worn, next, current, slot) {
     if (from || to) add(key, label.replace(/ %$/, ''), from, to, label.endsWith('%') ? '%' : '');
   }
   if (slot === 'weapon') {
-    const swing = (id) => getItem(id).equip?.slot === 'weapon' ? swingBeats(id) * COMBAT_BEAT_MS / 1000 : null;
-    add('swing', 'Base swing time', worn ? swing(worn) : null, swing(id), ' s', true);
+    const swing = (id) => getItem(id).equip?.slot === 'weapon' ? baseAttackSeconds(id) : null;
+    add('swing', 'Base attack time', worn ? swing(worn) : null, swing(id), ' s', true);
   }
   return stats;
 }

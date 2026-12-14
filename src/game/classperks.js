@@ -3,12 +3,12 @@
 // speed, reach, cleave, dual wielding, crit) and its strong and weak matchups.
 // Built from the same data the combat code uses, so it stays true.
 import { LIFE_SPECIALTIES } from './lifespecialties.js';
-import { COMBAT_BEAT_MS, TICK_MS } from '../config.js';
+import { TICK_MS } from '../config.js';
 import { CLASS_BY_ID, starterWeapon, WEAPON_TYPE_NAMES, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, SECONDARY_WEAPON, classGatheringRate } from '../data/classes.js';
 import { getItem } from '../data/items.js';
 import { WEAPON_VS_RACE, RACES, weaponTypeName } from '../data/races.js';
 import { OFFHAND_SHARE, OPEN_WOUNDS, RANGED_TYPE_DMG } from './combat.js';
-import { swingBeats } from './gear.js';
+import { baseAttackSeconds } from './gear.js';
 import { canDualWield } from './equipment.js';
 import * as Mercs from './mercenary.js';
 import { CHI, MONK_DODGE } from './monk.js';
@@ -54,7 +54,6 @@ const PAIRED = new Set(['claws', 'knuckles']);
 // The passive perk tracks each style levels up (a perk every 20 levels).
 const TRACKS = { melee: 'Melee and Defence', ranged: 'Ranged and Defence', magic: 'Magic and Defence', dance: 'Agility and Defence' };
 
-const secs = (s) => (s < 0.3 ? s.toFixed(2) : s.toFixed(1));
 const raceList = (ids) => ids.map((r) => RACES[r]?.name.toLowerCase()).filter(Boolean).join(', ');
 
 /** The class's traits: [{ icon, label, text }], signature first. */
@@ -77,10 +76,7 @@ export function classPerks(classId) {
   }
   const specialty = LIFE_SPECIALTIES[classId];
   if (specialty) out.push({ icon: '★', label: specialty.skill, text: specialty.text });
-  // Swing speed in seconds (a combat beat is 0.3s; spells take half a swing, so wands cast quickest).
-  let beats = swingBeats(w);
-  if (cls.style === 'magic') beats *= 0.5;
-  out.push({ icon: '⚡', label: 'Speed', text: `Attacks every ${secs(beats * COMBAT_BEAT_MS / 1000)}s` });
+  out.push({ icon: '⚡', label: 'Speed', text: `Attacks every ${Number(baseAttackSeconds(w, classId).toFixed(3))}s` });
   const reach = cls.style === 'magic' ? 8 : eq.range || (cls.style === 'ranged' ? 12 : 2);
   out.push({ icon: '📏', label: 'Reach', text: `${reach} tiles` });
   if (cls.style === 'melee') {

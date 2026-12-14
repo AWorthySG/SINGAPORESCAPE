@@ -13,6 +13,7 @@
 import { chebyshev, randInt } from '../core/utils.js';
 import { impactCue } from '../audio/impactProfile.js';
 import { TICK_MS, COMBAT_BEAT_MS } from '../config.js';
+import { autoAttackPower } from './attackPace.js';
 import { combatXpRanged, playerAttackVsNpc, playerRangedVsNpc, critChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, WEAPON_DMG_MULT, weaponDmgMult, CLASS_POWER } from './combat.js';
 import { getItem } from '../data/items.js';
 
@@ -252,14 +253,18 @@ export function mercTick(game, m) {
       // beats (0.3s each) means 2/N swings per 0.6s tick, the remainder carried over.
       // The Merchant's interval, so its haste (a skill's buff, a haste brew,
       // Agility, Dexterity, Gale glyphs) speeds its allies up too.
-      // No cap: past 6 swings a tick, each swing stands for a volley (damage multiplied to match).
       const rate = (TICK_MS / COMBAT_BEAT_MS) / Math.max(1e-9, game.attackInterval());
-      const volley = Math.max(1, rate / 6);
-      m.swingAcc = Math.min(6, (m.swingAcc || 0) + rate / volley);
+      m.swingAcc = Math.min(6, (m.swingAcc || 0) + rate);
+      if (m.swingAcc < 1) {
+        if (!target.target) target.target = p;
+        return;
+      }
       game._swingToward(m, target);
-      // Both scale with the Merchant as they are now: levels, gear and upgrades.
+      // Apply the slower swing's power once, after the follower's share or
+      // the hired ally's minimum strength has been worked out.
       const own = merchantMax(game, target.def);
-      const max = Math.round(volley * (m.follower ? Math.max(1, Math.round(own * (m.share || FOLLOWER_SHARE))) : Math.max(m.mercPower, Math.round(own * MERC_SHARE))));
+      const base = m.follower ? Math.max(1, Math.round(own * (m.share || FOLLOWER_SHARE))) : Math.max(m.mercPower, Math.round(own * MERC_SHARE));
+      const max = Math.round(base * autoAttackPower(game.rawAttackInterval()));
       while (m.swingAcc >= 1 && target.hp > 0) {
         m.swingAcc--;
         if (m.follower && Math.random() < SPLIT_CHANCE) spawnFollower(game, m);

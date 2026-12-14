@@ -666,14 +666,15 @@ test('Precision, Sunder, Gale and Swiftfoot add to crit, pierce, attack speed an
   setLevel(g, 'enchanting', GLYPH_TIERS[5].level);
   en.glyphs = {}; en._fx = null;
   const crit0 = g._offensiveMods(n, 'melee').critCh, dmg0 = g._offensiveMods(n, 'melee').dmgM;
-  const sheet0 = critNow(g).total, int0 = g.attackInterval(), step0 = g.playerStepMul();
+  const sheet0 = critNow(g).total, int0 = g.rawAttackInterval(), paced0 = g.attackInterval(), step0 = g.playerStepMul();
   only(g, 'precision');
   assert.ok(Math.abs(g._offensiveMods(n, 'melee').critCh - crit0 - GLYPH_FX.precision.per * glyphPower(6)) < 1e-9, 'crit chance in the fight');
   assert.ok(Math.abs(critNow(g).total - sheet0 - GLYPH_FX.precision.per * glyphPower(6)) < 1e-9, '...and on the stat sheet');
   only(g, 'sunder');
   assert.ok(g._offensiveMods(n, 'melee').dmgM > dmg0, 'armour pierce: harder blows');
   only(g, 'gale');
-  assert.ok(Math.abs(g.attackInterval() - int0 * 100 / (100 + GLYPH_FX.gale.per * glyphPower(6))) < 1e-9, 'quicker attacks');
+  assert.ok(Math.abs(g.rawAttackInterval() - int0 * 100 / (100 + GLYPH_FX.gale.per * glyphPower(6))) < 1e-9, 'Gale haste before recovery');
+  assert.ok(g.attackInterval() < paced0, 'quicker attacks');
   assert.ok(speedNow(g).factors.some(([l, v]) => l === 'Gale glyphs' && v > 0));
   only(g, 'swiftfoot');
   assert.ok(g.playerStepMul() < step0, 'quicker steps');

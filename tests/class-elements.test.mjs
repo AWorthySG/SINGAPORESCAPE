@@ -143,7 +143,8 @@ test('Tuition Teacher subjects change casting speed, pierce, splash and elite da
   const { g, t } = mk('tuition_teacher');
   const [english, maths, science, socialStudies] = spellsFor('tuition_teacher');
   assert.deepEqual([english, maths, science, socialStudies].map((s) => s.level), [1, 10, 25, 40]);
-  assert.equal(g.attackInterval(english), g.attackInterval(maths) * (1 / 1.5));
+  assert.equal(g.rawAttackInterval(english), g.rawAttackInterval(maths) * (1 / 1.5));
+  assert.ok(g.attackInterval(english) < g.attackInterval(maths), 'English still casts faster after recovery');
   assert.equal(classSpell('wizard', english.id).element, 'wind');
   assert.equal(classSpell('tuition_teacher', 'fire_strike'), english);
 

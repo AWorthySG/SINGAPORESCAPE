@@ -95,7 +95,8 @@ import { hotOffer, TAP_HINT, HOT_HINT } from './shrinehot.js';
 import { monumentPrayerSection, shrineGoodsSection, askGoods, shrineMaxButton } from './shrineui.js';
 import { goodsKind } from '../game/offerings.js';
 import { ATTRS, ATTR_NAMES, attrSummary, attrForMode, MAX_STAT_POINTS, RESET_COST_PER_POINT, holdRepeatDelay } from '../game/attributes.js';
-import { STAT_LABELS, STAT_HELP, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, swingBeats, weaponStyle } from '../game/gear.js';
+import { STAT_LABELS, STAT_HELP, baseAttackSeconds, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, weaponStyle } from '../game/gear.js';
+import { autoAttackPower } from '../game/attackPace.js';
 import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
 import { requestMapPaint } from '../render/mapWorker.js';
 import { paintMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, bakeMinimapPatch, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
@@ -2647,7 +2648,7 @@ export class UI {
       if (focusSlot === slot) cell.focus({ preventScroll: true });
     }
     const b = this.game.equipment.bonuses();
-    const speed = this.game.attackInterval();   // what you really get, spells and attack speed % included
+    const speed = this.game.attackInterval() * COMBAT_BEAT_MS / 1000;
     const sets = this.game.equipment.activeSets();
     const wid = this.game.equipment.get('weapon');
     const openDetails = new Set([...this.el.equipBonuses.querySelectorAll('details.eq-row[open]')].map((row) => row.dataset.slot));
@@ -2672,7 +2673,7 @@ export class UI {
         const sk = this.game.skills;
         return `<div class="row lvl-bonus"><span>From your levels</span><span>+${lb.attack} Atk/Str · +${lb.ranged} Rng · +${lb.magic} Mag (+${lb.magicStr} dmg) · +${lb.dance} Dance</span></div>`
           + `<div class="row lvl-bonus"><span>Level damage</span><span>+${levelFlatDmg(sk.attack)} melee · +${levelFlatDmg(sk.ranged)} ranged · +${levelFlatDmg(sk.magic)} magic max hit</span></div>`; })() +
-      `<div class="row"><span>Time between attacks</span><span>${speed * 0.3 < 0.1 ? (speed * 0.3).toFixed(3) : speed * 0.3 < 0.3 ? (speed * 0.3).toFixed(2) : (speed * 0.3).toFixed(1)}s</span></div>` +
+      `<div class="row"><span>Time between attacks</span><span>${Number(speed.toFixed(3))}s</span></div>` +
       specLine +
       (sets.length ? `<div class="row set-bonus"><span>Set bonus</span><span>${sets.join(', ')}</span></div>` : '') + '</details>';
     // Mastery XP changes on a kill. Most of the time, only the inside of an
@@ -2908,7 +2909,7 @@ export class UI {
     const b = base ? (eq.bonuses || {}) : this.game.equipment.itemBonuses(id, copy, q);
     const chips = Object.keys(STAT_LABELS).filter((k) => b[k]).map((k) => `+${Math.round(b[k] * 10) / 10} ${STAT_LABELS[k]}`
       + (notes?.[k] ? ` <span class="gt-worth">(${notes[k]})</span>` : ''));
-    if (eq.slot === 'weapon') chips.push(`${capitalize(weaponStyle(id))}, ${(swingBeats(id) * 0.3).toFixed(1)}s swing`);
+    if (eq.slot === 'weapon') chips.push(`${capitalize(weaponStyle(id))}, ${Number(baseAttackSeconds(id).toFixed(3))}s base attack`);
     if (eq.range) chips.push(`${eq.range}-tile range`);
     if (eq.runes) chips.push(`Unlimited ${getItem(eq.runes).name.toLowerCase()}s`);
     return chips.join(' · ') || 'No combat stats';
@@ -4734,7 +4735,7 @@ export class UI {
     const el = this.el.combat.querySelector('.cb-tempo dd');
     if (!el) return;
     const g = this.game, secs = g.attackInterval() * COMBAT_BEAT_MS / 1000;
-    const text = secs < .01 ? '<0.01 s' : `${Number(secs.toFixed(2))} s`;
+    const text = `${Number(secs.toFixed(3))} s`;
     if (el.textContent !== text) el.textContent = text;
   }
 
@@ -4758,7 +4759,8 @@ export class UI {
         const name = getItem(id).name;
         return id === freeRune ? `${name} supplied` : `${qty} ${name.toLowerCase()}${qty === 1 ? '' : 's'}`;
       }).join(', ');
-      const max = playerMagicVsNpc(g.skills, g.equipment, spell, { defence: 1 }).max;
+      const base = playerMagicVsNpc(g.skills, g.equipment, spell, { defence: 1 }).max;
+      const max = Math.round(base * autoAttackPower(g.rawAttackInterval(spell)));
       return `<button type="button" class="style-btn spell cb-spell${selected ? ' active' : ''}" data-spell="${spell.id}"
           data-ready="${hasRunes}" aria-pressed="${selected}"${known ? '' : ' disabled'}>
         <span class="sp-ic" aria-hidden="true">${spellIconHTML(spell.id, 28)}</span>

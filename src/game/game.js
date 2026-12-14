@@ -54,6 +54,7 @@ import {
 } from '../config.js';
 
 import { World } from './world.js';
+import { autoAttackPower, pacedAttackBeats } from './attackPace.js';
 import { Skills, xpText } from './skillset.js';
 import { Inventory } from './inventory.js';
 import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
@@ -293,8 +294,6 @@ export const AGILITY_ATK_HALF = 1000;
 const COIN_SKILL_MULT = 20;
 const PLAYER_STEP_MUL = 0.7;   // the player's base step time (see player.js)
 const ROAD_PACE = 0.75;        // step time on a road or bridge: a third quicker than open ground
-// Above this many attacks a beat (1/0.05 = 20), attacks are grouped into volleys.
-const VOLLEY_MIN_BEATS = 0.05;
 const LONGBOW_DMG = RANGED_TYPE_DMG.longbow;
 const ARROW_CONTACT_MS = 120;
 const RANGED_TOOL_SHOTS = {
@@ -2678,7 +2677,7 @@ export class Game {
   }
 
   // Retain a frame's overshoot during a fight so fractional intervals keep
-  // their intended rate. Very fast attacks share a volley.
+  // their intended rate. Recovery is already included in each interval.
   _combatBeat(elapsedBeats = 1) {
     const p = this.player;
     if (!p.alive) return;
@@ -2695,12 +2694,10 @@ export class Game {
           if (p.action !== a || !p.alive || !npc.alive || p.attackCooldown > 1e-9) break;
         }
         const before = p.attackCooldown;
-        this._volley = Math.max(1, VOLLEY_MIN_BEATS / Math.max(1e-9, this.attackInterval()));
         this.doPlayerAttack(npc);
         if (p.action !== a || !npc.alive || p.attackCooldown <= before) break;
       }
     } finally {
-      this._volley = 1;
       // Time spent away from a valid target never charges up extra swings.
       p.attackCooldown = Math.max(0, p.attackCooldown);
     }
@@ -2814,7 +2811,8 @@ export class Game {
       const w = getItem(this.equipment.get(slot)).equip;   // pistols: the gun's own power plus its rounds
       return playerRangedVsNpc(this.skills, this.equipment, this.player.rangedStyle, null, Rounds.gunShotStr(this.equipment, w), hand).max * pm.ranged;
     };
-    return { main: Math.round(one('weapon', 'main')), off: Math.max(1, Math.round(one('shield', 'off') * OFFHAND_SHARE)) };
+    const power = autoAttackPower(this.rawAttackInterval());
+    return { main: Math.round(Math.round(one('weapon', 'main')) * power), off: Math.max(1, Math.round(one('shield', 'off') * OFFHAND_SHARE * power)) };
   }
 
   /** Specials available from the weapons actually held. Matching copies share a choice. */
@@ -3386,7 +3384,7 @@ export class Game {
   }
 
   /** Combined offensive modifiers from an armed special + ability + weakness. */
-  _offensiveMods(npc, mode) {
+  _offensiveMods(npc, mode, spell = null) {
     const spec = this._takeSpec(npc);
     const signature = spec?.signature ? spec : null;
     const playstyle = classPlaystyle(this);
@@ -3432,7 +3430,6 @@ export class Game {
       * (1 + (mode === 'magic' ? g.magPct : g.atkPct) / 100);
     const gb = this.equipment.bonuses(this._hand);
     dmgM *= 1 + (this.attrs[attrForMode(mode)] || 0) * DMG_PER_POINT;   // Strength / Intelligence / Dexterity
-    dmgM *= this._volley || 1;   // a volley of very fast attacks lands as one big hit
     dmgM *= 1 + this.buffMod('dmg');   // a class buff
     if (perk.hurt) dmgM *= 1 + perk.hurt * (1 - this.player.hp / this.maxHp());   // the more hurt, the harder (No Pain, No Gain)
     if (this.onSlayerTask(npc)) dmgM *= 1 + this.slayerBonus().dmg / 100;   // Slayer: hit task monsters harder
@@ -3444,13 +3441,18 @@ export class Game {
     dmgM *= 1 + hexStacks(npc, this.tickCount) * ELEMENTS.dark.hex.per / 100;   // Dark's Hex on the foe (every style)
     if (npc.sunderUntil > this.tickCount) dmgM *= 1 + (npc.sunder || 0) * bossBreakMult(npc.def);   // armour broken by a skill
     // A boss's armour type: blunt weapons crack plate, wards soak spells, light blows glance off a thick hide.
+    const rawBeats = this.rawAttackInterval(spell);
     const armourType = bossTypeOf(npc.def);
     if (armourType) dmgM *= bossTypeDmgMult(npc.def, { mode,
       weaponType: armourType.blunt && mode === 'melee' ? this.weaponType() : null,
-      interval: armourType.glance ? this.attackInterval() : 0,
+      interval: armourType.glance ? rawBeats : 0,
     });
     dmgM *= CLASS_POWER;   // every class 20% stronger
-    const sharedM = dmgM;   // what both hands share
+    // Both hands share the recovery. A special replaces the normal swing.
+    // Class abilities keep their own coefficients and use the stronger
+    // basic attack as the reference for their existing damage floor.
+    const sharedM = dmgM * autoAttackPower(rawBeats);
+    if (!ab) dmgM = sharedM;
     const mainPassive = this.signatureBonus(npc, 'main', armour, weak);
     const spellPierce = ELEMENTS[this._castElement]?.pierce || 0;
     const basicPierce = (mainPassive?.pierce || 0) + spellPierce;
@@ -3534,11 +3536,8 @@ export class Game {
     return matchup(this.weaponType(), raceOf(npc.def, npc.npcId));
   }
 
-  /** Roll a critical hit on a landed blow: crits multiply damage by CRIT_MULT. */
-  /** Combat beats between attacks in the current style, with no floor: the
-   *  weapon's speed (attack speed % included), and for spells half that (spells
-   *  come off quicker than a swing) times the element's cast speed. */
-  attackInterval(spell = null) {
+  /** Weapon and spell timing before recovery, for haste and boss matchups. */
+  rawAttackInterval(spell = null) {
     // A class buff's attack speed and Agility's speed bonus, on top of gear.
     const ws = this.equipment.weaponSpeed() * 100 / (100 + this.buffMod('haste')) * 100 / (100 + this.agilityAttackSpeed())
       * 100 / (100 + (this.attrs?.dex || 0) * SPEED_PER_DEX)   // Dexterity
@@ -3549,9 +3548,13 @@ export class Game {
     return ws * 0.5 * (ELEMENTS[sp.element]?.castSpeed || 1);
   }
 
+  /** Actual player attack interval, in combat beats. */
+  attackInterval(spell = null) {
+    return pacedAttackBeats(this.rawAttackInterval(spell));
+  }
+
   _resetCooldown(speed) {
     const p = this.player;
-    speed *= this._volley || 1;   // a volley takes the time of all the attacks it stands for
     p.attackCooldown = Math.max(-1, Math.min(0, p.attackCooldown || 0)) + speed;
   }
 
@@ -3650,7 +3653,7 @@ export class Game {
     // attacks (combat.js bossGrazeMult). Every blow still lands in full view,
     // with no roll and no "Grazed" label: it used to roll a graze on 15-45% of
     // blows, which read as a miss (the owner's call: attacks never miss).
-    const slip = dmg > 0 && !opts.aoe && bossTypeOf(npc.def)?.graze ? bossGrazeMult(npc.def, this.attackInterval()) : 1;
+    const slip = dmg > 0 && !opts.aoe && bossTypeOf(npc.def)?.graze ? bossGrazeMult(npc.def, this.rawAttackInterval()) : 1;
     if (slip < 1) dmg = Math.max(1, Math.round(dmg * slip));
     if (this._hand !== 'off' && !opts.aoe) landClassSkill(this, npc, dmg);
     // Brawler: each blow adds an Open Wound (more damage taken), up to 30 stacks.
@@ -3736,7 +3739,7 @@ export class Game {
     if (rm) opts = { ...opts, tint: rm === 'strong' ? '#f5b82e' : '#9aa3b2' };
     if (dmg > 0 && !opts.aoe && this._hitMode && weaknessOf(npc.def) === this._hitMode) opts = { ...opts, weak: true };   // a "weak!" tag on the number
     // A volley (_combatBeat) is several real hits in one: its number counts them all.
-    this.addHitsplat(npc, dmg, this._volley > 1 && dmg > 0 ? { ...opts, hits: this._volley } : opts);
+    this.addHitsplat(npc, dmg, opts);
     if (dmg > 0) {
       this.bus.emit('sfx', impactCue(npc.def, npc.npcId, wasCrit), npc);
       this._hitAdrenaline(wasCrit);
@@ -4204,9 +4207,9 @@ export class Game {
     // multiply a bow's hit instead (combat.js arrowShot).
     const [bowStr, arrowM] = noAmmo ? [0, 1] : arrowShot(getItem(arrowId));
     const arrowStr = noAmmo ? Rounds.gunShotStr(this.equipment, wpn) : bowStr;
-    // A Merchant's cane throws money: every throw (a volley counts in full) costs coins.
+    // A Merchant pays for each actual throw.
     if (wpn.coins) {
-      const cost = Math.ceil(this.coinThrowCost() * (this._volley || 1));
+      const cost = Math.ceil(this.coinThrowCost());
       if (this.inventory.count('coins') < cost) { this._outOfAmmo(`You need ${cost} coins to throw.`); this.player.clearAction(); return; }
       this.inventory.remove('coins', cost);
     }
@@ -4329,7 +4332,6 @@ export class Game {
     this._abilityAoe(npc, raw, 'ranged');
     if (wpn.weaponType === 'rifle' && raw > 0) this._riflePierce(npc, raw, style, firstFlight);
     if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style, arrowId, firstFlight);
-    // Shots come as fast as the weapon and attack speed % allow (no floor).
     this._resetCooldown(this.attackInterval());
     this._postAttack(npc);
   }
@@ -4386,7 +4388,7 @@ export class Game {
     this._consumeRunes(spell, npc);
     const { max } = playerMagicVsNpc(this.skills, this.equipment, spell, npc.def);
     this._castElement = spell.element;   // the element decides what this spell is strong or weak against
-    const mods = this._offensiveMods(npc, 'magic');
+    const mods = this._offensiveMods(npc, 'magic', spell);
     this._castElement = null;
     const fancy = mods.spec || mods.ability;
     // The Mystic blessings (and a Faith Burst's zeal) boost spells as the Strength
@@ -4447,7 +4449,7 @@ export class Game {
     }
     // A Priest's or Zealot's own element: Ward, Consecrate, Brand, Wrath spent, Sacrifice paid.
     ClassEl.afterCast(this, npc, spell, { dmg, raw, dealt: dmg > 0 ? dmg * (npc.def?.hpScale || 1) + splashed : 0 });
-    // Spells come off at half the weapon's swing time (wands quicker than staves); Wind and Water quicker still.
+    // Match the recovery to the spell actually cast, including a rune fallback.
     this._resetCooldown(this.attackInterval(spell));
     this._postAttack(npc);
   }
@@ -4482,16 +4484,14 @@ export class Game {
     npc.takeDamage(dmg);
     if (dmg <= 0 || npc.hp <= 0) return;
 
-    // Very fast attacks share a volley. Scale the tick by the same number
-    // of attacks as the hit they were combined into.
-    const count = this._volley || 1;
+    // A larger hit already feeds stronger stacks. Trigger each only once.
     let magic = 0, style = 0;
     const ig = npc.ignite;
     if (ig) {
       const saved = this._aoeCritCh;
       this._aoeCritCh = ig.critCh;
       const base = ig.burns.reduce((sum, burn) => sum + burn.dmg, 0);
-      const c = this._aoeCrit(Math.round(base * count), false);
+      const c = this._aoeCrit(Math.round(base), false);
       this._aoeCritCh = saved;
       magic += this._applyAttackDot(npc, c.dmg, '#ff8a3d', c.critX);
     }
@@ -4501,7 +4501,7 @@ export class Game {
         const list = w[kind];
         if (!list?.length || npc.hp <= 0) continue;
         const W = WOUNDS[kind];
-        let damage = list.reduce((sum, stack) => sum + stack.damage, 0) * count;
+        let damage = list.reduce((sum, stack) => sum + stack.damage, 0);
         if (W.exact) {
           const rest = kind + 'Rest';
           damage += w[rest] || 0;
@@ -4512,7 +4512,7 @@ export class Game {
         if (W.magic) magic += dealt; else style += dealt;
       }
     }
-    if (npc.hp > 0) style += this.enchanting.triggerBurns(npc, count);
+    if (npc.hp > 0) style += this.enchanting.triggerBurns(npc, 1);
     if (magic || style) {
       const mult = this.combatXpMult();
       if (magic) for (const x of magicXp(magic)) this.skills.addXp(x.skill, x.xp * mult);
@@ -7286,7 +7286,7 @@ export class Game {
     const weak = weaknessOf(def) === (mode === 'dance' ? 'melee' : mode);
     // (Your gear's totals and attack interval, looked up once for the whole estimate:
     // auto battle asks this of every champion and attacker near you, after every kill.)
-    const gb = this.equipment.bonuses(), iv = this.attackInterval();
+    const gb = this.equipment.bonuses(), iv = this.rawAttackInterval(sp);
     const spellPierce = ELEMENTS[sp?.element]?.pierce || 0;
     max *= armourMult(armourOf(def, { champion: n.champion, fightLevel: cl }), gb.pierce + spellPierce, weak);   // its armour
     // ...and every lasting damage bonus a real hit gets (see _offensiveMods): its
@@ -7306,16 +7306,15 @@ export class Game {
     max *= 1 + (mode === 'magic' ? gb.magPct : gb.atkPct) / 100;
     max *= 1 + this.buffMod('dmg');
     max *= Mercs.merchantPower(this);   // 1 for every class but the Merchant
-    const swingSecs = Math.max(0.1, iv) * COMBAT_BEAT_MS / 1000;
+    max *= autoAttackPower(iv);
+    const swingSecs = pacedAttackBeats(iv) * COMBAT_BEAT_MS / 1000;
     const myDps = 3 * max * 0.625 / swingSecs;
     const { atkRoll, defRoll, max: theirMax } = npcAttackVsPlayer(def, this.skills, this.equipment, this.player.style);
     const theirDps = hitChance(atkRoll, defRoll * pm.def) * theirMax * 0.625 * (1 - this.protectFactor())
       / (Math.max(2, (def.attackSpeed || 4) - 2) * TICK_MS / 1000);
     const myTime = (n.hp || n.maxHp || 1) / Math.max(0.01, myDps);
     const theirTime = this.maxHp() / Math.max(0.01, theirDps);
-    // Spells come off quicker than the weapon's swing (see _magicAttack).
-    const castSecs = sp ? Math.max(0.1, this.attackInterval(sp)) * COMBAT_BEAT_MS / 1000 : swingSecs;
-    return { myTime, theirTime, theirDps, attacks: myTime / castSecs, spell: sp };
+    return { myTime, theirTime, theirDps, attacks: myTime / swingSecs, spell: sp };
   }
 
   /** Auto battle with Bosses on and "Bosses & champions first": head for the
@@ -7438,8 +7437,9 @@ export class Game {
       const el = ELEMENTS[sp.element] || {};
       const m = elementMatchup(sp.element, race);
       // Damage per second from the casts alone (an average hit, the race matchup, the cast speed).
-      const hit = playerMagicVsNpc(this.skills, this.equipment, sp, tgt.def).max * 0.625;
-      const casts = 1000 / (this.attackInterval(sp) * COMBAT_BEAT_MS);   // a second
+      const rawBeats = this.rawAttackInterval(sp);
+      const hit = playerMagicVsNpc(this.skills, this.equipment, sp, tgt.def).max * .625 * autoAttackPower(rawBeats);
+      const casts = 1000 / (pacedAttackBeats(rawBeats) * COMBAT_BEAT_MS);
       const d = Math.max(1, hit * elementMult(m) * casts);
       // Ignite builds one stack per cast and pays out the active stacks on
       // each later cast. Short fights end before it can build many stacks.
