@@ -18,7 +18,8 @@ import { TILE } from './config.js';
 import { PerformanceStats } from './core/performanceStats.js';
 import { trimArtCaches, artCacheStats } from './render/artCache.js';
 import { routeStats } from './engine/navigation.js';
-import { beginBackgroundSaves, saveGame, savesAreSuppressed, suppressSaves, watchForImports } from './game/save.js';
+import { beginBackgroundSaves, saveGame, savesAreSuppressed, saveSwitchCheckpoint, suppressSaves,
+  switchSavePending, watchForImports } from './game/save.js';
 import { handOff, welcomeBack } from './ui/awayPlay.js';
 import { canHandOff, initAutoAway, installAutoAway } from './ui/autoAway.js';
 import { installScreenWake } from './ui/screenAwake.js';
@@ -723,10 +724,15 @@ let frameErrorLogged = false;
 let endBackgroundSaves;
 let awayFrame = null;
 let returning = null;
-function checkpoint(deferUpload = false) {
+function checkpoint(deferUpload = false, urgent = false) {
   if (game.pendingStyleChoice || savesAreSuppressed()) return;
   game.collectLoot(true);
-  if (saveGame(game) && !loop.active && !deferUpload) cloudSync.flushOnLeave();
+  const afterSave = () => {
+    if (!loop.active && !deferUpload && sessionCurrent()) cloudSync.flushOnLeave();
+  };
+  if (!urgent && !document.hidden && (loop.active || loop.reason === 'blur')) {
+    saveSwitchCheckpoint(game, { blur: !loop.active, afterSave });
+  } else if (saveGame(game)) afterSave();
 }
 function resumePresentation(replayMs = 0, replayWorkMs = 0) {
   catchup.hide();
@@ -815,8 +821,16 @@ loop.onBackgroundChange = (away) => {
     background.leave();
   }
 };
+// Blur can precede a hide, freeze or navigation without another onPause.
+// Do not rely on an idle callback, worker or publish lock surviving it.
+function flushSwitchCheckpoint() {
+  if (switchSavePending(game)) checkpoint(false, true);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSwitchCheckpoint(); });
+document.addEventListener('freeze', flushSwitchCheckpoint);
 window.addEventListener('pagehide', (event) => {
   if (!event.persisted) background.finish();
+  flushSwitchCheckpoint();
 });
 loop.onResume = () => {
   ui.refreshScreenWake?.();
