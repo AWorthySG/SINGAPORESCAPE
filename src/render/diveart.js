@@ -64,17 +64,25 @@ const CREAM = '#fff2d6';
 /** The seabed paint, kept stationary in the ground pass beneath the flag. */
 export function drawDiveBed(ctx, obj, cx, cy, art = null) {
   const [maxW, maxH, foot] = DIVE_BED_BOX;
+  // Vary the spread, relief and translucency of the reef in its own tile.
+  // The flag, surface ripples and diver hold their original water anchors.
+  const mix = Math.imul(obj.x + 13, 0x27d4eb2d) ^ Math.imul(obj.y + 31, 0x85ebca6b);
+  const seed = Math.imul(mix ^ (mix >>> 16), 0x45d9f3b);
+  const sx = (.88 + (seed & 255) / 255 * .12) * (seed < 0 ? -1 : 1);
+  const sy = .84 + ((seed >>> 8) & 255) / 255 * .16;
+  const clarity = .83 + ((seed >>> 16) & 255) / 255 * .11;
   ctx.save();
+  ctx.transform?.(sx, 0, 0, sy, cx * (1 - sx), (cy + foot) * (1 - sy));
+  ctx.globalAlpha *= clarity;
   if (art) {
     const scale = Math.min(maxW / art.naturalWidth, maxH / art.naturalHeight);
     const w = art.naturalWidth * scale, h = art.naturalHeight * scale;
     // Let the actual water colour through the stone and coral. The bright
     // buoy is drawn separately at full opacity on the surface.
-    ctx.globalAlpha *= 0.89;
     ctx.drawImage(art, cx - w / 2, cy + foot - h, w, h);
   } else {
     // A muted patch of sand and the reef's own colour while its art loads.
-    ctx.globalAlpha *= 0.56;
+    ctx.globalAlpha *= 0.63;
     ctx.fillStyle = '#387c85';
     ctx.beginPath(); ctx.ellipse(cx, cy + 5, 13, 5, .08, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = obj.def.color || DIVE_SPOT_BY_ID[obj.objId]?.color || '#9ee0d0';
