@@ -1,45 +1,47 @@
 // The client remains authoritative for travel and battle. This worker can
 // prepare a route, never move a character, grant a reward or charge a fare.
 import { workerUrl } from '../core/workerUrl.js';
+import { WorkerRecovery } from '../core/workerRecovery.js';
 
-export const routeStats = { status: typeof Worker === 'undefined' ? 'fallback' : 'idle', previews: 0, probes: 0 };
+export const routeStats = { status: typeof Worker === 'function' ? 'idle' : 'fallback', previews: 0, probes: 0 };
+const recovery = new WorkerRecovery(routeStats);
 let worker, snapshot, idleTimer, serial = 0;
 const pending = new Map();
 
-function shutDown(failed = false) {
+function shutDown(failed = false, error) {
   clearTimeout(idleTimer);
   worker?.terminate();
   worker = snapshot = null;
-  routeStats.status = failed ? 'fallback' : 'idle';
+  recovery.stopped(failed, error);
   const requests = [...pending.values()];
   pending.clear();
-  for (const request of requests) {
-    clearTimeout(request.timer);
-    request.done(null);
-  }
+  for (const request of requests) request.cancel();
+  for (const request of requests) request.done(null);
 }
 
 function ensureWorker() {
+  if (!recovery.available()) return false;
   if (worker) return true;
-  if (routeStats.status === 'fallback' || typeof Worker === 'undefined') return false;
   try {
     const thread = new Worker(workerUrl('routes'), { type: 'module', name: 'Island routes' });
     worker = thread;
-    routeStats.status = 'active';
+    recovery.started();
     thread.onerror = thread.onmessageerror = () => {
       if (worker === thread) shutDown(true);
     };
     thread.onmessage = ({ data }) => {
       if (worker !== thread) return;
-      const request = pending.get(data.id);
+      const request = pending.get(data?.id);
       if (!request) return;
-      clearTimeout(request.timer);
+      if (!Array.isArray(data.result)) return shutDown(true);
+      recovery.succeeded();
+      request.cancel();
       pending.delete(data.id);
       if (!pending.size) idleTimer = setTimeout(shutDown, 30000);
       request.done(data.result);
     };
     return true;
-  } catch { shutDown(true); return false; }
+  } catch (error) { shutDown(true, error); return false; }
 }
 
 // The game can move a blocking object or uncover a tidal footpath. Copy
@@ -58,7 +60,7 @@ function send(world, cfg, data, done) {
       zones: world.zones.map(z => ({ x0: z.x0, y0: z.y0, x1: z.x1, y1: z.y1, allowed: !z.wilderness && !z.instance })) };
   }
   clearTimeout(idleTimer);
-  pending.set(id, { done, timer: setTimeout(() => shutDown(true), 5000) });
+  pending.set(id, { done, cancel: recovery.watch(5000, () => shutDown(true)) });
   try { worker.postMessage({ id, ...data }); }
   catch { shutDown(true); }
 }
@@ -78,7 +80,7 @@ export function requestTravel(game, data, done) {
 // order and budget. A slow worker never holds up the next decision.
 export function prepareProbe(game, cache, npc, opts) {
   if (game.backgroundProgress || !cache.grid || typeof queueMicrotask === 'undefined' ||
-      routeStats.status === 'fallback' || pending.size || !game.autoBattle) return;
+      pending.size || !game.autoBattle || !recovery.available()) return;
   const deferred = cache.deferred ||= new Map();
   if (deferred.has(npc) || cache.prepared?.has(npc) || deferred.size >= 4) return;
   deferred.set(npc, { x: npc.x, y: npc.y });

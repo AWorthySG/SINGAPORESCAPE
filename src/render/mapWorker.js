@@ -1,50 +1,67 @@
 // Prepare only the static backing pictures off-thread. Live pins, routes,
 // player position and hit-testing stay on the UI clock, even while zooming.
 import { workerUrl } from '../core/workerUrl.js';
+import { WorkerRecovery } from '../core/workerRecovery.js';
 import { TERRAIN } from '../data/terrain.js';
 
 const canPaint = typeof Worker === 'function' && typeof OffscreenCanvas === 'function' &&
   typeof OffscreenCanvas.prototype.transferToImageBitmap === 'function' && typeof ImageBitmap === 'function';
 export const mapWorkerStats = { status: canPaint ? 'idle' : 'fallback', painted: 0 };
+const recovery = new WorkerRecovery(mapWorkerStats);
 const MAX_JOBS = 7, MAX_PIXELS = 4 * 1024 * 1024;
 let thread, idleTimer, serial = 0, pixels = 0;
 const jobs = new Map();
 
-function finish(id, image) {
+function take(id) {
   const job = jobs.get(id);
-  if (!job) { image?.close?.(); return; }
   jobs.delete(id);
   pixels -= job.pixels;
-  clearTimeout(job.timeout);
-  if (image) mapWorkerStats.painted++;
-  if (!jobs.size && thread) idleTimer = setTimeout(() => shutDown(false), 30000);
-  job.receive(image);
+  job.cancel();
+  return job;
 }
 
-function shutDown(failed) {
+function shutDown(failed, error) {
   clearTimeout(idleTimer);
   thread?.terminate();
   thread = null;
-  mapWorkerStats.status = failed ? 'fallback' : 'idle';
-  for (const id of jobs.keys()) finish(id, null);
+  recovery.stopped(failed, error);
+  const pending = Array.from(jobs.keys(), take);
+  for (const job of pending) job.receive(null);
+}
+
+// A disposed map owns no more images. Drop callbacks and their references
+// to the old world, while preserving any paints for other worlds.
+export function cancelMapPaint(world) {
+  for (const [id, job] of jobs) if (job.world === world) take(id);
+  if (!jobs.size && thread) shutDown(false);
+}
+
+// Defer work only when the queue can eventually accept it. Reserve one
+// slot for the full map even while the player is moving.
+export function mapPaintBusy(w = 16, h = 16, scale = 8, whole = false) {
+  const size = w * h * scale * scale;
+  return size <= MAX_PIXELS && (jobs.size >= MAX_JOBS - (whole ? 0 : 1) || pixels + size > MAX_PIXELS);
 }
 
 function start() {
   if (thread) return true;
-  if (mapWorkerStats.status === 'fallback') return false;
   try {
     const worker = thread = new Worker(workerUrl('map-paint'), { type: 'module', name: 'Island maps' });
     worker.onerror = worker.onmessageerror = () => {
       if (worker === thread) shutDown(true);
     };
     worker.onmessage = ({ data }) => {
-      if (worker !== thread) { data?.image?.close?.(); return; }
-      if (!data?.image) return shutDown(true);
-      finish(data.id, data.image);
+      if (worker !== thread || !jobs.has(data?.id)) { data?.image?.close?.(); return; }
+      if (!data.image) return shutDown(true);
+      recovery.succeeded();
+      const job = take(data.id);
+      mapWorkerStats.painted++;
+      if (!jobs.size) idleTimer = setTimeout(() => shutDown(false), 30000);
+      job.receive(data.image);
     };
-    mapWorkerStats.status = 'active';
+    recovery.started();
     return true;
-  } catch { shutDown(true); return false; }
+  } catch (error) { shutDown(true, error); return false; }
 }
 
 // Include extra tile rows for the painter's coastline and edge tests. Copy
@@ -94,19 +111,18 @@ function features(world, x, y, w, h, whole) {
 // the original Canvas path, including on devices without module workers.
 export function requestMapPaint(world, x, y, w, h, scale, receive, whole = false) {
   const size = w * h * scale * scale;
-  if (mapWorkerStats.status === 'fallback' || typeof document === 'undefined' || document.hidden ||
+  if (typeof document === 'undefined' || !recovery.available() ||
       !(world.terrain instanceof Uint8Array) || !world.objectsIn || !world.objects ||
-      jobs.size >= MAX_JOBS || (!whole && jobs.size >= MAX_JOBS - 1) ||
-      pixels + size > MAX_PIXELS || !start()) return false;
+      size > MAX_PIXELS || mapPaintBusy(w, h, scale, whole)) return false;
   const id = ++serial;
   try {
     const marks = features(world, x, y, w, h, whole);
-    if (!marks) { shutDown(true); return false; }
+    if (!marks || !start()) return false;
     const tiles = ground(world, x, y, w, h, whole);
     clearTimeout(idleTimer);
     thread.postMessage({ id, x, y, w, h, scale, marks, ...tiles }, [marks.buffer, tiles.grid.buffer]);
     pixels += size;
-    jobs.set(id, { receive, pixels: size, timeout: setTimeout(() => shutDown(true), 8000) });
+    jobs.set(id, { world, receive, pixels: size, cancel: recovery.watch(8000, () => shutDown(true)) });
     return true;
   } catch { shutDown(true); return false; }
 }
