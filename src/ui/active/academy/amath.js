@@ -112,7 +112,7 @@ export const questions = [
   ({ int }) => {
     const n = int(5, 9), a = int(2, 4), comb = n * (n - 1) * (n - 2) / 6;
     return card('Binomial coefficients', `Find the coefficient of x³ in (1 − ${a}x)${powers[n]}.`,
-      -comb * a ** 3, [comb * a ** 3, -a ** 3, -comb * a],
+      -comb * a ** 3, [comb * a ** 3, -(a ** 3), -comb * a],
       'Choose the three brackets that supply a term in x. Keep the sign when cubing.',
       `There are ${comb} ways to choose 3 of ${n} brackets. The coefficient is ${comb} × (−${a})³ = −${comb * a ** 3}.`);
   },
