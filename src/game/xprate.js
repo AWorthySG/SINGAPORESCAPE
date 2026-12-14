@@ -1,5 +1,5 @@
-// XP an hour: beside each tree, rock, fishing spot, trap, stall, pocket and
-// lone obstacle, about how much XP an hour of it pays the player as they are
+// XP per minute: beside each tree, rock, fishing spot, trap, stall, pocket and
+// lone obstacle, about how much XP steady play pays the player as they are
 // now, with auto gather working it (src/ui/skillguideui.js shows it as a badge
 // beside "+N xp each"; src/game/foryou.js picks training spots by it).
 // Worked out from the game's own rules rather than by running the game, so it
@@ -35,8 +35,8 @@
 //  - No figure (null) where there's no honest one: an Agility course's lap is
 //    mostly walking between its obstacles, which this can't know; seeded
 //    crops grow on their own clock; and anything above your level.
-//  - Left out, so they come on top: golden hours, rested XP, night bonuses
-//    outside Fishing, Hunter bait, daily contracts, world events, and the odd pearl or purse while
+//  - Left out, so they come on top: golden hours, rested XP,
+//    daily contracts, world events, and the odd pearl or purse while
 //    fishing. (So is running out of Focus, which cuts automatic play to 70%:
 //    see playbalance.js. A full bar lasts hours, so the badge doesn't say.)
 //
@@ -50,9 +50,9 @@ import { ITEMS } from '../data/items.js';
 import { pickpocketXp, stallChance, STALL_STUN_TICKS } from './game.js';
 import { thievingXpMult } from './thieving.js';
 import { bestTool, toolBonus, toolBonusSource } from './tools.js';
-import { hunterXpMult } from './culling.js';
+import { BAIT_XP, hunterXpMult } from './culling.js';
 import { unlockFx } from './skillunlocks.js';
-import { TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, doubleChance, gemChance, extraChance, GEM_XP, trophyChance, bigCatchChance, fishCatchXp, usesFishingBait } from './skilling.js';
+import { TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, doubleChance, gemChance, extraChance, GEM_XP, trophyChance, bigCatchChance, fishCatchXp, usesFishingBait, NIGHT_TREE_BONUS } from './skilling.js';
 import { NODE_JACKPOT, jackpotChance, jackpotBase, SEAM_MULT, HUNT_STOCK } from './jackpot.js';
 import { LEVEL_HAUL, levelHaulPct } from './levelhaul.js';
 import { GATHER_FUN, STREAK_GAP_TICKS, streakXpMult, luckyChance, LUCKY_XP_MULT, nodeXp } from './gathering.js';
@@ -88,13 +88,21 @@ export function actionXp(game, s) {
   const amount = listedXp(game, s);
   return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(s.skill, amount, 'resource') : amount * rateOf(game, s.skill);
 }
+// huntExtras spends bait. A preview must only look in the bag.
+const hasHunterBait = (game) => game?.inventory?.count?.('hunter_bait') > 0;
+const nightActive = (game, skill, def) => def?.night &&
+  (skill === 'woodcutting' || skill === 'diving' || skill === 'hunter') && game?.isNight?.();
+
 /** ...the same before the XP rate and the life-skill boost. */
 function listedXp(game, s) {
   const lvl = game?.skills?.level?.(s.skill) || 1;
   let xp = s.xp || 0;
   if (s.key === 'pickpocket') xp = pickpocketXp(lvl);
   if (s.skill === 'agility' && game?.agilityXpScale) xp *= game.agilityXpScale(lvl);   // Game.resolveAgility scales obstacles itself
-  if (s.skill === 'hunter') xp *= hunterXpMult(game);   // Stewardship and the mosquito-net cape (culling.js)
+  // These modifiers also apply to jackpots. Bonus hauls and lucky finds use
+  // the node's unmodified XP. Fishing handles night per species below.
+  if (nightActive(game, s.skill, OBJECTS[s.objIds?.[0]])) xp *= NIGHT_TREE_BONUS;
+  if (s.skill === 'hunter') xp *= hunterXpMult(game) + (hasHunterBait(game) ? BAIT_XP : 0);
   if (s.skill === 'thieving') {
     xp *= thievingXpMult(lvl);
     if (s.npcId || s.key === 'pickpocket') xp *= specialtyRate(game, 'pickpocket');
@@ -332,10 +340,12 @@ export function xpRate(game, s) {
     const parts = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, raw ? v / raw : 0]));
     const counted = [classRate > 1 && `your class's +${Math.round((classRate - 1) * 100)}% gathering speed`,
       whole && `whole ${WHOLE_RESOURCES[s.skill]} at once (${pct(parts.whole)} of it)`,
+      nightActive(game, s.skill, def) && 'the current night bonus',
+      s.skill === 'hunter' && hasHunterBait(game) && 'a steady supply of Hunter bait',
       ...also, haul && 'your level\'s bonus haul', gems && 'gems', st.lucky && 'lucky finds',
       st.mult > 1 && `a gathering streak (+${Math.round((st.mult - 1) * 100)}%)`].filter(Boolean);
     return { ...rates(raw * st.mult * rate), parts,
-      why: `${cap(text)}.${counted.length ? ` Counted: ${list(counted)}.` : ''} ${onTop(s, def)}` };
+      why: `${cap(text)}.${counted.length ? ` Counted: ${list(counted)}.` : ''} ${onTop(s)}` };
   };
   // Trees, rocks and traps: a visit's rolls and ticks, then auto gather's round of the ground.
   const worked = (t, v, regrow, gems, what) => {
@@ -362,7 +372,7 @@ export function xpRate(game, s) {
     const period = game.isNight?.() ? 'at night' : 'by day';
     const bait = tackle.consumable ? ' with enough tackle' : '';
     const bonuses = list(['trophies', 'big catches', quick && 'Quick cast'].filter(Boolean));
-    return gathered({ rolls: casts * expected, gatherTicks: pace, haulXp: x },
+    return gathered({ rolls: casts * expected, gatherTicks: Math.min(1, pace), haulXp: x },
       `${t.text} and ${tackle.name} ${period}, about ${fmtS(1 / pace)} per cast and ${fmt(casts * TICKS_PER_MINUTE)} casts/min${bait}. Weighted across ${pool.length} species at your level, including ${bonuses}. Temporary schools halve the cast time and limit your catch to their species while present. The estimate uses normal conditions`);
   }
   if (s.skill === 'diving' && def) {
@@ -442,21 +452,20 @@ export function xpRate(game, s) {
     const sure = stallChance(def, lvl);
     const keep = fx.keep || 0, restock = stallRestockTicks(game, def);
     const ticks = (1 - keep) * restock + keep + (1 - sure) / sure * CAUGHT_TICKS;
-    return done(1 / ticks, `At your level: you get away with ${Math.round(sure * 100)}% of tries, the stall restocks ${fmtS(restock)} after each theft, and a failed try stuns you. ${onTop(s, def)}`);
+    return done(1 / ticks, `At your level: you get away with ${Math.round(sure * 100)}% of tries, the stall restocks ${fmtS(restock)} after each theft, and a failed try stuns you. ${onTop(s)}`);
   }
   if (s.skill === 'thieving' && (s.npcId || s.key === 'pickpocket')) {
-    return done(1, `At your level: one pick a tick, with auto gather on and your mark standing still (one that wanders off slows you). ${onTop(s, def)}`);
+    return done(1, `At your level: one pick a tick, with auto gather on and your mark standing still (one that wanders off slows you). ${onTop(s)}`);
   }
   if (s.skill === 'agility' && def && def.markChance === undefined) {
     // Game.resolveAgility: a lone obstacle (not part of a course) is crossed again every tick.
-    return done(1, `At your level: crossed once a tick. ${onTop(s, def)}`);
+    return done(1, `At your level: crossed once a tick. ${onTop(s)}`);
   }
   return null;
 }
 
 // What the figure leaves out, for its hover text.
-const onTop = (s, def) => `Golden hours and rested XP come on top${GATHERING.has(s.skill)
-  ? `, as do ${list([s.skill !== 'fishing' && def?.night && 'night bonuses', s.skill === 'hunter' && 'bait', 'daily contracts'].filter(Boolean))}` : ''}.`;
+const onTop = (s) => `Rates use current bonuses and Focus${GATHERING.has(s.skill) ? ' and exclude daily contracts' : ''}.`;
 const GATHERING = new Set(['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']);
 const WHOLE_RESOURCES = { woodcutting: 'trees', mining: 'seams', hunter: 'flocks', diving: 'reef beds', archaeology: 'rich layers', foraging: 'patches', farming: 'garden beds', freeganism: 'lots' };
 

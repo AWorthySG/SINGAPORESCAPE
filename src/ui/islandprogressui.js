@@ -1,9 +1,12 @@
+import { previewXpRate } from '../game/playbalance.js';
 import { formatNumber, shortNumber } from '../core/utils.js';
 import { ISLAND_BY_ID, PHOTO_ASSIGNMENTS, islandPhotoArt } from '../data/islandlife.js';
 import { levelProgress, maxLevelFor, xpToNext } from '../data/xp.js';
 import { windowLabel } from '../data/skillhours.js';
 import { islandMarketDay } from '../game/islandlife.js';
-import { bestIslandMethod, islandMethods } from '../game/islandxp.js';
+import { bestIslandMethod, islandDrillPerMinute, islandMethods } from '../game/islandxp.js';
+
+const minuteRate = (game, skill, value) => `≈ ${shortNumber(Math.round(previewXpRate(game, skill, value)))} XP/min`;
 
 export function islandProgressHTML(game, skill) {
   const xp = game.skills.xp[skill] ?? 0, cap = maxLevelFor(skill);
@@ -11,17 +14,16 @@ export function islandProgressHTML(game, skill) {
   const progress = Math.floor(100 * levelProgress(xp, cap));
   const title = remaining ? `${formatNumber(remaining)} XP to level ${formatNumber(game.skills.level(skill) + 1)}` : 'Maximum level reached';
   const best = bestIslandMethod(game, skill);
-  // What an hour of the best practice pays (islandxp.js), as the skill guide's
-  // badge does for a tree or rock: said once here, with what it counts.
-  const hour = best ? `<p class="modal-hint island-xph-note"><b>≈ ${shortNumber(best.perHour)} XP an hour</b> at ${best.name}, played well at a steady pace`
-    + ` (rushing pays no more). Golden hours, ${windowLabel(skill)}, come on top.</p>` : '';
-  return `<div class="island-level-progress"><span>${title}</span><progress value="${progress}" max="100" aria-label="${ISLAND_BY_ID[skill].name} level progress"></progress></div>${hour}`;
+  const drill = islandDrillPerMinute(game, skill);
+  const rates = best ? `<p class="modal-hint island-xph-note">${drill ? `Auto practice <b>${minuteRate(game, skill, drill)}</b> · ` : ''}`
+    + `Manual practice <b>${minuteRate(game, skill, best.perMinute)}</b> at ${best.name}. Rates assume steady play, excluding travel and first clears. Rates include active golden hours (${windowLabel(skill)}), rested XP and Focus.</p>` : '';
+  return `<div class="island-level-progress"><span>${title}</span><progress value="${progress}" max="100" aria-label="${ISLAND_BY_ID[skill].name} level progress"></progress></div>${rates}`;
 }
 
-/** " · ≈ 1.2B XP/hr" for one activity's row (islandMethods id), '' for none. */
-export function islandHourText(game, skill, id) {
+/** Show the rate only for an activity the player's level allows. */
+export function islandMinuteText(game, skill, id) {
   const m = islandMethods(game, skill).find((row) => row.id === id);
-  return m && m.level <= game.skills.level(skill) ? ` · ≈ ${shortNumber(m.perHour)} XP/hr` : '';
+  return m && m.level <= game.skills.level(skill) ? ` · ${minuteRate(game, skill, m.perMinute)}` : '';
 }
 
 export function islandMarketHTML(game, currentSkill) {

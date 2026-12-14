@@ -51,6 +51,15 @@ export const musicPaceMs = (beats, bpm) => MUSIC_PACE * Math.max(1, beats) * 600
 /** A piano score's length in beats (a minim is two). */
 export const scoreBeats = (score) => score.notes.reduce((a, n) => a + (n.beats || 1), 0);
 
+// Both the walk preview and the actual shot use the light on the island clock.
+export function photoDusk(game) {
+  const phase = game?.dayPhase?.();
+  return phase >= 17 / 24 && phase < 20 / 24;
+}
+export function photoStopQuality(game, stop, framed) {
+  return (framed ? (stop.dusk ? .7 : 1) : 0) + (stop.dusk && photoDusk(game) ? .3 : 0);
+}
+
 // A switch for the test suite: tests that finish several activities in the
 // same instant turn pacing off (tests/seed.mjs); tests/islandxp.test.mjs turns it on.
 export const ISLAND_PACE = { on: true };
@@ -114,16 +123,15 @@ export function islandRunXp(game, skill, xp) {
   return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, each, 'resource') : each * resourceXpMult(skill);
 }
 
-/** Each repeatable activity of an island skill with its XP an hour played
- *  well at its paced length (a clean passage, framed shots, on the beat or
- *  guided: the beat bonus and the guided floor come to the same hour), as
- *  tests/islandxp.test.mjs measures it: [{ id, name, level, xp, perHour, paceMs }].
+/** Each repeatable manual activity played well at its paced length (a clean
+ *  passage, framed shots, guided music). Keep the hourly rate for ranking
+ *  and balance comparisons. The guide uses the unrounded minute rate.
  *  Requirements other than level (a charted route, a learned tune) aside. */
 export function islandMethods(game, skill) {
   const out = [];
   const add = (id, name, level, base, paceMs, bonus = 1) => {
     const xp = islandRunXp(game, skill, base * bonus);
-    out.push({ id, name, level, xp, perHour: xp * 3600000 / paceMs, paceMs });
+    out.push({ id, name, level, xp, perMinute: xp * 60000 / paceMs, perHour: xp * 3600000 / paceMs, paceMs });
   };
   if (skill === 'sailing') for (const e of SAILING_PRACTICE) add(e.id, e.name, e.level, e.xp, sailingPaceMs(e.legs.length), 1.25);
   if (skill === 'music') {
@@ -134,9 +142,22 @@ export function islandMethods(game, skill) {
     for (const p of PATTERNS) add('print:' + p.id, p.name + ' scarf', p.level, p.xp, textilePaceMs(1, game));
     for (const p of TEXTILE_PROJECTS) if (!p.free) add('project:' + p.id, p.name, p.level, p.xp, textilePaceMs(p.steps.length, game));
   }
-  // Framed shots, at any hour: a dusk subject framed in daylight scores 0.7 (photowalk.js).
-  if (skill === 'photography') for (const w of PHOTO_WALKS) add(w.id, w.name, w.level, w.xp, w.stops.length * PHOTO_STOP_MS, 1 + 0.25 * w.stops.reduce((a, st) => a + (st.dusk ? 0.7 : 1), 0) / w.stops.length);
+  if (skill === 'photography') for (const w of PHOTO_WALKS) {
+    const quality = w.stops.reduce((sum, stop) => sum + photoStopQuality(game, stop, true), 0) / w.stops.length;
+    add(w.id, w.name, w.level, w.xp, w.stops.length * PHOTO_STOP_MS, 1 + 0.25 * quality);
+  }
   return out;
+}
+
+// tickIslandAuto pays the base reward on the first tick after the minimum
+// time has elapsed. Practice drills have no passage or framing bonus.
+export function islandDrillPerMinute(game, skill) {
+  const action = game.player?.action;
+  if (!game.autoGather || action?.type !== 'islandpractice' || action.skill !== skill) return null;
+  const plan = action.plan;
+  if (!(plan?.paceMs > 0)) return null;
+  const base = skill === 'music' ? pianoScoreXp(game, plan.activity) : plan.baseXp;
+  return islandRunXp(game, skill, base) * 60000 / (Math.ceil(plan.paceMs / TICK_MS) * TICK_MS);
 }
 
 /** The activity that pays the most an hour at your level, or null. */

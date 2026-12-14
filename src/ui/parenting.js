@@ -2,6 +2,8 @@ import { CARE_ACTIONS, CARE_TICKS, CARE_MATCH_BONUS, PARENTING_MILESTONES } from
 import { TICK_MS } from '../config.js';
 import { formatNumber, shortNumber } from '../core/utils.js';
 import { xpText } from '../game/skillset.js';
+import { previewXpRate } from '../game/playbalance.js';
+import { maxLevelFor } from '../data/xp.js';
 import { drawBaby } from '../render/baby.js';
 import { motionOff } from './motion.js';
 
@@ -43,9 +45,9 @@ export function parentingHTML(game) {
       <button type="button" data-nursery="auto" role="switch" aria-label="Auto-care">Auto-care <b></b></button>
       <button type="button" data-nursery="visible" role="switch" aria-label="Show baby on map">Show baby on map <b></b></button>
     </div>
-    <p class="nursery-tip">Auto-care follows each request while you play. Hiding your baby only changes the map. No supplies needed. Take as long as you like.</p>
+    <p class="nursery-tip"><b data-care-rate></b> Auto-care follows each request while you play. Hiding your baby only changes the map. No supplies needed.</p>
     <details><summary>Care journal <small data-total></small></summary>
-      <p class="nursery-tip">The XP shown includes the request bonus where marked. Temporary boosts apply on top.</p>
+      <p class="nursery-tip">Actions include the request bonus where marked. XP/min averages the full routine with current bonuses and Focus.</p>
       <ul>${CARE_ACTIONS.map((a) => `<li><b>${a.name} <span data-count="${a.id}"></span></b>${a.detail}</li>`).join('')}</ul>
     </details>
     <details><summary>Milestones <small data-progress></small></summary>
@@ -70,7 +72,8 @@ export function mountParenting(ui, body, onProgress) {
     if (panel.parentNode !== body) return;
     const currentXp = game.skills.xp.parenting, level = game.skills.level('parenting');
     const ready = game.player.alive && !care.cooldown;
-    const stamp = [care.total, currentXp, care.need, care.auto, care.visible, ready, game.player.alive].join('|');
+    const factor = previewXpRate(game, 'parenting', 1);
+    const stamp = [care.total, currentXp, care.need, care.auto, care.visible, ready, game.player.alive, factor].join('|');
     if (ticks !== care.cooldown || stamp !== lastState) {
       ticks = care.cooldown;
       meter.value = CARE_TICKS - ticks;
@@ -101,6 +104,8 @@ export function mountParenting(ui, body, onProgress) {
       }
     }
     const milestone = care.milestone;
+    get('[data-care-rate]').textContent = level >= maxLevelFor('parenting') ? 'XP capped.'
+      : `Auto-care ≈ ${shortNumber(Math.round(care.autoXpPerMinute() * factor))} XP/min.`;
     get('[data-stage]').textContent = `Baby A-Worthling · ${milestone.name}`;
     get('[data-progress]').textContent = `${PARENTING_MILESTONES.indexOf(milestone) + 1} of ${PARENTING_MILESTONES.length}`;
     for (const row of panel.querySelectorAll('[data-level]')) {

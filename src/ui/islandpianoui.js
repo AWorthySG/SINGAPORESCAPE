@@ -5,7 +5,7 @@ import { PIANO_SCORES } from '../data/piano.js';
 import { resourceLevel } from '../data/resourcelevels.js';
 import { finishPianoLesson, islandPractised, islandSiteTile, musicStage, pianoLessonAvailable, RUSHED } from '../game/islandlife.js';
 import { islandRunXp, pianoScoreXp } from '../game/islandxp.js';
-import { islandHourText } from './islandprogressui.js';
+import { islandMinuteText } from './islandprogressui.js';
 import { pianoKeyboardHTML, pianoMidiForKey, pianoNoteName, pianoStaffHTML, pianoStaffStarts, pianoTimeSignature } from './piano-score.js';
 
 const action = (name, id) => `<button type="button" class="wm-go" data-piano-action="${id}">${name}</button>`;
@@ -102,7 +102,7 @@ export function openIslandPiano(ui, onBack = () => ui.closeModal()) {
       const cleared = islandPractised(game, 'music', `piano:${score.id}`);
       // A score pays as the stage's best tune or set does for its length (islandxp.js).
       const xp = formatNumber(Math.round(islandRunXp(game, 'music', pianoScoreXp(game, score) * (cleared ? 1 : 1.5))));
-      return `${stage.name} · About ${xp} Music XP on completion${islandHourText(game, 'music', 'piano:' + score.id)}.`;
+      return `${stage.name} · About ${xp} Music XP on completion${islandMinuteText(game, 'music', 'piano:' + score.id)}.`;
     }
 
     function nextMessage(prefix = '') {

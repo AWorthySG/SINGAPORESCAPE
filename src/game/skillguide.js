@@ -39,7 +39,7 @@ import { PERK_TRACKS, PERK_EVERY } from '../data/perks.js';
 import { SLAYER_TASKS, SLAYER_REWARDS } from '../data/slayer.js';
 import { LIFE_STAGES, LIFE_STAGES_ADV, LIFE_STAGES_WILD } from '../data/lifeskills.js';
 import { BONE_IDS, boneXp, ALTAR_XP_MULT } from '../data/bones.js';
-import { COOKING, GEM_TABLE, gemChance, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, FIRE_XP, makeXp } from './skilling.js';
+import { COOKING, GEM_TABLE, gemChance, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_MIN, TREE_LOGS_MAX, ROCK_ORES_MIN, ROCK_ORES_MAX, FIRE_XP, makeXp, PERFECT_COOK_CHANCE, ROARING_FIRE_CHANCE, bonusRecipeXp } from './skilling.js';
 import { fireSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { XP_RATE } from '../config.js';
 import { resourceXpMult } from './skillset.js';
@@ -377,13 +377,15 @@ export function recipeXpUnit(r) {
   return r.output?.qty > 1 ? 'per batch' : 'each';
 }
 
-/** XP for one action at the player's current level, before temporary bonuses,
- *  lucky rolls and the cap. A batch earns XP once regardless of its yield. */
-export function recipeActionXp(game, recipe, { tending = false } = {}) {
+/** Regular XP per action, or the expected reward including lucky rolls for
+ *  sustained comparisons. A batch earns XP once regardless of its yield. */
+export function recipeActionXp(game, recipe, { tending = false, average = false } = {}) {
   const { skill, kind, output } = recipe;
   let xp = recipe.xp || 0;
   if (kind === 'burn') {
-    xp = Math.round((xp || 40) * FIRE_XP) * fireSpecialtyRate(game, recipe.inputs[0].id, tending);
+    xp = Math.round((xp || 40) * FIRE_XP);
+    if (average) xp += ROARING_FIRE_CHANCE * (bonusRecipeXp(xp) - xp);
+    xp *= fireSpecialtyRate(game, recipe.inputs[0].id, tending);
   } else if (kind === 'orchid' || kind === 'cross') {
     // The catalogue keeps each orchid's unlock-level figure. Start from its
     // unscaled cycle instead so the current level's multiple applies once.
@@ -393,6 +395,7 @@ export function recipeActionXp(game, recipe, { tending = false } = {}) {
   } else if (kind === 'bird') {
     xp = xp * songbirdXpMult(game?.skills?.level?.(skill) || 1) * (SESSION_BASE + SESSION_ANSWER * AUTO_ANSWERS);
   } else {
+    if (average && kind === 'cook') xp += PERFECT_COOK_CHANCE * (bonusRecipeXp(xp) - xp);
     xp = makeXp(game, skill, xp, output?.id);
   }
   return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(skill, xp, 'resource') : xp * XP_RATE * resourceXpMult(skill);

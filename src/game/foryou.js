@@ -2,8 +2,8 @@
 // you section (src/ui/foryouui.js). Kept free of the DOM for the tests.
 //
 //  - Training: for each life skill, the best node or recipe at your level and
-//    its XP an hour, best first. A node's is the skill guide's (xprate.js: an
-//    hour of auto gather there, with timed casts, trees, seams, walking
+//    its XP per minute, best first. A node's is the skill guide's (xprate.js:
+//    steady auto gather there, with timed casts, trees, seams, walking
 //    and regrowth counted), so the two windows agree. Instant recipes use
 //    an explicit comparison volume. Courses quote a crossing, not a pace.
 //  - Hunting: monsters near your fight level whose race your weapon is strong
@@ -26,17 +26,18 @@ import { gearBySlot, compareGear } from './gear.js';
 import { baseGearGame } from './gearscore.js';
 import { isObtainable } from './discovery.js';
 import { nearestSource } from './encyclopedia.js';
-import { actionXp, TICKS_AN_HOUR, xpRate } from './xprate.js';
+import { actionXp, TICKS_AN_HOUR, TICKS_PER_MINUTE, xpRate } from './xprate.js';
 import { ISLAND_LIFE } from '../data/islandlife.js';
 import { ISLAND_TRADES } from '../data/islandTrades.js';
 import { islandMethods } from './islandxp.js';
 
 // Community Gardening's shared beds have a repeatable gathering rate. Seeded
-// plots grow on their own clock, so the hourly figures cover the beds only.
+// plots grow on their own clock, so the rates cover the beds only.
 const ISLAND_SKILLS = ISLAND_LIFE.map((s) => s.id);
 export const TRAIN_SKILLS = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology', 'farming', 'thieving', 'agility', 'smithing', 'cooking', 'crafting', 'fletching', 'herblore', 'firemaking', 'construction', 'wau', 'enchanting', 'tinkering', ...ISLAND_SKILLS, ...ISLAND_TRADES.map(({ id }) => id)];
-// Instant batches have no hourly limit. Keep the familiar volume as a
+// Instant batches have no fixed pace. Keep the familiar volume as a
 // comparison across recipes, labelled with its assumption wherever shown.
+export const ACTIONS_PER_MINUTE = Math.round(TICKS_PER_MINUTE * MAKE_SPEED);
 export const ACTIONS_PER_HOUR = Math.round(TICKS_AN_HOUR * MAKE_SPEED);
 const nodeSkills = new Set(Object.values(GATHER_SKILL));
 
@@ -49,26 +50,26 @@ export function xpPerHour(game, skill, xp) {
   return Math.round(each * TICKS_AN_HOUR * pace);
 }
 
-/** Rank gathering spots by estimated hourly XP and Agility by XP per crossing.
+/** Rank gathering spots by estimated XP/min and Agility by XP per crossing.
  *  `each` is the current reward, `xp` keeps the original catalogue amount.
- *  A course has no continuous pace. A recipe's xph assumes ACTIONS_PER_HOUR. */
+ *  A course has no continuous pace. A recipe's xpm assumes ACTIONS_PER_MINUTE. */
 export function trainingFor(game, skill, n = 2) {
   const lvl = game?.skills?.level?.(skill) || 1;
-  // An island skill's activities: an hour of each at its paced length (islandxp.js), as its panel shows it.
+  // Manual island practice at the paced length shown in its panel.
   if (ISLAND_SKILLS.includes(skill)) {
-    return islandMethods(game, skill).filter((m) => m.level <= lvl).sort((a, b) => b.perHour - a.perHour || b.level - a.level).slice(0, n)
-      .map((m) => ({ skill, name: m.name, level: m.level, xp: m.xp, each: m.xp, xph: Math.round(m.perHour), rough: false, island: true, regions: [] }));
+    return islandMethods(game, skill).filter((m) => m.level <= lvl).sort((a, b) => b.perMinute - a.perMinute || b.level - a.level).slice(0, n)
+      .map((m) => ({ skill, name: m.name, level: m.level, xp: m.xp, each: m.xp, xpm: m.perMinute, xph: Math.round(m.perHour), rough: false, island: true, regions: [] }));
   }
   const out = [];
   const gather = gatherSources(skill === 'fishing' ? game : null).filter((s) => s.skill === skill && s.level <= lvl && s.xp > 0);
   for (const s of gather) {
-    // Use the same hourly estimate and active tackle as the guide.
+    // Use the same estimate and active tackle as the guide.
     const r = xpRate(game, s);
     // A course obstacle cannot be repeated until the lap is done. Sources
     // such as raincaps after a shower shouldn't displace repeatable brews.
     if (!r && skill !== 'agility') continue;
     out.push({ skill, name: s.spot && s.spot !== s.name ? `${s.name} (${s.spot})` : s.name, level: s.level, xp: s.xp,
-      each: actionXp(game, s), xph: r ? Math.round(r.perHour) : null, rough: !r, objIds: s.objIds, npcId: s.npcId, regions: s.objIds ? regionsOf(game, s.objIds) : [] });
+      each: actionXp(game, s), xpm: r?.perMinute ?? null, xph: r ? Math.round(r.perHour) : null, rough: !r, objIds: s.objIds, npcId: s.npcId, regions: s.objIds ? regionsOf(game, s.objIds) : [] });
   }
   if (!out.length && skill !== 'farming') {
     for (const r of recipesFor(skill)) {
@@ -76,12 +77,15 @@ export function trainingFor(game, skill, n = 2) {
       const each = recipeActionXp(game, r);
       // A bonfire lights once. Every further log feeds the same fire.
       const repeat = r.kind === 'burn' ? recipeActionXp(game, r, { tending: true }) : each;
-      const xph = Math.round(repeat === each ? each * ACTIONS_PER_HOUR : each + repeat * (ACTIONS_PER_HOUR - 1));
-      out.push({ skill, name: recipeLabel(r), level: r.level, xp: r.xp, each, repeat, xph, rough: true, objIds: r.stations.length ? r.stations : null,
+      const first = r.kind === 'burn' || r.kind === 'cook' ? recipeActionXp(game, r, { average: true }) : each;
+      const next = r.kind === 'burn' ? recipeActionXp(game, r, { average: true, tending: true }) : first;
+      const batch = (count) => first === next ? first * count : first + next * (count - 1);
+      out.push({ skill, name: recipeLabel(r), level: r.level, xp: r.xp, each, repeat,
+        xpm: batch(ACTIONS_PER_MINUTE), xph: Math.round(batch(ACTIONS_PER_HOUR)), rough: true, objIds: r.stations.length ? r.stations : null,
         regions: r.stations.length ? regionsOf(game, r.stations) : [], recipe: r, inputs: r.inputs });
     }
   }
-  const rank = skill === 'agility' ? 'each' : 'xph';
+  const rank = skill === 'agility' ? 'each' : 'xpm';
   out.sort((a, b) => b[rank] - a[rank] || b.level - a.level);
   // One spot per node kind.
   const seen = new Set(), pick = [];

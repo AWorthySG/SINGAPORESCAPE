@@ -21,7 +21,7 @@ import {
 import { regionList, regionInfo } from '../src/game/regioninfo.js';
 import { regionPageHTML, regionListHTML } from '../src/ui/regionui.js';
 import { addRep } from '../src/game/reputation.js';
-import { TRAIN_SKILLS, trainingFor, xpPerHour, ACTIONS_PER_HOUR, preyFor, myWeaponType, gearUpgrades } from '../src/game/foryou.js';
+import { TRAIN_SKILLS, trainingFor, xpPerHour, ACTIONS_PER_MINUTE, preyFor, myWeaponType, gearUpgrades } from '../src/game/foryou.js';
 import { bestIslandMethod } from '../src/game/islandxp.js';
 import { actionXp, TICKS_AN_HOUR, xpRate } from '../src/game/xprate.js';
 import { gatherSources, recipeActionXp } from '../src/game/skillguide.js';
@@ -380,7 +380,7 @@ test('the Compendium covers the newer systems, and each boss mechanic has its ow
 });
 
 // ---------------- For you ----------------
-test('For you shows current XP per action and only quotes hourly rates with a pace', () => {
+test('For you shows current XP per action and only quotes minute rates with a pace', () => {
   const g = newGame();
   for (const skill of TRAIN_SKILLS) {
     const [s] = trainingFor(g, skill, 1);
@@ -389,12 +389,15 @@ test('For you shows current XP per action and only quotes hourly rates with a pa
     // Each recommendation must quote a reward at the current level.
     const src = gatherSources().find((x) => x.skill === skill && x.level === s.level && x.name === s.name.replace(/ \(.*\)$/, ''));
     // An island skill's best activity: its panel's figure (islandxp.js, paced).
-    if (s.island) assert.equal(s.xph, Math.round(bestIslandMethod(g, skill).perHour), `${skill}: the island panel's figure`);
-    else if (s.recipe) assert.equal(s.xph, Math.round(recipeActionXp(g, s.recipe) * ACTIONS_PER_HOUR), `${skill}: an hour of makes`);
-    else if (s.rough) assert.equal(s.xph, null, `${skill}: crossing with no repeatable pace`);
-    else assert.equal(s.xph, Math.round(xpRate(g, src).perHour), `${skill}: the guide's figure`);
+    if (s.island) assert.equal(s.xpm, bestIslandMethod(g, skill).perMinute);
+    else if (s.recipe) {
+      const first = recipeActionXp(g, s.recipe, { average: true });
+      const repeat = recipeActionXp(g, s.recipe, { average: true, tending: true });
+      assert.ok(Math.abs(s.xpm / (first + repeat * (ACTIONS_PER_MINUTE - 1)) - 1) < 1e-10);
+    } else if (s.rough) assert.equal(s.xpm, null, 'crossing with no repeatable pace');
+    else assert.equal(s.xpm, xpRate(g, src).perMinute);
     assert.equal(s.each, s.island ? s.xp : s.recipe ? recipeActionXp(g, s.recipe) : actionXp(g, src));
-    if (s.xph != null) assert.ok(s.xph > 0);
+    if (s.xpm != null) assert.ok(s.xpm > 0);
   }
   assert.equal(trainingFor(g, 'woodcutting', 1)[0].rough, false, 'a tree: the guide\'s figure');
   assert.equal(trainingFor(g, 'smithing', 1)[0].rough, true, 'a recipe: rough');
@@ -404,11 +407,12 @@ test('For you shows current XP per action and only quotes hourly rates with a pa
   const low = trainingFor(g, 'mining', 1)[0];
   g.skills.xp.mining = xpForLevel(60);
   const high = trainingFor(g, 'mining', 1)[0];
-  assert.ok(high.xph > low.xph && high.level >= low.level);
+  assert.ok(high.xpm > low.xpm && high.level >= low.level);
   // Its line says which kind of figure it is.
   const html = forYouHTML(g);
-  assert.match(html, /≈ [\d.,]+[KMB]? xp\/h/);
-  assert.match(html, /xp\/h at 7,500 (crafts|batches)/);
+  assert.match(html, /≈ [\d.,]+[KMB]? XP\/min/);
+  assert.match(html, /XP\/min at 125 (crafts|batches)/);
+  assert.doesNotMatch(html, /xp\/h|hourly examples/i);
   assert.doesNotMatch(html, /up to ~/);
   g.skills.xp.mining = xpForLevel(LIFE_MAX_LEVEL);
   assert.match(forYouHTML(g), /Mining<\/span> 30,000 <small>Max level · XP capped/);
@@ -422,18 +426,21 @@ test('For you counts crossing and log bonuses once and recommends repeatable bre
   // Course scaling stops at 99 and the post-99 rate doubles by level 249.
   const perCrossing = crossing.xp * (5 / 16) * (1 + 99 / 10) * 2 * XP_RATE;
   assert.ok(Math.abs(crossing.each - perCrossing) < 1e-6);
-  assert.equal(crossing.xph, null);
+  assert.equal(crossing.xpm, null);
 
   g.jobClass = 'berserker';
   g.skills.xp.firemaking = xpForLevel(ITEMS.oak_logs.firemaking);
   const oak = trainingFor(g, 'firemaking', Infinity).find((s) => s.inputs[0].id === 'oak_logs');
   const perLog = Math.round(ITEMS.oak_logs.fmXp * 1.25) * 1.25;   // fire bonus, then hardwood specialty
-  assert.equal(oak.xph, xpPerHour(g, 'firemaking', perLog));
+  const base = Math.round(ITEMS.oak_logs.fmXp * 1.25);
+  const roar = (.9 * base + .1 * Math.round(1.5 * base)) / base;
+  assert.equal(oak.each, g.skills.xpAtLevel('firemaking', perLog, 'resource'));
+  assert.ok(Math.abs(oak.xpm / (oak.each * roar * ACTIONS_PER_MINUTE) - 1) < 1e-10);
 
   g.jobClass = 'zealot';
   const fire = trainingFor(g, 'firemaking', Infinity).find((s) => s.inputs[0].id === 'oak_logs');
   assert.ok(Math.abs(fire.repeat - fire.each * 1.25) < 1e-6);
-  assert.equal(fire.xph, Math.round(fire.each + fire.repeat * (ACTIONS_PER_HOUR - 1)));
+  assert.ok(Math.abs(fire.xpm / ((fire.each + fire.repeat * (ACTIONS_PER_MINUTE - 1)) * roar) - 1) < 1e-10);
 
   g.jobClass = 'priest';
   g.skills.xp.herblore = xpForLevel(POTIONS.healing_potion.level);
@@ -462,7 +469,7 @@ test('For you finds prey your weapon is strong against near your level, and gear
   assert.equal(new Set(ups.map((u) => u.slot)).size, ups.length, 'one per slot');
   const html = forYouHTML(g);
   assert.match(html, /Train your skills/);
-  assert.match(html, /xp\/h/);
+  assert.match(html, /XP\/min/);
   assert.match(html, /Gear you could wear now/);
   assert.ok(!/undefined|NaN/.test(html));
 });

@@ -623,7 +623,7 @@ test('Community Gardening combines every seed and shared bed in one searchable l
   assert.equal(list('next').total, entries.filter((e) => e.level > g.skills.level('farming')).length);
   assert.match(list('all', ITEMS.sugarcane.name).html, /data-go="coffee_garden"/);
   assert.match(list('all', 'chilli seed').html, /data-item="chilli_seed"/);
-  assert.doesNotMatch(list('crops').html, /data-pick=|xp\/hr/);
+  assert.doesNotMatch(list('crops').html, /data-pick=|XP\/min/);
   g.inventory.add('chilli_seed', 1);
   assert.match(list('now').html, /data-plant="chilli_seed"/);
   g.inventory.remove('chilli_seed', g.inventory.count('chilli_seed'));

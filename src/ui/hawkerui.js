@@ -5,11 +5,12 @@
 //          and a Serve button.
 //   Wok    the signature dishes you cook at the stall (the shared recipe menu).
 //   Menu   what customers can order, level by level: the price, the XP a serve
-//          and the XP an hour with auto-serve.
+//          and the XP per minute with auto-serve.
 // Redraws on the game's 'hawker' event. Does nothing without a DOM.
+import { previewXpRate } from '../game/playbalance.js';
 import { setGameTimeout } from '../core/loop-controller.js';
 import { getItem } from '../data/items.js';
-import { formatNumber } from '../core/utils.js';
+import { formatNumber, shortNumber } from '../core/utils.js';
 import { itemIconSVG, playIconHTML, skillIconSVG } from '../render/icons.js';
 import { townArtSrc } from '../render/sprites.js';
 import { ORDERS, STALL_RENT, VIP_LEVEL, SERVICE } from '../data/hawkering.js';
@@ -18,7 +19,6 @@ import { itemSourceButtonHTML, openItemSourceFromButton } from './skillguideui.j
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const TABS = [{ id: 'stall', name: 'Stall' }, { id: 'wok', name: 'Wok' }, { id: 'menu', name: 'Menu' }];
-const short = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : formatNumber(Math.round(n)));
 const stars = (n) => '★'.repeat(Math.floor(n)) + (n % 1 ? '½' : '') + '☆'.repeat(5 - Math.ceil(n));
 const portrait = (id) => {
   const src = townArtSrc(id);
@@ -53,17 +53,17 @@ function stallHTML(game) {
 
 function menuHTML(game) {
   const h = game.hawker, lvl = h.level;
-  const dishesPerHour = h.autoDishesPerTick() * (3600000 / TICK_MS);
+  const dishesPerMinute = h.autoDishesPerTick() * (60000 / TICK_MS);
   const rows = ORDERS.map((o) => {
     const locked = o.level > lvl, each = game.skills.xpAtLevel('hawkering', h.xpFor(o.id), 'resource'), have = h.have(o.id);
     return `<div class="sgx-spot${locked ? ' locked' : ''}"><span class="sgx-spot-ic">${itemIconSVG(o.id, 30)}<span class="sgx-spot-lv">${locked ? '&#128274;' : ''}${o.level}</span></span>`
       + `<span class="sgx-spot-txt"><b>${itemSourceButtonHTML(o.id, getItem(o.id).name)}</b><small>${formatNumber(h.price(o.id))} coins + tip · you have ${formatNumber(have)}</small>`
-      + `<small>${locked ? `Needs Hawkering ${o.level}` : `+${short(each)} XP per dish · ~${short(each * dishesPerHour)} XP/hr on auto-serve`}</small></span></div>`;
+      + `<small>${locked ? `Needs Hawkering ${o.level}` : `+${shortNumber(Math.round(each))} XP per dish · ≈ ${shortNumber(Math.round(previewXpRate(game, 'hawkering', each * dishesPerMinute)))} XP/min on auto-serve`}</small></span></div>`;
   }).join('');
   const svc = (s) => `${s.counters} counters, a serve every ${(s.ticks * TICK_MS / 1000).toFixed(1)}s`;
   const next = SERVICE.find((s) => s.level > lvl);
   return `<div class="modal-hint">Customers order the best dish you have that your level allows (pack and bank). VIP regulars come by from level ${VIP_LEVEL} with special orders and big tips.`
-    + ` Current service runs at ${svc(h.service())}.${next ? ` Level ${next.level} unlocks ${svc(next)}.` : ''} Hourly estimates assume a steady queue for one fully stocked dish and include Quick hands and VIP double orders when unlocked.</div>`
+    + ` Current service runs at ${svc(h.service())}.${next ? ` Level ${next.level} unlocks ${svc(next)}.` : ''} Rates assume a steady queue for one fully stocked dish and include Quick hands and VIP double orders when unlocked. XP/min includes current golden hours, rested XP and Focus.</div>`
     + `<div class="sgx-spots">${rows}</div>`;
 }
 
