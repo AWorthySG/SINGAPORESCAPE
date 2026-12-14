@@ -63,6 +63,41 @@ function drawingWorkerState(worker, active, fallback) {
 }
 const duration = n => n < 1000 ? ms(n) : n < 60000 ? (n / 1000).toFixed(1) + ' s'
   : Math.floor(n / 60000) + ' min ' + Math.floor(n % 60000 / 1000) + ' s';
+
+function sessionRows(row, metrics) {
+  const { activeMs = 0, count, first, latest, slowest } = metrics?.trends || {};
+  row('Active time sampled', duration(activeMs));
+  if (count >= 2) {
+    const compare = (key, format) => format(first[key]) + ' → ' + format(latest[key]);
+    const fps = n => n.toFixed(1);
+    const target = n => n == null ? 'Varied' : n ? n + ' FPS' : 'Native';
+    row('Frame rate', compare('fps', fps) + ' FPS');
+    row('Frame target', compare('target', target));
+    if (first.target != null && first.target === latest.target) {
+      const percent = Math.round((latest.fps / first.fps - 1) * 100);
+      row('Frame rate change', (percent > 0 ? '+' : '') + percent + '%');
+    }
+    row('World update · average', compare('update', ms));
+    row('Drawing · average', compare('draw', ms));
+    row('Stutters per minute', compare('stuttersPerMinute', n => n.toFixed(1)));
+    row('Time in slow frames', compare('stutterMs', duration));
+    row('Longest stutter', compare('longest', n => n ? duration(n) : 'None'));
+    if (first.heapMiB != null && latest.heapMiB != null) {
+      const delta = latest.heapMiB - first.heapMiB;
+      row('JS memory change', (delta > 0 ? '+' : '') + delta + ' MiB');
+    } else row('JS memory change', 'Unavailable');
+    row('Slowest minute of last ' + count, fps(slowest.fps) + ' FPS');
+  } else row('Minute comparison', 'Needs two active minutes');
+  const returns = metrics?.recoveries;
+  if (returns) {
+    row('Focus to first draw', duration(returns.last));
+    if (returns.count > 1) {
+      row('Last ' + returns.count + ' returns · average', duration(returns.mean));
+      row('Slowest return', duration(returns.peak));
+    }
+  }
+}
+
 const LOAD = ['Normal', 'Lighter scenery', 'Reduced resolution', '30 FPS protection'];
 const patterns = {
   hud: ['Interface updates', 'Several interface updates took time in the same frame. Automatic graphics can spread less urgent updates across frames.'],
@@ -127,6 +162,11 @@ export function showDesktopPerformance(ui) {
       </details>
       <details><summary>HUD, monsters &amp; gathering</summary><dl data-session></dl>
         <p>Recent HUD draws and monster updates can overlap other timings. Passive gathering uses a lower frame rate to save power.</p>
+      </details>
+      <details><summary>Session trends</summary>
+        <p>First → latest full minute of active play. Pauses and deliberately slower drawing are excluded. Window returns have separate timings.</p>
+        <dl data-trends></dl>
+        <p>Memory estimates can change as the browser frees space. These figures stay on this device until you reload or close the game.</p>
       </details>
       <details><summary>Recent stutters</summary>
         <p>The summary uses up to 12 slow frames from the last minute. Several activities can coincide. History stays on this device for this session.</p>
@@ -195,6 +235,8 @@ export function showDesktopPerformance(ui) {
       row('Gathering work · 95% within', ms(metrics.gatherWork.p95));
       row('Longest gathering frame gap', ms(metrics.gatherInterval.peak));
     } else row('Passive gathering', 'No samples yet');
+    list = panel.querySelector('[data-trends]');
+    sessionRows(row, metrics);
     list = panel.querySelector('[data-hitches]');
     const history = game.performanceStats?.hitches;
     if (resume) {

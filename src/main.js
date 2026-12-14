@@ -569,6 +569,7 @@ game.bus.on('storyscene', redraw);
 
 let playFrom = -1;
 let nextQuietDraw = 0;
+let previousActiveDraw = false;
 function frame(gameTime, dt, elapsed, stamp) {
   if (background.running) return;
   ui.pollController?.(movepad, !title.active);
@@ -697,12 +698,15 @@ function frame(gameTime, dt, elapsed, stamp) {
     if (!title.active && game.tickCount !== bossFxTick && !bossFxAsked()) { bossFxTick = game.tickCount; if (bossFxDue(game)) preloadBossFx(); }
     // Let decoration go before lowering resolution, and recover both only
     // after the game's work and its frame intervals have settled.
-    if (judge && drewWorld && !conserving && !game.photoMode) {
+    const activeDraw = judge && !conserving && !game.photoMode;
+    if (activeDraw && drewWorld) {
       const work = now() - t;
       let loadingSpike = false;
       if (drawInterval > 0 && drawInterval <= 1000) {
-        stats.frame(p1 - p0, p3 - p2);
         loadingSpike = stats.hitches.sample(game, renderer._npcsInView?.length ?? 0, drawInterval, p1 - p0, p3 - p2, worldInCombat, p3);
+        // Both ends of a trend interval must be active, including when
+        // unlimited refresh and a deliberately quiet backdrop share rate 0.
+        stats.frame(p1 - p0, p3 - p2, previousActiveDraw && !returningFrame ? drawInterval : 0, rate);
       }
       cadence.record(game, gameTime, drawInterval, work, loadingSpike);
       if (!loadingSpike) {
@@ -710,6 +714,7 @@ function frame(gameTime, dt, elapsed, stamp) {
         setTrim(governor.frame(work, t, rate ? drawInterval : elapsed));
       }
     }
+    if (drewWorld) previousActiveDraw = activeDraw && !returningFrame;
     if (ph) {
       if (!animated || title.active || quiet || backdrop) ph.resetFrameGap();
       else if (drewWorld) ph.frame(t, p1 - p0, p3 - p2);   // leave the readout's own work out of the timing

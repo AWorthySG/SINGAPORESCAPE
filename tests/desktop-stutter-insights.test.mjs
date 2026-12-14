@@ -47,3 +47,41 @@ test('window return measurements keep only recent waits, separate from elapsed g
   assert.equal(stats.read(0, 71100).resume.source, 'server');
   assert.equal(stats.read(0, 71100).resume.waitMs, null);
 });
+
+test('minute comparisons use active draws and the original stutter classifications', () => {
+  const stats = new PerformanceStats();
+  for (let i = 0; i < 3000; i++) stats.frame(1, 4, 20, 60);
+  stats.returned({ waitMs: 240, awayMs: 900000 }, 960000);
+  stats.returnDraw(960010, 900000, 2);
+  stats.returnDraw(960050, 40, 2);
+  stats.gathering(66, 5);
+  stats.frame(1, 4, 0);
+  stats.frame(1, 4, 1500);
+  for (let i = 0; i < 2396; i++) stats.frame(3, 6, 25, 60);
+  stats.hitches.sample(game, 5, 100, 3, 6, true, 1024000);
+  stats.frame(3, 6, 100, 60);
+  const { trends, recoveries } = stats.read(0, 1024001);
+  assert.equal(trends.activeMs, 120000);
+  assert.equal(trends.count, 2);
+  assert.equal(trends.first.fps, 50);
+  assert.equal(trends.latest.fps, 2397 / 60);
+  assert.equal(trends.latest.update, 3);
+  assert.equal(trends.latest.draw, 6);
+  assert.equal(trends.latest.stuttersPerMinute, 1);
+  assert.equal(trends.latest.stutterMs, 100);
+  assert.equal(trends.latest.longest, 100);
+  assert.equal(recoveries.count, 1);
+  assert.equal(recoveries.last, 250);
+});
+
+test('the rolling hour keeps the opening minute after it has left the history', () => {
+  const stats = new PerformanceStats();
+  for (let i = 0; i < 60; i++) stats.frame(3, 4, 1000, 30);
+  for (let i = 0; i < 120 * 60; i++) stats.frame(1, 2, 500, 60);
+  const { trends } = stats.read(0);
+  assert.equal(trends.count, 60);
+  assert.equal(trends.first.target, 30);
+  assert.equal(trends.slowest.fps, 2);
+  assert.equal(trends.latest.target, 60);
+  assert.equal(trends.activeMs, 61 * 60000);
+});
