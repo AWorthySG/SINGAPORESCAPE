@@ -19,7 +19,7 @@
 //   const at = step.pick(() => search());          // a pure search's answer
 //   step.run(() => decideAndApply(), (list) => apply(list));   // search and change together
 //
-// Safe by construction:
+// Kept safe:
 //  - Without a recording (tests, `npm start`, an unprepared island) every step
 //    just searches, as before.
 //  - The recording names PLACEMENT_VERSION and a fingerprint of the terrain
@@ -30,6 +30,9 @@
 //    changes shape; the publish build rewrites the recording anyway.
 //  - A recording that ran short (it never should) gives "nothing found"
 //    rather than failing, and finishPlacements reports it.
+//  - Anything a search leaves behind that other code reads later (a cache, a
+//    flood fill) must be left behind when replaying too: habitats.js makes its
+//    water and cover maps, trainingSites.js keeps what its flood fills need.
 
 export const PLACEMENT_VERSION = 1;
 
