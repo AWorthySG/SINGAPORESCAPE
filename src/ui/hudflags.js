@@ -40,10 +40,10 @@ export function panelFlags(panel) {
   // While a phone's sheet slides shut, its copy (sheetCloseGhost, motion.js)
   // still shows the open sheet just after it: the HUD keeps the open sheet's
   // layout until the copy has gone (it calls this again then), whether or not
-  // the panel itself has opened again meanwhile.
+  // the panel itself has opened again meanwhile. (Copies stack up behind each
+  // other if the sheet is shut again before the last one has gone.)
   const sheets = [panel];
-  const ghost = panel.nextElementSibling;
-  if (ghost?.classList?.contains?.('sheet-ghost')) sheets.push(ghost);
+  for (let c = panel.nextElementSibling; c?.classList?.contains?.('sheet-ghost'); c = c.nextElementSibling) sheets.push(c);
   const open = (cls) => sheets.some((p) => !p.classList.contains('collapsed') && (!cls || p.classList.contains(cls)));
   hudFlag('panel-open', open());
   hudFlag('panel-wide', open('wide'));
