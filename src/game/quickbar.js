@@ -193,7 +193,7 @@ function startKeeping(game) {
 export function lifeShortcutPlan(game, skill) {
   const check = (hint, detail, action = 'See requirements') => ({ action, blocked: true, hint, detail });
   const carried = (id) => `${getItem(id).name} ×${game.inventory.count(id).toLocaleString('en-GB')}`;
-  if (skill === 'parenting') return { action: 'Open guide', hint: 'Care for your baby while you travel' };
+  if (skill === 'parenting') return { action: 'Open guide', hint: game.parenting?.decisionDue ? 'Choose a family plan to restore full XP' : 'Care for your baby while you travel' };
   if (ISLAND_BY_ID[skill]) return { action: 'Open guide', hint: ISLAND_BY_ID[skill].desc };
   if (skill === 'farming') {
     const patch = patchPlan(game);
@@ -392,7 +392,8 @@ function gatherPlan(game, skill) {
 }
 
 function autoChoice(game, skill) {
-  if (skill === 'parenting') return { action: 'Auto-care', hint: 'Meet each request while you train or explore.', detail: 'No supplies needed.' };
+  if (skill === 'parenting') return { action: 'Auto-care', hint: 'Meet each request while you train or explore.',
+    detail: game.parenting?.decisionDue ? '25% XP until you choose a plan in Skills → Parenting.' : 'Free care. Only you can spend coins on family plans.' };
   if (ISLAND_BY_ID[skill]) return islandAutoPlan(game, skill);
   if (PICK_SKILLS.has(skill)) return gatherPlan(game, skill);
   if (skill === 'hawkering') {

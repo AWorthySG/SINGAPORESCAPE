@@ -1224,6 +1224,113 @@ body.menu-big #game-root #modal-body .wm-chip { white-space: normal; overflow-wr
 #game-root #modal-body .nursery li b { display: block; color: var(--mg-petrol); }
 #game-root #modal-body .nursery li.reached b::before { content: '✓ '; }
 #game-root #modal-body .nursery li[aria-current="step"] { background: var(--mg-mint-soft); border-radius: 8px; }
+#game-root #modal-body .nursery [data-care].planned {
+  box-shadow: inset 0 0 0 3px #e8ad45, var(--mg-lift);
+}
+#game-root #modal-body .nursery-family {
+  min-width: 0;
+  border: 2px solid var(--mg-ink);
+  border-radius: 16px;
+  background: var(--mg-cream);
+  box-shadow: var(--mg-lift);
+}
+#game-root #modal-body .nursery-family header {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: 14px 14px 0 0;
+  background: var(--mg-strip);
+  color: var(--mg-on-petrol);
+}
+#game-root #modal-body .nursery-family header small {
+  color: var(--mg-on-petrol-soft);
+  font: 800 var(--fs-cap) / 1.25 var(--font);
+}
+#game-root #modal-body .nursery-family header b { font: 950 var(--fs-md) / 1.14 var(--font); }
+#game-root #modal-body .nursery-story,
+#game-root #modal-body .nursery-options,
+#game-root #modal-body .nursery-review:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+#game-root #modal-body .nursery-story { padding: 12px; }
+#game-root #modal-body .nursery-budget,
+#game-root #modal-body .nursery-rewards,
+#game-root #modal-body .nursery-review > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .nursery-budget {
+  font-size: var(--fs-xs);
+  font-weight: 900;
+}
+#game-root #modal-body .nursery .nursery-wait {
+  border-inline-start: 4px solid #ca8422;
+  background: var(--mg-gold-soft);
+  padding: 7px 10px;
+  border-radius: 6px;
+}
+#game-root #modal-body .nursery-plan,
+#game-root #modal-body .nursery button[data-plan] {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 5px 10px;
+  align-items: center;
+  text-align: start;
+  padding: 9px;
+}
+#game-root #modal-body .nursery-plan { grid-template-columns: 32px minmax(0, 1fr); padding: 0; }
+#game-root #modal-body .nursery button[data-plan][aria-pressed="true"] {
+  background: var(--mg-mint-soft);
+  box-shadow: inset 0 0 0 2px var(--mg-petrol), var(--mg-lift);
+}
+#game-root #modal-body .nursery button[data-plan] small {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--mg-petrol);
+  font: 800 var(--fs-xs) / 1.2 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .nursery-award {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 10px;
+  background: var(--mg-sky-soft);
+  color: var(--mg-ink);
+  font: 900 var(--fs-cap) / 1.3 var(--font);
+}
+#game-root #modal-body .nursery-award[data-focus="combat"] { background: var(--mg-rose-soft); }
+#game-root #modal-body .nursery-award[data-focus="gathering"] { background: var(--mg-mint); }
+#game-root #modal-body .nursery-review {
+  padding: 11px;
+  background: var(--mg-cream-hi);
+  border: 2px dashed var(--mg-petrol);
+  border-radius: 14px;
+  scroll-margin: 12px;
+}
+#game-root #modal-body .nursery-review [data-remaining] { color: var(--mg-petrol); font-weight: 900; }
+#game-root #modal-body .nursery-review [data-remaining].short { color: var(--mg-rose); }
+#game-root #modal-body .nursery-review button { justify-content: center; padding: 9px; flex: 1 1 auto; max-width: 100%; }
+#game-root #modal-body .nursery-review [data-pay] { background: var(--mg-mint); flex-grow: 2; }
+#game-root #modal-body .nursery-review [data-pay][aria-disabled="true"] { background: var(--mg-locked); }
+#game-root #modal-body .nursery-memory {
+  padding: 9px;
+  border-radius: 10px;
+  background: var(--mg-mint-soft);
+  color: var(--mg-petrol);
+}
+#game-root #modal-body .nursery [data-memories] > p { margin-bottom: 10px; }
+#game-root #modal-body .nursery [data-memories] li p { margin-top: 4px; }
+@container (max-width: 470px) {
+  #game-root #modal-body .nursery-story { padding: 9px; }
+  #game-root #modal-body .nursery button[data-plan] { grid-template-columns: 32px minmax(0, 1fr); }
+  #game-root #modal-body .nursery [data-plan] svg { grid-row: span 2; }
+  #game-root #modal-body .nursery [data-plan] .nursery-award { grid-column: 2; justify-self: start; }
+}
 @container (max-width: 405px) {
   #game-root #modal-body .nursery-scene { gap: 8px; padding: 10px; }
   #game-root #modal-body .nursery button[data-care] { flex-basis: 28%; }

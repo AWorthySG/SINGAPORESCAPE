@@ -59,7 +59,11 @@ export class Skills {
     if (id === 'strength') id = 'attack';
     if (!(id in this.xp)) return 0;   // as addXp: no such skill, nothing gained
     const mult = source === 'resource' ? resourceXpMult(id) : 1;
-    return amount * XP_RATE * this.lifeXpMult(id) * mult;
+    // Family memories add percentage points within a training group.
+    // Keep previews, manual actions and background gains on one formula.
+    const group = id === 'agility' && this.agilityOnly() ? 'combat' : SKILL_BY_ID[id]?.group;
+    const family = this.familyBonuses?.[group] || 0;
+    return amount * XP_RATE * this.lifeXpMult(id) * mult * (1 + family / 100);
   }
 
   /** Add experience; fires events; returns the XP really added (after the

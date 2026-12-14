@@ -31,7 +31,7 @@ import { ELEMENTS, SPELLS, ELEMENT_MATCHUP } from './magic.js';
 import { PRAYERS, BLESSING_SLOT_LADDER, FAITH_BASE, FAITH_GAIN, burstPower, STACK_SHARE, STACK_CAP } from './prayers.js';
 import { SKILLS, SKILL_BY_ID } from './skills.js';
 import { RECLAIM_SITES } from './freeganism.js';
-import { CARE_ACTIONS, CARE_MATCH_BONUS, PARENTING_MILESTONES } from './parenting.js';
+import { CARE_ACTIONS, CARE_MATCH_BONUS, FAMILY_CHAPTERS, PARENTING_MILESTONES } from './parenting.js';
 import { SKILL_HOURS, GOLDEN_HOUR_XP } from './skillhours.js';
 import { SKILL_UNLOCKS, UNLOCK_LEVELS, UNLOCK_TOP_MULT, GATHER_CONSUMABLES } from './unlocks.js';
 import { MAX_LEVEL, LIFE_MAX_LEVEL, towardTop } from './xp.js';
@@ -1143,6 +1143,11 @@ export const CHAPTERS = [
             () => ({ table: { head: ['Activity', 'What to do'], rows: CARE_ACTIONS.map((a) => [a.name, a.detail]) } }),
             'Turn on **Auto-care** to follow the routine while you explore, gather or fight. Turn it off to choose activities yourself. The **Care journal** counts each activity, and the **Milestones** list records the moments you share.',
             'Each milestone raises the base XP of all five activities. The care buttons show the XP at your level before temporary boosts.',
+            { heading: 'Family decisions' },
+            'From **level 40**, you can make ten decisions in order. Each offers three plans. Confirming one spends coins from your bag and closes the other two choices permanently. Auto-care never chooses or pays.',
+            'While a decision is waiting, free care earns **25% of normal Parenting XP**. Choosing restores full XP. Do the activity in the plan two to six times, yourself or with Auto-care. It counts even when Baby requests something else.',
+            'Completing a plan adds a memory and **+1% XP** to the chosen group. Focus on Combat, Gathering or Production, or spread the ten bonuses across them. Five Gathering memories, for example, give +5% Gathering XP. You can finish plans even at the Parenting level cap.',
+            () => ({ table: { head: ['Level', 'Decision', 'Coins'], rows: FAMILY_CHAPTERS.map(c => [num(c.level), c.title, num(c.options[0].cost) + '–' + num(c.options.at(-1).cost)]) } }),
             () => ({ table: { head: ['Level', 'Milestone', 'Memory'], rows: PARENTING_MILESTONES.map((m) => [num(m.level), m.name, m.detail]) } }),
           ] : []),
           ...(s.id === 'freeganism' ? [
