@@ -65,6 +65,8 @@ const duration = n => n < 1000 ? ms(n) : n < 60000 ? (n / 1000).toFixed(1) + ' s
   : Math.floor(n / 60000) + ' min ' + Math.floor(n % 60000 / 1000) + ' s';
 const LOAD = ['Normal', 'Lighter scenery', 'Reduced resolution', '30 FPS protection'];
 const patterns = {
+  hud: ['Interface updates', 'Several interface updates took time in the same frame. Automatic graphics can spread less urgent updates across frames.'],
+  monsters: ['Monster updates', 'Monster updates took a large share of slow frames. Automatic graphics can delay map and artwork preparation during busy fights.'],
   simulation: ['World updates', 'World updates took extra time during slow frames. Compare a quiet area with a crowded fight.'],
   drawing: ['Drawing', 'Drawing took extra time during slow frames. Try Lightweight under World resolution or use Automatic graphics.'],
   save: ['Saving', 'Slow frames overlapped local saves. Compare the save times below with your frame times. Keep this character open in one tab.'],
@@ -209,8 +211,10 @@ export function showDesktopPerformance(ui) {
     }
     row('Stutters this session', history?.count ?? 0);
     if (history) {
-      const relief = ['pack', 'detail', 'memory'].filter(key => history.easing(key));
-      if (relief.length) row('Temporary adjustments', relief.join(' · '));
+      const relief = { pack: 'Slower downloads', detail: 'Lighter effects', memory: 'Smaller art cache',
+        hud: 'Staggered HUD', monsters: 'Delayed map preparation' };
+      const active = Object.keys(relief).filter(key => history.easing(key));
+      if (game.graphicsProfile === 'automatic' && active.length) row('Temporary adjustments', active.map(key => relief[key]).join(' · '));
       for (const h of history.samples) {
         const detail = h.save >= 3 ? 'save ' + ms(h.save) : h.visible + ' visible';
         row(h.events.join(' · '), ms(h.ms) + ' · ' + detail);

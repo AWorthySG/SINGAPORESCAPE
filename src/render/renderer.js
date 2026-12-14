@@ -455,7 +455,8 @@ export class Renderer {
     // Even the smallest budget still lets the first missing picture bake.
     const rasterTargetHz = game.worldFrameTarget || (game.desktopDisplay ? 120 : 60);
     const rasterPeriodMs = 1000 / Math.max(60, rasterTargetHz);
-    const spriteBudgetMs = constrained ? 1.5 : lightFrame ? (game.fxTrim || game.lowFx ? 2 : 3) : 6;
+    const busyTicks = automatic && !game.photoMode && game.performanceStats?.hitches?.easing('monsters', frameStart);
+    const spriteBudgetMs = busyTicks ? 1 : constrained ? 1.5 : lightFrame ? (game.fxTrim || game.lowFx ? 2 : 3) : 6;
     bakeBudget.frame(Math.min(spriteBudgetMs, rasterPeriodMs * .36));
     const cam = game.camera;
     const rawDt = this._lastT ? timeMs - this._lastT : 0;   // (unclamped: the depth guard tells hitches apart)
@@ -1244,7 +1245,7 @@ export class Renderer {
     trimSpriteArt(constrained || !game.desktopDisplay, performance.now() + .5 < spareUntil);
     if (performance.now() >= spareUntil) return;
     const destination = this._warmTravelTile();
-    if (!destination && (fighting || game.desktopEco || !canPredict(game))) return;
+    if (!destination && (busyTicks || fighting || game.desktopEco || !canPredict(game))) return;
     // Don't spend a whole empty frame on speculative terrain, or start a
     // GPU upload on the last fraction of a millisecond before the deadline.
     const end = Math.min(spareUntil, performance.now() + (destination ? 2 : 1.5));

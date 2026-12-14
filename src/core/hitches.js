@@ -6,6 +6,10 @@ export class HitchHistory {
     this.activity = new Map();
     this.relief = new Map();
     this.nextHeap = 0;
+    this.highHeap = false;
+    this.hudMs = this.monsterMs = 0;
+    this.lastDraw = this.nextExemption = -Infinity;
+    this.pressure = new Map();
     this.lastZone = null;
     this.count = 0;
     const supported = globalThis.PerformanceObserver?.supportedEntryTypes;
@@ -24,7 +28,27 @@ export class HitchHistory {
     this.activity.set(kind, { end, duration });
   }
   easing(kind, t = performance.now()) { return t < (this.relief.get(kind) || 0); }
+  // Count missed budgets even on fast displays where a dropped refresh
+  // can fall below the dashboard's threshold for a noticeable stutter.
+  busy(kind, t) {
+    let window = this.pressure.get(kind);
+    if (!window || t - window.start > 3500) {
+      this.pressure.set(kind, { start: t, count: 1 });
+      return;
+    }
+    if (++window.count < 3) return;
+    this.relief.set(kind, t + 5000);
+    if (kind === 'monsters') this.relief.set('pack', t + 7500);
+  }
   sample(game, visible, interval, update, draw, combat, t) {
+    // HUD draws can happen between ticks. Sum them without keeping a list
+    // of callbacks. Discard any totals carried across a pause or a menu.
+    const contiguous = t - this.lastDraw <= interval + update + draw + 32;
+    const hud = contiguous ? this.hudMs : 0;
+    const monsters = contiguous ? this.monsterMs : 0;
+    this.hudMs = this.monsterMs = 0;
+    this.lastDraw = t;
+    const automatic = game.graphicsProfile === 'automatic';
     const region = game.currentZoneName;
     if (this.lastZone !== region) {
       if (this.lastZone) this.note('Region change', 0, t);
@@ -32,10 +56,21 @@ export class HitchHistory {
     }
     if (t >= this.nextHeap) {
       const mem = globalThis.performance?.memory;
-      if (mem?.jsHeapSizeLimit && mem.usedJSHeapSize > mem.jsHeapSizeLimit * .8) this.note('High memory', 0, t);
+      const high = !!mem?.jsHeapSizeLimit && mem.usedJSHeapSize > mem.jsHeapSizeLimit * .8;
+      if (high) {
+        this.note('High memory', 0, t);
+        if (automatic && this.highHeap) this.relief.set('memory', t + 12000);
+      }
+      this.highHeap = high;
       this.nextHeap = t + 2500;
     }
     const target = 1000 / (game.worldFrameTarget || 60);
+    const significant = Math.max(3, target * .35);
+    if (automatic && (interval > target * 1.35 || update + draw > target * .9)) {
+      if (hud >= significant) this.busy('hud', t);
+      if (monsters >= significant) this.busy('monsters', t);
+      if (draw >= target * .75) this.busy('detail', t);
+    }
     if (interval < Math.max(34, target * 1.8) && Math.max(update, draw) < Math.max(25, target * 1.55)) return;
     const events = [];
     let save = 0;
@@ -51,14 +86,16 @@ export class HitchHistory {
     }
     if (visible >= 25) events.push('Crowd');
     if (combat) events.push('Combat');
+    if (hud >= significant) events.push('HUD');
+    if (monsters >= significant) events.push('Monsters');
     if (update > target * .6) events.push('World update');
     if (draw > target * .6) events.push('Drawing');
     if (!events.length) events.push('Frame delay');
     this.count++;
     const ms = Math.round(Math.max(interval, update + draw));
-    this.samples.unshift({ t, ms, events, visible, update, draw, save, target });
+    this.samples.unshift({ t, ms, events, visible, update, draw, save, target, hud, monsters });
     if (this.samples.length > 12) this.samples.pop();
-    if (game.graphicsProfile !== 'automatic') return;
+    if (!automatic) return;
     for (const event of events) {
       let repeats = 0;
       for (const s of this.samples) {
@@ -70,8 +107,17 @@ export class HitchHistory {
       // a save deadline or a combat warning in response to an isolated spike.
       if (['Artwork', 'Menus', 'Region change', 'Cloud sync', 'Save'].includes(event)) this.relief.set('pack', t + 7500);
       if (event === 'High memory') this.relief.set('memory', t + 12000);
-      if (['Combat', 'Crowd', 'Drawing', 'High memory'].includes(event)) this.relief.set('detail', t + 6000);
+      if (event === 'Drawing' || event === 'High memory') this.relief.set('detail', t + 6000);
     }
+    // Keep a one-off loading gap in the dashboard, but omit it from the
+    // graphics controllers. A continuous stream of downloads cannot mask
+    // sustained pressure. Network duration alone is never counted as work.
+    if (t >= this.nextExemption && (save >= significant || events.includes('Region change') ||
+        events.includes('Menus') || (events.includes('Artwork') && interval > target * 2 && update + draw < target))) {
+      this.nextExemption = t + 5000;
+      return true;
+    }
+    return false;
   }
 
   // Read only when the dashboard opens. Attribute each hitch once, even
@@ -86,6 +132,8 @@ export class HitchHistory {
       const threshold = Math.max(8, h.target * .6);
       let kind = 'unattributed';
       if (h.save >= threshold && h.save >= h.draw && h.save * 2 >= h.update) kind = 'save';
+      else if (h.hud >= threshold && h.hud >= h.draw && h.hud >= h.monsters && h.hud * 2 >= h.update) kind = 'hud';
+      else if (h.monsters >= threshold && h.monsters >= h.draw && h.monsters * 2 >= h.update) kind = 'monsters';
       else if (Math.max(h.update, h.draw) >= threshold) kind = h.update >= h.draw ? 'simulation' : 'drawing';
       else if (h.events.includes('High memory')) kind = 'memory';
       else if (h.events.includes('Long browser task')) kind = 'browser';
