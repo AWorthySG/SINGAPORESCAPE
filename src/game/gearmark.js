@@ -20,11 +20,13 @@
 // mark is kept until your gear, levels, class, style or the purpose change (the
 // bank and shops only weigh the rows on screen; the bag's copies are weighed
 // together, once). Equip best's plan is only made when a copy in the bag would
-// show ▲, and its answer is kept until the bag's gear changes. No DOM, no Math.random.
+// show ▲, and its answer is kept until the bag's gear changes (a pickup only
+// weighs the new piece against it: bestpick.js planStands). The levels in the
+// key are only those a score reads (gearscore.js gearLevelsKey). No DOM, no Math.random.
 import { getItem } from '../data/items.js';
 import { EQUIP_SLOTS } from './equipment.js';
 import { equipBestPurpose, gearPlan, planPutsOn, purposeGain } from './bestpick.js';
-import { canAttack } from './gearscore.js';
+import { canAttack, gearLevelsKey } from './gearscore.js';
 import { currentSpell } from './statsheet.js';
 
 const pieceKey = (id, q) => `${id}|${q || ''}`;
@@ -109,14 +111,15 @@ export function gearMarkOf(game, id, q = null) {
   return settleBag(game, purpose, bag, judged).marks.get(k);
 }
 
-// What the marks were worked out from: the purpose, class, style, levels,
-// attributes, whether (and with which arrow or spell) you can attack, and what
-// you wear with its quality, ★, mastery and lines.
+// What the marks were worked out from: the purpose, class, style, the levels
+// that count (gearscore.js gearLevelsKey: a Woodcutting level leaves the marks
+// be), attributes, whether (and with which arrow or spell) you can attack, and
+// what you wear with its quality, ★, mastery and lines.
 function markKey(game, purpose) {
-  const eqp = game.equipment, sk = game.skills, p = game.player, mode = game.combatMode();
+  const eqp = game.equipment, p = game.player, mode = game.combatMode();
   const shot = mode === 'ranged' ? game._arrowInUse?.() || '' : mode === 'magic' ? currentSpell(game).id : '';
   let key = `${purpose}|${game.jobClass}|${mode}|${shot}|${canAttack(game, mode)}|${p?.style}|${p?.rangedStyle}|${p?.danceStyle}`
-    + `|${JSON.stringify(game.attrs || null)}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}#`;
+    + `|${JSON.stringify(game.attrs || null)}|${gearLevelsKey(game)}#`;
   for (const slot of EQUIP_SLOTS) {
     const w = eqp.get(slot), c = eqp.copyIn(slot);
     key += w ? `${w}:${eqp.qualityIn(slot) || ''}:${eqp.refineLevel(w, c)}:${eqp.masteryRank(w)}:${eqp.enchantLines(w, c).map((l) => l.stat + l.value).join('+')},` : ',';

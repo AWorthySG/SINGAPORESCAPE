@@ -7,7 +7,7 @@ import { EventBus } from '../core/events.js';
 import { Equipment, EQUIP_SLOTS, canDualWield, canDualPair, offhandBlocked, takesMainHand } from './equipment.js';
 import { Inventory } from './inventory.js';
 import { gearRating, weaponStyle } from './gear.js';
-import { fullyUpgradedHandsScore, fullyUpgradedScore, gearEffectsKey, gearScore } from './gearscore.js';
+import { fullyUpgradedHandsScore, fullyUpgradedScore, gearEffectsKey, gearLevelsKey, gearScore, shareGearScores } from './gearscore.js';
 import { carryHandUpgrades, scoreAfterCarry } from './carry.js';
 import { applyGearOutfit } from './loadouts.js';
 import { currentSpell } from './statsheet.js';
@@ -272,77 +272,159 @@ function bestHands(game, gear, purpose) {
   }
 }
 
+// The plans below are kept per game (a private copy of it, as previewBestGear
+// makes, starts with none).
+const dualPlans = new WeakMap(), purposePlans = new WeakMap(), slotSets = new WeakMap();
+
 function dualHandPlan(game) {
-  const key = upgradeKey(game), old = game._dualHandPlan;
+  // The pair only weighs the hands in the bag (bestHands), so armour coming
+  // and going leaves it be.
+  const { context, bag } = upgradeKeyParts(game);
+  const key = context + bag.filter((k, i) => k && handSlot(game.inventory.slots[i].id)).join(',');
+  const old = dualPlans.get(game);
   if (old?.key === key) return old.hands;
   const hands = bestHands(game, currentOutfit(game.equipment), 'legacy');
-  game._dualHandPlan = { key, hands };
+  dualPlans.set(game, { key, hands });
   return hands;
 }
 
-function selectPurposeGear(game, purpose) {
+const handSlot = (id) => { const slot = getItem(id).equip?.slot; return slot === 'weapon' || slot === 'shield'; };
+/** What you wear, ★, lines and glyphs included, as a key. */
+const outfitKey = (game) => JSON.stringify(wornSnapshot(game.equipment));
+
+/** Equip best's choice for a purpose: both hands together, then armour and
+ *  jewellery one piece at a time, the biggest gain first. `trace` (optional)
+ *  takes down each step for planStands: the hands put on, then each look
+ *  through the bag ({ gain, slot, piece, tied, put, worn }: piece null when
+ *  nothing more would go on). */
+function selectPurposeGear(game, purpose, trace = null) {
   if (!game.player.alive) return;
   const initial = currentOutfit(game.equipment);
-  applyGearOutfit(game, { ...initial, ...bestHands(game, initial, purpose) }, { carry: true });
+  const hands = { ...initial, ...bestHands(game, initial, purpose) };
+  const put = applyGearOutfit(game, hands, { carry: true });
+  if (trace) trace.hands = { gear: hands, put, worn: outfitKey(game) };
   loadBestRounds(game);   // rounds for a gun, arrows for a bow (rounds.js)
   for (let guard = 0; guard < 30; guard++) {
-    let best = null;
+    let best = null, tied = false;
     for (const piece of game.inventory.slots) {
       if (!piece) continue;
       const slot = getItem(piece.id).equip?.slot;
       if (!slot || slot === 'weapon' || slot === 'shield' || !game._canEquipNow(piece.id)) continue;
       const gain = slotGain(game, piece, slot, 'potential', purpose);
-      if (gain > (best?.gain || 0)) best = { piece, slot, gain };
+      if (gain > (best?.gain || 0)) { best = { piece, slot, gain }; tied = false; } else if (best && gain === best.gain) tied = true;
     }
-    if (!best) break;
+    if (!best) { trace?.steps.push({ gain: 0, piece: null }); break; }
     const gear = currentOutfit(game.equipment);
     gear[best.slot] = best.piece;
-    if (!applyGearOutfit(game, gear, { carry: true })) break;
+    const ok = applyGearOutfit(game, gear, { carry: true });
+    trace?.steps.push({ gain: best.gain, slot: best.slot, piece: { id: best.piece.id, q: best.piece.q || null }, tied, put: ok, worn: outfitKey(game) });
+    if (!ok) break;
   }
+}
+
+/** Does `plan` (purposeGearPlan's, for `purpose`) still hold now that the bag
+ *  is `bag` (upgradeKeyParts), with nothing else changed? A pickup should only
+ *  weigh the piece that came: Equip best weighed the whole bag again, a
+ *  tenth of a second or more on a phone for a late bag, after every one.
+ *  So when the only change is gear landing in empty bag slots, the plan's
+ *  steps are taken again on a private copy: the hands chosen again if a new
+ *  piece is for a hand (they must come out the same), then each look through
+ *  the bag with only the new armour and jewellery weighed. It stands when
+ *  none of those would have been picked at any step (one level with a step's
+ *  pick counts as picked) and every step lands where it did. Anything else
+ *  (a piece gone, two pieces level at a step) makes the plan afresh. */
+function planStands(game, purpose, plan, bag) {
+  const trace = plan.trace, added = [];
+  let hand = false;
+  for (let i = 0; i < Math.max(bag.length, plan.bag.length); i++) {
+    const was = plan.bag[i] || '', now = bag[i] || '';
+    if (was === now) continue;
+    if (was) return false;
+    const id = game.inventory.slots[i].id;
+    if (!game._canEquipNow(id)) continue;   // never weighed (selectPurposeGear, handStock)
+    if (handSlot(id)) hand = true;   // (the hands are chosen from the whole bag at once)
+    else added.push(i);
+  }
+  if (!added.length && !hand) return true;
+  if (!trace || trace.steps.some((step) => step.tied)) return false;
+  const view = previewView(game);
+  if (trace.hands) {
+    const planned = trace.hands.gear, same = (a, b) => (a?.id || null) === (b?.id || null) && (a?.q || null) === (b?.q || null);
+    if (hand) {
+      const hands = bestHands(view, currentOutfit(view.equipment), purpose);
+      if (!same(hands.weapon, planned.weapon) || !same(hands.shield, planned.shield)) return false;
+    }
+    if (applyGearOutfit(view, planned, { carry: true }) !== trace.hands.put || outfitKey(view) !== trace.hands.worn) return false;
+    loadBestRounds(view);
+  }
+  for (const step of trace.steps) {
+    for (const i of added) {
+      const piece = view.inventory.slots[i];
+      const gain = slotGain(view, piece, getItem(piece.id).equip.slot, 'potential', purpose);
+      if (step.piece ? gain >= step.gain : gain > 0) return false;
+    }
+    if (!step.piece) break;
+    const gear = currentOutfit(view.equipment);
+    gear[step.slot] = step.piece;
+    if (applyGearOutfit(view, gear, { carry: true }) !== step.put || outfitKey(view) !== step.worn) return false;
+  }
+  return true;
 }
 
 // Remember the preview while the pack's usable copies and the player's gear
 // and combat inputs stay the same. The Gear view redraws with every pickup.
-function upgradeKey(game, purpose) {
+// `context`: everything but the bag's gear (class, style, the levels that
+// count, attributes, live effects, what you wear with its ★, mastery and
+// lines, ammunition and, for a purpose, the runes and coins its attacks need);
+// `bag`: each bag slot's gear ('' for none), so a pickup can be told apart.
+function upgradeKeyParts(game, purpose) {
   const eqp = game.equipment, sk = game.skills, p = game.player, mode = game.combatMode();
   const lines = (id, copy) => eqp.enchantLines(id, copy).map((l) => l.stat + l.value).join('+');
   const arrow = mode === 'ranged' ? game._arrowInUse() : '';
   const spell = mode === 'magic' ? currentSpell(game).id : '';
-  let key = `${purpose || ''}|${game.jobClass}|${mode}|${Object.keys(sk.xp || {}).map((k) => sk.level(k)).join(',')}`
+  let context = `${purpose || ''}|${game.jobClass}|${mode}|${gearLevelsKey(game)}`
     + `|${eqp.ammo?.id || ''}|${arrow || ''}|${spell}|${p.style}|${p.rangedStyle}|${p.danceStyle}|${JSON.stringify(game.attrs)}|${gearEffectsKey(game)}#`;
   for (const slot of EQUIP_SLOTS) {
     const w = eqp.get(slot), c = eqp.copyIn(slot);
-    key += w ? `${w}:${eqp.qualityIn(slot) || ''}:${eqp.refineLevel(w, c)}:${eqp.masteryRank(w)}:${lines(w, c)},` : ',';
+    context += w ? `${w}:${eqp.qualityIn(slot) || ''}:${eqp.refineLevel(w, c)}:${eqp.masteryRank(w)}:${lines(w, c)},` : ',';
   }
-  key += '#';
+  context += '#';
+  const bag = [];
   for (const s of game.inventory.slots) {
-    if (!s) continue;
-    const it = getItem(s.id);
-    key += it.equip ? `${s.id}:${Math.min(2, s.qty)}:${s.q || ''}:${eqp.refineLevel(s.id)}:${eqp.masteryRank(s.id)}:${lines(s.id, 'main')}:${eqp.refineLevel(s.id, 'off')}:${lines(s.id, 'off')},`
-      : it.roundStr != null || it.arrowStr != null ? `${s.id}*,` : '';   // ammo: Equip best loads the best
+    const it = s && getItem(s.id);
+    if (it?.equip) bag.push(`${s.id}:${Math.min(2, s.qty)}:${s.q || ''}:${eqp.refineLevel(s.id)}:${eqp.masteryRank(s.id)}:${lines(s.id, 'main')}:${eqp.refineLevel(s.id, 'off')}:${lines(s.id, 'off')}`);
+    else {
+      bag.push('');
+      if (it && (it.roundStr != null || it.arrowStr != null)) context += `${s.id}*,`;   // ammo: Equip best loads the best
+    }
   }
   if (purpose) {
-    key += `|alive:${p.alive}|`;
+    context += `|alive:${p.alive}|`;
     const costs = new Map();
     for (const spell of spellsFor(game.jobClass)) {
       if (spell.level > sk.magic) continue;
       for (const [id, qty] of Object.entries(spell.runes)) costs.set(id, Math.max(qty, costs.get(id) || 0));
     }
-    for (const [id, qty] of costs) key += `${id}:${Math.min(qty, game.inventory.count(id))},`;
-    if (game.jobClass === 'merchant') key += `|coins:${game.inventory.count('coins') >= game.coinThrowCost()}`;
+    for (const [id, qty] of costs) context += `${id}:${Math.min(qty, game.inventory.count(id))},`;
+    if (game.jobClass === 'merchant') context += `|coins:${game.inventory.count('coins') >= game.coinThrowCost()}`;
   }
-  return key + JSON.stringify(game.enchanting?.glyphs || {});
+  return { context: context + JSON.stringify(game.enchanting?.glyphs || {}), bag };
 }
+const upgradeKey = (game, purpose) => { const { context, bag } = upgradeKeyParts(game, purpose); return `${context}#${bag.join(',')}`; };
 
 // Run the real selection on a private copy of the worn gear and bag. A main
 // hand swap can return the very weapon that fills the off-hand next.
-function previewBestGear(game, purpose) {
+function previewView(game) {
   const view = Object.create(game), bus = new EventBus();
   view.bus = bus;
   view.msg = () => {};
   view.equipment = new Equipment(bus);
   view.equipment.load(game.equipment.serialize());
-  view.equipment.extra = game.equipment.extra;
+  // Your bonuses from outside your gear (life perks, the shrine, quests, a
+  // fire) can't change while a plan is made, and a plan asks for your totals
+  // tens of thousands of times: take them once.
+  const outside = game.equipment.extra?.();
+  view.equipment.extra = game.equipment.extra && (() => outside);
   Object.defineProperty(view.equipment, 'game', { value: view });
   view.inventory = new Inventory(bus, game.inventory.minSize);
   view.inventory.slots = game.inventory.serialize();
@@ -350,19 +432,32 @@ function previewBestGear(game, purpose) {
     view.enchanting = Object.assign(Object.create(game.enchanting), { game: view, glyphs: { ...game.enchanting.glyphs }, _fx: null });
     bus.on('equipment', () => { view.enchanting._fx = null; });
   }
-  if (GEAR_PURPOSES.includes(purpose)) selectPurposeGear(view, purpose);
+  shareGearScores(view, game);   // a score the copy works out is yours too (gearscore.js)
+  return view;
+}
+
+function previewBestGear(game, purpose, trace = null) {
+  const view = previewView(game);
+  if (GEAR_PURPOSES.includes(purpose)) selectPurposeGear(view, purpose, trace);
   else applyBestGear(view);
   return view.equipment;
 }
 
 function purposeGearPlan(game, purpose) {
-  const key = upgradeKey(game, purpose);
-  if (game._purposeGearPlan?.key === key) return game._purposeGearPlan;
-  const eq = previewBestGear(game, purpose);
-  const changes = wornChanges(wornSnapshot(game.equipment), wornSnapshot(eq));
-  const slots = new Set(changes.filter((change) => change.to).map((change) => change.slot));
-  const plan = { key, gear: currentOutfit(eq), slots };
-  game._purposeGearPlan = plan;
+  const { context, bag } = upgradeKeyParts(game, purpose);
+  const key = `${context}#${bag.join(',')}`, plans = purposePlans.get(game) || {}, old = plans[purpose];
+  if (old?.key === key) return old;
+  let plan;
+  if (old?.context === context && planStands(game, purpose, old, bag)) plan = { ...old, key, bag };
+  else {
+    const trace = { hands: null, steps: [] };
+    const eq = previewBestGear(game, purpose, trace);
+    const changes = wornChanges(wornSnapshot(game.equipment), wornSnapshot(eq));
+    const slots = new Set(changes.filter((change) => change.to).map((change) => change.slot));
+    plan = { key, context, bag, trace, gear: currentOutfit(eq), slots };
+  }
+  plans[purpose] = plan;
+  purposePlans.set(game, plans);
   return plan;
 }
 
@@ -370,11 +465,11 @@ function purposeGearPlan(game, purpose) {
  *  better rounds). Three better shields are one slot, one upgrade. */
 export function upgradeSlots(game, purpose) {
   if (GEAR_PURPOSES.includes(purpose)) return new Set(purposeGearPlan(game, purpose).slots);
-  const key = upgradeKey(game, purpose), c = game._upSlots;
+  const key = upgradeKey(game, purpose), c = slotSets.get(game);
   if (c && c.key === key) return new Set(c.set);
   const changes = wornChanges(wornSnapshot(game.equipment), wornSnapshot(previewBestGear(game, purpose)));
   const out = new Set(changes.filter((c) => c.to).map((c) => c.slot));
-  game._upSlots = { key, set: new Set(out) };
+  slotSets.set(game, { key, set: new Set(out) });
   return out;
 }
 

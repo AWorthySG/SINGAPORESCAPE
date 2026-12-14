@@ -18,6 +18,43 @@ const later = (fn, ms) => { if (typeof setTimeout !== 'function') return fn(); s
 // The tracker redraws every tick: work the goals out again at most this often.
 const TRACKER_EVERY_TICKS = 5;
 
+// Weighing the pack against Equip best's plan (the "Wear it" note, the gear
+// goal) is the dearest thing the UI does after a pickup or a level: a phone
+// profile found it a third of the main thread in auto battle, where loot lands
+// every few seconds, with freezes of up to three seconds on a slow phone. So
+// while you fight (anything attacking you, or auto battle on and you busy) it
+// waits until the fight is over, or until the bag or the Gear tab shows (they
+// work their ▲ / ▼ out anyway), looking again every FIGHT_RECHECK_MS.
+const FIGHT_RECHECK_MS = 1000;
+/** Is a fight on (gear checks wait)? Auto battle between foes, standing still
+ *  with nothing to do, counts as over. */
+export function fightOn(game) {
+  if (game._inCombat?.()) return true;
+  const p = game.player;
+  return !!game.autoBattle && !!(p?.action || p?.moving || p?.path?.length);
+}
+const gearShowing = (ui) => [ui.el?.inventory, ui.el?.equipLayout].some((el) => el && ui._panelHidden && !ui._panelHidden(el));
+/** `run` as a listener that holds off while a fight is on (see fightOn):
+ *  asked for during one, it runs once, when the fight is over. In auto battle
+ *  that means idle for two looks in a row, not the moment between two foes. */
+function afterFight(ui, run, recheckMs = FIGHT_RECHECK_MS) {
+  let waiting = false, calm = 0;
+  const busy = () => fightOn(ui.game) && !gearShowing(ui);
+  const hunting = () => !!ui.game.autoBattle && !gearShowing(ui);
+  const look = () => {
+    if (busy()) calm = 0;
+    else if (!hunting() || ++calm >= 2) { waiting = false; run(); return; }
+    later(look, recheckMs);
+  };
+  return (...args) => {
+    if (waiting) return;
+    if (!busy() && !hunting()) { run(...args); return; }
+    waiting = true;
+    calm = 0;
+    later(look, recheckMs);
+  };
+}
+
 /** The journal card (a string; '' when there is nothing to suggest). */
 export function whatNextHTML(game, goals = whatNext(game), { disclosure = false, open = false } = {}) {
   if (!goals.length) return '';
@@ -53,7 +90,10 @@ export function wireWhatNext(ui, root, goals) {
 export function nextTrackerGoal(ui) {
   const g = ui.game;
   const c = ui._wnTrack;
-  if (!c || c.jobClass !== g.jobClass || g.tickCount - c.at >= TRACKER_EVERY_TICKS || g.tickCount < c.at) {
+  // In a fight the goal stands (a level or new loot would weigh the pack
+  // again) unless something clears it: a quest step, Equip best, a tap.
+  if (!c || c.jobClass !== g.jobClass || g.tickCount < c.at
+      || (g.tickCount - c.at >= TRACKER_EVERY_TICKS && !fightOn(g))) {
     const goal = ui._starterHud ? firstJourneyGoal(g) : whatNext(g, 1)[0];
     ui._wnTrack = { at: g.tickCount, jobClass: g.jobClass, goal: goal || null };
   }
@@ -86,12 +126,14 @@ export function whatNextTrackerRows(ui, goal = nextTrackerGoal(ui)) {
  *  so a phone tap never lands on a card that was just replaced for nothing. */
 export function watchGoals(ui) {
   const sig = (goals) => (goals || []).map((g) => g.key).join('|');
-  const check = () => ui._soon?.('whatNext', () => {
+  // (Like the "Wear it" check, it waits out a fight: a level-up mid-fight
+  // would weigh the pack again.)
+  const check = afterFight(ui, () => ui._soon?.('whatNext', () => {
     // Out of sight the journal works its goals out afresh when it next shows,
     // so there is nothing to compare yet (and working them out is not cheap).
     if (ui._panelHidden?.(ui.el?.questPanel)) { ui._questStale = true; return; }
     if (sig(whatNext(ui.game)) !== sig(ui._wnGoals)) ui.renderQuestPanel();
-  }, 1000);
+  }, 1000));
   for (const ev of ['inventory', 'equipment', 'levelup', 'quest', 'firstjourney']) ui.game.bus.on(ev, check);
 }
 
@@ -115,11 +157,12 @@ export function equipBestNoteHTML(changes, game = null) {
 
 /** Watch the pack: when a piece turns up that beats what you wear, say so once
  *  (per item and quality, this session) with a button that puts it on. */
-export function watchUpgrades(ui, { settleMs = 3000, debounceMs = 400 } = {}) {
+export function watchUpgrades(ui, { settleMs = 3000, debounceMs = 400, recheckMs = FIGHT_RECHECK_MS } = {}) {
   const game = ui.game;
   const told = new Set();
   let pending = false;
-  const check = () => {
+  // (Asked for in a fight, it waits for the fight to end: fightOn.)
+  const check = afterFight(ui, () => {
     pending = false;
     // (Pieces already mentioned aren't weighed again: a late-game pack holds hundreds.)
     const s = firstPackUpgrade(game, (x) => !told.has(`${x.id}:${x.q || ''}`));
@@ -131,7 +174,7 @@ export function watchUpgrades(ui, { settleMs = 3000, debounceMs = 400 } = {}) {
     if (!ui._wnUpReady) return;
     ui.lane?.push({ kind: 'note', key: `wear:${key}`, tag: 'wear', ttl: 9000, priority: 1,
       html: `${gearMarkIcon('up')}<b>Upgrade:</b> Equip best would wear ${esc(qualityName(s.id, s.q || null))}. <button type="button" class="nl-act" data-act="wearbest">Wear it</button>` });
-  };
+  }, recheckMs);
   // Equip best, from anywhere (the Gear bar, the quick bar, the tracker, a
   // note's Wear it): notes about pieces now worn are stale, the tracker's gear
   // row is worked out afresh, and a note says what went on.
