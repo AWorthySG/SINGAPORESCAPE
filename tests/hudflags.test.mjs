@@ -102,5 +102,14 @@ test('panelFlags mirrors the side panel: open, wide, enlarged, full height and t
   panelFlags(panel);
   for (const f of ['panel-open', 'panel-wide', 'panel-big', 'panel-full']) assert.equal(root.classList.contains(f), false, `${f} clears when folded`);
   assert.equal(panel.dataset.activeTab, 'inventory');
+  // A phone sheet's slide-out copy keeps the open sheet's layout until it has
+  // gone, as the old :has(#sidepanel:not(.collapsed)) matched the copy too.
+  panel.nextElementSibling = el('sidepanel', ['sheet-ghost', 'sheet-full']);
+  panelFlags(panel);
+  assert.equal(root.classList.contains('panel-open'), true);
+  assert.equal(root.classList.contains('panel-full'), true);
+  panel.nextElementSibling = null;
+  panelFlags(panel);
+  assert.equal(root.classList.contains('panel-full'), false);
   panelFlags(null);   // no panel: nothing to do
 });

@@ -38,15 +38,17 @@ export function bodyFlag(name, on) {
 export function panelFlags(panel) {
   if (typeof panel?.classList?.contains !== 'function') return;
   // While a phone's sheet slides shut, its copy (sheetCloseGhost, motion.js)
-  // still shows the open sheet just after it, and the HUD keeps the open
-  // sheet's layout until the copy has gone (it calls this again then).
+  // still shows the open sheet just after it: the HUD keeps the open sheet's
+  // layout until the copy has gone (it calls this again then), whether or not
+  // the panel itself has opened again meanwhile.
+  const sheets = [panel];
   const ghost = panel.nextElementSibling;
-  const cl = (ghost?.classList?.contains?.('sheet-ghost') ? ghost : panel).classList;
-  const open = !cl.contains('collapsed');
-  hudFlag('panel-open', open);
-  hudFlag('panel-wide', open && cl.contains('wide'));
-  hudFlag('panel-big', open && cl.contains('ps-big'));
-  hudFlag('panel-full', open && cl.contains('sheet-full'));
+  if (ghost?.classList?.contains?.('sheet-ghost')) sheets.push(ghost);
+  const open = (cls) => sheets.some((p) => !p.classList.contains('collapsed') && (!cls || p.classList.contains(cls)));
+  hudFlag('panel-open', open());
+  hudFlag('panel-wide', open('wide'));
+  hudFlag('panel-big', open('ps-big'));
+  hudFlag('panel-full', open('sheet-full'));
   const tab = panel.querySelector?.('#panel-tabs .tab-btn.active')?.dataset?.view || '';
   if (panel.dataset && panel.dataset.activeTab !== tab) panel.dataset.activeTab = tab;
 }
