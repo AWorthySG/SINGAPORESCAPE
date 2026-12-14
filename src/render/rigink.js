@@ -16,6 +16,7 @@
 
 import { forgetRigJob, queueRigInk, rigPending } from './rigWorker.js';
 import { ArtCache } from './artCache.js';
+import { releaseActorLights } from './actorlight.js';
 
 /** Keep the silhouette readable at play size without a thick sticker edge. */
 export const RIG_INK = 0.7;
@@ -68,7 +69,10 @@ const RING = 16;              // stamps round the circle (as the stickers' ring)
 const DETAIL_PIXELS = 3 * 1024 * 1024;
 const detailedCrops = new ArtCache(512, {
   maxWeight: DETAIL_PIXELS,
-  release: entry => entry.image.close?.(),
+  release: entry => {
+    releaseActorLights(entry.image);
+    entry.image.close?.();
+  },
 });
 
 function rigCanvas(w, h) {
@@ -194,7 +198,7 @@ function cropPart(img, cv, b, r, w, h, res, ink, make) {
         // A fixed bitmap draws as cheaply as the unlit image each frame.
         if (typeof document !== 'undefined' && typeof createImageBitmap === 'function') {
           createImageBitmap(art).then((bitmap) => {
-            if (out.art === art) out.art = bitmap;
+            if (out.art === art) { releaseActorLights(art); out.art = bitmap; }
             else bitmap.close();
           }).catch(() => {});
         }
@@ -210,10 +214,12 @@ export function releaseRigArt(imgs) {
   _rigDone.delete(imgs);
   for (const img of Object.values(imgs)) {
     forgetRigJob(img);
+    releaseActorLights(img);
     const part = _ink.get(img)?.part;
     _ink.delete(img);
     if (!part) continue;
     part.cv?.close?.();
+    releaseActorLights(part.art);
     part.art?.close?.();
     part.art = null;
     detailedCrops.delete(part);
@@ -244,7 +250,7 @@ export function detailedRigPart(img, part, budget) {
   const entry = { image };
   detailedCrops.set(part, entry, sw * sh);
   if (typeof createImageBitmap === 'function') createImageBitmap(image).then((bitmap) => {
-    if (detailedCrops.peek(part) === entry) entry.image = bitmap;
+    if (detailedCrops.peek(part) === entry) { releaseActorLights(image); entry.image = bitmap; }
     else bitmap.close();
   }).catch(() => {});
   return image;

@@ -944,6 +944,7 @@ export function blowAt(game, npc, kind) {
 /** The impact for a blow the player (or their side) landed on `npc`.
  *  `color`: the sparks' colour, which tells a spell's element and a crit. */
 export function hitImpact(game, npc, color, jobClass = game.jobClass) {
+  if (game.skipPresentation) return;
   const fx = game.cfx;
   if (!fx || !npc?.renderCenter) return;
   fx.low = lowOf(game);

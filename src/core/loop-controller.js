@@ -223,6 +223,7 @@ export class LoopController {
     const time = this.now();
     // A frame queued by one of these callbacks belongs on the next refresh.
     if (this._frames.size) {
+      const started = this.onFrameTasks ? this._realNow() : 0;
       const tasks = [...this._frames.keys()];
       for (const id of tasks) {
         if (!this.active) break;
@@ -230,6 +231,7 @@ export class LoopController {
         this._frames.delete(id);
         if (fn) this._call(fn, [time]);
       }
+      this.onFrameTasks?.(this._realNow() - started);
     }
 
     if (this.active && this.onFrame) {

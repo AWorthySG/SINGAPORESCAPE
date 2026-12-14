@@ -49,6 +49,7 @@ export function installAutoAway(game, sync, loop, background, title, sessionCurr
         (sync._busy && !sync._upload) || navigator.onLine === false || !canHandOff(game) ||
         !optedIn(sync.account.username) || background.pending > 0) return;
     const since = Date.now();
+    if (loop.active) game.releaseAttack();
     game.collectLoot(true);
     const local = saveAwayCheckpoint(game);
     if (!local?.hasWork) return;
@@ -89,8 +90,6 @@ export function installAutoAway(game, sync, loop, background, title, sessionCurr
         waitMs: Math.max(0, Date.now() - visibleAt) });
     } catch { /* Diagnostics must never hold the player in the return screen. */ }
     loop.start();
-    document.removeEventListener('visibilitychange', visibility);
-    document.addEventListener('visibilitychange', visibility);
     if (loop.active && background.running) background.leave();
   }
 
@@ -134,7 +133,11 @@ export function installAutoAway(game, sync, loop, background, title, sessionCurr
     location.reload();
   }
   function visibility() { if (document.hidden) leave(); else comeBack(); }
-  document.addEventListener('visibilitychange', visibility);
-  window.addEventListener('pagehide', leave);
+  // On a direct hide, prepare the transfer before the normal pause listener.
+  // A successful transfer already wrote an owned checkpoint and suppresses
+  // further writes before loop.stop(). An ineligible or failed preparation
+  // leaves the usual immediate local checkpoint and simulation untouched.
+  document.addEventListener('visibilitychange', visibility, true);
+  window.addEventListener('pagehide', leave, true);
   window.addEventListener('pageshow', comeBack);
 }

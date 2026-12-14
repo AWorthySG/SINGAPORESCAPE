@@ -2,7 +2,7 @@
 // replacing the old emoji rendering. Everything is drawn relative to a centre
 // point (cx, cy) with the entity's "feet" near cy + 13.
 import { BESTIARY_ART_REVISION, MONUMENT_ART_BOX } from '../config.js';
-import { ArtCache } from './artCache.js';
+import { ArtCache, SourceArtCache } from './artCache.js';
 import { SHOPFRONTS } from './shopfronts.js';
 import { drawStreetArt } from './streetArt.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
@@ -22,7 +22,7 @@ import { drawRangedHeroRig } from './rangedHeroRig.js';
 import { drawHeroArm, drawPictureTool, drawWeaponTrail, HERO_CLIPS } from './heroanim.js';
 import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
-import { beginHeroLight, finishHeroLight, litActor } from './actorlight.js';
+import { beginHeroLight, finishHeroLight, litActor, releaseActorLights } from './actorlight.js';
 import { drawEquippedArms } from './appearanceart.js';
 import { PROFESSION_RIG_CLASSES, drawProfessionRig } from './professionArt.js';
 import { drawMascotHero, mascotBodyImage, mascotBodySrc, mascotFootImage, neighbourhoodArtRevision } from './mascotHero.js';
@@ -185,7 +185,7 @@ export function bossPortraitSrc(id) {
 // image has loaded these replace the vector archetype for every monster of that
 // sprite; until then (and in headless tests) the vector drawing is used.
 const CREATURE_PNGS = new Set(['crab', 'fowl', 'serpent', 'spider']);
-const _creatureImg = {};
+const _creatureImg = new SourceArtCache({ release: releaseActorLights });
 // On a cold phone the scene competes with speculative travel pictures and
 // a background pack install. Set the browser's priority *before* src.
 function sceneImage(priority) {
@@ -196,12 +196,12 @@ function sceneImage(priority) {
 }
 
 function creatureImage(sprite, priority = 'high') {
-  if (_creatureImg[sprite] !== undefined) return _creatureImg[sprite];
-  if (typeof Image === 'undefined' || !CREATURE_PNGS.has(sprite)) { _creatureImg[sprite] = null; return null; }
+  const hit = _creatureImg.get(sprite);
+  if (hit) return hit;
+  if (typeof Image === 'undefined' || !CREATURE_PNGS.has(sprite)) return null;
   const img = sceneImage(priority);
   img.src = `assets/creatures/${sprite}.png?v=3`;
-  _creatureImg[sprite] = img;
-  return img;
+  return _creatureImg.store(sprite, img);
 }
 // Exposed so tests can assert the set stays in lock-step with assets/creatures/.
 export const creaturePngs = () => new Set(CREATURE_PNGS);
@@ -264,16 +264,16 @@ const speciesFile = (family) => (SPECIES_ART.has(family) ? family : SPECIES_ALIA
 // The species a monster (a def, or drawCreature's options) is drawn as: a variant's
 // own painting and parts (def.artFamily) where it has them, else its family's.
 const artFamilyOf = (d) => d.artFamily || d.family;
-const _speciesImg = {};
+const _speciesImg = new SourceArtCache({ release: releaseActorLights });
 function speciesImage(family, priority = 'high') {
   const file = family && speciesFile(family);
   if (!file) return null;
-  if (_speciesImg[file] !== undefined) return _speciesImg[file];
+  const hit = _speciesImg.get(file);
+  if (hit) return hit;
   if (typeof Image === 'undefined') return null;
   const img = sceneImage(priority);
   img.src = `assets/creatures/species/${file}.webp${monsterArtRevision(file)}`;
-  _speciesImg[file] = img;
-  return img;
+  return _speciesImg.store(file, img);
 }
 export const speciesArt = () => new Set(SPECIES_ART);
 
@@ -313,16 +313,16 @@ const bossFile = (id) => (BOSS_ART.has(id) ? id : BOSS_ALIAS[id] || null);
 /** The CSS filter a borrowed picture is drawn with (none once a creature has its own art). */
 const artTint = (npcId, def) => def.fieldTint || (def.boss && bossFile(npcId) ? (BOSS_ART.has(npcId) ? null : BOSS_TINT[npcId])
   : SPECIES_ART.has(artFamilyOf(def)) ? null : SPECIES_TINT[artFamilyOf(def)]) || null;
-const _bossImg = {};
+const _bossImg = new SourceArtCache({ release: releaseActorLights });
 function bossImage(id, priority = 'high') {
   const file = id && bossFile(id);
   if (!file) return null;
-  if (_bossImg[file] !== undefined) return _bossImg[file];
+  const hit = _bossImg.get(file);
+  if (hit) return hit;
   if (typeof Image === 'undefined') return null;
   const img = sceneImage(priority);
   img.src = `assets/creatures/bosses/${file}.webp${monsterArtRevision(file)}`;
-  _bossImg[file] = img;
-  return img;
+  return _bossImg.store(file, img);
 }
 export const bossArt = () => new Set(BOSS_ART);
 
@@ -378,16 +378,16 @@ export function townPortrait(id) {
   const src = townArtSrc(townFile(id));
   return src ? { src, filter: TOWN_ART.has(id) ? '' : TOWN_TINT[id] || '' } : null;
 }
-const _townImg = {};
+const _townImg = new SourceArtCache({ release: releaseActorLights });
 function townImage(id, priority = 'high') {
   const file = townFile(id);
-  if (_townImg[file] !== undefined) return _townImg[file];
+  const hit = _townImg.get(file);
+  if (hit) return hit;
   const src = townArtSrc(file);
   if (!src || typeof Image === 'undefined') return null;
   const img = sceneImage(priority);
   img.src = src;
-  _townImg[file] = img;
-  return img;
+  return _townImg.store(file, img);
 }
 export const townArt = () => new Set(TOWN_ART);
 // ---------------- Creature animation ----------------
@@ -685,7 +685,7 @@ const RIGS = {
 };
 // Limit the number of complete layered sets even during rapid travel.
 // Releasing a set also frees its ink crops and cancels queued conversions.
-const _rigImg = new ArtCache(128, { manualTrim: true, release: entry => releaseRigArt(entry.imgs) });
+const _rigImg = new SourceArtCache({ limit: 128, layered: true, release: entry => releaseRigArt(entry.imgs) });
 const rigDir = (kind) => (kind === 'species' ? 'species/rig' : kind === 'town' ? 'townsfolk/idle' : 'bosses/rig');
 // Every layer file a rig uses: its drawn parts plus alternate pictures (open mouth, blink...).
 const rigFiles = (rig) => rig.files || rig.order;
@@ -699,7 +699,8 @@ function rigLayers(id, rig = RIGS[id]) {
       img.src = `assets/creatures/${rigDir(rig.kind)}/${id}_${n}.webp${revision}`;
       return [n, img];
     }));
-    _rigImg.set(id, entry = { imgs, ready: false });
+    _rigImg.set(id, entry = { imgs, ready: false }, 0);
+    for (const img of Object.values(imgs)) _rigImg.include(id, img);
   }
   entry.ready ||= rigFiles(rig).every((n) => entry.imgs[n].complete && entry.imgs[n].naturalWidth);
   return entry.ready ? entry.imgs : null;
@@ -709,7 +710,10 @@ function rigLayers(id, rig = RIGS[id]) {
 // decoded layers. Retire a few cold entries at a time during spare frames.
 // Use the bake timer to schedule work, but age entries by active play time.
 // Switching windows must not force the scene to rebuild on the next frame.
-const releaseBitmap = entry => entry.img.close?.();
+const releaseBitmap = entry => {
+  releaseActorLights(entry.img);
+  entry.img.close?.();
+};
 let nextTrimAt = 0;
 export function trimSpriteArt(compact, spare) {
   const now = bakeBudget.at;
@@ -1010,7 +1014,7 @@ function makeSticker(key, box, drawBody, res) {
   const entry = { img: out };
   if (typeof createImageBitmap === 'function') {
     createImageBitmap(out).then((bm) => {
-      if (_stickers.peek(key) === entry) entry.img = bm;
+      if (_stickers.peek(key) === entry) { releaseActorLights(out); entry.img = bm; }
       else bm.close();
     }).catch(() => {});
   }
@@ -1054,8 +1058,10 @@ const travelDecodeLimit = globalThis.matchMedia?.('(pointer: coarse)')?.matches 
 export function canWarmTravelArt() { return travelDecodes < travelDecodeLimit; }
 
 function warmCachedArt(cache, key, load, id, decode) {
-  const fresh = cache[key] === undefined;
-  const img = fresh ? load(id, decode ? 'auto' : 'low') : cache[key];
+  // A hit on the next stretch of a route renews the same protection as a
+  // visible draw, even when the picture has already finished decoding.
+  const cached = cache.get(key);
+  const img = cached || load(id, decode ? 'auto' : 'low');
   if (decode && img?.decode && canWarmTravelArt() && !travelDecodeAsked.has(img)) {
     travelDecodeAsked.add(img);
     travelDecodes++;
@@ -1063,7 +1069,7 @@ function warmCachedArt(cache, key, load, id, decode) {
     img.decode().then(settled, settled);
     return true;
   }
-  return fresh && !!img;
+  return !cached && !!img;
 }
 
 /** Ask for the creature's painted body through the same cache used to draw it. */
@@ -1321,7 +1327,7 @@ function makeBitmap(key, box, draw, res) {
   draw(g);
   const entry = { img: cv };
   if (typeof createImageBitmap === 'function') createImageBitmap(cv).then((bm) => {
-    if (_bitmaps.peek(key) === entry) entry.img = bm;
+    if (_bitmaps.peek(key) === entry) { releaseActorLights(cv); entry.img = bm; }
     else bm.close();
   }).catch(() => {});
   _bitmaps.set(key, entry, (res / BMP_RES) ** 2);
@@ -1539,7 +1545,7 @@ function townFrame(id, d, imgs, h, blink, arm, ang) {
   const entry = { img: out, x: (-d.ref[0] - (d.ref[2] - d.ref[0]) / 2) * u - rim / BMP_RES, y: TOWN_ART_FEET - h * TOWN_RIM - d.ref[3] * u - rim / BMP_RES, w: W / BMP_RES, h: H / BMP_RES };
   _townFrames.set(key, entry);
   if (typeof createImageBitmap === 'function') createImageBitmap(out).then((bm) => {
-    if (_townFrames.peek(key) === entry) entry.img = bm;
+    if (_townFrames.peek(key) === entry) { releaseActorLights(out); entry.img = bm; }
     else bm.close?.();
   }).catch(() => {});
   return entry;
@@ -2522,14 +2528,14 @@ export function heroArtSrc(classId) {
   const revision = neighbourhoodArtRevision(classId) || (classId === 'fisher' ? 'fishing-vest' : classId === 'dancer' ? 'long-hair' : 'baby-aworthling');
   return `assets/creatures/hero/${classId}.webp?v=${revision}`;
 }
-const _heroImg = {};
+const _heroImg = new SourceArtCache({ release: releaseActorLights });
 function heroImage(style) {
-  if (_heroImg[style] !== undefined) return _heroImg[style];
-  if (typeof Image === 'undefined') { _heroImg[style] = null; return null; }
+  const hit = _heroImg.get(style);
+  if (hit) return hit;
+  if (typeof Image === 'undefined') return null;
   const img = new Image();
   img.src = heroArtSrc(style) || `assets/creatures/hero/${style}.webp`;
-  _heroImg[style] = img;
-  return img;
+  return _heroImg.store(style, img);
 }
 const HERO_ART_H = 56, HERO_ART_W = 60, HERO_ART_FEET = 15;
 const heroBodyImage = (jobClass, style) => CLASS_HERO_ART.has(jobClass) ? heroImage(jobClass) : HERO_STYLES.includes(style) ? heroImage(style) : null;
@@ -3348,7 +3354,7 @@ function bedLookOf(obj) {
   if (!v) for (const [f, n] of BED_TINTS[kind]) { r -= n; if (r <= 0) { tint = f; break; } }   // the new pictures keep their own colours
   return { key, tint, s: 0.92 + tileHash(obj.x, obj.y, 63) * 0.16, flip: tileHash(obj.x, obj.y, 64) < 0.5 };
 }
-const _worldImg = {};
+const _worldImg = new SourceArtCache();
 const _worldFrameSets = new Map();
 const _preloadedFarmArt = new Set();
 // Replaced art gets a new URL so the offline cache serves the current sprite.
@@ -3363,13 +3369,13 @@ const restoredWorldArt = new Set([
 ]);
 function worldImage(key, priority = 'high') {
   if (!WORLD_ART[key]) return null;
-  if (_worldImg[key] !== undefined) return _worldImg[key];
-  if (typeof Image === 'undefined') { _worldImg[key] = null; return null; }
+  const hit = _worldImg.get(key);
+  if (hit) return hit;
+  if (typeof Image === 'undefined') return null;
   const img = sceneImage(priority);
   const version = key === 'obj-shrine' ? '?v=6' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
   img.src = `assets/world/${key}.webp${version}`;
-  _worldImg[key] = img;
-  return img;
+  return _worldImg.store(key, img);
 }
 const readyArt = (img) => img?.complete && img.naturalWidth;
 
@@ -3379,7 +3385,7 @@ function readyWorldArtKey(obj, key) {
   if (obj.objId === 'mrt_station' && key !== MRT_FALLBACK) return readyArt(worldImage(key)) ? key : MRT_FALLBACK;
   if (type === 'farm') {
     const frames = farmArtFrames(obj.crop);
-    if (!_preloadedFarmArt.has(frames)) {
+    if (!_preloadedFarmArt.has(frames) || !_worldImg.peek(key)) {
       _preloadedFarmArt.add(frames);
       for (const frame of frames) worldImage(frame);
     }
@@ -3395,9 +3401,11 @@ function readyWorldArtKey(obj, key) {
   const split = key.lastIndexOf('-') + 1;
   const prefix = key.slice(0, split);
   let keys = _worldFrameSets.get(prefix);
-  if (!keys) {
-    keys = Array.from({ length: count }, (_, i) => prefix + i);
-    _worldFrameSets.set(prefix, keys);
+  if (!keys || !_worldImg.peek(key)) {
+    if (!keys) {
+      keys = Array.from({ length: count }, (_, i) => prefix + i);
+      _worldFrameSets.set(prefix, keys);
+    }
     for (const frame of keys) worldImage(frame);
   }
   const current = Number(key.slice(split));
@@ -3684,7 +3692,7 @@ export function warmObjectArt(obj, decode = false) {
  *  four are asked for together, so a pot never flickers back to the drawn one
  *  as it grows); null meanwhile and headless. */
 function orchidPotArt(obj) {
-  const imgs = ORCHID_POT_KEYS.map(worldImage);
+  const imgs = ORCHID_POT_KEYS.map(key => worldImage(key));
   const i = orchidStage(obj), img = imgs[i];
   return readyArt(img) ? { img, box: WORLD_ART[ORCHID_POT_KEYS[i]] } : null;
 }

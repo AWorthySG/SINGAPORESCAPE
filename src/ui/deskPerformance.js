@@ -47,6 +47,13 @@ export function desktopControls(ui, group, index) {
 // The readings cover recent play. Exclude the deliberately slow backdrop
 // behind this panel and never make a mobile device draw a second live chart.
 const ms = n => n == null ? '—' : n.toFixed(n >= 100 ? 0 : 1) + ' ms';
+const mib = bytes => (bytes / 1048576).toFixed(1) + ' MiB';
+function workerState(worker) {
+  if (worker.state === 'retry') return worker.retryMs > 0
+    ? 'Local fallback · retry in ' + Math.ceil(worker.retryMs / 1000) + ' s or later'
+    : 'Local fallback · retry on next autosave';
+  return ({ active: 'Active', recovered: 'Recovered', unavailable: 'Local fallback', idle: 'Awaiting autosave' })[worker.state] || 'Awaiting autosave';
+}
 const duration = n => n < 1000 ? ms(n) : n < 60000 ? (n / 1000).toFixed(1) + ' s'
   : Math.floor(n / 60000) + ' min ' + Math.floor(n % 60000 / 1000) + ' s';
 const LOAD = ['Normal', 'Lighter scenery', 'Reduced resolution', '30 FPS protection'];
@@ -77,6 +84,10 @@ function advice(f, metrics, uneven, heat) {
     if (resume.replayMs > 0) return 'The game caught up on missed progress when you returned. Compare the return time below with normal play.';
     return 'The last return took extra time. Check recent saves and compare with another window switch.';
   }
+  if (resume?.recent && resume.firstDrawMs >= 100) return 'The first picture took extra time after play resumed. Compare the HUD, queued work and drawing times below.';
+  if (metrics?.worker?.state === 'retry' && metrics?.saves?.peak > 16) {
+    return 'The browser is saving on the main thread while the save worker recovers. The game will retry automatically.';
+  }
   if (pattern && (pattern.count >= 2 || uneven)) return patterns[pattern.kind][1];
   if (!f || f.duration < 900) return 'Move around or start an activity for a few seconds, then reopen this panel.';
   if (heat > 0) return 'Automatic graphics has reduced detail after sustained frame pressure. It will restore detail gradually as play settles.';
@@ -105,11 +116,15 @@ export function showDesktopPerformance(ui) {
       <details><summary>Controls, loading &amp; saves</summary><dl data-activity></dl>
         <p>Input timing ends when the game finishes drawing. Display latency can add to it. Asset times include local cache reads.</p>
       </details>
+      <details><summary>HUD, monsters &amp; gathering</summary><dl data-session></dl>
+        <p>Recent HUD draws and monster updates can overlap other timings. Passive gathering uses a lower frame rate to save power.</p>
+      </details>
       <details><summary>Recent stutters</summary>
         <p>The summary uses up to 12 slow frames from the last minute. Several activities can coincide. History stays on this device for this session.</p>
         <dl data-hitches></dl>
       </details>
       <details><summary>Graphics &amp; memory</summary><dl data-graphics></dl>
+        <p>Art memory estimates cover managed pictures and lighting. Nearby art can temporarily exceed the target. The downloaded content pack stays on disk.</p>
         <p>Load protection responds to frame timing. The game cannot read your device temperature.</p>
       </details></section>`;
     const panel = body.querySelector('.desk-performance');
@@ -146,6 +161,10 @@ export function showDesktopPerformance(ui) {
     if (metrics?.menu) row('Last menu · ' + metrics.menu.name, ms(metrics.menu.ms));
     row('Last save', ms(metrics?.saves?.last));
     row('Slowest recent save', ms(metrics?.saves?.peak));
+    if (metrics?.worker) {
+      row('Save worker', workerState(metrics.worker));
+      if (metrics.worker.failures) row('Failures · recoveries', metrics.worker.failures + ' · ' + metrics.worker.recoveries);
+    }
     row('Recent assets · average', ms(metrics?.assets?.mean));
     row('Slowest recent asset', ms(metrics?.assets?.peak));
     row('Content pack', game.packSummary || 'Awaiting status');
@@ -156,12 +175,28 @@ export function showDesktopPerformance(ui) {
       row('Routes prepared', routes.previews);
       row('Combat routes used', routes.probes);
     }
+    list = panel.querySelector('[data-session]');
+    row('Slowest HUD draw', ms(metrics?.hud?.peak));
+    row('Slowest queued frame work', ms(metrics?.callbacks?.peak));
+    row('Monster tick · 95% within', ms(metrics?.monster?.p95));
+    row('Slowest monster tick', ms(metrics?.monster?.peak));
+    if (metrics?.gatherInterval) {
+      row('Passive gathering · frame gap', ms(metrics.gatherInterval.mean));
+      row('Gathering work · 95% within', ms(metrics.gatherWork.p95));
+      row('Longest gathering frame gap', ms(metrics.gatherInterval.peak));
+    } else row('Passive gathering', 'No samples yet');
     list = panel.querySelector('[data-hitches]');
     const history = game.performanceStats?.hitches;
     if (resume) {
       row('Last window return', resume.source === 'server' ? 'Server' : 'This device');
       if (resume.awayMs != null) row('Time away', duration(resume.awayMs));
       if (resume.replayMs != null) row('Game time replayed on return', duration(resume.replayMs));
+      if (resume.replayMs > 0 && resume.replayWorkMs != null) row('Local catch-up processing', duration(resume.replayWorkMs));
+      if (resume.firstDrawMs != null) {
+        row('Resume to first draw', duration(resume.firstDrawMs));
+        row('Slowest frame work after return', ms(resume.peakWorkMs));
+        if (resume.peakGapMs > 0) row('Longest frame gap · first 3 s', ms(resume.peakGapMs));
+      }
       if (resume.waits?.count > 1) row('Slowest of last ' + resume.waits.count + ' returns', duration(resume.waits.peak));
     }
     row('Stutters this session', history?.count ?? 0);
@@ -197,6 +232,10 @@ export function showDesktopPerformance(ui) {
     if (art) {
       row('Cached graphics', art.entries.toLocaleString());
       row('Graphics released', art.evicted.toLocaleString());
+      if (art.budgetBytes > 0) {
+        row('Estimated art memory', mib(art.bytes));
+        row('Art memory target', mib(art.budgetBytes));
+      }
     }
     row('JS memory estimate', metrics?.heapMiB != null ? metrics.heapMiB + ' MiB' : 'Unavailable');
     panel.querySelector('[data-advice]').textContent = advice(f, metrics, uneven, protection);

@@ -54,7 +54,7 @@ export function tickBossMechanics(game) {
     STEP[m.type]?.(game, n, m);
   }
   if (!p.alive) return;
-  for (const n of game.nearbyNpcs()) {
+  for (const n of game._actionNpcs?.(p.x, p.y, MECH_RANGE) ?? game.nearbyNpcs()) {
     if (!n.alive || !n.def.boss || n.mech || n.ally || n.target !== p) continue;
     if (!BOSS_MECHANICS[n.npcId] || chebyshev(p.x, p.y, n.x, n.y) > MECH_RANGE) continue;
     if (n._mechCd == null) n._mechCd = MECH_FIRST_TICKS;
@@ -89,7 +89,8 @@ export function clearMechanic(game, n, why = 'done') {
   if (m.adds) {
     const gone = new Set(m.adds);
     for (const a of m.adds) { a.alive = false; a.mechHealer = null; }
-    game.npcs = game.npcs.filter((a) => !gone.has(a));
+    if (game._npcIndex) game._npcIndex.sync().remove(gone);
+    else game.npcs = game.npcs.filter((a) => !gone.has(a));
     const pl = game.player;
     if (pl.target && gone.has(pl.target)) pl.target = null;
     if (pl.action?.type === 'attack' && gone.has(pl.action.npc)) pl.clearAction?.();

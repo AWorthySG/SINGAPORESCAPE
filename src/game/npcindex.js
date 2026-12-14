@@ -56,6 +56,7 @@ export class NpcIndex {
     this.allies = new Set();
     this.attackers = new Set();
     this.deadTemps = new Set();
+    this.liveAdds = new Set();
     this.foreign = [];
     this.revision = 0;
     this.nearRevision = 0;
@@ -80,12 +81,13 @@ export class NpcIndex {
 
   sync() {
     const npcs = this.raw, len = npcs.length;
-    if (this.rebuild || len !== this.length) this.frameBox = this.actionBox = null;
+    if (this.rebuild || len !== this.length) this.frameBox = this.tickBox = this.actionBox = null;
     if (this.rebuild || len < this.length) {
       for (const [npc, record] of this.records) {
         if (npc[WATCH]?.record === record) npc[WATCH].record = null;
       }
       this.records.clear(); this.cells.clear(); this.allies.clear(); this.attackers.clear(); this.deadTemps.clear();
+      this.liveAdds.clear();
       this.foreign.length = 0;
       this.duplicates = false;
       this.length = 0;
@@ -107,6 +109,7 @@ export class NpcIndex {
         if (npc.ally) this.allies.add(record);
         if (npc.alive && npc.target) this.attackers.add(npc);
         if (npc.temporary && !npc.alive) this.deadTemps.add(npc);
+        if (npc.temporary && npc.alive && !npc.ally) this.liveAdds.add(npc);
       }
       this.length = len;
       this.revision++;
@@ -126,7 +129,12 @@ export class NpcIndex {
     }
     if (next !== null) {
       let bucket = this.cells.get(next);
-      if (!bucket) this.cells.set(next, (bucket = new Set()));
+      if (!bucket) {
+        bucket = new Set();
+        bucket.left = cx * CELL;
+        bucket.top = cy * CELL;
+        this.cells.set(next, bucket);
+      }
       bucket.add(record);
     }
     const box = this.candidateBox;
@@ -141,16 +149,19 @@ export class NpcIndex {
     if (field === 'x' || field === 'y') {
       if (crossed(this.nearBox, npc, field, before)) this.nearRevision++;
       if (crossed(this.frameBox, npc, field, before)) this.frameBox = null;
+      if (crossed(this.tickBox, npc, field, before)) this.tickBox = null;
       if (crossed(this.actionBox, npc, field, before)) this.actionBox = null;
       this.move(record);
     } else if (field === 'ally') {
       setMembership(this.allies, record, npc.ally);
-      this.frameBox = null;
+      this.frameBox = this.tickBox = null;
       this.revision++;
     } else {
       if (field === 'alive' || field === 'target') setMembership(this.attackers, npc, npc.alive && npc.target);
       if (field === 'alive' || field === 'temporary') setMembership(this.deadTemps, npc, npc.temporary && !npc.alive);
     }
+    if (field === 'alive' || field === 'temporary' || field === 'ally')
+      setMembership(this.liveAdds, npc, npc.temporary && npc.alive && !npc.ally);
   }
 
   /** The buckets touching a box, and allies anywhere, in roster order.
@@ -175,16 +186,53 @@ export class NpcIndex {
     return found.map((record) => record.npc);
   }
 
+  /** Auto Battle uses straight-line distance for hunts and a square tile
+   *  radius for bosses. Ties always go to the earlier spawn, even if it
+   *  walked into a different bucket. Eligibility is evaluated live. */
+  nearest(x, y, eligible, squareRadius = null) {
+    const distance = squareRadius == null ? (dx, dy) => dx * dx + dy * dy : Math.max;
+    let best = null, limit = squareRadius ?? Infinity, order = Infinity;
+    const consider = (npc, position) => {
+      const d = distance(Math.abs(npc.x - x), Math.abs(npc.y - y));
+      if (!(d <= limit) || (d === limit && position >= order) || !eligible(npc)) return;
+      best = npc;
+      limit = d;
+      order = position;
+    };
+    if (this.duplicates) {
+      this.raw.forEach((n, i) => { if (n) consider(n, i); });
+      return best;
+    }
+    for (const record of this.foreign) consider(record.npc, record.order);
+    // Start close to set a useful bound. On longer trips skip every occupied
+    // bucket whose nearest edge is already further than our best target.
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const bucket = this.cells.get(cell(cx + i, cy + j));
+      if (bucket) for (const record of bucket) consider(record.npc, record.order);
+    }
+    if (limit < distance(CELL, 0)) return best;
+    for (const bucket of this.cells.values()) {
+      const { left, top } = bucket;
+      if (Math.abs(left - cx * CELL) <= CELL && Math.abs(top - cy * CELL) <= CELL) continue;
+      const dx = Math.max(0, left - x, x - left - CELL);
+      const dy = Math.max(0, top - y, y - top - CELL);
+      if (distance(dx, dy) > limit) continue;
+      for (const record of bucket) consider(record.npc, record.order);
+    }
+    return best;
+  }
+
   /** Only crossing the cached exact radius can change that list's membership. */
   watchNearby(x, y, radius) { this.nearBox = { x, y, radius }; }
 
   /** Keep the exact update square in roster order, including distant allies.
    *  No movement, timer or combat state is cached, just the list of bodies. */
-  frameNpcs(x, y, radius, candidates) {
-    const box = this.frameBox;
+  frameNpcs(x, y, radius, candidates, slot = 'frameBox') {
+    const box = this[slot];
     if (box && box.x === x && box.y === y && box.radius === radius) return box.list;
     const list = candidates.filter(n => n.ally || (Math.abs(n.x - x) <= radius && Math.abs(n.y - y) <= radius));
-    if (!this.duplicates && !this.foreign.length) this.frameBox = { x, y, radius, list };
+    if (!this.duplicates && !this.foreign.length) this[slot] = { x, y, radius, list };
     return list;
   }
 
@@ -213,6 +261,62 @@ export class NpcIndex {
 
   hasDeadTemporaries() {
     return this.deadTemps.size > 0 || this.foreign.some(({ npc }) => npc.temporary && !npc.alive);
+  }
+
+  liveAddCount() {
+    if (this.duplicates) return this.raw.filter(n => n?.temporary && n.alive && !n.ally).length;
+    let count = this.liveAdds.size;
+    for (const { npc } of this.foreign) if (npc.temporary && npc.alive && !npc.ally) count++;
+    return count;
+  }
+
+  removeDeadTemporaries() {
+    if (!this.hasDeadTemporaries()) return;
+    if (!this.foreign.length) return this.remove(this.deadTemps);
+    const gone = new Set(this.deadTemps);
+    for (const { npc } of this.foreign) if (npc.temporary && !npc.alive) gone.add(npc);
+    this.remove(gone);
+  }
+
+  /** Summons are appended. Compact just the changed suffix in roster order,
+   *  keeping the world's existing buckets, observers and tie order intact. */
+  remove(gone) {
+    if (!gone.size) return;
+    if (this.duplicates || this.foreign.length) {
+      this.setRoster(this.raw.filter(n => !gone.has(n)));
+      return;
+    }
+    const list = this.raw;
+    let write = list.length;
+    for (const n of gone) {
+      const record = this.records.get(n);
+      if (record && record.order < write) write = record.order;
+    }
+    if (write === list.length) return;
+    for (let read = write; read < list.length; read++) {
+      const n = list[read];
+      const record = this.records.get(n);
+      if (!gone.has(n)) {
+        if (record) record.order = write;
+        list[write++] = n;
+        continue;
+      }
+      const bucket = this.cells.get(record.cell);
+      if (bucket) {
+        bucket.delete(record);
+        if (!bucket.size) this.cells.delete(record.cell);
+      }
+      this.allies.delete(record);
+      this.attackers.delete(n);
+      this.liveAdds.delete(n);
+      this.deadTemps.delete(n);
+      this.records.delete(n);
+      n[WATCH].record = null;
+    }
+    list.length = this.length = write;
+    this.frameBox = this.tickBox = this.actionBox = null;
+    this.revision++;
+    this.nearRevision++;
   }
 
   alliedNpcs() {

@@ -485,12 +485,13 @@ export class CloudSync {
   tick() {
     if (this._paused || !this.account || this._busy || this._handingOff || this.choice || this.status === 'checking' ||
         globalThis.navigator?.onLine === false) return false;
-    const raw = storage()?.getItem(SAVE_KEY);
-    if (!raw) return false;
     const last = this.last;
-    if (last && rawSavedAt(raw) === last.savedAt) return false;
     const gap = this._fails ? this.retryDelay() : (last ? UPLOAD_EVERY_MS : 0);
     if (this.now() - this._lastTry < gap) return false;
+    // A large character needn't be read from storage on every ten-second
+    // poll while the previous upload's one-minute cooldown still applies.
+    const raw = storage()?.getItem(SAVE_KEY);
+    if (!raw || (last && rawSavedAt(raw) === last.savedAt)) return false;
     this.uploadNow();
     return true;
   }
