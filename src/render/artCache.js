@@ -1,6 +1,7 @@
 // Module-owned caches survive world changes. Eviction only affects in-memory
 // references. The installed content pack is independent of these caches.
 import { lowMemoryDevice } from './deviceProfile.js';
+import { gameNow, setGameInterval } from '../core/loop-controller.js';
 
 // On a device short of memory (deviceProfile.js) the baked-art caches keep half
 // as much: their count and pixel limits pass through memoryLimit. Eviction is
@@ -150,12 +151,12 @@ function sourceBytes() {
   return bytes;
 }
 
-function retireSources(age, constrained, highMemory) {
+function retireSources(age, constrained, highMemory, burst = 8, overOnly = false) {
   budgetBytes = (highMemory ? 36 : compact || constrained ? 48 : 96) * MIB;
   let bytes = sourceBytes();
   // Compare only the heads of the short LRU lists. Avoid sweeping the whole
   // catalogue or disposing a large batch of rig layers in one frame.
-  for (let left = bytes > budgetBytes ? 8 : 3; left > 0; left--) {
+  for (let left = bytes > budgetBytes ? burst : 3; left > 0 && (!overOnly || bytes > budgetBytes); left--) {
     const cutoff = clock - (bytes > budgetBytes ? SOURCE_GRACE_MS : age);
     let oldest;
     for (const cache of sources) {
@@ -172,8 +173,10 @@ function retireSources(age, constrained, highMemory) {
 
 // Use active play time so a tab switch doesn't empty the scene on resume.
 // Derived sprites also have hard per-cache limits during rapid district changes.
+let lastConstrained = false, lastHighMemory = false;
 export function trimArtCaches(now, constrained, highMemory = false) {
   clock = now;
+  lastConstrained = constrained; lastHighMemory = highMemory;
   if (now < nextTrim) return;
   nextTrim = now + 750;
   for (const check of idleChecks) check(now);
@@ -183,6 +186,28 @@ export function trimArtCaches(now, constrained, highMemory = false) {
   retireSources(age, constrained, highMemory);
   // The heavier sprite caches use the renderer's spare-frame budget.
   for (const cache of caches) if (!cache.manualTrim) cache.trim(age, 2);
+}
+
+// The budget is also kept on the game's own timer, every two seconds of play,
+// not only after a drawn frame (main.js): a phone whose frames stall, the very
+// one short of memory, drew nothing for long stretches, so let nothing go, and
+// its decoded art grew to more than twice the budget. While frames trim, each
+// pass waits 750 ms and the timer finds nothing to do; a hidden or idle tab
+// pauses it with the game's clock. A timer pass only brings the sources back
+// within the budget (art drawn in the last 12 s still stays), and with no frame
+// at stake may let more go at once; the ageing of art within the budget is left
+// to drawn frames, so a still backdrop behind a menu keeps its pictures.
+const TIMER_MS = 2000, TIMER_BURST = 32;
+let retiring = null;
+function retireOverBudget() {
+  const now = gameNow();
+  if (now < nextTrim) return;
+  clock = now;
+  nextTrim = now + 750;
+  retireSources(Infinity, lastConstrained, lastHighMemory, TIMER_BURST, true);
+}
+export function retireArtOnTimer() {
+  retiring ??= setGameInterval(retireOverBudget, TIMER_MS);
 }
 
 export function artCacheStats() {

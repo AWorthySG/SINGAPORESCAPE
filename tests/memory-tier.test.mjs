@@ -1,10 +1,12 @@
 // Phones short of memory keep less baked art (artCache.js memoryLimit), and
-// let the boss effect sheets go once no boss has been about for a while.
+// let the boss effect sheets go once no boss has been about for a while. And
+// on every device, art retires on the game's timer when no frame is drawn.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { lowMemoryDevice } from '../src/render/deviceProfile.js';
-import { LOW_MEMORY, memoryLimit, onArtTrim, trimArtCaches } from '../src/render/artCache.js';
+import { LOW_MEMORY, SourceArtCache, artCacheStats, memoryLimit, onArtTrim, retireArtOnTimer, trimArtCaches } from '../src/render/artCache.js';
+import { useLoopController } from '../src/core/loop-controller.js';
 
 // A stand-in Image that records what was asked for (set before fxart.js loads).
 const asked = [];
@@ -61,6 +63,39 @@ test('trimming the art caches runs the idle checks on the same clock', () => {
   trimArtCaches(10_100);   // (within the 750 ms between passes)
   trimArtCaches(11_000);
   assert.deepEqual(seen, [10_000, 11_000]);
+});
+
+test('art retires on the game timer while no frame is drawn, down to the budget', () => {
+  let now = 20_000, tick = null, every = 0, timers = 0;
+  useLoopController({ now: () => now, setInterval: (fn, ms) => { tick = fn; every = ms; timers++; return Symbol('retire'); } });
+  const MIB = 1024 * 1024, pool = new SourceArtCache();
+  try {
+    retireArtOnTimer();
+    retireArtOnTimer();
+    assert.equal(timers, 1, 'one timer');
+    assert.equal(every, 2000);
+    trimArtCaches(now, false);
+    for (let i = 0; i < 40; i++) pool.store(i, { naturalWidth: 2048, naturalHeight: 2048, complete: true });   // 16 MB each
+    now = 25_000;
+    trimArtCaches(now, false);   // the last frame drawn: picture 39 was in it
+    pool.get(39);
+    assert.equal(pool.size, 40, 'all of it drawn within the last 12 s');
+    now = 33_000;
+    tick();                      // no frame since
+    assert.equal(pool.size, 8, 'a timer pass over the budget lets more go than a frame (8)');
+    now = 35_000;
+    tick();
+    assert.equal(artCacheStats().bytes, 96 * MIB, 'down to the budget');
+    assert.ok(pool.peek(39), 'the picture last drawn stays');
+    now = 300_000;
+    tick();
+    assert.equal(pool.size, 6, 'within the budget, a still backdrop behind a menu keeps its pictures');
+    trimArtCaches(now + 1000, false);
+    assert.equal(pool.size, 3, 'a drawn frame ages out the old ones, a few at a time');
+  } finally {
+    pool.clear();
+    useLoopController(undefined);
+  }
 });
 
 test('boss sheets unused for two minutes of play are let go, and fetched again for the next boss', () => {
