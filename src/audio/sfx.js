@@ -10,6 +10,8 @@ import { MoodLayers, noteBossDown, noteDuck, noteFight } from './adaptiveMusic.j
 import { musicTheme } from './musicThemes.js';
 import { isPianoKey, Piano } from './piano.js';
 import { spatialMix, reverbWet, muffleHz, OPEN_HZ } from './spatial.js';
+import { GRAPHICS_KEY, initialGraphics } from '../render/phonePerformance.js';
+import { phoneDevice } from '../render/deviceProfile.js';
 
 const MUTE_KEY = 'singaporescape:muted';
 const MUSIC_KEY = 'singaporescape:music';
@@ -41,6 +43,11 @@ const RING = { die: 0.25, spec: 0.3, hurt: 0.18, droprare: 0.4, dropepic: 0.6, b
 // touch quieter while auto battle runs things. Kills, crits and drops never are.
 const ROUTINE = new Set(['atk', 'hit', 'swish', 'pickup', 'gather', 'clang', 'make', 'footstep', 'avoid']);
 const MAX_VOICES = 6;
+// However busy the fight: at most this many sounds ringing at once, and at most
+// SAME_MAX of any one kind. The payoffs (KEEP) always sound.
+const MAX_LIVE = 14;
+const SAME_MAX = 4;
+const KEEP = new Set(['die', 'crit', 'bossdie', 'roar', 'droprare', 'dropepic', 'level', 'achievement']);
 const AUTO_LEVEL = 0.8;
 const PITCH_JITTER = 0.045;   // ±4.5%: no two repeats alike, none out of tune
 // The sounds that repeat through a fight get the nudge; chimes and fanfares stay put.
@@ -61,11 +68,79 @@ const ABILITY_GROUP = {
 // enough that a sound still ringing is rarely moved by a newer one.
 const PANNERS = 8;
 const REVERB_SECONDS = 1.6;
+// The echo is only connected while something can be heard through it: it rests
+// this long after the last sound starts (the sound, then the echo's tail).
+const ECHO_REST = 3;
+const TIER_CHECK = 5;   // seconds between looks at the device's tier (see lowAudioTier)
+
+// ---- Sounds made once, played many times ----
+// A busy fight made about 54 audio nodes a second: every blow built its own
+// oscillators, filters and gains. Now each recipe (the tones and noise bursts a
+// sound is made of) is rendered once into a buffer the first time it is heard,
+// and from then on a sound is one buffer source into a reused voice, which sets
+// its level and pan. That first time it plays live while its buffer renders.
+const KEPT = 48;          // rendered recipes kept; the least recently heard go first
+const KEPT_LOW = 24;      // ...on the low tier
+const NOISE_TAKES = 3;    // takes of a recipe with noise in it, so repeats aren't one frozen copy
+const TAKE_GAP = 0.02;    // seconds of silence between the takes in one buffer
+const CENTRE_VOICES = 12; // reused voices for centred sounds (placed ones go through the panners)
 
 const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
 const recipeFor = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 
 export const LEVEL_GAP_AUTO = 4;   // seconds between level-up chimes on auto battle
+
+/** The low tier, where both echo rooms are left out and fewer rendered sounds
+ *  are kept: the game's Low or Battery saver graphics (as saved on this
+ *  device, the way main.js reads it), or a small phone (navigator.deviceMemory
+ *  of 4 GB or less, as island-ground.js judges it). */
+export function lowAudioTier(win = globalThis.window) {
+  try {
+    if (win?.navigator?.deviceMemory <= 4) return true;
+    const desktop = !phoneDevice(win);
+    const preset = initialGraphics(!desktop, desktop ? GRAPHICS_KEY + ':desktop' : GRAPHICS_KEY, desktop);
+    return preset === 'low' || preset === 'battery';
+  } catch { return false; }
+}
+
+// One tone and one noise burst, built the same way whether they play now or are
+// rendered into a buffer. play() sets the pitch nudge (pf) and the level.
+function synthTone(ctx, to, t, freq, dur, type, vol, slideTo, attack, pf) {
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq * pf, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo * pf), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol), t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(to);
+  o.start(t); o.stop(t + dur + 0.03);
+}
+
+/** A stretch `seconds` long of the shared noise buffer from `offset`, fading
+ *  straight from `vol` to silence, optionally shaped around a cutoff. */
+function synthNoise(ctx, to, t, buf, offset, seconds, vol, cutoff, filter) {
+  const s = ctx.createBufferSource(); s.buffer = buf;
+  const g = ctx.createGain();
+  // A straight fade from `vol` to silence over the burst: the same decaying
+  // envelope the old per-burst buffers had baked in.
+  g.gain.setValueAtTime(vol, t);
+  g.gain.linearRampToValueAtTime(0, t + seconds);
+  const f = cutoff ? noiseFilter(ctx, cutoff, filter) : null;
+  s.connect(g);
+  if (f) { g.connect(f); f.connect(to); } else g.connect(to);
+  s.start(t, offset, seconds);
+}
+
+function noiseFilter(ctx, freq, type) {
+  if (typeof ctx.createBiquadFilter !== 'function') return null;
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = type === 'bandpass' ? 1.2 : 0.5;
+  return f;
+}
 
 export class Sfx {
   constructor(bus) {
@@ -103,6 +178,23 @@ export class Sfx {
     this.sfxIn = null;             // effects enter here: the underwater muffle, then the sfx gain and the echo
     this.panners = [];
     this._space = { wet: -1, hz: -1 };
+    // Optional, set by main: () => is the game on its low graphics tier now
+    // (Low, Battery saver, or Automatic stepped down)? lowAudioTier() is
+    // always asked as well, so the low tier works without it.
+    this.lowTierSource = null;
+    this._low = null; this._tierAt = -Infinity;
+    this._wetOn = false;           // is the echo connected (see _echo)?
+    this._echoUntil = -Infinity;
+    // Sounds made once (see _voice): the recipe being recorded, the rendered
+    // ones by what they are made of, and the reused voices they play through.
+    this._recording = false;
+    this._parts = []; this._nParts = 0;
+    this._kept = new Map();
+    this._pool = null;
+    this._pan = 0;
+    this._Offline = null;          // the browser's OfflineAudioContext, found on unlock
+    this._renderFails = 0;
+    this._count = { fromBuffer: 0, live: 0, rendered: 0 };
     this._randomState = (Date.now() >>> 0) || 1;
     bus.on('sfx', (n, at) => this.play(n, at));
     // Many levels at once (a big batch, a boss) chime once, not once per level;
@@ -153,6 +245,7 @@ export class Sfx {
     if (!AC) return;
     try {
       const ctx = this.ctx = new AC();
+      this._Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext || null;
       // Safari may interrupt the context for a call, Siri or a route change
       // without blurring the page. Never run the music schedulers in silence.
       ctx.addEventListener?.('statechange', () => {
@@ -207,6 +300,10 @@ export class Sfx {
     this._out = this.sfxIn = this.ambIn = this.reverb = this.wetSend = null;
     this.panners.length = 0;
     this._space.wet = this._space.hz = -1;
+    this._wetOn = false; this._echoUntil = -Infinity;
+    this._low = null; this._tierAt = -Infinity;
+    this._kept.clear(); this._pool = null; this._Offline = null; this._renderFails = 0;
+    this._ringEnd = this._ringKind = null;
     this._last = this._lastKill = this._lastLevel = this._lastPick = null;
     this._autoResumeTried = false;
   }
@@ -251,9 +348,10 @@ export class Sfx {
 
   // ---------------- A sense of place (see spatial.js) ----------------
   /** The fixed graph behind every effect, made once on unlock: a low-pass
-   *  (open, until you dive) into the sfx gain, an echo sent from it, a muffle
-   *  for the ambience, and a few panners. Each part is skipped where the
-   *  browser (or a test's pretend audio) lacks it, leaving the plain route. */
+   *  (open, until you dive) into the sfx gain, an echo sent from it (not on
+   *  the low tier), a muffle for the ambience, and a few panners. Each part is
+   *  skipped where the browser (or a test's pretend audio) lacks it, leaving
+   *  the plain route. */
   _buildSpace() {
     const ctx = this.ctx;
     const lowpass = (to) => {
@@ -267,15 +365,7 @@ export class Sfx {
         this.sfxIn = lowpass(this.sfxGain);
         this.ambIn = lowpass(this.master);
       }
-      if (this.sfxIn && typeof ctx.createConvolver === 'function') {
-        this.reverb = ctx.createConvolver();
-        this.reverb.buffer = this._impulse();
-        this.wetSend = ctx.createGain();
-        this.wetSend.gain.value = 0;
-        this.sfxIn.connect(this.wetSend);
-        this.wetSend.connect(this.reverb);
-        this.reverb.connect(this.sfxGain);
-      }
+      if (!this._lowTier(ctx.currentTime)) this._buildEcho();
       if (typeof ctx.createStereoPanner === 'function') {
         for (let i = 0; i < PANNERS; i++) {
           const p = ctx.createStereoPanner();
@@ -285,6 +375,51 @@ export class Sfx {
       }
     } catch { /* keep whatever was built; the rest stays on the plain route */ }
     this._spaceTick();
+  }
+
+  /** The room's echo: a convolver fed by a send from the muffle. The send is
+   *  only connected while sounds are playing (_echo, _echoTick), so the
+   *  convolver rests between fights. */
+  _buildEcho() {
+    const ctx = this.ctx;
+    if (this.reverb || !this.sfxIn || typeof ctx.createConvolver !== 'function') return;
+    try {
+      const reverb = ctx.createConvolver();
+      reverb.buffer = this._impulse();
+      const send = ctx.createGain();
+      send.gain.value = Math.max(0, this._space.wet);
+      this.sfxIn.connect(send);
+      reverb.connect(this.sfxGain);
+      this.reverb = reverb; this.wetSend = send;
+    } catch { /* no echo: the effects stay dry */ }
+  }
+
+  /** Is this device on the low tier (lowAudioTier, or the game says so)?
+   *  Looked at again every few seconds, so a change of graphics is followed. */
+  _lowTier(now) {
+    if (this._low !== null && now - this._tierAt < TIER_CHECK) return this._low;
+    this._tierAt = now;
+    let low = lowAudioTier();
+    try { low ||= !!this.lowTierSource?.(); } catch { /* the device's own tier stands */ }
+    return (this._low = low);
+  }
+
+  /** A sound is starting: connect the echo if it is resting (never on the low tier). */
+  _echo(now) {
+    this._echoUntil = now + ECHO_REST;
+    if (this._wetOn || !this.wetSend || this._lowTier(now)) return;
+    try { this.wetSend.connect(this.reverb); this._wetOn = true; } catch { /* stays dry */ }
+  }
+
+  /** On the music's timer: rest the echo once nothing has gone through it for
+   *  longer than its tail, and build it if the tier has gone up since unlock. */
+  _echoTick(now) {
+    if (!Number.isFinite(now)) return;
+    const low = this._lowTier(now);
+    if (!low && !this.reverb && this.sfxIn) this._buildEcho();
+    if (!this._wetOn || now < this._echoUntil) return;
+    try { this.wetSend.disconnect(); } catch { /* already apart */ }
+    this._wetOn = false;
   }
 
   /** A short room's echo, synthesised once: two channels of noise dying away
@@ -331,17 +466,14 @@ export class Sfx {
   }
 
   /** Aim the sound about to be made at `at` (anything with tile x and y):
-   *  a panner and a level from where it is next to the hero. Near ones, and
-   *  sounds with no place, stay centred exactly as before. */
+   *  a pan (this._pan) and a level from where it is next to the hero. Near
+   *  ones, and sounds with no place, stay centred exactly as before. */
   _place(at) {
     this._out = null;
     if (!at || !this.panners.length || !Number.isFinite(at.x) || !Number.isFinite(at.y) || !this._hear()) return;
     const ear = this._ear, mix = spatialMix(at.x - ear.x, at.y - ear.y, ear.halfW, this._mix);
     this._vf *= mix.gain;
-    if (Math.abs(mix.pan) < 0.02) return;
-    const p = this.panners[this._rr('pan', this.panners.length)];
-    p.pan.setValueAtTime(mix.pan, this.ctx.currentTime);
-    this._out = p;
+    if (Math.abs(mix.pan) >= 0.02) this._pan = mix.pan;
   }
 
   // ---------------- Region ambience (see ambience.js) ----------------
@@ -374,9 +506,12 @@ export class Sfx {
 
   _musicTick() {
     if (this._paused || this.ctx?.state !== 'running') return;
+    this._echoTick(this.ctx.currentTime);
     this._spaceTick();   // the echo and muffle follow you at the music's pace
     if (!this.musicSource) return;
     const audible = this.musicOn && !this.muted && this.volume > 0 && this.musicVolume > 0;
+    // The tune's room echo is left out on the low tier, like the effects' one.
+    if (Number.isFinite(this.ctx.currentTime)) this.music.roomAllowed = !this._lowTier(this.ctx.currentTime);
     this.music.update(this.musicSource(), audible);
     if (!this.mood || !this.moodSource) return;
     try {
@@ -450,25 +585,27 @@ export class Sfx {
 
   // play() sets this._pf (a small random pitch nudge) and this._vf (a level) for
   // the sound it is making; every tone and burst of that sound shares them.
+  // While play() takes a recipe down (this._recording), a tone or a burst is
+  // only noted, at its level within the sound; _voice then plays the lot.
   _tone(freq, dur, type = 'sine', t0 = 0, vol = 1, slideTo = null, attack = 0.006) {
+    if (this._recording) { this._part('t', freq, dur, type, t0, vol * (this._vf ?? 1), slideTo, attack); return; }
     if (!this.ctx) return;
-    const t = this.ctx.currentTime + t0;
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    const pf = this._pf || 1;
-    o.type = type;
-    o.frequency.setValueAtTime(freq * pf, t);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo * pf), t + dur);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol * (this._vf ?? 1)), t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(this._out || this.sfxIn || this.sfxGain || this.master);
-    o.start(t); o.stop(t + dur + 0.03);
+    synthTone(this.ctx, this._out || this.sfxIn || this.sfxGain || this.master, this.ctx.currentTime + t0,
+      freq, dur, type, vol * (this._vf ?? 1), slideTo, attack, this._pf || 1);
   }
 
   /** A burst of noise, optionally shaped around a cutoff or centre frequency. */
   _noise(dur, vol = 0.4, t0 = 0, cutoff = 0, filter = 'lowpass') {
+    if (this._recording) { this._part('n', cutoff, dur, filter, t0, vol * (this._vf ?? 1), null, 0); return; }
     if (!this.ctx) return;
+    const [buf, offset, seconds] = this._noiseStretch(dur);
+    synthNoise(this.ctx, this._out || this.sfxIn || this.sfxGain || this.master, this.ctx.currentTime + t0,
+      buf, offset, seconds, vol * (this._vf ?? 1), cutoff, filter);
+  }
+
+  /** The shared noise buffer, and a random stretch of it `dur` long:
+   *  [buffer, offset, seconds]. */
+  _noiseStretch(dur) {
     const sr = this.ctx.sampleRate;
     const n = Math.max(1, Math.floor(sr * dur));
     // One second of white noise, made once. Each burst plays a stretch of it
@@ -481,26 +618,15 @@ export class Sfx {
       this._noiseBuf = buf;
     }
     const len = this._noiseBuf.length;
-    const t = this.ctx.currentTime + t0;
-    const s = this.ctx.createBufferSource(); s.buffer = this._noiseBuf;
-    const g = this.ctx.createGain();
-    // A straight fade from `vol` to silence over the burst: the same decaying
-    // envelope the old per-burst buffers had baked in.
-    g.gain.setValueAtTime(vol * (this._vf ?? 1), t);
-    g.gain.linearRampToValueAtTime(0, t + n / sr);
-    const out = this._out || this.sfxIn || this.sfxGain || this.master, f = cutoff ? this._noiseFilter(cutoff, filter) : null;
-    s.connect(g);
-    if (f) { g.connect(f); f.connect(out); } else g.connect(out);
-    s.start(t, Math.floor(this._random() * Math.max(1, len - n)) / sr, n / sr);
+    return [this._noiseBuf, Math.floor(this._random() * Math.max(1, len - n)) / sr, n / sr];
   }
 
-  _noiseFilter(freq, type) {
-    if (typeof this.ctx.createBiquadFilter !== 'function') return null;
-    const f = this.ctx.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = freq;
-    f.Q.value = type === 'bandpass' ? 1.2 : 0.5;
-    return f;
+  /** Note one tone ('t') or noise burst ('n') of the recipe being taken down.
+   *  The part objects are reused from sound to sound. */
+  _part(k, f, d, w, t0, v, s, a) {
+    const p = this._parts[this._nParts] || (this._parts[this._nParts] = {});
+    this._nParts++;
+    p.k = k; p.f = f; p.d = d; p.w = w; p.t0 = t0; p.v = v; p.s = s; p.a = a;
   }
 
   /** Each weapon kind's attack sound, made from a few short tones and bursts
@@ -601,8 +727,13 @@ export class Sfx {
     if (!this._admit(kind, now)) return;
     this._pf = JITTERED.has(kind) ? 1 + (this._random() * 2 - 1) * PITCH_JITTER : 1;
     this._vf = ROUTINE.has(kind) && this.autoSource?.() ? AUTO_LEVEL : 1;
+    this._pan = 0;
     try {
       if (at) this._place(at);
+      // Take the recipe down at its own levels (the sound's level, this._vf,
+      // goes on its voice), then play it.
+      const level = this._vf;
+      this._vf = 1; this._nParts = 0; this._recording = true;
       if (kind === 'atk') {
         const accent = recipeFor(ELEMENT_SOUNDS, element);
         if (accent) this._vf *= 0.77;
@@ -618,20 +749,166 @@ export class Sfx {
       } else {
         this._sound(kind, now);
       }
-    } finally { this._pf = 1; this._vf = 1; this._out = null; }
+      this._recording = false;
+      this._vf = level;
+      this._voice(now);
+    } finally { this._recording = false; this._pf = 1; this._vf = 1; this._out = null; this._pan = 0; }
   }
 
-  /** May this sound start now? Not if the same one started a moment ago, nor
-   *  (for an everyday sound) if the mix is already full. */
+  /** May this sound start now? Not if the same one started a moment ago; not
+   *  (for an everyday sound) if the mix is already full; and, the payoffs
+   *  aside, not beyond MAX_LIVE sounds at once or SAME_MAX of one kind. */
   _admit(kind, now) {
     const last = this._last || (this._last = {});
     if (now - (last[kind] ?? -Infinity) < (GAP[kind] || 0)) return false;
-    const ringing = (this._ringing || []).filter((end) => end > now);
-    this._ringing = ringing;
-    if (ROUTINE.has(kind) && ringing.length >= MAX_VOICES) return false;
-    ringing.push(now + (RING[kind] || 0.15));
+    // When each sound still ringing ends, and its kind (kept in step, in place).
+    const ends = this._ringEnd || (this._ringEnd = []), kinds = this._ringKind || (this._ringKind = []);
+    let live = 0, same = 0;
+    for (let i = 0; i < ends.length; i++) {
+      if (ends[i] <= now) continue;
+      if (kinds[i] === kind) same++;
+      ends[live] = ends[i]; kinds[live] = kinds[i]; live++;
+    }
+    ends.length = live; kinds.length = live;
+    if (ROUTINE.has(kind) && live >= MAX_VOICES) return false;
+    if (!KEEP.has(kind) && (live >= MAX_LIVE || same >= SAME_MAX)) return false;
+    ends.push(now + (RING[kind] || 0.15)); kinds.push(kind);
     last[kind] = now;
     return true;
+  }
+
+  /** Play the recipe play() just took down: from its rendered buffer when it
+   *  has one, otherwise live as before (the first time, while the buffer
+   *  renders, or where the browser can't render ahead). */
+  _voice(now) {
+    if (!this._nParts) return;
+    this._echo(now);
+    const key = this._Offline ? this._recipeKey() : null;
+    const kept = key ? this._kept.get(key) : undefined;
+    if (kept?.buffer && this._playKept(kept, now)) {
+      // Heard again: last in line to be forgotten.
+      this._kept.delete(key); this._kept.set(key, kept);
+      this._count.fromBuffer++;
+      return;
+    }
+    this._count.live++;
+    if (this._pan) {
+      const p = this.panners[this._rr('pan', this.panners.length)];
+      p.pan.setValueAtTime(this._pan, now);
+      this._out = p;
+    }
+    for (let i = 0; i < this._nParts; i++) {
+      const p = this._parts[i];
+      if (p.k === 't') this._tone(p.f, p.d, p.w, p.t0, p.v, p.s, p.a);
+      else this._noise(p.d, p.v, p.t0, p.f, p.w);
+    }
+    if (key && !kept) this._render(key);
+  }
+
+  /** What the recipe taken down is made of, as text: the name it is kept by. */
+  _recipeKey() {
+    let key = '';
+    for (let i = 0; i < this._nParts; i++) {
+      const p = this._parts[i];
+      key += `${p.k}${p.f},${p.d},${p.w},${p.t0},${p.v},${p.s},${p.a};`;
+    }
+    return key;
+  }
+
+  /** Render the recipe taken down into a buffer, in the background: NOISE_TAKES
+   *  takes of it back to back when it has noise in it (each its own stretch of
+   *  the noise), else one. At its own levels, unnudged: the voice playing it
+   *  sets the level, and the pitch nudge becomes its playback rate. */
+  _render(key) {
+    const sr = this.ctx.sampleRate;
+    let end = 0, noisy = false;
+    for (let i = 0; i < this._nParts; i++) {
+      const p = this._parts[i];
+      end = Math.max(end, p.t0 + p.d + (p.k === 't' ? 0.03 : 0));
+      if (p.k === 'n') noisy = true;
+    }
+    const takes = noisy ? NOISE_TAKES : 1;
+    const frames = Math.ceil(end * sr) + 1, stride = frames + Math.ceil(TAKE_GAP * sr);
+    const kept = { buffer: null, takes, next: 0, stride: stride / sr, length: frames / sr };
+    this._kept.set(key, kept);
+    const most = this._lowTier(this.ctx.currentTime) ? KEPT_LOW : KEPT;
+    for (const old of this._kept.keys()) {
+      if (this._kept.size <= most) break;
+      this._kept.delete(old);
+    }
+    const failed = () => {
+      kept.failed = true;
+      // A browser that can't render ahead keeps playing every sound live.
+      if (++this._renderFails >= 3) this._Offline = null;
+    };
+    try {
+      const off = new this._Offline(1, stride * takes, sr);
+      for (let take = 0; take < takes; take++) {
+        const at = take * stride / sr;
+        for (let i = 0; i < this._nParts; i++) {
+          const p = this._parts[i];
+          if (p.k === 't') synthTone(off, off.destination, at + p.t0, p.f, p.d, p.w, p.v, p.s, p.a, 1);
+          else {
+            const [buf, offset, seconds] = this._noiseStretch(p.d);
+            synthNoise(off, off.destination, at + p.t0, buf, offset, seconds, p.v, p.f, p.w);
+          }
+        }
+      }
+      const done = (buffer) => {
+        if (kept.buffer || !buffer) return;
+        kept.buffer = buffer;
+        this._count.rendered++;
+      };
+      // Older Safari reports by event rather than a promise.
+      off.oncomplete = (e) => done(e.renderedBuffer);
+      off.startRendering()?.then?.(done, failed);
+    } catch { failed(); }
+  }
+
+  /** Play a rendered recipe through a free voice: one buffer source, its take
+   *  chosen in turn, the pitch nudge as its playback rate. False when every
+   *  voice of its kind is busy, so it plays live instead. */
+  _playKept(kept, now) {
+    const voice = this._freeVoice(now);
+    if (!voice) return false;
+    const src = this.ctx.createBufferSource();
+    src.buffer = kept.buffer;
+    const rate = this._pf || 1;
+    if (rate !== 1) src.playbackRate.value = rate;
+    src.connect(voice.gain);
+    voice.gain.gain.setValueAtTime(this._vf, now);
+    if (voice.panner) voice.panner.pan.setValueAtTime(this._pan, now);
+    const take = kept.next;
+    kept.next = (take + 1) % kept.takes;
+    src.start(now, take * kept.stride, kept.length);
+    voice.until = now + kept.length / rate;
+    return true;
+  }
+
+  /** A voice (a gain, and for a placed sound one of the panners after it)
+   *  with nothing ringing through it, or null when all are busy. Voices are
+   *  made as they are first needed, up to CENTRE_VOICES centred and one per
+   *  panner, and reused from then on. */
+  _freeVoice(now) {
+    const pool = this._pool || (this._pool = { centre: [], placed: [] });
+    const placed = !!this._pan, list = placed ? pool.placed : pool.centre;
+    for (const v of list) if (v.until <= now) return v;
+    if (list.length >= (placed ? this.panners.length : CENTRE_VOICES)) return null;
+    const panner = placed ? this.panners[list.length] : null;
+    const gain = this.ctx.createGain();
+    gain.connect(panner || this.sfxIn || this.sfxGain || this.master);
+    const voice = { gain, panner, until: -Infinity };
+    list.push(voice);
+    return voice;
+  }
+
+  /** How the sound effects have been made (for a performance check):
+   *  sounds played from rendered buffers and live, recipes rendered and kept,
+   *  and the samples held. */
+  stats() {
+    let samples = 0;
+    for (const k of this._kept.values()) samples += k.buffer?.length || 0;
+    return { ...this._count, kept: this._kept.size, samples, echo: this._wetOn, low: !!this._low };
   }
 
   /** The next of `n` takes of a sound, in turn. */

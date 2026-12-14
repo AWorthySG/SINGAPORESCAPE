@@ -186,6 +186,9 @@ export function scheduleMusicNotes(ctx, dest, notes, at = 0) {
 
 export const REGION_DWELL_SECONDS = 0.72;
 export const REGION_FADE_SECONDS = 4.6;
+// How long after a note is scheduled the room can still be ringing with it:
+// the longest release (the pad's) and the room's own 1.9s tail, with a margin.
+const ROOM_TAIL = 1.6 + 1.9 + 0.5;
 // A little over a second covers ordinary background-tab timer throttling.
 // A longer stall skips missed onsets rather than playing a backlog on resume.
 const LOOKAHEAD = 1.25;
@@ -195,7 +198,14 @@ export class RegionMusic {
   constructor(ctx, output, getTheme) {
     this.ctx = ctx;
     this.output = output;
-    this.room = roomSend(ctx, output);
+    // The room's echo: every track feeds one send, and the send is connected
+    // to the room only while there is something to carry (see _roomTick). The
+    // room itself is made on first need, so the low tier never makes it.
+    this.room = null;
+    this.send = typeof ctx.createConvolver === 'function' ? ctx.createGain() : null;
+    this.roomAllowed = true;   // set by the mixer: false on the low tier, where the tune plays dry
+    this._roomOn = false;
+    this._quietAt = -Infinity; // when the last note scheduled, and its echo, have died away
     this.getTheme = getTheme;
     this.cache = new WeakMap();
     this.active = null;
@@ -227,6 +237,7 @@ export class RegionMusic {
       if (this.candidate?.score !== score) this.candidate = { score, since: now };
       if (!this.outgoing && now - this.candidate.since >= REGION_DWELL_SECONDS) this._switch(score, now, audible);
     }
+    this._roomTick(now, audible);
     if (!audible) return;
     if (this.active) this._fill(this.active, now, now + LOOKAHEAD);
     if (this.outgoing) this._fill(this.outgoing, now, Math.min(now + LOOKAHEAD, this.outgoing.retireAt));
@@ -255,9 +266,28 @@ export class RegionMusic {
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(1, fadeEnd);
     gain.connect(this.output);
-    if (this.room) gain.connect(this.room);
+    if (this.send) gain.connect(this.send);
     this.active = { score, music, gain, voices: new Set(), start: now + START_DELAY, loop: 0, index: 0, fadeStart: now, fadeEnd };
     this.candidate = null;
+  }
+
+  /** Connect the room while the tune can be heard (or is still dying away
+   *  into it); rest it once it has been quiet for longer than its tail, and
+   *  leave it out while roomAllowed is false. */
+  _roomTick(now, audible) {
+    if (!this.send) return;
+    const want = this.roomAllowed && (audible || now < this._quietAt);
+    if (want === this._roomOn) return;
+    try {
+      if (want) {
+        this.room ||= roomSend(this.ctx, this.output);
+        if (!this.room) { this.send = null; return; }
+        this.send.connect(this.room);
+      } else {
+        this.send.disconnect();
+      }
+      this._roomOn = want;
+    } catch { /* the tune plays dry */ }
   }
 
   _retire(track, now) {
@@ -278,7 +308,10 @@ export class RegionMusic {
       const note = notes[track.index];
       const at = track.start + track.loop * duration + note.time;
       if (at >= until) break;
-      if (at >= now && !(this.thin && note.voice === 'backing')) scheduleNote(this.ctx, track.gain, note, at, track.voices);
+      if (at >= now && !(this.thin && note.voice === 'backing')) {
+        scheduleNote(this.ctx, track.gain, note, at, track.voices);
+        if (at + note.duration + ROOM_TAIL > this._quietAt) this._quietAt = at + note.duration + ROOM_TAIL;
+      }
       track.index++;
       if (track.index === notes.length) {
         track.index = 0;
