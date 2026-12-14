@@ -108,6 +108,7 @@ const LIT_LIFT = 0.3;
 // How far a pool reaches into the night compared with its radius, and how
 // strongly its middle is lit.
 const POOL_REACH = 1.15, POOL_K = 0.95;
+const MIN_STEADY_POOLS = 5, MAX_STEADY_PIXELS = 256 * 1024;
 const MOON_SPILL = [132, 162, 219];
 // How much deeper than the old wash the night's multiply goes (the darkness
 // level is shared with the lights' timing, nightDarkness).
@@ -209,6 +210,10 @@ export class LightPass {
     this._index = []; this._indexSource = null; this._indexN = -1; this._indexAt = 0;
     this._tint = new Map();                      // ...and any whose colour the district changes
     this._fixtures = new Map();                  // regional lights with their own reach and falloff
+    this._fixedSlots = [];                       // separate from moving lights that can displace them
+    this._projection = {};
+    this._fixtureVersion = 0;
+    this._steady = {};                           // one transparent group on the quarter-size map
     this._lightSlots = [];
     this._lights = [];                           // this frame's lights, reused
     this._shot = {};
@@ -238,7 +243,12 @@ export class LightPass {
     const x1 = Math.ceil((ox + vw) / TILE) + 8, y1 = Math.ceil((oy + vh) / TILE) + 8;
     const box = this._bounds;
     const covered = indexed ? box && box.x0 <= x0 && box.y0 <= y0 && box.x1 >= x1 && box.y1 >= y1 : !box;
-    if (current && covered && objs === this._indexSource && objs.length === this._indexN) return this._index;
+    if (current && covered && objs === this._indexSource && objs.length === this._indexN &&
+        world === this._world && world.terrain === this._terrain && world.zoneAt === this._zoneAt &&
+        world.zones === this._zones && world.zones?.length === this._zoneCount) return this._index;
+    this._world = world; this._terrain = world.terrain; this._zoneAt = world.zoneAt;
+    this._zones = world.zones; this._zoneCount = world.zones?.length;
+    this._fixtureVersion++;
     let candidates = objs;
     if (indexed) {
       const b = this._bounds = { x0: x0 - 6, y0: y0 - 6, x1: x1 + 6, y1: y1 + 6 };
@@ -266,7 +276,18 @@ export class LightPass {
    *  each light is moved to where it lands on the tilted screen. */
   gather(game, ox, oy, vw, vh, t, pj = null, bosses = null) {
     const out = this._lights; out.length = 0;
-    const add = (x, y, r, rgb, k, sq = 1, groundY = y, bloom = false, actor = false) => {
+    // makeProjection reuses the same object as the camera tilts. Snapshot
+    // the values used by projectFlat, so a new angle cannot reuse old rows.
+    const cam = this._projection;
+    if (cam.ox !== ox || cam.oy !== oy || cam.vw !== vw || cam.vh !== vh ||
+        cam.k !== pj?.k || cam.c !== pj?.c || cam.fcx !== pj?.fcx || cam.fcy !== pj?.fcy ||
+        cam.scx !== pj?.scx || cam.scy !== pj?.scy || cam.w !== pj?.vw || cam.h !== pj?.vh) {
+      cam.ox = ox; cam.oy = oy; cam.vw = vw; cam.vh = vh;
+      cam.k = pj?.k; cam.c = pj?.c; cam.fcx = pj?.fcx; cam.fcy = pj?.fcy;
+      cam.scx = pj?.scx; cam.scy = pj?.scy; cam.w = pj?.vw; cam.h = pj?.vh;
+      this._fixtureVersion++;
+    }
+    const add = (x, y, r, rgb, k, sq = 1, groundY = y, bloom = false, actor = false, fixed = null) => {
       let index = out.length;
       if (index >= MAX_LIGHTS) {
         // A crowded market or festival should never crowd out the hero or a boss.
@@ -281,7 +302,7 @@ export class LightPass {
         const reach = r * POOL_REACH;
         if (x < -reach || x > pj.vw + reach || Math.max(y, groundY) < -reach || Math.min(y, groundY) > pj.vh + reach) return;
       }
-      const light = this._lightSlots[index] ||= {};
+      const light = fixed || (this._lightSlots[index] ||= {});
       light.x = x; light.y = y; light.r = r; light.rgb = rgb; light.k = k;
       light.sq = sq; light.groundY = groundY; light.bloom = bloom; light.actor = actor;
       out[index] = light;
@@ -293,17 +314,30 @@ export class LightPass {
       if (out.length >= MAX_LIGHTS) break;
       const L = this._fixtures.get(o) || lightFor(o);
       if (!L) continue;
-      const width = o.def?.footprint?.[0] || 1;
-      const x = (o.x + width / 2) * TILE - ox, row = o.y * TILE + TILE / 2 - oy;
-      const y = row + L.y, groundY = row + Math.max(L.y + 4, L.win ? 12 : 6);
-      if (!inView(x, y, L.r)) continue;
+      const index = out.length;
+      const slot = this._fixedSlots[index] ||= { light: {} };
+      if (slot.version === this._fixtureVersion && slot.source === o && slot.spec === L &&
+          slot.x === o.x && slot.y === o.y) {
+        out.push(slot.light);
+      } else {
+        const width = o.def?.footprint?.[0] || 1;
+        const x = (o.x + width / 2) * TILE - ox, row = o.y * TILE + TILE / 2 - oy;
+        const y = row + L.y, groundY = row + Math.max(L.y + 4, L.win ? 12 : 6);
+        if (!inView(x, y, L.r)) continue;
+        const tint = this._tint.get(o);
+        add(x, y, L.r, tint || L.rgb, 1, .69, groundY, !!(tint || L.bloom), false, slot.light);
+        if (out.length === index) continue;
+        slot.version = this._fixtureVersion; slot.source = o; slot.spec = L;
+        slot.x = o.x; slot.y = o.y;
+        this._steady.ready = false;
+      }
       let k = 1;
-      const animate = movingLight && (!limitFlicker || !game.player ||
+      const animate = movingLight && !!(L.flicker || L.pulse) && (!limitFlicker || !game.player ||
         (Math.abs(o.x - game.player.x) <= 8 && Math.abs(o.y - game.player.y) <= 8));
       if (L.flicker) k -= L.flicker * (animate ? 0.5 + 0.5 * Math.sin(t * 0.017 + o.x * 2.3) * Math.sin(t * 0.0071 + o.y) : 0.5);
       if (L.pulse) k -= L.pulse * (animate ? 0.5 + 0.5 * Math.sin(t * 0.0023 + o.x + o.y * 1.7) : 0.5);
-      const tint = this._tint.get(o);
-      add(x, y, L.r, tint || L.rgb, k, 0.69, groundY, !!(tint || L.bloom));
+      slot.light.k = k;
+      slot.light.steady = !animate;
     }
     for (const prop of riftOutpostFixtures(game.world, game.quests)) {
       const { x, y, row } = riftFixtureLight(prop, ox, oy);
@@ -410,6 +444,63 @@ export class LightPass {
     return c;
   }
 
+  // Only combine consecutive steady lamps: moving a flickering light in
+  // front of a shop window would change the colour where they overlap.
+  // A moving camera never allocates or repaints this extra surface.
+  _steadyGroup(lights, strength, lw, lh, sx, sy, effects) {
+    const group = this._steady;
+    if (!group.ready || lights.length < MIN_STEADY_POOLS || lw * lh > MAX_STEADY_PIXELS) {
+      group.ready = true; group.count = 0; group.baked = false;
+      return null;
+    }
+    let start = 0, count = 0, run = 0;
+    for (let i = 0; i < lights.length; i++) {
+      run = lights[i].steady ? run + 1 : 0;
+      if (run > count) { count = run; start = i + 1 - run; }
+    }
+    // Keep a busy, animated scene in one accelerated batch.
+    if (count < MIN_STEADY_POOLS || (effects && lights.length - count >= 12)) return null;
+    // Wait until the same lamps and exposure repeat. Only their transparent
+    // pools are saved. Clouds, lightning, region colour and moonlight stay live.
+    if (group.start !== start || group.count !== count || group.strength !== strength ||
+        group.lw !== lw || group.lh !== lh || group.sx !== sx || group.sy !== sy) {
+      group.start = start; group.count = count; group.strength = strength;
+      group.lw = lw; group.lh = lh; group.sx = sx; group.sy = sy;
+      group.baked = false;
+      return null;
+    }
+    if (!group.baked) {
+      if (!group.canvas) {
+        if (typeof document === 'undefined' || !document.createElement) return null;
+        try {
+          group.canvas = document.createElement('canvas');
+          group.g = group.canvas.getContext('2d');
+          group.canvas.addEventListener?.('contextrestored', () => { group.baked = false; });
+        } catch { return null; }
+      }
+      if (!group.g) return null;
+      if (group.canvas.width !== lw) group.canvas.width = lw;
+      if (group.canvas.height !== lh) group.canvas.height = lh;
+      group.g.clearRect(0, 0, lw, lh);
+      this._paintPools(group.g, lights, start, start + count, sx, sy, strength);
+      group.baked = true;
+    }
+    return group.g.isContextLost?.() ? null : group;
+  }
+
+  _paintPools(g, lights, start, end, sx, sy, strength) {
+    for (let i = start; i < end; i++) {
+      const L = lights[i];
+      const r = L.r * L.k * POOL_REACH;
+      const ry = r * (L.sq ?? 1);
+      const image = this._sprite(this._litColour(L.rgb));
+      if (!image) continue;
+      g.globalAlpha = Math.min(1, POOL_K * strength * L.k);
+      const y = L.groundY ?? L.y;
+      g.drawImage(image, (L.x - r) * sx, (y - ry) * sy, 2 * r * sx, 2 * ry * sy);
+    }
+  }
+
   /**
    * Paint the grade and the night onto `ctx` (screen space, vw x vh). `mood`
    * is the renderer's eased region mood, `night` its darkness level (0..1),
@@ -485,7 +576,14 @@ export class LightPass {
     // Each pool paints its light's (lifted) colour into the map: warm under
     // lamps and fires, cool under crystals, full brightness at its heart.
     let painted = false;
-    if (lights.length >= 12 && effects?.prepare(lights.length, vw, vh)) {
+    const group = this._steadyGroup(lights, strength, lw, lh, sx, sy, effects);
+    if (group) {
+      this._paintPools(g, lights, 0, group.start, sx, sy, strength);
+      g.globalAlpha = 1;
+      g.drawImage(group.canvas, 0, 0);
+      this._paintPools(g, lights, group.start + group.count, lights.length, sx, sy, strength);
+      painted = true;
+    } else if (lights.length >= 12 && effects?.prepare(lights.length, vw, vh)) {
       for (const L of lights) {
         const r = L.r * L.k * POOL_REACH;
         effects.mark(L.x, L.groundY ?? L.y, r, 0, 0, r * (L.sq ?? 1), 2,
@@ -493,15 +591,7 @@ export class LightPass {
       }
       painted = effects.paint(g, lw, lh);
     }
-    if (!painted) for (const L of lights) {
-      const r = L.r * L.k * POOL_REACH;
-      const ry = r * (L.sq ?? 1);
-      const image = this._sprite(this._litColour(L.rgb));
-      if (!image) continue;
-      g.globalAlpha = Math.min(1, POOL_K * strength * L.k);
-      const y = L.groundY ?? L.y;
-      g.drawImage(image, (L.x - r) * sx, (y - ry) * sy, 2 * r * sx, 2 * ry * sy);
-    }
+    if (!painted) this._paintPools(g, lights, 0, lights.length, sx, sy, strength);
     // The edge vignette goes into the map too, so the night costs one
     // full-screen layer rather than two (the renderer then skips its own).
     const vig = this._vignette(vw, vh);

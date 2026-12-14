@@ -11,6 +11,10 @@ const CHUNK_CACHE_CAP = 48;
 const WARM_CHUNK_CAP = 24;
 const WARM_CHUNK_RADIUS = 4;
 const FLOATS_PER_VERTEX = 6;
+// One opaque RGBA copy at most. Don't allocate for short stops or large
+// displays, and leave the compact texture budget entirely to sprite atlases.
+const GATHER_STILL_FRAMES = 16;
+const GATHER_MAX_PIXELS = 2304 * 1024;
 
 function groundChunkBounds(world, ox, oy, width, height, out) {
   out.x0 = Math.max(0, Math.floor((ox - TILE) / CHUNK_PX));
@@ -143,6 +147,7 @@ export class IslandGround {
           this._groundSprites?.compression.cancel();
           // After a lost context, restore with a smaller texture budget.
           this._lostContext = true;
+          this._stillGround = null;
           this.effects?.retire();
           this.effects = this.timer = null;
           this.gl = null;
@@ -376,6 +381,7 @@ export class IslandGround {
     if (this._compact === compact) return;
     this._compact = compact;
     if (compact) {
+      this._dropStillGround();
       this._prune();
       this._groundSprites?._forgetViews();
     }
@@ -408,9 +414,76 @@ export class IslandGround {
   get effectMode() { return this.effects?.mode || 'Canvas'; }
   get effectCount() { return this.effects?.drawn || 0; }
 
+  _dropStillGround() {
+    if (this._stillGround?.texture) this.gl.deleteTexture(this._stillGround.texture);
+    this._stillGround = null;
+  }
+
+  // Cache only the opaque colour mesh, before any animated water, paving,
+  // shadows, actor or gameplay overlay. Both projection objects are mutable.
+  _terrainPass(pj, D, W, H, world, ox, oy, width, height, gathering) {
+    const { gl, overlay } = this;
+    if (!gathering || this._compact || this._stillUnavailable || width * height > GATHER_MAX_PIXELS ||
+        width > this.maxTextureSize || height > this.maxTextureSize || !gl.copyTexImage2D) {
+      if (this._stillGround) this._dropStillGround();
+      return this._drawGround(pj, D, W, H, world, ox, oy);
+    }
+
+    let view = this._stillGround;
+    if (!view || this.world !== world || this.terrain !== world.terrain || this.relief !== world.relief ||
+        view.ox !== ox || view.oy !== oy || view.D !== D || view.W !== W || view.H !== H ||
+        view.width !== width || view.height !== height || view.fw !== pj.fw || view.fh !== pj.fh ||
+        view.fcx !== pj.fcx || view.fcy !== pj.fcy || view.scx !== pj.scx || view.scy !== pj.scy ||
+        view.k !== pj.k || view.c !== pj.c) {
+      if (view?.texture) this._dropStillGround();
+      view = this._stillGround = { ox, oy, D, W, H, width, height, frames: 0,
+        fw: pj.fw, fh: pj.fh, fcx: pj.fcx, fcy: pj.fcy, scx: pj.scx, scy: pj.scy, k: pj.k, c: pj.c };
+    }
+    if (view.texture) {
+      // Identity projection through the existing full-screen pass. The copy
+      // has GL's bottom-left origin, so cancel the Canvas vertical flip.
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, view.texture);
+      gl.useProgram(overlay.program);
+      gl.uniform1i(overlay.Decals, 0);
+      gl.uniform2f(overlay.ToScreen, 1, -1);
+      gl.uniform1f(overlay.Height, 0);
+      gl.uniform2f(overlay.ScreenCentre, 0, 0);
+      gl.uniform2f(overlay.FlatCentre, 0, 0);
+      gl.uniform2f(overlay.Perspective, 0, 1);
+      gl.uniform2f(overlay.ToUV, 1 / width, 1 / height);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
+      gl.enableVertexAttribArray(overlay.Corner);
+      gl.vertexAttribPointer(overlay.Corner, 2, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disableVertexAttribArray(overlay.Corner);
+      return;
+    }
+    this._drawGround(pj, D, W, H, world, ox, oy);
+    if (++view.frames < GATHER_STILL_FRAMES) return;
+    try {
+      // GPU-to-GPU. A device unable to allocate this optional texture keeps
+      // its normal mesh path, including the frame already drawn above.
+      if (!gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)?.precision) throw new Error('Low precision');
+      view.texture = gl.createTexture();
+      if (!view.texture) throw new Error('No texture');
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, view.texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, width, height, 0);
+      if (gl.getError() !== gl.NO_ERROR) throw new Error('No ground copy');
+    } catch {
+      this._dropStillGround();
+      this._stillUnavailable = true;
+    }
+  }
+
   /** Draw visible terrain and flat decals into one offscreen frame. The
    * renderer can use the regular Canvas path when this returns false. */
-  warp(ctx, pj, D, W, H, world, ox, oy, overlayCanvas, G, scale = 1, batch = null) {
+  warp(ctx, pj, D, W, H, world, ox, oy, overlayCanvas, G, scale = 1, batch = null, gathering = false) {
     this.groundSpriteCount = 0;
     if (this._sprites) this._sprites.drawn = 0;
     if (!this.ready || !W || !H) return false;
@@ -426,7 +499,7 @@ export class IslandGround {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       // Projection uses the displayed size. The viewport can shade fewer
       // pixels while sprites, ground cues and input keep their screen positions.
-      this._drawGround(pj, D, W, H, world, ox, oy);
+      this._terrainPass(pj, D, W, H, world, ox, oy, width, height, gathering);
       batch?.draw(pj, D, W, H, ox, oy);
       if (overlayCanvas?.width && overlayCanvas?.height) this._drawOverlay(pj, D, W, H, overlayCanvas, G || D);
       this.timer?.finish();
@@ -439,6 +512,7 @@ export class IslandGround {
       this.timer?.finish();
       this.effects?.retire();
       this.effects = this.timer = null;
+      this._dropStillGround();
       for (const chunk of this.chunks.values()) gl.deleteBuffer(chunk.buffer);
       this.chunks.clear();
       this._drawList.length = 0;

@@ -3,6 +3,7 @@ import { drawHeritageBank, drawHeritageServiceCue, drawMarketValance, heritageLo
 import { collectCoastalBackdrop, collectMarinaSkyline, drawDistrictFloors, drawDistrictScenery, drawMarinaSkylineReflection, drawTravelPost, visibleDistrictScenery } from './districtscenery.js';
 import { collectHomecomingArt } from './homecoming-art.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
+import { GATHER_SKILL } from '../game/gathering.js';
 import { trackInfo } from '../game/bossfinder.js';
 import { drawServedDish, drawTicketAttendant } from './streetlife.js';
 import { drawStallShutter, drawNightLamp } from './townlife.js';
@@ -126,6 +127,12 @@ const FULL_GROUND_HOLD_MS = 1800;
 const PAINTED_COMBAT_EFFECTS = new Set([...HELD_FX, 'classAttack', 'classfx', 'blast', 'ring', 'lootfly', 'projectile']);
 const BALLISTIC_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken']);
 
+function effectCenter(entity, point) {
+  if (entity.renderCenter) return entity.renderCenter(point);
+  point.x = entity.x * TILE; point.y = entity.y * TILE;
+  return point;
+}
+
 function combatBoxOff(pj, row, vw, vh, x0, y0, x1, y1) {
   return pj ? rowBoxOff(pj, row, x0, y0, x1, y1)
     : vw > 0 && vh > 0 && (x1 < 0 || x0 > vw || y1 < 0 || y0 > vh);
@@ -227,6 +234,16 @@ export const groundTextures = () => new Set([...Object.values(GROUND_TEX),
 
 const LIT_RGB = [255, 190, 110];   // the warm pool round lamps and fires drawn with them
 
+const ZERO_OFFSET = { x: 0, y: 0 };
+const CHAMPION_DASH = [5, 4], LION_GLOW = [255, 193, 72];
+
+function setCreatureStyle(o, n, sc) {
+  o.facing = n.facing; o.fx = n.faceX; o.scale = sc;
+  const d = n.def;
+  o.sprite = d.sprite; o.color = d.color; o.boss = d.boss;
+  o.family = d.family; o.artFamily = d.artFamily; o.fieldTint = d.fieldTint;
+}
+
 // Keep only the order of the fixed scenery, never rendered pixels or poses.
 // Original indices break ties exactly like one stable sort of the whole scene.
 class FrameDrawList {
@@ -252,6 +269,7 @@ class FrameDrawList {
     d.sortY = sortY; d.z = z; d.lift = lift; d.rise = rise;
     d.draw = draw; d.item = item; d.batchable = batchable;
     this.rows.push(d);
+    return d;
   }
 
   paint(first, end, refresh, ctx, pj, oy, sprites, rims = 0) {
@@ -528,6 +546,8 @@ export class Renderer {
     // ground effects from a transparent layer; flat effects draw straight over
     // the terrain with no texture upload.
     let island = this.island.ready;
+    const gathering = !!(island && game.player.alive && !game.photoMode && !game.player.isMoving &&
+      !game.player.path?.length && GATHER_SKILL[game.player.action?.type]);
     if (island) this.island.textureBudget?.(timeMs, heat >= 2 || game.lowFx || game.batteryFrameRate);
     const groundRasterScale = pj && island ? this._groundRasterScale(timeMs) : 1;
     const ground = pj ? this.depth.begin(pj, dpr, island ? null : '#16241a', !!game.fxTrim, !!game.performanceDepth,
@@ -543,7 +563,7 @@ export class Renderer {
       groundSprites = this.island.prepareGroundSprites?.(W, terrainProjection, ox, oy);
       if (groundSprites) groundSprites.surfaceTime = stillWater ? 0 : timeMs;
       const { width, height } = this.canvas;
-      island = this.island.warp(ctx, terrainProjection, dpr, width, height, W, ox, oy, null, dpr, 1, groundSprites);
+      island = this.island.warp(ctx, terrainProjection, dpr, width, height, W, ox, oy, null, dpr, 1, groundSprites, gathering);
       if (island) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         this.depth.strips = 0;
@@ -923,9 +943,108 @@ export class Renderer {
     const idleRadius2 = heat ? 16 : constrained ? 25 : 49;
     const stillRadius2 = heat ? 49 : constrained ? 81 : 169;
     const heroTile = game.player;
+    // Store only numbers and flags on the pooled draw rows. Their item
+    // holds the actor until paint, then FrameDrawList releases it. Capture
+    // the changing canvas context once for the whole crowd, including in
+    // tilted views where the ground and actor canvases differ.
+    const center = this._actorCenter ||= {}, offset = this._actorOffset ||= {};
+    const actorOptions = {}, fallenOptions = {}, tint = {};
+    const drawFallen = ({ item: n, pose }) => {
+      const { cx, bodyY, sc, pivot } = pose;
+      ctx.save();
+      ctx.globalAlpha = pose.alpha;
+      ctx.translate(cx + pose.slide, pivot);
+      ctx.rotate(pose.angle);
+      ctx.scale(pose.sx, pose.sy);
+      ctx.translate(-cx, -pivot);
+      // Keep the same sticker or parts rig through the fall.
+      const o = fallenOptions;
+      setCreatureStyle(o, n, sc);
+      o.time = timeMs; o.moving = false; o.turn = undefined; o.hurt = n.hurt;
+      o.low = game.lowFx; o.trim = game.fxTrim; o.calm = calm; o.light = characterLight;
+      drawCreature(ctx, n.artId || n.npcId, cx, bodyY, o);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    };
+    const drawActor = ({ item: n, pose, lift }, sprites) => {
+      const { cx, cy, bodyY, sc, sx, sy, offX, offY, windAge, turn, poseTime, greeting, bystander, stillPose, trimActor } = pose;
+      const sp = pose.spawning ? n._spawnPose : null;
+      // A player approaching from behind can stand entirely inside the
+      // silhouette. Let them and the floor warnings show through the body.
+      let alpha = 1;
+      if (n.def.boss && heroSprite) {
+        const hero = dive || heroTile.renderCenter();
+        const behind = pose.worldY + lift > hero.y + (hero.lift || 0);
+        if (behind && hero.y > pose.worldY - 34 * sc && Math.abs(hero.x - pose.worldX) < 18 * sc + 10) alpha = .45;
+        else if (game.hazards?.length) alpha = .8;
+      }
+      if (sp || alpha < 1) {
+        ctx.save(); ctx.globalAlpha *= alpha * (sp?.a ?? 1);
+        if (sp) { ctx.translate(sx, sy); ctx.scale(sp.sx, sp.sy); ctx.translate(-sx, -sy); }
+      }
+      if (n.reflectTicks > 0) {
+        // Boss buff: a spiky gold ring while reflecting.
+        ctx.save();
+        const R = 22 * sc, by = bodyY + 2 - 6 * sc;
+        ctx.globalAlpha = 0.9; ctx.strokeStyle = '#F5B82E'; ctx.lineWidth = 2.5; ctx.beginPath();
+        for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2 + timeMs * 0.002, rr2 = R + 4 + (i % 2 ? 5 : 0); ctx.lineTo(cx + Math.cos(a) * rr2, by + Math.sin(a) * rr2); }
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (n.champion) {
+        // Champion: a spinning gold ring on the ground.
+        ctx.save();
+        ctx.strokeStyle = '#F5B82E'; ctx.lineWidth = 2.5;
+        ctx.setLineDash(CHAMPION_DASH); ctx.lineDashOffset = -timeMs * 0.02;
+        ctx.globalAlpha = 0.85 + Math.sin(timeMs * 0.008) * 0.15;
+        ctx.beginPath(); ctx.ellipse(cx, cy + 12 * sc, 13 * sc, 5.5 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      const hurt = this._heldHurt(n, timeMs);
+      const castK = n.castT > 0 ? 1 - n.castT / 700 : 0;
+      if (!trim && n.npcId === 'lion_of_light' && (windAge >= 0 || castK > 0)) {
+        const glow = lionTell(windAge, castK).glow;
+        if (glow > 0) this.atmos.pool(ctx, cx + offX, bodyY + 2 + offY - 14 * sc, 21 * sc, LION_GLOW, glow * .42);
+      }
+      // Struck: squash, stretch and wobble about its feet as the blow lands (juice.js).
+      const sq = applySquash(ctx, n, hurt, sx, sy);
+      // An Arena ghost (game/arena.js) is drawn as its owner's class hero.
+      const hl = n.heroLook;
+      if (hl && !n._heroLookFailed) {
+        try {
+          drawPlayer(ctx, cx + offX, cy - 2 + offY, {
+            anim: null, calm, light: characterLight, low: game.lowFx, finish: { time: timeMs, still: trim || calm },
+            time: timeMs, facing: n.facing, fx: n.faceX, entity: n, hurt, moving: n.isMoving,
+            swingK: n.swingProgress ? n.swingProgress() : -1,
+            ...hl.weapon, weaponType: hl.style, jobClass: hl.jobClass,
+            gait: { phase: n.walkPhase, move: n.animMove, run: false, turn },
+          });
+        } catch { n._heroLookFailed = true; }   // ...or as a duellist from then on
+      } else {
+        // Drawing consumes these synchronously. Always overwrite the pose,
+        // including the facing and turn that idle townsfolk can change.
+        const o = actorOptions;
+        setCreatureStyle(o, n, sc);
+        o.time = poseTime; o.turn = turn; o.entity = n;
+        o.moving = n.isMoving; o.walk = n.walkPhase; o.move = n.animMove; o.greet = greeting;
+        o.attackK = n.swingProgress ? n.swingProgress() : -1;
+        o.hurt = hurt; o.windup = n.windup > 0; o.windAge = windAge; o.castK = castK; o.castCol = n.castCol;
+        o.status = elementTint(game, n, timeMs, tint);
+        o.low = game.lowFx || bystander || stillPose; o.trim = trimActor;
+        o.calm = calm || stillPose; o.light = bystander ? null : characterLight; o.sprites = sprites;
+        drawCreature(ctx, n.artId || n.npcId, cx + offX, bodyY + offY, o);
+      }
+      if (sq) ctx.restore();
+      if (sp || alpha < 1) ctx.restore();
+      if (town && !n.attackable && !n.ally && !n.temporary && n.def.role && n.def.role !== 'mark') {
+        this.clearance.protect(ctx.getTransform?.(), cx + offX, cy + offY - 2 - 25 * sc, 34 * sc, 40 * sc);
+      }
+      if (night > 0.5 && !n.def.attackable) drawNightLamp(ctx, n, cx + offX, cy + offY, night, timeMs, calm);   // keeping their post after dark
+      if (n.mechHealer?.alive) drawHealingBeam(ctx, n, cx + offX, cy + offY, ox, oy, timeMs, pj, !trim, calm);
+    };
     for (const n of near) {
       if (!n.alive && !(n.deathT > 0)) continue;
-      const c = n.renderCenter();
+      const c = n.renderCenter(center);
       const cx = c.x - ox, cy = c.y - oy;
       const sc = worldCreatureScale(n.def);
       const bodyY = cy - 2 - creatureRise(n.def, sc), footY = cy + creatureFoot(n.def, sc);
@@ -942,26 +1061,11 @@ export class Renderer {
         // Topple like a falling body: a jolt as the blow lands, tipping faster
         // and faster while it skids back, a thump on the ground, then fade (creatureanim.js).
         const d = deathPose(k, this._deathPose || (this._deathPose = {}));
-        const rot = d.rot, dsx = d.sx, dsy = d.sy, da = d.a, slide = calm ? 0 : dir * d.slide * 6 * sc;
-        queue.add((c.y + (c.lift || 0)) / TILE - 0.01, 1, c.lift || 0, () => {
-          ctx.save();
-          ctx.globalAlpha = da;
-          const pivot = n.def.boss ? footY : cy + 11 * sc;
-          ctx.translate(cx + slide, pivot);
-          ctx.rotate(dir * rot * Math.PI * 0.5);
-          ctx.scale(dsx, dsy);
-          ctx.translate(-cx, -pivot);
-          drawCreature(ctx, n.artId || n.npcId, cx, bodyY, {
-            time: timeMs, facing: n.facing, fx: n.faceX, moving: false, hurt: n.hurt,
-            scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family, artFamily: n.def.artFamily, fieldTint: n.def.fieldTint,
-            // It falls as it stood: in low graphics or slow frames a pack monster was
-            // its single sticker a moment ago, so it stays one rather than switching
-            // to its parts rig (composed afresh, see-through, every frame of the fall).
-            low: game.lowFx, trim: game.fxTrim, calm, light: characterLight,
-          });
-          ctx.restore();
-          ctx.globalAlpha = 1;
-        });
+        const row = queue.add((c.y + (c.lift || 0)) / TILE - 0.01, 1, c.lift || 0, drawFallen, n);
+        const pose = row.pose ||= {};
+        pose.cx = cx; pose.bodyY = bodyY; pose.sc = sc; pose.pivot = n.def.boss ? footY : cy + 11 * sc;
+        pose.angle = dir * d.rot * Math.PI * 0.5; pose.slide = calm ? 0 : dir * d.slide * 6 * sc;
+        pose.sx = d.sx; pose.sy = d.sy; pose.alpha = d.a;
         continue;
       }
       // Skip anything off-screen (with room for big bosses): the world holds
@@ -993,7 +1097,7 @@ export class Renderer {
         !n.ally && !n.temporary && !n.heroLook && !(n.spawnT > 0) && !n.mechHealer;
       const simplify = !actorFocus && (bystander || crowd || idleAtRange || (battle && distance2 > 9) || (lightFrame && distance2 > 36));
       const trimActor = simplify || (game.fxTrim && !(actorFocus && lightFrame && !game.performanceDepth));
-      const off = n.renderOffset ? n.renderOffset() : { x: 0, y: 0 };
+      const off = n.renderOffset ? n.renderOffset(offset) : ZERO_OFFSET;
       // A fresh respawn pops up out of the ground in a puff of dust, overshooting
       // a little and settling, as it fades in (creatureanim.js).
       const spawn = n.spawnT > 0 ? n.spawnT / 350 : 0;
@@ -1019,78 +1123,12 @@ export class Renderer {
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
       const plainPose = !n.heroLook && !n.champion && !(n.reflectTicks > 0) && !n.def.fieldTint &&
         !n.mechHealer?.alive && !(night > .5 && !n.def.attackable) && !(n.castT > 0) && !(windAge >= 0);
-      queue.add((c.y + (c.lift || 0)) / TILE, 2, c.lift || 0, (_, sprites) => {
-        // A player approaching from behind can stand entirely inside the
-        // silhouette. Let them and the floor warnings show through the body.
-        let alpha = 1;
-        if (n.def.boss && heroSprite) {
-          const hero = dive || heroTile.renderCenter();
-          const behind = c.y + (c.lift || 0) > hero.y + (hero.lift || 0);
-          if (behind && hero.y > c.y - 34 * sc && Math.abs(hero.x - c.x) < 18 * sc + 10) alpha = .45;
-          else if (game.hazards?.length) alpha = .8;
-        }
-        if (sp || alpha < 1) {
-          ctx.save(); ctx.globalAlpha *= alpha * (sp?.a ?? 1);
-          if (sp) { ctx.translate(sx, sy); ctx.scale(sp.sx, sp.sy); ctx.translate(-sx, -sy); }
-        }
-        if (n.reflectTicks > 0) {
-          // Boss buff: a spiky gold ring while reflecting.
-          ctx.save();
-          const R = 22 * sc, by = bodyY + 2 - 6 * sc;
-          ctx.globalAlpha = 0.9; ctx.strokeStyle = '#F5B82E'; ctx.lineWidth = 2.5; ctx.beginPath();
-          for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2 + timeMs * 0.002, rr2 = R + 4 + (i % 2 ? 5 : 0); ctx.lineTo(cx + Math.cos(a) * rr2, by + Math.sin(a) * rr2); }
-          ctx.stroke();
-          ctx.restore();
-        }
-        if (n.champion) {
-          // Champion: a spinning gold ring on the ground.
-          ctx.save();
-          ctx.strokeStyle = '#F5B82E'; ctx.lineWidth = 2.5;
-          ctx.setLineDash([5, 4]); ctx.lineDashOffset = -timeMs * 0.02;
-          ctx.globalAlpha = 0.85 + Math.sin(timeMs * 0.008) * 0.15;
-          ctx.beginPath(); ctx.ellipse(cx, cy + 12 * sc, 13 * sc, 5.5 * sc, 0, 0, Math.PI * 2); ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.restore();
-        }
-        const hurt = this._heldHurt(n, timeMs);
-        const castK = n.castT > 0 ? 1 - n.castT / 700 : 0;
-        if (!trim && n.npcId === 'lion_of_light' && (windAge >= 0 || castK > 0)) {
-          const glow = lionTell(windAge, castK).glow;
-          if (glow > 0) this.atmos.pool(ctx, cx + off.x, bodyY + 2 + off.y - 14 * sc, 21 * sc, [255, 193, 72], glow * .42);
-        }
-        // Struck: squash, stretch and wobble about its feet as the blow lands (juice.js).
-        const sq = applySquash(ctx, n, hurt, sx, sy);
-        // An Arena ghost (game/arena.js) is drawn as its owner's class hero.
-        const hl = n.heroLook;
-        if (hl && !n._heroLookFailed) {
-          try {
-            drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
-              anim: null, calm, light: characterLight, low: game.lowFx, finish: { time: timeMs, still: trim || calm },
-              time: timeMs, facing: n.facing, fx: n.faceX, entity: n, hurt, moving: n.isMoving,
-              swingK: n.swingProgress ? n.swingProgress() : -1,
-              ...hl.weapon, weaponType: hl.style, jobClass: hl.jobClass,
-              gait: { phase: n.walkPhase, move: n.animMove, run: false, turn },
-            });
-          } catch { n._heroLookFailed = true; }   // ...or as a duellist from then on
-        } else drawCreature(ctx, n.artId || n.npcId, cx + off.x, bodyY + off.y, {
-          time: poseTime, facing: n.facing, fx: n.faceX, turn, entity: n,
-          moving: n.isMoving, walk: n.walkPhase, move: n.animMove, greet: greeting,
-          scale: sc, sprite: n.def.sprite, color: n.def.color, boss: n.def.boss, family: n.def.family, artFamily: n.def.artFamily, fieldTint: n.def.fieldTint,
-          attackK: n.swingProgress ? n.swingProgress() : -1,
-          hurt, windup: n.windup > 0, windAge, castK, castCol: n.castCol,
-          status: elementTint(game, n, timeMs),   // burning, chilled or cracked: a wash of the element's colour
-          low: game.lowFx || bystander || stillPose,
-          trim: trimActor,
-          calm: calm || stillPose, light: bystander ? null : characterLight, sprites,
-        });
-        if (sq) ctx.restore();
-        if (sp || alpha < 1) ctx.restore();
-        if (town && !n.attackable && !n.ally && !n.temporary && n.def.role && n.def.role !== 'mark') {
-          this.clearance.protect(ctx.getTransform?.(), cx + off.x, cy + off.y - 2 - 25 * sc, 34 * sc, 40 * sc);
-        }
-        if (night > 0.5 && !n.def.attackable) drawNightLamp(ctx, n, cx + off.x, cy + off.y, night, timeMs, calm);   // keeping their post after dark
-        if (n.mechHealer?.alive) drawHealingBeam(ctx, n, cx + off.x, cy + off.y, ox, oy, timeMs, pj, !trim, calm);
-      }, null, 0, plainPose);
+      const row = queue.add((c.y + (c.lift || 0)) / TILE, 2, c.lift || 0, drawActor, n, 0, plainPose);
+      const pose = row.pose ||= {};
+      pose.cx = cx; pose.cy = cy; pose.bodyY = bodyY; pose.worldX = c.x; pose.worldY = c.y;
+      pose.sc = sc; pose.sx = sx; pose.sy = sy; pose.offX = off.x; pose.offY = off.y;
+      pose.spawning = !!sp; pose.windAge = windAge; pose.turn = turn; pose.poseTime = poseTime;
+      pose.greeting = greeting; pose.bystander = bystander; pose.stillPose = stillPose; pose.trimActor = trimActor;
     }
     if (this._rodTip) this._rodTip.x = undefined;
     if (this._professionHand) this._professionHand.serial = undefined;
@@ -1160,7 +1198,7 @@ export class Renderer {
       ctx = this.ctx = main;
       this.depth.finish();
       const { width, height } = this.canvas;
-      if (island && !this.island.warp(main, pj, dpr, width, height, W, ox, oy, this.depth.buf, this.depth.G, groundRasterScale, groundSprites)) {
+      if (island && !this.island.warp(main, pj, dpr, width, height, W, ox, oy, this.depth.buf, this.depth.G, groundRasterScale, groundSprites, gathering)) {
         // Losing WebGL mid-frame should still leave a complete Canvas frame.
         island = this._islandFrame = cam.reliefSlopes = false;
         this._terrainPj = null;
@@ -1852,7 +1890,7 @@ export class Renderer {
       if (e.type === 'swipe') {
         // Brawler crit: three claw-like swipe marks raked across the monster,
         // drawn in quickly one after another, then fading.
-        const c = e.entity.renderCenter ? e.entity.renderCenter() : { x: e.entity.x * TILE, y: e.entity.y * TILE };
+        const c = effectCenter(e.entity, this._effectPoint ||= {});
         const x = c.x - ox, y = c.y - oy - 8;
         const swipeRow = e.entity.renderCenter ? y + 20 : pj?.fcy;
         if (combatBoxOff(pj, swipeRow, vw, vh, x - 28, y - 28, x + 28, y + 28)) continue;
@@ -1956,7 +1994,10 @@ export class Renderer {
       }
       if (!projectile) continue;
       if (profession) {
-        drawProfessionShot(ctx, e, ox, oy, { rodTip: this._rodTip, hand: this._professionHand, calm, accents, targetTracked: true });
+        const options = this._shotOptions ||= { targetTracked: true };
+        options.rodTip = this._rodTip; options.hand = this._professionHand;
+        options.calm = calm; options.accents = accents;
+        drawProfessionShot(ctx, e, ox, oy, options);
         continue;
       }
       if (e.kind === 'arrow') {
@@ -2062,7 +2103,7 @@ export class Renderer {
   /** The flat row an effect is drawn at while tilted: the foe or hero it is
    *  on, or where a shot (or a whip's middle) has got to. */
   _fxRow(e, oy, pj) {
-    if (e.entity?.renderCenter && e.type !== 'projectile') return e.entity.renderCenter().y + 12 - oy;
+    if (e.entity?.renderCenter && e.type !== 'projectile') return e.entity.renderCenter(this._effectPoint ||= {}).y + 12 - oy;
     if (e.ey !== undefined && e.y !== undefined) {
       const t = e.type === 'lash' ? 0.5 : e.type === 'projectile' ? shotFlightProgress(e) : fxProgress(e);
       return e.y + (e.ey - e.y) * t - oy;
@@ -3256,14 +3297,14 @@ export class Renderer {
       const moral = n.def.moral && game.moralPending(n);   // a moral choice still waiting for you
       const named = npcNameVisible(game, n, mode);
       if (!boss && n.combatLatch <= 0 && n.telegraph <= 0 && !targeted && n.chatTimer <= 0 && !moral && !named) continue;
-      const c = n.renderCenter();
+      const a = actors[count] ||= {};
+      const c = n.renderCenter(a.point ||= {});
       // A lifted or lunging sprite can still draw outside the view.
       const sc = worldCreatureScale(n.def);
       if (c.x - ox < -90 || c.x - ox > vw + 90 || c.y - oy < -90 || c.y - oy > vh + 60 + (boss ? 34 * sc : 0)) continue;
       const yo = creatureBarY(n.def, sc);
       const focusedTown = smart && !n.attackable && game.hover?.npc === n;
       const required = boss || targeted || focusedTown || moral || (named && questNpcIds(game).has(n.npcId));
-      const a = actors[count] ||= {};
       count++;
       a.n = n; a.c = c; a.sc = sc; a.yo = yo; a.boss = boss;
       a.targeted = targeted; a.incidental = incidental; a.moral = moral;
@@ -3392,7 +3433,7 @@ export class Renderer {
       if (!n.alive) continue;
       const selected = n === target, healer = n.mechHealer?.alive;
       if (!selected && !healer && n !== next) continue;
-      const c = n.renderCenter(), x = c.x - ox, y = c.y - oy;
+      const c = n.renderCenter(this._actorCenter ||= {}), x = c.x - ox, y = c.y - oy;
       if (x < -60 || x > vw + 60 || y < -40 || y > vh + 75) continue;
       const sc = worldCreatureScale(n.def), fy = y + creatureFoot(n.def, sc);
       this._overheadRow(y + 12);
@@ -3419,7 +3460,7 @@ export class Renderer {
     const mid = (below - above) / 2, hh = (above + below) / 2;
     for (const n of npcs) {
       if (!n.alive || n.mech?.type !== 'cast') continue;
-      const c = n.renderCenter(), x = c.x - ox, y = c.y - oy;
+      const c = n.renderCenter(this._actorCenter ||= {}), x = c.x - ox, y = c.y - oy;
       const sc = worldCreatureScale(n.def);
       if (x < -60 || x > vw + 60 || y < -40 || y > vh + 34 * sc + 12) continue;
       const hw = bossCastHalfWidth(ctx, n.mech.md.name);
@@ -3453,7 +3494,7 @@ export class Renderer {
       if (e.type !== 'hitsplat' || e._showAt > this._now) continue;
       if (e.gatherNotice) { if (e.life > 0) notices.push(e); continue; }
       const c = e.entity === game.player && this._divePose ? this._divePose
-        : e.entity.renderCenter ? e.entity.renderCenter() : { x: e.entity.x * TILE, y: e.entity.y * TILE };
+        : effectCenter(e.entity, this._effectPoint ||= {});
       if (this._pj) applyRow(ctx, this._pj, e.entity.shrine ? gateShrineRow(e.entity.y, oy) : c.y - oy + 12);
       const age = e.maxLife - e.life;
       // Rise from above the head and fan out sideways so rapid hits don't stack
@@ -3545,32 +3586,34 @@ export class Renderer {
         const mega = e.critX >= 4;
         // Kept small (they used to dwarf the fight): a touch bigger than a plain hit, x4 a touch more.
         const size = mega ? 16 : 13.5;
-        drawCritBurst(ctx, (mega ? 19 : 16) + splatNum(e.dmg).length * 1.2, age * 0.0016, mega);   // a sticker star-burst behind it
+        const label = splatNum(e.dmg);
+        drawCritBurst(ctx, (mega ? 19 : 16) + label.length * 1.2, age * 0.0016, mega);   // a sticker star-burst behind it
         ctx.font = `900 ${size}px Nunito,"Trebuchet MS",sans-serif`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
         ctx.lineWidth = mega ? 4.5 : 4; ctx.strokeStyle = '#ffffff';
-        ctx.strokeText(splatNum(e.dmg), 0, 0);
+        ctx.strokeText(label, 0, 0);
         ctx.lineWidth = 1.5; ctx.strokeStyle = '#4a0606';
-        ctx.strokeText(splatNum(e.dmg), 0, 0);
+        ctx.strokeText(label, 0, 0);
         ctx.fillStyle = mega ? '#ff1a1a' : '#e01b1b';
-        ctx.fillText(splatNum(e.dmg), 0, 0);
+        ctx.fillText(label, 0, 0);
         ctx.textBaseline = 'alphabetic';
-        if (e.hits >= 1.5) this._hitBadge(e, ctx.measureText(splatNum(e.dmg)).width / 2 + 1, size * 0.45);
+        if (e.hits >= 1.5) this._hitBadge(e, ctx.measureText(label).width / 2 + 1, size * 0.45);
         ctx.restore(); ctx.globalAlpha = 1;
         continue;
       }
       // Splat body: gold for a max hit, red for a hit, blue for a block/miss.
       ctx.fillStyle = e.tint && hit ? e.tint : e.crit ? '#f2c029' : hit ? '#c81e1e' : '#39557d';
       ctx.font = `800 ${e.crit ? 11 : 10}px Nunito,"Trebuchet MS",sans-serif`;
-      const nw = ctx.measureText(splatNum(e.dmg)).width;
+      const label = splatNum(e.dmg);
+      const nw = ctx.measureText(label).width;
       if (nw > r * 1.6) {   // a long number gets a pill rather than a crowded disc
         ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-nw / 2 - 4, -r, nw + 8, r * 2, r) : ctx.rect(-nw / 2 - 4, -r, nw + 8, r * 2); ctx.fill();
       } else { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); }
       ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.arc(0, -3, r - 1, Math.PI, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = `800 ${e.crit ? 11 : 10}px Nunito,"Trebuchet MS",sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(splatNum(e.dmg), 0, 1);
+      ctx.fillText(label, 0, 1);
       ctx.textBaseline = 'alphabetic';
       this._hitBadge(e, nw > r * 1.6 ? nw / 2 + 4 : r, r - 2);
       ctx.restore();

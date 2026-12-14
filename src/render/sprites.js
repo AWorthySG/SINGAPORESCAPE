@@ -97,7 +97,7 @@ const _anim = { stride: 0 };
 // Run `draw` centred at (cx,cy), mirrored if facing left, with a vertical bob
 // and (when moving) a leg-swing phase exposed to the draw function. Creatures
 // without drawn legs pass opts.rock to get a gait-suggesting body rock instead.
-function staged(ctx, cx, cy, opts, draw, planted = false) {
+function staged(ctx, cx, cy, opts, draw, planted = false, npcId = null, arch = null) {
   const t = opts.time || 0;
   const calm = opts.calm || opts.anim?.calm;
   // Walking blends in and out with the character's eased walk weight (opts.move),
@@ -136,7 +136,7 @@ function staged(ctx, cx, cy, opts, draw, planted = false) {
   ctx.translate(cx, cy + bob);
   ctx.scale(fx * s, s);
   if (opts.rock && m > 0.001 && !calm) ctx.rotate(stride * 0.055 * m);
-  draw(ctx, fx);
+  draw(ctx, fx, opts, cx, npcId, arch);
   ctx.restore();
 }
 
@@ -982,8 +982,6 @@ function stRing(dst, src, r, res) {
 // (box.x0, box.y0, box.w, box.h), or null without a DOM.
 function bakeSticker(key, box, drawBody, res, budget) {
   if (typeof document === 'undefined' || !document.createElement) return null;
-  const hit = _stickers.get(key);
-  if (hit) return hit.img;
   if (!budget.ok()) return null;
   return budget.run(() => makeSticker(key, box, drawBody, res));
 }
@@ -1346,129 +1344,135 @@ function drawCached(ctx, key, box, draw) {
   else draw(ctx);
 }
 
+// Townsfolk are all A-Worthy mascots; shirts come from the design system's
+// marker pops and subject accents so each role reads at a glance.
+const TOWN = {
+  banker: { top: '#1F6FA8', apron: '#E6F1FB', acc: 'coins' },
+  shopkeeper: { top: '#D2691E', apron: '#FDEEE0', acc: 'sack' },
+  hawker: { top: '#E05040', hat: '#FFFFFF', apron: '#FFFFFF', acc: 'ladle' },
+  guide: { top: '#3DAA5C', hat: '#8A6205', acc: 'map' },
+  mage: { top: '#9B52AD', hat: '#6A3678', acc: 'stars' },
+  fletcher: { top: '#6E8B1E', hat: '#52690F', acc: 'bow' },
+  slayer_master: { top: '#2B2A27', apron: '#962D22', acc: 'scar' },
+  skills_tutor: { top: '#F5B82E', hat: '#8A6205', apron: '#FDF3DE', acc: 'scroll' },
+  light_priestess: { top: '#FDF3DE', hat: '#F5B82E', apron: '#FFFFFF', acc: 'halo' },
+  shadow_broker: { top: '#2B2A27', hat: '#1C1B19', acc: 'hood' },
+  villager: { top: '#12907F' },
+  farmer: { top: '#5A8A3A', hat: '#E0C070', apron: '#C8A070', acc: 'sack' },
+};
+
+// A single stage painter serves the entire pack. Only a sticker cache
+// miss needs a bake callback. Cached art and rigged actors draw directly.
+function paintMonster(c, face, opts, cx, npcId, arch) {
+  const bimg = opts.boss ? bossImage(npcId) : null;
+  const art = artFamilyOf(opts);   // its species picture and parts: a variant's own (opts.artFamily)
+  const simg = bimg || speciesImage(art);
+  const pimg = simg || creatureImage(opts.sprite);
+  const col = opts.color || '#8a8a8a';
+  const t = opts.time || 0;
+  const sd = animSeed(opts.entity, cx);
+  const quiet = opts.calm || opts.still;
+  const partTime = quiet ? sd * 7 : opts.boss ? t : t + sd * 7;
+  if (opts.boss || opts.castK > 0) opts.sprites?.flush();
+  if (opts.boss && !opts.pet) bossAura(c, quiet ? 0 : t, col);   // a pet (pets.js) is a boss in miniature, without the menace
+  if (opts.castK > 0) castBurst(c, opts.castK, opts.castCol || col, !opts.low && !opts.trim, quiet, opts.boss);
+  creaturePose(c, opts, t, sd);
+  // A crisp white flash as a blow lands; a slow red pulse building while a heavy blow charges.
+  const charge = opts.windup ? (quiet ? .24 : opts.windAge >= 0 ? telegraphGlow(opts.windAge) : .18 + Math.sin(t * .03) * .12) : 0;
+  let flash = Math.max(hitFlash(opts.hurt), charge);
+  let flashCol = opts.windup && !(opts.hurt > 0) ? '#ff5040' : '#ffffff';
+  // An element's effect (opts.status: burning, chilled...) washes the body in its colour between flashes.
+  if (opts.status && flash < opts.status.a) { flash = opts.status.a; flashCol = opts.status.col; }
+  // A showpiece boss with moving parts, or a species whose parts sheet is in.
+  // Low graphics keeps monster packs on the cheaper single-sticker path, and
+  // so do slow frames (each pack member's parts are composed afresh every frame).
+  const fullParts = !opts.low && !opts.trim;
+  // A boss with its own painting but no rig uses the single-sticker animation.
+  const bossRigId = FIELD_BOSS_RIG[npcId] || npcId;
+  const rigId = opts.boss && (RIGS[bossRigId] || bimg) ? (RIGS[bossRigId] ? bossRigId : null) : (fullParts && RIGS[art]?.kind === 'species' ? art : null);
+  // (Its parts' ink outlines are baked a few a frame: until they all are, the sticker.)
+  const rig = rigId ? rigInked(rigId, rigLayers(rigId)) : null;
+  // A species rig's parts run on the clock, so each member of a pack runs a few
+  // seconds apart from the next and they never swing in lock-step.
+  if (rig) {
+    c.save();
+    if (opts.fieldTint && 'filter' in c) c.filter = opts.fieldTint;
+    drawRig(c, rigId, rig, opts, partTime, flash, flashCol, face);
+    if (opts.boss) {
+      opts.sprites?.flush();
+      drawBossAccents(c, rigId, opts, t, RIGS[rigId], _rigPose.a);
+    }
+    c.restore();
+    if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);   // a species' parts have no crown of their own
+    return;
+  }
+  const painted = pimg?.complete && pimg.naturalWidth;
+  const ready = !pimg || painted;
+  // Only the procedural turtle poses its legs during the bake.
+  const pose = !painted && opts.sprite === 'turtle' ? Math.round(_anim.stride * 2) : 0;
+  const look = bimg ? `boss:${npcId}` : simg ? `species:${art}` : `${opts.sprite}|${col}|${pimg ? 'p' : 'v'}`;
+  const key = `${look}|${pose}|${opts.fieldTint || ''}`;
+  const res = stickerResolution(c, painted ? pimg : null, opts);
+  const cacheKey = ready ? `${key}|${res}` : null;
+  let sticker = cacheKey && _stickers.get(cacheKey)?.img;
+  if (!sticker) {
+    const drawBody = (g) => {
+      if (painted) {
+        const tint = simg ? artTint(npcId, { boss: !!bimg, family: art, fieldTint: opts.fieldTint }) : null;
+        if (tint && 'filter' in g) g.filter = tint;   // a borrowed picture, recoloured (baked into the cached sticker)
+        drawCreaturePng(g, pimg);    // painted art carries its own shading
+        if (tint && 'filter' in g) g.filter = 'none';
+      } else {
+        arch(g, col);
+        // Soft upper sheen for volume, kept on the body (source-atop) so it
+        // never leaks past the silhouette the sticker border is traced from.
+        const sg = g.createRadialGradient(-3, -5, 0, -3, -5, 10);
+        sg.addColorStop(0, 'rgba(255,255,255,0.16)');
+        sg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.globalCompositeOperation = 'source-atop';
+        g.fillStyle = sg; circle(g, -3, -5, 10); g.fill();
+        g.globalCompositeOperation = 'source-over';
+      }
+    };
+    sticker = ready ? bakeSticker(cacheKey, MONSTER_BOX, drawBody, res, bakeBudget) : null;
+    if (!sticker) {
+      opts.sprites?.flush();
+      drawBody(c);   // paint directly while waiting for a bake slot
+    }
+  }
+  if (sticker) {
+    // Packs keep their body bob and lunges in low graphics with a single sticker.
+    const kind = (bimg || simg) && !opts.still && (opts.boss || fullParts) ? creaturePuppetKind(opts.sprite, opts.family) : null;
+    const inf = kind ? puppetInfo(key, sticker) : null;
+    if (inf) {
+      opts.sprites?.flush();
+      drawPuppet(c, litActor(sticker, opts.light, face), kind, inf, opts, quiet ? 0 : t, sd);
+    } else if (!opts.sprites?.actor(sticker, ST_X0, ST_Y0, ST_W, ST_H, opts.light, face)) {
+      c.drawImage(litActor(sticker, opts.light, face), ST_X0, ST_Y0, ST_W, ST_H);
+    }
+    // A white flash over the body when struck, a red pulse while a heavy blow charges.
+    if (flash > 0.01) {
+      const tint = monsterTint(sticker, flashCol);
+      if (tint) {
+        const alpha = c.globalAlpha;
+        c.globalAlpha = alpha * flash;
+        if (inf) drawPuppet(c, tint, kind, inf, opts, quiet ? 0 : t, sd);
+        else if (!opts.sprites?.draw(tint, ST_X0, ST_Y0, ST_W, ST_H)) c.drawImage(tint, ST_X0, ST_Y0, ST_W, ST_H);
+        c.globalAlpha = alpha;
+      }
+    }
+  }
+  if (opts.boss) opts.sprites?.flush();
+  if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);  // insignia unless the boss art has its own crown
+}
+
 // Monsters render via colour-tinted archetypes (def.sprite + def.color). Townsfolk
 // keep bespoke human palettes. Bosses get an aura + crown and are scaled by the caller.
 export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
   // A resident who borrows a monster's body (Lucky the dog) stands as townsfolk
   // once their own picture has loaded; until then (or headless) the monster art.
   const arch = opts.sprite && !townImage(npcId)?.naturalWidth && ARCH[opts.sprite];
-  if (arch) {
-    const bimg = opts.boss ? bossImage(npcId) : null;
-    const art = artFamilyOf(opts);   // its species picture and parts: a variant's own (opts.artFamily)
-    const simg = bimg || speciesImage(art);
-    const pimg = simg || creatureImage(opts.sprite);
-    const col = opts.color || '#8a8a8a';
-    return staged(ctx, cx, cy, opts, (c, face) => {
-      const t = opts.time || 0;
-      const sd = animSeed(opts.entity, cx);
-      const quiet = opts.calm || opts.still;
-      const partTime = quiet ? sd * 7 : opts.boss ? t : t + sd * 7;
-      if (opts.boss || opts.castK > 0) opts.sprites?.flush();
-      if (opts.boss && !opts.pet) bossAura(c, quiet ? 0 : t, col);   // a pet (pets.js) is a boss in miniature, without the menace
-      if (opts.castK > 0) castBurst(c, opts.castK, opts.castCol || col, !opts.low && !opts.trim, quiet, opts.boss);
-      creaturePose(c, opts, t, sd);
-      // A crisp white flash as a blow lands; a slow red pulse building while a heavy blow charges.
-      const charge = opts.windup ? (quiet ? .24 : opts.windAge >= 0 ? telegraphGlow(opts.windAge) : .18 + Math.sin(t * .03) * .12) : 0;
-      let flash = Math.max(hitFlash(opts.hurt), charge);
-      let flashCol = opts.windup && !(opts.hurt > 0) ? '#ff5040' : '#ffffff';
-      // An element's effect (opts.status: burning, chilled...) washes the body in its colour between flashes.
-      if (opts.status && flash < opts.status.a) { flash = opts.status.a; flashCol = opts.status.col; }
-      // A showpiece boss with moving parts, or a species whose parts sheet is in.
-      // Low graphics keeps monster packs on the cheaper single-sticker path, and
-      // so do slow frames (each pack member's parts are composed afresh every frame).
-      const fullParts = !opts.low && !opts.trim;
-      // A boss with its own painting but no rig uses the single-sticker animation.
-      const bossRigId = FIELD_BOSS_RIG[npcId] || npcId;
-      const rigId = opts.boss && (RIGS[bossRigId] || bimg) ? (RIGS[bossRigId] ? bossRigId : null) : (fullParts && RIGS[art]?.kind === 'species' ? art : null);
-      // (Its parts' ink outlines are baked a few a frame: until they all are, the sticker.)
-      const rig = rigId ? rigInked(rigId, rigLayers(rigId)) : null;
-      // A species rig's parts run on the clock, so each member of a pack runs a few
-      // seconds apart from the next and they never swing in lock-step.
-      if (rig) {
-        c.save();
-        if (opts.fieldTint && 'filter' in c) c.filter = opts.fieldTint;
-        drawRig(c, rigId, rig, opts, partTime, flash, flashCol, face);
-        if (opts.boss) {
-          opts.sprites?.flush();
-          drawBossAccents(c, rigId, opts, t, RIGS[rigId], _rigPose.a);
-        }
-        c.restore();
-        if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);   // a species' parts have no crown of their own
-        return;
-      }
-      const painted = pimg?.complete && pimg.naturalWidth;
-      const drawBody = (g) => {
-        if (painted) {
-          const tint = simg ? artTint(npcId, { boss: !!bimg, family: art, fieldTint: opts.fieldTint }) : null;
-          if (tint && 'filter' in g) g.filter = tint;   // a borrowed picture, recoloured (baked into the cached sticker)
-          drawCreaturePng(g, pimg);    // painted art carries its own shading
-          if (tint && 'filter' in g) g.filter = 'none';
-        } else {
-          arch(g, col);
-          // Soft upper sheen for volume, kept on the body (source-atop) so it
-          // never leaks past the silhouette the sticker border is traced from.
-          const sg = g.createRadialGradient(-3, -5, 0, -3, -5, 10);
-          sg.addColorStop(0, 'rgba(255,255,255,0.16)');
-          sg.addColorStop(1, 'rgba(255,255,255,0)');
-          g.globalCompositeOperation = 'source-atop';
-          g.fillStyle = sg; circle(g, -3, -5, 10); g.fill();
-          g.globalCompositeOperation = 'source-over';
-        }
-      };
-      const ready = !pimg || painted;
-      // Only the procedural turtle poses its legs during the bake.
-      const pose = !painted && opts.sprite === 'turtle' ? Math.round(_anim.stride * 2) : 0;
-      const look = bimg ? `boss:${npcId}` : simg ? `species:${art}` : `${opts.sprite}|${col}|${pimg ? 'p' : 'v'}`;
-      const key = `${look}|${pose}|${opts.fieldTint || ''}`;
-      const res = stickerResolution(c, painted ? pimg : null, opts);
-      const sticker = ready ? bakeSticker(`${key}|${res}`, MONSTER_BOX, drawBody, res, bakeBudget) : null;
-      if (sticker) {
-        // Packs keep their body bob and lunges in low graphics with a single sticker.
-        const kind = (bimg || simg) && !opts.still && (opts.boss || fullParts) ? creaturePuppetKind(opts.sprite, opts.family) : null;
-        const inf = kind ? puppetInfo(key, sticker) : null;
-        if (inf) opts.sprites?.flush();
-        const put = (img) => {
-          if (inf) drawPuppet(c, img, kind, inf, opts, quiet ? 0 : t, sd);
-          else if (!opts.sprites?.draw(img, ST_X0, ST_Y0, ST_W, ST_H)) c.drawImage(img, ST_X0, ST_Y0, ST_W, ST_H);
-        };
-        if (inf || !opts.sprites?.actor(sticker, ST_X0, ST_Y0, ST_W, ST_H, opts.light, face)) {
-          if (inf) put(litActor(sticker, opts.light, face));
-          else c.drawImage(litActor(sticker, opts.light, face), ST_X0, ST_Y0, ST_W, ST_H);
-        }
-        // A white flash over the body when struck, a red pulse while a heavy blow charges.
-        if (flash > 0.01) {
-          const tint = monsterTint(sticker, flashCol);
-          if (tint) {
-            const alpha = c.globalAlpha;
-            c.globalAlpha = alpha * flash;
-            put(tint);
-            c.globalAlpha = alpha;
-          }
-        }
-      } else {
-        opts.sprites?.flush();
-        drawBody(c);   // use the painted picture while its outline waits for a frame's bake allowance
-      }
-      if (opts.boss) opts.sprites?.flush();
-      if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);  // insignia unless the boss art has its own crown
-    }, true);   // creaturePose owns the body lift above its plant line
-  }
-  // Townsfolk are all A-Worthy mascots; shirts come from the design system's
-  // marker pops and subject accents so each role reads at a glance.
-  const TOWN = {
-    banker: { top: '#1F6FA8', apron: '#E6F1FB', acc: 'coins' },
-    shopkeeper: { top: '#D2691E', apron: '#FDEEE0', acc: 'sack' },
-    hawker: { top: '#E05040', hat: '#FFFFFF', apron: '#FFFFFF', acc: 'ladle' },
-    guide: { top: '#3DAA5C', hat: '#8A6205', acc: 'map' },
-    mage: { top: '#9B52AD', hat: '#6A3678', acc: 'stars' },
-    fletcher: { top: '#6E8B1E', hat: '#52690F', acc: 'bow' },
-    slayer_master: { top: '#2B2A27', apron: '#962D22', acc: 'scar' },
-    skills_tutor: { top: '#F5B82E', hat: '#8A6205', apron: '#FDF3DE', acc: 'scroll' },
-    light_priestess: { top: '#FDF3DE', hat: '#F5B82E', apron: '#FFFFFF', acc: 'halo' },
-    shadow_broker: { top: '#2B2A27', hat: '#1C1B19', acc: 'hood' },
-    villager: { top: '#12907F' },
-    farmer: { top: '#5A8A3A', hat: '#E0C070', apron: '#C8A070', acc: 'sack' },
-  };
+  if (arch) return staged(ctx, cx, cy, opts, paintMonster, true, npcId, arch);
   const p = TOWN[npcId] || TOWN.villager;
   const timg = townImage(npcId);
   // Townsfolk with idle parts blink, breathe and now and then wave (not in low

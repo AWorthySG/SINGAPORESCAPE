@@ -202,10 +202,14 @@ export function foeDetails(game, n) {
  *  (burning, chilled, cracked armour), or null: the struck-flash tint (see
  *  drawCreature), so it costs no more to draw than a hit does. Burning
  *  flickers; the others hold steady. Returns { col, a } or null. */
-export function elementTint(game, n, timeMs = 0) {
-  if (n.ignite?.burns?.length) return { col: '#ff6a1a', a: 0.26 + Math.sin(timeMs * 0.018) * 0.08 };
-  if (n.slowTicks > 0) return { col: '#7fd4ff', a: 0.34 };
-  if (n.shatter && shatterPierce(n, game.tickCount)) return { col: '#a07838', a: 0.12 + n.shatter.n * 0.04 };
-  if (n.hex && hexStacks(n, game.tickCount)) return { col: '#7a52c8', a: 0.12 + n.hex.n * 0.04 };
-  return null;
+export function elementTint(game, n, timeMs = 0, out = null) {
+  let col, a;
+  if (n.ignite?.burns?.length) { col = '#ff6a1a'; a = 0.26 + Math.sin(timeMs * 0.018) * 0.08; }
+  else if (n.slowTicks > 0) { col = '#7fd4ff'; a = 0.34; }
+  else if (n.shatter && shatterPierce(n, game.tickCount)) { col = '#a07838'; a = 0.12 + n.shatter.n * 0.04; }
+  else if (n.hex && hexStacks(n, game.tickCount)) { col = '#7a52c8'; a = 0.12 + n.hex.n * 0.04; }
+  else return null;
+  if (!out) return { col, a };
+  out.col = col; out.a = a;
+  return out;
 }

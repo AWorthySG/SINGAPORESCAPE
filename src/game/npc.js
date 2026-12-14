@@ -471,8 +471,8 @@ export class NPC extends Character {
     this.brand = null;    // ...and so do Holy Fire's brands
   }
 
-  renderCenter() {
-    return this._fallCenter ?? super.renderCenter();
+  renderCenter(out) {
+    return this._fallCenter ?? super.renderCenter(out);
   }
 
   update(dt, stepDt = dt) {
