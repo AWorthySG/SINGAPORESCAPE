@@ -194,7 +194,6 @@ export class Sfx {
     this._pan = 0;
     this._Offline = null;          // the browser's OfflineAudioContext, found on unlock
     this._renderFails = 0;
-    this._count = { fromBuffer: 0, live: 0, rendered: 0 };
     this._randomState = (Date.now() >>> 0) || 1;
     bus.on('sfx', (n, at) => this.play(n, at));
     // Many levels at once (a big batch, a boss) chime once, not once per level;
@@ -302,7 +301,7 @@ export class Sfx {
     this._space.wet = this._space.hz = -1;
     this._wetOn = false; this._echoUntil = -Infinity;
     this._low = null; this._tierAt = -Infinity;
-    this._kept.clear(); this._pool = null; this._Offline = null; this._renderFails = 0;
+    this._kept?.clear(); this._pool = null; this._Offline = null; this._renderFails = 0;
     this._ringEnd = this._ringKind = null;
     this._last = this._lastKill = this._lastLevel = this._lastPick = null;
     this._autoResumeTried = false;
@@ -624,7 +623,8 @@ export class Sfx {
   /** Note one tone ('t') or noise burst ('n') of the recipe being taken down.
    *  The part objects are reused from sound to sound. */
   _part(k, f, d, w, t0, v, s, a) {
-    const p = this._parts[this._nParts] || (this._parts[this._nParts] = {});
+    const parts = this._parts || (this._parts = []);
+    const p = parts[this._nParts] || (parts[this._nParts] = {});
     this._nParts++;
     p.k = k; p.f = f; p.d = d; p.w = w; p.t0 = t0; p.v = v; p.s = s; p.a = a;
   }
@@ -788,10 +788,10 @@ export class Sfx {
     if (kept?.buffer && this._playKept(kept, now)) {
       // Heard again: last in line to be forgotten.
       this._kept.delete(key); this._kept.set(key, kept);
-      this._count.fromBuffer++;
+      this._counts().fromBuffer++;
       return;
     }
-    this._count.live++;
+    this._counts().live++;
     if (this._pan) {
       const p = this.panners[this._rr('pan', this.panners.length)];
       p.pan.setValueAtTime(this._pan, now);
@@ -857,7 +857,7 @@ export class Sfx {
       const done = (buffer) => {
         if (kept.buffer || !buffer) return;
         kept.buffer = buffer;
-        this._count.rendered++;
+        this._counts().rendered++;
       };
       // Older Safari reports by event rather than a promise.
       off.oncomplete = (e) => done(e.renderedBuffer);
@@ -907,9 +907,12 @@ export class Sfx {
    *  and the samples held. */
   stats() {
     let samples = 0;
-    for (const k of this._kept.values()) samples += k.buffer?.length || 0;
-    return { ...this._count, kept: this._kept.size, samples, echo: this._wetOn, low: !!this._low };
+    const kept = this._kept || new Map();
+    for (const k of kept.values()) samples += k.buffer?.length || 0;
+    return { ...this._counts(), kept: kept.size, samples, echo: !!this._wetOn, low: !!this._low };
   }
+
+  _counts() { return this._count || (this._count = { fromBuffer: 0, live: 0, rendered: 0 }); }
 
   /** The next of `n` takes of a sound, in turn. */
   _rr(kind, n) {
