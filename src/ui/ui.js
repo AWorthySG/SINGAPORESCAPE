@@ -13,6 +13,7 @@ import { unlockTipText } from '../game/skillunlocks.js';
 import { installHomeUI } from './homeui.js';
 import { installHawkerUI } from './hawkerui.js';
 import { installOrchidUI } from './orchidui.js';
+import { openLifePlay } from './lifePlay.js';
 import { installWauUI } from './wauui.js';
 import { installSongbirdUI } from './songbirdui.js';
 import { rewardQuantity } from './purchaseui.js';
@@ -3808,6 +3809,11 @@ export class UI {
     lifeBtn.innerHTML = '<b>Life skill perks</b>';
     lifeBtn.addEventListener('click', () => this.openLifePerks());
     links.appendChild(lifeBtn);
+    const activities = document.createElement('button');
+    activities.className = 'perks-open life-perks-open';
+    activities.innerHTML = '<b>Activities</b>';
+    activities.addEventListener('click', () => openLifePlay(this));
+    links.appendChild(activities);
     // Resources: where every material comes from and what it goes into.
     const resBtn = document.createElement('button');
     resBtn.className = 'perks-open resources-open';
@@ -6221,6 +6227,7 @@ export class UI {
     const swap = !!this.modal && this.el.modalOverlay?.classList?.contains?.('hidden') === false;
     const win = this.el.modalWindow;
     if (!swap) this._modalOpener = win?.ownerDocument.activeElement;
+    this.modal?.leaveLifePlay?.();
     opening = this.modal = { title, render, locked, back, backLabel, returnTask };
     this.el.modalTitle.textContent = title;
     this.el.modalBack?.classList.toggle('hidden', locked || !back);
@@ -6467,6 +6474,7 @@ export class UI {
     if (this.modal && typeof document !== 'undefined') playCloseGhost(this.el.modalOverlay);
     this._mapViewport?.destroy();
     this._mapViewport = null;
+    this.modal?.leaveLifePlay?.();
     this.modal = null;
     this.winMem?.closed();
     this.el.modalOverlay.classList.add('hidden');

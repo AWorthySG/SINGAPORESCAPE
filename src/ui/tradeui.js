@@ -391,7 +391,10 @@ export function openSaleReview(ui, shopId, rows, trigger, bulk = false) {
     sell.className = 'wm-go';
     function update() {
       let count = 0, proceeds = 0;
-      for (const { qty, price } of selected) { count += qty; proceeds += qty * price; }
+      for (const { id, q, qty, price } of selected) {
+        count += qty;
+        proceeds += qty * price + (q ? 0 : game.lifePlay?.premium(id, qty, price) || 0);
+      }
       total.textContent = `${number.format(count)} ${count === 1 ? 'item' : 'items'} · ${coins(proceeds)}`;
       sell.disabled = !count;
     }
@@ -413,7 +416,7 @@ export function openSaleReview(ui, shopId, rows, trigger, bulk = false) {
       const name = document.createElement('b');
       name.textContent = `${number.format(qty)} × ${qualityName(id, q)}${kept ? ' (kept)' : ''}`;
       const priceTag = document.createElement('small');
-      priceTag.textContent = coins(qty * price);
+      priceTag.textContent = coins(qty * price + (q ? 0 : game.lifePlay?.premium(id, qty, price) || 0));
       label.append(check, art, name, priceTag);
       list.append(label);
     }
@@ -487,12 +490,14 @@ export function openShop(ui, shopId) {
     // Everything the row shows or does follows from these (its menu works out what you can afford when opened).
     const mark = markOf(id, q);
     const verb = !buying && reviewSale(game, { id, q, qty: amount }) ? 'Review' : trade;
-    return slots.get(`${verb}|${id}|${q || ''}|${qty}|${price}|${requested}|${amount}|${mark || ''}|${short}`, () =>
+    const grade = buying ? '' : game.lifePlay?.stamps[id]?.join('.') || '';
+    return slots.get(`${verb}|${id}|${q || ''}|${qty}|${price}|${requested}|${amount}|${mark || ''}|${short}|${grade}`, () =>
       makeRow(id, qty, price, trade, amount, affordable, mark, q, verb, custom, short));
   }
 
   function makeRow(id, qty, price, trade, amount, affordable, mark, q, verb, custom, short) {
     const buying = trade === 'Buy';
+    const premium = n => buying || q ? 0 : game.lifePlay?.premium(id, n, price) || 0;
     const execute = (n) => {
       if (buying) return game.buyItem(shopId, id, n);
       const copy = { id, q, qty: Math.min(n, qty), price };
@@ -513,15 +518,16 @@ export function openShop(ui, shopId) {
     if (!buying && !choices.includes(qty)) choices.push(qty);
     const cell = itemRow(ui, id, qty, {
       detail: `${coins(price)} each${buying ? '' : ` · ${number.format(qty)} in pack`}`
+        + (premium(amount) ? ` · +${coins(premium(amount))} quality` : '')
         + (short && amount ? (custom ? ' · Above limit' : ' · Max affordable') : ''),
       label: custom ? (amount ? `Review ${number.format(amount)}` : 'Set amount') : amount > 0 ? `${verb} ${number.format(amount)}` : 'Need coins',
-      total: amount > 0 && Number.isSafeInteger(amount * price) ? coins(amount * price) : '',
+      total: amount > 0 && Number.isSafeInteger(amount * price) ? coins(amount * price + premium(amount)) : '',
       mark, q,
       onClick: custom ? choose : (event) => execute(event.shiftKey && event.detail ? 10 : amount),
       menu: () => {
         const available = buying ? affordable() : qty;
         const options = [...new Set(choices.map((n) => Math.min(n, available)))].filter((n) => n > 0).map((n) => ({
-          label: `${!buying && reviewSale(game, { id, q, qty: n }) ? 'Review sale of' : trade} ${number.format(n)} · ${coins(n * price)}`, fn: () => execute(n),
+          label: `${!buying && reviewSale(game, { id, q, qty: n }) ? 'Review sale of' : trade} ${number.format(n)} · ${coins(n * price + premium(n))}`, fn: () => execute(n),
         }));
         if (buying) options.push({ label: 'Buy custom amount…', fn: choose });
         return options;

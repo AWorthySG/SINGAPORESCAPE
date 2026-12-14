@@ -275,6 +275,7 @@ export function snapshot(game) {
     collection: game.collection?.serialize(),
     pets: game.pets?.serialize(),
     parenting: game.parenting?.serialize(),
+    lifePlay: game.lifePlay?.serialize(),
     gathering: game.gathering?.serialize(),   // daily skilling contracts (gathering.js)
     worldEvents: game.worldEvents?.serialize(),
     story: game.story?.serialize(),   // story chapters, lore pages, lore guardians (story.js)
@@ -1187,6 +1188,7 @@ function loadFields(game, data) {
   game.collection?.load(data.collection);
   game.pets?.load(data.pets);
   game.parenting?.load(data.parenting);
+  game.lifePlay?.load(data.lifePlay);
   game.gathering?.load(data.gathering);   // skilling contracts (older saves: none yet)
   // World events' schedule and the weekly region challenge (older saves: none yet).
   game.worldEvents?.load(data.worldEvents);

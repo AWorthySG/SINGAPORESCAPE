@@ -278,6 +278,7 @@ export function resolveFish(game, action) {
   if (action.releaseCatch) {
     const fish = getItem(pick.id).name.replace(/^Raw /, '').toLowerCase();
     const at = objCenter(obj), points = awardStewardship(game, 'release');
+    game.lifePlay?.catchFish(pick.id, obj, 1, true);
     game.skills.addXp('fishing', fishCatchXp(game, def, pick), 'resource');
     game.spawnPoof(at.x, at.y, '#bfe3ff');
     game.bus.emit('sfx', 'gather:fishing');
@@ -291,6 +292,7 @@ export function resolveFish(game, action) {
   const nm = getItem(pick.id).name.replace(/^Raw /, '').toLowerCase();
   if (Math.random() < trophyChance(tb)) {
     game.inventory.add(pick.id, 1);
+    game.lifePlay?.catchFish(pick.id, obj, 1, false, true);
     game.skills.addXp('fishing', fishCatchXp(game, def, pick, true), 'resource');
     game.inventory.add('coins', pick.trophyCoins ?? 50 + Math.round(pick.xp));
     game.spawnSparkle(game.player, '#ffd24a', 14); game.spawnPoof(fc.x, fc.y, '#ffe79a');
@@ -307,6 +309,7 @@ export function resolveFish(game, action) {
     const three = third > 0 && Math.random() < third && game.inventory.canAdd(pick.id, 3) >= 3;
     const n = big ? 2 : 1;
     game.inventory.add(pick.id, n + (three ? 1 : 0));
+    game.lifePlay?.catchFish(pick.id, obj, n + Number(three));
     game.skills.addXp('fishing', fishCatchXp(game, def, pick) * n, 'resource');
     game.spawnPoof(fc.x, fc.y, '#bfe3ff');
     game.msg(three ? `A huge catch! You haul in three ${nm}.` : big ? `A big catch! You haul in two ${nm}.` : `You catch ${aOrAn(nm)}.`,
@@ -417,6 +420,7 @@ export function resolveCook(game, action) {
     else game.msg(`Oops! You accidentally burn the ${getItem(action.rawId).name.replace(/^Raw /, '').toLowerCase()}.`);
   } else {
     game.inventory.add(cook.result, 1);
+    game.lifePlay?.product('cooking', cook.result, 1);
     if (!t && action.obj) game.bus.emit('mealready', { id: cook.result, station: action.obj });
     // Perfectly cooked: an occasional flawless dish grants bonus XP.
     if (Math.random() < PERFECT_COOK_CHANCE) {
@@ -510,6 +514,7 @@ export function resolveDish(game, action) {
   if (game.inventory.canAdd(r.result, 1) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const inp of r.inputs) game.inventory.remove(inp.id, inp.qty);
   game.inventory.add(r.result, 1);
+  game.lifePlay?.product('cooking', r.result, 1);
   game.skills.addXp('cooking', makeXp(game, 'cooking', r.xp, r.result), 'resource');
   if (action.tally) return r.inputs.every((inp) => game.inventory.has(inp.id, inp.qty));   // a batch says it once (makeBatch)
   if (action.obj) game.bus.emit('mealready', { id: r.result, station: action.obj });
@@ -676,6 +681,7 @@ export function resolveRecipe(game, action) {
   if (game.inventory.canAdd(r.result, r.qty || 1) <= 0) { game.msg('Your inventory is too full.'); return false; }
   for (const [id, n] of r.inputs) game.inventory.remove(id, n);
   addMadeEquipment(game, action, r.result, r.qty || 1, r.level);
+  game.lifePlay?.product(skill, r.result, r.qty || 1);
   game.skills.addXp(skill, makeXp(game, skill, r.xp, r.result), 'resource');
   if (action.tally) return r.inputs.every(([id, n]) => game.inventory.has(id, n));   // a batch says it once (makeBatch)
   if (skill === 'hawkering' && action.obj) game.bus.emit('mealready', { id: r.result, station: action.obj });

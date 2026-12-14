@@ -248,6 +248,7 @@ export function worldRate(game, covered, matchedHz = 60, idle = 0, safe = false,
     player?.action && !player.isMoving && !player.path?.length && !player.target && !player.stick);
   if (game.photoMode) return 0;
   if (covered) return 15;
+  if (game.passiveGather && idle >= 15000) return 15;
   if (game.passiveGather || game.batteryFrameRate || game.autoRenderStep === 3) return 30;
   // Match whole display periods for Balanced on 90 Hz panels.
   if (!game.highRefresh && game.graphicsProfile === 'balanced' && displayHz === 90) return 45;

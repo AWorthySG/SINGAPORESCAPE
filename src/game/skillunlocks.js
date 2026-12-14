@@ -193,6 +193,9 @@ export function runSkillAction(game, a, resolver, quickCast = false) {
     for (const [id, n] of after) if (n > (before.get(id) || 0)) gained.push([id, n - (before.get(id) || 0)]);
     for (const [id, n] of before) if ((after.get(id) || 0) < n) spent.push([id, n - (after.get(id) || 0)]);
   }
+  if (game.lifePlay?.entries[skill]?.pending) {
+    for (const [id, qty] of gained) game.lifePlay.product(skill, id, qty);
+  }
   if (GATHER_KINDS.has(a.type) && gained.length) {
     // A decoy is automatic. A feather lure is selected and paid for by the cast.
     // Check what was spent so even the last lure earns its bonus exactly once.

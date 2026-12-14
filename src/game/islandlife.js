@@ -270,6 +270,7 @@ export function exploreCove(game, id) {
   const book = islandBook(game);
   if (!pick || !islandReady(game) || !atIslandSite(game, LANDINGS.cove) || !book.voyages.includes('cove') || book.cove.includes(id)) return false;
   if (!game.inventory.add(pick.item, 1)) return false;
+  game.lifePlay?.product(pick.skill, pick.item, 1);
   book.cove.push(id);
   finish(game, pick.skill, 12, 'You record a new find from the cove.');
   return true;
@@ -362,7 +363,7 @@ export function makeIslandPattern(game, id, { order = false, technique } = {}) {
     claimIslandActivity(game, 'order:' + id);
     pay(game, payout);
     const reward = pattern.reward;
-    if (reward) game.inventory.add(reward, 1);
+    if (reward && game.inventory.add(reward, 1)) game.lifePlay?.product('textile_arts', reward, 1);
     finish(game, 'textile_arts', pattern.xp * 2, `You fill the ${pattern.name} order for ${payout} coins${reward ? ` and a ${getItem(reward).name.toLowerCase()}` : ''}.`);
     showTextileWork(game, workshop, method);
     return true;

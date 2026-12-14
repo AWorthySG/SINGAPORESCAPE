@@ -148,6 +148,7 @@ import { Waves, addArena } from './waves.js';
 import { Collection } from './collection.js';
 import { Pets } from './pets.js';
 import { Parenting } from './parenting.js';
+import { LifePlay } from './lifePlay.js';
 import { WorldEvents } from './worldevents.js';
 import * as Mercs from './mercenary.js';
 import * as Monk from './monk.js';
@@ -647,6 +648,8 @@ export class Game {
     this.collection = new Collection(this);   // the Collection log: every source's unique drops (collection.js)
     this.pets = new Pets(this);       // rare boss and life-skill pets, and the one following you (pets.js)
     this.parenting = new Parenting(this);
+    this.lifePlay = new LifePlay(this);
+    this.skills.activityBonus = id => this.lifePlay.bonus(id);
     this.worldEvents = new WorldEvents(this);   // roaming world events and weekly region challenges (worldevents.js)
     this.story = new Story(this);     // the main story's chapters, lore pages, story events and scenes (story.js)
     installSkillUnlocks(this);        // life skill unlocks at 10/25/50/75/99 (skillunlocks.js)
@@ -4795,7 +4798,7 @@ export class Game {
     const ref = this.waves.dodgeRef(npc);
     // (Not rounded: at the combat XP rate one small dodge is a fraction of a point.)
     const xp0 = this.skills.xp.agility;
-    this.skills.addXp('agility', (ref ? Math.min(base(npc), base(ref)) : base(npc)) * mult * this.combatXpMult() * this.waves.dodgeXpMult(npc));
+    this.skills.addXp('agility', (ref ? Math.min(base(npc), base(ref)) : base(npc)) * mult * this.combatXpMult() * this.waves.dodgeXpMult(npc), 'combat');
     const got = this.skills.xp.agility - xp0;   // after the XP rate and boosts addXp applies
     if (got >= 1) this.addHitsplat(this.player, 0, { text: `+${damageNumber(got)} Agility`, noMerge: true });
   }
@@ -5881,7 +5884,7 @@ export class Game {
     }
     const lvl = this.skills.level('agility');
     const xpScale = this.agilityXpScale(lvl);
-    this.skills.addXp('agility', (d.xp || 18) * xpScale);
+    this.skills.addXp('agility', (d.xp || 18) * xpScale, 'course');
     this.bus.emit('sfx', 'interact:agility');
     this.runEnergy = Math.min(100, this.runEnergy + 8);
     this.bus.emit('run');
@@ -5902,7 +5905,7 @@ export class Game {
       if (usable.length === course.length) {
         // A full lap: a bonus worth 60% of the last obstacle, and a guaranteed
         // mark. (Below the level for every obstacle you just go round again.)
-        this.skills.addXp('agility', Math.round((d.xp || 30) * 0.6 * xpScale) * specialtyRate(this, 'finish-lap'));
+        this.skills.addXp('agility', Math.round((d.xp || 30) * 0.6 * xpScale) * specialtyRate(this, 'finish-lap'), 'course');
         mark = true;
         this.msg('You complete a lap of the course!', 'system');
         if (this._fieldLap?.lap === lap) recordAgilityLap(this, lap, this._fieldLap.began, obj);
@@ -5946,7 +5949,7 @@ export class Game {
     if (n <= 0) return;
     this.inventory.removeAt(index, n);
     const each = this.markOfGraceXp();
-    this.skills.addXp('agility', each * n);
+    this.skills.addXp('agility', each * n, 'course');
     this.spawnSparkle(this.player, '#5fd0a0', Math.min(24, 8 + n));
     this.msg(n > 1 ? `You trade ${n} Marks of grace for Agility experience.` : 'You trade a Mark of grace for Agility experience.', 'system');
   }
@@ -9790,12 +9793,15 @@ export class Game {
     const sell = Math.min(qty, have);
     if (!Number.isSafeInteger(sell) || sell <= 0) return 0;
     this.inventory.remove(itemId, sell, q);
-    this.inventory.add('coins', price * sell);
+    const premium = q ? 0 : this.lifePlay?.premium(itemId, sell, price, true) || 0;
+    const proceeds = price * sell + premium;
+    this.inventory.add('coins', proceeds);
     if (!quiet) {
-      this.msg(`You sell ${sell} × ${qualityName(itemId, q)} for ${price * sell} coins.`);
+      this.msg(`You sell ${sell} × ${qualityName(itemId, q)} for ${proceeds} coins.` +
+        (premium ? ` Includes ${premium} coins for quality.` : ''));
       this.bus.emit('sfx', 'interact:sell');
     }
-    return price * sell;
+    return proceeds;
   }
 
   /** Is this gear for another class? Weapons of another type, armour of another

@@ -6,6 +6,7 @@ import { makeCap } from '../game/autoprocess.js';
 import { canMake, TOOL_NAMES } from '../game/skillguide.js';
 import { activeLifeAuto, lifeAutoPlan, startLifeAuto, stopLifeAuto } from '../game/quickbar.js';
 import { recipeDetails } from './stationui.js';
+import { activityLink } from './lifePlay.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -76,6 +77,7 @@ export function lifeAutoHTML(game, skill) {
 export function bindLifeAuto(ui, body, skill, onStart) {
   const row = body.querySelector?.('.life-auto-guide');
   if (!row) return;
+  if (['sailing', 'music', 'textile_arts', 'photography'].includes(skill)) activityLink(ui, row.parentElement, skill, onStart);
   const { game, modal } = ui;
   const refresh = (status) => {
     const focused = row.contains(row.ownerDocument.activeElement);
