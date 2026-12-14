@@ -30,6 +30,13 @@ const sidegrades = [
     recipe: { level: 58, xp: 205, tool: 'chisel', materials: [['pistol_shrimp_shell', 3], ['mithril_bar', 1], ['wool', 1]] },
   },
   {
+    id: 'marina_nacre_pendant', name: 'Marina nacre pendant', icon: '📿', value: 1650,
+    artFrom: ['pearl_amulet', 'hue-rotate(42deg) saturate(.78) brightness(1.08)'],
+    examine: 'Silver links hold two brass charms from a sunken tongkang, each inlaid with Marina Bay nacre. It bolsters Defence, life and Faith.',
+    equip: { slot: 'amulet', req: { defence: 55 }, bonuses: { defence: 7, hp: 8, prayer: 5 } },
+    recipe: { level: 70, xp: 245, tool: 'chisel', materials: [['mother_of_pearl', 3], ['sunken_trinket', 2], ['silver_bar', 1]] },
+  },
+  {
     id: 'mandai_split_ring', name: 'Mandai split ring', icon: '💍', value: 28500,
     artFrom: ['ruby_ring', 'hue-rotate(-24deg) saturate(.72) brightness(.85)'],
     examine: 'Two garnet halves separated by an obsidian ridge. The setting favours armour pierce and deeper critical hits.',
