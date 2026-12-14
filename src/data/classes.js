@@ -1,8 +1,8 @@
 // Job classes: one per weapon type. A character picks a class at the start (it
 // is permanent) and can only wield weapons of that class's type. Armour,
 // tools and everything else stay open to every class.
-import { ARMOUR_SLOTS, ITEMS, FREE_HAND_TYPES, wearLevel } from './items.js';
-import { workshopEquivalent } from './dropEquipment.js';
+import { ARMOUR_SLOTS, ITEMS, FREE_HAND_TYPES } from './items.js';
+import { equipmentPower, workshopEquivalent } from './dropEquipment.js';
 import { PROFESSIONS, fisherGatheringRate } from './professions.js';
 
 export const CLASSES = [
@@ -137,7 +137,15 @@ const classWeaponAt = (type, level) => bestClassGear(weaponsOfType(type).filter(
 const bossArmour = new Map();
 
 function bestClassGear(ids, level) {
-  return ids.filter((id) => wearLevel(id) <= level).sort((a, b) => wearLevel(b) - wearLevel(a))[0];
+  let best, highest = 0;
+  for (const id of ids) {
+    const tier = equipmentPower(id);
+    if (tier <= level && tier > highest) {
+      best = id;
+      highest = tier;
+    }
+  }
+  return best;
 }
 
 function classArmourAt(classId, slot, level) {
@@ -200,14 +208,13 @@ function findEquivalentArmour(id, family) {
   const eq = ITEMS[id]?.equip;
   if (!eq) return id;
   if (ITEMS[id].highTier) return workshopEquivalent(id, `${family}:${eq.slot}`) || id;
-  const req = (x) => Math.max(0, ...Object.values(ITEMS[x].equip.req || {}));
-  const lvl = req(id);
+  const lvl = equipmentPower(id);
   const metal = id.split('_')[0];
   let best = null;
   for (const x of familyPieces(family)) {
-    if (ITEMS[x].equip.slot !== eq.slot || req(x) > lvl) continue;
+    if (ITEMS[x].equip.slot !== eq.slot || equipmentPower(x) > lvl) continue;
     // Highest level that fits; on a tie, the same metal tier (rune plate -> rune scout).
-    if (!best || req(x) > req(best) || (req(x) === req(best) && x.startsWith(metal + '_'))) best = x;
+    if (!best || equipmentPower(x) > equipmentPower(best) || (equipmentPower(x) === equipmentPower(best) && x.startsWith(metal + '_'))) best = x;
   }
   return best || id;
 }
@@ -260,11 +267,7 @@ export function weaponsOfType(type) {
 /** The weapon of `type` that best matches another weapon's level (for loot). */
 export function equivalentWeapon(id, type) {
   if (ITEMS[id]?.highTier) return workshopEquivalent(id, type) || id;
-  const lvl = Math.max(0, ...Object.values(ITEMS[id]?.equip?.req || {}));
-  const list = weaponsOfType(type).filter((w) => !UNIQUES.has(w));
-  let best = id;
-  for (const w of list) if (Math.max(0, ...Object.values(ITEMS[w].equip.req || {})) <= lvl) best = w;
-  return best;
+  return classWeaponAt(type, equipmentPower(id)) || id;
 }
 // Authored rewards and workshop gear have their own sources outside the standard tier ladder.
 const UNIQUES = new Set(['tiger_kris', 'merlion_blade', 'cursed_cutlass', 'seraph_blade', 'megalodon_jaw', 'granite_maul', 'void_blade', 'leviathan_trident', 'tiger_fang',

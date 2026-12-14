@@ -30,7 +30,8 @@
 import { FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { getItem } from '../data/items.js';
 import { raceOf, RACES } from '../data/races.js';
-import { combatDropChance } from '../data/combatDrops.js';
+import { combatDropChance, rewardLevel } from '../data/combatDrops.js';
+import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
 import { dayKey, seeded } from './bounty.js';
 import { CODEX_IDS } from './codex.js';
 
@@ -492,7 +493,10 @@ export function onKill(game, npc) {
     game.skills.addXp('hunter', Math.max(0.5, (npc.def.level || 1) * CULL_HUNTER_XP_PER_LEVEL) * hunterXpMult(game));
     const goods = CULL_GOODS.family[npc.def.family] || CULL_GOODS.race[raceOf(npc.def, id)] || [];
     for (const g of goods) {
-      if (cullRand(game) >= combatDropChance(g.chance, g.id)) continue;
+      // A boar tusk is also wearable gear. Keep the usual seeded roll
+      // even on a young boar, but never bypass its combat drop requirement.
+      if (cullRand(game) >= combatDropChance(g.chance * gearRetention(g.id), g.id)
+        || minimumDropLevel(g.id) > rewardLevel(npc.def)) continue;
       const n = g.max ? g.min + Math.floor(cullRand(game) * (g.max - g.min + 1)) : 1;
       if (game.inventory.canAdd(g.id, n) < n) continue;
       game.inventory.add(g.id, n);

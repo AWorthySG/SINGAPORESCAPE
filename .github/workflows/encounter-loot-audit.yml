@@ -26,4 +26,4 @@ jobs:
             if (tierLevel < 100) console.log(id, level, tierLevel, zone, encounterSignatureDrops(id).length, authoredSigDropsFor(id).map(d=>minimumDropLevel(d.id,true)));
           }
           JS
-          node --test tests/encounter-loot-audit.test.mjs tests/class-equipment.test.mjs tests/champion-*.test.mjs tests/boss-rewards.test.mjs
+          node --test tests/encounter-loot-audit.test.mjs tests/secondary-loot.test.mjs tests/class-equipment.test.mjs tests/champion-*.test.mjs tests/boss-rewards.test.mjs

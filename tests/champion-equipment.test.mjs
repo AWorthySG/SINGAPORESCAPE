@@ -52,7 +52,7 @@ test('only a world champion rolls a piece for its level and current combat style
   const highlight = withRoll(CHAMPION_GEAR_DROP_CHANCE - 0.001, () => game.rollDrops(champion));
   assert.equal(piles.at(-1).filter(([id]) => id === 'champion_bones').length, 1);
   assert.equal(special().length, 1, 'one special piece for the whole kill');
-  assert.deepEqual(special()[0], [chosen, 1, 'legendary', 'mythic']);
+  assert.deepEqual(special()[0], [chosen, 1, 'epic', 'fine']);
   assert.equal(highlight.title, 'Champion equipment');
 });
 
@@ -61,7 +61,7 @@ test('champions use their displayed level even when the original loot tier is lo
   const { special } = championLoot(game);
   const champion = foe(game);
   champion.makeChampion();
-  for (const [level, slot] of [[44, 'ring'], [45, 'amulet'], [99, 'amulet'], [100, 'cape']]) {
+  for (const [level, slot] of [[179, 'ring'], [180, 'amulet'], [399, 'amulet'], [400, 'cape']]) {
     champion.def = { ...champion.def, tierLevel: 3, level };
     const before = special().length;
     withRoll(CHAMPION_GEAR_DROP_CHANCE - 0.001, () => game.rollDrops(champion));

@@ -25,7 +25,7 @@ import { DEBUFFS } from '../game/debuffs.js';
 import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES, FREE_HAND_TYPES } from './items.js';
 import { WORKSHOP_DROP_SHARE, GEAR_RETENTION, gearRetention, minimumDropLevel } from './dropEquipment.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_WEAR_LEVEL, HIGH_TIERS } from './aworthyEquipment.js';
-import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, RARE_DROP_TABLE, stretchLevel } from './npcs.js';
+import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, MONSTER_RANKS, monsterRank, RANK_LOOT_ROLLS, RARE_DROP_TABLE, stretchLevel } from './npcs.js';
 import { RACES, WEAPON_VS_RACE, RACE_BONUS } from './races.js';
 import { ELEMENTS, SPELLS, ELEMENT_MATCHUP } from './magic.js';
 import { PRAYERS, BLESSING_SLOT_LADDER, FAITH_BASE, FAITH_GAIN, burstPower, STACK_SHARE, STACK_CAP } from './prayers.js';
@@ -186,17 +186,23 @@ export function rarityRows() {
   return Object.entries(RARITY).map(([k, r]) => [r.label, WHAT[k] || '']);
 }
 
-/** Monster ranks, worked out from the monsters themselves: how many there are,
- *  their level range, and how many of them attack on sight. */
+/** Group field forms with their parent rank and leave plain species such
+ *  as Wild boar out of the Wild rank, just as the loot roll does. */
 export function monsterRankRows() {
-  const RANK_NAMES = ['Young', 'Wild', 'Feral', 'Elder', 'Dire', 'Ancient', 'Mythic', 'Primordial', 'Eternal'];
-  const mobs = ALL_MONSTER_IDS.map((id) => getNpc(id)).filter((d) => d.attackable);
-  return RANK_NAMES.map((p) => {
-    const l = mobs.filter((d) => d.name.startsWith(`${p} `));
-    if (!l.length) return null;
-    const lv = l.map((d) => d.level);
-    const agg = l.filter((d) => d.aggressive).length;
-    return [p, num(l.length), `${num(Math.min(...lv))}–${num(Math.max(...lv))}`, agg === l.length ? 'All' : agg ? 'Some' : 'None'];
+  const groups = new Map(MONSTER_RANKS.map(rank => [rank, []]));
+  for (const id of ALL_MONSTER_IDS) {
+    const d = getNpc(id);
+    if (d.attackable) groups.get(monsterRank(d))?.push(d);
+  }
+  return MONSTER_RANKS.map(rank => {
+    const monsters = groups.get(rank);
+    if (!monsters.length) return null;
+    const lv = monsters.map(d => d.level);
+    const agg = monsters.filter(d => d.aggressive).length;
+    const rolls = RANK_LOOT_ROLLS[rank] || 1;
+    return [rank, num(monsters.length), `${num(Math.min(...lv))}–${num(Math.max(...lv))}`,
+      agg === monsters.length ? 'All' : agg ? 'Some' : 'None',
+      Number.isInteger(rolls) ? num(rolls) : `${Math.floor(rolls)}–${Math.ceil(rolls)}`];
   }).filter(Boolean);
 }
 
@@ -673,12 +679,12 @@ export const CHAPTERS = [
     articles: [
       {
         id: 'monster-ranks', title: 'Monster ranks',
-        summary: 'Young to Ancient, and Mythic, Primordial and Eternal in the endgame.',
+        summary: 'From Young to Divine, where to find higher ranks and how many loot rolls they get.',
         body: [
-          'Most species come in several **ranks**, each a stronger form of the same creature. Young ones keep to themselves; from Wild up, the naturally fierce species attack on sight. Elder, Dire and Ancient monsters roll their loot more times (see [[drops]]).',
-          'The endgame ranks, **Mythic**, **Primordial** and **Eternal**, live in the Southern Islands and the Shadow Rift and always attack on sight.',
-          () => ({ table: { head: ['Rank', 'Monsters', 'Levels', 'Attack on sight'], rows: monsterRankRows() } }),
-          'The Monster Codex (Journal → Awards) lists every one, where it lives and, once you have beaten one, its stats and drops.',
+          'Most species come in several **ranks**. Young and unranked monsters roll for loot once. From Wild onwards, higher ranks get more rolls. A range means an equal chance of either number of rolls. Champions have their own [[champions|reward rules]].',
+          'Look for **Mythic** monsters in the Southern Islands, **Primordial** and **Eternal** monsters in the Shadow Rift, **Celestial** monsters in Temasek Ruins and **Divine** monsters in the Celestial Peaks.',
+          () => ({ table: { head: ['Rank', 'Monsters', 'Levels', 'Attack on sight', 'Loot rolls'], rows: monsterRankRows() } }),
+          'Open the Monster Codex (Journal → Awards) for habitats. You can see boss drops before your first fight. Defeat an ordinary monster once to reveal its drops.',
         ],
         see: ['champions', 'regions', 'codex-mastery'],
       },
@@ -689,6 +695,7 @@ export const CHAPTERS = [
           `Ordinary monsters from level 3 can turn up as **champions** in the open world (${pct(CHAMPION_CHANCE)} of spawns). They're bigger and ringed in gold, with much more life, harder hits and more armour. Ghostly monsters turn champion three times as often after dark.`,
           `A champion gets many more loot rolls than an ordinary monster, plus champion bones, a ${pct(CHAMPION_ACCESSORY_DROP_CHANCE, 1)} chance to roll an accessory for your style before its rarity applies, a ${pct(CHAMPION_WARD_CHANCE)} chance of an upgrade ward and always a couple of upgrade stones. Its gear drops climb the quality ladder far more often (see [[quality]]).`,
           `Each world champion you defeat also has a **${pct(CHAMPION_GEAR_DROP_CHANCE, 1)}** chance to drop one piece of **champion gear**. The monster's tier decides the slot, and your current combat style decides the item. Melee and Dance share a reward. The Monster Codex lists each creature's champion gear.`,
+          `From monster level **${num(lootUnlock(60))}**, a world champion makes a separate **${pct(CHAMPION_GEAR_DROP_CHANCE, 1)}** roll for your class equipment. From level **${num(lootUnlock(165))}**, that roll gives the Gilded version instead. You can receive both champion gear and class equipment in one fight.`,
           `A champion kill is worth ${KILL_MULT.champion}x an ordinary kill's [[mastery|gear mastery]] XP to every piece you wear.`,
         ],
         see: ['drops', 'auto-battle'],
@@ -700,9 +707,11 @@ export const CHAPTERS = [
           `There are **${ALL_BOSS_IDS.length} bosses** across the island. Each has a signature move, red ground markers to step out of, and one [[boss-mechanics|mechanic]] you must deal with. The Monster Codex shows a boss's mechanic before you fight it.`,
           { list: [
             'Regular bosses start at their listed difficulty. After beating a repeatable boss, choose **Scaled rematch** in Boss Finder for a tougher next fight. The challenge is set when you choose it, and you can cancel before engaging.',
-          'A boss rolls its drop table ten times and the rare drop table five times. It also rolls an accessory and up to three class pieces. Its original level limits both the gear tier and the [[quality]] of each piece.',
+            'A boss rolls its drop table ten times and the rare drop table five times. It also rolls for an accessory and up to three pieces suited to your class. The boss’s original level limits the gear tier and [[quality]] even in a scaled rematch.',
+            'Bosses in the open world can also drop a gathering tool. The boss must reach the tool’s life skill level. It rolls for the highest eligible metal, starting at iron and skipping tools that can only be crafted.',
             'Class **signature weapons** are spread across boss tiers, with powerful ascended weapons among the late rewards. Open Boss Finder and select **Drops my signature weapon** to find weapons for your class.',
-            `Each named signature weapon has its own ${pct(SIGNATURE_DROP_CHANCE)} chance per boss loot payout. You can receive signatures for any class. Check the boss’s Codex for its current rewards and the chance of each item.`,
+            `A regular boss rolls **${pct(SIGNATURE_DROP_CHANCE)}** for each signature on its list. A field lair boss shares one **${pct(SIGNATURE_DROP_CHANCE)}** roll equally among its fitted signatures. Either can reward any class. Check the Monster Codex for the chance of each weapon.`,
+            'A signature’s name tells you which boss inspired it. Look up the weapon in the Item Encyclopedia to see which bosses actually drop it.',
             'Every signature weapon grants its own passive and an offensive Special for its class. Open **Weapon abilities** on the boss’s Codex drop card to see the effects and energy cost.',
             'With **Auto Battle** on, your hero uses equipped weapon Specials on attacks when enough Special energy is available.',
             'It also leaves upgrade stones and upgrade wards, more the longer its fight: a handful of stones and a ward from the first bosses, hundreds of stones and many wards from the late ones.',
@@ -741,7 +750,7 @@ export const CHAPTERS = [
         id: 'codex-mastery', title: 'The Monster Codex and codex mastery',
         summary: 'Every species, and a little more damage the more of one you defeat.',
         body: [
-          'The **Monster Codex** lists every monster and boss. A creature is discovered once you defeat one; then its stats, matchups and drops show. Tap the portrait on the battle bar, or right-click a monster, to open its entry.',
+          'The **Monster Codex** lists every monster and boss. Boss drops are visible from the start. Your first victory reveals the creature’s stats and matchups, plus its drops if it is an ordinary monster. Tap the battle portrait or right-click a monster to open its entry.',
           'Defeating enough of one species earns **codex mastery** over it:',
           () => ({ table: { head: ['Tier', 'Kills', 'Damage', 'Loot', 'Whole race'], rows: codexMasteryRows() } }),
           'Gold mastery also earns a title to wear above your name.',
@@ -799,7 +808,7 @@ export const CHAPTERS = [
         summary: 'What monsters drop, and what the coloured beams mean.',
         body: [
           'Each monster has its own drop table. Loose loot goes into your bag automatically, even if you move away. Rarer drops mark the spot with a beam of light before they fly into your bag.',
-          'Bronze and iron start at level 1 and steel at 5. Above tier 5, monsters and champions need four times the gear tier. Bosses need three times the tier. The strongest requirement, material and accessory power set the minimum. Class swaps, named rewards and bonus rolls respect the same limits.',
+          'For combat gear, bronze and iron start at level 1 and steel at 5. Above tier 5, monsters and champions need four times the gear tier. Bosses need three times the tier. The strongest requirement, material and accessory power set the minimum. Class swaps, named rewards and bonus rolls respect the same limits.',
           'A level 133 monster can drop Adamant gear. A level 133 boss can reach Rune. Jade longbows first become eligible at monster level 520 or boss level 390. Returning to an early boss at a higher player level keeps its original loot limits.',
           'The same limits apply to tiered ammunition, ore, bars, runes and gems. A regular supply roll can give a lower grade of the same supply. An ineligible rare roll gives no item.',
           `Ordinary monsters reroll ${pct(NORMAL_GEAR_SKIP)} of weapon and armour picks for supplies. Accessories skip that step. Then the table below gives the share of selected pieces that pass the gear rarity roll. These percentages apply per pick, not per kill.`,
@@ -812,7 +821,7 @@ export const CHAPTERS = [
             ...HIGH_TIERS.map((t) => [t.name, t.level]),
           ].map(([name, tier]) => [name, num(lootUnlock(tier)) + '+', num(lootUnlock(tier, true)) + '+']) } }),
           () => ({ table: { head: ['Rarity', 'What it is'], rows: rarityRows() } }),
-          'Ranked monsters get extra rolls. Elder monsters get two or three, Dire get three, and Ancient get three or four. Weapons and armour often convert to a piece your class can use.',
+          'The [[monster-ranks|monster ranks table]] shows how many times each rank rolls for loot. Extra rolls give you more chances at the same gear tier and [[quality]] limit. Weapons and armour often convert to a piece your class can use.',
           'Upgrade stones drop from anything, more from stronger monsters; refine scrolls turn up now and then too.',
         ],
         see: ['rare-table', 'quality', 'champions'],

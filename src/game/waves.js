@@ -13,7 +13,7 @@
 import { NPC, CHAMPION_HP_MULT, normalMonsterDef } from './npc.js';
 import { ARENA, gateArenaLayout } from '../data/gate-arena.js';
 import { getNpc, ALL_MONSTER_IDS, ALL_BOSS_IDS } from '../data/npcs.js';
-import { waveDropTable } from '../data/dropEquipment.js';
+import { gearRetention, minimumDropLevel, waveDropTable } from '../data/dropEquipment.js';
 import { TERRAIN } from '../data/world.js';
 import { chebyshev, weightedPick, randInt } from '../core/utils.js';
 import { findPath } from '../engine/pathfinding.js';
@@ -184,6 +184,15 @@ export const GATE_CACHE = [
   { id: 'upgrade_ward', weight: 12 }, { id: 'diamond', weight: 12 }, { id: 'amulet_of_glory', weight: 10 },
   { id: 'merlion_amulet', weight: 1 },
 ];
+
+// Elite promises an extra prize every wave. Draw once from eligible
+// rewards at this wave's actual level, with boss odds only on boss waves.
+export function gateCacheFor(wave, level) {
+  const boss = wave % BOSS_EVERY === 0;
+  return GATE_CACHE.filter(({ id }) => minimumDropLevel(id, boss) <= level)
+    .map(entry => ({ ...entry, weight: entry.weight * gearRetention(entry.id, boss) }));
+}
+
 /** Everything a run can pay out (bar coins), for the Collection log's gate page. */
 export const GATE_LOOT = [...new Set([...waveBonus(30, 100), ...bossChest(30, 100)].map(([id]) => id)
   .concat(GATE_CACHE.map((e) => e.id)).filter((id) => id !== 'coins'))];
@@ -675,7 +684,13 @@ export class Waves {
     // Modifiers: Swift foes doubles the bonus, each extra reward roll adds a cache prize.
     const fx = this.fx;
     if (fx.loot !== 1) for (const e of got) e[1] = Math.round(e[1] * fx.loot);
-    for (let r = 0; r < fx.rolls; r++) { const pick = weightedPick(GATE_CACHE); got.push([pick.id, pick.min ? randInt(pick.min, pick.max) : 1]); }
+    if (fx.rolls) {
+      const cache = gateCacheFor(n, L);
+      for (let r = 0; r < fx.rolls; r++) {
+        const pick = weightedPick(cache);
+        got.push([pick.id, pick.min ? randInt(pick.min, pick.max) : 1]);
+      }
+    }
     const sum = new Map();
     for (const [id, q] of got) if (q > 0) sum.set(id, (sum.get(id) || 0) + q);
     for (const [id, q] of sum) { g.inventory.add(id, q); g.collection?.record('gate', id, q); this.run.got.set(id, (this.run.got.get(id) || 0) + q); }
