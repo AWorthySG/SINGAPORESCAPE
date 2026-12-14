@@ -571,6 +571,13 @@ function frame(gameTime, dt, elapsed, stamp) {
   ui.pollController?.(movepad, !title.active);
   const animated = wantsWorldFrame();
   const player = game.player;
+  // DOM input and audio cues run independently. Combine tiny simulation
+  // slices while a safe, stationary world is covered by the activity panel.
+  if (animated && ui.modal?.lifePlay && !game.maxSmoothness && !sceneNeedsRedraw &&
+      !title.active && !game.photoMode && !worldInCombat && !player.target && !player.stick &&
+      !player.isMoving && !player.path?.length && player.alive && !game.hazards.length &&
+      !game.waves.active && !game.story.scene && !game.cine.intro &&
+      lastUpdate != null && gameTime - lastUpdate < 30) return;
   const quiet = !game.maxSmoothness && animated && !title.active && !ui.modal && !game.photoMode && gameTime - loop.lastInputAt >= INPUT_DRAW_MS
     && !player.action && !player.isMoving && !player.path?.length && !player.stick && player.alive
     && !worldInCombat && !game.autoBattle && !game.autoQuest && !game._autoLife && !game.waves.active
@@ -628,7 +635,10 @@ function frame(gameTime, dt, elapsed, stamp) {
       perfHud?.resetFrameGap();
     }
     if (title.active || quiet) game.passiveGather = false;
-    const rate = title.active || quiet ? 0 : desktop
+    // Activity scenes redraw on input. A safe, stationary world behind
+    // them needs only occasional updates. Keep combat and travel responsive.
+    const activity = backdrop && ui.modal?.lifePlay && !player.isMoving && !player.path?.length;
+    const rate = title.active || quiet ? 0 : activity ? 10 : desktop
       ? cadence.rate(game, backdrop, gameTime - loop.lastInputAt, safeToSlow)
       : worldRate(game, backdrop, cadence.hz, gameTime - loop.lastInputAt, safeToSlow, cadence.displayHz);
     const conserving = backdrop || !!game.passiveGather;
@@ -640,7 +650,7 @@ function frame(gameTime, dt, elapsed, stamp) {
       cadence.clearWindow();
       lastWorldDraw = null;
       perfHud?.resetFrameGap();
-      if (rate === 15 || game.worldFrameTarget === 15) governor.pause();
+      if (rate <= 15 || game.worldFrameTarget <= 15) governor.pause();
     }
     game.worldFrameTarget = rate;
     // Use the browser's presentation timestamp for pacing. A busy HUD can

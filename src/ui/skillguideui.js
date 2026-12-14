@@ -29,6 +29,7 @@ import { SKILLS } from '../data/skills.js';
 import { OBJECTS } from '../data/objects.js';
 import { formatNumber, shortNumber, AOrAn } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG, playIconHTML } from '../render/icons.js';
+import { activityLink } from './lifePlay.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { gearLevelText } from './gearcompareui.js';
 import { meetsReq } from '../game/gear.js';
@@ -963,6 +964,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const sk = v.skill;
     const fold = foldsFor(sk);
     body.insertAdjacentHTML('beforeend', headHTML(game, sk));
+    activityLink(ui, body, sk);
     if (PICK_SKILLS.has(sk)) {
       body.insertAdjacentHTML('beforeend', startAutoGatherHTML(game, sk));
       let running = activeLifeAuto(game) === sk;

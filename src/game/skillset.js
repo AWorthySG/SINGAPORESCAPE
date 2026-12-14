@@ -63,7 +63,8 @@ export class Skills {
     // Keep previews, manual actions and background gains on one formula.
     const group = id === 'agility' && this.agilityOnly() ? 'combat' : SKILL_BY_ID[id]?.group;
     const family = this.familyBonuses?.[group] || 0;
-    return amount * XP_RATE * this.lifeXpMult(id) * mult * (1 + family / 100);
+    const activity = source === 'combat' || (group === 'combat' && source !== 'course') ? 0 : this.activityBonus?.(id) || 0;
+    return amount * XP_RATE * this.lifeXpMult(id) * mult * (1 + family / 100) * (1 + activity / 100);
   }
 
   /** Add experience; fires events; returns the XP really added (after the

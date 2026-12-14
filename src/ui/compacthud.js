@@ -2,6 +2,7 @@
 // folded log's loot preview and whether an empty adrenaline bar can hide.
 // The full log opens on request and keeps the background chat.
 import { gameNow } from '../core/loop-controller.js';
+import { openLifePlay } from './lifePlay.js';
 import { hudNumber } from '../core/utils.js';
 import { levelProgress, maxLevelFor } from '../data/xp.js';
 import { onRedraw, setText, setHidden, setAttr } from './uifx.js';
@@ -325,7 +326,11 @@ export class CompactHud {
         if (current?.skill === 'fishing') return this.ui.openFishingTackle();
         if (current) this.ui.openSkillGuide(current.skill);
       };
-      bar.querySelector('#life-choose').onclick = () => this.ui.openLifeSkills?.();
+      this._lifeChoose = bar.querySelector('#life-choose');
+      this._lifeChooseText = this._lifeChoose.querySelector?.('.lch-txt');
+      this._lifeChoose.onclick = () => this._playSkill
+        ? openLifePlay(this.ui, this._playSkill, () => this.ui.openLifeSkills?.())
+        : this.ui.openLifeSkills?.();
       this._lifeCancel = bar.querySelector('#life-cancel');
       if (this._lifeCancel) this._lifeCancel.onclick = () => this.game.cancelManualTravel?.();
     }
@@ -346,6 +351,17 @@ export class CompactHud {
     // a status pill. Rebuilt only when one of those changes (this runs every tick).
     const p = this.game.player;
     const card = lifeCardText(activity, { acting: !!p?.action, walking: !!p?.action && p.path?.length > 0 });
+    const model = this.game.lifePlay, training = model?.entries[card.skill];
+    const offer = training && (training.mode === 'active' || training.offer > this.game.playMs);
+    const bonus = training && model.bonus(card.skill);
+    this._playSkill = offer || bonus ? card.skill : null;
+    const choice = bonus ? '+' + bonus + '% XP' : offer ? 'Play now' : 'Life skills';
+    if (this._lifeChoice !== choice) {
+      this._lifeChoice = choice;
+      if (this._lifeChooseText) setText(this._lifeChooseText, choice);
+      this._lifeChoose.title = this._playSkill ? 'Open activity or change life skill' : 'Choose a life skill';
+      this._lifeChoose.setAttribute?.('aria-label', this._playSkill ? 'Activities · ' + choice : choice);
+    }
     const tackle = card.skill === 'fishing' ? currentTackleLabel(this.game) : '';
     const casting = tackle && p?.action?.type === 'fish' && !p.path?.length;
     const progress = casting ? Math.floor(100 * (p.action.castProgress || 0)) : null;

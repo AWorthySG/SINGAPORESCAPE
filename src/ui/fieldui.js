@@ -21,7 +21,8 @@ function recordValue(game, id) {
 }
 
 export function recordsHTML(game, trophies = false) {
-  return `<div class="field-list field-records">${RECORDS.map((record) => {
+  const trophy = game.lifePlay?.showcase;
+  return `<div class="field-list field-records">${trophy ? `<div class="field-card"><strong>Life skills · Trophy shelf</strong><p>${esc(trophy)}</p></div>` : ''}${RECORDS.map((record) => {
     const { id, icon, label } = record;
     const shown = game.fieldRecords?.display.includes(id);
     const toggle = trophies && hasFieldRecord(game, id)

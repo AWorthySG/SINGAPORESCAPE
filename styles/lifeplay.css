@@ -1,0 +1,179 @@
+/* Activities are still pictures between inputs. No animated timers, particle
+   layers or filters. Keep the controls away from the screen edges. */
+#game-root #modal-body .lp-shell {
+  --lp-ink: #192d40;
+  --lp-teal: #175650;
+  --lp-cream: #fff6e6;
+  --lp-gold: #ffdb87;
+  --lp-mint: #97e4b6;
+  --lp-edge: #28354a;
+  color: var(--lp-ink);
+  margin: auto;
+  max-width: 720px;
+  line-height: 1.32;
+  font: 750 var(--fs-sm, 15px)/1.35 var(--font, sans-serif);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+#game-root #modal-body .lp-round { max-width: 560px; }
+#game-root #modal-body .lp-shell * { box-sizing: border-box; min-width: 0; }
+#game-root #modal-body .lp-shell [hidden] { display: none !important; }
+#game-root #modal-body .lp-shell :is(h3,p) { margin: 5px 0 8px; color: inherit; line-height: 1.28; }
+#game-root #modal-body .lp-shell h3 { font-size: 1.18em; font-weight: 1000; }
+#game-root #modal-body .lp-shell :is(strong, b, summary) { font-weight: 1000; }
+#game-root #modal-body .lp-shell :is(summary, button:enabled) { cursor: pointer; }
+#game-root #modal-body .lp-shell :is(input,select) {
+  min-height: 44px;
+  width: 100%;
+  font: 800 16px/1.15 var(--font, sans-serif);
+  border: 2px solid var(--lp-edge);
+  color: var(--lp-ink);
+  background: #fffdf5;
+  padding: 6px 10px;
+  border-radius: 12px;
+  margin: 4px 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#game-root #modal-body .lp-shell button,
+#game-root #modal-body .lp-launch {
+  border-radius: 13px;
+  padding: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  border: 2px solid #28354a;
+  box-shadow: 0 2px 0 #28354a;
+  background: #fff6e6;
+  color: #192d40;
+  font: 950 var(--fs-sm, 15px)/1.2 var(--font, sans-serif);
+  touch-action: manipulation;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-shadow: none;
+  transition: none;
+  animation: none;
+}
+#game-root #modal-body .lp-launch {
+  display: block;
+  margin: 8px 0 11px;
+  width: 100%;
+  background: linear-gradient(#ffebad, #ffd481);
+}
+#game-root #modal-body .lp-shell button:enabled:active,
+#game-root #modal-body .lp-launch:active { transform: translateY(2px); box-shadow: none; }
+#game-root #modal-body .lp-shell button:disabled { opacity: .6; box-shadow: none; cursor: default; }
+#game-root #modal-body .lp-shell :focus-visible,
+#game-root #modal-body .lp-launch:focus-visible { outline: 3px solid #1468a5; outline-offset: 2px; }
+#game-root #modal-body .lp-shell button.lp-good { background: var(--lp-mint); }
+#game-root #modal-body .lp-shell button.lp-bad { background: #ffb5ae; }
+#game-root #modal-body .lp-shell button.lp-gold { background: var(--lp-gold); }
+#game-root #modal-body .lp-shell :is(button.lp-selected,button[aria-pressed=true]) {
+  background: var(--lp-teal);
+  color: #fff7e4;
+}
+#game-root #modal-body .lp-shell button small { display: block; font-size: .89em; font-weight: 750; margin-top: 3px; color: inherit; }
+#game-root #modal-body .lp-shell .lp-tabs {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  margin: 4px 0 12px;
+  background: #e8dcca;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 17px;
+}
+#game-root #modal-body .lp-shell .lp-tabs button { border: 0; box-shadow: none; padding: 6px 2px; }
+#game-root #modal-body .lp-shell .lp-tabs button:not([aria-pressed=true]) { background: none; }
+#game-root #modal-body .lp-cover {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 17px;
+  border: 2px solid #192d40;
+  padding: 12px;
+  background: linear-gradient(115deg,#286b61,#17384d);
+  color: #fff6e6;
+  margin-bottom: 10px;
+}
+#game-root #modal-body .lp-cover strong { display: block; color: #ffe09c; font-size: 1.23em; }
+#game-root #modal-body .lp-cover small { display: block; font-size: .94em; color: #fff6e6; }
+#game-root #modal-body .lp-shell :is(.lp-row,.lp-tag,.lp-skill,.lp-pick) { display: flex; align-items: center; gap: 7px; }
+#game-root #modal-body .lp-shell .lp-row { flex-wrap: wrap; justify-content: space-between; margin: 6px 0 9px; }
+#game-root #modal-body .lp-shell .lp-tag {
+  display: inline-flex;
+  background: var(--lp-gold);
+  border-radius: 24px;
+  padding: 4px 9px;
+  font-weight: 1000;
+  font-size: .91em;
+}
+#game-root #modal-body .lp-shell .lp-card {
+  display: block;
+  padding: 11px;
+  margin: 9px 0;
+  border-radius: 14px;
+  border: 2px solid #b59a73;
+  background: #fff9ef;
+  color: var(--lp-ink);
+}
+#game-root #modal-body .lp-shell .lp-card > button { width: 100%; margin: 4px 0; }
+#game-root #modal-body .lp-shell .lp-card > summary { padding: 6px; }
+#game-root #modal-body .lp-shell .lp-grid, #game-root #modal-body .lp-shell .lp-picks {
+  display: grid;
+  grid-template-columns: repeat(var(--lp-cols, 2), minmax(0,1fr));
+  gap: 9px;
+  margin: 8px 0 13px;
+}
+#game-root #modal-body .lp-shell .lp-grid > .lp-card { margin: 0; }
+#game-root #modal-body .lp-shell .lp-skill { text-align: left; background: #fff9ef; }
+#game-root #modal-body .lp-shell .lp-skill > :first-child, #game-root #modal-body .lp-cover > :first-child { flex: none; }
+#game-root #modal-body .lp-shell .lp-skill em { display: block; font-size: .84em; margin-top: 4px; font-style: normal; color: #116254; }
+#game-root #modal-body .lp-shell .lp-muted { font-size: .94em; color: #455967; margin: 6px 0; }
+#game-root #modal-body .lp-shell .lp-pick { position: relative; justify-content: center; min-height: 50px; }
+#game-root #modal-body .lp-shell .lp-pick kbd { display: none; }
+#game-root #modal-body .lp-shell .lp-scene { text-align: center; margin: 4px auto; }
+#game-root #modal-body .lp-shell .lp-scene > svg { width: 100%; display: block; max-height: min(185px,30dvh); margin: 0 auto; }
+#game-root #modal-body .lp-shell .lp-status {
+  padding: 8px 11px;
+  margin: 8px 0;
+  border-radius: 12px;
+  background: #d9efe5;
+  color: #174f4a;
+  text-align: center;
+  font-weight: 900;
+}
+#game-root #modal-body .lp-shell .lp-result .lp-row strong { font-size: 1.5em; color: #175650; }
+#game-root #modal-body .lp-shell progress {
+  display: block;
+  width: 100%;
+  accent-color: #217d6e;
+  height: 10px;
+  margin: 5px auto;
+  border: 0;
+  background: #e8dcca;
+  border-radius: 8px;
+  overflow: hidden;
+}
+#game-root #modal-body .lp-shell progress::-webkit-progress-value { background: #217d6e; }
+#game-root #modal-body .lp-shell progress::-webkit-progress-bar { background: #e8dcca; }
+@media (hover:hover) and (pointer:fine) {
+  #game-root #modal-body .lp-shell button:enabled:hover { border-color: #1a716b; background-color: #e5f1e4; color: #122f37; }
+  #game-root #modal-body .lp-shell .lp-pick kbd { display: inline-block; color: inherit; font-size: 12px; opacity: .75; }
+}
+@container (max-width: 440px) {
+  #game-root #modal-body .lp-shell .lp-picks:is([data-cols="3"],[data-cols="4"]) .lp-pick { flex-direction: column; font-size: .93em; padding: 6px 3px; }
+  #game-root #modal-body .lp-shell .lp-skill { padding: 7px; gap: 5px; }
+  #game-root #modal-body .lp-shell .lp-grid > .lp-card { grid-column: 1/-1; }
+  #game-root #modal-body .lp-shell .lp-tabs button { font-size: .94em; }
+}
+@container (max-width: 325px) {
+  #game-root #modal-body .lp-shell .lp-skill { grid-column: 1/-1; }
+  #game-root #modal-body .lp-shell .lp-tabs button { font-size: .87em; }
+}
+@media (max-height:480px) and (orientation:landscape) {
+  #game-root #modal-body .lp-round .lp-scene { float: left; width: 44%; margin-right: 2%; }
+  #game-root #modal-body .lp-round .lp-status { margin-left: 46%; }
+  #game-root #modal-body .lp-round .lp-picks { overflow: hidden; padding: 3px 2px 5px; }
+  #game-root #modal-body .lp-round::after { content: ""; display: table; clear: both; }
+}

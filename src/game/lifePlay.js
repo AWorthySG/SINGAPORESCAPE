@@ -2,6 +2,7 @@
 // survive a session. All durations follow the same clock as ordinary training.
 import { SKILLS } from '../data/skills.js';
 import { ITEMS } from '../data/items.js';
+import { DAY_CYCLE_MS } from '../config.js';
 
 export const LIFE_IDS = new Set(SKILLS.filter(s => s.group !== 'combat' && !s.hidden).map(s => s.id));
 export const GRADES = ['Ordinary', 'Fine', 'Excellent', 'Exceptional', 'Masterpiece'];
@@ -155,8 +156,8 @@ export class LifePlay {
       const roll = ((seed ^ seed >>> 16) >>> 0) / 4294967296;
       const size = measurements(id, trophy ? .95 + roll * .05 : roll);
       if (!f || size.grams > f.grams) {
-        f = this.album[id] = { ...size, zone: this.game.world?.zoneAt(obj.x, obj.y)?.name || 'Singapore',
-          day: Math.floor(this.game.playMs / 86400000) + 1, released };
+        f = this.album[id] = { ...size, zone: label(obj.def?.name || this.game.world?.zoneAt?.(obj.x, obj.y)?.name || 'Singapore'),
+          day: Math.floor(this.game.playMs / DAY_CYCLE_MS) + 1, released };
       }
       f.count = count;
     }
