@@ -40,6 +40,12 @@ export class PerformanceStats {
     this.updates = new Series(900);
     this.renders = new Series(900);
     this.saves = new Series(12);
+    this.worker = { state: 'idle', failures: 0, recoveries: 0, retryAt: 0 };
+    this.hudDraws = new Series(180);
+    this.npcTicks = new Series(120);
+    this.frameTasks = new Series(120);
+    this.gatherIntervals = new Series(180);
+    this.gatherWork = new Series(180);
     this.assets = new Series(64);
     this.waits = new Series(8);
     this.lastReturn = null;
@@ -77,22 +83,50 @@ export class PerformanceStats {
     this.pending = null;
   }
   frame(update, render) { this.updates.add(update); this.renders.add(render); }
+  monster(ms) { this.npcTicks.add(ms); }
+  hud(ms) { this.hudDraws.add(ms); }
+  callbacks(ms) { this.frameTasks.add(ms); }
+  gathering(interval, work) {
+    this.gatherIntervals.add(interval);
+    this.gatherWork.add(work);
+  }
+  saveWorker(state, retryMs = 0, now = performance.now()) {
+    const worker = this.worker;
+    if (state === 'retry') worker.failures++;
+    if (state === 'recovered') worker.recoveries++;
+    worker.state = state;
+    worker.retryAt = retryMs > 0 ? now + retryMs : 0;
+  }
   save(ms) { this.saves.add(ms); this.hitches.note('Save', ms); }
   // A window switch can suspend animation entirely. Measure this separately
   // from frame stalls so minutes spent away never become minutes of lag.
-  returned({ awayMs, waitMs, replayMs, source }, t = performance.now()) {
+  returned({ awayMs, waitMs, replayMs, replayWorkMs, source }, t = performance.now()) {
     const duration = ms => Number.isFinite(ms) && ms >= 0 ? ms : null;
     this.lastReturn = {
       awayMs: duration(awayMs), waitMs: duration(waitMs), replayMs: duration(replayMs),
+      replayWorkMs: duration(replayWorkMs), firstDrawMs: null, peakGapMs: 0, peakWorkMs: 0,
       source: source === 'server' ? 'server' : 'local', t,
     };
     if (this.lastReturn.waitMs != null) this.waits.add(this.lastReturn.waitMs);
+  }
+  // Collect the first three seconds independently of the quality controller.
+  // A window switch must never force a lasting drop in graphics quality.
+  returnDraw(now, interval, work) {
+    const r = this.lastReturn;
+    if (!r || now < r.t) return;
+    if (r.firstDrawMs == null) r.firstDrawMs = now - r.t;
+    else if (now - r.t > 3000) return;
+    else r.peakGapMs = Math.max(r.peakGapMs, interval);
+    r.peakWorkMs = Math.max(r.peakWorkMs, work);
   }
   read(count, now = performance.now()) {
     let heap;
     try { heap = globalThis.performance?.memory?.usedJSHeapSize; } catch { /* unsupported */ }
     return {
       inputs: this.inputs.read(), update: this.updates.read(count), draw: this.renders.read(count),
+      hud: this.hudDraws.read(), monster: this.npcTicks.read(), callbacks: this.frameTasks.read(),
+      gatherInterval: this.gatherIntervals.read(), gatherWork: this.gatherWork.read(),
+      worker: { ...this.worker, retryMs: Math.max(0, this.worker.retryAt - now) },
       saves: this.saves.read(), assets: this.assets.read(), menu: this.menu,
       pattern: this.hitches.pattern(now),
       resume: this.lastReturn && { ...this.lastReturn, recent: now - this.lastReturn.t < 60000, waits: this.waits.read() },
