@@ -1091,8 +1091,8 @@ export class Renderer {
       const stillPose = idleAtRange && distance2 > stillRadius2;
       // Stagger the remaining idle samples by spawn so the crowd never
       // changes pose all at once. Position and hit tests stay frame accurate.
-      const stride = heat ? 100 : 66, offset = ((n.spawnX || 0) * 7 + (n.spawnY || 0) * 3) % stride;
-      const poseTime = idleAtRange ? timeMs - (timeMs + offset) % stride : timeMs;
+      const stride = heat ? 100 : 66, stagger = ((n.spawnX || 0) * 7 + (n.spawnY || 0) * 3) % stride;
+      const poseTime = idleAtRange ? timeMs - (timeMs + stagger) % stride : timeMs;
       // Drop idle glances and secondary shading first. Walking, turns, waves
       // and every combat tell still use their uninterrupted animation clock.
       const bystander = trimBystanders && !actorFocus && distance2 > 16 && !n.attackable &&
