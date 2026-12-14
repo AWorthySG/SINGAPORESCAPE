@@ -99,8 +99,8 @@ import { ATTRS, ATTR_NAMES, attrSummary, attrForMode, MAX_STAT_POINTS, RESET_COS
 import { STAT_LABELS, STAT_HELP, baseAttackSeconds, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, weaponStyle } from '../game/gear.js';
 import { autoAttackPower } from '../game/attackPace.js';
 import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
-import { requestMapPaint } from '../render/mapWorker.js';
-import { paintMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, bakeMinimapPatch, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
+import { cancelMapPaint, mapPaintBusy, requestMapPaint } from '../render/mapWorker.js';
+import { paintMinimapTerrain, sameMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
 import { walkingRoute, drawTravelDestination, drawWalkingRoute } from '../render/maproute.js';
 import { clearSave, suppressSaves, exportSaveCode, importSaveCode } from '../game/save.js';
 import { statSheet } from '../game/statsheet.js';
@@ -6970,9 +6970,6 @@ export class UI {
       this._warmWorldMap(true);
       // Keep the viewport interactive while its backing picture is being
       // painted. The full resolution bitmap replaces this flat underlay.
-      if (this._mapPainting) return this._minimapTerrain();
-      this._mapBase ||= this._mapBake?.finish() || bakeMinimapPatch(world, 0, 0, world.width, world.mapHeight || world.height, 2);
-      this._mapBake = null;
       return this._mapBase || this._minimapTerrain();
     };
     const render = (body) => {
@@ -7096,6 +7093,28 @@ export class UI {
   }
 
   // ---------------- Minimap ----------------
+  /** The HUD survives server handoff. Detach its old world before reopening
+   *  a map, retaining the zoom, ring and compatible flat terrain only. */
+  rebindMapWorld(previous) {
+    if (previous === this.game.world) return;
+    if (previous) cancelMapPaint(previous);
+    this._cancelMapBake?.();
+    this._cancelMapBake = null;
+    this._mapBake = this._mapWarmAt = undefined;
+    this._mapPainting = false;
+    this._mapBase?.close?.();
+    this._mapBase = null;
+    this._mmChunks?.dispose();
+    this._mmChunks = this._mmServices = null;
+    for (const list of [this._mmObjs, this._mmQuest, this._mmIdle]) if (list) list.length = 0;
+    this._mmWhole = false;
+    this._lastMinimap = 0;
+    if (!this._miniTerr || !sameMinimapTerrain(previous, this.game.world)) {
+      this._miniTerr?.close?.();
+      this._miniTerr = undefined;
+    }
+  }
+
   refreshCanvasFonts() {
     this._mmRing = undefined;
     this._mapViewport?.refresh();
@@ -7112,17 +7131,19 @@ export class UI {
       if (this.game.tickCount < this._mapWarmAt) return;
     }
     const w = this.game.world, height = w.mapHeight || w.height;
+    if (mapPaintBusy(w.width, height, 2, true)) return;   // retry on the next tick or viewport redraw
     const present = (image) => {
-      this._mapBake = null;
       if (this._mapBase || this.game.world !== w) { image?.close?.(); return; }
+      this._mapBake = this._cancelMapBake = null;
       this._mapBase = image;
       this._mapViewport?.refresh();
     };
     const fallback = () => {
       this._mapBake = startMapBake(w, w.width, height, 2);
-      if (this._mapBake) bakeInSpareTime(this._mapBake, present);
+      if (this._mapBake) this._cancelMapBake = bakeInSpareTime(this._mapBake, present);
     };
     this._mapPainting = requestMapPaint(w, 0, 0, w.width, height, 2, image => {
+      if (this.game.world !== w) { image?.close?.(); return; }
       this._mapPainting = false;
       if (image) present(image);
       else fallback();

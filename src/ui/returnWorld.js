@@ -16,6 +16,7 @@ export function captureWorldListeners(game) {
 
 export function restoreWorld(game, island, simulation) {
   const ui = game.ui;
+  const previousWorld = game.world;
   const scroll = document.getElementById('panel-body');
   const y = scroll?.scrollTop;
   const map = ui.modal?.kind === 'worldmap';
@@ -38,6 +39,7 @@ export function restoreWorld(game, island, simulation) {
   game._createWorld({ layout: 'singapore', island });
   const next = captureWorldListeners(game);
   Object.assign(game, saved);
+  ui.rebindMapWorld?.(previousWorld);
   game.preparedIsland = !!island;
   for (const [name, callbacks] of external) for (const fn of callbacks) game.bus.on(name, fn);
   game.start();

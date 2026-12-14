@@ -213,6 +213,30 @@ export function districtSceneryTiles(world) {
   return sceneryFor(world).scenery.map(({ x, y }) => ({ x, y }));
 }
 
+// Retain one padded window of placement references per terrain. Panning a
+// few tiles can reuse it. A big zoom-in drops the wider list straight away.
+// The floor pass may run before neighbourhoods are placed on the first frame.
+const VIEW_PAD = 8;
+function districtWindow(view, x0, y0, x1, y1) {
+  const box = view.window;
+  if (box && box.source === view.places &&
+      x0 >= box.left && y0 >= box.top && x1 <= box.right && y1 <= box.bottom &&
+      box.right - box.left <= x1 - x0 + 4 * VIEW_PAD &&
+      box.bottom - box.top <= y1 - y0 + 4 * VIEW_PAD) return box;
+  const left = x0 - VIEW_PAD, top = y0 - VIEW_PAD, right = x1 + VIEW_PAD, bottom = y1 + VIEW_PAD;
+  const nearby = ({ x, y, span = 0, above = 0 }) =>
+    x >= left - span && x <= right + span && y >= top && y <= bottom + above;
+  return view.window = {
+    left, top, right, bottom, source: view.places,
+    places: view.places?.filter(nearby),
+    scenery: view.scenery.filter(nearby),
+    regional: view.regional?.filter(nearby),
+    floors: view.floors.filter(({ x, y, width }) => x + width >= left && x <= right && y + 1 >= top && y <= bottom),
+    // Match the courtyard reach used by drawEstatePaths.
+    courts: view.courts?.filter(({ x, y }) => x >= left - 12 && x <= right + 12 && y >= top - 9 && y <= bottom + 9),
+  };
+}
+
 /** Resolve only in-view details. Leave travel lanes and occupied tiles clear. */
 export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [], quests = null) {
   out.length = 0;
@@ -223,19 +247,22 @@ export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [
   view.regional ??= placeRegionVistas(world, view.scenery, npcs);
   view.places ??= placeNeighbourhoods(world, [...view.regional, ...view.scenery]);
   view.courts ??= estatePaths(world, view.places);
-  for (const prop of view.places) {
+  // Only the geometry is cached. Occupancy, shorelines and quest state can
+  // change without any camera movement, including on worlds without _objRev.
+  const nearby = districtWindow(view, x0, y0, x1, y1);
+  for (const prop of nearby.places) {
     const { x, y, span, above } = prop;
     if (x < x0 - span || x > x1 + span || y < y0 || y > y1 + above || world.objectAt(x, y)) continue;
     out.push(prop);
   }
-  for (const prop of view.scenery) {
+  for (const prop of nearby.scenery) {
     const { x, y } = prop;
     if (x < x0 || x > x1 || y < y0 || y > y1 || world.objectAt?.(x, y)) continue;
     const ground = world.terrainAt(x, y);
     if (ground === TERRAIN.PATH || ground === TERRAIN.WOOD || ground === TERRAIN.WATER) continue;
     out.push(prop);
   }
-  for (const prop of view.regional) {
+  for (const prop of nearby.regional) {
     const { x, y, span, above, offshore } = prop;
     if (x < x0 - span || x > x1 + span || y < y0 || y > y1 + above || world.objectAt?.(x, y)) continue;
     const ground = world.terrainAt(x, y);
@@ -259,9 +286,11 @@ export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [
 }
 
 export function drawDistrictFloors(ctx, world, ox, oy, vw, vh, deckImage, batchedTiles) {
-  const { floors, courts } = sceneryFor(world);
+  const view = sceneryFor(world);
+  const { floors, courts } = districtWindow(view, ox / TILE, oy / TILE, (ox + vw) / TILE, (oy + vh) / TILE);
   if (courts) drawEstatePaths(ctx, courts, ox, oy, vw, vh);
-  drawPlaceFloors(ctx, world, ox, oy, vw, vh, floors);
+  // The tile planner reserves every authored strip, including distant ones.
+  drawPlaceFloors(ctx, world, ox, oy, vw, vh, view.floors);
   for (const { x, y, width, trim, deck, plaza, threshold } of floors) {
     const sx = x * TILE - ox, sy = y * TILE - oy;
     if (sx > vw || sx + TILE * width < 0 || sy > vh || sy + TILE < 0) continue;
