@@ -2,7 +2,7 @@
 // replacing the old emoji rendering. Everything is drawn relative to a centre
 // point (cx, cy) with the entity's "feet" near cy + 13.
 import { BESTIARY_ART_REVISION, MONUMENT_ART_BOX } from '../config.js';
-import { ArtCache, SourceArtCache } from './artCache.js';
+import { ArtCache, SourceArtCache, memoryLimit } from './artCache.js';
 import { SHOPFRONTS } from './shopfronts.js';
 import { drawStreetArt } from './streetArt.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
@@ -952,10 +952,10 @@ function drawCreaturePng(c, img) {
 // cached per sprite/colour/stride pose so a still body costs one drawImage.
 const ST_X0 = -40, ST_Y0 = -50, ST_W = 80, ST_H = 76;   // local box monster art fits in
 const ST_RES = 2;                                       // baseline raster and puppet coordinates
-const ST_PIXEL_LIMIT = 700 * ST_W * ST_H * ST_RES ** 2;
+const ST_PIXEL_LIMIT = memoryLimit(700 * ST_W * ST_H * ST_RES ** 2);   // (half on a phone short of memory)
 const ST_INK = '#22304A';
 const MONSTER_BOX = { x0: ST_X0, y0: ST_Y0, w: ST_W, h: ST_H, ink: RIG_INK };   // (rigs draw the same line, rigink.js)
-const _stickers = new ArtCache(700, { maxWeight: ST_PIXEL_LIMIT, manualTrim: true, release: releaseBitmap });
+const _stickers = new ArtCache(memoryLimit(700), { maxWeight: ST_PIXEL_LIMIT, manualTrim: true, release: releaseBitmap });
 const _stScratch = {};
 function stickerResolution(ctx, img, opts) {
   if (!img || opts.low || (opts.trim && !opts.boss) || !ctx.getTransform) return ST_RES;
@@ -3484,9 +3484,10 @@ export function drawWorldPicture(ctx, key, cx, footY, sprites = null) {
 // per picture and tint. A canvas filter set at draw time costs a layer and a
 // filter pass on every draw: a bay of tinted fishing spots did that each frame.
 // Bound full-resolution tint canvases by area and count. Different fishing
-// grounds and colour variants share a 24 MiB raw-pixel allowance.
-const TINT_PIXEL_LIMIT = 6 * 1024 * 1024;
-const _tinted = new ArtCache(128, { maxWeight: TINT_PIXEL_LIMIT });
+// grounds and colour variants share a 24 MiB raw-pixel allowance (12 on a
+// phone short of memory, artCache.js).
+const TINT_PIXEL_LIMIT = memoryLimit(6 * 1024 * 1024);
+const _tinted = new ArtCache(memoryLimit(128), { maxWeight: TINT_PIXEL_LIMIT });
 export function tintedArt(img, tint, fishing = false) {
   if (!img || !img.naturalWidth) return null;   // not loaded yet: nothing to bake
   const key = `${img.src}|${tint}|${fishing}`;

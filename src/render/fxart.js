@@ -1,4 +1,4 @@
-import { ArtCache } from './artCache.js';
+import { ArtCache, LOW_MEMORY, onArtTrim } from './artCache.js';
 
 // Painted art for the world's small touches (assets/fx/): ambient critters,
 // drifting particles (dust, leaves, petals, sparks), the boss entrance banner,
@@ -88,6 +88,7 @@ export function fxImage(key) {
     img = _img[key] = new Image();
     img.src = `assets/fx/${key}.webp`;
   }
+  if (_bossFxAsked && !_bossFxUsed && BOSS_SHEETS.has(key)) _bossFxUsed = true;   // (see retireBossFx)
   return img && img.complete && img.naturalWidth ? img : null;
 }
 
@@ -152,6 +153,26 @@ export function preloadBossFx() {
 }
 /** Whether preloadBossFx has run. */
 export const bossFxAsked = () => _bossFxAsked;
+
+// On a phone short of memory (artCache.js) the boss warnings and cast art,
+// about 13 MB once decoded, are let go after two minutes of play in which none
+// was asked for. preloadBossFx (main.js) fetches them again as soon as a boss
+// is within BOSS_FX_RANGE, seconds before its first warning, as at the first
+// meeting. (The censer chain stays: it is tiny, and the Zealot draws it.)
+export const BOSS_FX_IDLE_MS = 120000;
+const BOSS_SHEETS = new Set([...HAZARD_ART.map((k) => `fx-hazard-${k}`), ...BOSS_CAST_ART.map((k) => `fx-${k}`)]);
+let _bossFxUsed = false, _bossFxSeen = 0;
+/** Let the boss sheets go when none has been asked for in BOSS_FX_IDLE_MS of
+ *  play (`now`: the art caches' clock). True when they were let go. */
+export function retireBossFx(now) {
+  if (!_bossFxAsked) return false;
+  if (_bossFxUsed) { _bossFxUsed = false; _bossFxSeen = now; return false; }
+  if (now - _bossFxSeen < BOSS_FX_IDLE_MS) return false;
+  for (const k of BOSS_SHEETS) delete _img[k];
+  _bossFxAsked = false;
+  return true;
+}
+if (LOW_MEMORY) onArtTrim(retireBossFx);
 
 // Tinted copies of a white picture (the plain butterfly), baked once per colour
 // on a small canvas so drawing one costs no more than any other picture.

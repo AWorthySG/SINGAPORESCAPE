@@ -54,14 +54,26 @@ const DIRS = [
 // Search scratch space, reused by every call. Allocating (and filling) four
 // map-sized arrays per search cost ~0.3ms even for a three-tile walk, and the
 // game runs hundreds of searches a tick; instead each search gets a new
-// generation number, and a tile's entries only count when its stamp matches.
+// generation number, and a tile's entries only count when its mark matches.
+// A tile keeps the tile it was reached from (`parent`, as an index), its steps
+// from the start (`g`, whole numbers) and its `mark`: twice the generation once
+// reached, one more once closed. Only findTravelRoute's costs need doubles: its
+// `wide` costs are made the first time a trip is planned, and the steps' `g`
+// then shares their bytes (searches never overlap, and none reads a tile it
+// hasn't marked). So 14 bytes a tile where five arrays took 24: 10.4 MB, not
+// 17.8, on the Singapore map, for phones that stutter when memory is short.
+// A mark wraps every 32,766 searches: one quick clear.
 let BUF = null, GEN = 0;
-function scratch(n) {
+function scratch(n, wide = false) {
   if (!BUF || BUF.size !== n) {
-    BUF = { size: n, cameX: new Int32Array(n), cameY: new Int32Array(n), g: new Float64Array(n), seen: new Uint32Array(n), closed: new Uint32Array(n) };
+    BUF = { size: n, parent: new Int32Array(n), g: new Int32Array(n), wide: null, mark: new Uint16Array(n) };
     GEN = 0;
   }
-  if (++GEN >= 0xfffffff0) { BUF.seen.fill(0); BUF.closed.fill(0); GEN = 1; }
+  if (wide && !BUF.wide) {
+    BUF.wide = new Float64Array(n);
+    BUF.g = new Int32Array(BUF.wide.buffer, 0, n);
+  }
+  if (++GEN > 0x7ffe) { BUF.mark.fill(0); GEN = 1; }   // (2 x GEN + 1 must fit 16 bits)
   return BUF;
 }
 
@@ -102,14 +114,14 @@ export function findPath(cfg, start, goal, opts = {}) {
   if (isGoal(start.x, start.y)) return [];
   if (!range && (!inB(goal.x, goal.y) || isBlocked(goal.x, goal.y))) return [];
 
-  const { cameX, cameY, g, seen, closed } = scratch(width * height);
-  const gen = GEN;
-  const gOf = (i) => (seen[i] === gen ? g[i] : Infinity);
+  const { parent, g, mark } = scratch(width * height);
+  const seen = GEN * 2, closed = seen + 1;   // (an older search's marks are all below `seen`)
+  const gOf = (i) => (mark[i] >= seen ? g[i] : Infinity);
   HN = 0;   // (the open list, see hpush; one grown huge by a map-wide search is let go)
   if (HX.length > 65536) { HX = new Int32Array(4096); HY = new Int32Array(4096); HF = new Float64Array(4096); }
 
   const si = idx(start.x, start.y);
-  seen[si] = gen; g[si] = 0; cameX[si] = -1; cameY[si] = -1;
+  mark[si] = seen; g[si] = 0; parent[si] = -1;
   hpush(start.x, start.y, cheb(start.x, start.y));
 
   let processed = 0;
@@ -118,10 +130,10 @@ export function findPath(cfg, start, goal, opts = {}) {
     hpop();
     const cx = popX, cy = popY;
     const ci = idx(cx, cy);
-    if (closed[ci] === gen) continue;
-    closed[ci] = gen;
+    if (mark[ci] === closed) continue;
+    mark[ci] = closed;
 
-    if (isGoal(cx, cy)) return reconstruct(cameX, cameY, width, start, { x: cx, y: cy });
+    if (isGoal(cx, cy)) return reconstruct(parent, width, start, cx, cy);
 
     for (const [dx, dy] of DIRS) {
       const nx = cx + dx, ny = cy + dy;
@@ -132,11 +144,11 @@ export function findPath(cfg, start, goal, opts = {}) {
       }
       if (edges && !edgeOpen(edges, width, ci, dx, dy)) continue;   // no climbing a cliff
       const ni = idx(nx, ny);
-      if (closed[ni] === gen) continue;
+      if (mark[ni] === closed) continue;
       const tentative = g[ci] + 1;
       if (tentative < gOf(ni)) {
-        seen[ni] = gen; g[ni] = tentative;
-        cameX[ni] = cx; cameY[ni] = cy;
+        mark[ni] = seen; g[ni] = tentative;
+        parent[ni] = ci;
         hpush(nx, ny, tentative + cheb(nx, ny));
       }
     }
@@ -189,13 +201,13 @@ function gridPath(grid, width, height, start, goal, range, maxNodes, edges = nul
   if (sc <= range) return [];
   if (!range && (gx < 0 || gy < 0 || gx >= width || gy >= height || grid[gy * width + gx] === 1)) return [];
 
-  const { cameX, cameY, g, seen, closed } = scratch(width * height);
-  const gen = GEN;
+  const { parent, g, mark } = scratch(width * height);
+  const seen = GEN * 2, closed = seen + 1;
   HN = 0;
   if (HX.length > 65536) { HX = new Int32Array(4096); HY = new Int32Array(4096); HF = new Float64Array(4096); }
   const W = width, H = height;
   const si = start.y * W + start.x;
-  seen[si] = gen; g[si] = 0; cameX[si] = -1; cameY[si] = -1;
+  mark[si] = seen; g[si] = 0; parent[si] = -1;
   hpush(start.x, start.y, sc);
 
   let processed = 0;
@@ -206,10 +218,10 @@ function gridPath(grid, width, height, start, goal, range, maxNodes, edges = nul
     hpop();
     const cx = popX, cy = popY;
     const ci = cy * W + cx;
-    if (closed[ci] === gen) continue;
-    closed[ci] = gen;
+    if (mark[ci] === closed) continue;
+    mark[ci] = closed;
     const dx = cx > gx ? cx - gx : gx - cx, dy = cy > gy ? cy - gy : gy - cy;
-    if (dx <= range && dy <= range) return reconstruct(cameX, cameY, W, start, { x: cx, y: cy });
+    if (dx <= range && dy <= range) return reconstruct(parent, W, start, cx, cy);
 
     // The open ways out, a bit each: the four sides, then a corner only when
     // both sides beside it are open too (no corner cutting).
@@ -228,11 +240,12 @@ function gridPath(grid, width, height, start, goal, range, maxNodes, edges = nul
     for (let k = 0; k < 8; k++) {
       if (!(open & (1 << k))) continue;
       const ni = ci + off[k];
-      // (Only a tile already reached can be closed, so most never read `closed`.)
-      if (seen[ni] === gen && (closed[ni] === gen || gn >= g[ni])) continue;
+      // (Only a tile already reached can be closed, so most stop at the first test.)
+      const m = mark[ni];
+      if (m >= seen && (m === closed || gn >= g[ni])) continue;
       const nx = cx + DXS[k], ny = cy + DYS[k];
-      seen[ni] = gen; g[ni] = gn;
-      cameX[ni] = cx; cameY[ni] = cy;
+      mark[ni] = seen; g[ni] = gn;
+      parent[ni] = ci;
       const ex = nx > gx ? nx - gx : gx - nx, ey = ny > gy ? ny - gy : gy - ny;
       hpush(nx, ny, gn + (ex > ey ? ex : ey));
     }
@@ -240,15 +253,12 @@ function gridPath(grid, width, height, start, goal, range, maxNodes, edges = nul
   return [];
 }
 
-function reconstruct(cameX, cameY, width, start, end) {
-  const path = [];
-  let x = end.x, y = end.y;
-  while (!(x === start.x && y === start.y)) {
-    path.push({ x, y });
-    const i = y * width + x;
-    const px = cameX[i], py = cameY[i];
-    if (px < 0) break;
-    x = px; y = py;
+/** The steps from `start` to tile (ex, ey), back along each tile's parent. */
+function reconstruct(parent, width, start, ex, ey) {
+  const path = [], si = start.y * width + start.x;
+  for (let i = ey * width + ex; i !== si && i >= 0; i = parent[i]) {
+    const x = i % width;
+    path.push({ x, y: (i - x) / width });
   }
   path.reverse();
   return path;
@@ -291,16 +301,16 @@ export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], f
     }
   }
 
-  const { cameX: parent, g, seen, closed } = scratch(w * h);
-  const gen = GEN, transit = new Map();
+  const { parent, wide: g, mark } = scratch(w * h, true);
+  const seen = GEN * 2, closed = seen + 1, transit = new Map();
   // No shortest route can use a directed crossing twice. Keep all the
   // tie-breakers together worth less than a single walking step.
   const fare = ferries.length + 1, tieScale = fare * 2;
   const unit = 1000000, step = unit * tieScale, diagonal = Math.round(Math.SQRT2 * unit) * tieScale;
   HN = 0;
   const offer = (x, y, i, cost, prev, link) => {
-    if (seen[i] === gen && (closed[i] === gen || g[i] <= cost)) return;
-    seen[i] = gen; g[i] = cost; parent[i] = prev;
+    if (mark[i] >= seen && (mark[i] === closed || g[i] <= cost)) return;
+    mark[i] = seen; g[i] = cost; parent[i] = prev;
     if (link) transit.set(i, link);
     else transit.delete(i);
     hpush(x, y, cost);
@@ -311,8 +321,8 @@ export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], f
   while (HN && visited < maxNodes) {
     hpop();
     const x = popX, y = popY, i = index(x, y);
-    if (closed[i] === gen) continue;
-    closed[i] = gen;
+    if (mark[i] === closed) continue;
+    mark[i] = closed;
     visited++;
     const goal = ends.get(i);
     if (goal) {

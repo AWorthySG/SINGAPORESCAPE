@@ -16,7 +16,7 @@ import { now } from './core/utils.js';
 import { LoopController, MAX_FRAME_DELTA_MS, clearGameTimer, gameNow, requestGameFrame, setGameInterval, useLoopController } from './core/loop-controller.js';
 import { TILE } from './config.js';
 import { PerformanceStats } from './core/performanceStats.js';
-import { trimArtCaches, artCacheStats } from './render/artCache.js';
+import { trimArtCaches, artCacheStats, retireArtOnTimer } from './render/artCache.js';
 import { routeStats } from './engine/navigation.js';
 import { beginBackgroundSaves, saveGame, savesAreSuppressed, saveSwitchCheckpoint, suppressSaves,
   switchSavePending, watchForImports } from './game/save.js';
@@ -74,6 +74,7 @@ warmIsland();
 
 const loop = new LoopController();
 useLoopController(loop);
+retireArtOnTimer();   // (art retires on the game's timer too, not only after a drawn frame)
 loop.start();
 if (!loop.active) await loop.whenActive();
 

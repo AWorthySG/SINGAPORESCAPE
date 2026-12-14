@@ -1,5 +1,5 @@
 import { bakeBudget } from './governor.js';
-import { ArtCache } from './artCache.js';
+import { ArtCache, memoryLimit } from './artCache.js';
 
 const GARDEN_PLANTS = {
   forest_tree: 'tree',
@@ -19,9 +19,9 @@ export function foliageKind(o) {
 // Bake the grade at a few sizes so it bends with the art in one pass without
 // enlarging a small copy for a close-up. Smaller pictures keep their native size.
 export const FOLIAGE_BASE_PIXELS = 160;
-const PIXEL_LIMIT = 4_000_000;
+const PIXEL_LIMIT = memoryLimit(4_000_000);   // (half on a phone short of memory)
 const lit = new WeakMap();
-const recent = new ArtCache(512, {
+const recent = new ArtCache(memoryLimit(512), {
   maxWeight: PIXEL_LIMIT,
   release: entry => entry.variants.delete(entry.key),
 });

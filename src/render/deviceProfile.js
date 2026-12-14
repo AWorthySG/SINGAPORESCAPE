@@ -19,6 +19,20 @@ export function phoneDevice(win) {
     Math.min(width, height) <= 1024 && !win.matchMedia('(any-pointer: fine)').matches;
 }
 
+// Phones short of memory stutter as the baked-art caches fill: the browser
+// stops to collect garbage and evicts textures mid-fight. A browser that says
+// how much memory the device has (Chrome) is taken at its word, 4 GB or less
+// being short; where it doesn't (Safari, Firefox), a phone or tablet is. Read
+// once per launch, like the device profile. (Workers ask too: no screen there,
+// so only their deviceMemory counts.)
+export function lowMemoryDevice(win) {
+  const nav = win?.navigator;
+  if (!nav) return false;
+  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory > 0) return nav.deviceMemory <= 4;
+  if (!win.screen || typeof win.matchMedia !== 'function') return false;
+  try { return phoneDevice(win); } catch { return false; }
+}
+
 // Browsers have no definitive laptop flag. A real battery reading is a
 // stronger signal than screen dimensions, especially with an external monitor.
 export async function computerType(win) {
