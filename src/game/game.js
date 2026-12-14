@@ -46,7 +46,7 @@ import { payTheft } from './thieving.js';
 import { Economy } from './economy.js';
 import { materialKind, materialPoints, feedKind, feedXp, FEED_CAP, FEED_CAP_RANK } from './materials.js';
 import { Shrine, SHRINE_TRACKS, trackText, maxAffordable, nearbyMonument } from './shrine.js';
-import { getItem, ITEMS, MELEE_REACH, QUIVER_BOW_TYPES, accessoriesFor, gearSignature, wearLevel } from '../data/items.js';
+import { getItem, ITEMS, MELEE_REACH, QUIVER_BOW_TYPES, accessoriesFor, gearSignature } from '../data/items.js';
 import { chebyshev, randInt, weightedPick, capitalize, damageNumber, formatNumber, aOrAn, AOrAn } from '../core/utils.js';
 import {
   TILE, TICK_MS, COMBAT_BEAT_MS, AGILITY_ATK_MAX, RESPAWN_TICKS, AUTOSAVE_TICKS, DAY_CYCLE_MS,
@@ -126,7 +126,7 @@ import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from
 import { autosave, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
 import { getShop } from '../data/shops.js';
-import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
+import { gearRetention, minimumDropLevel, supplyAtLevel } from '../data/dropEquipment.js';
 import { RARE_DROP_TABLE, rollRankLoot, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS, stretchLevel } from '../data/npcs.js';
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js';
@@ -138,7 +138,7 @@ import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { rollBossReward } from '../data/bossRewards.js';
 import { recordTrophyClear } from './bossexchange.js';
-import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance, keepCombatDrop, lootTier } from '../data/combatDrops.js';
+import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance, keepCombatDrop, lootTier, rewardLevel } from '../data/combatDrops.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
 import { eligibleTasks, SLAYER_REWARDS, SLAYER_TASKS, SLAYER_HELM_DMG, slayerBuffs, slayerBuffText } from '../data/slayer.js';
@@ -5473,15 +5473,16 @@ export class Game {
 
   rollDrops(npc, deferHighlight = false, { bonusLoot = false } = {}) {
     const def = npc.def;
-    // Scaled rematches keep the encounter's original loot level. Named
-    // rewards have their own eligibility and never take a second rarity roll.
-    const equipmentLevel = def.level ?? def.tierLevel ?? 1;
+    // All routes, including the extra Slayer roll and fitted copies, use
+    // the encounter's own level. A player's rematch scaling grants no tiers.
+    const equipmentLevel = rewardLevel(def);
     const tier = lootTier(equipmentLevel, def.boss);
-    const keepTableItem = (id) => minimumDropLevel(id, def.boss) <= equipmentLevel
+    const eligible = id => minimumDropLevel(id, def.boss) <= equipmentLevel;
+    const keepTableItem = (id) => eligible(id)
       && keepCombatDrop(id, Math.random, gearRetention(id, def.boss));
     const keepBonusGear = (id) => {
       const chance = gearRetention(id, def.boss);
-      return minimumDropLevel(id, def.boss) <= equipmentLevel && (chance === 1 || Math.random() < chance);
+      return eligible(id) && (chance === 1 || Math.random() < chance);
     };
     const loot = [];
     let highlight = null;
@@ -5489,6 +5490,7 @@ export class Game {
       if (!highlight || score > highlight.score) highlight = { drop, title, score, detail };
     };
     for (const d of def.alwaysDrop || []) {
+      if (!eligible(d.id)) continue;
       const q = d.min ? randInt(d.min, d.max) : 1;
       loot.push([d.id, q, 'common']);
     }
@@ -5559,15 +5561,16 @@ export class Game {
         }
         if (!gear) continue;
         awarded.add(gear);
-        if (!keepBonusGear(gear)) continue;
-        loot.push([def.fieldParent ? fieldGearId(gear) : gear, 1, 'epic', 'boss']);
+        const piece = def.fieldParent ? fieldGearId(gear) : gear;
+        if (!keepBonusGear(piece)) continue;
+        loot.push([piece, 1, 'epic', 'boss']);
       }
     }
     if (def.boss) {
       const signatures = encounterSignatureDrops(npc.npcId, def.fieldParent);
       const fieldKit = def.fieldParent ? rollBossReward(signatures) : null;
       for (const { id: sid, classId, chance } of signatures) {
-        if (wearLevel(sid) > equipmentLevel) continue;
+        if (!eligible(sid)) continue;
         if (def.fieldParent ? sid !== fieldKit : Math.random() >= chance) continue;
         const nm = getItem(sid).name, who = CLASS_BY_ID[classId]?.name;
         const drop = [sid, 1, 'legendary', 'sig'];
@@ -5578,7 +5581,7 @@ export class Game {
     }
     // A world boss now and then leaves an upgraded gathering tool of its level (bosstools.js).
     const tool = bossToolDrop(npc);
-    if (tool) {
+    if (tool && eligible(tool[0])) {
       loot.push(tool);
       this.msg(`Tool drop! ${getItem(tool[0]).name}.`, 'level');
       consider(tool, 'World boss tool', 45);
@@ -5623,9 +5626,12 @@ export class Game {
         // Armour of another class's kind mostly turns into your own kind.
         const fam = getItem(l[0]).equip?.family, mine = ARMOUR_FAMILY[this.jobClass];
         if (fam && mine && fam !== mine && Math.random() < CLASS_LOOT_SHARE) l[0] = equivalentArmour(l[0], mine);
-        if (l[0] !== original && minimumDropLevel(l[0], def.boss) > equipmentLevel) l[0] = original;
+        if (l[0] !== original && !eligible(l[0])) l[0] = original;
         // Arrows drop as rounds of the same metal for a gun user.
-        if (Rounds.classUsesGuns(this.jobClass) && Rounds.roundsForArrow(l[0])) l[0] = Rounds.roundsForArrow(l[0]);
+        if (Rounds.classUsesGuns(this.jobClass)) {
+          const rounds = Rounds.roundsForArrow(l[0]);
+          if (rounds) l[0] = supplyAtLevel(rounds, tier) || original;
+        }
       }
     }
     // Boss hoards: stackables (coins, runes, arrows, seeds...) come in 100x the amount
@@ -5645,7 +5651,7 @@ export class Game {
     }
     // Trophies enter after class substitutions so they always keep their identity.
     const trophy = def.boss && rollBossReward(def.trophyDrops);
-    if (trophy && wearLevel(trophy) <= equipmentLevel) {
+    if (trophy && eligible(trophy)) {
       const drop = [trophy, 1, 'legendary'];
       loot.push(drop);
       consider(drop, 'Boss trophy', 50);
@@ -5654,13 +5660,14 @@ export class Game {
     let classDrop = null;
     if (!bonusLoot && def.boss && !npc.wave && !npc.temporary) {
       for (const { id, qty } of def.victoryDrops || []) {
+        if (!eligible(id)) continue;
         const drop = [id, qty, 'legendary'];
         loot.push(drop);
         consider(drop, 'Victory reward', 53);
       }
       if (this.jobClass) {
         const [gear] = encounterClassEquipment(npc.npcId, def.fieldParent, this.jobClass);
-        if (gear && gear.wear <= equipmentLevel && Math.random() < CLASS_EQUIPMENT_DROP_CHANCE) {
+        if (gear && eligible(gear.id) && Math.random() < CLASS_EQUIPMENT_DROP_CHANCE) {
           classDrop = [gear.id, 1, 'epic'];
           loot.push(classDrop);
           consider(classDrop, 'Class equipment', 54);
@@ -5673,7 +5680,7 @@ export class Game {
     if (!bonusLoot && npc.champion && !def.boss && !npc.wave && !npc.temporary && naturalSpawn(npc)) {
       if (Math.random() < CHAMPION_GEAR_DROP_CHANCE) {
         const [id] = championGearFor(equipmentLevel, this.combatMode());
-        if (id) {
+        if (id && eligible(id)) {
           championDrop = [id, 1, 'epic'];
           loot.push(championDrop);
           consider(championDrop, 'Champion equipment', 55);
@@ -5681,7 +5688,7 @@ export class Game {
         }
       }
       const [gear] = this.jobClass ? classEquipmentFromChampion(equipmentLevel, this.jobClass) : [];
-      if (gear && Math.random() < CHAMPION_GEAR_DROP_CHANCE) {
+      if (gear && eligible(gear.id) && Math.random() < CHAMPION_GEAR_DROP_CHANCE) {
         classDrop = [gear.id, 1, 'epic'];
         loot.push(classDrop);
         consider(classDrop, 'Class equipment', 54);
@@ -5690,7 +5697,7 @@ export class Game {
     // Gear quality: the copy that drops keeps it (loot.js), and it multiplies that copy's stats.
     for (const l of loot) {
       if (!getItem(l[0]).equip) continue;
-      const q = rollQuality(l[3] === 'boss' || def.boss ? 'boss' : npc.champion ? 'champion' : 'normal');
+      const q = rollQuality(l[3] === 'boss' || def.boss ? 'boss' : npc.champion ? 'champion' : 'normal', Math.random, tier);
       const namedDrop = l[3] === 'sig' || l[0] === trophy;
       l.length = 3;
       if (!q) continue;

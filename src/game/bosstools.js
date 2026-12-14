@@ -6,7 +6,7 @@
 // depend on its sequence).
 
 import { TOOL_TIERS, TOOL_KINDS, toolId } from '../data/tooltiers.js';
-import { combatDropChance } from '../data/combatDrops.js';
+import { combatDropChance, rewardLevel } from '../data/combatDrops.js';
 import { isWorldBoss } from './mastery.js';
 import { mulberry32 } from './pets.js';
 
@@ -23,13 +23,10 @@ export function bossToolTier(level) {
   return TOOL_TIERS.findLastIndex((tier, i) => i > 0 && !tier.craftOnly && tier.level <= level);
 }
 
-/** The boss's level for its drops: a boss grown to your level counts at that level. */
-const bossLevel = (npc) => Math.max(1, npc?.def?.scaledTo || 0, npc?.def?.level || npc?.level || npc?.def?.tierLevel || 1);
-
 /** A loot entry [id, qty, rarity] for a world boss's tool drop, or null. */
 export function bossToolDrop(npc) {
   if (!BOSS_TOOLS.on || !isWorldBoss(npc)) return null;
-  const tier = bossToolTier(bossLevel(npc));
+  const tier = bossToolTier(rewardLevel(npc.def || npc));
   if (tier < 0 || roll() >= BOSS_TOOL_CHANCE) return null;
   const kind = TOOL_KINDS[Math.floor(roll() * TOOL_KINDS.length)];
   return [toolId(kind.tag, tier), 1, 'epic'];

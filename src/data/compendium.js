@@ -46,7 +46,7 @@ import { BOSS_MECHANICS, MECH_KINDS } from './bossMechanics.js';
 import { BOSS_TYPES } from './bossTypes.js';
 import { SIGNATURE_DROP_CHANCE } from './bossWeapons.js';
 import { CHAMPION_GEAR_DROP_CHANCE } from './championGear.js';
-import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance, lootUnlock } from './combatDrops.js';
+import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, DROP_QUALITY_TIERS, combatDropChance, lootUnlock } from './combatDrops.js';
 import { ALTAR_XP_MULT } from './bones.js';
 import { ADREN_PER_HIT, ADREN_PER_HURT, THRESHOLD_COST, ULTIMATE_COST, LIFE_COST_FLOOR, AWORTHY_RESOLVE, CLASS_TECHNIQUE_LEVEL } from './abilities.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, ENCHANT_LABELS, enchantCost, BATTLE_CAP_RANK, KILL_XP, KILL_MULT } from '../game/mastery.js';
@@ -700,7 +700,7 @@ export const CHAPTERS = [
           `There are **${ALL_BOSS_IDS.length} bosses** across the island. Each has a signature move, red ground markers to step out of, and one [[boss-mechanics|mechanic]] you must deal with. The Monster Codex shows a boss's mechanic before you fight it.`,
           { list: [
             'Regular bosses start at their listed difficulty. After beating a repeatable boss, choose **Scaled rematch** in Boss Finder for a tougher next fight. The challenge is set when you choose it, and you can cancel before engaging.',
-            'A boss rolls its drop table ten times and the rare drop table five times. It also rolls an accessory and up to three class pieces. Each pick has its own chance to drop based on its tier. The gear you receive is Superior quality or better.',
+          'A boss rolls its drop table ten times and the rare drop table five times. It also rolls an accessory and up to three class pieces. Its original level limits both the gear tier and the [[quality]] of each piece.',
             'Class **signature weapons** are spread across boss tiers, with powerful ascended weapons among the late rewards. Open Boss Finder and select **Drops my signature weapon** to find weapons for your class.',
             `Each named signature weapon has its own ${pct(SIGNATURE_DROP_CHANCE)} chance per boss loot payout. You can receive signatures for any class. Check the boss’s Codex for its current rewards and the chance of each item.`,
             'Every signature weapon grants its own passive and an offensive Special for its class. Open **Weapon abilities** on the boss’s Codex drop card to see the effects and energy cost.',
@@ -799,8 +799,9 @@ export const CHAPTERS = [
         summary: 'What monsters drop, and what the coloured beams mean.',
         body: [
           'Each monster has its own drop table. Loose loot goes into your bag automatically, even if you move away. Rarer drops mark the spot with a beam of light before they fly into your bag.',
-          'Bronze and iron start at level 1 and steel at 5. For ordinary gear above tier 5, monsters and champions need three times the item’s level. Bosses need twice its level. Accessories also have a minimum based on their power. Named boss rewards have their own rules.',
-          'Yew longbows first appear at monster level 120 or boss level 80. Jade longbows start at monster level 390 or boss level 260. Equipment requirements stay the same.',
+          'Bronze and iron start at level 1 and steel at 5. Above tier 5, monsters and champions need four times the gear tier. Bosses need three times the tier. The strongest requirement, material and accessory power set the minimum. Class swaps, named rewards and bonus rolls respect the same limits.',
+          'A level 133 monster can drop Adamant gear. A level 133 boss can reach Rune. Jade longbows first become eligible at monster level 520 or boss level 390. Returning to an early boss at a higher player level keeps its original loot limits.',
+          'The same limits apply to tiered ammunition, ore, bars, runes and gems. A regular supply roll can give a lower grade of the same supply. An ineligible rare roll gives no item.',
           `Ordinary monsters reroll ${pct(NORMAL_GEAR_SKIP)} of weapon and armour picks for supplies. Accessories skip that step. Then the table below gives the share of selected pieces that pass the gear rarity roll. These percentages apply per pick, not per kill.`,
           () => ({ table: { head: ['Gear tier', 'Monster', 'Boss'], rows: [...GEAR_RETENTION].reverse().map(([from, rate]) =>
             [num(from) + '+', pct(rate, 1), pct(Math.min(1, rate * 2), 1)]) } }),
@@ -920,7 +921,10 @@ export const CHAPTERS = [
           'Dropped and player-made gear can come with a **quality**, from Fine through Mythic. Quality belongs to the individual copy and multiplies its stats, including mastery bonuses. Crafting, Smithing and Fletching roll each finished piece separately. Crafting and Smithing improve those odds as your skill rises above the recipe’s level.',
           'For gear with a Crafting or Smithing recipe, choose **Improve quality** from the item’s pack menu to spend materials on a guaranteed next tier.',
           () => ({ table: { head: ['Quality', 'Stats', 'Monster', 'Champion', 'Boss'], rows: qualityRows() } }),
-          'The chances are for each piece of gear that drops. Bosses always drop Superior or better.',
+          'The chances above apply per piece when every quality is available. If a roll exceeds the encounter’s limit, it gives the highest unlocked quality instead. Crafting and workshop improvements use their own rules.',
+          () => ({ table: { head: ['Quality', 'Monster or champion', 'Boss'], rows: QUALITY_ORDER.map(key => [
+            QUALITY[key].label, 'Lv ' + num(lootUnlock(DROP_QUALITY_TIERS[key])), 'Lv ' + num(lootUnlock(DROP_QUALITY_TIERS[key], true)),
+          ]) } }),
         ],
         see: ['mastery', 'champions', 'salvage'],
       },
