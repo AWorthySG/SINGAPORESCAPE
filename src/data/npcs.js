@@ -1,6 +1,7 @@
 import { BOSS_REWARDS } from './bossRewards.js';
 import { balanceBossEquipment } from './bossEquipment.js';
-import { equipmentTable, gearAtLevel, lootTier, withWorkshopDrops } from './dropEquipment.js';
+import { equipmentTable, gearAtLevel, withWorkshopDrops } from './dropEquipment.js';
+import { lootTier } from './combatDrops.js';
 import { AWORTHY_CREST, AWORTHY_CREST_REWARDS, HIGH_TIERS } from './aworthyEquipment.js';
 import { CROPS } from './trades.js';
 import { resourceLevel, resourceTier } from './resourcelevels.js';
