@@ -5,6 +5,7 @@
    Each entry returns the INNER markup of an <svg viewBox="0 0 24 24">.
    Exported as an ES module for the live game (ground items raster to <img>).
    ============================================================================ */
+import { babyIcon } from './babyArt.js';
 import { CROPS, POTIONS } from '../data/trades.js';
 import { ArtCache } from './artCache.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
@@ -307,19 +308,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   S.mining = `${oreIcon('#c8743a')}
     <rect x="13" y="3" width="2" height="12" rx="1" fill="${C.wood}" stroke="${OL}" stroke-width="1" transform="rotate(35 14 9)"/>`;
   S.fishing = rawFish(C.fish, C.fishHi);
-  S.parenting = `<g stroke="${OL}" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M11.5 5C8 1.2 15 .3 14.6 3q-.1 1-1.4.4" fill="none"/>
-    <ellipse cx="8.6" cy="20.5" rx="2.4" ry="1.5" fill="#f3c488"/>
-    <ellipse cx="15.4" cy="20.5" rx="2.4" ry="1.5" fill="#f3c488"/>
-    <path d="M12 4C6.3 4 3.7 11 4 15c.4 4.8 3.6 6 8 6s7.6-1.2 8-6c.3-4-2.3-11-8-11Z" fill="#ffe7b0"/>
-    <ellipse cx="11.7" cy="10.4" rx="6.6" ry="5.7" fill="#fff3d5" stroke="none"/>
-    <path d="M12 5.5v3.2M10.6 6.8h2.8M7.3 10.7q1-2 2.2 0m5 0q1-2 2.2 0" fill="none"/>
-    <g fill="#ff9b94" stroke="none"><ellipse cx="7.4" cy="12.3" rx="1.6" ry="1"/><ellipse cx="16.6" cy="12.3" rx="1.6" ry="1"/></g>
-    <path d="M10.6 11.6h2.8c-.2 2.6-2.6 2.6-2.8 0Z" fill="#e9655e" stroke-width=".75"/>
-    <path d="M4 14q8 3.1 16 0c.3 4.3-2.3 7-8 7s-8.3-2.7-8-7Z" fill="#44b5a8"/>
-    <path d="M8 14.5q4 1.7 8 0c.1 5-8.1 5-8 0Z" fill="#ffad78" stroke-width=".8"/>
-    <path d="m12 15.8.8 1.6 1.8.3-1.3 1.3.3 1.6-1.6-.8-1.6.8.3-1.6-1.3-1.3 1.8-.3Z" fill="#ffda59" stroke-width=".75"/>
-    <g fill="#ffe4b1"><ellipse cx="4.6" cy="14.9" rx="2.3" ry="2.1"/><ellipse cx="19.4" cy="14.9" rx="2.3" ry="2.1"/></g></g>`;
+  S.parenting = babyIcon();
   // A reusable bag between a pair of circling arrows.
   S.freeganism = `<g stroke="${OL}" stroke-width="1.05" stroke-linejoin="round" stroke-linecap="round">
     <path d="M2.4 12.5A9.6 9.6 0 0 1 17.8 4.3L20 2.7l-.1 5.8-5.5-1.6 1.7-1A7.5 7.5 0 0 0 4.5 12.5Z" fill="#78d992"/>
@@ -1006,7 +995,8 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     <feFlood flood-color="${OL}"/><feComposite in2="ink" operator="in" result="navy"/>
     <feMerge><feMergeNode in="navy"/><feMergeNode in="SourceGraphic"/></feMerge>
   </filter>`;
-  const inkIcon = (inner) => `<defs>${INK_FILTER}</defs><g filter="url(#aw-icon-ink)"><g transform="translate(2.2 2.2) scale(0.817)">${inner}</g></g>`;
+  // The baby already has a complete dark contour at icon scale.
+  const inkIcon = (inner) => inner === S.parenting ? inner : `<defs>${INK_FILTER}</defs><g filter="url(#aw-icon-ink)"><g transform="translate(2.2 2.2) scale(0.817)">${inner}</g></g>`;
 
   function svg(inner, size, cls) {
     return `<svg class="${cls || ''}" width="${size}" height="${size}" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="display:block">${inkIcon(inner)}</svg>`;
