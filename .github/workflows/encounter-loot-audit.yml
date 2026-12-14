@@ -29,6 +29,7 @@ jobs:
             const sites = ALL_BOSS_IDS.filter(boss => sigDropsFor(boss).some(s => s.classId === cls));
             const tiers = sites.map(id => NPCS[id].tierLevel);
             if (sites.length !== 8 || !tiers.some(t => t < 70)) console.log('sites', cls, sites.length, tiers.sort((a,b)=>a-b).join(','));
+            if (sites.length !== 8) console.log('offers', cls, sites.map(b => b+'('+sigDropsFor(b).length+')='+sigDropsFor(b).find(s=>s.classId===cls).id).join(' '));
           }
           console.log('boars', Object.values(NPCS).filter(n=>n.family==='wild_boar' && !n.aggressive).map(n=>n.level).join(','));
           JS

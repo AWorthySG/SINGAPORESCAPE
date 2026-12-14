@@ -257,7 +257,7 @@ function signaturesHTML(game, e) {
 function dropRow(dr, canCompare) {
   const it = getItem(dr.id);
   const qty = dr.max > 1 ? (dr.min === dr.max ? `${formatNumber(dr.min)} × ` : `${formatNumber(dr.min)}–${formatNumber(dr.max)} × `) : '';
-  const detail = CHAMPION_STYLE_NAME[dr.style] || (dr.bossTool ? dropPercent(dr.chance) : chanceText(dr.chance));
+  const detail = CHAMPION_STYLE_NAME[dr.style] || (dr.bossTool || dr.classId ? dropPercent(dr.chance) : chanceText(dr.chance));
   const row = `<div class="cx-drop" title="${esc(it.name)}" role="button" tabindex="0" data-ency="item:${esc(dr.id)}">${itemIconSVG(dr.id, 24)}<span class="cx-drop-name">${qty}${esc(it.name)}</span><span class="cx-drop-chance${dr.always ? ' always' : ''}">${detail}</span></div>`;
   const compare = canCompare && gearCompareButtonHTML(dr.id);
   return compare ? `<div class="cx-reward-compare">${row}${compare}</div>` : row;
