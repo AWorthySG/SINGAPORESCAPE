@@ -2,7 +2,18 @@
 // swaps only the slots that changed instead of rebuilding hundreds of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deferSlotArt, keyedSlots, placeSlots, rememberViewportRows, showViewportRows } from '../src/ui/slotgrid.js';
+import { bagPositions, deferSlotArt, keyedSlots, placeSlots, rememberViewportRows, showViewportRows } from '../src/ui/slotgrid.js';
+
+test('a long Bag keeps only the requested range and the buttons needed for focus and a press', () => {
+  const slots = Array.from({ length: 2000 }, (_, i) => ({ id: String(i) }));
+  const order = slots.map((_, i) => i).filter(i => i % 2);
+  slots[1] = slots[15] = slots[19] = slots[1999] = null;
+  const positions = bagPositions(order, slots, 510, 514, 8, 42);
+  assert.deepEqual(positions, [1, 6, 8, 10, 42, 510, 511, 512, 513, 998]);
+  assert.deepEqual(positions.map(i => order[i]), [3, 13, 17, 21, 85, 1021, 1023, 1025, 1027, 1997]);
+  assert.deepEqual(bagPositions(order, slots, 6, 11, 8, 8), [1, 6, 7, 8, 9, 10, 998]);
+  assert.deepEqual(bagPositions([], [], 0, 0, -1, -1), []);
+});
 
 // Just enough of a DOM element for the grid: children in order, with moves counted.
 class Node_ {
