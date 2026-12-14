@@ -16,7 +16,7 @@
 // and every call answers "unavailable" when there is no API (npm start).
 import { SAVE_KEY } from '../config.js';
 import { Skills } from './skillset.js';
-import { importSaveData, saveGame, suppressSaves, uploadFields } from './save.js';
+import { importSaveData, recoverAutosave, saveGame, suppressSaves, uploadFields } from './save.js';
 import { ownsAccountSave, selectAccountSave, SYNC_KEY } from './accountsave.js';
 
 export const ACCOUNT_KEY = 'singaporescape:account';     // { token, username, email }
@@ -283,6 +283,10 @@ export class CloudSync {
       return false;
     }
     this.available = true;
+    if (!this.game && !r.data.parked && !r.data.awayOrigin) {
+      await recoverAutosave(account.username, () => this.currentSession(account));
+      if (!this.currentSession(account)) return false;
+    }
     const local = this.localSave();
     const cloud = r.data;
     let what = decideSync({ local: local?.summary, cloud, last: this.last });
@@ -350,7 +354,32 @@ export class CloudSync {
         return false;
       }
       this._remember(r.data.rev, local.summary.savedAt);
-      if (automatic) this._parked = { account, session: r.data.parked, rev: r.data.rev, raw: local.raw };
+      this._parked = { account, session: r.data.parked, rev: r.data.rev, raw: local.raw };
+      this._set('synced');
+      return true;
+    } finally { this._busy = false; }
+  }
+
+  // A live return can only claim the exact session we transferred. Recheck
+  // local ownership after the network wait as another tab may have taken over.
+  async resumeParked() {
+    const state = this._parked;
+    const owns = () => state && this._parked === state && this.currentSession(state.account) &&
+      this.canPlay && !this.choice && storage()?.getItem(SAVE_KEY) === state.raw;
+    if (!owns() || this._busy) return false;
+    this._busy = true;
+    try {
+      const reply = await this.api.call('away', { method: 'POST', token: state.account.token,
+        timeoutMs: 24000, body: { action: 'resume', session: state.session } });
+      if (!reply.ok || !owns()) return false;
+      const { save, rev, awayReport, awayOrigin } = reply.data;
+      if (!save || !Number.isSafeInteger(rev) || rev <= state.rev || !awayReport ||
+          awayOrigin !== rawSavedAt(state.raw) || !importSaveData(save).ok) return false;
+      this._remember(rev, save.savedAt);
+      this._baseline = { account: state.account, rev, raw: JSON.stringify(save) };
+      this._parked = null;
+      this.awayReport = awayReport;
+      this._handingOff = false;
       this._set('synced');
       return true;
     } finally { this._busy = false; }
@@ -392,6 +421,7 @@ export class CloudSync {
     if (!keepalive) this._set('pending');
     this._upload = this.api.call('save', { method: 'PUT', body, token: account.token, keepalive });
     const r = await this._upload;
+    this.game?.performanceStats?.hitches?.note('Cloud sync');
     this._upload = null;
     this._busy = false;
     if (!this.currentSession(account)) return false;

@@ -211,6 +211,7 @@ export class QuickBar {
       body.innerHTML = '<div class="life-modes" role="group" aria-label="Life skill actions">'
         + `<button type="button" data-life-mode="shortcuts" aria-pressed="${!auto}">Shortcuts</button>`
         + `<button type="button" data-life-mode="auto" aria-pressed="${auto}">Auto${running.length ? ' · On' : ''}</button></div>`
+        + `<button type="button" class="life-tackle" data-training-plan>${skillIconSVG('smithing', 28)}<b>Training plan</b><span>${g.trainingPlan?.active ? 'Running' : 'Plan activities'} ›</span></button>`
         + `<button type="button" class="life-tackle" data-fishing-tackle>${skillIconSVG('fishing', 28)}<b>Bait &amp; lures</b><span data-tackle-label>${esc(tackle)} ›</span></button>`
         + running.map((skill) => `<div class="life-auto-guide"><div class="life-auto-summary"><b>${esc(SKILL_BY_ID[skill].name)}</b><small>Auto running</small></div>`
           + `<button type="button" class="wm-go" data-life-stop="${esc(skill)}" aria-label="Stop Auto for ${esc(SKILL_BY_ID[skill].name)}">Stop Auto</button></div>`).join('')
@@ -258,6 +259,7 @@ export class QuickBar {
           body.querySelector('[data-fishing-tackle]')?.focus({ preventScroll: true });
         } });
       });
+      body.querySelector('[data-training-plan]').onclick = () => this.ui.openTrainingPlan();
       body.querySelectorAll('[data-life-stop]').forEach((b) => b.addEventListener('click', () => {
         message = runAutoControl(this.ui, b.dataset.lifeStop, 'stop');
         redraw('[data-life-mode][aria-pressed=true]');

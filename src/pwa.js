@@ -30,6 +30,7 @@ function installed() {
 
 export function initPwa() {
   if (typeof window === 'undefined') return Promise.resolve(false);
+  if (typeof document !== 'undefined' && typeof location !== 'undefined') captureLaunch();
   if (window.awaCaptureInstall) {
     window.removeEventListener('beforeinstallprompt', window.awaCaptureInstall);
     deferred = window.awaInstallOffer || null;
@@ -101,3 +102,267 @@ export async function promptInstall() {
 }
 
 export function onInstallChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+
+// A launch is a request to show one of three views. It never carries an
+// account, save, travel destination or command for the character to execute.
+const intents = new Set(['map', 'skills', 'away']);
+let pending, navigate;
+
+function queueView(view) {
+  if (!intents.has(view)) return;
+  pending = view;
+  navigate?.();
+}
+
+function captureLaunch() {
+  const parse = (href, clean = false) => {
+    try {
+      const page = new URL(href);
+      const base = new URL('.', location.href);
+      if (page.origin !== base.origin || ![base.pathname, base.pathname + 'index.html'].includes(page.pathname)) return;
+      const view = page.searchParams.get('open');
+      if (!intents.has(view)) return;
+      queueView(view);
+      if (clean) {
+        page.searchParams.delete('open');
+        history.replaceState(history.state, '', page.href);
+      }
+    } catch { /* Some embedded browsers disable URL changes. */ }
+  };
+  parse(location.href, true);
+  // focus-existing launches send the URL here instead of navigating.
+  try { window.launchQueue?.setConsumer?.(launch => { if (launch.targetURL) parse(launch.targetURL); }); }
+  catch { /* The original launch URL still works in embedded browsers. */ }
+  navigator.serviceWorker?.addEventListener?.('message', e => {
+    if (e.data?.type === 'awa-launch' && e.source === navigator.serviceWorker.controller) queueView(e.data.open);
+  });
+  // The login form has its own retry handling. Offer this only for a stalled
+  // game boot, and never clear local progress or restart a session on a timer.
+  window.setTimeout?.(() => {
+    const loader = document.querySelector('#splash.loading:not(.hidden) #splash-loader');
+    if (!loader || document.body.classList.contains('account-required')) return;
+    const retry = loader.appendChild(document.createElement('button'));
+    retry.type = 'button';
+    retry.className = 'app-boot-retry';
+    retry.textContent = 'Taking too long? Reopen game';
+    retry.onclick = () => location.reload();
+  }, 25000);
+}
+
+/** Called only after the account gate and the local/cloud save decision.
+ *  Defer a launch while a report or another decision is in front. */
+export function installAppNavigation(ui, title, sync, sessionCurrent, hideSplash) {
+  const game = ui.game;
+  const root = document.getElementById('game-root');
+  const account = document.getElementById('acct-overlay');
+  const ready = () => !document.hidden && !document.body.inert && !root.inert && !title.active && !sync.choice &&
+    !sync._handingOff && sessionCurrent() && !game.pendingStyleChoice && !game.pendingClassChoice;
+  // Reconciliation sometimes has to rebuild the page. Preserve only the
+  // requested view on such a reload, never the notification payload.
+  const key = 'awa-return-view';
+  try {
+    const last = JSON.parse(sessionStorage.getItem(key));
+    sessionStorage.removeItem(key);
+    if (!pending && last?.user === sync.account.username && Date.now() - last.at < 120000) queueView(last.view);
+  } catch { /* Launch once without restoring a view. */ }
+  window.addEventListener('pagehide', () => {
+    if (!pending || (!sync._handingOff && !root.inert)) return;
+    try { sessionStorage.setItem(key, JSON.stringify({ view: pending, user: sync.account.username, at: Date.now() })); }
+    catch { /* Storage is optional. */ }
+  });
+  ui.openAwayReport = () => import('./ui/awayPlay.js').then(m => {
+    if (ready() && !ui.modal?.locked) m.lastAwayReport(game);
+  }).catch(() => game.msg('Reopen the game to read the report.', 'system'));
+  installUpdates(ui, sync, ready);
+  const route = () => {
+    if (!pending || document.hidden || !sessionCurrent() || sync.choice || (account && !account.hidden)) return;
+    const resume = document.querySelector('.away-transfer[open] button:enabled');
+    if (resume) { resume.focus(); return; }
+    if (title.active) {
+      if (title.ready && !title.leaving && game.jobClass && !game.pendingClassChoice && !game.pendingStyleChoice) hideSplash();
+      return;
+    }
+    if (document.querySelector('.away-report[open]') && pending === 'away') pending = null;
+    if (!pending || !ready() || ui.modal || game.story?.scene || ui.cmdSearch?.isOpen() ||
+        document.querySelector('dialog[open]')) return;
+    const view = pending;
+    pending = null;
+    if (view === 'skills') ui.openLifeSkills?.();
+    if (view === 'map') ui.openWorldMap();
+    if (view === 'away') ui.openAwayReport();
+  };
+  navigate = route;
+  document.addEventListener('visibilitychange', route);
+  document.addEventListener('close', event => {
+    // An explicit choice on the receipt takes precedence over a launch.
+    if (event.target.dataset?.actionTaken) pending = null;
+    route();
+  }, true);
+  const back = appBack(ui, root, title);
+  const watch = new MutationObserver(() => {
+    if (pending) route();
+    back?.();
+  });
+  for (const el of [root, account, title.splash, ui.el.modalOverlay, ui.el.modalClose, ui.el.sidepanel]) {
+    if (el) watch.observe(el, { attributes: true, attributeFilter: el === root ? ['inert'] : ['class', 'hidden'] });
+  }
+  title.later(route);
+  back?.();
+}
+
+// Chrome on Android sends system Back to a CloseWatcher before leaving
+// the app. Observe the small, fixed set of open/close surfaces only. Keep
+// the browser's native Back behaviour when no game surface is open.
+function appBack(ui, root, title) {
+  if (ui.game.desktopDisplay || !window.CloseWatcher) return;
+  const panel = ui.el.sidepanel, chat = document.getElementById('chatbox');
+  const visible = el => el && !el.classList.contains('hidden');
+  const expanded = el => el && !el.classList.contains('collapsed');
+  function action() {
+    if (title.active || root.inert || document.body.inert || document.querySelector('dialog[open], #acct-overlay:not([hidden])')) return;
+    if (ui.cmdSearch?.isOpen?.()) return () => ui.cmdSearch.close();
+    if (visible(ui.el.contextMenu)) return () => ui.hideContextMenu();
+    if (ui._cardOpen) return () => ui.closeTouchCard();
+    if (ui.modal) {
+      if (!ui.modal.locked) return ui.modal.back ? () => ui.modal.back() : () => ui.closeModal();
+      return;
+    }
+    if (expanded(panel) && !ui._collapse?.panelPinned) return () => {
+      if (panel.classList.contains('sheet-full')) ui._setSheetSize(false);
+      else ui._closeSidePanel();
+    };
+    if (expanded(chat) && !ui._collapse?.chatPinned) return () => ui._collapseApply?.chat?.(true);
+  }
+  let watcher;
+  function refresh() {
+    if (!action()) {
+      watcher?.destroy();
+      watcher = null;
+    } else if (!watcher) {
+      try { watcher = new window.CloseWatcher(); } catch { return; }
+      watcher.onclose = () => {
+        watcher = null;
+        action()?.();
+        refresh();
+      };
+    }
+  }
+  const changes = new MutationObserver(refresh);
+  for (const el of [ui.el.contextMenu, ui.el.tooltip, chat]) {
+    if (el) changes.observe(el, { attributes: true, attributeFilter: ['class'] });
+  }
+  // Search is mounted on demand. Native dialogs manage Back themselves.
+  const added = new MutationObserver(records => {
+    let relevant = false;
+    for (const record of records) for (const el of record.addedNodes) {
+      if (el.id === 'cmd-search') {
+        changes.observe(el, { attributes: true, attributeFilter: ['class'] });
+        relevant = true;
+      }
+      if (el.tagName === 'DIALOG') relevant = true;
+    }
+    if (relevant) refresh();
+  });
+  added.observe(root, { childList: true });
+  added.observe(document.body, { childList: true });
+  document.addEventListener('close', refresh, true);
+  return refresh;
+}
+
+// Service workers can activate while a player is in combat. Keep the current
+// page running, even if its replacement has already finished installing.
+function installUpdates(ui, sync, ready) {
+  const worker = navigator.serviceWorker;
+  const source = document.querySelector('script[type="module"][src]')?.src;
+  const sheet = document.querySelector('link[rel="stylesheet"][href*="styles/site-"]')?.href;
+  let changed = false, status, apply;
+  const display = message => {
+    if (!status?.isConnected) return;
+    status.textContent = message;
+    apply.hidden = !changed;
+  };
+  const installed = () => {
+    const controller = worker?.controller;
+    if (!controller || !source || !window.MessageChannel) return;
+    const { port1, port2 } = new MessageChannel();
+    const close = window.setTimeout(() => port1.close(), 3500);
+    port1.onmessage = event => {
+      clearTimeout(close);
+      port1.close();
+      if (controller !== worker.controller || !event.data?.entry) return;
+      const { entry, css } = event.data;
+      const update = new URL(entry, document.baseURI).href !== source ||
+        (sheet && css && new URL(css, document.baseURI).href !== sheet);
+      if (update && !changed && ready()) ui.game.msg('An update is ready. Open App updates in Settings when you want to restart.', 'system');
+      changed = !!update;
+      display(changed ? 'Update ready. Finish your activity before reopening.' : 'This game matches the installed version.');
+    };
+    try { controller.postMessage({ type: 'awa-release' }, [port2]); } catch { port1.close(); }
+  };
+  worker?.addEventListener?.('controllerchange', installed);
+  ui.openAppUpdates = () => {
+    if (!ready() || ui.modal?.locked) return;
+    ui.openModal('App updates', body => {
+      const card = document.createElement('div');
+      card.className = 'app-update';
+      body.replaceChildren(card);
+      status = card.appendChild(document.createElement('p'));
+      status.setAttribute('role', 'status');
+      const check = card.appendChild(document.createElement('button'));
+      check.type = 'button';
+      check.textContent = 'Look for updates';
+      check.disabled = !worker;
+      apply = card.appendChild(document.createElement('button'));
+      apply.type = 'button';
+      apply.className = 'wm-go';
+      apply.textContent = 'Save and reopen';
+      const tip = card.appendChild(document.createElement('small'));
+      tip.textContent = 'The game can update in the background. You can keep playing until your next launch. Your artwork is managed in Downloadable content pack.';
+      display(changed ? 'Update ready. Finish your activity before reopening.' : worker
+        ? 'Check for a new version without leaving the game.' : 'Reopen in your browser to get the latest version.');
+      installed();
+      check.onclick = async () => {
+        check.disabled = true;
+        display('Looking for an update…');
+        try {
+          const reg = await worker.getRegistration();
+          if (!reg) return display('App installation is unavailable. Reconnect and reopen to retry.');
+          await reg.update();
+          if (!check.isConnected) return;
+          const next = reg.installing || reg.waiting;
+          if (next) {
+            display('Preparing the new version…');
+            next.addEventListener('statechange', () => {
+              if (next.state === 'redundant' && check.isConnected) display('Update interrupted. You can still play this version.');
+            });
+          } else {
+            display(changed ? 'Update ready. Finish your activity before reopening.' : 'No update found.');
+            installed();
+          }
+        } catch { display('Could not reach the update service. Try again when connected.'); }
+        finally { check.disabled = false; }
+      };
+      apply.onclick = async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const { saveGame, savesAreSuppressed } = await import('./game/save.js');
+          if (!button.isConnected) return;
+          const game = ui.game;
+          if (!ready() || sync._busy || savesAreSuppressed() || navigator.onLine === false) {
+            display('Wait for your connection and save to finish syncing.');
+          } else if (!game.player.alive || game.player.action || game.player.isMoving || game._inCombat() ||
+              game.waves.active || game.story.scene || game.trainingPlan?.active) {
+            display('Finish your activity and move to safety before reopening.');
+          } else if (!saveGame(game)) {
+            display('Could not save. Your game has stayed open.');
+          } else {
+            display('Reopening your adventure…');
+            location.reload();
+          }
+        } catch { display('The update could not open. Keep playing and try later.'); }
+        finally { button.disabled = false; }
+      };
+    });
+  };
+}

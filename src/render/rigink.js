@@ -14,6 +14,8 @@
 // each part is drawn from just the box that holds its paint, so the extra
 // drawImage per part costs about what the unused canvas round the parts did.
 
+import { forgetRigJob, queueRigInk, rigPending } from './rigWorker.js';
+
 /** Keep the silhouette readable at play size without a thick sticker edge. */
 export const RIG_INK = 0.7;
 export const INK_RGB = '#22304A';
@@ -129,14 +131,20 @@ const _rigDone = new WeakMap();   // a rig's pictures -> the size they were all 
 export function inkRig(imgs, files, w, h, res, budget, ink = RIG_INK, factory = null) {
   const key = `${w},${h},${res},${ink}`;
   if (_rigDone.get(imgs) === key) return true;
+  let waiting = false;
   for (const n of files) {
     const img = imgs[n];
     const e = img && _ink.get(img);
     if (e && e.pw === w && e.ph === h && e.res === res && e.ink === ink) continue;
+    if (rigPending(img)) { waiting = true; continue; }
     if (budget && !budget.ok()) return false;
+    if (budget && !factory && queueRigInk(img, w, h, res, ink, part => {
+      _ink.set(img, { pw: w, ph: h, res, ink, part });
+    })) { waiting = true; continue; }
     if (budget) budget.run(() => inkPart(img, w, h, res, ink, factory));
     else inkPart(img, w, h, res, ink, factory);
   }
+  if (waiting) return false;
   _rigDone.set(imgs, key);
   return true;
 }
@@ -181,7 +189,7 @@ function cropPart(img, cv, b, r, w, h, res, ink, make) {
       if (art) {
         out.art = art;
         // A fixed bitmap draws as cheaply as the unlit image each frame.
-        if (typeof createImageBitmap === 'function') {
+        if (typeof document !== 'undefined' && typeof createImageBitmap === 'function') {
           createImageBitmap(art).then((bitmap) => {
             if (out.art === art) out.art = bitmap;
             else bitmap.close();
@@ -198,9 +206,11 @@ function cropPart(img, cv, b, r, w, h, res, ink, make) {
 export function releaseRigArt(imgs) {
   _rigDone.delete(imgs);
   for (const img of Object.values(imgs)) {
+    forgetRigJob(img);
     const part = _ink.get(img)?.part;
     _ink.delete(img);
     if (!part) continue;
+    part.cv?.close?.();
     part.art?.close?.();
     part.art = null;
     const detail = detailedCrops.get(part);

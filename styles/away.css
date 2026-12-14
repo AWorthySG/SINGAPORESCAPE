@@ -55,3 +55,55 @@
 }
 .away-card .away-summary b { font-variant-numeric: tabular-nums; white-space: nowrap; color: #155946; }
 .away-card .away-summary .spent b { color: #9b4729; }
+.away-report { max-height: min(85dvh, 46rem); padding: 0 1rem 1rem; overflow: auto; }
+.away-report h2 {
+  margin: 0 -1rem;
+  padding: .9rem 1rem;
+  border-bottom: 2px solid #14202b;
+  color: #fbf0de;
+  background: radial-gradient(80% 140% at 90% -40%, #8fdcac42, transparent 70%), linear-gradient(135deg, #2b6559, #1f4a4f 58%, #183c40);
+}
+.away-report .away-summary summary { box-sizing: border-box; min-height: 44px; padding: .75rem; }
+.away-report .away-summary small { display: block; color: #56656b; line-height: 1.4; margin: .6rem .4rem; }
+.away-report button { width: 100%; overflow-wrap: anywhere; }
+.away-report button + button { border-color: #14202b; background: #fffaf0; }
+.away-report summary:focus-visible { outline: 3px solid #3f9f69; outline-offset: 1px; }
+#game-root #modal-body .app-update {
+  max-width: 27rem;
+  display: grid;
+  gap: 12px;
+  padding: 6px;
+}
+#game-root .app-update p {
+  padding: 14px;
+  margin: 0;
+  background: var(--wk-strip);
+  color: var(--wk-cream);
+  border-radius: 12px;
+  border: 2px solid var(--wk-ink);
+  font-weight: 850;
+}
+#game-root .app-update small { color: var(--wk-muted); line-height: 1.45; }
+#game-root .app-update button { min-height: 44px; border: 2px solid var(--wk-ink); border-radius: 999px; }
+#game-root .app-update button[hidden] { display: none; }
+#splash-loader .app-boot-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  min-height: 44px;
+  background: #fbf0de;
+  color: #14202b;
+  font: 900 1rem var(--font);
+  border: 2px solid #14202b;
+  border-radius: 999px;
+  box-shadow: 0 3px 0 #14202b;
+  touch-action: manipulation;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) .away-card[open] { animation: away-arrive .16s ease-out; }
+  body:not(.reduce-motion) .sync-return { animation: away-wait .15s ease-out; }
+}
+@keyframes away-arrive { from { transform: translateY(8px); opacity: .8; } }
+@keyframes away-wait { from { opacity: .75; } }

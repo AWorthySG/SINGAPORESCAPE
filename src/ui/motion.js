@@ -47,7 +47,10 @@ export function installPressStates() {
  *  change (the next line of a dialogue) glides rather than jumping. The
  *  contents are already final; only the box's height moves, briefly. */
 export function easeHeight(el, mutate, game) {
-  if (motionOff(game) || !el?.getBoundingClientRect || typeof el.animate !== 'function') {
+  // On a phone the sheet already has a viewport limit. Measuring it twice
+  // and animating height would lay out the entire item list on every frame.
+  // Leave the transition to the composited page swap below.
+  if (motionOff(game, true) || game?.desktopDisplay === null || !el?.getBoundingClientRect || typeof el.animate !== 'function') {
     el?._easeAnim?.cancel();
     mutate();
     return;
@@ -74,9 +77,10 @@ export function swapIn(el, game, direction = 0, touch = false) {
   entrances.get(el)?.cancel();
   entrances.delete(el);
   if (motionOff(game) || typeof el?.animate !== 'function') return;
-  const transform = direction ? `translateX(${Math.sign(direction) * (touch ? 16 : 6)}px)` : 'translateY(4px)';
-  const animation = el.animate([{ opacity: .72, transform }, { opacity: 1, transform: 'none' }],
-    { duration: direction && !touch ? DUR.fast : DUR.med, easing: EASE.std });
+  const phone = touch || game?.desktopDisplay === null;
+  const transform = direction ? `translateX(${Math.sign(direction) * (phone ? 10 : 6)}px)` : 'translateY(4px)';
+  const animation = el.animate([{ opacity: phone ? .88 : .72, transform }, { opacity: 1, transform: 'none' }],
+    { duration: direction || phone ? DUR.fast : DUR.med, easing: EASE.std });
   entrances.set(el, animation);
   animation.onfinish = animation.oncancel = () => { if (entrances.get(el) === animation) entrances.delete(el); };
 }
@@ -93,6 +97,12 @@ export function equipIn(icon, game) {
  *  Only on opening: a redraw while it is open (a bank deposit) shows at once. */
 export function staggerIn(container, game) {
   if (motionOff(game) || !container?.children) return;
+  if (game?.desktopDisplay === null || game?.lowFx || game?.autoRenderStep >= 1) {
+    // One short transition for the visible sheet, including long banks and
+    // skills lists. Rapid taps cancel it through the usual swap handler.
+    swapIn(container, game);
+    return;
+  }
   [...container.children].slice(0, STAGGER_MAX).forEach((row, i) => {
     if (typeof row.animate !== 'function') return;
     row.animate([{ opacity: .75, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],

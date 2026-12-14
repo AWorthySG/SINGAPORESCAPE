@@ -11,7 +11,6 @@ import { makeCap, nextJob, tradeRecipes, WORKSHOP_ACTIONS } from '../game/autopr
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { makeInputs, makeLabel, makeQtyOf, makeQtyRow } from './makeqty.js';
 import { craftingRecipeKey, setCraftingProject } from '../game/craftingtracker.js';
-import { openCraftingTracker } from './craftingtrackerui.js';
 import { mountItemSourcePanel } from './skillguideui.js';
 import { canCompareGear } from '../game/gearcomparison.js';
 import { gearCompareButton } from './gearcompareui.js';
@@ -79,7 +78,7 @@ function renderCard(ui, details, skill, verb, onMake, openSource) {
       if (!setCraftingProject(game, { key, batches: Number.isFinite(amount) ? makeCap({ limit: amount }) : 1 })) return;
       ui.renderTracker();
     }
-    openCraftingTracker(ui, { back: ui.rememberModal?.(pin), backLabel: ui.modal?.title,
+    ui.openFeature(import('./craftingtrackerui.js'), 'openCraftingTracker', { back: ui.rememberModal?.(pin), backLabel: ui.modal?.title,
       returnTask: ui.modal?.recipeReturn?.(pin) });
   });
   pin.className = 'recipe-pin';

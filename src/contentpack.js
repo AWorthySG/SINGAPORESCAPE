@@ -38,7 +38,7 @@ function recordURL(scope) {
 }
 
 function status(supported, record) {
-  return { supported, installed: !!record, version: record?.version ?? null, bytes: record?.bytes ?? 0 };
+  return { supported, installed: !!record, version: record?.version ?? null, tier: record?.tier || 'full', bytes: record?.bytes ?? 0 };
 }
 
 async function installedRecord(storage, scope) {
@@ -112,9 +112,9 @@ async function fetchManifest(scope, signal, pace) {
 
 export async function contentPackOffer({ signal } = {}) {
   if (!packStorage()) throw new Error('This browser cannot store the content pack.');
-  const { version, bytes, fileCount, coreBytes } = await fetchPackInfo(scopeURL(), 'content-pack.json', signal);
+  const { version, bytes, fileCount, coreBytes, worldBytes } = await fetchPackInfo(scopeURL(), 'content-pack.json', signal);
   if (!Number.isSafeInteger(fileCount) || fileCount <= 0) throw new Error('The content pack is unavailable right now.');
-  return { version, bytes, files: fileCount, coreBytes: Number.isSafeInteger(coreBytes) && coreBytes <= bytes ? coreBytes : 0 };
+  return { version, bytes, worldBytes, files: fileCount, coreBytes: Number.isSafeInteger(coreBytes) && coreBytes <= bytes ? coreBytes : 0 };
 }
 
 async function writePack(signal, action) {
@@ -228,7 +228,7 @@ function packPacer(game) {
     if (!newPart && !entering && now < nextSlice) return;
     zone = game.currentZoneName;
     const player = game.player;
-    const strained = game.autoRenderStep >= 1;
+    const strained = game.autoRenderStep >= 1 || game.performanceStats?.hitches?.easing('pack', now);
     const busy = strained || player?.isMoving || player?.stick || player?.target || player?.action || game.waves?.active;
     const pause = entering ? 450 : newPart && strained ? 300 : newPart && busy ? 100 : 0;
     if (pause) await new Promise((done) => setTimeout(done, pause));
@@ -388,24 +388,45 @@ async function downloadFiles(cache, scope, manifest, signal, onProgress, { stora
   }
 }
 
-export function installContentPack({ signal, onProgress, automatic = false, expectedVersion, game } = {}) {
+function selectPack(manifest, tier) {
+  if (tier === 'full') return;
+  const size = tier === 'world' ? manifest.worldBytes : manifest.coreBytes;
+  if (!Number.isSafeInteger(size) || size <= 0 || !manifest.parts) throw new Error('This pack is not available yet.');
+  const plan = downloadPlan(manifest);
+  let count = 0, bytes = 0, files = 0;
+  for (const part of plan) {
+    if (bytes >= size) break;
+    count++;
+    bytes += part.bytes;
+    files += part.files.length;
+  }
+  if (bytes !== size) throw new Error('The pack boundary changed. Please update.');
+  manifest.bytes = size;
+  manifest.parts = manifest.parts.slice(0, count);
+  manifest.files = manifest.files.slice(0, files);
+}
+
+export function installContentPack({ tier = 'full', signal, onProgress, automatic = false, expectedVersion, game } = {}) {
   return writePack(signal, async (storage, scope, locked) => {
+    if (!['core', 'world', 'full'].includes(tier)) throw new Error('Unknown graphics pack.');
     const previous = await installedRecord(storage, scope);
+    const same = (previous?.tier || 'full') === tier;
     // Another tab may have finished this very update while we waited for its lock.
-    if (expectedVersion && previous?.version === expectedVersion) return status(true, previous);
+    if (same && expectedVersion && previous?.version === expectedVersion) return status(true, previous);
     const pace = automatic && game ? packPacer(game) : null;
     if (pace) await pace(signal, true);
     const manifest = await fetchManifest(scope, signal, pace);
     if (expectedVersion && manifest.version !== expectedVersion) {
       throw new DOMException('The published content pack changed.', 'VersionError');
     }
-    if (previous?.version === manifest.version) {
+    selectPack(manifest, tier);
+    if (same && previous?.version === manifest.version) {
       refreshWorkerPack();
       return status(true, previous);
     }
     // An exclusive lock lets us reuse verified files if the tab closed mid-install.
     // Without it, simultaneous tabs must keep their writes separate.
-    const attempt = locked ? 'stage' : globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2);
+    const attempt = locked ? (tier === 'full' ? 'stage' : tier + '-stage') : globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2);
     const cacheName = bodyPrefix(scope) + manifest.version + '-' + attempt;
     if (locked) await clearUnusedBodies(storage, scope, previous?.cacheName, cacheName);
     const resume = locked && await storage.has(cacheName);
@@ -425,7 +446,7 @@ export function installContentPack({ signal, onProgress, automatic = false, expe
       }
     }
     stopIfAborted(signal);
-    const record = { version: manifest.version, bytes: manifest.bytes, cacheName };
+    const record = { version: manifest.version, bytes: manifest.bytes, cacheName, tier };
     const index = await storage.open(INDEX_CACHE);
     const readyURL = new URL(READY_PATH, scope).href;
     try {
@@ -444,7 +465,7 @@ export function installContentPack({ signal, onProgress, automatic = false, expe
         if (latest?.cacheName !== previous?.cacheName) {
           // A newer install or removal won the race in a browser without Web Locks.
           if (!latest) throw new DOMException('The download was removed.', 'AbortError');
-          if (latest.version !== manifest.version) throw new DOMException('The installed pack changed.', 'VersionError');
+          if ((latest.tier || 'full') !== tier || latest.version !== manifest.version) throw new DOMException('The installed pack changed.', 'VersionError');
           await storage.delete(cacheName).catch(() => {});
           return status(true, latest);
         }

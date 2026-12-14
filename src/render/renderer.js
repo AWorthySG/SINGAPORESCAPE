@@ -21,6 +21,7 @@ import { TERRAIN } from '../data/world.js';
 import { getItem } from '../data/items.js';
 import { classAccent } from '../data/classColours.js';
 import { drawClassAttack } from './classAttackFx.js';
+import { CombatClarity, combatPressure } from './combatClarity.js';
 
 // How each kind of arrow looks in flight: its metal head, fletching, the trail
 // it leaves and, for the better arrows, a glow (and a larger, barbed head at the top).
@@ -247,7 +248,7 @@ class FrameDrawList {
     this.rows.push(d);
   }
 
-  paint(first, end, refresh, ctx, pj, oy, sprites) {
+  paint(first, end, refresh, ctx, pj, oy, sprites, rims = 0) {
     const { rows, fixed, moving, compare, byScenery } = this;
     // The number of critters before the scenery can change independently.
     this.first = first;
@@ -271,13 +272,16 @@ class FrameDrawList {
       const takeFixed = m === moving.length || (f < fixed.length && compare(first + fixed[f], moving[m]) < 0);
       const d = rows[takeFixed ? first + fixed[f++] : moving[m++]];
       if (pj) applyRow(ctx, pj, d.sortY * TILE + 12 - oy - (d.lift || 0), d.rise);
-      if (d.batchable) d.draw(d, sprites);
+      // Terrace edges sample the same surface as the batcher. Keep the
+      // original terrain available until the last visible edge is copied.
+      if (d.batchable) d.draw(d, rims ? null : sprites);
       else {
         // Hit effects, warnings and any external painter stay exactly
         // where they were in the stable depth order.
         sprites?.flush();
         if (d.item != null) d.draw(d);
         else d.draw();
+        if (d.rim) rims--;
       }
     }
     sprites?.flush();
@@ -517,7 +521,7 @@ export class Renderer {
     // ground effects from a transparent layer; flat effects draw straight over
     // the terrain with no texture upload.
     let island = this.island.ready;
-    if (island) this.island.textureBudget(timeMs, heat >= 2 || game.lowFx || game.batteryFrameRate);
+    if (island) this.island.textureBudget?.(timeMs, heat >= 2 || game.lowFx || game.batteryFrameRate);
     const groundRasterScale = pj && island ? this._groundRasterScale(timeMs) : 1;
     const ground = pj ? this.depth.begin(pj, dpr, island ? null : '#16241a', !!game.fxTrim, !!game.performanceDepth,
       island ? this.island.maxTextureSize : Infinity, timeMs < this._fullGroundUntil) : null;
@@ -529,7 +533,7 @@ export class Renderer {
       terrainProjection = this._flatGroundProjection ||= {};
       if (terrainProjection.vw !== vw || terrainProjection.vh !== vh) makeProjection(0, vw, vh, terrainProjection);
       terrainProjection.D = dpr;
-      groundSprites = this.island.prepareGroundSprites(W, terrainProjection, ox, oy);
+      groundSprites = this.island.prepareGroundSprites?.(W, terrainProjection, ox, oy);
       if (groundSprites) groundSprites.surfaceTime = stillWater ? 0 : timeMs;
       const { width, height } = this.canvas;
       island = this.island.warp(ctx, terrainProjection, dpr, width, height, W, ox, oy, null, dpr, 1, groundSprites);
@@ -538,7 +542,7 @@ export class Renderer {
         this.depth.strips = 0;
       }
     } else if (island) {
-      groundSprites = this.island.prepareGroundSprites(W, terrainProjection, ox, oy);
+      groundSprites = this.island.prepareGroundSprites?.(W, terrainProjection, ox, oy);
       if (groundSprites) groundSprites.surfaceTime = stillWater ? 0 : timeMs;
     }
     this._terrainPj = island ? terrainProjection : null;
@@ -905,7 +909,9 @@ export class Renderer {
       near.push(n);
     }
     const crowd = near.length >= (constrained ? 10 : lightFrame ? 16 : 32);
-    const trimBystanders = (constrained || heat > 0) && !game.photoMode;
+    const battle = this._combatBusy = combatPressure(game, crowd);
+    this._clarity ||= new CombatClarity();
+    const trimBystanders = (constrained || heat > 0 || battle) && !game.photoMode;
     const idleRadius2 = heat ? 16 : constrained ? 25 : 49;
     const stillRadius2 = heat ? 49 : constrained ? 81 : 169;
     const heroTile = game.player;
@@ -964,7 +970,7 @@ export class Renderer {
       const dxTiles = n.x - heroTile.x, dyTiles = n.y - heroTile.y;
       const distance2 = dxTiles * dxTiles + dyTiles * dyTiles;
       const greeting = n.heroLook && !n._heroLookFailed ? -1 : waveK(n, timeMs);
-      const actorFocus = n === focus || n === game.worldSelection?.npc || n === game.hover?.npc || n.def.boss ||
+      const actorFocus = n === focus || n === game.player.target || n === game.worldSelection?.ref || n === game.hover?.npc || n.def.boss ||
         n.target === heroTile || n.ally || n.windup > 0 || n.telegraph > 0 || n.castT > 0 || n.hurt > 0 || n.swing > 0 || greeting >= 0 || distance2 <= 9;
       const idleAtRange = !fullMotion && !actorFocus && distance2 > idleRadius2 && !n.isMoving &&
         !(n.turnT > 0 || n.animMove > .01 || n.spawnT > 0 || n.target || n.champion || n.mechHealer);
@@ -977,7 +983,7 @@ export class Renderer {
       // and every combat tell still use their uninterrupted animation clock.
       const bystander = trimBystanders && !actorFocus && distance2 > 16 && !n.attackable &&
         !n.ally && !n.temporary && !n.heroLook && !(n.spawnT > 0) && !n.mechHealer;
-      const simplify = !actorFocus && (bystander || crowd || idleAtRange || (lightFrame && distance2 > 36));
+      const simplify = !actorFocus && (bystander || crowd || idleAtRange || (battle && distance2 > 9) || (lightFrame && distance2 > 36));
       const trimActor = simplify || (game.fxTrim && !(actorFocus && lightFrame && !game.performanceDepth));
       const off = n.renderOffset ? n.renderOffset() : { x: 0, y: 0 };
       // A fresh respawn pops up out of the ground in a puff of dust, overshooting
@@ -1170,9 +1176,10 @@ export class Renderer {
       this.amb.drawStanding(ctx, visObjs, ox, oy, timeMs, pj);   // the cats and town birds, upright (not warped with the ground)
     }
     this.clearance.begin(dpr, svw, svh);
-    const sprites = island && !game.desktopEco && game.graphicsProfile !== 'battery'
-      ? this.island.beginSprites(ctx, drawables.length >= 24 || game.particles?.length >= 24) : null;
-    queue.paint(firstScenery, endScenery, this._sceneryBox.orderDirty, ctx, pj, oy, sprites);
+    const accelerated = island && !game.desktopEco && game.graphicsProfile !== 'battery';
+    const sprites = accelerated
+      ? this.island.beginSprites?.(ctx, near.length >= 6 || drawables.length >= 24 || game.particles?.length >= 24) : null;
+    queue.paint(firstScenery, endScenery, this._sceneryBox.orderDirty, ctx, pj, oy, sprites, this._rimSeen?.size || 0);
     this._sceneryBox.orderDirty = false;
     this.amb.drawOver(ctx, visObjs, ox, oy, timeMs, pj);     // steam off the hawker stalls
     if (pj) {
@@ -1192,9 +1199,11 @@ export class Renderer {
     // with lamps, fires and spells cut out. The simple grade uses the same
     // palette in low graphics and when there is no light buffer.
     const mood = this.atmos.crisp(this.atmos.mood, dayPhase, wx.gloom);
-    if (game.lowFx || !this.lights.ok || !this.lights.draw(ctx, game, mood, night, wx, ox, oy, vw, vh, timeMs, pj, look)) this._drawDayNight(svw, svh, night, dayPhase, mood, look, wx);
+    const effects = accelerated && !game.lowFx ? this.island.effects : null;
+    this.island.effects?.begin(!!(effects && game.experimentalWebGPU));
+    if (game.lowFx || !this.lights.ok || !this.lights.draw(ctx, game, mood, night, wx, ox, oy, vw, vh, timeMs, pj, look, effects)) this._drawDayNight(svw, svh, night, dayPhase, mood, look, wx);
     else if (!game.fxTrim) this.cosy.draw(ctx, game, this.lights, night, ox, oy, vw, vh, timeMs, pj, wx, look);
-    this.weather.drawAir(ctx, fox, foy, svw, svh, timeMs, fdt, trim, sprites);
+    this.weather.drawAir(ctx, fox, foy, svw, svh, timeMs, fdt, trim || battle, sprites, effects);
     // Frames running slow (governor.js) also skip these two full-screen layers:
     // the golden hour's soft-light grade and the vignette are the costliest
     // things left to paint on a phone that can't keep up.
@@ -1208,14 +1217,15 @@ export class Renderer {
     if (kite) applyRow(ctx, pj, game.player.renderCenter().y + 12 - oy);   // tilted: the string starts at your hands
     drawSkyKite(ctx, game, ox, oy, calm ? 0 : timeMs);   // your kite up on its string while you fly (wauart.js)
     if (kite) applyScreen(ctx, pj);
-    this._drawParticles(ox, oy, sprites);
+    this._drawParticles(ox, oy, sprites, effects);
     this._drawProjectiles(ox, oy, calm);
     drawClassAuras(ctx, game, ox, oy, timeMs, pj, dive);   // a Grace ward, stored Wrath, Holy Fire's brands
     if (pj) applyScreen(ctx, pj);
     // Impacts, crit stars, coin sparkles, level-up light (combatfx.js).
-    game.cfx.draw(ctx, ox, oy, pj, !trim, calm);
+    game.cfx.draw(ctx, ox, oy, pj, !trim && !battle, calm, battle);
     if (pj) applyScreen(ctx, pj);
     this._drawOverheads(ox, oy, visObjs, calm, gateMonument, overhead, near);
+    if (battle) this._clarity.clear();
     if (pj) applyScreen(ctx, pj);
     this._drawHurtFlash(svw, svh, timeMs);
     if (!calm) game.cfx.drawPulse(ctx, svw, svh);
@@ -1730,7 +1740,7 @@ export class Renderer {
   _drawProjectiles(ox, oy, calm = !motionOK(this.game)) {
     const { ctx, game } = this;
     const pj = this._pj, vw = this._vw, vh = this._vh;
-    const accents = !game.lowFx && !game.fxTrim;
+    const accents = !game.lowFx && !game.fxTrim && !this._combatBusy;
     for (const e of game.effects) {
       const type = e.type;
       // Hitsplats, ground effects and other passes share this list. Only the
@@ -2071,9 +2081,9 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawParticles(ox, oy, sprites) {
+  _drawParticles(ox, oy, sprites, effects) {
     const { ctx, game } = this;
-    const particles = game.particles;
+    let particles = game.particles;
     if (!particles?.length) return;
     const pj = this._pj;
     const width = this._vw || game.camera.viewW, height = this._vh || game.camera.viewH;
@@ -2083,10 +2093,15 @@ export class Renderer {
       : game.lowFx || game.performanceDepth || game.autoRenderStep >= 1 ? PERFORMANCE_PARTICLE_LIMIT
       : game.fxTrim || game.graphicsProfile === 'automatic' ? TRIM_PARTICLE_LIMIT
       : game.desktopDisplay && game.graphicsProfile !== 'ultra' ? 72 : particles.length;
+    if (this._combatBusy && particles.length > Math.min(limit, 48)) {
+      particles = this._clarity.select(particles, Math.min(limit, 48), this._now, game, ox, oy, width, height);
+    }
     const first = Math.max(0, particles.length - limit);
+    const sparks = effects && this._clarity.sparks(effects, ctx, particles, first, this._now, ox, oy, width, height, pj);
     if (particles.length - first < 18) sprites = null;
     for (let i = first; i < particles.length; i++) {
       const p = particles[i];
+      if (sparks && p._impactSpark && p.add && !p.art) continue;
       if (p._showAt > this._now) continue;   // waiting for the weapon to land
       const x = p.x - ox, y = p.y - oy, margin = 16 + p.size * 4;
       if (x < -margin || y < -margin || x > width + margin || y > height + margin) continue;
@@ -2152,7 +2167,7 @@ export class Renderer {
       if (seen.has(k) || !rimOver(rel, x, ty + 1, rim)) continue;
       seen.add(k);
       const X = x * TILE, top = rim.top, bot = rim.bot, sortY = ty + 0.95;
-      drawables.push({ sortY, z: 0, lift: sortY * TILE + 12 - bot, draw: () => this._drawRimStrip(X, top, bot, ox, oy) });
+      drawables.push({ sortY, z: 0, rim: true, lift: sortY * TILE + 12 - bot, draw: () => this._drawRimStrip(X, top, bot, ox, oy) });
     }
   }
 
@@ -3425,7 +3440,8 @@ export class Renderer {
     const { ctx, game } = this;
     const notices = this._gatherRows ||= [];
     notices.length = 0;
-    for (const e of game.effects) {
+    const rows = this._combatBusy ? this._clarity.labels(game, this._now) : game.effects;
+    for (const e of rows) {
       if (e.type !== 'hitsplat' || e._showAt > this._now) continue;
       if (e.gatherNotice) { if (e.life > 0) notices.push(e); continue; }
       const c = e.entity === game.player && this._divePose ? this._divePose

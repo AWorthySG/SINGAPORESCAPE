@@ -145,6 +145,9 @@
   <link rel="stylesheet" href="styles/launch.css" />
   <link rel="stylesheet" href="styles/phoneDock.css" />
   <link rel="stylesheet" href="styles/touch-actions.css" />
+  <link rel="stylesheet" href="styles/training.css" />
+  <link rel="stylesheet" href="styles/targetTouch.css" />
+  <link rel="stylesheet" href="styles/hudEditor.css" />
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).
@@ -152,6 +155,14 @@
   { const preloads = document.createDocumentFragment();
   [
     'src/main.js',
+    'src/core/hitches.js',
+    'src/data/launchIsland.js',
+    'src/game/saveJournal.js',
+    'src/render/effectBatch.js',
+    'src/render/combatClarity.js',
+    'src/render/rigWorker.js',
+    'src/ui/targetTouch.js',
+    'src/ui/hudEditor.js',
     'src/ui/journeyui.js',
     'src/game/game.js',
     'src/game/wildtrees.js',
@@ -375,9 +386,7 @@
     'src/ui/tradeui.js',
     'src/ui/slotgrid.js',
     'src/ui/stationui.js',
-    'src/ui/craftingtrackerui.js',
     'src/ui/gearcompareui.js',
-    'src/ui/loadoutui.js',
     'src/ui/signatureui.js',
     'src/game/craftingtracker.js',
     'src/ui/pathui.js',
@@ -387,7 +396,6 @@
     'src/game/wayfinding.js',
     'src/ui/classtrial.js',
     'src/game/gearquality.js',
-    'src/ui/gearqualityui.js',
     'src/ui/inventorytypes.js',
     'src/game/skillguide.js',
     'src/ui/skillguideui.js',
@@ -402,10 +410,8 @@
     'src/ui/blessingsui.js',
     'src/ui/atlas.js',
     'src/ui/terrainmap.js',
-    'src/ui/tripui.js',
     'src/ui/fieldui.js',
     'src/ui/fishingui.js',
-    'src/ui/wardrobeui.js',
     'src/ui/touchlayout.js',
     'src/ui/enchantui.js',
     'src/game/salvage.js',
@@ -423,7 +429,6 @@
     'src/ui/codexui.js',
     'src/ui/encyclopediaui.js',
     'src/ui/cullingui.js',
-    'src/ui/museumui.js',
     'src/ui/worldeventsui.js',
     'src/ui/windowease.js',
     'src/render/icons.js',
@@ -452,6 +457,7 @@
     'src/ui/awayPush.js',
     'src/ui/awayPlay.js',
     'src/ui/autoAway.js',
+    'src/ui/returnWorld.js',
     'src/ui/screenAwake.js',
     'src/ui/phoneDock.js',
     'src/ui/touchActions.js',

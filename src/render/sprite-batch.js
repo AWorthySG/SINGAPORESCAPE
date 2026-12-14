@@ -133,7 +133,11 @@ export class SpriteBatch {
   }
 
   actor(img, x, y, w, h, light, face, matrix, at) {
-    return this.draw(img, x, y, w, h, matrix, at, 0, 0, light, face);
+    const added = this.draw(img, x, y, w, h, matrix, at, 0, 0, light, face);
+    // Articulated monsters already supply every pose matrix. A short run
+    // can still replace many transforms and CPU lighting lookups.
+    if (added && matrix && this.count) this.posed = (this.posed || 0) + 1;
+    return added;
   }
 
   crop(img, sx, sy, sw, sh, x, y, w, h) {
@@ -226,6 +230,7 @@ export class SpriteBatch {
 
   release() {
     this.light = null;
+    this.posed = 0;
     for (let i = 0; i < this.count; i++) this.commands[i].img = null;
     this.count = 0;
   }
@@ -238,7 +243,8 @@ export class SpriteBatch {
     try {
       // A reduced terrain buffer can still host a smaller group at native
       // resolution. Never stretch the character layer to make it fit.
-      if (!this.failed && count >= MIN_RUN && w <= gl.canvas.width && h <= gl.canvas.height) {
+      const poses = this.posed >= 5 && count >= 10 && w * h < gl.canvas.width * gl.canvas.height * .3;
+      if (!this.failed && (count >= MIN_RUN || poses) && w <= gl.canvas.width && h <= gl.canvas.height) {
         try {
           this.paint(w, h);
           if (!gl.isContextLost()) {

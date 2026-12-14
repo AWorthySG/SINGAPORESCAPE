@@ -53,3 +53,29 @@ Repeated expensive frames cause Automatic graphics to reduce distant animation, 
 ## Mobile sessions
 
 Automatic server handoff is a separate opt-in. It can spend resources and continue combat while you are away. The device pauses its usual background replay when handing over. Server checkpoints use the same account revision as manual play. An interrupted request must be reconciled before play can continue. Manual handoff remains available for a planned break.
+
+## Mobile controls and progress
+
+Phone preferences stay on this device. Training plans belong to the character. Review the plan's limits before starting it, especially if automatic server handoff is enabled.
+
+### Travelling and combat
+
+Tap a resource or creature to select it. Hold to inspect it or slide to another target. When several overlap, choose from the nearby targets. The normal interaction button starts the action. Boss locking is optional in Settings → Display → Touch layout.
+
+Choose Personalise HUD under Touch controls to set up portrait and landscape separately. The six activity layouts cover exploration, combat, bosses, life skills, AFK training and a minimal view. Choose automatic switching or keep a preferred layout. Health, essential controls and boss warnings remain accessible. Standard restores the original layout.
+
+### Planning activities
+
+Choose Training plan from Life skills or Settings → Display. Add up to 16 steps. For example, gather ore, deposit it at a bank, smelt bars, smith an item and return to town. Check the recipe inputs and quantity before starting. Gather targets count items and a final bonus yield can exceed the target. A production quantity counts recipe runs. The character needs access to the site, skill, tools and ingredients.
+
+Travel is on foot or by free ferry. Deposit steps put away the plan's yields and respect kept items. Enable bank withdrawals to use stored recipe ingredients. Choose the allowed fishing tackle and a maximum bait budget in coins. A zero budget disables buying. Optional safety limits stop work or attempt a retreat. Combat can still be dangerous.
+
+Use Continue on server to confirm a handoff. Ordinary reloads restore plans paused for review. Returning from server play opens a report and can lead back to the planner. The last report is kept for seven days on that browser. App shortcuts, notification badges and system Back controls depend on the browser and operating system.
+
+### Performance and downloads
+
+Essential downloads the hero, interface and terrain first. World adds local scenery and creatures. Full includes the complete set of artwork and sound. Missing media can stream on demand at its original resolution. A pack switch needs room for the new copy until installation succeeds. Keep automatic downloads enabled for updates.
+
+The performance dashboard lists recent stutters and the work happening around them. These are timing clues, not proof of a particular cause. With Adaptive graphics, repeated spikes can temporarily slow downloads, release unused graphics or simplify decorative effects. GPU time covers sampled terrain draws on supported WebGL devices. The optional WebGPU path draws supported effects such as weather, lights and sparks. Terrain still uses the existing renderer.
+
+The publishing process prepares the seeded Singapore layout. If unavailable, the device generates the same layout. Routine saves can prepare a pending checkpoint in a worker and IndexedDB. Recovery needs a verified account, an unchanged local save and the matching sync record. Manual saves and page-close checkpoints still write immediately. Long returns can rebuild the world from a verified server checkpoint within the open app. Expired logins, uncertain transfers or unsafe screens can still require a reload.

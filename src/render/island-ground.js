@@ -3,6 +3,7 @@ import { MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
 import { GROUND_CHUNK, ISLAND_OCEAN_RGB, buildGroundChunk } from './island-mesh.js';
 import { GroundSpriteBatch } from './ground-sprites.js';
 import { SpriteBatch } from './sprite-batch.js';
+import { EffectBatch, GroundTimer } from './effectBatch.js';
 
 const CHUNK_PX = GROUND_CHUNK * TILE;
 const MAX_LIFT = (MAX_LEVEL + 1) * RELIEF_STEP;
@@ -142,6 +143,8 @@ export class IslandGround {
           this._groundSprites?.compression.cancel();
           // After a lost context, restore with a smaller texture budget.
           this._lostContext = true;
+          this.effects?.retire();
+          this.effects = this.timer = null;
           this.gl = null;
           this.chunks.clear();
           this._drawList.length = 0;
@@ -196,6 +199,8 @@ export class IslandGround {
       this._groundSprites = null;
       this._groundSpritesUnavailable = false;
       this._sprites = null;
+      this.timer = new GroundTimer(gl);
+      this.effects = new EffectBatch(gl, program);
       this.gl = gl;
     } catch {
       this.gl = null;
@@ -399,6 +404,9 @@ export class IslandGround {
   }
 
   get batchedSprites() { return this._sprites?.drawn || 0; }
+  get gpuMs() { return this.timer?.ms ?? null; }
+  get effectMode() { return this.effects?.mode || 'Canvas'; }
+  get effectCount() { return this.effects?.drawn || 0; }
 
   /** Draw visible terrain and flat decals into one offscreen frame. The
    * renderer can use the regular Canvas path when this returns false. */
@@ -414,18 +422,23 @@ export class IslandGround {
       if (canvas.height !== height) canvas.height = height;
       if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height) return false;
       gl.viewport(0, 0, width, height);
+      this.timer?.start();
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       // Projection uses the displayed size. The viewport can shade fewer
       // pixels while sprites, ground cues and input keep their screen positions.
       this._drawGround(pj, D, W, H, world, ox, oy);
       batch?.draw(pj, D, W, H, ox, oy);
       if (overlayCanvas?.width && overlayCanvas?.height) this._drawOverlay(pj, D, W, H, overlayCanvas, G || D);
+      this.timer?.finish();
       if (gl.isContextLost()) return false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(canvas, 0, 0, W, H);
       this.groundSpriteCount = batch?.count || 0;
       return true;
     } catch {
+      this.timer?.finish();
+      this.effects?.retire();
+      this.effects = this.timer = null;
       for (const chunk of this.chunks.values()) gl.deleteBuffer(chunk.buffer);
       this.chunks.clear();
       this._drawList.length = 0;

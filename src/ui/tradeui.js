@@ -10,7 +10,6 @@ import { openEntry } from './encyclopediaui.js';
 import { keyedSlots, placeSlots, showViewportRows } from './slotgrid.js';
 import { depositLootButton, keepMenuItem, markKept } from './bankkeepui.js';
 import { bankKitPanel } from './bankkitsui.js';
-import { openCraftingTracker } from './craftingtrackerui.js';
 import { canCompareGear } from '../game/gearcomparison.js';
 import { gearCompareButton, openGearComparison } from './gearcompareui.js';
 import { gearMarker } from '../game/gearmark.js';
@@ -239,7 +238,7 @@ export function openBank(ui) {
   };
   function build(body) {
     const frame = tradeView(body, ['Bank', 'Backpack'], ['Coins banked', 'Bank value']);
-    const tracker = button('Crafting tracker', () => openCraftingTracker(ui));
+    const tracker = button('Crafting tracker', () => ui.openFeature(import('./craftingtrackerui.js'), 'openCraftingTracker'));
     tracker.className = 'craft-plan-launch';
     frame.root.querySelector('.trade-stats').after(tracker);
     tracker.after(bankKitPanel(game, (id) => ui.isBagFavourite(id)));

@@ -89,6 +89,10 @@ export function showDesktopPerformance(ui) {
       <details><summary>Controls, loading &amp; saves</summary><dl data-activity></dl>
         <p>Input timing ends when the game finishes drawing. Display latency can add to it. Asset times include local cache reads.</p>
       </details>
+      <details><summary>Recent stutters</summary>
+        <p>Activities observed around a slow frame. Several can coincide. History stays on this device for this session.</p>
+        <dl data-hitches></dl>
+      </details>
       <details><summary>Graphics &amp; memory</summary><dl data-graphics></dl>
         <p>Load protection responds to frame timing. The game cannot read your device temperature.</p>
       </details></section>`;
@@ -132,7 +136,20 @@ export function showDesktopPerformance(ui) {
       row('Routes prepared', routes.previews);
       row('Combat routes used', routes.probes);
     }
+    list = panel.querySelector('[data-hitches]');
+    const history = game.performanceStats?.hitches;
+    row('Stutters this session', history?.count ?? 0);
+    if (history) {
+      const relief = ['pack', 'detail', 'memory'].filter(key => history.easing(key));
+      if (relief.length) row('Temporary adjustments', relief.join(' · '));
+      for (const h of history.samples) {
+        row(h.events.join(' · '), ms(h.ms) + ' · ' + h.visible + ' visible');
+      }
+    }
     list = panel.querySelector('[data-graphics]');
+    row('Island layout', game.preparedIsland ? 'Prepared at publish' : 'Built on device');
+    if (summary.effectMode) row('Effects', summary.effectMode + ' · ' + (summary.effectCount || 0));
+    if (summary.gpuMs != null) row('Terrain GPU time', ms(summary.gpuMs));
     row('Graphics', GRAPHICS_PRESETS[game.graphicsProfile]);
     const memory = game.performanceMemory;
     if (memory && !game.batteryFrameRate && game.desktopDisplay?.power !== 'saver') {

@@ -229,6 +229,8 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
   el.innerHTML = '<h3 id="set-pack-title" tabindex="-1">Downloadable content pack</h3>'
     + '<p>Install the hero, controls and terrain first. Nearby districts come next. You can play while the rest downloads.</p>'
     + '<label class="set-pack-auto"><input type="checkbox" checked>Download on entry and keep updated while I play</label>'
+    + '<label class="set-pack-tier">Graphics pack<select aria-label="Graphics pack"><option value="core">Essential · hero and terrain</option><option value="world">World · scenery and creatures</option><option value="full">Full · all artwork and sound</option></select></label>'
+    + '<p>Other artwork streams as you play. Switching replaces the installed pack after the new download finishes.</p>'
     + '<p class="set-pack-size"></p><p class="set-pack-space"></p><p class="set-pack-status" role="status"></p>'
     + '<p class="set-pack-phase" hidden></p>'
     + '<progress aria-label="Content pack installation" max="1" hidden></progress>'
@@ -246,6 +248,25 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
   const phase = el.querySelector('.set-pack-phase'), space = el.querySelector('.set-pack-space');
   const keep = el.querySelector('.set-pack-keep'), retention = keep.querySelector('p');
   const auto = el.querySelector('input');
+  const quality = el.querySelector('.set-pack-tier select');
+  const key = 'awa-artwork-pack';
+  let tier = 'full';
+  try {
+    const saved = localStorage.getItem(key);
+    if (['core', 'world', 'full'].includes(saved)) tier = saved;
+  } catch { /* Use the full pack. */ }
+  if (quality) {
+    quality.value = tier;
+    quality.onchange = () => {
+      if (operation) return;
+      tier = quality.value;
+      try { localStorage.setItem(key, tier); } catch { /* This session only. */ }
+      checkedAt = 0;
+      autoRequested = autoAllowed();
+      el.refresh(true);
+    };
+  }
+  const current = () => offer && status?.version === offer.version && (status.tier || 'full') === tier;
   try { auto.checked = localStorage.getItem(AUTO_PACK_KEY) !== '0'; } catch { /* Keep the default for this session. */ }
   let started = false, autoRequested = false, autoInstalling = false;
   let api, status, offer, abort, operation = '', failure = '', message = '', checkedAt = 0;
@@ -254,8 +275,8 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
 
   function showStorage() {
     const info = [];
-    if (offer && status?.version !== offer.version) {
-      info.push(`${packSize(offer.bytes)} for a full copy`);
+    if (offer && !current()) {
+      info.push(`${packSize(offer.bytes)} for this pack`);
       if (status?.installed) info.push('We keep the previous version until the update finishes.');
     }
     if (freeBytes != null) info.push(`About ${packSize(freeBytes)} available to this site`);
@@ -282,7 +303,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     } catch { /* Persistence is optional. */ }
   }
 
-  persist.addEventListener('click', async () => {
+  persist?.addEventListener('click', async () => {
     persistenceRequested = true;
     persist.disabled = true;
     let allowed = false;
@@ -367,7 +388,8 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
   function paint() {
     const active = document.activeElement;
     const installed = status?.installed;
-    const update = installed && offer && offer.version !== status.version;
+    const update = installed && offer && !current();
+    if (quality) quality.disabled = !!operation;
     const canDownload = offer && (!installed || update);
     const canCheck = failure === 'check' || (status?.supported && !offer);
     if (game) {
@@ -377,8 +399,8 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
         : installed ? 'Installed' : status && !status.supported ? 'Unavailable' : 'Not downloaded';
     }
     const sizes = [];
-    if (installed) sizes.push(`${packSize(status.bytes)} downloaded`);
-    if (canDownload && offer.coreBytes) sizes.push(`${packSize(offer.coreBytes)} core`);
+    if (installed) sizes.push(`${({ core: 'Essential', world: 'World', full: 'Full' })[status.tier || 'full']} · ${packSize(status.bytes)} downloaded`);
+    if (canDownload && offer.coreBytes && tier !== 'core') sizes.push(`${packSize(offer.coreBytes)} core`);
     if (canDownload) sizes.push(`${packSize(offer.bytes)} total`);
     setText(size, sizes.join(' · '));
     showStorage();
@@ -412,12 +434,16 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
       status = await api.contentPackStatus();
       if (status.supported) refreshStorage();
       offer = status.supported ? await api.contentPackOffer() : null;
-      if (offer && offer.version === status.version) retries = 0;
+      if (offer) {
+        if (tier === 'core' && offer.coreBytes) offer.bytes = offer.coreBytes;
+        if (tier === 'world' && offer.worldBytes) offer.bytes = offer.worldBytes;
+      }
+      if (current()) retries = 0;
       message = !status.supported ? 'Downloads are unavailable in this browser.'
         : status.coreVersion && status.coreVersion === offer?.version ? CORE_STORED
-        : status.partial && offer?.version !== status.version ? 'Download interrupted. Matching artwork will be reused.'
+        : status.partial && !current() ? 'Download interrupted. Matching artwork will be reused.'
         : !status.installed || !offer ? ''
-          : offer.version === status.version ? 'Your artwork is up to date.' : 'An artwork update is available.';
+          : current() ? 'Your artwork is up to date.' : 'An artwork update is available.';
     } catch {
       offer = null;
       failure = 'check';
@@ -430,7 +456,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     }
     if (autoRequested) {
       autoRequested = false;
-      if (offer && offer.version !== status.version) {
+      if (offer && !current()) {
         if (status.coreVersion === offer.version && freeBytes != null && freeBytes < offer.bytes - offer.coreBytes) return;
         if (autoAllowed()) return download(true);
         checkedAt = 0; // Deferred when the tab hid or Data Saver came on.
@@ -456,7 +482,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     paint();
     let nextProgressAt = 0, showingCore = !!offer.coreBytes;
     try {
-      status = await api.installContentPack({ automatic, game, expectedVersion: offer.version, signal: abort.signal,
+      status = await api.installContentPack({ tier, automatic, game, expectedVersion: offer.version, signal: abort.signal,
         onProgress: ({ bytesDone, bytes, coreDone, coreBytes, reusedBytes }) => {
         const now = performance.now();
         const core = !!coreBytes && coreDone < coreBytes;

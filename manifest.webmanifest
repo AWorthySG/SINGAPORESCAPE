@@ -12,6 +12,26 @@
   "background_color": "#101d28",
   "theme_color": "#101d28",
   "categories": ["games", "entertainment"],
+  "shortcuts": [
+    {
+      "name": "World map",
+      "description": "Explore Singapore or plan a trip",
+      "url": "./?open=map",
+      "icons": [{ "src": "assets/icons/ui-compass.webp", "sizes": "160x160", "type": "image/webp" }]
+    },
+    {
+      "name": "Life skills",
+      "description": "Choose a skill to train",
+      "url": "./?open=skills",
+      "icons": [{ "src": "assets/icons/ui-auto-gather.webp", "sizes": "160x160", "type": "image/webp" }]
+    },
+    {
+      "name": "Away report",
+      "description": "Read your last server activity report",
+      "url": "./?open=away",
+      "icons": [{ "src": "assets/icons/ui-chat-log.webp", "sizes": "160x160", "type": "image/webp" }]
+    }
+  ],
   "icons": [
     { "src": "assets/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "assets/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

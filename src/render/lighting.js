@@ -417,7 +417,7 @@ export class LightPass {
    * so the caller keeps its flat fill. With the depth view's projection `pj`,
    * ox..vh are its flat rectangle; the layer still covers the screen.
    */
-  draw(ctx, game, mood, night, wx, ox, oy, vw, vh, t, pj = null, look = regionLightFor(game.currentZoneName)) {
+  draw(ctx, game, mood, night, wx, ox, oy, vw, vh, t, pj = null, look = regionLightFor(game.currentZoneName), effects = null) {
     if (!this.ok) return false;
     const fvw = vw, fvh = vh;
     if (pj) { vw = pj.vw; vh = pj.vh; }
@@ -484,7 +484,16 @@ export class LightPass {
     const strength = Math.min(1, dark * 2.4) * smooth((dark - 0.03) / 0.23);
     // Each pool paints its light's (lifted) colour into the map: warm under
     // lamps and fires, cool under crystals, full brightness at its heart.
-    for (const L of lights) {
+    let painted = false;
+    if (lights.length >= 12 && effects?.prepare(lights.length, vw, vh)) {
+      for (const L of lights) {
+        const r = L.r * L.k * POOL_REACH;
+        effects.mark(L.x, L.groundY ?? L.y, r, 0, 0, r * (L.sq ?? 1), 2,
+          this._litColour(L.rgb), Math.min(1, POOL_K * strength * L.k));
+      }
+      painted = effects.paint(g, lw, lh);
+    }
+    if (!painted) for (const L of lights) {
       const r = L.r * L.k * POOL_REACH;
       const ry = r * (L.sq ?? 1);
       const image = this._sprite(this._litColour(L.rgb));
