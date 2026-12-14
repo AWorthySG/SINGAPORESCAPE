@@ -117,18 +117,21 @@ test('at a common skill level each new wood improves XP per log for the same sha
   }
 });
 
-test('island batches improve by tier and retain their base award as the player levels', () => {
+test('island batches share XP within a tier, improve between tiers and retain their base award', () => {
   const g = player('corsair');
   for (const skill of Object.keys(TRADE_RECIPES)) {
-    let previous = 0;
+    let previous = 0, lastLevel = 0;
     const rows = recipesFor(skill);
     for (const row of rows) {
       g.skills.xp[skill] = xpForLevel(row.level);
       const unlocked = recipeActionXp(g, row);
       g.skills.xp[skill] = xpForLevel(rows.at(-1).level);
       const current = recipeActionXp(g, row);
-      assert.ok(current >= unlocked && current > previous, row.output.id);
+      assert.ok(current >= unlocked, row.output.id);
+      if (row.level === lastLevel) assert.equal(current, previous, row.output.id);
+      else assert.ok(row.level > lastLevel && current > previous, row.output.id);
       previous = current;
+      lastLevel = row.level;
     }
   }
 });
