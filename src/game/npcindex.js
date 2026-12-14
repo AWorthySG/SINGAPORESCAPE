@@ -1,37 +1,18 @@
 import { NPC } from './npc.js';
 
 const CELL = 16;
-const WATCH = Symbol('NPC index state');
 const FIELDS = ['x', 'y', 'alive', 'target', 'ally', 'temporary'];
-// Use the same descriptors for every NPC. Coordinates and flags stay own,
-// enumerable fields, so the game and its stand-ins can still copy an NPC.
-const descriptors = Object.fromEntries(FIELDS.map((field) => [field, {
-  configurable: true, enumerable: true,
-  get() { return this[WATCH][field]; },
-  set(value) {
-    const state = this[WATCH];
-    const before = state[field];
-    if (before === value) return;
-    state[field] = value;
-    const record = state.record;
-    if (record) record.index.changed(record, field, before);
-  },
-}]));
 
+// An NPC reports changes to these fields through accessors on its prototype
+// (npc.js), so watching one is just pointing it at its record: the object
+// keeps its shape. Anything else, including an NPC with an own field that
+// hides an accessor, is a stand-in that the index reads live.
 function observe(npc, record) {
-  let state = npc[WATCH];
-  if (!state) {
-    if (!(npc instanceof NPC) || !Object.isExtensible(npc)
-      || FIELDS.some((field) => {
-        const def = Object.getOwnPropertyDescriptor(npc, field);
-        return !def?.configurable || !def.writable;
-      })) return false;
-    state = { x: npc.x, y: npc.y, alive: npc.alive, target: npc.target, ally: npc.ally, temporary: npc.temporary, record: null };
-    Object.defineProperty(npc, WATCH, { value: state });
-    Object.defineProperties(npc, descriptors);
-  }
-  if (state.record && state.record.index !== record.index) return false;
-  state.record = record;
+  if (!(npc instanceof NPC) || !Object.isExtensible(npc)
+    || FIELDS.some((field) => Object.hasOwn(npc, field))) return false;
+  const watching = npc._indexRecord;
+  if (watching && watching.index !== record.index) return false;
+  npc._indexRecord = record;
   return true;
 }
 
@@ -85,7 +66,7 @@ export class NpcIndex {
     if (this.rebuild || len !== this.length) this.frameBox = this.tickBox = this.actionBox = this.viewBox = null;
     if (this.rebuild || len < this.length) {
       for (const [npc, record] of this.records) {
-        if (npc[WATCH]?.record === record) npc[WATCH].record = null;
+        if (npc._indexRecord === record) npc._indexRecord = null;
       }
       this.records.clear(); this.cells.clear(); this.allies.clear(); this.attackers.clear(); this.deadTemps.clear();
       this.liveAdds.clear();
@@ -347,7 +328,7 @@ export class NpcIndex {
       this.liveAdds.delete(n);
       this.deadTemps.delete(n);
       this.records.delete(n);
-      n[WATCH].record = null;
+      n._indexRecord = null;
     }
     list.length = this.length = write;
     this.frameBox = this.tickBox = this.actionBox = this.viewBox = null;
