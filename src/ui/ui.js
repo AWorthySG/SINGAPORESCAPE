@@ -2172,12 +2172,13 @@ export class UI {
     const wait = this.game?.backgroundProgress ? 0 : q.last + minMs - gameNow();
     // Keep the existing minimum refresh interval and coalescing key even
     // when a secondary panel waits its turn in the shared draw queue.
-    const schedule = () => {
-      if (SECONDARY_PANELS.has(key) && this._paceHud()) this._secondaryDraw(run);
-      else requestGameFrame(run);
-    };
-    if (wait > 0) setGameTimeout(schedule, wait);
-    else schedule();
+    if (wait > 0) setGameTimeout(() => this._schedulePanel(key, run), wait);
+    else this._schedulePanel(key, run);
+  }
+
+  _schedulePanel(key, run) {
+    if (SECONDARY_PANELS.has(key) && this._paceHud()) this._secondaryDraw(run);
+    else requestGameFrame(run);
   }
 
   /** Run `fn` once at the end of the current task (a microtask), however many
