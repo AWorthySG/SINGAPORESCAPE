@@ -139,7 +139,9 @@ if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
 let island = await launchIsland();
 if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
 // The world is built in slices, a frame apart, so the title keeps moving.
-const game = await Game.create({ layout: 'singapore', island }, () => new Promise((resolve) => requestGameFrame(resolve)));
+// (A page left idle or hidden gets no frames: then a plain timer carries on.)
+const game = await Game.create({ layout: 'singapore', island },
+  () => new Promise((resolve) => { requestGameFrame(resolve); setTimeout(resolve, 100); }));
 if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
 let simulation = captureWorldListeners(game);
 game.preparedIsland = !!island;
