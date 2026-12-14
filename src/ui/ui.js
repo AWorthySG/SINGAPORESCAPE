@@ -23,7 +23,7 @@ import { installOverheadHud } from './overheadhud.js';
 import { openConversation } from './dialogueui.js';
 import { renderQuestJournal } from './questjournal.js';
 import { openBank, openShop } from './tradeui.js';
-import { deferSlotArt, rememberViewportRows, showViewportRows } from './slotgrid.js';
+import { deferSlotArt, placeSlots, rememberViewportRows, showViewportRows, watchBagWindow } from './slotgrid.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { displayGearTier, gearLevelText, gearSlotLabel, openGearComparison, openGearSlot } from './gearcompareui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
@@ -2363,7 +2363,9 @@ export class UI {
         this._panelHidden(this.el.inventory)) return false;
     for (const i of indices) {
       const s = slots[i], cell = cells[i];
-      if (!s || !cell || cell._itemId !== s.id || cell._quality !== s.q) return false;
+      if (!s) return false;
+      if (!cell && this._invWindow) continue;   // an unmounted button reads the live stack when shown
+      if (!cell || cell._itemId !== s.id || cell._quality !== s.q) return false;
       if (!cell._shown || cell._amount === s.qty) continue;
       this._inventoryAmount(cell, s);
       if (cell._sig !== null) this._paintInventoryCell(cell, s);
@@ -2371,8 +2373,8 @@ export class UI {
     return true;
   }
 
-  // Cells are created once per slot (with listeners that read the slot live)
-  // and only re-painted when that slot's contents actually change.
+  // Search and selection use real slot indices, independent of which
+  // buttons currently fit in the panel or floating Bag window.
   renderInventory() {
     const grid = this.el.inventory;
     // While the bag can't be seen (the panel folded, as it mostly is on a phone,
@@ -2389,68 +2391,122 @@ export class UI {
     const slots = this.game.inventory.slots;
     const filter = this._invTools?.filter.value || 'all';
     const query = this._invTools?.search.value.trim().toLowerCase() || '';
-    const sameFilter = filter === this._invFilter && query === this._invQuery;
-    this._invFilter = filter;
-    this._invQuery = query;
     const words = query ? query.split(/\s+/) : [];
     const filtering = filter !== 'all' || !!query;
-    const filled = [];
-    const cells = this._invCells || (this._invCells = []);
-    while (cells.length < slots.length) {
-      const i = cells.length;
-      const cell = document.createElement('button');
-      cell._slotIndex = i;
-      cell.type = 'button';
-      cell.className = 'inv-slot';
-      cell.setAttribute('aria-keyshortcuts', 'Shift+F10');
-      cell.addEventListener('click', (e) => {
-        if (!this.handleDeskSlot?.(e, i)) this._invDefault(i);
-      });
-      cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this._invContext(i, e); });
-      cell.addEventListener('keydown', (e) => {
-        if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
-          e.preventDefault(); e.stopPropagation(); this._invContext(i, e);
-        } else if (e.key === ' ') e.stopPropagation();
-      });
-      this._tip(cell, () => {
-        const sl = this.game.inventory.slotAt(i);
-        if (!sl) return '';
-        const item = getItem(sl.id);
-        const type = bagItemType(item);
-        const tackle = tackleForItem(sl.id);
-        const tackleInfo = tackle ? ` · ${TACKLE[tackle].consumable ? 'Consumable' : 'Reusable'}` : '';
-        return itemTipTitle(sl.id, sl.q, gearMarkTag(gearMarker(this.game)(sl.id, sl.q)))
-          + `<span class="bag-item-type" data-bag-type="${type.id}">${type.label}${tackleInfo}</span>`
-          + (tackle ? `<div><b>${tackle === this.game.fishingTackle ? 'Selected for fishing' : 'Use for fishing'}</b></div>` : '')
-          + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
-      }, () => this._invOptions(i));
-      deferSlotArt(cell, (show) => this._paintInventoryCell(cell, show ? this.game.inventory.slotAt(i) : null));
-      cell._sig = null;
-      grid.appendChild(cell);
-      cells.push(cell);
+    const matches = this._invMatches ||= [];
+    matches.length = slots.length;
+    const order = [];
+    let i = 0, count = 0;
+    for (const s of slots) {
+      let show = !filtering;
+      if (filtering && s) {
+        const tackle = (query || filter === 'tackle') && tackleForItem(s.id);
+        const category = filter === 'tackle' && tackle ? 'tackle' : itemCategory(s.id);
+        show = filter === 'favourites' ? this.isBagFavourite(s.id) :
+          filter === 'all' || (category === 'coins' ? 'other' : category) === filter;
+        if (show && query) {
+          const label = (qualityName(s.id, s.q) + (tackle ? ` fishing tackle ${TACKLE[tackle].name}` : '')).toLowerCase();
+          show = words.every(word => label.includes(word));
+        }
+      }
+      matches[i] = show;
+      if (show) { order.push(i); if (s) count++; }
+      i++;
     }
-    while (cells.length > slots.length) cells.pop().remove();
-    // Whether a piece beats (▲) or trails (▼) what you wear only changes with your
-    // gear, levels, class or style, so gearmark.js keeps each piece's mark until
-    // one of those changes (the endless pack holds hundreds of pieces late on,
-    // and every pickup redraws it).
-    this._invMarkOf = null;   // only compute gear comparisons if a visible cell needs one
+    const empty = this._invTools?.empty;
+    if (empty) {
+      empty.hidden = count > 0;
+      const noMatch = filter + ':' + !!query;
+      if (!count && this._invTools.noMatch !== noMatch) {
+        this._invTools.noMatch = noMatch;
+        empty.textContent = filter === 'favourites' && !query ? 'No favourites here yet. Hold an item or use Select to add favourites.' : filtering ? 'No items match. Try another name or category.' : 'Your bag is empty.';
+        if (filtering) empty.appendChild(this._invTools.clear);
+      }
+    }
+    const root = grid.closest?.('.dw-scroll, #panel-body');
+    if (this._invWindow && (this._invWindow.root !== root || slots.length < 80)) {
+      this._invWindow.close();
+      this._invWindow = null;
+    }
+    if (slots.length >= 80 && !this._invWindow) {
+      this._invWindow = watchBagWindow(root, grid, () => !this._panelHidden(grid) && !this._invStale,
+        (indices, positions, columns, refresh) => this._mountInventory(indices, positions, columns, refresh));
+    }
+    this._invMarkOf = null;   // recompute gear comparisons only for mounted items
+    if (this._invWindow) this._invWindow.update(order, slots);
+    else this._mountInventory();
+  }
+
+  _makeInventoryCell(i) {
+    const cell = document.createElement('button');
+    cell._slotIndex = i;
+    cell.type = 'button';
+    cell.className = 'inv-slot';
+    cell.setAttribute('aria-keyshortcuts', 'Shift+F10');
+    cell.addEventListener('click', (e) => {
+      if (!this.handleDeskSlot?.(e, i)) this._invDefault(i);
+    });
+    cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this._invContext(i, e); });
+    cell.addEventListener('keydown', (e) => {
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+        e.preventDefault(); e.stopPropagation(); this._invContext(i, e);
+      } else if (e.key === ' ') e.stopPropagation();
+    });
+    this._tip(cell, () => {
+      const sl = this.game.inventory.slotAt(i);
+      if (!sl) return '';
+      const item = getItem(sl.id);
+      const type = bagItemType(item);
+      const tackle = tackleForItem(sl.id);
+      const tackleInfo = tackle ? ` · ${TACKLE[tackle].consumable ? 'Consumable' : 'Reusable'}` : '';
+      return itemTipTitle(sl.id, sl.q, gearMarkTag(gearMarker(this.game)(sl.id, sl.q)))
+        + `<span class="bag-item-type" data-bag-type="${type.id}">${type.label}${tackleInfo}</span>`
+        + (tackle ? `<div><b>${tackle === this.game.fishingTackle ? 'Selected for fishing' : 'Use for fishing'}</b></div>` : '')
+        + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
+    }, () => this._invOptions(i));
+    deferSlotArt(cell, (show) => this._paintInventoryCell(cell, show ? this.game.inventory.slotAt(i) : null));
+    cell._sig = null;
+    return cell;
+  }
+
+  _mountInventory(order = null, positions = null, columns = 0, refresh = true) {
+    const grid = this.el.inventory, slots = this.game.inventory.slots;
+    const cells = this._invCells ||= [];
+    cells.length = slots.length;
+    const mounted = [], filled = [];
     const selectedTackle = TACKLE[this.game.fishingTackle]?.itemId;
-    for (let i = 0; i < slots.length; i++) {
+    const length = positions?.length ?? order?.length ?? slots.length;
+    for (let k = 0; k < length; k++) {
+      const pos = positions ? positions[k] : k;
+      const i = order ? order[pos] : pos;
+      const cell = cells[i] ||= this._makeInventoryCell(i);
+      mounted.push(cell);
+      const size = columns ? order.length : 0;
+      const samePosition = cell._bagAt === pos && cell._bagSize === size;
+      cell._bagAt = pos;
+      cell._bagSize = size;
+      const area = columns ? `${Math.floor(pos / columns) + 1} / ${pos % columns + 1}` : '';
+      if ((cell._bagArea || '') !== area) cell.style.gridArea = cell._bagArea = area;
+      // A scroll alone cannot change the item. Never rebind an existing
+      // button during a press while an inventory redraw is waiting.
+      if (!refresh && samePosition) {
+        if (cell._itemId) filled.push(cell);
+        continue;
+      }
       const s = slots[i];
-      const cell = cells[i];
       const favourite = !!s && this.isBagFavourite(s.id);
       const picked = s && this._bagSelection?.has(s.id);
       const selected = s && s.id === selectedTackle;
-      // A stack growing cannot change a search result. Remember membership
-      // even for filtered-out cells so an active search stays cheap on loot.
+      const show = this._invMatches[i];
+      if (cell.hidden === show) cell.hidden = !show;
       const unchanged = cell._itemId === s?.id && cell._quality === s?.q &&
         cell._favourite === favourite && cell._picked === picked && cell._selected === selected;
-      const shownBefore = cell._shown;
-      if (sameFilter && unchanged) {
-        if (!s || !cell._shown) continue;
-        filled.push(cell);
-        if (cell._amount !== s.qty) this._inventoryAmount(cell, s);
+      const wasShown = cell._shown;
+      cell._shown = show;
+      if (!show) continue;
+      if (s) filled.push(cell);
+      if (wasShown && unchanged && samePosition) {
+        if (s && cell._amount !== s.qty) this._inventoryAmount(cell, s);
         continue;
       }
       cell._itemId = s?.id;
@@ -2458,16 +2514,6 @@ export class UI {
       cell._favourite = favourite;
       cell._picked = picked;
       cell._selected = selected;
-      const tackle = s && (query || filter === 'tackle') && tackleForItem(s.id);
-      const category = s && filter !== 'all' ? (filter === 'tackle' && tackle ? 'tackle' : itemCategory(s.id)) : '';
-      const label = query && s ? (qualityName(s.id, s.q) + (tackle ? ` fishing tackle ${TACKLE[tackle].name}` : '')).toLowerCase() : '';
-      const show = !filtering || !!s && (filter === 'favourites' ? favourite : filter === 'all' || (category === 'coins' ? 'other' : category) === filter)
-        && words.every((word) => label.includes(word));
-      cell._shown = show;
-      if (cell.hidden === show) cell.hidden = !show;
-      if (!show) continue;
-      if (s) filled.push(cell);
-      if (unchanged && shownBefore && cell._amount === s?.qty) continue;
       cell.className = 'inv-slot' + (s ? ' filled' : '') + (favourite ? ' bag-favourite' : '') + (picked ? ' bag-picked' : '');
       cell.disabled = !s;
       cell.removeAttribute('aria-pressed');
@@ -2483,11 +2529,27 @@ export class UI {
       cell.dataset.bagType = type.id;
       if (this._bagSelection || type.id === 'tackle') cell.setAttribute('aria-pressed', String(this._bagSelection ? picked : selected));
       const action = this._bagSelection ? 'Select this item type' : type.id === 'tackle' ? (selected ? 'Selected for fishing' : 'Use for fishing') : type.label;
-      cell.setAttribute('aria-description', (favourite ? 'Favourite. ' : '') + action);
+      const position = columns ? `. Slot ${pos + 1} of ${size}.` : '';
+      cell.setAttribute('aria-description', (favourite ? 'Favourite. ' : '') + action + position);
       this._inventoryAmount(cell, s);
     }
+    // Keep the very same button under an active finger or keyboard focus.
+    // Release off-screen cells and their listeners rather than accumulating
+    // detached buttons as the player explores a long pack.
+    placeSlots(grid, mounted);
+    for (const old of this._invMounted || []) {
+      if (old.parentNode !== grid && cells[old._slotIndex] === old) delete cells[old._slotIndex];
+    }
+    this._invMounted = mounted;
     const root = grid.closest?.('.dw-scroll, #panel-body');
-    if (root !== this._invViewport || filled.length !== this._invRows?.length ||
+    if (columns) {
+      if (this._invRows) showViewportRows(root, grid, []);
+      this._invRows = null;
+      this._invViewport = root;
+      for (const cell of filled) if (refresh || cell._sig === null) {
+        this._paintInventoryCell(cell, slots[cell._slotIndex]);
+      }
+    } else if (root !== this._invViewport || filled.length !== this._invRows?.length ||
         filled.some((cell, i) => cell !== this._invRows[i])) {
       this._invViewport = root;
       this._invRows = filled;
@@ -2497,16 +2559,6 @@ export class UI {
       // need checking, including gear whose rank or comparison could change.
       for (const cell of filled) if (cell._sig !== null) {
         this._paintInventoryCell(cell, slots[cell._slotIndex]);
-      }
-    }
-    const empty = this._invTools?.empty;
-    if (empty) {
-      empty.hidden = filled.length > 0;
-      const noMatch = filter + ':' + !!query;
-      if (!filled.length && this._invTools.noMatch !== noMatch) {
-        this._invTools.noMatch = noMatch;
-        empty.textContent = filter === 'favourites' && !query ? 'No favourites here yet. Hold an item or use Select to add favourites.' : filtering ? 'No items match. Try another name or category.' : 'Your bag is empty.';
-        if (filtering) empty.appendChild(this._invTools.clear);
       }
     }
   }

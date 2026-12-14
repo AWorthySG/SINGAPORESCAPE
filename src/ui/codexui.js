@@ -273,7 +273,8 @@ function lootSections(e) {
   const drops = regular.map((dr) => dropRow(dr, e.boss)).join('');
   const rareGear = workshop.length ? `<details class="cx-sec"><summary>Rare workshop gear · Lv ${wearLevel(workshop[0].id)} (${workshop.length})</summary>` +
     `<div class="cx-drops">${workshop.map((dr) => dropRow(dr, e.boss)).join('')}</div></details>` : '';
-  const dropsHTML = `<div class="cx-sec"><h4>Drops <small>(rough chances per kill${e.boss ? ', ten rolls per boss' : ''})</small></h4><div class="modal-hint">Table odds include rank and gear rarity. Class swaps and bonus rolls can change your loot.</div><div class="cx-drops">${drops || '<i>No notable drops.</i>'}</div></div>` + rareGear;
+  const limits = e.qualityLimit ? `<div class="cx-note">Gear up to tier ${formatNumber(e.gearLimit)} · Up to ${esc(e.qualityLimit)} quality</div>` : '';
+  const dropsHTML = `<div class="cx-sec"><h4>Drops <small>(rough chances per kill${e.boss ? ', ten rolls per boss' : ''})</small></h4>${limits}<div class="modal-hint">Table odds include rank and gear rarity. Class swaps and bonus rolls can change your loot.</div><div class="cx-drops">${drops || '<i>No notable drops.</i>'}</div></div>` + rareGear;
   const championHTML = e.championDrops.length ? '<div class="cx-sec"><h4>Champion gear</h4>' +
     `<div class="cx-note">Each world champion has a ${dropPercent(e.championDrops[0].chance)} chance to drop one piece for your current combat style.</div>` +
     `<div class="cx-drops">${e.championDrops.map((dr) => dropRow(dr, true)).join('')}</div></div>` : '';

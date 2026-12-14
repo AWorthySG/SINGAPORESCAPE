@@ -10,7 +10,7 @@ import { Game } from '../src/game/game.js';
 import { Renderer } from '../src/render/renderer.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { DAY_CYCLE_MS, TILE } from '../src/config.js';
-import { LIGHTS, lightFor, nightDarkness, regionalDark, skyWashes, LightPass, nightMode, nightMultiply, twilightWash } from '../src/render/lighting.js';
+import { DISTRICT_LAMPS, LIGHTS, lightFor, nightDarkness, regionalDark, skyWashes, LightPass, nightMode, nightMultiply, twilightWash } from '../src/render/lighting.js';
 import { makeProjection, projectFlat } from '../src/render/projection.js';
 import { moonDark, regionLightFor } from '../src/render/atmosphere.js';
 import {
@@ -141,6 +141,64 @@ test('Transit Road lamps and its hawker stall carry amber light with steady redu
   assert.ok(light[1].r > light[0].r && light[1].rgb[1] < light[0].rgb[1]);
   assert.equal(light[2].y, 3.5 * TILE - 18);
   assert.deepEqual(lp.gather(game, 0, 0, 300, 250, 520), light);
+});
+
+test('fixed fixtures reuse their projection while flicker, depletion and the camera stay live', () => {
+  const lamp = { objId: 'lamp', x: 3, y: 3 };
+  const tree = { objId: 'magic_tree', x: 4, y: 3, def: { type: 'tree' } };
+  const game = { world: { objects: [lamp, tree], _objRev: 1 } };
+  const pass = new LightPass(), pj = makeProjection(1, 320, 240);
+  const frame = t => pass.gather(game, 0, 0, pj.fw, pj.fh, t, pj);
+  const [first] = frame(0);
+  const flicker = first.k, oldX = first.x;
+  const [next] = frame(123);
+  assert.equal(next, first);
+  assert.notEqual(next.k, flicker);
+  tree.depleted = true;
+  assert.equal(frame(150).length, 1);
+  tree.depleted = false;
+  assert.equal(frame(165).length, 2);
+  makeProjection(1.6, 320, 240, pj);
+  assert.notEqual(frame(180)[0].x, oldX);
+  game.world.zoneAt = () => ({ name: 'Marina Bay' });
+  assert.equal(frame(200)[0].rgb, DISTRICT_LAMPS['Marina Bay'].lamp[0]);
+});
+
+test('the steady window light group excludes the hero, weather and changes in exposure', () => {
+  const previous = globalThis.document;
+  globalThis.document = { createElement() {
+    const g = recordingCtx();
+    return { width: 0, height: 0, getContext: () => g };
+  } };
+  try {
+    const objects = Array.from({ length: 6 }, (_, x) => ({ objId: 'bank_booth', x, y: 3 }));
+    const player = { alive: true, x: 30, renderCenter() { return { x: this.x, y: 100 }; } };
+    const game = { player, world: { objects, _objRev: 1 }, dayPhase: () => 0 };
+    const pass = new LightPass(), screen = recordingCtx();
+    let clouds = 0;
+    const wx = { washes: [], clouds: 1, cloudsInto() { clouds++; } };
+    const frame = (t, night = 1) => pass.draw(screen, game, [0, 0, 0, 0], night, wx, 0, 0, 320, 240, t);
+    frame(0); frame(16); frame(32);
+    const stamps = () => pass._steady.g.calls.filter(k => k === 'drawImage').length;
+    assert.equal(stamps(), 6);
+    player.x = 90;
+    frame(48);
+    assert.equal(pass._lights.at(-1).x, 90);
+    assert.equal(stamps(), 6);
+    assert.equal(clouds, 4);
+    frame(64, .6);
+    assert.equal(pass._steady.baked, false);
+    frame(80, .6);
+    assert.equal(stamps(), 12);
+    objects[0].x = 15;
+    game.world._objRev++;
+    frame(96, .6);
+    assert.equal(pass._steady.count, 0);
+    assert.equal(pass.count, 6);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
 });
 
 test('gathering lights at night finds the lamps in view, the hero and a fire; capped', () => {

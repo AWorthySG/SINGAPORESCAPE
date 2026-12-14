@@ -1,6 +1,6 @@
 import { BOSS_REWARDS } from './bossRewards.js';
 import { balanceBossEquipment } from './bossEquipment.js';
-import { equipmentTable, gearAtLevel, withWorkshopDrops } from './dropEquipment.js';
+import { equipmentTable, gearAtLevel, minimumDropLevel, withWorkshopDrops } from './dropEquipment.js';
 import { lootTier } from './combatDrops.js';
 import { AWORTHY_CREST, AWORTHY_CREST_REWARDS, HIGH_TIERS } from './aworthyEquipment.js';
 import { CROPS } from './trades.js';
@@ -15,7 +15,7 @@ import { TOWN_RESIDENTS } from './townResidents.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES, BESTIARY_FORMS } from './bestiary.js';
 import { bossTypeFor } from './bossTypes.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
-import { fieldMonster, fieldBoss, encounterClassEquipment, encounterSignatureDrops } from './fieldEncounters.js';
+import { fieldMonster, fieldBoss, fitBossRewards, encounterClassEquipment, encounterSignatureDrops } from './fieldEncounters.js';
 // NPC registry. Monsters are generated from archetype "bases" × rank tiers into a
 import { AOrAn } from '../core/utils.js';
 // 169-strong bestiary (scaled stats + level-tiered drops), plus 15 hand-authored
@@ -832,14 +832,17 @@ export const BOSS_TOP_LEVEL = 9999;
 }
 
 // Build equipment only after stretching monster levels and fitting the boss
-// ladder. Supplies still use the original area tier. Field encounters inherit
+// ladder. Supplies can be reduced to fit. Field encounters inherit
 // the finished tables, including the correct fieldwork counterparts.
+fitBossRewards(ALL_BOSS_IDS, BOSS_DEFS, minimumDropLevel);
 for (const d of Object.values(NPCS)) {
   if (!d.attackable || d.boss) continue;
   d.dropTable = monsterTable(d);
 }
 for (const [index, id] of ALL_BOSS_IDS.entries()) {
   const b = BOSS_DEFS[id];
+  if (b.trophyDrops) b.trophyDrops = b.trophyDrops.filter(drop => minimumDropLevel(drop.id, true) <= b.level);
+  if (b.victoryDrops) b.victoryDrops = b.victoryDrops.filter(drop => minimumDropLevel(drop.id, true) <= b.level);
   const lvl = b.tierLevel, level = lootTier(b.level, true);
   const metal = gearAtLevel('bronze_sword', level).split('_')[0];
   const arrow = lvl < 50 ? 'mithril_arrow' : lvl < 90 ? 'adamant_arrow' : 'rune_arrow';
@@ -939,10 +942,16 @@ for (const d of Object.values(NPCS)) {
 // screen just stay in the hundreds and thousands instead of the millions.
 export const NUMBER_SCALE_FROM = 100;
 export const hpScaleFor = (level) => Math.max(1, (level || 1) / NUMBER_SCALE_FROM);
+// Apply once to the final species health, including the first town and
+// fixed encounters. Field forms, champions, rematches and Gate waves inherit
+// that change. Keep the damage divisor, hit strength and reward rolls separate.
+export const ENCOUNTER_LIFE = 1.5;
+export const BOSS_LIFE = 1.35;
 for (const d of Object.values(NPCS)) {
   if (!d.attackable || !d.maxHp || d.hpScale) continue;
   d.hpScale = hpScaleFor(d.level);
-  d.maxHp = Math.max(1, Math.round(d.maxHp / d.hpScale));
+  const life = Math.max(1, Math.round(d.maxHp / d.hpScale));
+  d.maxHp = Math.ceil(life * (d.boss ? BOSS_LIFE : ENCOUNTER_LIFE));
 }
 
 // Everything the bestiary lists, including local encounters outside the procedural pools.

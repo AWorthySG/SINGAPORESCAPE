@@ -17,9 +17,10 @@ import { encounterClassEquipment, encounterSignatureDrops } from '../data/fieldE
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { CLASS_BY_ID } from '../data/classes.js';
-import { combatDropChance } from '../data/combatDrops.js';
+import { combatDropChance, DROP_QUALITY_TIERS, lootTier, rewardLevel } from '../data/combatDrops.js';
+import { HIGH_TIERS } from '../data/aworthyEquipment.js';
 import { CHAMPION_HP_MULT, naturalSpawn, normalMonsterDef } from './npc.js';
-import { NORMAL_GEAR_SKIP } from './loot.js';
+import { NORMAL_GEAR_SKIP, QUALITY, QUALITY_ORDER } from './loot.js';
 import { chebyshev } from '../core/utils.js';
 import { BOSS_MECHANICS, MECH_KINDS, mechanicHowTo } from '../data/bossMechanics.js';
 
@@ -169,6 +170,7 @@ export function codexList(game, f = {}) {
 export function dropChances(def) {
   const table = def.dropTable || [];
   const boss = !!def.boss;
+  const eligible = id => minimumDropLevel(id, boss) <= rewardLevel(def);
   const total = table.reduce((s, e) => s + (e.weight || 0), 0) || 1;
   let empty = 0, gear = 0, skipped = 0;
   for (const e of table) {
@@ -184,7 +186,7 @@ export function dropChances(def) {
   for (let n = 0; n < 5; n++) attempts = 1 + repeat * attempts;
   const merged = new Map();
   for (const e of table) {
-    if (e.nothing || minimumDropLevel(e.id, boss) > (def.level ?? def.tierLevel ?? Infinity)) continue;
+    if (e.nothing || !eligible(e.id)) continue;
     const eq = getItem(e.id).equip;
     let p = combatDropChance((e.weight || 0) / total, e.id) * gearRetention(e.id, boss);
     if (boss) p *= attempts;
@@ -199,9 +201,9 @@ export function dropChances(def) {
     const p = Math.min(1, m.p);
     return { ...m, chance: 1 - (1 - p) ** Math.floor(rolls) * (1 - (rolls % 1) * p) };
   });
-  if (boss) for (const { id, chance } of def.trophyDrops || []) out.push({ id, chance, min: 1, max: 1 });
-  if (boss) for (const { id, qty } of def.victoryDrops || []) out.push({ id, chance: 1, min: qty, max: qty, always: true });
-  for (const a of def.alwaysDrop || []) out.push({ id: a.id, chance: 1, min: a.min || 1, max: a.max || 1, always: true });
+  if (boss) for (const { id, chance } of def.trophyDrops || []) if (eligible(id)) out.push({ id, chance, min: 1, max: 1 });
+  if (boss) for (const { id, qty } of def.victoryDrops || []) if (eligible(id)) out.push({ id, chance: 1, min: qty, max: qty, always: true });
+  for (const a of def.alwaysDrop || []) if (eligible(a.id)) out.push({ id: a.id, chance: 1, min: a.min || 1, max: a.max || 1, always: true });
   return out.sort((a, b) => b.chance - a.chance || getItem(a.id).name.localeCompare(getItem(b.id).name));
 }
 
@@ -218,7 +220,10 @@ export const dropPercent = (chance) => `${Math.round(chance * 1000) / 10}%`;
 /** What a creature drops: its loot table, your class's gear, champion gear
  *  and a boss's signature weapons. */
 function creatureLoot(game, id, d) {
+  const tier = lootTier(rewardLevel(d), d.boss);
   const loot = {
+    gearLimit: Math.min(tier, HIGH_TIERS.at(-1).level),
+    qualityLimit: QUALITY[QUALITY_ORDER.findLast(key => DROP_QUALITY_TIERS[key] <= tier)]?.label,
     drops: dropChances(d),
     classDrops: game?.jobClass ? (d.boss ? classEquipmentDrops(id, game.jobClass) : championClassEquipmentDrops(d, game.jobClass)) : [],
     championDrops: championGearDrops(d),

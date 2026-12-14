@@ -31,6 +31,13 @@ const _raw = { x: 0, y: 0 };   // scratch for _tickTimers (no new object per cha
 // weight are as good as settled, and are landed on exactly 0 (see _tickTimers).
 const SETTLED = 1e-6;
 
+// Shared with quiet background replay. A resting body's frame update is
+// exactly a no-op. NPC-specific spawn, cast and death timers run separately.
+export function characterAtRest(c) {
+  return !c.moving && c._offOn && c.animMove === 0 && c._offX === 0 && c._offY === 0 && !c.path.length
+    && !(c.hurt > 0) && !(c.swing > 0) && !(c.knock > 0) && !(c.turnT > 0) && !(c.strikeWait > 0);
+}
+
 export class Character {
   constructor(x, y) {
     this.x = x;   // current tile
@@ -95,9 +102,10 @@ export class Character {
   /** Pixel offset the body is drawn at. It glides toward _rawOffset over a few
    *  frames, so a swing cut short by the next one (fast attackers) or a change
    *  of target never makes the sprite jump. */
-  renderOffset() {
-    if (!this._offOn) return this._rawOffset();
-    return { x: this._offX, y: this._offY };
+  renderOffset(out = {}) {
+    if (!this._offOn) return this._rawOffset(out);
+    out.x = this._offX; out.y = this._offY;
+    return out;
   }
 
   /** Swing progress 0..1 while an attack animation plays, else -1. */
@@ -205,8 +213,7 @@ export class Character {
     // At rest (standing still, every timer run down, the drawn offset and walk
     // weight settled at 0) a frame changes nothing, so skip it: most of the
     // monsters around you stand like this most of the time.
-    if (!this.moving && this._offOn && this.animMove === 0 && this._offX === 0 && this._offY === 0 && !this.path.length
-      && !(this.hurt > 0) && !(this.swing > 0) && !(this.knock > 0) && !(this.turnT > 0) && !(this.strikeWait > 0)) return;
+    if (characterAtRest(this)) return;
     this._tickTimers(dt);
     if (!this.moving) {
       if (this.path.length) this._beginStep();
@@ -252,13 +259,14 @@ export class Character {
    *  tiles makes an entity briefly walk backwards (visible chase jitter). */
   stepTile() { return this.moving ? { x: this.tx, y: this.ty } : { x: this.x, y: this.y }; }
 
-  /** Pixel centre for rendering (interpolated mid-step). */
-  renderCenter() {
+  /** Pixel centre for rendering (interpolated mid-step). Callers keeping a
+   *  snapshot omit out. A reused point must forget the previous tile's lift. */
+  renderCenter(out = {}) {
     const fx = this.x * TILE + TILE / 2;
     const fy = this.y * TILE + TILE / 2;
-    if (!this.moving) return onGround({ x: fx, y: fy });
-    const txp = this.tx * TILE + TILE / 2;
-    const typ = this.ty * TILE + TILE / 2;
-    return onGround({ x: lerp(fx, txp, this.progress), y: lerp(fy, typ, this.progress) });
+    out.x = this.moving ? lerp(fx, this.tx * TILE + TILE / 2, this.progress) : fx;
+    out.y = this.moving ? lerp(fy, this.ty * TILE + TILE / 2, this.progress) : fy;
+    if (out.lift) out.lift = 0;
+    return onGround(out);
   }
 }

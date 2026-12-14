@@ -1,4 +1,5 @@
 import { getItem } from '../data/items.js';
+import { DROP_QUALITY_TIERS } from '../data/combatDrops.js';
 
 // Drop rarity, MapleStory style: rarer drops glow in their colour, shoot a
 // light beam, linger a moment before flying to the pack, and get their own sound.
@@ -89,8 +90,15 @@ export function qualityKey(step) {
   return step >= 10 ? 'mythic' : step >= 5 ? 'legendary' : step >= 3 ? 'epic' : step >= 2 ? 'superior' : 'fine';
 }
 /** Roll the quality of a new copy: a QUALITY key, or null for a plain copy. */
-export function rollQuality(source = 'normal', rand = Math.random) {
-  return qualityKey(rollQualityStep(source, rand));
+export function rollQuality(source = 'normal', rand = Math.random, tier = Infinity) {
+  const rolled = rollQualityStep(source, rand);
+  // Preserve the roll, capping its result without a second chance. A lucky
+  // first fight cannot grant a Mythic copy even of an entry-level item.
+  for (let i = QUALITY_ORDER.length - 1; i >= 0; i--) {
+    const key = QUALITY_ORDER[i];
+    if (rolled >= QUALITY[key].step && tier >= DROP_QUALITY_TIERS[key]) return key;
+  }
+  return null;
 }
 
 export const canCraftQuality = (item) => !!item?.equip && !item.stackable && !item.tool;

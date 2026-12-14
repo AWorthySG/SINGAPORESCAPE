@@ -42,7 +42,8 @@ function peekNearby(renderer, ox, oy, objects) {
 function bagSelection(ui, desktop, blocked) {
   const bag = ui.el.inventory;
   let anchor, lastClick;
-  const slot = i => !ui._invCells?.[i]?.hidden && ui.game.inventory.slotAt(i);
+  // A filtered match may be several screens away and have no mounted button.
+  const slot = i => (ui._invMatches?.[i] ?? !ui._invCells?.[i]?.hidden) && ui.game.inventory.slotAt(i);
   function select(lo, hi, append) {
     const ids = append && ui._bagSelection || new Set();
     for (let i = lo; i <= hi; i++) {

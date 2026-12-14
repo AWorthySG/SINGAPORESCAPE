@@ -1,3 +1,5 @@
+import { requestGameFrame } from '../core/loop-controller.js';
+
 // Long item grids (the bank's hundreds of slots) kept between redraws.
 // Every withdraw or deposit redraws the open window; rebuilding a few hundred
 // slots each time meant new elements, new listeners and a fresh layout and
@@ -35,6 +37,131 @@ export function placeSlots(grid, cells) {
     if (c === at) at = at.nextSibling;
     else grid.insertBefore(c, at);
   }
+}
+
+// The Bag has square buttons and an unlimited number of rows. Leave three
+// extra rows on each side of the scrollport. Keep native Tab order across
+// gaps by retaining both ends and the enabled neighbours of the focused
+// button. A press can also outlive a scroll, especially on a touch screen.
+export function bagPositions(order, slots, start, end, focused, pressed) {
+  const positions = [];
+  for (let i = start; i < end; i++) positions.push(i);
+  const pin = i => {
+    if (i >= 0 && i < order.length && (i < start || i >= end) && !positions.includes(i)) positions.push(i);
+  };
+  const enabled = (i, step) => {
+    while (i >= 0 && i < order.length && !slots[order[i]]) i += step;
+    pin(i);
+  };
+  enabled(0, 1);
+  enabled(order.length - 1, -1);
+  if (focused >= 0) {
+    pin(focused);
+    enabled(focused - 1, -1);
+    enabled(focused + 1, 1);
+  }
+  pin(pressed);
+  return positions.sort((a, b) => a - b);
+}
+
+/** Follow the actual responsive CSS columns and independent panel/window
+ *  scrollports. The ordered list is refreshed by inventory changes only.
+ *  Scrolling touches just the mounted subset, with no item search or sort. */
+export function watchBagWindow(root, grid, visible, paint) {
+  if (!root || !grid.getBoundingClientRect || typeof ResizeObserver !== 'function' ||
+      typeof getComputedStyle !== 'function' || typeof requestAnimationFrame !== 'function') return null;
+  let order, slots, layout, last, pressed, sample, queued = false, closed = false;
+  const doc = grid.ownerDocument;
+  function measure() {
+    const style = getComputedStyle(grid);
+    // CSS Grid exposes the resolved pixel tracks, even before any buttons
+    // are placed. Fall back to normal flow if the browser cannot resolve them.
+    const tracks = (style.gridTemplateColumns || '').split(/\s+/);
+    if (!tracks.every(t => t.endsWith('px') && parseFloat(t) > 0)) return null;
+    const width = Math.max(...tracks.map(parseFloat)), gap = parseFloat(style.rowGap);
+    if (width < 44 || !Number.isFinite(gap)) return null;
+    return { columns: tracks.length, height: width, pitch: width + gap };
+  }
+  function position(button) {
+    if (!button || button.parentNode !== grid || !Number.isInteger(button._slotIndex)) return -1;
+    return order[button._bagAt] === button._slotIndex ? button._bagAt : order.indexOf(button._slotIndex);
+  }
+  function draw(refresh = false) {
+    if (closed || !order || !root.contains(grid) || !visible()) return;
+    const viewport = root.clientHeight;
+    if (layout === undefined) layout = measure();
+    if (!layout || !viewport || order.length <= 48) {
+      if (refresh || last !== null) {
+        last = null;
+        grid.style.gridTemplateRows = '';
+        paint(order, null, 0, true);
+      }
+      return;
+    }
+    const { columns, height, pitch } = layout;
+    const rect = root.getBoundingClientRect();
+    const scale = rect.height / root.offsetHeight || 1;
+    const offset = (rect.top - grid.getBoundingClientRect().top) / scale + root.clientTop;
+    const rows = Math.ceil(order.length / columns);
+    const first = Math.max(0, Math.min(rows - Math.ceil(viewport / pitch), Math.floor(offset / pitch)) - 3);
+    const end = Math.max(0, Math.min(rows, Math.ceil((offset + viewport) / pitch) + 3));
+    const focused = position(doc.activeElement), held = position(pressed);
+    if (!refresh && last && layout === last.layout && first === last.first && end === last.end &&
+        focused === last.focused && held === last.held) return;
+    last = { layout, first, end, focused, held };
+    const positions = bagPositions(order, slots, first * columns, Math.min(end * columns, order.length), focused, held);
+    // Fixed tracks preserve the full scrollbar and the exact row of a
+    // currently focused button, even after a jump to the other end.
+    const tracks = `repeat(${rows}, ${height}px)`;
+    if (grid.style.gridTemplateRows !== tracks) grid.style.gridTemplateRows = tracks;
+    paint(order, positions, columns, refresh);
+    // A menu-size preference can change the number of columns without
+    // resizing either container. The pinned first item changes width then.
+    if (sample !== grid.firstElementChild) {
+      if (sample) observer.unobserve(sample);
+      sample = grid.firstElementChild;
+      if (sample) observer.observe(sample);
+    }
+  }
+  function schedule() {
+    if (queued || closed) return;
+    queued = true;
+    requestGameFrame(() => { queued = false; draw(); });
+  }
+  function resize() { layout = undefined; schedule(); }
+  const observer = new ResizeObserver(resize);
+  observer.observe(root);
+  observer.observe(grid);
+  function press(e) { pressed = e.target.closest?.('.inv-slot'); }
+  function release() { if (pressed) { pressed = null; schedule(); } }
+  function tab(e) { if (e.key === 'Tab' && queued) draw(); }
+  root.addEventListener('scroll', schedule, { passive: true });
+  grid.addEventListener('keydown', tab);
+  grid.addEventListener('focusin', schedule);
+  grid.addEventListener('focusout', schedule);
+  grid.addEventListener('pointerdown', press, true);
+  doc.addEventListener('pointerup', release, true);
+  doc.addEventListener('pointercancel', release, true);
+  return {
+    root,
+    update(indices, items) {
+      order = indices;
+      slots = items;
+      draw(true);
+    },
+    close() {
+      closed = true;
+      observer.disconnect();
+      root.removeEventListener('scroll', schedule);
+      grid.removeEventListener('keydown', tab);
+      grid.removeEventListener('focusin', schedule);
+      grid.removeEventListener('focusout', schedule);
+      grid.removeEventListener('pointerdown', press, true);
+      doc.removeEventListener('pointerup', release, true);
+      doc.removeEventListener('pointercancel', release, true);
+      grid.style.gridTemplateRows = '';
+    },
+  };
 }
 
 const contents = new WeakMap(), viewports = new WeakMap();

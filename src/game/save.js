@@ -355,7 +355,7 @@ export function uploadFields(raw) {
 function cancelAutosave() {
   const job = pendingAutosave;
   pendingAutosave = null;
-  job?.cancel();
+  job?.cancel?.();
 }
 
 function writeAutosave(game, expected) {
@@ -377,14 +377,14 @@ function sampleCost(game, ms) {
 }
 
 let checkpointWorker = null;
-let encodedSlots = null;
+let encodedSections = null;
 let retryAt = 0, retryDelay = 0;
 function stopWorker() {
   if (checkpointWorker) {
     checkpointWorker.onmessage = checkpointWorker.onerror = checkpointWorker.onmessageerror = null;
     checkpointWorker.terminate();
   }
-  checkpointWorker = encodedSlots = null;
+  checkpointWorker = encodedSections = null;
 }
 
 function reportWorker(game, state, delay = 0) {
@@ -426,6 +426,45 @@ function sameSlots(a, b) {
   return true;
 }
 
+// Restrict reuse to the detached slot copies and long lists of primitive
+// IDs. Never retain live quest, collection, gear or learning objects here.
+function sameIds(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (typeof a[i] !== 'string' || a[i] !== b[i]) return false;
+  return true;
+}
+
+function reusableSections(data, owner, id) {
+  const values = { bank: data.bank, inventory: data.inventory };
+  for (const key of ['achievements', 'zonesVisited', 'seenRegions', 'stationsFound']) {
+    if (data[key].length >= 32) values[key] = data[key];
+  }
+  const d = data.discovery;
+  if (d && Object.keys(d).length === 3 && Array.isArray(d.items) && Array.isArray(d.places) &&
+      Array.isArray(d.claimed) && d.items.length + d.places.length + d.claimed.length >= 32) {
+    values.discovery = d;
+  }
+  const cache = Object.keys(values);
+  const keys = [];
+  if (encodedSections?.owner === owner) {
+    for (const key of cache) {
+      const before = encodedSections.values[key], current = values[key];
+      if (!before) continue;
+      const same = key === 'inventory' || key === 'bank' ? before === current :
+        key === 'discovery' ? sameIds(d.items, before.items) && sameIds(d.places, before.places) &&
+          sameIds(d.claimed, before.claimed) : sameIds(current, before);
+      if (!same) continue;
+      keys.push(key);
+      data[key] = undefined; // preserve the key's position in the worker output
+    }
+  }
+  return { cache, next: { owner, id, values }, reuse: keys.length ? { id: encodedSections.id, keys } : null };
+}
+
+function fallbackCheckpoint(job, expected) {
+  if (writeAutosave(job.game, expected)) job.afterSave?.();
+}
+
 // Capture the mutable world at a single instant. postMessage detaches a copy
 // before returning. The worker writes the journal, then we publish the exact
 // bytes to the slot used by signed-in and legacy clients.
@@ -450,20 +489,12 @@ function queueCheckpoint(job) {
     const id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random();
     const data = captureSnapshot(game, true);
     const summary = uploadSummary(data);
-    const slots = { id, bank: data.bank, inventory: data.inventory };
-    const keys = [];
-    if (encodedSlots) {
-      for (const key of ['bank', 'inventory']) {
-        if (slots[key] !== encodedSlots[key]) continue;
-        keys.push(key);
-        data[key] = undefined; // keep its place in this snapshot's key order
-      }
-    }
+    const sections = reusableSections(data, owner, id);
     const retry = () => {
       if (pendingAutosave !== job) return;
       cancelAutosave();
       delayWorker(game);
-      if (!game.pendingStyleChoice) writeAutosave(game, { base, owner });
+      if (!game.pendingStyleChoice) fallbackCheckpoint(job, { base, owner });
     };
     job.sending = true;
     job.cancel = () => { clearTimeout(timer); stopWorker(); };
@@ -487,18 +518,19 @@ function queueCheckpoint(job) {
           if (store.getItem(SYNC_KEY) !== sync) {
             // An upload was acknowledged while the worker ran. Start from
             // the newly agreed revision with a fresh, consistent snapshot.
-            encodedSlots = null;
-            autosave(game, false);
+            encodedSections = null;
+            if (job.switching) saveSwitchCheckpoint(game, job);
+            else autosave(game, false);
             return;
           }
           store.setItem(SAVE_KEY, result.raw);
           acceptText(result.raw);
           uploadRecord = { raw: result.raw, ...summary };
-          encodedSlots = slots;
+          encodedSections = sections.next;
           reportWorker(game, retryDelay ? 'recovered' : 'active');
           retryAt = retryDelay = 0;
         } catch {
-          encodedSlots = null;
+          encodedSections = null;
           warnOnFailure(game, false);
           return;
         } finally {
@@ -507,6 +539,7 @@ function queueCheckpoint(job) {
         if (result.staged) {
           try { thread.postMessage({ done: true, owner, id }); } catch { stopWorker(); }
         }
+        job.afterSave?.();
         if (job.again) autosave(game, false);
       };
       // Serialise final writes across tabs when Web Locks are available.
@@ -518,7 +551,7 @@ function queueCheckpoint(job) {
       } catch { publish(); }
     };
     timer = setTimeout(retry, 2500);
-    thread.postMessage({ id, owner, base, data, sync, reuse: keys.length ? { id: encodedSlots.id, keys } : null });
+    thread.postMessage({ id, owner, base, data, sync, cache: sections.cache, reuse: sections.reuse });
     sampleCost(game, saveClock() - start);
     return true;
   } catch {
@@ -534,12 +567,12 @@ function queueCheckpoint(job) {
 export function autosave(game, first) {
   if (game.awaySimulation || savesSuppressed || game.pendingStyleChoice) return;
   // Replaying missed time can cross many autosave ticks in a few frames.
-  // Finish and a second blur both write a fresh checkpoint. Leave actual
+  // Finish and a second blur both request fresh checkpoints. Leave actual
   // background play, the first save and explicit saves on the immediate path.
   if (!first && game.replayingOnReturn) return;
   if (!first && game.backgroundSaveBatch) {
     // The hidden timer publishes the latest state after this slice. A
-    // second blur, page close or finished replay still saves immediately.
+    // second blur, page close or finished replay owns its own checkpoint.
     game.backgroundSaveBatch.write = writeAutosave;
     return;
   }
@@ -552,13 +585,32 @@ export function autosave(game, first) {
     if (pendingAutosave.sending) pendingAutosave.again = true;
     return;
   }
-  const job = { game };
+  scheduleCheckpoint({ game });
+}
+
+// A visible window losing focus can start encoding straight away. On
+// return, take the latest snapshot outside the first interactive frame.
+// A real hide or close always has a synchronous way to pre-empt either.
+export function saveSwitchCheckpoint(game, { blur = false, afterSave } = {}) {
+  if (game.awaySimulation || savesSuppressed || game.pendingStyleChoice) return;
+  cancelAutosave();
+  scheduleCheckpoint({ game, switching: true, blur, afterSave }, blur);
+}
+
+export function switchSavePending(game) {
+  return pendingAutosave?.game === game && pendingAutosave.switching === true;
+}
+
+function scheduleCheckpoint(job, immediate = false) {
+  pendingAutosave = job;
   const commit = () => {
     if (pendingAutosave !== job) return;
     if (queueCheckpoint(job)) return;
     pendingAutosave = null;
-    writeAutosave(game);
+    fallbackCheckpoint(job);
   };
+  if (immediate || typeof window === 'undefined' || typeof window.setTimeout !== 'function' ||
+      typeof window.clearTimeout !== 'function') return commit();
   if (typeof window.requestIdleCallback === 'function' && typeof window.cancelIdleCallback === 'function') {
     // Idle callbacks can arrive with only a fraction of a frame left.
     // Use the last few writes to estimate room, with one fixed deadline
@@ -579,7 +631,6 @@ export function autosave(game, first) {
     const id = window.setTimeout(commit, 0);
     job.cancel = () => window.clearTimeout(id);
   }
-  pendingAutosave = job;
 }
 
 /** true when saved, false when storage failed (full or blocked), and null when

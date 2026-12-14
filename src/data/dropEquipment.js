@@ -1,22 +1,65 @@
 import { ACCESSORY_STYLE, COMBAT_METALS, ITEMS, wearLevel } from './items.js';
-import { AWORTHY_EQUIPMENT, HIGH_TIERS, highGearId } from './aworthyEquipment.js';
+import { AWORTHY_CREST, AWORTHY_EQUIPMENT, AWORTHY_WEAR_LEVEL, HIGH_TIERS, highGearId } from './aworthyEquipment.js';
 import { fieldGearId } from './fieldMaterials.js';
 
 import { lootTier, lootUnlock } from './combatDrops.js';
 
+// A supply on a shared table can outclass the equipment from the same
+// kill. Keep the quantity and weight of ordinary supplies by substituting
+// the best permitted material in the same family. Rare rolls never reroll.
+const supplyTiers = new Map();
+const supplyTracks = new Map();
+function supplies(entries) {
+  const track = entries.filter(([id]) => ITEMS[id]);
+  for (const [id, tier] of track) {
+    supplyTracks.set(id, track);
+    supplyTiers.set(id, tier);
+  }
+}
+const metalPower = new Map(COMBAT_METALS.map(metal => [metal, wearLevel(metal + '_sword')]));
+metalPower.set('empyrean', 400);
+for (const suffix of ['_arrow', '_rounds', '_bar']) {
+  supplies([...metalPower].map(([metal, level]) => [metal + suffix, level]));
+}
+supplies([['copper_ore', 1], ['iron_ore', 1], ['coal', 5], ['mithril_ore', 20], ['adamantite_ore', 30],
+  ['runite_ore', 40], ['obsidian_shard', 80], ['orichalcum_ore', 100], ['raw_jade', 130], ['starmetal_ore', 170],
+  ['celestial_crystal', 220], ['eternal_ore', 300], ['empyrean_ore', 400]]);
+supplies([['sapphire', 5], ['emerald', 20], ['ruby', 40], ['diamond', 80]]);
+supplies([['mind_rune', 1], ['chaos_rune', 15], ['death_rune', 35], ['blood_rune', 55]]);
+supplies([['air_rune', 1], ['nature_rune', 15]]);
+for (const tier of HIGH_TIERS) supplyTiers.set(tier.material, tier.level);
+supplyTiers.set(AWORTHY_CREST, AWORTHY_WEAR_LEVEL);
+
+export function supplyAtLevel(id, tier) {
+  if ((supplyTiers.get(id) || 1) <= tier) return id;
+  return supplyTracks.get(id)?.findLast(([, needed]) => needed <= tier)?.[0];
+}
+
 // Many accessories have no equip requirement. Use the same power band as
 // accessoriesFor even on authored and rare tables, including fitted copies.
+const equipmentTiers = new Map();
 function equipmentPower(id) {
+  const cached = equipmentTiers.get(id);
+  if (cached !== undefined) return cached;
   const item = ITEMS[id];
   if (!item?.equip || item.tool || item.stackable) return 1;
-  const power = ACCESSORY_STYLE[item.fieldBase || id]?.[1] || 0;
-  return Math.max(wearLevel(id), (power - 3) * 12);
+  const base = item.fieldBase || id;
+  const power = ACCESSORY_STYLE[base]?.[1] || 0;
+  // Named variants can have an earlier skill unlock than their metal or
+  // inherit a signature's older skill requirement. Respect the higher tier.
+  const design = ITEMS[base]?.signature?.base || base;
+  const material = metalPower.get(design.split('_', 1)[0]) || 1;
+  const tier = Math.max(wearLevel(id), wearLevel(design), material, (power - 3) * 12);
+  equipmentTiers.set(id, tier);
+  return tier;
 }
 
 export function minimumDropLevel(id, boss = false) {
+  if (ITEMS[id]?.aworthy) return Infinity;
+  if (supplyTiers.has(id)) return lootUnlock(supplyTiers.get(id), boss);
   if (!ITEMS[id]?.equip) return 1;
-  const tier = equipmentPower(id);
-  return Math.max(wearLevel(id), lootUnlock(tier, boss));
+  if (ITEMS[id].tool || ITEMS[id].stackable) return wearLevel(id);
+  return lootUnlock(equipmentPower(id), boss);
 }
 
 // Applied only after a piece has been selected. A miss never rerolls
@@ -38,10 +81,10 @@ export function gearRetention(id, boss = false) {
 const tracks = new Map();
 const peers = new Map();
 function track(ids) {
-  const ordered = ids.filter((id) => ITEMS[id]?.equip).sort((a, b) => wearLevel(a) - wearLevel(b));
+  const ordered = ids.filter((id) => ITEMS[id]?.equip).sort((a, b) => equipmentPower(a) - equipmentPower(b));
   for (const id of ordered) {
     tracks.set(id, ordered);
-    const tied = ordered.filter((other) => wearLevel(other) === wearLevel(id));
+    const tied = ordered.filter((other) => equipmentPower(other) === equipmentPower(id));
     if (tied.length > 1) peers.set(id, tied);
   }
 }
@@ -83,15 +126,19 @@ export function gearAtLevel(id, level) {
       .sort((a, b) => equipmentPower(b) - equipmentPower(a))[0];
   }
   const ladder = tracks.get(id);
-  if (!ladder) return wearLevel(id) <= level ? id : null;
-  const best = ladder.findLast((piece) => wearLevel(piece) <= level);
+  if (!ladder) return equipmentPower(id) <= level ? id : null;
+  const best = ladder.findLast((piece) => equipmentPower(piece) <= level);
   // Preserve a named alternative at the same level (e.g. bronze and iron).
-  return best && wearLevel(best) === wearLevel(id) ? id : best;
+  return best && equipmentPower(best) === equipmentPower(id) ? id : best;
 }
 
 export function equipmentTable(table, level) {
   return table.flatMap((row) => {
-    if (!ITEMS[row.id]?.equip) return [row];
+    if (!ITEMS[row.id]?.equip) {
+      if (row.nothing || !supplyTiers.has(row.id)) return [row];
+      const supply = supplyAtLevel(row.id, level);
+      return !supply ? [{ nothing: true, weight: row.weight }] : [supply === row.id ? row : { ...row, id: supply }];
+    }
     const id = gearAtLevel(row.id, level);
     if (!id || equipmentPower(id) > level) return [];
     // Keep both bronze and iron in circulation, and both level 20 staves.

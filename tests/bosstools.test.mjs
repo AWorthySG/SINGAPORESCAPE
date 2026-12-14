@@ -30,13 +30,17 @@ test('boss tools follow the gathering requirements from iron through eternal', (
   assert.ok(BOSS_TOOL_CHANCE > 0.2 && BOSS_TOOL_CHANCE < 0.6);
 });
 
-test('a starter boss only rolls tools when scaled up to an eligible level', () => {
+test('scaling a starter boss cannot unlock high-level tools', () => {
   const boss = { def: { boss: true, level: 59, tierLevel: 30 } };
   setBossToolRand(() => 0);
   assert.equal(bossToolDrop(boss), null);
   boss.def.scaledTo = 60;
-  assert.deepEqual(bossToolDrop(boss), ['iron_axe', 1, 'epic']);
+  assert.equal(bossToolDrop(boss), null);
   boss.def.scaledTo = 16000;
+  assert.equal(bossToolDrop(boss), null);
+  boss.def.level = 60;
+  assert.deepEqual(bossToolDrop(boss), ['iron_axe', 1, 'epic']);
+  boss.def.level = 16000;
   assert.deepEqual(bossToolDrop(boss), ['eternal_axe', 1, 'epic']);
   setBossToolRand(() => BOSS_TOOL_CHANCE);
   assert.equal(bossToolDrop(boss), null);

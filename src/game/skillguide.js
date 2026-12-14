@@ -684,6 +684,7 @@ function bossClassGear() {
     for (const cls of CLASSES) {
       for (const base of classGearOptions(cls.id, level)) {
         const id = def.fieldParent ? fieldGearId(base) : base;
+        if (minimumDropLevel(id, true) > def.level) continue;
         if (!byItem.has(id)) byItem.set(id, new Set());
         byItem.get(id).add(cls.id);
       }

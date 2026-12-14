@@ -18,7 +18,8 @@ import { TILE } from './config.js';
 import { PerformanceStats } from './core/performanceStats.js';
 import { trimArtCaches, artCacheStats } from './render/artCache.js';
 import { routeStats } from './engine/navigation.js';
-import { beginBackgroundSaves, saveGame, savesAreSuppressed, suppressSaves, watchForImports } from './game/save.js';
+import { beginBackgroundSaves, saveGame, savesAreSuppressed, saveSwitchCheckpoint, suppressSaves,
+  switchSavePending, watchForImports } from './game/save.js';
 import { handOff, welcomeBack } from './ui/awayPlay.js';
 import { canHandOff, initAutoAway, installAutoAway } from './ui/autoAway.js';
 import { installScreenWake } from './ui/screenAwake.js';
@@ -568,6 +569,7 @@ game.bus.on('storyscene', redraw);
 
 let playFrom = -1;
 let nextQuietDraw = 0;
+let previousActiveDraw = false;
 function frame(gameTime, dt, elapsed, stamp) {
   if (background.running) return;
   ui.pollController?.(movepad, !title.active);
@@ -696,12 +698,15 @@ function frame(gameTime, dt, elapsed, stamp) {
     if (!title.active && game.tickCount !== bossFxTick && !bossFxAsked()) { bossFxTick = game.tickCount; if (bossFxDue(game)) preloadBossFx(); }
     // Let decoration go before lowering resolution, and recover both only
     // after the game's work and its frame intervals have settled.
-    if (judge && drewWorld && !conserving && !game.photoMode) {
+    const activeDraw = judge && !conserving && !game.photoMode;
+    if (activeDraw && drewWorld) {
       const work = now() - t;
       let loadingSpike = false;
       if (drawInterval > 0 && drawInterval <= 1000) {
-        stats.frame(p1 - p0, p3 - p2);
         loadingSpike = stats.hitches.sample(game, renderer._npcsInView?.length ?? 0, drawInterval, p1 - p0, p3 - p2, worldInCombat, p3);
+        // Both ends of a trend interval must be active, including when
+        // unlimited refresh and a deliberately quiet backdrop share rate 0.
+        stats.frame(p1 - p0, p3 - p2, previousActiveDraw && !returningFrame ? drawInterval : 0, rate);
       }
       cadence.record(game, gameTime, drawInterval, work, loadingSpike);
       if (!loadingSpike) {
@@ -709,6 +714,7 @@ function frame(gameTime, dt, elapsed, stamp) {
         setTrim(governor.frame(work, t, rate ? drawInterval : elapsed));
       }
     }
+    if (drewWorld) previousActiveDraw = activeDraw && !returningFrame;
     if (ph) {
       if (!animated || title.active || quiet || backdrop) ph.resetFrameGap();
       else if (drewWorld) ph.frame(t, p1 - p0, p3 - p2);   // leave the readout's own work out of the timing
@@ -723,10 +729,15 @@ let frameErrorLogged = false;
 let endBackgroundSaves;
 let awayFrame = null;
 let returning = null;
-function checkpoint(deferUpload = false) {
+function checkpoint(deferUpload = false, urgent = false) {
   if (game.pendingStyleChoice || savesAreSuppressed()) return;
   game.collectLoot(true);
-  if (saveGame(game) && !loop.active && !deferUpload) cloudSync.flushOnLeave();
+  const afterSave = () => {
+    if (!loop.active && !deferUpload && sessionCurrent()) cloudSync.flushOnLeave();
+  };
+  if (!urgent && !document.hidden && (loop.active || loop.reason === 'blur')) {
+    saveSwitchCheckpoint(game, { blur: !loop.active, afterSave });
+  } else if (saveGame(game)) afterSave();
 }
 function resumePresentation(replayMs = 0, replayWorkMs = 0) {
   catchup.hide();
@@ -815,8 +826,16 @@ loop.onBackgroundChange = (away) => {
     background.leave();
   }
 };
+// Blur can precede a hide, freeze or navigation without another onPause.
+// Do not rely on an idle callback, worker or publish lock surviving it.
+function flushSwitchCheckpoint() {
+  if (switchSavePending(game)) checkpoint(false, true);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSwitchCheckpoint(); });
+document.addEventListener('freeze', flushSwitchCheckpoint);
 window.addEventListener('pagehide', (event) => {
   if (!event.persisted) background.finish();
+  flushSwitchCheckpoint();
 });
 loop.onResume = () => {
   ui.refreshScreenWake?.();

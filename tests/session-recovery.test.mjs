@@ -5,7 +5,7 @@ import { Game } from '../src/game/game.js';
 import { SAVE_KEY } from '../src/config.js';
 import { ACCOUNT_OWNER_KEY, SYNC_KEY } from '../src/game/accountsave.js';
 import { CloudSync, ACCOUNT_KEY } from '../src/game/cloud.js';
-import { autosave, saveGame, snapshot, suppressSaves } from '../src/game/save.js';
+import { autosave, saveGame, saveSwitchCheckpoint, snapshot, suppressSaves, switchSavePending } from '../src/game/save.js';
 
 function install(t, key, value) {
   const original = Object.getOwnPropertyDescriptor(globalThis, key);
@@ -120,4 +120,81 @@ test('the cloud timer avoids reading a large save during cooldown', t => {
   const reads = t.mock.method(localStorage, 'getItem');
   assert.equal(sync.tick(), false);
   assert.equal(reads.mock.calls.some(call => call.arguments[0] === SAVE_KEY), false);
+});
+
+function switching(t) {
+  const sessionState = session(t);
+  const workers = [];
+  let runIdle;
+  install(t, 'performance', { now: () => 1000000 });
+  install(t, 'navigator', {});
+  install(t, 'window', {
+    setTimeout, clearTimeout,
+    requestIdleCallback(fn) { runIdle = fn; return 1; },
+    cancelIdleCallback() { runIdle = null; },
+  });
+  install(t, 'Worker', class {
+    constructor() { workers.push(this); }
+    postMessage(message) { this.message = structuredClone(message); }
+    terminate() { this.stopped = true; }
+  });
+  assert.equal(saveGame(sessionState.game), true);
+  return { ...sessionState, workers, commitIdle: () => runIdle({ didTimeout: true }) };
+}
+
+test('an emergency save supersedes a blur worker and the return snapshot reads the latest progress', t => {
+  const { game, read, data, workers, commitIdle } = switching(t);
+  let uploads = 0;
+  game.playMs = 10;
+  saveSwitchCheckpoint(game, { blur: true, afterSave: () => uploads++ });
+  const [first] = workers;
+  const late = first.onmessage;
+  assert.equal(switchSavePending(game), true);
+  game.playMs = 20;
+  assert.equal(saveGame(game), true);
+  assert.equal(switchSavePending(game), false);
+  late({ data: { id: first.message.id, raw: JSON.stringify(first.message.data) } });
+  assert.equal(read().playMs, 20);
+  assert.equal(uploads, 0);
+  saveSwitchCheckpoint(game);
+  assert.equal(workers.length, 1);
+  game.playMs = 30;
+  commitIdle();
+  const second = workers[1];
+  assert.equal(second.message.data.playMs, 30);
+  data.set(ACCOUNT_OWNER_KEY, 'another-player');
+  second.onmessage({ data: { id: second.message.id, raw: JSON.stringify(second.message.data) } });
+  assert.equal(read().playMs, 20);
+});
+
+test('worker checkpoints reuse exact milestone and discovery lists and detect same-size replacements', async t => {
+  const { game, workers, read } = switching(t);
+  const ids = Array.from({ length: 64 }, (_, i) => 'entry-' + i);
+  game.achievements = new Set(ids);
+  game.discovery.items = new Set(ids);
+  let reply;
+  install(t, 'self', { postMessage(message) { reply = message; } });
+  install(t, 'indexedDB', undefined);
+  await import('../workers/save-checkpoint.js?switch');
+  async function publish() {
+    saveSwitchCheckpoint(game, { blur: true });
+    const [worker] = workers;
+    await self.onmessage({ data: worker.message });
+    worker.onmessage({ data: reply });
+    return worker.message;
+  }
+  const first = await publish();
+  const repeated = await publish();
+  assert.equal(repeated.reuse.id, first.id);
+  assert.ok(repeated.reuse.keys.includes('achievements'));
+  assert.ok(repeated.reuse.keys.includes('discovery'));
+  assert.deepEqual(read().discovery, game.discovery.serialize());
+  game.achievements.delete(ids[0]);
+  game.achievements.add('new-achievement');
+  game.discovery.items = new Set([...game.discovery.items].filter(id => id !== ids[0]).concat('new-item'));
+  const latest = await publish();
+  assert.ok(!latest.reuse.keys.includes('achievements'));
+  assert.ok(!latest.reuse.keys.includes('discovery'));
+  assert.deepEqual(read().achievements, [...game.achievements]);
+  assert.deepEqual(read().discovery, game.discovery.serialize());
 });
