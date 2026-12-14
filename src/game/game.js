@@ -1203,6 +1203,9 @@ export class Game {
     if (dmg > 0 && !opts.text && (entity === this.player || opts.critX)) {
       this.bus.emit('hit', { player: entity === this.player, dmg, maxHp: entity === this.player ? this.maxHp() : entity?.maxHp, critX: opts.critX || 0 });
     }
+    // Log every hit, including during replay. Skip constructing, scanning and
+    // merging floating numbers while there is no scene to display them in.
+    if (this.skipPresentation) return;
     // A sweep across the crowd shares a single number beside the locked foe.
     // Ongoing damage has its own number, away from direct hits and incoming blows.
     const target = this.player.target;
@@ -1298,6 +1301,7 @@ export class Game {
   /** A sweeping melee arc drawn over the target — gold for the player's fancy
    *  hits, red for a monster's telegraphed heavy blow. */
   _slash(target, color) {
+    if (this.skipPresentation) return;
     const c = target.renderCenter ? target.renderCenter() : target;
     const jobClass = target === this.player ? null : this.jobClass;
     // Thrusts leave a straight streak from the player through the target.
@@ -1554,14 +1558,17 @@ export class Game {
     }
     this._checkNightfall();
     this._checkGoldenHours();
+    const timeNpcs = this.performanceStats?.monster && !this.backgroundProgress && !globalThis.document?.hidden;
+    const npcStart = timeNpcs ? performance.now() : 0;
     this._tickWorldNpcs();
+    if (timeNpcs) this.performanceStats.monster(performance.now() - npcStart);
     if (this._retreatingFromAutoBattle && !this._driving && !this.player.isMoving && !this._inCombat()) {
       this._retreatingFromAutoBattle = false;
     }
     Mercs.flushAllies(this);
-    // Copy the roster only when a temporary actually needs removing.
-    if (this.hasTemps && this._npcIndex.sync().hasDeadTemporaries()) this.npcs = this.npcs.filter((n) => !(n.temporary && !n.alive));
-    if (this._worldBoss && !this._worldBoss.alive) { this.npcs = this.npcs.filter((n) => n !== this._worldBoss); this._worldBoss = null; }
+    // Remove spent summons together after every NPC has had its turn.
+    if (this.hasTemps) this._npcIndex.sync().removeDeadTemporaries();
+    if (this._worldBoss && !this._worldBoss.alive) { this._npcIndex.sync().remove(new Set([this._worldBoss])); this._worldBoss = null; }
     if (this.player.alive) this.updateRegion();
     this.world.tick();
     this._tickFarms();
@@ -2919,7 +2926,7 @@ export class Game {
   nearbyNpcs() {
     const index = this._npcIndex.sync();
     const p = this.player, px = Math.round(p.x), py = Math.round(p.y), c = this._near;
-    if (c && !index.foreign.length && !index.duplicates && c.tick === this.tickCount
+    if (c && !index.foreign.length && !index.duplicates && c.tick <= this.tickCount && this.tickCount - c.tick < AROUND_REFRESH_TICKS
       && c.rev === index.nearRevision && c.px === px && c.py === py) return c.list;
     const list = [];
     for (const n of this._npcsAround(index)) if (Math.abs(n.x - px) <= NEAR_RADIUS && Math.abs(n.y - py) <= NEAR_RADIUS) list.push(n);
@@ -3841,7 +3848,7 @@ export class Game {
     this.bus.emit('sfx', `atk:${this.weaponType() || 'whip'}`);
     const range = this.attackRange();
     const targets = mods.ability?.sweep
-      ? [npc, ...this.nearbyNpcs().filter((n) => n !== npc && n.alive && n.attackable && !n.temporary && n.hp > 0 && chebyshev(p.x, p.y, n.x, n.y) <= range && !this._aoeSpares(n))]
+      ? [npc, ...this._actionNpcs(p.x, p.y, range).filter((n) => n !== npc && n.alive && n.attackable && !n.temporary && n.hp > 0 && chebyshev(p.x, p.y, n.x, n.y) <= range && !this._aoeSpares(n))]
       : [npc];
     let total = 0, raw = 0;   // raw: the main target's damage before crits, for the ricochet
     for (const t of targets) {
@@ -3890,7 +3897,7 @@ export class Game {
     const ux = dx / len, uy = dy / len;
     const m = this.combatXpMult();
     const reach = len + RIFLE_PIERCE_TILES + RIFLE_PIERCE_WIDTH + 1;   // nothing further from you is on the line
-    for (const o of this.nearbyNpcs()) {
+    for (const o of this._actionNpcs(p.x, p.y, reach)) {
       if (Math.abs(o.x - p.x) > reach || Math.abs(o.y - p.y) > reach) continue;
       if (o === target || !o.alive || !o.attackable || o.ally || o.hp <= 0) continue;
       const ox = o.x - p.x, oy = o.y - p.y;
@@ -3924,7 +3931,7 @@ export class Game {
     const ux = dx / len, uy = dy / len;
     const hits = [];
     const reach = len + LONGBOW_PIERCE_TILES + LONGBOW_PIERCE_WIDTH + 1;   // nothing further from you is on the line
-    for (const o of this.nearbyNpcs()) {
+    for (const o of this._actionNpcs(p.x, p.y, reach)) {
       if (Math.abs(o.x - p.x) > reach || Math.abs(o.y - p.y) > reach) continue;
       if (o === target || !o.alive || !o.attackable || o.ally || o.temporary || o.hp <= 0) continue;
       const ox = o.x - p.x, oy = o.y - p.y;
@@ -3960,7 +3967,7 @@ export class Game {
    *  longbow's pierce (bosses not already fighting you are left alone). */
   _shortbowFan(target, n) {
     const near = [];
-    for (const o of this.nearbyNpcs()) {
+    for (const o of this._actionNpcs(target.x, target.y, SHORTBOW_FAN_TILES)) {
       if (o === target || !o.alive || !o.attackable || o.ally || o.temporary || o.hp <= 0) continue;
       const d = chebyshev(o.x, o.y, target.x, target.y);
       if (d > SHORTBOW_FAN_TILES || this._aoeSpares(o)) continue;
@@ -3997,7 +4004,7 @@ export class Game {
   _fisherSplash(target, at, raw, style) {
     const p = this.player, xp = this.combatXpMult(), splash = raw * FISHER_SPLASH_SHARE;
     const nearby = [];
-    for (const o of this.nearbyNpcs()) {
+    for (const o of this._actionNpcs(at.x, at.y, FISHER_SPLASH_TILES)) {
       if (o === target || !o.alive || !o.attackable || o.ally || o.temporary || o.hp <= 0) continue;
       const distance = chebyshev(o.x, o.y, at.x, at.y);
       if (distance <= FISHER_SPLASH_TILES) nearby.push({ o, distance });
@@ -4030,7 +4037,7 @@ export class Game {
     if (!radius || raw <= 0) return;
     const p = this.player, m = this.combatXpMult();
     let papers = 0;
-    for (const o of this.nearbyNpcs()) {
+    for (const o of this._actionNpcs(at.x, at.y, radius)) {
       if (o === target || !o.alive || !o.attackable || o.ally || o.hp <= 0) continue;
       const distance = chebyshev(o.x, o.y, at.x, at.y);
       if (distance > radius || swept?.includes(o)) continue;
@@ -4065,7 +4072,7 @@ export class Game {
     let prev = from;
     for (let k = 0; k < bounces; k++) {
       let next = null, bd = Infinity;
-      for (const n of this.nearbyNpcs()) {
+      for (const n of this._actionNpcs(prev.x, prev.y, 3)) {
         if (Math.abs(n.x - prev.x) > 3 || Math.abs(n.y - prev.y) > 3) continue;   // (out of reach: skip the rest)
         if (hit.has(n) || !n.alive || !n.attackable || n.ally || n.temporary || n.hp <= 0) continue;
         const d = chebyshev(n.x, n.y, prev.x, prev.y);
@@ -4115,7 +4122,7 @@ export class Game {
     // thrust's line, or reach and a tile past the target), so the hundreds of
     // monsters beyond it are passed over without the sums.
     const far = style === 'pierce' ? vlen + 4 : reach + (CLEAVE_WIDE[type]?.around || 1);
-    for (const o of this.nearbyNpcs()) {
+    for (const o of this._actionNpcs(p.x, p.y, far)) {
       if (Math.abs(o.x - p.x) > far || Math.abs(o.y - p.y) > far) continue;
       if (o === target || !o.alive || !o.attackable || o.ally || o.temporary || o.hp <= 0) continue;
       const dt = chebyshev(o.x, o.y, target.x, target.y), dp = chebyshev(o.x, o.y, p.x, p.y);
@@ -4174,7 +4181,7 @@ export class Game {
   _perkSplash(from, dmg) {
     // The closest other foe within 3 tiles (one already fighting you wins a tie).
     let other = null, bd = Infinity;
-    for (const n of this.nearbyNpcs()) {
+    for (const n of this._actionNpcs(from.x, from.y, 4)) {
       if (Math.abs(n.x - from.x) > 4 || Math.abs(n.y - from.y) > 4) continue;   // (well out of it: skip the rest)
       if (n === from || !n.alive || !n.attackable || n.ally || n.temporary || n.hp <= 0) continue;
       const d = chebyshev(n.x, n.y, from.x, from.y) - (n.target === this.player ? 0.5 : 0);
@@ -4192,6 +4199,7 @@ export class Game {
 
   /** A whip crack: a wavy line from the hero's hand to the target. */
   _lash(npc, color, src = null) {
+    if (this.skipPresentation) return;
     // From the hero's hand, or (a ricochet) from the last monster the whip hit.
     const from = (src || this.player).renderCenter(), to = npc.renderCenter();
     const off = src ? 0 : (to.x >= from.x ? 8 : -8);
@@ -4322,7 +4330,7 @@ export class Game {
       const p = this.player;
       const hit = new Set([npc]);
       for (let k = 0; k < rc.hits; k++) {
-        const o = this.nearbyNpcs().find((n) => !hit.has(n) && n.alive && n.attackable && !n.temporary && n.hp > 0
+        const o = this._actionNpcs(npc.x, npc.y, 3).find((n) => !hit.has(n) && n.alive && n.attackable && !n.temporary && n.hp > 0
           && chebyshev(n.x, n.y, npc.x, npc.y) <= 3 && chebyshev(n.x, n.y, p.x, p.y) <= this.attackRange() + 3
           && !this._aoeSpares(n));
         if (!o) break;
@@ -4362,7 +4370,7 @@ export class Game {
     const p = this.player;
     const radius = ELEMENTS[spell.element]?.aoeRadius || AOE_RADIUS;   // Earth's Quake reaches further
     let xp = 0, real = 0;
-    for (const o of this.nearbyNpcs()) {
+    for (const o of this._actionNpcs(target.x, target.y, radius)) {
       if (o === target || !o.alive || !o.attackable || o.ally || o.hp <= 0) continue;
       if (chebyshev(o.x, o.y, target.x, target.y) > radius) continue;
       if (this._aoeSpares(o)) continue;   // bosses aren't dragged in
@@ -5042,7 +5050,7 @@ export class Game {
         if (!g.alive) return false;
         if (p.alive && g.target === p) { g.guardUntil = this.tickCount + GUARD_STAY; return true; }
         if (p.alive && this.tickCount < g.guardUntil && chebyshev(p.x, p.y, g.x, g.y) <= 20) return true;
-        this.npcs = this.npcs.filter((n) => n !== g);
+        this._npcIndex.sync().remove(new Set([g]));
         if (p.target === g) p.target = null;
         return false;
       });
@@ -5746,8 +5754,10 @@ export class Game {
           if (rar && rar.rank > 0) special = true;
           got.push(`${added > 1 ? added + ' x ' : ''}${qualityName(gi.id, gi.q)}${rar && rar.rank > 0 && !gi.q ? ` (${rar.label})` : ''}`);
         }
-        const c = p.renderCenter();
-        this.effects.push({ type: 'lootfly', id: gi.id, rarity: gi.rarity, x: gi.x * TILE + TILE / 2 + (gi.ox || 0), y: gi.y * TILE + TILE * 0.62 + (gi.oy || 0), ex: c.x, ey: c.y - 10, life: 420, maxLife: 420 });
+        if (!this.skipPresentation) {
+          const c = p.renderCenter();
+          this.effects.push({ type: 'lootfly', id: gi.id, rarity: gi.rarity, x: gi.x * TILE + TILE / 2 + (gi.ox || 0), y: gi.y * TILE + TILE * 0.62 + (gi.oy || 0), ex: c.x, ey: c.y - 10, life: 420, maxLife: 420 });
+        }
         if (added === gi.qty) this.world.removeGroundItem(gi);
         else gi.qty -= added;
       }
@@ -6117,12 +6127,12 @@ export class Game {
     const wb = this._worldBoss;
     if (wb && wb.alive && this.tickCount > wb.worldBossUntil && wb.target !== this.player) {
       this.msg(`${wb.name} fades back into the wilds.`, 'system');
-      this.npcs = this.npcs.filter((n) => n !== wb); this._worldBoss = null;
+      this._npcIndex.sync().remove(new Set([wb])); this._worldBoss = null;
     } else if (wb && wb.alive && this._worldBossInTown(this.player.x, this.player.y)) {
       // Retreating into town is safe: it won't follow you in and fight there.
       this.msg(`${wb.name} loses your trail and fades back into the wilds.`, 'system');
       if (this.player.target === wb) this.player.target = null;
-      this.npcs = this.npcs.filter((n) => n !== wb); this._worldBoss = null;
+      this._npcIndex.sync().remove(new Set([wb])); this._worldBoss = null;
     }
     if (this.tickCount % WORLD_BOSS_EVERY !== 0 || this._worldBoss || !this.player.alive || this.waves.active) return;
     // Not for players who couldn't beat even an ordinary boss yet: it would only
@@ -6174,7 +6184,7 @@ export class Game {
     // Attackers outside the update radius still count against global aggro.
     this._aggroAttackers = index.attackerCount(player, true);
     const npcs = this.npcs, len0 = npcs.length;
-    const ticking = this._npcsAround(index).filter((n) => n.ally || chebyshev(px, py, n.x, n.y) <= NPC_TICK_RADIUS);
+    const ticking = index.frameNpcs(px, py, NPC_TICK_RADIUS, this._npcsAround(index), 'tickBox');
     const projected = camera.proj?.();
     const left = (camera.originX + (projected?.fx0 ?? 0)) / TILE;
     const top = (camera.originY + (projected?.fy0 ?? 0)) / TILE;
@@ -6421,7 +6431,7 @@ export class Game {
         break;
       }
       case 'summon': {
-        const adds = this.npcs.filter((n) => n.temporary && n.alive && !n.ally).length;
+        const adds = this._npcIndex.sync().liveAddCount();
         if (adds < 4) {
           for (let i = 0; i < 2; i++) {
             const ox = npc.x + (i ? 1 : -1), oy = npc.y + 1;
@@ -6566,7 +6576,7 @@ export class Game {
         case 'shield': break;   // bosses no longer shield themselves (the owner asked for it gone)
         case 'reflect': npc.reflectTicks = Math.max(npc.reflectTicks || 0, fx.ticks); npc.reflectFrac = fx.frac; this._buffedBosses.add(npc); break;
         case 'summon': {
-          const adds = this.npcs.filter((n) => n.temporary && n.alive && !n.ally).length;
+          const adds = this._npcIndex.sync().liveAddCount();
           for (let i = 0; i < fx.n && adds + i < 6; i++) {
             const t = this._nearestFree(npc.x + (i % 2 ? 1 : -1), npc.y + 1);
             if (!t) continue;
@@ -7346,19 +7356,15 @@ export class Game {
     if (this.tickCount < (this._autoBossNext || 0)) return false;
     this._autoBossNext = this.tickCount + 15;   // a map-wide look, so not every tick
     const inWild = !!this.world.zoneAt(p.x, p.y)?.wilderness;
-    let best = null, bd = Infinity;
-    for (const n of this.npcs) {
+    const best = this._npcIndex.sync().nearest(p.x, p.y, (n) => {
       const champ = only && n.champion && !n.def.boss && !this.autoQuest;
-      if (!n.alive || !(n.def.boss || champ) || !n.attackable || n.def.fixed || n.temporary) continue;
-      if (n.def.boss && !this.autoCfg.bosses && !only) continue;
-      const d = chebyshev(p.x, p.y, n.x, n.y);
-      if (d > BOSS_SEEK_TILES || d >= bd) continue;
-      if (!inWild && this.world.zoneAt(n.x, n.y)?.wilderness) continue;
-      if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) continue;
-      if (champ ? !this._autoChampionOk(n) : !this._autoCanBeat(n)) continue;
-      best = n; bd = d;
-    }
-    if (!best || bd <= 20) return false;   // none, or already close: the normal pick handles it
+      if (!n.alive || !(n.def.boss || champ) || !n.attackable || n.def.fixed || n.temporary) return false;
+      if (n.def.boss && !this.autoCfg.bosses && !only) return false;
+      if (!inWild && this.world.zoneAt(n.x, n.y)?.wilderness) return false;
+      if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) return false;
+      return champ ? this._autoChampionOk(n) : this._autoCanBeat(n);
+    }, BOSS_SEEK_TILES);
+    if (!best || chebyshev(p.x, p.y, best.x, best.y) <= 20) return false;   // none, or already close: the normal pick handles it
     if (!this.travelToTile(best)) { this._autoSkip.set(best.entityId, this.tickCount + 200); return false; }
     if (this._autoBossTrip?.npc !== best) this.msg(`Auto battle: heading for ${best.name} (level ${best.def.level}).`, 'system');
     this._autoBossTrip = { npc: best, until: this._autoBossTrip?.npc === best ? this._autoBossTrip.until : this.tickCount + 1500 };
@@ -7388,16 +7394,13 @@ export class Game {
   _autoHeadToQuestHunt() {
     const here = this.playerTile();
     const inWild = !!this.world.zoneAt(here.x, here.y)?.wilderness;
-    let best = null, bd = Infinity;
-    for (const n of this.npcs) {
-      if (!n.alive || !n.attackable || n.def.boss || n.temporary || n.ally || n.def.fixed) continue;
-      if (this._questTarget && n.npcId !== this._questTarget) continue;
-      if (this._questFamily && n.def.family !== this._questFamily) continue;
-      if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) continue;
-      if (!inWild && this.world.zoneAt(n.x, n.y)?.wilderness) continue;
-      const d = (n.x - here.x) ** 2 + (n.y - here.y) ** 2;
-      if (d < bd) { bd = d; best = n; }
-    }
+    const best = this._npcIndex.sync().nearest(here.x, here.y, (n) => {
+      if (!n.alive || !n.attackable || n.def.boss || n.temporary || n.ally || n.def.fixed) return false;
+      if (this._questTarget && n.npcId !== this._questTarget) return false;
+      if (this._questFamily && n.def.family !== this._questFamily) return false;
+      if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) return false;
+      return inWild || !this.world.zoneAt(n.x, n.y)?.wilderness;
+    });
     if (!best) return false;
     const t = this._nearestFree(best.x, best.y);
     if (!t || !this.travelToTile(t)) { this._autoSkip.set(best.entityId, this.tickCount + 100); return false; }
@@ -7411,17 +7414,15 @@ export class Game {
     const inWild = !!this.world.zoneAt(p.x, p.y)?.wilderness;
     const lo = this._autoBandLo(inWild);
     if (lo <= 1) return false;
-    let best = null, bd = Infinity;
-    for (const n of this.npcs) {
-      if (!n.alive || !n.attackable || n.def.boss || n.champion || n.temporary || n.ally || n.def.fixed) continue;
-      if (this.autoCfg.target && n.npcId !== this.autoCfg.target) continue;
+    const best = this._npcIndex.sync().nearest(p.x, p.y, (n) => {
+      if (!n.alive || !n.attackable || n.def.boss || n.champion || n.temporary || n.ally || n.def.fixed) return false;
+      if (this.autoCfg.target && n.npcId !== this.autoCfg.target) return false;
       const lvl = n.def.level || 1;
-      if (lvl < lo || lvl > cl + 20) continue;
-      if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) continue;
-      if (!inWild && this.world.zoneAt(n.x, n.y)?.wilderness) continue;
-      const d = (n.x - p.x) ** 2 + (n.y - p.y) ** 2;
-      if (d < bd && !this._autoNearDanger(n.x, n.y)) { bd = d; best = n; }
-    }
+      if (lvl < lo || lvl > cl + 20) return false;
+      if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) return false;
+      if (!inWild && this.world.zoneAt(n.x, n.y)?.wilderness) return false;
+      return !this._autoNearDanger(n.x, n.y);
+    });
     if (!best) return false;
     const t = this._nearestFree(best.x, best.y);
     if (!t || !this.travelToTile(t)) { this._autoSkip.set(best.entityId, this.tickCount + 100); return false; }

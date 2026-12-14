@@ -203,6 +203,12 @@ export function captureAwayWork(game) {
 }
 
 export function snapshot(game) {
+  return captureSnapshot(game, false);
+}
+
+// Only internal writes can borrow the detached slot arrays. An exported
+// snapshot belongs to its caller and may be edited before being restored.
+function captureSnapshot(game, reuseSlots) {
   // Saved while dead (closing the tab during the respawn wait): store the
   // respawn spot and full health, so reloading can't skip the trip back to town.
   const dead = !game.player.alive;
@@ -242,9 +248,9 @@ export function snapshot(game) {
     },
     skills: game.skills.serialize(),
     skillXpRevision: SKILL_XP_REVISION,
-    inventory: game.inventory.serialize(),
+    inventory: reuseSlots ? copySlots(game.inventory, game.inventory.slots) : game.inventory.serialize(),
     equipment: game.equipment.serialize(),
-    bank: game.bank.serialize(),
+    bank: reuseSlots ? copySlots(game.bank, game.bank.items) : game.bank.serialize(),
     quests: game.quests,
     primaryQuestId: game.primaryQuestId,
     achievements: [...game.achievements],
@@ -352,8 +358,8 @@ function cancelAutosave() {
   job?.cancel();
 }
 
-function writeAutosave(game) {
-  const saved = saveGame(game);
+function writeAutosave(game, expected) {
+  const saved = commitSave(game, false, expected);
   warnOnFailure(game, saved);
   return saved;
 }
@@ -372,10 +378,38 @@ function sampleCost(game, ms) {
 
 let checkpointWorker = null;
 let encodedSlots = null;
-let workerUnavailable = false;
+let retryAt = 0, retryDelay = 0;
 function stopWorker() {
-  checkpointWorker?.terminate();
+  if (checkpointWorker) {
+    checkpointWorker.onmessage = checkpointWorker.onerror = checkpointWorker.onmessageerror = null;
+    checkpointWorker.terminate();
+  }
   checkpointWorker = encodedSlots = null;
+}
+
+function reportWorker(game, state, delay = 0) {
+  try { game.performanceStats?.saveWorker?.(state, delay); } catch { /* Saving takes priority. */ }
+}
+
+// A busy browser can miss the watchdog even when workers are supported.
+// Retry on an ordinary foreground save, never wake a sleeping tab to probe.
+// Until then every requested checkpoint still writes synchronously.
+function delayWorker(game) {
+  retryDelay = Math.min(120000, retryDelay ? retryDelay * 2 : 5000);
+  retryAt = saveClock() + retryDelay;
+  reportWorker(game, 'retry', retryDelay);
+}
+
+// Compare the live slots before allocating hundreds of identical objects.
+// Keep one private copy per bag or bank. Neither the container nor its old
+// world stays alive simply because it has been saved.
+const slotCopies = new WeakMap();
+function copySlots(container, live) {
+  const previous = slotCopies.get(container);
+  if (sameSlots(live, previous)) return previous;
+  const copy = container.serialize();
+  slotCopies.set(container, copy);
+  return copy;
 }
 
 // These two serializers produce ordered, detached {id, qty, q?} copies.
@@ -395,9 +429,11 @@ function sameSlots(a, b) {
 // bytes to the slot used by signed-in and legacy clients.
 function queueCheckpoint(job) {
   const game = job.game;
-  if (workerUnavailable || !game.ownsDeviceSave || typeof Worker !== 'function') return false;
+  if (!game.ownsDeviceSave) return false;
+  if (typeof Worker !== 'function') { reportWorker(game, 'unavailable'); return false; }
   if (!game.ownsDeviceSave() || savesSuppressed) { cancelAutosave(); return true; }
   const start = saveClock();
+  if (start < retryAt) return false;
   let timer;
   try {
     const store = storage();
@@ -410,13 +446,13 @@ function queueCheckpoint(job) {
       type: 'module', name: 'Adventure saves',
     });
     const id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random();
-    const data = snapshot(game);
+    const data = captureSnapshot(game, true);
     const summary = uploadSummary(data);
     const slots = { id, bank: data.bank, inventory: data.inventory };
     const keys = [];
     if (encodedSlots) {
       for (const key of ['bank', 'inventory']) {
-        if (!sameSlots(slots[key], encodedSlots[key])) continue;
+        if (slots[key] !== encodedSlots[key]) continue;
         keys.push(key);
         data[key] = undefined; // keep its place in this snapshot's key order
       }
@@ -424,8 +460,8 @@ function queueCheckpoint(job) {
     const retry = () => {
       if (pendingAutosave !== job) return;
       cancelAutosave();
-      workerUnavailable = true;
-      if (!game.pendingStyleChoice) writeAutosave(game);
+      delayWorker(game);
+      if (!game.pendingStyleChoice) writeAutosave(game, { base, owner });
     };
     job.sending = true;
     job.cancel = () => { clearTimeout(timer); stopWorker(); };
@@ -433,10 +469,12 @@ function queueCheckpoint(job) {
     thread.onmessage = ({ data: result }) => {
       if (pendingAutosave !== job || result?.id !== id) return;
       if (result.failed || typeof result.raw !== 'string') { retry(); return; }
+      // A wait for another tab's publish lock is not a worker failure.
+      // An explicit save can still cancel this job before the lock arrives.
+      clearTimeout(timer);
+      thread.onmessage = thread.onerror = thread.onmessageerror = null;
       const publish = () => {
         if (pendingAutosave !== job) return;
-        clearTimeout(timer);
-        thread.onmessage = thread.onerror = thread.onmessageerror = null;
         pendingAutosave = null;
         const writeStart = saveClock();
         try {
@@ -455,6 +493,8 @@ function queueCheckpoint(job) {
           acceptText(result.raw);
           uploadRecord = { raw: result.raw, ...summary };
           encodedSlots = slots;
+          reportWorker(game, retryDelay ? 'recovered' : 'active');
+          retryAt = retryDelay = 0;
         } catch {
           encodedSlots = null;
           warnOnFailure(game, false);
@@ -482,7 +522,7 @@ function queueCheckpoint(job) {
   } catch {
     clearTimeout(timer);
     stopWorker();
-    workerUnavailable = true;
+    delayWorker(game);
     return false;
   }
 }
@@ -495,6 +535,12 @@ export function autosave(game, first) {
   // Finish and a second blur both write a fresh checkpoint. Leave actual
   // background play, the first save and explicit saves on the immediate path.
   if (!first && game.replayingOnReturn) return;
+  if (!first && game.backgroundSaveBatch) {
+    // The hidden timer publishes the latest state after this slice. A
+    // second blur, page close or finished replay still saves immediately.
+    game.backgroundSaveBatch.write = writeAutosave;
+    return;
+  }
   if (first || backgroundSaves || game.backgroundProgress || typeof window === 'undefined'
       || typeof window.setTimeout !== 'function' || typeof window.clearTimeout !== 'function') {
     writeAutosave(game);
@@ -551,7 +597,7 @@ export function saveAwayCheckpoint(game) {
   finally { game.awayEnabled = previous; }
 }
 
-function commitSave(game, forHandoff) {
+function commitSave(game, forHandoff, expected) {
   // Manual saves, exports, logout and page-hide checkpoints take priority.
   if (pendingAutosave?.game === game) cancelAutosave();
   if (savesSuppressed || (game.ownsDeviceSave && !game.ownsDeviceSave())) return null;
@@ -559,9 +605,12 @@ function commitSave(game, forHandoff) {
   if (!s) return false;
   const start = saveClock();
   try {
-    const data = snapshot(game);
+    const data = captureSnapshot(game, true);
     const raw = JSON.stringify(data);
-    if (!unchanged(s.getItem(SAVE_KEY))) return null;
+    const current = s.getItem(SAVE_KEY);
+    if (!unchanged(current)) return null;
+    // A failed worker must never overwrite another tab's newer progress.
+    if (expected && (current !== expected.base || s.getItem(ACCOUNT_OWNER_KEY) !== expected.owner)) return null;
     s.setItem(SAVE_KEY, raw);
     acceptText(raw);
     if (game.ownsDeviceSave) uploadRecord = { raw, ...uploadSummary(data) };

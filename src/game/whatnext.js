@@ -498,20 +498,26 @@ export function fightTarget(game) {
   return best ? best.n : null;
 }
 
-/** Up to MAX_GOALS goals: [{ key, kind, icon, title, text, go }]. */
-export function whatNext(game) {
+/** Up to MAX_GOALS goals: [{ key, kind, icon, title, text, go }].
+ *  The tracker only displays the first. Once found, skip later searches
+ *  through the bag, quest log, gathering nodes and monsters. */
+export function whatNext(game, limit = MAX_GOALS) {
   const out = [];
   if (!game?.player || !game.jobClass) return out;   // nothing to suggest before a class is picked
   if (game.resumeTask) {
     const place = game.currentZoneName || game.world.zoneAt(game.player.x, game.player.y)?.name || 'Singapore';
     out.push({ key: 'resume', kind: 'resume', icon: '↪', title: 'Pick up where you left off', text: `${place} · ${resumeTaskText(game)}`, go: 'Resume' });
   }
+  if (out.length >= limit) return out;
   const up = packUpgrade(game);
   if (up) out.push({ key: `gear:${up.id}`, kind: 'gear', icon: '&#9650;', title: 'Wear your better gear', text: `Equip best would wear ${getItem(up.id).name}.`, go: 'Equip' });
+  if (out.length >= limit) return out;
   const journey = firstJourneyGoal(game);
   if (journey) out.push(journey);
+  if (out.length >= limit) return out;
   const q = nextQuest(game);
   if (q && !q.blocked) out.push({ key: `quest:${q.id}`, kind: 'quest', quest: q.id, icon: '!', title: q.name, text: q.text, go: 'Go' });
+  if (out.length >= limit) return out;
   // A life skill: one in its golden hours first, else one about to open new ground.
   const golden = (game.goldenSkills?.() || []).filter((s) => GO_SKILLS.includes(s));
   let sk = null;
@@ -524,9 +530,11 @@ export function whatNext(game) {
     }
   }
   if (sk) out.push({ key: `skill:${sk.skill}`, kind: 'skill', skill: sk.skill, obj: sk.obj, icon: '&#10022;', title: `Train ${skillName(sk.skill)}`, text: `${doText(sk.src)}. ${sk.why}.`, go: 'Go' });
+  if (out.length >= limit) return out;
   // A landmark you can afford to restore (economy.js): a nudge to spend a stack of coins.
   const purse = game.economy?.goal?.();
   if (purse?.ready) out.push({ key: `purse:${purse.id}`, kind: 'purse', icon: '&#129689;', title: 'Restore a landmark', text: purse.text, go: 'Open' });
+  if (out.length >= limit) return out;
   const mob = fightTarget(game);
   if (mob) out.push({ key: `fight:${mob.npcId}`, kind: 'fight', npc: mob, icon: '&#9876;', title: 'Train combat', text: `Fight monsters your level, like the ${getNpc(mob.npcId).name} (level ${mob.def.level || 1}). Auto battle takes over.`, go: 'Go' });
   return out.slice(0, MAX_GOALS);

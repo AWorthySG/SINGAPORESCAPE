@@ -31,7 +31,7 @@ export function prefersReducedMotion() {
   } catch { return false; }
 }
 /** Hit-stops, squashes and wobbles: off under Reduce motion (the setting or the browser's). */
-export const motionOK = (game) => !game.reduceMotion && !prefersReducedMotion();
+export const motionOK = (game) => !game.skipPresentation && !game.reduceMotion && !prefersReducedMotion();
 /** Screen shake has its own switch as well (Settings > Accessibility > Screen shake). */
 export const shakeAllowed = (game) => game.screenShake !== false && motionOK(game);
 
@@ -290,6 +290,7 @@ export function noteAbility(game, ab, target = null, spot = null) {
 
 /** One readable cue per phase. Damage, aim and cooldowns resolve as before. */
 export function classSkillCue(game, skill, stage, target = null, { spot = null, flight, shot, wait, area = false } = {}) {
+  if (game.skipPresentation) return;
   const p = game.player.renderCenter(), foe = target?.renderCenter?.() || p;
   const aim = spot ? { x: (spot.x + .5) * TILE, y: (spot.y + .5) * TILE - tileLift(game.world.relief, spot.x, spot.y) } : foe;
   const at = stage === 'hit' ? aim : p;
@@ -391,6 +392,7 @@ export function juiceKill(game, npc) {
 
 /** A level-up: stars round the hero, confetti and a "<Skill> <level>!" sticker. */
 export function juiceLevel(game, p, big, showLabel = true) {
+  if (game.skipPresentation) return;
   const fx = game.cfx;
   if (!fx || !game.player?.renderCenter) return;
   fx.low = lowOf(game);

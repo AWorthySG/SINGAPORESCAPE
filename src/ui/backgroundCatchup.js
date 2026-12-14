@@ -49,8 +49,11 @@ export function createBackgroundCatchup(skip) {
         (event.target !== button || event.repeat))) event.preventDefault();
   }
 
-  let reveal;
+  let reveal, lastSecond;
   function show(remainingMs) {
+    const second = Math.ceil(remainingMs / 1000);
+    if (dialog.open && second === lastSecond) return;
+    lastSecond = second;
     const label = `${remainingTime(remainingMs)} of game time remaining`;
     if (time.textContent !== label) time.textContent = label;
     if (dialog.open) return;

@@ -1,4 +1,5 @@
 import { bakeBudget } from './governor.js';
+import { SourceArtCache } from './artCache.js';
 
 // Warm key light and a cooler underside, clipped to the painted silhouette.
 // The sky chooses the palette. The facing controls which side of the source
@@ -57,31 +58,53 @@ function canvas(w, h) {
 // The regular actors still draw one image per part. Cache the two most recent
 // looks per picture so turning around reuses a bake and crowds stay cheap.
 const colours = new WeakMap();
+const lights = new SourceArtCache({
+  release(entry) {
+    entry.looks.delete(entry.key);
+    entry.image.close?.();
+  },
+});
+
+export function releaseActorLights(img) {
+  const looks = colours.get(img);
+  if (!looks) return;
+  for (const entry of looks.values()) if (entry) lights.delete(entry);
+  colours.delete(img);
+}
+
 export function litActor(img, light, face) {
   if (!img || !light || typeof document === 'undefined') return img;
   const key = LIGHT[light][2] && face < 0 ? light + '-' : light;
   let looks = colours.get(img);
   const cached = looks?.get(key);
-  if (cached !== undefined) return cached?.image || img;
+  if (cached !== undefined) return cached ? lights.get(cached).image : img;
   if (!bakeBudget.ok()) return img;
   const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
   if (!w || !h) return img;
-  const entry = bakeBudget.run(() => {
+  const image = bakeBudget.run(() => {
     const layer = canvas(w, h);
     if (!layer) return null;
     const { cv, g } = layer;
     g.drawImage(img, 0, 0);
     paintLight(g, light, face, { x: 0, y: 0, w, h });
-    const entry = { image: cv };
-    if (typeof createImageBitmap === 'function') {
-      createImageBitmap(cv).then(bitmap => { entry.image = bitmap; }).catch(() => {});
-    }
-    return entry;
+    return cv;
   });
   if (!looks) { looks = new Map(); colours.set(img, looks); }
-  if (looks.size === 2) looks.delete(looks.keys().next().value);
+  if (looks.size === 2) {
+    const first = looks.keys().next().value;
+    if (!lights.delete(looks.get(first))) looks.delete(first);
+  }
+  if (!image) { looks.set(key, null); return img; }
+  const entry = { image, looks, key };
   looks.set(key, entry);
-  return entry?.image || img;
+  lights.set(entry, entry, w * h * 4);
+  if (typeof createImageBitmap === 'function') {
+    createImageBitmap(image).then(bitmap => {
+      if (looks.get(key) === entry) entry.image = bitmap;
+      else bitmap.close?.();
+    }).catch(() => {});
+  }
+  return image;
 }
 
 // The player has one composed light pass for their whole pose, so both arms

@@ -606,7 +606,8 @@ function frame(gameTime, dt, elapsed, stamp) {
     // The small rolling dashboard samples active draws. The live overlay
     // additionally times the rest of the frame when explicitly enabled.
     const ph = perfHud;
-    const timing = !!ph || judge;
+    const returningFrame = stats.lastReturn && (stats.lastReturn.firstDrawMs == null || t - stats.lastReturn.t <= 3000);
+    const timing = !!ph || judge || returningFrame;
     const p0 = timing ? now() : 0;
     game.cine.held = title.active;   // region title cards wait for the title screen to go (cinematics.js)
     // While gathering unattended, combine tiny update slices. Always pass
@@ -671,7 +672,7 @@ function frame(gameTime, dt, elapsed, stamp) {
     else if (renderDue && !holdWorld && ((loadingTitle ? title.loadingDrawDue() : !title.worldHidden) || sceneNeedsRedraw)) {
       if (timing) p2 = now();
       renderer.render(gameTime, t, animated && !quiet && !conserving);
-      if (timing || stats.pending != null) p3 = now();
+      if (timing || stats.pending != null || stats.lastReturn?.firstDrawMs === null) p3 = now();
       if (stats.pending != null) stats.presented(p3);
       trimArtCaches(gameTime, stats.hitches.easing('memory') || game.lowFx || game.desktopEco || game.autoRenderStep >= 1);
       sceneNeedsRedraw = false;
@@ -681,6 +682,16 @@ function frame(gameTime, dt, elapsed, stamp) {
     // The minimap is out of sight behind the title: its first painting waits
     // until the loading is done and the Enter button is in.
     if (!loadingTitle && !holdWorld && (!animated || drewWorld)) ui.renderMinimap();
+    if (drewWorld && !title.active) {
+      if (returningFrame || stats.lastReturn?.firstDrawMs === null) {
+        stats.returnDraw(p3, drawInterval, p3 - Math.max(t, stats.lastReturn.t));
+      }
+      // Keep the intentionally lower gathering cadence separate from normal
+      // play. Never use it to train the automatic resolution controller.
+      if (game.passiveGather && !backdrop && drawInterval > 0) {
+        stats.gathering(drawInterval, now() - t);
+      }
+    }
     if (!title.active && game.tickCount !== bossFxTick && !bossFxAsked()) { bossFxTick = game.tickCount; if (bossFxDue(game)) preloadBossFx(); }
     // Let decoration go before lowering resolution, and recover both only
     // after the game's work and its frame intervals have settled.
@@ -713,7 +724,7 @@ function checkpoint(deferUpload = false) {
   game.collectLoot(true);
   if (saveGame(game) && !loop.active && !deferUpload) cloudSync.flushOnLeave();
 }
-function resumePresentation(replayMs = 0) {
+function resumePresentation(replayMs = 0, replayWorkMs = 0) {
   catchup.hide();
   if (awayFrame != null) cancelAnimationFrame(awayFrame);
   awayFrame = null;
@@ -728,7 +739,7 @@ function resumePresentation(replayMs = 0) {
   if (!returning || !loop.active) return;
   const end = Date.now(), focus = returning.focus ?? end;
   const awayMs = Math.max(0, focus - returning.left);
-  stats.returned({ awayMs, replayMs, waitMs: Math.max(0, end - focus), source: returning.source });
+  stats.returned({ awayMs, replayMs, replayWorkMs, waitMs: Math.max(0, end - focus), source: returning.source });
   returning = null;
   loop.lastInputAt = loop.now();
   loop.noteActivity();
@@ -745,10 +756,8 @@ const background = new BackgroundProgress(game, {
   loop,
   canPlay: () => !title.active && sessionCurrent() && !cloudSync.choice && !savesAreSuppressed() && !!endBackgroundSaves?.isCurrent(),
   checkpoint,
-  onPending(ms) {
-    ui.holdReplayDraws();
-    catchup.show(ms);
-  },
+  onStart() { ui.holdReplayDraws(); },
+  onPending(ms) { catchup.show(ms); },
   // Keep a visible second screen useful without running a full render loop.
   // Hidden or minimised windows never request these once-a-second snapshots.
   onPulse() {
@@ -758,12 +767,13 @@ const background = new BackgroundProgress(game, {
       if (document.hidden || loop.active || !background.running || !sessionCurrent()) return;
       renderer.render(gameNow(), now(), false);
       ui.renderHp();
+      ui.renderBackgroundControls();
       ui.renderMinimap();
     });
   },
-  onFinish(replayed) {
+  onFinish(replayed, replayWork) {
     if (loop.active) {
-      resumePresentation(replayed);
+      resumePresentation(replayed, replayWork);
       redraw();
     }
     else {
@@ -833,6 +843,9 @@ installAutoAway(game, cloudSync, loop, background, title, sessionCurrent, () => 
     const focus = Date.now() - waitMs;
     returning = { left: focus - (awayMs ?? 0), focus, source: 'server' };
   });
+loop.onFrameTasks = ms => {
+  if (!title.active && !background.running) stats.callbacks(ms);
+};
 loop.onFrame = frame;
 loop.wantsFrame = wantsWorldFrame;
 loop.invalidate();

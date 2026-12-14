@@ -245,6 +245,7 @@ export function advanceAway(data, elapsedMs, { deadline = Date.now() + 4000, fig
     if (remaining + w.tick < TICK_MS) return null;
     const game = new Game({ layout: data.worldLayout });
     game.backgroundEnabled = game.awayEnabled = game.backgroundProgress = game.awaySimulation = true;
+    game.skipPresentation = true;
     // A single instant station batch can contain thousands of individual
     // rolls. Abort the private copy if it cannot complete in this slice.
     game.checkAwayBudget = () => {

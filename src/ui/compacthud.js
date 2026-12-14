@@ -105,7 +105,10 @@ const now = () => (typeof performance !== 'undefined' ? gameNow() : Date.now());
 // A change in a step or count deserves a peek. Walking towards a marker
 // changes the distance on every tick and must not keep opening the card.
 function objectiveKey(rows) {
-  return rows.map(({ id, html }) => id + (html.match(/class="trk-(?:step|prog)[^"]*">[^<]+/g) || []).join('')).join('|');
+  // Progress can wake a folded card. Reading it should never need to build
+  // the card's icons, route buttons or nearest-monster pointers.
+  return rows.map(row => row.id + ':' + (row.progressKey ??
+    (row.html.match(/class="trk-(?:step|prog)[^"]*">[^<]+/g) || []).join(''))).join('|');
 }
 
 function supplyLabel(action) {
@@ -132,7 +135,7 @@ export class CompactHud {
     try { this.trackerPinned = localStorage.getItem(TRACKER_KEY) === '0'; } catch { /* session only */ }
     this.game.bus.on('chat', (p) => this.onChat(p || {}));
     const draw = () => this.tick();
-    for (const ev of ['tick', 'autobattle', 'autogather', 'autoquest', 'auto-upgrades', 'route', 'fishschool']) onRedraw(ui, ev, draw);
+    for (const ev of ['tick', 'autobattle', 'autogather', 'autoquest', 'auto-upgrades', 'route', 'fishschool']) onRedraw(ui, ev, draw, true);
   }
 
   onChat({ text, cls }) {

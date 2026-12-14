@@ -49,12 +49,12 @@ export function wireWhatNext(ui, root, goals) {
   }
 }
 
-/** The tracker row: the first goal, with a Go chip. Tapping it starts on it. */
-export function whatNextTrackerRows(ui) {
+/** The picker and folded header only need to know which goal is available. */
+export function nextTrackerGoal(ui) {
   const g = ui.game;
   const c = ui._wnTrack;
   if (!c || c.jobClass !== g.jobClass || g.tickCount - c.at >= TRACKER_EVERY_TICKS || g.tickCount < c.at) {
-    const goal = ui._starterHud ? firstJourneyGoal(g) : whatNext(g)[0];
+    const goal = ui._starterHud ? firstJourneyGoal(g) : whatNext(g, 1)[0];
     ui._wnTrack = { at: g.tickCount, jobClass: g.jobClass, goal: goal || null };
   }
   const goal = ui._wnTrack.goal;
@@ -68,6 +68,11 @@ export function whatNextTrackerRows(ui) {
       runGoal(ui.game, goalNow);
     });
   }
+  return goal;
+}
+
+/** The tracker row: the first goal, with a Go chip. Tapping it starts on it. */
+export function whatNextTrackerRows(ui, goal = nextTrackerGoal(ui)) {
   if (!goal) return [];
   const label = goal.kind === 'quest' ? `${goal.title}: ${goal.text}`
     : goal.kind === 'journey' && ui._starterHud ? 'Your first quest' : goal.title;

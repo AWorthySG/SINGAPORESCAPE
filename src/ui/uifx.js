@@ -3,14 +3,28 @@
 // the page, and painted icons placed inline in a label. Everything here falls
 // back to doing nothing (or setting the final text) when there is no DOM, as
 // in the headless tests, or when the player has asked for less motion.
-import { requestGameFrame, setGameTimeout, gameNow } from '../core/loop-controller.js';
+import { requestGameFrame, setGameTimeout, gameNow, realNow } from '../core/loop-controller.js';
+
+// Measure actual drawing, including synchronous tick listeners. A draw may
+// emit another event, in which case its time is already in the outer sample.
+export function drawHud(ui, draw) {
+  const stats = ui.game?.performanceStats;
+  if (!stats?.hud || ui._timingHud) return draw();
+  ui._timingHud = true;
+  const start = realNow();
+  try { return draw(); }
+  finally {
+    ui._timingHud = false;
+    stats.hud(realNow() - start);
+  }
+}
 
 /** Only for drawing from current state. Log entries, XP accounting and
  *  player choices still receive every event during background simulation. */
-export function onRedraw(ui, event, draw) {
+export function onRedraw(ui, event, draw, urgent = false) {
   ui.game.bus.on(event, () => {
-    if (ui.game.backgroundProgress && ui._coalesce) ui._coalesce(draw, draw);
-    else draw();
+    if ((ui.game.backgroundProgress || ui._replayDraws) && ui._coalesce) ui._coalesce(draw, draw, urgent);
+    else drawHud(ui, draw);
   });
 }
 

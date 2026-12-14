@@ -9,6 +9,32 @@ import { levelAt, rampAt, reliefStepOk } from './relief.js';
 
 const OBJ_CELL = 16;   // tiles per side of a spatial-index bucket
 
+// All gathering actions already set obj.depleted directly, including a
+// successful instant regrowth. Share one descriptor across this world so
+// those writes also maintain the small list of resources to tick, without
+// allocating a callback or a timer record for each tree on the island.
+function objectTimers() {
+  const depleted = new Set(), fires = new Set();
+  const flag = {
+    configurable: true, enumerable: true,
+    get() { return depleted.has(this); },
+    set(value) { if (value) depleted.add(this); else depleted.delete(this); },
+  };
+  function attach(o) {
+    if (o.depleted) depleted.add(o);
+    Object.defineProperty(o, 'depleted', flag);
+    if (o.def.type === 'fire') fires.add(o);
+  }
+  function detach(o) {
+    // A stale action may still hold the object. It must keep its last state
+    // but can no longer put the old node back on the island's timer list.
+    Object.defineProperty(o, 'depleted', { value: o.depleted, writable: true, enumerable: true, configurable: true });
+    depleted.delete(o);
+    fires.delete(o);
+  }
+  return { depleted, fires, attach, detach };
+}
+
 // Runtime world state: terrain, object instances (with depletion/respawn),
 // ground items and temporary fires. Collision is derived from terrain + blocking objects.
 export class World {
@@ -41,6 +67,9 @@ export class World {
     this.cliffEdges = null;   // ...and its blocked steps, one byte a tile, for path searches
 
     this.objects = [];
+    this._timers = objectTimers();
+    this._shaking = null;
+    this._embers = this._oix = null;
     this.objectByTile = new Map();
     this._gatheringOrigins = new Map();
     this.landmarks = [];   // the multi-tile set pieces, drawn by their own short list (renderer.js)
@@ -185,9 +214,10 @@ export class World {
 
   addObject(objId, x, y, extra = {}) {
     const def = getObject(objId);
-    const inst = { uid: uid(), objId, def, x, y, depleted: false, respawnTimer: 0, ...extra };
+    const inst = { uid: uid(), objId, def, x, y, respawnTimer: 0, ...extra };
     if (def.waterRoots && this.terrainAt(x, y) === TERRAIN.WATER) inst.waterRoots = true;
     if (def.type === 'fire') inst.lifetime = FIRE_LIFETIME_TICKS;
+    this._timers.attach(inst);
     const ix = this._oix && this._oix.arr === this.objects && this._oix.len === this.objects.length ? this._oix : null;
     this._objRev = (this._objRev || 0) + 1;   // the object list changed (see emberSources)
     this.objects.push(inst);
@@ -209,8 +239,11 @@ export class World {
 
   removeObject(inst) {
     const ix = this._oix && this._oix.arr === this.objects && this._oix.len === this.objects.length ? this._oix : null;
-    const i = this.objects.indexOf(inst);
+    // Temporary objects such as campfires are appended after the scenery.
+    const i = this._timers.fires.has(inst) ? this.objects.lastIndexOf(inst) : this.objects.indexOf(inst);
     if (i !== -1) {
+      this._timers.detach(inst);
+      this._shaking?.delete(inst);
       this._objRev = (this._objRev || 0) + 1;
       this.objects.splice(i, 1);
       if (ix) { ix.len--; const c = this._cellOf(ix.cells, ix.cols, ix.rows, inst), j = c.indexOf(inst); if (j !== -1) c.splice(j, 1); ix.rank.delete(inst); }
@@ -254,6 +287,8 @@ export class World {
       if (replacements.has(obj)) this._gatheringOrigins.set(tile, replacements.get(obj));
     }
     for (const [obj, kept] of replacements) {
+      this._timers.detach(obj);
+      this._shaking?.delete(obj);
       const i = this.idx(obj.x, obj.y);
       this.rememberGatheringOrigin(kept, obj);
       this.objectByTile.delete(i);
@@ -387,14 +422,11 @@ export class World {
   // ---------------- Per-tick upkeep ----------------
   tick() {
     let groundChanged = false;
-    for (let i = this.objects.length - 1; i >= 0; i--) {
-      const o = this.objects[i];
-      if (o.depleted && o.respawnTimer > 0 && --o.respawnTimer <= 0) {
-        o.depleted = false;
-      }
-      if (o.def.type === 'fire' && o.lifetime !== undefined) {
-        if (--o.lifetime <= 0) this.removeObject(o);
-      }
+    for (const o of this._timers.depleted) {
+      if (o.respawnTimer > 0 && --o.respawnTimer <= 0) o.depleted = false;
+    }
+    for (const fire of this._timers.fires) {
+      if (fire.lifetime !== undefined && fire.lifetime !== Infinity && --fire.lifetime <= 0) this.removeObject(fire);
     }
     for (let i = this.groundItems.length - 1; i >= 0; i--) {
       if (--this.groundItems[i].timer <= 0) { this.groundItems.splice(i, 1); groundChanged = true; }

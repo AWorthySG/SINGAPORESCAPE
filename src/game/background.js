@@ -17,12 +17,12 @@ export function hasBackgroundWork(game) {
  *  updates pay XP and loot, consume materials, drain Focus and autosave.
  *  A late timer never translates into a single giant movement or combat step. */
 export class BackgroundProgress {
-  constructor(game, { loop, canPlay, checkpoint, onFinish, onPending, onPulse, now = Date.now, budgetNow = realNow,
+  constructor(game, { loop, canPlay, checkpoint, onStart, onFinish, onPending, onPulse, now = Date.now, budgetNow = realNow,
     requestIdle = globalThis.requestIdleCallback?.bind(globalThis),
     cancelIdle = globalThis.cancelIdleCallback?.bind(globalThis),
     setTimer = (fn, ms) => globalThis.setTimeout(fn, ms),
     clearTimer = (id) => globalThis.clearTimeout(id) }) {
-    Object.assign(this, { game, loop, canPlay, checkpoint, onFinish, onPending, onPulse, now, budgetNow, setTimer, clearTimer });
+    Object.assign(this, { game, loop, canPlay, checkpoint, onStart, onFinish, onPending, onPulse, now, budgetNow, setTimer, clearTimer });
     this.running = false;
     this.requestIdle = requestIdle;
     this.cancelIdle = cancelIdle;
@@ -56,8 +56,10 @@ export class BackgroundProgress {
     if (!this.canPlay() || !hasBackgroundWork(this.game)) return;
     this.running = true;
     this.last = since;
-    this.pending = this.elapsed = this.replayed = 0;
+    this.pending = this.elapsed = this.replayed = this.replayWork = 0;
+    this.saveBatch = { write: null, next: 0 };
     this.xp = { ...this.game.skills.xp };
+    this.onStart?.();
     this.timer = this.setTimer(this._wake, WAKE_MS);
   }
 
@@ -66,7 +68,7 @@ export class BackgroundProgress {
   leave() {
     if (!this.running) return;
     this._cancelWake();
-    this.replayed = 0;
+    this.replayed = this.replayWork = 0;
     this._pump(true);
   }
 
@@ -119,6 +121,16 @@ export class BackgroundProgress {
     game.backgroundProgress = true;
     const replay = this.last == null && this.loop.active;
     game.replayingOnReturn = replay;
+    // A visible second window can still draw once per second. Only omit
+    // transient art if the tab is hidden or the catch-up dialog owns the view.
+    game.skipPresentation = replay || !!globalThis.document?.hidden;
+    // After browser throttling, a few milliseconds of work may span minutes
+    // of save requests. Keep an immediate first checkpoint, then at most
+    // one timed write per real second until the backlog has drained.
+    if (!replay && (this.pending > WAKE_MS * 2 || this.saveBatch.write)) {
+      game.backgroundSaveBatch = this.saveBatch;
+    }
+    let spent = 0;
     let done = false;
     try {
       while (this.pending > 0) {
@@ -128,7 +140,8 @@ export class BackgroundProgress {
         this.pending -= dt;
         this.elapsed += dt;
         if (replay) this.replayed += dt;
-        if (this.budgetNow() - start >= budget) break;
+        spent = this.budgetNow() - start;
+        if (spent >= budget) break;
       }
     } catch (error) {
       console.error('Background progress stopped', error);
@@ -136,6 +149,9 @@ export class BackgroundProgress {
     } finally {
       game.backgroundProgress = false;
       game.replayingOnReturn = false;
+      game.skipPresentation = false;
+      game.backgroundSaveBatch = null;
+      if (replay) this.replayWork += spent;
     }
     if (done || !hasBackgroundWork(game)) return this.finish();
     if (this.last == null) {
@@ -149,6 +165,13 @@ export class BackgroundProgress {
         }
       } else this.finish();
     } else {
+      const batch = this.saveBatch;
+      if (batch.write && (!this.pending || this.last >= batch.next)) {
+        const write = batch.write;
+        batch.write = null;
+        batch.next = this.last + WAKE_MS;
+        write(game);
+      }
       this._schedule();
       if (!this.pending) this.onPulse?.();
     }
@@ -168,6 +191,6 @@ export class BackgroundProgress {
         this.game.msg(`Background progress · ${time} · +${Math.round(gained).toLocaleString('en-GB')} XP`, 'system');
       }
     }
-    this.onFinish(this.replayed);
+    this.onFinish(this.replayed, this.replayWork);
   }
 }

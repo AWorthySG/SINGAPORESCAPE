@@ -70,10 +70,14 @@ export function setCraftingProject(game, value) {
   return pin;
 }
 
-export function craftingChecklist(game) {
+export function craftingPlan(game) {
   const pin = readCraftingProject(game.craftingProject);
-  if (!pin) return null;
-  const recipe = recipeIndex().get(pin.key);
+  return pin ? { pin, recipe: recipeIndex().get(pin.key) } : null;
+}
+
+export function craftingChecklist(game, plan = craftingPlan(game)) {
+  if (!plan) return null;
+  const { pin, recipe } = plan;
   const amounts = new Map();
   for (const { id, qty } of recipe.inputs) amounts.set(id, (amounts.get(id) || 0) + qty * pin.batches);
   const materials = [...amounts].map(([id, needed]) => {
