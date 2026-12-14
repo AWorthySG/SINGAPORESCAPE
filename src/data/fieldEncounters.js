@@ -1,4 +1,4 @@
-import { SIGNATURE_DROP_CHANCE, sigDropsFor } from './bossWeapons.js';
+import { SIGNATURE_DROP_CHANCE, fitSignatureDrops, sigDropsFor } from './bossWeapons.js';
 import { classEquipmentFrom } from './classEquipment.js';
 import { fieldGearId } from './fieldMaterials.js';
 
@@ -19,36 +19,9 @@ export const fieldBossId = (id) => `${LAIR_PREFIX}${id}`;
 const parentBossId = (id) => id.startsWith(LAIR_PREFIX) ? id.slice(LAIR_PREFIX.length) : null;
 
 const signatureLoot = new Map();
-const signatureRoutes = new Map();
-const classRoutes = new Map();
-
-// Fit named rewards after the final boss ladder is known. Keep eligible
-// sources intact. If a unique would lose its last source, place it with
-// the nearest eligible boss, keeping its name, owner class and art.
 export function fitBossRewards(ids, definitions, minimumDropLevel) {
-  const bosses = [...ids].sort((a, b) => definitions[a].level - definitions[b].level);
-  const fits = (id, item) => definitions[id].level >= minimumDropLevel(item.id, true);
-  function route(pool, authored) {
-    const all = new Map(), available = new Set();
-    for (const id of bosses) {
-      const rewards = [];
-      for (const entry of authored(id)) {
-        all.set(entry.id, entry);
-        if (!fits(id, entry)) continue;
-        rewards.push(entry);
-        available.add(entry.id);
-      }
-      pool.set(id, rewards);
-    }
-    for (const entry of all.values()) {
-      if (available.has(entry.id)) continue;
-      const target = bosses.find(id => fits(id, entry) && !pool.get(id).some(r => r.classId === entry.classId));
-      if (target) pool.get(target).push(entry);
-    }
-  }
   signatureLoot.clear();
-  route(signatureRoutes, sigDropsFor);
-  route(classRoutes, classEquipmentFrom);
+  fitSignatureDrops(ids, definitions, minimumDropLevel);
 }
 
 /** Regular bosses roll each design. Field lairs share one roll across the
@@ -56,7 +29,7 @@ export function fitBossRewards(ids, definitions, minimumDropLevel) {
 export function encounterSignatureDrops(bossId, fieldParent = null) {
   if (!signatureLoot.has(bossId)) {
     fieldParent ||= parentBossId(bossId);
-    const routes = signatureRoutes.get(fieldParent || bossId) || sigDropsFor(fieldParent || bossId);
+    const routes = sigDropsFor(fieldParent || bossId);
     signatureLoot.set(bossId, routes.map(({ id, classId }) => ({
       id: fieldParent ? fieldGearId(id) : id, classId,
       chance: fieldParent ? SIGNATURE_DROP_CHANCE / routes.length : SIGNATURE_DROP_CHANCE,
@@ -67,8 +40,7 @@ export function encounterSignatureDrops(bossId, fieldParent = null) {
 
 export function encounterClassEquipment(bossId, fieldParent = null, classId) {
   fieldParent ||= parentBossId(bossId);
-  const routes = classRoutes.get(fieldParent || bossId) || classEquipmentFrom(fieldParent || bossId);
-  const gear = classId ? routes.filter(piece => piece.classId === classId) : routes;
+  const gear = classEquipmentFrom(fieldParent || bossId, classId);
   return fieldParent ? gear.map((piece) => ({ ...piece, id: fieldGearId(piece.id) })) : gear;
 }
 

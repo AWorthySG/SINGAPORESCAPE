@@ -1,7 +1,7 @@
 // Drop locations are planned independently of the weapon's named origin.
 // Top-tier weapons stay in the final band when they gain a second source.
-const bandOf = (level) => level < 70 ? 0 : level < 150 ? 1 : level < 300 ? 2 : 3;
-const TARGET_SOURCES = 8;
+export const bandOf = (level) => level < 70 ? 0 : level < 150 ? 1 : level < 300 ? 2 : 3;
+export const TARGET_SOURCES = 8;
 const hasClass = (site, classId) => site.drops.some((drop) => drop.classId === classId);
 
 function fits(drop, site) {

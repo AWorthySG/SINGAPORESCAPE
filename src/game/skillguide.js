@@ -10,10 +10,9 @@ import { fieldRecipes } from '../data/fieldRecipes.js';
 import { OBJECTS } from '../data/objects.js';
 import { FISH_CAST_TICKS, TACKLE, WATER_SITES, fishingPool, selectCatches, siteLevel, tackleForItem, tackleReason, weightedFishXp } from '../data/fishingWaters.js';
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
-import { ITEMS, getItem, wearLevel } from '../data/items.js';
-import { encounterSignatureDrops } from '../data/fieldEncounters.js';
+import { ITEMS, getItem } from '../data/items.js';
 import { combatDropChance, lootTier } from '../data/combatDrops.js';
-import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
+import { equipmentPower, gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
 import { ARMOUR_FAMILY, CLASSES, CLASS_BY_ID, canWield, classGearOptions, equivalentArmour, equivalentWeapon } from '../data/classes.js';
 import { QUESTS } from '../data/quests.js';
 import { SMELT, SMITH } from '../data/smithing.js';
@@ -45,7 +44,7 @@ import { COOKING, GEM_TABLE, gemChance, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_M
 import { fireSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { XP_RATE } from '../config.js';
 import { resourceXpMult } from './skillset.js';
-import { CODEX_IDS, championGearDrops, championClassEquipmentDrops, classEquipmentDrops, dropChances, codexHabitats } from './codex.js';
+import { CODEX_IDS, bossBonusDrops, championGearDrops, championClassEquipmentDrops, classEquipmentDrops, dropChances, codexHabitats } from './codex.js';
 import { DIVE_SPOT_BY_ID, PEARL_GRADES } from '../data/diving.js';
 import { DIG_SITE_BY_ID, RELIC_CHANCE, restoreRecipes } from '../data/archaeology.js';
 import { ORCHIDS, HYBRIDS, ORCHID_BY_ID, ORCHID_BY_ITEM, CROSS_SEEDLINGS, POT_SHARE } from '../data/orchids.js';
@@ -59,7 +58,8 @@ import { TINKER_RECIPES, PARTS, REPAIR_KIT, parseGadget, GADGET_KINDS, gadgetFxT
 import { WAU_RECIPES, KITE_BY_ID, KITE_FLIGHTS } from '../data/wau.js';
 import { SONGBIRDS, AUTO_ANSWERS, SESSION_BASE, SESSION_ANSWER } from '../data/songbirds.js';
 import { songbirdXpMult } from './songbirds.js';
-import { CULL_GOODS, TOKEN_SHOP } from './culling.js';
+import { CULL_GOODS, isHarmless, TOKEN_SHOP } from './culling.js';
+import { roundsForArrow } from './rounds.js';
 import { FARMS, FEED, PRODUCE_YIELD, HOME_PEN } from '../data/kampongkeeping.js';
 import { materialKind, materialPoints, materialFeedXp } from './materials.js';
 import { goodsKind, goodsPoints } from './offerings.js';
@@ -657,15 +657,22 @@ function dropIndex() {
   _drops = new Map();
   for (const npcId of CODEX_IDS) {
     const def = getNpc(npcId);
-    const signatures = def.boss ? encounterSignatureDrops(npcId, def.fieldParent).map((drop) => ({ ...drop, min: 1, max: 1, signature: true })) : [];
-    for (const d of [...dropChances(def), ...signatures, ...championGearDrops(def), ...(def.boss ? classEquipmentDrops(npcId) : championClassEquipmentDrops(def))]) {
+    for (const d of [...dropChances(def), ...bossBonusDrops(npcId, def), ...championGearDrops(def), ...(def.boss ? classEquipmentDrops(npcId) : championClassEquipmentDrops(def))]) {
       if (!_drops.has(d.id)) _drops.set(d.id, []);
       const source = { npcId, name: def.name, level: def.level, chance: d.chance, boss: !!def.boss, min: d.min, max: d.max };
       if (d.style) source.championStyle = d.style;
       if (d.champion) source.champion = true;
       if (d.signature) source.signature = true;
+      if (d.bossTool) source.bossTool = true;
       if (d.classId) source.classId = d.classId;
       _drops.get(d.id).push(source);
+      if (d.id.endsWith('_arrow')) {
+        const ammo = roundsForArrow(d.id, lootTier(def.level, def.boss));
+        if (ammo) {
+          if (!_drops.has(ammo)) _drops.set(ammo, []);
+          _drops.get(ammo).push({ ...source, gunClass: true });
+        }
+      }
     }
   }
   for (const list of _drops.values()) list.sort((a, b) => b.chance - a.chance || a.level - b.level);
@@ -705,11 +712,11 @@ function classConversionSources(id, { family, weaponType }) {
   if (conversionSources.has(id)) return conversionSources.get(id);
   const classes = CLASSES.filter((cls) => weaponType ? cls.weapon === weaponType : ARMOUR_FAMILY[cls.id] === family);
   if (!classes.length) return [];
-  const required = wearLevel(id);
+  const required = equipmentPower(id);
   const matches = new Map();
   for (const [base, drops] of dropIndex()) {
     const eq = ITEMS[base]?.equip;
-    if (!eq || base === id || wearLevel(base) < required) continue;
+    if (!eq || base === id || equipmentPower(base) < required) continue;
     let eligible = classes;
     if (weaponType) {
       if (!eq.weaponType || equivalentWeapon(base, weaponType) !== id) continue;
@@ -761,8 +768,16 @@ export function itemSources(id) {
     const e = (t.reward || []).find((x) => x.id === id);
     if (e) out.push({ kind: 'casket', tier, chance: share(t.reward, e) });
   }
-  const cull = [...Object.entries(CULL_GOODS.family), ...Object.entries(CULL_GOODS.race)].filter(([, list]) => list.some((e) => e.id === id)).map(([k]) => k);
-  if (cull.length) out.push({ kind: 'cull', from: cull });
+  const cull = [...Object.entries(CULL_GOODS.family), ...Object.entries(CULL_GOODS.race)]
+    .filter(([, list]) => list.some((e) => e.id === id)).map(([k]) => k);
+  if (cull.length) {
+    const minLevel = minimumDropLevel(id);
+    const from = cull.filter(key => minLevel <= 1 || CODEX_IDS.some(npcId => {
+      const def = getNpc(npcId);
+      return def.level >= minLevel && isHarmless({ def }) && def.family === key;
+    }));
+    if (from.length) out.push({ kind: 'cull', from, minLevel });
+  }
   const tok = TOKEN_SHOP.find((e) => e.id === id);
   if (tok) out.push({ kind: 'token', cost: tok.cost, qty: tok.qty });
   const sl = SLAYER_REWARDS.find((e) => e.id === id);

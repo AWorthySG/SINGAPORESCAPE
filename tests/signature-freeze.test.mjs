@@ -8,6 +8,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { ITEMS } from '../src/data/items.js';
+import { getNpc } from '../src/data/npcs.js';
+import { minimumDropLevel } from '../src/data/dropEquipment.js';
 import { ASCENDED, ASCENDED_LEVEL, EXPANDED_SIGS, LATE_CLASSES, LATE_SIGS, SIG_BOSSES, SIG_CLASSES, SIGNATURE_CLASS, authoredSigDropsFor, sigDropsFor, sigIdFor } from '../src/data/bossWeapons.js';
 
 const DEAL = {
@@ -64,7 +66,7 @@ test('the ascended weapons stay as they were, and late classes only add drops of
     assert.ok(LATE_CLASSES.includes(a.classId), `${a.id} is for a late class`);
     assert.ok(!(a.classId in WEAPON), `${a.id} is not for a dealt class`);
     assert.equal(ITEMS[a.id]?.signature?.classId, a.classId, `${a.id} exists for its class`);
-    assert.equal(sigDropsFor(a.boss)[0].id, sigIdFor(a.boss), `${a.boss} still drops its own weapon first`);
+    assert.equal(authoredSigDropsFor(a.boss)[0].id, sigIdFor(a.boss), `${a.boss} keeps its original signature`);
     assert.ok(authoredSigDropsFor(a.boss).some((s) => s.id === a.id), `${a.boss} remains the origin of ${a.id}`);
   }
   assert.equal(new Set(LATE_SIGS.map((a) => a.id)).size, LATE_SIGS.length, 'each late weapon once');
@@ -86,7 +88,12 @@ test('every earlier signature keeps its authored tier and still drops from a bos
     const before = [sigIdFor(boss), ...oldExtras.filter((s) => s.boss === boss).map((s) => s.id)];
     const after = authoredSigDropsFor(boss).map((s) => s.id);
     assert.deepEqual(after.slice(0, before.length), before, boss);
-    assert.equal(sigDropsFor(boss)[0].id, sigIdFor(boss), `${boss} still drops its own weapon first`);
+    const primary = sigIdFor(boss), drops = sigDropsFor(boss);
+    if (minimumDropLevel(primary, true) <= getNpc(boss).level) {
+      assert.equal(drops[0].id, primary, `${boss} keeps its eligible primary weapon first`);
+    } else {
+      assert.ok(!drops.some(s => s.id === primary), `${boss} cannot drop its over-level design`);
+    }
   }
   for (const { boss, classId, id } of EXPANDED_SIGS) {
     const item = ITEMS[id];

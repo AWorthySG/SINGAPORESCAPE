@@ -126,7 +126,7 @@ import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from
 import { autosave, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
 import { getShop } from '../data/shops.js';
-import { gearRetention, minimumDropLevel, supplyAtLevel } from '../data/dropEquipment.js';
+import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
 import { RARE_DROP_TABLE, rollRankLoot, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS, stretchLevel } from '../data/npcs.js';
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js';
@@ -138,7 +138,8 @@ import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { rollBossReward } from '../data/bossRewards.js';
 import { recordTrophyClear } from './bossexchange.js';
-import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance, keepCombatDrop, lootTier, rewardLevel } from '../data/combatDrops.js';
+import { BOSS_LOOT_ROLLS, CHAMPION_LOOT_KILLS, CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE,
+  combatDropChance, combatDropQuantity, keepCombatDrop, lootTier, rewardLevel } from '../data/combatDrops.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
 import { eligibleTasks, SLAYER_REWARDS, SLAYER_TASKS, SLAYER_HELM_DMG, slayerBuffs, slayerBuffText } from '../data/slayer.js';
@@ -247,10 +248,7 @@ const STREAK_WINDOW_TICKS = 50;
 const BOSS_XP_PER_LEVEL = 4000;
 const ELITE_XP_PROGRESS = 0.30;
 const ABILITY_QUEUE_TICKS = 2;
-const BOSS_STACK_MULT = 100;
-// Every coin drop, from any monster, boss or champion (and the rare table), is
-// this many times what its drop table says.
-export const COIN_LOOT_MULT = 4;
+export { COIN_LOOT_MULT } from '../data/combatDrops.js';
 // Whip ricochet: bounces after each landed lash (one more at full Rhythm), and their share of the hit.
 // World boss: every 2 minutes (if none is about) a random boss rises near you
 // and hunts you down. It leaves after 5 minutes unfought.
@@ -380,7 +378,6 @@ const RIFLE_PIERCE_TILES = 10;
 // ...and the round's wake also catches anything within 1 tile to either side of
 // its path (and beside the target), not just monsters squarely on the line.
 const RIFLE_PIERCE_WIDTH = 1;
-const CHAMPION_STACK_MULT = 1;
 // Good and evil in combat (see karmaCombat). The bonus grows through the three
 // alignment tiers (Kind-hearted / Virtuous / Paragon, Mischievous / Wicked / Villain).
 const KARMA_TIERS = [8, 25, 60];
@@ -439,9 +436,6 @@ export const CLEAVE_STYLE = {
 // Two-handed swords' great upward sweep reaches further than other cleaves:
 // every foe within 3 tiles of the target or of you, with no limit on how many.
 const CLEAVE_WIDE = { '2h_sword': { around: 3, max: Infinity } };   // (was 10; champions now roll a normal kill's loot many times instead)
-// A champion rolls its monster's ordinary loot this many times, alongside
-// its champion bones and its chances at accessories and wards.
-const CHAMPION_LOOT_KILLS = 30;
 export { CLASS_POWER, OPEN_WOUNDS, openWoundStacks };
 export { RANK_LOOT_ROLLS, monsterRank, rankLootRolls, rollRankLoot } from '../data/npcs.js';
 export { CHAMPION_WARD_CHANCE };
@@ -5510,7 +5504,7 @@ export class Game {
     if (def.dropTable && def.dropTable.length) {
       // Bosses roll their table ten times with retries for empty table entries;
       // champions roll it once per normal kill they're worth.
-      const rolls = def.boss ? 10 : kills;
+      const rolls = def.boss ? BOSS_LOOT_ROLLS : kills;
       const normal = !def.boss;
       for (let r = 0; r < rolls; r++) {
         let pick = weightedPick(def.dropTable);
@@ -5629,16 +5623,14 @@ export class Game {
         if (l[0] !== original && !eligible(l[0])) l[0] = original;
         // Arrows drop as rounds of the same metal for a gun user.
         if (Rounds.classUsesGuns(this.jobClass)) {
-          const rounds = Rounds.roundsForArrow(l[0]);
-          if (rounds) l[0] = supplyAtLevel(rounds, tier) || original;
+          const rounds = Rounds.roundsForArrow(l[0], tier);
+          if (rounds) l[0] = rounds;
         }
       }
     }
-    // Boss hoards: stackables (coins, runes, arrows, seeds...) come in 100x the amount
-    // (not upgrade stones, wards or refine scrolls: those are counted as dropped).
-    const stackMult = def.boss ? BOSS_STACK_MULT * siege : npc.champion ? CHAMPION_STACK_MULT : 1;
-    if (stackMult > 1) for (const l of loot) if (l[0] !== UP_STONE && l[0] !== REFINE_SCROLL && l[0] !== UP_WARD && getItem(l[0]).stackable) l[1] = Math.round(l[1] * stackMult);
-    for (const l of loot) if (l[0] === 'coins') l[1] = Math.round(l[1] * COIN_LOOT_MULT);
+    for (const l of loot) {
+      if (def.boss || l[0] === 'coins') l[1] = combatDropQuantity(def, l[0], l[1], def.boss && getItem(l[0]).stackable);
+    }
     // A champion's many rolls: stack repeats of the same stackable into one pile.
     if (kills > 1) {
       const piles = new Map();

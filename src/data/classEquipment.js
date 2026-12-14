@@ -55,12 +55,11 @@ const designs = [
 ];
 
 export const CLASS_EQUIPMENT_DROP_CHANCE = combatDropChance(0.16);
-// Each class gets two fights for each rank, one near its unlock and one at a
-// later loot tier. The pools use each boss's original loot level rather than
-// its displayed combat level. Each pair sends the class to different regions.
+// Two regions per rank. Base pieces require a level 180 boss and gilded
+// pieces require 495. Preserve eligible routes when replacing early fights.
 const baseBossPools = [
-  ['bellroot_warden', 'ubin_quarry_python', 'toman_tyrant', 'macaque_alpha', 'ubin_stone_frog', 'kopitiam_roach_queen',
-    'breakwater_terrapin', 'bakau_mud_lobster', 'nian_beast', 'strangler_fig_mother', 'durian_behemoth', 'boar_king'],
+  ['arowana_emperor', 'ancient_tembusu', 'hungry_ghost_king', 'night_safari_tiger', 'toyol_kingpin', 'mangrove_hydra',
+    'merlion', 'timah_drake', 'nian_beast', 'strangler_fig_mother', 'durian_behemoth', 'boar_king'],
   ['spider_queen', 'kranji_bullfrog_emperor', 'buaya_putih', 'sea_eagle_sovereign', 'reservoir_serpent', 'chilli_crab',
     'bedok_bandit_lord', 'lion_of_light', 'hantu_tinggi', 'slag_titan', 'kelong_king_crab', 'sand_scorpion_king',
     'kranji_buffalo_king', 'bandit_kingpin'],

@@ -13,7 +13,7 @@ import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 import { combatDropChance } from './combatDrops.js';
 import { PROFESSIONS } from './professions.js';
 import { WILDLIFE_BOSSES } from './wildlife.js';
-import { signatureDistribution } from './signatureDistribution.js';
+import { bandOf, signatureDistribution, TARGET_SOURCES } from './signatureDistribution.js';
 
 /** Chance of a signature weapon per boss loot roll. */
 export const SIGNATURE_DROP_CHANCE = combatDropChance(0.2);
@@ -244,7 +244,80 @@ export function authoredSigDropsFor(bossId) {
     ...EXTRA_SIGS.filter((a) => a.boss === bossId).map(({ id, classId }) => ({ id, classId }))];
 }
 
-const DROP_SOURCES = signatureDistribution(SIG_BOSSES, SIG_CLASSES, authoredSigDropsFor);
+const planned = signatureDistribution(SIG_BOSSES, SIG_CLASSES, authoredSigDropsFor);
+let DROP_SOURCES = planned;
+
+// Once the final encounter levels are known, publish one set of sources
+// for kills, trophy exchange, collections and both directions of the Codex.
+export function fitSignatureDrops(ids, definitions, minimumDropLevel) {
+  const bosses = [...ids].sort((a, b) => definitions[a].level - definitions[b].level);
+  const band = boss => bandOf(definitions[boss].tierLevel);
+  const fits = (boss, entry) => minimumDropLevel(entry.id, true) <= definitions[boss].level;
+  const all = new Map(), counts = new Map(), byClass = new Map(), routes = new Map();
+  function add(boss, entry) {
+    routes.get(boss).push(entry);
+    counts.set(entry.id, (counts.get(entry.id) || 0) + 1);
+    byClass.set(entry.classId, (byClass.get(entry.classId) || 0) + 1);
+  }
+  function accepts(boss, entry) {
+    return fits(boss, entry) && !routes.get(boss).some(s => s.classId === entry.classId);
+  }
+  for (const boss of bosses) {
+    routes.set(boss, []);
+    for (const entry of planned.get(boss) || []) {
+      all.set(entry.id, entry);
+      if (accepts(boss, entry)) add(boss, entry);
+    }
+  }
+  // Move only the designs that lost every source. Fill the nearest open
+  // slots first so a single early boss doesn't roll all displaced weapons.
+  for (const entry of all.values()) {
+    if (counts.has(entry.id)) continue;
+    const choices = bosses.filter(boss => accepts(boss, entry));
+    const boss = choices.find(id => routes.get(id).length < 5)
+      || choices.find(id => routes.get(id).length < 6) || choices[0];
+    if (boss) add(boss, entry);
+  }
+  // Rescue a missing secondary source even if the design itself still
+  // exists elsewhere. The first eligible site is closest to the unlock.
+  for (const [classId, count] of byClass) {
+    if (count >= TARGET_SOURCES) continue;
+    const options = [...all.values()].filter(entry => entry.classId === classId)
+      .sort((a, b) => minimumDropLevel(b.id, true) - minimumDropLevel(a.id, true));
+    for (const boss of bosses) {
+      if (routes.get(boss).length >= 6) continue;
+      const entry = options.find(entry => accepts(boss, entry));
+      if (entry) add(boss, entry);
+      if (byClass.get(classId) >= TARGET_SOURCES) break;
+    }
+  }
+  // Six starters share just ten safe designs. Spread their minimum four
+  // offers evenly. Protect each primary, every unique and every tier.
+  for (const boss of bosses) {
+    if (routes.get(boss).length >= 4) continue;
+    const options = [...all.values()].filter(entry => fits(boss, entry))
+      .sort((a, b) => byClass.get(a.classId) - byClass.get(b.classId)
+        || counts.get(a.id) - counts.get(b.id));
+    for (const entry of options) {
+      if (accepts(boss, entry)) add(boss, entry);
+      if (routes.get(boss).length >= 4) break;
+    }
+  }
+  // Retire redundant secondary locations when a starter now shares that
+  // class. A sole source for a saved design can never be removed.
+  for (const boss of bosses) {
+    const list = routes.get(boss);
+    for (let i = list.length - 1; i >= 0 && list.length > 4; i--) {
+      const { id, classId } = list[i];
+      if (byClass.get(classId) <= TARGET_SOURCES || counts.get(id) <= 1 || id === sigIdFor(boss)) continue;
+      if (!bosses.some(b => b !== boss && band(b) === band(boss) && routes.get(b).some(s => s.classId === classId))) continue;
+      list.splice(i, 1);
+      counts.set(id, counts.get(id) - 1);
+      byClass.set(classId, byClass.get(classId) - 1);
+    }
+  }
+  DROP_SOURCES = routes;
+}
 
 /** Live loot routes in primary-first order. An existing weapon can have multiple sources. */
 export function sigDropsFor(bossId) {
@@ -330,7 +403,7 @@ export function signatureWeapons(RAW, classify, skip = new Set()) {
     const wielder = /^The /.test(className) ? className : `${/^(?:[AEIOU]|HDB\b)/.test(className) ? 'an' : 'a'} ${className}`;
     const boss = full.replace(/^The /, 'the ');
     items[id] = { ...base, name: `${short}'s ${ascended ? 'Ascended ' : ''}${nouns[h % nouns.length]}`, value: Math.round((base.value || 100) * 3),
-      examine: `${ascended ? 'An ascended' : 'A'} signature weapon from ${boss}. Only ${wielder} can wield it.`,
+      examine: `${ascended ? 'An ascended' : 'A'} signature weapon inspired by ${boss}. Only ${wielder} can wield it.`,
       signature: { boss: bossId, classId, base: baseId, hue: h % 360, ...(ascended ? { ascended: true } : {}) },   // hue: its icon's tint
       equip: { ...base.equip, req: { ...(base.equip.req || {}) }, bonuses } };
     types[id] = type;

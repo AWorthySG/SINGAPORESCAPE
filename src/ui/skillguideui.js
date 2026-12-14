@@ -621,21 +621,24 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   const dropList = (title, list, key, n, condition = 'rough chance a kill') => {
     if (!list.length) return '';
     const shownN = st[key] ? list.length : n;
-    const describeChance = list[0].signature ? dropPercent : chanceText;
+    const describeChance = list[0].classId || list[0].bossTool || list[0].championStyle ? dropPercent : chanceText;
     return `<h4>${title} <small>(${formatNumber(list.length)} · ${esc(condition)})</small></h4><div class="sgx-drops">`
       + list.slice(0, shownN).map((d) => {
         const who = d.classIds?.includes(game.jobClass) ? 'your class' : d.classIds?.map((id) => CLASS_BY_ID[id].name).join(', ');
         const conversion = d.convertedFrom ? ` · converts from ${iname(d.convertedFrom)}` : '';
         const where = (hab.get(d.npcId) || []).slice(0, 2).join(', ');
-        const chance = who ? '' : `<i>${d.max > 1 ? `${formatNumber(d.min)}-${formatNumber(d.max)} · ` : ''}${describeChance(d.chance)}</i>`;
+        const amount = d.max > 1 ? (d.min === d.max ? formatNumber(d.min) : `${formatNumber(d.min)}–${formatNumber(d.max)}`) : '';
+        const chance = who ? '' : `<i>${amount ? `${amount} per pick · ` : ''}${describeChance(d.chance)}</i>`;
         return `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)}${where ? ` · ${esc(where)}` : ''}${who ? ` · for ${esc(who + conversion)}` : ''}</small></span>${chance}`
           + sourceNpcButtons(d.npcId, d.name, !!(d.championStyle || d.champion)) + '</div>';
       }).join('')
       + '</div>' + (list.length > shownN ? `<button type="button" class="cx-more" data-all="${key}">Show all ${formatNumber(list.length)}</button>` : '');
   };
   const drops = by('drop');
-  from += dropList('Monster drops', drops.filter((d) => !d.boss && !d.championStyle && !d.champion), 'allDrops', 8);
-  from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature && !d.classId), 'allBoss', 4);
+  from += dropList('Monster drops', drops.filter((d) => !d.boss && !d.championStyle && !d.champion && !d.gunClass), 'allDrops', 8);
+  from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature && !d.classId && !d.bossTool && !d.gunClass), 'allBoss', 4);
+  from += dropList('Converted arrow drops', drops.filter(d => d.gunClass), 'allGunDrops', 8, 'per kill for gun classes');
+  from += dropList('World boss tools', drops.filter((d) => d.bossTool), 'allBoss', 4, 'per world boss loot payout');
   const signatures = drops.filter((d) => d.signature);
   const signatureClass = CLASS_BY_ID[signatures[0]?.classId]?.name;
   from += dropList('Boss signature drops', signatures, 'allSignatures', 4, `per boss loot payout${signatureClass ? ` · for ${signatureClass}` : ''}`);
@@ -668,7 +671,7 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   for (const s of by('hive')) misc.push(`Harvesting any bee hive with Beekeeping (${s.chance >= 1 ? 'every harvest' : `${chanceText(s.chance)} of harvests`})`);
   for (const s of by('nest')) misc.push(`A bird's nest from Woodcutting (${chanceText(s.chance)} of nests)`);
   for (const s of by('casket')) misc.push(`${AOrAn(esc(s.tier))} clue's reward casket (${chanceText(s.chance)} a roll)`);
-  for (const s of by('cull')) misc.push(`Now and then from culling harmless ${esc(s.from.join(', ').replace(/_/g, ' '))}`);
+  for (const s of by('cull')) misc.push(`Now and then from culling harmless ${esc(s.from.join(', ').replace(/_/g, ' '))}${s.minLevel > 1 ? ' at Lv ' + formatNumber(s.minLevel) + '+' : ''}`);
   for (const s of by('token')) misc.push(`Pest Control token shop: ${s.qty} for ${s.cost} tokens`);
   for (const s of by('textileOrder')) misc.push(`Textile Arts ${s.level}: fill the ${esc(s.name)} order at the Chinatown textile workshop`);
   for (const s of by('slayer')) misc.push(`Slayer rewards: ${formatNumber(s.qty)} for ${s.cost} points`);

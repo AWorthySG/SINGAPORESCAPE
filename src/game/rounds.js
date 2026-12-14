@@ -19,6 +19,7 @@
 // as often as a bow, one shot in twenty. (Arrows are different: every shot uses
 // one, and half come back when the monster dies; game.js _recoverArrows.)
 import { getItem, ITEMS } from '../data/items.js';
+import { supplyAtLevel } from '../data/dropEquipment.js';
 import { CLASS_BY_ID, SECONDARY_WEAPON } from '../data/classes.js';
 
 /** The weapon types that fire rounds. */
@@ -53,11 +54,11 @@ export const classUsesGuns = (classId) => GUN_TYPES.has(CLASS_BY_ID[classId]?.we
 
 /** The rounds a gun user picks up where an arrow drop would fall (see the loot in Game.killNpc):
  *  the same metal's rounds, with dragon arrows turning into obsidian rounds. */
-export function roundsForArrow(arrowId) {
+export function roundsForArrow(arrowId, tier = Infinity) {
   const m = /^([a-z]+)_arrow$/.exec(arrowId || '');
   if (!m) return null;
   const id = m[1] === 'dragon' ? 'obsidian_rounds' : `${m[1]}_rounds`;
-  return ITEMS[id] ? id : null;
+  return ITEMS[id] ? supplyAtLevel(id, tier) || null : null;
 }
 
 /** The pack slot holding the strongest ammo of `kind` (highest roundStr or arrowStr), or -1. */

@@ -38,7 +38,7 @@ export function supplyAtLevel(id, tier) {
 // Many accessories have no equip requirement. Use the same power band as
 // accessoriesFor even on authored and rare tables, including fitted copies.
 const equipmentTiers = new Map();
-function equipmentPower(id) {
+export function equipmentPower(id) {
   const cached = equipmentTiers.get(id);
   if (cached !== undefined) return cached;
   const item = ITEMS[id];
@@ -134,11 +134,11 @@ export function gearAtLevel(id, level) {
 
 export function equipmentTable(table, level) {
   return table.flatMap((row) => {
-    if (!ITEMS[row.id]?.equip) {
-      if (row.nothing || !supplyTiers.has(row.id)) return [row];
+    if (supplyTiers.has(row.id)) {
       const supply = supplyAtLevel(row.id, level);
       return !supply ? [{ nothing: true, weight: row.weight }] : [supply === row.id ? row : { ...row, id: supply }];
     }
+    if (row.nothing || !ITEMS[row.id]?.equip) return [row];
     const id = gearAtLevel(row.id, level);
     if (!id || equipmentPower(id) > level) return [];
     // Keep both bronze and iron in circulation, and both level 20 staves.

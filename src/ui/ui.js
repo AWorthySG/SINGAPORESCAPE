@@ -39,7 +39,7 @@ import { hasWhiteMatte } from '../render/worldcutout.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { mountClassTrial } from './classtrial.js';
-import { getItem } from '../data/items.js';
+import { gearSignature, getItem } from '../data/items.js';
 import { FIELDWORK_COST, fieldGearId } from '../data/fieldMaterials.js';
 import { reworkGear } from '../game/fieldwork.js';
 import { canImproveQuality } from '../game/gearquality.js';
@@ -59,7 +59,6 @@ import { buildReport, verifyReport } from '../game/report.js';
 import { getDialogue } from '../data/dialogue.js';
 import { moralDialogue, MORAL_BY_ID, MORAL_EVENTS, moralCoins } from '../data/moralEvents.js';
 import { ALL_MONSTER_IDS as MONSTER_IDS, ALL_BOSS_IDS as BOSS_IDS, getNpc, rankOf } from '../data/npcs.js';
-import { SIGNATURE_CLASS, SIGNATURE_DROP_CHANCE, sigIdFor } from '../data/bossWeapons.js';
 import { levelProgress, xpToNext, maxLevelFor } from '../data/xp.js';
 import { stackLabel, capitalize, formatNumber, shortNumber, hudNumber, aOrAn } from '../core/utils.js';
 import { RHYTHM_MAX, levelBonuses, playerMagicVsNpc } from '../game/combat.js';
@@ -3138,10 +3137,10 @@ export class UI {
     const reqTxt = escapeHtml(gearLevelText(eq, req.ok ? null : this.game.skills));
     const reqLine = reqTxt ? `<div class="gt-req ${req.ok ? 'ok' : 'no'}">Needs ${reqTxt}${req.ok ? ' ✓' : ''}</div>` : '';
     const rk = this.game.equipment.masteryRank(id), lines = this.game.equipment.enchantLines(id, copy), rl = this.game.equipment.refineLevel(id, copy);
-    // A boss's signature weapon: whose it is and which class it's made for.
-    const sig = item.signature;
+    // The boss in the design may differ from the current drop sources.
+    const sig = gearSignature(item);
     let html = (req.ok ? '' : reqLine)
-      + (sig ? `<div class="gt-sig">${escapeHtml(CLASS_BY_ID[sig.classId].name)} signature weapon · ${escapeHtml(getNpc(sig.boss).name)}</div>` : '')
+      + (sig ? `<div class="gt-sig">${escapeHtml(CLASS_BY_ID[sig.classId].name)} signature weapon · Inspired by ${escapeHtml(getNpc(sig.boss).name)}</div>` : '')
       + signatureAbilitiesHTML(item)
       // An ordinary weapon's special attack: signature ones are described just above.
       + (item.spec && !item.spec.signature ? `<div class="gt-spec"><b>Special · ${escapeHtml(item.spec.name)}</b> · ${item.spec.cost}% Special energy: `

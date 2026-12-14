@@ -23,11 +23,26 @@ export function bossToolTier(level) {
   return TOOL_TIERS.findLastIndex((tier, i) => i > 0 && !tier.craftOnly && tier.level <= level);
 }
 
+// Reuse the same eligible pool for a real kill and its Codex entry.
+// Browsing the Codex must never consume a random roll.
+const pools = [];
+function toolPool(npc) {
+  if (!isWorldBoss(npc)) return null;
+  const tier = bossToolTier(rewardLevel(npc.def));
+  if (tier < 0) return null;
+  return pools[tier] ??= TOOL_KINDS.map(kind => toolId(kind.tag, tier));
+}
+
+export function bossToolChances(def) {
+  const pool = toolPool({ def });
+  if (!pool) return [];
+  return pool.map(id => ({ id, min: 1, max: 1, chance: BOSS_TOOL_CHANCE / pool.length, bossTool: true }));
+}
+
 /** A loot entry [id, qty, rarity] for a world boss's tool drop, or null. */
 export function bossToolDrop(npc) {
-  if (!BOSS_TOOLS.on || !isWorldBoss(npc)) return null;
-  const tier = bossToolTier(rewardLevel(npc.def || npc));
-  if (tier < 0 || roll() >= BOSS_TOOL_CHANCE) return null;
-  const kind = TOOL_KINDS[Math.floor(roll() * TOOL_KINDS.length)];
-  return [toolId(kind.tag, tier), 1, 'epic'];
+  if (!BOSS_TOOLS.on) return null;
+  const pool = toolPool(npc);
+  if (!pool || roll() >= BOSS_TOOL_CHANCE) return null;
+  return [pool[Math.floor(roll() * pool.length)], 1, 'epic'];
 }

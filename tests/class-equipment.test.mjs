@@ -53,7 +53,7 @@ test('every class has an obtainable pair of ranked gear pieces with art', () => 
       assert.deepEqual(bosses.map((s) => s.npcId).sort(), [...g.bosses].sort());
       assert.ok(bosses.every((s) => s.classId === cls.id && s.chance === CLASS_EQUIPMENT_DROP_CHANCE));
       assert.ok(champions.length && champions.every((s) => s.classId === cls.id && s.chance === CHAMPION_GEAR_DROP_CHANCE));
-      assert.ok(champions.every((s) => s.level >= g.wear && (g.wear === 165 || s.level < 165)), g.id);
+      assert.ok(champions.every((s) => g.wear === 165 ? s.level >= 660 : s.level >= 240 && s.level < 660), g.id);
     }
   }
 });
@@ -62,12 +62,16 @@ test('class equipment has an early and a later boss source for each rank', () =>
   const bosses = new Set();
   for (const gear of CLASS_EQUIPMENT) {
     assert.equal(gear.bosses.length, 2, gear.id);
-    const [earlier, later] = gear.bosses.map(getNpc);
+    const [earlier, later] = gear.bosses.map(getNpc).sort((a, b) => a.level - b.level);
     assert.ok(earlier?.boss && later?.boss, gear.id);
     assert.notEqual(earlier.zone, later.zone, `${gear.id} has options in different regions`);
-    const [low, middle, high] = gear.wear === 60 ? [40, 60, 85] : [140, 195, 320];
-    assert.ok(earlier.tierLevel >= low && earlier.tierLevel <= middle, gear.id);
-    assert.ok(later.tierLevel > earlier.tierLevel && later.tierLevel >= middle && later.tierLevel <= high, gear.id);
+    assert.ok(earlier.level >= gear.wear * 3 && later.level > earlier.level, gear.id);
+    if (gear.wear === 60) {
+      assert.ok(earlier.level <= 425 && later.level <= 600, gear.id);
+    } else {
+      assert.ok(earlier.tierLevel >= 140 && earlier.tierLevel <= 195, gear.id);
+      assert.ok(later.tierLevel >= 195 && later.tierLevel <= 320, gear.id);
+    }
     for (const boss of gear.bosses) bosses.add(boss);
   }
   const counts = [...bosses].map((boss) => {
@@ -77,7 +81,8 @@ test('class equipment has an early and a later boss source for each rank', () =>
   });
   assert.ok(Math.max(...counts) <= 5 && Math.min(...counts) >= 2);
   assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, 'bosses have comparably sized class pools');
-  for (const boss of ['bellroot_warden', 'porcelain_tide_queen', 'monsoon_weaver']) assert.ok(bosses.has(boss));
+  assert.ok(!bosses.has('bellroot_warden'), 'below the first class gear unlock');
+  for (const boss of ['nian_beast', 'porcelain_tide_queen', 'monsoon_weaver']) assert.ok(bosses.has(boss));
 });
 
 test('crafted class gear has real requirements and equips through the normal path', () => {
@@ -209,7 +214,7 @@ test('world champions roll level-matched equipment for the player’s profession
     Math.random = () => 0;
     for (const { id } of PROFESSIONS) {
       g.jobClass = id;
-      for (const [min, max, wear] of [[180, 494, 60], [495, Infinity, 165]]) {
+      for (const [min, max, wear] of [[240, 659, 60], [660, Infinity, 165]]) {
         const npcId = ALL_MONSTER_IDS.find((key) => {
           const def = getNpc(key);
           return def.level >= min && def.level <= max && def.attackable;
