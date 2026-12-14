@@ -38,6 +38,7 @@ import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 // has a clip and that every clip draws.
 import { TICK_MS, TILE, COMBAT_BEAT_MS } from '../config.js';
 import { heroCanvasPoint } from './actorlight.js';
+import { CENSER_RELEASE } from './castTiming.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { classAccent } from '../data/classColours.js';
@@ -772,7 +773,7 @@ Object.assign(CLIPS, {
   orb: castClip({ gather: 0.4, fling: 0.48, rise: 10 }),
   // A censer: an earlier, lower wind-up as it's swung back on its chain, and
   // only a small lift (the chain's own swing is censerSwing.js's).
-  censer: castClip({ gather: 0.36, fling: 0.48, rise: 3 }),
+  censer: castClip({ gather: 0.36, fling: CENSER_RELEASE, rise: 3 }),
 });
 
 // These casts use the free hand for the reel, thread or page. The body sets

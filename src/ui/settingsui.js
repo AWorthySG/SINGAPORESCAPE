@@ -411,7 +411,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     setText(primary, failure === 'check' ? 'Retry check' : canCheck ? 'Check download size'
       : failure === 'download' ? 'Retry download' : status?.partial ? 'Resume download' : update ? 'Update download' : 'Download');
     cancel.hidden = operation !== 'download';
-    pause.hidden = cancel.hidden || !navigator.locks?.request;
+    if (pause) pause.hidden = cancel.hidden || !navigator.locks?.request;
     remove.hidden = !!operation || !(installed || status?.partial);
     setText(remove, installed ? 'Remove download' : 'Remove partial download');
     phase.hidden = progress.hidden = progressText.hidden = cancel.hidden;
@@ -474,7 +474,8 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     failure = '';
     message = status?.partial ? 'Resuming artwork download…'
       : automatic ? 'Installing artwork in the background…' : 'Installing artwork…';
-    cancel.disabled = pause.disabled = false;
+    cancel.disabled = false;
+    if (pause) pause.disabled = false;
     progress.max = offer.coreBytes || offer.bytes || 1;
     progress.value = 0;
     setText(phase, offer.coreBytes ? 'Preparing core artwork' : 'Preparing artwork');
@@ -542,13 +543,14 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
   function cancelDownload(paused = false) {
     setAuto(false);
     abort?.abort(paused ? 'pause' : undefined);
-    cancel.disabled = pause.disabled = true;
+    cancel.disabled = true;
+    if (pause) pause.disabled = true;
     message = paused ? 'Pausing download…' : 'Cancelling download…';
     paint();
   }
   primary.addEventListener('click', () => download());
   cancel.addEventListener('click', () => cancelDownload());
-  pause.addEventListener('click', () => cancelDownload(true));
+  pause?.addEventListener('click', () => cancelDownload(true));
   auto.addEventListener('change', () => {
     if (!auto.checked && autoInstalling) return cancelDownload();
     setAuto(auto.checked);

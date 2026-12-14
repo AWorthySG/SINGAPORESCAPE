@@ -42,13 +42,13 @@ test('content pack parts preserve file order, bytes and version across part boun
       const body = Buffer.from(data);
       writeFileSync(join(out, url), body);
       legacy.update(`${url}\0${body.length}\0`).update(body);
-      return { url, bytes: body.length };
+      return { url, bytes: body.length, hash: createHash('sha256').update(body).digest('hex') };
     });
     const version = legacy.digest('hex');
     // Four bytes exercise an exact fit, an oversized file and a final partial part.
     assert.equal(writeContentPack(out, 4), version);
     const read = (name) => JSON.parse(readFileSync(join(out, name), 'utf8'));
-    assert.deepEqual(read('content-pack.json'), { version, bytes: 12, fileCount: 5 });
+    assert.deepEqual(read('content-pack.json'), { version, bytes: 12, coreBytes: 0, worldBytes: 0, fileCount: 5 });
     const manifest = read('content-pack-files.json');
     assert.deepEqual(manifest.files, files);
     assert.equal(manifest.version, version);

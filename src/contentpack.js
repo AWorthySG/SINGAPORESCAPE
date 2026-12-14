@@ -38,7 +38,10 @@ function recordURL(scope) {
 }
 
 function status(supported, record) {
-  return { supported, installed: !!record, version: record?.version ?? null, tier: record?.tier || 'full', bytes: record?.bytes ?? 0 };
+  // Older full downloads have no tier. Keep that same shape on update.
+  const result = { supported, installed: !!record, version: record?.version ?? null, bytes: record?.bytes ?? 0 };
+  if (record?.tier === 'core' || record?.tier === 'world') result.tier = record.tier;
+  return result;
 }
 
 async function installedRecord(storage, scope) {
@@ -114,7 +117,8 @@ export async function contentPackOffer({ signal } = {}) {
   if (!packStorage()) throw new Error('This browser cannot store the content pack.');
   const { version, bytes, fileCount, coreBytes, worldBytes } = await fetchPackInfo(scopeURL(), 'content-pack.json', signal);
   if (!Number.isSafeInteger(fileCount) || fileCount <= 0) throw new Error('The content pack is unavailable right now.');
-  return { version, bytes, worldBytes, files: fileCount, coreBytes: Number.isSafeInteger(coreBytes) && coreBytes <= bytes ? coreBytes : 0 };
+  return { version, bytes, ...(Number.isSafeInteger(worldBytes) && worldBytes > 0 && worldBytes <= bytes ? { worldBytes } : {}),
+    files: fileCount, coreBytes: Number.isSafeInteger(coreBytes) && coreBytes <= bytes ? coreBytes : 0 };
 }
 
 async function writePack(signal, action) {
