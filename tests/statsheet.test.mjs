@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { COMBAT_BEAT_MS } from '../src/config.js';
+import { AUTO_RECOVERY_BEATS, pacedAttackBeats } from '../src/game/attackPace.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { GLYPH_FX, glyphPower } from '../src/data/enchanting.js';
 import { enchantValue } from '../src/game/mastery.js';
@@ -189,6 +190,8 @@ test('stat sheet: attack interval and max life are the game\'s own', () => {
     const sp = speedNow(g);
     assert.equal(sp.beats, g.attackInterval(style === 'magic' ? currentSpell(g) : null));
     assert.equal(sp.secs, sp.beats * COMBAT_BEAT_MS / 1000);
+    assert.equal(maxHitNow(g).beats, sp.beats);
+    assert.ok(sp.recovery >= AUTO_RECOVERY_BEATS * COMBAT_BEAT_MS / 1000 - 1e-9);
     const sheet = statSheet(g);
     const life = sheet.sections[1].rows.find((r) => r.id === 'maxhp');
     assert.equal(life.text.replace(/,/g, ''), String(g.maxHp()));
@@ -275,19 +278,18 @@ test('region quest perks and the trophy hall are named in the Stats tab, not cou
   assert.ok(!boss.parts.some(([l]) => l === 'Gear'), 'no gear line made of the trophy hall');
 });
 
-/** Fight a sturdy goblin for `secs` of combat beats at exactly `perSec`
- *  attacks a second, counting the hits that really land on it (a volley
- *  counts as its size) and summing the hits the damage numbers say they hold. */
-function countHits(g, perSec, secs = 10) {
+/** Give the player a known speed before recovery. Count each real hit on
+ *  the target once and compare that count to the damage numbers. */
+function countHits(g, rawPerSec, secs = 10) {
   g.ui = new Proxy({}, { get: () => () => {} });
-  const beats = 1000 / (perSec * COMBAT_BEAT_MS);
-  g.attackInterval = () => beats;
+  const beats = 1000 / (rawPerSec * COMBAT_BEAT_MS);
+  g.rawAttackInterval = () => beats;
   g._hasRunes = () => true; g._consumeRunes = () => {};
   const t = new NPC('goblin', g.player.x + 1, g.player.y, 0, {});
   t.maxHp = t.hp = 1e12; t.def = { ...t.def, defence: 0, aggressive: false };
   let landed = 0;
   const apply = g._applyPlayerHit, splats = new Set();
-  g._applyPlayerHit = function (n, dmg, opts = {}) { if (n === t && !opts.aoe) landed += this._volley || 1; return apply.call(this, n, dmg, opts); };
+  g._applyPlayerHit = function (n, dmg, opts = {}) { if (n === t && !opts.aoe) landed++; return apply.call(this, n, dmg, opts); };
   const push = g.effects.push;
   g.effects.push = function (...a) { for (const e of a) if (e.type === 'hitsplat' && e.entity === t && e.dmg > 0 && !e.aoe) splats.add(e); return push.apply(this, a); };
   const rnd = Math.random; Math.random = () => 0.5;   // steady rolls: no crits, no extra strikes
@@ -299,23 +301,24 @@ function countHits(g, perSec, secs = 10) {
   return { landed, shown, secs: n * COMBAT_BEAT_MS / 1000 };
 }
 
-test('stat sheet: hits per second matches the hits really landed over 10s (volleys, arrows and the off-hand)', () => {
+test('stat sheet tracks real hits over 10s including recovery, arrows and off-hand strikes', () => {
   for (const [style, rates] of [['melee', [3, 27, 100]], [null, [3, 27, 100]], ['ranged', [3, 27]], ['magic', [3, 27, 100]]]) {
     for (const rate of rates) {
       const g = style ? newGame(style) : newGame(null, 'swordsman');
-      const label = `${style || 'swordsman'} at ${rate}/s`;
-      // (Before the run swaps in the test's attack speed, the sheet's numbers are the game's own.)
+      const label = `${style || 'swordsman'} at ${rate}/s before recovery`;
       const { landed, shown, secs } = countHits(g, rate);
       const hr = hitRateNow(g);
       assert.equal(hr.extra, 0, `${label}: no extra-strike chance to blur the count`);
       if (style === 'melee') assert.equal(hr.off, 1, 'the melee kit dual wields');
       if (style === 'ranged') assert.equal(hr.arrows, 3, 'the archer\'s shortbow looses three arrows');
-      assert.ok(Math.abs(hr.sp.perSec - rate) < 1e-9, `${label}: the swing rate`);
+      const beats = pacedAttackBeats(1000 / (rate * COMBAT_BEAT_MS));
+      assert.equal(hr.sp.beats, beats, label);
+      assert.ok(Math.abs(hr.sp.perSec - 1000 / (beats * COMBAT_BEAT_MS)) < 1e-9, `${label}: the swing rate`);
       const want = hr.perSec * secs;
       assert.ok(Math.abs(landed - want) <= hr.perSwing * 1.01 + want * 0.01, `${label}: ${landed} hits landed, the sheet says ${want}`);
       // Every hit is in a damage number's count (its ×N badge), none twice.
       assert.ok(Math.abs(shown - landed) < 1e-6, `${label}: numbers count ${shown} hits of ${landed}`);
-      if (rate === 100) assert.ok(g.attackInterval() < 0.05, 'fast enough for volleys');
+      if (rate === 100) assert.ok(g.attackInterval() > AUTO_RECOVERY_BEATS, 'very high haste still leaves recovery time');
     }
   }
 });

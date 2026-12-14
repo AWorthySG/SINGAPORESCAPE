@@ -13,7 +13,7 @@
 // So a piece is now weighed by trying it on: it goes into the slot for a
 // moment (nothing is announced, and the slot is put back straight after),
 // and the expected damage per second is read from the Stats tab's own sums
-// (statsheet.js maxHitNow and critNow, Game.attackInterval), which
+// (statsheet.js maxHitNow and critNow, including auto-attack recovery), which
 // tests/statsheet.test.mjs keeps in step with real attacks. Everything that
 // changes a blow counts as it really does: your levels and spell, crit chance
 // and crit damage, attack speed, the off-hand's blow, a shortbow's spread,
@@ -194,8 +194,7 @@ function measureDps(game, purpose) {
   const [packMain, packOff] = purpose === 'packs' ? packBlows(game, mode) : [1, 1];
   const main = weightedBlow(mh.max * (mh.arrows || 1), handStats(game, mode, 'main', context), context);
   const off = mh.off ? weightedBlow(mh.off, handStats(game, mode, 'off', context), context) : 0;
-  const beats = game.attackInterval(mh.spell);
-  return beats > 0 ? allyShare(game) * (main * packMain + off * packOff) / beats : 0;
+  return mh.beats > 0 ? allyShare(game) * (main * packMain + off * packOff) / mh.beats : 0;
 }
 
 /** A Merchant's A-Worthlings and mercenaries hit for its blow scaled to the
@@ -280,7 +279,11 @@ function legalEnchantSets(id) {
   if (enchantSets.has(key)) return enchantSets.get(key);
   const sets = [];
   function choose(start, lines, bonus, powerLines, bossLines) {
-    if (lines.length === MAX_ENCHANTS) { sets.push({ lines, bonus, powerLines, bossLines }); return; }
+    if (lines.length === MAX_ENCHANTS) {
+      const hasteLines = lines.filter(({ stat }) => stat === 'haste').length;
+      sets.push({ lines, bonus, powerLines, bossLines, hasteLines });
+      return;
+    }
     for (let i = start; i < pool.length; i++) {
       const line = pool[i];
       const totals = { ...bonus, [line.stat]: (bonus[line.stat] || 0) + line.value };
@@ -305,27 +308,27 @@ function bestEnchantScore(game, slot, id, q, enchants, purpose, keepBest = false
   const target = { boss: purpose === 'bosses' };
   const hits = [maxHitNow(game, target)];
   const [packMain, packOff] = purpose === 'packs' ? packBlows(game, mode) : [1, 1];
-  const beats = game.attackInterval(hits[0].spell), hasteScale = eq.hasteMult() / 100, allies = allyShare(game);
+  const allies = allyShare(game);
   // Against a boss, boss damage lines also go into the max hit before it is
   // rounded, as in a fight. Multiplied onto the rounded hit, they misjudged
   // close pieces at low levels: a level 70 Wizard wore its class pendant for
   // bosses, though the Occult necklace deals more with its own best lines.
   const bossHit = purpose === 'bosses';
   let best = -Infinity, bestLines;
-  for (const { lines, bonus, powerLines, bossLines } of legalEnchantSets(id)) {
-    // Only the physical/magic damage lines (and those boss lines) change the
-    // uncritical max hit. Every count gets the combat code's actual rounded hit once.
-    const n = powerLines * (MAX_ENCHANTS + 1) + (bossHit ? bossLines : 0);
+  for (const { lines, bonus, powerLines, bossLines, hasteLines } of legalEnchantSets(id)) {
+    // With minimum recovery, haste can change the rounded hit as well as
+    // the time between swings. Keep those two numbers together for both hands.
+    const stride = MAX_ENCHANTS + 1;
+    const n = (powerLines * stride + (bossHit ? bossLines : 0)) * stride + hasteLines;
     if (!hits[n]) {
-      enchants[id] = lines.filter(({ stat }) => stat === 'atkPct' || stat === 'magPct' || (bossHit && stat === 'bossDmg'));
+      enchants[id] = lines.filter(({ stat }) => stat === 'haste' || stat === 'atkPct' || stat === 'magPct' || (bossHit && stat === 'bossDmg'));
       hits[n] = maxHitNow(game, target);
     }
     const mh = hits[n];
     const blow = bossHit && bossLines ? { ...bonus, bossDmg: 0 } : bonus;   // (already in the hit)
     const mainHit = weightedBlow(mh.max * (mh.arrows || 1), main, context, !dual || slot !== 'shield' ? blow : null);
     const offHit = mh.off ? weightedBlow(mh.off, off, context, slot !== 'weapon' ? blow : null) : 0;
-    // Both hands share haste, even when only one gets the other lines.
-    const dps = beats > 0 ? allies * (mainHit * packMain + offHit * packOff) * (1 + (bonus.haste || 0) * hasteScale) / beats : 0;
+    const dps = mh.beats > 0 ? allies * (mainHit * packMain + offHit * packOff) / mh.beats : 0;
     const score = damageScore(dps) + supportScore(total, bonus.lifesteal);
     if (score + 99 <= best) continue;
     enchants[id] = lines;

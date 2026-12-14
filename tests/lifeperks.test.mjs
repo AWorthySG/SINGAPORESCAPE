@@ -181,10 +181,11 @@ test('life perks: Fishing adds damage to every style', () => {
 
 test('life perks: Fletching shortens the time between attacks', () => {
   const game = newGame();
-  const t0 = game.attackInterval();
+  const t0 = game.rawAttackInterval(), before = game.attackInterval();
   setLevel(game, 'fletching', LIFE_PERK_FULL_LEVEL);
   const gear = game.equipment._haste() - 19;
-  assert.ok(Math.abs(game.attackInterval() / t0 - (100 + gear) / (119 + gear)) < 1e-9, 'Fletching: +19% attack speed');
+  assert.ok(Math.abs(game.rawAttackInterval() / t0 - (100 + gear) / (119 + gear)) < 1e-9, 'Fletching: +19% attack speed');
+  assert.ok(game.attackInterval() < before, 'shorter time between auto-attacks');
 });
 
 test('life perks: Herblore heals a share of the damage you deal', () => {

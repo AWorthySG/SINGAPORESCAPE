@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave, suppressSaves, BACKUP_KEY, IMPORT_BACKUP_KEY, snapshot, exportSaveCode, importSaveCode } from '../src/game/save.js';
-import { SAVE_KEY, XP_RATE, COMBAT_XP_RATE } from '../src/config.js';
+import { SAVE_KEY, XP_RATE, COMBAT_XP_RATE, COMBAT_BEAT_MS } from '../src/config.js';
+import { AUTO_RECOVERY_BEATS, pacedAttackBeats } from '../src/game/attackPace.js';
 import { ITEMS } from '../src/data/items.js';
 import { fishingPool, selectCatches, TACKLE } from '../src/data/fishingWaters.js';
 import { getNpc, ALL_BOSS_IDS } from '../src/data/npcs.js';
@@ -4110,7 +4111,7 @@ test('new classes: Pistoler (dual pistols, no ammo, very fast), Ninja (ricochet)
     return n;
   };
 
-  // Pistoler: starts with a pair, needs no arrows, and fires several shots a beat.
+  // Pistoler: starts with a pair, needs no arrows, and recovers between shots.
   const ps = fresh('pistoler');
   assert.equal(ps.equipment.get('weapon'), 'bronze_pistol');
   assert.equal(ps.equipment.get('shield'), 'bronze_pistol', 'starts dual wielding');
@@ -4120,9 +4121,10 @@ test('new classes: Pistoler (dual pistols, no ammo, very fast), Ninja (ricochet)
   let shots = 0;
   const orig = ps.doPlayerAttack.bind(ps);
   ps.doPlayerAttack = (n) => { shots++; return orig(n); };
+  const shotMs = pacedAttackBeats(ps.rawAttackInterval()) * COMBAT_BEAT_MS;
   ps.attackNpc(t1);
   for (let i = 0; i < 31; i++) ps.update(100);   // ~3s
-  assert.ok(shots >= 30, `pistols fire very fast: ${shots} volleys in 3s`);
+  assert.ok(Math.abs(shots - 3100 / shotMs) <= 1.01, `${shots} pistol attacks in 3.1s, one every ${shotMs}ms`);
   assert.ok(t1.hp < t1.maxHp, 'and they hit');
 
   // Ninja: a shuriken that lands ricochets into a foe beside the target.
@@ -4505,11 +4507,12 @@ test('every class has its own four abilities (basic Z, threshold X, utility C, u
   m.g.activateAbility('hire_bodyguards');
   assert.ok(Mercs.activeFollowers(m.g).length >= 2, 'Hire Bodyguards calls up two A-Worthlings');
   assert.ok(m.g.buffMod('dmg') > 0, 'and the damage buff is on');
-  // Buffs: a Brawler's Adrenaline Rush attacks twice as often, then wears off.
+  // Buffs: Adrenaline Rush doubles the Brawler's speed before recovery.
   const b = mk('brawler');
-  const iv = b.g.attackInterval();
+  const iv = b.g.attackInterval(), rushRawBeats = b.g.rawAttackInterval();
   b.g.activateAbility('adrenaline_rush');
-  assert.ok(Math.abs(b.g.attackInterval() - iv / 2) < 1e-9, 'twice as often');
+  assert.ok(Math.abs(b.g.rawAttackInterval() - rushRawBeats / 2) < 1e-9, 'double speed before recovery');
+  assert.ok(b.g.attackInterval() < iv, 'quicker including recovery');
   b.g.tickCount += 16;
   assert.equal(b.g.attackInterval(), iv, 'and it wears off after 9s');
   // A Knight's Shield Wall cuts the damage taken (and strikes back since the skills rework).
@@ -4751,11 +4754,13 @@ test('one spell per element: wind casts 1/0.6 as fast, water slows and casts 40%
     for (let i = 0; i < 60; i++) { p.attackCooldown = 0; const before = target.hp; g._magicAttack(target); if (target.hp < before) return p.attackCooldown; }
     assert.fail(`${spell} never hit`);
   };
-  // Cast speeds: wind 0.6 of earth's, water 1/1.4 of it.
+  // Element speed applies to the cast before recovery.
   const t = foe(2); g.npcs = [t];
   const earthCd = cast('earth_strike', t), windCd = cast('wind_strike', t), waterCd = cast('water_strike', t);
-  assert.ok(Math.abs(windCd - earthCd * 0.6) < 0.01, `wind ${windCd} vs earth ${earthCd}`);
-  assert.ok(Math.abs(waterCd - earthCd / 1.4) < 0.01, `water ${waterCd} vs earth ${earthCd}`);
+  const earthRaw = g.rawAttackInterval(getSpell('earth_strike'));
+  assert.ok(Math.abs(earthCd - pacedAttackBeats(earthRaw)) < .01);
+  assert.ok(Math.abs(windCd - pacedAttackBeats(earthRaw * .6)) < .01, `wind ${windCd} vs earth ${earthCd}`);
+  assert.ok(Math.abs(waterCd - pacedAttackBeats(earthRaw / 1.4)) < .01, `water ${waterCd} vs earth ${earthCd}`);
   // Ignite deals its stack damage on later player hits during its five seconds.
   const max = (id) => playerMagicVsNpc(g.skills, g.equipment, getSpell(id), { defence: 1 }).max;
   assert.equal(max('fire_strike'), max('wind_strike'));
@@ -4779,11 +4784,9 @@ test('one spell per element: wind casts 1/0.6 as fast, water slows and casts 40%
   g._damageFoeFromAttack(f, 1);
   g._damageFoeFromAttack(f, 1);
   assert.equal(burning - f.hp, 3 + 2 * per, 'each attack triggers one tick');
-  const beforeVolley = f.hp;
-  g._volley = 3;
+  const beforeHeavyHit = f.hp;
   g._damageFoeFromAttack(f, 3);
-  g._volley = 1;
-  assert.equal(beforeVolley - f.hp, 3 + 3 * per, 'a volley counts all the attacks it represents');
+  assert.equal(beforeHeavyHit - f.hp, 3 + per, 'one stronger blow triggers exactly one tick');
   g.update(IG.secs * 1000);
   assert.equal(f.ignite, null, 'burns expire in real time');
   const expired = f.hp;
@@ -4898,7 +4901,7 @@ test('auto battle casters pick the element that suits the target', async () => {
   const crowd = [[3, 0], [-3, 0], [0, 4], [0, -4], [4, 4]].map(([dx, dy]) => new NPC('goblin', t.x + dx, t.y + dy, 0, {}));
   game.npcs = [t, ...crowd];
   assert.equal(game._autoSpellFor(t).element, 'earth');
-  // A lone foe: Wind (casts twice as fast) wins a quick kill, before Fire's burns
+  // A lone foe: Wind casts faster and wins a quick kill, before Fire's burns
   // get going...
   const solo = new NPC('goblin', p.x + 3, p.y, 0, {});
   solo.def = { ...solo.def, sprite: 'none', race: 'humanoid' };
@@ -4907,8 +4910,8 @@ test('auto battle casters pick the element that suits the target', async () => {
   assert.equal(game._autoSpellFor(solo).element, 'wind', 'Wind on a quick kill');
   // Ignite builds during a long fight. Set a fast casting interval so
   // enough stacks are active for Fire to beat Wind's quick casts.
-  const interval = game.attackInterval.bind(game);
-  game.attackInterval = (spell) => interval(spell) / 4;
+  const interval = game.rawAttackInterval.bind(game);
+  game.rawAttackInterval = (spell) => interval(spell) / 4;
   solo.maxHp = solo.hp = 5e7;
   assert.equal(game._autoSpellFor(solo).element, 'fire', 'Fire on a long fight');
   solo.def = { ...solo.def, sprite: 'undead', family: 'undead_test' };
@@ -4923,22 +4926,23 @@ test('auto battle casters pick the element that suits the target', async () => {
   assert.ok(game._autoSpellFor(solo), 'finds an available spell against a dragon');
 });
 
-test('attack speed % has no cap; wands cast faster than staves; spells halve the swing time', () => {
+test('haste scales before recovery and wands still cast faster than staves', () => {
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseStartingStyle('magic');
   const eq = g.equipment;
   assert.ok(ITEMS.bronze_sword.equip.bonuses.haste > 0 && ITEMS.rune_sword.equip.bonuses.haste > ITEMS.bronze_sword.equip.bonuses.haste, 'every weapon has attack speed %, more on better tiers');
-  // +300% attack speed: four times as often, well past the old 30% cap.
+  // +300% attack speed quarters the time before recovery.
   eq._haste = () => 300;
   assert.equal(eq.hasteMult(), 0.25);
   delete eq._haste;
   eq.set('weapon', 'magic_staff'); g.player.spell = 'fire_strike';
-  const staff = g.attackInterval();
+  const staff = g.attackInterval(), staffRaw = g.rawAttackInterval();
   eq.set('weapon', 'mystic_wand');
   const wand = g.attackInterval();
-  assert.ok(wand < staff * 0.75, `a wand (${wand}) casts clearly faster than a staff (${staff})`);
+  assert.ok(g.rawAttackInterval() < staffRaw * .75, 'the wand retains its casting bonus');
+  assert.ok(wand < staff, `a wand (${wand}) casts faster than a staff (${staff})`);
   g.player.spell = 'wind_strike';
-  assert.ok(g.attackInterval() < wand, 'and Wind faster still: no floor');
+  assert.ok(g.attackInterval() < wand, 'and Wind faster still');
 });
 
 test('Attack bonus % raises melee and ranged damage; Magic bonus % raises spells only', async () => {
@@ -5007,7 +5011,7 @@ test('Dancer whips ricochet between monsters; Chain Crack bounces further and st
   }
 });
 
-test('no cap on hits per second: huge attack speed keeps adding damage (volleys)', async () => {
+test('huge attack speed keeps adding damage while leaving time between strikes', async () => {
   const { NPC } = await import('../src/game/npc.js');
   globalThis.localStorage = fakeStorage(); clearSave();
   const dpsAt = (haste) => {
@@ -5021,9 +5025,10 @@ test('no cap on hits per second: huge attack speed keeps adding damage (volleys)
     const t0 = Date.now();
     for (let i = 0; i < 40; i++) g._combatBeat();
     Math.random = origRandom;
-    return { dmg: 1e12 - t.hp, ms: Date.now() - t0 };
+    return { dmg: 1e12 - t.hp, ms: Date.now() - t0, beats: g.attackInterval() };
   };
   const a = dpsAt(1000), b = dpsAt(100000);
+  assert.ok(b.beats > AUTO_RECOVERY_BEATS && b.beats < a.beats, 'extra haste still speeds up attacks within recovery limits');
   assert.ok(b.dmg > a.dmg * 50, `+100000% speed (${b.dmg}) far out-damages +1000% (${a.dmg})`);
   assert.ok(b.ms < 2000, 'and the game stays responsive');
 });
@@ -5174,18 +5179,20 @@ test('Agility speeds up attacks and movement for every class, both tapering to a
     clearSave();
     const g = new Game(); g.start(); g.chooseClass(cls);
     g.skills.xp.agility = 0;
-    const iv = g.attackInterval(), step = g.playerStepMul();
+    const iv = g.rawAttackInterval(), paced = g.attackInterval(), step = g.playerStepMul();
     g.skills.xp.agility = xpForLevel(99);   // about +8% attacks, +12% movement
-    assert.ok(g.attackInterval() < iv / 1.075 && g.attackInterval() > iv / 1.085, `${cls}: a little quicker at Agility 99`);
+    assert.ok(g.rawAttackInterval() < iv / 1.075 && g.rawAttackInterval() > iv / 1.085, `${cls}: a little quicker at Agility 99`);
+    assert.ok(g.attackInterval() < paced, `${cls}: shorter interval including recovery`);
     assert.ok(g.playerStepMul() < step / 1.1 && g.playerStepMul() > step / 1.14, `${cls}: and walks a bit faster`);
     g.skills.xp.agility = xpForLevel(1000);   // +45% attacks, about +38% movement
     assert.equal(g.agilityAttackSpeed(), 45, `${cls}: +45% attack speed at 1000`);
-    assert.ok(g.attackInterval() < iv / 1.44 && g.attackInterval() > iv / 1.46, `${cls}: faster attacks at 1000`);
+    assert.ok(g.rawAttackInterval() < iv / 1.44 && g.rawAttackInterval() > iv / 1.46, `${cls}: faster attacks at 1000`);
     g.skills.xp.agility = xpForLevel(5000);
-    assert.ok(g.attackInterval() < iv / 1.75, `${cls}: past +75% at 5000`);
+    assert.ok(g.rawAttackInterval() < iv / 1.75, `${cls}: past +75% at 5000`);
     assert.ok(Math.abs(g.agilityAttackSpeed() - 76.5) < 1e-9, `${cls}: higher Agility gains extra attack speed after level 1000`);
     g.skills.xp.agility = xpForLevel(9999);
-    assert.ok(g.attackInterval() > iv / (1 + AGILITY_ATK_MAX / 100), 'attack speed never passes its cap');
+    assert.ok(g.rawAttackInterval() > iv / (1 + AGILITY_ATK_MAX / 100), 'attack speed never passes its cap');
+    assert.equal(g.attackInterval(), pacedAttackBeats(g.rawAttackInterval()));
     assert.ok(g.playerStepMul() > step / (1 + AGILITY_MOVE_MAX / 100), 'nor does movement');
     g.doTick();
     assert.equal(g.player.stepMul, g.playerStepMul(), 'the player really walks at that pace');
@@ -5348,7 +5355,8 @@ test('Sniper: a sniper rifle with the longest reach, huge shots and a slow rate 
   assert.equal(s.equipment.get('weapon'), 'bronze_rifle');
   const maxRange = Math.max(...Object.values(ITEMS).filter((it) => it.equip?.slot === 'weapon' && it.equip.weaponType !== 'rifle').map((it) => it.equip.range || 0));
   assert.ok(s.attackRange() > maxRange, `reach ${s.attackRange()} beats every other weapon (${maxRange})`);
-  assert.ok(s.attackInterval() >= a.attackInterval() * 3, 'fires far slower than a shortbow');
+  assert.ok(s.rawAttackInterval() >= a.rawAttackInterval() * 3, 'the rifle has a longer base interval than a shortbow');
+  assert.ok(s.attackInterval() > a.attackInterval(), 'still fires slower after recovery');
   // Each round hits far harder.
   const hit = (g) => {
     const t = new NPC('goblin', g.player.x + 5, g.player.y, 0, {}); t.hp = t.maxHp = 1e7; t.def = { ...t.def, defence: 0, aggressive: false };

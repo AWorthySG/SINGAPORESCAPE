@@ -83,7 +83,7 @@ export function combatStatGuideHTML(game) {
 
   const hitUnit = hit.arrows > 1 ? 'one arrow' : off ? 'one main-hand hit' : 'one hit';
   const rateLabel = hit.mode === 'magic' ? 'Casts per second' : hit.mode === 'ranged' ? 'Shots per second' : 'Swings per second';
-  const pace = `${speed.secs.toFixed(speed.secs < 0.1 ? 3 : 2)} s`;
+  const pace = `${Number(speed.secs.toFixed(3))} s`;
   const damageNotes = [
     ...(hit.arrows > 1 ? [['Arrows in a basic spread', n(hit.arrows)]] : []),
     ...(off ? [['Off-hand hit range', hitRange(hit.off)], ['Off-hand share of its own weapon power', fractionPct(OFFHAND_SHARE)]] : []),
@@ -96,7 +96,7 @@ export function combatStatGuideHTML(game) {
     ${guideRow('damage', 'Basic hit range', hitRange(hit.max),
       `A basic hit rolls from a quarter of its maximum, rounded down with a minimum of 1, up to its full maximum. The range shows ${hitUnit} before crits and target effects.${hit.mode === 'dance' ? ' The starting range uses zero Rhythm.' : ''}`, damageNotes)}
     ${guideRow('pace', 'Attack interval', pace,
-      `Your weapon sets the time between attacks. Gear haste, Agility, Dexterity, class buffs, haste brews and Gale glyphs multiply the attack rate. Spells start at half the weapon's attack time and use their element's cast speed. Very fast attacks can land together as a volley.`, [
+      `Your weapon sets the base rhythm. Spells start at half the weapon's swing time, adjusted by element. Gear haste, Agility, Dexterity, class buffs, haste brews and Gale glyphs combine before recovery time is added. Each basic attack hits harder to compensate for recovery. At high speeds, more of each speed bonus goes into damage per hit.`, [
         [rateLabel, n(speed.perSec)],
         ...speed.factors.filter(([, value]) => Math.abs(value) >= 0.01).map(([name, value]) => [name, `${value >= 0 ? '+' : ''}${pct(value)}`]),
       ])}

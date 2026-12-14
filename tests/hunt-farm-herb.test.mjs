@@ -350,7 +350,7 @@ test('endgame brews change the real combat numbers', () => {
   const mob = g.spawnNpc(mobId, g.player.x - 2, g.player.y, { temporary: true });
   const drink = (id) => { g.inventory.add(id, 1); g.drinkPotion(g.inventory.slots.findIndex((s) => s?.id === id)); };
   const clear = () => { g.potions = {}; };
-  const snap = () => ({ mob: g._offensiveMods(mob, 'melee'), boss: g._offensiveMods(boss, 'melee'), speed: g.attackInterval(), hp: g.maxHp() });
+  const snap = () => ({ mob: g._offensiveMods(mob, 'melee'), boss: g._offensiveMods(boss, 'melee'), raw: g.rawAttackInterval(), speed: g.attackInterval(), hp: g.maxHp() });
   const base = snap();
 
   drink('super_might_potion');
@@ -358,7 +358,8 @@ test('endgame brews change the real combat numbers', () => {
   assert.ok(s.mob.dmgM > base.mob.dmgM * 1.05, `+15% damage: ${s.mob.dmgM} vs ${base.mob.dmgM}`);
   clear();
   drink('super_haste_potion');
-  assert.ok(Math.abs(g.attackInterval() * 1.15 - base.speed) < 1e-9, '+15% attack speed');
+  assert.ok(Math.abs(g.rawAttackInterval() * 1.15 - base.raw) < 1e-9, '+15% attack speed');
+  assert.ok(g.attackInterval() < base.speed, 'the haste potion shortens the full interval');
   clear();
   drink('tigers_focus');
   assert.ok(Math.abs(snap().mob.critCh - base.mob.critCh - 0.1) < 1e-9, '+10% crit chance');

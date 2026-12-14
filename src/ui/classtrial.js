@@ -1,10 +1,9 @@
-import { BESTIARY_ART_REVISION, COMBAT_BEAT_MS } from '../config.js';
+import { BESTIARY_ART_REVISION } from '../config.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { getItem, MELEE_REACH } from '../data/items.js';
 import { shortcutChord } from '../data/keyboard.js';
-import { classSpell, ELEMENTS } from '../data/magic.js';
 import { HERO_CLIPS } from '../render/heroanim.js';
-import { swingBeats } from '../game/gear.js';
+import { baseAttackSeconds } from '../game/gear.js';
 import { HeroStage, heroReady, swingActor } from './title.js';
 import { gameNow } from '../core/loop-controller.js';
 import { makeClassDrill } from './classtrial-drills.js';
@@ -21,10 +20,8 @@ const limit = (x) => Math.max(1, Math.min(LANE_TILES - 1, x));
 export function mountClassTrial(body, classId, { still, onBack }) {
   const cls = CLASS_BY_ID[classId];
   const weapon = starterWeapon(classId), item = getItem(weapon);
-  const spell = cls.style === 'magic' ? classSpell(classId) : null;
-  const reach = spell ? 8 : item.equip?.range || DEFAULT_REACH[cls.style];
-  const castScale = spell ? 0.5 * (ELEMENTS[spell.element]?.castSpeed || 1) : 1;
-  const interval = swingBeats(weapon) * COMBAT_BEAT_MS * castScale;
+  const reach = cls.style === 'magic' ? 8 : item.equip?.range || DEFAULT_REACH[cls.style];
+  const interval = baseAttackSeconds(weapon, classId) * 1000;
 
   const picker = [...body.children];
   const pickerScroll = body.scrollTop;

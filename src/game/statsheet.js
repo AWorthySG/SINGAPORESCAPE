@@ -9,6 +9,7 @@
 // same way, step for step; tests/statsheet.test.mjs checks them against real
 // attacks so the two can't drift apart unnoticed.
 import { gunShotStr } from './rounds.js';
+import { AUTO_RECOVERY_BEATS, autoAttackPower, pacedAttackBeats } from './attackPace.js';
 import { TICK_MS, COMBAT_BEAT_MS } from '../config.js';
 import { shortNumber } from '../core/utils.js';
 import {
@@ -33,13 +34,12 @@ import { GLYPH_KINDS, POWER_CAP } from '../data/enchanting.js';
 import { glyphMod } from './enchanting.js';
 import { warmthBonus, warmthChip } from './bonfire.js';
 import { regionPerks } from './regionquests.js';
+import { merchantPower } from './mercenary.js';
 
 // The same set as game.js (not exported there): the Holy path smites these races.
 const UNHOLY_RACES = new Set(['undead', 'spirit', 'demon']);
 // Shortbows loose a spread of 3 arrows, each at half an arrow's damage (game.js).
 const SHORTBOW_ARROWS = 3, SHORTBOW_ARROW_DMG = 0.5;
-// Under this many beats between attacks each attack lands as a volley (game.js VOLLEY_MIN_BEATS).
-const VOLLEY_BEATS = 0.05;
 const MODE_NAMES = { melee: 'Melee', ranged: 'Ranged', magic: 'Magic', dance: 'Dance' };
 
 // ---- Small formatters (plain text; the panel escapes nothing it doesn't need to) ----
@@ -111,8 +111,10 @@ const perkLines = (s, f = fracPct) => [['Combat skill perks', s.skill], ['Class 
  *  without, it is the multiplier against a normal monster (or a boss, with
  *  `boss`) before its armour. `hand` ('main' / 'off'): a dual wielder's hand,
  *  whose own weapon's stats count (see Equipment.bonuses); the same as no hand
- *  when not dual wielding. Returns { m, parts }. */
+ *  when not dual wielding. Returns { m, parts, beats } for a basic attack. */
 export function damageMult(game, mode = game.combatMode(), { npc = null, boss = false, spell = null, hand = 'main' } = {}) {
+  if (mode === 'magic' && !spell) spell = currentSpell(game);
+  const rawBeats = game.rawAttackInterval(spell);
   const parts = [];
   let m = 1;
   const mul = (f, label) => { m *= f; if (label && f !== 1) parts.push([label, times(f)]); };
@@ -123,7 +125,7 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
     const race = raceOf(def, npc.npcId);
     // (A dual wielder's off-hand blow takes its own weapon's match-up, as in Game._offensiveMods.)
     const wt = hand === 'off' && game.equipment.isDualWielding() ? getItem(game.equipment.get('shield')).equip.weaponType : game.weaponType();
-    const mu = mode === 'magic' ? elementMatchup((spell || currentSpell(game)).element, race) : matchup(wt, race);
+    const mu = mode === 'magic' ? elementMatchup(spell.element, race) : matchup(wt, race);
     if (mode === 'magic') mul(elementMult(mu), mu === 'strong' ? 'Element effective vs race' : 'Element resisted by race');
     else if (mu === 'strong') mul(RACE_BONUS.dmg, 'Effective vs race');
     else if (mu === 'weak') mul(RACE_PENALTY.dmg, 'Resisted by race');
@@ -135,12 +137,14 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
   const signature = def && game.signatureBonus?.(npc, hand, armour, weak);
   if (def) {
     const cracks = shatterPierce(npc, game.tickCount) * bossBreakMult(def);
-    const spellPierce = mode === 'magic' ? ELEMENTS[(spell || currentSpell(game)).element]?.pierce || 0 : 0;
+    const spellPierce = mode === 'magic' ? ELEMENTS[spell.element]?.pierce || 0 : 0;
     const pierce = gb.pierce + cracks + game.buffMod('pierce') + glyphMod(game, 'sunder') + (signature?.pierce || 0) + spellPierce;
     mul(armourMult(armour, pierce, weak), 'Monster armour / pierce');
   }
   mul(1 + (signature?.damage || 0), 'Signature passive');
-  if (def) mul(bossTypeDmgMult(def, { mode, weaponType: game.weaponType(), interval: game.attackInterval() }), 'Boss armour type');
+  // Armour responds to the weapon's speed before recovery, as in combat.
+  if (def) mul(bossTypeDmgMult(def, { mode, weaponType: game.weaponType(), interval: rawBeats }), 'Boss armour type');
+  mul(autoAttackPower(rawBeats), 'Auto-attack power');
   const attr = attrForMode(mode);
   mul(1 + (game.attrs?.[attr] || 0) * DMG_PER_POINT, ATTR_NAMES[attr]);
   const perk = game.perkMods(mode), learn = game.learning.perks().dmg;
@@ -149,9 +153,10 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
     isBoss ? 'Perks, potions & boss damage' : 'Perks, potions & monster damage');
   mul(1 + (mode === 'magic' ? gb.magPct : gb.atkPct) / 100, mode === 'magic' ? 'Magic damage bonus' : 'Physical damage bonus');
   mul(1 + game.buffMod('dmg'), 'Class buff');
+  mul(merchantPower(game), 'Merchant power');
   mul(CLASS_POWER, 'Class power');
   // A Priest's or Zealot's own element: its path's power, Verdict, stored Wrath, Sacrifice (classelements.js).
-  if (mode === 'magic') { const sp = spell || currentSpell(game); mul(castMult(game, npc, sp.element), `${ELEMENTS[sp.element].name} (its own effect)`); }
+  if (mode === 'magic') mul(castMult(game, npc, spell.element), `${ELEMENTS[spell.element].name} (its own effect)`);
   if (npc && game.onSlayerTask(npc)) mul(1 + game.slayerBonus().dmg / 100, 'Slayer task');
   if (npc) { const cm = masteryDamage(game, npc); mul(1 + cm.species, 'Codex mastery (species)'); mul(1 + cm.race, 'Codex mastery (race)'); }
   if (npc?.openWounds) mul(1 + openWoundStacks(npc, game.tickCount) * OPEN_WOUNDS.per, 'Open wounds (Brawler)');
@@ -159,19 +164,19 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
   mul(Zealot.fervour(game), 'Fervour: life missing (Zealot)');
   mul(Zealot.orbShare(game), 'An orb, not a censer (Zealot)');
   mul(Priest.smite(game, npc), Priest.unholy(npc) ? 'Smiting the unholy (Priest)' : 'Priest');
-  return { m, parts };
+  return { m, parts, beats: pacedAttackBeats(rawBeats) };
 }
 
 /** The max hit of the attack you'd make right now: { max, off, arrows, mode,
- *  spell, base, parts }. `max` is one blow (one arrow of a shortbow's spread),
+ *  spell, base, parts, beats }. `max` is one blow (one arrow of a shortbow's spread),
  *  `off` the off-hand's blow when dual wielding (else 0). Follows the attack
  *  code in game.js (doPlayerAttack, _rangedAttack, _magicAttack, _danceAttack). */
 export function maxHitNow(game, { npc = null, boss = false, rhythm = 0 } = {}) {
   const mode = game.combatMode(), sk = game.skills, eq = game.equipment, pm = game.prayerMult();
   const def = npc?.def || {};
   const spell = mode === 'magic' ? currentSpell(game) : null;
-  const { m, parts } = damageMult(game, mode, { npc, boss, spell });
-  const out = { mode, spell, arrows: 1, off: 0, parts };
+  const { m, parts, beats } = damageMult(game, mode, { npc, boss, spell });
+  const out = { mode, spell, arrows: 1, off: 0, parts, beats };
   if (mode === 'magic') {
     const base = playerMagicVsNpc(sk, eq, spell, def).max;
     if (pm.magic !== 1) parts.unshift(['Blessings', times(pm.magic)]);
@@ -211,7 +216,9 @@ export function maxHitNow(game, { npc = null, boss = false, rhythm = 0 } = {}) {
       offBase = playerRangedVsNpc(sk, eq, game.player.rangedStyle, def, gunShotStr(eq, ow), 'off').max * pm.ranged;
     } else offBase = playerAttackVsNpc(sk, eq, game.player.style, def, 'off').max * pm.str;
     out.offBase = Math.round(offBase);
-    out.off = Math.max(1, Math.round(offBase * OFFHAND_SHARE * damageMult(game, mode, { npc, boss, hand: 'off' }).m));
+    const other = damageMult(game, mode, { npc, boss, hand: 'off' });
+    out.offParts = other.parts;
+    out.off = Math.max(1, Math.round(offBase * OFFHAND_SHARE * other.m));
   }
   return out;
 }
@@ -234,8 +241,9 @@ export function critNow(game, mode = game.combatMode(), hand = 'main') {
 export function speedNow(game) {
   const eq = game.equipment;
   const spell = game.combatMode() === 'magic' ? currentSpell(game) : null;
-  const beats = game.attackInterval(spell);
+  const rawBeats = game.rawAttackInterval(spell), beats = pacedAttackBeats(rawBeats);
   const secs = beats * COMBAT_BEAT_MS / 1000;
+  const recovery = (beats - rawBeats) * COMBAT_BEAT_MS / 1000;
   const gearHaste = 100 / eq.hasteMult() - 100;   // gear + outside haste (Fletching, Swiftness)
   const factors = [
     ['Gear, Fletching & shrine', gearHaste],
@@ -246,7 +254,7 @@ export function speedNow(game) {
     ['Gale glyphs', glyphMod(game, 'gale')],
   ];
   const combined = (factors.reduce((t, [, v]) => t * (1 + v / 100), 1) - 1) * 100;
-  return { beats, secs, perSec: secs > 0 ? 1 / secs : 0, combined, factors };
+  return { beats, secs, recovery, perSec: secs > 0 ? 1 / secs : 0, combined, factors };
 }
 
 /** Normal incoming hit reduction before rounding, on-hit glyphs or life wards. */
@@ -262,9 +270,7 @@ export function hitReductionNow(game, boss = false) {
 /** Hits a second on your target. "Attacks per second" is the swing rate; each
  *  swing lands one blow (a shortbow's spread of arrows), more on average with
  *  an extra-strike or spell-echo chance, plus a dual wielder's off-hand blow.
- *  Volleys need no sum of their own: past 20 attacks a beat each attack call
- *  stands for `volley` hits and comes that much less often (game.js
- *  _combatBeat), so the hits still come at the swing rate however fast. */
+ *  Recovery contributes to hit power and is already in the swing interval. */
 export function hitRateNow(game) {
   const mode = game.combatMode(), sp = speedNow(game), mh = maxHitNow(game);
   const extra = Math.min(1, (game.perkMods(mode).extra || 0) + (game.equipment.bonuses('main').extra || 0) / 100);
@@ -318,7 +324,7 @@ export function statSheet(game) {
   offence.push(row('maxhit', `Max hit${unit}`, num(mh.max),
     [['Base hit (levels, gear, weapon)', num(mh.base)], ...mh.parts],
     `Against a normal monster, before its armour.${mh.arrows > 1 ? ` Each shot looses ${mh.arrows} arrows.` : ''} Weakness, race and Slayer tasks add more.`));
-  if (mh.off) offence.push(row('offhand', 'Off-hand max hit', num(mh.off), [['Off-hand weapon base hit', num(mh.offBase)], ['Off-hand share', `${OFFHAND_SHARE * 100}%`]],
+  if (mh.off) offence.push(row('offhand', 'Off-hand max hit', num(mh.off), [['Off-hand weapon base hit', num(mh.offBase)], ['Off-hand share', `${OFFHAND_SHARE * 100}%`], ...mh.offParts],
     'Dual wielding: the off-hand strikes again after every swing, with its own weapon\'s stats and its own crit roll.'));
   if (mhBoss.max !== mh.max) offence.push(row('maxhitboss', 'Max hit vs bosses & champions', num(mhBoss.max), mhBoss.parts));
   if (mode === 'dance') {
@@ -326,8 +332,11 @@ export function statSheet(game) {
     offence.push(row('rhythm', 'Max hit at full Rhythm', num(full.max), [['Rhythm stacks', `${game.danceRhythm || 0} / ${RHYTHM_MAX}`], ['Per stack', pct(RHYTHM_DMG * 100)]]));
   }
   const sp = speedNow(game);
-  offence.push(row('interval', 'Time between attacks', `${sp.secs < 0.1 ? sp.secs.toFixed(3) : sp.secs.toFixed(2)}s`,
-    [], mode === 'magic' ? 'Spells come off at half a swing, times the element\'s cast speed.' : ''));
+  const recoveryMin = AUTO_RECOVERY_BEATS * COMBAT_BEAT_MS / 1000;
+  offence.push(row('interval', 'Time between attacks', `${sp.secs.toFixed(2)}s`, [
+    [mode === 'magic' ? 'Cast time after haste' : 'Swing time after haste', `${(sp.secs - sp.recovery).toFixed(3)}s`],
+    ['Recovery', `${sp.recovery.toFixed(3)}s`],
+  ], `Each auto-attack recovers for at least ${recoveryMin.toFixed(2)}s. The longer interval makes each hit stronger.`));
   offence.push(row('aps', 'Attacks per second', r1(sp.perSec).toString(), [], 'Swings, casts or shots: each may land more than one hit (below).'));
   const hr = hitRateNow(game), dps = dpsNow(game);
   offence.push(row('hps', 'Hits per second', num(hr.perSec), [
@@ -335,11 +344,11 @@ export function statSheet(game) {
     ...(hr.arrows > 1 ? [['Arrows per shot', `×${hr.arrows}`]] : []),
     ...(hr.extra ? [[mode === 'magic' ? 'Spell echo chance' : 'Extra strike chance', fracPct(hr.extra, false)]] : []),
     ...(hr.off ? [['Off-hand blow', '+1 a swing']] : []),
-  ], sp.beats < VOLLEY_BEATS ? 'So fast that each attack lands as a volley of several hits in one number (its ×N badge counts them).' : 'Numbers landing close together add up, with a ×N badge counting the hits.'));
+  ], 'Numbers landing close together add up, with a ×N badge counting the hits.'));
   offence.push(row('dps', 'Damage per second (est.)', num(dps.perSec), [
     ['Average hit', num(dps.main)], ...(hr.off ? [['Average off-hand hit', num(dps.off)]] : []), ['Hits per second', num(hr.perSec)],
   ], 'Against a normal monster before its armour: each hit rolls from a quarter of your max hit up to it, crits at your crit chance, and every attack lands. Burns, splash and cleaves add more.'));
-  if (Math.abs(sp.combined) > 0.05) offence.push(row('haste', 'Attack speed bonus %', pct(sp.combined), sp.factors.filter(([, v]) => Math.abs(v) >= 0.05).map(([l, v]) => [l, pct(v)]), 'The factors multiply together.'));
+  if (Math.abs(sp.combined) > 0.05) offence.push(row('haste', 'Attack speed bonus %', pct(sp.combined), sp.factors.filter(([, v]) => Math.abs(v) >= 0.05).map(([l, v]) => [l, pct(v)]), 'These bonuses multiply together. Once recovery reaches its minimum, extra haste speeds up your attacks and adds damage per hit.'));
 
   // Accuracy / power: the style's gear bonus plus what your levels add (combat.js levelBonuses).
   const lb = levelBonuses(sk);

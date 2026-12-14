@@ -71,7 +71,7 @@ test('an evasive boss takes less from slow swings, but every blow lands with no 
   const g = freshGame('gladiator');   // a two-handed great sword: slow swings
   const boss = g.spawnNpc(ofType('evasive')[0], g.player.x + 2, g.player.y, { wander: 0 });
   boss.maxHp = boss.hp = 1e9;
-  const want = Math.max(1, Math.round(100 * bossGrazeMult(boss.def, g.attackInterval())));
+  const want = Math.max(1, Math.round(100 * bossGrazeMult(boss.def, g.rawAttackInterval())));
   assert.ok(want < 100 && want > Math.round(100 * GRAZE_DMG), `a steady share of the blow (${want})`);
   const took = [];
   for (let i = 0; i < 200; i++) { const before = boss.hp; g._applyPlayerHit(boss, 100); took.push(before - boss.hp); }
