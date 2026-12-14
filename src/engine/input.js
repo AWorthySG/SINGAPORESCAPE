@@ -1,4 +1,4 @@
-import { clearGameTimer, setGameTimeout } from '../core/loop-controller.js';
+import { clearGameTimer, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
 
 // Mouse / touch / keyboard input. Reports screen-space coordinates; the game
 // translates those into world/UI interactions.
@@ -11,12 +11,41 @@ export class Input {
     this.handlers = { left: null, right: null, move: null, key: null };
     this._touchAt = -1e9;
 
-    canvas.addEventListener('mousemove', (e) => {
-      this._setMouse(e);
+    // A fast mouse can deliver several positions before a single paint.
+    // Keep only the latest coordinates, never a DOM event or a queue of moves.
+    let scheduled = false;
+    const paintMove = () => {
+      scheduled = false;
+      if (!this._pendingMove) return;
+      this._pendingMove = false;
+      this._position();
       this.handlers.move?.(this.mx, this.my);
+    };
+    const queueMove = () => {
+      this._pendingMove = true;
+      if (!scheduled) { scheduled = true; requestGameFrame(paintMove); }
+    };
+    const invalidate = () => {
+      this._rect = null;
+      if (this.inside && this._clientX != null) queueMove();
+    };
+    window.addEventListener('scroll', invalidate, { passive: true, capture: true });
+    for (const type of ['resize', 'orientationchange', 'pageshow']) window.addEventListener(type, invalidate);
+    window.document?.addEventListener?.('fullscreenchange', invalidate);
+    for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener?.(type, invalidate);
+    if (window.ResizeObserver) new window.ResizeObserver(invalidate).observe(canvas);
+    canvas.addEventListener('mousemove', (e) => {
+      this._clientX = e.clientX;
+      this._clientY = e.clientY;
+      queueMove();
+    }, { passive: true });
+    canvas.addEventListener('mouseenter', (e) => {
+      this.inside = true;
+      this._clientX = e.clientX;
+      this._clientY = e.clientY;
+      invalidate();
     });
-    canvas.addEventListener('mouseenter', () => { this.inside = true; });
-    canvas.addEventListener('mouseleave', () => { this.inside = false; });
+    canvas.addEventListener('mouseleave', () => { this.inside = this._pendingMove = false; });
 
     canvas.addEventListener('mousedown', (e) => {
       // A tap already ran the left handler on touchstart; skip the mousedown
@@ -68,15 +97,31 @@ export class Input {
     for (const type of ['touchmove', 'touchend', 'touchcancel']) {
       canvas.addEventListener(type, contact, { passive: true });
     }
-    window.addEventListener('blur', () => { this.touchId = null; });
+    window.addEventListener('blur', () => {
+      this.touchId = this._rect = null;
+      this._pendingMove = false;
+    });
+    window.addEventListener('focus', invalidate);
 
-    window.addEventListener('keydown', (e) => this.handlers.key?.(e));
+    window.addEventListener('keydown', (e) => {
+      // Ground-aim shortcuts may arrive between a move and its paint.
+      if (this.inside && this._clientX != null && (!e.repeat || this._pendingMove)) this._position(true);
+      this.handlers.key?.(e);
+    });
   }
 
   _setMouse(e) {
-    const r = this.canvas.getBoundingClientRect();
-    this.mx = e.clientX - r.left;
-    this.my = e.clientY - r.top;
+    // Clicks and touch contacts supersede a queued hover and use live bounds.
+    this._pendingMove = false;
+    this._clientX = e.clientX;
+    this._clientY = e.clientY;
+    this._position(true);
+  }
+
+  _position(fresh = false) {
+    if (fresh || !this._rect) this._rect = this.canvas.getBoundingClientRect();
+    this.mx = this._clientX - this._rect.left;
+    this.my = this._clientY - this._rect.top;
   }
 
   onLeftClick(fn) { this.handlers.left = fn; }
