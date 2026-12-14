@@ -264,7 +264,7 @@ export class LightPass {
   /** Collect this frame's lights in view (screen px).
    *  With the depth view's projection `pj`, ox..vh are its flat rectangle and
    *  each light is moved to where it lands on the tilted screen. */
-  gather(game, ox, oy, vw, vh, t, pj = null) {
+  gather(game, ox, oy, vw, vh, t, pj = null, bosses = null) {
     const out = this._lights; out.length = 0;
     const add = (x, y, r, rgb, k, sq = 1, groundY = y, bloom = false, actor = false) => {
       let index = out.length;
@@ -341,7 +341,7 @@ export class LightPass {
       if (inView(wx - ox, wy - oy, r)) add(wx - ox, wy - oy, r, rgb, k, 0.72);
     });
     // Bosses carry their own glow, in their colour.
-    const npcs = game.nearbyNpcs ? game.nearbyNpcs() : [];
+    const npcs = bosses ?? (game.nearbyNpcs ? game.nearbyNpcs() : []);
     for (const n of npcs) {
       if (!n.alive || !n.def.boss) continue;
       const c = n.renderCenter(), r = BOSS_LIGHT_R * Math.min(1.6, n.def.scale || 1);
@@ -417,7 +417,7 @@ export class LightPass {
    * so the caller keeps its flat fill. With the depth view's projection `pj`,
    * ox..vh are its flat rectangle; the layer still covers the screen.
    */
-  draw(ctx, game, mood, night, wx, ox, oy, vw, vh, t, pj = null, look = regionLightFor(game.currentZoneName), effects = null) {
+  draw(ctx, game, mood, night, wx, ox, oy, vw, vh, t, pj = null, look = regionLightFor(game.currentZoneName), effects = null, bosses = null) {
     if (!this.ok) return false;
     const fvw = vw, fvh = vh;
     if (pj) { vw = pj.vw; vh = pj.vh; }
@@ -479,7 +479,7 @@ export class LightPass {
         g.drawImage(moonPic, lw * (x - 0.81), -lh * 0.56, lw * 1.62, lh * 1.58);
       }
     }
-    const lights = this.gather(game, ox, oy, fvw, fvh, t, pj);
+    const lights = this.gather(game, ox, oy, fvw, fvh, t, pj, bosses);
     // How strongly lights win against the dark: none by day, nearly fully at night.
     const strength = Math.min(1, dark * 2.4) * smooth((dark - 0.03) / 0.23);
     // Each pool paints its light's (lifted) colour into the map: warm under
