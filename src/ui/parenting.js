@@ -1,10 +1,11 @@
-import { CARE_ACTIONS, CARE_TICKS, CARE_MATCH_BONUS, PARENTING_MILESTONES } from '../data/parenting.js';
+import { CARE_ACTIONS, CARE_TICKS, CARE_MATCH_BONUS, PARENTING_MILESTONES, FAMILY_CHAPTERS } from '../data/parenting.js';
 import { TICK_MS } from '../config.js';
 import { formatNumber, shortNumber } from '../core/utils.js';
 import { xpText } from '../game/skillset.js';
 import { previewXpRate } from '../game/playbalance.js';
 import { maxLevelFor } from '../data/xp.js';
 import { drawBaby } from '../render/baby.js';
+import { itemIconSVG } from '../render/icons.js';
 import { motionOff } from './motion.js';
 
 const request = {
@@ -26,6 +27,137 @@ const pictures = {
 const icon = (id) => `<svg aria-hidden="true" viewBox="0 0 24 24" width="32" height="32" stroke="#283343" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round">${pictures[id]}</svg>`;
 const waitSeconds = (ticks) => Math.ceil(ticks * TICK_MS / 1000);
 
+const focusNames = { combat: 'Combat', gathering: 'Gathering', making: 'Production' };
+const coins = (amount) => `${amount.toLocaleString('en-GB')} ${amount === 1 ? 'coin' : 'coins'}`;
+const award = (focus, amount = 1) => `<span class="nursery-award" data-focus="${focus}">+${amount}% ${focusNames[focus]} XP</span>`;
+const chapterKey = (care) => [care.chapter?.id, care.choice?.id, care.decisionDue, care.spent].join('|');
+
+function familyHTML(care) {
+  const { chapter, choice, journal, bonuses } = care;
+  const number = journal.length + (chapter ? 1 : 0);
+  const next = FAMILY_CHAPTERS[number];
+  const paid = journal.length || choice;
+  const recent = journal.at(-1);
+  let content;
+  if (!chapter) {
+    content = '<p>You’ve finished every family chapter. The memories and XP bonuses stay with your character.</p>';
+  } else if (choice) {
+    content = `<div class="nursery-plan">
+      ${icon(choice.care)}
+      <div><b>${choice.name}</b><p>Paid ${coins(choice.cost)} · ${award(choice.focus)} on completion</p></div>
+    </div>
+    <div class="nursery-time"><span data-family-count></span>
+      <progress data-family-meter aria-label="${activities[choice.care].name} for ${chapter.title}" max="${care.goal}" value="${care.progress}"></progress>
+    </div>
+    <p>Use <b>${activities[choice.care].name}</b> above. Auto-care counts each time it does this activity too.</p>
+    ${next ? `<p class="nursery-tip">The next chapter opens at Parenting level ${formatNumber(next.level)} after this one.</p>` : ''}`;
+  } else if (care.decisionDue) {
+    content = `<p>${chapter.story}</p>
+    <p class="nursery-wait">${chapter.level === maxLevelFor('parenting') ? 'Choose one final plan to earn your last family bonus.' : 'Care earns 25% of its usual Parenting XP until you choose one plan.'}</p>
+    <div class="nursery-budget">${itemIconSVG('coins', 22)} <span data-family-bag></span> in your bag</div>
+    <p>Review a plan. Complete its activity to earn a permanent bonus.</p>
+    <div class="nursery-options" role="group" aria-label="Review a family plan">
+      ${chapter.options.map((o) => `<button type="button" data-plan="${o.id}" aria-pressed="false">
+        ${icon(o.care)}<span><b>${o.name}</b><small>${activities[o.care].name} × ${care.goal} · ${coins(o.cost)}</small></span>
+        ${award(o.focus)}</button>`).join('')}
+    </div>
+    <div class="nursery-review" data-family-review hidden></div>`;
+  } else {
+    const prices = chapter.options.map((o) => o.cost);
+    content = `<p>At Parenting level <b>${formatNumber(chapter.level)}</b>, choose one family plan. Save at least <b>${coins(Math.min(...prices))}</b> for it.</p>
+      <p class="nursery-tip">Each chapter earns a permanent XP bonus for Combat, Gathering or Production.</p>`;
+  }
+  return `<header><small>Family chapter ${number} of ${FAMILY_CHAPTERS.length}</small>
+      <b tabindex="-1" data-family-title>${chapter?.title ?? 'A lifetime of memories'}</b></header>
+    <div class="nursery-story">${content}
+      ${recent ? `<p class="nursery-memory"><b>${recent.option.name}</b> · ${recent.option.memory}</p>` : ''}
+      ${paid ? `<div class="nursery-rewards" aria-label="Permanent XP bonuses">${Object.keys(focusNames).map((id) => award(id, bonuses[id] || 0)).join('')}</div>
+      <p class="nursery-tip">Total spent · ${coins(care.spent)}</p>` : ''}
+    </div>`;
+}
+
+function memoriesHTML(care) {
+  const journal = care.journal;
+  return journal.length ? `<ul>${journal.slice().reverse().map(({ chapter, option }) =>
+    `<li><b>${chapter.title} · ${option.name}</b>${option.memory}<p>${award(option.focus)} · ${coins(option.cost)}</p></li>`
+  ).join('')}</ul>` : '<p>Finish a family chapter to record your first memory.</p>';
+}
+
+// Keep the choices and review button mounted as auto-care progresses or
+// bag coins change. Only a chapter transition replaces the story.
+function mountFamily(game, panel) {
+  const care = game.parenting;
+  const family = panel.querySelector('.nursery-family');
+  const get = (sel) => family.querySelector(sel);
+  let key = chapterKey(care), progress, balance, selected, alive;
+  function budget() {
+    const bag = game.inventory.count('coins');
+    if (bag === balance && alive === game.player.alive) return;
+    balance = bag;
+    alive = game.player.alive;
+    get('[data-family-bag]').textContent = coins(bag);
+    if (!selected) return;
+    const left = bag - selected.cost;
+    const status = get('[data-remaining]');
+    status.textContent = !alive ? 'You can choose when you respawn.'
+      : left < 0 ? `You need ${coins(-left)} more in your bag.` : `You’ll have ${coins(left)} left.`;
+    status.classList.toggle('short', left < 0 || !alive);
+    get('[data-pay]').setAttribute('aria-disabled', String(left < 0 || !alive));
+  }
+  function sync() {
+    const next = chapterKey(care);
+    if (key !== next) {
+      key = next;
+      progress = balance = selected = undefined;
+      family.innerHTML = familyHTML(care);
+      panel.querySelector('[data-memory-count]').textContent = `${care.journal.length} of ${FAMILY_CHAPTERS.length}`;
+      panel.querySelector('[data-memories]').innerHTML = memoriesHTML(care);
+    }
+    if (care.decisionDue) budget();
+    if (care.choice && progress !== care.progress) {
+      progress = care.progress;
+      get('[data-family-meter]').value = progress;
+      get('[data-family-count]').textContent = `${activities[care.choice.care].name} · ${progress} of ${care.goal}`;
+    }
+    return key;
+  }
+  family.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button || !care.decisionDue || key !== chapterKey(care)) return;
+    const chapter = care.chapter, review = get('[data-family-review]');
+    if (button.dataset.plan) {
+      selected = chapter.options.find((o) => o.id === button.dataset.plan);
+      if (!selected) return;
+      for (const b of family.querySelectorAll('[data-plan]')) b.setAttribute('aria-pressed', String(b === button));
+      review.innerHTML = `<b tabindex="-1">${selected.name}</b>
+        <p>Choose this plan permanently? The other options for this chapter will close.</p>
+        <p>Complete <b>${activities[selected.care].name} × ${care.goal}</b> to earn ${award(selected.focus)}.</p>
+        <p data-remaining role="status"></p>
+        <div><button type="button" data-cancel-plan>Cancel</button>
+        <button type="button" data-pay>Pay ${coins(selected.cost)}</button></div>`;
+      balance = undefined;
+      budget();
+      review.hidden = false;
+      review.querySelector('b').focus({ preventScroll: true });
+      review.scrollIntoView({ block: 'nearest' });
+    } else if (selected && button.hasAttribute('data-cancel-plan')) {
+      selected = undefined;
+      review.hidden = true;
+      const b = get('[data-plan][aria-pressed="true"]');
+      b.setAttribute('aria-pressed', 'false');
+      b.focus();
+    } else if (selected && button.hasAttribute('data-pay')) {
+      budget();
+      if (button.getAttribute('aria-disabled') === 'true') return;
+      if (care.choose(chapter.id, selected.id)) {
+        sync();
+        get('[data-family-title]').focus();
+      }
+    }
+  });
+  return sync;
+}
+
 export function parentingHTML(game) {
   const care = game.parenting;
   return `<section class="nursery" aria-label="Care for your baby A-Worthling">
@@ -45,7 +177,11 @@ export function parentingHTML(game) {
       <button type="button" data-nursery="auto" role="switch" aria-label="Auto-care">Auto-care <b></b></button>
       <button type="button" data-nursery="visible" role="switch" aria-label="Show baby on map">Show baby on map <b></b></button>
     </div>
-    <p class="nursery-tip"><b data-care-rate></b> Auto-care follows each request while you play. Hiding your baby only changes the map. No supplies needed.</p>
+    <p class="nursery-tip"><b data-care-rate></b> Everyday care is free. Auto-care follows requests and never spends coins. Hiding your baby only changes the map.</p>
+    <section class="nursery-family" aria-label="Family plans">${familyHTML(care)}</section>
+    <details><summary>Family memories <small data-memory-count>${care.journal.length} of ${FAMILY_CHAPTERS.length}</small></summary>
+      <div data-memories>${memoriesHTML(care)}</div>
+    </details>
     <details><summary>Care journal <small data-total></small></summary>
       <p class="nursery-tip">Actions include the request bonus where marked. XP/min averages the full routine with current bonuses and Focus.</p>
       <ul>${CARE_ACTIONS.map((a) => `<li><b>${a.name} <span data-count="${a.id}"></span></b>${a.detail}</li>`).join('')}</ul>
@@ -66,6 +202,7 @@ export function mountParenting(ui, body, onProgress) {
   const meter = get('progress'), timing = get('[data-timing]');
   const buttons = [...panel.querySelectorAll('[data-care]')];
   const switches = [...panel.querySelectorAll('[data-nursery]')];
+  const syncFamily = mountFamily(game, panel);
   let xp = game.skills.xp.parenting, lvl = game.skills.level('parenting');
   let lastState, ticks, total;
   const update = () => {
@@ -73,7 +210,7 @@ export function mountParenting(ui, body, onProgress) {
     const currentXp = game.skills.xp.parenting, level = game.skills.level('parenting');
     const ready = game.player.alive && !care.cooldown;
     const factor = previewXpRate(game, 'parenting', 1);
-    const stamp = [care.total, currentXp, care.need, care.auto, care.visible, ready, game.player.alive, factor].join('|');
+    const stamp = [care.total, currentXp, care.need, care.auto, care.visible, ready, game.player.alive, factor, syncFamily()].join('|');
     if (ticks !== care.cooldown || stamp !== lastState) {
       ticks = care.cooldown;
       meter.value = CARE_TICKS - ticks;
@@ -115,11 +252,13 @@ export function mountParenting(ui, body, onProgress) {
     }
     for (const button of buttons) {
       const id = button.dataset.care, match = id === care.need, amount = Math.round(care.xpFor(id));
+      const planned = care.choice?.care === id;
       const action = activities[id];
       button.setAttribute('aria-disabled', String(!ready));
       button.classList.toggle('requested', match);
-      button.title = `${action.detail} ${xpText(amount)} XP${match ? ' including the request bonus' : ''}.`;
-      button.setAttribute('aria-label', `${action.name}, ${xpText(amount)} XP${match ? ', requested' : ''}`);
+      button.classList.toggle('planned', planned);
+      button.title = `${action.detail} ${xpText(amount)} XP${match ? ' including the request bonus' : ''}.${planned ? ' Counts towards your family plan.' : ''}`;
+      button.setAttribute('aria-label', `${action.name}, ${xpText(amount)} XP${match ? ', requested' : ''}${planned ? ', family plan' : ''}`);
       button.querySelector('small').textContent = `${shortNumber(amount)} XP`;
       get(`[data-count="${id}"]`).textContent = `× ${formatNumber(care.counts[id])}`;
     }

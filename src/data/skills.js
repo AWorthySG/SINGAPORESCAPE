@@ -75,7 +75,7 @@ export const SKILLS = [
   ...ISLAND_LIFE,
   ...ISLAND_TRADES,
   { id: 'parenting', name: 'Parenting', icon: '🍼', color: '#b45378', group: 'other',
-    desc: 'Care for your baby A-Worthling on your travels. Offer a bottle, cuddle, play, share a story or settle your little one for a nap.' },
+    desc: 'Raise a baby A-Worthling. Meet daily requests and choose family plans that shape your combat, gathering and production XP.' },
 ];
 
 // Skills panel sections, in display order.

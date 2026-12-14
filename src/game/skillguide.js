@@ -72,7 +72,7 @@ const cycleMinutes = (ticks) => Math.round(gatherCycleTicks(ticks) * TICK_S / 60
 
 // One line on why each skill matters, and the objects to walk to.
 export const SKILL_GUIDES = {
-  parenting: { use: 'Care for your baby A-Worthling anywhere. Every activity earns XP. Match the request for extra XP and the next request.' },
+  parenting: { use: 'Care for your baby A-Worthling anywhere. Match requests for extra XP. From Lv 40, choose paid family plans to earn permanent training bonuses.' },
   ...Object.fromEntries(ISLAND_LIFE.map((s) => [s.id, { use: s.desc }])),
   ...Object.fromEntries(ISLAND_TRADES.map((s) => [s.id, { use: s.desc,
     ...(TRADE_WORKSHOPS[s.id] ? { where: [TRADE_WORKSHOPS[s.id].objId] } : {}),
