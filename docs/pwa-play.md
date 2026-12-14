@@ -53,3 +53,7 @@ Repeated expensive frames cause Automatic graphics to reduce distant animation, 
 ## Mobile sessions
 
 Automatic server handoff is a separate opt-in. It can spend resources and continue combat while you are away. The device pauses its usual background replay when handing over. Server checkpoints use the same account revision as manual play. An interrupted request must be reconciled before play can continue. Manual handoff remains available for a planned break.
+
+## Mobile controls and progress
+
+Phone preferences stay on this device. Training plans belong to the character. Review the plan's limits before starting it, especially if automatic server handoff is enabled.
