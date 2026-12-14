@@ -31,6 +31,7 @@ import { installTownResidents, spaceTownResidents } from './townResidents.js';
 import { installHomecoming } from './homecoming.js';
 import { installRegionalHunts } from './regionalHunts.js';
 import { installFieldEncounters } from './fieldEncounters.js';
+import { finishPlacements, recordPlacements, replayPlacements } from './bakedPlacements.js';
 import { canInhabit, nearWater, waterRange } from './habitats.js';
 import { compareGear, deltaText, gearRating, effectiveRating, meetsReq, weaponStyle } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
@@ -511,21 +512,35 @@ export const STALL_STUN_TICKS = 3;   // caught at a stall: stunned this long
 // Ticks you get to answer a Knowledge Strike before the boss's special lands (~7s).
 const KS_TICKS = 12;
 
+/** The seeded map's data as the World is built from it: the Endless Gate's
+ *  arena and the surveyed groves, minerals and fishing sites added to it.
+ *  tools/prepare-island.mjs publishes the Singapore island arranged already
+ *  (`arranged`), with its placement steps' answers (bakedPlacements.js). */
+export function arrangeWorldData(layout = 'legacy', island = null) {
+  const isGeographic = layout === 'singapore';
+  const data = isGeographic ? addArena(island || geographicWorld(buildWorld()), geographicTile) : addArena(buildWorld());
+  if (!isGeographic) arrangeMining(data, { portSites: PORT_SITES });
+  placeNewGroves(data);
+  placeNewMinerals(data);
+  placeNewFishingSites(data, TERRAIN.WATER);
+  return data;
+}
+
 export class Game {
   constructor(options = {}) {
     this.bus = new EventBus();
     this._createWorld(options);
   }
 
-  _createWorld({ layout = 'legacy', wildTrees = true, island = null } = {}) {
+  _createWorld({ layout = 'legacy', wildTrees = true, island = null, recordPlacements: record = false } = {}) {
     const isGeographic = layout === 'singapore';
-    const data = isGeographic ? addArena(island || geographicWorld(buildWorld()), geographicTile) : addArena(buildWorld());
-    if (!isGeographic) arrangeMining(data, { portSites: PORT_SITES });
-    placeNewGroves(data);
-    placeNewMinerals(data);
-    placeNewFishingSites(data, TERRAIN.WATER);
+    const data = isGeographic && island?.arranged ? island : arrangeWorldData(layout, island);
     this.world = new World(this.bus);
     this.world.build(data, isGeographic ? { forward: geographicTile, reverse: legacyTile } : undefined);
+    // The placement steps below replay the answers a prepared island carries
+    // (bakedPlacements.js; tools/prepare-island.mjs records them).
+    if (record) recordPlacements(this.world);
+    else if (isGeographic) replayPlacements(this.world, island?.placements);
     // Ground height comes from explicitly configured regions in relief.js.
     // The live Singapore terrain and wetland deck share ground level.
     if (isGeographic) this.world.setRelief(buildRelief(this.world));
@@ -874,6 +889,8 @@ export class Game {
     compactGatheringNodes(this.world, approaches);
     this.foodCounters = installFoodCounters(this.world, this.npcs);
     this.reclaimSites = installReclaimSites(this, approaches);
+    // A recording to publish, or what was replayed (null when every step searched).
+    this.worldPlacements = finishPlacements(this.world);
   }
 
   // ---------------- Lifecycle ----------------

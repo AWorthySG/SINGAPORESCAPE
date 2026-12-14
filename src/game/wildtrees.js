@@ -36,6 +36,7 @@ import { gatheringFits, keepsLane } from '../data/gatheringLayout.js';
 import { TERRAIN, mulberry32, fbm } from '../data/world.js';
 import { HOME_W, HOME_H } from './home.js';
 import { TRAINING_SITE_IDS } from './trainingSites.js';
+import { placementStep } from './bakedPlacements.js';
 
 export const WILD_SEED = 20261201;
 // Tree-like scenery you can't use: the Interact button beside one, or a tap
@@ -76,6 +77,15 @@ export function wildTreeKind(zone, r) {
  *  Returns { converted, planted }. */
 export function growWildTrees(game) {
   const world = game.world, w = world.width, h = world.mapHeight || world.height;
+  // A prepared island already knows which woodland turns and where each wild
+  // tree stands (bakedPlacements.js): [object, kind] and [tile, kind].
+  const step = placementStep(world, 'wildTrees');
+  if (step.replaying) {
+    const { converted = [], planted = [] } = step.pick() || {};
+    for (const [k, kind] of converted) becomeTree(world.objects[k], kind);
+    for (const [i, kind] of planted) world.addObject(kind, i % w, Math.floor(i / w), { wild: true, wasWalkable: true });
+    return { converted: converted.length, planted: planted.length };
+  }
   const T = TERRAIN, idx = (x, y) => y * w + x, N = w * h;
   const rect = (grid, x0, y0, x1, y1) => {
     for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y++) grid.fill(1, y * w + Math.max(0, x0), y * w + Math.min(w, x1 + 1));
@@ -151,17 +161,16 @@ export function growWildTrees(game) {
 
   // 1. Woodland trees you can walk up to become real trees.
   const rng = mulberry32(WILD_SEED);
-  let converted = 0;
-  for (const o of world.objects) {
+  const converted = [];
+  for (const [k, o] of world.objects.entries()) {
     if (o.objId !== 'forest_tree' || o.y >= h || !approach(o.x, o.y) || worksite(o)) continue;
     const zone = world.zoneAt(o.x, o.y), was = o.art?.startsWith('tree-') ? o.art.slice(5) : null;
     const share = BANDS.find((b) => (zone?.lo || 0) < b.below)?.share ?? 1;
     if (!(was && fits(was, zone, o.x, o.y)) && rng() >= share) continue;
     const kind = was && fits(was, zone, o.x, o.y) ? was : wildTreeKind(zone, rng());
     if (!kind || !fits(kind, zone, o.x, o.y)) continue;
-    o.objId = kind; o.def = getObject(kind); o.wild = true;
-    delete o.art;
-    converted++;
+    becomeTree(o, kind);
+    converted.push([k, kind]);
   }
 
   // 2. Wild trees in natural clumps on open grass and forest floor.
@@ -187,7 +196,7 @@ export function growWildTrees(game) {
     }
     return true;
   };
-  let planted = 0;
+  const planted = [];
   for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
     const i = idx(x, y), t = world.terrain[i];
     if ((t !== T.GRASS && t !== T.DARKGRASS) || blocked(i) || crowd[i] || !land[i]) continue;
@@ -209,9 +218,16 @@ export function growWildTrees(game) {
     if (!kind || !fits(kind, zone, x, y) || !offTheSlopes(x, y)) continue;
     world.addObject(kind, x, y, { wild: true, wasWalkable: true });
     land[i] = 0;
-    planted++;
+    planted.push([i, kind]);
   }
-  return { converted, planted };
+  step.pick(() => ({ converted, planted }));
+  return { converted: converted.length, planted: planted.length };
+}
+
+// Old woodland you can walk up to, made a real tree of `kind`.
+function becomeTree(o, kind) {
+  o.objId = kind; o.def = getObject(kind); o.wild = true;
+  delete o.art;
 }
 
 /** The palm or old woodland drawn at screen point (sx, sy), or null. A tree

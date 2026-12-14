@@ -3,6 +3,7 @@ import { gatheringSource, keepsLane, reachableFrom, spawnDanger } from '../data/
 import { OBJECTS } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
 import { EDGE } from './relief.js';
+import { placementStep } from './bakedPlacements.js';
 
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const MAX_MOVE = 3;
@@ -14,8 +15,35 @@ const terrainKind = (t) => t === TERRAIN.DARKGRASS ? TERRAIN.GRASS : t;
 // Longer shores can still host a second spot within a passing school's range.
 const SAME_SPOT_RADIUS = 7;
 
-export function compactGatheringNodes(world, { reach, safeReach, danger }) {
-  const groups = new Map(), replacements = new Map(), changedSites = new Set();
+export function compactGatheringNodes(world, approaches) {
+  // Which nodes merge into which: [[object, kept object], ...] by index, in
+  // the order they are found (a prepared island already knows; bakedPlacements.js).
+  const merges = placementStep(world, 'compactGathering').pick(() => findDuplicateNodes(world, approaches)) || [];
+  const replacements = new Map(), changedSites = new Set();
+  for (const [from, to] of merges) {
+    const o = world.objects[from], kept = world.objects[to], site = siteOf(world, o);
+    replacements.set(o, kept);
+    if (site) {
+      changedSites.add(site);
+      if (site.cx === o.x && site.cy === o.y) {
+        site.cx = kept.x;
+        site.cy = kept.y;
+      }
+    }
+  }
+  world.mergeGatheringNodes(replacements);
+  for (const site of changedSites) {
+    site.count = world.objectsIn(site.x0, site.y0, site.x1, site.y1)
+      .filter((o) => site.objId ? o.objId === site.objId : o.def.skill === site.skill).length;
+  }
+}
+
+// The named grove, quarry or resource zone a node belongs to.
+const siteOf = (world, { x, y, objId, def }) => world.groves.find((g) => g.objId === objId && within(x, y, g))
+  || world.resourceZones.find((z) => z.skill === def.skill && within(x, y, z));
+
+function findDuplicateNodes(world, { reach, safeReach, danger }) {
+  const groups = new Map(), merges = [], index = new Map(world.objects.map((o, i) => [o, i]));
   for (const o of world.objects) {
     const { x, y, objId, def } = o;
     // The explicit zero covers fishing, reefs, digs and endless ore. Crops
@@ -26,8 +54,7 @@ export function compactGatheringNodes(world, { reach, safeReach, danger }) {
     const old = world.gatheringNodeAtOrigin(x, y);
     if (old && old.objId !== objId) continue; // this tile already forwards another resource
     const zone = world.zoneAt(x, y);
-    const site = world.groves.find((g) => g.objId === objId && within(x, y, g))
-      || world.resourceZones.find((z) => z.skill === def.skill && within(x, y, z));
+    const site = siteOf(world, o);
     // Positive IDs denote walkable land masses. Negative IDs distinguish
     // protected approaches within them, including opposite banks of a strait.
     const approaches = new Set();
@@ -56,21 +83,10 @@ export function compactGatheringNodes(world, { reach, safeReach, danger }) {
       const other = kept.find((b) => a.zone === b.zone && (!a.site || a.site === b.site)
         && distance(a, b) <= SAME_SPOT_RADIUS && a.approaches.every((id) => b.approaches.includes(id)));
       if (!other) { kept.push(a); continue; }
-      replacements.set(a.o, other.o);
-      if (a.site) {
-        changedSites.add(a.site);
-        if (a.site.cx === a.o.x && a.site.cy === a.o.y) {
-          a.site.cx = other.o.x;
-          a.site.cy = other.o.y;
-        }
-      }
+      merges.push([index.get(a.o), index.get(other.o)]);
     }
   }
-  world.mergeGatheringNodes(replacements);
-  for (const site of changedSites) {
-    site.count = world.objectsIn(site.x0, site.y0, site.x1, site.y1)
-      .filter((o) => site.objId ? o.objId === site.objId : o.def.skill === site.skill).length;
-  }
+  return merges;
 }
 
 // Leave one clear tile between outdoor nodes and two between different skills.
@@ -78,6 +94,13 @@ export function compactGatheringNodes(world, { reach, safeReach, danger }) {
 // shore banks and locations that already have save aliases stay put.
 export function spaceGatheringNodes(world, npcs) {
   const { width, mapHeight, objects, terrain, baseBlocked, cliffEdges, towns, groves, resourceZones } = world;
+  // A prepared island already knows which nodes step aside and where (bakedPlacements.js).
+  const step = placementStep(world, 'spaceGathering');
+  if (step.replaying) {
+    for (const [k, to] of step.pick() || []) world.moveGatheringNode(objects[k], to % width, Math.floor(to / width));
+    return;
+  }
+  const moved = [];
   const index = (x, y) => world.idx(x, y);
   const candidates = objects.filter((o) => o.canSpace && gatheringSource(o.def) && !o.miningOrigin && !o.gatheringOrigin && !o.def.waterRoots);
   const nodes = new Map(objects.filter((o) => !o.wild && (gatheringSource(o.def) || o.def.skill)).map((o) => [index(o.x, o.y), o]));
@@ -151,10 +174,12 @@ export function spaceGatheringNodes(world, npcs) {
         const x = o.x + dx, y = o.y + dy;
         if (!fits(x, y)) continue;
         world.moveGatheringNode(o, x, y);
+        moved.push([objects.indexOf(o), index(x, y)]);
         nodes.delete(origin);
         nodes.set(index(x, y), o);
         break;
       }
     }
   }
+  step.pick(() => moved);
 }

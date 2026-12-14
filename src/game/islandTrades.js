@@ -9,23 +9,35 @@ import { gatheringFits, gatheringSource, keepsLane, reachableFrom, spawnDanger }
 import { OBJECTS } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
 import { rollNodeJackpot, tallyWhole } from './jackpot.js';
+import { placementStep } from './bakedPlacements.js';
 
 const approaches = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
 function placeIslandSites(world, groups, supplemental = false) {
   const { width, mapHeight } = world;
   const geographic = world.layout === 'singapore';
-  const gate = world.objects.find((o) => o.objId === 'wave_gate');
-  const danger = spawnDanger(width, mapHeight, world.npcSpawns);
-  const canWalk = (i) => !world.baseBlocked[i] && !danger[i];
-  const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
-  const reach = reachableFrom(width, mapHeight, origins, canWalk);
-  const occupied = new Set(world.npcSpawns.map(({ x, y }) => world.idx(x, y)));
-  if (supplemental) for (const o of world.objects) {
-    const origin = o.gatheringOrigin || o.miningOrigin;
-    if (origin) occupied.add(world.idx(origin.x, origin.y));
-  }
+  // A prepared island already knows each site's tile (bakedPlacements.js),
+  // so the maps the search reads are made only when it runs.
+  const step = placementStep(world, supplemental ? 'supplementalIslandTrades' : 'islandTrades');
+  let gate, danger, canWalk, reach, occupied;
+  const prepare = () => {
+    gate = world.objects.find((o) => o.objId === 'wave_gate');
+    danger = spawnDanger(width, mapHeight, world.npcSpawns);
+    canWalk = (i) => !world.baseBlocked[i] && !danger[i];
+    const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
+    reach = reachableFrom(width, mapHeight, origins, canWalk);
+    occupied = new Set(world.npcSpawns.map(({ x, y }) => world.idx(x, y)));
+    if (supplemental) for (const o of world.objects) {
+      const origin = o.gatheringOrigin || o.miningOrigin;
+      if (origin) occupied.add(world.idx(origin.x, origin.y));
+    }
+  };
+  if (!step.replaying) prepare();
   const site = (id, sx, sy, spaced = supplemental) => {
+    const at = step.pick(() => findSpot(id, sx, sy, spaced));
+    return at === null ? undefined : world.addObject(id, at % width, Math.floor(at / width), { wasWalkable: true });
+  };
+  const findSpot = (id, sx, sy, spaced) => {
     const at = world.authoredTile({ x: sx, y: sy });
     const zone = world.zoneAt(at.x, at.y);
     const def = OBJECTS[id], room = def.type === 'rock' || spaced ? 2 : 1;
@@ -52,9 +64,10 @@ function placeIslandSites(world, groups, supplemental = false) {
             && (!spaced || (!world.objectAt(nx, ny) && world.stepOk(nx, ny, x, y)));
         });
         if (standing.length < room) continue;
-        return world.addObject(id, x, y, { wasWalkable: true });
+        return i;
       }
     }
+    return null;
   };
   for (const { objId, sites, id, name } of groups) {
     const nodes = sites.map(([x, y]) => site(objId, x, y)).filter(Boolean);

@@ -14,6 +14,7 @@
 // the town pond south of Kampong Glam keeps its anchovy shoal and trout pool.)
 
 import { getObject, legacyWaterId } from './objects.js';
+import { placementStep } from '../game/bakedPlacements.js';
 
 // The old mixed spots, which world.js places and this file shares out.
 export const MIXED_FISH_SPOTS = ['fishing_spot', 'rod_spot', 'sea_rod_spot', 'fishing_cage', 'harpoon_spot'];
@@ -229,6 +230,8 @@ function findBank(world, id, water, { reach, safeReach, danger }) {
 /** Give both layouts the same fisheries. Keep the original instance so
  *  gathering origins still point to it when nearby duplicates are merged. */
 export function assignFishingWaters(world, water, approaches) {
+  // A prepared island already knows where each missing bank goes (bakedPlacements.js).
+  const step = placementStep(world, 'fishingWaters');
   const byWater = new Map(), displaced = [];
   for (const spot of world.objects) {
     if (spot.def.type !== 'fishing' || spot.worldEvent) continue;
@@ -243,7 +246,7 @@ export function assignFishingWaters(world, water, approaches) {
   }
   for (const id of Object.keys(BANKS)) {
     if (byWater.has(id)) continue;
-    const bank = findBank(world, id, water, approaches);
+    const bank = step.pick(() => findBank(world, id, water, approaches));
     if (bank) byWater.set(id, world.addObject(id, bank.x, bank.y));
   }
   // A few historic placements can land in open sea outside any named

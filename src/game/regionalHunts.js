@@ -1,6 +1,7 @@
 import { chebyshev } from '../core/utils.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
 import { TERRAIN } from '../data/world.js';
+import { placementStep } from './bakedPlacements.js';
 
 const HUNT_GROUND = [TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.SAND, TERRAIN.STONE];
 const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -13,19 +14,24 @@ const isExtraTree = (object) => object?.wild && object.wasWalkable;
 // around the hunts, keeping their positions and the rest of the woods stable.
 export function installRegionalHunts(game) {
   const { world } = game;
+  // A prepared island already knows each hunt's tile (bakedPlacements.js),
+  // so the clearances the search reads are kept only when it runs.
+  const step = placementStep(world, 'regionalHunts');
+  const searching = !step.replaying;
   const stations = [...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
-  const workSites = world.objects.filter((o) => o.def.skill && !o.wild);
-  const residentClearance = new Uint8Array(world.width * world.height);
+  const workSites = searching ? world.objects.filter((o) => o.def.skill && !o.wild) : [];
+  const residentClearance = searching ? new Uint8Array(world.width * world.height) : null;
   const lairs = [];
   // Mark the same one-tile Chebyshev clearance once, so checking a new
   // hunt site does not scan the whole roster for every candidate tile.
   const reserveResident = (x, y) => {
+    if (!searching) return;
     const left = Math.max(0, x - 1), right = Math.min(world.width, x + 2);
     for (let row = Math.max(0, y - 1); row < Math.min(world.height, y + 2); row++) {
       residentClearance.fill(1, world.idx(left, row), world.idx(right, row));
     }
   };
-  for (const n of game.npcs) {
+  if (searching) for (const n of game.npcs) {
     reserveResident(n.spawnX, n.spawnY);
     if (n.def.boss) lairs.push({ x: n.spawnX, y: n.spawnY });
   }
@@ -68,7 +74,7 @@ export function installRegionalHunts(game) {
   }
 
   function put(npcId, x, y, zone, boss = false) {
-    const at = findSite(x, y, zone, boss);
+    const at = step.pick(() => findSite(x, y, zone, boss));
     if (!at) return;
     const radius = boss ? LAIR_CLEARANCE : 1;
     for (const tree of world.objectsIn(at.x - radius, at.y - radius, at.x + radius, at.y + radius)) {

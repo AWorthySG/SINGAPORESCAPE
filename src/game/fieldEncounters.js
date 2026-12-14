@@ -3,6 +3,7 @@ import { mulberry32, TERRAIN } from '../data/world.js';
 import { reachableFrom } from '../data/gatheringLayout.js';
 import { settleHabitats } from './habitats.js';
 import { HUNTER_SITES } from './landResourceSites.js';
+import { placementStep } from './bakedPlacements.js';
 
 const GROUND = new Set([TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.STONE, TERRAIN.SAND]);
 
@@ -11,6 +12,16 @@ const GROUND = new Set([TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.STONE, TERRAIN
 export function installFieldEncounters(game) {
   const { world } = game;
   const { width, height } = world;
+  // A prepared island already knows each monster's tile (bakedPlacements.js).
+  const step = placementStep(world, 'fieldEncounters');
+  if (step.replaying) {
+    for (const id of FIELD_MONSTER_IDS) {
+      const i = step.pick();
+      if (i !== null) spawnFieldMonster(game, id, i % width, Math.floor(i / width));
+    }
+    settleHabitats(game, null, step);
+    return;
+  }
   const tiles = width * height;
   const taken = new Uint8Array(tiles);
   const protectedGround = new Uint8Array(tiles);
@@ -51,7 +62,7 @@ export function installFieldEncounters(game) {
   }
 
   const roll = mulberry32(934925);
-  function placeMonster(id) {
+  function findGround(id) {
     const def = getNpc(id);
     const pool = pools.get(def.zone) || [];
     const start = Math.floor(roll() * pool.length);
@@ -65,19 +76,27 @@ export function installFieldEncounters(game) {
         const x = i % width, y = Math.floor(i / width);
         if (def.level > 40 && Math.max(Math.abs(x - origin.x), Math.abs(y - origin.y)) <= 30) continue;
         if (compact && rail.some((p) => Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) < 3)) continue;
-        const wander = 2;
-        game.spawnNpc(id, x, y, { wander, overworld: true });
-        world.npcSpawns.push({ npcId: id, x, y, wander });
-        taken[i] = 1;
-        return;
+        return i;
       }
     }
+    return null;
   }
 
-  for (const id of FIELD_MONSTER_IDS) placeMonster(id);
+  for (const id of FIELD_MONSTER_IDS) {
+    const i = step.pick(() => findGround(id));
+    if (i === null) continue;
+    spawnFieldMonster(game, id, i % width, Math.floor(i / width));
+    taken[i] = 1;
+  }
   // Hunter traps are installed later. Leave their banks and approaches open.
   for (const site of HUNTER_SITES) {
     for (const [x, y] of site[world.layout] || []) mark(protectedGround, x, y, 1);
   }
-  settleHabitats(game, { pools, reachable, taken, protectedGround, beginnerGround });
+  settleHabitats(game, { pools, reachable, taken, protectedGround, beginnerGround }, step);
+}
+
+function spawnFieldMonster(game, id, x, y) {
+  const wander = 2;
+  game.spawnNpc(id, x, y, { wander, overworld: true });
+  game.world.npcSpawns.push({ npcId: id, x, y, wander });
 }

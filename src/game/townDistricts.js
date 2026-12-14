@@ -5,6 +5,7 @@ import { KAMPONG_WORKSHOPS } from '../data/kampongWorkshops.js';
 import { TERRAIN } from '../data/world.js';
 import { YARD } from './construction.js';
 import { CIRCLE } from './enchanting.js';
+import { placementStep } from './bakedPlacements.js';
 
 const KAMPONG = TOWN_DISTRICTS.kampong_glam.region;
 const MONUMENT_COURT_RADIUS = 2;
@@ -193,13 +194,23 @@ function prepareUbinTown(game, authored, npcTiles) {
 // outside their patrol and aggro range. Authored bosses and story spawns stay put.
 function clearTownAnnexes(game, annexes, npcTiles) {
   const { world, npcs } = game;
+  // A prepared island already knows which encounters move or calm down
+  // (bakedPlacements.js): [[monster, spawn, tile or -1 to calm it]].
+  const step = placementStep(world, 'townAnnexes');
+  if (step.replaying) {
+    for (const [roster, k, to] of step.pick() || []) {
+      settleAnnexEncounter(world, npcs[roster], world.npcSpawns[k], to < 0 ? null : { x: to % world.width, y: Math.floor(to / world.width) }, npcTiles);
+    }
+    return;
+  }
   const arrivals = [...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
   const originalDanger = world.layout === 'singapore' ? spawnDanger(world.width, world.mapHeight, world.npcSpawns) : null;
   const key = (id, x, y) => `${id}:${x}:${y}`;
-  const spawns = new Map(world.npcSpawns.map((s) => [key(s.npcId, s.x, s.y), s]));
-  for (const npc of npcs) {
+  const spawns = new Map(world.npcSpawns.map((s, k) => [key(s.npcId, s.x, s.y), k]));
+  const settled = [];
+  for (const [roster, npc] of npcs.entries()) {
     const { def, wander, spawnX: x, spawnY: y } = npc;
-    const spawn = spawns.get(key(npc.npcId, x, y));
+    const k = spawns.get(key(npc.npcId, x, y)), spawn = world.npcSpawns[k];
     if (!spawn) continue;
     if (!def.attackable || def.boss || def.fixed) continue;
     const reach = wander + (def.aggressive ? (def.aggroRange || 4) + 1 : 0);
@@ -225,23 +236,29 @@ function clearTownAnnexes(game, annexes, npcTiles) {
         break;
       }
     }
-    if (!destination) {
-      // Near very dense hunting grounds, use the same calm that keeps
-      // gathering grounds safe without sending a pack into another worksite.
-      if (def.aggressive) {
-        npc.def = { ...def, aggressive: false, aggroRange: 0 };
-        spawn.opts = { ...spawn.opts, aggressive: false };
-        npc._spawnOpts = spawn.opts;
-      }
-      continue;
-    }
-    npcTiles.add(world.idx(destination.x, destination.y));
-    const { x: tx, y: ty } = destination;
-    npc.x = npc.tx = npc.spawnX = tx;
-    npc.y = npc.ty = npc.spawnY = ty;
-    spawn.x = tx;
-    spawn.y = ty;
+    // Near very dense hunting grounds, with nowhere to go, an aggressive one calms down.
+    if (!destination && !def.aggressive) continue;
+    settled.push([roster, k, destination ? world.idx(destination.x, destination.y) : -1]);
+    settleAnnexEncounter(world, npc, spawn, destination, npcTiles);
   }
+  step.pick(() => settled);
+}
+
+function settleAnnexEncounter(world, npc, spawn, destination, npcTiles) {
+  if (!destination) {
+    // The same calm that keeps gathering grounds safe, without sending a
+    // pack into another worksite.
+    npc.def = { ...npc.def, aggressive: false, aggroRange: 0 };
+    spawn.opts = { ...spawn.opts, aggressive: false };
+    npc._spawnOpts = spawn.opts;
+    return;
+  }
+  npcTiles.add(world.idx(destination.x, destination.y));
+  const { x: tx, y: ty } = destination;
+  npc.x = npc.tx = npc.spawnX = tx;
+  npc.y = npc.ty = npc.spawnY = ty;
+  spawn.x = tx;
+  spawn.y = ty;
 }
 
 export function installTownAnnexes(game) {

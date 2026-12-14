@@ -29,6 +29,7 @@ import {
 } from '../data/tinkering.js';
 import { EQUIP_SLOTS } from './equipment.js';
 import { aOrAn } from '../core/utils.js';
+import { placementStep } from './bakedPlacements.js';
 
 // ---------------- The benches ----------------
 // Placed at run time beside each lumber yard's town (construction.js), on the
@@ -67,8 +68,9 @@ export function findBench(world, home, anchor, npcs = []) {
 export function placeTinkerBenches(game) {
   const w = game.world, out = [];
   if (!w?.addObject) return out;
+  const step = placementStep(w, 'tinkerBenches');   // a prepared island knows the spots (bakedPlacements.js)
   for (const a of BENCH_ANCHORS) {
-    const at = findBench(w, game.home, a, game.npcs || []);
+    const at = step.pick(() => findBench(w, game.home, a, game.npcs || []));
     if (!at) continue;
     w.addObject('tinker_bench', at.x + 1, at.y + 1);
     out.push({ name: a.name, zone: a.zone, x: at.x + 1, y: at.y + 1 });
