@@ -553,6 +553,7 @@ export class Game {
   *_worldSlices({ layout = 'legacy', wildTrees = true, island = null, recordPlacements: record = false } = {}) {
     const isGeographic = layout === 'singapore';
     const data = isGeographic && island?.arranged ? island : arrangeWorldData(layout, island);
+    if (!island?.arranged) yield;   // (generating the map is a long slice of its own)
     this.world = new World(this.bus);
     this.world.build(data, isGeographic ? { forward: geographicTile, reverse: legacyTile } : undefined);
     // The placement steps below replay the answers a prepared island carries
