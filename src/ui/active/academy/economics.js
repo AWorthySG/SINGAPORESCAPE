@@ -1,3 +1,349 @@
+// Original H2 Economics practice. All numerical cases are hypothetical.
+// The host draws a single question and shuffles the four answer choices.
+const study = (topic, context, prompt, correct, wrong, hint, explain, figure) =>
+  () => ({ topic, context, prompt, correct, wrong: wrong.slice(), hint, explain, ...(figure ? { figure } : {}) });
+
+// The text of the question always includes the values needed from the diagram.
+const chart = (vertical, horizontal, body) =>
+  `<svg viewBox="0 0 320 120" width="320" height="120" aria-hidden="true" font-size="11" font-family="sans-serif" font-weight="700" fill="#203652">
+    <rect width="320" height="120" rx="11" fill="#fff5da"/>
+    <path d="M40 14V99H294" fill="none" stroke="#203652" stroke-width="2"/>
+    <text x="9" y="12">${vertical}</text><text x="307" y="114" text-anchor="end">${horizontal}</text>
+    ${body}</svg>`;
+
+const productionChart = (a, b) => chart('Buses', 'Trains',
+  `<path d="M40 19L238 91" stroke="#146e68" stroke-width="3" fill="none"/>
+   <path d="M40 37H89.5V99M40 73H188.5V99" stroke="#786656" stroke-dasharray="4 3" fill="none"/>
+   <circle cx="89.5" cy="37" r="4" fill="#9b3926"/><text x="98" y="30">A</text>
+   <circle cx="188.5" cy="73" r="4" fill="#9b3926"/><text x="198" y="68">B</text>
+   <text x="33" y="41" text-anchor="end">${a}</text><text x="33" y="77" text-anchor="end">${b}</text>
+   <text x="89.5" y="113" text-anchor="middle">5</text><text x="188.5" y="113" text-anchor="middle">15</text>`);
+
+const ceilingChart = () => chart('Price', 'Meals',
+  `<path d="M55 20L235 92" stroke="#146e68" stroke-width="3"/>
+   <path d="M55 92L235 20" stroke="#354c92" stroke-width="3"/>
+   <text x="241" y="94">D</text><text x="241" y="22">S</text>
+   <path d="M40 74H275" stroke="#ac4132" stroke-width="2"/>
+   <text x="241" y="68">Cap</text><text x="12" y="78">$4</text>
+   <path d="M100 74V99M190 74V99" stroke="#786656" fill="none" stroke-dasharray="4 3"/>
+   <text x="100" y="113" text-anchor="middle">300</text><text x="190" y="113" text-anchor="middle">600</text>`);
+
+const socialCostChart = () => chart('Cost, benefit', 'Output',
+  `<path d="M58 24L237 87" stroke="#146e68" stroke-width="3"/>
+   <path d="M58 90L237 27" stroke="#354c92" stroke-width="3"/>
+   <path d="M58 69L213 14" stroke="#ac4132" stroke-width="3"/>
+   <path d="M122 47V99M152 57V99" stroke="#786656" fill="none" stroke-dasharray="4 3"/>
+   <text x="122" y="113" text-anchor="middle">60</text><text x="152" y="113" text-anchor="middle">80</text>
+   <text x="242" y="91">MSB</text><text x="242" y="30">MPC</text><text x="218" y="17">MSC</text>`);
+
+export const questions = [
+  // Scarcity, choices and the price mechanism.
+  ({ int }) => {
+    const cost = int(2, 6), a = 10 + 15 * cost, b = 10 + 5 * cost;
+    return {
+      topic: 'Opportunity cost', context: `A transport factory moves along a straight production frontier. A produces 5 trains and ${a} buses. B produces 15 trains and ${b} buses.`,
+      prompt: 'What is the opportunity cost of one extra train between A and B?',
+      correct: `${cost} buses`, wrong: [`${10 * cost} buses`, `1/${cost} of a bus`, `${a / 5} buses`],
+      hint: 'Compare changes in output, then express the sacrifice per train.',
+      explain: `The move gives up ${a - b} buses for 10 additional trains. The cost per train is ${a - b} ÷ 10 = ${cost} buses.`,
+      figure: productionChart(a, b),
+    };
+  },
+  study('Marginal decisions',
+    'A bakery has paid a non-refundable stall fee. Another tray earns $42. Ingredients cost $23 and extra labour costs $12. There is no other use for the oven.',
+    'Should the owner bake the extra tray?',
+    'Yes, it adds $7 to profit.',
+    ['No, the tray must recover the whole stall fee.', 'Yes, it adds $19 to profit.', 'No, past revenue must exceed past costs first.'],
+    'Identify which receipts and payments change if the tray is baked.',
+    'Extra revenue is $42 and extra cost is $35. The fee is already committed, so another tray improves profit by $7.'),
+  study('Production possibilities',
+    'An economy has unemployed workers and idle factories. A rise in export orders brings both back into use. Technology and resources are unchanged.',
+    'How would this appear on a production possibility diagram?',
+    'A move from inside towards the existing frontier',
+    ['A parallel shift of the frontier outwards', 'A move along the frontier from full employment', 'An inward shift of the frontier'],
+    'Distinguish the amount actually produced from productive capacity.',
+    'The orders put idle resources to work. Full-employment capacity has stayed the same.'),
+  study('Demand and supply',
+    'In a competitive market for tropical fruit, a poor harvest reduces supply while a festival raises demand. Both curves have their usual slopes.',
+    'Which outcome follows without knowing the sizes of the shifts?',
+    'Price rises and the quantity change is uncertain.',
+    ['Quantity rises and the price change is uncertain.', 'Price falls and quantity rises.', 'Price rises and quantity falls for sure.'],
+    'Consider the effect of each shift separately on price and quantity.',
+    'Both shifts raise price. Higher demand raises quantity while lower supply reduces it. The larger quantity effect determines the net change.'),
+  study('Price controls',
+    'At a legal price ceiling of $4, canteens offer 300 meals and students demand 600. There is no additional supplier or resale.',
+    'If all available meals sell, how many are traded and how large is the shortage?',
+    '300 traded, shortage of 300',
+    ['600 traded, shortage of 300', '450 traded, shortage of 150', '300 traded, surplus of 300'],
+    'Who determines the number available at the capped price?',
+    'Only 300 meals are offered. Excess demand equals 600 − 300 = 300 meals.', ceilingChart()),
+  ({ pick, int }) => {
+    const price = pick([4, 5, 8, 10]), factor = int(2, 4), drop = price * factor;
+    return {
+      topic: 'Price elasticity of demand', context: `A café raises its price by ${price}%. Quantity demanded falls by ${drop}%, with all other influences unchanged. Both changes use the original values.`,
+      prompt: 'Using those percentages, what is the absolute PED and the effect on revenue?',
+      correct: `${factor}, revenue falls`,
+      wrong: [`${factor}, revenue rises`, `1/${factor}, revenue rises`, `1/${factor}, revenue falls`],
+      hint: 'Which change measures the response to the price change?',
+      explain: `Absolute PED is ${drop} ÷ ${price} = ${factor}. Demand is elastic. The lost sales outweigh the higher price received per cup.`,
+    };
+  },
+  study('Cross elasticity',
+    'After a 10% rise in private-hire fares, demand for a particular bus route rises by 4%. Incomes and other fares stay constant.',
+    'What does this imply for the two services?',
+    'XED is +0.4 and they are substitutes.',
+    ['XED is −0.4 and they are complements.', 'XED is +2.5 and they are substitutes.', 'XED is +0.4 and the bus is an inferior good.'],
+    'Use the quantity change for one service and price change for the other.',
+    'Bus demand rises when the competing fare rises. XED = 4 ÷ 10 = +0.4. Income data would be needed to classify an inferior good.'),
+  study('Income elasticity',
+    'A household’s real income rises by 8%. Its purchases of instant noodles fall by 2% while prices, preferences and family size stay constant.',
+    'Which conclusion is supported over this income range?',
+    'The noodles are inferior with YED of −0.25.',
+    ['The noodles are a necessity with YED of +0.25.', 'The noodles are inferior with YED of −4.', 'The noodles have price-elastic demand.'],
+    'Keep the sign of the change in the quantity purchased.',
+    'YED = −2 ÷ 8 = −0.25. An increase in income reduces purchases over this range. The figures give no own-price response.'),
+  study('Supply elasticity',
+    'All stalls at a hawker centre are occupied. New stalls need months of construction. An unexpected rise in demand for stall space persists.',
+    'Why might rents rise more sharply in the first month than after two years?',
+    'Supply is less elastic before capacity can expand.',
+    ['Demand must become perfectly inelastic after a year.', 'New construction makes short-run supply horizontal.', 'An increase in rents automatically shifts demand left.'],
+    'Compare how many additional stalls can be provided in each period.',
+    'With little immediate spare capacity, rents absorb most of the demand increase. In time, expansion can allow more adjustment through quantity.'),
+  ({ int }) => {
+    const old = int(5, 12), tax = int(3, 6), rise = tax - 1;
+    return {
+      topic: 'Tax incidence', context: `A ticket initially sells for $${old}. After a $${tax} unit tax paid to the government by the seller, buyers pay $${old + rise}. No other market conditions change.`,
+      prompt: 'How is the per-ticket tax burden divided?',
+      correct: `Buyers $${rise}, sellers $1`,
+      wrong: [`Buyers $1, sellers $${rise}`, `Buyers $0, sellers $${tax}`, `Buyers $${tax}, sellers $0`],
+      hint: 'Compare the original price with both the new gross and net prices.',
+      explain: `Buyers pay $${rise} more. Sellers retain $${old + rise} − $${tax} = $${old - 1} per ticket, a fall of $1.`,
+    };
+  },
+  study('Subsidy incidence',
+    'A port has a fixed number of berths this year. The authorities offer each shipping firm a subsidy for every berth it leases. Demand slopes downwards and prices adjust freely.',
+    'In the short run, who captures the subsidy?',
+    'Berth owners, through higher gross rents',
+    ['Shipping firms, because the cheque goes to them', 'Both sides equally, by definition', 'New entrants, through extra berth construction'],
+    'Draw vertical supply and shift willingness to pay upwards by the subsidy.',
+    'With a fixed quantity, the gross rent rises by the full subsidy. Shipping firms pay the same net rent as before.'),
+  study('Market evidence',
+    'A neighbourhood sees both the price and the number of bubble teas sold rise. A new MRT exit opens and milk costs rise in the same month.',
+    'Which interpretation is consistent with both observations?',
+    'Demand growth outweighed the fall in supply on quantity.',
+    ['Higher milk costs alone increased sales.', 'The price rise itself shifted demand right.', 'A fall in demand and a rise in supply raised price.'],
+    'The two events push the traded quantity in opposite directions.',
+    'More footfall can raise demand. Higher input costs reduce supply. Both raise price, but the observed rise in sales means the demand effect on quantity was larger.'),
+
+  // Firms, efficiency and market failure.
+  study('Costs and shutdown',
+    'A competitive firm faces a price of $9. At its best positive output, marginal cost is rising and equals $9, average variable cost is $6 and average total cost is $12. Fixed costs are unavoidable this month.',
+    'Which decision minimises the short-run loss?',
+    'Produce and contribute $3 per unit towards fixed costs.',
+    ['Shut down because price is below average total cost.', 'Produce because economic profit is $3 per unit.', 'Raise its own price to $12 and keep all sales.'],
+    'Which costs can the firm avoid by shutting down now?',
+    'Each sale covers all variable costs and $3 of fixed costs. Shutting down would leave all fixed costs unpaid from sales.'),
+  study('Profit maximisation',
+    'At the current output a firm earns $18 from the last unit in marginal revenue. Marginal cost is $13. Marginal revenue falls and marginal cost rises as output expands.',
+    'With no capacity constraint, which adjustment raises profit?',
+    'Expand until marginal revenue equals marginal cost.',
+    ['Cut output until average cost is lowest.', 'Expand until marginal revenue is zero.', 'Keep output fixed because marginal revenue is positive.'],
+    'Compare the extra revenue and extra cost of a small expansion.',
+    'With MR above MC, a small increase in output adds to profit. Expansion ceases to help where the rising MC meets the falling MR.'),
+  ({ int }) => {
+    const q = int(3, 8), p = int(15, 24), mr = p - q - 1;
+    return {
+      topic: 'Marginal revenue', context: `A single-price seller can sell ${q} passes at $${p} each. To sell ${q + 1}, it must charge $${p - 1} for every pass.`,
+      prompt: 'What is the marginal revenue from the extra pass?',
+      correct: `$${mr}`, wrong: [`$${p - 1}`, `$${p}`, `$${mr + 1}`],
+      hint: 'Calculate total receipts at each output before taking the difference.',
+      explain: `Total revenue rises from $${q * p} to $${(q + 1) * (p - 1)}. The additional pass brings in $${p - 1}, but the seller loses $1 on each of the first ${q}.`,
+    };
+  },
+  study('Economies of scale',
+    'A logistics firm doubles the size of its whole operation in the long run. It can now use specialised routing teams. Input prices and technology are unchanged.',
+    'Which observation confirms internal economies of scale?',
+    'Long-run average cost falls as the firm expands.',
+    ['Total cost rises by more than 100%.', 'All firms benefit from a new public port.', 'A fixed warehouse is used more fully this week.'],
+    'Look at unit costs and ask whose expansion produces the saving.',
+    'Specialisation available to a larger firm can lower long-run cost per delivery. Port improvements shared across an industry are external to the firm.'),
+  study('Price discrimination',
+    'A cinema with market power can prevent ticket resale. At a common initial price, both groups have elastic demand. Students are more price-sensitive than adults. Marginal cost is constant and identical.',
+    'Under standard separate-market pricing, which group faces the larger profit-maximising percentage mark-up if this elasticity ranking persists?',
+    'Adults, whose demand is less price-elastic',
+    ['Students, whose demand is more price-elastic', 'Both, because they face identical marginal cost', 'Whichever group buys fewer tickets in total'],
+    'Think about the loss of sales from a percentage price increase.',
+    'With a smaller proportional loss of buyers, the firm can sustain a larger percentage mark-up in the less elastic adult segment.'),
+  study('Strategic interdependence',
+    'Two delivery apps choose fees once. Both keeping high fees gives each $8m. Both cutting gives each $5m. If just one cuts, it earns $10m and its rival earns $2m.',
+    'Which outcome follows if each maximises its own profit independently?',
+    'Both cut and earn $5m each.',
+    ['Both keep fees high and earn $8m each.', 'Only the first app cuts and earns $10m.', 'Only the second app cuts and earns $10m.'],
+    'Compare each app’s payoff under both possible choices of its rival.',
+    'Cutting gives $10m instead of $8m against high fees, and $5m instead of $2m against low fees. Both have the same dominant strategy.'),
+  study('Contestability',
+    'Only two coach firms serve a route. New operators can lease and return buses cheaply, obtain permits promptly and reach passengers through the same booking platform.',
+    'Why might the incumbents still keep prices close to cost?',
+    'Low sunk costs make potential entry a credible threat.',
+    ['Two sellers necessarily behave as price takers.', 'Low entry costs eliminate every fixed cost.', 'Future entry guarantees collusion today.'],
+    'Consider what a new operator would lose if it had to exit quickly.',
+    'A low cost of exit lets entrants challenge high prices with little irreversible spending. Incumbents may restrain prices to deter entry.'),
+  study('Merger evaluation',
+    'A proposed supermarket merger promises lower distribution costs. The chains overlap in several towns, where shoppers have few alternatives.',
+    'Which evidence best supports a benefit to shoppers from lower costs?',
+    'Comparable mergers passed savings into lower retail prices.',
+    ['The combined firm would have a larger market share.', 'The merger would increase directors’ bonuses.', 'The firms expect to spend more on advertising.'],
+    'Distinguish cost savings for the firm from gains received by buyers.',
+    'Observed pass-through in similar markets supports a consumer benefit. Cost savings alone can stay with the firm when rivalry weakens.'),
+  study('Negative externalities',
+    'The benefit of production accrues entirely to buyers. Marginal social benefit meets marginal private cost at 80 units and marginal social cost at 60. Firms ignore pollution damage.',
+    'Which units account for the welfare loss under free competition?',
+    'Units above 60 up to 80, where MSC exceeds MSB',
+    ['The first 60 units, where MSB exceeds MSC', 'All 80 units because every unit pollutes', 'Units above 80 that firms fail to produce'],
+    'Compare the private equilibrium with the efficient quantity.',
+    'Private trade continues to 80. Beyond 60, the full cost of each extra unit exceeds its social benefit, creating a deadweight loss.', socialCostChart()),
+  study('Singapore road pricing',
+    'Suppose an extra car delays many commuters on a busy expressway at 8 am but causes little delay at noon. Each driver already considers their own time cost.',
+    'Which charging rule best targets the congestion externality?',
+    'Charge the extra delay imposed on others by time and location.',
+    ['Charge each driver only for their own travel time.', 'Charge the same daily fee for every road and hour.', 'Set charges to maximise government revenue.'],
+    'Which part of the cost does the driver leave out of the trip decision?',
+    'A time- and location-specific charge can reflect marginal external delay. A flat fee misses the large variation in congestion.'),
+  study('Positive externalities',
+    'A worker gains private benefits from training. Knowledge also spreads to other firms when workers change employers. There are no other market failures.',
+    'Which policy moves participation towards the efficient level?',
+    'A subsidy equal to marginal spillover benefit at efficient output',
+    ['A tax equal to the worker’s private return', 'A ban on all changes of employer', 'A subsidy equal to total benefits to all workers'],
+    'The private decision omits a benefit to other firms.',
+    'Social benefit exceeds private benefit. Paying the marginal external benefit per place at the efficient quantity aligns the private and social incentives.'),
+  study('Public goods',
+    'A coastal warning siren alerts all households within range. One family hearing it does not reduce another’s ability to hear it, and non-payers cannot readily be excluded.',
+    'Why might voluntary subscriptions underfund it?',
+    'Households can enjoy protection while leaving payment to others.',
+    ['Each extra listener uses up the warning.', 'The warning is easy to restrict to subscribers.', 'The siren has no social value if nobody subscribes.'],
+    'Consider whether a household can still benefit after refusing to pay.',
+    'Non-excludability encourages free riding. The sum people voluntarily pay can fall short of the benefit to the community.'),
+  study('Asymmetric information',
+    'Used bicycle sellers know the condition of their bikes. Buyers cannot distinguish quality before paying and offer only an average price. Owners of good bikes start to withdraw.',
+    'Which problem is developing, and which response directly addresses it?',
+    'Adverse selection, with independent condition reports',
+    ['Moral hazard, with a higher insurance excess', 'A negative externality, with a tax on bike use', 'Public good underprovision, with free bikes'],
+    'Does hidden quality affect who enters the market before an exchange?',
+    'An average offer discourages high-quality sellers, worsening the remaining pool. Reliable inspection makes quality observable before purchase.'),
+  study('Government failure',
+    'A proposed pollution rule is estimated to avert $12m of harm each year. Compliance uses $9m of real resources and enforcement uses $4m. Assume all effects occur in the same year and there are no other gains or costs.',
+    'What is the annual net social benefit relative to doing nothing?',
+    '−$1m', ['+$3m', '+$8m', '+$25m'],
+    'Include both the firms’ resources and the public resources used.',
+    'Avoided harm is worth $12m. Real costs total $13m. A genuine externality can still have a remedy that costs more than it saves.'),
+
+  // Income determination, macroeconomic performance and policy.
+  ({ pick, int }) => {
+    const m = pick([2, 4, 5]), spend = int(4, 12), leak = 100 / m;
+    return {
+      topic: 'Open-economy multiplier', context: `For each extra dollar of income, ${leak} cents leak into saving, net taxes and imports combined. There is spare capacity, prices are fixed and investment rises autonomously by $${spend}m.`,
+      prompt: 'What is the eventual rise in equilibrium national income in this simple model?',
+      correct: `$${spend * m}m`, wrong: [`$${spend}m`, `$${spend * (m + 1)}m`, `$${spend * leak / 100}m`],
+      hint: 'An injection continues to generate spending until additional leakages match it.',
+      explain: `The multiplier is 1 ÷ ${leak / 100} = ${m}. The initial $${spend}m investment raises income by $${spend * m}m in total.`,
+    };
+  },
+  study('Fiscal policy in Singapore',
+    'Compare two economies with equal spare capacity and the same marginal propensities to save and pay tax. Singapore’s marginal propensity to import is higher in this example.',
+    'How does that affect an equal initial increase in spending on domestic services?',
+    'Singapore has a smaller multiplier as more spending leaks abroad.',
+    ['Singapore has a larger multiplier because imports are injections.', 'Equal initial spending guarantees equal final output.', 'The multiplier must be zero in an open economy.'],
+    'Track how much of each pay rise is spent again on domestic output.',
+    'Imports generate demand for foreign production. A larger marginal leakage leaves less domestic spending in each successive round.'),
+  study('Aggregate demand',
+    'A trading partner enters recession and cuts purchases of Singapore electronics. Domestic wages and input costs are initially unchanged. Singapore has spare capacity and an upward-sloping short-run aggregate supply curve.',
+    'What is the initial domestic short-run effect, other things equal?',
+    'Aggregate demand falls, lowering output and the price level.',
+    ['Aggregate supply falls, raising the price level.', 'Lower exports directly increase aggregate demand.', 'Potential output must immediately fall by the lost sales.'],
+    'Exports are an expenditure component of aggregate demand.',
+    'Fewer foreign orders reduce net exports at each price level. A leftward demand shift lowers equilibrium output and prices in this model.'),
+  study('Supply shocks',
+    'An increase in imported energy costs hits factories across an economy. Aggregate demand is unchanged and slopes downwards.',
+    'Which short-run combination best describes the shock?',
+    'Higher price level and lower real output',
+    ['Higher price level and higher real output', 'Lower price level and higher real output', 'Lower price level and lower real output'],
+    'How much are firms willing to produce at an unchanged selling price?',
+    'Higher unit costs shift short-run aggregate supply left. The equilibrium moves up the demand curve, creating cost-push inflationary pressure and an output loss.'),
+  study('Demand management',
+    'An economy is operating close to capacity. Firms report vacancies they cannot fill and very little unused plant. The government considers a large extra spending package.',
+    'Why might the rise in real output fall short of a simple fixed-price multiplier estimate?',
+    'Supply constraints divert more of the demand increase into prices.',
+    ['A shortage of workers makes aggregate supply horizontal.', 'Domestic government spending is always a leakage.', 'Near capacity, every dollar spent becomes new machinery.'],
+    'The fixed-price model assumes firms can meet extra orders at current costs.',
+    'As capacity tightens, extra labour and inputs become harder to obtain. A steeper aggregate supply curve means greater price pressure and a smaller output response.'),
+  ({ int }) => {
+    const rise = int(2, 8), previous = 125, current = previous * (100 + rise) / 100;
+    return {
+      topic: 'Measuring inflation', context: `The CPI was 100 in the base year, 125 last year and ${current} this year. The basket is unchanged.`,
+      prompt: 'What is the inflation rate from last year to this year?',
+      correct: `${rise}%`, wrong: [`${current - previous}%`, `${current - 100}%`, '25%'],
+      hint: 'Use the index at the start of the period in the denominator.',
+      explain: `The index rises by ${current - previous} points from a starting level of 125. Dividing the change by 125 and multiplying by 100 gives ${rise}%.`,
+    };
+  },
+  study('Real incomes',
+    'A household’s nominal wage rises by 5% while the price index for its usual basket rises by 8%. Working hours and taxes are unchanged.',
+    'What happens to the purchasing power of the wage, to the nearest 0.1%?',
+    'It falls by 2.8%.', ['It falls by 3.0%.', 'It rises by 3.0%.', 'It rises by 5.0%.'],
+    'Deflate the new wage index by the new price index before rounding.',
+    'The purchasing power ratio is 1.05 ÷ 1.08 = 0.9722. The exact percentage fall rounds to 2.8%. Subtracting the two growth rates gives only an approximation.'),
+  ({ int }) => {
+    const rate = int(2, 7), seekers = 10 * rate, employed = 1000 - seekers;
+    return {
+      topic: 'Unemployment', context: `A survey counts ${employed},000 employed residents, ${seekers},000 available jobseekers actively looking for work and 250,000 adults outside the labour force.`,
+      prompt: 'What is the unemployment rate?',
+      correct: `${rate}%`, wrong: [`${(rate * .8).toFixed(1)}%`, `${100 - rate}%`, '20%'],
+      hint: 'The denominator is the labour force. Who is included in it?',
+      explain: `Employed residents plus active jobseekers total 1,000,000. The ${seekers},000 jobseekers represent ${rate}% of that labour force.`,
+    };
+  },
+  study('Structural unemployment',
+    'Former print workers remain unemployed for a year while digital design vacancies stay open. Employers report a shortage of relevant software skills even after overall demand recovers.',
+    'Which response most directly addresses the underlying unemployment?',
+    'Training designed with employers and linked to vacancies',
+    ['A general cut in consumption taxes to lift demand', 'A campaign encouraging households to save more', 'An increase in borrowing costs to cool demand'],
+    'Unfilled jobs and persistent unemployment coexist. What prevents a match?',
+    'The evidence points to a skills mismatch. Targeted retraining and job matching improve access to existing vacancies, though retraining takes time.'),
+  study('Living standards',
+    'Real GDP per person rises. Average working hours rise sharply, local air quality deteriorates and the median household’s real disposable income is unchanged.',
+    'Which judgement is best supported?',
+    'Higher average output alone cannot establish a welfare gain.',
+    ['Every household is now materially better off.', 'Unchanged median income proves total GDP fell.', 'The data establish that every resident is worse off.'],
+    'Consider what GDP misses about distribution, leisure and environmental quality.',
+    'Average output rose, but the typical household may see little income gain. Lost leisure and poorer air quality can offset material improvements.'),
+  study('Inclusive growth',
+    'Transfers reduce a country’s disposable-income Gini coefficient from 0.44 to 0.36. There is no information about average income or the poverty line.',
+    'What follows from these figures alone?',
+    'Measured relative income inequality has fallen.',
+    ['Absolute poverty has been eliminated.', 'Every low-income household is above the poverty line.', 'National income has increased by 8%.'],
+    'Identify what a Gini coefficient actually measures.',
+    'A lower Gini indicates a more equal distribution by this measure. Assessing absolute poverty requires actual household incomes and a threshold.'),
+  study('Sustainable growth',
+    'A port invests in cleaner, more productive cranes. Installation takes two years. Once operating, the cranes handle more containers per worker and use less energy per container.',
+    'Which judgement best distinguishes short-run and long-run effects?',
+    'Investment adds to current demand and later raises potential output.',
+    ['Potential output rises fully as soon as the order is signed.', 'The investment necessarily lowers current aggregate demand.', 'Lower energy per container guarantees lower total energy use.'],
+    'Separate expenditure during installation from productive capacity after installation.',
+    'Investment spending supports demand now. Once installed, higher capital productivity expands capacity. Total energy use still depends on throughput.'),
+  study('Automatic stabilisers',
+    'In a recession, taxable incomes fall. Under an unchanged progressive income tax schedule, households pay less tax.',
+    'How does this stabilise demand?',
+    'Disposable income falls by less than pre-tax income.',
+    ['Falling receipts automatically balance the budget.', 'The tax cut requires new legislation in every recession.', 'Lower household income increases consumption in all cases.'],
+    'Compare the changes in gross income and the tax bill.',
+    'The fall in taxes cushions the decline in take-home pay and consumption. The existing tax schedule produces the effect without a new policy decision.'),
+  study('Policy trade-offs',
+    'An economy dependent on imported food faces a temporary jump in world food prices. Output is below potential. The government wants to protect low-income households using a limited budget.',
+    'Which option most directly meets that distributional objective while retaining price signals?',
+    'Temporary targeted cash support for low-income households',
+    ['An untargeted subsidy on every food purchase', 'A binding price ceiling with no rationing plan', 'A broad cut in demand to increase unemployment'],
+    'Consider who receives the support and whether the price of the next purchase changes.',
+    'Targeted cash concentrates assistance on vulnerable households and leaves the marginal market price visible. Its effectiveness depends on identifying eligible households quickly.'),
 
   // Singapore and the international economy.
   study('Singapore monetary policy',
