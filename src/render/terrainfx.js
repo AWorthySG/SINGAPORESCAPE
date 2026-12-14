@@ -1073,6 +1073,30 @@ const REDUCED_WATER_DETAILS = 36;
 const PERFORMANCE_REFLECTIONS = { landmarks: 6, props: 2, bosses: 3 };
 const TRIMMED_REFLECTIONS = { landmarks: 2, props: 0, bosses: 1 };
 
+// A phone: the game's own phone flag (no desktop display settings), or a
+// coarse pointer or compact screen where the page can tell.
+const COMPACT = globalThis.matchMedia?.('(pointer: coarse), (max-width: 540px), (max-height: 500px)');
+const phoneLike = (game) => game.desktopDisplay === null || !!COMPACT?.matches;
+
+/** Fighting a boss: your target, or a foe on you, is a living boss. */
+function bossFight(game) {
+  const p = game.player, t = p?.target;
+  if (t?.alive && t.def?.boss) return true;
+  for (const n of game.nearbyNpcs?.() || []) if (n.target === p && n.alive && n.def?.boss) return true;
+  return false;
+}
+
+/** Whether the water's reflections are worth drawing this frame. Each one
+ *  clips and draws its subject again (twice while it ripples), so they go
+ *  first: in low graphics, once the adaptive quality ladder has trimmed the
+ *  effects (step 1 and above), while frames run slow, and in a boss fight
+ *  on a phone, where the boss and hero are the two dearest things to draw. */
+export function reflectionsOn(game) {
+  if (game.lowFx || game.autoRenderStep >= 1) return false;
+  if (game.fxTrim && !game.performanceDepth) return false;
+  return !(phoneLike(game) && bossFight(game));
+}
+
 // Foam is tracked in blocks of FOAM_CELL x FOAM_CELL tiles, so the water layer
 // copies the few blocks along a shore instead of the whole 1024px chunk.
 export const FOAM_CELL = 4;
@@ -1559,11 +1583,12 @@ export class TerrainFx {
   /**
    * Soft reflections in the water: tall objects and characters standing just
    * above it appear upside down below them, faded and gently rippling,
-   * clipped to the water tiles. Skipped in low graphics.
+   * clipped to the water tiles. Skipped in low graphics and whenever
+   * reflectionsOn says the frame has dearer things to draw.
    */
   drawReflections(ctx, game, chunks, ox, oy, vw, vh, timeMs, still = false, heroAnim = null, heroSprite = null, waterDrop = 0) {
     const reduced = !!game.performanceDepth;
-    if (game.lowFx || (game.fxTrim && !reduced) || !ctx.clip) return;
+    if (!ctx.clip || !reflectionsOn(game)) return;
     const w = game.world;
     const surfaceTime = still ? 0 : timeMs;
     const rippleTime = reduced ? 0 : surfaceTime;
