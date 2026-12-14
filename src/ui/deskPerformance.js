@@ -47,7 +47,16 @@ export function desktopControls(ui, group, index) {
 // The readings cover recent play. Exclude the deliberately slow backdrop
 // behind this panel and never make a mobile device draw a second live chart.
 const ms = n => n == null ? '—' : n.toFixed(n >= 100 ? 0 : 1) + ' ms';
+const duration = n => n < 1000 ? ms(n) : n < 60000 ? (n / 1000).toFixed(1) + ' s'
+  : Math.floor(n / 60000) + ' min ' + Math.floor(n % 60000 / 1000) + ' s';
 const LOAD = ['Normal', 'Lighter scenery', 'Reduced resolution', '30 FPS protection'];
+const patterns = {
+  simulation: ['World updates', 'World updates took extra time during slow frames. Compare a quiet area with a crowded fight.'],
+  drawing: ['Drawing', 'Drawing took extra time during slow frames. Try Lightweight under World resolution or use Automatic graphics.'],
+  save: ['Saving', 'Slow frames overlapped local saves. Compare the save times below with your frame times. Keep this character open in one tab.'],
+  memory: ['High memory use', 'The browser reported high memory use around slow frames. Close unused tabs and compare the memory estimate below.'],
+  browser: ['Long browser tasks', 'The browser was busy around slow frames. Try closing other busy tabs and compare the same area.'],
+};
 function timeline(panel, figures) {
   const trace = panel.querySelector('.dp-trace');
   if (!figures?.peaks?.length) { trace.hidden = true; return; }
@@ -62,6 +71,13 @@ function timeline(panel, figures) {
 }
 
 function advice(f, metrics, uneven, heat) {
+  const { resume, pattern } = metrics || {};
+  if (resume?.recent && resume.waitMs >= 150) {
+    if (resume.source === 'server') return 'The last switch involved reconnecting to the server. Compare the return time below with normal play.';
+    if (resume.replayMs > 0) return 'The game caught up on missed progress when you returned. Compare the return time below with normal play.';
+    return 'The last return took extra time. Check recent saves and compare with another window switch.';
+  }
+  if (pattern && (pattern.count >= 2 || uneven)) return patterns[pattern.kind][1];
   if (!f || f.duration < 900) return 'Move around or start an activity for a few seconds, then reopen this panel.';
   if (heat > 0) return 'Automatic graphics has reduced detail after sustained frame pressure. It will restore detail gradually as play settles.';
   if (!uneven) return 'Frames look consistent. Use the overlay during a busy fight to see how the timing changes.';
@@ -90,7 +106,7 @@ export function showDesktopPerformance(ui) {
         <p>Input timing ends when the game finishes drawing. Display latency can add to it. Asset times include local cache reads.</p>
       </details>
       <details><summary>Recent stutters</summary>
-        <p>Activities observed around a slow frame. Several can coincide. History stays on this device for this session.</p>
+        <p>The summary uses up to 12 slow frames from the last minute. Several activities can coincide. History stays on this device for this session.</p>
         <dl data-hitches></dl>
       </details>
       <details><summary>Graphics &amp; memory</summary><dl data-graphics></dl>
@@ -118,7 +134,11 @@ export function showDesktopPerformance(ui) {
       row('Drawing · average', ms(metrics?.draw?.mean));
     }
     row('Input to draw · average', ms(metrics?.inputs?.mean));
-    row('Load protection', game.graphicsProfile === 'automatic' ? LOAD[game.heatLevel || 0] : 'Manual graphics');
+    const protection = game.autoRenderStep === 3 ? 3 : game.heatLevel || 0;
+    row('Load protection', game.graphicsProfile === 'automatic' ? LOAD[protection] : 'Manual graphics');
+    const { resume, pattern } = metrics || {};
+    if (pattern) row(patterns[pattern.kind][0], pattern.count + ' of ' + pattern.total + ' recent stutters');
+    if (resume?.waitMs != null) row('Last return to play', duration(resume.waitMs));
     list = panel.querySelector('[data-activity]');
     row('Input · 95% within', ms(metrics?.inputs?.p95));
     row('Slowest world update', ms(metrics?.update?.peak));
@@ -138,12 +158,19 @@ export function showDesktopPerformance(ui) {
     }
     list = panel.querySelector('[data-hitches]');
     const history = game.performanceStats?.hitches;
+    if (resume) {
+      row('Last window return', resume.source === 'server' ? 'Server' : 'This device');
+      if (resume.awayMs != null) row('Time away', duration(resume.awayMs));
+      if (resume.replayMs != null) row('Game time replayed on return', duration(resume.replayMs));
+      if (resume.waits?.count > 1) row('Slowest of last ' + resume.waits.count + ' returns', duration(resume.waits.peak));
+    }
     row('Stutters this session', history?.count ?? 0);
     if (history) {
       const relief = ['pack', 'detail', 'memory'].filter(key => history.easing(key));
       if (relief.length) row('Temporary adjustments', relief.join(' · '));
       for (const h of history.samples) {
-        row(h.events.join(' · '), ms(h.ms) + ' · ' + h.visible + ' visible');
+        const detail = h.save >= 3 ? 'save ' + ms(h.save) : h.visible + ' visible';
+        row(h.events.join(' · '), ms(h.ms) + ' · ' + detail);
       }
     }
     list = panel.querySelector('[data-graphics]');
@@ -172,7 +199,7 @@ export function showDesktopPerformance(ui) {
       row('Graphics released', art.evicted.toLocaleString());
     }
     row('JS memory estimate', metrics?.heapMiB != null ? metrics.heapMiB + ' MiB' : 'Unavailable');
-    panel.querySelector('[data-advice]').textContent = advice(f, metrics, uneven, game.heatLevel);
+    panel.querySelector('[data-advice]').textContent = advice(f, metrics, uneven, protection);
     panel.querySelector('[data-auto]').onclick = () => {
       const saver = game.desktopDisplay?.power === 'saver' || game.graphicsProfile === 'battery';
       if (game.desktopDisplay) {

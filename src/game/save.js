@@ -491,6 +491,10 @@ function queueCheckpoint(job) {
  * play, let the frame finish before serializing and writing to localStorage. */
 export function autosave(game, first) {
   if (game.awaySimulation || savesSuppressed || game.pendingStyleChoice) return;
+  // Replaying missed time can cross many autosave ticks in a few frames.
+  // Finish and a second blur both write a fresh checkpoint. Leave actual
+  // background play, the first save and explicit saves on the immediate path.
+  if (!first && game.replayingOnReturn) return;
   if (first || backgroundSaves || game.backgroundProgress || typeof window === 'undefined'
       || typeof window.setTimeout !== 'function' || typeof window.clearTimeout !== 'function') {
     writeAutosave(game);
@@ -534,6 +538,20 @@ export function autosave(game, first) {
  *  saving is paused on purpose (the page is about to reload), which is not a
  *  failure to warn the player about. */
 export function saveGame(game) {
+  return commitSave(game, false);
+}
+
+// The server needs a checkpoint with a job attached. Return its exact bytes
+// and two scalar fields, never a live view of the character. A cloud upload
+// may still be in flight when we take the checkpoint.
+export function saveAwayCheckpoint(game) {
+  const previous = game.awayEnabled;
+  game.awayEnabled = true;
+  try { return commitSave(game, true); }
+  finally { game.awayEnabled = previous; }
+}
+
+function commitSave(game, forHandoff) {
   // Manual saves, exports, logout and page-hide checkpoints take priority.
   if (pendingAutosave?.game === game) cancelAutosave();
   if (savesSuppressed || (game.ownsDeviceSave && !game.ownsDeviceSave())) return null;
@@ -547,7 +565,7 @@ export function saveGame(game) {
     s.setItem(SAVE_KEY, raw);
     acceptText(raw);
     if (game.ownsDeviceSave) uploadRecord = { raw, ...uploadSummary(data) };
-    return true;
+    return forHandoff ? { raw, savedAt: data.savedAt, hasWork: !!data.awayWork } : true;
   } catch (err) {
     // Storage full, or blocked (private browsing, site data turned off).
     console.warn('Save failed:', err);

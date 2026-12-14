@@ -1,5 +1,5 @@
 import { rememberView, forgetView } from './returnWorld.js';
-import { captureAwayWork, saveGame, savesAreSuppressed, suppressSaves } from '../game/save.js';
+import { captureAwayWork, saveAwayCheckpoint, saveGame, savesAreSuppressed, suppressSaves } from '../game/save.js';
 
 const RETURN = 'awa-return-to-play';
 const pref = name => 'awa-auto-away:' + name;
@@ -39,14 +39,10 @@ export function canHandOff(game) {
   finally { game.awayEnabled = previous; }
 }
 
-export function installAutoAway(game, sync, loop, background, title, sessionCurrent, ownsSave, restore) {
+export function installAutoAway(game, sync, loop, background, title, sessionCurrent, ownsSave, restore, onReturn) {
   let active;
-  // Routine cloud uploads still use their normal throttle. A checkpoint
-  // here is a normal playable save, never permission to start a server job.
-  loop.setInterval(() => {
-    if (title.active || !sessionCurrent() || sync._busy || sync.choice || !canHandOff(game)) return;
-    if (saveGame(game)) sync.tick();
-  }, 75000);
+  // Normal autosaves and the cloud poll maintain the baseline while playing.
+  // Only a real transfer needs an extra synchronous snapshot.
 
   function leave() {
     if (active || title.active || !sessionCurrent() || sync.choice || sync._handingOff ||
@@ -54,11 +50,8 @@ export function installAutoAway(game, sync, loop, background, title, sessionCurr
         !optedIn(sync.account.username) || background.pending > 0) return;
     const since = Date.now();
     game.collectLoot(true);
-    game.awayEnabled = true;
-    try { if (!saveGame(game)) return; }
-    finally { game.awayEnabled = false; }
-    const local = sync.localSave();
-    if (!local?.data.awayWork) return;
+    const local = saveAwayCheckpoint(game);
+    if (!local?.hasWork) return;
     document.getElementById('game-root').inert = true;
     rememberView(game.ui, sync.account.username);
     sync.setPaused(true);
@@ -66,7 +59,8 @@ export function installAutoAway(game, sync, loop, background, title, sessionCurr
     background.finish();
     loop.stop();
     const send = () => {
-      if (!sessionCurrent() || sync.choice || sync.localSave()?.raw !== local.raw) return false;
+      // park checks the exact stored bytes again after the upload settles.
+      if (!sessionCurrent() || sync.choice) return false;
       return sync.park(local, true);
     };
     // The save may already be in flight from the blur event. Use the
@@ -85,10 +79,15 @@ export function installAutoAway(game, sync, loop, background, title, sessionCurr
 
   function finishReturn(notice, since) {
     forgetView();
+    const { since: departed, visibleAt } = active;
     active = null;
     notice.remove();
     document.getElementById('game-root').inert = false;
     if (since != null) background.start(since);
+    try {
+      onReturn?.({ awayMs: departed == null ? null : Math.max(0, visibleAt - departed),
+        waitMs: Math.max(0, Date.now() - visibleAt) });
+    } catch { /* Diagnostics must never hold the player in the return screen. */ }
     loop.start();
     document.removeEventListener('visibilitychange', visibility);
     document.addEventListener('visibilitychange', visibility);
@@ -99,6 +98,7 @@ export function installAutoAway(game, sync, loop, background, title, sessionCurr
     if (!active || active.resuming || document.hidden) return;
     const state = active;
     state.resuming = true;
+    state.visibleAt = Date.now();
     const notice = document.createElement('div');
     notice.className = 'sync-return';
     notice.setAttribute('role', 'status');

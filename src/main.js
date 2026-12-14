@@ -469,12 +469,13 @@ function settleRotation() {
   }, 250);
   refreshViewport();
 }
-function refreshViewport() {
+function refreshViewport(awayMs) {
   clearTimeout(resizeTimer);
   viewWidth = window.innerWidth;
   cadence.clearWindow();
   viewportChanged = true;
-  pacing.reset();
+  if (typeof awayMs === 'number') pacing.resume(game, awayMs);
+  else pacing.reset();
   lastWorldDraw = null;
   redraw();
 }
@@ -531,7 +532,8 @@ function updateWorld(time) {
   // visibility event. Pay that gap once, using the same bounded replay.
   const wall = Date.now();
   if (lastWorldAt != null && wall - lastWorldAt > 2000 && hasBackgroundWork(game)) {
-    pausePresentation();
+    pausePresentation(lastWorldAt);
+    returning.focus = wall;
     background.start(lastWorldAt);
     if (background.running) {
       background.leave();
@@ -613,6 +615,9 @@ function frame(gameTime, dt, elapsed, stamp) {
       !game.hazards.length && gameTime - loop.lastInputAt > 1200 && lastUpdate != null && gameTime - lastUpdate < 30;
     if (animated && !title.active && !coasting) updateWorld(gameTime);
     else if (title.active || game.story.scene?.paused) lastUpdate = lastWorldAt = null;
+    // The browser may have suspended frames without dispatching blur. In
+    // that case updateWorld itself can start replay on this very frame.
+    if (background.running) return;
     const p1 = timing ? now() : 0;
     const loadingTitle = title.active && !title.ready;
     if (animated) title.frame(dt);   // on the title: tours the camera, runs the loading bar
@@ -702,27 +707,48 @@ let frameErrorLogged = false;
 // runs the simulation independently of sound, drawing and UI timers.
 let endBackgroundSaves;
 let awayFrame = null;
+let returning = null;
 function checkpoint(deferUpload = false) {
   if (game.pendingStyleChoice || savesAreSuppressed()) return;
   game.collectLoot(true);
   if (saveGame(game) && !loop.active && !deferUpload) cloudSync.flushOnLeave();
 }
-function resumePresentation() {
+function resumePresentation(replayMs = 0) {
   catchup.hide();
   if (awayFrame != null) cancelAnimationFrame(awayFrame);
   awayFrame = null;
   lastUpdate = lastWorldAt = null;
+  ui.releaseReplayDraws();
   endBackgroundSaves?.();
   endBackgroundSaves = null;
   game.audio.setPaused(false);
   cloudSync.setPaused(savesAreSuppressed());
+  // Restore the interactive cadence after the last slice. The frozen clock
+  // still carries pre-switch inactivity, which otherwise starts Auto at 15 FPS.
+  if (!returning || !loop.active) return;
+  const end = Date.now(), focus = returning.focus ?? end;
+  const awayMs = Math.max(0, focus - returning.left);
+  stats.returned({ awayMs, replayMs, waitMs: Math.max(0, end - focus), source: returning.source });
+  returning = null;
+  loop.lastInputAt = loop.now();
+  loop.noteActivity();
+  game.passiveGather = false;
+  worldInCombat = game._inCombat();
+  playFrom = -1;
+  nextQuietDraw = 0;
+  renderer._lastT = 0;
+  refreshViewport(awayMs);
+  loop.requestInputFrame();
 }
 const catchup = createBackgroundCatchup(() => background.finish());
 const background = new BackgroundProgress(game, {
   loop,
   canPlay: () => !title.active && sessionCurrent() && !cloudSync.choice && !savesAreSuppressed() && !!endBackgroundSaves?.isCurrent(),
   checkpoint,
-  onPending: catchup.show,
+  onPending(ms) {
+    ui.holdReplayDraws();
+    catchup.show(ms);
+  },
   // Keep a visible second screen useful without running a full render loop.
   // Hidden or minimised windows never request these once-a-second snapshots.
   onPulse() {
@@ -735,15 +761,19 @@ const background = new BackgroundProgress(game, {
       ui.renderMinimap();
     });
   },
-  onFinish() {
+  onFinish(replayed) {
     if (loop.active) {
-      resumePresentation();
+      resumePresentation(replayed);
       redraw();
     }
-    else cloudSync.setPaused(true);
+    else {
+      ui.releaseReplayDraws();
+      cloudSync.setPaused(true);
+    }
   },
 });
-function pausePresentation() {
+function pausePresentation(left = Date.now()) {
+  returning = { left, source: 'local' };
   stats.pending = null;
   opening++;
   if (loop.reason === 'idle') ui.controllerIdle?.();
@@ -759,7 +789,7 @@ function pausePresentation() {
   ui.refreshScreenWake?.();
   endBackgroundSaves ??= beginBackgroundSaves(() => ui.showSaveReplacedElsewhere());
 }
-loop.onPause = pausePresentation;
+loop.onPause = () => pausePresentation();
 loop.onBackgroundChange = (away) => {
   if (away) {
     background.start(lastWorldAt ?? Date.now());
@@ -767,6 +797,7 @@ loop.onBackgroundChange = (away) => {
     // For signed-in players keep the usual throttled uploads of autosaves.
     if (background.running && cloudSync.signedIn) cloudSync.setPaused(false);
   } else {
+    if (loop.active && returning) returning.focus ??= Date.now();
     background.leave();
   }
 };
@@ -776,14 +807,7 @@ window.addEventListener('pagehide', (event) => {
 loop.onResume = () => {
   ui.refreshScreenWake?.();
   if (!sessionCurrent()) { returnToLogin(); return; }
-  if (!background.running) resumePresentation();
-  playFrom = -1;
-  nextQuietDraw = 0;
-  pacing.reset();
-  lastWorldDraw = null;
-  lastUpdate = null;
-  renderer._lastT = 0;
-  refreshViewport();
+  if (!background.running && (returning || endBackgroundSaves)) resumePresentation();
 };
 async function returnFromServer() {
   if (endBackgroundSaves && !endBackgroundSaves.matches()) return false;
@@ -804,7 +828,11 @@ async function returnFromServer() {
   showAwayReport(true);
   return true;
 }
-installAutoAway(game, cloudSync, loop, background, title, sessionCurrent, () => !!endBackgroundSaves?.isCurrent(), returnFromServer);
+installAutoAway(game, cloudSync, loop, background, title, sessionCurrent, () => !!endBackgroundSaves?.isCurrent(), returnFromServer,
+  ({ awayMs, waitMs }) => {
+    const focus = Date.now() - waitMs;
+    returning = { left: focus - (awayMs ?? 0), focus, source: 'server' };
+  });
 loop.onFrame = frame;
 loop.wantsFrame = wantsWorldFrame;
 loop.invalidate();

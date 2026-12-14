@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BackgroundProgress, hasBackgroundWork } from '../src/game/background.js';
 import { MAX_FRAME_DELTA_MS } from '../src/core/loop-controller.js';
 
-function setup(cost = 0) {
+function setup(cost = 0, options = {}) {
   let time = 0, timer, frame;
   const steps = [], messages = [];
   const game = {
@@ -29,6 +29,7 @@ function setup(cost = 0) {
     clearTimer() { timer = null; },
     checkpoint() { checkpoints.push(game.skills.xp.smithing); },
     onFinish() {},
+    ...options,
   });
   return {
     work, game, steps, messages, checkpoints,
@@ -63,6 +64,59 @@ test('a slow device yields and drains only elapsed background time over frames',
   assert.equal(s.steps.length, 2);
   for (let i = 0; s.work.running && i < 10; i++) s.frame();
   assert.equal(s.steps.reduce((a, b) => a + b), 950);
+  assert.equal(s.checkpoints.length, 1);
+});
+
+test('spare time drains a slice between paints without resimulating time or skipping a checkpoint', () => {
+  let idle, replayed;
+  const s = setup(3, {
+    requestIdle(fn) { idle = fn; return 1; },
+    cancelIdle() { idle = null; },
+    onFinish(ms) { replayed = ms; },
+  });
+  const flags = [];
+  const update = s.game.update.bind(s.game);
+  s.game.update = dt => { flags.push(s.game.replayingOnReturn); update(dt); };
+  s.work.start();
+  s.advance(200);
+  s.wake();
+  // The previous wake also used 6 ms on this simulated clock.
+  s.advance(694);
+  s.resume();
+  assert.equal(s.work.pending, 500);
+  idle({ timeRemaining: () => 5 });
+  assert.equal(s.work.pending, 400);
+  s.frame();
+  assert.equal(s.work.pending, 200);
+  idle({ timeRemaining: () => 10 });
+  assert.equal(s.work.running, false);
+  assert.equal(s.game.replayingOnReturn, false);
+  assert.equal(replayed, 700);
+  assert.equal(s.steps.reduce((sum, dt) => sum + dt, 0), 900);
+  assert.deepEqual(flags, [false, false, ...Array(7).fill(true)]);
+  assert.equal(s.checkpoints.length, 1);
+});
+
+test('a busy frame yields immediately and a second switch cancels the queued idle callback', () => {
+  let idle;
+  const s = setup(3, {
+    requestIdle(fn) { idle = fn; return 1; },
+    cancelIdle() { idle = null; },
+  });
+  s.work.start();
+  s.advance(1000);
+  s.resume();
+  idle({ timeRemaining: () => 1 });
+  assert.equal(s.work.pending, 800);
+  s.frame();
+  assert.equal(s.work.pending, 600);
+  s.leaveAgain();
+  assert.equal(idle, null);
+  assert.equal(s.game.replayingOnReturn, false);
+  s.advance(200);
+  s.resume();
+  while (s.work.running) s.frame();
+  assert.equal(s.steps.reduce((sum, dt) => sum + dt, 0), 1200);
   assert.equal(s.checkpoints.length, 1);
 });
 

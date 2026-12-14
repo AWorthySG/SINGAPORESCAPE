@@ -130,18 +130,20 @@ export const STATUS_TEXT = {
 // Fetch keepalive is limited to roughly 64 KiB per page. On a large save
 // include only fields changed since this exact cloud acknowledgement. Never
 // diff against a timestamp guess, an export or another account's character.
-function handoffBody(local, baseRev, automatic, baseline) {
+function handoffBody(raw, baseRev, automatic, baseline) {
   const request = { action: 'park', baseRev, automatic };
-  if (automatic && local.raw.length > KEEPALIVE_MAX / 2 && baseline?.rev === baseRev) {
+  if (automatic && raw.length > KEEPALIVE_MAX / 2 && baseline?.rev === baseRev) {
+    const current = JSON.parse(raw);
     const old = JSON.parse(baseline.raw);
     const fields = Object.create(null);
-    for (const [key, value] of Object.entries(local.data)) {
+    for (const [key, value] of Object.entries(current)) {
       if (JSON.stringify(value) !== JSON.stringify(old[key])) fields[key] = value;
     }
-    const removed = Object.keys(old).filter(key => !Object.hasOwn(local.data, key));
+    const removed = Object.keys(old).filter(key => !Object.hasOwn(current, key));
     return JSON.stringify({ ...request, delta: { fields, removed } });
   }
-  return JSON.stringify({ ...request, save: local.data });
+  // The usual case needs no parse, summary calculation or second encoding.
+  return JSON.stringify(request).slice(0, -1) + ',"save":' + raw + '}';
 }
 
 export class CloudSync {
@@ -340,20 +342,22 @@ export class CloudSync {
    *  a timeout. An accepted save may have lost its reply on the network. */
   async park(local, automatic = false) {
     const account = this.account;
-    if (!this.currentSession(account) || this._busy || this.choice || !local.data.awayWork) return false;
+    const owns = () => this.currentSession(account) && storage()?.getItem(SAVE_KEY) === local.raw;
+    // Accept both a transfer checkpoint and a fully decoded localSave.
+    if (!(local.hasWork ?? local.data?.awayWork) || this._busy || this.choice || !owns()) return false;
     this._handingOff = this._busy = true;
     try {
       const baseRev = this.last?.rev ?? 0;
-      const body = handoffBody(local, baseRev, automatic, this._baseline?.account === account ? this._baseline : null);
+      const body = handoffBody(local.raw, baseRev, automatic, this._baseline?.account === account ? this._baseline : null);
       const keepalive = automatic && body.length <= KEEPALIVE_MAX &&
         new TextEncoder().encode(body).byteLength <= KEEPALIVE_MAX;
       const r = await this.api.call('away', { method: 'POST', token: account.token, timeoutMs: 22000, keepalive, body });
-      if (!this.currentSession(account)) return false;
+      if (!owns()) return false;
       if (!r.ok || !r.data.parked) {
         this._set('error', r.error || 'The server did not confirm. Reconnect to sync.');
         return false;
       }
-      this._remember(r.data.rev, local.summary.savedAt);
+      this._remember(r.data.rev, local.savedAt ?? local.summary.savedAt);
       this._parked = { account, session: r.data.parked, rev: r.data.rev, raw: local.raw };
       this._set('synced');
       return true;
