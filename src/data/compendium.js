@@ -494,11 +494,11 @@ export const CHAPTERS = [
           'Pistols, sniper rifles and service carbines fire **rounds**. Rounds sit in their own **ammo slot** beside your gear (they never gain mastery, quality or enchantments), and each kind adds its **shot power** to the gun\'s own power, so better rounds make every shot hit harder.',
           () => `Most rounds are picked back up after a fight, so only some shots use one up (unlike [[arrows]]): a **pistol** about one shot in ${Math.round(1 / ROUND_SPEND.pistol)} (pistols fire about four times as fast as a bow) a **sniper rifle** about one shot in ${Math.round(1 / ROUND_SPEND.rifle)}, and a **service carbine** about one shot in ${Math.round(1 / ROUND_SPEND.service_carbine)}.`,
           'When the slot runs dry your gun reloads from the **best rounds in your pack**. With none at all it still fires **plain shot** at its own power, so you are never left unable to fight. New Pistolers, Snipers and NS Regulars start with a full stack.',
-          () => ({ table: { head: ['Rounds', 'Shot power', 'Smithing (20 a bar)', 'Where to get them'], rows: Object.values(ITEMS).filter((it) => typeof it.roundStr === 'number' && !it.special).sort((a, b) => a.roundStr - b.roundStr).map((it) => {
+          () => ({ table: { head: ['Rounds', 'Shot power', 'Smithing (20 a bar)', 'Shops'], rows: Object.values(ITEMS).filter((it) => typeof it.roundStr === 'number' && !it.special).sort((a, b) => a.roundStr - b.roundStr).map((it) => {
             const id = Object.keys(ITEMS).find((k) => ITEMS[k] === it);
             const r = SMITH.find((x) => x.result === id);
             const metal = id.replace(/_rounds$/, '');
-            const shop = ['bronze', 'iron'].includes(metal) ? 'General Store, Archery Emporium' : ['steel', 'mithril', 'adamant', 'rune'].includes(metal) ? 'Archery Emporium' : 'smithing only';
+            const shop = ['bronze', 'iron'].includes(metal) ? 'General Store, Archery Emporium' : ['steel', 'mithril', 'adamant', 'rune'].includes(metal) ? 'Archery Emporium' : '—';
             return [it.name, `+${it.roundStr}`, r ? `level ${num(r.level)}` : '-', shop];
           }) } }),
           () => ({ table: { head: ['Special rounds (rune strength)', `Effect, on ${pct(SPECIAL_CHANCE)} of the hits that land`], rows: [
@@ -506,7 +506,7 @@ export const CHAPTERS = [
             ['Frost rounds', `chills the foe, slowing its moves and attacks for ${Math.round(FROST_SLOW_TICKS * 0.6)}s`],
             ['Shock rounds', `arcs into a foe nearby for ${pct(SHOCK_SHARE)} of the hit`],
           ] } }),
-          'Special rounds are sold at the Archery Emporium and found in treasure caskets; they are never smithed. Monsters that would drop arrows drop the same metal\'s rounds for a gun user instead.',
+          'Special rounds come from the Archery Emporium and treasure caskets. For gun classes, arrow drops convert to the matching rounds. Dragon arrows convert to obsidian rounds once the enemy reaches that tier. Lower-level enemies give the strongest eligible substitute.',
         ],
         see: ['weapon-grips', 'classes', 'arrows'],
       },

@@ -878,11 +878,11 @@ for (const [k, roundStr, value] of [['bronze', 2, 1], ['iron', 3, 3], ['steel', 
   const n = k[0].toUpperCase() + k.slice(1);
   // Where to get them: the shops stock bronze to rune (bronze and iron at the General Store too).
   const where = ['bronze', 'iron'].includes(k) ? 'Sold at the General Store and the Archery Emporium, or smithed'
-    : ['steel', 'mithril', 'adamant', 'rune'].includes(k) ? 'Sold at the Archery Emporium, or smithed' : 'Only smithed';
+    : ['steel', 'mithril', 'adamant', 'rune'].includes(k) ? 'Sold at the Archery Emporium, or smithed' : 'Also smithed';
   RAW[`${k}_rounds`] = { name: `${n} rounds`, icon: '🔫', value, stackable: true, tags: ['ammo'], roundStr,
     examine: `${n} rounds for pistols, sniper rifles and service carbines: +${roundStr} shot power on top of the gun's own. `
       + `They load into your ammo slot, and the gun reloads from the best rounds in your pack. A pistol uses one up about every 20 shots, a sniper rifle every 5, and a service carbine every 8. `
-      + `${where} (20 from ${aOrAn(`${k} bar`)})${RAW[`${k === 'obsidian' ? 'dragon' : k}_arrow`] ? `; monsters that drop ${k === 'obsidian' ? 'dragon' : k} arrows drop these for gun users instead` : ''}.` };
+      + `${where} (20 from ${aOrAn(`${k} bar`)})${RAW[`${k === 'obsidian' ? 'dragon' : k}_arrow`] ? `. Eligible monsters that drop ${k === 'obsidian' ? 'dragon' : k} arrows give these to gun classes instead` : ''}.` };
 }
 RAW.empyrean_rounds.artFrom = ['eternal_rounds', EMPYREAN_TINT];
 // Special rounds: rune-strength rounds with an extra effect on one hit in five (rounds.js).

@@ -30,7 +30,7 @@ test('the Gun rounds article lists every kind with its shot power, smithing leve
   const metal = tables[0].table.rows;
   assert.equal(metal.length, ROUNDS.filter(([, it]) => !it.special).length);
   for (let i = 1; i < metal.length; i++) assert.ok(+metal[i][1].slice(1) > +metal[i - 1][1].slice(1), 'weakest first');
-  assert.ok(metal.every((r) => /^level \d+$/.test(r[2])), 'each is smithed at a level');
+  assert.ok(metal.every((r) => /^level \d{1,3}(,\d{3})*$/.test(r[2])), 'each shows a formatted Smithing level');
   assert.equal(tables[1].table.rows.length, 3);
   assert.ok(blocks.some((b) => typeof b === 'string' && /plain shot/.test(b)), 'what happens without rounds');
 });

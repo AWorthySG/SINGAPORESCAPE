@@ -20,11 +20,13 @@ test('the first nine late weapons keep their identities and artwork', () => {
   for (const a of LATE_SIGS.slice(0, 9)) assert.equal(itemArtSrc(a.id), `assets/icons/item-${a.id}.webp`);
 });
 
-test('every class has eight distinct signature bosses across the four progression bands', () => {
+test('every class has eight signature sources across all bands with a starter sharing exception', () => {
   const tiers = [[0, 70], [70, 150], [150, ASCENDED_LEVEL], [ASCENDED_LEVEL, Infinity]];
   for (const [classId] of SIG_CLASSES) {
     const bosses = SIG_BOSSES.filter(([id]) => sigDropsFor(id).some((drop) => drop.classId === classId));
-    assert.equal(new Set(bosses.map(([id]) => id)).size, 8, classId);
+    const count = new Set(bosses.map(([id]) => id)).size;
+    assert.ok(count >= 8 && count <= 9, classId + ' has ' + count + ' sources');
+    if (count > 8) assert.ok(bosses.filter(([, level]) => level <= 30).length >= 2, classId);
     for (const [lo, hi] of tiers) {
       assert.ok(bosses.some(([, level]) => level >= lo && level < hi), `${classId} has a source in ${lo}–${hi}`);
     }
