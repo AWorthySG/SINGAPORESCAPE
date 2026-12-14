@@ -177,6 +177,16 @@ and `index.html` / `sw.js` pointed at them. The source stays unbundled.
   The pinned SHA must contain `tools/build-site.mjs` (any commit after the PR
   that added it). Never go back to `cp -r index.html ... src assets _site/`.
 - To check a build locally: `node tools/build-site.mjs && PORT=8981 node serve.mjs --root _site`.
+- The build also writes the prepared island, `assets/island-<hash>.json`
+  (`tools/prepare-island.mjs`, run by `build-site.mjs`): the seeded geography
+  arranged as the game builds on it, plus every world placement step's
+  answers (`src/game/bakedPlacements.js`), recorded by building the world once
+  at publish time. A phone replays them instead of searching the map at boot.
+  It is regenerated from the published code on every build, so there is no
+  file to commit or refresh by hand; `node tools/prepare-island.mjs <dir>`
+  writes one on its own. `tests/baked-placements.test.mjs` checks that a
+  replayed world is identical to a searched one. When a placement step
+  changes what it records, bump `PLACEMENT_VERSION`.
 
 ## 5. How the owner likes to work
 

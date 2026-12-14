@@ -133,12 +133,14 @@ expireSession();
 if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
 if (transferHash && receiveTransfer({ hash: transferHash, pathname: location.pathname,
   search: location.search, reload: () => location.reload() })) await new Promise(() => {});
-// Let the title paint before synchronous world generation.
+// Let the title paint before world generation.
 await new Promise((resolve) => requestGameFrame(() => requestGameFrame(resolve)));
 if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
 let island = await launchIsland();
 if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
-const game = new Game({ layout: 'singapore', island });
+// The world is built in slices, a frame apart, so the title keeps moving.
+const game = await Game.create({ layout: 'singapore', island }, () => new Promise((resolve) => requestGameFrame(resolve)));
+if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
 let simulation = captureWorldListeners(game);
 game.preparedIsland = !!island;
 island = null;

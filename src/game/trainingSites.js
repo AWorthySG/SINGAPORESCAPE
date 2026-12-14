@@ -34,13 +34,16 @@ function distance(a, b) {
 }
 
 // The ground reachable from the spawn, stations and ferries, the ground in
-// some monster's reach, and what is reachable avoiding it.
-function floodFills(world) {
-  const { width, mapHeight, cliffEdges, baseBlocked } = world;
+// some monster's reach, and what is reachable avoiding it. (`kept`: the walls
+// and spawns as this step found them, for lateFloodFills.)
+function floodFills(world, kept = null) {
+  const { width, mapHeight, cliffEdges } = world;
+  const baseBlocked = kept ? kept.baseBlocked : world.baseBlocked, npcSpawns = kept ? kept.npcSpawns : world.npcSpawns;
+  const blocked = (x, y) => (kept ? !world.inBounds(x, y) || baseBlocked[world.idx(x, y)] === 1 : world.isBlocked(x, y));
   const walk = (i) => !baseBlocked[i];
   const origins = [world.spawnPoint, world.respawnPoint, ...world.stations,
     ...world.ferryLinks.flatMap(({ from, to }) => [from, to])].filter(Boolean);
-  const starts = origins.flatMap(({ x, y }) => world.isBlocked(x, y)
+  const starts = origins.flatMap(({ x, y }) => blocked(x, y)
     ? SIDES.map(([dx, dy]) => ({ x: x + dx, y: y + dy })).filter((p) => world.inBounds(p.x, p.y))
     : [{ x, y }]);
   const step = cliffEdges && ((from, to) => {
@@ -49,7 +52,7 @@ function floodFills(world) {
     return !(cliffEdges[from] & side);
   });
   const reach = reachableFrom(width, mapHeight, starts, walk, step);
-  const danger = spawnDanger(width, mapHeight, world.npcSpawns);
+  const danger = spawnDanger(width, mapHeight, npcSpawns);
   // Ground you can walk to from transport without coming into a monster's
   // reach. A new node stands outside that reach with a step of this ground
   // beside it, as every other permanent node does (gatheringLayout.js).
@@ -59,10 +62,12 @@ function floodFills(world) {
 
 /** Replayed from a prepared island, installTrainingSites makes no flood fills.
  *  The later spacing steps are replayed too; one that has to search anyway
- *  (bakedPlacements.js) gets them made, once, from the world as it is then. */
+ *  (bakedPlacements.js) gets them made, once, from the walls and spawns kept
+ *  as they were when this step began, so it finds what a full search would. */
 function lateFloodFills(world) {
+  const kept = { baseBlocked: world.baseBlocked.slice(), npcSpawns: world.npcSpawns.map((s) => ({ ...s })) };
   let fills = null;
-  const get = () => (fills ||= floodFills(world));
+  const get = () => (fills ||= floodFills(world, kept));
   return { get reach() { return get().reach; }, get safeReach() { return get().safeReach; }, get danger() { return get().danger; } };
 }
 
@@ -74,12 +79,13 @@ export function installTrainingSites(game) {
   // The steps that read this one's flood fills are replayed with it, so none is made.
   const plan = placementStep(world, 'trainingSites');
   if (plan.replaying) {
+    const fills = lateFloodFills(world);
     for (const [k, to] of plan.pick() || []) world.moveGatheringNode(world.objects[k], to % width, Math.floor(to / width));
     for (let n = 0; n < SITES.length; n++) {
       for (const [id, to] of plan.pick() || []) world.addObject(id, to % width, Math.floor(to / width), { wasWalkable: OBJECTS[id].blocking });
     }
     moveEncountersOff(game, null, null, plan);
-    return lateFloodFills(world);
+    return fills;
   }
   const { origins, walk, reach, danger, safeReach } = floodFills(world);
   const safeSide = (x, y) => SIDES.some(([dx, dy]) => world.inBounds(x + dx, y + dy) && safeReach[tile(x + dx, y + dy)]);

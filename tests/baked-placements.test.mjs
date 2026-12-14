@@ -141,6 +141,28 @@ test('a recording from another version, or for another starting world, is search
   assert.deepEqual(mixed.report.searched, [first]);
   assert.deepEqual(mixed.report.short, []);
   assertSameWorld(mixed.snap, reference);
+
+  // The spacing steps after the training sites read their flood fills: when
+  // the training sites are replayed but these search, they still find the
+  // same ground (trainingSites.js keeps the walls and spawns it started from).
+  const late = readIsland(published);
+  const consumers = ['fishingWaters', 'compactGathering', 'reclaimSites'];
+  for (const name of consumers) late.placements.steps[name].fp ^= 1;
+  const after = build(late);
+  assert.deepEqual(after.report.searched, consumers);
+  assert.ok(after.report.replayed.includes('trainingSites'));
+  assertSameWorld(after.snap, reference);
+});
+
+test('the world built in slices at boot is the one built in one go', async () => {
+  const whole = build(readIsland(published));
+  seedRandom();
+  const start = counter(uid());
+  let pauses = 0;
+  const game = await Game.create({ layout: 'singapore', island: readIsland(published) }, async () => { pauses++; });
+  assert.ok(pauses >= 8, `the build pauses between its steps (${pauses} times)`);
+  assert.deepEqual(game.worldPlacements, whole.report);
+  assertSameWorld(snapshot(game, start), whole.snap);
 });
 
 test('the placements add little to the published island', () => {
