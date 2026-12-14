@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contentPackSettings, packDefaults, packQuiet } from '../src/ui/settingsui.js';
+import { contentPackSettings, packDefaults, packInWorld, packQuiet } from '../src/ui/settingsui.js';
 import { initPwa } from '../src/pwa.js';
 
 function element() {
@@ -198,6 +198,10 @@ test('phones, metered or slow links and small devices default to the Essential p
   assert.equal(packQuiet({ player: {}, waves: {}, _inCombat: () => true }), false);
   assert.equal(packQuiet({ player: { target: {} }, waves: {}, _inCombat: () => false }), false);
   assert.equal(packQuiet({ player: {}, autoBattle: true, waves: {}, _inCombat: () => false }), false);
+  assert.equal(packQuiet({ player: {}, waves: {}, story: { scene: {} }, _inCombat: () => false }), false, 'not during a story scene');
+  assert.equal(packInWorld({ cine: { intro: true } }), false);
+  assert.equal(packInWorld({ pendingStyleChoice: true }), false);
+  assert.equal(packInWorld({ cine: {}, story: {} }), true);
 });
 
 function phone(t, version) {
@@ -217,16 +221,24 @@ function phone(t, version) {
 }
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
 
-test('a phone gets the Essential pack after the first stretch of play, out of combat', async (t) => {
+test('a phone gets the Essential pack after its first 20 s in the world, out of combat', async (t) => {
   const site = phone(t);
   site.fighting = true;
+  site.game.pendingClassChoice = true;
   const widget = contentPackSettings(() => site.api, site.game);
   assert.equal(widget.querySelector('.set-pack-tier select').value, 'core');
   assert.equal(widget.querySelector('input').checked, true);
   await widget.startAutoDownload();
+  t.mock.timers.tick(60_000);
+  await settle();
+  assert.deepEqual(site.installs, [], 'nothing while the class picker is up');
+  site.game.pendingClassChoice = false;
+  t.mock.timers.tick(3_000);
+  await settle();
+  t.mock.timers.tick(17_000);
   await settle();
   assert.deepEqual(site.installs, [], 'the district’s own art loads first');
-  t.mock.timers.tick(20_000);
+  t.mock.timers.tick(3_000);
   await settle();
   assert.deepEqual(site.installs, [], 'never while fighting');
   site.fighting = false;

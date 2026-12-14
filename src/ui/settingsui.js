@@ -220,8 +220,8 @@ const AUTO_PACK_KEY = 'singaporescape:content-pack-auto';
 const AUTO_PACK_RECHECK_MS = 5 * 60_000;
 const PACK_RETRIES = [15_000, 60_000, 180_000];
 const CORE_STORED = 'Core artwork installed. Free up storage to finish the full download.';
-// A light device leaves the first stretch of play to the district's own art,
-// then starts in a quiet moment (see packQuiet), checking every few seconds.
+// A light device leaves its first 20 s in the world to the district's own
+// art, then starts in a quiet moment (see packQuiet), checking every few seconds.
 const LIGHT_PACK_SETTLE_MS = 20_000;
 const LIGHT_PACK_POLL_MS = 3_000;
 
@@ -245,13 +245,19 @@ export function packDefaults(win = globalThis, game) {
   return { light, reasons, tier: light ? 'core' : 'full', auto: !['slow-2g', '2g'].includes(link.effectiveType) };
 }
 
-/** A quiet moment for a light device's pack: out of combat and not lining up
- *  a fight or a wave. Walking and skilling are fine; the pack yields to them
- *  between files (contentpack.js packPacer). */
+/** Is the player in the world yet (past the class picker, the intro and any
+ *  story scene)? A light device's first 20 s count from then. */
+export function packInWorld(game) {
+  return !(game?.pendingClassChoice || game?.pendingStyleChoice || game?.cine?.intro || game?.story?.scene);
+}
+
+/** A quiet moment for a light device's pack: in the world, out of combat and
+ *  not lining up a fight or a wave. Walking and skilling are fine; the pack
+ *  yields to them between files (contentpack.js packPacer). */
 export function packQuiet(game) {
   if (!game?.player) return true;
   const p = game.player;
-  return !(p.target || game.autoBattle || game.waves?.active || game._inCombat?.());
+  return packInWorld(game) && !(p.target || game.autoBattle || game.waves?.active || game._inCombat?.());
 }
 
 /** The widget outlives a Settings rebuild so an in-flight download stays controllable. */
@@ -308,7 +314,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
   try { auto.checked = autoSaved(localStorage.getItem(AUTO_PACK_KEY)); } catch { /* Keep the default for this session. */ }
   let started = false, autoRequested = false, autoInstalling = false;
   let api, status, offer, abort, operation = '', failure = '', message = '', checkedAt = 0;
-  let retryTimer, retries = 0, quietTimer, startedAt = 0;
+  let retryTimer, retries = 0, quietTimer, inWorldAt = 0;
   let freeBytes, persistenceRequested = false, storageTick = 0;
 
   function showStorage() {
@@ -384,11 +390,14 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     return el.refresh(true);
   }
 
-  // A light device lets the first stretch of play load the district's own
+  // A light device lets its first 20 s in the world load the district's own
   // art, then starts out of combat in an idle moment. One timer at most.
   function waitForQuiet(force) {
     if (!defaults.light) return false;
-    const settle = startedAt + LIGHT_PACK_SETTLE_MS - Date.now();
+    const now = Date.now();
+    if (!packInWorld(game)) inWorldAt = 0;
+    else inWorldAt ||= now;
+    const settle = inWorldAt ? inWorldAt + LIGHT_PACK_SETTLE_MS - now : LIGHT_PACK_POLL_MS;
     if (settle <= 0 && packQuiet(game)) return false;
     quietTimer ??= setTimeout(() => {
       quietTimer = undefined;
@@ -402,7 +411,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
   el.startAutoDownload = () => {
     if (started) return requestAuto();
     started = true;
-    startedAt = Date.now();
+    if (packInWorld(game)) inWorldAt = Date.now();
     const resume = () => {
       if (autoAllowed()) return requestAuto();
       // Release the cross-tab lock while a home-screen app is suspended.
