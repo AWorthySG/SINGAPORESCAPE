@@ -39,11 +39,15 @@ export function rockLayout(obj, img = null) {
   }
   const aspect = aspects.get(type) ?? w / h;
   const seed = rockSeed(obj.x, obj.y);
-  const scale = 0.96 + (seed & 255) / 255 * 0.08;
+  // Weathering leaves broad, low seams alongside taller outcrops. Keep the
+  // proportions within the same tile, including for the largest crystals.
+  const breadth = 0.90 + (seed & 255) / 255 * 0.14;
+  const exposure = 0.86 + ((seed >>> 25) & 63) / 63 * 0.18;
   const dx = (((seed >>> 8) & 255) / 255 - 0.5) * 2.2;
   const foot = base + (((seed >>> 16) & 255) / 255 - 0.5) * 1.55;
-  const bodyHeight = Math.min(h, w / aspect) * scale;
-  const width = bodyHeight * aspect * (obj.depleted ? 0.89 : 1);
+  const fitted = Math.min(h, w / aspect);
+  const bodyHeight = fitted * exposure;
+  const width = fitted * aspect * breadth * (obj.depleted ? 0.89 : 1);
   const height = bodyHeight * (obj.depleted ? 0.47 : 1);
   return { dx, foot, width, height, stone, seed, strikeX: dx, strikeY: foot - bodyHeight * 0.49,
     labelY: foot - height - 6, progressY: foot - height - 12 };
@@ -76,9 +80,12 @@ export function drawMiningGround(ctx, cx, cy, rock, selected = false, pulse = 1)
   // The chips follow the host stone's colour and stay put when a pick hits.
   // Keep them inside the work tile so closely spaced seams remain readable.
   const side = rock.seed & 0x1000000 ? 1 : -1;
+  const scatter = (rock.seed >>> 5) & 7;
+  const edge = Math.min(13, broad * .94);
   ctx.globalAlpha *= 0.52;
-  oval(ctx, x + side * Math.min(13.4, broad * 0.96), y + 1.7, 1.65, 0.85, rock.stone);
-  oval(ctx, x - side * Math.min(12.8, broad * 0.92), y + 0.55, 1.07, 0.63, rock.stone);
+  oval(ctx, x + side * edge, y + 1.45, 1.18 + scatter * .11, .82, rock.stone);
+  if (scatter & 3) oval(ctx, x - side * edge, y + .7, 1.18, .67, rock.stone);
+  if (scatter & 4) oval(ctx, x + side * (edge - 3.2), y + 2.1, .82, .5, rock.stone);
   ctx.restore();
   if (!selected) return;
   ctx.save();
@@ -164,6 +171,9 @@ export function drawMiningRock(ctx, obj, img, cx, cy, reduced = false, rock = ro
     const tilt = Math.sin(obj.shakeT * 0.09) * Math.min(obj.shakeT / 280, 1) * 0.068;
     ctx.transform(1, 0, tilt, 1, 0, 0);
   }
+  // Reflect the vein around its own contact point, including the spent
+  // stone and the procedural stand-in. Reuse the same crop and texture.
+  if (rock.seed >>> 31) ctx.scale?.(-1, 1);
   if (frame && (!obj.depleted || spent)) {
     const w = rock.width, h = rock.height;
     if (spent) {

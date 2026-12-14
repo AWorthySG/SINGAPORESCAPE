@@ -22,14 +22,46 @@ const PIXEL_LIMIT = 4_000_000;
 const lit = new WeakMap();
 const recent = new Map();
 let litPixels = 0;
-export function foliageArt(img, drawnPixels = FOLIAGE_BASE_PIXELS) {
+
+// Shift the height of the lowest branches and the reach of the crown.
+// The two slices meet at a whole pixel, and the slight lean ends at the
+// same centre on the ground. Leave enough space for every outer leaf.
+function paintCrown(g, img, iw, ih, w, h, crown) {
+  if (!crown || h < 8) return g.drawImage(img, 0, 0, w, h);
+  const branch = Math.round(ih * .62);
+  const split = Math.round(h * (crown === 1 ? .70 : .54));
+  const lean = w * (crown === 1 ? .045 : -.035);
+  if (crown === 1) {
+    // A second leafy bough behind the low crown, taken from this species'
+    // own treetop. Fade its cut edge away before the visible trunk.
+    g.save();
+    g.drawImage(img, 0, 0, iw, ih * .48, 0, h * .092, w * .65, h * .34);
+    const fade = g.createLinearGradient(0, h * .29, 0, h * .425);
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalCompositeOperation = 'destination-in';
+    g.fillStyle = fade;
+    g.fillRect(0, 0, w, h);
+    g.restore();
+  }
+  g.save();
+  g.transform(.91, 0, -lean / h, 1, w * .045 + lean, 0);
+  g.drawImage(img, 0, 0, iw, branch, 0, 0, w, split);
+  g.drawImage(img, 0, branch, iw, ih - branch, 0, split, w, h - split);
+  g.restore();
+}
+
+export function foliageArt(img, drawnPixels = FOLIAGE_BASE_PIXELS, crown = 0) {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
   const tier = drawnPixels > 384 ? 512 : drawnPixels > 256 ? 384 : drawnPixels > FOLIAGE_BASE_PIXELS ? 256 : FOLIAGE_BASE_PIXELS;
   const longer = Math.max(iw, ih), size = Math.min(tier, longer);
   let variants = lit.get(img);
-  const hit = variants?.get(size);
+  // Only three shared silhouettes per size, never a bitmap per tree.
+  const key = size * 3 + crown;
+  const hit = variants?.get(key);
   if (hit) {
-    recent.delete(hit); recent.set(hit, { variants, size });
+    const entry = recent.get(hit);
+    recent.delete(hit); recent.set(hit, entry);
     return hit;
   }
   if (typeof document === 'undefined' || !bakeBudget.ok()) return img;
@@ -41,8 +73,18 @@ export function foliageArt(img, drawnPixels = FOLIAGE_BASE_PIXELS) {
       const g = c.getContext('2d');
       if (!g) return null;
       g.imageSmoothingQuality = 'high';
-      g.drawImage(img, 0, 0, w, h);
+      paintCrown(g, img, iw, ih, w, h, crown);
       g.globalCompositeOperation = 'source-atop';
+      // Deep shade for spreading canopies and sunlit new leaves on the
+      // taller growth. Fade before the roots to keep the species' bark.
+      if (crown) {
+        const leaves = g.createLinearGradient(0, 0, 0, h * .74);
+        leaves.addColorStop(0, crown === 1 ? 'rgba(22,108,89,.24)' : 'rgba(255,193,63,.25)');
+        leaves.addColorStop(.58, crown === 1 ? 'rgba(22,108,89,.14)' : 'rgba(255,193,63,.09)');
+        leaves.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = leaves;
+        g.fillRect(0, 0, w, h);
+      }
       const light = g.createLinearGradient(0, 0, w * 0.46, h);
       light.addColorStop(0, 'rgba(255,233,155,0.31)');
       light.addColorStop(0.29, 'rgba(253,243,184,0.09)');
@@ -56,13 +98,13 @@ export function foliageArt(img, drawnPixels = FOLIAGE_BASE_PIXELS) {
   });
   if (!art) return img;
   if (!variants) lit.set(img, variants = new Map());
-  variants.set(size, art);
-  recent.set(art, { variants, size });
+  variants.set(key, art);
+  recent.set(art, { variants, key });
   litPixels += art.width * art.height;
   while (litPixels > PIXEL_LIMIT) {
     const oldest = recent.keys().next().value;
     const entry = recent.get(oldest);
-    entry.variants.delete(entry.size);
+    entry.variants.delete(entry.key);
     recent.delete(oldest);
     litPixels -= oldest.width * oldest.height;
   }
