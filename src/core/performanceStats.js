@@ -1,5 +1,7 @@
 // The game owns one of these per page. No player data, resource URLs, or
 // performance samples go into saves, network requests or persistent storage.
+import { HitchHistory } from './hitches.js';
+
 class Series {
   constructor(capacity) {
     this.values = new Float32Array(capacity);
@@ -33,6 +35,7 @@ class Series {
 
 export class PerformanceStats {
   constructor() {
+    this.hitches = new HitchHistory();
     this.inputs = new Series(48);
     this.updates = new Series(900);
     this.renders = new Series(900);
@@ -48,7 +51,10 @@ export class PerformanceStats {
     try {
       this.observer = new PerformanceObserver(list => {
         for (const entry of list.getEntries()) {
-          if (entry.name.includes('/assets/') && entry.duration > 0) this.assets.add(entry.duration);
+          if (entry.name.includes('/assets/') && entry.duration > 0) {
+            this.assets.add(entry.duration);
+            this.hitches.note('Artwork', entry.duration, entry.responseEnd);
+          }
         }
       });
       this.observer.observe({ type: 'resource', buffered: true });
@@ -69,7 +75,7 @@ export class PerformanceStats {
     this.pending = null;
   }
   frame(update, render) { this.updates.add(update); this.renders.add(render); }
-  save(ms) { this.saves.add(ms); }
+  save(ms) { this.saves.add(ms); this.hitches.note('Save', ms); }
   read(count) {
     let heap;
     try { heap = globalThis.performance?.memory?.usedJSHeapSize; } catch { /* unsupported */ }

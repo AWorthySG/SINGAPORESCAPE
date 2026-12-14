@@ -23,6 +23,7 @@ import { QUALITY } from './loot.js';
 import { LIFE_SHORTCUTS, startLifeAuto } from './quickbar.js';
 import { activeRelief, setActiveRelief } from './relief.js';
 import { captureAwayWork, restoreSnapshot, snapshot } from './save.js';
+import { readSafety, readTraining } from './training.js';
 
 const MAX_SLICE_MS = 15 * 60 * 1000;
 const GATHER_TYPES = new Set(['rock', 'tree', 'hunt', 'dig', 'dive', 'fishing', 'forage', 'garden', 'reclaim', 'stall']);
@@ -37,6 +38,8 @@ function validWork(data, w) {
   const tile = whole(w.x) && whole(w.y);
   const limit = w.limit === null || (whole(w.limit) && w.limit > 0);
   switch (w.kind) {
+    case 'plan': return !!readTraining(data.trainingPlan, true)?.active;
+    case 'retreat': return !!readSafety(data.trainingSafety)?.retreat;
     case 'care': return data.parenting?.auto === true;
     case 'battle': return record(data.settings?.autoCfg);
     case 'quest': return w.id === 'slayer' || (known(data.quests, w.id) && data.quests[w.id].state === 'active');
@@ -147,6 +150,8 @@ function startBatch(game, w) {
 
 function startWork(game, w) {
   switch (w.kind) {
+    case 'plan': return game.trainingPlan?.active === true;
+    case 'retreat': return game.trainingRetreat;
     case 'care': return game.parenting.auto;
     case 'battle': game.toggleAutoBattle(true); return true;
     case 'quest':
@@ -171,6 +176,10 @@ function startWork(game, w) {
 
 function stopReason(game, w) {
   if (!game.player.alive) return 'death';
+  if (game.trainingRetreat) return null;
+  if (game._planStop) return game._planStop;
+  if (w.kind === 'retreat') return 'supplies';
+  if (w.kind === 'plan') return game.trainingPlan?.active ? null : 'interrupted';
   if (game.inventory.isFull()) return 'full';
   if (game.story.scene || game.waves.active) return 'interrupted';
   if (w.kind === 'battle') return game.autoBattle ? null : 'interrupted';

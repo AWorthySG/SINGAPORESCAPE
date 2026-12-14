@@ -17,6 +17,9 @@ import { GATHER_SKILL } from './gathering.js';
 import { POTIONS, CROP_BY_ID } from '../data/trades.js';
 import { isCombatPotion } from './quickuse.js';
 import { SAVE_KEY } from '../config.js';
+import { ACCOUNT_OWNER_KEY, SYNC_KEY } from './accountsave.js';
+import { workerUrl } from '../core/workerUrl.js';
+import { readCheckpoint, forgetCheckpoint } from './saveJournal.js';
 import { STATION_BY_ID } from '../data/transport.js';
 import { inArena, GATE_MODS } from './waves.js';
 import { assignLegacyQuality } from './quality.js';
@@ -25,6 +28,7 @@ import { serializePlay, loadPlay } from './playbalance.js';
 import { ensureHunterSnare } from './onboarding.js';
 import { serializeLiving, loadLiving } from './living.js';
 import { serializeKeep, loadKeep } from './bankkeep.js';
+import { readSafety, readTraining, trainingSnapshot } from './training.js';
 import { trimBlessings, starterBlessings } from './blessings.js';
 import { classSpell } from '../data/magic.js';
 import { geographicTile } from '../data/worldlayout.js';
@@ -58,6 +62,7 @@ export function suppressSaves(on = true) {
   savesSuppressed = on;
   if (on) {
     cancelAutosave();
+    stopWorker();
     uploadRecord = null;
   }
 }
@@ -70,9 +75,56 @@ function storage() {
 // A sleeping tab may miss storage events. Check the exact text it last wrote
 // before each background save and once more before returning to normal play.
 let backgroundSaves = null;
+let foreground = null;
+let openingText;
 function storedText() {
   // null means the save was deleted. undefined means we cannot read storage.
   try { return storage()?.getItem(SAVE_KEY); } catch { return undefined; }
+}
+
+// Storage events may arrive after a suspended tab resumes. Guard the actual
+// write too. Read the current value again even for a synchronous checkpoint.
+function unchanged(raw) {
+  if (backgroundSaves && !backgroundSaves.isCurrent(raw)) return false;
+  if (!foreground || foreground.raw === raw) return true;
+  suppressSaves();
+  foreground.onImport();
+  return false;
+}
+
+function acceptText(raw) {
+  if (foreground) foreground.raw = raw;
+  else if (openingText !== undefined) openingText = raw;
+  if (backgroundSaves) backgroundSaves.raw = raw;
+}
+
+// Called only after sign-in has verified the account, before cloud
+// comparison. A newer local write, delete, import, account switch or cloud
+// acknowledgement invalidates the outstanding worker's journal entry.
+export async function recoverAutosave(username, owns) {
+  const owner = username?.toLowerCase();
+  if (!owner || !owns() || typeof window === 'undefined' || !storedText()) return false;
+  const row = await readCheckpoint(owner);
+  if (!row || row.owner !== owner || !owns()) return false;
+  const s = storage();
+  try {
+    if (!s || s.getItem(ACCOUNT_OWNER_KEY) !== owner) return false;
+    if (!row.base || typeof row.raw !== 'string' || s.getItem(SAVE_KEY) !== row.base ||
+        s.getItem(SYNC_KEY) !== row.sync) {
+      void forgetCheckpoint(owner, row.id);
+      return false;
+    }
+    const candidate = JSON.parse(row.raw);
+    const before = JSON.parse(row.base);
+    if (candidate?.version !== VERSION || !candidate.skills || !candidate.inventory || !candidate.player ||
+        !Number.isSafeInteger(candidate.savedAt) || candidate.savedAt <= before.savedAt ||
+        candidate.awayWork || before.awayWork || !owns() || s.getItem(SAVE_KEY) !== row.base ||
+        s.getItem(SYNC_KEY) !== row.sync) return false;
+    s.setItem(SAVE_KEY, row.raw);
+    acceptText(row.raw);
+    void forgetCheckpoint(owner, row.id);
+    return true;
+  } catch { return false; }
 }
 
 export function beginBackgroundSaves(onReplaced) {
@@ -93,6 +145,7 @@ export function beginBackgroundSaves(onReplaced) {
     return current;
   }
   endBackgroundSaves.isCurrent = isCurrent;
+  endBackgroundSaves.matches = () => backgroundSaves === guard && guard.raw !== undefined && storedText() === guard.raw;
   return endBackgroundSaves;
 }
 
@@ -102,8 +155,10 @@ export function hasSave() {
 
 export function clearSave() {
   cancelAutosave();
+  stopWorker();
   uploadRecord = null;
   storage()?.removeItem(SAVE_KEY);
+  acceptText(null);
 }
 
 // A live activity is separate from the optional "resume my trip" prompt.
@@ -115,6 +170,8 @@ export function captureAwayWork(game) {
   const a = game.player.action, job = game._autoLife;
   if (a?.obj?.worldEvent || a?.releaseCatch || a?.contest) return;
   const base = { v: 1, tick: Math.floor(game.tickAcc || 0) };
+  if (game.trainingRetreat) return { ...base, kind: 'retreat' };
+  if (game.trainingPlan?.active) return { ...base, kind: 'plan' };
   if (game.autoQuest && !game._autoBattleStoppedByMove) {
     const id = game.autoQuestPick();
     if (id) return { ...base, kind: 'quest', id };
@@ -157,6 +214,8 @@ export function snapshot(game) {
     worldLayout: game.world.layout === GEOGRAPHIC_LAYOUT ? GEOGRAPHIC_LAYOUT : undefined,
     savedAt: Date.now(),
     awayWork: captureAwayWork(game),
+    trainingPlan: game.trainingPlan ? trainingSnapshot(game) : undefined,
+    trainingSafety: game.trainingSafety,
     firstJourney: game.firstJourney || undefined,
     craftingProject: readCraftingProject(game.craftingProject) || undefined,
     tripStops: game.tripStops?.length ? readTrip(game.world, game.tripStops) : undefined,
@@ -273,13 +332,13 @@ const saveClock = () => globalThis.performance?.now?.() ?? Date.now();
 // Keep one compact set of upload fields, never a second mutable character.
 // Player and skill values are detached by snapshot(). Quests are live, so
 // capture the count here. Only reuse on an exact match with stored text.
-function rememberUpload(raw, data) {
+function uploadSummary(data) {
   const { player, skills, skillXpRevision, jobClass, playMs, savedAt } = data;
   let quests = 0;
   for (const id in data.quests) {
     if (Object.hasOwn(data.quests, id) && data.quests[id]?.state === 'done') quests++;
   }
-  uploadRecord = { raw, fields: { player, skills, skillXpRevision, jobClass, playMs, savedAt }, quests };
+  return { fields: { player, skills, skillXpRevision, jobClass, playMs, savedAt }, quests };
 }
 
 export function uploadFields(raw) {
@@ -294,11 +353,137 @@ function cancelAutosave() {
 
 function writeAutosave(game) {
   const saved = saveGame(game);
+  warnOnFailure(game, saved);
+  return saved;
+}
+
+function warnOnFailure(game, saved) {
   if (saved === false && !game.saveWarned) {
     game.saveWarned = true;
     game.msg('Could not save: this browser\'s storage is full or blocked. Your progress is not being kept.', 'system');
   }
-  return saved;
+}
+
+function sampleCost(game, ms) {
+  saveBudget = Math.max(2, Math.min(10, saveBudget * .7 + (ms + 1) * .3));
+  game.performanceStats?.save?.(ms);
+}
+
+let checkpointWorker = null;
+let encodedSlots = null;
+let workerUnavailable = false;
+function stopWorker() {
+  checkpointWorker?.terminate();
+  checkpointWorker = encodedSlots = null;
+}
+
+// These two serializers produce ordered, detached {id, qty, q?} copies.
+// Never use revision counters or counts alone to decide that they match.
+function sameSlots(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const left = a[i], right = b[i];
+    if (left === right) continue;
+    if (!left || !right || left.id !== right.id || left.qty !== right.qty || left.q !== right.q) return false;
+  }
+  return true;
+}
+
+// Capture the mutable world at a single instant. postMessage detaches a copy
+// before returning. The worker writes the journal, then we publish the exact
+// bytes to the slot used by signed-in and legacy clients.
+function queueCheckpoint(job) {
+  const game = job.game;
+  if (workerUnavailable || !game.ownsDeviceSave || typeof Worker !== 'function') return false;
+  if (!game.ownsDeviceSave() || savesSuppressed) { cancelAutosave(); return true; }
+  const start = saveClock();
+  let timer;
+  try {
+    const store = storage();
+    const base = store?.getItem(SAVE_KEY);
+    const owner = store?.getItem(ACCOUNT_OWNER_KEY);
+    if (!base || !owner || owner.startsWith('!')) return false;
+    if (!unchanged(base)) return true;
+    const sync = store.getItem(SYNC_KEY);
+    const thread = checkpointWorker ??= new Worker(workerUrl('save-checkpoint'), {
+      type: 'module', name: 'Adventure saves',
+    });
+    const id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random();
+    const data = snapshot(game);
+    const summary = uploadSummary(data);
+    const slots = { id, bank: data.bank, inventory: data.inventory };
+    const keys = [];
+    if (encodedSlots) {
+      for (const key of ['bank', 'inventory']) {
+        if (!sameSlots(slots[key], encodedSlots[key])) continue;
+        keys.push(key);
+        data[key] = undefined; // keep its place in this snapshot's key order
+      }
+    }
+    const retry = () => {
+      if (pendingAutosave !== job) return;
+      cancelAutosave();
+      workerUnavailable = true;
+      if (!game.pendingStyleChoice) writeAutosave(game);
+    };
+    job.sending = true;
+    job.cancel = () => { clearTimeout(timer); stopWorker(); };
+    thread.onerror = thread.onmessageerror = retry;
+    thread.onmessage = ({ data: result }) => {
+      if (pendingAutosave !== job || result?.id !== id) return;
+      if (result.failed || typeof result.raw !== 'string') { retry(); return; }
+      const publish = () => {
+        if (pendingAutosave !== job) return;
+        clearTimeout(timer);
+        thread.onmessage = thread.onerror = thread.onmessageerror = null;
+        pendingAutosave = null;
+        const writeStart = saveClock();
+        try {
+          if (savesSuppressed || game.pendingStyleChoice || !game.ownsDeviceSave() ||
+              owner !== store.getItem(ACCOUNT_OWNER_KEY)) { stopWorker(); return; }
+          const current = store.getItem(SAVE_KEY);
+          if (!unchanged(current) || base !== current) { stopWorker(); return; }
+          if (store.getItem(SYNC_KEY) !== sync) {
+            // An upload was acknowledged while the worker ran. Start from
+            // the newly agreed revision with a fresh, consistent snapshot.
+            encodedSlots = null;
+            autosave(game, false);
+            return;
+          }
+          store.setItem(SAVE_KEY, result.raw);
+          acceptText(result.raw);
+          uploadRecord = { raw: result.raw, ...summary };
+          encodedSlots = slots;
+        } catch {
+          encodedSlots = null;
+          warnOnFailure(game, false);
+          return;
+        } finally {
+          sampleCost(game, saveClock() - writeStart);
+        }
+        if (result.staged) {
+          try { thread.postMessage({ done: true, owner, id }); } catch { stopWorker(); }
+        }
+        if (job.again) autosave(game, false);
+      };
+      // Serialise final writes across tabs when Web Locks are available.
+      // Recheck ownership *inside* the lock, after any competing write.
+      try {
+        const locks = globalThis.navigator?.locks;
+        if (locks?.request) locks.request(SAVE_KEY + ':publish', publish).catch(() => publish());
+        else publish();
+      } catch { publish(); }
+    };
+    timer = setTimeout(retry, 2500);
+    thread.postMessage({ id, owner, base, data, sync, reuse: keys.length ? { id: encodedSlots.id, keys } : null });
+    sampleCost(game, saveClock() - start);
+    return true;
+  } catch {
+    clearTimeout(timer);
+    stopWorker();
+    workerUnavailable = true;
+    return false;
+  }
 }
 
 /** Keep the first save and background checkpoints immediate. During normal
@@ -310,10 +495,14 @@ export function autosave(game, first) {
     writeAutosave(game);
     return;
   }
-  if (pendingAutosave?.game === game) return;
+  if (pendingAutosave?.game === game) {
+    if (pendingAutosave.sending) pendingAutosave.again = true;
+    return;
+  }
   const job = { game };
   const commit = () => {
     if (pendingAutosave !== job) return;
+    if (queueCheckpoint(job)) return;
     pendingAutosave = null;
     writeAutosave(game);
   };
@@ -353,19 +542,17 @@ export function saveGame(game) {
   try {
     const data = snapshot(game);
     const raw = JSON.stringify(data);
-    if (backgroundSaves && !backgroundSaves.isCurrent(s.getItem(SAVE_KEY))) return null;
+    if (!unchanged(s.getItem(SAVE_KEY))) return null;
     s.setItem(SAVE_KEY, raw);
-    if (backgroundSaves) backgroundSaves.raw = raw;
-    if (game.ownsDeviceSave) rememberUpload(raw, data);
+    acceptText(raw);
+    if (game.ownsDeviceSave) uploadRecord = { raw, ...uploadSummary(data) };
     return true;
   } catch (err) {
     // Storage full, or blocked (private browsing, site data turned off).
     console.warn('Save failed:', err);
     return false;
   } finally {
-    const ms = saveClock() - start;
-    saveBudget = Math.max(2, Math.min(10, saveBudget * .7 + (ms + 1) * .3));
-    game.performanceStats?.save?.(ms);
+    sampleCost(game, saveClock() - start);
   }
 }
 
@@ -505,6 +692,7 @@ export function importSaveData(data) {
       }
     }
     s.setItem(SAVE_KEY, raw);
+    acceptText(raw);
     suppressSaves();
     return { ok: true };
   } catch (err) {
@@ -518,13 +706,25 @@ function importedUnplayed(raw) {
   try { return !!JSON.parse(raw).importedAt; } catch { return false; }
 }
 
-/** Another tab of the game imported a save: call onImport so this tab stops
- *  saving (its old game would otherwise autosave over the import) and asks the
- *  player to reload. Ordinary saves from another tab are left alone. */
+/** A signed-in tab cannot keep writing its old game over a second tab's
+ *  newer checkpoint. Unsigned legacy clients only watch for imports. */
 export function watchForImports(onImport) {
   if (typeof window === 'undefined' || !window.addEventListener) return;
+  try {
+    if (storage()?.getItem(ACCOUNT_OWNER_KEY)) {
+      const current = storedText();
+      foreground = { raw: openingText === undefined ? current : openingText, onImport };
+      openingText = undefined;
+      unchanged(current);
+    }
+  } catch { /* Browser storage may be unavailable. */ }
   window.addEventListener('storage', (e) => {
-    if (savesSuppressed || e.key !== SAVE_KEY || !e.newValue) return;
+    if (savesSuppressed || e.key !== SAVE_KEY) return;
+    if (foreground) {
+      unchanged(storedText());
+      return;
+    }
+    if (!e.newValue) return;
     // Freeze sibling tabs as soon as one transfers play to the server.
     // Otherwise a stale tab could borrow its sibling's new cloud revision.
     const parking = e.newValue.slice(0, 240).includes('"awayWork":{');
@@ -538,6 +738,7 @@ export function loadGame(game) {
   const s = storage();
   if (!s) return false;
   const raw = s.getItem(SAVE_KEY);
+  if (!foreground && game.ownsDeviceSave) openingText = raw;
   if (!raw) return false;
   let data;
   try { data = JSON.parse(raw); } catch { data = null; }
@@ -1038,6 +1239,12 @@ function loadFields(game, data) {
   game.snareGiven = data.snareGiven === true;
   ensureHunterSnare(game);
   loadKeep(game, data.bankKeep);   // older saves: an empty keep list
+  game.trainingSafety = readSafety(data.trainingSafety);
+  game.trainingPlan = readTraining(data.trainingPlan, game.awaySimulation && data.awayWork?.kind === 'plan');
+  game.trainingRetreat = !!game.awaySimulation && data.awayWork?.kind === 'retreat';
+  game._planAction = game._planPath = game._planWait = game._planStop = null;
+  if (game.trainingPlan?.active) game.autoGather = false;
+  else if (data.trainingPlan?.active && game.trainingPlan?.previousAuto) game.autoGather = true;
   game.bankKits = readBankKits(data.bankKits);
   game.loadouts = readLoadouts(data.loadouts);
   for (const { gear } of game.loadouts) {

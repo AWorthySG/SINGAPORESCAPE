@@ -1,0 +1,170 @@
+/* The layout layer is opt-in on touch screens only. Move the map via
+   margins so its fixed-position XP counter keeps its own viewport. */
+#game-root #hud-supplies { display: none; }
+@media (pointer: coarse) {
+  #game-root[data-he] :is(#quest-tracker, #chatbox.collapsed, #auto-seg, #xp-hud:not(.idle), #hud-supplies).he-piece {
+    opacity: var(--he-opacity);
+  }
+  #game-root[data-he] :is(#quest-tracker, #chatbox.collapsed, #auto-seg, #xp-hud, #hud-supplies).he-placed {
+    translate: var(--he-x, 0px) var(--he-y, 0px);
+    scale: var(--he-scale, 1);
+    transform-origin: center;
+  }
+  #game-root[data-he] #minimap-panel.he-piece:not(.collapsed) > :is(#minimap-canvas, #minimap-zoom, #daynight-badge, #minimap-compass),
+  #game-root[data-he] #minimap-panel.he-piece:not(.collapsed) #minimap-dock > :is(#minimap-region, .hud-map-actions) {
+    opacity: var(--he-opacity);
+  }
+  #game-root[data-he] #minimap-panel.he-placed:not(.collapsed) {
+    margin-right: calc(0px - var(--he-x, 0px));
+    margin-top: var(--he-y, 0px);
+    width: calc(var(--hud-map-size) * var(--he-scale));
+    height: calc(var(--hud-map-size) * var(--he-scale));
+  }
+  #game-root[data-he] #hud-supplies.he-piece:not([hidden]) {
+    position: absolute;
+    display: grid;
+    z-index: 12;
+    left: var(--hud-left);
+    top: 30%;
+    width: fit-content;
+    max-width: min(176px, 48vw);
+    min-width: 106px;
+    padding: 5px 10px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #296451, #183c40);
+    color: #fffaf0;
+    font: 800 13px/1.18 var(--font);
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 3px 0 rgb(20 32 43 / 18%);
+    border: 2px solid #14202b;
+    pointer-events: none;
+    overflow-wrap: anywhere;
+  }
+  #game-root[data-he] #hud-supplies.he-piece b { color: #8fdcac; font-weight: 900; }
+  #game-root[data-he] :is(#quest-tracker:not(.starter-objective), #chatbox.collapsed, #auto-seg, #xp-hud, #hud-supplies).he-tucked,
+  #game-root[data-he] #minimap-panel.he-tucked:not(.collapsed) > :not(#minimap-dock),
+  #game-root[data-he] #minimap-panel.he-tucked:not(.collapsed) #minimap-dock > :not(#xp-hud) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  #game-root[data-he] #minimap-panel.he-tucked:not(.collapsed),
+  #game-root[data-he] #minimap-panel.he-tucked:not(.collapsed) #minimap-dock {
+    pointer-events: none;
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+#game-root #modal-body .he-editor {
+  --he-navy: #14202b;
+  --he-petrol: #1f4a4f;
+  --he-cream: #fffaf0;
+  --he-mint: #8fdcac;
+  display: grid;
+  gap: 9px;
+  color: var(--he-navy);
+  font: 800 15px/1.22 var(--font);
+}
+#game-root #modal-body .he-editor [hidden] { display: none; }
+#game-root .he-editor :is(.he-custom,.he-detail) { display: grid; gap: 8px; min-width: 0; }
+#game-root .he-editor :is(.he-modes,.he-pair,.he-save) { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+#game-root .he-editor :is(button,select,summary) {
+  min-height: 44px;
+  padding: 5px 9px;
+  font: 900 15px/1.12 var(--font);
+  text-align: center;
+  touch-action: manipulation;
+}
+#game-root .he-editor button[aria-pressed="true"] { background: var(--he-petrol); color: var(--he-cream); }
+#game-root .he-editor label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+#game-root .he-editor select { flex: 1 1 146px; min-width: 0; max-width: 100%; }
+#game-root .he-editor p { margin: 0; color: #56656b; font: 750 14px/1.28 var(--font); }
+#game-root .he-editor p.he-intro {
+  padding: 8px 12px;
+  border-radius: 12px;
+  color: var(--he-cream);
+  background: linear-gradient(155deg, #2b6559, #183c40);
+}
+#game-root .he-editor .he-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; }
+#game-root .he-editor .he-board:has([data-mode="landscape"]) { grid-template-columns: minmax(0, 1fr); }
+#game-root .he-editor .he-preview {
+  width: min(100%, 192px);
+  height: 318px;
+  position: relative;
+  justify-self: center;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 18px;
+  border: 3px solid var(--he-navy);
+  background: linear-gradient(#9ce9cc99, #9ce9cc88), url('../assets/maps/singapore-atlas.webp') center / cover, #d6eddd;
+}
+#game-root .he-editor .he-preview[data-mode="landscape"] { width: min(100%, 500px); height: 189px; }
+#game-root .he-editor .he-reserve {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  height: 24px;
+  padding-inline: 4px;
+  background: rgb(20 32 43 / 82%);
+  color: white;
+  border-radius: 10px;
+  font: 800 11px/1.1 var(--font);
+}
+#game-root .he-editor .he-hp { left: 2%; top: 1%; }
+#game-root .he-editor .he-menu { left: 2%; width: 96%; bottom: 2%; }
+#game-root .he-editor [data-mode="landscape"] .he-menu { left: 61%; width: 17%; top: 2%; }
+#game-root .he-editor .he-joystick { left: 3%; bottom: 11%; width: 44px; height: 44px; border-radius: 50%; }
+#game-root .he-editor .he-attack { right: 3%; bottom: 11%; height: 62px; }
+#game-root .he-editor .he-left .he-joystick { left: auto; right: 3%; }
+#game-root .he-editor .he-left .he-attack { right: auto; left: 3%; }
+#game-root .he-editor .he-preview .he-pin {
+  --he-side: calc(40px * var(--he-sample, 1));
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  place-content: center;
+  padding: 0;
+  margin: 0;
+  width: max(44px, var(--he-side));
+  height: max(44px, var(--he-side));
+  min-width: 0;
+  border-radius: 13px;
+  background: var(--he-cream);
+  color: var(--he-navy);
+  border: 2px solid var(--he-navy);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 22%);
+  font: 1000 calc(13px * var(--he-sample, 1))/1 var(--font);
+  opacity: var(--he-ink, 1);
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+#game-root .he-editor .he-preview .he-pin.he-off { border-style: dashed; background: #fffaf0b0; }
+#game-root .he-editor .he-preview .he-pin[aria-pressed="true"] {
+  z-index: 3;
+  box-shadow: 0 0 0 2px #f5c451;
+  background: var(--he-mint);
+  opacity: 1;
+}
+#game-root .he-editor .he-visible { min-height: 44px; }
+#game-root .he-editor .he-visible input { width: 22px; height: 22px; accent-color: var(--he-petrol); }
+#game-root .he-editor .he-slider { justify-content: space-between; row-gap: 0; }
+#game-root .he-editor .he-slider input { order: 3; width: 100%; height: 44px; padding: 0; accent-color: var(--he-petrol); }
+#game-root .he-editor output { font: 1000 15px/1 var(--font); color: var(--he-petrol); }
+#game-root .he-editor .he-save {
+  position: sticky;
+  bottom: 0;
+  background: #fbf0de;
+  padding: 5px 0;
+  z-index: 4;
+}
+#game-root .he-editor .he-save .wm-go { background: var(--he-mint); }
+@media (max-width: 348px) {
+  #game-root .he-editor .he-board { grid-template-columns: minmax(0, 1fr); }
+}

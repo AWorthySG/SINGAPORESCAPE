@@ -1,3 +1,4 @@
+import { rememberView, forgetView } from './returnWorld.js';
 import { captureAwayWork, saveGame, savesAreSuppressed, suppressSaves } from '../game/save.js';
 
 const RETURN = 'awa-return-to-play';
@@ -38,7 +39,7 @@ export function canHandOff(game) {
   finally { game.awayEnabled = previous; }
 }
 
-export function installAutoAway(game, sync, loop, background, title, sessionCurrent, ownsSave) {
+export function installAutoAway(game, sync, loop, background, title, sessionCurrent, ownsSave, restore) {
   let active;
   // Routine cloud uploads still use their normal throttle. A checkpoint
   // here is a normal playable save, never permission to start a server job.
@@ -59,6 +60,7 @@ export function installAutoAway(game, sync, loop, background, title, sessionCurr
     const local = sync.localSave();
     if (!local?.data.awayWork) return;
     document.getElementById('game-root').inert = true;
+    rememberView(game.ui, sync.account.username);
     sync.setPaused(true);
     suppressSaves();
     background.finish();
@@ -74,6 +76,25 @@ export function installAutoAway(game, sync, loop, background, title, sessionCurr
 
   async function sendAsync(send) { return send(); }
 
+  game.ui.resumeParked = () => {
+    if (active) return;
+    document.getElementById('game-root').inert = true;
+    active = { manual: true, result: Promise.resolve(true) };
+    comeBack();
+  };
+
+  function finishReturn(notice, since) {
+    forgetView();
+    active = null;
+    notice.remove();
+    document.getElementById('game-root').inert = false;
+    if (since != null) background.start(since);
+    loop.start();
+    document.removeEventListener('visibilitychange', visibility);
+    document.addEventListener('visibilitychange', visibility);
+    if (loop.active && background.running) background.leave();
+  }
+
   async function comeBack() {
     if (!active || active.resuming || document.hidden) return;
     const state = active;
@@ -87,22 +108,22 @@ export function installAutoAway(game, sync, loop, background, title, sessionCurr
     // Never advance the local clock on an ambiguous server response.
     // A short return can reuse the in-memory world only after an atomic
     // release proving the server has not advanced a single tick.
-    if (ok && !document.hidden && Date.now() - state.since < 12000 &&
+    if (ok && !state.manual && !document.hidden && Date.now() - state.since < 12000 &&
         await sync.releaseQuickSwitch().catch(() => false) && sessionCurrent()) {
       suppressSaves(false);
       if (ownsSave()) {
-        active = null;
-        notice.remove();
-        document.getElementById('game-root').inert = false;
-        background.start(state.since);
-        loop.start();
-        // Keep pause and checkpoint listeners ahead of handoff on the next switch.
-        document.removeEventListener('visibilitychange', visibility);
-        document.addEventListener('visibilitychange', visibility);
-        if (loop.active) background.leave();
+        finishReturn(notice, state.since);
         return;
       }
       suppressSaves();
+    }
+    if (ok && !document.hidden && sessionCurrent() && !game.ui.modal?.locked && !game.photoMode) {
+      try {
+        if (await restore()) {
+          finishReturn(notice);
+          return;
+        }
+      } catch { suppressSaves(); } // Reload from the durable checkpoint if the live view is unsafe.
     }
     if (document.hidden) {
       notice.remove();

@@ -1,0 +1,41 @@
+#game-root .training,
+#game-root .training section,
+#game-root .training ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  color: #14202b;
+}
+#game-root .training :is(section, li) {
+  background: #fbf0de;
+  border: 2px solid #14202b;
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 2px 0 #14202b44;
+}
+#game-root .training .training-progress {
+  background: linear-gradient(140deg, #2b6559, #183c40);
+  color: #fffaf0;
+}
+#game-root .training .training-progress small { color: inherit; }
+#game-root .training progress { width: 100%; accent-color: #8fdcac; }
+#game-root .training :is(li, label, .training-choices) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#game-root .training :is(.training-choices, label) { flex-wrap: wrap; justify-content: space-between; }
+#game-root .training .training-art { flex: none; width: 32px; text-align: center; }
+#game-root .training li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#game-root .training small { display: block; font-size: .9em; line-height: 1.35; }
+#game-root .training :is(small, ol):empty { display: none; }
+#game-root .training li.current { background: #e4f3e9; border-color: #1f4a4f; }
+#game-root .training :is(button, input, select) { min-height: 44px; max-width: 100%; min-width: 0; font-size: 16px; }
+#game-root .training button { min-width: 44px; }
+#game-root .training :is(button, select) { flex: 1 1 auto; }
+#game-root .training li button { flex: none; }
+#game-root .training button.primary { background: #8fdcac; color: #14202b; }
+#game-root .training input[type=number] { width: 7em; }
+#game-root .training input[type=checkbox] { accent-color: #1f4a4f; width: 24px; }

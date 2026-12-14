@@ -5,7 +5,6 @@ import { EQUIP_SLOTS } from '../game/equipment.js';
 import { startLifeSkill } from '../game/quickbar.js';
 import { itemIconSVG, skillIconSVG, abilityIconHTML } from '../render/icons.js';
 import { gearSlotLabel, openGearSlot } from './gearcompareui.js';
-import { drawWardrobe } from './wardrobeui.js';
 
 function node(tag, cls, text) {
   const el = document.createElement(tag);
@@ -227,7 +226,15 @@ export function installPhoneDock(ui) {
   subtabs.after(tools);
   const notices = recentNotices(ui, journal);
   const canvas = node('canvas');
-  const gear = () => { if (canvas.isConnected) drawWardrobe(canvas, ui.game, 2); };
+  let portrait;
+  const gear = () => {
+    if (!canvas.isConnected) return;
+    if (portrait) return portrait(canvas, ui.game, 2);
+    import('./wardrobeui.js').then(m => {
+      portrait = m.drawWardrobe;
+      if (canvas.isConnected) portrait(canvas, ui.game, 2);
+    }).catch(() => { /* Preview button remains usable on reconnect. */ });
+  };
   const preview = button('Preview', () => document.getElementById('open-wardrobe').click());
   preview.classList.add('pd-preview');
   preview.prepend(canvas);

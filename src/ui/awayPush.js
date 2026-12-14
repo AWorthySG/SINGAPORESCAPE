@@ -25,6 +25,7 @@ async function removeDevice(account, saved) {
   const sub = await reg?.pushManager.getSubscription();
   const notices = await reg?.getNotifications?.({ tag: 'awa-away' }).catch(() => []);
   for (const notification of notices || []) notification.close();
+  try { await navigator.clearAppBadge?.(); } catch { /* Notification badges are optional. */ }
   const stopped = !sub || await sub.unsubscribe().catch(() => false);
   const result = await remote;
   if (!stopped && !result?.ok) throw new Error('Reconnect to turn off alerts, or block notifications in your browser.');

@@ -5,7 +5,7 @@ const BLOCKERS = [
   '#hp-bar', '#boss-bar', '#quest-tracker', '#wave-hud', '#minimap-panel', '#minimap-dock', '#region-label',
   '#chatbox', '#sidepanel', '#panel-menu', '#quickbar', '#quick-slot', '#notice-lane .nl-card',
   '#combat-resources .orb', '#adrenaline', '#ability-buttons button', '#auto-seg', '#auto-pause',
-  '#xp-hud', '#attack-btn', '#target-btn', '#interact-btn', '#joystick',
+  '#xp-hud', '#attack-btn', '#target-btn', '#interact-btn', '#joystick', '#hud-supplies',
 ].join(',');
 // These hosts can add or replace whole controls during play. Changes inside
 // counters, health bars and cooldowns only matter if they resize a control.
@@ -61,6 +61,8 @@ export function installOverheadHud(ui) {
     const boxes = [];
     for (const element of blockers) {
       if (element.id === 'region-label' && !element.closest('#minimap-panel.collapsed')) continue;
+      if (element.classList.contains('he-tucked') ||
+          (element.id === 'minimap-dock' && element.parentElement?.classList.contains('he-tucked'))) continue;
       if (element.id === 'sidepanel' && element.classList.contains('collapsed')) continue;
       if (element.id === 'xp-hud' && element.classList.contains('idle')) continue;
       const r = element.getBoundingClientRect();

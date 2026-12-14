@@ -29,6 +29,8 @@ export class Input {
 
     canvas.addEventListener('contextmenu', (e) => {
       e.preventDefault();
+      // A long touch previews an actor. Don't also open the mouse menu.
+      if (e.pointerType === 'touch' || this.touchId != null) return;
       this._setMouse(e);
       this.handlers.right?.(this.mx, this.my, e);
     });
@@ -37,10 +39,36 @@ export class Input {
     canvas.addEventListener('touchstart', (e) => {
       const touch = e.changedTouches?.[0] || e.targetTouches?.[0] || e.touches[0];
       if (!touch) return;
+      if (this.touchId != null) this.handlers.contact?.('touchcancel', this.mx, this.my);
       this._touchAt = e.timeStamp;
+      this.touchId = touch.identifier;
       this._setMouse(touch);
       this.handlers.left?.(this.mx, this.my, e);
     }, { passive: true });
+
+    // Match the finger which started on the world, independent of a thumb
+    // holding the joystick or a combat button. Never block page scrolling.
+    const contact = event => {
+      if (this.touchId == null) return;
+      for (let i = 0; i < event.changedTouches.length; i++) {
+        const touch = event.changedTouches[i];
+        if (touch.identifier !== this.touchId) continue;
+        const end = event.type !== 'touchmove';
+        if (end) {
+          this._touchAt = event.timeStamp;
+          this.touchId = null;
+        }
+        if (this.handlers.contact) {
+          this._setMouse(touch);
+          this.handlers.contact(event.type, this.mx, this.my);
+        }
+        break;
+      }
+    };
+    for (const type of ['touchmove', 'touchend', 'touchcancel']) {
+      canvas.addEventListener(type, contact, { passive: true });
+    }
+    window.addEventListener('blur', () => { this.touchId = null; });
 
     window.addEventListener('keydown', (e) => this.handlers.key?.(e));
   }

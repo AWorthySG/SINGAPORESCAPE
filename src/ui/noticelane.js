@@ -313,7 +313,7 @@ export function laneMode() {
 const IDS = ['region-label', 'quest-tracker', 'boss-bar', 'wave-hud', 'minimap-panel', 'minimap-dock',
   'hp-bar', 'sidepanel', 'quickbar', 'quick-slot', 'combat-resources', 'adrenaline', 'xp-hud', 'joystick', 'ability-bar',
   'attack-btn', 'interact-btn', 'auto-seg', 'auto-pause', 'chatbox'];
-const TOUCH_IDS = IDS.concat('hud-abilities', 'target-btn', 'aim-cancel', 'life-actions');
+const TOUCH_IDS = IDS.concat('hud-abilities', 'target-btn', 'aim-cancel', 'life-actions', 'hud-supplies');
 
 /** Reserve the sheet's destination as soon as it starts opening. Its painted
  *  bounds slide and briefly overshoot, independently of layout. */
@@ -334,7 +334,8 @@ function liveBoxes() {
   const root = document.getElementById('game-root'), mode = root?.dataset?.hudMode;
   for (const id of mode ? TOUCH_IDS : IDS) {
     const e = document.getElementById(id);
-    if (!e || e.classList.contains('hidden') || e.classList.contains('idle')) continue;
+    if (!e || e.classList.contains('hidden') || e.classList.contains('idle') ||
+        e.classList.contains('he-tucked') || (id === 'minimap-dock' && e.parentElement?.classList.contains('he-tucked'))) continue;
     const r = id === 'sidepanel' ? sheetBounds(e) : e.getBoundingClientRect();
     if (r.width && r.height) out[id] = r;
   }

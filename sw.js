@@ -28,7 +28,7 @@ const CORE = ['./', 'index.html', 'styles/main.css', 'styles/title.css', 'styles
 // Production fills this with all versioned files, including lazy chunks.
 // Retain the preceding release for a tab that is still finishing a session.
 const RELEASE_FILES = [];
-const HASHED = /^(?:js\/(?:main|chunk)-[A-Z0-9]{8}\.js|styles\/site-[a-f0-9]{8}\.css|workers\/[a-z-]+-[A-Z0-9]{8}\.js)$/;
+const HASHED = /^(?:assets\/island-[a-f0-9]{16}\.json|js\/(?:main|chunk)-[A-Z0-9]{8}\.js|styles\/site-[a-f0-9]{8}\.css|workers\/[a-z-]+-[A-Z0-9]{8}\.js)$/;
 async function trimBundles() {
   if (!RELEASE_FILES.length) return;
   const cache = await caches.open(CACHE);
@@ -104,7 +104,7 @@ function currentPackCache() {
       // A paused transfer is never treated as installed. Only the exact
       // files already verified and published for this build are usable.
       const ready = await read(PACK_READY_PATH);
-      return ready && Array.isArray(ready.files) && ready.cacheName === prefix + 'stage'
+      return ready && Array.isArray(ready.files) && ['stage', 'core-stage', 'world-stage'].some(suffix => ready.cacheName === prefix + suffix)
         ? { cacheName: ready.cacheName, files: new Set(ready.files) } : null;
     }).catch(() => null);
   }
@@ -112,6 +112,10 @@ function currentPackCache() {
 }
 
 self.addEventListener('message', (e) => {
+  if (e.data?.type === 'awa-release') {
+    e.ports?.[0]?.postMessage({ entry: RELEASE_FILES[0] || null, css: RELEASE_FILES.find(file => file.endsWith('.css')) });
+    return;
+  }
   if (!PACK_ENABLED || e.data?.type !== 'awa-content-pack-changed') return;
   packCache = undefined;
   refreshedArt.clear();
@@ -211,9 +215,15 @@ self.addEventListener('push', (event) => {
     unavailable: 'Away progress paused. Open the game to resume.',
   };
   const body = Object.hasOwn(reasons, reason) ? reasons[reason] : 'Open the game to review your away progress.';
-  event.waitUntil(self.registration.showNotification('A-Worthy Adventure', {
-    body, tag: 'awa-away', icon: new URL('assets/app/icon-192.png', self.registration.scope).href,
-  }));
+  const options = { body, tag: 'awa-away', icon: new URL('assets/app/icon-192.png', self.registration.scope).href };
+  event.waitUntil((async () => {
+    // Some platforms implement push but reject notifications with actions.
+    try {
+      await self.registration.showNotification('A-Worthy Adventure', { ...options,
+        actions: [{ action: 'away', title: 'View report' }, { action: 'skills', title: 'Life skills' }] });
+    } catch { await self.registration.showNotification('A-Worthy Adventure', options); }
+    try { await self.navigator?.setAppBadge?.(1); } catch { /* Optional on installed apps. */ }
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {
@@ -221,12 +231,18 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil((async () => {
     const root = new URL(self.registration.scope);
+    const open = event.action === 'skills' ? 'skills' : 'away';
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const win of windows) {
       const url = new URL(win.url);
       if (url.origin !== root.origin || (url.pathname !== root.pathname && url.pathname !== root.pathname + 'index.html')) continue;
-      try { await win.focus(); return; } catch { /* Closed during the lookup. */ }
+      try {
+        win.postMessage({ type: 'awa-launch', open });
+        await win.focus();
+        return;
+      } catch { /* Closed during the lookup. */ }
     }
+    root.searchParams.set('open', open);
     await self.clients.openWindow(root.href);
   })());
 });

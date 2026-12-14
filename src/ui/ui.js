@@ -24,9 +24,7 @@ import { renderQuestJournal } from './questjournal.js';
 import { openBank, openShop } from './tradeui.js';
 import { deferSlotArt, rememberViewportRows, showViewportRows } from './slotgrid.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
-import { openCraftingTracker } from './craftingtrackerui.js';
 import { displayGearTier, gearLevelText, gearSlotLabel, openGearComparison, openGearSlot } from './gearcompareui.js';
-import { openLoadouts } from './loadoutui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { craftingChecklist } from '../game/craftingtracker.js';
 import { installPathUI } from './pathui.js';   // your path, Crossroads, quest choices
@@ -44,7 +42,6 @@ import { getItem } from '../data/items.js';
 import { FIELDWORK_COST, fieldGearId } from '../data/fieldMaterials.js';
 import { reworkGear } from '../game/fieldwork.js';
 import { canImproveQuality } from '../game/gearquality.js';
-import { openGearQuality } from './gearqualityui.js';
 import { bagItemType } from './inventorytypes.js';
 import { CROP_BY_SEED } from '../data/trades.js';
 import { SKILLS, SKILL_BY_ID, SKILL_GROUPS } from '../data/skills.js';
@@ -76,10 +73,9 @@ import { SLAYER_REWARDS, SLAYER_FULL_LEVEL, SLAYER_HELM_DMG, slayerBuffs, nextSl
 import { MRT_FARE, MRT_STATION_SIGNS } from '../data/transport.js';
 import { atlasDestination, renderSingaporeAtlas } from './atlas.js';
 import { mapTravelWarning, mountMapSearch, renderTerrainMap } from './terrainmap.js';
-import { openTripPlanner } from './tripui.js';
 import { addTripStop } from '../game/tripplanner.js';
 import { openFieldRecords, openFieldWeather } from './fieldui.js';
-import { openWardrobe } from './wardrobeui.js';
+import { installHudEditor } from './hudEditor.js';
 import { installTouchLayout } from './touchlayout.js';
 import { installMobilePlay } from './mobileplay.js';
 import { installPhoneDock } from './phoneDock.js';
@@ -113,7 +109,6 @@ import { openCodex, monsterAtScreen, openCompendium } from './codexui.js';
 import { setLinkedText } from './links.js';   // names that open their encyclopedia entry
 import { openEntry, openSearch } from './encyclopediaui.js';
 import { openPestOfficer, contractTrackerRows, stewardLineHTML, cullingInvOptions } from './cullingui.js';
-import { openMuseum } from './museumui.js';
 import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice, eventDestination } from './worldeventsui.js';
 import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
@@ -417,7 +412,7 @@ export class UI {
       this._soon('combat', () => this.renderCombatPanel());
       this._coalesce('abilities', () => this.renderAbilities());
     });
-    document.getElementById('open-wardrobe')?.addEventListener('click', () => openWardrobe(this));
+    document.getElementById('open-wardrobe')?.addEventListener('click', () => this.openFeature(import('./wardrobeui.js'), 'openWardrobe'));
     document.getElementById('keyboard-help')?.addEventListener('click', () => this.openKeyboardGuide());
     document.getElementById('panel-find')?.addEventListener('click', () => this.cmdSearch.open());
     // A new size or a turned phone may show the hover line again (setHoverText).
@@ -714,7 +709,8 @@ export class UI {
     this.renderAbilities();
     this.renderTracker();
     installHomeUI(this);
-    installTouchLayout(this);   // the kampong home's panel and its button by the map (homeui.js)
+    installTouchLayout(this);
+    installHudEditor(this);   // the kampong home's panel and its button by the map (homeui.js)
     installHawkerUI(this);   // your hawker stall's window (hawkerui.js)
     installOrchidUI(this);   // the orchid house window (orchidui.js)
     installWauUI(this);   // the kite field window (wauui.js)
@@ -1137,7 +1133,7 @@ export class UI {
         }
         const eventGo = e.target.closest?.('.trk-event-go');
         if (eventGo) { runWorldEventNotice(this, eventGo.dataset.act); return; }
-        if (e.target.closest?.('.trk-craft-plan')) { openCraftingTracker(this); return; }
+        if (e.target.closest?.('.trk-craft-plan')) { this.openFeature(import('./craftingtrackerui.js'), 'openCraftingTracker'); return; }
         if (e.target.closest?.('.trk-more')) { this.openObjectivePicker(); return; }
         if (!e.target.closest?.('.trk-fold')) return;
         this._trkFolded = !el.classList.contains('folded');
@@ -2461,7 +2457,7 @@ export class UI {
       // Straight to its Refine or Enchant window (the runs are there), without the Gear Mastery list on the way.
       if (!item.tool) opts.push({ label: 'Compare', target: item.name, fn: () => openGearComparison(this, s.id, { quality: s.q }) });
       if (canImproveQuality(s.id, s.q)) opts.push({ label: 'Improve quality…', target: item.name,
-        fn: () => openGearQuality(this, s.id, s.q ?? null) });
+        fn: () => this.openFeature(import('./gearqualityui.js'), 'openGearQuality', s.id, s.q ?? null) });
       opts.push({ label: item.fieldBase ? 'Restore original…' : 'Rework gear…', target: item.name,
         fn: () => this.openFieldwork(s.id, s.q ?? null) });
       if (item.equip.bonuses && !item.tool) {
@@ -2838,7 +2834,7 @@ export class UI {
       });
       best.addEventListener('click', () => this.game.equipBest(this._equipBestPurpose));
       bar.querySelector('.eq-improve').addEventListener('click', () => openImprove(this));
-      bar.querySelector('.eq-loadouts').addEventListener('click', () => openLoadouts(this));
+      bar.querySelector('.eq-loadouts').addEventListener('click', () => this.openFeature(import('./loadoutui.js'), 'openLoadouts'));
       layout.parentNode?.insertBefore(bar, layout);
     }
     if (first || opening) this._updateEquipBestBar(bar);
@@ -5276,6 +5272,7 @@ export class UI {
       heading('Touch controls');
       const setup = mk('Touch layout', () => this.openTouchLayout());
       setup.classList.add('set-wide');
+      mk('Personalise HUD', () => this.openHudEditor());
       const guide = document.createElement('p');
       guide.className = 'set-hint';
       guide.textContent = 'Adjust the joystick, quick actions and combat buttons separately for portrait and landscape. Hold a bag item or equipped piece for details and actions.';
@@ -5348,6 +5345,11 @@ export class UI {
       hint.textContent = 'For more room in Safari, tap Share → Add to Home Screen. Open A-Worthy from its new icon.';
       group.appendChild(hint);
     }
+    if (navigator.gpu) row('Experimental WebGPU effects', () => !!this.game.experimentalWebGPU, () => {
+      const enabled = this.game.experimentalWebGPU = !this.game.experimentalWebGPU;
+      try { localStorage.setItem('awa-gpu-effects', enabled ? '1' : '0'); } catch { /* Just this session. */ }
+    });
+    mk('App updates', () => this.openAppUpdates?.());
     const wakeRow = this.toggleScreenWake && row('Keep screen awake', () => !!this.game.keepScreenOn, () => this.toggleScreenWake());
     const backgroundRow = row('Background progress', () => this.game.backgroundEnabled !== false, () => {
       this.setBackgroundEnabled?.(this.game.backgroundEnabled === false);
@@ -5357,6 +5359,8 @@ export class UI {
     });
     const autoRow = row('Automatic server handoff', () => !!this.game.autoAway && !!this.game.backgroundEnabled,
       () => this.toggleAutoAway?.());
+    mk('Training plan', () => this.openTrainingPlan());
+    mk('Last away report', () => this.openAwayReport?.());
     mk('Continue on server', () => this.continueOnServer?.()).classList.add('set-wide');
     const awayHint = group.appendChild(document.createElement('p'));
     awayHint.className = 'set-hint';
@@ -6485,6 +6489,28 @@ export class UI {
     if (this.modal?.kind === 'improve') this.modal.refreshAutoUpgradePlan?.(this.el.modalBody);
   }
 
+  // Defer specialist menus until requested. If another window wins the
+  // race or the character moved to a new session, discard the stale request.
+  async openFeature(module, name, ...args) {
+    const current = this._featureRequest = {};
+    const modal = this.modal, player = this.game.player;
+    const root = document.getElementById('game-root');
+    root?.setAttribute('aria-busy', 'true');
+    try {
+      const panel = await module;
+      if (this._featureRequest !== current || this.modal !== modal || root?.inert ||
+          player !== this.game.player || document.hidden) return;
+      return panel[name](this, ...args);
+    } catch (error) {
+      if (current === this._featureRequest) this.game.msg('This menu could not open. Reconnect and try again.', 'system');
+    } finally {
+      if (current === this._featureRequest) root?.removeAttribute('aria-busy');
+    }
+  }
+
+  openTrainingPlan() {
+    return this.openFeature(import('./trainingui.js'), 'openTrainingPlan');
+  }
   openBank() { openBank(this); }
   openShop(shopId) { openShop(this, shopId); }
 
@@ -6675,7 +6701,7 @@ export class UI {
   openDialogue(npc, given = null, questId = null) {   // `given`: a ready tree (a quest choice, pathui.js)
     if (npc.def.dialogue === 'slayer') return this.openSlayerMaster(npc);
     if (npc.def.dialogue === 'pest') return openPestOfficer(this, npc);   // Pest Control contracts (cullingui.js)
-    if (npc.def.dialogue === 'museum') return openMuseum(this, npc);   // Archaeology's museum (museumui.js)
+    if (npc.def.dialogue === 'museum') return this.openFeature(import('./museumui.js'), 'openMuseum', npc);   // Archaeology's museum (museumui.js)
     if (npc.def.dialogue === 'story') return this.game.story?.talkTo(npc);   // a story messenger (story.js)
     if (npc.homecoming && !given) return openConversation(this, npc, npc.homecoming);
     const town = !given && townConsequenceDialogue(this.game, npc);
@@ -6891,7 +6917,7 @@ export class UI {
       trips.type = weather.type = 'button';
       setTripLabel();
       weather.textContent = 'Weather and tides';
-      trips.onclick = () => openTripPlanner(this, this.rememberModal(trips));
+      trips.onclick = () => this.openFeature(import('./tripui.js'), 'openTripPlanner', this.rememberModal(trips));
       weather.onclick = () => openFieldWeather(this, this.rememberModal(weather));
       // Every boss and where it lives, a tap from the map (bossfinderui.js).
       const bosses = document.createElement('button');

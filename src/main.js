@@ -1,8 +1,11 @@
 import { showResumeNotice } from './ui/journeyui.js';
 import { Game } from './game/game.js';
+import { captureWorldListeners, restoreWorld, reopenView } from './ui/returnWorld.js';
+import { warmIsland, launchIsland } from './data/launchIsland.js';
 import { lookOnlyAt } from './game/wildtrees.js';
 import { UI } from './ui/ui.js';
 import { Renderer } from './render/renderer.js';
+import { installTouchTargeting } from './ui/targetTouch.js';
 import { Input, guardTouchZoom, guardPageShift, clickSecondFingerTaps } from './engine/input.js';
 import { MovePad } from './engine/movepad.js';
 import { Sfx } from './audio/sfx.js';
@@ -23,7 +26,7 @@ import { BackgroundProgress, hasBackgroundWork } from './game/background.js';
 import { createBackgroundCatchup } from './ui/backgroundCatchup.js';
 import { handsOn } from './game/playbalance.js';
 import { receiveTransfer, forwardToNewHome } from './game/transfer.js';
-import { initPwa } from './pwa.js';
+import { initPwa, installAppNavigation } from './pwa.js';
 import { mountInstallOffer } from './ui/installation.js';
 import { TitleScreen } from './ui/title.js';
 import { installCinematicUI } from './ui/cinematicui.js';
@@ -66,6 +69,7 @@ const transferHash = location.hash.startsWith('#transfer=') ? location.hash : ''
 if (transferHash) history.replaceState(null, '', location.pathname + location.search);
 // Artwork is cacheable. Opening a session always needs the account service.
 const workerRegistered = initPwa();
+warmIsland();
 
 const loop = new LoopController();
 useLoopController(loop);
@@ -130,7 +134,13 @@ if (transferHash && receiveTransfer({ hash: transferHash, pathname: location.pat
 // Let the title paint before synchronous world generation.
 await new Promise((resolve) => requestGameFrame(() => requestGameFrame(resolve)));
 if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
-const game = new Game({ layout: 'singapore' });
+let island = await launchIsland();
+if (!sessionCurrent()) { returnToLogin(); await new Promise(() => {}); }
+const game = new Game({ layout: 'singapore', island });
+let simulation = captureWorldListeners(game);
+game.preparedIsland = !!island;
+island = null;
+try { game.experimentalWebGPU = !!navigator.gpu && localStorage.getItem('awa-gpu-effects') === '1'; } catch { /* Optional. */ }
 game.ownsDeviceSave = () => cloudSync.currentSession();
 if (!loop.active) await loop.whenActive();
 
@@ -178,6 +188,7 @@ ui.readWayfindingAt = (x, y, faceOnly = false) => {
   return false;
 };
 game.input = input;
+installTouchTargeting(game, ui, input, title);
 game.audio = new Sfx(game.bus);
 // The ambience beds follow the region you're in and the hour.
 game.audio.ambienceSource = () => ({ zone: game.currentZoneName, night: 1 - game.daylightFactor() });
@@ -236,7 +247,7 @@ ui.measureMenuOpen = (name, visible) => {
   if (desktop) perfHud?.menuOpen(name, visible, at);
   requestGameFrame(() => requestGameFrame(() => {
     const ms = now() - at;
-    if (id === opening && !document.hidden && ms < 2000 && visible()) stats.menu = { name, ms };
+    if (id === opening && !document.hidden && ms < 2000 && visible()) { stats.menu = { name, ms }; stats.hitches.note('Menus', ms); }
   }));
 };
 ui.perfOn = false;
@@ -258,10 +269,11 @@ if (document.fonts && !document.fonts.check(hudFont)) {
   })).catch(() => {});
 }
 game.start();
-function showAwayReport() {
+function showAwayReport(liveReturn = false) {
   const report = cloudSync.awayReport;
   if (!report) return false;
   cloudSync.awayReport = null;
+  if (!liveReturn) reopenView(ui, cloudSync.account.username);
   welcomeBack(game, report);
   return true;
 }
@@ -321,7 +333,7 @@ function setTrim(adaptive) {
   const profile = game.graphicsProfile;
   game.performanceDepth = profile === 'performance' || (profile === 'automatic' && game.autoRenderStep >= 1);
   const unattended = profile === 'automatic' && game._autoLife && game.player.action && !game.player.target;
-  game.fxTrim = !!(game.desktopEco || game.performanceDepth || profile === 'balanced' || profile === 'battery' || unattended || adaptive);
+  game.fxTrim = !!(game.desktopEco || game.performanceDepth || profile === 'balanced' || profile === 'battery' || unattended || adaptive || (profile === 'automatic' && stats.hitches.easing('detail')));
 }
 function sceneScale() {
   const preset = game.graphicsProfile;
@@ -408,6 +420,7 @@ ui.setDeviceProfile = (choice, restore = false) => {
 };
 ui.readDesktopPerformance = () => ({
   textureMode: renderer.island.groundTextureMode,
+  gpuMs: renderer.island.gpuMs, effectMode: renderer.island.effectMode, effectCount: renderer.island.effectCount,
   figures: cadence.figures, displayHz: cadence.displayHz, target: game.worldFrameTarget,
   metrics: stats.read(cadence.figures?.count || 0), art: artCacheStats(), routes: routeStats,
   width: canvas.width, height: canvas.height, scale: autoScale,
@@ -645,7 +658,7 @@ function frame(gameTime, dt, elapsed, stamp) {
       renderer.render(gameTime, t, animated && !quiet && !conserving);
       if (timing || stats.pending != null) p3 = now();
       if (stats.pending != null) stats.presented(p3);
-      trimArtCaches(gameTime, game.lowFx || game.desktopEco || game.autoRenderStep >= 1);
+      trimArtCaches(gameTime, stats.hitches.easing('memory') || game.lowFx || game.desktopEco || game.autoRenderStep >= 1);
       sceneNeedsRedraw = false;
       drewWorld = true;
       lastWorldDraw = gameTime;
@@ -658,7 +671,10 @@ function frame(gameTime, dt, elapsed, stamp) {
     // after the game's work and its frame intervals have settled.
     if (judge && drewWorld && !conserving && !game.photoMode) {
       const work = now() - t;
-      if (drawInterval > 0 && drawInterval <= 1000) stats.frame(p1 - p0, p3 - p2);
+      if (drawInterval > 0 && drawInterval <= 1000) {
+        stats.frame(p1 - p0, p3 - p2);
+        stats.hitches.sample(game, renderer._npcsInView?.length ?? 0, drawInterval, p1 - p0, p3 - p2, worldInCombat, p3);
+      }
       cadence.record(game, gameTime, drawInterval, work);
       pacing.sample(game, gameTime, work, drawInterval, worldInCombat, gameTime - loop.lastInputAt < INPUT_DRAW_MS);
       setTrim(governor.frame(work, t, rate ? drawInterval : elapsed));
@@ -759,7 +775,26 @@ loop.onResume = () => {
   renderer._lastT = 0;
   refreshViewport();
 };
-installAutoAway(game, cloudSync, loop, background, title, sessionCurrent, () => !!endBackgroundSaves?.isCurrent());
+async function returnFromServer() {
+  if (endBackgroundSaves && !endBackgroundSaves.matches()) return false;
+  const [claimed, prepared] = await Promise.all([cloudSync.resumeParked(), launchIsland()]);
+  if (!claimed || !sessionCurrent() || (endBackgroundSaves && !endBackgroundSaves.matches())) return false;
+  // The claim already covers elapsed server time. Reset the local replay
+  // cursor before restarting the loop, even when the page lost focus again.
+  endBackgroundSaves?.();
+  endBackgroundSaves = null;
+  lastUpdate = lastWorldAt = null;
+  background.finish();
+  simulation = restoreWorld(game, prepared, simulation);
+  if (!sessionCurrent()) return false;
+  worldInCombat = false;
+  resetPresentation();
+  suppressSaves(false);
+  if (!document.hasFocus() || document.hidden) endBackgroundSaves = beginBackgroundSaves(() => ui.showSaveReplacedElsewhere());
+  showAwayReport(true);
+  return true;
+}
+installAutoAway(game, cloudSync, loop, background, title, sessionCurrent, () => !!endBackgroundSaves?.isCurrent(), returnFromServer);
 loop.onFrame = frame;
 loop.wantsFrame = wantsWorldFrame;
 loop.invalidate();
@@ -806,6 +841,8 @@ if (returningToPlay && title.active && game.jobClass && !game.pendingStyleChoice
   title.later(() => { if (sessionCurrent() && title.active) hideSplash(); });
 }
 splash && splash.addEventListener('click', (e) => { if (e.target === splash) hideSplash(); });
+
+installAppNavigation(ui, title, cloudSync, sessionCurrent, hideSplash);
 
 // Expose for debugging in the console.
 window.SS = { game, ui, renderer, movepad, title, loop };

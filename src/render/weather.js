@@ -104,6 +104,7 @@ export function regionWeather(zone, base) {
 }
 
 const RAIN_CAP = 170, RAIN_CAP_LOW = 50, SNOW_CAP = 110, EMBER_CAP = 26, RIPPLE_CAP = 40, SPLASH_CAP = 36;
+const RAIN_RGB = [227, 242, 255], SNOW_RGB = [255, 255, 255];
 const WEATHER_DETAIL = [1, .75, .55, .35];
 const FULL_RAIN = [
   { speed: 0.68, length: 0.67, width: 0.74, alpha: 0.34 },
@@ -435,7 +436,7 @@ export class Weather {
 
   /** Weather in the air, over everything: mist banks, rain or snow, embers.
    *  Low graphics keeps a thinner rain and snow and skips the rest. */
-  drawAir(ctx, ox, oy, vw, vh, t, dt, low, sprites = null) {
+  drawAir(ctx, ox, oy, vw, vh, t, dt, low, sprites = null, effects = null) {
     const s = this.state;
     // A thinner foreground veil. The denser banks have already been drawn
     // on the terrain behind the buildings and characters.
@@ -455,8 +456,8 @@ export class Weather {
       }
     }
     const move = s.calm ? 0 : dt, clock = s.calm ? 0 : t;
-    this._rain(ctx, vw, vh, move, low, clock);
-    this._snow(ctx, vw, vh, clock, move, low);
+    this._rain(ctx, vw, vh, move, low, clock, effects);
+    this._snow(ctx, vw, vh, clock, move, low, effects);
     if (!low) this._embersDraw(ctx, vw, vh, clock, move, sprites);
   }
 
@@ -504,7 +505,7 @@ export class Weather {
     g.globalAlpha = 1;
   }
 
-  _rain(ctx, vw, vh, dt, low, t = 0) {
+  _rain(ctx, vw, vh, dt, low, t = 0, effects = null) {
     const s = this.state, drops = this._drops, random = this._visualRand;
     const small = this.small(), bands = low || small ? LIGHT_RAIN : FULL_RAIN;
     const want = Math.round((low ? RAIN_CAP_LOW : RAIN_CAP) * (small ? 0.5 : 1) * s.rain * Math.min(1.4, (vw * vh) / (1100 * 620)) * this._detail);
@@ -514,6 +515,7 @@ export class Weather {
     const gust = Math.sin(t * 0.0017) * 0.045 + Math.sin(t * 0.0042) * 0.025;
     const slant = 0.2 + s.storm * 0.23 + gust * (0.22 + s.storm);
     const len = 15 + s.storm * 8, fall = 0.93 + s.storm * 0.35;
+    const instanced = want >= 36 && effects?.prepare(want, vw, vh);
     ctx.save();
     ctx.lineCap = 'round'; ctx.strokeStyle = '#e3f2ff';
     for (let z = 0; z < bands.length; z++) {
@@ -528,6 +530,20 @@ export class Weather {
           d.y = -10 - random() * 40; d.x = random() * (vw + 80);
         }
         const l = len * d.v * band.length;
+        if (instanced) {
+          const dx = slant * l * .5, dy = -.5 * l, r = band.width * .7;
+          effects.mark(d.x + dx, d.y + dy, r, slant * r, dx, dy, 1, RAIN_RGB, ctx.globalAlpha);
+        } else {
+          ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + slant * l, d.y - l);
+        }
+      }
+      if (!instanced) ctx.stroke();
+    }
+    // The positions already advanced. Use the same ones on context loss.
+    if (instanced && !effects.paint(ctx, vw, vh)) {
+      ctx.beginPath();
+      for (const d of drops) {
+        const l = len * d.v;
         ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + slant * l, d.y - l);
       }
       ctx.stroke();
@@ -535,12 +551,13 @@ export class Weather {
     ctx.restore();
   }
 
-  _snow(ctx, vw, vh, t, dt, low) {
+  _snow(ctx, vw, vh, t, dt, low, effects = null) {
     const s = this.state, fl = this._flakes, random = this._visualRand;
     const want = Math.round((low ? SNOW_CAP / 3 : SNOW_CAP) * s.snow * this._detail);
     while (fl.length < want) fl.push({ x: random() * vw, y: random() * vh, v: 0.6 + random() * 0.8, p: random() * 6 });
     if (fl.length > want) fl.length = want;
     if (!fl.length) return;
+    const instanced = want >= 36 && effects?.prepare(want, vw, vh);
     ctx.save();
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.beginPath();
@@ -548,9 +565,15 @@ export class Weather {
       f.y += 0.035 * f.v * dt; f.x += Math.sin(t * 0.0012 + f.p) * 0.02 * dt;
       if (f.y > vh + 4) { f.y = -4; f.x = random() * vw; }
       const r = 1 + f.v;
-      ctx.moveTo(f.x + r, f.y); ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+      if (instanced) effects.mark(f.x, f.y, r, 0, 0, r, 0, SNOW_RGB, .85);
     }
-    ctx.fill();
+    if (!instanced || !effects.paint(ctx, vw, vh)) {
+      for (const f of fl) {
+        const r = 1 + f.v;
+        ctx.moveTo(f.x + r, f.y); ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
     ctx.restore();
   }
 

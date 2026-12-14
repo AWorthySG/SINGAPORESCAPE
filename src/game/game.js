@@ -58,6 +58,7 @@ import { Skills, xpText } from './skillset.js';
 import { Inventory } from './inventory.js';
 import { Equipment, canDualWield, canDualPair, takesMainHand, EQUIP_SLOTS, isTackleBox, isTwoHanded, offhandBlocked, takesQuiver, starterOffhand, corsairParang, CORSAIR_PARANG_OFFHAND } from './equipment.js';
 import { Bank } from './bank.js';
+import { trainingTick, trainingYield } from './training.js';
 import { Player, STICK_DEAD } from './player.js';
 import { NPC, CHAMPION_XP_MULT, DISTANT_IDLE_TICKS, WANDER_VIEW, naturalSpawn, npcMovementCfg } from './npc.js';
 import { NpcIndex } from './npcindex.js';
@@ -538,11 +539,14 @@ export const STALL_STUN_TICKS = 3;   // caught at a stall: stunned this long
 const KS_TICKS = 12;
 
 export class Game {
-  constructor({ layout = 'legacy', wildTrees = true } = {}) {
+  constructor(options = {}) {
     this.bus = new EventBus();
-    const authored = buildWorld();
+    this._createWorld(options);
+  }
+
+  _createWorld({ layout = 'legacy', wildTrees = true, island = null } = {}) {
     const isGeographic = layout === 'singapore';
-    const data = isGeographic ? addArena(geographicWorld(authored), geographicTile) : addArena(authored);
+    const data = isGeographic ? addArena(island || geographicWorld(buildWorld()), geographicTile) : addArena(buildWorld());
     if (!isGeographic) arrangeMining(data, { portSites: PORT_SITES });
     placeNewGroves(data);
     placeNewMinerals(data);
@@ -1527,6 +1531,9 @@ export class Game {
   // ---------------- Game tick (600ms) ----------------
   doTick() {
     this.tickCount++;
+    if (this.trainingPlan?.active || this.trainingRetreat || (this.trainingSafety && this.autoBattle)) {
+      this._autoRun(() => trainingTick(this));
+    }
     tickWarmth(this);   // standing near a fire warms you (bonfire.js)
     this._tickBossEffects();
     this._tickKnowledgeStrike();
@@ -1766,12 +1773,16 @@ export class Game {
       case 'woodcut': return this._tickContinuous(a, a.obj, () => resolveWoodcut(this, a));
       case 'mine': return this._tickContinuous(a, a.obj, () => resolveMine(this, a));
       case 'raincap': return this._tickArrival(a, a.obj, true, () => gatherRaincaps(this), 'gather:forage');
-      case 'fish': return this._tickContinuous(a, a.obj, () => resolveFish(this, a));
+      case 'fish': return this._tickContinuous(a, a.obj, () =>
+        (a.planRemaining == null || a.planRemaining-- > 0) && resolveFish(this, a));
       case 'forage': case 'garden': case 'reclaim': return this._tickContinuous(a, a.obj, () => resolveForage(this, a));
       // Making is instant too, like smelting: the whole batch (and with "Do all"
       // every recipe after it) at once, each item still its own roll (autoprocess.js).
       case 'cook': case 'cookdish': case 'smith': case 'craft': case 'recipe':
-        return this._tickContinuous(a, a.obj, () => makeBatch(this, a, (x) => runSkillAction(this, x, () => MAKE_RESOLVE[x.type](this, x))));
+        // A quick-roll perk can call the resolver twice. Training plans only
+        // authorise the runs in the order, even when extra materials exist.
+        return this._tickContinuous(a, a.obj, () => makeBatch(this, a, (x) => runSkillAction(this, x, () =>
+          (x.planRemaining == null || x.planRemaining-- > 0) && MAKE_RESOLVE[x.type](this, x))));
       // Smelting is instant: the whole batch at once, and with "Smelt all" every
       // kind of bar your ores allow, one after another in the same moment.
       case 'smelt': return this._tickContinuous(a, a.obj, () => batched(this, () => {   // the bag and XP told once (autoprocess.js)
@@ -1791,7 +1802,8 @@ export class Game {
         if (made) this.bus.emit('sfx', 'make:smelting');
         return false;
       }));
-      case 'hunt': return this._tickContinuous(a, a.obj, () => resolveHunt(this, a));
+      case 'hunt': return this._tickContinuous(a, a.obj, () =>
+        (a.planRemaining == null || a.planRemaining-- > 0) && resolveHunt(this, a));
       case 'dive': return this._tickContinuous(a, a.obj, () => resolveDive(this, a));   // with a pause for air (diving.js)
       case 'excavate': return this._tickContinuous(a, a.obj, () => resolveExcavate(this, a));   // (archaeology.js)
       case 'restoremenu': return this._tickArrival(a, a.obj, true, () => this.ui?.openRecipeMenu('archaeology', a.obj), 'interact:workbench');
@@ -1958,6 +1970,7 @@ export class Game {
         this.msg(`Level bonus · +1 ${name}`, 'game', { kind: 'gather', name, quantity: 1 });
       }
       const after = this._bagCounts();
+      if (this.trainingPlan?.active) trainingYield(this, a, before, after);
       if (a.type === 'fish') {
         for (const { id } of obj.def.catches || []) recordFishHaul(this, id, (after.get(id) || 0) - (before.get(id) || 0));
       }
@@ -6968,6 +6981,9 @@ export class Game {
   }
 
   _autoSwitchFight(tgt) {
+    // Hold the chosen boss through ordinary retargets. Emergency retreats
+    // and healer mechanics run before this point and keep their priority.
+    if (this.worldSelection?.locked && this.selectedWorldTarget()?.ref === tgt) return false;
     const p = this.player;
     const range = this.attackRange();
     const distance = (n) => chebyshev(p.x, p.y, n.x, n.y);
@@ -7926,7 +7942,7 @@ export class Game {
       // A second thumb may have selected a target between the first stick
       // movement and this frame. Keep it, without starting any interaction.
       if (this.worldSelection?.whileSteering) this.worldSelection.whileSteering = false;
-      else this.worldSelection = null;
+      else if (!this.worldSelection?.locked) this.worldSelection = null;
       this._stopOnAttackRelease = false;
       this._autoLife = null;   // steering away ends any auto gather loop
       this.autoGatherBest = null;   // ...and "the best you can" (a Life skills shortcut)
@@ -9953,7 +9969,12 @@ export class Game {
     if (!selection) return null;
     const { ref, kind } = selection;
     const p = this.player;
+    // Event bosses can be removed from the roster without dying. Recheck
+    // membership only on a fresh tick, never for each paint or HUD label.
+    const missing = selection.locked && selection.tick !== this.tickCount && !this.nearbyNpcs().includes(ref);
+    if (selection.locked) selection.tick = this.tickCount;
     if (!p.alive || chebyshev(p.x, p.y, ref.x, ref.y) > 12
+        || (selection.locked && (missing || !this.touchControls?.lockBoss || !ref.attackable || ref.ally || ref.temporaryAlly))
         || (kind === 'npc' ? !ref.alive : ref.depleted || this.world.objectAt(ref.x, ref.y) !== ref)) {
       this.worldSelection = null;
       return null;
@@ -9963,7 +9984,8 @@ export class Game {
 
   _pulseAction(target) {
     this.actionPulse = { ...target, at: this.playMs };
-    this.worldSelection = null;
+    if (!this.worldSelection?.locked || target.ref !== this.worldSelection.ref) this.worldSelection = null;
+    else this.worldSelection.at = this.playMs;
     this.ui?.onDirectInput?.();
   }
 
@@ -10212,19 +10234,28 @@ export class Game {
   // ---------------- Input entrypoints ----------------
   /** Match the upright picture on either side of its tile, or above where the
    *  old one-row allowance ends. Closer pictures cover the ones behind them. */
-  _projectedWorldTarget(x, y, tx, ty, near) {
+  _projectedWorldTarget(x, y, tx, ty, near, contacts = null) {
     const world = this.world, cam = this.camera, pj = cam.proj();
     const art = {};
     let picked, front = -Infinity, nearest = Infinity;
-    const hitDistance = (cx, cy, row, w, h, foot, rise = 0) => {
+    const hitDistance = (cx, cy, row, w, h, foot, rise = 0, kind, ref) => {
       const p = cam.worldToScreen(cx, row);
       const scale = cam.zoom * (pj ? rowScaleRel(pj, row - cam.cy) : 1);
       const bottom = p.y + (cy + foot - row) * scale * (1 + rise);
       const across = Math.abs(x - p.x);
+      if (contacts) {
+        // CSS pixels keep tiny fish and nodes easy to tap at any zoom.
+        // Preserve the exact mouse bounds and the actual tilted art centre.
+        const hw = w * scale / 2, hh = h * scale * (1 + rise) / 2;
+        const vertical = Math.abs(y - bottom + hh);
+        if (across > Math.max(hw + 3, 22) || vertical > Math.max(hh + 3, 22)) return Infinity;
+        if (kind) contacts.push({ kind, ref, score: Math.hypot(across / Math.max(hw, 22), vertical / Math.max(hh, 22)) });
+        return across;
+      }
       return across > w * scale / 2 || y < bottom - h * scale * (1 + rise) || y > bottom ? Infinity : across;
     };
     const hit = (kind, ref, cx, cy, row, depth, w, h, foot, rise = 0) => {
-      const across = hitDistance(cx, cy, row, w, h, foot, rise);
+      const across = hitDistance(cx, cy, row, w, h, foot, rise, kind, ref);
       if (across === Infinity) return;
       if (depth < front || (depth === front && across >= nearest)) return;
       picked = { kind, ref }; front = depth; nearest = across;
@@ -10232,8 +10263,8 @@ export class Game {
     const objectHit = (o, outside = false) => {
       if (!o.def.verb || o.depleted) return;
       const fit = worldArtMax(o, this.playMs);
-      if (!fit) return;
-      const [mw, mh, mf] = fit;
+      if (!fit && !contacts) return;
+      const [mw, mh, mf] = fit || [TILE, TILE, TILE / 2];
       const columns = o.def.footprint?.[0] || 1;
       const cx = (o.x + columns / 2) * TILE;
       const lift = o.def.footprint ? 0 : tileLift(world.relief, o.x, o.y);
@@ -10242,7 +10273,7 @@ export class Game {
       const row = depth + 12 - lift;
       // Check maximum bounds before asking for art at an off-screen stop.
       if (outside && hitDistance(cx, cy, row, mw, mh, mf, rise) === Infinity) return;
-      const box = worldArtBox(o, this.playMs, art, true);
+      const box = fit && worldArtBox(o, this.playMs, art, true);
       hit('obj', o, cx + (box?.offsetX || 0), cy, row, depth, box?.w ?? mw, box?.h ?? Math.min(mh, mw * 2), box?.foot ?? mf, rise);
     };
     const left = tx - 5, top = ty - 2, right = tx + 3, bottom = ty + 6;
@@ -10271,6 +10302,23 @@ export class Game {
     return picked;
   }
 
+  // A touch menu may outlive a creature or resource. Never apply the old
+  // button to a different object that has since occupied the same tile.
+  selectTouchTarget({ kind, ref }) {
+    if (!this.player.alive || this.ui?.modal || chebyshev(this.player.x, this.player.y, ref.x, ref.y) > 12) return false;
+    if (kind === 'npc') {
+      if (!ref.alive || ref.ally || ref.temporaryAlly || !this.nearbyNpcs().includes(ref)) return false;
+    } else if (kind !== 'obj' || !ref.def.verb || ref.depleted || this.world.objectAt(ref.x, ref.y) !== ref) return false;
+    const locked = !!(this.touchControls?.lockBoss && kind === 'npc' && ref.attackable && (ref.def.boss || ref.worldBoss));
+    const whileSteering = !this._driving && Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD;
+    this.worldSelection = { kind, ref, locked, at: this.playMs, whileSteering };
+    this.actionPulse = null;
+    this.updateHover();
+    this.ui?.onDirectInput?.();
+    this.ui?.haptics?.play('press');
+    return true;
+  }
+
   // Selection is separate from activation. A second thumb can pick a target
   // without taking control from the stick or immediately attacking it.
   onLeftClick(x, y, touch = false) {
@@ -10286,6 +10334,10 @@ export class Game {
     }
     const { x: tx, y: ty } = this.camera.screenToTile(x, y, this.world.relief);
     if (!this.world.inBounds(tx, ty)) { if (!steering) this.ui?.readWayfindingAt?.(x, y); return; }
+    if (touch && this.ui?.touchTargeting?.begin) {
+      this.ui.touchTargeting.begin(x, y, tx, ty, steering);
+      return;
+    }
     const near = this.nearbyNpcs();
     const at = (row) => {
       if (!this.world.inBounds(tx, row)) return null;
@@ -10309,7 +10361,14 @@ export class Game {
     if (steering) return;
     // The larger touch target still helps on open ground around a sign, but
     // yields to the shopkeeper or workbench the player actually tapped.
-    if (this.ui?.readWayfindingAt?.(x, y) || !touch || !this.touchControls?.tapToMove) return;
+    if (this.ui?.readWayfindingAt?.(x, y) || !touch) return;
+    this.walkOnTap(tx, ty);
+  }
+
+  walkOnTap(tx, ty) {
+    if (!this.touchControls?.tapToMove || !this.player.alive || this.ui?.modal || this._driving ||
+        Math.hypot(this.moveInput.x, this.moveInput.y) >= STICK_DEAD) return;
+    const near = this.nearbyNpcs();
     if (this.playerStun > 0 || this.playerRoot > 0 || this._dodging || this._classStepActive()
         || this.world.isBlocked(tx, ty) || this.world.objectAt(tx, ty)
         || near.some(n => n.alive && n.x === tx && n.y === ty)) return;

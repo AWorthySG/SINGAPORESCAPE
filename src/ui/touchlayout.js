@@ -12,6 +12,7 @@ const clamp = (value, min, max, fallback) => Number.isFinite(value) ? Math.max(m
 const preferences = (layout) => ({
   leftHanded: layout?.leftHanded === true,
   tapToMove: layout?.tapToMove === true,
+  ...(layout?.lockBoss === true ? { lockBoss: true } : {}),
   ...(layout?.fixedStick === true ? { fixedStick: true } : {}),
   combatLift: clamp(layout?.combatLift, 0, 112, 0),
   sensitivity: clamp(layout?.sensitivity, 65, 160, 100),
@@ -142,22 +143,35 @@ export function installTouchLayout(ui) {
     }
     return frame;
   };
+  // A HUD preset may mirror the controls without replacing the player's
+  // joystick sensitivity or saved thumb positions in either orientation.
+  let handOverride;
   const apply = () => {
     const mode = modeNow();
     ui.game.touchControls = preferences(layouts[mode]);
+    const mirrored = typeof handOverride === 'boolean' && ui.game.touchControls.leftHanded !== handOverride;
+    if (mirrored) ui.game.touchControls.leftHanded = handOverride;
     root.classList.toggle('left-handed', ui.game.touchControls.leftHanded);
-    root.classList.toggle('custom-touch-layout', !!layouts[mode]);
-    if (!layouts[mode]) return;
-    const frame = frameFor(mode);
+    root.classList.toggle('custom-touch-layout', !!layouts[mode] || mirrored);
+    if (!layouts[mode] && !mirrored) return;
+    const frame = frameFor(mode, ui.game.touchControls.leftHanded);
     const lift = placeCombat(frame, ui.game.touchControls.combatLift);
     root.style.setProperty('--ctl-combat-lift', lift + 'px');
-    const layout = fitTouchLayout(layouts[mode], frame);
+    const source = layouts[mode] || frame.defaults;
+    const layout = fitTouchLayout(mirrored && layouts[mode]
+      ? { ...source, stick: { ...source.stick, x: 100 - source.stick.x } } : source, frame);
     for (const key of CONTROLS) {
       root.style.setProperty(`--ctl-${key}-x`, `${layout[key].x}%`);
       root.style.setProperty(`--ctl-${key}-y`, `${layout[key].y}%`);
       root.style.setProperty(`--ctl-${key}-size`, `${layout[key].size}px`);
     }
     root.classList.toggle('custom-quick-up', layout.quick.y > 54);
+  };
+  ui.savedTouchHand = mode => !!layouts[mode]?.leftHanded;
+  ui.setHudHandedness = left => {
+    if (handOverride === left) return;
+    handOverride = left;
+    apply();
   };
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(layouts)); } catch { /* usable for this visit */ }
@@ -189,6 +203,8 @@ export function installTouchLayout(ui) {
           <p>Steer with your ${options.leftHanded ? 'right' : 'left'} thumb. Tap a target with your other thumb, then use Attack or Interact.</p>
           <label class="layout-move"><input type="checkbox" ${options.tapToMove ? 'checked' : ''}> Tap empty ground to walk</label>
           <label class="layout-move"><input type="checkbox" class="layout-floating" ${options.fixedStick ? '' : 'checked'}> Centre the joystick under my thumb</label>
+          <label class="layout-move"><input type="checkbox" class="layout-boss" ${options.lockBoss ? 'checked' : ''}> Lock selected bosses while moving and attacking</label>
+          <p>Hold to inspect a target. Drag between targets and lift to choose. Tap empty ground or choose another target to release the lock.</p>
           <p>Drag Move or Quick Actions anywhere there is space. Slide Combat up or down to bring the buttons within reach.</p>
           <div class="layout-preview ${mode}" aria-hidden="true"></div>
           <div class="field-list layout-fields">
@@ -219,6 +235,7 @@ export function installTouchLayout(ui) {
         const fields = panel.querySelector('.layout-fields');
         panel.querySelector('.layout-move input').onchange = e => { options.tapToMove = e.target.checked; };
         panel.querySelector('.layout-floating').onchange = e => { options.fixedStick = !e.target.checked; };
+        panel.querySelector('.layout-boss').onchange = e => { options.lockBoss = e.target.checked; };
         panel.querySelectorAll('.layout-hands button').forEach((button, index) => {
           const leftHanded = index === 1;
           button.setAttribute('aria-pressed', String(options.leftHanded === leftHanded));

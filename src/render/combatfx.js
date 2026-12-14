@@ -581,11 +581,21 @@ export class CombatFx {
   }
 
   // ---------------- Drawing ----------------
-  draw(ctx, ox, oy, pj = null, detail = !this.low, calm = false) {
+  draw(ctx, ox, oy, pj = null, detail = !this.low, calm = false, crowded = false) {
     if (!this.live) return;
+    const overlap = crowded && this.live > 24 ? (this._overlap ||= new Map()) : null;
+    overlap?.clear();
     for (let i = 0; i < this.live; i++) {
       const s = this.slots[i];
       if (s.delay > 0 || s.fresh) continue;
+      // Merge the decorative core of a burst when several identical effects
+      // cover one another. Never remove a trajectory, ring or level ribbon.
+      if (overlap && (s.k === GLOW || s.k === CLOUD || s.k === SPARK || s.k === DOT)) {
+        const key = Math.floor(s.x / 8) * 65536 + Math.floor(s.y / 8) * 32 + s.k;
+        const count = overlap.get(key) || 0;
+        if (count >= (s.k === GLOW || s.k === CLOUD ? 1 : 3)) continue;
+        overlap.set(key, count + 1);
+      }
       if (pj) applyRow(ctx, pj, s.y - oy);   // the depth view: at its row (the caller puts it back)
       const t = 1 - s.life / s.max, fade = 1 - t;
       const x = s.x - ox, y = s.y - oy;

@@ -29,3 +29,23 @@
 #game-root #settings-panel .set-pack-keep p { flex: 1 1 175px; }
 #game-root #settings-panel .set-pack-keep button { flex: 1 1 155px; }
 #game-root #settings-panel .set-pack-space:empty { display: none; }
+
+#game-root .set-pack-tier {
+  display: grid;
+  gap: 5px;
+  margin-block: 8px;
+  font-weight: 900;
+  color: #1f4a4f;
+}
+#game-root .set-pack-tier select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 2px solid #14202b;
+  color: #14202b;
+  background: #fffaf0;
+  font: inherit;
+}
+#game-root[aria-busy="true"] { cursor: progress; }

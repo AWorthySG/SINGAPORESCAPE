@@ -103,20 +103,28 @@ export function writeContentPack(out, maxPartBytes = 4 * 1024 * 1024) {
   const isCore = (url) => PACK_CORE.test(url) || PACK_ROOT_ART.has(url.slice('assets/'.length));
   paths.sort();
   const core = paths.filter(isCore);
-  const files = [...core, ...paths.filter((url) => !isCore(url))].map((url, index) => {
+  // Each pack is an exact prefix ending at a verified part boundary.
+  // Standard carries the world and creatures. The full pack adds the
+  // individual rig parts, catalogue artwork, story scenes and sound.
+  const worldArt = path => /^assets\/(?:creatures\/(?:species|bosses|townsfolk|pets)\/(?!rig\/)|world\/|maps\/|places\/|fx\/)/.test(path);
+  const rest = paths.filter(path => !isCore(path));
+  const standard = [...core, ...rest.filter(worldArt)];
+  let worldBytes = 0;
+  const files = [...standard, ...rest.filter(path => !worldArt(path))].map((url, index) => {
     const body = readFileSync(join(out, url));
-    if (index === core.length || partBytes + body.length > maxPartBytes) flushPart();
+    if (index === core.length || index === standard.length || partBytes + body.length > maxPartBytes) flushPart();
     pending.push(body);
     partBytes += body.length;
     bytes += body.length;
+    if (index < standard.length) worldBytes += body.length;
     if (index < core.length) coreBytes += body.length;
     hash.update(url).update('\0').update(String(body.length)).update('\0').update(body);
     return { url, bytes: body.length, hash: createHash('sha256').update(body).digest('hex') };
   });
   flushPart();
   const version = hash.digest('hex');
-  writeFileSync(join(out, 'content-pack.json'), JSON.stringify({ version, bytes, coreBytes, fileCount: files.length }));
-  writeFileSync(join(out, 'content-pack-files.json'), JSON.stringify({ version, bytes, coreBytes, files, parts }));
+  writeFileSync(join(out, 'content-pack.json'), JSON.stringify({ version, bytes, coreBytes, worldBytes, fileCount: files.length }));
+  writeFileSync(join(out, 'content-pack-files.json'), JSON.stringify({ version, bytes, coreBytes, worldBytes, files, parts }));
   return version;
 }
 
@@ -151,10 +159,17 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
     workers[file.slice(0, file.lastIndexOf('-'))] = 'workers/' + file;
   }
 
+  let island = null;
+  if (assets) {
+    const run = spawnSync(process.execPath, ['tools/prepare-island.mjs', out], { cwd: ROOT, encoding: 'utf8' });
+    if (run.status === 0) island = JSON.parse(run.stdout);
+    else log('Keeping the built-in island generator: ' + (run.stderr || run.error));
+  }
   // 1. JavaScript: one entry, split only where the source already loads lazily.
   const meta = join(out, '.esbuild-meta.json');
   esbuild(['src/main.js', '--bundle', '--format=esm', '--splitting', '--minify', '--sourcemap',
     '--define:__AWA_WORKERS__=' + JSON.stringify(workers),
+    '--define:__AWA_ISLAND__=' + JSON.stringify(island),
     '--legal-comments=none', '--log-level=warning', `--outdir=${join(out, 'js')}`,
     '--entry-names=[name]-[hash]', '--chunk-names=chunk-[hash]', `--metafile=${meta}`]);
   const outputs = JSON.parse(readFileSync(meta, 'utf8')).outputs;
@@ -216,7 +231,7 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
     .replace("'src/main.js'", [entry, ...eager, ...Object.values(workers), cssFile].map((f) => `'${f}'`).join(', '));
   if (list.includes('src/')) throw new Error('sw.js CORE list still names src/ files');
   sw = sw.replace(core[0], list).replace(PACK_VERSION_MARKER, packVersion);
-  const published = [entry, ...scripts.filter(file => file !== entry), ...Object.values(workers), cssFile];
+  const published = [entry, ...(island ? [island.path] : []), ...scripts.filter(file => file !== entry), ...Object.values(workers), cssFile];
   sw = sw.replace('const RELEASE_FILES = [];', 'const RELEASE_FILES = ' + JSON.stringify(published) + ';');
   writeFileSync(join(out, 'sw.js'), sw);
 
