@@ -1,0 +1,29 @@
+name: Encounter loot review
+on:
+  push:
+    branches: [codex/encounter-loot-audit]
+permissions:
+  contents: read
+jobs:
+  loot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compare encounters to the current progression
+        run: |
+          node --input-type=module <<'JS'
+          import { ALL_BOSS_IDS, NPCS } from './src/data/npcs.js';
+          import { encounterSignatureDrops } from './src/data/fieldEncounters.js';
+          import { authoredSigDropsFor } from './src/data/bossWeapons.js';
+          import { minimumDropLevel } from './src/data/dropEquipment.js';
+          for (const id of ALL_BOSS_IDS) {
+            const {level, tierLevel, zone} = NPCS[id];
+            if (tierLevel < 100) console.log(id, level, tierLevel, zone, encounterSignatureDrops(id).length, authoredSigDropsFor(id).map(d=>minimumDropLevel(d.id,true)));
+          }
+          JS
+          node --test tests/encounter-loot-audit.test.mjs tests/class-equipment.test.mjs tests/champion-*.test.mjs tests/boss-rewards.test.mjs
