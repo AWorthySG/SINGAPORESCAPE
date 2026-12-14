@@ -23,6 +23,7 @@ import { paintHeritageTiles } from './heritagewalk.js';
 import { paintDiveShoreTiles } from './diveart.js';
 import { GroundTouch } from './groundtouch.js';
 import { foliageKind } from './foliage.js';
+import { resourceLook } from './resourceLooks.js';
 import { bendReflection, shoreReflections, waterBelow, WaterDepth } from './waterdepth.js';
 import { districtFade, hasTransitDivider, isTransitRoad, TRANSIT_DISTRICT as TRANSIT, TRANSIT_DIVIDER } from './district-ground.js';
 import { regionalGroundColour, regionalGroundProfile, regionalShoreStyle } from './region-ground.js';
@@ -918,7 +919,10 @@ export function shadowPlan(world, tx0, ty0, tx1, ty1) {
       const kind = shadowKind(o);
       if (!kind) continue;
       const [rx, ry, dy, a] = SHADOW[kind];
-      out.push({ kind, x, y, cx: x * TILE + TILE / 2, cy: y * TILE + TILE / 2 + dy, rx, ry, a, ao: OCCLUDERS.has(kind) });
+      // Ground chunks outlive a harvest. Keep the same footprint even
+      // if the chunk is baked while the tree is a stump.
+      const width = resourceLook(o, true)?.sx ?? 1;
+      out.push({ kind, x, y, cx: x * TILE + TILE / 2, cy: y * TILE + TILE / 2 + dy, rx: rx * width, ry, a, ao: OCCLUDERS.has(kind) });
     }
   }
   return out;

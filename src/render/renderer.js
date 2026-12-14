@@ -108,6 +108,7 @@ import { MAX_LEVEL, RELIEF_STEP, tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
 import { arrivalGroundOrigin, IslandGround } from './island-ground.js';
 import { foliageKind } from './foliage.js';
+import { resourceLook } from './resourceLooks.js';
 import { IslandWater } from './island-water.js';
 import { ISLAND_WATER_DROP } from './island-mesh.js';
 import { drawGroundMarks } from './groundmarks.js';
@@ -3055,7 +3056,7 @@ export class Renderer {
       const alpha = objectLabelAlpha(game, o, mode);
       if (alpha <= 0) continue;
       this._overheadRow(cy + (rock?.foot ?? 13));
-      const yy = cy + (rock?.labelY ?? (t === 'tree' ? -30 : -16));
+      const yy = cy + (rock?.labelY ?? (t === 'tree' ? 15 - 45 * (resourceLook(o)?.sy ?? 1) : -16));
       const focused = game.hover?.obj === o || game.player.action?.obj === o;
       const pill = namePill(ctx, o.def.label, focused ? `${t}Focus` : t, this._pillRes);
       const hw = pill.w / 2 + 1, hh = (pill.h + 1) / 2;
@@ -3595,7 +3596,7 @@ export class Renderer {
     const midY = o.y * TILE + TILE / 2 - oy;
     const label = rock && objectLabelAlpha(game, o, labelMode(game)) > 0;
     const cy = rock ? midY + (label ? rock.labelY - 22 : rock.progressY)
-      : o.y * TILE - oy - (o.def.type === 'tree' ? 26 : 4);
+      : o.y * TILE - oy - (o.def.type === 'tree' ? 26 + 57 * ((resourceLook(o)?.sy ?? 1) - 1) : 4);
     ctx.save();
     if (this._pj) applyRow(ctx, this._pj, midY + (rock?.foot ?? 13));
     if (this._gatherRows?.length) {

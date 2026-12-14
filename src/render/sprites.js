@@ -6,6 +6,7 @@ import { SHOPFRONTS } from './shopfronts.js';
 import { drawStreetArt } from './streetArt.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
 import { drawFoliage, foliageArt, foliageKind, FOLIAGE_BASE_PIXELS } from './foliage.js';
+import { resourceBounds, resourceLook, tileHash } from './resourceLooks.js';
 import { rasterDensity } from './raster.js';
 import { fireScale } from '../game/bonfire.js';   // bonfires are drawn bigger
 import { TURN_MS } from '../game/character.js';
@@ -3447,6 +3448,10 @@ function readyWorldArtKey(obj, key) {
   return null;
 }
 export const worldArt = () => new Set(Object.keys(WORLD_ART));
+function worldLook(obj) {
+  return obj.def.type === 'scenery' && BED_LOOKS[obj.objId] ? bedLook(obj) : resourceLook(obj);
+}
+
 /** A world object's painted picture fitted to its box ({ img, w, h, foot }),
  *  for the depth view's cast shadows (depthview.js); null while it loads or headless. */
 export function worldArtBox(obj, time = 0, out = {}, picking = false) {
@@ -3454,10 +3459,10 @@ export function worldArtBox(obj, time = 0, out = {}, picking = false) {
   const img = key && worldImage(key);
   if (!readyArt(img)) return null;
   const [mw, mh, foot] = WORLD_ART[key], frame = WORLD_ART_FRAMES[key];
-  const look = obj.def.type === 'scenery' && BED_LOOKS[obj.objId] ? bedLook(obj) : null;
+  const look = worldLook(obj);
   const width = frame?.[2] ?? img.naturalWidth, height = frame?.[3] ?? img.naturalHeight;
   const s = Math.min(mw / width, mh / height) * (look?.s ?? 1);
-  out.img = img; out.w = width * s; out.h = height * s; out.foot = foot;
+  out.img = img; out.w = width * s * (look?.sx ?? 1); out.h = height * s * (look?.sy ?? 1); out.foot = foot;
   if (obj.def.type === 'transport') out.roofMounts = MRT_ROOF_MOUNTS[key];
   out.offsetX = 0;
   if (obj.def.type === 'orchid') {
@@ -3472,6 +3477,11 @@ export function worldArtBox(obj, time = 0, out = {}, picking = false) {
     }
   }
   out.flip = !!look?.flip;
+  if (obj.def.type === 'rock') {
+    const rock = rockLayout(obj, img);
+    out.w = rock.width; out.h = rock.height; out.foot = rock.foot;
+    out.offsetX = rock.dx; out.flip = !!(rock.seed >>> 31);
+  }
   out.submerged = rootWaterDepth(obj);
   return out;
 }
@@ -3482,7 +3492,7 @@ export function worldArtMax(obj, time = 0) {
   if (obj.def?.type === 'reclaim') return [40, 42, 14];
   if (obj.def?.type === 'foodcounter') return obj.compact ? [80, 58, 12] : [102, 74, 12];
   const key = worldArtKey(obj, time);
-  return (key && WORLD_ART[key]) || null;
+  return resourceBounds(obj, (key && WORLD_ART[key]) || null);
 }
 /** Draw a world picture by its key, standing on (cx, footY), fitted to its box.
  *  False while it is still loading (or headless), so the caller draws its own. */
@@ -3588,13 +3598,13 @@ function propShade(ctx, cx, cy, rx, ry, sprites) {
 function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend, smallRaster, closeFishing = false, sprites = null) {
   const [mw, mh, foot] = WORLD_ART[key], frame = WORLD_ART_FRAMES[key];
   const t = obj.def.type;
-  const look = t === 'scenery' && BED_LOOKS[obj.objId] ? bedLook(obj) : null;   // a flowerbed's own look
+  const look = worldLook(obj);
   // A bonfire (more logs on one fire, bonfire.js) stands bigger, from its base, as the drawn one did.
   const width = frame?.[2] ?? img.naturalWidth, height = frame?.[3] ?? img.naturalHeight;
   // Leave a channel of open water between adjacent spots. The fish, hit
   // areas and touch targets keep their usual size.
-  const s = Math.min((closeFishing ? 29 : mw) / width, mh / height) * (look ? look.s : 1) * (t === 'fire' ? fireScale(obj) : 1);
-  const w = width * s, h = height * s;
+  const s = Math.min((closeFishing ? 29 : mw) / width, mh / height) * (look?.s ?? 1) * (t === 'fire' ? fireScale(obj) : 1);
+  const w = width * s * (look?.sx ?? 1), h = height * s * (look?.sy ?? 1);
   const plant = foliageKind(obj);
   const depth = rootWaterDepth(obj);
   const waterY = cy + foot - h * depth;
@@ -3608,7 +3618,7 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   // Vary the thatch and the side of the pen with the trough. The animal
   // is drawn separately and still eats, and lays, in the same place.
   const hen = obj.objId === 'pen_hens';
-  if (hen && (Math.floor(obj.x / 2) + Math.floor(obj.y / 2)) % 2) {
+  if ((!plant && look?.flip) || (hen && (Math.floor(obj.x / 2) + Math.floor(obj.y / 2)) % 2)) {
     ctx.translate(2 * cx, 0); ctx.scale(-1, 1);
   }
   const tint = obj.def.backdrop ? 'saturate(.72) contrast(.88)' : (!EVENT_KEYS.has(key) && obj.def.tint) || look?.tint
@@ -3617,7 +3627,7 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   const cutout = worldCutout(img);
   img = (tint && 'filter' in ctx && tintedArt(img, tint, fishing)) || (fishing ? fishingWaterArt(cutout) : cutout);
   if (plant) {
-    img = foliageArt(img, smallRaster ? FOLIAGE_BASE_PIXELS : Math.max(w, h) * rasterDensity(ctx));
+    img = foliageArt(img, smallRaster ? FOLIAGE_BASE_PIXELS : Math.max(w, h) * rasterDensity(ctx), look?.crown);
     ctx.translate(cx, cy + foot);
     if (look?.flip) ctx.scale(-1, 1);
     drawFoliage(ctx, img, -w / 2, -h, w, h, look?.flip ? -bend : bend, upperAlpha, depth, sprites);
@@ -3625,13 +3635,21 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
     drawFoliage(ctx, img, cx - w / 2, cy + foot - h, w, h, 0, 1, depth);
   } else if (t === 'fishing') {
     // Fishing spots bob on the swell.
-    const bob = Math.sin(time * 0.003 + obj.x + obj.y * 0.7) * 1.2;
+    const bob = Math.sin(time * 0.003 + obj.x + obj.y * 0.7) * (look?.swell ?? 1.2);
     const x = cx - w / 2, y = cy + foot - h + bob;
     if (frame) ctx.drawImage(img, ...frame, x, y, w, h);
     else ctx.drawImage(img, x, y, w, h);
   } else {
     const x = cx - w / 2, y = cy + foot - h;
-    if (upperAlpha < 1) {
+    if (t === 'farm' && obj.crop && look) {
+      // Vary only the shoots above the soil. The lower half of each
+      // planted bed keeps the empty plot's exact ground line and size.
+      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      const top = Math.floor(ih / 2), base = height * s * (ih - top) / ih;
+      const split = cy + foot - base;
+      ctx.drawImage(img, 0, 0, iw, top, x, y, w, h - base);
+      ctx.drawImage(img, 0, top, iw, ih - top, x, split, w, base);
+    } else if (upperAlpha < 1) {
       sprites?.flush();
       drawLayeredObject(ctx, img, x, y, w, h, upperAlpha, 0.34);
     } else if (!sprites?.draw(img, x, y, w, h)) ctx.drawImage(img, x, y, w, h);
@@ -3745,7 +3763,13 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
   }
   const key = readyWorldArtKey(obj, worldArtKey(obj, time));
   const art = key && worldImage(key);
-  if (t === 'dig') return drawDigSite(ctx, obj, cx, cy, readyArt(art) ? art : null);
+  if (t === 'dig') {
+    ctx.save();
+    if (resourceLook(obj)?.flip) ctx.transform(-1, 0, 0, 1, 2 * cx, 0);
+    drawDigSite(ctx, obj, cx, cy, readyArt(art) ? art : null);
+    ctx.restore();
+    return;
+  }
   if (readyArt(art)) {
     const r = t === 'pen' || t === 'waupole' || t === 'birdhook' ? artRect(art, key, cx, cy) : null;
     if (t === 'birdhook') hookBird(ctx, obj, r, low ? 0 : time, false);   // behind the cage's bars
@@ -3766,6 +3790,17 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
   }
   sprites?.flush();   // procedural stand-in while the picture loads
   if (obj.def.footprint) return;   // a landmark has no drawn stand-in: it appears once its picture loads
+  const look = (t === 'tree' || obj.objId === 'forest_tree') && resourceLook(obj);
+  if (!look) return drawStandIn(ctx, obj, cx, cy, time, bend, smallRaster);
+  ctx.save();
+  ctx.translate(cx, cy + 12);
+  ctx.scale(look.flip ? -look.sx : look.sx, look.sy);
+  drawStandIn(ctx, obj, 0, -12, time, look.flip ? -bend : bend, smallRaster);
+  ctx.restore();
+}
+
+function drawStandIn(ctx, obj, cx, cy, time, bend, smallRaster) {
+  const t = obj.def.type;
   if (obj.waterRoots) {
     const level = obj.depleted ? 6 : 8, w = obj.depleted ? 30 : 46;
     drawRootWater(ctx, cx, cy + level, w);
@@ -3828,12 +3863,6 @@ export const FISH_FACING = {
   raw_gourami: 'left', raw_striped_mullet: 'left', raw_rabbitfish: 'left', raw_tiger_barb: 'left', raw_sand_whiting: 'left',
   raw_glass_perchlet: 'left', raw_empyrean_voidfin: 'left',
 };
-// A steady 0..1 for a tile and a salt: each spot's own beat.
-function tileHash(x, y, salt) {
-  let h = Math.imul((x * 374761393 + y * 668265263 + salt * 1442695041) | 0, 1274126177);
-  h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13;
-  return (h >>> 0) / 4294967296;
-}
 /**
  * Where the fish at the spot on tile (x, y) is at `time` (ms), from its
  * resting place: `dx` along, `lift` up (below 0 it is going under, and at

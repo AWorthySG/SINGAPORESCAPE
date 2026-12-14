@@ -1,5 +1,6 @@
 import { isDepthShop } from './streetdepth.js';
 import { worldArtBox, worldArtMax } from './sprites.js';
+import { resourceLook } from './resourceLooks.js';
 import { MONUMENT_ART_BOX, TILE } from '../config.js';
 import { tileLift } from '../game/relief.js';
 
@@ -194,7 +195,9 @@ export function hidesPoint(o, px, py) {
   if (!box) return false;
   const cx = o.x * TILE + TILE / 2, cy = o.y * TILE + TILE / 2;
   // Behind (north of) the base, within the picture's height and width.
-  return py < cy - 4 && py + 12 > cy - box[0] && Math.abs(px - cx) < box[1];
+  const look = resourceLook(o);
+  const height = look ? (box[0] + 15) * look.sy - 15 : box[0];
+  return py < cy - 4 && py + 12 > cy - height && Math.abs(px - cx) < box[1] * (look?.sx ?? 1);
 }
 
 /** Keeps the few objects near the player that are fading or swaying. */
