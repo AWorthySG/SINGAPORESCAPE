@@ -1,7 +1,6 @@
-import { combatDropChance } from './combatDrops.js';
+import { combatDropChance, lootUnlock } from './combatDrops.js';
 
-// Champions roll an accessory independently of ordinary loot. The Defence
-// required to wear it also sets the minimum monster level that can drop it.
+// The gear tier sets the minimum encounter level separately from Defence.
 export const CHAMPION_GEAR_DROP_CHANCE = combatDropChance(0.04);
 
 const BANDS = [
@@ -23,12 +22,12 @@ const BANDS = [
 ];
 
 export const CHAMPION_GEAR = BANDS.flatMap(({ pieces, ...band }) => pieces.map(([id, name, style, examine]) => ({
-  id, name, style, examine, minLevel: band.defenceLevel, ...band,
+  id, name, style, examine, minLevel: lootUnlock(band.defenceLevel), ...band,
 })));
 
 /** The band’s item IDs. Omit the mode to list every possible style reward. */
 export function championGearFor(level, mode = null) {
-  const band = BANDS.findLast(({ defenceLevel }) => level >= defenceLevel);
+  const band = BANDS.findLast(({ defenceLevel }) => level >= lootUnlock(defenceLevel));
   if (!band) return [];
   const style = mode === 'dance' ? 'melee' : mode;
   return band.pieces.filter(([, , st]) => style === null || st === style).map(([id]) => id);

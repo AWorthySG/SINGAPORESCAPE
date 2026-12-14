@@ -124,7 +124,8 @@ import { CROP_BY_SEED, cropFor, farmProgress, POTIONS, greenFingersChance } from
 import { autosave, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
 import { getShop } from '../data/shops.js';
-import { RARE_DROP_TABLE, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS, stretchLevel } from '../data/npcs.js';
+import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
+import { RARE_DROP_TABLE, rollRankLoot, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS, stretchLevel } from '../data/npcs.js';
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js';
 import { tickBossMechanics, mechAbilityUsed, mechAutoFight, inHazard } from './bossmech.js';
@@ -135,7 +136,7 @@ import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { rollBossReward } from '../data/bossRewards.js';
 import { recordTrophyClear } from './bossexchange.js';
-import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance, keepCombatDrop } from '../data/combatDrops.js';
+import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance, keepCombatDrop, lootTier } from '../data/combatDrops.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
 import { eligibleTasks, SLAYER_REWARDS, SLAYER_TASKS, SLAYER_HELM_DMG, slayerBuffs, slayerBuffText } from '../data/slayer.js';
@@ -440,31 +441,8 @@ const CLEAVE_WIDE = { '2h_sword': { around: 3, max: Infinity } };   // (was 10; 
 // A champion rolls its monster's ordinary loot this many times, alongside
 // its champion bones and its chances at accessories and wards.
 const CHAMPION_LOOT_KILLS = 30;
-// Monsters with a rank in their name (every form above the plain species, from
-// Wild up to Divine) are worth more loot: their drop table, rare-table chances
-// and upgrade stones roll this many times (a half is a 50% chance of one more).
-// Young monsters, the weaker form, stay at one roll like the plain species.
 export { CLASS_POWER, OPEN_WOUNDS, openWoundStacks };
-export const RANK_LOOT_ROLLS = { Wild: 1.5, Feral: 2, Elder: 2.5, Dire: 3, Ancient: 3.5, Mythic: 4, Primordial: 4.5, Eternal: 5, Celestial: 5.5, Divine: 6 };
-const _slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-/** A normal monster's rank word ('Elder', 'Dire'...), or '' for the plain
- *  species. Read against its family, so a species whose own name starts with a
- *  rank word ("Wild boar") isn't mistaken for a ranked form. */
-export function monsterRank(def) {
-  if (def?.fieldParent && !def.boss) def = getNpc(def.fieldParent);
-  if (typeof def?.lootRank === 'string') return def.lootRank;
-  if (!def?.family || !def.name || _slug(def.name) === def.family) return '';
-  return def.name.split(' ')[0];
-}
-/** Average loot rolls for a monster's rank (1 for none). */
-export function rankLootRolls(def) {
-  return RANK_LOOT_ROLLS[monsterRank(def)] || 1;
-}
-/** The whole number of rolls for one kill: the fraction is a chance of one more. */
-export function rollRankLoot(def, rand = Math.random) {
-  const r = rankLootRolls(def);
-  return Math.floor(r) + (rand() < r % 1 ? 1 : 0);
-}
+export { RANK_LOOT_ROLLS, monsterRank, rankLootRolls, rollRankLoot } from '../data/npcs.js';
 export { CHAMPION_WARD_CHANCE };
 
 // Every arrow shot is used up, and this share of the arrows shot into a
@@ -5433,9 +5411,16 @@ export class Game {
 
   rollDrops(npc, deferHighlight = false, { bonusLoot = false } = {}) {
     const def = npc.def;
-    // The encounter level controls equipment. The original area tier still
-    // controls quantities and rates. Rematches do not promote the boss's loot.
+    // Scaled rematches keep the encounter's original loot level. Named
+    // rewards have their own eligibility and never take a second rarity roll.
     const equipmentLevel = def.level ?? def.tierLevel ?? 1;
+    const tier = lootTier(equipmentLevel, def.boss);
+    const keepTableItem = (id) => minimumDropLevel(id, def.boss) <= equipmentLevel
+      && keepCombatDrop(id, Math.random, gearRetention(id, def.boss));
+    const keepBonusGear = (id) => {
+      const chance = gearRetention(id, def.boss);
+      return minimumDropLevel(id, def.boss) <= equipmentLevel && (chance === 1 || Math.random() < chance);
+    };
     const loot = [];
     let highlight = null;
     const consider = (drop, title, score, detail = '') => {
@@ -5467,12 +5452,12 @@ export class Game {
         let pick = weightedPick(def.dropTable);
         if (def.boss) for (let k = 0; pick.nothing && k < 5; k++) pick = weightedPick(def.dropTable);
         // Normal monsters drop gear much less often: most gear rolls become something else.
-        // (Amulets, rings and capes are exempt, so accessories stay easy to find.)
+        // Accessories skip this reroll but still follow their power band.
         if (normal && !pick.nothing && getItem(pick.id).equip && !getItem(pick.id).equip.style && Math.random() < NORMAL_GEAR_SKIP) {
           for (let k = 0; !pick.nothing && getItem(pick.id).equip && k < 6; k++) pick = weightedPick(def.dropTable);
           if (!pick.nothing && getItem(pick.id).equip) continue;
         }
-        if (pick.nothing || wearLevel(pick.id) > equipmentLevel || !keepCombatDrop(pick.id)) continue;
+        if (pick.nothing || !keepTableItem(pick.id)) continue;
         const q = pick.min ? randInt(pick.min, pick.max) : 1;
         let rar = dropRarity(pick.id, 'table', { boss: !!def.boss });
         if (npc.champion && rar === 'common') rar = 'rare';
@@ -5486,7 +5471,7 @@ export class Game {
     for (let rr = 0; rr < (def.boss ? 5 : kills); rr++) if (Math.random() < rareChance) {
       const pick = weightedPick(RARE_DROP_TABLE);
       // Ineligible rolls stay empty, preserving every other rare drop's odds.
-      if (wearLevel(pick.id) > equipmentLevel || !keepCombatDrop(pick.id)) continue;
+      if (!keepTableItem(pick.id)) continue;
       const q = pick.min ? randInt(pick.min, pick.max) : 1;
       const drop = [pick.id, q, dropRarity(pick.id, 'rare')];
       loot.push(drop);
@@ -5494,23 +5479,25 @@ export class Game {
       this.msg(`A rare drop! ${q > 1 ? q + ' x ' : ''}${nm}.`, 'level');
       if (getItem(pick.id).value >= 5000) consider(drop, 'Rare drop', pick.weight <= 2 ? 30 : 1);
     }
-    // Bosses always drop an accessory for your fighting style; champions sometimes do.
+    // Bonus accessories and class picks use the same tier odds as the main table.
     if (def.boss || (npc.champion && Math.random() < CHAMPION_ACCESSORY_DROP_CHANCE)) {
       const mode = this.combatMode() === 'dance' ? 'melee' : this.combatMode();
-      const acc = accessoriesFor(equipmentLevel, mode);
-      if (acc.length) loot.push([acc[Math.floor(Math.random() * acc.length)], 1, 'epic']);
+      const acc = accessoriesFor(tier, mode);
+      const id = acc.length && acc[Math.floor(Math.random() * acc.length)];
+      if (id && keepBonusGear(id)) loot.push([id, 1, 'epic']);
     }
     // Fill the class-gear payout with different pieces when the tier has room.
     if (def.boss && this.jobClass) {
       const awarded = new Set();
       for (let k = 0; k < 3; k++) {
-        let gear = classGearFor(this.jobClass, equipmentLevel);
+        let gear = classGearFor(this.jobClass, tier);
         if (!gear || awarded.has(gear)) {
-          const alternatives = classGearOptions(this.jobClass, equipmentLevel).filter((id) => !awarded.has(id));
+          const alternatives = classGearOptions(this.jobClass, tier).filter((id) => !awarded.has(id));
           if (alternatives.length) gear = alternatives[Math.floor(Math.random() * alternatives.length)];
         }
         if (!gear) continue;
         awarded.add(gear);
+        if (!keepBonusGear(gear)) continue;
         loot.push([def.fieldParent ? fieldGearId(gear) : gear, 1, 'epic', 'boss']);
       }
     }
@@ -5568,11 +5555,13 @@ export class Game {
     if (myType) {
       for (const l of loot) {
         if (l[3] === 'sig') continue;   // a signature weapon stays itself, whoever it's for
+        const original = l[0];
         const t = getItem(l[0]).equip?.weaponType;
         if (t && !canWield(this.jobClass, t) && Math.random() < CLASS_LOOT_SHARE) l[0] = equivalentWeapon(l[0], myType);
         // Armour of another class's kind mostly turns into your own kind.
         const fam = getItem(l[0]).equip?.family, mine = ARMOUR_FAMILY[this.jobClass];
         if (fam && mine && fam !== mine && Math.random() < CLASS_LOOT_SHARE) l[0] = equivalentArmour(l[0], mine);
+        if (l[0] !== original && minimumDropLevel(l[0], def.boss) > equipmentLevel) l[0] = original;
         // Arrows drop as rounds of the same metal for a gun user.
         if (Rounds.classUsesGuns(this.jobClass) && Rounds.roundsForArrow(l[0])) l[0] = Rounds.roundsForArrow(l[0]);
       }

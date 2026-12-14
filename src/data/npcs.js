@@ -1,6 +1,6 @@
 import { BOSS_REWARDS } from './bossRewards.js';
 import { balanceBossEquipment } from './bossEquipment.js';
-import { equipmentTable, gearAtLevel, withWorkshopDrops } from './dropEquipment.js';
+import { equipmentTable, gearAtLevel, lootTier, withWorkshopDrops } from './dropEquipment.js';
 import { AWORTHY_CREST, AWORTHY_CREST_REWARDS, HIGH_TIERS } from './aworthyEquipment.js';
 import { CROPS } from './trades.js';
 import { resourceLevel, resourceTier } from './resourcelevels.js';
@@ -122,7 +122,8 @@ const MAIN_WEAPONS = ['scimitar', 'sword', 'mace', 'longsword', 'dagger', 'spear
 // direct monster sources, without increasing the total weight of those slots.
 const LATE_WEAPONS = [...MAIN_WEAPONS, 'warhammer', 'knuckles', 'monk_gloves', 'cane', 'pistol', 'rifle', 'shuriken', 'censer'];
 const LATE_LIMBS = ['boots', 'gauntlets', 'scout_boots', 'scout_gloves', 'hide_boots', 'mage_boots', 'mage_gloves'];
-function monsterTable({ level, tierLevel, dropTable }) {
+function monsterTable({ level: encounterLevel, tierLevel, dropTable }) {
+  const level = lootTier(encounterLevel);
   const t = [...dropTable, { id: 'shortbow', weight: 22 }, ...outfit(HIDE, 3),
     { id: 'staff', weight: 14 }, ...outfit(ROBES, 3),
     { id: 'longbow', weight: 5 }, { id: 'apprentice_wand', weight: 4 }, { id: 'novice_tome', weight: 2 },
@@ -348,6 +349,30 @@ export function rankOf(def) {
   if (!def?.name || !def.family || def.boss) return '';
   const word = def.name.split(' ')[0];
   return MONSTER_RANKS.includes(word) && slug(def.name.slice(word.length + 1)) === def.family ? word.toLowerCase() : '';
+}
+
+// Monsters with a rank in their name (every form above the plain species, from
+// Wild up to Divine) are worth more loot: their drop table, rare-table chances
+// and upgrade stones roll this many times (a half is a 50% chance of one more).
+// Young monsters, the weaker form, stay at one roll like the plain species.
+export const RANK_LOOT_ROLLS = { Wild: 1.5, Feral: 2, Elder: 2.5, Dire: 3, Ancient: 3.5, Mythic: 4, Primordial: 4.5, Eternal: 5, Celestial: 5.5, Divine: 6 };
+/** A normal monster's rank word ('Elder', 'Dire'...), or '' for the plain
+ *  species. Read against its family, so a species whose own name starts with a
+ *  rank word ("Wild boar") isn't mistaken for a ranked form. */
+export function monsterRank(def) {
+  if (def?.fieldParent && !def.boss) def = getNpc(def.fieldParent);
+  if (typeof def?.lootRank === 'string') return def.lootRank;
+  if (!def?.family || !def.name || slug(def.name) === def.family) return '';
+  return def.name.split(' ')[0];
+}
+/** Average loot rolls for a monster's rank (1 for none). */
+export function rankLootRolls(def) {
+  return RANK_LOOT_ROLLS[monsterRank(def)] || 1;
+}
+/** The whole number of rolls for one kill: the fraction is a chance of one more. */
+export function rollRankLoot(def, rand = Math.random) {
+  const r = rankLootRolls(def);
+  return Math.floor(r) + (rand() < r % 1 ? 1 : 0);
 }
 
 // ---- More monsters (Nov 2026) ----
@@ -814,7 +839,7 @@ for (const d of Object.values(NPCS)) {
 }
 for (const [index, id] of ALL_BOSS_IDS.entries()) {
   const b = BOSS_DEFS[id];
-  const lvl = b.tierLevel, level = b.level;
+  const lvl = b.tierLevel, level = lootTier(b.level, true);
   const metal = gearAtLevel('bronze_sword', level).split('_')[0];
   const arrow = lvl < 50 ? 'mithril_arrow' : lvl < 90 ? 'adamant_arrow' : 'rune_arrow';
   const specialCount = (b.trophyDrops?.length || 0) + encounterClassEquipment(id).length + encounterSignatureDrops(id).length;

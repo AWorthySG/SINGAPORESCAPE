@@ -187,7 +187,7 @@ export function addFieldworkItems(items) {
     items[find.id] = {
       name: find.name, icon: source.icon, value: Math.max(4, Math.round(source.value * 0.3)),
       stackable: true, tags: ['field_find'],
-      examine: `A field find gathered alongside ${source.name.toLowerCase()}. Use two field finds to rework equipment from your backpack.`,
+      examine: `Gathered alongside ${source.name.toLowerCase()}. See Used in for its workshop recipe, or use two matching finds to rework gear in your backpack.`,
     };
   }
   for (const [id, item] of equipment) {

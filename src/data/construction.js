@@ -1,9 +1,9 @@
 // Construction: the materials and furniture of the kampong home (home.js).
 //
 //   Planks  logs sawn at a sawmill (the lumber yards in Kampong Glam and by
-//           Kranji, src/game/construction.js) or your home workbench; each
-//           plank follows its log's tier.
-//   Bricks  clay, ochre clay or laterite fired at a kiln (each lumber yard has one).
+//           Kranji, src/game/construction.js) or your home workbench.
+//           Some boards can also be made with a second timber as the core.
+//   Bricks  clay and stone fired at a kiln (each lumber yard has one).
 //   Nails   hammered from bars at an anvil, with Smithing (smithing.js):
 //           fifteen to a bar, each nail following its bar's tier.
 //   Furniture
@@ -113,6 +113,36 @@ export const CONSTRUCT = [
   ...spaceResources(BEE_BUILD),
 ];
 alignResourceXp(CONSTRUCT);
+
+// The new batches share existing Construction unlocks. Take the aligned
+// reward for that tier once per batch, without moving any earlier rewards.
+const buildXp = new Map(CONSTRUCT.map(({ level, xp }) => [level, xp]));
+// Light woods make ordinary boards. For a veneered pair of planks the
+// sawmill still needs a facing log of the named wood, plus the local core.
+for (const [tier, core, qty, facing, needed = 1] of [
+  [12, 'bamboo', 1], [12, 'simpoh_logs', 1], [12, 'gelam_logs', 2],
+  [24, 'angsana_logs', 2, 'oak'], [24, 'mulberry_log', 2, 'oak'],
+  [28, 'jelutong_logs', 2, 'oak'], [30, 'willow_logs', 2, 'oak'],
+  [45, 'mangrove_logs', 2, 'teak'], [45, 'maple_logs', 2, 'teak'],
+  [50, 'rhu_logs', 2, 'mahogany'], [60, 'sea_apple_logs', 2, 'yew'],
+  [75, 'tembusu_logs', 2, 'yew'], [75, 'nyatoh_logs', 2, 'yew'],
+  [100, 'keruing_logs', 2, 'magic'], [130, 'damar_logs', 2, 'seraya', 2],
+]) {
+  const level = resourceLevel(tier);
+  const inputs = [[core, needed]];
+  if (facing) inputs.push([`${facing}_logs`, 1]);
+  CONSTRUCT.push({ result: facing ? `${facing}_plank` : 'plank', qty, inputs, level, xp: buildXp.get(level), at: ['saw'] });
+}
+// Premium clays give larger batches. Each batch is worth less than the
+// clay itself, so these remain a source of building supplies for the home.
+for (const [tier, clay, qty] of [
+  [24, 'river_clay', 2], [50, 'kaolin', 6], [60, 'brine_clay', 10],
+  [100, 'celadon_clay', 20], [130, 'kiln_clay', 16],
+]) {
+  const level = resourceLevel(tier);
+  CONSTRUCT.push({ result: BRICK, qty, inputs: [[clay, 1]], level, xp: buildXp.get(level), at: ['kiln'] });
+}
+
 /** Construction's station types, as an object's `type` (objects.js): the
  *  home workbench ('homebench') both saws and builds. */
 export const CON_STATIONS = ['saw', 'kiln', 'build', 'homebench'];

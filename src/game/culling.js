@@ -473,7 +473,7 @@ export function onKill(game, npc) {
   // Mastery's loot: a chance of a second loot roll (never on bosses, whose
   // ten rolls are a payday already).
   const loot = MASTERY_TIERS[ta - 1]?.loot || 0;
-  if (loot && !npc.def.boss && !npc.worldBoss && cullRand(game) < loot) game.rollDrops(npc);
+  if (loot && !npc.def.boss && !npc.worldBoss && cullRand(game) < loot) game.rollDrops(npc, false, { bonusLoot: true });
   let changed = ta > tb || quilled;
   // Contracts (waves and summons never count).
   if (!npc.wave && !npc.temporary) {

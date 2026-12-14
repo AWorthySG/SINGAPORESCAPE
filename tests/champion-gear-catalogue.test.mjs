@@ -9,7 +9,7 @@ import { SHOPS } from '../src/data/shops.js';
 test('champion combat level selects accessories by their Defence requirements and style', () => {
   assert.equal(CHAMPION_GEAR_DROP_CHANCE, 0.038);
   assert.deepEqual(championGearFor(2), []);
-  for (const [low, high, slot] of [[3, 44, 'ring'], [45, 99, 'amulet'], [100, 500, 'cape']]) {
+  for (const [low, high, slot, defence] of [[3, 134, 'ring', 3], [135, 299, 'amulet', 45], [300, 500, 'cape', 100]]) {
     const band = championGearFor(low);
     assert.equal(band.length, 3);
     assert.deepEqual(championGearFor(high), band);
@@ -18,7 +18,7 @@ test('champion combat level selects accessories by their Defence requirements an
       assert.ok(band.includes(id));
       assert.deepEqual(rest, []);
       assert.equal(getItem(id).equip.slot, slot);
-      assert.equal(getItem(id).equip.req.defence, low);
+      assert.equal(getItem(id).equip.req.defence, defence);
       assert.equal(getItem(id).equip.style, style);
     }
     assert.deepEqual(championGearFor(low, 'dance'), championGearFor(low, 'melee'));
@@ -43,7 +43,7 @@ test('champion accessories have their own metadata and stay out of ordinary loot
   for (const { id, minLevel, style, mobDmg } of CHAMPION_GEAR) {
     const item = getItem(id);
     assert.deepEqual(item.championGear, { minLevel, style });
-    assert.equal(minLevel, item.equip.req.defence);
+    assert.equal(minLevel, item.equip.req.defence === 3 ? 3 : item.equip.req.defence * 3);
     assert.equal(item.equip.bonuses.mobDmg, mobDmg);
     assert.equal(item.bossReward, undefined);
     assert.ok(!ordinary.includes(id), id);

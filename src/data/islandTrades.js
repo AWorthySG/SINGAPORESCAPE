@@ -123,7 +123,9 @@ const tea = [
   { result: 'roselle_tea', level: 25, xp: 310, qty: 3, inputs: [['roselle_calyx', 2], ['lemon_balm', 1], ['red_clay_teapot', 1], ['reed_paper', 1]] },
   { result: 'coastal_pandan_tea', level: 55, xp: 840, qty: 3, inputs: [['beach_pandan', 2], ['calamansi', 1], ['porcelain_tea_cup', 1], ['mulberry_paper', 1]] },
   { result: 'finger_lime_tea', level: 70, xp: 1330, qty: 3, inputs: [['torch_lily_petal', 2], ['finger_lime', 1], ['porcelain_tea_cup', 1], ['rush_paper', 1]] },
+  { result: 'rambutan_roselle_tea', level: 70, xp: 1330, qty: 3, inputs: [['roselle_calyx', 2], ['rambutan', 2], ['porcelain_tea_cup', 1], ['rush_paper', 1]] },
   { result: 'golden_jasmine_tea', level: 95, xp: 2240, qty: 4, inputs: [['moon_jasmine', 2], ['blue_galangal', 1], ['orchid_honey', 1], ['celadon_tea_jar', 1], ['gilt_paper', 1]] },
+  { result: 'mangosteen_pea_tea', level: 95, xp: 2240, qty: 4, inputs: [['mangosteen', 2], ['butterfly_pea', 1], ['wild_mint', 2], ['celadon_tea_jar', 1], ['gilt_paper', 1]] },
   { result: 'damar_glade_tea', level: 121, xp: 3460, qty: 4, inputs: [['glade_ginger', 2], ['wildflower_honey', 1], ['changi_salt_jar', 1], ['changi_ink_paper', 1]] },
   { result: 'silverleaf_tea', level: 150, xp: 4900, qty: 4, inputs: [['silverleaf', 2], ['wildflower_honey', 1], ['celadon_tea_jar', 1], ['silverreed_paper', 1]] },
   { result: 'sunfruit_tea', level: 275, xp: 9500, qty: 4, inputs: [['sunfruit', 1], ['cloud_ginger_root', 2], ['celadon_tea_jar', 1], ['star_sedge_paper', 1]] },
@@ -151,9 +153,11 @@ const kopi = [
   { result: 'kopi', level: 15, xp: 216, qty: 2, inputs: [['coffee_cherries', 2], ['condensed_milk', 1]] },
   { result: 'kopi_gula_melaka', level: 22, xp: 310, qty: 3, inputs: [['coffee_cherries', 2], ['palm_sap', 2]] },
   { result: 'pandan_kopi', level: 35, xp: 490, qty: 3, inputs: [['coffee_cherries', 2], ['pandan_leaves', 1], ['palm_sap', 2], ['coconut', 1]] },
+  { result: 'soya_kopi', level: 35, xp: 490, qty: 3, inputs: [['coffee_cherries', 2], ['fresh_soya_milk', 2], ['palm_sap', 2]] },
   { result: 'kopi_cacao', level: 55, xp: 840, qty: 3, inputs: [['coffee_cherries', 2], ['cacao_pod', 2], ['condensed_milk', 1]] },
   { result: 'nutmeg_kopi', level: 95, xp: 2240, qty: 4, inputs: [['coffee_cherries', 2], ['nutmeg', 2], ['fresh_milk', 1]] },
   { result: 'vanilla_kopi', level: 150, xp: 4900, qty: 4, inputs: [['coffee_cherries', 2], ['vanilla_pod', 2], ['coconut_blossom_honey', 1]] },
+  { result: 'kopi_halia', level: 150, xp: 4900, qty: 3, inputs: [['coffee_cherries', 2], ['glade_ginger', 2], ['condensed_milk', 1], ['nutmeg', 1]] },
   { result: 'cloud_kopi', level: 240, xp: 9500, qty: 4, inputs: [['coffee_cherries', 2], ['cloud_cardamom', 2], ['cloud_ginger_root', 1]] },
   { result: 'sunrise_kopi', level: EMPYREAN_LEVEL, xp: 19400, qty: 4, inputs: [['coffee_cherries', 2], ['star_anise', 2], ['dawn_lily', 1], ['vanilla_pod', 1]] },
 ];
@@ -162,9 +166,11 @@ const kueh = [
   { result: 'kueh_tutu', level: 8, xp: 162, qty: 2, inputs: [['rice', 2], ['coconut', 2], ['sugarcane', 1]] },
   { result: 'kueh_lapis', level: 15, xp: 216, qty: 2, inputs: [['rice', 2], ['coconut', 2], ['pandan_leaves', 1], ['sugarcane', 1]] },
   { result: 'ondeh_ondeh', level: 22, xp: 310, qty: 3, inputs: [['glutinous_rice', 1], ['coconut', 1], ['garden_pandan', 2], ['palm_sap', 2]] },
+  { result: 'sweet_potato_ang_ku', level: 22, xp: 310, qty: 3, inputs: [['sweet_potato', 2], ['glutinous_rice', 2], ['coconut', 1], ['palm_sap', 1]] },
   { result: 'kueh_salat', level: 35, xp: 490, qty: 3, inputs: [['glutinous_rice', 2], ['garden_pandan', 2], ['coconut', 2], ['egg', 1], ['sugarcane', 1]] },
   { result: 'kueh_ubi_kayu', level: 55, xp: 840, qty: 3, inputs: [['tapioca', 2], ['coconut', 1], ['sugarcane', 1]] },
   { result: 'pumpkin_kueh', level: 95, xp: 2240, qty: 4, inputs: [['pumpkin', 2], ['rice', 1], ['nutmeg', 1]] },
+  { result: 'pulut_durian', level: 95, xp: 2240, qty: 4, inputs: [['durian', 2], ['glutinous_rice', 2], ['coconut', 2], ['palm_sap', 1]] },
   { result: 'violet_orh_kueh', level: 150, xp: 4900, qty: 4, inputs: [['violet_taro', 2], ['rice', 1], ['glade_ginger', 1]] },
   { result: 'jade_ang_ku_kueh', level: 240, xp: 9500, qty: 4, inputs: [['jade_yam', 2], ['glutinous_rice', 2], ['garden_pandan', 1], ['palm_sap', 1]] },
   { result: 'sunrise_salat', level: EMPYREAN_LEVEL, xp: 19400, qty: 4, inputs: [['sunrise_rice', 2], ['garden_pandan', 2], ['egg', 1], ['coconut', 1], ['dawn_lily', 1]] },
@@ -180,6 +186,12 @@ function serving(name, value, heal, healPct, examine) {
   return { name, value, heal, ...(healPct ? { healPct } : {}), stackable: true, examine };
 }
 export const KOPITIAM_ITEMS = {
+  sugarcane_snack_set: { ...serving('Sugarcane snack set', 35, 12, 0, 'Warm curry puff and kaya toast with a glass of freshly pressed cane juice.'),
+    icon: '🍞', artFrom: ['kaya_toast', 'saturate(1.38) hue-rotate(12deg)'] },
+  mint_chilli_burger_set: { ...serving('Mint chilli burger set', 67, 20, 0, 'A chicken burger and golden fries with a tangy chilli and wild mint dip.'),
+    icon: '🍔', artFrom: ['meat_pie', 'saturate(1.45) hue-rotate(-12deg)'] },
+  pandan_soya_set: { ...serving('Pandan soya breakfast set', 72, 24, 0, 'A red bean pancake with sweet soya milk steeped in garden pandan.'),
+    icon: '🥞', artFrom: ['kueh_lapis', 'hue-rotate(56deg) saturate(.9)'] },
   coffee_cherries: crop('Coffee cherries', '🍒', 11, 'Two beans hide in each ripe cherry. The kopi counter roasts and grinds them for you.'),
   sugarcane: crop('Sugarcane', '🎋', 10, 'Press the stalks for a little sweetness in your kopi or kueh.'),
   coconut: crop('Coconut', '🥥', 11, 'Grate the flesh for kueh or squeeze out rich coconut milk.'),
@@ -201,18 +213,22 @@ export const KOPITIAM_ITEMS = {
   kopi: serving('Kopi', 27, 16, 0, 'A kopitiam classic with sweet condensed milk.'),
   kopi_gula_melaka: serving('Kopi gula melaka', 47, 20, 0, 'Dark palm sugar gives this cup a caramel finish.'),
   pandan_kopi: serving('Pandan kopi', 68, 25, .12, 'Pandan, coconut and a swirl of gula melaka.'),
+  soya_kopi: { ...serving('Soya kopi', 54, 24, .12, 'Fresh soya milk and gula melaka stirred into a strong kopi.'), artFrom: ['kopi', 'brightness(1.18) saturate(.65)'] },
   kopi_cacao: serving('Cacao kopi', 108, 32, .16, 'Fresh cacao and coffee beans, roasted side by side.'),
   nutmeg_kopi: serving('Nutmeg kopi', 225, 60, .25, 'A dusting of nutmeg over a milky brew.'),
   vanilla_kopi: serving('Vanilla kopi', 620, 100, .31, 'Vanilla and coconut blossom honey soften the roast.'),
+  kopi_halia: { ...serving('Kopi halia', 470, 94, .31, 'Hot ginger kopi with condensed milk and freshly grated nutmeg.'), artFrom: ['nutmeg_kopi', 'sepia(.36) saturate(1.5)'] },
   cloud_kopi: serving('Cloud kopi', 1700, 135, .4, 'Cardamom and cloud ginger in a fragrant highland cup.'),
   sunrise_kopi: serving('Sunrise kopi', 4600, 180, .52, 'A star of anise floats among dawn lily petals.'),
   pulut_kelapa: serving('Pulut kelapa', 25, 12, 0, 'Warm sticky rice tossed with fresh grated coconut.'),
   kueh_tutu: serving('Kueh tutu', 32, 14, 0, 'A little steamed rice flour cake with a sweet coconut centre.'),
   kueh_lapis: serving('Kueh lapis', 41, 16, 0, 'Pandan and coconut layers. Peel them apart one at a time.'),
   ondeh_ondeh: serving('Ondeh ondeh', 64, 20, 0, 'Bite through the coconut and pandan skin for a burst of molten gula melaka.'),
+  sweet_potato_ang_ku: { ...serving('Sweet potato ang ku kueh', 42, 19, 0, 'A soft sweet potato shell around coconut cooked in palm sugar.'), artFrom: ['jade_ang_ku_kueh', 'hue-rotate(-78deg) saturate(1.28)'] },
   kueh_salat: serving('Kueh salat', 87, 25, .12, 'Smooth pandan custard over a firm layer of coconut sticky rice.'),
   kueh_ubi_kayu: serving('Kueh ubi kayu', 110, 32, .16, 'Soft steamed tapioca rolled in coconut.'),
   pumpkin_kueh: serving('Pumpkin kueh', 226, 60, .25, 'A savoury wedge with chunks of golden pumpkin.'),
+  pulut_durian: { ...serving('Pulut durian', 185, 58, .25, 'Durian and coconut cream spooned over steamed glutinous rice.'), artFrom: ['pulut_kelapa', 'sepia(.65) saturate(1.42)'] },
   violet_orh_kueh: serving('Violet orh kueh', 620, 100, .31, 'A purple taro cake fragrant with glade ginger.'),
   jade_ang_ku_kueh: serving('Jade ang ku kueh', 1700, 135, .4, 'A tortoise shell stamped in pandan dough, filled with sweet jade yam.'),
   sunrise_salat: serving('Sunrise salat', 4600, 180, .52, 'Dawn lily custard glows above a golden layer of sunrise rice.'),
@@ -226,6 +242,10 @@ export const TRADE_CROPS = spaceResources([
 ], 2);
 
 export const TRADE_DISHES = [
+  // A surplus tray supplies both parts of a set. Add fresh produce at the range.
+  { result: 'sugarcane_snack_set', inputs: [{ id: 'potato_curry_puff', qty: 1 }, { id: 'kaya_toast', qty: 1 }, { id: 'sugarcane', qty: 1 }], level: 5, xp: 40 },
+  { result: 'mint_chilli_burger_set', inputs: [{ id: 'crispy_chicken_burger', qty: 1 }, { id: 'golden_fries', qty: 1 }, { id: 'wild_mint', qty: 1 }, { id: 'chilli', qty: 1 }], level: 18, xp: 120 },
+  { result: 'pandan_soya_set', inputs: [{ id: 'red_bean_pancake', qty: 1 }, { id: 'fresh_soya_milk', qty: 1 }, { id: 'garden_pandan', qty: 1 }, { id: 'sugarcane', qty: 1 }], level: 30, xp: 165 },
   { result: 'mint_rice_bowl', inputs: [{ id: 'bowl', qty: 1 }, { id: 'rice', qty: 1 }, { id: 'wild_mint', qty: 2 }, { id: 'cooked_chicken', qty: 1 }], level: 10, xp: 96 },
   { result: 'myrtle_quail_rice', inputs: [{ id: 'bowl', qty: 1 }, { id: 'red_rice', qty: 1 }, { id: 'lemon_myrtle_leaf', qty: 1 }, { id: 'raw_quail', qty: 1 }], level: 28, xp: 160 },
   { result: 'calamansi_trout', inputs: [{ id: 'trout', qty: 1 }, { id: 'calamansi', qty: 1 }, { id: 'beach_pandan', qty: 1 }], level: 40, xp: 195 },
@@ -270,6 +290,8 @@ export const TRADE_ITEMS = {
   dawn_silk: ['Dawn silk', '🌾', 4230, 0, 0, ['paper_reed', 'hue-rotate(-25deg) saturate(1.5) brightness(1.2)']],
   lemon_myrtle_tea: ['Lemon myrtle tea', '🍵', 49, 17, 0, ['mint_tea', 'hue-rotate(-25deg) saturate(1.18)']],
   finger_lime_tea: ['Finger lime tea', '🍵', 260, 44, .2, ['coastal_pandan_tea', 'hue-rotate(35deg) brightness(1.13)']],
+  rambutan_roselle_tea: ['Rambutan roselle tea', '🍵', 224, 43, .2, ['roselle_tea', 'hue-rotate(14deg) brightness(1.15)']],
+  mangosteen_pea_tea: ['Mangosteen butterfly pea tea', '🍵', 360, 59, .25, ['golden_jasmine_tea', 'hue-rotate(222deg) saturate(.95)']],
   silverleaf_tea: ['Silverleaf tea', '🍵', 1320, 100, .31, ['golden_jasmine_tea', 'hue-rotate(131deg) saturate(.68)']],
   sunfruit_tea: ['Sunfruit tea', '🍵', 2850, 135, .4, ['golden_jasmine_tea', 'hue-rotate(-23deg) saturate(1.25)']],
   dawn_lily_tea: ['Dawn lily tea', '🍵', 5500, 180, .52, ['golden_jasmine_tea', 'hue-rotate(-63deg) saturate(1.32)']],
@@ -282,6 +304,6 @@ export const TRADE_ITEMS = {
 };
 
 export const TRADE_ITEM_ART = [
-  ...Object.keys(KOPITIAM_ITEMS),
+  ...Object.keys(KOPITIAM_ITEMS).filter((id) => !KOPITIAM_ITEMS[id].artFrom),
   ...Object.keys(TRADE_ITEMS).filter((id) => !TRADE_ITEMS[id][5]), ...TRADE_CROPS.flatMap(([id]) => [id, `${id}_seed`]), 'foragers_tonic',
 ];

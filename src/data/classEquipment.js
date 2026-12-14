@@ -2,7 +2,7 @@ import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 // Each class has two ranks of its own piece. The slot and secondary stats
 // follow its fighting style, and both ranks can be crafted or won in combat.
 // Kept independent of the item and class registries so both can read the table.
-import { combatDropChance } from './combatDrops.js';
+import { combatDropChance, lootUnlock } from './combatDrops.js';
 
 const designs = [
   ['rogue', 'Smokeweave gloves', 'hands', 'melee', { crit: 4, lifesteal: 2 }],
@@ -97,6 +97,6 @@ export const classEquipmentFrom = (bossId, classId) =>
 
 /** World champions drop the highest class rank their combat level qualifies for. */
 export function classEquipmentFromChampion(level, classId) {
-  const tier = tiers.findLast(({ wear }) => level >= wear);
+  const tier = tiers.findLast(({ wear }) => level >= lootUnlock(wear));
   return tier ? CLASS_EQUIPMENT.filter((gear) => gear.wear === tier.wear && (!classId || gear.classId === classId)) : [];
 }

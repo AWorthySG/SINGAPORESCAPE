@@ -5,7 +5,8 @@
 // A creature is "discovered" once you've defeated one (game.kills, which the
 // save already keeps). Field notes are available before discovery, while
 // detailed combat stats and ordinary loot still wait for the first kill.
-import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, rankOf } from '../data/npcs.js';
+import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, rankOf, rankLootRolls } from '../data/npcs.js';
+import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
 import { MONSTER_DESCRIPTIONS } from '../data/monsterDescriptions.js';
 import { BOSS_DESCRIPTIONS } from '../data/bossDescriptions.js';
 import { getItem } from '../data/items.js';
@@ -162,27 +163,42 @@ export function codexList(game, f = {}) {
   return ids;
 }
 
-/** Rough drop chances: one table roll per kill for a monster, ten
- *  for a boss, as game.js rolls them. A normal monster's weapons and armour
- *  are mostly rerolled into something else (NORMAL_GEAR_SKIP), so theirs are
- *  shown at the lower rate. Duplicate entries are merged; likeliest first. */
+/** Chance of a table drop before class conversion and player bonuses.
+ * Bosses retry empty rows five times. Skipped ordinary gear gets six
+ * attempts at a non-gear result, never another piece of gear. */
 export function dropChances(def) {
   const table = def.dropTable || [];
   const boss = !!def.boss;
-  const isGear = (id) => { const e = getItem(id).equip; return !!e && !e.style; };
-  const pool = table.filter((e) => !(boss && e.nothing));
-  const total = pool.reduce((s, e) => s + (e.weight || 0), 0) || 1;
+  const total = table.reduce((s, e) => s + (e.weight || 0), 0) || 1;
+  let empty = 0, gear = 0, skipped = 0;
+  for (const e of table) {
+    const share = (e.weight || 0) / total;
+    if (e.nothing) empty += share;
+    else if (getItem(e.id).equip) {
+      gear += share;
+      if (!getItem(e.id).equip.style) skipped += share * NORMAL_GEAR_SKIP;
+    }
+  }
+  const repeat = boss ? empty : gear;
+  let attempts = 1;
+  for (let n = 0; n < 5; n++) attempts = 1 + repeat * attempts;
   const merged = new Map();
-  for (const e of pool) {
-    if (e.nothing) continue;
-    let p = combatDropChance((e.weight || 0) / total, e.id);
-    if (!boss && isGear(e.id)) p *= 1 - NORMAL_GEAR_SKIP;
+  for (const e of table) {
+    if (e.nothing || minimumDropLevel(e.id, boss) > (def.level ?? def.tierLevel ?? Infinity)) continue;
+    const eq = getItem(e.id).equip;
+    let p = combatDropChance((e.weight || 0) / total, e.id) * gearRetention(e.id, boss);
+    if (boss) p *= attempts;
+    else if (!eq) p *= 1 + skipped * attempts;
+    else if (!eq.style) p *= 1 - NORMAL_GEAR_SKIP;
     const m = merged.get(e.id) || { id: e.id, p: 0, min: e.min || 1, max: e.max || 1 };
     m.p += p; m.min = Math.min(m.min, e.min || 1); m.max = Math.max(m.max, e.max || 1);
     merged.set(e.id, m);
   }
-  const rolls = boss ? 10 : 1;
-  const out = [...merged.values()].map((m) => ({ ...m, chance: 1 - Math.pow(1 - Math.min(1, m.p), rolls) }));
+  const rolls = boss ? 10 : rankLootRolls(def);
+  const out = [...merged.values()].map((m) => {
+    const p = Math.min(1, m.p);
+    return { ...m, chance: 1 - (1 - p) ** Math.floor(rolls) * (1 - (rolls % 1) * p) };
+  });
   if (boss) for (const { id, chance } of def.trophyDrops || []) out.push({ id, chance, min: 1, max: 1 });
   if (boss) for (const { id, qty } of def.victoryDrops || []) out.push({ id, chance: 1, min: qty, max: qty, always: true });
   for (const a of def.alwaysDrop || []) out.push({ id: a.id, chance: 1, min: a.min || 1, max: a.max || 1, always: true });
