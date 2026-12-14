@@ -38,9 +38,15 @@ export class HitchHistory {
     const target = 1000 / (game.worldFrameTarget || 60);
     if (interval < Math.max(34, target * 1.8) && Math.max(update, draw) < Math.max(25, target * 1.55)) return;
     const events = [];
+    let save = 0;
     for (const [name, event] of this.activity) {
       if (t - event.end > (name === 'High memory' ? 2800 : name === 'Region change' ? 900 : interval + 32)) continue;
-      if (name === 'Save' && event.duration < 3) continue;
+      if (name === 'Save') {
+        // Nearby events are useful context, but only count actual overlap
+        // with the slow frame when comparing measured costs.
+        save = Math.max(0, Math.min(event.end, t) - Math.max(t - interval, event.end - event.duration));
+        if (save < 3) continue;
+      }
       events.push(name);
     }
     if (visible >= 25) events.push('Crowd');
@@ -50,16 +56,43 @@ export class HitchHistory {
     if (!events.length) events.push('Frame delay');
     this.count++;
     const ms = Math.round(Math.max(interval, update + draw));
-    this.samples.unshift({ t, ms, events, visible, update, draw });
+    this.samples.unshift({ t, ms, events, visible, update, draw, save, target });
     if (this.samples.length > 12) this.samples.pop();
     if (game.graphicsProfile !== 'automatic') return;
     for (const event of events) {
-      if (this.samples.filter(s => t - s.t < 6500 && s.events.includes(event)).length < 3) continue;
+      let repeats = 0;
+      for (const s of this.samples) {
+        if (t - s.t >= 6500) break;
+        if (s.events.includes(event) && ++repeats === 3) break;
+      }
+      if (repeats < 3) continue;
       // Slow optional work for a short period. Never change the game clock,
       // a save deadline or a combat warning in response to an isolated spike.
       if (['Artwork', 'Menus', 'Region change', 'Cloud sync', 'Save'].includes(event)) this.relief.set('pack', t + 7500);
       if (event === 'High memory') this.relief.set('memory', t + 12000);
       if (['Combat', 'Crowd', 'Drawing', 'High memory'].includes(event)) this.relief.set('detail', t + 6000);
     }
+  }
+
+  // Read only when the dashboard opens. Attribute each hitch once, even
+  // for a save inside a simulation tick. A high heap reading is a signal,
+  // never proof of garbage collection. Untimed events can simply coincide.
+  pattern(now = performance.now()) {
+    const counts = new Map();
+    let total = 0, best = null;
+    for (const h of this.samples) {
+      if (now - h.t > 60000) break;
+      total++;
+      const threshold = Math.max(8, h.target * .6);
+      let kind = 'unattributed';
+      if (h.save >= threshold && h.save >= h.draw && h.save * 2 >= h.update) kind = 'save';
+      else if (Math.max(h.update, h.draw) >= threshold) kind = h.update >= h.draw ? 'simulation' : 'drawing';
+      else if (h.events.includes('High memory')) kind = 'memory';
+      else if (h.events.includes('Long browser task')) kind = 'browser';
+      const count = (counts.get(kind) || 0) + 1;
+      counts.set(kind, count);
+      if (kind !== 'unattributed' && count > (best?.count || 0)) best = { kind, count };
+    }
+    return best && { ...best, total };
   }
 }

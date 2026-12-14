@@ -151,12 +151,14 @@ export class DesktopFrames {
     const saver = options.power === 'saver';
     const gathering = safe && !!(game.autoGather && (game._autoLife || game.player.action)) &&
       !game.player.isMoving && !game.player.path?.length;
+    const backdrop = covered && !game.maxSmoothness;
     game.passiveGather = !game.maxSmoothness && !game.photoMode && gathering && options.power !== 'quality' && idle > 1200;
-    game.desktopEco = !game.photoMode && (saver || covered || game.passiveGather);
+    game.desktopEco = !game.photoMode && (saver || backdrop || game.passiveGather);
     if (game.photoMode) return 0;
-    if (covered) return 15;
-    if (game.passiveGather) return idle >= 15000 ? 15 : 30;
-    if (game.batteryFrameRate || saver || game.autoRenderStep === 3) return 30;
+    // Watching the gather animation still counts as play. Reserve 15 FPS
+    // for a covered world or a deliberate power-saving choice.
+    if (backdrop || (game.passiveGather && (saver || game.batteryFrameRate) && idle >= 15000)) return 15;
+    if (game.passiveGather || game.batteryFrameRate || saver || game.autoRenderStep === 3) return 30;
     if (options.rate !== 'auto') return options.rate === 'unlimited' ? 0 : Number(options.rate);
     if (game.graphicsProfile === 'ultra') return 0;
     return game.graphicsProfile === 'automatic' ? this.hz : 60;

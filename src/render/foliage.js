@@ -1,4 +1,5 @@
 import { bakeBudget } from './governor.js';
+import { ArtCache } from './artCache.js';
 
 const GARDEN_PLANTS = {
   forest_tree: 'tree',
@@ -20,8 +21,10 @@ export function foliageKind(o) {
 export const FOLIAGE_BASE_PIXELS = 160;
 const PIXEL_LIMIT = 4_000_000;
 const lit = new WeakMap();
-const recent = new Map();
-let litPixels = 0;
+const recent = new ArtCache(512, {
+  maxWeight: PIXEL_LIMIT,
+  release: entry => entry.variants.delete(entry.key),
+});
 
 // Shift the height of the lowest branches and the reach of the crown.
 // The two slices meet at a whole pixel, and the slight lean ends at the
@@ -60,8 +63,7 @@ export function foliageArt(img, drawnPixels = FOLIAGE_BASE_PIXELS, crown = 0) {
   const key = size * 3 + crown;
   const hit = variants?.get(key);
   if (hit) {
-    const entry = recent.get(hit);
-    recent.delete(hit); recent.set(hit, entry);
+    recent.get(hit);
     return hit;
   }
   if (typeof document === 'undefined' || !bakeBudget.ok()) return img;
@@ -99,15 +101,7 @@ export function foliageArt(img, drawnPixels = FOLIAGE_BASE_PIXELS, crown = 0) {
   if (!art) return img;
   if (!variants) lit.set(img, variants = new Map());
   variants.set(key, art);
-  recent.set(art, { variants, key });
-  litPixels += art.width * art.height;
-  while (litPixels > PIXEL_LIMIT) {
-    const oldest = recent.keys().next().value;
-    const entry = recent.get(oldest);
-    entry.variants.delete(entry.key);
-    recent.delete(oldest);
-    litPixels -= oldest.width * oldest.height;
-  }
+  recent.set(art, { variants, key }, art.width * art.height);
   return art;
 }
 

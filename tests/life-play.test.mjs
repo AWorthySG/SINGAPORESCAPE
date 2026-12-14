@@ -4,6 +4,8 @@ import { SKILLS } from '../src/data/skills.js';
 import { LIFE_IDS, LifePlay, ROUND_MS } from '../src/game/lifePlay.js';
 import { Skills } from '../src/game/skillset.js';
 import { groups } from '../src/ui/active/hub.js';
+import { createQuiz, subjects } from '../src/ui/active/academy/quiz.js';
+import { questionHTML } from '../src/ui/active/session.js';
 import { awardFestival, festivalHTML } from '../src/ui/active/festivals.js';
 import { recordsHTML } from '../src/ui/active/records.js';
 
@@ -16,26 +18,53 @@ function create() {
   return game;
 }
 
-test('each non-combat skill has exactly one on-demand activity with a playable first turn', async () => {
+test('all life skills share the five-subject quiz and exclude combat skills', () => {
+  const ids = groups.flatMap(([, skills]) => skills.map(s => s.id));
+  assert.equal(ids.length, LIFE_IDS.size);
+  assert.deepEqual(new Set(ids), LIFE_IDS);
+  assert.deepEqual(new Set(ids), new Set(SKILLS.filter(s => s.group !== 'combat' && !s.hidden).map(s => s.id)));
+  assert.deepEqual(subjects.map(s => s.id).sort(), ['amath', 'chemistry', 'economics', 'emath', 'english']);
+});
+
+test('each paper covers all subjects once, takes one retry and awards at most 100', () => {
+  const game = create(), quiz = createQuiz(game);
   const seen = new Set();
-  for (const [, load, activities] of groups) {
-    const { start } = await load();
-    for (const skill of Object.keys(activities)) {
-      assert.equal(seen.has(skill), false, skill);
-      seen.add(skill);
-      const game = create();
-      let screen;
-      start({
-        skill, game, level: 1, mode: 'assisted', data: {}, rand: () => .37, now: () => 5000,
-        pick: a => a[0], shuffle: a => a.slice(), esc: String, icon: () => '', after() {},
-        show(view, handle) { screen = view; assert.equal(typeof handle, 'function'); },
-      });
-      assert.ok(screen?.options?.length > 0, skill);
-      assert.ok(screen.options.some(o => !o.disabled), skill);
-    }
+  while (!quiz.view.done && seen.size < 5) {
+    const view = quiz.view;
+    assert.ok(!seen.has(view.subject.id));
+    seen.add(view.subject.id);
+    const answer = view.question.answer;
+    assert.equal(view.question.options[answer], view.question.correct);
+    assert.match(questionHTML(view, 'assisted'), /class="exam-hint"/);
+    assert.doesNotMatch(questionHTML(view, 'active'), /class="exam-hint"/);
+    quiz.next();
+    assert.equal(quiz.view.index, view.index);
+    quiz.answer(answer);
+    quiz.answer(answer);
+    assert.equal(quiz.view.score, seen.size * 20);
+    assert.match(questionHTML(quiz.view, 'active'), /exam-review/);
+    quiz.next();
   }
-  assert.deepEqual(seen, LIFE_IDS);
-  assert.deepEqual(seen, new Set(SKILLS.filter(s => s.group !== 'combat' && !s.hidden).map(s => s.id)));
+  assert.equal(quiz.view.done, true);
+  assert.equal(quiz.view.score, 100);
+  assert.equal(game.lifePlay.bonus('mining'), 0);
+});
+
+test('hints appear in Active after a miss and repeat presses cannot consume the retry', () => {
+  const quiz = createQuiz(create());
+  const a = quiz.view.question.answer;
+  quiz.answer((a + 1) % 4);
+  quiz.answer((a + 1) % 4);
+  assert.match(questionHTML(quiz.view, 'active'), /class="exam-hint"/);
+  assert.equal(quiz.view.solved, false);
+  quiz.answer(a);
+  quiz.next();
+  const b = quiz.view.question.answer;
+  quiz.answer((b + 1) % 4);
+  quiz.answer((b + 2) % 4);
+  quiz.answer(b);
+  assert.deepEqual(quiz.view.marks, [10, 0]);
+  assert.equal(quiz.view.score, 10);
 });
 
 test('training bonuses follow their own skill, expire on the game clock and never multiply each other', () => {

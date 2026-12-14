@@ -2008,6 +2008,16 @@ export class UI {
     log.scrollTop = log.scrollHeight;
   }
 
+  // Only coalesced draws from current state wait for replay. Queued draws
+  // from the hidden tab are included. Accounting and chat still see every event.
+  holdReplayDraws() { this._replayDraws ??= new Set(); }
+  releaseReplayDraws() {
+    const draws = this._replayDraws;
+    if (!draws) return;
+    this._replayDraws = null;
+    for (const draw of draws) requestGameFrame(draw);
+  }
+
   /** Run `fn` once on the next animation frame, however many times it is asked
    *  for before then (keyed by `key`), and no sooner than `minMs` after its last
    *  run. Busy game events use this so the HUD redraws once a frame at most. */
@@ -2016,7 +2026,10 @@ export class UI {
     q.fn = fn;
     if (q.pending) return;
     q.pending = true;
-    const run = () => { q.pending = false; q.last = gameNow(); q.fn(); };
+    const run = () => {
+      if (this._replayDraws) { this._replayDraws.add(run); return; }
+      q.pending = false; q.last = gameNow(); q.fn();
+    };
     if (typeof requestAnimationFrame === 'undefined') { run(); return; }
     const wait = this.game?.backgroundProgress ? 0 : q.last + minMs - gameNow();
     if (wait > 0) setGameTimeout(() => requestGameFrame(run), wait);
@@ -2033,6 +2046,7 @@ export class UI {
     q.set(key, fn);
     if (queued) return;
     const flush = () => {
+      if (this._replayDraws) { this._replayDraws.add(flush); return; }
       const f = q.get(key);
       q.delete(key);
       // Like the event bus: one bad redraw is logged, never thrown at the page.

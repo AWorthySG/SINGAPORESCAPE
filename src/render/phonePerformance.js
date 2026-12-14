@@ -42,6 +42,11 @@ export function applyGraphics(game, preset) {
 
 const SECOND = 1000;
 const WINDOW_MS = 1800;
+const RECOVERY_WINDOWS = 5;
+const RESUME_WINDOWS = 2;
+const COOL_WINDOWS = 7;
+const FAILED_RETRY_MS = 45000;
+const fixedThirty = game => game.batteryFrameRate || game.desktopDisplay?.rate === '30' || game.desktopDisplay?.power === 'saver';
 const LEARNING_KEY = 'singaporescape:performance-v1:';
 const MAX_AGE = 14 * 86400000;
 
@@ -99,11 +104,44 @@ export class PhonePacing {
     this.next = 0;
     this.period = 0;
     this.retry = 0;
+    this.failedRecovery = false;
+    this.resumeProbe = null;
     this.good = 0;
     this.pressure = 0;
     this.lastRecovery = this.lastFight = -Infinity;
     this.load = this.cool = 0;
     this.clearSamples();
+  }
+  // The presentation clock stops while away. Age the guard on a failed
+  // promotion by wall time, but never count hidden frames as good samples.
+  resume(game, awayMs) {
+    const { retry, lastRecovery, failedRecovery, resumeProbe } = this;
+    this.reset();
+    if (!game.desktopDisplay || game.graphicsProfile !== 'automatic' || fixedThirty(game)) return;
+    const away = Number.isFinite(awayMs) ? Math.max(0, awayMs) : 0;
+    this.lastRecovery = lastRecovery - away;
+    this.retry = Math.max(0, retry - away);
+    this.failedRecovery = failedRecovery && away < FAILED_RETRY_MS;
+    if (game.autoRenderStep === 2 && resumeProbe === 'restored') this.resumeProbe = 'restored';
+    if (game.autoRenderStep !== 3 || away < 2 * SECOND || this.failedRecovery) return;
+    // Try the usual frame target immediately without increasing resolution
+    // or detail. A failed promotion will reapply the cap and its long guard.
+    this.retry = 0;
+    if (away >= 5 * SECOND && (game.heatLevel || 0) <= 1) {
+      game.autoRenderStep = 2;
+      this.resumeProbe = 'restored';
+      return;
+    }
+    // A shorter absence or sustained load requires fresh, steady frames.
+    this.resumeProbe = 'watching';
+    if (away >= 30 * SECOND && game.heatLevel === 3) this.cool = COOL_WINDOWS - RESUME_WINDOWS;
+  }
+  recovered(time) {
+    this.good = 0;
+    this.resumeProbe = null;
+    this.failedRecovery = false;
+    this.lastRecovery = time;
+    this.retry = time + 10000;
   }
   forget(game) {
     try {
@@ -147,7 +185,7 @@ export class PhonePacing {
       level++;
       this.cool = 0;
     } else if (level && stable && !close && !stressed) {
-      if (++this.cool >= 7) {
+      if (++this.cool >= COOL_WINDOWS) {
         level--;
         this.cool = 0;
       }
@@ -155,6 +193,8 @@ export class PhonePacing {
     game.heatLevel = Math.min(fixedRate ? 2 : 3, level);
   }
   sample(game, time, cost, elapsed, inCombat = false, recentInput = false) {
+    // This is the first foreground presentation timestamp after a trial.
+    if (this.resumeProbe === 'restored') this.recovered(time);
     const player = game.player;
     const combat = inCombat || player?.target || game.hazards?.length || game.waves?.active;
     // The frame loop already excludes loading, passive drawing and the
@@ -202,14 +242,18 @@ export class PhonePacing {
     const strained = this.late > this.frames * .18 || this.hitches >= 3 || work > budget ||
       this.pressure >= (responsive && !step ? 1 : 3);
     const spare = work < 10 && this.late < this.frames * .04 && !this.hitches;
-    const fixedRate = game.batteryFrameRate || game.desktopDisplay?.rate === '30' || game.desktopDisplay?.power === 'saver';
+    const fixedRate = fixedThirty(game);
     const externallyCapped = !capped && work < 13 && frameMs >= 32 && frameMs < 35 &&
       this.late > this.frames * .9 && !this.hitches;
     const close = !externallyCapped && work > budget * .82 && this.late >= this.frames * .05;
     const stable = spare || externallyCapped || (capped && work < 14 && !this.hitches && this.late < this.frames * .04);
+    // A desktop drawing in 10–13 ms can safely try 60 FPS even when it
+    // lacks the headroom to raise detail. Keep the stricter test for detail.
+    const restoreRate = game.desktopDisplay && !fixedRate && step === 3 && stable && work < 13;
+    if (strained || fixedRate || step !== 3) this.resumeProbe = null;
     this.updateLoad(game, strained && !externallyCapped, close, stable, fixedRate);
     this.clearSamples();
-    this.good = spare ? this.good + 1 : 0;
+    this.good = spare || restoreRate ? this.good + 1 : 0;
     // At a browser-imposed 30 Hz, avoid degrading a fast, stable scene.
     if (externallyCapped) return;
     // Discard temporary device pressure from the persistent startup hints.
@@ -225,16 +269,16 @@ export class PhonePacing {
       this.pressure = 0;
       // If a detail increase immediately caused trouble, avoid continually
       // bouncing between sizes on a device close to its frame budget.
-      this.retry = time + (time - this.lastRecovery < 10000 ? 45000 : step === 2 ? 25000 : 10000);
-    } else if (step > game.heatLevel && time >= this.retry && this.good >= 5) {
+      this.failedRecovery = time - this.lastRecovery < 10000;
+      this.retry = time + (this.failedRecovery ? FAILED_RETRY_MS : step === 2 ? 25000 : 10000);
+    } else if (step > game.heatLevel && time >= this.retry &&
+        this.good >= (this.resumeProbe === 'watching' ? RESUME_WINDOWS : RECOVERY_WINDOWS)) {
       if (step === 2 && game.autoResolution === .8) game.autoResolution = .9;
       else {
         game.autoRenderStep--;
         if (step === 2) game.autoResolution = 1;
       }
-      this.good = 0;
-      this.lastRecovery = time;
-      this.retry = time + 10000;
+      this.recovered(time);
     }
   }
 }

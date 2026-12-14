@@ -1412,6 +1412,9 @@ export class Game {
   }
 
   spawnHitSparks(entity, color, jobClass = this.jobClass) {
+    // _pushParticle would discard every spark while replaying. Avoid
+    // allocating them and queuing a delayed impact in the paused renderer.
+    if (this.backgroundProgress) return;
     if (entity !== this.player) hitImpact(this, entity, color, jobClass);   // the weapon's own impact (render/combatfx.js)
     const c = entity.renderCenter();
     for (let i = 0; i < 7; i++) {
@@ -1421,6 +1424,7 @@ export class Game {
   }
 
   spawnSparkle(entity, color, n = 8) {
+    if (this.backgroundProgress) return;
     const c = entity.renderCenter ? entity.renderCenter() : entity;
     for (let i = 0; i < n; i++) {
       this._pushParticle(this._impacts.spark(c.x + (Math.random() - 0.5) * 18, c.y + (Math.random() - 0.5) * 8,
@@ -1436,6 +1440,7 @@ export class Game {
 
   /** A burst of tumbling paper confetti in the brand's marker colours. */
   spawnConfetti(wx, wy, n = 22) {
+    if (this.backgroundProgress) return;
     const cols = ['#F5B82E', '#C0392B', '#1F6FA8', '#3DAA5C', '#9B52AD', '#FFFFFF'];
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, s = 0.08 + Math.random() * 0.1;
@@ -1446,6 +1451,7 @@ export class Game {
   }
 
   spawnPoof(wx, wy, color) {
+    if (this.backgroundProgress) return;
     for (let i = 0; i < 5; i++) {
       const a = Math.random() * Math.PI * 2, s = 0.02 + Math.random() * 0.05;
       this._pushParticle(this._impacts.spark(wx, wy, Math.cos(a) * s, -0.02 - Math.random() * 0.03,

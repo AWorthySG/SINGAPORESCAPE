@@ -18,11 +18,29 @@ export function hasBackgroundWork(game) {
  *  A late timer never translates into a single giant movement or combat step. */
 export class BackgroundProgress {
   constructor(game, { loop, canPlay, checkpoint, onFinish, onPending, onPulse, now = Date.now, budgetNow = realNow,
+    requestIdle = globalThis.requestIdleCallback?.bind(globalThis),
+    cancelIdle = globalThis.cancelIdleCallback?.bind(globalThis),
     setTimer = (fn, ms) => globalThis.setTimeout(fn, ms),
     clearTimer = (id) => globalThis.clearTimeout(id) }) {
     Object.assign(this, { game, loop, canPlay, checkpoint, onFinish, onPending, onPulse, now, budgetNow, setTimer, clearTimer });
     this.running = false;
+    this.requestIdle = requestIdle;
+    this.cancelIdle = cancelIdle;
     this._wake = () => this._pump();
+    this._frameWake = () => {
+      this.frame = null;
+      this._cancelIdle();
+      this._pump();
+    };
+    // Borrow at most one short idle slot between frames. The frame remains
+    // scheduled, so busy browsers and those without idle callbacks still
+    // make progress. An idle slot never advances the wall clock again.
+    this._idleWake = deadline => {
+      this.idle = null;
+      if (!this.loop.active || this.last != null || this.frame == null) return;
+      const spare = Math.min(4, deadline.timeRemaining() - 2);
+      if (spare >= 2) this._pump(false, spare);
+    };
   }
 
   start(since = this.now()) {
@@ -38,7 +56,7 @@ export class BackgroundProgress {
     if (!this.canPlay() || !hasBackgroundWork(this.game)) return;
     this.running = true;
     this.last = since;
-    this.pending = this.elapsed = 0;
+    this.pending = this.elapsed = this.replayed = 0;
     this.xp = { ...this.game.skills.xp };
     this.timer = this.setTimer(this._wake, WAKE_MS);
   }
@@ -48,10 +66,17 @@ export class BackgroundProgress {
   leave() {
     if (!this.running) return;
     this._cancelWake();
+    this.replayed = 0;
     this._pump(true);
   }
 
+  _cancelIdle() {
+    if (this.idle != null) this.cancelIdle(this.idle);
+    this.idle = null;
+  }
+
   _cancelWake() {
+    this._cancelIdle();
     this.clearTimer(this.timer);
     this.job?.abort();
     this.job = null;
@@ -79,7 +104,7 @@ export class BackgroundProgress {
     this.timer = this.setTimer(this._wake, this.pending > 0 ? 50 : WAKE_MS);
   }
 
-  _pump(leaving = false) {
+  _pump(leaving = false, budget = SLICE_MS) {
     if (!this.running) return;
     const start = this.budgetNow();
     if (this.last != null) {
@@ -92,6 +117,8 @@ export class BackgroundProgress {
     if (!this.canPlay()) return this.finish();
     const game = this.game;
     game.backgroundProgress = true;
+    const replay = this.last == null && this.loop.active;
+    game.replayingOnReturn = replay;
     let done = false;
     try {
       while (this.pending > 0) {
@@ -100,19 +127,26 @@ export class BackgroundProgress {
         game.update(dt);
         this.pending -= dt;
         this.elapsed += dt;
-        if (this.budgetNow() - start >= SLICE_MS) break;
+        if (replay) this.replayed += dt;
+        if (this.budgetNow() - start >= budget) break;
       }
     } catch (error) {
       console.error('Background progress stopped', error);
       done = true;
     } finally {
       game.backgroundProgress = false;
+      game.replayingOnReturn = false;
     }
     if (done || !hasBackgroundWork(game)) return this.finish();
     if (this.last == null) {
       if (this.pending > 0 && this.loop.active) {
-        this.frame = this.loop.requestFrame(this._wake);
-        this.onPending?.(this.pending);
+        if (this.frame == null) {
+          this.frame = this.loop.requestFrame(this._frameWake);
+          if (this.requestIdle && this.cancelIdle && this.pending > MAX_FRAME_DELTA_MS) {
+            this.idle = this.requestIdle(this._idleWake);
+          }
+          this.onPending?.(this.pending);
+        }
       } else this.finish();
     } else {
       this._schedule();
@@ -134,6 +168,6 @@ export class BackgroundProgress {
         this.game.msg(`Background progress · ${time} · +${Math.round(gained).toLocaleString('en-GB')} XP`, 'system');
       }
     }
-    this.onFinish();
+    this.onFinish(this.replayed);
   }
 }

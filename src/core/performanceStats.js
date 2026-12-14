@@ -41,6 +41,8 @@ export class PerformanceStats {
     this.renders = new Series(900);
     this.saves = new Series(12);
     this.assets = new Series(64);
+    this.waits = new Series(8);
+    this.lastReturn = null;
     this.pending = null;
     this.menu = null;
   }
@@ -76,12 +78,24 @@ export class PerformanceStats {
   }
   frame(update, render) { this.updates.add(update); this.renders.add(render); }
   save(ms) { this.saves.add(ms); this.hitches.note('Save', ms); }
-  read(count) {
+  // A window switch can suspend animation entirely. Measure this separately
+  // from frame stalls so minutes spent away never become minutes of lag.
+  returned({ awayMs, waitMs, replayMs, source }, t = performance.now()) {
+    const duration = ms => Number.isFinite(ms) && ms >= 0 ? ms : null;
+    this.lastReturn = {
+      awayMs: duration(awayMs), waitMs: duration(waitMs), replayMs: duration(replayMs),
+      source: source === 'server' ? 'server' : 'local', t,
+    };
+    if (this.lastReturn.waitMs != null) this.waits.add(this.lastReturn.waitMs);
+  }
+  read(count, now = performance.now()) {
     let heap;
     try { heap = globalThis.performance?.memory?.usedJSHeapSize; } catch { /* unsupported */ }
     return {
       inputs: this.inputs.read(), update: this.updates.read(count), draw: this.renders.read(count),
       saves: this.saves.read(), assets: this.assets.read(), menu: this.menu,
+      pattern: this.hitches.pattern(now),
+      resume: this.lastReturn && { ...this.lastReturn, recent: now - this.lastReturn.t < 60000, waits: this.waits.read() },
       heapMiB: Number.isFinite(heap) ? Math.round(heap / 1048576) : null,
     };
   }

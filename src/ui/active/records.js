@@ -78,7 +78,7 @@ function album(game) {
   const wins = caught.filter(id => album[id].grams > rival(id).grams).length;
   const trophies = caught.filter(id => album[id].trophy).length;
   return `<div class="lp-row">${tag(`${caught.length}/${all.length} species`)}${tag(`${trophies} trophies`)}${tag(`${wins} NPC records beaten`)}</div>
-    ${muted('Fish at a water to save your heaviest catch, even if you release it. Beat the Singapore NPC record by weight. Practice casts do not count.')}
+    ${muted('Fish at a water to save your heaviest catch, even if you release it. Beat the Singapore NPC record by weight. Quizzes do not add catches.')}
     ${cards(game, all, id => {
       const fish = album[id], target = rival(id);
       const name = ITEMS[id].name.replace(/^raw (.)/i, (_, c) => c.toUpperCase());
@@ -96,7 +96,7 @@ function album(game) {
         ${fish ? display(game, `${name} · ${size(fish)} · ${zone}`) : ''}
       </article>`;
     })}
-    ${playButton('fishing', 'Practise casting')}`;
+    ${playButton('fishing', 'Fishing XP quiz')}`;
 }
 
 
@@ -123,7 +123,7 @@ function scores(game, museum) {
         ${playButton(id, s?.rounds ? 'Play again' : 'Try it')}
       </article>`;
     })}
-    ${museum && !ranked.length ? playButton('cooking', 'Try a cooking challenge') : ''}`;
+    ${museum && !ranked.length ? playButton('cooking', 'Cooking XP quiz') : ''}`;
 }
 
 function certificates(game) {
@@ -143,7 +143,7 @@ function certificates(game) {
       <div class="lp-row">${itemIconSVG(id, 34)}<strong>${esc(ITEMS[id].name)}</strong></div>
       ${[4, 3, 2, 1].map(i => stamps[id][i] ? `<div>${stamps[id][i]} × ${GRADES[i]} ${tag(`+${PREMIUM[i]}%`)}</div>` : '').join('')}
     </article>`, 6) || muted('No unredeemed certificates.')}
-    ${playButton('cooking', 'Practise cooking')}`;
+    ${playButton('cooking', 'Cooking XP quiz')}`;
 }
 
 export function recordsHTML(game) {

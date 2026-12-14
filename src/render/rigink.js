@@ -15,6 +15,7 @@
 // drawImage per part costs about what the unused canvas round the parts did.
 
 import { forgetRigJob, queueRigInk, rigPending } from './rigWorker.js';
+import { ArtCache } from './artCache.js';
 
 /** Keep the silhouette readable at play size without a thick sticker edge. */
 export const RIG_INK = 0.7;
@@ -65,8 +66,10 @@ export function inkRect(x0, y0, w, h, ink = RIG_INK, out = {}) {
 const _ink = new WeakMap();   // part picture -> its navy copy and crop (see inkPart)
 const RING = 16;              // stamps round the circle (as the stickers' ring)
 const DETAIL_PIXELS = 3 * 1024 * 1024;
-const detailedCrops = new Map();
-let detailPixels = 0;
+const detailedCrops = new ArtCache(512, {
+  maxWeight: DETAIL_PIXELS,
+  release: entry => entry.image.close?.(),
+});
 
 function rigCanvas(w, h) {
   if (typeof document === 'undefined' || !document.createElement) return null;
@@ -213,12 +216,7 @@ export function releaseRigArt(imgs) {
     part.cv?.close?.();
     part.art?.close?.();
     part.art = null;
-    const detail = detailedCrops.get(part);
-    if (detail) {
-      detailedCrops.delete(part);
-      detailPixels -= detail.pixels;
-      detail.image.close?.();
-    }
+    detailedCrops.delete(part);
   }
 }
 
@@ -238,27 +236,15 @@ export function detailedRigPart(img, part, budget) {
   const { art, sw, sh } = part;
   if ((art.width >= sw && art.height >= sh) || sw * sh > DETAIL_PIXELS) return art;
   const cached = detailedCrops.get(part);
-  if (cached) {
-    detailedCrops.delete(part);
-    detailedCrops.set(part, cached);
-    return cached.image;
-  }
+  if (cached) return cached.image;
   if (!budget.ok()) return art;
   let image;
   try { image = budget.run(() => gradePart(img, part, sw, sh, rigCanvas)); } catch { return art; }
   if (!image) return art;
-  const entry = { image, pixels: sw * sh };
-  detailedCrops.set(part, entry);
-  detailPixels += entry.pixels;
-  while (detailPixels > DETAIL_PIXELS) {
-    const old = detailedCrops.keys().next().value;
-    const evicted = detailedCrops.get(old);
-    detailedCrops.delete(old);
-    detailPixels -= evicted.pixels;
-    evicted.image.close?.();
-  }
+  const entry = { image };
+  detailedCrops.set(part, entry, sw * sh);
   if (typeof createImageBitmap === 'function') createImageBitmap(image).then((bitmap) => {
-    if (detailedCrops.get(part) === entry) entry.image = bitmap;
+    if (detailedCrops.peek(part) === entry) entry.image = bitmap;
     else bitmap.close();
   }).catch(() => {});
   return image;

@@ -2,6 +2,7 @@
 // replacing the old emoji rendering. Everything is drawn relative to a centre
 // point (cx, cy) with the entity's "feet" near cy + 13.
 import { BESTIARY_ART_REVISION, MONUMENT_ART_BOX } from '../config.js';
+import { ArtCache } from './artCache.js';
 import { SHOPFRONTS } from './shopfronts.js';
 import { drawStreetArt } from './streetArt.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
@@ -682,7 +683,9 @@ const RIGS = {
     piv: { base: [0.4092, 0.5963], head: [0.4866, 0.4723], limb: [0.3688, 0.5164], limb2: [0.2881, 0.5393], tail: [0.4377, 0.7323], gem: [0.5039, 0.1878], head_roar: [0.4866, 0.4723], limb_strike: [0.3688, 0.5164] } }),
   // end of boss rigs D6
 };
-const _rigImg = new Map();
+// Limit the number of complete layered sets even during rapid travel.
+// Releasing a set also frees its ink crops and cancels queued conversions.
+const _rigImg = new ArtCache(128, { manualTrim: true, release: entry => releaseRigArt(entry.imgs) });
 const rigDir = (kind) => (kind === 'species' ? 'species/rig' : kind === 'town' ? 'townsfolk/idle' : 'bosses/rig');
 // Every layer file a rig uses: its drawn parts plus alternate pictures (open mouth, blink...).
 const rigFiles = (rig) => rig.files || rig.order;
@@ -698,14 +701,15 @@ function rigLayers(id, rig = RIGS[id]) {
     }));
     _rigImg.set(id, entry = { imgs, ready: false });
   }
-  entry.touched = bakeBudget.at;
   entry.ready ||= rigFiles(rig).every((n) => entry.imgs[n].complete && entry.imgs[n].naturalWidth);
   return entry.ready ? entry.imgs : null;
 }
 
 // A long route can visit hundreds of different rigs, each with several
 // decoded layers. Retire a few cold entries at a time during spare frames.
-// Use the shared frame timestamp so drawing crowds needs no clock reads.
+// Use the bake timer to schedule work, but age entries by active play time.
+// Switching windows must not force the scene to rebuild on the next frame.
+const releaseBitmap = entry => entry.img.close?.();
 let nextTrimAt = 0;
 export function trimSpriteArt(compact, spare) {
   const now = bakeBudget.at;
@@ -713,26 +717,12 @@ export function trimSpriteArt(compact, spare) {
   // retire only one entry per cache after allowing three seconds of grace.
   if (now < nextTrimAt || (!spare && now < nextTrimAt + 3000)) return;
   nextTrimAt = now + 2000;
-  const expiry = now - (compact ? 60000 : 150000);
-  let left = spare ? 3 : 1;
-  for (const [id, entry] of _rigImg) {
-    if (entry.touched >= expiry) continue;
-    _rigImg.delete(id);
-    releaseRigArt(entry.imgs);
-    if (!--left) break;
-  }
-  for (const cache of [_stickers, _bitmaps, _townFrames]) {
-    left = spare ? 8 : 1;
-    for (const [key, entry] of cache) {
-      // These maps already keep their oldest entries first.
-      if (entry.touched >= expiry) break;
-      cache.delete(key);
-      if (cache === _stickers) stickerPixels -= entry.img.width * entry.img.height;
-      if (cache === _bitmaps) bitmapSlots -= entry.slots;
-      entry.img.close?.();
-      if (!--left) break;
-    }
-  }
+  const age = compact ? 60000 : 150000;
+  const budget = spare ? 8 : 1;
+  _rigImg.trim(age, spare ? 3 : 1);
+  _stickers.trim(age, budget);
+  _bitmaps.trim(age, budget);
+  _townFrames.trim(age, budget);
 }
 export const rigIds = () => Object.keys(RIGS);
 export const rigParts = (id) => RIGS[id] && [...rigFiles(RIGS[id])];
@@ -961,8 +951,7 @@ const ST_RES = 2;                                       // baseline raster and p
 const ST_PIXEL_LIMIT = 700 * ST_W * ST_H * ST_RES ** 2;
 const ST_INK = '#22304A';
 const MONSTER_BOX = { x0: ST_X0, y0: ST_Y0, w: ST_W, h: ST_H, ink: RIG_INK };   // (rigs draw the same line, rigink.js)
-const _stickers = new Map();
-let stickerPixels = 0;
+const _stickers = new ArtCache(700, { maxWeight: ST_PIXEL_LIMIT, manualTrim: true, release: releaseBitmap });
 const _stScratch = {};
 function stickerResolution(ctx, img, opts) {
   if (!img || opts.low || (opts.trim && !opts.boss) || !ctx.getTransform) return ST_RES;
@@ -990,7 +979,7 @@ function stRing(dst, src, r, res) {
 function bakeSticker(key, box, drawBody, res, budget) {
   if (typeof document === 'undefined' || !document.createElement) return null;
   const hit = _stickers.get(key);
-  if (hit) { hit.touched = bakeBudget.at; _stickers.delete(key); _stickers.set(key, hit); return hit.img; }
+  if (hit) return hit.img;
   if (!budget.ok()) return null;
   return budget.run(() => makeSticker(key, box, drawBody, res));
 }
@@ -1018,22 +1007,14 @@ function makeSticker(key, box, drawBody, res) {
   // Canvas-to-canvas draws are slow on many GPUs/phones; an ImageBitmap is
   // uploaded once and then blits cheaply every frame. Use the canvas until
   // the bitmap resolves.
-  const entry = { img: out, touched: bakeBudget.at };
+  const entry = { img: out };
   if (typeof createImageBitmap === 'function') {
     createImageBitmap(out).then((bm) => {
-      if (_stickers.get(key) === entry) entry.img = bm;
+      if (_stickers.peek(key) === entry) entry.img = bm;
       else bm.close();
     }).catch(() => {});
   }
-  _stickers.set(key, entry);
-  stickerPixels += out.width * out.height;
-  while (stickerPixels > ST_PIXEL_LIMIT) {
-    const old = _stickers.keys().next().value;
-    const { img } = _stickers.get(old);
-    stickerPixels -= img.width * img.height;
-    img.close?.();
-    _stickers.delete(old);
-  }
+  _stickers.set(key, entry, out.width * out.height);
   return entry.img;
 }
 
@@ -1321,13 +1302,12 @@ function drawPuppet(c, src, kind, inf, opts, t, seed) {
 // path. Used for townsfolk, the hero's body, trees and static scenery.
 // Returns null without a DOM (headless tests), so callers draw directly.
 const BMP_RES = 2;
-const _bitmaps = new Map();
-let bitmapSlots = 0;
+const _bitmaps = new ArtCache(500, { maxWeight: 500, manualTrim: true, release: releaseBitmap });
 function cachedBitmap(key, box, draw, res = BMP_RES) {
   if (typeof document === 'undefined' || !document.createElement) return null;
   const cacheKey = res === BMP_RES ? key : `${key}@${res}`;
   const hit = _bitmaps.get(cacheKey);
-  if (hit) { hit.touched = bakeBudget.at; _bitmaps.delete(cacheKey); _bitmaps.set(cacheKey, hit); return hit.img; }
+  if (hit) return hit.img;
   if (res === BMP_RES) return makeBitmap(cacheKey, box, draw, res);
   if (!bakeBudget.ok()) return cachedBitmap(key, box, draw);
   return bakeBudget.run(() => makeBitmap(cacheKey, box, draw, res));
@@ -1339,20 +1319,12 @@ function makeBitmap(key, box, draw, res) {
   if (!g) return null;
   g.setTransform(res, 0, 0, res, -box.x0 * res, -box.y0 * res);
   draw(g);
-  const entry = { img: cv, slots: (res / BMP_RES) ** 2, touched: bakeBudget.at };
+  const entry = { img: cv };
   if (typeof createImageBitmap === 'function') createImageBitmap(cv).then((bm) => {
-    if (_bitmaps.get(key) === entry) entry.img = bm;
+    if (_bitmaps.peek(key) === entry) entry.img = bm;
     else bm.close();
   }).catch(() => {});
-  _bitmaps.set(key, entry);
-  bitmapSlots += entry.slots;
-  while (bitmapSlots > 500) {
-    const old = _bitmaps.keys().next().value;
-    const e = _bitmaps.get(old);
-    bitmapSlots -= e.slots;
-    e.img.close?.();
-    _bitmaps.delete(old);
-  }
+  _bitmaps.set(key, entry, (res / BMP_RES) ** 2);
   return entry.img;
 }
 // Measured extents (plus a margin) of the cached art.
@@ -1538,20 +1510,14 @@ export function drawCreature(ctx, npcId, cx, cy, opts = {}) {
 // is cached, so a frame costs one blit; breathing is a gentle stretch at draw time.
 const _townRigs = {};
 const townRig = (id) => _townRigs[id] || (_townRigs[id] = { kind: 'town', files: Object.keys(TOWN_IDLE[id].piv) });
-const _townFrames = new Map();
 // Visiting more districts should not keep every pose (and its lighting copies)
 // alive for the entire session. Keep the most recently used poses warm.
-const TOWN_FRAME_LIMIT = 256;
+const _townFrames = new ArtCache(256, { manualTrim: true, release: releaseBitmap });
 const TOWN_RIM = 0.03;   // margin round a townsfolk frame (once their white rim), as a share of their height
 function townFrame(id, d, imgs, h, blink, arm, ang) {
   const key = `${id}|${h}|${blink}|${arm}|${ang}`;
   const hit = _townFrames.get(key);
-  if (hit) {
-    hit.touched = bakeBudget.at;
-    _townFrames.delete(key);
-    _townFrames.set(key, hit);
-    return hit;
-  }
+  if (hit) return hit;
   if (typeof document === 'undefined') return null;
   const u = (h * (1 - 2 * TOWN_RIM)) / (d.ref[3] - d.ref[1]);   // local units per layer pixel
   const q = u * BMP_RES, rim = Math.max(1, Math.round(h * TOWN_RIM * BMP_RES));
@@ -1571,15 +1537,9 @@ function townFrame(id, d, imgs, h, blink, arm, ang) {
   // in the world): the frame is the art alone, with the old margin kept round it.
   const out = art;
   const entry = { img: out, x: (-d.ref[0] - (d.ref[2] - d.ref[0]) / 2) * u - rim / BMP_RES, y: TOWN_ART_FEET - h * TOWN_RIM - d.ref[3] * u - rim / BMP_RES, w: W / BMP_RES, h: H / BMP_RES };
-  entry.touched = bakeBudget.at;
   _townFrames.set(key, entry);
-  if (_townFrames.size > TOWN_FRAME_LIMIT) {
-    const oldest = _townFrames.keys().next().value;
-    _townFrames.get(oldest).img.close?.();
-    _townFrames.delete(oldest);
-  }
   if (typeof createImageBitmap === 'function') createImageBitmap(out).then((bm) => {
-    if (_townFrames.get(key) === entry) entry.img = bm;
+    if (_townFrames.peek(key) === entry) entry.img = bm;
     else bm.close?.();
   }).catch(() => {});
   return entry;
@@ -3513,18 +3473,13 @@ export function drawWorldPicture(ctx, key, cx, footY, sprites = null) {
 // filter pass on every draw: a bay of tinted fishing spots did that each frame.
 // Bound full-resolution tint canvases by area and count. Different fishing
 // grounds and colour variants share a 24 MiB raw-pixel allowance.
-const _tinted = new Map();
 const TINT_PIXEL_LIMIT = 6 * 1024 * 1024;
-let tintPixels = 0;
+const _tinted = new ArtCache(128, { maxWeight: TINT_PIXEL_LIMIT });
 export function tintedArt(img, tint, fishing = false) {
   if (!img || !img.naturalWidth) return null;   // not loaded yet: nothing to bake
   const key = `${img.src}|${tint}|${fishing}`;
   let c = _tinted.get(key);
-  if (c !== undefined) {
-    _tinted.delete(key);
-    _tinted.set(key, c);
-    return c;
-  }
+  if (c !== undefined) return c;
   c = null;
   if (typeof document !== 'undefined') {
     try {
@@ -3538,13 +3493,7 @@ export function tintedArt(img, tint, fishing = false) {
       }
     } catch { c = null; }
   }
-  _tinted.set(key, c);
-  if (c) tintPixels += c.width * c.height;
-  while (_tinted.size > 128 || (tintPixels > TINT_PIXEL_LIMIT && _tinted.size > 1)) {
-    const oldest = _tinted.keys().next().value, old = _tinted.get(oldest);
-    if (old) tintPixels -= old.width * old.height;
-    _tinted.delete(oldest);
-  }
+  _tinted.set(key, c, c ? c.width * c.height : 0);
   return c;
 }
 function rootWaterDepth(obj) {
@@ -4625,7 +4574,7 @@ function scenery(ctx, objId, cx, cy, time) {
 }
 
 // ================= GROUND ITEMS =================
-const _groundIcons = new Map();
+const _groundIcons = new ArtCache(384);
 function groundIcon(id, img, s) {
   let c = _groundIcons.get(id);
   if (c !== undefined) return c;
@@ -4639,7 +4588,6 @@ function groundIcon(id, img, s) {
     g.drawImage(img, 0, 0, px, px);
   }
   _groundIcons.set(id, c);
-  if (_groundIcons.size > 384) _groundIcons.delete(_groundIcons.keys().next().value);
   return c;
 }
 const GROUND_GLOW_BOX = { x0: -12, y0: -12, w: 24, h: 24 };

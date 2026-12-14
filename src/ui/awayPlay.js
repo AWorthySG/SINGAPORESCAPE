@@ -1,7 +1,7 @@
 // Keep one owner of a character. Freeze before uploading the checkpoint and
 // always go through account sync when returning, even on an ambiguous timeout.
 import { rememberView } from './returnWorld.js';
-import { captureAwayWork, saveGame, savesAreSuppressed, suppressSaves } from '../game/save.js';
+import { captureAwayWork, saveAwayCheckpoint, savesAreSuppressed, suppressSaves } from '../game/save.js';
 import { ITEMS } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { cloud } from '../game/cloud.js';
@@ -70,12 +70,9 @@ export function handOff(game, sync, loop) {
 
 async function transfer(game, sync, loop, info) {
   game.collectLoot(true);
-  game.awayEnabled = true;
-  try {
-    if (!saveGame(game)) return info('Could not save your progress. Server play did not start.');
-  } finally { game.awayEnabled = false; }
-  const local = sync.localSave();
-  if (!local?.data.awayWork) return info('Start auto gathering, auto combat, a crafting batch or another automatic activity first.');
+  const local = saveAwayCheckpoint(game);
+  if (!local) return info('Could not save your progress. Server play did not start.');
+  if (!local.hasWork) return info('Start auto gathering, auto combat, a crafting batch or another automatic activity first.');
   const card = panel('Saving your place', 'Keep the game open until the server confirms.', null, null);
   card.box.classList.add('away-transfer');
   card.button.addEventListener('click', () => {

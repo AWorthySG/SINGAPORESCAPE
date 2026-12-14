@@ -177,3 +177,110 @@
   #game-root #modal-body .lp-round .lp-picks { overflow: hidden; padding: 3px 2px 5px; }
   #game-root #modal-body .lp-round::after { content: ""; display: table; clear: both; }
 }
+
+/* Mixed papers use the same still, event-driven panel on phones and desktop. */
+#game-root #modal-body .lp-shell .exam-track {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:4px;
+  margin:0 0 12px;
+  padding:0;
+  list-style:none;
+}
+#game-root #modal-body .exam-track li {
+  display:grid;
+  place-items:center;
+  gap:2px;
+  border-radius:12px;
+  background:#eee5d3;
+  padding:6px 1px;
+  font-weight:950;
+  font-size:clamp(11px,3.5cqi,14px);
+  line-height:1.2;
+}
+#game-root #modal-body .exam-track b {
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:#fffff3;
+  color:#163f44;
+  width:21px;
+  height:21px;
+  font-size:14px;
+}
+#game-root #modal-body .exam-track .exam-current { background:var(--lp-teal); color:#fff; }
+#game-root #modal-body .exam-track .exam-right { background:var(--lp-mint); }
+#game-root #modal-body .exam-track .exam-retry { background:var(--lp-gold); }
+#game-root #modal-body .exam-track .exam-missed { background:#fec0ad; }
+#game-root #modal-body .exam-track li[aria-current] { box-shadow:0 0 0 2px var(--lp-edge); }
+#game-root #modal-body .lp-round h3 { margin-bottom:2px; font-size:1.26em; }
+#game-root #modal-body .exam-topic { color:#276357; font-weight:950; }
+#game-root #modal-body .lp-shell .exam-prompt { font-weight:900; line-height:1.42; margin:12px 0; }
+#game-root #modal-body .lp-shell .exam-subjects,
+#game-root #modal-body .lp-shell .exam-context,
+#game-root #modal-body .lp-shell .exam-hint {
+  background:#fffdf6;
+  border-radius:4px 12px 12px 4px;
+  margin:10px 0;
+  padding:10px 12px;
+  border-left:4px solid #50869a;
+  line-height:1.45;
+}
+#game-root #modal-body .lp-shell .exam-subjects { border-color:var(--lp-teal); }
+#game-root #modal-body .lp-shell .exam-hint { background:#ffedbb; border-color:#bb8011; font-size:.96em; }
+#game-root #modal-body .lp-shell .exam-again { font-weight:950; color:#904923; }
+#game-root #modal-body .lp-shell :is(.exam-context,.exam-prompt,.exam-review,.exam-answers button span) {
+  white-space:pre-wrap;
+  user-select:text;
+  font-variant-numeric:tabular-nums;
+}
+#game-root #modal-body .lp-shell .exam-answers button {
+  text-align:left;
+  justify-content:flex-start;
+  padding:10px;
+  gap:8px;
+  font-weight:850;
+  line-height:1.34;
+}
+#game-root #modal-body .lp-shell .exam-answers button b {
+  display:grid;
+  place-items:center;
+  flex:0 0 24px;
+  min-height:24px;
+  border-radius:50%;
+  background:#d3eae4;
+  color:#17413e;
+  font-weight:1000;
+}
+#game-root #modal-body .lp-shell .exam-answers button:disabled b { background:#fbe9dd; }
+#game-root #modal-body .lp-shell .exam-review {
+  margin:10px 0;
+  padding:12px;
+  border-radius:14px;
+  background:#ffe7c7;
+}
+#game-root #modal-body .lp-shell .exam-review.exam-pass { background:#d2f2dd; }
+#game-root #modal-body .lp-shell .exam-review p { font-size:1.12em; font-weight:1000; }
+#game-root #modal-body .lp-shell .exam-review div { line-height:1.45; }
+#game-root #modal-body .lp-shell .exam-next { width:100%; margin:5px 0; }
+#game-root #modal-body .lp-shell .exam-pad { padding:10px 2px; }
+#game-root #modal-body .lp-shell .exam-pad textarea {
+  border:2px solid var(--lp-ink);
+  border-radius:12px;
+  background:#fffdf9;
+  color:var(--lp-ink);
+  font:700 16px/1.4 var(--font,sans-serif);
+  padding:10px;
+  width:100%;
+  max-height:35dvh;
+  margin-top:8px;
+  resize:vertical;
+  user-select:text;
+  -webkit-user-select:text;
+}
+@container (max-width: 390px) {
+  #game-root #modal-body .lp-shell .exam-answers { grid-template-columns:1fr; }
+}
+@media (max-height:480px) and (orientation:landscape) {
+  #game-root #modal-body .lp-round .lp-instructions .lp-scene { float:none; width:auto; margin:auto; }
+}
