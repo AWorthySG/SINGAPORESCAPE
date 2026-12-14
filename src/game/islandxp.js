@@ -160,8 +160,15 @@ export function islandDrillPerMinute(game, skill) {
   return islandRunXp(game, skill, base) * 60000 / (Math.ceil(plan.paceMs / TICK_MS) * TICK_MS);
 }
 
-/** The activity that pays the most an hour at your level, or null. */
-export function bestIslandMethod(game, skill) {
+/** Both the guide and For you rank the whole XP/min shown to the player.
+ *  Equal-paced arrangements can differ by a fraction of an XP in floating
+ *  point. In a tie, prefer the higher unlock, then the catalogue order. */
+export function rankedIslandMethods(game, skill) {
   const lvl = game?.skills?.level?.(skill) || 1;
-  return islandMethods(game, skill).filter((m) => m.level <= lvl).reduce((b, m) => (!b || m.perHour > b.perHour ? m : b), null);
+  return islandMethods(game, skill).filter((m) => m.level <= lvl)
+    .sort((a, b) => Math.round(b.perMinute) - Math.round(a.perMinute) || b.level - a.level);
+}
+
+export function bestIslandMethod(game, skill) {
+  return rankedIslandMethods(game, skill)[0] ?? null;
 }

@@ -29,7 +29,7 @@ import { nearestSource } from './encyclopedia.js';
 import { actionXp, TICKS_AN_HOUR, TICKS_PER_MINUTE, xpRate } from './xprate.js';
 import { ISLAND_LIFE } from '../data/islandlife.js';
 import { ISLAND_TRADES } from '../data/islandTrades.js';
-import { islandMethods } from './islandxp.js';
+import { rankedIslandMethods } from './islandxp.js';
 
 // Community Gardening's shared beds have a repeatable gathering rate. Seeded
 // plots grow on their own clock, so the rates cover the beds only.
@@ -57,7 +57,7 @@ export function trainingFor(game, skill, n = 2) {
   const lvl = game?.skills?.level?.(skill) || 1;
   // Manual island practice at the paced length shown in its panel.
   if (ISLAND_SKILLS.includes(skill)) {
-    return islandMethods(game, skill).filter((m) => m.level <= lvl).sort((a, b) => b.perMinute - a.perMinute || b.level - a.level).slice(0, n)
+    return rankedIslandMethods(game, skill).slice(0, n)
       .map((m) => ({ skill, name: m.name, level: m.level, xp: m.xp, each: m.xp, xpm: m.perMinute, xph: Math.round(m.perHour), rough: false, island: true, regions: [] }));
   }
   const out = [];

@@ -389,8 +389,11 @@ test('For you shows current XP per action and only quotes minute rates with a pa
     // Each recommendation must quote a reward at the current level.
     const src = gatherSources().find((x) => x.skill === skill && x.level === s.level && x.name === s.name.replace(/ \(.*\)$/, ''));
     // An island skill's best activity: its panel's figure (islandxp.js, paced).
-    if (s.island) assert.equal(s.xpm, bestIslandMethod(g, skill).perMinute);
-    else if (s.recipe) {
+    if (s.island) {
+      const best = bestIslandMethod(g, skill);
+      assert.equal(s.name, best.name);
+      assert.equal(s.xpm, best.perMinute);
+    } else if (s.recipe) {
       const first = recipeActionXp(g, s.recipe, { average: true });
       const repeat = recipeActionXp(g, s.recipe, { average: true, tending: true });
       assert.ok(Math.abs(s.xpm / (first + repeat * (ACTIONS_PER_MINUTE - 1)) - 1) < 1e-10);
