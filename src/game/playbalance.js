@@ -22,6 +22,7 @@
 // brought to you. Only if you leave it until it crumbles is anything lost.
 
 import { getItem } from '../data/items.js';
+import { goldenMult } from '../data/skillhours.js';
 import { TICK_MS } from '../config.js';
 
 const HOUR = 3600 * 1000, MIN = 60 * 1000;
@@ -81,12 +82,20 @@ export function fmtMs(ms) {
  *  gain through Skills.timeMult. Notes that XP was earned this tick, so the
  *  rested pool is used up by play that earns XP rather than by standing about. */
 export function xpMult(game) {
-  const pl = game.play;
-  if (!pl) return 1;
-  pl.xpTick = true;
-  let m = pl.rested > 0 ? RESTED_MULT : 1;
+  if (game.play) game.play.xpTick = true;
+  return playXpFactor(game);
+}
+
+function playXpFactor(game) {
+  let m = game.play?.rested > 0 ? RESTED_MULT : 1;
   if (isTired(game)) m *= TIRED_MULT;
   return m;
+}
+
+// Snapshot the same conditions as Skills.timeMult without marking an XP tick
+// or spending rested time. Gathering rates already include their own streaks.
+export function previewXpRate(game, skill, rate) {
+  return rate * goldenMult(skill, game.gameHour?.()) * playXpFactor(game);
 }
 
 /** Automatic play with no Focus left: a kill's loot is trimmed to about

@@ -1,7 +1,8 @@
 import { PHOTO_ASSIGNMENTS } from '../data/islandlife.js';
 import { PHOTO_WALKS, photoWalkById } from '../data/photowalks.js';
 import { atIslandSite, earnIslandPractice, islandBook, islandReady } from './islandlife.js';
-import { PHOTO_STOP_MS } from './islandxp.js';
+import { PHOTO_STOP_MS, photoStopQuality } from './islandxp.js';
+export { photoDusk } from './islandxp.js';
 
 // Thirteen fixed album/portfolio slots at most. A photo never needs to bloat a save.
 export const PHOTO_THUMB_LIMIT = 8192;
@@ -60,11 +61,6 @@ export function cancelPhotoWalk(game) {
   return true;
 }
 
-export const photoDusk = (game) => {
-  const phase = game.dayPhase();
-  return phase >= 17 / 24 && phase < 20 / 24;
-};
-
 export function rememberPhotoThumbnail(game, id, src) {
   const book = islandBook(game), photography = photographyBook(game);
   if ((!book.photos.includes(id) && !Object.hasOwn(photography.completed, id)) || !validPhotoThumbnail(src)) return false;
@@ -86,7 +82,7 @@ export function recordPhotoStop(game, { framed = false } = {}) {
   if (!active || !islandReady(game) || game.skills.level('photography') < active.walk.level) return null;
   const { walk, stop, progress } = active;
   if (!atIslandSite(game, stop, stop.range)) return null;
-  const quality = (framed ? (stop.dusk ? .7 : 1) : 0) + (stop.dusk && photoDusk(game) ? .3 : 0);
+  const quality = photoStopQuality(game, stop, framed);
   progress.quality += quality;
   progress.step += 1;
   game.saveSoon = true;

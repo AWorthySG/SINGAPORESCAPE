@@ -1,3 +1,4 @@
+import { previewXpRate } from '../game/playbalance.js';
 import { agilityMarkChance, stallRestockTicks } from '../game/lifespecialties.js';
 import { thiefPurseHTML } from './economyui.js';
 import { openIslandSkill } from './islandlifeui.js';
@@ -117,22 +118,16 @@ export function realXp(game, skill, xp, result) {
 }
 /** That XP as a badge beside a row's name. */
 export const xpBadge = (n, each = true) => unitXpBadge(n, each ? 'each' : '');
-/** About how much XP an hour at a gathering source pays you now (xprate.js),
- *  as a second badge, with what it counts on hover; '' where there's no
- *  honest figure (above your level, an Agility course). Per catch alone made a
- *  fast-rolling spot look worse than a slow one that pays more a fish.
- *  Gathering rows take their XP each from xprate.js too (actionXp), so the two
- *  badges agree: it also counts Agility's level scale, a pocket's level and
- *  Hunter's cape, which the listed XP leaves out. */
-export function xpHourBadge(game, s) {
+/** Long-run XP per minute. Leave it out if this activity has no reliable pace. */
+export function xpMinuteBadge(game, s) {
   const r = xpRate(game, s);
   if (!r) return '';
-  // An hour at the top end runs to billions: "12.7B" reads better than "12690M".
-  return `<span class="sgx-xp sgx-xph" title="${esc(r.why)} · ${xpText(r.perHour)} XP/hr">≈ ${shortNumber(Math.round(r.perHour))} xp/hr</span>`;
+  const rate = previewXpRate(game, s.skill, r.perMinute);
+  return `<span class="sgx-xp sgx-xph" title="${esc(r.why)} · ${xpText(rate)} XP/min">≈ ${shortNumber(Math.round(rate))} XP/min</span>`;
 }
 // What the badge counts, said once above a list that shows it: phones have no
 // hover, so its title alone left them guessing.
-const XPH_COUNTS = {
+const RATE_COUNTS = {
   woodcutting: 'whole trees, bonus hauls, lucky finds and streaks, and the walk between trees and waiting for them to regrow',
   hunter: 'whole flocks, bonus hauls, lucky finds and streaks, and the walk between traps and waiting for them to reset',
   foraging: 'whole patches, lucky finds and streaks, and the walk between patches and waiting for them to regrow',
@@ -143,13 +138,16 @@ const XPH_COUNTS = {
   thieving: 'how often you get away with it, the stalls restocking and the stuns (pockets: one a tick)',
   agility: 'a lone obstacle crossed every tick (a course shows none: a lap is mostly running between obstacles)',
 };
-export function xpHourNote(skill) {
+export function xpMinuteNote(skill) {
   const tooled = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology'].includes(skill);
-  if (skill === 'fishing') return '<div class="modal-hint sgx-xph-note"><b>XP per fish</b> averages ordinary catches using the percentages shown. <b>≈ XP/hr</b> assumes enough tackle and steady day or night conditions. It includes gear speed, big catches, trophies, bonus hauls, lucky finds and streaks. Passing schools temporarily change your catch and speed. The estimate excludes schools, golden hours and rested XP.</div>';
-  if (skill === 'mining') return '<div class="modal-hint sgx-xph-note"><b>XP per swing</b> is the regular reward. <b>≈ xp/hr</b> estimates one rock type with your best usable pickaxe, including whole seams, bonus gems, hauls, streaks, lucky finds, walking and respawns. You can earn more per hour at lower-level rocks because whole seams are more likely. Seam odds apply when ore remains after the swing. Only the first bonus gem adds XP.</div>';
-  if (skill === 'farming') return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> covers shared beds with Auto Gather. It counts ${XPH_COUNTS[skill]}. Seeded crops show XP for planting and each crop harvested.</div>`;
-  return `<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> estimates a steady hour at your current level${tooled ? ' with Auto Gather and the best tool you carry' : ''}.`
-    + `${XPH_COUNTS[skill] ? ` It counts ${XPH_COUNTS[skill]}.` : ''} Golden hours${tooled ? `, rested XP${skill === 'fishing' || skill === 'hunter' ? ', bait' : ''} and night bonuses` : ' and rested XP'} come on top.</div>`;
+  const guide = (text) => `<div class="modal-hint sgx-xph-note">${text} XP/min includes current golden hours, rested XP and Focus. Per-action XP excludes those effects.</div>`;
+  if (skill === 'fishing') return guide('<b>XP per fish</b> averages ordinary catches using the percentages shown. <b>≈ XP/min</b> assumes enough tackle and the current time of day. It includes gear speed, big catches, trophies, bonus hauls, lucky finds and streaks. Temporary schools change your catch and speed and are excluded.');
+  if (skill === 'mining') return guide('<b>XP per swing</b> is the regular reward. <b>≈ XP/min</b> assumes a cluster of one rock type and your best usable pickaxe. It includes whole seams, gems, hauls, streaks, lucky finds, walking and respawns. Easier rocks can pay more per minute because whole seams are more likely. Seam odds apply when ore remains after the swing. Only the first bonus gem adds XP.');
+  if (skill === 'farming') return guide(`<b>≈ XP/min</b> covers shared beds with Auto Gather. It counts ${RATE_COUNTS[skill]}. Seeded crops show XP for planting and each crop harvested.`);
+  const conditions = ['woodcutting', 'hunter', 'diving'].includes(skill) ? ' Night bonuses apply when active.' : '';
+  const bait = skill === 'hunter' ? ' If you carry bait, the estimate assumes you keep using it.' : '';
+  return guide(`<b>≈ XP/min</b> estimates a long-run average at your current level${tooled ? ' with Auto Gather and the best tool you carry' : ''}.`
+    + `${RATE_COUNTS[skill] ? ` It counts ${RATE_COUNTS[skill]}.` : ''}${conditions}${bait}`);
 }
 
 function sourceXpBadge(game, s) {
@@ -196,7 +194,7 @@ function sourceRowHTML(game, s, st) {
   const spot = s.spot && s.spot !== s.name ? ` <small>at ${esc(aOrAn(s.spot.toLowerCase()))}</small>` : '';
   return `<div class="sg-row sgx-row${ok ? '' : ' locked'}">`
     + (picking ? `<label class="sg-pick" title="Auto gather this"><input type="checkbox" aria-label="Auto gather ${esc(s.name)}" data-pick="${esc(s.objIds.join(','))}"${ticked ? ' checked' : ''}></label>` : '')
-    + `<span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${spot} ${sourceXpBadge(game, s)}${xpHourBadge(game, s)}</b><span>${facts}${s.note && !s.spot && !fish ? ` · ${esc(s.note)}` : ''}</span>`
+    + `<span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${spot} ${sourceXpBadge(game, s)}${xpMinuteBadge(game, s)}</b><span>${facts}${s.note && !s.spot && !fish ? ` · ${esc(s.note)}` : ''}</span>`
     + (gives ? `<span class="sgx-gives">${gives}</span>` : '')
     + (hidden ? `<details class="sgx-fish-more"><summary>Other catches (${other.length})</summary><span class="sgx-gives">${other.map(catchHTML).join('')}</span></details>` : '')
     + (where ? `<span class="sgx-where">&#128205; ${regionsText(where)}</span>` : '') + '</span>'
@@ -482,7 +480,7 @@ export function skillListHTML(game, skill, st) {
   const html = rows.slice(0, shown).map((f) => f()).join('');
   const capNote = lvl >= maxLevelFor(skill) ? '<div class="modal-hint">XP is capped. The amounts below let you compare activities.</div>' : '';
   return { total: rows.length, html: `<div class="cx-count">${formatNumber(rows.length)} ${rows.length === 1 ? 'entry' : 'entries'}${rows.length > shown ? `, showing ${formatNumber(shown)}` : ''}</div>` + capNote
-    + (html.includes('sgx-xph"') ? xpHourNote(skill) : '') + (html || '<div class="modal-hint">Nothing matches.</div>') + pagedMore(shown, rows.length) };
+    + (html.includes('sgx-xph"') ? xpMinuteNote(skill) : '') + (html || '<div class="modal-hint">Nothing matches.</div>') + pagedMore(shown, rows.length) };
 }
 
 /** Pieces at one skill level can have different overall Combat requirements. */
@@ -565,9 +563,9 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   let from = '';
   const nodes = by('node').sort((a, b) => a.source.level - b.source.level);
   if (nodes.length) {
-    const hours = nodes.some((n) => xpRate(game, n.source));
+    const hasRate = nodes.some((n) => xpRate(game, n.source));
     if (nodes.some((n) => n.source.skill === 'fishing')) from += fishingTackleHTML(game);
-    from += `<h4>Gathered</h4>` + (hours ? '<div class="modal-hint sgx-xph-note"><b>≈ xp/hr</b> estimates all XP at the source before temporary bonuses and the XP cap. Travel and waiting can vary.</div>' : '') + nodes.map((n) => {
+    from += `<h4>Gathered</h4>` + (hasRate ? '<div class="modal-hint sgx-xph-note"><b>≈ XP/min</b> covers everything you gather at that source, including other catches. Rates include current golden hours, rested XP and Focus. Travel and luck can vary.</div>' : '') + nodes.map((n) => {
       const s = n.source, ok = game.skills.level(s.skill) >= s.level;
       const zs = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : [];
       if (s.skill === 'fishing') {
@@ -578,12 +576,12 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
         const status = [fishAvailability(game, water, g), water.reason].filter(Boolean).join(' · ');
         const tackle = g.tackles.map((key) => TACKLE[key].name).join(', ');
         return `<div class="sg-row sgx-row${g.chance ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(g.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}`
-          + ` <small>${esc(s.water)} · ${xpText(xp)} xp per fish · ${esc(status)}</small>${g.chance ? xpHourBadge(game, water) : ''}</b>`
+          + ` <small>${esc(s.water)} · ${xpText(xp)} xp per fish · ${esc(status)}</small>${g.chance ? xpMinuteBadge(game, water) : ''}</b>`
           + `<span>Rod · ${esc(tackle)} · &#128205; ${regionsText(zs)}</span></span>`
           + sourceObjectButtons(s.objIds, s.name, { unlocked: g.chance > 0, tool: s.tool }) + '</div>';
       }
       const chance = s.skill === 'mining' ? miningOdds(game, OBJECTS[s.key]).dropChance(s.gives.find((g) => g.id === id)) : n.chance;
-      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xpText(actionXp(game, s))} xp ${gatherXpUnit[s.skill] || 'each'}${chance < 0.999 ? ` · ${chanceText(chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpHourBadge(game, s)}</b>`
+      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xpText(actionXp(game, s))} xp ${gatherXpUnit[s.skill] || 'each'}${chance < 0.999 ? ` · ${chanceText(chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpMinuteBadge(game, s)}</b>`
         + `<span>${s.tool ? `Needs ${esc(TOOL_NAMES[s.tool] || s.tool)} · ` : ''}&#128205; ${regionsText(zs)}</span></span>`
         + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
     }).join('');

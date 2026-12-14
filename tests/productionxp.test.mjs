@@ -136,7 +136,8 @@ test('recipe estimates include production XP and quest rewards keep their usual 
   for (const skill of ['smithing', 'cooking', 'crafting', 'fletching']) setLevel(g, skill);
   for (const skill of ['smithing', 'cooking', 'crafting', 'fletching']) {
     const s = trainingFor(g, skill, 1)[0];
-    assert.equal(s.xph, xpPerHour(g, skill, makeXp(g, skill, s.xp)), `${skill}: For you`);
+    const avg = s.recipe.kind === 'cook' ? s.xp + .08 * (Math.round(s.xp * 1.5) - s.xp) : s.xp;
+    assert.equal(s.xph, xpPerHour(g, skill, makeXp(g, skill, avg, s.recipe.output?.id)), `${skill}: For you`);
   }
   // Herblore earns the resource bonus without a separate making multiple.
   setLevel(g, 'herblore');

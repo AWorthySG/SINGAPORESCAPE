@@ -402,7 +402,7 @@ test('Diving has unlocks, a teleport, golden hours, a life perk and a skill guid
     // Auto gather's tick boxes in the reef list.
     const html = skillListHTML(g, 'diving', { filter: 'all' }).html;
     assert.match(html, /data-pick="shell_shallows"/);
-    assert.match(html, /xp\/hr/, 'with XP an hour');
+    assert.match(html, /XP\/min/, 'with XP per minute');
   });
 });
 

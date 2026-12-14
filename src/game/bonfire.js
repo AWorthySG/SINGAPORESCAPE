@@ -12,7 +12,7 @@ import { FIRE_LIFETIME_TICKS, TICK_MS } from '../config.js';
 import { randInt } from '../core/utils.js';
 import { afterFireLit } from './skillunlocks.js';
 
-import { FIRE_XP } from './skilling.js';
+import { FIRE_XP, ROARING_FIRE_CHANCE, bonusRecipeXp } from './skilling.js';
 export const FIRE_LIFE_PER_LOG = 20;            // ticks each log after the first adds (12s)
 export const FIRE_MAX_LIFE = 3000;              // ticks at most (30 minutes)
 
@@ -69,7 +69,7 @@ export function burnAll(game, kinds, limit = Infinity) {
         if (i % 4096 === 0) game.checkAwayBudget?.();
         const rate = i === 0 ? lightingRate : tendingRate;
         // A fire occasionally roars up for bonus XP; rarely, something glints in the embers.
-        if (Math.random() < 0.10) { xp += Math.round(base * 1.5) * rate; roars++; } else xp += base * rate;
+        if (Math.random() < ROARING_FIRE_CHANCE) { xp += bonusRecipeXp(base) * rate; roars++; } else xp += base * rate;
         if (Math.random() < 0.012) coins += randInt(15, 90);
       }
       if (def.ash) ash.set(def.ash, (ash.get(def.ash) || 0) + n);   // the endgame logs leave an ash

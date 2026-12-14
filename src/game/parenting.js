@@ -1,4 +1,5 @@
 import { CARE_ACTIONS, CARE_MATCH_BONUS, CARE_TICKS, parentingMilestone } from '../data/parenting.js';
+import { TICK_MS } from '../config.js';
 import { xpText } from './skillset.js';
 import { unlockFxAt } from './skillunlocks.js';
 
@@ -17,13 +18,20 @@ export class Parenting {
   get milestone() { return parentingMilestone(this.game.skills.level('parenting')); }
   get total() { return Object.values(this.counts).reduce((sum, n) => sum + n, 0); }
 
-  baseXp(id) {
+  baseXp(id, requested = this.need) {
     if (!actions.has(id)) return 0;
     const bonus = unlockFxAt('parenting', this.game.skills.level('parenting'))[id] || 0;
-    return this.milestone.xp * (1 + bonus) * (id === this.need ? 1 + CARE_MATCH_BONUS : 1);
+    return this.milestone.xp * (1 + bonus) * (id === requested ? 1 + CARE_MATCH_BONUS : 1);
   }
 
   xpFor(id) { return this.game.skills.xpAtLevel('parenting', this.baseXp(id)); }
+
+  // Auto-care matches every request. Average a full rotation because each
+  // activity can have a different unlock bonus, even at the same level.
+  autoXpPerMinute() {
+    const cycle = CARE_ACTIONS.reduce((sum, { id }) => sum + this.baseXp(id, id), 0);
+    return this.game.skills.xpAtLevel('parenting', cycle) * 60000 / (CARE_ACTIONS.length * CARE_TICKS * TICK_MS);
+  }
 
   care(id, auto = false) {
     const action = actions.get(id);

@@ -6,7 +6,7 @@ import { atIslandSite, islandBook, islandClaimed, islandMusicAvailable, islandPr
 import { lifePerkText } from '../game/lifeperks.js';
 import { nextUnlock, skillTeleport, skillTeleportOf } from '../game/skillunlocks.js';
 import { skillIconSVG } from '../render/icons.js';
-import { bindIslandMarket, islandHourText, islandMarketHTML, islandProgressHTML } from './islandprogressui.js';
+import { bindIslandMarket, islandMinuteText, islandMarketHTML, islandProgressHTML } from './islandprogressui.js';
 import { openIslandPiano } from './islandpianoui.js';
 import { bindLifeAuto, lifeAutoHTML } from './lifeautoui.js';
 
@@ -100,8 +100,10 @@ export function openIslandMusic(ui, openSkill, { back } = {}) {
       const done = islandClaimed(game, `encore:${tune.id}`);
       const encore = known && performed && level >= MUSIC_ARRANGEMENTS.encore.level ? play(musicTuneChart(tune.id, 'encore'), done ? 'Encore played today' : 'Play encore') : '';
       const arrangements = known && level >= variation.level ? play(musicTuneChart(tune.id, 'variation'), 'Play variation') + (level >= duet.level ? play(musicTuneChart(tune.id, 'duet'), 'Play duet') : '') : '';
-      // The hour of its newest arrangement your level allows.
-      return row(tune.name, `Level ${tune.level}${islandHourText(game, 'music', musicTuneChart(tune.id, style).key)} · ${tune.notes.length} notes${performed ? ' · Performed' : ''}${teacher && !known ? ` · Learn at ${teacher.name}` : ''}`, main + encore + arrangements);
+      // Keep the rate and note count tied to the same arrangement.
+      const chart = musicTuneChart(tune.id, style);
+      const arrangement = style === 'standard' ? '' : ' · ' + MUSIC_ARRANGEMENTS[style].name;
+      return row(tune.name, `Level ${tune.level}${arrangement}${islandMinuteText(game, 'music', chart.key)} · ${musicChartNotes(chart).length} notes${performed ? ' · Performed' : ''}${teacher && !known ? ` · Learn at ${teacher.name}` : ''}`, main + encore + arrangements);
     }).join('');
     const projects = MUSIC_PROJECTS.map((project) => {
       const chart = musicProjectChart(project.id), stage = STAGES.find((entry) => entry.id === project.stage);
@@ -110,7 +112,7 @@ export function openIslandMusic(ui, openSkill, { back } = {}) {
       const action = at?.id === stage.id ? button(label, `play:${chart.key}`, !islandMusicAvailable(game, chart)) : level >= project.level ? go(stage) : '';
       const names = chart.phrases.map((phrase) => phrase.name).join(' · ');
       const requirement = missing.length ? ' · Perform each tune first' : '';
-      return row(project.name, `Level ${formatNumber(project.level)}${islandHourText(game, 'music', chart.key)} · ${names}${requirement}`, action);
+      return row(project.name, `Level ${formatNumber(project.level)}${islandMinuteText(game, 'music', chart.key)} · ${names}${requirement}`, action);
     }).join('');
     const milestone = nextUnlock('music', level), teleport = skillTeleportOf(game, 'music');
     const reward = milestone || teleport ? row('Skill perks', milestone ? `Level ${milestone.level} · ${milestone.desc}` : 'All skill perks earned', teleport ? button('Skill teleport', 'teleport', !islandReady(game)) : '') : '';

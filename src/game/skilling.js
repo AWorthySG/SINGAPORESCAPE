@@ -389,6 +389,11 @@ export function makeXpMult(skill, level) {
  *  through this, so what a menu or the skill guide shows is what lands. */
 export const makeXp = (game, skill, xp, result) => xp * makeXpMult(skill, game?.skills?.level?.(skill) || 1) * recipeSpecialtyRate(game, skill, result);
 
+// The guide uses the same odds and rounds the bonus before XP multipliers.
+export const PERFECT_COOK_CHANCE = 0.08;
+export const ROARING_FIRE_CHANCE = 0.10;
+export const bonusRecipeXp = (base) => Math.round(base * 1.5);
+
 export function resolveCook(game, action) {
   const cook = COOKING[action.rawId];
   if (!cook) return false;
@@ -414,8 +419,8 @@ export function resolveCook(game, action) {
     game.inventory.add(cook.result, 1);
     if (!t && action.obj) game.bus.emit('mealready', { id: cook.result, station: action.obj });
     // Perfectly cooked: an occasional flawless dish grants bonus XP.
-    if (Math.random() < 0.08) {
-      game.skills.addXp('cooking', makeXp(game, 'cooking', Math.round(cook.xp * 1.5), cook.result), 'resource');
+    if (Math.random() < PERFECT_COOK_CHANCE) {
+      game.skills.addXp('cooking', makeXp(game, 'cooking', bonusRecipeXp(cook.xp), cook.result), 'resource');
       if (t) t.bonus++;
       else {
         game.spawnSparkle(game.player, '#ffd24a', 6);

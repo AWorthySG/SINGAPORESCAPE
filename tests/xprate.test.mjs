@@ -1,5 +1,5 @@
-// XP an hour in the skill guide (src/game/xprate.js): each gathering row shows
-// about what an hour there pays at your level, beside the XP each catch pays.
+// XP per minute in the skill guide (src/game/xprate.js): each gathering row shows
+// what steady play pays at your level, beside the XP each catch pays.
 // The figure is worked out from the rules, so these runs check it against the
 // game itself: work a node headlessly (trees, rocks and traps with auto gather,
 // walking and waiting as it does) and count the 'xp' events.
@@ -12,7 +12,8 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { GATHER_SPEED } from '../src/config.js';
 import { GEM_XP, bigCatchChance, fishCatchXp, trophyChance } from '../src/game/skilling.js';
-import { fishingPool, weightedFishXp } from '../src/data/fishingWaters.js';
+import { classGatheringRate } from '../src/data/classes.js';
+import { TACKLE, fishingCastRate, fishingPool, weightedFishXp } from '../src/data/fishingWaters.js';
 import { unlockFx } from '../src/game/skillunlocks.js';
 import { toolBonus } from '../src/game/tools.js';
 import { clearSave } from '../src/game/save.js';
@@ -25,12 +26,12 @@ import { UNLOCKS } from '../src/data/unlocks.js';
 import { shortNumber } from '../src/core/utils.js';
 import { gatherSources, recipesFor } from '../src/game/skillguide.js';
 import { trainingFor } from '../src/game/foryou.js';
-import { NODE_JACKPOT, setJackpotRand, jackpotChance, SEAM_MULT } from '../src/game/jackpot.js';
-import { FISH_SCHOOL, SCHOOL_HAUL, WILD_STOCK, passingSchoolSize } from '../src/game/fishschool.js';
+import { NODE_JACKPOT, setJackpotRand } from '../src/game/jackpot.js';
+import { FISH_SCHOOL } from '../src/game/fishschool.js';
 import { LEVEL_HAUL, setHaulRand } from '../src/game/levelhaul.js';
 import { GATHER_FUN } from '../src/game/gathering.js';
 import { mulberry32 } from '../src/game/pets.js';
-import { FOCUS_MAX_MS } from '../src/game/playbalance.js';
+import { previewXpRate, RESTED_MULT, FOCUS_MAX_MS } from '../src/game/playbalance.js';
 import { actionXp, xpRate, TICKS_AN_HOUR, xpRatePaces } from '../src/game/xprate.js';
 import { skillListHTML, itemPageHTML } from '../src/ui/skillguideui.js';
 
@@ -71,7 +72,7 @@ function atTier(id, tier, tag, auto = false) {
 const source = (objId) => gatherSources().find((s) => s.objIds?.[0] === objId);
 const SKILL = { tree: 'woodcutting', rock: 'mining', fishing: 'fishing', hunt: 'hunter', stall: 'thieving', agility: 'agility' };
 // An endless bag: everything but the tools goes after each tick.
-const emptyBag = (g) => { for (let k = 0; k < g.inventory.size; k++) { const s = g.inventory.slotAt(k); if (s && !ITEMS[s.id]?.tool) g.inventory.removeAt(k, s.qty); } };
+const emptyBag = (g) => { for (let k = 0; k < g.inventory.size; k++) { const s = g.inventory.slotAt(k); if (s && !ITEMS[s.id]?.tool && s.id !== TACKLE[g.fishingTackle || 'grub'].itemId) g.inventory.removeAt(k, s.qty); } };
 // The placed node of a kind with the most of its kind within 15 tiles: where
 // the estimate's ground lies (world events' nodes left out).
 function densest(g, objId) {
@@ -88,6 +89,7 @@ function setUp(g, objId, lvl, tools) {
   g.skills.xp[skill] = xpForLevel(lvl);
   for (let k = 0; k < g.inventory.size; k++) { const s = g.inventory.slotAt(k); if (s) g.inventory.removeAt(k, s.qty); }
   for (const t of tools) g.inventory.add(t, 1);
+  if (skill === 'fishing') g.inventory.add(TACKLE[g.fishingTackle || 'grub'].itemId, 1);
   for (const n of g.world.objects) if (n.objId === objId) { n.depleted = false; n.respawnTimer = 0; n.logsLeft = undefined; n.oresLeft = undefined; }
   g.player.clearAction(); g.player.stopNow?.(); g.playerStun = 0;
   // A full Focus bar and no rested pool: hours of auto gather across the runs
@@ -161,7 +163,7 @@ test('the estimate matches a headless run at fishing waters, trees, rocks and tr
 });
 
 test('with every extra and the skill unlocks on, as in the real game, the estimate still matches a run', () => {
-  // Whole trees, seams, schools and flocks, passing schools, the level haul,
+  // Whole trees, seams and flocks, the level haul,
   // streaks and lucky finds come on top of the catches themselves: together they make
   // most of an hour (four to seven times the catches alone). Each rolls its
   // own dice: pinned, so every run is the same. The unlocks add quick swings
@@ -180,25 +182,19 @@ test('with every extra and the skill unlocks on, as in the real game, the estima
     for (const c of cases) {
       g.fishingTackle = c.id === 'sentosa_coast' ? 'egi' : 'grub';
       const { got, est } = measure(c.id, c.lvl, c.tools, 2400, { auto: true });
-      const whole = { sentosa_coast: 'schools', lizard_snare: 'flocks' }[c.id] || 'trees and seams';
-      assert.ok(est.parts.whole > 0.5, `${c.id}: whole ${whole} are most of the hour (${est.parts.whole.toFixed(2)})`);
+      const whole = c.id === 'lizard_snare' ? 'flocks' : 'trees and seams';
+      if (c.id !== 'sentosa_coast') assert.ok(est.parts.whole > 0.5, `${c.id}: whole ${whole} are most of the hour (${est.parts.whole.toFixed(2)})`);
       // A trap's whole flock (10-140 catches, about 1 in 20) is counted and said.
       if (c.id === 'lizard_snare') assert.match(est.why, /Counted: whole flocks at once \(about \d+% of it\)/);
       near(got / est.perHour, 0.85, 1.15, `${c.id} at level ${c.lvl}, everything on: ran ${Math.round(got).toLocaleString()} xp/h against ${Math.round(est.perHour).toLocaleString()} estimated (${(got / est.perHour).toFixed(3)}x)`);
       if (c.id === 'sentosa_coast') {
-        // Whole schools are much more frequent at the higher unlock level.
-        // Check the exact contribution of passing schools independently.
+        // Schools now double speed temporarily. No whole-school jackpot
+        // or guaranteed passing school belongs in the normal estimate.
+        assert.equal(est.parts.whole, 0);
+        assert.match(est.why, /Temporary schools halve the cast time/);
         FISH_SCHOOL.on = false;
-        const withoutPassing = perHour(g, source(c.id));
+        assert.equal(est.perMinute, xpRate(g, source(c.id)).perMinute);
         FISH_SCHOOL.on = true;
-        assert.ok(est.perHour > withoutPassing);
-        // Each netted passing school displaces one chance at a wild school.
-        const tool = toolBonus(g, 'rod'), level = fishingPool(g, OBJECTS[c.id])[0].level;
-        const wild = jackpotChance(tool.find, c.lvl, level) * SEAM_MULT * (WILD_STOCK[0] + WILD_STOCK[1]) / 2;
-        const passing = passingSchoolSize((SCHOOL_HAUL[0] + SCHOOL_HAUL[1]) / 2, c.lvl, tool);
-        const netShare = est.parts.schools * (1 - wild / passing);
-        assert.ok(Math.abs(netShare - (est.perHour - withoutPassing) / est.perHour) < 1e-9);
-        assert.match(est.why, /Counted: whole schools at once \(about \d+% of it\), passing schools/);
       }
     }
   } finally {
@@ -282,7 +278,7 @@ test('a stall and a lone obstacle match a run; a course obstacle, seeded crop an
   assert.equal(perHour(g, recipesFor('farming')[0]), null, 'seeded crops grow on their own clock');
 });
 
-test('Community Gardening uses shared bed unlocks for hourly rates and seeded ones for growth time', () => {
+test('Community Gardening uses shared bed unlocks for minute rates and seeded ones for growth time', () => {
   const g = game(), before = g.skills.xp.farming, unlocks = UNLOCKS.on;
   const bed = source('coffee_garden');
   assert.equal(bed.skill, 'farming');
@@ -295,7 +291,7 @@ test('Community Gardening uses shared bed unlocks for hourly rates and seeded on
     assert.ok(rate.perHour > 0 && rate.pace.visit > base.pace.visit, 'a shared bed can stay ready after eight picks');
     const html = skillListHTML(g, 'farming', { search: 'coffee' }).html;
     assert.match(html, /xp per pick/);
-    assert.ok(html.includes(`≈ ${shortNumber(rate.perHour)} xp/hr`));
+    assert.ok(html.includes(`≈ ${shortNumber(Math.round(rate.perMinute))} XP/min`));
     assert.match(skillListHTML(g, 'farming', { search: 'chilli seed' }).html, /grows in 21s/, '50 ticks reduced by 25% at 1.10× speed, rounded to 34 ticks');
   } finally {
     UNLOCKS.on = unlocks;
@@ -318,6 +314,7 @@ test('For you ranks unlocked waters by the same tackle-specific rate as the guid
   assert.ok(picks[0].xph >= picks[1].xph);
   for (const pick of picks) {
     assert.equal(pick.xph, Math.round(perHour(g, source(pick.objIds[0]))));
+    assert.equal(pick.xpm, xpRate(g, source(pick.objIds[0])).perMinute);
     assert.equal(pick.rough, false);
   }
   const high = perHour(g, source('shadow_pools'));
@@ -325,6 +322,7 @@ test('For you ranks unlocked waters by the same tackle-specific rate as the guid
   assert.ok(perHour(below, source('shadow_pools')) > 0, 'other deep-water species remain available');
   assert.ok(perHour(below, source('shadow_pools')) < high);
   below.fishingTackle = 'egi';
+  below.inventory.add(TACKLE.egi.itemId, 1);
   assert.equal(perHour(below, source('shadow_pools')), null);
   assert.ok(trainingFor(below, 'fishing', 3).every((row) => OBJECTS[row.objIds[0]].catches.some((c) => c.id === 'raw_bigfin_reef_squid')));
 });
@@ -340,7 +338,7 @@ test('tackle-specific catch weights, trophy pay, night bonuses and consumable av
   const average = weightedFishXp(pool.map((c) => ({ ...c, xp: trophy * fishCatchXp(g, def, c, true)
     + (1 - trophy) * (1 + big) * fishCatchXp(g, def, c) })));
   const day = perHour(g, s);
-  const expected = each(average) * TICKS_AN_HOUR * GATHER_SPEED * (1 + tool.speed / 100);
+  const expected = each(average) * TICKS_AN_HOUR * fishingCastRate(tool.speed, classGatheringRate(g.jobClass, 'fishing'));
   assert.ok(Math.abs(day / expected - 1) < 1e-9);
   const night = g.isNight;
   try {
@@ -366,13 +364,38 @@ test('Fishing guide shows a weighted rate per usable water, shared with the item
   assert.match(html, /Sinking stickbait/);
   const rows = () => gatherSources(g).filter((s) => s.skill === 'fishing' && s.available);
   assert.equal((html.match(/class="sgx-xp sgx-xph"/g) || []).length, rows().length);
-  const badge = '≈ ' + shortNumber(Math.round(perHour(g, source('shadow_pools')))) + ' xp/hr';
+  const badge = '≈ ' + shortNumber(Math.round(perHour(g, source('shadow_pools')) / 60)) + ' XP/min';
   assert.ok(html.includes(badge));
   assert.ok(itemPageHTML(g, 'raw_empyrean_voidfin').includes(badge));
   g.skills.xp.fishing = xpForLevel(1);
   assert.doesNotMatch(list(), /sgx-xph-note/);
   g.fishingTackle = 'grub';
+  g.inventory.add(TACKLE.grub.itemId, 1);
   assert.equal((list().match(/class="sgx-xp sgx-xph"/g) || []).length, rows().length);
+});
+
+test('minute previews read active bonuses without spending rested XP or Hunter bait', () => {
+  const g = game();
+  setUp(g, 'bird_snare', 10, ['hunting_snare']);
+  const s = source('bird_snare'), plain = actionXp(g, s);
+  g.inventory.add('hunter_bait', 1);
+  assert.ok(actionXp(g, s) > plain);
+  const rate = xpRate(g, s);
+  assert.ok(Math.abs(rate.perMinute * 60 / rate.perHour - 1) < 1e-10);
+  g.play.rested = 60000;
+  g.play.xpTick = false;
+  try {
+    const value = previewXpRate(g, 'hunter', rate.perMinute);
+    assert.equal(value, rate.perMinute * RESTED_MULT);
+    const html = skillListHTML(g, 'hunter', { filter: 'all' }).html;
+    assert.ok(html.includes('≈ ' + shortNumber(Math.round(value)) + ' XP/min'));
+    assert.equal(g.play.xpTick, false);
+    assert.equal(g.play.rested, 60000);
+    assert.equal(g.inventory.count('hunter_bait'), 1);
+  } finally {
+    g.play.rested = 0;
+    g.inventory.remove('hunter_bait', 1);
+  }
 });
 
 test('the estimate is cheap: the paces are worked out once, then every row reads them', () => {
