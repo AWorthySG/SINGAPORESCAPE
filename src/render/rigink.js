@@ -15,7 +15,7 @@
 // drawImage per part costs about what the unused canvas round the parts did.
 
 import { forgetRigJob, queueRigInk, rigPending } from './rigWorker.js';
-import { ArtCache } from './artCache.js';
+import { ArtCache, memoryLimit } from './artCache.js';
 import { releaseActorLights } from './actorlight.js';
 
 /** Keep the silhouette readable at play size without a thick sticker edge. */
@@ -66,8 +66,8 @@ export function inkRect(x0, y0, w, h, ink = RIG_INK, out = {}) {
 
 const _ink = new WeakMap();   // part picture -> its navy copy and crop (see inkPart)
 const RING = 16;              // stamps round the circle (as the stickers' ring)
-const DETAIL_PIXELS = 3 * 1024 * 1024;
-const detailedCrops = new ArtCache(512, {
+const DETAIL_PIXELS = memoryLimit(3 * 1024 * 1024);   // (half on a phone short of memory)
+const detailedCrops = new ArtCache(memoryLimit(512), {
   maxWeight: DETAIL_PIXELS,
   release: entry => {
     releaseActorLights(entry.image);

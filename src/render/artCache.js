@@ -1,7 +1,20 @@
 // Module-owned caches survive world changes. Eviction only affects in-memory
 // references. The installed content pack is independent of these caches.
+import { lowMemoryDevice } from './deviceProfile.js';
+
+// On a device short of memory (deviceProfile.js) the baked-art caches keep half
+// as much: their count and pixel limits pass through memoryLimit. Eviction is
+// the same (oldest first), so the smaller caches only bake again what was
+// longest out of sight.
+export const LOW_MEMORY = lowMemoryDevice(globalThis);
+export const memoryLimit = (limit) => (LOW_MEMORY ? Math.max(1, Math.floor(limit / 2)) : limit);
+
 const caches = [];
 let clock = 0, nextTrim = 0, evicted = 0;
+// Pictures kept outside these caches can retire on the same clock of active
+// play (fxart.js's boss sheets, on a phone short of memory).
+const idleChecks = [];
+export const onArtTrim = (check) => { idleChecks.push(check); };
 
 export class ArtCache {
   constructor(limit, { maxWeight = Infinity, release = null, manualTrim = false } = {}) {
@@ -163,6 +176,7 @@ export function trimArtCaches(now, constrained, highMemory = false) {
   clock = now;
   if (now < nextTrim) return;
   nextTrim = now + 750;
+  for (const check of idleChecks) check(now);
   // Keep the per-pass eviction limit and the grace period for nearby art.
   // Under sustained heap pressure let unused sources go a little earlier.
   const age = highMemory ? 25000 : constrained ? 45000 : 120000;

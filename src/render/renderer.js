@@ -23,6 +23,7 @@ import { getItem } from '../data/items.js';
 import { classAccent } from '../data/classColours.js';
 import { drawClassAttack } from './classAttackFx.js';
 import { CombatClarity, combatPressure } from './combatClarity.js';
+import { memoryLimit } from './artCache.js';
 
 // How each kind of arrow looks in flight: its metal head, fletching, the trail
 // it leaves and, for the better arrows, a glow (and a larger, barbed head at the top).
@@ -184,9 +185,10 @@ function strokeAccent(ctx, accent, width, alpha) {
 }
 
 // Terrain is baked in square chunks of this many tiles (1024px at 32px tiles);
-// up to TERRAIN_CHUNK_CAP chunks are kept (~4MB each).
+// up to TERRAIN_CHUNK_CAP chunks are kept (~4MB each; half as many on a phone
+// short of memory, artCache.js).
 const TERRAIN_CHUNK = 32;
-const TERRAIN_CHUNK_CAP = 24;
+const TERRAIN_CHUNK_CAP = memoryLimit(24);
 const WARM_ROUTE_TILES = 24, WARM_ROUTE_STRIDE = 8;
 const WARM_TRAVEL_MS = 6000;
 const WARM_ARRIVAL_MARGIN = 3;

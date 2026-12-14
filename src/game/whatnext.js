@@ -268,20 +268,29 @@ function safeNodes(game) {
 /** Walking distances from the player's tile for the nearby gathering loop. */
 function safeLand(cfg, from, bufs) {
   const { width: w, height: h, isBlocked } = cfg, size = w * h;
-  if (bufs?.steps.length !== size) bufs = { steps: new Int32Array(size), q: new Int32Array(size) };
-  const { steps, q } = bufs, home = from.y * w + from.x;
+  if (bufs?.steps.length !== size) bufs = { steps: new Int32Array(size), q: new Int32Array(4096) };
+  const { steps } = bufs, home = from.y * w + from.x;
   steps.fill(-1);
-  let head = 0, tail = 0;
+  // The queue only ever holds the edge of the walk so far (a few thousand
+  // tiles), not the whole map (2.8 MB): a ring that doubles when it fills.
+  let q = bufs.q, mask = q.length - 1, head = 0, count = 0;
   // Start even in danger, so the player can walk out (as in findPath).
-  steps[home] = 0; q[tail++] = home;
-  while (head < tail) {
-    const i = q[head++], x = i % w, y = (i - x) / w;
+  steps[home] = 0; q[0] = home; count = 1;
+  while (count) {
+    const i = q[head], x = i % w, y = (i - x) / w;
+    head = (head + 1) & mask; count--;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const nx = x + dx, ny = y + dy, j = ny * w + nx;
       if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= w || ny >= h || steps[j] >= 0 || isBlocked(nx, ny)) continue;
       if (dx && dy && (isBlocked(x + dx, y) || isBlocked(x, y + dy))) continue;   // no cutting corners, as findPath
       if (cfg.edges && !edgeOpen(cfg.edges, w, i, dx, dy)) continue;   // nor climbing a cliff (relief.js)
-      steps[j] = steps[i] + 1; q[tail++] = j;
+      steps[j] = steps[i] + 1;
+      if (count === q.length) {
+        const wider = new Int32Array(q.length * 2);
+        for (let k = 0; k < count; k++) wider[k] = q[(head + k) & mask];
+        q = bufs.q = wider; mask = q.length - 1; head = 0;
+      }
+      q[(head + count) & mask] = j; count++;
     }
   }
   const beside = (node) => {
