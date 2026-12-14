@@ -142,6 +142,30 @@ export function applyRow(ctx, pj, fy, rise = 0) {
   ctx.setTransform(D * m.a, 0, 0, D * m.d, D * m.e, D * m.f);
 }
 
+/** The transform applyRow sets for flat row `fy`, written into `out` as a
+ *  whole matrix (a, b, c, d, e, f), for drawing that builds on it (setFrame). */
+export function rowMatrix(pj, fy, out = {}) {
+  const m = rowTransform(pj, fy, 0, _m), D = pj.D || 1;
+  out.a = D * m.a; out.b = 0; out.c = 0; out.d = D * m.d; out.e = D * m.e; out.f = D * m.f;
+  return out;
+}
+
+/** Set ctx's transform to the matrix `m` (a, b, c, d, e, f) moved to (x, y),
+ *  scaled by `k` and turned by `rot`: what translate, scale and rotate would
+ *  leave, in one call rather than a save, those three and a restore. */
+export function setFrame(ctx, m, x, y, k = 1, rot = 0) {
+  const cs = rot ? Math.cos(rot) * k : k, sn = rot ? Math.sin(rot) * k : 0;
+  ctx.setTransform(m.a * cs + m.c * sn, m.b * cs + m.d * sn, m.c * cs - m.a * sn, m.d * cs - m.b * sn,
+    m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
+}
+
+/** The canvas's own transform as such a matrix (the identity without one). */
+export function ctxMatrix(ctx, out = {}) {
+  const t = ctx.getTransform?.();
+  out.a = t?.a ?? 1; out.b = t?.b ?? 0; out.c = t?.c ?? 0; out.d = t?.d ?? 1; out.e = t?.e ?? 0; out.f = t?.f ?? 0;
+  return out;
+}
+
 const _mb = {};
 /**
  * Whether a box in flat coordinates (x0..x1 across, y0..y1 down) drawn at

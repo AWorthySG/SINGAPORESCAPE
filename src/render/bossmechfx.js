@@ -8,21 +8,25 @@ import { clamp01, easeOut, smooth } from './motionkit.js';
 import { applyScreen, projectFlat } from './projection.js';
 import { drawHazardArt, drawHealBeamArt, drawHealerBeacon, drawInterruptBadge, drawSafeArt } from './hazardart.js';
 import { fxImage } from './fxart.js';
+import { textStamp, drawStamp, stampRes, stampWidth, STAMP_LOOKS } from './namepill.js';
 import { reliefTouches, traceGroundTile, RELIEF_SPILL } from './relief.js';
 
 const INK = '#22304A';
 const TAU = Math.PI * 2;
 const BLAST = '#ff9b62';
 const CAST_FRAME_W = 60, CAST_FRAME_H = 12;
-const CAST_FONT = '900 10px Nunito,"Trebuchet MS",sans-serif';
 // The whole cue, including the interrupt badge at its highest point.
 export const BOSS_CAST_EXTENT = { above: 41, below: 11 };
 
+// The cast's name over its bar, stamped from a cached picture (namepill.js)
+// at the scale it is drawn at, like the danger mark's "!" below.
+function castName(ctx, text) {
+  const m = ctx.getTransform?.();
+  return textStamp(STAMP_LOOKS.cast, text, stampRes(m ? Math.hypot(m.a, m.b) : 2));
+}
+
 export function bossCastHalfWidth(ctx, text) {
-  ctx.save(); ctx.font = CAST_FONT;
-  const halfWidth = Math.max(CAST_FRAME_W / 2, ctx.measureText(text).width / 2 + 2);
-  ctx.restore();
-  return halfWidth;
+  return Math.max(CAST_FRAME_W / 2, stampWidth(ctx, castName(ctx, text)) / 2 + 2);
 }
 
 /** A triangle means danger on the ground or above a creature. */
@@ -37,9 +41,10 @@ export function drawDangerMark(ctx, x, y, size = 10) {
   ctx.strokeStyle = '#FFF8E9'; ctx.lineWidth = 4; ctx.stroke();
   ctx.fillStyle = '#FBE3B0'; ctx.fill();
   ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = INK; ctx.font = '900 12px Nunito,"Trebuchet MS",sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('!', x, y + 1);
+  // The "!" is stamped from a cached picture (namepill.js): setting a font on
+  // the game's canvas would have the page's styles worked out mid-frame.
+  const m = ctx.getTransform?.();
+  drawStamp(ctx, textStamp(STAMP_LOOKS.danger, '!', stampRes(m ? Math.hypot(m.a, m.b) : 2)), x, y);
   ctx.restore();
 }
 
@@ -62,10 +67,7 @@ export function drawBossCast(ctx, m, cx, y, timeMs, detail, calm = !detail) {
     const edge = Math.min(2.5, w * k);
     ctx.fillStyle = '#fff4cb'; ctx.fillRect(x + w * k - edge, fillY + 1, edge, h - 2);
   }
-  ctx.font = CAST_FONT;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-  ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.fillStyle = INK;
-  ctx.strokeText(m.md.name, cx, y - 3); ctx.fillText(m.md.name, cx, y - 3);
+  drawStamp(ctx, castName(ctx, m.md.name), cx, y - 3);
   // The painted interrupt badge over the name: hit it now with a skill.
   if (m.type === 'cast') drawInterruptBadge(ctx, cx, y - 15, timeMs, calm || !detail);
   ctx.restore();

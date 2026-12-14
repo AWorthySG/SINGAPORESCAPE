@@ -1,5 +1,6 @@
 import { blowAt, impactKind, lowOf, juicePop, columnImage } from './combatfx.js';
 import { fxImage, fxTinted } from './fxart.js';
+import { textStamp, drawStamp, stampRes, STAMP_LOOKS } from './namepill.js';
 import { classAccent } from '../data/classColours.js';
 import { classAttackArt } from '../data/classAttackArt.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
@@ -144,8 +145,9 @@ export function drawCritBurst(ctx, r, rot, mega) {
   ctx.fillStyle = mega ? '#ffb13d' : '#ffd24a'; ctx.fill();
   ctx.restore();
 }
-/** A soft white cloud with "miss" on it, for a blow that didn't land. */
-export function drawMissPuff(ctx, age) {
+/** A soft white cloud with "miss" on it, for a blow that didn't land.
+ *  `scale`: device pixels a unit where it is drawn, for the word's stamp. */
+export function drawMissPuff(ctx, age, scale = 1) {
   const g = 1 + Math.min(0.25, age / 2400);
   ctx.save(); ctx.scale(g, g);
   const img = fxImage('fx-miss-puff');
@@ -161,10 +163,8 @@ export function drawMissPuff(ctx, age) {
     ctx.moveTo(7, -1.5); ctx.arc(0, -1.5, 7, 0, 6.2832);
     ctx.stroke(); ctx.fill();
   }
-  ctx.fillStyle = '#5a6f92'; ctx.font = '800 8.5px Nunito,"Trebuchet MS",sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('miss', 0, 0.5);
-  ctx.textBaseline = 'alphabetic';
+  // The word is stamped from a cached picture (namepill.js), like the numbers.
+  drawStamp(ctx, textStamp(STAMP_LOOKS.miss, 'miss', stampRes(scale * g)));
   ctx.restore();
 }
 
