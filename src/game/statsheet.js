@@ -114,7 +114,7 @@ const perkLines = (s, f = fracPct) => [['Combat skill perks', s.skill], ['Class 
  *  when not dual wielding. Returns { m, parts, beats } for a basic attack. */
 export function damageMult(game, mode = game.combatMode(), { npc = null, boss = false, spell = null, hand = 'main' } = {}) {
   if (mode === 'magic' && !spell) spell = currentSpell(game);
-  const rawBeats = game.rawAttackInterval(spell);
+  const rawBeats = game.rawAttackInterval(spell, mode);
   const parts = [];
   let m = 1;
   const mul = (f, label) => { m *= f; if (label && f !== 1) parts.push([label, times(f)]); };

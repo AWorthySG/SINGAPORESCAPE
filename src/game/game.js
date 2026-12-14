@@ -3441,7 +3441,7 @@ export class Game {
     dmgM *= 1 + hexStacks(npc, this.tickCount) * ELEMENTS.dark.hex.per / 100;   // Dark's Hex on the foe (every style)
     if (npc.sunderUntil > this.tickCount) dmgM *= 1 + (npc.sunder || 0) * bossBreakMult(npc.def);   // armour broken by a skill
     // A boss's armour type: blunt weapons crack plate, wards soak spells, light blows glance off a thick hide.
-    const rawBeats = this.rawAttackInterval(spell);
+    const rawBeats = this.rawAttackInterval(spell, mode);
     const armourType = bossTypeOf(npc.def);
     if (armourType) dmgM *= bossTypeDmgMult(npc.def, { mode,
       weaponType: armourType.blunt && mode === 'melee' ? this.weaponType() : null,
@@ -3537,13 +3537,13 @@ export class Game {
   }
 
   /** Weapon and spell timing before recovery, for haste and boss matchups. */
-  rawAttackInterval(spell = null) {
+  rawAttackInterval(spell = null, mode = this.combatMode()) {
     // A class buff's attack speed and Agility's speed bonus, on top of gear.
     const ws = this.equipment.weaponSpeed() * 100 / (100 + this.buffMod('haste')) * 100 / (100 + this.agilityAttackSpeed())
       * 100 / (100 + (this.attrs?.dex || 0) * SPEED_PER_DEX)   // Dexterity
       / (1 + (this.perkMods().haste || 0))   // a haste brew (Herblore)
       * 100 / (100 + Ench.glyphMod(this, 'gale'));   // Gale glyphs (enchanting.js)
-    if (this.combatMode() !== 'magic') return ws;
+    if (mode !== 'magic') return ws;
     const sp = spell || classSpell(this.jobClass, this.player.spell);
     return ws * 0.5 * (ELEMENTS[sp.element]?.castSpeed || 1);
   }
@@ -3653,7 +3653,8 @@ export class Game {
     // attacks (combat.js bossGrazeMult). Every blow still lands in full view,
     // with no roll and no "Grazed" label: it used to roll a graze on 15-45% of
     // blows, which read as a miss (the owner's call: attacks never miss).
-    const slip = dmg > 0 && !opts.aoe && bossTypeOf(npc.def)?.graze ? bossGrazeMult(npc.def, this.rawAttackInterval()) : 1;
+    const slip = dmg > 0 && !opts.aoe && bossTypeOf(npc.def)?.graze
+      ? bossGrazeMult(npc.def, this.rawAttackInterval(this._castingSpell)) : 1;
     if (slip < 1) dmg = Math.max(1, Math.round(dmg * slip));
     if (this._hand !== 'off' && !opts.aoe) landClassSkill(this, npc, dmg);
     // Brawler: each blow adds an Open Wound (more damage taken), up to 30 stacks.
@@ -4387,6 +4388,7 @@ export class Game {
     }
     this._consumeRunes(spell, npc);
     const { max } = playerMagicVsNpc(this.skills, this.equipment, spell, npc.def);
+    this._castingSpell = spell;   // a rune fallback also changes the timing for boss grazes
     this._castElement = spell.element;   // the element decides what this spell is strong or weak against
     const mods = this._offensiveMods(npc, 'magic', spell);
     this._castElement = null;
@@ -4451,6 +4453,7 @@ export class Game {
     ClassEl.afterCast(this, npc, spell, { dmg, raw, dealt: dmg > 0 ? dmg * (npc.def?.hpScale || 1) + splashed : 0 });
     // Match the recovery to the spell actually cast, including a rune fallback.
     this._resetCooldown(this.attackInterval(spell));
+    this._castingSpell = null;
     this._postAttack(npc);
   }
 

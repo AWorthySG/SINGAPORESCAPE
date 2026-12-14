@@ -6,6 +6,7 @@ import { seedRandom } from './seed.mjs';   // seeded Math.random: no test fails 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { killMastery } from '../src/game/mastery.js';
+import { autoAttackPower } from '../src/game/attackPace.js';
 
 import { freshGame } from '../tools/balance/common.mjs';
 import { NPC } from '../src/game/npc.js';
@@ -114,10 +115,12 @@ test('a better off-hand weapon hits harder, and the main hand is untouched by it
 test('the off-hand weapon\'s own refining raises its hit; Scimitar mastery raises both', () => {
   const { g } = duel('corsair', 'rune_scimitar', 'adamant_scimitar');
   const before = g.dualMaxHits();
+  const mainBase = Math.round(before.main / autoAttackPower(g.rawAttackInterval()));
   g.equipment.refines.adamant_scimitar = 10;
   const refined = g.dualMaxHits();
   assert.ok(refined.off > before.off, `refined off-hand ${refined.off} vs plain ${before.off}`);
-  assert.equal(refined.main, before.main);
+  assert.equal(refined.main, Math.round(mainBase * autoAttackPower(g.rawAttackInterval())),
+    'only the shared haste bonus reaches the other hand');
   // Mastery belongs to the gear type: both scimitars share it.
   g.equipment.setMastery('adamant_scimitar', 1e6);
   const after = g.dualMaxHits();

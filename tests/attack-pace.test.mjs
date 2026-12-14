@@ -27,6 +27,7 @@ test('every class preview and in-game attack include recovery after weapon and s
     });
     const spell = style === 'magic' ? classSpell(id) : null;
     const raw = game.rawAttackInterval(spell);
+    assert.equal(game.rawAttackInterval(spell, 'melee'), swingBeats(weapon), 'spells cannot change a melee comparison');
     const beats = game.attackInterval(spell);
     assert.equal(beats, pacedAttackBeats(raw), id);
     assert.equal(baseAttackSeconds(weapon, id), beats * COMBAT_BEAT_MS / 1000, id);

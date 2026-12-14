@@ -11,6 +11,7 @@ import { Equipment } from '../src/game/equipment.js';
 import { planCarry } from '../src/game/carry.js';
 import { compareGear } from '../src/game/gear.js';
 import { maxHitNow } from '../src/game/statsheet.js';
+import { autoAttackPower } from '../src/game/attackPace.js';
 import { saveGame, loadGame } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
 import { Game } from '../src/game/game.js';
@@ -57,6 +58,10 @@ test('twin scimitars refined differently hit differently, and the Stats tab agre
   const e = g.equipment;
   assert.ok(e.twinWorn(SCIM));
   const npc = dummy(g);
+  // Isolate each copy's stats from the shared attack-speed line. The
+  // dual-wield timing test separately exercises the live haste change.
+  const haste = e.hasteMult();
+  e.hasteMult = () => haste;
   const even = maxHitNow(g, { npc });
   // Main hand ★12, off-hand plain: only the main hand's blow grows.
   e.refines[SCIM] = 12;
@@ -74,7 +79,8 @@ test('twin scimitars refined differently hit differently, and the Stats tab agre
   // The Equipment panel's per-hand max hits say the same.
   const dm = g.dualMaxHits();
   assert.ok(dm.off > 0);
-  assert.equal(dm.main, offUp.base, 'the Equipment panel\'s main-hand max hit');
+  assert.equal(dm.main, Math.round(offUp.base * autoAttackPower(g.rawAttackInterval())),
+    'the Equipment panel includes recovery in the main-hand max hit');
   // Mastery stays shared by both copies (it is earned per item type).
   e.offRefines = {};
   e.setMastery(SCIM, 5000);
