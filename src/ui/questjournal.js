@@ -3,7 +3,7 @@ import { shortcutLabel } from '../data/keyboard.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { ITEMS } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
-import { glyphArtHTML, itemIconSVG, tabIconSVG } from '../render/icons.js';
+import { glyphArtHTML, itemIconSVG, lazyIcons, tabIconSVG } from '../render/icons.js';
 import { shortNumber } from '../core/utils.js';
 import { streakMult } from '../game/bounty.js';
 import { whatNext } from '../game/whatnext.js';
@@ -113,6 +113,9 @@ function activitiesHTML(game) {
 
 export function renderQuestJournal(ui, panel) {
   const { game } = ui;
+  // The journal is first built at startup behind a closed tab. Its pictures
+  // (one per quest card and reward) then load only once the tab opens.
+  const pictures = ui._panelHidden?.(panel) ? lazyIcons : (html) => html;
   if (!ui._journalViewport && typeof matchMedia === 'function') {
     ui._journalViewport = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
     ui._journalViewport.addEventListener?.('change', () => ui.renderQuestPanel());
@@ -142,17 +145,17 @@ export function renderQuestJournal(ui, panel) {
   const cards = inOrder.map(({ d, guide }) => questCard(game, d, id, guide, openBriefs.has(d.id))).join('');
   const points = game.questPoints(), awards = game.achievements?.size || 0;
   // The summary banner: quests done (with a meter), quest points and awards.
-  const stats = `<div class="journal-tally"><span class="jt-art" aria-hidden="true">${tabIconSVG('quests', 44)}</span>
+  const stats = pictures(`<div class="journal-tally"><span class="jt-art" aria-hidden="true">${tabIconSVG('quests', 44)}</span>
     <span class="jt-main"><span class="jt-label">Quests</span><span class="jt-count"><b data-journal-done>${done}</b> / ${QUESTS.length}</span></span>
     <progress class="journal-meter" aria-label="Quests completed" value="${done}" max="${QUESTS.length}"></progress>
-    <span class="jt-stats"><span>Quest points <b data-journal-points>${points}</b></span><span>Awards <b data-journal-awards>${awards}</b> / ${ACHIEVEMENTS.length}</span></span></div>`;
+    <span class="jt-stats"><span>Quest points <b data-journal-points>${points}</b></span><span>Awards <b data-journal-awards>${awards}</b> / ${ACHIEVEMENTS.length}</span></span></div>`);
   const filters = VIEWS.map(([key, name]) => `<button type="button" data-journal-view="${key}" data-journal-focus="view-${key}" aria-pressed="${key === id}">
     ${name} <span>${lists[key].length}</span></button>`).join('');
-  const html = `${lists.active.length ? '' : advice}
+  const html = pictures(`${lists.active.length ? '' : advice}
     <h3 class="journal-heading">${heading}</h3>${shortcut}${cards || `<p class="journal-empty">${empty}</p>`}
     ${auto}
     <details class="journal-extras"${extrasOpen ? ' open' : ''}><summary data-journal-focus="activities"><span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-objective', '&#127919;', 28)}</span><span class="jp-row-label">Other goals and bounties</span>${game.worldEvents?.active ? ' <span class="q-chip active">Event live</span>' : ''}</summary>
-    ${lists.active.length ? advice : ''}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`;
+    ${lists.active.length ? advice : ''}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`);
   // Keep the filter buttons mounted while counts change, including during a tap.
   let content = panel.querySelector('.journal-content'), focusKey;
   if (!content) {

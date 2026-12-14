@@ -8,7 +8,7 @@
 // strip and the list are only redrawn when the loadout or the level changes;
 // Faith ticking up while you fight just moves the bar.
 import { PRAYERS, PRAYER_BY_ID, BLESSING_SLOT_LADDER, blessingCost, burstPower, STACK_SHARE } from '../data/prayers.js';
-import { glyphArtHTML, prayerIconHTML, uiIconHTML } from '../render/icons.js';
+import { glyphArtHTML, lazyIcons, prayerIconHTML, uiIconHTML } from '../render/icons.js';
 import { faithFull, blessingAction, blessingBonus, slotsUsed } from '../game/blessings.js';
 import { setText } from './uifx.js';
 
@@ -198,14 +198,16 @@ export function renderBlessingsPanel(ui) {
   const signature = sig(game), filter = ui._blessFilter ?? 'all';
   const changed = ui._blessSig !== signature, filtered = ui._blessRenderedFilter !== filter;
   let parts = ui._blessParts;
+  // Built at startup behind a closed tab: its icons load once the tab opens.
+  const pictures = (changed || filtered || parts?.panel !== panel) && ui._panelHidden?.(panel) ? lazyIcons : (html) => html;
   if (parts?.panel !== panel || ((changed || filtered) && !parts.list)) {
-    panel.innerHTML = blessingsPanelHTML(game, filter);
+    panel.innerHTML = pictures(blessingsPanelHTML(game, filter));
     ui._blessParts = parts = panelParts(panel);
   } else if (changed || filtered) {
     const previous = panel.ownerDocument?.activeElement;
-    if (changed && parts.loadout) parts.loadout.innerHTML = loadoutHTML(game);
+    if (changed && parts.loadout) parts.loadout.innerHTML = pictures(loadoutHTML(game));
     if (ui._blessLevel !== game.skills.prayer && parts.burstDetails) parts.burstDetails.innerHTML = burstInfoHTML(game.skills.prayer);
-    parts.list.innerHTML = blessingListHTML(game, filter);
+    parts.list.innerHTML = pictures(blessingListHTML(game, filter));
     for (const button of parts.filters) setAttr(button, 'aria-pressed', String(button.dataset.blFilter === filter));
     if (!previous?.isConnected) restoreFocus(parts, previous);
   }

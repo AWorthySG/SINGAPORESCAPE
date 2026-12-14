@@ -220,6 +220,39 @@ const AUTO_PACK_KEY = 'singaporescape:content-pack-auto';
 const AUTO_PACK_RECHECK_MS = 5 * 60_000;
 const PACK_RETRIES = [15_000, 60_000, 180_000];
 const CORE_STORED = 'Core artwork installed. Free up storage to finish the full download.';
+// A light device leaves the first stretch of play to the district's own art,
+// then starts in a quiet moment (see packQuiet), checking every few seconds.
+const LIGHT_PACK_SETTLE_MS = 20_000;
+const LIGHT_PACK_POLL_MS = 3_000;
+
+/** The pack a player gets before choosing one in Settings. Phones and tablets
+ *  (a phone profile, a coarse pointer or a compact screen), cellular or slower
+ *  than 4G links, Data Saver and devices with 4 GB of memory or less are
+ *  "light": they get the Essential pack (hero, controls and terrain, about
+ *  8 MB) in idle moments, and nothing automatic on 2G. A computer on a fast
+ *  link keeps the full automatic download. Read once per launch. */
+export function packDefaults(win = globalThis, game) {
+  const nav = win.navigator || {}, link = nav.connection || {};
+  const media = (query) => { try { return !!win.matchMedia?.(query)?.matches; } catch { return false; } };
+  const screen = Math.min(win.screen?.width || Infinity, win.screen?.height || Infinity);
+  const reasons = [];
+  if (game?.deviceProfile?.detected === 'phone' || media('(pointer: coarse)') || screen <= 540) reasons.push('phone');
+  if (link.type === 'cellular') reasons.push('cellular');
+  if (['slow-2g', '2g', '3g'].includes(link.effectiveType)) reasons.push('slow');
+  if (link.saveData) reasons.push('data saver');
+  if (nav.deviceMemory > 0 && nav.deviceMemory <= 4) reasons.push('memory');
+  const light = reasons.length > 0;
+  return { light, reasons, tier: light ? 'core' : 'full', auto: !['slow-2g', '2g'].includes(link.effectiveType) };
+}
+
+/** A quiet moment for a light device's pack: out of combat and not lining up
+ *  a fight or a wave. Walking and skilling are fine; the pack yields to them
+ *  between files (contentpack.js packPacer). */
+export function packQuiet(game) {
+  if (!game?.player) return true;
+  const p = game.player;
+  return !(p.target || game.autoBattle || game.waves?.active || game._inCombat?.());
+}
 
 /** The widget outlives a Settings rebuild so an in-flight download stays controllable. */
 export function contentPackSettings(loadApi = () => import('../contentpack.js'), game) {
@@ -250,16 +283,19 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
   const auto = el.querySelector('input');
   const quality = el.querySelector('.set-pack-tier select');
   const key = 'awa-artwork-pack';
-  let tier = 'full';
+  // Only the defaults depend on the device: a choice saved here always wins.
+  const defaults = packDefaults(globalThis, game);
+  let tier = defaults.tier, tierChosen = false;
   try {
     const saved = localStorage.getItem(key);
-    if (['core', 'world', 'full'].includes(saved)) tier = saved;
-  } catch { /* Use the full pack. */ }
+    if (['core', 'world', 'full'].includes(saved)) { tier = saved; tierChosen = true; }
+  } catch { /* Use the default pack. */ }
   if (quality) {
     quality.value = tier;
     quality.onchange = () => {
       if (operation) return;
       tier = quality.value;
+      tierChosen = true;
       try { localStorage.setItem(key, tier); } catch { /* This session only. */ }
       checkedAt = 0;
       autoRequested = autoAllowed();
@@ -267,10 +303,12 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     };
   }
   const current = () => offer && status?.version === offer.version && (status.tier || 'full') === tier;
-  try { auto.checked = localStorage.getItem(AUTO_PACK_KEY) !== '0'; } catch { /* Keep the default for this session. */ }
+  const autoSaved = (value) => (value === '0' ? false : value === '1' ? true : defaults.auto);
+  auto.checked = defaults.auto;
+  try { auto.checked = autoSaved(localStorage.getItem(AUTO_PACK_KEY)); } catch { /* Keep the default for this session. */ }
   let started = false, autoRequested = false, autoInstalling = false;
   let api, status, offer, abort, operation = '', failure = '', message = '', checkedAt = 0;
-  let retryTimer, retries = 0;
+  let retryTimer, retries = 0, quietTimer, startedAt = 0;
   let freeBytes, persistenceRequested = false, storageTick = 0;
 
   function showStorage() {
@@ -341,13 +379,30 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     // and online events a phone can deliver after the screen unlocks.
     if (operation === 'check') { autoRequested = true; return; }
     if (operation || (!force && checkedAt && Date.now() - checkedAt < AUTO_PACK_RECHECK_MS)) return;
+    if (waitForQuiet(force)) return;
     autoRequested = true;
     return el.refresh(true);
+  }
+
+  // A light device lets the first stretch of play load the district's own
+  // art, then starts out of combat in an idle moment. One timer at most.
+  function waitForQuiet(force) {
+    if (!defaults.light) return false;
+    const settle = startedAt + LIGHT_PACK_SETTLE_MS - Date.now();
+    if (settle <= 0 && packQuiet(game)) return false;
+    quietTimer ??= setTimeout(() => {
+      quietTimer = undefined;
+      const go = () => requestAuto(force);
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 2000 });
+      else go();
+    }, Math.max(settle, LIGHT_PACK_POLL_MS));
+    return true;
   }
 
   el.startAutoDownload = () => {
     if (started) return requestAuto();
     started = true;
+    startedAt = Date.now();
     const resume = () => {
       if (autoAllowed()) return requestAuto();
       // Release the cross-tab lock while a home-screen app is suspended.
@@ -366,7 +421,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     navigator.connection?.addEventListener?.('change', resume);
     window.addEventListener('storage', (event) => {
       if (event.key !== AUTO_PACK_KEY) return;
-      auto.checked = event.newValue !== '0';
+      auto.checked = autoSaved(event.newValue);
       if (!auto.checked) {
         autoRequested = false;
         cancelRetry();
@@ -432,6 +487,12 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     try {
       api ||= await loadApi();
       status = await api.contentPackStatus();
+      // Keep a pack already on the device (an earlier default) rather than
+      // replace it with this device's default; a choice in Settings still wins.
+      if (!tierChosen && status.installed) {
+        tier = status.tier || 'full';
+        if (quality) quality.value = tier;
+      }
       if (status.supported) refreshStorage();
       offer = status.supported ? await api.contentPackOffer() : null;
       if (offer) {
@@ -464,6 +525,9 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     }
   };
 
+  // The stored state after an interrupted download, or the last one known.
+  const latestStatus = () => Promise.resolve().then(() => api.contentPackStatus()).catch(() => status);
+
   async function download(automatic = false) {
     if (operation) return;
     if (!offer) return el.refresh(true);
@@ -484,6 +548,8 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     let nextProgressAt = 0, showingCore = !!offer.coreBytes;
     try {
       status = await api.installContentPack({ tier, automatic, game, expectedVersion: offer.version, signal: abort.signal,
+        // A light device holds its next part while the player fights.
+        quiet: defaults.light && game ? () => packQuiet(game) : null,
         onProgress: ({ bytesDone, bytes, coreDone, coreBytes, reusedBytes }) => {
         const now = performance.now();
         const core = !!coreBytes && coreDone < coreBytes;
@@ -509,7 +575,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
     } catch (error) {
       const paused = abort.signal.reason === 'pause';
       if (paused || error?.name === 'AbortError') {
-        status = await api.contentPackStatus().catch(() => status);
+        status = await latestStatus();
         message = paused ? auto.checked ? 'Artwork download paused. It will resume when you’re back online in the game.'
           : 'Download paused. Resume here or turn automatic updates back on.'
           : 'Download cancelled.';
@@ -525,7 +591,7 @@ export function contentPackSettings(loadApi = () => import('../contentpack.js'),
         message = error?.name === 'QuotaExceededError' ? 'Browser storage is full. Free some space and retry.'
           : 'Could not finish the download.';
         if (error?.name === 'NetworkError' || error?.name === 'TypeError') {
-          status = await api.contentPackStatus().catch(() => status);
+          status = await latestStatus();
           if (automatic) retryLater();
         }
       }

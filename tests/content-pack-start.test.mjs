@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contentPackSettings } from '../src/ui/settingsui.js';
+import { contentPackSettings, packDefaults, packQuiet } from '../src/ui/settingsui.js';
 import { initPwa } from '../src/pwa.js';
 
 function element() {
@@ -164,10 +164,112 @@ test('a background download can be cancelled in Settings and stays off on re-ent
 });
 
 test('an unavailable offer or unsupported browser never starts a download', async (t) => {
+  // The failed check schedules a retry; keep it from firing after the browser stubs are gone.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const { open, api, downloads } = browser(t);
   api.contentPackOffer = () => { throw new Error('unavailable'); };
   await open().startAutoDownload();
   api.contentPackStatus = () => ({ supported: false });
   await open().startAutoDownload();
   assert.deepEqual(downloads, []);
+});
+
+test('phones, metered or slow links and small devices default to the Essential pack', () => {
+  const device = ({ nav = {}, coarse = false, screen = { width: 1920, height: 1080 } } = {}) => ({
+    navigator: nav, screen, matchMedia: (query) => ({ matches: coarse && query === '(pointer: coarse)' }),
+  });
+  const pick = ({ light, tier, auto }) => ({ light, tier, auto });
+  const fast = { light: false, tier: 'full', auto: true }, light = { light: true, tier: 'core', auto: true };
+  assert.deepEqual(pick(packDefaults(device())), fast, 'a computer on a fast link keeps the full download');
+  assert.deepEqual(pick(packDefaults(device({ nav: { connection: { effectiveType: '4g' }, deviceMemory: 8 } }))), fast);
+  assert.deepEqual(pick(packDefaults({})), fast, 'nothing to go on: today’s behaviour');
+  for (const [why, setup] of [
+    ['coarse pointer', { coarse: true }],
+    ['compact screen', { screen: { width: 390, height: 844 } }],
+    ['cellular', { nav: { connection: { type: 'cellular' } } }],
+    ['3G', { nav: { connection: { effectiveType: '3g' } } }],
+    ['Data Saver', { nav: { connection: { saveData: true } } }],
+    ['4 GB of memory', { nav: { deviceMemory: 4 } }],
+  ]) assert.deepEqual(pick(packDefaults(device(setup))), light, why);
+  assert.deepEqual(pick(packDefaults(device(), { deviceProfile: { detected: 'phone' } })), light, 'the phone profile');
+  assert.deepEqual(pick(packDefaults(device({ nav: { connection: { effectiveType: '2g' } } }))), { light: true, tier: 'core', auto: false },
+    'no automatic download on 2G');
+  assert.equal(packQuiet({ player: {}, waves: {}, _inCombat: () => false }), true);
+  assert.equal(packQuiet({ player: {}, waves: {}, _inCombat: () => true }), false);
+  assert.equal(packQuiet({ player: { target: {} }, waves: {}, _inCombat: () => false }), false);
+  assert.equal(packQuiet({ player: {}, autoBattle: true, waves: {}, _inCombat: () => false }), false);
+});
+
+function phone(t, version) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+  const site = browser(t, version);
+  const media = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+  globalThis.matchMedia = (query) => ({ matches: query === '(pointer: coarse)' });
+  t.after(() => (media ? Object.defineProperty(globalThis, 'matchMedia', media) : delete globalThis.matchMedia));
+  site.installs = [];
+  site.api.installContentPack = ({ tier, automatic, quiet, expectedVersion }) => {
+    site.installs.push({ tier, automatic, quiet: quiet?.() });
+    return { supported: true, installed: true, version: expectedVersion, bytes: 42, ...(tier === 'full' ? {} : { tier }) };
+  };
+  site.fighting = false;
+  site.game = { player: {}, waves: {}, _inCombat: () => site.fighting };
+  return site;
+}
+const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
+
+test('a phone gets the Essential pack after the first stretch of play, out of combat', async (t) => {
+  const site = phone(t);
+  site.fighting = true;
+  const widget = contentPackSettings(() => site.api, site.game);
+  assert.equal(widget.querySelector('.set-pack-tier select').value, 'core');
+  assert.equal(widget.querySelector('input').checked, true);
+  await widget.startAutoDownload();
+  await settle();
+  assert.deepEqual(site.installs, [], 'the district’s own art loads first');
+  t.mock.timers.tick(20_000);
+  await settle();
+  assert.deepEqual(site.installs, [], 'never while fighting');
+  site.fighting = false;
+  t.mock.timers.tick(3_000);
+  await settle();
+  assert.deepEqual(site.installs, [{ tier: 'core', automatic: true, quiet: true }], 'the install also holds its parts through a fight');
+});
+
+test('a choice saved in Settings wins over the phone defaults', async (t) => {
+  const site = phone(t);
+  localStorage.setItem('awa-artwork-pack', 'full');
+  const widget = contentPackSettings(() => site.api, site.game);
+  assert.equal(widget.querySelector('.set-pack-tier select').value, 'full');
+  await widget.startAutoDownload();
+  t.mock.timers.tick(20_000);
+  await settle();
+  assert.deepEqual(site.installs.map(({ tier }) => tier), ['full']);
+});
+
+test('a phone keeps updating a pack it already downloaded rather than replace it', async (t) => {
+  const kept = phone(t, 'old');
+  const update = contentPackSettings(() => kept.api, kept.game);
+  await update.startAutoDownload();
+  t.mock.timers.tick(20_000);
+  await settle();
+  assert.deepEqual(kept.installs.map(({ tier }) => tier), ['full'], 'an earlier full download keeps updating as full');
+  assert.equal(update.querySelector('.set-pack-tier select').value, 'full');
+});
+
+test('on 2G nothing downloads by itself until the player turns it on', async (t) => {
+  const site = phone(t);
+  navigator.connection.effectiveType = '2g';
+  const widget = contentPackSettings(() => site.api, site.game);
+  const auto = widget.querySelector('input');
+  assert.equal(auto.checked, false);
+  await widget.startAutoDownload();
+  t.mock.timers.tick(60_000);
+  await settle();
+  assert.deepEqual(site.installs, []);
+  auto.checked = true;
+  await auto.on.change();
+  t.mock.timers.tick(3_000);
+  await settle();
+  assert.deepEqual(site.installs.map(({ tier }) => tier), ['core']);
+  assert.equal(localStorage.getItem('singaporescape:content-pack-auto'), '1', 'the choice is saved');
 });

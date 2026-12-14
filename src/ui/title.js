@@ -971,6 +971,17 @@ export class TitleScreen {
     }
   }
 
+  /** The title never comes back in this page (signing out reloads it), so
+   *  its painting goes once the splash hides: the key art alone decodes to
+   *  about 6 MB. Taking the element out and dropping every reference lets
+   *  the browser free it; warm() stays a no-op. */
+  _releaseArt() {
+    this.el.keyArt?.remove?.();
+    this.el.keyArt = this._sky = null;
+    this._titleArt = [];
+    this.tracker.items.length = 0;
+  }
+
   /** Reveal the opening view and hand play back to the game. */
   exit(onIn) {
     if (!this.active || this.leaving) return;
@@ -989,6 +1000,7 @@ export class TitleScreen {
     const hide = () => {
       s.classList.add('hidden'); this.stage?.stop(); this.active = false; if (this.el.petals) this.el.petals.innerHTML = '';
       if (this._onPointer) removeEventListener('pointermove', this._onPointer);
+      this._releaseArt();
     };
     if (this.still || prefersReducedMotion()) {
       handBack();
