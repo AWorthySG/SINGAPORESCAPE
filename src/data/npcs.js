@@ -939,10 +939,16 @@ for (const d of Object.values(NPCS)) {
 // screen just stay in the hundreds and thousands instead of the millions.
 export const NUMBER_SCALE_FROM = 100;
 export const hpScaleFor = (level) => Math.max(1, (level || 1) / NUMBER_SCALE_FROM);
+// Apply once to the final species health, including the first town and
+// fixed encounters. Field forms, champions, rematches and Gate waves inherit
+// that change. Keep the damage divisor, hit strength and reward rolls separate.
+export const ENCOUNTER_LIFE = 1.5;
+export const BOSS_LIFE = 1.35;
 for (const d of Object.values(NPCS)) {
   if (!d.attackable || !d.maxHp || d.hpScale) continue;
   d.hpScale = hpScaleFor(d.level);
-  d.maxHp = Math.max(1, Math.round(d.maxHp / d.hpScale));
+  const life = Math.max(1, Math.round(d.maxHp / d.hpScale));
+  d.maxHp = Math.ceil(life * (d.boss ? BOSS_LIFE : ENCOUNTER_LIFE));
 }
 
 // Everything the bestiary lists, including local encounters outside the procedural pools.
