@@ -465,7 +465,12 @@ export function skillListHTML(game, skill, st) {
     if (st.filter === 'next') list = list.filter((s) => s.level > lvl || (skill === 'fishing' && s.gives.some((g) => g.level > lvl)));
     rows = list.map((s) => () => sourceRowHTML(game, s, st));
   } else {
-    let list = recipesFor(skill);   // (Archaeology's Restoring chip: its bench's recipes)
+    // Let players search for a find and see ready alternatives without
+    // repeating a recipe dozens of times in the normal unlock list.
+    const finds = st.filter === 'finds';
+    let list = recipesFor(skill, finds || st.filter === 'now' || !!t);
+    if (finds) list = list.filter((r) => r.fieldFind);
+    else if (t && st.filter !== 'now') list = list.filter((r) => !r.fieldFind || iname(r.fieldFind).toLowerCase().includes(t));
     if (t) list = list.filter((r) => recipeLabel(r).toLowerCase().includes(t) || r.inputs.some((i) => iname(i.id).toLowerCase().includes(t)));
     if (st.filter === 'now') list = list.filter((r) => {
       const ready = canMake(game, r);
@@ -474,7 +479,7 @@ export function skillListHTML(game, skill, st) {
     else if (st.filter === 'level') list = list.filter((r) => r.level <= lvl);
     else if (st.filter === 'next') list = list.filter((r) => r.level > lvl);
     else if (st.filter && st.filter.startsWith('kind:')) list = list.filter((r) => r.kind === st.filter.slice(5));
-    rows = list.map((r) => () => recipeRowHTML(game, r));
+    rows = list.map((r) => () => recipeRowHTML(game, r, { sourceActions: !!r.fieldFind }));
   }
   const shown = st.shown || PAGE;
   const html = rows.slice(0, shown).map((f) => f()).join('');
@@ -592,8 +597,16 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   for (const s of by('fieldwork')) {
     from += `<h4>Fieldwork</h4><div class="sgx-drop"><span>Open the backpack actions for ${itemBtn(s.from, '', 20)} and choose Rework gear. Costs two matching field finds.</span></div>`;
   }
-  const made = by('recipe');
+  const made = by('recipe').filter((s) => !s.recipe.fieldFind);
   if (made.length) from += `<h4>Made</h4>` + made.map((s) => recipeRowHTML(game, s.recipe, { showSkill: true, sourceActions: true })).join('');
+  const variants = by('recipe').map((s) => s.recipe).filter((r) => r.fieldFind);
+  if (variants.length) {
+    const carried = variants.filter((r) => game.inventory?.count?.(r.fieldFind));
+    from += '<details><summary>Field finds · ' + carried.length + ' of ' + variants.length + ' in your bag</summary>'
+      + '<p class="modal-hint">Select a find to see its recipe. Bring it to the station and open Field finds.</p>'
+      + '<div class="sgx-then">' + [...carried, ...variants.filter((r) => !carried.includes(r))]
+        .map((r) => itemBtn(r.fieldFind, '', 18)).join('') + '</div></details>';
+  }
   const shops = by('shop');
   if (shops.length) from += '<h4>Bought</h4><div class="sgx-drops">' + shops.map((s) => {
     const location = nearestShopkeeper(game, s.shopId);
@@ -647,7 +660,9 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   const misc = [];
   for (const s of by('raredrop')) {
     const from = s.minLevel > 1 ? `monsters of level ${s.minLevel} or higher` : 'any monster';
-    misc.push(`Rare drops from ${from} (${chanceText(s.chance)} of rare table rolls)`);
+    misc.push(s.minLevel === s.bossMinLevel && s.chance === s.bossChance
+      ? `Rare drops from ${from} (${chanceText(s.chance)} of rare table rolls)`
+      : `Per rare table roll · Monsters Lv ${formatNumber(s.minLevel)}+ ${chanceText(s.chance)} · Bosses Lv ${formatNumber(s.bossMinLevel)}+ ${chanceText(s.bossChance)}`);
   }
   for (const s of by('hive')) misc.push(`Harvesting any bee hive with Beekeeping (${s.chance >= 1 ? 'every harvest' : `${chanceText(s.chance)} of harvests`})`);
   for (const s of by('nest')) misc.push(`A bird's nest from Woodcutting (${chanceText(s.chance)} of nests)`);
@@ -664,7 +679,7 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   if (e.recipes.length) {
     used += e.recipes.map((r) => {
       const then = r.output && e.then.find((t) => t.via === r.output.id);
-      return recipeRowHTML(game, r, { showSkill: true })
+      return recipeRowHTML(game, r, { showSkill: true, sourceActions: !!r.fieldFind })
         + (then?.makes.length ? `<div class="sgx-then"><small>${esc(iname(r.output.id))} then makes</small> ${then.makes.slice(0, st.allThen ? 999 : 10).map((x) => itemBtn(x, '', 18)).join('')}${then.makes.length > 10 && !st.allThen ? `<button type="button" class="sgx-chip" data-allthen="1">+${then.makes.length - 10} more</button>` : ''}</div>` : '');
     }).join('');
   }
@@ -1020,7 +1035,9 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     // ("Can make now", a second "Coming up"), where they filtered nothing.
     else if (!nodes) {
       chips.push({ id: 'now', name: 'Can make now' }, { id: 'level', name: 'Have the level' }, { id: 'next', name: 'Coming up' });
-      const kinds = [...new Set(recipesFor(sk).map((r) => r.kind))];
+      const choices = recipesFor(sk, true);
+      if (choices.some((r) => r.fieldFind)) chips.push({ id: 'finds', name: 'Field finds' });
+      const kinds = [...new Set(choices.map((r) => r.kind))];
       if (kinds.length > 1) for (const k of kinds) chips.push({ id: `kind:${k}`, name: recipeKindTitle(k) });
     }
     body.insertAdjacentHTML('beforeend', toolbarHTML(v, chips, sk === 'farming' ? 'Search beds, crops, seeds…' : nodes ? 'Search nodes, items…' : 'Search recipes…'));

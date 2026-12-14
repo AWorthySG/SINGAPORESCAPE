@@ -1,4 +1,5 @@
 import { FIELD_BY_HARVEST, FIELD_FIND_CHANCE, FIELD_MATERIALS, fieldGearId } from '../data/fieldMaterials.js';
+import { fieldRecipes } from '../data/fieldRecipes.js';
 // Skill guides: for each skill, what it's for, where it's done, and every
 // thing you can gather or make with the level it needs; and the Resources
 // index, which says for any item where it comes from and what it goes into.
@@ -11,7 +12,8 @@ import { FISH_CAST_TICKS, TACKLE, WATER_SITES, fishingPool, selectCatches, siteL
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem, wearLevel } from '../data/items.js';
 import { encounterSignatureDrops } from '../data/fieldEncounters.js';
-import { combatDropChance } from '../data/combatDrops.js';
+import { combatDropChance, lootTier } from '../data/combatDrops.js';
+import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
 import { ARMOUR_FAMILY, CLASSES, CLASS_BY_ID, canWield, classGearOptions, equivalentArmour, equivalentWeapon } from '../data/classes.js';
 import { QUESTS } from '../data/quests.js';
 import { SMELT, SMITH } from '../data/smithing.js';
@@ -304,6 +306,7 @@ const STATION = { hive: [...APIARIES.map((a) => a.hive), HOME_HIVE], pen: [...FA
   saw: ['sawmill', 'home_workbench'], kiln: ['kiln'], build: ['workbench', 'home_workbench'],
   wok: ['hawker_counter'], runes: ['enchanting_table'], glyphs: ['enchanting_table'], charms: ['enchanting_table'], cogs: ['tinker_bench'], gadgets: ['tinker_bench'], kits: ['tinker_bench'], orchid: ['orchid_pot'], cross: ['orchid_board'], kite: ['wau_bench'], bird: ['bird_corner'] };
 let _recipes = null;
+const madeBy = new Map();
 /** Every recipe in the game, in one shape: { key, skill, kind, label, output:
  *  { id, qty } | null, outputs (several, for crops), inputs: [{ id, qty }],
  *  level, xp, stations: [objId], tool, note }. `kind` says which list it
@@ -354,13 +357,40 @@ export function allRecipes() {
     stations: [f.pen, HOME_PEN], note: `${f.name}, ${f.region}; ready in ${cycleMinutes(f.cycle)} min; a treat of ${name(f.treat).toLowerCase()} gives one more${f.extra ? `; ${name(f.extra.id).toLowerCase()}s now and then` : ''}` });
   for (const [id, it] of Object.entries(ITEMS)) if (it.tags?.includes('log')) add({ skill: 'firemaking', kind: 'burn', output: it.ash ? { id: it.ash, qty: 1 } : null, inputs: [{ id, qty: 1 }], level: it.firemaking, xp: it.fmXp || 0, tool: 'tinderbox', label: it.name, note: 'light a fire on clear ground or add logs to an existing fire' });
   for (const id of BONE_IDS) add({ skill: 'prayer', kind: 'bury', output: null, inputs: [{ id, qty: 1 }], level: 1, xp: boneXp(id), label: name(id), note: `${ALTAR_XP_MULT}x the XP offered at a monument` });   // (a multiple: the row's badge shows the real XP)
+  // Keep the variants out of the tables used by automatic production.
+  out.push(...fieldRecipes(out, FIELD_MATERIALS));
+  // Discovery asks about every item. Index the outputs once instead of
+  // scanning every recipe and find again for each item.
+  for (const r of out) if (r.output) {
+    if (!madeBy.has(r.output.id)) madeBy.set(r.output.id, []);
+    madeBy.get(r.output.id).push(r);
+  }
   _recipes = out;
   return _recipes;
 }
 /** A recipe's display name: what it makes. */
 export const recipeLabel = (r) => r.label || `${r.output?.qty > 1 ? `${r.output.qty} ` : ''}${name(r.output?.id)}`;
 /** Recipes for one skill, by level. */
-export const recipesFor = (skill) => allRecipes().filter((r) => r.skill === skill).sort((a, b) => a.level - b.level || recipeLabel(a).localeCompare(recipeLabel(b)));
+export const recipesFor = (skill, includeFinds = false) => allRecipes().filter((r) => r.skill === skill && (includeFinds || !r.fieldFind))
+  .sort((a, b) => a.level - b.level || recipeLabel(a).localeCompare(recipeLabel(b)));
+
+// The furnace and crafting table take named inputs. Other workshops take
+// pairs. Only manual station cards use these recipes, including pinned ones.
+const fieldStations = new Map();
+export function fieldWorkshopRecipes(skill, mode) {
+  if (!fieldStations.has(mode)) {
+    const named = mode === 'smelt' || mode === 'craft' || mode === 'cook';
+    const kind = mode === 'cook' ? 'dish' : mode;
+    const recipes = allRecipes().filter((r) => r.fieldFind && r.skill === skill && (mode === skill || r.kind === kind))
+      .sort((a, b) => a.level - b.level || name(a.fieldFind).localeCompare(name(b.fieldFind)));
+    fieldStations.set(mode, recipes.map((r) => ({
+      fieldFind: r.fieldFind, choice: true, result: r.output.id, qty: r.output.qty,
+      label: `${name(r.output.id)} · ${name(r.fieldFind)}`, level: r.level, xp: r.xp, tool: r.tool,
+      inputs: named ? r.inputs : r.inputs.map(({ id, qty }) => [id, qty]),
+    })));
+  }
+  return fieldStations.get(mode);
+}
 
 // The same activity can appear in For you, a skill list and several item pages.
 // Extra drops don't necessarily pay extra XP (e.g. two crops from one pick).
@@ -650,7 +680,7 @@ function bossClassGear() {
   for (const npcId of CODEX_IDS) {
     const def = getNpc(npcId);
     if (!def.boss) continue;
-    const level = def.level ?? def.tierLevel ?? 1, byItem = new Map();
+    const level = lootTier(def.level ?? def.tierLevel ?? 1, true), byItem = new Map();
     for (const cls of CLASSES) {
       for (const base of classGearOptions(cls.id, level)) {
         const id = def.fieldParent ? fieldGearId(base) : base;
@@ -688,7 +718,8 @@ function classConversionSources(id, { family, weaponType }) {
     const classIds = eligible.map((cls) => cls.id);
     for (const { npcId, name, level } of drops) {
       // Only ordinary table rolls convert. Named rewards are awarded separately.
-      if (matches.has(npcId) || !getNpc(npcId).dropTable?.some((d) => d.id === base)) continue;
+      if (matches.has(npcId) || minimumDropLevel(id, getNpc(npcId).boss) > level
+        || !getNpc(npcId).dropTable?.some((d) => d.id === base)) continue;
       matches.set(npcId, { kind: 'matchedGear', npcId, name, level, classIds, convertedFrom: base });
     }
   }
@@ -709,11 +740,16 @@ export function itemSources(id) {
   }
   if (FIELD_BY_ITEM[id]) out.push({ kind: 'fieldFind', from: FIELD_BY_ITEM[id].source });
   if (ITEMS[id]?.fieldBase) out.push({ kind: 'fieldwork', from: ITEMS[id].fieldBase });
-  for (const r of allRecipes()) if (r.output?.id === id) out.push({ kind: 'recipe', recipe: r });
+  if (!_recipes) allRecipes();
+  for (const r of madeBy.get(id) || []) out.push({ kind: 'recipe', recipe: r });
   for (const p of PATTERNS) if (p.reward === id) out.push({ kind: 'textileOrder', name: p.name, level: p.level });
   for (const d of dropIndex().get(id) || []) out.push({ kind: 'drop', ...d });
   const rare = RARE_DROP_TABLE.find((e) => e.id === id);
-  if (rare) out.push({ kind: 'raredrop', minLevel: wearLevel(id), chance: combatDropChance(share(RARE_DROP_TABLE, rare), id) });
+  if (rare) {
+    const chance = combatDropChance(share(RARE_DROP_TABLE, rare), id);
+    out.push({ kind: 'raredrop', minLevel: minimumDropLevel(id), chance: chance * gearRetention(id),
+      bossMinLevel: minimumDropLevel(id, true), bossChance: chance * gearRetention(id, true) });
+  }
   for (const [shopId, sh] of Object.entries(SHOPS)) {
     if ((sh.stock || []).some((e) => e.id === id)) out.push({ kind: 'shop', shopId, name: sh.name, price: Math.max(1, Math.round((getItem(id).value || 0) * (sh.buyMul ?? 1))) });
   }
@@ -817,7 +853,9 @@ export function itemOtherUses(id) {
  *  into), then (what those products go on to make, one step further), other,
  *  noUse (true when nothing but selling or the shrine wants it). */
 export function itemEntry(id) {
-  const recipes = recipesUsing(id);
+  // Shared ingredients already list the standard recipe. Show the variant
+  // on the find itself, so e.g. a vial doesn't list every pollen type.
+  const recipes = recipesUsing(id).filter((r) => !r.fieldFind || r.fieldFind === id);
   const then = [];
   for (const r of recipes) {
     if (!r.output) continue;

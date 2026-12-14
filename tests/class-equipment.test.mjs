@@ -209,13 +209,13 @@ test('world champions roll level-matched equipment for the player’s profession
     Math.random = () => 0;
     for (const { id } of PROFESSIONS) {
       g.jobClass = id;
-      for (const [min, max] of [[60, 164], [165, Infinity]]) {
+      for (const [min, max, wear] of [[180, 494, 60], [495, Infinity, 165]]) {
         const npcId = ALL_MONSTER_IDS.find((key) => {
           const def = getNpc(key);
           return def.level >= min && def.level <= max && def.attackable;
         });
         const def = getNpc(npcId), [gear] = classEquipmentFromChampion(def.level, id);
-        assert.equal(gear.wear, min);
+        assert.equal(gear.wear, wear);
         const npc = { npcId, def, x: 0, y: 0, champion: true };
         g.rollDrops(npc, true);
         assert.deepEqual(loot.filter(([item]) => getItem(item).classEquipment).map(([item]) => item), [gear.id]);

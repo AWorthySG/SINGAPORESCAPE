@@ -11,6 +11,7 @@ import { makeCap, nextJob, tradeRecipes, WORKSHOP_ACTIONS } from '../game/autopr
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { makeInputs, makeLabel, makeQtyOf, makeQtyRow } from './makeqty.js';
 import { craftingRecipeKey, setCraftingProject } from '../game/craftingtracker.js';
+import { fieldWorkshopRecipes } from '../game/skillguide.js';
 import { mountItemSourcePanel } from './skillguideui.js';
 import { canCompareGear } from '../game/gearcomparison.js';
 import { gearCompareButton } from './gearcompareui.js';
@@ -163,8 +164,19 @@ function renderCard(ui, details, skill, verb, onMake, openSource) {
 }
 
 function openStation(ui, object, options, restore) {
-  const { title, skill, mode, verb, groups, empty = 'No recipes here.', extras = [] } = options;
+  const { title, skill, mode, verb, empty = 'No recipes here.', extras = [] } = options;
   const game = ui.game;
+  const groups = [...options.groups];
+  // Keep rare materials opt-in. Only build cards for finds the player
+  // actually carries, or the recipe they left to look up an ingredient.
+  const kind = mode === 'cook' ? 'dish' : mode === 'craft' || mode === 'smelt' ? mode : 'recipe';
+  const finds = fieldWorkshopRecipes(skill, mode).filter((r) => game.inventory.count(r.fieldFind) > 0
+    || (restore?.recipeKey && craftingRecipeKey(skill, r.result, makeInputs(kind, r)) === restore.recipeKey));
+  if (finds.length) {
+    const ready = finds.filter((r) => recipeDetails(game, skill, kind, r).ready).length;
+    groups.unshift({ name: `Field finds · ${ready} of ${finds.length} ready`, field: true,
+      kind, recipes: finds, make: groups.find((group) => (group.kind || mode) === kind).make, expanded: !!restore?.field });
+  }
   let readyOnly = restore?.readyOnly || false;
   let revealKey = restore?.recipeKey;
   let restoredCard;
@@ -174,7 +186,7 @@ function openStation(ui, object, options, restore) {
     const recipeReturn = (trigger) => {
       const card = trigger?.closest?.('[data-recipe-key]');
       const view = { readyOnly, scroll: body.scrollTop, quantity: makeQtyOf(game),
-        recipeKey: card?.dataset.recipeKey, item: trigger?.dataset.recipeItem };
+        recipeKey: card?.dataset.recipeKey, field: !!card?.closest('.field-recipes'), item: trigger?.dataset.recipeItem };
       return {
         label: 'Return to recipe',
         detail: card?.querySelector('.item-plate-title')?.textContent || title,
@@ -214,12 +226,13 @@ function openStation(ui, object, options, restore) {
     message.setAttribute('role', 'status');
 
     const sections = groups.filter((group) => group.recipes.length).map((group) => {
-      const fold = group.level != null;
+      const fold = group.level != null || group.field;
       const section = document.createElement(fold ? 'details' : 'section');
       section.className = fold ? 'recipe-tier' : 'recipe-group';
+      if (group.field) section.classList.add('field-recipes');
       if (group.name) {
         const title = document.createElement(fold ? 'summary' : 'h3');
-        title.textContent = fold ? `${group.name} · Crafting ${format(group.level)}` : group.name;
+        title.textContent = group.level != null ? `${group.name} · Crafting ${format(group.level)}` : group.name;
         if (group.material) {
           const mark = document.createElement('span');
           mark.innerHTML = lazyIcon(itemIconSVG(group.material, 28));
@@ -235,6 +248,12 @@ function openStation(ui, object, options, restore) {
         section.append(title);
       }
       if (fold) {
+        if (group.field) {
+          const hint = document.createElement('p');
+          hint.className = 'modal-hint';
+          hint.textContent = 'Uses finds in your bag. Choose a recipe here to spend them. “' + verb + ' all here” skips them.';
+          section.append(hint);
+        }
         section.open = group.expanded;
         section.addEventListener('toggle', () => {
           if (group.expanded === section.open) return;
@@ -279,7 +298,7 @@ function openStation(ui, object, options, restore) {
       if (game.startAll(mode, object) !== false) ui.closeModal();
     });
     all.className = 'recipe-all';
-  all.title = 'Uses available materials for eligible recipes, highest level first';
+    all.title = 'Uses available materials for eligible recipes, highest level first. Keeps your field finds.';
     all.disabled = !nextJob(game, mode);
     const filter = action('Ready only', () => {
       readyOnly = !readyOnly;

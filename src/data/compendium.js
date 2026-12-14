@@ -22,8 +22,8 @@ import { TACKLE, FISH_CAST_TICKS } from './fishingWaters.js';
 import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
 import { DEBUFFS } from '../game/debuffs.js';
-import { ITEMS, getItem, wearLevel, TWO_HANDED_TYPES, QUIVER_BOW_TYPES, FREE_HAND_TYPES } from './items.js';
-import { WORKSHOP_DROP_SHARE } from './dropEquipment.js';
+import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES, FREE_HAND_TYPES } from './items.js';
+import { WORKSHOP_DROP_SHARE, GEAR_RETENTION, gearRetention, minimumDropLevel } from './dropEquipment.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_WEAR_LEVEL, HIGH_TIERS } from './aworthyEquipment.js';
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc, RARE_DROP_TABLE, stretchLevel } from './npcs.js';
 import { RACES, WEAPON_VS_RACE, RACE_BONUS } from './races.js';
@@ -46,7 +46,7 @@ import { BOSS_MECHANICS, MECH_KINDS } from './bossMechanics.js';
 import { BOSS_TYPES } from './bossTypes.js';
 import { SIGNATURE_DROP_CHANCE } from './bossWeapons.js';
 import { CHAMPION_GEAR_DROP_CHANCE } from './championGear.js';
-import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance } from './combatDrops.js';
+import { CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE, combatDropChance, lootUnlock } from './combatDrops.js';
 import { ALTAR_XP_MULT } from './bones.js';
 import { ADREN_PER_HIT, ADREN_PER_HURT, THRESHOLD_COST, ULTIMATE_COST, LIFE_COST_FLOOR, AWORTHY_RESOLVE, CLASS_TECHNIQUE_LEVEL } from './abilities.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, ENCHANT_LABELS, enchantCost, BATTLE_CAP_RANK, KILL_XP, KILL_MULT } from '../game/mastery.js';
@@ -687,7 +687,7 @@ export const CHAPTERS = [
         summary: 'A gold-ringed mini-boss with much more life and better loot.',
         body: [
           `Ordinary monsters from level 3 can turn up as **champions** in the open world (${pct(CHAMPION_CHANCE)} of spawns). They're bigger and ringed in gold, with much more life, harder hits and more armour. Ghostly monsters turn champion three times as often after dark.`,
-          `A champion gets many more loot rolls than an ordinary monster, plus champion bones, a ${pct(CHAMPION_ACCESSORY_DROP_CHANCE, 1)} chance of an accessory for your style, a ${pct(CHAMPION_WARD_CHANCE)} chance of an upgrade ward and always a couple of upgrade stones. Its gear drops climb the quality ladder far more often (see [[quality]]).`,
+          `A champion gets many more loot rolls than an ordinary monster, plus champion bones, a ${pct(CHAMPION_ACCESSORY_DROP_CHANCE, 1)} chance to roll an accessory for your style before its rarity applies, a ${pct(CHAMPION_WARD_CHANCE)} chance of an upgrade ward and always a couple of upgrade stones. Its gear drops climb the quality ladder far more often (see [[quality]]).`,
           `Each world champion you defeat also has a **${pct(CHAMPION_GEAR_DROP_CHANCE, 1)}** chance to drop one piece of **champion gear**. The monster's tier decides the slot, and your current combat style decides the item. Melee and Dance share a reward. The Monster Codex lists each creature's champion gear.`,
           `A champion kill is worth ${KILL_MULT.champion}x an ordinary kill's [[mastery|gear mastery]] XP to every piece you wear.`,
         ],
@@ -700,7 +700,7 @@ export const CHAPTERS = [
           `There are **${ALL_BOSS_IDS.length} bosses** across the island. Each has a signature move, red ground markers to step out of, and one [[boss-mechanics|mechanic]] you must deal with. The Monster Codex shows a boss's mechanic before you fight it.`,
           { list: [
             'Regular bosses start at their listed difficulty. After beating a repeatable boss, choose **Scaled rematch** in Boss Finder for a tougher next fight. The challenge is set when you choose it, and you can cancel before engaging.',
-            'A boss rolls its drop table ten times and the rare drop table five times. It always drops an accessory and three different pieces of gear for your class, Superior quality or better.',
+            'A boss rolls its drop table ten times and the rare drop table five times. It also rolls an accessory and up to three class pieces. Each pick has its own chance to drop based on its tier. The gear you receive is Superior quality or better.',
             'Class **signature weapons** are spread across boss tiers, with powerful ascended weapons among the late rewards. Open Boss Finder and select **Drops my signature weapon** to find weapons for your class.',
             `Each named signature weapon has its own ${pct(SIGNATURE_DROP_CHANCE)} chance per boss loot payout. You can receive signatures for any class. Check the boss’s Codex for its current rewards and the chance of each item.`,
             'Every signature weapon grants its own passive and an offensive Special for its class. Open **Weapon abilities** on the boss’s Codex drop card to see the effects and energy cost.',
@@ -799,13 +799,19 @@ export const CHAPTERS = [
         summary: 'What monsters drop, and what the coloured beams mean.',
         body: [
           'Each monster has its own drop table. Loose loot goes into your bag automatically, even if you move away. Rarer drops mark the spot with a beam of light before they fly into your bag.',
-          'The monster’s listed level determines the equipment it can drop. For an item with several requirements, the highest one counts. Your character still needs the relevant skills to equip it.',
-          `From level ${num(HIGH_TIERS[0].level)}, **${pct(WORKSHOP_DROP_SHARE)}** of the weight for eligible gear in the monster’s table goes to a rare workshop version. The strongest eligible tier applies. A-Worthy gear still requires crest crafting.`,
-          () => ({ table: { head: ['Monster level', 'Rare equipment'], rows: HIGH_TIERS.map((t, i) =>
-            [HIGH_TIERS[i + 1] ? `${num(t.level)}–${num(HIGH_TIERS[i + 1].level - 1)}` : `${num(t.level)}+`, t.name]) } }),
+          'Bronze and iron start at level 1 and steel at 5. For ordinary gear above tier 5, monsters and champions need three times the item’s level. Bosses need twice its level. Accessories also have a minimum based on their power. Named boss rewards have their own rules.',
+          'Yew longbows first appear at monster level 120 or boss level 80. Jade longbows start at monster level 390 or boss level 260. Equipment requirements stay the same.',
+          `Ordinary monsters reroll ${pct(NORMAL_GEAR_SKIP)} of weapon and armour picks for supplies. Accessories skip that step. Then the table below gives the share of selected pieces that pass the gear rarity roll. These percentages apply per pick, not per kill.`,
+          () => ({ table: { head: ['Gear tier', 'Monster', 'Boss'], rows: [...GEAR_RETENTION].reverse().map(([from, rate]) =>
+            [num(from) + '+', pct(rate, 1), pct(Math.min(1, rate * 2), 1)]) } }),
+          `Rare workshop versions take **${pct(WORKSHOP_DROP_SHARE)}** of eligible gear weight before the rarity roll. Only the strongest unlocked workshop tier appears. A-Worthy gear still requires crest crafting.`,
+          () => ({ table: { head: ['Gear', 'Monster level', 'Boss level'], rows: [
+            ['Mithril', 20], ['Adamant', 30], ['Rune', 40], ['Dragon', 60], ['Obsidian', 80],
+            ['Orichalcum', 100], ['Jade', 130], ['Starmetal', 170], ['Celestial', 220], ['Eternal', 300],
+            ...HIGH_TIERS.map((t) => [t.name, t.level]),
+          ].map(([name, tier]) => [name, num(lootUnlock(tier)) + '+', num(lootUnlock(tier, true)) + '+']) } }),
           () => ({ table: { head: ['Rarity', 'What it is'], rows: rarityRows() } }),
-          `Ordinary monsters drop gear sparingly: ${pct(NORMAL_GEAR_SKIP)} of their gear rolls become something else (accessories are exempt). Bosses and champions are the place to farm gear.`,
-          'Elder monsters roll their table twice and Dire and Ancient ones three times. Weapons and armour of another class mostly turn into your own class\'s kind.',
+          'Ranked monsters get extra rolls. Elder monsters get two or three, Dire get three, and Ancient get three or four. Weapons and armour often convert to a piece your class can use.',
           'Upgrade stones drop from anything, more from stronger monsters; refine scrolls turn up now and then too.',
         ],
         see: ['rare-table', 'quality', 'champions'],
@@ -817,11 +823,14 @@ export const CHAPTERS = [
           'Any kill can roll the **rare drop table**. Champions get one chance for each kill they are worth, and bosses roll five times. If the monster is below an item’s minimum level, that roll gives no item.',
           () => {
             const total = RARE_DROP_TABLE.reduce((sum, entry) => sum + entry.weight, 0);
-            const chances = RARE_DROP_TABLE.map((entry) => combatDropChance(entry.weight / total, entry.id));
-            const rows = RARE_DROP_TABLE.map((entry, i) => [`${entry.min ? `${num(entry.min)}–${num(entry.max)} ` : ''}${itemName(entry.id)}`,
-              wearLevel(entry.id) > 1 ? num(wearLevel(entry.id)) : 'Any', pct(chances[i], 1)]);
-            rows.push(['No item', 'Any', pct(1 - chances.reduce((sum, chance) => sum + chance, 0), 1)]);
-            return { table: { head: ['Item', 'Min. monster level', 'Share'], rows } };
+            const odds = (entry, boss) => {
+              const level = minimumDropLevel(entry.id, boss);
+              const chance = combatDropChance(entry.weight / total, entry.id) * gearRetention(entry.id, boss);
+              return `${level > 1 ? 'Lv ' + num(level) + '+ · ' : ''}${pct(chance, 2)}`;
+            };
+            const rows = RARE_DROP_TABLE.map((entry) => [`${entry.min ? `${num(entry.min)}–${num(entry.max)} ` : ''}${itemName(entry.id)}`,
+              odds(entry, false), odds(entry, true)]);
+            return { table: { head: ['Item', 'Monster roll', 'Boss roll'], rows } };
           },
         ],
         see: ['drops'],

@@ -2,6 +2,36 @@ import { ACCESSORY_STYLE, COMBAT_METALS, ITEMS, wearLevel } from './items.js';
 import { AWORTHY_EQUIPMENT, HIGH_TIERS, highGearId } from './aworthyEquipment.js';
 import { fieldGearId } from './fieldMaterials.js';
 
+import { lootTier, lootUnlock } from './combatDrops.js';
+
+// Many accessories have no equip requirement. Use the same power band as
+// accessoriesFor even on authored and rare tables, including fitted copies.
+function equipmentPower(id) {
+  const item = ITEMS[id];
+  if (!item?.equip || item.tool || item.stackable) return 1;
+  const power = ACCESSORY_STYLE[item.fieldBase || id]?.[1] || 0;
+  return Math.max(wearLevel(id), (power - 3) * 12);
+}
+
+export function minimumDropLevel(id, boss = false) {
+  if (!ITEMS[id]?.equip) return 1;
+  const tier = equipmentPower(id);
+  return Math.max(wearLevel(id), lootUnlock(tier, boss));
+}
+
+// Applied only after a piece has been selected. A miss never rerolls
+// into another piece, so coins, supplies and rare materials keep their odds.
+export const GEAR_RETENTION = [
+  [900, 0.025], [500, 0.04], [300, 0.06], [220, 0.12], [170, 0.20],
+  [130, 0.30], [80, 0.45], [40, 0.65], [20, 0.85], [1, 1],
+];
+export function gearRetention(id, boss = false) {
+  if (!ITEMS[id]?.equip) return 1;
+  const tier = equipmentPower(id);
+  const rate = GEAR_RETENTION.find(([from]) => tier >= from)[1];
+  return boss ? Math.min(1, 2 * rate) : rate;
+}
+
 // The loot ladder lists related designs, never a second set of level cutoffs.
 // Keep unrelated equipment (trophies, signatures and crafted-only jewellery)
 // out of the general pool even when it shares a slot or a weapon type.
@@ -43,6 +73,15 @@ track(['leather_chaps', 'dragonhide_chaps', 'starhide_chaps', 'eternalhide_chaps
 track(['dragonhide_vambraces', 'starhide_vambraces', 'eternalhide_vambraces']);
 
 export function gearAtLevel(id, level) {
+  // Downgrade an out-of-band authored accessory to one in the same slot
+  // and style. Starter bosses keep their accessory rolls at the same weight.
+  if (ACCESSORY_STYLE[id] && equipmentPower(id) > level) {
+    const [style] = ACCESSORY_STYLE[id];
+    const slot = ITEMS[id].equip.slot;
+    return Object.keys(ACCESSORY_STYLE).filter((key) => ACCESSORY_STYLE[key][0] === style
+      && ITEMS[key].equip.slot === slot && equipmentPower(key) <= level)
+      .sort((a, b) => equipmentPower(b) - equipmentPower(a))[0];
+  }
   const ladder = tracks.get(id);
   if (!ladder) return wearLevel(id) <= level ? id : null;
   const best = ladder.findLast((piece) => wearLevel(piece) <= level);
@@ -54,7 +93,7 @@ export function equipmentTable(table, level) {
   return table.flatMap((row) => {
     if (!ITEMS[row.id]?.equip) return [row];
     const id = gearAtLevel(row.id, level);
-    if (!id) return [];
+    if (!id || equipmentPower(id) > level) return [];
     // Keep both bronze and iron in circulation, and both level 20 staves.
     const tied = peers.get(id);
     if (tied) return tied.map((piece) => ({ ...row, id: piece, weight: row.weight / tied.length }));
@@ -112,7 +151,8 @@ export function waveDropTable(base, level) {
   const previous = lastWave.get(base.dropTable);
   if (previous?.level === level) return previous.table;
   const ordinary = originalTables.get(base.dropTable) || base.dropTable;
-  const table = withWorkshopDrops(equipmentTable(ordinary, level), level);
+  const tier = lootTier(level, base.boss);
+  const table = withWorkshopDrops(equipmentTable(ordinary, tier), tier);
   lastWave.set(base.dropTable, { level, table });
   return table;
 }
