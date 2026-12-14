@@ -52,12 +52,11 @@ export function levelHaul(game, a, obj, before) {
     ? selectCatches(obj.def, game.fishingTackle || 'grub', game.skills.level(skill))
     : obj.def.catches;
   const own = new Set([obj.def.gives, ...(catches || []).map((c) => c.id)].filter(Boolean));
-  // The bag counted once (counting each slot's item over the whole bag took the
-  // square of its size, and a late game's bag holds hundreds of things).
-  const now = new Map();
-  for (const sl of game.inventory.slots) if (sl && sl.id !== 'coins') now.set(sl.id, (now.get(sl.id) || 0) + sl.qty);
+  // Include lucky finds since the streak calculation, still in bag order.
+  const now = game.inventory.counts(before);
   let id = null, most = 0, mine = false;
   for (const [sid, n] of now) {
+    if (sid === 'coins') continue;
     const got = n - (before.get(sid) || 0);
     if (got <= 0) continue;
     const isOwn = own.has(sid);

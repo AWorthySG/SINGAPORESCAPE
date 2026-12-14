@@ -3,9 +3,12 @@
 // best fills the life you're missing (the smallest heal that covers it, or the
 // biggest when none does), so a nibble isn't wasted on a big wound and a feast
 // isn't wasted on a scratch. Buff potions are left for you to choose by hand.
-import { getItem } from '../data/items.js';
+import { ITEMS, getItem } from '../data/items.js';
 import { POTIONS } from '../data/trades.js';
 import * as Culling from './culling.js';
+
+let healingIds;
+const canHeal = id => POTIONS[id] ? POTIONS[id].fx.heal : ITEMS[id]?.heal;
 
 /** How much one of `id` would heal you now (0 when it doesn't heal). `max`:
  *  your max life, when the caller already has it (maxHp sums all your gear). */
@@ -22,19 +25,24 @@ export function healOf(game, id, max = game.maxHp()) {
 export function quickUseChoice(game) {
   const max = game.maxHp();   // once, not once per kind of item carried
   const missing = Math.max(0, max - game.player.hp);
-  // Only what can heal is tallied: the quick bar asks every time the bag
-  // changes, and a late-game bag holds hundreds of pieces of gear, which are
-  // passed over here without a note made for each (healOf gives them 0).
+  // On long saves, look up just the food and healing potions. Slot order
+  // still resolves equal heals and includes split stacks of the same item.
   const seen = new Map();   // id -> { index of its first slot, count }
-  const slots = game.inventory.slots;
-  for (let i = 0; i < slots.length; i++) {
-    const s = slots[i];
-    if (!s) continue;
-    const item = getItem(s.id), pot = POTIONS[s.id];
-    if (pot ? !pot.fx.heal : !item?.heal) continue;
+  const bag = game.inventory;
+  const tally = (s, i) => {
     const e = seen.get(s.id);
     if (e) e.count += s.qty || 1;
     else seen.set(s.id, { index: i, count: s.qty || 1 });
+  };
+  if (bag.indicesFor && bag.size > 64) healingIds ||= Object.keys(ITEMS).filter(canHeal);
+  if (bag.indicesFor && healingIds && bag.size > healingIds.length) {
+    for (const i of bag.indicesFor(healingIds)) tally(bag.slotAt(i), i);
+  } else {
+    let i = 0;
+    for (const s of bag.slots) {
+      if (s && canHeal(s.id)) tally(s, i);
+      i++;
+    }
   }
   let best = null;
   for (const [id, e] of seen) {

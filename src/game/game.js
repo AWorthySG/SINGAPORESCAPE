@@ -1401,7 +1401,7 @@ export class Game {
     if (this.particles.length) keepLive(this.particles, Infinity, this._impacts.release);
     if (!this.backgroundProgress) {
       footFx(this, this._footSt);   // dust at your feet, leaves from trees you pass
-      this.updateHover();
+      this.updateHover(true);
     }
   }
 
@@ -1915,16 +1915,19 @@ export class Game {
     // bonus finds. Let inventory listeners read the finished bag just once.
     // Every gain is still recorded immediately for unlocks, XP and the log.
     const held = gather && this.inventory.hold();
+    // Each cast can have its own unlock rolls. Keep the enclosing tick's
+    // original totals as well, but only for the items the casts touch.
+    const before = gather ? this.inventory.trackCounts() : null;
     try {
-      return this._workContinuous(a, obj, resolver, gather, casts);
+      return this._workContinuous(a, obj, resolver, before, casts);
     } finally {
+      if (before) this.inventory.endTracking();
       if (held) this.inventory.release();
     }
   }
 
-  _workContinuous(a, obj, resolver, gather, casts = 1) {
-    // Compare the bag before and after for collections, streaks and events.
-    const before = gather ? this._bagCounts() : null;
+  _workContinuous(a, obj, resolver, before, casts = 1) {
+    const gather = !!before;
     const picking = a.type === 'forage' || a.type === 'garden' || a.type === 'reclaim';
     const making = MAKE_FAST.has(a.type);
     const skill = GATHER_SKILL[a.type];
@@ -1962,7 +1965,7 @@ export class Game {
         const name = getItem(extraItem).name.replace(/^Raw /, '').toLowerCase();
         this.msg(`Level bonus · +1 ${name}`, 'game', { kind: 'gather', name, quantity: 1 });
       }
-      const after = this._bagCounts();
+      const after = this.inventory.counts(before);
       if (this.trainingPlan?.active) trainingYield(this, a, before, after);
       if (a.type === 'fish') {
         for (const { id } of obj.def.catches || []) recordFishHaul(this, id, (after.get(id) || 0) - (before.get(id) || 0));
@@ -2032,9 +2035,7 @@ export class Game {
   }
 
   _bagCounts() {
-    const m = new Map();
-    for (const sl of this.inventory.slots) if (sl) m.set(sl.id, (m.get(sl.id) || 0) + sl.qty);
-    return m;
+    return this.inventory.counts();
   }
 
   /** An endless spot needs an explicit turn boundary. Stay put if no other
@@ -2933,6 +2934,15 @@ export class Game {
     index.watchNearby(px, py, NEAR_RADIUS);
     this._near = { tick: this.tickCount, rev: index.nearRevision, px, py, list };
     return list;
+  }
+
+  /** Renderer-only candidates. Custom rosters without observable movement
+   *  use the regular nearby query so their positions stay current. */
+  viewportNpcs(left, top, right, bottom) {
+    if (Object.hasOwn(this, 'nearbyNpcs')) return this.nearbyNpcs();
+    const index = this._npcIndex.sync();
+    if (index.foreign.length || index.duplicates) return this.nearbyNpcs();
+    return index.viewport(left, top, right, bottom, Math.round(this.player.x), Math.round(this.player.y), NEAR_RADIUS);
   }
 
   /** A destination's NPCs without changing the player's nearby cache. */
@@ -10002,7 +10012,7 @@ export class Game {
     return this._npcIndex.sync().actionNpcs(x, y, reach);
   }
 
-  _findInteract() {
+  _findInteract(range = null) {
     const p = this.player;
     if (!p.alive) return null;
     const selected = this.selectedWorldTarget();
@@ -10019,7 +10029,7 @@ export class Game {
       const score = d + ahead + pref;
       if (score < bestScore) { bestScore = score; best = { kind, ref }; }
     };
-    const fightReach = Math.max(2, this.attackRange());
+    const fightReach = Math.max(2, range ?? this.attackRange());
     for (const n of this._actionNpcs(at.x, at.y, fightReach)) {
       if (!n.alive || n.ally) continue;   // mercenaries aren't interactable
       consider('npc', n, n.x, n.y, n.attackable ? fightReach : 2);
@@ -10225,12 +10235,48 @@ export class Game {
     return true;
   }
 
-  updateHover() {
+  // Reuse only the stationary HUD preview. An actual press always picks from
+  // live state, and explicit selections still check range and expiry every frame.
+  _samePrompt(index, range) {
+    const c = this._prompt, p = this.player, w = this.world, box = this._interactBox;
+    if (!c || c.ui !== this.ui || c.tick !== this.tickCount || c.index !== index ||
+        !index.actionBox || c.actions !== index.actionBox || c.roster !== index.revision || c.actors !== index.interactionRevision ||
+        c.x !== p.x || c.y !== p.y || c.fx !== p.fx || c.fy !== p.fy ||
+        c.dx !== p.facing?.dx || c.dy !== p.facing?.dy || c.range !== range ||
+        c.action !== p.action?.type || c.foe !== p.action?.npc ||
+        c.def !== this.interactTarget?.ref?.def || (c.skill && c.level !== this.skills.level(c.skill)) ||
+        !box || c.box !== box || box.objects !== w.objects || box.length !== w.objects.length || box.rev !== w._objRev) return false;
+    // A rock can regrow or deplete without a scenery revision.
+    for (let i = 0; i < this._interactObjs.length; i++) {
+      if (this._interactObjs[i].depleted !== c.depleted[i]) return false;
+    }
+    return true;
+  }
+
+  updateHover(frame = false) {
     if (!this.ui) return;
-    const t = this._findInteract();
+    const p = this.player;
+    const index = frame && p.alive && !p.moving && !this.worldSelection &&
+      Math.abs(p.fx - p.x) <= 1 && Math.abs(p.fy - p.y) <= 1 ? this._npcIndex.sync() : null;
+    const reusable = index && !index.duplicates && !index.foreign.length;
+    const range = reusable ? this.attackRange() : null;
+    if (reusable && this._samePrompt(index, range)) return;
+    const t = this._findInteract(range);
     this.interactTarget = t;
     this.hover = t?.kind === 'npc' ? { npc: t.ref } : t?.kind === 'obj' || t?.kind === 'sign' || t?.kind === 'look' ? { obj: t.ref } : null;
     const label = this._interactLabel(t);
+    if (reusable && range <= NEAR_RADIUS && this._interactBox) {
+      const def = t?.ref?.def;
+      const skill = t?.kind === 'obj' && def.level && def.skill;
+      const depleted = this._prompt?.depleted || [];
+      for (let i = 0; i < this._interactObjs.length; i++) depleted[i] = this._interactObjs[i].depleted;
+      this._prompt = {
+        ui: this.ui, tick: this.tickCount, index, actions: index.actionBox, roster: index.revision, actors: index.interactionRevision,
+        x: p.x, y: p.y, fx: p.fx, fy: p.fy, dx: p.facing?.dx, dy: p.facing?.dy, range,
+        action: p.action?.type, foe: p.action?.npc, def, skill, level: skill && this.skills.level(skill),
+        box: this._interactBox, depleted,
+      };
+    } else this._prompt = null;
     if (label) this.ui.setHoverText(label[0], label[1]);
     else this.ui.setHoverText('');
     this.ui.setInteractLabel?.(label);

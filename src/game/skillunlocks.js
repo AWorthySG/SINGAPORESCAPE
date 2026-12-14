@@ -186,10 +186,17 @@ export function runSkillAction(game, a, resolver, quickCast = false) {
       for (const [id, e] of [...j].filter(([, x]) => x.n < 0).sort((x, y) => x[1].at - y[1].at)) spent.push([id, -e.n]);
     }
   } else {
-    const before = bagCounts(game);
+    const track = GATHER_KINDS.has(a.type) && game.inventory.trackCounts;
+    const before = track ? game.inventory.trackCounts() : bagCounts(game);
     WHOLE_HAUL.got = haul;   // a whole tree, seam or flock in it (jackpot.js)
-    try { going = resolver(); } finally { WHOLE_HAUL.got = null; }
-    const after = bagCounts(game);
+    let after;
+    try {
+      going = resolver();
+      after = track ? game.inventory.counts(before) : bagCounts(game);
+    } finally {
+      WHOLE_HAUL.got = null;
+      if (track) game.inventory.endTracking();
+    }
     for (const [id, n] of after) if (n > (before.get(id) || 0)) gained.push([id, n - (before.get(id) || 0)]);
     for (const [id, n] of before) if ((after.get(id) || 0) < n) spent.push([id, n - (after.get(id) || 0)]);
   }
