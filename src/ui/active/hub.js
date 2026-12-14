@@ -1,45 +1,18 @@
-import { SKILL_BY_ID } from '../../data/skills.js';
+import { SKILL_BY_ID, SKILL_GROUPS, SKILLS } from '../../data/skills.js';
 import { LIFE_IDS, GRADES, MODES, PREMIUM, activityXpPercent } from '../../game/lifePlay.js';
 import { skillIconSVG } from '../../render/icons.js';
 import { bindRecords, recordsHTML } from './records.js';
 import { awardFestival, bindFestivals, festivalHTML } from './festivals.js';
 import { esc, runSession } from './session.js';
 
-export const groups = [
-  ['Fieldwork', () => import('./field.js'), {
-    mining: 'Read the seam', woodcutting: 'Choose the cut', foraging: 'Trail basket',
-    hunter: 'Follow the tracks', archaeology: 'Excavation', freeganism: 'Rescue run',
-  }],
-  ['On the water', () => import('./water.js'), {
-    fishing: 'Cast and reel', diving: 'Reef expedition', sailing: 'Chart a passage',
-  }],
-  ['Gardens & animals', () => import('./garden.js'), {
-    farming: 'Companion garden', kampong_keeping: 'Raise a chick', beekeeping: 'Nectar trail', orchids: 'Breed a hybrid',
-  }],
-  ['Kitchen', () => import('./food.js'), {
-    cooking: 'Wok control', hawkering: 'Lunch rush', kopi_brewing: 'Kopi orders', kueh_making: 'Layer and steam',
-    tea_blending: 'Tea tasting', herblore: 'Apothecary', firemaking: 'Tend the fire',
-  }],
-  ['Workshop', () => import('./workshop.js'), {
-    crafting: 'Gem setting', smithing: 'Forge a medallion', construction: 'Design a cottage', fletching: 'Balance a lure',
-    pottery: 'Throw a pot', papermaking: 'Press a sheet', enchanting: 'Connect glyphs', tinkering: 'Gear train',
-  }],
-  ['Arts & adventure', () => import('./culture.js'), {
-    wau: 'Kite flight', songbirds: 'Learn a call', photography: 'Frame wildlife', textile_arts: 'Batik studio',
-    music: 'Island ensemble', agility: 'Run the course', thieving: 'Magical seals',
-  }],
-  ['Family', () => import('./family.js'), { parenting: 'A day with baby' }],
-];
-
-const catalogue = new Map();
-for (const [group, load, skills] of groups) {
-  for (const [id, name] of Object.entries(skills)) catalogue.set(id, { name, load, group });
-}
+export const groups = SKILL_GROUPS.filter(group => group.id !== 'combat').map(group =>
+  [group.name, SKILLS.filter(skill => skill.group === group.id && LIFE_IDS.has(skill.id))]);
+const subjects = '<p class="exam-subjects">One question each from O-Level English, Chemistry, A-Maths, E-Maths and H2 Economics, in random order.</p>';
 const names = { auto: 'Auto', assisted: 'Assisted', active: 'Active' };
 const descriptions = {
   auto: 'Train as usual at 100% XP. Choose Assisted or Active to join an optional round.',
   assisted: `Look for Play now while training. Follow the hints for up to ${activityXpPercent('assisted', 100)}% extra XP. You can skip any invitation.`,
-  active: `Score at least one point for ${activityXpPercent('active', 1)}–${activityXpPercent('active', 100)}% extra XP. A perfect round doubles your training XP.`,
+  active: `Answer correctly for ${activityXpPercent('active', 10)}–${activityXpPercent('active', 100)}% extra XP. A perfect round doubles your training XP.`,
 };
 const tabs = ['Activities', 'Records', 'Festivals'];
 const tabButtons = selected => `<nav class="lp-tabs" aria-label="Life skill activities">${tabs.map((name, i) =>
@@ -47,43 +20,43 @@ const tabButtons = selected => `<nav class="lp-tabs" aria-label="Life skill acti
 const action = (key, label, primary = false) => `<button type="button" class="lp-action${primary ? ' lp-good' : ''}" data-action="${key}">${esc(label)}</button>`;
 
 function banner(game, skill) {
-  const s = SKILL_BY_ID[skill], a = catalogue.get(skill);
+  const s = SKILL_BY_ID[skill];
   return `<div class="lp-cover">${skillIconSVG(skill, 52)}<div><small>${esc(s.name)} · Lv ${game.skills.level(skill).toLocaleString('en-GB')}</small>
-    <strong>${esc(a.name)}</strong></div></div>`;
+    <strong>Mixed subject quiz</strong></div></div>`;
 }
 
 function library(game) {
   const model = game.lifePlay;
-  return `<div class="lp-cover">${skillIconSVG('fishing', 48)}<div><strong>Pick a challenge</strong>
-    <small>${catalogue.size} skills · A minute of bonus XP for real training</small></div></div>
-    <p class="lp-muted">Your current task keeps running. Play for practice anywhere, with no materials or coins required.</p>
-    <input type="search" class="lp-find" placeholder="Search skills or activities" aria-label="Search activities">
-    ${groups.map(([group, , skills]) => `<section data-group><h3>${group}</h3>
-      <div class="lp-grid">${Object.entries(skills).map(([id, name]) => {
+  return `<div class="lp-cover">${skillIconSVG('fishing', 48)}<div><strong>Pick a skill to boost</strong>
+    <small>${LIFE_IDS.size} life skills · 5 questions · 1 minute of bonus XP</small></div></div>
+    ${subjects}<p class="lp-muted">Training continues while you answer. No time limit or entry fee.</p>
+    <input type="search" class="lp-find" placeholder="Find a life skill" aria-label="Search life skills">
+    ${groups.map(([group, skills]) => `<section data-group><h3>${group}</h3>
+      <div class="lp-grid">${skills.map(({ id }) => {
         const s = SKILL_BY_ID[id], bonus = model.bonus(id), entry = model.entries[id];
         const mark = bonus ? '+' + bonus + '% XP' : entry?.rounds ? 'Best ' + entry.best + '/100' : 'Play';
         return `<button type="button" class="lp-skill" data-skill="${id}">
-          ${skillIconSVG(id, 35)}<span><strong>${esc(s.name)}</strong><small>${name}</small><em>${mark} ›</em></span></button>`;
+          ${skillIconSVG(id, 35)}<span><strong>${esc(s.name)}</strong><small>Lv ${game.skills.level(id).toLocaleString('en-GB')}</small><em>${mark} ›</em></span></button>`;
       }).join('')}</div></section>`).join('')}
-    <p class="lp-empty" hidden>No matching activities. Try a different skill.</p>`;
+    <p class="lp-empty" hidden>No matching skills. Try a different skill.</p>`;
 }
 
 function lobby(game, skill) {
   const model = game.lifePlay, entry = model.entries[skill];
   const mode = model.mode(skill), bonus = model.bonus(skill);
   const seconds = bonus ? Math.ceil((entry.until - game.playMs) / 1000) : 0;
-  return banner(game, skill) + `<div class="lp-card">
+  return banner(game, skill) + subjects + `<div class="lp-card">
     <div class="lp-row"><strong>Training style</strong>${entry?.rounds ? `<span class="lp-tag">Best ${entry.best}/100</span>` : ''}</div>
     <div class="lp-tabs" role="group" aria-label="Training style">${MODES.map(m =>
       `<button type="button" data-mode="${m}" aria-pressed="${m === mode}">${names[m]}</button>`).join('')}</div>
     <p>${descriptions[mode]}</p>
     ${bonus ? `<div class="lp-status">+${bonus}% XP · ${seconds}s left when opened. Changing style ends this bonus.</div>` : ''}
-    ${mode === 'auto' ? action('try', 'Try Assisted', true) : action('start', 'Play ' + catalogue.get(skill).name, true)}
+    ${mode === 'auto' ? action('try', 'Try an Assisted quiz', true) : action('start', 'Start quiz', true)}
     <p class="lp-muted">Only normal training gives XP and items. Each bonus lasts one minute of game time and applies to this skill. Switching styles leaves your current task alone.</p>
     ${action('guide', 'Training & Auto controls ›')}
   </div>
   <details class="lp-card"><summary>How scoring and grades work</summary>
-    <p>Tap an option or press its number. Play again to improve your score. Bonuses do not stack. A weaker round keeps your existing bonus.</p>
+    <p>Tap an answer or press 1–4. Each question earns 20 points on the first try, 10 on a retry or 0 after two misses. Assisted shows hints from the start. Active gives a hint after a miss. Finish all five to claim your bonus. Bonuses do not stack. A weaker round keeps your existing bonus.</p>
     <p>Earn a grade for the next eligible item produced during your bonus minute. The certificate adds a premium to the next matching unit you sell, even if it came from another stack.</p>
     <p>40 · Fine +10%<br>65 · Excellent +25%<br>85 · Exceptional +50%<br>98 · Masterpiece +50% and a keepsake</p>
     <p>Equipment has its own quality. Every activity can earn a personal record, even skills without saleable goods.</p>
@@ -108,10 +81,10 @@ function resultHTML(game, skill, result, summary, record, festival) {
 // Back, close, an incoming story window and hidden tabs all retire the session.
 export function openHub(ui, initialSkill, back) {
   const { game } = ui, model = game.lifePlay;
-  let tab = 0, skill = catalogue.has(initialSkill) && LIFE_IDS.has(initialSkill) ? initialSkill : null;
+  let tab = 0, skill = LIFE_IDS.has(initialSkill) ? initialSkill : null;
   const exit = () => back ? back() : ui.closeModal();
   const directory = (index = tab) => { skill = null; tab = index; draw(); };
-  const play = id => { if (catalogue.has(id)) { skill = id; draw(); } };
+  const play = id => { if (LIFE_IDS.has(id)) { skill = id; draw(); } };
   const guide = () => ui.openSkillGuide(skill, { back: () => draw() });
 
   function draw(result = '') {
@@ -160,28 +133,28 @@ export function openHub(ui, initialSkill, back) {
   }
 
   function startRound() {
-    const id = skill, a = catalogue.get(id);
-    if (!a || model.mode(id) === 'auto') return;
+    const id = skill;
+    if (!LIFE_IDS.has(id) || model.mode(id) === 'auto') return;
     ui.openModal(SKILL_BY_ID[id].name + ' · ' + names[model.mode(id)], body => {
       const modal = ui.modal;
       modal.lifePlay = true;
-      body.innerHTML = '<section class="lp-shell lp-round"><p role="status">Opening activity…</p></section>';
+      body.innerHTML = '<section class="lp-shell lp-round"><p role="status">Opening quiz…</p></section>';
       const root = body.firstElementChild;
       const interrupted = message => {
-        root.innerHTML = `<div class="lp-card"><p>${esc(message)}</p>${action('restart', 'Restart activity', true)}</div>`;
+        root.innerHTML = `<div class="lp-card"><p>${esc(message)}</p>${action('restart', 'Restart quiz', true)}</div>`;
         root.querySelector('button').onclick = startRound;
       };
-      a.load().then(({ start }) => {
+      import('./academy/quiz.js').then(({ createQuiz }) => {
         if (ui.modal !== modal || !root.isConnected) return;
-        runSession(ui, root, id, start, (result, summary, record) => {
+        runSession(ui, root, id, createQuiz, (result, summary, record) => {
           const festival = awardFestival(game, id, result.score);
           draw(resultHTML(game, id, result, summary, record, festival));
-        }, () => interrupted('This round ended when the game went into the background. Your training was left alone.'));
+        });
       }).catch(error => {
         if (ui.modal !== modal) return;
         modal.leaveLifePlay?.();
         console.warn('Activity unavailable', error);
-        interrupted('Could not load the activity. Check your connection and try again.');
+        interrupted('Could not load the quiz. Check your connection and try again.');
       });
     }, { back: () => draw(), backLabel: 'Activity' });
   }

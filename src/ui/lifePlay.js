@@ -19,7 +19,7 @@ export function activityLink(ui, container, skill, beforeOpen) {
   button.type = 'button';
   button.className = 'lp-launch';
   const mode = model.mode(skill), pct = model.bonus(skill);
-  button.textContent = 'Play activity  ·  ' + (pct ? '+' + pct + '% XP' : mode === 'auto' ? 'Try a round' : mode === 'active' ? 'Active' : 'Assisted') + '  ›';
+  button.textContent = 'XP quiz  ·  ' + (pct ? '+' + pct + '% XP' : mode === 'auto' ? 'Try a round' : mode === 'active' ? 'Active' : 'Assisted') + '  ›';
   button.onclick = () => {
     beforeOpen?.();
     openLifePlay(ui, skill, () => ui.openSkillGuide(skill));

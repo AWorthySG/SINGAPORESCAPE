@@ -1,106 +1,115 @@
-import { clearGameTimer, gameNow, setGameTimeout } from '../../core/loop-controller.js';
-import { itemIconSVG } from '../../render/icons.js';
-import { ITEMS } from '../../data/items.js';
+import { activityXpPercent } from '../../game/lifePlay.js';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const tones = new Set(['good', 'bad', 'gold', 'selected']);
-function choiceMarkup(raw, index) {
-  const choice = typeof raw === 'string' ? { label: raw } : raw;
-  const { label, detail, icon, disabled, tone } = choice;
-  return `<button type="button" class="lp-pick ${tones.has(tone) ? 'lp-' + tone : ''}" data-pick="${index}"
-    ${index < 9 ? 'aria-keyshortcuts="' + (index + 1) + '"' : ''} ${disabled ? 'disabled' : ''}>
-    ${icon ? `<span aria-hidden="true">${icon}</span>` : ''}
-    <span>${esc(label)}${detail ? `<small>${esc(detail)}</small>` : ''}</span>
-    ${index < 9 ? `<kbd>${index + 1}</kbd>` : ''}</button>`;
+function track({ order, marks, index }) {
+  return `<ol class="exam-track" aria-label="Subject progress">${order.map((s, i) => {
+    const result = marks[i];
+    const state = result == null ? i === index ? 'current' : 'waiting' :
+      result === 20 ? 'right' : result === 10 ? 'retry' : 'missed';
+    const symbol = result == null ? i + 1 : result === 20 ? '✓' : result === 10 ? '½' : '×';
+    const label = result == null ? s.name : s.name + ' · ' + result + ' of 20';
+    return `<li class="exam-${state}" aria-label="${esc(label)}" ${i === index ? 'aria-current="step"' : ''}>
+      <b>${symbol}</b><span>${esc(s.short)}</span></li>`;
+  }).join('')}</ol>`;
 }
 
-// Exactly one live step. In particular a previous audio cue or captured
-// pointer can't submit a choice on the next card or after a window change.
-export function runSession(ui, root, skill, start, complete, onHide) {
+function answers({ question: q, firstMiss }, assisted) {
+  const retry = firstMiss >= 0;
+  const long = q.options.some(a => a.length > 32);
+  return `${retry ? '<p class="exam-again" role="status">Try once more for 10 points.</p>' : ''}
+    ${assisted || retry ? `<p class="exam-hint"><b>Hint</b> · ${esc(q.hint)}</p>` : ''}
+    <div class="lp-picks exam-answers" style="--lp-cols:${long ? 1 : 2}">${q.options.map((answer, i) =>
+      `<button type="button" class="lp-pick ${i === firstMiss ? 'lp-bad' : ''}" data-answer="${i}"
+         aria-keyshortcuts="${i + 1}" ${i === firstMiss ? 'disabled' : ''}>
+         <b aria-hidden="true">${i + 1}</b><span>${esc(answer)}</span></button>`).join('')}</div>`;
+}
+
+function solution(view, mode) {
+  const { question: q, index, marks, order, score } = view;
+  const pts = marks[index], next = order[index + 1];
+  const pct = activityXpPercent(mode, score);
+  const action = next ? 'Next · ' + next.short : pct ? 'Finish · +' + pct + '% XP' : 'See results';
+  return `<div class="exam-review ${pts ? 'exam-pass' : ''}" role="status">
+    <b>${pts === 20 ? 'Correct · +20' : pts === 10 ? 'Correct on retry · +10' : 'Review this one · 0'}</b>
+    <p>${esc(q.correct)}</p><div>${esc(q.explain)}</div></div>
+    <button type="button" class="lp-action lp-good exam-next" data-next>${esc(action)} ›</button>`;
+}
+
+export function questionHTML(view, mode) {
+  const { index, order, subject, question: q, solved, score } = view;
+  return `${track(view)}
+    <div class="lp-row"><b>Question ${index + 1} of ${order.length}</b><span class="lp-tag">${score} / 100</span></div>
+    <div class="lp-instructions" aria-live="polite">
+      <h3>${esc(subject.name)}</h3><span class="exam-topic">${esc(q.topic)}</span>
+      ${q.context ? `<div class="exam-context">${esc(q.context)}</div>` : ''}
+      ${q.figure ? `<div class="lp-scene">${q.figure}</div>` : ''}
+      <p class="exam-prompt">${esc(q.prompt)}</p></div>
+    ${solved ? solution(view, mode) : answers(view, mode === 'assisted')}`;
+}
+
+// A paper is static between answers. It can stay open over a window switch
+// without ticking, scheduling work or consuming any gameplay items.
+export function runSession(ui, root, skill, createQuiz, complete) {
   const { game, modal } = ui, model = game.lifePlay, doc = root.ownerDocument;
-  const mode = model.mode(skill), controller = new AbortController();
-  const signal = controller.signal;
-  const timers = new Set();
-  let step, pick;
-  const clear = () => {
-    step?.abort();
-    for (const timer of timers) clearGameTimer(timer);
-    timers.clear();
-    pick = null;
-  };
-  const leave = () => { clear(); controller.abort(); };
+  const mode = model.mode(skill), controller = new AbortController(), { signal } = controller;
+  const quiz = createQuiz(game);
+  const leave = () => controller.abort();
   modal.leaveLifePlay = leave;
   const current = () => !signal.aborted && ui.modal === modal && !doc.hidden;
-  const rand = () => Math.random();
-  const ctx = {
-    skill, game, mode, level: game.skills.level(skill), root, signal, esc, rand, now: gameNow,
-    pick: a => a[Math.floor(rand() * a.length)],
-    shuffle(array) {
-      const a = array.slice();
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(rand() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    },
-    icon: (id, size = 32) => Object.hasOwn(ITEMS, id) ? itemIconSVG(id, size) : '',
-    get stepSignal() { return step.signal; },
-    get data() { return model.entries[skill].data; },
-    remember(patch) { if (current()) model.remember(skill, patch); },
-    after(ms, task) {
-      if (!current() || !step || step.signal.aborted) return;
-      const owner = step;
-      const timer = setGameTimeout(() => {
-        timers.delete(timer);
-        if (current() && step === owner && !owner.signal.aborted) task();
-      }, ms);
-      timers.add(timer);
-    },
-    finish(score, summary, record) {
-      if (!current()) return;
-      leave();
-      const result = model.finish(skill, mode, score, record);
-      if (result) complete(result, summary, record);
-    },
-    show({ title, prompt, scene, options = [], columns = 2, status, progress }, onPick) {
-      if (!current()) return;
-      const focused = root.contains(doc.activeElement);
-      clear();
-      step = new AbortController();
-      const owner = step;
-      const cols = Math.max(1, Math.min(4, Math.floor(columns) || 2, options.length));
-      root.innerHTML = `<div class="lp-instructions" aria-live="polite" aria-atomic="true">
-          <h3>${esc(title)}</h3><p>${esc(prompt)}</p></div>
-        ${Number.isFinite(progress) ? `<progress value="${Math.max(0, Math.min(1, progress))}" max="1" aria-label="Round progress"></progress>` : ''}
-        ${scene ? `<div class="lp-scene">${scene}</div>` : ''}
-        ${status ? `<div class="lp-status" role="status">${esc(status)}</div>` : ''}
-        <div class="lp-picks" style="--lp-cols:${cols}" data-cols="${cols}">${options.map(choiceMarkup).join('')}</div>`;
-      pick = index => {
-        if (current() && step === owner && !owner.signal.aborted && options[index] != null && !options[index].disabled) onPick(index);
-      };
-      root.querySelector('.lp-picks').addEventListener('click', e => {
-        const button = e.target.closest('[data-pick]');
-        if (button && !button.disabled) pick?.(+button.dataset.pick);
-      }, { signal: step.signal });
-      if (focused || doc.activeElement === doc.body) root.querySelector('.lp-pick:enabled')?.focus({ preventScroll: true });
-    },
-  };
-  doc.addEventListener('keydown', e => {
-    if (!current() || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey ||
-        e.target.closest?.('textarea,input,select,[contenteditable]') || !/^[1-9]$/.test(e.key)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    pick?.(Number(e.key) - 1);
-  }, { capture: true, signal });
-  doc.addEventListener('visibilitychange', () => {
-    if (!doc.hidden) return;
+  let scratch = '', expanded = false;
+
+  function paint() {
+    const view = quiz.view;
+    const pad = root.querySelector('textarea');
+    if (pad) {
+      scratch = pad.value;
+      expanded = pad.parentElement.open;
+    }
+    if (!view.solved && view.firstMiss < 0) { scratch = ''; expanded = false; }
+    const working = view.subject.id === 'amath' || view.subject.id === 'emath' || view.subject.id === 'chemistry';
+    const notes = working ? `<details class="exam-pad" ${expanded ? 'open' : ''}><summary>Working space</summary>
+      <textarea rows="3" maxlength="1500" aria-label="Working for this question" placeholder="Jot down your working here…">${esc(scratch)}</textarea></details>` : '';
+    root.innerHTML = questionHTML(view, mode) + notes;
+    const body = root.closest('#modal-body');
+    if (body) body.scrollTop = 0;
+    const focus = view.solved ? root.querySelector('[data-next]') : root.querySelector('[data-answer]:enabled');
+    if (current()) focus?.focus({ preventScroll: true });
+  }
+
+  function choose(index) {
+    if (!current() || quiz.view.solved) return;
+    quiz.answer(index);
+    paint();
+  }
+  function advance() {
+    if (!current() || !quiz.view.solved) return;
+    quiz.next();
+    const { done, score, marks, order } = quiz.view;
+    if (!done) return paint();
     leave();
-    // No work in a hidden tab. Returning shows a restart button. The
-    // surrounding world, training schedule and earned bonuses are untouched.
-    if (ui.modal === modal) onHide();
+    const perfect = marks.filter(n => n === 20).length;
+    const record = perfect === 5 ? 'Perfect paper' : 'Mixed paper · ' + perfect + '/5 on the first try';
+    const result = model.finish(skill, mode, score / 100, record);
+    if (!result) return;
+    const breakdown = marks.map((n, i) => order[i].short + ' ' + n + '/20').join(' · ');
+    complete(result, breakdown, record);
+  }
+  root.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button || button.disabled || !root.contains(button)) return;
+    if (button.hasAttribute('data-next')) advance();
+    else if (button.hasAttribute('data-answer')) choose(Number(button.dataset.answer));
   }, { signal });
-  if (doc.hidden) { leave(); onHide(); return; }
-  start(ctx);
+  doc.addEventListener('keydown', event => {
+    if (!current() || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+      event.target.closest?.('textarea,input,select,[contenteditable]') || !/^[1-4]$/.test(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const i = Number(event.key) - 1;
+    const button = root.querySelector('[data-answer="' + i + '"]');
+    if (button && !button.disabled) choose(i);
+  }, { capture: true, signal });
+  paint();
 }

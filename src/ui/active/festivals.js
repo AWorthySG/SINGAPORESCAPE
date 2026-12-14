@@ -217,7 +217,7 @@ export function festivalHTML(game) {
   return `<div data-festivals>
     <div class="lp-card">
       <b>Singapore festivals</b>
-      <div class="lp-muted">All ten are open. Play in any order. Each personal best counts for every event with that skill. Only the daily feature changes.</div>
+      <div class="lp-muted">Play a mixed subject quiz for each skill in any order. Each personal best counts for every event with that skill. Only the daily feature changes.</div>
       <div class="lp-row"><span class="lp-tag">${count('title')} titles</span><span class="lp-tag">${count('cup')} trophies</span>
         <span class="lp-tag">${count('relay')} pennants</span></div>
       <label>Choose an event · ★ Featured today
