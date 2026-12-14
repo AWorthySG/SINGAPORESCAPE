@@ -66,7 +66,13 @@ import { classGatheringRate } from '../data/classes.js';
 // beside their pace (islandxp.js), and shown in their panels and For you.
 export { islandMethods, bestIslandMethod } from './islandxp.js';
 
-export const TICKS_AN_HOUR = 3600000 / TICK_MS;
+export const TICKS_PER_MINUTE = 60000 / TICK_MS;
+export const TICKS_AN_HOUR = TICKS_PER_MINUTE * 60;
+
+// Use the same unrounded pace for the Codex and hourly comparisons.
+function rates(xpPerTick) {
+  return { perMinute: xpPerTick * TICKS_PER_MINUTE, perHour: xpPerTick * TICKS_AN_HOUR };
+}
 // A failed theft costs the try and the stun after it (Game.stealFromStall).
 const CAUGHT_TICKS = 1 + STALL_STUN_TICKS;
 // Nodes of a kind this close together are one ground, worked in turn (the
@@ -295,9 +301,9 @@ function fishMean(pool, value) {
   return weight ? sum / weight : 0;
 }
 
-/** XP an hour at a skill-guide source (skillguide.js gatherSources) for the
+/** XP rates at a skill-guide source (skillguide.js gatherSources) for the
  *  player as they are now, or null where there's no honest figure:
- *  { perHour, why (what it counts, plain text), parts ({ name: share of the hour }) }. */
+ *  { perMinute, perHour, why (what it counts, plain text), parts ({ name: share of the hour }) }. */
 export function xpRate(game, s) {
   if (!s || !game?.skills) return null;
   const lvl = game.skills.level(s.skill);
@@ -328,7 +334,7 @@ export function xpRate(game, s) {
       whole && `whole ${WHOLE_RESOURCES[s.skill]} at once (${pct(parts.whole)} of it)`,
       ...also, haul && 'your level\'s bonus haul', gems && 'gems', st.lucky && 'lucky finds',
       st.mult > 1 && `a gathering streak (+${Math.round((st.mult - 1) * 100)}%)`].filter(Boolean);
-    return { perHour: raw * st.mult * rate * TICKS_AN_HOUR, parts,
+    return { ...rates(raw * st.mult * rate), parts,
       why: `${cap(text)}.${counted.length ? ` Counted: ${list(counted)}.` : ''} ${onTop(s, def)}` };
   };
   // Trees, rocks and traps: a visit's rolls and ticks, then auto gather's round of the ground.
@@ -354,10 +360,10 @@ export function xpRate(game, s) {
     const trophyXp = fishMean(pool, (c) => fishCatchXp(game, def, c, true));
     const expected = trophy * trophyXp + (1 - trophy) * x * (1 + big);
     const period = game.isNight?.() ? 'at night' : 'by day';
-    const bait = tackle.consumable ? ' with enough tackle for the hour' : '';
+    const bait = tackle.consumable ? ' with enough tackle' : '';
     const bonuses = list(['trophies', 'big catches', quick && 'Quick cast'].filter(Boolean));
     return gathered({ rolls: casts * expected, gatherTicks: pace, haulXp: x },
-      `${t.text} and ${tackle.name} ${period}, about ${fmtS(1 / pace)} per cast and ${fmt(casts * TICKS_AN_HOUR)} casts an hour${bait}. Weighted across ${pool.length} species at your level, including ${bonuses}. Temporary schools halve the cast time and limit your catch to their species while present. The estimate uses normal conditions`);
+      `${t.text} and ${tackle.name} ${period}, about ${fmtS(1 / pace)} per cast and ${fmt(casts * TICKS_PER_MINUTE)} casts/min${bait}. Weighted across ${pool.length} species at your level, including ${bonuses}. Temporary schools halve the cast time and limit your catch to their species while present. The estimate uses normal conditions`);
   }
   if (s.skill === 'diving' && def) {
     // resolveDive: a find a roll while you're under (a better piece of gear's
@@ -368,7 +374,7 @@ export function xpRate(game, s) {
     const per = rollsPerTick(t) * up;
     const reef = NODE_JACKPOT.on ? jackpotBase(lvl, s.level) * SEAM_MULT * (HUNT_STOCK[0] + HUNT_STOCK[1]) / 2 : 0;
     return gathered({ rolls: per * x, whole: per * x * reef, gatherTicks: up },
-      `${t.id ? t.text : 'free-diving (no dive gear)'}, at your level: dives of ${breath} ticks with ${SURFACE_TICKS} up for air between, about ${fmt(per * TICKS_AN_HOUR)} finds an hour`);
+      `${t.id ? t.text : 'free-diving (no dive gear)'}, at your level: dives of ${breath} ticks with ${SURFACE_TICKS} up for air between, about ${fmt(per * TICKS_PER_MINUTE)} finds/min`);
   }
   if (s.skill === 'archaeology' && def) {
     // resolveExcavate: a find every roll (a better trowel's second one pays no
@@ -378,7 +384,7 @@ export function xpRate(game, s) {
     const per = rollsPerTick(t);
     const layer = NODE_JACKPOT.on ? jackpotBase(lvl, s.level) * SEAM_MULT * (HUNT_STOCK[0] + HUNT_STOCK[1]) / 2 : 0;
     return gathered({ rolls: per * x, whole: per * x * layer, gatherTicks: 1 },
-      `${t.id ? t.text : 'digging with your hands (no trowel)'}, at your level: about ${fmt(per * TICKS_AN_HOUR)} digs an hour`);
+      `${t.id ? t.text : 'digging with your hands (no trowel)'}, at your level: about ${fmt(per * TICKS_PER_MINUTE)} digs/min`);
   }
   if ((s.skill === 'woodcutting' || s.skill === 'mining') && def) {
     const t = toolFor(game, s.tool);
@@ -429,7 +435,7 @@ export function xpRate(game, s) {
     }));
     return worked(t, { ...v, whole: v.rolls * flock }, def.respawn || s.respawn || 0, 0, 'reset');
   }
-  const done = (perTick, why) => ({ perHour: perTick * x * rate * TICKS_AN_HOUR, why, parts: { rolls: 1 } });
+  const done = (perTick, why) => ({ ...rates(perTick * x * rate), why, parts: { rolls: 1 } });
   if (s.skill === 'thieving' && def?.type === 'stall') {
     // Game.stealFromStall: a theft empties the stall for `respawn` ticks (an
     // unlock may leave it stocked); a failed try stuns you, then you try again.
