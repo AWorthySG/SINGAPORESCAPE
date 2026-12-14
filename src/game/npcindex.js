@@ -60,6 +60,7 @@ export class NpcIndex {
     this.foreign = [];
     this.revision = 0;
     this.nearRevision = 0;
+    this.interactionRevision = 0;
     this.setRoster(npcs);
   }
 
@@ -81,7 +82,7 @@ export class NpcIndex {
 
   sync() {
     const npcs = this.raw, len = npcs.length;
-    if (this.rebuild || len !== this.length) this.frameBox = this.tickBox = this.actionBox = null;
+    if (this.rebuild || len !== this.length) this.frameBox = this.tickBox = this.actionBox = this.viewBox = null;
     if (this.rebuild || len < this.length) {
       for (const [npc, record] of this.records) {
         if (npc[WATCH]?.record === record) npc[WATCH].record = null;
@@ -139,6 +140,8 @@ export class NpcIndex {
     }
     const box = this.candidateBox;
     if (box && cellInBox(record.cx, record.cy, box) !== cellInBox(cx, cy, box)) this.revision++;
+    const view = this.viewBox;
+    if (view && cellInBox(record.cx, record.cy, view) !== cellInBox(cx, cy, view)) this.viewBox = null;
     record.cx = cx;
     record.cy = cy;
     record.cell = next;
@@ -160,6 +163,11 @@ export class NpcIndex {
       if (field === 'alive' || field === 'target') setMembership(this.attackers, npc, npc.alive && npc.target);
       if (field === 'alive' || field === 'temporary') setMembership(this.deadTemps, npc, npc.temporary && !npc.alive);
     }
+    // A step across the action boundary has already cleared this box.
+    // Other changes outside it need not refresh a stationary prompt.
+    const action = this.actionBox;
+    if (!action || (Math.abs(npc.x - action.x) <= action.radius && Math.abs(npc.y - action.y) <= action.radius))
+      this.interactionRevision++;
     if (field === 'alive' || field === 'temporary' || field === 'ally')
       setMembership(this.liveAdds, npc, npc.temporary && npc.alive && !npc.ally);
   }
@@ -184,6 +192,34 @@ export class NpcIndex {
     }
     found.sort((a, b) => a.order - b.order);
     return found.map((record) => record.npc);
+  }
+
+  /** Coarse camera rectangle in tile coordinates. A step between two cells
+   *  inside the rectangle doesn't change the roster order or membership.
+   *  Keep this separate from the simulation's player-centred candidateBox. */
+  viewport(left, top, right, bottom, px, py, radius) {
+    const x0 = Math.floor(Math.max(left, px - radius) / CELL);
+    const y0 = Math.floor(Math.max(top, py - radius) / CELL);
+    const x1 = Math.floor(Math.min(right, px + radius) / CELL);
+    const y1 = Math.floor(Math.min(bottom, py + radius) / CELL);
+    let box = this.viewBox;
+    if (!box || box.x0 !== x0 || box.x1 !== x1 || box.y0 !== y0 || box.y1 !== y1) {
+      const rows = [];
+      for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+        const bucket = this.cells.get(cell(cx, cy));
+        if (bucket) for (const record of bucket) rows.push(record);
+      }
+      rows.sort((a, b) => a.order - b.order);
+      box = this.viewBox = { x0, y0, x1, y1, list: rows.map(record => record.npc) };
+    }
+    // Usually every candidate is near the player. Wide or displaced cameras
+    // can touch the edge of the original render radius, even within a cell.
+    if (x0 * CELL >= px - radius && (x1 + 1) * CELL <= px + radius
+      && y0 * CELL >= py - radius && (y1 + 1) * CELL <= py + radius) return box.list;
+    const near = box.near ||= [];
+    near.length = 0;
+    for (const n of box.list) if (Math.abs(n.x - px) <= radius && Math.abs(n.y - py) <= radius) near.push(n);
+    return near;
   }
 
   /** Auto Battle uses straight-line distance for hunts and a square tile
@@ -314,7 +350,7 @@ export class NpcIndex {
       n[WATCH].record = null;
     }
     list.length = this.length = write;
-    this.frameBox = this.tickBox = this.actionBox = null;
+    this.frameBox = this.tickBox = this.actionBox = this.viewBox = null;
     this.revision++;
     this.nearRevision++;
   }

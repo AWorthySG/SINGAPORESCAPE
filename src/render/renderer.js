@@ -131,6 +131,11 @@ function combatBoxOff(pj, row, vw, vh, x0, y0, x1, y1) {
     : vw > 0 && vh > 0 && (x1 < 0 || x0 > vw || y1 < 0 || y0 > vh);
 }
 
+// Allow for a 5x boss body (48 px per scale plus a tile), a step and
+// half-tile origin. This also covers the widest boss light (208 px), its
+// lift and overheads that reach farther into view than a small creature.
+const NPC_VIEW_PAD = Math.ceil(48 * 5 / TILE + 2.5);
+
 function overheadInView(x, y, tx, ty, vw, vh, def) {
   const bottom = vh + (def?.boss ? 34 * worldCreatureScale(def) + 60 : 60);
   return !((x < -90 && tx < -90) || (x > vw + 90 && tx > vw + 90)
@@ -450,7 +455,8 @@ export class Renderer {
     // Even the smallest budget still lets the first missing picture bake.
     const rasterTargetHz = game.worldFrameTarget || (game.desktopDisplay ? 120 : 60);
     const rasterPeriodMs = 1000 / Math.max(60, rasterTargetHz);
-    const spriteBudgetMs = constrained ? 1.5 : lightFrame ? (game.fxTrim || game.lowFx ? 2 : 3) : 6;
+    const busyTicks = automatic && !game.photoMode && game.performanceStats?.hitches?.easing('monsters', frameStart);
+    const spriteBudgetMs = busyTicks ? 1 : constrained ? 1.5 : lightFrame ? (game.fxTrim || game.lowFx ? 2 : 3) : 6;
     bakeBudget.frame(Math.min(spriteBudgetMs, rasterPeriodMs * .36));
     const cam = game.camera;
     const rawDt = this._lastT ? timeMs - this._lastT : 0;   // (unclamped: the depth guard tells hitches apart)
@@ -884,23 +890,24 @@ export class Renderer {
       const lf = tileLift(W.relief, g.x, g.y);
       queue.add(g.y - 0.3, 0, lf, drawDrop, g);
     }
-    // Only NPCs near the player can be on screen (the world holds thousands).
-    const npcs = game.nearbyNpcs ? game.nearbyNpcs() : game.npcs;
-    // Most of those are well off screen (a busy region has over a thousand
-    // nearby), so they're ruled out by their tiles first, in a plain loop of
-    // their own: each turn of the loop below costs memory even when it skips
-    // (its drawables keep what they need), and so does working out where a
-    // body is drawn. A body is drawn between the tile it stands on and the one
-    // it's stepping to, and the margin is wider than either check below, so
-    // nothing that could show is left out.
+    // Use the full flat camera rectangle, including the wider corners of a
+    // tilted view. Final body and label culling still follows the live step.
+    const npcs = game.viewportNpcs
+      ? game.viewportNpcs(ox / TILE - NPC_VIEW_PAD, oy / TILE - NPC_VIEW_PAD,
+        (ox + vw) / TILE + NPC_VIEW_PAD, (oy + vh) / TILE + NPC_VIEW_PAD)
+      : game.nearbyNpcs ? game.nearbyNpcs() : game.npcs;
     const near = this._npcsInView ||= [], overhead = this._npcsForOverheads ||= [];
+    const lightBosses = this._lightBosses ||= [];
     const focus = game.player.target?.mechHealer || game.player.target;
     const town = CLEARANCE_TOWNS.has(game.currentZoneName);
     near.length = 0;
     overhead.length = 0;
+    lightBosses.length = 0;
     for (let i = 0; i < npcs.length; i++) {
       const n = npcs[i];
       if (!n.alive && !(n.deathT > 0)) continue;
+      // Even a boss whose body is off screen can cast light into the view.
+      if (n.alive && n.def?.boss) lightBosses.push(n);
       const x = n.x * TILE + TILE / 2 - ox, y = n.y * TILE + TILE / 2 - oy;
       const tx = n.tx * TILE + TILE / 2 - ox, ty = n.ty * TILE + TILE / 2 - oy;
       // Labels have their own margins. Keep them independent of body size.
@@ -1202,7 +1209,7 @@ export class Renderer {
     const mood = this.atmos.crisp(this.atmos.mood, dayPhase, wx.gloom);
     const effects = accelerated && !game.lowFx ? this.island.effects : null;
     this.island.effects?.begin(!!(effects && game.experimentalWebGPU));
-    if (game.lowFx || !this.lights.ok || !this.lights.draw(ctx, game, mood, night, wx, ox, oy, vw, vh, timeMs, pj, look, effects)) this._drawDayNight(svw, svh, night, dayPhase, mood, look, wx);
+    if (game.lowFx || !this.lights.ok || !this.lights.draw(ctx, game, mood, night, wx, ox, oy, vw, vh, timeMs, pj, look, effects, lightBosses)) this._drawDayNight(svw, svh, night, dayPhase, mood, look, wx);
     else if (!game.fxTrim) this.cosy.draw(ctx, game, this.lights, night, ox, oy, vw, vh, timeMs, pj, wx, look);
     this.weather.drawAir(ctx, fox, foy, svw, svh, timeMs, fdt, trim || battle, sprites, effects);
     // Frames running slow (governor.js) also skip these two full-screen layers:
@@ -1238,7 +1245,7 @@ export class Renderer {
     trimSpriteArt(constrained || !game.desktopDisplay, performance.now() + .5 < spareUntil);
     if (performance.now() >= spareUntil) return;
     const destination = this._warmTravelTile();
-    if (!destination && (fighting || game.desktopEco || !canPredict(game))) return;
+    if (!destination && (busyTicks || fighting || game.desktopEco || !canPredict(game))) return;
     // Don't spend a whole empty frame on speculative terrain, or start a
     // GPU upload on the last fraction of a millisecond before the deadline.
     const end = Math.min(spareUntil, performance.now() + (destination ? 2 : 1.5));

@@ -674,7 +674,8 @@ function frame(gameTime, dt, elapsed, stamp) {
       renderer.render(gameTime, t, animated && !quiet && !conserving);
       if (timing || stats.pending != null || stats.lastReturn?.firstDrawMs === null) p3 = now();
       if (stats.pending != null) stats.presented(p3);
-      trimArtCaches(gameTime, stats.hitches.easing('memory') || game.lowFx || game.desktopEco || game.autoRenderStep >= 1);
+      trimArtCaches(gameTime, game.lowFx || game.desktopEco || game.autoRenderStep >= 1,
+        game.graphicsProfile === 'automatic' && stats.hitches.easing('memory', t));
       sceneNeedsRedraw = false;
       drewWorld = true;
       lastWorldDraw = gameTime;
@@ -697,13 +698,16 @@ function frame(gameTime, dt, elapsed, stamp) {
     // after the game's work and its frame intervals have settled.
     if (judge && drewWorld && !conserving && !game.photoMode) {
       const work = now() - t;
+      let loadingSpike = false;
       if (drawInterval > 0 && drawInterval <= 1000) {
         stats.frame(p1 - p0, p3 - p2);
-        stats.hitches.sample(game, renderer._npcsInView?.length ?? 0, drawInterval, p1 - p0, p3 - p2, worldInCombat, p3);
+        loadingSpike = stats.hitches.sample(game, renderer._npcsInView?.length ?? 0, drawInterval, p1 - p0, p3 - p2, worldInCombat, p3);
       }
-      cadence.record(game, gameTime, drawInterval, work);
-      pacing.sample(game, gameTime, work, drawInterval, worldInCombat, gameTime - loop.lastInputAt < INPUT_DRAW_MS);
-      setTrim(governor.frame(work, t, rate ? drawInterval : elapsed));
+      cadence.record(game, gameTime, drawInterval, work, loadingSpike);
+      if (!loadingSpike) {
+        pacing.sample(game, gameTime, work, drawInterval, worldInCombat, gameTime - loop.lastInputAt < INPUT_DRAW_MS);
+        setTrim(governor.frame(work, t, rate ? drawInterval : elapsed));
+      }
     }
     if (ph) {
       if (!animated || title.active || quiet || backdrop) ph.resetFrameGap();

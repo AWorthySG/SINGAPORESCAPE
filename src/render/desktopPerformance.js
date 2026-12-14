@@ -65,12 +65,14 @@ export class DesktopFrames {
     }
   }
 
-  record(game, now, gap, cost) {
+  record(game, now, gap, cost, loadingSpike = false) {
     if (!(gap > 0) || gap > 1000) return;
     this.samples[this.cursor] = gap;
     this.cursor = (this.cursor + 1) % this.samples.length;
     this.size = Math.min(this.size + 1, this.samples.length);
     this._figures = null;
+    // Keep the real frame gap on the chart, even while holding the rate.
+    if (loadingSpike) return;
     this.draws++;
     this.interval += gap;
     this.cost += cost;

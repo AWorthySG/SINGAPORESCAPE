@@ -416,8 +416,10 @@ function copySlots(container, live) {
 // Never use revision counters or counts alone to decide that they match.
 function sameSlots(a, b) {
   if (!a || !b || a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    const left = a[i], right = b[i];
+  // Inventory's iterator accesses the live array without a trap per slot.
+  let i = 0;
+  for (const left of a) {
+    const right = b[i++];
     if (left === right) continue;
     if (!left || !right || left.id !== right.id || left.qty !== right.qty || left.q !== right.q) return false;
   }

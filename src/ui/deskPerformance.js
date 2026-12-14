@@ -54,10 +54,19 @@ function workerState(worker) {
     : 'Local fallback · retry on next autosave';
   return ({ active: 'Active', recovered: 'Recovered', unavailable: 'Local fallback', idle: 'Awaiting autosave' })[worker.state] || 'Awaiting autosave';
 }
+function drawingWorkerState(worker, active, fallback) {
+  if (worker.status === 'retry') {
+    const seconds = Math.ceil((worker.retryAt - performance.now()) / 1000);
+    return seconds > 0 ? fallback + ' · retry in ' + seconds + ' s or later' : fallback + ' · retry on demand';
+  }
+  return worker.status === 'active' ? active : worker.status === 'fallback' ? fallback : 'Idle';
+}
 const duration = n => n < 1000 ? ms(n) : n < 60000 ? (n / 1000).toFixed(1) + ' s'
   : Math.floor(n / 60000) + ' min ' + Math.floor(n % 60000 / 1000) + ' s';
 const LOAD = ['Normal', 'Lighter scenery', 'Reduced resolution', '30 FPS protection'];
 const patterns = {
+  hud: ['Interface updates', 'Several interface updates took time in the same frame. Automatic graphics can spread less urgent updates across frames.'],
+  monsters: ['Monster updates', 'Monster updates took a large share of slow frames. Automatic graphics can delay map and artwork preparation during busy fights.'],
   simulation: ['World updates', 'World updates took extra time during slow frames. Compare a quiet area with a crowded fight.'],
   drawing: ['Drawing', 'Drawing took extra time during slow frames. Try Lightweight under World resolution or use Automatic graphics.'],
   save: ['Saving', 'Slow frames overlapped local saves. Compare the save times below with your frame times. Keep this character open in one tab.'],
@@ -171,7 +180,8 @@ export function showDesktopPerformance(ui) {
     row('Download worker', game.packWorker || 'Idle');
     if (game.packPartMs != null) row('Last pack part', ms(game.packPartMs));
     if (routes) {
-      row('Route worker', ({ idle: 'Idle', active: 'Active', fallback: 'Browser fallback' })[routes.status] || 'Idle');
+      row('Route worker', drawingWorkerState(routes, 'Active', 'Browser fallback'));
+      if (routes.failures) row('Route failures · recoveries', routes.failures + ' · ' + routes.recoveries);
       row('Routes prepared', routes.previews);
       row('Combat routes used', routes.probes);
     }
@@ -201,8 +211,10 @@ export function showDesktopPerformance(ui) {
     }
     row('Stutters this session', history?.count ?? 0);
     if (history) {
-      const relief = ['pack', 'detail', 'memory'].filter(key => history.easing(key));
-      if (relief.length) row('Temporary adjustments', relief.join(' · '));
+      const relief = { pack: 'Slower downloads', detail: 'Lighter effects', memory: 'Smaller art cache',
+        hud: 'Staggered HUD', monsters: 'Delayed map preparation' };
+      const active = Object.keys(relief).filter(key => history.easing(key));
+      if (game.graphicsProfile === 'automatic' && active.length) row('Temporary adjustments', active.map(key => relief[key]).join(' · '));
       for (const h of history.samples) {
         const detail = h.save >= 3 ? 'save ' + ms(h.save) : h.visible + ' visible';
         row(h.events.join(' · '), ms(h.ms) + ' · ' + detail);
@@ -225,7 +237,8 @@ export function showDesktopPerformance(ui) {
     if (summary.scale) row('Scene resolution', Math.round(summary.scale * 100) + '%');
     row('Terrain', summary.gpu ? 'WebGL' : 'Canvas');
     if (summary.gpu && summary.textureMode) row('Ground textures', summary.textureMode);
-    row('Map painter', mapWorkerStats.status === 'active' ? 'Offscreen' : mapWorkerStats.status === 'idle' ? 'Idle' : 'Canvas');
+    row('Map painter', drawingWorkerState(mapWorkerStats, 'Offscreen', 'Canvas'));
+    if (mapWorkerStats.failures) row('Map failures · recoveries', mapWorkerStats.failures + ' · ' + mapWorkerStats.recoveries);
     row('Map images prepared', mapWorkerStats.painted);
     if (summary.gpu) row('Sprites batched on GPU', summary.batched ?? 0);
     row('Visible creatures', summary.drawn);

@@ -83,8 +83,8 @@ export class PerformanceStats {
     this.pending = null;
   }
   frame(update, render) { this.updates.add(update); this.renders.add(render); }
-  monster(ms) { this.npcTicks.add(ms); }
-  hud(ms) { this.hudDraws.add(ms); }
+  monster(ms) { this.npcTicks.add(ms); this.hitches.monsterMs += ms; }
+  hud(ms) { this.hudDraws.add(ms); this.hitches.hudMs += ms; }
   callbacks(ms) { this.frameTasks.add(ms); }
   gathering(interval, work) {
     this.gatherIntervals.add(interval);

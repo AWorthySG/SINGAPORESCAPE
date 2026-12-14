@@ -137,8 +137,8 @@ function sourceBytes() {
   return bytes;
 }
 
-function retireSources(age, constrained) {
-  budgetBytes = (compact || constrained ? 48 : 96) * MIB;
+function retireSources(age, constrained, highMemory) {
+  budgetBytes = (highMemory ? 36 : compact || constrained ? 48 : 96) * MIB;
   let bytes = sourceBytes();
   // Compare only the heads of the short LRU lists. Avoid sweeping the whole
   // catalogue or disposing a large batch of rig layers in one frame.
@@ -159,12 +159,14 @@ function retireSources(age, constrained) {
 
 // Use active play time so a tab switch doesn't empty the scene on resume.
 // Derived sprites also have hard per-cache limits during rapid district changes.
-export function trimArtCaches(now, constrained) {
+export function trimArtCaches(now, constrained, highMemory = false) {
   clock = now;
   if (now < nextTrim) return;
   nextTrim = now + 750;
-  const age = constrained ? 45000 : 120000;
-  retireSources(age, constrained);
+  // Keep the per-pass eviction limit and the grace period for nearby art.
+  // Under sustained heap pressure let unused sources go a little earlier.
+  const age = highMemory ? 25000 : constrained ? 45000 : 120000;
+  retireSources(age, constrained, highMemory);
   // The heavier sprite caches use the renderer's spare-frame budget.
   for (const cache of caches) if (!cache.manualTrim) cache.trim(age, 2);
 }

@@ -99,8 +99,8 @@ import { ATTRS, ATTR_NAMES, attrSummary, attrForMode, MAX_STAT_POINTS, RESET_COS
 import { STAT_LABELS, STAT_HELP, baseAttackSeconds, compareGear, deltaText, effectiveRating, gearBySlot, gearRating, meetsReq, weaponStyle } from '../game/gear.js';
 import { autoAttackPower } from '../game/attackPace.js';
 import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
-import { requestMapPaint } from '../render/mapWorker.js';
-import { paintMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, bakeMinimapPatch, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
+import { cancelMapPaint, mapPaintBusy, requestMapPaint } from '../render/mapWorker.js';
+import { paintMinimapTerrain, sameMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
 import { walkingRoute, drawTravelDestination, drawWalkingRoute } from '../render/maproute.js';
 import { clearSave, suppressSaves, exportSaveCode, importSaveCode } from '../game/save.js';
 import { statSheet } from '../game/statsheet.js';
@@ -169,6 +169,7 @@ import { onRedraw, drawHud, applyAccessibility, playCloseGhost, inlineIcon, setA
 const RESUME_FIRST = new Set(['hp', 'prayer', 'abilities', 'spec', 'run', 'quickslot']);
 const RESUME_HUD_MS = 2;
 const RESUME_HUD_BATCH = 6;
+const SECONDARY_PANELS = new Set(['statsTab', 'achievements', 'journalProgress', 'equipBestBar', 'worldevents', 'classPassives']);
 
 // Capture work at scheduling time as well as at execution. This includes the
 // last short slice of a return, even if catch-up never needed another frame.
@@ -552,11 +553,20 @@ export class UI {
     });
 
     // Bus subscriptions.
+    // Only periodic refreshes of current state may wait. Direct changes,
+    // health, targets, warnings and controls still use their usual path.
+    const secondaryTick = draw => {
+      const run = () => drawHud(this, draw);
+      this.bus.on('tick', () => {
+        if (!holdDraw(this, run, false)) this._secondaryDraw(run);
+      });
+    };
     const updateCare = () => this.modal?.refreshParenting?.();
     onRedraw(this, 'parenting', updateCare);
     onRedraw(this, 'tick', updateCare);
     onRedraw(this, 'tick', () => { this.renderAutoBattle(); this.updateBossBar(); }, true);
-    onRedraw(this, 'tick', () => { this.updateDayNight(); this.renderTracker(true); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
+    secondaryTick(() => { this.updateDayNight(); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
+    secondaryTick(() => this.renderTracker(true));
     const eventAndRoute = () => { this.renderRouteCard(); renderEventHud(this); };
     onRedraw(this, 'tick', eventAndRoute);
     onRedraw(this, 'route', eventAndRoute);
@@ -583,7 +593,7 @@ export class UI {
     this.bus.on('celebration', (award) => this.showCelebration(award));
     this.quickSlot = new QuickSlot(this);   // food / potion button beside Attack (hudease.js)
     onRedraw(this, 'tick', () => { if (this.lane.queue.items.length) this.lane.placeSoon(); });
-    onRedraw(this, 'tick', () => this._warmWorldMap());
+    secondaryTick(() => this._warmWorldMap());
     this.xpHud = new XpDisplay(this);   // XP counter, progress ring and level-up toasts (xpdisplay.js)
     this.compactHud = new CompactHud(this);   // Auto status and quiet chat (compacthud.js)
     this.haptics = new Haptics(this.game).attach();   // short buzzes on the big moments (haptics.js)
@@ -697,7 +707,7 @@ export class UI {
     this.bus.on('hp', () => { if (this.game.jobClass === 'merchant') this._soon('combatStock', () => this._updateCombatAvailability()); });
     onRedraw(this, 'tick', () => { if (this._combatDrawn && !this._panelHidden(this._styleRow)) this._updateCombatTempo(); });
     // Ability and potion effects can expire with no bag or gear event.
-    onRedraw(this, 'tick', () => {
+    secondaryTick(() => {
       const bar = this._eqBestBar;
       if (bar && !this._panelHidden(bar) && this._equipBestEffects !== gearEffectsKey(this.game)) this._updateEquipBestBar(bar);
       if (this._touchLayout?.matches && this._panelView === 'skills' && this.game.playMs >= this._nextSkillPace
@@ -2092,6 +2102,22 @@ export class UI {
     // backlog and one frame callback, including across those interruptions.
     const backlog = this._resumeDraws ??= new Map();
     for (const [draw, urgent] of draws) backlog.set(draw, urgent);
+    this._drainHud(backlog);
+  }
+  _paceHud() {
+    return this.game?.graphicsProfile === 'automatic' && this.game.performanceStats?.hitches?.easing('hud');
+  }
+  _secondaryDraw(draw) {
+    if (!this._paceHud()) {
+      this._resumeDraws?.delete(draw);
+      draw();
+      return;
+    }
+    const backlog = this._resumeDraws ??= new Map();
+    backlog.set(draw, false);
+    this._drainHud(backlog);
+  }
+  _drainHud(backlog) {
     if (!backlog.size || this._resumeScheduled) return;
     this._resumeScheduled = true;
     const run = draw => {
@@ -2108,9 +2134,12 @@ export class UI {
       // Health, target and play controls are ready on the first refresh.
       let drewUrgent = false;
       for (const [draw, urgent] of backlog) if (urgent) { run(draw); drewUrgent = true; }
+      const pace = this._paceHud();
+      const batch = pace ? 2 : RESUME_HUD_BATCH;
+      const budget = pace ? 1 : RESUME_HUD_MS;
       let count = 0;
       for (const draw of backlog.keys()) {
-        if (count >= RESUME_HUD_BATCH || ((drewUrgent || count) && realNow() - start >= RESUME_HUD_MS)) break;
+        if (count >= batch || ((drewUrgent || count) && realNow() - start >= budget)) break;
         run(draw);
         count++;
       }
@@ -2141,7 +2170,14 @@ export class UI {
     if (holdDraw(this, run, urgent)) return;
     if (typeof requestAnimationFrame === 'undefined') { run(); return; }
     const wait = this.game?.backgroundProgress ? 0 : q.last + minMs - gameNow();
-    if (wait > 0) setGameTimeout(() => requestGameFrame(run), wait);
+    // Keep the existing minimum refresh interval and coalescing key even
+    // when a secondary panel waits its turn in the shared draw queue.
+    if (wait > 0) setGameTimeout(() => this._schedulePanel(key, run), wait);
+    else this._schedulePanel(key, run);
+  }
+
+  _schedulePanel(key, run) {
+    if (SECONDARY_PANELS.has(key) && this._paceHud()) this._secondaryDraw(run);
     else requestGameFrame(run);
   }
 
@@ -6970,9 +7006,6 @@ export class UI {
       this._warmWorldMap(true);
       // Keep the viewport interactive while its backing picture is being
       // painted. The full resolution bitmap replaces this flat underlay.
-      if (this._mapPainting) return this._minimapTerrain();
-      this._mapBase ||= this._mapBake?.finish() || bakeMinimapPatch(world, 0, 0, world.width, world.mapHeight || world.height, 2);
-      this._mapBake = null;
       return this._mapBase || this._minimapTerrain();
     };
     const render = (body) => {
@@ -7096,6 +7129,28 @@ export class UI {
   }
 
   // ---------------- Minimap ----------------
+  /** The HUD survives server handoff. Detach its old world before reopening
+   *  a map, retaining the zoom, ring and compatible flat terrain only. */
+  rebindMapWorld(previous) {
+    if (previous === this.game.world) return;
+    if (previous) cancelMapPaint(previous);
+    this._cancelMapBake?.();
+    this._cancelMapBake = null;
+    this._mapBake = this._mapWarmAt = undefined;
+    this._mapPainting = false;
+    this._mapBase?.close?.();
+    this._mapBase = null;
+    this._mmChunks?.dispose();
+    this._mmChunks = this._mmServices = null;
+    for (const list of [this._mmObjs, this._mmQuest, this._mmIdle]) if (list) list.length = 0;
+    this._mmWhole = false;
+    this._lastMinimap = 0;
+    if (!this._miniTerr || !sameMinimapTerrain(previous, this.game.world)) {
+      this._miniTerr?.close?.();
+      this._miniTerr = undefined;
+    }
+  }
+
   refreshCanvasFonts() {
     this._mmRing = undefined;
     this._mapViewport?.refresh();
@@ -7106,23 +7161,26 @@ export class UI {
   _warmWorldMap(immediate = false) {
     if (this._mapBake !== undefined || this._mapBase || this._mapPainting || typeof document === 'undefined') return;
     if (!immediate) {
+      if (this.game.graphicsProfile === 'automatic' && this.game.performanceStats?.hitches?.easing('monsters')) return;
       const sp = document.getElementById('splash');
       if (sp && !sp.classList.contains('hidden')) return;
       this._mapWarmAt ??= this.game.tickCount + 15;
       if (this.game.tickCount < this._mapWarmAt) return;
     }
     const w = this.game.world, height = w.mapHeight || w.height;
+    if (mapPaintBusy(w.width, height, 2, true)) return;   // retry on the next tick or viewport redraw
     const present = (image) => {
-      this._mapBake = null;
       if (this._mapBase || this.game.world !== w) { image?.close?.(); return; }
+      this._mapBake = this._cancelMapBake = null;
       this._mapBase = image;
       this._mapViewport?.refresh();
     };
     const fallback = () => {
       this._mapBake = startMapBake(w, w.width, height, 2);
-      if (this._mapBake) bakeInSpareTime(this._mapBake, present);
+      if (this._mapBake) this._cancelMapBake = bakeInSpareTime(this._mapBake, present);
     };
     this._mapPainting = requestMapPaint(w, 0, 0, w.width, height, 2, image => {
+      if (this.game.world !== w) { image?.close?.(); return; }
       this._mapPainting = false;
       if (image) present(image);
       else fallback();

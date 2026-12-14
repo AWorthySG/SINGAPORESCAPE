@@ -5,9 +5,9 @@
 // colour lookups and the dots are per-refresh work.
 import { TERRAIN } from '../data/terrain.js';
 import { paintMinimapArt, drawMinimapDecor, decorBuildings, decorNature } from './mapPaint.js';
-import { requestMapPaint } from './mapWorker.js';
+import { mapPaintBusy, requestMapPaint } from './mapWorker.js';
 export { ART_RGB, ART_INK, paintMinimapArt, drawMinimapDecor } from './mapPaint.js';
-import { requestGameIdle } from '../core/loop-controller.js';
+import { clearGameTimer, requestGameIdle } from '../core/loop-controller.js';
 import { questNpcIds } from './worldlabels.js';
 
 // Each terrain's colour: the average of its painted ground texture
@@ -25,6 +25,17 @@ export const MINIMAP_RGB = {
 // Where one kind of ground meets another, the tile on the far side is shaded
 // this much, a soft edge like the world's kerbs and shorelines.
 const EDGE_SHADE = 0.86;
+
+// The flat backing depends only on the tile grid. Decorated pictures also
+// include mutable world objects, so this comparison cannot validate them.
+export function sameMinimapTerrain(a, b) {
+  if (!a || !b || a.width !== b.width || a.height !== b.height) return false;
+  const left = a.terrain, right = b.terrain, count = a.width * a.height;
+  if (left?.length !== count || right?.length !== count) return false;
+  if (left === right) return true;
+  for (let i = 0; i < count; i++) if (left[i] !== right[i]) return false;
+  return true;
+}
 
 /** Fill `d` (RGBA, width x height) with the whole map's ground. */
 export function paintMinimapTerrain(world, d) {
@@ -98,7 +109,7 @@ export function bakeMinimapPatch(world, x0, y0, tw, th, R, decor = true) {
 // most of a second on its first opening. It is baked in spare moments while
 // you play instead, a band of rows at a time: the same picture, since a band
 // paints exactly as that part of the whole does (see the chunk test). Opening
-// the map before it is done just finishes the rest there and then.
+// early shows the flat ground until the decorated picture is ready.
 export const MAP_BAND_ROWS = 10, MAP_DECOR_STEP = 1500;
 
 /** A world map bake that can go a step at a time, or null with no DOM (tests).
@@ -142,15 +153,22 @@ export function startMapBake(world, W, H, R) {
 }
 
 /** Run `bake` a band at a time when the page has a spare moment (or at the
- *  latest every so often), then hand the picture to `done`. */
+ *  latest every so often), then hand the picture to `done`. Returns a
+ *  cancellation function so a handoff can release the old world immediately. */
 export function bakeInSpareTime(bake, done) {
-  const later = (fn) => requestGameIdle(fn, { timeout: 1500 });
+  let pending;
   const go = () => {
-    if (bake.done) return;
+    if (!bake || bake.done) return;
     if (bake.step()) done(bake.finish());
-    else later(go);
+    else pending = requestGameIdle(go, { timeout: 1500 });
   };
-  later(go);
+  pending = requestGameIdle(go, { timeout: 1500 });
+  return () => {
+    if (!bake) return;
+    bake = done = null;
+    if (typeof pending === 'symbol' || typeof globalThis.requestIdleCallback !== 'function') clearGameTimer(pending);
+    else globalThis.cancelIdleCallback?.(pending);
+  };
 }
 
 // The minimap's ground is baked in square chunks as you walk into them, a
@@ -162,7 +180,14 @@ export class MinimapChunks {
     this.map = new Map();
     this.pending = new Set();
   }
+  dispose() {
+    this.world = null;
+    this.pending.clear();
+    for (const image of this.map.values()) image.close?.();
+    this.map.clear();
+  }
   store(key, image) {
+    if (!this.world) { image.close?.(); return; }
     this.map.set(key, image);
     if (this.map.size > MM_CHUNK_CAP) {
       const oldest = this.map.keys().next().value;
@@ -172,10 +197,17 @@ export class MinimapChunks {
   }
   /** The chunk's canvas, baking it when the budget allows; null if not yet. */
   get(cx, cy, budget) {
+    if (!this.world) return null;
     const key = cx * 4096 + cy;
     let cv = this.map.get(key);
     if (cv) { this.map.delete(key); this.map.set(key, cv); return cv; }   // most recently used last
     if (budget.n <= 0 || this.pending.has(key)) return null;
+    // A busy painter is temporary. Keep the underlay and retry next refresh
+    // without transferring that work to the player's frame.
+    if (mapPaintBusy(MM_CHUNK, MM_CHUNK, MM_ART_PX)) {
+      budget.n = 0;
+      return null;
+    }
     budget.n--;
     const x = cx * MM_CHUNK, y = cy * MM_CHUNK;
     const asyncPaint = requestMapPaint(this.world, x, y, MM_CHUNK, MM_CHUNK, MM_ART_PX, image => {

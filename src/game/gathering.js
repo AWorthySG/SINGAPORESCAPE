@@ -150,12 +150,8 @@ export class Gathering {
     if (!skill || !obj?.def || !before) return false;
     const g = this.game;
     let got = false;
-    // The bag counted in one pass: a late game's holds hundreds of slots, and
-    // counting each slot's item afresh walked the whole bag once per slot.
-    const now = new Map();
-    for (const sl of g.inventory.slots) if (sl) now.set(sl.id, (now.get(sl.id) || 0) + sl.qty);
-    for (const sl of g.inventory.slots) if (sl && sl.id !== 'coins') {
-      if (sl.qty > 0 && now.get(sl.id) > (before.get(sl.id) || 0)) { got = true; break; }
+    for (const [id, n] of g.inventory.counts(before)) {
+      if (id !== 'coins' && n > (before.get(id) || 0)) { got = true; break; }
     }
     if (!got || !GATHER_FUN.on) return got;
     const t = g.tickCount || 0;
@@ -181,7 +177,7 @@ export class Gathering {
     return true;
   }
 
-  _count(id) { let n = 0; for (const sl of this.game.inventory.slots) if (sl && sl.id === id) n += sl.qty; return n; }
+  _count(id) { return this.game.inventory.count(id); }
 
   /** A little cache: coins, the skill's rare find and a burst of XP. */
   luckyFind(skill, obj) {
