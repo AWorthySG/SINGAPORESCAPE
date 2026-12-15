@@ -1,4 +1,4 @@
-import { Character } from './character.js';
+import { Character, widenNumberFields } from './character.js';
 import { getNpc } from '../data/npcs.js';
 import { findPath } from '../engine/pathfinding.js';
 import { chebyshev, randInt, uid } from '../core/utils.js';
@@ -85,6 +85,7 @@ export function npcMovementCfg(game, spawnX, spawnY, shore, leash = Infinity) {
 // fields: redefining them on each NPC left every NPC a slow dictionary-mode
 // object. So `{ ...npc }` copies `_x`, not `x`.
 function indexed(npc, field, before) { const r = npc._indexRecord; r.index.changed(r, field, before); }
+const HIT_STOP_FIELDS = ['stopFrom', 'stopUntil'];
 
 // A world NPC. Monsters fight/wander; townsfolk just wander or stand still.
 export class NPC extends Character {
@@ -156,7 +157,14 @@ export class NPC extends Character {
     this._lastSplat = undefined; this._splatN = undefined; this._splatRow = undefined; this._raceSaid = undefined;
     this._splashSplat = undefined; this._periodicSplat = undefined;
     this._weakTag = undefined;    // the one hit number on it that wears "weak!" (renderer.js)
-    this.stopFrom = undefined; this.stopUntil = undefined; this.squashK = undefined; this.squashDir = undefined;
+    // The hit-stop window starts as 0 to 0 (no stop), a number rather than
+    // undefined: every frame compares it with the clock for each monster in
+    // reach, and comparing a number with undefined made V8 box the clock
+    // afresh each time (10-20KB of garbage a frame in a crowd). It holds
+    // fractions of a ms once a blow lands, so it has room for them from the
+    // start (see FRACTIONAL in character.js).
+    this.stopFrom = 0; this.stopUntil = 0; this.squashK = undefined; this.squashDir = undefined;
+    widenNumberFields(this, HIT_STOP_FIELDS, NPC);
     this.deathT = undefined; this.spawnT = undefined; this.castT = undefined; this.castCol = undefined;
     this._fallCenter = null;
     // ...and what other parts of the game hang on some of them later (wounds,

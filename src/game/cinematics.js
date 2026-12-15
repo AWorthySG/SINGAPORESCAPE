@@ -81,10 +81,20 @@ export function leadTarget(vx, vy, { calm = false, fighting = false } = {}) {
   return { x, y };
 }
 
-/** Reduce motion: the Settings switch or the browser's own preference. */
+/** Reduce motion: the Settings switch or the browser's own preference. Asked
+ *  every frame, so the media query is made once (its `matches` stays live): a
+ *  new one each frame cost the browser a style lookup and an object. */
+let _calmFn = null, _calmQuery = null;
 function calmOf(game) {
   if (game.reduceMotion) return true;
-  try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+  try {
+    const mm = globalThis.matchMedia;
+    if (mm !== _calmFn) {
+      _calmQuery = mm ? globalThis.matchMedia('(prefers-reduced-motion: reduce)') : null;
+      _calmFn = mm;
+    }
+    return !!_calmQuery?.matches;
+  } catch { return false; }
 }
 
 export class Cinematics {

@@ -267,10 +267,23 @@ function safeNodes(game) {
 }
 /** Walking distances from the player's tile for the nearby gathering loop. */
 function safeLand(cfg, from, bufs) {
-  const { width: w, height: h, isBlocked } = cfg, size = w * h;
-  if (bufs?.steps.length !== size) bufs = { steps: new Int32Array(size), q: new Int32Array(4096) };
-  const { steps } = bufs, home = from.y * w + from.x;
+  const { width: w, height: h } = cfg, size = w * h;
+  if (bufs?.steps.length !== size || !bufs.wall) bufs = { steps: new Int32Array(size), q: new Int32Array(4096), wall: new Uint8Array(size) };
+  const { steps, wall } = bufs, home = from.y * w + from.x;
   steps.fill(-1);
+  // The walk asks each tile's wall test from up to eight neighbours (and twice
+  // more round every diagonal), and the safe route's test (regions, monsters'
+  // reach) is not cheap: each tile is asked once a walk. 0 = not yet, 1 = open,
+  // 2 = blocked. (This walk covers much of the island each time auto gather
+  // picks its next node from a new tile: 4-16ms on a desktop, far more on a phone.)
+  wall.fill(0);
+  const isBlocked = (x, y) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return cfg.isBlocked(x, y);
+    const k = y * w + x;
+    let b = wall[k];
+    if (b === 0) wall[k] = b = cfg.isBlocked(x, y) ? 2 : 1;
+    return b === 2;
+  };
   // The queue only ever holds the edge of the walk so far (a few thousand
   // tiles), not the whole map (2.8 MB): a ring that doubles when it fills.
   let q = bufs.q, mask = q.length - 1, head = 0, count = 0;
