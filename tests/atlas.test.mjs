@@ -63,7 +63,7 @@ test('neighbourhoods use each layout’s arrival squares for the atlas, terrain,
       return { id, name, x, y, x0: x - 4, x1: x + 4, y0: y - 2, y1: y + 2 };
     });
     const world = {
-      zones: [region], zoneAt: () => region, heritageTowns, stations: [], inBounds: () => true,
+      zones: [region], zoneAt: () => region, heritageTowns, stations: [], mapHeight: 61, inBounds: () => true,
       objects: heritageTowns.map(({ x }) => ({ x: x - 1, y, objId: 'bank_booth', def: { type: 'bank', name: 'Bank' } })),
     };
     const game = { world, player: { x: 0, y, alive: true }, npcs: [], msg() {},

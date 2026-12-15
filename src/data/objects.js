@@ -922,16 +922,23 @@ export const GENERATION_ONLY_SCENERY = new Set(['ruin', 'temasek_gate']);
 // footprint its picture is drawn (sprites.js). Props (`prop`) are one tile, like a lamp.
 // The laundry pole and five-foot-way lantern are animated (`frames`, one every
 // `frameMs`), like a campfire; the lantern hangs `overhead`, so you walk under it.
+// The three shopping streets use a single walkable anchor at the centre
+// of each façade. A solid landmark would occupy existing tiles behind it.
+export const HERITAGE_FACADES = {
+  tb_flats: ['Tiong Bahru flats', 'Curved balconies turn the corner like the decks of a ship. A myna sings from a sunshade.'],
+  tb_market: ['Tiong Bahru Market', 'Steam rises past the red bands of the round market hall. Someone upstairs is frying carrot cake.'],
+  tb_bakery: ['Eng Hoon Street bakery', 'Under the striped awning, a fresh tray of croissants crackles as it cools.'],
+  jc_terrace: ['Koon Seng Road terraces', 'Look closely at the pastel houses. Each pair of shutters frames a different spray of flowers.'],
+  jc_corner: ['Joo Chiat corner house', 'The afternoon sun turns the red plaster the colour of a ripe chilli.'],
+  jc_kim_choo: ['Kim Choo Kueh Chang', 'Strings of leaf-wrapped dumplings hang above a counter stacked with colourful Nyonya kueh.'],
+  tp_hub: ['HDB Hub', 'The curved glass reflects a stream of shoppers on their way to the interchange.'],
+  tp_dragon: ['Toa Payoh Dragon Playground', 'A mosaic dragon guards Lorong 6. The rungs of its rainbow tail are warm in the sun.'],
+  tp_library: ['Toa Payoh Public Library', 'Beyond the deep red windows, readers have escaped the afternoon heat.'],
+};
+for (const [id, [name, examine]] of Object.entries(HERITAGE_FACADES)) {
+  OBJECTS[id] = { name, type: 'scenery', emoji: '🏘️', blocking: false, backdrop: true, examine };
+}
 const LANDMARKS = {
-  tb_flats: [[4, 2], 'Tiong Bahru flats', 'Curved balconies turn the corner like the decks of a ship. A myna sings from a sunshade.', 1],
-  tb_market: [[4, 2], 'Tiong Bahru Market', 'Steam rises past the red bands of the round market hall. Someone upstairs is frying carrot cake.', 1],
-  tb_bakery: [[4, 2], 'Eng Hoon Street bakery', 'Under the striped awning, a fresh tray of croissants crackles as it cools.', 1],
-  jc_terrace: [[4, 2], 'Koon Seng Road terraces', 'Look closely at the pastel houses. Each pair of shutters frames a different spray of flowers.', 1],
-  jc_corner: [[4, 2], 'Joo Chiat corner house', 'The afternoon sun turns the red plaster the colour of a ripe chilli.', 1],
-  jc_kim_choo: [[4, 2], 'Kim Choo Kueh Chang', 'Strings of leaf-wrapped dumplings hang above a counter stacked with colourful Nyonya kueh.', 1],
-  tp_hub: [[4, 2], 'HDB Hub', 'The curved glass reflects a stream of shoppers on their way to the interchange.', 1],
-  tp_dragon: [[4, 2], 'Toa Payoh Dragon Playground', 'A mosaic dragon guards Lorong 6. The rungs of its rainbow tail are warm in the sun.', 1],
-  tp_library: [[4, 2], 'Toa Payoh Public Library', 'Beyond the deep red windows, readers have escaped the afternoon heat.', 1],
   shophouse_row_mint: [[3, 2], 'Shophouse row', 'Mint-green shophouses with teal shutters over a shady five-foot way.'],
   shophouse_row_peach: [[3, 2], 'Shophouse row', 'Peach and coral shophouses, their shutters thrown open to the street.'],
   shophouse_row_butter: [[3, 2], 'Shophouse row', 'Butter-yellow shophouses with red lanterns under the arches.'],

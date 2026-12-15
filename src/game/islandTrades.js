@@ -44,9 +44,12 @@ function placeIslandSites(world, groups, phase = 'islandTrades') {
     const def = OBJECTS[id], room = def.type === 'rock' || spaced ? 2 : 1;
     const publicSite = def.type === 'islandworkshop' || def.type === 'garden';
     const checkReach = geographic || phase === 'harvestExpansion' || id === 'essence_crystal' || publicSite;
-    for (let ring = 0; ring <= 20; ring++) {
-      for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+    // The old map has fewer free spots around a town. Follow the edge of
+    // each ring out to the district boundary without changing older sites.
+    const radius = phase === 'harvestExpansion' && zone && !geographic
+      ? Math.max(at.x - zone.x0, zone.x1 - at.x, at.y - zone.y0, zone.y1 - at.y) : 20;
+    for (let ring = 0; ring <= radius; ring++) {
+      for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx += Math.abs(dy) === ring ? 1 : 2 * ring) {
         const x = at.x + dx, y = at.y + dy;
         // Use the translated gate and the actual candidate, including nudges.
         if (publicSite && gate && Math.max(Math.abs(x - gate.x), Math.abs(y - gate.y)) < 5) continue;

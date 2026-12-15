@@ -2,7 +2,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { encounterSignatureDrops, fieldBossId, fieldMonsterId } from '../src/data/fieldEncounters.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { GLAZE_MINERALS, HARVEST_PATCHES } from '../src/data/islandTrades.js';
@@ -85,6 +85,12 @@ test('the renderer resolves dedicated paintings for 49 items, eight sites and th
     painting(itemArtSrc(id), `assets/icons/item-${id}.webp`);
   }
   assert.equal(painted.size, 49);
+  const icons = new URL('../assets/icons/', import.meta.url);
+  for (const file of readdirSync(icons)) {
+    if (!file.startsWith('item-') || !file.endsWith('.webp')) continue;
+    const hash = createHash('sha256').update(readFileSync(new URL(file, icons))).digest('hex');
+    if (painted.has(hash)) assert.equal(painted.get(hash), `assets/icons/${file}`, file);
+  }
   for (const id of [...animals, ...variants, ...bosses]) {
     const npc = getNpc(id), portrait = portraitFor(id, npc);
     assert.equal(portrait?.tint, null, id);
@@ -108,9 +114,10 @@ for (const layout of ['singapore', 'legacy']) test(`harvest sites and regional h
   const approachable = (x, y) => [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) =>
     !world.isBlocked(x + dx, y + dy) && world.stepOk(x + dx, y + dy, x, y));
   assert.equal(sites.length, 8);
+  assert.deepEqual(Object.fromEntries(sites.map(({ objId }) =>
+    [objId, world.objects.filter(o => o.objId === objId).length])), Object.fromEntries(sites.map(s => [s.objId, s.sites.length])));
   for (const { objId } of sites) {
     const nodes = world.objects.filter(o => o.objId === objId);
-    assert.equal(nodes.length, 3, objId);
     for (const o of nodes) {
       assert.equal(world.objectAt(o.x, o.y), o, objId);
       assert.ok(approachable(o.x, o.y), objId);

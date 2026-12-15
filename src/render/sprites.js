@@ -44,7 +44,7 @@ import { PORTRAIT_CROPS } from '../data/portraitcrops.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
 import { FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
-import { GENERATION_ONLY_SCENERY, OBJECTS } from '../data/objects.js';
+import { GENERATION_ONLY_SCENERY, HERITAGE_FACADES, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
 import { drawOrchidPot, orchidStage, ORCHID_ART_ANCHOR_X, ORCHID_PAINT_BOUNDS } from './orchidart.js';
@@ -3275,6 +3275,7 @@ const MRT_ROOF_MOUNTS = {
   'obj-mrt-tropical': [5, 1],
 };
 const WORLD_ART = {
+  ...Object.fromEntries(Object.keys(HERITAGE_FACADES).map(id => [`obj-${id}`, [128, 128, 16]])),
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),
   ...Object.fromEntries([...ROCK_IDS, ...TRADE_MINERALS.map((m) => m.objId)].map((r) => [`rock-${r}`, [38, 34, 14]])),
   ...Object.fromEntries(FORAGE_PATCHES.filter(({ art }) => !art).map(({ objId }) => [`obj-${objId}`, [48, 43, 14]])),
