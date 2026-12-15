@@ -78,6 +78,8 @@ export function installOverheadHud(ui) {
     if (pending || !touch.matches || (!changed && !rebuild && watch && sizes)) return;
     if (rebuild || !watch) connect();
     pending = true;
+    // (measure only reads: after layout it runs before the notice lane, or
+    // anything else waiting there, moves a box, so its reads stay free.)
     if (!afterLayout(measure)) requestGameFrame(measure);
   };
 

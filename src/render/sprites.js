@@ -885,16 +885,17 @@ function rigInked(id, imgs) {
 
 // Draw the layers (posed for this frame): straight onto the screen, or composed
 // on a scratch canvas first when the frame needs a hit flash or see-through.
-function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace) {
+function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace, tint = null) {
   const rig = RIGS[id];
   // (A rig whose canvas keeps air under the feet says where on it the creature stands.)
   const { w, h, res } = rigFit(id, imgs), x0 = -w / 2, y0 = 13.5 - h * (rig.ground || 1);
   // Most frames (no hit flash, fully opaque) the parts go straight onto the
   // screen: composing them on a scratch canvas first cost a clear and an extra
   // full copy per monster per frame. The scratch canvas is kept for a flash
-  // (which needs the whole silhouette) and for see-through draws, where
-  // overlapping parts would otherwise show through each other.
-  if (!(flash > 0.01) && c.globalAlpha >= 0.999) {
+  // (which needs the whole silhouette), for see-through draws, where
+  // overlapping parts would otherwise show through each other, and for a
+  // field form's tint (`tint`, a CSS filter: see filteredRigFrame).
+  if (!(flash > 0.01) && c.globalAlpha >= 0.999 && !tint) {
     c.save();
     const b0 = rig.body && rig.body(t, opts);
     if (b0) c.transform(b0.sx, 0, -b0.lean, b0.sy, 13.5 * b0.lean, 13.5 * (1 - b0.sy) + b0.dy);
@@ -949,23 +950,44 @@ function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace) {
     }
     return tc;
   };
-  c.drawImage(cv, ST_X0, ST_Y0, ST_W, ST_H);
+  c.drawImage(tint ? filteredRigFrame(frame, frameRes, cv, tint) : cv, ST_X0, ST_Y0, ST_W, ST_H);
   if (flash > 0.01) {
     // Preserve the silhouette's fade while a player stands behind a boss.
     const opacity = c.globalAlpha;
     c.globalAlpha = opacity * flash;
-    c.drawImage(tinted(flashCol), ST_X0, ST_Y0, ST_W, ST_H);
+    const flashed = tinted(flashCol);
+    c.drawImage(tint ? filteredRigFrame(frame, frameRes, flashed, tint) : flashed, ST_X0, ST_Y0, ST_W, ST_H);
     c.globalAlpha = opacity;
   }
 }
 
+// A field form's tint, put on a composed rig frame (or its flash) by copying it
+// through one more scratch canvas that keeps the filter set. Set on the
+// screen's canvas, the filter was parsed and resolved through the page's
+// styles every frame for every tinted monster in view (a forced style
+// recalculation on a slow phone), and it filtered each part, and each part's
+// ink line, as a separate layer. Here the filter is set again only when a
+// different tint comes along, on a canvas that is never in the page, and the
+// frame takes one filtered copy. The field tints (hue-rotate, saturate, sepia)
+// work pixel by pixel, so the frame filtered whole matches its parts filtered
+// one by one, and a flash in the tinted colour as before.
+function filteredRigFrame(frame, frameRes, src, tint) {
+  const fc = frame.filtered ||= stCanvas(MONSTER_BOX, frameRes);
+  const fg = fc.getContext('2d');
+  if (fg.filter !== tint) fg.filter = tint;   // (as set, unless a lost context was reset)
+  fg.clearRect(0, 0, fc.width, fc.height);
+  fg.drawImage(src, 0, 0);
+  return fc;
+}
+
 // Draw a painted creature sprite centred horizontally with its feet on the tile.
 export const creatureArtScale = (img) => Math.min(34 / img.naturalHeight, 64 / img.naturalWidth);
-function drawCreaturePng(c, img) {
+function drawCreaturePng(c, img, pic = null) {
   // Fit within 34 units tall and 64 wide (long bodies like crocodiles stay in their sticker box).
+  // (`pic`: the picture's tinted copy, the same size, drawn in its place.)
   const s = creatureArtScale(img);
   const w = img.naturalWidth * s, h = img.naturalHeight * s;
-  c.drawImage(worldCutout(img), -w / 2, 13.5 - h, w, h);
+  c.drawImage(pic || worldCutout(img), -w / 2, 13.5 - h, w, h);
 }
 
 // ---------------- Monster stickers ----------------
@@ -1417,14 +1439,16 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
   // A species rig's parts run on the clock, so each member of a pack runs a few
   // seconds apart from the next and they never swing in lock-step.
   if (rig) {
-    c.save();
-    if (opts.fieldTint && 'filter' in c) c.filter = opts.fieldTint;
-    drawRig(c, rigId, rig, opts, partTime, flash, flashCol, face);
+    // A field form's tint goes on in drawRig's scratch canvases (and on the
+    // accents' colours), never as a filter on the screen's canvas: that one was
+    // parsed and resolved through the page's styles every frame for every
+    // tinted monster in view (filteredart.js).
+    const tint = opts.fieldTint && 'filter' in c ? opts.fieldTint : null;
+    drawRig(c, rigId, rig, opts, partTime, flash, flashCol, face, tint);
     if (opts.boss) {
       opts.sprites?.flush();
-      drawBossAccents(c, rigId, opts, t, RIGS[rigId], _rigPose.a);
+      drawBossAccents(c, rigId, opts, t, RIGS[rigId], _rigPose.a, tint);
     }
-    c.restore();
     if (opts.boss && !bimg && !opts.pet) bossCrownOn(c, quiet ? 0 : t);   // a species' parts have no crown of their own
     return;
   }
@@ -1441,9 +1465,14 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
     const drawBody = (g) => {
       if (painted) {
         const tint = simg ? artTint(npcId, { boss: !!bimg, family: art, fieldTint: opts.fieldTint }) : null;
-        if (tint && 'filter' in g) g.filter = tint;   // a borrowed picture, recoloured (baked into the cached sticker)
-        drawCreaturePng(g, pimg);    // painted art carries its own shading
-        if (tint && 'filter' in g) g.filter = 'none';
+        // A borrowed picture, recoloured: drawn from its tinted copy (tintedArt,
+        // baked once) rather than through a filter. Painted straight onto the
+        // screen while a bake slot is awaited, the filter was set and resolved
+        // through the page's styles there every frame.
+        const tinted = tint && 'filter' in g ? tintedArt(pimg, tint) : null, filter = tint && !tinted && 'filter' in g;
+        if (filter) g.filter = tint;
+        drawCreaturePng(g, pimg, tinted);    // painted art carries its own shading
+        if (filter) g.filter = 'none';
       } else {
         arch(g, col);
         // Soft upper sheen for volume, kept on the body (source-atop) so it
@@ -3916,14 +3945,17 @@ function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
   const id = obj.schoolFish || catches[index].id;
   const img = id && itemIconImage(id);
   if (!img || !img.complete || !img.naturalWidth) return;
-  const fish = worldCutout(img);
+  // A borrowed fish sticker's tint is baked once (tintedArt, the picture's own
+  // size) rather than set on the screen's canvas for every spot every frame.
+  const tinted = img.tint && 'filter' in ctx ? tintedArt(img, img.tint) : null, filter = img.tint && !tinted;
+  const fish = tinted || worldCutout(img);
   ctx.save();
   if (low) {   // a still badge beside the spot
     const bob = Math.sin(time * 0.003 + obj.x * 1.3 + obj.y) * 1.5;
     const s = CATCH_BADGE, x = cx + 9, y = cy - 6 + bob;
     ctx.fillStyle = 'rgba(213,237,232,0.85)'; ctx.strokeStyle = '#223b4a'; ctx.lineWidth = 1.25;
     ctx.beginPath(); ctx.arc(x, y, s * 0.62, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    if (img.tint) ctx.filter = img.tint;
+    if (filter) ctx.filter = img.tint;
     ctx.drawImage(fish, x - s / 2, y - s / 2, s, s);
     ctx.restore();
     return;
@@ -3950,7 +3982,7 @@ function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
     ctx.translate(fx, fy); ctx.scale(f.dir, 1);
     ctx.rotate(face === 'up' ? f.turn + Math.PI / 2 : f.turn);
     if (face === 'left') ctx.scale(-1, 1);
-    if (img.tint) ctx.filter = img.tint;
+    if (filter) ctx.filter = img.tint;
     ctx.drawImage(fish, -s / 2, -s / 2, s, s);
   } else {
     const shown = Math.min(1, 0.5 + f.lift / s);   // the share of it above the water line
@@ -3962,7 +3994,7 @@ function drawCatchBadge(ctx, obj, cx, cy, time, low = false, still = false) {
       }
       // Only what is above the water: the sticker's top rows (it barely tilts).
       ctx.translate(fx, fy); ctx.rotate(f.turn);
-      if (img.tint) ctx.filter = img.tint;
+      if (filter) ctx.filter = img.tint;
       ctx.drawImage(fish, 0, 0, img.naturalWidth, img.naturalHeight * shown, -s / 2, -s / 2, s, s * shown);
     }
   }

@@ -2,6 +2,7 @@ import { TILE } from '../config.js';
 import { islandPhotoArt, PATTERNS, PHOTO_ASSIGNMENTS } from '../data/islandlife.js';
 import { photoThumbnail } from '../game/photowalk.js';
 import { TEXTILE_PROJECTS } from '../data/textiles.js';
+import { filteredArt } from './filteredart.js';
 
 const INK = '#344259';
 const polygon = (g, points, colour) => {
@@ -105,8 +106,10 @@ export function drawIslandScarf(g, id, x, y, facing) {
     g.save();
     g.translate(x, y);
     if (facing < 0) g.scale(-1, 1);
-    if (pattern.hue) g.filter = `hue-rotate(${pattern.hue}deg)`;
-    g.drawImage(art, -7, -5, 14, 14);
+    // Its colourway baked once (filteredart.js), not a filter set on the screen's canvas each frame.
+    const hue = pattern.hue ? `hue-rotate(${pattern.hue}deg)` : null, tinted = filteredArt(art, hue);
+    if (hue && !tinted) g.filter = hue;
+    g.drawImage(tinted || art, -7, -5, 14, 14);
     g.restore();
     return;
   }
