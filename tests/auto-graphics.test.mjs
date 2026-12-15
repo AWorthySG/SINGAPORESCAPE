@@ -264,6 +264,42 @@ test('the ground-effects layer is uploaded once per painting, never again for th
   assert.match(depth, /this\.buf\.layerVersion = \(this\.buf\.layerVersion \|\| 0\) \+ 1;/);
 });
 
+test('the full and capped ground layers each keep a texture: switching between them never reallocates', () => {
+  const calls = [];
+  const gl = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...a) => { calls.push([k, a]); return k === 'createTexture' ? {} : undefined; }) });
+  const ground = new IslandGround();
+  Object.assign(ground, { gl, overlay: {}, corners: {}, canvas: { width: 100, height: 100 } });
+  const full = { width: 256, height: 128, layerVersion: 1 }, capped = { width: 96, height: 64, layerVersion: 1 };
+  const pj = { scx: 0, scy: 0, fcx: 0, fcy: 0, k: 0, c: 1 };
+  const count = (name) => calls.filter(([k]) => k === name).length;
+  ground._drawOverlay(pj, 1, 100, 100, full, 1);
+  ground._drawOverlay(pj, 1, 100, 100, capped, 1);
+  assert.equal(count('texImage2D'), 2, 'each size allocated once');
+  assert.equal(ground.layerPx, 96 * 64, 'the readout sees the layer drawn last');
+  for (let i = 0; i < 6; i++) {
+    const layer = i % 2 ? capped : full;
+    layer.layerVersion++;
+    ground._drawOverlay(pj, 1, 100, 100, layer, 1);
+  }
+  assert.equal(count('texImage2D'), 2, 'the trim flickering on and off: no reallocation');
+  assert.equal(count('texSubImage2D'), 6, 'each new painting still uploaded');
+  assert.equal(count('createTexture'), 2, 'one texture for each canvas, made once');
+  // Short of memory DepthView sizes the unused full canvas to nothing: its texture shrinks too.
+  full.width = full.height = 0;
+  capped.layerVersion++;
+  ground._drawOverlay(pj, 1, 100, 100, capped, 1);
+  const shrink = calls.filter(([k]) => k === 'texImage2D').at(-1)[1];
+  assert.deepEqual([shrink[3], shrink[4], shrink.at(-1)], [1, 1, null]);
+  // Timing is off unless the performance readout is on: no clock read.
+  assert.equal(ground.uploadMs, 0);
+  ground.timing = true;
+  capped.layerVersion++;
+  ground._drawOverlay(pj, 1, 100, 100, capped, 1);
+  assert.ok(ground.uploadMs >= 0 && Number.isFinite(ground.uploadMs));
+  // No WebGL: no chip to name.
+  assert.equal(new IslandGround().gpuName, null);
+});
+
 test('on a first launch the benchmark answers a moment later and lowers the start; a learned device is not measured', async () => {
   const keep = ['localStorage', 'document', 'requestIdleCallback', 'screen', 'matchMedia'].map((k) => [k, globalThis[k]]);
   const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');

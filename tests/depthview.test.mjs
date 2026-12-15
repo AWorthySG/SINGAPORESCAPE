@@ -15,7 +15,7 @@ import {
   DEPTH_TILT, makeProjection, projectRel, unprojectRel, worldToScreen, screenToWorld, rowTransform, projectFlat,
   CAMERA_ANGLES, CAMERA_ANGLE_DEFAULT, angleTilt,
 } from '../src/render/projection.js';
-import { depthTarget, easeTilt, shadowVec, hazeColour, DepthView } from '../src/render/depthview.js';
+import { depthTarget, easeTilt, shadowVec, hazeColour, DepthView, trimmedFxPixels, RELEASE_FULL_FRAMES } from '../src/render/depthview.js';
 import { buildingSun } from '../src/render/streetdepth.js';
 
 const near = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`);
@@ -233,6 +233,79 @@ test('small projection changes reuse the transparent ground canvas', () => {
     view.begin(next, 1, '#000');
     assert.equal(view.buf.width, Math.ceil(next.fw * view.G));
     assert.equal(view.buf.height, Math.ceil(next.fh * view.G));
+  } finally { delete globalThis.document; }
+});
+
+test('the ground-effects layer: full detail as before, a capped canvas for slow frames, neither reallocated by the switch', () => {
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => recordingCtx() }) };
+  try {
+    // A 1080p screen at 2x and the game's zoom: about 1 Mpx of flat ground in world px.
+    const css = 1920 * 1080, D = 3.74;
+    const pj = makeProjection(angleTilt('deep'), 1920 / 2.2, 1080 / 2.2);
+    const view = new DepthView();
+    view.begin(pj, D, null, false, false, Infinity, false, css);
+    const full = view.buf, fullSize = [full.width, full.height], fullG = view.G;
+    assert.equal(view.tier, 'full');
+    // Full detail keeps exactly the size it always had (the opaque pass's scale).
+    const plain = new DepthView();
+    plain.begin(pj, D, '#000');
+    assert.equal(fullG, plain.G, 'full detail: the same resolution as before');
+
+    // Trimmed: its own canvas, about the screen's CSS pixel count, the full one left as it was.
+    view.begin(pj, D, null, true, false, Infinity, false, css);
+    const capped = view.buf;
+    assert.notEqual(capped, full);
+    assert.equal(view.tier, 'capped');
+    assert.ok(view.G <= Math.sqrt(trimmedFxPixels(css) / (pj.fw * pj.fh)) + 1e-9);
+    assert.ok(capped.width * capped.height < full.width * full.height / 2, 'well under the full layer');
+    assert.ok(capped.width * capped.height <= (Math.ceil(pj.fw * view.G) + 64) * (Math.ceil(pj.fh * view.G) + 64));
+    assert.deepEqual([full.width, full.height], fullSize, 'the full canvas keeps its pixels');
+    const cappedSize = [capped.width, capped.height];
+
+    // The governor flickering the trim on and off: the same two canvases at the same sizes.
+    for (let i = 0; i < 6; i++) {
+      view.begin(pj, D, null, i % 2 === 0, false, Infinity, false, css);
+      view.finish();
+    }
+    assert.equal(view.buf, full);
+    assert.deepEqual([full.width, full.height], fullSize);
+    assert.deepEqual([capped.width, capped.height], cappedSize);
+    // Automatic stepped down (or Performance 2.5D) paints the capped canvas too.
+    view.begin(pj, D, null, true, true, Infinity, false, css);
+    assert.equal(view.buf, capped);
+    // A cinematic keeps the decals sharp while trimmed: full detail.
+    view.begin(pj, D, null, true, false, Infinity, true, css);
+    assert.equal(view.buf, full);
+    assert.equal(view.tier, 'full');
+    // The opaque (no WebGL) ground has no tier.
+    view.begin(pj, D, '#000');
+    assert.equal(view.tier, null);
+  } finally { delete globalThis.document; }
+  // Small screens keep the trimmed size they had; big ones stop at 3.5 Mpx.
+  assert.equal(trimmedFxPixels(0), 1_200_000);
+  assert.equal(trimmedFxPixels(390 * 844), 1_200_000);
+  assert.equal(trimmedFxPixels(1920 * 1080), 1920 * 1080);
+  assert.equal(trimmedFxPixels(3840 * 2160), 3_500_000);
+});
+
+test('short of memory, a long trim lets the unused full-size layer go; otherwise it is kept', () => {
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => recordingCtx() }) };
+  try {
+    const pj = makeProjection(angleTilt('deep'), 640, 480);
+    for (const lowMemory of [false, true]) {
+      const view = new DepthView();
+      view.lowMemory = lowMemory;
+      view.begin(pj, 2, null);
+      const full = view.buf, size = full.width * full.height;
+      assert.ok(size > 0);
+      for (let i = 0; i < RELEASE_FULL_FRAMES - 2; i++) { view.begin(pj, 2, null, true); view.finish(); }
+      assert.equal(full.width * full.height, size, 'a short trim keeps it, so untrimming reallocates nothing');
+      for (let i = 0; i < 4; i++) { view.begin(pj, 2, null, true); view.finish(); }
+      assert.equal(full.width === 0, lowMemory, lowMemory ? 'released after a long trim' : 'kept on a roomy device');
+      view.begin(pj, 2, null);
+      assert.equal(view.buf, full);
+      assert.equal(full.width * full.height, size, 'back to full detail: allocated again at its size');
+    }
   } finally { delete globalThis.document; }
 });
 

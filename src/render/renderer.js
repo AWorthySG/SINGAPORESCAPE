@@ -583,8 +583,12 @@ export class Renderer {
       !game.player.path?.length && GATHER_SKILL[game.player.action?.type]);
     if (island) this.island.textureBudget?.(timeMs, heat >= 2 || game.lowFx || game.batteryFrameRate);
     const groundRasterScale = pj && island ? this._groundRasterScale(timeMs) : 1;
+    // A trim the player chose (Balanced, Battery saver) or a saver/backdrop
+    // eco frame keeps the small trimmed layer; only a slow-frame trim gets the
+    // screen-sized cap (depthview.js trimmedFxPixels).
+    const leanTrim = game.graphicsProfile === 'balanced' || game.graphicsProfile === 'battery' || !!game.desktopEco;
     const ground = pj ? this.depth.begin(pj, dpr, island ? null : '#16241a', !!game.fxTrim, !!game.performanceDepth,
-      island ? this.island.maxTextureSize : Infinity, timeMs < this._fullGroundUntil) : null;
+      island ? this.island.maxTextureSize : Infinity, timeMs < this._fullGroundUntil, leanTrim ? 0 : cam.screenW * cam.screenH) : null;
     if (ground) ctx = this.ctx = ground;
     else if (pj) { pj = this._pj = null; cam.tilt = 0; ox = fox; oy = foy; vw = svw; vh = svh; this._vw = vw; this._vh = vh; }   // no canvas for it: flat, taps too
     let terrainProjection = pj;
