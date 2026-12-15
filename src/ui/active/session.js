@@ -4,14 +4,14 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function track({ order, marks, index }) {
-  return `<ol class="exam-track" aria-label="Subject progress">${order.map((s, i) => {
+  return `<ol class="exam-track" aria-label="Question progress">${order.map((_, i) => {
     const result = marks[i];
     const state = result == null ? i === index ? 'current' : 'waiting' :
       result === 20 ? 'right' : result === 10 ? 'retry' : 'missed';
     const symbol = result == null ? i + 1 : result === 20 ? '✓' : result === 10 ? '½' : '×';
-    const label = result == null ? s.name : s.name + ' · ' + result + ' of 20';
+    const label = 'Question ' + (i + 1) + (result == null ? '' : ' · ' + result + ' of 20');
     return `<li class="exam-${state}" aria-label="${esc(label)}" ${i === index ? 'aria-current="step"' : ''}>
-      <b>${symbol}</b><span>${esc(s.short)}</span></li>`;
+      <b>${symbol}</b></li>`;
   }).join('')}</ol>`;
 }
 
@@ -30,7 +30,7 @@ function solution(view, mode) {
   const { question: q, index, marks, order, score } = view;
   const pts = marks[index], next = order[index + 1];
   const pct = activityXpPercent(mode, score);
-  const action = next ? 'Next · ' + next.short : pct ? 'Finish · +' + pct + '% XP' : 'See results';
+  const action = next ? 'Next question' : pct ? 'Finish · +' + pct + '% XP' : 'See results';
   return `<div class="exam-review ${pts ? 'exam-pass' : ''}" role="status">
     <b>${pts === 20 ? 'Correct · +20' : pts === 10 ? 'Correct on retry · +10' : 'Review this one · 0'}</b>
     <p>${esc(q.correct)}</p><div>${esc(q.explain)}</div></div>
@@ -58,20 +58,10 @@ export function runSession(ui, root, skill, createQuiz, complete) {
   const leave = () => controller.abort();
   modal.leaveLifePlay = leave;
   const current = () => !signal.aborted && ui.modal === modal && !doc.hidden;
-  let scratch = '', expanded = false;
 
   function paint() {
     const view = quiz.view;
-    const pad = root.querySelector('textarea');
-    if (pad) {
-      scratch = pad.value;
-      expanded = pad.parentElement.open;
-    }
-    if (!view.solved && view.firstMiss < 0) { scratch = ''; expanded = false; }
-    const working = view.subject.id === 'amath' || view.subject.id === 'emath' || view.subject.id === 'chemistry';
-    const notes = working ? `<details class="exam-pad" ${expanded ? 'open' : ''}><summary>Working space</summary>
-      <textarea rows="3" maxlength="1500" aria-label="Working for this question" placeholder="Jot down your working here…">${esc(scratch)}</textarea></details>` : '';
-    root.innerHTML = questionHTML(view, mode) + notes;
+    root.innerHTML = questionHTML(view, mode);
     const body = root.closest('#modal-body');
     if (body) body.scrollTop = 0;
     const focus = view.solved ? root.querySelector('[data-next]') : root.querySelector('[data-answer]:enabled');
@@ -86,14 +76,14 @@ export function runSession(ui, root, skill, createQuiz, complete) {
   function advance() {
     if (!current() || !quiz.view.solved) return;
     quiz.next();
-    const { done, score, marks, order } = quiz.view;
+    const { done, score, marks } = quiz.view;
     if (!done) return paint();
     leave();
     const perfect = marks.filter(n => n === 20).length;
-    const record = perfect === 5 ? 'Perfect paper' : 'Mixed paper · ' + perfect + '/5 on the first try';
+    const record = perfect === marks.length ? 'Perfect paper' : `H2 Economics · ${perfect}/${marks.length} on the first try`;
     const result = model.finish(skill, mode, score / 100, record);
     if (!result) return;
-    const breakdown = marks.map((n, i) => order[i].short + ' ' + n + '/20').join(' · ');
+    const breakdown = marks.map((n, i) => `Q${i + 1} ${n}/20`).join(' · ');
     complete(result, breakdown, record);
   }
   root.addEventListener('click', event => {
