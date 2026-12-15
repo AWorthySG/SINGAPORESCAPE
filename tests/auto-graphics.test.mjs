@@ -106,7 +106,8 @@ test('only Automatic at step 2 or beyond draws flat and lean; Low and High are a
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /lowFx: game\.lowFx \|\| leanCanvas/);
   assert.match(main, /governor\.lockScale\(preset === 'automatic' && !autoLean\(game\)\)/);
-  assert.match(main, /leanCanvas !== autoLean\(game\)\) \{\s*autoScale = sceneScale\(\);\s*resize\(\);/);
+  assert.match(main, /leanCanvas !== autoLean\(game\) \|\| easedCanvas !== easedDensity\(game, densityChosen\)\) \{\s*autoScale = sceneScale\(\);\s*resize\(\);/);
+  assert.match(main, /desktopQuality: game\.desktopDisplay\?\.quality, eased: easedCanvas/);
 });
 
 test('the governor counts frames that are slow every time, and keeps Automatic sharp until it is flat', () => {

@@ -17,6 +17,12 @@ export function desktopOptions(defaults = { rate: 'auto', power: 'adaptive', qua
   };
 }
 
+// A World resolution saved here was picked in Settings, not the profile's
+// default: Automatic graphics never eases one the player chose (resolution.js).
+export function desktopQualityChosen() {
+  return ['auto', 'crisp', 'light'].includes(readOptions()?.quality);
+}
+
 // Save only deliberate changes. Choosing a frame limit should not freeze
 // automatic resolution and power choices on subsequent launches.
 export function saveDesktopOptions(changes) {

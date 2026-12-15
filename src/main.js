@@ -39,10 +39,10 @@ import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
 import { FxGovernor, judgeFrames } from './render/governor.js';
 import { depthRequested } from './render/depthview.js';
 import { applyGraphics, autoLean, initialGraphics, GRAPHICS_KEY, PhonePacing, worldRate } from './render/phonePerformance.js';
-import { DesktopFrames, desktopOptions, saveDesktopOptions } from './render/desktopPerformance.js';
+import { DesktopFrames, desktopOptions, desktopQualityChosen, saveDesktopOptions } from './render/desktopPerformance.js';
 import { computerType, deviceProfile, phoneDevice } from './render/deviceProfile.js';
 import { showDesktopPerformance } from './ui/deskPerformance.js';
-import { canvasDpr } from './render/resolution.js';
+import { canvasDpr, easedDensity } from './render/resolution.js';
 import { bossFxDue, preloadBossFx, bossFxAsked } from './render/fxart.js';
 import { clearNamePillCache } from './render/namepill.js';
 import { clearWayfindingArtCache } from './render/wayfindingArt.js';
@@ -367,6 +367,8 @@ setTrim(governor.setDepthView(wantsDepthView()));
 // a pixel budget (resolution.js). `autoScale` adapts if frames keep running slow.
 let autoScale = sceneScale();
 let leanCanvas = false;   // Automatic's flat step caps the canvas at 1x, as Low does
+let easedCanvas = false;   // ...and its first step eases a High density canvas (resolution.js)
+let densityChosen = desktop && desktopQualityChosen();
 let sceneNeedsRedraw = true;
 let viewportChanged = false;
 let lastBackdrop = false;
@@ -422,6 +424,7 @@ ui.setDeviceProfile = (choice, restore = false) => {
   if (desktop) {
     Object.assign(game.desktopDisplay, profile.defaults);
     saveDesktopOptions(null);
+    densityChosen = false;
   }
   // An explicit reset also restores opt-in settings. Merely correcting a
   // laptop detection should never turn on background play behind your back.
@@ -453,6 +456,7 @@ if (desktop) {
   ui.changeDesktopDisplay = changes => {
     Object.assign(game.desktopDisplay, changes);
     saveDesktopOptions(changes);
+    densityChosen = desktopQualityChosen();
     viewportChanged = true;
     resetPresentation();
     ui._refreshDisplaySettings?.();
@@ -462,8 +466,9 @@ function resize() {
   viewportChanged = false;
   const w = window.innerWidth, h = window.innerHeight;
   leanCanvas = autoLean(game);
+  easedCanvas = easedDensity(game, densityChosen);
   const dpr = canvasDpr({ deviceDpr: window.devicePixelRatio, w, h, lowFx: game.lowFx || leanCanvas, scale: autoScale,
-    ultra: game.graphicsProfile === 'ultra', desktopQuality: game.desktopDisplay?.quality });
+    ultra: game.graphicsProfile === 'ultra', desktopQuality: game.desktopDisplay?.quality, eased: easedCanvas });
   const width = Math.floor(w * dpr), height = Math.floor(h * dpr);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
@@ -622,7 +627,7 @@ function frame(gameTime, dt, elapsed, stamp) {
     setTrim(governor.setDepthView(wantsDepthView()));
     // Apply a quality change just before drawing, so reallocating the canvas
     // never clears the frame the player is about to see.
-    if (viewportChanged || autoScale !== sceneScale() || leanCanvas !== autoLean(game)) {
+    if (viewportChanged || autoScale !== sceneScale() || leanCanvas !== autoLean(game) || easedCanvas !== easedDensity(game, densityChosen)) {
       autoScale = sceneScale();
       resize();
     }
