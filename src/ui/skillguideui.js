@@ -513,6 +513,22 @@ function combatGearRows(game, tier, lvl) {
 export function combatGuideHTML(game, skill) {
   const lvl = game.skills.level(skill);
   let html = '';
+  const cl = game.fightLevel?.() || game.skills.combatLevel?.() || lvl;
+  const spotRow = (s, ids, note) => {
+    const defs = game.regionalMonsters.get(s.region);
+    const gap = id => Math.abs(defs.get(id).level - cl);
+    const pick = ids.reduce((a, b) => gap(b) < gap(a) ? b : a);
+    const d = defs.get(pick);
+    return `<div class="sg-row"><span class="sg-lvl">${s.lo}</span><span class="sg-text"><b>${esc(s.region)} · Lv ${s.label}</b><span>${note}${esc(d.name)} (Lv ${d.level})</span></span>`
+      + `<span class="sgx-btns"><button type="button" class="wm-go" data-npc="${esc(pick)}" data-region="${esc(s.region)}">Go</button></span></div>`;
+  };
+  const [best] = bestSpotsFor(game, cl, 1);
+  const spots = trainingSpots(game);
+  if (best) {
+    const next = spots.find(s => !s.optional && s.lo > cl);
+    html += `<div class="skill-group">Train at fight level ${cl}</div>` + spotRow(best, best.near, 'Try ');
+    if (next) html += spotRow(next, next.ids, 'Next up · ');
+  }
   const perks = perkLadder(skill);
   if (perks.length) {
     html += `<div class="skill-group">Passive perks <small>(one every 20 levels; past 200 they rank up)</small></div>`
@@ -530,24 +546,8 @@ export function combatGuideHTML(game, skill) {
     if (ex.rewards) html += `<div class="skill-group">Slayer point rewards</div>` + ex.rewards.map((r) => `<div class="sg-row"><span class="sg-text sgx-text"><span class="sgx-out">${itemBtn(r.id, r.qty > 1 ? `${formatNumber(r.qty)} × ` : '')}</span><span>${r.cost} Slayer points</span></span></div>`).join('');
   }
   if (skill === 'prayer') html += `<div class="skill-group">Bones</div>` + recipesFor('prayer').map((r) => recipeRowHTML(game, r)).join('');
-  const cl = game.fightLevel?.() || game.skills.combatLevel?.() || lvl;
-  const spotRow = (s, ids, note) => {
-    const defs = game.regionalMonsters.get(s.region);
-    const gap = id => Math.abs(defs.get(id).level - cl);
-    const pick = ids.reduce((a, b) => gap(b) < gap(a) ? b : a);
-    const d = defs.get(pick);
-    return `<div class="sg-row"><span class="sg-lvl">${s.lo}</span><span class="sg-text"><b>${esc(s.region)} · Lv ${s.label}</b><span>${note}${esc(d.name)} (Lv ${d.level})</span></span>`
-      + `<span class="sgx-btns"><button type="button" class="wm-go" data-npc="${esc(pick)}" data-region="${esc(s.region)}">Go</button></span></div>`;
-  };
-  const [best] = bestSpotsFor(game, cl, 1);
-  const spots = trainingSpots(game);
-  if (best) {
-    const next = spots.find(s => !s.wild && s.lo > best.hi);
-    html += `<div class="skill-group">Train at fight level ${cl}</div>` + spotRow(best, best.near, 'Try ');
-    if (next) html += spotRow(next, next.ids, 'Next up · ');
-  }
-  if (spots.length) html += '<div class="skill-group">All training regions <small>Boss levels vary</small></div>'
-    + spots.map(s => spotRow(s, s.ids, s.wild ? 'Wilderness · ' : '')).join('');
+  if (spots.length) html += '<div class="skill-group">Every region <small>Boss levels vary</small></div>'
+    + spots.map(s => spotRow(s, s.ids, s.wild ? 'Wilderness · ' : s.optional ? 'Via the Wilderness · ' : '')).join('');
   return html;
 }
 

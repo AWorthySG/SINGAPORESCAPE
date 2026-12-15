@@ -28,7 +28,7 @@ export function installRegionalLevels(game) {
     const scaled = new Map(levels.map((level, i) => [level, lo + Math.round((hi - lo) * i / Math.max(1, levels.length - 1))]));
     for (const [id, pack] of kinds) {
       const base = getNpc(id);
-      // Keep the tutorial's level-one chickens, level-three rats and level-five goblins.
+      // Keep the level-three rats and level-five goblins on the tutorial route.
       const level = zone.name === 'Bukit Timah' ? Math.max(lo, Math.min(hi, base.level)) : scaled.get(base.level);
       const def = monsterAtLevel(id, level, zone.name);
       defs.set(id, def);
@@ -41,4 +41,50 @@ export function installRegionalLevels(game) {
 export function regionalMonster(game, id, regionName) {
   const def = regionName ? game?.regionalMonsters?.get(regionName)?.get(id) : game?.firstHabitat?.get(id);
   return def || getNpc(id);
+}
+
+// Home populations don't change on each death or champion roll. Build the
+// guide once per world and use the same strength for map and travel choices.
+const trainingByWorld = new WeakMap();
+export function trainingSpots(game) {
+  const profiles = game?.regionalMonsters;
+  if (!profiles) return [];
+  if (trainingByWorld.has(profiles)) return trainingByWorld.get(profiles);
+  const spots = [];
+  for (const z of game.world.zones) {
+    const defs = profiles.get(z.name);
+    if (!defs?.size) continue;
+    const ids = [...defs.keys()].sort((a, b) => defs.get(a).level - defs.get(b).level);
+    const quartile = f => defs.get(ids[Math.round((ids.length - 1) * f)]).level;
+    spots.push({ region: z.name, ...trainingBand(z), wild: !!z.wilderness, ids,
+      // Reaching the Wraith Run course also takes you through Pulau Hantu.
+      optional: !!z.wilderness || z.name === 'Wraith Run, Pulau Hantu',
+      p25: quartile(.25), p75: quartile(.75) });
+  }
+  spots.sort((a, b) => a.lo - b.lo);
+  trainingByWorld.set(profiles, spots);
+  return spots;
+}
+
+// Stay in the current district while its packs are still worth fighting.
+// Between districts, continue at the top of the previous one. Never send
+// players into the Wilderness or beyond auto battle's upper limit.
+export function bestSpotsFor(game, level, n = 5) {
+  const all = trainingSpots(game);
+  const spots = all.filter(s => !s.optional && s.lo <= level);
+  if (!spots.length) return [];
+  const here = game.world.zoneAt(game.player.x, game.player.y)?.name;
+  const lo = Math.min(Math.floor(level * .75), Math.floor(all.at(-1).hi * .85));
+  const hi = level + Math.min(20, Math.floor(level / 4));
+  const out = [];
+  for (const s of spots.reverse()) {
+    if (s.hi < lo) continue;
+    const defs = game.regionalMonsters.get(s.region);
+    const near = s.ids.filter(id => defs.get(id).level >= lo && defs.get(id).level <= hi);
+    if (!near.length) continue;
+    const spot = { ...s, near };
+    if (here === s.region) out.unshift(spot);
+    else out.push(spot);
+  }
+  return out.slice(0, n);
 }

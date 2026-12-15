@@ -1196,7 +1196,7 @@ export class UI {
     if (next && !starter && !(mainId && goal.quest === g.primaryQuestId)) add(`next:${goal.key}`, `Next step · ${goal.title}`, next);
     for (const t of (g.bounties?.list || []).filter((x) => !x.done)) {
       add(`bounty:${t.id}`, `Bounty · ${t.name}`, () => objectiveRowHTML({ ic: 'trk-bounty', art: glyphArtHTML('ui-bounty', '&#9733;', 24), name: t.name, progress: `${Number(t.have) || 0}/${Number(t.need) || 0}`,
-        after: this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`) }), () => g.goToHunt({ npcId: t.id, zone: t.zone }), t.have);
+        after: this._trkPointer((n) => n.npcId === t.id && (!t.zone || n._homeProfile?.zone === t.zone), `id:${t.id}:${t.zone}`) }), () => g.goToHunt({ npcId: t.id, zone: t.zone }), t.have);
     }
     rows.push(...contractTrackerRows(this, { withObjectives: true }), ...lifeTrackObjectives(this));
 

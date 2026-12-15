@@ -2381,7 +2381,7 @@ test('daily bounties: three targets a day that pay out, with a streak', async ()
   const coins0 = game.inventory.count('coins');
   b.lastFull = prevDayKey(b.day); b.streak = 2;     // finished yesterday too
   for (const t of b.list) {
-    const n = game.npcs.find((x) => x.npcId === t.id);
+    const n = game.npcs.find((x) => x.npcId === t.id && x.def.zone === t.zone);
     for (let i = 0; i < t.need; i++) game.progressBounties(n);
   }
   assert.ok(b.list.every((t) => t.done));

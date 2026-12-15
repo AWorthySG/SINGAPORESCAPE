@@ -90,6 +90,9 @@ test('a shared species uses the chosen habitat for its row, stats, loot, travel 
   const level = local.level, text = level.toLocaleString('en-GB');
   const filter = { minLevel: level, maxLevel: level };
   assert.equal(codexEntry(game, id).region, regions[0]);
+  const progress = codexProgress(game);
+  assert.equal(progress.seen, 1);
+  assert.deepEqual(new Set(progress.regions.filter(r => r.seen).map(r => r.name)), new Set(regions));
   assert.ok(lookupSub(game, { kind: 'monster', id }).includes(regions[0]));
   assert.ok(codexList(game, filter).includes(id));
   assert.ok(!codexList(game, { ...filter, region: regions[0] }).includes(id));
@@ -105,6 +108,20 @@ test('a shared species uses the chosen habitat for its row, stats, loot, travel 
   const page = regionInfo(game, region);
   assert.equal(page.band, trainingBand(page.zone).label);
   assert.ok(regionPageHTML(game, region).includes(`data-monster="${id}" data-habitat="${region}">${local.name} <small>${text}</small>`));
+});
+
+test('a named quest foe and a guardian never become new Codex homes or Go targets', () => {
+  const game = {
+    player: { x: 0, y: 0 },
+    world: { zoneAt: x => ({ name: x < 10 ? 'Kampong Glam' : 'Bukit Timah' }) },
+    npcs: [
+      { npcId: 'goblin', x: 1, y: 0, rqFoe: 'rq_chinatown' },
+      { npcId: 'goblin', x: 2, y: 0, loreGuard: 'Kampong Glam' },
+      { npcId: 'goblin', x: 10, y: 0 },
+    ],
+  };
+  assert.deepEqual(codexHabitats(game).get('goblin'), ['Bukit Timah']);
+  assert.equal(nearestSpawn(game, 'goblin').x, 10);
 });
 
 test('undiscovered entries hide drops and stats; a kill discovers them', () => {

@@ -68,8 +68,12 @@ const eligibleDrop = (def, id) => minimumDropLevel(id, def.boss) <= rewardLevel(
  *  maybeChampion); bosses never do. */
 export const championCapable = (def) => !!def.attackable && !def.boss && rewardLevel(def) >= 3;
 
+// Named quest foes and guardians borrow the species id but aren't permanent
+// populations. Never send Go to one or count its tile as a new habitat.
+const permanentSpawn = n => !n.temporary && !n.wave && !n.rqFoe && !n.loreGuard && !n.ally && !n.worldBoss;
+
 /** The world spawns to hunt for champion gear, whether champion this time or on a later respawn. */
-export const championSpawn = (npc) => !npc.temporary && !npc.wave && naturalSpawn(npc) && championCapable(npc.def || getNpc(npc.npcId));
+export const championSpawn = (npc) => permanentSpawn(npc) && naturalSpawn(npc) && championCapable(npc.def || getNpc(npc.npcId));
 
 export const CHAMPION_STYLE_NAME = { melee: 'Melee or Dance', ranged: 'Ranged', magic: 'Magic' };
 
@@ -110,7 +114,7 @@ export function codexHabitats(game) {
   if (game?._codexHabitat) return game._codexHabitat;
   const hab = new Map();
   for (const n of game?.npcs || []) {
-    if (n.temporary || n.wave || !CODEX_SET.has(n.npcId)) continue;
+    if (!permanentSpawn(n) || !CODEX_SET.has(n.npcId)) continue;
     const z = game.world?.zoneAt?.(n.spawnX ?? n.x, n.spawnY ?? n.y)?.name;
     if (!z) continue;
     if (!hab.has(n.npcId)) hab.set(n.npcId, new Set());
@@ -140,20 +144,26 @@ export function codexRegions(game) {
 /** Discovered / total, overall and for each region. */
 export function codexProgress(game) {
   const hab = codexHabitats(game);
-  const seen = CODEX_IDS.filter((id) => isDiscovered(game, id)).length;
-  const regions = codexRegions(game).map((name) => {
-    const ids = CODEX_IDS.filter((id) => hab.get(id).includes(name));
-    return { name, total: ids.length, seen: ids.filter((id) => isDiscovered(game, id)).length };
-  });
-  return { seen, total: CODEX_IDS.length, regions };
+  const counts = new Map(codexRegions(game).map(name => [name, { name, total: 0, seen: 0 }]));
+  let seen = 0;
+  for (const [id, homes] of hab) {
+    const known = isDiscovered(game, id);
+    if (known) seen++;
+    for (const name of homes) {
+      const count = counts.get(name);
+      count.total++;
+      if (known) count.seen++;
+    }
+  }
+  return { seen, total: CODEX_IDS.length, regions: [...counts.values()] };
 }
 
 /** The first matching home drives the row, the entry, its loot and its Go.
  *  A level filter can pick a stronger population even with All regions on. */
 export function codexRegion(game, id, f = {}) {
-  const homes = codexHabitats(game).get(id);
+  const homes = codexHabitats(game).get(id) || [];
   if (f.region && f.region !== 'all') return homes.includes(f.region) ? f.region : null;
-  const lo = Math.max(f.type === 'champion' ? 3 : 0, f.minLevel || 0);
+  const lo = Math.max(f.type === 'champion' ? 3 : 0, Number.isFinite(f.minLevel) ? f.minLevel : 0);
   return lo ? homes.find(z => regionalMonster(game, id, z).level >= lo) : homes[0];
 }
 
@@ -374,7 +384,7 @@ export function nearestSpawn(game, id, { region = null, championOnly = false } =
   if (!p) return null;
   let best = null, bd = Infinity;
   for (const n of game.npcs || []) {
-    if (n.npcId !== id || n.temporary || n.wave) continue;
+    if (n.npcId !== id || !permanentSpawn(n)) continue;
     if (championOnly && !championSpawn(n)) continue;
     const x = n.spawnX ?? n.x, y = n.spawnY ?? n.y;
     if (region && game.world?.zoneAt?.(x, y)?.name !== region) continue;

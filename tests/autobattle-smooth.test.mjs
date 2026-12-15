@@ -27,13 +27,13 @@ function arena(cls) {
   const g = new Game(); g.start(); g.chooseClass(cls);
   g.ui = new Proxy({}, { get: () => () => {} });
   g.msg = () => {};
-  let spot = null;
-  for (let y = 30; y < 250 && !spot; y += 2) for (let x = 30; x < 370 && !spot; x += 2) {
-    let ok = !g.world.zoneAt(x, y)?.wilderness && !deadlyAt(g, x, y);
-    for (let dy = -12; dy <= 12 && ok; dy++) for (let dx = -14; dx <= 14 && ok; dx++) if (!g.world.inBounds(x + dx, y + dy) || g.world.isBlocked(x + dx, y + dy)) ok = false;
-    if (ok) spot = { x, y };
+  // A flat, starter-level arena in Bukit Timah. A naturally empty 29×25
+  // rectangle now lies in late-game territory where auto battle retreats.
+  const spot = { x: 48, y: 26 };
+  for (let dy = -12; dy <= 12; dy++) for (let dx = -14; dx <= 14; dx++) {
+    g.world.baseBlocked[g.world.idx(spot.x + dx, spot.y + dy)] = 0;
   }
-  assert.ok(spot, 'an open patch of ground');
+  assert.ok(!deadlyAt(g, spot.x, spot.y) && !g.world.zoneAt(spot.x, spot.y)?.wilderness);
   g.npcs = [];
   g._placePlayer(spot.x, spot.y);
   g._autoChampionOk = () => true;

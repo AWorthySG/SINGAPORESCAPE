@@ -35,13 +35,18 @@ for (const layout of ['singapore', 'legacy']) {
       }
     }
     const spots = trainingSpots(game);
-    console.log('TRAINING', layout, spots.map(s => [s.region, s.label, counts.get(s.region)]), 'unassigned', stray.length, stray.slice(0, 10));
+    assert.equal(spots.length, counts.size);
+    const route = spots.filter(s => !s.optional);
+    for (let i = 1; i < route.length; i++) {
+      assert.ok(route[i - 1].hi < route[i].lo, route[i].region);
+      assert.ok(route[i - 1].hi >= Math.floor((route[i].lo - 1) * .75), route[i].region);
+    }
     assert.ok(counts.size >= 22 && checked.size > 1500);
     assert.deepEqual(stray, []);
     for (const level of [1, 2, 3, 5, 9, 10, 16, 20, 30, 52, 70, 100, 130, 179, 260, 405, 650, 920, 1500, 2600, 3950, 4950, 10000]) {
       game.fightLevel = () => level;
       const [best] = bestSpotsFor(game, level);
-      assert.ok(best && !best.wild && best.lo <= level, 'safe choice at ' + level);
+      assert.ok(best && !best.optional && best.lo <= level, 'safe choice at ' + level);
       const pin = mapTrainingTarget(game);
       assert.equal(pin?.label, best.region, 'map at ' + level);
       const target = fightTarget(game);
@@ -53,7 +58,8 @@ for (const layout of ['singapore', 'legacy']) {
 
 test('a promoted visitor respawns at the same local level without changing its species elsewhere', () => {
   const game = new Game();
-  const n = game.npcs.find(n => n._homeProfile && !n.champion && !n._spawnOpts &&
+  const route = new Set(trainingSpots(game).filter(s => !s.optional).map(s => s.region));
+  const n = game.npcs.find(n => route.has(n.def.zone) && n._homeProfile && !n.champion && !n._spawnOpts &&
     n.def.level > 100 && n.def.level !== getNpc(n.npcId).level);
   const original = getNpc(n.npcId).level;
   const { level, maxHp, maxHit, dropTable } = n.def;

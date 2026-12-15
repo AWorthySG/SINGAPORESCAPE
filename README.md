@@ -73,17 +73,22 @@ A connected overworld of Singapore-themed zones — **Kampong Glam** (town),
 **Bukit Timah** (forest + mine), **MacRitchie Reservoir** (fishing),
 **Chinatown** (market), **Sentosa Beach**, and **The Wilderness** (a lawless,
 no-safe-healing PvP-style danger zone). The current region shows top-centre.
-The Monster Codex lists **1,540 monsters**, including 770 field forms with
-different combat profiles, and **90 bosses**. Use the Codex or Boss Finder to
-locate a boss.
+Press **M** and choose **Find training** to preview a suitable pack. The map
+and combat guides show each region’s ordinary monster levels. Boss Finder
+lists the separate boss encounters.
 
-The island has **664 distinct gathering items**, including 332 field finds.
+[Monsoon Trails](docs/monsoon-trails.md) adds **100 monsters and 30 bosses**
+across both map layouts. Its 60 new types of gathering site yield 120 ingredients
+for 150 products. Each boss drops a unique crafting relic. The guide lists
+all 30 collections, including 124 equipment designs and their fieldwork
+versions.
+
 Look for materials such as malachite, winged seraya seeds, screw pine fibres
 and pearl grades while gathering. The Resources index shows the harvest that
 produces each find. Match two of the same find and choose **Rework gear** from
 an item's backpack actions. A fieldwork fitting trades some offence for
 defence on weapons, or protection for health on armour. Every class can use
-the system, with **3,748 equippable items** across the two sets of fittings.
+the system.
 
 ## Professions and quests
 

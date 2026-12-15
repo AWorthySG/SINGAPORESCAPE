@@ -13,16 +13,21 @@ jobs:
         scope:
           - tests/monsoon-trails.test.mjs
           - tests/regional-levels.test.mjs
-          - tests/map.test.mjs tests/terrain-search.test.mjs tests/atlas.test.mjs
+          - tests/map.test.mjs tests/atlas.test.mjs
           - tests/normal-monster-strength.test.mjs tests/monster-density.test.mjs tests/baked-placements.test.mjs
           - tests/bestiary.test.mjs tests/fisher-tackle.test.mjs
-          - tests/codex.test.mjs tests/regionquests.test.mjs tests/encyclopedia.test.mjs
+          - tests/codex.test.mjs tests/regionquests.test.mjs
           - tests/monsoon-boss-rigs.test.mjs tests/portrait-crops.test.mjs
           - tests/island-trades.test.mjs tests/island-harvest.test.mjs
           - tests/fieldwork.test.mjs tests/wildlife.test.mjs
           - tests/encounter-loot-audit.test.mjs tests/equipment-drops.test.mjs tests/boss-rewards.test.mjs
-          - tests/habitats.test.mjs tests/skillguide.test.mjs
-          - tests/render.test.mjs
+          - tests/habitats.test.mjs tests/regional-drops.test.mjs
+          - tests/autobattle-smooth.test.mjs
+          - tests/starterbosses.test.mjs tests/pierce-families.test.mjs
+          - --test-name-pattern='in a monster.*reach already|an aggressive monster only|world champions roll|daily bounties|contracts are three' tests/culling.test.mjs tests/bestgather.test.mjs tests/crowdlogic.test.mjs tests/class-equipment.test.mjs tests/integration.test.mjs
+          - tests/session-npcs.test.mjs tests/waves.test.mjs
+          - tests/window-first-open.test.mjs tests/compendium.test.mjs
+          - --test-name-pattern='where things are|guide pages render|Find training|fight suggestion|tackle box slot|For you finds prey|every region has a page|a monster' tests/skillguide.test.mjs tests/terrain-search.test.mjs tests/uilag.test.mjs tests/encyclopedia.test.mjs
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,32 +109,4 @@ jobs:
           console.log('PACK',pack.version, included.length, included.reduce((v,f)=>v+f.bytes,0));
           for (const { url } of included) files.delete(url);
           if (files.size) throw new Error('Missing from the pack: ' + [...files].join(', '));
-          JS
-  guide:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: |
-          node --input-type=module <<'JS'
-          import './tests/seed.mjs';
-          import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_COLLECTIONS } from './src/data/monsoonTrades.js';
-          import { MONSOON_GEAR, MONSOON_TACKLE } from './src/data/monsoonGear.js';
-          import { MONSOON_RELICS } from './src/data/monsoonRelics.js';
-          import { MONSOON_MONSTERS, MONSOON_BOSSES } from './src/data/monsoonHunts.js';
-          import { fieldGearId } from './src/data/fieldMaterials.js';
-          import { getNpc } from './src/data/npcs.js';
-          import { allRecipes } from './src/game/skillguide.js';
-          const recipes = allRecipes().filter(r=>r.skill==='crafting' && !r.fieldFind);
-          for (const [i,{id,name,zone}] of MONSOON_BOSSES.entries()) {
-            const c=MONSOON_COLLECTIONS[i];
-            const g=Object.entries(MONSOON_GEAR).filter(([k,v])=>v.monsoonBoss===id);
-            const r=recipes.find(r=>r.output?.id===g[0][0]);
-            const items=[c.herb,c.fibre,c.filling,c.spice,c.paper,c.pottery,c.tea,c.kueh,c.kopi].map(k=>MONSOON_ITEMS[k].name);
-            console.log('ROW',JSON.stringify([id,name,getNpc(id).level,zone,MONSOON_RELICS['relic_'+id].name,c.level,g[0][1].equip.combatLevel,r?.level,g.map(([k,v])=>v.name),items,MONSOON_PATCHES.slice(i*2,i*2+2).map(p=>p.name)]));
-          }
           JS

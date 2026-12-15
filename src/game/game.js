@@ -15,7 +15,7 @@ import { impactCue } from '../audio/impactProfile.js';
 import { goldenMult, goldenSkills, GOLDEN_HOUR_XP } from '../data/skillhours.js';
 import { buildWorld, TERRAIN } from '../data/world.js';
 import { trainingBand } from '../data/trainingBands.js';
-import { installRegionalLevels } from './regionalLevels.js';
+import { bestSpotsFor, installRegionalLevels } from './regionalLevels.js';
 import { geographicWorld, geographicTile, legacyTile, PORT_SITES } from '../data/worldlayout.js';
 import { buildRelief, setActiveRelief, tileLift } from './relief.js';
 import { arrangeMining } from '../data/miningLayout.js';
@@ -2626,7 +2626,7 @@ export class Game extends GameFields {
     if (!this.player.alive) return false;
     const targets = this.npcs.filter((n) => n.attackable && !n.temporary && !n.ally
       && (!npcId || n.npcId === npcId) && (!family || n.def.family === family)
-      && (!zone || this.world.zoneAt(n.x, n.y)?.name === zone));
+      && (!zone || (n._homeProfile?.zone ?? this.world.zoneAt(n.x, n.y)?.name) === zone));
     const trip = planTravel(this, targets, { range: this.attackRange() });
     if (trip) return this.goToNpc(trip.goal, trip);
     this.msg("I can't find a safe route to that hunt.", 'system');
@@ -5568,6 +5568,9 @@ export class Game extends GameFields {
     let changed = false;
     for (const t of b.list) {
       if (t.done || t.id !== npc.npcId) continue;
+      // A cheaper population of the same species cannot pay the higher
+      // bounty. Keep old boards usable if their former habitat is gone.
+      if (this.regionalMonsters.get(t.zone)?.has(t.id) && npc._homeProfile?.zone !== t.zone) continue;
       t.have++;
       changed = true;
       if (t.have >= t.need) {
@@ -7708,10 +7711,10 @@ export class Game extends GameFields {
   /** On a quest or Slayer hunt with none of its monsters within reach: go to
    *  the nearest one anywhere on the map (by MRT when that's quicker). */
   _autoHeadToQuestHunt() {
-    const here = this.playerTile();
+    const here = this.playerTile(), cl = this.fightLevel();
     const inWild = !!this.world.zoneAt(here.x, here.y)?.wilderness;
     const best = this._npcIndex.sync().nearest(here.x, here.y, (n) => {
-      if (!n.alive || !n.attackable || n.def.boss || n.temporary || n.ally || n.def.fixed) return false;
+      if (!n.alive || !n.attackable || n.def.boss || n.temporary || n.ally || n.def.fixed || this._farAbove(n, cl)) return false;
       if (this._questTarget && n.npcId !== this._questTarget) return false;
       if (this._questFamily && n.def.family !== this._questFamily) return false;
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) return false;
@@ -7730,8 +7733,13 @@ export class Game extends GameFields {
     const inWild = !!this.world.zoneAt(p.x, p.y)?.wilderness;
     const lo = this._autoBandLo(inWild);
     if (lo <= 1) return false;
-    const best = this._npcIndex.sync().nearest(p.x, p.y, (n) => {
-      if (!n.alive || !n.attackable || n.def.boss || n.champion || n.temporary || n.ally || n.def.fixed) return false;
+    // Keep training in the recommended district while it still has a viable
+    // pack. Explicit hunts and Wilderness trips keep their own destination.
+    const preferred = !this.autoCfg.target && !inWild && bestSpotsFor(this, cl, 1)[0];
+    const index = this._npcIndex.sync();
+    const find = region => index.nearest(p.x, p.y, (n) => {
+      if (region && n.def.zone !== region) return false;
+      if (!n.alive || !n.attackable || n.def.boss || n.champion || n.temporary || n.ally || n.def.fixed || n.rqFoe || n.loreGuard || n.wave) return false;
       if (this.autoCfg.target && n.npcId !== this.autoCfg.target) return false;
       const lvl = n.def.level || 1;
       if (lvl < lo || lvl > cl + 20 || this._farAbove(n, cl)) return false;
@@ -7740,6 +7748,7 @@ export class Game extends GameFields {
       if ((!inWild && zone?.wilderness) || deadlyZone(this, zone)) return false;
       return !this._autoNearDanger(n.x, n.y);
     });
+    const best = (preferred && find(preferred.region)) || find();
     if (!best) return false;
     const t = this._nearestFree(best.x, best.y);
     if (!t || !this.travelToTile(t)) { this._autoSkip.set(best.entityId, this.tickCount + 100); return false; }

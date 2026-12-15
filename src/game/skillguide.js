@@ -45,7 +45,7 @@ import { fireSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { XP_RATE } from '../config.js';
 import { resourceXpMult } from './skillset.js';
 import { CODEX_IDS, bossBonusDrops, championGearDrops, championClassEquipmentDrops, classEquipmentDrops, dropChances } from './codex.js';
-import { trainingBand } from '../data/trainingBands.js';
+export { bestSpotsFor, trainingSpots } from './regionalLevels.js';
 import { DIVE_SPOT_BY_ID, PEARL_GRADES } from '../data/diving.js';
 import { DIG_SITE_BY_ID, RELIC_CHANCE, restoreRecipes } from '../data/archaeology.js';
 import { ORCHIDS, HYBRIDS, ORCHID_BY_ID, ORCHID_BY_ITEM, CROSS_SEEDLINGS, POT_SHARE } from '../data/orchids.js';
@@ -1037,48 +1037,6 @@ export function gearTiers(skill) {
     by.get(l).push(id);
   }
   return [...by].sort((a, b) => a[0] - b[0]).map(([level, ids]) => ({ level, ids: ids.sort((a, b) => name(a).localeCompare(name(b))) }));
-}
-// Home populations don't change on each death or champion roll. Build the
-// guide once per world and use the same strength for map and travel choices.
-const trainingByWorld = new WeakMap();
-export function trainingSpots(game) {
-  const profiles = game?.regionalMonsters;
-  if (!profiles) return [];
-  if (trainingByWorld.has(profiles)) return trainingByWorld.get(profiles);
-  const spots = [];
-  for (const z of game.world.zones) {
-    const defs = profiles.get(z.name);
-    if (!defs?.size) continue;
-    const ids = [...defs.keys()].sort((a, b) => defs.get(a).level - defs.get(b).level);
-    const quartile = f => defs.get(ids[Math.round((ids.length - 1) * f)]).level;
-    spots.push({ region: z.name, ...trainingBand(z), wild: !!z.wilderness, ids,
-      p25: quartile(.25), p75: quartile(.75) });
-  }
-  spots.sort((a, b) => a.lo - b.lo);
-  trainingByWorld.set(profiles, spots);
-  return spots;
-}
-
-// Stay in the current district while its packs are still worth fighting.
-// Between districts, continue at the top of the previous one. Never send
-// players into the Wilderness or beyond auto battle's upper limit.
-export function bestSpotsFor(game, level, n = 5) {
-  const spots = trainingSpots(game).filter(s => !s.wild && s.lo <= level);
-  if (!spots.length) return [];
-  const here = game.world.zoneAt(game.player.x, game.player.y)?.name;
-  const lo = Math.min(Math.floor(level * .75), Math.floor(spots.at(-1).hi * .85));
-  const hi = level + Math.min(20, Math.floor(level / 4));
-  const out = [];
-  for (const s of spots.reverse()) {
-    if (s.hi < lo) continue;
-    const defs = game.regionalMonsters.get(s.region);
-    const near = s.ids.filter(id => defs.get(id).level >= lo && defs.get(id).level <= hi);
-    if (!near.length) continue;
-    const spot = { ...s, near };
-    if (here === s.region) out.unshift(spot);
-    else out.push(spot);
-  }
-  return out.slice(0, n);
 }
 /** The extra lists a fighting skill's guide shows: spells, prayers, Slayer tasks and rewards, food. */
 export function combatExtras(skill, cls = undefined) {

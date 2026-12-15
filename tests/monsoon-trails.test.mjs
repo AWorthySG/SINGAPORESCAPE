@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_COLLECTIONS } from '../src/data/monsoonTrades.js';
 import { BASE_GARDENS } from '../src/data/islandTrades.js';
-import { MONSOON_GEAR } from '../src/data/monsoonGear.js';
+import { MONSOON_GEAR, MONSOON_TACKLE } from '../src/data/monsoonGear.js';
 import { MONSOON_RELICS } from '../src/data/monsoonRelics.js';
 import { MONSOON_MONSTERS, MONSOON_BOSSES } from '../src/data/monsoonHunts.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
@@ -22,18 +22,19 @@ import { bossPortraitSrc, portraitFor, worldArtBox } from '../src/render/sprites
 
 const goods = [...Object.keys(MONSOON_ITEMS), ...Object.keys(MONSOON_RELICS)];
 const gear = Object.keys(MONSOON_GEAR);
-const inventory = [...goods, ...gear, ...gear.map(fieldGearId)];
+const designs = gear.concat(Object.keys(MONSOON_TACKLE));
+const inventory = [...goods, ...designs, ...designs.map(fieldGearId)];
 const hunts = [...MONSOON_MONSTERS, ...MONSOON_BOSSES];
 
-test('Monsoon Trails adds 300 distinct goods, 120 gear designs and their fieldwork fittings', () => {
+test('Monsoon Trails adds 300 distinct goods, 124 gear designs and their fieldwork fittings', () => {
   assert.equal(goods.length, 300);
   assert.equal(gear.length, 120);
-  assert.equal(new Set(inventory).size, 540);
+  assert.equal(new Set(inventory).size, 548);
   assert.ok(goods.every(id => ITEMS[id] && !ITEMS[id].equip));
   const names = new Set(inventory.map(id => ITEMS[id].name.toLowerCase()));
   assert.equal(names.size, inventory.length);
   assert.deepEqual(Object.keys(ITEMS).filter(id => !inventory.includes(id) && names.has(ITEMS[id].name.toLowerCase())), []);
-  for (const id of gear) {
+  for (const id of designs) {
     const { equip } = ITEMS[id];
     assert.ok(equip.combatLevel > 0 && Object.values(equip.req).includes(equip.combatLevel), id);
     const kit = ITEMS[fieldGearId(id)];
@@ -127,7 +128,7 @@ test('every new item, harvest site and encounter resolves its own unique WebP', 
     if (previous === undefined) delete globalThis.Image;
     else globalThis.Image = previous;
   }
-  assert.equal(painted.size, 760);
+  assert.equal(painted.size, 768);
 });
 
 for (const layout of ['singapore', 'legacy']) test('Monsoon sites and regional hunts on ' + layout, () => {

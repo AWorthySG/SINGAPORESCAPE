@@ -332,8 +332,7 @@ export function makeContracts(day, level, pool) {
 }
 
 /** The harmless species living in the world outside the Wilderness, each in
- *  its safest region (the one with the weakest strongest monsters; the
- *  starter regions have no level range and count as safest). */
+ *  the region with the lowest upper limit for ordinary monsters. */
 export function contractPool(game) {
   const seen = new Map();
   for (const n of game.npcs || []) {

@@ -153,6 +153,9 @@ test('an aggressive monster only asks your fight level when close enough to care
   g.fightLevel = function () { asked++; return fl.call(this); };
   g._aggroAttackers = 0;
   const far = mobs[11];
+  // The crowd fixture moves monsters from different homes to town. A
+  // territorial creature only starts a fight in its own region.
+  g._placePlayer(far.spawnX, far.spawnY);
   far.def = { ...far.def, aggressive: true, aggroRange: 3, level: 1 }; far.target = null; far.wander = 30;
   far.x = far.tx = p.x + 20; far.y = far.ty = p.y;
   far._combatAI(g);

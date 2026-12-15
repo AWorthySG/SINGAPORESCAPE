@@ -17,7 +17,6 @@ import { firstJourneyGoal } from './firstjourney.js';
 import { finishResumeTask, resumeTaskText } from './resumetask.js';
 import { betterRoundsInPack } from './rounds.js';
 import { getItem } from '../data/items.js';
-import { getNpc } from '../data/npcs.js';
 import { QUESTS } from '../data/quests.js';
 import { canWear } from '../data/classes.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -509,9 +508,9 @@ export function fightTarget(game) {
   const regions = new Map(spots.map((s, index) => [s.region, { index, ids: new Set(s.near) }]));
   let best = null, priority = Infinity, distance = Infinity;
   for (const n of game.npcs) {
-    const spot = regions.get(n._homeProfile?.zone);
+    const spot = regions.get(n.def.zone);
     if (!spot || spot.index > priority || !spot.ids.has(n.npcId)) continue;
-    if (!n.alive || !n.attackable || n.temporary || n.def.boss || n.def.fixed || n.champion || n.ally) continue;
+    if (!n.alive || !n.attackable || n.temporary || n.rqFoe || n.loreGuard || n.wave || n.def.boss || n.def.fixed || n.champion || n.ally) continue;
     const d = dist(n, p);
     if (spot.index < priority || d < distance) {
       best = n;
@@ -560,7 +559,7 @@ export function whatNext(game, limit = MAX_GOALS) {
   if (purse?.ready) out.push({ key: `purse:${purse.id}`, kind: 'purse', icon: '&#129689;', title: 'Restore a landmark', text: purse.text, go: 'Open' });
   if (out.length >= limit) return out;
   const mob = fightTarget(game);
-  if (mob) out.push({ key: `fight:${mob.npcId}`, kind: 'fight', npc: mob, icon: '&#9876;', title: 'Train combat', text: `Fight monsters your level, like the ${getNpc(mob.npcId).name} (level ${mob.def.level || 1}). Auto battle takes over.`, go: 'Go' });
+  if (mob) out.push({ key: `fight:${mob.npcId}`, kind: 'fight', npc: mob, icon: '&#9876;', title: 'Train combat', text: `Fight the ${mob.def.name} (level ${mob.def.level}) in ${mob.def.zone}. Auto battle takes over.`, go: 'Go' });
   return out.slice(0, MAX_GOALS);
 }
 
