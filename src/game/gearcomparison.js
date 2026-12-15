@@ -31,7 +31,7 @@ export function gearRequirements(game, item, slot, main) {
     checks.push({ label: `Can wield ${WEAPON_TYPE_NAMES[eq.weaponType] || eq.weaponType}`, met: canWield(cls.id, eq.weaponType) });
   }
   if (eq.family) checks.push({ label: `${ARMOUR_FAMILIES[eq.family].name} armour`, met: canWear(cls?.id, id) });
-  if (shieldBarred(cls?.id, id)) checks.push({ label: noShieldMsg(cls.id), met: false });
+  if (shieldBarred(cls?.id, id, slot)) checks.push({ label: noShieldMsg(cls.id), met: false });
   else if (slot === 'shield' && offhandBlocked(main, id, game.jobClass)) {
     const label = corsairParang(main, game.jobClass) ? CORSAIR_PARANG_OFFHAND
       : isTackleBox(id) ? 'Combat rod or crossbow' : `${getItem(main).name} needs both hands`;

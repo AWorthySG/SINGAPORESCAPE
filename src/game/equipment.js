@@ -5,7 +5,7 @@ import { masteryBonuses, qualityBonuses, masteryType, enchantedBonuses, rankFor,
 import { validQuality, QUALITY_ORDER } from './loot.js';
 import { refinedBonuses, MAX_REFINE } from './refine.js';
 import { signatureDesign, signatureSteps, signatureBonuses } from './signaturetiers.js';
-import { starterWeapon, weaponsOfType, SECONDARY_WEAPON, tomeOnly, isTome } from '../data/classes.js';
+import { starterWeapon, weaponsOfType, SECONDARY_WEAPON, shieldBarred } from '../data/classes.js';
 
 export const EQUIP_SLOTS = ['head', 'cape', 'amulet', 'weapon', 'body', 'shield', 'legs', 'hands', 'feet', 'ring'];
 export const DEFAULT_WEAPON_SPEED = 5; // ticks (unarmed)
@@ -76,7 +76,7 @@ export function takesTackleBox(weaponId) {
 }
 /** Does the weapon in hand leave no room for this off-hand item? */
 export function offhandBlocked(weaponId, offId, classId) {
-  if (offId && tomeOnly(classId) && !isTome(offId)) return true;
+  if (shieldBarred(classId, offId, 'shield')) return true;
   if (corsairParang(weaponId, classId)) return !!offId && !canDualPair(weaponId, offId, classId);
   if (isTackleBox(offId)) return !!weaponId && !takesTackleBox(weaponId);
   return isTwoHanded(weaponId) && !(takesQuiver(weaponId) && isQuiver(offId));

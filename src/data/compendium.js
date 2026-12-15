@@ -474,11 +474,12 @@ export const CHAPTERS = [
       },
       {
         id: 'weapon-grips', title: 'Two hands, two weapons and quivers',
-        summary: 'Two-handed and free-hand grips, dual wielding, quivers and tackle boxes.',
+        summary: 'Two-handed and free-hand grips, dual wielding, tomes, quivers and tackle boxes.',
         body: [
           () => `**Two-handed** weapons fill both hands, so no shield, buckler or tome goes with them: ${[...TWO_HANDED_TYPES].map((t) => WEAPON_TYPE_NAMES[t]).join(', ')}. To make up for it each has a **two-handed grip**: the Defence and life of a same-tier kiteshield, plus (for most) the extras of a buckler or quiver.`,
           () => `**Free-hand** classes keep their other hand free, so they hold no shield, buckler, quiver or tome: ${CLASSES.filter((c) => FREE_HAND_TYPES.has(c.weapon)).map((c) => c.name).join(', ')}. Their own weapon has a **free-hand grip** instead: a same-tier kiteshield's Defence and life plus a buckler's (or quiver's) extras.`,
           () => `**Quivers** can sit in the off-hand while wielding ${[...QUIVER_BOW_TYPES].map((t) => WEAPON_TYPE_NAMES[t]).join(', ')}. The Fletcher sells them.`,
+          '**Magic classes** can only equip a **tome** in their off-hand. This applies to both their primary and secondary weapons. Mystic Supplies sells the Novice tome.',
           '**Fishers** have a **Tackle box** slot for either a combat rod or a crossbow. Smith most tackle boxes at an anvil. Make the **Dragon tackle box** and **A-Worthy Kelong tackle box** at a crafting table.',
           '**Fishing rods** are gathering tools used at fishing spots. **Combat rods** go in the Fisher’s weapon slot.',
           `**Dual wielding**: daggers, scimitars, pistols, kerambits and shurikens pair with a second one of the same kind in the off-hand, and a Monk's monk knuckles with its monk gloves (knuckles in the main hand, gloves in the off-hand). Each hand strikes with its own weapon; the off-hand's blow lands at ${pct(OFFHAND_SHARE)} of what that weapon would do. Ninjas fight with a shuriken in each hand and Monks with knuckles and gloves, so neither holds a shield.`,
@@ -558,7 +559,7 @@ export const CHAPTERS = [
           `The **Priest** casts through **orbs** (or censers). Every spell that lands heals it ${pct(PRIEST.heal)} of the hit (splashes and burns heal nothing), and its spells hit undead, spirits and demons ${pct(PRIEST.smite)} harder. Its skills heal it more (Holy Light, Judgement), shield it (Sanctuary) and lift its [[prayers|blessings]]: Uplift makes every blessing count 50% more for 9 seconds and fills a quarter of its Faith at once.`,
           `The **Zealot** swings a **censer** on a chain (or casts through an orb). Every spell cast through a censer leaves the foe burning with **holy fire**: ${pct(HOLY_FIRE.share)} of the hit on later hits for ${HOLY_FIRE.secs} seconds, past its armour, and the fires stack (up to ${HOLY_FIRE.stacks}). Holy fire pays Magic XP like any spell, and a Priest holding a censer sets it too.`,
           `**Fervour**: a Zealot hits harder the more hurt it is, up to +${pct(ZEALOT.fervour)} with no life left (+${pct(ZEALOT.fervour / 2)} at half life), with a censer in hand: through an orb, its second weapon, it has no Fervour and hits ${pct(1 - ZEALOT.orb)} softer. Burning Oath and Pillar of Flame are paid for in life (a share of the life you have, never the last of it), and neither can be used at ${pct(LIFE_COST_FLOOR)} of your life or less, so auto battle never spends you to nothing.`,
-          'Both wear robes and can hold a shield or a tome.',
+          'Both wear robes. Only a **tome** fits their off-hand, whether they use an orb or a censer.',
         ],
         see: ['classes', 'abilities', 'prayers'],
       },

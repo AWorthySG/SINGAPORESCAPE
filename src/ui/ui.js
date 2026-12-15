@@ -4,7 +4,7 @@ import { installBossFinder, bossTrackRows, bossTrackStatus, drawBossLairs } from
 import { goToBoss, trackInfo } from '../game/bossfinder.js';
 import { rememberDestination } from '../game/destinations.js';
 import { favouriteControl, mountLandmarkControls, mountSavedDestinations } from './destinationui.js';
-import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred } from '../data/classes.js';
+import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, tomeOnly } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
 import { classPerks, classKeyPerks } from '../game/classperks.js';
 import { classAccent } from '../data/classColours.js';
@@ -100,7 +100,7 @@ import { COMBAT_BEAT_MS, TILE, LEARNING_ENABLED, TICK_MS } from '../config.js';
 import { cancelMapPaint, mapPaintBusy, requestMapPaint } from '../render/mapWorker.js';
 import { paintMinimapTerrain, sameMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
 import { walkingRoute, drawTravelDestination, drawWalkingRoute } from '../render/maproute.js';
-import { clearSave, suppressSaves, exportSaveCode, importSaveCode } from '../game/save.js';
+import { exportSaveCode, importSaveCode } from '../game/save.js';
 import { statSheet } from '../game/statsheet.js';
 import { refreshStatsPanel } from './statspanel.js';
 import { gearWorthNotes, gearSwapWorth, fmtWorth, worthTable } from '../game/statworth.js';
@@ -3866,7 +3866,7 @@ export class UI {
       let ids = bySlot[slot] || [];
       const myCls = CLASS_BY_ID[g.jobClass];
       if (myCls) ids = ids.filter((id) => !getItem(id).equip.classId || getItem(id).equip.classId === myCls.id);
-      if (slot === 'shield' && g.jobClass === 'fisher') ids = ids.filter((id) => canWear(g.jobClass, id));
+      if (slot === 'shield' && (g.jobClass === 'fisher' || tomeOnly(g.jobClass))) ids = ids.filter((id) => canWear(g.jobClass, id));
       if (slot === 'weapon' && myCls) {
         // A job class can only wield its own weapon type, so list just those.
         const note = document.createElement('div');
@@ -5510,9 +5510,7 @@ export class UI {
     // in one site's storage, so they don't follow the player on their own).
     mk('Export save', () => this.openExportSave());
     mk('Import save', () => this.openImportSave());
-    mk('Delete save & restart', () => {
-      if (confirm('Delete your saved character and start over?')) { suppressSaves(); clearSave(); location.reload(); }
-    }, true);
+    mk('Delete save & restart', () => this.openFeature(import('./accountui.js'), 'openDeleteCharacter'), true);
 
     // ---- Sound: the three switches, then the three volume sliders together ----
     sec('Sound');

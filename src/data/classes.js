@@ -92,10 +92,18 @@ const NO_SHIELD_MSGS = { monk: 'Monks fight with knuckles and gloves, one on eac
   wildlife_rescuer: 'Wildlife Rescuers keep the other hand free for the animals: no shields or quivers. Rescue nets make up for it.',
   social_influencer: 'Influencers keep the other hand for the phone: no shields or quivers. Selfie sticks make up for it.',
   startup_founder: 'Founders keep the other hand for the coffee: no shields or quivers. Laptops make up for it.' };
-/** Why this class holds no shield (NO_SHIELD_MSG is the Ninja's). */
-export const noShieldMsg = (classId) => NO_SHIELD_MSGS[classId] || NO_SHIELD_MSG;
-/** Is this a shield-slot piece (not an off-hand weapon) this class can't hold? */
-export function shieldBarred(classId, id) {
+// Check the class itself so changing to a secondary weapon or a tool cannot
+// open up a shield slot. Fitted copies use their original design's type.
+export const tomeOnly = (classId) => CLASS_BY_ID[classId]?.style === 'magic';
+export const isTome = (id) => ITEMS[id]?.equip?.slot === 'shield' && /_tome$/.test(ITEMS[id].fieldBase || id);
+/** Why this class cannot equip a shield (NO_SHIELD_MSG is the Ninja's). */
+export const noShieldMsg = (classId) => tomeOnly(classId)
+  ? `The ${CLASS_BY_ID[classId].name} can only hold a tome in the off-hand.`
+  : NO_SHIELD_MSGS[classId] || NO_SHIELD_MSG;
+/** Pass the intended slot when considering a second weapon for the off-hand. */
+export function shieldBarred(classId, id, slot = ITEMS[id]?.equip?.slot) {
+  if (slot !== 'shield' || !id) return false;
+  if (tomeOnly(classId)) return !isTome(id);
   const eq = ITEMS[id]?.equip;
   return eq?.slot === 'shield' && !eq.weaponType
     && (NO_SHIELD_CLASSES.has(classId) || (classId === 'fisher' && !eq.tackleBox));

@@ -1,7 +1,7 @@
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { formatNumber } from '../core/utils.js';
-import { NO_SHIELD_CLASSES, noShieldMsg } from '../data/classes.js';
+import { NO_SHIELD_CLASSES, noShieldMsg, isTome, tomeOnly } from '../data/classes.js';
 import { carrySummary } from '../game/carry.js';
 import { canCompareGear, gearComparison, gearRequirements } from '../game/gearcomparison.js';
 import { canDualPair, corsairParang, isTackleBox, isTwoHanded, takesQuiver } from '../game/equipment.js';
@@ -21,6 +21,7 @@ const SLOT_NAMES = {
 /** Name the off-hand slot for the gear the class carries there. */
 export function gearSlotLabel(slot, classId, fallback = SLOT_NAMES[slot], itemId = null) {
   if (slot !== 'shield') return fallback;
+  if (tomeOnly(classId) && (!itemId || isTome(itemId))) return 'Tome';
   if (classId === 'fisher' || isTackleBox(itemId)) return 'Tackle box';
   return classId === 'corsair' ? 'Off-hand' : fallback;
 }
@@ -108,6 +109,7 @@ function emptySlotHint(game, slot) {
     if (corsairParang(main, game.jobClass)) return 'Carry a second parang to pair with your main hand.';
     if (takesQuiver(main)) return 'Only a quiver fits alongside this weapon.';
     if (isTwoHanded(main)) return `${getItem(main).name} needs both hands. Change your main hand first.`;
+    if (tomeOnly(game.jobClass)) return `${noShieldMsg(game.jobClass)} Mystic Supplies sells the Novice tome.`;
   }
   return 'The Gear Guide shows what fits, the levels you need and where to find each piece.';
 }
