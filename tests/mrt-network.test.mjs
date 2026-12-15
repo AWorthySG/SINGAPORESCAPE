@@ -2,6 +2,9 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { visibleDistrictScenery } from '../src/render/districtscenery.js';
+import { RAIL_LANDMARKS } from '../src/render/rail/landmarks.js';
+import { stationViews } from '../src/render/mrtViews.js';
+import { trainView } from '../src/render/rail/trains.js';
 import { TERRAIN } from '../src/data/world.js';
 import { regionPageHTML } from '../src/ui/regionui.js';
 import { regionTagline } from '../src/data/regiontaglines.js';
@@ -36,6 +39,22 @@ test('every MRT code and branch leads to one named neighbourhood', () => {
     for (let i = 1; i <= last; i++) if (line !== 'NE' || i !== 2) assert.ok(codes.has(line + i), line + i);
   }
   assert.ok(codes.has('NS3A') && codes.has('TE22A') && codes.has('JS2A'));
+});
+
+test('every station has local artwork, a street and the right type of platform', () => {
+  assert.deepEqual(Object.keys(RAIL_LANDMARKS).sort(), RAIL_STATIONS.map(s => s.id).sort());
+  const designs = new Set(), platforms = { elevated: 0, surface: 0, underground: 0 };
+  for (const station of RAIL_STATIONS) {
+    const [main, ...row] = stationViews(station);
+    assert.equal(main, RAIL_LANDMARKS[station.id]);
+    assert.ok(main.label && station.approach && main.street && row.length >= 2, station.name);
+    assert.ok([main, ...row].every(scene => typeof scene.draw === 'function'), station.name);
+    assert.ok(!designs.has(main.draw), station.name);
+    designs.add(main.draw);
+    assert.equal(row.includes(trainView(station)), station.platform === 'elevated', station.name);
+    if (!station.preview) platforms[station.platform]++;
+  }
+  assert.deepEqual(platforms, { elevated: 41, surface: 1, underground: 104 });
 });
 
 test('all Singapore stops accept rides to distinct, walkable entrances and remember visits', () => {
@@ -116,7 +135,9 @@ test('rail districts have room for their landmarks and keep the walking paths cl
       }
     }
   }
-  assert.ok(byStation.size >= 180, byStation.size + ' landmarks placed');
+  assert.deepEqual(RAIL_STATIONS.filter(s => byStation.get(s.id)?.design !== RAIL_LANDMARKS[s.id]).map(s => s.name), []);
+  assert.ok(places.some(p => p.streetName === 'Ang Mo Kio Ave 4'));
+  assert.ok(places.some(p => p.streetName === 'Ang Mo Kio Ave 8'));
   const st = w.station('mayflower');
   game._placePlayer(st.x + 1, st.y + 1);
   game.updateRegion();
