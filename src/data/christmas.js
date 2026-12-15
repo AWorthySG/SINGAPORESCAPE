@@ -128,6 +128,8 @@ function makeGear(key, ornament) {
     const skill = fitted ? armour[family].skill : 'defence';
     const bonuses = family ? workshopStats(family, slot, wear)
       : [{ defence: 1 }, { defence: 3 }, { hp: 1 }][i];
+    // A light wreath keeps the boss perk without overtaking the level 120 Starhide coif.
+    if (key === 'holly' && slot === 'head') bonuses.defence = 25;
     if (family) bonuses[perk] = 1 + Math.floor(wear / 125) + (perk === 'critDmg' ? 1 : 0);
     CHRISTMAS_GEAR[id] = {
       name: [hat, outfit, jewellery][i], icon: icons[slot], sidegrade: true, christmas: key,

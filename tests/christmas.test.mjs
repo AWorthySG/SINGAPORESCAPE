@@ -13,6 +13,7 @@ import { ITEMS } from '../src/data/items.js';
 import { xpForLevel, maxXpFor } from '../src/data/xp.js';
 import { Game } from '../src/game/game.js';
 import { reworkGear } from '../src/game/fieldwork.js';
+import { effectiveRating } from '../src/game/gear.js';
 import { openWelcomeSack, unwrapChristmasGift, SANTA_SACK } from '../src/game/christmas.js';
 import { nextJob } from '../src/game/autoprocess.js';
 import { UI } from '../src/ui/ui.js';
@@ -89,6 +90,15 @@ test('all 72 Christmas designs can be made at their unlock and reworked back and
     assert.equal(bag.countQ(kit, 'epic'), 1);
     assert.ok(reworkGear(game, kit, 'epic'));
     assert.equal(bag.countQ(id, 'epic'), 1);
+  }
+});
+
+test('the Holly wreath keeps its boss perk between the Dragonhide and Starhide upgrades', () => {
+  const score = id => effectiveRating(id, {}, 'ranged');
+  for (const id of ['christmas_holly_head', fieldGearId('christmas_holly_head')]) {
+    assert.ok(ITEMS[id].equip.bonuses.bossDmg > 0);
+    assert.ok(score(id) > score('dragonhide_coif'));
+    assert.ok(score(id) < score('starhide_coif'));
   }
 });
 
