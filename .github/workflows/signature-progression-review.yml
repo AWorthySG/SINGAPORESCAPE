@@ -1,0 +1,17 @@
+name: Review signature progression and character reset
+on:
+  push:
+    branches: [codex/signature-progression]
+permissions:
+  contents: read
+jobs:
+  progression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/signature-*.test.mjs tests/encounter-loot-audit.test.mjs tests/ascended.test.mjs
