@@ -6,6 +6,12 @@ import { EQUIP_SLOTS } from './equipment.js';
 export const TROPHY_COST = 3;
 export const TROPHY_CLEARS_PER_CREDIT = 15;
 
+// Only an opted-in fight that actually scaled up counts for extra progress.
+// Use the locked challenge level, even if the player levels up mid-fight.
+export function trophyClearValue(level, rematchLevel) {
+  return level > 0 && rematchLevel >= 2 * level ? 3 : 1;
+}
+
 let pools;
 export function trophyPool(boss) {
   if (!pools) pools = new Map(ALL_BOSS_IDS.map((id) => {
@@ -65,12 +71,15 @@ export function recordTrophyClear(game, npc) {
   if (!game.world.npcSpawns.some((spawn) => spawn.npcId === boss && spawn.x === npc.spawnX && spawn.y === npc.spawnY)) return false;
   const state = trophyState(game, boss);
   if (!state || state.credit >= Number.MAX_SAFE_INTEGER) return false;
-  state.huntClears = (state.huntClears || 0) + 1;
+  const progress = trophyClearValue(npc.def.level, npc._bossRematchLevel && npc.def.scaledTo);
+  state.huntClears = (state.huntClears || 0) + progress;
   if (state.huntClears >= TROPHY_CLEARS_PER_CREDIT) {
-    delete state.huntClears;
+    state.huntClears -= TROPHY_CLEARS_PER_CREDIT;
+    if (!state.huntClears) delete state.huntClears;
     state.credit++;
     if (state.credit === TROPHY_COST) game.msg(`${getNpc(boss).name}: your chosen trophy is ready in the Collection log.`, 'level');
   }
+  if (progress > 1) game.msg(`${getNpc(boss).name} rematch counts as ${progress} clears towards your chosen trophy.`, 'game');
   game.saveSoon = true;
   game.bus.emit('trophyExchange', boss);
   return true;
