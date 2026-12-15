@@ -3749,10 +3749,11 @@ export class Game {
   /** Weapon and spell timing after haste, for armour and boss matchups. */
   rawAttackInterval(spell = null, mode = this.combatMode(), base = this.baseAttackInterval(spell, mode)) {
     // A class buff's attack speed and Agility's speed bonus, on top of gear.
-    return base * (this.equipment.hasteMult?.() ?? 1) * 100 / (100 + this.buffMod('haste')) * 100 / (100 + this.agilityAttackSpeed())
-      * 100 / (100 + (this.attrs?.dex || 0) * SPEED_PER_DEX)   // Dexterity
-      / (1 + (this.perkMods().haste || 0))   // a haste brew (Herblore)
-      * 100 / (100 + Ench.glyphMod(this, 'gale'));   // Gale glyphs (enchanting.js)
+    const speed = (1 + this.buffMod('haste') / 100) * (1 + this.agilityAttackSpeed() / 100)
+      * (1 + (this.attrs?.dex || 0) * SPEED_PER_DEX / 100)
+      * (1 + (this.perkMods().haste || 0))
+      * (1 + Ench.glyphMod(this, 'gale') / 100);
+    return base * (this.equipment.hasteMult?.() ?? 1) / speed;
   }
 
   /** Actual player attack interval, in combat beats. */

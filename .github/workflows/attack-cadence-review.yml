@@ -5,6 +5,27 @@ on:
 permissions:
   contents: read
 jobs:
+  firing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/auto-firing.test.mjs
+  targeting:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/ranged-auto.test.mjs tests/autotargets.test.mjs
+      - run: node --test --test-name-pattern='biter|flip-flop|half-beaten|Normal monsters first|new attacker|hold their ground|chase route|safe approach|melee dodge|selected monster type|skipped attacker|across water' tests/autobattle-smooth.test.mjs
   cadence:
     runs-on: ubuntu-latest
     steps:
