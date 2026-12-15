@@ -212,3 +212,29 @@ test('the bag, bank and shops draw the marks, and the comparison offers a one-ta
   assert.match(compare, /const mark = gearMarker\(ui\.game\)\(id, data\.quality\) \|\| '';/, 'its badge is the bag\'s');
   assert.match(ui, /this\.scheduleInventory\(\);   \/\/ the ▲ \/ ▼ on gear follow the purpose/, 'picking a purpose redraws the marks');
 });
+
+test('a Lantern hood and two ring choices lead to one stable Equip best outfit', () => {
+  const g = newGame('rogue', 90);
+  const fixed = {
+    cape: ['fieldwork_warlord_cape_kit'], amulet: ['monsoon_sorghum_tusk_amulet'],
+    weapon: ['sig_bakau_mud_lobster', 'epic'], shield: ['fieldwork_obsidian_dagger_kit', 'epic'],
+    body: ['dragon_scout_jerkin'], legs: ['dragon_scout_breeches', 'epic'],
+    hands: ['obsidian_scout_gloves'], feet: ['fieldwork_rune_scout_boots_kit'],
+  };
+  for (const [slot, copy] of Object.entries(fixed)) g.equipment.set(slot, ...copy);
+  const heads = ['fieldwork_lantern_kite_head_kit', 'fieldwork_rune_scout_hood_kit'];
+  const rings = ['fieldwork_orchid_ring_kit', 'monsoon_sunwheel_stag_ring'];
+  const choices = new Set();
+  for (const i of [0, 1]) {
+    g.inventory.clear();
+    g.equipment.set('head', heads[i], 'epic');
+    g.equipment.set('ring', rings[i], i ? null : 'epic');
+    g.inventory.add(heads[1 - i], 1, 'epic');
+    g.inventory.add(rings[1 - i], 1, i ? 'epic' : null);
+    g.equipBest();
+    choices.add([g.equipment.get('head'), g.equipment.get('ring')].join('/'));
+    assert.equal(g.equipBest(), 0, 'another press should leave both pieces in place');
+    assert.equal(upgradeSlots(g, 'general').size, 0);
+  }
+  assert.equal(choices.size, 1);
+});
