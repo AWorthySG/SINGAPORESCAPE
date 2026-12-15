@@ -2,6 +2,18 @@
 
 The service snapshot is **15 December 2026**. The game includes **146 operating MRT stations** and **49 additional preview locations**. Each interchange has one entrance, one neighbourhood and a badge for each MRT service. The 174 operating codes include shared stations. The totals exclude local game links, LRT-only stops and ferry terminals.
 
+## Streets and landmarks
+
+Each illustration picks out a recognisable sight, activity or historic detail from the area. The game brings these closer to the station for visibility. The green signs name a local road or approach. They do not give walking directions. The Places entry identifies the pictured landmark.
+
+The following notes group the illustrations by line. Each interchange appears once, under the service used for its main design.
+
+- [North–South and North East](rail-north.md)
+- [East–West, the airport branch and Yew Tee Village](rail-east-west.md)
+- [Circle and Downtown](rail-central.md)
+- [Thomson–East Coast and Upper Bukit Timah](rail-thomson.md)
+- [Jurong Region and Cross Island](rail-future.md)
+
 ## Operating stops
 
 The [LTA system map dated 13 July 2026](<https://www.lta.gov.sg/content/dam/ltagov/getting_around/public_transport/rail_network/image/SM_EN_(Ver130726)_CCL6.pdf>) gives the numbered codes below. The [station-by-station index](https://en.wikipedia.org/wiki/List_of_Singapore_MRT_stations) lists 146 open stations by name. [Circle Line Stage 6](https://www.lta.gov.sg/content/ltagov/en/upcoming_projects/rail_expansion/circle_line_6.html) opened on 12 July 2026. It added Keppel, Cantonment and Prince Edward Road. The map shows Marina Bay as CC33 and Bayfront as CC34. The directory also recognises their earlier CE2 and CE1 codes.
