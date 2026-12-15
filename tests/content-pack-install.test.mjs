@@ -45,6 +45,7 @@ function browser(t) {
         const entries = stores.get(name);
         return {
           put: async (key, response) => entries.set(href(key), response.clone()),
+          delete: async (key) => entries.delete(href(key)),
           keys: async () => [...entries.keys()].map((url) => ({ url })),
         };
       },
@@ -91,7 +92,8 @@ test('two pack downloads populate four canonical media URLs and report file and 
   const status = await installContentPack({ onProgress: (p) => progress.push(p) });
   assert.deepEqual(requests.slice().sort(), [manifestURL, ...pack.downloads.keys()].sort());
   await checkInstalled(site, pack);
-  const totals = { files: pack.media.length, bytes: pack.manifest.bytes };
+  // A release without a core split reports no core bytes, and a first install reuses nothing.
+  const totals = { files: pack.media.length, bytes: pack.manifest.bytes, coreDone: 0, coreBytes: 0, reusedBytes: 0 };
   assert.deepEqual(progress[0], { ...totals, filesDone: 0, bytesDone: 0 });
   assert.deepEqual(progress.at(-1), { ...totals, filesDone: totals.files, bytesDone: totals.bytes });
   assert.ok(progress.some((p) => p.filesDone > 0 && p.filesDone < totals.files));
@@ -214,4 +216,38 @@ test('cancelling an update after caching starts preserves the previous version',
     onProgress: ({ filesDone }) => { if (filesDone > 0) controller.abort(); },
   }), { name: 'AbortError' });
   await checkInstalled(site, original);
+});
+
+test('a light device holds its automatic install while the player fights, then finishes', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const site = browser(t);
+  let fighting = true, checks = 0;
+  const quiet = () => { checks++; return !fighting; };
+  let done = false;
+  const install = installContentPack({ automatic: true, game: {}, quiet }).then((status) => { done = true; return status; });
+  for (let i = 0; i < 10; i++) {
+    await new Promise(setImmediate);
+    t.mock.timers.tick(1000);
+  }
+  assert.deepEqual(site.requests, [], 'nothing is fetched during the fight');
+  assert.ok(checks >= 5 && !done);
+  fighting = false;
+  for (let i = 0; i < 200 && !done; i++) {
+    await new Promise(setImmediate);
+    t.mock.timers.tick(1000);
+  }
+  await install;
+  await checkInstalled(site, site.pack);
+  // Without a quiet test (a computer), an automatic install never waits on a fight.
+  checks = 0;
+  fighting = true;
+  site.pack = release(9);
+  done = false;
+  const desktop = installContentPack({ automatic: true, game: {} }).then(() => { done = true; });
+  for (let i = 0; i < 200 && !done; i++) {
+    await new Promise(setImmediate);
+    t.mock.timers.tick(100);
+  }
+  await desktop;
+  assert.equal(checks, 0);
 });

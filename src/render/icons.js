@@ -1386,6 +1386,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
    *  row nears the screen, and decoded off the main thread, so opening the
    *  window doesn't wait on every picture in it. Vector icons pass through. */
   export const lazyIcon = (html) => html.replace(/^(<span class="(?:aworthy-icon|rod-item-icon)"[^>]*>)?<img /, '$1<img loading="lazy" decoding="async" ');
+  /** Every picture in a hidden panel's markup (the Journal, Blessings): a lazy
+   *  image in a closed tab is not fetched, so the tab costs nothing until it
+   *  opens. On-screen HUD icons stay eager; don't pass them through this. */
+  export const lazyIcons = (html) => html.replace(/<img (?![^>]*\bloading=)/g, '<img loading="lazy" decoding="async" ');
   // Metal-tier items without stickers of their own can borrow another sticker,
   // tinted towards their metal's colour (BORROW), and single items can borrow
   // one as-is (BORROW_ID) until their art arrives.

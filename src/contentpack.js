@@ -224,10 +224,20 @@ function districtQueue(plan, game) {
 // Give visible scenery, travel previews and input the first turn. The clock
 // here is independent of game ticks, which stop in an idle or hidden tab.
 // Keep a finite timeout so a long battle never starves an automatic update.
-function packPacer(game) {
+// A light device (settingsui.js packDefaults) passes `quiet`: it holds each
+// next part while the player fights, checking once a second, for at most
+// QUIET_HOLD_MS, so a long auto battle still moves on a part at a time.
+const QUIET_POLL_MS = 1000, QUIET_HOLD_MS = 120_000;
+function packPacer(game, quiet) {
   let zone, nextSlice = 0;
   return async (signal, newPart = false) => {
     stopIfAborted(signal);
+    if (newPart && quiet) {
+      for (const until = performance.now() + QUIET_HOLD_MS; !quiet() && performance.now() < until;) {
+        await new Promise((done) => setTimeout(done, QUIET_POLL_MS));
+        stopIfAborted(signal);
+      }
+    }
     const now = performance.now(), entering = zone !== game.currentZoneName;
     if (!newPart && !entering && now < nextSlice) return;
     zone = game.currentZoneName;
@@ -410,14 +420,14 @@ function selectPack(manifest, tier) {
   manifest.files = manifest.files.slice(0, files);
 }
 
-export function installContentPack({ tier = 'full', signal, onProgress, automatic = false, expectedVersion, game } = {}) {
+export function installContentPack({ tier = 'full', signal, onProgress, automatic = false, expectedVersion, game, quiet } = {}) {
   return writePack(signal, async (storage, scope, locked) => {
     if (!['core', 'world', 'full'].includes(tier)) throw new Error('Unknown graphics pack.');
     const previous = await installedRecord(storage, scope);
     const same = (previous?.tier || 'full') === tier;
     // Another tab may have finished this very update while we waited for its lock.
     if (same && expectedVersion && previous?.version === expectedVersion) return status(true, previous);
-    const pace = automatic && game ? packPacer(game) : null;
+    const pace = automatic && game ? packPacer(game, quiet) : null;
     if (pace) await pace(signal, true);
     const manifest = await fetchManifest(scope, signal, pace);
     if (expectedVersion && manifest.version !== expectedVersion) {

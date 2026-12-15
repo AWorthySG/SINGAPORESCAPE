@@ -306,6 +306,26 @@ test('Faith charge and Burst states update the stable Blessings controls', () =>
   assert.equal(parts['.prayer-grid'].innerHTML, undefined, 'Faith never redraws the catalogue');
 });
 
+test('a closed Blessings tab leaves its icons to load when it opens', () => {
+  const node = () => ({ textContent: '', style: {}, attrs: new Map(),
+    getAttribute(name) { return this.attrs.get(name); }, setAttribute(name, value) { this.attrs.set(name, value); },
+    querySelector: () => null, classList: { toggle() {} } });
+  const parts = Object.fromEntries(['.bl-loadout', '.prayer-grid', '.bl-burst-details', '.bl-faith-text', '.bl-faith-state', '.bl-faith-bar', '.bl-faith-bar i', '.bl-burst'].map((selector) => [selector, node()]));
+  let html = '', hidden = true;
+  const g = newGame(99), panel = { querySelector: (selector) => parts[selector], set innerHTML(value) { html = value; } };
+  const ui = { game: g, el: { prayerPanel: panel }, _panelHidden: () => hidden };
+  renderBlessingsPanel(ui);
+  const tags = html.match(/<img [^>]*>/g) || [];
+  assert.ok(tags.length >= PRAYERS.length, `every blessing has a picture (${tags.length})`);
+  assert.ok(tags.every((tag) => /loading="lazy"/.test(tag)), 'a closed tab fetches none of them');
+  hidden = false;
+  g.toggleBlessing('superhuman');
+  renderBlessingsPanel(ui);
+  const redrawn = parts['.prayer-grid'].innerHTML + parts['.bl-loadout'].innerHTML;
+  assert.match(redrawn, /<img /);
+  assert.doesNotMatch(redrawn, /loading="lazy"/, 'an open tab redraws its icons at once');
+});
+
 test('blessings of the same type stack when the slots allow: the strongest in full, the rest at a share, capped', () => {
   assert.equal(STACK_SHARE, 0.75);
   assert.equal(STACK_CAP, 1);
