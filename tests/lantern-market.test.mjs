@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { LANTERN_COLLECTIONS, LANTERN_GEAR, LANTERN_GOODS, LANTERN_PATCHES, LANTERN_RECIPES } from '../src/data/lanternMarket.js';
+import { CLASSES, canWear } from '../src/data/classes.js';
+import { searchArticles } from '../src/data/compendium.js';
+import { compendiumArticleHTML } from '../src/ui/compendiumui.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { fieldGearId, FIELDWORK_COST } from '../src/data/fieldMaterials.js';
 import { ITEMS } from '../src/data/items.js';
@@ -119,5 +122,72 @@ test('all 72 market designs can be made at their unlock and reworked back and fo
     assert.equal(bag.countQ(kit, 'epic'), 1);
     assert.ok(reworkGear(game, kit, 'epic'));
     assert.equal(bag.countQ(id, 'epic'), 1);
+  }
+});
+
+test('all classes can make the starter mantle and each piece has a class that can wear it', () => {
+  const [first] = LANTERN_COLLECTIONS;
+  const mantle = first.gear[1];
+  assert.ok(CLASSES.every(c => canWear(c.id, mantle)));
+  assert.deepEqual(ITEMS[mantle].equip.req, { defence: 15 });
+  const recipe = CRAFT.find(r => r.result === mantle);
+  assert.deepEqual(recipe.inputs, [
+    { id: 'iron_bar', qty: 1 }, { id: first.fibre, qty: 3 }, { id: first.paper, qty: 2 },
+  ]);
+  for (const id of gear) {
+    assert.ok(CLASSES.some(c => canWear(c.id, id)), id);
+    for (const c of CLASSES) assert.equal(canWear(c.id, id), canWear(c.id, fieldGearId(id)), id);
+  }
+});
+
+test('the Compendium lists all 288 illustrations as item links and indexes their names', () => {
+  const html = compendiumArticleHTML('lantern-market');
+  assert.equal(html.match(/class="cp-collection"/g).length, 24);
+  for (const id of market) {
+    assert.ok(html.includes(`data-ency="item:${id}"`), id);
+    assert.ok(html.includes('item-' + id + '.webp'), id);
+  }
+  for (const term of ['moon rabbit slippers', 'otter puppet', 'eclipse fig tree', 'pineapple mitts · fieldwork']) {
+    assert.ok(searchArticles(term).some(hit => hit.article.id === 'lantern-market'), term);
+  }
+});
+
+test('every market item and plant has a dedicated lossless illustration', () => {
+  const read = path => readFileSync(new URL('../' + path, import.meta.url));
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+  const painted = new Map();
+  function illustration(src, path, size) {
+    assert.equal(src?.split('?')[0], path);
+    const data = read(path);
+    assert.equal(data.toString('ascii', 12, 16), 'VP8L', path);
+    const wh = data.readUInt32LE(21);
+    assert.deepEqual([1 + (wh & 0x3fff), 1 + ((wh >> 14) & 0x3fff)], [size, size], path);
+    const key = hash(data);
+    assert.ok(!painted.has(key), path + ' duplicates ' + painted.get(key));
+    painted.set(key, path);
+  }
+  for (const id of market) {
+    assert.ok(!ITEMS[id].artFrom, id);
+    assert.ok(itemIconSVG(id).includes('item-' + id + '.webp'), id);
+    illustration(itemArtSrc(id), 'assets/icons/item-' + id + '.webp', 160);
+  }
+  const previous = globalThis.Image;
+  globalThis.Image = class { complete = true; naturalWidth = 320; naturalHeight = 320; };
+  try {
+    for (const { objId } of LANTERN_PATCHES) {
+      const box = worldArtBox({ objId, def: OBJECTS[objId], x: 12, y: 20 });
+      illustration(box?.img.src, 'assets/world/obj-' + objId + '.webp', 320);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.Image;
+    else globalThis.Image = previous;
+  }
+  for (const dir of ['assets/icons/', 'assets/world/']) {
+    for (const name of readdirSync(new URL('../' + dir, import.meta.url))) {
+      if (!name.endsWith('.webp')) continue;
+      const path = dir + name;
+      const original = painted.get(hash(read(path)));
+      if (original) assert.equal(original, path);
+    }
   }
 });

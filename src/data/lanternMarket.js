@@ -16,7 +16,7 @@ const stalls = [
   ['koi', 58, 'Coral kumquat grove', 454, 134, 'Coral kumquat', 'Kumquat peel ribbon',
     'Koi streamer', 'Koi pitcher', 'Kumquat pearl tea', 'Kumquat fish kueh', 'monsoon_sago_pearls'],
   ['orchid', 68, 'Vanilla orchid trellis', 44, 143, 'Golden vanilla pod', 'Vanilla vine',
-    'Orchid corsage', 'Orchid bowl', 'Vanilla teh tarik', 'Vanilla putu kueh', 'fresh_milk'],
+    'Orchid corsage', 'Orchid bowl', 'Vanilla teh tarik', 'Vanilla putu kueh', 'condensed_milk'],
   ['windmill', 80, 'Roselle hedge', 181, 47, 'Rosy hibiscus', 'Hibiscus bast',
     'Windmill spinner', 'Windmill teapot', 'Roselle spritz', 'Roselle pinwheel kueh', 'sugarcane'],
   ['bamboo', 89, 'Sweet bamboo clump', 119, 149, 'Tender bamboo shoot', 'Bamboo strips',
@@ -57,55 +57,55 @@ const stalls = [
     'Eclipse wheel', 'Eclipse pot', 'Eclipse fig black tea', 'Eclipse fig kueh bangkit', 'tea_leaves'],
 ];
 
-// Combat level, armour family, second slot, speciality, three designs and maker’s mark.
+// Combat level, armour family, second slot, jewel slot, speciality, three designs and maker’s mark.
 const designs = {
-  lantern: [15, 'dancewear', 'cape', 'mobDmg', 'Lantern Festival hat', 'Red Lantern mantle', 'Lantern Star ring',
+  lantern: [15, 'dancewear', 'cape', 'ring', 'mobDmg', 'Lantern Festival hat', 'Red Lantern mantle', 'Lantern Star ring',
     'The ribs of a red lantern cast long shadows across the market.'],
-  kingfisher: [25, 'hide', 'feet', 'critDmg', 'Kingfisher crest', 'Riverflash boots', 'Riverflash pendant',
+  kingfisher: [25, 'hide', 'feet', 'amulet', 'critDmg', 'Kingfisher crest', 'Riverflash boots', 'Riverflash pendant',
     'A flash of blue marks the instant a kingfisher breaks the water.'],
-  kite: [38, 'leather', 'hands', 'bossDmg', 'Swallowtail Kite hood', 'Wau Kite gauntlets', 'Ribbon Kite band',
+  kite: [38, 'leather', 'hands', 'ring', 'bossDmg', 'Swallowtail Kite hood', 'Wau Kite gauntlets', 'Ribbon Kite band',
     'Twin ribbons twist like kite tails in a sea breeze.'],
-  koi: [56, 'plate', 'body', 'mobDmg', 'Koi helm', 'Golden Koi cuirass', 'Koi Wave necklace',
+  koi: [56, 'plate', 'body', 'amulet', 'mobDmg', 'Koi helm', 'Golden Koi cuirass', 'Koi Wave necklace',
     'Scales catch the light like a koi turning just below the surface.'],
-  orchid: [65, 'robes', 'legs', 'critDmg', 'Orchid fascinator', 'Vanda greaves', 'Vanda Bloom ring',
+  orchid: [65, 'robes', 'legs', 'ring', 'critDmg', 'Orchid fascinator', 'Vanda greaves', 'Vanda Bloom ring',
     'The Vanda petals hold a single drop of dew all day.'],
-  windmill: [78, 'dancewear', 'shield', 'bossDmg', 'Windmill cap', 'Pinwheel shield', 'Four Sails amulet',
+  windmill: [78, 'dancewear', 'shield', 'amulet', 'bossDmg', 'Windmill cap', 'Pinwheel shield', 'Four Sails amulet',
     'Four bright sails turn at the slightest breath.'],
-  bamboo: [87, 'leather', 'feet', 'mobDmg', 'Bamboo kasa', 'Bamboo Grove boots', 'Bamboo Knot ring',
+  bamboo: [87, 'leather', 'feet', 'ring', 'mobDmg', 'Bamboo kasa', 'Bamboo Grove boots', 'Bamboo Knot ring',
     'Every joint bends just enough to spring back into shape.'],
-  ferry: [98, 'plate', 'cape', 'critDmg', 'Ferry skipper cap', 'Strait Ferry cloak', 'Harbour Crossing pendant',
+  ferry: [98, 'plate', 'cape', 'amulet', 'critDmg', 'Ferry skipper cap', 'Strait Ferry cloak', 'Harbour Crossing pendant',
     'The harbour lights line up when the ferry is homeward bound.'],
-  butterfly: [115, 'robes', 'body', 'bossDmg', 'Butterfly veil', 'Glasswing vest', 'Glasswing ring',
+  butterfly: [115, 'robes', 'body', 'ring', 'bossDmg', 'Butterfly veil', 'Glasswing vest', 'Glasswing ring',
     'Windowpane wings scatter rainbows across the tea counter.'],
-  pineapple: [140, 'hide', 'hands', 'mobDmg', 'Pineapple crown', 'Pineapple mitts', 'Golden Pineapple pendant',
+  pineapple: [140, 'hide', 'hands', 'amulet', 'mobDmg', 'Pineapple crown', 'Pineapple mitts', 'Golden Pineapple pendant',
     'A hidden spiral follows the diamonds up to the crown.'],
-  shophouse: [155, 'plate', 'shield', 'critDmg', 'Shophouse headdress', 'Peranakan Shutter shield', 'Painted Shutters ring',
+  shophouse: [155, 'plate', 'shield', 'ring', 'critDmg', 'Shophouse headdress', 'Peranakan Shutter shield', 'Painted Shutters ring',
     'The shutters match the upstairs windows over the old bakery.'],
-  hornbill: [175, 'hide', 'legs', 'bossDmg', 'Great Hornbill helm', 'Hornbill tassets', 'Hornbill amulet',
+  hornbill: [175, 'hide', 'legs', 'amulet', 'bossDmg', 'Great Hornbill helm', 'Hornbill tassets', 'Hornbill amulet',
     'A hornbill calls twice from the canopy when the casque shines.'],
-  lotus: [195, 'dancewear', 'cape', 'critDmg', 'Lotus tiara', 'Lotus Petal cape', 'Lotus Pool ring',
+  lotus: [195, 'dancewear', 'cape', 'ring', 'critDmg', 'Lotus tiara', 'Lotus Petal cape', 'Lotus Pool ring',
     'The petals unfold at sunrise and shed every bead of rain.'],
-  thunder: [215, 'plate', 'feet', 'bossDmg', 'Thunder helm', 'Stormstep sabatons', 'Thunderhead amulet',
+  thunder: [215, 'plate', 'feet', 'amulet', 'bossDmg', 'Thunder helm', 'Stormstep sabatons', 'Thunderhead amulet',
     'A roll of thunder follows each spark in the metal.'],
-  seashell: [238, 'robes', 'hands', 'mobDmg', 'Seashell comb', 'Scallop gloves', 'Pearl Scallop ring',
+  seashell: [238, 'robes', 'hands', 'ring', 'mobDmg', 'Seashell comb', 'Scallop gloves', 'Pearl Scallop ring',
     'The ridges carry the sound of a receding wave.'],
-  otter: [260, 'leather', 'body', 'bossDmg', 'Otter hood', 'Raft Otter jerkin', 'Otter Pearl pendant',
+  otter: [260, 'leather', 'body', 'amulet', 'bossDmg', 'Otter hood', 'Raft Otter jerkin', 'Otter Pearl pendant',
     'A trail of little wet paw prints leads to a missing pearl.'],
-  compass: [280, 'hide', 'legs', 'critDmg', 'Compass circlet', 'Wayfinder greaves', 'North Star band',
+  compass: [280, 'hide', 'legs', 'ring', 'critDmg', 'Compass circlet', 'Wayfinder greaves', 'North Star band',
     'One point always glints brighter towards the north.'],
-  fox: [310, 'leather', 'shield', 'mobDmg', 'Fox mask', 'Fox Mask shield', 'Red Fox amulet',
+  fox: [310, 'leather', 'shield', 'amulet', 'mobDmg', 'Fox mask', 'Fox Mask shield', 'Red Fox amulet',
     'A russet tail vanishes around the corner of the last stall.'],
-  rabbit: [355, 'dancewear', 'feet', 'critDmg', 'Moon Rabbit cap', 'Moon Rabbit slippers', 'Crescent Hare ring',
+  rabbit: [355, 'dancewear', 'feet', 'ring', 'critDmg', 'Moon Rabbit cap', 'Moon Rabbit slippers', 'Crescent Hare ring',
     'Long ears tilt towards the sound of a mortar pounding rice.'],
-  sunbird: [410, 'hide', 'cape', 'mobDmg', 'Sunbird coronet', 'Sunbird train', 'Sunbird pendant',
+  sunbird: [410, 'hide', 'cape', 'amulet', 'mobDmg', 'Sunbird coronet', 'Sunbird train', 'Sunbird pendant',
     'The feathers change colour as a sunbird darts between blossoms.'],
-  firefly: [510, 'leather', 'body', 'bossDmg', 'Firefly hood', 'Firefly harness', 'Glowbug ring',
+  firefly: [510, 'leather', 'body', 'ring', 'bossDmg', 'Firefly hood', 'Firefly harness', 'Glowbug ring',
     'Tiny lights blink in time with the fireflies along the river.'],
-  phoenix: [640, 'dancewear', 'hands', 'critDmg', 'Phoenix plume', 'Phoenix talons', 'Firebird necklace',
+  phoenix: [640, 'dancewear', 'hands', 'amulet', 'critDmg', 'Phoenix plume', 'Phoenix talons', 'Firebird necklace',
     'At dusk a single hot ember opens into a fan of feathers.'],
-  qilin: [740, 'plate', 'shield', 'bossDmg', 'Qilin antlers', 'Qilin aegis', 'Qilin signet',
+  qilin: [740, 'plate', 'shield', 'ring', 'bossDmg', 'Qilin antlers', 'Qilin aegis', 'Qilin signet',
     'The parade stops for a qilin stepping carefully over the grass.'],
-  eclipse: [880, 'robes', 'legs', 'mobDmg', 'Eclipse halo', 'Eclipse legguards', 'Solar Corona amulet',
+  eclipse: [880, 'robes', 'legs', 'amulet', 'mobDmg', 'Eclipse halo', 'Eclipse legguards', 'Solar Corona amulet',
     'A ring of light hangs in the sky long after the moon has passed.'],
 };
 
@@ -114,8 +114,8 @@ export const LANTERN_GEAR = {};
 export const LANTERN_PATCHES = [];
 export const LANTERN_RECIPES = { papermaking: [], pottery: [], tea_blending: [], kueh_making: [] };
 
-function makeDesigns(key, jewel) {
-  const [level, family, second, perk, headName, secondName, jewelName, detail] = designs[key];
+function makeDesigns(key) {
+  const [level, family, second, jewel, perk, headName, secondName, jewelName, detail] = designs[key];
   const names = [headName, secondName, jewelName];
   return ['head', second, jewel].map((slot, i) => {
     const id = `lantern_${key}_${slot}`;
@@ -126,7 +126,7 @@ function makeDesigns(key, jewel) {
     const equip = { slot, bonuses, req: { [skill]: level }, combatLevel: level };
     if (kit[slot]) equip.family = family;
     LANTERN_GEAR[id] = {
-      name: names[i], icon: icons[slot], value: 2 * level * level, sidegrade: true,
+      name: names[i], icon: icons[slot], value: 2 * level * level, sidegrade: true, lanternMarket: key,
       examine: `${detail} Made at the crafting table from Lantern Market goods.`, equip,
     };
     return id;
@@ -137,7 +137,7 @@ export const LANTERN_COLLECTIONS = stalls.map(([key, tier, name, x, y, fruit, th
   const level = resourceLevel(tier);
   const { xp, value, heal, healPct, clay, batch, glaze } = tradeRewards(tier);
   const base = 'lantern_' + key + '_';
-  const gear = makeDesigns(key, index % 2 ? 'amulet' : 'ring');
+  const gear = makeDesigns(key);
   const ingredient = (name, icon, price, examine) => ({
     name, icon, value: Math.round(value * price), stackable: true, tags: ['ingredient'], examine,
   });
@@ -150,8 +150,8 @@ export const LANTERN_COLLECTIONS = stalls.map(([key, tier, name, x, y, fruit, th
   LANTERN_GOODS[fibre] = ingredient(thread, '🧵', .88, `Take this to the paper press or pottery wheel. Save some for the ${LANTERN_GEAR[gear[0]].name.toLowerCase()}.`);
   LANTERN_GOODS[paper] = ingredient(fold, '📜', 1.08, `Pressed from ${thread.toLowerCase()}. A pattern for the ${LANTERN_GEAR[gear[1]].name.toLowerCase()} or a wrapper for ${sweet.toLowerCase()}.`);
   LANTERN_GOODS[pottery] = ingredient(vessel, '🏺', 1.26, `Use at the tea counter or cut the glazed clay into a setting for the ${LANTERN_GEAR[gear[2]].name.toLowerCase()}.`);
-  LANTERN_GOODS[tea] = { ...serving(brew, '🍵', 1.8, `A market blend of ${fruit.toLowerCase()}, served from a ${vessel.toLowerCase()}.`), drink: true };
-  LANTERN_GOODS[kueh] = serving(sweet, '🍥', 1.47, `Coconut and ${fruit.toLowerCase()} tucked into a ${fold.toLowerCase()} wrapper.`);
+  LANTERN_GOODS[tea] = { ...serving(brew, '🍵', 1.8, `The ${vessel.toLowerCase()} brings out the aroma of ${fruit.toLowerCase()}.`), drink: true };
+  LANTERN_GOODS[kueh] = serving(sweet, '🍥', 1.47, `Rice, coconut and ${fruit.toLowerCase()} in a little paper parcel.`);
 
   const patch = {
     objId: base + 'patch', name, label: name.split(' ').slice(0, -1).join(' '),

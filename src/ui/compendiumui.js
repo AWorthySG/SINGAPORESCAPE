@@ -8,7 +8,7 @@
 // on the shared modal body, and the page builders can run in the tests
 // without a DOM.
 import { REGION_LINES } from '../data/regionQuests.js';
-import { tabIconSVG, playIconHTML } from '../render/icons.js';
+import { itemIconSVG, lazyIcon, tabIconSVG, playIconHTML } from '../render/icons.js';
 import { findLinks } from '../game/encyclopedia.js';
 import {
   CHAPTERS, ARTICLE_BY_ID, CHAPTER_BY_ID, articleBlocks, relatedOf, searchArticles,
@@ -50,6 +50,14 @@ const debuffArtHTML = (src) => `<img class="cp-debuff-art" src="${esc(src)}" wid
 export function blockHTML(b) {
   if (typeof b === 'string') return `<p>${markupHTML(b)}</p>`;
   if (b.heading) return `<h4 class="cp-section-heading">${esc(b.heading)}</h4>`;
+  if (b.collection) {
+    const { title, open, preview, gather, craft } = b.collection;
+    const cells = b.list.map(({ id, text }) =>
+      `<button type="button" data-ency="item:${esc(id)}">${lazyIcon(itemIconSVG(id, 52))}<span>${esc(text)}</span></button>`);
+    return `<details class="cp-collection"${open ? ' open' : ''}><summary>${lazyIcon(itemIconSVG(preview, 42))}` +
+      `<span><b>${esc(title)}</b><small>Foraging ${esc(gather)} · Crafting ${esc(craft)}</small></span></summary>` +
+      `<div class="cp-item-grid">${cells.join('')}</div></details>`;
+  }
   if (b.list) {
     const items = b.list.map((item) => typeof item === 'string'
       ? `<li>${markupHTML(item)}</li>`

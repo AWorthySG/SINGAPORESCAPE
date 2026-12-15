@@ -68,7 +68,8 @@ export function installLinks(ui) {
     ev.preventDefault();
     ev.stopPropagation();
     ui.hideContextMenu?.();
-    const linked = kind === 'skill' || (kind === 'item' && ui.modal?.kind !== 'codex');
+    // Preserve the open collection, scroll position and focused illustration.
+    const linked = kind === 'skill' || (kind === 'item' && (ui.modal?.kind !== 'codex' || t.closest('.cp-item-grid')));
     const back = linked && ui.el?.modalBody?.contains(t) ? ui.rememberModal?.(t) : undefined;
     const journal = questReturnTask(ui, t.closest('.journal-card[data-quest]'), t);
     const returnTask = journal || ui.modal?.returnTask;

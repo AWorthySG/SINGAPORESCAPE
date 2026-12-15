@@ -18,6 +18,9 @@
 // something is retuned) or matches a constant in the module named beside it.
 // Kept free of the DOM so the tests can check it headlessly.
 import { trainingBand } from './trainingBands.js';
+import { LANTERN_COLLECTIONS } from './lanternMarket.js';
+import { fieldGearId } from './fieldMaterials.js';
+import { CRAFT } from './crafting.js';
 import { MONSOON_BOSSES } from './monsoonHunts.js';
 import { MONSOON_COLLECTIONS, MONSOON_PATCHES } from './monsoonTrades.js';
 import { CLASS_TECHNIQUE_SHORTCUT, KEYBOARD_GROUPS } from './keyboard.js';
@@ -1490,7 +1493,24 @@ export const CHAPTERS = [
           () => ({ table: { head: ['Gather', 'Wild patch', 'Garden or pantry', 'Boss', 'Relic'], rows: MONSOON_BOSSES.map(({ id, name }, i) =>
             [num(MONSOON_COLLECTIONS[i].level), MONSOON_PATCHES[i * 2].name, MONSOON_PATCHES[i * 2 + 1].name, name, getItem('relic_' + id).name]) } }),
         ],
-        see: ['regions', 'bosses', 'encyclopedia'],
+        see: ['lantern-market', 'regions', 'bosses', 'encyclopedia'],
+      },
+      {
+        id: 'lantern-market', title: 'Lantern Market',
+        summary: 'Browse 24 collections and turn a single harvest into tea, kueh, paper crafts, pottery and gear.',
+        body: [
+          'Find **Cape gooseberry** in Resources. At Foraging 53, gather five berries and their husks. At Papermaking 53, press two husks with one paper reed to make three pleated paper lanterns.',
+          'Bring two lanterns, the three remaining husks, an iron bar and a chisel to the crafting table. Open **Lantern Market** and make a **Red Lantern mantle**. Every class can wear it at Defence 15. The table shows only gear your class can use.',
+          'For jewellery, fire your fibre into clay at the pottery wheel. Use the chisel at the crafting table to cut a setting from one piece. Take a spare to the tea counter and use a paper craft to wrap kueh at the steamer.',
+          { tip: 'Open a collection and tap an illustration for the item guide. The last three pieces show the fieldwork versions. Rework a piece in your backpack with two matching field finds to trade some power or defence for health.' },
+          ...LANTERN_COLLECTIONS.map(({ level, patch, pick, fibre, paper, pottery, tea, kueh, gear }, i) => () => ({
+            collection: { title: patch.name, open: !i, preview: gear[0], gather: num(level),
+              craft: num(CRAFT.find(r => r.result === gear[0]).level) },
+            list: [pick, fibre, paper, pottery, tea, kueh, ...gear, ...gear.map(fieldGearId)]
+              .map(id => ({ id, text: getItem(id).name })),
+          })),
+        ],
+        see: ['monsoon-trails', 'gear-tiers', 'encyclopedia'],
       },
       {
         id: 'mrt', title: 'The MRT',
@@ -1738,6 +1758,7 @@ export function linksIn(text) {
 function blockStrings(b) {
   if (typeof b === 'string') return [b];
   if (b.heading) return [b.heading];
+  if (b.collection) return [b.collection.title, ...b.list.map(item => item.text)];
   if (b.list) return b.list.map((item) => typeof item === 'string' ? item : item.text);
   if (b.tip) return [b.tip];
   if (b.keys) return b.keys.flat();
