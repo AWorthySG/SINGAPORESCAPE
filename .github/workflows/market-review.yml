@@ -1,0 +1,184 @@
+name: Singapore supermarket review
+on:
+  push:
+    branches: [codex/neighbourhood-supermarkets]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope:
+          - tests/mrt-network.test.mjs tests/mrt-directory.test.mjs
+          - tests/supermarkets.test.mjs tests/item-sources.test.mjs
+          - tests/districtscenery.test.mjs tests/district-view-cache.test.mjs
+          - tests/atlas.test.mjs tests/modulepreload.test.mjs tests/shortest-travel.test.mjs
+          - tests/baked-placements.test.mjs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test ${{ matrix.scope }}
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/build-site.mjs
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --prefix /tmp/advent --no-save --ignore-scripts playwright-core@1.53.2
+          PORT=8234 node serve.mjs &
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { chromium } from '/tmp/advent/node_modules/playwright-core/index.mjs';
+          import assert from 'node:assert/strict';
+          const css = readFileSync('index.html','utf8').match(/<link rel="stylesheet" href="styles\/[^>]+>/g).join('');
+          writeFileSync('board.html', '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'+css+'<div id="game-root"><div id="modal-overlay"><div id="modal-window"><div id="modal-title">MRT Network</div><div id="modal-body"></div></div></div></div>');
+          const browser=await chromium.launch({channel:'chrome',headless:true});
+          try {
+            for(const width of [360,1024]){
+              const page=await browser.newPage({viewport:{width,height:820}});
+              page.setDefaultTimeout(18000);
+              const errors=[];
+              page.on('console', m=>{if(m.text().startsWith('SCENES')) console.log(m.text())});
+              page.on('pageerror', e=>{ console.log('PAGE',String(e).slice(0,160)); errors.push(e.message) });
+              await page.goto('http://localhost:8234/board.html');
+              await page.evaluate(async()=>{
+                const {Game} = await import('./src/game/game.js');
+                const {mountMrtDirectory} = await import('./src/ui/mrtDirectory.js');
+                const {renderSingaporeAtlas,atlasDestination}=await import('./src/ui/atlas.js');
+                const {mapTravelWarning}=await import('./src/ui/terrainmap.js');
+                const body=document.getElementById('modal-body');
+                const game=window.game=new Game({layout:'singapore'});
+                game.chooseClass('rogue');
+                game.inventory.add('coins',10000);
+                window.directory=()=>mountMrtDirectory(body,game,null,s=>game.mrtFromMap(s.id),s=>mapTravelWarning(game,s));
+                window.atlas=()=>{
+                  body.replaceChildren();
+                  document.querySelector('#modal-title').textContent='World Map';
+                  document.getElementById('modal-window').classList.add('world-map-window');
+                  window.view=renderSingaporeAtlas(body,game.currentZoneName,{
+                    game, onTravel:t=>game.mrtFromMap(t.station.id),travelWarning:t=>mapTravelWarning(game,t),
+                    resolveDestination:p=>atlasDestination(p,game.world),still:()=>true
+                  });
+                };
+                const {UI}=await import('./src/ui/ui.js');
+                const ui=window.ui=Object.assign(Object.create(UI.prototype),{
+                  game,el:{modalBody:body},rememberModal:()=>null,closeModal(){ this.modal=null; },
+                  openModal(title,render){this._mapViewport?.destroy();this.modal={};document.getElementById('modal-title').textContent=title;body.replaceChildren();render(body);}
+                });
+                ui.openWorldMap();
+              });
+              const snap = async (name,scope) => {
+                const pic=(await scope.screenshot({type:'jpeg',quality:88})).toString('base64');
+                for (const [i,chunk] of pic.match(/.{1,6000}/g).entries()) console.log(name,chunk,i);
+              };
+              await page.waitForTimeout(500);
+              await page.locator('.wm-mrt').click();
+              await page.locator('.mrt-markets').click();
+              await page.locator('.mrt-search').fill('Sheng Siong');
+              await page.waitForTimeout(300);
+              console.log('OK',width,await page.locator('.mrt-count').innerText(),await page.evaluate(()=>[document.querySelector('#modal-body').clientWidth,document.querySelector('#modal-body').scrollWidth,game.foodCounters.filter(c=>c.branch).length]));
+              await snap('LIST'+width, page);
+              if(await page.locator('.mrt-more').isVisible()) await page.locator('.mrt-more').click();
+              await page.locator('.mrt-search').fill('Blk 161');
+              await page.waitForTimeout(300);
+              await page.locator('[data-mrt-station=mayflower]').click();
+              assert.equal(await page.evaluate(()=>game.currentZoneName),'Mayflower');
+              await page.evaluate(async()=>{
+                const {openShop}=await import('./src/ui/tradeui.js');
+                const shop = game.foodCounters.find(c=>c.branch?.site.includes('Blk 161'));
+                game._placePlayer(shop.x,shop.y+1);
+                document.getElementById('modal-window').classList.remove('world-map-window');
+                game.ui={openShop(id){openShop(ui,id)}};
+                if(!game.defaultObjectAction(shop)) throw Error('did not shop');
+              });
+              await page.waitForTimeout(380);
+              await snap('STORE'+width,page);
+              const before = await page.evaluate(()=>game.inventory.count('rice'));
+              await page.locator('.trade-item[aria-label^="Rice."]').first().click();
+              assert.equal(await page.evaluate(()=>game.inventory.count('rice')),before+1);
+              await page.evaluate(()=>{game.ui=null});
+              console.log('OK bought rice',width);
+              await page.evaluate(async()=>{
+                const {regionPageHTML}=await import('./src/ui/regionui.js');
+                const el=document.createElement('div');
+                el.innerHTML=regionPageHTML(game,'Mayflower');
+                if(!el.querySelector('.ency-place-picture img').src.startsWith('data:image')||!el.textContent.includes('Mayflower Market & Food Centre')) throw Error('Codex picture');
+              });
+              assert.deepEqual(errors,[]);
+              if(width===1024){
+                await page.evaluate(async()=>{
+                  window.view?.destroy?.();
+                  const {Renderer}=await import('./src/render/renderer.js');
+                  const {TILE}=await import('./src/config.js');
+                  const {visibleDistrictScenery}=await import('./src/render/districtscenery.js');
+                  const w=game.world;
+                  const {streetPainting} = await import('./src/render/streetArt.js');
+                  const {SHOPFRONTS} = await import('./src/render/shopfronts.js');
+                  const sheet=document.createElement('canvas'),g=sheet.getContext('2d');
+                  sheet.width=1224;sheet.height=235;
+                  g.fillStyle='#fff7e9';g.fillRect(0,0,sheet.width,sheet.height);
+                  const names=new Set();
+                  for(const [i,key] of ['shengsiong','fairprice','giant','coldstorage'].entries()){
+                    const tile=streetPainting(SHOPFRONTS[key],116,84);
+                    names.add(tile.toDataURL());
+                    g.drawImage(tile,i*306+8,12,290,210);
+                  }
+                  if(names.size!==4) throw new Error('Repeated design');
+                  window.sheet=sheet.toDataURL('image/jpeg',.96).split(',')[1];
+                  const places=visibleDistrictScenery(w,0,0,w.width,w.height,[],game.npcs);
+                  const featured=new Set(places.filter(p=>p.stationId).map(p=>p.stationId));
+                  console.log('SCENES',featured.size,'plates',places.filter(p=>p.streetName).length,'placed',places.filter(p=>p.court?.rail).length,'missing',w.stations.filter(st=>st.codes&&!featured.has(st.id)).map(st=>st.id).join(' '));
+                  document.body.replaceChildren();
+                  const canvas=document.createElement('canvas');
+                  document.body.append(canvas);
+                  canvas.width=880;canvas.height=480;
+                  const ctx=canvas.getContext('2d');
+                  game.depthView=false;
+                  game.dayPhase=()=>0.5;
+                  game.camera.resize(880,480);
+                  const r=new Renderer(game,canvas,ctx);
+                  window.scene=async(id)=>{
+                    game.travelTo(id);
+                    const st=w.station(id);
+                    game.camera.follow((st.x+.5)*TILE,(st.y+.5)*TILE,1,w,17);
+                    for(let i=0;i<12;i++){
+                      r.render(performance.now());
+                      await new Promise(done=>setTimeout(done,120));
+                    }
+                    return canvas.toDataURL('image/jpeg',.91).split(',')[1];
+                  }
+                });
+                const art=await page.evaluate(()=>window.sheet);
+                for(const [i,part] of art.match(/.{1,6000}/g).entries())console.log('SHEET',part,i);
+                console.log('OK sheet',art.length,(await import('node:crypto')).createHash('sha256').update(art,'base64').digest('hex'));
+                for(const key of ['mayflower','ang_mo_kio','great_world','khatib','bishan','bright_hill','simei','city_hall','boon_lay','bukit_batok']){
+                  const pic=await page.evaluate(id=>window.scene(id),key);
+                  for (const [i,chunk] of pic.match(/.{1,6000}/g).entries()) console.log('ART'+key,chunk,i);
+                }
+              }
+              await page.close();
+            }
+          } finally { await browser.close() }
+          JS
+
+

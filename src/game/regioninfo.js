@@ -64,7 +64,10 @@ export function regionInfo(game, name) {
   }
   const stations = (w?.stations ?? STATIONS).filter((s) => here(s.x, s.y)).map((s) => ({ id: s.id, name: s.name, x: s.x, y: s.y }));
   if (z.mrt) for (const counter of game.foodCounters || []) {
-    if (here(counter.x, counter.y)) shops.push({ name: counter.def.name, x: counter.x, y: counter.y });
+    if (here(counter.x, counter.y)) {
+      const { def, branch, x, y } = counter;
+      shops.push({ name: branch ? `${def.name} · ${branch.site}` : def.name, x, y });
+    }
   }
   let rep = null;
   if (REP_REGIONS.includes(name)) {

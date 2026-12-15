@@ -425,6 +425,155 @@ function mrbean(g, name) {
   plant(g, 13, 80);
 }
 
+// Neighbourhood supermarkets. Keep the price tags blank at this scale.
+function produce(g, x, y, colour) {
+  box(g, x - 14, y - 13, 28, 12, 2, '#914933');
+  for (const [dx, dy] of [[-6,-14],[0,-16],[6,-14],[-9,-11],[-3,-11],[3,-11],[9,-11]]) {
+    oval(g, x + dx, y + dy, 3.6, 3.7, colour, .75);
+    oval(g, x + dx - 1, y + dy - 1.4, 1.35, .8, shine, 0, -.5);
+    oval(g, x + dx + 1, y + dy - 3.5, 1.9, .95, '#6caa3e', .45, -.38);
+  }
+  for (const dy of [-9,-4.5]) box(g, x - 15, y + dy, 30, 4.2, 1, '#e8a04c', .9);
+  box(g, x - 4, y - 8, 8, 5.2, .8, ivory, .7);
+  line(g, wood, .9, x - 2, y - 5.5, x + 2, y - 5.5);
+}
+
+function groceries(g, x, y) {
+  const colours = ['#f35641', '#ffcd57', '#77ced0', '#bed95c'];
+  for (let row = 0; row < 3; row++) {
+    const top = y + row * 8;
+    for (let i = 0; i < 5; i++) {
+      const dx = x + i * 5;
+      box(g, dx, top, 4.8, 6.5, .9, colours[(i + row) % 4], .8);
+      line(g, ivory, 1.5, dx + 1, top + 2.5, dx + 3.5, top + 2.5);
+    }
+    box(g, x - 1, top + 6, 27, 2.2, .5, '#e6cb97', .75);
+  }
+}
+
+// The blue lightbox sits above a neighbourhood wet market. A pair of
+// silver fish swim in the aerated tank beside the crates of oranges.
+function shengsiong(g, name) {
+  pavement(g, 3, 110, '#eeb46c');
+  box(g, 9, 8, 98, 66, 2, '#ffefc5', 1.8);
+  for (let x = 14; x < 93; x += 10) box(g,x,11,6,7,1,'#6c9bb1',1);
+  glass(g, 14, 36, 88, 37);
+  groceries(g, 17, 43);
+  doors(g, 45, 38, 26);
+  for (const x of [8,101]) {
+    box(g, x, 34, 7, 40, 1, '#ed4941', 1.4);
+    line(g, '#ff9662', 1.5, x + 2, 37, x + 2, 68);
+  }
+  box(g, 5, 16, 106, 21, 3, wash(g,16,21,'#2877b4','#123675'), 2);
+  line(g, '#80deed', 1, 8, 18, 108, 18);
+  letters(g, name, 58, 27, 15, '#fffbea', 99);
+  box(g, 6, 36, 104, 5, 1.5, '#e83742', 1.2);
+  line(g, '#ffd16b', 1.3, 9, 38, 107, 38);
+  box(g, 78, 3, 29, 14, 5, '#d22b34', 1.5);
+  letters(g, '24h', 92.5, 10.5, 10.5, ivory, 24);
+  produce(g, 20, 78, '#ff891a');
+  box(g, 74, 46, 34, 30, 2, '#244676', 1.6);
+  box(g, 76, 49, 30, 21, 1, wash(g,49,21,'#87ece1','#269cc4','#1b6192'), 1);
+  for (const [x,y,r] of [[86,55,1],[96,64,-1]]) {
+    shape(g, [x-4*r,y, x-9*r,y-3, x-9*r,y+3], '#feae4c', .75);
+    oval(g, x, y, 6, 3.3, '#f5fbd9', .95);
+    oval(g, x + 3*r, y - .5, 1, 1, ink, 0);
+    line(g, '#45a8bd', 1.2, x - 4*r, y, x, y + 1);
+  }
+  for (const [x,y] of [[100,53],[102,57],[83,66],[81,62]]) oval(g,x,y,1.2,1.2,shine,0);
+  line(g, '#72bace', 1, 77, 72, 105, 72);
+}
+
+// A blue wraparound sign over tall glass doors. A red-handled trolley
+// waits on the ramp by the stack of matching hand baskets.
+function fairprice(g, name) {
+  pavement(g, 4, 108, '#aeb4b7');
+  box(g, 12, 8, 92, 66, 3, '#fff6d8', 1.8);
+  box(g, 10, 5, 96, 6, 2, '#b3d5da', 1.6);
+  line(g, '#fffdea', 2, 13, 7, 103, 7);
+  glass(g, 16, 33, 84, 39);
+  groceries(g, 20, 42);
+  groceries(g, 72, 42);
+  doors(g, 46, 35, 25);
+  shape(g, [40,78, 46,72, 71,72, 77,78], '#f9efd6', 1.2);
+  for (const x of [15,94]) {
+    box(g, x, 32, 7, 42, 1, '#fcf7e8', 1.25);
+    box(g, x - 1, 66, 9, 8, 1, '#2370b5');
+  }
+  box(g, 6, 11, 104, 24, 6, wash(g,11,24,'#238cd1','#1142a1'), 1.9);
+  line(g, '#7be3f4', 1.4, 12, 14, 104, 14);
+  letters(g, name, 58, 24, 17.5, '#fffdeb', 88);
+  shape(g, [7,33, 109,33, 103,38, 13,38], '#ea373e', 1.3);
+  for (const y of [67,63,59,55]) {
+    shape(g, [86,y, 107,y, 105,y+8, 88,y+8], '#1264a6', 1);
+    line(g, '#60d2ea', 1.4, 88, y+2, 105, y+2);
+  }
+  line(g, ink, 3, 5, 53, 13, 53, 18, 74, 37, 74);
+  line(g, '#d9f4eb', 1.5, 13, 53, 18, 74, 37, 74);
+  box(g, 4, 51, 10, 4, 2, '#f23e44');
+  shape(g, [14,57, 41,57, 38,69, 17,69], '#c5dedf', 1.5);
+  for (const x of [19,24,29,34]) line(g, '#577885', 1.2, x, 58, x + .8, 68);
+  line(g, '#577885', 1.2, 16, 63, 39, 63);
+  for (const x of [20,35]) oval(g, x, 77, 2.7, 2.7, '#91abb1', 1.8);
+}
+
+// Green warehouse portal, yellow canopy and a pallet of bottled water.
+function giant(g, name) {
+  pavement(g, 3, 110);
+  shape(g, [9,74, 9,22, 27,10, 89,10, 107,22, 107,74], '#158651', 2);
+  for (let x = 15; x < 107; x += 6) line(g, '#55b961', 2, x, 22, x, 71);
+  glass(g, 17, 35, 82, 38);
+  groceries(g, 68, 42);
+  doors(g, 34, 38, 29);
+  shape(g, [5,37, 12,28, 104,28, 111,37], wash(g,28,9,'#fff59a','#ffba1a'), 1.5);
+  box(g, 5, 36, 106, 5, 1.5, '#ffd135', 1.4);
+  for (const x of [16,29,87,100]) oval(g,x,38,2,1,'#fffdda',0);
+  box(g, 24, 4, 68, 29, 10, wash(g,4,29,'#1da75f','#08603b'), 2);
+  box(g, 27, 7, 62, 23, 8, null, 1.2, '#dfff79');
+  letters(g, name, 58, 20, 19, '#fffbe2', 54);
+  for (const y of [63,50]) {
+    for (let x = 78; x <= 101; x += 6) {
+      box(g, x+1, y, 4, 3, .7, '#167acb', .8);
+      box(g, x, y+2, 6, 11, 2, '#adf1f4', .9);
+      box(g, x+.4, y+6, 5.2, 4, .6, '#2a98d4', 0);
+    }
+    line(g, shine, 1.6, 79, y+8, 101, y+5);
+  }
+  box(g, 75, 75, 31, 3, 1, '#bb7937');
+  plant(g, 10, 73);
+  produce(g, 21, 79, '#ef4942');
+}
+
+// Glazed clerestory, dark timber and green striped shades above the
+// bakery and fruit displays.
+function coldstorage(g, name) {
+  pavement(g, 5, 106, '#af9873');
+  box(g, 11, 19, 94, 55, 2, '#563930', 2);
+  glass(g, 16, 35, 84, 36);
+  doors(g, 45, 34, 26);
+  for (const x of [12,40,71,99]) {
+    box(g,x,28,5,46,1,'#b67947',1.3);
+    line(g, '#f9c477', 1, x+1.4, 38, x+1.4, 71);
+  }
+  g.beginPath();
+  g.moveTo(22,21);
+  g.bezierCurveTo(29,-3,87,-3,94,21);
+  g.closePath();
+  finish(g, wash(g,3,18,'#ffdf88','#539b86'), 2);
+  for (const dx of [-24,-12,0,12,24]) line(g, ink, 1.5, 58+dx, 5+Math.abs(dx)*.17, 58+dx*1.22, 18);
+  box(g, 7, 15, 102, 21, 3, wash(g,15,21,'#285441','#102f32'), 2);
+  box(g, 9.5, 17.5, 97, 16, 2, null, .9, '#e8bb72');
+  letters(g, name, 58, 26, 13.5, '#fff3d0', 91);
+  for (const x of [6,72]) awning(g,x,35,38,5,'#22664e',ivory);
+  for (const [x,y,a] of [[16,63,-.42],[22,61,-.24],[27,63,.18],[32,64,.42]]) {
+    oval(g,x,y,3.6,12,'#ef9940',1,a);
+    for (const dy of [-7,-3,1]) line(g, '#ffeba2', 1.6, x-1.5-dy*a,y+dy, x+1.5-dy*a,y+dy-1);
+  }
+  shape(g,[9,64, 39,64, 36,77, 12,77],'#98522f',1.5);
+  for (const y of [67,71,75]) line(g, '#e6a451', 2, 13,y,35,y);
+  produce(g, 93, 78, '#9ac93c');
+}
+
 export const SHOPFRONTS = {
   mcdonalds: shop('McDonald’s', mcdonalds),
   kfc: shop('KFC', kfc),
@@ -432,4 +581,8 @@ export const SHOPFRONTS = {
   oldchangkee: shop('Old Chang Kee', oldchangkee),
   toastbox: shop('Toast Box', toastbox),
   mrbean: shop('Mr Bean', mrbean),
+  shengsiong: shop('Sheng Siong', shengsiong),
+  fairprice: shop('FairPrice', fairprice),
+  giant: shop('Giant', giant),
+  coldstorage: shop('Cold Storage', coldstorage),
 };

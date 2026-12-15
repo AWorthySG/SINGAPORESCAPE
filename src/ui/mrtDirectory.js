@@ -2,6 +2,8 @@ import { formatNumber } from '../core/utils.js';
 import { MRT_FARE, MRT_LINES, MRT_STATION_SIGNS } from '../data/transport.js';
 import { MRT_ROUTES } from '../data/mrtNetwork.js';
 import { playIconHTML } from '../render/icons.js';
+import { SHOPFRONTS } from '../render/shopfronts.js';
+import { streetPainting } from '../render/streetArt.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PAGE = 12;
@@ -29,15 +31,23 @@ const order = Object.fromEntries(Object.entries(MRT_BRANCHES).map(([key, routes]
 }));
 const normalise = s => s.toLowerCase().replace(/\b(?:mrt|station)\b|[^a-z0-9]/g, '');
 
+function matchesMarket(branch, key) {
+  if (!branch) return false;
+  const { name, chain, site } = branch;
+  return ['supermarket', 'groceries', chain, name, site, chain === 'fairprice' && 'NTUC FairPrice']
+    .some(s => s && normalise(s).includes(key));
+}
+
 // Start with nearby stops. An exact station or code always wins a search,
 // e.g. NS1 before NS10, and an interchange is reachable by any of its codes.
-export function mrtMatches(stations, { query = '', line = '', unvisited = false, found, here, origin, legacy = false } = {}) {
+export function mrtMatches(stations, { query = '', line = '', unvisited = false, supermarkets = false, found, here, origin, legacy = false } = {}) {
   const key = normalise(query);
   const sequence = order[line];
   const results = [];
   for (const st of stations) {
     if (sequence && !sequence.has(st.id)) continue;
     if (line === 'links' && st.codes?.length) continue;
+    if (supermarkets && !st.supermarket) continue;
     if (unvisited && (found?.has(st.id) || st.id === here)) continue;
     let rank = 0;
     if (key) {
@@ -48,6 +58,7 @@ export function mrtMatches(stations, { query = '', line = '', unvisited = false,
       if (names.includes(key) || (key.length >= 3 && initials === key)) rank = 0;
       else if (names.some(n => n.startsWith(key))) rank = 1;
       else if (names.some(n => n.includes(key))) rank = 2;
+      else if (!legacy && key.length >= 3 && matchesMarket(st.supermarket, key)) rank = 3;
       else continue;
     }
     const distance = origin ? Math.hypot(st.x - origin.x, st.y - origin.y) : 0;
@@ -62,11 +73,12 @@ function lineButton(id, label, { colour, name } = {}) {
     + (colour ? ` class="mrt-line" style="--rail:${esc(colour)}"` : '') + `>${label}</button>`;
 }
 
-function stationRow(game, st, current, legacy, ride, warning) {
+function stationRow(game, st, current, legacy, ride, warning, shopping) {
   const sign = MRT_STATION_SIGNS[st.id];
   const badges = !st.localLink && mrtBadgesHTML(sign?.badges);
   const link = sign?.service || 'Link';
   const sub = legacy && sign?.name !== st.name ? sign?.name : st.blurb;
+  const market = st.supermarket;
   const caution = !current && warning?.(st);
   const row = document.createElement(current ? 'div' : 'button');
   row.className = 'dialogue-option mrt-row' + (current ? ' current' : '');
@@ -75,9 +87,22 @@ function stationRow(game, st, current, legacy, ride, warning) {
     + `<span class="mrt-destination"><b>${esc(st.name)}</b>`
     + (game.stationsFound.has(st.id) && !current ? ' <span class="mrt-visited" role="img" aria-label="Visited" title="Visited">✓</span>' : '')
     + (st.preview ? ` <span class="mrt-preview">${st.workingName ? 'Future stop · Working name' : 'Future stop'}</span>` : '')
-    + (sub ? `<small title="${esc(sub)}">${esc(sub)}</small>` : '') + '</span>'
+    + (sub && !shopping ? `<small title="${esc(sub)}">${esc(sub)}</small>` : '')
+    + (market ? `<small class="mrt-branch">${esc(market.name)} · ${esc(market.site)}</small>` : '') + '</span>'
     + (caution ? `<span class="mrt-caution">${esc(caution)}</span>` : '')
     + (current ? '<span class="mrt-here">You are here</span>' : '');
+  if (shopping && market) {
+    const picture = streetPainting(SHOPFRONTS[market.chain], 116, 84);
+    if (picture) {
+      const icon = document.createElement('canvas');
+      icon.className = 'mrt-shopfront';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.width = 116;
+      icon.height = 84;
+      icon.getContext('2d')?.drawImage(picture, 0, 0, 116, 84);
+      row.append(icon);
+    }
+  }
   if (current) row.tabIndex = -1;
   else {
     row.type = 'button';
@@ -105,21 +130,26 @@ export function mountMrtDirectory(body, game, here, ride, warning) {
       ${legacy ? '' : `<div>${rail.filter(s => found.has(s.id)).length} / ${rail.length} MRT stations visited</div>`}
     </div></div>
     <div class="mrt-controls">
-      <input class="mrt-search" type="search" placeholder="Station or code" aria-label="Search by station name or code" autocomplete="off" spellcheck="false">
+      <input class="mrt-search" type="search" placeholder="${legacy ? 'Station or code' : 'Station, code or shop'}" aria-label="Search by station name, code or supermarket" autocomplete="off" spellcheck="false">
       <button type="button" class="mrt-unvisited" aria-pressed="false">Unvisited</button>
       ${lines ? `<div class="mrt-lines" role="group" aria-label="Filter by train line">${lines}</div>` : ''}
-      <div class="mrt-count"><span role="status"></span>${legacy ? '' : '<span>Future stops are playable</span>'}</div>
+      <div class="mrt-count"><span role="status"></span>${legacy ? '' : '<button type="button" class="mrt-markets" aria-pressed="false">Supermarkets</button>'}</div>
     </div>
     <div class="mrt-list"></div>
     <button type="button" class="wm-go mrt-more"></button>`;
   const input = body.querySelector('.mrt-search'), toggle = body.querySelector('.mrt-unvisited');
   const count = body.querySelector('.mrt-count [role="status"]'), list = body.querySelector('.mrt-list');
   const buttons = body.querySelectorAll('[data-mrt-line]'), more = body.querySelector('.mrt-more');
-  let line = '', unvisited = false, matches;
+  const markets = body.querySelector('.mrt-markets');
+  let line = '', unvisited = false, supermarkets = false, matches;
   function append() {
     const start = list.childElementCount;
     const page = matches.slice(start, start + PAGE);
-    for (const st of page) list.appendChild(stationRow(game, st, st.id === here, legacy, ride, warning));
+    const key = normalise(input.value);
+    for (const st of page) {
+      const shopping = supermarkets || (key.length >= 3 && matchesMarket(st.supermarket, key));
+      list.appendChild(stationRow(game, st, st.id === here, legacy, ride, warning, shopping));
+    }
     const left = matches.length - list.childElementCount;
     more.hidden = !left;
     more.textContent = `Show ${Math.min(PAGE, left)} more`;
@@ -128,7 +158,8 @@ export function mountMrtDirectory(body, game, here, ride, warning) {
   function filter() {
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.mrtLine === line));
     toggle.setAttribute('aria-pressed', String(unvisited));
-    matches = mrtMatches(stations, { query: input.value, line, unvisited, found, here, origin, legacy });
+    markets?.setAttribute('aria-pressed', String(supermarkets));
+    matches = mrtMatches(stations, { query: input.value, line, unvisited, supermarkets, found, here, origin, legacy });
     const active = [...buttons].find(b => b.dataset.mrtLine === line);
     const label = line ? active.title : input.value.trim() ? 'Matches' : 'Nearest first';
     count.textContent = `${label} · ${matches.length} ${matches.length === 1 ? 'stop' : 'stops'}`;
@@ -140,6 +171,7 @@ export function mountMrtDirectory(body, game, here, ride, warning) {
       list.firstChild.onclick = () => {
         input.value = '';
         unvisited = false;
+        supermarkets = false;
         line = '';
         filter();
         input.focus();
@@ -152,6 +184,10 @@ export function mountMrtDirectory(body, game, here, ride, warning) {
   };
   toggle.onclick = () => {
     unvisited = !unvisited;
+    filter();
+  };
+  if (markets) markets.onclick = () => {
+    supermarkets = !supermarkets;
     filter();
   };
   input.oninput = filter;

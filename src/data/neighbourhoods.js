@@ -1,5 +1,6 @@
-// Small branches in the game, with short menus priced like the town hawkers.
-// One menu per chain, even when there are several branches.
+import { SUPERMARKETS } from './supermarkets.js';
+
+// Food outlets share one menu or grocery list across their branches.
 export const FOOD_COUNTERS = {
   mcdonalds: ['McDonald’s', 'crispy_chicken_burger', 'golden_fries'],
   kfc: ['KFC', 'crunchy_drumstick', 'golden_fries'],
@@ -7,6 +8,7 @@ export const FOOD_COUNTERS = {
   oldchangkee: ['Old Chang Kee', 'potato_curry_puff', 'crunchy_drumstick'],
   toastbox: ['Toast Box', 'kaya_toast', 'kopi', 'teh_tarik'],
   mrbean: ['Mr Bean', 'fresh_soya_milk', 'red_bean_pancake'],
+  ...SUPERMARKETS,
 };
 
 // Authored tile anchors beside shopping streets and MRT plazas. These are
