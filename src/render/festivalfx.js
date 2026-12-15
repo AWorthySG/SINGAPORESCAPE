@@ -25,8 +25,9 @@
 import { TILE } from '../config.js';
 import { fireworksTonight } from '../game/festivals.js';
 import { motionOK } from './juice.js';
-import { INK, drawArt, drawGlow, wickOf } from './festivalart.js';
+import { INK, drawArt, drawGlow, wickOf, paintedBox } from './festivalart.js';
 import { FIREWORK_ART } from './fxart.js';
+import { ArtCache, memoryLimit } from './artCache.js';
 
 const HANG = 32;        // how high (px above the tile's middle) a string is tied
 const SAG = 0.16;       // how far a string dips, as a share of its length
@@ -66,6 +67,7 @@ const LOOKS = {
   fairy: { places: ['kampong', 'bay'], hang: 'fairy', colours: ['#ff6f73', '#5fcf95', '#ffd24d', '#6cb6ff'], light: [255, 226, 170], finial: '#ffd23f', ground: null, pool: 1.3 },
   goldfairy: { places: ['kampong', 'bay'], hang: 'fairy', colours: ['#ffe29a', '#fff6dd', '#ffd23f'], light: [255, 236, 190], finial: '#ffd23f', ground: null, pool: 1.3 },
 };
+for (const [id, look] of Object.entries(LOOKS)) look.id = id;
 const lookFor = (f) => LOOKS[f.id === 'new_year' ? 'goldfairy' : f.look];
 
 // Fireworks are seen from these regions on National Day week ('bay').
@@ -131,6 +133,81 @@ function along(a, b, t, out) {
   out.y = a.y + (b.y - a.y) * t - HANG + 4 * t * (1 - t) * len * SAG;
   return out;
 }
+
+// ---------------- strings baked whole ----------------
+// A string's cord and its lights look the same frame after frame (only a
+// lantern's swing and the halos move), yet each was a stroked cord and a blit
+// a light, about 160 blits a frame round the Kampong Glam plaza. Once every
+// picture on it has loaded, a string is painted once onto its own canvas, at
+// the drawing scale rounded up to a quarter, and blitted in one go; it is
+// painted again only when the scale moves past it (zooming, or the string's
+// row of a tilted view). The halos still go on each frame, over it, when none
+// of them reaches a light further along (the order they were drawn in made
+// those lights cover them): else, and while lanterns swing, the string is
+// drawn piece by piece as before.
+const STRING_RES_MAX = 4;
+const _stringBakes = new ArtCache(memoryLimit(40), { maxWeight: memoryLimit(2_500_000) });   // weighed in pixels
+const _bp = { x: 0, y: 0 };
+
+/** The string from a to b in `look`, painted at `res` canvas px a world px:
+ *  { cv, res, x, y, w, h (world px), lights, glowSafe }, or null without a
+ *  canvas or while one of its pictures loads. */
+function bakeString(a, b, look, res) {
+  if (typeof document === 'undefined' || !document.createElement) return null;
+  const p = _bp, len = Math.hypot(b.x - a.x, b.y - a.y);
+  // Where each light hangs, exactly as _string places it.
+  const gap = look.hang === 'lantern' ? 26 : look.hang === 'flag' ? 13 : 15;
+  const n = Math.max(2, Math.round(len / gap));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const grow = (l, t, r, btm) => { if (l < x0) x0 = l; if (t < y0) y0 = t; if (r > x1) x1 = r; if (btm > y1) y1 = btm; };
+  for (let i = 0; i <= 12; i++) { along(a, b, i / 12, p); grow(p.x - 1.5, p.y - 1.5, p.x + 1.5, p.y + 1.5); }
+  const lights = [];
+  for (let i = 1; i < n; i++) {
+    along(a, b, i / n, p);
+    const col = look.colours[(i + (a.tx | 0)) % look.colours.length];
+    const kind = look.hang === 'lantern' ? 'lantern' : look.hang === 'flag' ? 'flag' : look.ketupat && i % 3 === 0 ? 'ketupat' : 'bulb';
+    const arg = kind === 'ketupat' ? undefined : col;
+    const half = kind === 'flag' ? Math.round((3.8 * Math.abs((b.x - a.x) / (len || 1)) + 1.6) * 2) / 2 : undefined;
+    const box = paintedBox(kind, arg);
+    if (!box) return null;   // drawn piece by piece until it has loaded
+    const [w, h, ax, ay] = box, sx = kind === 'flag' && half ? half / 5 : 1;
+    const y = kind === 'lantern' ? p.y : p.y - 0.5;
+    const l = { i, x: p.x, y: p.y, kind, arg, half, left: p.x - ax * sx, top: y - ay, right: p.x - ax * sx + w * sx, bottom: y - ay + h };
+    grow(l.left, l.top, l.right, l.bottom);
+    lights.push(l);
+  }
+  // A halo (drawn over its own light) once covered the next lights where it reached them.
+  let glowSafe = true;
+  for (let i = 0; i < lights.length && glowSafe; i++) {
+    const g = lights[i];
+    if (g.kind !== 'bulb' && g.kind !== 'lantern') continue;
+    const gx = g.x, gy = g.y + (g.kind === 'lantern' ? 10.5 : 5.5), r = g.kind === 'lantern' ? 12 : 9;
+    for (let j = i + 1; j < lights.length; j++) {
+      const o = lights[j];
+      const dx = Math.max(o.left - gx, 0, gx - o.right), dy = Math.max(o.top - gy, 0, gy - o.bottom);
+      if (dx * dx + dy * dy < r * r) { glowSafe = false; break; }
+    }
+  }
+  x0 = Math.floor(x0) - 1; y0 = Math.floor(y0) - 1; x1 = Math.ceil(x1) + 1; y1 = Math.ceil(y1) + 1;
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.ceil((x1 - x0) * res)); cv.height = Math.max(1, Math.ceil((y1 - y0) * res));
+  const g = cv.getContext && cv.getContext('2d');
+  if (!g) return null;
+  g.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
+  g.beginPath();
+  for (let i = 0; i <= 12; i++) { along(a, b, i / 12, p); if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = INK; g.lineWidth = 1.3; g.stroke();
+  for (const l of lights) {
+    if (l.kind === 'lantern') drawArt(g, 'lantern', l.x, l.y, l.arg);
+    else if (l.kind === 'flag') drawArt(g, 'flag', l.x, l.y - 0.5, l.arg, l.half);
+    else drawArt(g, l.kind, l.x, l.y - 0.5, l.arg);
+  }
+  return { cv, res, x: x0, y: y0, w: cv.width / res, h: cv.height / res, lights, glowSafe };
+}
+
+/** How many strings are baked (for the tests). */
+export function stringBakeCount() { return _stringBakes.size; }
 
 export class FestivalFx {
   constructor() {
@@ -214,7 +291,42 @@ export class FestivalFx {
     });
   }
 
+  // The string from its bake (see bakeString), with its halos on top; false
+  // to have it drawn piece by piece.
+  _bakedString(ctx, a, b, ox, oy, look, t, sway, halo) {
+    if (look.hang === 'lantern' && sway) return false;   // the lanterns swing
+    const m = ctx.getTransform?.();
+    const scale = m ? Math.hypot(m.a, m.b) : 0;
+    if (!(scale > 0) || scale > STRING_RES_MAX) return false;
+    const need = Math.min(STRING_RES_MAX, Math.max(1, Math.ceil(scale * 4 - 1e-6) / 4));
+    const key = `${look.id}|${a.x},${a.y}|${b.x},${b.y}`;
+    let e = _stringBakes.get(key);
+    // Kept while the scale stays within half a step below it, so a slowly
+    // drifting row doesn't paint it again at every quarter.
+    if (!e || e.res < need || e.res > need + 0.5) {
+      e = bakeString(a, b, look, need);
+      if (!e) return false;
+      _stringBakes.set(key, e, e.cv.width * e.cv.height);
+    }
+    if (halo && !e.glowSafe) return false;
+    ctx.drawImage(e.cv, e.x - ox, e.y - oy, e.w, e.h);
+    // The canvas's line settings as the cord's stroke left them, for what draws next.
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+    if (halo) for (const l of e.lights) {
+      const x = l.x - ox, y = l.y - oy;
+      if (l.kind === 'lantern') drawGlow(ctx, x, y + 10.5, 12, l.arg, 0.22);
+      else if (l.kind === 'bulb') {
+        const seed = a.x * 0.37 + l.i * 1.7;
+        const k = look.hang === 'fairy' && sway ? 0.5 + 0.5 * Math.sin(t * 0.005 + seed * 2.3) : 0.75;
+        drawGlow(ctx, x, y + 5.5, 9, l.arg, 0.25 + 0.4 * k);
+      }
+    }
+    return true;
+  }
+
   _string(ctx, a, b, ox, oy, look, t, sway, halo) {
+    if (this._bakedString(ctx, a, b, ox, oy, look, t, sway, halo)) return;
     const p = this._pt, len = Math.hypot(b.x - a.x, b.y - a.y);
     // The cord: a plain navy ink line, like the painted strings.
     ctx.beginPath();

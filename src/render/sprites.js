@@ -924,8 +924,12 @@ function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace, tint = null) 
     return;
   }
   opts.sprites?.flush();   // flash and transparency use a mutable scratch canvas
-  const wanted = opts.low || opts.trim ? res : rasterDensity(c);
-  const frameRes = Math.max(res, wanted > 6 ? 8 : wanted > 4 ? 6 : wanted > 3 ? 4 : 3);
+  const wanted = rasterDensity(c), step = wanted > 6 ? 8 : wanted > 4 ? 6 : wanted > 3 ? 4 : 3;
+  // Low graphics and slow frames (governor.js) compose at the screen's own
+  // detail, never above the rig's: a boss's sharper parts (RIG_RES) on a
+  // phone were composed at twice to three times the pixels the screen shows,
+  // over half its frames (hit flashes, see-through), then scaled back down.
+  const frameRes = opts.low || opts.trim ? Math.min(res, step) : Math.max(res, step);
   let frame = _rigFrames.get(frameRes);
   if (!frame) {
     frame = { cv: stCanvas(MONSTER_BOX, frameRes), tint: null };

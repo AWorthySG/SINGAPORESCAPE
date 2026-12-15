@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { FESTIVALS, FESTIVAL_IDS, DATES, festivalsOn, currentFestival, fireworksTonight } from '../src/game/festivals.js';
-import { FestivalFx, festivalLayout } from '../src/render/festivalfx.js';
+import { FestivalFx, festivalLayout, stringBakeCount } from '../src/render/festivalfx.js';
 import { drawArt, drawGlow } from '../src/render/festivalart.js';
 import { getItem } from '../src/data/items.js';
 
@@ -315,4 +315,36 @@ test('festival pictures: the painted stickers draw about their anchors once load
     }
     assert.ok(looks >= 5, 'the dates cover the festivals');
   } finally { delete globalThis.Image; }
+});
+
+test('festival strings: baked whole once their pictures load, then one blit a string', () => {
+  const g = newGame();
+  g.festivals.now = () => on('2026-12-24'); g.festivals._cacheAt = -Infinity;
+  g.lowFx = true;   // no halos, no twinkle
+  const fx = new FestivalFx();
+  let blits = 0;
+  const ctx = new Proxy({}, {
+    get: (o, k) => (k in o ? o[k] : k === 'getTransform' ? () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 })
+      : k === 'drawImage' ? () => { blits++; } : () => {}),
+    set: (o, k, v) => { o[k] = v; return true; },
+  });
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  let made = 0;
+  globalThis.document = { createElement: () => { made++; return { width: 0, height: 0, getContext: () => ctx }; } };
+  globalThis.Image = class { constructor() { this.complete = true; this.naturalWidth = 50; this.naturalHeight = 60; } };
+  try {
+    const frame = () => { const out = []; fx.collect(g, () => ctx, 44, 44, 72, 66, 0, 0, 0, true, out); for (const d of out) d.draw(); return out; };
+    frame();
+    const strings = fx.drawn;
+    assert.ok(strings >= 16, 'the plaza ring is strung');
+    assert.ok(stringBakeCount() >= strings, 'each string baked');
+    const baked = made;
+    blits = 0;
+    const out = frame();
+    assert.equal(made, baked, 'never baked again at the same scale');
+    assert.equal(blits, out.length, 'one blit a string (and a pole)');
+  } finally {
+    delete globalThis.Image;
+    if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document;
+  }
 });
