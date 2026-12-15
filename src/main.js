@@ -246,7 +246,7 @@ function showPerf(on) {
   import('./ui/perfhud.js').then((m) => {
     if (ui.perfOn && !perfHud) {
       perfHud = new m.PerfHud(game, canvas, () => autoScale, () => renderer._islandFrame,
-        () => renderer.island.groundSpriteCount);
+        () => renderer.island.groundSpriteCount, () => renderer.island, () => renderer.depth);
 
     }
   }).catch(() => {});

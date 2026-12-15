@@ -54,7 +54,7 @@ const GROUND_FX_SIZE_STEP = 32;
 // A phone short of memory lets the unused full-size layer go after this many
 // trimmed frames (some seconds: longer than the governor's 8 s before it
 // untrims), so a trim that flickers on and off still never reallocates it.
-const RELEASE_FULL_FRAMES = 900;
+export const RELEASE_FULL_FRAMES = 900;
 const LOW_MEMORY = lowMemoryDevice(globalThis);
 const HAZE_TOP = 0.34;     // the haze reaches this far down the screen
 const SHADOW_MIN_H = 40;   // world px: shorter pictures (flowers, bushes, rocks) keep their contact shadow only
@@ -268,6 +268,7 @@ export class DepthView {
     this._full = null; this._capped = null;
     this.tier = null;
     this._cappedFrames = 0;
+    this.lowMemory = LOW_MEMORY;
     this._sil = new WeakMap();
     this.budget = bakeBudget;   // shared with the monsters' ink outlines (governor.js)
     this._box = {};
@@ -352,7 +353,7 @@ export class DepthView {
   // a zero-sized canvas gives its pixels back (and IslandGround then frees
   // its texture). Coming back to full detail allocates it again, once.
   _releaseFull() {
-    if (!LOW_MEMORY || !this._full?.buf.width) return;
+    if (!this.lowMemory || !this._full?.buf.width) return;
     if (++this._cappedFrames < RELEASE_FULL_FRAMES) return;
     this._full.buf.width = this._full.buf.height = 0;
   }

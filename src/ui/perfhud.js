@@ -7,14 +7,20 @@
 // was scaled down; whether the slow-frame trim and low graphics are on; how
 // many creatures are drawn and how many monsters are alive nearby; the bag's
 // size; the chat's lines per second; and menu opening times through the next
-// paint opportunity. What is left of a frame goes on the
-// browser's own painting and waiting, and on the little script that runs
-// outside the game loop: HUD redraws put off to an animation frame of their
-// own (ui.js _soon, the bag, the notice lane) and timers, a few per cent of
-// the script in a test fight.
+// paint opportunity. With WebGL terrain it also shows, a frame on average,
+// how long copying WebGL's picture of the ground into the 2D canvas takes and
+// how long the ground-effects layer's upload takes; that layer's size and
+// tier (full, or capped for slow frames); the canvas's size in megapixels;
+// Automatic's step; and the graphics chip's name, so a screenshot from a real
+// phone or laptop says whether the copy is worth avoiding there. What is left
+// of a frame goes on the browser's own painting and waiting, and on the little
+// script that runs outside the game loop: HUD redraws put off to an animation
+// frame of their own (ui.js _soon, the bag, the notice lane) and timers, a few
+// per cent of the script in a test fight.
 //
 // main.js only loads this module once the setting is on, then calls frame()
-// once a frame. Off, it costs nothing; on, a few clock reads a frame, and the
+// once a frame. Off, it costs nothing (the ground's copy and upload are only
+// timed while it is on); on, a few clock reads a frame, and the
 // words change at most twice a second. It only reads the game, never changes it.
 import { requestGameFrame } from '../core/loop-controller.js';
 import { GRAPHICS_PRESETS } from '../render/phonePerformance.js';
@@ -92,6 +98,49 @@ export function perSecond(hist) {
 }
 
 const ms = (x) => (x >= 100 ? String(Math.round(x)) : x.toFixed(1));
+const mpx = (px) => (px / 1e6).toFixed(2);
+
+/** The ground's copy (WebGL's picture into the 2D canvas) and the upload of
+ *  its effects layer, as ms a frame averaged over a run of frames, and the
+ *  slowest copy. Null for no frames. */
+export function groundTimes(copy, upload) {
+  const n = copy.length;
+  if (!n) return null;
+  let c = 0, u = 0, copyMax = 0;
+  for (let i = 0; i < n; i++) {
+    c += copy[i]; u += upload[i];
+    if (copy[i] > copyMax) copyMax = copy[i];
+  }
+  return { copy: c / n, copyMax, upload: u / n };
+}
+
+/** A graphics chip's name short enough for one line: ANGLE's wrapper and
+ *  Direct3D's shader details dropped, and cut to `max` characters. */
+export function gpuLabel(name, max = 44) {
+  if (typeof name !== 'string' || !name.trim()) return 'unknown';
+  let s = name.trim();
+  const angle = /^ANGLE \((.*)\)$/.exec(s);
+  if (angle) s = angle[1];
+  s = s.replace(/, Unspecified Version$/, '').replace(/ Direct3D.*$/, '').replace(/\s+/g, ' ');
+  return s.length > max ? s.slice(0, max - 1) + '…' : s;
+}
+
+/** The ground's lines: copy and upload times and the effects layer (with
+ *  WebGL terrain), the canvas on a phone's short readout (the long one has
+ *  its own line), and the graphics chip. */
+export function groundLines(g, compact = false) {
+  const lines = [];
+  if (g.webgl) {
+    const t = g.times;
+    if (t) lines.push(`${compact ? 'Ground copy' : 'ground copy'} ${ms(t.copy)} · max ${ms(t.copyMax)} · upload ${ms(t.upload)} ms`);
+    lines.push(`${compact ? 'Layer' : 'ground layer'} ${g.layerPx ? `${mpx(g.layerPx)} Mpx ${g.tier || ''}`.trim() : 'off (flat view)'}`);
+  }
+  if (compact) {
+    lines.push(`Canvas ${mpx(g.canvasPx)} Mpx @${g.dpr.toFixed(2)}x${g.profile === 'automatic' ? ' · step ' + g.step : ''}`);
+  }
+  lines.push('GPU ' + gpuLabel(g.gpu, compact ? 30 : 44));
+  return lines;
+}
 
 export function menuFigures(samples) {
   return [...samples].filter(([, times]) => times.length).map(([name, times]) => {
@@ -110,15 +159,17 @@ export function perfText(f) {
     lines.push(`slowest upd ${ms(f.updMax)} · draw ${ms(f.renMax)}`);
     if (f.longest != null) lines.push(`longest frame ${ms(f.longest)} ms · ${f.hitches} at ${HITCH_MS}+ ms`);
   } else lines.push('measuring…');
-  lines.push(`canvas ${f.canvasW}×${f.canvasH} · ${f.dpr.toFixed(2)} of ${+f.deviceDpr.toFixed(2)}x`);
+  lines.push(`canvas ${f.canvasW}×${f.canvasH} · ${mpx(f.canvasW * f.canvasH)} Mpx · ${f.dpr.toFixed(2)} of ${+f.deviceDpr.toFixed(2)}x`);
   const quality = f.performanceDepth ? 'Performance 2.5D' : `low gfx ${f.low ? 'on' : 'off'}`;
-  lines.push(`res ${Math.round(f.autoScale * 100)}% · trim ${f.trim ? 'on' : 'off'} · ${quality}`);
+  const step = f.profile === 'automatic' ? ` · auto step ${f.step | 0}` : '';
+  lines.push(`res ${Math.round(f.autoScale * 100)}% · trim ${f.trim ? 'on' : 'off'} · ${quality}${step}`);
   if (f.profile && GRAPHICS_PRESETS[f.profile]) {
     const target = f.targetHz ? f.targetHz + ' fps target' : 'native refresh';
     lines.push(GRAPHICS_PRESETS[f.profile] + ' · ' + target);
   } else if (f.batteryFrameRate) lines.push('Battery mode · 30 fps world draw cap');
   if (typeof f.webglTerrain === 'boolean') lines.push(f.webglTerrain ? 'Terrain · WebGL' : 'Terrain · Canvas fallback');
   if (f.webglTerrain && f.batchedGroundSprites > 0) lines.push(`Ground artwork · ${f.batchedGroundSprites} tiles batched`);
+  if (f.ground) lines.push(...groundLines(f.ground));
   lines.push(`mobs ${f.drawn} drawn · ${f.alive} alive near`);
   lines.push(`bag ${f.bagUsed}/${f.bagSize} · chat ${f.chat.toFixed(1)} lines/s`);
   if (f.menus?.length) lines.push('Menu opening (ms, p50 / p95)', ...f.menus.map(({ name, count, p50, p95 }) =>
@@ -127,20 +178,28 @@ export function perfText(f) {
 }
 
 export class PerfHud {
-  /** `scale()` gives main.js's resolution step for slow frames (autoScale).
-   *  Without a page (the tests) it keeps its words in `text` alone. */
-  constructor(game, canvas, scale = () => 1, usesWebGLTerrain = () => undefined, groundSpriteCount = () => 0) {
+  /** `scale()` gives main.js's resolution step for slow frames (autoScale);
+   *  `island()` and `depth()` the renderer's IslandGround and DepthView, whose
+   *  ground copy and upload it times while it is on. Without a page (the
+   *  tests) it keeps its words in `text` alone. */
+  constructor(game, canvas, scale = () => 1, usesWebGLTerrain = () => undefined, groundSpriteCount = () => 0,
+    island = () => null, depth = () => null) {
     this.game = game;
     this.canvas = canvas;
     this.scale = scale;
     this.usesWebGLTerrain = usesWebGLTerrain;
     this.groundSpriteCount = groundSpriteCount;
+    this.island = island;
+    this.depth = depth;
+    const ground = island();
+    if (ground) { ground.timing = true; ground.copyMs = ground.uploadMs = 0; }
     // The last CAP frames, a ring: when each was, its gap, and its timings.
     this.at = new Float64Array(CAP); this.gap = new Float64Array(CAP);
     this.upd = new Float64Array(CAP); this.ren = new Float64Array(CAP); this.work = new Float64Array(CAP);
+    this.copy = new Float64Array(CAP); this.upload = new Float64Array(CAP);
     this.count = 0; this.head = 0; this.lastT = 0;
     // Room to copy the last five seconds out in order at each refresh.
-    this._win = [new Float64Array(CAP), new Float64Array(CAP), new Float64Array(CAP), new Float64Array(CAP)];
+    this._win = Array.from({ length: 6 }, () => new Float64Array(CAP));
     this.shownAt = -1;
     // Chat lines the game sends (game.msg), counted between refreshes.
     this.chatLines = 0;
@@ -180,9 +239,11 @@ export class PerfHud {
   frame(t, upd, ren, work = now() - t) {
     const gap = this.lastT ? t - this.lastT : 0;
     this.lastT = t;
+    const [copy, upload] = this._takeGround();
     if (gap > 0 && gap < PAUSE_MS) {
       const i = this.head;
       this.at[i] = t; this.gap[i] = gap; this.upd[i] = upd; this.ren[i] = ren; this.work[i] = work;
+      this.copy[i] = copy; this.upload[i] = upload;
       this.head = (i + 1) % CAP;
       if (this.count < CAP) this.count++;
     }
@@ -192,7 +253,28 @@ export class PerfHud {
   }
 
   /** A hidden tab or intentionally resting world should never count as a hitch. */
-  resetFrameGap() { this.lastT = 0; }
+  resetFrameGap() { this.lastT = 0; this._takeGround(); }
+
+  /** The ground's copy and upload ms since the last frame, and start again. */
+  _takeGround() {
+    const ground = this.island();
+    const out = this._groundPair ||= [0, 0];
+    out[0] = ground?.copyMs || 0; out[1] = ground?.uploadMs || 0;
+    if (ground) ground.copyMs = ground.uploadMs = 0;
+    return out;
+  }
+
+  /** The ground's figures for groundLines(), or null without a renderer. */
+  _ground(times) {
+    const ground = this.island();
+    if (!ground) return null;
+    const game = this.game, c = this.canvas;
+    return {
+      webgl: !!this.usesWebGLTerrain(), times, layerPx: ground.layerPx || 0, tier: this.depth()?.tier || '',
+      canvasPx: (c?.width || 0) * (c?.height || 0), dpr: game.camera?.dpr || 1,
+      profile: game.graphicsProfile, step: game.autoRenderStep | 0, gpu: ground.gpuName,
+    };
+  }
 
   /** Work the figures out and change the words. */
   refresh(t) {
@@ -206,7 +288,7 @@ export class PerfHud {
     if (this.game.deviceProfile?.active === 'phone') {
       // The small overlay is a glance during play. Leave the full details
       // and expensive inventory / creature census to the dashboard.
-      let count = 0, interval = 0, peak = 0, draw = 0, update = 0;
+      let count = 0, interval = 0, peak = 0, draw = 0, update = 0, copy = 0, copyMax = 0, upload = 0;
       for (let i = this.head; count < this.count; count++) {
         i = (i + CAP - 1) % CAP;
         if (this.at[i] < t - WINDOW_MS) break;
@@ -214,11 +296,15 @@ export class PerfHud {
         peak = Math.max(peak, this.gap[i]);
         draw += this.ren[i];
         update += this.upd[i];
+        copy += this.copy[i]; upload += this.upload[i];
+        copyMax = Math.max(copyMax, this.copy[i]);
       }
+      const ground = this._ground(count ? { copy: copy / count, copyMax, upload: upload / count } : null);
       this.text = count ? [
         Math.round(1000 * count / interval) + ' FPS · peak ' + ms(peak) + ' ms',
         'Draw ' + ms(draw / count) + ' · update ' + ms(update / count) + ' ms',
         'Input ' + (input == null ? '—' : ms(input)) + ' · save ' + (save == null ? '—' : ms(save)) + ' ms',
+        ...(ground ? groundLines(ground, true) : []),
       ].join('\n') : 'Measuring…';
     } else {
       this.text = perfText(this.figures(t));
@@ -230,12 +316,13 @@ export class PerfHud {
 
   /** Everything the readout shows, as of `t`. */
   figures(t) {
-    const [g, u, r, w] = this._win;
+    const [g, u, r, w, cp, up] = this._win;
     let n = 0;
     for (let k = 0, i = this.head; k < this.count; k++) {
       i = (i + CAP - 1) % CAP;
       if (this.at[i] < t - WINDOW_MS) break;
-      g[n] = this.gap[i]; u[n] = this.upd[i]; r[n] = this.ren[i]; w[n] = this.work[i]; n++;
+      g[n] = this.gap[i]; u[n] = this.upd[i]; r[n] = this.ren[i]; w[n] = this.work[i];
+      cp[n] = this.copy[i]; up[n] = this.upload[i]; n++;
     }
     const game = this.game, cam = game.camera, c = this.canvas;
     // The renderer has just asked for the same nearby list this frame, so this only reads it.
@@ -247,16 +334,19 @@ export class PerfHud {
       deviceDpr: typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, autoScale: this.scale(),
       webglTerrain: this.usesWebGLTerrain(),
       batchedGroundSprites: this.groundSpriteCount(),
-      profile: game.graphicsProfile, targetHz: game.worldFrameTarget,
+      profile: game.graphicsProfile, step: game.autoRenderStep | 0, targetHz: game.worldFrameTarget,
       trim: !!game.fxTrim, low: !!game.lowFx, performanceDepth: !!game.performanceDepth, batteryFrameRate: !!game.batteryFrameRate,
       drawn: counts.drawn, alive: counts.alive,
       bagUsed: bag.used, bagSize: bag.size, chat: perSecond(this.chatHist),
       menus: menuFigures(this.menuSamples),
+      ground: this._ground(groundTimes(cp.subarray(0, n), up.subarray(0, n))),
     };
   }
 
   /** Take the readout off the screen and stop counting. */
   remove() {
+    const ground = this.island();
+    if (ground) { ground.timing = false; ground.copyMs = ground.uploadMs = 0; }
     this.menuVersion++;
     this._unchat?.();
     this._unchat = null;
