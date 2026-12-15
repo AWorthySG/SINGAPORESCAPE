@@ -14,7 +14,9 @@ test('index.html preloads exactly the modules main.js imports, statically, at an
   assert.deepEqual(listedPreloads(html), graph, 'out of date: run node tools/modulepreload.mjs');
   for (const m of graph) assert.ok(existsSync(new URL(`../${m}`, import.meta.url)), `${m} exists`);
   // Modules loaded later with import() stay out, so they still load on demand.
-  assert.ok(!graph.includes('src/ui/accountui.js') && !graph.includes('src/ui/photomode.js'));
+  // (The account panel is static since the start needs a verified account, #1068;
+  // the bank and shops load when first opened, tests/lazywindows.test.mjs.)
+  assert.ok(!graph.includes('src/ui/tradeui.js') && !graph.includes('src/ui/photomode.js'));
   // Regenerating changes nothing.
   assert.equal(withPreloads(html, graph), html);
 });

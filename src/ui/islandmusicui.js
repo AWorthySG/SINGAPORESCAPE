@@ -7,10 +7,12 @@ import { lifePerkText } from '../game/lifeperks.js';
 import { nextUnlock, skillTeleport, skillTeleportOf } from '../game/skillunlocks.js';
 import { skillIconSVG } from '../render/icons.js';
 import { bindIslandMarket, islandMinuteText, islandMarketHTML, islandProgressHTML } from './islandprogressui.js';
-import { openIslandPiano } from './islandpianoui.js';
 import { bindLifeAuto, lifeAutoHTML } from './lifeautoui.js';
 
 const NOTE_NAMES = ['Low', 'Middle', 'High'];
+// The piano (islandpianoui.js and its score) is fetched the first time it opens,
+// so start-up parses less; after that it opens at once.
+let pianoWindow = null;
 const button = (label, key, disabled = false, attrs = '') => `<button type="button" class="wm-go" data-music="${key}"${disabled ? ' disabled' : ''}${attrs}>${label}</button>`;
 const row = (title, description, actions = '') => `<section class="island-row"><div><b>${title}</b><small>${description}</small></div><div class="island-actions">${actions}</div></section>`;
 
@@ -150,7 +152,13 @@ export function openIslandMusic(ui, openSkill, { back } = {}) {
     const split = key.indexOf(':'), act = split < 0 ? key : key.slice(0, split), id = split < 0 ? '' : key.slice(split + 1);
     message = '';
     let focus = key;
-    if (act === 'piano') { cancelPreview(); openIslandPiano(ui, () => openIslandMusic(ui, openSkill)); return; }
+    if (act === 'piano') {
+      cancelPreview();
+      const toMusic = () => openIslandMusic(ui, openSkill);
+      if (pianoWindow) pianoWindow.openIslandPiano(ui, toMusic);
+      else ui.openFeature(import('./islandpianoui.js').then((m) => (pianoWindow = m)), 'openIslandPiano', toMusic);
+      return;
+    }
     if (act === 'go') {
       const stage = STAGES.find((entry) => entry.id === id);
       if (stage && game.travelToTile(islandSiteTile(game.world, stage))) { ui.closeModal(); return; }
