@@ -42,14 +42,16 @@ test('the title asks only for the heroes its screen shows', () => {
   assert.deepEqual(t._cast(), TITLE_HEROES);
   // warm() (before the game is built, or from attach()) asks for the measured
   // cast. Since every class became a one-piece mascot (#861) there are no
-  // painted swing arms to fetch ahead, so attach() adds only the hero you play.
+  // painted swing arms to fetch ahead, and since #1044 attach() adds nothing
+  // of its own: the world (or a returning player's card) asks for the hero you play.
   const src = readFileSync(new URL('../src/ui/title.js', import.meta.url), 'utf8');
   const warm = src.slice(src.indexOf('  warm() {'), src.indexOf('  attach(game) {'));
   assert.match(warm, /for \(const id of this\._cast\(\)\) warmHero\(id\);/);
   assert.doesNotMatch(warm, /TITLE_HEROES/);
-  const attach = src.slice(src.indexOf('  attach(game) {'), src.indexOf('  _cast() {'));
-  assert.match(attach, /\n\s*this\.warm\(\);\n\s*if \(game\.jobClass\) warmHero\(game\.jobClass\);/);
-  assert.doesNotMatch(attach, /TITLE_HEROES/);
+  const from = src.indexOf('  attach(game) {');
+  const attach = src.slice(from, src.indexOf('\n  }\n', from) + 4);
+  assert.match(attach, /\n\s*this\.warm\(\);\n  \}$/);
+  assert.doesNotMatch(attach, /TITLE_HEROES|warmHero/);
 });
 
 /** A title on a stand-in page, its pictures all in, run at `dt` ms a frame

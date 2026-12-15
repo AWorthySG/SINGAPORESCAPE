@@ -132,7 +132,7 @@ test('node labels and signposts are drawn from the objects in view only', () => 
   const ctx = countingCtx();
   const r = new Renderer(g, {}, ctx);
   r.render(1000);
-  const vis = r._visObjs;
+  const vis = r._sceneryBox?.bodies;
   assert.ok(Array.isArray(vis) && vis.length > 0, 'objects in view were noted');
   assert.ok(vis.length < g.world.objects.length / 4, 'only a slice of the world');
   // A sign far off screen is never looked at: passing an empty list draws no labels at all.
@@ -145,10 +145,11 @@ test('the skills list waits while its view is hidden, and catches up on opening'
   const { UI } = await import('../src/ui/ui.js');
   let hidden = true, built = 0;
   const grid = {
-    closest: () => ({ classList: { contains: (c) => c === 'hidden' && hidden } }),
+    // Inside a side-panel view (not a pinned desk window).
+    closest: (sel) => (sel === '.panel-view' ? { classList: { contains: (c) => c === 'hidden' && hidden } } : null),
     set innerHTML(v) { built++; }, get innerHTML() { return ''; },
   };
-  const fake = { el: { skillsGrid: grid } };
+  const fake = { el: { skillsGrid: grid }, _panelHidden: UI.prototype._panelHidden };
   UI.prototype.renderSkills.call(fake);
   assert.equal(built, 0, 'no rebuild while hidden');
   assert.equal(fake._skillsStale, true, 'marked out of date');
@@ -288,9 +289,12 @@ test('slow frames trim the extras first; the resolution only drops once they are
   for (let t = 6000; t < 18000; t += 33.4) capped.frame(5, t, 33.4);
   assert.equal(capped.trim, false, 'a quiet 30fps device can recover full quality');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /setTrim\(governor\.frame\(now\(\) - t, t, battery \? drawInterval : elapsed\)\)/);
-  // A new governor scale re-sizes the canvas on any display.
-  assert.match(main, /if \(viewportChanged \|\| autoScale !== governor\.scale\) \{\s*autoScale = governor\.scale;\s*resize\(\);/);
+  // The governor judges the frame's own work; a capped refresh rate (#1087) feeds it the draw interval.
+  assert.match(main, /const work = now\(\) - t;/);
+  assert.match(main, /setTrim\(governor\.frame\(work, t, rate \? drawInterval : elapsed\)\)/);
+  // A new governor scale re-sizes the canvas on any display (sceneScale() caps the preset by it).
+  assert.match(main, /return Math\.min\(factor, governor\.scale\);/);
+  assert.match(main, /if \(viewportChanged \|\| autoScale !== sceneScale\(\)[^{]*\) \{\s*autoScale = sceneScale\(\);\s*resize\(\);/);
   const r = readFileSync(new URL('../src/render/renderer.js', import.meta.url), 'utf8');
   assert.match(r, /else if \(!game\.fxTrim\) this\.cosy\.draw\(/);
   assert.match(r, /if \(!game\.fxTrim\) this\._drawVignette\(/);

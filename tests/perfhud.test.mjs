@@ -233,7 +233,10 @@ test('off, it costs nothing: main.js loads the module only when on, and reads no
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.ok(!moduleGraph().includes('src/ui/perfhud.js'), 'not in the static import graph (or the preload list)');
   assert.match(main, /import\('\.\/ui\/perfhud\.js'\)/);
-  assert.match(main, /const ph = perfHud, p0 = ph \? now\(\) : 0;/);
+  // The frame's clock is shared with the governor's judging and the return
+  // check (#1093, #1112); the readout adds no clock read of its own.
+  assert.match(main, /const ph = perfHud;/);
+  assert.match(main, /const timing = !!ph \|\| judge \|\| returningFrame;\s*const p0 = timing \? now\(\) : 0;/);
   assert.match(main, /if \(drewWorld\) ph\.frame\(t, p1 - p0, p3 - p2\);/);
   // The readout is told about the frame after the governor has timed it.
   const governorAt = main.indexOf('setTrim(governor.frame(');

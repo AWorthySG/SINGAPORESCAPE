@@ -5597,7 +5597,7 @@ export class UI {
     // ---- Display: what is drawn, and how (accessibility included) ----
     sec('Display');
     const refreshDevice = this.game.deviceProfile ? deviceProfileControl(this, group, index) : null;
-    if (window.matchMedia?.('(pointer: coarse)').matches) {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
       heading('Touch controls');
       const setup = mk('Touch layout', () => this.openTouchLayout());
       setup.classList.add('set-wide');

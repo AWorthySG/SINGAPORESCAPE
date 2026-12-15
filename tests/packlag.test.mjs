@@ -17,6 +17,7 @@ test('off-screen pack cells skip layout, and the grid contains its changes', () 
 
 test('the green arrow is worked out per copy until gear, levels, style or purpose change', () => {
   // The cache now lives in gearmark.js (gearMarker), shared with the bank and shops; tests/gearmark.test.mjs checks it.
-  assert.match(ui, /this\._invMarkOf = gearMarker\(this\.game\);/);
-  assert.match(ui, /this\._invMarkOf\(s\.id, s\.q\)/);
+  // Each redraw starts a fresh marker, made on first use by a mounted gear cell.
+  assert.match(ui, /this\._invMarkOf = null;/);
+  assert.match(ui, /\(this\._invMarkOf \|\|= gearMarker\(this\.game\)\)\(s\.id, s\.q\)/);
 });
