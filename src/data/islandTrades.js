@@ -1,17 +1,18 @@
 // Materials and recipes shared by the island's foragers and workshops.
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { alignResourceXp, spaceResources } from './resourcelevels.js';
+import { LANTERN_GOODS, LANTERN_PATCHES, LANTERN_RECIPES } from './lanternMarket.js';
 import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_RECIPES } from './monsoonTrades.js';
 
 export const ISLAND_TRADES = [
   { id: 'foraging', name: 'Foraging', icon: '🌿', color: '#537e4f', group: 'gathering',
     desc: 'Gather wild fruit, flowers and spices for tea. Each pick also gives fibre for paper or a decorative imprint on pottery.' },
   { id: 'pottery', name: 'Pottery', icon: '🏺', color: '#a9633f', group: 'making',
-    desc: 'Fire local clay into cups and teapots at the pottery wheel. Use glazed vessels for kopi, tea and Monsoon Trails equipment.' },
+    desc: 'Fire local clay into cups and teapots at the pottery wheel. Use glazed vessels for kopi, tea and gear from Monsoon Trails and Lantern Market.' },
   { id: 'tea_blending', name: 'Tea Blending', icon: '🍵', color: '#557b65', group: 'making',
     desc: 'Blend wild herbs, farmed citrus and honey into restorative teas at a tea counter.' },
   { id: 'papermaking', name: 'Papermaking', icon: '📜', color: '#8b7055', group: 'making',
-    desc: 'Press reed, bark and coloured pulp into paper for tea sachets, kueh wrappers and Monsoon Trails equipment.' },
+    desc: 'Press reed, bark and coloured pulp into paper for tea sachets, kueh wrappers and gear from Monsoon Trails and Lantern Market.' },
   { id: 'kopi_brewing', name: 'Kopi Brewing', icon: '☕', color: '#965531', group: 'making',
     desc: 'Roast coffee cherries and strain a fresh brew through a kopi sock at the kopi counter.' },
   { id: 'kueh_making', name: 'Kueh Making', icon: '🍥', color: '#a84570', group: 'making',
@@ -109,7 +110,7 @@ export const HARVEST_PATCHES = [
     sites: [[458, 320], [468, 312], [482, 327]] },
 ];
 export const FORAGE_PATCHES = spaceResources([...ORIGINAL_FORAGE_PATCHES, ...SUPPLEMENTAL_FORAGE_PATCHES, ...REGIONAL_FORAGE_PATCHES, ...HARVEST_PATCHES])
-  .concat(MONSOON_PATCHES.filter(p => p.skill === 'foraging'))
+  .concat(MONSOON_PATCHES.filter(p => p.skill === 'foraging'), LANTERN_PATCHES)
   .sort((a, b) => a.level - b.level);
 
 // These anchors are translated onto the Singapore map before placement.
@@ -235,9 +236,9 @@ const kueh = [
 
 export const TRADE_RECIPES = { pottery, tea_blending: tea, papermaking: paper, kopi_brewing: kopi, kueh_making: kueh };
 for (const [skill, recipes] of Object.entries(TRADE_RECIPES)) {
-  // Monsoon rows already use the final life skill level shared with the
+  // Market and Monsoon rows already use the final life skill level shared with the
   // relevant gathering, workshop and equipment entries.
-  const all = spaceResources(recipes).concat(MONSOON_RECIPES[skill]);
+  const all = spaceResources(recipes).concat(MONSOON_RECIPES[skill], LANTERN_RECIPES[skill] || []);
   TRADE_RECIPES[skill] = alignResourceXp(all).sort((a, b) => a.level - b.level);
 }
 
@@ -249,6 +250,7 @@ function serving(name, value, heal, healPct, examine) {
 }
 export const KOPITIAM_ITEMS = {
   ...MONSOON_ITEMS,
+  ...LANTERN_GOODS,
   sugarcane_snack_set: { ...serving('Sugarcane snack set', 35, 12, 0, 'Warm curry puff and kaya toast with a glass of freshly pressed cane juice.'),
     icon: '🍞', artFrom: ['kaya_toast', 'saturate(1.38) hue-rotate(12deg)'] },
   mint_chilli_burger_set: { ...serving('Mint chilli burger set', 67, 20, 0, 'A chicken burger and golden fries with a tangy chilli and wild mint dip.'),

@@ -1,6 +1,7 @@
 import { MONSOON_BOSSES } from './monsoonHunts.js';
 import { monsoonGearId, monsoonLooks } from './monsoonLooks.js';
 import { MONSOON_COLLECTIONS } from './monsoonTrades.js';
+import { armour, shared, icons, workshopMetal, workshopStats } from './workshopGear.js';
 import { workshopLevel } from './resourcelevels.js';
 
 // The wear level is a separate combat gate. A high Crafting level alone
@@ -39,46 +40,13 @@ const designs = {
   zenith_long: [950, 'Falling Star', 'bossDmg', 'A blue dragon sweeps a star from the sky with its tail.'],
 };
 
-const armour = {
-  plate: { skill: 'defence', head: 'helm', body: 'cuirass', legs: 'greaves', hands: 'gauntlets', feet: 'sabatons' },
-  leather: { skill: 'defence', head: 'hood', body: 'jerkin', legs: 'breeches', hands: 'scout gloves', feet: 'scout boots' },
-  hide: { skill: 'ranged', head: 'coif', body: 'hide vest', legs: 'chaps', hands: 'vambraces', feet: 'hide boots' },
-  robes: { skill: 'magic', head: 'diadem', body: 'robes', legs: 'robe skirt', hands: 'spell gloves', feet: 'slippers' },
-  dancewear: { skill: 'agility', head: 'headdress', body: 'dance tunic', legs: 'sarong', hands: 'dance cuffs', feet: 'dance shoes' },
-};
-const shared = { ring: 'signet ring', cape: 'cape', amulet: 'pendant', shield: 'shield', tome: 'tome', quiver: 'quiver' };
-const icons = { head: '👑', body: '🦺', legs: '👖', hands: '🧤', feet: '🥾', ring: '💍', cape: '🧣', amulet: '📿', shield: '🛡️', tome: '📘', quiver: '🎒' };
-const weight = { head: 5, body: 10, legs: 8, hands: 3, feet: 3 };
 const round = Math.round;
-
-function stats(family, slot, level) {
-  // Follow the ordinary metal ladder to Eternal, then the gentler rise
-  // through Aurora. Family perks are applied together in items.js.
-  const m = level <= 300 ? 1.4 + level * 0.13 : 40.4 + (level - 300) * 0.06;
-  if (slot === 'shield') return { defence: round(8 * m), hp: round(m * 1.5) };
-  if (slot === 'quiver') return { ranged: round(2.7 * m), atkPct: 2 * (1 + Math.floor(level / 60)), haste: 1 + Math.floor(level / 100) };
-  if (slot === 'tome') return { magic: round(2.4 * m), magicStr: round(0.35 * m), defence: round(0.7 * m) };
-  if (shared[slot]) {
-    // Shared accessories use a lower per-style budget than specialist pieces.
-    const p = round((1 + m) * ({ ring: 0.6, cape: 0.72, amulet: 1.15 })[slot]);
-    return { attack: p, strength: p, dance: p, ranged: round(p * 1.5), magic: p, magicStr: Math.max(1, round(p / 4)) };
-  }
-  const guard = m * weight[slot];
-  const power = m * ({ head: 2, body: 3.5, legs: 2.5, hands: 2.5, feet: 1.75 })[slot];
-  switch (family) {
-    case 'plate': return { defence: round(guard * 0.9), hp: round(guard * 0.12) };
-    case 'hide': return { defence: round(guard * 0.55), ranged: round(power) };
-    case 'leather': return { defence: round(guard * 0.6), attack: round(power * 0.4), crit: 1 };
-    case 'robes': return { defence: round(guard * 0.4), magic: round(power * 0.9), magicStr: round(power * 0.06) };
-    case 'dancewear': return { defence: round(guard * 0.5), dance: round(power * 0.8) };
-  }
-}
 
 function makePiece(boss, family, slot, relic) {
   const [level, title, perk, detail] = designs[boss.id];
   const kit = armour[family];
   const skill = kit[slot] ? kit.skill : slot === 'tome' ? 'magic' : slot === 'quiver' ? 'ranged' : 'defence';
-  const bonuses = stats(family, slot, level);
+  const bonuses = workshopStats(family, slot, level);
   bonuses[perk] = (relic ? 2 : 1) + Math.floor(level / 125) + (perk === 'critDmg' ? 1 : 0);
   const equip = { slot, bonuses, req: { [skill]: level }, combatLevel: level };
   if (kit[slot]) equip.family = family;
@@ -114,13 +82,8 @@ for (const { boss, pieces } of sets) {
   };
 }
 
-const metals = [
-  [15, 'iron'], [30, 'steel'], [50, 'mithril'], [70, 'adamant'], [85, 'rune'], [100, 'obsidian'],
-  [130, 'orichalcum'], [160, 'jade'], [200, 'starmetal'], [250, 'celestial'], [300, 'eternal'], [400, 'empyrean'],
-];
-
 function ingredients({ slot, item, relic }, { paper, pottery, fibre }) {
-  const [, metal] = metals.findLast(([tier]) => tier <= item.equip.combatLevel);
+  const metal = workshopMetal(item.equip.combatLevel);
   const inputs = [{ id: metal + '_bar', qty: slot === 'body' || slot === 'shield' ? 3 : slot === 'legs' ? 2 : 1 }];
   // Jewellers cut a glazed setting from the vessel. The paper is a
   // pattern for armour, a lining for capes or bound pages for spellbooks.

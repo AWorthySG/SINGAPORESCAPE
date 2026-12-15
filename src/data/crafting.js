@@ -10,6 +10,7 @@ import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_EQUIPMENT, HIGH_TIERS, high
 import { ARMOUR_SIDEGRADE_RECIPES } from './armourAlternatives.js';
 import { WEAPON_SIDEGRADE_RECIPES } from './weaponSidegrades.js';
 import { ACCESSORY_SIDEGRADE_RECIPES } from './accessorySidegrades.js';
+import { lanternGearRecipes } from './lanternMarket.js';
 import { monsoonGearRecipes } from './monsoonGear.js';
 import { alignResourceXp, spaceWorkshop, workshopTier } from './resourcelevels.js';
 
@@ -181,3 +182,4 @@ export const CRAFT = [
 ];
 alignResourceXp(CRAFT, 'xp', 'level', { tierOf: workshopTier });
 CRAFT.push(...monsoonGearRecipes(CRAFT));
+CRAFT.push(...lanternGearRecipes(CRAFT));

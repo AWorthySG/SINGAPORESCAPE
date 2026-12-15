@@ -1,0 +1,32 @@
+name: Lantern Market review
+on:
+  push:
+    branches: [codex/lantern-market]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope:
+          - tests/monsoon-trails.test.mjs
+          - tests/lantern-market.test.mjs
+          - tests/regional-levels.test.mjs
+          - tests/map.test.mjs tests/atlas.test.mjs
+          - tests/normal-monster-strength.test.mjs tests/monster-density.test.mjs tests/baked-placements.test.mjs
+          - tests/island-trades.test.mjs tests/island-harvest.test.mjs
+          - tests/fieldwork.test.mjs tests/wildlife.test.mjs
+          - tests/habitats.test.mjs tests/regional-drops.test.mjs
+          - --test-name-pattern='Monsoon workshops|island batches' tests/recipe-xp-display.test.mjs
+          - tests/window-first-open.test.mjs tests/compendium.test.mjs
+          - --test-name-pattern='where things are|guide pages render|Find training|fight suggestion|tackle box slot|For you finds prey|every region has a page|a monster' tests/skillguide.test.mjs tests/terrain-search.test.mjs tests/uilag.test.mjs tests/encyclopedia.test.mjs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test ${{ matrix.scope }}
