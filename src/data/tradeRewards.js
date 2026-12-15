@@ -8,8 +8,8 @@ const rates = [
 ];
 export function tradeRewards(tier) {
   const i = rates.findIndex(([t]) => t >= tier);
-  const a = rates[i - 1], b = rates[i];
-  const mix = (tier - a[0]) / (b[0] - a[0]);
+  const a = rates[Math.max(0, i - 1)], b = rates[i];
+  const mix = i === 0 ? 0 : (tier - a[0]) / (b[0] - a[0]);
   const [, xp, value, heal, fraction] = b.map((v, k) => a[k] + (v - a[k]) * mix);
   const clay = tier >= 95 ? 'celadon_clay' : tier >= 55 ? 'kaolin' : tier >= 22 ? 'river_clay' : 'clay';
   const batch = tier < 22 ? 2 : tier < 95 ? 3 : 4;

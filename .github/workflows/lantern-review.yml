@@ -13,6 +13,7 @@ jobs:
         scope:
           - tests/monsoon-trails.test.mjs
           - tests/lantern-market.test.mjs
+          - --test-name-pattern='world art stays|gameplay art pack|gear.*own sticker|new-skills art pack' tests/render.test.mjs
           - tests/craftingtracker.test.mjs tests/fisher-tackle.test.mjs
           - --test-name-pattern='a batch can produce|endgame crafting|accessory pairs|only a complete matching|crafting protects|all A-Worthy gear rates|every class has both' tests/crafting-tiers.test.mjs tests/aworthy-equipment.test.mjs
           - tests/encounter-loot-audit.test.mjs tests/equipment-drops.test.mjs tests/boss-rewards.test.mjs

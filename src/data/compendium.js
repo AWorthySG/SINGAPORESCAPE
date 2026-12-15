@@ -1500,7 +1500,7 @@ export const CHAPTERS = [
         summary: 'Browse 24 collections and turn a single harvest into tea, kueh, paper crafts, pottery and gear.',
         body: [
           'Find **Cape gooseberry** in Resources. At Foraging 53, gather five berries and their husks. At Papermaking 53, press two husks with one paper reed to make three pleated paper lanterns.',
-          'Bring two lanterns, the three remaining husks, an iron bar and a chisel to the crafting table. Open **Lantern Market** and make a **Red Lantern mantle**. Every class can wear it at Defence 15. The table shows only gear your class can use.',
+          'At Crafting 60, bring two lanterns, the three remaining husks, an iron bar and a chisel to the crafting table. Open **Lantern Market** and make a **Red Lantern mantle**. Every class can wear it at Combat 15 and Defence 15. The table shows only gear your class can use.',
           'For jewellery, fire your fibre into clay at the pottery wheel. Use the chisel at the crafting table to cut a setting from one piece. Take a spare to the tea counter and use a paper craft to wrap kueh at the steamer.',
           { tip: 'Open a collection and tap an illustration for the item guide. The last three pieces show the fieldwork versions. Rework a piece in your backpack with two matching field finds to trade some power or defence for health.' },
           ...LANTERN_COLLECTIONS.map(({ level, patch, pick, fibre, paper, pottery, tea, kueh, gear }, i) => () => ({

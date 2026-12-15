@@ -83,6 +83,11 @@ for 150 products. Each boss drops a unique crafting relic. The guide lists
 all 30 collections, including 124 equipment designs and their fieldwork
 versions.
 
+[Lantern Market](docs/lantern-market.md) adds **24 collections** of food,
+crafts and equipment. Open **Codex → Compendium → Lantern Market** to
+compare the 72 wearable designs with their fieldwork fittings. Select any
+illustration to find the item and its ingredients.
+
 Look for materials such as malachite, winged seraya seeds, screw pine fibres
 and pearl grades while gathering. The Resources index shows the harvest that
 produces each find. Match two of the same find and choose **Rework gear** from

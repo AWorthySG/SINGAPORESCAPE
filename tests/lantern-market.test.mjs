@@ -129,8 +129,10 @@ test('all classes can make the starter mantle and each piece has a class that ca
   const [first] = LANTERN_COLLECTIONS;
   const mantle = first.gear[1];
   assert.ok(CLASSES.every(c => canWear(c.id, mantle)));
+  assert.equal(ITEMS[mantle].equip.combatLevel, 15);
   assert.deepEqual(ITEMS[mantle].equip.req, { defence: 15 });
   const recipe = CRAFT.find(r => r.result === mantle);
+  assert.equal(recipe.level, 60);
   assert.deepEqual(recipe.inputs, [
     { id: 'iron_bar', qty: 1 }, { id: first.fibre, qty: 3 }, { id: first.paper, qty: 2 },
   ]);
@@ -172,11 +174,11 @@ test('every market item and plant has a dedicated lossless illustration', () => 
     illustration(itemArtSrc(id), 'assets/icons/item-' + id + '.webp', 160);
   }
   const previous = globalThis.Image;
-  globalThis.Image = class { complete = true; naturalWidth = 320; naturalHeight = 320; };
+  globalThis.Image = class { complete = true; naturalWidth = 200; naturalHeight = 200; };
   try {
     for (const { objId } of LANTERN_PATCHES) {
       const box = worldArtBox({ objId, def: OBJECTS[objId], x: 12, y: 20 });
-      illustration(box?.img.src, 'assets/world/obj-' + objId + '.webp', 320);
+      illustration(box?.img.src, 'assets/world/obj-' + objId + '.webp', 200);
     }
   } finally {
     if (previous === undefined) delete globalThis.Image;
