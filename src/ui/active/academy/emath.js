@@ -129,7 +129,8 @@ export const questions = [
       path(`M43 ${h(c)}L268 ${h(5 * m + c)}`, '#147d75') +
       dot(88, h(a)) + dot(223, h(b)) + text(87, h(a) - 11, pair(1, a)) + text(229, h(b) + 17, pair(4, b)));
     return question('Straight lines', `The line passes through ${pair(1, a)} and ${pair(4, b)}. What is y when x = 7?`,
-      7 * m + c, [7 * m, b + m, 7 * m - c],
+      // b + m equals 7m when c = 2m, so doubling the second y-value stands by.
+      7 * m + c, [7 * m, b + m, 7 * m - c, 2 * b],
       'Look for equal changes in x from 1 to 4 and from 4 to 7.',
       `As x increases by 3, y increases by ${b} − ${a} = ${3 * m}. At x = 7, y = ${b} + ${3 * m} = ${7 * m + c}.`, scalar, { figure });
   },

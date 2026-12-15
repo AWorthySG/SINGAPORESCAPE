@@ -807,7 +807,6 @@
   }
 }
 #game-root #sidepanel #inventory-grid .inv-slot:focus-visible { outline: 3px solid var(--sv-petrol); outline-offset: 2px; }
-[data-bag-type="tackle"] { --bag-item-tint: #ace6ee; --bag-item-border: #508ba0; }
 #game-root #sidepanel #inventory-grid .inv-slot[data-bag-type="tackle"][aria-pressed="true"] {
   box-shadow: inset 0 0 0 3px var(--sv-mint), 0 2px 0 rgb(20 32 43 / 16%);
 }

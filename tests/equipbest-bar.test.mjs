@@ -11,7 +11,10 @@ const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../styles/main.css', import.meta.url), 'utf8');
 
 test('the Equip best bar is built above the worn slots and counts the upgrades', () => {
-  assert.match(ui, /this\._equipBestBar\(layout\);\n    layout\.innerHTML = '';/);
+  // Built before the worn tiles, which are now kept in place between redraws.
+  const render = ui.slice(ui.indexOf('  renderEquipment() {'));
+  const barAt = render.indexOf('this._equipBestBar(layout, !animate);');
+  assert.ok(barAt > 0 && barAt < render.indexOf('for (const slot of EQUIP_LAYOUT)'));
   assert.match(ui, /layout\.parentNode\?\.insertBefore\(bar, layout\)/);
   assert.match(ui, /const n = upgradeSlots\(this\.game, this\._equipBestPurpose\)\.size;/);
   assert.doesNotMatch(ui, /this\.el\.equipBonuses\.prepend\(bis\)/, 'no second Equip best button further down');
@@ -47,7 +50,7 @@ test('Gear changes the Equip best purpose without equipping until the action is 
   // A new purpose redraws the bag too, so its ▲ / ▼ follow it (#971).
   const redrawn = [];
   hud.scheduleInventory = () => redrawn.push(hud._equipBestPurpose);
-  const layout = {};
+  const layout = { closest: () => null };   // (no side panel: no search toggle)
   hud._equipBestBar(layout);
   assert.match(bar.innerHTML, /Gear purpose/);
   assert.match(bar.innerHTML, /Bosses &amp; Champions/);
@@ -59,7 +62,7 @@ test('Gear changes the Equip best purpose without equipping until the action is 
   assert.deepEqual(equipped, ['general']);
   assert.deepEqual(buttons.map((choice) => choice.attrs['aria-pressed']), ['false', 'true', 'false']);
   assert.match(best.title, /^Packs: Weights monster damage/);
-  hud._equipBestBar(layout);
+  hud._equipBestBar(layout, true);   // (reopening the Gear view refreshes at once; a plain redraw waits a frame)
   best.click();
   buttons[2].click();
   best.click();
@@ -86,11 +89,17 @@ test('pack and level refreshes update the visible Gear bar once without rebuildi
     hud.scheduleInventory();
     assert.equal(raf.length, 1);
     raf.shift()();
+    // The bar's counts follow on a frame of their own, once.
+    assert.deepEqual(calls, ['bag']);
+    assert.equal(raf.length, 1);
+    raf.shift()();
     assert.deepEqual(calls, ['bag', 'gear counts']);
+    assert.equal(raf.length, 0);
 
     hidden = true;
     hud.scheduleInventory();
     raf.shift()();
+    assert.equal(raf.length, 0);
     assert.deepEqual(calls, ['bag', 'gear counts', 'bag']);
     assert.equal(hud._equipBestStale, true);
     hidden = false;

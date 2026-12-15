@@ -288,8 +288,11 @@ test('the finder is reachable from the quick bar and the command search, and ren
     assert.ok(hits.slice(0, 3).some((h) => h.id === 'win:bossfinder'), `"${q}" finds the Boss Finder`);
   }
   const html = bossListHTML(game, bossFinderList(game));
-  assert.match(html, /All 90 bosses/);
-  assert.equal((html.match(/class="bf-card /g) || []).length, 90);
+  // Every boss in the game, as the roster grows.
+  const n = ALL_BOSS_IDS.length;
+  assert.ok(n >= 90);
+  assert.match(html, new RegExp(`All ${n} bosses`));
+  assert.equal((html.match(/class="bf-card /g) || []).length, n);
   assert.match(html, /\?\?\?/, 'undiscovered bosses are ??? as in the Codex');
   assert.match(html, /cx-silhouette/);
   assert.match(html, /data-act="go"/);

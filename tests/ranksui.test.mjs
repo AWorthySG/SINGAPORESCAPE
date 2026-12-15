@@ -19,7 +19,8 @@ test('worn indicators distinguish shared mastery from each hand’s actual upgra
   const main = wornIndicators(game, 'weapon'), off = wornIndicators(game, 'shield');
   for (const [key, value] of [['quality', 'Legendary'], ['mastery', 7], ['refine', 15], ['enchant', 2]]) {
     assert.ok(wornKeyHTML.includes('eq-mark-' + key));
-    assert.match(main.tile, new RegExp(`eq-mark-${key}".*?</svg>${value}</span>`));
+    // (The icons' SVG markup spans several lines.)
+    assert.match(main.tile, new RegExp(`eq-mark-${key}"[^>]*>(?:(?!</span>)[\\s\\S])*?</svg>${value}</span>`));
   }
   assert.match(main.summary, /Mastery 7\/8 · Exalted/);
   assert.match(main.summary, /Refine 15\/15/);

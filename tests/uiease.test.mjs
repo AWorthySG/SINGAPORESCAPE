@@ -195,7 +195,8 @@ test('the picker keeps multiple objectives visible with independent Go actions',
   const g = newGame();
   const cls = new Set();
   let onClick = null;
-  const el = { innerHTML: '', querySelector: () => null, classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) },
+  const el = { innerHTML: '', querySelector: () => null,
+    classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), contains: (c) => cls.has(c) },
     addEventListener: (t, fn) => { if (t === 'click') onClick = fn; } };
   const pickerState = new Map();
   const body = {
@@ -399,7 +400,9 @@ test('dragging the panel handle up makes it full; folding it resets to half', as
   globalThis.matchMedia = (q) => ({ matches: q.includes('(orientation: portrait)') });
   let folded = 0;
   try {
-    UI.prototype._initSheets.call({ el: { sidepanel: panel, panelHead: head, modalTitle: null }, _collapseApply: { panel: () => { folded++; } } });
+    // A snap goes through _setSheetSize (which also remembers each tab's size): here, just the class.
+    UI.prototype._initSheets.call({ el: { sidepanel: panel, panelHead: head, modalTitle: null }, _collapseApply: { panel: () => { folded++; } },
+      _setSheetSize: (full) => panel.classList.toggle('sheet-full', full) });
     handle.fire('pointerdown', { clientX: 10, clientY: 400 });
     handle.fire('pointermove', { clientX: 10, clientY: 300 });
     assert.equal(panel.style.height, '470px', 'the sheet grows with the finger');

@@ -182,6 +182,9 @@ test('a portable save keeps the baby and active pet independently, including tim
   g.start();
   g.chooseClass('rogue');
   g.pets.grant(SKILL_PETS.mining.id);
+  // Settle the awards now (the first pet, then the pocket money its coins
+  // reach): the first XP event would pay them into the bag.
+  for (let n = -1; n !== g.achievements.size;) { n = g.achievements.size; g.checkAchievements(); }
   const before = JSON.stringify(g.inventory.slots);
   g.parenting.setAuto(true);
   g.parenting.setVisible(false);

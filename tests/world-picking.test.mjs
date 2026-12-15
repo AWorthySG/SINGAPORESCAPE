@@ -5,7 +5,7 @@ import { getObject } from '../src/data/objects.js';
 import { Camera } from '../src/engine/camera.js';
 import { Game } from '../src/game/game.js';
 import { CAMERA_ANGLES } from '../src/render/projection.js';
-import { worldArtMax } from '../src/render/sprites.js';
+import { worldArtBox, worldArtMax } from '../src/render/sprites.js';
 
 const centre = (tile) => (tile + .5) * TILE;
 const object = (objId, x, y) => ({ objId, x, y, def: getObject(objId) });
@@ -26,7 +26,8 @@ function standIn(tilt = 0) {
   };
   const player = { x: 18, y: 22, alive: true, path: [], action: null };
   const game = Object.assign(Object.create(Game.prototype), {
-    camera, world, player, ui: {}, playMs: 100, townMonuments: [],
+    // The constructor's resting stick: a tap while steering is a second thumb (#1087).
+    camera, world, player, ui: {}, playMs: 100, townMonuments: [], moveInput: { x: 0, y: 0 },
     nearbyNpcs: () => npcs,
   });
   return { game, camera, objects, npcs };
@@ -39,7 +40,16 @@ for (const tilt of [0, CAMERA_ANGLES.deep]) {
     objects.push(monument);
     game.townMonuments.push(monument);
     const base = camera.worldToScreen(centre(monument.x), centre(monument.y));
-    const [, height, foot] = worldArtMax(monument);
+    const [width, height, foot] = worldArtMax(monument);
+    // Picking measures the loaded painting. Headless, nothing loads and the
+    // stand-in box is capped at twice its width, below the crown of the
+    // narrower carved monument (#1014, #1015), so hand it a loaded picture
+    // of the painting's own proportions.
+    const hadImage = globalThis.Image;
+    globalThis.Image = class { complete = true; naturalWidth = width; naturalHeight = height; addEventListener() {} };
+    try { worldArtBox(monument, game.playMs); } finally {
+      if (hadImage === undefined) delete globalThis.Image; else globalThis.Image = hadImage;
+    }
     const x = base.x, y = base.y - (height - foot - 12) * camera.zoom;
     const ground = camera.screenToTile(x, y);
     const reach = tilt ? 6 : 1;
@@ -66,12 +76,12 @@ test('a tap can follow a moving resident across columns and still select a neigh
   const head = camera.worldToScreen(npc.renderCenter().x, centre(20) - 19);
   assert.equal(camera.screenToTile(head.x, head.y).x, 20);
   game.onLeftClick(head.x, head.y);
-  assert.deepEqual(game.selectedWorldTarget(), { kind: 'npc', ref: npc, at: 100 });
+  assert.deepEqual(game.selectedWorldTarget(), { kind: 'npc', ref: npc, at: 100, whileSteering: false });
 
   const bank = object('bank_booth', 20, 19);
   objects.push(bank);
   game.onLeftClick(head.x, head.y);
-  assert.deepEqual(game.selectedWorldTarget(), { kind: 'obj', ref: bank, at: 100 });
+  assert.deepEqual(game.selectedWorldTarget(), { kind: 'obj', ref: bank, at: 100, whileSteering: false });
 });
 
 test('tapping the visible edge of a bank booth selects it from outside its tile', () => {

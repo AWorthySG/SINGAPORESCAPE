@@ -279,7 +279,8 @@ test('slayer, thieving and agility: off to Rajan for a task, or the best spot', 
 test('the Life skills button opens the grid: every skill, its level and what a tap does', () => {
   const g = fresh();
   let title = '', body = null;
-  const ui = { game: g, openModal: (t, draw) => { title = t; body = { innerHTML: '', querySelectorAll: () => [] }; draw(body); }, closeModal() {} };
+  // (The window wires its Training plan button by querySelector.)
+  const ui = { game: g, openModal: (t, draw) => { title = t; body = { innerHTML: '', querySelectorAll: () => [], querySelector: (s) => (s === '[data-training-plan]' ? {} : null) }; draw(body); }, closeModal() {} };
   const bar = new QuickBar(ui);
   assert.equal(typeof ui.openLifeSkills, 'function');
   ui.openLifeSkills();
@@ -300,7 +301,7 @@ test('Life skills previews the first automatic recipe and counts only the inputs
   game.inventory.add('tin_ore', 2);
   game.inventory.add('bronze_bar', 1);
   game.inventory.add('hammer', 1);
-  const body = { innerHTML: '', querySelectorAll: () => [] };
+  const body = { innerHTML: '', querySelectorAll: () => [], querySelector: (s) => (s === '[data-training-plan]' ? {} : null) };
   new QuickBar({ game, openModal: (title, draw) => draw(body) }).openLife();
   const card = (skill) => body.innerHTML.split(`data-life="${skill}"`)[1].split('</button>')[0];
   assert.match(card('cooking'), /Cooked chicken · 3 batches<\/strong>Raw chicken ×3/);

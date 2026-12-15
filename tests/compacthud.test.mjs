@@ -196,8 +196,10 @@ test('walking to the gathering card\'s own target: the route card stands down an
   const part = () => ({ textContent: '' });
   const make = (extra = {}) => ({ hidden: true, onclick: null, dataset: {}, attrs: {}, contains: () => false, focus() {},
     getAttribute(n) { return this.attrs[n] ?? null; }, setAttribute(n, v) { this.attrs[n] = String(v); }, ...extra });
-  const parts = { '.lc-skill': part(), '.lc-target': part(), '.lc-status > span': part() };
-  const current = make({ querySelector: (sel) => parts[sel] });
+  const parts = { '.lc-skill': part(), '.lc-target': part(), '.lc-status > span': part(), '.lc-rate': part() };
+  const flags = new Set();
+  const current = make({ querySelector: (sel) => parts[sel], style: { setProperty() {} },
+    classList: { toggle: (c, on) => (on ? flags.add(c) : flags.delete(c)), contains: (c) => flags.has(c) } });
   const cancel = make();
   const bar = make({ querySelector: (sel) => ({ '#life-current': current, '#life-choose': make(), '#life-cancel': cancel })[sel] });
   let cancelled = 0;

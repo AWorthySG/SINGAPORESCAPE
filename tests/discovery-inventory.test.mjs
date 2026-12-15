@@ -27,7 +27,9 @@ test('pickups and removals update discoveries without rescanning the bag', () =>
 
   assert.deepEqual([...discovery.items].sort(), ['gold_ore', 'iron_ore', 'runite_ore']);
   assert.equal(scans, 0);
-  assert.deepEqual(events, [undefined, undefined, undefined, undefined]);
+  // Taking one ore off the existing stack names its slot, so the bag can
+  // patch that one count (#1093); the rest ask for a full redraw.
+  assert.deepEqual(events, [undefined, 0, undefined, undefined]);
 });
 
 test('a rolled back pickup, bag load and manual refresh use the final slots', () => {

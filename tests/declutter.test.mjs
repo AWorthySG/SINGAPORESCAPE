@@ -190,7 +190,8 @@ test('the portrait identifies a nearby monster and a selected boss before combat
   const g = freshGame(), p = g.player;
   const plain = new NPC('goblin', p.x + 1, p.y, 0, {});
   const boss = new NPC('goblin_warchief', p.x + 3, p.y, 0, {});
-  g.nearbyNpcs = () => [plain, boss];
+  // The world's roster: Interact finds monsters through its spatial index now.
+  g.npcs = [plain, boss];
   g.world.objectsIn = () => [];
   g.world.groundItems = [];
   g.updateHover();

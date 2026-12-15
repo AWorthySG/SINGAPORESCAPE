@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { skillXpForLevel } from '../src/data/xp.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { enchantPool } from '../src/game/mastery.js';
 import { bestAim, improvePlan } from '../src/game/smartgear.js';
@@ -25,7 +25,8 @@ function newGame(cls) {
   clearSave();
   const g = new Game(); g.start(); g.chooseClass(cls);
   g.ui = new Proxy({}, { get: () => () => {} });
-  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = xpForLevel(200);
+  // Level 200 on each skill's own curve (combat levels more slowly since #1134).
+  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = skillXpForLevel(g.skills, s, 200);
   return g;
 }
 function lateGame() {

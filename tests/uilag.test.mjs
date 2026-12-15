@@ -166,11 +166,15 @@ test('the notice lane is measured once the browser has laid the page out (a Resi
 test('hidden panels skip their redraws and catch up when they show', () => {
   const g = freshGame();
   const classes = (...on) => ({ contains: (c) => on.includes(c) });
-  const view = (hidden) => ({ closest: () => ({ classList: classes(...(hidden ? ['hidden'] : [])) }) });
+  // Inside a side-panel view; a view pinned in a desk window (.dw-window) is its own case.
+  const view = (hidden) => ({ closest: (sel) => (sel === '.panel-view' ? { classList: classes(...(hidden ? ['hidden'] : [])) } : null) });
   const hidden = (folded, viewHidden) => UI.prototype._panelHidden.call({ el: { sidepanel: { classList: classes(...(folded ? ['collapsed'] : [])) } } }, view(viewHidden));
   assert.equal(hidden(false, false), false, 'open, on this view: showing');
   assert.equal(hidden(true, false), true, 'the panel folded');
   assert.equal(hidden(false, true), true, 'another view showing');
+  const pinned = (mini) => ({ closest: (sel) => (sel === '.dw-window' ? { classList: classes(...(mini ? ['dw-mini'] : [])) } : null) });
+  assert.equal(UI.prototype._panelHidden.call({ el: { sidepanel: { classList: classes('collapsed') } } }, pinned(false)), false, 'a pinned window shows while the panel is folded');
+  assert.equal(UI.prototype._panelHidden.call({ el: {} }, pinned(true)), true, 'unless it is minimised');
   // Out of sight, once drawn: noted, not drawn (and "What next?" is not worked out).
   for (const [fn, el, flag] of [['renderQuestPanel', { questPanel: {} }, '_questStale'], ['renderAchievementPanel', { achievementPanel: {} }, '_achStale'],
     ['renderEquipment', { equipLayout: {} }, '_equipStale'], ['renderAlignment', { alignment: {} }, '_alignStale']]) {
