@@ -288,15 +288,20 @@ function leadFor(game, npc) {
 
 /** Note the ability (if any) the player's next blows unleash (from _offensiveMods). */
 export function noteAbility(game, ab, target = null, spot = null) {
-  if (game._instantSkill) { game._abHit = null; return; }
+  // The Ninja's skill volley carries its own cast and impact animation.
+  if (game.skipPresentation || game.backgroundProgress || (game._instantSkill && game.jobClass === 'ninja')) {
+    game._abHit = null;
+    return;
+  }
   const skill = target && ab && (ABILITY_BY_ID[ab.id] || ab);
   game._abHit = ab ? { tier: skill?.tier || ab.tier, name: ab.name, used: false, skill, target, spot, area: !!(ab.aoe || ab.sweep) } : null;
-  if (skill) classSkillCue(game, skill, 'cast', target, { spot });
+  // A buff or heal with an opening strike already showed a support mark.
+  if (skill && !skill.strike) classSkillCue(game, skill, 'cast', target, { spot });
 }
 
 /** One readable cue per phase. Damage, aim and cooldowns resolve as before. */
 export function classSkillCue(game, skill, stage, target = null, { spot = null, flight, shot, wait, area = false } = {}) {
-  if (game._instantSkill || game.skipPresentation) return;
+  if (game.skipPresentation || game.backgroundProgress) return;
   const p = game.player.renderCenter(), foe = target?.renderCenter?.() || p;
   const aim = spot ? { x: (spot.x + .5) * TILE, y: (spot.y + .5) * TILE - tileLift(game.world.relief, spot.x, spot.y) } : foe;
   const at = stage === 'hit' ? aim : p;
@@ -307,6 +312,7 @@ export function classSkillCue(game, skill, stage, target = null, { spot = null, 
   const size = stage === 'hit' && area ? Math.max(1.25, tierSize) : tierSize;
   const life = stage === 'cast' ? (ultimate ? 390 : 275) : ultimate ? 570 : 360;
   game.effects.push({ type: 'classAttack', stage, motif: style.motif, key: skill.key, skillId: skill.id, weaponType,
+    ...(game._instantSkill && { instant: true, _showAt: 0 }),
     color: style.color, bright: style.bright, size,
     x: at.x, y: at.y - (stage === 'support' ? 2 : 9), angle: Math.atan2(aim.y - p.y, aim.x - p.x),
     area, ultimate, flight, shot, wait, attackSerial: game.player.attackSerial, life, maxLife: life });
@@ -314,11 +320,11 @@ export function classSkillCue(game, skill, stage, target = null, { spot = null, 
 
 /** Mark the first real hit, including when its damage number is merged. */
 export function landClassSkill(game, target, damage) {
-  if (game._instantSkill) return;
   const cue = game._abHit;
   if (!(damage > 0) || !cue?.skill || cue.used || cue.target !== target) return;
   cue.used = true;
   classSkillCue(game, cue.skill, 'hit', target, { spot: cue.spot, flight: cue.flight, shot: cue.shot, area: cue.area });
+  if (game._instantSkill) return;
   // The class art replaces the generic ultimate flash. Keep the skill name.
   if (cue.tier === 'ultimate' && game.cfx && motionOK(game)) {
     const { b } = leadFor(game, target), fx = game.cfx;
