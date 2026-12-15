@@ -1,0 +1,122 @@
+name: Lantern Market review
+on:
+  push:
+    branches: [codex/lantern-plant-detail]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope:
+          - tests/lantern-market.test.mjs
+          - --test-name-pattern="foraging patches, trade workshops" tests/render.test.mjs
+          - --test-name-pattern="a slot shows" tests/gearmark.test.mjs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test ${{ matrix.scope }}
+  artwork:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node --input-type=module <<'JS' > /tmp/selected.json
+          import { LANTERN_COLLECTIONS } from './src/data/lanternMarket.js';
+          import { fieldGearId } from './src/data/fieldMaterials.js';
+          const paths = LANTERN_COLLECTIONS.flatMap(({ pick, fibre, paper, pottery, tea, kueh, gear, patch }) => [
+            ...[pick, fibre, paper, pottery, tea, kueh, ...gear, ...gear.map(fieldGearId)].map(id => 'assets/icons/item-'+id+'.webp'),
+            'assets/world/obj-'+patch.objId+'.webp',
+          ]);
+          console.log(JSON.stringify(paths));
+          JS
+          pip install -q pillow
+          python3 <<'PY'
+          import json, hashlib, pathlib
+          from PIL import Image
+          files = json.load(open('/tmp/selected.json'))
+          assert len(set(files)) == 312
+          seen = {}
+          problems = []
+          silhouettes = {}
+          def fingerprint(path):
+              with Image.open(path) as im:
+                  pic = im.convert('RGBA')
+                  box = pic.getchannel('A').point(lambda a: 255 if a>40 else 0).getbbox()
+                  if not box: return None, None
+                  sample = pic.crop(box).resize((64,64), Image.Resampling.LANCZOS).convert("RGBa")
+                  mask = sample.getchannel('a').point(lambda a: 255 if a>128 else 0, mode='1')
+                  return hashlib.sha256(sample.tobytes()).hexdigest(), mask.tobytes()
+          for name in files:
+              if not pathlib.Path(name).exists():
+                  problems.append('Missing '+name)
+                  continue
+              h, shape = fingerprint(name)
+              if not h or h in seen: problems.append(str((name,seen.get(h))))
+              if shape in silhouettes: problems.append('Shape match '+str((name,silhouettes[shape])))
+              seen[h] = silhouettes[shape] = name
+          count = 0
+          for path in pathlib.Path('assets').rglob('*.webp'):
+              if str(path) in files: continue
+              h, shape = fingerprint(path)
+              if h in seen: problems.append(str((str(path),seen[h])))
+              if shape in silhouettes: problems.append('Shape match '+str((str(path), silhouettes[shape])))
+              count += 1
+          print("ART",len(seen),'images and',len(silhouettes),'silhouettes compared to',count, 'existing WebPs', problems[:30], flush=True)
+          assert not problems, problems[:10]
+          PY
+      - if: always()
+        run: |
+          node tools/build-site.mjs
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const files = new Set(JSON.parse(fs.readFileSync('/tmp/selected.json')));
+          const pack=JSON.parse(fs.readFileSync('_site/content-pack-files.json'));
+          const included = pack.files.filter(row => files.has(row.url));
+          console.log('PACK',pack.version, included.length, included.reduce((v,f)=>v+f.bytes,0));
+          for (const { url } of included) files.delete(url);
+          if (files.size) throw new Error('Missing from the pack: ' + [...files].join(', '));
+          JS
+  comparison:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [c1caa3e6ee8a012ea5acab4770faef0cf21ca2ec, codex/lantern-plant-detail]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sed -n '1,33p;154,165p' tests/gearmark.test.mjs > tests/preview-gear.mjs
+          cat >> tests/preview-gear.mjs <<'JS'
+          import { gearPlan } from '../src/game/bestpick.js';
+          const g=kitted('rogue',90,'general');
+          for(let i=0;i<3;i++){
+            const plan=gearPlan(g,'general');
+            console.log("PLAN",i,JSON.stringify([g.equipment.slots,[...plan.slots],plan.gear,plan.trace.steps.map(s=>[s.piece?.id,s.gain])]));
+            g.equipBest('general');
+          }
+          for(const wildTrees of [true,false]) {
+            const {world}=new Game({layout:'singapore',wildTrees});
+            const objects=world.objects.filter(o=>o.objId.startsWith('lantern_')&&o.objId.endsWith('_patch'));
+            console.log("PLANTS",wildTrees,JSON.stringify(objects.map(({objId,x,y})=>[objId,x,y,world.legacyTile({x,y})])));
+          }
+          JS
+          node tests/preview-gear.mjs
+      - run: node --test --test-name-pattern="a slot shows|stand-in armour|skill levels are kept|a Journal view only|fishing.*a third fish|NPC index counts" tests/gearmark.test.mjs tests/looplag.test.mjs
