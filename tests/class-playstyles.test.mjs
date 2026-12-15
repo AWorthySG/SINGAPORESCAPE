@@ -50,27 +50,20 @@ test('class tactics skip a better-scoring boss warning and refuse to move inside
   assert.equal(game.classTacticalStep(target, score), null, 'a player in danger leaves movement to the dodge logic');
 });
 
-test('a Wizard in Auto Battle casts Arcane Power before Meteor and lets the rune charge', (t) => {
+test('Wizard Auto Battle can use Meteor and Arcane Power without a charging delay', (t) => {
   const game = setup(t, 'wizard');
   const boss = sparringFoe(game, 'goblin_warchief');
   game.abilityCd = { mana_shield: 99, elemental_bolt: 99 };
 
   game._autoSkills(boss);
-  const rune = game.classField;
-  assert.equal(rune?.kind, 'rune');
+  assert.ok(game.abilityCd.wizard_meteor > 0, 'Meteor can open a fight');
+  const life = boss.hp;
+  assert.ok(life < boss.maxHp);
+  game._autoSkills(boss);
   assert.ok(game.abilityCd.arcane_power > 0);
-  assert.ok(!game.abilityCd.wizard_meteor, 'Meteor waits for Arcane Power');
-  assert.match(game.classPlaystyleStatus(boss)?.text, /Rune charging/);
-
-  game.tickCount = rune.readyAt - 1;
-  game._autoSkills(boss);
-  assert.equal(game.classField, rune);
-  assert.ok(!game.abilityCd.wizard_meteor, 'Meteor still waits on the last charging tick');
-
-  game.tickCount = rune.readyAt;
-  game._autoSkills(boss);
-  assert.ok(game.abilityCd.wizard_meteor > 0, 'Meteor is allowed once the rune is charged');
-  assert.equal(game.classField, null, 'the meteor strike triggers the rune');
+  assert.ok(boss.hp < life);
+  assert.ok(!game.classField, 'the burst leaves no charging rune');
+  assert.match(game.classPlaystyleStatus(boss)?.text, /instantly/);
 });
 
 test('a Samurai in Auto Battle uses the Scabbard Check opening before Thousand Cuts', (t) => {
@@ -82,9 +75,9 @@ test('a Samurai in Auto Battle uses the Scabbard Check opening before Thousand C
 
   assert.equal(game.classPlaystyleStatus(foe)?.readyKey, 'Z');
   game._autoSkills(foe);
-  assert.equal(game.armedAbility, 'iaijutsu', 'Iaijutsu uses the opening while the ultimate is ready');
-  game.doPlayerAttack(foe);
+  assert.ok(game.abilityCd.iaijutsu > 0, 'Iaijutsu uses the opening while the ultimate is ready');
+  assert.ok(!game.abilityCd.thousand_cuts);
   assert.notEqual(game.classPlaystyleStatus(foe)?.readyKey, 'Z', 'the opening was spent');
   game._autoSkills(foe);
-  assert.equal(game.armedAbility, 'thousand_cuts');
+  assert.ok(game.abilityCd.thousand_cuts > 0);
 });

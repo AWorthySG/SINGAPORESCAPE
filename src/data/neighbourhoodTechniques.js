@@ -13,12 +13,12 @@ export const NEIGHBOURHOOD_TECHNIQUES = {
   queue_marshal: {
     name: 'Single File', kind: 'buff', ticks: 4, buff: { reduce: 0.1 },
     strike: { dmgMul: 1.28, sunder: 0.08 },
-    desc: 'Set a stanchion line on open ground for 4.8 seconds. It slows regular foes that cross it. Take 10% less damage from attacks for 2.4 seconds. Your next hit breaks armour for 6 seconds, adding 8% to your follow-up damage before boss armour modifiers.',
+    desc: 'Set a stanchion line on open ground for 4.8 seconds. It slows regular foes that cross it. Take 10% less damage from attacks for 2.4 seconds. This hit breaks armour for 6 seconds, adding 8% to your follow-up damage before boss armour modifiers.',
   },
   durian_seller: {
     name: 'Ripe and Ready', kind: 'buff', ticks: 7, buff: { lifesteal: 0.16 },
     strike: { dmgMul: 1.3, bleed: 0.04 },
-    desc: 'Heal for 16% of your hit damage for 4.2 seconds. Your next strike starts a 4-second bleed, adding 4% of that hit’s damage to each follow-up hit.',
+    desc: 'Heal for 16% of your hit damage for 4.2 seconds. This strike starts a 4-second bleed, adding 4% of that hit’s damage to each follow-up hit.',
   },
   wedding_emcee: {
     name: 'Call and Response', kind: 'attack', dmgMul: 1.34, aoe: 1, professionSpend: 0.06, cd: 14,
@@ -31,7 +31,7 @@ export const NEIGHBOURHOOD_TECHNIQUES = {
   karung_guni: {
     name: 'Spare Parts', kind: 'heal', healFrac: 0.16,
     strike: { dmgMul: 1.26, sunder: 0.06 }, cd: 14,
-    desc: 'Restore 16% of maximum life. Your next hit breaks armour for 6 seconds, adding 6% to your follow-up damage before boss armour modifiers.',
+    desc: 'Restore 16% of maximum life. This hit breaks armour for 6 seconds, adding 6% to your follow-up damage before boss armour modifiers.',
   },
   event_photographer: {
     name: 'Wide Angle', kind: 'buff', ticks: 5, buff: { dodge: 0.35 },

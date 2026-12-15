@@ -11,7 +11,7 @@ import { clearSave } from '../src/game/save.js';
 import { ABILITIES, ABILITY_BY_ID, abilitiesFor, SUNDER_TICKS } from '../src/data/abilities.js';
 import { CLASSES } from '../src/data/classes.js';
 import { ELEMENTS, spellsFor } from '../src/data/magic.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { skillXpForLevel } from '../src/data/xp.js';
 import { activeStrikeDamage, rollGuaranteed, rollHit, skillDamageBoost } from '../src/game/combat.js';
 import { setupClass, dummyDps, pickTargets } from '../tools/balance/classlab.mjs';
 import { fakeStorage } from '../tools/balance/common.mjs';
@@ -62,7 +62,7 @@ test('every class has an offensive part in every slot: strikes on buffs, strike-
     } else assert.ok(x.strike && (x.strike.dmgMul || x.strike.hits), `${c.name}: ${x.name} strikes`);
   }
   for (const a of ABILITIES.filter((x) => x.kind === 'guard')) {
-    assert.ok(a.counter > 0 || a.strike, `${a.id} strikes back or empowers the next hit`);
+    assert.ok(a.counter > 0 || a.strike, `${a.id} counters or strikes immediately`);
   }
 });
 
@@ -121,12 +121,13 @@ function mk(cls) {
   return { g, t };
 }
 
-test('armed casts, instant class skills and shared healing use the shorter cooldowns in combat', () => {
+test('instant basic casts, finishers and shared healing use the shorter cooldowns in combat', () => {
   const { g, t } = mk('fisher');
-  g.attackNpc(t);
+  g.attackNpc(t, { swingNow: false });
+  g.player.attackCooldown = 99;
   g.activateAbility('flick_cast');
-  assert.equal(g.abilityCd.flick_cast, undefined, 'armed basic starts on the hit');
-  assert.equal(g._takeAbility()?.id, 'flick_cast');
+  assert.ok(t.hp < t.maxHp, 'the basic hits immediately');
+  assert.equal(g.armedAbility, null);
   assert.equal(g.abilityCd.flick_cast, 1);
   g._tickCombatResources();
   assert.equal(g.abilityCd.flick_cast, 0);
@@ -150,7 +151,7 @@ test('armed casts, instant class skills and shared healing use the shorter coold
   assert.equal(g.abilityCd.second_wind, 36);
 });
 
-test('Auto Battle leaves a near-ready manual ability and its next hit available to the player', () => {
+test('Auto Battle leaves a queued manual ability alone until it fires on the first ready tick', () => {
   const { g, t } = mk('fisher');
   g.attackNpc(t);
   g.autoCfg.abilities = true;
@@ -162,15 +163,17 @@ test('Auto Battle leaves a near-ready manual ability and its next hit available 
   assert.equal(g.queuedAbility?.id, 'flick_cast');
   assert.equal(g.armedAbility, null);
 
+  const hp = t.hp;
   g.tickCount++;
   g._tickCombatResources();
+  assert.equal(t.hp, hp);
   assert.equal(g.armedAbility, null);
   g.tickCount++;
   g._tickCombatResources();
   assert.equal(g.queuedAbility, null);
-  assert.equal(g.armedAbility, 'flick_cast');
-  assert.equal(g._autoAbility(() => true), false);
-  assert.equal(g._takeAbility(t)?.id, 'flick_cast');
+  assert.ok(t.hp < hp);
+  assert.equal(g.armedAbility, null);
+  assert.equal(g._takeAbility(t), null, 'the next attack cannot repeat the cast');
   assert.equal(g.abilityCd.flick_cast, 1);
 });
 
@@ -192,7 +195,7 @@ test('a buffered guard starts at full duration and stops showing as active when 
   assert.equal(g.abilityActive(parry.id), false);
 });
 
-test('a threshold skill strikes at once; a free one rides on the next hit', () => {
+test('both threshold and free buffs strike immediately when in reach', () => {
   // Knight: Shield Wall bashes the foe straight away (and stuns it), then the buff runs.
   const k = mk('knight');
   k.g.attackNpc(k.t); k.g.player.attackCooldown = 99;
@@ -201,15 +204,13 @@ test('a threshold skill strikes at once; a free one rides on the next hit', () =
   assert.ok(k.t.hp < hp0k, 'Shield Wall hit the foe at once');
   assert.equal(k.g.buffMod('thorns'), 0.58, 'and its thorns are up');
   assert.ok(k.g.abilityCd.shield_wall > 0 && k.g.adrenaline === 100, 'free (the old bar mk() filled is untouched: no adrenaline since #929) and on cooldown');
-  // Rogue: Vanish deals nothing now, but the next stab is a critical.
+  // Vanish applies its guaranteed critical during activation.
   const r = mk('rogue');
-  r.g.attackNpc(r.t); r.g.player.attackCooldown = 99;
+  r.g.attackNpc(r.t, { swingNow: false }); r.g.player.attackCooldown = 99;
   const hp0 = r.t.hp;
   r.g.activateAbility('vanish');
-  assert.equal(r.t.hp, hp0, 'a free skill is never an extra attack');
-  const mods = r.g._offensiveMods(r.t, 'melee');
-  assert.equal(mods.ability?.id, 'vanish', 'the next hit carries Vanish\'s strike');
-  assert.equal(mods.critCh, 1, 'and it is a sure critical');
+  assert.ok(r.t.hp < hp0);
+  assert.ok(r.g.effects.some(e => e.type === 'hitsplat' && e.entity === r.t && e.critX > 1));
   assert.equal(r.g._offensiveMods(r.t, 'melee').ability, null, 'only once');
 });
 
@@ -305,7 +306,7 @@ test('minimum skill rolls win through the live attack paths, including an Archer
         g._spendArrow = () => g.equipment.changeAmmo(-1);
       } else if (cls === 'wizard') {
         g.player.spell = chaosSpell.id;
-        g.skills.xp.magic = xpForLevel(chaosSpell.level);
+        g.skills.xp.magic = skillXpForLevel(g.skills, 'magic', chaosSpell.level);
         g._hasRunes = () => true;
         g._consumeRunes = () => {};
       }
@@ -316,9 +317,8 @@ test('minimum skill rolls win through the live attack paths, including an Archer
       g.player.setAction({ type: 'attack', npc: foe });
       const random = context.mock.method(Math, 'random', () => useSkill ? 0 : .999999);
       try {
-        const ab = ABILITY_BY_ID[id];
         if (useSkill) g.activateAbility(id);
-        if (!useSkill || !ab.instant) g.doPlayerAttack(foe);
+        else g.doPlayerAttack(foe);
       } finally {
         random.mock.restore();
       }

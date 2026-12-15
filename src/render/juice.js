@@ -109,6 +109,11 @@ export function applySquash(ctx, n, hurt, x, feetY) {
  *  springs in, hops sideways in an arc (away from its neighbours) and rises
  *  as it fades. Crits pop bigger and tilt. */
 export function splatMotion(e, age, out = {}) {
+  if (e.instant) {
+    out.dx = out.dy = out.rot = 0;
+    out.scale = out.alpha = 1;
+    return out;
+  }
   const crit = e.critX > 0, miss = !(e.dmg > 0) && !e.text;
   const dir = e.fan > 0 ? 1 : e.fan < 0 ? -1 : (e.row ? -1 : 1);
   out.dx = dir * (crit ? 6 : 9) * (1 - Math.exp(-age / 260));
@@ -283,6 +288,7 @@ function leadFor(game, npc) {
 
 /** Note the ability (if any) the player's next blows unleash (from _offensiveMods). */
 export function noteAbility(game, ab, target = null, spot = null) {
+  if (game._instantSkill) { game._abHit = null; return; }
   const skill = target && ab && (ABILITY_BY_ID[ab.id] || ab);
   game._abHit = ab ? { tier: skill?.tier || ab.tier, name: ab.name, used: false, skill, target, spot, area: !!(ab.aoe || ab.sweep) } : null;
   if (skill) classSkillCue(game, skill, 'cast', target, { spot });
@@ -290,7 +296,7 @@ export function noteAbility(game, ab, target = null, spot = null) {
 
 /** One readable cue per phase. Damage, aim and cooldowns resolve as before. */
 export function classSkillCue(game, skill, stage, target = null, { spot = null, flight, shot, wait, area = false } = {}) {
-  if (game.skipPresentation) return;
+  if (game._instantSkill || game.skipPresentation) return;
   const p = game.player.renderCenter(), foe = target?.renderCenter?.() || p;
   const aim = spot ? { x: (spot.x + .5) * TILE, y: (spot.y + .5) * TILE - tileLift(game.world.relief, spot.x, spot.y) } : foe;
   const at = stage === 'hit' ? aim : p;
@@ -308,6 +314,7 @@ export function classSkillCue(game, skill, stage, target = null, { spot = null, 
 
 /** Mark the first real hit, including when its damage number is merged. */
 export function landClassSkill(game, target, damage) {
+  if (game._instantSkill) return;
   const cue = game._abHit;
   if (!(damage > 0) || !cue?.skill || cue.used || cue.target !== target) return;
   cue.used = true;
@@ -326,7 +333,7 @@ export function landClassSkill(game, target, damage) {
 /** A hitsplat landed (from addHitsplat): shake, the struck sprite's hit-stop
  *  and squash, and an ability's swoosh or an ultimate's flourish. */
 export function juiceHit(game, entity, dmg, opts = {}) {
-  if (!entity || !(dmg > 0) || opts.text) return;
+  if (game._instantSkill || !entity || !(dmg > 0) || opts.text) return;
   const maxHp = entity === game.player ? game.maxHp?.() : entity.maxHp;
   const share = Math.min(1, dmg / Math.max(1, maxHp || 1));
   const crit = opts.critX > 0;
@@ -386,7 +393,7 @@ function abilityFlourish(game, b, ab) {
 /** A monster fell (in place of the old whole-world hit-stop): it alone
  *  freezes for a beat (longer for champions and bosses) before it keels over. */
 export function juiceKill(game, npc) {
-  if (!motionOK(game)) return;
+  if (game._instantSkill || !motionOK(game)) return;
   stopSprite(npc, npc.def?.boss ? 180 : npc.champion ? 120 : 75, game.playMs || 0);
 }
 

@@ -12,7 +12,7 @@ export { CLASS_TECHNIQUE_SHORTCUT };
 // skill's tier weight, which sets a Merchant's coin price.)
 //
 // kind:
-//   'attack' — armed like a special; the modifiers apply to your next hit
+//   'attack' — immediate against a target in reach, otherwise readied
 //              (dmgMul scales damage, hits>1 strikes repeatedly, guaranteed rolls high,
 //               never in the low half of the damage roll).
 //   'guard'  — applied immediately; halves incoming damage for guardTicks (the
@@ -26,8 +26,8 @@ export { CLASS_TECHNIQUE_SHORTCUT };
 // `mode` ties an attack ability to the equipped weapon's combat style
 // ('melee' | 'ranged' | 'magic' | 'dance'); the action bar shows only the set for the
 // weapon in hand, so each hotkey slot (Z / X / B) swaps with your weapon.
-// `instant` fires straight away at your current target instead of waiting for
-// the next swing (never on a free basic skill, which would be a free extra attack).
+// All offensive skills, including basics and strikes attached to support
+// skills, fire immediately once a valid target is in range.
 // ---- Adrenaline (gone since December 2026; kept for the tier weights) ----
 // Abilities come in three tiers. Basic skills (Z, plus the class's C) cost
 // nothing and BUILD adrenaline (`build`); threshold skills (X) spend 50; the
@@ -61,7 +61,7 @@ export const CLASS_ADRENALINE = {
 // Active combat abilities (see above). Each has a cooldown in game ticks.
 //
 // kind:
-//   'attack' — armed like a special; the modifiers apply to your next hit
+//   'attack' — strike immediately or ready the hit until a target is in range
 //              (dmgMul scales damage, hits>1 strikes repeatedly, guaranteed rolls high,
 //               never in the low half of the damage roll).
 //   'guard'  — applied immediately; halves incoming damage for guardTicks (the
@@ -77,13 +77,10 @@ export const CLASS_ADRENALINE = {
 // `mode` ties an attack ability to the equipped weapon's combat style
 // ('melee' | 'ranged' | 'magic' | 'dance'); the action bar shows only the set for the
 // weapon in hand, so each hotkey slot (Z / X / C / B) swaps with your weapon.
-// `instant` fires straight away at your current target instead of waiting for
-// the next swing (never on a free basic skill, which would be a free extra attack).
+// `instant` marks all active strikes, including those with no resource cost.
 export const EXECUTE_BELOW = 0.35;
 // Offensive riders (the skills rework): every skill now carries some damage.
-//   strike  on a buff, guard or heal: a blow with these attack modifiers. A
-//           threshold skill (X) lands it at once on the foe you're fighting; a
-//           free skill (C) rides on your next hit instead (never a free extra attack).
+//   strike  on a buff, guard or heal: an immediate blow with these modifiers.
 //   bleed   the first blow that lands opens a wound that bleeds this share of
 //           that blow on later hits for 4s (WOUNDS.bleed in game.js).
 //   sunder  breaks the foe's armour: it takes `sunder` more damage from you for
@@ -170,7 +167,7 @@ const CLASS_ABILITIES = [
   // Rogue: daggers. Finishes off the wounded.
   { ...Z, id: 'backstab', cls: 'rogue', mode: 'melee', name: 'Backstab', icon: '🗡️', dmgMul: 1.56, execute: 1, desc: 'Aim for a weak spot. Double the damage if your target starts below 35% life.' },
   { ...BF, id: 'shadow_step', cls: 'rogue', mode: 'melee', name: 'Shadow Step', icon: '🌑', buff: { crit: 0.3, haste: 50 }, strike: { dmgMul: 1.5, crit: true, execute: 1 }, desc: 'Open with a guaranteed critical hit that deals double damage if your target starts below 35% life. Gain 30 percentage points of critical chance and 50% attack speed for 9 seconds.' },
-  { ...C, id: 'vanish', cls: 'rogue', mode: 'melee', name: 'Vanish', icon: '💨', kind: 'buff', ticks: 5, buff: { dodge: 0.6 }, strike: { dmgMul: 1.38, crit: true }, desc: 'Gain 60 percentage points of dodge chance for 3 seconds, with half that bonus against heavy blows. Your next strike is a guaranteed critical hit.' },
+  { ...C, id: 'vanish', cls: 'rogue', mode: 'melee', name: 'Vanish', icon: '💨', kind: 'buff', ticks: 5, buff: { dodge: 0.6 }, strike: { dmgMul: 1.38, crit: true }, desc: 'Gain 60 percentage points of dodge chance for 3 seconds, with half that bonus against heavy blows. This strike is a guaranteed critical hit.' },
   { ...B, id: 'assassinate', cls: 'rogue', mode: 'melee', name: 'Assassinate', icon: '☠️', hits: 3, dmgMul: 1.31, guaranteed: true, crit: true, execute: 1, bleed: 0.06, desc: 'Every strike is a critical hit. Deal double damage if your main target starts below 35% life, and for 4 seconds follow-up hits on that target deal extra bleed damage equal to 6% of the opening hit.' },
   // Swordsman: swords. The all-rounder: builds when struck, counters, parries.
   { ...Z, id: 'riposte', cls: 'swordsman', mode: 'melee', name: 'Riposte', icon: '⚔️', dmgMul: 1.68, guaranteed: true, guard: 2, desc: 'Cut and bring your guard up, halving incoming damage for 1.2 seconds.' },
@@ -180,12 +177,12 @@ const CLASS_ABILITIES = [
   // Corsair: dual scimitars. Many quick hits, each building a little.
   { ...Z, id: 'cutlass_flurry', cls: 'corsair', mode: 'melee', name: 'Cutlass Flurry', icon: '🏴‍☠️', build: 8, hits: 3, dmgMul: 0.72, desc: 'Carve into your target with a burst of rapid strikes.' },
   { ...BF, id: 'sea_legs', cls: 'corsair', mode: 'melee', name: 'Sea Legs', icon: '🌊', buff: { haste: 80, dodge: 0.15 }, strike: { hits: 2, dmgMul: 0.92, guaranteed: true }, desc: 'Open with rapid cuts. For 9 seconds, attack 80% faster and gain 15 percentage points of dodge chance, with half the dodge bonus against heavy blows.' },
-  { ...C, id: 'grog', cls: 'corsair', mode: 'melee', name: 'Swig of Grog', icon: '🍺', cd: 22, kind: 'heal', healFrac: 0.15, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Recover 15% of your maximum life and power up your next strike.' },
+  { ...C, id: 'grog', cls: 'corsair', mode: 'melee', name: 'Swig of Grog', icon: '🍺', cd: 22, kind: 'heal', healFrac: 0.15, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Recover 15% of your maximum life and deliver a powered-up strike.' },
   { ...B, id: 'broadside', cls: 'corsair', mode: 'melee', name: 'Broadside', icon: '💣', hits: 6, dmgMul: 0.81, guaranteed: true, stun: 1, desc: 'Unleash a burst of cuts and stun your main target for 1.2 seconds.' },
   // Paladin: maces. Holy sustain: builds when struck, heals as it smites.
   { ...Z, id: 'smite', cls: 'paladin', mode: 'melee', name: 'Smite', icon: '✝️', dmgMul: 1.68, guaranteed: true, lifesteal: 0.2, desc: 'Heal for 20% of the damage your blow deals.' },
   { ...BF, id: 'holy_aura', cls: 'paladin', mode: 'melee', name: 'Holy Aura', icon: '😇', buff: { lifesteal: 0.15, reduce: 0.25, thorns: 0.44, dmg: 0.12 }, strike: { dmgMul: 1.73, guaranteed: true, lifesteal: 0.2 }, desc: 'Smite your target and heal for an extra 20% of that blow\'s damage. For 9 seconds, deal 12% more damage, take 25% less, heal for 15% of the damage you deal and return 44% of incoming blows before the aura reduces them.' },
-  { ...C, id: 'lay_on_hands', cls: 'paladin', mode: 'melee', name: 'Lay on Hands', icon: '🙌', cd: 30, kind: 'heal', healFrac: 0.3, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Recover 30% of your maximum life and power up your next strike.' },
+  { ...C, id: 'lay_on_hands', cls: 'paladin', mode: 'melee', name: 'Lay on Hands', icon: '🙌', cd: 30, kind: 'heal', healFrac: 0.3, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Recover 30% of your maximum life and deliver a powered-up strike.' },
   { ...B, id: 'divine_hammer', cls: 'paladin', mode: 'melee', name: 'Divine Hammer', icon: '🔨', dmgMul: 4, guaranteed: true, lifesteal: 0.5, stun: 2, desc: 'Stun your main target for 2.4 seconds and heal for half the damage dealt by the strike.' },
   // Knight: longswords. The wall: builds most when struck.
   { ...Z, id: 'lance_thrust', cls: 'knight', mode: 'melee', name: 'Lance Thrust', icon: '🛡️', dmgMul: 1.68, guaranteed: true, desc: 'Drive a heavy thrust into your target.' },
@@ -205,7 +202,7 @@ const CLASS_ABILITIES = [
   // Gladiator: two-handed swords. Plays to the crowd: every kill builds big.
   { ...Z, id: 'arena_sweep', cls: 'gladiator', mode: 'melee', name: 'Arena Sweep', icon: '🏟️', dmgMul: 1.5, cleave: 2, desc: 'Sweep through the pack with up to double the usual cleave damage.' },
   { ...BF, id: 'crowd_roar', cls: 'gladiator', mode: 'melee', name: 'Crowd\'s Roar', icon: '🏟️', buff: { dmg: 0.4, crit: 0.15 }, strike: { dmgMul: 1.5, guaranteed: true, cleave: 2 }, desc: 'Open with a sweep that deals up to double your usual cleave damage. For 9 seconds, deal 40% more damage and gain 15 percentage points of critical chance.' },
-  { ...C, id: 'victory_rush', cls: 'gladiator', mode: 'melee', name: 'Victory Rush', icon: '🏅', cd: 22, kind: 'heal', healFrac: 0.2, build: 10, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Recover 20% of your maximum life and power up your next strike.' },
+  { ...C, id: 'victory_rush', cls: 'gladiator', mode: 'melee', name: 'Victory Rush', icon: '🏅', cd: 22, kind: 'heal', healFrac: 0.2, build: 10, strike: { dmgMul: 1.61, guaranteed: true }, desc: 'Recover 20% of your maximum life and deliver a powered-up strike.' },
   { ...B, id: 'champions_wrath', cls: 'gladiator', mode: 'melee', name: 'Champion\'s Wrath', icon: '🏆', hits: 3, dmgMul: 1.56, guaranteed: true, cleave: 2, sunder: 0.05, desc: 'Strike with up to double the usual cleave damage and crack your main target\'s armour for 6 seconds. Your attacks against it deal 5% more damage, or 7.5% more against Thick-hided bosses.' },
   // Lancer: spears. Reach and a set spear against charges.
   { ...Z, id: 'impale', cls: 'lancer', mode: 'melee', name: 'Impale', icon: '🔱', dmgMul: 1.68, guaranteed: true, bleed: 0.03, desc: 'Pierce your target. For 4 seconds, follow-up hits deal extra bleed damage equal to 3% of the opening hit.' },
@@ -215,12 +212,12 @@ const CLASS_ABILITIES = [
   // Brawler: claws. Crit-hungry and fast.
   { ...Z, id: 'rend', cls: 'brawler', mode: 'melee', name: 'Rend', icon: '🐾', build: 8, hits: 2, dmgMul: 0.73, crit: true, desc: 'Every slash is a guaranteed critical hit.' },
   { ...BF, id: 'adrenaline_rush', cls: 'brawler', mode: 'melee', name: 'Adrenaline Rush', icon: '💢', cd: 16, buff: { haste: 100 }, strike: { hits: 2, dmgMul: 0.75 }, desc: 'Open with a quick one-two and gain 100% attack speed for 9 seconds.' },
-  { ...C, id: 'feral_instinct', cls: 'brawler', mode: 'melee', name: 'Feral Instinct', icon: '🐈', kind: 'buff', ticks: 8, buff: { dodge: 0.3, lifesteal: 0.1 }, strike: { dmgMul: 1.25, crit: true }, desc: 'For 4.8 seconds, gain 30 percentage points of dodge chance and heal for 10% of the damage you deal. The dodge bonus is halved against heavy blows. Your next strike is a guaranteed critical hit.' },
+  { ...C, id: 'feral_instinct', cls: 'brawler', mode: 'melee', name: 'Feral Instinct', icon: '🐈', kind: 'buff', ticks: 8, buff: { dodge: 0.3, lifesteal: 0.1 }, strike: { dmgMul: 1.25, crit: true }, desc: 'For 4.8 seconds, gain 30 percentage points of dodge chance and heal for 10% of the damage you deal. The dodge bonus is halved against heavy blows. This strike is a guaranteed critical hit.' },
   { ...B, id: 'feral_frenzy', cls: 'brawler', mode: 'melee', name: 'Feral Frenzy', icon: '😼', hits: 8, dmgMul: 0.56, guaranteed: true, desc: 'Overwhelm your target in a flurry of strikes.' },
   // Samurai: katanas. Precision: crits build, the draw-cut finishes.
   { ...Z, id: 'iaijutsu', cls: 'samurai', mode: 'melee', name: 'Iaijutsu', icon: '🎌', dmgMul: 1.45, crit: true, desc: 'Draw and cut for a guaranteed critical hit. Within 3.6 seconds of blocking with Scabbard Check, use Iaijutsu on that attacker to deal 20% more damage with 12 extra armour pierce.' },
   { ...BF, id: 'bushido', cls: 'samurai', mode: 'melee', name: 'Bushido', icon: '🎌', buff: { crit: 0.3, dmg: 0.23 }, strike: { dmgMul: 1.5, crit: true }, desc: 'Open with a guaranteed critical hit. For 9 seconds, gain 30 percentage points of critical chance and deal 23% more damage.' },
-  { ...C, id: 'meditate', cls: 'samurai', mode: 'melee', name: 'Meditate', icon: '🧘', cd: 22, kind: 'heal', healFrac: 0.2, build: 15, strike: { dmgMul: 1.25, crit: true }, desc: 'Recover 20% of your maximum life. Your next strike is a guaranteed critical hit.' },
+  { ...C, id: 'meditate', cls: 'samurai', mode: 'melee', name: 'Meditate', icon: '🧘', cd: 22, kind: 'heal', healFrac: 0.2, build: 15, strike: { dmgMul: 1.25, crit: true }, desc: 'Recover 20% of your maximum life. This strike is a guaranteed critical hit.' },
   { ...B, id: 'thousand_cuts', cls: 'samurai', mode: 'melee', name: 'Thousand Cuts', icon: '🌸', hits: 6, dmgMul: 0.78, guaranteed: true, execute: 0.5, bleed: 0.06, desc: 'Deal 50% more damage if your main target starts below 35% life. For 4 seconds, follow-up hits on that target deal extra bleed damage equal to 6% of the opening hit.' },
   // Halberdier: halberds. Holds the line against a crowd.
   { ...Z, id: 'reaping_arc', cls: 'halberdier', mode: 'melee', name: 'Reaping Arc', icon: '🌙', dmgMul: 1.56, cleave: 2, desc: 'Swing through the pack with up to double the usual cleave damage.' },
@@ -257,7 +254,7 @@ const CLASS_ABILITIES = [
   // Pistoler: dual pistols. Bullets fly; every one builds.
   { ...Z, id: 'quickdraw', cls: 'pistoler', mode: 'ranged', name: 'Quickdraw', icon: '🔫', build: 10, hits: 2, dmgMul: 0.78, desc: 'Fire a quick double shot at your target.' },
   { ...BF, id: 'fan_the_hammer', cls: 'pistoler', mode: 'ranged', name: 'Fan the Hammer', icon: '🔫', buff: { haste: 100 }, strike: { hits: 3, dmgMul: 0.57 }, desc: 'Open with a burst of shots and gain 100% attack speed for 9 seconds.' },
-  { ...C, id: 'dive_roll', cls: 'pistoler', mode: 'ranged', name: 'Dive Roll', icon: '🤸', cd: 15, kind: 'buff', ticks: 4, buff: { dodge: 0.6 }, strike: { hits: 2, dmgMul: 0.75 }, desc: 'Gain 60 percentage points of dodge chance for 2.4 seconds, with half that bonus against heavy blows. Return fire with two shots on your next attack.' },
+  { ...C, id: 'dive_roll', cls: 'pistoler', mode: 'ranged', name: 'Dive Roll', icon: '🤸', cd: 15, kind: 'buff', ticks: 4, buff: { dodge: 0.6 }, strike: { hits: 2, dmgMul: 0.75 }, desc: 'Gain 60 percentage points of dodge chance for 2.4 seconds, with half that bonus against heavy blows. Immediately fire two shots.' },
   { ...B, id: 'bullet_hell', cls: 'pistoler', mode: 'ranged', name: 'Bullet Hell', icon: '💥', hits: 8, dmgMul: 0.65, guaranteed: true, instant: true, desc: 'Unleash a rapid barrage on your target.' },
   // Sniper: rifles. Slow, huge rounds: each one builds a lot.
   { ...Z, id: 'deadshot', cls: 'sniper', mode: 'ranged', name: 'Deadshot', icon: '🎯', build: 15, dmgMul: 1.56, guaranteed: true, desc: 'Take a deliberate shot at your target.' },
@@ -267,13 +264,13 @@ const CLASS_ABILITIES = [
   // Ninja: shurikens. Out of the shadows: crits build.
   { ...Z, id: 'shadow_stars', cls: 'ninja', mode: 'ranged', name: 'Shadow Stars', icon: '✴️', build: 10, hits: 2, dmgMul: 0.84, bleed: 0.08, desc: 'Throw a pair of spinning blades. For 4 seconds, follow-up hits deal extra bleed damage equal to 8% of the opening hit.' },
   { ...BF, id: 'shadow_clone', cls: 'ninja', mode: 'ranged', name: 'Shadow Clone', icon: '💨', buff: { dodge: 0.3, haste: 40 }, strike: { hits: 3, dmgMul: 0.69 }, desc: 'Open with a volley from the shadows. For 9 seconds, gain 30 percentage points of dodge chance and attack 40% faster. The dodge bonus is halved against heavy blows.' },
-  { ...C, id: 'smoke_bomb', cls: 'ninja', mode: 'ranged', name: 'Smoke Bomb', icon: '💣', kind: 'buff', ticks: 5, buff: { dodge: 0.6 }, strike: { dmgMul: 1.25, crit: true }, desc: 'Gain 60 percentage points of dodge chance for 3 seconds, with half that bonus against heavy blows. Your next strike is a guaranteed critical hit.' },
+  { ...C, id: 'smoke_bomb', cls: 'ninja', mode: 'ranged', name: 'Smoke Bomb', icon: '💣', kind: 'buff', ticks: 5, buff: { dodge: 0.6 }, strike: { dmgMul: 1.25, crit: true }, desc: 'Gain 60 percentage points of dodge chance for 3 seconds, with half that bonus against heavy blows. This strike is a guaranteed critical hit.' },
   { ...B, id: 'thousand_blades', cls: 'ninja', mode: 'ranged', name: 'Thousand Blades', icon: '🌀', hits: 7, dmgMul: 0.73, guaranteed: true, instant: true, desc: 'Send a storm of blades at your target.' },
-  // Wizard: staves and delayed rune bursts.
+  // Wizard: staves and rune bursts.
   { ...Z, id: 'elemental_bolt', cls: 'wizard', mode: 'magic', name: 'Elemental Bolt', icon: '✨', dmgMul: 1.8, guaranteed: true, desc: 'Focus the elements into your next spell.' },
-  { ...BF, id: 'arcane_power', cls: 'wizard', mode: 'magic', name: 'Arcane Power', icon: '🔮', buff: { dmg: 0.46 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Deal 46% more damage for 9 seconds. The opening bolt plants a rune that charges for 1.8 seconds, then bursts when a foe comes within 2 tiles. The burst deals 60% of the bolt\'s damage to up to four foes. The rune expires after 6 seconds.' },
+  { ...BF, id: 'arcane_power', cls: 'wizard', mode: 'magic', name: 'Arcane Power', icon: '🔮', buff: { dmg: 0.46 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Deal 46% more damage for 9 seconds. The opening bolt instantly bursts for 60% extra damage, hitting up to four foes within 2 tiles of the target.' },
   { ...C, id: 'mana_shield', cls: 'wizard', mode: 'magic', name: 'Mana Shield', icon: '🔵', kind: 'buff', ticks: 10, buff: { reduce: 0.4, thorns: 0.52 }, desc: 'For 6 seconds, take 40% less damage and return 52% of incoming blows before the shield reduces them.' },
-  { ...B, id: 'wizard_meteor', cls: 'wizard', mode: 'magic', name: 'Meteor', icon: '☄️', dmgMul: 4.25, guaranteed: true, instant: true, stun: 2, desc: 'Stun your main target for 2.4 seconds. Hitting a foe inside your rune triggers it immediately. An early burst deals 30% of Arcane Power\'s bolt damage.' },
+  { ...B, id: 'wizard_meteor', cls: 'wizard', mode: 'magic', name: 'Meteor', icon: '☄️', dmgMul: 4.25, guaranteed: true, instant: true, stun: 2, desc: 'Stun your main target for 2.4 seconds.' },
   // Sorcerer: wands. Curses and life-drain; kills feed the dark.
   { ...Z, id: 'hex', cls: 'sorcerer', mode: 'magic', name: 'Hex', icon: '🧿', cd: 3, dmgMul: 1.5, stun: 1, desc: 'Stun your target for 1.2 seconds and curse it for 6 seconds. Chaos Storm or killing a cursed target can spread the remaining curse once to up to three foes within 3 tiles.' },
   { ...BF, id: 'dark_pact', cls: 'sorcerer', mode: 'magic', name: 'Dark Pact', icon: '👻', buff: { haste: 60, lifesteal: 0.1 }, strike: { dmgMul: 1.73, guaranteed: true, lifesteal: 0.3 }, desc: 'Open with a soul bolt that heals for 30% of its damage. For 9 seconds, cast 60% faster and heal for 10% of the damage you deal.' },
@@ -287,7 +284,7 @@ const CLASS_ABILITIES = [
   // Zealot: a burning censer. Holy fire on every spell (zealot.js); these burn hotter, and two are paid for in life.
   { ...Z, id: 'searing_swing', cls: 'zealot', mode: 'magic', name: 'Searing Swing', icon: '⛓️', dmgMul: 1.56, guaranteed: true, holyfire: 0.05, desc: 'Set your target alight for 5 seconds. Follow-up hits deal extra holy fire damage equal to 5% of the opening hit.' },
   { ...BF, id: 'burning_oath', cls: 'zealot', mode: 'magic', name: 'Burning Oath', icon: '❤️‍🔥', lifeCost: 0.15, buff: { dmg: 0.52, haste: 30 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Spend 15% of your current life to unleash a blazing strike. For 9 seconds, deal 52% more spell damage and cast 30% faster.' },
-  { ...C, id: 'rekindle', cls: 'zealot', mode: 'magic', name: 'Rekindle', icon: '🕯️', cd: 22, kind: 'heal', healFrac: 0.2, build: 10, strike: { dmgMul: 1.5, guaranteed: true, holyfire: 0.05 }, desc: 'Recover 20% of your maximum life. Your next strike lights a holy fire for 5 seconds, adding 5% of the opening hit\'s damage to each follow-up hit.' },
+  { ...C, id: 'rekindle', cls: 'zealot', mode: 'magic', name: 'Rekindle', icon: '🕯️', cd: 22, kind: 'heal', healFrac: 0.2, build: 10, strike: { dmgMul: 1.5, guaranteed: true, holyfire: 0.05 }, desc: 'Recover 20% of your maximum life. This strike lights a holy fire for 5 seconds, adding 5% of the opening hit\'s damage to each follow-up hit.' },
   { ...B, id: 'pillar_of_flame', cls: 'zealot', mode: 'magic', name: 'Pillar of Flame', icon: '🔥', lifeCost: 0.2, dmgMul: 4.75, guaranteed: true, instant: true, holyfire: 0.06, desc: 'Spend 20% of your current life to set your main target alight for 5 seconds. Follow-up hits deal extra holy fire damage equal to 6% of the opening hit.' },
 ];
 ABILITIES.push(...CLASS_ABILITIES);
@@ -298,23 +295,23 @@ const FINISH = { ...BF, kind: 'attack', instant: true, guaranteed: true };
 const professionSkills = [
   { ...Z, cls: 'hawker', mode: 'melee', id: 'spatula_tap', name: 'Spatula Tap', icon: '🍳', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Heat on hit.' },
   { ...FINISH, cls: 'hawker', mode: 'melee', id: 'wok_sweep', name: 'Wok Sweep', icon: '🍳', dmgMul: 1.5, aoe: 1, professionSpend: 0.10, professionRadius: 2, desc: 'Deal 10% more damage per Heat spent. Hit foes within 1 tile of the target, or 2 tiles if you spend 3 or more Heat.' },
-  { ...C, cls: 'hawker', mode: 'melee', id: 'wok_lid', name: 'Wok Lid', icon: '🛡️', kind: 'guard', cd: 9, guardTicks: 4, counter: 0.22, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s and return 22% of each blow. Your next hit builds 1 extra Heat.' },
+  { ...C, cls: 'hawker', mode: 'melee', id: 'wok_lid', name: 'Wok Lid', icon: '🛡️', kind: 'guard', cd: 9, guardTicks: 4, counter: 0.22, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s and return 22% of each blow. This hit builds 1 extra Heat.' },
   { ...B, cls: 'hawker', mode: 'melee', id: 'dinner_rush', name: 'Dinner Rush', icon: '🔥', instant: true, hits: 3, dmgMul: 1.06, guaranteed: true, professionSpend: 0.08, desc: 'Each swing gains 8% damage per Heat spent.' },
   { ...Z, cls: 'fisher', mode: 'ranged', id: 'flick_cast', name: 'Flick Cast', icon: '🎣', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Tension on hit. Switching targets clears your Tension.' },
   { ...FINISH, cls: 'fisher', mode: 'ranged', id: 'reel_in', name: 'Reel In', icon: '🎣', dmgMul: 1.67, professionSpend: 0.12, professionPull: true, desc: 'Deal 12% more damage per Tension spent. With at least 2 Tension, pull a regular foe 1 tile closer. Step back 1–2 tiles first to tighten the line for another 12% damage and a 4s bleed worth 3% of this hit on later hits.' },
-  { ...C, cls: 'fisher', mode: 'ranged', id: 'steady_footing', name: 'Steady Footing', icon: '🌊', kind: 'guard', cd: 11, guardTicks: 4, counter: 0.17, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s and return 17% of each blow. Your next hit builds 1 extra Tension.' },
+  { ...C, cls: 'fisher', mode: 'ranged', id: 'steady_footing', name: 'Steady Footing', icon: '🌊', kind: 'guard', cd: 11, guardTicks: 4, counter: 0.17, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s and return 17% of each blow. This hit builds 1 extra Tension.' },
   { ...B, cls: 'fisher', mode: 'ranged', id: 'prize_catch', name: 'Prize Catch', icon: '🐟', instant: true, dmgMul: 3.25, guaranteed: true, professionSpend: 0.08, professionPull: true, desc: 'Deal 8% more damage per Tension spent. With at least 2 Tension, pull a regular foe 1 tile closer. Step back 1–2 tiles first to tighten the line for another 12% damage and a 4s bleed worth 3% of this hit on later hits.' },
   { ...Z, cls: 'tailor', mode: 'magic', id: 'running_stitch', name: 'Running Stitch', icon: '🧵', dmgMul: 1.45, professionGain: 1, desc: 'Add 1 extra Stitch on hit. Switching targets clears your Stitches.' },
   { ...FINISH, cls: 'tailor', mode: 'magic', id: 'unpick_seam', name: 'Unpick Seam', icon: '🧵', dmgMul: 1.61, sunder: 0.04, professionSpend: 0.06, professionSunder: 0.024, desc: 'Deal 6% more damage per Stitch spent. The target takes 4% more damage from you for 6s, plus 2.4 percentage points per Stitch spent.' },
-  { ...C, cls: 'tailor', mode: 'magic', id: 'double_lining', name: 'Double Lining', icon: '🪡', cd: 11, kind: 'buff', ticks: 7, buff: { reduce: 0.3 }, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Take 30% less damage for 4.2s. Your next hit adds 1 extra Stitch.' },
+  { ...C, cls: 'tailor', mode: 'magic', id: 'double_lining', name: 'Double Lining', icon: '🪡', cd: 11, kind: 'buff', ticks: 7, buff: { reduce: 0.3 }, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Take 30% less damage for 4.2s. This hit adds 1 extra Stitch.' },
   { ...B, cls: 'tailor', mode: 'magic', id: 'seam_ripper', name: 'Seam Ripper', icon: '✂️', instant: true, dmgMul: 3.13, guaranteed: true, sunder: 0.06, professionSpend: 0.07, professionSunder: 0.02, desc: 'Deal 7% more damage per Stitch spent. The target takes 6% more damage from you for 6s, plus 2 percentage points per Stitch spent.' },
   { ...Z, cls: 'delivery_rider', mode: 'melee', id: 'quick_drop', name: 'Quick Drop', icon: '📦', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Momentum on hit. Moving 1–4 tiles between hits on the same foe builds another Momentum.' },
   { ...FINISH, cls: 'delivery_rider', mode: 'melee', id: 'express_delivery', name: 'Express Delivery', icon: '📦', dmgMul: 1.84, professionSpend: 0.12, desc: 'Deal 12% more damage per Momentum spent.' },
-  { ...C, cls: 'delivery_rider', mode: 'melee', id: 'wet_weather_gear', name: 'Wet Weather Gear', icon: '🧥', kind: 'buff', cd: 11, ticks: 6, buff: { dodge: 0.35 }, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Gain 35 percentage points of dodge chance for 3.6s. Your next hit builds 1 extra Momentum.' },
+  { ...C, cls: 'delivery_rider', mode: 'melee', id: 'wet_weather_gear', name: 'Wet Weather Gear', icon: '🧥', kind: 'buff', cd: 11, ticks: 6, buff: { dodge: 0.35 }, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Gain 35 percentage points of dodge chance for 3.6s. This hit builds 1 extra Momentum.' },
   { ...B, cls: 'delivery_rider', mode: 'melee', id: 'last_delivery', name: 'Last Delivery', icon: '📦', instant: true, hits: 2, dmgMul: 1.56, guaranteed: true, professionSpend: 0.09, desc: 'Each swing gains 9% damage per Momentum spent.' },
   { ...Z, cls: 'tuition_teacher', mode: 'magic', id: 'worked_example', name: 'Worked Example', icon: '📗', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Revision on hit.' },
   { ...FINISH, cls: 'tuition_teacher', mode: 'magic', id: 'pop_quiz', name: 'Pop Quiz', icon: '📝', dmgMul: 1.55, professionSpend: 0.10, professionRadius: 2, desc: 'Deal 10% more damage per Revision spent. Spend 3 or more to hit foes within 2 tiles of the target.' },
-  { ...C, cls: 'tuition_teacher', mode: 'magic', id: 'study_break', name: 'Study Break', icon: '📚', kind: 'heal', healFrac: 0.13, cd: 19, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Restore 13% of maximum life. Your next hit builds 1 extra Revision.' },
+  { ...C, cls: 'tuition_teacher', mode: 'magic', id: 'study_break', name: 'Study Break', icon: '📚', kind: 'heal', healFrac: 0.13, cd: 19, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Restore 13% of maximum life. This hit builds 1 extra Revision.' },
   { ...B, cls: 'tuition_teacher', mode: 'magic', id: 'full_marks', name: 'Full Marks', icon: '⭐', instant: true, dmgMul: 3.06, guaranteed: true, professionSpend: 0.10, desc: 'Deal 10% more damage per Revision spent.' },
   { ...Z, cls: 'civil_servant', mode: 'melee', id: 'log_case', name: 'Log Case', icon: '💼', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 Resolve on hit.' },
   { ...FINISH, cls: 'civil_servant', mode: 'melee', id: 'case_closed', name: 'Case Closed', icon: '💼', dmgMul: 1.67, guard: 2, professionSpend: 0.12, desc: 'Deal 12% more damage per Resolve spent and halve incoming damage for 1.2s.' },
@@ -322,75 +319,75 @@ const professionSkills = [
   { ...B, cls: 'civil_servant', mode: 'melee', id: 'final_approval', name: 'Final Approval', icon: '✔️', instant: true, dmgMul: 3.25, guaranteed: true, guard: 3, professionSpend: 0.08, desc: 'Deal 8% more damage per Resolve spent and halve incoming damage for 1.8s.' },
   { ...Z, cls: 'policeman', mode: 'melee', id: 'baton_check', name: 'Baton Check', icon: '🛡️', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Composure on hit.' },
   { ...FINISH, cls: 'policeman', mode: 'melee', id: 'apprehend', name: 'Apprehend', icon: '🔗', dmgMul: 1.55, stun: 2, professionSpend: 0.10, desc: 'Stun the target for 2.4s. Deal 10% more damage per Composure spent.' },
-  { ...C, cls: 'policeman', mode: 'melee', id: 'patrol_guard', name: 'Patrol Guard', icon: '🛡️', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.29, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s and gain 1 Composure per block, or 2 for a heavy blow, at most once every 0.6s. Your next hit builds 1 extra Composure.' },
+  { ...C, cls: 'policeman', mode: 'melee', id: 'patrol_guard', name: 'Patrol Guard', icon: '🛡️', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.29, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s and gain 1 Composure per block, or 2 for a heavy blow, at most once every 0.6s. This hit builds 1 extra Composure.' },
   { ...B, cls: 'policeman', mode: 'melee', id: 'clear_the_square', name: 'Clear the Square', icon: '⭐', instant: true, dmgMul: 2.85, aoe: 1, guaranteed: true, professionSpend: 0.09, professionRadius: 2, desc: 'Deal 9% more damage per Composure spent.' },
   { ...Z, cls: 'ns_regular', mode: 'ranged', id: 'sighting_shot', name: 'Sighting Shot', icon: '🎯', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Focus on hit. Switching targets clears your Focus.' },
   { ...FINISH, cls: 'ns_regular', mode: 'ranged', id: 'precision_fire', name: 'Precision Fire', icon: '🔭', dmgMul: 1.61, pierce: 12, professionSpend: 0.11, desc: 'Gain 12% armour pierce and deal 11% more damage per Focus spent.' },
-  { ...C, cls: 'ns_regular', mode: 'ranged', id: 'field_dressing', name: 'Field Dressing', icon: '🩹', kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Restore 14% of maximum life. Your next hit builds 1 extra Focus.' },
+  { ...C, cls: 'ns_regular', mode: 'ranged', id: 'field_dressing', name: 'Field Dressing', icon: '🩹', kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Restore 14% of maximum life. This hit builds 1 extra Focus.' },
   { ...B, cls: 'ns_regular', mode: 'ranged', id: 'section_burst', name: 'Section Burst', icon: '💥', instant: true, hits: 3, dmgMul: 1.04, guaranteed: true, professionSpend: 0.10, desc: 'Each shot gains 10% damage per Focus spent.' },
   { ...Z, cls: 'unemployed', mode: 'melee', id: 'umbrella_jab', name: 'Umbrella Jab', icon: '🌂', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Ingenuity on hit.' },
   { ...FINISH, cls: 'unemployed', mode: 'melee', id: 'make_it_work', name: 'Make It Work', icon: '🪙', dmgMul: 1.55, sunder: 0.06, professionSpend: 0.10, professionSunder: 0.025, desc: 'Deal 10% more damage per Ingenuity spent. The target takes 6% more damage from you for 6s, plus 2.5 percentage points per Ingenuity spent.' },
-  { ...C, cls: 'unemployed', mode: 'melee', id: 'take_shelter', name: 'Take Shelter', icon: '☂️', kind: 'guard', cd: 12, guardTicks: 3, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 1.8s. Your next hit builds 1 extra Ingenuity.' },
+  { ...C, cls: 'unemployed', mode: 'melee', id: 'take_shelter', name: 'Take Shelter', icon: '☂️', kind: 'guard', cd: 12, guardTicks: 3, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 1.8s. This hit builds 1 extra Ingenuity.' },
   { ...B, cls: 'unemployed', mode: 'melee', id: 'weather_the_storm', name: 'Weather the Storm', icon: '🌦️', instant: true, aoe: 1, dmgMul: 2.85, guaranteed: true, professionSpend: 0.10, professionRadius: 2, desc: 'Deal 10% more damage per Ingenuity spent.' },
   { ...Z, cls: 'firefighter', mode: 'ranged', id: 'nozzle_pulse', name: 'Nozzle Pulse', icon: '💦', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Pressure on hit.' },
   { ...FINISH, cls: 'firefighter', mode: 'ranged', id: 'sweep_the_line', name: 'Sweep the Line', icon: '🌊', dmgMul: 1.5, aoe: 1, professionSpend: 0.10, professionRadius: 2, desc: 'Deal 10% more damage per Pressure spent. Hit foes within 1 tile of the target, or 2 tiles if you spend 3 or more Pressure.' },
-  { ...C, cls: 'firefighter', mode: 'ranged', id: 'protective_gear', name: 'Protective Gear', icon: '🛡️', kind: 'guard', cd: 11, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s. Your next hit builds 1 extra Pressure.' },
+  { ...C, cls: 'firefighter', mode: 'ranged', id: 'protective_gear', name: 'Protective Gear', icon: '🛡️', kind: 'guard', cd: 11, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s. This hit builds 1 extra Pressure.' },
   { ...B, cls: 'firefighter', mode: 'ranged', id: 'deluge', name: 'Deluge', icon: '🌊', instant: true, dmgMul: 3.06, guaranteed: true, professionSpend: 0.09, desc: 'Deal 9% more damage per Pressure spent.' },
   { ...Z, cls: 'staff_nurse', mode: 'magic', id: 'dressing_toss', name: 'Dressing Toss', icon: '🩹', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Readiness on hit.' },
   { ...FINISH, cls: 'staff_nurse', mode: 'magic', id: 'stabilise', name: 'Stabilise', icon: '💚', dmgMul: 1.55, lifesteal: 0.16, professionSpend: 0.10, desc: 'Deal 10% more damage per Readiness spent and heal for 16% of the main hit’s damage.' },
-  { ...C, cls: 'staff_nurse', mode: 'magic', id: 'nurse_first_aid', name: 'First Aid', icon: '🧰', kind: 'heal', healFrac: 0.18, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Restore 18% of maximum life. Your next hit builds 1 extra Readiness.' },
+  { ...C, cls: 'staff_nurse', mode: 'magic', id: 'nurse_first_aid', name: 'First Aid', icon: '🧰', kind: 'heal', healFrac: 0.18, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Restore 18% of maximum life. This hit builds 1 extra Readiness.' },
   { ...B, cls: 'staff_nurse', mode: 'magic', id: 'rapid_response', name: 'Rapid Response', icon: '💗', instant: true, dmgMul: 2.97, guaranteed: true, lifesteal: 0.2, professionSpend: 0.09, desc: 'Deal 9% more damage per Readiness spent and heal for 20% of the main hit’s damage.' },
   { ...Z, cls: 'estate_technician', mode: 'melee', id: 'spanner_tap', name: 'Spanner Tap', icon: '🔧', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Torque on hit.' },
   { ...FINISH, cls: 'estate_technician', mode: 'melee', id: 'loosen_fittings', name: 'Loosen Fittings', icon: '🔩', dmgMul: 1.52, sunder: 0.06, professionSpend: 0.10, professionSunder: 0.025, desc: 'Deal 10% more damage per Torque spent. The target takes 6% more damage from you for 6s, plus 2.5 percentage points per Torque spent.' },
-  { ...C, cls: 'estate_technician', mode: 'melee', id: 'safety_check', name: 'Safety Check', icon: '⛑️', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s. Your next hit builds 1 extra Torque.' },
+  { ...C, cls: 'estate_technician', mode: 'melee', id: 'safety_check', name: 'Safety Check', icon: '⛑️', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s. This hit builds 1 extra Torque.' },
   { ...B, cls: 'estate_technician', mode: 'melee', id: 'overtime', name: 'Overtime', icon: '🛠️', instant: true, hits: 2, dmgMul: 1.48, guaranteed: true, guard: 2, professionSpend: 0.10, desc: 'Each hit gains 10% damage per Torque spent. Halve incoming damage for 1.2s.' },
   { ...Z, cls: 'bus_captain', mode: 'melee', id: 'smooth_turn', name: 'Smooth Turn', icon: '🚌', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Control on hit.' },
   { ...FINISH, cls: 'bus_captain', mode: 'melee', id: 'u_turn', name: 'U-turn', icon: '↪️', dmgMul: 1.52, aoe: 1, professionSpend: 0.10, professionRadius: 2, desc: 'Deal 10% more damage per Control spent. Hit foes within 1 tile of the target, or 2 tiles if you spend 3 or more Control.' },
-  { ...C, cls: 'bus_captain', mode: 'melee', id: 'brake_check', name: 'Brake Check', icon: '🛡️', kind: 'guard', cd: 10, guardTicks: 4, counter: 0.22, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s and return 22% of each blow. Your next hit builds 1 extra Control.' },
+  { ...C, cls: 'bus_captain', mode: 'melee', id: 'brake_check', name: 'Brake Check', icon: '🛡️', kind: 'guard', cd: 10, guardTicks: 4, counter: 0.22, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s and return 22% of each blow. This hit builds 1 extra Control.' },
   { ...B, cls: 'bus_captain', mode: 'melee', id: 'last_bus', name: 'Last Bus', icon: '🚍', instant: true, dmgMul: 3, guaranteed: true, guard: 2, professionSpend: 0.09, desc: 'Deal 9% more damage per Control spent and halve incoming damage for 1.2s.' },
   { ...Z, cls: 'barber', mode: 'melee', id: 'quick_snip', name: 'Quick Snip', icon: '✂️', dmgMul: 1.46, professionGain: 1, desc: 'Build 1 extra Precision on hit.' },
   { ...FINISH, cls: 'barber', mode: 'melee', id: 'close_shave', name: 'Close Shave', icon: '✂️', dmgMul: 1.5, bleed: 0.08, professionSpend: 0.11, desc: 'Deal 11% more damage per Precision spent. For 4s, later hits on the target add 8% of the initial cut’s damage.' },
-  { ...C, cls: 'barber', mode: 'melee', id: 'cape_flick', name: 'Cape Flick', icon: '🧣', kind: 'buff', cd: 11, ticks: 5, buff: { dodge: 0.3 }, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Gain 30 percentage points of dodge chance for 3s. Your next hit builds 1 extra Precision.' },
+  { ...C, cls: 'barber', mode: 'melee', id: 'cape_flick', name: 'Cape Flick', icon: '🧣', kind: 'buff', cd: 11, ticks: 5, buff: { dodge: 0.3 }, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Gain 30 percentage points of dodge chance for 3s. This hit builds 1 extra Precision.' },
   { ...B, cls: 'barber', mode: 'melee', id: 'finishing_cut', name: 'Finishing Cut', icon: '✂️', instant: true, hits: 3, dmgMul: 1.02, guaranteed: true, professionSpend: 0.10, desc: 'Each cut gains 10% damage per Precision spent.' },
   { ...Z, cls: 'florist', mode: 'magic', id: 'petal_toss', name: 'Petal Toss', icon: '🌸', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Arrangement on hit.' },
   { ...FINISH, cls: 'florist', mode: 'magic', id: 'bouquet_burst', name: 'Bouquet Burst', icon: '💐', dmgMul: 1.55, professionSpend: 0.10, professionRadius: 3, desc: 'Deal 10% more damage per Arrangement spent. Spend 3 or more to hit foes within 3 tiles of the target.' },
-  { ...C, cls: 'florist', mode: 'magic', id: 'fresh_arrangement', name: 'Fresh Arrangement', icon: '🌷', kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.29, professionGain: 1 }, desc: 'Restore 14% of maximum life. Your next hit builds 1 extra Arrangement.' },
+  { ...C, cls: 'florist', mode: 'magic', id: 'fresh_arrangement', name: 'Fresh Arrangement', icon: '🌷', kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.29, professionGain: 1 }, desc: 'Restore 14% of maximum life. This hit builds 1 extra Arrangement.' },
   { ...B, cls: 'florist', mode: 'magic', id: 'full_display', name: 'Full Display', icon: '🌺', instant: true, dmgMul: 3.06, guaranteed: true, professionSpend: 0.09, desc: 'Deal 9% more damage per Arrangement spent.' },
   { ...Z, cls: 'wildlife_rescuer', mode: 'ranged', id: 'net_cast', name: 'Net Cast', icon: '🥅', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Patience on hit. Switching targets clears your Patience.' },
   { ...FINISH, cls: 'wildlife_rescuer', mode: 'ranged', id: 'soft_capture', name: 'Soft Capture', icon: '🥅', dmgMul: 1.56, stun: 2, professionSpend: 0.10, desc: 'Stun the target for 2.4s. Deal 10% more damage per Patience spent.' },
-  { ...C, cls: 'wildlife_rescuer', mode: 'ranged', id: 'field_gloves', name: 'Field Gloves', icon: '🧤', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s. Your next hit builds 1 extra Patience.' },
+  { ...C, cls: 'wildlife_rescuer', mode: 'ranged', id: 'field_gloves', name: 'Field Gloves', icon: '🧤', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s. This hit builds 1 extra Patience.' },
   { ...B, cls: 'wildlife_rescuer', mode: 'ranged', id: 'rescue_sweep', name: 'Rescue Sweep', icon: '🐾', instant: true, dmgMul: 3.15, guaranteed: true, professionSpend: 0.09, desc: 'Deal 9% more damage per Patience spent.' },
   // The Social Influencer: Hype from ring-light flashes, spent going viral.
   { ...Z, cls: 'social_influencer', mode: 'ranged', id: 'ring_light_flash', name: 'Ring Light Flash', icon: '💡', dmgMul: 1.45, professionGain: 1, slowTicks: 2, desc: 'Build 1 extra Hype on hit and slow the target for 1.2s.' },
   { ...FINISH, cls: 'social_influencer', mode: 'ranged', id: 'going_viral', name: 'Going Viral', icon: '📈', dmgMul: 1.52, sunder: 0.05, viral: 0.05, professionSpend: 0.10, professionRadius: 2, desc: 'Deal 10% more damage per Hype spent. The target takes 5% more damage from you for 6s. Spend 3 or more Hype to hit foes within 2 tiles and spread the armour break to them.' },
-  { ...C, cls: 'social_influencer', mode: 'ranged', id: 'sponsored_content', name: 'Sponsored Content', icon: '📦', kind: 'buff', cd: 11, ticks: 7, buff: { reduce: 0.3 }, overhead: '#ad', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Take 30% less damage for 4.2s. Your next hit builds 1 extra Hype.' },
+  { ...C, cls: 'social_influencer', mode: 'ranged', id: 'sponsored_content', name: 'Sponsored Content', icon: '📦', kind: 'buff', cd: 11, ticks: 7, buff: { reduce: 0.3 }, overhead: '#ad', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Take 30% less damage for 4.2s. This hit builds 1 extra Hype.' },
   { ...B, cls: 'social_influencer', mode: 'ranged', id: 'like_comment_subscribe', name: 'Like, Comment, Subscribe', icon: '🔔', instant: true, dmgMul: 3.1, guaranteed: true, professionSpend: 0.09, desc: 'Deal 9% more damage per Hype spent.' },
   // The Financial Advisor: Interest from steady casts at one foe, compounding slowly.
   { ...Z, cls: 'financial_advisor', mode: 'magic', id: 'dollar_cost_averaging', name: 'Dollar-Cost Averaging', icon: '🧮', dmgMul: 1.45, guaranteed: true, professionGain: 1, desc: 'Always roll in the upper half of your damage range. Build 1 extra Interest on hit.' },
   { ...FINISH, cls: 'financial_advisor', mode: 'magic', id: 'compound_interest', name: 'Compound Interest', icon: '📈', dmgMul: 1.55, compound: true, professionSpend: 0.10, desc: 'Deal 10% more damage per Interest spent. Staying on the same foe adds another 0.5% every 0.6s, up to 15%.' },
-  { ...C, cls: 'financial_advisor', mode: 'magic', id: 'diversify', name: 'Diversify', icon: '🥧', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1, aoe: 1 }, desc: 'Halve incoming damage for 2.4s. Your next hit builds 1 extra Interest and hits foes within 1 tile of the target.' },
+  { ...C, cls: 'financial_advisor', mode: 'magic', id: 'diversify', name: 'Diversify', icon: '🥧', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1, aoe: 1 }, desc: 'Halve incoming damage for 2.4s. This hit builds 1 extra Interest and hits foes within 1 tile of the target.' },
   { ...B, cls: 'financial_advisor', mode: 'magic', id: 'past_performance', name: 'Past Performance', icon: '📊', instant: true, dmgMul: 3.06, guaranteed: true, professionSpend: 0.09, desc: 'Deal 9% more damage per Interest spent.' },
   // The Property Agent: Urgency from every swing ("won't last!"), spent closing the deal.
   { ...Z, cls: 'property_agent', mode: 'melee', id: 'rare_unit', name: 'Rare Unit, Won’t Last', icon: '🪧', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Urgency on hit.' },
   { ...FINISH, cls: 'property_agent', mode: 'melee', id: 'many_interested_parties', name: 'Many Interested Parties', icon: '👥', dmgMul: 1.52, professionSpend: 0.10, professionFull: 2, desc: 'Deal 10% more damage per Urgency spent. Spend all 5 to hit foes within 2 tiles of the target.' },
-  { ...C, cls: 'property_agent', mode: 'melee', id: 'viewing_by_appointment', name: 'Viewing by Appointment', icon: '📅', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s while you’re ten minutes late. Your next hit builds 1 extra Urgency.' },
+  { ...C, cls: 'property_agent', mode: 'melee', id: 'viewing_by_appointment', name: 'Viewing by Appointment', icon: '📅', kind: 'guard', cd: 10, guardTicks: 4, strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Halve incoming damage for 2.4s while you’re ten minutes late. This hit builds 1 extra Urgency.' },
   { ...B, cls: 'property_agent', mode: 'melee', id: 'close_the_deal', name: 'Close the Deal', icon: '🤝', instant: true, dmgMul: 3.1, guaranteed: true, professionSpend: 0.09, desc: 'Deal 9% more damage per Urgency spent.' },
   // The Middle Manager: an Agenda built from action items, spent on Synergy.
   { ...Z, cls: 'middle_manager', mode: 'magic', id: 'low_hanging_fruit', name: 'Low-Hanging Fruit', icon: '🍒', dmgMul: 1.45, professionGain: 1, execute: 0.5, desc: 'Build 1 extra Agenda on hit. Deal 50% more damage to foes below 35% life.' },
   { ...FINISH, cls: 'middle_manager', mode: 'magic', id: 'synergy', name: 'Synergy', icon: '🔄', dmgMul: 1.55, professionSpend: 0.11, desc: 'Deal 11% more damage per Agenda spent.' },
-  { ...C, cls: 'middle_manager', mode: 'magic', id: 'out_of_office', name: 'Out of Office', icon: '🏖️', kind: 'buff', cd: 11, ticks: 7, buff: { reduce: 0.3 }, overhead: 'Out of office', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Take 30% less damage for 4.2s. Your next hit builds 1 extra Agenda.' },
+  { ...C, cls: 'middle_manager', mode: 'magic', id: 'out_of_office', name: 'Out of Office', icon: '🏖️', kind: 'buff', cd: 11, ticks: 7, buff: { reduce: 0.3 }, overhead: 'Out of office', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Take 30% less damage for 4.2s. This hit builds 1 extra Agenda.' },
   { ...B, cls: 'middle_manager', mode: 'magic', id: 'reply_all', name: 'Reply All', icon: '📧', instant: true, dmgMul: 3.06, guaranteed: true, professionSpend: 0.09, desc: 'Deal 9% more damage per Agenda spent.' },
   // The Startup Founder: Runway from pitch-deck slides, spent on growth that
   // stays flat for ages and then shoots up (Hockey-Stick Growth squares it).
   { ...Z, cls: 'startup_founder', mode: 'ranged', id: 'disrupt', name: 'Disrupt', icon: '💥', dmgMul: 1.45, professionGain: 1, desc: 'Build 1 extra Runway on hit.' },
   { ...FINISH, cls: 'startup_founder', mode: 'ranged', id: 'hockey_stick_growth', name: 'Hockey-Stick Growth', icon: '📈', dmgMul: 1.62, hockey: true, professionSpend: 0.02, desc: 'Spending 1, 2, 3, 4 or 5 Runway adds 2%, 8%, 18%, 32% or 50% damage, respectively.' },
-  { ...C, cls: 'startup_founder', mode: 'ranged', id: 'pivot', name: 'Pivot', icon: '🔄', kind: 'buff', cd: 11, ticks: 6, buff: { dodge: 0.35 }, overhead: 'Totally planned', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Gain 35 percentage points of dodge chance for 3.6s. Your next hit builds 1 extra Runway. You always meant to do this.' },
+  { ...C, cls: 'startup_founder', mode: 'ranged', id: 'pivot', name: 'Pivot', icon: '🔄', kind: 'buff', cd: 11, ticks: 6, buff: { dodge: 0.35 }, overhead: 'Totally planned', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Gain 35 percentage points of dodge chance for 3.6s. This hit builds 1 extra Runway. You always meant to do this.' },
   { ...B, cls: 'startup_founder', mode: 'ranged', id: 'series_a', name: 'Series A', icon: '🦄', instant: true, dmgMul: 3.1, guaranteed: true, professionSpend: 0.09, desc: 'Deal 9% more damage per Runway spent.' },
   // The Personal Trainer: Reps from heavy kettlebell swings, spent on a burn
   // that keeps going after the set (professionCombat.js tickProfession).
   { ...Z, cls: 'personal_trainer', mode: 'melee', id: 'one_more_rep', name: 'One More Rep', icon: '🏋️', dmgMul: 1.46, professionGain: 1, desc: 'Build 1 extra Rep on hit. It’s never actually just one more.' },
-  { ...FINISH, cls: 'personal_trainer', mode: 'melee', id: 'feel_the_burn', name: 'Feel the Burn', icon: '🔥', dmgMul: 1.52, burn: 0.06, professionSpend: 0.10, desc: 'Deal 10% more damage per Rep spent. The target takes another 6% of the hit every 0.6s for 2.4s.' },
-  { ...C, cls: 'personal_trainer', mode: 'melee', id: 'protein_shake', name: 'Protein Shake', icon: '🥤', kind: 'buff', cd: 11, ticks: 6, healFrac: 0.04, buff: { mend: 0.03 }, overhead: 'Gains!', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Restore 4% of maximum life, then 3% more every 0.6s for 3s. Your next hit builds 1 extra Rep.' },
+  { ...FINISH, cls: 'personal_trainer', mode: 'melee', id: 'feel_the_burn', name: 'Feel the Burn', icon: '🔥', dmgMul: 1.52, burn: 0.06, professionSpend: 0.10, desc: 'Deal 10% more damage per Rep spent. Add four 6% shares of the hit as one instant burst.' },
+  { ...C, cls: 'personal_trainer', mode: 'melee', id: 'protein_shake', name: 'Protein Shake', icon: '🥤', kind: 'buff', cd: 11, ticks: 6, healFrac: 0.04, buff: { mend: 0.03 }, overhead: 'Gains!', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Restore 4% of maximum life, then 3% more every 0.6s for 3s. This hit builds 1 extra Rep.' },
   { ...B, cls: 'personal_trainer', mode: 'melee', id: 'never_skip_leg_day', name: 'Never Skip Leg Day', icon: '🦵', instant: true, dmgMul: 3.05, guaranteed: true, stun: 2, professionSpend: 0.09, desc: 'Deal 9% more damage per Rep spent and stun the target for 2.4s.' },
 ];
 const neighbourhoodFinishers = [
@@ -431,8 +428,8 @@ ABILITIES.push(...professionSkills, ...NEIGHBOURHOOD_PROFESSIONS.flatMap(({ id, 
     ? { kind: 'guard', guardTicks: 5, counter: 0.25, desc: 'Halve incoming damage for 3s and return 25% of each blow.'
       + (marshal ? ' Set a stanchion line for 4.8s. Regular foes take 60% longer to cross it.' : '') }
     : style === 'ranged'
-      ? { kind: 'buff', ticks: 9, buff: { haste: 35 }, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Gain 35% attack speed for 5.4s. Your next hit builds 1 extra point of ${resource}.` }
-      : { kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Restore 14% of maximum life. Your next hit builds 1 extra point of ${resource}.` };
+      ? { kind: 'buff', ticks: 9, buff: { haste: 35 }, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Gain 35% attack speed for 5.4s. This hit builds 1 extra point of ${resource}.` }
+      : { kind: 'heal', healFrac: 0.14, strike: { dmgMul: 1.25, professionGain: 1 }, desc: `Restore 14% of maximum life. This hit builds 1 extra point of ${resource}.` };
   const hits = style === 'ranged' ? 4 : style === 'melee' ? 2 : 1;
   const power = style === 'ranged' ? 0.84 : style === 'melee' ? 1.62 : 3.4;
   return [
@@ -476,6 +473,9 @@ export const AWORTHY_RESOLVE = {
   desc: 'For 12 seconds, deal 20% more damage and take 15% less from enemy hits. The effect ends if you break the set.',
 };
 export const ABILITY_BY_ID = Object.fromEntries([...ABILITIES, ...Object.values(CLASS_TECHNIQUES), AWORTHY_RESOLVE].map((a) => [a.id, a]));
+for (const skill of Object.values(ABILITY_BY_ID)) {
+  if (skill.kind === 'attack' || skill.strike) skill.instant = true;
+}
 
 const SLOT_ORDER = ['Z', 'X', 'C', 'V', 'B'];
 /** The five abilities on the bar, in hotkey order: your class's own where it

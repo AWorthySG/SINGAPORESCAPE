@@ -752,7 +752,8 @@ export class Game {
     // Active-combat layer: skills run on cooldowns; brace mitigates heavy hits.
     // (Adrenaline was taken out in December 2026; it stays 0 for old readers.)
     this.adrenaline = 0;
-    this.armedAbility = null;     // ability armed for the next attack
+    this.armedAbility = null;     // offensive skill waiting for a legal target
+    this._instantSkill = false;    // scoped to synchronous skill resolution, never a timer
     this.queuedAbility = null;    // one near-ready manual ability
     this._queuedAbilityArm = null; // queued attack waiting for its normal hit
     this.moveInput = { x: 0, y: 0 }; // joystick / WASD vector, -1..1 on each axis
@@ -1237,7 +1238,8 @@ export class Game {
       const type = this.player.action?.type;
       if ((GATHER_ACTIONS.has(type) || LOCAL_GATHER_ACTIONS.has(type)) && gatherText(this, opts.text)) return;
     }
-    if (entity && dmg > 0 && !this._reeling(entity)) entity.hurt = HURT_MS; // flash the struck entity
+    const instant = !!this._instantSkill;
+    if (!instant && entity && dmg > 0 && !this._reeling(entity)) entity.hurt = HURT_MS; // flash the struck entity
     if (dmg > 0 && !opts.text && (entity === this.player || (entity?.attackable && !entity.ally))) {
       const taken = entity === this.player;
       this.bus.emit('damage-log', { dmg, taken, name: taken ? '' : entity.name, hits: opts.hits || 1 });
@@ -1265,7 +1267,7 @@ export class Game {
     const tinyCap = Math.max(2, (entity.maxHp || (entity === this.player ? this.maxHp() : 0)) * SPLAT_TINY_SHARE);
     const tiny = !opts.crit && !opts.critX && dmg <= tinyCap && last && last.dmg <= tinyCap * 3;
     const mergeMs = tiny ? SPLAT_TINY_MERGE_MS : SPLAT_MERGE_MS;
-    if (last && !opts.noMerge && !opts.text && !last.text && !!opts.aoe === !!last.aoe && dmg > 0 && last.dmg > 0 && !!opts.crit === last.crit && (opts.critX || 0) === last.critX && !!opts.weak === !!last.weak
+    if (last && !!last.instant === instant && !opts.noMerge && !opts.text && !last.text && !!opts.aoe === !!last.aoe && dmg > 0 && last.dmg > 0 && !!opts.crit === last.crit && (opts.critX || 0) === last.critX && !!opts.weak === !!last.weak
       && opts.tint === last.tint && last.life > last.maxLife - mergeMs && this.effects.includes(last)) {
       last.dmg += dmg;
       last.bumps = (last.bumps || 0) + 1;   // the number pops again, so every blow shows landing (renderer.js)
@@ -1282,7 +1284,7 @@ export class Game {
       if (e.type !== 'hitsplat' || e.secondary || e.gatherNotice || e.entity !== entity || e.life <= 120) continue;
       count++;
       oldest ||= e;
-      if (!e.text && !e.critX && e.dmg > 0 && e.aoe === !!opts.aoe && e.crit === !!opts.crit && e.tint === opts.tint) merge = e;
+      if (!!e.instant === instant && !e.text && !e.critX && e.dmg > 0 && e.aoe === !!opts.aoe && e.crit === !!opts.crit && e.tint === opts.tint) merge = e;
     }
     if (count >= SPLAT_MAX_PER && merge && !opts.noMerge && !opts.text && !opts.critX && dmg > 0) {
       merge.dmg += dmg;
@@ -1305,6 +1307,9 @@ export class Game {
       }
     }
     const fx = this._impacts.label(entity, dmg, opts, undefined, opts.critX ? 1000 : opts.below ? 1600 : 800, (entity._splatN - 2) * 0.8);
+    // A previous ordinary swing may still be playing. Its contact timer
+    // must not capture a new skill number or hide it in a deferred merge.
+    if (instant) { fx.instant = true; fx._showAt = 0; }
     entity._lastSplat = fx;
     this.effects.push(fx);
     hitsplatFx(this, entity, dmg, opts);   // crit stars and the screen-edge pulse on big hits
@@ -1318,19 +1323,21 @@ export class Game {
     const mergeMs = periodic ? 520 : SPLAT_MERGE_MS;
     const hits = opts.hits || 1;
     const critX = opts.critX || 0;
-    if (last && last.life > last.maxLife - mergeMs && this.effects.includes(last)) {
+    if (last && !!last.instant === !!this._instantSkill && last.life > last.maxLife - mergeMs && this.effects.includes(last)) {
       last.dmg += dmg;
       last.hits += hits;
       last.critX = Math.max(last.critX, critX);
       return;
     }
     const fx = this._impacts.label(entity, dmg, opts, periodic ? 'periodic' : 'splash', 700, periodic ? -1.6 : 1.6);
+    if (this._instantSkill) { fx.instant = true; fx._showAt = 0; }
     entity[slot] = fx;
     this.effects.push(fx);
   }
 
   /** Kick off a decaying screen shake (kept subtle; the strongest is a boss kill). */
   addShake(mag = 3, ms = 220) {
+    if (this._instantSkill) return;
     if (!shakeAllowed(this)) return;   // Settings: Screen shake off, or Reduce motion
     // A foe's blow on you still on its way: the jolt comes as it lands, with your flinch.
     if (this.player?.strikeWait > 0) { if (!(this._shakeHeld?.mag >= mag)) this._shakeHeld = { mag, ms }; return; }
@@ -1344,7 +1351,7 @@ export class Game {
   /** A sweeping melee arc drawn over the target — gold for the player's fancy
    *  hits, red for a monster's telegraphed heavy blow. */
   _slash(target, color) {
-    if (this.skipPresentation) return;
+    if (this.skipPresentation || this._instantSkill) return;
     const c = target.renderCenter ? target.renderCenter() : target;
     const jobClass = target === this.player ? null : this.jobClass;
     // Thrusts leave a straight streak from the player through the target.
@@ -1363,6 +1370,11 @@ export class Game {
 
   /** Point the swing at the target's drawn centre, or the centre of an object tile. */
   _swingToward(attacker, target, ability = null) {
+    if (attacker === this.player && this._instantSkill) {
+      const dx = target.x - attacker.x;
+      if (dx) { attacker.facing = { dx: Math.sign(dx), dy: 0 }; attacker.noteFacing?.(); }
+      return;
+    }
     const c = attacker.renderCenter();
     const to = target.renderCenter?.() ?? { x: target.x * TILE + TILE / 2, y: target.y * TILE + TILE / 2 };
     const dx = to.x - c.x, dy = to.y - c.y;
@@ -1492,7 +1504,7 @@ export class Game {
   spawnHitSparks(entity, color, jobClass = this.jobClass) {
     // _pushParticle would discard every spark while replaying. Avoid
     // allocating them and queuing a delayed impact in the paused renderer.
-    if (this.backgroundProgress) return;
+    if (this.backgroundProgress || this._instantSkill) return;
     if (entity !== this.player) hitImpact(this, entity, color, jobClass);   // the weapon's own impact (render/combatfx.js)
     const c = entity.renderCenter();
     for (let i = 0; i < 7; i++) {
@@ -1502,7 +1514,7 @@ export class Game {
   }
 
   spawnSparkle(entity, color, n = 8) {
-    if (this.backgroundProgress) return;
+    if (this.backgroundProgress || this._instantSkill) return;
     const c = entity.renderCenter ? entity.renderCenter() : entity;
     for (let i = 0; i < n; i++) {
       this._pushParticle(this._impacts.spark(c.x + (Math.random() - 0.5) * 18, c.y + (Math.random() - 0.5) * 8,
@@ -2773,6 +2785,9 @@ export class Game {
     const p = this.player;
     if (!p.alive) return;
     if (elapsedBeats) this._advanceAttackCooldown(elapsedBeats);
+    // A skill readied out of reach fires on the first legal frame, even
+    // when the previous normal swing is still recovering.
+    if ((this.armedAbility || this._strikeAb || this.specArmed) && this._fireReadyStrike()) return;
     if (p.attackCooldown > 1e-9) return;
     try {
       for (let swings = 0; swings < 24 && p.attackCooldown <= 1e-9; swings++) {
@@ -2808,6 +2823,15 @@ export class Game {
   }
 
   doPlayerAttack(npc) {
+    const previous = this._instantSkill;
+    try {
+      return this._resolvePlayerAttack(npc);
+    } finally {
+      this._instantSkill = previous;
+    }
+  }
+
+  _resolvePlayerAttack(npc) {
     const action = this.player.action;
     if (action?.type === 'attack' && action.npc === npc) action.opened = true;
     const mode = this.combatMode();
@@ -2958,17 +2982,19 @@ export class Game {
       ?? specials.find(affordable) ?? null;
   }
 
+  _readyManualSpecial() {
+    if (!this.specArmed) return null;
+    const weaponId = this.equipment.get('weapon'), main = ITEMS[weaponId];
+    // Legacy callers can arm an ordinary main-hand special via the boolean.
+    const choice = this._armedSpec ? this._armedWeaponSpecial()
+      : !gearSignature(main) && main?.spec ? { weaponId, spec: main.spec } : null;
+    return choice && this.specEnergy >= choice.spec.cost ? choice : null;
+  }
+
   /** Commit a manually armed or automatic weapon Special to this attack. */
   _takeSpec(npc) {
     const armed = this.specArmed;
-    let choice = null;
-    if (armed) {
-      const weaponId = this.equipment.get('weapon'), main = ITEMS[weaponId];
-      // Legacy callers can arm an ordinary main-hand special via the boolean.
-      if (this._armedSpec) choice = this._armedWeaponSpecial();
-      else if (!gearSignature(main) && main?.spec) choice = { weaponId, spec: main.spec };
-    }
-    if (!choice || this.specEnergy < choice.spec.cost) choice = this._autoWeaponSpecial(npc);
+    const choice = this._readyManualSpecial() || this._autoWeaponSpecial(npc);
     if (!choice) {
       if (armed) this._disarmSpec();
       return null;
@@ -2990,6 +3016,7 @@ export class Game {
     this._armedSpec = { weaponId: choice.weaponId, hand, main: this.equipment.get('weapon'), off: this.equipment.get('shield') };
     this._preferredSpecId = choice.weaponId;
     this.specArmed = true;
+    if (this._fireReadyStrike() && !this.specArmed) return;
     this.msg(`${spec.name} armed. Your next attack uses it.`, 'system');
     this.bus.emit('sfx', 'ability:ready');
     this.bus.emit('spec');
@@ -3135,7 +3162,7 @@ export class Game {
     }
     // Keep keyboard arming when no foe was picked. A deliberate selection
     // gets the same first strike as tapping the skill on the action bar.
-    if (ab.kind === 'attack' && this.worldSelection?.kind === 'npc') return this.useSkillAt(ab.id);
+    if (this.worldSelection?.kind === 'npc' && (ab.kind === 'attack' || (ab.strike && this._hasSelectedEnemy()))) return this.useSkillAt(ab.id);
     this._aimSpot = null;
     this.requestAbility(ab);
   }
@@ -3250,6 +3277,35 @@ export class Game {
     this.bus.emit('ability');
   }
 
+  /** Use the same damage, resource and kill paths as a normal weapon hit.
+   *  Only the weapon's recovery timer is bypassed. The ability's own
+   *  cooldown and price are checked before activation and again on use. */
+  _fireReadyStrike() {
+    const p = this.player, a = p.action;
+    const npc = a?.type === 'attack' ? a.npc : null;
+    if (!p.alive || this.playerStun > 0 || !npc?.alive || npc.hp <= 0 || !npc.attackable || npc.ally ||
+        chebyshev(p.x, p.y, npc.x, npc.y) > this.attackRange()) return false;
+    // A stale selection or a change of gear must never give a free basic
+    // attack during recovery. Recheck before touching ammo or runes.
+    const queued = this._queuedAbilityArm;
+    if (queued && (!this._canUseQueuedAbility(queued, true) || (queued.target && queued.target !== npc))) this.cancelQueuedAbility();
+    if (this.armedAbility && !this._readyOffensiveAbility(ABILITY_BY_ID[this.armedAbility])) {
+      this.armedAbility = this._queuedAbilityArm = null;
+      this.bus.emit('ability');
+    }
+    const rider = ABILITY_BY_ID[this._strikeAb?.id];
+    if (rider && !this._canUseClassTechnique(rider)) this._strikeAb = null;
+    if (this.specArmed && !this._readyManualSpecial()) this._disarmSpec();
+    if (!this.armedAbility && !this._strikeAb && !this.specArmed) return false;
+    if (!this._driving && !this._dodging && !this._classStepActive()) p.stop();
+    const both = this._strikeAb && this.armedAbility;
+    this.doPlayerAttack(npc);
+    // A paid support strike and a separately readied attack can enter
+    // range together. Only consume the latter if the first actually fired.
+    if (both && !this._strikeAb && this.armedAbility === both && p.action === a) this._fireReadyStrike();
+    return true;
+  }
+
   /** Activate (or arm) a combat ability from the action bar / hotkey. */
   activateAbility(id) {
     const ab = ABILITY_BY_ID[id];
@@ -3279,23 +3335,22 @@ export class Game {
       this.msg(`${waitingStrike.name} is ready for your next hit. Use it before ${ab.name}.`, 'system');
       return;
     }
-    if (!ab.setSkill) classPlaystyle(this)?.activate?.(this, ab, this._classAbilityTarget());
-    if (ab.kind === 'attack' && ab.instant) {
-      // Instant skills fire straight away at whatever you're fighting.
-      const a = this.player.action;
-      const npc = a && a.type === 'attack' ? a.npc : null;
-      if (npc && npc.alive && this.player.alive && chebyshev(this.player.x, this.player.y, npc.x, npc.y) <= this.attackRange()) {
-        this.armedAbility = id;
-        this.player.stop();
-        this.doPlayerAttack(npc);
-        this.bus.emit('ability');
-        return;
-      }
+    const previous = this._instantSkill;
+    if (ab.kind === 'attack' || ab.strike) this._instantSkill = true;
+    try {
+      this._useReadyAbility(ab, gearSet);
+    } finally {
+      this._instantSkill = previous;
     }
+  }
+
+  _useReadyAbility(ab, gearSet) {
+    const id = ab.id;
+    if (!ab.setSkill) classPlaystyle(this)?.activate?.(this, ab, this._classAbilityTarget());
     if (ab.kind === 'attack') {
-      // Toggle-arm like a special; spent and put on cooldown when the hit lands.
+      // Without a legal target the same button still readies or cancels.
       this.armedAbility = this.armedAbility === id ? null : id;
-      if (this.armedAbility) {
+      if (this.armedAbility && !this._fireReadyStrike()) {
         this.msg(`${ab.name} readied — your next hit unleashes it.`, 'system');
         this.bus.emit('sfx', 'ability:ready');
       }
@@ -3353,12 +3408,10 @@ export class Game {
       this.spawnSparkle(this.player, '#7fff8f', 10);
       this.bus.emit('hp');
     }
-    // An offensive rider: a threshold skill strikes the foe you're fighting at
-    // once; a free one rides on your next hit (never a free extra attack).
+    // A guard, buff or heal can carry an offensive strike of its own.
     if (ab.strike) {
       this._strikeAb = { id: ab.id, name: ab.name, kind: 'attack', ...ab.strike };
-      const a = this.player.action, npc = a && a.type === 'attack' ? a.npc : null;
-      if (ab.cost && npc && npc.alive && this.player.alive && chebyshev(this.player.x, this.player.y, npc.x, npc.y) <= this.attackRange()) this.doPlayerAttack(npc);
+      this._fireReadyStrike();
     }
     this.bus.emit('adrenaline');
     this.bus.emit('ability');
@@ -3435,6 +3488,12 @@ export class Game {
     if (ab.faith) Bless.gainFaith(this, ab.faith);   // a full bar fires the Faith Burst by itself
   }
 
+  _readyOffensiveAbility(ab) {
+    return ab?.kind === 'attack' && this.abilityUnlocked(ab) && this.canAffordAbility(ab)
+      && !(this.abilityCd[ab.id] > 0) && (!ab.mode || ab.mode === this.combatMode())
+      && (!ab.cls || ab.cls === this.jobClass) && this._canUseClassTechnique(ab);
+  }
+
   /** Consume an armed offensive ability for the current hit (spends adrenaline). */
   _takeAbility(npc) {
     // A skill's strike (already paid for) goes first; an armed skill waits for the next hit.
@@ -3451,8 +3510,7 @@ export class Game {
     }
     const ab = ABILITY_BY_ID[this.armedAbility];
     this.armedAbility = this._queuedAbilityArm = null;
-    if (!ab || ab.kind !== 'attack' || !this.abilityUnlocked(ab) || !this.canAffordAbility(ab) || (this.abilityCd[ab.id] || 0) > 0
-        || (ab.mode && ab.mode !== this.combatMode()) || (ab.cls && ab.cls !== this.jobClass)) {
+    if (!this._readyOffensiveAbility(ab)) {
       this.bus.emit('ability');
       return null;
     }
@@ -3489,6 +3547,7 @@ export class Game {
     const signature = spec?.signature ? spec : null;
     const playstyle = classPlaystyle(this);
     const armed = this._takeAbility(npc);
+    this._instantSkill = !!(armed || spec);
     const technique = playstyle?.prepare ? playstyle.prepare(this, npc, armed) : armed;
     const ab = beginProfessionStrike(this, npc, technique);
     this._classStrike = playstyle?.land ? { npc, ab, land: playstyle.land } : null;
@@ -3765,11 +3824,7 @@ export class Game {
       npc.openWounds = n; npc.openWoundsAt = this.tickCount;   // any blow keeps the wounds open
       if (n % 10 === 0 && npc._openWoundsSaid !== n) { npc._openWoundsSaid = n; this.addHitsplat(npc, 0, { text: `Open wounds ×${n}` }); }
     }
-    let professionPull = false;
-    if (dmg > 0 && !opts.aoe) {
-      Monk.onHit(this);
-      if (this._hand !== 'off') professionPull = professionHit(this, npc, dmg);
-    }   // a Monk's blows build Chi (monk.js)
+    if (dmg > 0 && !opts.aoe) Monk.onHit(this);   // a Monk's blows build Chi
     let rider = null;
     if (dmg > 0) {
       // A signature rider is earned once by a direct hit on the primary target.
@@ -3793,7 +3848,7 @@ export class Game {
     if (this._pendingCrit && dmg > 0) {
       opts = { ...opts, critX: this._pendingCrit };
       // Brawlers (claw fighters) rake the foe: three bloody swipe marks across it on every crit.
-      if (this.jobClass === 'brawler') this.effects.push({ type: 'swipe', jobClass: this.jobClass, entity: npc, mega: this._pendingCrit >= 4, ang: (Math.random() - 0.5) * 0.5, life: 520, maxLife: 520 });
+      if (!this._instantSkill && this.jobClass === 'brawler') this.effects.push({ type: 'swipe', jobClass: this.jobClass, entity: npc, mega: this._pendingCrit >= 4, ang: (Math.random() - 0.5) * 0.5, life: 520, maxLife: 520 });
     }
     const wasCrit = this._pendingCrit > 0 && dmg > 0;
     this._pendingCrit = 0;
@@ -3809,6 +3864,9 @@ export class Game {
       if (this.player.hp <= 0) this.playerDeath();
     }
     this._damageFoeFromAttack(npc, dmg);
+    // Resolve profession follow-ups against the life left after the main
+    // hit. The normal attack cleanup still owns the kill and its rewards.
+    const professionPull = dmg > 0 && !opts.aoe && this._hand !== 'off' && professionHit(this, npc, dmg);
     if (dmg > 0 && !opts.aoe && this._hand !== 'off' && this._classStrike?.npc === npc) {
       const { ab, land } = this._classStrike;
       this._classStrike = null;
@@ -3999,6 +4057,7 @@ export class Game {
       if (o.hp <= 0) this.killNpc(o);
     }
     // The tracer carries on past the target.
+    if (this._instantSkill) return;
     const from = target.renderCenter();
     const life = 160;
     this.effects.push({ type: 'projectile', kind: 'bullet', jobClass: this.jobClass, gun: 'rifle', x: from.x, y: from.y - 8,
@@ -4039,6 +4098,7 @@ export class Game {
       if (o.hp <= 0) this.killNpc(o);
     }
     // The arrow flies on from the target to the last foe it pierced.
+    if (this._instantSkill) return;
     const from = target.renderCenter(), to = hits[hits.length - 1][1].renderCenter();
     const life = 120 + Math.hypot(to.x - from.x, to.y - from.y) / 0.8 + ARROW_CONTACT_MS;
     this.effects.push({ type: 'projectile', kind: 'arrow', jobClass: this.jobClass, x: from.x, y: from.y - 8, ex: to.x, ey: to.y - 8,
@@ -4249,6 +4309,7 @@ export class Game {
    *  through the line, a wide arc swept around you, a shockwave slammed down on
    *  the target, a flurry of cuts on every foe caught, or a crescent slash. */
   _cleaveFx(style, target, foes) {
+    if (this._instantSkill) return;
     const pc = this.player.renderCenter(), tc = target.renderCenter();
     const pts = foes.map((o) => o.renderCenter());
     let ex = tc.x, ey = tc.y;
@@ -4283,7 +4344,7 @@ export class Game {
 
   /** A whip crack: a wavy line from the hero's hand to the target. */
   _lash(npc, color, src = null) {
-    if (this.skipPresentation) return;
+    if (this.skipPresentation || this._instantSkill) return;
     // From the hero's hand, or (a ricochet) from the last monster the whip hit.
     const from = (src || this.player).renderCenter(), to = npc.renderCenter();
     const off = src ? 0 : (to.x >= from.x ? 8 : -8);
@@ -4812,6 +4873,7 @@ export class Game {
   }
 
   _knock(victim, from, inward = false) {
+    if (this._instantSkill) return;
     // Still reeling from a blow a moment ago: that knockback eases home first.
     if (!inward && this._reeling(victim)) return;
     const a = victim.renderCenter(), b = from.renderCenter();
@@ -4832,6 +4894,7 @@ export class Game {
   }
 
   _projectile(npc, color, kind = 'bolt', spread = 0, crit = false, extra = null) {
+    if (this._instantSkill) return 0;
     const { origin, travel, ...appearance } = extra || {};
     const from = origin ?? this.player.renderCenter();
     const to = npc.renderCenter();
@@ -4956,13 +5019,14 @@ export class Game {
     dmg = Ench.onPlayerHurt(this, npc, dmg, blow);   // Ward and Thorns glyphs (enchanting.js)
     if ((dmg > 0 && perk.thorns || blow > 0 && skillThorns) && npc.alive) {           // Spiked Armour perk, thorny skills
       const back = Math.max(1, Math.round((dmg * (perk.thorns || 0) + blow * skillThorns) / (npc.def?.hpScale || 1)));
-      if (blow > 0 && skillThorns) {
-        const thorns = Object.values(this.stackBuffs).find((buff) => buff.thorns && buff.until > this.tickCount);
-        const source = ABILITY_BY_ID[(this.braceTicks > 0 && this.braceCounter ? this.braceAbility : null) || thorns?.id || this.buff?.id];
-        if (source) classSkillCue(this, source, 'hit', npc, { wait: p.strikeWait });
+      const previous = this._instantSkill;
+      if (blow > 0 && skillThorns) this._instantSkill = true;
+      try {
+        npc.takeDamage(back); this.addHitsplat(npc, back, { tint: '#9aa6b2' });
+        if (npc.hp <= 0) this.killNpc(npc);
+      } finally {
+        this._instantSkill = previous;
       }
-      npc.takeDamage(back); this.addHitsplat(npc, back, { tint: '#9aa6b2' });
-      if (npc.hp <= 0) { this.killNpc(npc); }
     }
     dmg = p.soakWard(dmg);   // a Priest's Grace ward takes it first (so the number shows what got through)
     p.takeDamage(dmg);
@@ -10198,6 +10262,11 @@ export class Game {
     return best;
   }
 
+  _hasSelectedEnemy() {
+    const npc = this.worldSelection?.kind === 'npc' && this.worldSelection.ref;
+    return !!(npc?.attackable && !npc.ally && !npc.temporaryAlly);
+  }
+
   // An explicit selection takes priority over the enemy already being fought.
   // A failed pick must not spend the skill on a different enemy.
   _pickedFoe() {
@@ -10269,7 +10338,7 @@ export class Game {
     }
     let switched = false;
     this._aimSpot = null;   // a tap or a plain aim: no spot (see aimSkillAt)
-    if (ab.kind === 'attack' && this.player.alive) {
+    if ((ab.kind === 'attack' || (ab.strike && (dir || this._hasSelectedEnemy()))) && this.player.alive) {
       const a = this.player.action;
       const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
       const picked = dir ? null : this._pickedFoe();

@@ -21,6 +21,7 @@ import { magicXp, staggerFoe } from './combat.js';
 // A small effect the renderer draws (render/classfx.js): a flare as the brands
 // burst, an ash burst on a death, a chime as the ward fills.
 function fx(game, kind, entity, life = 520, extra = null) {
+  if (game._instantSkill) return;
   const c = entity.renderCenter ? entity.renderCenter() : entity;
   game.effects.push({ type: 'classfx', kind, x: c.x, y: c.y - 6, life, maxLife: life, ...extra });
 }
@@ -90,32 +91,36 @@ export function afterCast(game, npc, spell, { dmg, raw, dealt }) {
   if (el.offline && dmg > 0) takeOffline(game, npc, el.offline);
 }
 
-// Let's Circle Back: a share of the hit (before its crit) lands again a few
-// ticks later. Only a handful wait at once, so a long fight can't pile them up.
+// Let's Circle Back: only ordinary casts queue their second hit. An active
+// skill resolves both hits now, without flushing older casts still waiting.
 const MAX_FOLLOW_UPS = 8;
 function bookFollowUp(game, npc, raw, spell) {
-  const C = ELEMENTS[spell.element].circleBack, list = game._followUps ||= [];
+  const { circleBack, splat: tint } = ELEMENTS[spell.element];
+  const dmg = Math.max(1, Math.round(raw * circleBack.share));
+  if (game._instantSkill) return landFollowUp(game, npc, dmg, tint);
+  const list = game._followUps ||= [];
   if (list.length >= MAX_FOLLOW_UPS) list.shift();
-  list.push({ npc, at: game.tickCount + C.ticks, dmg: Math.max(1, Math.round(raw * C.share)), tint: ELEMENTS[spell.element].splat });
+  list.push({ npc, at: game.tickCount + circleBack.ticks, dmg, tint });
 }
 
 function landFollowUps(game) {
   const list = game._followUps;
   if (!list?.length) return;
   game._followUps = list.filter((f) => f.at > game.tickCount);
-  for (const f of list) {
-    const { npc } = f;
-    if (f.at > game.tickCount || !npc.alive || npc.hp <= 0 || !game.player.alive) continue;
-    const d = Math.min(npc.hp, f.dmg);
-    game._damageFoeFromAttack(npc, d);
-    game.addHitsplat(npc, d, { tint: f.tint });
-    // Say so now and then, not on every follow-up (casts come quickly).
-    if (!(npc._circledUntil > game.tickCount)) { npc._circledUntil = game.tickCount + 10; game.addHitsplat(npc, 0, { text: 'Circling back!' }); }
-    const m = game.combatXpMult();
-    for (const x of magicXp(d)) game.skills.addXp(x.skill, x.xp * m);
-    if (!npc.target) npc.target = game.player;
-    if (npc.hp <= 0) game.killNpc(npc);
-  }
+  for (const f of list) if (f.at <= game.tickCount) landFollowUp(game, f.npc, f.dmg, f.tint);
+}
+
+function landFollowUp(game, npc, damage, tint) {
+  if (!npc.alive || npc.hp <= 0 || !game.player.alive) return;
+  const d = Math.min(npc.hp, damage);
+  game._damageFoeFromAttack(npc, d);
+  game.addHitsplat(npc, d, { tint });
+  // Say so now and then, not on every follow-up (casts come quickly).
+  if (!(npc._circledUntil > game.tickCount)) { npc._circledUntil = game.tickCount + 10; game.addHitsplat(npc, 0, { text: 'Circling back!' }); }
+  const m = game.combatXpMult();
+  for (const x of magicXp(d)) game.skills.addXp(x.skill, x.xp * m);
+  if (!npc.target) npc.target = game.player;
+  if (npc.hp <= 0) game.killNpc(npc);
 }
 
 /** Let's Take This Offline: the foe is "in a meeting" (stunned) for a moment,

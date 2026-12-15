@@ -161,6 +161,7 @@ export class ImpactPool {
     // The renderer delays a hit until its weapon lands, and may animate a
     // second impact on a merged label. Neither clock survives recycling.
     fx._showAt = fx._life0 = fx.bumps = fx._bumpSeen = fx._bumpAt = undefined;
+    fx.instant = false;
     return fx;
   }
 
@@ -970,7 +971,7 @@ export function blowAt(game, npc, kind) {
 /** The impact for a blow the player (or their side) landed on `npc`.
  *  `color`: the sparks' colour, which tells a spell's element and a crit. */
 export function hitImpact(game, npc, color, jobClass = game.jobClass) {
-  if (game.skipPresentation) return;
+  if (game._instantSkill || game.skipPresentation) return;
   const fx = game.cfx;
   if (!fx || !npc?.renderCenter) return;
   fx.low = lowOf(game);
@@ -985,7 +986,7 @@ export function hitImpact(game, npc, color, jobClass = game.jobClass) {
 /** A class-coloured rim on a combat ability's activation. Guard, buff and
  *  heal particles keep their own colours. */
 export function abilityAccent(game) {
-  if (game.backgroundProgress) return;
+  if (game._instantSkill || game.backgroundProgress) return;
   const fx = game.cfx, accent = classAccent(game.jobClass);
   if (!fx || !accent) return;
   const p = game.player.renderCenter();
@@ -1001,7 +1002,7 @@ export const BIG_HIT_SHARE = 0.25, HURT_HARD_SHARE = 0.15;
 
 /** Crit stars and the screen-edge pulse for a hitsplat (from addHitsplat). */
 export function hitsplatFx(game, entity, dmg, opts = {}) {
-  if (game.backgroundProgress) return;
+  if (game._instantSkill || game.backgroundProgress) return;
   const fx = game.cfx;
   if (!fx || !(dmg > 0) || !entity?.renderCenter) return;
   fx.low = lowOf(game);

@@ -3,7 +3,7 @@ export const PROFESSION_TECHNIQUES = {
   hawker: {
     name: 'Wok Hei', kind: 'buff', ticks: 5, buff: { haste: 30 },
     strike: { dmgMul: 1.27, professionGain: 1 },
-    desc: 'Gain 30% attack speed for 3 seconds. Your next strike builds 1 extra Heat.',
+    desc: 'Gain 30% attack speed for 3 seconds. This strike builds 1 extra Heat.',
   },
   fisher: {
     name: 'Give Line', kind: 'buff', ticks: 5, buff: { lifesteal: 0.12 },
@@ -18,7 +18,7 @@ export const PROFESSION_TECHNIQUES = {
   delivery_rider: {
     name: 'Express Lane', kind: 'buff', ticks: 6, buff: { haste: 40 },
     strike: { dmgMul: 1.27 },
-    desc: 'Gain 40% attack speed for 3.6 seconds and empower your next strike.',
+    desc: 'Gain 40% attack speed for 3.6 seconds and deliver a powered-up strike.',
   },
   tuition_teacher: {
     name: 'Red-Pen Corrections', kind: 'attack', dmgMul: 1.28, sunder: 0.08, professionGain: 1,
@@ -26,11 +26,11 @@ export const PROFESSION_TECHNIQUES = {
   },
   civil_servant: {
     name: 'File a Report', kind: 'attack', dmgMul: 1.30, sunder: 0.08, professionGain: 2,
-    desc: 'Your next hit builds 2 Resolve and breaks armour for 6 seconds. Your follow-up hits deal 8% more damage, adjusted for boss armour.',
+    desc: 'This hit builds 2 Resolve and breaks armour for 6 seconds. Your follow-up hits deal 8% more damage, adjusted for boss armour.',
   },
   policeman: {
     name: 'Clear the Way', kind: 'attack', dmgMul: 1.25, aoe: 1, professionGain: 1,
-    desc: 'Your next strike can also hit foes within 1 tile of the target. The main hit builds 1 extra Composure.',
+    desc: 'This strike can also hit foes within 1 tile of the target. The main hit builds 1 extra Composure.',
   },
   ns_regular: {
     name: 'Mark the Target', kind: 'buff', ticks: 5, buff: { pierce: 12 },
@@ -40,7 +40,7 @@ export const PROFESSION_TECHNIQUES = {
   unemployed: {
     name: 'Patch Job', kind: 'heal', cd: 15, healFrac: 0.12,
     strike: { dmgMul: 1.26, professionGain: 1 },
-    desc: 'Restore 12% of maximum life. Your next strike builds 1 extra Ingenuity.',
+    desc: 'Restore 12% of maximum life. This strike builds 1 extra Ingenuity.',
   },
   firefighter: {
     name: 'Cool the Hotspot', kind: 'attack', dmgMul: 1.30, slowTicks: 4, professionGain: 2,
@@ -54,11 +54,11 @@ export const PROFESSION_TECHNIQUES = {
   estate_technician: {
     name: 'Preventive Maintenance', kind: 'buff', ticks: 6, buff: { thorns: 0.25 },
     strike: { dmgMul: 1.27, sunder: 0.05 },
-    desc: 'Reflect 25% of incoming hit damage for 3.6 seconds. Your next strike breaks armour for 6 seconds, adding 5% to your follow-up damage before boss armour modifiers.',
+    desc: 'Reflect 25% of incoming hit damage for 3.6 seconds. This strike breaks armour for 6 seconds, adding 5% to your follow-up damage before boss armour modifiers.',
   },
   bus_captain: {
     name: 'Door Chime', kind: 'attack', dmgMul: 1.35, stun: 1, professionGain: 1,
-    desc: 'Your next strike staggers the target for 1.2 seconds and builds 1 extra Control.',
+    desc: 'This strike staggers the target for 1.2 seconds and builds 1 extra Control.',
   },
   barber: {
     name: 'Detail Cut', kind: 'attack', dmgMul: 1.35, execute: 0.25, professionSpend: 0.045,
@@ -85,7 +85,7 @@ export const PROFESSION_TECHNIQUES = {
   },
   property_agent: {
     name: 'Exclusive Listing', kind: 'attack', dmgMul: 1.27, guaranteed: true, sunder: 0.07,
-    desc: 'Your next strike rolls high and breaks armour for 6 seconds. Your follow-up hits deal 7% more damage, adjusted for boss armour.',
+    desc: 'This strike rolls high and breaks armour for 6 seconds. Your follow-up hits deal 7% more damage, adjusted for boss armour.',
   },
   middle_manager: {
     name: 'Forward the Agenda', kind: 'buff', ticks: 5, buff: { haste: 28 },
@@ -100,6 +100,6 @@ export const PROFESSION_TECHNIQUES = {
   personal_trainer: {
     name: 'Brace the Bar', kind: 'guard', cd: 13, guardTicks: 4, counter: 0.18,
     strike: { dmgMul: 1.27, professionGain: 1 },
-    desc: 'Halve incoming hits for 2.4 seconds and counter for 18% of their damage before the guard reduction. Your next strike builds 1 extra Rep.',
+    desc: 'Halve incoming hits for 2.4 seconds and counter for 18% of their damage before the guard reduction. This strike builds 1 extra Rep.',
   },
 };

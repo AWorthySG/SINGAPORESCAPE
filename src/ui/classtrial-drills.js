@@ -13,7 +13,7 @@ const DRILLS = {
   queue_marshal: { distance: 1.5, buttons: [['c', 'Hold the Line'], ['x', 'Back of the Queue']],
     intro: 'Use Hold the Line to block the escape lane. Stay near the stanchion and strike.' },
   wizard: { distance: 5, buttons: [['x', 'Arcane Power'], ['b', 'Meteor']],
-    intro: 'Plant a rune with Arcane Power. Let it charge, or detonate it early with Meteor.' },
+    intro: 'Use Arcane Power for an instant rune burst. Try Meteor to stun the dummy.' },
   sorcerer: { distance: 4, buttons: [['z', 'Hex'], ['c', 'Soul Siphon'], ['b', 'Chaos Storm']],
     intro: 'Hex the dummy, use Soul Siphon to heal, then spread the curse with Chaos Storm.' },
 };
@@ -43,10 +43,7 @@ export function makeClassDrill(classId, dummy, { say, strike, mark }) {
     }
     if (!phase || !deadline || now < deadline) return;
     deadline = 0;
-    if (classId === 'wizard') {
-      strike(now);
-      reset('Full rune charged and burst. Plant another to try Meteor early.');
-    } else if (classId === 'samurai') {
+    if (classId === 'samurai') {
       if (phase === 1) {
         phase = 2; deadline = now + 3600;
         mark('opening', dummy, 'Guarded');
@@ -102,16 +99,11 @@ export function makeClassDrill(classId, dummy, { say, strike, mark }) {
         strike(now);
         return reset('Back of the Queue hit harder while the lane was blocked.');
       case 'wizard':
-        if (key === 'x') {
-          if (!within(x, 8)) return say('Move within casting reach to plant the rune.');
-          phase = 1; deadline = now + 1800;
-          strike(now); mark('rune', dummy, 'Charging');
-          return say('Rune planted. Wait for a full burst, or use Meteor now for a smaller burst.');
-        }
-        if (!phase) return say('Plant a rune with Arcane Power first.');
-        deadline = 0;
+        if (!within(x, 8)) return say('Move within casting reach of the dummy.');
         strike(now);
-        return reset('Meteor triggered the rune early. Wait next time for its full strength.');
+        return reset(key === 'x'
+          ? 'The rune burst at once. It can hit up to four foes within two tiles.'
+          : 'Meteor stunned the dummy for 2.4 seconds.');
       case 'sorcerer':
         if (!within(x, 8)) return say('Move within casting reach of the dummy.');
         if (key === 'z') {

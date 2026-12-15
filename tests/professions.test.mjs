@@ -5,7 +5,6 @@ import { CLASSES, ARMOUR_FAMILY, classGatheringRate, starterWeapon, equivalentWe
 import { heroAnimFrame, sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
 import { heldArtPoint, heldMotion } from '../src/render/heldWeapons.js';
 import { impactKind } from '../src/render/combatfx.js';
-import { ABILITY_BY_ID } from '../src/data/abilities.js';
 import { FISHER_BLEED, PROFESSIONS } from '../src/data/professions.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { SMITH } from '../src/data/smithing.js';
@@ -53,7 +52,6 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     const arrows = g.inventory.count('bronze_arrow');
     for (let i = 0; i < 3; i++) {
       g.activateAbility(ability('Z').id);
-      g.doPlayerAttack(foe);
       g.tickCount += 2;
       g.abilityCd[ability('Z').id] = 0;
     }
@@ -62,21 +60,22 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     assert.equal(g.inventory.count('bronze_arrow'), arrows, 'casting rods need no arrows');
     g.adrenaline = 50;
     g.autoCfg.abilities = true;
+    if (id === 'event_photographer') {
+      // Test Flash frames a target to the east. Step sideways before Hold That Pose.
+      g.player.y++;
+      g.player.fy = g.player.y;
+      assert.equal(g.classPlaystyleStatus(foe)?.readyKey, 'X');
+    }
     g._autoSkills(foe);
     if (id === 'fisher') {
       assert.ok(!g.abilityCd[ability('X').id], 'auto waits briefly to tighten the line');
-      g.armedAbility = null;
       g.tickCount += 4;
       g._autoSkills(foe);
     }
     assert.ok(g.abilityCd[ability('X').id] > 0, 'auto rotation used the threshold');
     assert.ok(professionPoints(g) < 3, 'using the threshold spent the saved resource');
     if (id === 'tailor') assert.ok(foe.sunder > 0.1, 'stitches enhanced the armour break');
-    if (id === 'fisher') assert.ok(g.effects.some((e) => e.kind === 'rod_hook'));
-    if (id === 'firefighter') assert.ok(g.effects.some((e) => e.kind === 'water_jet'));
-    if (id === 'staff_nurse') assert.ok(g.effects.some((e) => e.kind === 'treatment_pack'));
-    if (id === 'florist') assert.ok(g.effects.some((e) => e.kind === 'flower_petals'));
-    if (id === 'wildlife_rescuer') assert.ok(g.effects.some((e) => e.kind === 'rescue_mesh'));
+    assert.ok(!g.effects.some((e) => e.type === 'projectile'), 'active skills have no projectile flight');
   });
 }
 
@@ -89,12 +88,16 @@ test('Auto Battle uses a ready finisher with zero stacks and a damaging utility 
   assert.equal(professionPoints(g, foe), 0);
   g._autoSkills(foe);
   assert.ok(g.abilityCd.pop_quiz > 0);
-  assert.ok(!g.abilityCd.study_break, 'the paid strike goes first');
+  assert.ok(!g.abilityCd.study_break, 'the finisher goes first');
+  const beforeHeal = foe.hp;
   g._autoSkills(foe);
-  assert.ok(g.abilityCd.study_break > 0, 'the full-life heal still enhances the next attack');
-  assert.equal(g._takeAbility(foe)?.id, 'study_break');
+  assert.ok(g.abilityCd.study_break > 0);
+  assert.ok(foe.hp < beforeHeal, 'the full-life heal also strikes immediately');
+  const beforeBasic = foe.hp;
   g._autoSkills(foe);
-  assert.equal(g.armedAbility, 'worked_example', 'the free basic follows the utility');
+  assert.ok(g.abilityCd.worked_example > 0, 'the basic follows the utility');
+  assert.ok(foe.hp < beforeBasic);
+  assert.ok(!g.armedAbility && !g._strikeAb);
 });
 
 test('the new classes keep their own weapon families and have starter, craftable and endgame options', () => {
@@ -149,11 +152,13 @@ test('Firefighter has a Diving specialty and starts with an ammo-free rescue hos
 
 test('Policeman builds Composure through hits and guarded heavy blows', () => {
   const game = fresh('policeman'), foe = dummy(game);
+  game.player.action = { type: 'attack', npc: foe };
   game.doPlayerAttack(foe);
   assert.equal(professionPoints(game), 1);
   game.activateAbility('patrol_guard');
+  assert.equal(professionPoints(game), 2, 'the instant guard strike adds one extra Composure');
   game.resolveNpcAttack(foe, { heavy: true });
-  assert.equal(professionPoints(game), 3);
+  assert.equal(professionPoints(game), 4, 'guarding the heavy blow adds two more');
 });
 
 test('Delivery Rider trains Melee and spends on Strength while Dancer trains Agility', () => {
@@ -298,8 +303,9 @@ test('Flick Cast deals more damage than a basic casting rod hit to the target an
     const target = place(5), side = place(5, 1);
     game.npcs = [target, side];
     side.target = game.player;
+    game.player.action = { type: 'attack', npc: target };
     if (useSkill) game.activateAbility('flick_cast');
-    game.doPlayerAttack(target);
+    else game.doPlayerAttack(target);
     return [target.maxHp - target.hp, side.maxHp - side.hp];
   };
   const [basicDirect, basicSplash] = hit(false);
@@ -549,42 +555,47 @@ test('Barber shears travel points-first and land with a piercing impact', () => 
   assert.ok(game.effects.some((effect) => effect.type === 'slash' && effect.thrust && Math.abs(effect.ang) < .01));
 });
 
-test('profession attacks choose their own projectiles and ability poses at the real cast entry point', (t) => {
-  const shots = [
-    ['fisher', 'reel_in', 'rod_hook', 'rod_reel'],
-    ['tailor', 'running_stitch', 'sewing_needle', 'spool_stitch'],
-    ['tuition_teacher', null, 'marking_pen', 'workbook_cast'],
-    ['tuition_teacher', 'worked_example', 'quiz_paper', 'workbook_example'],
-    ['tuition_teacher', 'full_marks', 'quiz_paper', 'workbook_marks'],
-  ];
-  for (const [cls, ability, kind, clip] of shots) {
+test('ordinary profession attacks still use their own projectiles and poses', (t) => {
+  const g = fresh('tuition_teacher'), enemy = dummy(g, 'goblin', 3);
+  g.npcs = [enemy];
+  t.mock.method(g, '_critHit', (dmg) => ({ dmg: Math.max(1, dmg), crit: false }));
+  g.doPlayerAttack(enemy);
+  const shot = g.effects.find((e) => e.type === 'projectile');
+  assert.equal(shot?.kind, 'marking_pen');
+  assert.ok(!shot.ability && !shot.crit);
+  assert.ok(shot.contact > 0);
+  assert.equal(heroAnimFrame(g, 1000).id, 'workbook_cast');
+});
+
+test('profession skills deal damage without a projectile or attack pose', () => {
+  for (const [cls, ability] of [
+    ['fisher', 'reel_in'], ['tailor', 'running_stitch'],
+    ['tuition_teacher', 'worked_example'], ['tuition_teacher', 'full_marks'],
+  ]) {
     const g = fresh(cls), enemy = dummy(g, 'goblin', 3);
     g.npcs = [enemy];
-    if (ability) g._strikeAb = ABILITY_BY_ID[ability];
-    t.mock.method(g, '_critHit', (dmg) => ({ dmg: Math.max(1, dmg), crit: false }));
-    g.doPlayerAttack(enemy);
-    const shot = g.effects.find((e) => e.type === 'projectile');
-    assert.equal(shot?.kind, kind, cls);
-    assert.equal(shot?.ability, ability);
-    assert.equal(shot?.crit, false, 'using an ability does not colour the projectile as a crit');
-    assert.ok(shot.contact > 0);
-    assert.equal(heroAnimFrame(g, 1000).id, clip);
+    g.skills.combatLevel = () => 60;
+    g.player.action = { type: 'attack', npc: enemy };
+    const serial = g.player.attackSerial;
+    g.activateAbility(ability);
+    assert.ok(g.abilityCd[ability] > 0 && enemy.hp < enemy.maxHp, ability);
+    assert.ok(!g.effects.some((e) => e.type === 'projectile'), ability);
+    assert.equal(g.player.attackSerial, serial, ability);
   }
 });
 
-test('Pop Quiz sends papers to nearby enemies only when its Revision splash triggers', () => {
-  const game = fresh('tuition_teacher'), target = dummy(game, 'goblin', 3), side = dummy(game, 'goblin', 3, 1);
-  game.npcs = [target, side];
-  const cast = (points) => {
-    game.effects.length = 0;
+test('Pop Quiz deals its extra area damage immediately at three Revision without flying papers', (t) => {
+  for (const points of [2, 3]) {
+    const game = fresh('tuition_teacher'), target = dummy(game, 'goblin', 3), side = dummy(game, 'goblin', 3, 1);
+    game.npcs = [target, side];
+    side.target = game.player;
+    game.player.action = { type: 'attack', npc: target };
+    // Isolate the extra Revision hit from the spell's own area damage.
+    t.mock.method(game, '_spellSplash', () => 0);
     game.professionCombat = { points, until: game.tickCount + 4 };
-    game._strikeAb = ABILITY_BY_ID.pop_quiz;
-    game.doPlayerAttack(target);
-    return game.effects.filter((e) => e.kind === 'quiz_paper');
-  };
-  assert.equal(cast(2).length, 1);
-  const [main, splash] = cast(3);
-  assert.ok(main.fromCaster);
-  assert.equal(splash?.fromCaster, false);
-  assert.equal(splash?.shotDelay, main.maxLife - main.contact);
+    game.activateAbility('pop_quiz');
+    assert.ok(target.hp < target.maxHp);
+    assert.equal(side.hp < side.maxHp, points >= 3);
+    assert.ok(!game.effects.some((e) => e.kind === 'quiz_paper'));
+  }
 });

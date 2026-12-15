@@ -23,7 +23,7 @@ import { getNpc } from '../src/data/npcs.js';
 import { classRows } from '../src/data/compendium.js';
 import { specialtyRate } from '../src/game/lifespecialties.js';
 import { weaponClipId } from '../src/render/heroanim.js';
-import { BURN, PROFESSION_RESOURCE, beginProfessionStrike, professionHit, professionPoints, tickProfession } from '../src/game/professionCombat.js';
+import { PROFESSION_RESOURCE, beginProfessionStrike, professionHit, professionPoints, tickProfession } from '../src/game/professionCombat.js';
 import { sessionsFor } from '../src/game/professionQuips.js';
 
 const fresh = (id) => {
@@ -99,9 +99,8 @@ test('Startup Founder: pitch-deck slides need no ammo and build Runway', () => {
   g.player.action = { type: 'attack', npc: target };
   assert.equal(g.equipment.ammo, null, 'no arrows needed');
   g.activateAbility('disrupt');
-  g.doPlayerAttack(target);
   assert.ok(target.hp < target.maxHp);
-  assert.ok(g.effects.some((e) => e.kind === 'pitch_deck'), 'a slide flies');
+  assert.ok(!g.effects.some((e) => e.kind === 'pitch_deck'), 'Disrupt deals damage without a flying slide');
   assert.equal(professionPoints(g), 2, 'a hit and Disrupt: two Runway');
 });
 
@@ -131,7 +130,7 @@ test('Pivot: a sidestep the founder always meant to do, and Series A dilutes the
   assert.ok(g.buffMod('dodge') >= 0.35);
   assert.ok(texts.includes('Totally planned'));
   assert.match(ABILITY_BY_ID.pivot.desc, /always meant to do this/);
-  g.doPlayerAttack(target);   // Pivot's strike rides on the next slide
+  assert.ok(target.hp < target.maxHp, 'Pivot strikes at once');
   g.tickCount += 2;
   g.adrenaline = 100;
   g.skills.xp.ranged = 2e6;   // past the ultimate's unlock
@@ -139,35 +138,34 @@ test('Pivot: a sidestep the founder always meant to do, and Series A dilutes the
   assert.ok(target.hp < target.maxHp && side.hp < side.maxHp, 'the round reaches the foe beside the target');
 });
 
-test('Personal Trainer: kettlebell swings build Reps and Feel the Burn keeps burning for a few ticks', () => {
-  const g = fresh('personal_trainer'), texts = splats(g), target = dummy(g);
+test('Personal Trainer: kettlebell swings build Reps and Feel the Burn lands in one strike', () => {
+  const g = fresh('personal_trainer'), target = dummy(g);
   g.npcs = [target];
   g.player.action = { type: 'attack', npc: target };
   g.activateAbility('one_more_rep');
-  g.doPlayerAttack(target);
   assert.equal(professionPoints(g), 2, 'a hit and One More Rep: two Reps');
   assert.match(ABILITY_BY_ID.one_more_rep.desc, /never actually just one more/);
   g.tickCount += 3;
   g.adrenaline = 100;
+  const before = target.hp;
   g.activateAbility('feel_the_burn');
   assert.ok(professionPoints(g) <= 1, 'the Reps are spent (the hit itself adds one back)');
-  assert.ok(target.feelTheBurn?.per > 0, 'the target is feeling the burn');
-  assert.ok(texts.includes('Feel the burn!'));
-  const per = target.feelTheBurn.per, after = target.hp;
-  for (let i = 0; i < BURN.ticks + 3; i++) { g.tickCount++; tickProfession(g); }
-  assert.equal(after - target.hp, per * BURN.ticks, 'one share a tick, for four ticks');
-  assert.equal(target.feelTheBurn, null, 'then it stops');
+  const after = target.hp;
+  assert.ok(after < before);
+  for (let i = 0; i < 7; i++) { g.tickCount++; tickProfession(g); }
+  assert.equal(target.hp, after, 'no delayed burn ticks');
 });
 
-test('the burn can finish a foe off, and it counts as a kill', () => {
+test('Feel the Burn can finish a foe with one kill credited to the attack', () => {
   const g = fresh('personal_trainer'), target = dummy(g);
   g.npcs = [target];
   const kills = g.totalKills;
-  target.hp = 3;
-  target.feelTheBurn = { per: 5, until: g.tickCount + 4 };
-  (g._burning ||= new Set()).add(target);
-  g.tickCount++; tickProfession(g);
-  assert.ok(!target.alive || target.hp <= 0);
+  target.hp = 23;
+  beginProfessionStrike(g, target, ABILITY_BY_ID.feel_the_burn);
+  g._applyPlayerHit(target, 20);
+  assert.equal(target.hp, 0, 'the extra four damage finishes the foe immediately');
+  assert.equal(g.totalKills, kills, 'the primary kill belongs to attack cleanup');
+  g._postAttack(target);
   assert.equal(g.totalKills, kills + 1);
 });
 

@@ -1,17 +1,13 @@
-import { TILE } from '../config.js';
 import { chebyshev } from '../core/utils.js';
-import { ABILITY_BY_ID, CLASS_TECHNIQUE_SHORTCUT } from '../data/abilities.js';
+import { CLASS_TECHNIQUE_SHORTCUT } from '../data/abilities.js';
 import { magicXp } from './combat.js';
 
 const ARCANE_POWER = 'arcane_power';
-const METEOR = 'wizard_meteor';
 const HEX = 'hex';
 const SOUL_SIPHON = 'soul_siphon';
 const CHAOS_STORM = 'chaos_storm';
 
 const RUNE_RADIUS = 2;
-const RUNE_CHARGE_TICKS = 3;
-const RUNE_TICKS = 10;
 const RUNE_FOES = 4;
 const RUNE_TINT = '#8fb8ff';
 const CURSE_TICKS = 10;
@@ -36,101 +32,31 @@ function foesAround(game, center, radius, except = null) {
     .sort((a, b) => distance(a, center) - distance(b, center));
 }
 
-function activeRune(game) {
-  const field = game.classField;
-  return field?.kind === 'rune' && game.tickCount < field.until ? field : null;
-}
-
-function plantRune(game, target, damage) {
-  game.classField = {
-    kind: 'rune',
-    x: Math.round(target.x),
-    y: Math.round(target.y),
-    radius: RUNE_RADIUS,
-    readyAt: game.tickCount + RUNE_CHARGE_TICKS,
-    until: game.tickCount + RUNE_TICKS,
-    target,
-    power: damage * (target.def.hpScale || 1),
-  };
-  game.bus.emit('ability');
-}
-
-function burstRune(game, field, trigger = null) {
-  const charged = game.tickCount >= field.readyAt;
-  const power = field.power * (charged ? 0.6 : 0.3);
-  const foes = foesAround(game, field, field.radius);
-  const priority = foes.indexOf(trigger || field.target);
-  if (priority > 0) foes.unshift(foes.splice(priority, 1)[0]);
-  let struck = 0;
-  let dealt = 0;
-  for (const foe of foes) {
-    if (foe !== trigger && foe !== field.target && game._aoeSpares(foe)) continue;
-    const damage = Math.max(1, Math.round(power / (foe.def.hpScale || 1)));
-    dealt += game._applyAttackDot(foe, damage, RUNE_TINT);
-    if (!foe.target) foe.target = game.player;
-    // Meteor's own target is cleaned up by the attack already in progress.
-    if (foe.hp <= 0 && foe !== trigger) game.killNpc(foe);
-    if (++struck >= RUNE_FOES) break;
-  }
-  if (!struck && !trigger) return;
-  game.classField = null;
-  const x = (field.x + 0.5) * TILE, y = (field.y + 0.5) * TILE;
-  game.effects.push({ type: 'blast', x, y, r: (field.radius + 0.5) * TILE, color: RUNE_TINT, life: 420, maxLife: 420 });
-  if (dealt > 0) {
-    const mult = game.combatXpMult();
-    for (const { skill, xp } of magicXp(dealt)) game.skills.addXp(skill, xp * mult);
-  }
-  game.bus.emit('ability');
-}
-
-function clearRune(game) {
-  if (game.classField?.kind !== 'rune') return;
-  game.classField = null;
-  game.bus.emit('ability');
-}
-
 export const wizardPlaystyle = {
   land(game, target, damage, ability) {
-    if (!game.player.alive) return;
-    if (ability?.id === ARCANE_POWER) {
-      plantRune(game, target, damage);
-    } else if (ability?.id === METEOR) {
-      const field = activeRune(game);
-      if (field && distance(target, field) <= field.radius) burstRune(game, field, target);
+    if (!game.player.alive || ability?.id !== ARCANE_POWER || !(damage > 0)) return;
+    const power = damage * (target.def.hpScale || 1) * 0.6;
+    const foes = foesAround(game, target, RUNE_RADIUS, target);
+    if (isFoe(target)) foes.unshift(target);
+    let struck = 0, dealt = 0;
+    for (const foe of foes) {
+      if (foe !== target && game._aoeSpares(foe)) continue;
+      const hit = Math.max(1, Math.round(power / (foe.def.hpScale || 1)));
+      dealt += game._applyAttackDot(foe, hit, RUNE_TINT);
+      if (!foe.target) foe.target = game.player;
+      // The attack in progress handles the primary target's death.
+      if (foe !== target && foe.hp <= 0) game.killNpc(foe);
+      if (++struck >= RUNE_FOES) break;
+    }
+    if (dealt > 0) {
+      const mult = game.combatXpMult();
+      for (const { skill, xp } of magicXp(dealt)) game.skills.addXp(skill, xp * mult);
     }
   },
 
-  tick(game) {
-    const field = game.classField;
-    if (field?.kind !== 'rune') return;
-    if (!game.player.alive || game.tickCount >= field.until || distance(game.player, field) > game.attackRange() + field.radius) {
-      clearRune(game);
-      return;
-    }
-    if (game.tickCount < field.readyAt) return;
-    burstRune(game, field);
-    if (game.classField === field && game.tickCount === field.readyAt) game.bus.emit('ability');
+  status() {
+    return { text: 'Arcane Power bursts instantly on up to four foes', readyKey: null };
   },
-
-  status(game, target) {
-    const field = activeRune(game);
-    if (!field) return { text: 'Arcane Power plants a rune', readyKey: null };
-    if (game.tickCount >= field.readyAt) return { text: 'Rune charged · waiting for a foe', readyKey: null };
-    const meteorReady = isFoe(target) && distance(target, field) <= field.radius
-      && game.abilityUnlocked(ABILITY_BY_ID[METEOR]) && !(game.abilityCd[METEOR] > 0);
-    return { text: meteorReady ? 'Rune charging · Meteor can ignite it early' : 'Rune charging · keep foes inside', readyKey: meteorReady ? 'B' : null };
-  },
-
-  autoAllow(game, target, ability) {
-    if (ability.id !== METEOR || !isFoe(target) || (!target.def.boss && !target.champion) || target.hp <= target.maxHp * 0.25) return true;
-    const field = activeRune(game);
-    if (field) return distance(target, field) > field.radius || game.tickCount >= field.readyAt;
-    // The auto bar checks B before X. Give X the opener when it can plant a
-    // rune right away, but use Meteor if Arcane Power is already unavailable.
-    return game.abilityCd[ARCANE_POWER] > 0 || game.abilityActive(ARCANE_POWER);
-  },
-
-  reset: clearRune,
 };
 
 function activeCurse(game, target) {

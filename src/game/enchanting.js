@@ -475,10 +475,13 @@ export function onPlayerHit(game, npc, dmg) {
   if (P.venom && npc.hp > 0 && roll() < C.venom) game.enchanting.burn(npc, dmg * GLYPH_FX.venom.share * P.venom / GLYPH_FX.venom.secs, 'venom');
   // Echo: the blow rings out again, a violet ring round the foe.
   if (P.echo && npc.hp > 0 && roll() < C.echo) {
-    const d = Math.min(npc.hp, Math.max(1, Math.round(dmg * GLYPH_FX.echo.share))), col = GLYPH_KINDS.echo.color, a = center(npc);
+    const d = Math.min(npc.hp, Math.max(1, Math.round(dmg * GLYPH_FX.echo.share))), col = GLYPH_KINDS.echo.color;
     npc.takeDamage(d);
     game.addHitsplat?.(npc, d, { tint: col, aoe: true });
-    if (game.effects) game.effects.push({ type: 'ring', x: a.x, y: a.y - 8, color: col, life: 420, maxLife: 420, r0: 10, r1: 26 });
+    if (!game._instantSkill && game.effects) {
+      const a = center(npc);
+      game.effects.push({ type: 'ring', x: a.x, y: a.y - 8, color: col, life: 420, maxLife: 420, r0: 10, r1: 26 });
+    }
     if (npc.hp <= 0) game.killNpc?.(npc);
   }
   // Leech: mend a share of the blow, in your own life's units (a hit on a big
@@ -500,8 +503,10 @@ function storm(game, npc, spark) {
   const col = GLYPH_KINDS.storm.color;
   npc.takeDamage(Math.min(npc.hp, spark));
   game.addHitsplat?.(npc, spark, { tint: col, aoe: true });
-  const a = center(npc);
-  if (game.effects) game.effects.push({ type: 'ring', x: a.x, y: a.y - 8, color: col, life: 360, maxLife: 360, r0: 4, r1: 22 });
+  if (!game._instantSkill && game.effects) {
+    const a = center(npc);
+    game.effects.push({ type: 'ring', x: a.x, y: a.y - 8, color: col, life: 360, maxLife: 360, r0: 4, r1: 22 });
+  }
   let other = null, bd = Infinity;
   for (const n of game.nearbyNpcs?.() || []) {
     if (Math.abs(n.x - npc.x) > 4 || Math.abs(n.y - npc.y) > 4) continue;
@@ -514,7 +519,7 @@ function storm(game, npc, spark) {
   const d = Math.min(other.hp, game._aoeShare ? game._aoeShare(spark, npc, other) : spark);
   other.takeDamage(d);
   game.addHitsplat?.(other, d, { tint: col, aoe: true });
-  game.spawnSparkle?.(other, col, 4);
+  if (!game._instantSkill) game.spawnSparkle?.(other, col, 4);
   if (!other.target) other.target = game.player;
   if (other.hp <= 0) game.killNpc?.(other);
 }

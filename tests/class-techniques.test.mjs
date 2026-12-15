@@ -4,8 +4,9 @@ import { SAVE_KEY } from '../src/config.js';
 import { ABILITY_BY_ID, CLASS_TECHNIQUES, CLASS_TECHNIQUE_LEVEL } from '../src/data/abilities.js';
 import { CLASS_SKILL } from '../src/data/classPassives.js';
 import { CLASSES } from '../src/data/classes.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { skillXpForLevel } from '../src/data/xp.js';
 import { Game } from '../src/game/game.js';
+import { NPC } from '../src/game/npc.js';
 import { loadGame, saveGame, snapshot } from '../src/game/save.js';
 import { fakeStorage } from '../tools/balance/common.mjs';
 
@@ -25,7 +26,8 @@ function setup(t, cls = 'ranger') {
 }
 
 function gainCombatLevel(game) {
-  game.skills.xp[CLASS_SKILL[game.combatMode()]] = xpForLevel(60);
+  const id = CLASS_SKILL[game.combatMode()];
+  game.skills.xp[id] = skillXpForLevel(game.skills, id, 60);
 }
 
 const slot = (game) => game.currentAbilities().find(({ key }) => key === 'C');
@@ -107,7 +109,7 @@ test('foreign extra techniques cannot activate, queue or choose a new target', (
   assert.equal(game.armedAbility, null);
 });
 
-test('the two Staff Nurse skills preserve a paid rider until the next hit', (t) => {
+test('without a target the two Staff Nurse skills preserve a paid strike until a foe is in reach', (t) => {
   const { game, notices, technique } = setup(t, 'staff_nurse');
   gainCombatLevel(game);
   const basic = slot(game);
@@ -137,27 +139,39 @@ test('the two Staff Nurse skills preserve a paid rider until the next hit', (t) 
   assert.equal(game.abilityActive(technique.id), false);
   assert.equal(game.abilityCd[technique.id], 0);
   assert.equal(game._strikeAb, alternateStrike);
-  assert.equal(game._takeAbility(), alternateStrike, 'the strike remains ready when the guard and cooldown end');
+  const foe = new NPC('rat', game.player.x + 1, game.player.y, 0);
+  foe.hp = foe.maxHp = 1e6;
+  game.player.attackCooldown = 99;
+  game.attackNpc(foe);
+  assert.ok(foe.hp < foe.maxHp, 'the stored strike fires as soon as a target is in range');
+  assert.equal(game._strikeAb, null);
 });
 
-test('Auto Battle saves an alternate guard with a strike for incoming danger', (t) => {
+test('Auto Battle saves an alternate guard for danger and strikes immediately when threatened', (t) => {
   const { game, technique } = setup(t, 'personal_trainer');
   gainCombatLevel(game);
   const player = game.player;
   player.hp = game.maxHp();
-  const foe = { x: player.x + 1, y: player.y, alive: true, def: { maxHit: 4 } };
+  const foe = new NPC('rat', player.x + 1, player.y, 0);
+  foe.hp = foe.maxHp = 1e6;
+  foe.def = { ...foe.def, maxHit: 4 };
   game.nearbyNpcs = () => [foe];
+  game.attackNpc(foe, { swingNow: false });
+  player.attackCooldown = 99;
+  game.autoCfg.abilities = true;
   for (const ab of game.currentAbilities()) if (ab !== technique) game.abilityCd[ab.id] = 100;
 
   game._autoSkills(foe);
   assert.ok(!game.abilityCd[technique.id]);
   assert.ok(!game._strikeAb);
+  assert.equal(foe.hp, foe.maxHp);
 
   foe.target = player;
   game._autoSkills(foe);
   assert.equal(game.braceAbility, technique.id);
   assert.equal(game.braceCounter, technique.counter);
-  assert.equal(game._strikeAb?.id, technique.id);
+  assert.equal(game._strikeAb, null);
+  assert.ok(foe.hp < foe.maxHp);
   assert.equal(game.abilityCd[technique.id], technique.cd);
 });
 
@@ -177,7 +191,7 @@ test('Auto Battle uses both Ranger buffs when they are ready', (t) => {
   assert.equal(game.abilityActive(technique.id), true);
 });
 
-test('a queued alternate can stay armed while Auto Battle heals', (t) => {
+test('without a target a queued alternate can stay armed while Auto Battle heals', (t) => {
   const { game, technique } = setup(t, 'rogue');
   gainCombatLevel(game);
   game.abilityCd[technique.id] = 1;
