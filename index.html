@@ -149,6 +149,20 @@
   <link rel="stylesheet" href="styles/targetTouch.css" />
   <link rel="stylesheet" href="styles/hudEditor.css" />
   <link rel="stylesheet" href="styles/lifeplay.css" />
+  <!-- island preload: the prepared island's download, started early (src/data/launchIsland.js) -->
+  <script>
+  // The published game reads its island from a ready-made file, which
+  // tools/build-site.mjs names below (from source there is none, so this does
+  // nothing). Ask for it now, while the game's script is still downloading, on
+  // the terms the game's own fetch has: not under Save-Data, nor without
+  // crypto.subtle to check it with. As a plain script after the stylesheets it
+  // waits for them, so the title paints first. The fetch takes this response
+  // instead of downloading the file again only if the two ask alike: as="fetch"
+  // is what a fetch() is, crossorigin="anonymous" its mode and credentials.
+  { const islandFile = ''; if (islandFile && !navigator.connection?.saveData && window.crypto?.subtle) {
+    const l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = islandFile;
+    document.head.appendChild(l); } }
+  </script>
   <!-- modulepreload: the whole static import graph (node tools/modulepreload.mjs) -->
   <script>
   // Ask for every module at once (the browser would otherwise find them a few levels at a time).

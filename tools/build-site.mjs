@@ -15,7 +15,8 @@
 //  - the stylesheets index.html links are joined, in order, into one minified
 //    styles/site-<hash>.css (in styles/, so their ../assets/ urls still work).
 //  - index.html's module script, modulepreload block and stylesheet links, and
-//    the service worker's precache list, are pointed at those files.
+//    the service worker's precache list, are pointed at those files, and its
+//    island preload names the prepared island file (prepare-island.mjs).
 //
 // Every publish path must run this same script (deploy.yml, vercel.json and any
 // pages-release branch): see AGENTS.md, "Run, test, deploy".
@@ -36,6 +37,8 @@ const PRELOAD_END = '<!-- /modulepreload -->';
 const ENTRY_TAG = '<script type="module" src="src/main.js"></script>';
 const STYLE_LINK = /^[ \t]*<link rel="stylesheet" href="(styles\/[\w.-]+\.css)" \/>\r?\n/gm;
 const PREVIEW_TAG = '<script type="module" src="../src/preview-25d/main.js"></script>';
+// index.html's island preload (see src/data/launchIsland.js), which asks for nothing until it names a file.
+const ISLAND_FILE = "const islandFile = '';";
 const PACK_VERSION_MARKER = '__AWA_CONTENT_PACK_VERSION__';
 const PACK_DIRS = new Set([
   'audio', 'creatures', 'cursor', 'fonts', 'fx', 'icons', 'maps', 'music',
@@ -215,6 +218,10 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
   if (/<script[^>]+src="src\//.test(html) || html.includes('modulepreload\'; l.href')) {
     throw new Error('index.html still points at src/ modules after bundling');
   }
+  // The island preload starts the prepared file's download while the bundle
+  // loads; its name has this build's hash in it. Without one it stays empty.
+  if (!html.includes(ISLAND_FILE)) throw new Error(`index.html has no island preload (${ISLAND_FILE})`);
+  if (island) html = html.replace(ISLAND_FILE, `const islandFile = ${JSON.stringify(island.path)};`);
   writeFileSync(join(out, 'index.html'), html);
 
   // 4. Publish the media and build the optional pack index from those files.

@@ -499,7 +499,8 @@ export class Sfx {
   // ---------------- Region soundtrack ----------------
   _startMusic() {
     if (!this.ctx || this.music) return;
-    try { this.mood = new MoodLayers(this.ctx, this.musicGain, () => this._random()); } catch { this.mood = null; }
+    // The fight layers render their pieces once too (adaptiveMusic.js).
+    try { this.mood = new MoodLayers(this.ctx, this.musicGain, () => this._random(), this._Offline); } catch { this.mood = null; }
     this.music = new RegionMusic(this.ctx, this.mood?.input || this.musicGain, musicTheme);
   }
 
@@ -509,8 +510,13 @@ export class Sfx {
     this._spaceTick();   // the echo and muffle follow you at the music's pace
     if (!this.musicSource) return;
     const audible = this.musicOn && !this.muted && this.volume > 0 && this.musicVolume > 0;
-    // The tune's room echo is left out on the low tier, like the effects' one.
-    if (Number.isFinite(this.ctx.currentTime)) this.music.roomAllowed = !this._lowTier(this.ctx.currentTime);
+    // The tune's room echo is left out on the low tier, like the effects' one,
+    // and the fight layers keep fewer rendered pieces there.
+    if (Number.isFinite(this.ctx.currentTime)) {
+      const low = this._lowTier(this.ctx.currentTime);
+      this.music.roomAllowed = !low;
+      if (this.mood) this.mood.lowTier = low;
+    }
     this.music.update(this.musicSource(), audible);
     if (!this.mood || !this.moodSource) return;
     try {
