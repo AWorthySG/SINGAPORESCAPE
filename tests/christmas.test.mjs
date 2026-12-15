@@ -159,6 +159,7 @@ test('the free Santa sack, its hat and the ornament log survive spending and rel
   assert.ok(!openWelcomeSack(game));
   inventory.add(SANTA_SACK, 2);
   const index = inventory.slots.findIndex(s => s?.id === SANTA_SACK);
+  assert.ok(!unwrapChristmasGift(game, undefined, SANTA_SACK));
   assert.ok(!unwrapChristmasGift(game, index, CHRISTMAS_COLLECTIONS[1].gift));
   assert.equal(inventory.count(SANTA_SACK), 2);
   UI.prototype._invDefault.call({ game }, index);

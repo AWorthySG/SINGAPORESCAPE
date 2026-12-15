@@ -1295,6 +1295,13 @@
 #game-root #modal-body .cp-wrap .cp-christmas-link span,
 #game-root #modal-body .cp-ornaments span { margin-left: auto; color: #ffdc87; white-space: nowrap; }
 #game-root #modal-body .cp-christmas { container-type: inline-size; }
+/* Give the free gift room above the fold on phones. The article below
+   the calendar also explains the goal and how to open a gift. */
+@media (max-width: 540px) {
+  #game-root #modal-body .cp-article:has(> .cp-christmas) .cp-summary { display: none; }
+  #game-root #modal-body .cp-article:has(> .cp-christmas) .cp-title { font-size: min(var(--fs-lg), 24px); }
+  #game-root #modal-body .cp-christmas :is(.cp-ornaments, [data-welcome-sack], .cp-unwrapped) { font-size: min(var(--fs-md), 18px); }
+}
 #game-root #modal-body .cp-christmas [data-welcome-sack] {
   border: 2px solid #ffd58c;
   border-radius: 12px;

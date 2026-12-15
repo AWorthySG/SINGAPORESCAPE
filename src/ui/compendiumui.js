@@ -228,7 +228,7 @@ function christmasBoard(game, justOpened = false) {
   } else if (game?.collection && !hasChristmasOrnament(game, SANTA_SACK)) {
     welcome = `<button type="button" data-welcome-sack="1">${itemIconSVG(SANTA_SACK, 46)}Unwrap Santa’s free gift</button>`;
   }
-  const title = got === doors.length ? `Title earned · ${CHRISTMAS_TITLE}` : 'Christmas ornaments';
+  const title = got === doors.length ? `Title earned · ${CHRISTMAS_TITLE}` : 'Ornaments';
   return `<section class="cp-christmas"><div class="cp-ornaments"><b>${esc(title)}</b><span>${got} / ${doors.length}</span></div>` +
     `${welcome}<div class="cp-presents">${doors.join('')}</div></section>`;
 }

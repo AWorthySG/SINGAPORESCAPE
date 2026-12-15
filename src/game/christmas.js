@@ -17,7 +17,7 @@ export function openWelcomeSack(game) {
 
 export function unwrapChristmasGift(game, index, expected) {
   const gift = CHRISTMAS_GIFTS.get(expected);
-  if (!gift || game.inventory.slotAt(index)?.id !== expected) return false;
+  if (!gift || !Number.isInteger(index) || game.inventory.slotAt(index)?.id !== expected) return false;
   return unpack(game, gift, index);
 }
 
@@ -29,8 +29,10 @@ function unpack(game, set, index) {
   const held = bag.hold();
   try {
     if (index !== undefined && !bag.removeAt(index, 1)) return false;
-    for (const [id, qty] of items) bag.add(id, qty);
-    game.collection.record(CHRISTMAS_PAGE, ornament, rewards[0][1]);
+    for (const [id, qty] of items) {
+      bag.add(id, qty);
+      if (id === ornament) game.collection.record(CHRISTMAS_PAGE, ornament, qty);
+    }
   } finally {
     if (held) bag.release();
   }
