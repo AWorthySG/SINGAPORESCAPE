@@ -49,7 +49,9 @@ export const forgetRigJob = img => pending.delete(img);
 export const rigPending = img => pending.has(img);
 
 export function queueRigInk(img, w, h, res, ink, publish) {
-  if (failed || !img?.naturalWidth || !img.naturalHeight || img.naturalWidth * img.naturalHeight > 1024 * 1024) return false;
+  // (A picture's natural size, or a bitmap's: a phone's parts are smaller bitmaps, rigink.js.)
+  const iw = img?.naturalWidth || img?.width, ih = img?.naturalHeight || img?.height;
+  if (failed || !iw || !ih || iw * ih > 1024 * 1024) return false;
   // Back-pressure keeps the foreground on its painted pose between requests.
   if (pending.has(img) || jobs.size >= 5) return true;
   clearTimeout(retired);

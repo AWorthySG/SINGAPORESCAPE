@@ -33,6 +33,14 @@ export function lowMemoryDevice(win) {
   try { return phoneDevice(win); } catch { return false; }
 }
 
+// A phone itself, not a tablet: a short side under 600 CSS px. However far
+// its camera zooms in, a phone draws a monster's moving parts at most about
+// 240px tall, so they are decoded at half their painted size there
+// (rigink.js); a tablet's bigger view draws them up to about 330px.
+export function handsetDevice(win) {
+  try { return phoneDevice(win) && Math.min(win.screen.width, win.screen.height) < 600; } catch { return false; }
+}
+
 // Signs that a device will struggle with full detail, for Automatic graphics'
 // first launch (autoStart.js). Only Chrome says how much memory and how many
 // cores a phone has. A phone with 2 GB or less is an entry-level one (two
