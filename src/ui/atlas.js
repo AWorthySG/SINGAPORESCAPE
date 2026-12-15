@@ -1,5 +1,6 @@
 import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../data/geography.js';
 import { districtArtwork } from '../data/districtVisuals.js';
+import { trainingBand } from '../data/trainingBands.js';
 import { MRT_FARE, STATION_BY_ID } from '../data/transport.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
 import { clearMapTravelPreview, showMapTravelPreview, showRouteRequest } from './destinationui.js';
@@ -121,7 +122,9 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
   const insetCaption = inset.querySelector('figcaption');
   const pins = new Map();
   const towns = (game?.world?.heritageTowns || []).filter((t) => townPins[t.id])
-    .map(({ id, name }) => ({ id, label: name, ...townPins[id] }));
+    .map(({ id, name, x, y }) => ({ id, label: name, zone: game.world.zoneAt(x, y)?.name, ...townPins[id] }));
+  const bands = new Map(game?.world?.zones?.map(z => [z.name, trainingBand(z)]));
+  const placeLabel = p => bands.get(p.zone) ? `${p.label} · Lv ${bands.get(p.zone).label}` : p.label;
   let place = towns.find((p) => p.label === currentZone)
     || GEOGRAPHIC_PLACES.find((p) => p.zone === currentZone || p.label === currentZone || STATION_BY_ID[p.stationId]?.name === currentZone) || ATLAS_PLACES[0];
   let destination, view;
@@ -131,10 +134,16 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     pin.type = 'button';
     pin.className = 'atlas-pin';
     pin.dataset.place = p.id;
-    pin.setAttribute('aria-label', p.label);
+    pin.setAttribute('aria-label', placeLabel(p));
     const { left, top } = atlasPoint(p);
     const label = document.createElement('span');
     label.textContent = p.label;
+    const band = bands.get(p.zone);
+    if (band) {
+      const levels = document.createElement('small');
+      levels.textContent = `Lv ${band.label}`;
+      label.appendChild(levels);
+    }
     pin.appendChild(label);
     pin.addEventListener('click', () => choose(p));
     map.appendChild(pin);
@@ -145,7 +154,7 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     const group = document.createElement('optgroup');
     group.label = label;
     for (const p of [...places].sort((a, b) => a.label.localeCompare(b.label, 'en-SG'))) {
-      group.appendChild(new Option(p.label, p.id));
+      group.appendChild(new Option(placeLabel(p), p.id));
     }
     select.appendChild(group);
   }
@@ -169,7 +178,10 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     const route = accessOf(place) === 'ferry' ? (origin ? `In-game ferry from ${origin}` : 'In-game ferry crossing')
       : accessOf(place) === 'mrt' ? 'In-game MRT and walking' : 'Walking route';
     const setting = place.kind === 'fictional' ? 'Fantasy district' : place.realLabel ? `Inspired by ${place.realLabel}` : '';
-    access.textContent = place.workshops ? `Bank and shops · ${place.workshops}` : [setting, route].filter(Boolean).join(' · ');
+    const band = bands.get(place.zone);
+    const levels = band && (!caution || game.world.zoneAt(destination.x, destination.y)?.wilderness) && `Monsters Lv ${band.label}`;
+    const accessNote = place.workshops ? ['Bank and shops', place.workshops] : [setting, route];
+    access.textContent = [levels, ...accessNote].filter(Boolean).join(' · ');
     const detail = ATLAS_INSETS[place.id];
     inset.hidden = !detail;
     if (detail) {

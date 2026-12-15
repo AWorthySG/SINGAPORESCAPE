@@ -45,7 +45,7 @@ test('about 200 new monsters (67 species in three forms) and 20 new bosses, all 
   assert.equal(earlier.size, 536);
   assert.equal(ALL_MONSTER_IDS.filter((id) => earlier.has(id)).length, earlier.size);
   // (The six starter bosses came later, in their own batch: starterbosses.test.mjs.)
-  assert.equal(ALL_BOSS_IDS.filter((id) => !NPCS[id].fieldParent).length - BESTIARY_BOSS_IDS.length - STARTER_BOSS_IDS.length - WILDLIFE_BOSS_IDS.length, 57);
+  assert.equal(ALL_BOSS_IDS.filter((id) => !NPCS[id].fieldParent && !NPCS[id].monsoon).length - BESTIARY_BOSS_IDS.length - STARTER_BOSS_IDS.length - WILDLIFE_BOSS_IDS.length, 57);
   assert.equal(new Set(ALL_MONSTER_IDS).size, ALL_MONSTER_IDS.length, 'no monster id is used twice');
   for (const [id, level] of [['chicken', 1], ['elder_kancil', 16], ['goblin_warchief', 81], ['nian_beast', 194], ['buaya_putih', 227], ['jade_dragon', 9999]]) {
     assert.equal(getNpc(id).level, level, `${id} keeps its level`);

@@ -108,6 +108,7 @@ export class NPC extends Character {
     // the def so the shared registry entry — and every other spawn — is untouched.
     this._spawnOpts = opts;
     this._overworld = overworld;
+    this._homeProfile = null;
     this._normalMonsterBase = null;
     this.def = opts ? applySpawnOpts(getNpc(npcId), opts) : getNpc(npcId);
     this._waterRange = this.def.attackable ? waterRange(npcId) : 0;
@@ -194,6 +195,19 @@ export class NPC extends Character {
     widenNumberFields(this, NPC_FRACTIONAL, NPC);   // once, on the first NPC (see NPC_FRACTIONAL)
     if (!this.def.noDice) this.maybeChampion(false);
     this._strengthenNormalMonster();
+  }
+
+  // Apply once, after the last habitat move. Keep the original champion
+  // roll and spawn options, including the gentle pens near the first town.
+  setHomeProfile(profile) {
+    this._homeProfile = profile;
+    this.def = this._spawnOpts ? applySpawnOpts(profile, this._spawnOpts) : profile;
+    this.heavyEvery = profile.level >= 12 ? this.heavyEvery || 4 : 0;
+    if (this.champion && profile.level >= 3) this.makeChampion(this.def);
+    else {
+      this.champion = false;
+      this._strengthenNormalMonster();
+    }
   }
 
   /** Roll whether this spawn is a champion with harder hits and better loot. */
@@ -345,6 +359,7 @@ export class NPC extends Character {
       // Too strong for it: your fight level is only asked once it is close
       // enough to care (every aggressive monster around you asked, every tick).
       if (distToPlayer <= range && distToSpawn <= this.wander + range && !atCap
+        && (!this._homeProfile || game.world.zoneAt(player.x, player.y)?.name === this._homeProfile.zone)
         && (!shore || nearWater(game.world, player.x, player.y, shore + 1))
         && (this.def.ignoreLevelGate || !((game.fightLevel ? game.fightLevel() : game.skills.combatLevel()) > this.def.level * 2 + 1))) {
         this.target = player;
@@ -486,6 +501,9 @@ export class NPC extends Character {
     // outside it (left behind after a chase) may still wander back in.
     const box = Math.max(this.wander, chebyshev(this.x, this.y, this.spawnX, this.spawnY));
     if (path.some((s) => chebyshev(s.x, s.y, this.spawnX, this.spawnY) > box)) return;
+    // Idle packs stay in the region shown on the map. A fight the
+    // player started can still cross a boundary and return home.
+    if (this._homeProfile && path.some(s => game.world.zoneAt(s.x, s.y)?.name !== this._homeProfile.zone)) return;
     if (path.length) this.setPath(path);
   }
 
@@ -538,7 +556,8 @@ export class NPC extends Character {
     // tamed/weakened monsters stay tamed after they come back.
     this._normalMonsterBase = null;
     this._bossBase = this._bossScaledDef = this._bossScale = undefined;
-    this.def = this._spawnOpts ? applySpawnOpts(getNpc(this.npcId), this._spawnOpts) : getNpc(this.npcId);
+    const base = this._homeProfile || getNpc(this.npcId);
+    this.def = this._spawnOpts ? applySpawnOpts(base, this._spawnOpts) : base;
     this.maxHp = this.def.maxHp || 1;
     this.hp = this.maxHp;
     this.x = this.tx = this.spawnX;

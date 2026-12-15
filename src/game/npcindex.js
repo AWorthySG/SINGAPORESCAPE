@@ -39,7 +39,6 @@ export class NpcIndex {
     this.deadTemps = new Set();
     this.liveAdds = new Set();
     this.foreign = [];
-    this.byOrder = [];             // each record at its roster position (around() sorts positions)
     this._orders = new Int32Array(1024);   // around()'s reusable list of positions
     this.revision = 0;
     this.nearRevision = 0;
@@ -71,7 +70,6 @@ export class NpcIndex {
         if (npc._indexRecord === record) npc._indexRecord = null;
       }
       this.records.clear(); this.cells.clear(); this.allies.clear(); this.attackers.clear(); this.deadTemps.clear();
-      this.byOrder.length = 0;
       this.liveAdds.clear();
       this.foreign.length = 0;
       this.duplicates = false;
@@ -89,7 +87,6 @@ export class NpcIndex {
         if (this.records.has(npc)) { this.duplicates = true; continue; }
         const record = { index: this, npc, order, cell: null, cx: NaN, cy: NaN };
         this.records.set(npc, record);
-        this.byOrder[order] = record;
         if (!observe(npc, record)) { this.foreign.push(record); continue; }
         this.move(record);
         if (npc.ally) this.allies.add(record);
@@ -191,8 +188,10 @@ export class NpcIndex {
       }
     }
     orders.subarray(0, n).sort();
-    const found = new Array(n), byOrder = this.byOrder;
-    for (let i = 0; i < n; i++) found[i] = byOrder[orders[i]].npc;
+    // remove() compacts the roster after a summon or wave monster dies.
+    // The surviving records' positions point straight into that live array.
+    const found = new Array(n), roster = this.raw;
+    for (let i = 0; i < n; i++) found[i] = roster[orders[i]];
     return found;
   }
 

@@ -39,6 +39,18 @@ test('summons leave together without disturbing resident records, attackers or o
   assert.equal(index.sync().records.get(first), kept);
 });
 
+test('each surviving wave monster stays visible as earlier ones die', () => {
+  const resident = foe(200), wave = [foe(32), foe(50), foe(39), foe(44)];
+  for (const n of wave) n.wave = n.temporary = true;
+  const index = new NpcIndex([resident, ...wave]).sync();
+  for (const dead of [wave[1], wave[0], wave[2]]) {
+    dead.die();
+    index.removeDeadTemporaries();
+    const nearby = index.sync().around(40, 40, 12);
+    assert.deepEqual(nearby.map(n => n.entityId), wave.filter(n => n.alive).map(n => n.entityId));
+  }
+});
+
 test('tick and frame boxes cache different radii, with live ally and movement changes', () => {
   const a = foe(86), b = foe(87), far = foe(250);
   const index = new NpcIndex([a, b, far]).sync();

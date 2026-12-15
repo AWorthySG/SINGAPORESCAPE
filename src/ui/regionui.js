@@ -6,7 +6,7 @@
 // The map is drawn once per region from the world's terrain (one pixel a
 // tile) and kept as an image, so opening a page again costs nothing. Without
 // a DOM (the tests) there is simply no map.
-import { getNpc } from '../data/npcs.js';
+import { regionalMonster } from '../game/regionalLevels.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { TERRAIN } from '../data/world.js';
 import { formatNumber } from '../core/utils.js';
@@ -87,7 +87,10 @@ export function regionPageHTML(game, name) {
   if (!r) return '<div class="modal-hint">That place is missing.</div>';
   const art = districtArtwork(r.name);
   const palette = art ? ` style="--district-ink:${art.ink};--district-paper:${art.paper}"` : '';
-  const mon = (id) => `<button type="button" class="cp-chip ency-chip" data-monster="${esc(id)}">${game?.kills?.[id] > 0 ? esc(getNpc(id).name) : '???'} <small>${formatNumber(getNpc(id).level)}</small></button>`;
+  const mon = (id) => {
+    const d = regionalMonster(game, id, name);
+    return `<button type="button" class="cp-chip ency-chip" data-monster="${esc(id)}" data-habitat="${esc(name)}">${game?.kills?.[id] > 0 ? esc(d.name) : '???'} <small>${formatNumber(d.level)}</small></button>`;
+  };
   let html = `<div class="cx-entry ency-entry ency-region"><div class="ency-place-hero"${palette}>` +
     (art ? placePicture(art) : '') +
     `<div class="ency-place-heading"><div class="cx-entry-name">${esc(r.name)}</div>` +

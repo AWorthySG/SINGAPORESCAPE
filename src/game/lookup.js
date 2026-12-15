@@ -26,6 +26,7 @@ import { PRAYERS } from '../data/prayers.js';
 import { ABILITIES } from '../data/abilities.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { CODEX_IDS, CHAMPION_STYLE_NAME, codexHabitats, chanceText, dropPercent } from './codex.js';
+import { regionalMonster } from './regionalLevels.js';
 import { itemSources, guideEntries, combatExtras, fishRequirement } from './skillguide.js';
 import { matchScore, norm, SKILL_WORDS } from './cmdindex.js';
 import { itemKind } from './encyclopedia.js';
@@ -224,7 +225,7 @@ export function shopKeeper(shopId) {
  *  fight level, as the item page's Go judges it) beats one you can't yet; then
  *  gathering, a shop, making, a drop. '' when nothing gives it. */
 export function itemWhere(id, game = null) {
-  const srcs = itemSources(id);
+  const srcs = itemSources(id, game);
   const lv = (s) => game?.skills?.level?.(s) || 1;
   const fight = game?.fightLevel?.() || game?.skills?.combatLevel?.() || 1;
   const node = srcs.filter((s) => s.kind === 'node').map((s) => {
@@ -245,7 +246,7 @@ export function itemWhere(id, game = null) {
     node && { gap: node.level - lv(node.source.skill), text: `Gather: ${node.source.name} · ${skillName(node.source.skill)} ${fmt(node.level)}${gear}` },
     shop && { gap: 0, text: `Buy: ${shop.name} · ${fmt(shop.price)} gp` },
     rec && { gap: rec.recipe.level - lv(rec.recipe.skill), text: `Make: ${skillName(rec.recipe.skill)} ${fmt(rec.recipe.level)}` },
-    drop && { gap: drop.level - fight - 20 + (drop.chance >= 0.01 ? 0 : 50), text: `${dropLabel}: ${drop.name} (lvl ${fmt(drop.level)}) · ${describeChance(drop.chance)}${dropCondition}${drops.length > 1 ? ` · +${fmt(drops.length - 1)} more` : ''}` },
+    drop && { gap: drop.level - fight - 20 + (drop.chance >= 0.01 ? 0 : 50), text: `${dropLabel}: ${drop.name} (lvl ${fmt(drop.level)})${drop.region ? ' · ' + drop.region : ''} · ${describeChance(drop.chance)}${dropCondition}${drops.length > 1 ? ` · +${fmt(drops.length - 1)} more` : ''}` },
   ].filter(Boolean);
   const way = ways.find((w) => w.gap <= 0) || ways.slice().sort((a, b) => a.gap - b.gap)[0];
   // Gathering is how most players think of a material: name it too when it isn't the pick.
@@ -293,7 +294,8 @@ export function lookupSub(game, e) {
     case 'monster': {
       const zs = codexHabitats(game).get(e.id) || [];
       const k = game?.kills?.[e.id] || 0;
-      return [`${e.boss ? 'Boss' : 'Creature'} · level ${fmt(e.level)}`, zs.length ? `${zs[0]}${zs.length > 1 ? ` +${zs.length - 1}` : ''}` : '', k ? `${fmt(k)} killed` : 'not met yet'].filter(Boolean).join(' · ');
+      const level = regionalMonster(game, e.id, zs[0]).level;
+      return [`${e.boss ? 'Boss' : 'Creature'} · level ${fmt(level)}`, zs.length ? `${zs[0]}${zs.length > 1 ? ` +${zs.length - 1}` : ''}` : '', k ? `${fmt(k)} killed` : 'not met yet'].filter(Boolean).join(' · ');
     }
     case 'skill': return [`Skill · your level ${fmt(game?.skills?.level?.(e.id) || 1)}`, skillNext(game, e.id)].filter(Boolean).join(' · ');
     case 'achievement': {

@@ -1,3 +1,5 @@
+import { MONSOON_ABILITIES } from './monsoonCombat.js';
+
 // Every boss has its own signature move (used on its special-attack cadence)
 // and its own mix of ground-attack patterns (the red markers you step out of).
 //
@@ -28,6 +30,7 @@ export const DOT_KINDS = {
 };
 
 export const BOSS_ABILITIES = {
+  ...MONSOON_ABILITIES,
   sultan_of_figs: { name: 'Figfall', desc: 'The Sultan sweeps low twice, scattering ripe figs. Leave the ground beneath his crown and step between the falling fruit.', color: '#c186eb',
     fx: [{ t: 'strike', mul: 0.64, hits: 2 }], hazards: ['nova', 'rain'] },
   monsoon_kite: { name: 'Crosswind Dive', desc: 'A diving strike opens a bleeding wound. Step across the wind lane, then watch for a second gust on either side.', color: '#e5a16d',

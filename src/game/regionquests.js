@@ -159,6 +159,7 @@ function ensureFoe(game, l, st) {
   const at = base ? { x: base.spawnX, y: base.spawnY } : { x: gx + 2, y: gy };
   const tile = foeTile(game, st.npc, st.where || l.region, at);
   const n = new NPC(st.npc, tile.x, tile.y, 3, {});   // (spawn options keep it from rolling champion)
+  if (base?._homeProfile) n.setHomeProfile(base._homeProfile);
   const d = n.def;
   n.def = { ...d, name: st.name, maxHp: Math.round((d.maxHp || 1) * FOE_HP_MULT), maxHit: Math.max(2, Math.round((d.maxHit || 1) * FOE_HIT_MULT)),
     scale: (d.scale || 1) * FOE_SCALE, respawn: 1e9 };

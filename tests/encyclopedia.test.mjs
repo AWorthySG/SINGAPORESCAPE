@@ -24,7 +24,7 @@ import { addRep } from '../src/game/reputation.js';
 import { TRAIN_SKILLS, trainingFor, xpPerHour, ACTIONS_PER_MINUTE, preyFor, myWeaponType, gearUpgrades } from '../src/game/foryou.js';
 import { bestIslandMethod } from '../src/game/islandxp.js';
 import { actionXp, TICKS_AN_HOUR, xpRate } from '../src/game/xprate.js';
-import { gatherSources, recipeActionXp } from '../src/game/skillguide.js';
+import { bestSpotsFor, gatherSources, recipeActionXp } from '../src/game/skillguide.js';
 import { forYouHTML } from '../src/ui/foryouui.js';
 import { getNpc, ALL_MONSTER_IDS, ALL_BOSS_IDS } from '../src/data/npcs.js';
 import { REGION_FLAVOUR, CREATURE_FLAVOUR, creatureFlavour } from '../src/data/flavour.js';
@@ -111,7 +111,7 @@ test('discovery categories add up, and a finished one pays its reward once', () 
   assert.equal(lore.total, LORE.length);
   assert.equal(lore.seen, 0);
   const items = cats.filter((c) => c.group === 'Items').reduce((s, c) => s + c.total, 0);
-  assert.equal(items, obtainableItems().length, 'every obtainable item is on exactly one shelf');
+  assert.equal(items, obtainableItems(g).length, 'every obtainable item is on exactly one shelf');
   const tot = discoveryTotals(g);
   assert.ok(tot.total > 1000 && tot.seen > 0);
   // Not finished: nothing to claim.
@@ -164,7 +164,7 @@ test('the Codex shows the Fisher tackle box slot, progression and crafting sourc
   const id = 'bronze_tackle_box';
   assert.match(itemKind(id), /^Tackle box slot/);
   const html = itemEntryHTML(g, id);
-  assert.match(html, /of 38 tackle boxes/);   // 19 tiers and their fieldwork fittings
+  assert.match(html, /of 46 tackle boxes/);   // 19 tiers, 4 Monsoon designs and their fieldwork fittings
   assert.match(html, /Wear \(tackle box · Fisher/);
   assert.match(html, /Where it comes from[\s\S]*Made[\s\S]*Smithing/);
   assert.match(itemEntryHTML(g, 'aworthy_tackle_box'), /Where it comes from[\s\S]*Made[\s\S]*Crafting/);
@@ -459,9 +459,15 @@ test('For you finds prey your weapon is strong against near your level, and gear
   const prey = preyFor(g);
   assert.ok(prey.length > 0);
   const fight = g.fightLevel();
+  const spots = bestSpotsFor(g, fight, 3);
+  const html = forYouHTML(g);
   for (const m of prey) {
     assert.ok(weaponsFor(raceOf(getNpc(m.id), m.id)).strong.includes(type), `${m.id} is weak to a ${type}`);
     assert.ok(Math.abs(m.level - fight) <= 12 && !getNpc(m.id).boss);
+    assert.ok(spots.some(s => s.region === m.region && s.near.includes(m.id)));
+    assert.equal(m.level, g.regionalMonsters.get(m.region).get(m.id).level);
+    assert.ok(html.includes(`data-monster="${m.id}" data-habitat="${m.region}"`));
+    assert.ok(html.includes(`data-npc="${m.id}" data-region="${m.region}"`));
   }
   const ups = gearUpgrades(g);
   assert.ok(ups.length > 0, 'a starter can buy something better');
@@ -470,7 +476,6 @@ test('For you finds prey your weapon is strong against near your level, and gear
     assert.ok(u.gain > 0 && (u.source || u.make), `${u.id} beats what is worn and can be got`);
   }
   assert.equal(new Set(ups.map((u) => u.slot)).size, ups.length, 'one per slot');
-  const html = forYouHTML(g);
   assert.match(html, /Train your skills/);
   assert.match(html, /XP\/min/);
   assert.match(html, /Gear you could wear now/);

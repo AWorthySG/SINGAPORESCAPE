@@ -136,6 +136,7 @@ const BOSSES = byHabitat({
 export function habitatOf(id) {
   const def = NPCS[id];
   if (!def) return null;
+  if (def.habitat) return def.habitat;
   if (def.boss) return BOSSES.get(def.fieldParent || id) ?? null;
   return FAMILIES.get(def.family) ?? null;
 }

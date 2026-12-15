@@ -2,6 +2,7 @@ import { chebyshev } from '../core/utils.js';
 import { fieldMonsterId } from '../data/fieldEncounters.js';
 import { reachableFrom } from '../data/gatheringLayout.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
+import { MONSOON_BOSSES, MONSOON_MONSTERS } from '../data/monsoonHunts.js';
 import { TERRAIN } from '../data/world.js';
 import { placementStep } from './bakedPlacements.js';
 import { canInhabit } from './habitats.js';
@@ -119,5 +120,11 @@ export function installRegionalHunts(game, { expansion = false } = {}) {
       for (const side of [-1, 1]) put(id, w.site[0] + i * 6, w.site[1] + side * 4, w.zone);
       if (expansion) put(fieldMonsterId(id), w.site[0] + i * 6 + 10, w.site[1], w.zone);
     }
+  }
+  if (expansion) {
+    // Reserve boss clearings first. One home per species keeps the new
+    // encounters sparse even on small islands and crowded shorelines.
+    for (const b of MONSOON_BOSSES) put(b.id, ...b.site, b.zone, true);
+    for (const m of MONSOON_MONSTERS) put(m.id, ...m.site, m.zone);
   }
 }

@@ -2,6 +2,7 @@
 // species, Pest Control contracts and their token shop, Stewardship while
 // Neutral, and the Hunter trickle from culling harmless creatures.
 import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
+import { trainingBand } from '../src/data/trainingBands.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -177,7 +178,7 @@ test('contracts are three harmless species near your level, seeded by the date, 
   for (const k of a) {
     assert.ok(k.need >= 20 && k.need <= 40 && k.tokens >= 3 && k.coins > 0);
     assert.match(k.text, /^(Clear|Cull|Thin out) \d+ .+ in .+$/);
-    const lvl = getNpc(k.id).level;
+    const lvl = g.regionalMonsters.get(k.zone).get(k.id).level;
     assert.ok(lvl <= 20 + 5 + 30 && lvl >= 1, `${k.id} (level ${lvl}) near level 20`);
   }
   assert.equal(C.plural('Mosquito'), 'mosquitoes');
@@ -186,7 +187,7 @@ test('contracts are three harmless species near your level, seeded by the date, 
   assert.equal(C.plural('Praying mantis'), 'praying mantises');
   // A low-level character is never sent into a region far above it.
   for (const k of C.makeContracts(TODAY, 3, pool)) {
-    const hi = g.world.zones.find((z) => z.name === k.zone)?.hi || 0;
+    const hi = trainingBand(g.world.zones.find((z) => z.name === k.zone)).hi;
     assert.ok(!hi || hi <= 3 + C.CONTRACT_SAFE_ABOVE, `${k.text}: region up to level ${hi}`);
   }
 });

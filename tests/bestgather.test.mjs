@@ -396,6 +396,9 @@ test("in a monster's reach already (or on its edge, beside a node), the way on g
   const g = fresh({ calm: false });
   g.inventory.add('bronze_axe', 1);
   g.skills.xp.woodcutting = xpAtTier(8);
+  // At the old fixture's fight level of 19 the local level 3–6 bats now
+  // leave you alone. Test the danger grid while they still attack.
+  g.fightLevel = () => 5;
   const reach = reachOf(g), bamboo = g.world.objectAt(37, 33);
   assert.equal(bamboo?.objId, 'bamboo');
   goHome(g, { x: 36, y: 32 });

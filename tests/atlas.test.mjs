@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ATLAS_INSETS, ATLAS_PLACES, atlasDestination, atlasPoint } from '../src/ui/atlas.js';
 import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../src/data/geography.js';
+import { trainingBand } from '../src/data/trainingBands.js';
 import { buildWorld } from '../src/data/world.js';
 import { World } from '../src/game/world.js';
 import { currentLandmark } from '../src/game/destinations.js';
@@ -127,11 +128,14 @@ test('map travel starts through the route planner and only dismisses the map whe
   assert.deepEqual(game.destinations.recents, [point]);
 });
 
-test('the atlas and terrain can warn about Wilderness and high-level monsters', () => {
-  const game = { world: { zoneAt: (x) => x === 1 ? { wilderness: true } : { lo: 100 } },
+test('the atlas and terrain warn about Wilderness and compare local levels to fight level', () => {
+  const peaks = { name: 'The Celestial Peaks', lo: 360, hi: 450 };
+  const game = { world: { zoneAt: (x) => x === 1 ? { wilderness: true } : peaks },
     fightLevel: () => 10, skills: { combatLevel: () => 9 } };
   assert.equal(mapTravelWarning(game, { x: 1, y: 2 }), 'Wilderness');
-  assert.match(mapTravelWarning(game, { x: 2, y: 2 }), /^Monsters .*you: combat 9$/);
+  assert.equal(mapTravelWarning(game, { x: 2, y: 2 }), `Monsters Lv ${trainingBand(peaks).label} · Your fight level 10`);
+  game.fightLevel = () => trainingBand(peaks).lo;
+  assert.equal(mapTravelWarning(game, { x: 2, y: 2 }), '');
 });
 
 test('the map displays route feedback before searching and cancels a closed map request', (t) => {

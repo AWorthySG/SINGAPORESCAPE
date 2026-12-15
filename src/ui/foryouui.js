@@ -44,18 +44,18 @@ export function forYouHTML(game) {
   }
   html += '</section>';
   // ---- Hunting ----
-  const prey = preyFor(game);
   const races = strongRaces(game);
   const fight = game.fightLevel?.() || 1;
+  const spots = bestSpotsFor(game, fight, 3);
+  const prey = preyFor(game, 8, spots);
   html += `<section class="cx-sec"><h3 class="ency-h3">Hunt at fight level ${formatNumber(fight)}</h3>`;
   if (races.length) html += `<div class="cx-note">Your ${esc(weaponName(game))} is strong against ${races.map((r) => `${r.icon} ${esc(r.name)}`).join(', ')}.</div>`;
-  html += prey.length ? prey.map((m) => `<div class="ency-line"><span><span class="ency-link" role="button" tabindex="0" data-ency="monster:${esc(m.id)}">${game.kills?.[m.id] > 0 ? esc(m.name) : `${esc(m.race.icon)} An unknown ${esc(m.race.name.toLowerCase())}`}</span> <small>lvl ${formatNumber(m.level)} · ${where(m.regions)}</small></span>` +
-    `<button type="button" class="wm-go" data-npc="${esc(m.id)}">Go</button></div>`).join('')
-    : '<div class="modal-hint">No monster near your level is weak to your weapon: try the regions below.</div>';
-  const spots = bestSpotsFor(game, fight, 3);
+  html += prey.length ? prey.map((m) => `<div class="ency-line"><span><button type="button" class="cp-chip ency-chip" data-monster="${esc(m.id)}" data-habitat="${esc(m.region)}">${game.kills?.[m.id] > 0 ? esc(m.name) : `${esc(m.race.icon)} An unknown ${esc(m.race.name.toLowerCase())}`}</button> <small>lvl ${formatNumber(m.level)} · ${esc(m.region)}</small></span>` +
+    `<button type="button" class="wm-go" data-npc="${esc(m.id)}" data-region="${esc(m.region)}">Go</button></div>`).join('')
+    : '<div class="modal-hint">No match for your weapon in these training grounds.</div>';
   if (spots.length) {
-    html += `<h4 class="ency-h4">Regions with the most monsters at your level</h4><div class="cp-chips">${spots.map((s) =>
-      `<button type="button" class="cp-chip ency-chip" data-region="${esc(s.region)}">🗺️ ${esc(s.region)} <small>${formatNumber(s.near.length)}</small></button>`).join('')}</div>`;
+    html += `<h4 class="ency-h4">Where to train</h4><div class="cp-chips">${spots.map((s) =>
+      `<button type="button" class="cp-chip ency-chip" data-region="${esc(s.region)}">${esc(s.region)} <small>Lvl ${formatNumber(s.lo)}–${formatNumber(s.hi)}</small></button>`).join('')}</div>`;
   }
   html += '</section>';
   // ---- Gear ----

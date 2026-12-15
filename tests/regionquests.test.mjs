@@ -10,6 +10,7 @@ import { clearSave, saveGame, loadGame } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { NPCS } from '../src/data/npcs.js';
 import { normalMonsterDef } from '../src/game/npc.js';
+import { regionalMonster } from '../src/game/regionalLevels.js';
 import { SHOPS } from '../src/data/shops.js';
 import { QUESTS } from '../src/data/quests.js';
 import { OBJECTS } from '../src/data/objects.js';
@@ -103,7 +104,8 @@ test('every step names real monsters, items, objects and shops found where it sa
         assert.ok(inRegion(st.npc, st.where || l.region), `${l.id}: ${st.npc} lives in ${st.where || l.region}`);
         assert.ok(st.name);
         // Not far above the line's level, so the foe is a fair fight for it.
-        assert.ok(NPCS[st.npc].level <= l.level * 2 + 20, `${l.id}: the foe suits the line's level`);
+        const local = regionalMonster(g, st.npc, st.where || l.region);
+        assert.ok(local.level <= l.level * 2 + 20, `${l.id}: the foe suits the line's level`);
       }
       if (st.kind === 'give') {
         assert.ok(ITEMS[st.item], `${l.id}: ${st.item} is an item`);
@@ -158,7 +160,8 @@ function playLine(g, l) {
       assert.equal(foe.def.name, st.name);
       assert.equal(foe.npcId, st.npc, 'the foe is drawn as its kind');
       assert.ok(!foe.champion);
-      const normal = normalMonsterDef(NPCS[st.npc]);
+      const normal = normalMonsterDef(regionalMonster(g, st.npc, st.where || l.region));
+      assert.equal(foe.def.level, normal.level, 'the foe matches the local pack');
       assert.equal(foe.maxHp, Math.round(normal.maxHp * FOE_HP_MULT), 'tougher than its kind');
       assert.equal(g.world.zoneAt(foe.x, foe.y)?.name, st.where || l.region, `${st.name} turns up where it should`);
       killFor(g, foe);

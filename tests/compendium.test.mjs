@@ -30,7 +30,7 @@ import { SHRINE_TRACKS } from '../src/game/shrine.js';
 import { GATE_MODS } from '../src/game/waves.js';
 import { STATIONS } from '../src/data/transport.js';
 import { REGION_LINES } from '../src/data/regionQuests.js';
-import { ALL_BOSS_IDS, ALL_MONSTER_IDS, getNpc } from '../src/data/npcs.js';
+import { ALL_BOSS_IDS, MONSTER_RANKS } from '../src/data/npcs.js';
 import { mulberry32 } from '../src/game/pets.js';
 
 const strings = (b) => {
@@ -146,14 +146,13 @@ test('the tables are built from the game\'s own data', () => {
   const tiers = gearTierRows();
   assert.equal(tiers[0][0], 'Bronze');
   assert.deepEqual(tiers.slice(-7).map((r) => r[0]), ['Eternal', 'Sunstone', 'Tempest', 'Verdant', 'Eclipse', 'Aurora', 'A-Worthy']);
-  // Monster ranks: the six common ranks and the three endgame ones.
-  assert.deepEqual(monsterRankRows().map((r) => r[0]), ['Young', 'Wild', 'Feral', 'Elder', 'Dire', 'Ancient', 'Mythic', 'Primordial', 'Eternal']);
+  // Keep the two highest ranks in the guide as well.
+  assert.deepEqual(monsterRankRows().map((r) => r[0]), MONSTER_RANKS);
   // Regions: every region a monster lives in, with its real level range.
-  const zones = new Set(ALL_MONSTER_IDS.map(getNpc).filter((d) => d.attackable && d.zone).map((d) => d.zone));
-  const rows = regionRows();
-  assert.deepEqual(new Set(rows.map((r) => r[0])), zones);
-  const bt = ALL_MONSTER_IDS.map(getNpc).filter((d) => d.attackable && d.zone === 'Bukit Timah').map((d) => d.level);
-  assert.equal(rows.find((r) => r[0] === 'Bukit Timah')[1], `${Math.min(...bt).toLocaleString('en-GB')}–${Math.max(...bt).toLocaleString('en-GB')}`);
+  const regionalMonsters = new Map([['Bukit Timah', new Map([['rat', {}], ['goblin', {}]])], ['Kampong Glam', new Map([['chicken', {}]])]]);
+  assert.deepEqual(regionRows({ regionalMonsters }).map(r => r.slice(0, 3)), [['Kampong Glam', '1', '1'], ['Bukit Timah', '3–6', '2']]);
+  assert.match(compendiumArticleHTML('monsoon-trails'), /Ubin Bellbird/);
+  assert.match(compendiumArticleHTML('monsoon-trails'), /Zenith starfall/);
   // A retuned rank shows up in the article straight away.
   const old = MASTERY_RANKS[1].name;
   MASTERY_RANKS[1].name = 'Testrank';

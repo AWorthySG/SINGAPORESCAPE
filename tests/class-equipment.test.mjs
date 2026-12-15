@@ -10,7 +10,7 @@ import { CLASS_EQUIPMENT, CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom, class
 import { xpForLevel } from '../src/data/xp.js';
 import { CHAMPION_GEAR_DROP_CHANCE } from '../src/data/championGear.js';
 import { PROFESSIONS } from '../src/data/professions.js';
-import { ALL_MONSTER_IDS, STARTER_BOSS_IDS } from '../src/data/npcs.js';
+import { STARTER_BOSS_IDS } from '../src/data/npcs.js';
 import { sigDropsFor } from '../src/data/bossWeapons.js';
 import { Game } from '../src/game/game.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
@@ -215,19 +215,18 @@ test('world champions roll level-matched equipment for the player’s profession
     for (const { id } of PROFESSIONS) {
       g.jobClass = id;
       for (const [min, max, wear] of [[240, 659, 60], [660, Infinity, 165]]) {
-        const npcId = ALL_MONSTER_IDS.find((key) => {
-          const def = getNpc(key);
-          return def.level >= min && def.level <= max && def.attackable;
-        });
-        const def = getNpc(npcId), [gear] = classEquipmentFromChampion(def.level, id);
+        const home = g.npcs.find(n => n._homeProfile && !n._spawnOpts &&
+          n.def.level >= min && n.def.level <= max);
+        const { npcId, def } = home;
+        const [gear] = classEquipmentFromChampion(def.level, id);
         assert.equal(gear.wear, wear);
         const npc = { npcId, def, x: 0, y: 0, champion: true };
         g.rollDrops(npc, true);
         assert.deepEqual(loot.filter(([item]) => getItem(item).classEquipment).map(([item]) => item), [gear.id]);
         assert.ok(g.collection.log.champions[gear.id]);
         g.kills[npcId] = 1;
-        assert.equal(codexEntry(g, npcId).classDrops[0].id, gear.id);
-        assert.ok(itemSources(gear.id).some((s) => s.champion && s.npcId === npcId));
+        assert.equal(codexEntry(g, npcId, def.zone).classDrops[0].id, gear.id);
+        assert.ok(itemSources(gear.id, g).some((s) => s.champion && s.npcId === npcId && s.region === def.zone));
 
         g.rollDrops(npc, true, { bonusLoot: true });
         assert.ok(loot.every(([item]) => item !== gear.id));

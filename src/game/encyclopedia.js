@@ -76,7 +76,7 @@ export function itemKind(id) {
 }
 
 /** Where to buy it, cheapest first: [{ shopId, name, price }]. */
-export const shopsFor = (id) => itemSources(id).filter((s) => s.kind === 'shop').sort((a, b) => a.price - b.price);
+export const shopsFor = (id, game) => itemSources(id, game).filter((s) => s.kind === 'shop').sort((a, b) => a.price - b.price);
 
 /** The nearest world spawn of one NPC kind (in a region, if named): { x, y, dist } or null. */
 export function nearestNpcSpawn(game, npcId, region = null) {
@@ -120,7 +120,7 @@ export function nearestSource(game, id, { includeLocked = false } = {}) {
   const level = (s) => game.skills?.level?.(s) || 1;
   const fight = game.fightLevel?.() || game.skills?.combatLevel?.() || 1;
   const cands = [];
-  const srcs = itemSources(id);
+  const srcs = itemSources(id, game);
   const nodeObjs = new Set();
   for (const s of srcs) {
     if (s.kind !== 'node' || !s.source.objIds) continue;
@@ -151,18 +151,29 @@ export function nearestSource(game, id, { includeLocked = false } = {}) {
     if (s) cands.push({ kind: 'shop', label: shop ? `${shop.name} (${getNpc(s.npcId).name})` : getNpc(s.npcId).name, x: s.x, y: s.y, dist: s.dist });
   }
   // A signature's class restriction applies to equipping it. Any class can find one.
-  const drops = new Map(srcs.filter((s) => s.kind === 'drop' && (s.signature || !s.classId || s.classId === game.jobClass)
-    && (includeLocked || (s.chance >= 0.01 && s.level <= fight + 20))).map((s) => [s.npcId, s]));
+  const drops = new Map();
+  for (const s of srcs) {
+    if (s.kind !== 'drop' || (!s.signature && s.classId && s.classId !== game.jobClass)) continue;
+    if (!includeLocked && (s.chance < 0.01 || s.level > fight + 20)) continue;
+    if (!drops.has(s.npcId)) drops.set(s.npcId, new Map());
+    drops.get(s.npcId).set(s.region, s);
+  }
   if (drops.size) {
+    // Compare the spawn's home, not its current tile on a chase.
+    const dropAt = n => {
+      const homes = drops.get(n.npcId);
+      return homes && (homes.get(undefined) || homes.get(game.world?.zoneAt?.(n.spawnX ?? n.x, n.spawnY ?? n.y)?.name));
+    };
     const s = nearestNpcOf(game, (n) => {
-      const drop = drops.get(n.npcId);
+      const drop = dropAt(n);
       return drop && (!(drop.championStyle || drop.champion) || championSpawn(n));
     });
     if (s) {
       const name = getNpc(s.npcId).name;
-      const drop = drops.get(s.npcId);
+      const drop = dropAt(s);
       const champion = !!(drop.championStyle || drop.champion);
-      cands.push({ kind: 'drop', label: champion ? `Champion ${name} habitat` : name, ...s });
+      const label = champion ? `Champion ${name} habitat` : name;
+      cands.push({ kind: 'drop', label: drop.region ? `${label} · ${drop.region} (lvl ${drop.level})` : label, ...s });
     }
   }
   // Hunting for a drop takes a few kills, so a node or shop wins unless the
@@ -176,7 +187,7 @@ export function nearestSource(game, id, { includeLocked = false } = {}) {
 export function goToSource(game, id) {
   const s = nearestSource(game, id);
   if (!s) {
-    const fish = itemSources(id).filter((n) => n.fish).map((n) => ({ water: n.source.name, ...fishRequirement(game, n.source, n.fish) }))
+    const fish = itemSources(id, game).filter((n) => n.fish).map((n) => ({ water: n.source.name, ...fishRequirement(game, n.source, n.fish) }))
       .filter((f) => f.name).sort((a, b) => Number(b.ready) - Number(a.ready) || a.level - b.level)[0];
     game?.msg?.(fish ? `Bring a rod and select ${fish.name} at ${fish.water} (Fishing ${fish.level}).`
       : "I don't know anywhere near to get one of those yet.", 'system');

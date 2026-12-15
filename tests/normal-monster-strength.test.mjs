@@ -60,8 +60,8 @@ test('seeded, added and temporary encounters gain life, and only overworld encou
   const id = 'wild_tarantula', base = getNpc(id);
   const seeded = game.npcs.find((n) => n.npcId === id && !n.champion && !n._spawnOpts);
   assert.ok(seeded);
-  assert.equal(seeded.maxHp, Math.round(Math.round(base.maxHp * 1.08) * 1.5));
-  assert.equal(seeded.def.maxHit, Math.round(base.maxHit * 1.05));
+  const local = game.regionalMonsters.get(game.world.zoneAt(seeded.spawnX, seeded.spawnY).name).get(id);
+  assert.deepEqual(seeded.def, normalMonsterDef(local, true));
 
   const added = game.spawnNpc(id, 20, 20, { overworld: true, statMul: 0.95 });
   const temporary = game.spawnNpc(id, 20, 21, { overworld: true, temporary: true, statMul: 0.95 });

@@ -1,9 +1,10 @@
 import { alignResourceXp, spaceResources } from './resourcelevels.js';
+import { MONSOON_PATCHES } from './monsoonTrades.js';
 
 // One XP award for the pair, as with Foraging. Food comes from separate
 // community sharing trays. Recycling and salvage sites only give materials.
 // Tray anchors follow the closest counter in that district when available.
-export const RECLAIM_SITES = alignResourceXp(spaceResources([
+export const BASE_RECLAIM_SITES = spaceResources([
   { objId: 'surplus_tray', name: 'Surplus snack tray', label: 'Snacks', variant: 'tray',
     level: 1, xp: 55, gives: 'potato_curry_puff', fibre: 'kaya_toast', picks: 8, respawn: 10,
     sites: [[54, 62], [68, 49]],
@@ -52,4 +53,7 @@ export const RECLAIM_SITES = alignResourceXp(spaceResources([
     level: 1000, xp: 14550, gives: 'empyrean_plank', fibre: 'empyrean_nails', picks: 8, respawn: 20,
     sites: [[62, 258], [66, 261]],
     examine: 'Expert sorters recognise rare empyrean timber and fastenings in the dockside salvage.' },
-]));
+]);
+
+export const RECLAIM_SITES = alignResourceXp([...BASE_RECLAIM_SITES,
+  ...MONSOON_PATCHES.filter(p => p.skill === 'freeganism')]).sort((a, b) => a.level - b.level);

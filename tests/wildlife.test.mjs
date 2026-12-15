@@ -36,8 +36,8 @@ function isolatedFight(id) {
 
 test('new wildlife is placed on the live map and discoverable with artwork and real drops', () => {
   const game = new Game();
-  assert.equal(ALL_MONSTER_IDS.filter((id) => !getNpc(id).fieldParent).length, 778);
-  assert.equal(ALL_BOSS_IDS.filter((id) => !getNpc(id).fieldParent).length, 94);
+  assert.equal(ALL_MONSTER_IDS.filter((id) => !getNpc(id).fieldParent).length, 878);
+  assert.equal(ALL_BOSS_IDS.filter((id) => !getNpc(id).fieldParent).length, 124);
   assert.equal(WILDLIFE_MONSTER_IDS.length, 38);
   assert.equal(WILDLIFE_BOSS_IDS.length, 11);
   const expansion = WILDLIFE.filter(w => w.expansion);

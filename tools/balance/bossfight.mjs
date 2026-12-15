@@ -59,7 +59,14 @@ export function bossFight(cls, L, bossId, { build = 'typical', maxTicks = 2000, 
   const g = kitOut(cls, L, build), p = g.player;
   g.autoCfg.burst = true;     // a real player has the Prayer Burst
   g.autoCfg.bosses = true;
-  g.npcs = g.npcs.filter((n) => chebyshev(n.x, n.y, p.x, p.y) > 30);
+  // The lab borrows open ground in Jurong Forest for every boss. Make the
+  // clearing an instance so auto battle judges the boss without retreating
+  // from the surrounding region when the fighter is still a beginner.
+  const radius = 30;
+  g.npcs = g.npcs.filter((n) => chebyshev(n.x, n.y, p.x, p.y) > radius);
+  const arena = { name: 'Boss arena', instance: true,
+    x0: p.x - radius, y0: p.y - radius, x1: p.x + radius, y1: p.y + radius };
+  g.world.zones = [arena, ...g.world.zones];
   for (let i = 0; i < foodN && g.inventory.add(food, 1); i++);
   const t = g._nearestFree(p.x + 3, p.y);
   const boss = g.spawnNpc(bossId, t.x, t.y, { wander: 0 });

@@ -17,6 +17,9 @@
 // functions below build the tables from them, so they keep in step when
 // something is retuned) or matches a constant in the module named beside it.
 // Kept free of the DOM so the tests can check it headlessly.
+import { trainingBand } from './trainingBands.js';
+import { MONSOON_BOSSES } from './monsoonHunts.js';
+import { MONSOON_COLLECTIONS, MONSOON_PATCHES } from './monsoonTrades.js';
 import { CLASS_TECHNIQUE_SHORTCUT, KEYBOARD_GROUPS } from './keyboard.js';
 import { TACKLE, FISH_CAST_TICKS } from './fishingWaters.js';
 import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
@@ -188,16 +191,19 @@ export function rarityRows() {
 
 /** Group field forms with their parent rank and leave plain species such
  *  as Wild boar out of the Wild rank, just as the loot roll does. */
-export function monsterRankRows() {
-  const groups = new Map(MONSTER_RANKS.map(rank => [rank, []]));
-  for (const id of ALL_MONSTER_IDS) {
-    const d = getNpc(id);
-    if (d.attackable) groups.get(monsterRank(d))?.push(d);
+export function monsterRankRows(game) {
+  const groups = new Map(MONSTER_RANKS.map(rank => [rank, { kinds: new Map(), levels: [] }]));
+  const populations = game?.regionalMonsters?.values() || [ALL_MONSTER_IDS.map(id => [id, getNpc(id)])];
+  for (const kinds of populations) for (const [id, d] of kinds) {
+    const group = d.attackable && groups.get(monsterRank(d));
+    if (!group) continue;
+    group.kinds.set(id, d);
+    group.levels.push(d.level);
   }
   return MONSTER_RANKS.map(rank => {
-    const monsters = groups.get(rank);
-    if (!monsters.length) return null;
-    const lv = monsters.map(d => d.level);
+    const { kinds, levels: lv } = groups.get(rank);
+    if (!kinds.size) return null;
+    const monsters = [...kinds.values()];
     const agg = monsters.filter(d => d.aggressive).length;
     const rolls = RANK_LOOT_ROLLS[rank] || 1;
     return [rank, num(monsters.length), `${num(Math.min(...lv))}–${num(Math.max(...lv))}`,
@@ -207,18 +213,30 @@ export function monsterRankRows() {
 }
 
 /** Regions by the levels of the monsters that live there (lowest first). */
-export function regionRows() {
-  const z = new Map();
-  for (const id of ALL_MONSTER_IDS) {
-    const d = getNpc(id);
-    if (!d.attackable || !d.zone) continue;
-    const e = z.get(d.zone) || { lo: Infinity, hi: 0, n: 0, bosses: 0 };
-    e.lo = Math.min(e.lo, d.level); e.hi = Math.max(e.hi, d.level); e.n++;
-    z.set(d.zone, e);
+export function regionRows(game) {
+  const regions = new Map();
+  function include(name, count) {
+    const band = trainingBand({ name });
+    if (!band) return;
+    const row = regions.get(name) || { ...band, n: 0, bosses: 0 };
+    row.n += count;
+    regions.set(name, row);
   }
-  for (const id of ALL_BOSS_IDS) { const d = getNpc(id); if (z.has(d.zone)) z.get(d.zone).bosses++; }
-  return [...z].sort((a, b) => a[1].lo - b[1].lo || a[1].hi - b[1].hi)
-    .map(([name, e]) => [name, `${num(e.lo)}–${num(e.hi)}`, num(e.n), num(e.bosses)]);
+  if (game?.regionalMonsters) {
+    for (const [name, kinds] of game.regionalMonsters) include(name, kinds.size);
+  } else {
+    // Global search also works before the island is ready.
+    for (const id of ALL_MONSTER_IDS) {
+      const d = getNpc(id);
+      if (d.attackable) include(d.zone, 1);
+    }
+  }
+  for (const id of ALL_BOSS_IDS) {
+    const row = regions.get(getNpc(id).zone);
+    if (row) row.bosses++;
+  }
+  return [...regions].sort((a, b) => a[1].lo - b[1].lo || a[1].hi - b[1].hi)
+    .map(([name, e]) => [name, e.lo === e.hi ? num(e.lo) : `${num(e.lo)}–${num(e.hi)}`, num(e.n), num(e.bosses)]);
 }
 
 /** MRT stations. */
@@ -685,7 +703,7 @@ export const CHAPTERS = [
         body: [
           'Most species come in several **ranks**. Young and unranked monsters roll for loot once. From Wild onwards, higher ranks get more rolls. A range means an equal chance of either number of rolls. Champions have their own [[champions|reward rules]].',
           'Look for **Mythic** monsters in the Southern Islands, **Primordial** and **Eternal** monsters in the Shadow Rift, **Celestial** monsters in Temasek Ruins and **Divine** monsters in the Celestial Peaks.',
-          () => ({ table: { head: ['Rank', 'Monsters', 'Levels', 'Attack on sight', 'Loot rolls'], rows: monsterRankRows() } }),
+          game => ({ table: { head: ['Rank', 'Monsters', 'Levels', 'Attack on sight', 'Loot rolls'], rows: monsterRankRows(game) } }),
           'Open the Monster Codex (Journal → Awards) for habitats. You can see boss drops before your first fight. Defeat an ordinary monster once to reveal its drops.',
         ],
         see: ['champions', 'regions', 'codex-mastery'],
@@ -1455,11 +1473,24 @@ export const CHAPTERS = [
         id: 'regions', title: 'Regions',
         summary: 'Where monsters of each level live.',
         body: [
-          'The island spreads out from the starting towns: the old island in the north-west, the open world east and south of it, and the far regions beyond. The deeper you go, the stronger the monsters. Press **M** for the world map.',
-          () => ({ table: { head: ['Region', 'Monster levels', 'Kinds', 'Bosses'], rows: regionRows() } }),
+          'Press **M** and choose **Find training** to preview a place to fight at your level. Regular monsters follow the local range. The same species can be stronger elsewhere. Bosses have separate levels.',
+          game => ({ table: { head: ['Region', 'Monster levels', 'Kinds', 'Bosses'], rows: regionRows(game) } }),
           'The **Wilderness** pays more combat XP the deeper you go (see [[levels-xp]]).',
         ],
-        see: ['mrt', 'region-quests'],
+        see: ['mrt', 'region-quests', 'monsoon-trails'],
+      },
+      {
+        id: 'monsoon-trails', title: 'Monsoon Trails',
+        summary: 'Find the two gathering sites and the boss behind each collection.',
+        body: [
+          'Search **Resources** for an ingredient to see where to pick it. Each wild patch gives a flavouring for tea and a fibre for paper and pottery. Gardens and neighbourhood pantries supply fillings for kueh and spices for kopi.',
+          'Start with **Lalang straw** from a **Spearmint verge**. At Papermaking 53, press two straws and a paper reed into three sheets of Lalang fleck paper. At Crafting 84, use a chisel to make **Jetty Chime gauntlets** with two sheets, three more straws and an iron bar.',
+          'Two pieces in each collection can be made before the fight. Each victory over the listed boss gives one relic for the other designs. Fishers can also make a matching tackle box wherever a collection includes a quiver.',
+          'The first column gives the gathering skill level. Check **Boss Finder** for the fight and the Crafting guide for the workshop requirements.',
+          () => ({ table: { head: ['Gather', 'Wild patch', 'Garden or pantry', 'Boss', 'Relic'], rows: MONSOON_BOSSES.map(({ id, name }, i) =>
+            [num(MONSOON_COLLECTIONS[i].level), MONSOON_PATCHES[i * 2].name, MONSOON_PATCHES[i * 2 + 1].name, name, getItem('relic_' + id).name]) } }),
+        ],
+        see: ['regions', 'bosses', 'encyclopedia'],
       },
       {
         id: 'mrt', title: 'The MRT',
@@ -1694,8 +1725,8 @@ export const CHAPTER_BY_ID = Object.fromEntries(CHAPTERS.map((c) => [c.id, c]));
 const LINK_RE = /\[\[([a-z0-9-]+)(?:\|([^\]]+))?\]\]/g;
 
 /** An article's body with every worked-out block resolved. */
-export function articleBlocks(a) {
-  return (a?.body || []).map((b) => (typeof b === 'function' ? b() : b)).filter((b) => b != null);
+export function articleBlocks(a, game) {
+  return (a?.body || []).map((b) => (typeof b === 'function' ? b(game) : b)).filter((b) => b != null);
 }
 
 /** The article ids a piece of marked-up text links to. */

@@ -14,8 +14,13 @@ import { encounterSignatureDrops, fieldBossId } from '../src/data/fieldEncounter
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
 import { getItem } from '../src/data/items.js';
 import { CHAMPION_HP_MULT, normalMonsterDef } from '../src/game/npc.js';
+import { regionalMonster } from '../src/game/regionalLevels.js';
+import { trainingBand } from '../src/data/trainingBands.js';
+import { regionInfo } from '../src/game/regioninfo.js';
+import { regionPageHTML } from '../src/ui/regionui.js';
+import { lookupSub } from '../src/game/lookup.js';
 import {
-  CODEX_IDS, codexList, codexEntry, codexProgress, codexRegions, isDiscovered, discoveredCount, dropChances, nearestSpawn, chanceText,
+  CODEX_IDS, codexList, codexEntry, codexProgress, codexRegions, codexRegion, codexHabitats, isDiscovered, discoveredCount, dropChances, nearestSpawn, chanceText,
 } from '../src/game/codex.js';
 import { codexListHTML, codexListPage, codexRowHTML, codexEntryHTML, codexProgressHTML, defaultCodexState, monsterAtScreen, PAGE_SIZE } from '../src/ui/codexui.js';
 
@@ -43,7 +48,7 @@ test('the codex lists every monster and boss, each once', () => {
   // With no filters (Seen and unseen) the list holds them all, sorted by level.
   const ids = codexList(game, { ...defaultCodexState(), disc: 'all' });
   assert.equal(ids.length, all.size);
-  for (let i = 1; i < ids.length; i++) assert.ok(getNpc(ids[i - 1]).level <= getNpc(ids[i]).level, 'sorted by level');
+  for (let i = 1; i < ids.length; i++) assert.ok(regionalMonster(game, ids[i - 1]).level <= regionalMonster(game, ids[i]).level, 'sorted by level');
   // Every creature has somewhere it lives, and every region it names is listed.
   const regions = new Set(codexRegions(game));
   for (const id of ids) {
@@ -59,18 +64,64 @@ test('filters and sorts narrow the list', () => {
   const bosses = codexList(game, { type: 'boss' });
   assert.equal(bosses.length, ALL_BOSS_IDS.length);
   assert.ok(bosses.every((id) => getNpc(id).boss));
-  assert.ok(codexList(game, { type: 'champion' }).every((id) => !getNpc(id).boss && getNpc(id).level >= 3));
+  const champions = { type: 'champion' };
+  assert.ok(codexList(game, champions).every((id) => !getNpc(id).boss && regionalMonster(game, id, codexRegion(game, id, champions)).level >= 3));
   assert.deepEqual(new Set(codexList(game, { disc: 'seen' })), new Set(['chicken', 'goblin']));
   assert.equal(codexList(game, { disc: 'unseen' }).length, CODEX_IDS.length - 2);
   assert.deepEqual(codexList(game, { disc: 'seen', sort: 'kills' }), ['goblin', 'chicken']);
-  const mid = codexList(game, { minLevel: 50, maxLevel: 120 });
-  assert.ok(mid.length > 0 && mid.every((id) => getNpc(id).level >= 50 && getNpc(id).level <= 120));
+  const band = { minLevel: 50, maxLevel: 120 };
+  const mid = codexList(game, band).map(id => regionalMonster(game, id, codexRegion(game, id, band)).level);
+  assert.ok(mid.length > 0 && mid.every((level, i) => level >= 50 && level <= 120 && (!i || level >= mid[i - 1])));
   assert.ok(codexList(game, { race: 'undead' }).length > 0);
   const region = codexRegions(game)[0];
   assert.ok(codexList(game, { region }).every((id) => codexEntry(game, id).zones.includes(region)));
   assert.ok(codexList(game, { search: 'chick' }).includes('chicken'));
   const names = codexList(game, { sort: 'name' }).map((id) => getNpc(id).name);
   assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)));
+});
+
+test('a shared species uses the chosen habitat for its row, stats, loot, travel and Places page', () => {
+  const game = freshGame();
+  const homes = codexHabitats(game);
+  const [id, regions] = [...homes].find(([id, zs]) => zs.length > 1 && !getNpc(id).boss &&
+    regionalMonster(game, id, zs.at(-1)).level > regionalMonster(game, id, zs[0]).level);
+  game.kills[id] = 1;
+  const region = regions.at(-1), local = regionalMonster(game, id, region);
+  const level = local.level, text = level.toLocaleString('en-GB');
+  const filter = { minLevel: level, maxLevel: level };
+  assert.equal(codexEntry(game, id).region, regions[0]);
+  const progress = codexProgress(game);
+  assert.equal(progress.seen, 1);
+  assert.deepEqual(new Set(progress.regions.filter(r => r.seen).map(r => r.name)), new Set(regions));
+  assert.ok(lookupSub(game, { kind: 'monster', id }).includes(regions[0]));
+  assert.ok(codexList(game, filter).includes(id));
+  assert.ok(!codexList(game, { ...filter, region: regions[0] }).includes(id));
+  assert.ok(codexListHTML(game, { ...filter, region, shown: CODEX_IDS.length }).includes(`Lvl ${text} · ${region}`));
+  const e = codexEntry(game, id, region);
+  assert.equal(e.level, level);
+  assert.equal(e.life, normalMonsterDef(local, true).maxHp);
+  assert.deepEqual(e.drops, dropChances(local, game.jobClass));
+  assert.ok(codexEntryHTML(game, id, region).includes(`value="${region}" selected>Lvl ${text}`));
+  const spot = nearestSpawn(game, id, { region });
+  assert.equal(game.world.zoneAt(spot.x, spot.y).name, region);
+  assert.equal(game.npcs.find(n => n.npcId === id && n.spawnX === spot.x && n.spawnY === spot.y).def.level, level);
+  const page = regionInfo(game, region);
+  assert.equal(page.band, trainingBand(page.zone).label);
+  assert.ok(regionPageHTML(game, region).includes(`data-monster="${id}" data-habitat="${region}">${local.name} <small>${text}</small>`));
+});
+
+test('a named quest foe and a guardian never become new Codex homes or Go targets', () => {
+  const game = {
+    player: { x: 0, y: 0 },
+    world: { zoneAt: x => ({ name: x < 10 ? 'Kampong Glam' : 'Bukit Timah' }) },
+    npcs: [
+      { npcId: 'goblin', x: 1, y: 0, rqFoe: 'rq_chinatown' },
+      { npcId: 'goblin', x: 2, y: 0, loreGuard: 'Kampong Glam' },
+      { npcId: 'goblin', x: 10, y: 0 },
+    ],
+  };
+  assert.deepEqual(codexHabitats(game).get('goblin'), ['Bukit Timah']);
+  assert.equal(nearestSpawn(game, 'goblin').x, 10);
 });
 
 test('undiscovered entries hide drops and stats; a kill discovers them', () => {
@@ -135,11 +186,11 @@ test('the creature portrait uses its habitat painting while undiscovered creatur
 
 test('stats shown match the definition, in the scaled numbers the game uses', () => {
   const game = freshGame();
-  const big = CODEX_IDS.find((id) => !getNpc(id).boss && getNpc(id).level > 500);
+  const big = CODEX_IDS.find((id) => !getNpc(id).boss && regionalMonster(game, id).level > 500);
   const boss = ALL_BOSS_IDS.find((id) => BOSS_ABILITIES[id] && SIGNATURE_CLASS[id]);
   for (const id of ['chicken', big, boss]) {
     game.kills[id] = 1;
-    const base = getNpc(id), d = normalMonsterDef(base, true), e = codexEntry(game, id);
+    const base = regionalMonster(game, id), d = normalMonsterDef(base, true), e = codexEntry(game, id);
     assert.equal(e.life, d.maxHp, `${id} life is the on-screen life`);
     if (id === big) assert.equal(e.championLife, Math.round(base.maxHp * CHAMPION_HP_MULT));
     assert.equal(e.attack, d.attack);
@@ -150,7 +201,8 @@ test('stats shown match the definition, in the scaled numbers the game uses', ()
     const html = codexEntryHTML(game, id);
     assert.ok(html.includes(d.maxHp.toLocaleString('en-GB')) || html.includes(String(d.maxHp)), `${id} page shows its life`);
   }
-  assert.ok(getNpc(big).hpScale > 1 && Math.abs(getNpc(big).hpScale - hpScaleFor(getNpc(big).level)) < 1e-9);
+  const huge = regionalMonster(game, big);
+  assert.ok(huge.hpScale > 1 && Math.abs(huge.hpScale - hpScaleFor(huge.level)) < 1e-9);
   assert.ok(codexEntryHTML(game, big).includes('Numbers ×1/'), 'a big monster says its numbers are scaled');
   // A boss shows its signature weapon, move and ground attacks.
   const e = codexEntry(game, boss);
@@ -207,7 +259,7 @@ test('the transparent Drowned Admiral thumbnail loads lazily as an undiscovered 
 
 test('discovered monsters show one conditional champion roll and compare every style reward', () => {
   const game = freshGame();
-  const id = 'goblin', def = getNpc(id);
+  const id = 'goblin', def = regionalMonster(game, id);
   assert.equal(codexEntry(game, id).championDrops, undefined);
   assert.doesNotMatch(codexEntryHTML(game, id), /Champion gear/);
   game.kills[id] = 1;

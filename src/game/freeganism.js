@@ -1,4 +1,4 @@
-import { RECLAIM_SITES } from '../data/freeganism.js';
+import { BASE_RECLAIM_SITES } from '../data/freeganism.js';
 import { TERRAIN } from '../data/world.js';
 import { districtSceneryTiles } from '../render/districtscenery.js';
 import { placementStep } from './bakedPlacements.js';
@@ -13,7 +13,7 @@ export function installReclaimSites({ world, foodCounters, npcs }, approaches) {
   const step = placementStep(world, 'reclaimSites');
   const placed = [];
   let reserved;
-  for (const site of RECLAIM_SITES) for (const [ax, ay] of site.sites) {
+  for (const site of BASE_RECLAIM_SITES) for (const [ax, ay] of site.sites) {
     const best = step.pick(() => findRack(site, ax, ay));
     if (best) placed.push(world.addObject(site.objId, best.x, best.y, { wasWalkable: true }));
   }

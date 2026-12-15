@@ -13,7 +13,9 @@ import { EventBus } from '../core/events.js';
 import { gameNow } from '../core/loop-controller.js';
 import { impactCue } from '../audio/impactProfile.js';
 import { goldenMult, goldenSkills, GOLDEN_HOUR_XP } from '../data/skillhours.js';
-import { buildWorld, TERRAIN, zoneLevel } from '../data/world.js';
+import { buildWorld, TERRAIN } from '../data/world.js';
+import { trainingBand } from '../data/trainingBands.js';
+import { bestSpotsFor, installRegionalLevels } from './regionalLevels.js';
 import { geographicWorld, geographicTile, legacyTile, PORT_SITES } from '../data/worldlayout.js';
 import { buildRelief, setActiveRelief, tileLift } from './relief.js';
 import { arrangeMining } from '../data/miningLayout.js';
@@ -119,7 +121,7 @@ import { Tinkering } from './tinkering.js';
 import * as Ench from './enchanting.js';
 import { placeIslandSites } from './islandlife.js';
 import { tickIslandAuto } from './islandAuto.js';
-import { moveRiverClayToBank, placeHarvestExpansion, placeIslandTrades, placeSupplementalIslandTrades, resolveForage } from './islandTrades.js';
+import { installMonsoonTrades, moveRiverClayToBank, placeHarvestExpansion, placeIslandTrades, placeSupplementalIslandTrades, resolveForage } from './islandTrades.js';
 import { HawkerStall } from './hawkerstall.js';
 import { OrchidHouse } from './orchids.js';
 import { WauKites } from './wau.js';
@@ -130,7 +132,7 @@ import { autosave, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
 import { getShop } from '../data/shops.js';
 import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
-import { RARE_DROP_TABLE, rollRankLoot, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS, stretchLevel } from '../data/npcs.js';
+import { RARE_DROP_TABLE, rollRankLoot, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS } from '../data/npcs.js';
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js';
 import { tickBossMechanics, mechAbilityUsed, mechAutoFight, inHazard } from './bossmech.js';
@@ -930,6 +932,8 @@ export class Game extends GameFields {
     installRegionalHunts(this, { expansion: true });
     installHeritageTowns(this);
     reduceMonsterDensity(this);
+    installMonsoonTrades(this);
+    installRegionalLevels(this);
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);
   }
@@ -2622,7 +2626,7 @@ export class Game extends GameFields {
     if (!this.player.alive) return false;
     const targets = this.npcs.filter((n) => n.attackable && !n.temporary && !n.ally
       && (!npcId || n.npcId === npcId) && (!family || n.def.family === family)
-      && (!zone || this.world.zoneAt(n.x, n.y)?.name === zone));
+      && (!zone || (n._homeProfile?.zone ?? this.world.zoneAt(n.x, n.y)?.name) === zone));
     const trip = planTravel(this, targets, { range: this.attackRange() });
     if (trip) return this.goToNpc(trip.goal, trip);
     this.msg("I can't find a safe route to that hunt.", 'system');
@@ -5541,15 +5545,19 @@ export class Game extends GameFields {
   ensureBounties(today = dayKey()) {
     const b = this.bounties;
     if (b.day === today && b.list.length) return false;
-    const seen = new Map();
-    for (const n of this.npcs) {
-      if (n.def.attackable && !n.def.boss && !n.temporary && !seen.has(n.npcId)) {
-        const d = n.def.champion ? getNpc(n.npcId) : n.def;
-        seen.set(n.npcId, { id: n.npcId, name: d.name, level: d.level || 1, zone: d.zone });
+    const seen = new Map(), fight = this.fightLevel();
+    // A species may live at several levels. Offer its closest suitable
+    // population, even when the first one placed was much stronger.
+    for (const [zone, monsters] of this.regionalMonsters) {
+      for (const [id, d] of monsters) {
+        const old = seen.get(id);
+        if (!old || Math.abs(d.level - fight) < Math.abs(old.level - fight)) {
+          seen.set(id, { id, name: d.name, level: d.level, zone });
+        }
       }
     }
     b.day = today;
-    b.list = makeBounties(today, this.fightLevel(), [...seen.values()]);
+    b.list = makeBounties(today, fight, [...seen.values()]);
     if (b.lastFull && b.lastFull !== prevDayKey(today) && b.lastFull !== today) b.streak = 0;   // missed a day
     this.bus.emit('bounties');
     return true;
@@ -5560,6 +5568,9 @@ export class Game extends GameFields {
     let changed = false;
     for (const t of b.list) {
       if (t.done || t.id !== npc.npcId) continue;
+      // A cheaper population of the same species cannot pay the higher
+      // bounty. Keep old boards usable if their former habitat is gone.
+      if (this.regionalMonsters.get(t.zone)?.has(t.id) && npc._homeProfile?.zone !== t.zone) continue;
       t.have++;
       changed = true;
       if (t.have >= t.need) {
@@ -5685,9 +5696,10 @@ export class Game extends GameFields {
         this.msg('You enter the Wilderness: combat XP rises the deeper you go (up to x6), but fight or flee!', 'combat');
       } else if (!back) {
         // Regions with a level band say so, on the scale their monsters show.
-        const rec = zoneLevel(z);
-        this.msg(rec ? `You enter ${name} (monsters level ${rec}+).` : `You enter ${name}.`, 'system');
-        this.cine.enterRegion(name, { sub: rec ? `Monsters level ${rec}+` : '', levels: rec ? `Monsters level ${rec}\u2013${stretchLevel(z.hi || z.lo)}` : '' });
+        const band = trainingBand(z);
+        const levels = band ? 'Monsters level ' + band.label : '';
+        this.msg(band ? `You enter ${name} (monsters level ${band.label}).` : `You enter ${name}.`, 'system');
+        this.cine.enterRegion(name, { sub: levels, levels });
       }
     }
     if (lvl !== this.wildLevel) this.bus.emit('xpbonus');
@@ -7699,10 +7711,10 @@ export class Game extends GameFields {
   /** On a quest or Slayer hunt with none of its monsters within reach: go to
    *  the nearest one anywhere on the map (by MRT when that's quicker). */
   _autoHeadToQuestHunt() {
-    const here = this.playerTile();
+    const here = this.playerTile(), cl = this.fightLevel();
     const inWild = !!this.world.zoneAt(here.x, here.y)?.wilderness;
     const best = this._npcIndex.sync().nearest(here.x, here.y, (n) => {
-      if (!n.alive || !n.attackable || n.def.boss || n.temporary || n.ally || n.def.fixed) return false;
+      if (!n.alive || !n.attackable || n.def.boss || n.temporary || n.ally || n.def.fixed || this._farAbove(n, cl)) return false;
       if (this._questTarget && n.npcId !== this._questTarget) return false;
       if (this._questFamily && n.def.family !== this._questFamily) return false;
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) return false;
@@ -7721,8 +7733,13 @@ export class Game extends GameFields {
     const inWild = !!this.world.zoneAt(p.x, p.y)?.wilderness;
     const lo = this._autoBandLo(inWild);
     if (lo <= 1) return false;
-    const best = this._npcIndex.sync().nearest(p.x, p.y, (n) => {
-      if (!n.alive || !n.attackable || n.def.boss || n.champion || n.temporary || n.ally || n.def.fixed) return false;
+    // Keep training in the recommended district while it still has a viable
+    // pack. Explicit hunts and Wilderness trips keep their own destination.
+    const preferred = !this.autoCfg.target && !inWild && bestSpotsFor(this, cl, 1)[0];
+    const index = this._npcIndex.sync();
+    const find = region => index.nearest(p.x, p.y, (n) => {
+      if (region && n.def.zone !== region) return false;
+      if (!n.alive || !n.attackable || n.def.boss || n.champion || n.temporary || n.ally || n.def.fixed || n.rqFoe || n.loreGuard || n.wave) return false;
       if (this.autoCfg.target && n.npcId !== this.autoCfg.target) return false;
       const lvl = n.def.level || 1;
       if (lvl < lo || lvl > cl + 20 || this._farAbove(n, cl)) return false;
@@ -7731,6 +7748,7 @@ export class Game extends GameFields {
       if ((!inWild && zone?.wilderness) || deadlyZone(this, zone)) return false;
       return !this._autoNearDanger(n.x, n.y);
     });
+    const best = (preferred && find(preferred.region)) || find();
     if (!best) return false;
     const t = this._nearestFree(best.x, best.y);
     if (!t || !this.travelToTile(t)) { this._autoSkip.set(best.entityId, this.tickCount + 100); return false; }
@@ -9714,8 +9732,11 @@ export class Game extends GameFields {
         : g.family ? (n) => !n.def.boss && n.def.family === g.family
         : (n) => !n.def.boss && (n.def.level || 1) <= cl + 5;
       const targets = chosen ? [g.npc] : this.npcs.filter((n) => n.alive && n.attackable && !n.temporary && fits(n));
-      const trip = planTravel(this, chosen || inWild ? targets : targets.filter((n) => !this.world.zoneAt(n.x, n.y)?.wilderness),
-        { range: this.attackRange() });
+      const reachable = chosen || inWild ? targets : targets.filter(n => !this.world.zoneAt(n.x, n.y)?.wilderness);
+      // A quest may name a species with several homes. Pick a fightable
+      // population before a closer, much stronger one across the border.
+      const suitable = !chosen && g.kind === 'hunt' && reachable.filter(n => !this._farAbove(n, cl));
+      const trip = planTravel(this, suitable?.length ? suitable : reachable, { range: this.attackRange() });
       if (trip) {
         this._questTarget = g.target || null;
         this._questFamily = g.family || null;

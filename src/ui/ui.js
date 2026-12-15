@@ -552,7 +552,7 @@ export class UI {
     }
     const targetPortrait = this.el.bossBar?.querySelector?.('#boss-bar-target-portrait');
     targetPortrait?.addEventListener('click', () => {
-      if (this._targetPortraitFor) this.openBestiary(this._targetPortraitFor.npcId);
+      if (this._targetPortraitFor) this.openBestiary(this._targetPortraitFor.npcId, this._targetPortraitFor.def.zone);
     });
     for (const button of this.el.bossBar?.querySelectorAll?.('.bb-debuffs') || []) {
       button.addEventListener('click', () => {
@@ -1196,7 +1196,7 @@ export class UI {
     if (next && !starter && !(mainId && goal.quest === g.primaryQuestId)) add(`next:${goal.key}`, `Next step · ${goal.title}`, next);
     for (const t of (g.bounties?.list || []).filter((x) => !x.done)) {
       add(`bounty:${t.id}`, `Bounty · ${t.name}`, () => objectiveRowHTML({ ic: 'trk-bounty', art: glyphArtHTML('ui-bounty', '&#9733;', 24), name: t.name, progress: `${Number(t.have) || 0}/${Number(t.need) || 0}`,
-        after: this._trkPointer((n) => n.npcId === t.id, `id:${t.id}`) }), () => g.goToHunt({ npcId: t.id, zone: t.zone }), t.have);
+        after: this._trkPointer((n) => n.npcId === t.id && (!t.zone || n._homeProfile?.zone === t.zone), `id:${t.id}:${t.zone}`) }), () => g.goToHunt({ npcId: t.id, zone: t.zone }), t.have);
     }
     rows.push(...contractTrackerRows(this, { withObjectives: true }), ...lifeTrackObjectives(this));
 
@@ -6201,7 +6201,7 @@ export class UI {
    *  with an npc id it opens straight on that creature's entry. */
   openFirstJourney() { openFirstJourney(this); }
 
-  openBestiary(id = null) { openCodex(this, id); }
+  openBestiary(id = null, region) { openCodex(this, id, { region }); }
 
   /** Right-click a monster to examine it or a fishing spot for casting options. */
   worldRightClick(x, y) {
@@ -6222,7 +6222,7 @@ export class UI {
       return;
     }
     this.showContextMenu(r.left + x, r.top + y, [
-      { label: 'Examine', target: n.name, fn: () => { game.msg(n.def.examine || n.name, 'system'); this.openBestiary(n.npcId); } },
+      { label: 'Examine', target: n.name, fn: () => { game.msg(n.def.examine || n.name, 'system'); this.openBestiary(n.npcId, n.def.zone); } },
     ]);
   }
 

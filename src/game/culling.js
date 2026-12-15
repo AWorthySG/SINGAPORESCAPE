@@ -32,6 +32,7 @@ import { getItem } from '../data/items.js';
 import { raceOf, RACES } from '../data/races.js';
 import { combatDropChance, rewardLevel } from '../data/combatDrops.js';
 import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
+import { trainingBand } from '../data/trainingBands.js';
 import { dayKey, seeded } from './bounty.js';
 import { CODEX_IDS } from './codex.js';
 
@@ -331,18 +332,17 @@ export function makeContracts(day, level, pool) {
 }
 
 /** The harmless species living in the world outside the Wilderness, each in
- *  its safest region (the one with the weakest strongest monsters; the
- *  starter regions have no level range and count as safest). */
+ *  the region with the lowest upper limit for ordinary monsters. */
 export function contractPool(game) {
   const seen = new Map();
   for (const n of game.npcs || []) {
     if (!isHarmless(n) || !CODEX_SET.has(n.npcId)) continue;
     const z = game.world?.zoneAt?.(n.spawnX ?? n.x, n.spawnY ?? n.y);
     if (!z || z.wilderness) continue;
-    const old = seen.get(n.npcId), hi = z.hi || 0;
+    const old = seen.get(n.npcId), hi = trainingBand(z)?.hi || z.hi || 0;
     if (old && old.zoneHi <= hi) continue;
     const d = getNpc(n.npcId);
-    seen.set(n.npcId, { id: n.npcId, name: d.name, level: d.level || 1, zone: z.name, zoneHi: hi });
+    seen.set(n.npcId, { id: n.npcId, name: d.name, level: n.def.level || 1, zone: z.name, zoneHi: hi });
   }
   return [...seen.values()];
 }

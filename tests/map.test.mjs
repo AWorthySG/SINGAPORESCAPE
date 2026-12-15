@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { TERRAIN, buildWorld, zoneLevel, MRT_CLEAR } from '../src/data/world.js';
-import { ALL_BOSS_IDS, NPCS, stretchLevel } from '../src/data/npcs.js';
+import { trainingBand } from '../src/data/trainingBands.js';
+import { ALL_BOSS_IDS, NPCS } from '../src/data/npcs.js';
 import { STATIONS, STATION_BY_ID, MRT_FARE } from '../src/data/transport.js';
 
 function fakeStorage() {
@@ -180,23 +181,14 @@ test('you can ride out from a station while something attacks you, but not from 
 
 test('danger signs and region levels use the scale monsters display', () => {
   const w = buildWorld();
-  const signs = w.objects.filter((o) => o.objId === 'sign' && /lvl \d+\+/.test(o.sign || ''));
+  const signs = w.objects.filter((o) => o.objId === 'sign' && /lvl \d+–\d+/.test(o.sign || ''));
   assert.ok(signs.length >= 6);
   for (const sign of signs) {
     const z = w.zones.find((zz) => sign.sign.includes(zz.name + ':'));
     assert.ok(z, `${sign.sign} names a region`);
     const L = zoneLevel(z);
-    assert.equal(L, stretchLevel(z.lo));
-    assert.ok(sign.sign.endsWith(`lvl ${L}+`), `${sign.sign} quotes ${L}`);
-  }
-  // The level quoted is what you meet: nearly all of the region's monsters are at
-  // or above it, and the weaker ones aren't far above it either.
-  for (const z of w.zones.filter((zz) => zz.lo)) {
-    const L = zoneLevel(z);
-    const lv = w.npcSpawns.filter((s) => s.x >= z.x0 && s.x <= z.x1 && s.y >= z.y0 && s.y <= z.y1 && NPCS[s.npcId]?.attackable && !NPCS[s.npcId].boss)
-      .map((s) => NPCS[s.npcId].level).sort((a, b) => a - b);
-    const low = lv[Math.floor(lv.length * 0.05)];
-    assert.ok(low >= L && low <= L * 1.5, `${z.name}: quoted ${L}+, weakest monsters ${low}`);
+    assert.equal(L, trainingBand(z).lo);
+    assert.ok(sign.sign.endsWith(`lvl ${trainingBand(z).label}`), sign.sign);
   }
   // Walking in says so too.
   const game = newGame();
@@ -206,5 +198,5 @@ test('danger signs and region levels use the scale monsters display', () => {
   game.inventory.add('coins', 100);
   game.travelTo('temasek');
   const L = zoneLevel(game.world.zones.find((z) => z.name === 'Temasek Ruins'));
-  assert.ok(msgs.some((m) => m.includes(`monsters level ${L}+`)), msgs.join(' / '));
+  assert.ok(msgs.some((m) => m.includes(`monsters level ${L}–3700`)), msgs.join(' / '));
 });

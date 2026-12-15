@@ -1210,7 +1210,7 @@ for (const { objId, sites, ...patch } of FORAGE_PATCHES) {
 }
 for (const { objId, sites, ...bed } of COMMUNITY_GARDENS) {
   OBJECTS[objId] = { ...bed, type: 'garden', skill: 'farming', verb: 'Harvest', emoji: '🪴', blocking: false,
-    examine: 'Tend this shared garden for a share of both crops. It grows back after eight harvests.' };
+    examine: bed.examine || 'Tend this shared garden for a share of both crops. It grows back after eight harvests.' };
 }
 for (const { objId, sites, ...seam } of TRADE_MINERALS) {
   OBJECTS[objId] = { ...OBJECTS.clay_rock, ...seam, label: seam.name.split(' ').slice(0, -1).join(' '),

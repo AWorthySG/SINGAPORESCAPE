@@ -8,6 +8,7 @@
 import { TICK_MS } from '../config.js';
 import { HOLD_END, STRIKE_AT, WIND_END, seg, smooth, swingBeats, travelPhase } from './motionkit.js';
 import { bossBrace, bossRecoil, bossRelease, lionTell } from './creatureanim.js';
+import { MONSOON_PIVOTS } from './monsoonRigs.js';
 
 const ease = (x) => 1 - (1 - x) * (1 - x);
 // Wind-up, strike, hold and recovery of an attack swing (attackK runs 0..1),
@@ -244,8 +245,31 @@ export function carryCreatureJoint(state, i, value) {
   return posed;
 }
 
+// The Monsoon bosses have their own painted joints, with the movement of
+// their species for feet and fins. The spread wings face opposite ways.
+const monsoonParts = {
+  ...PLANS.quad, ...PLANS.biped, ...PLANS.crawl, ...PLANS.swim, ...PLANS.boss,
+  wing_far: { swing: (t, o) => -.33 * wingBeat(t, o, .013) },
+  wing_near: { swing: (t, o) => .33 * wingBeat(t, o, .013) },
+  crest: { swing: sway(.07, .004, 1, .08) },
+  collar: { swing: sway(.025, .003, 1, .04) },
+};
+const monsoonBody = {
+  casuarina_coil: 'slither', cable_devourer: 'slither', censer_wyrm: 'slither', zenith_long: 'slither',
+  sundial_bloom: 'plant', laksa_leaf_oracle: 'plant', sunken_sapphire: 'swim',
+};
+const monsoonAmplitude = {
+  drydock_colossus: { tail: .3 }, // crane tower
+  pearl_pincer: { limb: .75 }, coral_outrigger: { limb: .75 },
+  glasshouse_basilisk: { tail: .6 }, iron_dune_jackal: { tail: .7 },
+};
+
 // --- measured from the sheets (tools: cut, fit against the assembled picture, bake) ---
 const RIG_DATA = {
+  ...Object.fromEntries(Object.entries(MONSOON_PIVOTS).map(([id, piv]) => [id, {
+    plan: 'boss', fit: 1, ground: 632 / 640, body: monsoonBody[id], amp: monsoonAmplitude[id],
+    acting: monsoonParts, order: Object.keys(piv), piv,
+  }])),
   imp: { plan: 'biped', kind: 'species', fit: 0.793,
     order: ['tail', 'cape', 'arm_far', 'leg_far', 'leg_near', 'body', 'head', 'arm_near'],
     piv: { body: [0.5334, 0.5476], head: [0.5456, 0.5207], cape: [0.4594, 0.4612], arm_near: [0.541, 0.5501], leg_near: [0.3784, 0.6442], leg_far: [0.5272, 0.6715], arm_far: [0.5072, 0.5161], tail: [0.5615, 0.4552], head_attack: [0.5456, 0.5207] } },
