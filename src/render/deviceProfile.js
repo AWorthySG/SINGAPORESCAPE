@@ -33,6 +33,26 @@ export function lowMemoryDevice(win) {
   try { return phoneDevice(win); } catch { return false; }
 }
 
+// Signs that a device will struggle with full detail, for Automatic graphics'
+// first launch (autoStart.js). Only Chrome says how much memory and how many
+// cores a phone has. A phone with 2 GB or less is an entry-level one (two
+// signs); one short of memory (lowMemoryDevice) with four cores or fewer is
+// an older one (one sign). Most phones report 4 GB and eight cores whatever
+// their speed, and Safari reports neither, so the benchmark decides those.
+// Data Saver asks for a lighter visit on any device (one sign).
+export function slowDeviceHints(win) {
+  const nav = win?.navigator;
+  if (!nav) return 0;
+  let signs = nav.connection?.saveData ? 1 : 0;
+  let phone = false;
+  try { phone = !!win.screen && typeof win.matchMedia === 'function' && phoneDevice(win); } catch { /* no screen */ }
+  const memory = nav.deviceMemory;
+  if (!phone || !(typeof memory === 'number' && memory > 0) || !lowMemoryDevice(win)) return signs;
+  if (memory <= 2) signs += 2;
+  else if (nav.hardwareConcurrency > 0 && nav.hardwareConcurrency <= 4) signs++;
+  return signs;
+}
+
 // Browsers have no definitive laptop flag. A real battery reading is a
 // stronger signal than screen dimensions, especially with an external monitor.
 export async function computerType(win) {

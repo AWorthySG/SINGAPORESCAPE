@@ -2,7 +2,8 @@ import { TILE } from '../config.js';
 import { DEPTH_TILT, angleTilt, relV, rowScaleRel } from './projection.js';
 import { creatureCastArt, creatureFloats, heroCastArt, worldArtBox, worldArtMax, SHADOW_RGB } from './sprites.js';
 import { clamp01, smooth } from './motionkit.js';
-import { bakeBudget } from './governor.js';
+import { HitchFilter, bakeBudget } from './governor.js';
+import { autoLean } from './phonePerformance.js';
 import { foliageKind, foliageOffset } from './foliage.js';
 import { tileLift } from '../game/relief.js';
 import { worldCutout } from './worldcutout.js';
@@ -54,8 +55,9 @@ function groundFxSize(need, have, max) {
   return Math.min(max, Math.ceil(need / GROUND_FX_SIZE_STEP) * GROUND_FX_SIZE_STEP);
 }
 
+// Automatic's flat step (phonePerformance.js autoLean) draws flat like Low.
 export function depthRequested(game) {
-  return !!game && !game.lowFx && game.depthView !== false;
+  return !!game && !game.lowFx && game.depthView !== false && !autoLean(game);
 }
 
 /** The tilt the view should have now: 0 (flat) when the setting is off, in
@@ -81,9 +83,11 @@ export function depthTarget(game, cam = game?.camera, canDraw = typeof document 
  * with only a line in the chat log to say so.
  *
  * Now it watches the frames themselves while tilted:
- *  - a hitch (a frame over HITCH_MS) is left out, and so is everything for
- *    GRACE_MS after you jump somewhere or a boss makes its entrance (the
- *    count so far is kept, so a device slow all the time still gets there);
+ *  - a hitch (a frame over HITCH_MS among quick ones) is left out, and so is
+ *    everything for GRACE_MS after you jump somewhere or a boss makes its
+ *    entrance (the count so far is kept, so a device slow all the time still
+ *    gets there). Frames over HITCH_MS that keep coming are a slow device,
+ *    not hitches: they count (governor.js HitchFilter);
  *  - it pauses only once frames average slower than SLOW_MS (under ~25fps)
  *    with the extras already trimmed, for GIVE_UP_MS on end; frames back
  *    under QUICK_MS reset that count, in between it holds (hysteresis);
@@ -114,6 +118,7 @@ export class DepthGuard {
     this.told = false;     // the note shown (once a visit)
     this._play = null; this._zone = null; this._px = null; this._py = null; this._intro = false;
     this._batteryFrameRate = false;
+    this._hitches = new HitchFilter(HITCH_MS);
   }
 
   /** Something that hitches the frames for a while (a jump, a boss's entrance):
@@ -143,7 +148,8 @@ export class DepthGuard {
     if (this._zone !== null && zone !== this._zone) this.hold();
     if (intro && !this._intro) this.hold(GRACE_MS + 3000);
     this._px = p ? p.x : null; this._py = p ? p.y : null; this._zone = zone; this._intro = intro;
-    if (dt > HITCH_MS) return null;   // a hitch (a picture arriving, a bake): no verdict from it
+    if (this._hitches.hitch(dt)) return null;   // a hitch (a picture arriving, a bake): no verdict from it
+    dt = Math.min(dt, 4 * HITCH_MS);   // a long frame that counts can't swing the average alone
     if (this.grace > 0) { this.grace -= dt; return null; }
     if (!depthRequested(game)) {
       this.slowMs = 0; this.avg = 0; this.quickMs = 0; this.flatAvg = 0;
@@ -286,7 +292,10 @@ export class DepthView {
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     // WebGL paints the terrain below this layer. Clear last frame's decals
     // before clipping so the reused canvas contains only this frame's effects.
+    // Its version tells IslandGround a new layer is ready to upload: once
+    // each time it is painted, never again for the same picture.
     if (transparent) g.clearRect(0, 0, width / G, height / G);
+    this.buf.layerVersion = (this.buf.layerVersion || 0) + 1;
     // Nothing outside the trapezoid is ever copied to the screen: don't paint it.
     const hb = pj.scx / pj.sBot + 4;
     g.save(); this._clip = true;

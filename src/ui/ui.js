@@ -5604,7 +5604,8 @@ export class UI {
     this._pushCleanup?.();
     this._pushCleanup = mountAwayPush(this, group, index);
     // The tilted 2.5D camera (render/depthview.js). Its label says when it is
-    // not showing although on: paused to keep a slow moment smooth, or Low graphics.
+    // not showing although on: paused to keep a slow moment smooth, flat in
+    // Automatic's lean step (phonePerformance.js autoLean), or Low graphics.
     // A tap while paused turns it back on (and keeps it on for the visit).
     depthRow = row('Depth view', () => depthEnabled() && !this.game.depthPaused, () => {
       const game = this.game;
@@ -5624,7 +5625,8 @@ export class UI {
         const g = this.game;
         lbl.textContent = !depthEnabled() ? 'Depth view'
           : g.lowFx ? 'Depth view (flat in this profile)'
-            : g.depthPaused ? 'Depth view (paused to keep things smooth)' : 'Depth view';
+            : g.depthPaused ? 'Depth view (paused to keep things smooth)'
+              : g.graphicsProfile === 'automatic' && g.autoRenderStep >= 2 ? 'Depth view (flat to keep things smooth)' : 'Depth view';
       };
     }
     // How far the depth view's camera leans back (render/projection.js): three

@@ -335,13 +335,21 @@ export class IslandGround {
     const { gl, overlay, canvas: output } = this;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
+    // Upload the ground-effects layer only when it was painted again since the
+    // last upload (DepthView.begin counts each painting in layerVersion). A
+    // canvas without a version is uploaded every time, as before.
+    const version = canvas.layerVersion;
     if (this.textureWidth !== canvas.width || this.textureHeight !== canvas.height) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
       this.textureWidth = canvas.width;
       this.textureHeight = canvas.height;
-    } else {
+      this.overlayUploads = (this.overlayUploads || 0) + 1;
+    } else if (version === undefined || version !== this._overlayVersion || canvas !== this._overlaySource) {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      this.overlayUploads = (this.overlayUploads || 0) + 1;
     }
+    this._overlayVersion = version;
+    this._overlaySource = canvas;
     gl.useProgram(overlay.program);
     gl.uniform1i(overlay.Decals, 0);
     gl.uniform2f(overlay.ToScreen, W / (D * output.width), H / (D * output.height));

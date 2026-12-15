@@ -38,7 +38,7 @@ import { installLinks } from './ui/links.js';
 import { handleGameShortcut, keyboardBlocked } from './ui/keyboard.js';
 import { FxGovernor, judgeFrames } from './render/governor.js';
 import { depthRequested } from './render/depthview.js';
-import { applyGraphics, initialGraphics, GRAPHICS_KEY, PhonePacing, worldRate } from './render/phonePerformance.js';
+import { applyGraphics, autoLean, initialGraphics, GRAPHICS_KEY, PhonePacing, worldRate } from './render/phonePerformance.js';
 import { DesktopFrames, desktopOptions, saveDesktopOptions } from './render/desktopPerformance.js';
 import { computerType, deviceProfile, phoneDevice } from './render/deviceProfile.js';
 import { showDesktopPerformance } from './ui/deskPerformance.js';
@@ -345,6 +345,8 @@ function sceneScale() {
   const preset = game.graphicsProfile;
   const factor = preset === 'battery' ? .85 : preset === 'balanced' ? .9
     : preset === 'automatic' && game.autoRenderStep >= 2 ? game.autoResolution : 1;
+  // Automatic lowers resolution only once its view is flat and lean (phonePerformance.js).
+  governor.lockScale(preset === 'automatic' && !autoLean(game));
   return Math.min(factor, governor.scale);
 }
 setTrim(governor.setDepthView(wantsDepthView()));
@@ -352,6 +354,7 @@ setTrim(governor.setDepthView(wantsDepthView()));
 // Resize handling with device-pixel-ratio scaling for crisp rendering, within
 // a pixel budget (resolution.js). `autoScale` adapts if frames keep running slow.
 let autoScale = sceneScale();
+let leanCanvas = false;   // Automatic's flat step caps the canvas at 1x, as Low does
 let sceneNeedsRedraw = true;
 let viewportChanged = false;
 let lastBackdrop = false;
@@ -446,7 +449,8 @@ if (desktop) {
 function resize() {
   viewportChanged = false;
   const w = window.innerWidth, h = window.innerHeight;
-  const dpr = canvasDpr({ deviceDpr: window.devicePixelRatio, w, h, lowFx: game.lowFx, scale: autoScale,
+  leanCanvas = autoLean(game);
+  const dpr = canvasDpr({ deviceDpr: window.devicePixelRatio, w, h, lowFx: game.lowFx || leanCanvas, scale: autoScale,
     ultra: game.graphicsProfile === 'ultra', desktopQuality: game.desktopDisplay?.quality });
   const width = Math.floor(w * dpr), height = Math.floor(h * dpr);
   if (canvas.width !== width) canvas.width = width;
@@ -606,7 +610,7 @@ function frame(gameTime, dt, elapsed, stamp) {
     setTrim(governor.setDepthView(wantsDepthView()));
     // Apply a quality change just before drawing, so reallocating the canvas
     // never clears the frame the player is about to see.
-    if (viewportChanged || autoScale !== sceneScale()) {
+    if (viewportChanged || autoScale !== sceneScale() || leanCanvas !== autoLean(game)) {
       autoScale = sceneScale();
       resize();
     }

@@ -116,6 +116,7 @@ import { ISLAND_WATER_DROP } from './island-mesh.js';
 import { drawGroundMarks } from './groundmarks.js';
 import { drawWarmthAreas } from './firewarmth.js';   // the warm glow round each fire
 import { bakeBudget } from './governor.js';
+import { autoLean } from './phonePerformance.js';
 
 // Gathering actions that show a progress ring over the node, and its colour.
 const GATHER_RING = { woodcut: '#4fa04f', mine: '#8a8fa0', fish: '#3a8fd8', hunt: '#d08a3a' };
@@ -1224,7 +1225,11 @@ export class Renderer {
       this.amb.drawStanding(ctx, visObjs, ox, oy, timeMs, pj);   // the cats and town birds, upright (not warped with the ground)
     }
     this.clearance.begin(dpr, svw, svh);
-    const accelerated = island && !game.desktopEco && game.graphicsProfile !== 'battery';
+    // Automatic's flat step (phonePerformance.js) draws like Low: no WebGL
+    // sprite or spark batches (each costs a copy back to this canvas) and the
+    // plain day and night wash for the light pass.
+    const lean = autoLean(game);
+    const accelerated = island && !game.desktopEco && game.graphicsProfile !== 'battery' && !lean;
     const sprites = accelerated
       ? this.island.beginSprites?.(ctx, near.length >= 6 || drawables.length >= 24 || game.particles?.length >= 24) : null;
     queue.paint(firstScenery, endScenery, this._sceneryBox.orderDirty, ctx, pj, oy, sprites, this._rimSeen?.size || 0);
@@ -1249,7 +1254,7 @@ export class Renderer {
     const mood = this.atmos.crisp(this.atmos.mood, dayPhase, wx.gloom);
     const effects = accelerated && !game.lowFx ? this.island.effects : null;
     this.island.effects?.begin(!!(effects && game.experimentalWebGPU));
-    if (game.lowFx || !this.lights.ok || !this.lights.draw(ctx, game, mood, night, wx, ox, oy, vw, vh, timeMs, pj, look, effects, lightBosses)) this._drawDayNight(svw, svh, night, dayPhase, mood, look, wx);
+    if (game.lowFx || lean || !this.lights.ok || !this.lights.draw(ctx, game, mood, night, wx, ox, oy, vw, vh, timeMs, pj, look, effects, lightBosses)) this._drawDayNight(svw, svh, night, dayPhase, mood, look, wx);
     else if (!game.fxTrim) this.cosy.draw(ctx, game, this.lights, night, ox, oy, vw, vh, timeMs, pj, wx, look);
     this.weather.drawAir(ctx, fox, foy, svw, svh, timeMs, fdt, trim || battle, sprites, effects);
     // Frames running slow (governor.js) also skip these two full-screen layers:

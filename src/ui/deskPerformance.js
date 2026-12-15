@@ -269,8 +269,8 @@ export function showDesktopPerformance(ui) {
     row('Graphics', GRAPHICS_PRESETS[game.graphicsProfile]);
     const memory = game.performanceMemory;
     if (memory && !game.batteryFrameRate && game.desktopDisplay?.power !== 'saver') {
-      const start = ['Full detail', 'Lighter effects', 'Lighter effects · 90% resolution'][memory.start];
-      row('Learned start', memory.observed ? start : 'Learning during active play');
+      const start = ['Full detail', 'Lighter effects', 'Flat view · simple lighting'][memory.start];
+      row('Learned start', memory.observed ? start : start + ' · learning during active play');
       if (memory.fight) row('Combat', 'Lighten effects on entry');
     }
     if (summary.displayHz) row('Browser refresh', summary.displayHz + ' Hz');
