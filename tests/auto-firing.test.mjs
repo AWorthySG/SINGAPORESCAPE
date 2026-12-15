@@ -45,16 +45,22 @@ function target(g, offset, id = 'goblin') {
 function observe(g) {
   const p = g.player, attack = g.doPlayerAttack.bind(g);
   const result = { shots: [], steps: 0, reversals: 0 };
-  g.doPlayerAttack = npc => { result.shots.push(npc); return attack(npc); };
-  let lastX = p.tx, direction = 0;
+  g.doPlayerAttack = npc => {
+    const hp = npc.hp;
+    const fired = attack(npc);
+    if (npc.hp < hp) result.shots.push(npc);
+    return fired;
+  };
+  let lastX = p.tx, lastY = p.ty, direction = 0;
   result.advance = ticks => {
     for (let i = 0; i < ticks * 6; i++) {
       g.update(TICK_MS / 6);
       const dx = Math.sign(p.tx - lastX);
-      if (!dx) continue;
-      if (direction && dx !== direction) result.reversals++;
-      direction = dx;
+      if (!dx && p.ty === lastY) continue;
+      if (dx && direction && dx !== direction) result.reversals++;
+      if (dx) direction = dx;
       lastX = p.tx;
+      lastY = p.ty;
       result.steps++;
     }
   };
@@ -73,6 +79,7 @@ for (const cls of ['ranger', 'wizard']) {
       east.x = east.tx = p.x + range + (1 - turn % 2);
       trace.advance(3);
     }
+    console.log('auto', cls, 'hits', trace.shots.length, 'steps', trace.steps, 'reversals', trace.reversals);
     assert.ok(trace.shots.length >= 3, 'multiple attacks fired through normal cooldowns');
     assert.equal(trace.reversals, 0, 'the player never paced between the two targets');
     assert.ok(trace.steps <= 1, 'one eligible target was always in reach');
@@ -115,4 +122,35 @@ test('a committed step into firing range does not mark the target unreachable', 
   trace.advance(4);
   assert.equal(trace.shots[0], foe);
   assert.equal(trace.reversals, 0);
+});
+
+test('a clear shot takes priority over an automatic boss search and distant elite', t => {
+  const g = lane(t, 'ranger');
+  const local = target(g, 4);
+  const far = target(g, -g.attackRange() - 1);
+  far.def = { ...far.def, boss: true, fixed: false };
+  g._autoCanBeat = () => true;
+  g._autoSeekBoss = () => assert.fail('started a map-wide trip with a shot available');
+  Object.assign(g.autoCfg, { bosses: true, priority: true });
+  const trace = observe(g);
+  g.toggleAutoBattle(true);
+  trace.advance(6);
+  assert.ok(trace.shots.length > 0);
+  assert.ok(trace.shots.every(n => n === local));
+  assert.equal(trace.steps, 0);
+});
+
+test('a locked target stays selected even after leaving firing range', t => {
+  const g = lane(t, 'ranger'), p = g.player;
+  const locked = target(g, g.attackRange());
+  target(g, -2);
+  g.toggleAutoBattle(true);
+  g.worldSelection = { locked: true };
+  g.selectedWorldTarget = () => ({ ref: locked });
+  g.attackNpc(locked);
+  locked.x = locked.tx = p.x + g.attackRange() + 1;
+  g._keepChasing();
+  g._autoBattleTick();
+  assert.equal(p.action?.npc, locked);
+  assert.equal(p.tx, p.x + 1);
 });
