@@ -385,7 +385,7 @@ test('ui.js hooks', () => {
   assert.match(src, /mountRefineRun\(this, body, id, copy, \(\) => redraw\(body, render\)\)/);
   assert.match(src, /mountEnchantRun\(this, body, id, copy, \(\) => redraw\(body, render\)\)/);
   assert.match(src, /Improve all worn gear…/);
-  assert.match(src, /openImproveGear\(\) \{ openImprove\(this\); \}/);
+  assert.match(src, /openImproveGear\(\) \{ return this\._openLazy\(SMART_GEAR, \(m\) => m\.openImprove\(this\)\); \}/);
   assert.match(src, /Reroll the offer \(uses a ward, \$\{wards\} left; wards also save ★10\+ refines\)/);
   assert.match(src, /class="ench-preview">On offer now: /);
   assert.match(src, /<div class="gt-verdict \$\{verdict\}">\$\{badge\}\$\{label\}<\/div>/);

@@ -22,7 +22,6 @@ import { installStoryUI } from './storyui.js';
 import { installOverheadHud } from './overheadhud.js';
 import { openConversation } from './dialogueui.js';
 import { renderQuestJournal } from './questjournal.js';
-import { openBank, openShop } from './tradeui.js';
 import { deferSlotArt, placeSlots, rememberViewportRows, showViewportRows, watchBagWindow } from './slotgrid.js';
 import { openCooking, openSmelting, openCrafting, openSmithing, openTradeStation } from './stationui.js';
 import { displayGearTier, gearLevelText, gearSlotLabel, openGearComparison, openGearSlot } from './gearcompareui.js';
@@ -104,7 +103,6 @@ import { walkingRoute, drawTravelDestination, drawWalkingRoute } from '../render
 import { clearSave, suppressSaves, exportSaveCode, importSaveCode } from '../game/save.js';
 import { statSheet } from '../game/statsheet.js';
 import { refreshStatsPanel } from './statspanel.js';
-import { combatStatGuideHTML } from './combatstatguide.js';
 import { gearWorthNotes, gearSwapWorth, fmtWorth, worthTable } from '../game/statworth.js';
 import { openCodex, monsterAtScreen, openCompendium } from './codexui.js';
 import { setLinkedText } from './links.js';   // names that open their encyclopedia entry
@@ -132,7 +130,6 @@ import { baseGearGame, gearEffectsKey } from '../game/gearscore.js';
 import { gearMarker } from '../game/gearmark.js';   // ▲ / ▼ on gear against what you wear (cached)
 import { gearMarkHTML, gearMarkIcon, gearMarkTag } from './gearmarkui.js';
 import { improveCount, wornPieces } from '../game/smartgear.js';
-import { mountRefineRun, mountEnchantRun, openImprove } from './smartgearui.js';   // refine and enchant runs, "Improve worn gear"
 export const COLLAPSE_V = 3;   // the saved fold states' version (see _loadCollapse)
 const COMPACT_MENU = '(pointer: coarse), (max-width: 540px), (max-height: 500px)';
 // While the stylesheets hide the hover line (touch screens), it is looked at again this often (setHoverText).
@@ -191,6 +188,26 @@ import { installLifeSkillUI, lifeTrackObjectives } from './lifeskillui.js';
 import { isRound, isArrow, isGunId, isBowId } from '../game/rounds.js';
 import { raceBadgeSrc } from '../render/raceart.js';
 import { hudFlag, panelFlags } from './hudflags.js';
+
+// Big windows most players don't open in their first minutes. Their code is
+// fetched the first time one opens (UI._openLazy), so a slow phone parses and
+// compiles less at start-up; once it has arrived they open at once, as before.
+// Each is a plain import('./x.js'), which the site build keeps as its own chunk
+// (tools/build-site.mjs) and tools/modulepreload.mjs leaves out of the preloads.
+function lazyModule(load) {
+  const lazy = {
+    module: null,   // set once the code has arrived: from then on the window opens synchronously
+    pending: null,
+    load: () => lazy.pending ??= load().then((module) => (lazy.module = module), (error) => {
+      lazy.pending = null;   // a dropped connection: the next opening tries again
+      throw error;
+    }),
+  };
+  return lazy;
+}
+const TRADE_WINDOWS = lazyModule(() => import('./tradeui.js'));   // the bank and shops
+const SMART_GEAR = lazyModule(() => import('./smartgearui.js'));   // "Improve worn gear", and the run cards in Refine and Enchant
+const COMBAT_GUIDE = lazyModule(() => import('./combatstatguide.js'));   // "How stats are calculated"
 
 /** Each attribute's picture on the Combat tab's Attributes page: the painted
  *  skill it powers (the flexing Strength, the wizard, the archer). */
@@ -3063,7 +3080,7 @@ export class UI {
         this.scheduleInventory();   // the ▲ / ▼ on gear follow the purpose (gearmark.js)
       });
       best.addEventListener('click', () => this.game.equipBest(this._equipBestPurpose));
-      bar.querySelector('.eq-improve').addEventListener('click', () => openImprove(this));
+      bar.querySelector('.eq-improve').addEventListener('click', () => this.openImproveGear());
       bar.querySelector('.eq-loadouts').addEventListener('click', () => this.openFeature(import('./loadoutui.js'), 'openLoadouts'));
       layout.parentNode?.insertBefore(bar, layout);
     }
@@ -3284,7 +3301,7 @@ export class UI {
       imp.type = 'button';
       imp.className = 'gear-tab improve-open' + (improveCount(g) > 0 ? ' active' : '');
       imp.innerHTML = '&#10022; Improve all worn gear…';
-      imp.addEventListener('click', () => openImprove(this));
+      imp.addEventListener('click', () => this.openImproveGear());
       top.appendChild(imp);
       const plan = feedAllPlan(g);
       if (plan.length) {
@@ -3404,8 +3421,8 @@ export class UI {
     }
   }
 
-  /** "Improve worn gear" (smartgearui.js), for the quick bar and search. */
-  openImproveGear() { openImprove(this); }
+  /** "Improve worn gear" (smartgearui.js, loaded on first use), for the Gear bar, Gear Mastery, the quick bar and search. */
+  openImproveGear() { return this._openLazy(SMART_GEAR, (m) => m.openImprove(this)); }
 
   /** Open the gear window for the current piece, with the main weapon as a shortcut from the world. */
   openGearShortcut(kind, control) {
@@ -3490,6 +3507,8 @@ export class UI {
    *  then), reroll with a ward, or go back. A full item first asks which of its
    *  lines to replace. `copy` 'off': a twin pair's off-hand copy. */
   openEnchant(id, replace = null, copy = 'main', quality) {
+    // Its "Keep enchanting until…" card is in smartgearui.js, fetched the first time.
+    if (!SMART_GEAR.module) return this._openLazy(SMART_GEAR, () => this.openEnchant(id, replace, copy, quality));
     const g = this.game;
     if (!g.equipment.twinWorn(id)) copy = 'main';
     const name = escapeHtml(getItem(id).name);
@@ -3516,7 +3535,7 @@ export class UI {
         copy = c2; replace = null; redraw(body, render);
       });
       if (hands) body.prepend(hands);
-      mountEnchantRun(this, body, id, copy, () => redraw(body, render));   // "Keep enchanting until…"
+      SMART_GEAR.module.mountEnchantRun(this, body, id, copy, () => redraw(body, render));   // "Keep enchanting until…"
       const box = document.createElement('div');
       box.className = 'ench-choices';
       const wards = g.inventory.count(UP_WARD);
@@ -3562,6 +3581,8 @@ export class UI {
    *  the scrolls it takes against the scrolls you have, and a button to try.
    *  `copy` 'off': a twin pair's off-hand copy, refined on its own. */
   openRefine(id, copy = 'main', quality) {
+    // Its "Keep refining until…" card is in smartgearui.js, fetched the first time.
+    if (!SMART_GEAR.module) return this._openLazy(SMART_GEAR, () => this.openRefine(id, copy, quality));
     const g = this.game;
     if (!g.equipment.twinWorn(id)) copy = 'main';
     const pct = (x) => `${Math.round(x * 100)}%`;
@@ -3604,7 +3625,7 @@ export class UI {
         copy = c2; last = null; redraw(body, render);
       });
       if (hands) body.prepend(hands);
-      mountRefineRun(this, body, id, copy, () => redraw(body, render));   // "Keep refining until…"
+      SMART_GEAR.module.mountRefineRun(this, body, id, copy, () => redraw(body, render));   // "Keep refining until…"
       const box = document.createElement('div');
       box.className = 'ench-choices refine-box';
       if (lv < MAX_REFINE) {
@@ -4757,8 +4778,10 @@ export class UI {
   }
 
   openCombatStatGuide() {
+    const guide = COMBAT_GUIDE.module;   // combatstatguide.js, fetched the first time
+    if (!guide) return this._openLazy(COMBAT_GUIDE, () => this.openCombatStatGuide());
     this.openModal('How combat stats are calculated', (body) => {
-      body.innerHTML = `<div class="cb-combat-guide">${combatStatGuideHTML(this.game)}</div>`;
+      body.innerHTML = `<div class="cb-combat-guide">${guide.combatStatGuideHTML(this.game)}</div>`;
     });
     this.modal.kind = 'combat-guide';
   }
@@ -6744,6 +6767,7 @@ export class UI {
 
   // Defer specialist menus until requested. If another window wins the
   // race or the character moved to a new session, discard the stale request.
+  // `name` is the module's opening function, or a function given the module.
   async openFeature(module, name, ...args) {
     const current = this._featureRequest = {};
     const modal = this.modal, player = this.game.player;
@@ -6753,7 +6777,7 @@ export class UI {
       const panel = await module;
       if (this._featureRequest !== current || this.modal !== modal || root?.inert ||
           player !== this.game.player || document.hidden) return;
-      return panel[name](this, ...args);
+      return typeof name === 'function' ? name(panel, ...args) : panel[name](this, ...args);
     } catch (error) {
       if (current === this._featureRequest) this.game.msg('This menu could not open. Reconnect and try again.', 'system');
     } finally {
@@ -6761,11 +6785,17 @@ export class UI {
     }
   }
 
+  /** Open a window whose code loads on first use (lazyModule, top of this file):
+   *  straight away once it has arrived, else through openFeature above. */
+  _openLazy(lazy, open) {
+    return lazy.module ? open(lazy.module) : this.openFeature(lazy.load(), open);
+  }
+
   openTrainingPlan() {
     return this.openFeature(import('./trainingui.js'), 'openTrainingPlan');
   }
-  openBank() { openBank(this); }
-  openShop(shopId) { openShop(this, shopId); }
+  openBank() { return this._openLazy(TRADE_WINDOWS, (m) => m.openBank(this)); }
+  openShop(shopId) { return this._openLazy(TRADE_WINDOWS, (m) => m.openShop(this, shopId)); }
 
   openCookMenu(obj) { openCooking(this, obj); }
   openSmeltMenu(obj) { openSmelting(this, obj); }
