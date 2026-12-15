@@ -123,6 +123,47 @@ test('a stamp keeps its words, colour and scale apart, and the stamp cache stays
   assert.equal(stampRes(20), 8);
 });
 
+test('a stamp pushed out of the cache hands its canvas on, so a long fight stops making canvases', () => {
+  clearNamePillCache();
+  withCanvases((made) => {
+    const first = textStamp(STAMP_LOOKS.splat, '0', 1.5, '#c81e1e');
+    const start = made.length;   // (its canvas, and the one words are measured on)
+    for (let i = 1; i < STAMP_CAP; i++) textStamp(STAMP_LOOKS.splat, String(i), 1.5, '#c81e1e');
+    assert.equal(made.length, start + STAMP_CAP - 1, 'a canvas a stamp while the cache fills');
+    // A fight's stream of new numbers: each pushes the oldest out and takes its canvas.
+    let last = null;
+    for (let i = 0; i < STAMP_CAP * 2; i++) last = textStamp(STAMP_LOOKS.crit, String(1000 + i), 2);
+    assert.equal(made.length, start + STAMP_CAP, 'only one more canvas, however long the fight');
+    assert.equal(first.cv, null, 'a stamp pushed out lets go of its canvas');
+    assert.ok(made.indexOf(last.cv) < start + STAMP_CAP - 1, 'the newest stamp is on a handed-on canvas');
+    const words = last.cv.ctx.calls.filter(([k]) => k === 'fillText');
+    assert.equal(words.at(-1)[1], String(1000 + STAMP_CAP * 2 - 1), 'painted with its own words');
+    assert.equal(last.cv.width, Math.ceil(last.w * 2 - 1e-9), 'and sized for them');
+    // A font refresh lets the waiting canvases go too.
+    clearNamePillCache();
+    const before = made.length;
+    const fresh = textStamp(STAMP_LOOKS.splat, '7', 1.5, '#c81e1e');
+    assert.ok(made.indexOf(fresh.cv) >= before, 'a fresh canvas after a font refresh');
+  });
+});
+
+test('a boss\'s entrance banner sets no font on the game canvas: its name and level are stamps', () => {
+  clearNamePillCache();
+  withCanvases((made) => {
+    const r = Object.create(Renderer.prototype);
+    r.game = { cine: { flash: 0, intro: { t: 600, name: 'Toman Tyrant', level: 42, plate: 'Level 42 · Thick-hided' } }, camera: { zoom: 1 }, currentZoneName: 'MacRitchie Reservoir' };
+    r.ctx = recordingCtx({ isConnected: true });
+    r._drawCinematics(400, 800);
+    assert.deepEqual(r.ctx.sets.filter(([k]) => k === 'font'), [], 'no font is set on the game canvas');
+    for (const op of ['fillText', 'strokeText', 'measureText']) assert.ok(!r.ctx.calls.some(([k]) => k === op), `no ${op} on the game canvas`);
+    const painted = (words) => made.find((cv) => cv.ctx?.calls.some(([k, s]) => k === 'fillText' && s === words));
+    const name = painted('TOMAN TYRANT'), plate = painted('Level 42 · Thick-hided');
+    assert.ok(name && plate, 'both were painted off the page');
+    assert.ok(name.ctx.calls.some(([k, s]) => k === 'strokeText' && s === 'TOMAN TYRANT'), 'the name keeps its navy edge');
+    for (const cv of [name, plate]) assert.ok(r.ctx.calls.some(([k, src]) => k === 'drawImage' && src === cv), 'and stamped onto the banner');
+  });
+});
+
 test('headless, a stamp paints its words straight onto the context, as before', () => {
   clearNamePillCache();
   const ctx = recordingCtx();

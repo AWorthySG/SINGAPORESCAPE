@@ -89,8 +89,10 @@ test('a rigged monster\'s hit flash is coloured from a box that holds every pose
         const screen = recordingCtx(fakeCanvas());
         S.drawCreature(screen, id, 100, 120, { time: t, facing: { dx: 1, dy: 0 }, scale: def.scale || 1, sprite: def.sprite, color: def.color,
           boss: def.boss, family: kind === 'boss' ? def.family : id, ...extra });
-        // The tinted copy takes (sx, sy, sw, sh) of the scratch canvas: find that copy, then the scratch canvas's posed layers.
-        const copy = contexts.flatMap((c) => c.ops.filter((o) => o.op === 'drawImage' && o.args.length === 8 && o.img.getContext).map((o) => ({ c, o })))[0];
+        // The tinted copy takes (sx, sy, sw, sh) of the scratch canvas onto the same spot of its own: find that copy,
+        // then the scratch canvas's posed layers. (The screen copies the same area out, to another spot.)
+        const copy = contexts.flatMap((c) => c.ops.filter((o) => o.op === 'drawImage' && o.args.length === 8 && o.img.getContext &&
+          o.args[4] === o.args[0] && o.args[5] === o.args[1]).map((o) => ({ c, o })))[0];
         assert.ok(copy, `${id}: the flash takes a tinted copy`);
         const [sx, sy, sw, sh] = copy.o.args;
         const scratch = copy.o.img._ctx;
@@ -364,5 +366,34 @@ test('a close rig hit flash and fade compose at a higher density without changin
     assert.ok(draw.img.width > low[i].img.width && draw.img.height > low[i].img.height);
   }
   assert.equal(fade[0].img, normal[0].img, 'the fade uses the same detailed scratch as a hit');
-  for (const { args } of [...low, ...normal, ...fade]) assert.deepEqual(args, [-40, -50, 80, 76]);
+  // Each copies only the posed area of its scratch canvas, to where that area
+  // lay when the whole canvas was drawn over the local box -40, -50, 80 by 76.
+  const close = (a, b) => Math.abs(a - b) < 1e-9;
+  for (const { img, args } of [...low, ...normal, ...fade]) {
+    assert.equal(args.length, 8, 'only the posed area is copied');
+    const [sx, sy, sw, sh, dx, dy, dw, dh] = args, k = img.width / 80;
+    assert.ok(close(img.height / k, 76), 'the scratch canvas spans the same local box');
+    assert.ok(sw > 0 && sh > 0 && sx >= 0 && sy >= 0 && sx + sw <= img.width && sy + sh <= img.height, 'an area on the canvas');
+    assert.ok(close(dx, -40 + sx / k) && close(dy, -50 + sy / k) && close(dw, sw / k) && close(dh, sh / k), 'in the same place at the same size');
+  }
+});
+
+test('a rig composed on its scratch canvas clears only what the last one covered', () => {
+  const boss = 'spider_queen';
+  // See-through (the hero behind it), so it is composed on the scratch canvas.
+  const seeThrough = () => {
+    const draws = paintedDraws(boss, 8, { scale: 1, alpha: 0.6 });
+    return { img: draws[0].img, args: draws[0].args };
+  };
+  // (The stand-in context notes no clears: watch them on the scratch canvas itself.)
+  const first = seeThrough();
+  const g = first.img.getContext();
+  const clears = [];
+  const had = g.clearRect;
+  g.clearRect = (...a) => clears.push(a);
+  try {
+    const second = seeThrough();
+    assert.equal(second.img, first.img, 'the same scratch canvas');
+    assert.deepEqual(clears, [first.args.slice(0, 4)], 'the area the last pose took, and no more');
+  } finally { g.clearRect = had; }
 });

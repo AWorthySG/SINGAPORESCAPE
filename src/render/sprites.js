@@ -926,50 +926,62 @@ function drawRig(c, id, imgs, opts, t, flash, flashCol, lightFace, tint = null) 
   }
   const { cv } = frame;
   const g = cv.getContext('2d');
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+  // Only the area the last composition covered is cleared, and only the area
+  // this one covers is copied out (and tinted for a flash): the rest of the
+  // canvas is empty, and a boss's canvas is mostly air round the picture. (In
+  // a profiled boss fight the boss came through here on over half the frames,
+  // its hits flashing, and its pose took about a seventh of the canvas, yet
+  // the whole canvas was cleared and copied each time.) Outside that area
+  // both canvases are clear, so the picture is the same.
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const used = frame.used ||= { x: 0, y: 0, w: cv.width, h: cv.height };
+  if (used.w > 0 && used.h > 0) g.clearRect(used.x, used.y, used.w, used.h);
   g.setTransform(frameRes, 0, 0, frameRes, -ST_X0 * frameRes, -ST_Y0 * frameRes);
   // Snakes, swimmers and plants also sway, bob and lean as a whole, about the ground line (creatureRigs.js BODY).
   const b = rig.body && rig.body(t, opts);
   if (b) g.transform(b.sx, 0, -b.lean, b.sy, 13.5 * b.lean, 13.5 * (1 - b.sy) + b.dy);
-  const box = flash > 0.01 ? _rigBox : null;
-  if (box) { box.x0 = box.y0 = Infinity; box.x1 = box.y1 = -Infinity; }
+  const box = _rigBox;
+  box.x0 = box.y0 = Infinity; box.x1 = box.y1 = -Infinity;
   drawRigParts(g, rig, imgs, opts, t, x0, y0, w, h, box, res, lightFace);
+  // The posed layers' box, through the body's sway, in scratch pixels with a
+  // little slack for smoothing.
+  let sx0 = Infinity, sy0 = Infinity, sx1 = -Infinity, sy1 = -Infinity;
+  for (let i = 0; i < 4; i++) {
+    let x = i & 1 ? box.x1 : box.x0, y = i & 2 ? box.y1 : box.y0;
+    if (b) { const xb = b.sx * x - b.lean * y + 13.5 * b.lean; y = b.sy * y + 13.5 * (1 - b.sy) + b.dy; x = xb; }
+    x = (x - ST_X0) * frameRes; y = (y - ST_Y0) * frameRes;
+    if (x < sx0) sx0 = x;
+    if (x > sx1) sx1 = x;
+    if (y < sy0) sy0 = y;
+    if (y > sy1) sy1 = y;
+  }
+  const sx = Math.max(0, Math.floor(sx0) - 2), sy = Math.max(0, Math.floor(sy0) - 2);
+  const sw = Math.min(cv.width, Math.ceil(sx1) + 2) - sx, sh = Math.min(cv.height, Math.ceil(sy1) + 2) - sy;
+  const drawn = sw > 0 && sh > 0;
+  used.x = sx; used.y = sy; used.w = drawn ? sw : 0; used.h = drawn ? sh : 0;
+  if (!drawn) return;   // nothing posed: nothing to show, nor to flash
   // A tinted copy of this frame, for the hit flash. (Species rigs no longer get a
   // white border traced round them: monsters go without one, see MONSTER_BOX.)
-  // Only the posed layers' box (through the body's sway, in scratch pixels, with
-  // a little slack for smoothing) is copied and coloured: the rest of the canvas
-  // is empty, and a boss's canvas is mostly air round the picture. The colour
-  // goes on 'source-atop', the same as 'source-in' for an opaque colour, but it
-  // works on that box alone where 'source-in' works over the whole canvas.
+  // The colour goes on 'source-atop', the same as 'source-in' for an opaque
+  // colour, but it works on that box alone where 'source-in' works over the whole canvas.
   const tinted = (col) => {
     const tc = frame.tint ||= stCanvas(MONSTER_BOX, frameRes);
     const tg = tc.getContext('2d');
-    tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, tc.width, tc.height);
-    let sx0 = Infinity, sy0 = Infinity, sx1 = -Infinity, sy1 = -Infinity;
-    for (let i = 0; i < 4; i++) {
-      let x = i & 1 ? box.x1 : box.x0, y = i & 2 ? box.y1 : box.y0;
-      if (b) { const xb = b.sx * x - b.lean * y + 13.5 * b.lean; y = b.sy * y + 13.5 * (1 - b.sy) + b.dy; x = xb; }
-      x = (x - ST_X0) * frameRes; y = (y - ST_Y0) * frameRes;
-      if (x < sx0) sx0 = x;
-      if (x > sx1) sx1 = x;
-      if (y < sy0) sy0 = y;
-      if (y > sy1) sy1 = y;
-    }
-    const sx = Math.max(0, Math.floor(sx0) - 2), sy = Math.max(0, Math.floor(sy0) - 2);
-    const sw = Math.min(tc.width, Math.ceil(sx1) + 2) - sx, sh = Math.min(tc.height, Math.ceil(sy1) + 2) - sy;
-    if (sw > 0 && sh > 0) {
-      tg.drawImage(cv, sx, sy, sw, sh, sx, sy, sw, sh);
-      tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = col; tg.fillRect(sx, sy, sw, sh);
-    }
+    const was = frame.tintUsed ||= { x: 0, y: 0, w: tc.width, h: tc.height };
+    tg.globalCompositeOperation = 'source-over'; tg.clearRect(was.x, was.y, was.w, was.h);
+    tg.drawImage(cv, sx, sy, sw, sh, sx, sy, sw, sh);
+    tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = col; tg.fillRect(sx, sy, sw, sh);
+    was.x = sx; was.y = sy; was.w = sw; was.h = sh;
     return tc;
   };
-  c.drawImage(tint ? filteredRigFrame(frame, frameRes, cv, tint) : cv, ST_X0, ST_Y0, ST_W, ST_H);
+  const dx = ST_X0 + sx / frameRes, dy = ST_Y0 + sy / frameRes, dw = sw / frameRes, dh = sh / frameRes;
+  c.drawImage(tint ? filteredRigFrame(frame, frameRes, cv, tint) : cv, sx, sy, sw, sh, dx, dy, dw, dh);
   if (flash > 0.01) {
     // Preserve the silhouette's fade while a player stands behind a boss.
     const opacity = c.globalAlpha;
     c.globalAlpha = opacity * flash;
     const flashed = tinted(flashCol);
-    c.drawImage(tint ? filteredRigFrame(frame, frameRes, flashed, tint) : flashed, ST_X0, ST_Y0, ST_W, ST_H);
+    c.drawImage(tint ? filteredRigFrame(frame, frameRes, flashed, tint) : flashed, sx, sy, sw, sh, dx, dy, dw, dh);
     c.globalAlpha = opacity;
   }
 }

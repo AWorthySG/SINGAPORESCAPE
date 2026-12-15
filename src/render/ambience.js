@@ -169,6 +169,7 @@ const FADE_RATE = 0.008;      // per ms: ~0.15s to fade either way
 const BRUSH_MS = 650;         // how long a brushed bush keeps swaying
 const PART = 0.26;            // how far (a shear) a bush bends away from whoever pushes through it
 const BIG_PUSH = 1.25;        // monsters at least this big (their art's scale) part the bushes too
+const bigPusher = (n) => !!(n.def?.boss || (n.def?.scale || 1) >= BIG_PUSH);
 
 /**
  * A pushed bush's lean (a shear about its base; negative leans its top east)
@@ -246,11 +247,17 @@ export class ObjectReactions {
         near.add(o);
         if (!this.fade.has(o)) this.fade.set(o, 1);
       }
-      // Big monsters close by part the bushes they push through too.
+      // Big monsters close by part the bushes they push through too. The
+      // nearby list runs to hundreds in the wild (about 670 in a profiled boss
+      // fight), and visiting every one each frame showed in the profile, so
+      // the few big enough to push are picked out once a game tick (when a
+      // champion or a respawn can change a monster's size) or a new list.
       const npcs = game.nearbyNpcs ? game.nearbyNpcs() : [];
-      for (const n of npcs) {
+      if (npcs !== this._nearList || game.tickCount !== this._nearTick) {
+        this._nearList = npcs; this._nearTick = game.tickCount; this._pushers = npcs.filter(bigPusher);
+      }
+      for (const n of this._pushers) {
         if (!n.alive || !n.isMoving || Math.abs(n.x - p.x) > 5 || Math.abs(n.y - p.y) > 5) continue;
-        if (!n.def?.boss && !((n.def?.scale || 1) >= BIG_PUSH)) continue;
         const nx = Math.round(n.x), ny = Math.round(n.y);
         for (let y = ny - 1; y <= ny + 1; y++) for (let x = nx - 1; x <= nx + 1; x++) {
           const o = w.objectAt(x, y);

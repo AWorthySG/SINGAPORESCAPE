@@ -100,7 +100,7 @@ import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a
 import { drawProfessionShot, trackProfessionShotTarget } from './professionShots.js';
 import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
-import { namePill, drawPill, pillRes, PILL_ROW, textStamp, drawStamp, stampWidth, stampRes, STAMP_LOOKS } from './namepill.js';
+import { namePill, drawPill, pillRes, PILL_ROW, textStamp, drawStamp, stampWidth, stampRes, stampLook, STAMP_LOOKS } from './namepill.js';
 import { wayfindingSign } from './wayfindingArt.js';
 import { CLEARANCE_TOWNS, InteractionClearance, keepsClear } from './interaction-clearance.js';
 import { OverheadLayout } from './overheadlayout.js';
@@ -1448,12 +1448,17 @@ export class Renderer {
         const room = titleRoom(vw, vh, this.game.camera?.zoom || 1), cx = room.cx;
         const name = cine.intro.name.toUpperCase();
         const bh = h * 1.4, tone = DARK_REGIONS.has(this.game.currentZoneName) ? 'dark' : 'normal';
-        ctx.font = `900 ${size.toFixed(1)}px Nunito,"Trebuchet MS",sans-serif`;
-        const fit = Math.min(1, (room.w * 0.98 - bh * 2.4) / Math.max(1, ctx.measureText(name).width));
-        if (fit < 1) ctx.font = `900 ${(size * Math.max(0.6, fit)).toFixed(1)}px Nunito,"Trebuchet MS",sans-serif`;
+        // The name and level are stamped from cached pictures (namepill.js):
+        // a font set on this canvas had the page's styles worked out mid-frame,
+        // each frame of the entrance, just as the boss's bar comes in.
+        const m = ctx.getTransform?.(), res = stampRes(m ? Math.hypot(m.a, m.b) : 2);
+        const nameLook = (px) => stampLook(900, +px.toFixed(1), '#FFE38A', [[size * 0.22, '#22304A']]);
+        let named = textStamp(nameLook(size), name, res);
+        const fit = Math.min(1, (room.w * 0.98 - bh * 2.4) / Math.max(1, stampWidth(ctx, named)));
+        if (fit < 1) named = textStamp(nameLook(size * Math.max(0.6, fit)), name, res);
         // The painted banner (dark in the grim lands) with its crest on top,
         // sized to the name; a plain navy ribbon with gold rules until it loads.
-        if (drawStrip(ctx, 'banner', tone, cx, y, Math.min(room.w * 0.98, ctx.measureText(name).width + bh * 2.4), bh)) {
+        if (drawStrip(ctx, 'banner', tone, cx, y, Math.min(room.w * 0.98, stampWidth(ctx, named) + bh * 2.4), bh)) {
           const crest = fxImage('banner-crest');
           if (crest) drawFx(ctx, crest, cx, y - bh * 0.5 - size * 0.25, size * 1.5);
         } else {
@@ -1462,10 +1467,8 @@ export class Renderer {
           ctx.fillStyle = '#F5B82E';
           ctx.fillRect(0, y - h / 2, vw, 2.5); ctx.fillRect(0, y + h / 2 - 2.5, vw, 2.5);
         }
-        ctx.strokeStyle = '#22304A'; ctx.lineWidth = size * 0.22; ctx.strokeText(name, cx, y - size * 0.22);
-        ctx.fillStyle = '#FFE38A'; ctx.fillText(name, cx, y - size * 0.22);
-        ctx.font = `800 ${(size * 0.48).toFixed(1)}px Nunito,"Trebuchet MS",sans-serif`;
-        ctx.fillStyle = '#FAF6EE'; ctx.fillText(cine.intro.plate || `Level ${cine.intro.level}`, cx, y + size * 0.62);
+        drawStamp(ctx, named, cx, y - size * 0.22);
+        drawStamp(ctx, textStamp(stampLook(800, +(size * 0.48).toFixed(1), '#FAF6EE'), cine.intro.plate || `Level ${cine.intro.level}`, res), cx, y + size * 0.62);
         ctx.restore();
       }
     }
@@ -3230,24 +3233,22 @@ export class Renderer {
     // name in its tier's colour; nothing while you are Neutral.
     const al = game.alignmentStyle ? game.alignmentStyle() : null;
     let ty = py - 69;
+    // Both titles are stamped from cached pictures (namepill.js), as the hit
+    // numbers are: with All labels on they were the one font set on this
+    // canvas every frame, each having the page's styles worked out mid-frame.
+    const m = !status && ctx.getTransform?.(), res = stampRes(m ? Math.hypot(m.a, m.b) : this._pillRes || 1);
     if (al?.label && !status) {
-      ctx.font = '900 9px Nunito,"Trebuchet MS",sans-serif';
-      ctx.strokeStyle = '#22304A'; ctx.lineWidth = 3;
-      ctx.strokeText(al.label, px, py - 67);
-      ctx.fillStyle = al.color;
-      ctx.fillText(al.label, px, py - 67);
-      if (this._gatherRows?.length) this._place(px, py - 70, ctx.measureText(al.label).width / 2 + 2, 7);
+      const st = textStamp(STAMP_LOOKS.alignment, al.label, res, al.color);
+      drawStamp(ctx, st, px, py - 67);
+      if (this._gatherRows?.length) this._place(px, py - 70, stampWidth(ctx, st) / 2 + 2, 7);
       ty = py - 78;
     }
     // A Codex title (from a mastered topic) sits above the name, in gold.
     const title = game.learning?.titleText() || game.collection?.titleText() || game.economy?.titleText();   // or a Collection log or landmark title
     if (title && !status) {   // a status badge takes that spot while it lasts
-      ctx.font = '900 9.5px Nunito,"Trebuchet MS",sans-serif';
-      ctx.strokeStyle = '#22304A'; ctx.lineWidth = 3;
-      ctx.strokeText(`« ${title} »`, px, ty);
-      ctx.fillStyle = '#FFD24A';
-      ctx.fillText(`« ${title} »`, px, ty);
-      if (this._gatherRows?.length) this._place(px, ty - 3, ctx.measureText(`« ${title} »`).width / 2 + 2, 7);
+      const st = textStamp(STAMP_LOOKS.title, `« ${title} »`, res);
+      drawStamp(ctx, st, px, ty);
+      if (this._gatherRows?.length) this._place(px, ty - 3, stampWidth(ctx, st) / 2 + 2, 7);
     }
   }
 

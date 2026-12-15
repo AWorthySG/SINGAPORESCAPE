@@ -51,7 +51,7 @@ export const PILL_CAP = 96;   // pills kept; the least recently drawn goes first
 const cache = new ArtCache(PILL_CAP);
 
 /** Discard labels painted while the bundled font was still loading. */
-export function clearNamePillCache() { cache.clear(); stamps.clear(); probe = null; }
+export function clearNamePillCache() { cache.clear(); stamps.clear(); spare.length = 0; probe = null; }
 
 /** The scale a pill is painted at, for the camera's pixel ratio and zoom:
  *  rounded up to a half step, so a fight's slow zoom only repaints a pill
@@ -163,7 +163,19 @@ export function pillCacheSize() { return cache.size; }
 // scale, and kept in a bounded cache of its own so a fight's stream of new
 // numbers never pushes the names out.
 export const STAMP_CAP = 160;   // stamps kept; the least recently drawn goes first
-const stamps = new ArtCache(STAMP_CAP);
+// A fight's every new number is a new stamp (two while it pops in), and once
+// the cache is full each one pushes the oldest out. Making a fresh canvas and
+// context for each cost several times more than painting the words (on a
+// throttled phone profile, about 2 ms against 0.4 ms), so a stamp pushed out
+// hands its canvas on to the next one: setting the size clears it and its
+// context back to new. Only a handful wait here; none are kept past a font refresh.
+const SPARE_CAP = 16;
+const spare = [];
+const stamps = new ArtCache(STAMP_CAP, { release: (s) => {
+  if (!s?.cv) return;
+  if (spare.length < SPARE_CAP) spare.push(s.cv);
+  s.cv = null;   // (anything still holding it paints its own words rather than another's)
+} });
 
 const fightFont = (weight, size) => `${weight} ${size}px ${FONT}`;
 const tag = (pad, h, r, line, rim = INK) => ({ kind: 'tag', pad, h, r, line, rim, fill: '#ffffff' });
@@ -171,7 +183,7 @@ const tag = (pad, h, r, line, rim = INK) => ({ kind: 'tag', pad, h, r, line, rim
  *  and colour, painted in order under the fill), baseline and drop (`dy`), and
  *  an optional card under the words. A `null` colour is the one the caller
  *  passes (a hit's tint, an ability's colour). Each matches the drawing it
- *  replaced in renderer.js, juice.js or combatfx.js exactly. */
+ *  replaced in renderer.js, juice.js, combatfx.js or gateshrine.js exactly. */
 export const STAMP_LOOKS = {
   // A hit's disc (a pill for a long number) with a soft highlight; the disc takes the hit's colour.
   splat: { font: fightFont(800, 10), text: '#fff', dy: 1, card: { kind: 'disc', r: 8, fill: null } },
@@ -198,11 +210,32 @@ export const STAMP_LOOKS = {
   // combatfx.js: an ability's name or a level-up, on a white sticker or the painted ribbon.
   fxLabel: { font: fightFont(900, 11), text: null, dy: 0.5, card: tag(14, 18, 9, 1.8) },
   fxRibbon: { font: fightFont(900, 11), text: null, dy: -1.5, card: { kind: 'ribbon', h: 30, pad: 8 } },
+  // Your alignment title over your name, in its tier's colour, and a Codex title in gold (renderer.js _drawOwnName).
+  alignment: { font: fightFont(900, 9), text: null, outline: [[3, INK]], baseline: 'alphabetic' },
+  title: { font: fightFont(900, 9.5), text: '#FFD24A', outline: [[3, INK]], baseline: 'alphabetic' },
+  // The gate monument's life on its card through a gate defence (gateshrine.js), red when low.
+  monument: { font: fightFont(900, 9), text: null, baseline: 'alphabetic' },
 };
-for (const [id, look] of Object.entries(STAMP_LOOKS)) {
-  look.id = id;
+function finishLook(look) {
   look.line = look.outline ? Math.max(...look.outline.map((o) => o[0])) / 2 : 0;   // the widest outline's reach
   look.size = parseFloat(/(\d+(?:\.\d+)?)px/.exec(look.font)?.[1]) || 10;
+  return look;
+}
+for (const [id, look] of Object.entries(STAMP_LOOKS)) { look.id = id; finishLook(look); }
+
+// A look made on the spot, for lettering sized to the screen (the boss
+// entrance banner, renderer.js): `outline` as in STAMP_LOOKS, centred on its
+// baseline. Kept by what it is, a few dozen at most.
+const madeLooks = new Map();
+export function stampLook(weight, size, text, outline = null, baseline = 'middle') {
+  const id = `${weight}|${size}|${text}|${outline ? outline.join(';') : ''}|${baseline}`;
+  let look = madeLooks.get(id);
+  if (!look) {
+    if (madeLooks.size >= 48) madeLooks.clear();
+    look = finishLook({ id, font: fightFont(weight, size), text, outline, baseline });
+    madeLooks.set(id, look);
+  }
+  return look;
 }
 
 /** The scale to paint a stamp at for `scale` device pixels a unit: rounded up
@@ -293,11 +326,12 @@ export function textStamp(look, text, res, col = '', img = null) {
   if (s) return s;
   let cv = null, m = null, box = null;
   if (typeof document !== 'undefined' && document.createElement) {
-    cv = document.createElement('canvas');
+    cv = spare.pop() || document.createElement('canvas');   // a pushed-out stamp's canvas, else a new one
     const g = cv.getContext && cv.getContext('2d');
     if (g) {
       m = measureWords(look, text);
       box = stampBox(look, m, img);
+      // (Setting the size, even to the one it had, clears a handed-on canvas and resets its context.)
       cv.width = Math.max(1, Math.ceil((box[2] - box[0]) * res)); cv.height = Math.max(1, Math.ceil((box[3] - box[1]) * res));
       g.setTransform(res, 0, 0, res, -box[0] * res, -box[1] * res);
       paintStamp(g, look, text, m, col, img);

@@ -2,6 +2,7 @@ import { MONUMENT_ART_BOX, TILE } from '../config.js';
 import { applyRow } from './projection.js';
 import { worldArtBox } from './sprites.js';
 import { worldCreatureScale, creatureFoot } from './creatureanim.js';
+import { textStamp, drawStamp, stampRes, STAMP_LOOKS } from './namepill.js';
 
 const FLASH_MS = 200;
 const CARD_W = 76, CARD_H = 25;
@@ -78,8 +79,11 @@ export function drawGateShrine(ctx, game, monument, ox, oy, layout, calm) {
   ctx.fillStyle = low ? (urgent ? '#ff3b3b' : '#c81e1e') : `hsl(${Math.round(20 + 25 * frac)},90%,${48 + 6 * frac}%)`;
   ctx.fillRect(left, barY, 64 * frac, 7);
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(left, barY, 64 * frac, 2);
-  ctx.font = '900 9px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = low ? '#a71e31' : '#22304A';
-  ctx.fillText(`Monument ${waves.shrinePct()}%`, x, y - 1);
+  // The words are stamped from a cached picture (namepill.js): a font set on
+  // the game's canvas has the page's styles worked out mid-frame, every frame
+  // of the defence.
+  const m = ctx.getTransform?.();
+  drawStamp(ctx, textStamp(STAMP_LOOKS.monument, `Monument ${waves.shrinePct()}%`, stampRes(m ? Math.hypot(m.a, m.b) : 2),
+    low ? '#a71e31' : '#22304A'), x, y - 1);
   ctx.restore();
 }
