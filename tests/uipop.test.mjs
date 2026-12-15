@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { copyCanvases, ghostCopy } from '../src/ui/uifx.js';
+import { copyCanvases, ghostCopy, playCloseGhost } from '../src/ui/uifx.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const strip = (css) => css.replace(/\/\*[^]*?\*\//g, '');
@@ -154,4 +154,79 @@ test('a closing copy leaves out the rows at the end of a long list that are out 
     assert.equal(whole.trimmed, false);
     assert.equal(whole.copy.children[0].children[1].children[1].children.length, 50);
   } finally { delete globalThis.getComputedStyle; }
+});
+
+test('closing reads the window before it changes the page, and checks the copy once it is laid out', (t) => {
+  // Reading the copy's layout straight after putting it in made the browser
+  // restyle and lay out the page there and then (twice: ~30 ms a close on a
+  // phone). Now the window is measured first and the copy is checked and
+  // scrolled from a ResizeObserver, after the browser has laid it out anyway.
+  const saved = { document: globalThis.document, ro: globalThis.ResizeObserver, cs: globalThis.getComputedStyle };
+  const observers = [];
+  globalThis.document = { body: { classList: { contains: () => false } } };
+  globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; observers.push(this); } observe(el) { this.el = el; } disconnect() { this.off = true; } };
+  globalThis.getComputedStyle = () => ({ height: '1000px', alignContent: 'normal', position: 'static' });
+  t.after(() => {
+    for (const [k, v] of Object.entries({ document: saved.document, ResizeObserver: saved.ro, getComputedStyle: saved.cs })) {
+      if (v) globalThis[k] = v; else delete globalThis[k];
+    }
+  });
+  const all = (el) => [el, ...el.children.flatMap(all)];
+  const lay = (el, top) => {   // the copy's layout, as the browser would make it
+    let y = top;
+    if (el.children.length) for (const k of el.children) y = lay(k, y); else y += el._h;
+    el.rect = { top, bottom: y, left: 0, width: 100, height: y - top };
+    el.getBoundingClientRect = () => el.rect;
+    return y;
+  };
+  const close = (scroll, misplace = false) => {
+    const { overlay, body, rows } = fakeDom();
+    let phase = 'window', ghost = null;
+    const reads = [];
+    const kit = (n, from) => {
+      if (from) n.id = from.id;
+      n.isConnected = !from;
+      Object.assign(n, {
+        removeAttribute(a) { if (a === 'id') n.id = undefined; }, setAttribute() {}, addEventListener() {},
+        remove() { n.isConnected = false; },
+        querySelector: (s) => all(n).find((k) => k.id && '#' + k.id === s) || null,
+        replaceChildren: (...k) => { n.childNodes.length = 0; n.childNodes.push(...k); n.firstElementChild = k[0] || null; },
+      });
+      const clone = n.cloneNode;
+      n.cloneNode = (deep) => kit(clone(deep), n);
+      n.getBoundingClientRect = () => { reads.push(phase); return n.rect; };
+      return n;
+    };
+    body.id = 'modal-body';
+    body.scrollTop = scroll;
+    all(overlay).forEach((n) => { kit(n); n.rect = { left: 0, ...n.rect }; });
+    // Scrolled, the rows report where they show: higher up by the scroll.
+    for (const n of all(body).slice(1)) n.rect = { ...n.rect, top: n.rect.top - scroll, bottom: n.rect.bottom - scroll };
+    overlay.classList = { contains: () => false };
+    overlay.after = (g) => { phase = 'changed'; ghost = g; g.isConnected = true; };
+    playCloseGhost(overlay);
+    assert.ok(ghost, 'the copy went in');
+    assert.ok(reads.length && reads.every((p) => p === 'window'), 'nothing read once the page changed');
+    const copyBody = ghost.querySelector('#modal-body');
+    assert.equal(observers.at(-1).el, copyBody, 'the copy is checked once laid out');
+    assert.equal(copyBody.scrollTop ?? 0, 0, 'not scrolled yet');
+    // The browser lays the copy out; then the observer reports.
+    phase = 'laid out';
+    lay(ghost, 0);
+    if (misplace) { const list = copyBody.children[1]; list.children[0]._h = 30; lay(ghost, 0); }
+    observers.at(-1).cb();
+    assert.ok(observers.at(-1).off, 'once only');
+    return { copyBody, rows };
+  };
+  // The rows kept sit where the window had them: the trimmed copy stays.
+  let { copyBody } = close(0);
+  assert.equal(copyBody.children[1].children.length, 5, 'four rows and a stand-in');
+  // Scrolled: the copy is scrolled the same, before it is painted.
+  ({ copyBody } = close(20));
+  assert.equal(copyBody.scrollTop, 20);
+  assert.equal(copyBody.children[1].children.length, 6, 'one more row shows when scrolled');
+  // Laid out differently (a row the left-out ones made shorter): every row, copied.
+  const { copyBody: whole, rows } = close(0, true);
+  assert.equal(whole.children[1].children.length, 50);
+  assert.equal(whole.children[1].children[7].copyOf, rows[7]);
 });

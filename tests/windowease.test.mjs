@@ -12,9 +12,10 @@ import { clearSave, saveGame } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
 import { UI } from '../src/ui/ui.js';
 import { openCodex } from '../src/ui/codexui.js';
+import { openSkillGuide } from '../src/ui/skillguideui.js';
 import {
   WindowMemory, OPEN_GRACE_MS, outsideTapAction, closeTopWindow, toggleTapClose, tapCloseLabel,
-  swipeCloses, snapshotUiMemory, applyUiMemory,
+  swipeCloses, snapshotUiMemory, applyUiMemory, initWindowEase,
 } from '../src/ui/windowease.js';
 
 function fakeStorage() {
@@ -157,6 +158,102 @@ test('opening and swapping shared dialogs keeps focus inside and remembers the o
   ui.modal.locked = false;
   ui.closeModal();
   assert.equal(ownerDocument.activeElement, opener);
+});
+
+test('after a tap, focus moves once the next frame is painted; after a key, at once', (t) => {
+  // focus() restyles the page there and then: mid-tap it waits for the next
+  // frame, unless the player is on the keyboard (their next key must land).
+  const frames = [], raf = globalThis.requestAnimationFrame, listen = globalThis.addEventListener, doc = globalThis.document;
+  const on = {}, timeout = globalThis.setTimeout;
+  globalThis.requestAnimationFrame = (fn) => frames.push(fn);
+  // (Just after the paint: a zero-delay timer set from the frame.)
+  globalThis.setTimeout = (fn, ms, ...args) => (ms ? timeout(fn, ms, ...args) : frames.push(() => fn(...args)));
+  globalThis.addEventListener = (type, fn) => { on[type] = fn; };
+  globalThis.document = { getElementById: () => null };
+  t.after(() => {
+    globalThis.setTimeout = timeout;
+    if (raf) globalThis.requestAnimationFrame = raf; else delete globalThis.requestAnimationFrame;
+    if (listen) globalThis.addEventListener = listen; else delete globalThis.addEventListener;
+    if (doc) globalThis.document = doc; else delete globalThis.document;
+  });
+  initWindowEase({ el: {} });   // notes keys or pointer
+  const flush = () => { while (frames.length) frames.shift()(); };
+  const ui = fakeUI(newGame());
+  const ownerDocument = { body: {} };
+  const focusable = () => ({ isConnected: true, ownerDocument, focus(o) { this.options = o; ownerDocument.activeElement = this; } });
+  const opener = focusable(), other = focusable();
+  const win = Object.assign(focusable(), { contains: (el) => el === win });
+  ui.el.modalWindow = win;
+  on.pointerdown();
+  opener.focus();
+  ui.openModal('Bank', () => {});
+  assert.equal(ownerDocument.activeElement, opener, 'not in the middle of the tap');
+  flush();
+  assert.equal(ownerDocument.activeElement, win);
+  assert.deepEqual(win.options, { preventScroll: true });
+  ui.closeModal();
+  assert.equal(ownerDocument.activeElement, win);
+  flush();
+  assert.equal(ownerDocument.activeElement, opener, 'back to what opened it');
+  // Another window opened before that frame takes the same opener.
+  ui.openModal('Bank', () => {});
+  flush();
+  ui.closeModal();
+  ui.openModal('Gear Guide', () => {});
+  flush();
+  assert.equal(ownerDocument.activeElement, win);
+  ui.closeModal();
+  flush();
+  assert.equal(ownerDocument.activeElement, opener);
+  // Focus the player put somewhere else meanwhile stays there.
+  ui.openModal('Bank', () => {});
+  flush();
+  ui.closeModal();
+  other.focus();
+  flush();
+  assert.equal(ownerDocument.activeElement, other);
+  // A key press: straight away, both ways.
+  opener.focus();
+  on.keydown();
+  ui.openModal('Bank', () => {});
+  assert.equal(ownerDocument.activeElement, win);
+  ui.closeModal();
+  assert.equal(ownerDocument.activeElement, opener);
+  assert.equal(frames.length, 0);
+});
+
+test('a window opens at its top without writing the scroll when it already is', () => {
+  // Setting scrollTop lays the page out there and then, before the new window has drawn.
+  const ui = fakeUI(newGame());
+  const body = ui.el.modalBody;
+  let top = 0, writes = 0;
+  Object.defineProperty(body, 'scrollTop', { get: () => top, set: (v) => { writes++; top = v; } });
+  ui.openModal('Bank of Singapore', () => {});
+  ui.closeModal();
+  writes = 0;
+  ui.openModal('Gear Guide', () => {});
+  assert.equal(writes, 0, 'left at its top: nothing to reset');
+  top = 300;
+  ui.closeModal();
+  ui.openModal('Bank of Singapore', () => {});
+  assert.equal(top, 0, 'left scrolled: back to the top');
+});
+
+test('the skill guide opens at its top, undoing only a place the window memory put back', (t) => {
+  const doc = globalThis.document;
+  globalThis.document = { createElement: () => ({}) };
+  t.after(() => { if (doc) globalThis.document = doc; else delete globalThis.document; });
+  const ui = fakeUI(newGame());
+  const body = Object.assign(ui.el.modalBody, { insertAdjacentHTML(_where, html) { this.html += html; }, appendChild() {}, addEventListener() {} });
+  let top = 0, writes = 0;
+  Object.defineProperty(body, 'scrollTop', { get: () => top, set: (v) => { writes++; top = v; } });
+  Object.defineProperty(body, 'innerHTML', { get() { return this.html; }, set(v) { this.html = v; top = 0; } });
+  openSkillGuide(ui, 'woodcutting');
+  assert.equal(writes, 0, 'already at the top: no write lays the guide out mid-tap');
+  top = 400;
+  ui.closeModal();
+  openSkillGuide(ui, 'woodcutting');
+  assert.equal(top, 0, 'its remembered place undone: the guide starts at the top');
 });
 
 test('Back returns to the same linked window and controls, while Close dismisses the chain', () => {

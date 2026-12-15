@@ -228,10 +228,15 @@ test('Stats tab renders headlessly without throwing', () => {
     assert.ok(/data-row="crit"[^>]*open/.test(html), 'an open breakdown stays open');
     assert.ok(!/NaN|undefined/.test(html), 'no broken numbers');
     // The UI's own render, with a stub panel element (no DOM in the tests).
-    const el = { innerHTML: '', closest: () => ({ classList: { contains: () => false } }), querySelectorAll: () => [] };
+    // The panel's scroll is left alone: reading or setting it laid the page
+    // out there and then, mid-tap (the browser keeps it through the redraw).
+    let scrollUsed = 0;
+    const panel = { classList: { contains: () => false }, get scrollTop() { scrollUsed++; return 120; }, set scrollTop(v) { scrollUsed++; } };
+    const el = { innerHTML: '', closest: () => panel, querySelectorAll: () => [] };
     const ui = { game: g, el: { statsPanel: el }, _updateStats() {} };
     UI.prototype.renderStatsPanel.call(ui);
     assert.ok(el.innerHTML.includes('Max hit'));
+    assert.equal(scrollUsed, 0);
   }
 });
 

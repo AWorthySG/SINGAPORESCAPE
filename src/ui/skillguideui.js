@@ -1170,7 +1170,11 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
   ui.openModal(skill ? `${skillName(skill)} guide` : 'Resources', render, { returnTask });
   ui.modal.kind = 'skillguide';
   ui.modal.guideClick = onClick;
-  if (ui.el?.modalBody) ui.el.modalBody.scrollTop = 0;   // the body is shared: don't open where the last window was scrolled to
+  // The body is shared: don't open where the last window was scrolled to.
+  // openModal starts it at the top; only a place the window memory put back
+  // (WindowMemory.enter) needs undoing, as setting scrollTop lays the whole
+  // guide out there and then.
+  if (ui.el?.modalBody && (!ui.winMem || ui.winMem.scroll.get(ui.modal?.title))) ui.el.modalBody.scrollTop = 0;
   // The modal body outlives this window, so the listener is set once and checks which window is open.
   const body = ui.el?.modalBody;
   if (body && !body._sgxWired) { body._sgxWired = true; body.addEventListener('click', (ev) => ui.modal?.guideClick?.(ev)); }

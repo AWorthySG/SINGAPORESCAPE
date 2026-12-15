@@ -91,8 +91,11 @@ export function refreshStatsPanel(el, sheet, worth, previous) {
   const active = el.ownerDocument?.activeElement;
   const focused = active && el.contains(active) ? active.closest(selector) : null;
   const section = focused?.closest('[data-sec]')?.dataset.sec;
-  const scroller = el.closest('#panel-body');
-  const scroll = scroller?.scrollTop;
+  // No scroll to put back: the browser keeps the panel's scroll through the
+  // swap (nothing lays it out before the next frame, and the new rows are as
+  // tall as the old). Reading scrollTop here and setting it again after the
+  // swap made it lay the page out twice in the middle of a tab tap or a
+  // timer's redraw.
   el.innerHTML = html;
 
   // Timers can redraw the sheet while someone has a nested source open or focused.
@@ -103,6 +106,5 @@ export function refreshStatsPanel(el, sheet, worth, previous) {
       || details.find((detail) => detail.dataset.sec === section);
     restored?.querySelector('summary')?.focus({ preventScroll: true });
   }
-  if (Number.isFinite(scroll)) scroller.scrollTop = scroll;
   return html;
 }
