@@ -316,7 +316,7 @@ test('stat sheet tracks real hits over 10s including recovery, arrows and off-ha
       assert.equal(hr.extra, 0, `${label}: no extra-strike chance to blur the count`);
       if (style === 'melee') assert.equal(hr.off, 1, 'the melee kit dual wields');
       if (style === 'ranged') assert.equal(hr.arrows, 3, 'the archer\'s shortbow looses three arrows');
-      const beats = pacedAttackBeats(1000 / (rate * COMBAT_BEAT_MS));
+      const beats = pacedAttackBeats(1000 / (rate * COMBAT_BEAT_MS), g.baseAttackInterval());
       assert.equal(hr.sp.beats, beats, label);
       assert.ok(Math.abs(hr.sp.perSec - 1000 / (beats * COMBAT_BEAT_MS)) < 1e-9, `${label}: the swing rate`);
       const want = hr.perSec * secs;

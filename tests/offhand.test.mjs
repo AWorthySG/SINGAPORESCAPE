@@ -79,7 +79,7 @@ test('twin scimitars refined differently hit differently, and the Stats tab agre
   // The Equipment panel's per-hand max hits say the same.
   const dm = g.dualMaxHits();
   assert.ok(dm.off > 0);
-  assert.equal(dm.main, Math.round(offUp.base * autoAttackPower(g.rawAttackInterval())),
+  assert.equal(dm.main, Math.round(offUp.base * autoAttackPower(g.rawAttackInterval(), g.baseAttackInterval())),
     'the Equipment panel includes recovery in the main-hand max hit');
   // Mastery stays shared by both copies (it is earned per item type).
   e.offRefines = {};

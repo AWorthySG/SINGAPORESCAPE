@@ -96,8 +96,10 @@ export function combatStatGuideHTML(game) {
     ${guideRow('damage', 'Basic hit range', hitRange(hit.max),
       `A basic hit rolls from a quarter of its maximum, rounded down with a minimum of 1, up to its full maximum. The range shows ${hitUnit} before crits and target effects.${hit.mode === 'dance' ? ' The starting range uses zero Rhythm.' : ''}`, damageNotes)}
     ${guideRow('pace', 'Attack interval', pace,
-      `Your weapon sets the base rhythm. Spells start at half the weapon's swing time, adjusted by element. Gear haste, Agility, Dexterity, class buffs, haste brews and Gale glyphs combine before recovery time is added. Each basic attack hits harder to compensate for recovery. At high speeds, more of each speed bonus goes into damage per hit.`, [
+      `Your weapon sets the base attack time. Spells start at half the weapon's swing time, adjusted by element. Gear haste, Agility, Dexterity, class buffs, haste brews and Gale glyphs speed up both the attack and its recovery. Once recovery reaches 0.12 seconds, further speed bonuses shorten the attack and increase damage per hit.`, [
         [rateLabel, n(speed.perSec)],
+        [hit.mode === 'magic' ? 'Cast time' : 'Attack time', `${Number((speed.secs - speed.recovery).toFixed(3))} s`],
+        ['Recovery', `${Number(speed.recovery.toFixed(3))} s`],
         ...speed.factors.filter(([, value]) => Math.abs(value) >= 0.01).map(([name, value]) => [name, `${value >= 0 ? '+' : ''}${pct(value)}`]),
       ])}
     ${guideRow('dps', 'Estimated damage per second', n(estimate.perSec),

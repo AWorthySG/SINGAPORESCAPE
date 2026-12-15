@@ -79,7 +79,7 @@ test('every class hits 20% harder', () => {
   const { armourOf, armourMult } = combat;
   const m = g._offensiveMods(npc, mode);
   const armour = armourMult(armourOf(npc.def, { champion: npc.champion, fightLevel: g.fightLevel() }), g.equipment.bonuses().pierce, m.weak);
-  const normalized = m.dmgM / autoAttackPower(g.rawAttackInterval(null, mode));
+  const normalized = m.dmgM / autoAttackPower(g.rawAttackInterval(null, mode), g.baseAttackInterval(null, mode));
   if (!m.weak && !m.race) assert.ok(Math.abs(normalized / armour - CLASS_POWER) < 0.25, `x${(normalized / armour).toFixed(3)} over armour`);
   assert.ok(normalized >= armour * CLASS_POWER * 0.999, 'at least the class power on top of armour');
 });

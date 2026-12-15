@@ -15,3 +15,14 @@ jobs:
         with:
           node-version: 22
       - run: node --test tests/attack-cadence.test.mjs
+  timing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/attack-pace.test.mjs tests/instant-skills.test.mjs tests/paladin-dual-attacks.test.mjs tests/modulepreload.test.mjs
+      - run: node --test --test-name-pattern='attack interval|real hits|damage per second|[Oo]ff-hand|offhand|attack speed|attack clock|fractional weapon' tests/statsheet.test.mjs tests/offhand.test.mjs tests/combat-flow-hud.test.mjs

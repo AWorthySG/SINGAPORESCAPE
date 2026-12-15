@@ -102,7 +102,7 @@ import { cancelMapPaint, mapPaintBusy, requestMapPaint } from '../render/mapWork
 import { paintMinimapTerrain, sameMinimapTerrain, minimapNpcKind, minimapFoeClusters, drawMinimapTarget, MINIMAP_DOT, MinimapChunks, startMapBake, bakeInSpareTime, minimapObjectBadge, minimapNpcBadge, BADGE_ESSENTIAL, badgeSprite, minimapRing, rimPoint, MINIMAP_ZOOMS, minimapZoomAt } from '../render/minimapart.js';
 import { walkingRoute, drawTravelDestination, drawWalkingRoute } from '../render/maproute.js';
 import { exportSaveCode, importSaveCode } from '../game/save.js';
-import { statSheet } from '../game/statsheet.js';
+import { currentSpell, statSheet } from '../game/statsheet.js';
 import { refreshStatsPanel } from './statspanel.js';
 import { gearWorthNotes, gearSwapWorth, fmtWorth, worthTable } from '../game/statworth.js';
 import { openCodex, monsterAtScreen, openCompendium } from './codexui.js';
@@ -264,6 +264,13 @@ function mrtBadgesHTML(badges) {
       + ` style="--mrt-code-background:${escapeHtml(colour)};--mrt-code-text:${escapeHtml(text)}">${escapeHtml(code)}</span>`;
   });
   return `<span class="mrt-badges">${codes.join('')}</span>`;
+}
+
+// Use the same affordable spell as the combat stat sheet when the selected
+// spell is out of runes. A preview may have no live spellbook.
+function attackSeconds(game) {
+  const spell = game.combatMode?.() === 'magic' && game._hasRunes && game.bestSpell ? currentSpell(game) : null;
+  return game.attackInterval(spell) * COMBAT_BEAT_MS / 1000;
 }
 
 const EQUIP_LAYOUT = [
@@ -2912,7 +2919,7 @@ export class UI {
       if (focusSlot === slot) cell.focus({ preventScroll: true });
     }
     const b = this.game.equipment.bonuses();
-    const speed = this.game.attackInterval() * COMBAT_BEAT_MS / 1000;
+    const speed = attackSeconds(this.game);
     const sets = this.game.equipment.activeSets();
     const wid = this.game.equipment.get('weapon');
     const openDetails = new Set([...this.el.equipBonuses.querySelectorAll('details.eq-row[open]')].map((row) => row.dataset.slot));
@@ -5018,7 +5025,7 @@ export class UI {
   _updateCombatTempo() {
     const el = this.el.combat.querySelector('.cb-tempo dd');
     if (!el) return;
-    const g = this.game, secs = g.attackInterval() * COMBAT_BEAT_MS / 1000;
+    const secs = attackSeconds(this.game);
     const text = `${Number(secs.toFixed(3))} s`;
     if (el.textContent !== text) el.textContent = text;
   }
@@ -5044,7 +5051,7 @@ export class UI {
         return id === freeRune ? `${name} supplied` : `${qty} ${name.toLowerCase()}${qty === 1 ? '' : 's'}`;
       }).join(', ');
       const base = playerMagicVsNpc(g.skills, g.equipment, spell, { defence: 1 }).max;
-      const max = Math.round(base * autoAttackPower(g.rawAttackInterval(spell)));
+      const max = Math.round(base * autoAttackPower(g.rawAttackInterval(spell), g.baseAttackInterval?.(spell)));
       return `<button type="button" class="style-btn spell cb-spell${selected ? ' active' : ''}" data-spell="${spell.id}"
           data-ready="${hasRunes}" aria-pressed="${selected}"${known ? '' : ' disabled'}>
         <span class="sp-ic" aria-hidden="true">${spellIconHTML(spell.id, 28)}</span>

@@ -263,7 +263,7 @@ export function mercTick(game, m) {
       // the hired ally's minimum strength has been worked out.
       const own = merchantMax(game, target.def);
       const base = m.follower ? Math.max(1, Math.round(own * (m.share || FOLLOWER_SHARE))) : Math.max(m.mercPower, Math.round(own * MERC_SHARE));
-      const max = Math.round(base * autoAttackPower(game.rawAttackInterval()));
+      const max = Math.round(base * autoAttackPower(game.rawAttackInterval(), game.baseAttackInterval()));
       while (m.swingAcc >= 1 && target.hp > 0) {
         m.swingAcc--;
         if (m.follower && Math.random() < SPLIT_CHANCE) spawnFollower(game, m);

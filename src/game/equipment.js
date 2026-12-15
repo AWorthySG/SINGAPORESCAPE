@@ -352,11 +352,11 @@ export class Equipment {
     return (id && getItem(id).equip?.combatType) || 'melee';
   }
 
-  weaponSpeed() {
+  weaponSpeed(withHaste = true) {
     const id = this.slots.weapon;
     // Melee swings twice as fast as everything else (it has to close the distance).
     // Attack speed from gear shortens every kind of attack, with no cap.
-    const melee = (this.combatType() === 'melee' ? MELEE_SPEED_MULT : 1) * this.hasteMult();
+    const melee = (this.combatType() === 'melee' ? MELEE_SPEED_MULT : 1) * (withHaste ? this.hasteMult() : 1);
     if (id && QUICK_TYPES.has(getItem(id).equip?.weaponType)) return QUICK_WEAPON_SPEED * melee;
     if (id && FAST_RANGED[getItem(id).equip?.weaponType]) return FAST_RANGED[getItem(id).equip.weaponType] * melee;
     const base = (id && getItem(id).equip?.bonuses?.speed) || DEFAULT_WEAPON_SPEED;

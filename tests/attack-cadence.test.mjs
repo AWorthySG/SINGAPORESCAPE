@@ -45,12 +45,27 @@ test('all classes deliver weapon attacks at the interval shown by Combat stats',
     const g = fight(id);
     const base = observe(g, 0, 20);
     const fast = observe(g, 100, 25);
+    if (fast.expected > base.expected * .55) failures.push({ id, base, fast });
     console.log('cadence', id, g.combatMode(), base.expected.toFixed(2), fast.expected.toFixed(2), base.count, fast.count);
     for (const { count, expected } of [base, fast]) {
       if (Math.abs(count - 6000 / expected) > 1.01) failures.push({ id, count, expected });
     }
   }
   assert.deepEqual(failures, []);
+});
+
+test('Auto Battle cannot push the next attack back by spending skills during recovery', () => {
+  const g = fight('paladin');
+  g.autoBattle = g.autoCfg.abilities = true;
+  g._combatBeat(0);
+  const due = g.player.attackCooldown, t = g.npcs[0];
+  g._combatBeat(due * .8);
+  const hp = t.hp;
+  g._autoSkills(t);
+  assert.ok(t.hp < hp, 'an early skill landed');
+  const after = t.hp;
+  g._combatBeat(due * .2);
+  assert.ok(t.hp < after, 'attack due despite the early skill');
 });
 
 test('a skill during recovery preserves elapsed time before the next weapon swing', () => {

@@ -2935,7 +2935,7 @@ export class Game {
       const w = getItem(this.equipment.get(slot)).equip;   // pistols: the gun's own power plus its rounds
       return playerRangedVsNpc(this.skills, this.equipment, this.player.rangedStyle, null, Rounds.gunShotStr(this.equipment, w), hand).max * pm.ranged;
     };
-    const power = autoAttackPower(this.rawAttackInterval());
+    const power = autoAttackPower(this.rawAttackInterval(), this.baseAttackInterval());
     return { main: Math.round(Math.round(one('weapon', 'main')) * power), off: Math.max(1, Math.round(one('shield', 'off') * OFFHAND_SHARE * power)) };
   }
 
@@ -3653,7 +3653,7 @@ export class Game {
     // Both hands share the recovery. A special replaces the normal swing.
     // Class abilities keep their own coefficients and use the stronger
     // basic attack as the reference for their existing damage floor.
-    const sharedM = dmgM * autoAttackPower(rawBeats);
+    const sharedM = dmgM * autoAttackPower(rawBeats, this.baseAttackInterval(spell, mode));
     if (!ab) dmgM = sharedM;
     const mainPassive = this.signatureBonus(npc, 'main', armour, weak);
     const spellPierce = ELEMENTS[this._castElement]?.pierce || 0;
@@ -3738,25 +3738,37 @@ export class Game {
     return matchup(this.weaponType(), raceOf(npc.def, npc.npcId));
   }
 
-  /** Weapon and spell timing before recovery, for haste and boss matchups. */
-  rawAttackInterval(spell = null, mode = this.combatMode()) {
-    // A class buff's attack speed and Agility's speed bonus, on top of gear.
-    const ws = this.equipment.weaponSpeed() * 100 / (100 + this.buffMod('haste')) * 100 / (100 + this.agilityAttackSpeed())
-      * 100 / (100 + (this.attrs?.dex || 0) * SPEED_PER_DEX)   // Dexterity
-      / (1 + (this.perkMods().haste || 0))   // a haste brew (Herblore)
-      * 100 / (100 + Ench.glyphMod(this, 'gale'));   // Gale glyphs (enchanting.js)
+  /** Weapon and spell timing before haste or recovery. */
+  baseAttackInterval(spell = null, mode = this.combatMode()) {
+    const ws = this.equipment.weaponSpeed(false);
     if (mode !== 'magic') return ws;
     const sp = spell || classSpell(this.jobClass, this.player.spell);
     return ws * 0.5 * (ELEMENTS[sp.element]?.castSpeed || 1);
   }
 
+  /** Weapon and spell timing after haste, for armour and boss matchups. */
+  rawAttackInterval(spell = null, mode = this.combatMode(), base = this.baseAttackInterval(spell, mode)) {
+    // A class buff's attack speed and Agility's speed bonus, on top of gear.
+    return base * (this.equipment.hasteMult?.() ?? 1) * 100 / (100 + this.buffMod('haste')) * 100 / (100 + this.agilityAttackSpeed())
+      * 100 / (100 + (this.attrs?.dex || 0) * SPEED_PER_DEX)   // Dexterity
+      / (1 + (this.perkMods().haste || 0))   // a haste brew (Herblore)
+      * 100 / (100 + Ench.glyphMod(this, 'gale'));   // Gale glyphs (enchanting.js)
+  }
+
   /** Actual player attack interval, in combat beats. */
   attackInterval(spell = null) {
-    return pacedAttackBeats(this.rawAttackInterval(spell));
+    const mode = this.combatMode(), base = this.baseAttackInterval(spell, mode);
+    return pacedAttackBeats(this.rawAttackInterval(spell, mode, base), base);
   }
 
   _resetCooldown(speed) {
     const p = this.player;
+    // A skill can replace a due swing. If it fires earlier, keep the
+    // running weapon clock so repeated casts cannot postpone that swing.
+    if (this._instantSkill && p.attackCooldown > 1e-9) {
+      p.attackCooldown = Math.min(p.attackCooldown, speed);
+      return;
+    }
     p.attackCooldown = Math.max(-1, Math.min(0, p.attackCooldown || 0)) + speed;
   }
 
@@ -7542,8 +7554,9 @@ export class Game {
     max *= 1 + (mode === 'magic' ? gb.magPct : gb.atkPct) / 100;
     max *= 1 + this.buffMod('dmg');
     max *= Mercs.merchantPower(this);   // 1 for every class but the Merchant
-    max *= autoAttackPower(iv);
-    const swingSecs = pacedAttackBeats(iv) * COMBAT_BEAT_MS / 1000;
+    const baseBeats = this.baseAttackInterval(sp);
+    max *= autoAttackPower(iv, baseBeats);
+    const swingSecs = pacedAttackBeats(iv, baseBeats) * COMBAT_BEAT_MS / 1000;
     const myDps = 3 * max * 0.625 / swingSecs;
     const { atkRoll, defRoll, max: theirMax } = npcAttackVsPlayer(def, this.skills, this.equipment, this.player.style);
     const theirDps = hitChance(atkRoll, defRoll * pm.def) * theirMax * 0.625 * (1 - this.protectFactor())
@@ -7664,9 +7677,9 @@ export class Game {
       const el = ELEMENTS[sp.element] || {};
       const m = elementMatchup(sp.element, race);
       // Damage per second from the casts alone (an average hit, the race matchup, the cast speed).
-      const rawBeats = this.rawAttackInterval(sp);
-      const hit = playerMagicVsNpc(this.skills, this.equipment, sp, tgt.def).max * .625 * autoAttackPower(rawBeats);
-      const casts = 1000 / (pacedAttackBeats(rawBeats) * COMBAT_BEAT_MS);
+      const rawBeats = this.rawAttackInterval(sp), baseBeats = this.baseAttackInterval(sp);
+      const hit = playerMagicVsNpc(this.skills, this.equipment, sp, tgt.def).max * .625 * autoAttackPower(rawBeats, baseBeats);
+      const casts = 1000 / (pacedAttackBeats(rawBeats, baseBeats) * COMBAT_BEAT_MS);
       const d = Math.max(1, hit * elementMult(m) * casts);
       // Ignite builds one stack per cast and pays out the active stacks on
       // each later cast. Short fights end before it can build many stacks.

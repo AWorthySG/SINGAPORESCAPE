@@ -4120,7 +4120,7 @@ test('new classes: Pistoler (dual pistols, no ammo, very fast), Ninja (ricochet)
   let shots = 0;
   const orig = ps.doPlayerAttack.bind(ps);
   ps.doPlayerAttack = (n) => { shots++; return orig(n); };
-  const shotMs = pacedAttackBeats(ps.rawAttackInterval()) * COMBAT_BEAT_MS;
+  const shotMs = pacedAttackBeats(ps.rawAttackInterval(), ps.baseAttackInterval()) * COMBAT_BEAT_MS;
   ps.attackNpc(t1);
   for (let i = 0; i < 31; i++) ps.update(100);   // ~3s
   assert.ok(Math.abs(shots - 3100 / shotMs) <= 1.01, `${shots} pistol attacks in 3.1s, one every ${shotMs}ms`);
@@ -4757,9 +4757,10 @@ test('one spell per element: wind casts 1/0.6 as fast, water slows and casts 40%
   const t = foe(2); g.npcs = [t];
   const earthCd = cast('earth_strike', t), windCd = cast('wind_strike', t), waterCd = cast('water_strike', t);
   const earthRaw = g.rawAttackInterval(getSpell('earth_strike'));
-  assert.ok(Math.abs(earthCd - pacedAttackBeats(earthRaw)) < .01);
-  assert.ok(Math.abs(windCd - pacedAttackBeats(earthRaw * .6)) < .01, `wind ${windCd} vs earth ${earthCd}`);
-  assert.ok(Math.abs(waterCd - pacedAttackBeats(earthRaw / 1.4)) < .01, `water ${waterCd} vs earth ${earthCd}`);
+  const earthBase = g.baseAttackInterval(getSpell('earth_strike'));
+  assert.ok(Math.abs(earthCd - pacedAttackBeats(earthRaw, earthBase)) < .01);
+  assert.ok(Math.abs(windCd - pacedAttackBeats(earthRaw * .6, earthBase * .6)) < .01, `wind ${windCd} vs earth ${earthCd}`);
+  assert.ok(Math.abs(waterCd - pacedAttackBeats(earthRaw / 1.4, earthBase / 1.4)) < .01, `water ${waterCd} vs earth ${earthCd}`);
   // Ignite deals its stack damage on later player hits during its five seconds.
   const max = (id) => playerMagicVsNpc(g.skills, g.equipment, getSpell(id), { defence: 1 }).max;
   assert.equal(max('fire_strike'), max('wind_strike'));
@@ -5191,7 +5192,7 @@ test('Agility speeds up attacks and movement for every class, both tapering to a
     assert.ok(Math.abs(g.agilityAttackSpeed() - 76.5) < 1e-9, `${cls}: higher Agility gains extra attack speed after level 1000`);
     g.skills.xp.agility = xpForLevel(9999);
     assert.ok(g.rawAttackInterval() > iv / (1 + AGILITY_ATK_MAX / 100), 'attack speed never passes its cap');
-    assert.equal(g.attackInterval(), pacedAttackBeats(g.rawAttackInterval()));
+    assert.equal(g.attackInterval(), pacedAttackBeats(g.rawAttackInterval(), g.baseAttackInterval()));
     assert.ok(g.playerStepMul() > step / (1 + AGILITY_MOVE_MAX / 100), 'nor does movement');
     g.doTick();
     assert.equal(g.player.stepMul, g.playerStepMul(), 'the player really walks at that pace');
