@@ -21,9 +21,15 @@ test('regional gathering and hunts provide the materials for their production re
     'Changi Coast': ['brine_clay_seam', 'changi_squid_run', 'changi_purslane_bank', 'pottery_wheel', 'paper_press'],
     'Mandai Rainforest': ['damar_tree', 'mandai_garnet_seam', 'damar_understory', 'tea_counter'],
   };
+  // The fish runs became the region's mixed waters when fishing went by
+  // location (#1083, #1084): a water there holds the run's catch.
+  const RUNS = { ubin_grunter_run: 'raw_crescent_grunter', changi_squid_run: 'raw_longfin_squid' };
   for (const [region, ids] of Object.entries(sites)) {
     for (const id of ids) {
-      assert.ok(g.world.objects.some((o) => o.objId === id && g.world.zoneAt(o.x, o.y)?.name === region), `${region}: ${id}`);
+      const here = (o) => g.world.zoneAt(o.x, o.y)?.name === region;
+      const found = RUNS[id] ? g.world.objects.some((o) => here(o) && o.def.catches?.some((c) => c.id === RUNS[id]))
+        : g.world.objects.some((o) => o.objId === id && here(o));
+      assert.ok(found, `${region}: ${id}`);
     }
   }
 
