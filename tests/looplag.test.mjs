@@ -10,10 +10,11 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { Character } from '../src/game/character.js';
-import { NPC } from '../src/game/npc.js';
+import { NPC, DISTANT_IDLE_TICKS } from '../src/game/npc.js';
 import { Skills } from '../src/game/skillset.js';
 import { EventBus } from '../src/core/events.js';
-import { levelForXp, maxLevelFor, xpForLevel, skillXpForLevel } from '../src/data/xp.js';
+import { equipmentPower } from '../src/data/dropEquipment.js';
+import { levelForXp, maxLevelFor, xpForLevel, skillXpForLevel, skillLevelForXp } from '../src/data/xp.js';
 import { ITEMS } from '../src/data/items.js';
 import { equivalentArmour } from '../src/data/classes.js';
 import { masteryType } from '../src/game/mastery.js';
@@ -86,7 +87,10 @@ test('skill levels are kept until the XP changes, however it changes', () => {
   for (const xp of [0, 83, 1e3, 13034431, 2e7, 5e8, 3.7e9]) {
     for (const id of ['mining', 'attack', 'strength', 'ranged', 'magic', 'defence', 'agility']) {
       s.xp[id === 'strength' ? 'attack' : id] = xp;
-      assert.equal(s.level(id), levelForXp(xp, maxLevelFor(id === 'strength' ? 'attack' : id)), `${id} at ${xp} XP`);
+      const key = id === 'strength' ? 'attack' : id;
+      // Each skill on its own curve (combat skills on the slower one, #1134).
+      assert.equal(s.level(id), skillLevelForXp(s, key, xp), `${id} at ${xp} XP`);
+      assert.equal(s.level(id), skillLevelForXp(s, key, xp), `${id} at ${xp} XP, remembered`);
     }
   }
   s.xp.mining = skillXpForLevel(s, 'mining', 50);
@@ -159,10 +163,13 @@ test('the NPC index counts global aggro, and allies and adds tick in the same tu
     g.doTick();
     const px = p.x, py = p.y;
     const want = g.npcs.filter((n) => n.ally || (Math.abs(n.x - px) <= 46 && Math.abs(n.y - py) <= 46));
-    for (const n of want) assert.ok(seen.has(n) || n === spawned, `${n.npcId} at ${n.x},${n.y} ticked`);
-    assert.ok(!seen.has(chaser), 'nobody far away ticks');
     assert.ok(seen.has(ally), 'allies always tick');
     assert.ok(spawned && seen.has(spawned), 'an add made during the ticks ticks the same tick');
+    // Idle monsters off screen take turns, one tick in DISTANT_IDLE_TICKS
+    // (#1144): within that many ticks everyone in range has had its turn.
+    for (let k = 1; k < DISTANT_IDLE_TICKS; k++) g.doTick();
+    for (const n of want) assert.ok(seen.has(n) || n === spawned, `${n.npcId} at ${n.x},${n.y} ticked`);
+    assert.ok(!seen.has(chaser), 'nobody far away ticks');
     assert.ok(g._aggroAttackers >= 1, 'the far-off attacker is counted');
   } finally { NPC.prototype.tick = tick; }
 });
@@ -259,12 +266,14 @@ test('no A-Worthlings: the merge never walks the world; with them it works as be
 
 test('the stand-in armour for loot is the same answer every time', () => {
   const pieces = Object.keys(ITEMS).filter((id) => ITEMS[id].equip?.family && ITEMS[id].equip.slot !== 'weapon').slice(0, 60);
-  const req = (x) => Math.max(0, ...Object.values(ITEMS[x].equip.req || {}));
+  // Pieces are ranked by their equipment power (dropEquipment.js), as the game does.
+  const req = (x) => equipmentPower(x);
   for (const id of pieces) for (const fam of ['plate', 'leather', 'hide', 'robe']) {
     const eq = ITEMS[id].equip, lvl = req(id), metal = id.split('_')[0];
     let best = null;
     for (const [x, it] of Object.entries(ITEMS)) {
-      if (it.bossReward || it.equip?.family !== fam || it.equip.slot !== eq.slot || req(x) > lvl) continue;
+      // (Never a stand-in: boss rewards, fittings, A-Worthy and workshop gear, sidegrades.)
+      if (it.bossReward || it.fieldBase || it.aworthy || it.highTier || it.sidegrade || it.equip?.family !== fam || it.equip.slot !== eq.slot || req(x) > lvl) continue;
       if (!best || req(x) > req(best) || (req(x) === req(best) && x.startsWith(metal + '_'))) best = x;
     }
     assert.equal(equivalentArmour(id, fam), best || id, `${id} as ${fam}`);
