@@ -348,3 +348,30 @@ test('festival strings: baked whole once their pictures load, then one blit a st
     if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document;
   }
 });
+
+test('festival strings: a view with more strings than the bake cache holds never bakes them all again each frame', () => {
+  const g = newGame();
+  g.festivals.now = () => on('2027-02-06'); g.festivals._cacheAt = -Infinity;   // lanterns round both squares
+  g.lowFx = true;
+  const fx = new FestivalFx();
+  const ctx = new Proxy({}, {
+    get: (o, k) => (k in o ? o[k] : k === 'getTransform' ? () => ({ a: 4, b: 0, c: 0, d: 4, e: 0, f: 0 }) : () => {}),
+    set: (o, k, v) => { o[k] = v; return true; },
+  });
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  let made = 0;
+  globalThis.document = { createElement: () => { made++; return { width: 0, height: 0, getContext: () => ctx }; } };
+  globalThis.Image = class { constructor() { this.complete = true; this.naturalWidth = 50; this.naturalHeight = 60; } };
+  try {
+    // Both squares at 4x: more canvas pixels than the cache keeps.
+    const frame = () => { const out = []; fx.collect(g, () => ctx, 40, 40, 98, 70, 0, 0, 0, true, out); for (const d of out) d.draw(); };
+    frame(); frame();
+    const settled = made;
+    frame(); frame();
+    assert.ok(fx.drawn >= 24, 'both squares are in view');
+    assert.equal(made, settled, 'the strings that fit stay baked; the rest draw piece by piece');
+  } finally {
+    delete globalThis.Image;
+    if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document;
+  }
+});

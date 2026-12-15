@@ -148,11 +148,18 @@ function along(a, b, t, out) {
 const STRING_RES_MAX = 4;
 const _stringBakes = new ArtCache(memoryLimit(40), { maxWeight: memoryLimit(2_500_000) });   // weighed in pixels
 const _bp = { x: 0, y: 0 };
+// What this frame's strings hold of the cache (reset in collect). A string is
+// baked only while it fits beside them: a wide view with more strings than the
+// cache keeps (both squares' lanterns on a big screen) draws the rest piece by
+// piece, rather than each bake pushing out one drawn earlier in the frame and
+// every string being baked again every frame.
+const _frameUse = { count: 0, weight: 0 };
 
 /** The string from a to b in `look`, painted at `res` canvas px a world px:
  *  { cv, res, x, y, w, h (world px), lights, glowSafe }, or null without a
- *  canvas or while one of its pictures loads. */
-function bakeString(a, b, look, res) {
+ *  canvas, while one of its pictures loads or when it would take more than
+ *  `room` canvas pixels. */
+function bakeString(a, b, look, res, room = Infinity) {
   if (typeof document === 'undefined' || !document.createElement) return null;
   const p = _bp, len = Math.hypot(b.x - a.x, b.y - a.y);
   // Where each light hangs, exactly as _string places it.
@@ -189,8 +196,10 @@ function bakeString(a, b, look, res) {
     }
   }
   x0 = Math.floor(x0) - 1; y0 = Math.floor(y0) - 1; x1 = Math.ceil(x1) + 1; y1 = Math.ceil(y1) + 1;
+  const cw = Math.max(1, Math.ceil((x1 - x0) * res)), ch = Math.max(1, Math.ceil((y1 - y0) * res));
+  if (cw * ch > room) return null;
   const cv = document.createElement('canvas');
-  cv.width = Math.max(1, Math.ceil((x1 - x0) * res)); cv.height = Math.max(1, Math.ceil((y1 - y0) * res));
+  cv.width = cw; cv.height = ch;
   const g = cv.getContext && cv.getContext('2d');
   if (!g) return null;
   g.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
@@ -268,6 +277,7 @@ export class FestivalFx {
    *  (`ctxOf` gives the canvas they draw on when their turn comes). */
   collect(game, ctxOf, x0, y0, x1, y1, ox, oy, t, low, out) {
     this.drawn = 0;
+    _frameUse.count = 0; _frameUse.weight = 0;
     const f = this.festival(game);
     if (!f) return;
     const look = lookFor(f), sway = !low && motionOK(game), glow = !game.lowFx && !game.fxTrim;
@@ -304,10 +314,12 @@ export class FestivalFx {
     // Kept while the scale stays within half a step below it, so a slowly
     // drifting row doesn't paint it again at every quarter.
     if (!e || e.res < need || e.res > need + 0.5) {
-      e = bakeString(a, b, look, need);
+      if (_frameUse.count >= _stringBakes.limit) return false;
+      e = bakeString(a, b, look, need, _stringBakes.maxWeight - _frameUse.weight);
       if (!e) return false;
       _stringBakes.set(key, e, e.cv.width * e.cv.height);
     }
+    _frameUse.count++; _frameUse.weight += e.cv.width * e.cv.height;
     if (halo && !e.glowSafe) return false;
     ctx.drawImage(e.cv, e.x - ox, e.y - oy, e.w, e.h);
     // The canvas's line settings as the cord's stroke left them, for what draws next.
