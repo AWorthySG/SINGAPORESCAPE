@@ -262,3 +262,42 @@ test('the ground-effects layer is uploaded once per painting, never again for th
   const depth = readFileSync(new URL('../src/render/depthview.js', import.meta.url), 'utf8');
   assert.match(depth, /this\.buf\.layerVersion = \(this\.buf\.layerVersion \|\| 0\) \+ 1;/);
 });
+
+test('on a first launch the benchmark answers a moment later and lowers the start; a learned device is not measured', async () => {
+  const keep = ['localStorage', 'document', 'requestIdleCallback', 'screen', 'matchMedia'].map((k) => [k, globalThis[k]]);
+  const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const slots = [];
+  const drain = async () => { while (slots.length) slots.shift()(); await new Promise((r) => setTimeout(r, 0)); };
+  try {
+    globalThis.localStorage = storage();
+    // A phone that says nothing about itself, whose drawing is slow (each run 20 ms).
+    const slowCanvas = new Proxy({ getImageData() { const end = performance.now() + 20; while (performance.now() < end); } },
+      { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    globalThis.document = { createElement: () => ({ getContext: () => slowCanvas }) };
+    globalThis.requestIdleCallback = (fn) => slots.push(fn);
+    globalThis.screen = { width: 390, height: 844 };
+    globalThis.matchMedia = () => ({ matches: false });
+    Object.defineProperty(globalThis, 'navigator', { configurable: true,
+      value: { userAgent: 'Mozilla/5.0 (Linux; Android 11) Mobile', maxTouchPoints: 5, deviceMemory: 4, hardwareConcurrency: 8 } });
+    forgetMeasurement();
+    const g = phoneGame();
+    applyGraphics(g, 'automatic');
+    assert.equal(g.autoRenderStep, 0, 'nothing known yet: the launch itself is not held up');
+    assert.equal(slots.length, 1, 'the benchmark waits for an idle moment');
+    await drain();
+    assert.equal(g.autoRenderStep, 2, 'slow: flat and lean before play begins');
+    assert.equal(g.performanceMemory.start, 2);
+    assert.equal(g.performanceMemory.observed, false, 'a guess, until play teaches it');
+    // A device that has learned starts where it settled, and is not measured.
+    forgetMeasurement();
+    globalThis.localStorage.setItem('singaporescape:performance-v1:phone', JSON.stringify({ at: Date.now(), mode: 'standard', start: 1, fight: 0 }));
+    const learned = phoneGame();
+    applyGraphics(learned, 'automatic');
+    assert.equal(learned.autoRenderStep, 1);
+    assert.equal(slots.length, 0);
+  } finally {
+    for (const [k, v] of keep) globalThis[k] = v;
+    Object.defineProperty(globalThis, 'navigator', nav);
+    forgetMeasurement();
+  }
+});
