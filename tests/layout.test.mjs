@@ -249,23 +249,27 @@ test('sheets: a swipe down or a tap on the handle closes; a short drag snaps bac
   globalThis.document = { getElementById: () => null };
   globalThis.matchMedia = (q) => ({ matches: q.includes('(orientation: portrait)'), addEventListener() {} });
   try {
-    const ui = { el: { sidepanel: panel, panelHead: head, modalTitle: null }, _collapseApply: { panel: () => { folded++; } } };
+    // (Moves and releases name the finger that started the drag; a short drag snaps back to its size.)
+    const sizes = [];
+    const ui = { el: { sidepanel: panel, panelHead: head, modalTitle: null }, _collapseApply: { panel: () => { folded++; } },
+      _setSheetSize: (full) => sizes.push(full) };
     UI.prototype._initSheets.call(ui);
     // A long swipe down on the header folds the panel.
     head.fire('pointerdown', { clientX: 10, clientY: 100, pointerId: 1, target: head });
-    head.fire('pointermove', { clientX: 10, clientY: 200 });
+    head.fire('pointermove', { clientX: 10, clientY: 200, pointerId: 1 });
     assert.equal(panel.style.transform, 'translateY(100px)', 'the sheet follows the finger');
-    head.fire('pointerup');
+    head.fire('pointerup', { pointerId: 1 });
     assert.equal(folded, 1, 'a swipe down closes it');
     assert.equal(panel.style.transform, '');
     // A short drag snaps back.
     head.fire('pointerdown', { clientX: 10, clientY: 100, pointerId: 1, target: head });
-    head.fire('pointermove', { clientX: 10, clientY: 130 });
-    head.fire('pointerup');
+    head.fire('pointermove', { clientX: 10, clientY: 130, pointerId: 1 });
+    head.fire('pointerup', { pointerId: 1 });
     assert.equal(folded, 1, 'a short drag does not close it');
+    assert.deepEqual(sizes, [], 'nor changes its size');
     // A tap on the handle closes it.
     handle.fire('pointerdown', { clientX: 10, clientY: 100, pointerId: 1, target: handle });
-    handle.fire('pointerup');
+    handle.fire('pointerup', { pointerId: 1 });
     assert.equal(folded, 2, 'a tap on the handle closes it');
   } finally {
     globalThis.document = prev.document;
@@ -397,6 +401,7 @@ test('sheets never start a drag (or capture the pointer) on a tab, slot, row or 
 
   // Wired up: a pointerdown on a button inside the header does nothing, and a
   // plain tap on the header never takes the pointer; only a real drag does.
+  // (A move or release counts only for the finger that started the drag.)
   const listeners = {};
   let captured = 0;
   const head = { classList: { contains: () => false }, addEventListener: (t, fn) => { (listeners[t] ||= []).push(fn); }, setPointerCapture: () => { captured++; } };
@@ -410,17 +415,17 @@ test('sheets never start a drag (or capture the pointer) on a tab, slot, row or 
     UI.prototype._initSheets.call({ el: { sidepanel: panel, panelHead: head, modalTitle: null }, _collapseApply: { panel: () => { folded++; } } });
     fire('pointerdown', { clientX: 10, clientY: 100, pointerId: 1, target: el('button') });
     fire('pointermove', { clientX: 10, clientY: 300, pointerId: 1 });
-    fire('pointerup', {});
+    fire('pointerup', { pointerId: 1 });
     assert.equal(folded, 0, 'a press on the fold button is not a drag');
     assert.equal(panel.style.transform, undefined, 'and the sheet did not move');
     fire('pointerdown', { clientX: 10, clientY: 100, pointerId: 1, target: el('span') });
     fire('pointermove', { clientX: 10, clientY: 102, pointerId: 1 });
-    fire('pointerup', {});
+    fire('pointerup', { pointerId: 1 });
     assert.equal(captured, 0, 'a tap on the header takes no pointer capture');
     fire('pointerdown', { clientX: 10, clientY: 100, pointerId: 1, target: el('span') });
     fire('pointermove', { clientX: 10, clientY: 200, pointerId: 1 });
     assert.equal(captured, 1, 'a drag does');
-    fire('pointerup', {});
+    fire('pointerup', { pointerId: 1 });
     assert.equal(folded, 1, 'and a long one closes the sheet');
   } finally {
     globalThis.document = prev.document;
@@ -523,12 +528,14 @@ test('sub-tabs switch views inside a tab, and each tab remembers the one it last
     removeAttribute(key) { delete this.attrs[key]; },
     set innerHTML(h) { this.html = h; subBtns = [...h.matchAll(/data-view="([a-z]+)"/g)].map((m) => clickable({ dataset: { view: m[1] } })); },
     querySelectorAll: () => subBtns,
+    after(el) { this.next = el; },   // the Journal's "Search quests, monsters…" button sits under its row
   };
   const store = {};
   const prev = { document: globalThis.document, localStorage: globalThis.localStorage };
   globalThis.document = {
     querySelectorAll: (s) => (s.includes('tab-btn') ? tabs : s.includes('panel-view') ? views : []),
     getElementById: (id) => ({ sidepanel: panel, 'panel-subtabs': row }[id] || null),
+    createElement: () => ({ setAttribute() {}, addEventListener() {} }),
   };
   globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
   const shown = () => views.filter((v) => !v.classList.contains('hidden')).map((v) => v.dataset.view);
@@ -569,6 +576,7 @@ test('sub-tabs switch views inside a tab, and each tab remembers the one it last
     assert.deepEqual(tabs.filter((t) => t.classList.contains('active')).map((t) => t.dataset.view), ['quests']);
     assert.ok(subBtns.find((b) => b.dataset.view === 'achievements').classList.contains('active'));
     assert.equal(row.attrs['aria-label'], 'Journal views');
+    assert.equal(row.next?.hidden, false, 'the Journal offers its search');
     assert.equal(subBtns.filter((b) => b.tabIndex === 0).length, 1);
     subBtns[1].press('Home');
     assert.deepEqual(shown(), ['quests']);
@@ -599,15 +607,20 @@ test('the stylesheet is well formed: no merge leftovers, every block closed', as
 
 test('the pinch guard listens to touchmove only on WebKit, so other browsers never wait on it to scroll', async () => {
   const { guardTouchZoom } = await import('../src/engine/input.js');
+  // Since #1087 Safari's pinch guard sits on the game canvas alone, so even
+  // there the page and its scrolling panels have no touchmove listener.
   const listen = (win) => {
-    const on = {};
-    guardTouchZoom({ defaultView: win, addEventListener: (type, fn, opts) => { on[type] = opts; } });
-    return on;
+    const on = {}, canvas = {};
+    guardTouchZoom({ defaultView: win, addEventListener: (type, fn, opts) => { on[type] = opts; },
+      getElementById: (id) => (id === 'game-canvas' ? { addEventListener: (type, fn, opts) => { canvas[type] = opts; } } : null) });
+    return { on, canvas };
   };
   const chrome = listen({});
-  assert.equal(chrome.touchmove, undefined, 'no page-wide touchmove listener without gesture events');
-  assert.equal(chrome.touchend?.passive, false, 'the double-tap guard stays');
-  assert.equal(chrome.gesturestart?.passive, false);
+  assert.equal(chrome.on.touchmove, undefined, 'no page-wide touchmove listener without gesture events');
+  assert.equal(chrome.canvas.touchmove, undefined, 'nor one on the canvas');
+  assert.equal(chrome.on.touchend?.passive, false, 'the double-tap guard stays');
+  assert.equal(chrome.on.gesturestart?.passive, false);
   const safari = listen({ ongesturestart: null });
-  assert.equal(safari.touchmove?.passive, false, 'Safari still has its pinch guard');
+  assert.equal(safari.on.touchmove, undefined, 'never page-wide');
+  assert.equal(safari.canvas.touchmove?.passive, false, 'Safari still has its pinch guard');
 });
