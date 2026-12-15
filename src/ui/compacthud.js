@@ -4,7 +4,7 @@
 import { gameNow } from '../core/loop-controller.js';
 import { openLifePlay } from './lifePlay.js';
 import { hudNumber } from '../core/utils.js';
-import { levelProgress, maxLevelFor } from '../data/xp.js';
+import { skillProgress } from '../data/xp.js';
 import { onRedraw, setText, setHidden, setAttr } from './uifx.js';
 import { TRACKER_KEY } from './hudease.js';
 import { TOOL_KIND } from '../data/tooltiers.js';
@@ -381,7 +381,7 @@ export class CompactHud {
     const showRate = touch && this.game.xpDisplay !== 'off';
     const rate = showRate && this.ui.xpHud?.track?.ratePerHour(card.skill, this.game.playMs);
     const rateText = showRate ? `${rate ? hudNumber(rate) : '—'} XP/h` : '';
-    const levelPct = showRate ? Math.floor(100 * levelProgress(this.game.skills.xp[card.skill] || 0, maxLevelFor(card.skill))) : null;
+    const levelPct = showRate ? Math.floor(100 * skillProgress(this.game.skills, card.skill)) : null;
     const key = `${card.skill}|${card.target}|${status}|${tackle}|${progress}|${school?.fishId}|${rateText}|${levelPct}`;
     if (key === this._lifeKey) return;
     this._lifeKey = key;

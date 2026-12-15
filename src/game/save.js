@@ -38,7 +38,7 @@ import { ITEMS } from '../data/items.js';
 import { AWORTHY_WEAR_LEVEL } from '../data/aworthyEquipment.js';
 import { NPCS } from '../data/npcs.js';
 import { ARMOUR_FAMILY, SECONDARY_WEAPON, equivalentArmour, equivalentWeapon, isTome, noShieldMsg, tomeOnly } from '../data/classes.js';
-import { maxXpFor, saveUsesLegacySkillXp, SKILL_XP_REVISION } from '../data/xp.js';
+import { agilityAsCombatXp, saveUsesLegacySkillXp, SKILL_XP_REVISION } from '../data/xp.js';
 import { EQUIP_SLOTS, corsairParang, offhandBlocked } from './equipment.js';
 import { gearBySlot, meetsReq } from './gear.js';
 import { applyCarry, planCarry } from './carry.js';
@@ -1162,7 +1162,7 @@ function loadFields(game, data) {
   if (needsRiderMigration(data)) {
     // Riders used to train Agility in combat. Keep that XP and match it in Melee.
     const { xp } = game.skills;
-    xp.attack = Math.max(xp.attack, Math.min(xp.agility, maxXpFor('attack')));
+    xp.attack = Math.max(xp.attack, agilityAsCombatXp(xp.agility));
     xp.strength = xp.attack;
   }
   game.inventory.load(data.inventory);

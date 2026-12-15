@@ -443,7 +443,8 @@ export const CHAPTERS = [
         id: 'levels-xp', title: 'Levels and XP',
         summary: 'How skills level up, and what boosts your XP.',
         body: [
-          'Skills level up with XP. Levels 1–10 follow the old-school curve. Each step after that gradually costs more, reaching 15% above the base curve at level 60. That adjustment carries through the levels beyond 99.',
+          'Life skills follow the old-school XP curve through level 10. Each step after that gradually costs more, reaching 15% above that curve at level 60 and beyond.',
+          'Each **combat skill** level takes extra XP compared with the life skill curve. The increase starts at **25%** for level 2, rises steadily to **50%** for level 100 and reaches **100%** for level 500 and beyond. This includes Prayer, Slayer and Agility for classes that fight with Dance. XP rewards stay the same.',
           'Fighting trains your fighting skill (Melee, Ranged, Magic, or Agility for the Dancer) plus Defence and Hitpoints. A quarter of combat XP comes as you deal damage and the rest when a monster dies.',
           'Your **fight level** is the higher of your combat level and the skill your weapon trains. Monsters, bounties, events and auto battle all measure you by it.',
           'Combat XP is boosted by:',

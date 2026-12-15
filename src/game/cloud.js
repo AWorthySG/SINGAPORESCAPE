@@ -15,6 +15,7 @@
 // Nothing here runs unless main.js calls it, so headless tests never touch it,
 // and every call answers "unavailable" when there is no API (npm start).
 import { SAVE_KEY } from '../config.js';
+import { CLASS_BY_ID } from '../data/classes.js';
 import { Skills } from './skillset.js';
 import { clearSave, importSaveData, ownsCurrentSave, recoverAutosave, saveGame, suppressSaves, uploadFields } from './save.js';
 import { ownsAccountSave, selectAccountSave, SYNC_KEY } from './accountsave.js';
@@ -39,7 +40,7 @@ export function saveSummary(data) {
   if (!data || typeof data !== 'object') return null;
   let totalLevel = 0, totalXp = 0;
   try {
-    const sk = new Skills(null);
+    const sk = new Skills(null, () => CLASS_BY_ID[data.jobClass]?.style === 'dance');
     sk.loadSave(data);
     totalLevel = sk.totalLevel(); totalXp = Math.floor(sk.totalXp());
   } catch { /* an odd save still gets a summary */ }

@@ -1,7 +1,7 @@
 // The original curve follows OSRS through 99, then raises each level's cost
-// at a steady rate. The current skill curve gradually adds 15% to those
-// per-level costs by level 60. XP awards use their own rules.
-import { SKILLS } from './skills.js';
+// at a steady rate. Revision 1 adds 15% to those per-level costs by level
+// 60. Revision 2 raises combat thresholds only. XP awards use their own rules.
+import { SKILLS, SKILL_BY_ID } from './skills.js';
 import { RESOURCE_LEVEL_CAP } from './resourcelevels.js';
 
 export const MAX_LEVEL = 9999;
@@ -19,7 +19,7 @@ const RS_MAX = 99;
 const CURVE_RAMP_FROM = 10;
 const CURVE_RAMP_TO = 60;
 const CURVE_INCREASE = .15;
-export const SKILL_XP_REVISION = 1;
+export const SKILL_XP_REVISION = 2;
 export const saveUsesLegacySkillXp = (save) => (save?.skillXpRevision ?? 0) < SKILL_XP_REVISION;
 
 const LEGACY_XP_TABLE = (() => {
@@ -46,9 +46,28 @@ export const XP_TABLE = (() => {
   return table;
 })();
 
+// Raise the cost of the individual step, without multiplying all the
+// accumulated XP at a milestone. A fixed ceiling keeps late costs linear.
+const COMBAT_XP_TABLE = (() => {
+  const table = [0, 0];
+  for (let level = 2; level <= COMBAT_MAX_LEVEL; level++) {
+    const mult = level <= 100 ? 1.25 + 0.25 * (level - 2) / 98
+      : level < 500 ? 1.5 + 0.5 * (level - 100) / 400 : 2;
+    table[level] = table[level - 1] + Math.round((XP_TABLE[level] - XP_TABLE[level - 1]) * mult);
+  }
+  return table;
+})();
+
+// The cap alone can't select a curve. Dance classes train Agility as their
+// fighting skill while other classes use its normal life-skill progression.
+function skillCurve(skills, id) {
+  return SKILL_BY_ID[id]?.group === 'combat' || (id === 'agility' && skills?.agilityOnly?.())
+    ? COMBAT_XP_TABLE : XP_TABLE;
+}
+
 export const MAX_XP = XP_TABLE[MAX_LEVEL];
 /** The most xp a skill can hold (its cap's xp). */
-export const maxXpFor = (id) => XP_TABLE[maxLevelFor(id)];
+export const maxXpFor = (id, skills) => skillCurve(skills, id)[maxLevelFor(id)];
 
 /** Life-skill XP award multiplier. Its post-99 slope matches the underlying
  *  curve so equal activities stay at a similar pace above 99. */
@@ -116,6 +135,13 @@ function curveXpToNext(table, xp, cap) {
 export const xpToNext = (xp, cap = MAX_LEVEL) => curveXpToNext(XP_TABLE, xp, cap);
 export const legacyXpToNext = (xp, cap = MAX_LEVEL) => curveXpToNext(LEGACY_XP_TABLE, xp, cap);
 
+/** In-game thresholds and progress. The neutral helpers above also read
+ *  revision 1 data, so callers with a skill should use these instead. */
+export const skillXpForLevel = (skills, id, level) => skillCurve(skills, id)[levelIndex(level)];
+export const skillLevelForXp = (skills, id, xp) => levelInCurve(skillCurve(skills, id), xp, maxLevelFor(id));
+export const skillProgress = (skills, id) => curveProgress(skillCurve(skills, id), skills?.xp?.[id] ?? 0, maxLevelFor(id));
+export const skillXpToNext = (skills, id) => curveXpToNext(skillCurve(skills, id), skills?.xp?.[id] ?? 0, maxLevelFor(id));
+
 function translateXp(xp, cap, from, to) {
   if (xp <= 0) return 0;
   const level = levelInCurve(from, xp, cap);
@@ -127,7 +153,15 @@ function translateXp(xp, cap, from, to) {
   return translated < next ? translated : next - next * Number.EPSILON;
 }
 
-/** Preserve the save's level and its fraction towards the next threshold. */
-export const migrateLegacySkillXp = (id, xp) => translateXp(xp, maxLevelFor(id), LEGACY_XP_TABLE, XP_TABLE);
+/** Translate directly from the saved curve. Never round through a second
+ * migration, and leave unchanged life-skill amounts exactly as saved. */
+export function migrateSkillXp(skills, id, xp, revision) {
+  if (revision >= SKILL_XP_REVISION) return xp;
+  const from = revision === 1 ? XP_TABLE : LEGACY_XP_TABLE;
+  const to = skillCurve(skills, id);
+  return from === to ? xp : translateXp(xp, maxLevelFor(id), from, to);
+}
+export const migrateLegacySkillXp = (id, xp) => migrateSkillXp(null, id, xp, 0);
+export const agilityAsCombatXp = xp => translateXp(xp, LIFE_MAX_LEVEL, XP_TABLE, COMBAT_XP_TABLE);
 /** Express current XP on the original scale for the combined Dance rating. */
-export const legacyEquivalentXp = (xp) => translateXp(xp, COMBAT_MAX_LEVEL, XP_TABLE, LEGACY_XP_TABLE);
+export const legacyEquivalentXp = (xp, id) => translateXp(xp, COMBAT_MAX_LEVEL, skillCurve(null, id), LEGACY_XP_TABLE);

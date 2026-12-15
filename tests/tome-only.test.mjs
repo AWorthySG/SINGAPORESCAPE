@@ -5,7 +5,7 @@ import { CLASSES, canWear, starterWeapon, weaponsOfType, SECONDARY_WEAPON } from
 import { HIGH_TIERS, highGearId } from '../src/data/aworthyEquipment.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { ITEMS } from '../src/data/items.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { skillXpForLevel } from '../src/data/xp.js';
 import { offhandBlocked } from '../src/game/equipment.js';
 import { Game } from '../src/game/game.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
@@ -36,7 +36,7 @@ function zealot() {
   const game = new Game({ wildTrees: false });
   game.newGame();
   game.chooseClass('zealot');
-  game.skills.xp.magic = game.skills.xp.defence = xpForLevel(99);
+  game.skills.xp.magic = game.skills.xp.defence = skillXpForLevel(game.skills, 'magic', 99);
   return game;
 }
 

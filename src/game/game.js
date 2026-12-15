@@ -97,7 +97,7 @@ import { DOT_KINDS } from '../data/bossAbilities.js';
 import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, classGearOptions, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate } from '../data/classes.js';
 import { STYLE_TRACKS, sumPerks, perkAtLevel, rankName, PERK_SKILLS, PERK_CAPS } from '../data/perks.js';
 import { ELEMENTS, AOE_RADIUS, elementMatchup, elementMult, spellsFor, classSpell } from '../data/magic.js';
-import { xpForLevel, pastCapXpMult } from '../data/xp.js';
+import { skillXpForLevel, agilityAsCombatXp, pastCapXpMult } from '../data/xp.js';
 import { PRAYER_BY_ID, FAITH_BASE } from '../data/prayers.js';
 import * as Bless from './blessings.js';
 import { isBone, boneXp, BONE_IDS, countBones, championBoneQty, RARE_BOSS_BONES, RARE_BONE_CHANCE, RARE_BONE_QTY, ALTAR_XP_MULT, ALTAR_RANGE } from '../data/bones.js';
@@ -983,6 +983,7 @@ export class Game {
   chooseClass(classId) {
     const cls = CLASS_BY_ID[classId];
     if (!cls || this.jobClass) return;
+    if (cls.style === 'dance') this.skills.xp.agility = agilityAsCombatXp(this.skills.xp.agility);
     this.jobClass = classId;
     this.player.spell = classSpell(classId, this.player.spell).id;   // a Priest or a Zealot casts its own elements
     this.saveSoon = true;   // a permanent choice: don't lose it to a closed tab
@@ -1034,7 +1035,7 @@ export class Game {
       this.equipment.set('legs', 'silk_dancer_skirt');
       this.equipment.set('feet', 'silk_slippers');
       // Dancers start at Agility 15, matching melee's starting Attack/Strength.
-      this.skills.xp.agility = Math.max(this.skills.xp.agility, xpForLevel(15));
+      this.skills.xp.agility = Math.max(this.skills.xp.agility, skillXpForLevel(this.skills, 'agility', 15));
     } else if (style === 'magic') {
       this.equipment.set('weapon', starter);
       this.equipment.set('head', 'wizard_hat');
@@ -1043,7 +1044,7 @@ export class Game {
       this.inventory.add('air_rune', 999);
       this.inventory.add('mind_rune', 999);
       // Casters start at Magic 15, matching melee's starting Attack/Strength.
-      this.skills.xp.magic = Math.max(this.skills.xp.magic, xpForLevel(15));
+      this.skills.xp.magic = Math.max(this.skills.xp.magic, skillXpForLevel(this.skills, 'magic', 15));
     } else {
       this.equipment.set('weapon', starter);
       // Rogues and Corsairs start dual wielding (a Monk with monk gloves on the other hand);

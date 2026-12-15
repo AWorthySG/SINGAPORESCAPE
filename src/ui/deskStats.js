@@ -2,7 +2,7 @@
 // save. All time here follows the simulated clock, including replayed work.
 import { ITEMS } from '../data/items.js';
 import { SKILLS, SKILL_BY_ID } from '../data/skills.js';
-import { xpForLevel, maxLevelFor } from '../data/xp.js';
+import { skillXpForLevel, maxLevelFor } from '../data/xp.js';
 import { RARE_FINDS } from '../game/collection.js';
 import { hudSkillIcon } from '../render/icons.js';
 import { hudNumber } from '../core/utils.js';
@@ -81,7 +81,7 @@ class TrainingSession {
   }
   eta(skill) {
     const r = this.row(skill);
-    const left = xpForLevel(this.target(skill)) - this.game.skills.xp[skill];
+    const left = skillXpForLevel(this.game.skills, skill, this.target(skill)) - this.game.skills.xp[skill];
     if (left <= 0) return 'Reached';
     const hourly = rate(r.xp, this.stamp - r.since);
     return hourly ? '~' + duration(3600000 * left / hourly) : 'Measuring';

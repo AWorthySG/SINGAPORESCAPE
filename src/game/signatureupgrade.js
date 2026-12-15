@@ -33,7 +33,7 @@ export function signaturePlan(game, id, boss) {
   if (!next) return plan;
   const eq = ITEMS[design].equip;
   const required = Object.keys(eq.req || {});
-  if (!required.length) required.push(eq.combatType && eq.combatType !== 'melee' ? eq.combatType : 'attack');
+  if (!required.length) required.push(({ dance: 'agility', magic: 'magic', ranged: 'ranged' })[eq.combatType] || 'attack');
   const levels = ['combat', ...required].map(skill => ({ skill, value: gearSkillLevel(skills, skill) }));
   const materials = inventory.count(next.material);
   const ready = owned && ownClass && credit >= 1 && materials >= 1 && levels.every(l => l.value >= next.level);

@@ -59,7 +59,7 @@ import { buildReport, verifyReport } from '../game/report.js';
 import { getDialogue } from '../data/dialogue.js';
 import { moralDialogue, MORAL_BY_ID, MORAL_EVENTS, moralCoins } from '../data/moralEvents.js';
 import { ALL_MONSTER_IDS as MONSTER_IDS, ALL_BOSS_IDS as BOSS_IDS, getNpc, rankOf } from '../data/npcs.js';
-import { levelProgress, xpToNext, maxLevelFor } from '../data/xp.js';
+import { skillProgress, skillXpToNext, maxLevelFor } from '../data/xp.js';
 import { stackLabel, capitalize, formatNumber, shortNumber, hudNumber, aOrAn } from '../core/utils.js';
 import { RHYTHM_MAX, levelBonuses, playerMagicVsNpc } from '../game/combat.js';
 import { CHI, chiStacks } from '../game/monk.js';
@@ -3988,7 +3988,7 @@ export class UI {
             setText(row.slayer, `On task: +${buff.dmg}% damage, ${buff.loot}% extra loot`);
           }
         }
-        const width = `${Math.round(levelProgress(xp, row.maxLevel) * 100)}%`;
+        const width = `${Math.round(skillProgress(skills, row.id) * 100)}%`;
         if (row.bar.style.width !== width) row.bar.style.width = width;
         const tip = this.el.tooltip;
         if (this._tipOwner === row.cell && tip && !tip.classList.contains('hidden')
@@ -4026,7 +4026,7 @@ export class UI {
     this._nextSkillPace = now + 15000;
     for (const row of this._skillsPanel.rows) {
       const rate = this.xpHud?.track?.ratePerHour(row.id, now);
-      const next = xpToNext(row.xp, row.maxLevel);
+      const next = skillXpToNext(this.game.skills, row.id);
       const progress = next > 0 ? `${hudNumber(next)} XP to next` : 'Max level';
       setText(row.pace, rate ? `${progress} · ${hudNumber(rate)} XP/h` : progress);
     }
@@ -4136,17 +4136,16 @@ export class UI {
           (tags ? `<span class="skill-tags">${tags}</span>` : '') +
           '<span class="skill-pace"></span><span class="skill-xp" aria-hidden="true"><span class="xp-bar"></span></span></span>' +
           '<span class="skill-lvl"><span class="skill-level-label">Lvl</span><span class="cur"></span></span>';
-        const maxLevel = maxLevelFor(sk.id);
         const q = (selector) => cell.querySelector(selector);
         rows.push({
-          id: sk.id, cell, maxLevel, xp: null, level: null, lit: null,
+          id: sk.id, cell, xp: null, level: null, lit: null,
           levelText: q('.cur'), bar: q('.xp-bar'), pace: q('.skill-pace'), ranks: q('.perk-ranks'),
           life: q('.life-perk'), slayer: q('.slayer-perk'), golden: q('.golden'),
         });
         this._tip(cell, () => {
           const skills = this.game.skills;
           const lvl = skills.level(sk.id), xp = skills.xp[sk.id] ?? 0;
-          const toNext = xpToNext(xp, maxLevel);
+          const toNext = skillXpToNext(skills, sk.id);
           // The card cuts the description to one line, so the tip has it whole.
           return `<b>${sk.name}</b> &mdash; level ${lvl}${sk.desc ? `<br><span class="item-tip-examine">${sk.desc}</span>` : ''}<br>XP: ${formatNumber(Math.floor(xp))}<br>` +
             (toNext > 0 ? `Next level: ${formatNumber(toNext)} xp` : 'Maxed!') + this._lifePerkTip(sk.id, lvl) + this._slayerTip(sk.id, lvl);

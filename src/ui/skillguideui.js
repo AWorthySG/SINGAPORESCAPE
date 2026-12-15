@@ -42,7 +42,7 @@ import { TACKLE, tackleReason } from '../data/fishingWaters.js';
 import { fishCatchXp } from '../game/skilling.js';
 import { toolLadder } from '../game/tools.js';
 import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEVEL_HAUL_TOP, LEVEL_HAUL_SURE } from '../game/levelhaul.js';
-import { MAX_LEVEL, levelProgress, maxLevelFor, xpToNext } from '../data/xp.js';
+import { MAX_LEVEL, skillProgress, maxLevelFor, skillXpToNext } from '../data/xp.js';
 import { xpRate, actionXp, miningOdds } from '../game/xprate.js';
 import { xpText } from '../game/skillset.js';
 import { rememberViewportRows } from './slotgrid.js';
@@ -344,8 +344,8 @@ export function placesHTML(game, skill, fold = {}) {
 function headHTML(game, skill) {
   const lvl = game.skills.level(skill);
   const id = skill === 'strength' ? 'attack' : skill;   // (Strength reads Melee's XP, as Skills.level does)
-  const xp = game.skills.xp?.[id] ?? 0, cap = maxLevelFor(id), left = xpToNext(xp, cap);
-  const pct = Math.round(levelProgress(xp, cap) * 100);
+  const left = skillXpToNext(game.skills, id);
+  const pct = Math.round(skillProgress(game.skills, id) * 100);
   const next = !COMBAT_SKILLS.includes(skill) && guideEntries(skill).find((entry) => entry.level > lvl);
   const goal = next ? `<small>Next at level ${formatNumber(next.level)} · ${esc(next.label)}</small>` : '';
   return `<div class="sg-head sgx-head"><span class="skill-icon">${skillIconSVG(skill, 64)}</span><div><b>${esc(skillName(skill))} <span class="sgx-lv">Level ${formatNumber(lvl)}</span></b>`

@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SAVE_KEY } from '../src/config.js';
 import { COMBAT_MAX_LEVEL, LIFE_MAX_LEVEL, MAX_LEVEL, SKILL_XP_REVISION,
-  legacyXpForLevel, legacyLevelForXp, legacyLevelProgress, levelProgress, maxLevelFor, maxXpFor } from '../src/data/xp.js';
-import { CloudSync, saveSummary } from '../src/game/cloud.js';
+  legacyXpForLevel, legacyLevelForXp, legacyLevelProgress, skillProgress, maxLevelFor, maxXpFor } from '../src/data/xp.js';
+import { ACCOUNT_KEY, CloudSync, saveSummary } from '../src/game/cloud.js';
+import { selectAccountSave } from '../src/game/accountsave.js';
 import { Game } from '../src/game/game.js';
 import { Skills } from '../src/game/skillset.js';
 import { SKILLS } from '../src/data/skills.js';
@@ -65,7 +66,7 @@ test('old device, code and cloud saves keep skill levels, progress and active qu
     const oldXp = id === 'attack' ? save.skills.strength : xp;
     const cap = maxLevelFor(id);
     assert.equal(loaded.skills.level(id), legacyLevelForXp(oldXp, cap), id);
-    assert.ok(Math.abs(levelProgress(loaded.skills.xp[id], cap) - legacyLevelProgress(oldXp, cap)) < 1e-8, id);
+    assert.ok(Math.abs(skillProgress(loaded.skills, id) - legacyLevelProgress(oldXp, cap)) < 1e-8, id);
   }
   assert.equal(loaded.skills.xp.attack, loaded.skills.xp.strength);
   assert.equal(loaded.skills.xp.magic, maxXpFor('magic'));
@@ -84,8 +85,9 @@ test('old device, code and cloud saves keep skill levels, progress and active qu
   assert.ok(loadGame(imported));
   assert.deepEqual(imported.skills.xp, loaded.skills.xp);
 
+  localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ username: 'player', token: 'fixture' }));
+  selectAccountSave('player');
   const cloud = new CloudSync({ api: { call: async () => ({ ok: true, data: { save, rev: 1 } }) } });
-  cloud.account = { username: 'player', token: 'fixture' };
   assert.ok(await cloud.takeCloud({ booting: true }));
   const restored = new Game();
   assert.ok(loadGame(restored));

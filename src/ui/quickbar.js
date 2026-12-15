@@ -20,7 +20,7 @@ import { currentTackleLabel } from './fishingui.js';
 import { hudFlag } from './hudflags.js';
 import { QUESTS } from '../data/quests.js';
 import { SKILL_BY_ID } from '../data/skills.js';
-import { levelProgress, maxLevelFor } from '../data/xp.js';
+import { skillProgress, maxLevelFor } from '../data/xp.js';
 import { QUICK_SLOT_KEYS, shortcutChord, shortcutLabel } from '../data/keyboard.js';
 import { openCompendium } from './codexui.js';
 import { itemIconSVG, skillIconSVG, tabIconSVG, uiIconHTML, playIconHTML, glyphArtHTML } from '../render/icons.js';
@@ -221,7 +221,7 @@ export class QuickBar {
         + `<div class="modal-hint">${hint}</div><div class="life-auto-feedback" role="status">${esc(message)}</div>`
         + '<div class="life-grid">' + skills.map((s) => {
           const level = g.skills.level(s), plan = auto ? lifeAutoPlan(g, s) : lifeShortcutPlan(g, s), top = level >= maxLevelFor(s);
-          const pct = Math.round(levelProgress(g.skills.xp?.[s] ?? 0, maxLevelFor(s)) * 100);
+          const pct = Math.round(skillProgress(g.skills, s) * 100);
           const action = auto && plan.active ? 'Stop Auto' : auto && plan.blocked ? 'See requirements' : plan.action;
           const intent = auto ? ` data-life-auto="${autoIntent(plan)}"` : '';
           return `<button type="button" class="life-btn" data-life="${esc(s)}"${intent} title="${esc(plan.hint)}">`

@@ -14,4 +14,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test --test-force-exit tests/signature-progression.test.mjs tests/character-reset-*.test.mjs tests/tome-only.test.mjs tests/modulepreload.test.mjs
+      - run: node --test --test-force-exit tests/signature-progression.test.mjs tests/character-reset-*.test.mjs tests/tome-only.test.mjs tests/modulepreload.test.mjs tests/combat-xp-*.test.mjs tests/xp-curve-save.test.mjs
