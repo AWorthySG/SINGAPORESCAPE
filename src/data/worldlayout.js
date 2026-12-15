@@ -155,7 +155,7 @@ function fillMainland(terrain, mainland) {
 // Add the Woodlands shore, western estates and the southern ridgeline
 // after the original island is settled. Its seeded roads, trees, fishing
 // spots and the channels to Sentosa and the other islands stay in place.
-export function extendRailCoast(world) {
+export function extendRailCoast(world, protectedShore) {
   tileIndex();
   const shores = [
     [[225, 38], [307, 24], [389, 14], [468, 34], [537, 59], [594, 64], [665, 59], [727, 82],
@@ -166,8 +166,10 @@ export function extendRailCoast(world) {
       [262, 433], [233, 410], [185, 438], [251, 394], [294, 380], [373, 393], [425, 414],
       [481, 421], [502, 449], [542, 458]],
   ];
+  // A new terrain array also invalidates the habitat water-distance cache.
+  world.terrain = world.terrain.slice();
   for (const polygon of shores) fillPolygon(polygon, i => {
-    if (inverse[i] >= 0 || world.terrain[i] !== TERRAIN.WATER || world.objectByTile.has(i)) return;
+    if (protectedShore[i] || inverse[i] >= 0 || world.terrain[i] !== TERRAIN.WATER || world.objectByTile.has(i)) return;
     world.terrain[i] = TERRAIN.GRASS;
     world.baseBlocked[i] = 0;
   });

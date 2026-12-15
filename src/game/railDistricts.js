@@ -7,6 +7,7 @@ import { RAIL_STATIONS, RAIL_BY_ID } from '../data/transport.js';
 import { TERRAIN } from '../data/world.js';
 import { reachableFrom } from '../data/gatheringLayout.js';
 import { placementStep } from './bakedPlacements.js';
+import { waterRange } from './habitats.js';
 
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const between = (a, b) => a + Math.trunc((b - a) / 2);
@@ -125,7 +126,17 @@ function streets(w, stops, districts) {
 
 export function installRailDistricts(game) {
   const w = game.world;
-  extendRailCoast(w);
+  // Some creatures in the old districts rely on water just across the
+  // parcel boundary. Keep that water when the neighbouring estates go in.
+  const shore = new Uint8Array(w.width * w.mapHeight);
+  for (const { npcId, x, y } of w.npcSpawns) {
+    const r = waterRange(npcId);
+    if (!r) continue;
+    for (let row = Math.max(0, y - r); row <= Math.min(w.mapHeight - 1, y + r); row++) {
+      shore.fill(1, row * w.width + Math.max(0, x - r), row * w.width + Math.min(w.width, x + r + 1));
+    }
+  }
+  extendRailCoast(w, shore);
   // Keep the three original interchanges on their exact old tiles. Other
   // adventure destinations remain available alongside the real stations.
   for (const st of w.stations) {
