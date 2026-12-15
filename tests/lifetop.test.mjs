@@ -140,6 +140,7 @@ test('fishing: once a big catch is certain, a third fish can come, with no XP of
   const g = newGame();
   const { said, xp } = watch(g);
   const spot = g.world.objects.find((o) => o.objId === 'sentosa_coast');
+  g.inventory.add('egi_jig', 1);   // tackle is a bag item
   g.fishingTackle = 'egi';
   const fish = spot.def.catches.find(c => c.id === 'raw_bigfin_reef_squid');
   // One cast with Math.random at 0.3 (past the trophy and oddity rolls, under
