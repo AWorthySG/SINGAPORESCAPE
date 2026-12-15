@@ -6,6 +6,8 @@ The service snapshot is **15 December 2026**. The game includes **146 operating 
 
 Each illustration picks out a recognisable sight, activity or historic detail from the area. The game brings these closer to the station for visibility. The green signs name a local road or approach. They do not give walking directions. The Places entry identifies the pictured landmark.
 
+Open **Codex → Places** and select a station to see the illustration. Choose **Enlarge** on the picture for a closer view of the architecture, gardens and people. The Places list reveals a miniature after the first visit. The map, miniature and larger picture draw from the same [original artwork](../src/render/rail/landmarks.js).
+
 The following notes group the illustrations by line. Each interchange appears once, under the service used for its main design.
 
 - [North–South and North East](rail-north.md)
