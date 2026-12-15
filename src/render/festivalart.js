@@ -303,6 +303,12 @@ function painted(kind, a) {
   const key = paintedKey(kind, a), img = key && festImage(key);
   return img?.complete && img.naturalWidth ? { img, box: FEST_ART[key] } : null;
 }
+/** The painted picture's box for `kind` in colour `a` ([w, h, anchor x,
+ *  anchor y], world px at 1x) once it has loaded, else null. A festival string
+ *  is baked whole only from pictures that won't change under it (festivalfx.js). */
+export function paintedBox(kind, a) {
+  return painted(kind, a)?.box || null;
+}
 // Where the painted lamps' wicks are (world px from the anchor): the flame
 // sits there once the painting shows, else on the code lamp's wick.
 const PAINTED_WICK = { diya: [7.9, -8.5], pelita: [0.4, -37.5] };

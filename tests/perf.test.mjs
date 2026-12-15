@@ -308,3 +308,17 @@ test('a rigged monster draws its parts straight to the screen unless it flashes,
   assert.match(src, /if \(fg\.filter !== tint\) fg\.filter = tint;/, 'set again only for a different tint');
   assert.doesNotMatch(src, /c\.filter = opts\.fieldTint/);
 });
+
+test('a trimmed frame composes a rig no finer than the screen needs, up to its own detail', () => {
+  const src = readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
+  assert.match(src, /const frameRes = opts\.low \|\| opts\.trim \? Math\.min\(res, step\) : Math\.max\(res, step\);/);
+});
+
+test('region title plaques stamp their lettering rather than set a font on the screen canvas', () => {
+  const src = readFileSync(new URL('../src/render/renderer.js', import.meta.url), 'utf8');
+  const start = src.indexOf('  _titlePlaque(tc, room, y, size) {');
+  const body = src.slice(start, src.indexOf('\n  }\n', start));
+  assert.ok(start > 0 && body.length > 200);
+  assert.doesNotMatch(body, /ctx\.font =|ctx\.measureText|ctx\.fillText/);
+  assert.match(body, /drawStamp\(ctx, named, tx, ny\);/);
+});

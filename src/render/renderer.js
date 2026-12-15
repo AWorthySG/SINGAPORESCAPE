@@ -1516,23 +1516,25 @@ export class Renderer {
     const badge = fxImage(badgeKey(tc.name));
     const bw = badge ? ph * 1.2 : 0;   // the badge overhangs the plaque's left end
     // The lettering shrinks to fit a narrow room (titleRoom) rather than run off the plaque.
-    const font = (k) => [`900 ${(size * 1.1 * k).toFixed(1)}px Nunito,"Trebuchet MS",sans-serif`, `800 ${(size * 0.5 * k).toFixed(1)}px Nunito,"Trebuchet MS",sans-serif`];
-    const textW = ([nf, sf]) => { ctx.font = nf; let t = ctx.measureText(tc.name).width; if (tc.sub) { ctx.font = sf; t = Math.max(t, ctx.measureText(tc.sub).width); } return t; };
-    let [nameFont, subFont] = font(1);
-    let tw = textW([nameFont, subFont]);
+    // It is stamped from cached pictures (namepill.js), like the boss banner's:
+    // a font set on this canvas had the page's styles worked out mid-frame,
+    // each frame the card showed.
+    const m = ctx.getTransform?.(), res = stampRes(m ? Math.hypot(m.a, m.b) : 2);
+    const nameCol = dark ? '#F3E6FF' : '#22304A', subCol = dark ? '#C9A8E8' : '#8A5A1E';
+    const lettering = (k) => [textStamp(stampLook(900, +(size * 1.1 * k).toFixed(1), nameCol), tc.name, res),
+      tc.sub ? textStamp(stampLook(800, +(size * 0.5 * k).toFixed(1), subCol), tc.sub, res) : null];
+    const textW = ([n, sb]) => Math.max(stampWidth(ctx, n), sb ? stampWidth(ctx, sb) : 0);
+    let [named, subbed] = lettering(1);
+    let tw = textW([named, subbed]);
     const fit = Math.min(1, (room.w * 0.96 - ph * 1.5 - bw * 0.55) / Math.max(1, tw));
-    if (fit < 1) { [nameFont, subFont] = font(Math.max(0.6, fit)); tw = textW([nameFont, subFont]); }
+    if (fit < 1) { [named, subbed] = lettering(Math.max(0.6, fit)); tw = textW([named, subbed]); }
     const w = Math.min(room.w * 0.96, tw + ph * 1.5 + bw * 0.55);
     const cx = room.cx + bw * 0.22;
     if (!drawStrip(ctx, 'plaque', dark ? 'dark' : 'normal', cx, y, w, ph)) return false;
     if (badge) drawFx(ctx, badge, cx - w / 2 + bw * 0.1, y, bw);
     const tx = cx + bw * 0.2, ny = tc.sub ? y - size * 0.32 : y;
-    ctx.font = nameFont;
-    ctx.fillStyle = dark ? '#F3E6FF' : '#22304A'; ctx.fillText(tc.name, tx, ny);
-    if (tc.sub) {
-      ctx.font = subFont;
-      ctx.fillStyle = dark ? '#C9A8E8' : '#8A5A1E'; ctx.fillText(tc.sub, tx, y + size * 0.62);
-    }
+    drawStamp(ctx, named, tx, ny);
+    if (subbed) drawStamp(ctx, subbed, tx, y + size * 0.62);
     return true;
   }
 
