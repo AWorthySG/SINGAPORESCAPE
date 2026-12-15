@@ -12,10 +12,11 @@ test('a depleted rock cannot hide a mineable rock from Interact', () => {
   const next = { def: OBJECTS.tin_rock, x: 2, y: 0 };
   const game = {
     player: { alive: true, facing: { dx: 1, dy: 0 } },
-    world: { groundItems: [], objectsIn: () => [rock, next] },
+    world: { groundItems: [], objects: [], objectsIn: () => [rock, next] },
     playerTile: () => ({ x: 0, y: 0 }),
     attackRange: () => 1,
     nearbyNpcs: () => [],
+    _actionNpcs: () => [],   // (the NPC index's local search, game.js)
     // Nothing has been tapped, so Interact looks round the hero.
     selectedWorldTarget: Game.prototype.selectedWorldTarget,
   };

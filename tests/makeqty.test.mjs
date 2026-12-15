@@ -4,6 +4,7 @@
 // "Do all" still make everything, and an amount past what the pack holds
 // makes what it can.
 import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -248,8 +249,8 @@ test('station requirements report yield, missing materials, tool and skill indep
 
 test('Pottery item sources return to the same recipe cards, focus and settings', (t) => {
   const g = newGame();
-  setLevel(g, 'pottery', 55);
-  setLevel(g, 'mining', 50);
+  setLevel(g, 'pottery', resourceLevel(55));   // (tiers on the 30,000-level life skill scale)
+  setLevel(g, 'mining', resourceLevel(50));
   g.inventory.add('kaolin', 10);
   g.inventory.add('coal', 5);
   const element = (tag) => ({
@@ -272,6 +273,7 @@ test('Pottery item sources return to the same recipe cards, focus and settings',
         : [];
     },
     contains(node) { return node === this || this.children.some((child) => child.contains(node)); },
+    closest() { return null; },   // (no field-recipe list round these cards)
     addEventListener(type, fn) { this.handlers[type] = fn; },
     setAttribute(name, value) { this.attrs[name] = value; },
     focus() { this.focused = true; },
@@ -319,7 +321,7 @@ test('Pottery item sources return to the same recipe cards, focus and settings',
   assert.ok(!details.open);
   details.open = true;
   assert.equal(find(kaolin.parentNode.parentNode, (node) => node.tag === 'dd').textContent, '10 / 2');
-  assert.equal(find(card, (node) => node.textContent === 'Pottery 55').parentNode.className, 'recipe-meta');
+  assert.equal(find(card, (node) => node.textContent === `Pottery ${resourceLevel(55)}`).parentNode.className, 'recipe-meta');
   click(kaolin);
   const [source] = body.children;
   assert.equal(ui.modal, modal, 'item sources open in the station window');
