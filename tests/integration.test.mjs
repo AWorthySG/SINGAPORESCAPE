@@ -3335,7 +3335,8 @@ test('bones bury 100 at a time, or a whole stack; daggers drop', async () => {
   game.buryBones(game.inventory.slots.findIndex((x) => x && x.id === 'bones'), 1);
   assert.equal(game.inventory.count('bones'), 4, 'or just one');
   const ids = (d) => new Set(d.dropTable.map((x) => x.id));
-  assert.ok(ids(getNpc('goblin')).has('bronze_dagger'), 'monsters drop daggers');
+  // (Monster gear tables run a tier later since #1072, so a goblin's is steel.)
+  assert.ok([...ids(getNpc('goblin'))].some((x) => /_dagger$/.test(x)), 'monsters drop daggers');
   for (const b of BOSS_IDS) assert.ok([...ids(getNpc(b))].some((x) => /_dagger$/.test(x)), `${b} drops a dagger`);
 });
 
@@ -3837,8 +3838,17 @@ test('auto battle answers anything fighting you, takes on beatable bosses a litt
   // Walking without run energy toward it, the chase is not abandoned while closing in.
   game.runEnergy = 0; game.running = false;
   game.toggleAutoBattle(true);
-  for (let i = 0; i < 45 && Math.max(Math.abs(boss.x - p.x), Math.abs(boss.y - p.y)) > game.attackRange(); i++) game.update(600);
-  assert.equal(p.action?.npc, boss, 'still heading for it after a long walk');
+  // Checked after every step: the walk is quick enough now that the hero can
+  // reach the 30-life boss and finish it inside the last update. (Compared as
+  // true/false: a failing assert.equal on two monsters made the test runner
+  // copy the whole game into its report and run out of memory.)
+  let kept = true;
+  for (let i = 0; i < 45 && boss.alive && Math.max(Math.abs(boss.x - p.x), Math.abs(boss.y - p.y)) > game.attackRange(); i++) {
+    game.update(600);
+    if (boss.alive && p.action?.npc !== boss) kept = false;
+  }
+  assert.ok(kept, 'still heading for it after a long walk');
+  assert.ok(!boss.alive || p.action?.npc === boss, 'and it reached the boss');
 });
 
 test('quest journal Go: walks to the quest giver, the next objective, or a fight, and gets there', () => {
