@@ -4523,7 +4523,7 @@ function logoMonument(ctx, cx, cy) {
   ctx.bezierCurveTo(2, 25, 20, 4, 41, 2);
   ctx.bezierCurveTo(58, 0, 74, 17, 74, 40);
   ctx.lineTo(74, 183); ctx.lineTo(60, 194); ctx.closePath();
-  fill(ctx, '#585e70'); line(ctx, '#3e444f', 1.5);
+  fill(ctx, '#585e70'); line(ctx, '#343c58', 1.5);
   ctx.beginPath();
   ctx.moveTo(2, 188); ctx.lineTo(2, 46);
   ctx.bezierCurveTo(2, 24, 17, 10, 32, 10);

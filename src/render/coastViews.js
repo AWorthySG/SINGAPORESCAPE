@@ -293,7 +293,7 @@ function coney(b) {
       foliage(b,51,-11,.66);
     },side<0);
     const { ctx } = b;
-    ctx.font = 'bold 13px Georgia, serif';
+    ctx.font = '900 13px Nunito,"Trebuchet MS",sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#182f35';
     ctx.strokeStyle = '#a5ce87';

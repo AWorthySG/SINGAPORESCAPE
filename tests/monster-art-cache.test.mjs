@@ -14,11 +14,14 @@ import { RACES } from '../src/data/races.js';
 
 const source = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 const activeCache = source.match(/const CACHE = '([^']+)'/)[1];
+// Files the worker installs with each release (sw.js CORE).
+const CORE_FILES = new Set([...source.match(/const CORE = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]));
 
 function artworkCache() {
   const scope = 'https://game.invalid/SINGAPORESCAPE/';
   const previous = { ok: true };
-  const revised = { ok: true, type: 'basic', clone: () => revised };
+  // The worker stores only a whole, same-origin answer (status 200, basic).
+  const revised = { ok: true, status: 200, type: 'basic', clone: () => revised };
   const entries = new Map([[activeCache, new Map()]]);
   const getCache = (name) => {
     if (!entries.has(name)) entries.set(name, new Map());
@@ -54,7 +57,9 @@ function artworkCache() {
   });
   const request = (path, options = {}) => {
     let response;
-    listeners.fetch({ request: { method: 'GET', url: scope + path, ...options }, respondWith: (res) => { response = res; } });
+    // A real FetchEvent can extend its lifetime; the worker uses that to finish
+    // storing a fresh copy and its background revalidations.
+    listeners.fetch({ request: { method: 'GET', url: scope + path, ...options }, respondWith: (res) => { response = res; }, waitUntil() {} });
     return response;
   };
   return {
@@ -153,8 +158,16 @@ test('new character and map paintings load fresh and remain available offline', 
     setOffline(true);
     assert.equal(await request(path), previous);
     setOffline(false);
-    assert.equal(await request(path), revised);
-    assert.equal(requests.at(-1)[1], 'reload');
+    if (CORE_FILES.has(path)) {
+      // A picture installed with the release is served from there at once and
+      // refreshed in the background (#1095); the next visit has the fresh one.
+      assert.equal(await request(path), previous);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assert.equal(await request(path), revised);
+    } else {
+      assert.equal(await request(path), revised);
+      assert.equal(requests.at(-1)[1], 'reload');
+    }
     setOffline(true);
     assert.equal(await request(path), revised);
   }
