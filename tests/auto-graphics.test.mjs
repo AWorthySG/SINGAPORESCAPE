@@ -102,7 +102,7 @@ test('only Automatic at step 2 or beyond draws flat and lean; Low and High are a
   // or spark batches, and a 1x canvas cap, as Low draws.
   const r = readFileSync(new URL('../src/render/renderer.js', import.meta.url), 'utf8');
   assert.match(r, /const leanFrame = autoLean\(game\);\s*const accelerated = island && !game\.desktopEco && game\.graphicsProfile !== 'battery' && !leanFrame;/);
-  assert.match(r, /if \(game\.lowFx \|\| leanFrame \|\| !this\.lights\.ok \|\| !this\.lights\.draw\(/);
+  assert.match(r, /if \(game\.lowFx \|\| !this\.lights\.ok \|\| leanFrame \|\| !this\.lights\.draw\(/);
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /lowFx: game\.lowFx \|\| leanCanvas/);
   assert.match(main, /governor\.lockScale\(preset === 'automatic' && !autoLean\(game\)\)/);
