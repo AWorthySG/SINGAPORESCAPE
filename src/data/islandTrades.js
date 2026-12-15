@@ -159,7 +159,7 @@ export const MULBERRY_GROVE = {
 // between fibre tiers. The same pick gives both herb and fibre, so count
 // it once. Keep these rates on the recipes as the inputs are fixed.
 const pottery = [
-  { result: 'terracotta_teacup', level: 1, xp: 67.2, qty: 2, inputs: [['clay', 1]] },
+  { result: 'terracotta_teacup', level: 1, xp: 70, qty: 2, inputs: [['clay', 1]] },   // (a clay rock's XP)
   { result: 'red_clay_teapot', level: 25, xp: 393.2, qty: 2, inputs: [['river_clay', 2], ['oak_logs', 1]] },
   { result: 'jasper_cup', level: 32, xp: 480, qty: 2, inputs: [['river_clay', 2], ['jasper_nodule', 1], ['oak_logs', 1]] },
   { result: 'porcelain_tea_cup', level: 55, xp: 624, qty: 2, inputs: [['kaolin', 2], ['coal', 1]] },
