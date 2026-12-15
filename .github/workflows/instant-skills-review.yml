@@ -1,0 +1,17 @@
+name: Instant skill regression cases
+on:
+  push:
+    branches: [codex/instant-skill-hits]
+permissions:
+  contents: read
+jobs:
+  skill-hits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/signature-controls.test.mjs tests/signature-passives.test.mjs
