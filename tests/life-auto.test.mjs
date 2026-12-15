@@ -10,7 +10,8 @@ import { QB_ACTIONS, activeLifeAuto, lifeAutoPlan, runQuickAction, startLifeAuto
 function fresh() {
   const g = new Game();
   g.npcs = [];
-  g.ui = { closeModal() {} };
+  // A UI that does nothing (closeModal, showBanner...) unless a test sets a method.
+  g.ui = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}) });
   return g;
 }
 function standBy(g, o) {
@@ -161,11 +162,14 @@ test('Songbird training uses food and never buys more', () => {
   assert.ok(lifeAutoPlan(g, 'songbirds').blocked);
   g.inventory.add(kind.feed, 1);
   standBy(g, g.songbirds.hooks[0]);
+  // The levels a session brings can pay achievements in coins: count those apart.
+  let prizes = 0;
+  g.bus.on('chat', ({ text }) => { const m = /^Achievement unlocked: .*\(\+([\d,]+) coins\)/.exec(text); if (m) prizes += Number(m[1].replace(/,/g, '')); });
   assert.ok(startLifeAuto(g, 'songbirds'));
   work(g, SESSION_TICKS);
   assert.ok(g.skills.xp.songbirds > 0);
   assert.equal(g.songbirds.sessions, 1);
-  assert.equal(g.inventory.count('coins'), 1000);
+  assert.equal(g.inventory.count('coins') - prizes, 1000, 'no coins spent on food');
   assert.equal(activeLifeAuto(g), null);
 });
 
