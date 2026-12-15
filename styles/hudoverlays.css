@@ -488,6 +488,12 @@ body > #photo-mode .pm-btn:focus-visible { outline: 3px solid var(--ho-mint); ou
 }
 body.reduce-motion #game-root #boss-bar:is(.warn, .enraged),
 body.reduce-motion #game-root #boss-bar.enraged :is(#boss-bar-name, #boss-bar-portrait) { animation: none; }
+/* Low graphics (#game-root.low-fx, hudflags.js): the warning ring and the
+   enraged gold hold still. Shadows can't move on the graphics chip, so each
+   pulse restyled, repainted and redrew the whole card on every frame for as
+   long as it showed (a warning about doubled the drawing work). */
+#game-root.low-fx #boss-bar:is(.warn, .enraged),
+#game-root.low-fx #boss-bar.enraged :is(#boss-bar-name, #boss-bar-portrait) { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   #game-root #boss-bar:is(.warn, .enraged),
   #game-root #boss-bar.enraged :is(#boss-bar-name, #boss-bar-portrait) { animation: none; }

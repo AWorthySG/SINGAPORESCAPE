@@ -1914,7 +1914,8 @@ export class UI {
           const height = entry.borderBoxSize?.[0]?.blockSize ?? dock.offsetHeight;
           log.parentElement.style.setProperty('--log-dock-height', `${Math.ceil(height)}px`);
           // The folded side menu's tabs match it to make one bottom bar (hud-panels.css).
-          document.getElementById('game-root')?.style.setProperty('--dock-height', `${Math.ceil(height)}px`);
+          // On the menu, its only reader: changed on #game-root it restyled the whole HUD.
+          this.el.sidepanel?.style.setProperty('--dock-height', `${Math.ceil(height)}px`);
         });
         observer.observe(dock, { box: 'border-box' });
       }

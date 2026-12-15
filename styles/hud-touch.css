@@ -310,18 +310,27 @@
   #hp-bar #warm-chip .wc-t { display: none; }
 }
 
+/* The rows under the boss / target card (the Endless Gate panel, the
+   objectives, the log) step down for it. These values go on those rows
+   only, never on #game-root: a custom property that changes on #game-root
+   restyles every element of the HUD (some 450, 30 to 70 ms on a slow
+   phone), and in a fight the card shows, grows, warns and takes debuffs
+   about once a second. bossbar.js puts the measured --hud-boss-height on
+   the same rows. */
 @media (pointer: coarse), (pointer: fine) and (max-width: 540px) {
-  body.boss-on #game-root.boss-debuffs { --hud-boss-debuff-row: 18px; }
-  body.boss-on #game-root.boss-has-target { --hud-boss-target-row: 54px; }
-  body.boss-on #game-root.boss-has-target.boss-target-debuffs { --hud-boss-target-row: 82px; }
-  body.boss-on #game-root {
+  body.boss-on #game-root.boss-debuffs :is(#wave-hud, #quest-tracker, #chatbox) { --hud-boss-debuff-row: 18px; }
+  body.boss-on #game-root.boss-has-target :is(#wave-hud, #quest-tracker, #chatbox) { --hud-boss-target-row: 54px; }
+  body.boss-on #game-root.boss-has-target.boss-target-debuffs :is(#wave-hud, #quest-tracker, #chatbox) { --hud-boss-target-row: 82px; }
+  body.boss-on #game-root :is(#wave-hud, #quest-tracker, #chatbox) {
     --hud-boss-padding: calc(var(--hud-boss-portrait-growth, 50px) + var(--hud-boss-extra, 0px) + var(--hud-boss-debuff-row, 0px) + var(--hud-boss-target-row, 0px));
     --hud-boss-fallback: calc(50px + var(--hud-boss-padding));
     --hud-boss-row: var(--hud-boss-height, var(--hud-boss-fallback));
+    /* As #game-root works it out (pointer: coarse, above), from this row's own --hud-boss-row. */
+    --hud-tracker-top: calc(var(--hud-boss-top) + var(--hud-boss-row) + var(--hud-wave-row));
   }
-  body.boss-on #game-root:is(.boss-warn, .boss-has-target) { --hud-boss-fallback: calc(66px + var(--hud-boss-padding)); }
-  body.boss-on #game-root.boss-warn.boss-has-target { --hud-boss-fallback: calc(78px + var(--hud-boss-padding)); }
-  body.menu-big.boss-on #game-root.boss-warn { --hud-boss-fallback: calc(88px + var(--hud-boss-padding)); }
+  body.boss-on #game-root:is(.boss-warn, .boss-has-target) :is(#wave-hud, #quest-tracker, #chatbox) { --hud-boss-fallback: calc(66px + var(--hud-boss-padding)); }
+  body.boss-on #game-root.boss-warn.boss-has-target :is(#wave-hud, #quest-tracker, #chatbox) { --hud-boss-fallback: calc(78px + var(--hud-boss-padding)); }
+  body.menu-big.boss-on #game-root.boss-warn :is(#wave-hud, #quest-tracker, #chatbox) { --hud-boss-fallback: calc(88px + var(--hud-boss-padding)); }
 }
 
 @media (max-width: 380px) {

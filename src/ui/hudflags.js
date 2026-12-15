@@ -32,6 +32,16 @@ export function bodyFlag(name, on) {
   globalThis.document?.body?.classList?.toggle(name, !!on);
 }
 
+/** #game-root.low-fx: the low graphics tier, that is Low, Battery saver, or
+ *  Automatic once it has stepped down (phonePerformance.js; the same test as
+ *  staggerIn in motion.js). The HUD's sheets hold their endless pulses still
+ *  under it: each one redraws its piece of the HUD on every frame the screen
+ *  shows, whatever rate the world draws at (a boss card's warning pulse
+ *  about doubled the drawing work). Called once a tick (compacthud.js). */
+export function lowFxFlag(game) {
+  hudFlag('low-fx', !!(game?.lowFx || game?.autoRenderStep >= 1));
+}
+
 /** The side panel's open, wide, enlarged and full-height states, and which
  *  tab is lit: everything the dock, the map rows and the panel's own colours
  *  read from it. Called wherever those classes change (ui.js, panelsize.js). */

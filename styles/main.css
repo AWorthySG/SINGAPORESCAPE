@@ -2493,8 +2493,10 @@ body #tip-toast.tip-strip { font-size: var(--fs-xs); padding: 4px 6px 4px 7px; b
     --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px);
     --boss-h: 0px; --wave-h: 0px;
   }
-  /* Rows of the info strip that are showing; the rows below step down. */
-  body.boss-on { --boss-h: 54px; }
+  /* Rows of the info strip that are showing; the rows below step down.
+     (On those rows, not <body>: a custom property changed on <body> restyles
+     the whole page each time a fight starts or ends.) */
+  body.boss-on :is(#wave-hud, #quest-tracker) { --boss-h: 54px; }
   body.wave-on { --wave-h: 56px; }
 
   /* The auto switches fold into one Auto button above the joystick; it turns
@@ -2725,7 +2727,7 @@ body #tip-toast.tip-strip { font-size: var(--fs-xs); padding: 4px 6px 4px 7px; b
     --auto-b: calc(184px + var(--sa-b));
     --tablet-nav-b: calc(290px + var(--sa-b));
   }
-  body.boss-on { --boss-h: 70px; }   /* room for the foe read-out row */
+  body.boss-on :is(#wave-hud, #quest-tracker) { --boss-h: 70px; }   /* room for the foe read-out row (on the rows: see above) */
   #joystick { left: calc(24px + var(--sa-l)); bottom: var(--pad-b); width: 136px; height: 136px; }
   #joystick-knob { width: 56px; height: 56px; }
   #interact-btn {

@@ -291,14 +291,25 @@ function renderPortrait(button, foe, owner) {
   setText(button.querySelector('.bp-badge'), kind === 'champion' ? '★' : '');
 }
 
-/** Leave room below the portrait when its text or warnings wrap. */
+/** The rows that step down under the card (hud-touch.css, hud-desktop.css). */
+export const BELOW_BOSS_BAR = ['quest-tracker', 'wave-hud', 'chatbox'];
+
+/** Leave room below the portrait when its text or warnings wrap. The height
+ *  goes on the rows under the card, not on #game-root: a custom property
+ *  changed there restyles every element of the HUD (some 450 in a fight, 30
+ *  to 70 ms on a slow phone), and the card changes height on most new
+ *  targets, debuffs and warnings. On the rows it restyles about thirty. */
 export function watchBossBarSize(bar) {
   const root = bar?.closest?.('#game-root');
   if (!root || typeof ResizeObserver !== 'function') return;
   const observer = new ResizeObserver(([entry]) => {
     const height = entry.borderBoxSize?.[0]?.blockSize ?? bar.offsetHeight;
-    if (height > 0) root.style.setProperty('--hud-boss-height', `${Math.ceil(height) + 6}px`);
-    else root.style.removeProperty('--hud-boss-height');
+    for (const id of BELOW_BOSS_BAR) {
+      const style = root.querySelector?.(`#${id}`)?.style;
+      if (!style) continue;   // (the Endless Gate panel is made on first use)
+      if (height > 0) style.setProperty('--hud-boss-height', `${Math.ceil(height) + 6}px`);
+      else style.removeProperty('--hud-boss-height');
+    }
   });
   observer.observe(bar, { box: 'border-box' });
 }

@@ -171,12 +171,30 @@ The code that changes the state sets a flag instead (`src/ui/hudflags.js`):
 | `#game-root.grave-on`, `.auto-pause-on`, `.quickbar-open`, `.spec-off`, `.aim-on`, `.life-measuring` | the dock's Grave row, pause chip, open quick bar, no Special, aiming, a gathering card's rate |
 | `body.boss-on` + `#game-root.boss-normal`, `.boss-warn`, `.boss-has-target`, `.boss-debuffs`, `.boss-target-debuffs` | the battle card and what it shows |
 | `body.wave-on`, `body.story-shown`, `#game-root.story-on` | the Endless Gate panel; a chapter scene shows / plays |
+| `#game-root.low-fx` | the low graphics tier: Low, Battery saver, or Automatic once it has stepped down (`lowFxFlag`, set each tick) |
 
 The dock's rules that follow the side menu read it as a sibling instead
 (`#game-root #sidepanel:not(.collapsed) ~ #centre-hud`): same weight as the
 `:has()` they replaced, no flag needed. `:has()` is still fine inside a window
 (`#modal-window:has(.trade-view)`) and on a small leaf (`.inv-slot:has(> .q-pip)`).
 `tests/hudflags.test.mjs` keeps the HUD containers free of it.
+
+A flag that flips often must not change a custom property on `#game-root` or
+`<body>` itself (`#game-root.boss-warn { --x: … }`, or `style.setProperty` on
+`#game-root`): every element under it inherits the property, so Chrome
+restyles the whole HUD, some 450 elements and 30 to 70 ms on a slow phone.
+Put the value on the few elements that read it instead, as the boss card's
+rows do (`body.boss-on #game-root.boss-warn :is(#wave-hud, #quest-tracker,
+#chatbox) { … }` in `hud-touch.css`; `watchBossBarSize` in `bossbar.js`). The
+map-row flags (`route-on`, `map-long-name` and the rest) still set theirs on
+`#game-root`; they flip less often.
+
+On the low graphics tier the HUD holds its endless pulses still, under
+`#game-root.low-fx` in each area's own sheet. A pulse of a shadow can't run
+on the graphics chip, so it restyles, repaints and redraws its piece of the
+HUD on every frame; a glow made with a filter is blurred afresh on every frame.
+A new endless animation of anything but `transform` or `opacity` should stop
+there too.
 
 ---
 

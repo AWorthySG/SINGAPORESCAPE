@@ -9,7 +9,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
-import { hudFlag, bodyFlag, panelFlags } from '../src/ui/hudflags.js';
+import { hudFlag, bodyFlag, panelFlags, lowFxFlag } from '../src/ui/hudflags.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -54,7 +54,7 @@ test('every state class the stylesheets read is set by the code that changes the
     .map((f) => read('src/ui/' + f)).join('\n');
   const rootFlags = ['panel-open', 'panel-wide', 'panel-big', 'panel-full', 'map-collapsed', 'map-long-name', 'log-open', 'tp-grave-on',
     'world-event-on', 'route-on', 'task-return-on', 'auto-pause-on', 'grave-on', 'aim-on', 'life-measuring', 'spec-off', 'quickbar-open',
-    'story-on', 'boss-normal', 'boss-warn', 'boss-has-target', 'boss-debuffs', 'boss-target-debuffs'];
+    'story-on', 'boss-normal', 'boss-warn', 'boss-has-target', 'boss-debuffs', 'boss-target-debuffs', 'low-fx'];
   for (const flag of rootFlags) {
     assert.match(css, new RegExp(`#game-root[^\\s{,]*\\.${flag}\\b`), `${flag} is read on #game-root`);
     assert.match(src, new RegExp(`hudFlag\\('${flag}'`), `${flag} is set`);
@@ -87,6 +87,30 @@ test('hudFlag and bodyFlag touch the page only when a flag changes, and do nothi
   bodyFlag('wave-on', 'yes');
   assert.equal(body.classList.contains('wave-on'), true);
   root.isConnected = false;   // a later page's root is looked up afresh
+});
+
+test('#game-root.low-fx follows the low graphics tier and holds the HUD\'s endless pulses still', () => {
+  const root = el('game-root');
+  globalThis.document = { getElementById: (id) => (id === 'game-root' ? root : null), body: el('body') };
+  lowFxFlag({ lowFx: false, autoRenderStep: 0 });
+  assert.equal(root.classList.contains('low-fx'), false, 'full graphics');
+  lowFxFlag({ lowFx: true, autoRenderStep: 0 });
+  assert.equal(root.classList.contains('low-fx'), true, 'Low or Battery saver');
+  lowFxFlag({ lowFx: false, autoRenderStep: 1 });
+  lowFxFlag({ lowFx: false, autoRenderStep: 3 });
+  assert.equal(root.classList.contains('low-fx'), true, 'Automatic, stepped down');
+  assert.equal(root.writes, 1, 'a tick with no change touches nothing');
+  lowFxFlag({ lowFx: false, autoRenderStep: 0 });
+  assert.equal(root.classList.contains('low-fx'), false);
+  assert.match(read('src/ui/compacthud.js'), /lowFxFlag\(g\)/, 'set once a tick');
+  // Shadows and filters can't move on the graphics chip: these pulses repainted every frame.
+  const css = sheets.map((f) => stripComments(read('styles/' + f))).join('\n');
+  assert.match(css, /#game-root\.low-fx #boss-bar:is\(\.warn, \.enraged\),\s*#game-root\.low-fx #boss-bar\.enraged :is\(#boss-bar-name, #boss-bar-portrait\) \{ animation: none; \}/);
+  assert.match(css, /#game-root\.low-fx #prayer-orb\.ready \{ animation: none; \}/);
+  assert.match(css, /#game-root\.low-fx #centre-hud #hp-bar\.low \{\s*animation: none;/);
+  // Never a custom property on #game-root itself: that would restyle the whole HUD each time it flips.
+  assert.doesNotMatch(css, /#game-root\.low-fx\s*\{/);
+  root.isConnected = false;   // the next test's root is looked up afresh
 });
 
 test('panelFlags mirrors the side panel: open, wide, enlarged, full height and the lit tab', () => {
