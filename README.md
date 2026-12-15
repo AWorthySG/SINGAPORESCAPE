@@ -88,6 +88,12 @@ crafts and equipment. Open **Codex → Compendium → Lantern Market** to
 compare the 72 wearable designs with their fieldwork fittings. Select any
 illustration to find the item and its ingredients.
 
+[Christmas on Orchard](docs/christmas-on-orchard.md) has **24 presents** to
+unwrap in any order. Open **Codex → Compendium → Christmas on Orchard** for
+a free Santa hat every class can wear. Collect all 24 ornaments to earn
+**Star of Orchard Road**. The guide shows how to wrap your first parcel and
+compares all 72 pieces of equipment with their fieldwork versions.
+
 Look for materials such as malachite, winged seraya seeds, screw pine fibres
 and pearl grades while gathering. The Resources index shows the harvest that
 produces each find. Match two of the same find and choose **Rework gear** from
