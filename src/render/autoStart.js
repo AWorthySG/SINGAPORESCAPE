@@ -13,7 +13,7 @@ import { phoneDevice, slowDeviceHints } from './deviceProfile.js';
 // A short drawing workload, timed: several hundred small fills and stamps on
 // a little canvas (the kind of calls a frame makes), a depth sort, and a read
 // of one pixel so the browser really paints what it was asked to. A desktop
-// takes about 4 ms a run, a phone that struggles with full detail four times
+// takes about 3 ms a run, a phone that struggles with full detail three times
 // that or more. Anything else the device does meanwhile (a garbage collection,
 // pictures decoding, the world being built, another app) only ever adds time,
 // so the runs are spread over idle moments after launch and the quickest one
@@ -23,9 +23,9 @@ const RUNS = 8;
 const SLOW_RUNS = 4;
 const SHAPES = 720;
 /** A run slower than this (ms) is a weak device's... */
-export const BENCH_SLOW_MS = 16;
+export const BENCH_SLOW_MS = 10;
 /** ...and slower than this a middling phone's. */
-export const BENCH_MID_MS = 9;
+export const BENCH_MID_MS = 6;
 
 let measured;     // ms; null when it couldn't run; undefined until measured
 let measuring = null;
