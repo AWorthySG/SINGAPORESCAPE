@@ -1186,7 +1186,7 @@ export class Renderer {
         if (sk >= 0 && style === 'magic' && !professionCast) this._castRing(cx + off.x, cy + 12 + off.y, sk, !trim, calm);
         const castLine = style === 'ranged' && weapon === 'casting_rod'
           && game.effects.some((e) => e.kind === 'rod_hook' && e._showAt <= timeMs);
-        const shadowHands = shadowClone && sk >= 0 ? (this._shadowHands ||= { main: {}, off: {} }) : null;
+        const shadowHands = game.jobClass === 'ninja' && sk >= 0 ? (this._shadowHands ||= { main: {}, off: {} }) : null;
         if (shadowHands) {
           shadowHands.x = c.x + off.x;
           shadowHands.y = c.y - 2 + off.y;
@@ -1849,11 +1849,12 @@ export class Renderer {
       if (volley || (projectile && BALLISTIC_SHOTS.has(e.kind))) {
         // Include the complete path, its lift, the body and the trail. A shot
         // can cross the view even when both ends sit outside it.
-        const pad = e.shadowClone ? 80 : 40;
+        const pad = volley || e.shadowClone ? 80 : 40;
         if (combatBoxOff(pj, row, vw, vh, Math.min(e.x, e.ex) - ox - pad,
           Math.min(e.y, e.ey) - oy - pad - (e.arc || 0), Math.max(e.x, e.ex) - ox + pad, Math.max(e.y, e.ey) - oy + pad)) continue;
-        if (e.shadowClone && e.shadowClone === game.stackBuffs?.shadow_clone && game.shadowCloneActive?.()) {
-          drawShadowVolley(ctx, e, ox, oy, pj, this._shadowHands, calm, accents);
+        const mirror = !!e.shadowClone && e.shadowClone === game.stackBuffs?.shadow_clone && game.shadowCloneActive?.();
+        if (volley || mirror) {
+          drawShadowVolley(ctx, e, ox, oy, pj, this._shadowHands, calm, accents, mirror);
         }
         if (volley) continue;
       } else if (type === 'slash' || type === 'ring') {

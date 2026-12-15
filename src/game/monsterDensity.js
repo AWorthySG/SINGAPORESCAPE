@@ -45,7 +45,8 @@ function chooseSpawns({ world, npcs }) {
     for (const spread of [true, false]) {
       for (const c of candidates) {
         if (!remaining) break;
-        if (c.removed || (spread && nearby.has(c.tile))) continue;
+        // An isolated spawn should outlast even the second cut in a pack.
+        if (c.removed || (spread && (c.crowd === 1 || nearby.has(c.tile)))) continue;
         const g = c.group;
         // Leave at least two of each local type where possible, at least
         // half of larger groups and a source that can still roll champions.

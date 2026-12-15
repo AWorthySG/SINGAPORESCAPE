@@ -1383,7 +1383,7 @@ export class Game {
       // A Paladin can use a skill on every beat. Keep the weapon moving
       // even when those hits replace every basic swing. A pair shares one
       // visual clock, including claws, which occupy both hands as one item.
-      if (this.jobClass !== 'paladin' && !this.equipment.isDualWielding() && this.weaponType() !== 'claws' && !mirror) {
+      if (this.jobClass !== 'paladin' && this.jobClass !== 'ninja' && !this.equipment.isDualWielding() && this.weaponType() !== 'claws' && !mirror) {
         const dx = target.x - attacker.x;
         if (dx) { attacker.facing = { dx: Math.sign(dx), dy: 0 }; attacker.noteFacing?.(); }
         return;
@@ -4492,14 +4492,15 @@ export class Game {
     const splashAt = fisherRod && !mods.spec && !mods.ability?.aoe ? npc.tile() : null;
     const professionShot = fisherRod || !!toolShot;
     this._swingToward(this.player, npc, mods.ability?.id);
-    if (shot === 'shuriken' && this._instantSkill && this.shadowCloneActive() && !this.skipPresentation && !this.backgroundProgress) {
-      // Instant skills have no travelling shot. A single visual volley mirrors
-      // their hit count without creating any extra hit or delaying the original.
+    if (this.jobClass === 'ninja' && shot === 'shuriken' && this._instantSkill && !this.skipPresentation && !this.backgroundProgress) {
+      // One cosmetic fan per cast. Extra damage rolls never add more blades.
+      const skill = mods.ability?.id ?? mods.spec?.id;
+      const life = skill === 'thousand_blades' ? 340 : 300;
       const from = this.player.renderCenter(), to = npc.renderCenter();
-      this.effects.push({ type: 'shadowVolley', shadowClone: this.stackBuffs.shadow_clone,
+      this.effects.push({ type: 'shadowVolley', shadowClone: this.shadowCloneActive() ? this.stackBuffs.shadow_clone : null,
         x: from.x, y: from.y - 6, ex: to.x, ey: to.y - 8,
-        skill: mods.ability?.id ?? mods.spec?.id, count: mods.hits, attackSerial: this.player.attackSerial,
-        life: 300, maxLife: 300 });
+        skill, count: mods.ability?.hits ?? mods.spec?.hits ?? 1, attackSerial: this.player.attackSerial,
+        life, maxLife: life });
     }
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
     // A shortbow looses a spread of three arrows each shot, each at SHORTBOW_ARROW_DMG

@@ -12,6 +12,9 @@ jobs:
       matrix:
         scope:
           - 'tests/monster-density.test.mjs'
+          - 'tests/shadow-volley.test.mjs'
+          - 'tests/instant-skills.test.mjs'
+          - 'tests/juice.test.mjs'
           - 'tests/habitats.test.mjs tests/regionquests.test.mjs'
           - 'tests/baked-placements.test.mjs'
           - 'tests/heritage-towns.test.mjs tests/island-harvest.test.mjs'
