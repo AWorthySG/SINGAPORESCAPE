@@ -15,6 +15,8 @@ import { BOSS_FINDER_IDS } from '../src/game/bossfinder.js';
 import { nearestSpawn, codexEntry } from '../src/game/codex.js';
 import { itemSources } from '../src/game/skillguide.js';
 import { UI } from '../src/ui/ui.js';
+import { compendiumArticleHTML } from '../src/ui/compendiumui.js';
+import { searchArticles } from '../src/data/compendium.js';
 import { itemArtSrc } from '../src/render/icons.js';
 import { portraitFor, bossPortraitSrc, rigKind } from '../src/render/sprites.js';
 import { CREATURE_RIGS } from '../src/render/creatureRigs.js';
@@ -34,11 +36,17 @@ for (const layout of ['singapore', 'legacy']) test('all parade guests have a rea
     if (zone !== world.zoneAt(x, y)?.name || !canInhabit(world, id, x, y) || world.isBlocked(x, y)
         || !nearestSpawn(game, id, { region: zone })) issues.push([id, x, y]);
     assert.equal(regionalMonster(game, id, zone).level, def.level, id);
+    // Ordinary loot tables are revealed after a first kill.
+    if (!boss) game.kills[id] = 1;
     const entry = codexEntry(game, id);
     assert.ok(!def.aggressive && def.parade && def.dropTable.length, id);
     assert.ok(entry.drops.some(d => d.id === light && d.always && d.chance === 1 && d.min === 1 && d.max === 1), id);
     assert.ok(itemSources(light, game).some(d => d.npcId === id && d.chance === 1), id);
     if (boss) {
+      assert.equal(def.trophyDrops.length, 2, id);
+      for (const drop of def.trophyDrops) {
+        assert.ok(entry.drops.some(d => d.id === drop.id && d.chance === drop.chance), drop.id);
+      }
       assert.ok(BOSS_FINDER_IDS.includes(id) && BOSS_PETS[id] && entry.mechanic, id);
       assert.ok(def.ability.hazards.length >= 2 && def.ability.fx.length, id);
     } else assert.ok(def.groundMove.name && def.groundMove.pattern, id);
@@ -77,6 +85,7 @@ test('each light drops, trades for wrapped gifts and stays on the tree after a r
     assert.equal(tradeParadeLight(game, light, index), false);
     for (const gift of gifts) {
       assert.ok(CHRISTMAS_GIFTS.has(gift));
+      assert.ok(itemSources(gift, game).some(s => s.kind === 'paradeTrade' && s.from === light && s.qty === cost));
       assert.equal(bag.count(gift), 1);
       if (!boss) redeemed.add(gift);
     }
@@ -87,6 +96,14 @@ test('each light drops, trades for wrapped gifts and stays on the tree after a r
   game.collection.load(saved);
   assert.deepEqual(game.collection.progress(PARADE_PAGE), { got: 28, total: 28 });
   assert.ok(game.collection.titles().some(t => t.title === PARADE_TITLE));
+  const html = compendiumArticleHTML(PARADE_PAGE, null, game);
+  assert.match(html, /28 \/ 28/);
+  assert.ok(html.includes(PARADE_TITLE));
+  for (const hunt of PARADE_ROUTE) {
+    assert.ok(html.includes(`data-bulb="${hunt.id}" class="lit"`));
+    assert.ok(html.includes(`data-ency="monster:${hunt.id}"`));
+    assert.ok(searchArticles(hunt.name).some(hit => hit.article.id === PARADE_PAGE));
+  }
 });
 
 test('each guest and light has independent artwork and all four bosses have moving joints', () => {

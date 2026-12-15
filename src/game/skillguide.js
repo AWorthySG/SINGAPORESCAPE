@@ -1,5 +1,6 @@
 import { FIELD_BY_HARVEST, FIELD_FIND_CHANCE, FIELD_MATERIALS, fieldGearId } from '../data/fieldMaterials.js';
 import { fieldRecipes } from '../data/fieldRecipes.js';
+import { PARADE_LIGHTS } from '../data/parade.js';
 // Skill guides: for each skill, what it's for, where it's done, and every
 // thing you can gather or make with the level it needs; and the Resources
 // index, which says for any item where it comes from and what it goes into.
@@ -823,6 +824,11 @@ export function itemSources(id, game) {
       ...(s.water ? { fish: g } : {}) });
   }
   if (ITEMS[id]?.fromGift) out.push({ kind: 'christmasGift', from: ITEMS[id].fromGift });
+  if (ITEMS[id]?.christmasGift) {
+    for (const [from, { parade }] of Object.entries(PARADE_LIGHTS)) {
+      if (parade.gifts.includes(id)) out.push({ kind: 'paradeTrade', from, qty: parade.cost });
+    }
+  }
   if (FIELD_BY_ITEM[id]) out.push({ kind: 'fieldFind', from: FIELD_BY_ITEM[id].source });
   if (ITEMS[id]?.fieldBase) out.push({ kind: 'fieldwork', from: ITEMS[id].fieldBase });
   if (!_recipes) allRecipes();

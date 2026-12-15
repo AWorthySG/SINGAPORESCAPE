@@ -1,7 +1,7 @@
 import { BOSS_REWARDS } from './bossRewards.js';
 import { balanceBossEquipment } from './bossEquipment.js';
 import { equipmentTable, gearAtLevel, minimumDropLevel, withWorkshopDrops } from './dropEquipment.js';
-import { lootTier } from './combatDrops.js';
+import { combatDropChance, lootTier } from './combatDrops.js';
 import { AWORTHY_CREST, AWORTHY_CREST_REWARDS, HIGH_TIERS } from './aworthyEquipment.js';
 import { CROPS } from './trades.js';
 import { resourceLevel, resourceTier } from './resourcelevels.js';
@@ -18,7 +18,7 @@ import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from './monsoonHunts.js';
 import { MONSOON_MOVES } from './monsoonCombat.js';
 import { PARADE_MONSTERS, PARADE_BOSSES } from './paradeHunts.js';
-import { PARADE_BY_NPC } from './parade.js';
+import { PARADE_BY_NPC, PARADE_OUTFITS } from './parade.js';
 import { paradeMove } from './paradeCombat.js';
 import { MONSOON_COLLECTIONS } from './monsoonTrades.js';
 import { fieldMonster, fieldBoss, fitBossRewards, encounterClassEquipment, encounterSignatureDrops } from './fieldEncounters.js';
@@ -713,6 +713,7 @@ for (const b of PARADE_BOSSES) {
   if (b.id === 'parade_marzipan') boss.starter = true;
   boss.examine = `${b.lore} (level ${b.level})`;
   boss.victoryDrops = [{ id: PARADE_BY_NPC.get(b.id).light, qty: 1 }];
+  boss.trophyDrops = PARADE_OUTFITS[b.id].map(id => ({ id, chance: combatDropChance(.05) }));
   BOSS_DEFS[b.id] = boss;
 }
 const ALL_BOSS_IDS = [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS, ...MONSOON_BOSSES.map(b => b.id), ...PARADE_BOSSES.map(b => b.id)];

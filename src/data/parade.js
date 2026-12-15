@@ -6,6 +6,14 @@ import { CHRISTMAS_GOODS } from './christmas.js';
 export const PARADE_PAGE = 'orchard-night-parade';
 export const PARADE_TITLE = 'Keeper of the Christmas Lights';
 
+// Each pair is wearable by all classes and fits the boss's reward tier.
+export const PARADE_OUTFITS = {
+  parade_marzipan: ['christmas_santa_body', 'christmas_santa_ring'],
+  parade_clockwork: ['christmas_gingerbread_ring', 'christmas_peppermint_cape'],
+  parade_aurora: ['christmas_reindeer_amulet', 'christmas_robin_cape'],
+  parade_midnight: ['christmas_star_amulet', 'christmas_star_cape'],
+};
+
 const patterns = {
   crumb: ['Biscuit whiskers', 'santa'],
   puff: ['Snowy nest', 'snowman'],

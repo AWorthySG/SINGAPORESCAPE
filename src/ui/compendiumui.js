@@ -8,6 +8,8 @@
 // on the shared modal body, and the page builders can run in the tests
 // without a DOM.
 import { CHRISTMAS_COLLECTIONS, CHRISTMAS_TITLE } from '../data/christmas.js';
+import { PARADE_PAGE } from '../data/parade.js';
+import { paradeHTML, paradeGuestList, paradeClick } from './paradeui.js';
 import { getItem } from '../data/items.js';
 import { hasChristmasOrnament, openWelcomeSack, SANTA_SACK } from '../game/christmas.js';
 import { REGION_LINES } from '../data/regionQuests.js';
@@ -50,8 +52,9 @@ export function markupHTML(text) {
 const debuffArtHTML = (src) => `<img class="cp-debuff-art" src="${esc(src)}" width="24" height="24" alt="">`;
 
 /** One block of an article's body. */
-export function blockHTML(b) {
+export function blockHTML(b, game) {
   if (typeof b === 'string') return `<p>${markupHTML(b)}</p>`;
+  if (b.parade) return paradeGuestList(game, b.list.map(row => row.hunt));
   if (b.heading) return `<h4 class="cp-section-heading">${esc(b.heading)}</h4>`;
   if (b.collection) {
     const { title, open, preview, gather, gift, wrap, craft } = b.collection;
@@ -122,9 +125,12 @@ export function compendiumResultsHTML(query = '') {
 }
 
 /** The home page: the search box over the chapters. */
+const paradeLink = () => `<button type="button" class="cp-christmas-link cp-parade-link" data-article="${PARADE_PAGE}">${lazyIcon(itemIconSVG('parade_light_midnight', 40))} Orchard Night Parade <span aria-hidden="true">›</span></button>`;
+
 export function compendiumHomeHTML(st = defaultCompendiumState()) {
   return '<div class="cp-intro">How A-Worthy Adventure works, chapter by chapter. Search, or tap an article.</div>' +
     `<button type="button" class="cp-christmas-link" data-article="christmas-on-orchard">${lazyIcon(itemIconSVG(SANTA_SACK, 40))} Christmas on Orchard <span aria-hidden="true">›</span></button>` +
+    paradeLink() +
     `<input type="search" class="bank-search cx-search cp-search" placeholder="Search the Compendium…" aria-label="Search the Compendium" value="${esc(st.query || '')}">` +
     `<div class="cp-results">${compendiumResultsHTML(st.query)}</div>`;
 }
@@ -150,8 +156,9 @@ export function compendiumArticleHTML(id, activeDebuffs, game) {
   return `<article class="cp-article"><div class="cp-crumb">${ch.icon} ${esc(ch.title)}</div>` +
     `<h3 class="cp-title">${esc(a.title)}</h3><p class="cp-summary">${esc(a.summary)}</p>` +
     (id === 'combat-debuffs' && activeDebuffs ? activeDebuffSummary(activeDebuffs) : '') +
-    (id === 'christmas-on-orchard' ? christmasBoard(game) : '') +
-    articleBlocks(a, game).map(blockHTML).join('') +
+    (id === 'christmas-on-orchard' ? christmasBoard(game) + paradeLink() : '') +
+    (id === PARADE_PAGE ? paradeHTML(game) : '') +
+    articleBlocks(a, game).map(b => blockHTML(b, game)).join('') +
     (related.length ? `<div class="cp-see"><h4>Related</h4><div class="cp-chips">${related.map((r) => `<button type="button" class="cp-chip" data-article="${r.id}">${esc(r.title)}</button>`).join('')}</div></div>` : '') +
     `<div class="cp-nav">${prev ? `<button type="button" class="cp-step" data-article="${prev.id}">&#8592; ${esc(prev.title)}</button>` : '<span></span>'}` +
     `${next ? `<button type="button" class="cp-step next" data-article="${next.id}">${esc(next.title)} &#8594;</button>` : '<span></span>'}</div></article>`;
@@ -179,8 +186,9 @@ export function renderCompendium(body, st, onSwitch, activeDebuffs, game) {
     body.scrollTop = id ? 0 : st.homeScroll || 0;
   };
   wrap.addEventListener('click', (ev) => {
-    const t = ev.target.closest?.('[data-article], [data-home], [data-view], [data-jump-gift], [data-welcome-sack]');
+    const t = ev.target.closest?.('[data-article], [data-home], [data-view], [data-jump-gift], [data-welcome-sack], [data-bulb], [data-trade-light]');
     if (!t) return;
+    if (t.dataset.bulb || t.dataset.tradeLight) return paradeClick(t, game);
     if (t.dataset.welcomeSack) {
       if (openWelcomeSack(game)) {
         wrap.querySelector('.cp-christmas').outerHTML = christmasBoard(game, true);

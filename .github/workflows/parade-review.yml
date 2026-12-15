@@ -79,3 +79,75 @@ jobs:
           print('ART',len(seen),len(shapes),len(old),issues[:10])
           assert not issues
           PY
+  tree:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --prefix /tmp/advent --no-save --ignore-scripts playwright-core@1.53.2
+          PORT=8234 node serve.mjs &
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { chromium } from '/tmp/advent/node_modules/playwright-core/index.mjs';
+          import assert from 'node:assert/strict';
+          const css = readFileSync('index.html','utf8').match(/<link rel="stylesheet" href="styles\/[^>]+>/g).join('');
+          writeFileSync('board.html', '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'+css+'<div id="game-root"><div id="modal-overlay"><div id="modal-window"><div id="modal-title">Compendium</div><div id="modal-body"></div></div></div></div>');
+          const browser=await chromium.launch({channel:'chrome',headless:true});
+          try {
+            for(const width of [360,1024]){
+              const page=await browser.newPage({viewport:{width,height:820}});
+              page.setDefaultTimeout(9000);
+              const errors=[];
+              page.on('pageerror', e=>{ console.log('PAGE',String(e).slice(0,160)); errors.push(e.message) });
+              await page.goto('http://localhost:8234/board.html');
+              await page.evaluate(async()=>{
+                const {Game} = await import('./src/game/game.js');
+                const {renderCompendium,defaultCompendiumState} = await import('./src/ui/compendiumui.js');
+                const game = window.game = new Game();
+                game.chooseClass('rogue');
+                game.inventory.add('parade_light_crumb',3);
+                game.inventory.add('parade_light_midnight',1);
+                renderCompendium(document.getElementById('modal-body'),defaultCompendiumState(),null,null,game);
+              });
+              await page.locator('.cp-parade-link').click();
+              assert.equal(await page.locator('[data-bulb]').count(),28);
+              const snap = async (name,scope) => {
+                const pic=(await scope.screenshot({type:'jpeg',quality:85})).toString('base64');
+                for (const chunk of pic.match(/.{1,18000}/g)) console.log(name,chunk);
+              };
+              await page.locator('.parade').scrollIntoViewIfNeeded();
+              await page.evaluate(()=>{document.querySelector('.parade').scrollIntoView({block:'start'})});
+              await page.waitForTimeout(400);
+              await snap('BOARD'+width, page);
+              const metrics=await page.evaluate(()=>Array.from(document.querySelectorAll('.parade,.parade-tree,.parade-spot,.parade-list,.parade-scene')).map(b=>[b.clientWidth,b.scrollWidth]));
+              console.log('TREE',width,JSON.stringify(metrics));
+              assert.ok(metrics.every(([w,s])=>w>0&&s<=w+1));
+              assert.equal(await page.locator('.parade-list [data-ency]').count(),28);
+              await page.locator('[data-trade-light="parade_crumb"]').click();
+              assert.equal(await page.evaluate(()=>game.inventory.count('christmas_santa_gift')),1);
+              assert.ok(await page.locator('[data-trade-light="parade_crumb"]').isDisabled());
+              await page.locator('[data-bulb="parade_midnight"]').click();
+              assert.equal(await page.locator('.parade-spot [data-ency="monster:parade_midnight"]').count(),1);
+              await page.locator('[data-trade-light="parade_midnight"]').click();
+              assert.equal(await page.evaluate(()=>game.inventory.count('christmas_star_gift')),1);
+              assert.equal(await page.evaluate(()=>game.inventory.count('christmas_bells_gift')),1);
+              await page.evaluate(async()=>{
+                const {PARADE_PAGE,PARADE_ROUTE}=await import('./src/data/parade.js');
+                const {renderCompendium}=await import('./src/ui/compendiumui.js');
+                for(const h of PARADE_ROUTE) game.collection.record(PARADE_PAGE,h.light);
+                renderCompendium(document.getElementById('modal-body'),{id:PARADE_PAGE},null,null,game);
+                document.querySelector('.parade').scrollIntoView({block:'start'});
+              });
+              assert.equal(await page.locator('.parade-tree .lit').count(),28);
+              await page.waitForTimeout(300);
+              await snap('COMPLETE'+width, page);
+              assert.deepEqual(errors,[]);
+              await page.close();
+            }
+          } finally { await browser.close() }
+          JS
