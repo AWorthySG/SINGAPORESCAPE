@@ -17,6 +17,7 @@ import { depositLoot, staysInPack, toggleKeep, isKept, keepList, loadKeep, KEEP_
 import { whatNextHTML, whatNextTrackerRows, watchUpgrades, watchGoals } from '../src/ui/whatnextui.js';
 import { xpForLevel } from '../src/data/xp.js';
 import { getItem } from '../src/data/items.js';
+import { gatherSources } from '../src/game/skillguide.js';
 
 function fakeStorage() {
   const m = new Map();
@@ -36,6 +37,11 @@ const setLevel = (game, skill, lvl) => { game.skills.xp[skill] = xpForLevel(lvl)
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------- What next? ----------------
+// The first tree past the starter one (bamboo today): trees are added to the
+// ladder from time to time, so the tests read it from the guide.
+const firstTree = () => gatherSources().filter((s) => s.skill === 'woodcutting' && s.objIds?.length && s.level > 1)
+  .sort((a, b) => a.level - b.level)[0];
+
 test('what next: nothing before a class is picked, then up to three distinct goals', () => {
   const g = newGame(null);
   assert.deepEqual(whatNext(g), [], 'no goals on the class picker');
@@ -140,17 +146,18 @@ test('what next: a better piece in the pack comes first, and Equip puts it on', 
 
 test('what next: a gathering skill a level or two from new ground gets a goal, and Go starts on it', () => {
   const g = newGame();
-  setLevel(g, 'woodcutting', 14);   // Oak trees open at 15
+  const tree = firstTree();
+  setLevel(g, 'woodcutting', tree.level - 1);   // a level short of the next tree
   for (const s of ['mining', 'fishing', 'hunter', 'thieving', 'agility']) setLevel(g, s, 1);
   const nu = nearUnlock(g, 'woodcutting');
-  assert.equal(nu.src.name, 'Oak tree');
+  assert.equal(nu.src.name, tree.name);
   assert.equal(nu.gap, 1);
   const goal = whatNext(g).find((x) => x.kind === 'skill');
   assert.ok(goal, 'a skill goal');
   assert.equal(goal.skill, 'woodcutting');
-  assert.match(goal.text, /1 level to Oak tree/);
+  assert.match(goal.text, new RegExp(`1 level to ${tree.name}`));
   const best = bestSource(g, 'woodcutting').src.level;
-  assert.ok(best <= 14 && best > 1, `it sends you to the best tree you can chop now (level ${best})`);
+  assert.ok(best < tree.level, `it sends you to the best tree you can chop now (level ${best})`);
   assert.equal(runGoal(g, goal), true);
   assert.ok(g.player.action || g.player.isMoving, 'you set off for the tree');
 });
@@ -232,9 +239,10 @@ test('wear it: loot that beats your gear gets one note, and its button wears it'
 // ---------------- Level-up news ----------------
 test('level news: a level names the trees, recipes and class gear it opened', () => {
   const g = newGame();
-  const wc = levelNews(g, 'woodcutting', 14, 15);
-  assert.deepEqual(wc.gather, ['Oak tree']);
-  assert.equal(levelNewsText(levelNews(g, 'woodcutting', 15, 16)), '', 'nothing new at 16');
+  const tree = firstTree();
+  const wc = levelNews(g, 'woodcutting', tree.level - 1, tree.level);
+  assert.deepEqual(wc.gather, [tree.name]);
+  assert.equal(levelNewsText(levelNews(g, 'woodcutting', tree.level, tree.level + 1)), '', 'nothing new a level later');
   const att = levelNews(g, 'attack', 1, 99);
   assert.ok(att.gear.length > 0, 'a Rogue gets daggers to wield');
   assert.ok(att.gear.every((n) => !/sword|mace|scimitar|staff|bow/i.test(n)), `only Rogue weapons: ${att.gear.slice(0, 6).join(', ')}`);
@@ -257,7 +265,8 @@ test('level news: its lists are worked out ahead of the first level-up, one per 
   assert.equal(asked.length, 3, 'three lists in all');
   assert.doesNotThrow(() => warmLevelNews(null), 'a browser without idle callbacks leaves them to the first level-up');
   const g = newGame();
-  assert.deepEqual(levelNews(g, 'woodcutting', 14, 15).gather, ['Oak tree'], 'the news reads the same lists');
+  const tree = firstTree();
+  assert.deepEqual(levelNews(g, 'woodcutting', tree.level - 1, tree.level).gather, [tree.name], 'the news reads the same lists');
 });
 
 // ---------------- Deposit loot ----------------
