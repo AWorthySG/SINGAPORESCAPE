@@ -25,7 +25,8 @@ function foe(game, dx = 1, id = 'rat') {
 test('Equip best can wear a class signature off-hand and make its Special available', () => {
   const id = 'sig_spider_queen';
   const game = ready('corsair', 'eternal_scimitar');
-  game.skills.xp.attack = skillXpForLevel(game.skills, 'attack', 200);
+  // Eternal weapons need Combat 300 beside Attack 300.
+  for (const k of ['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer']) game.skills.xp[k] = skillXpForLevel(game.skills, k, 300);
   game.equipment.set('shield', 'bronze_scimitar');
   game.inventory.add(id, 1);
   assert.deepEqual([...upgradeSlots(game)], ['shield']);
@@ -75,7 +76,7 @@ test('Auto Battle uses a signature on a real attack and spends its exact energy 
   const game = ready('swordsman', id), target = foe(game, 1, 'demon_lord');
   target.hp = target.maxHp = 1e5;
   target.target = game.player;
-  game.nearbyNpcs = () => [target];
+  game.npcs = [target]; game.nearbyNpcs = () => [target];   // (area hits read the NPC index)
   const used = [];
   game.bus.on('chat', ({ text }) => { if (text === `Special attack: ${spec.name}!`) used.push(text); });
   game.attackNpc(target);
@@ -134,7 +135,7 @@ test('ordinary dual-wield Specials alternate and share energy even when one cost
   const game = ready('corsair', main), target = foe(game);
   target.hp = target.maxHp = 1e5;
   game.equipment.set('shield', off);
-  game.nearbyNpcs = () => [target];
+  game.npcs = [target]; game.nearbyNpcs = () => [target];   // (area hits read the NPC index)
   const used = [];
   game.bus.on('chat', ({ text }) => { if (text.startsWith('Special attack: ')) used.push(text); });
 
@@ -158,8 +159,8 @@ test('ordinary dual-wield Specials alternate and share energy even when one cost
 
 test('ranged and magic weapon Specials save their energy until an automatic attack has ammunition', () => {
   for (const [cls, id, supplies, projectile] of [
-    ['archer', 'sig_lion_of_light', ['iron_arrow'], 'arrow'],
-    ['archer', 'yew_shortbow', ['iron_arrow'], 'arrow'],
+    ['archer', 'sig_lion_of_light', ['iron_arrow'], 'arrows'],
+    ['archer', 'yew_shortbow', ['iron_arrow'], 'arrows'],
     ['wizard', 'sig_kranji_buffalo_king', ['air_rune', 'mind_rune'], 'bolt'],
     ['wizard', 'mystic_staff', ['air_rune', 'mind_rune'], 'bolt'],
   ]) {
@@ -167,7 +168,7 @@ test('ranged and magic weapon Specials save their energy until an automatic atta
     target.hp = target.maxHp = 1e5;
     game.skills.xp.magic = skillXpForLevel(game.skills, 'magic', 10);
     game.inventory.slots.fill(null);
-    game.nearbyNpcs = () => [target];
+    game.npcs = [target]; game.nearbyNpcs = () => [target];   // (area hits read the NPC index)
     game.toggleAutoBattle(true);
     game.attackNpc(target);
     assert.equal(game.specEnergy, 100, cls);
@@ -177,7 +178,9 @@ test('ranged and magic weapon Specials save their energy until an automatic atta
     game.player.attackCooldown = 0;
     game.attackNpc(target);
     assert.equal(game.specEnergy, 100 - getItem(id).spec.cost, cls);
-    assert.ok(game.effects.some((e) => e.type === 'projectile' && e.kind === projectile), cls);
+    // Specials land at once since #1135: no projectile, the hit is drawn in place.
+    assert.ok(game.effects.some((e) => e.type === 'classAttack' && e.stage === 'hit' && e.motif === projectile), cls);
+    assert.ok(target.hp < target.maxHp, cls);
     assert.equal(game.specArmed, false, cls);
   }
 });
@@ -203,11 +206,12 @@ test('a shortbow Signature applies its wound once across a multi-arrow spread', 
   game.inventory.add('iron_arrow', 25);
   const target = foe(game);
   target.maxHp = target.hp = 1e5;
-  game.nearbyNpcs = () => [target];
+  game.npcs = [target]; game.nearbyNpcs = () => [target];   // (area hits read the NPC index)
   game.toggleSpec(id);
   game.doPlayerAttack(target);
   assert.equal(game.specEnergy, 100 - getItem(id).spec.cost);
-  const arrows = game.effects.filter((e) => e.type === 'projectile' && e.kind === 'arrow');
+  // (The Special's arrows land at once, #1135: one hit each, no projectiles.)
+  const arrows = game.effects.filter((e) => e.type === 'hitsplat' && e.dmg > 0);
   assert.ok(arrows.length >= 3, 'the normal shortbow spread still fires');
   assert.equal(target.wounds?.holyfire?.length, 1);
   game.doPlayerAttack(target);
@@ -218,7 +222,7 @@ test('a Signature cast waits for normal runes and spends Special energy on one s
   const id = 'sig_kranji_buffalo_king';
   const game = ready('wizard', id);
   const target = foe(game);
-  game.nearbyNpcs = () => [target];
+  game.npcs = [target]; game.nearbyNpcs = () => [target];   // (area hits read the NPC index)
   game.inventory.slots.fill(null);
   game.toggleSpec(id);
   game.doPlayerAttack(target);
@@ -232,7 +236,8 @@ test('a Signature cast waits for normal runes and spends Special energy on one s
   game.doPlayerAttack(target);
   assert.equal(game.specEnergy, 100 - getItem(id).spec.cost);
   assert.equal(game.specArmed, false);
-  assert.equal(game.effects.filter((e) => e.type === 'projectile' && e.kind === 'bolt').length, 1);
+  assert.equal(game.effects.filter((e) => e.type === 'classAttack' && e.stage === 'hit' && e.motif === 'bolt').length, 1, 'one spell lands at once');
+  assert.ok(target.hp < target.maxHp);
 });
 
 test('a Dancer Signature cracks the primary target without stunning its ricochet', () => {
@@ -241,7 +246,7 @@ test('a Dancer Signature cracks the primary target without stunning its ricochet
   const target = foe(game), other = foe(game, 2);
   target.maxHp = target.hp = other.maxHp = other.hp = 1e5;
   target.windup = other.windup = 1;
-  game.nearbyNpcs = () => [target, other];
+  game.npcs = [target, other]; game.nearbyNpcs = () => [target, other];   // (area hits read the NPC index)
   game.toggleSpec(id);
   game.doPlayerAttack(target);
   assert.equal(target.windup, 0);
@@ -266,7 +271,7 @@ test('overlapping class and signature areas hit each foe once with their applica
   const game = ready('gladiator', 'sig_typhoon_mother');
   const target = foe(game), near = foe(game, 2), far = foe(game, 3), boss = foe(game, 3, 'goblin_warchief');
   near.target = far.target = game.player;
-  game.nearbyNpcs = () => [target, near, far, boss];
+  game.npcs = [target, near, far, boss]; game.nearbyNpcs = () => [target, near, far, boss];   // (area hits read the NPC index)
   game._abAoe = 1;
   game._sigAoe = 2;
   game._abilityAoe(target, 100, 'melee', 80);
