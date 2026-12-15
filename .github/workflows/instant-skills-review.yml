@@ -5,6 +5,17 @@ on:
 permissions:
   contents: read
 jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3d096ac4b1aee0a3517cba26f2f141da6b1db63f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test --test-name-pattern='pierce stacks|lifeCost|Delegation|event_photographer|Policeman builds|profession has eight|ordinary profession weapons|direct skills exceed' tests/ability-fields.test.mjs tests/agent-manager.test.mjs tests/skills-rework.test.mjs tests/professions.test.mjs
   skill-hits:
     runs-on: ubuntu-latest
     steps:
