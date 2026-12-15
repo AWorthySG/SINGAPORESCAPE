@@ -174,11 +174,11 @@ test('every market item and plant has a dedicated lossless illustration', () => 
     illustration(itemArtSrc(id), 'assets/icons/item-' + id + '.webp', 160);
   }
   const previous = globalThis.Image;
-  globalThis.Image = class { complete = true; naturalWidth = 200; naturalHeight = 200; };
+  globalThis.Image = class { complete = true; naturalWidth = 360; naturalHeight = 360; };
   try {
     for (const { objId } of LANTERN_PATCHES) {
       const box = worldArtBox({ objId, def: OBJECTS[objId], x: 12, y: 20 });
-      illustration(box?.img.src, 'assets/world/obj-' + objId + '.webp', 200);
+      illustration(box?.img.src, 'assets/world/obj-' + objId + '.webp', 360);
     }
   } finally {
     if (previous === undefined) delete globalThis.Image;

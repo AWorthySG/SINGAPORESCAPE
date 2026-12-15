@@ -972,5 +972,5 @@ if __name__ == '__main__':
     for name in KEYS:
         save(harvest(name), f'icons/item-lantern_{name}_pick.webp', 160)
         save(fibres(name), f'icons/item-lantern_{name}_fibre.webp', 160)
-        save(garden(name), f'world/obj-lantern_{name}_patch.webp', 200)
+        save(garden(name), f'world/obj-lantern_{name}_patch.webp', 360)
 
