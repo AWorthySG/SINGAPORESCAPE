@@ -1,6 +1,7 @@
 import { COAST_THEMES } from './musicCoast.js';
 import { GREEN_THEMES } from './musicGreen.js';
 import { WILD_THEMES } from './musicWild.js';
+import { RAIL_THEMES } from './musicRail.js';
 
 // Heard on the title screen and on roads between named regions.
 const ISLAND_THEME = {
@@ -26,6 +27,7 @@ const ISLAND_THEME = {
 
 export const MUSIC_THEMES = Object.freeze({
   Singapore: ISLAND_THEME,
+  ...RAIL_THEMES,
   ...COAST_THEMES,
   ...GREEN_THEMES,
   ...WILD_THEMES,

@@ -1,0 +1,154 @@
+name: Singapore rail review
+on:
+  push:
+    branches: [codex/mrt-shoreline]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope:
+          - tests/mrt-network.test.mjs tests/mrt-directory.test.mjs
+          - tests/habitats.test.mjs tests/region-soundtrack.test.mjs
+          - tests/geography-world.test.mjs tests/geography-save.test.mjs
+          - tests/baked-placements.test.mjs
+          - tests/atlas.test.mjs tests/terrain-search.test.mjs
+          - tests/content-pack-install.test.mjs
+          - tests/shortest-travel.test.mjs tests/map.test.mjs tests/map-route.test.mjs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test ${{ matrix.scope }}
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/build-site.mjs
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --prefix /tmp/advent --no-save --ignore-scripts playwright-core@1.53.2
+          PORT=8234 node serve.mjs &
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { chromium } from '/tmp/advent/node_modules/playwright-core/index.mjs';
+          import assert from 'node:assert/strict';
+          const css = readFileSync('index.html','utf8').match(/<link rel="stylesheet" href="styles\/[^>]+>/g).join('');
+          writeFileSync('board.html', '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'+css+'<div id="game-root"><div id="modal-overlay"><div id="modal-window"><div id="modal-title">MRT Network</div><div id="modal-body"></div></div></div></div>');
+          const browser=await chromium.launch({channel:'chrome',headless:true});
+          try {
+            for(const width of [360,1024]){
+              const page=await browser.newPage({viewport:{width,height:820}});
+              page.setDefaultTimeout(18000);
+              const errors=[];
+              page.on('console', m=>{if(m.text().startsWith('SCENES')) console.log(m.text())});
+              page.on('pageerror', e=>{ console.log('PAGE',String(e).slice(0,160)); errors.push(e.message) });
+              await page.goto('http://localhost:8234/board.html');
+              await page.evaluate(async()=>{
+                const {Game} = await import('./src/game/game.js');
+                const {mountMrtDirectory} = await import('./src/ui/mrtDirectory.js');
+                const {renderSingaporeAtlas,atlasDestination}=await import('./src/ui/atlas.js');
+                const {mapTravelWarning}=await import('./src/ui/terrainmap.js');
+                const body=document.getElementById('modal-body');
+                const game=window.game=new Game({layout:'singapore'});
+                game.chooseClass('rogue');
+                game.inventory.add('coins',10000);
+                window.directory=()=>mountMrtDirectory(body,game,null,s=>game.mrtFromMap(s.id),s=>mapTravelWarning(game,s));
+                window.atlas=()=>{
+                  body.replaceChildren();
+                  document.querySelector('#modal-title').textContent='World Map';
+                  document.getElementById('modal-window').classList.add('world-map-window');
+                  window.view=renderSingaporeAtlas(body,game.currentZoneName,{
+                    game, onTravel:t=>game.mrtFromMap(t.station.id),travelWarning:t=>mapTravelWarning(game,t),
+                    resolveDestination:p=>atlasDestination(p,game.world),still:()=>true
+                  });
+                };
+                const {UI}=await import('./src/ui/ui.js');
+                const ui=window.ui=Object.assign(Object.create(UI.prototype),{
+                  game,el:{modalBody:body},rememberModal:()=>null,closeModal(){ this.modal=null; },
+                  openModal(title,render){this._mapViewport?.destroy();this.modal={};document.getElementById('modal-title').textContent=title;body.replaceChildren();render(body);}
+                });
+                ui.openWorldMap();
+              });
+              const snap = async (name,scope) => {
+                const pic=(await scope.screenshot({type:'jpeg',quality:88})).toString('base64');
+                for (const chunk of pic.match(/.{1,18000}/g)) console.log(name,chunk);
+              };
+              await page.waitForTimeout(500);
+              await snap('MAP'+width,page);
+              await page.locator('.wm-mrt').click();
+              await page.locator('.mrt-search').fill('TE 6');
+              await page.waitForTimeout(300);
+              await snap('DIRECTORY'+width,page);
+              await page.locator('[data-mrt-station=mayflower]').click();
+              assert.equal(await page.evaluate(()=>game.currentZoneName),'Mayflower');
+              await page.evaluate(()=>window.atlas());
+              await page.selectOption('.atlas-layer select','NS');
+              await page.selectOption('.atlas-destination select','mrt-ang_mo_kio');
+              await page.waitForTimeout(600);
+              await snap('LINE'+width,page);
+              await page.locator('.atlas-ride').click();
+              await page.waitForFunction(()=>game.currentZoneName==='Ang Mo Kio');
+              await page.selectOption('.atlas-layer select','all');
+              await page.waitForTimeout(350);
+              await snap('ALL'+width,page);
+              console.log('OK',width,await page.evaluate(()=>[game.currentZoneName,game.world.stations.length,game.foodCounters.length,document.getElementById('modal-body').clientWidth,document.getElementById('modal-body').scrollWidth]));
+              assert.deepEqual(errors,[]);
+              if(width===1024){
+                await page.evaluate(async()=>{
+                  window.view?.destroy?.();
+                  const {Renderer}=await import('./src/render/renderer.js');
+                  const {TILE}=await import('./src/config.js');
+                  const {visibleDistrictScenery}=await import('./src/render/districtscenery.js');
+                  const w=game.world;
+                  const places=visibleDistrictScenery(w,0,0,w.width,w.height,[],game.npcs);
+                  const featured=new Set(places.filter(p=>p.stationId).map(p=>p.stationId));
+                  console.log('SCENES',featured.size,w.stations.filter(st=>st.codes&&!featured.has(st.id)).map(st=>st.id).join(' '));
+                  document.body.replaceChildren();
+                  const canvas=document.createElement('canvas');
+                  document.body.append(canvas);
+                  canvas.width=880;canvas.height=480;
+                  const ctx=canvas.getContext('2d');
+                  game.depthView=false;
+                  game.dayPhase=()=>0.5;
+                  game.camera.resize(880,480);
+                  const r=new Renderer(game,canvas,ctx);
+                  window.scene=async(id)=>{
+                    game.travelTo(id);
+                    const st=w.station(id);
+                    game.camera.follow((st.x+.5)*TILE,(st.y+.5)*TILE,1,w,17);
+                    for(let i=0;i<12;i++){
+                      r.render(performance.now());
+                      await new Promise(done=>setTimeout(done,120));
+                    }
+                    return canvas.toDataURL('image/jpeg',.91).split(',')[1];
+                  }
+                });
+                for(const key of ['mayflower','ang_mo_kio','orchard','tampines','dhoby_ghaut','bugis','jurong_east','changi_airport']){
+                  const pic=await page.evaluate(id=>window.scene(id),key);
+                  for (const chunk of pic.match(/.{1,18000}/g)) console.log('ART'+key,chunk);
+                }
+              }
+              await page.close();
+            }
+          } finally { await browser.close() }
+          JS
