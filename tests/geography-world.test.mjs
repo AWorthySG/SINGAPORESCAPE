@@ -176,7 +176,10 @@ test('permanent life-skill nodes have suitable territory and a safe dry approach
   assert.ok(nodes.length > 4000);
   for (const o of nodes) {
     const where = world.zoneAt(o.x, o.y), label = `${o.objId} at ${o.x}, ${o.y} in ${where?.name || 'Singapore'}`;
-    assert.ok(gatheringFits(o.def, where), `${label} fits its territory`);
+    // A location's water (#1083) keeps its starter fish beside the region's
+    // own: it fits by its best catch.
+    const fitAs = o.def.water ? { ...o.def, catches: [o.def.catches.reduce((a, c) => (c.level > a.level ? c : a))] } : o.def;
+    assert.ok(gatheringFits(fitAs, where), `${label} fits its territory`);
     assert.ok(!danger[world.idx(o.x, o.y)], `${label} is outside hostile reach`);
     assert.ok(sides.some(([a, b]) => land[world.idx(o.x + a, o.y + b)]), `${label} has a protected approach`);
   }
