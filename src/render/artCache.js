@@ -159,6 +159,20 @@ export class SourceArtCache extends ArtCache {
     this.weight += bytes;
     return true;
   }
+
+  // A picture decoded off the main thread (offthread.js) takes the place of
+  // the empty <img> that held its record while it decoded, and is weighed
+  // from now on. Like replace, it renews nothing. False if the record has
+  // gone since (or holds another picture): the caller lets the copy go.
+  swap(key, before, after) {
+    const row = this.rows.get(key);
+    if (row?.value !== before) return false;
+    const bytes = pictureBytes(after) - pictureBytes(before);
+    row.value = after;
+    row.weight += bytes;
+    this.weight += bytes;
+    return true;
+  }
 }
 
 function sourceBytes() {

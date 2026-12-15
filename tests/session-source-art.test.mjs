@@ -90,6 +90,42 @@ test('preview and rendering share one source until it ages out', () => {
   }
 });
 
+test('a scene picture is decoded off the main thread, then takes the place of its loading <img>', async () => {
+  const saved = { Image: globalThis.Image, document: globalThis.document, fetch: globalThis.fetch };
+  const made = [], fetched = [];
+  let decoded;
+  globalThis.Image = class { constructor() { made.push(this); } };
+  globalThis.document = { baseURI: 'https://game.test/' };
+  globalThis.fetch = async (href) => { fetched.push(href); return { ok: true, blob: async () => ({ file: href }) }; };
+  globalThis.createImageBitmap = () => new Promise((resolve) => { decoded = () => resolve({ width: 88, height: 104, close() {} }); });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  try {
+    const drawn = [];
+    const ctx = { drawImage: (img) => drawn.push(img) };
+    assert.equal(drawWorldPicture(ctx, 'obj-lantern_post', 0, 0), false, 'still decoding: nothing drawn yet');
+    assert.equal(made.length, 1);
+    assert.equal(made[0].src, undefined, 'the <img> never loads (or decodes) the picture itself');
+    assert.equal(made[0].complete, false, "but reads as loading, so the title's loading bar waits for it");
+    await settle();
+    assert.deepEqual(fetched, ['https://game.test/assets/world/obj-lantern_post.webp?v=2']);
+    assert.equal(drawWorldPicture(ctx, 'obj-lantern_post', 0, 0), false, 'the file is in, its decode is not');
+    decoded();
+    await settle();
+    assert.equal(made[0].complete, true, 'settled');
+    assert.equal(drawWorldPicture(ctx, 'obj-lantern_post', 0, 0), true);
+    const bitmap = drawn[0];
+    assert.deepEqual([bitmap.naturalWidth, bitmap.naturalHeight, bitmap.complete], [88, 104, true], 'read as a loaded picture');
+    assert.equal(bitmap.src, fetched[0]);
+    assert.equal(made.length, 1, 'one request');
+  } finally {
+    delete globalThis.createImageBitmap;
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
 test('retiring a lighting variant closes ready and late bitmaps exactly once', async () => {
   const doc = globalThis.document, create = globalThis.createImageBitmap, clock = bakeBudget.clock;
   const art = picture(48, 48), waiting = [], closed = [];

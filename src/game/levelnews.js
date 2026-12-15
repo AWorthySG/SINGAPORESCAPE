@@ -20,6 +20,21 @@ function gearReqs() {
   return _gear;
 }
 
+/** Work out the lists a level-up reads (every gathering source, recipe and
+ *  wearable piece) before the first level-up needs them, one list per idle
+ *  moment (main.js asks while the title waits). Worked out cold at that
+ *  level-up, the three froze a slow phone for about a third of a second.
+ *  Each is kept once made, so asking again costs nothing. */
+export function warmLevelNews(idle = globalThis.requestIdleCallback?.bind(globalThis)) {
+  if (typeof idle !== 'function') return;
+  const steps = [gatherSources, allRecipes, gearReqs];
+  const next = () => {
+    steps.shift()();
+    if (steps.length) idle(next, { timeout: 5000 });
+  };
+  idle(next, { timeout: 5000 });
+}
+
 /** What opened when `skill` went from level `from` to `to` (from < lvl <= to):
  *  { gather: [name], make: [name], gear: [name] }. Gear counts only pieces your
  *  class can wear, and only once every other skill it asks for is met too. */

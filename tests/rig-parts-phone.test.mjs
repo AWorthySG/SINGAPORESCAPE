@@ -77,6 +77,45 @@ test('each part is swapped for a smaller bitmap once loaded, or kept whole when 
   }
 });
 
+test('where the browser can fetch the file, a part is decoded from it off the main thread, shrunk or whole', async () => {
+  const shrink = (img, small) => new Promise((resolve) => shrinkRigPart(img, resolve, small));
+  const url = 'https://game.test/assets/creatures/species/rig/civet_body.webp';
+  const part = (w, h) => ({ src: url, naturalWidth: w, naturalHeight: h, complete: true, addEventListener() {} });
+  const saved = { fetch: globalThis.fetch, document: globalThis.document };
+  const fetched = [], decoded = [];
+  let full = [512, 512];
+  globalThis.document = { baseURI: 'https://game.test/' };
+  globalThis.fetch = async (href, init) => { fetched.push([href, init.priority]); return { ok: true, blob: async () => ({ file: href }) }; };
+  globalThis.createImageBitmap = async (source, o) => { decoded.push([source, o]); return { width: o.resizeWidth ?? full[0], height: o.resizeHeight ?? full[1], close() {} }; };
+  try {
+    const small = await shrink(part(512, 512), true);
+    assert.deepEqual([small.width, small.height], [256, 256]);
+    assert.deepEqual(fetched[0], [url, 'auto']);
+    assert.deepEqual(decoded[0], [{ file: url }, { resizeWidth: 256, resizeHeight: 256, resizeQuality: 'high', premultiplyAlpha: 'premultiply' }],
+      'the file is decoded (and shrunk) off the main thread, not the picture on it');
+    const whole = await shrink(part(512, 512), false);
+    assert.deepEqual([whole.width, whole.height], [512, 512], "a boss's own set, a tablet or a computer: whole, but still decoded off the main thread");
+    assert.deepEqual(decoded[1], [{ file: url }, { premultiplyAlpha: 'premultiply' }]);
+    full = [320, 249];
+    const already = await shrink(part(320, 249), true);
+    assert.deepEqual([already.width, already.height], [320, 249], 'small enough already: decoded whole off the main thread');
+    globalThis.fetch = async () => ({ ok: false, status: 404 });
+    assert.equal(await shrink(part(512, 512), true), null, 'a failed request keeps the picture');
+    delete globalThis.document;
+    const before = decoded.length;
+    full = [512, 512];
+    const picture = part(512, 512);
+    assert.equal((await shrink(picture, true)).width, 256, 'no document (no page to fetch from): the picture itself is shrunk, as before');
+    assert.equal(decoded[before][0], picture);
+    assert.equal(await shrink(part(512, 512), false), null, 'and nothing is gained from a whole copy of it');
+  } finally {
+    delete globalThis.createImageBitmap;
+    globalThis.fetch = saved.fetch;
+    if (saved.document === undefined) delete globalThis.document;
+    else globalThis.document = saved.document;
+  }
+});
+
 test('the source budget weighs the smaller copy, and a retired rig closes its copies', () => {
   const rigs = new SourceArtCache({ layered: true });
   const entry = { imgs: {} }, full = { naturalWidth: 512, naturalHeight: 512, complete: true };
