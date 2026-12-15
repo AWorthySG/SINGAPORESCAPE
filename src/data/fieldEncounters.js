@@ -44,24 +44,36 @@ export function encounterClassEquipment(bossId, fieldParent = null, classId) {
   return fieldParent ? gear.map((piece) => ({ ...piece, id: fieldGearId(piece.id) })) : gear;
 }
 
-// FIELD-04 and FIELD-05 were painted using the supplied character-art
-// reference. The other forms keep their species silhouette and rig.
+// These field forms have individual paintings and identifying features.
+const FIELD_LOOKS = {
+  batik_sunbird: ['Scarlet Batik Sunbird', 'A pair of crimson streamers trails behind each dive.'],
+  nutmeg_treeshrew: ['Rambutan Treeshrew', 'It rolls a spiky rambutan between its paws.'],
+  lantern_snail: ['Jade Lantern Snail', 'Its green shell lights the mangroves like a string of tiny lanterns.'],
+  rainveil_colugo: ['Cream Rainveil Colugo', 'Flecks of cream break up its outline against the canopy.'],
+  jade_leaf_insect: ['Amber Leaf Insect', 'Even its antennae look like dry twigs.'],
+  ginger_mouse_deer: ['Blossom Mouse-Deer', 'A pink ginger flower catches behind one ear as it runs.'],
+  thunder_tapir: ['Stormcloud Tapir', 'Dark thunderheads roll along its back.'],
+  nebula_sunda_cat: ['Crescent Sunda Cat', 'A trail of tiny moons curves around its tail.'],
+};
 export const FIELD_SPECIES_ART = new Set(['goblin', 'tiger_cub', 'plantain_squirrel', 'mangrove_fiddler_shrimp',
-  'tideline_terrapin', 'pineveil_moth', 'longfin_reef_squid', 'malayan_flying_frog', 'moon_jellyfish'].map(fieldMonsterId));
+  'tideline_terrapin', 'pineveil_moth', 'longfin_reef_squid', 'malayan_flying_frog', 'moon_jellyfish',
+  ...Object.keys(FIELD_LOOKS)].map(fieldMonsterId));
 export const FIELD_BOSS_ART = new Set(['jago_rooster_king', 'ubin_stone_frog', 'mangrove_hydra', 'kranji_buffalo_king',
   'tuas_crane_colossus', 'todak_king', 'jade_dragon', 'canopy_lantern', 'eclipse_archivist'].map(fieldBossId));
 
 
 export function fieldMonster(base, id, index) {
   const form = FORMS[index % FORMS.length];
-  const name = `${form.name} ${base.name}`, variant = fieldMonsterId(id);
+  const look = FIELD_LOOKS[id];
+  const name = look?.[0] || `${form.name} ${base.name}`, variant = fieldMonsterId(id);
+  const lore = look ? `${look[1]} ${form.lore}` : form.lore;
   const painted = FIELD_SPECIES_ART.has(variant);
   return { ...base, id: variant, name, fieldParent: id, fieldTint: painted ? null : form.tint, color: form.color,
     artFamily: painted ? variant : base.artFamily,
     aggressive: false, aggroRange: 0, wander: 2, noDice: true,
     maxHp: Math.max(2, Math.round(base.maxHp * form.hp)), defence: Math.max(1, Math.round(base.defence * form.defence)),
     maxHit: Math.max(1, Math.round(base.maxHit * form.hit)), attackSpeed: Math.max(2, (base.attackSpeed || 4) + form.speed),
-    fieldLore: form.lore, examine: `${form.lore} Found in ${base.zone} (level ${base.level}).` };
+    fieldLore: lore, examine: `${lore} Found in ${base.zone} (level ${base.level}).` };
 }
 
 // Different arena patterns and interrupts at each second lair. The cast

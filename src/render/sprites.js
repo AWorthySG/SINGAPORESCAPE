@@ -133,6 +133,7 @@ function staged(ctx, cx, cy, opts, draw, planted = false, npcId = null, arch = n
     fx = turnFacing(fx, turn);
     bob -= turnHop(turn);
   }
+  if (opts.shadowHands) opts.shadowHands.bob = bob;
   ctx.save();
   ctx.translate(cx, cy + bob);
   ctx.scale(fx * s, s);
@@ -409,6 +410,12 @@ export const townArt = () => new Set(TOWN_ART);
 const FLOATERS = new Set(['ghost', 'wisp', 'bat', 'jellyfish', 'insect']);
 // Some species use an archetype for combat but have a different body plan.
 const FAMILY_MOTION = {
+  batik_sunbird: { puppet: 'wings' },
+  lantern_snail: { puppet: 'slither', grounded: true },
+  rainveil_colugo: { puppet: 'wings' },
+  jade_leaf_insect: { puppet: 'scuttle', grounded: true },
+  monsoon_kite: { puppet: 'wings' },
+  moonvine_empress: { puppet: 'slither' },
   weaver_ant: { puppet: 'scuttle', grounded: true },
   kopitiam_cockroach: { puppet: 'legs', grounded: true },
   paddy_locust: { puppet: 'legs', grounded: true },
@@ -2941,6 +2948,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
   if (!canPaint || opts.prayerActive) opts.sprites?.flush();
   staged(ctx, cx, cy, opts, (c, face) => {
     // Apply concealment once to the composed pose and its shadow double.
+    const visibility = c.globalAlpha;
     if (opts.concealed) c.globalAlpha *= .16;
     // A soft golden halo while any prayer is active — the only in-world sign
     // of it otherwise living entirely in the HUD's prayer orb/panel.
@@ -3032,7 +3040,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         });
       }
       c.restore();
-      if (layer) { finishHeroLight(screen, opts.light, face, opts.sprites, opts.shadowClone); c = screen; }
+      if (layer) { finishHeroLight(screen, opts.light, face, opts.sprites, opts.shadowClone && opts, visibility); c = screen; }
       if (layered || pic) {
         if (opts.concealed) return;
         // A melee clip draws its own weapon's swoosh in place of the generic crescent.

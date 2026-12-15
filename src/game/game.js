@@ -26,6 +26,7 @@ import { TACKLE, fishingCastRate, fishingPool, missingTackleReason, tackleReason
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownAnnexes, installTownDistricts, installTownMonuments } from './townDistricts.js';
+import { installHeritageTowns } from './heritageTowns.js';
 import { installTrainingSites } from './trainingSites.js';
 import { installTownResidents, spaceTownResidents } from './townResidents.js';
 import { installHomecoming } from './homecoming.js';
@@ -117,7 +118,7 @@ import { Tinkering } from './tinkering.js';
 import * as Ench from './enchanting.js';
 import { placeIslandSites } from './islandlife.js';
 import { tickIslandAuto } from './islandAuto.js';
-import { moveRiverClayToBank, placeIslandTrades, placeSupplementalIslandTrades, resolveForage } from './islandTrades.js';
+import { moveRiverClayToBank, placeHarvestExpansion, placeIslandTrades, placeSupplementalIslandTrades, resolveForage } from './islandTrades.js';
 import { HawkerStall } from './hawkerstall.js';
 import { OrchidHouse } from './orchids.js';
 import { WauKites } from './wau.js';
@@ -920,6 +921,11 @@ export class Game {
     compactGatheringNodes(this.world, approaches);
     this.foodCounters = installFoodCounters(this.world, this.npcs);
     this.reclaimSites = installReclaimSites(this, approaches);
+    // Saved work and fights refer to the original object and spawn tiles.
+    // Append the new sites only once all earlier placements have settled.
+    placeHarvestExpansion(this.world);
+    installRegionalHunts(this, { expansion: true });
+    installHeritageTowns(this);
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);
   }
@@ -1370,11 +1376,12 @@ export class Game {
 
   /** Point the swing at the target's drawn centre, or the centre of an object tile. */
   _swingToward(attacker, target, ability = null) {
+    const mirror = attacker === this.player && this.shadowCloneActive();
     if (attacker === this.player && this._instantSkill) {
       // A Paladin can use a skill on every beat. Keep the weapon moving
       // even when those hits replace every basic swing. A pair shares one
       // visual clock, including claws, which occupy both hands as one item.
-      if (this.jobClass !== 'paladin' && !this.equipment.isDualWielding() && this.weaponType() !== 'claws' && !this.shadowCloneActive()) {
+      if (this.jobClass !== 'paladin' && !this.equipment.isDualWielding() && this.weaponType() !== 'claws' && !mirror) {
         const dx = target.x - attacker.x;
         if (dx) { attacker.facing = { dx: Math.sign(dx), dy: 0 }; attacker.noteFacing?.(); }
         return;
@@ -1396,6 +1403,9 @@ export class Game {
       attacker.swingDur = Math.max(minPoseMs, Math.min(300, this.attackInterval() * COMBAT_BEAT_MS * 0.9));
       attacker.attackSerial++;
       attacker.swingAbility = ability;
+      if (mirror && !this.skipPresentation && !this.backgroundProgress) {
+        this.shadowThrow = { at: this.playMs, duration: attacker.swingDur, serial: attacker.attackSerial, skill: this._instantSkill };
+      }
     }
     attacker.swing = attacker.swingDur || 240;
     // Turn to face the foe so the sprite isn't swinging backwards.
@@ -3440,6 +3450,12 @@ export class Game {
       this.spawnSparkle(this.player, '#7fff8f', 10);
       this.bus.emit('hp');
     }
+    // Support casts can share the very same beat with a throw. Give the
+    // double an independent, cosmetic hand seal even with no target selected.
+    if (this.shadowCloneActive() && !this.skipPresentation && !this.backgroundProgress) {
+      if (id === 'shadow_clone') this.shadowThrow = null;
+      this.shadowCast = { at: this.playMs, id, kind: ab.kind };
+    }
     // A guard, buff or heal can carry an offensive strike of its own.
     if (ab.strike) {
       this._strikeAb = { id: ab.id, name: ab.name, kind: 'attack', ...ab.strike };
@@ -4474,6 +4490,15 @@ export class Game {
     const splashAt = fisherRod && !mods.spec && !mods.ability?.aoe ? npc.tile() : null;
     const professionShot = fisherRod || !!toolShot;
     this._swingToward(this.player, npc, mods.ability?.id);
+    if (shot === 'shuriken' && this._instantSkill && this.shadowCloneActive() && !this.skipPresentation && !this.backgroundProgress) {
+      // Instant skills have no travelling shot. A single visual volley mirrors
+      // their hit count without creating any extra hit or delaying the original.
+      const from = this.player.renderCenter(), to = npc.renderCenter();
+      this.effects.push({ type: 'shadowVolley', shadowClone: this.stackBuffs.shadow_clone,
+        x: from.x, y: from.y - 6, ex: to.x, ey: to.y - 8,
+        skill: mods.ability?.id ?? mods.spec?.id, count: mods.hits, attackSerial: this.player.attackSerial,
+        life: 300, maxLife: 300 });
+    }
     let total = 0, raw = 0;   // raw: before crits, for the ricochet
     // A shortbow looses a spread of three arrows each shot, each at SHORTBOW_ARROW_DMG
     // of a full arrow (half its old reach is the trade, see items.js).
@@ -5023,6 +5048,7 @@ export class Game {
       ...(kind === 'marking_pen' ? { target: npc } : {}),
       // Which gun fired a bullet: the Pistoler's rounds are tiny, the Sniper's a long tracer (renderer.js).
       gun: kind === 'bullet' ? this.weaponType() : null, ...appearance };
+    if (kind === 'shuriken' && !origin && this.shadowCloneActive()) shot.shadowClone = this.stackBuffs.shadow_clone;
     this.effects.push(shot);
     const skill = this._abHit;
     if (!origin && this._hand !== 'off' && skill?.skill && !skill.used && skill.target === npc) {

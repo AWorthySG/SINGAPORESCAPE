@@ -109,6 +109,10 @@ export const BOSS_MECHANICS = {
   needlewing_matriarch: { type: 'adds', name: 'Silk Attendants', id: 'needlewing_moth', n: 3, addScale: 0.25, opening: { ticks: 9, damage: 1.3 } },
   canopy_lantern: { type: 'circle', name: 'Lantern Procession', waves: 2, finalWaves: 3, opening: { ticks: 9, damage: 1.35 } },
   eclipse_archivist: { type: 'cast', name: 'Close the Sky', castTicks: 7, finalCastTicks: 4, opening: { ticks: 10, damage: 1.45 } },
+  sultan_of_figs: { type: 'adds', name: 'Canopy Court', id: 'fruit_bat', n: 3, addScale: 0.28, opening: { ticks: 8, damage: 1.3 } },
+  monsoon_kite: { type: 'circle', name: 'Eye of the Monsoon', waves: 2, finalWaves: 3, opening: { ticks: 9, damage: 1.35 } },
+  jasper_dharma: { type: 'cast', name: 'Temple Chant', castTicks: 7, finalCastTicks: 5, opening: { ticks: 9, damage: 1.4 } },
+  moonvine_empress: { type: 'circle', name: 'Moonlit Orchids', waves: 3, finalWaves: 4, opening: { ticks: 10, damage: 1.45 } },
 };
 
 /** How the mechanic plays, in plain words for the Monster Codex. */

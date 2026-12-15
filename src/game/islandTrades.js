@@ -1,6 +1,6 @@
 import { awardFieldFind } from './fieldwork.js';
 import { ESSENCE_DEPOSITS } from '../data/enchanting.js';
-import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS,
+import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, CLAY_DEPOSITS, GLAZE_MINERALS, HARVEST_PATCHES, TRADE_WORKSHOPS,
   REGIONAL_WORKSITES, REGIONAL_FORAGE_PATCHES, COMMUNITY_GARDENS } from '../data/islandTrades.js';
 import { HUNTER_SITES } from '../data/trades.js';
 import { getItem } from '../data/items.js';
@@ -13,12 +13,13 @@ import { placementStep } from './bakedPlacements.js';
 
 const approaches = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
-function placeIslandSites(world, groups, supplemental = false) {
+function placeIslandSites(world, groups, phase = 'islandTrades') {
   const { width, mapHeight } = world;
   const geographic = world.layout === 'singapore';
+  const supplemental = phase !== 'islandTrades';
   // A prepared island already knows each site's tile (bakedPlacements.js),
   // so the maps the search reads are made only when it runs.
-  const step = placementStep(world, supplemental ? 'supplementalIslandTrades' : 'islandTrades');
+  const step = placementStep(world, phase);
   let gate, danger, canWalk, reach, occupied;
   const prepare = () => {
     gate = world.objects.find((o) => o.objId === 'wave_gate');
@@ -42,7 +43,7 @@ function placeIslandSites(world, groups, supplemental = false) {
     const zone = world.zoneAt(at.x, at.y);
     const def = OBJECTS[id], room = def.type === 'rock' || spaced ? 2 : 1;
     const publicSite = def.type === 'islandworkshop' || def.type === 'garden';
-    const checkReach = geographic || id === 'essence_crystal' || publicSite;
+    const checkReach = geographic || phase === 'harvestExpansion' || id === 'essence_crystal' || publicSite;
     for (let ring = 0; ring <= 20; ring++) {
       for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
@@ -51,6 +52,8 @@ function placeIslandSites(world, groups, supplemental = false) {
         if (publicSite && gate && Math.max(Math.abs(x - gate.x), Math.abs(y - gate.y)) < 5) continue;
         if (publicSite && x === world.spawnPoint.x && y === world.spawnPoint.y) continue;
         if (!world.inBounds(x, y) || world.zoneAt(x, y) !== zone || world.isBlocked(x, y) || world.objectAt(x, y)) continue;
+        // Retired nodes can still be the destination of a saved auto route.
+        if (phase === 'harvestExpansion' && world.gatheringNodeAtOrigin(x, y)) continue;
         const i = world.idx(x, y);
         if (occupied.has(i) || (checkReach && danger[i]) || (checkReach && !gatheringFits(def, zone))) continue;
         const terrain = world.terrainAt(x, y);
@@ -104,12 +107,17 @@ function placeIslandSites(world, groups, supplemental = false) {
 
 // The same placed objects serve the map, direct interactions and the skill guide.
 export function placeIslandTrades(world) {
-  placeIslandSites(world, [...ORIGINAL_FORAGE_PATCHES, ...TRADE_MINERALS, MULBERRY_GROVE]);
+  placeIslandSites(world, [...ORIGINAL_FORAGE_PATCHES, ...CLAY_DEPOSITS, MULBERRY_GROVE]);
 }
 
 // Install new sites after historical scenery and resource placement.
 export function placeSupplementalIslandTrades(world) {
-  placeIslandSites(world, [...SUPPLEMENTAL_FORAGE_PATCHES, ...HUNTER_SITES, ...REGIONAL_FORAGE_PATCHES, ...REGIONAL_WORKSITES, ...COMMUNITY_GARDENS], true);
+  placeIslandSites(world, [...SUPPLEMENTAL_FORAGE_PATCHES, ...HUNTER_SITES, ...REGIONAL_FORAGE_PATCHES, ...REGIONAL_WORKSITES,
+    ...COMMUNITY_GARDENS], 'supplementalIslandTrades');
+}
+
+export function placeHarvestExpansion(world) {
+  placeIslandSites(world, [...HARVEST_PATCHES, ...GLAZE_MINERALS], 'harvestExpansion');
 }
 
 export function resolveForage(game, { obj }) {

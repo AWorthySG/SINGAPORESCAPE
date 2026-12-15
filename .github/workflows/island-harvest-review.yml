@@ -1,0 +1,25 @@
+name: Island harvest review
+on:
+  push:
+    branches: [codex/island-harvest]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope:
+          - 'tests/island-harvest.test.mjs'
+          - 'tests/heritage-towns.test.mjs tests/atlas.test.mjs'
+          - 'tests/shadow-volley.test.mjs'
+          - 'tests/fieldwork.test.mjs tests/wildlife.test.mjs'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test ${{ matrix.scope }}

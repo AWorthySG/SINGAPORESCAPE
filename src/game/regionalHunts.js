@@ -1,7 +1,10 @@
 import { chebyshev } from '../core/utils.js';
+import { fieldMonsterId } from '../data/fieldEncounters.js';
+import { reachableFrom } from '../data/gatheringLayout.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
 import { TERRAIN } from '../data/world.js';
 import { placementStep } from './bakedPlacements.js';
+import { canInhabit } from './habitats.js';
 
 const HUNT_GROUND = [TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.SAND, TERRAIN.STONE];
 const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -12,14 +15,20 @@ const isExtraTree = (object) => object?.wild && object.wasWalkable;
 
 // Find ground on the finished layout. Optional wild trees yield to clearings
 // around the hunts, keeping their positions and the rest of the woods stable.
-export function installRegionalHunts(game) {
+export function installRegionalHunts(game, { expansion = false } = {}) {
   const { world } = game;
   // A prepared island already knows each hunt's tile (bakedPlacements.js),
   // so the clearances the search reads are kept only when it runs.
-  const step = placementStep(world, 'regionalHunts');
+  const step = placementStep(world, expansion ? 'regionalHuntsExpansion' : 'regionalHunts');
   const searching = !step.replaying;
   const stations = [...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
-  const workSites = searching ? world.objects.filter((o) => o.def.skill && !o.wild) : [];
+  const workSites = searching && !expansion ? world.objects.filter((o) => o.def.skill && !o.wild) : [];
+  // Late additions come after habitat settlement and tree growth. Use the
+  // actual finished paths here, without clearing any existing resource tile.
+  const { width, mapHeight } = world;
+  const reachable = searching && expansion && reachableFrom(width, mapHeight, [world.spawnPoint, ...stations],
+    i => !world.baseBlocked[i],
+    world.cliffEdges && ((a, b) => world.stepOk(a % width, Math.floor(a / width), b % width, Math.floor(b / width))));
   const residentClearance = searching ? new Uint8Array(world.width * world.height) : null;
   const lairs = [];
   // Mark the same one-tile Chebyshev clearance once, so checking a new
@@ -35,7 +44,7 @@ export function installRegionalHunts(game) {
     reserveResident(n.spawnX, n.spawnY);
     if (n.def.boss) lairs.push({ x: n.spawnX, y: n.spawnY });
   }
-  const blocked = (x, y) => world.isBlocked(x, y) && !isExtraTree(world.objectAt(x, y));
+  const blocked = (x, y) => world.isBlocked(x, y) && (expansion || !isExtraTree(world.objectAt(x, y)));
 
   // Melee players need room to reach either side of a boss, and all players
   // need a few clear steps to dodge a telegraph.
@@ -49,9 +58,15 @@ export function installRegionalHunts(game) {
     });
   }
 
-  function findSite(x, y, zone, boss) {
+  function findSite(id, x, y, zone, boss, compact = false) {
     const at = world.authoredTile({ x, y });
-    for (let r = 0; r <= 24; r++) {
+    // A crowded district or narrow beach may need a smaller clearing.
+    // Extend the search across the same district, never into another habitat.
+    const area = expansion && (compact || boss) && world.zones.find(z => z.name === zone);
+    const radius = area ? Math.max(at.x - area.x0, area.x1 - at.x, at.y - area.y0, area.y1 - at.y) : 24;
+    const gap = compact ? 2 : boss ? 7 : 5;
+    let reserve = null;
+    for (let r = 0; r <= radius; r++) {
       for (let dy = -r; dy <= r; dy++) {
         // Visit the perimeter in row order, jumping directly between sides.
         const stride = Math.abs(dy) === r ? 1 : 2 * r;
@@ -60,24 +75,35 @@ export function installRegionalHunts(game) {
           const x = at.x + dx;
           if (world.zoneAt(x, y)?.name !== zone || !HUNT_GROUND.includes(world.terrainAt(x, y))) continue;
           const object = world.objectAt(x, y);
-          if (blocked(x, y) || (object && !isExtraTree(object))) continue;
+          if (blocked(x, y) || (object && (expansion || !isExtraTree(object)))) continue;
+          if (expansion && (!reachable[world.idx(x, y)] || world.gatheringNodeAtOrigin(x, y)
+            || !canInhabit(world, id, x, y))) continue;
           if (world.towns.some(([left, top, right, bottom]) => x >= left - 3 && x <= right + 3 && y >= top - 3 && y <= bottom + 3)
-            || stations.some((p) => distanceFrom(x, y, p) <= 9)
+            || stations.some((p) => distanceFrom(x, y, p) <= (compact ? 3 : 9))
             || residentClearance[world.idx(x, y)]
-            || lairs.some((p) => distanceFrom(x, y, p) <= (boss ? 12 : 9))
-            || workSites.some((p) => distanceFrom(x, y, p) <= (boss ? 7 : 5))) continue;
-          if (hasRoom(x, y, boss ? LAIR_CLEARANCE : 1)) return { x, y };
+            || lairs.some((p) => distanceFrom(x, y, p) <= (compact ? 5 : boss ? 12 : 9))) continue;
+          // Keep a reachable alternative on tight shores. Bosses still need
+          // two ways out, just as in the main habitat pass.
+          if (compact && !reserve) {
+            const exits = DIRECTIONS.filter(([dx, dy]) => !blocked(x + dx, y + dy)
+              && world.stepOk(x, y, x + dx, y + dy));
+            if (exits.length >= (boss ? 2 : 1)) reserve = { x, y };
+          }
+          if (!hasRoom(x, y, boss && !compact ? LAIR_CLEARANCE : 1)) continue;
+          if (expansion ? world.objectsIn(x - gap, y - gap, x + gap, y + gap).some(o => o.def.skill && !o.wild)
+            : workSites.some((p) => distanceFrom(x, y, p) <= gap)) continue;
+          return { x, y };
         }
       }
     }
-    return null;
+    return expansion && !compact ? findSite(id, x, y, zone, boss, true) : reserve;
   }
 
   function put(npcId, x, y, zone, boss = false) {
-    const at = step.pick(() => findSite(x, y, zone, boss));
+    const at = step.pick(() => findSite(npcId, x, y, zone, boss));
     if (!at) return;
     const radius = boss ? LAIR_CLEARANCE : 1;
-    for (const tree of world.objectsIn(at.x - radius, at.y - radius, at.x + radius, at.y + radius)) {
+    if (!expansion) for (const tree of world.objectsIn(at.x - radius, at.y - radius, at.x + radius, at.y + radius)) {
       if (isExtraTree(tree)) world.removeObject(tree);
     }
     game.spawnNpc(npcId, at.x, at.y, { wander: WANDER, overworld: !boss });
@@ -86,11 +112,12 @@ export function installRegionalHunts(game) {
     if (boss) lairs.push(at);
   }
 
-  for (const b of WILDLIFE_BOSSES) if (b.hunt) put(b.id, ...b.site, b.zone, true);
+  for (const b of WILDLIFE_BOSSES) if (b.hunt && !!b.expansion === expansion) put(b.id, ...b.site, b.zone, true);
   for (const w of WILDLIFE) {
-    if (!w.hunt) continue;
+    if (!w.hunt || !!w.expansion !== expansion) continue;
     for (const [i, [id]] of w.forms.entries()) {
       for (const side of [-1, 1]) put(id, w.site[0] + i * 6, w.site[1] + side * 4, w.zone);
+      if (expansion) put(fieldMonsterId(id), w.site[0] + i * 6 + 10, w.site[1], w.zone);
     }
   }
 }

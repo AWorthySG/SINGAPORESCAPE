@@ -127,9 +127,63 @@ export function beginHeroLight(light, ctx, compose = false) {
   return g;
 }
 
-// Reuse the painted hero, including the exact grip, equipment and turn this
-// frame. The double never samples the animation clock or draws its own FX.
-function drawShadowClone(ctx) {
+// Local to the mirrored, bobbing player. The two sets of projectiles leave
+// the same moving grips in their respective poses.
+export const SHADOW_CLONE_X = -31, SHADOW_CLONE_Y = -6;
+export function captureShadowHand(ctx, x, y, out) {
+  if (ctx !== heroLayer?.g || !ctx.getTransform) return false;
+  const m = ctx.getTransform(), res = heroLayer.cv.width / HERO_LAYER.w;
+  out.x = (m.a * x + m.c * y + m.e) / res + HERO_LAYER.x;
+  out.y = (m.b * x + m.d * y + m.f) / res + HERO_LAYER.y;
+  return true;
+}
+
+// A tight crescent around the moving fist makes the release legible against
+// the terrain. A skill adds a second edge. No particles or extra animation loop.
+function shadowRelease(ctx, grip, skill, u, calm) {
+  ctx.save();
+  ctx.translate(grip?.x ?? 15, grip?.y ?? -6);
+  ctx.globalAlpha *= Math.min(1, (1 - u) * 3);
+  ctx.rotate(calm ? 0 : (u - .45) * 2);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 0, 5, -1.8, 1.1);
+  if (skill) { ctx.moveTo(0, -8); ctx.arc(0, 0, 8, -Math.PI / 2, .6); }
+  ctx.lineWidth = 3.3; ctx.strokeStyle = '#5933a8'; ctx.stroke();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = skill ? '#8ffaff' : '#f2d6ff'; ctx.stroke();
+  ctx.restore();
+}
+
+// Keep the free-hand seal separate from the throwing hand. Smoke Bomb can
+// strike and conceal in one frame, while a heal can fire between attacks.
+function shadowSeal(ctx, cast, u, calm) {
+  const smoke = cast.id === 'smoke_bomb', heal = cast.kind === 'heal', guard = cast.kind === 'guard';
+  ctx.save();
+  ctx.translate(-12, -4 - (calm ? 0 : 5 * u));
+  ctx.globalAlpha *= Math.min(1, (1 - u) * 3);
+  ctx.fillStyle = '#39265c';
+  ctx.strokeStyle = heal ? '#90ffc8' : smoke ? '#ded9ff' : guard ? '#82eaff' : '#ffcbff';
+  ctx.lineWidth = 1.4; ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.beginPath();
+  if (smoke) {
+    ctx.arc(0, 0, 4.25, .15, Math.PI * 1.5);
+    ctx.bezierCurveTo(4, -4, 4, 2, 1, 2); ctx.quadraticCurveTo(-2, 2, -1, -.7);
+    ctx.stroke();
+  } else if (heal) {
+    ctx.fillRect(-1.3, -4, 2.6, 8); ctx.fillRect(-4, -1.3, 8, 2.6);
+  } else if (guard) {
+    ctx.moveTo(0, -4); ctx.lineTo(3.6, -3); ctx.quadraticCurveTo(4, 2, 0, 4.5);
+    ctx.quadraticCurveTo(-4, 2, -3.6, -3); ctx.closePath(); ctx.stroke();
+  } else {
+    ctx.moveTo(0, -4.5); ctx.lineTo(3, 0); ctx.lineTo(0, 4.5); ctx.lineTo(-3, 0); ctx.closePath(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Reuse the painted hero including its exact arm motion, equipment and turn.
+function drawShadowClone(ctx, opts, visibility) {
   const { x, y, w, h } = HERO_LAYER;
   if (!echoLayer) {
     echoLayer = canvas(w * 2, h * 2);
@@ -147,16 +201,35 @@ function drawShadowClone(ctx) {
   g.drawImage(heroLayer.cv, 0, 0, w, h);
   g.globalCompositeOperation = 'source-atop';
   g.fillRect(0, 0, w, h);
+  const { shadowTime, shadowThrow, shadowCast, shadowHands } = opts;
+  const t = shadowThrow ? (shadowTime - shadowThrow.at) / shadowThrow.duration : 1;
+  const u = shadowCast ? (shadowTime - shadowCast.at) / 460 : 1;
+  const throwing = t >= 0 && t < 1, casting = u >= 0 && u < 1;
+  const calm = opts.calm || opts.anim?.calm;
   ctx.save();
+  ctx.translate(SHADOW_CLONE_X, SHADOW_CLONE_Y);
+  if (casting && !throwing && !calm) {
+    // Settle onto the feet to cast, without shifting a live throw's origin.
+    const dip = Math.sin(u * Math.PI);
+    ctx.translate(0, 14); ctx.scale(1 + .04 * dip, 1 - .09 * dip); ctx.translate(0, -14);
+  }
   ctx.globalAlpha *= .73;
-  ctx.drawImage(cv, x - 31, y - 6, w, h);
+  ctx.drawImage(cv, x, y, w, h);
+  // Reveal only the brief cast marks through smoke, never the hidden body.
+  ctx.globalAlpha = visibility;
+  if (throwing) {
+    const main = shadowHands?.main, off = shadowHands?.off;
+    shadowRelease(ctx, main?.serial === shadowThrow.serial ? main : null, shadowThrow.skill, t, calm);
+    if (off?.serial === shadowThrow.serial) shadowRelease(ctx, off, shadowThrow.skill, t, calm);
+  }
+  if (casting) shadowSeal(ctx, shadowCast, u, calm);
   ctx.restore();
 }
 
-export function finishHeroLight(ctx, light, face, sprites = null, clone = false) {
+export function finishHeroLight(ctx, light, face, sprites = null, clone = false, visibility = ctx.globalAlpha) {
   const { x, y, w, h } = HERO_LAYER;
-  if (!sprites?.hero(heroLayer.cv, HERO_LAYER, HERO_BODY, light, face)) {
-    if (clone) drawShadowClone(ctx);
+  if (clone || !sprites?.hero(heroLayer.cv, HERO_LAYER, HERO_BODY, light, face)) {
+    if (clone) drawShadowClone(ctx, clone, visibility);
     if (light) paintLight(heroLayer.g, light, face, HERO_BODY, HERO_LAYER);
     ctx.drawImage(heroLayer.cv, x, y, w, h);
   }

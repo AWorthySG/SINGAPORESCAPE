@@ -923,6 +923,15 @@ export const GENERATION_ONLY_SCENERY = new Set(['ruin', 'temasek_gate']);
 // The laundry pole and five-foot-way lantern are animated (`frames`, one every
 // `frameMs`), like a campfire; the lantern hangs `overhead`, so you walk under it.
 const LANDMARKS = {
+  tb_flats: [[4, 2], 'Tiong Bahru flats', 'Curved balconies turn the corner like the decks of a ship. A myna sings from a sunshade.', 1],
+  tb_market: [[4, 2], 'Tiong Bahru Market', 'Steam rises past the red bands of the round market hall. Someone upstairs is frying carrot cake.', 1],
+  tb_bakery: [[4, 2], 'Eng Hoon Street bakery', 'Under the striped awning, a fresh tray of croissants crackles as it cools.', 1],
+  jc_terrace: [[4, 2], 'Koon Seng Road terraces', 'Look closely at the pastel houses. Each pair of shutters frames a different spray of flowers.', 1],
+  jc_corner: [[4, 2], 'Joo Chiat corner house', 'The afternoon sun turns the red plaster the colour of a ripe chilli.', 1],
+  jc_kim_choo: [[4, 2], 'Kim Choo Kueh Chang', 'Strings of leaf-wrapped dumplings hang above a counter stacked with colourful Nyonya kueh.', 1],
+  tp_hub: [[4, 2], 'HDB Hub', 'The curved glass reflects a stream of shoppers on their way to the interchange.', 1],
+  tp_dragon: [[4, 2], 'Toa Payoh Dragon Playground', 'A mosaic dragon guards Lorong 6. The rungs of its rainbow tail are warm in the sun.', 1],
+  tp_library: [[4, 2], 'Toa Payoh Public Library', 'Beyond the deep red windows, readers have escaped the afternoon heat.', 1],
   shophouse_row_mint: [[3, 2], 'Shophouse row', 'Mint-green shophouses with teal shutters over a shady five-foot way.'],
   shophouse_row_peach: [[3, 2], 'Shophouse row', 'Peach and coral shophouses, their shutters thrown open to the street.'],
   shophouse_row_butter: [[3, 2], 'Shophouse row', 'Butter-yellow shophouses with red lanterns under the arches.'],
@@ -1190,7 +1199,7 @@ for (const { objId, sites, ...site } of RECLAIM_SITES) {
 }
 for (const { objId, sites, ...patch } of FORAGE_PATCHES) {
   OBJECTS[objId] = { ...patch, type: 'forage', skill: 'foraging', verb: 'Forage', emoji: '🌿', blocking: false,
-    examine: 'Pick herbs and fibres by hand. Leave the roots so the patch can grow back.' };
+    examine: patch.examine || 'Pick herbs and fibres by hand. Leave the roots so the patch can grow back.' };
 }
 for (const { objId, sites, ...bed } of COMMUNITY_GARDENS) {
   OBJECTS[objId] = { ...bed, type: 'garden', skill: 'farming', verb: 'Harvest', emoji: '🪴', blocking: false,
@@ -1199,7 +1208,7 @@ for (const { objId, sites, ...bed } of COMMUNITY_GARDENS) {
 for (const { objId, sites, ...seam } of TRADE_MINERALS) {
   OBJECTS[objId] = { ...OBJECTS.clay_rock, ...seam, label: seam.name.split(' ').slice(0, -1).join(' '),
     respawn: 8,
-    examine: 'A bed of clay for the pottery wheel.' };
+    examine: seam.examine || 'A bed of clay for the pottery wheel.' };
 }
 OBJECTS.rhu_tree = { ...OBJECTS.sea_apple_tree, name: 'Rhu tree', label: 'Rhu',
   gives: 'rhu_logs', level: 46, xp: 117,

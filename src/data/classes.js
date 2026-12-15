@@ -95,7 +95,10 @@ const NO_SHIELD_MSGS = { monk: 'Monks fight with knuckles and gloves, one on eac
 // Check the class itself so changing to a secondary weapon or a tool cannot
 // open up a shield slot. Fitted copies use their original design's type.
 export const tomeOnly = (classId) => CLASS_BY_ID[classId]?.style === 'magic';
-export const isTome = (id) => ITEMS[id]?.equip?.slot === 'shield' && /_tome$/.test(ITEMS[id].fieldBase || id);
+export function isTome(id) {
+  const item = ITEMS[id];
+  return item?.equip?.slot === 'shield' && (item.equip.tome === true || /_tome$/.test(item.fieldBase || id));
+}
 /** Why this class cannot equip a shield (NO_SHIELD_MSG is the Ninja's). */
 export const noShieldMsg = (classId) => tomeOnly(classId)
   ? `The ${CLASS_BY_ID[classId].name} can only hold a tome in the off-hand.`

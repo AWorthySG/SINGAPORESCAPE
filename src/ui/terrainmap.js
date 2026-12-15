@@ -5,6 +5,7 @@ import { ITEMS } from '../data/items.js';
 import { TACKLE, fishingPool, siteLevel } from '../data/fishingWaters.js';
 import { chebyshev } from '../core/utils.js';
 import { gatherAccess } from '../game/gatheraccess.js';
+import { heritageTownAt } from '../game/destinations.js';
 import { nodeLevel } from '../game/gathering.js';
 import { fishRequirement, gatherSources, TOOL_NAMES } from '../game/skillguide.js';
 import { itemIconSVG, playIconHTML, skillIconSVG } from '../render/icons.js';
@@ -71,6 +72,7 @@ function terrainMarkers(game) {
   const buckets = Object.fromEntries(FILTERS.map((f) => [f.id, []]));
   // Player pins are always visible, independently of resource layers.
   buckets.landmark = (game.personalLandmarks || []).map((pin) => ({ ...pin, f: 'landmark' }));
+  buckets.town = (game.world.heritageTowns || []).map(({ x, y, name }) => ({ x, y, label: name, f: 'town' }));
   for (const station of game.world.stations) {
     buckets.mrt.push({ f: 'mrt', x: station.x, y: station.y, station, label: `${station.name} MRT` });
   }
@@ -113,7 +115,8 @@ function terrainMarkers(game) {
 
 const distanceTo = (player, m) => Math.round(chebyshev(player.x, player.y, m.x, m.y));
 const tileText = (n) => `${n} tile${n === 1 ? '' : 's'}`;
-const districtAt = (world, m) => world.zoneAt(m.x, m.y)?.name || 'Open ground';
+const districtAt = (world, m, region = world.zoneAt(m.x, m.y)?.name) => m.f === 'town' ? 'Neighbourhood'
+  : heritageTownAt(world, m)?.name || region || 'Open ground';
 const markerName = (m) => m.crossing ? `${m.label} → ${m.crossing.name}` : m.label;
 const zonePoint = (z) => ({ x: z.cx ?? Math.floor((z.x0 + z.x1) / 2), y: z.cy ?? Math.floor((z.y0 + z.y1) / 2), label: z.name });
 const searchText = (s) => s.toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
@@ -181,12 +184,13 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
   const { world } = game;
   const areas = [...world.zones, ...(world.resourceZones || []), ...(world.groves || [])].filter((z) => !z.instance).map(zonePoint);
   const index = [...Object.values(markers).flat(), ...areas].map((marker) => {
-    const district = districtAt(world, marker), d = marker.obj?.def;
+    const region = world.zoneAt(marker.x, marker.y)?.name || '';
+    const district = districtAt(world, marker, region), d = marker.obj?.def;
     const items = resourceOf(marker.obj)?.items || [];
-    const category = marker.f === 'landmark' ? 'My landmarks' : markerStyle[marker.f]?.name;
+    const category = marker.f === 'landmark' ? 'My landmarks' : marker.f === 'town' ? 'Neighbourhoods' : markerStyle[marker.f]?.name;
     const gardening = d?.type === 'farm' ? 'farms farming seed plots' : d?.type === 'garden' ? 'gardens farming shared beds' : '';
     const reclaim = d?.type === 'reclaim' ? reclaimTags[d.variant] : '';
-    const words = ' ' + searchText([markerName(marker), marker.f, category, markerStyle[marker.f]?.keywords, district, skillNames[d?.skill], gardening, reclaim, d?.water,
+    const words = ' ' + searchText([markerName(marker), marker.f, category, markerStyle[marker.f]?.keywords, district, region === district ? '' : region, skillNames[d?.skill], gardening, reclaim, d?.water,
       ...items.map((id) => ITEMS[id].name)].join(' '));
     return { marker, district, words, items };
   });
@@ -202,7 +206,10 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
       if (!terms.every((term) => tags.includes(term))) continue;
       matches.push({ marker, district, items, distance: distanceTo(game.player, marker), ...markerRequirements(game, marker, access, terms) });
     }
-    return matches.sort((a, b) => Number(a.unavailable) - Number(b.unavailable) || a.distance - b.distance);
+    // A place name should lead to the open square before shops inside it.
+    const namedTown = (m) => m.f === 'town' && searchText(m.label) === text;
+    return matches.sort((a, b) => Number(namedTown(b.marker)) - Number(namedTown(a.marker))
+      || Number(a.unavailable) - Number(b.unavailable) || a.distance - b.distance);
   };
 }
 
@@ -212,8 +219,8 @@ export function mountMapSearch(header, game, onChoose, markers) {
   const input = document.createElement('input');
   input.type = 'search';
   input.className = 'wm-search';
-  input.placeholder = 'Find a resource or district';
-  input.setAttribute('aria-label', 'Search all resources, districts and landmarks');
+  input.placeholder = 'Find a resource or place';
+  input.setAttribute('aria-label', 'Search all resources, districts, neighbourhoods and landmarks');
   input.autocomplete = 'off';
   input.spellcheck = false;
   const panel = document.createElement('div');
@@ -456,10 +463,11 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     visible = FILTERS.flatMap((f) => filters.has(f.id) ? markers[f.id].filter(fair) : []);
     choices = [];
     choose.replaceChildren(new Option('Choose a landmark', ''));
-    if (markers.landmark.length) {
+    for (const [pins, name] of [[markers.landmark, 'My landmarks'], [markers.town, 'Neighbourhoods']]) {
+      if (!pins.length) continue;
       const group = document.createElement('optgroup');
-      group.label = 'My landmarks';
-      for (const m of markers.landmark) {
+      group.label = name;
+      for (const m of pins) {
         group.appendChild(new Option(m.label, String(choices.length)));
         choices.push(m);
       }
@@ -527,7 +535,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
         const d = Math.hypot(hit.x - p.x, hit.y - p.y);
         if (d < reach) { best = hit.marker; reach = d; }
       }
-      select(best || { x, y, label: world.zoneAt(x, y)?.name || 'Open ground' });
+      select(best || { x, y, label: districtAt(world, { x, y }) });
     },
   });
   view.refreshRoute = () => {
@@ -660,6 +668,10 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       }
     }
     const labelBudget = f.zoom < 1.35 ? Math.max(6, Math.floor(f.width * f.height / 11500)) : Infinity;
+    if (f.zoom >= 1.35) for (const town of markers.town) {
+      if ((sel?.x === town.x && sel.y === town.y) || (destination?.x === town.x && destination.y === town.y)) continue;
+      label(town, '#173e3a', '#e4f3e9', 12, 9);
+    }
     for (const z of zones) {
       if (labels.length >= labelBudget) break;
       label(zonePoint(z),

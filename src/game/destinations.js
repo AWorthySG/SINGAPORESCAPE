@@ -8,6 +8,16 @@ const LIVE_BOSS_DESTINATIONS = new Set(ALL_BOSS_IDS);
 
 export function destinationKey({ x, y, boss }) { return boss ? `boss:${boss}` : `${x},${y}`; }
 
+// A neighbourhood can sit within a wider combat or reputation region.
+// Use its name on the map without changing what zoneAt returns for the tile.
+export function heritageTownAt(world, point) {
+  const towns = world?.heritageTowns;
+  if (!towns || !point) return;
+  for (const t of towns) {
+    if (point.x >= t.x0 && point.x <= t.x1 && point.y >= t.y0 && point.y <= t.y1) return t;
+  }
+}
+
 export function readDestination(world, point) {
   if (!point || !Number.isInteger(point.x) || !Number.isInteger(point.y) || !world?.inBounds(point.x, point.y)) return null;
   const label = (typeof point.label === 'string' && point.label.trim().slice(0, 80)) || 'Map pin';
@@ -61,7 +71,7 @@ export function currentLandmark(game) {
   if (!player.alive || game.waves?.active || !landmarkTile(world, player)) return null;
   const { x, y } = player;
   const previous = game.personalLandmarks?.find((p) => p.x === x && p.y === y);
-  return { x, y, label: previous?.label || world.zoneAt(x, y)?.name || 'Map pin' };
+  return { x, y, label: previous?.label || heritageTownAt(world, player)?.name || world.zoneAt(x, y)?.name || 'Map pin' };
 }
 
 export function saveLandmark(game, point) {

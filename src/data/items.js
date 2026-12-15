@@ -992,6 +992,8 @@ for (const [id, [name, icon, value, heal, healPct, artFrom]] of Object.entries(T
     ...(artFrom ? { artFrom } : {}),
     ...(id.endsWith('_tea') ? { drink: true, examine: 'A restorative tea. Drink it to recover health.' } : {}) };
 }
+Object.assign(RAW.bilimbi_cooler, { drink: true, examine: 'Frosty mint and sharp bilimbi juice. Drink it to recover health.' });
+Object.assign(RAW.tampoi_punch, { drink: true, examine: 'Sweet tampoi with a kick of wild ginger. Drink it to recover health.' });
 Object.assign(RAW.mulberry_log, { tags: ['log'], firemaking: 22, fmXp: 47 });
 const firewood = Object.values(RAW).filter((item) => item.firemaking);
 spaceResources(firewood, 'firemaking');

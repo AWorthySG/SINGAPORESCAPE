@@ -1,4 +1,5 @@
-// Crafted alternatives to the usual jewellery and off-hand upgrades. Ring and
+// Crafted alternatives to the usual armour, jewellery and off-hand upgrades.
+// These join after the armour pass, so include family traits here. Ring and
 // amulet bonuses below are the raw values before the shared jewellery pass.
 const sidegrades = [
   {
@@ -56,6 +57,65 @@ const sidegrades = [
     examine: 'A wool mantle with a jade clasp and moon-shell stitches along the hem. It adds life, Defence and Faith for long fights.',
     equip: { slot: 'cape', req: { defence: 160 }, bonuses: { defence: 20, hp: 24, prayer: 6 } },
     recipe: { level: 174, xp: 925, tool: 'chisel', materials: [['moon_shell', 2], ['wool', 4], ['jade_bar', 1]] },
+  },
+  {
+    id: 'kenaf_wristwraps', name: 'Kenaf wristwraps', icon: '🧤', value: 1050,
+    examine: 'Orange stitching holds the braided kenaf snug around your wrists. The light wraps let you strike faster.',
+    equip: { slot: 'hands', family: 'leather', req: { defence: 30 },
+      bonuses: { defence: 7, attack: 4, crit: 1, pierce: 2, haste: 2 } },
+    recipe: { level: 36, xp: 110, materials: [['kenaf_ribbon', 4], ['kenaf_paper', 2], ['wool', 1]] },
+  },
+  {
+    id: 'jasper_swallow', name: 'Jasper swallow', icon: '📿', value: 1450,
+    examine: 'A silver chain carries a red jasper swallow. Slivers of glazed cup form its forked tail. It sharpens critical shots.',
+    equip: { slot: 'amulet', style: 'ranged', req: { ranged: 32 }, bonuses: { ranged: 8, crit: 1, critDmg: 3 } },
+    recipe: { level: 38, xp: 125, tool: 'chisel', materials: [['jasper_nodule', 2], ['jasper_cup', 1], ['silver_bar', 1]] },
+  },
+  {
+    id: 'nipah_sandals', name: 'Nipah sandals', icon: '🩴', value: 6800,
+    examine: 'Green nipah leaves criss-cross the toes. Flexible hide soles let a Dancer slip straight into the next step.',
+    equip: { slot: 'feet', family: 'dancewear', req: { agility: 75 },
+      bonuses: { dance: 10, defence: 6, pierce: 4, lifesteal: 1, haste: 3 } },
+    recipe: { level: 82, xp: 330, materials: [['nipah_strips', 5], ['croc_hide', 1], ['rattan_fibre', 2]] },
+  },
+  {
+    id: 'azurite_codex', name: 'Azurite codex', icon: '📘', value: 22400,
+    examine: 'The scribe mixed ground azurite in a blue flask and brushed the ink onto nipah paper. The verses strengthen spells and build Faith.',
+    equip: { slot: 'shield', style: 'magic', tome: true, req: { magic: 78 },
+      bonuses: { magic: 22, magicStr: 3, defence: 5, prayer: 6, magPct: 4 } },
+    recipe: { level: 84, xp: 355, tool: 'chisel',
+      materials: [['nipah_paper', 6], ['azurite_cluster', 2], ['azurite_flask', 1], ['gold_bar', 1]] },
+  },
+  {
+    id: 'ramie_mantle', name: 'Ramie mantle', icon: '🧣', value: 76500,
+    examine: 'An emerald pins the ivory ramie hood in place. The mantle quickens attacks and helps you clear ordinary monsters.',
+    equip: { slot: 'cape', req: { defence: 175 }, bonuses: { defence: 15, hp: 12, haste: 2, mobDmg: 6 } },
+    recipe: { level: 184, xp: 1030, tool: 'chisel',
+      materials: [['ramie_tow', 6], ['ramie_paper', 3], ['emerald', 1], ['wool', 2]] },
+  },
+  {
+    id: 'rhodonite_bloom', name: 'Rhodonite bloom', icon: '💍', value: 94000,
+    examine: 'Pink rhodonite petals frame a black ceramic heart in a band of obsidian. It helps melee fighters and Dancers land harder hits against bosses.',
+    equip: { slot: 'ring', style: 'melee', req: { defence: 180 },
+      bonuses: { attack: 8, strength: 9, dance: 9, crit: 2, bossDmg: 3 } },
+    recipe: { level: 186, xp: 1080, tool: 'chisel',
+      materials: [['rhodonite_chunk', 3], ['rhodonite_pot', 1], ['obsidian_bar', 1]] },
+  },
+  {
+    id: 'moonvine_diadem', name: 'Moonvine diadem', icon: '👑', value: 284000,
+    examine: 'Violet moonvine silk winds through a silver lattice of skyglass. The paper prayers tucked beneath the crown build Faith as you cast.',
+    equip: { slot: 'head', family: 'robes', combatLevel: 300, req: { magic: 300 },
+      bonuses: { magic: 32, magicStr: 7, defence: 18, pierce: 10, magPct: 6, prayer: 20, haste: 4 } },
+    recipe: { level: 340, xp: 2550, tool: 'chisel',
+      materials: [['moonvine_silk', 5], ['moonvine_paper', 3], ['fluorite_prism', 1], ['celestial_bar', 2]] },
+  },
+  {
+    id: 'fluorite_aegis', name: 'Fluorite aegis', icon: '🛡️', value: 410000,
+    examine: 'Fluorite prisms surround a gaiwan lid at the centre of this kite shield. They scatter rainbow light and help you deal extra damage to bosses.',
+    equip: { slot: 'shield', combatLevel: 300, req: { defence: 300 },
+      bonuses: { defence: 278, hp: 36, pierce: 3, bossDmg: 6 } },
+    recipe: { level: 345, xp: 2610, tool: 'chisel',
+      materials: [['fluorite_prism', 4], ['fluorite_gaiwan', 1], ['moonvine_silk', 2], ['eternal_bar', 3]] },
   },
 ];
 

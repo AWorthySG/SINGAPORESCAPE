@@ -78,11 +78,11 @@ export function runEntry(ui, e, other = false) {
     case 'quest': return verb === 'Go' ? game.questTravel(e.id) : ui.revealJournalEntry('quest', e.id);
     case 'achievement': return ui.revealJournalEntry('achievement', e.id);
     case 'place': {
-      const info = regionInfo(game, e.id);
-      if (!info) return false;
-      if (verb === 'Map') return ui.openWorldMap({ x: info.go.x, y: info.go.y, label: e.label });
+      const go = e.go || regionInfo(game, e.id)?.go;
+      if (!go) return false;
+      if (verb === 'Map') return ui.openWorldMap({ x: go.x, y: go.y, label: e.label });
       game.msg(`You set off for ${e.label}.`, 'system');
-      return game.travelToTile(info.go, { label: e.label });
+      return game.travelToTile(go, { label: e.label });
     }
     case 'monster': return ui.openBestiary(e.id);
     case 'shop': {

@@ -1,4 +1,5 @@
 import { FIELD_MONSTER_IDS, getNpc } from '../data/npcs.js';
+import { WILDLIFE } from '../data/wildlife.js';
 import { mulberry32, TERRAIN } from '../data/world.js';
 import { reachableFrom } from '../data/gatheringLayout.js';
 import { settleHabitats } from './habitats.js';
@@ -6,6 +7,10 @@ import { HUNTER_SITES } from './landResourceSites.js';
 import { placementStep } from './bakedPlacements.js';
 
 const GROUND = new Set([TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.STONE, TERRAIN.SAND]);
+// The new field variants belong to the final regional-hunt pass. Giving
+// them a tile here could displace older habitats, trees or saved work sites.
+const lateHunts = new Set(WILDLIFE.filter(w => w.hunt && w.expansion).flatMap(w => w.forms.map(([id]) => id)));
+const fieldIds = FIELD_MONSTER_IDS.filter(id => !lateHunts.has(getNpc(id).fieldParent));
 
 // One spawn per field monster. Build the habitat pools once, after
 // towns, gathering grounds and training arenas have chosen their tiles.
@@ -15,7 +20,7 @@ export function installFieldEncounters(game) {
   // A prepared island already knows each monster's tile (bakedPlacements.js).
   const step = placementStep(world, 'fieldEncounters');
   if (step.replaying) {
-    for (const id of FIELD_MONSTER_IDS) {
+    for (const id of fieldIds) {
       const i = step.pick();
       if (i !== null) spawnFieldMonster(game, id, i % width, Math.floor(i / width));
     }
@@ -82,7 +87,7 @@ export function installFieldEncounters(game) {
     return null;
   }
 
-  for (const id of FIELD_MONSTER_IDS) {
+  for (const id of fieldIds) {
     const i = step.pick(() => findGround(id));
     if (i === null) continue;
     spawnFieldMonster(game, id, i % width, Math.floor(i / width));
