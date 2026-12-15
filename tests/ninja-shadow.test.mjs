@@ -43,6 +43,12 @@ test('the clone repeats each hand, ricochet and ultimate hit once on its origina
   const tiles = [[1, 0], [1, 1], [2, 1]];
   const solo = ninja(...tiles), pair = ninja(...tiles);
   pair.activateAbility('shadow_clone');
+  // Spatial buckets may enumerate two equally close rats in opposite
+  // orders in separate worlds. Give both attacks the same first bounce.
+  for (const g of [solo, pair]) {
+    t.mock.method(g, '_actionNpcs', () => g.npcs);
+    for (const n of g.npcs) n.target = g.player;
+  }
   // Match all rolls even if the extra visual effects use randomness.
   t.mock.method(Math, 'random', () => .5);
   const damage = (g, skill) => {
@@ -72,6 +78,27 @@ test('a copy is capped to remaining life and does not copy periodic damage', t =
   g._damageFoeFromAttack(foe, 8);
   assert.equal(foe.hp, 0);
   assert.equal(damage.mock.calls.reduce((sum, call) => sum + call.arguments[0], 0), 11);
+});
+
+test('Auto Battle activates the clone before the first volley', t => {
+  const g = ninja([1, 0]), [target] = g.npcs;
+  g.autoBattle = g.autoCfg.abilities = true;
+  g.attackNpc(target, { swingNow: false });
+  const hit = t.mock.method(target, 'takeDamage');
+  g._autoSkills(target);
+  assert.ok(g.shadowCloneActive());
+  assert.ok(hit.mock.calls.length >= 2);
+  assert.equal(hit.mock.calls[0].arguments[0], hit.mock.calls[1].arguments[0]);
+});
+
+test('a bomb with no selected target detonates on nearby enemies without drawing an idle boss', () => {
+  const g = ninja([1, 0], [0, 1]), [boss, enemy] = g.npcs;
+  boss.def = { ...boss.def, boss: true };
+  enemy.target = g.player;
+  g.activateAbility('smoke_bomb');
+  assert.ok(enemy.hp < enemy.maxHp);
+  assert.equal(boss.hp, boss.maxHp);
+  assert.ok(!g._strikeAb);
 });
 
 test('Smoke Bomb damages the target and nearby enemies and leaves a stationary circular cloud', () => {
