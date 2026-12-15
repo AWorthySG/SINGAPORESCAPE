@@ -199,7 +199,11 @@ export class Collection {
     const first = !pg[id];
     pg[id] = (pg[id] || 0) + qty;
     if (first) {
-      this.game.msg?.(`New collection log item: ${getItem(id).name} (${PAGE_BY_ID[pageId].name}).`, 'level');
+      if (pageId === PARADE_PAGE) {
+        const { got, total } = this.progress(pageId);
+        this.game.msg?.(`${getItem(id).name} lit! Orchard Night Parade · ${got} / ${total}. Trade lights for presents in your backpack.`, 'level');
+        if (got < total && this.game.player) this.game.spawnSparkle?.(this.game.player, '#ffdc73', 8);
+      } else this.game.msg?.(`New collection log item: ${getItem(id).name} (${PAGE_BY_ID[pageId].name}).`, 'level');
       this.check(pageId);
     }
     this.game.saveSoon = true;

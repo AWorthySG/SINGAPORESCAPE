@@ -124,9 +124,9 @@ export function compendiumResultsHTML(query = '') {
     ch.articles.map((a) => rowHTML(a)).join('') + '</div></section>').join('');
 }
 
-/** The home page: the search box over the chapters. */
 const paradeLink = () => `<button type="button" class="cp-christmas-link cp-parade-link" data-article="${PARADE_PAGE}">${lazyIcon(itemIconSVG('parade_light_midnight', 40))} Orchard Night Parade <span aria-hidden="true">›</span></button>`;
 
+/** The home page: the search box over the chapters. */
 export function compendiumHomeHTML(st = defaultCompendiumState()) {
   return '<div class="cp-intro">How A-Worthy Adventure works, chapter by chapter. Search, or tap an article.</div>' +
     `<button type="button" class="cp-christmas-link" data-article="christmas-on-orchard">${lazyIcon(itemIconSVG(SANTA_SACK, 40))} Christmas on Orchard <span aria-hidden="true">›</span></button>` +

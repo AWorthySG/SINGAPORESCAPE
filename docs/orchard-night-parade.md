@@ -1,6 +1,6 @@
 # Orchard Night Parade
 
-Follow a trail of icing footprints in Kampong Glam all the way to the Midnight Wish Dragon in the Celestial Peaks. Each of the **24 festive monsters and four bosses** carries a different Christmas light. Collect all 28 in any order to earn **Keeper of the Christmas Lights**.
+Start with the Gingercrumb Mouse in Kampong Glam and follow the parade to the Midnight Wish Dragon in the Celestial Peaks. Each of the **24 festive monsters and four bosses** carries a different Christmas light. Collect all 28 in any order to earn **Keeper of the Christmas Lights**. You can hunt for them all year.
 
 ## Light the tree and claim your first present
 
@@ -42,6 +42,8 @@ Each trade costs **three of the same light**. If you have a particular present i
 ## Parade bosses
 
 Each boss light buys **both presents** in its row. For your first boss, try the Marzipan Mayor in Bukit Timah. Step sideways when the Mayor pipes a line of icing, then move off the spot where the gumdrop will land.
+
+Each boss can also drop two pieces of Christmas gear and has a chance to join you as a miniature pet. Look for Santa’s red coat and Hat ring from the Mayor, a Gingerbread Star ring and Peppermint swirl cape from the Lion, a Red Nose amulet and Robin redbreast mantle from the Queen, and a Bethlehem Star amulet and Star of Orchard cape from the Dragon.
 
 | Boss | Region | Light | Presents |
 |---|---|---|---|

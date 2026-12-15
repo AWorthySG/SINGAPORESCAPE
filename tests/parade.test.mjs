@@ -27,12 +27,10 @@ for (const layout of ['singapore', 'legacy']) test('all parade guests have a rea
   assert.equal(PARADE_ROUTE.length, 28);
   assert.equal(PARADE_ROUTE.filter(h => h.boss).length, 4);
   const issues = [];
-  const levels = [];
   for (const { id, zone, boss, light } of PARADE_ROUTE) {
     const guests = game.npcs.filter(n => n.npcId === id);
     if (guests.length !== 1) { issues.push([id, guests.length]); continue; }
     const { spawnX: x, spawnY: y, def } = guests[0];
-    levels.push([id, def.level, x, y]);
     if (zone !== world.zoneAt(x, y)?.name || !canInhabit(world, id, x, y) || world.isBlocked(x, y)
         || !nearestSpawn(game, id, { region: zone })) issues.push([id, x, y]);
     assert.equal(regionalMonster(game, id, zone).level, def.level, id);
@@ -51,7 +49,6 @@ for (const layout of ['singapore', 'legacy']) test('all parade guests have a rea
       assert.ok(def.ability.hazards.length >= 2 && def.ability.fx.length, id);
     } else assert.ok(def.groundMove.name && def.groundMove.pattern, id);
   }
-  console.log('ROUTE', layout, JSON.stringify(levels));
   assert.deepEqual(issues, []);
 });
 
@@ -96,7 +93,9 @@ test('each light drops, trades for wrapped gifts and stays on the tree after a r
   game.collection.load(saved);
   assert.deepEqual(game.collection.progress(PARADE_PAGE), { got: 28, total: 28 });
   assert.ok(game.collection.titles().some(t => t.title === PARADE_TITLE));
+  bag.add('parade_light_mint', 3);
   const html = compendiumArticleHTML(PARADE_PAGE, null, game);
+  assert.ok(html.includes('data-trade-light="parade_mint"'));
   assert.match(html, /28 \/ 28/);
   assert.ok(html.includes(PARADE_TITLE));
   for (const hunt of PARADE_ROUTE) {
@@ -126,6 +125,9 @@ test('each guest and light has independent artwork and all four bosses have movi
     const rig = CREATURE_RIGS[id];
     assert.equal(rigKind(id), 'boss');
     assert.ok(rig.order.includes('base') && rig.order.includes('head'));
+    assert.equal(rig.parts.head.alt, 'head_roar');
+    const roar = 'assets/creatures/bosses/rig/' + id + '_head_roar.webp';
+    painted(roar, roar, 640);
     let moving = 0;
     for (const part of rig.order) {
       const { piv, swing } = rig.parts[part];

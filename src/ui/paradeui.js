@@ -51,13 +51,15 @@ function spotlight(game, h, message = '') {
     <div class="parade-gifts">${parcels}</div>
     <button type="button" data-trade-light="${h.id}" ${have < cost ? 'disabled' : ''} aria-label="Trade ${cost} for ${rewards}">
       Trade ${cost} ${cost === 1 ? 'light' : 'lights'} for ${gifts.length === 1 ? 'a present' : 'two presents'}</button>
-    ${message ? `<small role="status">${message}</small>` : ''}
+    ${message ? `<small role="status" tabindex="-1">${message}</small>` : ''}
   </div>`;
 }
 
 export function paradeHTML(game) {
   const remaining = PARADE_ROUTE.filter(h => !lit(game, h));
-  const selected = remaining[0] || PARADE_ROUTE.at(-1);
+  // Surface an available trade, then the next missing light on the route.
+  const ready = PARADE_ROUTE.find(h => count(game, h) >= PARADE_LIGHTS[h.light].parade.cost);
+  const selected = ready || remaining[0] || PARADE_ROUTE.at(-1);
   const total = PARADE_ROUTE.length;
   return `<section class="parade">
     <div class="parade-heading"><b>${remaining.length ? 'Light the tree' : PARADE_TITLE}</b><span>${total - remaining.length} / ${total}</span></div>
