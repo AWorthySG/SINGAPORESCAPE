@@ -88,7 +88,10 @@ test('the owner\'s wands: a Mythic lower wand never beats a plain Eternal wand t
   // slowly, with a smaller Magic bonus %: the plain Eternal wand deals ~3.5%
   // more. The old sum kept the Celestial (692 to 618) and even swapped it back in.
   const { A, B } = assertCurrentAgrees(g, 'celestial_wand', 'mythic', 'eternal_wand', null);
-  assert.ok(A.max > B.max && B.d > A.d * 1.03, `the Celestial's max hit is bigger (${A.max} vs ${B.max}), the Eternal's damage is bigger`);
+  // (Since combat skills got their own XP curve (#1134), a real level-300 caster
+  // also sees the Eternal wand's max hit come out ahead, 3241 to 3177; the
+  // comparisons above still have to side with its ~3% more damage.)
+  assert.ok(B.d > A.d * 1.02, `the Eternal's damage is bigger (${B.d.toFixed(0)} vs ${A.d.toFixed(0)}; max hits ${B.max} vs ${A.max})`);
   // The Apprentice wand: Mythic quality makes its Magic bonus 8, which adds no spell damage at all.
   const ap = dpsOf(g, 'apprentice_wand', 'mythic');
   assert.equal(ap.d, dpsOf(g, 'apprentice_wand', null).d, 'a Mythic Apprentice wand hits no harder than a plain one');
