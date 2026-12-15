@@ -46,16 +46,16 @@ test('every active class and shared skill saves a quarter of its live cooldown w
 
 /** Does this skill deal or add damage? */
 const offensive = (a) => (a.kind === 'attack' && (a.dmgMul || a.hits)) || !!a.strike || !!a.counter
-  || !!(a.buff && (a.buff.dmg || a.buff.thorns || a.buff.pierce));
+  || !!(a.buff && (a.buff.dmg || a.buff.thorns || a.buff.pierce || a.buff.mirror));
 
 test('every class has an offensive part in every slot: strikes on buffs, strike-back on guards', () => {
   for (const c of CLASSES) {
     const set = abilitiesFor(c.style, c.id).filter((a) => a.key !== 'V');
     assert.deepEqual(set.map((a) => a.key), ['Z', 'X', 'C', 'B'], `${c.name}: four skills`);
     for (const a of set) assert.ok(offensive(a), `${c.name}: ${a.name} (${a.key}) has an offensive edge`);
-    // Every threshold buff lands a blow the moment it goes up, but the Ranger's:
-    // its skills became pure damage buffs at the owner's request (ranger-buffs.test.mjs).
+    // Both ranged damage buffs empower subsequent attacks with no opener.
     const x = set.find((a) => a.key === 'X');
+    if (c.id === 'ninja') { assert.ok(x.buff.mirror && !x.strike); continue; }
     if (c.id === 'ranger') { assert.ok(!x.strike, 'the Ranger\'s Steady Aim is a buff, no strike'); continue; }
     if (PROFESSION_BY_ID[c.id]) {
       assert.ok(x.kind === 'attack' && x.instant && x.professionSpend > 0, `${c.name}: ${x.name} strikes and spends the class resource`);

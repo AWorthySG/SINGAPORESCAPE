@@ -111,9 +111,9 @@ export function litActor(img, light, face) {
 // and equipment catch the same light. Attack trails and halos draw outside it.
 const HERO_LAYER = { x: -92, y: -94, w: 184, h: 148 };
 const HERO_BODY = { x: -23, y: -43, w: 46, h: 58 };
-let heroLayer;
-export function beginHeroLight(light, ctx) {
-  if (!light) return null;
+let heroLayer, echoLayer;
+export function beginHeroLight(light, ctx, compose = false) {
+  if (!light && !compose) return null;
   const { x, y, w, h } = HERO_LAYER;
   const wanted = ctx.getTransform?.().d > 2.25 ? 3 : 2;
   if (!heroLayer || heroLayer.cv.width < w * wanted) heroLayer = canvas(w * wanted, h * wanted) || heroLayer;
@@ -127,10 +127,37 @@ export function beginHeroLight(light, ctx) {
   return g;
 }
 
-export function finishHeroLight(ctx, light, face, sprites = null) {
+// Reuse the painted hero, including the exact grip, equipment and turn this
+// frame. The double never samples the animation clock or draws its own FX.
+function drawShadowClone(ctx) {
+  const { x, y, w, h } = HERO_LAYER;
+  if (!echoLayer) {
+    echoLayer = canvas(w * 2, h * 2);
+    if (!echoLayer) return;
+    const { g } = echoLayer;
+    g.scale(2, 2);
+    const violet = g.createLinearGradient(0, -y - 46, 0, -y + 16);
+    violet.addColorStop(0, 'rgba(209,167,255,.58)');
+    violet.addColorStop(.48, 'rgba(134,74,231,.52)');
+    violet.addColorStop(1, 'rgba(51,28,122,.83)');
+    g.fillStyle = violet;
+  }
+  const { g, cv } = echoLayer;
+  g.globalCompositeOperation = 'copy';
+  g.drawImage(heroLayer.cv, 0, 0, w, h);
+  g.globalCompositeOperation = 'source-atop';
+  g.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.globalAlpha *= .73;
+  ctx.drawImage(cv, x - 31, y - 6, w, h);
+  ctx.restore();
+}
+
+export function finishHeroLight(ctx, light, face, sprites = null, clone = false) {
   const { x, y, w, h } = HERO_LAYER;
   if (!sprites?.hero(heroLayer.cv, HERO_LAYER, HERO_BODY, light, face)) {
-    paintLight(heroLayer.g, light, face, HERO_BODY, HERO_LAYER);
+    if (clone) drawShadowClone(ctx);
+    if (light) paintLight(heroLayer.g, light, face, HERO_BODY, HERO_LAYER);
     ctx.drawImage(heroLayer.cv, x, y, w, h);
   }
   heroLayer.screen = null;

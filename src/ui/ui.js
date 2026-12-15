@@ -224,7 +224,7 @@ function skillStrikeDetails(ab, weaponType) {
   if (weaponType === 'shortbow') {
     details.push(`${hits} ${hits === 1 ? 'spread' : 'spreads'} of ${SHORTBOW_ARROWS} arrows`);
   } else if (hits > 1) details.push(`${hits} hits`);
-  if (strike.aoe) details.push(`Splash within ${strike.aoe} ${strike.aoe === 1 ? 'tile' : 'tiles'} of ${strike.groundAim ? 'the aimed spot or target' : 'the target'}`);
+  if (strike.aoe) details.push(`Splash within ${strike.aoe} ${strike.aoe === 1 ? 'tile' : 'tiles'} of ${strike.smoke ? 'you' : strike.groundAim ? 'the aimed spot or target' : 'the target'}`);
   if (strike.guaranteed) details.push('Rolls at least half of max damage');
   return `<br><span class="sk-meta">${escapeHtml(details.join(' · '))}</span>`;
 }

@@ -1374,7 +1374,7 @@ export class Game {
       // A Paladin can use a skill on every beat. Keep the weapon moving
       // even when those hits replace every basic swing. A pair shares one
       // visual clock, including claws, which occupy both hands as one item.
-      if (this.jobClass !== 'paladin' && !this.equipment.isDualWielding() && this.weaponType() !== 'claws') {
+      if (this.jobClass !== 'paladin' && !this.equipment.isDualWielding() && this.weaponType() !== 'claws' && !this.shadowCloneActive()) {
         const dx = target.x - attacker.x;
         if (dx) { attacker.facing = { dx: Math.sign(dx), dy: 0 }; attacker.noteFacing?.(); }
         return;
@@ -3098,6 +3098,7 @@ export class Game {
     }
     if (this.braceTicks > 0 && --this.braceTicks === 0) { this.braceAbility = null; changed = true; }
     if (this.buff?.until === this.tickCount || Object.values(this.stackBuffs || {}).some((buff) => buff.until === this.tickCount)) changed = true;
+    if (this.classField?.kind === 'smoke' && this.classField.until <= this.tickCount) this.classField = null;
     if (this._queuedAbilityArm && !this._canUseQueuedAbility(this._queuedAbilityArm, true)) this.cancelQueuedAbility();
     this._fireQueuedAbility();
     if (changed) { this.bus.emit('adrenaline'); this.bus.emit('ability'); }
@@ -3319,6 +3320,7 @@ export class Game {
   activateAbility(id) {
     const ab = ABILITY_BY_ID[id];
     if (!ab || !this._canUseClassTechnique(ab, true)) return;
+    if (ab.cls === 'ninja' && (!this.player.alive || this.playerStun > 0)) return;
     const gearSet = ab.setSkill ? this.equipment.activeAWorthySet() : null;
     if (ab.setSkill) {
       if (!gearSet) { this.msg('Equip a matching A-Worthy head, body and leg set to use A-Worthy Resolve.', 'system'); return; }
@@ -3388,6 +3390,10 @@ export class Game {
       if (gearSet) b.setId = gearSet.id;
       const fresh = !this.stackBuffUp(ab.id);   // topping up a running one is quiet
       this.stackBuffs[ab.id] = b;
+      if (ab.strike?.smoke) {
+        const { x, y } = this.player;
+        this.classField = { kind: 'smoke', x, y, radius: ab.strike.aoe, until: b.until };
+      }
       if (ab.rhythm) {
         this.danceRhythm = Math.min(RHYTHM_MAX, this.danceRhythm + ab.rhythm);
         this._danceHitTick = this.tickCount;
@@ -3420,7 +3426,16 @@ export class Game {
     // A guard, buff or heal can carry an offensive strike of its own.
     if (ab.strike) {
       this._strikeAb = { id: ab.id, name: ab.name, kind: 'attack', ...ab.strike };
-      this._fireReadyStrike();
+      if (!this._fireReadyStrike() && ab.strike.smoke) {
+        // A bomb detonates here, even with no selected foe. Never bank
+        // the blast for a future target or wake a protected boss.
+        const field = this.classField;
+        const nearby = this._actionNpcs(field.x, field.y, field.radius);
+        const foe = nearby.find(n => n.alive && n.hp > 0 && n.attackable && !n.ally && !n.temporaryAlly
+          && this._inSmoke(n) && !this._aoeSpares(n));
+        if (foe) this.doPlayerAttack(foe);
+        if (this._strikeAb?.id === id) this._strikeAb = null;
+      }
     }
     this.bus.emit('adrenaline');
     this.bus.emit('ability');
@@ -3443,11 +3458,30 @@ export class Game {
     return t === TERRAIN.PATH || t === TERRAIN.WOOD;
   }
 
+  shadowCloneActive() {
+    return this.jobClass === 'ninja' && this.player.alive && this.stackBuffUp('shadow_clone');
+  }
+
+  _inSmoke(actor) {
+    const field = this.classField;
+    if (field?.kind !== 'smoke' || field.until <= this.tickCount) return false;
+    const dx = actor.x - field.x, dy = actor.y - field.y;
+    return dx * dx + dy * dy <= field.radius * field.radius;
+  }
+
+  ninjaConcealed() {
+    return this.jobClass === 'ninja' && this.player.alive && this._inSmoke(this.player) && this.stackBuffUp('smoke_bomb');
+  }
+
   /** The active buff's value for a key (dmg, haste, crit, critDmg, lifesteal, reduce, dodge), or 0. */
   buffMod(k) {
     const b = this.buff;
     let v = b && b.until > this.tickCount ? b[k] || 0 : 0;
-    for (const s of Object.values(this.stackBuffs || {})) if (s.until > this.tickCount) v += s[k] || 0;
+    for (const s of Object.values(this.stackBuffs || {})) {
+      if (s.until <= this.tickCount || !s[k]) continue;
+      if (s.id === 'smoke_bomb' && !this.ninjaConcealed()) continue;
+      v += s[k];
+    }
     return v;
   }
   /** Is this stacking buff (a Ranger skill) running? */
@@ -3672,7 +3706,7 @@ export class Game {
     // ...or this close to the spot an aimed one was aimed at (aimSkillAt), if it
     // was aimed lately; a spot is used once.
     const spot = ab?.groundAim && this._aimSpot?.id === ab.id && this.tickCount - this._aimSpot.tick <= 12 ? this._aimSpot : null;
-    this._abAoeAt = spot;
+    this._abAoeAt = ab?.smoke ? this.classField : spot;
     if (ab) this._aimSpot = null;
     this._sigAoe = signature?.aoe || 0;
     noteAbility(this, ab || signature, npc, spot);
@@ -4190,12 +4224,18 @@ export class Game {
     if (!radius || raw <= 0) return;
     const p = this.player, m = this.combatXpMult();
     let papers = 0;
-    for (const o of this._actionNpcs(at.x, at.y, radius)) {
+    // Smoke is centred on the caster. A simultaneous weapon Special
+    // still splashes around the targeted enemy, even at long range.
+    const smoke = at.kind === 'smoke';
+    const search = smoke && signature ? Math.max(radius, chebyshev(at.x, at.y, target.x, target.y) + signature) : radius;
+    for (const o of this._actionNpcs(at.x, at.y, search)) {
       if (o === target || !o.alive || !o.attackable || o.ally || o.hp <= 0) continue;
       const distance = chebyshev(o.x, o.y, at.x, at.y);
-      if (distance > radius || swept?.includes(o)) continue;
+      const inArea = ability && (smoke ? this._inSmoke(o) : distance <= ability);
+      const inSpecial = signature && (smoke ? chebyshev(o.x, o.y, target.x, target.y) : distance) <= signature;
+      if ((!inArea && !inSpecial) || swept?.includes(o) || o.temporaryAlly) continue;
       if (this._aoeSpares(o)) continue;   // bosses aren't dragged in
-      const damage = ability && distance <= ability ? raw : signatureRaw * 0.45;
+      const damage = inArea ? raw : signatureRaw * 0.45;
       if (!(damage > 0)) continue;
       const c = this._aoeCrit(this._aoeShare(damage, target, o));
       const d = Math.min(o.hp, c.dmg);
@@ -4687,6 +4727,16 @@ export class Game {
       }
     }
     if (npc.hp > 0) style += this.enchanting.triggerBurns(npc, 1);
+    // Repeat the final hit on each actual recipient, including secondary
+    // targets. Never re-enter attack resolution, spend resources, spread
+    // the duplicate again or retrigger wounds. The caller owns the kill.
+    if (npc.hp > 0 && this.shadowCloneActive()) {
+      const copied = Math.min(npc.hp, Math.round(dmg * this.stackBuffs.shadow_clone.mirror));
+      npc.takeDamage(copied);
+      this.addHitsplat(npc, copied, { tint: '#9262cf', aoe: true });
+      const mult = this.combatXpMult();
+      for (const x of combatXpRanged(this.player.rangedStyle, copied)) this.skills.addXp(x.skill, x.xp * mult);
+    }
     if (magic || style) {
       const mult = this.combatXpMult();
       if (magic) for (const x of magicXp(magic)) this.skills.addXp(x.skill, x.xp * mult);
@@ -6877,6 +6927,8 @@ export class Game {
     this.bus.emit('sfx', 'interact:defeat');
     clearProfession(this);
     this.classField = null;
+    delete this.stackBuffs.shadow_clone;
+    delete this.stackBuffs.smoke_bomb;
     this._classStrike = null;
     this._classStepPath = null;
     classPlaystyle(this)?.reset?.(this);
@@ -7766,6 +7818,11 @@ export class Game {
     if (p.hp < maxHp * 0.35) {
       const v = ready('V');
       if (v) use(v);
+    }
+    // Let the first automatic volley benefit from the clone too.
+    if (canStrike && this.jobClass === 'ninja' && !this.shadowCloneActive()) {
+      const clone = ready('X');
+      if (clone?.buff?.mirror) use(clone);
     }
     // Keep low-life recovery and guards against incoming blows available. A
     // healthy fighter keeps a stronger non-stacking threshold buff in place.

@@ -95,7 +95,7 @@ import { divePose, drawDiver } from './diver.js';
 import { DIG_SITE_BOX, drawDigGround } from './digart.js';
 import { drawSkyKite } from './wauart.js';
 import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
-import { drawClassField } from './classFieldFx.js';
+import { drawClassField, drawConcealedFeet } from './classFieldFx.js';
 import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a ball
 import { drawProfessionShot, trackProfessionShotTarget } from './professionShots.js';
 import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, spellPose } from './fxdepth.js';
@@ -543,6 +543,7 @@ export class Renderer {
       this._shieldGuard = 0;
     }
     const heroSprite = game.player.alive ? playerSpriteOptions(game, heroAnim, timeMs, calm) : null;
+    if (heroSprite && game.jobClass === 'ninja') heroSprite.concealed = game.ninjaConcealed?.();
     const dive = this._divePose = divePose(game, heroAnim, timeMs, this._divePose);
     if (dive) heroSprite.diving = true;
 
@@ -1148,17 +1149,21 @@ export class Renderer {
       const player = game.player, c = player.renderCenter();
       const cx = c.x - ox, cy = c.y - oy;
       const off = player.renderOffset ? player.renderOffset() : { x: 0, y: 0 };
-      const al = game.alignmentStyle ? game.alignmentStyle() : null;
+      const concealed = heroSprite.concealed;
+      const shadowClone = game.jobClass === 'ninja' && game.shadowCloneActive?.();
+      const al = !concealed && game.alignmentStyle ? game.alignmentStyle() : null;
       const anim = heroAnim;
       const { fx: faceX, gait: { turn }, weaponType: style, mascotView } = heroSprite;
       const face = calm || anim?.calm ? faceX : turnFacing(faceX, turn);
       const width = mascotView && mascotView.width < 1 ? Math.min(1, mascotView.width / turnWidth(turn)) : 1;
       const lift = Math.max(0, -(anim?.ch.by ?? 0));
       const sx = cx + off.x + face * (anim?.ch.bx ?? 0), sy = cy + 13 + off.y;
-      const posing = worldSun?.on && !calm ? heroShadowPose(anim?.ch, this._heroShadowPose ||= {}) : null;
-      const cast = worldSun?.on && this.depth.castHeroShadow(ctx, heroSprite, sx, sy, face * width, worldSun, sky, lift, posing);
-      const squash = footfall(player.walkPhase, player.animMove > 0) * player.animMove * (player.running ? 0.8 : 0.5);
-      drawSunShadow(ctx, sx, sy, 10, 4.5, trim || cast ? null : sun, squash, lift);
+      if (!concealed) {
+        const posing = worldSun?.on && !calm ? heroShadowPose(anim?.ch, this._heroShadowPose ||= {}) : null;
+        const cast = worldSun?.on && this.depth.castHeroShadow(ctx, heroSprite, sx, sy, face * width, worldSun, sky, lift, posing);
+        const squash = footfall(player.walkPhase, player.animMove > 0) * player.animMove * (player.running ? 0.8 : 0.5);
+        drawSunShadow(ctx, sx, sy, 10, 4.5, trim || cast ? null : sun, squash, lift);
+      }
       // Fishing gear out on the water (line, bobber, net, pot, harpoon, the
       // fish flipping in) goes over the hero and over the spot, whichever is nearer.
       if (anim?.fish) {
@@ -1167,8 +1172,9 @@ export class Renderer {
       }
       if (W.relief) this._rimOcclude(drawables, Math.round((c.x - TILE / 2) / TILE), Math.round((c.y + (c.lift || 0) - TILE / 2) / TILE), ox, oy);
       drawables.push({ sortY: (c.y + (c.lift || 0)) / TILE, z: 2, lift: c.lift || 0,
-        batchable: !!characterLight && !al?.aura && !heat && !constrained && heroSprite.swingK < 0,
+        batchable: !!characterLight && !concealed && !shadowClone && !al?.aura && !heat && !constrained && heroSprite.swingK < 0,
         draw: (_, sprites) => {
+        if (concealed) drawConcealedFeet(ctx, sx, sy);
         if (al?.aura) this._auraBack(cx + off.x, cy + off.y, al, timeMs);
         const sk = heroSprite.swingK;
         const weapon = game.weaponType();
@@ -1179,12 +1185,13 @@ export class Renderer {
         const castLine = style === 'ranged' && weapon === 'casting_rod'
           && game.effects.some((e) => e.kind === 'rod_hook' && e._showAt <= timeMs);
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
-          ...heroSprite, light: characterLight, low: game.lowFx, sprites,
+          ...heroSprite, light: characterLight, low: game.lowFx, sprites, shadowClone,
           rodTip: castLine ? (this._rodTip ||= {}) : null,
           professionHand: professionHand ? (this._professionHand ||= {}) : null,
           finish: { time: timeMs, still: trim || calm },
-          prayerActive: !!game.burstActive?.(),
+          prayerActive: !concealed && !!game.burstActive?.(),
         });
+        if (concealed) return;
         if (game.islandLife?.scarf) drawIslandScarf(ctx, game.islandLife.scarf, cx + off.x, cy + off.y - 6, faceX);
         if (heroSprite.hurt > 0 && !calm) this._hurtFlash(cx + off.x, cy - 2 + off.y, 1, heroSprite.hurt);
         if (al?.halo || al?.eyes) this._auraFront(cx + off.x, cy + off.y, al, timeMs);
