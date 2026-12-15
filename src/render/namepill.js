@@ -51,7 +51,7 @@ export const PILL_CAP = 96;   // pills kept; the least recently drawn goes first
 const cache = new ArtCache(PILL_CAP);
 
 /** Discard labels painted while the bundled font was still loading. */
-export function clearNamePillCache() { cache.clear(); stamps.clear(); }
+export function clearNamePillCache() { cache.clear(); stamps.clear(); probe = null; }
 
 /** The scale a pill is painted at, for the camera's pixel ratio and zoom:
  *  rounded up to a half step, so a fight's slow zoom only repaints a pill
@@ -199,7 +199,11 @@ export const STAMP_LOOKS = {
   fxLabel: { font: fightFont(900, 11), text: null, dy: 0.5, card: tag(14, 18, 9, 1.8) },
   fxRibbon: { font: fightFont(900, 11), text: null, dy: -1.5, card: { kind: 'ribbon', h: 30, pad: 8 } },
 };
-for (const [id, look] of Object.entries(STAMP_LOOKS)) look.id = id;
+for (const [id, look] of Object.entries(STAMP_LOOKS)) {
+  look.id = id;
+  look.line = look.outline ? Math.max(...look.outline.map((o) => o[0])) / 2 : 0;   // the widest outline's reach
+  look.size = parseFloat(/(\d+(?:\.\d+)?)px/.exec(look.font)?.[1]) || 10;
+}
 
 /** The scale to paint a stamp at for `scale` device pixels a unit: rounded up
  *  to a quarter step, so a drifting camera only repaints now and then. */
@@ -245,7 +249,7 @@ function paintStamp(g, look, text, m, col, img, x = 0, y = 0) {
 // The box the look covers round (0, 0), with room for its outlines and soft edges.
 function stampBox(look, m, img) {
   const c = look.card, dy = look.dy || 0;
-  const line = look.outline ? Math.max(...look.outline.map((o) => o[0])) / 2 : 0;
+  const line = look.line;
   let x0 = -m.tw / 2 - line, x1 = m.tw / 2 + line, y0 = dy - m.up - line, y1 = dy + m.down + line;
   if (c?.kind === 'disc') {
     const half = m.tw > c.r * 1.6 ? m.tw / 2 + 4 : c.r;
@@ -261,16 +265,21 @@ function stampBox(look, m, img) {
 }
 
 let measurer = null;
-function measureWords(g, look, text) {
-  g.font = look.font;
-  g.textAlign = 'center'; g.textBaseline = look.baseline || 'middle';
-  const t = g.measureText(text);
-  const size = parseFloat(/(\d+(?:\.\d+)?)px/.exec(look.font)?.[1]) || 10;
+// Words are measured on one canvas off the page that keeps its font between
+// stamps of the same look (a new number in a fight), so the font is parsed
+// only when the look changes.
+let probe = null, probeFont = '', probeBaseline = '';
+function measureWords(look, text) {
+  if (!probe) { probe = document.createElement('canvas').getContext('2d'); probeFont = probeBaseline = ''; }
+  const baseline = look.baseline || 'middle';
+  if (probeFont !== look.font) probe.font = probeFont = look.font;
+  if (probeBaseline !== baseline) probe.textBaseline = probeBaseline = baseline;
+  const t = probe.measureText(text) || {}, size = look.size;
   // The painted glyphs' own reach above and below the baseline where the
   // browser reports it; else a generous share of the font size.
-  const up = Number.isFinite(t.actualBoundingBoxAscent) ? t.actualBoundingBoxAscent : size * (look.baseline === 'alphabetic' ? 1 : 0.7);
-  const down = Number.isFinite(t.actualBoundingBoxDescent) ? t.actualBoundingBoxDescent : size * (look.baseline === 'alphabetic' ? 0.3 : 0.7);
-  return { tw: t.width, up: up + 1, down: down + 1 };
+  const up = Number.isFinite(t.actualBoundingBoxAscent) ? t.actualBoundingBoxAscent : size * (baseline === 'alphabetic' ? 1 : 0.7);
+  const down = Number.isFinite(t.actualBoundingBoxDescent) ? t.actualBoundingBoxDescent : size * (baseline === 'alphabetic' ? 0.3 : 0.7);
+  return { tw: t.width || 0, up: up + 1, down: down + 1 };
 }
 
 /** The stamp of `text` in `look` (a STAMP_LOOKS entry) for drawing at about
@@ -287,7 +296,7 @@ export function textStamp(look, text, res, col = '', img = null) {
     cv = document.createElement('canvas');
     const g = cv.getContext && cv.getContext('2d');
     if (g) {
-      m = measureWords(g, look, text);
+      m = measureWords(look, text);
       box = stampBox(look, m, img);
       cv.width = Math.max(1, Math.ceil((box[2] - box[0]) * res)); cv.height = Math.max(1, Math.ceil((box[3] - box[1]) * res));
       g.setTransform(res, 0, 0, res, -box[0] * res, -box[1] * res);
