@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { weaponsOfType } from '../src/data/classes.js';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
-import { HERO_CLIPS, blowMs, heroAnimFrame } from '../src/render/heroanim.js';
+import { HERO_CLIPS, blowMs, heroAnimFrame, sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
+import { heldMotion } from '../src/render/heldWeapons.js';
 
 function fight(cls) {
   const game = new Game({ wildTrees: false });
@@ -28,6 +29,31 @@ function hit(game, foe, fire) {
   assert.equal(game.player.attackSerial, attackSerial + 1, 'one swing for the whole attack');
   assert.equal(game.player.swingAim.target, foe);
 }
+
+test('the equipped mace lifts above the shoulder and reaches out on contact', () => {
+  const id = weaponsOfType('mace')[0];
+  const pose = u => heldMotion(id, { jobClass: 'paladin', anim: sampleHeroClip('smash_light', u) });
+  const wind = pose(.40), impact = pose(.49);
+  assert.ok(Math.cos(wind.turn) * wind.length < -6);
+  assert.ok(Math.sin(impact.turn) * impact.length > 12);
+  assert.ok(impact.angle - wind.angle > 1.5);
+  assert.deepEqual(pose(1), pose(0));
+});
+
+test('the far grip crosses the centre of the mascot and stays visible on both variants', () => {
+  for (const type of ['dagger', 'scimitar', 'parang', 'kerambit', 'knuckles', 'monk_gloves', 'claws', 'shuriken', 'pistol']) {
+    const id = weaponsOfType(type)[0];
+    for (const variant of [0, 1]) {
+      const clip = weaponClipId(type, true, variant);
+      const pose = u => heldMotion(id, { anim: sampleHeroClip(clip, u) }, 'off');
+      const release = HERO_CLIPS[clip].hits[1];
+      const strike = pose(release - .01);
+      assert.ok(Math.sin(strike.turn) * strike.length > 13, clip);
+      assert.ok(strike.facing > 0 && pose(0).facing < 0, clip);
+      for (let frame = 0; frame <= 30; frame++) assert.ok(Math.abs(pose(frame / 30).facing) >= .45, clip);
+    }
+  }
+});
 
 for (const auto of [false, true]) {
   test(`Paladin Smite shows its swing during ${auto ? 'Auto Battle' : 'manual combat'}`, () => {

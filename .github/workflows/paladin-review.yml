@@ -6,6 +6,17 @@ on:
 permissions:
   contents: read
 jobs:
+  prior-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ade28d913e5987df8abe2e127c50edbe59623c23
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test --test-name-pattern='wand and orb casters gather|carbine support and fieldwork' tests/hero-anim.test.mjs tests/held-weapons.test.mjs
   hero-motion:
     runs-on: ubuntu-latest
     steps:
@@ -15,4 +26,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/hero-anim.test.mjs tests/held-weapons.test.mjs tests/instant-skills.test.mjs tests/dualwield.test.mjs tests/paladin-dual-attacks.test.mjs
+      - run: node --test tests/paladin-dual-attacks.test.mjs tests/instant-skills.test.mjs
+      - run: node --test --test-name-pattern='dual|off pistol|equipped shield|two-handed|dagger|claws|Paladin' tests/held-weapons.test.mjs tests/hero-anim.test.mjs tests/hero-painted-motion.test.mjs

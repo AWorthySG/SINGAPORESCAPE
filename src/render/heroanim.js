@@ -1836,6 +1836,7 @@ const SLEEVE = {
   sorcerer: '#5b3a8c', pistoler: '#2f5a5a', sniper: '#2f5a5a', monk: '#98b892',
   priest: '#fbf6ea', zealot: '#d9482b',
 };
+export const sleeveColour = (jobClass) => SLEEVE[jobClass] || '#C0392B';
 // Where the hand grips each tool's sticker (0..1 across the picture), which
 // way its head points from there, and how big it is drawn. `edge: -1` mirrors
 // the sticker across its handle: the axe sticker's blade sits on the trailing
@@ -2023,7 +2024,7 @@ export const armInFront = (jobClass) => jobClass === 'brawler' || !!SKILL_SHOULD
 export function drawHeroArm(c, anim, side, y = SKILL_ARM_Y, joint = null) {
   const ch = anim.ch, a = joint ? 1 : ch.mix;
   if (!(a > 0.01)) return;
-  const sleeve = joint ? joint[2] : SLEEVE[anim.jobClass] || '#C0392B';
+  const sleeve = joint ? joint[2] : sleeveColour(anim.jobClass);
   const [fx, bx, dy] = SKILL_SHOULDER[anim.jobClass] || [8, -7, 0];
   const front = side === 'front';
   const fitted = anim.jobClass === 'brawler' ? BRAWLER_SHOULDERS[side] : null;
@@ -2049,7 +2050,7 @@ export function drawGripHand(c, jobClass, part, sx, sy, hx, hy, alpha = 1) {
   if (part === 'arm') {
     c.strokeStyle = INK; c.lineWidth = 6.4;
     c.beginPath(); c.moveTo(sx, sy); c.lineTo(hx, hy); c.stroke();
-    c.strokeStyle = SLEEVE[jobClass] || '#C0392B'; c.lineWidth = 4.2;
+    c.strokeStyle = sleeveColour(jobClass); c.lineWidth = 4.2;
     c.beginPath(); c.moveTo(sx, sy); c.lineTo(hx, hy); c.stroke();
   } else {
     c.fillStyle = MITTEN; c.strokeStyle = INK; c.lineWidth = 0.8;
