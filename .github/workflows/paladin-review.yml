@@ -27,4 +27,4 @@ jobs:
         with:
           node-version: 22
       - run: node --test tests/paladin-dual-attacks.test.mjs tests/instant-skills.test.mjs
-      - run: node --test --test-name-pattern='dual|off pistol|equipped shield|two-handed|dagger|claws|Paladin' tests/held-weapons.test.mjs tests/hero-anim.test.mjs tests/hero-painted-motion.test.mjs
+      - run: node --test --test-name-pattern='dual|off pistol|equipped shield|two-handed|dagger|claws|Paladin|real rear poses' tests/held-weapons.test.mjs tests/hero-anim.test.mjs tests/hero-painted-motion.test.mjs

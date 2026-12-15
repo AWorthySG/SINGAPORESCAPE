@@ -50,7 +50,7 @@ const GRIP = {
 // Where the weapon arm's shoulder is (the painted attack arms hang from it),
 // and the off hand's for the dual wielders' second set.
 const SHOULDER = {
-  rogue: [15, -8], brawler: BRAWLER_SHOULDERS.front, monk: [10.5, -9.3],
+  rogue: [15, -8], monk: [10.5, -9.3],
   merchant: [13, -6.8], lancer: [13, -8.5], halberdier: [13, -9],
   swordsman: [2.1, -10], corsair: [12, -8.2], knight: [14.1, -6.7],
 };
@@ -243,7 +243,9 @@ export function drawHeroRig(ctx, opts = {}) {
   draw('right', right, ry - pose.liftF, rw, rh);
   const slim = classId === 'ninja' || classId === 'merchant';
   // Where the weapon arm's two drawings sit (the generic rigs).
-  const sh = SHOULDER[classId] || [11, -10], osh = OFF_SHOULDER[classId];
+  // Read both Brawler sockets at draw time, after the painted art has loaded.
+  const sh = brawler ? BRAWLER_SHOULDERS.front : SHOULDER[classId] || [11, -10];
+  const osh = OFF_SHOULDER[classId];
   const [x, shoulderY] = sh;
   const defaultW = broad ? 29 : polearm ? 24 : dancer ? 26 : 23;
   const defaultH = polearm ? 57 : broad ? 46 : dancer ? 44 : 42;
