@@ -47,6 +47,9 @@ jobs:
            const seen=new Set(), Img=window.Image;
            window.Image=class extends Img { constructor(...a){ super(...a);seen.add(this); } };
            const { drawShadowVolley }=await import('/src/render/shadowVolley.js');
+           const proof=document.createElement('canvas'), pc=proof.getContext('2d');
+           proof.width=1264;proof.height=616;
+           pc.fillStyle='#b0c68e';pc.fillRect(0,0,1264,616);
            const { weaponClipId }=await import('/src/render/heroanim.js');
            const w=163,h=105,n=16;
            const draw=(cls,skill,row,alt)=>{
@@ -85,7 +88,7 @@ jobs:
               const launch=volley?clip.hits[0]*blowMs(game,clip):0;
               for(let i=0;i<n;i++){
                 const dt=duration*(i/n);
-                p.swing=Math.max(0,p.swingDur-dt);
+                if(!support)p.swing=Math.max(0,p.swingDur-dt);
                 game.playMs=1000+dt;
                 const anim=heroAnimFrame(game,game.playMs);
                 c.save();c.translate(i*w,row*h);c.beginPath();c.rect(0,0,w,h);c.clip();
@@ -112,9 +115,12 @@ jobs:
                await Promise.allSettled([...seen].filter(im=>im.src).map(im=>im.decode()));
                await new Promise(r=>setTimeout(r,120));
              }
-             cards.push([idx,cv.toDataURL('image/webp',.86).split(',')[1],cls.name,cls.style,labels]);
+             for(const [col,[row,k]] of [[0,5],[0,8],[0,11],[1,5],[2,5],[3,6],[4,6],[5,7],[6,5],[skills.length>7?7:5,11]].entries()){
+               pc.drawImage(cv,k*w,row*h,w,h,col*126,(idx-group)*77,119,76);
+             }
+             cards.push([idx,cv.toDataURL('image/webp',.82).split(',')[1],cls.name,cls.style,labels]);
            }
-           return cards;
+           cards.push([group+100,proof.toDataURL('image/webp',.85).split(',')[1],"overview","overview",[]]);return cards;
           },Number(process.env.GROUP));
           for(const [part,b64,name,style,labels] of sheets){
            console.log('META|'+JSON.stringify([part,name,style,labels]));

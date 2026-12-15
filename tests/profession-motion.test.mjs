@@ -24,7 +24,10 @@ test('profession cutouts reach full extension at the equipped tool’s contact m
   for (const { id } of PROFESSIONS) {
     const { contact } = sampleTool(id);
     const drive = u => professionRigPose(id, {}, 0, u).nearAngle;
-    assert.ok(drive(contact) < drive(contact - .05), id);
+    // The Emcee starts with the microphone at the mouth, then lowers
+    // the forearm towards the crowd. Other tools lift into the release.
+    if (id === 'wedding_emcee') assert.ok(drive(contact) > drive(contact - .05), id);
+    else assert.ok(drive(contact) < drive(contact - .05), id);
     assert.ok(drive(contact) < drive(contact + .06), id);
     // A named action can have a different release time.
     assert.equal(professionRigPose(id, {}, 0, .39, false, .39).nearAngle, drive(contact), id);
