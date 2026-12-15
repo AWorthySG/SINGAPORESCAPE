@@ -32,10 +32,12 @@ const order = Object.fromEntries(Object.entries(MRT_BRANCHES).map(([key, routes]
 const normalise = s => s.toLowerCase().replace(/\b(?:mrt|station)\b|[^a-z0-9]/g, '');
 
 function matchesMarket(branch, key) {
-  if (!branch) return false;
+  if (!branch || key.length < 3) return false;
   const { name, chain, site } = branch;
-  return ['supermarket', 'groceries', chain, name, site, chain === 'fairprice' && 'NTUC FairPrice']
-    .some(s => s && normalise(s).includes(key));
+  if (['supermarket', 'supermarkets', 'grocery', 'groceries'].includes(key)) return true;
+  if (chain === 'fairprice' && 'ntucfairprice'.includes(key)) return true;
+  if (chain === 'shengsiong' && 'shengshiong'.includes(key)) return true;
+  return [chain, name, site].some(s => normalise(s).includes(key));
 }
 
 // Start with nearby stops. An exact station or code always wins a search,
@@ -58,7 +60,7 @@ export function mrtMatches(stations, { query = '', line = '', unvisited = false,
       if (names.includes(key) || (key.length >= 3 && initials === key)) rank = 0;
       else if (names.some(n => n.startsWith(key))) rank = 1;
       else if (names.some(n => n.includes(key))) rank = 2;
-      else if (!legacy && key.length >= 3 && matchesMarket(st.supermarket, key)) rank = 3;
+      else if (!legacy && matchesMarket(st.supermarket, key)) rank = 3;
       else continue;
     }
     const distance = origin ? Math.hypot(st.x - origin.x, st.y - origin.y) : 0;
@@ -127,10 +129,10 @@ export function mountMrtDirectory(body, game, here, ride, warning) {
   body.innerHTML = `<div class="feature-intro">${playIconHTML('ui-mrt', 64, 'feature-intro-art')}
     <div class="feature-intro-copy"><b>${esc(heading)}</b>
       <div>${MRT_FARE} coins per ride · ${formatNumber(game.inventory.count('coins'))} on hand</div>
-      ${legacy ? '' : `<div>${rail.filter(s => found.has(s.id)).length} / ${rail.length} MRT stations visited</div>`}
+      ${legacy ? '' : `<div>${rail.filter(s => found.has(s.id)).length} / ${rail.length} MRT stations visited · Future stops are playable</div>`}
     </div></div>
     <div class="mrt-controls">
-      <input class="mrt-search" type="search" placeholder="${legacy ? 'Station or code' : 'Station, code or shop'}" aria-label="Search by station name, code or supermarket" autocomplete="off" spellcheck="false">
+      <input class="mrt-search" type="search" placeholder="${legacy ? 'Station or code' : 'Station, code or shop'}" aria-label="${legacy ? 'Search by station name or code' : 'Search by station name, code or supermarket'}" autocomplete="off" spellcheck="false">
       <button type="button" class="mrt-unvisited" aria-pressed="false">Unvisited</button>
       ${lines ? `<div class="mrt-lines" role="group" aria-label="Filter by train line">${lines}</div>` : ''}
       <div class="mrt-count"><span role="status"></span>${legacy ? '' : '<button type="button" class="mrt-markets" aria-pressed="false">Supermarkets</button>'}</div>
@@ -147,7 +149,7 @@ export function mountMrtDirectory(body, game, here, ride, warning) {
     const page = matches.slice(start, start + PAGE);
     const key = normalise(input.value);
     for (const st of page) {
-      const shopping = supermarkets || (key.length >= 3 && matchesMarket(st.supermarket, key));
+      const shopping = supermarkets || matchesMarket(st.supermarket, key);
       list.appendChild(stationRow(game, st, st.id === here, legacy, ride, warning, shopping));
     }
     const left = matches.length - list.childElementCount;

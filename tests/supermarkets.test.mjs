@@ -74,6 +74,9 @@ test('MRT shopping searches combine with line and visit filters and preserve sta
   const find = (query, filters = {}) => mrtMatches(stations, { query, ...filters }).map(s => s.id);
   assert.equal(find('', { supermarkets: true }).length, 46);
   assert.equal(find('Sheng Siong').length, 20);
+  assert.deepEqual(find('Sheng shiong'), find('Sheng Siong'));
+  assert.equal(find('supermarkets').length, 46);
+  assert.deepEqual(find('mar').sort(), ['marine_parade', 'marine_terrace', 'marsiling']);
   assert.deepEqual(find('sheng-siong', { line: 'TE', unvisited: true, found: new Set(['bright_hill', 'woodlands', 'woodlands_south']) }), ['mayflower']);
   assert.deepEqual(find('Blk 161'), ['mayflower']);
   assert.deepEqual(find('AMK Hub'), ['ang_mo_kio']);

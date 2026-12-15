@@ -26,7 +26,7 @@ export const OBJECTS = {
   ...Object.fromEntries(Object.entries(FOOD_COUNTERS).map(([chain, [name]]) => [`counter_${chain}`, {
     name, label: name, type: 'foodcounter', blocking: false, shop: `counter_${chain}`, chain,
     ...(SUPERMARKETS[chain]
-      ? { verb: 'Shop at', emoji: '🛒', examine: `Shop for groceries and cooking ingredients at ${name}.` }
+      ? { verb: 'Shop at', emoji: '🛒', examine: 'Pick up groceries and ingredients for your hawker stall.' }
       : { verb: 'Order from', emoji: '🥡', examine: `The takeaway counter at ${name}.` }),
   }])),
   seal_cargo_crate: {

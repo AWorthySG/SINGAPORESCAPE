@@ -51,7 +51,7 @@ jobs:
           import { chromium } from '/tmp/advent/node_modules/playwright-core/index.mjs';
           import assert from 'node:assert/strict';
           const css = readFileSync('index.html','utf8').match(/<link rel="stylesheet" href="styles\/[^>]+>/g).join('');
-          writeFileSync('board.html', '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'+css+'<div id="game-root"><div id="modal-overlay"><div id="modal-window"><div id="modal-title">MRT Network</div><div id="modal-body"></div></div></div></div>');
+          writeFileSync('board.html', '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'+css+'<div id="game-root"><div id="tooltip" class="hidden"></div><div id="modal-overlay"><div id="modal-window"><div id="modal-title">MRT Network</div><div id="modal-body"></div></div></div></div>');
           const browser=await chromium.launch({channel:'chrome',headless:true});
           try {
             for(const width of [360,1024]){
@@ -59,7 +59,7 @@ jobs:
               page.setDefaultTimeout(18000);
               const errors=[];
               page.on('console', m=>{if(m.text().startsWith('SCENES')) console.log(m.text())});
-              page.on('pageerror', e=>{ console.log('PAGE',String(e).slice(0,160)); errors.push(e.message) });
+              page.on('pageerror', e=>{ console.log('PAGE',String(e.stack).slice(0,300)); errors.push(e.message) });
               await page.goto('http://localhost:8234/board.html');
               await page.evaluate(async()=>{
                 const {Game} = await import('./src/game/game.js');
@@ -82,7 +82,7 @@ jobs:
                 };
                 const {UI}=await import('./src/ui/ui.js');
                 const ui=window.ui=Object.assign(Object.create(UI.prototype),{
-                  game,el:{modalBody:body},rememberModal:()=>null,closeModal(){ this.modal=null; },
+                  game,el:{modalBody:body,tooltip:document.getElementById('tooltip')},rememberModal:()=>null,closeModal(){ this.modal=null; },
                   openModal(title,render){this._mapViewport?.destroy();this.modal={};document.getElementById('modal-title').textContent=title;body.replaceChildren();render(body);}
                 });
                 ui.openWorldMap();
@@ -94,12 +94,17 @@ jobs:
               await page.waitForTimeout(500);
               await page.locator('.wm-mrt').click();
               await page.locator('.mrt-markets').click();
-              await page.locator('.mrt-search').fill('Sheng Siong');
+              await page.waitForTimeout(300);
+              await snap('ALL'+width, page);
+              await page.locator('.mrt-search').fill('Sheng Shiong');
               await page.waitForTimeout(300);
               console.log('OK',width,await page.locator('.mrt-count').innerText(),await page.evaluate(()=>[document.querySelector('#modal-body').clientWidth,document.querySelector('#modal-body').scrollWidth,game.foodCounters.filter(c=>c.branch).length]));
               await snap('LIST'+width, page);
+              assert.equal(await page.evaluate(()=>document.querySelector('#modal-body').clientWidth===document.querySelector('#modal-body').scrollWidth),true);
+              assert.ok((await page.locator('.mrt-count').innerText()).includes('20 stops'));
               if(await page.locator('.mrt-more').isVisible()) await page.locator('.mrt-more').click();
               await page.locator('.mrt-search').fill('Blk 161');
+              await page.locator('#modal-body').evaluate(el=>el.scrollTop=0);
               await page.waitForTimeout(300);
               await page.locator('[data-mrt-station=mayflower]').click();
               assert.equal(await page.evaluate(()=>game.currentZoneName),'Mayflower');
@@ -112,7 +117,7 @@ jobs:
                 if(!game.defaultObjectAction(shop)) throw Error('did not shop');
               });
               await page.waitForTimeout(380);
-              await snap('STORE'+width,page);
+              await page.locator('#modal-body').evaluate(el=>el.scrollTop=0);await snap('STORE'+width,page);
               const before = await page.evaluate(()=>game.inventory.count('rice'));
               await page.locator('.trade-item[aria-label^="Rice."]').first().click();
               assert.equal(await page.evaluate(()=>game.inventory.count('rice')),before+1);
