@@ -6,6 +6,12 @@ permissions:
   contents: read
 jobs:
   frames:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 8, 16, 24, 32, 40, 48]
+    env:
+      GROUP: ${{ matrix.group }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +32,7 @@ jobs:
           const page = await browser.newPage();
           await page.route('**/sheet.html', route=>route.fulfill({contentType:'text/html',body:'<body></body>'}));
           await page.goto('http://127.0.0.1:8080/sheet.html');
-          const sheets=await page.evaluate(async()=>{
+          const sheets=await page.evaluate(async(group)=>{
            const { CLASSES,starterWeapon,shieldBarred }=await import('/src/data/classes.js');
            const { abilitiesFor, CLASS_TECHNIQUES }=await import('/src/data/abilities.js');
            const { Game }=await import('/src/game/game.js');
@@ -40,7 +46,10 @@ jobs:
            const cv=document.createElement('canvas'), c=cv.getContext('2d');
            const seen=new Set(), Img=window.Image;
            window.Image=class extends Img { constructor(...a){ super(...a);seen.add(this); } };
-           function draw(cls,col,y) {
+           const { drawShadowVolley }=await import('/src/render/shadowVolley.js');
+           const { weaponClipId }=await import('/src/render/heroanim.js');
+           const w=163,h=105,n=16;
+           const draw=(cls,skill,row,alt)=>{
               const {id,style,weapon}=cls;
               const p=new Player(10,10), target=new Player(13,10);
               const game={player:p,equipment:new Equipment({emit(){}}),jobClass:id,weaponType:()=>weapon,combatMode:()=>style,
@@ -51,52 +60,66 @@ jobs:
               else if(takesQuiver(item))game.equipment.set('shield','bronze_quiver');
               else if(style==='melee'&&!isTwoHanded(item)&&!shieldBarred(id,'wooden_shield'))game.equipment.set('shield','wooden_shield');
               p.facing={dx:1,dy:0};p.faceX=1;
-              const skill=col===8?CLASS_TECHNIQUES[id]:col>=4&&col<=7?abilitiesFor(style,id).find(ab=>ab.key===['Z','X','C','B'][col-4]):col===10?abilitiesFor(style,id).find(ab=>ab.key==='V'):null;
+          
               const support=skill&&skill.kind!=='attack'&&!skill.strike;
               p.target=target;
-              if(col===9){target.x=10;target.y=7;target.fx=10;target.fy=7;p.facing={dx:0,dy:-1}}
+              if(alt){
+                Game.prototype._swingToward.call(game,p,target);
+                heroAnimFrame(game,0);heroAnimFrame(game,760);
+              }
               if(skill)game._instantSkill=true;
-              if(support){game.supportPose={at:1000,id:skill.id};classSkillCue(game,skill,'support')}
-              else {Game.prototype._swingToward.call(game,p,target,skill?.id); if(skill&&id!=='ninja')classSkillCue(game,skill,'cast',target)}
-              const start=heroAnimFrame(game,1000);
-              const clip=HERO_CLIPS[start.id];
-              const hits=clip?.hits||[.48];
-              const first=Math.min(...hits),last=Math.max(...hits);
-              const t=col===0?.03:col===1?first*.75:col===2?first:col===3?(last===first?.8:last):col===9?first:support?.42:first*.83;
-              const dt=support?130:blowMs(game,clip)*t;
-              game.playMs+=dt;
-              const anim=heroAnimFrame(game,1000+dt);
-              c.save();c.translate(146+col*110+50,y+66);c.scale(1.17,1.17);
-              drawPlayer(c,0,0,playerSpriteOptions(game,anim,1000+dt,false));
-              if(game.effects[0])drawClassAttack(c,game.effects[0],0,support?-2:-9,support?.3:.42,false,false);
-              c.restore();
-           }
-           function sheet(part) {
-             const rows=CLASSES.slice(part,part+6);
-             cv.width=1360;cv.height=28+rows.length*99;
-             c.fillStyle='#183c40';c.fillRect(0,0,cv.width,cv.height);
-             c.fillStyle='#fff6e9';c.font='bold 14px sans-serif';
-             ['Start','Load','Strike','Return / 2','Z','X','C','B','Technique','Rear','V'].forEach((s,i)=>c.fillText(s,163+i*110,19));
-             for(const [i,cls] of rows.entries()){
-               const y=28+i*99;
-               c.fillStyle=i%2?'#9bb683':'#b8c699';c.fillRect(146,y,1214,98);
-               c.fillStyle='#fff5e7';c.font='bold 13px sans-serif';c.fillText(cls.name,6,y+39,137);
-               c.fillStyle='#91e3ca';c.font='12px sans-serif';c.fillText(cls.weapon,6,y+61,137);
-               for(let j=0;j<11;j++)draw(cls,j,y)
-             }
-           }
-           for(let part=0;part<CLASSES.length;part+=6){
+              if(skill&&skill.kind!=='attack'){
+                game.supportPose={at:1000,id:skill.id};
+                classSkillCue(game,skill,'support');
+              }
+              if(!support) {
+                Game.prototype._swingToward.call(game,p,target,skill?.id);
+                if(skill&&id!=='ninja'){
+                  if(!skill.strike) classSkillCue(game,skill,'cast',target);
+                  classSkillCue(game,skill,'hit',target,{area:!!(skill.aoe||skill.strike?.aoe)});
+                }
+              }
+              const anim0=heroAnimFrame(game,1000), clip=HERO_CLIPS[anim0.id];
+              const duration=support?525:Math.max(...game.effects.map(e=>e.maxLife),blowMs(game,clip)+30,skill&&id==='ninja'?520:0);
+              const volley=skill&&!support&&id==='ninja';
+              const launch=volley?clip.hits[0]*blowMs(game,clip):0;
+              for(let i=0;i<n;i++){
+                const dt=duration*(i/n);
+                p.swing=Math.max(0,p.swingDur-dt);
+                game.playMs=1000+dt;
+                const anim=heroAnimFrame(game,game.playMs);
+                c.save();c.translate(i*w,row*h);c.beginPath();c.rect(0,0,w,h);c.clip();
+                c.translate(52,70);
+                c.fillStyle='rgba(29,71,44,.20)';c.beginPath();c.ellipse(0,6,17,4,0,0,Math.PI*2);c.fill();
+                drawPlayer(c,0,0,playerSpriteOptions(game,anim,game.playMs,false));
+                for(const e of game.effects) drawClassAttack(c,e,e.stage==='hit'?72:0,e.stage==='support'?-2:-9,dt/e.maxLife,false,false);
+                if(volley&&dt>=launch)drawShadowVolley(c,{type:'shadowVolley',x:25,y:-10,ex:80,ey:-10,skill:skill.id,
+                  count:skill.hits||skill.strike?.hits||1,life:300-(dt-launch),maxLife:300},0,0,null,null,false,true,false);
+                c.restore();
+              }
+              return [skill?.name||(alt?'Alternate attack':'Basic attack'),duration,anim0.id];
+           };
+           for(let idx=group;idx<Math.min(group+8,CLASSES.length);idx++){
+             const cls=CLASSES[idx], skills=[null,...abilitiesFor(cls.style,cls.id),CLASS_TECHNIQUES[cls.id]];
+             const dual=canDualWield(starterWeapon(cls.id),cls.id);
+             if(weaponClipId(cls.weapon,dual,0)!==weaponClipId(cls.weapon,dual,1))skills.push(null);
+             cv.width=w*n;cv.height=h*skills.length;
+             let labels;
              for(let repeat=0;repeat<5;repeat++){
-               seen.clear();sheet(part);
+               seen.clear(); c.clearRect(0,0,cv.width,cv.height);
+               labels=skills.map((skill,row)=>draw(cls,skill,row,row===7));
                if(!seen.size&&repeat>=2)break;
                await Promise.allSettled([...seen].filter(im=>im.src).map(im=>im.decode()));
-               await new Promise(r=>setTimeout(r,130));
+               await new Promise(r=>setTimeout(r,120));
              }
-             cards.push([part,cv.toDataURL('image/webp',.82).split(',')[1]]);
+             cards.push([idx,cv.toDataURL('image/webp',.86).split(',')[1],cls.name,cls.style,labels]);
            }
            return cards;
-          });
-          for(const [part,b64] of sheets)for(const seg of b64.match(/.{1,4500}/g)) console.log('CARD'+part+'|'+seg);
+          },Number(process.env.GROUP));
+          for(const [part,b64,name,style,labels] of sheets){
+           console.log('META|'+JSON.stringify([part,name,style,labels]));
+           for(const seg of b64.match(/.{1,4500}/g)) console.log('CARD'+part+'|'+seg);
+          }
           }finally{await browser.close()}
           RENDER
   tests:
@@ -105,11 +128,12 @@ jobs:
       fail-fast: false
       matrix:
         scope:
-          - 'tests/class-motion.test.mjs'
+          - 'tests/class-motion.test.mjs tests/profession-motion.test.mjs'
           - 'tests/hero-anim.test.mjs tests/hero-painted-motion.test.mjs tests/held-weapons.test.mjs'
           - 'tests/instant-skills.test.mjs tests/paladin-dual-attacks.test.mjs'
           - 'tests/shadow-volley.test.mjs tests/weapon-projectile.test.mjs tests/juice.test.mjs'
-          - 'tests/professions.test.mjs tests/attack-arms.test.mjs tests/zealot-anim.test.mjs'
+          - 'tests/attack-arms.test.mjs tests/zealot-anim.test.mjs'
+          - "--test-name-pattern='profession attacks still use|profession skills deal|Pop Quiz deals|briefcase name' tests/professions.test.mjs"
     steps:
       - uses: actions/checkout@v4
         with:

@@ -1394,7 +1394,8 @@ export class Game {
       const minPoseMs = this._instantSkill ? 260 : 120;
       attacker.swingDur = Math.max(minPoseMs, Math.min(300, this.attackInterval() * COMBAT_BEAT_MS * 0.9));
       attacker.attackSerial++;
-      attacker.swingAbility = ability;
+      // Equipment specials have a name and a cost but no hotbar skill ID.
+      attacker.swingAbility = ability || (this._instantSkill ? 'weapon_special' : null);
       if (mirror && !this.skipPresentation && !this.backgroundProgress) {
         this.shadowThrow = { at: this.playMs, duration: attacker.swingDur, serial: attacker.attackSerial, skill: this._instantSkill };
       }

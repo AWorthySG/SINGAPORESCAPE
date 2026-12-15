@@ -567,20 +567,23 @@ test('ordinary profession attacks still use their own projectiles and poses', (t
   assert.equal(heroAnimFrame(g, 1000).id, 'workbook_cast');
 });
 
-test('profession skills deal damage without a projectile or attack pose', () => {
-  for (const [cls, ability] of [
-    ['fisher', 'reel_in'], ['tailor', 'running_stitch'],
-    ['tuition_teacher', 'worked_example'], ['tuition_teacher', 'full_marks'],
+test('profession skills deal damage immediately and play the named follow-through without a projectile', () => {
+  for (const [cls, ability, pose] of [
+    ['fisher', 'reel_in', 'rod_reel'], ['tailor', 'running_stitch', 'spool_stitch'],
+    ['tuition_teacher', 'worked_example', 'workbook_example'], ['tuition_teacher', 'full_marks', 'workbook_marks'],
+    ['tailor', 'seam_ripper', 'spool_rip'],
   ]) {
     const g = fresh(cls), enemy = dummy(g, 'goblin', 3);
     g.npcs = [enemy];
     g.skills.combatLevel = () => 60;
+    g.adrenaline = 100;
     g.player.action = { type: 'attack', npc: enemy };
     const serial = g.player.attackSerial;
     g.activateAbility(ability);
     assert.ok(g.abilityCd[ability] > 0 && enemy.hp < enemy.maxHp, ability);
     assert.ok(!g.effects.some((e) => e.type === 'projectile'), ability);
-    assert.equal(g.player.attackSerial, serial, ability);
+    assert.equal(g.player.attackSerial, serial + 1, ability);
+    assert.equal(heroAnimFrame(g, 1000).id, pose, ability);
   }
 });
 

@@ -63,14 +63,33 @@ function swing(cls, ability) {
   }
 }
 
+function support(cls, skill) {
+  const player = new Player(10, 10);
+  const game = { player, jobClass: cls.id, equipment: { get: slot => slot === 'weapon' ? starterWeapon(cls.id) : null },
+    playMs: 1200, supportPose: { id: skill.id, at: 1000 } };
+  const pose = heroAnimFrame(game, 1200);
+  assert.equal(pose.kind, 'pose');
+  assert.equal(player.attackSerial, 0);
+  assert.ok(pose.ch.raiseMain || pose.ch.bowLift || pose.ch.raiseOff, skill.name);
+  game.playMs += 400;
+  const rest = heroAnimFrame(game, 1600);
+  for (const k of ['raiseMain', 'raiseOff', 'bowLift']) assert.equal(rest.ch[k], 0);
+  game.reduceMotion = true;
+  game.supportPose.at = game.playMs - 200;
+  assert.deepEqual(heroAnimFrame(game, 1600).ch, rest.ch, 'reduced motion keeps the support gesture still');
+}
+
 for (const cls of CLASSES) {
-  test(`${cls.id} animates basic attacks and every offensive skill through contact`, () => {
+  test(`${cls.id} animates basic attacks, specials and every skill on the action bar`, () => {
     assert.ok(WEAPON_CLIP[cls.weapon], 'missing primary weapon clip');
     swing(cls, null);
-    const skills = [...abilitiesFor(cls.style, cls.id), CLASS_TECHNIQUES[cls.id]]
-      .filter(skill => skill?.kind === 'attack' || skill?.strike);
-    assert.ok(skills.length);
-    for (const skill of skills) swing(cls, skill.id);
+    swing(cls, 'weapon_special');
+    const skills = [...abilitiesFor(cls.style, cls.id), CLASS_TECHNIQUES[cls.id]];
+    assert.equal(skills.length, 6);
+    for (const skill of skills) {
+      if (skill.kind === 'attack' || skill.strike) swing(cls, skill.id);
+      else support(cls, skill);
+    }
   });
 }
 

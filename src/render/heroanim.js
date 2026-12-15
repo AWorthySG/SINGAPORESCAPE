@@ -1012,7 +1012,7 @@ const SIGNATURE_STANCES = {
   earthshaker: 'slam', cataclysm: 'sweep', champions_wrath: 'slam', impale: 'thrust', phalanx: 'brace',
   rend: 'thrust', feral_frenzy: 'sweep', thousand_cuts: 'sweep', reaping_arc: 'sweep', iron_tempest: 'slam',
   twin_fists: 'thrust', hundred_fists: 'sweep', golden_cane: 'toss', hostile_takeover: 'slam',
-  quick_volley: 'recoil', arrow_rain: 'toss', aimed_shot: 'brace', deadeye: 'recoil',
+  quick_volley: 'recoil', arrow_rain: 'toss', disengage: 'feint', eagle_eye: 'brace',
   quickdraw: 'feint', bullet_hell: 'recoil', deadshot: 'brace', collateral: 'recoil',
   shadow_stars: 'toss', smoke_bomb: 'feint', thousand_blades: 'sweep',
   elemental_bolt: 'thrust', wizard_meteor: 'cast', hex: 'feint', chaos_storm: 'cast',
@@ -1103,6 +1103,14 @@ function supportGesture(game, frame) {
     ch.crouch += 2 * body;
     ch.raiseMain = -.34 * hand;
     ch.raiseOff = .9 * hand;
+  } else if (ab.cls === 'ranger' && frame.weapon === 'longbow') {
+    // The Ranger has a buff-only bar. Settle into aim without releasing
+    // a phantom arrow, even when the entire bar is used between shots.
+    const high = ab.id === 'deadeye';
+    ch.bowLift = hand * (high ? 1 : ab.id === 'steady_aim' ? .54 : .76);
+    ch.lean -= body * (high ? .12 : .045);
+    ch.crouch += body * (ab.id === 'steady_aim' ? 2.25 : .55);
+    ch.bx -= body * (high ? 1.8 : .65);
   } else if (ward) {
     ch.crouch += 2.6 * body;
     ch.lean += .115 * body;
@@ -1123,8 +1131,9 @@ function supportGesture(game, frame) {
   }
 }
 
+const WEAPON_SPECIAL = { id: 'weapon_special', tier: 'ultimate' };
 function addCombatStance(ch, clip, u, id) {
-  const ability = ABILITY_BY_ID[id];
+  const ability = id === WEAPON_SPECIAL.id ? WEAPON_SPECIAL : ABILITY_BY_ID[id];
   if (!ability?.id || !clip.hits?.length) return;
   const { ready, finish } = combatStance(ability, clip);
   // A dual weapon can release the off hand first. Use the outer limits of

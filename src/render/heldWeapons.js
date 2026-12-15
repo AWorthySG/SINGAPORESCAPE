@@ -498,7 +498,7 @@ export function heldMotion(id, opts, hand = 'main') {
     if (off && !id && (casting === 'wand' || casting === 'orb' || casting === 'staff')) {
       // Carry the cupping hand out of the charge as the spell leaves the main hand.
       const release = opts.anim.u - opts.anim.hits?.[0];
-      const linger = Number.isFinite(release) ? 1 - eased((release + .04) / .16) : 1;
+      const linger = Number.isFinite(release) ? 1 - eased((release + .04) / .135) : 1;
       const cup = charge * (1 - forward) * linger;
       return { turn: -.5 - carry + cup * (casting === 'staff' ? 1.15 : 1.85) - forward * .36,
         length: 9 + cup * 2 + forward * 1.1, angle: 0, raised: cup, recoil: 0 };
@@ -546,6 +546,13 @@ export function heldMotion(id, opts, hand = 'main') {
   const heavy = HEAVY.has(type), weight = heavy ? .78 : THRUST.has(type) ? .14 : .49;
   const over = calm ? 0 : (off ? ch?.whip2 : ch?.whip) || 0;
   const coil = Math.max(0, -sweep);
+  if (!off && coil > 0 && (type === 'open_house_sign' || type === 'service_spanner')) {
+    // The wide board and the wrench used to swing across the face on
+    // preparation. Keep the elbow out until they begin to move forward.
+    const lift = clamp(coil * 1.9) * (calm ? .7 : 1);
+    return { turn: .5 + .55 * lift + carry * (1 - lift), length: 9 + 2 * lift,
+      angle: -.16 * lift - carry * .35 * (1 - lift), raised: strike, recoil: 0 };
+  }
   return { turn: side * (0.50 + Math.max(-0.65, Math.min(1.35, sweep * 0.68)) + strike * 0.30 + carry * (1 - strike)),
     length: 9 + Math.max(-2.2, Math.min(7, reach * 0.63 - coil * (heavy ? 1.2 : .5))),
     angle: sweep * 0.76 + over * weight - carry * (heavy ? .7 : .35) * (1 - strike), raised: strike, recoil: 0 };
@@ -650,7 +657,7 @@ export function heldArtPoint(id, hx, hy, angle, u, v, facing = 1) {
 const aimPoint = (id, hx, hy, angle, [u, v]) => heldArtPoint(id, hx, hy, angle, u, v);
 
 export function hoseNozzlePoint(id, hx, hy, angle) {
-  return aimPoint(id, hx, hy, SIGNATURE_MOUTH[heldArtId(id)] ?? [.91, .31]);
+  return aimPoint(id, hx, hy, angle, SIGNATURE_MOUTH[heldArtId(id)] ?? [.91, .31]);
 }
 
 function bowString(id, type, hx, hy, angle, draw = 0, twang = 0) {

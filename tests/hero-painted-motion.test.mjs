@@ -38,7 +38,7 @@ function recordArt() {
       y += scale * (Math.sin(angle) * dx + Math.cos(angle) * dy);
     },
     drawImage(img, dx, dy, w, h) { draws.push({ src: img.src, dx, dy, w, h, x, y, angle, scale, alpha: this.globalAlpha }); },
-    beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, rect() {}, clip() {}, ellipse() {},
+    beginPath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, closePath() {}, rect() {}, clip() {}, ellipse() {},
     arc(cx, cy, radius) {
       fists.push([cx, cy]);
       if (radius >= 12) trails.push(x + scale * (Math.cos(angle) * cx - Math.sin(angle) * cy));

@@ -282,7 +282,7 @@ function impactPose(ctx, motion, id, angle, side, p, lift, detail) {
 function supportPose(ctx, key, motion, id, p, lift) {
   const left = key === 'X' || key === 'V' || key === 'B';
   const row = key === 'X' || key === 'C' ? -16 : key === 'Z' || key === 'B' ? -36 : 4;
-  ctx.translate(left ? -23 : 23, row - (motion === 'guard' ? 2 : 7) * p);
+  ctx.translate(left ? -30 : 30, row - (motion === 'guard' ? 2 : 7) * p);
   if (motion === 'guard') ctx.scale(.92 + .13 * lift, 1);
   else if (motion === 'spin') ctx.rotate(p * .87);
   else if (motion === 'focus') ctx.scale(1.19 - p * .26, 1.19 - p * .26);
