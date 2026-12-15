@@ -5,15 +5,18 @@ on:
 permissions:
   contents: read
 jobs:
-  previous:
+  review:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 82a66059c3d6f462da995aa0ba27f535a5fdb282
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: |
-          node --test --test-concurrency=4 --test-name-pattern='NPC refreshes read|worn gear can|bulk picks|life skill ladders|a boss meal boosts|skills start at|every skill is labelled|every mascot icon|every item has dedicated|combat is beginner-friendly|monsters and bosses are tougher|monsters and bosses drop archery|every live gathering guide entry|towns have connected streets|Settings: grouped|Bag search and categories|item actions open|the Gate skips|Kampong Glam.s plaza props' tests/{perfsweep,salvage,skillshome,smoke,thieving-agility-tiers,town-districts,uiclean2,unlock-double,waves,worldart}.test.mjs
+      - run: node --test tests/parade.test.mjs tests/fieldwork.test.mjs tests/wildlife.test.mjs tests/portrait-crops.test.mjs
+      - if: always()
+        run: node --test --test-name-pattern='about 200 new monsters|the finder lists every boss|the Gate skips' tests/bestiary.test.mjs tests/bossfinder.test.mjs tests/waves.test.mjs
+      - if: always()
+        run: node tools/build-site.mjs
+
