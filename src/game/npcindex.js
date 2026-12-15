@@ -39,6 +39,8 @@ export class NpcIndex {
     this.deadTemps = new Set();
     this.liveAdds = new Set();
     this.foreign = [];
+    this.byOrder = [];             // each record at its roster position (around() sorts positions)
+    this._orders = new Int32Array(1024);   // around()'s reusable list of positions
     this.revision = 0;
     this.nearRevision = 0;
     this.interactionRevision = 0;
@@ -69,6 +71,7 @@ export class NpcIndex {
         if (npc._indexRecord === record) npc._indexRecord = null;
       }
       this.records.clear(); this.cells.clear(); this.allies.clear(); this.attackers.clear(); this.deadTemps.clear();
+      this.byOrder.length = 0;
       this.liveAdds.clear();
       this.foreign.length = 0;
       this.duplicates = false;
@@ -86,6 +89,7 @@ export class NpcIndex {
         if (this.records.has(npc)) { this.duplicates = true; continue; }
         const record = { index: this, npc, order, cell: null, cx: NaN, cy: NaN };
         this.records.set(npc, record);
+        this.byOrder[order] = record;
         if (!observe(npc, record)) { this.foreign.push(record); continue; }
         this.move(record);
         if (npc.ally) this.allies.add(record);
@@ -164,15 +168,32 @@ export class NpcIndex {
       || cellInBox(Math.floor(npc.x / CELL), Math.floor(npc.y / CELL), box)));
     // Stand-in records without observable fields are checked live. They are
     // uncommon and do not require reading the indexed roster again.
-    const found = [...this.foreign, ...this.allies];
+    // The roster positions are collected and sorted as plain numbers (a typed
+    // array's native sort) rather than sorting the records with a JS
+    // comparator: around 2,000 of them, a few times a second. Positions are
+    // unique, so the order is exactly the same.
+    let orders = this._orders, n = 0;
+    const room = (need) => {
+      if (need <= orders.length) return;
+      const more = new Int32Array(Math.max(need, orders.length * 2));
+      more.set(orders.subarray(0, n));
+      orders = this._orders = more;
+    };
+    room(this.foreign.length + this.allies.size);
+    for (const record of this.foreign) orders[n++] = record.order;
+    for (const record of this.allies) orders[n++] = record.order;
     if (Number.isFinite(x) && Number.isFinite(y)) {
       for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
         const bucket = this.cells.get(cell(cx, cy));
-        if (bucket) for (const record of bucket) if (!record.npc.ally) found.push(record);
+        if (!bucket) continue;
+        room(n + bucket.size);
+        for (const record of bucket) if (!record.npc.ally) orders[n++] = record.order;
       }
     }
-    found.sort((a, b) => a.order - b.order);
-    return found.map((record) => record.npc);
+    orders.subarray(0, n).sort();
+    const found = new Array(n), byOrder = this.byOrder;
+    for (let i = 0; i < n; i++) found[i] = byOrder[orders[i]].npc;
+    return found;
   }
 
   /** Coarse camera rectangle in tile coordinates. A step between two cells

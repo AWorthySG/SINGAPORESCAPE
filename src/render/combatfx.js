@@ -9,6 +9,7 @@ import { worldCreatureScale, creatureFoot } from './creatureanim.js';
 import { drawScreenPic } from './ambience.js';
 import { fxFade, fxGlow, fxRing } from './fxdepth.js';
 import { textStamp, drawStamp, stampRes, STAMP_LOOKS } from './namepill.js';
+import { Particle, initParticle } from './particle.js';
 
 // Combat "feel" effects: an impact for each kind of weapon (slash arcs, blunt
 // rings and dust, arrow punctures, bullet tracers, elemental spell bursts, a
@@ -119,16 +120,20 @@ export function keepLive(arr, cap = Infinity, release = null) {
   return arr;
 }
 
-// The damage labels and ordinary hit sparks live in the game's ordered draw
+// The damage labels and the particles live in the game's ordered draw
 // lists. Reuse just their records, leaving projectiles and attached effects
 // (which can still reference each other after expiry) out of these pools.
+// Every particle is one `Particle` record (particle.js): hit sparks have a
+// pool of their own, and the rest (dust, leaves, confetti, motes) share one.
 export class ImpactPool {
   constructor() {
     this.labels = [];
     this.sparks = [];
+    this.motes = [];
     this.release = fx => {
-      if (fx._impactSpark) {
-        if (this.sparks.length < 96) this.sparks.push(fx);
+      if (fx instanceof Particle) {
+        if (fx._impactSpark) { if (this.sparks.length < 96) this.sparks.push(fx); }
+        else if (this.motes.length < 128) this.motes.push(fx);
       } else if (fx.type === 'hitsplat' && !fx.gatherNotice && fx.entity) {
         const key = fx.secondary === 'periodic' ? '_periodicSplat' : fx.secondary ? '_splashSplat' : '_lastSplat';
         // A later label may already occupy this slot on the same creature.
@@ -166,11 +171,21 @@ export class ImpactPool {
   }
 
   spark(x, y, vx, vy, g, life, size, color, add, art) {
-    const p = this.sparks.pop() || { _impactSpark: true };
-    p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.g = g;
-    p.life = p.maxLife = life;
-    p.size = size; p.color = color; p.add = add; p.art = art;
-    p._showAt = p._life0 = p._x0 = p._y0 = p._vy0 = undefined;
+    const p = initParticle(this.sparks.pop() || new Particle(), x, y, vx, vy, g, life, size, color, add, art);
+    p._impactSpark = true;
+    return p;
+  }
+
+  /** Any other particle (dust, a leaf, confetti, a mote): set its extras
+   *  (drag, shape, spin...) on the record this returns. */
+  mote(x, y, vx, vy, g, life, size, color, add, art) {
+    return initParticle(this.take(), x, y, vx, vy, g, life, size, color, add, art);
+  }
+
+  /** A spare non-spark record (its fields are set by the caller). */
+  take() {
+    const p = this.motes.pop() || new Particle();
+    p._impactSpark = false;
     return p;
   }
 }
@@ -195,6 +210,12 @@ function newSlot() {
   return { k: 0, x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 1, life: 0, max: 1, delay: 0, size: 1, a: 0, b: 0, sq: 1,
     rot: 0, spin: 0, ex: 0, ey: 0, col: '#fff', add: false, fresh: false, txt: '' };
 }
+// The slot fields that come to hold fractions. Each slot stores one in each
+// up front, so the pool has its final shape from the start: otherwise the
+// first fraction in a field (a new kind of effect, minutes into play) re-shapes
+// every slot and the effect code deoptimises on each one it meets.
+const SLOT_FRACTIONS = ['x', 'y', 'vx', 'vy', 'g', 'drag', 'life', 'max', 'delay', 'size', 'a', 'b', 'sq', 'rot', 'spin', 'ex', 'ey'];
+function widenSlot(s) { for (const f of SLOT_FRACTIONS) { const v = s[f]; s[f] = 0.5; s[f] = v; } return s; }
 
 // Cosmetic randomness from its own little generator, so effects never shift
 // the game's Math.random sequence (fights and drops stay exactly as they were).
@@ -207,7 +228,7 @@ function rnd() {
 export class CombatFx {
   constructor(size = MAX_FX) {
     this.slots = [];
-    for (let i = 0; i < size; i++) this.slots.push(newSlot());
+    for (let i = 0; i < size; i++) this.slots.push(widenSlot(newSlot()));
     this.live = 0;          // slots[0 .. live) are in use
     this.low = false;       // low graphics: fewer pieces and a lower cap
     this.pulseT = 0;        // screen-edge pulse: ms left, its length, strength and colour

@@ -201,7 +201,13 @@ export class World {
       const i = y * this.width + x;
       let k = c.at[i];
       if (k === -2) {   // not asked yet: the first zone that holds it, or -1 for none
-        k = this.zones.findIndex((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1);
+        // (A plain loop: findIndex made a closure for each new tile.)
+        const zones = this.zones;
+        k = -1;
+        for (let j = 0; j < zones.length; j++) {
+          const z = zones[j];
+          if (x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1) { k = j; break; }
+        }
         c.at[i] = k;
       }
       return k >= 0 ? this.zones[k] : null;

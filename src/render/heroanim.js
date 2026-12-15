@@ -52,6 +52,7 @@ import { ORCHID_BY_ID } from '../data/orchids.js';
 import { motionOK } from './juice.js';
 import { skill, skillMotions, WAU_RELEASE } from './skillMotions.js';
 import { swordsmanBladePhase } from './heldWeapons.js';
+import { particleFrom } from './particle.js';
 
 const EASE = {
   lin: (x) => x,
@@ -2025,7 +2026,8 @@ const R = Math.random;
 export function spawnBeatFx(game, kind, x, y, stone) {
   // These particles are already born on a work beat. An attack elsewhere on
   // the same frame should not hold them for another weapon's strike.
-  const push = (n, f) => { for (let i = 0; i < n; i++) game._pushParticle({ ...f(i), _showAt: 0 }); };
+  // (Each becomes the game's one particle record shape, render/particle.js.)
+  const push = (n, f) => { for (let i = 0; i < n; i++) { const p = particleFrom(game._impacts, f(i)); p._showAt = 0; game._pushParticle(p); } };
   const spray = (n, cols, { up = 0.1, spread = 0.07, g = 0.0005, life = 420, size = 1.6, add = false, dy = 0 } = {}) =>
     push(n, (i) => ({ x: x + (R() - 0.5) * 6, y: y + dy + (R() - 0.5) * 4, vx: (R() - 0.5) * spread * 2, vy: -up * (0.5 + R() * 0.7),
       g, life: life * (0.7 + R() * 0.5), maxLife: life, size: size * (0.7 + R() * 0.6), color: cols[i % cols.length], add }));

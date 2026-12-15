@@ -85,7 +85,14 @@ export function npcMovementCfg(game, spawnX, spawnY, shore, leash = Infinity) {
 // fields: redefining them on each NPC left every NPC a slow dictionary-mode
 // object. So `{ ...npc }` copies `_x`, not `x`.
 function indexed(npc, field, before) { const r = npc._indexRecord; r.index.changed(r, field, before); }
-const HIT_STOP_FIELDS = ['stopFrom', 'stopUntil'];
+// NPC number fields that come to hold fractions (see FRACTIONAL in
+// character.js): the hit-stop window, the death, spawn and cast fades, a
+// champion's or boss's XP paid so far, a boss's opening damage and an ally's
+// swing carry. The first fraction stored in one of these used to re-shape
+// every NPC in the world at once (eliteXpPaid about ten seconds into a fight,
+// mechOpeningDamage a minute or so later), and the frame code then deoptimised
+// each time it met an NPC still on the old shape.
+const NPC_FRACTIONAL = ['stopFrom', 'stopUntil', 'deathT', 'spawnT', 'castT', 'eliteXpPaid', 'mechOpeningDamage', 'swingAcc'];
 
 // A world NPC. Monsters fight/wander; townsfolk just wander or stand still.
 export class NPC extends Character {
@@ -164,8 +171,9 @@ export class NPC extends Character {
     // fractions of a ms once a blow lands, so it has room for them from the
     // start (see FRACTIONAL in character.js).
     this.stopFrom = 0; this.stopUntil = 0; this.squashK = undefined; this.squashDir = undefined;
-    widenNumberFields(this, HIT_STOP_FIELDS, NPC);
-    this.deathT = undefined; this.spawnT = undefined; this.castT = undefined; this.castCol = undefined;
+    // The fades start at 0, not undefined: everything reads them as `> 0`,
+    // and a number field keeps each frame's countdown from being boxed.
+    this.deathT = 0; this.spawnT = 0; this.castT = 0; this.castCol = undefined;
     this._fallCenter = null;
     // ...and what other parts of the game hang on some of them later (wounds,
     // a boss's scaling and mechanic, a Water slow, a resident's or event's
@@ -179,9 +187,11 @@ export class NPC extends Character {
     this.mechOpeningUntil = 0; this.mechOpeningDamage = 1;
     this.eliteLowestHp = undefined;
     this.eliteXpPaid = 0;
+    this.swingAcc = 0;            // a mercenary ally's swings carried over (mercenary.js)
     this.ally = undefined; this.wave = undefined; this.worldEvent = undefined; this.life = undefined; this.artId = undefined;
     this._greetedAt = undefined; this._remarkAt = undefined; this._holdUntil = undefined; this._heldWander = undefined;
     this._townWalk = null;
+    widenNumberFields(this, NPC_FRACTIONAL, NPC);   // once, on the first NPC (see NPC_FRACTIONAL)
     if (!this.def.noDice) this.maybeChampion(false);
     this._strengthenNormalMonster();
   }
