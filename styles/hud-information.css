@@ -545,7 +545,9 @@
 }
 
 @media (min-width: 541px) and (hover: hover) and (pointer: fine) {
-  #game-root.auto-pause-on { --log-pause-room: 44px; }
+  /* On the log, which reads it, not #game-root: a value changed there
+     restyles the whole HUD each time the pause chip comes or goes. */
+  #game-root.auto-pause-on #chatbox { --log-pause-room: 44px; }
   #game-root #chatbox {
     --log-scale: var(--hud-z, 1);
     --log-side-room: calc((var(--dock-left) - var(--dock-edge) - var(--dock-log-gap)) / var(--log-scale));

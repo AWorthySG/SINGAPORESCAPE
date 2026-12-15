@@ -16,10 +16,16 @@
     --map-event-row: 0px;
     --dock-target-width: min(732px, calc(100vw - 432px));
   }
-  #game-root.boss-normal { --dock-target-width: min(564px, calc(100vw - 432px)); }
-  #game-root.map-collapsed { --map-clearance: 66px; }
-  #game-root.tp-grave-on:not(.map-collapsed) { --map-grave-row: 40px; }
-  #game-root.world-event-on { --map-event-row: 100px; }
+  /* (On the card and the two rows beside it, which read it: a value changed
+     on #game-root restyles the whole HUD, and in auto battle the card swaps
+     between a boss and a common foe every few kills.) */
+  #game-root.boss-normal :is(#boss-bar, #quest-tracker, #wave-hud) { --dock-target-width: min(564px, calc(100vw - 432px)); }
+  /* The map's rows change these on the side menu, the one element that reads
+     them, never on #game-root: a value changed there restyles every element
+     of the HUD (some 520 on a laptop, 35 to 45 ms at a quarter speed). */
+  #game-root.map-collapsed #sidepanel { --map-clearance: 66px; }
+  #game-root.tp-grave-on:not(.map-collapsed) #sidepanel { --map-grave-row: 40px; }
+  #game-root.world-event-on #sidepanel { --map-event-row: 100px; }
 
   /* Override the former split-window wrapper in compact.css too. */
   #game-root #centre-hud,
@@ -253,7 +259,7 @@
   #game-root #boss-bar { --boss-card-scale: 1.2; }
   #game-root { --map-clearance: 187px; }
   #game-root #minimap-panel:not(.collapsed) { scale: .85; transform-origin: top right; }
-  #game-root.tp-grave-on:not(.map-collapsed) { --map-grave-row: 30px; }
+  #game-root.tp-grave-on:not(.map-collapsed) #sidepanel { --map-grave-row: 30px; }   /* (on the menu: see above) */
   #game-root:not(.panel-open) { --dock-panel-w: 104px; }
   #game-root #sidepanel.collapsed { width: 104px; grid-template-columns: minmax(0, 1fr); }
   #game-root #sidepanel.collapsed #panel-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -267,7 +273,7 @@
    side menu below keeps clear of the taller rows. */
 @media (min-width: 541px) and (hover: hover) and (pointer: fine) {
   #game-root { --map-clearance: 270px; }
-  #game-root.world-event-on { --map-event-row: 118px; }
+  #game-root.world-event-on #sidepanel { --map-event-row: 118px; }   /* (on the menu: see above) */
   #game-root #minimap-panel:not(.collapsed) #minimap-dock { left: auto; width: max(200px, 100%); }
   #game-root #minimap-panel #minimap-dock #minimap-region { font-size: 15px; }
   #game-root #minimap-dock :is(#map-btn, #tp-row .tp-btn) { font-size: var(--fs-md); min-height: 34px; }

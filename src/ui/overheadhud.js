@@ -35,12 +35,19 @@ export function installOverheadHud(ui) {
     watched.clear();
     blockers = [];
   };
+  // A notice card or a fight's skill buttons coming and going rebuilds the
+  // list a few times a minute. Only the elements that are new start being
+  // watched and only those that have gone stop: watching all forty or so
+  // afresh each time also made the size watcher report every one of them
+  // again. (Watching an element twice changes nothing, and one that has left
+  // the page reports nothing more.)
   const connect = () => {
-    disconnect();
     rebuild = false;
     blockers = root.querySelectorAll(BLOCKERS);
     const hosts = new Set([root, ...root.querySelectorAll(HOSTS)]);
-    for (const el of [...hosts, ...blockers, document.body, document.documentElement]) {
+    const live = new Set([...hosts, ...blockers, document.body, document.documentElement]);
+    for (const el of watched) if (!live.has(el)) { sizes?.unobserve(el); watched.delete(el); }
+    for (const el of live) {
       if (!el || watched.has(el)) continue;
       watched.add(el);
       sizes?.observe(el);

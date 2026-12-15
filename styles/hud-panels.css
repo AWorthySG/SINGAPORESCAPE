@@ -1242,8 +1242,9 @@ body > #acct-overlay {
     --dock-width: min(calc(732px * var(--hud-z)), calc(100vw - var(--dock-right) - var(--dock-edge) - 160px * var(--hud-z)));
     --map-clearance: calc(270px * var(--hud-z));
   }
-  #game-root.world-event-on { --map-event-row: calc(118px * var(--hud-z)); }
-  #game-root.tp-grave-on:not(.map-collapsed) { --map-grave-row: calc(40px * var(--hud-z)); }
+  /* (On the side menu, which reads them: hud-desktop.css says why.) */
+  #game-root.world-event-on #sidepanel { --map-event-row: calc(118px * var(--hud-z)); }
+  #game-root.tp-grave-on:not(.map-collapsed) #sidepanel { --map-grave-row: calc(40px * var(--hud-z)); }
   #game-root #minimap-panel { zoom: var(--hud-z); }
   #game-root #chatbox { zoom: var(--hud-z); }
   #game-root #centre-hud,

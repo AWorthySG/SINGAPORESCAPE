@@ -137,3 +137,40 @@ test('panelFlags mirrors the side panel: open, wide, enlarged, full height and t
   assert.equal(root.classList.contains('panel-full'), false);
   panelFlags(null);   // no panel: nothing to do
 });
+
+// A custom property changed on #game-root or <body> is inherited by every
+// element of the HUD, so Chrome restyles all of them (some 450 on a phone,
+// 520 on a laptop; 30 to 70 ms on a slow phone). The flags that flip in play
+// (a route card while gathering, the pause chip, the Endless Gate, a boss
+// card swapping for a common foe) set their values on the rows that read them.
+test('flags that flip in play set no custom property on #game-root or <body> itself', () => {
+  const flips = ['route-on', 'task-return-on', 'world-event-on', 'map-long-name', 'map-collapsed', 'tp-grave-on', 'grave-on',
+    'auto-pause-on', 'life-active', 'wave-on', 'boss-normal', 'boss-warn', 'boss-has-target', 'boss-debuffs', 'boss-target-debuffs', 'low-fx'];
+  for (const f of sheets) {
+    const css = stripComments(read('styles/' + f));
+    for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/--[\w-]+\s*:/.test(body)) continue;
+      for (const one of sel.split(/,(?![^(]*\))/)) {
+        const subject = one.trim().split(/\s+|>/).filter(Boolean).pop() || '';
+        if (!/^(#game-root|body|:root|html)\b/.test(subject)) continue;
+        // (A gathering card's rate row makes the whole bottom bar taller, which
+        // most of the HUD reads anyway; it shows once per job, not in a loop.)
+        if (/\.life-measuring\b/.test(one)) continue;
+        for (const flag of flips) {
+          assert.doesNotMatch(one, new RegExp(`\\.${flag}\\b`), `${f}: ${one.trim().slice(0, 100)} sets a custom property on the page root`);
+        }
+      }
+    }
+  }
+});
+
+test('the touch rows work out the map row\'s sums exactly as #game-root does', () => {
+  const touch = stripComments(read('styles/hud-touch.css'));
+  const rootRule = touch.match(/@media \(pointer: coarse\) \{\s*#game-root \{([^}]*)\}/)[1];
+  const rowsRule = touch.match(/#game-root :is\(#hp-bar, [^)]*#xp-hud\) \{([^}]*--hud-nav-top[^}]*)\}/)[1];
+  const decl = (body, name) => body.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
+  for (const name of ['--hud-nav-top', '--hud-res-top', '--hud-strip-room', '--hud-strip-width', '--hud-tracker-top']) {
+    assert.ok(decl(rowsRule, name), `${name} on the rows`);
+    assert.equal(decl(rowsRule, name), decl(rootRule, name), `${name} matches #game-root's`);
+  }
+});

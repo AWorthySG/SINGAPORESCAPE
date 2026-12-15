@@ -269,10 +269,12 @@
    actions and the log stand at set heights over the bar: they step up for
    the Grave button's row and over the chip. */
 @media (pointer: fine) and (max-width: 540px) {
+  /* The steps go on the two rows that take them, not #game-root: a value
+     changed there restyles the whole HUD, and the chip comes and goes. */
   #game-root { --dk-log-lift: 0px; }
-  #game-root.grave-on { --dk-log-lift: 24px; }
-  #game-root.auto-pause-on { --dk-log-lift: 48px; }
-  #game-root.grave-on.auto-pause-on { --dk-log-lift: 72px; }
+  #game-root.grave-on :is(#quickbar, #chatbox) { --dk-log-lift: 24px; }
+  #game-root.auto-pause-on :is(#quickbar, #chatbox) { --dk-log-lift: 48px; }
+  #game-root.grave-on.auto-pause-on :is(#quickbar, #chatbox) { --dk-log-lift: 72px; }
   #game-root :is(#quickbar, #chatbox) { translate: 0 calc(-1 * var(--dk-log-lift)); }
   #game-root #auto-pause:not([hidden]) { left: 6px; }
 }
@@ -424,8 +426,15 @@
     --dk-chip-room: 0px;
     --hud-log-bottom: calc(var(--auto-b) + var(--dk-card-room) + var(--dk-grave-row) + var(--dk-chip-room));
   }
-  #game-root.grave-on { --dk-grave-row: 21px; }
-  #game-root.auto-pause-on { --dk-chip-room: 48px; }
+  /* The steps go on the log and the pill over it, which work out their own
+     --hud-log-bottom from them: a value changed on #game-root restyles the
+     whole HUD (some 450 elements, 30 to 70 ms on a slow phone), and the
+     pause chip comes and goes whenever an Auto mode waits. */
+  #game-root :is(#chatbox, #rep-pill) {
+    --hud-log-bottom: calc(var(--auto-b) + var(--dk-card-room) + var(--dk-grave-row) + var(--dk-chip-room));
+  }
+  #game-root.grave-on :is(#chatbox, #rep-pill) { --dk-grave-row: 21px; }
+  #game-root.auto-pause-on :is(#chatbox, #rep-pill) { --dk-chip-room: 48px; }
 }
 /* Narrower phones bring the food slot and the skill arc in closer. Up to
    409px the pills are a touch smaller (42px) and the gear 28px, so the card
