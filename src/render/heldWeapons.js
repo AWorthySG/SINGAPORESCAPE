@@ -109,7 +109,7 @@ const BOWS = new Set(['shortbow', 'longbow']);
 const CASTERS = new Set(['staff', 'wand', 'orb', 'censer', 'thread_spool', 'workbook', 'first_aid_kit', 'flower_basket', 'calculator', 'laser_pointer', 'laptop']);
 for (const { weapon, style } of NEIGHBOURHOOD_PROFESSIONS) if (style !== 'melee') CASTERS.add(weapon);
 const THROWN = new Set(['shuriken', 'chakram']);
-const DUAL_SWINGS = new Set(['scimitar', 'parang', 'kerambit', 'knuckles', 'shuriken']);
+const DUAL_SWINGS = new Set(['dagger', 'scimitar', 'parang', 'kerambit', 'knuckles', 'monk_gloves', 'claws', 'shuriken']);
 const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace', 'kettlebell']);
 const THRUST = new Set(['spear', 'longsword', 'toya']);
 const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16], service_carbine: [.95, .23] };
@@ -227,6 +227,50 @@ function swordsmanBladeMotion(type, ch, carry, swing) {
   return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle, raised: ch?.strike ?? 0, recoil: 0 };
 }
 
+// Lift beside the helmet, drive the head down past the shield, then settle
+// back into the same grip as the idle pose. Only the wrist follows this arc.
+function paladinMaceMotion(anim, carry, calm) {
+  const hit = anim.hits[0], u = anim.u;
+  const drop = eased((u - hit + .09) / .10);
+  const lift = eased(u / (hit - .09)) * (1 - drop);
+  const drive = drop * (1 - eased((u - hit - .14) / (.86 - hit)));
+  const weight = calm ? .62 : 1;
+  const follow = calm ? 0 : anim.ch.whip || 0;
+  const sway = carry * (1 - lift - drive);
+  return {
+    turn: .50 + weight * (2.05 * lift + .92 * drive) - follow + sway,
+    length: 9 + weight * (1.8 * lift + 5.4 * drive),
+    angle: weight * (-.94 * lift + 1.12 * drive) + follow - .7 * sway,
+    raised: drive, recoil: 0,
+  };
+}
+
+// Turn the far painting through a narrow profile without ever scaling it
+// to zero. Otherwise a sampled frame can make the whole weapon disappear.
+function offhandFacing(amount) {
+  const face = 2 * eased(amount) - 1;
+  return face < 0 ? Math.min(-.45, face) : Math.max(.45, face);
+}
+
+// Follow the second contact of the clip, including combos where the far
+// hand leads. The mascot's far shoulder is about 12 units behind centre.
+function pairedOffMotion(type, anim, carry, calm) {
+  const hit = anim.hits[1], u = anim.u, ch = anim.ch;
+  const sweep = -(ch.back || 0) / 1.35;
+  const wind = clamp(-sweep);
+  const jab = anim.trail2?.kind === 'line' || type === 'knuckles' || type === 'monk_gloves';
+  const extend = eased((u - hit + .17) / .16) * (1 - eased((u - hit - .05) / Math.min(.25, .95 - hit)));
+  const drive = extend * (calm ? .78 : 1);
+  const x = -4.3 - carry * 5 * (1 - extend) - 4 * wind
+    + drive * (21 + Math.max(0, ch.reach2 || 0) * .55);
+  // Keep the crossing hand below the main weapon during simultaneous cuts.
+  const y = 7.9 - wind * (calm ? 4 : 9) - drive * (jab ? 5 : 3.3)
+    - (calm ? 0 : 4 * Math.sin(extend * Math.PI));
+  const angle = jab ? .56 * drive : .58 * sweep + (calm ? 0 : ch.whip2 || 0);
+  return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle,
+    raised: extend, recoil: 0, facing: offhandFacing(extend * 1.6) };
+}
+
 /** The arm and pictured item respond to the actual weapon's animation clip. */
 export function heldMotion(id, opts, hand = 'main') {
   const type = weaponTypeOf(id), ch = opts.anim?.ch;
@@ -245,8 +289,8 @@ export function heldMotion(id, opts, hand = 'main') {
     // The far pistol turns independently, starting to aim before its own
     // shot. The sticker passes through edge-on as it turns towards the foe.
     raised = Number.isFinite(since) ? eased((since + 0.2) / 0.2) * (1 - eased((since - 0.08) / 0.2)) : recoil;
-    return { turn: -0.6 + raised * 2 - recoil * 0.18, length: 9 + raised * 4 - recoil * 1.6,
-      angle: -0.28 * (1 - raised) - recoil * 0.3, raised, recoil, facing: raised * 2 - 1 };
+    return { turn: -0.6 + raised * 2.2 - recoil * 0.18, length: 9 + raised * (calm ? 5 : 9) - recoil * 2.5,
+      angle: -0.28 * (1 - raised) - recoil * 0.3, raised, recoil, facing: offhandFacing(raised) };
   }
   if (LAUNCHERS.has(type)) {
     // The trigger hand extends the stock, holds its aim, then kicks back.
@@ -273,14 +317,11 @@ export function heldMotion(id, opts, hand = 'main') {
   }
   const casting = opts.anim?.weapon;
   if (opts.anim?.kind === 'combat') {
-    if (off && DUAL_SWINGS.has(type)) {
-      const sweep = -(ch.back || 0) / 1.35;
-      const aim = ch.strike2 || 0, reach = ch.reach2 || 0;
-      // Wind up outside the shoulder, then cross the body as the second hand strikes.
-      const x = -4.3 - carry * 5 * (1 - aim) + sweep * 4.5 + aim * 5.6 + reach * .5;
-      const y = 7.9 - aim * 5.5 - Math.max(0, -sweep) * 3;
-      return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle: sweep * .56,
-        raised: aim, recoil: 0, facing: 2 * eased((sweep + .04) / .9) - 1 };
+    if (!off && type === 'mace' && opts.jobClass === 'paladin' && opts.anim.id === 'smash_light') {
+      return paladinMaceMotion(opts.anim, carry, calm);
+    }
+    if (off && DUAL_SWINGS.has(type) && Number.isFinite(opts.anim.hits?.[1])) {
+      return pairedOffMotion(type, opts.anim, carry, calm);
     }
     if (type === 'dagger') {
       const aim = (off ? ch.strike2 : ch.strike) || 0;

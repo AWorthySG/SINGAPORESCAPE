@@ -1,4 +1,4 @@
-import { drawGripHand, drawPictureTool, drawTheftGlint } from './heroanim.js';
+import { drawGripHand, drawPictureTool, drawTheftGlint, sleeveColour } from './heroanim.js';
 import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtId, heldArtPoint, heldMotion, hoseNozzlePoint, professionSupportPoint, releasedItem, supportPoint } from './heldWeapons.js';
@@ -56,14 +56,14 @@ function drawShield(ctx, id, { x, y, angle, width }) {
 // The Swordsman's mitten reaches beyond the painted shoulder plate, even
 // at rest. Bend the sleeve out from the rim to the moving grip. The same
 // local points work in the mirrored and rear views, including mid-swing.
-function drawMascotSwordSleeve(ctx, sx, sy, hx, hy, shadow) {
+function drawMascotSleeve(ctx, sx, sy, hx, hy, shadow, sleeve = null) {
   const dx = hx - sx, dy = hy - sy, length = Math.hypot(dx, dy);
   if (length < 1) return;
   const ux = dx / length, uy = dy / length;
   const rim = Math.min(3.6, length * .32);
   const bend = Math.min(4.5, length * .3);
-  const elbowX = sx + dx * .54 - uy * bend;
-  const elbowY = sy + dy * .54 + ux * bend;
+  const elbowX = sx + dx * .54 - uy * bend * (sx < 0 ? -1 : 1);
+  const elbowY = sy + dy * .54 + (sx < 0 ? Math.abs(ux) : ux) * bend;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -73,10 +73,10 @@ function drawMascotSwordSleeve(ctx, sx, sy, hx, hy, shadow) {
   ctx.lineWidth = 6.4;
   ctx.stroke();
   if (!shadow) {
-    ctx.strokeStyle = '#982337';
+    ctx.strokeStyle = sleeve || '#982337';
     ctx.lineWidth = 4.3;
     ctx.stroke();
-    ctx.strokeStyle = '#e94638';
+    ctx.strokeStyle = sleeve ? 'rgba(255,255,255,.22)' : '#e94638';
     ctx.lineWidth = 2.6;
     ctx.stroke();
     // The silver cuff follows the last segment of the arm. Its end sits
@@ -130,7 +130,14 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   const arm = (part, x, y, px, py, supporting = false) => {
     if (mascot) {
       // The mascot's small mittens are painted over the grips.
-      if (part !== 'fist') return false;
+      if (part !== 'fist') {
+        // Keep the hand attached to the shoulder through the overhead lift
+        // and the far hand's cross. Work poses have their own hand tracks.
+        if (!work && (off || sleeveClass === 'paladin')) {
+          drawMascotSleeve(ctx, x, y, px, py, opts.shadow, sleeveColour(sleeveClass));
+        }
+        return false;
+      }
       ctx.fillStyle = mascotLimbPaint(ctx, px, py, 2.85, opts.shadow);
       ctx.strokeStyle = '#22304a'; ctx.lineWidth = 1.1;
       ctx.beginPath();
@@ -208,7 +215,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     closeGrip(shown, off, painted, bx, by, px, py);
   }
   if (mascot && sleeveClass === 'swordsman' && (mainType === 'sword' || mainType === 'parang')) {
-    drawMascotSwordSleeve(ctx, sx, sy, hx, hy, opts.shadow);
+    drawMascotSleeve(ctx, sx, sy, hx, hy, opts.shadow);
   }
   const swordArm = !mascot && sleeveClass === 'swordsman' && drawSwordsmanBladeArm(ctx, main, sx, sy, turn, length, motion.raised);
   const paintedMain = swordArm || arm('arm', sx, sy, hx, hy);

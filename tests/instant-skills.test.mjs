@@ -31,7 +31,9 @@ function instantHit(game, foe, activate) {
   assert.ok(game.player.attackCooldown > 0);
   activate();
   assert.ok(foe.hp < hp, 'damage applies in the activating call');
-  assert.equal(game.player.swing, 0);
+  if (game.jobClass === 'paladin' || game.equipment.isDualWielding() || game.weaponType() === 'claws') {
+    assert.ok(game.player.swing > 0, 'weapon motion plays independently of damage');
+  } else assert.equal(game.player.swing, 0);
   assert.ok(!game.effects.some(e => e.type === 'projectile' || e.type === 'classAttack'));
   const numbers = game.effects.filter(e => e.type === 'hitsplat' && e.entity === foe && e.dmg > 0);
   assert.ok(numbers.length > 0 && numbers.every(e => e._showAt === 0), 'no wait for contact');

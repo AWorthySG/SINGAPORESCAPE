@@ -1371,9 +1371,17 @@ export class Game {
   /** Point the swing at the target's drawn centre, or the centre of an object tile. */
   _swingToward(attacker, target, ability = null) {
     if (attacker === this.player && this._instantSkill) {
-      const dx = target.x - attacker.x;
-      if (dx) { attacker.facing = { dx: Math.sign(dx), dy: 0 }; attacker.noteFacing?.(); }
-      return;
+      // A Paladin can use a skill on every beat. Keep the weapon moving
+      // even when those hits replace every basic swing. A pair shares one
+      // visual clock, including claws, which occupy both hands as one item.
+      if (this.jobClass !== 'paladin' && !this.equipment.isDualWielding() && this.weaponType() !== 'claws') {
+        const dx = target.x - attacker.x;
+        if (dx) { attacker.facing = { dx: Math.sign(dx), dy: 0 }; attacker.noteFacing?.(); }
+        return;
+      }
+      // Play only the equipped weapon pose. Keep instant damage, numbers
+      // and resource use independent of its contact and recovery frames.
+      ability = null;
     }
     const c = attacker.renderCenter();
     const to = target.renderCenter?.() ?? { x: target.x * TILE + TILE / 2, y: target.y * TILE + TILE / 2 };
@@ -1384,7 +1392,8 @@ export class Game {
     // 120-300ms), so each one finishes as the next begins instead of being cut
     // off and restarted mid-lunge (fast attackers looked jittery).
     if (attacker === this.player) {
-      attacker.swingDur = Math.max(120, Math.min(300, this.attackInterval() * COMBAT_BEAT_MS * 0.9));
+      const minPoseMs = this._instantSkill ? 260 : 120;
+      attacker.swingDur = Math.max(minPoseMs, Math.min(300, this.attackInterval() * COMBAT_BEAT_MS * 0.9));
       attacker.attackSerial++;
       attacker.swingAbility = ability;
     }

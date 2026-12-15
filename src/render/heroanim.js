@@ -1149,7 +1149,8 @@ export const DUAL_CLIPS = {
 /** The clip for an attack with this weapon type; `variant` counts attacks, so
  *  dual wielders alternate between their two clips. */
 export function weaponClipId(type, dualWield = false, variant = 0) {
-  const pair = dualWield && DUAL_CLIPS[type];
+  // Gloves can fill either hand in a Monk's pair, including two gloves.
+  const pair = dualWield && DUAL_CLIPS[type === 'monk_gloves' ? 'knuckles' : type];
   if (pair) return pair[variant % pair.length];
   if (type === 'dagger' && variant % 2) return 'dagger_slash';
   return WEAPON_CLIP[type] || 'punch';
@@ -1515,7 +1516,10 @@ export function heroAnimFrame(game, now) {
     const aim = p.swingAim || { target: p.target, facing: p.facing, faceX: p.faceX };
     // At very high attack speeds a single visible motion can carry several
     // hits. Let its weapon make contact before restarting the wind-up.
-    const sameStrike = st.blowAt >= 0 && !st.leftBlow && st.blowAim.target === aim.target && st.blowAim.faceX === aim.faceX
+    // A quick kill may switch targets before the second hand connects.
+    // Finish both contacts when still facing the same way with the same gear.
+    const finishPose = dual || type === 'claws' || jobClass === 'paladin';
+    const sameStrike = st.blowAt >= 0 && !st.leftBlow && (finishPose || st.blowAim.target === aim.target) && st.blowAim.faceX === aim.faceX
       && st.blowWeapon === type && st.blowOffhand === held.offhand && st.blowAbility === p.swingAbility;
     const contact = Math.max(st.firstHitAt, ...st.hitTimes);
     if (!sameStrike || now >= contact + Math.min(CONTACT_SETTLE_MS, st.blowMs * 0.2)) {
@@ -1832,6 +1836,7 @@ const SLEEVE = {
   sorcerer: '#5b3a8c', pistoler: '#2f5a5a', sniper: '#2f5a5a', monk: '#98b892',
   priest: '#fbf6ea', zealot: '#d9482b',
 };
+export const sleeveColour = (jobClass) => SLEEVE[jobClass] || '#C0392B';
 // Where the hand grips each tool's sticker (0..1 across the picture), which
 // way its head points from there, and how big it is drawn. `edge: -1` mirrors
 // the sticker across its handle: the axe sticker's blade sits on the trailing
@@ -2019,7 +2024,7 @@ export const armInFront = (jobClass) => jobClass === 'brawler' || !!SKILL_SHOULD
 export function drawHeroArm(c, anim, side, y = SKILL_ARM_Y, joint = null) {
   const ch = anim.ch, a = joint ? 1 : ch.mix;
   if (!(a > 0.01)) return;
-  const sleeve = joint ? joint[2] : SLEEVE[anim.jobClass] || '#C0392B';
+  const sleeve = joint ? joint[2] : sleeveColour(anim.jobClass);
   const [fx, bx, dy] = SKILL_SHOULDER[anim.jobClass] || [8, -7, 0];
   const front = side === 'front';
   const fitted = anim.jobClass === 'brawler' ? BRAWLER_SHOULDERS[side] : null;
@@ -2045,7 +2050,7 @@ export function drawGripHand(c, jobClass, part, sx, sy, hx, hy, alpha = 1) {
   if (part === 'arm') {
     c.strokeStyle = INK; c.lineWidth = 6.4;
     c.beginPath(); c.moveTo(sx, sy); c.lineTo(hx, hy); c.stroke();
-    c.strokeStyle = SLEEVE[jobClass] || '#C0392B'; c.lineWidth = 4.2;
+    c.strokeStyle = sleeveColour(jobClass); c.lineWidth = 4.2;
     c.beginPath(); c.moveTo(sx, sy); c.lineTo(hx, hy); c.stroke();
   } else {
     c.fillStyle = MITTEN; c.strokeStyle = INK; c.lineWidth = 0.8;
