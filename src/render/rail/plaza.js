@@ -23,16 +23,20 @@ export function planPlaza(world, { station, street }) {
   const colour = paving(street);
   const path = colour === 'garden';
   const edge = path ? 1 : 2;
+  const shop = station.supermarket;
   for (let ty = z.y0; ty <= z.y1; ty++) for (let tx = z.x0; tx <= z.x1; tx++) {
     const i = tx - x, j = ty - y;
-    if (Math.abs(i) > edge && (j < -1 || j > 2)) continue;
+    // Continue the pavement to the shop doors on either side of the road.
+    const frontage = shop && Math.abs(tx - shop.x) <= 1 &&
+      ty >= Math.min(y, shop.y) && ty <= Math.max(y, shop.y + 1);
+    if (!frontage && Math.abs(i) > edge && (j < -1 || j > 2)) continue;
     if (world.zoneAt(tx, ty) !== z || world.objectAt(tx, ty) && (i || j)) continue;
     const t = world.terrainAt(tx, ty);
     if (t !== T.GRASS && t !== T.PATH && t !== T.STONE || world.heightAt?.(tx, ty)) continue;
     let type;
     if (j === 1) type = path ? 'cycle' : i === 0 ? 'crossing' : Math.abs(i) === 1 ? (i < 0 ? 'left' : 'right') : 'road';
     else if (j === 0 || j === 2) type = !path && i === 0 ? (j ? 'lower' : 'upper') : 'walk';
-    else if (Math.abs(i) <= 2 && (j === -1 || j === -2)) type = 'walk';
+    else if (frontage || (Math.abs(i) <= 2 && (j === -1 || j === -2))) type = 'walk';
     else if (i === 0) type = 'footpath';
     if (type) tiles.push({ tx, ty, type });
   }

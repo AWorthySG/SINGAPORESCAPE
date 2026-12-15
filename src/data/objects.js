@@ -19,12 +19,15 @@ import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { alignResourceXp, resourceLevel, spaceResources } from './resourcelevels.js';
 import { WATER_SITES, TACKLE, siteLevel, FISH_CATCH_XP_MULT } from './fishingWaters.js';
 import { FOOD_COUNTERS } from './neighbourhoods.js';
+import { SUPERMARKETS } from './supermarkets.js';
 import { RECLAIM_SITES } from './freeganism.js';
 
 export const OBJECTS = {
   ...Object.fromEntries(Object.entries(FOOD_COUNTERS).map(([chain, [name]]) => [`counter_${chain}`, {
-    name, label: name, type: 'foodcounter', verb: 'Order from', emoji: '🥡', blocking: false,
-    shop: `counter_${chain}`, chain, examine: `The takeaway counter at ${name}.`,
+    name, label: name, type: 'foodcounter', blocking: false, shop: `counter_${chain}`, chain,
+    ...(SUPERMARKETS[chain]
+      ? { verb: 'Shop at', emoji: '🛒', examine: 'Pick up groceries and ingredients for your hawker stall.' }
+      : { verb: 'Order from', emoji: '🥡', examine: `The takeaway counter at ${name}.` }),
   }])),
   seal_cargo_crate: {
     name: 'Twelfth crate', label: 'Twelfth crate', type: 'storyobj', verb: 'Recover', emoji: '📦', blocking: false,

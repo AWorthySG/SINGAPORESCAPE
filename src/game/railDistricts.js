@@ -3,6 +3,7 @@
 import { extendRailCoast } from '../data/worldlayout.js';
 import { MRT_SITES } from '../data/mrtSites.js';
 import { MRT_ROUTES } from '../data/mrtNetwork.js';
+import { SUPERMARKET_BRANCHES } from '../data/supermarkets.js';
 import { RAIL_STATIONS, RAIL_BY_ID } from '../data/transport.js';
 import { TERRAIN } from '../data/world.js';
 import { reachableFrom } from '../data/gatheringLayout.js';
@@ -86,6 +87,32 @@ function openCounter(game, st, z) {
   }
 }
 
+// Leave the crossing and the two landmark plots beside the station open.
+// Fit the whole frontage and a walkable doorstep inside this neighbourhood.
+function openSupermarket(game, st, z) {
+  const branch = SUPERMARKET_BRANCHES[st.id];
+  if (!branch) return;
+  const w = game.world;
+  const free = (x, y) => w.zoneAt(x, y) === z && !w.isBlocked(x, y) && !w.objectAt(x, y)
+    && !w.heightAt(x, y) && !w.boardwalkAt(x, y);
+  for (const dy of [4, 5, -3, 6, -4, 3]) for (const dx of [-4, 4, -5, 5, -3, 3, -6, 6]) {
+    const x = st.x + dx, y = st.y + dy;
+    if (!free(x, y + 1) || game.foodCounters.some(o => Math.abs(o.x - x) < 4 && Math.abs(o.y - y) < 3)) continue;
+    if (game.npcs.some(n => Math.abs(n.spawnX - x) <= 1 && n.spawnY >= y - 2 && n.spawnY <= y + 1)) continue;
+    let clear = true;
+    for (let j = -2; j <= 0 && clear; j++) for (let i = -1; i <= 1; i++) {
+      if (!free(x + i, y + j) || w.terrainAt(x + i, y + j) === TERRAIN.PATH) { clear = false; break; }
+    }
+    if (!clear) continue;
+    const shop = w.addObject('counter_' + branch.chain, x, y, { wasWalkable: true });
+    shop.def = { ...shop.def, name: branch.name, examine: `${branch.name} · ${branch.site}. ${shop.def.examine}` };
+    shop.branch = { ...branch, x, y };
+    st.supermarket = shop.branch;
+    game.foodCounters.push(shop);
+    return;
+  }
+}
+
 function streets(w, stops, districts) {
   function pave(x, y, surface = TERRAIN.PATH) {
     const i = w.idx(x, y);
@@ -156,4 +183,5 @@ export function installRailDistricts(game) {
   w.addRailStations(stations);
   streets(w, stations, districts);
   for (const st of stations) openCounter(game, st, districts.get(st.id));
+  for (const st of stations) openSupermarket(game, st, districts.get(st.id));
 }

@@ -1,6 +1,6 @@
 # Singapore shopfront photo references
 
-These photographs informed the six hand-drawn shops in `src/render/shopfronts.js`. Each miniature combines details from local outlets with an original layout. The game draws the architecture, food and lettering in Canvas. It ships no photos, logos or mascots from these sources.
+These photographs informed the hand-drawn shops in `src/render/shopfronts.js`. Each miniature combines details from local outlets with an original layout. The game draws the architecture, food and lettering in Canvas. It ships no photos, logos or mascots from these sources.
 
 | Shop | Singapore references | Details carried into the illustration |
 | --- | --- | --- |
@@ -10,3 +10,14 @@ These photographs informed the six hand-drawn shops in `src/render/shopfronts.js
 | Old Chang Kee | [MacKenzie Road flagship, The Craver’s Guide](https://thecraversguide.com/old-chang-kee-flagship-store/) and [street kiosk, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Old_Chang_Kee.JPG) | A curry puff over the flagship entrance suggested the crimped pastry crest. The kiosk has a curved roof, yellow awning and a wide glass warmer. |
 | Toast Box | [East Coast Road](https://m.yelp.com/biz/toast-box-singapore-4) and [Marina Bay Sands](https://www.tripadvisor.com/Restaurant_Review-g294265-d14129965-Reviews-Toast_Box-Singapore.html) | Tall glazing, open shelves, pale furniture and ceiling fans give the cafe an airy appearance. The blue-green fascia comes from the Marina Bay Sands outlet. |
 | Mr Bean | [Kampung Admiralty, Makan North](https://makannorth.com/shop/mr-bean-kampung-admiralty-473614) and [People’s Park Centre, HappyCow](https://www.happycow.net/reviews/mr-bean-peoples-park-centre-central-singapore-267741) | Wood slats and high menu screens at Admiralty meet the lime trim, lit counter and display case of the Chinatown kiosk. A soy drink and fresh leaves sit on the roof. |
+
+## Supermarkets
+
+The [Sheng Siong](sheng-siong.md) and [FairPrice, Giant and Cold Storage](other-supermarkets.md) lists document the real branches. A chain shares a drawing across the map and the MRT directory. Game shops are always available. Opening hours, stock and prices in the game are illustrative.
+
+| Supermarket | Reference | Details in the drawing |
+| --- | --- | --- |
+| Sheng Siong | [Makan North](https://makannorth.com/shop/sheng-siong-supermarket-475232) | A blue fascia, a red 24h sign, a fish tank and stacked fruit crates. |
+| FairPrice | [Taman Jurong Shopping Centre](https://visitjurong.com/shop/fairprice-taman-jurong-shopping-centre) | Tall glass doors behind a trolley and hand baskets. |
+| Giant | [Woodlands North Plaza](https://makannorth.com/shop/giant-supermarket-woodlands-north-plaza) | A green entrance with a yellow canopy and bottled water on pallets. |
+| Cold Storage | [Store redesign](https://alvinology.com/2022/02/27/cold-storage-makeover-with-trendier-fresher-look-and-top-value-picks-with-lower-prices-all-year-round/) | Timber framing, striped green shades and a bakery beside the fruit display. |
