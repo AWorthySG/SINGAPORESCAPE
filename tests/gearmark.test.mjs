@@ -200,7 +200,7 @@ test('the bag, bank and shops draw the marks, and the comparison offers a one-ta
   const trade = readFileSync(new URL('../src/ui/tradeui.js', import.meta.url), 'utf8');
   const compare = readFileSync(new URL('../src/ui/gearcompareui.js', import.meta.url), 'utf8');
   assert.match(ui, /this\._invMarkOf = gearMarker\(this\.game\);/, 'the bag takes one marker per draw');
-  assert.match(ui, /cell\.innerHTML = html \+ gearMarkHTML\(mark\);/);
+  assert.match(ui, /html \+= gearMarkHTML\(mark\);/, 'a Bag slot draws its badge (over a kept picture too)');
   assert.match(ui, /\$\{gearMarkHTML\(marker\)\}/, 'item cells (bank, shops) draw the badge');
   assert.match(ui, /\$\{item\.equip \? this\._gearTip\(id, 'main', q\) : ''\}/, 'plain gear in the bank and shops shows its comparison too');
   // A bank row's art is drawn when it scrolls into view and redrawn when its mark changes.

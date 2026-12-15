@@ -39,6 +39,32 @@ export function placeSlots(grid, cells) {
   }
 }
 
+/** A list drawn as a run of markup pieces (the Journal: a heading, one card
+ *  per quest, the extras), kept between redraws. Each piece of `parts` whose
+ *  markup is the same as last time keeps its nodes, with their listeners and
+ *  any opened details; only the pieces that changed are made again, by
+ *  `make(html)` (it returns their nodes), and everything is laid into `box` in
+ *  order with placeSlots. `kept` is the `kept` the previous call returned
+ *  (none: everything is made afresh). Returns that and the `fresh` pieces,
+ *  `{ html, nodes }`, so the caller wires up only what is new. */
+export function patchParts(box, parts, kept, make) {
+  const pool = new Map();
+  for (const part of kept || []) {
+    if (!part.nodes.every((n) => n.parentNode === box)) continue;   // swapped out from elsewhere
+    const same = pool.get(part.html);
+    if (same) same.push(part); else pool.set(part.html, [part]);
+  }
+  const next = [], fresh = [];
+  for (const html of parts) {
+    if (!html) continue;
+    let part = pool.get(html)?.shift();
+    if (!part) fresh.push(part = { html, nodes: make(html) });
+    next.push(part);
+  }
+  placeSlots(box, next.flatMap((part) => part.nodes));
+  return { kept: next, fresh };
+}
+
 // The Bag has square buttons and an unlimited number of rows. Leave three
 // extra rows on each side of the scrollport. Keep native Tab order across
 // gaps by retaining both ends and the enabled neighbours of the focused
@@ -176,8 +202,13 @@ function viewportAt(root) {
   if (view) return view;
   const shelves = new Map(), nearby = new Set(), watching = new Set();
   const observer = new IntersectionObserver((entries) => {
-    for (const { target, isIntersecting } of entries) {
+    for (const { target, isIntersecting, boundingClientRect: box } of entries) {
       if (!watching.has(target)) continue;
+      // A row that is no longer drawn at all (an empty box: its tab hidden,
+      // the panel folded, the window closed) keeps its artwork. Letting it go
+      // there emptied every Bag slot on each tab switch and rebuilt every
+      // icon on the way back. A row scrolled out of view still lets go.
+      if (!isIntersecting && box && !box.width && !box.height) continue;
       if (isIntersecting) nearby.add(target);
       else nearby.delete(target);
       contents.get(target)(isIntersecting || target === root.ownerDocument.activeElement);
