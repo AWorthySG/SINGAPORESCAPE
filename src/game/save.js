@@ -20,7 +20,7 @@ import { SAVE_KEY } from '../config.js';
 import { ACCOUNT_OWNER_KEY, SYNC_KEY } from './accountsave.js';
 import { workerUrl } from '../core/workerUrl.js';
 import { readCheckpoint, forgetCheckpoint } from './saveJournal.js';
-import { STATION_BY_ID } from '../data/transport.js';
+import { RAIL_BY_ID, STATION_BY_ID } from '../data/transport.js';
 import { inArena, GATE_MODS } from './waves.js';
 import { assignLegacyQuality } from './quality.js';
 import { loadCulling } from './culling.js';
@@ -1211,7 +1211,7 @@ function loadFields(game, data) {
   // Older saves have no list: every region already visited counts as greeted,
   // so a returning player isn't shown grand "first visit" cards for home.
   if (game.cine) game.cine.seenRegions = new Set(Array.isArray(data.seenRegions) ? data.seenRegions.filter((r) => typeof r === 'string') : game.zonesVisited);
-  if (Array.isArray(data.stationsFound)) game.stationsFound = new Set(['kampong_glam', ...data.stationsFound.filter((id) => STATION_BY_ID[id])]);
+  if (Array.isArray(data.stationsFound)) game.stationsFound = new Set(['kampong_glam', ...data.stationsFound.filter((id) => Object.hasOwn(STATION_BY_ID, id) || RAIL_BY_ID.has(id))]);
   if (data.kills && typeof data.kills === 'object') game.kills = { ...data.kills };
   if (data.slayer && typeof data.slayer === 'object') {
     game.slayer = {

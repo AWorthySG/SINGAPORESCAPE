@@ -100,7 +100,9 @@ export class WorldEvents {
    *  far above your level. */
   _regions() {
     const cl = this.game.fightLevel();
-    return this.game.world.zones.filter((z) => !z.instance && !z.wilderness && zoneLevel(z) <= cl + 10);
+    // Station plazas have no resident monsters or dedicated gathering sites
+    // for the weekly challenge. Keep events in the original hunting regions.
+    return this.game.world.zones.filter((z) => !z.instance && !z.wilderness && !z.mrt && zoneLevel(z) <= cl + 10);
   }
 
   /** A region for the next event; this week's featured region now and then. */

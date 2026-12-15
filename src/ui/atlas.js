@@ -1,7 +1,9 @@
 import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../data/geography.js';
 import { districtArtwork } from '../data/districtVisuals.js';
 import { trainingBand } from '../data/trainingBands.js';
-import { MRT_FARE, STATION_BY_ID } from '../data/transport.js';
+import { MRT_FARE, MRT_LINES, MRT_STATION_SIGNS, STATION_BY_ID } from '../data/transport.js';
+import { MRT_ROUTES, MRT_CIRCLE_LINK } from '../data/mrtNetwork.js';
+import { MRT_BRANCHES, mrtBadgesHTML } from './mrtDirectory.js';
 import { MapViewport, placeMapLabel } from './mapviewport.js';
 import { clearMapTravelPreview, showMapTravelPreview, showRouteRequest } from './destinationui.js';
 
@@ -50,6 +52,32 @@ export function atlasPoint({ lon, lat }) {
   return { left: 100 * (lon - 103.57) / 0.56, top: 150 * (1.492 - lat) / 0.56 };
 }
 
+// An MRT entrance and the local heritage walk can share a name and still have
+// different arrivals. In particular, keep Tiong Bahru Market and Toa Payoh's
+// dragon playground available alongside their stations.
+export function atlasRailPlaces(world) {
+  return (world?.stations || []).filter(s => s.codes?.length && Number.isFinite(s.lon) && Number.isFinite(s.lat))
+    .map(s => ({ id: 'mrt-' + s.id, stationId: s.id, label: s.name, lon: s.lon, lat: s.lat, rail: s }));
+}
+
+// The lines join real coordinates on the atlas. Travel still resolves the
+// selected station's playable tile, including when it is an interchange.
+function drawRailLines(svg, lines, pins) {
+  svg.replaceChildren();
+  for (const line of lines) {
+    const routes = MRT_BRANCHES[line].map(key => MRT_ROUTES[key]);
+    if (line === 'CC') routes.push(MRT_CIRCLE_LINK);
+    const d = routes.map(ids => {
+      const points = ids.map(id => pins.get('mrt-' + id)).filter(Boolean);
+      return points.length > 1 ? 'M' + points.map(p => p.x + ',' + p.y).join(' L') : '';
+    }).join(' ');
+    const path = document.createElementNS(svg.namespaceURI, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('stroke', MRT_LINES[MRT_BRANCHES[line][0]].colour);
+    svg.appendChild(path);
+  }
+}
+
 export function atlasDestination(place, world) {
   if (townPins[place.id]) {
     const town = world?.heritageTowns?.find((t) => t.id === place.id);
@@ -83,13 +111,17 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
         <div class="atlas-paint">
           <img src="assets/maps/singapore-atlas.webp" alt="" width="1200" height="800" draggable="false" />
           <img class="atlas-relief" src="assets/maps/singapore-atlas-relief.webp" alt="" width="1200" height="800" draggable="false" />
+          <svg class="atlas-rail" width="1200" height="800" aria-hidden="true"></svg>
           <span class="atlas-strait" aria-hidden="true">Singapore Strait</span>
         </div>
         <span class="map-north" aria-hidden="true">N</span>
       </div>
+      <label class="atlas-layer" hidden>MRT lines <select aria-label="Show MRT lines on the atlas"></select></label>
+      <p class="atlas-rail-hint" hidden>Zoom in for more stops or pick one under Destination.</p>
     </div>
     <div class="atlas-destination">
       <label>Destination <select></select></label>
+      <div class="atlas-codes" hidden></div>
       <div class="wm-route-actions">
         <button class="wm-go atlas-go" type="button">Travel here</button>
         <button class="wm-go ride atlas-ride" type="button" hidden></button>
@@ -106,12 +138,17 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     </div>
     <p class="atlas-credit">Coastline adapted from URA’s
       <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view" target="_blank" rel="noopener">Master Plan 2019 Planning Area Boundary (No Sea)</a>,
-      accessed 28 November 2026 under the
+      accessed 28 November 2026. MRT coordinates adapted from URA and LTA via
+      <a href="https://github.com/elliotwutingfeng/singapore_train_station_coordinates" target="_blank" rel="noopener">Wu Tingfeng</a> under the
       <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener">Singapore Open Data Licence</a>.
     </p>`;
   const map = atlas.querySelector('.atlas-map');
   const paint = atlas.querySelector('.atlas-paint');
-  const select = atlas.querySelector('select');
+  const select = atlas.querySelector('.atlas-destination select');
+  const codes = atlas.querySelector('.atlas-codes');
+  const layer = atlas.querySelector('.atlas-layer select');
+  const hint = atlas.querySelector('.atlas-rail-hint');
+  const railMap = atlas.querySelector('.atlas-rail');
   const access = atlas.querySelector('.atlas-access');
   const go = atlas.querySelector('.atlas-go'), ride = atlas.querySelector('.atlas-ride');
   const showTerrain = atlas.querySelector('.atlas-terrain');
@@ -124,15 +161,27 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
   const towns = (game?.world?.heritageTowns || []).filter((t) => townPins[t.id])
     .map(({ id, name, x, y }) => ({ id, label: name, zone: game.world.zoneAt(x, y)?.name, ...townPins[id] }));
   const bands = new Map(game?.world?.zones?.map(z => [z.name, trainingBand(z)]));
-  const placeLabel = p => bands.get(p.zone) ? `${p.label} · Lv ${bands.get(p.zone).label}` : p.label;
-  let place = towns.find((p) => p.label === currentZone)
+  const rail = atlasRailPlaces(game?.world);
+  const byStation = new Map(rail.map(p => [p.stationId, p]));
+  const placeLabel = p => p.rail ? `${p.label} · ${p.rail.codes.join(' ')}`
+    : bands.get(p.zone) ? `${p.label} · Lv ${bands.get(p.zone).label}` : p.label;
+  let landmark = towns.find((p) => p.label === currentZone)
     || GEOGRAPHIC_PLACES.find((p) => p.zone === currentZone || p.label === currentZone || STATION_BY_ID[p.stationId]?.name === currentZone) || ATLAS_PLACES[0];
-  let destination, view;
+  let place = rail.find(p => p.rail.x === game.player?.x && p.rail.y === game.player?.y)
+    || (landmark.label !== currentZone && rail.find(p => p.label === currentZone)) || landmark;
+  let destination, view, byImportance;
   const refreshFavourite = () => favourite.replaceChildren(...(destination && makeFavourite ? [makeFavourite(destination)] : []));
-  for (const p of [...ATLAS_PLACES, ...towns]) {
+  function addPin(p) {
     const pin = document.createElement('button');
     pin.type = 'button';
     pin.className = 'atlas-pin';
+    if (p.rail) {
+      const lines = p.rail.codes.map(c => MRT_LINES[c.slice(0, 2)].colour);
+      const colours = lines.map((c, i) => `${c} ${i / lines.length}turn ${(i + 1) / lines.length}turn`);
+      pin.classList.add('atlas-stop');
+      pin.style.setProperty('--route', lines.length === 1 ? lines[0] : `conic-gradient(${colours.join(',')})`);
+      pin.classList.toggle('atlas-interchange', lines.length > 1);
+    }
     pin.dataset.place = p.id;
     pin.setAttribute('aria-label', placeLabel(p));
     const { left, top } = atlasPoint(p);
@@ -149,18 +198,10 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     map.appendChild(pin);
     pins.set(p.id, { p, pin, label, x: left * ATLAS_WIDTH / 100, y: top * ATLAS_HEIGHT / 100 });
   }
-  for (const [label, places] of [['Singapore locations', ATLAS_PLACES], ['Neighbourhoods', towns], ['Fantasy locations', fantasyPlaces]]) {
-    if (!places.length) continue;
-    const group = document.createElement('optgroup');
-    group.label = label;
-    for (const p of [...places].sort((a, b) => a.label.localeCompare(b.label, 'en-SG'))) {
-      group.appendChild(new Option(placeLabel(p), p.id));
-    }
-    select.appendChild(group);
-  }
-  function choose(next) {
+  function choose(next, fitLine = false) {
     pins.get(place.id)?.pin.setAttribute('aria-pressed', 'false');
     place = next;
+    if (!place.rail) landmark = place;
     pins.get(place.id)?.pin.setAttribute('aria-pressed', 'true');
     select.value = place.id;
     destination = resolveDestination(place);
@@ -168,6 +209,8 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     refreshFavourite();
     go.disabled = showTerrain.disabled = !destination;
     ride.hidden = !destination?.station || !!destination.station.access;
+    codes.innerHTML = destination?.station?.codes ? mrtBadgesHTML(MRT_STATION_SIGNS[destination.station.id]?.badges) : '';
+    codes.hidden = !codes.childElementCount;
     const caution = destination ? travelWarning(destination) : '';
     ride.textContent = `Ride MRT${caution ? ' anyway' : ''} (${MRT_FARE} coins)`;
     ride.classList.toggle('danger', !!caution);
@@ -180,7 +223,8 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     const setting = place.kind === 'fictional' ? 'Fantasy district' : place.realLabel ? `Inspired by ${place.realLabel}` : '';
     const band = bands.get(place.zone);
     const levels = band && (!caution || game.world.zoneAt(destination.x, destination.y)?.wilderness) && `Monsters Lv ${band.label}`;
-    const accessNote = place.workshops ? ['Bank and shops', place.workshops] : [setting, route];
+    const accessNote = place.rail ? [place.rail.preview && 'Future stop · Open in game', place.rail.blurb]
+      : place.workshops ? ['Bank and shops', place.workshops] : [setting, route];
     access.textContent = [levels, ...accessNote].filter(Boolean).join(' · ');
     const detail = ATLAS_INSETS[place.id];
     inset.hidden = !detail;
@@ -190,16 +234,59 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
       inset.classList.toggle('atlas-inset--scene', Boolean(detail.scene));
     }
     const point = pins.get(place.id), frame = view?.frame();
-    if (point && frame && !pinInView(frame, point)) view.centre(point, frame.zoom);
+    if (frame && fitLine) {
+      const x = [...pins.values()].map(p => p.x), y = [...pins.values()].map(p => p.y);
+      const left = Math.min(...x), top = Math.min(...y), right = Math.max(...x), bottom = Math.max(...y);
+      const scale = Math.min((frame.width - 56) / (right - left), (frame.height - 56) / (bottom - top));
+      view.centre({ x: (left + right) / 2, y: (top + bottom) / 2 }, Math.max(1, Math.min(4, scale / frame.fit)));
+    } else if (point && frame && !pinInView(frame, point)) view.centre(point, frame.zoom);
     else view?.refresh();
   }
-  const byImportance = [...pins.values()].sort((a, b) => Number(labelledFirst.has(b.p.id)) - Number(labelledFirst.has(a.p.id)));
+  function changeLayer() {
+    const key = layer.value, line = MRT_BRANCHES[key];
+    const lines = line ? [key] : key ? Object.keys(MRT_BRANCHES) : [];
+    const stops = line ? [...new Set(line.flatMap(k => MRT_ROUTES[k]))].map(id => byStation.get(id)).filter(Boolean) : rail;
+    for (const { pin } of pins.values()) pin.remove();
+    pins.clear();
+    select.replaceChildren();
+    hint.hidden = !key;
+    layer.parentElement.style.setProperty('--rail-colour', line ? MRT_LINES[line[0]].colour : 'var(--mg-petrol)');
+    const groups = key ? [['MRT stations', stops]]
+      : [['Singapore locations', ATLAS_PLACES], ['Neighbourhoods', towns], ['Fantasy locations', fantasyPlaces]];
+    for (const [label, places] of groups) {
+      if (!places.length) continue;
+      const group = document.createElement('optgroup');
+      group.label = label;
+      const order = line ? places : [...places].sort((a, b) => a.label.localeCompare(b.label, 'en-SG'));
+      for (const p of order) {
+        group.appendChild(new Option(placeLabel(p), p.id));
+        if (p.kind !== 'fictional') addPin(p);
+      }
+      select.appendChild(group);
+    }
+    drawRailLines(railMap, lines, pins);
+    const rank = p => p.rail ? p.rail.codes.length : Number(labelledFirst.has(p.id));
+    byImportance = [...pins.values()].sort((a, b) => rank(b.p) - rank(a.p));
+    for (const { pin } of pins.values()) pin.setAttribute('aria-pressed', 'false');
+    const sameStop = byStation.get(place.stationId);
+    choose(key ? (stops.includes(sameStop) ? sameStop : stops[0]) : landmark, !!key);
+  }
   const pinInView = (f, p) => {
     const x = f.left + p.x * f.scale, y = f.top + p.y * f.scale;
     return x >= 8 && x <= f.width - 8 && y >= 8 && y <= f.height - 8;
   };
-  for (const { pin } of pins.values()) pin.setAttribute('aria-pressed', 'false');
-  choose(place);
+  if (rail.length) {
+    layer.parentElement.hidden = false;
+    layer.append(new Option('Landmarks only', ''), new Option('All MRT stations', 'all'));
+    for (const [key, routes] of Object.entries(MRT_BRANCHES)) {
+      if (routes.some(k => MRT_ROUTES[k].some(id => byStation.has(id)))) {
+        layer.appendChild(new Option(MRT_LINES[routes[0]].name, key));
+      }
+    }
+    layer.value = place.rail ? 'all' : '';
+    layer.addEventListener('change', changeLayer);
+  }
+  changeLayer();
   select.addEventListener('change', () => choose(pins.get(select.value)?.p || GEOGRAPHIC_PLACE_BY_ID[select.value]));
   showTerrain.addEventListener('click', () => onTerrain(destination));
   go.addEventListener('click', () => {
@@ -218,18 +305,31 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     draw: (f) => {
       const chosen = pins.get(place.id);
       const order = chosen ? [chosen, ...byImportance.filter((p) => p !== chosen)] : byImportance;
-      const onMap = order.filter((p) => pinInView(f, p));
       const used = [{ left: 0, top: 0, right: 36, bottom: 40 }];
+      // Keep the selected stop and interchanges first. Further stops appear
+      // as they separate on zoom. The picker always includes the whole line.
+      const points = [];
+      for (const p of order) {
+        const sx = f.left + p.x * f.scale, sy = f.top + p.y * f.scale;
+        const show = pinInView(f, p) && (!p.p.rail || !points.some(q => (sx - q.sx) ** 2 + (sy - q.sy) ** 2 < 23 ** 2));
+        if (p.pin.hidden === show) p.pin.hidden = !show;
+        if (show) points.push({ ...p, sx, sy });
+      }
       // Read label sizes before positioning the pins in this frame.
-      for (const p of order) p.pin.hidden = !onMap.includes(p);
-      const points = onMap.map((p) => ({ ...p, sx: f.left + p.x * f.scale, sy: f.top + p.y * f.scale,
-        w: p.label.offsetWidth, h: p.label.offsetHeight }));
+      for (const p of points) {
+        p.w = p.label.offsetWidth;
+        p.h = p.label.offsetHeight;
+      }
       // A neighbouring pin is just as distracting as a neighbouring label.
       for (const { sx, sy } of points) used.push({ left: sx - 6, top: sy - 6, right: sx + 6, bottom: sy + 6 });
       paint.style.transform = `translate3d(${f.left}px, ${f.top}px, 0) scale(${f.scale})`;
+      if (layer.value) railMap.style.strokeWidth = String(2.5 / f.scale);
+      const limit = Math.max(3, Math.floor((f.width * f.height) / 15000));
+      let named = 0;
       for (const p of points) {
         const { sx, sy, w, h } = p;
-        const box = placeMapLabel(used, f, sx, sy, w, h, 9, p.p.side);
+        const box = (!p.p.rail || named < limit) && placeMapLabel(used, f, sx, sy, w, h, 9, p.p.side);
+        if (box) named++;
         const position = box || placeMapLabel([], f, sx, sy, w, h, 9, p.p.side);
         p.pin.style.left = `${sx}px`;
         p.pin.style.top = `${sy}px`;

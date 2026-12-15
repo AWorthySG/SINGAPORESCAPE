@@ -1,0 +1,88 @@
+import './seed.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/game/game.js';
+import { SAVE_KEY } from '../src/config.js';
+import { snapshot, loadGame } from '../src/game/save.js';
+import { MRT_FARE, MRT_STATION_SIGNS, RAIL_STATIONS } from '../src/data/transport.js';
+import { MRT_ROUTES } from '../src/data/mrtNetwork.js';
+import { wayfindingInfo } from '../src/game/wayfinding.js';
+import { regionInfo } from '../src/game/regioninfo.js';
+import { planTravel, MAP_ROUTE_SEARCH_LIMIT } from '../src/game/travel.js';
+
+test('every MRT code and branch leads to one named neighbourhood', () => {
+  const names = new Set(), ids = new Set(), codes = new Set(), stories = new Set();
+  for (const s of RAIL_STATIONS) {
+    assert.ok(!ids.has(s.id) && !names.has(s.name) && !stories.has(s.blurb), s.name);
+    assert.ok(s.blurb && s.theme && s.codes.length);
+    ids.add(s.id);
+    names.add(s.name);
+    stories.add(s.blurb);
+    for (const code of s.codes) {
+      assert.ok(!codes.has(code) && MRT_ROUTES[code.slice(0, 2)].includes(s.id), code);
+      codes.add(code);
+    }
+  }
+  assert.equal(RAIL_STATIONS.filter(s => !s.preview).length, 146);
+  assert.equal(RAIL_STATIONS.filter(s => s.preview).length, 49);
+  for (const [line, last] of Object.entries({ NS: 28, EW: 33, CG: 2, NE: 18, CC: 34, DT: 37, TE: 32,
+    JS: 12, JE: 7, JW: 5, CR: 23, CP: 4, DE: 2 })) {
+    for (let i = 1; i <= last; i++) if (line !== 'NE' || i !== 2) assert.ok(codes.has(line + i), line + i);
+  }
+  assert.ok(codes.has('NS3A') && codes.has('TE22A') && codes.has('JS2A'));
+});
+
+test('all Singapore stops accept rides to distinct, walkable entrances and remember visits', () => {
+  const game = new Game({ layout: 'singapore' });
+  game.chooseClass('rogue');
+  const w = game.world;
+  game.inventory.add('coins', 20000);
+  const places = new Set(), component = w._walkComponent(w.spawnPoint);
+  const issues = [];
+  for (const stop of RAIL_STATIONS) {
+    const { id, codes, name } = stop;
+    const s = w.station(id);
+    assert.ok(s && w.stations.includes(s), id);
+    const obj = w.objectAt(s.x, s.y), z = w.zoneAt(s.x, s.y);
+    if (places.has(w.idx(s.x, s.y)) || w.isBlocked(s.x, s.y) || w._walkComponent(s) !== component ||
+        z?.name !== name || obj?.stationId !== id || obj?.def.type !== 'transport') {
+      issues.push([id, s.x, s.y, z?.name, obj?.objId]);
+    }
+    places.add(w.idx(s.x, s.y));
+    assert.equal(wayfindingInfo(w, obj).station.name, name);
+    assert.deepEqual(MRT_STATION_SIGNS[id].badges.map(b => b.code), codes);
+    assert.ok(game.mrtFromMap(id), id);
+    assert.equal(game.player.x, s.x);
+    assert.equal(game.player.y, s.y);
+    if (!game.stationsFound.has(id) || !game.zonesVisited.has(name)) issues.push(['visit', id]);
+  }
+  assert.deepEqual(issues, []);
+  assert.equal(places.size, 195);
+  assert.equal(w.zones.filter(z => z.mrt).length, 192);
+  assert.equal(new Set(w.stations.map(s => s.id)).size, w.stations.length);
+  for (const id of ['pulau_ubin', 'coney', 'southern_islands']) assert.ok(!w.stations.includes(w.station(id)));
+  for (const [id, name] of [['mayflower', 'Mayflower'], ['ang_mo_kio', 'Ang Mo Kio']]) {
+    const st = w.station(id), info = regionInfo(game, name);
+    assert.deepEqual(info.go, { x: st.x, y: st.y });
+    assert.ok(game.foodCounters.some(o => w.zoneAt(o.x, o.y)?.name === name));
+    const before = game.inventory.count('coins');
+    assert.ok(game.travelTo(id));
+    assert.equal(game.currentZoneName, name);
+    assert.equal(game.inventory.count('coins'), before - MRT_FARE);
+  }
+  const data = JSON.stringify(snapshot(game));
+  game.stationsFound.clear();
+  globalThis.localStorage = { getItem: key => key === SAVE_KEY ? data : null, setItem() {}, removeItem() {} };
+  assert.ok(loadGame(game));
+  for (const s of RAIL_STATIONS) assert.ok(game.stationsFound.has(s.id), s.name);
+  const coins = game.inventory.count('coins');
+  game.inventory.remove('coins', coins);
+  assert.equal(game.travelTo('mayflower'), false);
+  assert.equal(game.currentZoneName, 'Ang Mo Kio');
+  game.inventory.add('coins', coins);
+  for (const target of [w.station('mayflower'), w.station('pulau_ubin'), w.station('celestial_peaks'), w.station('rift_outpost')]) {
+    const trip = planTravel(game, [target], { details: true, maxNodes: MAP_ROUTE_SEARCH_LIMIT });
+    assert.ok(trip, target.name);
+    if (target.access === 'ferry') assert.ok(trip.legs.some(l => l.kind === 'ferry'));
+  }
+});

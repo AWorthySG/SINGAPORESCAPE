@@ -1,4 +1,5 @@
-import { MRT_FARE } from '../data/transport.js';
+import { MRT_FARE, MRT_LINES, MRT_STATION_SIGNS } from '../data/transport.js';
+import { mrtBadgesHTML } from './mrtDirectory.js';
 import { trainingBand } from '../data/trainingBands.js';
 import { zoneLevel } from '../data/world.js';
 import { SKILLS } from '../data/skills.js';
@@ -153,6 +154,13 @@ const tileText = (n) => `${n} tile${n === 1 ? '' : 's'}`;
 const districtAt = (world, m, region = world.zoneAt(m.x, m.y)?.name) => m.f === 'town' ? 'Neighbourhood'
   : heritageTownAt(world, m)?.name || region || 'Open ground';
 const markerName = (m) => m.crossing ? `${m.label} → ${m.crossing.name}` : m.label;
+const lineOf = (code) => MRT_LINES[code.slice(0, 2)];
+const stationBadges = (st) => mrtBadgesHTML(MRT_STATION_SIGNS[st.id]?.badges);
+function stationWords(st) {
+  if (!st?.codes) return '';
+  const codes = [...st.codes, ...(st.aliases || [])];
+  return ['station', ...codes.flatMap(code => [code, code.replace(/(\d)/, ' $1'), lineOf(code)?.name])].join(' ');
+}
 const zonePoint = (z) => ({ x: z.cx ?? Math.floor((z.x0 + z.x1) / 2), y: z.cy ?? Math.floor((z.y0 + z.y1) / 2), label: z.name });
 const searchText = (s) => s.toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 
@@ -217,7 +225,9 @@ function markerRequirements(game, m, access, terms = []) {
  *  and depleted nodes on each search. Keep the original target for routing. */
 export function createTerrainSearch(game, markers = terrainMarkers(game)) {
   const { world } = game;
-  const areas = [...world.zones, ...(world.resourceZones || []), ...(world.groves || [])].filter((z) => !z.instance).map(zonePoint);
+  // Station districts already have a marker with a ride action. Avoid also
+  // offering the same location as an unmarked patch of ground.
+  const areas = [...world.zones, ...(world.resourceZones || []), ...(world.groves || [])].filter((z) => !z.instance && !z.mrt).map(zonePoint);
   const index = [...Object.values(markers).flat(), ...areas].map((marker) => {
     const region = world.zoneAt(marker.x, marker.y)?.name || '';
     const district = districtAt(world, marker, region), d = marker.obj?.def;
@@ -226,7 +236,7 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
     const gardening = d?.type === 'farm' ? 'farms farming seed plots' : d?.type === 'garden' ? 'gardens farming shared beds' : '';
     const reclaim = d?.type === 'reclaim' ? reclaimTags[d.variant] : '';
     const words = ' ' + searchText([markerName(marker), marker.f, category, markerStyle[marker.f]?.keywords, district, region === district ? '' : region, skillNames[d?.skill], gardening, reclaim, d?.water,
-      ...items.map((id) => ITEMS[id].name)].join(' '));
+      stationWords(marker.station), ...items.map((id) => ITEMS[id].name)].join(' '));
     return { marker, district, words, items };
   });
   return (query) => {
@@ -242,8 +252,15 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
       matches.push({ marker, district, items, distance: distanceTo(game.player, marker), ...markerRequirements(game, marker, access, terms) });
     }
     // A place name should lead to the open square before shops inside it.
-    const namedTown = (m) => m.f === 'town' && searchText(m.label) === text;
-    return matches.sort((a, b) => Number(namedTown(b.marker)) - Number(namedTown(a.marker))
+    const stationName = text.replace(/\b(mrt|station)\b/g, '').trim();
+    const code = stationName.replaceAll(' ', '').toUpperCase();
+    const exact = (m) => {
+      if (m.f === 'town' && searchText(m.label) === text) return 2;
+      if (!m.station) return 0;
+      // A code such as TE1 is also a prefix of TE10 through TE19.
+      return Number(m.station.codes?.includes(code) || m.station.aliases?.includes(code) || searchText(m.station.name) === stationName);
+    };
+    return matches.sort((a, b) => exact(b.marker) - exact(a.marker)
       || Number(a.unavailable) - Number(b.unavailable) || a.distance - b.distance);
   };
 }
@@ -256,8 +273,8 @@ export function mountMapSearch(header, game, onChoose, markers) {
   const input = document.createElement('input');
   input.type = 'search';
   input.className = 'wm-search';
-  input.placeholder = 'Search map';
-  input.setAttribute('aria-label', 'Search all resources, districts, neighbourhoods and landmarks');
+  input.placeholder = 'Search map or MRT code';
+  input.setAttribute('aria-label', 'Search resources, districts, stations, MRT codes and landmarks');
   input.autocomplete = 'off';
   input.spellcheck = false;
   const panel = document.createElement('div');
@@ -314,9 +331,10 @@ export function mountMapSearch(header, game, onChoose, markers) {
         copy.appendChild(el);
       };
       line(m.f === 'landmark' ? `⚑ ${m.label}` : m.obj?.def?.name || markerName(m), 'wm-result-name');
+      if (m.station?.codes) copy.insertAdjacentHTML('beforeend', stationBadges(m.station));
       const danger = mapTravelWarning(game, m);
       const band = trainingBand(game.world.zoneAt(m.x, m.y));
-      line([district, band && !m.boss && !danger && `Monsters Lv ${band.label}`, tileText(distance)].filter(Boolean).join(' · '));
+      line([district !== m.station?.name && district, m.station?.preview && 'Future stop', band && !m.boss && !danger && `Monsters Lv ${band.label}`, tileText(distance)].filter(Boolean).join(' · '));
       if (needs) line(needs, unavailable ? 'wm-result-warning' : 'wm-result-skill');
       if (blocked) line(blocked, 'wm-result-warning');
       if (danger) line(danger, 'wm-result-warning');
@@ -391,8 +409,9 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   const [primary, secondary] = map.querySelectorAll('.wm-filters .wm-chips');
   const choose = map.querySelector('select'), info = map.querySelector('.wm-info');
   const markers = terrainMarkers(game);
+  const rail = markers.mrt.filter(m => m.station.codes).sort((a, b) => b.station.codes.length - a.station.codes.length);
   const priority = (z) => z.name === game.currentZoneName ? 2 : Number(OVERVIEW_ZONES.has(z.name));
-  const zones = [...world.zones].sort((a, b) => priority(b) - priority(a))
+  const zones = world.zones.filter(z => !z.mrt).sort((a, b) => priority(b) - priority(a))
     .map(z => ({ point: zonePoint(z), band: trainingBand(z), wilderness: z.wilderness }));
   const localAreas = [...(world.resourceZones || []), ...(world.groves || [])];
   let sel = selected, visible, choices, view;
@@ -417,6 +436,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     const heading = document.createElement('strong');
     heading.textContent = sel.obj?.def?.name || sel.label || world.zoneAt(sel.x, sel.y)?.name || 'Selected location';
     info.appendChild(heading);
+    if (sel.station?.codes) info.insertAdjacentHTML('beforeend', stationBadges(sel.station));
     if (sel.f === 'landmark') {
       const pin = document.createElement('p');
       pin.className = 'wm-personal-pin';
@@ -428,7 +448,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     const caution = mapTravelWarning(game, sel);
     const region = world.zoneAt(sel.x, sel.y), band = trainingBand(region);
     const district = districtAt(world, sel, region?.name);
-    detail.textContent = [district !== heading.textContent && district,
+    detail.textContent = [district !== heading.textContent && district !== sel.station?.name && district,
+      sel.station?.preview && 'Future stop · Open in game', sel.station?.blurb,
       sel.f === 'training' && `Training for fight level ${game.fightLevel()}`,
       band && !sel.boss && (!caution || region.wilderness) && `Monsters Lv ${band.label}`,
       `${tileText(dist)} away`, sel.crossing && `Boards for ${sel.crossing.name}`].filter(Boolean).join(' · ');
@@ -522,7 +543,9 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
 
   function updateFilters() {
     const fair = (m) => m.f !== 'boss' || !filters.has('bossfit') || m.fit !== 'hard';
-    visible = FILTERS.flatMap((f) => filters.has(f.id) ? markers[f.id].filter(fair) : []);
+    // Give shops, bosses and ferry landings their usual space before fitting
+    // the much denser network of colour-coded station marks around them.
+    visible = FILTERS.flatMap((f) => filters.has(f.id) ? markers[f.id].filter(m => fair(m) && !m.station?.codes) : []);
     choices = [];
     choose.replaceChildren(new Option('Choose a landmark', ''));
     for (const [pins, name] of [[markers.landmark, 'My landmarks'], [markers.town, 'Neighbourhoods']]) {
@@ -541,7 +564,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       group.label = f.badge ? f.name : `Nearby · ${f.name}`;
       const listed = f.badge ? markers[f.id].filter(fair) : [...markers[f.id]].sort((a, b) => distanceTo(player, a) - distanceTo(player, b)).slice(0, 16);
       for (const m of [...listed].sort((a, b) => a.label.localeCompare(b.label))) {
-        const label = m.f === 'monument' ? `${m.label} · ${districtAt(world, m)}` : markerName(m);
+        const label = m.station?.codes ? `${m.label} · ${m.station.codes.join(' ')}`
+          : m.f === 'monument' ? `${m.label} · ${districtAt(world, m)}` : markerName(m);
         group.appendChild(new Option(label, String(choices.length)));
         choices.push(m);
       }
@@ -780,6 +804,28 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
         c.globalAlpha = 1;
       }
       hits.push({ x, y, marker: m });
+    }
+
+    if (filters.has('mrt')) {
+      const names = [];
+      for (const m of rail) {
+        const codes = m.station.codes, x = X(m.x), y = Y(m.y);
+        if (!inside(x, y, 7) || (f.zoom < 1.35 && codes.length === 1)) continue;
+        if (used.some(p => x + 6 > p.left && x - 6 < p.right && y + 6 > p.top && y - 6 < p.bottom)) continue;
+        if (hits.some(hit => Math.hypot(hit.x - x, hit.y - y) < (f.zoom < 1.35 ? 24 : 16))) continue;
+        // Split an interchange ring into its lines, leaving the middle clear.
+        c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2);
+        c.fillStyle = '#fffaf0'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke();
+        const arc = Math.PI * 2 / codes.length;
+        codes.forEach((code, i) => {
+          c.beginPath(); c.arc(x, y, 4, i * arc, (i + 1) * arc);
+          c.strokeStyle = lineOf(code)?.colour || INK; c.lineWidth = 3; c.stroke();
+        });
+        hits.push({ x, y, marker: m });
+        used.push({ left: x - 6, top: y - 6, right: x + 6, bottom: y + 6 });
+        if (f.zoom >= 2 && sel?.station !== m.station) names.push(m);
+      }
+      for (const m of names) label(m, INK, '#fffaf0ef', 11, 10);
     }
 
     for (const [i, stop] of (game.tripStops || []).entries()) {

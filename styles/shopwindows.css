@@ -1152,7 +1152,7 @@
 #game-root #modal-window #modal-body:has(> .hk-day) .hk-chart { border-width: 1.5px; border-radius: 14px; background: var(--sw-paper); }
 
 /* ---------- The MRT list (ui.js openTransport) ---------- */
-/* "Tap your EZ-link card" and the fare in the petrol banner, the train on a cream tile. */
+/* Station, fare and visit count in the petrol banner, the train on a cream tile. */
 #game-root #modal-window .feature-intro:has(~ .mrt-list) {
   gap: 14px;
   margin: 0 0 12px;
@@ -1167,7 +1167,90 @@
 #game-root #modal-window .feature-intro:has(~ .mrt-list) > .feature-intro-art { max-width: none; height: var(--sw-tile); }
 #game-root #modal-window .feature-intro:has(~ .mrt-list) b { display: block; color: var(--sw-paper); font: 900 var(--fs-lg) / 1.2 var(--font); }
 
+/* Every branch is under its main line. A short coloured stripe leaves
+   the route codes readable on both the light and selected backgrounds. */
+#game-root #modal-window .mrt-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 8px;
+  padding-block: 3px 9px;
+  container-type: inline-size;
+}
+#game-root #modal-window .mrt-controls .mrt-search {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 38px 8px;
+  background: var(--sw-paper) url('../assets/icons/ui-search.webp') 8px center / 24px no-repeat;
+  font: 800 max(16px, var(--fs-xs)) / 1.2 var(--font);
+}
+#game-root #modal-window .mrt-controls button {
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-paper);
+  box-shadow: var(--sw-lift);
+  color: var(--sw-ink);
+  font: 900 var(--fs-xs) / 1.15 var(--font);
+}
+#game-root #modal-window .mrt-lines {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+@container (min-width: 540px) {
+  #game-root #modal-window .mrt-lines { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
+#game-root #modal-window .mrt-lines button {
+  position: relative;
+  border-radius: 12px;
+  padding-inline: 2px;
+}
+#game-root #modal-window .mrt-lines .mrt-line { padding-bottom: 10px; }
+#game-root #modal-window .mrt-lines .mrt-line::after {
+  content: "";
+  position: absolute;
+  inset: auto 16% 5px;
+  height: 5px;
+  background: var(--rail);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--sw-paper);
+}
+#game-root #modal-window .mrt-controls button[aria-pressed="true"] {
+  background: var(--sw-petrol);
+  color: var(--sw-paper);
+  box-shadow: 0 2px 0 var(--sw-ink);
+}
+#game-root #modal-window .mrt-count {
+  grid-column: 1 / -1;
+  font: 900 var(--fs-xs) / 1.3 var(--font);
+  color: var(--sw-petrol);
+}
+#game-root #modal-window .mrt-visited { color: var(--sw-petrol); }
+#game-root #modal-window .mrt-preview {
+  display: inline-block;
+  background: var(--sw-gold-soft);
+  color: var(--sw-ink);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font: 900 12px / 1.25 var(--font);
+}
+#game-root #modal-window .mrt-more:not([hidden]) { display: block; min-height: 44px; margin: 12px auto 0; }
+#game-root #modal-window .mrt-more[hidden] { display: none; }
+#game-root #modal-window .mrt-list .mrt-badges { max-width: 40%; }
+#game-root #modal-window .mrt-list.mrt-short .mrt-destination small { white-space: normal; }
+#game-root #modal-window .mrt-list .mrt-row .mrt-service { max-width: 38%; white-space: normal; }
+#game-root #modal-window .wm-view-switch .wm-mrt { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+@media (max-width: 420px) {
+  #game-root #modal-window .wm-mrt img { display: none; }
+  #game-root #modal-window .mrt-controls .mrt-search { background-image: none; padding-inline-start: 10px; }
+}
+
 /* Match the real station codes on the world sign and its inspection sheet. */
+.mrt-code.mrt-planned { border-style: dashed; }
 .mrt-sign-name, .mrt-badges { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .mrt-sign-name { gap: 5px 8px; }
 .mrt-code {

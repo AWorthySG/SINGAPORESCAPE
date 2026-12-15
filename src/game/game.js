@@ -34,6 +34,7 @@ import { installTrainingSites } from './trainingSites.js';
 import { installTownResidents, spaceTownResidents } from './townResidents.js';
 import { installHomecoming } from './homecoming.js';
 import { installRegionalHunts } from './regionalHunts.js';
+import { installRailDistricts } from './railDistricts.js';
 import { installFieldEncounters } from './fieldEncounters.js';
 import { finishPlacements, recordPlacements, replayPlacements } from './bakedPlacements.js';
 import { canInhabit, nearWater, waterRange } from './habitats.js';
@@ -679,7 +680,7 @@ export class Game extends GameFields {
     this.totalKills = 0;
     this.bossKills = 0;
     this.zonesVisited = new Set();
-    this.stationsFound = new Set(['kampong_glam']);   // MRT stations you can ride to from the world map
+    this.stationsFound = new Set(['kampong_glam']);   // Visits are saved. All stations accept rides from the outset.
     this.learning = new Learning();   // Wisdom, topic mastery, Codex cards and titles
     this.waves = new Waves(this);     // the Endless Gate: a run of monster waves, and your best wave
     this.collection = new Collection(this);   // the Collection log: every source's unique drops (collection.js)
@@ -934,6 +935,7 @@ export class Game extends GameFields {
     reduceMonsterDensity(this);
     installMonsoonTrades(this);
     installRegionalHunts(this, { parade: true });
+    if (isGeographic) installRailDistricts(this);
     installRegionalLevels(this);
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);
@@ -5682,7 +5684,16 @@ export class Game extends GameFields {
     const name = z ? z.name : 'Singapore';
     const wild = !!(z && z.wilderness);
     const lvl = this.wildernessLevel();   // same level the XP bonus uses
-    if (z && !z.instance && !this.zonesVisited.has(name)) { this.zonesVisited.add(name); this.checkAchievements(); }
+    const stationId = z?.stationId || this.world.objectAt(this.player.x, this.player.y)?.stationId;
+    const firstStop = stationId && !this.stationsFound.has(stationId);
+    if (firstStop) {
+      this.stationsFound.add(stationId);
+      this.saveSoon = true;
+    }
+    if (z && !z.instance && !this.zonesVisited.has(name)) {
+      this.zonesVisited.add(name);
+      this.checkAchievements();
+    } else if (firstStop) this.checkAchievements();
     if (name !== this.currentZoneName) {
       // Back over a border you crossed a moment ago isn't news: auto gather's
       // traps either side of one told you the two regions' names 260 times in

@@ -5,6 +5,7 @@ import { FOREST_VIEWS } from './forestViews.js';
 import { COAST_VIEWS } from './coastViews.js';
 import { ESTATE_VIEWS } from './estateViews.js';
 import { HOUSING } from './housing.js';
+import { stationViews } from './mrtViews.js';
 
 export const DISTRICT_VIEWS = { ...CITY_VIEWS, ...FOREST_VIEWS, ...COAST_VIEWS };
 
@@ -97,10 +98,15 @@ export function placeNeighbourhoods(world, existing) {
         for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
           if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
           const x = a.x + i, y = a.y + j;
-          if (!world.inBounds(x, y) || (world.zoneAt(x, y)?.name ?? null) !== district || !free(x, y, span, above)) continue;
+          if (!world.inBounds(x, y)) continue;
+          const zone = world.zoneAt(x, y);
+          // The old residential courtyards also span newly named rail districts.
+          if (district ? zone?.name !== district : zone && !zone.mrt) continue;
+          if (!free(x, y, span, above)) continue;
           reserve(x, y, span, above, 1);
-          placed.push({ x, y, design, district, def: stand, foot: 14, span, above: above + 1, scale: size });
-          return;
+          const prop = { x, y, design, district: zone?.name ?? null, def: stand, foot: 14, span, above: above + 1, scale: size };
+          placed.push(prop);
+          return prop;
         }
       }
     }
@@ -119,9 +125,22 @@ export function placeNeighbourhoods(world, existing) {
   if (world.layout === 'singapore') for (const [x, y, ...row] of ESTATES) {
     for (let i = 0; i < row.length; i++) {
       const [dx, dy] = offsets[i];
-      const count = placed.length;
-      add(designs[row[i]], null, [{ x: x + dx, y: y + dy }], 4, i < 3 ? 1.2 : .96);
-      if (placed.length > count) placed[count].court = { x, y };
+      const home = add(designs[row[i]], null, [{ x: x + dx, y: y + dy }], 4, i < 3 ? 1.2 : .96);
+      if (home) home.court = { x, y };
+    }
+  }
+  // Keep the existing streets in place. Look along the arrival path first,
+  // then try the far side of the square if trees or an older facade fill it.
+  for (const station of world.stations || []) {
+    const { x, y, name } = station;
+    if (!station.codes || !world.zoneAt(x, y)?.mrt) continue;
+    const [landmark, frontage] = stationViews(station);
+    const sides = [{ x: x - 5, y }, { x: x + 5, y }];
+    const focus = add(landmark, name, sides, 2, 1.06, true)
+      || add(landmark, name, [{ x: x - 3, y: y + 5 }, { x: x + 3, y: y + 5 }], 2, .98, true);
+    if (focus) {
+      focus.stationId = station.id;
+      add(frontage, name, [sides[focus.x < x ? 1 : 0]], 2, 1.14);
     }
   }
   return placed;
@@ -138,7 +157,9 @@ export function estatePaths(world, places) {
     const { tiles } = courts.get(id);
     function tile(tx, ty, mask) {
       const t = world.terrainAt(tx, ty);
-      if ((t !== T.GRASS && t !== T.DARKGRASS) || world.zoneAt(tx, ty) || world.objectAt(tx, ty)) return;
+      if (t !== T.GRASS && t !== T.DARKGRASS) return;
+      const zone = world.zoneAt(tx, ty);
+      if ((zone && !zone.mrt) || world.objectAt(tx, ty)) return;
       const k = world.idx(tx, ty);
       const old = tiles.get(k);
       if (old) old.mask |= mask;

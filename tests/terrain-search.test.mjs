@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OBJECTS } from '../src/data/objects.js';
 import { NPCS } from '../src/data/npcs.js';
+import { MRT_NETWORK } from '../src/data/mrtNetwork.js';
 import { Game } from '../src/game/game.js';
 import { bestSpotsFor } from '../src/game/skillguide.js';
 import { createTerrainSearch, mapTrainingTarget, mapTravelWarning } from '../src/ui/terrainmap.js';
@@ -111,6 +112,19 @@ test('search keeps crossing destinations, station actions and district warnings 
   assert.ok(find('changi coast').some(({ marker }) => marker.label === 'Changi Coast'));
   const [workshop] = find('wilderness smithing');
   assert.equal(mapTravelWarning(game, workshop.marker), 'Wilderness');
+});
+
+test('the map finds MRT districts, interchange codes and old signs without duplicate zone results', () => {
+  const game = mapGame([]);
+  // Put prefix matches such as TE10 closer to the player than TE1.
+  game.world.stations = MRT_NETWORK.map(s => ({ ...s, x: s.id === 'woodlands_north' ? 30 : 10, y: 6 }));
+  game.world.zones.push({ name: 'Mayflower', x0: 10, x1: 12, y0: 4, y1: 6, mrt: true });
+  const find = createTerrainSearch(game);
+  for (const [query, id] of [['TE1', 'woodlands_north'], ['te 6', 'mayflower'], ['NS16', 'ang_mo_kio'], ['CR11', 'ang_mo_kio'],
+    ['Ang Mo Kio MRT', 'ang_mo_kio'], ['AMK', 'ang_mo_kio'], ['CE1', 'bayfront'], ['CE2', 'marina_bay']]) {
+    assert.equal(find(query)[0]?.marker.station?.id, id, query);
+  }
+  assert.deepEqual(find('Mayflower').map(r => r.marker.station?.id), ['mayflower']);
 });
 
 test('Find training previews a real spawn in the recommended region without starting travel', () => {

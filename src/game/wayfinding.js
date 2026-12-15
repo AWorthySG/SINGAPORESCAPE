@@ -52,10 +52,11 @@ export function wayfindingInfo(world, obj) {
     info = { kind: 'ferry', label: `${compactPlace(name)} ferry`, title: 'Ferry departure', rows: [{ name, bearing: '', kind: 'ferry' }] };
   } else if (type === 'transport') {
     const stop = world.stations?.find(s => s.x === obj.x && s.y === obj.y);
-    const station = MRT_STATION_SIGNS[stop?.id];
+    const station = stop?.localLink && stop.id !== 'sentosa' ? null : MRT_STATION_SIGNS[stop?.id];
     const name = station?.name || stop?.name || world.zoneAt?.(obj.x, obj.y)?.name || 'MRT station';
-    const label = station?.name || (stop ? `${compactPlace(name)} MRT` : 'MRT');
-    info = { kind: 'mrt', station, label, title: 'MRT station', rows: [{ name, bearing: '', kind: 'mrt' }] };
+    const label = station?.name || (stop ? compactPlace(name) + (stop.localLink ? ' link' : ' MRT') : 'MRT');
+    info = { kind: 'mrt', station, label, title: stop?.localLink ? 'Local connection' : 'MRT station',
+      rows: [{ name, bearing: stop?.blurb || '', kind: 'mrt' }] };
   } else if (obj.sign) {
     const rows = obj.sign.trim().split(/\s*·\s*|(?<=[↑↗→↘↓↙←↖])\s{2,}/u).filter(Boolean).map(signRow);
     if (!rows.length) return null;
