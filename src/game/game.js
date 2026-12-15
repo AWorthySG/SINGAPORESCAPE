@@ -7962,8 +7962,8 @@ export class Game {
     // the way, was most of a ranged fighter's walking). Melee is unchanged.
     const holds = this._holdsGround();
     const p = this.player;
-    // stop() still lands the current step. Judge reach and route length
-    // from the same tile so a zero-step approach is a shot, not a failure.
+    // Judge reach and route length from the same tile. A target already
+    // in reach needs no path and should never enter the unreachable list.
     const origin = this.playerTile();
     const reach = Math.max(1, range);
     const inReach = n => chebyshev(origin.x, origin.y, n.x, n.y) <= reach;

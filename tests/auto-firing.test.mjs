@@ -110,7 +110,7 @@ test('a chosen species still warrants a walk past an idle, unrelated target', t 
   assert.ok(trace.shots.every(n => n === chosen));
 });
 
-test('a committed step into firing range does not mark the target unreachable', t => {
+test('a walk already heading into firing range does not mark the target unreachable', t => {
   const g = lane(t, 'ranger'), p = g.player;
   const foe = target(g, g.attackRange() + 1);
   const trace = observe(g);
@@ -148,9 +148,12 @@ test('a locked target stays selected even after leaving firing range', t => {
   g.worldSelection = { locked: true };
   g.selectedWorldTarget = () => ({ ref: locked });
   g.attackNpc(locked);
+  const trace = observe(g), startX = p.x;
   locked.x = locked.tx = p.x + g.attackRange() + 1;
   g._keepChasing();
   g._autoBattleTick();
   assert.equal(p.action?.npc, locked);
-  assert.equal(p.tx, p.x + 1);
+  trace.advance(4);
+  assert.equal(p.x, startX + 1);
+  assert.equal(trace.shots[0], locked);
 });
