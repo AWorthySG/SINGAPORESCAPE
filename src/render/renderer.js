@@ -1228,8 +1228,8 @@ export class Renderer {
     // Automatic's flat step (phonePerformance.js) draws like Low: no WebGL
     // sprite or spark batches (each costs a copy back to this canvas) and the
     // plain day and night wash for the light pass.
-    const lean = autoLean(game);
-    const accelerated = island && !game.desktopEco && game.graphicsProfile !== 'battery' && !lean;
+    const leanFrame = autoLean(game);
+    const accelerated = island && !game.desktopEco && game.graphicsProfile !== 'battery' && !leanFrame;
     const sprites = accelerated
       ? this.island.beginSprites?.(ctx, near.length >= 6 || drawables.length >= 24 || game.particles?.length >= 24) : null;
     queue.paint(firstScenery, endScenery, this._sceneryBox.orderDirty, ctx, pj, oy, sprites, this._rimSeen?.size || 0);
@@ -1254,7 +1254,7 @@ export class Renderer {
     const mood = this.atmos.crisp(this.atmos.mood, dayPhase, wx.gloom);
     const effects = accelerated && !game.lowFx ? this.island.effects : null;
     this.island.effects?.begin(!!(effects && game.experimentalWebGPU));
-    if (game.lowFx || lean || !this.lights.ok || !this.lights.draw(ctx, game, mood, night, wx, ox, oy, vw, vh, timeMs, pj, look, effects, lightBosses)) this._drawDayNight(svw, svh, night, dayPhase, mood, look, wx);
+    if (game.lowFx || leanFrame || !this.lights.ok || !this.lights.draw(ctx, game, mood, night, wx, ox, oy, vw, vh, timeMs, pj, look, effects, lightBosses)) this._drawDayNight(svw, svh, night, dayPhase, mood, look, wx);
     else if (!game.fxTrim) this.cosy.draw(ctx, game, this.lights, night, ox, oy, vw, vh, timeMs, pj, wx, look);
     this.weather.drawAir(ctx, fox, foy, svw, svh, timeMs, fdt, trim || battle, sprites, effects);
     // Frames running slow (governor.js) also skip these two full-screen layers:
