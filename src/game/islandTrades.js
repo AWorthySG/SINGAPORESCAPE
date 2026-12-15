@@ -38,10 +38,10 @@ function placeIslandSites(world, groups, phase = 'islandTrades') {
     const at = step.pick(() => findSpot(id, sx, sy, spaced));
     return at === null ? undefined : world.addObject(id, at % width, Math.floor(at / width), { wasWalkable: true });
   };
-  const findSpot = (id, sx, sy, spaced) => {
+  const findSpot = (id, sx, sy, spaced, forest = false) => {
     const at = world.authoredTile({ x: sx, y: sy });
     const zone = world.zoneAt(at.x, at.y);
-    const def = OBJECTS[id], room = def.type === 'rock' || spaced ? 2 : 1;
+    const def = OBJECTS[id], room = forest ? 1 : def.type === 'rock' || spaced ? 2 : 1;
     const publicSite = def.type === 'islandworkshop' || def.type === 'garden';
     const checkReach = geographic || phase === 'harvestExpansion' || id === 'essence_crystal' || publicSite;
     // The old map has fewer free spots around a town. Follow the edge of
@@ -63,7 +63,8 @@ function placeIslandSites(world, groups, phase = 'islandTrades') {
         if ((spaced || def.blocking) && (terrain === TERRAIN.PATH || terrain === TERRAIN.WOOD || terrain === TERRAIN.WATER)) continue;
         if (def.blocking && checkReach && !keepsLane(x, y, width, canWalk)) continue;
         // Leave enough room to see and click neighbouring work sites.
-        if (spaced && world.objectsIn(x - 2, y - 2, x + 2, y + 2).some((o) => o.def.skill || gatheringSource(o.def))) continue;
+        if (spaced && world.objectsIn(x - 2, y - 2, x + 2, y + 2).some((o) =>
+          (o.def.skill || gatheringSource(o.def)) && !(forest && o.wild && o.def.type === 'tree'))) continue;
         const standing = approaches.filter(([dx, dy]) => {
           const nx = x + dx, ny = y + dy;
           return !world.isBlocked(nx, ny) && (!checkReach || reach[world.idx(nx, ny)])
@@ -73,6 +74,9 @@ function placeIslandSites(world, groups, phase = 'islandTrades') {
         return i;
       }
     }
+    // On the old island, Mandai's extra trees can fill every wide clearing.
+    // Keep the trees and the protected approach, allowing a forest edge.
+    if (!forest && phase === 'harvestExpansion' && !geographic) return findSpot(id, sx, sy, spaced, true);
     return null;
   };
   for (const { objId, sites, id, name } of groups) {

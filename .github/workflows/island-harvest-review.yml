@@ -23,3 +23,28 @@ jobs:
         with:
           node-version: 22
       - run: node --test ${{ matrix.scope }}
+      - if: failure() && matrix.scope == 'tests/island-harvest.test.mjs'
+        run: |
+          node --input-type=module <<'NODE'
+          import './tests/seed.mjs';
+          import { Game } from './src/game/game.js';
+          import { getObject } from './src/data/objects.js';
+          import { WILDLIFE, WILDLIFE_BOSSES } from './src/data/wildlife.js';
+          import { reachableFrom, spawnDanger, gatheringFits, gatheringSource } from './src/data/gatheringLayout.js';
+          const {world:w,npcs} = new Game({layout:'legacy'});
+          for (const b of [...WILDLIFE,...WILDLIFE_BOSSES].filter(b=>b.expansion)) {
+            const id=b.id||b.family;
+            console.log('band '+id, npcs.filter(n=>n.npcId===id||n.npcId==='wildform_'+id).length)
+          }
+          const zone=w.zoneAt(462,234),def=getObject('rhodonite_seam');
+          const danger=spawnDanger(w.width,w.mapHeight,w.npcSpawns);
+          const reach=reachableFrom(w.width,w.mapHeight,[w.spawnPoint,...w.stations,...w.ferryLinks.flatMap(({from,to})=>[from,to])],i=>!w.baseBlocked[i]&&!danger[i]);
+          let stats=[0,0,0,0,0,0];
+          for(let y=zone.y0;y<=zone.y1;y++)for(let x=zone.x0;x<=zone.x1;x++){
+            const i=w.idx(x,y);stats[0]++; if(w.isBlocked(x,y)||w.objectAt(x,y))continue;
+            stats[1]++;if(danger[i])continue;stats[2]++;if(!reach[i])continue;
+            stats[3]++;if(w.objectsIn(x-1,y-1,x+1,y+1).some(o=>!o.wild&&(o.def.skill||gatheringSource(o.def))))continue;
+            stats[4]++;if(w.objectsIn(x-2,y-2,x+2,y+2).some(o=>!o.wild&&(o.def.skill||gatheringSource(o.def))))continue;stats[5]++;
+          }
+          console.log('band fits',gatheringFits(def,zone),zone.name,stats);
+          NODE
