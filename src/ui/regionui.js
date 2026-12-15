@@ -14,6 +14,8 @@ import { regionList, regionInfo } from '../game/regioninfo.js';
 import { regionFlavour } from '../data/flavour.js';
 import { RAIL_BY_NAME } from '../data/transport.js';
 import { districtArtwork } from '../data/districtVisuals.js';
+import { RAIL_LANDMARKS } from '../render/rail/landmarks.js';
+import { streetPainting } from '../render/streetArt.js';
 import { playIconHTML, skillIconSVG, tabIconSVG } from '../render/icons.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -87,6 +89,12 @@ export function regionPageHTML(game, name) {
   const r = regionInfo(game, name);
   if (!r) return '<div class="modal-hint">That place is missing.</div>';
   const art = districtArtwork(r.name);
+  const station = RAIL_BY_NAME.get(r.name);
+  const landmark = station && RAIL_LANDMARKS[station.id];
+  if (art && landmark) {
+    const picture = streetPainting(landmark)?.toDataURL?.();
+    if (picture) art.src = picture;
+  }
   const palette = art ? ` style="--district-ink:${art.ink};--district-paper:${art.paper}"` : '';
   const mon = (id) => {
     const d = regionalMonster(game, id, name);
@@ -96,7 +104,10 @@ export function regionPageHTML(game, name) {
     (art ? placePicture(art) : '') +
     `<div class="ency-place-heading"><div class="cx-entry-name">${esc(r.name)}</div>` +
     `<div class="cx-entry-lvl">${r.band ? `Monsters level ${esc(r.band)}` : 'Peaceful'} · ${esc(r.group)}${r.visited ? '' : ' · not visited yet'}</div>`;
-  if (art) html += `<div class="ency-place-landmark">${esc(art.landmark)}</div>`;
+  if (landmark) {
+    html += `<div class="ency-place-landmark">${esc(landmark.label)}</div>` +
+      `<div class="cx-entry-lvl">${esc(station.approach)} · ${esc(station.codes.join(' / '))}${station.preview ? ' · Future station' : ''}</div>`;
+  } else if (art) html += `<div class="ency-place-landmark">${esc(art.landmark)}</div>`;
   if (r.rep) {
     const n = r.rep.next;
     html += `<div class="ency-rep"><span>Your reputation: <b style="color:${esc(r.rep.rank.colour)}">${esc(r.rep.rank.name)}</b> (${formatNumber(Math.floor(r.rep.points))})</span>` +
@@ -116,7 +127,7 @@ export function regionPageHTML(game, name) {
     html += `<div class="ency-map" style="aspect-ratio:${W}/${H};max-width:min(100%, ${Math.round(260 * W / H)}px)"><img src="${src}" alt="Map of ${esc(r.name)}">${you}</div>` +
       '<div class="ency-legend"><span><i class="lg st"></i>MRT</span><span><i class="lg gv"></i>Quest giver</span><span><i class="lg rz"></i>Resource zone</span>' + (you ? '<span><i class="lg you"></i>You</span>' : '') + '</div>';
   }
-  const note = regionFlavour(r.name) || RAIL_BY_NAME.get(r.name)?.blurb;
+  const note = regionFlavour(r.name) || station?.blurb;
   if (note) html += `<div class="cx-sec ency-dyk"><h4>Did you know?</h4><p>${esc(note)}</p></div>`;
   if (r.stations.length) html += `<div class="cx-sec"><h4>MRT</h4>${r.stations.map((s) => placeLine(s, playIconHTML('ui-mrt', 22), `<b>${esc(s.name)}</b>`)).join('')}</div>`;
   if (r.givers.length) {

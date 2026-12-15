@@ -3,6 +3,9 @@
 import { scene } from './cityViews.js';
 import { ESTATE_VIEWS } from './estateViews.js';
 import { HOUSING } from './housing.js';
+import { RAIL_LANDMARKS } from './rail/landmarks.js';
+import { trainView } from './rail/trains.js';
+import { parkLane, taxiBay, freight } from './rail/streetscape.js';
 
 const ink = '#343044', jade = '#225352', sun = '#ffefb5', gold = '#ffc849';
 const view = paint => ({ draw: scene(paint) });
@@ -422,38 +425,37 @@ const special = {
   mayflower: birds, ang_mo_kio: tomatoes, toa_payoh: ESTATE_VIEWS.playground,
   tampines: slides, chinese_garden: pagoda, harbourfront: gondolas,
   changi_airport: waterfall, little_india: garlands, khatib: kayaks,
-  telok_blangah: ridge, tan_kah_kee: clockTower, pasir_panjang: crane,
+  telok_blangah: parkLane, labrador_park: ridge, tan_kah_kee: ESTATE_VIEWS.walkway, bras_basah: clockTower, pasir_panjang: freight,
   jalan_besar: shophouses, aljunied: fruit, yishun: fruit,
   bedok_reservoir: kayaks, kaki_bukit: workshop, ubi: workshop,
 };
 
-// Rotate the pair of frontages down the line so successive estates do
-// not have identical courtyards. A named landmark takes the first side.
+// Local context on either side of the station and behind it. Keep container
+// trailers in the industrial belt and commercial blocks out of parkland.
 const { coral, mint, sky, gold: amber, villa, glass, waterfront } = HOUSING;
-const { busStop, walkway, playground, court } = ESTATE_VIEWS;
+const { busStop, walkway, court } = ESTATE_VIEWS;
 const surroundings = {
-  garden: [[garlands, ridge, walkway], [villa, mint]],
-  market: [[fruit, shophouses], [amber, coral, busStop]],
-  campus: [[clockTower, walkway], [glass, sky, busStop]],
-  airport: [[busStop, workshop], [glass, walkway]],
-  waterfront: [[kayaks, ridge, walkway], [waterfront, villa]],
-  industrial: [[crane, workshop, busStop], [sky, amber]],
-  sport: [[court, walkway], [sky, mint, busStop]],
-  heritage: [[shophouses, garlands, fruit], [villa, shophouses]],
-  city: [[walkway, busStop], [glass, waterfront, sky]],
-  estate: [[playground, court, walkway, busStop], [mint, coral, sky, amber]],
+  estate: [coral, sky, walkway, court, mint],
+  condo: [villa, glass, parkLane, busStop],
+  towers: [glass, west, taxiBay, walkway],
+  mall: [glass, amber, busStop, walkway, taxiBay],
+  shops: [shophouses, mint, fruit, busStop],
+  market: [fruit, coral, shophouses, busStop, mint],
+  civic: [parkLane, glass, walkway, busStop],
+  campus: [walkway, glass, parkLane, busStop],
+  heritage: [shophouses, parkLane, walkway, busStop],
+  park: [parkLane, walkway, busStop],
+  water: [parkLane, waterfront, walkway],
+  works: [workshop, freight, busStop, walkway],
+  port: [crane, freight, workshop, busStop],
+  sport: [court, parkLane, walkway, busStop],
+  airport: [taxiBay, glass, walkway, busStop],
 };
 
 export function stationViews(station) {
-  const [streets, blocks] = surroundings[station.theme] || surroundings.estate;
-  const n = parseInt(station.codes[0].slice(2), 10);
-  const street = special[station.id] || streets[n % streets.length];
-  const views = [street];
-  for (const choices of [blocks, blocks, streets]) {
-    for (let i = 0; i < choices.length; i++) {
-      const next = choices[(n + i) % choices.length];
-      if (!views.includes(next)) { views.push(next); break; }
-    }
-  }
-  return views;
+  const focal = RAIL_LANDMARKS[station.id];
+  const neighbours = surroundings[focal.street];
+  const opposite = special[station.id] || neighbours[0];
+  const rear = station.platform === 'elevated' ? trainView(station) : neighbours[1];
+  return [...new Set([focal, opposite, rear, ...neighbours.slice(2), ...neighbours])];
 }

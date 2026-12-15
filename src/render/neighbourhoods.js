@@ -6,6 +6,8 @@ import { COAST_VIEWS } from './coastViews.js';
 import { ESTATE_VIEWS } from './estateViews.js';
 import { HOUSING } from './housing.js';
 import { stationViews } from './mrtViews.js';
+import { streetBlade } from './rail/streetscape.js';
+import { planPlaza, drawPlaza } from './rail/plaza.js';
 
 export const DISTRICT_VIEWS = { ...CITY_VIEWS, ...FOREST_VIEWS, ...COAST_VIEWS };
 
@@ -91,8 +93,8 @@ export function placeNeighbourhoods(world, existing) {
     }
     return true;
   }
-  function add(design, district, anchors, radius, scale, landmark = false) {
-    const sizes = landmark ? [[2, 2, scale], [1, 2, .78], [1, 1, .64]] : [[2, 2, scale], [1, 2, .76]];
+  function add(design, district, anchors, radius, scale, landmark = false, footprint) {
+    const sizes = footprint || (landmark ? [[2, 2, scale], [1, 2, .78], [1, 1, .64]] : [[2, 2, scale], [1, 2, .76]]);
     for (const [span, above, size] of sizes) {
       for (let r = 0; r <= radius; r++) for (const a of anchors) {
         for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
@@ -122,37 +124,55 @@ export function placeNeighbourhoods(world, existing) {
   for (const [name, x, y, key] of STREETS) {
     add(designs[key], name, [world.authoredTile({ x, y })], 5, HOUSING[key] ? 1.16 : .93);
   }
+  // Reserve each landmark before filling the rest of the estate. The older
+  // three stations have their own markets and streets to work around.
+  const squares = [];
+  for (const station of world.stations || []) {
+    const { x, y, name } = station;
+    if (!station.codes) continue;
+    const district = world.zoneAt(x, y);
+    const [landmark, ...row] = stationViews(station);
+    const sides = [{ x: x - 5, y }, { x: x + 5, y }];
+    const focus = add(landmark, name, sides, 2, 1, true, [[2, 3, 1.23], [2, 2, 1.06], [1, 2, .77]])
+      || add(landmark, name, [{ x: x - 3, y: y + 5 }, { x: x + 3, y: y + 5 }], 2, 1.04, true)
+      || add(landmark, name, sides, 8, 1, true);
+    if (!focus) continue;
+    focus.stationId = station.id;
+    if (district.mrt) focus.court = { x, y: y + 1, rail: true, station, street: landmark.street };
+    squares.push({ station, focus, row });
+  }
+  for (const { station, focus, row } of squares) {
+    const { x, y, name, approach } = station;
+    const side = focus.x < x ? 1 : -1;
+    const pair = (dx, dy) => [{ x: x + side * dx, y: y + dy }, { x: x - side * dx, y: y + dy }];
+    // Try both verges and the far side of the square when shops or trees
+    // occupy the preferred sign location. Keep the older precincts intact.
+    const blade = add(streetBlade(approach), name, [...pair(3, 3), ...pair(4, -2)], 5, .77, false, [[1, 1, .77]]);
+    if (blade) blade.streetName = approach;
+    if (!focus.court) continue;
+    function facade(design, anchors, radius, scale) {
+      if (!design) return;
+      const prop = add(design, name, anchors, radius, scale);
+      if (prop) prop.court = focus.court;
+      return prop;
+    }
+    // A secondary local scene across the entrance, with the viaduct
+    // (or a second frontage on underground lines) behind the first row.
+    const opposite = facade(row[0], [pair(5, 0)[0]], 2, 1.09);
+    const back = [...pair(4, -4), ...pair(6, 5)];
+    facade(row[1], back, 2, 1.09);
+    if (!opposite) facade(row[0], back, 2, 1);
+    facade(row[2], pair(6, 5), 2, 1.04);
+    if (focus.design.street !== 'park' && focus.design.street !== 'water') {
+      facade(row[3], pair(5, -4).reverse(), 2, 1.08);
+      facade(row[4], pair(6, 6).reverse(), 1, .96);
+    }
+  }
   if (world.layout === 'singapore') for (const [x, y, ...row] of ESTATES) {
     for (let i = 0; i < row.length; i++) {
       const [dx, dy] = offsets[i];
       const home = add(designs[row[i]], null, [{ x: x + dx, y: y + dy }], 4, i < 3 ? 1.2 : .96);
       if (home) home.court = { x, y };
-    }
-  }
-  // Keep the existing streets in place. Look along the arrival path first,
-  // then try the far side of the square if trees or an older facade fill it.
-  for (const station of world.stations || []) {
-    const { x, y, name } = station;
-    if (!station.codes || !world.zoneAt(x, y)?.mrt) continue;
-    const [landmark, frontage, block, amenity] = stationViews(station);
-    const sides = [{ x: x - 5, y }, { x: x + 5, y }];
-    const focus = add(landmark, name, sides, 2, 1.06, true)
-      || add(landmark, name, [{ x: x - 3, y: y + 5 }, { x: x + 3, y: y + 5 }], 2, .98, true);
-    if (!focus) continue;
-    focus.stationId = station.id;
-    const court = { x, y: y + 1, rail: true };
-    focus.court = court;
-    const opposite = add(frontage, name, [sides[focus.x < x ? 1 : 0]], 2, 1.14);
-    if (opposite) opposite.court = court;
-    // Face a second row towards the cross street. The busy interchanges
-    // get a small amenity across the square if the verge is still open.
-    if (block) {
-      const rear = add(block, name, [{ x: x - 4, y: y - 4 }, { x: x + 4, y: y - 4 }], 2, 1.13);
-      if (rear) rear.court = court;
-    }
-    if (amenity && station.codes.length > 1) {
-      const far = add(amenity, name, [{ x: x - 5, y: y + 4 }, { x: x + 5, y: y + 4 }], 1, .98);
-      if (far) far.court = court;
     }
   }
   return placed;
@@ -165,7 +185,7 @@ export function estatePaths(world, places) {
   for (const p of places) {
     if (!p.court) continue;
     const { x, y } = p.court, id = world.idx(x, y);
-    if (!courts.has(id)) courts.set(id, { x, y, tiles: new Map() });
+    if (!courts.has(id)) courts.set(id, { x, y, tiles: new Map(), plaza: p.court.rail && planPlaza(world, p.court) });
     const { tiles } = courts.get(id);
     function tile(tx, ty, mask) {
       const t = world.terrainAt(tx, ty);
@@ -201,9 +221,10 @@ export function estatePaths(world, places) {
 }
 
 export function drawEstatePaths(ctx, courts, ox, oy, vw, vh) {
-  for (const { x, y, tiles } of courts) {
+  for (const { x, y, tiles, plaza } of courts) {
     const left = x * TILE - ox, top = y * TILE - oy;
     if (left < -12 * TILE || top < -9 * TILE || left > vw + 12 * TILE || top > vh + 9 * TILE) continue;
+    if (plaza) drawPlaza(ctx, plaza, ox, oy);
     for (const [padding, shade] of [[0, '#736958a0'], [1, '#eadbc1'], [3, '#cda98c']]) {
       ctx.fillStyle = shade;
       const half = 10 - padding;

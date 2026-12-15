@@ -152,7 +152,7 @@ function placeRegionVistas(world, existing, npcs) {
     const at = nearestVistaTile(anchor, (tx, ty) => openVistaTile(world, tx, ty, region, kind, span, reserved, stops));
     if (!at) continue;
     for (let dx = -span; dx <= span; dx++) reserved.add(world.idx(at.x + dx, at.y));
-    props.push({ ...at, art, foot, span, above: Math.ceil((height - foot) / TILE), offshore: kind === 'offshore' });
+    props.push({ ...at, art, def: SCENIC_DEF, foot, span, above: Math.ceil((height - foot) / TILE), offshore: kind === 'offshore' });
   }
   return props;
 }

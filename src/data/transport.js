@@ -1,5 +1,7 @@
 import { MRT_NETWORK } from './mrtNetwork.js';
 import { MRT_NEIGHBOURHOODS } from './mrtNeighbourhoods.js';
+import { MRT_STREETS } from './mrtStreets.js';
+import { platformType } from './mrtPlatforms.js';
 
 // MRT (Mass Rapid Transit) fast-travel network. Each station has a walkable
 // arrival tile; travelling between them costs a small EZ-link fare. Deep-end
@@ -78,7 +80,8 @@ const STATION_SIGN_CODES = {
 // One physical station per interchange, even when its lines open years apart.
 export const RAIL_STATIONS = MRT_NETWORK.map(stop => {
   const [theme, blurb] = MRT_NEIGHBOURHOODS[stop.codes.find(code => MRT_NEIGHBOURHOODS[code])];
-  return { ...stop, theme, blurb, line: stop.codes[0].slice(0, 2) };
+  return { ...stop, theme, blurb, line: stop.codes[0].slice(0, 2),
+    approach: MRT_STREETS[stop.codes[0]], platform: platformType(stop) };
 });
 export const RAIL_BY_ID = new Map(RAIL_STATIONS.map(st => [st.id, st]));
 export const RAIL_BY_NAME = new Map(RAIL_STATIONS.map(st => [st.name, st]));
@@ -95,13 +98,21 @@ export const MRT_STATION_SIGNS = {
   sentosa: { name: 'Beach Station', badges: [], service: 'Sentosa Express' },
 };
 const entrances = {
-  estate: 'elevated', garden: 'garden', waterfront: 'punggol', heritage: 'chinatown', city: 'marina',
-  market: 'bugis', campus: 'tropical', industrial: 'elevated', airport: 'changi', sport: 'stadium',
+  estate: 'punggol', garden: 'garden', waterfront: 'punggol', heritage: 'chinatown', city: 'marina',
+  market: 'bugis', campus: 'tropical', industrial: 'stadium', airport: 'changi', sport: 'stadium',
 };
+
+function entrance(st) {
+  if (st.id === 'expo') return 'stadium'; // Splayed silver canopy on the airport branch.
+  if (st.platform === 'elevated') return 'elevated';
+  if (st.platform === 'surface') return 'punggol';
+  if (st.id === 'mayflower') return 'tropical';
+  return entrances[st.theme];
+}
 
 // Architectural families for the game entrances, named for their visual references.
 export const MRT_STATION_ART = {
-  ...Object.fromEntries(RAIL_STATIONS.map(st => [st.id, 'obj-mrt-' + entrances[st.theme]])),
+  ...Object.fromEntries(RAIL_STATIONS.map(st => [st.id, 'obj-mrt-' + entrance(st)])),
   kampong_glam: 'obj-mrt-bugis', chinatown: 'obj-mrt-chinatown', bukit_timah: 'obj-mrt-garden',
   macritchie: 'obj-mrt-tropical', sentosa: 'obj-mrt-sentosa', sungei_buloh: 'obj-mrt-tropical',
   jurong: 'obj-mrt-elevated', marina_bay: 'obj-mrt-marina', pulau_ubin: 'obj-mrt-sentosa',
