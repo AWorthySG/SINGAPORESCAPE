@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshGame } from '../tools/balance/common.mjs';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { Equipment, EQUIP_SLOTS } from '../src/game/equipment.js';
 import { currentDps, fullyUpgradedScore, gearScore } from '../src/game/gearscore.js';
 import { enchantPool, enchantValue, MAX_ENCHANTS } from '../src/game/mastery.js';
@@ -10,7 +10,7 @@ import { ISLAND_TRADES } from '../src/data/islandTrades.js';
 
 function hero(cls, level, weapon, quality = null) {
   const game = freshGame(cls);
-  for (const skill of Object.keys(game.skills.xp)) game.skills.xp[skill] = xpForLevel(level);
+  for (const skill of Object.keys(game.skills.xp)) game.skills.xp[skill] = skillXpForLevel(game.skills, skill, level);
   for (const slot of EQUIP_SLOTS) game.equipment.clearSlot(slot);
   game.inventory.clear();
   game.equipment.set('weapon', weapon, quality);
@@ -48,11 +48,12 @@ function exhaustiveScore(game, slot, id, q, copy = 'main') {
 test('fully upgraded score finds a mixed enchant configuration for a shortbow', () => {
   // (Level 45: since the Ranged crit perks became damage (#832) and arrows
   // multiply a bow's damage instead of adding to it, whether a mix or one
-  // repeated line scores best swings from level to level; at 45 a mix wins,
-  // which is what this fixture needs.)
-  const game = hero('archer', 45, 'willow_shortbow', 'epic');
+  // repeated line scores best swings from level to level; at 40 a mix wins,
+  // which is what this fixture needs. It was 45 before combat skills got
+  // their own XP curve (#1134), which moved the swing.)
+  const game = hero('archer', 40, 'willow_shortbow', 'epic');
   // Keep this fixture's training bonuses fixed so it still exercises a mixed allocation.
-  for (const { id } of ISLAND_TRADES) game.skills.xp[id] = xpForLevel(1);
+  for (const { id } of ISLAND_TRADES) game.skills.xp[id] = skillXpForLevel(game.skills, id, 1);
   game.inventory.add('iron_arrow', 20);
   const candidate = 'oak_shortbow', q = 'fine';
   const worn = game.equipment.serialize();

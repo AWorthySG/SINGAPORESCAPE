@@ -238,13 +238,17 @@ test('movement that cannot be accepted leaves Auto Battle on', () => {
   g.update(16);
   assert.equal(g.autoBattle, true, 'joystick dead zone');
 
-  g.setMoveInput(-1, 0);
+  // (A press is honoured the moment it lands, even between frames, so the
+  // root or stun is in place before the direction is pressed.)
   for (const status of ['playerRoot', 'playerStun']) {
     g[status] = 1;
+    g.setMoveInput(-1, 0);
     g.update(16);
     assert.equal(g.autoBattle, true, status);
+    g.setMoveInput(0, 0);
     g[status] = 0;
   }
+  g.setMoveInput(-1, 0);
   g.update(16);
   assert.equal(g.autoBattle, false, 'the held direction switches it off once movement is accepted');
 });

@@ -10,6 +10,7 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { getNpc } from '../src/data/npcs.js';
 import { chebyshev } from '../src/core/utils.js';
+import { deadlyZone } from '../src/game/autoflow.js';
 
 function fakeStorage() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }
 
@@ -20,8 +21,10 @@ function arena(cls) {
   const g = new Game(); g.start(); g.chooseClass(cls);
   g.ui = new Proxy({}, { get: () => () => {} });
   let spot = null;
-  for (let y = 30; y < 250 && !spot; y += 2) for (let x = 30; x < 370 && !spot; x += 2) {
-    let ok = !g.world.zoneAt(x, y)?.wilderness;
+  for (let y = 14; y < g.world.height - 14 && !spot; y += 2) for (let x = 16; x < g.world.width - 16 && !spot; x += 2) {
+    // (Not in the Wilderness, nor a region far above a new character: auto
+    // battle leaves monsters there alone and heads out, autoflow.js.)
+    let ok = !g.world.zoneAt(x, y)?.wilderness && !deadlyZone(g, g.world.zoneAt(x, y));
     for (let dy = -12; dy <= 12 && ok; dy++) for (let dx = -14; dx <= 14 && ok; dx++) if (!g.world.inBounds(x + dx, y + dy) || g.world.isBlocked(x + dx, y + dy)) ok = false;
     if (ok) spot = { x, y };
   }

@@ -8,6 +8,7 @@ import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { weaknessOf, rollGuaranteed, critChance } from '../src/game/combat.js';
 import { clearSave } from '../src/game/save.js';
+import { autoAttackPower } from '../src/game/attackPace.js';
 import { ABILITY_BY_ID } from '../src/data/abilities.js';
 
 function fakeStorage() {
@@ -112,7 +113,10 @@ test('the weakness triangle boosts matching-style damage', () => {
   const mismatched = g._offensiveMods(npc, 'magic');
   assert.ok(matched.weak, 'melee matches a beast');
   assert.ok(!mismatched.weak, 'magic does not');
-  assert.ok(matched.dmgM > mismatched.dmgM, 'matching the weakness hits harder');
+  // Each style's attack pace trades frequency for damage per hit (attackPace.js,
+  // #1105): take it out before comparing the two.
+  const pace = (mode) => autoAttackPower(g.rawAttackInterval(null, mode), g.baseAttackInterval(null, mode));
+  assert.ok(matched.dmgM / pace('melee') > mismatched.dmgM / pace('magic'), 'matching the weakness hits harder');
 });
 
 test('ability cooldowns tick down out of combat, and adrenaline stays at 0', () => {

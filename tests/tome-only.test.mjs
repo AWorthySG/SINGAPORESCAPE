@@ -15,7 +15,9 @@ import { carriedForSlot, gearSlotLabel } from '../src/ui/gearcompareui.js';
 
 test('every Magic class can pair both weapon families with ordinary and fitted tomes only', () => {
   const designs = ['novice_tome', 'arcane_tome', 'merlion_tome', 'abyssal_margin_tome', 'aworthy_tome',
-    ...HIGH_TIERS.map((tier) => highGearId(tier, 'aworthy_tome'))];
+    ...HIGH_TIERS.map((tier) => highGearId(tier, 'aworthy_tome')),
+    // Later tomes: the Azurite codex (a crafted sidegrade) and the Monsoon Trails bosses' tomes.
+    'azurite_codex', 'monsoon_pearl_pincer_tome', 'monsoon_ricecake_regent_tome', 'monsoon_rattan_matron_tome', 'monsoon_typhoon_swallow_tome'];
   const tomes = new Set(designs.flatMap((id) => [id, fieldGearId(id)]));
   const pieces = Object.values(ITEMS).filter((it) => it.equip?.slot === 'shield');
   for (const cls of CLASSES.filter((c) => c.style === 'magic')) {

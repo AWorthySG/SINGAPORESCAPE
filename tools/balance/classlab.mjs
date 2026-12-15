@@ -23,7 +23,7 @@ import { getNpc, ALL_MONSTER_IDS } from '../../src/data/npcs.js';
 import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON } from '../../src/data/classes.js';
 import { offenceFirstScore, swingBeats } from '../../src/game/gear.js';
 import { EQUIP_SLOTS, canDualWield, canDualPair, isTwoHanded, takesQuiver, isQuiver } from '../../src/game/equipment.js';
-import { xpForLevel } from '../../src/data/xp.js';
+import { skillXpForLevel } from '../../src/data/xp.js';
 import { SPELLS } from '../../src/data/magic.js';
 import * as Mercs from '../../src/game/mercenary.js';
 
@@ -75,13 +75,15 @@ export function setupClass(cls, L, seed = 20261112, layout) {
   // Class against class: the Prayer Burst (which fires by itself in any fight
   // once Faith is full) is the same for everyone, so it stays out of the sums.
   g.autoCfg.burst = false;
-  const x = xpForLevel(L), sx = g.skills.xp;
+  // Each skill on its own curve: combat skills climb a slower one (#1134), and
+  // a Dancer's Agility follows it too, so a level-L fighter really is level L.
+  const x = skillXpForLevel(g.skills, 'attack', L), sx = g.skills.xp;
   for (const k of ['defence', 'hitpoints', 'prayer']) sx[k] = x;
-  sx.agility = x / 2;
+  sx.agility = skillXpForLevel(g.skills, 'agility', L) / 2;
   if (style === 'melee') { sx.attack = x; if ('strength' in sx) sx.strength = x; }
   else if (style === 'ranged') sx.ranged = x;
   else if (style === 'magic') sx.magic = x;
-  else if (style === 'dance') sx.agility = x;
+  else if (style === 'dance') sx.agility = skillXpForLevel(g.skills, 'agility', L);
   const eq = g.equipment;
   for (const s of EQUIP_SLOTS) eq.slots[s] = null;
   const cands = {}, seconds = [];

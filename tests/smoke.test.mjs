@@ -2,7 +2,7 @@ import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { XP_TABLE, levelForXp, xpForLevel, legacyXpForLevel, levelProgress, xpToNext } from '../src/data/xp.js';
+import { XP_TABLE, levelForXp, xpForLevel, legacyXpForLevel, levelProgress, xpToNext, skillXpForLevel } from '../src/data/xp.js';
 import { Inventory } from '../src/game/inventory.js';
 import { Skills } from '../src/game/skillset.js';
 import { Equipment } from '../src/game/equipment.js';
@@ -12,7 +12,7 @@ import { findPath } from '../src/engine/pathfinding.js';
 import { hitChance, maxHit, attackRoll, combatXp } from '../src/game/combat.js';
 import { gatherChance } from '../src/game/skilling.js';
 import { XP_RATE } from '../src/config.js';
-import { NPCS, MONSTER_IDS, ALL_MONSTER_IDS, BOSS_IDS, getNpc, monsterHpScale } from '../src/data/npcs.js';
+import { NPCS, MONSTER_IDS, ALL_MONSTER_IDS, BOSS_IDS, getNpc, monsterHpScale, ENCOUNTER_LIFE, BOSS_LIFE } from '../src/data/npcs.js';
 import { itemArtSrc, itemIconSVG, hasIcon, skillIconSVG, playIconHTML } from '../src/render/icons.js';
 import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -150,7 +150,8 @@ test('skills start at the buffed baseline and level up via xp', () => {
   assert.equal(skills.defence, 12);
   assert.equal(skills.combatLevel(), 19);
 
-  const baseline = xpForLevel(15);
+  // Combat skills climb their own, slower curve (#1134).
+  const baseline = skillXpForLevel(skills, 'attack', 15);
   skills.addXp('attack', 100);
   assert.equal(skills.xp.attack, baseline + 100 * XP_RATE); // XP rate is applied
   skills.addXp('attack', 5000);
@@ -161,7 +162,7 @@ test('skills start at the buffed baseline and level up via xp', () => {
   assert.equal(skills.xp.strength, skills.xp.attack, 'Strength XP goes to Melee');
   // An old save with Strength ahead of Attack keeps the higher of the two.
   const old = new Skills(new EventBus());
-  old.load({ attack: xpForLevel(30), strength: xpForLevel(40) });
+  old.load({ attack: skillXpForLevel(old, 'attack', 30), strength: skillXpForLevel(old, 'strength', 40) });
   assert.equal(old.attack, 40);
   assert.equal(old.strength, 40);
 });
@@ -239,7 +240,8 @@ test('every skill is labelled: it has a group and a short description', async ()
   const groups = new Set(SKILL_GROUPS.map((g) => g.id));
   for (const sk of SKILLS) {
     assert.ok(groups.has(sk.group), `${sk.id} sits in a known group`);
-    assert.ok(typeof sk.desc === 'string' && sk.desc.length > 10 && sk.desc.length < 90, `${sk.id} has a short description`);
+    // Life skills from December name what their goods feed: two short sentences at most.
+    assert.ok(typeof sk.desc === 'string' && sk.desc.length > 10 && sk.desc.length < 150, `${sk.id} has a short description`);
   }
 });
 
@@ -303,8 +305,26 @@ test('every item has dedicated inventory art, including fieldwork variants and n
     drawings.add(icon);
   }
   assert.equal(drawings.size, snacks.length);
-  const painted = Object.keys(ITEMS).filter((id) => !snacks.includes(id));
+  // Newer items still waiting for their own paintings: the lures are drawn as
+  // vectors, the rest borrow a tinted sticker (artFrom). Each must show a real
+  // picture now, and a new item can't join this list by accident.
+  const lures = ['soft_grub_lure', 'diving_minnow_lure', 'surface_popper_lure', 'metal_micro_jig', 'sinking_stickbait', 'egi_jig'];
+  const borrowing = ['raw_bigfin_reef_squid', 'grilled_bigfin_reef_squid', 'prawn_bait', 'squid_bait', 'tamban_bait',
+    'sugarcane_snack_set', 'mint_chilli_burger_set', 'pandan_soya_set', 'soya_kopi', 'kopi_halia', 'sweet_potato_ang_ku',
+    'pulut_durian', 'rambutan_roselle_tea', 'mangosteen_pea_tea', 'marina_nacre_pendant', 'fieldwork_marina_nacre_pendant_kit'];
   const dir = fileURLToPath(new URL('../assets/icons/', import.meta.url));
+  for (const id of lures) {
+    assert.ok(ITEMS[id], id);
+    assert.equal(itemArtSrc(id), null, `${id} is drawn until its painting arrives`);
+    assert.match(itemIconSVG(id), /<path /, `${id} has a drawing`);
+  }
+  for (const id of borrowing) {
+    assert.ok(ITEMS[id]?.artFrom, `${id} borrows a sticker`);
+    const src = itemArtSrc(id).split('?')[0];
+    assert.equal(src, `assets/icons/item-${ITEMS[id].artFrom[0]}.webp`, `${id} shows the sticker it borrows`);
+    assert.ok(existsSync(new URL(`../${src}`, import.meta.url)), `${id}'s borrowed sticker exists`);
+  }
+  const painted = Object.keys(ITEMS).filter((id) => !snacks.includes(id) && !lures.includes(id) && !borrowing.includes(id));
   const files = readdirSync(dir).filter((file) => /^item-.+\.webp$/.test(file)).sort();
   const expected = painted.map((id) => `item-${id}.webp`).sort();
   assert.deepEqual(files, expected);
@@ -328,12 +348,12 @@ test('every item has dedicated inventory art, including fieldwork variants and n
       assert.equal(art.readUIntLE(27, 3), 159, `${id} height`);
     }
   }
-  for (const id of [...empyrean, ...paintedVariants, 'rhu_surf_rod']) {
+  for (const id of [...empyrean, ...paintedVariants.filter((id) => !borrowing.includes(id)), 'rhu_surf_rod']) {
     assert.ok(ITEMS[id] && hasIcon(id), `${id} keeps a vector fallback`);
     assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`) && !itemIconSVG(id).includes('filter:'), `${id} shows its own painting`);
   }
   for (const [id, item] of Object.entries(ITEMS)) {
-    if (!item.highTier && !Object.hasOwn(KOPITIAM_ITEMS, id)) continue;
+    if (!item.highTier && !Object.hasOwn(KOPITIAM_ITEMS, id) || borrowing.includes(id)) continue;
     const icon = itemIconSVG(id);
     assert.ok(hasIcon(id), `${id} keeps a vector fallback`);
     assert.ok(icon.includes(itemArtSrc(id)) && !icon.includes('filter:'), `${id} uses its own painting without a tint`);
@@ -404,9 +424,10 @@ test('the Dragon tier and new boss uniques exist with icons', () => {
 
 test('combat is beginner-friendly: weak town mobs and a punchy starter hit', () => {
   // Town starter monsters die fast now.
-  assert.ok(getNpc('chicken').maxHp <= 6, `chicken hp ${getNpc('chicken').maxHp}`);
-  assert.ok(getNpc('rat').maxHp <= 10, `rat hp ${getNpc('rat').maxHp}`);
-  assert.ok(getNpc('goblin').maxHp <= 14 && getNpc('goblin').defence <= 4, 'goblin is squishy');
+  // (Every encounter has ENCOUNTER_LIFE times its old life since #1114.)
+  assert.ok(getNpc('chicken').maxHp <= Math.ceil(6 * ENCOUNTER_LIFE), `chicken hp ${getNpc('chicken').maxHp}`);
+  assert.ok(getNpc('rat').maxHp <= Math.ceil(10 * ENCOUNTER_LIFE), `rat hp ${getNpc('rat').maxHp}`);
+  assert.ok(getNpc('goblin').maxHp <= Math.ceil(14 * ENCOUNTER_LIFE) && getNpc('goblin').defence <= 4, 'goblin is squishy');
   // A fresh adventurer (Strength 15) with a bronze scimitar (+6 str) hits for 5+.
   assert.ok(maxHit(15, 3, 6) >= 5, `starter max hit ${maxHit(15, 3, 6)}`);
 });
@@ -432,21 +453,22 @@ test('monsters and bosses are tougher, but the first town monsters stay easy', a
   // (Stats are worked out from the monster's original level, then scaled up with its stretched level.)
   const high = Object.values(NPCS).find((d) => d.attackable && !d.boss && d.tierLevel >= 60);
   const stretched = Math.round(Math.round((high.tierLevel * 1.7 + 2) * 22.4) * high.level / high.tierLevel);
-  assert.equal(high.maxHp, Math.max(1, Math.round(Math.round(stretched * monsterHpScale(high.level)) / high.hpScale)), 'a level 60+ monster has 22.4x the base health, scaled up with its level (then shown smaller above level 100)');
+  const shown = Math.max(1, Math.round(Math.round(stretched * monsterHpScale(high.level)) / high.hpScale));
+  assert.equal(high.maxHp, Math.ceil(shown * ENCOUNTER_LIFE), 'a level 60+ monster has 22.4x the base health, scaled up with its level (then shown smaller above level 100), times the encounter life');
   // High-level monster HP keeps pace with player damage: x1 up to level 40, x4 from 350.
   assert.equal(monsterHpScale(40), 1); assert.equal(monsterHpScale(350), 4); assert.equal(monsterHpScale(5000), 4);
   assert.ok(monsterHpScale(200) > 2 && monsterHpScale(200) < 3);
   // Bosses: 5940x the base health and a sturdier defence.
   const chief = getNpc('goblin_warchief');
   // (Level 81: below the number scale; then its fight-length factor, npcs.js bossSiegeScale.)
-  assert.equal(chief.maxHp, Math.round(Math.round(Math.round((35 * 4.5 + 30) * 5940) * chief.level / 35) * chief.siege));
+  assert.equal(chief.maxHp, Math.ceil(Math.round(Math.round(Math.round((35 * 4.5 + 30) * 5940) * chief.level / 35) * chief.siege) * BOSS_LIFE));
   assert.ok(chief.defence > Math.round(35 * 0.95), 'boss defence raised');
   // Bosses hit 1.8x harder (1.3x to match the reworked skills, raised again by the owner).
   const { BOSS_DAMAGE_MULT } = await import('../src/data/npcs.js');
   assert.equal(BOSS_DAMAGE_MULT, 1.8);
   assert.ok(Object.values(NPCS).filter((d) => d.boss && d.attackable && d.maxHit).every((d) => d.bossDamageScaled), 'every boss is scaled once');
   // The level-5 species entry stays at its base; NPC instances apply the live boost.
-  assert.equal(getNpc('goblin').maxHp, Math.round(5 * 1.7 + 2));
+  assert.equal(getNpc('goblin').maxHp, Math.ceil(Math.round(5 * 1.7 + 2) * ENCOUNTER_LIFE));
 });
 
 test('armour set bonuses apply only when the full set is worn', () => {
@@ -622,9 +644,10 @@ test('inventory sort merges split stacks and groups by type; categories drive th
 test('monsters and bosses drop archery loot: bows, arrows and ranged armour', () => {
   const ids = (d) => new Set((d.dropTable || []).map((x) => x.id));
   const low = ids(getNpc('goblin'));
-  assert.ok(low.has('shortbow') && low.has('bronze_arrow') && low.has('coif'), 'a low monster drops a shortbow, arrows and a coif');
+  // Monster gear runs a tier later since #1101: oak bows low down, crystal bows high up.
+  assert.ok([...low].some((x) => /shortbow$/.test(x)) && low.has('bronze_arrow') && low.has('coif'), 'a low monster drops a shortbow, arrows and a coif');
   const high = MONSTER_IDS.map(getNpc).find((d) => d.tierLevel >= 75);
-  assert.ok(ids(high).has('magic_shortbow') && ids(high).has('dragonhide_body'), 'a high monster drops a magic shortbow and dragonhide');
+  assert.ok([...ids(high)].some((x) => /bow$/.test(x)) && ids(high).has('dragonhide_body'), 'a high monster drops a top bow and dragonhide');
   for (const id of BOSS_IDS) {
     const t = ids(getNpc(id));
     assert.ok([...t].some((x) => /bow$/.test(x)), `${id} drops a bow`);

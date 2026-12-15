@@ -16,7 +16,9 @@ import { ITEMS } from '../src/data/items.js';
 import { armourMult } from '../src/game/combat.js';
 
 const step = (it) => 1 + Math.floor(Math.max(1, ...Object.values(it.equip.req || {})) / 25);
-const fam = (f) => Object.entries(ITEMS).filter(([, it]) => it.equip?.family === f);
+// (Sidegrades trade part of a family's usual bonuses for others on purpose:
+// the Moonvine diadem pierces less for Faith, the kenaf wristwraps sharpen no crits.)
+const fam = (f) => Object.entries(ITEMS).filter(([, it]) => it.equip?.family === f && !it.sidegrade);
 
 test('scout leather, robes and dancewear pierce armour as plate and hide do, and keep their own perks', () => {
   for (const f of ['leather', 'robes', 'dancewear']) {

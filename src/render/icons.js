@@ -1460,7 +1460,10 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // Gun rounds' vector fallback: their metal's bar (steel for the special rounds).
   for (const r of ROUNDS) I[`${r}_rounds`] ||= I[`${r}_bar`] || I.steel_bar || I.coins;
   // Fieldwork fittings have their own paintings and keep the base vector as fallback.
-  for (const [id, it] of Object.entries(ITEMS)) if (it.sidegrade || it.fieldBase || it.tags?.includes('field_find')) {
+  // The Marina nacre pendant and its fitting have no painting yet: they borrow
+  // the pearl amulet's (artFrom, below) instead of asking for a missing file.
+  const UNPAINTED_FITTINGS = new Set(['marina_nacre_pendant', 'fieldwork_marina_nacre_pendant_kit']);
+  for (const [id, it] of Object.entries(ITEMS)) if ((it.sidegrade || it.fieldBase || it.tags?.includes('field_find')) && !UNPAINTED_FITTINGS.has(id)) {
     ITEM_ART.add(id);
     if (it.monsoonBoss || it.lanternMarket || it.christmas) repaintedItems.add(id);
     I[id] ||= I[it.fieldBase] || (it.artFrom && I[it.artFrom[0]]) || I.coins;

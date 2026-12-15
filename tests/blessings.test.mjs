@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { Game } from '../src/game/game.js';
 import { saveGame, clearSave, snapshot } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import {
   PRAYERS, PRAYER_BY_ID, BLESSING_SLOT_LADDER, FAITH_BASE, FAITH_GAIN,
   BURST_WARD_TICKS, BURST_ZEAL_TICKS, burstPower, blessingCost, STACK_SHARE, STACK_CAP,
@@ -36,7 +36,7 @@ function newGame(prayerLevel = 1) {
   g.start();
   g.chooseClass('swordsman');
   g.ui = new Proxy({}, { get: () => () => {} });
-  g.skills.xp.prayer = xpForLevel(prayerLevel);
+  g.skills.xp.prayer = skillXpForLevel(g.skills, 'prayer', prayerLevel);
   return g;
 }
 
@@ -53,10 +53,10 @@ test('equipping: level locks, slot limits, a type swaps when the slots are full,
   const g = newGame(1);
   assert.equal(g.toggleBlessing('burst_strength'), false, 'Burst of Strength needs Prayer 5');
   assert.ok(g.toggleBlessing('thick_skin'));
-  g.skills.xp.prayer = xpForLevel(20);   // still one slot
+  g.skills.xp.prayer = skillXpForLevel(g.skills, 'prayer', 20);   // still one slot
   assert.equal(g.toggleBlessing('burst_strength'), false, 'no free slot');
   assert.deepEqual([...g.activePrayers], ['thick_skin']);
-  g.skills.xp.prayer = xpForLevel(45);   // two slots
+  g.skills.xp.prayer = skillXpForLevel(g.skills, 'prayer', 45);   // two slots
   assert.ok(g.toggleBlessing('burst_strength'));
   assert.ok(g.toggleBlessing('rock_skin'), 'one of the same type swaps in even with the slots full');
   assert.deepEqual([...g.activePrayers].sort(), ['burst_strength', 'rock_skin']);
@@ -351,7 +351,7 @@ test('blessings of the same type stack when the slots allow: the strongest in fu
   assert.equal(blessingHint(g, 'ultimate_strength'), '', 'locked: nothing to say');
   assert.ok(g.toggleBlessing('clarity'), 'with the slots full, Clarity swaps out the weakest of its type');
   assert.ok(!g.activePrayers.has('reflexes'));
-  g.skills.xp.prayer = xpForLevel(300);
+  g.skills.xp.prayer = skillXpForLevel(g.skills, 'prayer', 300);
   g.activePrayers = new Set(['superhuman', 'reflexes', 'clarity']);
   close(g.prayerCrit(), 0.10 + 0.05 * STACK_SHARE, 'crit stacks the same way');
   // A big Strength stack stops at the cap: Spirit + Ultimate + Superhuman would be +116%.

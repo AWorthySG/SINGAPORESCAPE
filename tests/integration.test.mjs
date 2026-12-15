@@ -15,7 +15,7 @@ import { fieldBossId } from '../src/data/fieldEncounters.js';
 import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { CROP_BY_SEED, cropFor } from '../src/data/trades.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { resourceLevel, workshopLevel } from '../src/data/resourcelevels.js';
 import { playerAttackVsNpc } from '../src/game/combat.js';
 import { bossLairs } from '../src/game/bossfinder.js';
@@ -1082,8 +1082,12 @@ test('player attacks run on a 300ms combat beat: a scimitar swings about 9 times
   game.doPlayerAttack = (n) => { swings++; return orig(n); };
   game.attackNpc(target);
   for (let i = 0; i < 31; i++) game.update(100);   // ~3s
-  // Scimitars are quick weapons, and melee swings twice as fast: about 2.9 swings per 300ms beat.
-  assert.ok(swings >= 24 && swings <= 32, `about 28 swings in 3s, got ${swings}`);
+  // Every basic attack now pairs its swing with a recovery (attackPace.js, #1105,
+  // #1138), each hit landing harder in step: the beat sets the swing count.
+  const per = game.attackInterval() * COMBAT_BEAT_MS;
+  const expected = 3100 / per;
+  assert.ok(per < COMBAT_BEAT_MS * 1.5, `a scimitar is still quick (${per.toFixed(0)} ms an attack)`);
+  assert.ok(Math.abs(swings - expected) <= Math.max(2, expected * 0.2), `about ${expected.toFixed(1)} swings in 3s, got ${swings}`);
 });
 
 test('auto battle hunts nearby monsters, eats when hurt, can skip bosses and switches off when steering', async () => {
@@ -1220,7 +1224,7 @@ test('agility obstacles grant XP/run energy, and finishing a lap yields a Mark o
   const game = new Game();
   game.start();
   const find = (id) => game.world.objects.find((o) => o.objId === id);
-  game.skills.xp.agility = xpForLevel(find('agility_zip').def.level);
+  game.skills.xp.agility = skillXpForLevel(game.skills, 'agility', find('agility_zip').def.level);
   const xp0 = game.skills.xp.agility;
   game.runEnergy = 0;
   // A lap is every obstacle of the course once; the zip-line rounds it off.
@@ -1258,7 +1262,7 @@ test('stealing from a stall is level-gated', () => {
   game.start();
   const gem = game.world.objects.find((o) => o.objId === 'stall_gem');
   assert.equal(gem.def.level, resourceLevel(25));
-  game.skills.xp.thieving = xpForLevel(gem.def.level - 1);
+  game.skills.xp.thieving = skillXpForLevel(game.skills, 'thieving', gem.def.level - 1);
   const before = game.inventory.count('coins');
   game.stealFromStall(gem);
   assert.equal(game.inventory.count('coins'), before, 'no loot below the level requirement');
@@ -1784,13 +1788,17 @@ test('fishing requires a rod and chooses among eligible species in each water', 
   const game = new Game();
   game.start();
   assert.ok(game.hasTool('rod'), 'starter kit includes a fishing rod');
-  game.skills.xp.fishing = xpForLevel(30000);
+  game.skills.xp.fishing = skillXpForLevel(game.skills, 'fishing', 30000);
   const landed = [];
   game.bus.on('fishcatch', ({ id }) => landed.push(id));
+  // Tackle lives in the Bag since #1086: keep the chosen lure in it through each clear-out.
+  const tackle = TACKLE[game.fishingTackle || 'grub'].itemId;
   for (const water of ['freshwater', 'brackish', 'saltwater']) {
+    game.inventory.add(tackle, 1);
     const obj = game.world.objects.find(o => o.def.water === water && fishingPool(game, o.def).length);
     assert.ok(obj, water);
     game.inventory.clear();
+    game.inventory.add(tackle, 1);
     game.inventory.add('harpoon', 1);
     assert.equal(resolveFish(game, { obj }), false);
     game.inventory.add('fishing_rod', 1);
@@ -1825,7 +1833,7 @@ test('Singapore fish species are defined, cookable, and catchable', async () => 
 
   const game = new Game();
   game.start();
-  game.skills.xp.fishing = xpForLevel(30000);
+  game.skills.xp.fishing = skillXpForLevel(game.skills, 'fishing', 30000);
   for (const f of [...freshwater, ...saltwater]) landSpecies(game, resolveFish, f);
 });
 
@@ -1847,7 +1855,7 @@ test('extra fish species, bait & treasure are defined and catchable', async () =
 
   const game = new Game();
   game.start();
-  game.skills.xp.fishing = xpForLevel(30000);
+  game.skills.xp.fishing = skillXpForLevel(game.skills, 'fishing', 30000);
   for (const f of extra) landSpecies(game, resolveFish, f);
 });
 
@@ -1960,7 +1968,7 @@ test('crafting skill: table exists, recipes consume materials and yield products
   assert.ok(game.world.objects.some((o) => o.objId === 'crafting_table'), 'a crafting table is placed');
   assert.ok(game.hasTool('chisel'), 'starter kit includes a chisel');
   assert.ok(game.hasTool('snare'), 'and a hunting snare (traps did nothing without one)');
-  game.skills.xp.crafting = xpForLevel(workshopLevel(50)); // granite shield
+  game.skills.xp.crafting = skillXpForLevel(game.skills, 'crafting', workshopLevel(50)); // granite shield
   game.inventory.add('silver_bar', 3); game.inventory.add('sapphire', 3);
   game.inventory.add('clay', 3); game.inventory.add('granite', 4);
   const obj = { x: 0, y: 0, def: { type: 'craft' } };
@@ -1986,7 +1994,7 @@ test('jewelry requires a chisel', async () => {
   ]);
   const game = new Game();
   game.start();
-  game.skills.xp.crafting = xpForLevel(workshopLevel(16)); // sapphire amulet
+  game.skills.xp.crafting = skillXpForLevel(game.skills, 'crafting', workshopLevel(16)); // sapphire amulet
   game.inventory.add('silver_bar', 2); game.inventory.add('sapphire', 2);
   // Remove the chisel from the starter kit.
   const ci = game.inventory.slots.findIndex((s) => s && s.id === 'chisel');
@@ -2004,7 +2012,7 @@ test('expanded crafting: pottery, glassblowing, gem rings and granite armour', a
   ]);
   const game = new Game();
   game.start();
-  game.skills.xp.crafting = xpForLevel(workshopLevel(60)); // granite body
+  game.skills.xp.crafting = skillXpForLevel(game.skills, 'crafting', workshopLevel(60)); // granite body
   const obj = { x: 0, y: 0, def: { type: 'craft' } };
 
   const expected = ['jug', 'pie_dish', 'molten_glass', 'vial', 'glass_orb', 'lantern',
@@ -2033,7 +2041,7 @@ test('combination dishes assemble cooked ingredients + pottery into meals', asyn
   ]);
   const game = new Game();
   game.start();
-  game.skills.xp.cooking = xpForLevel(Math.max(...DISHES.map((d) => d.level)));
+  game.skills.xp.cooking = skillXpForLevel(game.skills, 'cooking', Math.max(...DISHES.map((d) => d.level)));
   const obj = { x: 0, y: 0, def: { type: 'range' } };
   for (const d of DISHES) {
     assert.ok(getItem(d.result).heal > 0, `${d.result} is edible`);
@@ -2742,7 +2750,9 @@ test('Auto Battle uses offensive skills on any foe and still answers heavy blows
   g._autoSkills(t);
   assert.ok(g.abilityCd.riposte > 0 && !g.armedAbility, 'the basic skill fires immediately on the engaged foe');
   // A heavy blow winding up: the class's defensive move (Parry) answers it.
-  g.armedAbility = null; g.abilityCd = {}; g.adrenaline = 0;
+  // (Hits land at once since #1135, so the goblin is already fighting back and
+  // an earlier guard may still be up: start from a lowered guard.)
+  g.armedAbility = null; g.abilityCd = {}; g.adrenaline = 0; g.braceTicks = 0;
   t.target = g.player; t.windup = 2;
   g._autoSkills(t);
   assert.ok(g.braceTicks > 0 && g.abilityCd.parry > 0, 'Parry against the wind-up');
@@ -2755,7 +2765,7 @@ test('Auto Battle uses offensive skills on any foe and still answers heavy blows
 // (The Delivery Rider fought this way too until #858 moved its bags to melee: see below.)
 for (const classId of ['dancer']) {
   test(`${classId}: hits and kills train Agility and its level powers Dance combat`, async () => {
-    const { xpForLevel } = await import('../src/data/xp.js');
+    const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
     const { levelBonuses, playerDanceVsNpc } = await import('../src/game/combat.js');
     const { NPC } = await import('../src/game/npc.js');
     globalThis.localStorage = fakeStorage(); clearSave();
@@ -2775,15 +2785,15 @@ for (const classId of ['dancer']) {
     assert.equal(g.skills.xp.ranged, before.ranged);
     assert.ok(g.skills.xp.defence > before.defence && g.skills.xp.hitpoints > before.hitpoints);
 
-    g.skills.xp.agility = xpForLevel(100);
+    g.skills.xp.agility = skillXpForLevel(g.skills, 'agility', 100);
     g.skills.xp.ranged = 0;
     const maxHit = () => playerDanceVsNpc(g.skills, g.equipment, 'balanced', foe.def).max;
     const baseline = maxHit(), bonus = levelBonuses(g.skills).dance;
-    g.skills.xp.ranged = xpForLevel(200);
+    g.skills.xp.ranged = skillXpForLevel(g.skills, 'ranged', 200);
     assert.equal(maxHit(), baseline);
     assert.equal(levelBonuses(g.skills).dance, bonus);
     assert.equal(g.skills.agilityForCombatRating(), 100);
-    g.skills.xp.agility = xpForLevel(500);
+    g.skills.xp.agility = skillXpForLevel(g.skills, 'agility', 500);
     assert.ok(maxHit() > baseline);
     assert.ok(levelBonuses(g.skills).dance > bonus);
     assert.equal(g.fightLevel(), Math.max(g.skills.combatLevel(), 500));
@@ -2812,25 +2822,25 @@ test('delivery_rider: its bags fight in melee, so hits and kills train Melee, no
 });
 
 test('Dance gear and class passives unlock with Agility', async () => {
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
   const { meetsReq } = await import('../src/game/gear.js');
   const { classPassives, CLASS_SKILL } = await import('../src/data/classPassives.js');
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('dancer');
   g.ui = new Proxy({}, { get: () => () => {} }); g.msg = () => {};
-  g.skills.xp.ranged = xpForLevel(500);
-  g.skills.xp.agility = xpForLevel(49);
+  g.skills.xp.ranged = skillXpForLevel(g.skills, 'ranged', 500);
+  g.skills.xp.agility = skillXpForLevel(g.skills, 'agility', 49);
   assert.ok(!meetsReq('coral_whip', g.skills).ok);
   assert.ok(!g._canEquipNow('coral_whip'));
-  g.skills.xp.agility = xpForLevel(50);
+  g.skills.xp.agility = skillXpForLevel(g.skills, 'agility', 50);
   assert.ok(meetsReq('coral_whip', g.skills).ok);
   assert.ok(g._canEquipNow('coral_whip'));
   assert.equal(CLASS_SKILL.dance, 'agility');
   for (const classId of ['dancer', 'delivery_rider']) {
     const ranks = () => classPassives(classId, g.skills.level(CLASS_SKILL.dance)).map((passive) => passive.rank);
-    g.skills.xp.agility = xpForLevel(99);
+    g.skills.xp.agility = skillXpForLevel(g.skills, 'agility', 99);
     assert.deepEqual(ranks(), [0, 0, 0]);
-    g.skills.xp.agility = xpForLevel(100);
+    g.skills.xp.agility = skillXpForLevel(g.skills, 'agility', 100);
     assert.deepEqual(ranks(), [1, 0, 0]);
   }
 });
@@ -3039,12 +3049,12 @@ test('Every monster drops four times the coins its table says', async () => {
 
 test('Stats: Strength, Intelligence and Dexterity points from your fighting level, each boosting its style, saved', async () => {
   const A = await import('../src/game/attributes.js');
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
   assert.equal(A.statPointsAt(100), 10); assert.equal(A.statPointsAt(10000), 100); assert.equal(A.statPointsAt(99999), 100, 'capped');
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('swordsman');
   g.ui = new Proxy({}, { get: () => () => {} });
-  g.skills.xp.attack = xpForLevel(400);
+  g.skills.xp.attack = skillXpForLevel(g.skills, 'attack', 400);
   assert.equal(g.statPoints(), 20);
   const { NPC } = await import('../src/game/npc.js');
   const t = new NPC('goblin', g.player.x + 1, g.player.y, 0, {});
@@ -3067,7 +3077,7 @@ test('Stats: Strength, Intelligence and Dexterity points from your fighting leve
 
 test('Stats: +10 spends ten at once (capped by free points), Spend all fills the style stat, held buttons speed up', async () => {
   const A = await import('../src/game/attributes.js');
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
   // Hold-to-repeat: a pause before the first repeat (so a tap adds one), then
   // ever-shorter gaps down to about twenty a second, never faster.
   assert.equal(A.holdRepeatDelay(0), A.REPEAT_FIRST_MS);
@@ -3078,7 +3088,7 @@ test('Stats: +10 spends ten at once (capped by free points), Spend all fills the
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('swordsman');
   g.ui = new Proxy({}, { get: () => () => {} });
-  g.skills.xp.attack = xpForLevel(400);                  // 20 points
+  g.skills.xp.attack = skillXpForLevel(g.skills, 'attack', 400);                  // 20 points
   let stats = 0; g.bus.on('stats', () => stats++);
   assert.ok(g.addStat('dex', 10)); assert.equal(g.attrs.dex, 10);
   assert.equal(stats, 1, 'one spend, one stats event');
@@ -3152,7 +3162,7 @@ test('Stats: a held + stops when the press ends anywhere, and a touch swipe spen
 
 test('Smaller numbers: big monsters show less life and take smaller hits in proportion, so fights and XP are unchanged', async () => {
   const { NPCS, hpScaleFor } = await import('../src/data/npcs.js');
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
   const { XP_RATE } = await import('../src/config.js');
   assert.equal(hpScaleFor(50), 1); assert.equal(hpScaleFor(100), 1); assert.equal(hpScaleFor(5000), 50);
   const big = Object.values(NPCS).find((d) => d.attackable && !d.boss && d.level >= 2000);
@@ -3161,7 +3171,7 @@ test('Smaller numbers: big monsters show less life and take smaller hits in prop
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseClass('swordsman');
   g.ui = new Proxy({}, { get: () => () => {} });
-  g.skills.xp.attack = xpForLevel(3000);
+  g.skills.xp.attack = skillXpForLevel(g.skills, 'attack', 3000);
   const scaled = playerAttackVsNpc(g.skills, g.equipment, 'x', big).max;
   const unscaled = playerAttackVsNpc(g.skills, g.equipment, 'x', { ...big, hpScale: 1 }).max;
   const hitsNow = big.maxHp / scaled, hitsBefore = (big.maxHp * big.hpScale) / unscaled;
@@ -3340,7 +3350,7 @@ test('stronger bows exist and drop from high-level monsters and bosses', async (
 });
 
 test('no split shot: a bow shot hits one target at any Ranged level', async () => {
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
   const { NPC } = await import('../src/game/npc.js');
   globalThis.localStorage = fakeStorage();
   clearSave();
@@ -3357,11 +3367,11 @@ test('no split shot: a bow shot hits one target at any Ranged level', async () =
     game._rangedAttack(a);
     return { arrows: game.effects.filter((e) => e.type === 'projectile').length, far };
   };
-  game.skills.xp.ranged = xpForLevel(299);
+  game.skills.xp.ranged = skillXpForLevel(game.skills, 'ranged', 299);
   assert.equal(fire().arrows, 1, 'below 300: one arrow');
-  game.skills.xp.ranged = xpForLevel(300);
+  game.skills.xp.ranged = skillXpForLevel(game.skills, 'ranged', 300);
   assert.equal(fire().arrows, 1, 'at 300: still one arrow (the split shot passive is gone)');
-  game.skills.xp.ranged = xpForLevel(900);
+  game.skills.xp.ranged = skillXpForLevel(game.skills, 'ranged', 900);
   assert.equal(fire().arrows, 1, 'and at 900');
 });
 
@@ -3573,7 +3583,7 @@ test('passive perks: one every 20 levels per fighting skill, ranking up past 200
 });
 
 test('passive perks change combat: more max life, less damage taken, thorns, and a level-up announcement', async () => {
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
   const { NPC } = await import('../src/game/npc.js');
   globalThis.localStorage = fakeStorage();
   clearSave();
@@ -3581,12 +3591,12 @@ test('passive perks change combat: more max life, less damage taken, thorns, and
   game.start();
   game.chooseStartingStyle('melee');
   const base = game.maxHp();
-  game.skills.xp.defence = xpForLevel(200);
+  game.skills.xp.defence = skillXpForLevel(game.skills, 'defence', 200);
   assert.ok(game.maxHp() > base, 'Vitality and Second Skin raise max life');
   const boss = new NPC('boar_king', game.player.x + 1, game.player.y, 0, {});
   assert.ok(game._perkReduce(100, boss) < 100, 'Defence perks cut damage taken (more from bosses)');
   assert.ok(game.perkMods().thorns > 0, 'Spiked Armour is active');
-  game.skills.xp.attack = xpForLevel(200); game.skills.xp.strength = xpForLevel(200);
+  game.skills.xp.attack = skillXpForLevel(game.skills, 'attack', 200); game.skills.xp.strength = skillXpForLevel(game.skills, 'strength', 200);
   const mob = new NPC('goblin', game.player.x + 1, game.player.y, 0, {});
   const mods = game._offensiveMods(mob, 'melee');
   assert.ok(mods.accM === undefined && mods.dmgM > 1, 'melee perks raise damage (there is no accuracy any more)');
@@ -5172,7 +5182,7 @@ test('a world boss roams aggressively with regular boss stats and rewards', () =
 });
 
 test('Agility speeds up attacks and movement for every class, both tapering to a cap', async () => {
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
   const { AGILITY_MOVE_MAX, AGILITY_ATK_MAX } = await import('../src/game/game.js');
   globalThis.localStorage = fakeStorage(); clearSave();
   for (const cls of ['swordsman', 'archer', 'wizard', 'dancer']) {
@@ -5180,17 +5190,17 @@ test('Agility speeds up attacks and movement for every class, both tapering to a
     const g = new Game(); g.start(); g.chooseClass(cls);
     g.skills.xp.agility = 0;
     const iv = g.rawAttackInterval(), paced = g.attackInterval(), step = g.playerStepMul();
-    g.skills.xp.agility = xpForLevel(99);   // about +8% attacks, +12% movement
+    g.skills.xp.agility = skillXpForLevel(g.skills, 'agility', 99);   // about +8% attacks, +12% movement
     assert.ok(g.rawAttackInterval() < iv / 1.075 && g.rawAttackInterval() > iv / 1.085, `${cls}: a little quicker at Agility 99`);
     assert.ok(g.attackInterval() < paced, `${cls}: shorter interval including recovery`);
     assert.ok(g.playerStepMul() < step / 1.1 && g.playerStepMul() > step / 1.14, `${cls}: and walks a bit faster`);
-    g.skills.xp.agility = xpForLevel(1000);   // +45% attacks, about +38% movement
+    g.skills.xp.agility = skillXpForLevel(g.skills, 'agility', 1000);   // +45% attacks, about +38% movement
     assert.equal(g.agilityAttackSpeed(), 45, `${cls}: +45% attack speed at 1000`);
     assert.ok(g.rawAttackInterval() < iv / 1.44 && g.rawAttackInterval() > iv / 1.46, `${cls}: faster attacks at 1000`);
-    g.skills.xp.agility = xpForLevel(5000);
+    g.skills.xp.agility = skillXpForLevel(g.skills, 'agility', 5000);
     assert.ok(g.rawAttackInterval() < iv / 1.75, `${cls}: past +75% at 5000`);
     assert.ok(Math.abs(g.agilityAttackSpeed() - 76.5) < 1e-9, `${cls}: higher Agility gains extra attack speed after level 1000`);
-    g.skills.xp.agility = xpForLevel(9999);
+    g.skills.xp.agility = skillXpForLevel(g.skills, 'agility', 9999);
     assert.ok(g.rawAttackInterval() > iv / (1 + AGILITY_ATK_MAX / 100), 'attack speed never passes its cap');
     assert.equal(g.attackInterval(), pacedAttackBeats(g.rawAttackInterval(), g.baseAttackInterval()));
     assert.ok(g.playerStepMul() > step / (1 + AGILITY_MOVE_MAX / 100), 'nor does movement');
@@ -5203,7 +5213,7 @@ test('"Do all" at a station makes everything you can, best recipe first (smelt a
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start();
   g.npcs = g.npcs.filter((n) => !n.def.attackable);   // no interruptions
-  g.skills.xp.smithing = xpForLevel(workshopLevel(30)); g.skills.xp.cooking = xpAtTier(15);
+  g.skills.xp.smithing = skillXpForLevel(g.skills, 'smithing', workshopLevel(30)); g.skills.xp.cooking = xpAtTier(15);
   for (const id of g.inventory.slots.filter(Boolean).map((s) => s.id)) g.inventory.remove(id, g.inventory.count(id));
   g.inventory.add('copper_ore', 3); g.inventory.add('tin_ore', 3);
   g.inventory.add('iron_ore', 2); g.inventory.add('coal', 4);
@@ -5330,11 +5340,11 @@ test('A-Worthling hits are rolled like the Merchant\'s, not always the max', asy
 });
 
 test('very fast movement never passes through walls', async () => {
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start();
   g.npcs = g.npcs.filter((n) => !n.def.attackable);
-  g.skills.xp.agility = xpForLevel(9999);
+  g.skills.xp.agility = skillXpForLevel(g.skills, 'agility', 9999);
   g.doTick();
   const p = g.player;
   g.setMoveInput(1, 0);
@@ -5520,12 +5530,12 @@ test('auto battle walks a strong player past weak monsters to ones of their leve
 });
 
 test('Late-game players fight at their skill level: auto battle seeks, and monsters gauge them by, Melee/Ranged/Magic, not the compressed combat level', async () => {
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
   const { NPC } = await import('../src/game/npc.js');
   globalThis.localStorage = fakeStorage(); clearSave();
   const g = new Game(); g.start(); g.chooseStartingStyle('melee');
   g.ui = new Proxy({}, { get: () => () => {} });
-  for (const s of ['attack', 'strength', 'defence', 'hitpoints']) g.skills.xp[s] = xpForLevel(5000);
+  for (const s of ['attack', 'strength', 'defence', 'hitpoints']) g.skills.xp[s] = skillXpForLevel(g.skills, s, 5000);
   const cl = g.skills.combatLevel();
   assert.ok(g.skills.squashedCombatLevel() < 1500, `the old squashed level stays small (${g.skills.squashedCombatLevel()})`);
   assert.equal(g.fightLevel(), Math.max(cl, 5000), 'you fight at your combat level or your Melee level, whichever is higher');
@@ -5617,10 +5627,10 @@ test('agility obstacles give 5x their XP, growing with Agility level up to 99, t
   const lvl = g.skills.level('agility');
   const expect = (L) => 22 * AGILITY_XP_MULT * (1 + Math.min(L, 99) / AGILITY_XP_DIV) * pastCapXpMult(L) * XP_RATE;
   assert.ok(Math.abs(gain() - expect(lvl)) < 1, 'a low-level beam crossing gives 5x+ its listed XP');
-  g.skills.xp.agility = (await import('../src/data/xp.js')).xpForLevel(99);
+  g.skills.xp.agility = (await import('../src/data/xp.js')).skillXpForLevel(g.skills, 'agility', 99);
   assert.ok(Math.abs(gain() - expect(99)) < 1, 'and about 11x at level 99');
   assert.ok(expect(99) / expect(1) > 9, 'XP grows strongly with level up to 99');
-  g.skills.xp.agility = (await import('../src/data/xp.js')).xpForLevel(500);
+  g.skills.xp.agility = (await import('../src/data/xp.js')).skillXpForLevel(g.skills, 'agility', 500);
   assert.ok(Math.abs(gain() - expect(500)) < 1, 'past 99 only the life-skill rate adds to it');
   assert.ok(Math.abs(expect(500) / expect(99) - pastCapXpMult(500)) < 1e-9);
 });
@@ -5640,7 +5650,7 @@ test('Marks of grace trade for Agility XP (the whole stack, a fixed amount each)
   assert.equal(g.inventory.count('mark_of_grace'), 0, 'the whole stack is traded');
   assert.ok(Math.abs(g.skills.xp.agility - x0 - each * 5 * XP_RATE) < 1, 'for Agility XP');
   // The same at any Agility level (scaling it with level used to double course XP).
-  g.skills.xp.agility = (await import('../src/data/xp.js')).xpForLevel(300);
+  g.skills.xp.agility = (await import('../src/data/xp.js')).skillXpForLevel(g.skills, 'agility', 300);
   assert.equal(g.markOfGraceXp(), each);
 });
 
@@ -5693,7 +5703,7 @@ test('bones ladder: better bones by band, champion and boss bones, altar offerin
   const { NPCS } = await import('../src/data/npcs.js');
   const { boneForTier, championBoneQty, RARE_BOSS_BONES } = await import('../src/data/bones.js');
   const { PRAYER_BY_ID } = await import('../src/data/prayers.js');
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
   const { BURY_RESTORE_CAP } = await import('../src/game/game.js');
   const { XP_RATE } = await import('../src/config.js');
   globalThis.localStorage = fakeStorage();
@@ -5742,7 +5752,7 @@ test('bones ladder: better bones by band, champion and boss bones, altar offerin
   assert.equal(game.skills.xp.prayer - xp0, 200 * 10 * XP_RATE);
   assert.ok(game.prayerPoints <= game.maxPrayer(), 'prayer points capped');
   // ...and one click on a big stack only restores a few bones' worth of prayer.
-  game.skills.xp.prayer = xpForLevel(99);
+  game.skills.xp.prayer = skillXpForLevel(game.skills, 'prayer', 99);
   game.prayerPoints = 0;
   game.inventory.add('bones', 50);
   game.buryBones(game.inventory.slots.findIndex((x) => x && x.id === 'bones'), Infinity);
@@ -5766,7 +5776,7 @@ test('bones ladder: better bones by band, champion and boss bones, altar offerin
   for (const id of ['bones', 'heavy_bones', 'titan_bones']) assert.equal(game.inventory.count(id), 0, `${id} buried`);
   // (i) The new prayers, and the level-300 blessing replaces the melee prayers.
   for (const id of ['deadeye', 'mystic_might', 'worthy_spirit']) assert.ok(PRAYER_BY_ID[id], id);
-  game.skills.xp.prayer = xpForLevel(300);
+  game.skills.xp.prayer = skillXpForLevel(game.skills, 'prayer', 300);
   game.prayerPoints = game.maxPrayer();
   game.togglePrayer('clarity');
   assert.ok(game.activePrayers.has('clarity'));
@@ -6671,13 +6681,13 @@ test('monster armour: kinds differ, champions and bosses add some (and scale wit
 
 test('combat level is no longer squashed; every fighting level adds flat damage', async () => {
   const { levelFlatDmg, LEVEL_FLAT_DMG, playerRangedVsNpc } = await import('../src/game/combat.js');
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { xpForLevel, skillXpForLevel } = await import('../src/data/xp.js');
   globalThis.localStorage = fakeStorage();
   clearSave();
   const g = new Game();
   g.start();
   g.chooseStartingStyle('melee');
-  for (const s of ['attack', 'strength', 'defence', 'hitpoints', 'prayer']) g.skills.xp[s] = xpForLevel(1000);
+  for (const s of ['attack', 'strength', 'defence', 'hitpoints', 'prayer']) g.skills.xp[s] = skillXpForLevel(g.skills, s, 1000);
   assert.equal(g.skills.combatLevel(), g.skills.rawCombatLevel(), 'shown as it is');
   assert.ok(g.skills.combatLevel() > 900, `a level-1000 fighter shows combat ${g.skills.combatLevel()}`);
   assert.ok(g.skills.squashedCombatLevel() < 400, 'the old squashed figure is only used inside (boss scaling, mercenaries)');
@@ -7433,7 +7443,7 @@ test('life skills never fail: woodcutting, fishing, mining, hunting, cooking, sm
     // Cooking: never burnt.
     g.inventory.add('raw_shark', 1); g.skills.xp.cooking = 0;
     const range = find((o) => o.def?.type === 'range');
-    g.skills.xp.cooking = xpForLevel(S.COOKING.raw_shark.level);
+    g.skills.xp.cooking = skillXpForLevel(g.skills, 'cooking', S.COOKING.raw_shark.level);
     S.resolveCook(g, { rawId: 'raw_shark', obj: range });
     assert.equal(g.inventory.count('burnt_fish'), 0, 'nothing burnt');
     assert.equal(g.inventory.count('shark'), 1);

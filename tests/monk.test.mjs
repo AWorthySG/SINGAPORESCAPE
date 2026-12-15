@@ -20,7 +20,7 @@ import { codexEntry } from '../src/game/codex.js';
 import { saveGame, loadGame } from '../src/game/save.js';
 import { damageMult, maxHitNow } from '../src/game/statsheet.js';
 import { fakeStorage } from '../tools/balance/common.mjs';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 
 function mk(cls = 'monk') {
   globalThis.localStorage = fakeStorage(); clearSave();
@@ -62,7 +62,7 @@ test('a new Monk starts with knuckles in the main hand and monk gloves in the of
 
 test('new monk gloves go on the off-hand; better knuckles replace the main hand\'s', () => {
   const { g } = mk();
-  for (const s of ['attack', 'strength', 'defence']) g.skills.xp[s] = xpForLevel(40);
+  for (const s of ['attack', 'strength', 'defence']) g.skills.xp[s] = skillXpForLevel(g.skills, s, 40);
   g.inventory.add('rune_monk_gloves', 1);
   g.equipItem(g.inventory.slots.findIndex((s) => s?.id === 'rune_monk_gloves'));
   assert.equal(g.equipment.get('shield'), 'rune_monk_gloves', 'gloves to the off-hand');
@@ -76,7 +76,7 @@ test('new monk gloves go on the off-hand; better knuckles replace the main hand\
 
 test('Equip best puts monk gloves, not a second pair of knuckles, in the off-hand', () => {
   const { g } = mk();
-  for (const s of ['attack', 'strength', 'defence']) g.skills.xp[s] = xpForLevel(60);
+  for (const s of ['attack', 'strength', 'defence']) g.skills.xp[s] = skillXpForLevel(g.skills, s, 60);
   g.equipment.clearSlot('shield');
   for (const id of ['dragon_knuckles', 'dragon_knuckles', 'dragon_monk_gloves']) g.inventory.add(id, 1);
   g.equipBest();
@@ -213,7 +213,7 @@ test('a Monk saves and loads: its class, knuckles and gloves come back; Chi star
 test('the upgrade signal agrees with Equip best on monk gloves: weighed against the off-hand', async () => {
   const { wouldWear, pickGain } = await import('../src/game/bestpick.js');
   const { g } = mk();
-  for (const s of ['attack', 'strength', 'defence']) g.skills.xp[s] = xpForLevel(60);
+  for (const s of ['attack', 'strength', 'defence']) g.skills.xp[s] = skillXpForLevel(g.skills, s, 60);
   // Knuckles of the gloves' tier: Equip best weighs both hands of every type the
   // Monk wields, and two pairs of gloves outscore bronze knuckles with rune gloves.
   g.equipment.set('weapon', 'rune_knuckles');
@@ -229,7 +229,7 @@ test('the upgrade signal agrees with Equip best on monk gloves: weighed against 
 
 test('gloves first never sticks: knuckles take the main hand back, by a click or by Equip best', () => {
   const { g } = mk();
-  for (const s of ['attack', 'strength', 'defence']) g.skills.xp[s] = xpForLevel(60);
+  for (const s of ['attack', 'strength', 'defence']) g.skills.xp[s] = skillXpForLevel(g.skills, s, 60);
   const at = (id) => g.inventory.slots.findIndex((s) => s?.id === id);
   // Both hands emptied, the gloves clicked first: they land in the main hand.
   g.equipment.clearSlot('weapon'); g.equipment.clearSlot('shield');
@@ -262,7 +262,7 @@ test('the bag tooltip and the equip message weigh monk gloves against the off-ha
   const { UI } = await import('../src/ui/ui.js');
   const { compareGear } = await import('../src/game/gear.js');
   const { g } = mk();
-  for (const s of ['attack', 'strength', 'defence']) g.skills.xp[s] = xpForLevel(60);
+  for (const s of ['attack', 'strength', 'defence']) g.skills.xp[s] = skillXpForLevel(g.skills, s, 60);
   const ui = Object.assign(Object.create(UI.prototype), { game: g });
   const text = (id) => ui._gearTip(id, 'main', null).replace(/<[^>]+>/g, ' ');
   // Gloves a tier up, the knuckles refined: an upgrade on the off-hand, and no ★ promised.
