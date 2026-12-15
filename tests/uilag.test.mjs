@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { UI } from '../src/ui/ui.js';
-import { NoticeLane } from '../src/ui/noticelane.js';
+import { NoticeLane, afterLayout } from '../src/ui/noticelane.js';
 import { QuickBar } from '../src/ui/quickbar.js';
 import { CompactHud } from '../src/ui/compacthud.js';
 import { watchGoals } from '../src/ui/whatnextui.js';
@@ -146,6 +146,15 @@ test('the notice lane is measured once the browser has laid the page out (a Resi
     assert.equal(placed, 5, 'and the next one goes the quick way again');
     timers.at(-1).f();
     assert.equal(placed, 5, 'a watchdog with nothing left to do does nothing');
+    // Every job waiting reads before any of them changes the page: a job hands
+    // back its changes as a function, run once all have read. The lane moving
+    // first made the touch HUD's reads (overheadhud.js) lay the page out again.
+    const order = [];
+    lane.place = (defer) => { order.push(`lane reads${defer ? '' : ' and moves'}`); return () => order.push('lane moves'); };
+    lane.placeSoon();
+    assert.ok(afterLayout(() => { order.push('HUD reads'); }));
+    ro.fire();
+    assert.deepEqual(order, ['lane reads', 'HUD reads', 'lane moves']);
   } finally {
     for (const [k, v] of [['ResizeObserver', saved.RO], ['document', saved.doc], ['requestAnimationFrame', saved.raf], ['setTimeout', saved.st]]) {
       if (v) globalThis[k] = v; else delete globalThis[k];

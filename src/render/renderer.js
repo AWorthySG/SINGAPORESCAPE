@@ -62,6 +62,7 @@ import { RARITY } from '../game/loot.js';
 // The effects a melee blow spawns that wait for its strike (see _holdForStrike).
 const HELD_FX = new Set(['slash', 'cleave', 'swipe', 'lash']);
 import { itemIconImage } from './icons.js';
+import { filteredArt } from './filteredart.js';
 import { composeWashes, buildVignette, vignetteKey, drawScreenPic, ObjectReactions } from './ambience.js';
 import { worldMood } from '../game/consequences.js';
 import { Critters } from './critters.js';
@@ -1991,8 +1992,10 @@ export class Renderer {
         if (img && img.complete && img.naturalWidth) {
           ctx.save();
           ctx.globalAlpha = t > 0.85 ? (1 - t) / 0.15 : 1;
-          if (img.tint) ctx.filter = img.tint;
-          ctx.drawImage(img, x - s / 2, y - s / 2, s, s);
+          // A borrowed sticker's tint, baked once (filteredart.js) rather than set on this canvas each frame.
+          const pic = filteredArt(img, img.tint);
+          if (img.tint && !pic) ctx.filter = img.tint;
+          ctx.drawImage(pic || img, x - s / 2, y - s / 2, s, s);
           ctx.restore();
         } else {
           ctx.fillStyle = '#F5B82E'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.3); ctx.fill();
@@ -2079,8 +2082,9 @@ export class Renderer {
         if (accent) strokeAccent(ctx, accent, 3.2, 0.52);
         ctx.globalAlpha = 1;
         if (img?.complete && img.naturalWidth) {
-          if (img.tint) ctx.filter = img.tint;
-          ctx.drawImage(img, -9, -9, 18, 18);
+          const pic = filteredArt(img, img.tint);   // (its tint baked once, as the loot's above)
+          if (img.tint && !pic) ctx.filter = img.tint;
+          ctx.drawImage(pic || img, -9, -9, 18, 18);
         } else {
           ctx.fillStyle = e.color; ctx.fill();
           ctx.strokeStyle = '#22304A'; ctx.lineWidth = 1; ctx.stroke();

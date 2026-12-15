@@ -29,14 +29,27 @@ export function laneTtl(item, waiting) {
 // next rendering step: after style and layout, before paint, the one moment
 // reading boxes costs nothing. Observing the root element (always laid out,
 // never 0 x 0) afresh each time turns that into "call me after the next layout".
-let layoutRO = null, layoutJobs = [], layoutRunning = false, layoutTimer = 0;
+// It is made as this module loads, before the HUD makes its own observers:
+// observers are called in the order they were made, so these reads come
+// before any other observer's callback changes the page in the same round
+// (the boss bar and the dock set CSS variables when they resize).
+let layoutRO = typeof ResizeObserver === 'function' ? new ResizeObserver(runLayoutJobs) : null;
+let layoutJobs = [], layoutRunning = false, layoutTimer = 0;
 function runLayoutJobs() {
   layoutRO.disconnect();
   clearGameTimer(layoutTimer);
   const jobs = layoutJobs;
   layoutJobs = [];
   layoutRunning = true;
-  for (const f of jobs) { try { f(); } catch (err) { console.error('Error after layout:', err); } }
+  // Every job reads first; one that has the page to change returns that as a
+  // function, run once all of them have read. One job's change (the lane's
+  // new place) made the next job's reads (the touch HUD's boxes, overheadhud.js)
+  // lay out and restyle the page again, mid-frame.
+  const writes = [];
+  for (const f of jobs) {
+    try { const write = f(); if (typeof write === 'function') writes.push(write); } catch (err) { console.error('Error after layout:', err); }
+  }
+  for (const f of writes) { try { f(); } catch (err) { console.error('Error after layout:', err); } }
   layoutRunning = false;
   // Asked again meanwhile: wait for the next frame (observing inside the
   // observer's own callback would only be reported as a loop it can't finish).
@@ -51,7 +64,9 @@ function armLayout() {
   layoutTimer?.unref?.();   // (headless, the tests: never keeps Node waiting)
 }
 /** Run `fn` after the browser's next layout. False when there is no
- *  ResizeObserver (headless, very old browsers): the caller falls back. */
+ *  ResizeObserver (headless, very old browsers): the caller falls back.
+ *  `fn` should only read the page; it may return a function that changes it,
+ *  which runs after every job waiting has read. */
 export function afterLayout(fn) {
   if (typeof ResizeObserver !== 'function' || typeof document === 'undefined' || !document.documentElement) return false;
   layoutRO ||= new ResizeObserver(runLayoutJobs);
@@ -199,23 +214,35 @@ export class NoticeLane {
    *  and before that frame is painted, so the lane still moves in time. */
   placeSoon() {
     if (this._placeQueued) return;
-    if (afterLayout(() => { this._placeQueued = false; this.place(); })) { this._placeQueued = true; return; }
+    if (afterLayout(() => { this._placeQueued = false; return this.place(true); })) { this._placeQueued = true; return; }
     if (typeof requestAnimationFrame !== 'function') { this.place(); return; }
     this._placeQueued = true;
     requestGameFrame(() => { this._placeQueued = false; this.place(); });
   }
 
-  /** Keep the lane in its spot as the strip above it changes. */
-  place() {
+  /** Keep the lane in its spot as the strip above it changes. With `defer`
+   *  (after layout, beside other readers: afterLayout) it only measures, and
+   *  returns the changes to make once they all have. */
+  place(defer = false) {
     const el = this.el;
     if (!el || typeof window === 'undefined') return;
-    if (!this.queue.items.length) { this._pausedAt = null; el.classList.remove('covered'); return; }
+    if (!this.queue.items.length) {
+      const clear = () => { this._pausedAt = null; el.classList.remove('covered'); };
+      if (defer) return clear;
+      return clear();
+    }
     const b = liveBoxes(), { innerWidth: vw, innerHeight: vh } = window;
     // On a large screen the HUD scales up as a set (--hud-z, hud-panels.css):
     // the lane widens with its cards, which zoom by the same factor.
     const hudZ = parseFloat(getComputedStyle(el).getPropertyValue('--hud-z')) || 1;
     const preferred = placeLane(b, vw, laneMode(), hudZ);
     const at = fitLane(b, vw, vh, preferred, Math.max(42, el.offsetHeight));
+    if (defer) return () => this._putLane(el, at);
+    this._putLane(el, at);
+  }
+
+  /** Move the lane to `at` (from fitLane), or cover it when there's no room. */
+  _putLane(el, at) {
     if (!at) {
       if (this.listOpen) { this.listOpen = false; this.render(); }
       if (this._pausedAt == null) this._pausedAt = gameNow();

@@ -2107,8 +2107,11 @@ export class UI {
   _chatToLatest() {
     const log = this.el.chatLog;
     this._chatFollowing = true;
-    if (this.el.chatLatest) this.el.chatLatest.hidden = true;
+    // Scroll first, then hide the "Latest" button if it shows: changing the
+    // page before the scroll made the browser lay it out again to scroll it
+    // (this runs after layout with the notice lane's reads, noticelane.js).
     log.scrollTop = log.scrollHeight;
+    if (this.el.chatLatest && !this.el.chatLatest.hidden) this.el.chatLatest.hidden = true;
   }
 
   // The once-per-second snapshot for a still-visible second window needs

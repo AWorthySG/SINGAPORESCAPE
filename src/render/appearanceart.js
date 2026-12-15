@@ -7,6 +7,7 @@ import { mascotLimbPaint } from './herolight.js';
 import { weaponTypeOf } from '../data/classes.js';
 import { ITEMS } from '../data/items.js';
 import { itemIconImage } from './icons.js';
+import { filteredArt } from './filteredart.js';
 import { clamp01 } from './motionkit.js';
 
 const WEARS_ON_HAND = new Set(['claws', 'knuckles', 'monk_gloves']);
@@ -46,8 +47,9 @@ function drawShield(ctx, id, { x, y, angle, width }) {
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.scale(width, 1);
-  if (image.tint) ctx.filter = image.tint;
-  ctx.drawImage(image, -size * .54, -size * .53, size, size);
+  const tinted = filteredArt(image, image.tint);   // a borrowed sticker's tint, baked once (filteredart.js)
+  if (image.tint && !tinted) ctx.filter = image.tint;
+  ctx.drawImage(tinted || image, -size * .54, -size * .53, size, size);
   ctx.restore();
 }
 

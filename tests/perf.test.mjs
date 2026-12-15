@@ -296,9 +296,15 @@ test('slow frames trim the extras first; the resolution only drops once they are
   assert.match(r, /if \(!game\.fxTrim\) this\._drawVignette\(/);
 });
 
-test('a rigged monster draws its parts straight to the screen unless it flashes or is see-through', () => {
+test('a rigged monster draws its parts straight to the screen unless it flashes, is see-through or wears a field tint', () => {
   const src = readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
-  assert.match(src, /if \(!\(flash > 0\.01\) && c\.globalAlpha >= 0\.999\) \{[\s\S]{0,400}drawRigParts\(c, rig, imgs, opts, t, x0, y0, w, h, null, res, lightFace\);[\s\S]{0,60}return;/,
+  assert.match(src, /if \(!\(flash > 0\.01\) && c\.globalAlpha >= 0\.999 && !tint\) \{[\s\S]{0,400}drawRigParts\(c, rig, imgs, opts, t, x0, y0, w, h, null, res, lightFace, opts\.sprites\);[\s\S]{0,60}return;/,
     'the common frame skips the scratch canvas');
   assert.match(src, /drawRigParts\(g, rig, imgs, opts, t, x0, y0, w, h, box, res, lightFace\);/, 'the flash and see-through path still composes first');
+  // A field form's tint goes on the composed frame through a scratch canvas
+  // that keeps the filter set, never as a filter on the screen's canvas
+  // (parsed and resolved through the page's styles every frame).
+  assert.match(src, /c\.drawImage\(tint \? filteredRigFrame\(frame, frameRes, cv, tint\) : cv, /);
+  assert.match(src, /if \(fg\.filter !== tint\) fg\.filter = tint;/, 'set again only for a different tint');
+  assert.doesNotMatch(src, /c\.filter = opts\.fieldTint/);
 });
