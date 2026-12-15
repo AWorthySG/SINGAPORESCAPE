@@ -23,7 +23,7 @@ jobs:
           - tests/encounter-loot-audit.test.mjs tests/equipment-drops.test.mjs tests/boss-rewards.test.mjs
           - tests/habitats.test.mjs tests/regional-drops.test.mjs
           - --test-name-pattern='a selected monster|auto trips never|unattended new Archer|a level-matched fighter|a Wizard kills|a new player.*Boss Finder' tests/autobattle-smooth.test.mjs tests/starterbosses.test.mjs tests/pierce-families.test.mjs
-          - --test-name-pattern='island workshops|island batches' tests/recipe-xp-display.test.mjs
+          - --test-name-pattern='Monsoon workshops|island batches' tests/recipe-xp-display.test.mjs
           - --test-name-pattern='in a monster.*reach already|an aggressive monster only|world champions roll|daily bounties|contracts are three' tests/culling.test.mjs tests/bestgather.test.mjs tests/crowdlogic.test.mjs tests/class-equipment.test.mjs tests/integration.test.mjs
           - tests/session-npcs.test.mjs tests/waves.test.mjs
           - tests/window-first-open.test.mjs tests/compendium.test.mjs

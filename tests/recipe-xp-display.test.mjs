@@ -2,8 +2,9 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventBus } from '../src/core/events.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { maxXpFor, xpForLevel } from '../src/data/xp.js';
 import { TRADE_RECIPES } from '../src/data/islandTrades.js';
+import { MONSOON_RECIPES } from '../src/data/monsoonTrades.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { FLETCH } from '../src/data/trades.js';
 import { AUTO_ANSWERS } from '../src/data/songbirds.js';
@@ -91,8 +92,6 @@ test('island workshops pay once per batch, close to the ordinary XP of their mai
     ['papermaking', 'mint_verge', 2],
     ['tea_blending', 'dawnfern_hollow', 2],
     ['papermaking', 'dawnfern_hollow', 2],
-    ['tea_blending', 'monsoon_monsoon_peach_bower', 2],
-    ['papermaking', 'monsoon_monsoon_peach_bower', 2],
   ]) {
     const g = player('corsair');
     const recipe = TRADE_RECIPES[skill].find(r => r.level === OBJECTS[objId].level);
@@ -106,6 +105,27 @@ test('island workshops pay once per batch, close to the ordinary XP of their mai
     resolveRecipe(g, { skill, recipe, tally: {} });
     near(g.skills.xp[skill], before + reward);
   }
+});
+
+test('Monsoon workshops consume the listed ingredients and pay the guide XP once for each of the 150 batches', () => {
+  let count = 0;
+  for (const [skill, recipes] of Object.entries(MONSOON_RECIPES)) {
+    const rows = recipesFor(skill);
+    for (const recipe of recipes) {
+      const g = player('corsair');
+      const row = rows.find(r => r.output.id === recipe.result);
+      g.skills.xp[skill] = xpForLevel(recipe.level);
+      const reward = recipeActionXp(g, row);
+      const expected = Math.min(maxXpFor(skill, g.skills), g.skills.xp[skill] + reward);
+      for (const [id, qty] of recipe.inputs) g.inventory.add(id, qty);
+      resolveRecipe(g, { skill, recipe, tally: {} });
+      for (const [id] of recipe.inputs) assert.equal(g.inventory.count(id), 0, id);
+      assert.equal(g.inventory.count(recipe.result), row.output.qty, recipe.result);
+      assert.equal(g.skills.xp[skill], expected, recipe.result);
+      count++;
+    }
+  }
+  assert.equal(count, 150);
 });
 
 test('at a common skill level each new wood improves XP per log for the same shaft recipe', () => {

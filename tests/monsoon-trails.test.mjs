@@ -15,6 +15,9 @@ import { getNpc } from '../src/data/npcs.js';
 import { BOSS_FINDER_IDS } from '../src/game/bossfinder.js';
 import { codexEntry, CODEX_IDS } from '../src/game/codex.js';
 import { Game } from '../src/game/game.js';
+import { resolveCraft } from '../src/game/skilling.js';
+import { CRAFT } from '../src/data/crafting.js';
+import { xpForLevel } from '../src/data/xp.js';
 import { canInhabit } from '../src/game/habitats.js';
 import { allRecipes, itemSources } from '../src/game/skillguide.js';
 import { itemArtSrc, itemIconSVG } from '../src/render/icons.js';
@@ -82,6 +85,24 @@ test('each boss has a single trophy and four linked recipes, two available witho
       assert.ok(r.xp > 0 && r.level > 0 && r.output.qty > 0, r.output.id);
       for (const i of r.inputs) assert.ok(ITEMS[i.id] && i.qty > 0, i.id);
     }
+  }
+});
+
+test('all 124 Monsoon patterns consume the listed materials at their actual Crafting unlock', () => {
+  const game = new Game();
+  game.chooseClass('fisher');
+  for (const id of designs) {
+    const recipe = CRAFT.find(r => r.result === id);
+    game.inventory.clear();
+    game.inventory.add('chisel', 1);
+    for (const input of recipe.inputs) game.inventory.add(input.id, input.qty);
+    game.skills.xp.crafting = xpForLevel(recipe.level - 1);
+    resolveCraft(game, { recipe, tally: {} });
+    assert.equal(game.inventory.count(id), 0, id);
+    game.skills.xp.crafting = xpForLevel(recipe.level);
+    resolveCraft(game, { recipe, tally: {} });
+    assert.equal(game.inventory.count(id), 1, id);
+    for (const input of recipe.inputs) assert.equal(game.inventory.count(input.id), 0, input.id);
   }
 });
 
