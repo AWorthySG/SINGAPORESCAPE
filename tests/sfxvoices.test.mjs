@@ -44,7 +44,9 @@ function fakeAudio({ memory, offline = true } = {}) {
     }
     _node(kind, extra) { const n = super._node(kind, extra); this.nodes?.push(n); return n; }
     startRendering() {
-      return new Promise((resolve) => { this.finish = () => resolve({ length: this.length, offline: this }); });
+      // Each sample holds its own index, so a stretch handed on can be traced back.
+      const data = Float32Array.from({ length: this.length }, (_, i) => i);
+      return new Promise((resolve) => { this.finish = () => resolve({ length: this.length, offline: this, getChannelData: () => data }); });
     }
   }
   globalThis.window = { AudioContext: Ctx, ...(offline ? { OfflineAudioContext: Offline } : {}),
@@ -145,6 +147,67 @@ test('sounds that change from one to the next are kept apart: a kill combo, a hi
   const hits = renders.slice(3).filter((r) => r.nodes.some((n) => n.kind === 'osc' && [170, 150, 190].includes(n.frequency.ev[0][1])));
   assert.equal(hits.length, 2);
   assert.notEqual(hits[0].nodes.filter((n) => n.kind === 'source').length, hits[1].nodes.filter((n) => n.kind === 'source').length);
+});
+
+test('in a page, first-time renders wait for a quiet moment and share one offline context', async () => {
+  const { s, made, renders } = setup();
+  const later = [];
+  globalThis.document = {};
+  globalThis.requestIdleCallback = (fn) => later.push(fn);
+  try {
+    s.ctx.currentTime = 1; s.play('atk:sword');
+    s.ctx.currentTime = 2; s.play('hit:beast');
+    s.ctx.currentTime = 3; s.play('level');
+    assert.equal(renders.length, 0, 'nothing rendered in the frame that played them');
+    assert.equal(later.length, 1, 'one quiet moment asked for');
+    // Until then a repeat still plays, live as before.
+    made.length = 0; s.ctx.currentTime = 4; s.play('level');
+    assert.ok(live(made).some((n) => n.kind === 'osc'));
+    later.shift()();
+    assert.equal(renders.length, 1, 'all three made in one context');
+    const tones = renders[0].nodes.filter((n) => n.kind === 'osc');
+    assert.ok(tones.some((o) => o.frequency.ev[0][1] === 523 && o.started[0] > 0), 'the later ones after the first');
+    await rendered(renders);
+    // Each keeps its own buffer: its stretch of the render, back to back.
+    const bufs = [...s._kept.values()].map((k) => k.buffer);
+    assert.equal(bufs.length, 3);
+    let from = 0;
+    for (const b of bufs) {
+      assert.ok(b && b.length > 0);
+      assert.equal(b.getChannelData(0)[0], from, 'its own stretch');
+      from += b.length;
+    }
+    assert.equal(from, renders[0].length, 'nothing lost between them');
+    assert.equal(s.stats().rendered, 3);
+    made.length = 0; s.ctx.currentTime = 6; s.play('level');
+    const src = live(made).filter((n) => n.kind === 'source');
+    assert.equal(src.length, 1);
+    assert.equal(src[0].buffer, bufs[2], 'and plays from it');
+  } finally {
+    delete globalThis.document;
+    delete globalThis.requestIdleCallback;
+  }
+});
+
+test('a reused voice is only given a new level or pan when it changes', async () => {
+  const { s, renders } = setup();
+  s.play('atk:sword');
+  await rendered(renders);
+  for (let i = 1; i <= 3; i++) { s.ctx.currentTime = i; s.play('atk:sword'); }
+  const voice = s._pool.centre[0];
+  assert.equal(s._pool.centre.length, 1, 'one voice, reused');
+  assert.equal(voice.gain.gain.ev.length, 1, 'its level set once');
+  s.autoSource = () => true;
+  s.ctx.currentTime = 4; s.play('atk:sword');
+  assert.equal(voice.gain.gain.ev.length, 2, 'and again when it changes');
+  assert.ok(Math.abs(voice.gain.gain.value - 0.8) < 1e-9);
+  // Placed at the same spot twice: its panner leans that way once.
+  s.listenerSource = (out) => Object.assign(out, { x: 50, y: 50, halfW: 12, zone: 'Bukit Timah', under: false });
+  s.ctx.currentTime = 5; s.play('atk:sword', { x: 42, y: 50 });
+  s.ctx.currentTime = 6; s.play('atk:sword', { x: 42, y: 50 });
+  assert.equal(s._pool.placed.length, 1);
+  assert.equal(s._pool.placed[0].panner.pan.ev.length, 1, 'its panner leant once');
+  assert.ok(s._pool.placed[0].panner.pan.value < 0);
 });
 
 test('placed sounds pan and fade through their voice; auto battle sits lower; a crowd of voices falls back to live', async () => {
