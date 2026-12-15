@@ -251,6 +251,9 @@ export function resolveForage(game, { obj }) {
 // Surveyed tiles on MacRitchie's east bank, clear of the fishing approaches.
 const RIVER_CLAY_BANKS = [[35, 60], [35, 47], [35, 45]];
 const LEGACY_CLAY_ORIGINS = [[62, 65], [64, 66], [65, 63]];
+// Where the Singapore layout first put them, which saves from then still name
+// (the search's first tile has drifted since: the second now starts at 505,337).
+const SINGAPORE_CLAY_ORIGINS = [[503, 336], [506, 336], [507, 334]];
 
 /** Move the town deposits once the wild trees and town boundaries are set. */
 export function moveRiverClayToBank(world) {
@@ -276,6 +279,8 @@ export function moveRiverClayToBank(world) {
     if (world.layout === 'singapore') {
       const [oldX, oldY] = LEGACY_CLAY_ORIGINS[i];
       world.rememberGatheringOrigin(deposit, world.authoredTile({ x: oldX, y: oldY }));
+      const [sx, sy] = SINGAPORE_CLAY_ORIGINS[i];
+      if (!world.objectAt(sx, sy)) world.rememberGatheringOrigin(deposit, { x: sx, y: sy });
     }
   });
 }
