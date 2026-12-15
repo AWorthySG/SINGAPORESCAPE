@@ -10,7 +10,7 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS, ACCESSORY_STYLE, ENDGAME_JEWELLERY, accessoriesFor } from '../src/data/items.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { workshopLevel } from '../src/data/resourcelevels.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { effectiveParts } from '../src/game/gear.js';
 import { guideEntries } from '../src/game/skillguide.js';
 import { itemIconSVG } from '../src/render/icons.js';
@@ -29,7 +29,7 @@ function newGame() {
   g.npcs = [];   // nothing to interrupt the work
   return g;
 }
-const setLevel = (g, skill, lvl) => { g.skills.xp[skill] = xpForLevel(lvl); };
+const setLevel = (g, skill, lvl) => { g.skills.xp[skill] = skillXpForLevel(g.skills, skill, lvl); };
 const step = (g, n) => { for (let i = 0; i < n; i++) g.update(600); };
 function standBy(g, obj) {
   for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {

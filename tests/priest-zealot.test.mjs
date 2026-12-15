@@ -298,12 +298,12 @@ test('the class perks explain each class, and a Priest and a Zealot save and loa
 test('a signature orb or censer is made for one class: the others who share its type can\'t wield it', async () => {
   const { pickGain } = await import('../src/game/bestpick.js');
   const { sigBarred } = await import('../src/data/classes.js');
-  const { xpForLevel } = await import('../src/data/xp.js');
+  const { skillXpForLevel } = await import('../src/data/xp.js');
   for (const [cls, sig, mine] of [['sorcerer', 'sig_jade_moon_hare_priest', false], ['wizard', 'sig_jade_moon_hare_priest', false],
     ['zealot', 'sig_jade_moon_hare_priest', false], ['priest', 'sig_eternal_wyrm_zealot', false],
     ['priest', 'sig_jade_moon_hare_priest', true], ['zealot', 'sig_eternal_wyrm_zealot', true]]) {
     const { g } = mk(cls);
-    for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = xpForLevel(400);
+    for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = skillXpForLevel(g.skills, s, 400);
     const before = g.equipment.get('weapon');
     g.inventory.add(sig, 1);
     const i = g.inventory.slots.findIndex((s) => s?.id === sig);

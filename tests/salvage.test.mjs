@@ -10,7 +10,7 @@ import { clearSave, snapshot } from '../src/game/save.js';
 import { NPC } from '../src/game/npc.js';
 import { ALL_BOSS_IDS } from '../src/data/npcs.js';
 import { FEED_CAP } from '../src/game/materials.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import {
   gearWorth, sacrificeXp, sacrificeXpIn, dismantleYield, sacrificeGear, dismantleGear, packQualities,
   bulkPicks, dismantleAll, sacrificeAll, previewSacrifice, sacrificeOptions, salvageWarning, QUALITY_MULT, UNIQUE_MULT,
@@ -128,7 +128,7 @@ test('worn gear can\'t be sacrificed or dismantled; spare copies in the pack can
   const g = newGame('swordsman');
   const out = chat(g);
   const worn = g.equipment.get('weapon'), body = 'rune_platebody';
-  g.skills.xp.defence = xpForLevel(40);
+  g.skills.xp.defence = skillXpForLevel(g.skills, 'defence', 40);
   g.inventory.add(body, 1);
   g.equipItem(g.inventory.slots.findIndex((s) => s?.id === body));
   assert.equal(g.equipment.get('body'), body);
@@ -221,7 +221,7 @@ test('bulk picks: not my class, below my worn tier, below a quality; never upgra
   for (const s of ['weapon', 'body']) g.equipment.slots[s] = null;
   g.equipment.slots.weapon = 'rune_sword';
   g.equipment.slots.body = 'rune_platebody';
-  g.skills.xp.attack = g.skills.xp.defence = xpForLevel(300);   // can wear anything
+  g.skills.xp.attack = g.skills.xp.defence = skillXpForLevel(g.skills, 'attack', 300);   // can wear anything
   g.inventory.slots = g.inventory.slots.map(() => null);
   g.inventory.add('eternal_staff', 2);     // not my class (and not below my tier)
   g.inventory.add('bronze_sword', 1);      // my class, below my worn tier

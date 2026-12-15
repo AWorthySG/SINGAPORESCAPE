@@ -10,6 +10,9 @@ import assert from 'node:assert/strict';
 import { ITEMS } from '../src/data/items.js';
 import { getNpc } from '../src/data/npcs.js';
 import { minimumDropLevel } from '../src/data/dropEquipment.js';
+import { WILDLIFE_BOSSES } from '../src/data/wildlife.js';
+import { MONSOON_BOSSES } from '../src/data/monsoonHunts.js';
+import { PARADE_BOSSES } from '../src/data/paradeHunts.js';
 import { ASCENDED, ASCENDED_LEVEL, EXPANDED_SIGS, LATE_CLASSES, LATE_SIGS, SIG_BOSSES, SIG_CLASSES, SIGNATURE_CLASS, authoredSigDropsFor, sigDropsFor, sigIdFor } from '../src/data/bossWeapons.js';
 
 const DEAL = {
@@ -78,6 +81,7 @@ test('every earlier signature keeps its authored tier and still drops from a bos
   assert.deepEqual(EXPANDED_SIGS.map((s) => s.classId).sort(), [...weapon.keys()].sort());
 
   const oldExtras = [...ASCENDED, ...LATE_SIGS];
+  const laterHunts = new Set([...WILDLIFE_BOSSES.filter((b) => b.expansion), ...MONSOON_BOSSES, ...PARADE_BOSSES].map((b) => b.id));
   const oldDrops = SIG_BOSSES.flatMap(([boss]) => [sigIdFor(boss), ...oldExtras.filter((s) => s.boss === boss).map((s) => s.id)]);
   const authored = new Set(SIG_BOSSES.flatMap(([boss]) => authoredSigDropsFor(boss).map((s) => s.id)));
   const live = new Set(SIG_BOSSES.flatMap(([boss]) => sigDropsFor(boss).map((s) => s.id)));
@@ -102,7 +106,8 @@ test('every earlier signature keeps its authored tier and still drops from a bos
     assert.equal(item.signature.boss, boss);
     assert.equal(item.signature.classId, classId);
     assert.equal(item.equip.weaponType, weapon.get(classId));
-    assert.ok(!oldDrops.some((old) => ITEMS[old].signature.classId === classId && ITEMS[old].signature.base === item.signature.base),
+    // (Hunts added after these weapons, #1143 on, may share a tier with them.)
+    assert.ok(!oldDrops.some((old) => !laterHunts.has(ITEMS[old].signature.boss) && ITEMS[old].signature.classId === classId && ITEMS[old].signature.base === item.signature.base),
       `${id} uses a tier this class's existing signatures did not cover`);
   }
 });

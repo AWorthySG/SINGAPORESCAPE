@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { getItem } from '../src/data/items.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { upgradeSlots } from '../src/game/bestpick.js';
 import { startMechanic } from '../src/game/bossmech.js';
 
@@ -25,7 +25,7 @@ function foe(game, dx = 1, id = 'rat') {
 test('Equip best can wear a class signature off-hand and make its Special available', () => {
   const id = 'sig_spider_queen';
   const game = ready('corsair', 'eternal_scimitar');
-  game.skills.xp.attack = xpForLevel(200);
+  game.skills.xp.attack = skillXpForLevel(game.skills, 'attack', 200);
   game.equipment.set('shield', 'bronze_scimitar');
   game.inventory.add(id, 1);
   assert.deepEqual([...upgradeSlots(game)], ['shield']);
@@ -165,7 +165,7 @@ test('ranged and magic weapon Specials save their energy until an automatic atta
   ]) {
     const game = ready(cls, id), target = foe(game);
     target.hp = target.maxHp = 1e5;
-    game.skills.xp.magic = xpForLevel(10);
+    game.skills.xp.magic = skillXpForLevel(game.skills, 'magic', 10);
     game.inventory.slots.fill(null);
     game.nearbyNpcs = () => [target];
     game.toggleAutoBattle(true);
@@ -226,7 +226,7 @@ test('a Signature cast waits for normal runes and spends Special energy on one s
   assert.equal(game.specArmed, true);
   assert.equal(target.hp, target.maxHp);
 
-  game.skills.xp.magic = xpForLevel(10);
+  game.skills.xp.magic = skillXpForLevel(game.skills, 'magic', 10);
   game.inventory.add('air_rune', 20);
   game.inventory.add('mind_rune', 20);
   game.doPlayerAttack(target);

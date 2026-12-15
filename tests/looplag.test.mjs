@@ -13,7 +13,7 @@ import { Character } from '../src/game/character.js';
 import { NPC } from '../src/game/npc.js';
 import { Skills } from '../src/game/skillset.js';
 import { EventBus } from '../src/core/events.js';
-import { levelForXp, maxLevelFor, xpForLevel } from '../src/data/xp.js';
+import { levelForXp, maxLevelFor, xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { ITEMS } from '../src/data/items.js';
 import { equivalentArmour } from '../src/data/classes.js';
 import { masteryType } from '../src/game/mastery.js';
@@ -89,7 +89,7 @@ test('skill levels are kept until the XP changes, however it changes', () => {
       assert.equal(s.level(id), levelForXp(xp, maxLevelFor(id === 'strength' ? 'attack' : id)), `${id} at ${xp} XP`);
     }
   }
-  s.xp.mining = xpForLevel(50);
+  s.xp.mining = skillXpForLevel(s, 'mining', 50);
   assert.equal(s.level('mining'), 50);
   s.addXp('mining', 1e9);
   assert.equal(s.level('mining'), levelForXp(s.xp.mining, maxLevelFor('mining')));

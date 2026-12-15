@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { freshGame } from '../tools/balance/common.mjs';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { glyphPower } from '../src/data/enchanting.js';
 import { Equipment } from '../src/game/equipment.js';
 import { planCarry, applyCarry, carrySummary } from '../src/game/carry.js';
@@ -21,7 +21,7 @@ const EMBER = { k: 'ember', t: 3, e: 2 };
 /** A level-80 hero of `cls` wearing `main` (and `off` in the off-hand), with an empty pack, saying things into `said`. */
 function hero(cls, main, off = null) {
   const g = freshGame(cls);
-  for (const k of ['attack', 'strength', 'defence', 'ranged', 'hitpoints']) g.skills.xp[k] = xpForLevel(80);
+  for (const k of ['attack', 'strength', 'defence', 'ranged', 'hitpoints']) g.skills.xp[k] = skillXpForLevel(g.skills, k, 80);
   g.equipment.slots.weapon = main; g.equipment.slots.shield = off;
   g.inventory.slots = g.inventory.slots.map(() => null);
   g.said = [];
@@ -173,7 +173,7 @@ test('the tooltip preview names what would carry over', () => {
 
 test('manual upgrades trade glyphs into open sockets by power and preserve empowerment', () => {
   const g = hero('swordsman', 'iron_sword');
-  g.skills.xp.enchanting = xpForLevel(100);
+  g.skills.xp.enchanting = skillXpForLevel(g.skills, 'enchanting', 100);
   const en = g.enchanting;
   const frost = { k: 'frost', t: 1, e: 0 }, storm = { k: 'storm', t: 2, e: 0 }, weak = { k: 'ember', t: 1, e: 0 };
   en.glyphs.iron_sword = [EMBER, frost];
@@ -209,7 +209,7 @@ test('armour transfers its strongest glyph and keeps exactly one glyph per piece
 
 test('an existing glyph in a now-locked socket keeps its position during an upgrade', () => {
   const g = hero('swordsman', 'iron_sword');
-  g.skills.xp.enchanting = xpForLevel(55);
+  g.skills.xp.enchanting = skillXpForLevel(g.skills, 'enchanting', 55);
   const en = g.enchanting;
   const frost = { k: 'frost', t: 1, e: 0 }, storm = { k: 'storm', t: 2, e: 0 };
   en.glyphs.iron_sword = [EMBER];
@@ -430,7 +430,7 @@ test('Equip best carries the full refine and enchant lines when its winner ranks
   const g = hero('swordsman', 'starmetal_sword');
   const e = g.equipment;
   for (const slot of Object.keys(e.slots)) if (slot !== 'weapon') e.clearSlot(slot);
-  for (const skill of Object.keys(g.skills.xp)) g.skills.xp[skill] = xpForLevel(250);
+  for (const skill of Object.keys(g.skills.xp)) g.skills.xp[skill] = skillXpForLevel(g.skills, skill, 250);
   e.refines.starmetal_sword = MAX_REFINE;
   e.refines.merlion_blade = 3;
   e.enchants.starmetal_sword = [CRIT];

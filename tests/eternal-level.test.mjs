@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { getItem, ITEMS } from '../src/data/items.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { Game } from '../src/game/game.js';
 import { meetsReq } from '../src/game/gear.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
@@ -14,9 +14,9 @@ import { Skills } from '../src/game/skillset.js';
 // Melee 300 contributes 195 to Combat. With Defence 300 and Prayer 1,
 // changing Hitpoints from 116 to 120 moves Combat from 299 to 300.
 function nearThreshold(skills) {
-  skills.xp.attack = skills.xp.strength = skills.xp.defence = xpForLevel(300);
-  skills.xp.prayer = xpForLevel(1);
-  skills.xp.hitpoints = xpForLevel(116);
+  skills.xp.attack = skills.xp.strength = skills.xp.defence = skillXpForLevel(skills, 'attack', 300);
+  skills.xp.prayer = skillXpForLevel(skills, 'prayer', 1);
+  skills.xp.hitpoints = skillXpForLevel(skills, 'hitpoints', 116);
   assert.equal(skills.combatLevel(), 299);
 }
 
@@ -35,14 +35,14 @@ test('every Eternal combat piece and fieldwork fitting requires Combat 300 and i
       const skills = new Skills(null);
       assert.equal(getItem(id).equip.req[skill], 300, id);
       nearThreshold(skills);
-      skills.xp[skill] = xpForLevel(300);
+      skills.xp[skill] = skillXpForLevel(skills, skill, 300);
       assert.equal(skills.combatLevel(), 299);
       assert.equal(meetsReq(id, skills).ok, false, id);
-      skills.xp.hitpoints = xpForLevel(120);
+      skills.xp.hitpoints = skillXpForLevel(skills, 'hitpoints', 120);
       assert.equal(skills.combatLevel(), 300);
       assert.equal(meetsReq(id, skills).ok, true, id);
-      skills.xp.hitpoints = xpForLevel(124);
-      skills.xp[skill] = xpForLevel(299);
+      skills.xp.hitpoints = skillXpForLevel(skills, 'hitpoints', 124);
+      skills.xp[skill] = skillXpForLevel(skills, skill, 299);
       assert.ok(skills.combatLevel() >= 300);
       assert.equal(meetsReq(id, skills).ok, false, id);
     }
@@ -67,7 +67,7 @@ test('manual equip, comparisons, loadouts and Equip Best respect the Combat thre
   assert.equal(g.equipment.get('weapon'), starter);
   assert.equal(g.inventory.count(id), 1);
 
-  g.skills.xp.hitpoints = xpForLevel(120);
+  g.skills.xp.hitpoints = skillXpForLevel(g.skills, 'hitpoints', 120);
   assert.equal(g.skills.combatLevel(), 300);
   assert.equal(gearComparison(g, id).ready, true);
   assert.equal(inspectLoadout(g, outfit).ready, true);

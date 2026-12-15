@@ -10,7 +10,7 @@ import { autoAttackPower } from '../src/game/attackPace.js';
 
 import { freshGame } from '../tools/balance/common.mjs';
 import { NPC } from '../src/game/npc.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { skillXpForLevel } from '../src/data/xp.js';
 import { getItem } from '../src/data/items.js';
 import { equippedWeaponAppearance } from '../src/game/appearance.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
@@ -21,7 +21,7 @@ import { BALANCE } from './balance-gate.mjs';
 /** A Corsair (or Pistoler) at level 80 holding `main` and `off`, next to a frozen huge-life dummy. */
 function duel(cls, main, off) {
   const g = freshGame(cls);
-  const x = xpForLevel(80);
+  const x = skillXpForLevel(g.skills, 'attack', 80);   // all four are combat skills
   for (const k of ['attack', 'ranged', 'defence', 'hitpoints']) g.skills.xp[k] = x;
   g.equipment.slots.weapon = main; g.equipment.slots.shield = off;
   const p = g.player;

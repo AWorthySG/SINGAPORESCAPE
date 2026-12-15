@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { packUpgrades } from '../src/game/whatnext.js';
 import { upgradeSlots, wouldWear } from '../src/game/bestpick.js';
 import { compareGear, isUpgrade } from '../src/game/gear.js';
@@ -17,7 +17,7 @@ function newGame(cls) {
   clearSave();
   const g = new Game(); g.start(); g.chooseClass(cls);
   g.ui = new Proxy({}, { get: () => () => {} });
-  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = xpForLevel(60);
+  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = skillXpForLevel(g.skills, s, 60);
   return g;
 }
 // Rings, amulets, capes and the class's own armour pieces at mixed tiers, styles and stats.
@@ -53,7 +53,7 @@ test('the Wear it note names the amulet the button puts on, and no other', () =>
   // general plan weighs ordinary monsters at their own armour and keeps the
   // Star amulet, so the note stayed up and Wear it put nothing on.
   const g = newGame('pistoler');
-  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = xpForLevel(220);
+  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = skillXpForLevel(g.skills, s, 220);
   g.inventory.add('orichalcum_amulet', 1);
   g.inventory.add('star_amulet', 1);
   assert.deepEqual(packUpgrades(g).map((s) => s.id), ['star_amulet']);

@@ -21,7 +21,7 @@ import { NPC } from '../src/game/npc.js';
 import { Game } from '../src/game/game.js';
 import { loadGame, saveGame, snapshot } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { classRows } from '../src/data/compendium.js';
 import { beginProfessionStrike, professionHit, professionPoints, tickProfession } from '../src/game/professionCombat.js';
 
@@ -194,8 +194,8 @@ test('Delivery Rider trains Melee and spends on Strength while Dancer trains Agi
 
 test('old Riders receive matching Melee progress and keep their gear investment', (t) => {
   const old = fresh('delivery_rider');
-  old.skills.xp.agility = xpForLevel(80);
-  old.skills.xp.defence = xpForLevel(75);
+  old.skills.xp.agility = skillXpForLevel(old.skills, 'agility', 80);
+  old.skills.xp.defence = skillXpForLevel(old.skills, 'defence', 75);
   old.attrs = { str: 1, int: 1, dex: 6 };
   old.equipment.set('weapon', 'rune_fan', 'epic');
   old.equipment.set('body', 'golden_dancer_top', 'superior');
@@ -298,7 +298,7 @@ test('Flick Cast deals more damage than a basic casting rod hit to the target an
   t.mock.method(Math, 'random', () => 0.8);
   const hit = (useSkill) => {
     const { game, place } = fishingArena();
-    game.skills.xp.ranged = xpForLevel(60);
+    game.skills.xp.ranged = skillXpForLevel(game.skills, 'ranged', 60);
     game.equipment.set('weapon', equivalentWeapon('dragon_sword', 'casting_rod'));
     const target = place(5), side = place(5, 1);
     game.npcs = [target, side];

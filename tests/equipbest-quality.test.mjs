@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { compareGear } from '../src/game/gear.js';
 import { pickGain, upgradeSlots } from '../src/game/bestpick.js';
@@ -23,7 +23,7 @@ function newGame(cls, level = 300) {
   clearSave();
   const g = new Game(); g.start(); g.chooseClass(cls);
   g.ui = new Proxy({}, { get: () => () => {} });
-  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = xpForLevel(level);
+  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = skillXpForLevel(g.skills, s, level);
   for (const s of EQUIP_SLOTS) g.equipment.clearSlot(s);
   g.inventory.clear();
   return g;
