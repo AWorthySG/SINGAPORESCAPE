@@ -7,7 +7,7 @@ from math import cos, sin, radians
 from pathlib import Path
 from runpy import run_path
 
-# Use the garden workshop's vector brushes and shared die-cut exporter.
+# Use the garden workshop's vector brushes and shared icon exporter.
 brushes = run_path(str(Path(__file__).with_name('lantern-gardens.py')))
 p, l, o, dot, at, shade, ray, star, shine, save, mix = (
     brushes[name] for name in ('body','pen','oval','spot','place','shade',

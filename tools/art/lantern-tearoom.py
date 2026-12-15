@@ -3,12 +3,10 @@ Run from the project root with Python, Pillow and CairoSVG. All drawing coordina
 are in the local frame of a cup, pastry or ingredient. Only WebPs ship in game.
 """
 from contextlib import contextmanager
-from io import BytesIO
 from math import cos, sin, pi
 from pathlib import Path
 
-import cairosvg
-from PIL import Image, ImageFilter
+from item_art import item_icon
 
 DEST = Path(__file__).resolve().parents[2] / 'assets' / 'icons'
 INK = '#202343'
@@ -872,22 +870,7 @@ class Plate:
         svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-130 -130 260 260" width="1040" height="1040" '
                'stroke-linejoin="round" stroke-linecap="round"><defs>' + ''.join(self.inks.values()) +
                '</defs>' + ''.join(self.art) + '</svg>')
-        # Rasterise the vector shapes together before tracing the die-cut edge.
-        src = Image.open(BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert('RGBA')
-        src = src.crop(src.getbbox())
-        scale = 444/max(src.size)
-        src = src.resize(tuple(round(v*scale) for v in src.size),Image.Resampling.LANCZOS)
-        ink = Image.new('RGBA',(480,480))
-        ink.paste(src,((480-src.width)//2,(480-src.height)//2))
-        edge = ink.getchannel('A').point(lambda a: 255 if a>70 else 0)
-        # Several short expansions round the corners of the paper rim.
-        edge = edge.filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.GaussianBlur(3.5))
-        edge = edge.point(lambda a: 255 if a>26 else 0)
-        sticker = Image.new('RGBA',ink.size,'white')
-        sticker.putalpha(edge)
-        sticker.alpha_composite(ink)
-        out = sticker.resize((160,160), Image.Resampling.LANCZOS)
-        out.save(DEST/f'item-lantern_{self.key}_{kind}.webp',lossless=True,method=5)
+        item_icon(svg).save(DEST / f'item-lantern_{self.key}_{kind}.webp', lossless=True, method=5)
 
 
 if __name__ == '__main__':

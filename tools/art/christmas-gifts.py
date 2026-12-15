@@ -2,12 +2,10 @@
 Reuse the Lantern workshop pen, pigments and transforms. All silhouettes,
 ribbons, characters and decorative pieces below are drawn for this collection.
 """
-from io import BytesIO
 from pathlib import Path
 from runpy import run_path
 
-import cairosvg
-from PIL import Image, ImageFilter
+from item_art import item_icon
 
 pen = run_path(str(Path(__file__).with_name('lantern-workshop.py')))
 p, o, l, at, pair, cord, rosette, pigment = (pen[k] for k in
@@ -23,16 +21,7 @@ def save(key, kind, colours, picture):
     xml = (f'<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1240" '
            f'viewBox="-55 -65 310 310" stroke-linejoin="round" stroke-linecap="round">'
            f'<defs>{paints}</defs>{picture}</svg>')
-    art = Image.open(BytesIO(cairosvg.svg2png(bytestring=xml.encode()))).convert('RGBA')
-    art = art.crop(art.getbbox())
-    art.thumbnail((438,438),Image.Resampling.LANCZOS)
-    layer = Image.new('RGBA',(480,480))
-    layer.paste(art,((480-art.width)//2,(480-art.height)//2))
-    cut = Image.new('RGBA',layer.size,'white')
-    cut.putalpha(layer.getchannel('A').filter(ImageFilter.MaxFilter(19)))
-    cut.alpha_composite(layer)
-    cut.resize((160,160),Image.Resampling.LANCZOS).save(
-        pen['ICONS']/f'item-christmas_{key}_{kind}.webp',lossless=True,method=6)
+    item_icon(xml).save(pen['ICONS'] / f'item-christmas_{key}_{kind}.webp', lossless=True, method=6)
 
 
 def hang(art, y, x=100):
@@ -337,9 +326,18 @@ def globe():
 
 
 def bells():
-    gift=p('M48 58Q52 1 100 7Q148 1 152 58L188 154Q100 199 12 154Z')
-    gift+=p('M71 42H129L151 155H49Z','c',3)+cord('M17 151Q100 187 183 151','b',15)
-    gift+=bow(100,64,'b')+o(100,125,27,27,'g')+l('M84 125H116M100 111V139',INK,8)
+    strap='M20 102C16 36 42 -9 100 -9C158 -9 184 36 180 102'
+    gift=cord(strap,'c',16)+l(strap,'g',3)
+    gift+=pair(o(23,88,13,17,'g')+o(23,88,6,10,'c',3))
+    gift+=p('M29 57Q100 37 171 57L187 157Q188 176 171 178Q100 191 29 178Q12 176 13 157Z','c')
+    gift+=p('M35 70H165L173 163Q100 177 27 163Z','b',4)
+    gift+=pair(cord('M49 100L45 164','a',14)+bead(46,150,5))
+    gift+=p('M19 57Q19 36 39 36H161Q181 36 181 57L174 103Q100 142 26 103Z','a')
+    gift+=l('M32 64L37 96Q100 125 163 96L168 64',IVORY,3)
+    gift+=pair(snow(56,74,.71))
+    gift+=p('M80 69H120V132Q100 150 80 132Z','c',3.3)+bow(100,51,'b',0,.75)
+    gift+=o(100,121,28,29,'g')+l('M74 118Q100 126 126 118M89 132H111M100 132V149',INK,5)
+    gift+=pair(o(89,132,4,4,INK,0))+shine('M82 112Q84 103 95 101',5)+star(112,107,8)
     bell=o(0,0,50,52,'g')+cord('M-50 1Q0 16 50 1','g',7)+p('M-21 22L0 26L21 22L6 35L2 52L-6 35Z',INK,2)
     bell+=shine('M-36 -19Q-30 -35 -14 -38',6)+star(13,-22,11)
     return gift,hang(at(bell,57,111,21)+at(bell,137,113,-25)+bow(99,55,'b',0,1.22)+leaves(100,49,.81),21)

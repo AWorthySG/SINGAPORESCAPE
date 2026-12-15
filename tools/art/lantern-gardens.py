@@ -11,6 +11,8 @@ from random import Random
 import cairosvg
 from PIL import Image, ImageColor, ImageFilter
 
+from item_art import item_icon
+
 KEYS = ('lantern kingfisher kite koi orchid windmill bamboo ferry butterfly pineapple '
         'shophouse hornbill lotus thunder seashell otter compass fox rabbit sunbird '
         'firefly phoenix qilin eclipse').split()
@@ -111,11 +113,14 @@ def star(n, r, cut, c, w=1.2):
 
 
 def save(drawing, target, size):
-    # Oversample both the ink and the white die cut. Soften the corners
-    # of the rim without filling larger interior gaps.
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200" '
            'width="1100" height="1100" stroke-linecap="round" stroke-linejoin="round">'
            '<defs>' + ''.join(paints.values()) + '</defs>' + drawing + '</svg>')
+    paints.clear()
+    if target.startswith('icons/'):
+        item_icon(svg).save(Path('assets') / target, lossless=True, method=5)
+        return
+    # Garden patches retain the light edge that separates them from the ground.
     paint = Image.open(BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert('RGBA')
     paint = paint.crop(paint.getbbox())
     paint.thumbnail((size*2-24,size*2-24),Image.Resampling.LANCZOS)
@@ -127,7 +132,6 @@ def save(drawing, target, size):
     sticker.alpha_composite(layer)
     sticker = sticker.resize((size,size),Image.Resampling.LANCZOS)
     sticker.save(Path('assets') / target,lossless=True,method=5)
-    paints.clear()
 
 
 # Draw from the petiole to the tip. The two sides carry different highlights.
