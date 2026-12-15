@@ -89,14 +89,22 @@ test('auto gather moves on to the next tree of the same kind when one is felled'
   assert.ok(!game.player.action || game.player.action.obj !== a.obj);
 });
 
-test('each item gathered pops up over the player', () => {
+// (Since #1086 a haul is logged in the chat as a gathering line, not popped up over the player.)
+test('each item gathered is logged as a haul', () => {
   const game = newGame();
+  if (!game.inventory.has('bronze_axe')) game.inventory.add('bronze_axe', 1);
   const tree = game.world.objects.find((o) => o.objId === 'tree' && !o.depleted);
   const free = game._nearestFree(tree.x, tree.y + 1);
   placeAt(game, free.x, free.y);
+  const hauls = [];
+  game.bus.on('chat', (m) => { if (m.activity?.kind === 'gather') hauls.push(m.activity); });
   game.effects.length = 0;
-  game._tickContinuous({ type: 'woodcut', obj: tree }, tree, () => { game.inventory.add('logs', 2); return true; });
-  assert.ok(game.effects.some((e) => e.type === 'hitsplat' && e.text === '+2 Logs'), 'shows +2 Logs');
+  game.defaultObjectAction(tree);
+  for (let i = 0; i < 40 && !game.inventory.count('logs'); i++) game.update(600);
+  const got = game.inventory.count('logs');
+  assert.ok(got > 0, 'chopped some logs');
+  assert.equal(hauls.reduce((n, h) => n + (/^logs?$/i.test(h.name) ? h.quantity : 0), 0), got, `logs ${got} logs`);
+  assert.ok(!game.effects.some((e) => e.type === 'hitsplat' && /Logs/.test(e.text || '')), 'no pop-up over the player');
 });
 
 test('the Interact label warns when your level is too low and names the skill', () => {
@@ -106,7 +114,7 @@ test('the Interact label warns when your level is too low and names the skill', 
   const low = game._interactLabel({ kind: 'obj', ref: magic });
   assert.equal(low[2], 'woodcutting');
   assert.equal(low[3], true);
-  assert.match(low[1], /needs Woodcutting 75/);
+  assert.match(low[1], new RegExp(`needs Woodcutting ${OBJECTS.magic_tree.level}`));   // (tier 75 on the 30,000-level scale)
   const ok = game._interactLabel({ kind: 'obj', ref: plain });
   assert.equal(ok[2], 'woodcutting');
   assert.equal(ok[3], false);
