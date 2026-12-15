@@ -127,8 +127,14 @@ export class IslandGround {
     this._drawList = [];
     this._viewId = 0;
     this.world = this.terrain = this.relief = null;
-    this.textureWidth = this.textureHeight = 0;
+    this._layers = [];
     this.groundSpriteCount = 0;
+    // Settings > Show performance (ui/perfhud.js) sets `timing`: then the copy
+    // of this canvas onto the screen and the ground-effects upload are timed
+    // (ms, added up until the readout takes them). Off, no clock is read.
+    this.timing = false;
+    this.copyMs = this.uploadMs = 0;
+    this.layerPx = 0;   // the ground-effects layer drawn this frame (0: none, a flat view)
   }
 
   get ready() {
@@ -199,7 +205,8 @@ export class IslandGround {
       this.overlay = overlay;
       this.corners = corners;
       this.texture = texture;
-      this.textureWidth = this.textureHeight = 0;
+      // The first ground-effects layer to arrive takes this texture.
+      this._layers = [{ canvas: null, texture, width: 0, height: 0, version: undefined }];
       this.maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
       this._groundSprites = null;
       this._groundSpritesUnavailable = false;
@@ -331,25 +338,67 @@ export class IslandGround {
     return false;
   }
 
+  // The ground-effects layer comes from one of DepthView's two canvases (full
+  // detail, or capped for slow frames). Each has a texture of its own at its
+  // own size, so switching between them uploads into a texture that already
+  // fits instead of reallocating one. The latest used comes first.
+  _layerFor(canvas) {
+    const { gl } = this, layers = this._layers;
+    let layer = layers[0];
+    if (layer?.canvas !== canvas) {
+      let i = 1;
+      while (i < layers.length && layers[i].canvas !== canvas) i++;
+      if (i < layers.length) layer = layers.splice(i, 1)[0];
+      else if (layers.length && (layers.length >= 2 || !layers[layers.length - 1].canvas)) {
+        // An unclaimed texture, or (a third canvas) the one used longest ago.
+        layer = layers.pop();
+        layer.canvas = canvas; layer.width = layer.height = 0; layer.version = undefined;
+      } else layer = { canvas, texture: this._layerTexture(), width: 0, height: 0, version: undefined };
+      layers.unshift(layer);
+    }
+    // A canvas DepthView has let go (sized to nothing, short of memory) gives
+    // its texture's memory back too.
+    const other = layers[1];
+    if (other && other.width > 1 && other.canvas && !other.canvas.width) {
+      gl.bindTexture(gl.TEXTURE_2D, other.texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      other.width = other.height = 1;
+    }
+    return layer;
+  }
+
+  _layerTexture() {
+    const gl = this.gl, texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    return texture;
+  }
+
   _drawOverlay(pj, D, W, H, canvas, G) {
     const { gl, overlay, canvas: output } = this;
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.texture);
+    const layer = this._layerFor(canvas);
+    gl.bindTexture(gl.TEXTURE_2D, layer.texture);
     // Upload the ground-effects layer only when it was painted again since the
     // last upload (DepthView.begin counts each painting in layerVersion). A
     // canvas without a version is uploaded every time, as before.
     const version = canvas.layerVersion;
-    if (this.textureWidth !== canvas.width || this.textureHeight !== canvas.height) {
+    const t0 = this.timing ? performance.now() : 0;
+    if (layer.width !== canvas.width || layer.height !== canvas.height) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
-      this.textureWidth = canvas.width;
-      this.textureHeight = canvas.height;
+      layer.width = canvas.width;
+      layer.height = canvas.height;
       this.overlayUploads = (this.overlayUploads || 0) + 1;
-    } else if (version === undefined || version !== this._overlayVersion || canvas !== this._overlaySource) {
+    } else if (version === undefined || version !== layer.version) {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
       this.overlayUploads = (this.overlayUploads || 0) + 1;
     }
-    this._overlayVersion = version;
-    this._overlaySource = canvas;
+    if (this.timing) this.uploadMs += performance.now() - t0;
+    layer.version = version;
+    this.layerPx = canvas.width * canvas.height;
     gl.useProgram(overlay.program);
     gl.uniform1i(overlay.Decals, 0);
     gl.uniform2f(overlay.ToScreen, W / (D * output.width), H / (D * output.height));
@@ -419,6 +468,21 @@ export class IslandGround {
 
   get batchedSprites() { return this._sprites?.drawn || 0; }
   get gpuMs() { return this.timer?.ms ?? null; }
+
+  /** The graphics chip's name for the performance readout, or null. The
+   *  unmasked name where the browser gives it (Chrome, Safari), else the
+   *  plain RENDERER string (Firefox's is already a real one). Read once. */
+  get gpuName() {
+    if (this._gpuName !== undefined) return this._gpuName;
+    const gl = this.gl;
+    if (!gl) return null;   // not cached: WebGL may yet arrive
+    let name = null;
+    try {
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      name = (info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER);
+    } catch { name = null; }
+    return this._gpuName = typeof name === 'string' && name ? name : null;
+  }
   get effectMode() { return this.effects?.mode || 'Canvas'; }
   get effectCount() { return this.effects?.drawn || 0; }
 
@@ -493,6 +557,7 @@ export class IslandGround {
    * renderer can use the regular Canvas path when this returns false. */
   warp(ctx, pj, D, W, H, world, ox, oy, overlayCanvas, G, scale = 1, batch = null, gathering = false) {
     this.groundSpriteCount = 0;
+    this.layerPx = 0;
     if (this._sprites) this._sprites.drawn = 0;
     if (!this.ready || !W || !H) return false;
     const { canvas, gl } = this;
@@ -513,7 +578,13 @@ export class IslandGround {
       this.timer?.finish();
       if (gl.isContextLost()) return false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(canvas, 0, 0, W, H);
+      // The copy of WebGL's picture into the 2D canvas: timed for the
+      // performance readout, where a phone's browser may stall on it.
+      if (this.timing) {
+        const t0 = performance.now();
+        ctx.drawImage(canvas, 0, 0, W, H);
+        this.copyMs += performance.now() - t0;
+      } else ctx.drawImage(canvas, 0, 0, W, H);
       this.groundSpriteCount = batch?.count || 0;
       return true;
     } catch {
@@ -525,7 +596,8 @@ export class IslandGround {
       this.chunks.clear();
       this._drawList.length = 0;
       gl.deleteBuffer(this.corners);
-      gl.deleteTexture(this.texture);
+      for (const layer of this._layers) gl.deleteTexture(layer.texture);
+      this._layers = [];
       gl.deleteProgram(this.ground.program);
       gl.deleteProgram(this.overlay.program);
       this._groundSprites?.dispose();

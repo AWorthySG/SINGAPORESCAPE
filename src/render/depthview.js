@@ -7,6 +7,7 @@ import { autoLean } from './phonePerformance.js';
 import { foliageKind, foliageOffset } from './foliage.js';
 import { tileLift } from '../game/relief.js';
 import { worldCutout } from './worldcutout.js';
+import { lowMemoryDevice } from './deviceProfile.js';
 
 // The depth view (Settings > Depth view, on by default): the flat world seen
 // by a camera leaning back a little, using the same 2D sticker art.
@@ -43,7 +44,18 @@ const GROUND_FX_RES = 0.68;
 const GROUND_FX_PIXELS = 900_000;
 const TRIM_GROUND_FX_RES = 0.84;
 const TRIM_GROUND_FX_PIXELS = 1_200_000;
+// While trimmed, a big screen's decals may use about one layer pixel per CSS
+// pixel of the screen (as many pixels as the screen has CSS pixels), never
+// fewer than the small screens' TRIM_GROUND_FX_PIXELS and never more than this.
+// Full detail on a 1080p 2x desktop is about 10 Mpx; this keeps trimmed
+// decals readable there at a fifth of the upload.
+const TRIM_GROUND_FX_MAX = 3_500_000;
 const GROUND_FX_SIZE_STEP = 32;
+// A phone short of memory lets the unused full-size layer go after this many
+// trimmed frames (some seconds: longer than the governor's 8 s before it
+// untrims), so a trim that flickers on and off still never reallocates it.
+const RELEASE_FULL_FRAMES = 900;
+const LOW_MEMORY = lowMemoryDevice(globalThis);
 const HAZE_TOP = 0.34;     // the haze reaches this far down the screen
 const SHADOW_MIN_H = 40;   // world px: shorter pictures (flowers, bushes, rocks) keep their contact shadow only
 const SIL_MAX = 112;       // px: outlines are baked at most this tall (they are soft anyway)
@@ -53,6 +65,12 @@ const ART_AHEAD = 12 * TILE;   // world px: a landmark's picture is asked for th
 function groundFxSize(need, have, max) {
   if (have >= need && have <= Math.min(max, need + GROUND_FX_SIZE_STEP * 2)) return have;
   return Math.min(max, Math.ceil(need / GROUND_FX_SIZE_STEP) * GROUND_FX_SIZE_STEP);
+}
+
+/** Layer pixels for the trimmed ground effects on a screen of `screenPx` CSS
+ *  pixels (0 when unknown: the small screens' figure). */
+export function trimmedFxPixels(screenPx) {
+  return Math.min(TRIM_GROUND_FX_MAX, Math.max(TRIM_GROUND_FX_PIXELS, screenPx || 0));
 }
 
 // Automatic's flat step (phonePerformance.js autoLean) draws flat like Low.
@@ -242,6 +260,14 @@ export class DepthView {
   constructor() {
     this.ok = typeof document !== 'undefined' && !!document.createElement;
     this.buf = null; this.g = null;
+    // The ground-effects layer keeps two canvases: full detail, and a capped
+    // one for slow frames (trimmed, or Automatic stepped down). Each keeps its
+    // own size, and IslandGround a texture for each, so the governor turning
+    // the trim on and off switches between them without reallocating either.
+    // `buf` and `g` are whichever this frame paints; `tier` says which.
+    this._full = null; this._capped = null;
+    this.tier = null;
+    this._cappedFrames = 0;
     this._sil = new WeakMap();
     this.budget = bakeBudget;   // shared with the monsters' ink outlines (governor.js)
     this._box = {};
@@ -261,22 +287,29 @@ export class DepthView {
    *  is returned scaled and clipped to the visible trapezoid, filled with
    *  `bg` or cleared for a transparent pass when `bg` is null. Returns null
    *  when there is no 2D context. */
-  begin(pj, D, bg, trim = false, performanceDepth = false, maxTextureSize = Infinity, keepDecalsSharp = false) {
+  begin(pj, D, bg, trim = false, performanceDepth = false, maxTextureSize = Infinity, keepDecalsSharp = false, screenPx = 0) {
     if (!this.ok) return null;
-    if (!this.buf) {
-      try { this.buf = document.createElement('canvas'); this.g = this.buf.getContext('2d'); } catch { this.g = null; }
-      if (!this.g) { this.ok = false; return null; }
-    }
+    // (a frame that failed mid-ground: close its clip on the canvas it opened it on)
+    if (this._clip) { this.g.restore(); this._clip = false; }
     const area = Math.max(1, pj.fw * pj.fh);
     const screens = area / Math.max(1, pj.vw * pj.vh);
     const baseScale = D * (trim ? GROUND_RES_TRIM : GROUND_RES) * Math.min(1, Math.sqrt(GROUND_SCREENS / screens));
     const transparent = bg === null;
+    // Full detail (High, Automatic's first step, any frame not trimmed) keeps
+    // its size exactly as before; slow frames paint the capped canvas.
+    const capped = transparent && (performanceDepth || (trim && !keepDecalsSharp));
+    const slot = capped ? this._capped ||= this._slot() : this._full ||= this._slot();
+    if (!slot) { this.ok = false; return null; }
+    this.buf = slot.buf; this.g = slot.g;
+    this.tier = transparent ? (capped ? 'capped' : 'full') : null;
     let scale = baseScale;
     if (transparent && performanceDepth) {
       scale = Math.min(baseScale * GROUND_FX_RES, Math.sqrt(GROUND_FX_PIXELS / area));
-    } else if (transparent && trim && !keepDecalsSharp) {
-      scale = Math.min(baseScale * TRIM_GROUND_FX_RES, Math.sqrt(TRIM_GROUND_FX_PIXELS / area));
+    } else if (capped) {
+      scale = Math.min(baseScale * TRIM_GROUND_FX_RES, Math.sqrt(trimmedFxPixels(screenPx) / area));
     }
+    if (capped) this._releaseFull();
+    else this._cappedFrames = 0;
     const G = this.G = Math.min(scale, (maxTextureSize - 1) / Math.max(1, pj.fw, pj.fh));
     const w = Math.ceil(pj.fw * G), h = Math.ceil(pj.fh * G);
     // Camera easing changes the projected dimensions a little each frame.
@@ -287,7 +320,6 @@ export class DepthView {
     if (this.buf.width !== width) this.buf.width = width;
     if (this.buf.height !== height) this.buf.height = height;
     const g = this.g;
-    if (this._clip) { g.restore(); this._clip = false; }   // (a frame that failed mid-ground)
     g.setTransform(G, 0, 0, G, 0, 0);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     // WebGL paints the terrain below this layer. Clear last frame's decals
@@ -306,6 +338,23 @@ export class DepthView {
 
   finish() {
     if (this._clip) { this.g.restore(); this._clip = false; }
+  }
+
+  /** One of the layer's canvases with its 2D context, or null without one. */
+  _slot() {
+    try {
+      const buf = document.createElement('canvas'), g = buf.getContext('2d');
+      return g ? { buf, g } : null;
+    } catch { return null; }
+  }
+
+  // Short of memory, the full-size canvas need not wait through a long trim:
+  // a zero-sized canvas gives its pixels back (and IslandGround then frees
+  // its texture). Coming back to full detail allocates it again, once.
+  _releaseFull() {
+    if (!LOW_MEMORY || !this._full?.buf.width) return;
+    if (++this._cappedFrames < RELEASE_FULL_FRAMES) return;
+    this._full.buf.width = this._full.buf.height = 0;
   }
 
   // On a reduced WebGL surface keep just the attack cues at screen detail.

@@ -557,7 +557,7 @@ export class Renderer {
     if (island) this.island.textureBudget?.(timeMs, heat >= 2 || game.lowFx || game.batteryFrameRate);
     const groundRasterScale = pj && island ? this._groundRasterScale(timeMs) : 1;
     const ground = pj ? this.depth.begin(pj, dpr, island ? null : '#16241a', !!game.fxTrim, !!game.performanceDepth,
-      island ? this.island.maxTextureSize : Infinity, timeMs < this._fullGroundUntil) : null;
+      island ? this.island.maxTextureSize : Infinity, timeMs < this._fullGroundUntil, cam.screenW * cam.screenH) : null;
     if (ground) ctx = this.ctx = ground;
     else if (pj) { pj = this._pj = null; cam.tilt = 0; ox = fox; oy = foy; vw = svw; vh = svh; this._vw = vw; this._vh = vh; }   // no canvas for it: flat, taps too
     let terrainProjection = pj;
