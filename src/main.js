@@ -201,6 +201,9 @@ game.audio.ambienceSource = () => ({ zone: game.currentZoneName, night: 1 - game
 game.audio.musicSource = () => title.active ? 'Singapore' : game.currentZoneName;
 // Routine combat sounds sit a little lower while auto battle runs the fight.
 game.audio.autoSource = () => game.autoBattle;
+// On the low graphics tier (Low, Battery saver, or Automatic stepped down) the
+// sounds keep fewer voices and skip the echo, as lowAudioTier() phones already do.
+game.audio.lowTierSource = () => game.lowFx || game.desktopEco || game.autoRenderStep >= 1;
 // Where the hero listens from (spatial.js): sounds with a place pan and fade by
 // it, and the region and a dive set the echo and the underwater muffle.
 game.audio.listenerSource = (ear) => {
