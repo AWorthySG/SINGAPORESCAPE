@@ -1010,7 +1010,7 @@
 }
 #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-row.locked { background: #f3eee4; }
 #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-text > b { color: var(--mg-ink); font-weight: 900; }
-#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-text > span:not(.sgx-gives, .sgx-ins, .sgx-out) { color: var(--mg-muted); font-weight: 750; }
+#game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-text > span:not(.sgx-gives, .sgx-ins, .sgx-out, .glyph-effect) { color: var(--mg-muted); font-weight: 750; }
 #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-pick input { width: 22px; height: 22px; accent-color: var(--mg-petrol); }
 #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-text .sgx-xp { border-color: var(--mg-ink); background: var(--mg-mint-soft); color: #1d6a43; font-weight: 900; }
 #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sg-text .sgx-xph { background: var(--mg-sky-soft); color: #24508a; }
@@ -1020,6 +1020,33 @@
 #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-st.bank { background: var(--mg-gold-soft); }
 #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-st.short { background: var(--mg-rose-soft); }
 #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-page:not(.item-source-panel))) .sgx-st.lock { background: var(--mg-locked); }
+
+/* Keep even locked effects readable between the recipe and its ingredients. */
+#game-root #modal-body .sgx-glyph .sgx-text > .glyph-effect {
+  min-width: 0;
+  margin: 3px 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  font: 800 var(--fs-xs) / 1.4 var(--font);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .sgx-glyph :is(.sgx-item, .sgx-in, .sgx-st) {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .sgx-glyph .sgx-in { flex-wrap: wrap; }
+#game-root #modal-body .sgx-item-head + .glyph-usage { margin: 10px 0; }
+#game-root #modal-body .sgx-fold-body > .sgx-ul { line-height: 1.4; }
+#game-root #modal-body .sgx-fold-body > .sgx-ul li + li { margin-top: 6px; }
+@media (pointer: coarse) {
+  #game-root #modal-body .sgx-glyph .sgx-item { min-height: 44px; }
+}
+
 #game-root #modal-body:is(:has(> .sgx-head), :has(> .sgx-intro)) .sgx-picked {
   margin: 0 0 10px;
   padding: 8px 12px;

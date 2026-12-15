@@ -52,7 +52,7 @@ import { DIG_SITE_BY_ID, RELIC_CHANCE, restoreRecipes } from '../data/archaeolog
 import { ORCHIDS, HYBRIDS, ORCHID_BY_ID, ORCHID_BY_ITEM, CROSS_SEEDLINGS, POT_SHARE } from '../data/orchids.js';
 import { orchidXpMult } from './orchids.js';
 import { gatherCycleTicks } from './skillunlocks.js';
-import { ENCHANT_RECIPES, SECOND_SOCKET_LEVEL, SHARD, ESSENCE, parseGlyph, parseCharm } from '../data/enchanting.js';
+import { ENCHANT_RECIPES, SECOND_SOCKET_LEVEL, SHARD, ESSENCE, glyphDetails, parseGlyph, parseCharm } from '../data/enchanting.js';
 import { EMPYREAN_LEVEL } from '../data/tooltiers.js';
 import { resourceLevel, workshopLevel } from '../data/resourcelevels.js';
 import { APIARIES, FRAME, HONEY_YIELD, HOME_HIVE, PROPOLIS_CHANCE, JELLY_CHANCE } from '../data/beekeeping.js';
@@ -85,7 +85,16 @@ export const SKILL_GUIDES = {
   hunter: { use: `Pelts, skins and hides become armour; meat is cooked into food. From level ${resourceLevel(100)}, hunting grounds in the far regions give the catches for the endgame brews. A trap can catch a whole flock, nest or herd of 10 to 140 at once, with XP for every catch. The chance starts at 5% and rises with your level.` },
   diving: { use: `Follow the Shell shallows signs from Sentosa MRT and stand on a mask tile by the water. Dive the reefs for shells, sea glass and coral (shops buy them), and pearls from the oyster beds for pearl jewellery. A dive lasts your breath, then you come up for air: your level and dive gear (a snorkel, a mask, fins and on up) let you stay down longer. From level ${resourceLevel(100)}, reefs in the far regions. A whole reef bed gives 10 to 140 catches at once, with XP for each. The chance starts at 5% and rises with your level. You can also find a sunken chest.` },
   tinkering: { use: 'At a tinker\'s bench (the lumber yards in Kampong Glam and Kranji, or Pulau Ubin’s Boatbuilders’ Yard) hammer Smithing\'s bars into cogs, take spare gear apart for scrap, fine and boss parts (Take apart), and build gadgets that help your life skills: an ore sorter, a log winch, a tide clock, a spring trap, a dowsing compass, a bellows pump, a seed drill, fire bellows, a tinker\'s toolkit for the making skills, a pollinator drone for your hives, and for the island skills a camera rig (Photography) and a tide chart (Sailing). Carry one and it gives its skill a small boost; it wears with use, and a repair kit in your pack patches it up.', where: ['tinker_bench'] },
-  enchanting: { use: `Mine rune essence from deposits across the island, starting at the outcrop by MacRitchie Reservoir. Use it at an enchanting table to make runes for Magic, glyphs and charms. Bind glyphs onto your gear at the table (Bind glyphs): Ember, Frost and Storm on weapons and jewellery, Ward, Thorns and Renewal on armour. Gear upgrades can carry glyphs over, and a weapon takes two from level ${SECOND_SOCKET_LEVEL}. Glyphs past tier I take crystals from Mining; charms take old finds from Archaeology; arcane shards from bosses and champions empower, lift out or transmute a bound glyph. At level ${resourceLevel(EMPYREAN_LEVEL)}, make tier VII glyphs using Empyrean ore, nacre and dawn-silk paper, or Empyrean charms using prism glass and simurgh pinions.`, where: ['enchanting_table', 'essence_crystal'] },
+  enchanting: {
+    use: 'At an enchanting table, choose Bind glyphs. Offensive glyphs fit weapons, gloves, rings and amulets. Defensive glyphs fit helmets, body and leg armour, shields, boots and capes.',
+    where: ['enchanting_table', 'essence_crystal'],
+    tips: [
+      `Weapons gain a second socket at Enchanting ${SECOND_SOCKET_LEVEL}. Gear upgrades can carry bound glyphs over.`,
+      'Use arcane shards from bosses and champions to empower, lift out or transmute a bound glyph.',
+      'Mine rune essence near MacRitchie Reservoir. At the table, turn essence into runes for Magic, glyphs or charms. Higher glyph tiers need crystals from Mining. Charms use finds from Archaeology.',
+      `At Enchanting ${resourceLevel(EMPYREAN_LEVEL)}, make tier VII glyphs with Empyrean ore, nacre and dawn-silk paper, or Empyrean charms with prism glass and simurgh pinions.`,
+    ],
+  },
   archaeology: { use: 'Start at the museum teaching trench in Chinatown. Dig the island\'s heritage sites for pottery shards, old coins and other finds, and now and then an encrusted relic. Clean relics at the restoration bench in Chinatown (you need a soft brush), then give the restored pieces to Curator Siti beside it: each site\'s three pieces make a museum set, with coins, XP, a title, and relics a little likelier from then on. You can dig with your hands; a trowel makes you faster. Everyday and ancient things only. A rich layer gives 10 to 140 finds at once. The chance starts at 5% and rises with your level.', where: ['restoration_bench'] },
   orchids: { use: 'Start at the Botanic orchid house in Bukit Timah, west of the MRT. Buy seedlings from a farm shop, pot one in an empty pot (tap it) and it blooms on its own clock; then cut its sprays, for coins, for Textile Arts\' orchid dye and for Photography\'s orchid house picture. Cut blooms now and then leave a keiki (a seedling) to pot again. When two kinds that make a hybrid bloom in the same house, cross them at the house\'s board for hybrid seedlings: a hybrid\'s first bloom registers it in the Orchid Registry (a Collection log page), with coins and XP, and the nursery sells its seedlings from then on. Build a shade-house beside your kampong home with Construction for more pots of your own. Auto gather cuts and repots for you, pot after pot.', where: ['orchid_board'] },
   beekeeping: { use: 'Keep bees at the twelve apiaries round the island (the first is just outside Kampong Glam) and, once built with Construction, at your kampong home. Put a hive frame in an empty hive; the bees fill it on their own clock, then calm them with a bee smoker and lift it out for honey and beeswax, now and then propolis or royal jelly. Farmer Lim (in Kampong Glam and Kranji) sells frames and smokers; a workbench builds frames from planks and wax. Home hives make the honey of the flowers growing in your patches nearby, and a working hive helps nearby crops give an extra one now and then. Honey goes into dishes, beeswax into candles and frames, propolis and royal jelly into brews.',
@@ -340,8 +349,11 @@ export function allRecipes() {
     label: `${h.name} (cross)`, note: `cross a blooming ${ORCHID_BY_ID[h.parents[0]].name.toLowerCase()} with a blooming ${ORCHID_BY_ID[h.parents[1]].name.toLowerCase()}` });
   for (const r of TINKER_RECIPES) add({ skill: 'tinkering', kind: r.group, output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
     note: r.group === 'gadgets' ? 'carry it: a small boost to a life skill' : r.group === 'kits' ? 'patches up a worn-out gadget' : '' });
-  for (const r of ENCHANT_RECIPES) add({ skill: 'enchanting', kind: r.group, output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
-    note: r.group === 'glyphs' ? 'bind onto gear at the table' : r.group === 'charms' ? 'one use: a glyph for ten minutes' : '' });
+  for (const r of ENCHANT_RECIPES) {
+    const glyph = glyphDetails(r.result);
+    add({ skill: 'enchanting', kind: r.group, output: { id: r.result, qty: r.qty || 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp,
+      note: glyph ? `${glyph.side} · ${glyph.effect}` : '' });
+  }
   for (const r of WAU_RECIPES) add({ skill: 'wau', kind: 'kite', output: { id: r.result, qty: r.qty }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool,
     note: `flies in wind ${Math.round(KITE_BY_ID[r.result].wind * 100)} and up, ${KITE_FLIGHTS} flights` });
   for (const b of SONGBIRDS) add({ skill: 'songbirds', kind: 'bird', output: null, inputs: [{ id: b.feed, qty: 1 }], level: b.level, xp: b.xp, label: `${b.name} (${b.local})`,
@@ -525,6 +537,7 @@ export function guideEntries(skill) {
       else if (r.kind === 'bird') detail = `Train at the bird corner: a session eats ${ins}; ${r.note}`;
       else if (r.kind === 'burn') detail = `Burn for Firemaking XP${r.output ? `, leaves ${name(r.output.id)}` : ''}`;
       else if (r.kind === 'bury') detail = `Bury for Prayer XP · ${r.note}`;
+      else if (r.skill === 'enchanting' && r.note) detail = `${r.note} · From ${ins}`;
       else detail = `From ${ins}`;
       out.push({ level: r.level, label: recipeLabel(r), detail, objIds: r.stations.length ? r.stations : undefined, xp: r.xp, recipe: r });
     }

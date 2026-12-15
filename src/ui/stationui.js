@@ -16,10 +16,10 @@ import { mountItemSourcePanel } from './skillguideui.js';
 import { canCompareGear } from '../game/gearcomparison.js';
 import { gearCompareButton } from './gearcompareui.js';
 import { openTakeApart, openGadgets } from './tinkerui.js';
+import { openGlyphBinding } from './enchantui.js';
+import { glyphAdviceHTML, glyphEffectHTML } from './glyphguide.js';
 
 const TINKER_GROUPS = [['cogs', 'Cogs (from bars)'], ['gadgets', 'Gadgets for your life skills'], ['kits', 'Repair kits']];
-import { openGlyphBinding } from './enchantui.js';
-
 const ENCHANT_GROUPS = [['runes', 'Runes for Magic'], ['glyphs', 'Glyphs (bind onto gear)'], ['charms', 'Charms (one use, ten minutes)']];
 
 const number = new Intl.NumberFormat('en-GB');
@@ -146,7 +146,12 @@ function renderCard(ui, details, skill, verb, onMake, openSource) {
   materialLegend.textContent = 'In pack / needed per batch';
   recipeInfo.append(summary, meta);
   if (details.inputs.length) recipeInfo.append(materialLegend, materials);
-  card.append(head, buttons, recipeInfo);
+  card.append(head);
+  if (skill === 'enchanting') {
+    const effect = glyphEffectHTML(details.result);
+    if (effect) card.insertAdjacentHTML('beforeend', effect);
+  }
+  card.append(buttons, recipeInfo);
 
   return {
     card,
@@ -221,6 +226,20 @@ function openStation(ui, object, options, restore) {
     }
     const list = document.createElement('div');
     list.className = 'recipe-groups';
+    // Keep both picks in view above the runes, independent of the Ready only filter.
+    if (skill === 'enchanting') {
+      list.innerHTML = glyphAdviceHTML(game, 'table');
+      for (const pick of list.querySelectorAll('[data-jump-recipe]')) pick.onclick = () => {
+        const link = list.querySelector(`.recipe-head [data-recipe-item="${pick.dataset.jumpRecipe}"]`);
+        const card = link?.closest('.recipe-card');
+        if (!card) return;
+        // Reveal only this recipe if Ready only would otherwise hide it.
+        if (card.hidden) { revealKey = card.dataset.recipeKey; redraw(); }
+        link.focus({ preventScroll: true });
+        const offset = getComputedStyle(toolbar).position === 'sticky' ? toolbar.offsetHeight : 0;
+        body.scrollTop += card.getBoundingClientRect().top - body.getBoundingClientRect().top - offset - 12;
+      };
+    }
     const message = document.createElement('p');
     message.className = 'trade-empty';
     message.setAttribute('role', 'status');

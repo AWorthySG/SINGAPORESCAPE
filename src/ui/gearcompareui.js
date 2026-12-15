@@ -1,8 +1,10 @@
 import { getItem } from '../data/items.js';
+import { glyphId } from '../data/enchanting.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { formatNumber } from '../core/utils.js';
 import { NO_SHIELD_CLASSES, noShieldMsg, isTome, tomeOnly } from '../data/classes.js';
 import { carrySummary } from '../game/carry.js';
+import { glyphLabel } from '../game/enchanting.js';
 import { canCompareGear, gearComparison, gearRequirements } from '../game/gearcomparison.js';
 import { canDualPair, corsairParang, isTackleBox, isTwoHanded, takesQuiver } from '../game/equipment.js';
 import { gearBySlot, gearLevelRequirements, gearSkillLevel, tierOf } from '../game/gear.js';
@@ -12,6 +14,7 @@ import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { gearMarker } from '../game/gearmark.js';
 import { gearMarkIcon } from './gearmarkui.js';
+import { glyphEffectHTML } from './glyphguide.js';
 
 const SLOT_NAMES = {
   head: 'Head', cape: 'Cape', amulet: 'Amulet', weapon: 'Main hand', body: 'Body',
@@ -68,6 +71,22 @@ function gearCard(label, id, q, suffix = '') {
   const art = id ? `<span class="item-plate-art">${lazyIcon(itemIconSVG(id, 42))}</span>` : '';
   return `<div class="gc-piece item-plate">${art}<div class="item-plate-copy"><span class="gc-piece-label">${label}</span>
     <strong class="item-plate-title">${id ? esc(qualityName(id, q)) : 'Empty slot'}</strong>${suffix ? `<small>${suffix}</small>` : ''}</div></div>`;
+}
+
+/** Use the actual socket records so empowered glyphs show their full effect.
+ *  Spans keep the same rows usable inside a slot picker's button. */
+export function boundGlyphsHTML(bindings) {
+  if (!bindings?.length) return '';
+  return `<span class="gc-bindings">${bindings.map((g) =>
+    `<span class="gc-binding"><span aria-hidden="true">${lazyIcon(itemIconSVG(glyphId(g.k, g.t), 28))}</span>`
+    + `<span><b>${esc(glyphLabel(g))}</b> ${glyphEffectHTML(g)}</span></span>`).join('')}</span>`;
+}
+
+function comparedGlyphsHTML({ boundGlyphs: { worn, next }, carry }) {
+  if (!worn.length && !next.length) return '';
+  const column = (label, bindings) => `<section><h3>${label}</h3>${boundGlyphsHTML(bindings) || 'None bound'}</section>`;
+  return `<div class="gc-glyphs">${column('Equipped glyphs', worn)}`
+    + `${column(carry?.glyphs ? 'Glyphs after equipping' : 'Glyphs on compared item', next)}</div>`;
 }
 
 /** The pack slot holding this copy (id and quality), or -1. */
@@ -132,7 +151,8 @@ export function openGearSlot(ui, slot) {
       const stats = ammo ? isRound(id) ? `+${item.roundStr} shot power` : `+${Math.round((item.arrowDmg || 0) * 100)}% Ranged damage`
         : ui._gearStats(id, false, eq.copyFor(id, slot), q);
       return `<span class="eq-picker-art">${lazyIcon(itemIconSVG(id, 44))}</span><span class="eq-picker-copy">`
-        + `<b>${esc(qualityName(id, q))}${ammo ? ` × ${number.format(qty)}` : ''}</b><small title="${esc(stats)}">${esc(stats)}</small></span>`;
+        + `<b>${esc(qualityName(id, q))}${ammo ? ` × ${number.format(qty)}` : ''}</b><small title="${esc(stats)}">${esc(stats)}</small></span>`
+        + (ammo ? '' : boundGlyphsHTML(game.enchanting?.on(id)));
     }
     if (worn) {
       const current = document.createElement('div');
@@ -238,8 +258,6 @@ function detailsHTML(data, source) {
     data.twoHanded && source === 'boss' ? 'Two-handed weapon' : '',
     data.style && data.styleFits ? `${data.style[0].toUpperCase() + data.style.slice(1)} accessory` : '',
     carried && `Carries over ${carried}`,
-    data.glyphs?.next.length ? `${carry?.glyphs ? 'Glyphs after equipping' : 'Glyphs on it'}: ${data.glyphs.next.join(', ')}` : '',
-    data.glyphs?.worn.length ? `Currently equipped glyphs: ${data.glyphs.worn.join(', ')}` : '',
   ].filter(Boolean);
   const notesHTML = (lines) => lines.length ? `<ul class="gc-notes">${lines.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>` : '';
   const requirements = checks.length ? `<section class="gc-req"><h3>Equip requirements</h3><ul>${checks.map(({ label, detail, met }) =>
@@ -253,7 +271,7 @@ function detailsHTML(data, source) {
   const table = rows ? `<table class="gc-stats"><caption class="gc-caption">Base stats · ${SLOT_NAMES[slot]}</caption>
     <thead><tr><th scope="col">Stat</th><th scope="col">Worn</th><th scope="col">New</th><th scope="col">Change</th></tr></thead><tbody>${rows}</tbody></table>`
     : '<p class="gc-empty">This slot has no stat bonuses to compare.</p>';
-  return items + status + needed + damageHTML(data.damage) + summary + notesHTML(notes)
+  return items + status + needed + damageHTML(data.damage) + summary + notesHTML(notes) + comparedGlyphsHTML(data)
     + `<details class="gc-more"><summary>All base stats and effects</summary>${table}${signatureAbilitiesHTML(getItem(data.id))}
       ${requirements}${notesHTML(secondary)}</details>`;
 }

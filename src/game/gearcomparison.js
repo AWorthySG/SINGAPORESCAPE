@@ -97,7 +97,12 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
   preview.set(slot, id);
   if (stowed) preview.clearSlot('shield');
   const afterSets = preview.activeSets();
-  const glyphsAfter = carry?.glyphs?.next ?? game.enchanting?.on(id) ?? [];
+  // Keep the exact tier and empowerment behind the display names. The
+  // incoming piece may have different bindings once the upgrade carries.
+  const boundGlyphs = {
+    worn: game.enchanting?.on(worn) ?? [],
+    next: carry?.glyphs?.next ?? game.enchanting?.on(id) ?? [],
+  };
 
   return {
     id, quality: q, slot, slots, worn, wornQuality, ready, checks, carry, stowed, damage, verdict,
@@ -107,6 +112,7 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
     twoHanded: isTwoHanded(id),
     style: item.equip.style || null,
     styleFits: preview.styleFits(id),
-    glyphs: { worn: (game.enchanting?.on(worn) || []).map(glyphLabel), next: glyphsAfter.map(glyphLabel) },
+    boundGlyphs,
+    glyphs: { worn: boundGlyphs.worn.map(glyphLabel), next: boundGlyphs.next.map(glyphLabel) },
   };
 }

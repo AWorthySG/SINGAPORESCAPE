@@ -8,9 +8,11 @@ import { getItem } from '../data/items.js';
 import { itemIconSVG } from '../render/icons.js';
 import { EQUIP_SLOTS } from '../game/equipment.js';
 import { gearSide, socketCount, glyphLabel } from '../game/enchanting.js';
+import { glyphRecommendations } from '../game/glyphAdvice.js';
+import { glyphAdviceHTML, glyphEffectHTML } from './glyphguide.js';
 import {
   ESSENCE, SHARD, GLYPH_KINDS, GLYPH_TIERS, MAX_EMPOWER, SECOND_SOCKET_LEVEL, POWER_CAP, empowerCost, liftCost, transmuteCost,
-  glyphPower, fxText, parseGlyph, sideNames,
+  fxText, parseGlyph, glyphId, glyphDetails,
 } from '../data/enchanting.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -32,7 +34,7 @@ export function glyphTipHTML(game, id) {
   const lines = game.enchanting?.on(id) || [];
   // Empty sockets are mentioned once you can make a glyph (Enchanting 10), not before.
   if (!lines.length) return gearSide(id) && game.skills.level('enchanting') >= GLYPH_TIERS[0].level ? `<div class="gt-glyph" style="opacity:.7">Glyph sockets: ${socketCount(game, id)} empty</div>` : '';
-  return lines.map((g) => `<div class="gt-glyph">Glyph: ${esc(glyphLabel(g))} · ${esc(fxText(g.k, glyphPower(g.t, g.e)))}</div>`).join('');
+  return lines.map((g) => `<div class="gt-glyph"><b>Glyph · ${esc(glyphLabel(g))}</b>${glyphEffectHTML(g)}</div>`).join('');
 }
 
 /** The gear the window lists: worn pieces first, then pieces in the pack (each id once). */
@@ -60,61 +62,96 @@ export function packGlyphs(game, side) {
 const btn = (label, data, { off = false, cls = '' } = {}) =>
   `<button type="button" class="gear-tab gly-btn ${cls}"${off ? ' disabled' : ''} ${Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${label}</button>`;
 
-/** One socket's row inside an open card. */
-function socketHTML(game, id, i, side, confirm) {
-  const en = game.enchanting, g = en.on(id)[i], shards = game.inventory.count(SHARD);
-  if (!g) {
-    const fits = packGlyphs(game, side);
-    return `<div class="gly-socket empty"><div class="gly-socket-head">Socket ${i + 1}: <i>empty</i></div>`
-      + (fits.length ? `<div class="gly-binds">${fits.map((f) => {
-        const why = en.whyNot(id, f.id, i);
-        return btn(`Bind ${esc(getItem(f.id).name)}${f.n > 1 ? ` (${f.n})` : ''}`, { act: 'bind', id, s: i, g: f.id }, { off: !!why, cls: `k-${f.kind}` });
-      }).join('')}</div>`
-        : `<div class="gear-stats">No ${sideNames(side)} glyphs in your pack. Make one at this table.</div>`)
-      + '</div>';
+/** Preview a bind, empowerment or transmutation. On worn gear show the
+ *  resulting total too when stacking, capping or sharing the chance budget. */
+function optionHTML(game, label, data, g, worn, { cost = '', off = false, tag = '' } = {}) {
+  const d = glyphDetails(g);
+  let total = '';
+  if (worn) {
+    const p = game.enchanting.previewPower(data.id, data.s, g);
+    const after = fxText(g.k, p[g.k], p._chance[g.k]);
+    if (d.effect !== after) total = `<span class="gly-result">Total after · ${esc(after)}</span>`;
+    if (p[g.k] === game.enchanting.power()[g.k]) tag = 'No power gain';
   }
-  const K = GLYPH_KINDS[g.k], T = GLYPH_TIERS[g.t - 1];
-  const ec = empowerCost(g.t, g.e), lc = liftCost(g.t), tc = transmuteCost(g.t);
-  const others = Object.entries(GLYPH_KINDS).filter(([k, x]) => x.side === K.side && k !== g.k);
-  const okT = shards >= tc.shards && game.inventory.count(ESSENCE) >= tc.essence;
-  const upgrades = packGlyphs(game, side).filter((f) => f.t > g.t || (f.t === g.t && f.kind !== g.k));
-  return `<div class="gly-socket k-${g.k}"><div class="gly-socket-head"><span class="gly-chip k-${g.k}">${esc(glyphLabel(g))}</span>`
-    + ` <span class="gear-stats">${esc(fxText(g.k, glyphPower(g.t, g.e)))}</span></div>`
-    + `<div class="gly-binds">`
-    + (g.e < MAX_EMPOWER ? btn(`Empower +${g.e + 1}<br><span class="${shards >= ec ? '' : 'short'}">${ec} shard${ec === 1 ? '' : 's'}</span>`, { act: 'empower', id, s: i }, { off: shards < ec })
-      : '<span class="gear-tag own">Fully empowered</span>')
-    + btn(`Lift out<br><span class="${shards >= lc ? '' : 'short'}">${lc} shard${lc === 1 ? '' : 's'}</span>`, { act: 'lift', id, s: i }, { off: shards < lc })
-    + others.map(([k, x]) => btn(`Into ${x.name}<br><span class="${okT ? '' : 'short'}">${tc.shards} shards, ${tc.essence} essence</span>`, { act: 'transmute', id, s: i, k }, { off: !okT, cls: `k-${k}` })).join('')
-    + btn(confirm === `${id}:${i}` ? 'Tap again to shatter' : 'Shatter<br><span>free, glyph lost</span>', { act: 'shatter', id, s: i }, { cls: 'gly-danger' })
-    + upgrades.map((f) => btn(`Bind ${esc(getItem(f.id).name)} over it`, { act: 'bind', id, s: i, g: f.id }, { off: !!en.whyNot(id, f.id, i), cls: `k-${f.kind}` })).join('')
-    + `</div><div class="gear-stats gly-tier">Tier ${T.n} (Enchanting ${T.level})${g.e ? `, empowered +${g.e}` : ''}</div></div>`;
+  const title = `<span class="gly-option-title">${esc(label)}${tag ? ` <em>${esc(tag)}</em>` : ''}</span>`;
+  return btn(`<span class="glyph-gem" aria-hidden="true">${itemIconSVG(glyphId(g.k, g.t), 30)}</span>`
+    + `<span class="gly-option-text">${title}<span>${esc(d.effect)}</span>${total}`
+    + (cost ? `<span class="gly-cost${off ? ' short' : ''}">${esc(cost)}</span>` : '') + '</span>',
+  data, { off, cls: `gly-option k-${g.k}${tag === 'Best in pack' ? ' gly-best' : ''}` });
 }
 
-/** One piece's card: closed, its sockets as chips; open, each socket's row. */
-function gearHTML(game, id, open, wornNow, confirm) {
-  const en = game.enchanting, side = gearSide(id), n = socketCount(game, id), lines = en.on(id);
+/** One socket's row inside an open card. */
+function socketHTML(game, id, i, side, confirm, worn, pick) {
+  const en = game.enchanting, g = en.on(id)[i], shards = game.inventory.count(SHARD);
+  const ready = pick?.ready || pick;
+  const preferred = ready?.gear === id && ready?.socket === i && !ready.keep ? ready.binding : null;
+  const best = f => f.kind === preferred?.k && f.t === preferred?.t;
+  const fits = packGlyphs(game, side).filter(f => !g || f.t > g.t || (f.t === g.t && f.kind !== g.k))
+    .sort((a, b) => Number(best(b)) - Number(best(a)));
+  const binds = fits.map(f => {
+    const why = en.whyNot(id, f.id, i);
+    const binding = { k: f.kind, t: f.t, e: g?.k === f.kind ? g.e : 0 };
+    const label = `Bind ${getItem(f.id).name}${g ? ' over it' : ''}${f.n > 1 ? ` (×${f.n})` : ''}`;
+    return optionHTML(game, label, { act: 'bind', id, s: i, g: f.id }, binding, worn,
+      { off: !!why, cost: why || (binding.e ? `Keeps +${binding.e}` : ''), tag: best(f) ? 'Best in pack' : '' });
+  }).join('');
+  const start = `<div class="gly-socket${g ? ` k-${g.k}` : ' empty'}" tabindex="-1" data-socket="${i}">`;
+  if (!g) {
+    return start + `<div class="gly-socket-head">Socket ${i + 1} · Empty</div>`
+      + (binds ? `<div class="gly-options">${binds}</div>`
+        : `<div class="gear-stats">No ${side === 'offence' ? 'offensive' : 'defensive'} glyphs in your pack. Make one at this table.</div>`)
+      + '</div>';
+  }
+  const ec = empowerCost(g.t, g.e), lc = liftCost(g.t), tc = transmuteCost(g.t);
+  const others = Object.entries(GLYPH_KINDS).filter(([k, x]) => x.side === side && k !== g.k);
+  const okT = shards >= tc.shards && game.inventory.count(ESSENCE) >= tc.essence;
+  const price = n => `${n} shard${n === 1 ? '' : 's'}`;
+  const transmute = others.map(([k, x]) => optionHTML(game, `Into ${x.name}`, { act: 'transmute', id, s: i, k },
+    { ...g, k }, worn, { cost: `${price(tc.shards)} · ${tc.essence} essence`, off: !okT })).join('');
+  return start + `<div class="gly-socket-head">Socket ${i + 1} · ${esc(glyphLabel(g))}</div>`
+    + glyphEffectHTML(g)
+    + (g.e < MAX_EMPOWER ? `<div class="gly-options">` + optionHTML(game, `Empower +${g.e + 1}`,
+      { act: 'empower', id, s: i }, { ...g, e: g.e + 1 }, worn, { cost: price(ec), off: shards < ec }) + '</div>'
+      : '<span class="gear-tag own">Fully empowered</span>')
+    + (binds ? `<div class="gly-tier gear-stats">Binding over a glyph replaces it.</div><div class="gly-options">${binds}</div>` : '')
+    + `<details class="gly-transmute"><summary>Transmute · Keep tier and empowerment</summary><div class="gly-options">${transmute}</div></details>`
+    + '<div class="gly-binds">'
+    + btn(`Lift out<br><span>${price(lc)}${g.e ? ' · loses empowerment' : ''}</span>`, { act: 'lift', id, s: i }, { off: shards < lc })
+    + btn(confirm === `${id}:${i}` ? 'Tap again to shatter' : 'Shatter<br><span>Free · glyph lost</span>', { act: 'shatter', id, s: i }, { cls: 'gly-danger' })
+    + '</div></div>';
+}
+
+/** Closed gear still shows every effect. Expanded gear shows it by its controls. */
+function gearHTML(game, id, open, wornNow, confirm, picks) {
+  const side = gearSide(id), n = socketCount(game, id), lines = game.enchanting.on(id);
   const weapon = getItem(id).equip.slot === 'weapon';
-  const chips = Array.from({ length: n }, (_, i) => (lines[i] ? `<span class="gly-chip k-${lines[i].k}">${esc(glyphLabel(lines[i]))}</span>` : '<span class="gly-chip empty">empty</span>')).join(' ');
+  const chips = Array.from({ length: n }, (_, i) => {
+    const g = lines[i];
+    if (!g) return '<span class="gly-chip empty">Empty</span>';
+    return `<span class="gly-bound"><span class="gly-chip k-${g.k}">${esc(glyphLabel(g))}</span> ${esc(glyphDetails(g).effect)}</span>`;
+  }).join('');
   let html = `<div class="gear-row gly-row${wornNow ? ' is-worn' : ''}${open ? ' open' : ''}${lines.length ? ' glyphed' : ''}" data-open="${esc(id)}" role="button" tabindex="0" aria-expanded="${open}">`
     + `<span class="gear-ic gly-ic${lines.length ? ` k-${lines[0].k}` : ''}">${itemIconSVG(id, 32)}</span>`
     + `<div class="gear-info"><div class="gear-name"><b>${esc(getItem(id).name)}</b>`
     + `<span class="gear-tag ${side === 'offence' ? 'lock' : 'own'}">${side === 'offence' ? 'Offence' : 'Defence'}</span>${wornNow ? '<span class="gear-tag worn">Worn</span>' : ''}</div>`
-    + `<div class="gly-chips">${chips}</div>`
+    + (open ? '' : `<div class="gly-chips">${chips}</div>`)
     + (weapon && n < 2 ? `<div class="gear-stats">A second socket opens at Enchanting ${SECOND_SOCKET_LEVEL}.</div>` : '')
     + '</div></div>';
-  if (open) html += `<div class="gly-sockets">${Array.from({ length: n }, (_, i) => socketHTML(game, id, i, side, confirm)).join('')}</div>`;
+  if (open) html += `<div class="gly-sockets">${Array.from({ length: n }, (_, i) => socketHTML(game, id, i, side, confirm, wornNow, picks?.[side])).join('')}</div>`;
   return html;
 }
 
-/** The window's whole body (no DOM: the tests read it). `open`: the piece spread out. */
 export function bindHTML(game, open = null, confirm = null) {
   const en = game.enchanting, sum = en.summary(), { worn, pack } = bindableGear(game);
-  const head = `<div class="modal-hint">Every copy of an item shares its glyphs. Gear upgrades can carry them over. Weapons and jewellery take ${sideNames('offence', 'and')}; armour takes ${sideNames('defence', 'and')}. A kind's power stops at ${POWER_CAP}, so mix them.</div>`
-    + `<div class="gly-power">${sum.length ? sum.map((s) => `<div class="gly-pow k-${s.kind}"><b>${esc(s.name)} ${Math.round(s.power * 10) / 10}${s.capped ? ' (max)' : ''}</b><span>${esc(s.text)}</span></div>`).join('')
-      : '<div class="gear-stats">No glyphs at work yet. Bind one onto something you wear.</div>'}`
-    + (en.charm ? `<div class="gear-stats">Charm: ${esc(getItem(en.charm.id).name)}, ${Math.ceil(en.charm.ms / 60000)} min left</div>` : '')
+  const picks = glyphRecommendations(game);
+  const head = glyphAdviceHTML(game, 'bind', picks)
+    + `<div class="modal-hint">All copies of an item share their glyphs. Each kind stacks up to ${POWER_CAP} power. Gear upgrades can carry glyphs over.</div>`
+    + (sum.length ? '<h3 class="gly-h">Active effects · Worn gear and charms</h3>' : '')
+    + `<div class="gly-power">${sum.length ? sum.map(s => `<div class="gly-pow k-${s.kind}"><b>${esc(s.name)} · ${Math.round(s.power * 10) / 10} / ${POWER_CAP} power${s.capped ? ' (max)' : ''}</b><span>${esc(s.text)}</span></div>`).join('')
+      : '<div class="gear-stats">No active glyphs yet. Bind one to something you wear.</div>'}`
+    + (en.charm ? `<div class="gear-stats">${esc(getItem(en.charm.id).name)} · ${Math.ceil(en.charm.ms / 60000)} min left</div>` : '')
     + `</div><div class="gear-stats gly-purse">${num(game.inventory.count(SHARD))} arcane shards · ${num(game.inventory.count(ESSENCE))} rune essence</div>`;
-  const list = (title, ids) => (ids.length ? `<h3 class="gly-h">${title}</h3><div class="gear-list">${ids.map((id) => gearHTML(game, id, open === id, title === 'Worn', confirm)).join('')}</div>` : '');
+  const list = (title, ids) => (ids.length ? `<h3 class="gly-h">${title}</h3><div class="gear-list gly-list">${ids.map(id => gearHTML(game, id, open === id, title === 'Worn', confirm, picks)).join('')}</div>` : '');
   return head + (worn.length || pack.length ? list('Worn', worn) + list('In your pack', pack) : '<div class="modal-hint">Wear or carry some gear to bind glyphs onto it.</div>');
 }
 
@@ -122,11 +159,23 @@ export function openGlyphBinding(ui, object = null) {
   const g = ui.game;
   let open = null, confirm = null;
   const render = (body) => {
-    const top = body.parentElement?.scrollTop;
-    body.innerHTML = bindHTML(g, open, confirm);
-    if (top != null && body.parentElement) body.parentElement.scrollTop = top;
-    body.onclick = (e) => {
-      const b = e.target.closest('button[data-act]');
+    const top = body.scrollTop;
+    // This modal body is shared with other windows that also use data-act.
+    const panel = document.createElement('div');
+    panel.innerHTML = bindHTML(g, open, confirm);
+    body.replaceChildren(panel);
+    panel.onclick = (e) => {
+      const jump = e.target.closest('[data-jump-gear]');
+      if (jump) {
+        open = jump.dataset.jumpGear;
+        confirm = null;
+        render(body);
+        const socket = body.querySelector(`[data-socket="${jump.dataset.jumpSocket}"]`);
+        socket?.focus({ preventScroll: true });
+        socket?.scrollIntoView({ block: 'start' });
+        return;
+      }
+      const b = e.target.closest('.gly-btn[data-act]');
       if (b) {
         e.stopPropagation();
         const { act, id } = b.dataset, s = Number(b.dataset.s);
@@ -140,11 +189,16 @@ export function openGlyphBinding(ui, object = null) {
         render(body);
         return;
       }
-      const row = e.target.closest('[data-open]');
-      if (row) { open = open === row.dataset.open ? null : row.dataset.open; confirm = null; render(body); }
+      const row = e.target.closest('.gly-row[data-open]');
+      if (row) {
+        open = open === row.dataset.open ? null : row.dataset.open;
+        confirm = null;
+        render(body);
+        body.querySelector(`[data-open="${row.dataset.open}"]`)?.focus({ preventScroll: true });
+      }
     };
-    body.onkeydown = (e) => {
-      const row = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-open]');
+    panel.onkeydown = (e) => {
+      const row = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.gly-row[data-open]');
       if (row) { e.preventDefault(); row.click(); }
     };
     // Back to the table's recipes.
@@ -157,6 +211,7 @@ export function openGlyphBinding(ui, object = null) {
       back.appendChild(opt);
       body.appendChild(back);
     }
+    body.scrollTop = top;
   };
   ui.openModal('Bind glyphs', render);
   ui.modal.kind = 'glyphs';

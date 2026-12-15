@@ -186,14 +186,23 @@ export class Enchanting {
    *  `_off` / `_def` say whether any offence / defence kind is up. A twin pair
    *  (two copies of one weapon) shares one record, so it counts once. */
   power() {
-    if (this._fx) return this._fx;
+    return this._fx ||= this.previewPower();
+  }
+
+  /** The same totals with one socket changed, without touching the save or
+   *  the combat cache. Recount before capping so excess power isn't lost. */
+  previewPower(gear, socket, replacement) {
     const eq = this.game.equipment, P = { _off: false, _def: false };
     for (const s of EQUIP_SLOTS) {
       const id = eq.slots[s];
       if (!id || !this.glyphs[id]) continue;
       if (s === 'shield' && eq.slots.weapon === id) continue;
-      for (const g of this.glyphs[id]) P[g.k] = (P[g.k] || 0) + glyphPower(g.t, g.e);
+      for (const [index, g] of this.glyphs[id].entries()) {
+        if (gear === id && index === socket) continue;
+        P[g.k] = (P[g.k] || 0) + glyphPower(g.t, g.e);
+      }
     }
+    if (replacement) P[replacement.k] = (P[replacement.k] || 0) + glyphPower(replacement.t, replacement.e);
     if (this.charm) P[this.charm.kind] = (P[this.charm.kind] || 0) + glyphPower(this.charm.tier);
     for (const k of Object.keys(GLYPH_KINDS)) {
       if (!P[k]) continue;
@@ -208,7 +217,7 @@ export class Enchanting {
       for (const k of kinds) if (P[k]) sum += (P._chance[k] = procChance(k, P[k]));
       if (sum > PROC_BUDGET[side]) for (const k of kinds) if (P[k]) P._chance[k] *= PROC_BUDGET[side] / sum;
     }
-    return (this._fx = P);
+    return P;
   }
 
   /** The equipped glyphs and charm's effective numbers for one kind. */

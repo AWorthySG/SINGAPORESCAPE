@@ -26,6 +26,7 @@
 // Kept free of items.js: items.js reads enchantItems() from here.
 
 import { aOrAn } from '../core/utils.js';
+import { TICK_MS } from '../config.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { alignResourceXp, resourceLevel, spaceResources } from './resourcelevels.js';
 
@@ -269,28 +270,45 @@ export const ENCHANT_RECIPES = enchantRecipes();
 
 /** What this power does. Active effects pass the proc chance after sharing the budget. */
 export function fxText(kind, power, chance) {
-  const P = Math.min(POWER_CAP, power), F = GLYPH_FX[kind], pc = (v) => `${Math.round(v * 1000) / 10}%`;
-  const proc = F?.chance == null ? '' : pc(chance ?? procChance(kind, P));
+  const P = Math.min(POWER_CAP, power), F = GLYPH_FX[kind];
+  // Keep enough precision to distinguish small empowerment steps.
+  const pc = v => `${Math.round(v * 10000) / 100}%`;
+  const proc = F?.chance == null ? '' : `${Math.round((chance ?? procChance(kind, P)) * 1000) / 10}%`;
+  const regen = () => pc(F.per * P * 1000 / TICK_MS);
   switch (kind) {
-    case 'ember': return `${proc} of blows apply a burn for ${pc(F.share * P / F.secs)} of the blow per later hit for ${F.secs}s`;
-    case 'frost': return `${proc} of blows chill and chilled foes take +${pc(F.brittle * P)} damage`;
-    case 'storm': return `${proc} of blows spark for ${pc(F.share * P)} of the blow and arc to another foe`;
+    case 'ember':
+    case 'venom': return `${proc} chance to ${kind === 'ember' ? 'burn' : 'poison'} for ${F.secs}s. Each later hit adds ${pc(F.share * P / F.secs)} of the first hit`;
+    case 'frost': return `${proc} chance to chill for ${(F.ticks + Math.round(P / 3)) * TICK_MS / 1000}s. Chilled foes slow down, hit softer and take +${pc(F.brittle * P)} damage`;
+    case 'storm': return `${proc} chance to deal ${pc(F.share * P)} of the hit again and arc to a nearby foe`;
     case 'ward': return `${pc(F.per * P)} less damage taken`;
     case 'thorns': return `${pc(F.per * P)} of each blow struck back`;
-    case 'renewal': return `${pc(F.per * P * 1000 / 600)} of your life a second in a fight`;
+    case 'renewal': return `Restore ${regen()} of max HP per second in combat`;
     case 'leech': return `${pc(F.per * P)} of the damage you deal heals you`;
     case 'precision': return `+${pc(F.per * P)} critical hit chance`;
-    case 'sunder': return `+${Math.round(F.per * P * 10) / 10} armour pierce`;
+    case 'sunder': return `+${Math.round(F.per * P * 100) / 100} armour pierce`;
     case 'gale': return `${pc(F.per * P / 100)} faster attacks and casts`;
     case 'bulwark': return `${pc(F.per * P)} less damage from bosses and champions`;
-    case 'tide': return `${pc(F.per * P * 1000 / 600)} of your Faith a second in a fight`;
-    case 'swiftfoot': return `${pc(F.per * P / 100)} faster on your feet`;
-    case 'venom': return `${proc} of blows apply poison for ${pc(F.share * P / F.secs)} of the blow per later hit for ${F.secs}s`;
-    case 'echo': return `${proc} of blows strike again for ${pc(F.share)} of the blow`;
-    case 'riposte': return `${proc} of blows on you are struck back for ${pc(F.share + F.sharePer * P)} of the blow`;
-    case 'quake': return `${proc} of blows on you jolt foes beside you for ${pc(F.share * P)} of the blow and stun non-bosses`;
+    case 'tide': return `Restore ${regen()} of your Faith per second in combat`;
+    case 'swiftfoot': return `${pc(F.per * P / 100)} faster walking and running`;
+    case 'echo': return `${proc} chance to strike again for ${pc(F.share)} of the hit`;
+    case 'riposte': return `${proc} chance to return ${pc(F.share + F.sharePer * P)} of an incoming hit`;
+    case 'quake': return `${proc} chance when hit to deal ${pc(F.share * P)} of the hit to adjacent foes and stun non-bosses for ${(F.ticks + Math.floor(P / 5)) * 2 * TICK_MS / 1000}s`;
     default: return '';
   }
+}
+
+/** One item's own effect, before other sockets or a charm join it. Bound
+ *  glyphs carry empowerment, while loose items and charms use their base tier. */
+export function glyphDetails(id) {
+  const bound = typeof id === 'object' && id?.k ? id : null;
+  const glyph = bound || parseGlyph(id);
+  const charm = glyph ? null : parseCharm(id);
+  const kind = bound?.k ?? glyph?.kind ?? charm?.kind;
+  const tier = glyph?.t ?? charm?.grade.tier;
+  const T = GLYPH_TIERS[tier - 1], K = GLYPH_KINDS[kind];
+  if (!K || !T) return null;
+  return { kind, side: K.side, tier, level: charm ? charm.grade.level : T.level, charm: !!charm,
+    effect: fxText(kind, glyphPower(tier, bound?.e)) };
 }
 
 /** The items Enchanting adds, as items.js wants them. Until their stickers

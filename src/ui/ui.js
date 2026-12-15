@@ -86,6 +86,7 @@ import { itemCategory } from '../game/inventory.js';
 import { MASTERY_RANKS, MAX_ENCHANTS, rankProgress, enchantLabel, compareEnchantOffer, masteryTypeName, STONE as UP_STONE, WARD as UP_WARD } from '../game/mastery.js';
 import { MAX_REFINE, SCROLL as REFINE_SCROLL, refineCost, refineOdds, refineTag, refinedBonuses } from '../game/refine.js';
 import { glyphMark, glyphSig, glyphTipHTML } from './enchantui.js';
+import { glyphUsageHTML } from './glyphguide.js';
 import { planCarry, carrySummary } from '../game/carry.js';
 import { MATERIAL_KINDS, feedKind, FEED_CAP, FEED_CAP_RANK, materialKind } from '../game/materials.js';
 import { SHRINE_TRACKS, SHRINE_TRACK_IDS, trackText } from '../game/shrine.js';
@@ -2501,7 +2502,7 @@ export class UI {
       return itemTipTitle(sl.id, sl.q, gearMarkTag(gearMarker(this.game)(sl.id, sl.q)))
         + `<span class="bag-item-type" data-bag-type="${type.id}">${type.label}${tackleInfo}</span>`
         + (tackle ? `<div><b>${tackle === this.game.fishingTackle ? 'Selected for fishing' : 'Use for fishing'}</b></div>` : '')
-        + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>` + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
+        + itemTipDescription(item) + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
     }, () => this._invOptions(i));
     deferSlotArt(cell, (show) => this._paintInventoryCell(cell, show ? this.game.inventory.slotAt(i) : null));
     cell._sig = null;
@@ -3392,6 +3393,7 @@ export class UI {
           + `<div class="gear-stats mastery-xp">${masteryProgressText(xp)}</div>`
           + `<div class="gear-stats">${this._gearStats(id, false, 'main', q)}</div>`
           + `<div class="ench-lines">Enchantments ${lines.length}/${MAX_ENCHANTS}: ${lines.length ? lines.map((l) => `<span class="ench-chip">${enchantLabel(l)}</span>`).join(' ') : 'none yet'}</div>`
+          + (g.enchanting?.has(id) ? glyphTipHTML(g, id) : '')
           + (g.equipment.twinWorn(id) ? (() => {
             // One in each hand: the off-hand copy has its own ★ and lines (Enchant and Refine ask which hand).
             const ol = g.equipment.enchantLines(id, 'off'), orl = g.equipment.refineLevel(id, 'off');
@@ -7099,7 +7101,7 @@ export class UI {
     // Built when first pointed at: a bank of hundreds of slots needn't write every card up front.
     // Gear shows how it compares with what you wear, plain copies too (the bank and shops showed nothing).
     this._tip(cell, tooltip || (() => itemTipTitle(id, q, item.equip ? gearMarkTag(gearMarker(this.game)(id, q)) : '')
-      + `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>${item.equip ? this._gearTip(id, 'main', q) : ''}`), choices);
+      + itemTipDescription(item) + (item.equip ? this._gearTip(id, 'main', q) : '')), choices);
     return cell;
   }
 
@@ -7632,6 +7634,12 @@ function abilityTimeLabel(ms) {
 function itemTipTitle(id, q, mark = '') {
   return `<div class="item-tip-title item-plate"><span class="item-plate-art">${itemIconSVG(id, 28)}</span>`
     + `<div class="item-plate-copy"><b class="tt-name item-plate-title">${qualityNameHTML(id, q, escapeHtml)}</b>${mark}</div></div>`;
+}
+
+// The plain Examine message already contains a glyph's effect. Use its rich
+// equivalent in the bag, bank and shop hover tips and their touch cards.
+function itemTipDescription(item) {
+  return glyphUsageHTML(item.id) || `<div class="item-tip-examine">${escapeHtml(item.examine || '')}</div>`;
 }
 
 function escapeHtml(s) {

@@ -1,0 +1,165 @@
+/* Enchanting. Effect lines also live inside buttons, tooltips and compact
+   item rows, so none of the information depends on a pointer or a tooltip. */
+#game-root .glyph-effect {
+  display: block;
+  min-width: 0;
+  margin: 4px 0;
+  padding: 5px 8px;
+  border-inline-start: 4px solid var(--gly, var(--wk-petrol));
+  border-radius: 4px 9px 9px 4px;
+  background: var(--wk-cream-hi);
+  color: var(--wk-ink);
+  font: 750 var(--fs-sm) / 1.4 var(--font);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game-root .glyph-side {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--gly-hi, var(--wk-mint));
+  color: var(--wk-ink);
+  font-size: var(--fs-xs);
+  font-weight: 900;
+  line-height: 1.25;
+}
+#game-root .glyph-usage { display: block; margin: 6px 0; }
+#game-root .glyph-help { display: block; font-size: var(--fs-xs); font-weight: 750; line-height: 1.4; }
+#game-root .gt-glyph { margin-top: 6px; }
+#game-root .gt-glyph b { color: var(--wk-petrol); }
+#game-root .glyph-advice {
+  min-width: 0;
+  margin: 6px 0 12px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 15px;
+  background: var(--wk-strip);
+  box-shadow: var(--wk-shadow);
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#game-root .glyph-advice-title, #game-root .glyph-pick-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+}
+#game-root .glyph-advice-title { padding: 7px 11px 3px; color: var(--wk-cream-hi); font-weight: 900; }
+#game-root .glyph-advice-title > span { color: var(--wk-mint-hi); font-size: var(--fs-xs); }
+#game-root .glyph-picks, #game-root .gly-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 7px;
+  min-width: 0;
+}
+#game-root .glyph-picks { padding: 5px 6px 7px; }
+#game-root .glyph-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--wk-ink);
+  border-radius: 11px;
+  background: var(--wk-cream-hi);
+  color: var(--wk-ink);
+  font: inherit;
+  font-weight: 750;
+  text-align: start;
+  white-space: normal;
+}
+#game-root button.glyph-pick { cursor: var(--cur-pointer); touch-action: manipulation; }
+#game-root .glyph-from-pack {
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--wk-ink);
+  border-radius: 10px;
+  background: var(--wk-mint-soft);
+  color: var(--wk-petrol-dk);
+  font: 750 var(--fs-sm) / 1.35 var(--font);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: var(--cur-pointer);
+}
+#game-root .glyph-from-pack b { display: block; font-weight: 900; }
+#game-root .glyph-pick[data-side="offence"] .glyph-side { background: #ffdab2; }
+#game-root .glyph-stock, #game-root .glyph-destination { color: var(--wk-muted); font-size: var(--fs-xs); font-weight: 800; }
+#game-root .glyph-pick-body, #game-root .gly-btn.gly-option {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+#game-root .glyph-gem {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  background: var(--gly-hi);
+  border-radius: 11px;
+  border: 1.5px solid var(--wk-ink);
+}
+#game-root .glyph-pick strong { display: block; font-size: var(--fs-md); font-weight: 950; }
+#game-root .glyph-why {
+  color: var(--wk-petrol-dk);
+  border-top: 1px dashed var(--wk-line);
+  padding-top: 4px;
+}
+#game-root .glyph-link { color: var(--wk-petrol); font-weight: 900; font-size: var(--fs-xs); margin-top: auto; }
+#game-root .glyph-link span { font-size: 1.35em; line-height: 1; vertical-align: -0.05em; }
+#game-root button.glyph-pick:active { translate: 0 1px; background: var(--wk-mint-soft); }
+
+/* Keep one scroll area even when a player carries many spare glyphs. */
+#game-root .gear-list.gly-list { max-height: none; overflow: visible; gap: 7px; }
+#game-root .gly-row::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 6px;
+  border: solid var(--wk-petrol);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#game-root .gly-row.open::after { transform: rotate(225deg); }
+#game-root .gly-row.open { margin-bottom: -7px; }
+#game-root .gly-bound { flex-basis: 100%; line-height: 1.65; font-size: var(--fs-sm); font-weight: 700; }
+#game-root .gly-chip { display: inline-block; line-height: 1.2; }
+#game-root .gly-sockets { min-width: 0; background: var(--wk-cream); }
+#game-root .gly-socket { scroll-margin: 12px; }
+#game-root .gly-options, #game-root .gly-transmute { margin-top: 8px; }
+#game-root .gly-btn.gly-option {
+  min-width: 0;
+  padding: 7px 9px;
+  background: var(--wk-cream-hi);
+  border-radius: 12px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+#game-root .gly-btn.gly-option:disabled { opacity: 1; box-shadow: none; border-color: #9d9689; background: #f1ede4; cursor: default; }
+#game-root .gly-btn.gly-best { background: var(--wk-mint-soft); border-color: var(--wk-petrol); }
+#game-root .gly-btn.gly-option span { font-size: var(--fs-sm); line-height: 1.35; }
+#game-root .gly-option-text { display: grid; gap: 2px; color: var(--wk-ink); }
+#game-root .gly-btn .gly-option-title { font-weight: 900; }
+#game-root .gly-option-title em {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 20px;
+  background: var(--wk-petrol);
+  color: white;
+  font: 800 var(--fs-xs) / 1.4 var(--font);
+}
+#game-root .gly-btn .gly-result { color: var(--wk-petrol); font-weight: 900; }
+#game-root .gly-btn .gly-cost { font-weight: 850; }
+#game-root .gly-btn .gly-cost.short { color: #943626; }
+#game-root .gly-btn.gly-danger { color: #84241c; background: #fff0ec; }
+@media (hover: hover) {
+  #game-root button.glyph-pick:hover, #game-root .gly-btn.gly-option:hover:not(:disabled) { background: var(--wk-mint-soft); }
+}
+body.menu-big #game-root #modal-body :is(.glyph-advice, .glyph-effect, .gly-bound, .gly-btn.gly-option span),
+body.menu-big #game-root #modal-body .sgx-glyph .sgx-text > .glyph-effect { font-size: var(--menu-reading-size); }
+body.menu-big #game-root #modal-body :is(.glyph-stock, .glyph-help, .glyph-destination, .glyph-link, .glyph-side) { font-size: var(--menu-caption-size); }
