@@ -35,7 +35,9 @@ function callsOver(type, ticks, replaceEvery = Infinity) {
 
 test('all active gathering skills gain 10% speed, even across short picking actions', () => {
   assert.equal(GATHER_SPEED, 1.375);
-  for (const type of ['woodcut', 'mine', 'fish', 'hunt', 'dive', 'excavate']) {
+  // (Fishing goes by whole casts at a water since #1083: fishingCastRate in
+  // fishingWaters.js sets its pace, with the rod's speed and the class's rate.)
+  for (const type of ['woodcut', 'mine', 'hunt', 'dive', 'excavate']) {
     assert.equal(callsOver(type, 400), 550, type);
   }
   for (const type of ['forage', 'garden']) assert.equal(callsOver(type, 400, 8), 440, type);
