@@ -27,6 +27,7 @@ import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
 import { installTownAnnexes, installTownDistricts, installTownMonuments } from './townDistricts.js';
 import { installHeritageTowns } from './heritageTowns.js';
+import { reduceMonsterDensity } from './monsterDensity.js';
 import { installTrainingSites } from './trainingSites.js';
 import { installTownResidents, spaceTownResidents } from './townResidents.js';
 import { installHomecoming } from './homecoming.js';
@@ -926,6 +927,7 @@ export class Game {
     placeHarvestExpansion(this.world);
     installRegionalHunts(this, { expansion: true });
     installHeritageTowns(this);
+    reduceMonsterDensity(this);
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);
   }
