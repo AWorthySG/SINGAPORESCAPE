@@ -147,7 +147,8 @@ export function placeNeighbourhoods(world, existing) {
     const pair = (dx, dy) => [{ x: x + side * dx, y: y + dy }, { x: x - side * dx, y: y + dy }];
     // Try both verges and the far side of the square when shops or trees
     // occupy the preferred sign location. Keep the older precincts intact.
-    const blade = add(streetBlade(approach), name, [...pair(3, 3), ...pair(4, -2)], 5, .77, false, [[1, 1, .77]]);
+    const verges = [...pair(3, 3), ...(station.supermarket ? pair(7, 3) : []), ...pair(4, -2)];
+    const blade = add(streetBlade(approach), name, verges, 5, .77, false, [[1, 1, .77]]);
     if (blade) blade.streetName = approach;
     if (!focus.court) continue;
     function facade(design, anchors, radius, scale) {

@@ -106,8 +106,8 @@ function openSupermarket(game, st, z) {
     if (!clear) continue;
     const shop = w.addObject('counter_' + branch.chain, x, y, { wasWalkable: true });
     shop.def = { ...shop.def, name: branch.name, examine: `${branch.name} · ${branch.site}. ${shop.def.examine}` };
-    shop.branch = branch;
-    st.supermarket = branch;
+    shop.branch = { ...branch, x, y };
+    st.supermarket = shop.branch;
     game.foodCounters.push(shop);
     return;
   }

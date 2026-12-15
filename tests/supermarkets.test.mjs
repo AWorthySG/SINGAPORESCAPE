@@ -9,6 +9,8 @@ import { nearestShopkeeper } from '../src/game/encyclopedia.js';
 import { itemSources } from '../src/game/skillguide.js';
 import { regionInfo } from '../src/game/regioninfo.js';
 import { SHOPFRONTS } from '../src/render/shopfronts.js';
+import { planPlaza } from '../src/render/rail/plaza.js';
+import { RAIL_LANDMARKS } from '../src/render/rail/landmarks.js';
 import { mrtMatches } from '../src/ui/mrtDirectory.js';
 
 test('each advertised supermarket can be reached, opened and shopped at beside its MRT', () => {
@@ -26,8 +28,10 @@ test('each advertised supermarket can be reached, opened and shopped at beside i
     const st = w.station(id);
     const shop = branches.find(o => w.zoneAt(o.x, o.y)?.stationId === id);
     assert.ok(shop && !st.preview, id);
-    assert.equal(st.supermarket, branch);
-    assert.equal(shop.branch, branch);
+    assert.deepEqual(st.supermarket, { ...branch, x: shop.x, y: shop.y });
+    assert.equal(shop.branch, st.supermarket);
+    const { tiles } = planPlaza(w, { station: st, street: RAIL_LANDMARKS[id].street });
+    assert.ok(tiles.some(t => t.tx === shop.x && t.ty === shop.y + 1 && t.type === 'walk'), id + ' pavement');
     assert.equal(shop.def.verb, 'Shop at');
     assert.equal(w.objectAt(shop.x, shop.y), shop);
     assert.ok(!w.isBlocked(shop.x, shop.y) && !w.isBlocked(shop.x, shop.y + 1), id);
