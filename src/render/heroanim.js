@@ -1149,7 +1149,8 @@ export const DUAL_CLIPS = {
 /** The clip for an attack with this weapon type; `variant` counts attacks, so
  *  dual wielders alternate between their two clips. */
 export function weaponClipId(type, dualWield = false, variant = 0) {
-  const pair = dualWield && DUAL_CLIPS[type];
+  // Gloves can fill either hand in a Monk's pair, including two gloves.
+  const pair = dualWield && DUAL_CLIPS[type === 'monk_gloves' ? 'knuckles' : type];
   if (pair) return pair[variant % pair.length];
   if (type === 'dagger' && variant % 2) return 'dagger_slash';
   return WEAPON_CLIP[type] || 'punch';
@@ -1515,7 +1516,10 @@ export function heroAnimFrame(game, now) {
     const aim = p.swingAim || { target: p.target, facing: p.facing, faceX: p.faceX };
     // At very high attack speeds a single visible motion can carry several
     // hits. Let its weapon make contact before restarting the wind-up.
-    const sameStrike = st.blowAt >= 0 && !st.leftBlow && st.blowAim.target === aim.target && st.blowAim.faceX === aim.faceX
+    // A quick kill may switch targets before the second hand connects.
+    // Finish both contacts when still facing the same way with the same gear.
+    const finishPose = dual || type === 'claws' || jobClass === 'paladin';
+    const sameStrike = st.blowAt >= 0 && !st.leftBlow && (finishPose || st.blowAim.target === aim.target) && st.blowAim.faceX === aim.faceX
       && st.blowWeapon === type && st.blowOffhand === held.offhand && st.blowAbility === p.swingAbility;
     const contact = Math.max(st.firstHitAt, ...st.hitTimes);
     if (!sameStrike || now >= contact + Math.min(CONTACT_SETTLE_MS, st.blowMs * 0.2)) {
