@@ -11,9 +11,9 @@ import { xpForLevel } from '../src/data/xp.js';
 import { resourceLevel, resourceTier } from '../src/data/resourcelevels.js';
 import { resolveWoodcut, resolveMine, resolveFish, resolveHunt } from '../src/game/skilling.js';
 import { resolveForage } from '../src/game/islandTrades.js';
-import { FISH_SCHOOL, WILD_STOCK } from '../src/game/fishschool.js';
+import { FISH_SCHOOL } from '../src/game/fishschool.js';
 import {
-  NODE_JACKPOT, JACKPOT_CHANCE, JACKPOT_PER_100, jackpotBase, jackpotChance, outlevelJackpotBonus, schoolJackpot, setJackpotRand, nodeJackpot, SEAM_MULT, huntJackpot, HUNT_STOCK, HUNT_CROWD, RECORD_STOCK, recordHarvest, many,
+  NODE_JACKPOT, JACKPOT_CHANCE, JACKPOT_PER_100, jackpotBase, jackpotChance, outlevelJackpotBonus, setJackpotRand, nodeJackpot, SEAM_MULT, huntJackpot, HUNT_STOCK, HUNT_CROWD, RECORD_STOCK, recordHarvest, many,
 } from '../src/game/jackpot.js';
 import { CROPS, cropFor, HUNT } from '../src/data/trades.js';
 import { OBJECTS } from '../src/data/objects.js';
@@ -155,47 +155,30 @@ test('an overlevelled forager can gather the remaining picks in a patch', () => 
 });
 
 function squidSpot(g) {
+  g.inventory.add('egi_jig', 1);   // tackle is a bag item
   g.fishingTackle = 'egi';
   g.skills.xp.fishing = xpForLevel(siteLevel(OBJECTS.sentosa_coast, 'egi'));
   return find(g, 'sentosa_coast');
 }
 
-test('every fishing spot can net a whole school of the fish you hooked, as often as a whole seam', () => {
+// Fishing has no whole-school burst any more (#1085): a passing school sets the
+// species and halves the cast (fishschool.js) instead. A lucky roll that would
+// bring a whole seam down leaves a cast's catch as it is.
+test('a fishing spot never nets a whole school at once, school passing or not', () => {
   const g = newGame(); const said = listen(g);
   const spot = squidSpot(g);
-  FISH_SCHOOL.on = false;   // no school passing: just any spot
   const squid = () => g.inventory.count('raw_bigfin_reef_squid');
   const catchOnce = () => { const t = squid(); assert.equal(resolveFish(g, { obj: spot }), true, 'a spot never runs dry'); return squid() - t; };
-  // A lucky catch: the fish, and a whole school of them with XP for each.
-  const xp0 = g.skills.xp.fishing;
-  const perFish = g.skills.xpAtLevel('fishing', spot.def.catches.find(c => c.id === 'raw_bigfin_reef_squid').xp, 'resource');
-  setJackpotRand(() => 0);
-  const got = catchOnce();
-  // A school at any spot is sized like a whole seam: ten times a stock of 1-14 fish.
-  assert.ok(got >= 1 + SEAM_MULT * WILD_STOCK[0] && got <= 2 + SEAM_MULT * WILD_STOCK[1], `the catch and a whole school: ${got}`);
-  assert.ok(g.skills.xp.fishing - xp0 >= perFish * (got - 2) - 1e-6, 'XP for every fish');
-  assert.ok(said.some((m) => /^It was a whole school of bigfin reef squid: you reel in \d+ at once!/.test(m)), said.slice(-3).join(' | '));
-  assert.equal(g.fishSchools.netted, 1);
-  // An unlucky one: just the fish (one, or two on a big catch).
-  setJackpotRand(() => 0.99);
-  assert.ok(catchOnce() <= 2);
-  // And the switch turns it off with the seams and trees.
-  NODE_JACKPOT.on = false;
-  setJackpotRand(() => 0);
-  assert.ok(catchOnce() <= 2);
-});
-
-test('at a spot a school is passing, a missed school roll still has the any-spot chance', () => {
-  const g = newGame();
-  const spot = squidSpot(g);
+  FISH_SCHOOL.on = false;   // no school passing: just any spot
+  setJackpotRand(() => 0);   // every roll of a seam or tree would hit
+  for (let i = 0; i < 20; i++) assert.ok(catchOnce() <= 3, 'one catch: one, two or three fish');
   FISH_SCHOOL.on = true;
+  g.fishSchools.nextAt = Infinity;
   const s = g.fishSchools.spawn(spot); s.until = Infinity;
-  g.fishSchools.rand = () => 0.99;   // the passing school's roll misses...
-  setJackpotRand(() => 0);           // ...and the any-spot roll hits
-  assert.equal(g.fishSchools.onCatch(spot, 1, 'raw_anchovy'), 0);
-  const n = g.fishSchools.onCatch(spot, 1, 'raw_bigfin_reef_squid');
-  assert.ok(n >= SEAM_MULT * WILD_STOCK[0] && n <= SEAM_MULT * WILD_STOCK[1], `a whole school of the fish you hooked (${n})`);
-  assert.equal(g.fishSchools.at(spot), s, 'the passing school is still there for later');
+  assert.equal(s.fishId, 'raw_bigfin_reef_squid');
+  for (let i = 0; i < 20; i++) assert.ok(catchOnce() <= 3, 'a passing school: still one catch at a time');
+  assert.equal(g.fishSchools.at(spot), s, 'and it stays for its time');
+  assert.ok(!said.some((m) => /whole school/i.test(m)), said.slice(-3).join(' | '));
 });
 
 test('a lucky catch springs the trap on a whole nest: ten times a stock of catches, XP for each, and the trap stays set', () => {
@@ -266,9 +249,9 @@ test('a harvest can be a record one: the crop\'s own yield ten times a stock ove
   assert.equal(recordHarvest(g, patch, c, 3), 0, 'the switch turns it off');
 });
 
-test('the whole flock and the record harvest are about 1 in 20, a better snare or none, and sized like a whole school', () => {
-  assert.deepEqual(HUNT_STOCK, WILD_STOCK);
-  assert.deepEqual(RECORD_STOCK, WILD_STOCK);
+test('the whole flock and the record harvest are about 1 in 20, a better snare or none, and sized like a whole seam', () => {
+  assert.deepEqual(HUNT_STOCK, [1, 14]);
+  assert.deepEqual(RECORD_STOCK, [1, 14]);
   const fake = { inventory: { canAdd: (id, k) => k, add() {} }, skills: { addXp() {} }, msg() {}, bus: { emit() {} }, player: {} };
   const trap = { x: 0, y: 0, def: { gives: [{ id: 'lizard_skin' }] } };
   const chilli = { id: 'chilli', name: 'Chilli', harvestXp: 1 };
@@ -316,15 +299,15 @@ test('the chat counts a whole flock or a record harvest in plurals, with commas 
 test('the skill guides mention it', () => {
   assert.match(SKILL_GUIDES.woodcutting.use, /whole tree down at once/);
   assert.match(SKILL_GUIDES.mining.use, /whole seam free at once/);
-  assert.match(SKILL_GUIDES.fishing.use, /smaller school of 10 to 140 fish/);
+  assert.doesNotMatch(SKILL_GUIDES.fishing.use, /whole school/, 'fishing has no whole-school burst');
   assert.match(SKILL_GUIDES.hunter.use, /whole flock, nest or herd of 10 to 140/);
-  for (const skill of ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology']) {
+  for (const skill of ['woodcutting', 'mining', 'hunter', 'diving', 'archaeology']) {
     assert.match(SKILL_GUIDES[skill].use, /starts at 5% and rises with your level/);
   }
   assert.match(SKILL_GUIDES.farming.use, /one harvest in 20 is a record harvest: the patch gives 10 to 140 times its yield again/);
 });
 
-test('every 100 levels of Mining, Woodcutting, Fishing and Hunter make the whole seam, tree, school and flock more likely', () => {
+test('every 100 levels of Mining, Woodcutting and Hunter make the whole seam, tree and flock more likely', () => {
   // A quarter of a percentage point a hundred levels (the owner's ask), the tool's bonus on top.
   assert.equal(JACKPOT_PER_100, 0.0025);
   assert.equal(jackpotBase(1), JACKPOT_CHANCE);
@@ -345,9 +328,6 @@ test('every 100 levels of Mining, Woodcutting, Fishing and Hunter make the whole
     setJackpotRand(() => 0.06); assert.equal(f(at(99)), 0, 'level 99: 6% misses a 5% chance');
     setJackpotRand(() => 0.06); assert.ok(f(at(1000)) > 0, 'level 1,000: 6% hits a 7.5% chance');
   }
-  setJackpotRand(() => 0.06);
-  assert.equal(schoolJackpot(0, 99), false);
-  assert.equal(schoolJackpot(0, 1000), true);
 });
 
 test('full-node odds scale with the lead over the specific resource requirement', () => {
@@ -364,6 +344,4 @@ test('full-node odds scale with the lead over the specific resource requirement'
   const seam = { kind: 'mining', left: 4, xpEach: 1, pick: () => 'copper_ore' };
   assert.equal(nodeJackpot(g, { x: 0, y: 0, def: { level: 60 } }, seam), 0);
   assert.equal(nodeJackpot(g, { x: 0, y: 0, def: { level: 1 } }, seam), 4);
-  assert.equal(schoolJackpot(0, 60, 60), false);
-  assert.equal(schoolJackpot(0, 60, 1), true);
 });
