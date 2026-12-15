@@ -73,7 +73,9 @@ test('direct skills exceed one basic main-hand hit even before crits and other e
     if (!strike) continue;
     const hits = a.mode === 'magic' ? 1 : strike.hits || 1;
     assert.ok(strike.dmgMul * hits + 1e-9 >= minimum[a.key], `${a.id} has a stronger base strike`);
-    assert.ok(a.desc.includes(`${strike.dmgMul}x`), `${a.id} describes its damage per hit`);
+    // Descriptions are plain words since #1027; the skill bar's detail line shows
+    // the multiplier (ui.js skillStrikeDetails). One that still names one names the real one.
+    assert.ok(!/\d(\.\d+)?x\b/.test(a.desc) || a.desc.includes(`${strike.dmgMul}x`), `${a.id} names no stale damage per hit`);
   }
 });
 
