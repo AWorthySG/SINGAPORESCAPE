@@ -390,6 +390,7 @@ export function openCrafting(ui, object) {
   const gifts = { name: 'Christmas on Orchard · Presents', recipes: [], make, collapsible: true, expanded: false };
   const festive = { name: 'Christmas on Orchard · Equipment', recipes: [], make, collapsible: true, expanded: false };
   const market = { name: 'Lantern Market · Clothing and jewellery', recipes: [], make, collapsible: true, expanded: false };
+  const souvenirs = { name: 'Singapore souvenirs', recipes: [], make, collapsible: true, expanded: false };
   const other = { name: 'Other recipes', recipes: [], make };
   for (const recipe of CRAFT) {
     const item = getItem(recipe.result);
@@ -407,12 +408,14 @@ export function openCrafting(ui, object) {
       if (!game.unrelatedToClass(recipe.result)) festive.recipes.push(recipe);
     } else if (item.lanternMarket) {
       if (!game.unrelatedToClass(recipe.result)) market.recipes.push(recipe);
+    } else if (item.islandSouvenir) {
+      souvenirs.recipes.push(recipe);
     } else other.recipes.push(recipe);
   }
   const groups = [classGear, ...tiers.values()];
   if (showPinnacle) groups.unshift(pinnacle);
   else groups.push(pinnacle);
-  groups.push(gifts, festive, monsoon, market, other);
+  groups.push(gifts, festive, monsoon, market, souvenirs, other);
   openStation(ui, object, {
     title: 'Crafting', skill: 'crafting', mode: 'craft', verb: 'Craft',
     groups,

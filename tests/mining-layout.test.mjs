@@ -5,6 +5,7 @@ import { Game } from '../src/game/game.js';
 import { SAVE_KEY } from '../src/config.js';
 import { getObject } from '../src/data/objects.js';
 import { REGIONAL_WORKSITES, TRADE_MINERALS } from '../src/data/islandTrades.js';
+import { ISLAND_GATHERING } from '../src/data/islandGathering.js';
 import { buildWorld, TERRAIN } from '../src/data/world.js';
 import { geographicTile } from '../src/data/worldlayout.js';
 import { loadGame, snapshot } from '../src/game/save.js';
@@ -13,7 +14,8 @@ import { readResumeTask } from '../src/game/resumetask.js';
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const REGIONAL_MINES = REGIONAL_WORKSITES.filter(({ objId }) => getObject(objId).type === 'rock');
 const NEW_ROCKS = new Set(['laterite_rock', 'quartz_rock', 'ochre_clay_bank', 'moonstone_vein', 'empyrean_lode',
-  'shale_rock', 'quartzite_rock', ...[...TRADE_MINERALS, ...REGIONAL_MINES].map(({ objId }) => objId)]);
+  'shale_rock', 'quartzite_rock', ...ISLAND_GATHERING.map(({ rock }) => rock),
+  ...[...TRADE_MINERALS, ...REGIONAL_MINES].map(({ objId }) => objId)]);
 const NO_ROCK = new Set([TERRAIN.WATER, TERRAIN.PATH, TERRAIN.WOOD]);
 const point = ({ x, y }) => ({ x, y });
 const key = ({ x, y }) => `${x},${y}`;

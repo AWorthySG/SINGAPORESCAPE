@@ -21,6 +21,7 @@ import { buildRelief, setActiveRelief, tileLift } from './relief.js';
 import { arrangeMining } from '../data/miningLayout.js';
 import { placeEmpyreanArchive } from '../data/digsites.js';
 import { placeSupplementalHunterSites, placeSupplementalLandSites } from './landResourceSites.js';
+import { installIslandGathering } from './islandGatheringSites.js';
 import { compactGatheringNodes, spaceGatheringNodes } from './resourceSpacing.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
 import { assignFishingWaters, placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
@@ -937,6 +938,7 @@ export class Game extends GameFields {
     installRegionalHunts(this, { parade: true });
     if (isGeographic) installRailDistricts(this);
     installRegionalLevels(this);
+    installIslandGathering(this);
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);
   }
