@@ -1,6 +1,6 @@
 import { awardFieldFind } from './fieldwork.js';
 import { ESSENCE_DEPOSITS } from '../data/enchanting.js';
-import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS,
+import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, CLAY_DEPOSITS, GLAZE_MINERALS, HARVEST_PATCHES, TRADE_WORKSHOPS,
   REGIONAL_WORKSITES, REGIONAL_FORAGE_PATCHES, COMMUNITY_GARDENS } from '../data/islandTrades.js';
 import { HUNTER_SITES } from '../data/trades.js';
 import { getItem } from '../data/items.js';
@@ -13,19 +13,25 @@ import { placementStep } from './bakedPlacements.js';
 
 const approaches = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
-function placeIslandSites(world, groups, supplemental = false) {
+function placeIslandSites(world, groups, phase = 'islandTrades') {
   const { width, mapHeight } = world;
   const geographic = world.layout === 'singapore';
+  const supplemental = phase !== 'islandTrades';
   // A prepared island already knows each site's tile (bakedPlacements.js),
   // so the maps the search reads are made only when it runs.
-  const step = placementStep(world, supplemental ? 'supplementalIslandTrades' : 'islandTrades');
+  const step = placementStep(world, phase);
   let gate, danger, canWalk, reach, occupied;
   const prepare = () => {
     gate = world.objects.find((o) => o.objId === 'wave_gate');
     danger = spawnDanger(width, mapHeight, world.npcSpawns);
-    canWalk = (i) => !world.baseBlocked[i] && !danger[i];
+    // Some older districts can only be reached by crossing combat ground.
+    // Require a physical route there and a protected tile at each end of
+    // the final step. Other placements retain their fully protected routes.
+    const crossCountry = !geographic && phase === 'harvestExpansion';
+    canWalk = (i) => !world.baseBlocked[i] && (crossCountry || !danger[i]);
     const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
     reach = reachableFrom(width, mapHeight, origins, canWalk);
+    if (crossCountry) for (let i = 0; i < reach.length; i++) if (danger[i]) reach[i] = 0;
     occupied = new Set(world.npcSpawns.map(({ x, y }) => world.idx(x, y)));
     if (supplemental) for (const o of world.objects) {
       const origin = o.gatheringOrigin || o.miningOrigin;
@@ -37,27 +43,33 @@ function placeIslandSites(world, groups, supplemental = false) {
     const at = step.pick(() => findSpot(id, sx, sy, spaced));
     return at === null ? undefined : world.addObject(id, at % width, Math.floor(at / width), { wasWalkable: true });
   };
-  const findSpot = (id, sx, sy, spaced) => {
+  const findSpot = (id, sx, sy, spaced, forest = false) => {
     const at = world.authoredTile({ x: sx, y: sy });
     const zone = world.zoneAt(at.x, at.y);
-    const def = OBJECTS[id], room = def.type === 'rock' || spaced ? 2 : 1;
+    const def = OBJECTS[id], room = forest ? 1 : def.type === 'rock' || spaced ? 2 : 1;
     const publicSite = def.type === 'islandworkshop' || def.type === 'garden';
-    const checkReach = geographic || id === 'essence_crystal' || publicSite;
-    for (let ring = 0; ring <= 20; ring++) {
-      for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+    const checkReach = geographic || phase === 'harvestExpansion' || id === 'essence_crystal' || publicSite;
+    // The old map has fewer free spots around a town. Follow the edge of
+    // each ring out to the district boundary without changing older sites.
+    const radius = phase === 'harvestExpansion' && zone && !geographic
+      ? Math.max(at.x - zone.x0, zone.x1 - at.x, at.y - zone.y0, zone.y1 - at.y) : 20;
+    for (let ring = 0; ring <= radius; ring++) {
+      for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx += Math.abs(dy) === ring ? 1 : 2 * ring) {
         const x = at.x + dx, y = at.y + dy;
         // Use the translated gate and the actual candidate, including nudges.
         if (publicSite && gate && Math.max(Math.abs(x - gate.x), Math.abs(y - gate.y)) < 5) continue;
         if (publicSite && x === world.spawnPoint.x && y === world.spawnPoint.y) continue;
         if (!world.inBounds(x, y) || world.zoneAt(x, y) !== zone || world.isBlocked(x, y) || world.objectAt(x, y)) continue;
+        // Retired nodes can still be the destination of a saved auto route.
+        if (phase === 'harvestExpansion' && world.gatheringNodeAtOrigin(x, y)) continue;
         const i = world.idx(x, y);
         if (occupied.has(i) || (checkReach && danger[i]) || (checkReach && !gatheringFits(def, zone))) continue;
         const terrain = world.terrainAt(x, y);
         if ((spaced || def.blocking) && (terrain === TERRAIN.PATH || terrain === TERRAIN.WOOD || terrain === TERRAIN.WATER)) continue;
         if (def.blocking && checkReach && !keepsLane(x, y, width, canWalk)) continue;
         // Leave enough room to see and click neighbouring work sites.
-        if (spaced && world.objectsIn(x - 2, y - 2, x + 2, y + 2).some((o) => o.def.skill || gatheringSource(o.def))) continue;
+        if (spaced && world.objectsIn(x - 2, y - 2, x + 2, y + 2).some((o) =>
+          (o.def.skill || gatheringSource(o.def)) && !(forest && o.wild && o.def.type === 'tree'))) continue;
         const standing = approaches.filter(([dx, dy]) => {
           const nx = x + dx, ny = y + dy;
           return !world.isBlocked(nx, ny) && (!checkReach || reach[world.idx(nx, ny)])
@@ -67,6 +79,9 @@ function placeIslandSites(world, groups, supplemental = false) {
         return i;
       }
     }
+    // On the old island, Mandai's extra trees can fill every wide clearing.
+    // Keep the trees and the protected approach, allowing a forest edge.
+    if (!forest && phase === 'harvestExpansion' && !geographic) return findSpot(id, sx, sy, spaced, true);
     return null;
   };
   for (const { objId, sites, id, name } of groups) {
@@ -104,12 +119,17 @@ function placeIslandSites(world, groups, supplemental = false) {
 
 // The same placed objects serve the map, direct interactions and the skill guide.
 export function placeIslandTrades(world) {
-  placeIslandSites(world, [...ORIGINAL_FORAGE_PATCHES, ...TRADE_MINERALS, MULBERRY_GROVE]);
+  placeIslandSites(world, [...ORIGINAL_FORAGE_PATCHES, ...CLAY_DEPOSITS, MULBERRY_GROVE]);
 }
 
 // Install new sites after historical scenery and resource placement.
 export function placeSupplementalIslandTrades(world) {
-  placeIslandSites(world, [...SUPPLEMENTAL_FORAGE_PATCHES, ...HUNTER_SITES, ...REGIONAL_FORAGE_PATCHES, ...REGIONAL_WORKSITES, ...COMMUNITY_GARDENS], true);
+  placeIslandSites(world, [...SUPPLEMENTAL_FORAGE_PATCHES, ...HUNTER_SITES, ...REGIONAL_FORAGE_PATCHES, ...REGIONAL_WORKSITES,
+    ...COMMUNITY_GARDENS], 'supplementalIslandTrades');
+}
+
+export function placeHarvestExpansion(world) {
+  placeIslandSites(world, [...HARVEST_PATCHES, ...GLAZE_MINERALS], 'harvestExpansion');
 }
 
 export function resolveForage(game, { obj }) {

@@ -28,6 +28,14 @@ export const DOT_KINDS = {
 };
 
 export const BOSS_ABILITIES = {
+  sultan_of_figs: { name: 'Figfall', desc: 'The Sultan sweeps low twice, scattering ripe figs. Leave the ground beneath his crown and step between the falling fruit.', color: '#c186eb',
+    fx: [{ t: 'strike', mul: 0.64, hits: 2 }], hazards: ['nova', 'rain'] },
+  monsoon_kite: { name: 'Crosswind Dive', desc: 'A diving strike opens a bleeding wound. Step across the wind lane, then watch for a second gust on either side.', color: '#e5a16d',
+    fx: [{ t: 'strike', mul: 1.08 }, { t: 'dot', kind: 'bleed', per: 0.12, ticks: 3 }], hazards: ['line', 'twin'] },
+  jasper_dharma: { name: 'Vermilion Roar', desc: 'A roar sends cracks racing through the temple courtyard. Stay close for the outer ring and run clear of the quake.', color: '#f27957',
+    fx: [{ t: 'strike', mul: 1.48 }], hazards: ['ring', 'quake'] },
+  moonvine_empress: { name: 'Orchid Eclipse', desc: 'Two icy petals strike and leave a lingering chill. Move diagonally past crossing vines and keep moving as the moonlight follows you.', color: '#c7a9ff',
+    fx: [{ t: 'strike', mul: 0.62, hits: 2 }, { t: 'dot', kind: 'chill', per: 0.12, ticks: 3 }], hazards: ['cross', 'chase', 'meteors'] },
   breakwater_terrapin: { name: 'Breakwater Surge', desc: 'The terrapin raises its shell, sending a straight surge down the shore and an outer wave across the shallows.', color: '#83cee1',
     fx: [{ t: 'strike', mul: 1.25 }], hazards: ['line', 'ring'] },
   needlewing_matriarch: { name: 'Needleburst', desc: 'The Matriarch shakes a flurry of splinters from her wings. Watch both flanks and the scattered marks where they fall.', color: '#d2a6db',

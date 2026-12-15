@@ -151,6 +151,10 @@ const MOTIFS = {
   needlewing_matriarch: ['Needlewing Flight', 5, 5, { bleed: 0.06 }],
   canopy_lantern: ['Canopy Glow', 6, 6, { heal: 0.12, holyfire: 0.04 }],
   eclipse_archivist: ['Eclipse Seal', 9, 8, { stun: 2, sunder: 0.12 }],
+  sultan_of_figs: ['Fig Crown', 3, 3, { aoe: 1 }],
+  monsoon_kite: ['Crosswind', 5, 6, { crit: true }],
+  jasper_dharma: ['Temple Bell', 7, 7, { sunder: 0.1, stun: 1 }],
+  moonvine_empress: ['Silver Orchid', 9, 8, { aoe: 2, heal: 0.08 }],
 };
 
 const pct = (part) => `${Math.round(part * 100)}%`;

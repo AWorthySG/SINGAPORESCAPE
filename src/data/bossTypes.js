@@ -39,6 +39,8 @@ const TYPE_BY_SPRITE = { crab: 'plated', turtle: 'plated', scorpion: 'plated', s
   insect: 'evasive', primate: 'evasive', rodent: 'evasive', fowl: 'evasive' };
 // The bosses that don't fit their race or kind.
 export const BOSS_TYPE_OVERRIDE = {
+  sultan_of_figs: 'thick',           // a fruit bat beneath a living canopy
+  moonvine_empress: 'warded',        // moonlight shields the dragon's scales
   bone_colossus: 'plated',          // a towering frame of bone: armour, not wards
   night_safari_tiger: 'evasive', shadow_panther: 'evasive', harimau_jadian: 'evasive',   // the great cats
   bandit_kingpin: 'evasive', bedok_bandit_lord: 'evasive',   // light on their feet, no plate

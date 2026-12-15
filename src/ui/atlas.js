@@ -10,6 +10,14 @@ const accessOf = (place) => place.access || (place.stationId ? 'mrt' : 'walk');
 const ATLAS_WIDTH = 1200, ATLAS_HEIGHT = 800;
 const labelledFirst = new Set(['kampong_glam', 'marina_bay', 'chinatown', 'macritchie', 'sungei_buloh', 'pulau_ubin', 'sentosa', 'changi']);
 
+// Approximate atlas pins at Tiong Bahru Market, Joo Chiat Road and Toa Payoh
+// Central. The actual arrival tiles are picked separately for each layout.
+const townPins = {
+  tiong_bahru: { lon: 103.8321, lat: 1.2847, side: 'left', workshops: 'Cooking range and kopi counter' },
+  joo_chiat: { lon: 103.9027, lat: 1.3111, side: 'right', workshops: 'Pottery wheel and kueh steamer' },
+  toa_payoh: { lon: 103.8480, lat: 1.3331, side: 'top', workshops: 'Paper press and tea counter' },
+};
+
 // Each small island gets its own view, since they share one district in the game.
 const INSET_OVERRIDES = {
   gardens: { art: 'assets/world/obj-flower_dome.webp', caption: 'Flower Dome' },
@@ -24,12 +32,17 @@ const INSET_OVERRIDES = {
   pulau_semakau: { art: 'assets/places/pulau-semakau.webp', caption: 'Pulau Semakau seawall', scene: true },
 };
 
-export const ATLAS_INSETS = Object.fromEntries(GEOGRAPHIC_PLACES.flatMap(({ id, zone }) => {
-  const own = INSET_OVERRIDES[id];
-  if (own) return [[id, own]];
-  const district = districtArtwork(zone);
-  return district ? [[id, { art: district.scenery || district.src, caption: district.landmark, scene: !!district.scenery }]] : [];
-}));
+export const ATLAS_INSETS = {
+  tiong_bahru: { art: 'assets/world/obj-tb_flats.webp', caption: 'Tiong Bahru’s curved flats' },
+  joo_chiat: { art: 'assets/world/obj-jc_terrace.webp', caption: 'Joo Chiat’s colourful terraces' },
+  toa_payoh: { art: 'assets/world/obj-tp_dragon.webp', caption: 'Toa Payoh’s dragon playground' },
+  ...Object.fromEntries(GEOGRAPHIC_PLACES.flatMap(({ id, zone }) => {
+    const own = INSET_OVERRIDES[id];
+    if (own) return [[id, own]];
+    const district = districtArtwork(zone);
+    return district ? [[id, { art: district.scenery || district.src, caption: district.landmark, scene: !!district.scenery }]] : [];
+  })),
+};
 
 // Matches the north-up, 1200 × 800 atlas image in assets/maps.
 export function atlasPoint({ lon, lat }) {
@@ -37,6 +50,10 @@ export function atlasPoint({ lon, lat }) {
 }
 
 export function atlasDestination(place, world) {
+  if (townPins[place.id]) {
+    const town = world?.heritageTowns?.find((t) => t.id === place.id);
+    return town ? { x: town.x, y: town.y, label: town.name, f: 'town' } : null;
+  }
   const access = accessOf(place);
   const station = world ? world.station(place.stationId) : STATION_BY_ID[place.stationId];
   const landing = place.landing && (world ? world.authoredTile(place.landing) : place.landing);
@@ -103,10 +120,13 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
   const insetArt = inset.querySelector('img');
   const insetCaption = inset.querySelector('figcaption');
   const pins = new Map();
-  let place = GEOGRAPHIC_PLACES.find((p) => p.zone === currentZone || p.label === currentZone || STATION_BY_ID[p.stationId]?.name === currentZone) || ATLAS_PLACES[0];
+  const towns = (game?.world?.heritageTowns || []).filter((t) => townPins[t.id])
+    .map(({ id, name }) => ({ id, label: name, ...townPins[id] }));
+  let place = towns.find((p) => p.label === currentZone)
+    || GEOGRAPHIC_PLACES.find((p) => p.zone === currentZone || p.label === currentZone || STATION_BY_ID[p.stationId]?.name === currentZone) || ATLAS_PLACES[0];
   let destination, view;
   const refreshFavourite = () => favourite.replaceChildren(...(destination && makeFavourite ? [makeFavourite(destination)] : []));
-  for (const p of ATLAS_PLACES) {
+  for (const p of [...ATLAS_PLACES, ...towns]) {
     const pin = document.createElement('button');
     pin.type = 'button';
     pin.className = 'atlas-pin';
@@ -120,7 +140,8 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     map.appendChild(pin);
     pins.set(p.id, { p, pin, label, x: left * ATLAS_WIDTH / 100, y: top * ATLAS_HEIGHT / 100 });
   }
-  for (const [label, places] of [['Singapore locations', ATLAS_PLACES], ['Fantasy locations', fantasyPlaces]]) {
+  for (const [label, places] of [['Singapore locations', ATLAS_PLACES], ['Neighbourhoods', towns], ['Fantasy locations', fantasyPlaces]]) {
+    if (!places.length) continue;
     const group = document.createElement('optgroup');
     group.label = label;
     for (const p of [...places].sort((a, b) => a.label.localeCompare(b.label, 'en-SG'))) {
@@ -148,7 +169,7 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     const route = accessOf(place) === 'ferry' ? (origin ? `In-game ferry from ${origin}` : 'In-game ferry crossing')
       : accessOf(place) === 'mrt' ? 'In-game MRT and walking' : 'Walking route';
     const setting = place.kind === 'fictional' ? 'Fantasy district' : place.realLabel ? `Inspired by ${place.realLabel}` : '';
-    access.textContent = [setting, route].filter(Boolean).join(' · ');
+    access.textContent = place.workshops ? `Bank and shops · ${place.workshops}` : [setting, route].filter(Boolean).join(' · ');
     const detail = ATLAS_INSETS[place.id];
     inset.hidden = !detail;
     if (detail) {
@@ -167,7 +188,7 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
   };
   for (const { pin } of pins.values()) pin.setAttribute('aria-pressed', 'false');
   choose(place);
-  select.addEventListener('change', () => choose(GEOGRAPHIC_PLACE_BY_ID[select.value]));
+  select.addEventListener('change', () => choose(pins.get(select.value)?.p || GEOGRAPHIC_PLACE_BY_ID[select.value]));
   showTerrain.addEventListener('click', () => onTerrain(destination));
   go.addEventListener('click', () => {
     const target = destination;

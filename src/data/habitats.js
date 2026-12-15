@@ -30,13 +30,14 @@ const FAMILIES = byHabitat({
   ],
   // Mudskippers rest on exposed mud. The bullfrog uses a slime sprite but belongs by the pond.
   wetland: [
-    'blackwater_ghoul', 'bullfrog', 'grey_heron', 'hantu_air', 'kingfisher', 'lumpur_slime',
+    'blackwater_ghoul', 'bullfrog', 'grey_heron', 'hantu_air', 'kingfisher', 'lantern_snail', 'lumpur_slime',
     'mangrove_terrapin', 'milky_stork', 'monitor_lizard', 'mosquito', 'mudskipper',
     'river_otter', 'saltwater_crocodile', 'scarlet_darter', 'shore_pit_viper', 'smooth_otter',
     'swamp_slime', 'water_monitor', 'will_o_wisp',
   ],
   // The Malayan flying frog glides between trees in Mandai.
   forest: [
+    'batik_sunbird', 'rainveil_colugo', 'jade_leaf_insect', 'ginger_mouse_deer', 'thunder_tapir', 'nebula_sunda_cat',
     'atlas_moth', 'banded_krait', 'banded_leaf_monkey', 'banded_palm_civet', 'binturong', 'black_panther',
     'bunian', 'canopy_lantern_beetle', 'carnivorous_plant', 'casuarina_dryad', 'changeable_lizard',
     'civet', 'clouded_leopard', 'colugo', 'common_birdwing', 'crimson_sunbird', 'drumroot_pangolin',
@@ -50,6 +51,7 @@ const FAMILIES = byHabitat({
     'wild_hornet',
   ],
   meadow: [
+    'nutmeg_treeshrew',
     'asian_koel', 'celestial_qilin', 'chicken', 'coney_island_cow', 'dairy_goat', 'field_rat', 'goblin',
     'house_crow', 'jade_hare', 'komodo_dragon', 'mosaic_shield_bug', 'paddy_locust', 'rat', 'scarecrow',
     'sentosa_peafowl', 'spitting_cobra', 'stray_dog', 'water_buffalo', 'wild_dog',
@@ -92,7 +94,7 @@ const BOSSES = byHabitat({
   ],
   shore: [
     'bakau_mud_lobster', 'breakwater_terrapin', 'chilli_crab', 'kelong_king_crab', 'kusu_tortoise',
-    'porcelain_tide_queen', 'sea_eagle_sovereign', 'sergeant_ketam',
+    'monsoon_kite', 'porcelain_tide_queen', 'sea_eagle_sovereign', 'sergeant_ketam',
   ],
   wetland: [
     'bellroot_warden', 'biawak_besar', 'buaya_putih', 'datin_berang', 'kranji_bullfrog_emperor',
@@ -102,7 +104,7 @@ const BOSSES = byHabitat({
     'ancient_tembusu', 'atlas_moth_empress', 'boar_king', 'bunian_queen', 'canopy_lantern',
     'durian_behemoth', 'great_argus_monarch', 'hantu_tinggi', 'harimau_jadian', 'kenyalang_ubin',
     'krait_matriarch', 'macaque_alpha', 'needlewing_matriarch', 'night_safari_tiger', 'shadow_panther',
-    'spider_queen', 'strangler_fig_mother', 'supertree_guardian', 'timah_drake', 'tualang_treant',
+    'spider_queen', 'strangler_fig_mother', 'sultan_of_figs', 'supertree_guardian', 'timah_drake', 'tualang_treant',
   ],
   meadow: [
     'coney_behemoth', 'goblin_warchief', 'jade_moon_hare', 'jago_rooster_king', 'kranji_buffalo_king',
@@ -112,7 +114,7 @@ const BOSSES = byHabitat({
   ],
   // The Ubin stone frog is a quarry golem.
   stone: [
-    'dragon_kiln_wyrm', 'molten_golem', 'rune_golem', 'singa_of_temasek', 'slag_titan', 'spirit_of_badang',
+    'dragon_kiln_wyrm', 'jasper_dharma', 'molten_golem', 'rune_golem', 'singa_of_temasek', 'slag_titan', 'spirit_of_badang',
     'ubin_quarry_python', 'ubin_stone_frog',
   ],
   settlement: [
@@ -127,7 +129,7 @@ const BOSSES = byHabitat({
   // Monsoon Weaver is a storm with manta wings.
   sky: [
     'celestial_garuda', 'eclipse_archivist', 'fenghuang', 'jade_dragon', 'monsoon_weaver', 'the_garuda',
-    'typhoon_mother', 'void_eel_leviathan',
+    'moonvine_empress', 'typhoon_mother', 'void_eel_leviathan',
   ],
 });
 

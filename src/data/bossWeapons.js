@@ -97,6 +97,10 @@ const WILDLIFE_SIGNATURES = {
   needlewing_matriarch: ['Needlewing', 'ranger'],
   canopy_lantern: ['Canopy Lantern', 'zealot'],
   eclipse_archivist: ['Eclipse Archivist', 'wizard'],
+  sultan_of_figs: ['Fig Sultan', 'ninja'],
+  monsoon_kite: ['Monsoon Kite', 'ranger'],
+  jasper_dharma: ['Jasper Dharma', 'paladin'],
+  moonvine_empress: ['Moonvine Empress', 'priest'],
 };
 const AUTHORED_SIGNATURES = [...STARTER_SIGNATURES, ...WILDLIFE_BOSSES.map(({ id, name, level }) => {
   const [short, classId] = WILDLIFE_SIGNATURES[id];
@@ -244,13 +248,18 @@ export function authoredSigDropsFor(bossId) {
     ...EXTRA_SIGS.filter((a) => a.boss === bossId).map(({ id, classId }) => ({ id, classId }))];
 }
 
-const planned = signatureDistribution(SIG_BOSSES, SIG_CLASSES, authoredSigDropsFor);
+// Keep the existing sources stable. New hunts can share designs from nearby
+// tiers without borrowing a slot from another boss or moving a saved weapon.
+const newHunts = new Set(WILDLIFE_BOSSES.filter(b => b.expansion).map(b => b.id));
+const originalBosses = SIG_BOSSES.filter(([id]) => !newHunts.has(id));
+const planned = signatureDistribution(originalBosses, SIG_CLASSES, authoredSigDropsFor);
+for (const id of newHunts) planned.set(id, authoredSigDropsFor(id));
 let DROP_SOURCES = planned;
 
 // Once the final encounter levels are known, publish one set of sources
 // for kills, trophy exchange, collections and both directions of the Codex.
 export function fitSignatureDrops(ids, definitions, minimumDropLevel) {
-  const bosses = [...ids].sort((a, b) => definitions[a].level - definitions[b].level);
+  const bosses = [...ids].filter(id => !newHunts.has(id)).sort((a, b) => definitions[a].level - definitions[b].level);
   const band = boss => bandOf(definitions[boss].tierLevel);
   const fits = (boss, entry) => minimumDropLevel(entry.id, true) <= definitions[boss].level;
   const all = new Map(), counts = new Map(), byClass = new Map(), routes = new Map();
@@ -314,6 +323,20 @@ export function fitSignatureDrops(ids, definitions, minimumDropLevel) {
       list.splice(i, 1);
       counts.set(id, counts.get(id) - 1);
       byClass.set(classId, byClass.get(classId) - 1);
+    }
+  }
+  for (const boss of ids) {
+    if (!newHunts.has(boss)) continue;
+    const level = definitions[boss].tierLevel;
+    const limit = band(boss) === 3 ? 5 : 4;
+    const drops = planned.get(boss).filter(entry => fits(boss, entry));
+    routes.set(boss, drops);
+    const peers = originalBosses.filter(([, tier]) => bandOf(tier) === band(boss))
+      .sort((a, b) => Math.abs(level - a[1]) - Math.abs(level - b[1]));
+    for (const [id] of peers) {
+      const entry = { id: sigIdFor(id), classId: SIGNATURE_CLASS[id] };
+      if (accepts(boss, entry)) drops.push(entry);
+      if (drops.length >= limit) break;
     }
   }
   DROP_SOURCES = routes;

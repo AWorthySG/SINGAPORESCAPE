@@ -4,9 +4,9 @@ import { alignResourceXp, spaceResources } from './resourcelevels.js';
 
 export const ISLAND_TRADES = [
   { id: 'foraging', name: 'Foraging', icon: '🌿', color: '#537e4f', group: 'gathering',
-    desc: 'Gather wild leaves, flowers and paper fibres from patches across the island.' },
+    desc: 'Gather wild fruit, flowers, spices and paper fibres from patches across the island.' },
   { id: 'pottery', name: 'Pottery', icon: '🏺', color: '#a9633f', group: 'making',
-    desc: 'Fire local clay into cups, teapots and glazed vessels at a pottery wheel.' },
+    desc: 'Fire local clay into cups and teapots, then decorate them with mineral glazes at a pottery wheel.' },
   { id: 'tea_blending', name: 'Tea Blending', icon: '🍵', color: '#557b65', group: 'making',
     desc: 'Blend wild herbs, farmed citrus and honey into restorative teas at a tea counter.' },
   { id: 'papermaking', name: 'Papermaking', icon: '📜', color: '#8b7055', group: 'making',
@@ -83,7 +83,27 @@ export const REGIONAL_FORAGE_PATCHES = [
     gives: 'glade_ginger', fibre: 'damar_resin', picks: 8, respawn: 18,
     sites: [[478, 212], [481, 215], [485, 210], [490, 215]] },
 ];
-export const FORAGE_PATCHES = spaceResources([...ORIGINAL_FORAGE_PATCHES, ...SUPPLEMENTAL_FORAGE_PATCHES, ...REGIONAL_FORAGE_PATCHES])
+// The fruit or flower goes to the tea counter, the paired fibre to the
+// paper press. Anchors are in Kranji, Sungei Buloh, Mandai and the Peaks.
+export const HARVEST_PATCHES = [
+  { objId: 'bilimbi_thicket', name: 'Bilimbi thicket', label: 'Bilimbi', level: 32, xp: 225,
+    gives: 'bilimbi_fruit', fibre: 'kenaf_ribbon', picks: 8, respawn: 13,
+    examine: 'Sour green fruit hangs in clusters on the trunks. Tall kenaf grows between the trees.',
+    sites: [[462, 144], [467, 147], [478, 158]] },
+  { objId: 'senduduk_bank', name: 'Senduduk bank', label: 'Senduduk', level: 78, xp: 795,
+    gives: 'senduduk_bloom', fibre: 'nipah_strips', picks: 8, respawn: 15,
+    examine: 'Purple senduduk flowers line the bank above the nipah palms. Gather blooms and strips of fallen frond.',
+    sites: [[36, 142], [44, 157], [51, 151]] },
+  { objId: 'tampoi_grove', name: 'Tampoi grove', label: 'Tampoi', level: 180, xp: 3240,
+    gives: 'tampoi_fruit', fibre: 'ramie_tow', picks: 8, respawn: 19,
+    examine: 'The thick rind hides sweet white flesh. The ramie under these trees yields fine pale fibres.',
+    sites: [[452, 215], [456, 222], [484, 232]] },
+  { objId: 'star_anise_bower', name: 'Star anise bower', label: 'Star anise', level: 310, xp: 6820,
+    gives: 'star_anise_pod', fibre: 'moonvine_silk', picks: 8, respawn: 21,
+    examine: 'Silvery moonvines climb the branches among fragrant, star-shaped pods.',
+    sites: [[458, 320], [468, 312], [482, 327]] },
+];
+export const FORAGE_PATCHES = spaceResources([...ORIGINAL_FORAGE_PATCHES, ...SUPPLEMENTAL_FORAGE_PATCHES, ...REGIONAL_FORAGE_PATCHES, ...HARVEST_PATCHES])
   .sort((a, b) => a.level - b.level);
 
 // These anchors are translated onto the Singapore map before placement.
@@ -97,11 +117,29 @@ export const REGIONAL_WORKSITES = [
   { objId: 'tea_counter', sites: [[471, 215]] },
 ];
 
-export const TRADE_MINERALS = spaceResources([
+export const CLAY_DEPOSITS = [
   { objId: 'river_clay_bank', name: 'River clay bank', gives: 'river_clay', level: 20, xp: 31, ore: '#a96649', sites: [[62, 65], [64, 66], [66, 64]] },
   { objId: 'kaolin_seam', name: 'Kaolin seam', gives: 'kaolin', level: 50, xp: 53, ore: '#e2dcd3', sites: [[41, 153], [43, 153], [45, 154]] },
   { objId: 'celadon_clay_seam', name: 'Celadon clay seam', gives: 'celadon_clay', level: 90, xp: 81, ore: '#a2af89', sites: [[346, 39], [348, 41], [352, 41]] },
-]);
+];
+
+// Keep the new seams out of the original clay placement pass so that
+// existing workshops, gardens and saved gathering locations stay put.
+export const GLAZE_MINERALS = [
+  { objId: 'jasper_seam', name: 'Jasper seam', gives: 'jasper_nodule', level: 32, xp: 53, ore: '#b3543a',
+    examine: 'Rust-red bands in the quarry wall. A potter uses jasper for a speckled glaze.',
+    sites: [[186, 31], [193, 35], [201, 29]] },
+  { objId: 'azurite_seam', name: 'Azurite seam', gives: 'azurite_cluster', level: 78, xp: 157, ore: '#287bcd',
+    examine: 'Blue crystals catch the light on the rock face. Potters use them to decorate flasks.',
+    sites: [[257, 35], [266, 33], [271, 40]] },
+  { objId: 'rhodonite_seam', name: 'Rhodonite seam', gives: 'rhodonite_chunk', level: 180, xp: 424, ore: '#ca6680',
+    examine: 'Dark seams divide the rose-pink stone. A potter can pick out a blossom pattern on a teapot with it.',
+    sites: [[462, 234], [470, 240], [480, 220]] },
+  { objId: 'fluorite_seam', name: 'Fluorite seam', gives: 'fluorite_prism', level: 310, xp: 1080, ore: '#69bfa7',
+    examine: 'Violet and sea-green crystals streak the hillside. Their colours inspire the glaze on a lidded gaiwan.',
+    sites: [[452, 333], [477, 311], [487, 322]] },
+];
+export const TRADE_MINERALS = spaceResources([...CLAY_DEPOSITS, ...GLAZE_MINERALS]).sort((a, b) => a.level - b.level);
 export const MULBERRY_GROVE = {
   objId: 'paper_mulberry', gives: 'mulberry_log', sites: [[52, 31], [55, 33], [57, 31]],
 };
@@ -113,34 +151,46 @@ export const MULBERRY_GROVE = {
 const pottery = [
   { result: 'terracotta_teacup', level: 1, xp: 67.2, qty: 2, inputs: [['clay', 1]] },
   { result: 'red_clay_teapot', level: 25, xp: 393.2, qty: 2, inputs: [['river_clay', 2], ['oak_logs', 1]] },
+  { result: 'jasper_cup', level: 32, xp: 480, qty: 2, inputs: [['river_clay', 2], ['jasper_nodule', 1], ['oak_logs', 1]] },
   { result: 'porcelain_tea_cup', level: 55, xp: 624, qty: 2, inputs: [['kaolin', 2], ['coal', 1]] },
   { result: 'changi_salt_jar', level: 62, xp: 744, qty: 2, inputs: [['brine_clay', 2], ['coal', 1]] },
+  { result: 'azurite_flask', level: 78, xp: 800, qty: 2, inputs: [['kaolin', 2], ['azurite_cluster', 1], ['coal', 1]] },
   { result: 'celadon_tea_jar', level: 95, xp: 860, qty: 3, inputs: [['celadon_clay', 2], ['kaolin', 1], ['fine_ash', 1]] },
+  { result: 'rhodonite_pot', level: 180, xp: 2680, qty: 3, inputs: [['celadon_clay', 2], ['rhodonite_chunk', 1], ['fine_ash', 1]] },
+  { result: 'fluorite_gaiwan', level: 310, xp: 5420, qty: 3, inputs: [['kaolin', 2], ['celadon_clay', 1], ['fluorite_prism', 1], ['fine_ash', 1]] },
 ];
 const tea = [
   { result: 'mint_tea', level: 1, xp: 110, qty: 2, inputs: [['wild_mint', 2], ['terracotta_teacup', 1]] },
   { result: 'lemon_myrtle_tea', level: 18, xp: 256, qty: 2, inputs: [['lemon_myrtle_leaf', 2], ['terracotta_teacup', 1], ['rattan_paper', 1]] },
   { result: 'roselle_tea', level: 25, xp: 310, qty: 3, inputs: [['roselle_calyx', 2], ['lemon_balm', 1], ['red_clay_teapot', 1], ['reed_paper', 1]] },
+  { result: 'bilimbi_cooler', level: 32, xp: 450, qty: 3, inputs: [['bilimbi_fruit', 2], ['wild_mint', 1], ['jasper_cup', 1], ['kenaf_paper', 1]] },
   { result: 'coastal_pandan_tea', level: 55, xp: 840, qty: 3, inputs: [['beach_pandan', 2], ['calamansi', 1], ['porcelain_tea_cup', 1], ['mulberry_paper', 1]] },
   { result: 'finger_lime_tea', level: 70, xp: 1330, qty: 3, inputs: [['torch_lily_petal', 2], ['finger_lime', 1], ['porcelain_tea_cup', 1], ['rush_paper', 1]] },
   { result: 'rambutan_roselle_tea', level: 70, xp: 1330, qty: 3, inputs: [['roselle_calyx', 2], ['rambutan', 2], ['porcelain_tea_cup', 1], ['rush_paper', 1]] },
+  { result: 'senduduk_tea', level: 78, xp: 1590, qty: 3, inputs: [['senduduk_bloom', 2], ['wildflower_honey', 1], ['azurite_flask', 1], ['nipah_paper', 1]] },
   { result: 'golden_jasmine_tea', level: 95, xp: 2240, qty: 4, inputs: [['moon_jasmine', 2], ['blue_galangal', 1], ['orchid_honey', 1], ['celadon_tea_jar', 1], ['gilt_paper', 1]] },
   { result: 'mangosteen_pea_tea', level: 95, xp: 2240, qty: 4, inputs: [['mangosteen', 2], ['butterfly_pea', 1], ['wild_mint', 2], ['celadon_tea_jar', 1], ['gilt_paper', 1]] },
   { result: 'damar_glade_tea', level: 121, xp: 3460, qty: 4, inputs: [['glade_ginger', 2], ['wildflower_honey', 1], ['changi_salt_jar', 1], ['changi_ink_paper', 1]] },
   { result: 'silverleaf_tea', level: 150, xp: 4900, qty: 4, inputs: [['silverleaf', 2], ['wildflower_honey', 1], ['celadon_tea_jar', 1], ['silverreed_paper', 1]] },
+  { result: 'tampoi_punch', level: 180, xp: 6480, qty: 4, inputs: [['tampoi_fruit', 2], ['glade_ginger', 1], ['rhodonite_pot', 1], ['ramie_paper', 1]] },
   { result: 'sunfruit_tea', level: 275, xp: 9500, qty: 4, inputs: [['sunfruit', 1], ['cloud_ginger_root', 2], ['celadon_tea_jar', 1], ['star_sedge_paper', 1]] },
+  { result: 'star_anise_tea', level: 310, xp: 13640, qty: 4, inputs: [['star_anise_pod', 2], ['cloud_cardamom', 1], ['fluorite_gaiwan', 1], ['moonvine_paper', 1]] },
   { result: 'dawn_lily_tea', level: EMPYREAN_LEVEL, xp: 19400, qty: 4, inputs: [['dawn_lily', 1], ['dawnfern_frond', 2], ['celadon_tea_jar', 1], ['dawn_silk_paper', 1]] },
 ];
 const paper = [
   { result: 'reed_paper', level: 1, xp: 110, qty: 3, inputs: [['paper_reed', 2]] },
   { result: 'rattan_paper', level: 18, xp: 256, qty: 3, inputs: [['rattan_fibre', 2], ['paper_reed', 1]] },
   { result: 'mulberry_paper', level: 22, xp: 320, qty: 3, inputs: [['mulberry_log', 1], ['paper_reed', 2]] },
+  { result: 'kenaf_paper', level: 32, xp: 450, qty: 3, inputs: [['kenaf_ribbon', 2], ['paper_reed', 1]] },
   { result: 'indigo_paper', level: 55, xp: 720, qty: 3, inputs: [['mulberry_paper', 2], ['cloudleaf', 1], ['butterfly_pea', 1]] },
   { result: 'changi_ink_paper', level: 65, xp: 980, qty: 3, inputs: [['saltgrass_fibre', 2], ['reef_squid_ink', 1], ['reed_paper', 1]] },
   { result: 'rush_paper', level: 70, xp: 1330, qty: 3, inputs: [['rush_fibre', 2], ['mulberry_paper', 1]] },
+  { result: 'nipah_paper', level: 78, xp: 1590, qty: 3, inputs: [['nipah_strips', 2], ['kenaf_paper', 1]] },
   { result: 'gilt_paper', level: 95, xp: 2240, qty: 3, inputs: [['indigo_paper', 1], ['golden_bark', 2], ['gold_ore', 1]] },
   { result: 'silverreed_paper', level: 150, xp: 4900, qty: 3, inputs: [['silverreed', 2], ['reed_paper', 1]] },
+  { result: 'ramie_paper', level: 180, xp: 6480, qty: 3, inputs: [['ramie_tow', 2], ['nipah_paper', 1]] },
   { result: 'star_sedge_paper', level: 240, xp: 9500, qty: 3, inputs: [['star_sedge', 2], ['silverreed_paper', 1]] },
+  { result: 'moonvine_paper', level: 310, xp: 13640, qty: 3, inputs: [['moonvine_silk', 2], ['ramie_paper', 1]] },
   { result: 'dawn_silk_paper', level: EMPYREAN_LEVEL, xp: 19400, qty: 3, inputs: [['dawn_silk', 2], ['star_sedge_paper', 1]] },
 ];
 
@@ -172,6 +222,7 @@ const kueh = [
   { result: 'pumpkin_kueh', level: 95, xp: 2240, qty: 4, inputs: [['pumpkin', 2], ['rice', 1], ['nutmeg', 1]] },
   { result: 'pulut_durian', level: 95, xp: 2240, qty: 4, inputs: [['durian', 2], ['glutinous_rice', 2], ['coconut', 2], ['palm_sap', 1]] },
   { result: 'violet_orh_kueh', level: 150, xp: 4900, qty: 4, inputs: [['violet_taro', 2], ['rice', 1], ['glade_ginger', 1]] },
+  { result: 'tampoi_kueh', level: 180, xp: 6480, qty: 4, inputs: [['tampoi_fruit', 2], ['glutinous_rice', 2], ['coconut', 1], ['palm_sap', 1]] },
   { result: 'jade_ang_ku_kueh', level: 240, xp: 9500, qty: 4, inputs: [['jade_yam', 2], ['glutinous_rice', 2], ['garden_pandan', 1], ['palm_sap', 1]] },
   { result: 'sunrise_salat', level: EMPYREAN_LEVEL, xp: 19400, qty: 4, inputs: [['sunrise_rice', 2], ['garden_pandan', 2], ['egg', 1], ['coconut', 1], ['dawn_lily', 1]] },
 ];
@@ -230,6 +281,7 @@ export const KOPITIAM_ITEMS = {
   pumpkin_kueh: serving('Pumpkin kueh', 226, 60, .25, 'A savoury wedge with chunks of golden pumpkin.'),
   pulut_durian: { ...serving('Pulut durian', 185, 58, .25, 'Durian and coconut cream spooned over steamed glutinous rice.'), artFrom: ['pulut_kelapa', 'sepia(.65) saturate(1.42)'] },
   violet_orh_kueh: serving('Violet orh kueh', 620, 100, .31, 'A purple taro cake fragrant with glade ginger.'),
+  tampoi_kueh: serving('Tampoi kueh', 890, 114, .35, 'Steamed orange and white rice layers folded in banana leaf and topped with little cubes of tampoi.'),
   jade_ang_ku_kueh: serving('Jade ang ku kueh', 1700, 135, .4, 'A tortoise shell stamped in pandan dough, filled with sweet jade yam.'),
   sunrise_salat: serving('Sunrise salat', 4600, 180, .52, 'Dawn lily custard glows above a golden layer of sunrise rice.'),
 };
@@ -255,6 +307,18 @@ export const TRADE_DISHES = [
 ];
 
 export const TRADE_ITEMS = {
+  bilimbi_fruit: ['Bilimbi fruit', '🍈', 48], kenaf_ribbon: ['Kenaf ribbon', '🌾', 43],
+  senduduk_bloom: ['Senduduk bloom', '🌸', 167], nipah_strips: ['Nipah strips', '🌾', 152],
+  tampoi_fruit: ['Tampoi fruit', '🍊', 1110], ramie_tow: ['Ramie tow', '🌾', 935],
+  star_anise_pod: ['Wild star anise pod', '✴️', 3180], moonvine_silk: ['Moonvine silk', '🧵', 2720],
+  jasper_nodule: ['Jasper nodule', '🪨', 46], azurite_cluster: ['Azurite cluster', '💎', 182],
+  rhodonite_chunk: ['Rhodonite chunk', '🪨', 1125], fluorite_prism: ['Fluorite prism', '💎', 3120],
+  jasper_cup: ['Jasper-glazed cup', '🍵', 88], azurite_flask: ['Azurite-glazed flask', '🏺', 220],
+  rhodonite_pot: ['Rhodonite-glazed teapot', '🫖', 1370], fluorite_gaiwan: ['Fluorite-glazed gaiwan', '🍵', 3400],
+  kenaf_paper: ['Kenaf paper', '📜', 54], nipah_paper: ['Nipah paper', '📜', 184],
+  ramie_paper: ['Ramie paper', '📜', 1030], moonvine_paper: ['Moonvine paper', '📜', 2840],
+  bilimbi_cooler: ['Bilimbi cooler', '🥤', 91, 24, .1], senduduk_tea: ['Senduduk tea', '🍵', 315, 50, .22],
+  tampoi_punch: ['Tampoi punch', '🥤', 1690, 114, .35], star_anise_tea: ['Star anise tea', '🍵', 3910, 155, .46],
   sea_purslane: ['Sea purslane', '🌿', 95, 0, 0, ['wild_mint', 'saturate(.82) hue-rotate(20deg)']],
   saltgrass_fibre: ['Saltgrass fibre', '🌾', 88, 0, 0, ['paper_reed', 'hue-rotate(28deg) brightness(1.04)']],
   glade_ginger: ['Glade ginger', '🫚', 390, 0, 0, ['blue_galangal', 'sepia(.58) brightness(1.12)']],

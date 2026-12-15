@@ -6,6 +6,7 @@ import { Game, rankLootRolls } from '../src/game/game.js';
 import { getNpc, WILDLIFE_MONSTER_IDS, WILDLIFE_BOSS_IDS } from '../src/data/npcs.js';
 import { ALL_BOSS_IDS, ALL_MONSTER_IDS } from '../src/data/npcs.js';
 import { getItem } from '../src/data/items.js';
+import { fieldMonsterId } from '../src/data/fieldEncounters.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../src/data/wildlife.js';
 import { codexEntry, CODEX_IDS } from '../src/game/codex.js';
 import { BOSS_FINDER_IDS } from '../src/game/bossfinder.js';
@@ -35,10 +36,16 @@ function isolatedFight(id) {
 
 test('new wildlife is placed on the live map and discoverable with artwork and real drops', () => {
   const game = new Game();
-  assert.equal(ALL_MONSTER_IDS.filter((id) => !getNpc(id).fieldParent).length, 770);
-  assert.equal(ALL_BOSS_IDS.filter((id) => !getNpc(id).fieldParent).length, 90);
-  assert.equal(WILDLIFE_MONSTER_IDS.length, 30);
-  assert.equal(WILDLIFE_BOSS_IDS.length, 7);
+  assert.equal(ALL_MONSTER_IDS.filter((id) => !getNpc(id).fieldParent).length, 778);
+  assert.equal(ALL_BOSS_IDS.filter((id) => !getNpc(id).fieldParent).length, 94);
+  assert.equal(WILDLIFE_MONSTER_IDS.length, 38);
+  assert.equal(WILDLIFE_BOSS_IDS.length, 11);
+  const expansion = WILDLIFE.filter(w => w.expansion);
+  assert.equal(expansion.length, 8);
+  for (const { family, forms } of expansion) {
+    assert.deepEqual(forms.map(([id]) => id), [family]);
+    assert.equal(getNpc(fieldMonsterId(family)).fieldParent, family);
+  }
   for (const id of [...WILDLIFE_MONSTER_IDS, ...WILDLIFE_BOSS_IDS]) {
     const def = getNpc(id), spawns = game.npcs.filter((n) => n.npcId === id);
     assert.equal(spawns.length, def.boss ? 1 : 2, id);
@@ -61,16 +68,17 @@ test('new wildlife is placed on the live map and discoverable with artwork and r
 
 test('the regional hunts appear in their regions and can be reached on both maps', () => {
   const monsters = WILDLIFE.filter((def) => def.hunt).flatMap((def) => def.forms.map(([id]) => id));
+  const variants = WILDLIFE.filter(w => w.expansion).map(w => fieldMonsterId(w.family));
   const bosses = WILDLIFE_BOSSES.filter((def) => def.hunt).map((def) => def.id);
   for (const layout of ['legacy', 'singapore']) {
     const game = new Game({ layout });
     game.chooseClass('swordsman');
     game.inventory.add('coins', 20000);
-    for (const id of [...monsters, ...bosses]) {
+    for (const id of [...monsters, ...variants, ...bosses]) {
       const def = getNpc(id);
       const spawns = game.npcs.filter((npc) => npc.npcId === id);
       const where = `${id} on the ${layout} map`;
-      assert.equal(spawns.length, def.boss ? 1 : 2, where);
+      assert.equal(spawns.length, def.boss || def.fieldParent ? 1 : 2, where);
       for (const spawn of spawns) {
         assert.equal(game.world.zoneAt(spawn.x, spawn.y)?.name, def.zone, where);
         assert.ok(!game.world.isBlocked(spawn.x, spawn.y), where);

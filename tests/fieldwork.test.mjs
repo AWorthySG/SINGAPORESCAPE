@@ -24,7 +24,7 @@ test('the field catalogues double gathered materials, each class’s gear and th
     assert.ok(itemSources(find.id).some((s) => s.kind === 'fieldFind' && s.from === find.source), find.id);
   }
   const equipment = Object.values(ITEMS).filter((item) => item.equip);
-  assert.ok(equipment.length >= 3288);
+  assert.ok(equipment.length >= 3312);
   assert.equal(equipment.filter((item) => item.fieldBase).length, equipment.length / 2);
   for (const item of equipment.filter((it) => !it.fieldBase)) {
     const fitting = ITEMS[fieldGearId(item.id)];
@@ -39,10 +39,11 @@ test('the field catalogues double gathered materials, each class’s gear and th
     assert.equal(eligible.filter((item) => item.fieldBase).length, eligible.length / 2, cls.name);
   }
   assert.ok(isQuiver(fieldGearId('bronze_quiver')));
-  assert.equal(ALL_MONSTER_IDS.length, 1540);
-  assert.equal(ALL_BOSS_IDS.length, 90);
-  assert.equal(new Set(ALL_MONSTER_IDS).size, 1540);
-  assert.equal(new Set(ALL_BOSS_IDS).size, 90);
+  assert.equal(ALL_MONSTER_IDS.length, 1556);
+  assert.equal(FIELD_MONSTER_IDS.length, 778);
+  assert.equal(ALL_BOSS_IDS.length, 94);
+  assert.equal(new Set(ALL_MONSTER_IDS).size, 1556);
+  assert.equal(new Set(ALL_BOSS_IDS).size, 94);
 });
 
 test('reworking gear checks supplies and the exact quality, and restoring gives the original copy back', () => {

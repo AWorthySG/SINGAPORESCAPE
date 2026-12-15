@@ -2,7 +2,7 @@ import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } fr
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
 import { installBossFinder, bossTrackRows, bossTrackStatus, drawBossLairs } from './bossfinderui.js';
 import { goToBoss, trackInfo } from '../game/bossfinder.js';
-import { rememberDestination } from '../game/destinations.js';
+import { heritageTownAt, rememberDestination } from '../game/destinations.js';
 import { favouriteControl, mountLandmarkControls, mountSavedDestinations } from './destinationui.js';
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, tomeOnly } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
@@ -1936,6 +1936,7 @@ export class UI {
   setRegion(name, wildLevel = 0) {
     // Called every tick: the labels are rewritten only when the place (or its
     // Wilderness level) changes, not rebuilt the same each time.
+    if (!wildLevel) name = heritageTownAt(this.game?.world, this.game?.player)?.name || name;
     const key = `${name}|${wildLevel}`;
     if (key === this._regionKey) return;
     this._regionKey = key;
@@ -7272,7 +7273,7 @@ export class UI {
       if (mode === 'atlas') {
         const refreshSaved = mountSavedDestinations(body, game, onTravel, (target) => mapTravelWarning(game, target),
           () => this._mapViewport?.refreshFavourite?.());
-        this._mapViewport = renderSingaporeAtlas(body, game.currentZoneName, {
+        this._mapViewport = renderSingaporeAtlas(body, heritageTownAt(world, game.player)?.name || game.currentZoneName, {
           game, onTravel, travelWarning: (target) => mapTravelWarning(game, target),
           onSelect: (target) => game.previewMrt?.(target?.station),
           makeFavourite: (target) => favouriteControl(game, target, refreshSaved),

@@ -5,9 +5,12 @@ import { ATLAS_INSETS, ATLAS_PLACES, atlasDestination, atlasPoint } from '../src
 import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../src/data/geography.js';
 import { buildWorld } from '../src/data/world.js';
 import { World } from '../src/game/world.js';
+import { currentLandmark } from '../src/game/destinations.js';
+import { placeEntries } from '../src/game/cmdindex.js';
+import { runEntry } from '../src/ui/cmdsearch.js';
 import { UI } from '../src/ui/ui.js';
 import { showRouteRequest } from '../src/ui/destinationui.js';
-import { mapTravelWarning } from '../src/ui/terrainmap.js';
+import { createTerrainSearch, mapTravelWarning } from '../src/ui/terrainmap.js';
 
 test('the Singapore atlas is north-up and places its islands on the right sides of the mainland', () => {
   const named = (id) => atlasPoint(ATLAS_PLACES.find((place) => place.id === id));
@@ -49,6 +52,46 @@ test('the atlas resolves station destinations through the runtime terrain and ke
   const wilderness = GEOGRAPHIC_PLACE_BY_ID.wilderness;
   const arrival = world.authoredTile(wilderness.landing);
   assert.deepEqual(atlasDestination(wilderness, world), { ...arrival, label: wilderness.label });
+});
+
+test('neighbourhoods use each layout’s arrival squares for the atlas, terrain, Go and Map', () => {
+  const region = { name: 'Singapore', x0: 0, x1: 99, y0: 0, y1: 60 };
+  const towns = [['tiong_bahru', 'Tiong Bahru'], ['joo_chiat', 'Joo Chiat'], ['toa_payoh', 'Toa Payoh']];
+  for (const y of [12, 38]) {
+    const heritageTowns = towns.map(([id, name], i) => {
+      const x = 10 + 20 * i;
+      return { id, name, x, y, x0: x - 4, x1: x + 4, y0: y - 2, y1: y + 2 };
+    });
+    const world = {
+      zones: [region], zoneAt: () => region, heritageTowns, stations: [], mapHeight: 61, inBounds: () => true,
+      objects: heritageTowns.map(({ x }) => ({ x: x - 1, y, objId: 'bank_booth', def: { type: 'bank', name: 'Bank' } })),
+    };
+    const game = { world, player: { x: 0, y, alive: true }, npcs: [], msg() {},
+      travelToTile: (tile, { label }) => ({ ...tile, label }) };
+    const label = { classList: { toggle() {} } };
+    const ui = { game, el: { minimapRegion: label }, openWorldMap: (pin) => pin };
+    const find = createTerrainSearch(game);
+    for (const { id, name, x } of heritageTowns) {
+      const target = { x, y, label: name };
+      const arrival = atlasDestination({ id }, world);
+      assert.deepEqual(arrival, { ...target, f: 'town' });
+      assert.ok(existsSync(new URL(`../${ATLAS_INSETS[id].art}`, import.meta.url)));
+      assert.deepEqual(find(name)[0].marker, arrival, 'town centre before nearby services');
+      assert.equal(find(name + ' bank')[0].marker.x, x - 1);
+      const entry = placeEntries(game).find((e) => e.label === name);
+      assert.deepEqual(runEntry(ui, entry), target);
+      assert.deepEqual(runEntry(ui, entry, true), target);
+      game.player.x = x;
+      UI.prototype.setRegion.call(ui, region.name);
+      assert.equal(label.textContent, name);
+      assert.deepEqual(currentLandmark(game), target);
+      assert.equal(world.zoneAt(x, y), region);
+      game.player.x = 0;
+      UI.prototype.setRegion.call(ui, region.name);
+      assert.equal(label.textContent, region.name);
+    }
+    assert.equal(find('Singapore bank').length, 3, 'the parent region still finds its services');
+  }
 });
 
 test('ferry destinations show the arrival pier and boarding point instead of an MRT button', () => {

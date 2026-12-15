@@ -2,7 +2,7 @@ import { drawGripHand, drawPictureTool, drawTheftGlint, sleeveColour } from './h
 import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
 import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtId, heldArtPoint, heldMotion, hoseNozzlePoint, professionSupportPoint, releasedItem, supportPoint } from './heldWeapons.js';
-import { heroCanvasPoint } from './actorlight.js';
+import { captureShadowHand, heroCanvasPoint } from './actorlight.js';
 import { mascotLimbPaint } from './herolight.js';
 import { weaponTypeOf } from '../data/classes.js';
 import { ITEMS } from '../data/items.js';
@@ -159,6 +159,9 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     if (shown ? !WEARS_ON_HAND.has(weaponTypeOf(id)) : !painted) arm('fist', x, y, px, py);
   };
   const heldItem = (id, px, py, m, hand) => {
+    // Keep the grip through the release frame, when the held star disappears.
+    const grip = opts.shadowHands?.[hand];
+    if (grip && opts.anim?.attackSerial && captureShadowHand(ctx, px, py, grip)) grip.serial = opts.anim.attackSerial;
     if (work >= .999 || releasedItem(id, opts, hand)) return false;
     const prev = ctx.globalAlpha;
     ctx.globalAlpha = prev * (1 - work);
