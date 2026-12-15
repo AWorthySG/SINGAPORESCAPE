@@ -11,7 +11,28 @@ const EFFECT_GROUPS = [
   ['consumable', 'Food & potions'], ['blessing', 'Blessings'], ['combat', 'Combat buffs'], ['slayer', 'Slayer'],
 ];
 
-function overviewHTML(sheet) {
+const isGlyph = (row) => row.id.startsWith('glyph-');
+
+// Power already includes the active charm, caps and shared chance limits.
+// Keep each combined effect visible and leave its sources in the disclosure.
+function glyphsHTML(sheet, open) {
+  const charm = sheet.effects.find((effect) => effect.glyphKind);
+  return sheet.sections.map(({ id, rows }) => {
+    const glyphs = rows.filter(isGlyph);
+    if (!glyphs.length) return '';
+    const title = id === 'offence' ? 'Offensive glyphs' : 'Defensive glyphs';
+    return `<section class="st-glyphs"><h4>${title}</h4>` + glyphs.map((row) => {
+      const [[, effect], ...parts] = row.parts;
+      let detail = `<span class="st-glyph-effect">${esc(effect)}</span>`;
+      if (charm && row.id === `glyph-${charm.glyphKind}`) {
+        detail += `<span class="st-glyph-charm">${esc(charm.name)} · ${fmtTime(charm.left)} left</span>`;
+      }
+      return rowHTML({ ...row, parts }, open, detail);
+    }).join('') + '</section>';
+  }).join('');
+}
+
+function overviewHTML(sheet, open) {
   const rows = new Map(sheet.sections.flatMap(({ rows }) => rows.map((row) => [row.id, row])));
   const metrics = OVERVIEW_ROWS.map(([id, label]) => {
     const row = rows.get(id);
@@ -19,12 +40,12 @@ function overviewHTML(sheet) {
   }).join('');
   return `<section class="st-overview" aria-label="Combat overview">
     <div class="st-overview-top"><h3>Combat overview</h3><span class="st-mode" title="Fighting style">${esc(sheet.modeName)}</span></div>
-    <dl class="st-metrics">${metrics}</dl>
+    <dl class="st-metrics">${metrics}</dl>${glyphsHTML(sheet, open)}
   </section>`;
 }
 
-function rowHTML(row, open) {
-  const head = `<span class="st-label">${esc(row.label)}</span><span class="st-val">${esc(row.text)}</span>`;
+function rowHTML(row, open, detail = '') {
+  const head = `<span class="st-label">${esc(row.label)}</span><span class="st-val">${esc(row.text)}</span>${detail}`;
   if (!row.parts.length && !row.note) return `<div class="st-row" data-row="${row.id}">${head}</div>`;
   const parts = row.parts.map(([label, value]) => `<div class="st-part"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('');
   const sources = row.parts.map(([label, value]) => `${label} ${value}`).join(' · ');
@@ -61,7 +82,7 @@ function effectsHTML(effects) {
     return `<section class="st-effect-group"><h4>${esc(title)}</h4><ul>${rows.map((effect) => `
       <li class="st-fx${effect.off ? ' off' : ''}">
         <div class="st-fx-top"><b>${esc(effect.name)}</b>${effect.left == null ? '' : `<span class="st-fx-time">${fmtTime(effect.left)}</span>`}</div>
-        ${effect.detail ? `<p class="st-fx-detail">${esc(effect.detail)}</p>` : ''}
+        ${effect.detail && !effect.glyphKind ? `<p class="st-fx-detail">${esc(effect.detail)}</p>` : ''}
         ${effect.off ? `<p class="st-fx-off">Inactive · ${esc(effect.off)}</p>` : ''}
       </li>`).join('')}</ul></section>`;
   }).join('');
@@ -71,12 +92,13 @@ function effectsHTML(effects) {
 
 /** Stats and their sources stay in native disclosures for touch and keyboard. */
 export function statsPanelHTML(sheet, open = new Set(), worth = null) {
-  let html = overviewHTML(sheet);
+  let html = overviewHTML(sheet, open);
   if (worth) html += worthBoxHTML(worth);
   for (const section of sheet.sections) {
-    if (!section.rows.length) continue;
-    html += sectionHTML(section.id, section.title, section.rows.map((row) => rowHTML(row, open)).join(''), {
-      open: section.rows.some((row) => open.has(row.id)),
+    const rows = section.rows.filter((row) => !isGlyph(row));
+    if (!rows.length) continue;
+    html += sectionHTML(section.id, section.title, rows.map((row) => rowHTML(row, open)).join(''), {
+      open: rows.some((row) => open.has(row.id)),
     });
   }
   return html + effectsHTML(sheet.effects);

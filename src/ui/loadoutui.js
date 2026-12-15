@@ -1,7 +1,7 @@
 import { PRAYER_BY_ID } from '../data/prayers.js';
 import { qualityName } from '../game/loot.js';
 import { LOADOUT_LIMIT, applyLoadout, captureLoadout, inspectLoadout } from '../game/loadouts.js';
-import { gearSlotLabel } from './gearcompareui.js';
+import { boundGlyphsHTML, gearSlotLabel } from './gearcompareui.js';
 
 const slotName = (slot) => slot === 'shield' ? 'Off-hand' : slot[0].toUpperCase() + slot.slice(1);
 
@@ -54,7 +54,17 @@ export function openLoadouts(ui) {
         const label = document.createElement('span'); label.textContent = `${gearSlotLabel(slot, game.jobClass, slotName(slot), piece.id)} · ${qualityName(piece.id, piece.q)}`;
         const badge = document.createElement('b'); badge.textContent = state;
         badge.classList.toggle('setup-warning', state !== 'Worn' && state !== 'Ready');
-        row.append(label, badge); worn.append(row);
+        row.append(label, badge);
+        // Saved loadouts use each item's current bindings without a transfer.
+        const bindings = game.enchanting?.on(piece.id);
+        if (bindings?.length) {
+          // A twin pair contributes its shared sockets only once.
+          const shared = slot === 'shield' && selected.gear.weapon?.id === piece.id;
+          row.insertAdjacentHTML('beforeend', shared
+            ? '<span class="gc-bindings">Shares the main hand’s glyphs.</span>'
+            : boundGlyphsHTML(bindings));
+        }
+        worn.append(row);
       }
       const blessings = document.createElement('p');
       blessings.textContent = `Blessings · ${selected.blessings.map((id) => PRAYER_BY_ID[id].name).join(', ') || 'None'}`;

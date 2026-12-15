@@ -2,6 +2,7 @@
 // original six slots until explicitly customised. Never rewrite their save.
 import { TICK_MS } from '../config.js';
 import { ITEMS } from '../data/items.js';
+import { CHARM_MS, glyphDetails } from '../data/enchanting.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { TACKLE, tackleForItem } from '../data/fishingWaters.js';
 import { QUICK_SLOT_KEYS, keyOwner, shortcutLabel } from '../data/keyboard.js';
@@ -24,6 +25,20 @@ function itemType(id) {
     : tackleForItem(id) ? 'Fishing' : null;
 }
 
+// A charm's base effect is fixed. Reuse it when the editor redraws or a
+// shortcut changes quantity, even when the same charm occupies two slots.
+const charmHints = new Map();
+function charmHint(id) {
+  if (!ITEMS[id].charm) return '';
+  if (!charmHints.has(id)) {
+    const { effect, side } = glyphDetails(id);
+    charmHints.set(id, `${side === 'offence' ? 'Offence' : 'Defence'} · ${CHARM_MS / 60000} min · ${effect}`);
+  }
+  return charmHints.get(id);
+}
+
+const slotHint = slot => slot?.hint ? ' · ' + slot.hint : '';
+
 function slotData(value) {
   if (own(QB_ACTIONS, value)) {
     const a = QB_ACTIONS[value];
@@ -36,7 +51,7 @@ function slotData(value) {
     return { value, label: ab.name, group: 'Abilities', icon: size => abilityIconHTML(id, size), ability: ab };
   }
   if (kind !== 'item' || !itemType(id) || (quality && !own(QUALITY, quality))) return null;
-  return { value, label: qualityName(id, quality), group: itemType(id), icon: size => itemIconSVG(id, size), item: id, quality };
+  return { value, label: qualityName(id, quality), group: itemType(id), hint: charmHint(id), icon: size => itemIconSVG(id, size), item: id, quality };
 }
 
 const token = s => 'item|' + s.id + '|' + (s.q || '');
@@ -95,13 +110,15 @@ function editBar(ui, values, enabled, start, save) {
     show.checked = enabled;
     for (const name of new Set(choices.map(c => c.group))) category.appendChild(new Option(name, name));
     function paint() {
+      let selectedTitle = '';
       preview.innerHTML = draft.map((value, i) => {
         const a = slotData(value);
-        const name = 'Slot ' + (i + 1) + ' · ' + (a?.label || 'Empty');
+        const name = 'Slot ' + (i + 1) + ' · ' + (a?.label || 'Empty') + slotHint(a);
+        if (i === selected) selectedTitle = name;
         return '<button type="button" data-slot="' + i + '" aria-pressed="' + (i === selected) + '" title="' + esc(name) + '" aria-label="' + esc(name) + '">'
           + (a ? a.icon(28) : '+') + '<kbd>' + esc(shortKey(keyAt(g, i))) + '</kbd></button>';
       }).join('');
-      root.querySelector('strong').textContent = 'Slot ' + (selected + 1) + ' · ' + (slotData(draft[selected])?.label || 'Empty');
+      root.querySelector('strong').textContent = selectedTitle;
       root.querySelector('[data-clear]').disabled = !draft[selected];
       for (const b of results.children) b.setAttribute('aria-pressed', String(b.dataset.value === draft[selected]));
     }
@@ -113,14 +130,14 @@ function editBar(ui, values, enabled, start, save) {
       shown += page.length;
       results.insertAdjacentHTML('beforeend', page.map(a => '<button type="button" data-value="' + esc(a.value)
         + '" aria-pressed="' + (draft[selected] === a.value) + '"><span aria-hidden="true">' + a.icon(24)
-        + '</span><span>' + esc(a.label) + '<small>' + esc(a.group) + '</small></span></button>').join('')
+        + '</span><span>' + esc(a.label) + '<small>' + esc(a.hint || a.group) + '</small></span></button>').join('')
         || '<p>No matching shortcuts.</p>');
       if (shown < matches.length) results.insertAdjacentHTML('beforeend', '<button type="button" data-more>More choices · ' + (matches.length - shown) + ' left</button>');
     }
     function filter() {
       const term = search.value.trim().toLowerCase();
       matches = choices.filter(a => (!category.value || a.group === category.value)
-        && (!term || (a.label + ' ' + a.group).toLowerCase().includes(term)));
+        && (!term || (a.label + ' ' + a.group + slotHint(a)).toLowerCase().includes(term)));
       shown = 0;
       results.replaceChildren();
       more();
@@ -238,8 +255,9 @@ export function installDeskBar(ui) {
       b.classList.toggle('on', on);
       b.classList.toggle('unavailable', muted);
       const name = a?.label || 'Assign slot ' + (i + 1);
-      b.title = name + (key ? ' (' + key + ')' : '') + (note ? ' · ' + note : '') + ' · Right-click to edit';
-      b.setAttribute('aria-label', name + (note ? ' · ' + note : '') + (on ? ' · Active' : ''));
+      const detail = (note ? ' · ' + note : '') + slotHint(a);
+      b.title = name + (key ? ' (' + key + ')' : '') + detail + ' · Right-click to edit';
+      b.setAttribute('aria-label', name + detail + (on ? ' · Active' : ''));
     });
   }
   ui.openDeskBar = (start = 0) => editBar(ui, values(), enabled, Number.isInteger(start) ? start : 0, (slots, shown) => {

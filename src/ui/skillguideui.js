@@ -30,8 +30,9 @@ import { OBJECTS } from '../data/objects.js';
 import { formatNumber, shortNumber, AOrAn } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG, playIconHTML } from '../render/icons.js';
 import { activityLink } from './lifePlay.js';
+import { glyphAdviceHTML, glyphEffectHTML, glyphUsageHTML } from './glyphguide.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
-import { gearLevelText } from './gearcompareui.js';
+import { boundGlyphsHTML, gearLevelText } from './gearcompareui.js';
 import { meetsReq } from '../game/gear.js';
 import { CHAMPION_STYLE_NAME, chanceText, codexHabitats, dropPercent, nearestSpawn } from '../game/codex.js';
 import { goToSource, nearestShopkeeper } from '../game/encyclopedia.js';
@@ -233,7 +234,7 @@ function unitXpBadge(xp, unit) {
   return `<span class="sgx-xp" title="Experience at your current level before temporary bonuses and the XP cap">+${xpText(xp)} xp${unit ? ' ' + unit : ''}</span>`;
 }
 
-function recipeRowHTML(game, r, { showSkill = false, sourceActions = false, patches } = {}) {
+function recipeRowHTML(game, r, { showSkill = false, sourceActions = false, outputDescribed = false, patches } = {}) {
   const c = canMake(game, r);
   const ins = c.inputs.map((i) => {
     const enough = i.bag >= i.qty ? 'have' : i.bag + i.bank >= i.qty ? 'bank' : 'short';
@@ -248,15 +249,20 @@ function recipeRowHTML(game, r, { showSkill = false, sourceActions = false, patc
     : c.ok ? `<span class="sgx-st ok">Can ${r.kind === 'hive' ? 'stock' : r.kind === 'pen' ? 'feed' : 'make'}${c.times > 1 ? ` ×${formatNumber(c.times)}` : ''}</span>`
     : c.okWithBank ? '<span class="sgx-st bank">Inputs in the bank</span>' : '<span class="sgx-st short">Need inputs</span>';
   const out = r.output ? itemBtn(r.output.id, r.output.max ? qtyText(r.output.qty, r.output.max) : r.output.qty > 1 ? `${r.output.qty} × ` : '', 24) : `<b>${esc(recipeLabel(r))}</b>`;
-  const note = r.kind === 'farm' ? `grows in ${Math.ceil(growTicks(game, r.grow) * 0.6)}s` : r.note;
-  const facts = [showSkill && `${skillName(r.skill)} ${r.level}`, r.kind === 'farm' ? 'Seeded crop' : recipeKindTitle(r.kind) !== skillName(r.skill) && recipeKindTitle(r.kind),
+  // Keep the effect visible even above the player's level. Only the item's
+  // own Made row already has the same details in its header.
+  const glyph = r.kind === 'glyphs' || r.kind === 'charms';
+  const effect = glyph && !outputDescribed ? glyphEffectHTML(r.output.id) : '';
+  const note = r.kind === 'farm' ? `grows in ${Math.ceil(growTicks(game, r.grow) * 0.6)}s` : !glyph && r.note;
+  const facts = glyph && !showSkill ? '' : [showSkill && `${skillName(r.skill)} ${r.level}`, r.kind === 'farm' ? 'Seeded crop' : !glyph && recipeKindTitle(r.kind) !== skillName(r.skill) && recipeKindTitle(r.kind),
     r.stations.length ? `at ${r.stations.map((o) => aOrAn(OBJECTS[o]?.name.toLowerCase() || o)).join(' or ')}` : '', r.tool && `needs ${TOOL_NAMES[r.tool]}`, note].filter(Boolean).join(' · ');
   const stations = sourceActions && r.stations.filter((id) => nearestObject(game, [id]));
   const actions = ripe || (patches?.empty && c.ok)
     ? `<span class="sgx-btns"><button type="button" class="wm-go" ${ripe ? `data-harvest="${esc(r.output.id)}"` : `data-plant="${esc(r.inputs[0].id)}"`}>${ripe ? 'Harvest' : 'Plant'}</button></span>`
     : stations?.length ? sourceObjectButtons(stations, OBJECTS[stations[0]]?.name || 'Recipe station') : '';
-  return `<div class="sg-row sgx-row${c.levelOk ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(r.level)}</span>`
-    + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${recipeXpBadge(game, r)}${status}</span><span>${esc(facts)}</span>`
+  return `<div class="sg-row sgx-row${c.levelOk ? '' : ' locked'}${glyph ? ' sgx-glyph' : ''}"><span class="sg-lvl">${formatNumber(r.level)}</span>`
+    + `<span class="sg-text sgx-text"><span class="sgx-out">${out}${recipeXpBadge(game, r)}${status}</span>${effect}`
+    + (facts ? `<span>${esc(facts)}</span>` : '')
     + `<span class="sgx-ins">${r.kind === 'farm' || r.kind === 'burn' || r.kind === 'bury' ? '' : '<small>From</small>'}${ins}</span></span>${actions}</div>`;
 }
 
@@ -473,7 +479,11 @@ export function skillListHTML(game, skill, st) {
     let list = recipesFor(skill, finds || st.filter === 'now' || !!t);
     if (finds) list = list.filter((r) => r.fieldFind);
     else if (t && st.filter !== 'now') list = list.filter((r) => !r.fieldFind || iname(r.fieldFind).toLowerCase().includes(t));
-    if (t) list = list.filter((r) => recipeLabel(r).toLowerCase().includes(t) || r.inputs.some((i) => iname(i.id).toLowerCase().includes(t)));
+    if (t) {
+      const effect = t.replace(/^offen(?:se|sive)$/, 'offence').replace(/^defen(?:se|sive)$/, 'defence');
+      list = list.filter((r) => recipeLabel(r).toLowerCase().includes(t) || r.inputs.some((i) => iname(i.id).toLowerCase().includes(t))
+        || (skill === 'enchanting' && r.note.toLowerCase().includes(effect)));
+    }
     if (st.filter === 'now') list = list.filter((r) => {
       const ready = canMake(game, r);
       return ready.ok && ready.tool;
@@ -559,20 +569,28 @@ export function resourcesListHTML(game, st) {
     const bag = game.inventory?.count?.(e.id) || 0, bank = game.bank?.count?.(e.id) || 0;
     const cat = RESOURCE_CATS.find((c) => c.id === e.cat)?.name || '';
     return `<button type="button" class="cx-row sgx-res-row" data-item="${esc(e.id)}">${itemIconSVG(e.id, 32)}<span class="cx-row-main"><span class="cx-row-top"><b>${esc(e.name)}</b></span>`
+      + glyphEffectHTML(e.id)
       + `<span class="cx-row-sub">${esc(cat)}${bag || bank ? ` · you have ${formatNumber(bag)}${bank ? ` (+${formatNumber(bank)} banked)` : ''}` : ''}</span></span></button>`;
   }).join('');
   return { total: list.length, html: `<div class="cx-count">${formatNumber(list.length)} of ${formatNumber(resourceIndex().length)} resources</div><div class="cx-list">${rows || '<div class="modal-hint">Nothing matches.</div>'}</div>` + pagedMore(shown, list.length) };
 }
 
-/** One item's page: where it comes from and what it goes into. */
-export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
+/** Sources and uses. The Encyclopedia supplies its own header and glyph details. */
+export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeader = false } = {}) {
   const e = itemEntry(id, game);
   const it = getItem(id);
-  const bag = game.inventory?.count?.(id) || 0, bank = game.bank?.count?.(id) || 0;
-  const locked = it.equip?.combatLevel && game.skills && !meetsReq(id, game.skills).ok;
-  let html = `<div class="sgx-item-head">${itemIconSVG(id, 56)}<div><b>${esc(e.name)}</b><span class="cx-examine">${esc(it.examine || '')}</span>`
-    + (it.equip?.combatLevel ? `<span class="${locked ? 'gear-tag lock' : 'cx-note'}">Needs ${esc(gearLevelText(it.equip, game.skills))}</span>` : '')
-    + `<span class="cx-note">${esc(RESOURCE_CATS.find((c) => c.id === e.cat)?.name || '')} · you have ${formatNumber(bag)}${bank ? `, ${formatNumber(bank)} in the bank` : ''}${it.value ? ` · worth ${formatNumber(it.value)} coins` : ''}</span></div></div>`;
+  const glyph = !!(it.glyph || it.charm);
+  let html = '';
+  if (!hideHeader) {
+    const bag = game.inventory?.count?.(id) || 0, bank = game.bank?.count?.(id) || 0;
+    const locked = it.equip?.combatLevel && game.skills && !meetsReq(id, game.skills).ok;
+    html = `<div class="sgx-item-head">${itemIconSVG(id, 56)}<div><b>${esc(e.name)}</b>`
+      + (glyph ? '' : `<span class="cx-examine">${esc(it.examine || '')}</span>`)
+      + (it.equip?.combatLevel ? `<span class="${locked ? 'gear-tag lock' : 'cx-note'}">Needs ${esc(gearLevelText(it.equip, game.skills))}</span>` : '')
+      + `<span class="cx-note">${esc(RESOURCE_CATS.find((c) => c.id === e.cat)?.name || '')} · you have ${formatNumber(bag)}${bank ? `, ${formatNumber(bank)} in the bank` : ''}${it.value ? ` · worth ${formatNumber(it.value)} coins` : ''}</span></div></div>`;
+    if (glyph) html += glyphUsageHTML(id);
+    if (it.equip) html += boundGlyphsHTML(game.enchanting?.on(id));
+  }
   html += signatureAbilitiesHTML(it);
   // ---- Where it comes from ----
   const by = (k) => e.sources.filter((s) => s.kind === k);
@@ -615,7 +633,7 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
     from += `<h4>Fieldwork</h4><div class="sgx-drop"><span>Open the backpack actions for ${itemBtn(s.from, '', 20)} and choose Rework gear. Costs two matching field finds.</span></div>`;
   }
   const made = by('recipe').filter((s) => !s.recipe.fieldFind);
-  if (made.length) from += `<h4>Made</h4>` + made.map((s) => recipeRowHTML(game, s.recipe, { showSkill: true, sourceActions: true })).join('');
+  if (made.length) from += `<h4>Made</h4>` + made.map((s) => recipeRowHTML(game, s.recipe, { showSkill: true, sourceActions: true, outputDescribed: glyph })).join('');
   const variants = by('recipe').map((s) => s.recipe).filter((r) => r.fieldFind);
   if (variants.length) {
     const carried = variants.filter((r) => game.inventory?.count?.(r.fieldFind));
@@ -703,10 +721,10 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
         + (then?.makes.length ? `<div class="sgx-then"><small>${esc(iname(r.output.id))} then makes</small> ${then.makes.slice(0, st.allThen ? 999 : 10).map((x) => itemBtn(x, '', 18)).join('')}${then.makes.length > 10 && !st.allThen ? `<button type="button" class="sgx-chip" data-allthen="1">+${then.makes.length - 10} more</button>` : ''}</div>` : '');
     }).join('');
   }
-  const other = e.other;
+  const other = glyph ? e.other.filter((o) => o.kind !== 'enchant' && o.kind !== 'drink') : e.other;
   if (other.length) used += `<h4>Other uses</h4><ul class="sgx-ul">${other.map((o) => `<li>${esc(o.text)}</li>`).join('')}</ul>`;
   if (e.noUse) used = '<div class="sgx-nouse">Sell it or offer it at the A-Worthy Monument.</div>' + used;
-  html += `<div class="cx-sec"><h3 class="sgx-h3">Used in${e.recipes.length ? ` <small>(${e.recipes.length} recipe${e.recipes.length === 1 ? '' : 's'})</small>` : ''}</h3>${used}</div>`;
+  if (used) html += `<div class="cx-sec"><h3 class="sgx-h3">Used in${e.recipes.length ? ` <small>(${e.recipes.length} recipe${e.recipes.length === 1 ? '' : 's'})</small>` : ''}</h3>${used}</div>`;
   return html;
 }
 
@@ -1021,6 +1039,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const sk = v.skill;
     const fold = foldsFor(sk);
     body.insertAdjacentHTML('beforeend', headHTML(game, sk));
+    if (sk === 'enchanting') body.insertAdjacentHTML('beforeend', glyphAdviceHTML(game));
     activityLink(ui, body, sk);
     if (PICK_SKILLS.has(sk)) {
       body.insertAdjacentHTML('beforeend', startAutoGatherHTML(game, sk));
@@ -1067,6 +1086,8 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     if (sk === 'fishing') body.insertAdjacentHTML('beforeend', fishingTackleHTML(game) + tackleGuideHTML(game, v, fold) +
       '<div class="modal-hint">Release one fish at a spot you can use. While Neutral, you earn Stewardship points as well as Fishing XP. <button type="button" class="wm-go" data-release-fish="1">Catch and release</button></div>');
     if (sk === 'thieving') body.insertAdjacentHTML('beforeend', thiefPurseHTML(game));   // its coin perks (economyui.js)
+    if (sk === 'enchanting') body.insertAdjacentHTML('beforeend', foldHTML(fold, 'binding', 'Glyph sockets and materials', '',
+      () => `<ul class="sgx-ul">${SKILL_GUIDES[sk].tips.map((tip) => `<li>${esc(tip)}</li>`).join('')}</ul>`, false));
     // The unlock and tool ladders fold away (closed at first): the owner found the
     // gathering guides a long wall to scroll past before the spots and nodes.
     const lv = game.skills.level(sk), ul = unlockLadder(sk, lv);
@@ -1099,7 +1120,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       const kinds = [...new Set(choices.map((r) => r.kind))];
       if (kinds.length > 1) for (const k of kinds) chips.push({ id: `kind:${k}`, name: recipeKindTitle(k) });
     }
-    body.insertAdjacentHTML('beforeend', toolbarHTML(v, chips, sk === 'farming' ? 'Search beds, crops, seeds…' : nodes ? 'Search nodes, items…' : 'Search recipes…'));
+    body.insertAdjacentHTML('beforeend', toolbarHTML(v, chips, sk === 'enchanting' ? 'Search recipes or effects…' : sk === 'farming' ? 'Search beds, crops, seeds…' : nodes ? 'Search nodes, items…' : 'Search recipes…'));
     listEl = document.createElement('div');
     listEl.className = 'sgx-list';
     body.appendChild(listEl);

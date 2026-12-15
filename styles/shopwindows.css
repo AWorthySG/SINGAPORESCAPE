@@ -739,6 +739,19 @@
   color: var(--sw-rose);
 }
 
+/* A full row below the icon gives long effects room to wrap on phones. */
+#game-root #modal-window .recipe-card > .glyph-effect {
+  min-width: 0;
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--sw-paper);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 #game-root #modal-window .recipe-card-actions { align-items: center; gap: 8px; }
 #game-root #modal-window .recipe-card-actions .recipe-make { min-inline-size: 5.5em; }
 #game-root #modal-window .signature-step select {
@@ -1377,7 +1390,7 @@ body.menu-big #game-root #modal-window .recipe-card .recipe-head h4 { font-size:
 body.menu-big #game-root #modal-window :is(.recipe-meta, .recipe-toolbar .trade-amounts > b, .recipe-quantity-form label, .recipe-material-legend) {
   font-size: var(--menu-caption-size);
 }
-body.menu-big #game-root #modal-window :is(.recipe-materials > div, .recipe-toolbar button, .recipe-card-actions button) {
+body.menu-big #game-root #modal-window :is(.recipe-materials > div, .recipe-toolbar button, .recipe-card-actions button, .recipe-card > .glyph-effect) {
   font-size: var(--menu-reading-size);
 }
 

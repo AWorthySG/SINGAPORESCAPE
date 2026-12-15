@@ -34,6 +34,8 @@ import { STAT_LABELS, baseAttackSeconds, meetsReq, compareGear, deltaText, weapo
 import { baseGearGame } from '../game/gearscore.js';
 import { gearMarker } from '../game/gearmark.js';
 import { gearMarkIcon } from './gearmarkui.js';
+import { glyphTipHTML } from './enchantui.js';
+import { glyphEffectHTML, glyphUsageHTML } from './glyphguide.js';
 import { displayGearTier, gearCompareButtonHTML, gearLevelText, openGearComparison } from './gearcompareui.js';
 import { modalReturnTask } from './taskreturn.js';
 import { watchListArt } from './slotgrid.js';
@@ -70,11 +72,13 @@ const itemIcon = (id, size, seen) => (seen ? itemIconSVG(id, size) : `<span clas
 export function itemRowHTML(game, id, named = false, deferArt = false, totals = null) {
   const it = getItem(id), seen = !!game?.discovery?.items.has(id);
   const held = totals ? totals.get(id) || 0 : (game?.inventory?.count?.(id) || 0) + (game?.bank?.count?.(id) || 0);
-  const have = held ? ` · you have ${formatNumber(held)}` : '';
+  // An effect can give away an undiscovered glyph just as its name can.
+  const effect = seen || named ? glyphEffectHTML(id) : '';
+  const details = [!effect && esc(itemKind(id)), held && `you have ${formatNumber(held)}`].filter(Boolean).join(' · ');
   const art = deferArt ? '<span class="ency-row-art" data-row-art aria-hidden="true"></span>' : itemIcon(id, 36, seen);
   return `<button type="button" class="cx-row ency-row${seen ? '' : ' unseen'}" data-item="${esc(id)}">${art}` +
     `<span class="cx-row-main"><span class="cx-row-top"><b>${seen || named ? esc(it.name) : '???'}</b></span>` +
-    `<span class="cx-row-sub">${esc(itemKind(id))}${have}</span></span>` +
+    effect + (details ? `<span class="cx-row-sub">${details}</span>` : '') + '</span>' +
     `<span class="cx-kc">${seen ? (it.value ? `${formatNumber(it.value)} gp` : '') : 'Not found'}</span></button>`;
 }
 
@@ -130,13 +134,15 @@ export function itemsHomeHTML(game, st, deferArt = false) {
  *  skill guide's sources and uses. */
 export function itemEntryHTML(game, id, st = {}) {
   const it = getItem(id), seen = !!game?.discovery?.items.has(id);
+  const usage = glyphUsageHTML(id);
   const src = nearestSource(game, id);
   const shops = shopsFor(id, game);
   const goText = src ? { node: 'Gather at', shop: 'Buy from', drop: 'Hunt' }[src.kind] : '';
   let html = `<div class="ency-item-top item-plate"><span class="item-plate-art">${itemIcon(id, 64, seen)}</span>` +
     `<div class="ency-item-id item-plate-copy"><div class="cx-entry-name item-plate-title">${esc(it.name)}</div>` +
-    `<div class="cx-entry-lvl">${esc(itemKind(id))}</div></div><div class="ency-item-copy">` +
-    (seen ? `<div class="cx-examine">${esc(it.examine || '')}</div>` : '<div class="cx-entry-kc">Not found yet: get one to tick it off.</div>') +
+    (usage ? '' : `<div class="cx-entry-lvl">${esc(itemKind(id))}</div>`) + '</div><div class="ency-item-copy">' +
+    (usage || (seen ? `<div class="cx-examine">${esc(it.examine || '')}</div>` : '')) +
+    (seen ? '' : '<div class="cx-entry-kc">Not found yet: get one to tick it off.</div>') +
     `<div class="cx-note">${it.value ? `Worth ${formatNumber(it.value)} coins` : 'No shop value'}` +
     (shops.length ? ` · sold at ${shops.slice(0, 2).map((s) => `${esc(s.name)} (${formatNumber(s.price)} gp)`).join(', ')}` : '') + '</div></div></div>';
   html += '<div class="cx-go-row ency-go-row">' + (src
@@ -146,7 +152,7 @@ export function itemEntryHTML(game, id, st = {}) {
     : '<span class="cx-dist">No source you can use nearby yet.</span>') + '</div>';
   html += gearFactsHTML(game, id);
   // The skill guide's page, minus its own heading (the top above replaces it).
-  const page = itemPageHTML(game, id, st).replace(/^<div class="sgx-item-head">[\s\S]*?<\/div><\/div>/, '');
+  const page = itemPageHTML(game, id, st, { hideHeader: true });
   return `<div class="cx-entry ency-entry">${html}${page}</div>`;
 }
 
@@ -193,6 +199,7 @@ export function gearFactsHTML(game, id) {
   }
   return '<section class="ency-gearbox"><h4 class="ency-h4">As gear</h4>' +
     `<div class="ency-stats">${stats.map(([value, label]) => `<span class="ency-stat"><b>${esc(value)}</b> ${esc(label)}</span>`).join('')}</div>` +
+    (game?.enchanting?.has(id) ? glyphTipHTML(game, id) : '') +
     `<div class="cx-note">${[esc(rank), wear].filter(Boolean).join(' · ')}</div>` +
     (vs ? `<div class="cx-note ency-vs"><span>${vs}</span>${gearCompareButtonHTML(id)}</div>` : '') + '</section>';
 }

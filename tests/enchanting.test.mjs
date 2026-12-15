@@ -45,7 +45,11 @@ import { CIRCLE_ANCHORS, gearSide, socketCount, onPlayerHit, onPlayerHurt, shard
 import { critNow, speedNow } from '../src/game/statsheet.js';
 import { mulberry32 } from '../src/game/pets.js';
 import { existsSync } from 'node:fs';
-import { bindHTML, glyphMark } from '../src/ui/enchantui.js';
+import { bindHTML, glyphMark, glyphTipHTML } from '../src/ui/enchantui.js';
+import { glyphRecommendations } from '../src/game/glyphAdvice.js';
+import { glyphAdviceHTML, glyphEffectHTML, glyphUsageHTML } from '../src/ui/glyphguide.js';
+import { skillListHTML } from '../src/ui/skillguideui.js';
+import { statsPanelHTML } from '../src/ui/statspanel.js';
 import { playerAt, gatherHour, bestMake, measureMake, GATHER } from '../tools/balance/productionxp.mjs';
 import { bigDps, hurtRate } from '../tools/balance/enchanting.mjs';
 
@@ -340,6 +344,72 @@ test('the Bind glyphs window lists worn gear and its sockets, with the glyphs th
   assert.match(after, /Lift out/);
   assert.match(after, /Into Frost/);
   assert.match(after, /Shatter/);
+});
+
+test('every glyph and charm has a visible tier effect, including locked recipes', () => {
+  for (const k of GLYPH_KIND_IDS) {
+    for (const T of GLYPH_TIERS) {
+      const html = glyphEffectHTML(glyphId(k, T.t));
+      assert.ok(html.includes(fxText(k, T.power)));
+      assert.ok(html.includes(GLYPH_KINDS[k].side === 'offence' ? 'Offence' : 'Defence'));
+    }
+    for (const grade of CHARM_GRADES) {
+      const html = glyphUsageHTML(charmId(k, grade.id));
+      assert.ok(html.includes(fxText(k, glyphPower(grade.tier))));
+      assert.match(html, /10 min/);
+    }
+  }
+  assert.equal(glyphEffectHTML(ESSENCE), '');
+  const guide = skillListHTML(newGame(), 'enchanting', { filter: 'kind:glyphs', search: 'poison' });
+  assert.equal(guide.total, GLYPH_TIERS.length);
+  assert.match(guide.html, /locked sgx-glyph/);
+  assert.ok(guide.html.includes(fxText('venom', glyphPower(7))));
+});
+
+test('glyph advice follows unlocks, pack and bank without spending or binding', () => {
+  const g = newGame();
+  assert.match(glyphAdviceHTML(g), /Unlock at Enchanting/);
+  setLevel(g, 'enchanting', GLYPH_TIERS[1].level);
+  const { offence, defence } = glyphRecommendations(g);
+  assert.equal(GLYPH_KINDS[offence.binding.k].side, 'offence');
+  assert.equal(GLYPH_KINDS[defence.binding.k].side, 'defence');
+  assert.equal(offence.binding.t, 2);
+  g.inventory.add(offence.id, 1);
+  g.bank.deposit(defence.id, 1);
+  const before = g.enchanting.serialize();
+  const advice = glyphAdviceHTML(g);
+  assert.match(advice, /In pack/);
+  assert.match(advice, /In bank/);
+  assert.ok(advice.includes(`data-item="${offence.id}"`));
+  assert.match(bindHTML(g, offence.gear), /Best in pack/);
+  assert.equal(g.inventory.count(offence.id), 1);
+  assert.equal(g.bank.count(defence.id), 1);
+  assert.deepEqual(g.enchanting.serialize(), before);
+});
+
+test('personalised defence weighs damage prevention against max HP recovery', () => {
+  const g = newGame();
+  setLevel(g, 'enchanting', GLYPH_TIERS[0].level);
+  g.player.target = { alive: true, def: { attackable: true, attack: 5000, maxHit: 40, attackSpeed: 4 } };
+  g.maxHp = () => 10;
+  assert.equal(glyphRecommendations(g).defence.binding.k, 'ward');
+  g.maxHp = () => 5000;
+  assert.equal(glyphRecommendations(g).defence.binding.k, 'renewal');
+});
+
+test('the binding preview and Stats separate empowered effects from combined active totals', () => {
+  const g = newGame(), sword = g.equipment.get('weapon'), en = g.enchanting;
+  setLevel(g, 'enchanting', GLYPH_TIERS[6].level);
+  const glyph = { k: 'ember', t: 7, e: 3 };
+  en.glyphs[sword] = [glyph, { ...glyph }];
+  en._fx = null;
+  const power = en.power();
+  assert.equal(power.ember, POWER_CAP);
+  assert.equal(en.previewPower(sword, 1, { k: 'echo', t: 1, e: 0 }).ember, glyphPower(7, 3));
+  assert.equal(en.power(), power);
+  assert.ok(glyphTipHTML(g, sword).includes(fxText('ember', glyphPower(7, 3))));
+  assert.ok(statsPanelHTML(statSheet(g)).includes(fxText('ember', POWER_CAP)));
+  assert.ok(bindHTML(g, sword).includes(fxText('echo', glyphPower(7, 3))));
 });
 
 // ---------------- In a fight ----------------

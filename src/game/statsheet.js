@@ -540,7 +540,7 @@ export function activeEffects(game) {
   }
   if (game.meal) out.push({ kind: 'consumable', name: getItem(game.meal.id).name, detail: fxText(game.meal.fx), left: game.meal.ms, off: '' });
   const ch = game.enchanting?.charm;   // an Enchanting charm (enchanting.js)
-  if (ch) out.push({ kind: 'consumable', name: getItem(ch.id).name, detail: `${GLYPH_KINDS[ch.kind].name}: ${game.enchanting.effectText(ch.kind)}`, left: ch.ms, off: '' });
+  if (ch) out.push({ kind: 'consumable', glyphKind: ch.kind, name: getItem(ch.id).name, detail: `${GLYPH_KINDS[ch.kind].name}: ${game.enchanting.effectText(ch.kind)}`, left: ch.ms, off: '' });
   for (const b of [game.buff, ...Object.values(game.stackBuffs || {})]) {
     if (!b || b.until <= game.tickCount) continue;
     if (b.id === 'shadow_clone' || b.id === 'smoke_bomb') {

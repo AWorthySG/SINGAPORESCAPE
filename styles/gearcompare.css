@@ -70,6 +70,31 @@
 .gc-blockers { color: #862f24; font-weight: 800; }
 .gc-highlights { display: flex; flex-wrap: wrap; gap: 5px; }
 .gc-highlights li { padding: 4px 7px; border: 1px solid var(--menu-line); border-radius: 6px; background: var(--menu-well); }
+.gc-glyphs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.gc-glyphs section {
+  padding: 8px 10px;
+  border: 1px solid var(--menu-line);
+  border-radius: 10px;
+  background: var(--menu-well);
+}
+.gc-glyphs section:last-child { background: #f3f5e9; border-color: #a8b9a4; }
+.gc-glyphs h3 { margin: 0 0 4px; font-size: var(--fs-md); font-weight: 900; }
+.gc-bindings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+  font: 700 var(--fs-sm) / 1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.gc-binding { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 7px; align-items: start; }
+.gc-binding b { font-weight: 900; }
+.loadout-pieces .gc-bindings { flex-basis: 100%; }
+/* Let the glyph text span the full row, clear of the action and the ellipsised stats. */
+.eq-picker .gc-bindings { grid-area: 2 / 1 / 3 / -1; }
+.eq-picker-current .gc-bindings { padding: 6px; border-radius: 8px; background: var(--wk-cream); color: var(--wk-ink); }
 .gc-more { min-width: 0; }
 .gc-more > summary {
   align-content: center;
@@ -126,7 +151,7 @@
 .gc-empty { margin: 0; }
 
 body.menu-big #modal-body :is(.gc-status, .gc-dps, .gc-blockers, .gc-highlights, .gc-more summary, .gc-stats, .gc-req li,
-  .gc-notes li, .gc-slots button, .gc-equip) { font-size: var(--menu-reading-size); }
+  .gc-notes li, .gc-slots button, .gc-equip, .gc-bindings, .gc-glyphs h3) { font-size: var(--menu-reading-size); }
 body.menu-big #modal-body :is(.gc-piece-label, .gc-piece small, .gc-req li small) { font-size: var(--menu-caption-size); }
 
 @media (max-width: 415px) {
@@ -135,6 +160,7 @@ body.menu-big #modal-body :is(.gc-piece-label, .gc-piece small, .gc-req li small
   .gc-stats :is(th, td) { padding-inline: 3px; }
 }
 @media (max-width: 465px) {
+  .gc-glyphs { grid-template-columns: minmax(0, 1fr); }
   .gc-piece { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .gc-piece .item-plate-art {
     justify-items: start;
