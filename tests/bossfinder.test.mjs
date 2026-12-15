@@ -49,12 +49,12 @@ function freshGame() {
 
 test('the finder lists every boss once, including the six starter bosses, with a lair to go to', () => {
   const game = freshGame();
-  assert.equal(BOSS_FINDER_IDS.length, 90);
+  assert.equal(BOSS_FINDER_IDS.length, ALL_BOSS_IDS.length);
   assert.deepEqual(new Set(BOSS_FINDER_IDS), new Set(ALL_BOSS_IDS));
   for (const sort of ['suggested', 'level', 'distance', 'region']) {
     const list = bossFinderList(game, { sort });
-    assert.equal(list.length, 90, `${sort}: all bosses`);
-    assert.equal(new Set(list.map((e) => e.id)).size, 90, `${sort}: each once`);
+    assert.equal(list.length, ALL_BOSS_IDS.length, `${sort}: all bosses`);
+    assert.deepEqual(new Set(list.map((e) => e.id)), new Set(ALL_BOSS_IDS), `${sort}: each once`);
   }
   for (const e of bossFinderList(game)) {
     assert.ok(Number.isFinite(e.dist) && e.x != null, `${e.id} has a lair`);

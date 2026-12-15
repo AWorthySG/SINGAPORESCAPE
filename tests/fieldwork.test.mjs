@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS } from '../src/data/items.js';
 import { FIELD_BOSS_ART, FIELD_SPECIES_ART } from '../src/data/fieldEncounters.js';
+import { PARADE_BOSSES, PARADE_MONSTERS } from '../src/data/paradeHunts.js';
 import { FIELD_MATERIALS, FIELDWORK_COST, fieldGearId } from '../src/data/fieldMaterials.js';
 import { ALL_BOSS_IDS, ALL_MONSTER_IDS, FIELD_BOSS_IDS, FIELD_MONSTER_IDS, getNpc } from '../src/data/npcs.js';
 import { CLASSES, canWear, canWield } from '../src/data/classes.js';
@@ -39,11 +40,11 @@ test('the field catalogues pair gear and preserve the original field roster alon
     assert.equal(eligible.filter((item) => item.fieldBase).length, eligible.length / 2, cls.name);
   }
   assert.ok(isQuiver(fieldGearId('bronze_quiver')));
-  assert.equal(ALL_MONSTER_IDS.length, 1656);
+  assert.equal(ALL_MONSTER_IDS.length, 1656 + PARADE_MONSTERS.length);
   assert.equal(FIELD_MONSTER_IDS.length, 778);
-  assert.equal(ALL_BOSS_IDS.length, 124);
-  assert.equal(new Set(ALL_MONSTER_IDS).size, 1656);
-  assert.equal(new Set(ALL_BOSS_IDS).size, 124);
+  assert.equal(ALL_BOSS_IDS.length, 124 + PARADE_BOSSES.length);
+  assert.equal(new Set(ALL_MONSTER_IDS).size, ALL_MONSTER_IDS.length);
+  assert.equal(new Set(ALL_BOSS_IDS).size, ALL_BOSS_IDS.length);
 });
 
 test('reworking gear checks supplies and the exact quality, and restoring gives the original copy back', () => {

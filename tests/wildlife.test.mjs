@@ -8,6 +8,7 @@ import { ALL_BOSS_IDS, ALL_MONSTER_IDS } from '../src/data/npcs.js';
 import { getItem } from '../src/data/items.js';
 import { fieldMonsterId } from '../src/data/fieldEncounters.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../src/data/wildlife.js';
+import { PARADE_BOSSES, PARADE_MONSTERS } from '../src/data/paradeHunts.js';
 import { codexEntry, CODEX_IDS } from '../src/game/codex.js';
 import { BOSS_FINDER_IDS } from '../src/game/bossfinder.js';
 import { clearMechanic, mechAbilityUsed, mechAutoFight, startMechanic, tickBossMechanics } from '../src/game/bossmech.js';
@@ -36,8 +37,8 @@ function isolatedFight(id) {
 
 test('new wildlife is placed on the live map and discoverable with artwork and real drops', () => {
   const game = new Game();
-  assert.equal(ALL_MONSTER_IDS.filter((id) => !getNpc(id).fieldParent).length, 878);
-  assert.equal(ALL_BOSS_IDS.filter((id) => !getNpc(id).fieldParent).length, 124);
+  assert.equal(ALL_MONSTER_IDS.filter((id) => !getNpc(id).fieldParent).length, 878 + PARADE_MONSTERS.length);
+  assert.equal(ALL_BOSS_IDS.filter((id) => !getNpc(id).fieldParent).length, 124 + PARADE_BOSSES.length);
   assert.equal(WILDLIFE_MONSTER_IDS.length, 38);
   assert.equal(WILDLIFE_BOSS_IDS.length, 11);
   const expansion = WILDLIFE.filter(w => w.expansion);

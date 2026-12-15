@@ -200,7 +200,9 @@ test('a champion leads every wave and every 5th is a boss wave with its signatur
 });
 
 test('the Gate skips the previous boss when the next wave reorders its candidate pool', () => {
-  const g = newGame(), base = 5;
+  // At level 3, the Mayor moves ahead of Jago between waves 5 and 10.
+  // The second rotation would pick Jago again without the run's memory.
+  const g = newGame(), base = 3;
   g.fightLevel = () => base;
   const banners = [];
   g.banner = (html, tag) => { if (tag === 'waves') banners.push(html); };
