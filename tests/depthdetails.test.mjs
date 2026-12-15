@@ -181,6 +181,28 @@ test('a bush bends away from whoever pushes through it, then springs back', () =
   assert.equal(react3.skew(bush, 0), 0);
 });
 
+test('the big monsters that part bushes are picked out of the nearby list once per list, not every frame', () => {
+  const bush = { x: 11, y: 10, objId: 'bush', def: { type: 'scenery' } };
+  const world = { objectAt: (x, y) => (x === 11 && y === 10 ? bush : null), landmarks: [] };
+  const player = { x: 9, y: 10, alive: true, moving: false, renderCenter: () => ({ x: 9 * TILE + 16, y: 10 * TILE + TILE / 2 }) };
+  // Hundreds of small monsters nearby (as in the wild), each noting when it is looked at.
+  let looks = 0;
+  const small = Array.from({ length: 600 }, (_, i) => ({ x: 9 + (i % 5), y: 10, isMoving: true, def: { scale: 1 }, get alive() { looks++; return true; } }));
+  const drake = { x: 12, y: 10, alive: true, isMoving: true, def: { scale: 1.5 } };
+  let list = [...small, drake];
+  const game = { player, world, nearbyNpcs: () => list };
+  const react = new ObjectReactions();
+  for (let i = 0; i < 5; i++) react.update(game, 16);
+  assert.ok(react.skew(bush, 0) > 0.2, 'the big one still parts the bush');
+  assert.equal(looks, 0, 'the small ones are never checked frame by frame');
+  // A fresh list (someone moved) is looked through again: a boss in it pushes too.
+  const boss = { x: 10, y: 10, alive: true, isMoving: true, def: { boss: true } };
+  list = [...small, boss];
+  const react2 = new ObjectReactions();
+  react2.update(game, 16);
+  assert.ok(react2.skew(bush, 0) < -0.2, 'the boss from the west bends it east');
+});
+
 test('heat shimmers off the paving only around midday under a clear sky', () => {
   const clear = { rain: 0, gloom: 0 };
   assert.ok(heatShimmer(0.53, clear, 'Kampong Glam') > 0.9, 'midday');
