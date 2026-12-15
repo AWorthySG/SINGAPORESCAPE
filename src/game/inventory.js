@@ -40,7 +40,7 @@ function watchId(stack) {
 }
 
 export const CATEGORY_ORDER = ['coins', 'gear', 'food', 'materials', 'other'];
-const MATERIAL_TAGS = ['ore', 'bar', 'log', 'raw', 'herb', 'rune', 'ammo', 'gem', 'bait', 'seed', 'crop', 'hide', 'field_find'];
+const MATERIAL_TAGS = ['ore', 'bar', 'log', 'raw', 'herb', 'rune', 'ammo', 'gem', 'bait', 'seed', 'crop', 'hide', 'field_find', 'trail'];
 /** Which inventory tab an item belongs to. */
 export function itemCategory(id) {
   if (id === 'coins') return 'coins';

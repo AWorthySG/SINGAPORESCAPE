@@ -42,7 +42,7 @@ const ISLAND_FILE = "const islandFile = '';";
 const PACK_VERSION_MARKER = '__AWA_CONTENT_PACK_VERSION__';
 const PACK_DIRS = new Set([
   'audio', 'creatures', 'cursor', 'fonts', 'fx', 'icons', 'maps', 'music',
-  'places', 'postcards', 'sounds', 'story', 'title', 'ui', 'world',
+  'places', 'postcards', 'sounds', 'story', 'title', 'trails', 'ui', 'world',
 ]);
 const PACK_ROOT_ART = new Set(['education-gold-nib.webp', 'logo.svg', 'logo-mark.svg', 'mascot-login.webp']);
 const PACK_MEDIA = /\.(?:webp|png|svg|woff2|ogg|mp3|wav|m4a)$/;
@@ -109,7 +109,7 @@ export function writeContentPack(out, maxPartBytes = 4 * 1024 * 1024) {
   // Each pack is an exact prefix ending at a verified part boundary.
   // Standard carries the world and creatures. The full pack adds the
   // individual rig parts, catalogue artwork, story scenes and sound.
-  const worldArt = path => /^assets\/(?:creatures\/(?:species|bosses|townsfolk|pets)\/(?!rig\/)|world\/|maps\/|places\/|fx\/)/.test(path);
+  const worldArt = path => /^assets\/(?:creatures\/(?:species|bosses|townsfolk|pets)\/(?!rig\/)|world\/|maps\/|places\/|trails\/|fx\/)/.test(path);
   const rest = paths.filter(path => !isCore(path));
   const standard = [...core, ...rest.filter(worldArt)];
   let worldBytes = 0;

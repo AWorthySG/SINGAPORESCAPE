@@ -2,6 +2,7 @@ import { previewXpRate } from '../game/playbalance.js';
 import { agilityMarkChance, stallRestockTicks } from '../game/lifespecialties.js';
 import { thiefPurseHTML } from './economyui.js';
 import { openIslandSkill } from './islandlifeui.js';
+import { openTrails, trailLink } from './hiddenTrails.js';
 import { mountParenting, parentingHTML } from './parenting.js';
 import { activeLifeAuto, lifeAutoPlan } from '../game/quickbar.js';
 import { bindLifeAuto, lifeAutoHTML, runAutoControl } from './lifeautoui.js';
@@ -626,6 +627,9 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
   for (const s of by('paradeTrade')) {
     from += `<h4>Orchard Night Parade</h4><div class="sgx-drop"><span>Trade ${s.qty} × ${itemBtn(s.from, '', 22)} in your backpack.</span></div>`;
   }
+  for (const { trail } of by('trail')) {
+    from += `<h4>Hidden Trails</h4><div class="sgx-drop"><span>Help a visitor at ${trail.place}. Look for the ${trail.find.toLowerCase()} while training ${skillName(trail.skill)}.</span></div>`;
+  }
   for (const s of by('fieldFind')) {
     from += `<h4>Field find</h4><div class="sgx-drop"><span>Collected while gathering ${itemBtn(s.from, '', 20)}.</span></div>`;
   }
@@ -1067,6 +1071,13 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       bindLifeAuto(ui, body, sk);
     }
     if (sk === 'farming') body.insertAdjacentHTML('beforeend', cropCheckInHTML(game));
+    if (sk === 'woodcutting' || sk === 'mining') {
+      body.insertAdjacentHTML('beforeend', trailLink(game, sk));
+      ui.modal.syncTrails = () => {
+        const link = body.querySelector('[data-trails]');
+        if (link) link.outerHTML = trailLink(game, sk);
+      };
+    }
     if (sk === 'parenting') {
       const unlocks = () => {
         const ladder = unlockLadder(sk, game.skills.level(sk));
@@ -1152,7 +1163,8 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const t = ev.target.closest?.('button, input[type="checkbox"]');
     if (!t || !body || !body.contains(t) || ui.modal?.kind !== 'skillguide') return;
     const v = top(), d = t.dataset;
-    if (d.item) push({ view: 'item', id: d.item }, body, t);
+    if (d.trails) openTrails(ui, { skill: d.trails, back: ui.rememberModal(t) });
+    else if (d.item) push({ view: 'item', id: d.item }, body, t);
     else if (d.resources) push({ view: 'resources', cat: 'all', search: '', shown: PAGE }, body, t);
     else if (d.more) { v.shown = (v.shown || PAGE) + PAGE; drawList(); }
     else if (d.all) { v[d.all] = true; const sc = body.scrollTop; render(body); body.scrollTop = sc; }

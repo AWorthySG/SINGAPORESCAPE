@@ -4,6 +4,7 @@ import { collectCoastalBackdrop, collectMarinaSkyline, drawDistrictFloors, drawD
 import { collectHomecomingArt } from './homecoming-art.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
 import { GATHER_SKILL } from '../game/gathering.js';
+import { trailArt } from '../data/hiddenTrails.js';
 import { trackInfo } from '../game/bossfinder.js';
 import { drawServedDish, drawTicketAttendant } from './streetlife.js';
 import { drawStallShutter, drawNightLamp } from './townlife.js';
@@ -128,7 +129,7 @@ const PERFORMANCE_PARTICLE_LIMIT = 24;
 const TRIMMED_GROUND_SCALE = .84;
 const PERFORMANCE_GROUND_SCALE = .72;
 const FULL_GROUND_HOLD_MS = 1800;
-const PAINTED_COMBAT_EFFECTS = new Set([...HELD_FX, 'classAttack', 'classfx', 'blast', 'ring', 'lootfly', 'projectile', 'shadowVolley']);
+const PAINTED_COMBAT_EFFECTS = new Set([...HELD_FX, 'classAttack', 'classfx', 'blast', 'ring', 'lootfly', 'projectile', 'shadowVolley', 'trailFind']);
 const BALLISTIC_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken']);
 
 // The hero is painted on a single depth row, even when the hand reaches
@@ -2107,6 +2108,23 @@ export class Renderer {
           ctx.closePath(); ctx.fill();
         }
         ctx.restore();
+        continue;
+      }
+      if (e.type === 'trailFind') {
+        // Paint the rare find over the source without changing its stock,
+        // footprint or respawn. Its notice and saved visit outlast the glow.
+        if (!e.image && typeof Image !== 'undefined') {
+          e.image = new Image();
+          e.image.src = e.guestId ? trailArt('guest', e.guestId) : trailArt('find', e.findId);
+        }
+        if (e.image?.complete && e.image.naturalWidth) {
+          const t = fxProgress(e);
+          const lift = calm ? 0 : 5 * Math.sin(t * Math.PI);
+          ctx.save();
+          ctx.globalAlpha *= Math.min(1, t * 12, (1 - t) * 5);
+          ctx.drawImage(e.image, e.x - ox - 32, e.y - oy - 61 - lift, 64, 64);
+          ctx.restore();
+        }
         continue;
       }
       if (e.type === 'ring') {

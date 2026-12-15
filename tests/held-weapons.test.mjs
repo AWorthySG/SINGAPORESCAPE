@@ -5,7 +5,7 @@ import { drawEquippedArms } from '../src/render/appearanceart.js';
 import { AWORTHY_EQUIPMENT } from '../src/data/aworthyEquipment.js';
 import { equippedWeaponAppearance } from '../src/game/appearance.js';
 import { Equipment } from '../src/game/equipment.js';
-import { drawHeldCue, drawHeldItem, heldArtPoint, heldMotion, supportPoint } from '../src/render/heldWeapons.js';
+import { drawHeldCue, drawHeldItem, heldArtPoint, heldMotion, heldReleasePoint, supportPoint } from '../src/render/heldWeapons.js';
 import { sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
 
 const blocked = new Set(), OriginalImage = globalThis.Image;
@@ -133,6 +133,34 @@ test('bow tension and loaded bolts follow the equipped art and clear on the actu
       assert.ok(follow.twang > 0);
       assert.equal(sample(release + .035, true).twang, 0);
     }
+  }
+});
+
+test('the longbow plants before the pull and holds its painted arrowhead on the release point', () => {
+  const [release] = sampleHeroClip('bow', 0).hits;
+  for (const id of ['starmetal_longbow', 'aworthy_longbow', 'supertree_canopy_longbow']) {
+    const at = (u) => {
+      const motion = heldMotion(id, { anim: sampleHeroClip('bow', u) });
+      const x = Math.sin(motion.turn) * motion.length, y = Math.cos(motion.turn) * motion.length;
+      return { motion, x, y, back: supportPoint(id, x, y, motion)[0] };
+    };
+    const lift = at(.24), hold = at(.42), loose = at(release);
+    assert.ok(lift.motion.raised > .95 && lift.motion.draw < .3 && lift.motion.loaded > .95);
+    assert.ok(Math.abs(hold.x - lift.x) < 1 && lift.back - hold.back > 9, id);
+    assert.deepEqual(hold, at(release - .01));
+    let origin, angle, tip;
+    const ctx = new Proxy({
+      globalAlpha: 1,
+      translate(x, y) { origin = [x, y]; },
+      rotate(a) { angle = a; },
+      moveTo(x, y) {
+        if (origin && x > 0 && !tip) tip = [origin[0] + x * Math.cos(angle) - y * Math.sin(angle),
+          origin[1] + x * Math.sin(angle) + y * Math.cos(angle)];
+      },
+    }, { get: (target, key) => target[key] ?? (() => {}) });
+    drawHeldCue(ctx, id, hold.x, hold.y, hold.motion);
+    const [x, y] = heldReleasePoint(id, loose.x, loose.y, loose.motion);
+    assert.ok(tip && Math.hypot(tip[0] - x, tip[1] - y) < 1e-6, id);
   }
 });
 
@@ -436,6 +464,21 @@ test('each bullet is released at its own painted flash, including a mirrored off
       assert.equal(shotHands[i ? 'main' : 'off'].serial, undefined);
       assert.equal(flashes.length, 1);
       assert.ok(Math.hypot(flashes[0][0] - shotHands[hand].x, flashes[0][1] - shotHands[hand].y) < 1e-8);
+    }
+  }
+});
+
+test('each Pistoler hand settles forward before its own flash on either rhythm', () => {
+  for (const clip of ['pistols', 'pistols_b']) {
+    const hits = sampleHeroClip(clip, 0).hits;
+    for (const [i, hand] of ['main', 'off'].entries()) {
+      const id = i ? 'aworthy_pistol' : 'iron_pistol';
+      const held = pairedGrip(id, clip, hand, hits[i] - .075);
+      const fired = pairedGrip(id, clip, hand, hits[i]);
+      assert.equal(held.facing ?? 1, 1);
+      assert.ok(held.angle > 0 && held.angle < .1 && held.recoil === 0);
+      assert.ok(held.x > (i ? 8 : 28), hand);
+      assert.ok(Math.hypot(held.x - fired.x, held.y - fired.y, held.angle - fired.angle) < .01, clip);
     }
   }
 });

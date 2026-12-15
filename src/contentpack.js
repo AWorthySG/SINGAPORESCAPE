@@ -181,7 +181,7 @@ function districtQueue(plan, game) {
   const pending = new Set(plan), byPath = new Map();
   for (const part of plan) {
     if (!part.core) for (const file of part.files) {
-      if (/^assets\/(world|places|postcards|creatures\/(?:species|townsfolk|bosses))\/[\w.-]+$/.test(file.url)) byPath.set(file.url, part);
+      if (/^assets\/(world|places|postcards|trails|creatures\/(?:species|townsfolk|bosses))\/[\w.-]+$/.test(file.url)) byPath.set(file.url, part);
     }
   }
   const near = (x, y, objects = [], artwork) => {

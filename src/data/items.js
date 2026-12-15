@@ -39,6 +39,7 @@ import { CHAMPION_GEAR } from './championGear.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
 import { KOPITIAM_ITEMS, TRADE_ITEMS } from './islandTrades.js';
 import { ISLAND_GATHERING } from './islandGathering.js';
+import { TRAILS } from './hiddenTrails.js';
 import { PROFESSIONS } from './professions.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_EQUIPMENT, AWORTHY_WEAR_LEVEL, aworthyBonuses, HIGH_TIERS, highGearId, highTierBonuses } from './aworthyEquipment.js';
 import { ARMOUR_SIDEGRADES } from './armourAlternatives.js';
@@ -1010,6 +1011,10 @@ for (const row of ISLAND_GATHERING) {
   RAW[row.stone] = { name: stone, icon: '💎', value: row.stoneValue, stackable: true, tags: ['gem'], examine: recipe };
   RAW[row.result] = { name: row.name, icon: row.icon, value: Math.round((2 * row.logValue + row.stoneValue) * 1.4),
     stackable: true, islandSouvenir: true, examine: row.detail };
+}
+for (const t of TRAILS) {
+  RAW[t.item] = { name: t.itemName, icon: t.icon, value: 150, stackable: true, tags: ['trail'],
+    examine: `A keepsake from ${t.place}. Use one of each ${t.skill} keepsake in Hidden Trails for a gathering XP bonus.` };
 }
 const firewood = Object.values(RAW).filter((item) => item.firemaking);
 spaceResources(firewood, 'firemaking');

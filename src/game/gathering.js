@@ -1,4 +1,4 @@
-// Gathering extras: three small things that make an hour at the trees, rocks,
+// Gathering extras: small things that make an hour at the trees, rocks,
 // fishing spots and traps feel like it is going somewhere.
 //
 //  - Streaks: every successful gather in the same skill adds to a streak, and
@@ -26,6 +26,7 @@ import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { GEM_TABLE } from './skilling.js';
 import { mulberry32, PET_SEED } from './pets.js';
+import { discoverTrail, meetTraveller, readTrails, TRAIL_XP } from './hiddenTrails.js';
 import { seeded, prevDayKey } from './bounty.js';
 import { ZoneWatch } from './resourcezones.js';
 import { xpText } from './skillset.js';
@@ -119,6 +120,8 @@ export class Gathering {
     this.contracts = { day: null, list: [], streak: 0, lastFull: null };   // saved
     // Its own dice, seeded from the clock in play (the tests pin the seed, as for pets: tests/seed.mjs).
     this.rand = mulberry32(((PET_SEED.value ?? Date.now()) ^ 0x5bd1e995) >>> 0);
+    this.trailRoll = mulberry32(((PET_SEED.value ?? Date.now()) ^ 0x31a9f76b) >>> 0);
+    this.trails = readTrails();
     this.zones = new ZoneWatch(game);   // resource zones' arrival notices (resourcezones.js)
     game.bus.on('tick', () => this.tick());
   }
@@ -127,12 +130,17 @@ export class Gathering {
   /** The XP multiplier gathering lends `skill` right now (through Skills.timeMult). */
   xpMult(skill) {
     const s = this.streak;
-    return GATHER_FUN.on && s && s.skill === skill ? streakXpMult(s.count) : 1;
+    const streak = GATHER_FUN.on && s && s.skill === skill ? streakXpMult(s.count) : 1;
+    return GATHER_FUN.on && this.trails.tracks[skill]?.boost ? streak * TRAIL_XP : streak;
   }
 
   tick() {
     const s = this.streak;
     if (s && (this.game.tickCount || 0) - s.tick > STREAK_GAP_TICKS) this.endStreak();
+    const tick = this.game.tickCount;
+    if (GATHER_FUN.on && tick % 5 === 0 && tick >= (this.nextVisitor || 0) && meetTraveller(this.game)) {
+      this.nextVisitor = tick + 100;
+    }
   }
 
   endStreak() {
@@ -174,6 +182,7 @@ export class Gathering {
     if (this.rand() < luckyChance(s.count)) this.luckyFind(skill, obj);
     // Today's contracts.
     this.progressContracts(skill, obj);
+    if (skill === 'woodcutting' || skill === 'mining') discoverTrail(g, skill, obj, this.trailRoll);
     return true;
   }
 
@@ -257,9 +266,10 @@ export class Gathering {
   /** A line for a contract: "Chop 40 at Oak trees". */
   static contractText(k) { return `${VERB[k.skill] || 'Gather'} ${k.need} at ${contractPlace(k)}`; }
 
-  serialize() { return { contracts: this.contracts }; }
+  serialize() { return { contracts: this.contracts, trails: readTrails(this.trails) }; }
   /** Restore from a save (older saves: no contracts yet). Anything odd is dropped. */
   load(d) {
+    this.trails = readTrails(d?.trails);
     this.contracts = { day: null, list: [], streak: 0, lastFull: null };
     const c = d?.contracts;
     if (!c || typeof c !== 'object') return;

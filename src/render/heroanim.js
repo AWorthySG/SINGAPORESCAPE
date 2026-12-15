@@ -652,8 +652,10 @@ function bowClip({ full, loose, quick = false }) {
   const settle = loose + (quick ? 0.13 : 0.19);
   return { shot: true, tween: 0.15, hits: [loose], tracks: {
     arc: T([[0, 0], [0.05, 0.6, 'lin'], [full * 0.5, 1, 'out'], [full, 2, 'io'], [loose, 2], [follow, 3], [loose + 0.2, 3], [0.9, 4, 'io'], [0.902, 0, 'step'], [1, 0]]),
-    bowLift: T([[0, 0], [lift, 0.88, 'out'], [full, 1, 'io'], [loose, 1], [follow, 0.98], [settle, 0.91], [0.96, 0, 'io'], [1, 0]]),
-    draw: T([[0, 0], [full * 0.19, 0.03, 'in'], [lift, 0.37, 'in'], [full, 1, 'out'], [loose, 1], [follow, 0.86], [settle, 0.72], [0.94, 0], [1, 0]]),
+    // On a longbow the front hand plants early, leaving a distinct pull
+    // and still hold before release. The quick shot lifts and pulls together.
+    bowLift: T([[0, 0], [lift, quick ? 0.88 : 0.97, 'out'], [full, 1, 'io'], [loose, 1], [follow, 0.98], [settle, 0.91], [0.96, 0, 'io'], [1, 0]]),
+    draw: T([[0, 0], [full * 0.19, 0.03, 'in'], [lift, quick ? 0.37 : 0.22, 'in'], [full, 1, quick ? 'out' : 'io'], [loose, 1], [follow, 0.86], [settle, 0.72], [0.94, 0], [1, 0]]),
     release: T([[0, 0], [loose, 0, 'lin'], [loose + 0.024, 0.78, 'snap'], [follow, 1, 'out'], [loose + 0.3, 0, 'io'], [1, 0]]),
     // The string snap: a quick decaying shiver of the bow arm.
     whip: T([[0, 0], [loose, 0, 'lin'], [loose + 0.03, -0.12, 'snap'], [loose + 0.07, 0.08], [loose + 0.11, -0.05], [loose + 0.16, 0.02], [loose + 0.22, 0], [1, 0]]),
