@@ -28,7 +28,7 @@ jobs:
           await page.goto('http://127.0.0.1:8080/sheet.html');
           const sheets=await page.evaluate(async()=>{
            const { CLASSES,starterWeapon,shieldBarred }=await import('/src/data/classes.js');
-           const { ABILITIES, CLASS_TECHNIQUES }=await import('/src/data/abilities.js');
+           const { abilitiesFor, CLASS_TECHNIQUES }=await import('/src/data/abilities.js');
            const { Game }=await import('/src/game/game.js');
            const { Player }=await import('/src/game/player.js');
            const { Equipment, starterOffhand,canDualWield,isTwoHanded,takesQuiver }=await import('/src/game/equipment.js');
@@ -47,17 +47,17 @@ jobs:
                 attackInterval:()=>3, shadowCloneActive:()=>false, effects:[], world:{}, playMs:1000};
               const item=starterWeapon(id);
               game.equipment.set('weapon',item);
-              if(canDualWield(item))game.equipment.set('shield',starterOffhand(id));
+              if(canDualWield(item,id))game.equipment.set('shield',starterOffhand(id));
               else if(takesQuiver(item))game.equipment.set('shield','bronze_quiver');
               else if(style==='melee'&&!isTwoHanded(item)&&!shieldBarred(id,'wooden_shield'))game.equipment.set('shield','wooden_shield');
               p.facing={dx:1,dy:0};p.faceX=1;
-              const skill=col===8?CLASS_TECHNIQUES[id]:col>=4&&col<=7?ABILITIES.find(ab=>ab.cls===id&&ab.key===['Z','X','C','B'][col-4]):null;
+              const skill=col===8?CLASS_TECHNIQUES[id]:col>=4&&col<=7?abilitiesFor(style,id).find(ab=>ab.key===['Z','X','C','B'][col-4]):col===10?abilitiesFor(style,id).find(ab=>ab.key==='V'):null;
               const support=skill&&skill.kind!=='attack'&&!skill.strike;
               p.target=target;
               if(col===9){target.x=10;target.y=7;target.fx=10;target.fy=7;p.facing={dx:0,dy:-1}}
               if(skill)game._instantSkill=true;
-              if(support){classSkillCue(game,skill,'support')}
-              else Game.prototype._swingToward.call(game,p,target,skill?.id);
+              if(support){game.supportPose={at:1000,id:skill.id};classSkillCue(game,skill,'support')}
+              else {Game.prototype._swingToward.call(game,p,target,skill?.id); if(skill&&id!=='ninja')classSkillCue(game,skill,'cast',target)}
               const start=heroAnimFrame(game,1000);
               const clip=HERO_CLIPS[start.id];
               const hits=clip?.hits||[.48];
@@ -68,21 +68,21 @@ jobs:
               const anim=heroAnimFrame(game,1000+dt);
               c.save();c.translate(146+col*110+50,y+66);c.scale(1.17,1.17);
               drawPlayer(c,0,0,playerSpriteOptions(game,anim,1000+dt,false));
-              if(support&&game.effects[0])drawClassAttack(c,game.effects[0],0,-2,.3,false,false);
+              if(game.effects[0])drawClassAttack(c,game.effects[0],0,support?-2:-9,support?.3:.42,false,false);
               c.restore();
            }
            function sheet(part) {
              const rows=CLASSES.slice(part,part+6);
-             cv.width=1250;cv.height=28+rows.length*99;
+             cv.width=1360;cv.height=28+rows.length*99;
              c.fillStyle='#183c40';c.fillRect(0,0,cv.width,cv.height);
              c.fillStyle='#fff6e9';c.font='bold 14px sans-serif';
-             ['Start','Load','Strike','Return / 2','Z','X','C','B','Technique','Rear'].forEach((s,i)=>c.fillText(s,163+i*110,19));
+             ['Start','Load','Strike','Return / 2','Z','X','C','B','Technique','Rear','V'].forEach((s,i)=>c.fillText(s,163+i*110,19));
              for(const [i,cls] of rows.entries()){
                const y=28+i*99;
-               c.fillStyle=i%2?'#9bb683':'#b8c699';c.fillRect(146,y,1104,98);
+               c.fillStyle=i%2?'#9bb683':'#b8c699';c.fillRect(146,y,1214,98);
                c.fillStyle='#fff5e7';c.font='bold 13px sans-serif';c.fillText(cls.name,6,y+39,137);
                c.fillStyle='#91e3ca';c.font='12px sans-serif';c.fillText(cls.weapon,6,y+61,137);
-               for(let j=0;j<10;j++)draw(cls,j,y)
+               for(let j=0;j<11;j++)draw(cls,j,y)
              }
            }
            for(let part=0;part<CLASSES.length;part+=6){
@@ -99,3 +99,22 @@ jobs:
           for(const [part,b64] of sheets)for(const seg of b64.match(/.{1,4500}/g)) console.log('CARD'+part+'|'+seg);
           }finally{await browser.close()}
           RENDER
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope:
+          - 'tests/class-motion.test.mjs'
+          - 'tests/hero-anim.test.mjs tests/hero-painted-motion.test.mjs tests/held-weapons.test.mjs'
+          - 'tests/instant-skills.test.mjs tests/paladin-dual-attacks.test.mjs'
+          - 'tests/shadow-volley.test.mjs tests/weapon-projectile.test.mjs tests/juice.test.mjs'
+          - 'tests/professions.test.mjs tests/attack-arms.test.mjs tests/zealot-anim.test.mjs'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test ${{ matrix.scope }}

@@ -2908,9 +2908,13 @@ function heroMascotView(opts) {
   const workMix = Math.min(1, opts.anim?.ch?.mix || 0);
   const working = opts.anim?.kind === 'skill' || workMix > 0.01;
   const north = heroLooksNorth(opts, working);
+  const spin = !opts.calm && !opts.anim?.calm && opts.anim?.ch?.spin;
   // Wait for the back before turning, keeping the dressed front while it loads.
-  const back = north || (opts.entity && opts.gait) ? mascotBodyImage(opts.jobClass, true) : null;
+  const back = north || spin || (opts.entity && opts.gait) ? mascotBodyImage(opts.jobClass, true) : null;
   const view = heroTurn(opts, north && !!back, workMix, working);
+  // During the far half of a pirouette show the actual reverse view. Apply
+  // this after heroTurn so the spin never changes the walking direction.
+  if (spin > .25 && spin < .75) view.rear = !view.rear;
   view.rear &&= !!back;
   view.body = view.rear ? back : body;
   return view;
@@ -2983,8 +2987,16 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       if (anim) {
         const ch = anim.ch;
         b.dx = ch.bx; b.dy = ch.by; b.rot = ch.lean; b.sy = 1 - ch.squash; b.sx = 1 + ch.squash * 0.6;
-        // A spin (the Dancer's whip) turns the body round like a card on its edge.
-        if (ch.spin && !calm) b.sx *= Math.cos(ch.spin * Math.PI * 2);
+        // The Dancer is round in profile. Ease to a readable width on each
+        // side and let the painted back carry the middle of the turn.
+        if (ch.spin && !calm) {
+          const facing = Math.cos(ch.spin * Math.PI * 2);
+          b.sx *= .62 + .38 * facing * facing;
+          // A simultaneous change of direction already narrowed the canvas
+          // in staged(). Let the pirouette control its own width throughout.
+          const turn = opts.gait ? opts.gait.turn : opts.turn;
+          if (turn > 0) c.scale(1 / turnWidth(turn), 1);
+        }
       } else {
         b.dx = pose ? pose.dx : 0; b.dy = pose ? pose.dy : 0; b.rot = pose ? pose.rot : 0; b.sx = pose ? pose.sx : 1; b.sy = pose ? pose.sy : 1;
         blendHero(opts.entity, b, t, k, HERO_BLEND);
@@ -3005,7 +3017,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       const workReady = work?.complete && work.naturalWidth > 0;
       const view = mascotView || heroTurn(opts, north && (puppet ? backReady : heroBackReady(opts.jobClass, opts)), workMix, working);
       const rear = view.rear;
-      if (view.width < 1) {
+      if (view.width < 1 && !(anim?.ch?.spin && !calm)) {
         const turn = g?.turn ?? opts.turn;
         c.translate(0, -Math.max(0, view.rise - turnHop(turn)));
         c.scale(Math.min(1, view.width / turnWidth(turn)), 1);
