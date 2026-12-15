@@ -35,7 +35,8 @@
 //    water and cover maps, trainingSites.js keeps what its flood fills need.
 
 // Version 3 appends the monsoon hunts and harvest sites.
-export const PLACEMENT_VERSION = 3;
+// Version 4 appends Lantern Market plants after the existing harvest sites.
+export const PLACEMENT_VERSION = 4;
 
 const RECORD = 1, REPLAY = 2;
 const books = new WeakMap();   // world -> { mode, steps, seen, uses, report }

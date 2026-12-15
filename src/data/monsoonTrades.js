@@ -1,6 +1,7 @@
 // Each row is a workshop collection. Fields are tier, forage pick, fibre,
 // garden or shared pantry filling, kopi flavouring, pressed paper, pottery,
 // tea, kueh and kopi. Names also give stable inventory and artwork IDs.
+import { tradeRewards } from './tradeRewards.js';
 import { resourceLevel } from './resourcelevels.js';
 
 const COLLECTIONS = [
@@ -112,28 +113,12 @@ const blends = {
   monsoon_monsoon_peach_oolong: ['Roasted tea leaves open slowly beneath slices of rain-sweet peach.', 'tea_leaves'],
 };
 
-// Keep rewards close to the adjoining island trades up to Empyrean,
-// then taper their growth on the way to the life skill cap.
-// Columns are tier, XP per pick, base sale value, flat heal and HP fraction.
-const rates = [
-  [1, 55, 10, 12, 0], [22, 155, 34, 20, 0], [55, 420, 90, 32, .16],
-  [95, 1120, 240, 60, .25], [150, 2450, 720, 100, .31], [240, 4750, 1600, 135, .40],
-  [310, 6820, 2950, 155, .46], [400, 9700, 4300, 180, .52], [1000, 14800, 6100, 235, .58],
-];
-function reward(tier) {
-  const i = rates.findIndex(([t]) => t >= tier);
-  const a = rates[i - 1], b = rates[i];
-  const mix = (tier - a[0]) / (b[0] - a[0]);
-  const [, xp, value, heal, fraction] = b.map((v, k) => a[k] + (v - a[k]) * mix);
-  return { xp: Math.round(xp), value: Math.round(value), heal: Math.round(heal), healPct: Math.round(fraction * 100) / 100 };
-}
-
 export const MONSOON_COLLECTIONS = COLLECTIONS.map(([tier, ...names], index) => {
   const [herb, fibre, filling, spice, paper, pottery, tea, kueh, kopi] = names.map(idFor);
   const [wild, wx, wy, bed, bx, by] = ANCHORS[index];
   const pantry = index % 3 === 2;
   const level = resourceLevel(tier);
-  const { xp, value, heal, healPct } = reward(tier);
+  const { xp, value, heal, healPct, clay, batch, glaze } = tradeRewards(tier);
   const [note, flavour] = blends[tea];
   const picks = 8, respawn = 10 + Math.min(14, Math.floor(index / 2));
   const details = [
@@ -168,11 +153,7 @@ export const MONSOON_COLLECTIONS = COLLECTIONS.map(([tier, ...names], index) => 
         : `Share the harvest of ${names[2].toLowerCase()} and ${names[3].toLowerCase()} from this community garden.` },
   );
 
-  const clay = tier >= 95 ? 'celadon_clay' : tier >= 55 ? 'kaolin' : tier >= 22 ? 'river_clay' : 'clay';
-  const batch = tier < 22 ? 2 : tier < 95 ? 3 : 4;
   const recipe = (result, qty, inputs, award = xp * 2) => ({ result, level, xp: award, qty, inputs });
-  const glaze = tier >= 310 ? 'fluorite_prism' : tier >= 180 ? 'rhodonite_chunk'
-    : tier >= 78 ? 'azurite_cluster' : tier >= 32 ? 'jasper_nodule' : null;
   const optional = id => id ? [[id, 1]] : [];
   MONSOON_RECIPES.papermaking.push(recipe(paper, 3, [[fibre, 2], ['paper_reed', 1]]));
   MONSOON_RECIPES.pottery.push(recipe(pottery, batch, [[clay, 2], [fibre, 1], ...optional(glaze)], Math.round(xp * .88)));

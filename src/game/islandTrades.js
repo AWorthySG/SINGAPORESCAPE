@@ -2,6 +2,7 @@ import { awardFieldFind } from './fieldwork.js';
 import { ESSENCE_DEPOSITS } from '../data/enchanting.js';
 import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, CLAY_DEPOSITS, GLAZE_MINERALS, HARVEST_PATCHES, TRADE_WORKSHOPS,
   REGIONAL_WORKSITES, REGIONAL_FORAGE_PATCHES, BASE_GARDENS } from '../data/islandTrades.js';
+import { LANTERN_PATCHES } from '../data/lanternMarket.js';
 import { MONSOON_PATCHES } from '../data/monsoonTrades.js';
 import { districtSceneryTiles } from '../render/districtscenery.js';
 import { HUNTER_SITES } from '../data/trades.js';
@@ -189,7 +190,7 @@ export function installMonsoonTrades({ world, npcs, reclaimSites }) {
     for (const o of world.objects) if (o.def.type === 'garden') counts[o.objId] = (counts[o.objId] || 0) + 1;
     return counts;
   });
-  for (const { objId, skill, sites } of [...BASE_GARDENS, ...MONSOON_PATCHES]) for (const [x, y] of sites.slice(beds?.[objId] || 0)) {
+  for (const { objId, skill, sites } of [...BASE_GARDENS, ...MONSOON_PATCHES, ...LANTERN_PATCHES]) for (const [x, y] of sites.slice(beds?.[objId] || 0)) {
     const i = step.pick(() => findSite(OBJECTS[objId], x, y));
     if (i === null) continue;
     const obj = world.addObject(objId, i % width, Math.floor(i / width), { wasWalkable: true });

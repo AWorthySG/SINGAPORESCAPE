@@ -1200,3 +1200,72 @@
   border-block-start: 1px solid rgb(20 32 43 / 16%);
 }
 #game-root #modal-body .trophy-exchange .field-primary:enabled { background: var(--cw-mint); }
+
+/* Illustrated collections in the Compendium. Keep gear and its fittings
+   directly aligned on both wide screens and phones. */
+#game-root #modal-body .cp-collection {
+  container-type: inline-size;
+  margin: 8px 0;
+  background: var(--cw-cream);
+  border: 2px solid var(--cw-ink);
+  border-radius: 14px;
+}
+#game-root #modal-body .cp-collection summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 6px 12px;
+  color: var(--cw-ink);
+  cursor: var(--cur-pointer);
+  list-style: none;
+}
+#game-root #modal-body .cp-collection summary::-webkit-details-marker { display: none; }
+#game-root #modal-body .cp-collection summary small {
+  display: block;
+  margin-top: 2px;
+  color: var(--cw-muted);
+  font: 700 var(--fs-xs)/1.4 var(--font);
+}
+#game-root #modal-body .cp-collection summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 0 4px 0 auto;
+  flex: none;
+}
+#game-root #modal-body .cp-collection[open] summary::after { transform: rotate(225deg); }
+#game-root #modal-body .cp-item-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 3px 8px 8px;
+}
+@container (min-width: 600px) {
+  #game-root #modal-body .cp-item-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+#game-root #modal-body .cp-item-grid button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 3px;
+  font: 800 var(--fs-xs)/1.25 var(--font);
+  text-align: center;
+  white-space: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--cw-ink);
+  background: var(--cw-cream-hi);
+  border: 1.5px solid var(--cw-line);
+  border-radius: 10px;
+  box-shadow: none;
+}
+#game-root #modal-body .cp-item-grid button:is(:hover,:focus-visible) {
+  background: var(--cw-mint-hi);
+  border-color: var(--cw-petrol);
+}

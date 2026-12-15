@@ -368,6 +368,7 @@ export function openCrafting(ui, object) {
   const pinnacle = { name: 'A-Worthy equipment', level: pinnacleLevel, brand: true, expanded: showPinnacle, recipes: [], make };
   const classGear = { name: 'Class equipment', recipes: [], make };
   const monsoon = { name: 'Monsoon Trails · Gear and relics', recipes: [], make, collapsible: true, expanded: false };
+  const market = { name: 'Lantern Market · Clothing and jewellery', recipes: [], make, collapsible: true, expanded: false };
   const other = { name: 'Other recipes', recipes: [], make };
   for (const recipe of CRAFT) {
     const item = getItem(recipe.result);
@@ -379,12 +380,14 @@ export function openCrafting(ui, object) {
       if (item.equip?.classId === game.jobClass) classGear.recipes.push(recipe);
     } else if (item.monsoonBoss) {
       if (!game.unrelatedToClass(recipe.result)) monsoon.recipes.push(recipe);
+    } else if (item.lanternMarket) {
+      if (!game.unrelatedToClass(recipe.result)) market.recipes.push(recipe);
     } else other.recipes.push(recipe);
   }
   const groups = [classGear, ...tiers.values()];
   if (showPinnacle) groups.unshift(pinnacle);
   else groups.push(pinnacle);
-  groups.push(monsoon, other);
+  groups.push(monsoon, market, other);
   openStation(ui, object, {
     title: 'Crafting', skill: 'crafting', mode: 'craft', verb: 'Craft',
     groups,
