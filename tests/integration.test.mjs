@@ -4493,7 +4493,9 @@ test('every class has its own four abilities (basic Z, threshold X, utility C, u
     assert.equal(by.C.cost, 0, `${c.name}: C is free`);
     assert.equal(by.X.cost, 50, `${c.name}: X is a threshold skill`);
     assert.equal(by.B.cost, 100, `${c.name}: B is the ultimate`);
-    assert.ok(!by.Z.instant, `${c.name}: a free skill is never an extra attack`);
+    // Since #1135 every active strike resolves at once, free ones included
+    // (abilities.js marks them all `instant`; tests/instant-skills.test.mjs).
+    assert.ok(by.Z.kind !== 'attack' || by.Z.instant, `${c.name}: a free strike lands at once`);
     if (c.id === 'dancer') continue;   // the Dancer uses the whip set
     const own = set.filter((a) => a.cls === c.id).map((a) => a.key).sort();
     assert.deepEqual(own, ['B', 'C', 'X', 'Z'], `${c.name} has its own Z, X, C and B`);
@@ -5089,11 +5091,13 @@ test('world bosses leave new players alone: quests and level first, never in or 
   assert.equal(tryAt(183, 140), undefined, 'none beside the Marina Bay bank');
   // Each part of the town rule on its own: town tiles far from any bank, and the
   // margin just outside the starting towns.
-  assert.equal(tryAt(72, 66), undefined, 'none in the far corner of Kampong Glam');
+  // (72,66 sat 18 tiles from the bank that later went in at 71,84, so the
+  // town-only tile is now taken from Kampong Glam's east side.)
+  assert.equal(tryAt(70, 61), undefined, 'none in the far corner of Kampong Glam');
   assert.equal(tryAt(204, 128), undefined, 'none in the far corner of Marina Bay town');
   assert.equal(tryAt(462, 129), undefined, 'none at the edge of Kranji Village');
   assert.equal(tryAt(60, 68), undefined, 'none just outside Kampong Glam');
-  for (const [x, y] of [[72, 66], [204, 128], [462, 129]]) assert.ok(!g._bankSpots.some((b) => Math.hypot(b.x - x, b.y - y) <= 20), `${x},${y} is far from every bank`);
+  for (const [x, y] of [[70, 61], [204, 128], [462, 129]]) assert.ok(!g._bankSpots.some((b) => Math.hypot(b.x - x, b.y - y) <= 20), `${x},${y} is far from every bank`);
   // Out in the wilds it rises, away from any town, and close to your level.
   g._autoCanBeat = () => true;    // the level shortlist can use every non-story boss
   const wb = tryAt(wild.x, wild.y);
@@ -5524,9 +5528,13 @@ test('auto battle walks a strong player past weak monsters to ones of their leve
   assert.ok(p.isMoving && p.path.length > 10, 'walking a long route');
   assert.ok(!(p.action?.type === 'attack' && g._autoIsWeak(p.action.npc)), 'not attacking a weak monster');
   // On the way it keeps walking rather than turning back to weak monsters...
+  // (The trip now rides the MRT to the right region first, so the stop can
+  // already have monsters of your level in reach: fighting one of those is
+  // the point of the trip. What must not happen is turning to a weak one.)
   const pathLen = p.path.length;
   tick();
-  assert.ok(p.path.length >= pathLen - 2 && g._autoTravel, 'the route is kept, not re-planned');
+  const fighting = p.action?.type === 'attack' ? p.action.npc : null;
+  assert.ok(fighting ? !g._autoIsWeak(fighting) : p.path.length >= pathLen - 2 && g._autoTravel, 'the route is kept, or a monster of your level is fought');
   // ...but a weak monster attacking you is still fought.
   const rat = g.spawnNpc('goblin', p.x + 1, p.y, { wander: 0 });
   rat.target = p;
