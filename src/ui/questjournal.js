@@ -14,6 +14,7 @@ import { whatNextHTML, wireWhatNext } from './whatnextui.js';
 import { linkHTML } from './links.js';
 import { districtArtwork } from '../data/districtVisuals.js';
 import { questReturnTask } from './taskreturn.js';
+import { patchParts } from './slotgrid.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const VIEWS = [
@@ -142,7 +143,7 @@ export function renderQuestJournal(ui, panel) {
     ${key('J')} or ${key('Shift+Q')} · ${main ? `Next step for <b>${esc(main.name)}</b>` : 'Next step for the first available quest. Set a main quest to choose.'}</p>` : '';
   const openBriefs = new Set([...panel.querySelectorAll('.journal-brief[open]')].map((el) => el.closest('[data-quest]').dataset.quest));
   const extrasOpen = panel.querySelector('.journal-extras')?.open;
-  const cards = inOrder.map(({ d, guide }) => questCard(game, d, id, guide, openBriefs.has(d.id))).join('');
+  const cards = inOrder.map(({ d, guide }) => questCard(game, d, id, guide, openBriefs.has(d.id)));
   const points = game.questPoints(), awards = game.achievements?.size || 0;
   // The summary banner: quests done (with a meter), quest points and awards.
   const stats = pictures(`<div class="journal-tally"><span class="jt-art" aria-hidden="true">${tabIconSVG('quests', 44)}</span>
@@ -151,16 +152,25 @@ export function renderQuestJournal(ui, panel) {
     <span class="jt-stats"><span>Quest points <b data-journal-points>${points}</b></span><span>Awards <b data-journal-awards>${awards}</b> / ${ACHIEVEMENTS.length}</span></span></div>`);
   const filters = VIEWS.map(([key, name]) => `<button type="button" data-journal-view="${key}" data-journal-focus="view-${key}" aria-pressed="${key === id}">
     ${name} <span>${lists[key].length}</span></button>`).join('');
-  const html = pictures(`${lists.active.length ? '' : advice}
-    <h3 class="journal-heading">${heading}</h3>${shortcut}${cards || `<p class="journal-empty">${empty}</p>`}
-    ${auto}
+  // The list in pieces (one per card), so a redraw swaps only the pieces
+  // that changed: a step ticking over on one quest used to rebuild every
+  // card, picture and button in the journal. Joined, they are the whole list.
+  const parts = [lists.active.length ? '' : advice, `
+    <h3 class="journal-heading">${heading}</h3>`, shortcut, ...(cards.length ? cards : [`<p class="journal-empty">${empty}</p>`]), `
+    ${auto}`, `
     <details class="journal-extras"${extrasOpen ? ' open' : ''}><summary data-journal-focus="activities"><span class="jp-row-ic" aria-hidden="true">${glyphArtHTML('ui-objective', '&#127919;', 28)}</span><span class="jp-row-label">Other goals and bounties</span>${game.worldEvents?.active ? ' <span class="q-chip active">Event live</span>' : ''}</summary>
-    ${lists.active.length ? advice : ''}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`);
+    ${lists.active.length ? advice : ''}${pathJournalHTML(ui)}${activitiesHTML(game)}</details>`].map(pictures);
+  const html = parts.join('');
+  // The "What next?" rows read the latest goals when tapped, so a row kept
+  // from an earlier draw (its text unchanged) runs today's goal, not a stale copy.
+  const liveGoals = ui._journalGoals ||= [];
+  liveGoals.splice(0, liveGoals.length, ...goals);
   // Keep the filter buttons mounted while counts change, including during a tap.
-  let content = panel.querySelector('.journal-content'), focusKey;
+  let content = panel.querySelector('.journal-content'), focusKey, fresh = null;
   if (!content) {
     panel.innerHTML = `${stats}<div class="journal-views" role="group" aria-label="Quest status">${filters}</div><div class="journal-content">${html}</div>`;
     content = panel.querySelector('.journal-content') || panel;
+    ui._journalParts = null;   // the next change makes every piece once
     for (const b of panel.querySelectorAll('[data-journal-view]')) b.addEventListener('click', () => {
       if (b.getAttribute('aria-pressed') === 'true') return;
       ui._journalView = b.dataset.journalView;
@@ -178,40 +188,52 @@ export function renderQuestJournal(ui, panel) {
       });
     }
   } else {
+    // Only what changed is written: an equal value written again still
+    // makes the browser restyle that part of the panel.
     const tally = panel.querySelector('.journal-tally');
-    tally.querySelector('[data-journal-done]').textContent = done;
-    tally.querySelector('[data-journal-points]').textContent = points;
-    const aw = tally.querySelector('[data-journal-awards]');
-    if (aw) aw.textContent = awards;
-    tally.querySelector('progress').value = done;
+    const put = (el, value) => { if (el && el.textContent !== String(value)) el.textContent = value; };
+    put(tally.querySelector('[data-journal-done]'), done);
+    put(tally.querySelector('[data-journal-points]'), points);
+    put(tally.querySelector('[data-journal-awards]'), awards);
+    const meter = tally.querySelector('progress');
+    if (meter.value !== done) meter.value = done;
     for (const b of panel.querySelectorAll('[data-journal-view]')) {
-      const view = b.dataset.journalView;
-      b.setAttribute('aria-pressed', String(view === id));
-      const count = b.querySelector('span'), value = String(lists[view].length);
-      if (count.textContent !== value) count.textContent = value;
+      const view = b.dataset.journalView, pressed = String(view === id);
+      if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed);
+      put(b.querySelector('span'), lists[view].length);
     }
     if (html === ui._journalHTML) return;
     const focused = content.ownerDocument.activeElement;
     focusKey = content.contains(focused) && focused?.dataset?.journalFocus;
-    content.innerHTML = html;
+    const doc = content.ownerDocument;
+    ({ kept: ui._journalParts, fresh } = patchParts(content, parts, ui._journalParts, (part) => {
+      const box = doc.createElement('div');
+      box.innerHTML = part;
+      return [...box.childNodes];
+    }));
   }
   ui._journalHTML = html;
-  for (const b of content.querySelectorAll('[data-main-quest]')) {
-    b.addEventListener('click', () => {
-      const id = b.dataset.mainQuest;
-      game.setPrimaryQuest(id === game.primaryQuestId ? null : id);
-    });
-  }
-  for (const b of content.querySelectorAll('.journal-card .q-go[data-quest]')) {
-    b.addEventListener('click', () => {
-      const task = questReturnTask(ui, b.closest('.journal-card'), b);
-      if (game.questTravel(b.dataset.quest) && task) ui.setSourceReturn?.(task);
-      ui.renderQuestPanel();
-    });
-  }
-  for (const b of content.querySelectorAll('.q-tp')) b.addEventListener('click', () => regionTeleport(game, b.dataset.tp));
-  content.querySelector('.q-auto')?.addEventListener('click', () => game.toggleAutoQuest());
-  wireEventsPanel(ui, content);
-  wireWhatNext(ui, content, goals);
+  // Listeners go on what was just made; a piece kept from the last draw has its own.
+  const wire = (root) => {
+    for (const b of root.querySelectorAll('[data-main-quest]')) {
+      b.addEventListener('click', () => {
+        const id = b.dataset.mainQuest;
+        game.setPrimaryQuest(id === game.primaryQuestId ? null : id);
+      });
+    }
+    for (const b of root.querySelectorAll('.journal-card .q-go[data-quest]')) {
+      b.addEventListener('click', () => {
+        const task = questReturnTask(ui, b.closest('.journal-card'), b);
+        if (game.questTravel(b.dataset.quest) && task) ui.setSourceReturn?.(task);
+        ui.renderQuestPanel();
+      });
+    }
+    for (const b of root.querySelectorAll('.q-tp')) b.addEventListener('click', () => regionTeleport(game, b.dataset.tp));
+    (root.matches?.('.q-auto') ? root : root.querySelector('.q-auto'))?.addEventListener('click', () => game.toggleAutoQuest());
+    wireEventsPanel(ui, root);
+    wireWhatNext(ui, root, liveGoals);
+  };
+  if (!fresh) wire(content);
+  else for (const { nodes } of fresh) for (const node of nodes) if (node.nodeType === 1) wire(node);
   if (focusKey) (content.querySelector(`[data-journal-focus="${focusKey}"]`) || panel.querySelector(`[data-journal-view="${id}"]`))?.focus({ preventScroll: true });
 }

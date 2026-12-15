@@ -706,7 +706,8 @@ export class UI {
     for (const event of ['inventory', 'skills']) this.bus.on(event, () => {
       this._soon('journalProgress', () => this.renderQuestPanel(), 700);
     });
-    onRedraw(this, 'bounties', () => { this.renderQuestPanel(); this._trackerSoon(); });
+    // A sweep that fells several bounty targets in one tick redraws the journal once (same frame).
+    this.bus.on('bounties', () => { this._coalesce('bounties', () => this.renderQuestPanel()); this._trackerSoon(); });
     onRedraw(this, 'worldevents', () => {
       renderEventHud(this);
       this._mapViewport?.refreshRoute?.();
@@ -2273,7 +2274,7 @@ export class UI {
           const group = row.dataset.group || row.dataset.slot;
           const words = (row.dataset.search || row.querySelector('.q-top')?.textContent || '').toLowerCase();
           const matches = (!filter || filter === group) && terms.every((word) => words.includes(word));
-          row.hidden = !matches;
+          if (row.hidden !== !matches) row.hidden = !matches;   // only a change: each redraw runs this over every card
           if (matches) { visible++; groups.add(group); }
         }
         for (const heading of list.querySelectorAll('[data-filter-heading]')) heading.hidden = active && !groups.has(heading.dataset.filterHeading);
@@ -2624,7 +2625,7 @@ export class UI {
       return;
     }
     cell._sig = sig;
-    let html = `<span class="icon">${itemIconSVG(s.id, 32)}</span>`;
+    let html = '';
     if (stack) {
       const lbl = stackLabel(s.qty);
       html += `<span class="qty ${lbl.cls}">${lbl.text}</span>`;
@@ -2632,7 +2633,18 @@ export class UI {
     if (up || rl) html += this._gearBadge(s.id);
     if (item.equip) html += glyphMark(this.game, s.id);
     if (s.q) html += this._qualityPip(s.q);
-    cell.innerHTML = html + gearMarkHTML(mark);
+    html += gearMarkHTML(mark);
+    // Same picture, new marks (a ▲ after a swap, a rank, a refine): keep the
+    // icon itself and redo only what sits on it, so its <img> is not made
+    // and decoded again for every gear piece each time you change gear.
+    const icon = itemIconSVG(s.id, 32), pic = cell.firstChild;
+    if (pic && cell._icon === icon && pic.className === 'icon') {
+      while (pic.nextSibling) pic.nextSibling.remove();
+      if (html) pic.insertAdjacentHTML('afterend', html);
+      return;
+    }
+    cell._icon = icon;
+    cell.innerHTML = `<span class="icon">${icon}</span>` + html;
   }
 
   _invDefault(i) {
@@ -6094,8 +6106,10 @@ export class UI {
     const owned = game.achievements;
     const cats = [...new Set(ACHIEVEMENTS.map((a) => a.cat))];
     const unlocked = Math.round(owned.size / (ACHIEVEMENTS.length || 1) * 100);
-    let html = `<div class="ach-head"><span>Unlocked: ${owned.size} / ${ACHIEVEMENTS.length}</span>`
+    const head = `<div class="ach-head"><span>Unlocked: ${owned.size} / ${ACHIEVEMENTS.length}</span>`
       + `<span class="ach-head-bar" aria-hidden="true"><i style="width:${unlocked}%"></i></span></div>`;
+    let html = head;
+    const cells = [];
     for (const cat of cats) {
       html += `<div class="ach-cat">${escapeHtml(cat)}</div><div class="ach-grid">`;
       for (const a of ACHIEVEMENTS.filter((x) => x.cat === cat)) {
@@ -6105,25 +6119,50 @@ export class UI {
         // "12/25"-style progress also fills a thin bar along the card's foot.
         const m = /^\s*([\d,]+)\s*\/\s*([\d,]+)/.exec(prog);
         const frac = m ? Math.min(1, Number(m[1].replace(/,/g, '')) / (Number(m[2].replace(/,/g, '')) || 1)) : 0;
-        html += `<div class="ach-cell ${done ? 'done' : 'locked'}" data-achievement="${escapeHtml(a.id)}" title="${escapeHtml(a.desc)}">` +
+        const cell = `<div class="ach-cell ${done ? 'done' : 'locked'}" data-achievement="${escapeHtml(a.id)}" title="${escapeHtml(a.desc)}">` +
           `<div class="ach-top"><b>${escapeHtml(a.name)}</b>` +
           (done ? '<span class="ach-tick">&#10003;</span>' : (prog ? `<span class="ach-prog">${escapeHtml(prog)}</span>` : '')) + '</div>' +
           `<span class="ach-desc">${escapeHtml(a.desc)}</span>` +
           `<span class="ach-reward">&#9733; ${shortNumber(rewardFor(a.id))}</span>` +
           (!done && m ? `<span class="ach-bar"><i style="width:${Math.round(frac * 100)}%"></i></span>` : '') +
           `</div>`;
+        cells.push(cell);
+        html += cell;
       }
       html += '</div>';
+    }
+    const ids = MONSTER_IDS.length + BOSS_IDS.length;
+    const seen = [...MONSTER_IDS, ...BOSS_IDS].filter((id) => (game.kills[id] || 0) > 0).length;
+    const codex = `${playIconHTML('ui-monster-journal', 20)} Open Monster Codex (${seen}/${ids})`;
+    // Once drawn, only the cards that changed (an award won, a count gone up)
+    // and the counts are swapped: every new collection entry rebuilt the
+    // whole wall of cards, and the Journal paid for it when it next opened.
+    const kept = this._achKept;
+    if (kept?.panel === panel && kept.codex.parentNode === panel && kept.cells.length === cells.length) {
+      const swap = (old, markup) => {
+        if (old.html === markup) return old;
+        const box = document.createElement('div');
+        box.innerHTML = markup;
+        const el = box.firstElementChild;
+        old.el.replaceWith(el);
+        return { html: markup, el };
+      };
+      kept.head = swap(kept.head, head);
+      kept.cells = kept.cells.map((old, i) => swap(old, cells[i]));
+      if (kept.codexHTML !== codex) kept.codex.innerHTML = kept.codexHTML = codex;
+      addCollectionButton(this, panel);   // its count, in place
+      return;
     }
     panel.innerHTML = html;
     const btn = document.createElement('button');
     btn.className = 'bestiary-open';
-    const ids = MONSTER_IDS.length + BOSS_IDS.length;
-    const seen = [...MONSTER_IDS, ...BOSS_IDS].filter((id) => (game.kills[id] || 0) > 0).length;
-    btn.innerHTML = `${playIconHTML('ui-monster-journal', 20)} Open Monster Codex (${seen}/${ids})`;
+    btn.innerHTML = codex;
     btn.addEventListener('click', () => this.openBestiary());
     panel.insertBefore(btn, panel.firstChild);
     addCollectionButton(this, panel);   // the Collection log and pets (collectionui.js)
+    const drawn = panel.querySelectorAll?.('.ach-cell') || [], headEl = panel.querySelector?.('.ach-head');
+    this._achKept = headEl && drawn.length === cells.length ? { panel, codex: btn, codexHTML: codex,
+      head: { html: head, el: headEl }, cells: cells.map((markup, i) => ({ html: markup, el: drawn[i] })) } : null;
     const records = document.createElement('button');
     records.type = 'button'; records.className = 'bestiary-open collection-open';
     records.innerHTML = `${playIconHTML('ui-report', 20)} Personal records`;

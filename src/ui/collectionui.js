@@ -112,9 +112,15 @@ export function addCollectionButton(ui, panel) {
   // Keep its count fresh as things are collected (the tab redraws when it's due).
   if (!ui._clBus) { ui._clBus = true; ui.game.bus.on('collection', () => ui._soon?.('achievements', () => ui.renderAchievementPanel())); }
   const t = ui.game.collection.totals();
-  const btn = document.createElement('button');
-  btn.className = 'bestiary-open collection-open';
-  btn.innerHTML = `${playIconHTML('ui-collection_log', 20)} Open Collection log (${t.got}/${t.total})`;
-  btn.addEventListener('click', () => openCollection(ui));
-  panel.insertBefore(btn, panel.firstChild?.nextSibling || null);
+  const label = `${playIconHTML('ui-collection_log', 20)} Open Collection log (${t.got}/${t.total})`;
+  // A redraw that kept the Awards cards keeps this button too: only its count
+  // changes. A rebuilt tab (the old button gone with it) gets a new one.
+  let btn = ui._clButton;
+  if (btn?.parentNode !== panel) {
+    btn = ui._clButton = document.createElement('button');
+    btn.className = 'bestiary-open collection-open';
+    btn.addEventListener('click', () => openCollection(ui));
+    panel.insertBefore(btn, panel.firstChild?.nextSibling || null);
+  }
+  if (btn._label !== label) btn.innerHTML = btn._label = label;
 }

@@ -2,7 +2,7 @@
 // swaps only the slots that changed instead of rebuilding hundreds of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bagPositions, deferSlotArt, keyedSlots, placeSlots, rememberViewportRows, showViewportRows } from '../src/ui/slotgrid.js';
+import { bagPositions, deferSlotArt, keyedSlots, patchParts, placeSlots, rememberViewportRows, showViewportRows } from '../src/ui/slotgrid.js';
 
 test('a long Bag keeps only the requested range and the buttons needed for focus and a press', () => {
   const slots = Array.from({ length: 2000 }, (_, i) => ({ id: String(i) }));
@@ -18,6 +18,7 @@ test('a long Bag keeps only the requested range and the buttons needed for focus
 // Just enough of a DOM element for the grid: children in order, with moves counted.
 class Node_ {
   constructor(name) { this.name = name; this.parent = null; }
+  get parentNode() { return this.parent; }
   get nextSibling() { const k = this.parent?.kids; return k ? k[k.indexOf(this) + 1] || null : null; }
   remove() { if (this.parent) { this.parent.kids.splice(this.parent.kids.indexOf(this), 1); this.parent.moves++; this.parent = null; } }
 }
@@ -114,4 +115,65 @@ test('large lists hydrate artwork near the viewport and on focus, keeping all ro
   assert.equal(watching.size, 50, 'Back observes the exact restored row shells again');
   notify([{ target: rows[24], isIntersecting: true }]);
   assert.deepEqual([...painted], [rows[24]], 'the restored viewport paints without requiring a click or focus');
+});
+
+test('a list drawn in markup pieces makes again only the pieces that changed, in order', () => {
+  const box = new Grid();
+  let made = [];
+  const make = (html) => { made.push(html); return [new Node_(html)]; };
+  let { kept, fresh } = patchParts(box, ['head', '', 'card-a', 'card-b', 'foot'], null, make);
+  assert.equal(box.names(), 'head,card-a,card-b,foot', 'an empty piece makes nothing');
+  assert.equal(fresh.length, 4);
+  made = []; box.moves = 0;
+  ({ kept, fresh } = patchParts(box, ['head', 'card-a', 'card-b', 'foot'], kept, make));
+  assert.deepEqual(made, [], 'an unchanged journal makes nothing');
+  assert.equal(fresh.length, 0);
+  assert.equal(box.moves, 0, 'and moves nothing');
+  const cardA = box.kids[1];
+  ({ kept, fresh } = patchParts(box, ['head', 'card-a', 'card-b 2/5', 'card-c', 'foot'], kept, make));
+  assert.deepEqual(made, ['card-b 2/5', 'card-c'], 'only the changed and new cards are made');
+  assert.deepEqual(fresh.map((p) => p.html), ['card-b 2/5', 'card-c'], 'and only they are handed back to wire up');
+  assert.equal(box.names(), 'head,card-a,card-b 2/5,card-c,foot');
+  assert.equal(box.kids[1], cardA, 'a kept card is the very same node');
+  // A piece taken out from elsewhere is made again rather than trusted.
+  box.kids[0].remove();
+  made = [];
+  ({ kept } = patchParts(box, ['head', 'card-a', 'card-b 2/5', 'card-c', 'foot'], kept, make));
+  assert.deepEqual(made, ['head']);
+  assert.equal(box.names(), 'head,card-a,card-b 2/5,card-c,foot');
+});
+
+test('rows whose tab is hidden keep their artwork; scrolled out of view they let it go', (t) => {
+  const watching = new Set(), ownerDocument = { activeElement: null }, scope = {};
+  let notify;
+  const root = { ownerDocument, contains: (node) => node === scope, addEventListener() {} };
+  const Intersection = globalThis.IntersectionObserver, Mutation = globalThis.MutationObserver;
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { notify = callback; }
+    observe(row) { watching.add(row); }
+    unobserve(row) { watching.delete(row); }
+  };
+  globalThis.MutationObserver = class { observe() {} };
+  t.after(() => {
+    if (Intersection) globalThis.IntersectionObserver = Intersection; else delete globalThis.IntersectionObserver;
+    if (Mutation) globalThis.MutationObserver = Mutation; else delete globalThis.MutationObserver;
+  });
+  const painted = new Set();
+  let calls = 0;
+  const rows = Array.from({ length: 30 }, (_, index) => ({ index }));
+  for (const row of rows) deferSlotArt(row, (show) => { calls++; if (show) painted.add(row); else painted.delete(row); });
+  showViewportRows(root, scope, rows);
+  assert.equal(watching.size, 30);
+  const box = (size) => ({ width: size, height: size });
+  notify(rows.slice(0, 12).map((target) => ({ target, isIntersecting: true, boundingClientRect: box(52) })));
+  assert.equal(painted.size, 12);
+  calls = 0;
+  // Another tab is chosen (or the panel folds): no row is drawn, each reports an empty box.
+  notify(rows.map((target) => ({ target, isIntersecting: false, boundingClientRect: box(0) })));
+  assert.equal(calls, 0, 'nothing is emptied while the tab is away, so nothing is rebuilt on its return');
+  assert.equal(painted.size, 12);
+  // Scrolled out of view, a row still has a real box and lets its artwork go.
+  notify([{ target: rows[0], isIntersecting: false, boundingClientRect: box(52) }]);
+  assert.ok(!painted.has(rows[0]));
+  assert.equal(painted.size, 11);
 });
