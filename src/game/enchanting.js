@@ -50,6 +50,7 @@ import {
 } from '../data/enchanting.js';
 import { gainFaith } from './blessings.js';
 import { staggerFoe, expireDamageStacks } from './combat.js';
+import { placementStep } from './bakedPlacements.js';
 
 let roll = mulberry32((Date.now() ^ 0x5e1c4a77) >>> 0);
 /** Swap the generator (tests and the balance harness). */
@@ -104,8 +105,9 @@ export function findCircle(world, home, anchor, npcs = []) {
 export function placeEnchantCircles(game) {
   const w = game.world, out = [];
   if (!w?.addObject) return out;
+  const step = placementStep(w, 'enchantCircles');   // a prepared island knows the spots (bakedPlacements.js)
   for (const a of CIRCLE_ANCHORS) {
-    const at = findCircle(w, game.home, a, game.npcs || []);
+    const at = step.pick(() => findCircle(w, game.home, a, game.npcs || []));
     if (!at) continue;
     for (const [objId, dx, dy] of CIRCLE) w.addObject(objId, at.x + dx, at.y + dy);
     out.push({ name: a.name, zone: a.zone, ...at });

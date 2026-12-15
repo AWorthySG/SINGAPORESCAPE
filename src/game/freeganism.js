@@ -1,20 +1,31 @@
 import { RECLAIM_SITES } from '../data/freeganism.js';
 import { TERRAIN } from '../data/world.js';
 import { districtSceneryTiles } from '../render/districtscenery.js';
+import { placementStep } from './bakedPlacements.js';
 
 const SIDES = [[0, 1], [1, 0], [-1, 0], [0, -1]];
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 // Use the same flood fills as the other training sites. These shared racks
 // never block a tile, so a placement cannot break access to an earlier site.
-export function installReclaimSites({ world, foodCounters, npcs }, { safeReach, reach, danger }) {
+export function installReclaimSites({ world, foodCounters, npcs }, approaches) {
+  // A prepared island already knows each rack's tile (bakedPlacements.js).
+  const step = placementStep(world, 'reclaimSites');
   const placed = [];
-  const reserved = new Set([
-    world.spawnPoint, world.respawnPoint, ...world.stations, ...districtSceneryTiles(world),
-    ...world.ferryLinks.flatMap(({ from, to }) => [from, to]),
-    ...npcs.map((n) => ({ x: n.spawnX, y: n.spawnY })),
-  ].filter(Boolean).map(({ x, y }) => world.idx(x, y)));
+  let reserved;
   for (const site of RECLAIM_SITES) for (const [ax, ay] of site.sites) {
+    const best = step.pick(() => findRack(site, ax, ay));
+    if (best) placed.push(world.addObject(site.objId, best.x, best.y, { wasWalkable: true }));
+  }
+  return placed;
+
+  function findRack(site, ax, ay) {
+    const { safeReach, reach, danger } = approaches;
+    reserved ||= new Set([
+      world.spawnPoint, world.respawnPoint, ...world.stations, ...districtSceneryTiles(world),
+      ...world.ferryLinks.flatMap(({ from, to }) => [from, to]),
+      ...npcs.map((n) => ({ x: n.spawnX, y: n.spawnY })),
+    ].filter(Boolean).map(({ x, y }) => world.idx(x, y)));
     const anchor = world.authoredTile({ x: ax, y: ay });
     const zone = world.zoneAt(anchor.x, anchor.y);
     // Community trays are distinct from shops and follow each branch if it
@@ -47,7 +58,6 @@ export function installReclaimSites({ world, foodCounters, npcs }, { safeReach, 
       score += neighbours * 5 + (sides < 2 ? 8 : 0);
       if (score < cost) { best = tile; cost = score; }
     }
-    if (best) placed.push(world.addObject(site.objId, best.x, best.y, { wasWalkable: true }));
+    return best;
   }
-  return placed;
 }

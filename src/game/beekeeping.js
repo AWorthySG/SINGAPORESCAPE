@@ -26,6 +26,7 @@ import { awardStewardship } from './culling.js';
 import { HOME_W, HOME_H } from './home.js';
 import { TICK_MS } from '../config.js';
 import { chebyshev, randInt } from '../core/utils.js';
+import { placementStep } from './bakedPlacements.js';
 
 const COLS = 3, ROWS = 2;              // an apiary's hives: three across, two deep...
 const PATCH_W = 2 * COLS - 1, PATCH_H = 2 * ROWS - 1;   // ...a free tile between each
@@ -76,6 +77,7 @@ export class Beekeeping {
   _place() {
     const w = this.game.world;
     if (!w?.addObject) return;
+    const step = placementStep(w, 'apiaries');   // a prepared island knows the spots (bakedPlacements.js)
     for (const a of APIARIES) {
       const st = w.station?.(a.station);
       if (!st) continue;
@@ -84,7 +86,7 @@ export class Beekeeping {
       // Inside its station's region; one with a spot of its own, inside the
       // anchor's region (or on ground no region claims, as the anchor is).
       const zone = a.offset.spot ? w.zoneAt?.(anchor.x, anchor.y)?.name ?? '' : w.zoneAt?.(st.x, st.y)?.name || a.region;
-      const at = findApiarySpot(w, anchor, zone, this.game.home?.origin, !!a.offset.tight);
+      const at = step.pick(() => findApiarySpot(w, anchor, zone, this.game.home?.origin, !!a.offset.tight));
       if (!at) continue;
       const hives = [];
       for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {

@@ -14,10 +14,10 @@ export function warmIsland() {
   }).catch(() => null);
 }
 
-export async function launchIsland() {
-  if (!pending) return null;
-  const json = await Promise.race([pending, new Promise(r => setTimeout(r, 90, null))]);
-  if (!json) return null;
+/** The island in a prepared JSON file (tools/prepare-island.mjs writes it):
+ *  its terrain back from runs, and its seeded placements (bakedPlacements.js)
+ *  as they were recorded. Null when the file doesn't hold a whole map. */
+export function readIsland(json) {
   const { runs, ...island } = JSON.parse(json);
   const terrain = new Uint8Array(island.width * island.height);
   let offset = 0;
@@ -28,4 +28,11 @@ export async function launchIsland() {
   if (offset !== terrain.length) return null;
   island.terrain = terrain;
   return island;
+}
+
+export async function launchIsland() {
+  if (!pending) return null;
+  const json = await Promise.race([pending, new Promise(r => setTimeout(r, 90, null))]);
+  if (!json) return null;
+  return readIsland(json);
 }

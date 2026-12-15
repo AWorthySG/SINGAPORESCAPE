@@ -22,6 +22,7 @@ import { canInhabit, waterRange } from './habitats.js';
 import * as QC from './questchoices.js';   // the Good / Evil choice at a line's climax
 import { TEMASEK_QUEST, setTemasekCargo, temasekCargoStep } from './sealCargo.js';
 import { RIFT_OUTPOST_ESME, riftLampsActive, riftOutpostAction, riftOutpostDialogue } from './riftoutpost.js';
+import { placementStep } from './bakedPlacements.js';
 
 export const LINE_BY_ID = Object.fromEntries(QUEST_LINES.map((l) => [l.id, l]));
 export const isRegionQuest = (id) => !!LINE_BY_ID[id];
@@ -44,11 +45,27 @@ export const REGION_AUTO_ACTIONS = Object.fromEntries(QUEST_LINES.map((l) => [l.
 /** Stand each giver on the free tile nearest its spot, inside its region. */
 export function placeRegionGivers(game) {
   const w = game.world;
-  const taken = new Set(game.npcs.map((n) => n.x * 4096 + n.y));
+  // A prepared island already knows each giver's spot, or who stands there
+  // already: [roster index] (bakedPlacements.js).
+  const step = placementStep(w, 'regionGivers');
+  let taken;
   game._rqGivers = {};
   for (const [id, g] of Object.entries(REGION_GIVERS)) {
-    const placed = game.npcs.find((n) => n.npcId === id);
-    if (placed) { game._rqGivers[id] = placed; continue; }
+    const found = step.pick(() => findGiverSpot(id, g));
+    if (Array.isArray(found)) { game._rqGivers[id] = game.npcs[found[0]]; continue; }
+    if (!found) continue;
+    const spot = found;
+    // Givers stand still, so their idle timers needn't be random: leaving the
+    // random stream untouched keeps every other spawn rolling as it did before.
+    const roll = Math.random;
+    Math.random = () => 0.5;
+    try { game._rqGivers[id] = game.spawnNpc(id, spot.x, spot.y, { wander: 0 }); } finally { Math.random = roll; }
+  }
+
+  function findGiverSpot(id, g) {
+    const placed = game.npcs.findIndex((n) => n.npcId === id);
+    if (placed >= 0) return [placed];
+    taken ||= new Set(game.npcs.map((n) => n.x * 4096 + n.y));
     const region = LINE_BY_GIVER[id]?.region;
     const authored = { x: g.at[0], y: g.at[1] };
     const center = w.authoredTile?.(authored) ?? authored;
@@ -62,13 +79,8 @@ export function placeRegionGivers(game) {
         spot = { x, y };
       }
     }
-    if (!spot) continue;
-    taken.add(spot.x * 4096 + spot.y);
-    // Givers stand still, so their idle timers needn't be random: leaving the
-    // random stream untouched keeps every other spawn rolling as it did before.
-    const roll = Math.random;
-    Math.random = () => 0.5;
-    try { game._rqGivers[id] = game.spawnNpc(id, spot.x, spot.y, { wander: 0 }); } finally { Math.random = roll; }
+    if (spot) taken.add(spot.x * 4096 + spot.y);
+    return spot;
   }
 }
 

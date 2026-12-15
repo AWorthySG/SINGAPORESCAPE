@@ -135,10 +135,42 @@ function protectedApproaches(world) {
   };
 }
 
+// Move a spawn and its monster to their new ground (and calm it there when
+// the ground is a protected approach), the same whether the tile was just
+// searched for or comes from a prepared island.
+function moveToHabitat(s, npc, x, y, guarded) {
+  if (guarded) {
+    // Keep the species' original alignment and bounty eligibility.
+    s.opts = { ...s.opts, aggressive: false, tamed: true, habitatOnly: !s.opts };
+    npc._spawnOpts = s.opts;
+    npc.def = { ...npc.def, aggressive: false, aggroRange: 0 };
+    if (npc._normalMonsterBase) npc._normalMonsterBase = { ...npc._normalMonsterBase, aggressive: false, aggroRange: 0 };
+  }
+  npc.x = npc.tx = npc.spawnX = s.x = x;
+  npc.y = npc.ty = npc.spawnY = s.y = y;
+}
+
 // The field encounter pass has already flood-filled from the player, MRT and
 // ferry landings, accounting for cliffs, towns, objects and the training sites.
-export function settleHabitats(game, { pools, reachable, taken, protectedGround, beginnerGround }) {
+// `step` (bakedPlacements.js, the field encounters' step) records or replays
+// which spawns move and where; replaying needs none of the search's set-up.
+export function settleHabitats(game, setup, step) {
   const { world } = game, { width: w, mapHeight: h, terrain, spawnPoint: start } = world;
+  if (step?.replaying) {
+    // canInhabit and nearWater keep reading these maps afterwards: make them
+    // from the world as it stands now, as the search would have.
+    waterDistances(world);
+    naturalCover(world);
+    const order = step.pick() || [];
+    for (let k = 0; k < order.length; k += 2) {
+      const to = step.pick();
+      if (to === null) continue;
+      const tile = to >> 1;
+      moveToHabitat(world.npcSpawns[order[k]], game.npcs[order[k + 1]], tile % w, Math.floor(tile / w), !!(to & 1));
+    }
+    return;
+  }
+  const { pools, reachable, taken, protectedGround, beginnerGround } = setup;
   const distance = waterDistances(world), cover = naturalCover(world);
   const protectedAt = protectedApproaches(world);
   const homes = new Map();
@@ -148,12 +180,12 @@ export function settleHabitats(game, { pools, reachable, taken, protectedGround,
       lairs.fill(1, j * w + Math.max(0, x - 7), j * w + Math.min(w, x + 8));
     }
   }
-  for (const n of game.npcs) {
+  game.npcs.forEach((n, k) => {
     const i = world.idx(n.spawnX, n.spawnY);
     taken[i] = 1;
     if (n.def.boss) reserveLair(n.spawnX, n.spawnY);
-    if (n.def.attackable) homes.set(i, n);
-  }
+    if (n.def.attackable) homes.set(i, k);
+  });
 
   // Index only the combinations a misplaced animal actually needs.
   const candidates = new Map();
@@ -168,18 +200,19 @@ export function settleHabitats(game, { pools, reachable, taken, protectedGround,
   }
 
   const moves = [];
-  for (const s of world.npcSpawns) {
-    const i = world.idx(s.x, s.y), npc = homes.get(i);
-    if (!npc || npc.npcId !== s.npcId || npc.def.fixed) continue;
+  world.npcSpawns.forEach((s, spawn) => {
+    const i = world.idx(s.x, s.y), roster = homes.get(i), npc = game.npcs[roster];
+    if (!npc || npc.npcId !== s.npcId || npc.def.fixed) return;
     const kind = habitatOf(s.npcId), zone = world.zoneAt(s.x, s.y);
-    if (!kind || !zone || (reachable[i] && fits(kind, terrain[i], zone, distance[i], s.x, s.y, cover[i]))) continue;
+    if (!kind || !zone || (reachable[i] && fits(kind, terrain[i], zone, distance[i], s.x, s.y, cover[i]))) return;
     // Preserve the scripted training pens and town encounters.
-    if (!WATER_RANGE[kind] && (s.opts?.statMul || zone.name === 'Kampong Glam' || zone.name === 'Chinatown')) continue;
+    if (!WATER_RANGE[kind] && (s.opts?.statMul || zone.name === 'Kampong Glam' || zone.name === 'Chinatown')) return;
     const priority = npc.def.boss ? 0 : npc.def.fieldParent ? 1 : npc.def.zone === zone.name ? 2 : 3;
-    moves.push({ s, npc, kind, zone, priority });
-  }
+    moves.push({ s, npc, kind, zone, priority, spawn, roster });
+  });
   // Give lairs and the one-per-district field forms first choice of shoreline.
   moves.sort((a, b) => a.priority - b.priority || (WATER_RANGE[a.kind] || 10) - (WATER_RANGE[b.kind] || 10));
+  step?.pick(() => moves.flatMap(({ spawn, roster }) => [spawn, roster]));
   for (const { s, npc, kind, zone } of moves) {
     const def = NPCS[s.npcId], r = spawnReach(s);
     let best = null, score = Infinity;
@@ -232,18 +265,11 @@ export function settleHabitats(game, { pools, reachable, taken, protectedGround,
         }
       }
     }
+    step?.pick(() => best ? (world.idx(best.x, best.y) << 1) + (best.guarded ? 1 : 0) : null);
     if (!best) continue;
     const { x, y, guarded } = best;
-    if (guarded) {
-      // Keep the species' original alignment and bounty eligibility.
-      s.opts = { ...s.opts, aggressive: false, tamed: true, habitatOnly: !s.opts };
-      npc._spawnOpts = s.opts;
-      npc.def = { ...npc.def, aggressive: false, aggroRange: 0 };
-      if (npc._normalMonsterBase) npc._normalMonsterBase = { ...npc._normalMonsterBase, aggressive: false, aggroRange: 0 };
-    }
     if (def.boss) reserveLair(x, y);
     taken[world.idx(x, y)] = 1;
-    npc.x = npc.tx = npc.spawnX = s.x = x;
-    npc.y = npc.ty = npc.spawnY = s.y = y;
+    moveToHabitat(s, npc, x, y, guarded);
   }
 }

@@ -161,9 +161,13 @@ export function buildSite({ out = join(ROOT, '_site'), assets = true, log = cons
 
   let island = null;
   if (assets) {
-    const run = spawnSync(process.execPath, ['tools/prepare-island.mjs', out], { cwd: ROOT, encoding: 'utf8' });
-    if (run.status === 0) island = JSON.parse(run.stdout);
-    else log('Keeping the built-in island generator: ' + (run.stderr || run.error));
+    // The arranged island and its seeded placements (prepare-island.mjs), made
+    // from this code: a device replays them instead of searching the map.
+    const run = spawnSync(process.execPath, ['tools/prepare-island.mjs', out], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+    if (run.status === 0) {
+      island = JSON.parse(run.stdout);
+      if (run.stderr.trim()) log(run.stderr.trim());
+    } else log('Keeping the built-in island generator: ' + (run.stderr || run.error));
   }
   // 1. JavaScript: one entry, split only where the source already loads lazily.
   const meta = join(out, '.esbuild-meta.json');

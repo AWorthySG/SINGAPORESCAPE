@@ -5,6 +5,7 @@ import { TERRAIN } from '../data/world.js';
 import { EDGE } from './relief.js';
 import { HOME_W, HOME_H } from './home.js';
 import { districtSceneryTiles } from '../render/districtscenery.js';
+import { placementStep } from './bakedPlacements.js';
 
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const SOIL = [TERRAIN.GRASS, TERRAIN.DARKGRASS];
@@ -32,14 +33,17 @@ function distance(a, b) {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 }
 
-export function installTrainingSites(game) {
-  const { world, npcs } = game;
-  const { width, mapHeight, cliffEdges, baseBlocked } = world;
-  const tile = (x, y) => world.idx(x, y);
+// The ground reachable from the spawn, stations and ferries, the ground in
+// some monster's reach, and what is reachable avoiding it. (`kept`: the walls
+// and spawns as this step found them, for lateFloodFills.)
+function floodFills(world, kept = null) {
+  const { width, mapHeight, cliffEdges } = world;
+  const baseBlocked = kept ? kept.baseBlocked : world.baseBlocked, npcSpawns = kept ? kept.npcSpawns : world.npcSpawns;
+  const blocked = (x, y) => (kept ? !world.inBounds(x, y) || baseBlocked[world.idx(x, y)] === 1 : world.isBlocked(x, y));
   const walk = (i) => !baseBlocked[i];
   const origins = [world.spawnPoint, world.respawnPoint, ...world.stations,
     ...world.ferryLinks.flatMap(({ from, to }) => [from, to])].filter(Boolean);
-  const starts = origins.flatMap(({ x, y }) => world.isBlocked(x, y)
+  const starts = origins.flatMap(({ x, y }) => blocked(x, y)
     ? SIDES.map(([dx, dy]) => ({ x: x + dx, y: y + dy })).filter((p) => world.inBounds(p.x, p.y))
     : [{ x, y }]);
   const step = cliffEdges && ((from, to) => {
@@ -48,11 +52,42 @@ export function installTrainingSites(game) {
     return !(cliffEdges[from] & side);
   });
   const reach = reachableFrom(width, mapHeight, starts, walk, step);
-  const danger = spawnDanger(width, mapHeight, world.npcSpawns);
+  const danger = spawnDanger(width, mapHeight, npcSpawns);
   // Ground you can walk to from transport without coming into a monster's
   // reach. A new node stands outside that reach with a step of this ground
   // beside it, as every other permanent node does (gatheringLayout.js).
   const safeReach = reachableFrom(width, mapHeight, starts, (i) => walk(i) && !danger[i], step);
+  return { origins, walk, reach, danger, safeReach };
+}
+
+/** Replayed from a prepared island, installTrainingSites makes no flood fills.
+ *  The later spacing steps are replayed too; one that has to search anyway
+ *  (bakedPlacements.js) gets them made, once, from the walls and spawns kept
+ *  as they were when this step began, so it finds what a full search would. */
+function lateFloodFills(world) {
+  const kept = { baseBlocked: world.baseBlocked.slice(), npcSpawns: world.npcSpawns.map((s) => ({ ...s })) };
+  let fills = null;
+  const get = () => (fills ||= floodFills(world, kept));
+  return { get reach() { return get().reach; }, get safeReach() { return get().safeReach; }, get danger() { return get().danger; } };
+}
+
+export function installTrainingSites(game) {
+  const { world, npcs } = game;
+  const { width, mapHeight, cliffEdges } = world;
+  const tile = (x, y) => world.idx(x, y);
+  // A prepared island replays the moves and nodes below (bakedPlacements.js).
+  // The steps that read this one's flood fills are replayed with it, so none is made.
+  const plan = placementStep(world, 'trainingSites');
+  if (plan.replaying) {
+    const fills = lateFloodFills(world);
+    for (const [k, to] of plan.pick() || []) world.moveGatheringNode(world.objects[k], to % width, Math.floor(to / width));
+    for (let n = 0; n < SITES.length; n++) {
+      for (const [id, to] of plan.pick() || []) world.addObject(id, to % width, Math.floor(to / width), { wasWalkable: OBJECTS[id].blocking });
+    }
+    moveEncountersOff(game, null, null, plan);
+    return fills;
+  }
+  const { origins, walk, reach, danger, safeReach } = floodFills(world);
   const safeSide = (x, y) => SIDES.some(([dx, dy]) => world.inBounds(x + dx, y + dy) && safeReach[tile(x + dx, y + dy)]);
   // (The viewpoints' painted accents too: a node on one would hide it.)
   const reserved = new Set([...origins, ...npcs.map((n) => ({ x: n.spawnX, y: n.spawnY })), ...districtSceneryTiles(world)]
@@ -91,20 +126,26 @@ export function installTrainingSites(game) {
 
   // Fish that have lost every dry approach go to the nearest usable bank in
   // the same region. Keep their original object and its work bookmark.
-  for (const obj of world.objects.filter((o) => o.def.type === 'fishing')) {
-    if (world.terrainAt(obj.x, obj.y) === TERRAIN.WATER && stand(obj.x, obj.y, false)) continue;
-    const zone = world.zoneAt(obj.x, obj.y);
-    if (!zone) continue;
-    let target = null, best = Infinity;
-    forEachTile([zone.x0, zone.y0, zone.x1, zone.y1], (x, y) => {
-      const at = { x, y }, d = distance(obj, at);
-      if (d >= best || !empty(x, y) || world.zoneAt(x, y) !== zone || world.terrainAt(x, y) !== TERRAIN.WATER
-        || !spaced(x, y, obj.def.skill) || !stand(x, y, false)) return;
-      target = at;
-      best = d;
-    });
-    if (target) world.moveGatheringNode(obj, target.x, target.y);
-  }
+  plan.pick(() => {
+    const moved = [];
+    for (const obj of world.objects.filter((o) => o.def.type === 'fishing')) {
+      if (world.terrainAt(obj.x, obj.y) === TERRAIN.WATER && stand(obj.x, obj.y, false)) continue;
+      const zone = world.zoneAt(obj.x, obj.y);
+      if (!zone) continue;
+      let target = null, best = Infinity;
+      forEachTile([zone.x0, zone.y0, zone.x1, zone.y1], (x, y) => {
+        const at = { x, y }, d = distance(obj, at);
+        if (d >= best || !empty(x, y) || world.zoneAt(x, y) !== zone || world.terrainAt(x, y) !== TERRAIN.WATER
+          || !spaced(x, y, obj.def.skill) || !stand(x, y, false)) return;
+        target = at;
+        best = d;
+      });
+      if (!target) continue;
+      world.moveGatheringNode(obj, target.x, target.y);
+      moved.push([world.objects.indexOf(obj), tile(target.x, target.y)]);
+    }
+    return moved;
+  });
 
   const placeAt = (id, { rect, region, anchor }, remaining, safeOnly) => {
     const [x0, y0, x1, y1] = rect;
@@ -121,24 +162,29 @@ export function installTrainingSites(game) {
     for (const { x, y } of places) {
       if (!fits(x, y, def, region)) continue;
       const node = world.addObject(id, x, y, { wasWalkable: def.blocking });
+      placed.push([id, tile(x, y)]);
       if (!safeOnly) unsafe.push(node);
       if (!--remaining) break;
     }
     return remaining;
   };
   const unsafe = [];
+  let placed;
   for (const site of SITES) {
     // Safe ground first, in the site's own area and then its extra bank (out
     // of every monster's reach, with a step of safe ground beside it); only
     // then, short of that, the nearest ground a monster can reach.
-    let remaining = DIG_SITE_SIZE;
-    const areas = [site, site.extraBank].filter(Boolean);
-    for (const safeOnly of [true, false]) {
-      for (const area of areas) if (remaining) remaining = placeAt(site.id, area, remaining, safeOnly);
-    }
+    plan.pick(() => {
+      placed = [];
+      let remaining = DIG_SITE_SIZE;
+      const areas = [site, site.extraBank].filter(Boolean);
+      for (const safeOnly of [true, false]) {
+        for (const area of areas) if (remaining) remaining = placeAt(site.id, area, remaining, safeOnly);
+      }
+      return placed;
+    });
   }
-  // (Only on the Singapore map, where gatheringLayout.js guards the other worksites too.)
-  if (unsafe.length && world.layout === 'singapore') moveEncountersOff(game, unsafe, safeReach);
+  moveEncountersOff(game, unsafe, safeReach, plan);
   // Reuse the connected land and protected route IDs for the final spacing pass.
   return { reach, safeReach, danger };
 }
@@ -149,7 +195,23 @@ export function installTrainingSites(game) {
  *  encounters off the other worksites. Each goes to the nearest ground in its
  *  region where every tile of its new reach was already within some other
  *  monster's reach, so no safe way anywhere else closes. Bosses stay put. */
-function moveEncountersOff(game, nodes, safe) {
+function moveEncountersOff(game, nodes, safe, plan) {
+  const { world } = game, w = world.width;
+  // (Only on the Singapore map, where gatheringLayout.js guards the other worksites too.)
+  plan.run(() => nodes.length && world.layout === 'singapore' ? searchEncountersOff(game, nodes, safe) : [],
+    (moved) => {
+      for (const [k, spawn, to] of moved || []) moveEncounter(world, spawn >= 0 && world.npcSpawns[spawn], game.npcs[k], to % w, Math.floor(to / w));
+    });
+}
+
+function moveEncounter(world, spawn, n, x, y) {
+  if (spawn) Object.assign(spawn, { x, y });
+  n.x = n.tx = n.spawnX = x;
+  n.y = n.ty = n.spawnY = y;
+}
+
+/** moveEncountersOff's search, moving each monster as it goes: [[roster, spawn, tile]]. */
+function searchEncountersOff(game, nodes, safe) {
   const { world } = game, w = world.width, h = world.mapHeight;
   const keep = new Set();
   for (const n of nodes) {
@@ -175,6 +237,7 @@ function moveEncountersOff(game, nodes, safe) {
     for (let i = end; i >= 0; i = from.get(i)) keep.add(i);
     if (end < 0) for (const [dx, dy] of SIDES) keep.add(world.idx(n.x + dx, n.y + dy));
   }
+  const roster = new Map(game.npcs.map((n, k) => [n, k]));
   const hostile = game.npcs.filter((n) => n.attackable && n.def?.aggressive && n.spawnY < h);
   const reachOf = (n) => (n.wander || 0) + Math.max(n.def.aggroRange || 4, n.def.boss ? 8 : 0) + 1;
   const square = (x, y, r, fn) => {
@@ -186,6 +249,7 @@ function moveEncountersOff(game, nodes, safe) {
   const count = new Uint16Array(w * h);
   for (const n of hostile) square(n.spawnX, n.spawnY, reachOf(n), (i) => { count[i]++; });
   const taken = new Set(game.npcs.map((n) => world.idx(n.spawnX, n.spawnY)));
+  const moves = [];
   for (const n of hostile) {
     const r = reachOf(n);
     if (n.def.boss || n.def.fixed || square(n.spawnX, n.spawnY, r, (i) => !keep.has(i))) continue;
@@ -205,12 +269,12 @@ function moveEncountersOff(game, nodes, safe) {
       square(n.spawnX, n.spawnY, r, (i) => { count[i]++; });
       continue;
     }
-    const spawn = world.npcSpawns.find((sp) => sp.npcId === n.npcId && sp.x === n.spawnX && sp.y === n.spawnY);
-    if (spawn) Object.assign(spawn, to);
+    const spawn = world.npcSpawns.findIndex((sp) => sp.npcId === n.npcId && sp.x === n.spawnX && sp.y === n.spawnY);
     taken.delete(world.idx(n.spawnX, n.spawnY));
     taken.add(world.idx(to.x, to.y));
-    n.x = n.tx = n.spawnX = to.x;
-    n.y = n.ty = n.spawnY = to.y;
+    moves.push([roster.get(n), spawn, world.idx(to.x, to.y)]);
+    moveEncounter(world, spawn >= 0 && world.npcSpawns[spawn], n, to.x, to.y);
     square(to.x, to.y, r, (i) => { count[i]++; });
   }
+  return moves;
 }

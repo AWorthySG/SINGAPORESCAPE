@@ -31,6 +31,7 @@ import { installTownResidents, spaceTownResidents } from './townResidents.js';
 import { installHomecoming } from './homecoming.js';
 import { installRegionalHunts } from './regionalHunts.js';
 import { installFieldEncounters } from './fieldEncounters.js';
+import { finishPlacements, recordPlacements, replayPlacements } from './bakedPlacements.js';
 import { canInhabit, nearWater, waterRange } from './habitats.js';
 import { compareGear, deltaText, gearRating, effectiveRating, meetsReq, weaponStyle } from './gear.js';
 import { planCarry, applyCarry, carryMessages, scoreAfterCarry } from './carry.js';
@@ -511,25 +512,59 @@ export const STALL_STUN_TICKS = 3;   // caught at a stall: stunned this long
 // Ticks you get to answer a Knowledge Strike before the boss's special lands (~7s).
 const KS_TICKS = 12;
 
+/** The seeded map's data as the World is built from it: the Endless Gate's
+ *  arena and the surveyed groves, minerals and fishing sites added to it.
+ *  tools/prepare-island.mjs publishes the Singapore island arranged already
+ *  (`arranged`), with its placement steps' answers (bakedPlacements.js). */
+export function arrangeWorldData(layout = 'legacy', island = null) {
+  const isGeographic = layout === 'singapore';
+  const data = isGeographic ? addArena(island || geographicWorld(buildWorld()), geographicTile) : addArena(buildWorld());
+  if (!isGeographic) arrangeMining(data, { portSites: PORT_SITES });
+  placeNewGroves(data);
+  placeNewMinerals(data);
+  placeNewFishingSites(data, TERRAIN.WATER);
+  return data;
+}
+
 export class Game {
   constructor(options = {}) {
     this.bus = new EventBus();
-    this._createWorld(options);
+    if (!options.deferWorld) this._createWorld(options);
   }
 
-  _createWorld({ layout = 'legacy', wildTrees = true, island = null } = {}) {
+  /** A Game whose world is built a slice at a time, awaiting `pause()` between
+   *  slices, so a phone's title screen keeps animating meanwhile (main.js).
+   *  The same world as `new Game(options)`, which builds it in one go (tests,
+   *  returnWorld.js). Nothing else may use the game until this resolves. */
+  static async create(options, pause) {
+    const game = new Game({ ...options, deferWorld: true });
+    const slices = game._worldSlices(options);
+    while (!slices.next().done) await pause();
+    return game;
+  }
+
+  _createWorld(options) {
+    const slices = this._worldSlices(options);
+    while (!slices.next().done) { /* every slice at once */ }
+  }
+
+  // The world build. Each `yield` is a point between steps where Game.create
+  // may let the browser draw a frame.
+  *_worldSlices({ layout = 'legacy', wildTrees = true, island = null, recordPlacements: record = false } = {}) {
     const isGeographic = layout === 'singapore';
-    const data = isGeographic ? addArena(island || geographicWorld(buildWorld()), geographicTile) : addArena(buildWorld());
-    if (!isGeographic) arrangeMining(data, { portSites: PORT_SITES });
-    placeNewGroves(data);
-    placeNewMinerals(data);
-    placeNewFishingSites(data, TERRAIN.WATER);
+    const data = isGeographic && island?.arranged ? island : arrangeWorldData(layout, island);
+    if (!island?.arranged) yield;   // (generating the map is a long slice of its own)
     this.world = new World(this.bus);
     this.world.build(data, isGeographic ? { forward: geographicTile, reverse: legacyTile } : undefined);
+    // The placement steps below replay the answers a prepared island carries
+    // (bakedPlacements.js; tools/prepare-island.mjs records them).
+    if (record) recordPlacements(this.world);
+    else if (isGeographic) replayPlacements(this.world, island?.placements);
     // Ground height comes from explicitly configured regions in relief.js.
     // The live Singapore terrain and wetland deck share ground level.
     if (isGeographic) this.world.setRelief(buildRelief(this.world));
     setActiveRelief(this.world.relief);
+    yield;
 
     this.skills = new Skills(this.bus, () => CLASS_BY_ID[this.jobClass]?.style === 'dance');
     Play.initPlay(this);   // Focus, Rested XP and the gravestone (playbalance.js)
@@ -554,6 +589,7 @@ export class Game {
       get: () => this._npcIndex.roster,
       set: (list) => this._npcIndex.setRoster(list),
     });
+    yield;
     this._placeMoralNpcs();
     RQ.placeRegionGivers(this);   // one quest giver per region (regionquests.js)
 
@@ -653,6 +689,7 @@ export class Game {
     this.tinkering = new Tinkering(this);   // Tinkering's benches and gadget wear (tinkering.js)
     this.enchanting = new Ench.Enchanting(this);   // Enchanting's circles, bound glyphs and charms (enchanting.js)
     placeIslandSites(this.world);
+    yield;
     this.hawker = new HawkerStall(this);   // your stall at the Marina Bay hawker centre: Hawkering (hawkerstall.js)
     this.orchids = new OrchidHouse(this);   // the orchid houses and their pots: Orchid Breeding (orchids.js)
     this.economy = new Economy(this);   // the coin purse: Pasar malam, landmarks, fortune teller (economy.js)
@@ -838,6 +875,7 @@ export class Game {
     this.saveSoon = false;        // set by key moments: save on the next tick
     this._savedTick = -Infinity;  // the tick doTick last requested an autosave
     this.starterGiven = false;
+    yield;
     installFieldSites(this);
     placeIslandTrades(this.world);
     // The town additions use free tiles after gathering and scenery generation.
@@ -846,34 +884,43 @@ export class Game {
     this.keeping = new KampongKeeping(this);
     this.songbirds = new Songbirds(this);
     installTownResidents(this);
+    yield;
     installRegionalHunts(this);
     installTownAnnexes(this);
     installTownResidents(this, true);
     moveRiverClayToBank(this.world);
     placeSupplementalIslandTrades(this.world);
+    yield;
     placeEmpyreanArchive(this.world);
     placeSupplementalLandSites(this.world, this.npcs);
     placeSupplementalWaterSites(this.world, TERRAIN.WATER);
     spaceGatheringNodes(this.world, this.npcs);
+    yield;
     // The training sites search wide for their ground, so they come after the
     // authored sites and keep their spacing from every one of them.
     const approaches = installTrainingSites(this);
+    yield;
     installFieldEncounters(this);
+    yield;
     // Natural trees fill the ground left by all the sites, including the
     // expanded towns and their relocated neighbours and patrols.
     if (isGeographic && wildTrees) growWildTrees(this);
+    yield;
     installTownMonuments(this);
     // Their tall sprites can reach the screen when their base tiles do not.
     this.townMonuments = this.world.objects.filter((o) => o.objId === 'shrine');
     spaceTownResidents(this);
     installHomecoming(this);
     placeSupplementalHunterSites(this.world, this.npcs);
+    yield;
     // Keep the seeded placements and all historical work coordinates stable.
     // Only retire duplicate spots after scenery and encounters have settled.
     assignFishingWaters(this.world, TERRAIN.WATER, approaches);
     compactGatheringNodes(this.world, approaches);
     this.foodCounters = installFoodCounters(this.world, this.npcs);
     this.reclaimSites = installReclaimSites(this, approaches);
+    // A recording to publish, or what was replayed (null when every step searched).
+    this.worldPlacements = finishPlacements(this.world);
   }
 
   // ---------------- Lifecycle ----------------

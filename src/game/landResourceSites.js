@@ -1,6 +1,7 @@
 import { keepsLane, spawnReach } from '../data/gatheringLayout.js';
 import { OBJECTS } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
+import { placementStep } from './bakedPlacements.js';
 
 const SITES = [
   { id: 'macritchie_ochre_banks', name: 'MacRitchie Ochre Banks', objId: 'ochre_clay_bank', region: 'MacRitchie Reservoir',
@@ -41,24 +42,28 @@ export const HUNTER_SITES = [
 // growth and residents so existing tiles and save coordinates are kept.
 export function placeSupplementalLandSites(world, npcs) {
   const { width, terrain } = world, at = (x, y) => world.idx(x, y);
-  const reserved = new Set();
-  for (const o of world.objects) {
-    for (const origin of [o.miningOrigin, o.gatheringOrigin]) {
-      if (origin) reserved.add(at(origin.x, origin.y));
+  // A prepared island already knows which surveyed tiles are usable
+  // (bakedPlacements.js), so what the survey reads is made only when it runs.
+  const step = placementStep(world, 'supplementalLandSites');
+  let reserved, danger, residents;
+  const prepare = () => {
+    reserved = new Set();
+    for (const o of world.objects) {
+      for (const origin of [o.miningOrigin, o.gatheringOrigin]) {
+        if (origin) reserved.add(at(origin.x, origin.y));
+      }
+      if (o.wild && o.wasWalkable) {
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) reserved.add(at(o.x + dx, o.y + dy));
+      }
     }
-    if (o.wild && o.wasWalkable) {
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) reserved.add(at(o.x + dx, o.y + dy));
-    }
-  }
-  const threat = world.npcSpawns.map(s => ({ x: s.x, y: s.y, reach: spawnReach(s) })).filter(s => s.reach);
-  const danger = (x, y) => threat.some(s => Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) <= s.reach);
-  const residents = new Set(npcs.map(n => at(n.spawnX, n.spawnY)));
+    const threat = world.npcSpawns.map(s => ({ x: s.x, y: s.y, reach: spawnReach(s) })).filter(s => s.reach);
+    danger = (x, y) => threat.some(s => Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) <= s.reach);
+    residents = new Set(npcs.map(n => at(n.spawnX, n.spawnY)));
+  };
+  if (!step.replaying) prepare();
   const layout = world.layout === 'singapore' ? 'singapore' : 'legacy';
-
-  for (const site of SITES) {
-    const { id, name, objId, region } = site;
-    if (world.groves.some(g => g.id === id)) continue;
-    const quarry = OBJECTS[objId].type === 'rock';
+  const survey = (site) => {
+    const { objId, region } = site;
     const nodes = site[layout].filter(([x, y]) => {
       const i = at(x, y), ground = terrain[i];
       return ground !== TERRAIN.WATER && ground !== TERRAIN.PATH && ground !== TERRAIN.WOOD
@@ -67,10 +72,17 @@ export function placeSupplementalLandSites(world, npcs) {
     });
     const workTiles = new Set(nodes.map(([x, y]) => at(x, y)));
     const open = i => !world.baseBlocked[i] && !workTiles.has(i);
-    const accessible = nodes.filter(([x, y]) => keepsLane(x, y, width, open) && SIDES.filter(([dx, dy]) => {
+    return nodes.filter(([x, y]) => keepsLane(x, y, width, open) && SIDES.filter(([dx, dy]) => {
       const sx = x + dx, sy = y + dy;
       return open(at(sx, sy)) && world.stepOk(x, y, sx, sy) && !danger(sx, sy);
     }).length >= 2);
+  };
+
+  for (const site of SITES) {
+    const { id, name, objId, region } = site;
+    if (world.groves.some(g => g.id === id)) continue;
+    const quarry = OBJECTS[objId].type === 'rock';
+    const accessible = step.pick(() => survey(site)) || [];
     if (!accessible.length) continue;
 
     for (const [x, y] of accessible) world.addObject(objId, x, y, { wasWalkable: true });
