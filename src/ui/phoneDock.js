@@ -1,6 +1,7 @@
 // Phone shortcuts reuse the regular game commands and the existing panel and
 // modal navigation. Nothing here polls for input or runs its own frame loop.
 import { TICK_MS } from '../config.js';
+import { requestGameFrame } from '../core/loop-controller.js';
 import { EQUIP_SLOTS } from '../game/equipment.js';
 import { startLifeSkill } from '../game/quickbar.js';
 import { itemIconSVG, skillIconSVG, abilityIconHTML } from '../render/icons.js';
@@ -266,13 +267,23 @@ export function installPhoneDock(ui) {
       ui._collapseApply.chat(false);
     })],
   };
+  // Whether the row is scrolled sideways, as its scroll events leave it.
+  // Setting scrollLeft straight after the tab's own changes made the browser
+  // restyle and lay out the page there and then, on every tab tap (up to
+  // 220 ms on a phone in a fight); mostly the row was not scrolled at all.
+  let scrolled = false;
+  tools.addEventListener('scroll', () => { scrolled = tools.scrollLeft > 0; }, { passive: true });
   function show(tab) {
     if (tools.dataset.tab !== tab) {
       tools.dataset.tab = tab;
       if (typeof actions[tab] === 'function') actions[tab] = actions[tab]();
       tools.hidden = !actions[tab];
       tools.replaceChildren(...(actions[tab] || []));
-      tools.scrollLeft = 0;
+      // Back to the start, in the next frame, once the tab has drawn.
+      if (scrolled) {
+        scrolled = false;
+        requestGameFrame(() => { tools.scrollLeft = 0; });
+      }
     }
     gear();
   }

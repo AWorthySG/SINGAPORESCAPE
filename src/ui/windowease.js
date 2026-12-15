@@ -22,7 +22,7 @@
 // - On touch screens, a swipe down on the window's title closes it. (Phones
 //   in the sheet layout already have this in ui.js _initSheets; this covers
 //   tablets and the rest.)
-import { gameNow } from '../core/loop-controller.js';
+import { gameNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
 import { defaultCodexState } from './codexui.js';
 import { defaultCompendiumState } from './compendiumui.js';
 import { encyState } from './encyclopediaui.js';
@@ -126,6 +126,7 @@ export class WindowMemory {
     this.panelTab = null;
     this.panelView = null;
     this.openedAt = -1e9;
+    this.bodyTop = 0;               // the window's scroll when it was last left (leave)
     this._applied = undefined;      // the game.uiMemory last put back on the UI
     ui.bus?.on?.('tick', () => this.recall());
     // The side panel body's scroll as its scroll events leave it (panelTop).
@@ -182,7 +183,9 @@ export class WindowMemory {
   /** The open window is about to go (closed, or replaced by another): note its scroll. */
   leave() {
     const { modal, el } = this.ui;
-    if (modal && el?.modalBody) this.scroll.set(modal.title, el.modalBody.scrollTop || 0);
+    if (!modal || !el?.modalBody) return;
+    this.bodyTop = el.modalBody.scrollTop || 0;
+    this.scroll.set(modal.title, this.bodyTop);
   }
 
   /** A window has just been drawn: back to where it was last time. */
@@ -273,6 +276,32 @@ export function closeTopWindow(ui) {
   return null;
 }
 
+// Whether the player's last press was a key (Esc, Enter on a button, a
+// shortcut) rather than a tap or a click. Noted by initWindowEase.
+let viaKeys = false;
+
+/** Move focus to `el` (the page stays where it is) as soon as the next frame
+ *  is painted, if `still()` says so then and focus has not been put somewhere
+ *  else meanwhile. focus() makes the browser bring the page's styles up to
+ *  date there and then: straight after a window opened or closed, that was a
+ *  second restyle of the whole HUD in the middle of the tap (about 50 ms on a
+ *  phone in a fight); just after a paint they are already up to date. After a
+ *  key press it moves at once, so the next key lands where a keyboard user
+ *  expects. */
+export function focusSoon(el, still = () => true) {
+  if (typeof el?.focus !== 'function') return;
+  const doc = el.ownerDocument;
+  const from = doc?.activeElement;
+  const go = () => {
+    if (!still() || !el.isConnected) return;
+    const now = doc?.activeElement;
+    if (now && now !== from && now !== doc.body) return;   // the player has moved it: leave it there
+    el.focus({ preventScroll: true });
+  };
+  if (viaKeys || typeof requestAnimationFrame !== 'function') go();
+  else requestGameFrame(() => setGameTimeout(go, 0));
+}
+
 /** Wrap Tab at either end, including when a redraw removed the focused row. */
 export function keepTabInDialog(event, dialog) {
   if (!dialog) return false;
@@ -305,6 +334,9 @@ export function tapCloseLabel(game) {
 /** Wire the outside tap and the title swipe (the browser only). */
 export function initWindowEase(ui) {
   if (typeof document === 'undefined') return;
+  for (const [type, keys] of [['keydown', true], ['pointerdown', false]]) {
+    globalThis.addEventListener?.(type, () => { viaKeys = keys; }, { capture: true, passive: true });
+  }
   const overlay = ui.el.modalOverlay;
   if (overlay) {
     // What lies under the dim backdrop at a point: the game, the joystick,

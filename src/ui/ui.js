@@ -111,7 +111,7 @@ import { setLinkedText } from './links.js';   // names that open their encyclope
 import { openEntry, openSearch } from './encyclopediaui.js';
 import { openPestOfficer, contractTrackerRows, stewardLineHTML, cullingInvOptions } from './cullingui.js';
 import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice, eventDestination } from './worldeventsui.js';
-import { WindowMemory, initWindowEase, toggleTapClose } from './windowease.js';   // windows remember where you were; tap outside to close
+import { WindowMemory, initWindowEase, toggleTapClose, focusSoon } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { rankBadgeHTML } from '../render/rankart.js';   // a ranked monster's badge (Young to Divine)
 import { abilitiesFor, ACTIVE_STRIKE_NOTE, AWORTHY_RESOLVE, CLASS_TECHNIQUES } from '../data/abilities.js';
@@ -6455,7 +6455,8 @@ export class UI {
     this.deskWindows?.clearReference();
     const swap = !!this.modal && this.el.modalOverlay?.classList?.contains?.('hidden') === false;
     const win = this.el.modalWindow;
-    if (!swap) this._modalOpener = win?.ownerDocument.activeElement;
+    if (!swap) this._modalOpener = this._focusBack || win?.ownerDocument.activeElement;
+    this._focusBack = null;
     this.modal?.leaveLifePlay?.();
     opening = this.modal = { title, render, locked, back, backLabel, returnTask };
     this.el.modalTitle.textContent = title;
@@ -6466,13 +6467,15 @@ export class UI {
     this.lane?.placeSoon();
     // A new window starts at its top. The body element is shared, so without
     // this a window opened from a scrolled one (Gear Mastery -> Dismantle)
-    // opened part-way down, its intro and first rows out of sight.
-    this.el.modalBody.scrollTop = 0;
+    // opened part-way down, its intro and first rows out of sight. Only when it
+    // was left scrolled (WindowMemory.leave): the write lays the page out there
+    // and then, before the new window has even drawn.
+    if (this.winMem?.bodyTop !== 0) this.el.modalBody.scrollTop = 0;
     // From another window, the shared window's height glides to the new page's (motion.js).
     if (swap) easeHeight(win, () => render(this.el.modalBody), this.game);
     else render(this.el.modalBody);
     this.winMem?.enter();   // ...then back to where this window was last time (windowease.js)
-    if (win && !win.contains(win.ownerDocument.activeElement)) win.focus({ preventScroll: true });
+    if (win && !win.contains(win.ownerDocument.activeElement)) focusSoon(win, () => this.modal === opening && !win.contains(win.ownerDocument.activeElement));
     // Opened from another window, the new page fades in; a fresh window's
     // sections rise in one after another (motion.js; both only visual).
     if (swap) swapIn(this.el.modalBody, this.game);
@@ -6716,7 +6719,16 @@ export class UI {
     if (this.el.modalClose) this.el.modalClose.classList.remove('hidden');
     const opener = this._modalOpener;
     this._modalOpener = null;
-    if (opener?.isConnected && !this.cmdSearch?.isOpen?.()) opener.focus({ preventScroll: true });
+    if (opener?.isConnected && !this.cmdSearch?.isOpen?.()) {
+      // Back to what opened it once the next frame is painted (focusSoon);
+      // a window opened before then takes it as its own opener instead.
+      const back = this._focusBack = opener;
+      focusSoon(opener, () => {
+        if (this._focusBack !== back) return false;
+        this._focusBack = null;
+        return !this.modal && !this.cmdSearch?.isOpen?.();
+      });
+    }
     if (wasOpen) this.onWorldViewChange?.();
   }
 

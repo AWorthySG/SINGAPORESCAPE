@@ -150,21 +150,50 @@ export function playCloseGhost(overlay) {
     overlay.after(g);
     return g;
   };
-  const cut = ghostCopy(overlay, body);
-  let ghost = show(cut.copy);
-  // The trimmed copy must look just like the whole one: if anything it kept
-  // sits differently (a row laid out against the ones left out), copy it whole.
-  if (cut.trimmed && !ghostMatches(body, ghost, cut.checks)) { ghost.remove(); ghost = show(ghostCopy(overlay, null).copy); }
+  // Everything the copy needs from the page is read first, while it is still
+  // laid out as shown. Any read once the copy is in (or the window hidden)
+  // made the browser restyle and lay out the page there and then: checking
+  // the copy that way cost about 30 ms a close on a phone, more in a fight.
   const scroll = body?.scrollTop || 0;
-  if (scroll) {
-    const copyBody = ghost.querySelector?.('#modal-body');
-    if (copyBody) copyBody.scrollTop = scroll;
+  const cut = ghostCopy(overlay, body);
+  // The rows themselves, for a whole copy should the trimmed one not match
+  // (closing empties the window, but these stay as they were).
+  const rows = cut.trimmed ? [...body.childNodes] : null;
+  const ghost = show(cut.copy);
+  const copyBody = ghost.querySelector?.('#modal-body');
+  let watch = null;
+  if (copyBody && (cut.trimmed || scroll)) {
+    // The trimmed copy must look just like the whole one, and cloneNode keeps
+    // no scroll. Both are settled once the browser has laid the copy out for
+    // its first frame, before it is painted (a ResizeObserver reports then),
+    // so neither check nor scroll costs a layout of its own.
+    const settle = () => {
+      if (!ghost.isConnected) return;
+      if (cut.trimmed && !ghostMatches(copyBody, cut)) wholeRows(copyBody, rows);
+      if (scroll) copyBody.scrollTop = scroll;
+    };
+    if (typeof ResizeObserver === 'function') {
+      watch = new ResizeObserver(() => { watch.disconnect(); settle(); });
+      watch.observe(copyBody);
+    } else settle();
   }
-  ghost.addEventListener('animationend', (e) => { if (e.target === ghost) ghost.remove(); });
-  setGameTimeout(() => ghost.remove(), 400);   // in case the animation never runs
+  const done = () => { watch?.disconnect(); ghost.remove(); };
+  ghost.addEventListener('animationend', (e) => { if (e.target === ghost) done(); });
+  setGameTimeout(done, 400);   // in case the animation never runs
 }
 
-// cloneNode keeps no scroll, so restore it before the first painted frame.
+/** The closing copy's scroller with every row: copies of the window's own rows
+ *  (no longer on the page), their pictures too. */
+function wholeRows(copyBody, rows) {
+  if (!rows) return;
+  let n = 0;
+  copyBody.replaceChildren(...rows.map((r) => {
+    const c = r.cloneNode(true);
+    if (r.nodeType === 1 && n < GHOST_CANVASES) n += copyCanvases(wrap(r), wrap(c), GHOST_CANVASES - n);
+    return c;
+  }));
+}
+
 // Long list rows below the scroller are never seen as it fades. Copying, styling, laying
 // out and painting all of them (a full bank, a skill guide's every spot) made
 // closing a big window cost more than opening it on a phone, so the copy
@@ -185,12 +214,13 @@ export function ghostCopy(el, body) {
     return { copy: all, trimmed: false, checks: [] };
   }
   // The children already report their scrolled positions.
-  const bottom = body.getBoundingClientRect().bottom + 1;
-  const st = { bottom, scrolled: !!body.scrollTop, pairs: [], checks: [], trimmed: false };
+  const box = body.getBoundingClientRect();
+  const scroll = body.scrollTop || 0;
+  const st = { body, box, bottom: box.bottom + 1, scroll, scrolled: !!scroll, scrollHeight: body.scrollHeight, pairs: [], checks: [], trimmed: false };
   const copy = copyTowards(el, body, st);
   let n = 0;
   for (const [a, b] of st.pairs) if (n < GHOST_CANVASES) n += copyCanvases(a, b, GHOST_CANVASES - n);
-  return { copy, trimmed: st.trimmed, checks: st.checks };
+  return { copy, trimmed: st.trimmed, checks: st.checks, scrollHeight: st.scrollHeight };
 }
 
 function copyTowards(el, body, st) {
@@ -205,14 +235,15 @@ function copyTowards(el, body, st) {
  *  down into the one that runs past it. */
 function copyAbove(el, st, depth) {
   const kids = [...el.children];
-  const below = kids.map((c) => {
-    const r = c.getBoundingClientRect();
+  const rects = kids.map((c) => c.getBoundingClientRect());
+  const below = rects.map((r, i) => {
     // (Scrolled, a sticky row shows where it is stuck, not where the copy has it: kept.)
-    return r.top >= st.bottom && (r.width || r.height) && !(st.scrolled && getComputedStyle(c).position === 'sticky') ? 1 : r.bottom > st.bottom ? 2 : 0;
+    return r.top >= st.bottom && (r.width || r.height) && !(st.scrolled && getComputedStyle(kids[i]).position === 'sticky') ? 1 : r.bottom > st.bottom ? 2 : 0;
   });
   let last = below.length - 1;   // the last child kept: only the ones after it go
   while (last >= 0 && below[last] === 1) last--;
   const copy = el.cloneNode(false);
+  let pad = 0;
   if (last < kids.length - 1) {
     st.trimmed = true;
     // As tall as before, its rows packed at the top as they were (a grid or a
@@ -220,7 +251,19 @@ function copyAbove(el, st, depth) {
     const cs = getComputedStyle(el);
     copy.style.setProperty('height', cs.height, 'important');
     if (cs.alignContent === 'normal' || cs.alignContent === 'stretch') copy.style.setProperty('align-content', 'start', 'important');
-    if (last >= 0) st.checks.push([kids[last], copy, last]);
+    // Where the last row kept sits in the scroller, for ghostMatches to
+    // compare once the copy is laid out (the window will be gone by then).
+    const r = rects[last];
+    if (r) st.checks.push([kids[last], copy, last, { top: r.top - st.box.top + st.scroll, left: r.left - st.box.left, width: r.width, height: r.height }]);
+    // The scroller's own rows cut short: a blank block at its end makes up
+    // the height that was left out, so it scrolls (and its scrollbar looks)
+    // the same. Worked out from the rows kept, as they lie now.
+    if (el === st.body && Number.isFinite(st.scrollHeight)) {
+      const px = (v) => parseFloat(v) || 0;
+      const end = r ? r.bottom - st.box.top - (el.clientTop || 0) + st.scroll + px(getComputedStyle(kids[last]).marginBottom)
+        + (/flex|grid/.test(cs.display) ? px(cs.rowGap) : 0) : px(cs.paddingTop);
+      pad = Math.max(0, st.scrollHeight - end - px(cs.paddingBottom));
+    }
   }
   let i = -1;
   for (const c of el.childNodes) {
@@ -237,6 +280,11 @@ function copyAbove(el, st, depth) {
     if (!deeper) st.pairs.push([wrap(c), wrap(k)]);
     copy.appendChild(k);
   }
+  if (pad >= 1) {
+    const block = el.ownerDocument.createElement('div');
+    block.style.height = `${pad}px`;
+    copy.appendChild(block);
+  }
   return copy;
 }
 
@@ -246,27 +294,22 @@ function wrap(el) {
 }
 
 /** Does the trimmed copy sit as the whole one would? The last row kept in
- *  each trimmed box is in the same place (allowing for the window's scroll),
- *  and the window scrolls as far: a blank block at the end of its scroller
- *  makes up for what was left out, so the scrollbar looks the same too. */
-function ghostMatches(body, ghost, checks) {
-  const gb = ghost.querySelector?.('#modal-body');
-  if (!gb) return false;
-  const missing = body.scrollHeight - gb.scrollHeight;
-  if (missing > 0) {
-    const pad = document.createElement('div');
-    pad.style.height = `${missing}px`;
-    gb.appendChild(pad);
-  }
-  const a0 = body.getBoundingClientRect(), b0 = gb.getBoundingClientRect(), sc = body.scrollTop || 0;
-  for (const [orig, box, idx] of checks) {
+ *  each trimmed box is where the window had it (allowing for its scroll),
+ *  and the copy scrolls as far (the blank block copyAbove put at the end of
+ *  its scroller makes up for what was left out, so the scrollbar looks the
+ *  same too). Run once the browser has laid the copy out: the window's side
+ *  was noted (ghostCopy) before anything changed, so nothing here asks the
+ *  browser for a fresh layout. */
+function ghostMatches(gb, cut) {
+  const b0 = gb.getBoundingClientRect();
+  for (const [, box, idx, was] of cut.checks) {
     const twin = box.children[idx];
-    if (!twin) return false;
-    const a = orig.getBoundingClientRect(), b = twin.getBoundingClientRect();
-    if (Math.abs((a.top - a0.top + sc) - (b.top - b0.top)) > 0.5 || Math.abs((a.left - a0.left) - (b.left - b0.left)) > 0.5
-      || Math.abs(a.width - b.width) > 0.5 || Math.abs(a.height - b.height) > 0.5) return false;
+    if (!twin || !was) return false;
+    const b = twin.getBoundingClientRect();
+    if (Math.abs(was.top - (b.top - b0.top)) > 0.5 || Math.abs(was.left - (b.left - b0.left)) > 0.5
+      || Math.abs(was.width - b.width) > 0.5 || Math.abs(was.height - b.height) > 0.5) return false;
   }
-  return Math.abs(body.scrollHeight - gb.scrollHeight) <= 1;
+  return !Number.isFinite(cut.scrollHeight) || Math.abs(cut.scrollHeight - gb.scrollHeight) <= 1;
 }
 
 /** A painted or SVG icon set inline in a line of text (icons.js returns block
