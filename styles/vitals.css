@@ -87,6 +87,14 @@ body.reduce-motion #game-root #centre-hud #hp-bar .hpb-trail { transition: none;
 @media (prefers-reduced-motion: reduce) {
   #game-root #centre-hud #hp-bar .hpb-trail { transition: none; }
 }
+/* Low life on low graphics (#game-root.low-fx, hudflags.js): a steady red
+   ring in place of the pulse (compact.css). A shadow can't move on the
+   graphics chip, so the pulse repainted the pill on every frame, all the
+   while life stayed low. */
+#game-root.low-fx #centre-hud #hp-bar.low {
+  animation: none;
+  box-shadow: 0 0 0 3px var(--danger-bg), 0 2px 0 rgb(0 0 0 / 24%);
+}
 /* Inside, centred: a pink heart with a navy edge (four hard shadows round its
    shape), "HP", then the amount; the name gives way first when room is short.
    A faint cream halo keeps the navy words clear over the darker track. */
@@ -260,6 +268,10 @@ body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: n
 #game-root #centre-hud #combat-resources #prayer-orb:is(.ready, .active) .orb-ring {
   box-shadow: 0 0 0 2px var(--vit-ink), 0 0 0 5px rgb(245 184 46 / 60%), 0 0 16px 5px rgb(245 184 46 / 55%);
 }
+/* Low graphics (#game-root.low-fx, hudflags.js): a ready Faith Burst keeps
+   the gold ring above but stops its brightening pulse (blessings.css), which
+   redrew the orb with a soft glow on every frame until the Burst was used. */
+#game-root.low-fx #prayer-orb.ready { animation: none; }
 #game-root #centre-hud #combat-resources #spec-orb.armed .orb-ring {
   box-shadow: 0 0 0 2px var(--vit-ink), 0 0 0 5px rgb(201 166 242 / 70%), 0 0 16px 5px rgb(201 166 242 / 60%);
 }

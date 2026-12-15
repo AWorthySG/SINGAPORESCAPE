@@ -235,7 +235,9 @@
     transform: none;
     animation: none;
   }
-  body.boss-on #game-root { --dock-target-bottom: max(112px, calc(44px + var(--hud-boss-height, 0px))); }
+  /* On the two rows themselves (bossbar.js gives them --hud-boss-height): a
+     custom property changed on #game-root restyles the whole HUD. */
+  body.boss-on #game-root :is(#wave-hud, #quest-tracker) { --dock-target-bottom: max(112px, calc(44px + var(--hud-boss-height, 0px))); }
   body.boss-on #game-root #wave-hud { top: var(--dock-target-bottom); max-width: 46vw; }
   body.boss-on #game-root #quest-tracker { top: var(--dock-target-bottom); max-width: 46vw; }
   body.boss-on.wave-on #game-root #quest-tracker { top: calc(var(--dock-target-bottom) + 56px); }

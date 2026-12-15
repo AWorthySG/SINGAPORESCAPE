@@ -13,7 +13,7 @@ import { mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 import { currentTackleLabel, schoolStatus } from './fishingui.js';
 import { skillIconSVG } from '../render/icons.js';
 import { shortcutLabel } from '../data/keyboard.js';
-import { hudFlag } from './hudflags.js';
+import { hudFlag, lowFxFlag } from './hudflags.js';
 
 export const LOOT_PEEK_MS = 6000;
 const NAMED_DROP = /^(?:A rare drop!|Signature drop!|Tool drop!|Boss trophy!) /;
@@ -178,6 +178,7 @@ export class CompactHud {
     root.classList.toggle('calm', !fighting);
     this.ui.setCombatHud?.(!!g.player?.alive && (!!g.autoBattle || fighting));
     root.classList.toggle('adr-empty', !(g.adrenaline > 0));
+    lowFxFlag(g);   // the low graphics tier holds the HUD's pulses still (hudflags.js)
     const activity = g.player?.alive && !fighting && g.lifeActivity?.();
     this.renderTouchMode(root, fighting, activity, t);
     this.renderLifeActions(root, activity);

@@ -313,9 +313,16 @@ test('growing and hiding a target card updates the space under it', (t) => {
   const before = globalThis.ResizeObserver;
   t.after(() => { globalThis.ResizeObserver = before; });
   let resize;
-  const sizes = new Map();
-  const style = { setProperty: (k, v) => sizes.set(k, v), removeProperty: (k) => sizes.delete(k) };
-  const bar = { closest: (selector) => selector === '#game-root' ? { style } : null };
+  // The height goes on the rows under the card, never on #game-root (a
+  // custom property changed there restyles the whole HUD).
+  const sizesOf = (id) => {
+    const sizes = new Map();
+    return { id, sizes, style: { setProperty: (k, v) => sizes.set(k, v), removeProperty: (k) => sizes.delete(k) } };
+  };
+  const rows = ['quest-tracker', 'wave-hud', 'chatbox'].map(sizesOf);
+  const rootStyle = { setProperty: () => assert.fail('#game-root keeps its style'), removeProperty: () => assert.fail('#game-root keeps its style') };
+  const root = { style: rootStyle, querySelector: (sel) => rows.find((r) => sel === `#${r.id}`) || null };
+  const bar = { closest: (selector) => selector === '#game-root' ? root : null };
   globalThis.ResizeObserver = class {
     constructor(callback) { resize = callback; }
     observe(el, options) {
@@ -325,9 +332,26 @@ test('growing and hiding a target card updates the space under it', (t) => {
   };
   watchBossBarSize(bar);
   resize([{ borderBoxSize: [{ blockSize: 78.5 }] }]);
-  assert.equal(sizes.get('--hud-boss-height'), '85px');
+  for (const r of rows) assert.equal(r.sizes.get('--hud-boss-height'), '85px', r.id);
   resize([{ borderBoxSize: [{ blockSize: 121 }] }]);
-  assert.equal(sizes.get('--hud-boss-height'), '127px');
+  for (const r of rows) assert.equal(r.sizes.get('--hud-boss-height'), '127px', r.id);
   resize([{ borderBoxSize: [{ blockSize: 0 }] }]);
-  assert.ok(!sizes.has('--hud-boss-height'));
+  for (const r of rows) assert.ok(!r.sizes.has('--hud-boss-height'), r.id);
+});
+
+test('the boss card\'s state never sets custom properties on #game-root or <body>', () => {
+  // Each one changed there restyled all ~450 elements of the HUD whenever a
+  // card showed, grew, warned or took a debuff; the rows under the card take
+  // them instead (hud-touch.css, hud-desktop.css, main.css).
+  const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const f of ['hud-touch.css', 'hud-desktop.css', 'main.css']) {
+    const css = strip(readFileSync(new URL(`../styles/${f}`, import.meta.url), 'utf8'));
+    for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/--[\w-]+\s*:/.test(body)) continue;
+      for (const one of sel.split(/,(?![^()]*\))/)) {
+        if (!/boss-(on|debuffs|has-target|target-debuffs|warn)\b/.test(one)) continue;
+        assert.doesNotMatch(one.trim(), /(^|\s)(body|#game-root)[^\s]*$/, `${f}: ${one.trim()}`);
+      }
+    }
+  }
 });
