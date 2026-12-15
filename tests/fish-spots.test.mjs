@@ -96,9 +96,13 @@ test('only Egi can yield a single species, even part way through an unlock ladde
 });
 
 test('the starting grub works on both sides of the coast and empty bait never falls back', () => {
-  const g = { fishingTackle: 'grub', skills: { level: () => 1 }, inventory: { count: () => 0 } };
+  // Tackle is a bag item (#1086): the grub works only while it is in the bag.
+  const bag = { soft_grub_lure: 1 };
+  const g = { fishingTackle: 'grub', skills: { level: () => 1 }, inventory: { count: (id) => bag[id] || 0 } };
   assert.deepEqual(fishingPool(g, OBJECTS.kampong_pond).map(c => c.id).sort(), ['raw_gourami', 'raw_tilapia']);
   assert.deepEqual(fishingPool(g, OBJECTS.sentosa_coast).map(c => c.id).sort(), ['raw_anchovy', 'raw_sardine']);
+  bag.soft_grub_lure = 0;
+  assert.deepEqual(fishingPool(g, OBJECTS.kampong_pond), [], 'no grub in the bag, no bite');
   g.fishingTackle = 'worm';
   assert.deepEqual(fishingPool(g, OBJECTS.sentosa_coast), []);
   g.inventory.count = () => 1;
@@ -150,6 +154,7 @@ test('a fishing quest stops before spending the wrong bait and accepts a compati
   for (const id of ['raw_salmon', 'salmon']) g.inventory.remove(id, g.inventory.count(id));
   const step = g.questGuide('island_provisions');
   assert.equal(step.objId, 'ubin_quarry');
+  g.inventory.add('egi_jig', 1);   // tackle is a bag item
   assert.ok(g.setFishingTackle('egi'));
   assert.equal(g._questTackleReady(step), false);
   assert.ok(g.setFishingTackle('grub'));
@@ -272,7 +277,9 @@ test('the fish is drawn as one sticker over its spot; low graphics keeps the lit
   const src = readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
   // The renderer passes the low-motion option and whether a school is at the spot.
   const rsrc = readFileSync(new URL('../src/render/renderer.js', import.meta.url), 'utf8');
-  assert.match(rsrc, /const still = o\.def\.type === 'fishing' && \(calm \|\| fishCalm\(o, game\.fishSchools\?\.at\(o\), timeMs\)\);/);
+  // (`type` is the object's o.def.type, read once per object.)
+  assert.match(rsrc, /const type = o\.def\.type;/);
+  assert.match(rsrc, /const still = (?:o\.def\.)?type === 'fishing' && \(calm \|\| fishCalm\(o, game\.fishSchools\?\.at\(o\), timeMs\)\);/);
   assert.match(rsrc, /drawObjectSprite\(ctx, o, cx, cy, timeMs, !!game\.lowFx \|\| calm, still(?=[,)])/);
   // Draw it with every picture loaded, through a context that records its calls.
   globalThis.Image = class { constructor() { this.complete = true; this.naturalWidth = 160; this.naturalHeight = 160; } };
