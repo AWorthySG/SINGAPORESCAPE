@@ -539,6 +539,12 @@ export function activeEffects(game) {
   if (ch) out.push({ kind: 'consumable', name: getItem(ch.id).name, detail: `${GLYPH_KINDS[ch.kind].name}: ${game.enchanting.effectText(ch.kind)}`, left: ch.ms, off: '' });
   for (const b of [game.buff, ...Object.values(game.stackBuffs || {})]) {
     if (!b || b.until <= game.tickCount) continue;
+    if (b.id === 'shadow_clone' || b.id === 'smoke_bomb') {
+      const detail = b.id === 'shadow_clone' ? 'Repeats each attack and skill hit at full damage'
+        : game.ninjaConcealed() ? 'Concealed · +60% dodge (+30% against heavy blows)' : 'Return to the smoke for concealment and extra dodge';
+      out.push({ kind: 'combat', name: b.name, detail, left: (b.until - game.tickCount) * TICK_MS, off: '' });
+      continue;
+    }
     // A class buff's haste and armour pierce are already in percent (see attackInterval); its other keys are fractions.
     const { id: _i, name, until, haste, pierce, ...rest } = b;
     const detail = [haste ? `${pct(haste)} attack speed` : '', pierce ? `${pct(pierce)} armour pierce` : '', fxText(rest)].filter(Boolean).join(', ');

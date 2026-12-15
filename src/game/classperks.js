@@ -41,7 +41,7 @@ const SIGNATURE = {
   dancer: `Whip hits build Rhythm for extra damage and bounce to up to ${Volley.DANCE_RICOCHET} more foes, or ${Volley.DANCE_RICOCHET + 1} at full Rhythm.`,
   sniper: `A rifle shot deals ${RANGED_TYPE_DMG.rifle}× damage and can pierce foes up to 10 tiles beyond the target. You can load rounds for extra damage or fire without ammunition.`,
   pistoler: 'Equip a pistol in each hand to fire twice. Loaded rounds add damage. You can still fire without them.',
-  ninja: `Throw a shuriken from each hand. Each can bounce to a second foe for ${pct(Volley.RICOCHET.shuriken.share)}% damage and needs no ammunition.`,
+  ninja: `Throw a shuriken from each hand without ammo. Each can bounce for ${pct(Volley.RICOCHET.shuriken.share)}% damage. Use Shadow Clone before Thousand Blades to double every hit. Drop Smoke Bomb at your feet for cover.`,
   monk: `Punch with monk knuckles and palm-strike with monk gloves. Hits build Chi, adding ${pct(CHI.per)}% damage per point. At ${CHI.max} Chi you recover ${pct(CHI.heal)}% of max life and return to ${CHI.keep} Chi. You also gain ${pct(MONK_DODGE)} percentage points of dodge chance, halved against heavy blows.`,
   merchant: `Throw coins with a cane to hit your target and up to ${Mercs.ALLY_SCATTER_FOES} nearby foes for ${pct(Mercs.ALLY_SCATTER)}% damage each. You can hire up to ${Mercs.MAX_MERCS} mercenaries for ${Mercs.MERC_TICKS * TICK_MS / 1000}s. Your attacks have a ${pct(Mercs.FOLLOWER_CHANCE)}% chance to summon an A-Worthling that fights alongside you.`,
 };

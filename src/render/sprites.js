@@ -2913,6 +2913,8 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
     : himg?.complete && himg.naturalWidth;
   if (!canPaint || opts.prayerActive) opts.sprites?.flush();
   staged(ctx, cx, cy, opts, (c, face) => {
+    // Apply concealment once to the composed pose and its shadow double.
+    if (opts.concealed) c.globalAlpha *= .16;
     // A soft golden halo while any prayer is active — the only in-world sign
     // of it otherwise living entirely in the HUD's prayer orb/panel.
     if (opts.prayerActive) {
@@ -2934,9 +2936,9 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       const weapon = k >= 0 && style === 'ranged' ? anim?.weapon ?? weaponTypeOf(opts.weaponId) : null;
       const pose = k >= 0 ? heroAttackPose(style === 'dance' ? 'melee' : style, k, accent, HERO_CLIPS[clip?.id]?.hits, weapon) : null;
       const t = opts.time || 0;
-      if (fancy && pose?.behind) { opts.sprites?.flush(); pose.behind(c, k, t); }
+      if (!opts.concealed && fancy && pose?.behind) { opts.sprites?.flush(); pose.behind(c, k, t); }
       const screen = c;
-      const layer = beginHeroLight(opts.light, screen);
+      const layer = beginHeroLight(opts.light, screen, opts.shadowClone || opts.concealed);
       if (layer) c = layer;
       else opts.sprites?.flush();
       c.save();
@@ -3003,8 +3005,9 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         });
       }
       c.restore();
-      if (layer) { finishHeroLight(screen, opts.light, face, opts.sprites); c = screen; }
+      if (layer) { finishHeroLight(screen, opts.light, face, opts.sprites, opts.shadowClone); c = screen; }
       if (layered || pic) {
+        if (opts.concealed) return;
         // A melee clip draws its own weapon's swoosh in place of the generic crescent.
         const mirrorTrail = mascotRear || (exact && rear && opts.jobClass === 'swordsman');
         if (mirrorTrail) { c.save(); c.scale(-1, 1); }
