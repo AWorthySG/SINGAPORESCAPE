@@ -64,6 +64,13 @@ def jacket(k, f):
     santa, soldier = k == 'santa', k == 'nutcracker'
     d = p('M-48-56L-30-81Q-5-72 30-81L50-56 0-22Z', edge, 4.5)
     d += oval(0, -58, 35, 15, 'coal')
+    if k == 'choir':
+        d += p('M-41 4L-82 85Q0 120 82 85L41 4Z', 'plum' if f else 'night', 4.7)
+        d += both(p('M-29 37L-58 92-40 98-16 45Z', 'gold'))
+        d += p('M-10 45L-13 100H13L10 45Z', 'cream')
+    elif k == 'poinsettia':
+        d += both(p('M-33-47L-108-75Q-113-16-60 5Z', 'green', 4.6))
+        d += both(gleam('M-99-61L-88-48'))
     if f:
         d += both(p('M-26-50Q-94-66-101-9L-87 37-54 26Z', second, 4.6))
         d += both(at(fur(0, 0, .52) if santa else p('M-26-12H22L19 12H-26Z', edge), -76, 25, -16))
@@ -205,6 +212,8 @@ def pants(k, f):
             if f:
                 a += fur(-49, 69, .76)
         elif k == 'pudding':
+            a = p('M-68 51L-23 42-9 95-84 100Z', 'cream', 4.3)
+            a += p('M-81 85L-15 81-9 98-88 104Z', 'red')
             a += p('M-6-26Q9 47-23 48Q-91 68-88 11Q-88-25-55-46Z', 'hide' if f else 'leather', 4.6)
             a += p('M-90 0Q-87-47-51-46Q-9-49-6 1Q-21 16-31 3Q-43 34-56 2Q-78 15-90 0Z', 'snow')
             for x, y in [(-71, 23), (-40, 34), (-26, 18)]:
@@ -213,8 +222,8 @@ def pants(k, f):
             if f:
                 a += ribbon(-41, 55, .73, -7)
         else:
-            for y, scale in [(34, 1), (5, .9), (-22, .8)]:
-                a += at(p('M0-38L-45 25-22 22-4 38 16 20 36 29Z', 'jade' if y else 'pine')
+            for y, scale in [(34, 1.14), (5, .98), (-22, .8)]:
+                a += at(p('M0-38L-57 25-22 22-4 38 16 20 36 29Z', 'jade' if y != 5 else 'pine')
                         + gleam('M-28 8L-6-20') + gem(-13, 14, 6, 'red') + gem(11, 8, 6), -45, y, size=scale)
             a += sparkle(-45, -38, .64)
             if f:
@@ -265,6 +274,8 @@ def mitt(k, f):
         d += ribbon(0, -55, 1 if f else .75, 6, 'ruby' if f else 'jade')
         if f:
             d += both(bell(-50, 35, .64))
+        else:
+            d += both(p('M-54 44L-81 86-34 101 0 86 0 71-42 69Z', 'gold'))
     elif k == 'cracker':
         a = both(p('M-31 0L-70-29-66 0-77 26Z', 'gold')) + p('M-40-22H40V22H-40Z', 'red' if f else 'pink')
         a += both(p('M-37-22H-27V22H-37Z', 'ice')) + sparkle(0, 0, .65)
@@ -283,11 +294,38 @@ def mitt(k, f):
     return at(d, turn=23 if f else -23, flip=f)
 
 # Mantles
+def tailcoat(f):
+    # Rounded shoulders with long sweeping tails. The field coat opens into a
+    # shorter swallowtail and flares into horizontal flippers at the shoulders.
+    if f:
+        d = p('M-50-46Q-65-26-55 20L-90 82-31 92 0 43 31 92 90 82 55 20Q65-26 50-46Z', 'ink', 5)
+        d += both(p('M-57 36L-75 74-37 82-17 49Z', 'slate'))
+        d += both(p('M-38-49Q-101-53-122-2Q-133 34-55 4Z', 'coal', 5))
+        d += both(gleam('M-73-34Q-98-27-108-9', 4))
+        d += both(sparkle(-83, -10, .49))
+    else:
+        d = p('M-49-37Q-65 3-56 41L-46 115Q-10 84 0 48Q10 84 46 115L56 41Q65 3 49-37Z', 'ink', 5)
+        d += both(gleam('M-46 56L-40 94', 3.3))
+        d += both(p('M-39-44Q-92-40-91 36Q-84 84-52 17L-37-21Z', 'coal', 5))
+        d += both(gleam('M-66-20Q-82-7-81 26', 4.5))
+    d += p('M-46-33Q-48 22 0 52Q48 22 46-33Z', 'snow', 4.2)
+    d += both(p('M-57-39L-65-12-47-8-55 0-15 35-32-32Z', 'blue' if f else 'slate'))
+    d += gem(0, 14, 5, 'coal') + gem(0, 30, 5, 'coal')
+    d += p('M-52-35Q-55-96 0-96Q55-96 52-35L0-12Z', 'coal', 4.5)
+    d += both(oval(-19, -51, 22, 25, 'snow', 0)) + both(gem(-16, -52, 7, 'coal'))
+    d += p('M-13-39L0-47 13-39 0-27Z', 'gold')
+    d += ribbon(0, -15, .91, c='red' if f else 'jade')
+    if f:
+        d += both(pouch(-50, 51, 13, .9))
+        d += p('M-53-69Q-54-101 0-107Q54-101 53-69Z', 'red')
+        d += fur(0, -79, 1.21) + gem(0, -112, 13, 'snow')
+    return at(d, turn=-7 if f else 8)
+
+
 def mantle(k, f):
-    cloth, hem = {
-        'peppermint': ('red', 'snow'), 'robin': ('leather', 'flame'),
-        'penguin': ('ink', 'ice'), 'star': ('night', 'gold'),
-    }[k]
+    if k == 'penguin':
+        return tailcoat(f)
+    cloth = {'peppermint': 'red', 'robin': 'leather', 'star': 'night'}[k]
     d = p('M-33-64Q-87-46-105 45L-70 37-56 91 0 55 56 91 70 37 105 45Q84-51 33-64Z' if f else
           'M-39-61Q-75-48-77-11Q-83 20-103 40Q-81 56-58 55Q-43 80-24 67L0 94 24 67Q43 80 58 55Q81 56 103 40Q81 16 77-11Q75-48 39-61Z', cloth, 5)
     d += both(shadow('M-59-19Q-72 13-89 40L-67 39-51 64Z'))
@@ -300,29 +338,31 @@ def mantle(k, f):
     elif k == 'star':
         if f:
             d += both(p('M-21-41L-79-21-95 39-51 23-37 63-15 29Z', 'plum'))
+        else:
+            d += both(p('M-38-60L-106-66-85-31-94-14-45-34Z', 'gold', 4.3))
+            d += both(gleam('M-90-58L-77-42'))
         d += both(line('M-40-32Q-44 22-63 38', '#ffbf4b', 6))
         d += both(sparkle(-59, 23, .53, angle=-17))
         d += sparkle(0, 14, 1.26 if f else 1.5)
         d += both(star(-32, -13, .8))
     else:
-        penguin = k == 'penguin'
         wing = p('M-34-47Q-88-54-107 23L-89 17-95 38Q-45 42-34-47Z' if f else
-                 'M-27-44Q-66-49-77 15L-48 54Q-20 26-27-44Z', 'coal' if penguin else 'hide')
+                 'M-27-44Q-66-49-77 15L-48 54Q-20 26-27-44Z', 'hide')
         wing += gleam('M-78-21L-92 3' if f else 'M-55-22L-64 0')
         d += both(wing)
-        d += p('M0-26Q-47-45-42 20Q-36 53 0 69Q36 53 42 20Q47-45 0-26Z', 'snow' if penguin else 'flame')
+        d += p('M0-26Q-47-45-42 20Q-36 53 0 69Q36 53 42 20Q47-45 0-26Z', 'flame')
         if f:
             d += both(sparkle(-79, 8, .45))
         d += both(gleam('M-29 17Q-25 35-14 42'))
     d += p('M-56-61L-41-86Q0-74 41-86L56-61 0-21Z', cloth, 4.7)
     d += oval(0, -63, 38, 13, 'coal')
-    if k in ('robin', 'penguin'):
+    if k == 'robin':
         d += p('M-56-34Q-62-90 0-90Q62-90 56-34L0-21Z', cloth, 4.5)
         d += both(oval(-22, -49, 19, 20, 'snow', 0))
         d += both(gem(-17, -50, 6, 'coal'))
         d += p('M-12-41L0-47 12-41 0-28Z', 'gold')
         d += p('M-59-35Q0-12 59-35L51-13Q0 5-51-13Z', 'green' if f else 'red')
-        d += ribbon(1, -15, .87, 0, 'red' if f else 'jade') if k == 'penguin' else holly(-32, -14, .7, -20)
+        d += holly(-32, -14, .7, -20)
         if f:
             d += p('M-53-67Q-18-135 61-93L78-57 34-76Z', 'red')
             d += fur(-5, -78, 1.14, -7) + gem(76, -62, 15, 'snow')

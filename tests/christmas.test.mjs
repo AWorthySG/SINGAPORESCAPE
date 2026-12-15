@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { CHRISTMAS_COLLECTIONS, CHRISTMAS_GEAR, CHRISTMAS_GOODS, CHRISTMAS_RECIPES } from '../src/data/christmas.js';
+import { CHRISTMAS_COLLECTIONS, CHRISTMAS_GEAR, CHRISTMAS_GOODS, CHRISTMAS_RECIPES, CHRISTMAS_PAGE, CHRISTMAS_TITLE } from '../src/data/christmas.js';
 import { CLASSES, canWear } from '../src/data/classes.js';
 import { searchArticles } from '../src/data/compendium.js';
 import { compendiumArticleHTML } from '../src/ui/compendiumui.js';
@@ -14,7 +14,6 @@ import { xpForLevel, maxXpFor } from '../src/data/xp.js';
 import { Game } from '../src/game/game.js';
 import { reworkGear } from '../src/game/fieldwork.js';
 import { openWelcomeSack, unwrapChristmasGift, SANTA_SACK } from '../src/game/christmas.js';
-import { CHRISTMAS_PAGE, CHRISTMAS_TITLE } from '../src/data/christmas.js';
 import { nextJob } from '../src/game/autoprocess.js';
 import { UI } from '../src/ui/ui.js';
 import { resolveCraft, resolveRecipe } from '../src/game/skilling.js';
@@ -62,11 +61,19 @@ test('all 72 Christmas designs can be made at their unlock and reworked back and
     assert.ok(recipe.upgrade && recipe.tool === 'chisel' && recipe.xp > 0, id);
     assert.ok(rows.some(r => r.output.id === id && r.level === recipe.level), id);
     bag.clear();
-    bag.add('chisel', 1);
     for (const input of recipe.inputs) bag.add(input.id, input.qty);
-    game.skills.xp.crafting = xpForLevel(recipe.level - 1);
+    game.skills.xp.crafting = xpForLevel(recipe.level);
     resolveCraft(game, { recipe, tally: {} });
-    assert.equal(bag.count(id), 0, id);
+    assert.equal(bag.count(id), 0, 'A chisel is required for ' + id);
+    bag.add('chisel', 1);
+    // Level 1 is already the lowest playable level for the Santa costume.
+    if (recipe.level > 1) {
+      game.skills.xp.crafting = xpForLevel(recipe.level - 1);
+      resolveCraft(game, { recipe, tally: {} });
+      assert.equal(bag.count(id), 0, id);
+    } else {
+      assert.equal(ITEMS[id].christmas, 'santa');
+    }
     game.skills.xp.crafting = xpForLevel(recipe.level);
     resolveCraft(game, { recipe, tally: {} });
     assert.equal(bag.count(id), 1, id);

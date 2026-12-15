@@ -95,3 +95,70 @@ jobs:
           for (const { url } of included) files.delete(url);
           if (files.size) throw new Error('Missing from the pack: ' + [...files].join(', '));
           JS
+  calendar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --prefix /tmp/advent --no-save --ignore-scripts playwright-core@1.53.2
+          PORT=8234 node serve.mjs &
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { chromium } from '/tmp/advent/node_modules/playwright-core/index.mjs';
+          import assert from 'node:assert/strict';
+          const css = readFileSync('index.html','utf8').match(/<link rel="stylesheet" href="styles\/[^>]+>/g).join('');
+          writeFileSync('board.html', '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'+css+'<div id="game-root"><div id="modal-overlay"><div id="modal-window"><div id="modal-title">Compendium</div><div id="modal-body"></div></div></div></div>');
+          const browser=await chromium.launch({channel:'chrome',headless:true});
+          try {
+            for(const width of [360,1024]){
+              const page=await browser.newPage({viewport:{width,height:820}});
+              page.setDefaultTimeout(9000);
+              const errors=[];
+              page.on('pageerror', e=>{ console.log('PAGE',String(e).slice(0,160)); errors.push(e.message) });
+              await page.goto('http://localhost:8234/board.html');
+              await page.evaluate(async()=>{
+                const {Game} = await import('./src/game/game.js');
+                const {renderCompendium,defaultCompendiumState} = await import('./src/ui/compendiumui.js');
+                const game = window.game = new Game();
+                game.chooseClass('rogue');
+                renderCompendium(document.getElementById('modal-body'),defaultCompendiumState(),null,null,game);
+              });
+              await page.locator('.cp-christmas-link').click();
+              assert.equal(await page.locator('[data-jump-gift]').count(),24);
+              const snap = async (name,scope) => {
+                const pic=(await scope.screenshot({type:'jpeg',quality:85})).toString('base64');
+                for (const chunk of pic.match(/.{1,18000}/g)) console.log(name,chunk);
+              };
+              await snap('BOARD'+width, page);
+              await page.locator('[data-welcome-sack]').click();
+              assert.equal(await page.locator('[data-welcome-sack]').count(),0);
+              assert.equal(await page.evaluate(()=>window.game.inventory.count('christmas_santa_head')),1);
+              await page.locator('[data-jump-gift="christmas_star_gift"]').click();
+              assert.equal(await page.locator('[data-present="christmas_star_gift"][open] button').count(),12);
+              const metrics=await page.evaluate(()=>Array.from(document.querySelectorAll('.cp-christmas,.cp-presents,details[open] .cp-item-grid')).map(b=>[b.clientWidth,b.scrollWidth]));
+              console.log('CALENDAR',width,JSON.stringify(metrics));
+              assert.ok(metrics.every(([w,s])=>w>0&&s<=w+1));
+              assert.deepEqual(errors,[]);
+              if (width===1024) {
+                await page.evaluate(async () => {
+                  const grid = document.createElement('div');
+                  grid.id='pictures';
+                  grid.style='display:grid;grid-template-columns:repeat(12,70px);width:840px;background:#f5eedc';
+                  for(const img of document.querySelectorAll('[data-present] .cp-item-grid img')) {
+                    img.loading='eager';img.width=70;img.height=70;grid.append(img);
+                  }
+                  document.body.replaceChildren(grid);
+                  document.body.style='height:1700px;overflow:auto';
+                  await Promise.all(Array.from(grid.children).map(x=>x.decode()));
+                });
+                await snap('ALLART',page.locator('#pictures'));
+              }
+              await page.close();
+            }
+          } finally { await browser.close() }
+          JS
