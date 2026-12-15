@@ -39,7 +39,7 @@ export function placeMapLabel(used, frame, x, y, w, h, gap, side = 'top') {
 }
 
 export class MapViewport {
-  constructor(el, mapWidth, mapHeight, { draw, select, still, focus, focusLabel }) {
+  constructor(el, mapWidth, mapHeight, { draw, select, still, focus, focusLabel, start }) {
     this.el = el;
     this.mapWidth = mapWidth;
     this.mapHeight = mapHeight;
@@ -182,6 +182,9 @@ export class MapViewport {
       if (el.isConnected) this.refresh(); else this.destroy();
     });
     this.resize.observe(el);
+    // `start`: open already at that view (as centre(start, zoom, false) would
+    // put it), measuring and painting once instead of twice.
+    if (start) this.view = this.target = this.frame(start) ?? start;
     this.refresh();
   }
 

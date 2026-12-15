@@ -650,33 +650,54 @@ export function nearestObject(game, objIds = []) {
 
 // ---------------- Items: where from, what for ----------------
 
-let _drops = null;
-/** Monster drops by item: Map id -> [{ npcId, name, level, chance, boss, min, max }], likeliest first. */
-function dropIndex() {
-  if (_drops) return _drops;
-  _drops = new Map();
-  for (const npcId of CODEX_IDS) {
-    const def = getNpc(npcId);
-    for (const d of [...dropChances(def), ...bossBonusDrops(npcId, def), ...championGearDrops(def), ...(def.boss ? classEquipmentDrops(npcId) : championClassEquipmentDrops(def))]) {
-      if (!_drops.has(d.id)) _drops.set(d.id, []);
-      const source = { npcId, name: def.name, level: def.level, chance: d.chance, boss: !!def.boss, min: d.min, max: d.max };
-      if (d.style) source.championStyle = d.style;
-      if (d.champion) source.champion = true;
-      if (d.signature) source.signature = true;
-      if (d.bossTool) source.bossTool = true;
-      if (d.classId) source.classId = d.classId;
-      _drops.get(d.id).push(source);
-      if (d.id.endsWith('_arrow')) {
-        const ammo = roundsForArrow(d.id, lootTier(def.level, def.boss));
-        if (ammo) {
-          if (!_drops.has(ammo)) _drops.set(ammo, []);
-          _drops.get(ammo).push({ ...source, gunClass: true });
-        }
+let _drops = null, _dropsPart = null;
+/** One monster's drops into the index being built (`map`: id -> sources). */
+function addDrops(map, npcId) {
+  const def = getNpc(npcId);
+  for (const d of [...dropChances(def), ...bossBonusDrops(npcId, def), ...championGearDrops(def), ...(def.boss ? classEquipmentDrops(npcId) : championClassEquipmentDrops(def))]) {
+    if (!map.has(d.id)) map.set(d.id, []);
+    const source = { npcId, name: def.name, level: def.level, chance: d.chance, boss: !!def.boss, min: d.min, max: d.max };
+    if (d.style) source.championStyle = d.style;
+    if (d.champion) source.champion = true;
+    if (d.signature) source.signature = true;
+    if (d.bossTool) source.bossTool = true;
+    if (d.classId) source.classId = d.classId;
+    map.get(d.id).push(source);
+    if (d.id.endsWith('_arrow')) {
+      const ammo = roundsForArrow(d.id, lootTier(def.level, def.boss));
+      if (ammo) {
+        if (!map.has(ammo)) map.set(ammo, []);
+        map.get(ammo).push({ ...source, gunClass: true });
       }
     }
   }
-  for (const list of _drops.values()) list.sort((a, b) => b.chance - a.chance || a.level - b.level);
-  return _drops;
+}
+/** Monster drops by item: Map id -> [{ npcId, name, level, chance, boss, min, max }], likeliest first. */
+function dropIndex() {
+  if (_drops) return _drops;
+  // Carry on from wherever warmDropIndex got to, in the same monster order,
+  // so the index comes out the same however it was built.
+  const part = _dropsPart ||= { map: new Map(), next: 0 };
+  while (part.next < CODEX_IDS.length) addDrops(part.map, CODEX_IDS[part.next++]);
+  for (const list of part.map.values()) list.sort((a, b) => b.chance - a.chance || a.level - b.level);
+  _dropsPart = null;
+  return (_drops = part.map);
+}
+
+/** Build the drop index a few monsters at a time, ahead of the first window
+ *  that needs it (discovery.js warms it while the title waits). Working out
+ *  every monster's table at once froze a slow phone for about two seconds on
+ *  the first Encyclopedia opening. `more()` says whether to do another
+ *  monster; at least one is done per call. True once the index is complete. */
+export function warmDropIndex(more = () => false) {
+  if (_drops) return true;
+  const part = _dropsPart ||= { map: new Map(), next: 0 };
+  while (part.next < CODEX_IDS.length) {
+    addDrops(part.map, CODEX_IDS[part.next++]);
+    if (!more()) break;
+  }
+  if (part.next >= CODEX_IDS.length) dropIndex();
+  return !!_drops;
 }
 
 let _bossClassGear = null;
@@ -739,37 +760,64 @@ function classConversionSources(id, { family, weaponType }) {
 /** Every way to get an item: [{ kind, ... }]. Kinds: node (a gathering source),
  *  recipe, drop (a monster), raredrop, shop, nest, casket, cull, token, textileOrder. */
 const FIELD_BY_ITEM = Object.fromEntries(FIELD_MATERIALS.map((find) => [find.id, find]));
+// The fixed tables an item can come from, indexed by item id the first time
+// any item's sources are asked for. The Encyclopedia asks for every item
+// (discovery.js obtainableItems), and searching each table once per item, for
+// thousands of items, froze a slow phone for seconds. Each list keeps its
+// table's order and holds only the first entry a table has for an item (as
+// the searches did), so the sources come out exactly as before.
+let _sourceIndex = null;
+function sourceIndex() {
+  if (_sourceIndex) return _sourceIndex;
+  const listed = (map, id, entry) => { const list = map.get(id); if (list) list.push(entry); else map.set(id, [entry]); };
+  // [key, table, entries]: each key is listed once under every item its entries give.
+  const byItem = (pairs, entry = (key, table, e) => [key, table, e]) => {
+    const map = new Map();
+    for (const [key, table, entries] of pairs) {
+      const seen = new Set();
+      for (const e of entries || []) if (!seen.has(e.id)) { seen.add(e.id); listed(map, e.id, entry(key, table, e)); }
+    }
+    return map;
+  };
+  const first = (table) => { const map = new Map(); for (const e of table) if (!map.has(e.id)) map.set(e.id, e); return map; };
+  const patterns = new Map();
+  for (const p of PATTERNS) listed(patterns, p.reward, p);
+  return (_sourceIndex = {
+    nodes: byItem(gatherSources().map((s) => [s, null, s.gives]), (s, _t, g) => [s, g]),
+    patterns,
+    shops: byItem(Object.entries(SHOPS).map(([shopId, sh]) => [shopId, sh, sh.stock]), (shopId, sh) => [shopId, sh]),
+    caskets: byItem(Object.entries(CLUE_TIERS).map(([tier, t]) => [tier, t, t.reward])),
+    cull: byItem([...Object.entries(CULL_GOODS.family), ...Object.entries(CULL_GOODS.race)].map(([k, list]) => [k, null, list]), (k) => k),
+    rare: first(RARE_DROP_TABLE), nest: first(NEST_TABLE), token: first(TOKEN_SHOP), slayer: first(SLAYER_REWARDS),
+  });
+}
+
 export function itemSources(id) {
-  const out = [];
-  for (const s of gatherSources()) {
-    const g = s.gives.find((x) => x.id === id);
-    if (g) out.push({ kind: 'node', source: s, chance: g.chance, min: g.min || 1, max: g.max || 1, rare: !!g.rare,
+  const out = [], index = sourceIndex();
+  for (const [s, g] of index.nodes.get(id) || []) {
+    out.push({ kind: 'node', source: s, chance: g.chance, min: g.min || 1, max: g.max || 1, rare: !!g.rare,
       ...(s.water ? { fish: g } : {}) });
   }
   if (FIELD_BY_ITEM[id]) out.push({ kind: 'fieldFind', from: FIELD_BY_ITEM[id].source });
   if (ITEMS[id]?.fieldBase) out.push({ kind: 'fieldwork', from: ITEMS[id].fieldBase });
   if (!_recipes) allRecipes();
   for (const r of madeBy.get(id) || []) out.push({ kind: 'recipe', recipe: r });
-  for (const p of PATTERNS) if (p.reward === id) out.push({ kind: 'textileOrder', name: p.name, level: p.level });
+  for (const p of index.patterns.get(id) || []) out.push({ kind: 'textileOrder', name: p.name, level: p.level });
   for (const d of dropIndex().get(id) || []) out.push({ kind: 'drop', ...d });
-  const rare = RARE_DROP_TABLE.find((e) => e.id === id);
+  const rare = index.rare.get(id);
   if (rare) {
     const chance = combatDropChance(share(RARE_DROP_TABLE, rare), id);
     out.push({ kind: 'raredrop', minLevel: minimumDropLevel(id), chance: chance * gearRetention(id),
       bossMinLevel: minimumDropLevel(id, true), bossChance: chance * gearRetention(id, true) });
   }
-  for (const [shopId, sh] of Object.entries(SHOPS)) {
-    if ((sh.stock || []).some((e) => e.id === id)) out.push({ kind: 'shop', shopId, name: sh.name, price: Math.max(1, Math.round((getItem(id).value || 0) * (sh.buyMul ?? 1))) });
+  for (const [shopId, sh] of index.shops.get(id) || []) {
+    out.push({ kind: 'shop', shopId, name: sh.name, price: Math.max(1, Math.round((getItem(id).value || 0) * (sh.buyMul ?? 1))) });
   }
   if (HIVE_GIFTS[id]) out.push({ kind: 'hive', chance: HIVE_GIFTS[id] });   // Beekeeping: any hive's harvest
-  const nest = NEST_TABLE.find((e) => e.id === id);
+  const nest = index.nest.get(id);
   if (nest && id !== 'coins') out.push({ kind: 'nest', chance: share(NEST_TABLE, nest) });
-  for (const [tier, t] of Object.entries(CLUE_TIERS)) {
-    const e = (t.reward || []).find((x) => x.id === id);
-    if (e) out.push({ kind: 'casket', tier, chance: share(t.reward, e) });
-  }
-  const cull = [...Object.entries(CULL_GOODS.family), ...Object.entries(CULL_GOODS.race)]
-    .filter(([, list]) => list.some((e) => e.id === id)).map(([k]) => k);
+  for (const [tier, t, e] of index.caskets.get(id) || []) out.push({ kind: 'casket', tier, chance: share(t.reward, e) });
+  const cull = index.cull.get(id) || [];
   if (cull.length) {
     const minLevel = minimumDropLevel(id);
     const from = cull.filter(key => minLevel <= 1 || CODEX_IDS.some(npcId => {
@@ -778,9 +826,9 @@ export function itemSources(id) {
     }));
     if (from.length) out.push({ kind: 'cull', from, minLevel });
   }
-  const tok = TOKEN_SHOP.find((e) => e.id === id);
+  const tok = index.token.get(id);
   if (tok) out.push({ kind: 'token', cost: tok.cost, qty: tok.qty });
-  const sl = SLAYER_REWARDS.find((e) => e.id === id);
+  const sl = index.slayer.get(id);
   if (sl) out.push({ kind: 'slayer', cost: sl.cost, qty: sl.qty });
   return out;
 }
