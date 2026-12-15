@@ -1,0 +1,68 @@
+// The parade starts by the market and follows the ordinary training route.
+// Sites are landmarks in the original layout. Both maps pick a free home
+// nearby, and regionalLevels gives each creature its local fighting level.
+function guest(id, name, level, sprite, color, zone, habitat, x, y, lore) {
+  return { id: 'parade_' + id, name, level, sprite, color, zone, habitat, site: [x, y], lore };
+}
+
+export const PARADE_MONSTERS = [
+  guest('crumb', 'Gingercrumb Mouse', 1, 'rodent', '#d78347', 'Kampong Glam', 'settlement', 62, 60,
+    'The biscuit tin has been shut for hours. A trail of tiny icing footprints leads from the lid to a stall in the market.'),
+  guest('puff', 'Snowpuff Chick', 3, 'fowl', '#83d7f7', 'Bukit Timah', 'meadow', 39, 28,
+    'It hatched from a snowball in the chicken pen. The hens take turns knitting it smaller and smaller stocking caps.'),
+  guest('mint', 'Peppermint Snail', 5, 'slime', '#da4054', 'Bukit Timah', 'forest', 31, 12,
+    'A cool stripe of sugar winds up the hill. The ants have been following the same snail since last Christmas.'),
+  guest('cocoa', 'Cocoa Cup Otter', 8, 'beast', '#a66543', 'MacRitchie Reservoir', 'wetland', 29, 61,
+    'It paddles a mug across the reservoir and fishes for marshmallows. A wet nose test decides whether the cocoa is ready.'),
+  guest('parcel', 'Parcel Popper', 13, 'golem', '#d74661', 'Pulau Ubin', 'meadow', 195, 58,
+    'The ferryman set down a box marked “This way up”. It sprang upright, tied its own bow and hopped off down the track.'),
+  guest('waffle', 'Star Waffle Bat', 24, 'bat', '#f2b63e', 'Pulau Ubin', 'forest', 210, 37,
+    'Each pocket in its golden wings holds one drop of kaya. It sleeps the right way up after breakfast.'),
+  guest('pandan', 'Pandan Candlecake', 29, 'slime', '#63b344', 'Sungei Buloh Wetlands', 'wetland', 51, 171,
+    'It springs from the mangroves in a puff of pandan steam. Blow out one candle and it lights two more.'),
+  guest('bauble', 'Bauble Hermit', 30, 'crab', '#eb6660', 'Sentosa Beach', 'shore', 27, 96,
+    'It moved into a lost Christmas bauble at low tide. Every time it scuttles off, the beach appears upside down in the glass.'),
+  guest('post', 'Penguin Postie', 41, 'fowl', '#496088', 'Changi Coast', 'shore', 279, 70,
+    'The last bag of Christmas mail arrived by sea. Its courier still has one letter addressed to the moon.'),
+  guest('truffle', 'Truffle Tusk', 57, 'beast', '#925341', 'Kranji Farmlands', 'meadow', 479, 148,
+    'A pair of hazelnut tusks digs neat furrows under the cocoa trees. The farmers follow with sacks of icing sugar.'),
+  guest('jelly', 'Jelly Fawn', 73, 'beast', '#da4863', 'Kranji Farmlands', 'meadow', 504, 106,
+    'Agar-agar gives this little deer a tremendous spring. Its antlers still wobble long after it lands.'),
+  guest('holly', 'Hollybrush Fox', 64, 'hound', '#df794b', 'Jurong Forest', 'forest', 118, 143,
+    'The fox threads a berry onto its collar for every secret it overhears. Its neck is getting quite heavy.'),
+  guest('drum', 'Nutcracker Drummer', 49, 'golem', '#cf3545', 'Marina Bay', 'settlement', 179, 161,
+    'It once drummed a whole parade through the bay. Now two taps bring every toy in the shop windows to attention.'),
+  guest('globe', 'Snow Globe Turtle', 82, 'turtle', '#68cfc9', 'Punggol Waterway', 'wetland', 510, 55,
+    'It carries a tiny village along the waterway. When it dives, the villagers clear snow from their roofs.'),
+  guest('dancer', 'Music Box Squirrel', 83, 'rodent', '#e980a5', 'Gardens by the Bay', 'forest', 362, 65,
+    'Three turns of a little brass key send it spinning through the flower beds. It always bows to the orchids.'),
+  guest('rocker', 'Rocking Horse Runaway', 112, 'beast', '#ce7951', 'Tekong Badlands', 'stone', 274, 163,
+    'It rocked all the way out of the toy shop. Pairs of long, curved footprints now cross the rocky parade ground.'),
+  guest('tinsel', 'Tinsel Coil', 131, 'serpent', '#e7bf46', 'Coney Island', 'forest', 352, 164,
+    'Somebody hung a bell on the longest strand of tinsel. The next morning it had slithered up a casuarina.'),
+  guest('wreath', 'Evergreen Wreath Owl', 190, 'fowl', '#3c9768', 'Mandai Rainforest', 'forest', 474, 201,
+    'This wreath blinks. At dusk it unfolds a pair of green wings and glides silently to the next tree.'),
+  guest('lantern', 'Filigree Lantern Jelly', 185, 'jellyfish', '#ef8b57', 'Southern Islands', 'marine', 114, 254,
+    'Light shines through every curl of its golden bell. Boat crews use the moving patterns to read the tide.'),
+  guest('choir', 'Lost Carol Singer', 262, 'ghost', '#b7b2ff', 'The Shadow Rift', 'wilds', 270, 230,
+    'A ghost sings the first half of a carol into the rift. A thousand voices answer with the second.'),
+  guest('train', 'Tinplate Christmas Express', 266, 'golem', '#dc4b3c', 'Tuas Docklands', 'settlement', 117, 353,
+    'Every night a tiny locomotive whistles the dockers home. Look for a little trail of peppermint steam among the cranes.'),
+  guest('kite', 'Paper Star Kite', 343, 'wisp', '#f4b948', 'Temasek Ruins', 'sky', 303, 316,
+    'The wind has carried this star between the pillars for centuries. A child’s Christmas wish is still written on the back.'),
+  guest('sleigh', 'Skylark Sleigh', 394, 'wisp', '#d64a52', 'The Celestial Peaks', 'sky', 417, 322,
+    'The reindeer took the day off. Two little wings sprouted from the runners and the sleigh made its rounds alone.'),
+  guest('comet', 'Comet Hatchling', 445, 'drake', '#59c8f0', 'The Celestial Peaks', 'sky', 504, 354,
+    'The smallest dragon in the sky chases the last sleigh home. A tail of blue frost traces every turn.'),
+];
+
+export const PARADE_BOSSES = [
+  guest('marzipan', 'Marzipan Mayor', 12, 'golem', '#c1723c', 'Bukit Timah', 'meadow', 34, 19,
+    'The mayor of a gingerbread village wears a crown of gumdrops. He fines every visitor one biscuit for stepping on the lawn.'),
+  guest('clockwork', 'Clockwork Carolling Lion', 52, 'beast', '#dc3547', 'Marina Bay', 'settlement', 216, 155,
+    'Two toy makers wound this dancing lion from opposite ends. Its paws keep the drumbeat while its jaws sing the tune.'),
+  guest('aurora', 'Aurora Antler Queen', 138, 'beast', '#90daeb', 'Coney Island', 'forest', 369, 144,
+    'A white hind gathers the northern lights between her antlers. Once a year she brings them south to light the island paths.'),
+  guest('midnight', 'Midnight Wish Dragon', 403, 'drake', '#8068ce', 'The Celestial Peaks', 'sky', 468, 339,
+    'Each Christmas wish rises as a spark. The dragon guards the brightest one until the last bell of midnight.'),
+];

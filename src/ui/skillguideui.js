@@ -605,6 +605,9 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
   for (const s of by('christmasGift')) {
     from += `<h4>Christmas on Orchard</h4><div class="sgx-drop"><span>Unwrap ${itemBtn(s.from, '', 22)} in your backpack.</span></div>`;
   }
+  for (const s of by('paradeTrade')) {
+    from += `<h4>Orchard Night Parade</h4><div class="sgx-drop"><span>Trade ${s.qty} × ${itemBtn(s.from, '', 22)} in your backpack.</span></div>`;
+  }
   for (const s of by('fieldFind')) {
     from += `<h4>Field find</h4><div class="sgx-drop"><span>Collected while gathering ${itemBtn(s.from, '', 20)}.</span></div>`;
   }

@@ -1,5 +1,6 @@
 import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
 import { unwrapChristmasGift } from '../game/christmas.js';
+import { tradeParadeLight } from '../game/parade.js';
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
 import { installBossFinder, bossTrackRows, bossTrackStatus, drawBossLairs } from './bossfinderui.js';
 import { goToBoss, trackInfo } from '../game/bossfinder.js';
@@ -2683,6 +2684,7 @@ export class UI {
     else if (s.id.startsWith('clue_scroll_')) this.game.readClue(i);
     else if (s.id.startsWith('reward_casket_')) this.game.openCasket(i);
     else if (item.christmasGift) unwrapChristmasGift(this.game, i, s.id);
+    else if (item.parade) tradeParadeLight(this.game, item.id, i);
     else if (s.id === 'birds_nest') this.game.openNest(i);
     else openItemSourcePanel(this, s.id);
   }
@@ -2754,6 +2756,7 @@ export class UI {
     opts.push(...cullingInvOptions(this, s, i));   // a forager's lamp or a Codex quill
     if (s.id.startsWith('reward_casket_')) opts.push({ label: 'Open', target: item.name, fn: () => this.game.openCasket(i) });
     if (item.christmasGift) opts.push({ label: 'Unwrap', target: item.name, fn: () => unwrapChristmasGift(this.game, i, item.id) });
+    if (item.parade) opts.push({ label: 'Trade ' + item.parade.cost + ' for ' + item.parade.rewards, target: item.name, fn: () => tradeParadeLight(this.game, item.id, i) });
     if (s.id === 'birds_nest') opts.push({ label: 'Open', target: item.name, fn: () => this.game.openNest(i) });
     // Alchemy, once you can cast it and carry (or wield the staff for) nature runes.
     if (s.id !== 'coins' && item.value && !item.tags?.includes('rune') && this.game.skills.magic >= 21

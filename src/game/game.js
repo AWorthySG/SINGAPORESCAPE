@@ -933,6 +933,7 @@ export class Game extends GameFields {
     installHeritageTowns(this);
     reduceMonsterDensity(this);
     installMonsoonTrades(this);
+    installRegionalHunts(this, { parade: true });
     installRegionalLevels(this);
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);

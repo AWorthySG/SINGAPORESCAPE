@@ -94,6 +94,12 @@ a free Santa hat every class can wear. Collect all 24 ornaments to earn
 **Star of Orchard Road**. The guide shows how to wrap your first parcel and
 compares all 72 pieces of equipment with their fieldwork versions.
 
+[Orchard Night Parade](docs/orchard-night-parade.md) brings **24 festive
+monsters and four bosses** to the island. Start with the Gingercrumb Mouse
+in Kampong Glam. Open **Codex → Compendium → Orchard Night Parade** to see
+your tree light up, trade lights for Christmas presents and track your
+progress towards **Keeper of the Christmas Lights**.
+
 Look for materials such as malachite, winged seraya seeds, screw pine fibres
 and pearl grades while gathering. The Resources index shows the harvest that
 produces each find. Match two of the same find and choose **Rework gear** from

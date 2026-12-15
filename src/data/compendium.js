@@ -19,6 +19,7 @@
 // Kept free of the DOM so the tests can check it headlessly.
 import { trainingBand } from './trainingBands.js';
 import { CHRISTMAS_COLLECTIONS, CHRISTMAS_TITLE } from './christmas.js';
+import { PARADE_LIGHTS, PARADE_PAGE, PARADE_ROUTE, PARADE_TITLE } from './parade.js';
 import { LANTERN_COLLECTIONS } from './lanternMarket.js';
 import { fieldGearId } from './fieldMaterials.js';
 import { CRAFT } from './crafting.js';
@@ -1528,7 +1529,23 @@ export const CHAPTERS = [
               .map(id => ({ id, text: getItem(id).name })),
           })),
         ],
-        see: ['collection-log', 'lantern-market', 'gear-tiers'],
+        see: [PARADE_PAGE, 'collection-log', 'lantern-market', 'gear-tiers'],
+      },
+      {
+        id: PARADE_PAGE, title: 'Orchard Night Parade',
+        summary: 'Find 24 festive creatures and four bosses. Each carries a Christmas light for your tree.',
+        body: [
+          'Start with the **Gingercrumb Mouse** in Kampong Glam. Choose a creature below and press **Go** in its Monster Codex entry. Each first light goes on the tree automatically.',
+          'Trade three matching lights for a present, or one boss light for two presents. Tap the stack in your backpack or select its bulb above. Your tree stays lit after a trade. Unwrap the presents to fill your [[christmas-on-orchard]] calendar.',
+          { tip: `Collect all 28 lights to earn **${PARADE_TITLE}**. Each boss also has two rare pieces of Christmas gear and a chance to join you as a miniature pet. The parade stays open all year.` },
+          ...[false, true].flatMap(boss => [
+            { heading: boss ? 'Parade bosses' : 'Festive creatures' },
+            { parade: true, list: PARADE_ROUTE.filter(h => h.boss === boss).map(h => ({
+              hunt: h, text: [h.name, h.zone, getItem(h.light).name, PARADE_LIGHTS[h.light].parade.rewards].join(' · '),
+            })) },
+          ]),
+        ],
+        see: ['christmas-on-orchard', 'collection-log', 'bosses'],
       },
       {
         id: 'mrt', title: 'The MRT',

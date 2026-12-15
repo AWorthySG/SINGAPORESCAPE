@@ -1,4 +1,5 @@
 import { MONSOON_MECHANICS } from './monsoonCombat.js';
+import { PARADE_MECHANICS } from './paradeCombat.js';
 
 // Every boss has one interactive mechanic on top of its signature move and
 // ground attacks: something the player has to *do* (src/game/bossmech.js runs
@@ -20,6 +21,7 @@ export const MECH_KINDS = {
 
 export const BOSS_MECHANICS = {
   ...MONSOON_MECHANICS,
+  ...PARADE_MECHANICS,
   boar_king: { type: 'circle', name: 'Stampede Dust' },
   goblin_warchief: { type: 'adds', name: 'Goblin Medics', id: 'goblin', n: 2 },
   macaque_alpha: { type: 'adds', name: 'Snack Runners', id: 'macaque', n: 2 },
