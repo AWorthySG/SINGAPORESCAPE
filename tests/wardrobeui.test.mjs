@@ -4,7 +4,7 @@ import { Equipment } from '../src/game/equipment.js';
 import { openWardrobe } from '../src/ui/wardrobeui.js';
 
 test('the character preview names the actual weapons and offers no cosmetic changes', (t) => {
-  const node = (tag) => ({ tag, children: [], attrs: {}, isConnected: true,
+  const node = (tag) => ({ tag, children: [], attrs: {}, dataset: {}, isConnected: true,
     setAttribute(key, value) { this.attrs[key] = value; }, getContext() { return null; },
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; },
@@ -22,7 +22,8 @@ test('the character preview names the actual weapons and offers no cosmetic chan
   equipment.set('weapon', 'bronze_dagger');
   equipment.set('shield', 'iron_dagger');
   const appearance = { head: 'equipped', weapon: 'aworthy_dagger', dye: 'pandan' };
-  const game = { jobClass: 'rogue', equipment, appearance, saveSoon: false };
+  // (The preview draws the fighting stance too, from combatMode().)
+  const game = { jobClass: 'rogue', equipment, appearance, saveSoon: false, combatMode: () => 'melee' };
   const body = node('div');
   const ui = { game, modal: {}, openModal(title, fill) { assert.equal(title, 'Character preview'); fill(body); } };
   openWardrobe(ui);

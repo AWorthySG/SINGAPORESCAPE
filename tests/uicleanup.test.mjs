@@ -108,7 +108,8 @@ test('shops show unit prices and transaction totals; quick-bar badges say Shift'
   assert.equal(slotKeyLabel(5), '⇧6');
   const shop = readFileSync(new URL('../src/ui/tradeui.js', import.meta.url), 'utf8');
   assert.match(shop, /detail: .*coins\(price\).* each/, 'each row shows the unit price');
-  assert.match(shop, /total: amount > 0 \? coins\(amount \* price\)/, 'each row shows the chosen quantity’s total');
+  // (Overflow-safe, and with any premium the quantity carries.)
+  assert.match(shop, /total: amount > 0 && Number\.isSafeInteger\(amount \* price\) \? coins\(amount \* price \+ premium\(amount\)\)/, 'each row shows the chosen quantity’s total');
 });
 
 // ---------------- Skills tab ----------------
@@ -152,7 +153,9 @@ test('the Skills tab keeps its rows and perk links mounted while XP and Golden H
     assert.ok(grid.children.some((c) => c.className === 'skill-cell'), 'the skills are there');
     const links = grid.children[grid.children.length - 1];
     assert.equal(links.className, 'skill-links', 'the links come last');
-    assert.deepEqual(links.children.map((c) => c.innerHTML.replace(/<[^>]+>/g, '')), ['Passive perks', 'Life skill perks', 'Resources']);
+    // (Hidden Trails keeps its label in a child, updated with its count.)
+    const label = (c) => (c.innerHTML || c.children.map((x) => x.textContent).join('')).replace(/<[^>]+>/g, '');
+    assert.deepEqual(links.children.map(label), ['Passive perks', 'Life skill perks', 'Activities', 'Hidden Trails', 'Class awakening', 'Resources']);
     // The petrol summary banner: total level, how many skills, the fighting perks.
     const total = () => Number(ui.el.skillsTotal.innerHTML.match(/sk-count">([\d,]+)</)[1].replace(/,/g, ''));
     assert.equal(total(), g.skills.totalLevel());
