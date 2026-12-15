@@ -9713,11 +9713,14 @@ export class Game extends GameFields {
             }
             case 'raw_anchovy':
             case 'anchovy':
-              if (short('raw_anchovy')) return this._fishQuest('sentosa_coast', 'raw_anchovy', left, st.name);
+              // The Fishing lesson wants the raw catch itself: never cook it on
+              // the way (with 3 of 5 in the bag, "short" of the 2 left read as
+              // enough to cook, and Go fished and cooked the same anchovies forever).
+              if (st.need.item === 'raw_anchovy' || short('raw_anchovy')) return this._fishQuest('sentosa_coast', 'raw_anchovy', left, st.name);
               return { ...obj('range', lesson), make: 'anchovy', makeNeeded: left };
             case 'raw_trout':
             case 'trout':
-              if (short('raw_trout')) return this._fishQuest('kampong_pond', 'raw_trout', left, st.name);
+              if (st.need.item === 'raw_trout' || short('raw_trout')) return this._fishQuest('kampong_pond', 'raw_trout', left, st.name);
               return required('cooking', COOKING.raw_trout.level, 'cook trout') || { ...obj('range', lesson), make: 'trout', makeNeeded: left };
             case 'attack_potion':
               if (!inv('chilli')) return growChilli();
