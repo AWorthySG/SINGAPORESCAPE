@@ -5,9 +5,11 @@ import { TACKLE } from '../src/data/fishingWaters.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { currentTackleLabel, fishingPreview, openFishingTackle } from '../src/ui/fishingui.js';
 
+// Tackle is a bag item (#1086): this angler carries one of each lure and bait.
+const CARRIED = new Set(Object.values(TACKLE).map((t) => t.itemId));
 const angler = (level = 30000) => ({
   skills: { level: () => level }, player: {}, fishingTackle: 'grub',
-  inventory: { count: () => 0 },
+  inventory: { count: (id) => CARRIED.has(id) ? 1 : 0 },
 });
 
 test('the pond preview weights only species unlocked by the selected lure and Fishing level', () => {
@@ -62,7 +64,7 @@ test('a spot selection only casts on Apply, with the original object and the cho
 test('the menu can preview other waters, refresh depleted bait and return without starting a cast', () => {
   const game = angler();
   let worms = 2;
-  game.inventory.count = id => id === TACKLE.worm.itemId ? worms : 0;
+  game.inventory.count = id => id === TACKLE.worm.itemId ? worms : CARRIED.has(id) ? 1 : 0;
   const { ui, calls, field, choose } = picker(game);
   openFishingTackle(ui, null, { back: () => calls.push('back') });
   field('[data-water]').change({ target: { value: 'sentosa_coast' } });
@@ -79,7 +81,7 @@ test('the menu can preview other waters, refresh depleted bait and return withou
   ui.modal.syncLifeAuto();
   apply.click();
   assert.deepEqual(calls, ['worm', 'back']);
-  assert.equal(currentTackleLabel(game), TACKLE.worm.name + ' ×1');
+  assert.equal(currentTackleLabel(game), TACKLE.worm.name + ' ×1 · 1 per cast');
 });
 
 test('changing tackle while fishing leaves the current action in place', () => {
