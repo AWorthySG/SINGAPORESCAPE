@@ -30,7 +30,9 @@ export const TRADE_WORKSHOPS = {
   papermaking: { objId: 'paper_press', name: 'Paper press', verb: 'Press', x: 54, y: 52 },
   kopi_brewing: { objId: 'kopi_counter', name: 'Kopi counter', verb: 'Brew', x: 64, y: 53,
     art: 'obj-tea_counter', tint: 'sepia(.68) saturate(1.6) brightness(.87)' },
-  kueh_making: { objId: 'kueh_steamer', name: 'Kueh steamer', verb: 'Steam', x: 67, y: 54,
+  // (Three tiles south of the MRT: the old enchanting table still stands at
+  // 67,54 when the trade workshops go up, before the courts move south.)
+  kueh_making: { objId: 'kueh_steamer', name: 'Kueh steamer', verb: 'Steam', x: 67, y: 57,
     art: 'obj-hawker_counter', tint: 'hue-rotate(-52deg) saturate(1.2)' },
 };
 

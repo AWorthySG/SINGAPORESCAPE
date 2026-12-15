@@ -842,7 +842,7 @@ Object.assign(NPCS, TOWNSFOLK);
 Object.assign(NPCS, REGION_GIVER_DEFS);   // the region quest givers (regionQuests.js)
 for (const [id, r] of Object.entries(TOWN_RESIDENTS)) {
   NPCS[id] = { name: r.name, level: 0, attackable: false, role: 'dialogue', noDice: true, examine: r.examine,
-    dialogue: r.contact ? 'region' : id, localDialogue: r.contact ? id : undefined, townRoutine: r.routine, townRemark: r.remark };
+    dialogue: r.contact ? 'region' : id, localDialogue: r.contact ? id : undefined, townRoutine: r.routine, townRemark: r.remark, roomy: r.roomy };
 }
 
 // Stretched levels: the old ladder (1 to ~450) packed neighbouring areas only a

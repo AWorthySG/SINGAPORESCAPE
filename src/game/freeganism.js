@@ -25,6 +25,8 @@ export function installReclaimSites({ world, foodCounters, npcs }, approaches) {
       world.spawnPoint, world.respawnPoint, ...world.stations, ...districtSceneryTiles(world),
       ...world.ferryLinks.flatMap(({ from, to }) => [from, to]),
       ...npcs.map((n) => ({ x: n.spawnX, y: n.spawnY })),
+      // A roomy resident (data/townResidents.js) keeps the tiles round its post clear.
+      ...npcs.filter((n) => n.def?.roomy).flatMap((n) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => ({ x: n.spawnX + dx, y: n.spawnY + dy })))),
     ].filter(Boolean).map(({ x, y }) => world.idx(x, y)));
     const anchor = world.authoredTile({ x: ax, y: ay });
     const zone = world.zoneAt(anchor.x, anchor.y);

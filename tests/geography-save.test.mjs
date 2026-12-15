@@ -96,7 +96,11 @@ test('saves from before a new resource resume next to the former standing and wa
   const old = startLegacy();
   assert.equal(saveGame(old), true);
   const worldBeforeReload = loadGeographic();
-  const tree = worldBeforeReload.world.objects.find((o) => o.objId === 'gelam_tree');
+  // The Kampong Gelam Grove's tree: gelam trees also grow wild now (wildtrees.js),
+  // on ground that never was a standing tile.
+  const grove = worldBeforeReload.world.groves.find((g) => g.id === 'kampong_gelam_grove');
+  const tree = worldBeforeReload.world.objects.find((o) => o.objId === 'gelam_tree'
+    && o.x >= grove.x0 && o.x <= grove.x1 && o.y >= grove.y0 && o.y <= grove.y1);
   const rock = worldBeforeReload.world.objects.find((o) => o.objId === 'laterite_rock');
   assert.ok(tree?.wasWalkable && rock?.wasWalkable);
   const raw = snapshot(worldBeforeReload);

@@ -19,6 +19,8 @@ import { findPath } from '../src/engine/pathfinding.js';
 import { groveList } from '../src/game/skillguide.js';
 import { ESSENCE_DEPOSITS } from '../src/data/enchanting.js';
 import { groveAt, groveSummary } from '../src/game/resourcezones.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
+import { xpForLevel } from '../src/data/xp.js';
 
 const data = buildWorld();
 const bare = buildWorld({ groves: false });
@@ -154,12 +156,12 @@ test('the Woodcutting guide lists the groves; walking into one says what grows t
       ...REGIONAL_WORKSITES.filter((s) => s.name && OBJECTS[s.objId].type === 'tree').map((s) => s.name)].sort());
   for (let i = 1; i < list.length; i++) assert.ok(list[i].level >= list[i - 1].level, 'lowest tree first');
   const yew = list.find((r) => r.objId === 'yew_tree');
-  assert.match(yew.text, /^Tekong Yew Grove: \d+ yew trees \(level 60\), Tekong Badlands$/);
+  assert.match(yew.text, new RegExp(`^Tekong Yew Grove: \\d+ yew trees \\(level ${resourceLevel(60)}\\), Tekong Badlands$`));
   for (const r of list) assert.ok(r.text.includes(r.name) && r.text.includes(r.region) && r.text.includes(r.tree.toLowerCase()), r.text);
 
   const gr = g.world.groves.find((x) => x.objId === 'oak');
   assert.equal(groveAt(g.world, gr.cx, gr.cy), gr);
-  assert.match(groveSummary(gr), /^Ubin Oak Grove: \d+ oak trees, Woodcutting 15$/);
+  assert.match(groveSummary(gr), new RegExp(`^Ubin Oak Grove: \\d+ oak trees, Woodcutting ${resourceLevel(15)}$`));
   const said = [];
   g.bus.on('chat', (m) => said.push(m.text));
   g.player.x = g.player.tx = gr.x0 - 1; g.player.y = g.player.ty = gr.y0 - 1;
@@ -177,7 +179,7 @@ test('the Woodcutting guide lists the groves; walking into one says what grows t
 test('auto gather in a grove moves from tree to tree of the grove', () => {
   const g = boot();
   const gr = g.world.groves.find((x) => x.objId === 'oak');
-  g.skills.xp.woodcutting = 1e5;   // well past the oak's level 15
+  g.skills.xp.woodcutting = xpForLevel(resourceLevel(25));   // well past the oak's level (tier 15)
   if (!g.inventory.has('bronze_axe')) g.inventory.add('bronze_axe', 1);
   const start = g.world.objectAt(gr.x0, gr.y0);
   g.player.x = g.player.tx = gr.x0 - 1; g.player.y = g.player.ty = gr.y0;
@@ -231,7 +233,7 @@ test('the Mining guide lists the quarries, walking into one says so, and the Woo
   assert.ok(qs.every((r) => OBJECTS[r.objId].type === 'rock'), 'the Mining list is rocks');
   assert.ok(groveList(g).every((r) => OBJECTS[r.objId].type === 'tree'), 'the Woodcutting list is trees');
   const q = g.world.groves.find((x) => x.kind === 'quarry' && x.objId === 'adamantite_rock');
-  assert.match(groveSummary(q), /^Tuas Adamant Quarry: \d+ adamantite rocks, Mining 70$/);
+  assert.match(groveSummary(q), new RegExp(`^Tuas Adamant Quarry: \\d+ adamantite rocks, Mining ${resourceLevel(70)}$`));
   const cfg = g.pathCfg();
   for (const x of g.world.groves.filter((x) => x.kind === 'quarry')) {
     const node = g.world.objects.find(o => o.objId === x.objId && inBox(x, o));

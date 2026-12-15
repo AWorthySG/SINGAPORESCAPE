@@ -149,7 +149,13 @@ export function installMonsoonTrades({ world, npcs, reclaimSites }) {
     safe = reachableFrom(width, mapHeight, origins, i => !world.baseBlocked[i] && !danger[i], canStep);
     reachable = reachableFrom(width, mapHeight, origins, i => !world.baseBlocked[i], canStep);
     reserved = new Set([...origins, ...districtSceneryTiles(world)].map(({ x, y }) => world.idx(x, y)));
-    for (const npc of npcs) reserved.add(world.idx(npc.spawnX, npc.spawnY));
+    for (const npc of npcs) {
+      reserved.add(world.idx(npc.spawnX, npc.spawnY));
+      // A roomy resident (data/townResidents.js) keeps the tiles round its
+      // post free to walk up to.
+      if (!npc.def?.roomy) continue;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) reserved.add(world.idx(npc.spawnX + dx, npc.spawnY + dy));
+    }
     for (const t of world.heritageTowns || []) {
       for (let y = t.y0; y <= t.y1; y++) for (let x = t.x0; x <= t.x1; x++) reserved.add(world.idx(x, y));
     }
