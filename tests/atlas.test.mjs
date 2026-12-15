@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ATLAS_INSETS, ATLAS_PLACES, atlasDestination, atlasPoint } from '../src/ui/atlas.js';
+import { ATLAS_INSETS, ATLAS_PLACES, atlasDestination, atlasPoint, atlasRailPlaces } from '../src/ui/atlas.js';
+import { MRT_NETWORK } from '../src/data/mrtNetwork.js';
 import { GEOGRAPHIC_PLACES, GEOGRAPHIC_PLACE_BY_ID } from '../src/data/geography.js';
 import { trainingBand } from '../src/data/trainingBands.js';
 import { buildWorld } from '../src/data/world.js';
@@ -27,6 +28,24 @@ test('the Singapore atlas is north-up and places its islands on the right sides 
     const { left, top } = atlasPoint(place);
     assert.ok(left > 0 && left < 100 && top > 0 && top < 100, `${place.label} is inside the atlas`);
   }
+});
+
+test('the atlas maps every MRT stop once and resolves its entrance independently of heritage towns', () => {
+  const stations = MRT_NETWORK.map((s, i) => ({ ...s, x: i, y: 42 }));
+  const world = { stations: [...stations, { id: 'sentosa' }], station: id => stations.find(s => s.id === id),
+    heritageTowns: [{ id: 'toa_payoh', name: 'Toa Payoh', x: 2, y: 8 }], zones: [] };
+  const places = atlasRailPlaces(world);
+  assert.equal(places.length, MRT_NETWORK.length);
+  assert.equal(new Set(places.map(p => p.id)).size, MRT_NETWORK.length);
+  for (const p of places) {
+    const { left, top } = atlasPoint(p);
+    assert.ok(left > 0 && left < 100 && top > 0 && top < 100, p.label);
+    const arrival = atlasDestination(p, world);
+    assert.equal(arrival.station, world.station(p.stationId), p.label);
+    assert.equal(arrival.y, 42);
+  }
+  assert.equal(atlasDestination({ id: 'toa_payoh' }, world).y, 8);
+  assert.deepEqual(atlasRailPlaces({ stations: [{ id: 'kampong_glam' }] }), []);
 });
 
 test('the painted atlas relief retains the base map size and every destination has art', () => {

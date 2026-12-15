@@ -120,6 +120,76 @@
 }
 .atlas-paint > img { display: block; width: 100%; height: 100%; }
 .atlas-relief { position: absolute; inset: 0; opacity: .24; }
+.atlas-rail {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1.5px #fffcdf);
+}
+.atlas-layer:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 2px;
+  color: var(--mg-ink);
+  font: 900 var(--fs-sm) / 1.2 var(--font);
+}
+.atlas-layer::before {
+  content: "";
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 3px solid var(--rail-colour);
+  border-radius: 50%;
+  background: var(--mg-cream-hi);
+}
+#game-root #modal-body .atlas-layer select {
+  flex: 1;
+  min-width: 0;
+  max-width: 24em;
+  min-height: 44px;
+  margin: 0;
+  padding-inline-start: 12px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 22px;
+  color: var(--mg-ink);
+  font: 800 16px / 1.2 var(--font);
+}
+.atlas-rail-hint {
+  margin: 6px 0 0;
+  color: var(--mg-muted);
+  font: 750 var(--fs-xs) / 1.3 var(--font);
+}
+#modal-body .atlas-stop::before {
+  width: 12px;
+  height: 12px;
+  background: var(--route);
+  border-color: #fff9e8;
+  box-shadow: 0 0 0 1.5px var(--mg-ink);
+}
+#modal-body .atlas-stop.atlas-interchange::after {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff9e8;
+}
+#modal-body .atlas-stop[aria-pressed="true"]::before {
+  box-shadow: 0 0 0 2px var(--mg-ink), 0 0 0 5px #ffd888;
+}
+.wm-result .mrt-badges { margin-block: 3px; }
+#modal-body .atlas-stop span { font-size: clamp(14px, var(--fs-xs), 16px); }
+@media (max-width: 480px) {
+  #game-root #modal-body .atlas .map-zoom [data-zoom="centre"] { font-size: 14px; padding-inline: 6px; }
+  #game-root #modal-body .atlas .map-zoom { gap: 5px; }
+  #game-root #modal-body .atlas .atlas-layer { font-size: 16px; }
+  #game-root #modal-body .atlas .atlas-rail-hint { font-size: 15px; }
+}
 .atlas-strait {
   position: absolute;
   bottom: 10%; right: 28%;

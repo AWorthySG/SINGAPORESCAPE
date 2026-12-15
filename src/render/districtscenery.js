@@ -193,7 +193,7 @@ export function drawTravelPost(ctx, kind, cx, foot, size) {
 
 function sceneryFor(world) {
   const cached = byWorld.get(world);
-  if (cached && cached.terrain === world.terrain) return cached;
+  if (cached && cached.terrain === world.terrain && cached.stations === world.stations) return cached;
   const scenery = VISTAS.map(([objId, x, y, scale]) => ({
     ...(world.authoredTile?.({ x, y }) || { x, y }),
     objId, scale, def: getObject(objId),
@@ -202,7 +202,7 @@ function sceneryFor(world) {
   const floors = FLOOR_DETAILS.filter((p) => !p.deck || hasUbinFerry).map((p) => world.authoredTile?.(p) || p);
   const bayAnchor = { x: 191, y: 173 };
   const skyline = world.authoredTile?.(bayAnchor) || bayAnchor;
-  const view = { terrain: world.terrain, scenery, floors, skyline };
+  const view = { terrain: world.terrain, stations: world.stations, scenery, floors, skyline };
   byWorld.set(world, view);
   return view;
 }

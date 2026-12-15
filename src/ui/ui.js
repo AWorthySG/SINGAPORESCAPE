@@ -72,7 +72,7 @@ import { buildBlessingsPanel, renderBlessingsPanel, renderFaithOrb } from './ble
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
 import { QUESTS } from '../data/quests.js';
 import { SLAYER_REWARDS, SLAYER_FULL_LEVEL, SLAYER_HELM_DMG, slayerBuffs, nextSlayerUnlock } from '../data/slayer.js';
-import { MRT_FARE, MRT_STATION_SIGNS } from '../data/transport.js';
+import { mountMrtDirectory, mrtBadgesHTML } from './mrtDirectory.js';
 import { atlasDestination, renderSingaporeAtlas } from './atlas.js';
 import { mapTravelWarning, mountMapSearch, renderTerrainMap } from './terrainmap.js';
 import { addTripStop } from '../game/tripplanner.js';
@@ -256,16 +256,6 @@ function aworthySetSkillHTML(game) {
   const requirement = ready ? 'Available on your combat bar.' : `Equip the matching ${slots.join(' and ')} to unlock.`;
   return `<div class="eq-aworthy-skill" data-ready="${ready}"><span aria-hidden="true">${abilityIconHTML(AWORTHY_RESOLVE.id, 34)}</span>`
     + `<div><b>${escapeHtml(AWORTHY_RESOLVE.name)}</b><small>${escapeHtml(set.name)} · ${set.pieces.length - missing.length}/${set.pieces.length} worn</small><small>${requirement}</small></div></div>`;
-}
-
-function mrtBadgesHTML(badges) {
-  if (!badges?.length) return '';
-  const codes = badges.map(({ code, colour, text, lineName }) => {
-    const label = escapeHtml(`${code}, ${lineName}`);
-    return `<span class="mrt-code" role="img" aria-label="${label}" title="${label}"`
-      + ` style="--mrt-code-background:${escapeHtml(colour)};--mrt-code-text:${escapeHtml(text)}">${escapeHtml(code)}</span>`;
-  });
-  return `<span class="mrt-badges">${codes.join('')}</span>`;
 }
 
 // Use the same affordable spell as the combat stat sheet when the selected
@@ -7007,37 +6997,21 @@ export class UI {
     });
   }
 
-  openTransport(obj) {
-    const render = (body) => {
-      const here = this._nearestStation(obj);
-      body.innerHTML = `<div class="feature-intro">${playIconHTML('ui-mrt', 64, 'feature-intro-art')}`
-        + `<div class="feature-intro-copy"><b>Tap your EZ-link card.</b><div>Fare: ${MRT_FARE} coins &middot; Coins: ${formatNumber(this.game.inventory.count('coins'))}</div></div></div>`;
-      const list = document.createElement('div');
-      list.className = 'mrt-list';
-      for (const st of this.game.world.stations) {
-        const current = st.id === here, station = MRT_STATION_SIGNS[st.id];
-        const realName = station && station.name !== st.name ? station.name : '';
-        const reference = realName ? `<small title="${escapeHtml(realName)}">${escapeHtml(realName)}</small>` : '';
-        const transit = station?.service ? `<span class="mrt-service">${escapeHtml(station.service)}</span>`
-          : '<span class="mrt-dot" role="img" aria-label="In-game station" title="In-game station">MRT</span>';
-        const row = document.createElement(current ? 'div' : 'button');
-        row.className = 'dialogue-option mrt-row' + (current ? ' current' : '');
-        row.innerHTML = (mrtBadgesHTML(station?.badges) || transit) + `<span class="mrt-destination"><b>${escapeHtml(st.name)}</b>${reference}</span>`
-          + (current ? '<span class="mrt-here">You are here</span>' : '');
-        if (!current) {
-          row.type = 'button';
-          const warm = () => this.game.previewMrt(st);
-          row.addEventListener('pointerenter', warm);
-          row.addEventListener('pointerdown', warm);
-          row.addEventListener('focus', warm);
-          row.addEventListener('click', () => this.game.travelTo(st.id));
-        }
-        list.appendChild(row);
-      }
-      body.appendChild(list);
-    };
-    this.openModal('MRT Network', render);
+  openTransport(obj, back = null) {
+    const { player, world } = this.game;
+    const here = obj ? this._nearestStation(obj) : world.stations.find(s => s.x === player.x && s.y === player.y)?.id;
+    // Station gates can be used under attack. A ride from the directory on
+    // the map must go through the same checks as tapping a map pin.
+    const ride = (station) => obj ? this.game.travelTo(station.id) : this.startMapTravel({
+      x: station.x, y: station.y, label: station.name + (station.localLink ? ' link' : ' MRT'), station,
+    }, true);
+    const warning = station => mapTravelWarning(this.game, station);
+    this.openModal('MRT Network', body => mountMrtDirectory(body, this.game, here, ride, warning),
+      { back, backLabel: 'World Map', returnTask: this.modal?.returnTask });
     this.modal.kind = 'transport';
+    // The nearest stops change with the player, so an old list's scroll
+    // position no longer identifies a destination.
+    this.el.modalBody.scrollTop = 0;
   }
 
   _nearestStation(obj) {
@@ -7213,6 +7187,13 @@ export class UI {
         });
         switcher.appendChild(b);
       }
+      const mrt = document.createElement('button');
+      mrt.type = 'button';
+      mrt.className = 'wm-mrt';
+      mrt.title = 'Find an MRT station';
+      mrt.innerHTML = playIconHTML('ui-mrt', 24) + 'MRT';
+      mrt.onclick = () => this.openTransport(null, this.rememberModal(mrt));
+      switcher.appendChild(mrt);
       const header = document.createElement('div');
       header.className = 'wm-map-header';
       header.appendChild(switcher);

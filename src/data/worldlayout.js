@@ -128,22 +128,50 @@ const MAINLAND = [
   [153, 281], [174, 226], [192, 184], [196, 136],
 ];
 
-function fillMainland(terrain, mainland) {
+function fillPolygon(points, paint) {
   const W = GEOGRAPHIC_WIDTH;
-  for (let y = 0; y < GEOGRAPHIC_HEIGHT; y++) {
+  const ys = points.map(p => p[1]), bottom = Math.max(...ys);
+  for (let y = Math.min(...ys); y < bottom; y++) {
     const cuts = [];
-    for (let i = 0; i < MAINLAND.length; i++) {
-      const [x1, y1] = MAINLAND[i], [x2, y2] = MAINLAND[(i + 1) % MAINLAND.length];
+    for (let i = 0; i < points.length; i++) {
+      const [x1, y1] = points[i], [x2, y2] = points[(i + 1) % points.length];
       if ((y1 > y) === (y2 > y)) continue;
       cuts.push(x1 + (y - y1) * (x2 - x1) / (y2 - y1));
     }
     cuts.sort((a, b) => a - b);
     for (let i = 0; i < cuts.length; i += 2) for (let x = Math.ceil(cuts[i]); x <= Math.floor(cuts[i + 1]); x++) {
-      const at = y * W + x;
-      mainland[at] = 1;
-      terrain[at] = TERRAIN.GRASS;
+      paint(y * W + x);
     }
   }
+}
+
+function fillMainland(terrain, mainland) {
+  fillPolygon(MAINLAND, i => {
+    mainland[i] = 1;
+    terrain[i] = TERRAIN.GRASS;
+  });
+}
+
+// Add the Woodlands shore, western estates and the southern ridgeline
+// after the original island is settled. Its seeded roads, trees, fishing
+// spots and the channels to Sentosa and the other islands stay in place.
+export function extendRailCoast(world) {
+  tileIndex();
+  const shores = [
+    [[225, 38], [307, 24], [389, 14], [468, 34], [537, 59], [594, 64], [665, 59], [727, 82],
+      [665, 72], [594, 82], [537, 78], [468, 56], [389, 38], [307, 33]],
+    [[9, 365], [13, 319], [29, 268], [63, 248], [152, 243], [174, 226],
+      [153, 281], [147, 322], [45, 338]],
+    [[594, 466], [539, 474], [502, 454], [483, 424], [394, 425], [367, 447], [306, 451],
+      [262, 433], [233, 410], [185, 438], [251, 394], [294, 380], [373, 393], [425, 414],
+      [481, 421], [502, 449], [542, 458]],
+  ];
+  for (const polygon of shores) fillPolygon(polygon, i => {
+    if (inverse[i] >= 0 || world.terrain[i] !== TERRAIN.WATER || world.objectByTile.has(i)) return;
+    world.terrain[i] = TERRAIN.GRASS;
+    world.baseBlocked[i] = 0;
+  });
+  world._walkComponents = null;
 }
 
 const ANCHORS = {

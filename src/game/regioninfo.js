@@ -6,7 +6,7 @@
 import { getNpc } from '../data/npcs.js';
 import { trainingBand } from '../data/trainingBands.js';
 import { regionalMonster } from './regionalLevels.js';
-import { STATIONS } from '../data/transport.js';
+import { STATIONS, RAIL_BY_NAME, MRT_LINES } from '../data/transport.js';
 import { REGION_LINES, REGION_GIVERS } from '../data/regionQuests.js';
 import { codexHabitats } from './codex.js';
 import { zoneSummary } from './resourcezones.js';
@@ -20,7 +20,9 @@ export function regionList(game) {
   if (!game?._regionList) {
     const list = (game?.world?.zones || []).filter((z) => !z.instance).map((z) => {
       const band = trainingBand(z);
-      return { name: z.name, zone: z, group: GROUP(z), lo: band?.lo || 0, hi: band?.hi || 0, band: band?.label || '' };
+      const line = z.mrt && RAIL_BY_NAME.get(z.name)?.line;
+      const group = line ? 'MRT · ' + MRT_LINES[line].name : GROUP(z);
+      return { name: z.name, zone: z, group, lo: band?.lo || 0, hi: band?.hi || 0, band: band?.label || '' };
     });
     if (!game) return list.map((r) => ({ ...r, visited: false }));
     game._regionList = list;
@@ -61,6 +63,9 @@ export function regionInfo(game, name) {
     shops.push({ npcId: n.npcId, name: n.def.name, x, y });
   }
   const stations = (w?.stations ?? STATIONS).filter((s) => here(s.x, s.y)).map((s) => ({ id: s.id, name: s.name, x: s.x, y: s.y }));
+  if (z.mrt) for (const counter of game.foodCounters || []) {
+    if (here(counter.x, counter.y)) shops.push({ name: counter.def.name, x: counter.x, y: counter.y });
+  }
   let rep = null;
   if (REP_REGIONS.includes(name)) {
     const pts = repPoints(game, name);

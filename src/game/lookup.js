@@ -103,7 +103,11 @@ export function lookupIndex() {
 export function lookupPlaces(game) {
   if (game?._lookupPlaces?.world === game.world) return game._lookupPlaces.list;
   const list = (game?.world?.zones || []).filter((z) => !z.instance && z.name)
-    .map((z) => ({ kind: 'place', id: z.name, label: z.name, key: norm(z.name), wkey: 'region place travel' }));
+    .map((z) => {
+      const st = z.stationId && game.world.station(z.stationId);
+      const terms = st ? norm(['mrt', ...st.codes, ...(st.aliases || [])].join(' ')) : '';
+      return { kind: 'place', id: z.name, label: z.name, key: norm(z.name), wkey: 'region place travel ' + terms };
+    });
   if (game) game._lookupPlaces = { world: game.world, list };
   return list;
 }

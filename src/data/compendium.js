@@ -245,8 +245,9 @@ export function regionRows(game) {
 }
 
 /** MRT stations. */
-export function mrtRows() {
-  return STATIONS.map((s) => [s.name]);
+export function mrtRows(game) {
+  const stops = game?.world?.stations || STATIONS;
+  return stops.map(s => s.codes ? [s.name, s.codes.join(' · '), s.preview ? 'Preview' : 'MRT'] : [s.name, '', 'Local link']);
 }
 
 /** Blessings: name, Prayer level, what it does, slots it takes. */
@@ -1551,9 +1552,11 @@ export const CHAPTERS = [
         id: 'mrt', title: 'The MRT',
         summary: `Fast travel between stations for ${MRT_FARE} coins.`,
         body: [
-          `Board the **MRT** at any station and ride to another for ${MRT_FARE} coins. The Wilderness and Pulau Hantu are not on the network: walk there.`,
-          () => ({ table: { head: ['Station'], rows: mrtRows() } }),
+          `Open **World Map → MRT** or tap a station entrance. Look up a name or code such as **Mayflower** or **TE6**. Each ride costs ${MRT_FARE} coins. You can visit every station from the start.`,
+          'Visit **Mayflower**, **Ang Mo Kio**, **Yio Chu Kang** and **Bright Hill** to earn the **Around Ang Mo Kio** achievement. A walk into a station neighbourhood counts too. Use **Unvisited** to plan your next stop.',
+          'Choose a line on the **Singapore atlas** to see the route. Dashed codes mark future services you can already explore in game. Interchanges count once towards the MRT discovery reward. Local links still serve the original adventure districts.',
           `Auto Quest and **Go** routes take the MRT when it gets you there faster and you have the ${MRT_FARE}-coin fare in your bag. They can combine an MRT ride with a walk or ferry.`,
+          game => ({ table: { head: ['Destination', 'Codes', 'Service'], rows: mrtRows(game) } }),
         ],
         see: ['regions', 'home'],
       },

@@ -2,6 +2,8 @@
 // ui/cinematicui.js): what the place feels like the moment you walk in. Cosy,
 // a little Singaporean, British spelling. Region names as world.js spells them.
 
+import { RAIL_BY_NAME } from './transport.js';
+
 export const REGION_TAGLINES = {
   'Kampong Glam': 'Golden domes, kopi on the boil and a kampong waking up',
   Chinatown: 'Lanterns, shophouses and the smell of char siew',
@@ -30,4 +32,4 @@ export const REGION_TAGLINES = {
 };
 
 /** A region's tagline, or '' for anywhere unlisted (the card then shows its levels). */
-export const regionTagline = (name) => REGION_TAGLINES[name] || '';
+export const regionTagline = (name) => REGION_TAGLINES[name] || RAIL_BY_NAME.get(name)?.blurb || '';

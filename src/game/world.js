@@ -90,7 +90,10 @@ export class World {
       const station = o.objId === 'mrt_station' && stopsByTile.get(this.idx(o.x, o.y));
       if (station?.access) this.addObject('sign', o.x, o.y, { sign: station.name });
       else {
-        if (station && !extra.art) extra.art = MRT_STATION_ART[station.id];
+        if (station) {
+          extra.stationId = station.id;
+          extra.art ||= MRT_STATION_ART[station.id];
+        }
         if (o.miningOrigin) extra.miningOrigin = o.miningOrigin;
         if (o.gatheringOrigin) extra.gatheringOrigin = o.gatheringOrigin;
         if (o.canSpace) extra.canSpace = true;
@@ -122,6 +125,14 @@ export class World {
   }
 
   station(id) { return this._stationById.get(id); }
+
+  addRailStations(stations) {
+    this.stations = [...this.stations, ...stations];
+    for (const st of stations) {
+      this._stationById.set(st.id, st);
+      this.addObject('mrt_station', st.x, st.y, { stationId: st.id, art: MRT_STATION_ART[st.id] });
+    }
+  }
 
   addFerryLanding(from, to) {
     const def = { ...getObject('ferry_landing'), name: `Ferry to ${to.name}` };
@@ -197,6 +208,17 @@ export class World {
       let c = this._zoneOf;
       if (!c || c.zones !== this.zones || c.len !== this.zones.length || c.w !== this.width || c.at.length !== this.width * this.height) {
         c = this._zoneOf = { zones: this.zones, len: this.zones.length, w: this.width, at: new Int16Array(this.width * this.height).fill(-2) };
+        // With the MRT districts in place, checking every rectangle on each
+        // empty tile is expensive. Paint the earlier regions last so they win.
+        if (this.zones.length > 64) {
+          c.at.fill(-1);
+          for (let j = this.zones.length - 1; j >= 0; j--) {
+            const z = this.zones[j], left = Math.max(0, z.x0), right = Math.min(c.w, z.x1 + 1);
+            for (let row = Math.max(0, z.y0); row <= z.y1 && row < this.height; row++) {
+              c.at.fill(j, row * c.w + left, row * c.w + right);
+            }
+          }
+        }
       }
       const i = y * this.width + x;
       let k = c.at[i];
