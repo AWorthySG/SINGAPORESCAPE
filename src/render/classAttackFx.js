@@ -5,6 +5,18 @@ const TAU = Math.PI * 2;
 
 // Each pair is the outer silhouette and its light-catching detail.
 const MARKS = {
+  hooks: ['M-15 -4 C-17 -21 11 -24 22 -10 Q6 -15 -7 -4 L-6 0 A5 5 0 1 1 -15 -4 Z M15 4 C17 21 -11 24 -22 10 Q-6 15 7 4 L6 0 A5 5 0 1 1 15 4 Z', 'M-11 -7 Q-7 -15 6 -15 M11 7 Q7 15 -6 15'],
+  afterimage: ['M-23 10 Q-21 -9 -11 -10 M-15 14 Q-16 -6 -5 -13 Q1 -17 7 -11 M-6 14 Q-6 -7 8 -8 Q21 -8 21 14 L9 9 Z', 'M1 0 L6 2 M12 2 L17 0 M-24 -13 H-19 M-16 -18 H-7'],
+  mace: ['M-20 15 L-14 20 L3 2 L12 2 L20 -6 L18 -16 L8 -19 L-1 -11 L-1 -3 Z M-12 5 L-5 12', 'M3 -9 H15 M9 -15 V-3 M-12 -9 H-7 M8 9 V14 M-8 -20 L-5 -17'],
+  halberd: ['M-22 14 L11 -12 L21 -16 L15 -7 L10 -5 Q14 1 23 -1 Q19 10 7 12 L5 -1 L-19 18 Z M2 -6 L-2 -15 L9 -12', 'M9 0 L11 7 L17 3 M-13 11 L-7 6'],
+  shieldWall: ['M-11 -11 L0 -16 L11 -11 V1 Q10 10 0 17 Q-10 10 -11 1 Z M-11 -8 L-22 -11 V0 Q-21 7 -13 11 M11 -8 L22 -11 V0 Q21 7 13 11', 'M0 -9 V9 M-6 -3 H6 M-17 -4 V2 M17 -4 V2'],
+  palm: ['M-10 16 L-20 0 Q-21 -6 -16 -4 L-10 2 V-11 Q-9 -17 -4 -13 V-16 Q0 -22 3 -16 V-13 Q8 -17 10 -12 V-7 Q16 -11 16 -4 V6 L10 16 Z', 'M-4 -12 V-3 M3 -12 V-3 M10 -7 V-1 M-8 3 Q0 3 2 10 M-6 12 H7'],
+  draw: ['M-7 -19 Q17 -13 12 0 Q17 13 -7 19 L-19 0 Z M-22 0 H23 L16 -6 M23 0 L16 6', 'M0 -11 Q7 -8 8 -4 M0 11 Q7 8 8 4 M-13 -4 L-9 0 L-13 4'],
+  eagleEye: ['M-23 -6 L-15 -4 Q0 -18 15 -4 L23 -6 L18 2 Q0 21 -18 2 Z M-7 0 A7 7 0 1 1 7 0 A7 7 0 1 1 -7 0', 'M-3 0 L0 -3 M0 14 V20 M0 -14 V-20 M-20 8 L-15 11 M20 8 L15 11'],
+  wings: ['M-3 12 Q-2 -5 -23 -15 Q-22 0 -15 0 Q-14 7 -8 6 Z M3 12 Q2 -5 23 -15 Q22 0 15 0 Q14 7 8 6 Z', 'M0 -16 V-5 M-5 -10 H5 M-17 -6 L-11 -2 M17 -6 L11 -2'],
+  judgement: ['M-3 -23 L-6 1 L-13 6 L-5 7 L0 18 L5 7 L13 6 L6 1 L3 -23 M-18 -12 L-11 1 M18 -12 L11 1', 'M0 -14 V8 M-21 12 Q-19 17 -8 17 M21 12 Q19 17 8 17 M-13 -20 V-13 M13 -20 V-13'],
+  fan: ['M0 17 L-23 -6 L-17 -13 L-8 -14 L0 -19 L8 -14 L17 -13 L23 -6 Z M-17 -1 Q0 -13 17 -1', 'M0 9 L-13 -8 M0 9 V-13 M0 9 L13 -8'],
+  kettlebell: ['M-12 -5 Q-18 -20 0 -20 Q18 -20 12 -5 Q25 7 11 17 H-11 Q-25 7 -12 -5 Z M-6 -7 Q-9 -14 0 -14 Q9 -14 6 -7 Z', 'M-11 7 Q-13 2 -7 0 M-5 12 H5 M3 0 L8 3'],
   slash: ['M-21 11 Q2 12 20 -16 Q16 6 -7 16 Z', 'M-15 12 Q4 8 14 -5'],
   sword: ['M-17 11 L14 -13 L21 -13 L19 -6 L-12 15 Z M-18 5 L-8 17', 'M-11 10 L16 -10'],
   daggers: ['M-17 12 L8 -10 L15 -14 L12 -6 L-13 16 Z M-12 -12 L-5 -9 L16 11 L12 15 L-9 -5 Z', 'M-16 7 L-7 16 M8 8 L15 2'],
@@ -121,11 +133,30 @@ const MARKS = {
   mute: ['M-19 -5 H-11 L-1 -13 V13 L-11 5 H-19 Z M7 -6 L19 6 M19 -6 L7 6', 'M-14 -2 V2'],
 };
 
-const AIMED = new Set([
-  'slash', 'sword', 'daggers', 'spear', 'phalanx', 'axe', 'hammer', 'claws', 'fists', 'iaijutsu', 'cuts',
-  'bolt', 'drain', 'censer', 'jet', 'hook', 'net', 'whip', 'arrows', 'quarrel', 'quarrels', 'rail', 'rounds', 'cannon', 'staff',
-  'spatula', 'stitch', 'shears', 'route', 'baton', 'wrench', 'key', 'rocket', 'microphone',
-]);
+// Angles undo the original diagonal of each drawing. In this local frame
+// +X points at the target and +Y follows through towards the ground.
+const SWEEP = {
+  slash: .56, sword: .62, daggers: 0, hooks: 0, staff: .55, axe: .8, halberd: .65,
+  claws: .53, iaijutsu: .42, cuts: 0, censer: -.64, whip: .24, fan: 1.57,
+  spatula: .77, shears: .21, baton: .63, wrench: .72, key: .12, microphone: .65,
+};
+const DRIVE = {
+  spear: .39, phalanx: 0, fists: -.28, bolt: .37, jet: .42, stitch: .43,
+  arrows: 0, quarrel: 0, quarrels: 0, rail: 0, rounds: -.12, cannon: .24, rocket: .68,
+};
+const MOTION = new Map();
+function group(name, motifs) {
+  for (const id of motifs) MOTION.set(id, name);
+}
+group('sweep', Object.keys(SWEEP));
+group('drive', Object.keys(DRIVE));
+group('slam', ['hammer', 'mace', 'kettlebell', 'barbell', 'sack', 'stamp', 'grade', 'parcel', 'clamp', 'fissure']);
+group('fall', ['meteor', 'arrowRain', 'judgement', 'chaos', 'drop', 'deluge']);
+group('spin', ['gear', 'wheel', 'chakram', 'shuriken', 'aperture', 'drain', 'orb', 'rune']);
+group('toss', ['coins', 'fruit', 'eggs', 'bandage', 'paper', 'ticket', 'envelope', 'durian', 'pearls', 'ice', 'petal', 'fish', 'bobber', 'hook', 'wok']);
+group('rise', ['smoke', 'afterimage', 'flame', 'pillar', 'flower', 'sun', 'wings', 'notes', 'pitch', 'pour', 'wave', 'ribbon', 'route', 'chart', 'train', 'bus']);
+group('focus', ['sight', 'eagleEye', 'focus', 'hex', 'camera', 'flash', 'net', 'links', 'pulse', 'ring', 'ripple']);
+group('guard', ['guard', 'shieldWall', 'palm', 'barrier', 'lane', 'ward', 'lid', 'umbrella', 'scabbard', 'stanchion', 'tracks', 'mute']);
 const VECTORS = new Map();
 
 function vector(id, detail) {
@@ -151,92 +182,190 @@ function oval(ctx, x, y, w, h, start, end) {
   ctx.ellipse(x, y, w, h, 0, start, end);
 }
 
-// The role shows through the silhouette and its envelope even on Low.
-function surround(ctx, key, cast, support, area, detail, ease, color, bright) {
+// Cast accents originate at the outside of the player's hand. The full mark
+// belongs to the impact, especially when the foe is just one tile away.
+function launch(ctx, motion, angle, side, p, size, color, bright, detail) {
+  ctx.rotate(angle);
+  const s = Math.min(1.2, .78 + size * .2);
+  ctx.scale(s, side * s);
+  const reach = 14 + 8 * p;
   ctx.beginPath();
-  const motion = detail ? ease : 0;
-  if (key === 'B') {
-    const r = 27 + motion * 9;
-    if (area || support) oval(ctx, 0, 12, r, 8 + motion * 2, 0, TAU);
-    else {
-      oval(ctx, 0, 0, r, 22, -2.88, -1.68);
-      oval(ctx, 0, 0, r, 22, 0.22, 1.43);
-    }
+  if (motion === 'sweep' || motion === 'slam') {
+    const end = -.42 + p * 1.56;
+    oval(ctx, 0, 0, reach, reach, end - 1.35, end);
+    if (detail) oval(ctx, 0, 0, reach - 4, reach - 4, end - .96, end - .2);
+  } else if (motion === 'drive' || motion === 'toss') {
+    ctx.moveTo(reach - 6, -5); ctx.lineTo(reach + 3, -2);
+    ctx.moveTo(reach - 4, 5); ctx.lineTo(reach + 1, 3);
+    if (detail) { ctx.moveTo(reach - 5, 0); ctx.lineTo(reach + 9, 0); }
+  } else {
+    const r = 4 + 3 * p;
+    diamond(ctx, reach, 0, r);
     if (detail) {
-      diamond(ctx, -25 - motion * 4, -13, 2.5);
-      diamond(ctx, 25 + motion * 4, -13, 2.5);
+      oval(ctx, reach, 0, r + 2, r + 2, -p * 3, 1.55 - p * 3);
+      oval(ctx, reach, 0, r + 2, r + 2, 3.14 - p * 3, 4.69 - p * 3);
     }
-  } else if (key === 'X') {
-    const offset = motion * 5;
-    ctx.moveTo(-25 - offset, -7); ctx.lineTo(-30 - offset, 0); ctx.lineTo(-24 - offset, 7);
-    ctx.moveTo(25 + offset, -7); ctx.lineTo(30 + offset, 0); ctx.lineTo(24 + offset, 7);
-  } else if (key === 'C' || key === 'V' || support) {
-    oval(ctx, 0, 15, 25, 7, 0.15, Math.PI - 0.15);
-    if (detail && support) oval(ctx, 0, -1, 25, 19, -2.8, -2.3);
-  } else if (!cast || detail) {
-    ctx.moveTo(-25, -3); ctx.lineTo(-22, 0);
-    ctx.moveTo(22, 0); ctx.lineTo(25, -3);
   }
-  ctx.lineWidth = key === 'B' ? 2.4 : 1.6;
-  ctx.strokeStyle = key === 'B' ? bright : color;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3.4;
+  ctx.stroke();
+  ctx.strokeStyle = bright;
+  ctx.lineWidth = 1.25;
   ctx.stroke();
 }
 
-function glints(ctx, key, ease, bright) {
+function groundArc(ctx, p, size, color, wide) {
+  const r = (wide ? 17 + p * 14 : 14 + p * 6) * size;
   ctx.beginPath();
-  const spread = ease * 8, size = key === 'B' ? 3 : 2;
-  diamond(ctx, -23 - spread, -9 - spread, size);
-  diamond(ctx, 21 + spread, 8 + spread * 0.3, size * 0.72);
-  if (key === 'B') diamond(ctx, 7, -24 - spread, size * 0.65);
-  ctx.fillStyle = bright;
-  ctx.fill();
+  oval(ctx, 0, 17, r, r * .29, .14, Math.PI - .14);
+  if (wide) oval(ctx, 0, 17, r, r * .29, 3.48, 5.94);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = wide ? 2 : 1.6;
+  ctx.stroke();
+}
+
+// Give each family its own centre of rotation and weight. 'p' is an eased
+// follow-through, 'lift' is a single arc that peaks just after contact.
+function impactPose(ctx, motion, id, angle, side, p, lift, detail) {
+  if (motion === 'sweep' || motion === 'drive') {
+    ctx.rotate(angle);
+    ctx.scale(1, side);
+    if (motion === 'sweep') {
+      // Turn about the near end of the stroke instead of spinning the entire
+      // silhouette in place. A draw cut travels on the reverse arc.
+      const turn = (p - .45) * (id === 'iaijutsu' ? -1.06 : 1.24);
+      ctx.translate(-13, 0);
+      ctx.rotate(turn);
+      ctx.translate(16 + lift * 3, 0);
+      ctx.rotate(SWEEP[id]);
+    } else {
+      ctx.translate(-3 + p * 13, 0);
+      ctx.rotate(DRIVE[id]);
+      ctx.scale(1 + .13 * lift, 1 - .09 * lift);
+    }
+  } else if (motion === 'slam' || motion === 'fall') {
+    // Compress briefly as the mark lands, then settle. The direction of
+    // incoming rain, debris and light stays vertical even behind the caster.
+    const down = Math.min(1, p * 1.85);
+    const settle = Math.max(0, p * 1.85 - 1);
+    const contact = down * (1 - settle);
+    const heavy = id === 'mace' || id === 'hammer' || id === 'kettlebell';
+    ctx.translate(side * (id === 'meteor' ? (down - 1) * 10 : 3), -9 + down * 15 - settle * 3);
+    ctx.scale(side * (1 + .09 * contact), 1 - .11 * contact);
+    if (heavy) ctx.rotate(-.44 + down * .91 - settle * .28);
+  } else if (motion === 'spin') {
+    const inward = id === 'drain', fast = id === 'chakram' || id === 'shuriken';
+    if (inward || fast) {
+      ctx.rotate(angle);
+      ctx.translate((inward ? -1 : 1) * p * 10, 0);
+    }
+    ctx.rotate(side * p * (fast ? 4.7 : inward ? -2.25 : 1.23));
+    if (inward) ctx.scale(1 - .27 * p, 1 - .27 * p);
+  } else if (motion === 'toss') {
+    ctx.translate(side * (p * 13 - 4), -lift * 8 + p * 3);
+    ctx.rotate(side * (p - .42) * (id === 'coins' || id === 'durian' ? 1.74 : .58));
+    if (id === 'fish') ctx.scale(-side, 1);
+  } else if (motion === 'rise') {
+    ctx.translate(side * 5 * p, 6 - 12 * p);
+    ctx.scale(side, .8 + .31 * p);
+    if (detail && (id === 'notes' || id === 'wave' || id === 'ribbon')) ctx.rotate(-.23 * lift);
+  } else if (motion === 'focus') {
+    const close = 1.16 - p * .25;
+    ctx.scale(close, close);
+  } else {
+    ctx.translate(0, 4 - p * 6);
+  }
+}
+
+// Put buffs around the shoulders, leaving both the character's face and
+// the hit in front of them readable, even with utility and heal together.
+function supportPose(ctx, key, motion, id, p, lift) {
+  const left = key === 'X' || key === 'V' || key === 'B';
+  const row = key === 'X' || key === 'C' ? -16 : key === 'Z' || key === 'B' ? -36 : 4;
+  ctx.translate(left ? -30 : 30, row - (motion === 'guard' ? 2 : 7) * p);
+  if (motion === 'guard') ctx.scale(.92 + .13 * lift, 1);
+  else if (motion === 'spin') ctx.rotate(p * .87);
+  else if (motion === 'focus') ctx.scale(1.19 - p * .26, 1.19 - p * .26);
+  else if (id === 'mend' || id === 'heart') ctx.scale(1 + lift * .18, 1 + lift * .18);
+}
+
+function accents(ctx, motion, p, ultimate, bright) {
+  const spread = p * 9;
+  ctx.beginPath();
+  if (motion === 'drive') {
+    ctx.moveTo(-27 - spread, -7); ctx.lineTo(-12, -7);
+    ctx.moveTo(-34 - spread, 7); ctx.lineTo(-19, 7);
+  } else if (motion === 'sweep' || motion === 'spin') {
+    oval(ctx, 0, 0, 27 + spread * .3, 22, -1.4, -.1);
+    if (ultimate) oval(ctx, 0, 0, 28, 23, 1.74, 3.04);
+  } else {
+    diamond(ctx, -21 - spread, -8 - spread, 2.4);
+    diamond(ctx, 21 + spread, 7 - spread, 2);
+    if (ultimate) diamond(ctx, 8, -24 - spread, 2.4);
+    ctx.fillStyle = bright;
+    ctx.fill();
+    return;
+  }
+  ctx.lineWidth = 1.9;
+  ctx.strokeStyle = bright;
+  ctx.stroke();
 }
 
 /** Draw a class effect of normalized age around an upright world anchor. */
 export function drawClassAttack(ctx, effect, x, y, age, trim = false, calm = false) {
   if (age >= 1) return;
   const t = Math.max(0, age || 0);
-  const detail = !trim && !calm;
   const cast = effect.stage === 'cast', support = effect.stage === 'support';
   const key = effect.key || (effect.ultimate ? 'B' : support ? 'C' : 'X');
-  const motif = effect.motif;
-  const mark = vector(motif, false);
-  const directed = AIMED.has(motif) && !support && Number.isFinite(effect.angle);
-  const size = Math.min(1.6, Math.max(0.55, effect.size || 1));
+  const ultimate = key === 'B' || effect.ultimate;
+  const id = effect.motif;
+  const motion = MOTION.get(id) || 'emblem';
+  const size = Math.min(1.6, Math.max(.55, effect.size || 1));
+  const angle = Number.isFinite(effect.angle) ? effect.angle : 0;
+  const side = Math.cos(angle) < 0 ? -1 : 1;
   const color = effect.color || '#9ecde8', bright = effect.bright || '#fff3dc';
-  const ease = 1 - (1 - t) * (1 - t);
-  const fade = 1 - Math.max(0, (t - 0.22) / 0.78);
-  const zoom = size * (cast ? 0.73 : support ? 0.85 : 1);
-  const scale = zoom * (detail ? (cast ? 0.9 + ease * 0.16 : 0.85 + ease * 0.24) : 0.98);
-
+  // Reduced motion holds a readable contact pose for the entire fade.
+  const detail = !trim && !calm;
+  const p = calm ? .54 : 1 - (1 - t) * (1 - t);
+  const lift = calm ? 0 : 4 * p * (1 - p);
+  const fade = 1 - Math.max(0, (t - .28) / .72);
   ctx.save();
-  ctx.globalAlpha *= fade * (cast ? 0.8 : 0.98);
+  ctx.globalAlpha *= fade * (cast ? .82 : .96);
   ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.translate(x, y);
-  if (detail && support) ctx.translate(0, -ease * 5);
-  ctx.scale(scale, scale);
-  surround(ctx, key, cast, support, effect.area, detail, ease, color, bright);
-
-  if (directed) {
-    ctx.rotate(effect.angle);
-    if (detail && cast) ctx.translate(3 + ease * 7, 0);
+  ctx.translate(x, y + (support ? 0 : 6));
+  if (cast) {
+    launch(ctx, motion, angle, side, p, size, color, bright, detail);
+    ctx.restore();
+    return;
   }
+  const wide = !support && (effect.area || ultimate);
+  if (wide || (detail && (motion === 'slam' || motion === 'fall' || (support && motion === 'guard')))) {
+    groundArc(ctx, p, size, ultimate ? bright : color, wide);
+  }
+  if (support) supportPose(ctx, key, motion, id, p, lift);
+  else impactPose(ctx, motion, id, angle, side, p, lift, detail);
+
+  // Cap support icons independently of ultimate size. Draw the same core
+  // silhouette on Low and omit fine ornamental strokes in busy fights.
+  const scale = support ? Math.min(.55, .46 * size) : (.62 + lift * .07) * size;
+  ctx.scale(scale, scale);
+  const mark = vector(id, false);
   if (!mark) {
     ctx.beginPath();
     diamond(ctx, 0, 0, 13);
   }
   ctx.strokeStyle = INK;
-  ctx.lineWidth = key === 'B' ? 5.5 : 4.5;
+  ctx.lineWidth = support ? 6.1 : ultimate ? 5.4 : 5;
   if (mark) ctx.stroke(mark); else ctx.stroke();
-  ctx.strokeStyle = cast ? bright : color;
-  ctx.lineWidth = key === 'B' ? 3.1 : 2.45;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = support ? 3.4 : ultimate ? 3.1 : 2.8;
   if (mark) ctx.stroke(mark); else ctx.stroke();
-  const highlights = vector(motif, true);
+  const highlights = !trim && vector(id, true);
   if (highlights) {
     ctx.strokeStyle = bright;
-    ctx.lineWidth = detail ? 1.55 : 1.15;
+    ctx.lineWidth = support ? 2.4 : 1.9;
     ctx.stroke(highlights);
   }
-  if (detail && !cast) glints(ctx, key, ease, bright);
+  if (detail && !support) accents(ctx, motion, p, ultimate, bright);
   ctx.restore();
 }

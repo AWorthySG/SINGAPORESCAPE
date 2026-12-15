@@ -106,10 +106,11 @@ const AWORTHY_POSE = {
   fan: [24, .51, .74, .10],
 };
 const BOWS = new Set(['shortbow', 'longbow']);
-const CASTERS = new Set(['staff', 'wand', 'orb', 'censer', 'thread_spool', 'workbook', 'first_aid_kit', 'flower_basket', 'calculator', 'laser_pointer', 'laptop']);
+const CASTERS = new Set(['staff', 'wand', 'orb', 'censer', 'thread_spool', 'workbook', 'first_aid_kit', 'flower_basket', 'rescue_net', 'selfie_stick', 'calculator', 'laser_pointer', 'laptop']);
 for (const { weapon, style } of NEIGHBOURHOOD_PROFESSIONS) if (style !== 'melee') CASTERS.add(weapon);
 const THROWN = new Set(['shuriken', 'chakram']);
 const DUAL_SWINGS = new Set(['dagger', 'scimitar', 'parang', 'kerambit', 'knuckles', 'monk_gloves', 'claws', 'shuriken']);
+const SWEEPS = new Set(['katana', '2h_sword', 'scimitar', 'parang', 'kerambit', 'whip', 'fan']);
 const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace', 'kettlebell']);
 const THRUST = new Set(['spear', 'longsword', 'toya']);
 const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16], service_carbine: [.95, .23] };
@@ -137,7 +138,7 @@ const AWORTHY_HIGHLIGHT = {
   steering_wheel: [.51, .51], barber_shears: [.55, .48], flower_basket: [.62, .42], rescue_net: [.79, .23],
   selfie_stick: [.78, .24], calculator: [.5, .3],
   open_house_sign: [.68, .30], laser_pointer: [.76, .26],
-  selfie_stick: [.78, .24], calculator: [.5, .3], laptop: [.5, .3], kettlebell: [.42, .6],
+  laptop: [.5, .3], kettlebell: [.42, .6],
   kopi_sock: [.70, .36], signal_paddle: [.56, .31], queue_stanchion: [.34, .23], durian_crate: [.52, .43],
   emcee_microphone: [.59, .27], parking_coupon_book: [.63, .31], salvage_sack: [.47, .31],
   flash_camera: [.52, .30], pearl_shaker: [.54, .30], karaoke_remote: [.52, .26],
@@ -189,13 +190,23 @@ export function supportPoint(id, hx, hy, motion) {
     const foregrip = heldArtId(id) === 'sig_sergeant_ketam_ns_regular' ? [.76, .31] : [.64, .43];
     return aimPoint(id, hx, hy, motion.angle, foregrip);
   }
-  return [hx - 4 * Math.cos(motion.angle) - 3 * Math.sin(motion.angle), hy - 4 * Math.sin(motion.angle) + 3 * Math.cos(motion.angle)];
+  // A pair of mittens spans just over six pixels. Keep the support hand
+  // behind the near grip along the painted haft, even during the recovery.
+  const spacing = type === 'halberd' ? 9 : type === 'warhammer' ? 7.5 : 6.4;
+  const axis = motion.angle - .64;
+  return [hx - spacing * Math.cos(axis), hy - spacing * Math.sin(axis)];
 }
 
-// Free-hand contact on the front of the camera or the perforated page.
-// These poses use the free hand only during their action, without making the items two-handed.
+// Places to rest a spare hand while using a tool. The other hand may be
+// occupied by a shield or tome, so these grips are optional.
+const ASSIST_GRIP = {
+  flash_camera: [.82, .79], steering_wheel: [.77, .26], kettlebell: [.38, .22],
+  laptop: [.29, .83], calculator: [.44, .58], pearl_shaker: [.49, .22],
+  rescue_hose: [.45, .68], durian_crate: [.18, .32],
+};
 export function professionSupportPoint(id, hx, hy, motion) {
-  if (weaponTypeOf(id) !== 'parking_coupon_book') return heldArtPoint(id, hx, hy, motion.angle, .82, .79);
+  const type = weaponTypeOf(id);
+  if (type !== 'parking_coupon_book') return heldArtPoint(id, hx, hy, motion.angle, ...(ASSIST_GRIP[type] || ASSIST_GRIP.flash_camera));
   const [x, y] = heldArtPoint(id, hx, hy, motion.angle, .73, .43);
   return [x + motion.pull * 7, y - motion.pull * 2];
 }
@@ -227,22 +238,84 @@ function swordsmanBladeMotion(type, ch, carry, swing) {
   return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle, raised: ch?.strike ?? 0, recoil: 0 };
 }
 
-// Lift beside the helmet, drive the head down past the shield, then settle
-// back into the same grip as the idle pose. Only the wrist follows this arc.
-function paladinMaceMotion(anim, carry, calm) {
+// A heavy lift moves the grip itself up beside the helmet. Rotating the
+// sticker alone would leave the hand down at the hip throughout the wind-up.
+const OVERHEAD = {
+  smash_light: { lift: 2.05, extension: 5.4, tilt: 1.12 },
+  smash: { lift: 2.26, extension: 6, tilt: 1.2 },
+  smash_axe: { lift: 2.14, extension: 6.6, tilt: 1.13 },
+  reach_chop: { lift: 1.88, extension: 8, tilt: .98 },
+};
+function overheadMotion(anim, carry, calm, arc) {
   const hit = anim.hits[0], u = anim.u;
-  const drop = eased((u - hit + .09) / .10);
-  const lift = eased(u / (hit - .09)) * (1 - drop);
+  const drop = eased((u - hit + .1) / .1);
+  const lift = eased(u / (hit - .1)) * (1 - drop);
   const drive = drop * (1 - eased((u - hit - .14) / (.86 - hit)));
   const weight = calm ? .62 : 1;
   const follow = calm ? 0 : anim.ch.whip || 0;
   const sway = carry * (1 - lift - drive);
   return {
-    turn: .50 + weight * (2.05 * lift + .92 * drive) - follow + sway,
-    length: 9 + weight * (1.8 * lift + 5.4 * drive),
-    angle: weight * (-.94 * lift + 1.12 * drive) + follow - .7 * sway,
+    turn: .50 + weight * (arc.lift * lift + .92 * drive) - follow + sway,
+    length: 9 + weight * (1.8 * lift + arc.extension * drive),
+    angle: weight * (-.94 * lift + arc.tilt * drive) + follow - .7 * sway,
     raised: drive, recoil: 0,
   };
+}
+
+// Level the leading hand before the torso advances. In particular, thrust
+// clips have a reach track but no sword rotation track.
+function thrustMotion(anim, carry, calm) {
+  const { ch, u, hits } = anim;
+  const aim = eased(u / .28) * (1 - eased((u - hits[0] - .16) / .34));
+  const x = 4.3 + 3 * aim + ch.reach * (calm ? .5 : .78);
+  const y = 7.9 - aim * (calm ? 4 : 6.3);
+  const sway = carry * (1 - aim);
+  return { turn: Math.atan2(x, y) + sway, length: Math.hypot(x, y),
+    angle: .63 * aim - .35 * sway, raised: aim, recoil: 0 };
+}
+
+// Draw the Samurai's and Gladiator's grips low and close. Shorter blades
+// start high, leaving the lower arc clear for a paired weapon to cross.
+function sweepMotion(type, ch, carry, calm) {
+  const low = type === 'katana' || type === '2h_sword';
+  const dance = type === 'fan' || type === 'whip';
+  const wind = clamp(-ch.sword * 1.2), drive = clamp(ch.sword * .74);
+  const weight = calm ? .56 : 1;
+  const follow = calm ? 0 : ch.whip;
+  const x = 4.3 + weight * ((low ? -3 : 2.5) * wind + 7 * drive + .62 * ch.reach);
+  const y = 7.9 + weight * ((low ? 1 : -10) * wind - (dance ? 10 : 7.2) * drive) + 5 * follow;
+  const angle = ch.sword * (type === 'katana' ? .38 : dance ? .56 : .68) * weight
+    + follow * (dance ? 1.4 : .72) - carry * .35 * (1 - drive);
+  return { turn: Math.atan2(x, y) + carry * (1 - drive), length: Math.hypot(x, y),
+    angle, raised: drive, recoil: 0 };
+}
+
+// Use the hand's own clip channels, so a combo with a leading off hand
+// cannot launch both throws on its first beat.
+function throwingMotion(type, ch, carry, calm) {
+  const wind = clamp(-ch.sword), drive = clamp(ch.sword / 1.2);
+  const wide = type === 'chakram';
+  const weight = calm ? .6 : 1;
+  const x = 4.3 + weight * ((wide ? 4 : 2) * wind + 6 * drive + ch.reach);
+  const y = 7.9 - weight * ((wide ? 9 : 13) * wind + 7.4 * drive);
+  return { turn: Math.atan2(x, y) + carry * (1 - drive), length: Math.hypot(x, y),
+    angle: weight * (ch.sword * .76 + ch.whip), raised: drive, recoil: 0 };
+}
+
+// Lift the palm under the orb, flick the wand at the wrist, or tip the
+// whole staff forward. Finish in the same carry pose as the idle frame.
+function spellMotion(type, ch, carry, calm) {
+  const orb = type === 'orb', wand = type === 'wand';
+  const weight = calm ? .58 : 1;
+  const drive = ch.cast * weight;
+  const lift = ch.charge * (1 - ch.cast) * weight;
+  const flick = calm ? 0 : ch.whip;
+  const turn = .54 + carry * (1 - ch.charge) + lift * (orb ? .84 : wand ? 1.24 : .68)
+    + drive * (orb ? 1.12 : .97);
+  const angle = orb ? -.12 * lift + .08 * drive
+    : (wand ? -.68 : -.4) * lift + .55 * drive + flick * (wand ? 1.25 : .58);
+  return { turn, length: 9 + lift * (orb ? 1 : -1) + drive * (wand ? 5.7 : 4.5),
+    angle, raised: ch.cast, recoil: 0 };
 }
 
 // Turn the far painting through a narrow profile without ever scaling it
@@ -269,6 +342,41 @@ function pairedOffMotion(type, anim, carry, calm) {
   const angle = jab ? .56 * drive : .58 * sweep + (calm ? 0 : ch.whip2 || 0);
   return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle,
     raised: extend, recoil: 0, facing: offhandFacing(extend * 1.6) };
+}
+
+// [lift, wrist tilt, extension, release tilt]. The cast keys place the
+// hand at release. A quick tap, a high microphone and a wide net cast have
+// different paths, while all finish at the same relaxed carrying angle.
+const TOOL_CAST = {
+  rescue_net: [-.26, -.46, 1.83, 1.43],
+  selfie_stick: [1.19, -.11, .28, .18],
+  first_aid_kit: [.34, .18, 1.12, -.50],
+  flower_basket: [.67, .14, 1.53, -.94],
+  calculator: [.86, -.17, .28, .23],
+  laser_pointer: [.45, -.19, 1.94, 1.81],
+  laptop: [.96, -.12, .56, .20],
+  kopi_sock: [1.18, -.56, .74, 1.72],
+  emcee_microphone: [1.92, -.72, .13, .69],
+  pearl_shaker: [1.23, -.49, .41, .94],
+  karaoke_remote: [.77, -.21, 1.59, 1.19],
+};
+
+const HANGING_LOAD = {
+  // The handle leads the bag, and the load follows it past the body.
+  // A crate stays nearly level. The bell can rise all the way to chest height.
+  delivery_bag: .69, salvage_sack: .87, durian_crate: .29, clipboard: .53, kettlebell: .92,
+};
+
+function handleMotion(type, ch, carry, calm) {
+  const drive = ch.sword || 0, force = calm ? .65 : 1;
+  const forward = Math.max(0, drive) * force, wind = Math.max(0, -drive) * force;
+  const follow = calm ? 0 : ch.whip || 0;
+  const bell = type === 'kettlebell';
+  const turn = .5 + carry * (1 - ch.strike) - wind * (bell ? .45 : .27) + forward * (bell ? .67 : .76);
+  const length = 9 + (ch.reach || 0) * .55 + forward * 1.66;
+  const angle = (wind * .52 - forward - follow) * HANGING_LOAD[type] - carry * (bell ? .7 : .35) * (1 - ch.strike);
+  const support = bell || type === 'durian_crate' ? clamp((wind + forward) * 1.8) : 0;
+  return { turn, length, angle, raised: ch.strike, support, recoil: 0 };
 }
 
 /** The arm and pictured item respond to the actual weapon's animation clip. */
@@ -300,7 +408,7 @@ export function heldMotion(id, opts, hand = 'main') {
     const load = type === 'crossbow' ? eased((raised - .36) / .36) : eased((raised - .18) / .32);
     return { turn: side * (0.5 + raised * 0.78 - recoil * 0.1 + carry * (1 - raised)),
       length: 10 + raised * 3.2 - recoil * kick, angle: -0.22 * (1 - raised) - recoil * (.18 + kick * .04) + cock * .4,
-      raised, recoil, cock, loaded: !(since >= 0) && recoil < .08 ? load : 0 };
+      raised, recoil, cock, support: type === 'rescue_hose' ? raised : 0, loaded: !(since >= 0) && recoil < .08 ? load : 0 };
   }
   if (BOWS.has(type)) {
     const draw = since >= 0 ? 0 : raised;
@@ -317,11 +425,32 @@ export function heldMotion(id, opts, hand = 'main') {
   }
   const casting = opts.anim?.weapon;
   if (opts.anim?.kind === 'combat') {
-    if (!off && type === 'mace' && opts.jobClass === 'paladin' && opts.anim.id === 'smash_light') {
-      return paladinMaceMotion(opts.anim, carry, calm);
+    const arc = OVERHEAD[opts.anim.id];
+    if (!off && arc && HEAVY.has(type)) return overheadMotion(opts.anim, carry, calm, arc);
+    if (!off && (type === 'spear' || type === 'longsword') && (opts.anim.id === 'thrust' || opts.anim.id === 'reach_thrust')) {
+      return thrustMotion(opts.anim, carry, calm);
     }
     if (off && DUAL_SWINGS.has(type) && Number.isFinite(opts.anim.hits?.[1])) {
       return pairedOffMotion(type, opts.anim, carry, calm);
+    }
+    if (!off && SWEEPS.has(type)) return sweepMotion(type, ch, carry, calm);
+    if (!off && THROWN.has(type)) return throwingMotion(type, ch, carry, calm);
+    if (!off && (type === 'staff' || type === 'wand' || type === 'orb')) return spellMotion(type, ch, carry, calm);
+    if (off && !id && opts.anim.id === 'coin_toss') {
+      // The coin leaves from the far palm as the near hand flicks the cane.
+      const toss = ch.strike2;
+      return { turn: -.5 - carry * (1 - toss) + 2.42 * toss,
+        length: 9 + (calm ? 5 : 9) * toss, angle: 0, raised: toss, recoil: 0 };
+    }
+    if (!off && (type === 'knuckles' || type === 'monk_gloves' || type === 'claws')) {
+      // Bring the fist up into guard before the extension. The gauntlet
+      // travels with the wrist instead of rotating like a slashing blade.
+      const reach = ch.reach * (calm ? .55 : .82);
+      const lift = clamp(-ch.sword * 2 + ch.strike);
+      const x = 4.3 + 5.6 * ch.strike + reach;
+      const y = 7.9 - (calm ? 4 : 7.8) * lift;
+      return { turn: Math.atan2(x, y) + carry * (1 - lift), length: Math.hypot(x, y),
+        angle: .52 * ch.strike + (calm ? 0 : ch.whip), raised: ch.strike, recoil: 0 };
     }
     if (type === 'dagger') {
       const aim = (off ? ch.strike2 : ch.strike) || 0;
@@ -336,6 +465,27 @@ export function heldMotion(id, opts, hand = 'main') {
       const angle = jab ? aim * 0.63 : aim * 0.24 + 0.74 * sweep;
       return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle, raised: aim, recoil: 0 };
     }
+    if (!off && HANGING_LOAD[type]) return handleMotion(type, ch, carry, calm);
+    if (!off && type === 'steering_wheel') {
+      // Rotate the hands around the painted wheel hub, keeping the hub still.
+      const angle = (ch.sword || 0) * (calm ? .31 : .58);
+      const [x0, y0] = heldArtPoint(id, 0, 0, 0, .5, .5);
+      const [dx, dy] = heldArtPoint(id, 0, 0, angle, .5, .5);
+      const grip = clamp(Math.abs(ch.sword || 0) * 1.45 + (ch.strike || 0));
+      const rest = .5 + carry * (1 - grip);
+      const x = 9 * Math.sin(rest) + x0 - dx + grip * 2, y = 9 * Math.cos(rest) + y0 - dy - grip * 5;
+      return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle, raised: grip, support: grip, recoil: 0 };
+    }
+    if (!off && type === 'wok') {
+      const flip = (ch.sword || 0) * (calm ? .64 : 1);
+      return { turn: .5 + flip * .98 + carry * (1 - ch.strike), length: 9 + ch.reach * .72,
+        angle: -.45 * flip - .4 * ch.whip - carry * .35 * (1 - ch.strike), raised: ch.strike, recoil: 0 };
+    }
+    if (!off && type === 'folding_umbrella' && opts.anim.id === 'umbrella_jab') {
+      const aim = ch.strike;
+      const x = 4.3 + 2.9 * aim + ch.reach * (calm ? .5 : .78), y = 7.9 - 6.8 * aim;
+      return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle: .91 * aim, raised: aim, recoil: 0 };
+    }
     if (!off && type === 'barber_shears') {
       // Level the diagonal sticker before contact, then move the grip along
       // the thrust at one height until the shears start to lower again.
@@ -348,10 +498,19 @@ export function heldMotion(id, opts, hand = 'main') {
     if (off && !id && (casting === 'wand' || casting === 'orb' || casting === 'staff')) {
       // Carry the cupping hand out of the charge as the spell leaves the main hand.
       const release = opts.anim.u - opts.anim.hits?.[0];
-      const linger = Number.isFinite(release) ? 1 - eased((release + .04) / .16) : 1;
+      const linger = Number.isFinite(release) ? 1 - eased((release + .04) / .135) : 1;
       const cup = charge * (1 - forward) * linger;
       return { turn: -.5 - carry + cup * (casting === 'staff' ? 1.15 : 1.85) - forward * .36,
         length: 9 + cup * 2 + forward * 1.1, angle: 0, raised: cup, recoil: 0 };
+    }
+    if (!off && TOOL_CAST[type]) {
+      const [lift, tilt, extend, flick] = TOOL_CAST[type];
+      const sway = calm ? .67 : 1;
+      const raised = clamp(charge + forward);
+      const support = ASSIST_GRIP[type] ? ch.strike2 : 0;
+      return { turn: .54 + (lift * charge + extend * forward) * sway + carry * (1 - raised),
+        length: 9 + (charge * .55 + forward * 5.1) * sway, angle: (tilt * charge + flick * forward) * sway,
+        raised, support, recoil: 0 };
     }
     if (!off && type === 'flash_camera') {
       return { turn: .54 + charge * 2.18 + forward * .08 + carry * (1 - charge),
@@ -387,6 +546,13 @@ export function heldMotion(id, opts, hand = 'main') {
   const heavy = HEAVY.has(type), weight = heavy ? .78 : THRUST.has(type) ? .14 : .49;
   const over = calm ? 0 : (off ? ch?.whip2 : ch?.whip) || 0;
   const coil = Math.max(0, -sweep);
+  if (!off && coil > 0 && (type === 'open_house_sign' || type === 'service_spanner')) {
+    // The wide board and the wrench used to swing across the face on
+    // preparation. Keep the elbow out until they begin to move forward.
+    const lift = clamp(coil * 1.9) * (calm ? .7 : 1);
+    return { turn: .5 + .55 * lift + carry * (1 - lift), length: 9 + 2 * lift,
+      angle: -.16 * lift - carry * .35 * (1 - lift), raised: strike, recoil: 0 };
+  }
   return { turn: side * (0.50 + Math.max(-0.65, Math.min(1.35, sweep * 0.68)) + strike * 0.30 + carry * (1 - strike)),
     length: 9 + Math.max(-2.2, Math.min(7, reach * 0.63 - coil * (heavy ? 1.2 : .5))),
     angle: sweep * 0.76 + over * weight - carry * (heavy ? .7 : .35) * (1 - strike), raised: strike, recoil: 0 };
@@ -491,7 +657,7 @@ export function heldArtPoint(id, hx, hy, angle, u, v, facing = 1) {
 const aimPoint = (id, hx, hy, angle, [u, v]) => heldArtPoint(id, hx, hy, angle, u, v);
 
 export function hoseNozzlePoint(id, hx, hy, angle) {
-  return aimPoint(id, hx, hy, SIGNATURE_MOUTH[heldArtId(id)] ?? [.91, .31]);
+  return aimPoint(id, hx, hy, angle, SIGNATURE_MOUTH[heldArtId(id)] ?? [.91, .31]);
 }
 
 function bowString(id, type, hx, hy, angle, draw = 0, twang = 0) {

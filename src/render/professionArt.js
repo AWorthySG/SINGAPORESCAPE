@@ -100,10 +100,10 @@ const cached = new Map();
 // [wind-up peak, contact, cock of the tool arm, drive, off-arm reaction].
 const SWINGS = {
   hawker: [.25, .53, .36, -.87, .29],
-  fisher: [.32, .50, .72, -.98, .31],
-  tailor: [.28, .46, .38, -.64, .35],
-  delivery_rider: [.27, .58, .43, -.91, .15],
-  tuition_teacher: [.36, .58, .31, -.66, .26],
+  fisher: [.32, .44, .72, -.98, .31],
+  tailor: [.28, .40, .38, -.64, .35],
+  delivery_rider: [.33, .49, .43, -.91, .15],
+  tuition_teacher: [.30, .46, .31, -.66, .26],
   civil_servant: [.32, .55, .25, -.78, .42],
   policeman: [.27, .45, .58, -.93, .20],
   ns_regular: [.31, .43, -.65, -.91, -.18],
@@ -115,18 +115,32 @@ const SWINGS = {
   barber: [.25, .43, .33, -.88, .16],
   florist: [.32, .46, .36, -.71, .25],
   wildlife_rescuer: [.34, .50, .72, -1.12, .29],
-  social_influencer: [.33, .50, .62, -1.05, .30],
-  financial_advisor: [.34, .56, .28, -.70, .24],
+  social_influencer: [.27, .42, -.78, -1.05, .30],
+  financial_advisor: [.31, .44, -.28, -.70, .24],
   property_agent: [.33, .53, .48, -.92, .36],
-  middle_manager: [.30, .48, .26, -.66, .22],
-  startup_founder: [.34, .54, .30, -.72, .26],
-  personal_trainer: [.38, .55, .66, -1.12, .30],
+  middle_manager: [.30, .40, .26, -.66, .22],
+  startup_founder: [.31, .45, -.30, -.72, .26],
+  personal_trainer: [.38, .54, .66, -1.12, .30],
+  // The fallback cutouts can share an elbow anchor while keeping their own
+  // timing and hand paths. The camera and microphone come up before release.
+  kopitiam_barista: [.28, .46, -.43, -.94, .31],
+  mrt_controller: [.29, .40, -.49, -1.17, .22],
+  queue_marshal: [.32, .47, .60, -.97, .46],
+  durian_seller: [.37, .49, .31, -.76, -.17],
+  wedding_emcee: [.24, .40, -.96, -.58, .46],
+  carpark_attendant: [.30, .46, -.52, -.65, -.56],
+  karung_guni: [.35, .49, .70, -.96, .33],
+  event_photographer: [.30, .42, -1.08, -1.16, -.48],
+  bubble_tea_barista: [.28, .44, .41, -.90, -.23],
+  karaoke_host: [.25, .40, -.26, -.85, .35],
 };
 const smooth = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
 
-export function professionRigPose(id, gait = {}, time = 0, swing = -1, calm = false) {
+export function professionRigPose(id, gait = {}, time = 0, swing = -1, calm = false, release) {
   const step = heroWalk(gait, calm);
-  const [ready, contact, cock, drive, react] = SWINGS[FALLBACK[id] || id];
+  const [windup, beat, cock, drive, react] = SWINGS[id];
+  // A named action can cast earlier or later than the regular attack.
+  const contact = release ?? beat, ready = windup * contact / beat;
   const active = swing >= 0 && swing <= 1;
   const wind = active ? smooth(swing / ready) * (1 - smooth((swing - ready) / (contact - ready))) : 0;
   const hit = active ? smooth((swing - ready) / (contact - ready)) * (1 - smooth((swing - contact) / (1 - contact))) : 0;
@@ -161,7 +175,7 @@ export function drawProfessionRig(ctx, opts, feet = 15, face = 1) {
   const anim = opts.anim, calm = opts.calm || anim?.calm;
   const work = anim?.kind === 'skill' || anim?.theft ? Math.min(1, anim.ch.mix || 0) : 0;
   const swing = anim?.kind === 'combat' ? anim.u : opts.swingK ?? -1;
-  const pose = professionRigPose(id, opts.gait, opts.time || 0, swing, calm);
+  const pose = professionRigPose(opts.jobClass, opts.gait, opts.time || 0, swing, calm, anim?.hits?.[0]);
   const paint = (part, dx = 0, dy = 0) => ctx.drawImage(heroLit(art[part]), -w / 2 + dx, feet - h + dy, w, h);
   const offhand = equippedOffhand(opts, opts.weaponId);
   const drawArm = (off) => {
@@ -182,7 +196,9 @@ export function drawProfessionRig(ctx, opts, feet = 15, face = 1) {
       const facing = type === 'clipboard' ? (face < 0 ? -1 : 1) : motion.facing;
       const carbine = type === 'service_carbine';
       const hose = type === 'rescue_hose';
-      const angle = carbine || hose ? motion.angle - armAngle + (1 - motion.raised) * .54 : motion.angle * .55;
+      // The arm's rotation already moved the grip. Cancel it for the item
+      // itself so the wrist follows the same trajectory as the mascot rig.
+      const angle = motion.angle - armAngle + (carbine || hose ? (1 - motion.raised) * .54 : 0);
       if (drawHeldItem(ctx, item, hx, hy, angle, { off, facing, finish: opts.finish, anim, motion, rodTip: opts.rodTip })) {
         if (carbine) drawHeldCue(ctx, item, hx, hy, { ...motion, angle });
         if (!off && opts.professionHand && anim?.attackSerial && ctx.getTransform) {

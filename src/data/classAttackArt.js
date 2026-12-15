@@ -3,28 +3,28 @@ const profile = (color, bright, z, x, c, b, alternate) =>
   Object.freeze({ color, bright, motif: z, Z: z, X: x, C: c, B: b, alternate });
 
 const ATTACK_ART = {
-  rogue: profile('#329b99', '#ccfff2', 'daggers', 'smoke', 'smoke', 'daggers', 'slash'),
+  rogue: profile('#329b99', '#ccfff2', 'daggers', 'afterimage', 'smoke', 'cuts', 'slash'),
   swordsman: profile('#548fdd', '#def1ff', 'slash', 'sword', 'guard', 'sword', 'guard'),
   corsair: profile('#39b9d4', '#d6fbff', 'slash', 'wave', 'cup', 'cannon', 'guard'),
-  paladin: profile('#e5ac35', '#fff3af', 'hammer', 'sun', 'mend', 'hammer', 'sun'),
-  knight: profile('#7278dc', '#e7e6ff', 'spear', 'guard', 'guard', 'sword', 'mend'),
+  paladin: profile('#e5ac35', '#fff3af', 'mace', 'sun', 'mend', 'hammer', 'guard'),
+  knight: profile('#7278dc', '#e7e6ff', 'spear', 'shieldWall', 'guard', 'sword', 'mend'),
   berserker: profile('#e06642', '#ffd59e', 'axe', 'flame', 'drop', 'axe', 'guard'),
-  juggernaut: profile('#858db2', '#eff3ff', 'hammer', 'guard', 'guard', 'fissure', 'hammer'),
-  gladiator: profile('#d99938', '#ffe5ac', 'slash', 'crown', 'crown', 'slash', 'ring'),
+  juggernaut: profile('#858db2', '#eff3ff', 'hammer', 'guard', 'shieldWall', 'fissure', 'hammer'),
+  gladiator: profile('#d99938', '#ffe5ac', 'slash', 'crown', 'pulse', 'sword', 'ring'),
   lancer: profile('#71b1ee', '#e6f8ff', 'spear', 'phalanx', 'spear', 'phalanx', 'phalanx'),
   brawler: profile('#e97768', '#ffddce', 'claws', 'fists', 'claws', 'claws', 'ring'),
   samurai: profile('#c7527c', '#ffddea', 'iaijutsu', 'petal', 'meditate', 'cuts', 'scabbard'),
-  halberdier: profile('#b97f52', '#ffe4be', 'axe', 'phalanx', 'guard', 'cuts', 'axe'),
-  monk: profile('#67b994', '#d6ffe2', 'fists', 'meditate', 'fists', 'fists', 'meditate'),
-  merchant: profile('#dfac45', '#fff1bc', 'coins', 'crown', 'coins', 'coins', 'guard'),
+  halberdier: profile('#b97f52', '#ffe4be', 'halberd', 'phalanx', 'guard', 'cuts', 'halberd'),
+  monk: profile('#67b994', '#d6ffe2', 'fists', 'meditate', 'palm', 'fists', 'meditate'),
+  merchant: profile('#dfac45', '#fff1bc', 'coins', 'shieldWall', 'sack', 'coins', 'guard'),
   archer: profile('#9abb4d', '#f1ffbd', 'arrows', 'sight', 'ribbon', 'arrowRain', 'net'),
-  ranger: profile('#4aae70', '#d5ffd9', 'sight', 'arrows', 'petal', 'sight', 'petal'),
+  ranger: profile('#4aae70', '#d5ffd9', 'draw', 'sight', 'petal', 'eagleEye', 'petal'),
   pistoler: profile('#36b4ac', '#ddfff4', 'rounds', 'rounds', 'ribbon', 'rounds', 'guard'),
-  sniper: profile('#b4a85a', '#fff2b5', 'sight', 'sight', 'petal', 'rail', 'rail'),
-  ninja: profile('#8e64cf', '#e8d9ff', 'shuriken', 'shuriken', 'smoke', 'shuriken', 'paper'),
+  sniper: profile('#b4a85a', '#fff2b5', 'sight', 'focus', 'petal', 'rail', 'rail'),
+  ninja: profile('#8e64cf', '#e8d9ff', 'shuriken', 'afterimage', 'smoke', 'shuriken', 'paper'),
   wizard: profile('#7775e6', '#e0e8ff', 'bolt', 'rune', 'ward', 'meteor', 'mend'),
-  sorcerer: profile('#c25dcf', '#feddff', 'hex', 'drain', 'drain', 'chaos', 'hex'),
-  priest: profile('#e9bd67', '#fff9d8', 'sun', 'sun', 'ward', 'pillar', 'meditate'),
+  sorcerer: profile('#c25dcf', '#feddff', 'hex', 'rune', 'drain', 'chaos', 'hex'),
+  priest: profile('#e9bd67', '#fff9d8', 'sun', 'wings', 'ward', 'judgement', 'meditate'),
   zealot: profile('#ef6e39', '#ffe0a1', 'censer', 'drop', 'flame', 'pillar', 'censer'),
   dancer: profile('#e77fb5', '#ffe4f4', 'whip', 'notes', 'guard', 'ribbon', 'ribbon'),
 
@@ -49,7 +49,7 @@ const ATTACK_ART = {
   property_agent: profile('#dba331', '#fff2b4', 'key', 'house', 'paper', 'house', 'key'),
   middle_manager: profile('#e5657a', '#ffe4eb', 'fruit', 'links', 'paper', 'envelope', 'envelope'),
   startup_founder: profile('#6995d2', '#dbf2ff', 'bolt', 'chart', 'route', 'rocket', 'rocket'),
-  personal_trainer: profile('#ed7a36', '#ffe3b3', 'barbell', 'flame', 'cup', 'barbell', 'guard'),
+  personal_trainer: profile('#ed7a36', '#ffe3b3', 'kettlebell', 'flame', 'shake', 'barbell', 'guard'),
 
   kopitiam_barista: profile('#b9794f', '#ffe5c3', 'pour', 'cup', 'eggs', 'pour', 'cup'),
   mrt_controller: profile('#35b28f', '#dbffe6', 'signal', 'barrier', 'tracks', 'train', 'barrier'),
@@ -79,15 +79,29 @@ const SHARED_MOTIF = {
   arrow_storm: 'arrowRain',
   meteor: 'meteor',
   grand_finale: 'ribbon',
+  aworthy_resolve: 'crown',
+};
+
+// The opening strike of a buff is painted at the *target*. Reserve the
+// protection, drink, heal or disguise for the player who actually gains it.
+const STRIKE_IMPACT = {
+  shadow_step: 'daggers', vanish: 'slash', battle_focus: 'slash', grog: 'wave',
+  holy_aura: 'mace', lay_on_hands: 'sun', shield_wall: 'sword', berserk_rage: 'axe',
+  iron_skin: 'hammer', crowd_roar: 'slash', victory_rush: 'sword', phalanx_stance: 'spear',
+  adrenaline_rush: 'claws', bushido: 'iaijutsu', meditate: 'petal', hold_the_line: 'halberd',
+  inner_focus: 'fists', hire_bodyguards: 'coins', pay_off: 'coins', eagle_eye: 'arrows',
+  disengage: 'arrows', dive_roll: 'rounds', hold_breath: 'rail', ghillie: 'sight',
+  arcane_power: 'bolt', dark_pact: 'drain', uplift: 'sun', rekindle: 'flame', burning_oath: 'censer',
+  wok_lid: 'spatula', steady_footing: 'hook', wet_weather_gear: 'parcel', study_break: 'book',
 };
 
 const WEAPON_MOTIF = {
-  dagger: 'daggers', kerambit: 'daggers', katana: 'iaijutsu', claws: 'claws',
+  dagger: 'daggers', kerambit: 'hooks', katana: 'iaijutsu', claws: 'claws',
   sword: 'sword', longsword: 'sword', '2h_sword': 'sword', scimitar: 'slash', parang: 'slash',
-  mace: 'hammer', warhammer: 'hammer', battleaxe: 'axe', halberd: 'axe', spear: 'spear', toya: 'staff',
+  mace: 'mace', warhammer: 'hammer', battleaxe: 'axe', halberd: 'halberd', spear: 'spear', toya: 'staff',
   shortbow: 'arrows', longbow: 'rail', crossbow: 'quarrel', pistol: 'rounds', rifle: 'rail',
   service_carbine: 'rounds', chakram: 'chakram', shuriken: 'shuriken', casting_rod: 'hook',
-  censer: 'censer', orb: 'orb', staff: 'bolt', wand: 'bolt', whip: 'whip', fan: 'ribbon',
+  censer: 'censer', orb: 'orb', staff: 'bolt', wand: 'bolt', whip: 'whip', fan: 'fan',
 };
 // Change the literal weapon shape with a secondary equipped. Class symbols,
 // such as the Marshal's barrier and Wizard's rune, express the skill itself.
@@ -98,10 +112,10 @@ const WEAPON_DETAIL = {
   },
   chakram: { rounds: 'chakram', rail: 'chakram', shuriken: 'chakram', net: 'chakram', camera: 'aperture' },
   orb: { censer: 'orb' },
-  fan: { whip: 'ribbon' },
-  kerambit: { claws: 'daggers', shears: 'daggers' },
-  parang: { axe: 'slash', umbrella: 'slash' },
-  toya: { axe: 'staff', hammer: 'staff', spear: 'staff', sword: 'staff', baton: 'staff', wrench: 'staff', wheel: 'staff' },
+  fan: { whip: 'fan' },
+  kerambit: { claws: 'hooks', shears: 'hooks', daggers: 'hooks' },
+  parang: { axe: 'slash', sword: 'slash', iaijutsu: 'slash', umbrella: 'slash' },
+  toya: { axe: 'staff', halberd: 'staff', mace: 'staff', hammer: 'staff', spear: 'staff', sword: 'staff', baton: 'staff', wrench: 'staff', wheel: 'staff' },
 };
 
 /** Resolve one skill around its caster or its target. */
@@ -111,9 +125,10 @@ export function classAttackArt(classId, skill = null, stage = null, weapon = nul
   const { color, bright } = art;
   if (skill.id === 'second_wind') return { motif: 'mend', color: '#58bf96', bright: '#ddfff0' };
   const special = skill.key == null && (skill.id == null || skill.tier === 'special');
-  const authored = SHARED_MOTIF[skill.id] || (skill.alternate ? art.alternate : art[skill.key]);
+  const impact = stage === 'hit' && skill.strike && STRIKE_IMPACT[skill.id];
+  const authored = impact || SHARED_MOTIF[skill.id] || (skill.alternate ? art.alternate : art[skill.key]);
   const motif = authored || (special ? WEAPON_MOTIF[weapon] : null) || art.motif;
-  if (stage === 'support') return { motif, color, bright };
+  if (stage === 'support') return { motif: motif === 'draw' && weapon === 'crossbow' ? 'quarrel' : motif, color, bright };
   // A caught blade opens at the foe. During the guard it rests across its caster.
   if (motif === 'scabbard' && stage === 'hit') return { motif: 'iaijutsu', color, bright };
   return { motif: WEAPON_DETAIL[weapon]?.[motif] ?? motif, color, bright };

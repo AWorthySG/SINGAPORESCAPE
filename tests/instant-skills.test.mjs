@@ -31,9 +31,8 @@ function instantHit(game, foe, activate) {
   assert.ok(game.player.attackCooldown > 0);
   activate();
   assert.ok(foe.hp < hp, 'damage applies in the activating call');
-  if (game.jobClass === 'paladin' || game.equipment.isDualWielding() || game.weaponType() === 'claws') {
-    assert.ok(game.player.swing > 0, 'weapon motion plays independently of damage');
-  } else assert.equal(game.player.swing, 0);
+  assert.ok(game.player.swing > 0, 'weapon motion plays independently of damage');
+  assert.ok(game.player.swingAbility, 'the pose retains the skill identity');
   assert.ok(!game.effects.some(e => e.type === 'projectile'));
   const cues = game.effects.filter(e => e.type === 'classAttack');
   assert.equal(cues.filter(e => e.stage === 'hit').length, 1, 'one impact mark per skill');
