@@ -292,6 +292,23 @@ const handSlot = (id) => { const slot = getItem(id).equip?.slot; return slot ===
 /** What you wear, ★, lines and glyphs included, as a key. */
 const outfitKey = (game) => JSON.stringify(wornSnapshot(game.equipment));
 
+// Each slot projects its own upgrades. With certain hood and ring pairs,
+// changing one can make a previous choice in the other slot win again.
+// Compare only the repeating outfits on equal terms, with the same hands
+// and current upgrades. A fixed tie-break makes the result independent of
+// which combination was worn first. This runs only in the private preview.
+function resolveOutfitCycle(game, purpose, cycle) {
+  const view = previewView(game);
+  let best;
+  for (const gear of cycle) {
+    view.equipment.setOutfit(gear);
+    const score = gearScore(view, 'weapon', gear.weapon?.id, gear.weapon?.q, purpose);
+    const key = JSON.stringify(gear);
+    if (!best || score > best.score || (score === best.score && key < best.key)) best = { gear, score, key };
+  }
+  applyGearOutfit(game, best.gear, { carry: true });
+}
+
 /** Equip best's choice for a purpose: both hands together, then armour and
  *  jewellery one piece at a time, the biggest gain first. `trace` (optional)
  *  takes down each step for planStands: the hands put on, then each look
@@ -304,6 +321,7 @@ function selectPurposeGear(game, purpose, trace = null) {
   const put = applyGearOutfit(game, hands, { carry: true });
   if (trace) trace.hands = { gear: hands, put, worn: outfitKey(game) };
   loadBestRounds(game);   // rounds for a gun, arrows for a bow (rounds.js)
+  const visited = new Map();
   for (let guard = 0; guard < 30; guard++) {
     let best = null, tied = false;
     for (const piece of game.inventory.slots) {
@@ -317,8 +335,16 @@ function selectPurposeGear(game, purpose, trace = null) {
     const gear = currentOutfit(game.equipment);
     gear[best.slot] = best.piece;
     const ok = applyGearOutfit(game, gear, { carry: true });
-    trace?.steps.push({ gain: best.gain, slot: best.slot, piece: { id: best.piece.id, q: best.piece.q || null }, tied, put: ok, worn: outfitKey(game) });
+    const worn = outfitKey(game);
+    trace?.steps.push({ gain: best.gain, slot: best.slot, piece: { id: best.piece.id, q: best.piece.q || null }, tied, put: ok, worn });
     if (!ok) break;
+    if (visited.has(worn)) {
+      if (trace) trace.cycle = true;
+      const path = [...visited.values()];
+      resolveOutfitCycle(game, purpose, path.slice(path.indexOf(visited.get(worn))));
+      break;
+    }
+    visited.set(worn, currentOutfit(game.equipment));
   }
 }
 
@@ -346,7 +372,7 @@ function planStands(game, purpose, plan, bag) {
     else added.push(i);
   }
   if (!added.length && !hand) return true;
-  if (!trace || trace.steps.some((step) => step.tied)) return false;
+  if (!trace || trace.cycle || trace.steps.some((step) => step.tied)) return false;
   const view = previewView(game);
   if (trace.hands) {
     const planned = trace.hands.gear, same = (a, b) => (a?.id || null) === (b?.id || null) && (a?.q || null) === (b?.q || null);

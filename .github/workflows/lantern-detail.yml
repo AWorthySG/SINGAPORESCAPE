@@ -13,7 +13,9 @@ jobs:
         scope:
           - tests/lantern-market.test.mjs
           - --test-name-pattern="foraging patches, trade workshops" tests/render.test.mjs
-          - --test-name-pattern="a slot shows" tests/gearmark.test.mjs
+          - --test-name-pattern="a slot shows|Lantern hood" tests/gearmark.test.mjs
+          - tests/gear-score-cache.test.mjs
+          - --test-name-pattern="purpose gear|the bar counts slots|Equip best can reorder|strongest copy|General outfit carries" tests/bestpick.test.mjs
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,35 +90,3 @@ jobs:
           for (const { url } of included) files.delete(url);
           if (files.size) throw new Error('Missing from the pack: ' + [...files].join(', '));
           JS
-  comparison:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: [c1caa3e6ee8a012ea5acab4770faef0cf21ca2ec, codex/lantern-plant-detail]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.ref }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: |
-          sed -n '1,33p;154,165p' tests/gearmark.test.mjs > tests/preview-gear.mjs
-          cat >> tests/preview-gear.mjs <<'JS'
-          import { gearPlan } from '../src/game/bestpick.js';
-          const g=kitted('rogue',90,'general');
-          for(let i=0;i<3;i++){
-            const plan=gearPlan(g,'general');
-            console.log("PLAN",i,JSON.stringify([g.equipment.slots,[...plan.slots],plan.gear,plan.trace.steps.map(s=>[s.piece?.id,s.gain])]));
-            g.equipBest('general');
-          }
-          for(const wildTrees of [true,false]) {
-            const {world}=new Game({layout:'singapore',wildTrees});
-            const objects=world.objects.filter(o=>o.objId.startsWith('lantern_')&&o.objId.endsWith('_patch'));
-            console.log("PLANTS",wildTrees,JSON.stringify(objects.map(({objId,x,y})=>[objId,x,y,world.legacyTile({x,y})])));
-          }
-          JS
-          node tests/preview-gear.mjs
-      - run: node --test --test-name-pattern="a slot shows|stand-in armour|skill levels are kept|a Journal view only|fishing.*a third fish|NPC index counts" tests/gearmark.test.mjs tests/looplag.test.mjs
