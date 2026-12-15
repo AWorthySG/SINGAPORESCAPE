@@ -17,6 +17,7 @@
 import { QB_ACTIONS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutPlan, startLifeSkill, lifeAutoPlan, activeLifeAuto } from '../game/quickbar.js';
 import { autoIntent, autoPreviewHTML, lifeDetail, runAutoControl } from './lifeautoui.js';
 import { currentTackleLabel } from './fishingui.js';
+import { hudFlag } from './hudflags.js';
 import { QUESTS } from '../data/quests.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { levelProgress, maxLevelFor } from '../data/xp.js';
@@ -124,6 +125,7 @@ export class QuickBar {
     el.setAttribute('aria-label', 'Quick bar');
     this._setOpen = (open, restoreFocus = false) => {
       el.classList.toggle('open', open);
+      hudFlag('quickbar-open', open);   // its dock rises over the side menu (hud-desktop.css)
       const more = el.querySelector('.qb-more');
       more?.setAttribute('aria-expanded', String(open));
       if (restoreFocus) more?.focus({ preventScroll: true });

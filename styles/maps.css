@@ -179,23 +179,23 @@
 @media (pointer: coarse) {
   #task-return-open, #task-return-dismiss { min-height: 44px; }
   #task-return-dismiss { min-width: 44px; }
-  #game-root #minimap-panel #minimap-dock:has(#task-return:not([hidden])) { width: max(170px, 100%); }
+  #game-root.task-return-on #minimap-panel #minimap-dock { width: max(170px, 100%); }
 }
-#game-root #minimap-panel.collapsed #minimap-dock:has(#task-return:not([hidden])) { display: block; left: auto; width: max(145px, 100%); }
+#game-root.task-return-on #minimap-panel.collapsed #minimap-dock { display: block; left: auto; width: max(145px, 100%); }
 #game-root #minimap-panel.collapsed #minimap-dock > #task-return:not([hidden]) { display: grid; }
-#game-root #minimap-panel.collapsed #minimap-dock:has(#task-return:not([hidden])) #xp-hud { display: none; }
+#game-root.task-return-on #minimap-panel.collapsed #minimap-dock #xp-hud { display: none; }
 #route-cancel { min-width: 28px; min-height: 28px; border: 1px solid var(--hud-line); border-radius: 7px; background: var(--hud-paper); color: var(--aw-ink); font-weight: 900; cursor: var(--cur-pointer); }
 @media (pointer: coarse) {
   #route-cancel { min-width: 44px; min-height: 44px; }
-  #game-root #minimap-panel #minimap-dock:has(#active-route:not([hidden])) { width: max(170px, 100%); }
+  #game-root.route-on #minimap-panel #minimap-dock { width: max(170px, 100%); }
   #active-route strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #active-route small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }
-#game-root #minimap-panel.collapsed #minimap-dock:has(#active-route:not([hidden])) {
+#game-root.route-on #minimap-panel.collapsed #minimap-dock {
   display: block; left: auto; width: max(145px, 100%);
 }
 #game-root #minimap-panel.collapsed #minimap-dock > #active-route:not([hidden]) { display: grid; }
-#game-root #minimap-panel.collapsed #minimap-dock:has(#active-route:not([hidden])) #xp-hud { display: none; }
+#game-root.route-on #minimap-panel.collapsed #minimap-dock #xp-hud { display: none; }
 #world-event-hud:not([hidden]) {
   display: grid; gap: 3px; margin-top: 4px; padding: 6px;
   border: 1px solid var(--hud-gold); border-radius: 8px;
@@ -213,16 +213,16 @@
 }
 .we-hud-actions .we-hud-go:not(:disabled) { background: #ffdb94; border-color: #ffdb94; color: #263039; }
 .we-hud-actions button:disabled { cursor: var(--cur-default); opacity: .72; }
-#game-root #minimap-panel.collapsed #minimap-dock:has(#world-event-hud:not([hidden])) {
+#game-root.world-event-on #minimap-panel.collapsed #minimap-dock {
   display: block; left: auto; width: max(145px, 100%);
 }
-#game-root #minimap-panel.collapsed #minimap-dock:has(#world-event-hud:not([hidden])) :is(#xp-hud, .hud-map-actions) { display: none; }
+#game-root.world-event-on #minimap-panel.collapsed #minimap-dock :is(#xp-hud, .hud-map-actions) { display: none; }
 @media (pointer: coarse) {
-  #game-root #minimap-panel #minimap-dock:has(#world-event-hud:not([hidden])) { width: max(170px, 100%); }
+  #game-root.world-event-on #minimap-panel #minimap-dock { width: max(170px, 100%); }
   .we-hud-actions button { min-height: 44px; }
 }
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
-  #game-root:has(#world-event-hud:not([hidden])) { --hud-nav-width: 294px; --hud-event-space: 0px; }
+  #game-root.world-event-on { --hud-nav-width: 294px; --hud-event-space: 0px; }
   #world-event-hud:not([hidden]) { position: absolute; inset: 29px calc(100% + 7px) auto auto; width: 178px; }
 }
 .atlas-destination .wm-warn { margin: 0; }

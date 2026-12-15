@@ -33,7 +33,9 @@
   font-family: inherit;
 }
 
-#game-root #sidepanel #panel-body:has(> #panel-subtabs[data-tab="combat"]) {
+/* (#panel-head ~ keeps the weight the :has() this rule began with had, over
+   the phone sheet's scroll-padding-block in phone-menus.css.) */
+#game-root #sidepanel[data-subtabs="combat"] #panel-head ~ #panel-body {
   scroll-padding-top: 64px;
 }
 
@@ -346,21 +348,23 @@
   #combat-panel .st-all:hover { background: var(--combat-action-hover); }
 }
 
-/* The panel header belongs to the Combat views while their rail is open. */
-#game-root #sidepanel:has(#panel-subtabs[data-tab="combat"]) #panel-head button:not(:disabled) {
+/* The panel header belongs to the Combat views while their rail is open.
+   (Find, Expand and Pin are named so these outweigh their own pill colours in
+   touchcontrols.css, as the :has() these rules used to start with did.) */
+#game-root #sidepanel[data-subtabs="combat"] #panel-head :is(button, #panel-find, #panel-expand, #panel-pin):not(:disabled) {
   border-color: var(--combat-control-edge);
   background: var(--combat-control-bg);
   color: var(--combat-control-ink);
 }
 
-#game-root #sidepanel:has(#panel-subtabs[data-tab="combat"]) #panel-head button:disabled {
+#game-root #sidepanel[data-subtabs="combat"] #panel-head :is(button, #panel-find, #panel-expand, #panel-pin):disabled {
   border-color: var(--combat-locked-edge);
   background: var(--combat-locked-bg);
   color: var(--combat-locked-ink);
   opacity: 1;
 }
 
-#game-root #sidepanel:has(#panel-subtabs[data-tab="combat"]) #panel-head button:focus-visible {
+#game-root #sidepanel[data-subtabs="combat"] #panel-head :is(button, #panel-find, #panel-expand, #panel-pin):focus-visible {
   outline: 2px solid var(--combat-focus);
   outline-offset: 2px;
 }

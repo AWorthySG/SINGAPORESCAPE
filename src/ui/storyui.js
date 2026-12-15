@@ -19,6 +19,7 @@ import { choiceBadgeHTML, choiceLineHTML } from './pathui.js';   // each chapter
 import { keepTabInDialog } from './windowease.js';
 import { motionOff, swapIn } from './motion.js';
 import { setText, setAttr } from './uifx.js';
+import { hudFlag, bodyFlag } from './hudflags.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const chip = (state, text) => `<span class="q-chip ${state === 'done' ? 'done' : state === 'active' ? 'active' : 'todo'}">${esc(text)}</span>`;
@@ -216,6 +217,12 @@ export function installStoryUI(ui) {
   const title = $('.ss-title'), count = $('.ss-count'), portrait = $('.ss-portrait'), img = portrait.querySelector('img');
   const skip = $('.ss-skip'), back = $('[data-scene-action="back"]'), pause = $('[data-scene-action="pause"]'), next = $('[data-scene-action="next"]');
   let shownScene, shownLine, opener, artKey;
+  // While a scene plays the HUD steps aside and the tip in the notice lane
+  // hides (story.css; hudflags.js).
+  const sceneFlags = () => {
+    hudFlag('story-on', el.classList.contains('on'));
+    bodyFlag('story-shown', !el.classList.contains('hidden'));
+  };
   const update = () => {
     const s = game.story?.scene;
     if (!s || s.done) {
@@ -223,6 +230,7 @@ export function installStoryUI(ui) {
       const restore = el.contains(document.activeElement);
       el.classList.remove('on');
       el.classList.add('hidden');
+      sceneFlags();
       bubble.classList.remove('shown');
       bubble.inert = true;
       if (restore && opener?.isConnected) opener.focus({ preventScroll: true });
@@ -242,6 +250,7 @@ export function installStoryUI(ui) {
     }
     el.classList.toggle('on', s.phase !== 'out');
     el.classList.toggle('letter', !!s.letter);
+    sceneFlags();
     // Redrawn on every camera move of a scene: only what reads differently is
     // written (the same words again still restyle the HUD, see uifx.js).
     if (skip.disabled !== (s.phase === 'out')) skip.disabled = s.phase === 'out';

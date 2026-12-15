@@ -545,7 +545,7 @@
 }
 
 @media (min-width: 541px) and (hover: hover) and (pointer: fine) {
-  #game-root:has(#auto-pause:not([hidden])) { --log-pause-room: 44px; }
+  #game-root.auto-pause-on { --log-pause-room: 44px; }
   #game-root #chatbox {
     --log-scale: var(--hud-z, 1);
     --log-side-room: calc((var(--dock-left) - var(--dock-edge) - var(--dock-log-gap)) / var(--log-scale));
@@ -613,14 +613,14 @@
   #game-root #chatbox.collapsed #chat-head { min-height: 44px; gap: 2px; }
   #game-root #chatbox #chat-collapse { min-width: 44px; min-height: 44px; }
   #game-root #chatbox :is(#chat-pin, #chat-size, .chat-tab, #chat-latest:not([hidden])) { min-width: 44px; min-height: 44px; }
-  #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) #chat-head {
+  #game-root #chatbox.collapsed.peek-on #chat-head {
     display: grid;
     grid-template: "label control" 22px "preview control" 22px / minmax(0, 1fr) auto;
     align-content: center;
     padding-inline: 6px;
   }
-  #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) #chat-title { grid-area: label; }
-  #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) #chat-collapse {
+  #game-root #chatbox.collapsed.peek-on #chat-title { grid-area: label; }
+  #game-root #chatbox.collapsed.peek-on #chat-collapse {
     grid-area: control;
   }
   #game-root #chatbox.collapsed #chat-peek { grid-area: preview; }
@@ -668,7 +668,7 @@
     inset: auto auto calc(var(--pad-b) + 52px) calc(var(--hud-left) + var(--hud-stick) + 32px);
     align-items: flex-start;
   }
-  #game-root:has(#chatbox:not(.collapsed)) #minimap-dock #xp-hud { visibility: hidden; }
+  #game-root.log-open #minimap-dock #xp-hud { visibility: hidden; }
 }
 
 /* Immersive HUD (Settings > Immersive HUD; ui/immersivehud.js puts .hud-calm on

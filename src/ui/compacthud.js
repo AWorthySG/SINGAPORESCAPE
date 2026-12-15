@@ -13,6 +13,7 @@ import { mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 import { currentTackleLabel, schoolStatus } from './fishingui.js';
 import { skillIconSVG } from '../render/icons.js';
 import { shortcutLabel } from '../data/keyboard.js';
+import { hudFlag } from './hudflags.js';
 
 export const LOOT_PEEK_MS = 6000;
 const NAMED_DROP = /^(?:A rare drop!|Signature drop!|Tool drop!|Boss trophy!) /;
@@ -268,6 +269,7 @@ export class CompactHud {
       const loot = rare ? this._rareText : routine ? this._lootText : '';
       peek?.classList?.toggle('notable-loot', rare);
       if (peek && peek.textContent !== loot) { setText(peek, loot); peek.title = loot; }
+      chat.classList?.toggle('peek-on', !!peek?.textContent);   // the folded log widens for it (hudflags.js)
     }
   }
 
@@ -307,6 +309,7 @@ export class CompactHud {
     const button = row.querySelector('button');
     if (!action && row.contains(document.activeElement)) this._autoHome()?.focus({ preventScroll: true });
     row.hidden = !action;
+    hudFlag('auto-pause-on', !!action);   // the log and quick actions step up over the chip (hudflags.js)
     row.onclick = action ? () => runAutoPauseAction(this.ui, action) : null;
     setText(row.querySelector('.auto-pause-mode'), action ? AUTO_LABELS[mode] || 'Auto' : '');
     setText(row.querySelector('.auto-pause-why'), action ? pause.short || pause.message : '');
@@ -402,6 +405,7 @@ export class CompactHud {
     setText(this._lifeParts.status, status);
     setText(this._lifeParts.rate, rateText);
     el.classList.toggle('lc-measuring', !!showRate);
+    hudFlag('life-measuring', !!showRate);
     if (showRate) el.style.setProperty('--lc-level', `${levelPct}%`);
     const action = tackle ? `${tackle} · Choose bait or lure` : `Open the ${card.name} guide`;
     const buff = school ? `School of ${school.name} only · Half cast time · ${school.seconds}s left · ` : '';

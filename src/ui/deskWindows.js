@@ -187,6 +187,7 @@ export function installDeskWindows(ui) {
   });
   float.className = 'dw-float';
   ui.el.panelHead.insertBefore(float, ui.el.panelHead.querySelector(':scope > #panel-find'));
+  ui.el.panelHead.classList.add('dw-has-float');   // the header tightens for it (desk-windows.css)
   ui.openDeskWindows = () => {
     if (!desktop.matches || ui.modal?.locked) return;
     ui.openModal('Arrange windows', host => {

@@ -18,6 +18,7 @@ import { rankBadgeSrc } from '../render/rankart.js';
 import { ALL_BOSS_IDS, rankOf } from '../data/npcs.js';
 import { RACES } from '../data/races.js';
 import { setText } from './uifx.js';
+import { hudFlag } from './hudflags.js';
 import { bossTypeOf } from '../game/combat.js';
 import { debuffCaption, debuffTooltip, foeDebuffs } from '../game/debuffs.js';
 
@@ -333,6 +334,13 @@ export function renderBossBar(ui, boss) {
   setText(b.targetName, m.target ?? '');
   renderDebuffGroup(b.debuffs, boss.name, m.debuffs);
   renderDebuffGroup(b.targetDebuffs, m.target, m.targetDebuffs);
+  // The rows below the card make room for what it shows (hud-touch.css,
+  // hud-desktop.css). body.boss-on says whether it shows at all (ui.js).
+  hudFlag('boss-normal', bar.classList.contains('normal'));
+  hudFlag('boss-warn', bar.classList.contains('warn'));
+  hudFlag('boss-has-target', bar.classList.contains('has-target'));
+  hudFlag('boss-debuffs', b.debuffs?.classList.contains('hidden') === false);
+  hudFlag('boss-target-debuffs', b.targetDebuffs?.classList.contains('hidden') === false);
   if (ui._targetPortraitFor !== target) {
     ui._targetPortraitFor = target;
     if (target && b.targetPortrait) {

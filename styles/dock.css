@@ -151,7 +151,7 @@
 #game-root #auto-seg #play-hud .ph-focus { flex: 1 1 0; gap: 4px; min-width: 0; min-height: 0; padding: 0; }
 #game-root #auto-seg #play-hud .ph-focus .ui-ic { flex: none; width: 15px; height: 15px; }
 #game-root #auto-seg #play-hud .ph-label { color: var(--dk-ink); font: 800 12px / 1 var(--font); }
-#game-root #auto-seg #play-hud:has(:is(.ph-rested, .ph-grave):not(.hidden)) .ph-label { display: none; }
+#game-root #auto-seg #play-hud.ph-badge-on .ph-label { display: none; }
 #game-root #auto-seg #play-hud .ph-focus.tired .ph-label { color: #b4471f; }
 #game-root #auto-seg #play-hud .ph-bar { min-width: 24px; height: 7px; border: 1.5px solid var(--dk-ink); }
 #game-root #auto-seg #play-hud :is(.ph-rested, .ph-grave) {
@@ -270,9 +270,9 @@
    the Grave button's row and over the chip. */
 @media (pointer: fine) and (max-width: 540px) {
   #game-root { --dk-log-lift: 0px; }
-  #game-root:has(#play-hud .ph-grave:not(.hidden)) { --dk-log-lift: 24px; }
-  #game-root:has(#auto-pause:not([hidden])) { --dk-log-lift: 48px; }
-  #game-root:has(#play-hud .ph-grave:not(.hidden)):has(#auto-pause:not([hidden])) { --dk-log-lift: 72px; }
+  #game-root.grave-on { --dk-log-lift: 24px; }
+  #game-root.auto-pause-on { --dk-log-lift: 48px; }
+  #game-root.grave-on.auto-pause-on { --dk-log-lift: 72px; }
   #game-root :is(#quickbar, #chatbox) { translate: 0 calc(-1 * var(--dk-log-lift)); }
   #game-root #auto-pause:not([hidden]) { left: 6px; }
 }
@@ -307,11 +307,11 @@
 @media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
   #game-root { --dk-cell: 40px; --dk-tool: 28px; }
   #game-root #centre-hud,
-  #game-root:has(#sidepanel:not(.collapsed)) #centre-hud,
-  #game-root:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud,
+  #game-root #sidepanel:not(.collapsed) ~ #centre-hud,
+  #game-root #sidepanel.ps-big:not(.collapsed) ~ #centre-hud,
   #game-root.life-active #centre-hud,
-  #game-root.life-active:has(#sidepanel:not(.collapsed)) #centre-hud,
-  #game-root.life-active:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud {
+  #game-root.life-active #sidepanel:not(.collapsed) ~ #centre-hud,
+  #game-root.life-active #sidepanel.ps-big:not(.collapsed) ~ #centre-hud {
     grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
     grid-template-rows: auto auto auto;
     grid-template-areas:
@@ -424,8 +424,8 @@
     --dk-chip-room: 0px;
     --hud-log-bottom: calc(var(--auto-b) + var(--dk-card-room) + var(--dk-grave-row) + var(--dk-chip-room));
   }
-  #game-root:has(#play-hud .ph-grave:not(.hidden)) { --dk-grave-row: 21px; }
-  #game-root:has(#auto-pause:not([hidden])) { --dk-chip-room: 48px; }
+  #game-root.grave-on { --dk-grave-row: 21px; }
+  #game-root.auto-pause-on { --dk-chip-room: 48px; }
 }
 /* Narrower phones bring the food slot and the skill arc in closer. Up to
    409px the pills are a touch smaller (42px) and the gear 28px, so the card

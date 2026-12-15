@@ -152,7 +152,7 @@
   text-align: start;
 }
 #game-root #sidepanel .cb-stat-action .ui-ic { margin: 0; }
-#game-root #sidepanel .cb-stat-action:has(.cb-nav-count:not([hidden])) .ui-ic { grid-row: 1 / span 2; }
+#game-root #sidepanel .cb-stat-action.has-count .ui-ic { grid-row: 1 / span 2; }
 #game-root #sidepanel .cb-stat-action .cb-nav-count {
   grid-column: 2;
   justify-self: start;

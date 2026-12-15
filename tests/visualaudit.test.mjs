@@ -86,7 +86,7 @@ test('phone CSS: the standing pill clears the quick-use slot, the chat shows its
   assert.match(main, /#chatbox:not\(\.collapsed\) \{\s*left: calc\(6px \+ var\(--sa-l\)\);[^}]*height: 172px;/);
   const bless = read('styles/blessings.css');
   assert.match(bless, /#prayer-panel \.bl-slot\.empty \{ min-height: 52px; justify-content: flex-end;/);
-  assert.match(read('styles/story.css'), /body:has\(\.story-scene:not\(\.hidden\)\) #notice-lane \.nl-tip \{ visibility: hidden; \}/);
+  assert.match(read('styles/story.css'), /body\.story-shown #notice-lane \.nl-tip \{ visibility: hidden; \}/);
 });
 
 test('wide mouse layouts give the log and menu more room beside the combat dock', () => {

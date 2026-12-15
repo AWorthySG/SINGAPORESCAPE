@@ -368,7 +368,7 @@ body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: n
   #game-root #centre-hud #combat-resources { flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 10px 4px 4px; }
   /* A travel route or a "back to task" card widens the panel under the map
      to 170px (hud-touch.css); the gauges step left to keep clear of it. */
-  #game-root:is(:has(#active-route:not([hidden])), :has(#task-return:not([hidden]))) { --hud-res-right: calc(var(--hud-right) + 186px); }
+  #game-root:is(.route-on, .task-return-on) { --hud-res-right: calc(var(--hud-right) + 186px); }
 }
 /* Upright phones: one row on top of the bottom bar, the pill on the left and
    the two gauges on the right; with no special the pill takes its room. */
@@ -387,7 +387,7 @@ body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: n
     --pb-res-w: calc(var(--vit-orb-w) * 2 + 6px);
     --hud-boss-top: var(--hud-top);
   }
-  #game-root:has(#spec-orb.disabled) { --pb-res-w: var(--vit-orb-w); }
+  #game-root.spec-off { --pb-res-w: var(--vit-orb-w); }
   #game-root #centre-hud #hp-bar {
     inset: auto calc(var(--hud-right) + var(--pb-res-w) + 8px) var(--pb-vit-b) var(--hud-left);
     width: auto;
@@ -555,8 +555,8 @@ body.reduce-motion #game-root #centre-hud #combat-resources .orb { transition: n
 /* Desktop: Auto's column grows to fit its card, the cards in one row. */
 @media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
   #game-root.life-active #centre-hud,
-  #game-root.life-active:has(#sidepanel:not(.collapsed)) #centre-hud,
-  #game-root.life-active:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+  #game-root.life-active #sidepanel:not(.collapsed) ~ #centre-hud,
+  #game-root.life-active #sidepanel.ps-big:not(.collapsed) ~ #centre-hud { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
   #game-root.life-active #centre-hud #auto-menu-btn { align-self: center; height: var(--lc-h); min-height: 0; }
   #game-root #centre-hud #life-actions:not([hidden]) { align-items: center; gap: 10px; }
 }

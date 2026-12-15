@@ -120,7 +120,7 @@ test('routine loot is grouped without overriding a named drop or opening the log
   const handlers = {};
   const classes = new Set(['collapsed']);
   const root = { classList: { toggle() {} } };
-  const chat = { classList: { toggle: (name) => classes.add(name) } };
+  const chat = { classList: { toggle: (name, on) => (on === false ? classes.delete(name) : classes.add(name)) } };
   const peek = {};
   const elements = { 'game-root': root, chatbox: chat, 'chat-head': { querySelector: () => ({ after() {} }) } };
   const game = { bus: { on: (event, fn) => { handlers[event] = fn; } } };

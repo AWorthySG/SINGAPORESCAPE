@@ -29,20 +29,20 @@
     --atk: 66px;
     --sk: 56px;
   }
-  #game-root:has(#wave-hud:not(.hidden)) { --hud-wave-row: 56px; }
-  #game-root:has(#minimap-panel.collapsed) { --hud-map-bottom: 44px; }
+  body.wave-on #game-root { --hud-wave-row: 56px; }
+  #game-root.map-collapsed { --hud-map-bottom: 44px; }
   /* A long area name ("MacRitchie Reservoir") takes two lines in the dock
      under the map; the row below steps down so the dock doesn't sit on it. */
-  #game-root:has(#minimap-panel:not(.collapsed) #minimap-region.long) { --hud-map-bottom: calc(var(--hud-map-size) + 86px); }
-  #game-root:has(#active-route:not([hidden])) {
+  #game-root.map-long-name:not(.map-collapsed) { --hud-map-bottom: calc(var(--hud-map-size) + 86px); }
+  #game-root.route-on {
     --hud-route-space: 60px;
     --hud-nav-width: max(170px, var(--hud-map-size));
   }
-  #game-root:has(#task-return:not([hidden])) {
+  #game-root.task-return-on {
     --hud-task-space: 60px;
     --hud-nav-width: max(170px, var(--hud-map-size));
   }
-  #game-root:has(#world-event-hud:not([hidden])) {
+  #game-root.world-event-on {
     --hud-event-space: 108px;
     --hud-nav-width: max(170px, var(--hud-map-size));
   }
@@ -171,7 +171,7 @@
     left: var(--hud-left); right: auto; top: auto; bottom: var(--hud-log-bottom); transform: none;
   }
   #game-root #chatbox.collapsed { min-width: 64px; min-height: 44px; }
-  #game-root #chatbox.collapsed:has(#chat-peek:not(:empty)) {
+  #game-root #chatbox.collapsed.peek-on {
     /* Stops 6px short of the food slot (183px in from the right edge). */
     width: min(188px, calc(100dvw - var(--hud-left) - var(--hud-right) - 189px)); max-width: none;
   }
@@ -214,7 +214,7 @@
   /* A full-height sheet ends just under the map: what it would cut in half
      (the travel dock, the tracker and wave rows below the health and boss
      bars) steps aside until it folds. */
-  #game-root:has(#sidepanel.sheet-full:not(.collapsed)) :is(#minimap-dock, #quest-tracker, #wave-hud) { visibility: hidden; opacity: 0; }
+  #game-root.panel-full :is(#minimap-panel #minimap-dock, #quest-tracker, #wave-hud) { visibility: hidden; opacity: 0; }
   #game-root #sidepanel:not(.collapsed) #panel-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #game-root #sidepanel:not(.collapsed) #panel-body { height: auto; min-height: 0; max-height: none; contain: none; overscroll-behavior: contain; }
   #game-root #sidepanel:not(.collapsed) .tab-btn { min-width: 0; min-height: 48px; }
@@ -287,7 +287,7 @@
     --hud-boss-row: 0px;
     --hud-wave-row: 0px;
   }
-  #game-root:has(#wave-hud:not(.hidden)) { --hud-wave-row: 54px; }
+  body.wave-on #game-root { --hud-wave-row: 54px; }
   #game-root #hp-bar { top: 8px; left: 8px; bottom: auto; transform: none; max-width: var(--hud-strip-width); }
   #game-root #minimap-panel { top: 8px; right: 8px; transform: none; }
   body #game-root #boss-bar { top: 40px; left: 8px; width: var(--hud-strip-width); height: auto; transform: none; }
@@ -311,17 +311,17 @@
 }
 
 @media (pointer: coarse), (pointer: fine) and (max-width: 540px) {
-  #game-root:has(#boss-bar:not(.hidden) #boss-bar-debuffs:not(.hidden)) { --hud-boss-debuff-row: 18px; }
-  #game-root:has(#boss-bar:not(.hidden).has-target) { --hud-boss-target-row: 54px; }
-  #game-root:has(#boss-bar:not(.hidden).has-target #boss-bar-target-debuffs:not(.hidden)) { --hud-boss-target-row: 82px; }
-  #game-root:has(#boss-bar:not(.hidden)) {
+  body.boss-on #game-root.boss-debuffs { --hud-boss-debuff-row: 18px; }
+  body.boss-on #game-root.boss-has-target { --hud-boss-target-row: 54px; }
+  body.boss-on #game-root.boss-has-target.boss-target-debuffs { --hud-boss-target-row: 82px; }
+  body.boss-on #game-root {
     --hud-boss-padding: calc(var(--hud-boss-portrait-growth, 50px) + var(--hud-boss-extra, 0px) + var(--hud-boss-debuff-row, 0px) + var(--hud-boss-target-row, 0px));
     --hud-boss-fallback: calc(50px + var(--hud-boss-padding));
     --hud-boss-row: var(--hud-boss-height, var(--hud-boss-fallback));
   }
-  #game-root:has(#boss-bar:not(.hidden):is(.warn, .has-target)) { --hud-boss-fallback: calc(66px + var(--hud-boss-padding)); }
-  #game-root:has(#boss-bar:not(.hidden).warn.has-target) { --hud-boss-fallback: calc(78px + var(--hud-boss-padding)); }
-  body.menu-big #game-root:has(#boss-bar:not(.hidden).warn) { --hud-boss-fallback: calc(88px + var(--hud-boss-padding)); }
+  body.boss-on #game-root:is(.boss-warn, .boss-has-target) { --hud-boss-fallback: calc(66px + var(--hud-boss-padding)); }
+  body.boss-on #game-root.boss-warn.boss-has-target { --hud-boss-fallback: calc(78px + var(--hud-boss-padding)); }
+  body.menu-big.boss-on #game-root.boss-warn { --hud-boss-fallback: calc(88px + var(--hud-boss-padding)); }
 }
 
 @media (max-width: 380px) {
@@ -344,7 +344,7 @@
     --moves-r: var(--pad-r); bottom: calc(var(--pad-b) + 190px); min-width: 46px; height: 44px;
   }
   #game-root[data-hud-mode="explore"].left-handed #hud-abilities { left: var(--moves-r); right: auto; }
-  #game-root[data-hud-mode="explore"]:has(#aim-cancel:not(.hidden)) #hud-abilities { display: none; }
+  #game-root[data-hud-mode="explore"].aim-on #hud-abilities { display: none; }
   #game-root #hud-abilities:focus-visible { outline: 3px solid var(--hud-gold); outline-offset: 2px; }
   #game-root #hud-abilities:active { transform: translateY(2px); }
   #game-root[data-hud-mode="combat"] #hp-bar.low { outline: 2px solid #ffb4a7; }
@@ -371,7 +371,7 @@
   #game-root.life-active #life-current .lc-status span { overflow: hidden; text-overflow: ellipsis; }
 }
 @media (pointer: coarse) and (orientation: portrait) {
-  #game-root.life-active:has(#life-current.lc-measuring) { --pb-vit: 60px; }
+  #game-root.life-active.life-measuring { --pb-vit: 60px; }
   #game-root.life-active #centre-hud #hp-bar { padding-inline: 7px; }
   #game-root.life-active #life-actions #life-choose { width: 44px; height: 44px; }
 }

@@ -729,7 +729,7 @@
     --dock-right: calc(var(--dock-panel-w) + 12px + env(safe-area-inset-right, 0px));
     --dock-left: calc(100vw - var(--dock-right) - var(--dock-width));
   }
-  #game-root:has(#sidepanel.collapsed) #centre-hud {
+  #game-root #sidepanel.collapsed ~ #centre-hud {
     border-right-width: 0;
     border-start-end-radius: 0;
     border-end-end-radius: 0;
@@ -767,8 +767,8 @@
    Auto's width, so the skills row doesn't share the card's columns. */
 @media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
   #game-root #centre-hud,
-  #game-root:has(#sidepanel:not(.collapsed)) #centre-hud,
-  #game-root:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud {
+  #game-root #sidepanel:not(.collapsed) ~ #centre-hud,
+  #game-root #sidepanel.ps-big:not(.collapsed) ~ #centre-hud {
     display: grid;
     grid-template-columns: 98px minmax(0, 1fr) auto auto auto;
     grid-template-rows: auto auto auto;
@@ -1242,13 +1242,13 @@ body > #acct-overlay {
     --dock-width: min(calc(732px * var(--hud-z)), calc(100vw - var(--dock-right) - var(--dock-edge) - 160px * var(--hud-z)));
     --map-clearance: calc(270px * var(--hud-z));
   }
-  #game-root:has(#world-event-hud:not([hidden])) { --map-event-row: calc(118px * var(--hud-z)); }
-  #game-root:has(#minimap-panel:not(.collapsed) #tp-grave:not(.hidden)) { --map-grave-row: calc(40px * var(--hud-z)); }
+  #game-root.world-event-on { --map-event-row: calc(118px * var(--hud-z)); }
+  #game-root.tp-grave-on:not(.map-collapsed) { --map-grave-row: calc(40px * var(--hud-z)); }
   #game-root #minimap-panel { zoom: var(--hud-z); }
   #game-root #chatbox { zoom: var(--hud-z); }
   #game-root #centre-hud,
-  #game-root:has(#sidepanel:not(.collapsed)) #centre-hud,
-  #game-root:has(#sidepanel.ps-big:not(.collapsed)) #centre-hud {
+  #game-root #sidepanel:not(.collapsed) ~ #centre-hud,
+  #game-root #sidepanel.ps-big:not(.collapsed) ~ #centre-hud {
     zoom: var(--hud-z);
     width: calc(var(--dock-width) / var(--hud-z));
     inset: auto auto calc(var(--dock-bottom) / var(--hud-z)) calc(var(--dock-left) / var(--hud-z));

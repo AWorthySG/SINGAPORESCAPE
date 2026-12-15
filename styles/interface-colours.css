@@ -1,36 +1,36 @@
 /* Each section's colour carries from its dock button to its open panel.
    Action, progress and item quality colours still come from their own sheets. */
-#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="inventory"]),
+#game-root #sidepanel[data-active-tab="inventory"],
 #game-root #sidepanel #panel-tabs .tab-btn[data-view="inventory"] {
   --panel-colour: #70491f;
   --panel-wash: #f9e9c8;
   --panel-edge: #d7a758;
 }
-#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="equipment"]),
+#game-root #sidepanel[data-active-tab="equipment"],
 #game-root #sidepanel #panel-tabs .tab-btn[data-view="equipment"] {
   --panel-colour: #304e77;
   --panel-wash: #e2edfc;
   --panel-edge: #8aaed6;
 }
-#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="skills"]),
+#game-root #sidepanel[data-active-tab="skills"],
 #game-root #sidepanel #panel-tabs .tab-btn[data-view="skills"] {
   --panel-colour: #285949;
   --panel-wash: #e4f1df;
   --panel-edge: #88b79a;
 }
-#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="combat"]),
+#game-root #sidepanel[data-active-tab="combat"],
 #game-root #sidepanel #panel-tabs .tab-btn[data-view="combat"] {
   --panel-colour: #754c31;
   --panel-wash: #f7e7d8;
   --panel-edge: #cd9a72;
 }
-#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="quests"]),
+#game-root #sidepanel[data-active-tab="quests"],
 #game-root #sidepanel #panel-tabs .tab-btn[data-view="quests"] {
   --panel-colour: #59416d;
   --panel-wash: #f1e7f7;
   --panel-edge: #ac95bf;
 }
-#game-root #sidepanel:has(> #panel-tabs .tab-btn.active[data-view="settings"]),
+#game-root #sidepanel[data-active-tab="settings"],
 #game-root #sidepanel #panel-tabs .tab-btn[data-view="settings"] {
   --panel-colour: #3c515d;
   --panel-wash: #e6eef0;
