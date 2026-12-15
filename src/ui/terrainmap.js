@@ -50,6 +50,15 @@ const INK = '#22304a';
 const OVERVIEW_ZONES = new Set(['Kampong Glam', 'Bukit Timah', 'MacRitchie Reservoir', 'Marina Bay',
   'Chinatown', 'Jurong East', 'Changi Coast', 'Sentosa Beach', 'Pulau Ubin', 'Sungei Buloh Wetlands']);
 
+// A filter chip's badge as a picture. badgeSprite keeps each badge's canvas
+// for good, so its data URL is made once, not at every map opening.
+const chipIcons = new WeakMap();
+function chipIcon(canvas) {
+  let url = chipIcons.get(canvas);
+  if (!url) chipIcons.set(canvas, url = canvas.toDataURL());
+  return url;
+}
+
 const ferryMarker = (point, crossing) => ({ f: 'ferry', x: point.x, y: point.y, label: point.name, crossing });
 const tooHigh = (rec, you) => rec > 0 && rec > you * 1.25 + 5;
 function requiredLevel(d, game) {
@@ -331,7 +340,10 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   parent.appendChild(map);
   const stage = map.querySelector('.wm-viewport');
   stage.style.setProperty('--map-aspect', width / height);
-  const labelExtra = typeof getComputedStyle === 'function'
+  // Read at the first painting, once the page is laid out anyway: read here,
+  // half built, it restyled the whole window an extra time.
+  let labelExtra;
+  const readLabelExtra = () => typeof getComputedStyle === 'function'
     ? parseFloat(getComputedStyle(stage).getPropertyValue('--terrain-label-extra')) || 0 : 0;
   const canvas = map.querySelector('canvas'), c = canvas.getContext('2d');
   const [primary, secondary] = map.querySelectorAll('.wm-filters .wm-chips');
@@ -447,13 +459,16 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     stageTravel?.();
   });
 
-  function select(marker, centre = false) {
+  function pick(marker) {
     sel = marker;
     onSelect(marker);
     const i = choices.findIndex((m) => m === marker || m.f === marker?.f && m.x === marker.x && m.y === marker.y
       && m.crossing?.name === marker.crossing?.name);
     choose.value = i < 0 ? '' : String(i);
     showSelection();
+  }
+  function select(marker, centre = false) {
+    pick(marker);
     if (centre) view.centre({ x: marker.x + 0.5, y: marker.y + 0.5 }, Math.max(2.25, view.target.zoom));
     else view.refresh();
   }
@@ -497,7 +512,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       const icon = badgeSprite(f.badge, 8, 2);
       if (icon) {
         const image = document.createElement('img');
-        image.src = icon.toDataURL(); image.alt = ''; image.width = image.height = 20;
+        image.src = chipIcon(icon); image.alt = ''; image.width = image.height = 20;
         b.appendChild(image);
       }
     } else {
@@ -520,9 +535,16 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   }
   choose.addEventListener('change', () => { if (choose.value !== '') select(choices[Number(choose.value)], true); });
   updateFilters();
+  // The whole page is built (the selection's card too) before the viewport
+  // first measures and paints, already where it opens: at the selection, at
+  // you for the local map, or the whole island. Building it, then selecting,
+  // then centring laid the window out and painted the map three times.
+  pick(sel);
+  const opening = sel ? { x: sel.x + 0.5, y: sel.y + 0.5, zoom: 2.25 }
+    : local ? { x: player.x + 0.5, y: player.y + 0.5, zoom: 2.25 } : null;
 
   view = new MapViewport(stage, width, height, {
-    draw, still: () => motionOff(game, true),
+    draw, still: () => motionOff(game, true), start: opening,
     focusLabel: 'My position', focus: () => ({ x: player.x + 0.5, y: player.y + 0.5 }),
     select: (p, f) => {
       if (!f) return;
@@ -557,9 +579,6 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       view.refresh();
     }
   };
-  select(sel);
-  if (sel) view.centre({ x: sel.x + 0.5, y: sel.y + 0.5 }, 2.25, false);
-  else if (local) view.centre({ x: player.x + 0.5, y: player.y + 0.5 }, 2.25, false);
   view.showDestination = (point) => view.centre({ x: point.x + 0.5, y: point.y + 0.5 }, Math.max(2.25, view.target.zoom));
   view.markers = markers;
   view.showMarker = view.showEvent = (point) => select(point, true);
@@ -629,7 +648,7 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     function label(marker, colour, paper, baseSize, gap) {
       const x = X(marker.x), y = Y(marker.y);
       if (!inside(x, y)) return;
-      const size = baseSize + labelExtra;
+      const size = baseSize + (labelExtra ??= readLabelExtra());
       const font = `850 ${size}px Nunito, "Trebuchet MS", sans-serif`;
       c.font = font;
       const measured = Math.ceil(c.measureText(marker.label).width) + 10;

@@ -6097,7 +6097,9 @@ export class UI {
   }
 
   renderQuestPanel() {
-    if (this._questDrawn && this._panelHidden(this.el.questPanel)) { this._questStale = true; return; }
+    // Out of sight, even the first time: its draw at start-up (about a third
+    // of a second on a slow phone) waits until the Journal first shows (_catchUpPanels).
+    if (this._panelHidden(this.el.questPanel)) { this._questStale = true; return; }
     this._questDrawn = true;
     this._questStale = false;
     renderQuestJournal(this, this.el.questPanel);

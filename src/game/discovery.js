@@ -17,7 +17,7 @@
 import { ITEMS, getItem } from '../data/items.js';
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { LORE } from '../data/lore.js';
-import { RESOURCE_CATS, resourceCat, itemSources } from './skillguide.js';
+import { RESOURCE_CATS, resourceCat, itemSources, warmDropIndex } from './skillguide.js';
 
 // What finishing a category pays: coins per entry in it (at least the floor),
 // and forager's lamps (rub one for XP in a gathering skill, culling.js).
@@ -29,11 +29,38 @@ export const REWARD_LAMPS = 2;
 // Items the encyclopedia counts: every real item that something in the game
 // gives (a node, a recipe, a drop, a shop, a reward...). Developer-only and
 // retired items with no source are listed but never needed for 100%.
-let _obtainable = null;
+let _obtainable = null, _scan = null;
+const obtainable = (id) => id !== 'coins' && itemSources(id).length > 0;
 export function obtainableItems() {
   if (_obtainable) return _obtainable;
-  _obtainable = Object.keys(ITEMS).filter((id) => id !== 'coins' && itemSources(id).length > 0);
-  return _obtainable;
+  // Finish whatever warmDiscovery left, in the same item order.
+  const scan = _scan ||= { ids: Object.keys(ITEMS), next: 0, out: [] };
+  while (scan.next < scan.ids.length) { const id = scan.ids[scan.next++]; if (obtainable(id)) scan.out.push(id); }
+  _scan = null;
+  return (_obtainable = scan.out);
+}
+
+/** Work out what the Encyclopedia's first opening reads (every monster's drop
+ *  table, then which items can be had at all) a little at a time while the
+ *  page is idle; main.js asks once the title is up. Done cold at that opening,
+ *  it froze a slow phone for seconds. Each step stops once the idle moment
+ *  runs low; asking for the lists early just finishes the rest there and then. */
+export function warmDiscovery(idle = globalThis.requestIdleCallback?.bind(globalThis)) {
+  if (typeof idle !== 'function') return;
+  const step = (deadline) => {
+    const more = () => (deadline?.timeRemaining?.() ?? 0) > 4;
+    if (!warmDropIndex(more)) { idle(step, { timeout: 5000 }); return; }
+    if (_obtainable) return;
+    const scan = _scan ||= { ids: Object.keys(ITEMS), next: 0, out: [] };
+    // Items are quick once the drop index is made: a few hundred a step.
+    for (let n = 0; scan.next < scan.ids.length && (n < 200 || more()); n++) {
+      const id = scan.ids[scan.next++];
+      if (obtainable(id)) scan.out.push(id);
+    }
+    if (scan.next < scan.ids.length) idle(step, { timeout: 5000 });
+    else obtainableItems();
+  };
+  idle(step, { timeout: 5000 });
 }
 let _obtainableSet = null;
 export const isObtainable = (id) => (_obtainableSet ||= new Set(obtainableItems())).has(id);

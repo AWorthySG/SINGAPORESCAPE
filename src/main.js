@@ -47,6 +47,7 @@ import { bossFxDue, preloadBossFx, bossFxAsked } from './render/fxart.js';
 import { clearNamePillCache } from './render/namepill.js';
 import { clearWayfindingArtCache } from './render/wayfindingArt.js';
 import { warmLevelNews } from './game/levelnews.js';
+import { warmDiscovery } from './game/discovery.js';
 
 const VIEW_TILES = 15;        // tiles shown across the shorter side of the screen, at most
 const VIEW_TILES_LONG = 24;   // ...and along the longer side
@@ -302,6 +303,8 @@ title.attach(game);
 // as the title goes, otherwise stops to make.
 warmLevelNews();
 globalThis.requestIdleCallback?.(() => ui._minimapTerrain(), { timeout: 5000 });
+// ...and the Encyclopedia's drop and item lists, a little per idle moment (discovery.js).
+warmDiscovery();
 // Painted effects load when their scene first uses them.
 // The boss effects (ground warnings, cast glows: ~2 MB) wait for a boss to be
 // near or to make its entrance; the frame loop looks once a tick until then.

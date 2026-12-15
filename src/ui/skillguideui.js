@@ -46,6 +46,7 @@ import { MAX_LEVEL, skillProgress, maxLevelFor, skillXpToNext } from '../data/xp
 import { xpRate, actionXp, miningOdds } from '../game/xprate.js';
 import { xpText } from '../game/skillset.js';
 import { rememberViewportRows } from './slotgrid.js';
+import { requestGameFrame } from '../core/loop-controller.js';
 import {
   SKILL_GUIDES, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, fishRequirement, fishingSource, tackleGuide, guideEntries, patchToTend, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
   gatherXpUnit, recipeXpUnit, regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras, recipeToolsFor,
@@ -483,10 +484,12 @@ export function skillListHTML(game, skill, st) {
     rows = list.map((r) => () => recipeRowHTML(game, r, { sourceActions: !!r.fieldFind }));
   }
   const shown = st.shown || PAGE;
-  const html = rows.slice(0, shown).map((f) => f()).join('');
+  const cards = rows.slice(0, shown).map((f) => f()), html = cards.join('');
   const capNote = lvl >= maxLevelFor(skill) ? '<div class="modal-hint">XP is capped. The amounts below let you compare activities.</div>' : '';
-  return { total: rows.length, html: `<div class="cx-count">${formatNumber(rows.length)} ${rows.length === 1 ? 'entry' : 'entries'}${rows.length > shown ? `, showing ${formatNumber(shown)}` : ''}</div>` + capNote
-    + (html.includes('sgx-xph"') ? xpMinuteNote(skill) : '') + (html || '<div class="modal-hint">Nothing matches.</div>') + pagedMore(shown, rows.length) };
+  const head = `<div class="cx-count">${formatNumber(rows.length)} ${rows.length === 1 ? 'entry' : 'entries'}${rows.length > shown ? `, showing ${formatNumber(shown)}` : ''}</div>` + capNote
+    + (html.includes('sgx-xph"') ? xpMinuteNote(skill) : ''), tail = pagedMore(shown, rows.length);
+  // The pieces too (head, cards, tail), for a first opening that adds the cards a few at a time.
+  return { total: rows.length, html: head + (html || '<div class="modal-hint">Nothing matches.</div>') + tail, head, cards, tail };
 }
 
 /** Pieces at one skill level can have different overall Combat requirements. */
@@ -906,14 +909,51 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
   if (!skill || itemId) stack.push({ view: 'resources', cat: 'all', search: '', shown: PAGE });
   if (itemId) stack.push({ view: 'item', id: itemId });
   const top = () => stack[stack.length - 1];
-  let listEl = null;
+  let listEl = null, opening = true;
 
   const titleFor = (v) => (v.view === 'skill' ? `${skillName(v.skill)} guide` : v.view === 'item' ? iname(v.id) : 'Resources');
   const foldsFor = (skill) => ((ui._sgxFold ||= {})[skill] ||= {});
-  const drawList = () => {
+  const drawList = (gradual = false) => {
     const v = top();
     if (!listEl) return;
-    listEl.innerHTML = v.view === 'skill' ? skillListHTML(game, v.skill, v).html : resourcesListHTML(game, v).html;
+    listEl._cards = null;   // a redraw replaces any cards still waiting to be added
+    if (v.view !== 'skill') { listEl.innerHTML = resourcesListHTML(game, v).html; return; }
+    const list = skillListHTML(game, v.skill, v);
+    if (!gradual || !addCardsGradually(list)) listEl.innerHTML = list.html;
+  };
+  // A guide's cards are big (Mining's 30 hold about 1,800 elements), and
+  // styling and laying them all out was most of a slow phone's or laptop's
+  // first opening, though the list starts below the banner, unlocks and
+  // places. So the first opening (always at the top) adds the cards that
+  // could be on screen there and then, and the rest a few a frame straight
+  // after. Every other redraw (search, filters, Show more, a scroll put back)
+  // draws the whole list at once, as before.
+  const addCardsGradually = (list) => {
+    const body = ui.el?.modalBody, el = listEl;
+    if (list.cards.length < 4 || typeof el?.getBoundingClientRect !== 'function' || typeof body?.getBoundingClientRect !== 'function'
+      || typeof globalThis.innerHeight !== 'number') return false;
+    el.innerHTML = list.head + list.tail;
+    const more = list.tail ? el.lastElementChild : null;   // the cards go before "Show more"
+    const add = (html) => (more ? more.insertAdjacentHTML('beforebegin', html) : el.insertAdjacentHTML('beforeend', html));
+    // Two screens below the window's top: past that a card can't show at
+    // once, even in a window as tall as the screen (and the cards before it
+    // already fill the window, so its height can't change either).
+    const reach = body.getBoundingClientRect().top + 2 * globalThis.innerHeight;
+    let next = 0;
+    while (next < list.cards.length) {
+      add(list.cards[next++]);
+      if (el.getBoundingClientRect().bottom > reach) break;
+    }
+    // Behind another page (an item's, Back returns here) they keep coming, so
+    // the list is whole when it is put back.
+    const job = el._cards = {};
+    const step = () => {
+      if (el._cards !== job) return;
+      for (let n = 0; n < 3 && next < list.cards.length; n++) add(list.cards[next++]);
+      if (next < list.cards.length) requestGameFrame(step);
+    };
+    if (next < list.cards.length) requestGameFrame(step);
+    return true;
   };
   const push = (v, body, trigger) => {
     Object.assign(top(), { nodes: [...body.childNodes], scroll: body.scrollTop, trigger });
@@ -1049,7 +1089,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     listEl = document.createElement('div');
     listEl.className = 'sgx-list';
     body.appendChild(listEl);
-    drawList();
+    drawList(opening);
   };
 
   // The search box redraws only the list, so it keeps focus (and the phone keyboard) while typing.
@@ -1168,6 +1208,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
   };
 
   ui.openModal(skill ? `${skillName(skill)} guide` : 'Resources', render, { returnTask });
+  opening = false;
   ui.modal.kind = 'skillguide';
   ui.modal.guideClick = onClick;
   // The body is shared: don't open where the last window was scrolled to.
