@@ -9,6 +9,7 @@ import { TICK_MS } from '../config.js';
 import { HOLD_END, STRIKE_AT, WIND_END, seg, smooth, swingBeats, travelPhase } from './motionkit.js';
 import { bossBrace, bossRecoil, bossRelease, lionTell } from './creatureanim.js';
 import { MONSOON_PIVOTS } from './monsoonRigs.js';
+import { PARADE_PIVOTS } from './paradeRigs.js';
 
 const ease = (x) => 1 - (1 - x) * (1 - x);
 // Wind-up, strike, hold and recovery of an attack swing (attackK runs 0..1),
@@ -264,8 +265,21 @@ const monsoonAmplitude = {
   glasshouse_basilisk: { tail: .6 }, iron_dune_jackal: { tail: .7 },
 };
 
+// Keep the lion's key and the Queen's long train attached as they turn.
+// The dragon's tail follows the curl of its whole body.
+const paradeMotion = {
+  parade_marzipan: { amp: { limb: .8 } },
+  parade_clockwork: { amp: { tail: .55 } },
+  parade_aurora: { amp: { cape: .65 } },
+  parade_midnight: { body: 'slither', amp: { tail: .7, limb: .65 } },
+};
+
 // --- measured from the sheets (tools: cut, fit against the assembled picture, bake) ---
 const RIG_DATA = {
+  ...Object.fromEntries(Object.entries(PARADE_PIVOTS).map(([id, piv]) => [id, {
+    plan: 'boss', fit: 1, ground: 632 / 640, ...paradeMotion[id],
+    acting: monsoonParts, order: Object.keys(piv).filter(part => part !== 'head_roar'), piv,
+  }])),
   ...Object.fromEntries(Object.entries(MONSOON_PIVOTS).map(([id, piv]) => [id, {
     plan: 'boss', fit: 1, ground: 632 / 640, body: monsoonBody[id], amp: monsoonAmplitude[id],
     acting: monsoonParts, order: Object.keys(piv), piv,

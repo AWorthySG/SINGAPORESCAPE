@@ -17,6 +17,9 @@ import { bossTypeFor } from './bossTypes.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from './monsoonHunts.js';
 import { MONSOON_MOVES } from './monsoonCombat.js';
+import { PARADE_MONSTERS, PARADE_BOSSES } from './paradeHunts.js';
+import { PARADE_BY_NPC } from './parade.js';
+import { paradeMove } from './paradeCombat.js';
 import { MONSOON_COLLECTIONS } from './monsoonTrades.js';
 import { fieldMonster, fieldBoss, fitBossRewards, encounterClassEquipment, encounterSignatureDrops } from './fieldEncounters.js';
 // NPC registry. Monsters are generated from archetype "bases" × rank tiers into a
@@ -701,7 +704,18 @@ for (const b of MONSOON_BOSSES) {
   boss.victoryDrops = [{ id: `relic_${b.id}`, qty: 1 }];
   BOSS_DEFS[b.id] = boss;
 }
-const ALL_BOSS_IDS = [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS, ...MONSOON_BOSSES.map(b => b.id)];
+for (const b of PARADE_BOSSES) {
+  const boss = makeBoss(b.id, b.name, b.sprite, b.color, b.level, b.zone, 2.1, tierGear(b.level, 1));
+  boss.noDice = true;
+  boss.habitat = b.habitat;
+  boss.parade = true;
+  // Keep the Mayor on the starter curve without moving the rest of the ladder.
+  if (b.id === 'parade_marzipan') boss.starter = true;
+  boss.examine = `${b.lore} (level ${b.level})`;
+  boss.victoryDrops = [{ id: PARADE_BY_NPC.get(b.id).light, qty: 1 }];
+  BOSS_DEFS[b.id] = boss;
+}
+const ALL_BOSS_IDS = [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS, ...MONSOON_BOSSES.map(b => b.id), ...PARADE_BOSSES.map(b => b.id)];
 
 // Give every boss a special mechanic (cycled) + a special-attack cadence.
 const MECHANICS = ['slam', 'heal', 'summon', 'enrage', 'frenzy'];
@@ -790,6 +804,17 @@ for (const m of MONSOON_MONSTERS) {
   mob.monsoon = true;
   mob.lootRank = '';
   mob.groundMove = MONSOON_MOVES[m.shape];
+  mob.examine = `${m.lore} (level ${m.level})`;
+  NPCS[m.id] = mob;
+}
+for (const m of PARADE_MONSTERS) {
+  const mob = makeMob(m.id, m.name, m.sprite, m.color, m.level, m.zone, false, m.id);
+  mob.noDice = true;
+  mob.habitat = m.habitat;
+  mob.parade = true;
+  mob.lootRank = '';
+  mob.groundMove = paradeMove(m.id);
+  mob.alwaysDrop.push({ id: PARADE_BY_NPC.get(m.id).light });
   mob.examine = `${m.lore} (level ${m.level})`;
   NPCS[m.id] = mob;
 }
@@ -1005,14 +1030,14 @@ export const FIELD_MONSTER_IDS = ALL_MONSTER_IDS.map((id, i) => fieldMonster(NPC
   return def.id;
 });
 // Keep retired lair definitions for saved trophies, pets, and their artwork.
-export const FIELD_BOSS_IDS = ALL_BOSS_IDS.filter(id => !NPCS[id].monsoon).map((id, i) => fieldBoss(NPCS[id], id, i, ITEMS)).map((def) => {
+export const FIELD_BOSS_IDS = ALL_BOSS_IDS.filter(id => !NPCS[id].monsoon && !NPCS[id].parade).map((id, i) => fieldBoss(NPCS[id], id, i, ITEMS)).map((def) => {
   NPCS[def.id] = def;
   BOSS_ABILITIES[def.id] = def.ability;
   BOSS_MECHANICS[def.id] = def.fieldMechanic;
   return def.id;
 });
-// Monsoon creatures have a single individual painting and home, no field copy.
-ALL_MONSTER_IDS.push(...FIELD_MONSTER_IDS, ...MONSOON_MONSTERS.map(m => m.id));
+// Each of the regional additions has a single painting and home.
+ALL_MONSTER_IDS.push(...FIELD_MONSTER_IDS, ...MONSOON_MONSTERS.map(m => m.id), ...PARADE_MONSTERS.map(m => m.id));
 export { MONSTER_IDS, BOSS_IDS, EXTRA_MONSTER_IDS, EXTRA_BOSS_IDS, ALL_MONSTER_IDS, ALL_BOSS_IDS, MORE_MONSTER_IDS, MORE_BOSS_IDS };
 export { BESTIARY_MONSTER_IDS, BESTIARY_BOSS_IDS, STARTER_BOSS_IDS };
 

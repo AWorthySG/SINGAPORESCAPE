@@ -55,6 +55,7 @@ import { APIARIES, HOME_HIVE } from '../data/beekeeping.js';
 import { FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { FIELD_BOSS_ART, FIELD_SPECIES_ART } from '../data/fieldEncounters.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from '../data/monsoonHunts.js';
+import { PARADE_BOSSES, PARADE_MONSTERS } from '../data/paradeHunts.js';
 import { MONSOON_PATCHES } from '../data/monsoonTrades.js';
 import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
 import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
@@ -233,6 +234,7 @@ export const creaturePngs = () => new Set(CREATURE_PNGS);
 // it takes priority over the archetype art above.
 const SPECIES_ART = new Set([
   ...MONSOON_MONSTERS.map(m => m.id),
+  ...PARADE_MONSTERS.map(m => m.id),
   ...FIELD_SPECIES_ART,
   ...WILDLIFE.map((w) => w.family),
   'bandit', 'box_jellyfish', 'chicken', 'civet', 'forest_drake', 'fruit_bat', 'giant_crab', 'goblin',
@@ -302,6 +304,7 @@ export const speciesArt = () => new Set(SPECIES_ART);
 // It already wears its own crown, so the drawn crown insignia is skipped.
 const BOSS_ART = new Set([
   ...MONSOON_BOSSES.map(b => b.id),
+  ...PARADE_BOSSES.map(b => b.id),
   ...FIELD_BOSS_ART,
   ...WILDLIFE_BOSSES.map((b) => b.id),
   'bone_colossus', 'chilli_crab', 'demon_lord', 'durian_behemoth', 'lion_of_light', 'molten_golem',

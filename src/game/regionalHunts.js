@@ -3,6 +3,7 @@ import { fieldMonsterId } from '../data/fieldEncounters.js';
 import { reachableFrom } from '../data/gatheringLayout.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from '../data/monsoonHunts.js';
+import { PARADE_BOSSES, PARADE_MONSTERS } from '../data/paradeHunts.js';
 import { TERRAIN } from '../data/world.js';
 import { placementStep } from './bakedPlacements.js';
 import { canInhabit } from './habitats.js';
@@ -16,11 +17,11 @@ const isExtraTree = (object) => object?.wild && object.wasWalkable;
 
 // Find ground on the finished layout. Optional wild trees yield to clearings
 // around the hunts, keeping their positions and the rest of the woods stable.
-export function installRegionalHunts(game, { expansion = false } = {}) {
+export function installRegionalHunts(game, { parade = false, expansion = parade } = {}) {
   const { world } = game;
   // A prepared island already knows each hunt's tile (bakedPlacements.js),
   // so the clearances the search reads are kept only when it runs.
-  const step = placementStep(world, expansion ? 'regionalHuntsExpansion' : 'regionalHunts');
+  const step = placementStep(world, parade ? 'paradeHunts' : expansion ? 'regionalHuntsExpansion' : 'regionalHunts');
   const searching = !step.replaying;
   const stations = [...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
   const workSites = searching && !expansion ? world.objects.filter((o) => o.def.skill && !o.wild) : [];
@@ -113,6 +114,13 @@ export function installRegionalHunts(game, { expansion = false } = {}) {
     if (boss) lairs.push(at);
   }
 
+  // Run after the last harvest placements, so even the new lairs cannot
+  // displace earlier encounters, thinning choices or saved gathering sites.
+  if (parade) {
+    for (const b of PARADE_BOSSES) put(b.id, ...b.site, b.zone, true);
+    for (const m of PARADE_MONSTERS) put(m.id, ...m.site, m.zone);
+    return;
+  }
   for (const b of WILDLIFE_BOSSES) if (b.hunt && !!b.expansion === expansion) put(b.id, ...b.site, b.zone, true);
   for (const w of WILDLIFE) {
     if (!w.hunt || !!w.expansion !== expansion) continue;

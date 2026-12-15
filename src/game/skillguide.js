@@ -911,6 +911,8 @@ export function itemOtherUses(id) {
   if (id === ESSENCE) add('enchant', 'Worked into runes, glyphs and charms at an enchanting table');
   if (id === 'mark_of_grace') add('token', 'Trade for Agility XP');
   if (ITEMS[id]?.christmasGift) add('open', 'Unwrap in your backpack for three ornaments, a drink and a treat');
+  const trade = ITEMS[id]?.parade;
+  if (trade) add('open', `Trade ${trade.cost} in your backpack for ${trade.rewards}`);
   if (id === 'birds_nest' || /^reward_casket_/.test(id)) add('open', 'Open it from your pack for loot');
   const mk = materialKind(id);
   // Gear mastery: which gear each kind of material feeds (materials.js feedKind).
