@@ -5124,6 +5124,9 @@ export class Game extends GameFields {
       thrown,
       ...(!origin && (kind === 'bullet' || kind === 'shuriken' || kind === 'arrow' || kind === 'coin')
         ? { target: npc, targetOffsetY: off * 0.6 } : {}),
+      // The Teacher's pen follows its foe and marks the cross where it now stands
+      // (professionShots.js); its spell call passes no target of its own.
+      ...(kind === 'marking_pen' ? { target: npc } : {}),
       // Which gun fired a bullet: the Pistoler's rounds are tiny, the Sniper's a long tracer (renderer.js).
       gun: kind === 'bullet' ? this.weaponType() : null, ...appearance };
     if (kind === 'shuriken' && !origin && this.shadowCloneActive()) shot.shadowClone = this.stackBuffs.shadow_clone;

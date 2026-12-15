@@ -25,7 +25,10 @@ function arena(cls) {
     // (Not in the Wilderness, nor a region far above a new character: auto
     // battle leaves monsters there alone and heads out, autoflow.js.)
     let ok = !g.world.zoneAt(x, y)?.wilderness && !deadlyZone(g, g.world.zoneAt(x, y));
-    for (let dy = -12; dy <= 12 && ok; dy++) for (let dx = -14; dx <= 14 && ok; dx++) if (!g.world.inBounds(x + dx, y + dy) || g.world.isBlocked(x + dx, y + dy)) ok = false;
+    // (Ten rows each way covers every foe below, at most nine rows off: since
+    // the wild trees and town props went in, no twelve-row patch is left
+    // outside the Wilderness and the regions too strong for a new character.)
+    for (let dy = -10; dy <= 10 && ok; dy++) for (let dx = -14; dx <= 14 && ok; dx++) if (!g.world.inBounds(x + dx, y + dy) || g.world.isBlocked(x + dx, y + dy)) ok = false;
     if (ok) spot = { x, y };
   }
   assert.ok(spot, 'an open patch of ground');
