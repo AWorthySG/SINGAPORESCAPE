@@ -82,11 +82,15 @@ test('cast armour pierce stacks with a signature on the main hand only', () => {
   const basic = g._offensiveMods(t, 'melee');
   const signature = { name: 'Test special', signature: true, dmg: 1, pierce: 10 };
   g._takeSpec = () => signature;
+  // (A skill keeps its own coefficient, without the basic attack's pace factor,
+  // #1105: so compare the strike with and without its pierce.)
+  g._strikeAb = { id: 'test_pierce', name: 'Test strike', kind: 'attack', dmgMul: 1 };
   const special = g._offensiveMods(t, 'melee');
   g._strikeAb = { id: 'test_pierce', name: 'Test strike', kind: 'attack', dmgMul: 1, pierce: 12 };
   const combined = g._offensiveMods(t, 'melee');
+  g._strikeAb = { id: 'test_pierce', name: 'Test strike', kind: 'attack', dmgMul: 1 };
   g._takeSpec = () => ({ ...signature, pierce: 22 });
-  const equivalent = g._offensiveMods(t, 'melee');
+  const equivalent = g._offensiveMods(t, 'melee');   // the two pierces as one
 
   assert.ok(combined.dmgM > special.dmgM);
   assert.equal(combined.dmgM, equivalent.dmgM);
@@ -125,7 +129,7 @@ test('lifeCost: paid in life, never at or under the floor (auto battle too)', ()
   g.adrenaline = 0;
   g.player.hp = g.maxHp();
   const hp0 = g.player.hp;
-  assert.equal(g.abilityCostText(ab), '15% of your life');
+  assert.equal(g.abilityCostText(ab), '15% of your current life');
   g.activateAbility(ab.id);
   assert.equal(g.player.hp, hp0 - Math.floor(hp0 * 0.15), 'paid 15% of its life');
   assert.ok(g.abilityActive(ab.id), 'with no adrenaline at all');
