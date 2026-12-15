@@ -221,7 +221,8 @@ test('bulk picks: not my class, below my worn tier, below a quality; never upgra
   for (const s of ['weapon', 'body']) g.equipment.slots[s] = null;
   g.equipment.slots.weapon = 'rune_sword';
   g.equipment.slots.body = 'rune_platebody';
-  g.skills.xp.attack = g.skills.xp.defence = skillXpForLevel(g.skills, 'attack', 300);   // can wear anything
+  // Combat 300 too: Eternal pieces need it beside their own skill (can wear anything).
+  for (const k of ['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer']) g.skills.xp[k] = skillXpForLevel(g.skills, k, 300);
   g.inventory.slots = g.inventory.slots.map(() => null);
   g.inventory.add('eternal_staff', 2);     // not my class (and not below my tier)
   g.inventory.add('bronze_sword', 1);      // my class, below my worn tier
