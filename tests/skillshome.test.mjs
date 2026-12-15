@@ -8,8 +8,8 @@ import { Game } from '../src/game/game.js';
 import { Inventory } from '../src/game/inventory.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { xpForLevel, MAX_LEVEL, LIFE_MAX_LEVEL } from '../src/data/xp.js';
-import { resourceLevel, resourceTier } from '../src/data/resourcelevels.js';
-import { SKILL_UNLOCKS, UNLOCK_LEVELS, UNLOCKS, GATHER_KINDS } from '../src/data/unlocks.js';
+import { resourceLevel, resourceTier, workshopLevel, workshopTier } from '../src/data/resourcelevels.js';
+import { SKILL_UNLOCKS, UNLOCK_LEVELS, UNLOCKS, GATHER_KINDS, WORKSHOP_UNLOCK_SKILLS } from '../src/data/unlocks.js';
 import { LIFE_PERK_SKILLS } from '../src/game/lifeperks.js';
 import { actionSkill, unlockFxAt, unlockLadder, runSkillAction, skillTeleport, growTicks, afterFireLit, unlockTipText, unlockGrowth } from '../src/game/skillunlocks.js';
 import { unlockLadderHTML } from '../src/ui/skillguideui.js';
@@ -51,13 +51,15 @@ test('life skill ladders stay in level order, with fixed perks and spaced recipe
   for (const s of LIFE_PERK_SKILLS) {
     const ladder = SKILL_UNLOCKS[s];
     assert.ok(ladder.every((u, i) => !i || u.level > ladder[i - 1].level), `${s} sorted`);
-    const tiers = ladder.map((u) => u.recipe ? resourceTier(u.level) : u.level);
+    // (Anvil and crafting-table recipes are on the workshop scale, unlocks.js.)
+    const [toLevel, toTier] = WORKSHOP_UNLOCK_SKILLS.has(s) ? [workshopLevel, workshopTier] : [resourceLevel, resourceTier];
+    const tiers = ladder.map((u) => u.recipe ? toTier(u.level) : u.level);
     assert.deepEqual(tiers.sort((a, b) => a - b), UNLOCK_LEVELS, s);
     for (const u of SKILL_UNLOCKS[s]) assert.ok(u.fx || u.teleport || u.recipe, `${s} ${u.level} does something`);
     for (const u of SKILL_UNLOCKS[s]) if (u.teleport) assert.ok(STATION_BY_ID[u.teleport], `${s} teleport ${u.teleport}`);
     for (const u of SKILL_UNLOCKS[s]) if (u.recipe) {
       assert.ok(ITEMS[u.recipe], u.recipe);
-      assert.equal(u.level, resourceLevel(resourceTier(u.level)), u.recipe);
+      assert.equal(u.level, toLevel(toTier(u.level)), u.recipe);
       assert.ok(recipesFor(s).some((r) => r.output?.id === u.recipe && r.level === u.level), `${s} has a level ${u.level} recipe for ${u.recipe}`);
     }
   }
@@ -279,6 +281,7 @@ test('a boss meal boosts boss damage; brews, lures and decoys boost gathering', 
   g.inventory.add('feather_lure', 50);
   g.inventory.add('fishing_rod', 1);
   g.inventory.add('fishing_bait', 20);
+  g.inventory.add('soft_grub_lure', 1);   // the starting tackle, carried since fishing went by tackle (#1083)
   const action = { type: 'fish', obj: g.world.objects.find(o => o.objId === 'sentosa_coast') };
   let casts = 0;
   g.bus.on('fishcatch', () => { casts++; });

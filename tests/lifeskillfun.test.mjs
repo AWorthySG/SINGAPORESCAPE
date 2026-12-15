@@ -14,6 +14,7 @@ import {
   GATHER_FUN, STREAK_STEP, STREAK_GAP_TICKS, STREAK_XP_STEP, STREAK_TIERS, makeContracts, streakXpMult, nodeLevel, Gathering,
 } from '../src/game/gathering.js';
 import { resourceZoneAt, zoneNodes, zoneSummary } from '../src/game/resourcezones.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { CAST_TICKS, TOWN_COOLDOWN_TICKS } from '../src/game/teleports.js';
 
 beforeEach(() => { GATHER_FUN.on = true; });
@@ -48,7 +49,8 @@ const ZONES = {
   tekong_deep_mine: { skill: 'mining', region: 'Tekong Badlands', min: 16 },
   jurong_timberland: { skill: 'woodcutting', region: 'Jurong Forest', min: 20 },
   coney_old_growth: { skill: 'woodcutting', region: 'Coney Island', min: 15 },
-  changi_pier: { skill: 'fishing', region: 'Changi Coast', min: 4 },
+  // (One Changi coast water since fishing went by location, #1083: its catches are the spread.)
+  changi_pier: { skill: 'fishing', region: 'Changi Coast', min: 1 },
   buloh_hunting: { skill: 'hunter', region: 'Sungei Buloh Wetlands', min: 15 },
 };
 
@@ -67,12 +69,13 @@ test('resource zones: dense with their skill\'s nodes, signposted, in their regi
     // Only finite resources need dense patches to keep gathering during regrowth.
     if (z.skill === 'fishing') assert.equal(z.count, nodes.length);
     else assert.ok(nodes.length * 10 >= (z.x1 - z.x0 + 1) * (z.y1 - z.y0 + 1), `${z.name} is dense`);
-    assert.ok(new Set(nodes.map((o) => o.objId)).size >= 4, `${z.name} has a spread of tiers`);
+    const kinds = z.skill === 'fishing' ? nodes.flatMap((o) => o.def.catches.map((c) => c.id)) : nodes.map((o) => o.objId);
+    assert.ok(new Set(kinds).size >= 4, `${z.name} has a spread of tiers`);
     const sign = g.world.objects.find((o) => o.objId === 'sign' && o.x === z.cx && o.y === z.cy);
     assert.equal(sign?.sign, z.name, `${z.name} has its signpost`);
     assert.equal(resourceZoneAt(g.world, z.cx, z.cy), z);
     assert.ok(zoneSummary(g.world, z).startsWith(z.name));
-    assert.ok(zoneNodes(g.world, z).length >= 4);
+    assert.ok(zoneNodes(g.world, z).length >= (z.skill === 'fishing' ? 1 : 4));
     // Every node can be walked up to from town (the signpost too).
     assert.ok(findPath(cfg, from, { x: z.cx, y: z.cy }, { maxNodes: 300000 }).length > 0, `${z.name}'s signpost is reachable`);
     for (const o of nodes) {
@@ -85,10 +88,10 @@ test('resource zones suit their region: the Ubin quarry starts at level 1, the T
   const g = boot();
   const lv = (id) => zoneNodes(g.world, g.world.resourceZones.find((z) => z.id === id)).map((e) => e.level);
   assert.equal(Math.min(...lv('ubin_quarry')), 1);
-  assert.ok(Math.max(...lv('ubin_quarry')) <= 45);
+  assert.ok(Math.max(...lv('ubin_quarry')) <= resourceLevel(45));
   const tekong = zoneNodes(g.world, g.world.resourceZones.find((z) => z.id === 'tekong_deep_mine')).map((e) => e.objId);
   for (const id of ['mithril_rock', 'adamantite_rock', 'runite_rock']) assert.ok(tekong.includes(id), `Tekong has ${id}`);
-  assert.ok(lv('coney_old_growth').filter((l) => l >= 60).length >= 2, 'yews and magic trees in the Coney woods');
+  assert.ok(lv('coney_old_growth').filter((l) => l >= resourceLevel(60)).length >= 2, 'yews and magic trees in the Coney woods');
 });
 
 test('resource zones are calm: monsters camped beside them don\'t attack on sight', () => {
@@ -163,8 +166,9 @@ test('a lucky find pays coins, the skill\'s rare find and bonus XP, with a banne
   const g = boot();
   g.gathering.rand = () => 0;   // every roll lucky
   const tree = g.world.objects.find((o) => o.objId === 'oak');
+  // (Announced in the chat since life-skill hauls are logged there, #1086.)
   const banners = [];
-  g.banner = (h) => banners.push(h);
+  g.bus.on('chat', (m) => banners.push(m.text));
   const coins = g.inventory.count('coins'), nests = g.inventory.count('birds_nest'), xp = g.skills.xp.woodcutting;
   gatherOnce(g, tree, 'oak_logs', 'woodcut');
   assert.ok(g.inventory.count('coins') > coins, 'coins');
@@ -177,7 +181,8 @@ test('a lucky find pays coins, the skill\'s rare find and bonus XP, with a banne
   const gem0 = gems();
   gatherOnce(g, rock, 'iron_ore', 'mine');
   assert.equal(gems(), gem0 + 1, 'a gem');
-  const spot = g.world.objects.find((o) => o.objId === 'fishing_spot');
+  // (A fishing water with a first catch at level 1: fishing goes by location since #1083.)
+  const spot = g.world.objects.find((o) => o.def.type === 'fishing' && o.def.catches?.[0]?.level === 1 && !g.fishSchools?.at(o));
   const p0 = g.inventory.count('pearl');
   gatherOnce(g, spot, 'raw_anchovy', 'fish');
   assert.equal(g.inventory.count('pearl'), p0 + 1, 'a pearl');
@@ -246,7 +251,9 @@ test('a contract counts gathers at its node, pays coins and XP when done, and a 
 
 test('contract levels follow the node: a fishing spot counts its lowest catch', () => {
   const g = boot();
-  const spot = g.world.objects.find((o) => o.objId === 'fishing_spot');
+  // (A fishing water whose catches start at level 1 but go on to higher ones.)
+  const spot = g.world.objects.find((o) => o.def.type === 'fishing' && o.def.catches.some((c) => c.level > 1)
+    && Math.min(...o.def.catches.map((c) => c.level)) === 1);
   assert.equal(nodeLevel(spot.def), 1);
 });
 

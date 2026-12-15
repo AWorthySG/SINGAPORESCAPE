@@ -264,6 +264,37 @@ function reconstruct(cameX, cameY, width, start, end) {
  *  Boarding costs one tile's worth of travel and MRT travel is instant.
  *  Equal lengths favour saving the fare, then taking fewer ferries.
  *  Return the first walking leg after any MRT ride. */
+// (#1160 added this estimate to findTravelRoute in pathfinding.js. It is copied
+// here unchanged so the frozen search runs the same algorithm on its old scratch.)
+function travelEstimate(goal, range, ferries, step, diagonal) {
+  const walk = (x, y, target, reach) => {
+    const dx = Math.max(0, Math.abs(x - target.x) - reach);
+    const dy = Math.max(0, Math.abs(y - target.y) - reach);
+    return Math.max(dx, dy) * step + Math.min(dx, dy) * (diagonal - step);
+  };
+  const pending = ferries.filter(f => f.arrival).map(({ landing, arrival }) => ({
+    landing, arrival, cost: step + walk(arrival.x, arrival.y, goal, range),
+  }));
+  const via = [];
+  while (pending.length) {
+    let next = 0;
+    for (let i = 1; i < pending.length; i++) if (pending[i].cost < pending[next].cost) next = i;
+    const [pier] = pending.splice(next, 1);
+    via.push(pier);
+    for (const f of pending) {
+      if (f.cost > pier.cost + step) f.cost = Math.min(f.cost, pier.cost + step + walk(f.arrival.x, f.arrival.y, pier.landing, 1));
+    }
+  }
+  return (x, y) => {
+    let best = walk(x, y, goal, range);
+    for (const pier of via) {
+      if (pier.cost >= best) break;
+      best = Math.min(best, pier.cost + walk(x, y, pier.landing, 1));
+    }
+    return best;
+  };
+}
+
 export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], ferries = [], canBoardMrtAt, details = false, maxNodes = Infinity } = {}) {
   const { width: w, height: h, grid } = cfg;
   if (!isTile(start, w, h) || !goals.length) return null;
@@ -303,13 +334,15 @@ export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], f
   // tie-breakers together worth less than a single walking step.
   const fare = ferries.length + 1, tieScale = fare * 2;
   const unit = 1000000, step = unit * tieScale, diagonal = Math.round(Math.SQRT2 * unit) * tieScale;
+  const estimate = stations.length > 32 && goals.length === 1 && (!canBoardMrtAt || canBoardMrtAt(start.x, start.y))
+    ? travelEstimate(goals[0], range, ferries, step, diagonal) : null;
   HN = 0;
   const offer = (x, y, i, cost, prev, link) => {
     if (seen[i] === gen && (closed[i] === gen || g[i] <= cost)) return;
     seen[i] = gen; g[i] = cost; parent[i] = prev;
     if (link) transit.set(i, link);
     else transit.delete(i);
-    hpush(x, y, cost);
+    hpush(x, y, estimate ? cost + estimate(x, y) : cost);
   };
   offer(start.x, start.y, source, 0, -1);
   let offerMrt = stations.length > 0, visited = 0;

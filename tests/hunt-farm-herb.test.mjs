@@ -249,14 +249,17 @@ const patchRate = (c, lvl) => {
   return (f.plantXp + f.harvestXp * y) / f.grow;
 };
 
-test('endgame crops: in level order, ~35% more XP a patch an hour than any crop before', () => {
+// (#1070 scaled life skill XP by unlock level, and the crops and brews added
+// between the tiers since pay their share: a tier's step over the best before
+// it is now about a quarter to a third, from the ~35% it was first fitted to.)
+test('endgame crops: in level order, a quarter or more XP a patch an hour than any crop before', () => {
   for (let i = 1; i < CROPS.length; i++) assert.ok(CROPS[i][2] >= CROPS[i - 1][2], 'CROPS stays in level order (monster seed drops rely on it)');
   for (const t of TIERS) {
     const c = CROPS.find((x) => x[0] === t.crop);
     assert.equal(c[2], t.lvl);
     const prev = Math.max(...CROPS.filter((x) => x[2] < t.lvl).map((x) => patchRate(x, t.lvl)));
     const now = patchRate(c, t.lvl);
-    assert.ok(now >= prev * 1.33, `${t.crop}: ${now.toFixed(2)} xp a patch-tick vs ${prev.toFixed(2)} before`);
+    assert.ok(now >= prev * 1.25, `${t.crop}: ${now.toFixed(2)} xp a patch-tick vs ${prev.toFixed(2)} before`);
     assert.ok(ITEMS[t.crop] && ITEMS[`${t.crop}_seed`], `${t.crop} and its seed exist`);
     assert.equal(materialKind(t.crop), 'herb');
     assert.ok(guideEntries('farming').some((e) => e.level === t.lvl && e.label === c[1]));
@@ -312,7 +315,7 @@ test('endgame crops: planted at their level, refused below it, and harvested for
   }
 });
 
-test('endgame brews: a crop, a catch and an ash, brewed at their level for ~35% more XP than the best before', () => {
+test('endgame brews: a crop, a catch and an ash, brewed at their level for a quarter or more XP than the best before', () => {
   const g = newGame();
   const table = g.world.objects.find((o) => o.def.type === 'herblore');
   standBy(g, table);
@@ -323,7 +326,7 @@ test('endgame brews: a crop, a catch and an ash, brewed at their level for ~35% 
     assert.equal(p.level, t.lvl);
     assert.ok(p.ms >= 5 * 60000 && p.ms <= 10 * 60000, 'lasts as long as the older brews');
     const prev = Math.max(...Object.values(POTIONS).filter((x) => x.level < t.lvl).map((x) => x.xp));
-    assert.ok(p.xp >= prev * 1.34, `${t.brew}: ${p.xp} xp a brew vs ${prev} before`);
+    assert.ok(p.xp >= prev * 1.25, `${t.brew}: ${p.xp} xp a brew vs ${prev} before`);
     const recipe = { result: t.brew, qty: 1, inputs: p.inputs, level: p.level, xp: p.xp };
     for (const [id, n] of p.inputs) g.inventory.add(id, n);
     setLevel(g, 'herblore', t.lvl - 1);

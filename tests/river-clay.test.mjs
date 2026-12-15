@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Game } from '../src/game/game.js';
 import { TERRAIN } from '../src/data/world.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { readResumeTask } from '../src/game/resumetask.js';
 import { regionsOf } from '../src/game/skillguide.js';
 import { gatheringTrip } from '../src/game/whatnext.js';
@@ -42,7 +43,7 @@ test('river clay sits outside town on reachable reservoir banks in both layouts'
     assert.deepEqual(ids(old), banks);
     assert.deepEqual(ids(upgraded), banks);
 
-    g.skills.xp.mining = xpForLevel(20);
+    g.skills.xp.mining = xpForLevel(resourceLevel(20));   // (river clay's tier)
     if (!g.hasTool('pickaxe')) g.inventory.add('bronze_pickaxe', 1);
     const first = banks[0];
     const stand = sides.map(([dx, dy]) => [first.x + dx, first.y + dy])

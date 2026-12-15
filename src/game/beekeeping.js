@@ -86,7 +86,11 @@ export class Beekeeping {
       // Inside its station's region; one with a spot of its own, inside the
       // anchor's region (or on ground no region claims, as the anchor is).
       const zone = a.offset.spot ? w.zoneAt?.(anchor.x, anchor.y)?.name ?? '' : w.zoneAt?.(st.x, st.y)?.name || a.region;
-      const at = step.pick(() => findApiarySpot(w, anchor, zone, this.game.home?.origin, !!a.offset.tight));
+      // A crowded strip (MacRitchie's forest edge, full of trees since the
+      // wild woods spread) may have no room for the free ring: pack the hives
+      // without it there rather than leave the apiary out of the world.
+      const at = step.pick(() => findApiarySpot(w, anchor, zone, this.game.home?.origin, !!a.offset.tight)
+        ?? (a.offset.tight ? null : findApiarySpot(w, anchor, zone, this.game.home?.origin, true)));
       if (!at) continue;
       const hives = [];
       for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {

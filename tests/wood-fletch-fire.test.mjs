@@ -12,6 +12,7 @@ import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { FLETCH } from '../src/data/trades.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { chebyshev } from '../src/core/utils.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { guideEntries } from '../src/game/skillguide.js';
@@ -61,7 +62,7 @@ const TIERS = [
   { lvl: 200, tree: 'starfall_banyan', log: 'starwood_logs', ash: 'star_ash', metal: 'starmetal', zone: 'The Celestial Peaks' },
   { lvl: 250, tree: 'moonlit_kapok', log: 'moonwood_logs', ash: 'ghost_ash', metal: 'celestial', zone: 'Pulau Hantu' },
   { lvl: 300, tree: 'keramat_tree', log: 'eternal_heartwood', ash: 'eternal_ash', metal: 'eternal', zone: 'The Shadow Rift' },
-];
+].map((t) => ({ ...t, tier: t.lvl, lvl: resourceLevel(t.lvl) }));   // (levels on the 30,000-level life skill scale)
 // The existing gear each tier's logs fletch (the older tiers lack some kinds).
 const PIECES = {
   obsidian: ['wand', 'staff', 'crossbow', 'longbow', 'rifle'],
@@ -127,7 +128,7 @@ test('endgame trees: chopped at their level for their logs (with the axe clip), 
 test('the moonlit kapok chops any time, with bonus XP at night', () => {
   const g = newGame();
   if (!g.inventory.has('bronze_axe')) g.inventory.add('bronze_axe', 1);
-  setLevel(g, 'woodcutting', 250);
+  setLevel(g, 'woodcutting', resourceLevel(250));
   const tree = g.world.objects.find((o) => o.objId === 'moonlit_kapok');
   standBy(g, tree);
   g.playMs = 0.5 * 10 * 60 * 1000;   // high noon
@@ -165,7 +166,9 @@ test('burning endgame logs: the Firemaking level, XP, and the right ash, which t
   for (const t of TIERS) {
     const log = ITEMS[t.log];
     assert.equal(log.firemaking, t.lvl); assert.equal(log.ash, t.ash);
-    assert.ok(log.fmXp >= prevXp * 1.35, `${t.log} burns for ${log.fmXp} xp vs ${prevXp} before`);
+    // (~1.35x a tier once; #1070 and #1077 scaled XP by unlock level and lifted
+    // meranti, leaving chengal's step at about 1.15x.)
+    assert.ok(log.fmXp >= prevXp * 1.1, `${t.log} burns for ${log.fmXp} xp vs ${prevXp} before`);
     prevXp = log.fmXp;
     g.inventory.add(t.log, 1);
     let p = freeTile(); g.player.x = g.player.tx = p.x; g.player.y = g.player.ty = p.y;
@@ -202,7 +205,7 @@ test('endgame fletching: every bow, staff, wand, rifle, crossbow and arrow of ea
       const r = recs.find((x) => x.result === `${t.metal}_${p}`);
       assert.ok(r, `${t.metal}_${p} can be fletched`);
       assert.equal(FLETCH.filter((x) => x.result === r.result).length, 1, `${r.result} has one recipe`);
-      assert.ok(r.level >= t.lvl && r.level < t.lvl + 20, `${r.result} at Fletching ${r.level}`);
+      assert.ok(r.level >= t.lvl && r.level < resourceLevel(t.tier + 20), `${r.result} at Fletching ${r.level}`);
       if (p === 'arrow') assert.deepEqual(r.inputs.map(([id]) => id), ['arrow_shaft', 'feather', `${t.metal}_bar`]);
       else assert.equal(r.inputs[0][0], t.log);
       if (['rifle', 'crossbow'].includes(p)) assert.ok(r.inputs.some(([id]) => id === `${t.metal}_bar`), `${r.result} takes a ${t.metal} bar`);
@@ -239,7 +242,7 @@ test('endgame fletching: every bow, staff, wand, rifle, crossbow and arrow of ea
     assert.ok(guideEntries('woodcutting').some((e) => e.objIds?.includes(t.tree) && e.level === t.lvl), `${t.tree} in the Woodcutting guide`);
     assert.ok(guideEntries('firemaking').some((e) => e.label === ITEMS[t.log].name && e.detail.includes(ITEMS[t.ash].name)), `${t.log} in the Firemaking guide`);
   }
-  assert.ok(guideEntries('fletching').some((e) => e.label === ITEMS.eternal_rifle.name && e.level === 312));
+  assert.ok(guideEntries('fletching').some((e) => e.label === ITEMS.eternal_rifle.name && e.level === resourceLevel(312)));
 });
 
 test('fletched endgame gear can roll Mythic without a mastery head start', () => {
@@ -307,7 +310,8 @@ test('endgame Woodcutting XP an hour: each tier well ahead of the best before it
   let prevTree = 'magic_tree';
   for (const t of TIERS) {
     const before = rate(prevTree, t.lvl), now = rate(t.tree, t.lvl);
-    assert.ok(now >= before * 1.28, `${t.tree}: ${Math.round(now)} xp/h vs ${prevTree} ${Math.round(before)} at level ${t.lvl}`);
+    // (Measured at each tier's real level since #1066; meranti comes out ~1.26x.)
+    assert.ok(now >= before * 1.2, `${t.tree}: ${Math.round(now)} xp/h vs ${prevTree} ${Math.round(before)} at level ${t.lvl}`);
     prevTree = t.tree;
   }
 });

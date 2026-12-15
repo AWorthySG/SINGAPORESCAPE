@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Game } from '../src/game/game.js';
 import { SAVE_KEY } from '../src/config.js';
 import { getObject } from '../src/data/objects.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { REGIONAL_WORKSITES, TRADE_MINERALS } from '../src/data/islandTrades.js';
 import { ISLAND_GATHERING } from '../src/data/islandGathering.js';
 import { buildWorld, TERRAIN } from '../src/data/world.js';
@@ -55,7 +56,7 @@ test('both layouts spread out the authored mines and preserve their nodes and tr
       assert.equal(mapped.has(key(before)), false, `duplicate origin ${key(before)}`);
       mapped.set(key(before), key(after));
       if (!rock.miningOrigin) continue;
-      assert.ok(rock.def.level < 100, `${rock.objId} stays in its vein`);
+      assert.ok(rock.def.level < resourceLevel(100), `${rock.objId} stays in its vein`);   // (below tier 100)
       assert.equal(original.has(key(after)), false, `reused origin at ${key(after)}`);
       assert.equal(w.objectAt(rock.miningOrigin.x, rock.miningOrigin.y), null);
       assert.equal(w.gatheringNodeAtOrigin(rock.miningOrigin.x, rock.miningOrigin.y), rock);

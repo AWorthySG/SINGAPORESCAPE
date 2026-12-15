@@ -149,7 +149,13 @@ export function installMonsoonTrades({ world, npcs, reclaimSites }) {
     safe = reachableFrom(width, mapHeight, origins, i => !world.baseBlocked[i] && !danger[i], canStep);
     reachable = reachableFrom(width, mapHeight, origins, i => !world.baseBlocked[i], canStep);
     reserved = new Set([...origins, ...districtSceneryTiles(world)].map(({ x, y }) => world.idx(x, y)));
-    for (const npc of npcs) reserved.add(world.idx(npc.spawnX, npc.spawnY));
+    for (const npc of npcs) {
+      reserved.add(world.idx(npc.spawnX, npc.spawnY));
+      // A roomy resident (data/townResidents.js) keeps the tiles round its
+      // post free to walk up to.
+      if (!npc.def?.roomy) continue;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) reserved.add(world.idx(npc.spawnX + dx, npc.spawnY + dy));
+    }
     for (const t of world.heritageTowns || []) {
       for (let y = t.y0; y <= t.y1; y++) for (let x = t.x0; x <= t.x1; x++) reserved.add(world.idx(x, y));
     }
@@ -245,6 +251,9 @@ export function resolveForage(game, { obj }) {
 // Surveyed tiles on MacRitchie's east bank, clear of the fishing approaches.
 const RIVER_CLAY_BANKS = [[35, 60], [35, 47], [35, 45]];
 const LEGACY_CLAY_ORIGINS = [[62, 65], [64, 66], [65, 63]];
+// Where the Singapore layout first put them, which saves from then still name
+// (the search's first tile has drifted since: the second now starts at 505,337).
+const SINGAPORE_CLAY_ORIGINS = [[503, 336], [506, 336], [507, 334]];
 
 /** Move the town deposits once the wild trees and town boundaries are set. */
 export function moveRiverClayToBank(world) {
@@ -270,6 +279,8 @@ export function moveRiverClayToBank(world) {
     if (world.layout === 'singapore') {
       const [oldX, oldY] = LEGACY_CLAY_ORIGINS[i];
       world.rememberGatheringOrigin(deposit, world.authoredTile({ x: oldX, y: oldY }));
+      const [sx, sy] = SINGAPORE_CLAY_ORIGINS[i];
+      if (!world.objectAt(sx, sy)) world.rememberGatheringOrigin(deposit, { x: sx, y: sy });
     }
   });
 }

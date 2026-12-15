@@ -14,6 +14,7 @@ import { XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
 import { SKILLS } from '../src/data/skills.js';
 import { chebyshev } from '../src/core/utils.js';
 import { feedXp, FEED_CAP } from '../src/game/materials.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 
 import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
@@ -77,7 +78,7 @@ test('life skills earn 1 + (L-99)/150 more XP past 99; combat skills, Prayer, Sl
 
 test('agility: a course obstacle waits for the rest of the lap, and a full lap pays a bonus and a mark', () => {
   const g = newGame();
-  setLevel(g, 'agility', 50);
+  setLevel(g, 'agility', resourceLevel(50));   // (the course's levels are life skill tiers too)
   const find = (id) => g.world.objects.find((o) => o.objId === id);
   const beam = find('agility_balance');
   assert.ok(gained(g, 'agility', () => g.resolveAgility(beam)) > 0, 'the first crossing pays');
@@ -119,7 +120,8 @@ test('agility: a lap run in the world walks from obstacle to obstacle, and 9999 
 test('thieving: townsfolk give more XP up to 99 and starting stalls out-earn pockets', () => {
   const g = newGame();
   const npc = { def: { role: 'townsfolk' }, name: 'Uncle', alive: true };   // (only the living have pockets to pick)
-  for (const [lvl, base] of [[1, 11], [50, 73], [99, 134], [1000, 134]]) {
+  // (Levels on the 30,000-level life skill scale: tier 50, 99 and 200.)
+  for (const [lvl, base] of [[1, 11], [resourceLevel(50), 73], [resourceLevel(99), 134], [resourceLevel(200), 134]]) {
     setLevel(g, 'thieving', lvl);
     const want = base * XP_RATE * LIFE_XP_BOOST * pastCapXpMult(lvl) * thievingXpMult(lvl);   // (times Thieving's multiple: thieving.js)
     assert.ok(Math.abs(gained(g, 'thieving', () => g.pickpocket(npc)) - want) < 0.01 * Math.max(1, want / 1e4), `level ${lvl}`);
@@ -208,7 +210,8 @@ function gatherRate(skill, id, lvl, ticks) {
 }
 
 test('mining: granite < mithril < adamantite < runite < obsidian, an hour at level 99/100', () => {
-  const ladder = [['granite_rock', 99], ['mithril_rock', 99], ['adamantite_rock', 99], ['runite_rock', 99], ['obsidian_vein', 100]];
+  const ladder = [['granite_rock', 99], ['mithril_rock', 99], ['adamantite_rock', 99], ['runite_rock', 99], ['obsidian_vein', 100]]
+    .map(([id, tier]) => [id, resourceLevel(tier)]);
   let prev = 0;
   for (const [id, lvl] of ladder) {
     const r = gatherRate('mining', id, lvl, 600) / pastCapXpMult(lvl);
