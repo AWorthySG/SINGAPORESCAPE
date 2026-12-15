@@ -250,10 +250,12 @@ export class ObjectReactions {
       // Big monsters close by part the bushes they push through too. The
       // nearby list runs to hundreds in the wild (about 670 in a profiled boss
       // fight), and visiting every one each frame showed in the profile, so
-      // the few big enough to push are picked out once per list: the game
-      // keeps one list until someone nearby moves cell, a respawn or a few ticks.
+      // the few big enough to push are picked out once a game tick (when a
+      // champion or a respawn can change a monster's size) or a new list.
       const npcs = game.nearbyNpcs ? game.nearbyNpcs() : [];
-      if (npcs !== this._nearList) { this._nearList = npcs; this._pushers = npcs.filter(bigPusher); }
+      if (npcs !== this._nearList || game.tickCount !== this._nearTick) {
+        this._nearList = npcs; this._nearTick = game.tickCount; this._pushers = npcs.filter(bigPusher);
+      }
       for (const n of this._pushers) {
         if (!n.alive || !n.isMoving || Math.abs(n.x - p.x) > 5 || Math.abs(n.y - p.y) > 5) continue;
         const nx = Math.round(n.x), ny = Math.round(n.y);
