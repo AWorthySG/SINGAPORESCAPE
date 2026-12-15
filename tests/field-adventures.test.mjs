@@ -28,7 +28,7 @@ test('route details include the walk to MRT boarding and the walk after arriving
   assert.equal(findTravelRoute(cfg, start, [end]).legs, undefined);
 });
 
-test('scaled lair wins at double level earn three clears and keep leftover progress', () => {
+test('scaled lair wins at double level earn three trophy clears and keep leftover progress', () => {
   const boss = 'jago_rooster_king', bus = new EventBus();
   const game = { bus, kills: { [boss]: 1 }, world: { npcSpawns: [{ npcId: boss, x: 5, y: 8 }] }, msg() {} };
   const lair = { npcId: boss, alive: true, spawnX: 5, spawnY: 8, def: { boss: true, attackable: true, level: 10 } };

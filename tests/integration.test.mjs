@@ -5428,6 +5428,24 @@ test('boss scaling uses f times hits and defence and f squared life, never mid-f
   assert.equal(boss.maxHp, Math.round(base.maxHp * 4));
 });
 
+test('an opted-in starter rematch earns three trophy clears for one kill', async () => {
+  const { bossEntry } = await import('../src/game/bossfinder.js');
+  const { bossCardHTML } = await import('../src/ui/bossfinderui.js');
+  globalThis.localStorage = fakeStorage(); clearSave();
+  const game = new Game(); game.start(); game.chooseClass('swordsman');
+  game.ui = new Proxy({}, { get: () => () => {} });
+  const id = 'jago_rooster_king';
+  game.kills[id] = 1;
+  game.skills.squashedCombatLevel = () => 20;
+  const entry = bossEntry(game, id);
+  assert.match(bossCardHTML(game, entry), /Scaled rematch · 3×/);
+  assert.equal(game.setBossRematch(entry.lair, true), true);
+  assert.match(bossCardHTML(game, entry), /3× progress/);
+  game.killNpc(entry.lair);
+  assert.equal(game.kills[id], 2);
+  assert.equal(game.trophyExchange[id].huntClears, 3);
+});
+
 test('boss lairs keep their authored difficulty until a one-fight rematch is selected', () => {
   globalThis.localStorage = fakeStorage(); clearSave();
   const game = new Game(); game.start();

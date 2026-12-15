@@ -47,7 +47,7 @@ const statusClass = (s) => (s?.state === 'roaming' ? 'roam' : s?.state === 'aliv
 const distText = (e) => (Number.isFinite(e.dist) ? `${formatNumber(e.dist)} tiles away` : 'Lair unknown');
 const rematchText = (r) => r?.armed ? `Rematch Lv ${formatNumber(r.level)}` +
   (r.trophyClears > 1 ? ` · ${r.trophyClears}× progress` : '') : '';
-const rematchLabel = (r) => r?.trophyClears > 1 && !r.armed ? `Rematch · ${r.trophyClears}× trophy progress` : 'Scaled rematch';
+const rematchLabel = (r) => r?.trophyClears > 1 && !r.armed ? `Scaled rematch · ${r.trophyClears}×` : 'Scaled rematch';
 const rematchTip = (r) => r?.reason || (r?.armed ? 'Return to the standard lair fight.' : 'Scale the next fight to your current combat level.');
 
 /** One boss's card (a plain string, so the tests render it headlessly). */
