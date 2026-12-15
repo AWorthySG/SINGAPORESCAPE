@@ -21,6 +21,7 @@ import { encounterSignatureDrops } from '../src/data/fieldEncounters.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { CHAMPION_GEAR, CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
 import { classGearFor, equivalentArmour, equivalentWeapon } from '../src/data/classes.js';
+import { lootTier } from '../src/data/combatDrops.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { WATER_SITES, fishingPool } from '../src/data/fishingWaters.js';
 import { createTerrainSearch } from '../src/ui/terrainmap.js';
@@ -267,8 +268,10 @@ test('signature and champion gear keeps its true source in guides and the Collec
 test('the item guide names bosses that can roll gear for your class', () => {
   const boss = getNpc('boar_king');
   const rolls = [0, 0.9];   // choose a weapon and the Monk's primary type
-  const id = classGearFor('monk', boss.level, () => rolls.shift());
-  assert.equal(id, 'celestial_knuckles');
+  // Bosses roll class gear at their loot tier, not their raw level (#1114): the
+  // game and the guide both go through lootTier(level, true).
+  const id = classGearFor('monk', lootTier(boss.level, true), () => rolls.shift());
+  assert.equal(id, 'dragon_knuckles');
   const { sources } = itemEntry(id);
   const source = sources.find((s) => s.npcId === 'boar_king');
   assert.equal(source.kind, 'matchedGear');
@@ -284,13 +287,17 @@ test('the guide shows ordinary monster conversions between boss levels', () => {
   const id = 'dragon_knuckles';
   assert.deepEqual(itemSources(id), [], 'keeps the discovery checklist based on its existing sources');
   const { sources } = itemEntry(id);
-  assert.ok(!sources.some((s) => s.npcId === 'boar_king'));
+  // Since #1114 the Boar King rolls these too; ordinary monsters still convert
+  // other weapons into them, at a loot tier between this piece and the next.
+  assert.ok(sources.some((s) => s.npcId === 'boar_king' && !s.convertedFrom));
   const source = sources.find((s) => s.convertedFrom && !getNpc(s.npcId).boss);
-  assert.ok(source && source.level >= wearLevel(id) && source.level < wearLevel('obsidian_knuckles'));
+  const tier = source && lootTier(source.level);
+  assert.ok(source && tier >= wearLevel(id) && tier < wearLevel('obsidian_knuckles'));
   assert.deepEqual(source.classIds, ['monk']);
   assert.ok(getNpc(source.npcId).dropTable.some((d) => d.id === source.convertedFrom));
   assert.equal(equivalentWeapon(source.convertedFrom, 'knuckles'), id);
-  assert.match(itemPageHTML({ jobClass: 'monk' }, id), /for your class · converts from/);
+  // (The bosses come first, so the conversions sit behind "Show all".)
+  assert.match(itemPageHTML({ jobClass: 'monk' }, id, { allMatchedGear: true }), /for your class · converts from/);
 });
 
 test('the item guide identifies named quests and armour conversions as gear sources', () => {
@@ -307,7 +314,8 @@ test('the item guide identifies named quests and armour conversions as gear sour
   const converted = itemEntry('rune_hide_vambraces').sources.find((s) => s.convertedFrom === 'rune_gauntlets');
   assert.equal(converted.kind, 'matchedGear');
   assert.ok(converted.classIds.includes('archer'));
-  assert.ok(converted.level >= wearLevel('rune_gauntlets') && converted.level < wearLevel('dragon_gauntlets'));
+  const convertedTier = lootTier(converted.level);   // monster levels to the gear ladder (#1114)
+  assert.ok(convertedTier >= wearLevel('rune_gauntlets') && convertedTier < wearLevel('dragon_gauntlets'));
   assert.ok(getNpc(converted.npcId).dropTable.some((d) => d.id === converted.convertedFrom));
   assert.equal(equivalentArmour(converted.convertedFrom, 'hide'), 'rune_hide_vambraces');
   assert.match(itemPageHTML({ jobClass: 'archer' }, 'rune_hide_vambraces'), /converts from Rune gauntlets/);
