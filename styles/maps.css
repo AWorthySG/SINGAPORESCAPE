@@ -222,7 +222,9 @@
   .we-hud-actions button { min-height: 44px; }
 }
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
-  #game-root.world-event-on { --hud-nav-width: 294px; --hud-event-space: 0px; }
+  /* On the rows that read them, not #game-root (hud-touch.css says why). */
+  #game-root.world-event-on :is(#hp-bar, #boss-bar, #wave-hud, #quest-tracker, #sidepanel.collapsed, #quickbar,
+      #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) { --hud-nav-width: 294px; --hud-event-space: 0px; }
   #world-event-hud:not([hidden]) { position: absolute; inset: 29px calc(100% + 7px) auto auto; width: 178px; }
 }
 .atlas-destination .wm-warn { margin: 0; }

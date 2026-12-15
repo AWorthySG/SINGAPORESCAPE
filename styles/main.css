@@ -2497,7 +2497,7 @@ body #tip-toast.tip-strip { font-size: var(--fs-xs); padding: 4px 6px 4px 7px; b
      (On those rows, not <body>: a custom property changed on <body> restyles
      the whole page each time a fight starts or ends.) */
   body.boss-on :is(#wave-hud, #quest-tracker) { --boss-h: 54px; }
-  body.wave-on { --wave-h: 56px; }
+  body.wave-on #quest-tracker { --wave-h: 56px; }
 
   /* The auto switches fold into one Auto button above the joystick; it turns
      rust while any of the three is on, and opens the card of switches + gear. */

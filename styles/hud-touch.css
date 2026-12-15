@@ -29,20 +29,44 @@
     --atk: 66px;
     --sk: 56px;
   }
-  body.wave-on #game-root { --hud-wave-row: 56px; }
-  #game-root.map-collapsed { --hud-map-bottom: 44px; }
+  /* The flags below (the Endless Gate, the map folded or its long name, and
+     the route, task and event cards under the map) change these values on
+     the rows that read them, never on #game-root: a custom property that
+     changes on #game-root restyles every element of the HUD (some 450, 30
+     to 70 ms on a slow phone), and the route card comes and goes several
+     times a minute while you gather. So the rows work out the sums that
+     #game-root does above for themselves, from their own copies of the
+     flags' values: the strip down the left, the menu, quick bar, orbs and
+     XP ring under the map, the Skills card and the log. A new row that
+     reads one of these sums joins this list. */
+  #game-root :is(#hp-bar, #boss-bar, #wave-hud, #quest-tracker, #sidepanel.collapsed, #quickbar,
+      #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) {
+    --hud-nav-top: calc(var(--hud-top) + var(--hud-map-bottom) + var(--hud-route-space, 0px) + var(--hud-task-space, 0px) + var(--hud-event-space, 0px) + 8px);
+    --hud-res-top: calc(var(--hud-nav-top) + 60px);
+    --hud-strip-room: calc(100% - var(--hud-left) - var(--hud-right) - var(--hud-nav-width) - 10px);
+    --hud-strip-width: min(320px, var(--hud-strip-room));
+    --hud-tracker-top: calc(var(--hud-boss-top) + var(--hud-boss-row) + var(--hud-wave-row));
+  }
+  body.wave-on #game-root :is(#hp-bar, #boss-bar, #wave-hud, #quest-tracker, #sidepanel.collapsed, #quickbar,
+      #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) { --hud-wave-row: 56px; }
+  #game-root.map-collapsed :is(#hp-bar, #boss-bar, #wave-hud, #quest-tracker, #sidepanel.collapsed, #quickbar,
+      #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) { --hud-map-bottom: 44px; }
   /* A long area name ("MacRitchie Reservoir") takes two lines in the dock
      under the map; the row below steps down so the dock doesn't sit on it. */
-  #game-root.map-long-name:not(.map-collapsed) { --hud-map-bottom: calc(var(--hud-map-size) + 86px); }
-  #game-root.route-on {
+  #game-root.map-long-name:not(.map-collapsed) :is(#hp-bar, #boss-bar, #wave-hud, #quest-tracker, #sidepanel.collapsed, #quickbar,
+      #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) { --hud-map-bottom: calc(var(--hud-map-size) + 86px); }
+  #game-root.route-on :is(#hp-bar, #boss-bar, #wave-hud, #quest-tracker, #sidepanel.collapsed, #quickbar,
+      #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) {
     --hud-route-space: 60px;
     --hud-nav-width: max(170px, var(--hud-map-size));
   }
-  #game-root.task-return-on {
+  #game-root.task-return-on :is(#hp-bar, #boss-bar, #wave-hud, #quest-tracker, #sidepanel.collapsed, #quickbar,
+      #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) {
     --hud-task-space: 60px;
     --hud-nav-width: max(170px, var(--hud-map-size));
   }
-  #game-root.world-event-on {
+  #game-root.world-event-on :is(#hp-bar, #boss-bar, #wave-hud, #quest-tracker, #sidepanel.collapsed, #quickbar,
+      #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) {
     --hud-event-space: 108px;
     --hud-nav-width: max(170px, var(--hud-map-size));
   }
@@ -248,6 +272,12 @@
     --hud-log-bottom: var(--pad-b);
     --atk: 62px;
   }
+  /* The same two on the rows that work them out for themselves (above). */
+  #game-root :is(#hp-bar, #boss-bar, #wave-hud, #quest-tracker, #sidepanel.collapsed, #quickbar,
+      #combat-resources, #adrenaline, #life-actions, #rep-pill, #chatbox, #xp-hud) {
+    --hud-nav-top: var(--hud-top);
+    --hud-res-top: calc(var(--hud-top) + 62px);
+  }
   #game-root #sidepanel.collapsed { right: var(--hud-nav-member-r); }
   #game-root #quickbar { right: calc(var(--hud-nav-member-r) + 58px); }
   #game-root #combat-resources, #game-root #adrenaline { right: var(--hud-res-right); }
@@ -287,7 +317,8 @@
     --hud-boss-row: 0px;
     --hud-wave-row: 0px;
   }
-  body.wave-on #game-root { --hud-wave-row: 54px; }
+  /* On the rows that read it, not #game-root (see pointer: coarse, above). */
+  body.wave-on #game-root :is(#wave-hud, #quest-tracker, #chatbox) { --hud-wave-row: 54px; }
   #game-root #hp-bar { top: 8px; left: 8px; bottom: auto; transform: none; max-width: var(--hud-strip-width); }
   #game-root #minimap-panel { top: 8px; right: 8px; transform: none; }
   body #game-root #boss-bar { top: 40px; left: 8px; width: var(--hud-strip-width); height: auto; transform: none; }
@@ -385,7 +416,9 @@
   #game-root.life-active #life-actions #life-choose { width: 44px; height: 44px; }
 }
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 370px) {
-  #game-root.life-active { --pb-life-hp: 108px; --lc-icon: 24px; --lc-target: 13px; }
+  /* On the life bar and the cards that read them, not #game-root: a value
+     changed there restyles the whole HUD each time you start or stop work. */
+  #game-root.life-active :is(#hp-bar, #life-actions, #auto-menu-btn) { --pb-life-hp: 108px; --lc-icon: 24px; --lc-target: 13px; }
   #game-root.life-active #centre-hud #hp-bar .hpb-label { display: none; }
   #game-root.life-active #life-current .lc-status { padding-inline: 3px; }
   #game-root.life-active #life-current .lc-status i { display: none; }

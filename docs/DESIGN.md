@@ -186,8 +186,14 @@ restyles the whole HUD, some 450 elements and 30 to 70 ms on a slow phone.
 Put the value on the few elements that read it instead, as the boss card's
 rows do (`body.boss-on #game-root.boss-warn :is(#wave-hud, #quest-tracker,
 #chatbox) { … }` in `hud-touch.css`; `watchBossBarSize` in `bossbar.js`). The
-map-row flags (`route-on`, `map-long-name` and the rest) still set theirs on
-`#game-root`; they flip less often.
+map-row flags (`route-on`, `task-return-on`, `world-event-on`, `map-long-name`,
+`map-collapsed`, `tp-grave-on`), the dock's (`grave-on`, `auto-pause-on`),
+`life-active`, `boss-normal` and `body.wave-on` do the same. Where a value
+feeds a sum that `#game-root` works out (`--hud-nav-top`, `--hud-strip-width`,
+`--hud-log-bottom` and the like), the rows that read the sum work it out too,
+from their own copy: see the list at the top of `hud-touch.css` (and add a
+new row that reads one of those sums to it). `tests/hudflags.test.mjs` keeps
+these flags off `#game-root` and `<body>`.
 
 On the low graphics tier the HUD holds its endless pulses still, under
 `#game-root.low-fx` in each area's own sheet. A pulse of a shadow can't run
