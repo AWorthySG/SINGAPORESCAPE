@@ -17,6 +17,7 @@
 // functions below build the tables from them, so they keep in step when
 // something is retuned) or matches a constant in the module named beside it.
 // Kept free of the DOM so the tests can check it headlessly.
+import { trainingBand } from './trainingBands.js';
 import { CLASS_TECHNIQUE_SHORTCUT, KEYBOARD_GROUPS } from './keyboard.js';
 import { TACKLE, FISH_CAST_TICKS } from './fishingWaters.js';
 import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
@@ -212,8 +213,10 @@ export function regionRows() {
   for (const id of ALL_MONSTER_IDS) {
     const d = getNpc(id);
     if (!d.attackable || !d.zone) continue;
-    const e = z.get(d.zone) || { lo: Infinity, hi: 0, n: 0, bosses: 0 };
-    e.lo = Math.min(e.lo, d.level); e.hi = Math.max(e.hi, d.level); e.n++;
+    const band = trainingBand({ name: d.zone });
+    if (!band) continue;
+    const e = z.get(d.zone) || { ...band, n: 0, bosses: 0 };
+    e.n++;
     z.set(d.zone, e);
   }
   for (const id of ALL_BOSS_IDS) { const d = getNpc(id); if (z.has(d.zone)) z.get(d.zone).bosses++; }
@@ -1455,7 +1458,7 @@ export const CHAPTERS = [
         id: 'regions', title: 'Regions',
         summary: 'Where monsters of each level live.',
         body: [
-          'The island spreads out from the starting towns: the old island in the north-west, the open world east and south of it, and the far regions beyond. The deeper you go, the stronger the monsters. Press **M** for the world map.',
+          'Press **M** and choose **Find training** to preview a place to fight at your level. Regular monsters follow the local range. The same species can be stronger elsewhere. Bosses have separate levels.',
           () => ({ table: { head: ['Region', 'Monster levels', 'Kinds', 'Bosses'], rows: regionRows() } }),
           'The **Wilderness** pays more combat XP the deeper you go (see [[levels-xp]]).',
         ],

@@ -552,7 +552,7 @@ export class UI {
     }
     const targetPortrait = this.el.bossBar?.querySelector?.('#boss-bar-target-portrait');
     targetPortrait?.addEventListener('click', () => {
-      if (this._targetPortraitFor) this.openBestiary(this._targetPortraitFor.npcId);
+      if (this._targetPortraitFor) this.openBestiary(this._targetPortraitFor.npcId, this._targetPortraitFor.def.zone);
     });
     for (const button of this.el.bossBar?.querySelectorAll?.('.bb-debuffs') || []) {
       button.addEventListener('click', () => {
@@ -6201,7 +6201,7 @@ export class UI {
    *  with an npc id it opens straight on that creature's entry. */
   openFirstJourney() { openFirstJourney(this); }
 
-  openBestiary(id = null) { openCodex(this, id); }
+  openBestiary(id = null, region) { openCodex(this, id, { region }); }
 
   /** Right-click a monster to examine it or a fishing spot for casting options. */
   worldRightClick(x, y) {
@@ -6222,7 +6222,7 @@ export class UI {
       return;
     }
     this.showContextMenu(r.left + x, r.top + y, [
-      { label: 'Examine', target: n.name, fn: () => { game.msg(n.def.examine || n.name, 'system'); this.openBestiary(n.npcId); } },
+      { label: 'Examine', target: n.name, fn: () => { game.msg(n.def.examine || n.name, 'system'); this.openBestiary(n.npcId, n.def.zone); } },
     ]);
   }
 

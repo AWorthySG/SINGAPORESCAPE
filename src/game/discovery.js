@@ -29,15 +29,25 @@ export const REWARD_LAMPS = 2;
 // Items the encyclopedia counts: every real item that something in the game
 // gives (a node, a recipe, a drop, a shop, a reward...). Developer-only and
 // retired items with no source are listed but never needed for 100%.
-let _obtainable = null, _scan = null;
-const obtainable = (id) => id !== 'coins' && itemSources(id).length > 0;
-export function obtainableItems() {
-  if (_obtainable) return _obtainable;
+// Follow the same placement map as the drop index. A species that lives
+// in two districts can supply two different tiers of equipment.
+const scans = new WeakMap();
+function scanFor(game) {
+  const world = game?.regionalMonsters || ITEMS;
+  if (!scans.has(world)) scans.set(world, { ids: Object.keys(ITEMS), next: 0, out: [] });
+  return scans.get(world);
+}
+function scanItems(game, more) {
+  const scan = scanFor(game);
+  for (let n = 0; scan.next < scan.ids.length && (!more || n < 200 || more()); n++) {
+    const id = scan.ids[scan.next++];
+    if (id !== 'coins' && itemSources(id, game).length) scan.out.push(id);
+  }
+  return scan;
+}
+export function obtainableItems(game) {
   // Finish whatever warmDiscovery left, in the same item order.
-  const scan = _scan ||= { ids: Object.keys(ITEMS), next: 0, out: [] };
-  while (scan.next < scan.ids.length) { const id = scan.ids[scan.next++]; if (obtainable(id)) scan.out.push(id); }
-  _scan = null;
-  return (_obtainable = scan.out);
+  return scanItems(game).out;
 }
 
 /** Work out what the Encyclopedia's first opening reads (every monster's drop
@@ -45,25 +55,18 @@ export function obtainableItems() {
  *  page is idle; main.js asks once the title is up. Done cold at that opening,
  *  it froze a slow phone for seconds. Each step stops once the idle moment
  *  runs low; asking for the lists early just finishes the rest there and then. */
-export function warmDiscovery(idle = globalThis.requestIdleCallback?.bind(globalThis)) {
+export function warmDiscovery(idle = globalThis.requestIdleCallback?.bind(globalThis), game) {
   if (typeof idle !== 'function') return;
   const step = (deadline) => {
     const more = () => (deadline?.timeRemaining?.() ?? 0) > 4;
-    if (!warmDropIndex(more)) { idle(step, { timeout: 5000 }); return; }
-    if (_obtainable) return;
-    const scan = _scan ||= { ids: Object.keys(ITEMS), next: 0, out: [] };
+    if (!warmDropIndex(more, game)) { idle(step, { timeout: 5000 }); return; }
     // Items are quick once the drop index is made: a few hundred a step.
-    for (let n = 0; scan.next < scan.ids.length && (n < 200 || more()); n++) {
-      const id = scan.ids[scan.next++];
-      if (obtainable(id)) scan.out.push(id);
-    }
+    const scan = scanItems(game, more);
     if (scan.next < scan.ids.length) idle(step, { timeout: 5000 });
-    else obtainableItems();
   };
   idle(step, { timeout: 5000 });
 }
-let _obtainableSet = null;
-export const isObtainable = (id) => (_obtainableSet ||= new Set(obtainableItems())).has(id);
+export const isObtainable = (id, game) => (scanFor(game).set ||= new Set(obtainableItems(game))).has(id);
 
 const attackable = (id) => getNpc(id).attackable;
 const MONSTERS = [...new Set(ALL_MONSTER_IDS)].filter((id) => attackable(id) && !getNpc(id).boss);
@@ -153,7 +156,7 @@ export function discoveryCategories(game) {
   add('creatures', 'Creatures', '🐾', 'Codex', MONSTERS.filter((id) => kills[id] > 0).length, MONSTERS.length);
   add('bosses', 'Bosses', '👑', 'Codex', BOSSES.filter((id) => kills[id] > 0).length, BOSSES.length);
   const shelves = new Map(RESOURCE_CATS.map((c) => [c.id, { seen: 0, total: 0 }]));
-  for (const id of obtainableItems()) {
+  for (const id of obtainableItems(game)) {
     const s = shelves.get(resourceCat(id)) || shelves.get('other');
     s.total++;
     if (d?.items.has(id)) s.seen++;

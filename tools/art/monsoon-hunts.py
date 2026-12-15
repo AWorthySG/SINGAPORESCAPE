@@ -1,5 +1,6 @@
 """Paint the Monsoon Trails bestiary. Run from the project root with
 python3 tools/art/monsoon-hunts.py (requires CairoSVG, Pillow and Node).
+Pass --rigs-only to rebuild just the animated boss layers and their joints.
 
 Curves are authored in local coordinates. The shell, feathers, facial markings,
 crest and other anatomy are selected by species, independently of colour.
@@ -12,6 +13,7 @@ import json
 import math
 from pathlib import Path
 import subprocess
+import sys
 
 import cairosvg
 from PIL import Image
@@ -57,6 +59,12 @@ class Paint:
         self.l = mix(self.c,IVORY,.62)
         self.svg = []
         self.gradients = {}
+        self.parts = []
+
+    def part(self, name, x, y):
+        # Each cut is between complete groups. Preserve the paint underneath
+        # the joint so rotating a wing never opens a hole in the body.
+        self.parts.append((name, x, y, len(self.svg)))
 
     def gradient(self, c):
         if not c or c[0] != '#':
@@ -307,17 +315,24 @@ class Paint:
     def mammal(self):
         kind = self.kind
         if self.id=='sunwheel_stag':
+            self.part('gem',-18,-56)
             self.sun(-18,-56,92)
+        self.part('tail',*{'boar': (46,11), 'cat': (47,51), 'fox': (47,51)}.get(kind, (51,32)))
         self.tail(kind)
         for x in [47,-32]:
+            self.part('back_far' if x>0 else 'front_far',x,70)
             self.paws(x,78,.98,self.d)
+        self.part('base',24,31)
         self.e(24,31,51,53,self.c,3.6,-24)
         self.p('M-37 28 Q22 5 35 42 Q42 79 -15 81 Q-37 66 -37 28',IVORY,2.7)
         for k in range(3):
             self.e(49+8*k,24+6*k,3,8,self.l,0,-28)
+        self.part('back_near',41,60)
         self.paws(41,70,1.36)
         if kind!='hare':
+            self.part('front_near',-9,69)
             self.paws(-9,78,1.11,self.c)
+        self.part('collar',-16,38)
         if self.id=='sorghum_tusk':
             for x in range(4):
                 self.grain(10+15*x,-18+10*x,1.38-x*.09)
@@ -329,6 +344,7 @@ class Paint:
             self.s('M-57 24 Q-17 61 34 28',INK,11)
             self.s('M-57 24 Q-17 61 34 28',GOLD,7)
             self.gem(-16,47,11)
+        self.part('head',-16,23)
         with self.at(-16,-8,-7+(self.v%4)*4):
             self.animal_ears(kind)
             if kind=='boar':
@@ -373,9 +389,12 @@ class Paint:
             else:
                 self.mark(-6,-49,1)
         if kind=='hare':
+            self.part('limb',-35,42)
             self.paws(-35,49,.94)
+            self.part('limb2',9,46)
             self.paws(9,53,.94)
             if self.boss:
+                self.part('gem',-16,76)
                 for k in range(3):
                     self.e(-16,78-8*k,18-k*3,7,(LEAF,IVORY,'#ff999b')[k],2)
 
@@ -402,16 +421,21 @@ class Paint:
         wide = self.boss or self.v%2==0
         spread = 1.04 if wide else .72
         if self.id=='reedlight_owl':
+            self.part('gem',0,-27)
             self.sun(0,-27,80)
         if not owl:
+            self.part('tail',6,26)
             with self.at(6,26,119):
                 self.plume(0,0,-3,3,98 if self.boss else 78)
         if self.id=='typhoon_swallow':
             self.p('M15 2 Q95 60 146 55 L67 69 131 104 Q51 88 4 50',self.a,3)
         for side in [-1,1]:
+            self.part('wing_far' if side<0 else 'wing_near',side*30,18)
             with self.at(side*30,18,-side*(8 if wide else -45),side,1):
                 self.wing(spread if side==1 else spread*.89)
+            self.part('leg_far' if side<0 else 'leg_near',24*side,60)
             self.paws(24*side,67,.9,'#ffb94d',True)
+        self.part('base',0,21)
         self.e(0,21,53,56,self.c,3.5)
         self.e(-7,29,37,43,IVORY,1.8)
         for j in range(2):
@@ -426,6 +450,7 @@ class Paint:
             for side in [-1,1]:
                 with self.at(55*side,35,side*15,side,1):
                     self.p('M0 -5 L31 -31 L23 -12 L46 -17 L5 24 L14 1Z',GOLD,2.4)
+        self.part('head',-7,4)
         with self.at(-7,-27,-6+self.v%5*3):
             if owl:
                 self.p('M-62 -66 Q-36 -55 0 -56 Q36 -55 63 -70 L57 -23 Q80 12 40 36 Q10 51 -28 42 Q-79 29 -58 -21Z',self.c,4)
@@ -458,6 +483,7 @@ class Paint:
 
     def bat(self):
         for side in [-1,1]:
+            self.part('wing_far' if side<0 else 'wing_near',30*side,12)
             with self.at(30*side,6,side*(-18+10*(self.v%5)),side,1):
                 self.p('M-12 6 Q15 -100 126 -68 Q90 -56 123 2 Q83 -24 89 39 Q50 10 51 62 Q20 35 -4 43Z',self.a,4)
                 self.p('M-8 22 Q0 -100 127 -69 Q47 -66 36 -38 Q22 -17 13 24Z',self.c,3.7)
@@ -467,10 +493,13 @@ class Paint:
                 self.horn(39,-43,33,28)
                 for k in range(2+self.v%3):
                     self.dot(56+9*k,-26-k*3,4-k*.55)
+        self.part('base',0,27)
         self.e(0,27,36,48,self.c,3.2)
         self.e(-3,43,24,25,self.l,2)
         for side in [-1,1]:
             self.paws(18*side,69,.69,self.d,True)
+        self.part('head',0,20)
+        for side in [-1,1]:
             with self.at(31*side,-42,side*22,side,1):
                 self.p('M-16 16 Q-28 -28 17 -60 Q36 -22 14 18',self.c,3.9)
                 self.p('M-6 10 Q-12 -18 13 -46 Q27 -10 1 10Z','#f78686',2.5)
@@ -479,6 +508,7 @@ class Paint:
         self.p('M-15 13 L-11 24 -6 14 M-1 14 L5 24 7 13',IVORY,2)
         if self.boss:
             self.crown(0,-53)
+            self.part('gem',0,49)
             self.e(0,49,21,20,'#792962',3)
             self.plume(-3,31,7,4,18)
             self.bloom(1,50,11,IVORY,6)
@@ -488,6 +518,10 @@ class Paint:
     def bug(self):
         moth = self.kind=='moth'
         for side in [-1,1]:
+            if moth:
+                self.part('wing_far' if side<0 else 'wing_near',19*side,4)
+            else:
+                self.part('legs_far' if side<0 else 'legs_near',39*side,10)
             with self.at(19*side,-4,side*(-16+7*(self.v%5)),side,1):
                 if moth:
                     self.p('M0 3 C143 -18 99 92 71 76 Q46 60 47 101 Q25 94 0 25Z',self.a,3.5)
@@ -510,6 +544,7 @@ class Paint:
                             self.p('M0 0 Q65 -66 73 -4 Q50 -19 9 15Z',self.d,3.6)
                             self.p('M57 -20 Q97 -41 91 20 L83 10 72 18 Q76 0 57 -6Z',self.c,3)
                             self.s('M67 -27 Q80 -31 84 -13',self.l,3)
+        self.part('base',0,15)
         if moth:
             self.e(0,18,20,57,self.d,3)
             for k in range(4):
@@ -527,6 +562,7 @@ class Paint:
                     if self.boss:
                         for k in range(3):
                             self.scale_rows(15+k*2,13+k*19,3,13,GOLD)
+        self.part('head',0,-6)
         for side in [-1,1]:
             with self.at(16*side,-48,side*(self.v%3*8),side,1):
                 self.strand('M0 0 Q1 -36 35 -51',self.d,3)
@@ -548,12 +584,14 @@ class Paint:
     def frog(self):
         v = self.v
         for side in [-1,1]:
+            self.part('leg_far' if side<0 else 'leg_near',42*side,42)
             with self.at(42*side,42,side*(v*8-12),side,1):
                 self.e(17,4,30,36,self.c,3.5,32)
                 self.p('M6 17 Q25 18 44 32 L36 34 50 49 Q32 39 2 43 L10 35 -9 33Z',self.a)
                 for x,y in [(44,32),(49,48),(6,43)]:
                     self.pearl(x,y,4.3,self.l)
                 self.s('M0 10 Q0 -10 18 -18',self.l,5)
+        self.part('base',0,25)
         self.e(0,25,55,54,self.c)
         self.e(-5,32,45,43,IVORY)
         if self.boss:
@@ -563,10 +601,12 @@ class Paint:
             self.e(-2,45,46,20,'#e4a75c',3.6)
             self.e(-2,45,37,14,IVORY,1.8)
         for side in [-1,1]:
+            self.part('limb' if side<0 else 'limb2',34*side,14)
             with self.at(34*side,7,side*9,side,1):
                 self.p('M-6 2 Q26 8 5 51 Q7 62 -12 53 Q-5 25 -18 10',self.c)
                 for k in range(3):
                     self.e(-15+k*11,48+(k%2)*5,6,12,self.l,2,-16+k*20)
+        self.part('head',0,9)
         with self.at(0,-19,-4+v*2):
             self.p('M-64 -8 Q-68 -43 0 -43 Q63 -42 65 -4 Q77 34 1 43 Q-75 35 -64 -8',self.c,3.9)
             for side in [-1,1]:
@@ -591,12 +631,14 @@ class Paint:
 
     def crab(self):
         for side in [-1,1]:
+            self.part('legs_far' if side<0 else 'legs_near',51*side,31)
             with self.at(s=side,sy=1):
                 for k in range(3):
                     with self.at(46,15+12*k,10+12*k):
                         self.p('M0 4 Q34 -36 62 -19 Q68 -4 58 31 L45 -2 7 18Z',self.c)
                         self.s('M17 -3 Q32 -13 48 -15',IVORY,3)
                         self.e(52,-12,10,9,self.a,2.4)
+        self.part('base',0,24)
         self.p('M-65 -7 L-52 -19 Q0 -58 52 -19 L65 -8 73 20 Q45 73 1 65 Q-53 70 -71 20Z',self.c,4)
         self.p('M-52 25 Q0 42 54 25 Q8 91 -52 25',self.l,1.9)
         for k in range(2):
@@ -607,6 +649,8 @@ class Paint:
                 self.e(7,-28,20,21,self.l,3.4)
                 self.eye(6,-29,15,1)
                 self.e(17,10,8,4,'#ff8765',0)
+        for side in [-1,1]:
+            self.part('limb' if side<0 else 'limb2',48*side,14)
             with self.at(48*side,14,side*(-14+6*self.v),side,1):
                 self.strand('M0 0 Q38 43 57 -26',self.c,15)
                 self.e(33,9,14,15,self.a,3.1)
@@ -625,6 +669,7 @@ class Paint:
                         self.p('M-22 -2 Q5 -24 26 -9 L23 5 Q0 -4 -15 13Z','#7a8ca2',2)
                         for j in range(3):
                             self.pearl(-11+j*14,0-3*j,4,IVORY)
+        self.part('head',0,-15)
         self.s('M-10 12 Q0 21 10 12',INK,3.5)
         if self.id=='pearl_pincer':
             for j in range(7):
@@ -639,9 +684,12 @@ class Paint:
             self.mark(0,-34,.79)
 
     def tortoise(self):
+        self.part('tail',56,21)
         self.blade(56,21,76,58,23,self.c)
         for x in [-32,58]:
+            self.part('front_far' if x<0 else 'back_far',x,44)
             self.paws(x,56,1.3,self.d,True)
+        self.part('base',20,7)
         self.e(20,7,71,62,self.d,4)
         self.p('M-50 9 Q-38 -60 15 -63 Q87 -63 96 13 Q32 47 -50 9',self.a,3.8)
         for k in range(3):
@@ -650,13 +698,16 @@ class Paint:
                 self.p('M-10 -10 L0 -22 11 -10 12 6 0 10 -11 6Z',self.l,2.1,self.d)
                 self.s('M-13 -14L-2 -23',SHINE,2.8)
         self.p('M-54 9 Q23 42 99 9 Q104 24 85 29 Q26 50 -51 24Z',IVORY)
+        self.part('front_near',27,43)
         self.paws(27,55,1.65,self.c,True)
+        self.part('head',-31,8)
         with self.at(-57,8,-11+self.v*4):
             self.e(0,0,53,44,self.c,3.6)
             self.p('M-45 9 Q-16 22 39 6 Q19 57 -21 39 Q-44 28 -45 9',IVORY,0)
             self.face(-5,-3,.91)
             self.s('M-39 -21 Q-24 -36 -12 -34',IVORY,4)
             self.scale_rows(-14,-27,3,11,self.l)
+        self.part('gem',20,-51)
         if self.id=='lotus_ferryman':
             self.p('M-49 -37 Q-8 -92 93 -52 Q102 -28 51 -34 L31 -47 L35 -31 Q-16 -19 -49 -37',LEAF)
             self.plume(18,-57,5,6,55)
@@ -673,13 +724,24 @@ class Paint:
 
     def fish(self):
         v = self.v
-        with self.at(deg=-14+v*5):
+        angle = -14+v*5
+        def fin(name, x, y):
+            s, c = math.sin(math.radians(angle)), math.cos(math.radians(angle))
+            self.part(name,x*c-y*s,x*s+y*c)
+        fin('tail',42,3)
+        with self.at(deg=angle):
             with self.at(42,3,-14+6*v):
                 self.p('M-5 -9 Q48 -73 88 -57 L75 -44 86 -45 Q78 -11 54 -4 Q83 17 78 64 Q37 62 -5 10',self.a,4)
                 for k in range(4):
                     self.blade(4,1,39+k*32,70,24,self.c,0)
+        fin('arm_far',-12,-20)
+        with self.at(deg=angle):
             self.plume(-12,-20,18,3+v%3,44+6*v)
+        fin('limb2',8,24)
+        with self.at(deg=angle):
             self.plume(8,24,138,3,49)
+        fin('base',-12,0)
+        with self.at(deg=angle):
             self.p('M-96 2 Q-66 -77 8 -46 Q49 -28 64 -3 C15 83 -73 62 -96 2',self.c,4)
             self.p('M-89 8 Q-40 44 51 3 Q-19 79 -89 8',self.l,0)
             for k in range(3):
@@ -688,7 +750,11 @@ class Paint:
             self.eye(-59,-6,17+(4 if self.boss else 0))
             self.s('M-94 3 Q-79 9 -75 2',INK,3)
             self.s('M-75 -21 Q-55 -42 -37 -38',SHINE,3.7)
+        fin('arm_near',-18,9)
+        with self.at(deg=angle):
             self.plume(-18,9,123,3,38)
+        fin('gem',-12,-27)
+        with self.at(deg=angle):
             if self.boss:
                 self.gem(11,-15,22,'#2555cf',23)
                 self.crown(-39,-42,.9)
@@ -700,11 +766,16 @@ class Paint:
         dragon = self.kind=='dragon'
         if dragon:
             if self.id=='zenith_long':
+                self.part('gem',-6,-39)
                 self.sun(-6,-39,88)
+            self.part('wing_near',0,0)
             self.wing(.85)
+            self.part('tail',62,47)
             self.plume(62,47,56,4,61)
         else:
+            self.part('tail',29,36)
             self.blade(29,36,31+7*self.v,78,24,self.a,.19)
+        self.part('base',5,52)
         self.e(5,52,80,40,self.d,3.9)
         self.strand('M-45 63 C-29 40 68 25 69 53 Q72 89 -56 65',self.c,32)
         self.s('M-62 69 Q-11 86 41 76',self.l,6)
@@ -713,13 +784,17 @@ class Paint:
         for k in range(3):
             self.s(f'M{-17+k*2} {15+k*15} q12 5 25 2',self.d,2.6)
         if dragon:
+            self.part('limb2',45,36)
             self.paws(45,43,1.14,self.c,True)
+            self.part('limb',-43,44)
             self.paws(-43,50,.92,self.c,True)
+            self.part('crest',6,-28)
             self.plume(6,-28,31,5,67)
             for dx in [58,78,94]:
                 if self.boss:
                     self.gem(dx,36-(dx-46),9+self.v%2,self.a,19)
         elif self.id=='cable_devourer':
+            self.part('limb',57,64)
             self.strand('M57 64 Q122 41 91 15 Q63 -28 111 -50','#3a3859',14)
             self.p('M87 -57L96 -74 127 -51 111 -37Z',GOLD)
             self.s('M101 -70 L113 -89 M119 -57 L133 -72',INK,7)
@@ -727,6 +802,7 @@ class Paint:
             for k in range(3):
                 with self.at(27+k*16,65-k*6,28-k*22):
                     self.p('M-6 -13 Q-4 -1 -6 11 L2 9 Q7 -5 0 -12Z',self.a,1.8,self.d)
+        self.part('head',-18,-16)
         with self.at(-25,-36,self.v*4-9):
             if dragon:
                 for side in [-1,1]:
@@ -764,22 +840,27 @@ class Paint:
             else:
                 self.mark(-4,-44,.9)
         if self.id=='censer_wyrm':
+            self.part('gem',-4,77)
             self.p('M-39 53 L31 53 Q49 100 -5 96 Q-50 99 -39 53','#688985',3.5)
             self.e(-4,56,40,11,GOLD,2.8)
             self.gem(-4,77,11,RUBY)
             self.s('M-24 50 Q-35 31 -28 23 M12 52 Q0 39 17 26',IVORY,4)
 
     def lizard(self):
+        self.part('tail',19,41)
         self.strand('M19 41 C114 99 166 -28 111 -43 Q76 -50 78 -13',self.c,25)
+        self.part('base',35,17)
         self.e(35,17,56,41,self.c,3.7,18)
         self.p('M-5 18 Q41 51 84 35 Q66 68 7 53',self.l,2)
         for k in range(3+self.v):
             self.blade(10+k*11,-11+k*2,k*6,44-k*2,14,self.a)
-        for x in [-48,39,72,-7]:
+        for name,x in [('front_far',-48),('back_near',39),('back_far',72),('front_near',-7)]:
+            self.part(name,x,24+(x%5)*3)
             with self.at(x,38+(x%5)*3, -25 if x<0 else 13):
                 self.strand('M0 -17 Q11 -15 0 11',self.c,12)
                 for k in range(3):
                     self.e(-9+9*k,13+(k%2)*4,5.6,12,self.l,2,35*(k-1))
+        self.part('head',-8,9)
         with self.at(-37,-14,-12+5*self.v):
             if self.boss:
                 for k in range(6):
@@ -801,6 +882,7 @@ class Paint:
     def golem(self):
         crane = self.id=='drydock_colossus'
         if crane:
+            self.part('tail',43,-11)
             self.p('M28 4 L24 -119 L72 -100 L71 12Z','#d3872c',3)
             self.s('M33 -12 L61 -39 32 -68 61 -91 37 -109',INK,6)
             self.s('M-72 -83 L-72 -50',INK,4)
@@ -809,14 +891,17 @@ class Paint:
             self.s('M-84 -91 L-53 -104 -17 -93 7 -110 29 -96 45 -111 67 -96',INK,4)
             self.s('M-58 -90 L53 -95',GOLD,4)
         for side in [-1,1]:
+            self.part('leg_far' if side<0 else 'leg_near',28*side,47)
             with self.at(28*side,63,side*6,side,1):
                 self.p('M-21 0 L-9 -26 17 -28 32 -4 30 21 13 27 -25 19Z',self.d)
                 self.p('M-19 -1 L-10 -14 13 -16 28 -2 25 15 -18 11Z',self.c,2)
                 self.s('M-16 1 L23 5 M-8 6 L-8 13 M4 7 L3 14',self.d,3)
+        self.part('base',0,14)
         self.p('M-57 -10 L-49 -33 52 -33 62 3 44 46 16 62 -32 56 -57 28Z',self.d,4)
         self.p('M-49 -2 L47 -8 33 33 -4 54 -38 32Z',self.c,3)
         self.gem(-3,30,15,self.a)
         for side in [-1,1]:
+            self.part('limb' if side<0 else 'limb2',55*side,-10)
             with self.at(73*side,4,side*(self.v*10-21),side,1):
                 self.p('M-32 -25 L1 -43 32 -17 19 14 -23 19Z',self.c,3.7)
                 self.s('M-18 -23 L1 -35 24 -16',self.l,4)
@@ -828,6 +913,7 @@ class Paint:
                     self.s('M-16 20 L-10 39 M-1 20 L4 40 M12 23 L17 42',GOLD,5)
                 elif self.boss:
                     self.gem(0,-19,16,GOLD)
+        self.part('head',-6,-6)
         with self.at(-6,-29,-5+self.v):
             self.p('M-53 -33 L-30 -56 16 -61 52 -36 60 -8 48 29 14 41 -42 32 -60 9Z',self.c,4)
             self.p('M-56 -8 L-45 -20 39 -23 53 -12 38 11 -38 16Z',self.d,2.5)
@@ -845,8 +931,10 @@ class Paint:
                 self.mark(-4,-46,1.18)
 
     def flower(self):
+        self.part('base',-12,33)
         self.strand('M-5 67 Q-36 26 -2 -13','#6da43a',16)
         for side in [-1,1]:
+            self.part('limb' if side<0 else 'limb2',0,64)
             with self.at(0,64,0,side,1):
                 self.plume(0,0,85,3,84)
                 self.blade(-1,1,69,65,40,LEAF)
@@ -857,7 +945,9 @@ class Paint:
             self.p('M-33 0 Q-67 64 -19 83 Q48 97 31 -6Z',self.c,3.7)
             self.e(0,5,49,14,self.a)
         if self.id=='sundial_bloom':
+            self.part('gem',0,-22)
             self.sun(0,-22,113)
+        self.part('head',0,-5)
         with self.at(0,-24,-12+self.v*5):
             n = (7,6,4,8,9,10,12)[self.v%7]
             for i in range(n):
@@ -878,13 +968,17 @@ class Paint:
 
     def wisp(self):
         if self.boss:
+            self.part('gem',0,-6)
             self.sun(0,-6,93)
         else:
             self.plume(8,6,-37+self.v*14,4,97)
+        self.part('tail',-12,21)
         self.p('M-25 1 Q78 -19 108 11 Q70 9 64 31 Q49 57 20 49 Q12 68 58 74 Q-50 104 -58 13',self.c,3.7)
         self.s('M6 57 Q-6 38 23 39 Q52 42 60 21 M-13 68 Q-18 57 -16 47',self.l,4)
+        self.part('base',0,2)
         self.p('M-72 -12 Q-60 -57 -11 -44 Q-32 -74 20 -102 Q6 -59 43 -61 '
                'Q72 -39 65 -2 Q65 47 17 55 Q-84 72 -72 -12',self.c,3.7)
+        self.part('head',-7,1)
         self.e(-6,0,56,43,self.d,2.4)
         self.e(-7,1,49,36,self.c,2.1)
         self.face(-8,-2,1)
@@ -902,9 +996,10 @@ class Paint:
         else:
             self.mark(0,-38,1.2)
         for side in [-1,1]:
+            self.part('limb' if side<0 else 'limb2',58*side,19)
             self.e(68*side,20,16,21,self.l,3,side*33)
             self.glint(66*side,17,9)
-            self.pearl(-71*side,-45+self.v*5,7,self.a)
+            self.pearl(71*side,-45+self.v*5,7,self.a)
 
     def mark(self,x,y,s=1):
         # Small botanical, weather and architectural details vary by name.
@@ -972,7 +1067,28 @@ class Paint:
                 for side in [-1,1]:
                     self.pearl(side*15,-2,5,self.l)
 
-    def render(self):
+    def raster(self, commands):
+        vector = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-220 -220 440 440" '
+                  'width="1100" height="1100" stroke-linejoin="round" stroke-linecap="round">'
+                  '<defs>' + ''.join(self.gradients.values()) + '</defs>' + ''.join(commands) + '</svg>')
+        return Image.open(BytesIO(cairosvg.svg2png(bytestring=vector.encode()))).convert('RGBA')
+
+    def rig(self, box, frame, offset, size):
+        # Keep every layer on the still's canvas, even a single paw. Transform
+        # its joint through the exact same crop, resize and bottom alignment.
+        folder = ROOT/'assets'/'creatures'/'bosses'/'rig'
+        piv = {}
+        for i,(name,x,y,start) in enumerate(self.parts):
+            end = self.parts[i+1][3] if i+1 < len(self.parts) else len(self.svg)
+            layer = self.raster(self.svg[start:end]).crop(box)
+            piv[name] = [round((o + ((v+220)*1100/440 - b)*f/w)/size, 5)
+                         for v,b,f,w,o in zip((x,y), box, frame, layer.size, offset)]
+            out = Image.new('RGBA',(size,size))
+            out.paste(layer.resize(frame,Image.Resampling.LANCZOS),offset)
+            out.save(folder/(self.id+'_'+name+'.webp'),lossless=True,method=4)
+        return piv
+
+    def render(self, rigs_only):
         if self.kind in ('cat','boar','hare','fox','deer'):
             self.mammal()
         elif self.kind in ('bird','owl'):
@@ -983,32 +1099,58 @@ class Paint:
             self.serpent()
         else:
             getattr(self,self.kind)()
-        vector = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-220 -220 440 440" '
-                  'width="1100" height="1100" stroke-linejoin="round" stroke-linecap="round">'
-                  '<defs>' + ''.join(self.gradients.values()) + '</defs>' + ''.join(self.svg) + '</svg>')
-        sheet = Image.open(BytesIO(cairosvg.svg2png(bytestring=vector.encode()))).convert('RGBA')
-        sprite = sheet.crop(sheet.getbbox())
-        size = 320 if self.boss else 256
+        sheet = self.raster(self.svg)
+        box = sheet.getbbox()
+        sprite = sheet.crop(box)
+        size = 640 if self.boss else 512
         mass = sum(sprite.getchannel('A').histogram()[16:])**.5
         ratio = min(.95*size/max(sprite.size), .73*size/mass)
-        sprite = sprite.resize(tuple(round(v*ratio) for v in sprite.size),Image.Resampling.LANCZOS)
+        frame = tuple(round(v*ratio) for v in sprite.size)
+        offset = ((size-frame[0])//2,size-frame[1]-8)
+        joints = self.rig(box,frame,offset,size) if self.boss else None
+        if rigs_only:
+            return joints
         out = Image.new('RGBA',(size,size))
-        out.paste(sprite,((size-sprite.width)//2,size-sprite.height-4))
+        out.paste(sprite.resize(frame,Image.Resampling.LANCZOS),offset)
         folder = 'bosses' if self.boss else 'species'
-        out.save(ROOT/'assets'/'creatures'/folder/(self.id+'.webp'),quality=94,method=6)
+        out.save(ROOT/'assets'/'creatures'/folder/(self.id+'.webp'),lossless=True,method=5)
+        if self.boss:
+            # Frame the face in drawing coordinates. Fitting the full silhouette
+            # to the round health bar would shrink the eyes of winged bosses.
+            x,y,r = {
+                'bird': (-9,-30,75), 'owl': (-7,-33,79), 'frog': (0,-26,80),
+                'crab': (0,-15,85), 'flower': (0,-26,73), 'wisp': (-4,-14,86),
+                'tortoise': (-49,1,71), 'moth': (0,-27,75), 'beetle': (0,-29,78),
+                'lizard': (-41,-21,79), 'snake': (-25,-40,83), 'dragon': (-25,-40,86),
+                'golem': (-7,-35,80), 'fish': (-38,-16,77), 'bat': (-4,-9,80),
+            }.get(self.kind, (-19,-18,83))
+            crop = tuple(round((v+220)*sheet.width/440) for v in (x-r,y-r,x+r,y+r))
+            face = sheet.crop(crop).resize((200,200),Image.Resampling.LANCZOS)
+            face.save(ROOT/'assets'/'creatures'/'boss-portraits'/(self.id+'.webp'),lossless=True,method=5)
+        return joints
 
 
 if __name__=='__main__':
+    rigs_only = '--rigs-only' in sys.argv
+    pivots = []
     data = subprocess.check_output([
         'node','--input-type=module','-e',
         'import {MONSOON_BOSSES,MONSOON_MONSTERS} from "./src/data/monsoonHunts.js";'
         'console.log(JSON.stringify([MONSOON_MONSTERS,MONSOON_BOSSES]))'
     ],cwd=ROOT)
     for boss, roster in enumerate(json.loads(data)):
+        if rigs_only and not boss:
+            continue
         variants = {}
         for monster in roster:
             shape = monster['shape']
             k = variants.get(shape, 5 if boss else 0)
-            Paint(monster,bool(boss),k).render()
+            painter = Paint(monster,bool(boss),k)
+            joints = painter.render(rigs_only)
+            if boss:
+                pivots.append(f'  {painter.id}: {json.dumps(joints)},\n')
             variants[shape] = k + 1
+    (ROOT/'src'/'render'/'monsoonRigs.js').write_text(
+        '// Generated by tools/art/monsoon-hunts.py. Joint coordinates in back-to-front paint order.\n'
+        'export const MONSOON_PIVOTS = {\n'+''.join(pivots)+'};\n')
 

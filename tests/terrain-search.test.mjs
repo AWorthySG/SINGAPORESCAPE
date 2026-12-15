@@ -1,8 +1,11 @@
+import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OBJECTS } from '../src/data/objects.js';
 import { NPCS } from '../src/data/npcs.js';
-import { createTerrainSearch, mapTravelWarning } from '../src/ui/terrainmap.js';
+import { Game } from '../src/game/game.js';
+import { bestSpotsFor } from '../src/game/skillguide.js';
+import { createTerrainSearch, mapTrainingTarget, mapTravelWarning } from '../src/ui/terrainmap.js';
 
 const node = (objId, x, y = 0) => ({ objId, x, y, def: OBJECTS[objId] });
 function mapGame(objects) {
@@ -108,4 +111,21 @@ test('search keeps crossing destinations, station actions and district warnings 
   assert.ok(find('changi coast').some(({ marker }) => marker.label === 'Changi Coast'));
   const [workshop] = find('wilderness smithing');
   assert.equal(mapTravelWarning(game, workshop.marker), 'Wilderness');
+});
+
+test('Find training previews a real spawn in the recommended region without starting travel', () => {
+  const game = new Game();
+  game.travelToTile = () => assert.fail('the player must choose to travel');
+  for (const level of [1, 35, 450, 4000]) {
+    game.fightLevel = () => level;
+    const target = mapTrainingTarget(game);
+    const [spot] = bestSpotsFor(game, level, 1);
+    assert.ok(target, `training target for level ${level}`);
+    const { x, y } = target;
+    const region = game.world.zoneAt(x, y);
+    assert.equal(target.label, spot.region);
+    assert.equal(region.name, spot.region);
+    assert.ok(!region.wilderness && !game.world.isBlocked(x, y));
+    assert.ok(game.npcs.some(n => n.spawnX === x && n.spawnY === y && !n.def.boss && spot.near.includes(n.npcId)));
+  }
 });

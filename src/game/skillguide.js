@@ -44,7 +44,8 @@ import { COOKING, GEM_TABLE, gemChance, HERB_FORAGE, FISH_TOOL_NAME, TREE_LOGS_M
 import { fireSpecialtyRate, specialtyRate } from './lifespecialties.js';
 import { XP_RATE } from '../config.js';
 import { resourceXpMult } from './skillset.js';
-import { CODEX_IDS, bossBonusDrops, championGearDrops, championClassEquipmentDrops, classEquipmentDrops, dropChances, codexHabitats } from './codex.js';
+import { CODEX_IDS, bossBonusDrops, championGearDrops, championClassEquipmentDrops, classEquipmentDrops, dropChances } from './codex.js';
+import { trainingBand } from '../data/trainingBands.js';
 import { DIVE_SPOT_BY_ID, PEARL_GRADES } from '../data/diving.js';
 import { DIG_SITE_BY_ID, RELIC_CHANCE, restoreRecipes } from '../data/archaeology.js';
 import { ORCHIDS, HYBRIDS, ORCHID_BY_ID, ORCHID_BY_ITEM, CROSS_SEEDLINGS, POT_SHARE } from '../data/orchids.js';
@@ -650,13 +651,36 @@ export function nearestObject(game, objIds = []) {
 
 // ---------------- Items: where from, what for ----------------
 
-let _drops = null, _dropsPart = null;
+// One table per species and home, regardless of how many copies spawn there.
+// Bosses keep the same loot in every lair. Without a map, use the catalogue.
+function* encounters(game) {
+  for (const npcId of CODEX_IDS) {
+    const base = getNpc(npcId);
+    if (!game?.regionalMonsters || base.boss || base.fixed) yield [npcId, base];
+    else for (const [region, kinds] of game.regionalMonsters) {
+      const def = kinds.get(npcId);
+      if (def) yield [npcId, def, region];
+    }
+  }
+}
+
+// A fresh placement map (including a change of layout) gets its own index.
+const dropIndexes = new WeakMap();
+function dropsFor(game) {
+  const world = game?.regionalMonsters || CODEX_IDS;
+  if (!dropIndexes.has(world)) dropIndexes.set(world, {
+    map: new Map(), conversions: new Map(), harmless: new Map(), pending: encounters(game),
+  });
+  return dropIndexes.get(world);
+}
+
 /** One monster's drops into the index being built (`map`: id -> sources). */
-function addDrops(map, npcId) {
-  const def = getNpc(npcId);
+function addDrops({ map, harmless }, npcId, def, region) {
+  if (isHarmless({ def })) harmless.set(def.family, Math.max(harmless.get(def.family) || 0, def.level));
   for (const d of [...dropChances(def), ...bossBonusDrops(npcId, def), ...championGearDrops(def), ...(def.boss ? classEquipmentDrops(npcId) : championClassEquipmentDrops(def))]) {
     if (!map.has(d.id)) map.set(d.id, []);
     const source = { npcId, name: def.name, level: def.level, chance: d.chance, boss: !!def.boss, min: d.min, max: d.max };
+    if (region) source.region = region;
     if (d.style) source.championStyle = d.style;
     if (d.champion) source.champion = true;
     if (d.signature) source.signature = true;
@@ -672,16 +696,11 @@ function addDrops(map, npcId) {
     }
   }
 }
-/** Monster drops by item: Map id -> [{ npcId, name, level, chance, boss, min, max }], likeliest first. */
-function dropIndex() {
-  if (_drops) return _drops;
-  // Carry on from wherever warmDropIndex got to, in the same monster order,
-  // so the index comes out the same however it was built.
-  const part = _dropsPart ||= { map: new Map(), next: 0 };
-  while (part.next < CODEX_IDS.length) addDrops(part.map, CODEX_IDS[part.next++]);
-  for (const list of part.map.values()) list.sort((a, b) => b.chance - a.chance || a.level - b.level);
-  _dropsPart = null;
-  return (_drops = part.map);
+/** Finish any work left by idle warmup when the player opens the first page. */
+function dropIndex(game) {
+  const index = dropsFor(game);
+  if (index.pending) warmDropIndex(() => true, game);
+  return index;
 }
 
 /** Build the drop index a few monsters at a time, ahead of the first window
@@ -689,15 +708,19 @@ function dropIndex() {
  *  every monster's table at once froze a slow phone for about two seconds on
  *  the first Encyclopedia opening. `more()` says whether to do another
  *  monster; at least one is done per call. True once the index is complete. */
-export function warmDropIndex(more = () => false) {
-  if (_drops) return true;
-  const part = _dropsPart ||= { map: new Map(), next: 0 };
-  while (part.next < CODEX_IDS.length) {
-    addDrops(part.map, CODEX_IDS[part.next++]);
-    if (!more()) break;
+export function warmDropIndex(more = () => false, game) {
+  const index = dropsFor(game);
+  while (index.pending) {
+    const { done, value } = index.pending.next();
+    if (done) {
+      for (const list of index.map.values()) list.sort((a, b) => b.chance - a.chance || a.level - b.level);
+      index.pending = null;
+    } else {
+      addDrops(index, ...value);
+      if (!more()) return false;
+    }
   }
-  if (part.next >= CODEX_IDS.length) dropIndex();
-  return !!_drops;
+  return true;
 }
 
 let _bossClassGear = null;
@@ -728,14 +751,14 @@ function bossClassGear() {
 
 // Some levels have no boss to roll a class's gear. A monster can still drop
 // it through the same class substitution that Game.rollDrops applies.
-const conversionSources = new Map();
-function classConversionSources(id, { family, weaponType }) {
+function classConversionSources(id, { family, weaponType }, game) {
+  const { map, conversions: conversionSources } = dropIndex(game);
   if (conversionSources.has(id)) return conversionSources.get(id);
   const classes = CLASSES.filter((cls) => weaponType ? cls.weapon === weaponType : ARMOUR_FAMILY[cls.id] === family);
   if (!classes.length) return [];
   const required = equipmentPower(id);
   const matches = new Map();
-  for (const [base, drops] of dropIndex()) {
+  for (const [base, drops] of map) {
     const eq = ITEMS[base]?.equip;
     if (!eq || base === id || equipmentPower(base) < required) continue;
     let eligible = classes;
@@ -745,11 +768,12 @@ function classConversionSources(id, { family, weaponType }) {
       if (!eligible.length) continue;
     } else if (!eq.family || eq.family === family || equivalentArmour(base, family) !== id) continue;
     const classIds = eligible.map((cls) => cls.id);
-    for (const { npcId, name, level } of drops) {
+    for (const { npcId, name, level, region } of drops) {
       // Only ordinary table rolls convert. Named rewards are awarded separately.
-      if (matches.has(npcId) || minimumDropLevel(id, getNpc(npcId).boss) > level
-        || !getNpc(npcId).dropTable?.some((d) => d.id === base)) continue;
-      matches.set(npcId, { kind: 'matchedGear', npcId, name, level, classIds, convertedFrom: base });
+      const def = region ? game.regionalMonsters.get(region).get(npcId) : getNpc(npcId);
+      if (matches.has(def) || minimumDropLevel(id, def.boss) > level
+        || !def.dropTable?.some((d) => d.id === base)) continue;
+      matches.set(def, { kind: 'matchedGear', npcId, name, level, classIds, convertedFrom: base, ...(region && { region }) });
     }
   }
   const sources = [...matches.values()].sort((a, b) => a.level - b.level);
@@ -792,8 +816,8 @@ function sourceIndex() {
   });
 }
 
-export function itemSources(id) {
-  const out = [], index = sourceIndex();
+export function itemSources(id, game) {
+  const out = [], index = sourceIndex(), drops = dropIndex(game);
   for (const [s, g] of index.nodes.get(id) || []) {
     out.push({ kind: 'node', source: s, chance: g.chance, min: g.min || 1, max: g.max || 1, rare: !!g.rare,
       ...(s.water ? { fish: g } : {}) });
@@ -803,7 +827,7 @@ export function itemSources(id) {
   if (!_recipes) allRecipes();
   for (const r of madeBy.get(id) || []) out.push({ kind: 'recipe', recipe: r });
   for (const p of index.patterns.get(id) || []) out.push({ kind: 'textileOrder', name: p.name, level: p.level });
-  for (const d of dropIndex().get(id) || []) out.push({ kind: 'drop', ...d });
+  for (const d of drops.map.get(id) || []) out.push({ kind: 'drop', ...d });
   const rare = index.rare.get(id);
   if (rare) {
     const chance = combatDropChance(share(RARE_DROP_TABLE, rare), id);
@@ -820,10 +844,7 @@ export function itemSources(id) {
   const cull = index.cull.get(id) || [];
   if (cull.length) {
     const minLevel = minimumDropLevel(id);
-    const from = cull.filter(key => minLevel <= 1 || CODEX_IDS.some(npcId => {
-      const def = getNpc(npcId);
-      return def.level >= minLevel && isHarmless({ def }) && def.family === key;
-    }));
+    const from = cull.filter(key => minLevel <= 1 || drops.harmless.get(key) >= minLevel);
     if (from.length) out.push({ kind: 'cull', from, minLevel });
   }
   const tok = index.token.get(id);
@@ -916,7 +937,7 @@ export function itemOtherUses(id) {
 /** The whole entry for one item: { id, name, cat, sources, recipes (it goes
  *  into), then (what those products go on to make, one step further), other,
  *  noUse (true when nothing but selling or the shrine wants it). */
-export function itemEntry(id) {
+export function itemEntry(id, game) {
   // Shared ingredients already list the standard recipe. Show the variant
   // on the find itself, so e.g. a vial doesn't list every pollen type.
   const recipes = recipesUsing(id).filter((r) => !r.fieldFind || r.fieldFind === id);
@@ -927,7 +948,7 @@ export function itemEntry(id) {
     then.push({ via: r.output.id, makes: [...new Set(next)] });
   }
   const other = itemOtherUses(id);
-  const sources = itemSources(id);
+  const sources = itemSources(id, game);
   // Add ways to get gear to the entry without changing the Discovery checklist.
   for (const q of QUESTS) {
     if (q.classGearId === id || q.payout?.items?.some(([item]) => item === id)) {
@@ -939,7 +960,7 @@ export function itemEntry(id) {
     const boss = bossClassGear().get(id) || [];
     if (!sources.length && (equip.family || equip.weaponType)) {
       const direct = new Set(boss.map((s) => s.npcId));
-      sources.push(...boss, ...classConversionSources(id, equip).filter((s) => !direct.has(s.npcId)));
+      sources.push(...boss, ...classConversionSources(id, equip, game).filter((s) => !direct.has(s.npcId)));
     } else sources.push(...boss);
   }
   return { id, name: name(id), cat: resourceCat(id), sources, recipes, then, other,
@@ -1017,35 +1038,47 @@ export function gearTiers(skill) {
   }
   return [...by].sort((a, b) => a[0] - b[0]).map(([level, ids]) => ({ level, ids: ids.sort((a, b) => name(a).localeCompare(name(b))) }));
 }
-/** Where to fight: each region with its monsters' level range (bosses left
- *  out), from where the world placed them. [{ region, lo, hi, ids }] by lo. */
+// Home populations don't change on each death or champion roll. Build the
+// guide once per world and use the same strength for map and travel choices.
+const trainingByWorld = new WeakMap();
 export function trainingSpots(game) {
-  const hab = codexHabitats(game);
-  const by = new Map();
-  for (const [id, zs] of hab) {
-    const d = getNpc(id);
-    if (d.boss || !d.attackable) continue;
-    for (const z of zs) {
-      if (!by.has(z)) by.set(z, { region: z, lo: Infinity, hi: 0, ids: [] });
-      const e = by.get(z);
-      e.lo = Math.min(e.lo, d.level); e.hi = Math.max(e.hi, d.level); e.ids.push(id);
-    }
+  const profiles = game?.regionalMonsters;
+  if (!profiles) return [];
+  if (trainingByWorld.has(profiles)) return trainingByWorld.get(profiles);
+  const spots = [];
+  for (const z of game.world.zones) {
+    const defs = profiles.get(z.name);
+    if (!defs?.size) continue;
+    const ids = [...defs.keys()].sort((a, b) => defs.get(a).level - defs.get(b).level);
+    const quartile = f => defs.get(ids[Math.round((ids.length - 1) * f)]).level;
+    spots.push({ region: z.name, ...trainingBand(z), wild: !!z.wilderness, ids,
+      p25: quartile(.25), p75: quartile(.75) });
   }
-  // Most regions hold a few strays far from their usual band, so the middle
-  // half of their monsters' levels (p25-p75) says more than the extremes.
-  for (const e of by.values()) {
-    e.ids.sort((a, b) => getNpc(a).level - getNpc(b).level);
-    const lv = e.ids.map((id) => getNpc(id).level);
-    e.p25 = lv[Math.floor((lv.length - 1) * 0.25)]; e.p75 = lv[Math.ceil((lv.length - 1) * 0.75)];
-  }
-  return [...by.values()].sort((a, b) => a.p25 - b.p25 || a.p75 - b.p75);
+  spots.sort((a, b) => a.lo - b.lo);
+  trainingByWorld.set(profiles, spots);
+  return spots;
 }
-/** The regions with the most monsters a fighter of this combat level can take
- *  on well (from a little under to a little over it), best first. */
+
+// Stay in the current district while its packs are still worth fighting.
+// Between districts, continue at the top of the previous one. Never send
+// players into the Wilderness or beyond auto battle's upper limit.
 export function bestSpotsFor(game, level, n = 5) {
-  const near = (id) => { const l = getNpc(id).level; return l >= level - 8 && l <= level + 8; };
-  return trainingSpots(game).map((s) => ({ ...s, near: s.ids.filter(near) }))
-    .filter((s) => s.near.length).sort((a, b) => b.near.length - a.near.length).slice(0, n);
+  const spots = trainingSpots(game).filter(s => !s.wild && s.lo <= level);
+  if (!spots.length) return [];
+  const here = game.world.zoneAt(game.player.x, game.player.y)?.name;
+  const lo = Math.min(Math.floor(level * .75), Math.floor(spots.at(-1).hi * .85));
+  const hi = level + Math.min(20, Math.floor(level / 4));
+  const out = [];
+  for (const s of spots.reverse()) {
+    if (s.hi < lo) continue;
+    const defs = game.regionalMonsters.get(s.region);
+    const near = s.ids.filter(id => defs.get(id).level >= lo && defs.get(id).level <= hi);
+    if (!near.length) continue;
+    const spot = { ...s, near };
+    if (here === s.region) out.unshift(spot);
+    else out.push(spot);
+  }
+  return out.slice(0, n);
 }
 /** The extra lists a fighting skill's guide shows: spells, prayers, Slayer tasks and rewards, food. */
 export function combatExtras(skill, cls = undefined) {

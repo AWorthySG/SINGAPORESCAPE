@@ -111,7 +111,7 @@ test('discovery categories add up, and a finished one pays its reward once', () 
   assert.equal(lore.total, LORE.length);
   assert.equal(lore.seen, 0);
   const items = cats.filter((c) => c.group === 'Items').reduce((s, c) => s + c.total, 0);
-  assert.equal(items, obtainableItems().length, 'every obtainable item is on exactly one shelf');
+  assert.equal(items, obtainableItems(g).length, 'every obtainable item is on exactly one shelf');
   const tot = discoveryTotals(g);
   assert.ok(tot.total > 1000 && tot.seen > 0);
   // Not finished: nothing to claim.

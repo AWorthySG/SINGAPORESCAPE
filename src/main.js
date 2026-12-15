@@ -304,7 +304,7 @@ title.attach(game);
 warmLevelNews();
 globalThis.requestIdleCallback?.(() => ui._minimapTerrain(), { timeout: 5000 });
 // ...and the Encyclopedia's drop and item lists, a little per idle moment (discovery.js).
-warmDiscovery();
+warmDiscovery(undefined, game);
 // Painted effects load when their scene first uses them.
 // The boss effects (ground warnings, cast glows: ~2 MB) wait for a boss to be
 // near or to make its entrance; the frame loop looks once a tick until then.

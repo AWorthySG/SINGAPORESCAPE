@@ -165,7 +165,7 @@ export function installTouchTargeting(game, ui, input, title) {
         more.onclick = () => {
           close();
           if (!playing()) return;
-          if (monster) ui.openBestiary(ref.npcId);
+          if (monster) ui.openBestiary(ref.npcId, ref.def.zone);
           else if (game.selectTouchTarget(first)) ui.openFishingTackle(ref);
         };
         sheet.append(more);

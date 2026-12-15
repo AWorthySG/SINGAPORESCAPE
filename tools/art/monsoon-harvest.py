@@ -76,7 +76,7 @@ def save(s, dest, size=160):
     img.thumbnail((size-6, size-6), Image.Resampling.LANCZOS)
     out = Image.new('RGBA',(size,size))
     out.paste(img, ((size-img.width)//2,(size-img.height)//2))
-    out.save(Path('assets') / dest, quality=94, method=5)
+    out.save(Path('assets') / dest, lossless=dest.startswith('world/'), quality=94, method=5)
     defs.clear()
 
 
@@ -920,4 +920,4 @@ if __name__ == '__main__':
             save(draw(index),f'icons/item-{group[slot]}.webp')
         for n in range(2):
             obj = patches[index*2+n]['objId']
-            save(patch(index,bool(n)),f'world/obj-{obj}.webp',200)
+            save(patch(index,bool(n)),f'world/obj-{obj}.webp',360)

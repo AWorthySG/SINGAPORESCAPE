@@ -304,28 +304,15 @@ test('the first pack upgrade is the first of the whole list, found without weigh
   assert.ok(most >= 3, `packs with several upgrades in them were tried (${most})`);
 });
 
-test('the fight suggestion is the same with the level band tested first', () => {
+test('the fight suggestion uses a live local pack from the map guide', () => {
   const g = freshGame();
-  // The way it was worked out before.
-  const before = (game) => {
-    const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-    const cl = game.fightLevel(), p = game.playerTile(), lo = Math.max(1, cl - 8), hi = cl + 3;
-    let best = null;
-    for (const n of game.npcs) {
-      if (!n.alive || !n.attackable || n.temporary || n.def.boss || n.def.fixed || n.champion) continue;
-      const l = n.def.level || 1;
-      if (l < lo || l > hi) continue;
-      if (game.world.zoneAt(n.x, n.y)?.wilderness) continue;
-      if (!best || l > best.l + 2 || (Math.abs(l - best.l) <= 2 && dist(n, p) < dist(best.n, p))) best = { n, l };
-    }
-    return best ? best.n : null;
-  };
-  let found = 0;
   for (const xp of [0, 3000, 40000, 400000, 4e6, 4e9]) {
     for (const s of ['attack', 'strength', 'defence', 'hitpoints']) g.skills.xp[s] = xp;
-    const want = before(g);
-    if (want) found++;
-    assert.equal(fightTarget(g), want, `at ${xp} xp`);
+    const n = fightTarget(g);
+    assert.ok(n?.alive && !n.champion && !n.def.boss && !n.temporary && !n.ally, `at ${xp} xp`);
+    const z = g.world.zoneAt(n.spawnX, n.spawnY);
+    assert.ok(z && !z.wilderness);
+    assert.equal(n.def.level, g.regionalMonsters.get(z.name).get(n.npcId).level);
+    assert.ok(n.def.level <= g.fightLevel() + 20);
   }
-  assert.ok(found >= 3, 'monsters were found at several levels');
 });

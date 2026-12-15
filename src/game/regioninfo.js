@@ -4,6 +4,8 @@
 // placed objects and NPCs), so the pages always match the map. Kept free of
 // the DOM (src/ui/regionui.js draws it, with a small map).
 import { getNpc } from '../data/npcs.js';
+import { trainingBand } from '../data/trainingBands.js';
+import { regionalMonster } from './regionalLevels.js';
 import { STATIONS } from '../data/transport.js';
 import { REGION_LINES, REGION_GIVERS } from '../data/regionQuests.js';
 import { codexHabitats } from './codex.js';
@@ -13,17 +15,12 @@ import { repPoints, rankFor, repProgress, REP_REGIONS } from './reputation.js';
 const GROUP = (z) => (z.settlement ? 'Towns' : z.far ? 'Far regions' : z.lo ? 'Open world' : 'The old island');
 
 /** Every region in the world's order: [{ name, zone, band, group, visited, lo, hi }].
- *  The band is the middle 80% of its monsters' levels (a few strays wander far
- *  from the usual band). Worked out once per game: spawns never move. */
+ *  Use the same range as the map. Bosses have their own levels. */
 export function regionList(game) {
   if (!game?._regionList) {
-    const hab = codexHabitats(game);
     const list = (game?.world?.zones || []).filter((z) => !z.instance).map((z) => {
-      const lv = [];
-      for (const [id, zs] of hab) if (zs.includes(z.name) && !getNpc(id).boss) lv.push(getNpc(id).level);
-      lv.sort((a, b) => a - b);
-      const lo = lv.length ? lv[Math.floor((lv.length - 1) * 0.1)] : 0, hi = lv.length ? lv[Math.ceil((lv.length - 1) * 0.9)] : 0;
-      return { name: z.name, zone: z, group: GROUP(z), lo, hi, band: lv.length ? (lo === hi ? `${lo}` : `${lo}–${hi}`) : '' };
+      const band = trainingBand(z);
+      return { name: z.name, zone: z, group: GROUP(z), lo: band?.lo || 0, hi: band?.hi || 0, band: band?.label || '' };
     });
     if (!game) return list.map((r) => ({ ...r, visited: false }));
     game._regionList = list;
@@ -42,7 +39,8 @@ export function regionInfo(game, name) {
   if (!r) return null;
   const z = r.zone, w = game.world;
   const hab = codexHabitats(game);
-  const ids = [...hab].filter(([, zs]) => zs.includes(name)).map(([id]) => id).sort((a, b) => getNpc(a).level - getNpc(b).level);
+  const ids = [...hab].filter(([, zs]) => zs.includes(name)).map(([id]) => id)
+    .sort((a, b) => regionalMonster(game, a, name).level - regionalMonster(game, b, name).level);
   // The first matching rectangle wins (zoneAt), so a tile in an overlapping corner belongs to the earlier region.
   const here = (x, y) => w?.zoneAt?.(x, y)?.name === name;
   const zones = (w?.resourceZones || []).filter((rz) => here(rz.cx, rz.cy))

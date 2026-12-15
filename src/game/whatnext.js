@@ -25,7 +25,7 @@ import { meetsReq } from './gear.js';
 import { gearMarker } from './gearmark.js';
 import { planWears, wouldWear } from './bestpick.js';
 import { edgeOpen } from '../engine/pathfinding.js';
-import { gatherSources } from './skillguide.js';
+import { gatherSources, bestSpotsFor } from './skillguide.js';
 import { zoneLevel } from '../data/world.js';
 import { OBJECTS } from '../data/objects.js';
 import { fishingPool, siteLevel, TACKLE, weightedFishXp } from '../data/fishingWaters.js';
@@ -501,23 +501,25 @@ export function nearUnlock(game, skill) {
   return next && next.level - lvl <= NEAR_UNLOCK ? { src: next, gap: next.level - lvl } : null;
 }
 
-/** Monsters to fight at your level: the nearest one a little under to a little
- *  over it that auto battle would take on, outside the Wilderness. */
+/** Pick a live target in the district recommended by the map and guide.
+ *  Fall back to the next suitable district if the entire pack is down. */
 export function fightTarget(game) {
-  const cl = game.fightLevel();
-  const p = game.playerTile();
-  const lo = Math.max(1, cl - 8), hi = cl + 3;
-  let best = null;
+  const cl = game.fightLevel(), p = game.playerTile();
+  const spots = bestSpotsFor(game, cl);
+  const regions = new Map(spots.map((s, index) => [s.region, { index, ids: new Set(s.near) }]));
+  let best = null, priority = Infinity, distance = Infinity;
   for (const n of game.npcs) {
-    // The level band first: the cheapest test, and most of the world's ten thousand fail it.
-    const l = n.def.level || 1;
-    if (l < lo || l > hi) continue;
-    if (!n.alive || !n.attackable || n.temporary || n.def.boss || n.def.fixed || n.champion) continue;
-    if (game.world.zoneAt(n.x, n.y)?.wilderness) continue;
-    // Prefer the strongest of the band (better XP), then the nearest.
-    if (!best || l > best.l + 2 || (Math.abs(l - best.l) <= 2 && dist(n, p) < dist(best.n, p))) best = { n, l };
+    const spot = regions.get(n._homeProfile?.zone);
+    if (!spot || spot.index > priority || !spot.ids.has(n.npcId)) continue;
+    if (!n.alive || !n.attackable || n.temporary || n.def.boss || n.def.fixed || n.champion || n.ally) continue;
+    const d = dist(n, p);
+    if (spot.index < priority || d < distance) {
+      best = n;
+      priority = spot.index;
+      distance = d;
+    }
   }
-  return best ? best.n : null;
+  return best;
 }
 
 /** Up to MAX_GOALS goals: [{ key, kind, icon, title, text, go }].

@@ -3,12 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS } from '../src/data/items.js';
 import { canWear } from '../src/data/classes.js';
+import { CRAFT } from '../src/data/crafting.js';
+import { fieldGearId } from '../src/data/fieldMaterials.js';
+import { MONSOON_GEAR, MONSOON_TACKLE } from '../src/data/monsoonGear.js';
 import { Game } from '../src/game/game.js';
 import { itemKind } from '../src/game/encyclopedia.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
 import { captureLoadout, inspectLoadout } from '../src/game/loadouts.js';
 import { loadGame, saveGame } from '../src/game/save.js';
 import { itemSources } from '../src/game/skillguide.js';
+import { itemArtSrc } from '../src/render/icons.js';
 
 const fresh = (classId) => {
   const game = new Game({ wildTrees: false });
@@ -20,7 +24,7 @@ const equip = (game, id) => game.equipItem(game.inventory.slots.findIndex((s) =>
 
 test('each quiver tier has a Fisher-only tackle box with an acquisition recipe', () => {
   const ids = Object.keys(ITEMS).filter((id) => id.endsWith('_quiver'));
-  assert.equal(ids.length, 19);
+  assert.equal(ids.length, 23);
   for (const quiver of ids) {
     const id = quiver.replace('_quiver', '_tackle_box');
     const item = ITEMS[id];
@@ -31,6 +35,26 @@ test('each quiver tier has a Fisher-only tackle box with an acquisition recipe',
     assert.equal(canWear(null, id), false);
     assert.equal(canWear('fisher', quiver), false);
     assert.ok(itemSources(id).some((source) => source.kind === 'recipe'), `${item.name} is obtainable`);
+  }
+});
+
+test('Fishers can make each Monsoon box directly and rework it with the matching quiver bonuses', () => {
+  const boxes = Object.keys(MONSOON_TACKLE);
+  assert.equal(boxes.length, 4);
+  for (const id of boxes) {
+    const quiver = id.replace(/_tackle_box$/, '_quiver');
+    assert.ok(MONSOON_GEAR[quiver] && !MONSOON_GEAR[id]);
+    const recipe = CRAFT.find(r => r.result === id);
+    assert.equal(recipe.level, CRAFT.find(r => r.result === quiver).level);
+    assert.ok(recipe.upgrade && recipe.tool === 'chisel' && recipe.xp > 0);
+    assert.ok(recipe.inputs.some(i => i.id === 'barbed_hooks' && i.qty === 10));
+    assert.ok(recipe.inputs.some(i => i.id === 'relic_' + ITEMS[id].monsoonBoss && i.qty === 1));
+    assert.ok(recipe.inputs.every(i => ITEMS[i.id] && !ITEMS[i.id].equip && i.qty > 0));
+    for (const [box, match] of [[id, quiver], [fieldGearId(id), fieldGearId(quiver)]]) {
+      assert.deepEqual(ITEMS[box].equip, { ...ITEMS[match].equip, classId: 'fisher', tackleBox: true });
+      assert.ok(canWear('fisher', box) && !canWear('ranger', box));
+      assert.equal(itemArtSrc(box).split('?')[0], `assets/icons/item-${box}.webp`);
+    }
   }
 });
 

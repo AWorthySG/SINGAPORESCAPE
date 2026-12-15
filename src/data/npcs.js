@@ -168,11 +168,16 @@ function runesFor(level) {
   return out;
 }
 
+// Keep authored additions apart from the common supply rolls, so a pack
+// in another district can draw the same specialties at its local tier.
+const suppliesLength = new Map(), specialties = new Map();
 function makeMob(id, name, sprite, color, level, zone, aggro, family) {
+  const dropTable = dropsFor(level, family);
+  suppliesLength.set(id, dropTable.length);
   return { name, level, attackable: true, sprite, color, zone, family, ...statsFor(level),
     aggressive: aggro, aggroRange: aggro ? 4 : 0, respawn: Math.min(18, Math.max(10, Math.round(10 + level / 40))), wander: 4,   // 6-11s, so high-level areas refill as fast as low ones
     examine: `${AOrAn(name.toLowerCase())} (level ${level}).`,
-    alwaysDrop: [{ id: boneForTier(level) }], dropTable: dropsFor(level, family) };   // better bones from stronger bands (see bones.js)
+    alwaysDrop: [{ id: boneForTier(level) }], dropTable };   // better bones from stronger bands (see bones.js)
 }
 
 // Archetype bases (Singapore-flavoured). [name, sprite, color, baseLevel, zone, aggressive]
@@ -860,14 +865,19 @@ export const BOSS_TOP_LEVEL = 9999;
 fitBossRewards(ALL_BOSS_IDS, BOSS_DEFS, minimumDropLevel);
 // Use the same level cap as the equipment roll. Early encounters below the
 // first harvest tier keep their ordinary supplies.
-for (const m of MONSOON_MONSTERS) {
-  const mob = NPCS[m.id];
+for (const [id, count] of suppliesLength) {
+  const extra = NPCS[id]?.dropTable.slice(count);
+  if (extra?.length) specialties.set(id, extra);
+}
+suppliesLength.clear();
+function addHarvest(mob) {
   const limit = lootTier(mob.level);
   const harvest = MONSOON_COLLECTIONS.findLast(c => c.tier <= limit);
   if (harvest) mob.dropTable.push({ id: harvest[mob.groundMove.material], weight: 12, min: 1, max: 2 });
 }
 for (const d of Object.values(NPCS)) {
   if (!d.attackable || d.boss) continue;
+  if (d.monsoon) addHarvest(d);
   d.dropTable = monsterTable(d);
 }
 for (const [index, id] of ALL_BOSS_IDS.entries()) {
@@ -1005,6 +1015,40 @@ export const FIELD_BOSS_IDS = ALL_BOSS_IDS.filter(id => !NPCS[id].monsoon).map((
 ALL_MONSTER_IDS.push(...FIELD_MONSTER_IDS, ...MONSOON_MONSTERS.map(m => m.id));
 export { MONSTER_IDS, BOSS_IDS, EXTRA_MONSTER_IDS, EXTRA_BOSS_IDS, ALL_MONSTER_IDS, ALL_BOSS_IDS, MORE_MONSTER_IDS, MORE_BOSS_IDS };
 export { BESTIARY_MONSTER_IDS, BESTIARY_BOSS_IDS, STARTER_BOSS_IDS };
+
+// The same scaling as a native monster of this level. Rebuild from the
+// underlying tier: multiplying an adult's finished stats by a ratio would
+// give starter creatures adult toughness and apply HP compression twice.
+const fieldIndex = new Map(FIELD_MONSTER_IDS.map((id, i) => [id, i]));
+const localTables = new Map();
+export function monsterAtLevel(id, level, zone) {
+  const base = getNpc(id);
+  if (base.boss || !base.attackable) return base;
+  if (base.level === level && base.zone === zone) return base;
+  const parent = base.fieldParent || id, d = getNpc(parent);
+  const tier = level <= STRETCH_FROM ? level : Math.round(STRETCH_FROM + (level - STRETCH_FROM) ** (1 / 1.4));
+  const stats = statsFor(tier);
+  for (const k of ['maxHp', 'attack', 'strength', 'defence', 'maxHit']) {
+    stats[k] = Math.max(1, Math.round(stats[k] * level / tier));
+  }
+  const hpScale = hpScaleFor(level);
+  stats.maxHp = Math.ceil(Math.round(Math.round(stats.maxHp * monsterHpScale(level)) / hpScale) * ENCOUNTER_LIFE);
+  const def = { ...d, ...stats, hpScale, level, tierLevel: tier, zone,
+    respawn: Math.min(18, Math.round(10 + tier / 40)),
+    examine: d.examine.replace(/\(level \d+\)/, '(level ' + level + ')'),
+    alwaysDrop: [{ id: boneForTier(tier) }, ...d.alwaysDrop.slice(1)] };
+  // Many local species share a table. Only distinct family drops need
+  // separate copies of the full equipment ladder.
+  const key = level + ':' + (specialties.has(parent) || d.monsoon ? parent : TACKLE_DROPS[d.family] ? d.family : '');
+  if (!localTables.has(key)) {
+    def.dropTable = dropsFor(tier, d.family);
+    if (specialties.has(parent)) def.dropTable.push(...specialties.get(parent));
+    if (d.monsoon) addHarvest(def);
+    localTables.set(key, monsterTable(def));
+  }
+  def.dropTable = localTables.get(key);
+  return base.fieldParent ? fieldMonster(def, parent, fieldIndex.get(id)) : def;
+}
 
 export function getNpc(id) {
   const npc = NPCS[id];

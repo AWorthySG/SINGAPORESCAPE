@@ -210,8 +210,8 @@ function sourceObjectButtons(ids, label, { unlocked = true, tool } = {}) {
     + `<button type="button" class="wm-go cx-map" data-map="${objects}" data-label="${esc(label)}">Map</button></span>`;
 }
 
-function sourceNpcButtons(id, label, champion = false) {
-  const kind = champion ? ' data-champion="1"' : '';
+function sourceNpcButtons(id, label, champion = false, region) {
+  const kind = (champion ? ' data-champion="1"' : '') + (region ? ` data-region="${esc(region)}"` : '');
   return `<span class="sgx-btns"><button type="button" class="wm-go" data-npc="${esc(id)}" data-label="${esc(label)}"${kind}>Go</button>`
     + `<button type="button" class="wm-go cx-map" data-npcmap="${esc(id)}" data-label="${esc(label)}"${kind}>Map</button></span>`;
 }
@@ -530,17 +530,24 @@ export function combatGuideHTML(game, skill) {
     if (ex.rewards) html += `<div class="skill-group">Slayer point rewards</div>` + ex.rewards.map((r) => `<div class="sg-row"><span class="sg-text sgx-text"><span class="sgx-out">${itemBtn(r.id, r.qty > 1 ? `${formatNumber(r.qty)} × ` : '')}</span><span>${r.cost} Slayer points</span></span></div>`).join('');
   }
   if (skill === 'prayer') html += `<div class="skill-group">Bones</div>` + recipesFor('prayer').map((r) => recipeRowHTML(game, r)).join('');
-  const cl = game.skills.combatLevel?.() || lvl;
-  const pickFor = (ids) => ids.reduce((b, id) => (Math.abs(getNpc(id).level - cl) < Math.abs(getNpc(b).level - cl) ? id : b), ids[0]);
-  const spotRow = (s, ids, text) => {
-    const pick = pickFor(ids);
-    return `<div class="sg-row"><span class="sg-lvl">${s.p25}</span><span class="sg-text"><b>${esc(s.region)}</b><span>${text}, e.g. ${esc(getNpc(pick).name)} (${getNpc(pick).level})</span></span>`
+  const cl = game.fightLevel?.() || game.skills.combatLevel?.() || lvl;
+  const spotRow = (s, ids, note) => {
+    const defs = game.regionalMonsters.get(s.region);
+    const gap = id => Math.abs(defs.get(id).level - cl);
+    const pick = ids.reduce((a, b) => gap(b) < gap(a) ? b : a);
+    const d = defs.get(pick);
+    return `<div class="sg-row"><span class="sg-lvl">${s.lo}</span><span class="sg-text"><b>${esc(s.region)} · Lv ${s.label}</b><span>${note}${esc(d.name)} (Lv ${d.level})</span></span>`
       + `<span class="sgx-btns"><button type="button" class="wm-go" data-npc="${esc(pick)}" data-region="${esc(s.region)}">Go</button></span></div>`;
   };
-  const best = bestSpotsFor(game, cl);
-  if (best.length) html += `<div class="skill-group">Best places for your combat level (${cl})</div>` + best.map((s) => spotRow(s, s.near, `${s.near.length} kinds of monster near your level`)).join('');
+  const [best] = bestSpotsFor(game, cl, 1);
   const spots = trainingSpots(game);
-  if (spots.length) html += `<div class="skill-group">Every region <small>(most of its monsters' levels)</small></div>` + spots.map((s) => spotRow(s, s.ids, `Mostly level ${s.p25}-${s.p75} (${s.lo}-${s.hi} in all)`)).join('');
+  if (best) {
+    const next = spots.find(s => !s.wild && s.lo > best.hi);
+    html += `<div class="skill-group">Train at fight level ${cl}</div>` + spotRow(best, best.near, 'Try ');
+    if (next) html += spotRow(next, next.ids, 'Next up · ');
+  }
+  if (spots.length) html += '<div class="skill-group">All training regions <small>Boss levels vary</small></div>'
+    + spots.map(s => spotRow(s, s.ids, s.wild ? 'Wilderness · ' : '')).join('');
   return html;
 }
 
@@ -559,7 +566,7 @@ export function resourcesListHTML(game, st) {
 
 /** One item's page: where it comes from and what it goes into. */
 export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
-  const e = itemEntry(id);
+  const e = itemEntry(id, game);
   const it = getItem(id);
   const bag = game.inventory?.count?.(id) || 0, bank = game.bank?.count?.(id) || 0;
   const locked = it.equip?.combatLevel && game.skills && !meetsReq(id, game.skills).ok;
@@ -629,11 +636,11 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false } = {}) {
       + list.slice(0, shownN).map((d) => {
         const who = d.classIds?.includes(game.jobClass) ? 'your class' : d.classIds?.map((id) => CLASS_BY_ID[id].name).join(', ');
         const conversion = d.convertedFrom ? ` · converts from ${iname(d.convertedFrom)}` : '';
-        const where = (hab.get(d.npcId) || []).slice(0, 2).join(', ');
+        const where = d.region || (hab.get(d.npcId) || []).slice(0, 2).join(', ');
         const amount = d.max > 1 ? (d.min === d.max ? formatNumber(d.min) : `${formatNumber(d.min)}–${formatNumber(d.max)}`) : '';
         const chance = who ? '' : `<i>${amount ? `${amount} per pick · ` : ''}${describeChance(d.chance)}</i>`;
         return `<div class="sgx-drop"><span><b>${esc(d.name)}</b> <small>lvl ${formatNumber(d.level)}${where ? ` · ${esc(where)}` : ''}${who ? ` · for ${esc(who + conversion)}` : ''}</small></span>${chance}`
-          + sourceNpcButtons(d.npcId, d.name, !!(d.championStyle || d.champion)) + '</div>';
+          + sourceNpcButtons(d.npcId, d.name, !!(d.championStyle || d.champion), d.region) + '</div>';
       }).join('')
       + '</div>' + (list.length > shownN ? `<button type="button" class="cx-more" data-all="${key}">Show all ${formatNumber(list.length)}</button>` : '');
   };
@@ -729,7 +736,8 @@ export function handleItemSourceAction(ui, d, { trigger, showStatus, returnTask 
   } else if (d.map) map(nearestObject(game, d.map.split(',')), d.label || '');
   else if (d.npc || d.npcmap) {
     const id = d.npc || d.npcmap, championOnly = d.champion === '1';
-    const spot = nearestSpawn(game, id, { region: d.region, championOnly }) || nearestSpawn(game, id, { championOnly });
+    // The same species in another region may never drop this item.
+    const spot = nearestSpawn(game, id, { region: d.region, championOnly });
     const label = d.label || getNpc(id).name;
     if (d.npcmap) map(spot, label);
     else if (spot) travel(() => game.travelToTile(spot, { label }));

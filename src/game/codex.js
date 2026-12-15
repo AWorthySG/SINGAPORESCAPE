@@ -23,6 +23,7 @@ import { HIGH_TIERS } from '../data/aworthyEquipment.js';
 import { bossToolChances } from './bosstools.js';
 import { classUsesGuns, roundsForArrow } from './rounds.js';
 import { CHAMPION_HP_MULT, naturalSpawn, normalMonsterDef } from './npc.js';
+import { regionalMonster } from './regionalLevels.js';
 import { NORMAL_GEAR_SKIP, QUALITY, QUALITY_ORDER } from './loot.js';
 import { chebyshev } from '../core/utils.js';
 import { BOSS_MECHANICS, MECH_KINDS, mechanicHowTo } from '../data/bossMechanics.js';
@@ -118,7 +119,9 @@ export function codexHabitats(game) {
   const out = new Map();
   for (const id of CODEX_IDS) {
     const zs = hab.get(id);
-    out.set(id, zs && zs.size ? [...zs].sort() : [getNpc(id).zone].filter(Boolean));
+    // Default to the easiest home. Each species still has just one kill count.
+    out.set(id, zs?.size ? [...zs].sort((a, b) => regionalMonster(game, id, a).level
+      - regionalMonster(game, id, b).level || a.localeCompare(b)) : [getNpc(id).zone].filter(Boolean));
   }
   if (game) game._codexHabitat = out;
   return out;
@@ -145,37 +148,52 @@ export function codexProgress(game) {
   return { seen, total: CODEX_IDS.length, regions };
 }
 
-/** The ids the list shows for the given search, filters and sort. */
-let byName, byLevel;
-function orderedCreatures(sort) {
-  if (sort === 'kills') return CODEX_IDS;
-  const names = (a, b) => getNpc(a).name.localeCompare(getNpc(b).name);
-  if (sort === 'name') return byName ||= CODEX_IDS.slice().sort(names);
-  return byLevel ||= CODEX_IDS.slice().sort((a, b) => getNpc(a).level - getNpc(b).level || names(a, b));
+/** The first matching home drives the row, the entry, its loot and its Go.
+ *  A level filter can pick a stronger population even with All regions on. */
+export function codexRegion(game, id, f = {}) {
+  const homes = codexHabitats(game).get(id);
+  if (f.region && f.region !== 'all') return homes.includes(f.region) ? f.region : null;
+  const lo = Math.max(f.type === 'champion' ? 3 : 0, f.minLevel || 0);
+  return lo ? homes.find(z => regionalMonster(game, id, z).level >= lo) : homes[0];
 }
 
+/** The ids the list shows for the given search, filters and sort. */
+let byName;
+const byLevel = new WeakMap();
 export function codexList(game, f = {}) {
   const hab = codexHabitats(game);
   const term = (f.search || '').trim().toLowerCase();
   const lo = Number.isFinite(f.minLevel) ? f.minLevel : 0;
   const hi = Number.isFinite(f.maxLevel) ? f.maxLevel : Infinity;
-  const ids = orderedCreatures(f.sort).filter((id) => {
-    const d = getNpc(id), seen = isDiscovered(game, id);
+  // The usual level order is stable for this map. Only a filter that changes
+  // the selected habitat needs to sort the matching levels again.
+  byName ||= CODEX_IDS.slice().sort((a, b) => getNpc(a).name.localeCompare(getNpc(b).name));
+  const local = (f.region && f.region !== 'all') || lo > 0 || f.type === 'champion';
+  if (!local && f.sort !== 'name' && !byLevel.has(hab)) {
+    byLevel.set(hab, byName.slice().sort((a, b) => regionalMonster(game, a).level - regionalMonster(game, b).level));
+  }
+  const ordered = local || f.sort === 'name' ? byName : byLevel.get(hab);
+  const levels = local && f.sort !== 'name' ? new Map() : null;
+  const ids = ordered.filter((id) => {
+    const seen = isDiscovered(game, id);
+    if (f.disc === 'seen' && !seen) return false;
+    if (f.disc === 'unseen' && seen) return false;
+    const region = local && codexRegion(game, id, f);
+    if (local && !region) return false;
+    const d = regionalMonster(game, id, region || undefined);
     // An undiscovered creature's name is still searchable: the list shows it
     // as "???" but players often know what they are looking for.
     if (term && !d.name.toLowerCase().includes(term)) return false;
-    if (f.region && f.region !== 'all' && !hab.get(id).includes(f.region)) return false;
     if (d.level < lo || d.level > hi) return false;
     if (f.race && f.race !== 'all' && raceOf(d, id) !== f.race) return false;
     if (f.type === 'boss' && !d.boss) return false;
     if (f.type === 'normal' && d.boss) return false;
     if (f.type === 'champion' && !championCapable(d)) return false;
-    if (f.disc === 'seen' && !seen) return false;
-    if (f.disc === 'unseen' && seen) return false;
+    levels?.set(id, d.level);
     return true;
   });
-  // Only this order can change as the player fights.
-  if (f.sort === 'kills') ids.sort((a, b) => killsOf(game, b) - killsOf(game, a) || getNpc(a).level - getNpc(b).level);
+  if (levels) ids.sort((a, b) => levels.get(a) - levels.get(b));
+  if (f.sort === 'kills') ids.sort((a, b) => killsOf(game, b) - killsOf(game, a));
   return ids;
 }
 
@@ -298,8 +316,10 @@ function creatureDescription(d, id) {
 /** Everything the entry page shows about one creature. Matchups, stats and
  *  the boss's signature move are only filled in once it is discovered; so are
  *  an ordinary creature's drops, but a boss shows its drops from the start. */
-export function codexEntry(game, id) {
-  const d = getNpc(id);
+export function codexEntry(game, id, region) {
+  const zones = codexHabitats(game).get(id) || [];
+  if (!zones.includes(region)) region = zones[0];
+  const d = regionalMonster(game, id, region);
   const kills = killsOf(game, id), seen = kills > 0;
   const rid = raceOf(d, id), race = RACES[rid];
   const tier = armourTierOf(d);
@@ -307,7 +327,7 @@ export function codexEntry(game, id) {
   const e = {
     id, name: d.name, level: d.level, boss: !!d.boss, fieldParent: d.fieldParent, kills, discovered: seen,
     description: creatureDescription(d, id),
-    zones: codexHabitats(game).get(id) || [],
+    zones, region,
     race: { id: rid, name: race.name, icon: race.icon, desc: race.desc },
     championCapable: championCapable(d),
   };

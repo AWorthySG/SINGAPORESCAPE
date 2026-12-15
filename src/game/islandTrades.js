@@ -181,7 +181,15 @@ export function installMonsoonTrades({ world, npcs, reclaimSites }) {
     }
     return edge?.i ?? null;
   }
-  for (const { objId, skill, sites } of MONSOON_PATCHES) for (const [x, y] of sites) {
+  // The first garden search stays within 20 tiles and can miss a whole
+  // crop on crowded maps. Fill only the missing beds with the wider search
+  // here, keeping every existing gathering address and recorded route.
+  const beds = step.pick(() => {
+    const counts = {};
+    for (const o of world.objects) if (o.def.type === 'garden') counts[o.objId] = (counts[o.objId] || 0) + 1;
+    return counts;
+  });
+  for (const { objId, skill, sites } of [...BASE_GARDENS, ...MONSOON_PATCHES]) for (const [x, y] of sites.slice(beds?.[objId] || 0)) {
     const i = step.pick(() => findSite(OBJECTS[objId], x, y));
     if (i === null) continue;
     const obj = world.addObject(objId, i % width, Math.floor(i / width), { wasWalkable: true });

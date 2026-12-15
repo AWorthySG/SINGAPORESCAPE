@@ -15,6 +15,7 @@ import { openBossPractice } from './bosspracticeui.js';
 import { gearCompareButtonHTML, openGearComparison } from './gearcompareui.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { getNpc, rankOf } from '../data/npcs.js';
+import { regionalMonster } from '../game/regionalLevels.js';
 import { gearSignature, getItem, wearLevel } from '../data/items.js';
 import { RACES, raceOf } from '../data/races.js';
 import { formatNumber } from '../core/utils.js';
@@ -25,7 +26,7 @@ import { rankBadgeHTML } from '../render/rankart.js';
 import { cutoutPortrait, hasWhiteMatte, loadCutoutPortraits } from '../render/worldcutout.js';
 import {
   CODEX_IDS, TYPE_FILTERS, SORTS, CHAMPION_STYLE_NAME, codexList, codexEntry, codexProgress, codexRegions, codexHabitats,
-  isDiscovered, killsOf, championCapable, chanceText, dropPercent, nearestSpawn,
+  isDiscovered, killsOf, championCapable, chanceText, dropPercent, nearestSpawn, codexRegion,
 } from '../game/codex.js';
 import { masteryProgress, masterySummary, earnedTitles, setTitle, MASTERY_TIERS, RACE_MASTERY_CAP, raceMastery } from '../game/culling.js';
 import { codexSwitchHTML, renderCompendium, defaultCompendiumState } from './compendiumui.js';
@@ -113,10 +114,11 @@ function masteryHeadHTML(game) {
 }
 
 /** One row of the list. */
-export function codexRowHTML(game, id, deferArt = false) {
-  const d = getNpc(id), seen = isDiscovered(game, id), k = killsOf(game, id);
+export function codexRowHTML(game, id, deferArt = false, filters) {
+  const region = codexRegion(game, id, filters);
+  const d = regionalMonster(game, id, region), seen = isDiscovered(game, id), k = killsOf(game, id);
   const zones = codexHabitats(game).get(id) || [];
-  const where = zones.length > 2 ? `${esc(zones[0])} +${zones.length - 1} more` : zones.map(esc).join(', ');
+  const where = esc(region) + (zones.length > 1 ? ` +${zones.length - 1} more` : '');
   const tags = (d.boss ? '<span class="cx-tag boss">Boss</span>' : '') +
     (seen && championCapable(d) ? '<span class="cx-tag champ" title="Can turn up as a champion">★</span>' : '') +
     (seen ? tierBadge(masteryProgress(game, id).tier) : '');
@@ -131,11 +133,11 @@ const resultCount = (n) => n === CODEX_IDS.length ? `All ${formatNumber(n)} crea
 const moreLabel = n => n ? `Show ${Math.min(PAGE_SIZE, n)} more (${formatNumber(n)} left)` : '';
 
 /** Build just the requested rows, including the label for the next page. */
-export function codexListPage(game, ids, start = 0, size = PAGE_SIZE, deferArt = false) {
+export function codexListPage(game, ids, start = 0, size = PAGE_SIZE, deferArt = false, filters) {
   const page = ids.slice(start, start + size);
   const remaining = Math.max(0, ids.length - start - page.length);
   return {
-    html: page.map((id) => codexRowHTML(game, id, deferArt)).join(''),
+    html: page.map((id) => codexRowHTML(game, id, deferArt, filters)).join(''),
     more: moreLabel(remaining),
   };
 }
@@ -151,7 +153,7 @@ export function codexListHTML(game, st, ids = codexList(game, st), deferArt = fa
   }
   let html = `<div class="cx-count">${resultCount(ids.length)}</div>`;
   if (!ids.length) return html + '<div class="modal-hint">No creatures match these filters.</div>';
-  const page = codexListPage(game, ids, 0, Math.max(PAGE_SIZE, st.shown || PAGE_SIZE), deferArt);
+  const page = codexListPage(game, ids, 0, Math.max(PAGE_SIZE, st.shown || PAGE_SIZE), deferArt, st);
   html += `<div class="cx-list">${page.html}</div>`;
   if (page.more) html += `<button type="button" class="cx-more">${page.more}</button>`;
   return html;
@@ -181,11 +183,13 @@ const stat = (label, value, hint = '') => `<div class="cx-stat"${hint ? ` title=
 
 /** The entry page for one creature. Undiscovered: a silhouette, its level and
  *  where it lives, a boss's drops, and a hint to defeat one. */
-export function codexEntryHTML(game, id) {
-  const e = codexEntry(game, id);
-  const where = e.zones.length ? e.zones.map((z) => `<span class="cx-zone" role="button" tabindex="0" data-ency="region:${esc(z)}">${esc(z)}</span>`).join('') : '<span class="cx-zone">Unknown</span>';
-  const habitats = e.zones.map(districtArtwork).filter(Boolean);
-  const habitat = habitats.find((art) => art.scenery) || habitats[0];
+export function codexEntryHTML(game, id, region) {
+  const e = codexEntry(game, id, region);
+  const choose = e.zones.length > 1 ? '<select class="cx-select" data-habitat aria-label="Region and monster level">'
+    + e.zones.map(z => `<option value="${esc(z)}"${z === e.region ? ' selected' : ''}>Lvl ${formatNumber(regionalMonster(game, id, z).level)} · ${esc(z)}</option>`).join('')
+    + '</select>' : '';
+  const where = e.region ? `<span class="cx-zone" role="button" tabindex="0" data-ency="region:${esc(e.region)}">${choose ? 'View region' : esc(e.region)}</span>` : '<span class="cx-zone">Unknown</span>';
+  const habitat = districtArtwork(e.region);
   const palette = habitat ? ` style="--district-ink:${habitat.ink};--district-paper:${habitat.paper}"` : '';
   const scene = habitat?.scenery ? `<img class="cx-habitat-scene" src="${esc(habitat.scenery)}" alt="" loading="lazy" decoding="async">` : '';
   const head = `<div class="cx-entry-top cx-creature-entry${e.boss ? ' is-boss' : ''}"${palette}>` +
@@ -196,7 +200,7 @@ export function codexEntryHTML(game, id) {
     `<div class="cx-entry-kc">${e.discovered ? `You've defeated ${formatNumber(e.kills)}.` : 'Not yet discovered.'}</div>` +
     '</div></div>' +
     `<div class="cx-sec cx-description"><h4>Description</h4><p>${esc(e.description)}</p></div>`;
-  const whereHTML = `<div class="cx-sec"><h4>Where it lives</h4><div class="cx-zones">${where}</div><div class="cx-go-row"></div></div>`;
+  const whereHTML = `<div class="cx-sec"><h4>Where it lives</h4><div class="cx-zones">${choose}${where}</div><div class="cx-go-row"></div></div>`;
   // A boss's mechanic (bossMechanics.js): shown from the start, so you can learn it before the fight.
   const m = e.mechanic;
   const move = e.groundMove;
@@ -235,7 +239,7 @@ export function codexEntryHTML(game, id) {
   }
   boss += typeHTML + mechHTML;
   const { classHTML, dropsHTML, championHTML } = lootSections(e);
-  return head + dykHTML + masteryHTML(game, id, e) + stats + strong + boss + whereHTML + classHTML + dropsHTML + championHTML;
+  return head + dykHTML + whereHTML + masteryHTML(game, id, e) + stats + strong + boss + classHTML + dropsHTML + championHTML;
 }
 
 /** One signature weapon, with its actual chance and compare button. */
@@ -314,7 +318,7 @@ const VIEW_TITLE = { monsters: 'Monster Codex', compendium: 'Compendium', items:
  *  has two sections, switched at its top: the Monsters list and the
  *  Compendium (compendiumui.js). `view: 'compendium'` opens on the latter, at
  *  `article` if one is named. */
-export function openCodex(ui, id = null, { view, article, back, backLabel, activeDebuffs, returnTask } = {}) {
+export function openCodex(ui, id = null, { view, article, back, backLabel, activeDebuffs, returnTask, region } = {}) {
   const game = ui.game;
   const savedCodex = ui._codex || defaultCodexState(), savedCompendium = ui._compendium || defaultCompendiumState();
   const st = ui._codex = back ? { ...savedCodex } : savedCodex;
@@ -341,13 +345,13 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
       // A filter edit, sort change or a kill during paging should leave
       // unchanged rows (including their decoded portraits) intact.
       const kept = new Map();
-      rendered.forEach(({ id, kills }, i) => {
-        if (kills === killsOf(game, id)) kept.set(id, grid.children[i]);
+      rendered.forEach(({ id, kills, home }, i) => {
+        if (kills === killsOf(game, id) && home === codexRegion(game, id, st)) kept.set(id, grid.children[i]);
       });
       const missing = shown.filter(id => !kept.has(id));
       if (missing.length) {
         const added = document.createElement('template');
-        added.innerHTML = missing.map(id => codexRowHTML(game, id, true)).join('');
+        added.innerHTML = missing.map(id => codexRowHTML(game, id, true, st)).join('');
         for (const row of added.content.children) kept.set(row.dataset.id, row);
       }
       placeSlots(grid, shown.map(id => kept.get(id)));
@@ -362,8 +366,9 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
       }
     } else listEl.innerHTML = codexListHTML(game, st, ids, true);
     watchPortraits();
-    rendered = shown.map((id) => ({ id, kills: killsOf(game, id) }));
+    rendered = shown.map(renderedRow);
   };
+  const renderedRow = id => ({ id, kills: killsOf(game, id), home: codexRegion(game, id, st) });
 
   const queueList = () => {
     clearGameTimer(searchTimer);
@@ -381,12 +386,12 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
     // Kills can change discovery or sort order during auto battle.
     if (rendered.some(({ id, kills }, i) => id !== ids[i] || kills !== killsOf(game, id))) drawList(ids);
     else {
-      const page = codexListPage(game, ids, start, PAGE_SIZE, true);
+      const page = codexListPage(game, ids, start, PAGE_SIZE, true, st);
       const newRows = document.createElement('template');
       newRows.innerHTML = page.html;
       listEl.querySelector('.cx-list').appendChild(newRows.content);
       watchPortraits(start);
-      rendered.push(...ids.slice(start, st.shown).map((id) => ({ id, kills: killsOf(game, id) })));
+      rendered.push(...ids.slice(start, st.shown).map(renderedRow));
       const count = listEl.querySelector('.cx-count');
       const text = resultCount(ids.length);
       if (count.textContent !== text) count.textContent = text;
@@ -489,7 +494,7 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
       }
       if (more) { showMore(body, more); return; }
       if (ev.target.closest?.('.cx-show-unseen')) { st.disc = 'all'; st.shown = PAGE_SIZE; render(body); return; }
-      if (id) { st.id = id; st.listScroll = body.scrollTop; render(body); body.scrollTop = 0; }
+      if (id) { st.id = id; region = codexRegion(game, id, st); st.listScroll = body.scrollTop; render(body); body.scrollTop = 0; }
     });
     body.appendChild(listEl);
     drawList();
@@ -510,7 +515,15 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
       body.appendChild(browse);
     } else ui.setModalBack?.(allCreatures, 'All creatures');
     const page = control('div', 'cx-entry');
-    page.innerHTML = codexEntryHTML(game, id);
+    const home = codexRegion(game, id, { region }) || codexRegion(game, id);
+    page.innerHTML = codexEntryHTML(game, id, home);
+    page.querySelector('[data-habitat]')?.addEventListener('change', (event) => {
+      region = event.target.value;
+      const scroll = body.scrollTop;
+      render(body);
+      body.scrollTop = scroll;
+      body.querySelector('[data-habitat]')?.focus({ preventScroll: true });
+    });
     page.addEventListener('click', (event) => {
       const trigger = event.target.closest?.('[data-gear-compare]');
       if (trigger) openGearComparison(ui, trigger.dataset.gearCompare, { source: 'boss', trigger });
@@ -522,10 +535,9 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
       practice.addEventListener('click', () => openBossPractice(ui, id));
       page.prepend(practice);
     }
-    // Go / Show on map: to the nearest place it lives (works before you've
-    // met one too, so the codex can send you hunting).
+    // Never send the player to a stronger population across the border.
     const row = page.querySelector('.cx-go-row');
-    const spot = nearestSpawn(game, id);
+    const spot = nearestSpawn(game, id, { region: home });
     if (row && spot) {
       const label = isDiscovered(game, id) ? getNpc(id).name : 'An undiscovered creature';
       row.insertAdjacentHTML('beforeend', `<span class="cx-dist">Nearest: ${formatNumber(spot.dist)} tiles away</span>`);

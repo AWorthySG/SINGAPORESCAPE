@@ -14,6 +14,7 @@ import { placeDigSites } from './digsites.js';
 import { placeBestiary } from './bestiaryPlace.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
 import { TERRAIN } from './terrain.js';
+import { trainingBand } from './trainingBands.js';
 export { TERRAIN };
 
 // How many of each monster kind populate the world.
@@ -26,9 +27,8 @@ export const REGION_COPIES = 3;
 export const MRT_CLEAR = 9;
 // No gathering spot within this many tiles of a starter boss's lair (see its placement).
 export const STARTER_LAIR_GAP = 7;
-// The level a region recommends, on the same (stretched) scale its monsters
-// display: zone bands are written in the old tier levels. 0 for the old island zones.
-export const zoneLevel = (z) => (z && z.lo ? stretchLevel(z.lo) : 0);
+// Old tier boundaries still drive the seeded terrain and habitat searches.
+export const zoneLevel = z => trainingBand(z)?.lo ?? (z?.lo ? stretchLevel(z.lo) : 0);
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -429,7 +429,7 @@ export function buildWorld({ groves: withGroves = true } = {}) {
 
   // Danger signs quote a region's level on the scale its monsters show (their
   // stretched level), worked out from the zone's band so the two can't drift apart.
-  const dangerSign = (name) => `\u26A0 ${name}: lvl ${zoneLevel(zones.find((z) => z.name === name))}+`;
+  const dangerSign = (name) => `\u26A0 ${name}: lvl ${trainingBand(zones.find(z => z.name === name)).label}`;
 
   // ================= MRT fast-travel network =================
   placeObj('mrt_station', 68, 52); // Kampong Glam

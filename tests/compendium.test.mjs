@@ -152,8 +152,7 @@ test('the tables are built from the game\'s own data', () => {
   const zones = new Set(ALL_MONSTER_IDS.map(getNpc).filter((d) => d.attackable && d.zone).map((d) => d.zone));
   const rows = regionRows();
   assert.deepEqual(new Set(rows.map((r) => r[0])), zones);
-  const bt = ALL_MONSTER_IDS.map(getNpc).filter((d) => d.attackable && d.zone === 'Bukit Timah').map((d) => d.level);
-  assert.equal(rows.find((r) => r[0] === 'Bukit Timah')[1], `${Math.min(...bt).toLocaleString('en-GB')}–${Math.max(...bt).toLocaleString('en-GB')}`);
+  assert.equal(rows.find((r) => r[0] === 'Bukit Timah')[1], '3–6');
   // A retuned rank shows up in the article straight away.
   const old = MASTERY_RANKS[1].name;
   MASTERY_RANKS[1].name = 'Testrank';

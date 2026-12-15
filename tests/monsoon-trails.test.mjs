@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_COLLECTIONS } from '../src/data/monsoonTrades.js';
+import { BASE_GARDENS } from '../src/data/islandTrades.js';
 import { MONSOON_GEAR } from '../src/data/monsoonGear.js';
 import { MONSOON_RELICS } from '../src/data/monsoonRelics.js';
 import { MONSOON_MONSTERS, MONSOON_BOSSES } from '../src/data/monsoonHunts.js';
@@ -17,7 +18,7 @@ import { Game } from '../src/game/game.js';
 import { canInhabit } from '../src/game/habitats.js';
 import { allRecipes, itemSources } from '../src/game/skillguide.js';
 import { itemArtSrc, itemIconSVG } from '../src/render/icons.js';
-import { portraitFor, worldArtBox } from '../src/render/sprites.js';
+import { bossPortraitSrc, portraitFor, worldArtBox } from '../src/render/sprites.js';
 
 const goods = [...Object.keys(MONSOON_ITEMS), ...Object.keys(MONSOON_RELICS)];
 const gear = Object.keys(MONSOON_GEAR);
@@ -85,10 +86,18 @@ test('each boss has a single trophy and four linked recipes, two available witho
 
 test('every new item, harvest site and encounter resolves its own unique WebP', () => {
   const painted = new Map();
-  const digest = path => createHash('sha256').update(readFileSync(new URL('../' + path, import.meta.url))).digest('hex');
-  function art(src, path) {
+  const read = path => readFileSync(new URL('../' + path, import.meta.url));
+  const digest = data => createHash('sha256').update(data).digest('hex');
+  function art(src, path, size) {
     assert.equal(src?.split('?')[0], path);
-    const hash = digest(path);
+    const data = read(path);
+    if (size) {
+      assert.equal(data.toString('ascii', 12, 16), 'VP8L', path);
+      // Lossless WebP stores width and height minus one in two 14-bit fields.
+      const dimensions = data.readUInt32LE(21);
+      assert.deepEqual([1 + (dimensions & 0x3fff), 1 + ((dimensions >> 14) & 0x3fff)], [size, size], path);
+    }
+    const hash = digest(data);
     assert.ok(!painted.has(hash), path + ' duplicates ' + painted.get(hash));
     painted.set(hash, path);
   }
@@ -99,25 +108,26 @@ test('every new item, harvest site and encounter resolves its own unique WebP', 
   for (const name of readdirSync(new URL('../assets/icons/', import.meta.url))) {
     if (!name.endsWith('.webp')) continue;
     const path = 'assets/icons/' + name;
-    const original = painted.get(digest(path));
+    const original = painted.get(digest(read(path)));
     if (original) assert.equal(original, path);
   }
   for (const { id } of hunts) {
     const npc = getNpc(id);
-    art(portraitFor(id, npc)?.src, 'assets/creatures/' + (npc.boss ? 'bosses/' : 'species/') + id + '.webp');
+    art(portraitFor(id, npc)?.src, 'assets/creatures/' + (npc.boss ? 'bosses/' : 'species/') + id + '.webp', npc.boss ? 640 : 512);
+    if (npc.boss) art(bossPortraitSrc(id), 'assets/creatures/boss-portraits/' + id + '.webp', 200);
   }
   const previous = globalThis.Image;
   globalThis.Image = class { complete = true; naturalWidth = 160; naturalHeight = 160; };
   try {
     for (const { objId } of MONSOON_PATCHES) {
       const box = worldArtBox({ objId, def: OBJECTS[objId], x: 12, y: 20 });
-      art(box?.img.src, 'assets/world/obj-' + objId + '.webp');
+      art(box?.img.src, 'assets/world/obj-' + objId + '.webp', 360);
     }
   } finally {
     if (previous === undefined) delete globalThis.Image;
     else globalThis.Image = previous;
   }
-  assert.equal(painted.size, 730);
+  assert.equal(painted.size, 760);
 });
 
 for (const layout of ['singapore', 'legacy']) test('Monsoon sites and regional hunts on ' + layout, () => {
@@ -126,10 +136,13 @@ for (const layout of ['singapore', 'legacy']) test('Monsoon sites and regional h
   const approachable = (x, y) => [[0,1], [0,-1], [1,0], [-1,0]].some(([dx,dy]) =>
     !world.isBlocked(x + dx, y + dy) && world.stepOk(x + dx, y + dy, x, y));
   const issues = [];
-  for (const { objId, sites } of MONSOON_PATCHES) {
+  for (const { objId, sites } of [...BASE_GARDENS, ...MONSOON_PATCHES]) {
     const nodes = world.objects.filter(o => o.objId === objId);
     if (nodes.length !== sites.length) issues.push(objId + ' count ' + nodes.length);
-    for (const o of nodes) if (world.objectAt(o.x, o.y) !== o || !approachable(o.x, o.y)) issues.push(objId + ' blocked');
+    for (const o of nodes) {
+      if (!world.zoneAt(o.x, o.y)?.name) issues.push(objId + ' missing map region');
+      if (world.objectAt(o.x, o.y) !== o || !approachable(o.x, o.y)) issues.push(objId + ' blocked');
+    }
   }
   assert.equal(MONSOON_MONSTERS.length, 100);
   assert.equal(MONSOON_BOSSES.length, 30);

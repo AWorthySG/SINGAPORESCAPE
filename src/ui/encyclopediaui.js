@@ -115,7 +115,7 @@ export function itemsListHTML(game, st, { ids, fixed, named } = itemMatches(game
 
 /** The Items home: a found counter, search, found filter, shelves and the list. */
 export function itemsHomeHTML(game, st, deferArt = false) {
-  const all = obtainableItems();
+  const all = obtainableItems(game);
   const found = all.filter((id) => game?.discovery?.items.has(id)).length;
   const sel = (v, label) => `<option value="${v}"${st.disc === v ? ' selected' : ''}>${label}</option>`;
   return `<div class="cx-head"><span class="cx-head-art">${tabIconSVG('inventory', 44)}</span>${barHTML(found, all.length)}</div>` +
@@ -131,7 +131,7 @@ export function itemsHomeHTML(game, st, deferArt = false) {
 export function itemEntryHTML(game, id, st = {}) {
   const it = getItem(id), seen = !!game?.discovery?.items.has(id);
   const src = nearestSource(game, id);
-  const shops = shopsFor(id);
+  const shops = shopsFor(id, game);
   const goText = src ? { node: 'Gather at', shop: 'Buy from', drop: 'Hunt' }[src.kind] : '';
   let html = `<div class="ency-item-top item-plate"><span class="item-plate-art">${itemIcon(id, 64, seen)}</span>` +
     `<div class="ency-item-id item-plate-copy"><div class="cx-entry-name item-plate-title">${esc(it.name)}</div>` +
@@ -367,7 +367,7 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
       }
       return;
     }
-    if (d.monster) { openEntry(ui, 'monster', d.monster, { back: ui.rememberModal?.(t), backLabel: ui.modal?.title }); return; }
+    if (d.monster) { openEntry(ui, 'monster', d.monster, { region: d.habitat, back: ui.rememberModal?.(t), backLabel: ui.modal?.title }); return; }
     if (d.article) { openEntry(ui, 'article', d.article, { returnTask: ui.modal?.returnTask }); return; }
     if (d.skill) { openEntry(ui, 'skill', d.skill, { back: ui.rememberModal?.(t), backLabel: ui.modal?.title }); }
   });
@@ -394,11 +394,11 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
 }
 
 /** Open any entry by kind: 'monster', 'item', 'region', 'skill', 'article' or 'shop'. */
-export function openEntry(ui, kind, id, { back, backLabel, returnTask } = {}) {
+export function openEntry(ui, kind, id, { back, backLabel, returnTask, region } = {}) {
   if (!ui || !id) return;
   const st = encyState(ui);
   const navigation = { back, backLabel, returnTask: returnTask ?? ui.modal?.returnTask ?? modalReturnTask(back, backLabel) };
-  if (kind === 'monster' && CODEX_IDS.includes(id)) { noteRecent(ui, 'monster', id); openCodex(ui, id, navigation); return; }
+  if (kind === 'monster' && CODEX_IDS.includes(id)) { noteRecent(ui, 'monster', id); openCodex(ui, id, { ...navigation, region }); return; }
   if (kind === 'article') { noteRecent(ui, 'article', id); openCompendium(ui, id, navigation); return; }
   if (kind === 'skill') { openSkillGuide(ui, id, navigation); return; }
   if (kind === 'item' && ITEMS[id]) {

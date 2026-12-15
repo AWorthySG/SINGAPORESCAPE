@@ -101,6 +101,19 @@ const sets = MONSOON_BOSSES.map((boss, i) => {
 
 export const MONSOON_GEAR = Object.fromEntries(sets.flatMap(({ pieces }) => pieces.map(({ id, item }) => [id, item])));
 
+// A Fisher carries tackle instead of a quiver. Offer a matching sidegrade
+// without displacing any of the four pieces in the original collection.
+export const MONSOON_TACKLE = {};
+for (const { boss, pieces } of sets) {
+  const quiver = pieces.find(piece => piece.slot === 'quiver')?.item;
+  if (!quiver) continue;
+  MONSOON_TACKLE[monsoonGearId(boss.id, 'tackle_box')] = {
+    ...quiver, name: `${designs[boss.id][1]} tackle box`, icon: '🧰',
+    examine: `A Fisher’s case of hooks and lures. ${quiver.examine}`,
+    equip: { ...quiver.equip, classId: 'fisher', tackleBox: true },
+  };
+}
+
 const metals = [
   [15, 'iron'], [30, 'steel'], [50, 'mithril'], [70, 'adamant'], [85, 'rune'], [100, 'obsidian'],
   [130, 'orichalcum'], [160, 'jade'], [200, 'starmetal'], [250, 'celestial'], [300, 'eternal'], [400, 'empyrean'],
@@ -111,7 +124,10 @@ function ingredients({ slot, item, relic }, { paper, pottery, fibre }) {
   const inputs = [{ id: metal + '_bar', qty: slot === 'body' || slot === 'shield' ? 3 : slot === 'legs' ? 2 : 1 }];
   // Jewellers cut a glazed setting from the vessel. The paper is a
   // pattern for armour, a lining for capes or bound pages for spellbooks.
-  if (slot === 'ring' || slot === 'amulet' || slot === 'shield' || (item.equip.family && relic)) {
+  if (slot === 'tackle_box') {
+    // Build the box directly so crafting it never consumes a prized quiver.
+    inputs.push({ id: 'barbed_hooks', qty: 10 }, { id: fibre, qty: 3 });
+  } else if (slot === 'ring' || slot === 'amulet' || slot === 'shield' || (item.equip.family && relic)) {
     inputs.push({ id: pottery, qty: 1 }, { id: fibre, qty: slot === 'ring' ? 1 : 3 });
   } else {
     inputs.push({ id: paper, qty: slot === 'tome' ? 6 : 2 }, { id: fibre, qty: slot === 'cape' ? 6 : 3 });
@@ -126,11 +142,15 @@ function ingredients({ slot, item, relic }, { paper, pottery, fibre }) {
 // keep Craft all from using a saved boss relic or emptying the pantry.
 export function monsoonGearRecipes(craft) {
   const tiers = [...craft].sort((a, b) => a.level - b.level);
-  return sets.flatMap(({ boss, materials, pieces }) => {
+  const tackle = [];
+  const recipes = sets.flatMap(({ boss, materials, pieces }) => {
     const min = Math.max(materials.level, workshopLevel(designs[boss.id][0]));
     const { level, xp } = tiers.find((row) => row.level >= min && row.xp > 0);
-    return pieces.map((piece) => ({
-      result: piece.id, level, xp, inputs: ingredients(piece, materials), tool: 'chisel', upgrade: true,
-    }));
+    const recipe = (piece) => ({ result: piece.id, level, xp, inputs: ingredients(piece, materials), tool: 'chisel', upgrade: true });
+    const id = monsoonGearId(boss.id, 'tackle_box');
+    if (MONSOON_TACKLE[id]) tackle.push(recipe({ id, slot: 'tackle_box', item: MONSOON_TACKLE[id], relic: true }));
+    return pieces.map(recipe);
   });
+  // Append the Fisher recipes so the existing workshop indices stay stable.
+  return recipes.concat(tackle);
 }

@@ -101,7 +101,7 @@ export function craftingIngredientSource(game, id) {
   const nearby = nearestSource(game, id);
   if (nearby) return nearby;
   let best = null;
-  for (const source of itemSources(id)) {
+  for (const source of itemSources(id, game)) {
     if (source.kind !== 'recipe') continue;
     const spot = nearestObject(game, source.recipe.stations);
     if (!spot) continue;

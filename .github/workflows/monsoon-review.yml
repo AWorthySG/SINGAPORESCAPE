@@ -12,6 +12,12 @@ jobs:
       matrix:
         scope:
           - tests/monsoon-trails.test.mjs
+          - tests/regional-levels.test.mjs
+          - tests/map.test.mjs tests/terrain-search.test.mjs tests/atlas.test.mjs
+          - tests/normal-monster-strength.test.mjs tests/monster-density.test.mjs tests/baked-placements.test.mjs
+          - tests/bestiary.test.mjs tests/fisher-tackle.test.mjs
+          - tests/codex.test.mjs tests/regionquests.test.mjs tests/encyclopedia.test.mjs
+          - tests/monsoon-boss-rigs.test.mjs tests/portrait-crops.test.mjs
           - tests/island-trades.test.mjs tests/island-harvest.test.mjs
           - tests/fieldwork.test.mjs tests/wildlife.test.mjs
           - tests/encounter-loot-audit.test.mjs tests/equipment-drops.test.mjs tests/boss-rewards.test.mjs
@@ -37,25 +43,26 @@ jobs:
       - run: |
           node --input-type=module <<'JS' > /tmp/selected.json
           import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_COLLECTIONS } from './src/data/monsoonTrades.js';
-          import { MONSOON_GEAR } from './src/data/monsoonGear.js';
+          import { MONSOON_GEAR, MONSOON_TACKLE } from './src/data/monsoonGear.js';
           import { MONSOON_RELICS } from './src/data/monsoonRelics.js';
           import { MONSOON_MONSTERS, MONSOON_BOSSES } from './src/data/monsoonHunts.js';
           import { fieldGearId } from './src/data/fieldMaterials.js';
-          const gear = Object.keys(MONSOON_GEAR);
+          const gear = [...Object.keys(MONSOON_GEAR), ...Object.keys(MONSOON_TACKLE)];
           const paths = [
             ...[...Object.keys(MONSOON_ITEMS), ...Object.keys(MONSOON_RELICS), ...gear, ...gear.map(fieldGearId)].map(id => 'assets/icons/item-'+id+'.webp'),
             ...MONSOON_PATCHES.map(p => 'assets/world/obj-'+p.objId+'.webp'),
             ...MONSOON_MONSTERS.map(m => 'assets/creatures/species/'+m.id+'.webp'),
-            ...MONSOON_BOSSES.map(b => 'assets/creatures/bosses/'+b.id+'.webp')
+            ...MONSOON_BOSSES.map(b => 'assets/creatures/bosses/'+b.id+'.webp'),
+            ...MONSOON_BOSSES.map(b => 'assets/creatures/boss-portraits/'+b.id+'.webp'),
           ];
           console.log(JSON.stringify(paths));
           JS
           pip install -q pillow
           python3 <<'PY'
-          import json, base64, io, hashlib, pathlib
+          import json, hashlib, pathlib
           from PIL import Image
           files = json.load(open('/tmp/selected.json'))
-          assert len(set(files)) == 730
+          assert len(set(files)) == 768
           seen = {}
           problems = []
           def fingerprint(path):
@@ -77,18 +84,6 @@ jobs:
               h = fingerprint(path)
               if h in seen: problems.append(str((str(path),seen[h])))
           print("ART",len(seen), problems[:30], flush=True)
-          for k, start in enumerate(range(0,len(files),80)):
-              subset = files[start:start+80]
-              card=Image.new('RGB',(96*10,96*((len(subset)+9)//10)),(208,231,204))
-              for j, name in enumerate(subset):
-                  if not pathlib.Path(name).exists(): continue
-                  icon=Image.open(name).convert('RGBA')
-                  icon.thumbnail((94,94),Image.Resampling.LANCZOS)
-                  card.paste(icon,(96*(j%10)+(96-icon.width)//2,96*(j//10)+(96-icon.height)//2),icon)
-              buf=io.BytesIO()
-              card.save(buf,format='WEBP',quality=81)
-              s=base64.b64encode(buf.getvalue()).decode()
-              for i in range(0,len(s),4200): print('CARD'+str(k)+'|'+s[i:i+4200])
           assert not problems, problems[:10]
           PY
       - if: always()
@@ -96,11 +91,19 @@ jobs:
           node tools/build-site.mjs
           node --input-type=module <<'JS'
           import fs from 'node:fs';
-          const files=JSON.parse(fs.readFileSync('/tmp/selected.json'));
+          import { MONSOON_BOSSES } from './src/data/monsoonHunts.js';
+          import { rigKind, rigParts } from './src/render/sprites.js';
+          const files = new Set(JSON.parse(fs.readFileSync('/tmp/selected.json')));
+          for (const { id } of MONSOON_BOSSES) {
+            const parts = rigParts(id);
+            if (rigKind(id) !== 'boss' || !(parts?.length > 1)) throw new Error('Missing boss rig for ' + id);
+            for (const part of parts) files.add('assets/creatures/bosses/rig/' + id + '_' + part + '.webp');
+          }
           const pack=JSON.parse(fs.readFileSync('_site/content-pack-files.json'));
-          const included = pack.files.filter(row => files.includes(row.url));
+          const included = pack.files.filter(row => files.has(row.url));
           console.log('PACK',pack.version, included.length, included.reduce((v,f)=>v+f.bytes,0));
-          if (included.length!==730) process.exit(1);
+          for (const { url } of included) files.delete(url);
+          if (files.size) throw new Error('Missing from the pack: ' + [...files].join(', '));
           JS
   guide:
     runs-on: ubuntu-latest
@@ -115,7 +118,7 @@ jobs:
           node --input-type=module <<'JS'
           import './tests/seed.mjs';
           import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_COLLECTIONS } from './src/data/monsoonTrades.js';
-          import { MONSOON_GEAR } from './src/data/monsoonGear.js';
+          import { MONSOON_GEAR, MONSOON_TACKLE } from './src/data/monsoonGear.js';
           import { MONSOON_RELICS } from './src/data/monsoonRelics.js';
           import { MONSOON_MONSTERS, MONSOON_BOSSES } from './src/data/monsoonHunts.js';
           import { fieldGearId } from './src/data/fieldMaterials.js';

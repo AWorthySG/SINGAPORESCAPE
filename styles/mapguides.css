@@ -155,8 +155,13 @@
   gap: 10px 14px;
   margin-bottom: 12px;
 }
+#game-root #modal-body .wm-map-header .wm-map-search {
+  flex: 1 1 22em;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+}
+#game-root #modal-body .wm-map-header .wm-map-search .wm-go { max-width: 8em; padding-inline: 10px; }
 #game-root #modal-body .wm-map-header input.wm-search {
-  flex: 1 1 18em;
   min-width: 0;
   width: 100%;
   min-height: 48px;
@@ -375,6 +380,7 @@
 }
 #game-root #modal-body .wm-find { gap: 6px; color: var(--mg-ink); font: 900 var(--fs-xs) / 1.2 var(--font); }
 #game-root #modal-body .atlas-access { color: var(--mg-muted); font: 750 var(--fs-xs) / 1.35 var(--font); }
+#game-root #modal-body .atlas-pin small { display: block; text-align: center; font-variant-numeric: tabular-nums; }
 #game-root #modal-body .atlas-inset { color: var(--mg-ink); font-weight: 800; }
 #game-root #modal-body .atlas-inset > img { border: 1.5px solid var(--mg-ink); border-radius: 10px; }
 #game-root #modal-body .atlas-credit { color: var(--mg-muted); font-size: var(--fs-cap); }

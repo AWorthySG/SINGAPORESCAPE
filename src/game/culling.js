@@ -32,6 +32,7 @@ import { getItem } from '../data/items.js';
 import { raceOf, RACES } from '../data/races.js';
 import { combatDropChance, rewardLevel } from '../data/combatDrops.js';
 import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
+import { trainingBand } from '../data/trainingBands.js';
 import { dayKey, seeded } from './bounty.js';
 import { CODEX_IDS } from './codex.js';
 
@@ -339,10 +340,10 @@ export function contractPool(game) {
     if (!isHarmless(n) || !CODEX_SET.has(n.npcId)) continue;
     const z = game.world?.zoneAt?.(n.spawnX ?? n.x, n.spawnY ?? n.y);
     if (!z || z.wilderness) continue;
-    const old = seen.get(n.npcId), hi = z.hi || 0;
+    const old = seen.get(n.npcId), hi = trainingBand(z)?.hi || z.hi || 0;
     if (old && old.zoneHi <= hi) continue;
     const d = getNpc(n.npcId);
-    seen.set(n.npcId, { id: n.npcId, name: d.name, level: d.level || 1, zone: z.name, zoneHi: hi });
+    seen.set(n.npcId, { id: n.npcId, name: d.name, level: n.def.level || 1, zone: z.name, zoneHi: hi });
   }
   return [...seen.values()];
 }

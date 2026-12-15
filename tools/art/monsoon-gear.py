@@ -4,6 +4,7 @@ Run with Python 3, CairoSVG, Pillow and Node.js. No source bitmaps are used.
 Coordinates are on a 200-unit square, with room for loose canvas details.
 Each hunt has its own enamel, lining, stones and engraved seal.
 """
+from argparse import ArgumentParser
 from collections import Counter
 from io import BytesIO
 import json
@@ -629,8 +630,75 @@ def quiver(t, family, n, field):
     return out+crest(t, 90, 111, .92, 16)
 
 
+def tackle_box(t, family, n, field):
+    # A palm basket, a glasshouse, a scallop and a shrine. In each case
+    # the line passes through the eye of a little painted fishing float.
+    handles = ['M45 87 Q38 -36 154 57 L163 87', 'M53 67 L64 21 L119 13 L146 62',
+               'M46 87 C36 -10 155 -7 155 83', 'M49 81 Q50 11 99 25 Q149 11 151 81']
+    h = handles[n]
+    out = line(h, INK, 19)+line(h, '#a55a36' if field else 'gold', 10)
+    if n == 0:
+        # Boardwalk Beat: curved drum, woven sides and a folded leaf lid.
+        out += path('M18 75 Q11 138 37 170 Q91 206 164 171 Q188 148 180 74Z')
+        out += path('M24 119 Q100 148 176 119 L169 155 Q100 193 31 155Z','lining',INK,3.2)
+        out += pair(line('M30 112 L52 154 L74 126 L92 166 M42 102 L34 119 M68 122 L50 151', HONEY, 3))
+        out += path('M19 68 Q94 40 182 69 L187 100 Q101 140 12 100Z','gold')
+        out += oval(100,76,87,29,'shell')
+        out += path('M38 74 Q79 32 140 68 Q96 103 38 74Z', 'jewel', INK, 3)
+        out += line('M40 75 L129 69 M62 72 L82 61 M92 71 L112 80',INK,2.7)
+        out += shine('M33 163 Q40 172 63 177')
+    elif n == 1:
+        # Crystal Canopy: a hinged, faceted green case.
+        out += path('M8 82 L44 48 L137 39 L190 73 L181 147 L148 173 L44 186 L16 155Z')
+        out += path('M15 98 L152 81 L188 75 L182 147 L148 174 L146 111 L19 125Z','lining')
+        out += path('M9 83 L44 46 L139 38 L190 70 L155 98 L14 112Z','gold')
+        out += path('M17 80 L46 51 L133 43 L155 73 L151 89 L18 103Z','jewel',INK,3)
+        out += path('M21 80 L72 51 L101 71 L76 94Z M100 71 L132 43 L154 72Z','shell',INK,2.8)
+        out += line('M34 117 L46 177 M141 104 L142 171 M38 151 L147 142',INK,5)
+        out += shine('M51 58 L65 55 M116 87 L140 84')
+    elif n == 2:
+        # Reef Eye: a fan of enamel ribs and a pearl-studded clasp.
+        out += path('M13 95 Q0 152 46 174 Q100 204 158 173 Q193 151 187 95Z','lining')
+        out += path('M16 111 Q-3 76 23 66 Q23 38 53 45 Q72 23 99 45 Q126 22 147 45 '
+                    'Q177 38 177 66 Q203 77 184 111 Q101 142 16 111Z')
+        out += pair(path('M97 111 Q45 80 54 44 Q33 51 41 76 Q54 95 97 111Z', 'jewel', INK,3))
+        out += pair(line('M21 74 Q36 98 85 110 M77 50 L96 103',HONEY,3.3))
+        out += path('M12 102 Q100 126 188 102 L189 121 Q96 152 11 121Z','gold')
+        out += cable(21, 131, 175, 133, 30, 13, 5.7)
+        out += shine('M46 171 L62 177')
+    else:
+        # Temple Seal: a lacquer chest with upturned eaves and two drawers.
+        out += path('M21 84 H180 L175 172 L162 189 H138 L131 177 H67 L60 189 H36 L24 172Z','lining')
+        out += path('M34 92 H166 V167 H34Z')
+        out += line('M34 130 H166 M46 92 V166 M154 92 V166',INK,4)
+        out += pair(stud(58,148,7)+stud(58,109,7))
+        out += path('M7 52 Q38 75 52 42 Q100 57 148 42 Q162 75 193 52 L178 87 Q100 112 22 87Z','gold')
+        out += path('M20 65 Q42 76 56 49 Q100 62 144 49 Q158 76 180 65 L167 80 Q100 100 33 80Z')
+        out += pair(line('M57 53 L48 80 M73 57 L66 84',INK,3.4))
+        out += shine('M77 59 Q95 64 124 59')
+    if field:
+        out += strap(['M21 96 Q57 125 155 167', 'M38 75 L145 158',
+                       'M26 78 Q98 158 169 160', 'M28 83 L141 166'][n], 16)
+        out += pocket(45, 138, 9, .88) + compass(152, 140, 20)
+    else:
+        # A minnow lure, with an offset tail and an eye catching the light.
+        fish = (path('M-13 0 Q5 -19 22 0 Q5 16 -13 0 L-26 9 L-23 -11Z','gold',INK,3)
+                +line('M6 -6 Q0 2 6 6',INK,2.2)+stud(13,-1,3.1,'lining'))
+        out += group(fish, 51, 139, [17,-18,9,-35][n], .98)
+        out += group(fish, 146, 137, [-17,9,-9,35][n], .98, True)
+    out += crest(t, 99, 122, 1.17, [7,-5,0,0][n])
+    bobber = (line('M0 -34 V30', INK, 5)+oval(0,-28,4,4,'gold',INK,2.4)
+              +oval(0,0,12,20,'edge',INK,3.5)
+              +path('M-12 -1 Q-10 -38 10 -13 L12 -1Q0 3 -12 -1Z','#fe6758',INK,3)
+              +shine('M-6 -7L-4 -13',2.6))
+    out += line('M126 38 Q176 3 169 65',INK,4)
+    out += group(bobber, 175, 85, [-17,8,21,-7][n])
+    return out
+
+
 DRAW = {'head': helmet, 'body': chest, 'legs': legs, 'hands': gloves, 'feet': footwear,
-        'cape': cloak, 'ring': jewel_ring, 'amulet': amulet, 'shield': shield, 'tome': book, 'quiver': quiver}
+        'cape': cloak, 'ring': jewel_ring, 'amulet': amulet, 'shield': shield, 'tome': book, 'quiver': quiver,
+        'tackle_box': tackle_box}
 
 
 def render(t, family, slot, n, field, relic):
@@ -647,7 +715,7 @@ def render(t, family, slot, n, field, relic):
         # An extra faceted clasp denotes pieces made with the boss's relic.
         x, y = {'head':(104, 68), 'hands':(59, 35), 'feet':(67, 51), 'legs':(105, 27),
                 'body':(100, 55), 'cape':(98,39), 'amulet':(101,76), 'ring':(112,23),
-                'quiver':(121, 80), 'shield':(100,35),'tome':(112,43)}[slot]
+                'quiver':(121, 80), 'shield':(100,35),'tome':(112,43), 'tackle_box':(99,81)}[slot]
         body += crystal(x, y, 8.6, 13.3, 'edge')+flare(x-4, y-7, .7)
     if slot != 'ring':
         body = group(body, angle=([-6, 0, 7, -3, 4][n%5] + (5 if field else 0)))
@@ -663,11 +731,15 @@ def render(t, family, slot, n, field, relic):
 
 
 def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--slot', choices=DRAW, help='Only draw this equipment slot.')
+    args = parser.parse_args()
     result = subprocess.check_output(['node', '--input-type=module', '-e', """
         import {MONSOON_BOSSES} from './src/data/monsoonHunts.js';
         import {monsoonLooks, monsoonGearId} from './src/data/monsoonLooks.js';
         const catalog = MONSOON_BOSSES.map((boss, i) => {
           const {family, slots} = monsoonLooks(i);
+          if (slots.includes('quiver')) slots.push('tackle_box');
           return [family, slots.map(slot => [slot, monsoonGearId(boss.id, slot)])];
         });
         console.log(JSON.stringify(catalog));
@@ -675,6 +747,8 @@ def main():
     number = Counter()
     for t, (family, entries) in enumerate(json.loads(result)):
         for index, (slot, item) in enumerate(entries):
+            if args.slot and args.slot != slot:
+                continue
             for field, name in ((False, item), (True, 'fieldwork_'+item+'_kit')):
                 icon = render(t, family, slot, number[slot], field, index >= 2)
                 icon.save(ROOT / 'assets' / 'icons' / ('item-'+name+'.webp'), quality=94, method=6)

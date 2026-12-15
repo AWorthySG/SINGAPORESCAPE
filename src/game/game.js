@@ -13,7 +13,9 @@ import { EventBus } from '../core/events.js';
 import { gameNow } from '../core/loop-controller.js';
 import { impactCue } from '../audio/impactProfile.js';
 import { goldenMult, goldenSkills, GOLDEN_HOUR_XP } from '../data/skillhours.js';
-import { buildWorld, TERRAIN, zoneLevel } from '../data/world.js';
+import { buildWorld, TERRAIN } from '../data/world.js';
+import { trainingBand } from '../data/trainingBands.js';
+import { installRegionalLevels } from './regionalLevels.js';
 import { geographicWorld, geographicTile, legacyTile, PORT_SITES } from '../data/worldlayout.js';
 import { buildRelief, setActiveRelief, tileLift } from './relief.js';
 import { arrangeMining } from '../data/miningLayout.js';
@@ -130,7 +132,7 @@ import { autosave, loadGame, hasSave } from './save.js';
 import * as Play from './playbalance.js';
 import { getShop } from '../data/shops.js';
 import { gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
-import { RARE_DROP_TABLE, rollRankLoot, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS, stretchLevel } from '../data/npcs.js';
+import { RARE_DROP_TABLE, rollRankLoot, getNpc, ALL_BOSS_IDS, ALL_MONSTER_IDS } from '../data/npcs.js';
 import { MORAL_EVENTS, MORAL_BY_ID, moralCoins, BLESS_MS, BLESS_XP } from '../data/moralEvents.js';
 import { alignmentTier, alignmentStyle, greetingFor } from '../data/alignment.js';
 import { tickBossMechanics, mechAbilityUsed, mechAutoFight, inHazard } from './bossmech.js';
@@ -931,6 +933,7 @@ export class Game extends GameFields {
     installHeritageTowns(this);
     reduceMonsterDensity(this);
     installMonsoonTrades(this);
+    installRegionalLevels(this);
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);
   }
@@ -5542,15 +5545,19 @@ export class Game extends GameFields {
   ensureBounties(today = dayKey()) {
     const b = this.bounties;
     if (b.day === today && b.list.length) return false;
-    const seen = new Map();
-    for (const n of this.npcs) {
-      if (n.def.attackable && !n.def.boss && !n.temporary && !seen.has(n.npcId)) {
-        const d = n.def.champion ? getNpc(n.npcId) : n.def;
-        seen.set(n.npcId, { id: n.npcId, name: d.name, level: d.level || 1, zone: d.zone });
+    const seen = new Map(), fight = this.fightLevel();
+    // A species may live at several levels. Offer its closest suitable
+    // population, even when the first one placed was much stronger.
+    for (const [zone, monsters] of this.regionalMonsters) {
+      for (const [id, d] of monsters) {
+        const old = seen.get(id);
+        if (!old || Math.abs(d.level - fight) < Math.abs(old.level - fight)) {
+          seen.set(id, { id, name: d.name, level: d.level, zone });
+        }
       }
     }
     b.day = today;
-    b.list = makeBounties(today, this.fightLevel(), [...seen.values()]);
+    b.list = makeBounties(today, fight, [...seen.values()]);
     if (b.lastFull && b.lastFull !== prevDayKey(today) && b.lastFull !== today) b.streak = 0;   // missed a day
     this.bus.emit('bounties');
     return true;
@@ -5686,9 +5693,10 @@ export class Game extends GameFields {
         this.msg('You enter the Wilderness: combat XP rises the deeper you go (up to x6), but fight or flee!', 'combat');
       } else if (!back) {
         // Regions with a level band say so, on the scale their monsters show.
-        const rec = zoneLevel(z);
-        this.msg(rec ? `You enter ${name} (monsters level ${rec}+).` : `You enter ${name}.`, 'system');
-        this.cine.enterRegion(name, { sub: rec ? `Monsters level ${rec}+` : '', levels: rec ? `Monsters level ${rec}\u2013${stretchLevel(z.hi || z.lo)}` : '' });
+        const band = trainingBand(z);
+        const levels = band ? 'Monsters level ' + band.label : '';
+        this.msg(band ? `You enter ${name} (monsters level ${band.label}).` : `You enter ${name}.`, 'system');
+        this.cine.enterRegion(name, { sub: levels, levels });
       }
     }
     if (lvl !== this.wildLevel) this.bus.emit('xpbonus');

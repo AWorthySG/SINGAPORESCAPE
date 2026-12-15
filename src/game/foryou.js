@@ -11,7 +11,7 @@
 //  - Gear: for each slot, the best piece you could wear now that beats what you
 //    have on by base stats, and where to get it.
 import { getItem } from '../data/items.js';
-import { getNpc } from '../data/npcs.js';
+import { regionalMonster } from './regionalLevels.js';
 import { weaponsFor, raceOf, RACES, weaponTypeName } from '../data/races.js';
 import { CLASS_BY_ID, classGatheringRate } from '../data/classes.js';
 import { fishingCastRate } from '../data/fishingWaters.js';
@@ -19,8 +19,7 @@ import { toolBonus } from './tools.js';
 import { XP_RATE, LIFE_XP_BOOST, GATHER_SPEED, GATHER_RATE_MULT, MAKE_SPEED } from '../config.js';
 import { GATHER_SKILL } from './gathering.js';
 import { resourceXpMult } from './skillset.js';
-import { CODEX_IDS, codexHabitats } from './codex.js';
-import { gatherSources, recipesFor, recipeActionXp, recipeLabel, regionsOf, itemSources } from './skillguide.js';
+import { bestSpotsFor, gatherSources, recipesFor, recipeActionXp, recipeLabel, regionsOf, itemSources } from './skillguide.js';
 import { EQUIP_SLOTS } from './equipment.js';
 import { gearBySlot, compareGear } from './gear.js';
 import { baseGearGame } from './gearscore.js';
@@ -104,26 +103,27 @@ export function myWeaponType(game) {
   return (w && getItem(w).equip?.weaponType) || CLASS_BY_ID[game?.jobClass]?.weapon || null;
 }
 
-/** Monsters near your fight level that your weapon is strong against, closest
- *  in level first: [{ id, name, level, race, regions }]. Bosses left out. */
-export function preyFor(game, n = 8) {
+/** Prefer a single training ground. If it has too few creatures weak to your
+ *  weapon, fill the remaining places from the other recommended regions. */
+export function preyFor(game, n = 8, spots) {
   const type = myWeaponType(game);
   if (!type) return [];
   const fight = game.fightLevel?.() || 1;
-  const hab = codexHabitats(game);
-  const out = [];
-  for (const id of CODEX_IDS) {
-    const d = getNpc(id);
-    if (d.boss || d.level < fight - 12 || d.level > fight + 6) continue;
-    const race = raceOf(d, id);
-    if (!weaponsFor(race).strong.includes(type)) continue;
-    const regions = hab.get(id) || [];
-    if (!regions.length) continue;
-    out.push({ id, name: d.name, level: d.level, race: RACES[race], regions });
+  const score = (e) => Math.abs(e.level - Math.max(1, fight - 2));
+  const out = [], seen = new Set();
+  for (const { region, near } of spots || bestSpotsFor(game, fight, 3)) {
+    const local = [];
+    for (const id of near) {
+      if (seen.has(id)) continue;
+      const d = regionalMonster(game, id, region), race = raceOf(d, id);
+      if (!weaponsFor(race).strong.includes(type)) continue;
+      seen.add(id);
+      local.push({ id, name: d.name, level: d.level, race: RACES[race], region });
+    }
+    out.push(...local.sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name)));
+    if (out.length >= n) break;
   }
-  // A little under your level first (quick, safe kills), then a little over.
-  const score = (e) => Math.abs(e.level - (fight - 2));
-  return out.sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name)).slice(0, n);
+  return out.slice(0, n);
 }
 
 /** The races your weapon is strong against, by name. */
@@ -142,13 +142,13 @@ export function gearUpgrades(game) {
   const base = baseGearGame(game), mode = game.combatMode?.();
   for (const slot of EQUIP_SLOTS) {
     for (const id of bySlot[slot] || []) {
-      if (!isObtainable(id) || !game._canEquipNow(id)) continue;
+      if (!isObtainable(id, game) || !game._canEquipNow(id)) continue;
       const c = compareGear(id, base.equipment, null, null, mode);
       if (!c || !(c.verdict === 'upgrade' || c.verdict === 'empty') || !(c.ratingDelta > 0)) continue;
       // Only what you could actually get now: a node, shop or monster near your
       // level (nearestSource), or a recipe you have the level for.
       const source = nearestSource(game, id);
-      const make = source ? null : itemSources(id).find((x) => x.kind === 'recipe' && (game.skills?.level?.(x.recipe.skill) || 1) >= x.recipe.level)?.recipe;
+      const make = source ? null : itemSources(id, game).find((x) => x.kind === 'recipe' && (game.skills?.level?.(x.recipe.skill) || 1) >= x.recipe.level)?.recipe;
       if (!source && !make) continue;
       out.push({ slot, id, worn: c.worn, gain: Math.round(c.ratingDelta), source, make: make ? { skill: make.skill, level: make.level } : null });
       break;   // the list is best first: the first that fits is the one

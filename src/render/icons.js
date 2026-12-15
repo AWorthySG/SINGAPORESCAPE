@@ -23,7 +23,7 @@ import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
 import { PROFESSION_BY_ID, PROFESSIONS } from '../data/professions.js';
 import { ISLAND_TRADES, TRADE_ITEM_ART } from '../data/islandTrades.js';
 import { MONSOON_RELICS } from '../data/monsoonRelics.js';
-import { MONSOON_GEAR } from '../data/monsoonGear.js';
+import { MONSOON_GEAR, MONSOON_TACKLE } from '../data/monsoonGear.js';
 import { AWORTHY_CREST, AWORTHY_EQUIPMENT, HIGH_TIERS, highGearId } from '../data/aworthyEquipment.js';
 import { COGS, GADGET_KINDS, GRADES, gadgetId, TINKER_ITEM_IDS } from '../data/tinkering.js';
 import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems } from '../data/enchanting.js';
@@ -1082,7 +1082,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // A-Worthy mascot artwork, where it exists, replaces the stickered vectors.
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
-    ...Object.keys(MONSOON_RELICS), ...Object.keys(MONSOON_GEAR),
+    ...Object.keys(MONSOON_RELICS), ...Object.keys(MONSOON_GEAR), ...Object.keys(MONSOON_TACKLE),
     'rhu_surf_rod',
     // Herbs, fibres, papers and teas (IC-65).
     'sea_purslane', 'saltgrass_fibre', 'glade_ginger', 'lemon_myrtle_leaf', 'rattan_fibre',

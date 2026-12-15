@@ -1,4 +1,5 @@
 import { MRT_FARE } from '../data/transport.js';
+import { trainingBand } from '../data/trainingBands.js';
 import { zoneLevel } from '../data/world.js';
 import { SKILLS } from '../data/skills.js';
 import { ITEMS } from '../data/items.js';
@@ -7,7 +8,7 @@ import { chebyshev } from '../core/utils.js';
 import { gatherAccess } from '../game/gatheraccess.js';
 import { heritageTownAt } from '../game/destinations.js';
 import { nodeLevel } from '../game/gathering.js';
-import { fishRequirement, gatherSources, TOOL_NAMES } from '../game/skillguide.js';
+import { bestSpotsFor, fishRequirement, gatherSources, TOOL_NAMES } from '../game/skillguide.js';
 import { itemIconSVG, playIconHTML, skillIconSVG } from '../render/icons.js';
 import { drawTravelDestination, drawWalkingRoute, walkingRoute } from '../render/maproute.js';
 import { badgeSprite } from '../render/minimapart.js';
@@ -73,8 +74,33 @@ function requiredLevel(d, game) {
 export function mapTravelWarning(game, { x, y }) {
   const region = game.world.zoneAt(x, y);
   if (region?.wilderness) return 'Wilderness';
-  const rec = zoneLevel(region);
-  return tooHigh(rec, game.fightLevel()) ? `Monsters ${rec}+ · you: combat ${game.skills.combatLevel()}` : '';
+  const rec = zoneLevel(region), level = game.fightLevel();
+  if (!tooHigh(rec, level)) return '';
+  return `Monsters Lv ${trainingBand(region)?.label || rec + '+'} · Your fight level ${level}`;
+}
+
+// On request only. A region centre can be in a town or even offshore. Give
+// the route planner an actual home tile in the guide's recommended region.
+export function mapTrainingTarget(game) {
+  const [spot] = bestSpotsFor(game, game.fightLevel(), 1);
+  if (!spot) return null;
+  const ids = new Set(spot.near);
+  let best, closest = Infinity, ready = false;
+  for (const n of game.npcs) {
+    if (!ids.has(n.npcId) || n.temporary || n.wave || n.ally || n.def.boss || n.def.fixed || n.rqFoe || n.loreGuard) continue;
+    // Prefer an ordinary live pack over a champion or an empty spawn.
+    const ordinary = n.alive && !n.champion;
+    if (ready && !ordinary) continue;
+    const x = n.spawnX, y = n.spawnY;
+    const distance = chebyshev(game.player.x, game.player.y, x, y);
+    if (ordinary === ready && distance >= closest) continue;
+    if (game.world.zoneAt(x, y)?.name !== spot.region) continue;
+    if (game.world.isBlocked(x, y)) continue;
+    ready = ordinary;
+    closest = distance;
+    best = { x, y, f: 'training', label: spot.region };
+  }
+  return best || null;
 }
 
 function terrainMarkers(game) {
@@ -225,10 +251,12 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
 /** Both map views offer the same search. Only the chosen destination opens
  *  on the terrain, where the usual travel, favourite and trip actions live. */
 export function mountMapSearch(header, game, onChoose, markers) {
+  const bar = document.createElement('div');
+  bar.className = 'wm-map-search wm-route-actions';
   const input = document.createElement('input');
   input.type = 'search';
   input.className = 'wm-search';
-  input.placeholder = 'Find a resource or place';
+  input.placeholder = 'Search map';
   input.setAttribute('aria-label', 'Search all resources, districts, neighbourhoods and landmarks');
   input.autocomplete = 'off';
   input.spellcheck = false;
@@ -236,7 +264,20 @@ export function mountMapSearch(header, game, onChoose, markers) {
   panel.className = 'wm-search-panel';
   panel.hidden = true;
   panel.innerHTML = `<p role="status"></p><div class="wm-results"></div>`;
-  header.append(input, panel);
+  const train = document.createElement('button');
+  train.type = 'button';
+  train.className = 'wm-go';
+  train.textContent = 'Find training';
+  train.title = 'Show a hunting spot for your fight level';
+  train.addEventListener('click', () => {
+    const target = mapTrainingTarget(game);
+    if (target) return choose(target);
+    reset();
+    panel.hidden = false;
+    status.textContent = 'No training spot found for your fight level.';
+  });
+  bar.append(input, train);
+  header.append(bar, panel);
   const status = panel.querySelector('p'), list = panel.querySelector('.wm-results');
   let find, rows, shown;
   function reset() {
@@ -273,10 +314,11 @@ export function mountMapSearch(header, game, onChoose, markers) {
         copy.appendChild(el);
       };
       line(m.f === 'landmark' ? `⚑ ${m.label}` : m.obj?.def?.name || markerName(m), 'wm-result-name');
-      line(`${district} · ${tileText(distance)}`);
+      const danger = mapTravelWarning(game, m);
+      const band = trainingBand(game.world.zoneAt(m.x, m.y));
+      line([district, band && !m.boss && !danger && `Monsters Lv ${band.label}`, tileText(distance)].filter(Boolean).join(' · '));
       if (needs) line(needs, unavailable ? 'wm-result-warning' : 'wm-result-skill');
       if (blocked) line(blocked, 'wm-result-warning');
-      const danger = mapTravelWarning(game, m);
       if (danger) line(danger, 'wm-result-warning');
       b.append(icon, copy);
       b.addEventListener('click', () => choose(m));
@@ -350,7 +392,8 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
   const choose = map.querySelector('select'), info = map.querySelector('.wm-info');
   const markers = terrainMarkers(game);
   const priority = (z) => z.name === game.currentZoneName ? 2 : Number(OVERVIEW_ZONES.has(z.name));
-  const zones = [...world.zones].sort((a, b) => priority(b) - priority(a));
+  const zones = [...world.zones].sort((a, b) => priority(b) - priority(a))
+    .map(z => ({ point: zonePoint(z), band: trainingBand(z), wilderness: z.wilderness }));
   const localAreas = [...(world.resourceZones || []), ...(world.groves || [])];
   let sel = selected, visible, choices, view;
   const hits = [], labels = [];
@@ -383,8 +426,12 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     const detail = document.createElement('p');
     const dist = distanceTo(player, sel);
     const caution = mapTravelWarning(game, sel);
-    const district = districtAt(world, sel);
-    detail.textContent = [district !== heading.textContent && district, `${tileText(dist)} away`, sel.crossing && `Boards for ${sel.crossing.name}`].filter(Boolean).join(' · ');
+    const region = world.zoneAt(sel.x, sel.y), band = trainingBand(region);
+    const district = districtAt(world, sel, region?.name);
+    detail.textContent = [district !== heading.textContent && district,
+      sel.f === 'training' && `Training for fight level ${game.fightLevel()}`,
+      band && !sel.boss && (!caution || region.wilderness) && `Monsters Lv ${band.label}`,
+      `${tileText(dist)} away`, sel.crossing && `Boards for ${sel.crossing.name}`].filter(Boolean).join(' · ');
     info.appendChild(detail);
     const yields = resourceOf(sel.obj)?.items || [];
     if (yields.length || sel.f === 'monument') {
@@ -645,16 +692,18 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       c.fillStyle = '#a9f3ba'; c.fill(); c.lineWidth = 2; c.stroke();
       hits.push({ x, y, marker }, { x: x + 6 * dx, y: y + 16 * dy, marker });
     }
-    function label(marker, colour, paper, baseSize, gap) {
+    function label(marker, colour, paper, baseSize, gap, band = null) {
       const x = X(marker.x), y = Y(marker.y);
       if (!inside(x, y)) return;
       const size = baseSize + (labelExtra ??= readLabelExtra());
       const font = `850 ${size}px Nunito, "Trebuchet MS", sans-serif`;
       c.font = font;
-      const measured = Math.ceil(c.measureText(marker.label).width) + 10;
+      const levels = band && `Lv ${band.label}`;
+      const measured = Math.ceil(Math.max(c.measureText(marker.label).width, levels ? c.measureText(levels).width : 0)) + 10;
       const w = marker.f === 'landmark' ? Math.min(measured, f.width - 8) : measured;
-      const h = size + 6, p = placeMapLabel(used, f, x, y, w, h, gap);
-      if (p) labels.push({ ...p, marker, font, colour, paper });
+      const line = levels ? size + 2 : 0;
+      const h = size + 6 + line, p = placeMapLabel(used, f, x, y, w, h, gap);
+      if (p) labels.push({ ...p, marker, font, colour, paper, levels, line });
     }
     paintedGoal = goalKey(destination);
     const event = eventDestination(game);
@@ -669,7 +718,11 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       used.push({ left: x - 9, top: y - 10, right: x + 9, bottom: y + 7 });
       if (destination.x !== event?.x || destination.y !== event?.y) label({ ...destination, label: `Destination · ${destination.label}` }, INK, '#ffdb88', 12, 13);
     }
-    if (sel?.label && sel.eventId == null && (sel.x !== destination?.x || sel.y !== destination?.y)) label(sel, '#fff6df', '#244943', 12, sel.f === 'landmark' ? 26 : 14);
+    if (sel?.label && sel.eventId == null && (sel.x !== destination?.x || sel.y !== destination?.y)) {
+      const region = world.zoneAt(sel.x, sel.y);
+      const band = sel.f === 'town' || sel.label === region?.name ? trainingBand(region) : null;
+      label(sel, '#fff6df', '#244943', 12, sel.f === 'landmark' ? 26 : 14, band);
+    }
     for (const pin of markers.landmark) {
       if (sel?.f === 'landmark' && pin.x === sel.x && pin.y === sel.y) continue;
       if (destination?.x === pin.x && destination.y === pin.y) continue;
@@ -689,12 +742,12 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
     const labelBudget = f.zoom < 1.35 ? Math.max(6, Math.floor(f.width * f.height / 11500)) : Infinity;
     if (f.zoom >= 1.35) for (const town of markers.town) {
       if ((sel?.x === town.x && sel.y === town.y) || (destination?.x === town.x && destination.y === town.y)) continue;
-      label(town, '#173e3a', '#e4f3e9', 12, 9);
+      label(town, '#173e3a', '#e4f3e9', 12, 9, trainingBand(world.zoneAt(town.x, town.y)));
     }
-    for (const z of zones) {
+    for (const { point, wilderness, band } of zones) {
       if (labels.length >= labelBudget) break;
-      label(zonePoint(z),
-        z.wilderness ? '#702d33' : '#173e3a', '#fff5d9f5', 12, 9);
+      if (point.label === sel?.label && labels.some(l => l.marker === sel)) continue;
+      label(point, wilderness ? '#702d33' : '#173e3a', '#fff5d9f5', 12, 9, band);
     }
     if (f.zoom >= 1.6) {
       for (const a of localAreas) label(zonePoint(a), '#204b3d', '#eef3dbe8', 11, 7);
@@ -765,7 +818,9 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       if (c.roundRect) c.roundRect(l.left, l.top, w, h, 5); else c.rect(l.left, l.top, w, h);
       c.fill();
       c.font = l.font; c.fillStyle = l.colour;
-      c.fillText(l.marker.label, l.left + w / 2, l.top + h / 2 + 0.5, w - 10);
+      const y = l.top + (h - l.line) / 2 + 0.5;
+      c.fillText(l.marker.label, l.left + w / 2, y, w - 10);
+      if (l.levels) c.fillText(l.levels, l.left + w / 2, y + l.line, w - 10);
     }
   }
 }
