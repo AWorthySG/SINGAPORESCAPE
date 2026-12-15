@@ -11,6 +11,7 @@ import { SLAYER_TASKS } from '../src/data/slayer.js';
 import { FLETCH, POTIONS } from '../src/data/trades.js';
 import { WILDLIFE } from '../src/data/wildlife.js';
 import { Game } from '../src/game/game.js';
+import { minimumDropLevel } from '../src/data/dropEquipment.js';
 import { COOKING } from '../src/game/skilling.js';
 
 test('regional gathering and hunts provide the materials for their production recipes', () => {
@@ -39,7 +40,9 @@ test('regional gathering and hunts provide the materials for their production re
     for (const [id] of family.forms) {
       assert.ok(g.npcs.some((npc) => npc.npcId === id && g.world.zoneAt(npc.spawnX, npc.spawnY)?.name === family.zone), id);
       assert.ok(NPCS[id].alwaysDrop.some((drop) => drop.id === family.material));
-      assert.ok(NPCS[id].dropTable.some((drop) => drop.id === family.gear));
+      // Equipment drops follow the gear's level since #1072: a form too young
+      // for its family's piece leaves it to the recipe checked below.
+      if (minimumDropLevel(family.gear) <= NPCS[id].level) assert.ok(NPCS[id].dropTable.some((drop) => drop.id === family.gear), `${id} drops ${family.gear}`);
     }
   }
 
