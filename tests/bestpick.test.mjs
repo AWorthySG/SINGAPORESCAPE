@@ -10,7 +10,7 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { AWORTHY_WEAR_LEVEL } from '../src/data/aworthyEquipment.js';
-import { glyphId } from '../src/data/enchanting.js';
+import { GLYPH_TIERS, glyphId } from '../src/data/enchanting.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { compareGear, statDeltas } from '../src/game/gear.js';
 import { packUpgrades } from '../src/game/whatnext.js';
@@ -315,6 +315,8 @@ test('Equip best carries both retired weapons into a twin pair using the off-han
 
 test('a better off-hand carrying stars and lines is shown and protected from bulk salvage', () => {
   const g = newGame('corsair');
+  // Combat 300 to hold the Eternal scimitar (#1079).
+  g.skills.xp.attack = g.skills.xp.defence = g.skills.xp.hitpoints = skillXpForLevel(g.skills, 'attack', 300);
   g.inventory.clear();
   g.equipment.set('weapon', 'eternal_scimitar');
   g.equipment.set('shield', 'rune_scimitar');
@@ -361,6 +363,7 @@ test('Equip best scores the upgrade with its transferred glyphs and previews wit
   assert.ok(wouldWear(g, candidate));
 
   const glyph = glyphId('gale', 5);
+  g.skills.xp.enchanting = skillXpForLevel(g.skills, 'enchanting', GLYPH_TIERS[4].level);   // (resource levels are spaced out)
   g.inventory.add(glyph, 2);
   assert.ok(g.enchanting.bind('bronze_sword', glyph));
   assert.ok(g.enchanting.bind('bronze_sword', glyph));
