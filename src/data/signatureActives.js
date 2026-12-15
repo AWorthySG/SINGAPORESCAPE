@@ -159,8 +159,8 @@ const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 function describe(spec, classId) {
   const { hits, dmg, guaranteed, crit, pierce, heal, bleed, sunder, holyfire, stun, aoe, execute } = spec;
   const lines = [];
-  if (classId === 'archer') lines.push(`Your next attack fires ${plural(hits, 'spread')} of ${SHORTBOW_ARROWS} arrows. Each arrow gets a ${dmg}× damage multiplier.`);
-  else lines.push(`Your next attack deals ${hits === 1 ? 'one main-hand hit' : `${hits} main-hand hits`} at ${dmg}× base damage per hit.`);
+  if (classId === 'archer') lines.push(`Instantly fire ${plural(hits, 'spread')} of ${SHORTBOW_ARROWS} arrows. Each arrow gets a ${dmg}× damage multiplier.`);
+  else lines.push(`Instantly deal ${hits === 1 ? 'one main-hand hit' : `${hits} main-hand hits`} at ${dmg}× base damage per hit.`);
   if (guaranteed) lines.push('Each of these hits rolls in the upper half of its damage range.');
   if (crit) lines.push('These direct hits always crit.');
   if (pierce) lines.push(`Gain ${pierce} armour pierce on these hits.`);

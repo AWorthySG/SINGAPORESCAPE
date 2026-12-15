@@ -146,6 +146,7 @@ export class Cinematics {
 
   /** A boss falls: a short slow-motion and a white flash on top of the hit-stop. */
   bossDown(game) {
+    if (game._instantSkill) return;
     game.hitStop = Math.max(game.hitStop, 240);
     this.slowMo = DEATH_SLOWMO_MS;
     this.flash = DEATH_FLASH_MS;

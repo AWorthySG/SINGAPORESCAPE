@@ -12,7 +12,7 @@ export { CLASS_TECHNIQUE_SHORTCUT };
 // skill's tier weight, which sets a Merchant's coin price.)
 //
 // kind:
-//   'attack' — armed like a special; the modifiers apply to your next hit
+//   'attack' — immediate against a target in reach, otherwise readied
 //              (dmgMul scales damage, hits>1 strikes repeatedly, guaranteed rolls high,
 //               never in the low half of the damage roll).
 //   'guard'  — applied immediately; halves incoming damage for guardTicks (the
@@ -26,8 +26,8 @@ export { CLASS_TECHNIQUE_SHORTCUT };
 // `mode` ties an attack ability to the equipped weapon's combat style
 // ('melee' | 'ranged' | 'magic' | 'dance'); the action bar shows only the set for the
 // weapon in hand, so each hotkey slot (Z / X / B) swaps with your weapon.
-// `instant` fires straight away at your current target instead of waiting for
-// the next swing (never on a free basic skill, which would be a free extra attack).
+// All offensive skills, including basics and strikes attached to support
+// skills, fire immediately once a valid target is in range.
 // ---- Adrenaline (gone since December 2026; kept for the tier weights) ----
 // Abilities come in three tiers. Basic skills (Z, plus the class's C) cost
 // nothing and BUILD adrenaline (`build`); threshold skills (X) spend 50; the
@@ -269,11 +269,11 @@ const CLASS_ABILITIES = [
   { ...BF, id: 'shadow_clone', cls: 'ninja', mode: 'ranged', name: 'Shadow Clone', icon: '💨', buff: { dodge: 0.3, haste: 40 }, strike: { hits: 3, dmgMul: 0.69 }, desc: 'Open with a volley from the shadows. For 9 seconds, gain 30 percentage points of dodge chance and attack 40% faster. The dodge bonus is halved against heavy blows.' },
   { ...C, id: 'smoke_bomb', cls: 'ninja', mode: 'ranged', name: 'Smoke Bomb', icon: '💣', kind: 'buff', ticks: 5, buff: { dodge: 0.6 }, strike: { dmgMul: 1.25, crit: true }, desc: 'Gain 60 percentage points of dodge chance for 3 seconds, with half that bonus against heavy blows. Your next strike is a guaranteed critical hit.' },
   { ...B, id: 'thousand_blades', cls: 'ninja', mode: 'ranged', name: 'Thousand Blades', icon: '🌀', hits: 7, dmgMul: 0.73, guaranteed: true, instant: true, desc: 'Send a storm of blades at your target.' },
-  // Wizard: staves and delayed rune bursts.
+  // Wizard: staves and rune bursts.
   { ...Z, id: 'elemental_bolt', cls: 'wizard', mode: 'magic', name: 'Elemental Bolt', icon: '✨', dmgMul: 1.8, guaranteed: true, desc: 'Focus the elements into your next spell.' },
-  { ...BF, id: 'arcane_power', cls: 'wizard', mode: 'magic', name: 'Arcane Power', icon: '🔮', buff: { dmg: 0.46 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Deal 46% more damage for 9 seconds. The opening bolt plants a rune that charges for 1.8 seconds, then bursts when a foe comes within 2 tiles. The burst deals 60% of the bolt\'s damage to up to four foes. The rune expires after 6 seconds.' },
+  { ...BF, id: 'arcane_power', cls: 'wizard', mode: 'magic', name: 'Arcane Power', icon: '🔮', buff: { dmg: 0.46 }, strike: { dmgMul: 1.84, guaranteed: true }, desc: 'Deal 46% more damage for 9 seconds. The opening bolt instantly bursts for 60% extra damage, hitting up to four foes within 2 tiles of the target.' },
   { ...C, id: 'mana_shield', cls: 'wizard', mode: 'magic', name: 'Mana Shield', icon: '🔵', kind: 'buff', ticks: 10, buff: { reduce: 0.4, thorns: 0.52 }, desc: 'For 6 seconds, take 40% less damage and return 52% of incoming blows before the shield reduces them.' },
-  { ...B, id: 'wizard_meteor', cls: 'wizard', mode: 'magic', name: 'Meteor', icon: '☄️', dmgMul: 4.25, guaranteed: true, instant: true, stun: 2, desc: 'Stun your main target for 2.4 seconds. Hitting a foe inside your rune triggers it immediately. An early burst deals 30% of Arcane Power\'s bolt damage.' },
+  { ...B, id: 'wizard_meteor', cls: 'wizard', mode: 'magic', name: 'Meteor', icon: '☄️', dmgMul: 4.25, guaranteed: true, instant: true, stun: 2, desc: 'Stun your main target for 2.4 seconds.' },
   // Sorcerer: wands. Curses and life-drain; kills feed the dark.
   { ...Z, id: 'hex', cls: 'sorcerer', mode: 'magic', name: 'Hex', icon: '🧿', cd: 3, dmgMul: 1.5, stun: 1, desc: 'Stun your target for 1.2 seconds and curse it for 6 seconds. Chaos Storm or killing a cursed target can spread the remaining curse once to up to three foes within 3 tiles.' },
   { ...BF, id: 'dark_pact', cls: 'sorcerer', mode: 'magic', name: 'Dark Pact', icon: '👻', buff: { haste: 60, lifesteal: 0.1 }, strike: { dmgMul: 1.73, guaranteed: true, lifesteal: 0.3 }, desc: 'Open with a soul bolt that heals for 30% of its damage. For 9 seconds, cast 60% faster and heal for 10% of the damage you deal.' },
@@ -389,7 +389,7 @@ const professionSkills = [
   // The Personal Trainer: Reps from heavy kettlebell swings, spent on a burn
   // that keeps going after the set (professionCombat.js tickProfession).
   { ...Z, cls: 'personal_trainer', mode: 'melee', id: 'one_more_rep', name: 'One More Rep', icon: '🏋️', dmgMul: 1.46, professionGain: 1, desc: 'Build 1 extra Rep on hit. It’s never actually just one more.' },
-  { ...FINISH, cls: 'personal_trainer', mode: 'melee', id: 'feel_the_burn', name: 'Feel the Burn', icon: '🔥', dmgMul: 1.52, burn: 0.06, professionSpend: 0.10, desc: 'Deal 10% more damage per Rep spent. The target takes another 6% of the hit every 0.6s for 2.4s.' },
+  { ...FINISH, cls: 'personal_trainer', mode: 'melee', id: 'feel_the_burn', name: 'Feel the Burn', icon: '🔥', dmgMul: 1.52, burn: 0.06, professionSpend: 0.10, desc: 'Deal 10% more damage per Rep spent. Four extra hits of 6% each land together with the strike.' },
   { ...C, cls: 'personal_trainer', mode: 'melee', id: 'protein_shake', name: 'Protein Shake', icon: '🥤', kind: 'buff', cd: 11, ticks: 6, healFrac: 0.04, buff: { mend: 0.03 }, overhead: 'Gains!', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Restore 4% of maximum life, then 3% more every 0.6s for 3s. Your next hit builds 1 extra Rep.' },
   { ...B, cls: 'personal_trainer', mode: 'melee', id: 'never_skip_leg_day', name: 'Never Skip Leg Day', icon: '🦵', instant: true, dmgMul: 3.05, guaranteed: true, stun: 2, professionSpend: 0.09, desc: 'Deal 9% more damage per Rep spent and stun the target for 2.4s.' },
 ];
@@ -476,6 +476,9 @@ export const AWORTHY_RESOLVE = {
   desc: 'For 12 seconds, deal 20% more damage and take 15% less from enemy hits. The effect ends if you break the set.',
 };
 export const ABILITY_BY_ID = Object.fromEntries([...ABILITIES, ...Object.values(CLASS_TECHNIQUES), AWORTHY_RESOLVE].map((a) => [a.id, a]));
+for (const skill of Object.values(ABILITY_BY_ID)) {
+  if (skill.kind === 'attack' || skill.strike) skill.instant = true;
+}
 
 const SLOT_ORDER = ['Z', 'X', 'C', 'V', 'B'];
 /** The five abilities on the bar, in hotkey order: your class's own where it

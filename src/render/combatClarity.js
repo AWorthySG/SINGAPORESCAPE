@@ -92,7 +92,7 @@ export class CombatClarity {
       for (let i = list.length - 1; i >= 0; i--) {
         const p = list[i];
         if (p.entity === e.entity && !p.text && !p.below && !p.gatherNotice && !p.weak && !p.secondary && p.dmg > 0 &&
-            p.aoe === e.aoe && p.crit === e.crit && p.critX === e.critX && p.tint === e.tint &&
+            p.instant === e.instant && p.aoe === e.aoe && p.crit === e.crit && p.critX === e.critX && p.tint === e.tint &&
             Math.sign(p.fan) === Math.sign(e.fan) && Math.abs(p.life - e.life) < 145) { index = i; break; }
       }
       if (index === -1) list.push(e);

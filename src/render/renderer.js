@@ -1742,6 +1742,7 @@ export class Renderer {
     pl.strikeFresh = false;
     this._foeWait = foeAt ? foeAt - now : 0;
     for (const e of game.effects) {
+      if (e.instant) continue;
       if (e._showAt === undefined) {
         e._showAt = 0;
         const shot = e.type === 'projectile' && projectileRelease(game, e);
@@ -3506,7 +3507,8 @@ export class Renderer {
         : effectCenter(e.entity, this._effectPoint ||= {});
       if (pj) m0 = rowMatrix(pj, e.entity.shrine ? gateShrineRow(e.entity.y, oy) : c.y - oy + 12, this._splatRow ||= {});
       else m0 ||= ctxMatrix(ctx, this._splatRow ||= {});
-      const age = e.maxLife - e.life;
+      // Keep instant skill numbers and their crit or miss stamps still until expiry.
+      const age = e.instant ? 0 : e.maxLife - e.life;
       // Rise from above the head and fan out sideways so rapid hits don't stack
       // into one blob over the face. Back-to-back numbers also alternate
       // between two rows (e.row), so they never overlap before rising apart.
@@ -3521,7 +3523,7 @@ export class Renderer {
       // minimap on phones: rising from the head, it ran into that counter.
       if (e.below) { px = c.x - ox; py = c.y - oy + 26 - m.dy * 0.3; }
       const hit = e.dmg > 0;
-      const pop = m.scale * splatBump(e, this._now);
+      const pop = e.instant ? 1 : m.scale * splatBump(e, this._now);
       const r = e.crit ? 10 : 8;
       setFrame(ctx, m0, px, py, pop * SPLAT_SCALE, m.rot);
       ctx.globalAlpha = m.alpha;

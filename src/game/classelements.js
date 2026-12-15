@@ -21,6 +21,7 @@ import { magicXp, staggerFoe } from './combat.js';
 // A small effect the renderer draws (render/classfx.js): a flare as the brands
 // burst, an ash burst on a death, a chime as the ward fills.
 function fx(game, kind, entity, life = 520, extra = null) {
+  if (game._instantSkill) return;
   const c = entity.renderCenter ? entity.renderCenter() : entity;
   game.effects.push({ type: 'classfx', kind, x: c.x, y: c.y - 6, life, maxLife: life, ...extra });
 }
