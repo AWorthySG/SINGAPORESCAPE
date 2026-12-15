@@ -20,6 +20,7 @@ import { ZEALOT, HOLY_FIRE, fervour, orbShare } from '../src/game/zealot.js';
 import { classPerks } from '../src/game/classperks.js';
 import { codexEntry } from '../src/game/codex.js';
 import { fakeStorage } from '../tools/balance/common.mjs';
+import { autoAttackPower } from '../src/game/attackPace.js';
 
 function mk(cls, foe = 'goblin') {
   globalThis.localStorage = fakeStorage(); clearSave();
@@ -50,14 +51,15 @@ test('the Priest and the Zealot: casters in robes, orbs and censers each other\'
   assert.equal(ITEMS.bronze_censer.name, 'Bronze censer');
   assert.equal(ITEMS.eternal_censer.equip.weaponType, 'censer');
   assert.equal(ITEMS.eternal_censer.equip.combatType, 'magic');
-  // The starter kit: the class's own weapon, robes and runes, and room for a shield.
+  // The starter kit: the class's own weapon, robes and runes, and room for a tome
+  // (Magic classes hold only tomes in the off-hand since #1134).
   for (const [cls, weapon] of [['priest', 'bronze_orb'], ['zealot', 'bronze_censer']]) {
     const { g } = mk(cls);
     assert.equal(g.equipment.get('weapon'), weapon);
     assert.equal(g.combatMode(), 'magic');
     assert.equal(g.equipment.get('body'), 'wizard_robe_top');
     assert.ok(g.inventory.count('air_rune') > 0 && g.inventory.count('mind_rune') > 0);
-    assert.ok(canWear(cls, 'bronze_kiteshield'), `${cls}s can hold a shield`);
+    assert.ok(canWear(cls, 'novice_tome') && !canWear(cls, 'bronze_kiteshield'), `${cls}s can hold a tome, not a shield`);
   }
 });
 
@@ -104,9 +106,12 @@ test('a Priest smites undead, spirits and demons: x1.3 next to a Wizard in the s
     const want = PRIEST.power * s;   // (the Priest's own damage knob, for balance)
     const { g, t } = mk('priest', foe);
     assert.ok(near(smite(g, t), want), `${foe}: x${smite(g, t)}`);
-    const priest = g._offensiveMods(t, 'magic').dmgM;
+    // Each class's attack pace trades frequency for damage per hit (attackPace.js,
+    // #1105): take it out, leaving the classes' own damage knobs to compare.
+    const pace = () => autoAttackPower(g.rawAttackInterval(null, 'magic'), g.baseAttackInterval(null, 'magic'));
+    const priest = g._offensiveMods(t, 'magic').dmgM / pace();
     g.jobClass = 'wizard';   // the very same character, as a Wizard
-    const wizard = g._offensiveMods(t, 'magic').dmgM;
+    const wizard = g._offensiveMods(t, 'magic').dmgM / pace();
     g.jobClass = 'priest';
     assert.ok(near(priest / wizard, want), `${foe}: the Priest hits x${priest / wizard} as hard`);
   }
@@ -312,7 +317,7 @@ test('a signature orb or censer is made for one class: the others who share its 
     if (!mine) assert.equal(pickGain(g, g.inventory.slots[i]), null, `${cls}: Equip best leaves it`);
     g.equipItem(i);
     assert.equal(g.equipment.get('weapon'), mine ? sig : before, `${cls}: ${mine ? 'wields' : 'can\'t wield'} ${sig}`);
-    if (!mine) assert.match(g.said.at(-1), /made for a (Priest|Zealot)'s hand/);
+    if (!mine) assert.match(g.said.at(-1), /Only a (Priest|Zealot) can wield /);   // (worded so since #1169)
   }
 });
 
