@@ -1038,7 +1038,14 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'field_find_propolis', 'field_find_finger_lime', 'field_find_raw_hybrid_grouper',
     'field_find_raw_swordfish', 'field_find_raw_dragon_arowana', 'field_find_raw_shark',
   ]);
+  // Refresh the collection drawings together for the bag, gear and ground loot.
+  // The older Lantern cape and Monsoon class items keep their existing URLs.
+  const repaintedItems = new Set([
+    'jasper_swallow', 'rhodonite_bloom', 'fluorite_aegis', 'fieldwork_moonvine_diadem_kit',
+    ...Object.keys(PARADE_LIGHTS),
+  ]);
   const itemArtRevision = (id) => {
+    if (repaintedItems.has(id)) return '?v=inventory-illustrations';
     if (repaintedFieldFinds.has(id)) return '?v=field-find-stickers';
     return ITEMS[id]?.equip?.weaponType === 'clipboard' ? briefcaseArtRevision : artQuery(`item-${id}`);
   };
@@ -1302,6 +1309,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   }
   for (const id of TRADE_ITEM_ART) {
     ITEM_ART.add(id);
+    if (/^(monsoon|lantern|christmas)_/.test(id)) repaintedItems.add(id);
     I[id] ||= ITEMS[id].heal ? I.bowl : ITEMS[id].potion ? I.vial : I.pandan_leaves;
   }
   const classGearFallback = {
@@ -1450,6 +1458,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // Fieldwork fittings have their own paintings and keep the base vector as fallback.
   for (const [id, it] of Object.entries(ITEMS)) if (it.sidegrade || it.fieldBase || it.tags?.includes('field_find')) {
     ITEM_ART.add(id);
+    if (it.monsoonBoss || it.lanternMarket || it.christmas) repaintedItems.add(id);
     I[id] ||= I[it.fieldBase] || (it.artFrom && I[it.artFrom[0]]) || I.coins;
   }
   for (const [id, it] of Object.entries(ITEMS)) if (it.artFrom) {

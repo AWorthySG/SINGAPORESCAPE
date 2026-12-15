@@ -425,6 +425,31 @@ def ceramic_bowl(col,i):
     return out
 
 
+def cut_filling(i,col):
+    # Cut faces show the actual fruit interior, not a shared ring of seeds.
+    if i==9:
+        cheek = path('M-25 9 C-22 -21 13 -29 25 -5 Q27 18 1 22 Q-19 24 -25 9Z',paint('#ff9912'))
+        cheek += path('M-25 9 C-24 -20 15 -28 25 -5 C21 13 -5 23 -25 9Z',paint('#ffcf32'))
+        return cheek+line('M-19 -2 Q-3 6 17 1 M-11 -11 Q3 -4 22 -6 M-4 -14 L-11 11 M10 -13 L4 10','#b96115',2)
+    if i==13:
+        ring = oval(0,4,25,21,paint('#cd821b'))+oval(0,-2,25,20,paint('#ffdb45'))
+        for j in range(12):
+            ring += at(line('M0 -8 L0 -16','#d78514',1.7),0,-2,30*j,1,.95)
+        return ring+oval(0,-2,8,7,paint('#775532'))
+    if i==15:
+        return ''.join(at(fruit('oval',tint(col,.25*j)),x,y,a,.55,.67)
+                       for j,(x,y,a) in enumerate(((-10,-4,-19),(10,-2,21),(-2,10,66))))
+    if i==12:
+        return path('M-24 17 Q-5 -27 18 -21 Q23 -18 25 -9 L-9 22Z',paint('#fff3b4'))+line('M-21 15 Q-6 -17 17 -20','#859541',5)
+    wedge = path('M-24 -10 Q-22 26 5 20 Q26 14 25 -10 L0 -18Z',paint(col))
+    flesh = '#c3f3ea' if i==19 else '#fff3c6' if i==16 else '#ffad32'
+    wedge += path('M-24 -10 Q-13 18 7 13 Q20 11 25 -10 Q1 -22 -24 -10Z',paint(flesh),w=1.7)
+    wedge += path('M-13 -8 Q0 16 15 -9 Q0 -14 -13 -8',paint(tint(flesh,-.31)),w=1.4)
+    for x in (-7,0,7):
+        wedge += at(oval(0,0,2,4,paint(CREAM),w=.85),x,-6+x%2,x*6)
+    return wedge
+
+
 def produce(i,spice):
     part = ingredient(i,spice)
     col = (SPICE if spice else FILL)[i]
@@ -455,7 +480,28 @@ def produce(i,spice):
         out += ceramic_bowl(GLAZE[i],i)
         out += at(part,1,15,-30,.3,.23) if i%2 else at(rosette(5+i%3,6,3,paint(HONEY)),0,16)
         return out + at(part,28,27,63,.55)+at(part,44,16,33,.42)
-    if spice and i in (1,6,12,15,16,28):
+    if spice and i==6:
+        out = sideleaf(0,9,54,1.5)
+        for x,y,a in ((-14,0,-34),(8,-1,42)):
+            cane = at(part,0,0,0,1.3,1.69)
+            cane += line('M-12 -5 L13 -5 M-13 2 L13 2',INK,5)
+            cane += line('M-12 -5 L13 -5 M-13 2 L13 2',HONEY,2.5)
+            out += at(cane,x,y,a)
+        return out+at(bloom(0,'#f78a31'),-4,5,0,.54)
+    if spice and i==10:
+        out = sideleaf(-2,13,-40,1.6)+sideleaf(1,10,26,1.42)
+        out += at(part,-5,5,-23,1.55)
+        for j in range(3):
+            disk = oval(0,0,19,14,paint('#c22e31'))+oval(0,-4,19,13,paint('#ffb091'))
+            disk += line('M-12 -6 Q0 -16 11 -6 M-9 -1 Q-1 -6 10 -1','#e55a49',1.8)
+            out += at(disk,13+j*7,11+j*8,-27+j*8,.94)
+        return out
+    if spice and i==12:
+        out = sideleaf(0,1,23,1.34)+sideleaf(7,8,-49,1.52)
+        for x,y,a in ((-19,-8,-56),(7,-1,37),(9,16,60),(-12,11,-24)):
+            out += at(part,x,y,a,1.24)
+        return out+at(bloom(6,'#ffdf77'),-14,27,31,.63)
+    if spice and i in (1,15,16,28):
         n = (3,4,6,5)[i%4]
         out = sideleaf(-2,8,58,1.46)
         for j in range(n):
@@ -466,13 +512,29 @@ def produce(i,spice):
     if spice and i in (4,9):
         return sideleaf(3,25,-65,1.62) + at(part,2,0,30,1.7) + at(part,-25,21,-22,.82)
     out = sideleaf(3,3,50+i%4*13,1.45)+sideleaf(3,4,-44-i%3*19,1.22)
+    if not spice and i==22:
+        out += at(part,-5,-3,-38,1.5)
+        for x,y in ((0,16),(16,24),(31,17)):
+            corm = oval(0,0,18,15,paint('#90629a'))+oval(0,-4,18,14,paint('#efd6ff'))
+            for j in range(9):
+                a = j*math.pi*.22
+                corm += oval(11*math.cos(a),-4+8*math.sin(a),1.2,1.8,'#af70b7',w=0)
+            out += at(corm,x,y,19,.86)
+        return out+glint(-19,-12,7)
     out += at(part,-10,1,15+i%5*9,1.43)
-    if (not spice and i in (9,10,12,13,15,16,19,21,22,24,27)) or (spice and i in (19,25,27)):
-        if i in (10,21,22):
-            out += at(rolls(col),22,13,30,1.43,.94)
-            out += oval(11,30,14,8,paint(tint(col,.22)),w=2)
-        else:
-            out += at(slice_fruit(i,col),20,21,35,.94,.72)
+    if not spice and i==10:
+        out += at(rolls(col),22,13,30,1.43,.94)
+        out += oval(11,30,14,8,paint(tint(col,.22)),w=2)
+    elif not spice and i==21:
+        out += path('M-11 11 C-5 4 7 1 4 -17 Q22 -7 19 11 Q27 -1 34 -2 Q48 32 23 40 Q-5 45 -11 11Z',paint('#f64916'))
+        out += path('M6 32 Q6 21 15 19 L21 6 Q36 35 19 36Z',paint('#ffcb29'))
+        out += glint(35,-8,7)
+    elif not spice and i in (9,12,13,15,16,19,24,27):
+        out += at(cut_filling(i,col),19,21,12,1.13)
+    elif spice and i in (19,25,27):
+        core = oval(0,0,22,23,paint(tint(col,-.24)))+oval(0,-2,19,19,paint(CREAM))
+        core += at(fruit('nut',col if i==27 else '#c57b36'),0,-2,-13,.61)
+        out += at(core,21,19,30,1,.91)
     else:
         out += at(part,18,17,42-i%7*16,.92)
         if i%2==0:
@@ -484,18 +546,82 @@ def textile(i):
     col, green = FIBRE[i],GREENS[i]
     seed = random.Random(i)
     out = ''
-    if i in (5,7,16,22,23,29):
+    if i==7:
+        # The seed spike breaks open into a tuft of down on one side.
+        out = at(leaf(1,green),-12,40,-16,1.4,2.1)+at(leaf(1,green),-12,40,43,1.3,1.9)
+        for x,y,a in ((-15,-9,-9),(14,-14,27)):
+            spike = stems('M0 55 L0 -30',3.4)
+            spike += path('M-9 -16 C-8 -28 9 -27 9 -17 L9 14 Q8 27 -8 18Z',paint('#90432c','silk'))
+            spike += line('M-5 -15 L-5 8','#eb9553',2.7)
+            out += at(spike,x,y,a)
+        return out+at(popcorn(col,i),15,8,12,.86)+at(popcorn(col,i),32,19,24,.54)
+    if i==16:
+        # Kapok erupts from a split woody capsule.
+        out = at(leaf(1,green),-20,29,1,1.4,1.83)
+        pod = path('M-28 34 Q-45 -13 24 -42 Q9 -28 8 -10 L-16 26Z',paint('#84433a','silk'))
+        pod += line('M-26 23 Q-25 -9 7 -27','#ffcc73',3)
+        out += pod+at(popcorn(col,i),7,-18,-25,1.2)+at(popcorn(col,i),-6,5,-9,1.23)
+        out += path('M-37 39 Q-15 9 6 9 Q28 4 42 -24 Q41 27 -23 33Z',paint('#ad602d','plain'))
+        out += line('M-25 30 Q15 17 30 2',HONEY,2.5)
+        return out+at(popcorn(col,i),23,23,1,.65)
+    if i==22:
+        # Silk streaming off the freshly split silver fig.
+        out = at(leaf(2,green),-7,-11,48,1.25)+at(fruit('fig','#765994'),-8,-6,-19,1.35)
+        for j in range(3):
+            floss = 'M-19 -6 C-12 15 25 -15 31 4 C43 29 -8 14 0 38'
+            out += at(line(floss,INK,11)+line(floss,tint(col,-.1*j),7),-4+4*j,5*j,-7*j)
+        return out+glint(17,0,8)
+    if i==23:
+        out = at(leaf(1,green),4,0,57,1.58)+at(leaf(1,green),-3,13,-48,1.36)
+        for x,y in ((-17,10),(9,17)):
+            stalk = path('M-11 -43 L12 -43 L15 21 L-13 21Z',paint('#61a15a','silk'))
+            for z in (-43,-12,20):
+                stalk += oval(0,z,13,4,paint('#b9dc71'),INK,1.8)
+            out += at(stalk,x,y,32)
+        return out+at(popcorn(col,i),-13,12,-17,.87)+at(popcorn(tint(col,.3),i),11,18,23,1.13)
+    if i in (19,27,29):
+        # Wooden bobbin with diagonal thread and a loose tail.
+        tail = 'M11 8 C53 5 18 47 49 31'
+        out = line(tail,INK,7)+line(tail,col,4)
+        for y in (28,-29):
+            out += oval(0,y,29,10,paint(WOOD,'silk'))
+        out += path('M-23 -29 Q0 -21 23 -29 L24 26 Q0 36 -24 26Z',paint(col,'silk'))
+        for y in range(-23,27,7):
+            out += line(f'M-22 {y} Q-4 {y+8} 22 {y+1}',tint(col,-.33),1.7)
+        out += line('M-21 15 L21 -16 M-22 20 L21 -9',tint(col,.75),2.6)
+        out += oval(0,-32,29,9,paint('#cf824c'))+oval(0,-33,9,4,INK)
+        if i==29:
+            out += at(bloom(i,'#fc89fd'),-12,7,-12,.97)
+        elif i==27:
+            out += at(rosette(10,21,12,paint('#fd7538')),-15,11)+oval(-15,11,9,9,paint(HONEY))
+        else:
+            out += at(leaf(1,green),-17,29,-36,1,1.34)+at(bloom(0,'#90b6fc'),-20,4,23,.66)
+        return at(out,0,0,{19:-21,27:54,29:12}[i])
+    if i==5:
         out = stems('M-8 36 Q0 17 0 -24 M-1 4 Q7 13 27 0 M-7 29 Q-12 6 -24 -6')
         for j, (x,y) in enumerate(((0,-21),(19,4),(-17,7))):
             out += at(leaf(1,green),x,y+18,49,1)
             out += at(leaf(1,green),x,y+18,-44,.91)
             out += at(popcorn(col,i),x,y,17*j,.92-j*.1,1+j*.08)
-        if i in (7,16,22):
-            out += at(fruit('pod',tint(col,-.35)),13,22,69,.79)
-        if i in (29,23):
-            out += at(bloom(i,tint(FRUIT[i],.21)),4,-16,-23,.73)
         return at(out,0,0,i-13)
-    if i in (2,3,12,13,17,18,20):
+    if i in (2,20):
+        # Shavings curl forward, with thin darker undersides.
+        curl = path('M-21 -21 Q-12 -40 10 -33 C50 -19 -23 -1 -10 16 Q-5 25 16 8 L19 26 C-20 53 -47 7 -5 -15 Q1 -21 -21 -21Z',paint(col,'plain'))
+        curl += path('M-21 -21 Q-10 -33 1 -17 L-9 -10 Q-13 -17 -21 -21Z',paint(tint(col,-.35)))
+        curl += line('M10 -24 C32 -17 -35 8 -14 24',tint(col,.68),2.8)
+        out = at(leaf(i,green),4,3,-50,1.41)
+        if i==20:
+            return out+at(curl,-12,-1,-34,1.19)+at(curl,19,4,17,.93)
+        return out+at(curl,5,-11,72,1.14)+at(curl,-13,10,59,.95)+at(curl,21,22,54,.73)
+    if i==18:
+        for x,y,a in [(-17,-3,-14),(11,-8,25),(7,14,51)]:
+            pith = path('M-14 -23 L14 -23 L15 22 Q0 30 -15 22Z',paint('#b37940','silk'))
+            pith += line('M-8 -12 V17 M3 -4 V19 M8 -15 V6',tint(col,-.47),2)
+            pith += oval(0,-23,15,9,paint(col))
+            pith += oval(0,-23,10,5,paint('#ffedbf'),w=1.3)
+            out += at(pith,x,y,a)
+        return out+at(leaf(i,green),18,38,55,1)
+    if i in (3,12,13,17):
         for j in range(3+i%3):
             offset = (j-1.5)*11
             d = 'M-7 -26 Q-3 7 -9 32 L5 35 Q14 0 10 -28Z'
@@ -504,8 +630,8 @@ def textile(i):
             bark += at(rolls(tint(col,.17)),1,-26,0,.9,.24)
             bark += line('M-6 28 L-7 34 M1 28 L-1 34',tint(col,.56))
             out += at(bark,offset,seed.randrange(-6,6),seed.randrange(-22,23),1+j*.08,1)
-        return at(out,0,0,43)+at(leaf(i,green),-4,21,14,.92)
-    if i in (6,8,9,19,25,27):
+        return at(out,0,0,{3:61,12:-15,13:32,17:7}[i])+at(leaf(i,green),-4,21,14,.92)
+    if i in (6,8,9,25):
         out = at(leaf(i+2,green),17,19,31,1.46)
         for j in range(5+i%4):
             stroke = tint(col,seed.random()*.32)
@@ -533,9 +659,33 @@ def textile(i):
 
 def stamp(i,col):
     # Painted botanical seals for the paper and ceramics, plus animal motifs.
-    if i in (0,7,9,13,17,20,21,25,26,29):
+    if i==0:
+        out = line('M11 -5 Q13 -18 22 -21 M13 -4 Q21 -14 28 -13',INK,2.1)
+        out += path('M-24 -2 Q-13 -8 10 -5 L13 4 Q-5 10 -24 -2Z',paint(col,'metal'))
+        out += oval(13,-3,7,8,paint(col),INK,2)+dot(15,-5,2.3,INK)
+        legs = 'M4 4 L-10 -14 L-17 12 L-24 14 M10 5 L16 14 L22 14'
+        return out+line(legs,INK,5)+line(legs,col,2.2)
+    if i==5:
+        out = at(popcorn(col,5),0,-4,-15,.89)
+        return out+path('M-22 4 L-6 10 L0 3 L6 10 L21 4 Q-1 30 -22 4Z',paint('#64a358'))
+    if i==8:
+        out = path('M-7 16 C-12 8 -32 1 -24 -10 Q-23 -16 -16 -14 Q-11 -23 -5 -18 Q1 -27 8 -18 Q14 -21 17 -13 Q29 -13 24 -4 Q23 4 6 16Z',paint(col,'metal'))
+        for x in (-19,-11,0,11,19):
+            out += line(f'M{x*.15} 11 Q{x*.68} -1 {x} {-15+abs(x)*.4}',tint(col,-.6),1.85)
+        return out+oval(0,13,8,5,paint('#fff1d6'),w=1.6)
+    if i==10:
+        out = oval(0,0,17,19,paint(col))
+        for x,y in ((-8,-5),(1,-8),(8,1),(-3,8),(-11,4),(7,10)):
+            out += dot(x,y,1.8,tint(col,-.65))
+        return out+at(leaf(1,'#709632'),0,-13,72,.74,.6)
+    if i==29:
+        tail = 'M-25 10 C-20 -7 8 22 10 8 C11 -2 -12 5 -6 -11 Q-5 -17 6 -13'
+        out = line(tail,INK,11)+line(tail,col,7)
+        out += path('M2 -11 L-4 -23 L7 -18 L11 -25 L14 -17 L20 -14 L28 -12 L27 -6 L15 -5 L19 -1 L10 -1 L4 -5Z',paint(col))
+        out += line('M22 -6 Q29 3 33 -5 M11 -16 L14 -13',INK,1.6)
+        return out+dot(15,-12,1.7,INK)
+    if i in (7,9,13,17,20,21,25,26):
         silhouettes = {
-            0:'M-21 5 L-30 -1 L-9 0 L-18 -10 L-7 -15 L8 -5 Q22 -12 23 2 L26 5 L14 8 L-16 7 L-26 18 L-31 17Z',
             7:'M-14 2 Q-6 -19 4 -15 Q17 -14 17 -6 L30 -3 L16 -2 Q10 13 -5 11 L-23 20 L-15 9 L-27 11Z',
             9:'M0 -5 C-33 -36 -30 2 -13 0 C-31 13 -6 24 -1 6 C3 18 23 19 14 1 C34 -2 26 -34 0 -5',
             13:'M-25 5 L-28 -7 L-20 -5 L-22 -14 L-13 -9 L-12 -19 L-3 -13 L3 -20 L9 -10 L17 -12 L16 -6 L28 7 Q18 18 -6 14 Q-26 12 -25 5',
@@ -544,19 +694,18 @@ def stamp(i,col):
             21:'M3 -11 C11 -20 16 -9 11 -4 C26 -10 26 16 8 3 C9 21 -9 23 -10 6 C-29 12 -26 -9 -8 -7Z',
             25:'M-16 12 Q-24 -5 -10 -6 Q-28 -28 -13 -23 L-4 -8 Q-7 -29 1 -26 Q8 -22 3 -9 Q12 -15 17 -3 L16 2 Q27 3 17 10 Q3 22 -16 12',
             26:'M-23 6 Q-6 10 -22 -18 L-7 -10 L-5 -23 L2 -5 Q5 -16 18 -12 L26 -7 L13 -5 Q10 9 -2 9 Q-14 29 -31 16 L-13 13Z',
-            29:'M-22 -4 Q-1 19 7 -4 L1 -12 L11 -9 L11 -20 L18 -12 L31 -9 L26 -3 L16 -4 Q11 19 -3 15 L-9 19 L-12 12 L-24 10 L-18 6 L-30 -9Z',
         }
         out = path(silhouettes[i],paint(col,'metal'),INK,1.8)
         out += dot(18 if i not in (21,25,7) else 8,-3,1.9,INK)
         out += line('M-11 3 Q-6 -3 3 -1',tint(col,.75),1.7)
         return out
-    if i in (1,5,6,12,22,27):
+    if i in (1,6,12,22,27):
         return bloom(i,col)
     if i in (2,3,15,16):
         return at(leaf(i,col),-13,14,43,1.18,1.32)+at(leaf(i+3,col),-10,14,82,.82)
-    if i in (10,11,18,19):
-        return ''.join(at(rosette(3 if i!=18 else 4,11,9 if i!=10 else 5,paint(col)),x,y) for x,y in ((0,-9),(-10,6),(10,6)))
-    if i in (4,8,14,28):
+    if i in (11,18,19):
+        return ''.join(at(rosette(3 if i!=18 else 4,11,9,paint(col)),x,y) for x,y in ((0,-9),(-10,6),(10,6)))
+    if i in (4,14,28):
         return ''.join(at(line('M-23 0 Q-12 -12 0 0 T24 0',col,4),0,j*8) for j in (-1,0,1))
     return rosette(5,21,12,paint(col,'metal'))+rosette(5,10,5,paint(tint(col,-.29)))
 
@@ -591,7 +740,18 @@ def paper(i):
         for y in (-25,22):
             for j in range(7):
                 out += at(rosette(4,3.6,1.1,ink,.45),(j-3)*6,y,i*14)
-    out += at(stamp(i,ink),0,-3,i%3*8,1,.93)
+    if i==9:
+        frond = line('M0 18 Q-4 -9 2 -23','#2f6339',3)
+        for y in (-15,-8,-1,6,13):
+            for side in (-1,1):
+                frond += at(leaf(1,'#509751'),-1,y,side*52,.47,.43+y*.008)
+        out += at(frond,-5,-2,19,1.12)+at(stamp(i,ink),12,-7,21,.55)
+    elif i==15:
+        out += at(bloom(0,'#e83a54'),0,-1,15,.93)
+    elif i==21:
+        out += oval(2,5,14,14,paint('#f9da39'),w=0)+at(stamp(i,ink),0,-3,24,.84)
+    else:
+        out += at(stamp(i,ink),0,-3,i%3*8,1,.93)
     out += at(bloom(i,FRUIT[i]),-w+6,24,0,.42)
     return at(out,0,0,i%7*6-17)
 
@@ -603,12 +763,12 @@ FORMS = [
     (11,23,44,19,69,'cap'), (23,19,41,26,53,'spout'), (29,46,25,21,63,''),
     (44,26,32,13,34,'foot'), (39,25,33,22,41,'lid'), (40,17,41,20,33,''),
     (24,28,38,23,64,'pitcher'), (21,7,41,26,51,'lid'), (22,15,45,19,45,'spout'),
-    (44,7,42,26,15,''), (25,12,38,23,41,'lid'), (36,41,37,26,54,'grip'),
+    (39,7,37,23,23,''), (25,12,38,23,41,'lid'), (36,41,37,26,54,'grip'),
     (12,28,36,19,72,'cap'), (20,11,31,14,49,'lid'), (28,12,42,28,57,'lid'),
     (30,24,26,16,52,'grip'), (18,21,42,24,59,'pitcher'), (27,10,30,29,60,'lid'),
-    (17,17,40,19,52,'cap'), (35,10,46,23,37,'tureen'), (10,28,33,26,67,'cap'),
+    (17,17,40,19,52,'cap'), (30,17,37,23,53,'tureen'), (10,28,33,26,67,'cap'),
     (20,23,39,19,62,'spout'), (32,19,42,18,44,'loop'), (11,30,36,16,72,'pitcher'),
-    (45,23,39,16,36,'foot'), (11,12,57,19,66,'cap'), (21,8,51,27,47,'spout'),
+    (45,23,39,16,36,'foot'), (11,12,57,19,66,'cap'), (24,24,38,23,62,'spout'),
 ]
 
 
@@ -663,11 +823,22 @@ def pottery(i):
     r,y,b,f,h,extra = FORMS[i]
     col = GLAZE[i]
     mark = stamp(i,HONEY if i%3 else tint(col,.78))
-    out = vessel(i,FORMS[i],col,mark)
-    if i in (0,7,12,14,25):
-        out = at(plate(tint(col,.15)),0,h+3,0,.9 if i!=12 else 1.15)+out
+    if i==22:
+        mark = at(bloom(1,'#f693bb'),0,0,15,1.03,.83)+oval(0,1,8,8,paint('#ecffff'))
     if i==12:
-        out += at(bloom(i,'#f8f0ce'),5,0,0,1,.63)
+        mark = ''
+    out = vessel(i,FORMS[i],col,mark)
+    if i in (0,7,14,25):
+        out = at(plate(tint(col,.15)),0,h+3,0,.9)+out
+    if i==12:
+        out = at(out,0,0,0,1,1.36)
+        out += at(leaf(1,'#599346'),-2,4,-39,1.16,1.27)
+        out += at(bloom(i,'#fffee7'),4,-8,16,1.22,.91)
+    if i==22:
+        out += oval(0,-20,9,9,paint('#d2fbf4'))+glint(-5,-24,4)
+    if i==29:
+        out += at(rosette(6,12,7,paint('#ff9131')),0,-17,11)
+        out += at(oval(0,0,6,6,paint('#ffda4b')),0,-17)
     if i in (4,11,21,24,29):
         arch = f'M{-b*.7} 10 Q0 -80 {b*.78} 11'
         arch = line(arch,INK,8)+line(arch,HONEY,4)
@@ -681,31 +852,129 @@ def coffee_bean():
     return out+line('M2 -11 Q3 -7 -1 -2 Q-5 6 0 11','#462124',2)+line('M-5 -5 L-4 -7',HONEY,1.4)
 
 
+def crushed_ice(x,y,angle=0,k=1):
+    cube = path('M-8 -5 Q-7 -10 5 -8 Q10 -6 7 4 L5 7 L-6 6 Z',paint('#a1e4ec'),'#40648b',1.5)
+    cube += line('M-5 0 L-5 -5 L2 -6','#fffde8',2.3)
+    return at(cube,x,y,angle,k,alpha=.9)
+
+
+def iced_kopi(i):
+    # A heavy cut glass, sundae, kopi mug, shallow crème brûlée and rose cordial.
+    # Use different silhouettes and large toppings to distinguish the dark brews.
+    r, waist, b, foot, h, extra = {
+        2: (32,31,28,22,63,''),
+        8: (34,27,28,10,46,'foot'),
+        14:(29,34,35,26,52,'grip'),
+        20:(41,12,37,25,36,''),
+        26:(26,14,31,12,51,'foot'),
+    }[i]
+    glass = {2:'#b36029',8:'#dc9a59',14:'#52263c',20:'#9d481d',26:'#a54468'}[i]
+    topping = {2:'#6d291a',8:'#d48a44',14:'#39192b',20:'#e88119',26:'#782641'}[i]
+    part = ingredient(i,True)
+    out = ''
+    if i in (8,26):
+        out += oval(0,h+19,24,6,paint(tint(GLAZE[i],.35),'metal'))
+        out += path(f'M-10 {h} Q0 {h+10} -13 {h+18} Q0 {h+23} 13 {h+18} Q0 {h+10} 10 {h}Z',
+                    paint('#93ced7','metal'))
+    if i==20:
+        out += at(plate('#44b9af'),0,h+6,0,1.09)
+    body = vessel(i,(r,waist,b,foot,h,extra),glass,'',topping)
+    out += at(body,0,0,0,-1,1)
+    if i in (2,14):
+        # Fluted walls on the toffee tumbler, bevelled rim on the kopi O mug.
+        for x in (-2,-1,0,1,2):
+            out += line(f'M{x*10} 15 L{x*8} {h-8}',tint(glass,-.55),3.6)
+            out += line(f'M{x*10+2} 16 L{x*8+2} {h-10}',tint(glass,.36),1.8)
+        out += line(f'M{-foot} {h} Q0 {h+8} {foot} {h}','#84ced3',4)
+        if i==14:
+            out += line('M-33 5 Q-2 20 31 6','#bbf3ee',3.2)
+    else:
+        ribbon = 'M-23 16 Q-9 11 0 19 T23 17'
+        out += line(ribbon,INK,8)+line(ribbon,'#ffc1d2' if i==26 else CREAM,5)
+    if i==20:
+        out += oval(0,-3,38,9,paint('#e89c1d'),INK,1.8)
+        out += line('M-33 -1 L-13 -5 L-9 -1 L-14 4 M-9 -1 L6 -3 L12 3 L28 -4 M6 -3 L1 -10','#74321b',2)
+        for x,y,a,k in ((-19,-14,-16,.63),(6,-22,21,.9),(24,-11,54,.57)):
+            out += at(part,x,y,a,k)
+        out += glint(12,-32,7)
+    else:
+        straw = {2:'M10 -3 L18 -32 L39 -36',8:'M12 -3 L34 -31',14:'M-10 -3 L-15 -31',26:'M8 -1 L29 -40'}[i]
+        out += line(straw,INK,8)+line(straw,tint(GLAZE[i],.22),4.6)
+        for x in (-16,1,17):
+            out += crushed_ice(x,-4,24+x,.91)
+        if i==8:
+            cream = 'M-27 -4 C-31 -16 -15 -13 -14 -19 Q-16 -25 2 -30 L-1 -40 Q17 -35 16 -23 Q29 -20 23 -11 Q34 -3 16 1 Q-10 7 -27 -4Z'
+            out += path(cream,paint('#fff5ce'))
+            out += line('M-20 -11 Q8 -5 18 -19 M-8 -19 Q3 -18 12 -26','#bf692b',3.4)
+            out += at(part,-18,-24,23,.43)
+        if i==26:
+            out += at(bloom(0,'#fb5277'),-18,-14,18,.83)
+            out += at(part,1,-21,-20,.64)+glint(1,-33,6)
+        if i==2:
+            out += at(part,-14,-15,-43,.77)+at(part,5,-10,6,.52)
+    out += line(f'M{-b+7} {waist} l1 8',CREAM,2.7)
+    out += at(part,24,h+2,-26,.88)+at(coffee_bean(),-20,h+5,-53,.83)
+    return at(out,0,-12)
+
+
 def drink(i,kopi=False):
     col = tint(GLAZE[i],.46) if kopi else tint(FRUIT[i],.27)
     liquid = tint('#7f321c',i%4*.07) if kopi else TEA[i]
-    cold = i in (1,2,5,7,9,13,15,16,21,23,27) if not kopi else i%6==2
+    if kopi and i%6==2:
+        return iced_kopi(i)
+    cold = not kopi and i in (1,2,5,7,9,13,15,16,21,23,27)
     # Local kopi handles face left. Tea is served in cups or tall iced glasses.
-    r = 25+i%5 if cold else 30+(i*5+kopi)%7
-    h = (60 if cold else 36)+(i*5+kopi*9)%17
-    b = r-3 if cold else r+(i*3+kopi)%11-5
-    form = (r,10+(i*11+kopi*3)%21,b,r-(6+i%6),h,'' if cold else ('loop' if i%3 else 'grip'))
     if cold:
+        form = {
+            1:(32,23,29,19,52,'grip'), 2:(30,37,23,19,62,''),
+            5:(27,43,30,22,60,''), 7:(25,31,29,21,58,'loop'),
+            9:(36,21,30,12,48,'foot'), 13:(28,9,31,21,55,''),
+            15:(34,20,30,22,49,''), 16:(32,33,19,11,51,'foot'),
+            21:(32,23,37,23,49,'grip'), 23:(24,32,28,18,64,''),
+            27:(30,15,35,16,52,'foot')
+        }[i]
         col = tint(liquid,.24)
-    mark = (at(coffee_bean(),0,0,-36,1.5) if kopi else at(leaf(i,GREENS[i]),-8,16,38,1.13))
+    elif kopi:
+        # Distinct enamel mugs, pedestal cups and rice bowls. Match the large
+        # front medallion to the featured ingredient rather than a bean logo.
+        profiles = ((29,19,29,25,53,'grip'), (35,25,31,17,43,'loop'),
+                    (38,14,35,16,38,'foot'), (26,32,33,23,54,'loop'),
+                    (34,18,37,20,43,'grip'))
+        form = profiles[(i+i//6)%len(profiles)]
+        col = tint(GLAZE[i],.18)
+    else:
+        r = 30+(i*5)%7
+        form = (r,10+(i*11)%21,r+(i*3)%11-5,r-(6+i%6),36+(i*5)%17,'loop' if i%3 else 'grip')
+    r,_,b,_,h,_ = form
+    if kopi:
+        mark = oval(0,0,17,17,paint('#f9d887'),INK,2)
+        mark += at(ingredient(i,True),0,0,-25,.54)
+    else:
+        mark = at(leaf(i,GREENS[i]),-8,16,38,1.13)
     out = at(plate(tint(GLAZE[i],-.09)),0,h+4,0,.94,1) if not cold else ''
     body = vessel(i,form,col,mark,liquid)
     out += at(body,0,0,0,-1 if kopi else 1,1)
     if cold:
+        if i in (9,16,27):
+            out = oval(0,h+16,22,6,paint('#86c5d6','metal'))+line(f'M0 {h} v15','#75bbd2',9)+out
+        if i in (2,9,16,21,23,27):
+            wave = 'M-19 19 Q-10 11 0 19 T19 19'
+            out += line(wave,tint(liquid,-.48),6)+line(wave,tint(FRUIT[i],.65),3.7)
         if i==5:
             for j in range(6):
                 out += oval(j*6-15,h-6+j%2*2,3,3,paint(INK),w=.7)
         for x in (-12,2,16):
-            ice = path('M-7 -5 Q-7 -9 4 -8 Q9 -7 7 3 L5 5 L-6 6 Z',paint('#abf0f3'),'#486e8c',1.5)
-            out += at(ice,x,-4,-35+x,.76,.77,.82)
-        straw = f'M9 -5 L{17+i%5} -30 L35 -40'
+            out += crushed_ice(x,-4,-35+x,.85)
+        straw = f'M9 -5 L{17+i%5} -23 L35 -32'
         out += line(straw,INK,7)+line(straw,tint(GLAZE[i],.14),4.3)
-        out += line('M-18 11 l2 16 M-15 32 l0 3',CREAM,2)
+        out += line(f'M{-b+6} 15 l2 10 M{-b+9} 30 l0 2',CREAM,2)
+        if i==15:
+            out += path('M-30 -3 Q-28 -14 -20 -14 Q-12 -27 -6 -23 Q5 -34 15 -17 Q27 -16 30 -4 Q6 10 -30 -3Z',paint('#b7e74c'))
+            out += crushed_ice(8,-12,-16)+crushed_ice(-7,-9,28,.76)
+        if i==16:
+            out += oval(0,0,29,7,paint('#f7ba30'),w=1.6)
+            out += at(fruit('tamarind',FRUIT[i]),-15,-12,40,.79)
+            out += glint(15,-4,6)
     else:
         for j in range(2 if i%2 else 3):
             steam = 'M0 0 Q-7 -6 0 -13 Q7 -19 2 -26'
@@ -715,8 +984,8 @@ def drink(i,kopi=False):
         out += line('M-17 -1 C-14 8 29 4 13 -2 Q7 -6 -5 -3 Q-10 0 4 1',CREAM,1.6)
         # A whole spice perched on the saucer plus a smaller garnish in the brew.
         part = ingredient(i,True)
-        out += at(part,22,h-1,14+i*13,.69,.61)
-        out += at(part,9,-5,24+i*4,.36,.24)
+        out += at(part,26,h-3,14+i*13,.89,.82)
+        out += at(part,10,-5,24+i*4,.49,.33)
         out += at(coffee_bean(),-21,h+6,-60,.66)+at(coffee_bean(),-31,h+1,33,.58)
     else:
         kind = HERBS[i]
@@ -726,9 +995,11 @@ def drink(i,kopi=False):
             part = bloom(i,FRUIT[i])
         else:
             part = fruit(kind,FRUIT[i],TEXTURE.get(i,''))
-        out += at(part,-r+3,-4,12*i-15,.58,.51)
+        if i!=16:
+            out += at(part,-r+3,-4,12*i-15,.7,.62)
         out += at(leaf(i,GREENS[i]),-r+7,-3,37,.61,.69)
-        out += at(slice_fruit(i,FRUIT[i]) if i not in (0,7,9,12) else part,-r+1,h-3,i*17,.71,.53)
+        cut = slice_fruit(i,FRUIT[i]) if i not in (0,4,7,9,12,15,16) else part
+        out += at(cut,-r+1,h-3,i*17,.85,.67)
         out += glint(r*.58,-5,4.5)
     return at(out,0,-h*.45)
 
@@ -748,12 +1019,42 @@ def kueh(i):
             x,y = seed.randrange(-18,18),seed.randrange(-6,13)
             s += at(oval(0,0,2,1,seed.choice((CREAM,tint(col,-.24))),w=0),x,y,x*y)
         return s
-    if i in (0,1,6,8,10,16,17,21,22,24):
-        colours = {0:'#ffcd78',1:'#ffebda',6:'#f4bd54',8:'#fff6ea',10:'#ed5062',16:'#f3d39c',17:'#ffedd7',21:'#f47433',22:'#d5acdd',24:'#ef8e2f'}
-        amount = {0:4,1:3,6:2,8:3,10:1,16:2,17:5,21:1,22:1,24:1}[i]
+    if i==5:
+        # Brittle rolls have a cracked glaze, exposed peanuts and broken ends.
+        shell = path('M-16 24 L-17 -24 L-9 -31 L0 -27 L7 -30 L16 -25 L17 23Z',paint(col,'silk'))
+        shell += line('M-13 -15 L0 -10 L-5 5 L12 12 M0 -10 L8 -19','#773922',2.4)
+        for x,y in ((-9,-20),(6,-6),(-8,9)):
+            shell += at(oval(0,0,4,6,paint('#ffe2a1'),w=1.4),x,y,29)
+        shell += oval(0,22,17,11,paint('#feba40'))+oval(0,21,12,7,paint('#883b21'),w=1.5)
+        shell += at(ingredient(0,False),-4,20,58,.24)+at(ingredient(0,False),6,22,18,.2)
+        return out+at(shell,-13,-7,42)+at(shell,14,6,59,1.06)
+    if i==20:
+        # Show the cut spiral face-on, with an ivory sesame filling.
+        spiral = oval(0,8,28,28,paint('#a95a27'))+oval(0,0,28,28,paint('#d78c41'))
+        swirl = 'M-20 13 C-40 -27 25 -35 21 0 C19 25 -15 22 -14 0 C-13 -13 8 -13 8 -1 Q7 8 0 4'
+        spiral += line(swirl,'#76372a',8.5)+line(swirl,CREAM,5.6)
+        for x,y in ((-19,-7),(-8,-17),(17,9),(4,18)):
+            spiral += at(oval(0,0,1.8,3.4,paint('#ffebaf'),w=.9),x,y,41)
+        return out+at(spiral,-17,-8,13,.86)+at(spiral,13,7,-22,1.11)
+    if i==10:
+        # Ang ku kueh has a domed tortoiseshell mould.
+        out += oval(0,4,39,29,paint('#9f2238'))+oval(0,-3,39,29,paint('#ea344d'))
+        for a in range(0,360,60):
+            tile = path('M-9 -11 L-15 -20 Q0 -32 15 -20 L9 -11Z',paint('#fc605b'),w=1.75)
+            out += at(at(tile,0,0,a),0,-3,0,1.24,.97)
+        return out+at(bloom(0,'#ff9295'),0,-4,22,.76,.62)
+    if i==16:
+        for x,y,k in ((15,-6,.95),(-12,10,1.12)):
+            cake = at(pumpkin(i),0,0,0,1.18,.95)
+            cake += at(leaf(1,'#89b345'),0,-17,66,.58,.7)
+            out += at(cake,x,y,-6,k)
+        return out
+    if i in (0,1,6,8,17,21,22,24):
+        colours = {0:'#ffcd78',1:'#ffebda',6:'#f4bd54',8:'#fff6ea',17:'#ffedd7',21:'#f47433',22:'#d5acdd',24:'#ef8e2f'}
+        amount = {0:4,1:3,6:2,8:3,17:5,21:1,22:1,24:1}[i]
         for j in range(amount):
-            s = bun(colours[i],i in (6,16,21,24))
-            if i in (10,22,24):
+            s = bun(colours[i],i in (6,21,24))
+            if i in (22,24):
                 s += at(rosette(8 if i==22 else 6,17,13,paint(tint(col,.18)),1.65),0,-5,0,1,.74)
                 s += at(bloom(i,CREAM),0,-6,0,.4,.31)
             if i==21:
@@ -785,7 +1086,7 @@ def kueh(i):
             out += at(cake,0,5,8,1.59)
         else:
             out += at(cake,-13,-6,-8,1.19)+at(cake,15,10,4,1.1)
-    elif i in (5,15,20,27):
+    elif i in (15,27):
         for j in range(2 if i!=27 else 3):
             s = at(rolls(col if j%2==0 else tint(col,.36)),0,0,0,1.7,1.37)
             if i==15:
@@ -797,10 +1098,23 @@ def kueh(i):
         parcel = path('M-25 4 L-4 -26 Q0 -31 5 -24 L24 8 L4 19 Q-14 15 -25 4',paint(col,'silk'))
         parcel += path('M-27 1 L3 9 L26 1 L24 15 L4 23 L-22 15Z',paint(LEAF,'silk'),w=1.8)
         parcel += line('M-18 -4 L5 4 L19 -2 M6 3 L4 21',HONEY,2)
-        parcel += at(stamp(i,tint(col,.34)),0,-8,0,.41)
-        out += at(parcel,-14,-7,-11,1.12)+at(parcel,15,8,12,.94)
+        if i==13:
+            parcel += at(ingredient(13,False),0,-11,-12,.54)
+        else:
+            parcel += at(stamp(i,tint(col,.34)),0,-8,0,.41)
+        if i==26:
+            out += at(parcel,0,4,7,1.61)+at(ingredient(i,False),25,19,12,.71)
+        else:
+            out += at(parcel,-14,-7,-11,1.12)+at(parcel,15,8,12,.94)
+    elif i==29:
+        for y in (18,9,0):
+            out += at(rosette(5,40,24,paint(tint(col,-y*.019)),2.5),0,y,7,1,.76)
+        crown = 'M-22 -25 L-9 -17 L0 -35 L9 -17 L22 -25 L17 -4 Q0 4 -17 -4Z'
+        out += path(crown,paint('#f5a324','metal'))
+        out += oval(0,-13,5,7,paint('#fb4357'))
+        return out+glint(-15,-19,7)+glint(17,-27,5)
     else:
-        n = (5 if i in (19,29) else 8)
+        n = 5 if i==19 else 8
         for x,y,k in ((-12,-4,1.15),(16,10,.91)):
             s = ''
             for j in range(3):

@@ -3,12 +3,10 @@
 Run with Python 3, CairoSVG and Pillow. The goldsmith's bench uses local
 coordinates for each enamel centrepiece, with the bail or shank behind it.
 """
-from io import BytesIO
 from math import cos, pi, sin
 from pathlib import Path
 
-import cairosvg
-from PIL import Image, ImageFilter
+from item_art import item_icon
 
 ICONS = Path(__file__).resolve().parents[2] / 'assets' / 'icons'
 INK = '#18203f'
@@ -123,22 +121,132 @@ def plume(x, y, angle, size, colour):
     return turn(feather, angle, x, y, size)
 
 
-def ring(shape, field, metal, gem, tilt, spread, size, offset):
+def round_band(metal):
     # A receding inner lip keeps the finger hole legible at inventory scale.
     shank = cut('M-69 9 C-67 -71 68 -70 69 9 C72 111 -74 108 -69 9Z '
                 'M-46 15 C-47 78 46 79 46 15 C46 -33 -46 -33 -46 15Z', metal, 5)
     shank += cut('M-47 15 C-49 -49 49 -49 47 15 C35 -22 -35 -22 -47 15Z', 'bronze' if metal != 'silver' else 'night', 2.4)
     shank += wire('M-62 -2 C-81 101 81 101 62 -2', 2.2, '#543052')
     shank += gleam('M-63 8 Q-65 28 -52 48 M-45 55 Q-35 64 -25 65 M41 57 L50 48', 4)
-    shank += spark(-46, 55, .9)
+    return shank + spark(-46, 55, .9)
+
+
+def faceted_band(metal, enamel):
+    shank = cut('M-74 -15 L-40 -51 H40 L74 -15 V34 L37 78 H-37 L-74 34Z '
+                'M-47 -1 V25 L-23 53 H23 L47 25 V-1 L24 -25 H-24Z', metal, 5)
+    shank += both(cut('M50 26 L70 33 34 74 25 57Z', enamel, 2.6)
+                  + gleam('M60 35 L39 59', 3.2))
+    return shank + gleam('M-25 60 H8 M-65 19 V-9', 3.8)
+
+
+def lantern_setting():
+    shank = round_band('gold')
+    bracket = cut('M28 -51 Q63 -40 84 -55 L76 -31 Q59 -18 37 -19Z', 'rose')
+    bracket += wire('M72 -34 V-12', 6) + wire('M72 -34 V-12', 3, GILT)
+    bracket += lens(72, 1, 13, 16, 'red') + gleam('M66 -6 L65 1')
+    bracket += cut('M63 14 H81 L77 20 82 37 72 32 62 37 67 20Z', 'gold')
+    return shank + both(bracket) + stone(0, 70, 'aqua', .87)
+
+
+def kite_setting():
+    shank = faceted_band('silver', 'blue')
+    ribbon = cut('M46 -22 Q87 -25 88 -3 L78 43 69 28 56 36 66 1 46 -1Z', 'aqua')
+    ribbon += gleam('M79 1 L75 17') + stone(65, -4, 'red', .94, 32)
+    shank += both(ribbon)
+    shank += cut('M0 62 L-29 49 -24 65 -29 80 0 70 29 80 24 65 29 49Z', 'pink')
+    return shank + bead(0, 65, 9)
+
+
+def orchid_setting():
+    shank = round_band('rose')
+    vine = cut('M20 -29 C105 -79 106 54 21 74 Q84 33 61 -11 Q54 -20 22 -10Z', 'green')
+    vine += leaf(65, 22, 38, 1.03, 'mint') + leaf(59, 40, 73, .87, 'green')
+    vine += bead(58, 46, 7, 'purple')
+    return shank + both(vine) + both(leaf(0, 74, 68, .95, 'mint')) + stone(0, 70, 'berry')
+
+
+def bamboo_setting():
+    shank = faceted_band('green', 'lime')
+    stalk = cut('M45 -19 Q55 3 45 29 L75 33 Q70 6 76 -21Z', 'green', 3.5)
+    stalk += gleam('M54 -12 V18', 4)
+    stalk += cut('M44 -15 H78 V-5 H44Z M43 21 L78 27 76 36 42 29Z', 'gold', 3)
+    stalk += leaf(64, 24, 36, 1.04, 'lime') + leaf(62, 25, 80, .78)
+    return shank + both(stalk) + stone(0, 65, 'gold', 1.25, 90)
+
+
+def butterfly_setting():
+    shank = round_band('silver')
+    wing = cut('M44 -14 Q99 -31 93 9 L78 32 90 48 Q57 63 44 -14Z', 'night', 4)
+    wing += cut('M54 -5 Q95 -21 82 5 L60 18Z', 'aqua', 2.4)
+    wing += wire('M58 -2 L78 -7', 2.4) + bead(71, 34, 8, 'pink')
+    wing += wire('M62 42 Q61 67 35 83', 4) + bead(35, 83, 6, 'blue')
+    return shank + both(wing) + stone(0, 72, 'purple', .87)
+
+
+def shutter_setting():
+    shank = cut('M-69 -15 Q0 -76 69 -15 V43 Q65 80 0 84 Q-65 80 -69 43Z '
+                'M-42 1 V37 Q-40 56 0 59 Q40 56 42 37 V1 Q0 -23 -42 1Z', 'gold', 5)
+    pillar = cut('M45 -11 H70 V41 H45Z', 'mint') + gleam('M51 2 V31', 3.4)
+    pillar += cut('M38 -10 H77 L70 1 H45Z M44 34 H70 L76 45 H38Z', 'shell', 3.2)
+    pillar += bead(55, 54, 7, 'red')
+    return shank + both(pillar) + cut('M-30 59 Q0 68 30 59 L21 77 H-21Z', 'mint') + bead(0, 71, 7)
+
+
+def pool_setting():
+    shank = cut('M0 -47 Q98 -59 73 27 Q56 75 0 91 Q-56 75 -73 27 Q-98 -59 0 -47Z '
+                'M0 -21 Q-62 -23 -43 21 Q-29 50 0 57 Q29 50 43 21 Q62 -23 0 -21Z', 'mint', 5)
+    pad = cut('M42 -7 Q86 -43 91 -1 L74 3 92 12 Q79 32 53 20Z', 'green')
+    pad += wire('M60 5 L78 -13 M60 7 L74 16', 2.5, GILT) + bead(61, 6, 7, 'opal')
+    pad += cut('M5 72 Q53 64 65 25 Q42 30 5 72Z', 'pink')
+    return shank + both(pad) + stone(0, 72, 'opal', 1.35)
+
+
+def pearl_setting():
+    shank = round_band('silver')
+    fin = cut('M48 -18 Q96 -33 81 6 Q92 26 68 34 Q68 49 50 47 L48 18Z', 'aqua')
+    fin += wire('M56 11 L76 -9 M57 17 L74 17', 2.6, GILT)
+    fin += bead(60, 6, 11, 'opal') + bead(54, 33, 8, 'opal')
+    pearls = ''.join(bead(x, y, r, 'opal') for x, y, r in [(40, 56, 9), (22, 68, 10)])
+    return shank + both(fin + pearls) + star(0, 72, 18, 'orange')
+
+
+def compass_setting():
+    shank = faceted_band('gold', 'night')
+    point = cut('M45 7 L60 -15 96 7 60 27Z', 'red', 4)
+    point += cut('M45 7 H96 L60 27Z', 'gold', 2.5) + bead(61, 6, 7, 'night')
+    shank += both(point + wire('M34 47 L49 59 M42 40 L56 51', 2.5, GILT))
+    return shank + stone(0, 72, 'blue', 1.52)
+
+
+def moon_setting():
+    shank = round_band('purple')
+    shank += cut('M-41 -30 C-112 88 49 117 68 4 C69 95 -47 122 -77 43 Q-94 -3 -41 -30Z', 'gold', 4)
+    shank += gleam('M-73 3 Q-81 33 -57 58', 4)
+    shank += star(-66, 12, 15, 'opal', 4) + star(68, 25, 18, 'lemon') + bead(49, 52, 7, 'opal')
+    return shank + bead(-11, 68, 12, 'opal')
+
+
+def glow_setting():
+    shank = round_band('night')
+    stalk = wire('M57 37 Q78 22 79 -7', 9) + wire('M57 37 Q78 22 79 -7', 4, GILT)
+    stalk += bead(79, -13, 13, 'lime') + spark(76, -17)
+    stalk += leaf(52, 48, 64, .97, 'green') + bead(44, 51, 6, 'lime')
+    return shank + both(stalk) + stone(0, 72, 'lime', 1.2, 90)
+
+
+def qilin_setting():
+    shank = faceted_band('gold', 'red')
+    mane = cut('M42 -27 L87 -33 73 -8 93 -11 79 11 91 10 63 40 42 17Z', 'orange', 4)
+    mane += cut('M52 -12 L75 -21 62 1 77 0 59 24 45 14Z', 'red', 2.5)
+    mane += bead(55, 8, 10, 'mint') + gleam('M37 50 L48 39')
+    return shank + both(mane) + bead(0, 68, 16, 'aqua') + spark(-6, 63)
+
+
+def ring(shape, field, metal, gem, tilt, spread, size, offset, field_setting):
     if field:
-        # Forked shoulders, double lower band and a pointed keystone.
-        shank += both(cut('M27 -21 Q92 -48 77 10 Q78 38 54 54 L53 40 Q81 -7 37 -2Z', metal, 4)
-                      + cut('M41 -17 Q69 -28 81 -7 L68 -6 74 12 Q43 5 41 -17Z', gem, 3)
-                      + gleam('M57 -17 L65 -15', 2.8) + bead(66, 24, 6, gem))
-        shank += cut('M-32 59 Q0 77 32 59 Q26 75 0 86 Q-25 77 -32 59Z', metal)
-        shank += stone(0, 72, gem, .83)
+        shank = field_setting()
     else:
+        shank = round_band(metal)
         shank += both(turn(cut('M29 -27 Q51 -30 67 -18 L71 -4 60 15 Q43 15 30 2Z', metal)
                            + wire('M43 -20 L54 -8 52 9', 2)
                            + bead(58, -4, 7, gem), spread))
@@ -237,20 +345,26 @@ def koi(field):
     return s + (star(5, -25, 9) + stone(0, 51, 'blue', .75) if field else spark(7, -32))
 
 
-def orchid(field):
-    s = both(leaf(0, 20, 112, 1.18))
-    if field:
-        s += both(leaf(18, -3, 57, 1.04, 'green') + bead(50, -25, 7, 'pink'))
-    s += cut('M0 8 C-27 -19 -23 -47 0 -49 C23 -47 27 -19 0 8Z', 'purple')
+def vanda(petals):
+    s = cut('M0 8 C-27 -19 -23 -47 0 -49 C23 -47 27 -19 0 8Z', petals)
     s += both(cut('M1 4 Q-1 23 -18 33 C-45 47 -49 7 -19 -7Z', 'iris')
-              + cut('M0 7 C-47 25 -62 0 -51 -22 C-41 -39 -12 -32 0 -4Z', 'purple')
+              + cut('M0 7 C-47 25 -62 0 -51 -22 C-41 -39 -12 -32 0 -4Z', petals)
               + cut('M-3 1 Q-22 -18 -39 -15 Q-27 -7 -30 0 Q-18 -3 -3 5Z', 'pink', 0)
               + gleam('M-46 -12 Q-43 -24 -32 -24')
               + bead(-24, 1, 3, 'gold'))
     s += cut('M0 39 Q-24 33 -13 10 C-39 -14 -4 -16 0 -5 C4 -16 39 -14 13 10 Q24 33 0 39Z', 'shell', 3.1)
     s += cut('M0 30 Q-9 25 -7 11 L-12 0 Q0 7 12 0 L7 11 Q9 25 0 30Z', 'lemon', 2.3)
-    s += bead(0, 3, 7, 'gold') + spark(-6, -34, .65)
-    return s + (stone(0, 39, 'berry', .68) if field else '')
+    return s + bead(0, 3, 7, 'gold') + spark(-6, -34, .65)
+
+
+def orchid(field):
+    if field:
+        spray = leaf(-14, 18, -43, 1.45, 'green') + leaf(23, 22, 80, 1.15, 'mint')
+        spray += leaf(12, 11, 21, 1.54, 'green')
+        spray += turn(vanda('berry'), 23, 39, -23, .64)
+        spray += turn(vanda('iris'), 31, 39, 12, .46)
+        return spray + turn(vanda('purple'), -18, -18, -2, .96) + stone(-7, 34, 'berry', .7)
+    return both(leaf(0, 20, 112, 1.18)) + vanda('purple')
 
 
 def windmill(field):
@@ -334,11 +448,19 @@ def pineapple(field):
 
 
 def shophouse(field):
-    s = cut('M-38 -25 H38 V39 H-38Z', 'mint', 4.2)
     if field:
-        s += both(cut('M39 -9 Q49 -19 57 -10 V4 Q49 13 39 4Z', 'red')
-                  + bead(48, 9, 4.3) + wire('M38 -17 H48 V-12', 3.5))
-        s += cut('M-21 -39 L0 -56 21 -39Z', 'gold') + bead(0, -44, 5, 'pink')
+        # Open louvres flank the arched fanlight of a Peranakan window.
+        s = cut('M-40 34 V-14 A40 40 0 0 1 40 -14 V34Z', 'shell', 4.2)
+        s += cut('M-30 -12 A30 30 0 0 1 30 -12Z', 'aqua', 3.3)
+        s += wire('M0 -11 V-41 M-20 -32 L0 -11 20 -32', 3.2, GILT)
+        s += cut('M-28 -6 H28 V29 H-28Z', 'night', 3)
+        s += wire('M0 -6 V29 M-28 10 H28', 3, GILT)
+        shutter = cut('M28 -11 L63 -22 59 33 28 29Z', 'red', 4)
+        for y in (-6, 5, 16):
+            shutter += wire(f'M35 {y} l20 -3', 4.2, GILT)
+        s += both(shutter) + cut('M-51 28 H51 L43 40 H-43Z', 'mint')
+        return s + bead(0, -11, 9, 'gold') + spark(-19, -33)
+    s = cut('M-38 -25 H38 V39 H-38Z', 'mint', 4.2)
     s += cut('M-49 -25 L-33 -42 H33 L49 -25 Q43 -16 33 -23 Q24 -14 14 -23 Q2 -15 -10 -23 Q-23 -14 -33 -23 Q-44 -16 -49 -25Z', 'red')
     s += both(wire('M12 -38 L15 -27 M27 -38 L33 -27', 2.4, GILT)) + gleam('M-32 -37 H-14')
     for x in (-22, 0, 22):
@@ -347,7 +469,7 @@ def shophouse(field):
     s += cut('M-42 2 H42 V10 H-42Z M-43 35 H43 V42 H-43Z', 'shell', 2.7)
     s += cut('M-14 35 V23 Q0 6 14 23 V35Z', 'night', 2.7)
     s += both(cut('M20 32 V15 H31 V32Z', 'lemon', 2) + wire('M21 22 H30', 2))
-    return s + (stone(0, 24, 'aqua', .68) if field else wire('M0 20 V34', 2.1, GILT)) + spark(-32, -34)
+    return s + wire('M0 20 V34', 2.1, GILT) + spark(-32, -34)
 
 
 def hornbill(field):
@@ -367,10 +489,18 @@ def hornbill(field):
 
 
 def lotus(field):
-    s = both(cut('M-2 20 Q31 1 52 19 Q44 41 5 35 L12 26Z', 'mint') + gleam('M34 21 L42 19'))
     if field:
-        s += both(leaf(35, 15, 17, .85, 'green') + stone(48, -19, 'pink', .9, 22)
-                  + bead(55, -6, 4, 'opal'))
+        # Seen from above, open petals form a rosette around a water pearl.
+        s = both(leaf(14, 5, 64, 1.24, 'mint') + leaf(22, 4, 106, 1.07, 'green'))
+        outer = cut('M0 0 Q-32 -33 0 -55 Q32 -33 0 0Z', 'berry', 3.4)
+        inner = cut('M0 2 Q-25 -22 0 -44 Q25 -22 0 2Z', 'pink', 3.2)
+        inner += gleam('M-6 -22 Q-8 -28 -2 -34', 2.6)
+        for i in range(6):
+            s += turn(outer, i*60, 0, -5)
+        for i in range(6):
+            s += turn(inner, i*60+30, 0, -5)
+        return s + bead(0, -5, 20) + bead(0, -5, 15, 'opal') + spark(-7, -13)
+    s = both(cut('M-2 20 Q31 1 52 19 Q44 41 5 35 L12 26Z', 'mint') + gleam('M34 21 L42 19'))
     petal = cut('M0 0 Q-30 -23 0 -63 Q30 -23 0 0Z', 'pink')
     petal += cut('M0 -8 Q-10 -31 1 -47 Q0 -28 8 -20Z', 'berry', 0)
     petal += gleam('M-10 -33 Q-9 -41 -4 -48', 2.8)
@@ -378,8 +508,7 @@ def lotus(field):
     s += turn(petal, 0, 0, 15)
     s += both(turn(petal, 64, 2, 24, .89))
     s += both(cut('M0 23 Q32 -5 47 5 Q34 32 0 26Z', 'shell', 2.8))
-    s += bead(0, 18, 11, 'gold') + spark(-6, 12, .81)
-    return s + (stone(0, 34, 'purple', .75) if field else '')
+    return s + bead(0, 18, 11, 'gold') + spark(-6, 12, .81)
 
 
 def thunder(field):
@@ -562,20 +691,20 @@ def eclipse(field):
 
 
 # Each setting has its own angle, scale and seat to follow the centrepiece.
-# Rings also specify the shoulder rotation and horizontal offset.
+# Rings also specify the shoulder rotation, horizontal offset and field setting.
 RINGS = {
-    lantern: ('gold', 'red', -13, -6, 1.04, -2),
-    kite: ('silver', 'aqua', 20, 7, 1.09, -7),
-    orchid: ('rose', 'purple', -11, 4, 1.14, -2),
-    bamboo: ('gold', 'green', 15, -3, 1.13, 2),
-    butterfly: ('silver', 'blue', -19, 5, 1.15, -3),
-    shophouse: ('gold', 'mint', 9, -7, 1.08, 0),
-    lotus: ('rose', 'mint', -7, 4, 1.13, -2),
-    seashell: ('silver', 'pink', 13, 0, 1.06, 2),
-    compass: ('gold', 'blue', -18, 8, 1, 0),
-    rabbit: ('gold', 'purple', 16, -7, 1.05, 3),
-    firefly: ('silver', 'lime', -16, 3, 1.09, 0),
-    qilin: ('gold', 'aqua', 9, -4, 1.07, -2),
+    lantern: ('gold', 'red', -13, -6, 1.04, -2, lantern_setting),
+    kite: ('silver', 'aqua', 20, 7, 1.09, -7, kite_setting),
+    orchid: ('rose', 'purple', -11, 4, 1.14, -2, orchid_setting),
+    bamboo: ('gold', 'green', 15, -3, 1.13, 2, bamboo_setting),
+    butterfly: ('silver', 'blue', -19, 5, 1.15, -3, butterfly_setting),
+    shophouse: ('gold', 'mint', 9, -7, 1.08, 0, shutter_setting),
+    lotus: ('rose', 'mint', -7, 4, 1.13, -2, pool_setting),
+    seashell: ('silver', 'pink', 13, 0, 1.06, 2, pearl_setting),
+    compass: ('gold', 'blue', -18, 8, 1, 0, compass_setting),
+    rabbit: ('gold', 'purple', 16, -7, 1.05, 3, moon_setting),
+    firefly: ('silver', 'lime', -16, 3, 1.09, 0, glow_setting),
+    qilin: ('gold', 'aqua', 9, -4, 1.07, -2, qilin_setting),
 }
 AMULETS = {
     kingfisher: ('gold', 'blue', 6, 1.26, 15),
@@ -597,18 +726,7 @@ def sticker(drawing, name):
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" '
            f'viewBox="-125 -125 250 250" stroke-linejoin="round" stroke-linecap="round">'
            f'<defs>{SWATCHES}</defs>{drawing}</svg>')
-    ink = Image.open(BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert('RGBA')
-    ink = ink.crop(ink.getbbox())
-    # Work at triple resolution so both sides of the die cut stay smooth.
-    ink.thumbnail((438, 438), Image.Resampling.LANCZOS)
-    plate = Image.new('RGBA', (480, 480))
-    plate.alpha_composite(ink, ((480 - ink.width)//2, (480 - ink.height)//2))
-    alpha = plate.getchannel('A')
-    border = Image.new('RGBA', plate.size, 'white')
-    border.putalpha(alpha.filter(ImageFilter.MaxFilter(25)))
-    border.alpha_composite(plate)
-    border.resize((160, 160), Image.Resampling.LANCZOS).save(
-        ICONS / f'item-{name}.webp', lossless=True, method=6)
+    item_icon(svg).save(ICONS / f'item-{name}.webp', lossless=True, method=6)
 
 
 if __name__ == '__main__':

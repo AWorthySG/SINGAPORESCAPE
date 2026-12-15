@@ -3,11 +3,9 @@
 The drawing space is centred at the origin. Each motif is constructed from
 paths, with separate tailoring for the fieldwork equipment. No source images.
 """
-from io import BytesIO
 from pathlib import Path
 
-import cairosvg
-from PIL import Image, ImageFilter
+from item_art import item_icon
 
 OUT = Path(__file__).resolve().parents[2] / 'assets' / 'icons'
 INK = '#192039'
@@ -722,13 +720,23 @@ def eye(x, y, c='coal', size=1, turn=0):
 
 
 def fox(field):
-    d = ''
     if field:
-        d += p('M-48-65H48L86-22 73 47 0 96-73 47-86-22Z', 'gold', 5)
+        d = p('M-48-65H48L86-22 73 47 0 96-73 47-86-22Z', 'gold', 5)
         d += p('M-43-54H43L76-18 66 39 0 83-66 39-76-18Z', 'night', 4)
         d += both(p('M-55 29 Q-112-8-81-78Q-68-38-30-45 Q-3-21-55 29Z', 'orange', 4.6))
         d += both(p('M-85-33Q-91-60-81-78Q-75-57-55-48L-69-38-72-48Z', 'cream', 2.8))
         d += both(tassel(-68, 34, 'red', 12, 1.08))
+    else:
+        # Riveted rim and enamel panels show behind the raised mask.
+        d = p('M0-94 Q37-72 83-69 L78 4 Q75 59 0 100 Q-75 59-78 4 L-83-69 Q-37-72 0-94Z', 'gold', 5)
+        d += p('M0-80 Q33-61 70-58 L65 5 Q61 52 0 85 Q-61 52-65 5 L-70-58 Q-33-61 0-80Z', 'ruby', 4)
+        d += p('M0-68 L53-31 60 17 0 75-60 17-53-31Z', 'flame', 3)
+        d += both(p('M26 23 L65 6 Q61 52 0 85 L0 62Z', 'ink', 2.8)
+                  + line('M23 56 L44 35', '#fab136', 3)
+                  + gem(-73, -32, 5, 'copper') + gem(-65, 28, 5, 'copper'))
+        d += gleam('M-77-63 Q-38-65-9-82 M-74-51 L-73-44 M-48 57 L-35 68', 3)
+        d += gem(0, -77, 9, 'red') + gem(0, 71, 8, 'red')
+        d += shadow('M-60-42 L60-42 49-2 59 32 Q29 39 5 63 Q-15 39-51 35 L-37 3Z')
     mask = p('M0-43 Q13-51 27-45 Q48-74 82-83Q86-49 64-13L80 15 62 15 71 33Q40 35 15 63 Q0 79-15 63Q-40 35-71 33L-62 15-80 15-64-13Q-86-49-82-83Q-48-74-27-45Q-13-51 0-43Z', 'cream' if field else 'snow', 5)
     mask += both(p('M-69-64Q-67-34-50-23L-37-40Z', 'red'))
     mask += both(p('M-70 9L-45-21 Q-19-25-12 6L-31 19-58 13-44 7Z', 'ruby' if field else 'flame', 2.6))
@@ -742,7 +750,7 @@ def fox(field):
     if field:
         mask += both(p('M-25-38L-47-54-35-16-19-5-10-20Z', 'gold'))
         mask += gem(0, -20, 8, 'ruby')
-    return at(d + at(mask, 0, 3, size=.82 if field else 1), turn=-5 if field else 9)
+    return at(d + at(mask, 0, 3, size=.82 if field else .75), turn=-5 if field else 9)
 
 
 def qilin(field):
@@ -786,21 +794,7 @@ DESIGNS = {
 def sticker(drawing):
     doc = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-160 -160 320 320" '
            f'stroke-linecap="round" stroke-linejoin="round">{COLOURS}{drawing}</svg>')
-    data = cairosvg.svg2png(bytestring=doc.encode('utf-8'), output_width=1280, output_height=1280)
-    art = Image.open(BytesIO(data)).convert('RGBA')
-    art = art.crop(art.getbbox())
-    art.thumbnail((580, 580), Image.Resampling.LANCZOS)
-    frame = Image.new('RGBA', (640, 640))
-    frame.paste(art, ((640-art.width)//2, (640-art.height)//2))
-    # The small ink keyline unifies overlapping details at inventory scale.
-    alpha = frame.getchannel('A')
-    backing = Image.new('RGBA', frame.size, '#fffefa')
-    backing.putalpha(alpha.filter(ImageFilter.GaussianBlur(9)).point(lambda a: 255 if a > 9 else 0))
-    keyline = Image.new('RGBA', frame.size, INK)
-    keyline.putalpha(alpha.filter(ImageFilter.GaussianBlur(3)).point(lambda a: 255 if a > 36 else 0))
-    backing.alpha_composite(keyline)
-    backing.alpha_composite(frame)
-    return backing.resize((160, 160), Image.Resampling.LANCZOS)
+    return item_icon(doc)
 
 
 if __name__ == '__main__':

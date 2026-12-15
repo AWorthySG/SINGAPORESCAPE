@@ -386,16 +386,25 @@ def guard(k, f):
     d = ''
     if k == 'gingerbread':
         if f:
-            d += p('M-92-40L0-105 92-40 78 49 0 100-78 49Z', 'red', 5)
-            d += p('M-96-41L0-111 96-41 86-24 0-84-84-24Z', 'snow', 4.6)
-            d += both(gem(-74, -9, 9, 'mint'))
+            d += p('M-92-40L0-105 92-40 78 49 0 100-78 49Z', 'copper', 5)
+            d += p('M-78-34L0-89 78-34 66 40 0 83-66 40Z', 'ruby', 4)
+            d += p('M-98-41L0-111 98-41 86-24 0-84-86-24Z', 'snow', 4.6)
+            d += both(line('M-71-56L-61-43M-47-74L-37-61M-23-90L-13-78', 'red', 8))
+            d += both(gem(-81, -6, 8, 'mint') + gem(-73, 41, 7, 'gold'))
+            d += sparkle(0, 81, .52)
+        else:
+            d += p('M0-105Q35-80 94-78L88-2Q84 64 0 108Q-84 64-88-2L-94-78Q-35-80 0-105Z', 'gold', 5)
+            d += p('M0-86Q32-66 76-63L71-3Q66 54 0 87Q-66 54-71-3L-76-63Q-32-66 0-86Z', 'pine', 4)
+            d += both(gem(-76, -61, 8, 'red') + gem(-79, -8, 6, 'copper') + gem(-53, 54, 6, 'copper'))
+            d += both(gleam('M-86-47L-84-25M-40 68L-24 80', 3))
+            d += gem(0, -90, 7, 'red') + gem(0, 92, 7, 'red')
         a = 'M-28-29C-82-99 82-99 28-29C102-49 105 13 42 11L58 43C79 94 20 93 0 55C-20 93-79 94-58 43L-42 11C-105 13-102-49-28-29Z'
         man = p(a, 'sand', 5) + at(p(a, 'leather', 2.5, '#fffbe1'), size=.89)
         man += both(gleam('M-56-27L-64-19-57-15-65-6-59 0', 4))
         man += both(gleam('M-53 42L-44 48-40 44-27 56', 4))
         man += both(gem(-15, -51, 5, 'coal')) + line('M-11-39Q0-29 11-39', '#fffef7', 3.3)
         man += ribbon(0, -16, .7, c='jade' if f else 'red') + gem(0, 9, 8, 'red') + gem(0, 31, 8, 'green')
-        d += at(man, 0, size=1.01 if f else 1.2)
+        d += at(man, 0, -7 if f else -11, size=.79 if f else .76)
     elif k == 'snowflake':
         if f:
             d += p('M0-93L85-61 76 44 0 103-76 44-85-61Z', 'gold', 5)
@@ -420,9 +429,15 @@ def guard(k, f):
             d += both(bell(-69, 36, .87, -12))
     else:
         if f:
-            d += both(p('M-45-5L-83-69-77-37-103-45-85 8-100 8-74 48-35 44Z', 'gold'))
-        d += oval(0, -14, 77, 78, 'mint' if f else 'ice', 4.7)
-        d += oval(0, -14, 66, 67, 'night' if f else 'blue')
+            d += both(p('M-45-5L-91-75-85-43-111-53-96-7-110-6-84 39-35 44Z', 'gold'))
+        # The glass takes the place of the boss on a riveted, circular buckler.
+        d += oval(0, -14, 96, 96, 'gold' if f else 'ice', 5)
+        d += oval(0, -14, 86, 86, 'pine' if f else 'ruby', 3.6)
+        d += oval(0, -14, 73, 73, 'mint' if f else 'gold', 3.5)
+        d += oval(0, -14, 66, 66, 'night' if f else 'blue', 3.4)
+        for angle in range(0, 360, 45):
+            d += at(gem(0, -80, 7, 'ice' if f else 'gold'), 0, -14, angle)
+        d += gleam('M-86-43Q-79-66-57-85M-48-91L-35-97', 4)
         for x, y in [(-47, -31), (-19, -63), (28, -44), (51, -9), (-35, -6)]:
             d += star(x, y, .55)
         if f:
@@ -434,10 +449,8 @@ def guard(k, f):
             d += p('M-6 36H6V12H-6Z', 'leather')
             d += p('M0-46L-32-6-16-9-45 26 0 20 44 26 16-10 28-7Z', 'jade')
             d += sparkle(0, -44, .54) + gem(-10, 6, 6, 'red') + gem(13, 8, 6)
-        d += p('M-58 29Q-29 20-5 31Q27 17 58 28L40 48H-44Z', 'snow')
-        d += p('M-56 44H56L75 84Q0 100-75 84Z', 'copper' if f else 'red', 5)
-        d += p('M-64 43H64V54H-64Z', 'gold')
-        d += holly(0, 72, .84) if f else ribbon(0, 66, .83, c='gold')
+        d += p('M-50 27Q-26 18-5 29Q22 16 50 27Q30 50 0 51Q-30 50-50 27Z', 'snow')
+        d += holly(0, 47, .67) if f else sparkle(0, 48, .61)
         d += gleam('M-55-39Q-47-55-35-60', 6)
     return at(d, turn=7 if f else -6)
 

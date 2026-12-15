@@ -3,11 +3,9 @@
 Run python3 tools/art/lantern-head.py with CairoSVG and Pillow installed.
 All shapes, including embroidery and lacquer glints, are drawn here.
 """
-from io import BytesIO
 from pathlib import Path
 
-import cairosvg
-from PIL import Image, ImageFilter
+from item_art import item_icon
 
 OUT = Path(__file__).resolve().parents[2] / 'assets' / 'icons'
 INK, NIGHT, W = '#22213f', '#37305b', '#fff9e6'
@@ -269,12 +267,19 @@ def anchor(x,y,s=1):
 
 def ferry(field):
     if field:
-        out = both(tie(42,14,BLUE,8,1.27)) + p('M-41 3 L-35 -34 28 -34 42 6Z',CREAM)
-        out += p('M-45 -33 L-39 -42 31 -42 42 -33Z M16 -42 L15 -57 32 -57 30 -42Z',RED)
-        for x in [-24,-4,16]:
-            out += oval(x,-17,8,10,BLUE,2.4)+line(f'M{x-4} -14 L{x+3} -22',AQUA,2.8)
-        out += p('M-64 -6 Q0 5 62 -6 L44 21 Q1 38 -47 19Z',GOLD)
-        return out+line('M-49 7 Q0 19 50 6',BLUE,5)+bead(0,12,7,RED)
+        # The portholes sit in the crown of a peaked watch cap.
+        out = p('M-44 8 C-48 -20 -32 -41 2 -43 Q43 -46 51 1 L46 14Z',BLUE)
+        out += line('M-34 -18 Q-25 -33 -8 -35',AQUA,4)
+        out += line('M4 -42 Q19 -29 20 -5 M25 -37 Q38 -24 38 -6',NIGHT,2.2)
+        out += p('M-45 -9 Q1 -3 50 -16 L50 9 Q14 30 -47 14Z',CREAM)
+        out += at(visor(NIGHT),-6,-3,-6,1.03)
+        out += line('M-63 32 Q-28 47 18 24',GOLD,3)
+        out += line('M-42 3 Q-12 22 40 3',INK,7)+line('M-42 3 Q-12 22 40 3',GOLD,3)
+        for x,y in [(10,-18),(24,-20),(37,-23)]:
+            out += bead(x,y,6,GOLD)+bead(x,y,4,AQUA)
+        out += oval(-21,-8,19,21,RED,3)+anchor(-21,-9,.92)
+        pennant = p('M39 5 Q62 10 65 34 L55 29 50 39 Q50 17 37 12Z',RED)
+        return out+pennant+line('M49 13 L57 23',W,2.6)+bead(40,5,7,GOLD)
     out = p('M-45 11 Q-70 2 -62 -22 C-56 -44 37 -51 57 -25 Q67 -7 47 13Z',W)
     out += line('M-51 -19 Q-44 -31 -17 -32',SKY,4)
     out += band(BLUE)+visor(NIGHT)+line('M-48 4 Q-16 16 44 2',INK,7)+line('M-48 4 Q-16 16 44 2',GOLD,3)
@@ -299,10 +304,17 @@ def butterfly(field):
             out += line(f'M{x} -7 l20 33 m-4 -33 l-20 33',LILAC,1.8)
         out += p('M-53 -14 Q-3 -36 52 -18 Q27 2 -53 -4Z',PINK)
         return out + at(both(wing(0,0,8,PINK,.62))+jewel(0,0,AQUA,0,.8),22,-18,18,.87)
-    out = p('M-42 -3 Q-7 -17 29 -3 L55 53 26 40 0 56 -14 34 -52 49Z',SKY)
-    out += both(line('M9 0 L27 33 M21 1 L42 36',AQUA,2.6))
-    out += both(wing(3,2,0,BLUE,1)) + both(line('M3 -5 Q2 -32 20 -38',INK,3)+bead(20,-38,4,PINK))
-    return out + jewel(0,3,ROSE,0,1.38) + tie(0,21,GOLD,0,.76)
+    # A net veil hangs freely below the butterfly-shaped brow clasp.
+    out = p('M-42 -12 Q0 -56 42 -12 L56 47 Q48 65 33 52 Q18 70 0 55 Q-18 70 -33 52 Q-48 65 -56 47Z',SKY)
+    out += both(p('M35 -13 Q31 17 33 52 Q48 65 56 47 L42 -12Z',BLUE,2.6)
+                + line('M40 4 L47 43',AQUA,2.4))
+    for x in (-30,-15,0,15):
+        out += line(f'M{x} 5 l15 20 -15 20 M{x+15} 5 l-15 20 15 20',AQUA,2.2)
+    out += both(line('M0 47 Q19 62 33 45 Q41 54 51 45',W,2.6)
+                + bead(33,51,5,CREAM)+tie(46,2,ROSE,-12,.95))
+    out += p('M-49 -15 Q0 -34 49 -15 L48 2 Q0 -10 -48 2Z',GOLD)
+    clasp = both(wing(3,2,0,BLUE,1))+both(line('M3 -5 Q2 -32 20 -38',INK,3)+bead(20,-38,4,PINK))
+    return out + at(clasp,-1,-18,0,.78) + jewel(0,-16,ROSE,0,1.1) + bead(0,53,6,CREAM)
 
 
 def palm(x,y,s):
@@ -410,10 +422,13 @@ def scallop(x,y,a,s):
 
 def seashell(field):
     if field:
-        out = p('M-50 15 Q-64 -32 -17 -42 C19 -51 64 -30 47 19 Q13 55 -50 15Z',CREAM)
+        tooth = p('M-5 0 H5 Q6 25 0 39 Q-6 25 -5 0Z',GOLD,2.7)+line('M-2 8 V23',W,1.9)
+        out = ''.join(at(tooth,x,24-abs(x)*.16,-x*.23) for x in range(-39,40,13))
+        out += p('M-50 15 Q-64 -32 -17 -42 C19 -51 64 -30 47 19 Q13 55 -50 15Z',CREAM)
         out += line('M-43 14 C-53 -18 -13 -41 17 -29 C53 -13 32 21 11 16 C-14 12 -2 -10 11 -6',RUBY,7)
         out += line('M-36 14 Q-33 -9 -20 -13 M-10 -36 Q14 -41 31 -26',W,4)
-        return out+band(AQUA)+blade(35,19,15,16,38,JADE)+star(38,20,PEACH,1,8)+both(bead(22,24,4,W))
+        out += band(AQUA)+blade(35,19,15,16,38,JADE)+star(38,20,PEACH,1,8)
+        return at(out+both(bead(22,22,4,W))+bead(0,23,7,W),a=-9)
     out = both(p('M0 -16 Q54 -35 49 31 L39 45 Q41 9 30 11 L26 41 19 24 14 43 6 12 0 22Z',GOLD))
     out += both(scallop(31,-6,25,.72)) + scallop(0,-5,0,1.13)
     return out + both(bead(22,16,6,AQUA)+bead(33,12,5,W)+tie(45,8,PINK,-10,.74))
@@ -596,17 +611,7 @@ def eclipse(field):
 def save(shape, name):
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="-110 -110 220 220" '
            'stroke-linejoin="round" stroke-linecap="round"><defs>' + ''.join(defs.values()) + '</defs>' + shape + '</svg>')
-    paint = Image.open(BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert('RGBA')
-    paint = paint.crop(paint.getbbox())
-    paint.thumbnail((292,292),Image.Resampling.LANCZOS)
-    canvas = Image.new('RGBA',(320,320))
-    canvas.paste(paint,((320-paint.width)//2,(320-paint.height)//2))
-    # Grow the whole silhouette, keeping internal seams navy.
-    alpha = canvas.getchannel('A').point(lambda v: 255 if v > 104 else 0)
-    paper = Image.new('RGBA',canvas.size,'white')
-    paper.putalpha(alpha.filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(1.15)))
-    paper.alpha_composite(canvas)
-    paper.resize((160,160),Image.Resampling.LANCZOS).save(OUT/f'item-{name}.webp',lossless=True,method=5)
+    item_icon(svg).save(OUT / f'item-{name}.webp', lossless=True, method=5)
     defs.clear()
 
 

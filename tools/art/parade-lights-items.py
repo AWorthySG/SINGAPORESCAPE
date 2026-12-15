@@ -1,13 +1,11 @@
 """Orchard Night Parade light bulbs, drawn with the Lantern Market pen.
 Run with Python 3, CairoSVG and Pillow. Only the 160px stickers ship.
 """
-from io import BytesIO
 from math import cos, sin, radians
 from pathlib import Path
 from runpy import run_path
 
-import cairosvg
-from PIL import Image, ImageFilter
+from item_art import item_icon
 
 pen = run_path(str(Path(__file__).with_name('lantern-workshop.py')))
 p, o, l, at, pair, cord, rosette, pigment, mix = (pen[k] for k in
@@ -39,16 +37,7 @@ def publish(draw, colours):
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" '
            f'viewBox="-50 -75 300 300" stroke-linejoin="round" stroke-linecap="round">'
            f'<defs>{paints}</defs>{at(fitting,x,y)}{picture}</svg>')
-    art = Image.open(BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert('RGBA')
-    art = art.crop(art.getbbox())
-    art.thumbnail((438, 438), Image.Resampling.LANCZOS)
-    layer = Image.new('RGBA', (480, 480))
-    layer.paste(art, ((480-art.width)//2, (480-art.height)//2))
-    edge = Image.new('RGBA', layer.size, 'white')
-    edge.putalpha(layer.getchannel('A').filter(ImageFilter.MaxFilter(19)))
-    edge.alpha_composite(layer)
-    edge.resize((160, 160), Image.Resampling.LANCZOS).save(
-        pen['ICONS']/f'item-parade_light_{draw.__name__}.webp', lossless=True, method=6)
+    item_icon(svg).save(pen['ICONS'] / f'item-parade_light_{draw.__name__}.webp', lossless=True, method=6)
 
 
 def star(x, y, r=18, colour='f', tilt=0):

@@ -1,12 +1,12 @@
 """Draw the Lantern Market paper crafts and tea ceramics from vector artwork.
-Run with Python 3, CairoSVG and Pillow. Only the die-cut WebPs ship.
+Run with Python 3, CairoSVG and Pillow. Only the WebPs ship.
 """
-from io import BytesIO
 from math import cos, sin, radians
 from pathlib import Path
 
-import cairosvg
-from PIL import Image, ImageColor, ImageFilter
+from PIL import ImageColor
+
+from item_art import item_icon
 
 ICONS = Path(__file__).resolve().parents[2] / 'assets' / 'icons'
 INK = '#182044'
@@ -47,16 +47,7 @@ def render(key, material, colours, art):
     vector = (f'<svg xmlns="http://www.w3.org/2000/svg" width="1152" height="1152" '
               f'viewBox="-44 -44 288 288" stroke-linecap="round" stroke-linejoin="round">'
               f'<defs>{defs}</defs>{art}</svg>')
-    image = Image.open(BytesIO(cairosvg.svg2png(bytestring=vector.encode()))).convert('RGBA')
-    image = image.crop(image.getbbox())
-    image.thumbnail((438,438), Image.Resampling.LANCZOS)
-    sticker = Image.new('RGBA', (480,480))
-    sticker.paste(image, ((480-image.width)//2, (480-image.height)//2))
-    border = Image.new('RGBA', sticker.size, 'white')
-    border.putalpha(sticker.getchannel('A').filter(ImageFilter.MaxFilter(19)))
-    border.alpha_composite(sticker)
-    border.resize((160,160), Image.Resampling.LANCZOS).save(
-        ICONS / f'item-lantern_{key}_{material}.webp', lossless=True, method=6)
+    item_icon(vector).save(ICONS / f'item-lantern_{key}_{material}.webp', lossless=True, method=6)
 
 
 def paint(f):

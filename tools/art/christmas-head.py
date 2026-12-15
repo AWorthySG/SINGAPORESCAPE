@@ -1,9 +1,7 @@
 """Christmas on Orchard. Draw the hats and fieldwork fittings with CairoSVG and Pillow."""
-from io import BytesIO
 from pathlib import Path
 
-import cairosvg
-from PIL import Image, ImageFilter
+from item_art import item_icon
 
 OUT = Path(__file__).resolve().parents[2] / 'assets' / 'icons'
 INK, NIGHT, WHITE = '#191e40', '#353c66', '#fffefe'
@@ -219,10 +217,12 @@ def mint(x,y,s=1):
 
 def peppermint(field):
     if field:
-        out = path('M-49 17 Q-51 -18 -20 -36 L-10 -52 Q43 -41 53 15 Q26 44 -49 17Z',SNOW)
-        out += path('M-46 -3 Q-14 -7 2 -48 L17 -43 Q2 -4 -49 9Z M-17 17 Q33 -6 30 -34 L42 -18 Q37 3 9 20Z',RED,2)
-        out += path('M-45 11 C-93 23 -55 52 12 35 L55 14 Q32 21 -45 11Z',FIR)
-        return out+mint(36,12,.84)+cane(-18,-14,-55,.68)
+        out = pair(cane(22,18,9,1.01))
+        out += path('M-62 -19 L-28 3 0 -58 28 3 62 -19 49 30 Q0 54 -49 30Z',GOLD,3.8)
+        out += path('M-55 -6 L-23 13 0 -39 23 13 55 -6 48 19 Q0 41 -48 19Z',RED)
+        out += pair(ball(61,-18,6,TEAL)+ball(39,10,5,SNOW))
+        out += band(FIR)+pair(bell(46,35,14,.48))
+        return out+mint(0,8,.98)+sparkle(0,-50,.61)+shine(-9,-2)
     out = pair(cane(11,19,21,1.07))
     out += path('M-57 -1 L-25 8 0 -32 25 8 57 -1 42 32 Q0 49 -42 32Z',GOLD)
     return out+band(FIR)+mint(0,8,1.1)+pair(ball(35,17,6,RED))
@@ -245,10 +245,13 @@ def nutcracker(field):
 
 def holly_wreath(field):
     if field:
-        out = path('M-49 21 C-54 -11 -28 -17 -41 -49 Q-1 -41 1 -17 Q14 -49 50 -46 Q27 -20 53 20Z',FIR)
-        out += pair(sprig(2,15,25,1.68)+sprig(16,16,62,1.31)+sprig(26,17,94,1.07))
-        out += band(BRASS)+bow(0,22,0,1.23)
-        return out+ball(-11,-7,10,RED)+ball(9,-11,13,RED)
+        hoop = 'M-45 0 C-45 -49 45 -49 45 0 C45 49 -45 49 -45 0Z'
+        out = cord(hoop,FIR,21)+line(hoop,GOLD,4)
+        for angle in range(0,360,45):
+            leaf = sprig(0,-30,29,.84)+sprig(0,-29,76,.86)
+            out += at(leaf+ball(-1,-40,7,RED)+ball(9,-34,5,SUN),a=angle,s=1.1,sy=.9)
+        out += pair(cord('M34 28 L41 49',GOLD,3)+bell(41,49,-14,.57))
+        return out+bow(0,38,0,.94)+sparkle(0,-44,.82)
     out = cord('M-48 4 C-48 -29 48 -29 48 4 C48 36 -48 36 -48 4Z',FIR,18)
     # Sprays around the headband, turned outwards.
     for angle in (-144,-108,-72,-36,0,36,72,108,144):
@@ -265,9 +268,17 @@ def ornament(x,y,s,c):
 
 def bauble(field):
     if field:
-        out = cord('M-54 13 C-54 -56 54 -56 54 13',RED,13)
-        out += pair(ornament(50,20,1.05,TEAL)+cord('M31 0 V27',GOLD,3)+ball(31,32,8,RED))
-        return out+ornament(0,-32,1.14,RED)+bow(0,-56,0,.74)
+        # Long tucked end and overlapping silk folds keep the turban silhouette.
+        out = path('M22 12 Q54 5 54 33 L68 48 50 46 42 59 25 28Z',TEAL)
+        out += line('M34 27 L45 46 M42 25 L53 39',GOLD,3)
+        out += path('M-55 13 C-76 -40 -20 -61 7 -54 Q67 -53 59 10 Q50 41 2 39 Q-44 39 -55 13Z',PLUM,4)
+        out += path('M-57 -16 Q-51 -38 -31 -44 Q-9 -16 55 0 L43 24 Q-22 20 -57 -16Z',TEAL)
+        out += line('M-43 -32 Q-18 -4 50 10',MINT,3)
+        out += path('M-58 -9 Q-20 1 35 -46 Q56 -40 60 -15 Q16 24 -48 24Z',RED)
+        out += cord('M-55 -4 Q-12 5 44 -38',GOLD,3.5)
+        out += path('M-57 5 Q-22 21 58 -12 Q44 36 -3 38 Q-49 35 -57 5Z',FIR)
+        out += line('M-43 16 Q-3 26 49 1',GOLD,3.5)+pair(ball(33,22,5))
+        return out+ornament(-6,-4,1.22,TEAL)+sparkle(-7,-36,.61)+shine(33,-19)
     out = oval(0,1,56,39,PLUM,3.8)
     out += path('M-53 -8 Q-16 29 49 -14 L54 13 Q7 64 -51 21Z',TEAL)
     out += cord('M-47 6 Q-5 37 46 1',GOLD,4)
@@ -324,10 +335,14 @@ def pudding(field):
         out += holly(5,-45,8,.83)
         out += path('M-63 -3 Q0 22 63 -3 L49 26 Q0 48 -49 26Z',TEAL)
         return out+pair(line('M25 11 L19 27 M40 9 L34 25',CREAM,4))+bow(0,22,0,.81)
-    out = oval(0,19,56,23,BRASS)+path('M-52 19 C-45 -53 39 -59 52 19 Q0 45 -52 19Z',CAKE,3.8)
-    out += pair(ball(35,10,5,COCOA)+ball(16,20,4,CREAM)+ball(8,8,4,COCOA))
-    out += path('M-50 -1 C-42 -48 35 -59 50 -1 Q46 10 37 -4 Q23 -16 21 3 Q16 14 7 -2 Q0 -13 -12 -6 Q-20 14 -29 4 T-50 -1Z',SNOW)
-    return out+holly(0,-34,-12,1.02)+line('M-40 -13 Q-35 -22 -28 -23',WHITE,3)
+    out = path('M-50 23 C-53 -28 -32 -52 0 -51 Q50 -55 50 22Z',CAKE,3.8)
+    out += pair(ball(37,2,4,COCOA)+ball(22,9,4,CREAM)+ball(8,0,4,COCOA))
+    out += path('M-47 -11 C-28 -72 38 -62 47 -13 Q46 1 37 -11 Q26 -24 22 -8 Q18 1 8 -10 Q-3 -19 -14 -9 Q-21 2 -30 -7 T-47 -11Z',SNOW)
+    out += puff(-3,-55,.84,RED)+line('M-32 -22 Q-28 -30 -20 -33',WHITE,4)
+    out += path('M-54 10 Q0 18 54 10 L56 36 Q0 50 -56 36Z',FIR,3.8)
+    out += pair(line('M44 16 L46 32 M33 18 L34 35 M22 19 L23 37 M11 19 V38',TEAL,4))
+    out += line('M0 20 V38',TEAL,4)+seam('M-49 15 Q0 23 49 15',GOLD)
+    return out+holly(-27,29,-18,.72)
 
 
 def cracker(field):
@@ -484,22 +499,28 @@ def polar(field):
 
 def globe(field):
     if field:
-        out = oval(0,-21,38,38,ICE,3.6)
+        out = pair(path('M17 29 L27 -26 41 -8 61 -41 51 30Z',GOLD,3.6))
+        out += pair(ball(60,-39,6,BLUE))
+        out += oval(0,-21,38,38,ICE,3.6)
         out += puff(0,-17,1.03)+puff(0,3,1.25)
         out += pair(ball(6,-18,2.7,INK)+cord('M15 0 L29 -13',CAKE,2))
         out += path('M-6 -11 L-21 -9 -2 -6Z',ORANGE,2)
         out += path('M-15 -30 H-9 V-44 H10 V-30 H16 V-26 H-15Z',NIGHT,2.6)
         out += line('M-11 -4 Q2 0 16 -5',RED,5)+shine(18,-39,8)
-        out += pair(flake(43,-4,17,.79))
-        out += path('M-43 10 Q0 18 43 10 L63 28 30 33 22 50 0 36 -22 50 -30 33 -63 28Z',BLUE)
-        return out+cord('M-44 19 Q0 37 44 19',ICE,3)+sparkle(0,26,.94)
-    out = oval(0,-10,48,48,SKY,3.7)
-    out += oval(0,10,42,16,SNOW)+fir_tree(-1,3,.77)
-    out += line('M-38 -20 Q-35 -33 -25 -38 M-21 -41 L-16 -44',WHITE,4.5)
-    out += shine(25,-35,7)+shine(-32,-6,5)+shine(36,-11,4)
-    out += path('M-40 16 Q0 30 40 16 L56 36 Q0 62 -56 36Z',RED)
-    out += cord('M-44 34 Q0 50 44 34',GOLD,4)
-    return out+holly(0,32,0,.66)
+        out += pair(flake(44,-2,17,.67))
+        out += path('M-55 10 L-32 18 -24 2 -12 16 0 2 12 16 24 2 32 18 55 10 48 38 Q0 56 -48 38Z',BLUE)
+        out += cord('M-46 31 Q0 48 46 31',ICE,3)+pair(ball(35,27,5,RED))
+        return out+sparkle(0,26,.94)
+    out = pair(path('M18 14 L32 -36 43 -11 64 -30 49 28Z',GOLD,3.5))
+    out += pair(ball(63,-30,6,RED)+line('M56 -13 L50 4',CREAM,3))
+    out += oval(0,-21,37,37,GOLD,3.7)+oval(0,-21,32,32,SKY)
+    out += oval(0,-4,26,10,SNOW)+fir_tree(-1,-11,.54)
+    out += line('M-26 -27 Q-23 -35 -18 -39',WHITE,3.8)
+    out += shine(16,-39,6)+shine(24,-22,4)
+    out += path('M-57 0 L-34 11 -27 -6 -14 11 0 -3 14 11 27 -6 34 11 57 0 48 34 Q0 52 -48 34Z',GOLD,3.7)
+    out += path('M-50 12 Q0 28 50 12 L46 28 Q0 44 -46 28Z',RED,2.4)
+    out += pair(ball(36,24,5,ICE)+ball(27,-4,4,FIR))
+    return out+sparkle(0,22,.88)+ball(0,23,6,RED)
 
 
 def bells(field):
@@ -534,17 +555,7 @@ def star(field):
 def save(shape, stem):
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="-110 -110 220 220" '
            'stroke-linejoin="round" stroke-linecap="round"><defs>' + ''.join(gradients.values()) + '</defs>' + shape + '</svg>')
-    paint = Image.open(BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert('RGBA')
-    paint = paint.crop(paint.getbbox())
-    paint.thumbnail((292,292),Image.Resampling.LANCZOS)
-    canvas = Image.new('RGBA',(320,320))
-    canvas.paste(paint,((320-paint.width)//2,(320-paint.height)//2))
-    # The die cut follows even the fine tips of the antlers and ice crystals.
-    mask = canvas.getchannel('A').point(lambda v: 255 if v > 104 else 0)
-    paper = Image.new('RGBA',canvas.size,'white')
-    paper.putalpha(mask.filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(1.15)))
-    paper.alpha_composite(canvas)
-    paper.resize((160,160),Image.Resampling.LANCZOS).save(OUT/f'item-{stem}.webp',lossless=True,method=5)
+    item_icon(svg).save(OUT / f'item-{stem}.webp', lossless=True, method=5)
     gradients.clear()
 
 

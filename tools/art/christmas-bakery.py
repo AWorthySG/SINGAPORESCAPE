@@ -2,11 +2,10 @@
 Run this script with CairoSVG and Pillow to publish the transparent icons.
 """
 from contextlib import contextmanager
-from io import BytesIO
 from math import sin, cos, radians
 from pathlib import Path
-from PIL import Image, ImageFilter
-import cairosvg
+
+from item_art import item_icon
 
 MENU = """santa reindeer elf snowman gingerbread peppermint nutcracker holly
 bauble sleigh robin snowflake pudding cracker poinsettia carousel penguin post
@@ -510,13 +509,23 @@ class Bake:
             self.spark(0,0,23,R)
             self.bow(0,50,1.18)
         elif n=='bauble':
-            self.ball(0,9,64,P,4.5)
-            self.p('M-64 2 Q-2 -34 64 2 V26 Q0 -8 -62 25Z',Y,3.4)
-            self.line('M-36 -9 L-22 3 -4 -12 10 1 28 -10 44 7',R,4.4)
-            self.o(0,-78,14,17,None,6,Y)
-            self.p('M-23 -48 V-71 H22 V-48Z',Y)
-            self.flake(0,40,.57)
-            self.line('M-44 -17 L-35 -30',W,6)
+            # Lychee mousse on a biscuit disc. The sliced side shows the fruit centre.
+            self.saucer(V)
+            self.o(0,38,60,16,B,4.2)
+            self.o(0,32,60,15,C,3.4)
+            self.p('M-48 33 C-84 -10 -40 -73 7 -62 Q70 -53 53 30 Q11 56 -48 33Z',P,4.6)
+            self.p('M-56 -9 Q-38 -24 -13 -17 V-3 Q-31 -10 -57 6Z',Y,3)
+            self.flake(-32,10,.4)
+            self.line('M-47 -31 Q-42 -40 -32 -43',W,6)
+            self.p('M-11 39 C-28 -35 30 -70 51 -19 Q65 13 49 34 Q18 47 -11 39Z',W,3.8)
+            self.o(18,6,21,25,P,3)
+            self.o(21,6,12,16,C,2.7)
+            self.line('M8 -1 Q12 -9 17 -10',W,4)
+            self.p('M-23 -53 Q-49 -55 -48 -82 Q-16 -83 -12 -55Z',G,3.8)
+            self.line('M-40 -74 L-23 -59',L,3)
+            self.ball(-14,-61,19,R,3.7)
+            self.ball(7,-59,15,W,3.2)
+            self.line('M-24 -56 L-20 -53 M-13 -69 L-10 -65',P,3)
         elif n=='sleigh':
             with self.turn(0,4,-16):
                 self.p('M-42 -48 H51 C103 -45 108 47 50 53 H-47Z',K,5)
@@ -552,15 +561,19 @@ class Bake:
             self.p('M-64 1 Q-56 -66 3 -64 Q52 -63 65 -7 Q65 17 48 4 Q30 -23 25 3 Q18 26 2 6 Q-3 -16 -20 -4 Q-44 17 -44 -2 Q-55 -12 -64 1',W,4)
             self.greens(0,-54,1.14)
         elif n=='cracker':
-            with self.turn(0,0,-31):
-                for f in [False,True]:
-                    with self.turn(flip=f):
-                        self.p('M35 -13 L91 -36 82 -10 94 0 85 10 95 32 36 16Z',G,4.1)
-                        self.line('M61 -16 L71 16 M77 -21 L58 16',L,4)
-                self.p('M-54 -31 H54 V32 H-54Z',R,4)
-                for x in [-43,42]:
-                    self.line(f'M{x} -29 V30',Y,7)
-                self.flake(0,0,.68)
+            # Split cracker foil, with a chocolate bonbon rising out of the folds.
+            for f in [False,True]:
+                with self.turn(flip=f):
+                    self.p('M35 4 L91 -30 85 -7 98 2 88 14 94 38 38 24Z',G,4)
+                    self.line('M57 12 L79 -6 M56 18 L79 23',L,4)
+                    self.p('M29 15 L70 -14 63 29 31 43Z',Y,3.6)
+            self.ball(0,-13,55,K,4.4)
+            self.p('M-54 -25 Q-37 -85 24 -59 Q48 -49 54 -20 Q49 -3 41 -18 Q31 -30 23 -15 Q16 1 5 -14 Q-1 -27 -13 -10 Q-26 8 -32 -14 Q-39 -30 -51 -15Z',C,3.7)
+            self.line('M-37 -37 Q-20 -49 5 -36 M-16 -48 Q1 -54 29 -38',W,5)
+            self.greens(13,-56,.69,14)
+            self.p('M-66 8 L-37 19 -17 4 4 23 26 6 40 21 67 9 48 56 Q0 79 -48 56Z',R,4.4)
+            self.line('M-51 32 L-36 53 M-24 31 L-17 57 M26 29 L17 57 M50 32 L37 52',P,5)
+            self.spark(0,44,17)
         elif n=='poinsettia':
             self.biscuit(0,0,1.42)
             self.flower(0,0,1.38)
@@ -617,14 +630,17 @@ class Bake:
             self.line('M0 21 L0 27 M-12 30 Q-5 36 0 26 Q4 37 13 30',N,3.4)
             self.bow(0,51,.94,D)
         elif n=='globe':
-            self.ball(0,-16,68,A,4.4)
-            self.p('M-61 3 Q-31 -4 -5 9 Q22 -8 64 0 Q46 54 0 53 Q-50 54 -61 3',W,3.2)
-            self.tree(-4,-22,.78)
-            for x,y in [(-44,-31),(-26,-55),(29,-29),(48,-14),(35,-52)]:
+            self.saucer(R)
+            self.p('M-62 35 C-75 -86 73 -86 63 35 Q41 63 0 54 Q-42 63 -62 35Z',A,4.4)
+            self.p('M-62 18 Q-39 31 -19 21 Q1 33 22 20 Q47 30 63 18 V35 Q37 67 0 54 Q-43 65 -62 35Z',W,3.3)
+            self.line('M-44 -17 Q-51 6 -42 33 M43 -16 Q54 9 43 32',D,3.6)
+            self.line('M-36 -29 Q-29 -38 -22 -39 M-36 -14 L-38 -1',W,5.2)
+            self.tree(0,-3,.54)
+            for x,y in [(-36,14),(-18,-27),(27,-17),(37,2),(11,-36)]:
                 self.ball(x,y,4,W,1)
-            self.p('M-53 32 H52 L73 73 H-71Z',B,4.4)
-            self.line('M-54 58 H54',Y,7)
-            self.bow(0,46,.89)
+            self.p('M-29 -48 Q-37 -58 -20 -62 Q-26 -71 -6 -71 L5 -83 Q24 -78 19 -64 Q43 -60 29 -48 Q1 -36 -29 -48Z',W,3.6)
+            self.line('M-20 -62 Q-6 -58 18 -64',C,4)
+            self.ball(23,-63,13,R,3.5)
         elif n=='bells':
             self.bells(0,12,1.31)
             for x in [20,-20]:
@@ -646,19 +662,7 @@ class Bake:
         doc = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -150 300 300" '
                'width="900" height="900" stroke-linecap="round" stroke-linejoin="round">'
                '<defs>'+''.join(self.inks.values())+'</defs>'+''.join(self.lines)+'</svg>')
-        tile = Image.open(BytesIO(cairosvg.svg2png(bytestring=doc.encode()))).convert('RGBA')
-        tile = tile.crop(tile.getbbox())
-        tile.thumbnail((438,438), Image.Resampling.LANCZOS)
-        print_layer = Image.new('RGBA',(480,480))
-        print_layer.paste(tile,((480-tile.width)//2,(480-tile.height)//2))
-        # Offset the outside edge of the ink for the white paper stock.
-        silhouette = print_layer.getchannel('A').point(lambda v: 255 if v>90 else 0)
-        rim = silhouette.filter(ImageFilter.MaxFilter(19)).filter(ImageFilter.GaussianBlur(3))
-        paper = Image.new('RGBA',print_layer.size,'white')
-        paper.putalpha(rim.point(lambda v: min(255,8*v)))
-        paper.alpha_composite(print_layer)
-        paper.resize((160,160), Image.Resampling.LANCZOS).save(
-            OUT/f'item-christmas_{self.name}_{kind}.webp', lossless=True, method=5)
+        item_icon(doc).save(OUT / f'item-christmas_{self.name}_{kind}.webp', lossless=True, method=5)
 
 
 if __name__ == '__main__':

@@ -3,7 +3,7 @@ from pathlib import Path
 from runpy import run_path
 from types import SimpleNamespace
 
-# Share the metal and enamel swatches, drawing tools and die cutter. The
+# Share the metal and enamel swatches, drawing tools and icon exporter. The
 # Christmas settings, chains and centres are drawn here in local coordinates.
 bench = SimpleNamespace(**run_path(str(Path(__file__).with_name('lantern-jewels.py'))))
 cut, wire, lens, turn, both = bench.cut, bench.wire, bench.lens, bench.turn, bench.both
@@ -34,14 +34,28 @@ def crystal(x, y, size, angle=0, colour=light):
     return turn(''.join(turn(arm, i*60) for i in range(6)), angle, x, y, size)
 
 
-def ring(shape, field, metal, enamel, tilt, scale, seat):
+def ring(shape, field, metal, enamel, tilt, scale, seat, setting='holly'):
     # A broad oval with a recessed inner bevel and a burnished lower rim.
     s = cut('M-73 17 C-73 -70 73 -70 73 17 C73 105 -73 105 -73 17Z '
             'M-49 16 C-49 74 49 74 49 16 C49 -25 -49 -25 -49 16Z', metal, 5)
     s += cut('M-49 16 C-53 -43 53 -43 49 16 C37 -18 -37 -18 -49 16Z', 'night', 2.8)
     s += wire('M-69 12 C-67 99 67 99 69 12', 2, '#672d58')
     s += gleam('M-64 19 Q-60 43 -44 52 M-35 59 L-25 63 M49 45 L57 34', 4)
-    if field:
+    if field and setting == 'frost':
+        s = bench.faceted_band(metal, enamel)
+        s += both(cut('M46 13 L56 -17 66 -6 83 -23 78 7 89 1 72 28 63 19 55 33Z', 'opal', 3.5)
+                  + stone(65, 7, enamel, .85, 21))
+        s += lens(0, 66, 17, 16, 'night') + crystal(0, 66, .72)
+    elif field and setting == 'wings':
+        s += both(cut('M46 23 Q48 -7 91 -29 L84 -6 92 -10 81 13 88 9 Q76 36 53 36Z', enamel, 4)
+                  + wire('M55 23 L76 -6 M61 26 L75 13', 3.2, light) + bead(55, 27, 7, metal))
+        s += both(stone(18, 67, enamel, .74, 66)) + star(0, 69, 14, 'lemon')
+    elif field and setting == 'chimes':
+        s = bench.faceted_band(metal, enamel)
+        chime = bench.cable('M62 -12 Q87 -5 78 20', metal, 5)
+        chime += bead(78, 26, 14, 'gold') + wire('M65 25 Q78 29 91 25 M78 33 V40', 3)
+        s += both(chime + stone(57, -4, enamel, .94)) + bow(0, 66, .67, 0, enamel)
+    elif field:
         s += both(cut('M35 1 Q57 -37 83 -26 L75 -7 88 6 69 33 47 20Z', metal, 4)
                   + sprig(54, 15, 29, .98, enamel) + bead(66, 18, 7, 'red'))
         s += cut('M-40 55 Q0 67 40 55 L28 76 13 73 0 88 -13 73 -28 76Z', metal)
@@ -54,8 +68,26 @@ def ring(shape, field, metal, enamel, tilt, scale, seat):
     return turn(s + turn(shape, -tilt*.48, seat, -34, scale), tilt)
 
 
-def amulet(shape, field, metal, enamel, tilt, scale, seat):
-    if field:
+def amulet(shape, field, metal, enamel, tilt, scale, seat, setting='holly'):
+    if field and setting == 'icicles':
+        strand = bench.cable('M0 -31 L75 -82', metal, 9)
+        strand += stone(34, -54, 'opal', .96, 34)
+        strand += bead(63, -74, 12, enamel) + crystal(63, -74, .5)
+        strand += wire('M63 -62 V-45', 4) + stone(63, -39, 'aqua', .94)
+    elif field and setting == 'ribbon':
+        strand = cut('M0 -45 Q40 -61 72 -91 L85 -68 Q55 -36 0 -26Z', enamel, 4)
+        strand += wire('M16 -41 L23 -37 M39 -60 L50 -48 M63 -78 L74 -63', 7, light)
+        strand += stone(34, -46, metal, .94, 28) + bead(79, -79, 8, metal)
+    elif field and setting == 'chimes':
+        strand = bench.cable('M0 -37 Q48 -88 81 -76', metal, 10)
+        strand += bead(36, -64, 9, enamel) + bead(77, -77, 8, enamel)
+        strand += bench.cable('M65 -74 V-51', metal, 5) + bead(65, -42, 14, 'gold')
+        strand += wire('M53 -43 Q65 -39 77 -43 M59 -35 H71 M65 -35 V-29', 2.7)
+    elif field and setting == 'stars':
+        strand = bench.cable('M0 -36 Q46 -38 77 -83', metal, 8)
+        strand += star(37, -48, 14, 'lemon') + star(76, -80, 15, enamel, 4)
+        strand += stone(59, -61, 'opal', .72, 36) + spark(35, -51, .55)
+    elif field:
         strand = bench.cable('M0 -31 Q67 -18 74 -83', metal, 10)
         strand += sprig(48, -42, 59, 1, enamel) + sprig(28, -34, 14, .86, 'mint')
         strand += bead(49, -39, 8, 'red') + bead(59, -44, 7, 'red')
@@ -405,33 +437,34 @@ def christmas_star(field):
 
 # Metal, enamel, setting angle, size and seat. The seat adjusts the centre
 # laterally on the shank, or vertically under the necklace's suspension loop.
+# The optional last value chooses a fieldwork setting instead of the holly.
 RINGS = {
     santa: ('gold', 'green', -13, 1.11, -4),
-    elf: ('rose', 'red', 14, 1.09, -2),
+    elf: ('rose', 'red', 14, 1.09, -2, 'chimes'),
     gingerbread: ('gold', 'red', -14, 1.03, 0),
-    nutcracker: ('gold', 'blue', 11, 1.12, -1),
+    nutcracker: ('gold', 'blue', 11, 1.12, -1, 'wings'),
     bauble: ('silver', 'green', 18, 1.12, 1),
-    robin: ('rose', 'mint', -14, 1.12, 3),
+    robin: ('rose', 'mint', -14, 1.12, 3, 'wings'),
     pudding: ('gold', 'green', 8, 1.1, 0),
     poinsettia: ('gold', 'green', -19, 1.08, 0),
-    penguin: ('silver', 'aqua', 13, 1.09, 0),
-    choir: ('rose', 'blue', -11, 1.01, 1),
-    polar: ('silver', 'blue', 15, 1.14, 1),
-    bells: ('gold', 'red', -13, 1.15, 0),
+    penguin: ('silver', 'aqua', 13, 1.09, 0, 'frost'),
+    choir: ('rose', 'blue', -11, 1.01, 1, 'wings'),
+    polar: ('silver', 'blue', 15, 1.14, 1, 'frost'),
+    bells: ('gold', 'red', -13, 1.15, 0, 'chimes'),
 }
 AMULETS = {
-    reindeer: ('gold', 'green', -5, 1.3, 20),
-    snowman: ('silver', 'blue', 5, 1.32, 19),
-    peppermint: ('gold', 'red', -9, 1.31, 19),
+    reindeer: ('gold', 'green', -5, 1.3, 20, 'chimes'),
+    snowman: ('silver', 'blue', 5, 1.32, 19, 'icicles'),
+    peppermint: ('gold', 'red', -9, 1.31, 19, 'ribbon'),
     holly: ('rose', 'green', 7, 1.37, 23),
-    sleigh: ('gold', 'red', -9, 1.33, 24),
-    snowflake: ('silver', 'aqua', 6, 1.37, 14),
-    cracker: ('gold', 'green', -22, 1.37, 14),
-    carousel: ('rose', 'pink', 6, 1.3, 18),
-    post: ('gold', 'green', 4, 1.33, 20),
+    sleigh: ('gold', 'red', -9, 1.33, 24, 'chimes'),
+    snowflake: ('silver', 'aqua', 6, 1.37, 14, 'icicles'),
+    cracker: ('gold', 'green', -22, 1.37, 14, 'stars'),
+    carousel: ('rose', 'pink', 6, 1.3, 18, 'ribbon'),
+    post: ('gold', 'green', 4, 1.33, 20, 'ribbon'),
     evergreen: ('gold', 'red', -5, 1.37, 16),
-    globe: ('silver', 'blue', 4, 1.36, 19),
-    christmas_star: ('gold', 'blue', 0, 1.29, 15),
+    globe: ('silver', 'blue', 4, 1.36, 19, 'icicles'),
+    christmas_star: ('gold', 'blue', 0, 1.29, 15, 'stars'),
 }
 
 
