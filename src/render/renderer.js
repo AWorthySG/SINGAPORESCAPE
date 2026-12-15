@@ -86,7 +86,7 @@ import { actorLight } from './actorlight.js';
 import { drawShadowVolley } from './shadowVolley.js';
 import { dropArc, dropFx, spawnFx, pickupFx } from './combatfx.js';
 import { applySquash, splatMotion, drawCritBurst, drawMissPuff, drawLootGlow, drawCoinGlint, motionOK } from './juice.js';
-import { spawnPose, deathPose, windupAge, lionTell, worldCreatureScale, creatureRise, creatureFoot, creatureBarY } from './creatureanim.js';
+import { spawnPose, deathPose, windupAge, lionTell, worldCreatureScale, creatureRise, creatureFoot, creatureBarY, HURT_MS } from './creatureanim.js';
 import { smooth, seg, arc as arcUp, turnFacing, turnWidth } from './motionkit.js';
 import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
@@ -99,7 +99,7 @@ import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';  
 import { drawClassField, drawConcealedFeet } from './classFieldFx.js';
 import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a ball
 import { drawProfessionShot, trackProfessionShotTarget } from './professionShots.js';
-import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, spellPose } from './fxdepth.js';
+import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, shotContactMs, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, PILL_ROW, textStamp, drawStamp, stampWidth, stampRes, stampLook, STAMP_LOOKS } from './namepill.js';
 import { wayfindingSign } from './wayfindingArt.js';
@@ -130,6 +130,32 @@ const PERFORMANCE_GROUND_SCALE = .72;
 const FULL_GROUND_HOLD_MS = 1800;
 const PAINTED_COMBAT_EFFECTS = new Set([...HELD_FX, 'classAttack', 'classfx', 'blast', 'ring', 'lootfly', 'projectile', 'shadowVolley']);
 const BALLISTIC_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken']);
+
+// The hero is painted on a single depth row, even when the hand reaches
+// well above its feet. Undo that row's transform (including device scale)
+// once at release. Moving the hero or the camera cannot drag a shot along.
+export function releaseHeroShots(hands, matrix, ox, oy, row) {
+  for (const shot of hands.shots) {
+    const hand = hands[shot.shotHand];
+    const target = shot.target;
+    if (target?.alive !== false && target?.hp > 0 && target.renderCenter) {
+      const point = target.renderCenter();
+      shot.ex = point.x;
+      shot.ey = point.y - 8 + (shot.targetOffsetY || 0);
+    }
+    if (!matrix?.a || !matrix.d || hand.serial !== shot._launchSerial) continue;
+    const dx = shot.ex - shot.x, dy = shot.ey - shot.y;
+    shot.x = ox + (hand.x - matrix.e) / matrix.a;
+    shot.y = oy + (hand.y - matrix.f) / matrix.d;
+    shot._launchRow = row;
+    // A long item can already overlap an adjacent enemy. Keep the flash
+    // and impact without sending a short tracer backwards into the hand.
+    if (shot.kind === 'bullet' && dx * (shot.ex - shot.x) + dy * (shot.ey - shot.y) <= 0) {
+      shot._pointBlank = true;
+    }
+  }
+  hands.shots.length = 0;
+}
 
 function effectCenter(entity, point) {
   if (entity.renderCenter) return entity.renderCenter(point);
@@ -1139,6 +1165,11 @@ export class Renderer {
     if (this._rodTip) this._rodTip.x = undefined;
     if (this._professionHand) this._professionHand.serial = undefined;
     if (this._shadowHands) this._shadowHands.main.serial = this._shadowHands.off.serial = undefined;
+    if (this._shotHands) {
+      const { main, off, shots } = this._shotHands;
+      main.serial = off.serial = main.want = off.want = 0;
+      shots.length = 0;
+    }
     if (dive) {
       // Keep the whole dive in the reef's depth order, without the standing
       // hero's equipment effects, land shadow or reflection on the shore.
@@ -1192,14 +1223,16 @@ export class Renderer {
           shadowHands.y = c.y - 2 + off.y;
           shadowHands.face = face;
         }
+        const shotHands = this._shotHands?.shots.length ? this._shotHands : null;
         drawPlayer(ctx, cx + off.x, cy - 2 + off.y, {
           ...heroSprite, light: characterLight, low: game.lowFx, sprites, shadowClone,
-          shadowHands, shadowCast: game.shadowCast, shadowThrow: game.shadowThrow, shadowTime: game.playMs,
+          shotHands, shadowHands, shadowCast: game.shadowCast, shadowThrow: game.shadowThrow, shadowTime: game.playMs,
           rodTip: castLine ? (this._rodTip ||= {}) : null,
           professionHand: professionHand ? (this._professionHand ||= {}) : null,
           finish: { time: timeMs, still: trim || calm },
           prayerActive: !concealed && !!game.burstActive?.(),
         });
+        if (shotHands) releaseHeroShots(shotHands, ctx.getTransform?.(), ox, oy, c.y + 12);
         if (concealed) return;
         if (game.islandLife?.scarf) drawIslandScarf(ctx, game.islandLife.scarf, cx + off.x, cy + off.y - 6, faceX);
         if (heroSprite.hurt > 0 && !calm) this._hurtFlash(cx + off.x, cy - 2 + off.y, 1, heroSprite.hurt);
@@ -1209,9 +1242,8 @@ export class Renderer {
     { const pet = petDrawable(game, main, ox, oy, vw, vh, timeMs); if (pet) drawables.push(pet); }   // your pet (petsprite.js)
     const baby = babyDrawable(game, main, ox, oy, timeMs, calm);
     if (baby) drawables.push(baby);
-    this._holdForStrike(timeMs);
-    // A melee blow's impact waits for the weapon to land, like its hitsplat.
-    { const clk = strikeClock(game); game.cfx.armFresh(clk && timeMs - clk.blowAt < 60 ? clk.firstHitAt - timeMs : this._foeWait); }
+    const effectDt = game.hitStop > 0 ? fdt * .12 : fdt;
+    this._holdForStrike(timeMs, effectDt);
     this.amb.drawGround(ctx, visObjs, ox, oy, timeMs, !!ground);   // flock shadows, cats, town birds (ambient.js)
     this.air.drawShotShadows(ctx, game, ox, oy, timeMs, worldSun, spellPose, vw, vh);   // shadows under arrows and thrown spells
     if (ground) {
@@ -1264,7 +1296,7 @@ export class Renderer {
     this.motes.drawLow(ctx, ox, oy, pj);          // blown sand and sea spray, under it too
     if (!trim && !calm) this.air.drawShimmer(ctx, game, ox, oy, timeMs, heatShimmer(dayPhase, wx, game.currentZoneName), pj);
     // Age the impacts once before sampling their lights and drawing them.
-    game.cfx.update(game.hitStop > 0 ? fdt * 0.12 : fdt);
+    game.cfx.update(effectDt);
     // The light pass (lighting.js) paints the grade and the night's darkness
     // with lamps, fires and spells cut out. The simple grade uses the same
     // palette in low graphics and when there is no light buffer.
@@ -1747,16 +1779,49 @@ export class Renderer {
   // foe's flash) the moment the swing starts, but the hero's clip winds up
   // first and lands the weapon later (heroanim.js strikeClock). So the
   // feedback born with a blow waits, unaged, for that blow's strike: the
-  // first hitsplat for the main hand's, the second for the off hand's.
+  // two hands have their own markers, even if their numbers have merged.
   // Effects and particles are throwaway, so the wait is noted on them.
-  _holdForStrike(now) {
+  _holdForStrike(now, effectDt = 0) {
     const game = this.game;
     this._now = now;
     const clock = strikeClock(game);
-    if (clock && clock.blowAt !== this._blowSeen) { this._blowSeen = clock.blowAt; this._splatN = 0; this._slashN = 0; }
+    if (clock && clock.blowAt !== this._blowSeen) { this._blowSeen = clock.blowAt; this._splatN = 0; }
     // Only what appears with the blow itself (the game deals it as the swing starts).
     const fresh = !!clock && now - clock.blowAt < 60;
     const hits = clock && clock.hitTimes, last = hits ? hits.length - 1 : 0;
+    // Freeze each contact once. A fast follow-up can share the pose, but a
+    // release marker it has already passed starts that shot's flight now.
+    const strikeAt = (strike) => {
+      if (strike.at != null) return strike.at;
+      const { shot, target, serial, hand } = strike;
+      let at = now;
+      if (shot) {
+        // A dying foe must still show its number before it disappears.
+        if (target.alive && target.hp > 0 && shot.life > 0) {
+          const release = shot._showAt ?? projectileRelease(game, shot)?.time;
+          if (release != null) at = Math.max(now, release) + shotContactMs(shot);
+        }
+      } else if (clock && serial >= clock.blowFrom && serial <= clock.attackSerial) {
+        at = Math.max(now, hits[hand === 'off' ? 1 : 0] ?? clock.firstHitAt);
+      }
+      const hurt = target._hurtStrike;
+      if (strike.landed && hurt?.serial === serial) {
+        hurt.pending = false;
+        // Keep the imminent reaction when more throws are already in
+        // flight. The second hand can lead, so compare the actual times.
+        if (hurt.next != null && now >= hurt.at + HURT_MS) {
+          hurt.at = hurt.next;
+          hurt.next = null;
+        }
+        if (hurt.at == null || now >= hurt.at + HURT_MS) {
+          hurt.at = at;
+          hurt.next = null;
+        } else if (at < hurt.at) hurt.at = at;
+        else if (at >= hurt.at + HURT_MS) hurt.next = Math.min(hurt.next ?? Infinity, at);
+      }
+      strike.at = at;
+      return at;
+    };
     // A foe's blow on you likewise: your number and sparks, born with its
     // swing, wait for the swing to land (Character.strikeWait, motionkit.js).
     const pl = game.player, foeAt = pl.strikeFresh && pl.strikeWait > 0 ? now + pl.strikeWait : 0;
@@ -1764,6 +1829,32 @@ export class Renderer {
     this._foeWait = foeAt ? foeAt - now : 0;
     for (const e of game.effects) {
       if (e.instant) continue;
+      // The first contact raises the label. Each later contact gives the
+      // existing number its own pulse, even if the far hand fired first.
+      const strikes = e._strikes;
+      if (strikes?.length) {
+        if (e._showAt === undefined || e.bumps !== e._bumpSeen) {
+          for (const part of strikes) part.at = strikeAt(part.strike);
+          strikes.sort((a, b) => a.at - b.at);
+          e._showAt = Math.min(e._showAt ?? Infinity, strikes[0].at);
+          e._life0 ??= e.life;
+          e._bumpSeen = e.bumps;
+        }
+        // A kill or a crowded fan retiring the label early must still
+        // show the total. Melee kills keep their initial contact marker.
+        const dead = e.entity.alive === false || e.entity.hp <= 0;
+        const finish = e.life <= 120 || (dead && (strikes[0].strike.shot || e._showAt <= now));
+        if (finish) e._showAt = Math.min(e._showAt, now);
+        while (strikes.length && (finish || strikes[0].at <= now)) {
+          const { at } = strikes.shift();
+          if (at > e._showAt) e._bumpAt = Math.min(now, at);
+        }
+        e._heldDmg = e._heldHits = 0;
+        for (const part of strikes) {
+          e._heldDmg += part.dmg;
+          e._heldHits += part.hits;
+        }
+      }
       if (e._showAt === undefined) {
         e._showAt = 0;
         const shot = (e.type === 'projectile' || e.type === 'shadowVolley') && projectileRelease(game, e);
@@ -1778,8 +1869,13 @@ export class Renderer {
           e._showAt = shot.time + (e.shotDelay || 0);
           e._life0 = e.maxLife;
           e._launchSerial = shot.serial;
-        } else if (fresh && (e.type === 'hitsplat' ? e.entity !== game.player : HELD_FX.has(e.type))) {
-          const n = e.type === 'hitsplat' ? this._splatN++ : e.type === 'slash' ? this._slashN++ : 0;
+        } else if (e.type === 'slash' && e.strike) {
+          e._showAt = strikeAt(e.strike);
+          e._life0 = e.life;
+        } else if (fresh && (e.type === 'hitsplat'
+          ? !clock.blowOffhand && e.entity === clock.blowAim?.target && !e.secondary && !e.text
+          : HELD_FX.has(e.type) && (e.type !== 'slash' || !clock.blowOffhand))) {
+          const n = e.type === 'hitsplat' ? this._splatN++ : 0;
           e._showAt = hits[Math.min(n, last)];
           e._life0 = e.life;
         } else if (foeAt && e.entity === pl) { e._showAt = foeAt; e._life0 = e.life; }
@@ -1788,29 +1884,60 @@ export class Renderer {
       else if ((e._launchSerial || (e.type === 'classAttack' && e._life0)) && !e._launched) {
         e._launched = true;
         e.life = e._life0;
+        if (e.type === 'projectile' && e.fromCaster) this._queueShotHand?.(e);
       }
       // A blow folded into a number already up (game.js addHitsplat) pops it
       // again on its own strike: otherwise the swing showed no number of its
       // own, which read as a miss.
       if (e.bumps !== e._bumpSeen) {
         e._bumpSeen = e.bumps;
-        e._bumpAt = fresh && e.type === 'hitsplat' && e.entity !== game.player ? hits[0] : foeAt && e.entity === pl ? foeAt : now;
+        e._bumpAt = fresh && !clock.blowOffhand && e.type === 'hitsplat' && e.entity === clock.blowAim?.target
+          ? hits[0] : foeAt && e.entity === pl ? foeAt : now;
       }
     }
     for (const p of game.particles) {
       if (p._showAt === undefined) {
-        p._showAt = fresh ? clock.firstHitAt : foeAt;
+        p._showAt = p.strike ? strikeAt(p.strike) : fresh && !clock.blowOffhand ? clock.firstHitAt : foeAt;
+        if (p.strike) p.strike = null;
         if (p._showAt) { p._life0 = p.life; p._x0 = p.x; p._y0 = p.y; p._vy0 = p.vy; }
       }
       if (p._showAt > now) { p.life = p._life0; p.x = p._x0; p.y = p._y0; p.vy = p._vy0; }
     }
+    game.cfx?.armFresh?.(fresh && !clock.blowOffhand ? clock.firstHitAt - now : this._foeWait,
+      (strike) => strikeAt(strike) - now, effectDt);
   }
   /** A foe's hit flash, held back to the strike of the blow that dealt it. */
   _heldHurt(n, now) {
+    const hit = n._hurtStrike;
+    if (hit) {
+      // If all effects were dropped, the original flinch timer still
+      // bounds the wait for the first contact.
+      if (hit.next != null && now >= hit.at + HURT_MS) {
+        hit.at = hit.next;
+        hit.next = null;
+      }
+      if (hit.at != null) {
+        if (now < hit.at) return 0;
+        if (now < hit.at + HURT_MS) return HURT_MS - (now - hit.at);
+      }
+      if (hit.pending && n.hurt > 0) return 0;
+      n._hurtStrike = null;
+    }
     const clock = n.hurt > 0 ? strikeClock(this.game) : null;
-    if (clock?.blowAim?.target !== n) return n.hurt;
+    if (clock?.blowAim?.target !== n || clock.blowOffhand) return n.hurt;
     const t = clock.firstHitAt;
-    return now < t ? 0 : Math.min(200, n.hurt + (t - clock.blowAt));
+    return now < t ? 0 : Math.min(HURT_MS, n.hurt + (t - clock.blowAt));
+  }
+
+  // Called on the first visible frame only, before the actor queue paints.
+  // All arrows in a fan use the same hand and keep their own destinations.
+  _queueShotHand(e) {
+    // Censers and ground-targeted spells already have their own origins.
+    const bolt = e.kind === 'bolt' && !e.censer && e.el !== 'judgement' && e.el !== 'sanctuary';
+    if (!e.fromCaster || (!bolt && !BALLISTIC_SHOTS.has(e.kind)) || !e.shotHand) return;
+    const hands = this._shotHands ||= { main: {}, off: {}, shots: [] };
+    hands[e.shotHand].want = e._launchSerial;
+    hands.shots.push(e);
   }
 
   _drawProjectiles(ox, oy, calm = !motionOK(this.game)) {
@@ -1821,7 +1948,7 @@ export class Renderer {
       const type = e.type;
       // Hitsplats, ground effects and other passes share this list. Only the
       // effects painted here need a projection and a class accent.
-      if (!PAINTED_COMBAT_EFFECTS.has(type) || e._showAt > this._now) continue;
+      if (!PAINTED_COMBAT_EFFECTS.has(type) || e._showAt > this._now || e._pointBlank) continue;
       if (type === 'blast') {
         if (accents && e.primary !== false) drawBossBlastSparks(ctx, e, ox, oy, pj, calm);
         continue;
@@ -2145,6 +2272,10 @@ export class Renderer {
     if (e.entity?.renderCenter && e.type !== 'projectile') return e.entity.renderCenter(this._effectPoint ||= {}).y + 12 - oy;
     if (e.ey !== undefined && e.y !== undefined) {
       const t = e.type === 'lash' ? 0.5 : e.type === 'projectile' ? shotFlightProgress(e) : fxProgress(e);
+      if (e._launchRow !== undefined) {
+        const endRow = e.ey + 20 - (e.targetOffsetY || 0);
+        return e._launchRow + (endRow - e._launchRow) * t - oy;
+      }
       return e.y + (e.ey - e.y) * t - oy;
     }
     return e.y !== undefined ? e.y - oy : pj.fcy;
@@ -3593,7 +3724,7 @@ export class Renderer {
         // Critical hit: just a red number, a touch smaller for x2 and a touch bigger for x4 (a mega crit).
         const mega = e.critX >= 4;
         // Kept small (they used to dwarf the fight): a touch bigger than a plain hit, x4 a touch more.
-        const label = splatNum(e.dmg);
+        const label = splatNum(e.dmg - (e._heldDmg || 0));
         drawCritBurst(ctx, (mega ? 19 : 16) + label.length * 1.2, age * 0.0016, mega);   // a sticker star-burst behind it
         const st = textStamp(mega ? STAMP_LOOKS.megaCrit : STAMP_LOOKS.crit, label, res);
         drawStamp(ctx, st);
@@ -3601,7 +3732,7 @@ export class Renderer {
         continue;
       }
       // Splat body: gold for a max hit, red for a hit, blue for a block/miss.
-      const st = textStamp(e.crit ? STAMP_LOOKS.splatCrit : STAMP_LOOKS.splat, splatNum(e.dmg), res,
+      const st = textStamp(e.crit ? STAMP_LOOKS.splatCrit : STAMP_LOOKS.splat, splatNum(e.dmg - (e._heldDmg || 0)), res,
         e.tint && hit ? e.tint : e.crit ? '#f2c029' : hit ? '#c81e1e' : '#39557d');
       drawStamp(ctx, st);
       const nw = stampWidth(ctx, st);
@@ -3625,7 +3756,7 @@ export class Renderer {
    *  navy "×N" badge just right of `edge`, its middle `dy` below the number's.
    *  The badge is a cached pill (namepill.js), so it costs one drawImage. */
   _hitBadge(e, edge, dy) {
-    const n = Math.round(e.hits || 1);
+    const n = Math.round((e.hits || 1) - (e._heldHits || 0));
     if (n < 2) return;
     const { ctx } = this;
     const pill = namePill(ctx, `×${n >= 1000 ? splatNum(n) : n}`, 'hits', this._pillRes || pillRes(this.game.camera));

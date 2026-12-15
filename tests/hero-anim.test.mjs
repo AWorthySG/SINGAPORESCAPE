@@ -11,7 +11,7 @@ import { FLETCH } from '../src/data/trades.js';
 import {
   HERO_CLIPS, HERO_CHANNELS, SKILL_ACTION_TYPES, WEAPON_CLIP, DUAL_CLIPS, actionClipId, actionPropId, weaponClipId,
   sampleHeroClip, heroAnimFrame, blendHeroFrame, CLIP_BLEND_MS, FISHING, attachFishing, drawFishingGear, blowMs, strikeClock,
-  drawHeroArm, drawPictureTool, kiteHand, armInFront, propPoint, projectileRelease,
+  drawHeroArm, drawPictureTool, drawWeaponTrail, kiteHand, armInFront, propPoint, projectileRelease,
 } from '../src/render/heroanim.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { EventBus } from '../src/core/events.js';
@@ -577,6 +577,44 @@ test('every dual clip strikes with both hands, the off hand landing second', () 
   }
   // Claws are a pair too: the back paw has its own strike in the flurry.
   assert.ok(peakAt('flurry', 'strike2').best > 0.9 && peakAt('flurry', 'strike').best > 0.9);
+});
+
+test('melee sparks meet the striking hand’s trail on each contact frame', () => {
+  const marks = (id, u, opts) => {
+    const ctx = stubCtx(), sparks = [], tips = [];
+    let path = [];
+    ctx.beginPath = () => { path = []; };
+    ctx.lineTo = (x, y) => path.push([x, y]);
+    ctx.arc = (x, y, r, start, end) => {
+      for (const a of [start, end]) tips.push([x + r * Math.cos(a), y + r * Math.sin(a)]);
+    };
+    ctx.stroke = () => { if (path.length < 8) tips.push(...path); };
+    ctx.fill = () => {
+      // The bottom and right points give the star's centre at any size.
+      if (path.length === 8) sparks.push([path[2][0], path[0][1]]);
+    };
+    drawWeaponTrail(ctx, sampleHeroClip(id, u, opts));
+    return { sparks, tips };
+  };
+  for (const id of ['slash', 'thrust', 'stab_dual', 'scim_dual', 'parang_dual_b', 'rip_dual', 'fist_dual', 'punch', 'flurry']) {
+    let previous;
+    for (const hit of HERO_CLIPS[id].hits) {
+      const { sparks, tips } = marks(id, hit);
+      assert.equal(sparks.length, 1, id);
+      const [x, y] = sparks[0];
+      assert.ok(tips.some(([tx, ty]) => Math.hypot(x - tx, y - ty) < 1e-6), id);
+      assert.notDeepEqual(sparks[0], previous, id);
+      assert.equal(marks(id, hit - .005).sparks.length, 0, id);
+      previous = sparks[0];
+    }
+  }
+  assert.deepEqual(marks('smash', HERO_CLIPS.smash.hits[0]).sparks, [HERO_CLIPS.smash.trail.spark]);
+  const [cut, jab] = HERO_CLIPS.cross_dual.hits;
+  const first = marks('cross_dual', cut).sparks;
+  assert.equal(first.length, 1);
+  assert.deepEqual(marks('cross_dual', jab).sparks, [...first, [42, -7]]);
+  assert.equal(marks('cross_dual', jab, { calm: true }).sparks.length, 1);
+  assert.deepEqual(marks('cross_dual', jab, { low: true }), { sparks: [], tips: [] });
 });
 
 test('a dual wielder alternates clips from one attack to the next', () => {

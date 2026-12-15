@@ -1344,7 +1344,7 @@ Object.assign(CLIPS, {
   // Bare fists: a jab, then a cross from the other hand.
   punch: dualClip([blow(0.1, 0.3, 0.38, 0.6, { wind: 0.3, swing: 0.7, reach: 5, over: 0.06 })], [blow(0.36, 0.58, 0.66, 0.92, { wind: 0.3, swing: 1.0, reach: 6, over: 0.1 })],
     { ...lunges([0.38, 0.66], { push: 3, lean: 0.1 }), impact: impacts(0.38, 0.66) },
-    { trail: { kind: 'line', x0: 16, x1: 34, y: -12 }, trail2: null }),
+    { trail: { kind: 'line', x0: 16, x1: 34, y: -12 }, trail2: { kind: 'line', x0: 12, x1: 36, y: -6 } }),
 });
 for (const clip of Object.values(CLIPS)) {
   clip.dur ??= 0;
@@ -1642,12 +1642,12 @@ function heroLook(p, st, frame, now) {
   if (frame.calm) st.turnMs = 0;
   else if (st.lookX != null && st.lookX !== faceX) {
     const remaining = st.turnMs ? Math.max(0, 1 - (now - st.turnAt) / st.turnMs) : 0;
-    const release = st.firstHitAt - st.blowAt;
-    st.turnMs = aim ? Math.max(36, Math.min(TURN_MS, release * 1.25)) : TURN_MS;
+    st.turnMs = aim ? Math.min(TURN_MS, frame.turnMs) : TURN_MS;
     st.turnAt = now - remaining * st.turnMs;
   }
   st.lookX = faceX;
-  return { facing: aim?.facing ?? p.facing, faceX, turn: st.turnMs ? Math.max(0, 1 - (now - st.turnAt) / st.turnMs) : 0 };
+  return { facing: aim?.facing ?? p.facing, faceX, elevation: aim?.elevation ?? 0,
+    turn: st.turnMs ? Math.max(0, 1 - (now - st.turnAt) / st.turnMs) : 0 };
 }
 
 /** Listen once per game for the beats the clips react to. */
@@ -1757,15 +1757,20 @@ export function heroAnimFrame(game, now) {
     // Finish both contacts when still facing the same way with the same gear.
     const finishPose = dual || type === 'claws' || jobClass === 'paladin';
     const sameStrike = st.blowAt >= 0 && !st.leftBlow && (finishPose || st.blowAim.target === aim.target) && st.blowAim.faceX === aim.faceX
+      && st.blowAim.facing?.dy === aim.facing?.dy && (!st.blowAim.mainOnly || aim.mainOnly)
       && st.blowWeapon === type && st.blowOffhand === held.offhand
       && (finishPose || !p.swingAbility || st.blowAbility === p.swingAbility);
     const contact = Math.max(st.firstHitAt, ...st.hitTimes);
     if (!sameStrike || now >= contact + Math.min(CONTACT_SETTLE_MS, st.blowMs * 0.2)) {
       const variant = st.swings++;
-      const clip = PROFESSION_ATTACK_CLIPS[type]?.[p.swingAbility] || weaponClipId(type, dual, variant);
+      const clip = PROFESSION_ATTACK_CLIPS[type]?.[p.swingAbility] || weaponClipId(type, dual && !aim.mainOnly, variant);
       startBlow(game, st, clip, now, serial, aim);
       st.blowWeapon = type;
       st.blowOffhand = held.offhand;
+      st.blowAbility = p.swingAbility;
+    } else if (p.swingAbility && !st.blowAbility) {
+      // Keep both hand markers when a skill follows a basic attack in
+      // quick succession, but let the skill shape the remaining pose.
       st.blowAbility = p.swingAbility;
     }
   }
@@ -1803,6 +1808,7 @@ export function heroAnimFrame(game, now) {
     // Even a very fast shot shows its own contact pose instead of carrying
     // the preceding swing's recovery across the release.
     frame.entryBlend = Math.min(COMBAT_BLEND_MS, (st.firstHitAt - st.blowAt) * .7);
+    frame.turnMs = Math.max(32, (st.firstHitAt - st.blowAt) * .9);
     frame.attackSerial = st.blowSerial;
     st.one = null;
   } else if (crossing) {
@@ -2321,27 +2327,56 @@ export function drawPictureTool(c, anim, grip = null) {
  *  and a small spark where the blow lands. A few strokes at most; none in low graphics. */
 export function drawWeaponTrail(c, anim, accent = classAccent(anim?.jobClass)) {
   if (!anim || anim.low) return;
-  const ch = anim.ch || {};
-  // A painted arm draws its own smear along the tip's path (heroAnimArt.js);
-  // these fixed swooshes stand in for the turning rig arms (and keep the dust).
-  const hit = trail(c, anim.trail, ch.trail, anim.dust, anim.smeared, accent);
-  trail(c, anim.trail2, ch.trail2, false, anim.smeared2, accent);
-  // The impact spark: a little four-point star at the end of the main swoosh
-  // (a painted arm puts its own at the weapon's tip).
-  const k = ch.impact;
-  if (hit && k > 0.05 && !anim.sparked) {
-    drawHeroStrikeSpark(c, hit[0], hit[1], 2 + k * 5, k, false, accent);
+  trail(c, anim, false, accent);
+  if (anim.trail2) trail(c, anim, true, accent);
+  // Painted arms already put a spark at the weapon tip. The mascot shares
+  // one impact channel, with the two hit times indexed by hand.
+  const k = anim.ch?.impact;
+  if (!(k > .05) || anim.sparked) return;
+  const main = anim.hits?.[0], off = anim.hits?.[1];
+  const paired = anim.trail2 && off != null;
+  const crossing = paired && Math.abs(main - off) < .05;
+  const r = 2 + k * 5;
+  // Crossing daggers share a pulse. Keep both tips visible when only a
+  // few milliseconds separate their contacts, even at a slow frame rate.
+  if (crossing && anim.u >= Math.max(main, off) && !anim.calm) {
+    trailSpark(c, anim.trail, r * .6, k, accent);
+    trailSpark(c, anim.trail2, r * .6, k, accent);
+  } else {
+    // Each pulse starts to rise just before contact. Never attribute the
+    // start of the next pulse to the hand that has already struck.
+    const far = paired && (crossing ? anim.u >= off : Math.abs(anim.u - off) < Math.abs(anim.u - main));
+    if (anim.u < (far ? off : main)) return;
+    trailSpark(c, far ? anim.trail2 : anim.trail, r, k, accent);
   }
 }
-/** One swoosh at t (0..1 through it). Returns where its blow lands, for the spark. */
-function trail(c, tr, t, dust, smeared, accent) {
-  if (!tr) return null;
-  // An arc's blow lands three-quarters of the way round (its tail is the follow-through).
-  const ha = tr.a0 + (tr.a1 - tr.a0) * 0.75;
-  // (A heavy head lands on the ground, ahead of where its swoosh ends: `spark`.)
-  const end = tr.spark ? tr.spark : tr.kind === 'arc' ? [tr.cx + Math.cos(ha) * tr.r, tr.cy + Math.sin(ha) * tr.r]
-    : tr.kind === 'line' ? [tr.x1, tr.y] : tr.kind === 'seg' ? [(tr.x0 + tr.x1) / 2, (tr.y0 + tr.y1) / 2] : [tr.x, tr.y];
-  if (!(t > 0.02 && t < 0.98) || (smeared && !dust)) return end;
+// Cuts have a short follow-through. Thrusts stop at full extension.
+const CUT_CONTACT = .75;
+function trailSpark(c, tr, r, k, accent) {
+  if (!tr) return;
+  let x = tr.x, y = tr.y;
+  if (tr.spark) [x, y] = tr.spark; // a heavy head strikes the ground
+  else if (tr.kind === 'arc') {
+    const a = tr.a0 + (tr.a1 - tr.a0) * CUT_CONTACT;
+    x = tr.cx + Math.cos(a) * tr.r;
+    y = tr.cy + Math.sin(a) * tr.r;
+  } else if (tr.kind === 'line') x = tr.x1;
+  else if (tr.kind === 'seg') {
+    x = tr.x0 + (tr.x1 - tr.x0) * CUT_CONTACT;
+    y = tr.y0 + (tr.y1 - tr.y0) * CUT_CONTACT;
+  }
+  drawHeroStrikeSpark(c, x, y, r, k, false, accent);
+}
+function trail(c, anim, off, accent) {
+  const channel = off ? 'trail2' : 'trail', tr = anim[channel], t = anim.ch?.[channel];
+  const smeared = off ? anim.smeared2 : anim.smeared, dust = !off && anim.dust;
+  if (!tr || !(t > .02 && t < .98) || (smeared && !dust)) return;
+  // The track controls fade and speed. Map its value on this hand's hit
+  // frame to the contact point, so the ribbon reaches the spark on time.
+  const hit = anim.hits?.[off ? 1 : 0], keys = CLIPS[anim.id]?.tracks[channel];
+  const at = hit != null && keys ? sampleTrack(keys, hit) : CUT_CONTACT;
+  const headAt = tr.kind === 'line' ? 1 : CUT_CONTACT;
+  const progress = t < at ? headAt * t / at : headAt + (1 - headAt) * (t - at) / (1 - at);
   const fade = Math.sin(t * Math.PI);
   c.save(); c.lineCap = 'round';
   const stroke = (col, w) => { c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
@@ -2355,7 +2390,7 @@ function trail(c, tr, t, dust, smeared, accent) {
   if (tr.kind === 'arc') {
     // Either way round: the head runs from a0 to a1 and the tail follows it.
     const dir = tr.a1 >= tr.a0 ? 1 : -1;
-    const head = tr.a0 + (tr.a1 - tr.a0) * t, tail = head - dir * Math.min(1.3, Math.abs(head - tr.a0));
+    const head = tr.a0 + (tr.a1 - tr.a0) * progress, tail = head - dir * Math.min(1.3, Math.abs(head - tr.a0));
     const lo = Math.min(head, tail), hi = Math.max(head, tail);
     if (!smeared) { c.beginPath(); c.arc(tr.cx, tr.cy, tr.r, lo, hi); ribbon(7, 4.5); }
     // (Only once the swoosh is long enough: a reversed arc would draw the whole circle.)
@@ -2363,29 +2398,32 @@ function trail(c, tr, t, dust, smeared, accent) {
       c.beginPath(); c.arc(tr.cx, tr.cy, tr.r + 4, dir > 0 ? lo + 0.3 : lo, dir > 0 ? hi : hi - 0.3);
       stroke(edge || `rgba(245,184,46,${fade.toFixed(3)})`, 2);
     }
-    if (dust && t > 0.5) {   // heavy blows kick up dust where they land
-      const d = (t - 0.5) * 2;
+    if (dust && t >= at) {   // heavy blows kick up dust where they land
+      const d = (t - at) / (1 - at);
       c.fillStyle = `rgba(214,196,160,${(0.6 * (1 - d)).toFixed(3)})`;
-      c.beginPath(); c.ellipse(34, 10, 6 + d * 10, 2 + d * 3, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(tr.spark?.[0] ?? 34, 10, 6 + d * 10, 2 + d * 3, 0, 0, Math.PI * 2); c.fill();
     }
   } else if (tr.kind === 'line') {
-    const x1 = tr.x0 + (tr.x1 - tr.x0) * t, x0 = Math.max(tr.x0, x1 - 22);
+    const x1 = tr.x0 + (tr.x1 - tr.x0) * progress, x0 = Math.max(tr.x0, x1 - 22);
     c.beginPath(); c.moveTo(x0, tr.y); c.lineTo(x1, tr.y);
     ribbon(5, 2.6);
   } else if (tr.kind === 'seg') {
     // A straight diagonal cut (two of them cross in an X).
-    const k1 = t, k0 = Math.max(0, t - 0.6);
+    const k1 = progress, k0 = Math.max(0, progress - 0.6);
     c.beginPath();
     c.moveTo(tr.x0 + (tr.x1 - tr.x0) * k0, tr.y0 + (tr.y1 - tr.y0) * k0);
     c.lineTo(tr.x0 + (tr.x1 - tr.x0) * k1, tr.y0 + (tr.y1 - tr.y0) * k1);
     ribbon(6, 3.4);
   } else if (tr.kind === 'claw') {
     c.beginPath();
-    for (let i = 0; i < 3; i++) { const o = (i - 1) * 5; c.moveTo(tr.x - 8 + o, tr.y - 9 + o * 0.3); c.lineTo(tr.x + 6 + o, tr.y + 8 + o * 0.3); }
+    for (let i = -1; i <= 1; i++) {
+      const x = tr.x + i * 5, y = tr.y + i * 1.5;
+      c.moveTo(x - 16 * CUT_CONTACT, y - 18 * CUT_CONTACT);
+      c.lineTo(x + 16 * (progress - CUT_CONTACT), y + 18 * (progress - CUT_CONTACT));
+    }
     ribbon(3.6, 1.8);
   }
   c.restore();
-  return end;
 }
 
 // ---------------- Fishing gear ----------------

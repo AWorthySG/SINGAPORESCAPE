@@ -1,7 +1,7 @@
 import { drawGripHand, drawPictureTool, drawTheftGlint, sleeveColour } from './heroanim.js';
 import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
-import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtId, heldArtPoint, heldMotion, hoseNozzlePoint, professionSupportPoint, releasedItem, supportPoint } from './heldWeapons.js';
+import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtId, heldArtPoint, heldMotion, heldReleasePoint, hoseNozzlePoint, professionSupportPoint, releasedItem, supportPoint } from './heldWeapons.js';
 import { captureShadowHand, heroCanvasPoint } from './actorlight.js';
 import { mascotLimbPaint } from './herolight.js';
 import { weaponTypeOf } from '../data/classes.js';
@@ -179,6 +179,18 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     // Keep the grip through the release frame, when the held star disappears.
     const grip = opts.shadowHands?.[hand];
     if (grip && opts.anim?.attackSerial && captureShadowHand(ctx, px, py, grip)) grip.serial = opts.anim.attackSerial;
+    // The Merchant's free hand throws the coin for a main-hand attack.
+    // Capture thrown items here, just before they leave the painted hand.
+    const coin = !id && hand === 'off' && mainType === 'cane';
+    const launch = opts.shotHands?.[coin ? 'main' : hand];
+    const releasing = !!launch?.want && launch.want === opts.anim?.attackSerial;
+    if (releasing && ctx.getTransform) {
+      const point = coin ? [px, py] : heldReleasePoint(id, px, py, m);
+      if (point) {
+        heroCanvasPoint(ctx, point[0], point[1], launch);
+        launch.serial = launch.want;
+      }
+    }
     if (work >= .999 || releasedItem(id, opts, hand)) return false;
     const prev = ctx.globalAlpha;
     ctx.globalAlpha = prev * (1 - work);
@@ -188,7 +200,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     const shown = drawHeldItem(ctx, id, px, py, m.angle,
       { off: offhand, facing, finish: opts.finish, anim: opts.anim, motion: m, rodTip: opts.rodTip });
     if (shown) {
-      drawHeldCue(ctx, id, px, py, m);
+      drawHeldCue(ctx, id, px, py, m, releasing && !opts.calm && !opts.anim.calm);
       if (!offhand && opts.professionHand) {
         const anchor = TOOL_RELEASE[type];
         if (anchor) recordCast(...heldArtPoint(id, px, py, m.angle, ...anchor));

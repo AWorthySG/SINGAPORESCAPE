@@ -5,6 +5,17 @@ const TAU = Math.PI * 2;
 
 // Each pair is the outer silhouette and its light-catching detail.
 const MARKS = {
+  // Impact-only silhouettes for strikes attached to a buff or heal.
+  needle: ['M-17 6 L18 -14 L22 -15 L19 -11 L-13 11 Q-22 14 -17 6 Z M-15 8 C-29 11 -19 21 -8 17 S7 7 12 16',
+    'M-16 9 L-12 6 M-12 -1 L1 -9 M3 5 L15 -4'],
+  umbrellaJab: ['M-20 9 Q-25 8 -23 3 Q-21 0 -17 3 L-14 5 L-9 3 L-12 -4 Q-8 0 -6 -6 Q-2 -2 0 -8 L19 -9 L24 -11 L20 -7 L-4 10 L-7 7 L-13 10 Z',
+    'M-4 3 L16 -7 M-4 -2 L4 -5 M-15 -9 L-9 -12 M2 11 L10 6'],
+  thorn: ['M-23 7 Q-15 7 -8 3 L-8 -7 L0 -1 L9 -6 L9 -16 L16 -10 L24 -12 Q14 2 4 5 L5 14 L-5 9 Q-16 14 -23 7 Z',
+    'M-12 7 Q0 4 15 -6 M-21 -6 Q-17 -15 -11 -10 Q-15 -5 -21 -6 M11 12 Q17 5 22 10 Q18 15 11 12'],
+  soundwave: ['M-21 1 H-16 L-11 -10 L-5 13 L1 -15 L6 4 L10 -2 L13 -2 M12 -11 Q21 -2 13 9 M17 -16 Q30 -3 19 14',
+    'M-18 -8 L-22 -12 M-18 10 L-22 14 M-1 10 L1 4 M8 -12 L9 -9'],
+  salvo: ['M-21 0 L8 0 L8 -4 L22 0 L8 4 L8 0 M-14 -7 L5 -10 L4 -14 L16 -12 L6 -6 M-14 7 L5 10 L4 14 L16 12 L6 6',
+    'M-22 -6 L-18 -7 M-22 6 L-18 7 M12 0 H17 M8 -10 L12 -11 M8 10 L12 11'],
   hooks: ['M-15 -4 C-17 -21 11 -24 22 -10 Q6 -15 -7 -4 L-6 0 A5 5 0 1 1 -15 -4 Z M15 4 C17 21 -11 24 -22 10 Q-6 15 7 4 L6 0 A5 5 0 1 1 15 4 Z', 'M-11 -7 Q-7 -15 6 -15 M11 7 Q7 15 -6 15'],
   afterimage: ['M-23 10 Q-21 -9 -11 -10 M-15 14 Q-16 -6 -5 -13 Q1 -17 7 -11 M-6 14 Q-6 -7 8 -8 Q21 -8 21 14 L9 9 Z', 'M1 0 L6 2 M12 2 L17 0 M-24 -13 H-19 M-16 -18 H-7'],
   mace: ['M-20 15 L-14 20 L3 2 L12 2 L20 -6 L18 -16 L8 -19 L-1 -11 L-1 -3 Z M-12 5 L-5 12', 'M3 -9 H15 M9 -15 V-3 M-12 -9 H-7 M8 9 V14 M-8 -20 L-5 -17'],
@@ -142,6 +153,7 @@ const SWEEP = {
 };
 const DRIVE = {
   spear: .39, phalanx: 0, fists: -.28, bolt: .37, jet: .42, stitch: .43,
+  needle: .56, umbrellaJab: .4, thorn: .47, soundwave: 0, salvo: 0,
   arrows: 0, quarrel: 0, quarrels: 0, rail: 0, rounds: -.12, cannon: .24, rocket: .68,
 };
 const MOTION = new Map();

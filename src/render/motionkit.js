@@ -117,7 +117,7 @@ export function heroCarry(ctx, gait, rear = false) {
 // already on screen. Previews and reflections can read an immediate pose.
 const heroTurns = new WeakMap();
 const HERO_TURN_MS = 140;
-export function heroView(entity, rear, now, calm = false) {
+export function heroView(entity, rear, now, calm = false, turnMs = HERO_TURN_MS) {
   const target = rear ? 1 : 0;
   if (!entity || !Number.isFinite(now)) return { rear, width: 1, rise: 0 };
   if (calm) {
@@ -126,15 +126,18 @@ export function heroView(entity, rear, now, calm = false) {
   }
   let state = heroTurns.get(entity);
   if (!state || now < state.start) {
-    state = { from: target, to: target, start: now };
+    state = { from: target, to: target, start: now, duration: HERO_TURN_MS };
     heroTurns.set(entity, state);
   }
-  const u = smooth((now - state.start) / HERO_TURN_MS);
+  const u = smooth((now - state.start) / state.duration);
   const view = state.from + (state.to - state.from) * u;
-  if (state.to !== target) {
+  // A short first strike must clear the edge-on turn before contact.
+  const duration = Math.min(HERO_TURN_MS, turnMs);
+  if (state.to !== target || (u < 1 && now + duration < state.start + state.duration)) {
     state.from = view;
     state.to = target;
     state.start = now;
+    state.duration = duration;
   }
   return { rear: view >= 0.5, width: 0.16 + 0.84 * Math.abs(Math.cos(view * Math.PI)), rise: turnHop(view) * 0.4 };
 }
