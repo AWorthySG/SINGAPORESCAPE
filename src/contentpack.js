@@ -181,13 +181,15 @@ function districtQueue(plan, game) {
   const pending = new Set(plan), byPath = new Map();
   for (const part of plan) {
     if (!part.core) for (const file of part.files) {
-      if (/^assets\/(world|places|postcards|trails|creatures\/(?:species|townsfolk|bosses))\/[\w.-]+$/.test(file.url)) byPath.set(file.url, part);
+      if (/^assets\/(world|places|postcards|trails|awakenings|creatures\/(?:species|townsfolk|bosses))\/[\w.-]+$/.test(file.url)) byPath.set(file.url, part);
     }
   }
   const near = (x, y, objects = [], artwork) => {
     const zone = game?.world?.zoneAt?.(x, y)?.name || game?.currentZoneName;
     const art = districtArtwork(zone);
     const paths = [art?.src, art?.scenery];
+    // The current class's three finishers can appear in every district.
+    if (game?.jobClass) for (let i = 0; i < 3; i++) paths.push(`assets/awakenings/${game.jobClass}-${i}.webp`);
     if (artwork) paths.push(...artwork);
     else for (let i = 0; i < Math.min(32, objects.length); i++) {
       const id = objects[i].objId;

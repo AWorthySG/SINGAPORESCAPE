@@ -1,5 +1,8 @@
 import { clearGameTimer, gameNow, realNow, requestGameFrame, setGameTimeout } from '../core/loop-controller.js';
 import { unwrapChristmasGift } from '../game/christmas.js';
+import { awakeningCue } from '../game/awakenings.js';
+import { awakeningTip, awakeningStatus, openAwakenings, paintAwakening } from './awakeningui.js';
+import { AWAKEN_LEVEL } from '../data/awakenings.js';
 import { tradeParadeLight } from '../game/parade.js';
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
 import { installBossFinder, bossTrackRows, bossTrackStatus, drawBossLairs } from './bossfinderui.js';
@@ -584,6 +587,8 @@ export class UI {
     const updateCare = () => this.modal?.refreshParenting?.();
     onRedraw(this, 'parenting', updateCare);
     onRedraw(this, 'tick', updateCare);
+    onRedraw(this, 'tick', () => this.modal?.refreshAwakening?.());
+    this._awakeningLevel = this.game.skills.combatLevel();
     onRedraw(this, 'tick', () => { this.renderAutoBattle(); this.updateBossBar(); }, true);
     secondaryTick(() => { this.updateDayNight(); this._refreshModalIfOpen(['field-weather']); this._tipsTick(); });
     secondaryTick(() => this.renderTracker(true));
@@ -1020,10 +1025,13 @@ export class UI {
 
   renderAbilities() {
     this.modal?.phoneWheel?.();
+    this.modal?.refreshAwakening?.();
     const g = this.game;
     setStyle(this.el.adrenalineFill, 'width', `${Math.round(g.adrenaline)}%`);
     setText(this.el.adrenalineVal, `${Math.round(g.adrenaline)}%`);
     if (!this._abilityBtns) return;
+    const combo = awakeningCue(g);
+    if (g.awakening) paintAwakening(this, combo);
     const set = g.currentAbilities();
     if (set.map((a) => a.id).join(',') !== this._abilitySig) { this._buildAbilityBar(); return this.renderAbilities(); }
     let cooling = false;
@@ -1046,7 +1054,10 @@ export class UI {
         profession: btn.querySelector('.ab-profession'), cooldown: btn.querySelector('.ab-cd'), meter: btn.querySelector('.ab-meter'),
       };
       const key = shortcutLabel(g.shortcutBindings, ab.key);
-      if (parts.ready !== ready || parts.unlocked !== unlocked || parts.label !== state || parts.key !== key || parts.active !== active) {
+      const next = combo?.key === ab.key && ready;
+      if (parts.ready !== ready || parts.unlocked !== unlocked || parts.label !== state || parts.key !== key || parts.active !== active || parts.combo !== next) {
+        parts.combo = next;
+        btn.classList.toggle('aw-next', next);
         parts.ready = ready; parts.unlocked = unlocked; parts.label = state; parts.key = key; parts.active = active;
         btn.classList.toggle('locked', !unlocked);
         btn.classList.toggle('armed', armed);
@@ -1057,7 +1068,7 @@ export class UI {
         btn.classList.toggle('disabled', unlocked && !ready && !state);
         const cue = queued ? 'queued, press again to cancel' : queueable ? 'press to queue' : state.toLowerCase();
         const name = `${ab.name}${key ? ` (${key})` : ''}${cue ? `, ${cue}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
-        setAttr(btn, 'aria-label', name);
+        setAttr(btn, 'aria-label', next ? `${name}, next combo skill` : name);
         setText(parts.state, state);
         setHidden(parts.state, !state);
       }
@@ -1097,7 +1108,8 @@ export class UI {
     const cue = this._classCue ||= bar?.querySelector?.('#class-playstyle-cue');
     if (!cue) return;
     const status = this._battleCardFoe && this.game.classPlaystyleStatus?.(this._battleCardFoe);
-    const text = status?.text || '';
+    const combo = this._battleCardFoe && this.game.awakening && awakeningStatus(this.game);
+    const text = combo ? [status?.text, combo].filter(Boolean).join(' · ') : status?.text || '';
     setText(cue, text);
     setHidden(cue, !text);
     const key = String(status?.readyKey ?? '').toUpperCase();
@@ -4113,6 +4125,11 @@ export class UI {
     trailsBtn.appendChild(trails);
     trailsBtn.addEventListener('click', () => openTrails(this));
     links.appendChild(trailsBtn);
+    const awakenBtn = document.createElement('button');
+    awakenBtn.className = 'perks-open life-perks-open';
+    awakenBtn.innerHTML = '<b>Class awakening</b>';
+    awakenBtn.addEventListener('click', () => openAwakenings(this));
+    links.appendChild(awakenBtn);
     // Resources: where every material comes from and what it goes into.
     const resBtn = document.createElement('button');
     resBtn.className = 'perks-open resources-open';
@@ -4760,6 +4777,7 @@ export class UI {
         <button type="button" class="cb-nav cb-auto-options">Auto Battle settings</button>
       </section>
     </details>
+    <button type="button" class="cb-awakening aw-link">Class awakening</button>
     <section class="cb-active-skills combat-card" hidden aria-label="Active skills for your equipped weapon"></section>
     <dl class="cb-metrics combat-card">
       <div class="cb-metric cb-weapon"><dt>Equipped weapon</dt><dd><span class="cb-weapon-icon" aria-hidden="true"></span><span class="cb-weapon-name"></span></dd></div>
@@ -4794,6 +4812,8 @@ export class UI {
     });
     const cb = panel.querySelector('#auto-retal-cb');
     panel.querySelector('.cb-auto-options').addEventListener('click', () => this.openAutoSettings());
+    this._awakenButton = panel.querySelector('.cb-awakening');
+    this._awakenButton?.addEventListener('click', () => openAwakenings(this));
     cb.addEventListener('change', () => { this.game.player.autoRetaliate = cb.checked; });
     panel.querySelector('.cb-signature-finder').addEventListener('click', () => this.openBossFinder?.({ signatureOnly: true }));
     panel.querySelector('.cb-debuff-guide').addEventListener('click', () => openCompendium(this, 'combat-debuffs'));
@@ -5005,6 +5025,7 @@ export class UI {
     this._combatDrawn = true;
     this._combatStale = false;
     const g = this.game, panel = this.el.combat, p = g.player;
+    paintAwakening(this, awakeningCue(g));
     const mode = g.combatMode(), cls = CLASS_BY_ID[g.jobClass];
     const weapon = g.equipment.get('weapon');
     const style = { ranged: 'Ranged', magic: 'Magic', dance: 'Dance', melee: 'Melee' }[mode];
@@ -5198,11 +5219,13 @@ export class UI {
       body.innerHTML = `<div class="cb-perks-panel"><div class="sg-head"><span class="class-pic">${classPortraitHTML(cls.id, 48) || itemIconSVG(starterWeapon(cls.id), 40)}</span>`
         + `<div><b>${cls.name} · ${WEAPON_TYPE_NAMES[cls.weapon]}</b><span>${cls.desc}</span></div></div>`
         + '<div class="cb-perk-tabs" role="tablist" aria-label="Class details"><button type="button" role="tab" id="class-detail-skills" aria-controls="class-detail-skills-panel" data-class-page="skills">Active skills</button><button type="button" role="tab" id="class-detail-passives" aria-controls="class-detail-passives-panel" data-class-page="passives">Class passives</button></div>'
+        + '<button type="button" class="aw-link">Class awakening · View paths and combos ›</button>'
         + `<div id="class-detail-skills-panel" role="tabpanel" aria-labelledby="class-detail-skills" data-class-details="skills">${this._skillsSection(cls)}</div>`
         + '<div id="class-detail-passives-panel" role="tabpanel" aria-labelledby="class-detail-passives" data-class-details="passives"><div data-combat-passives></div></div>'
         + (classId === this.game.jobClass ? '<div class="dialogue-options"><button type="button" class="dialogue-option cb-signature-finder">Find my signature drops</button></div>' : '')
         + '</div>';
       const tabs = [...body.querySelectorAll('[data-class-page]')];
+      body.querySelector('.aw-link')?.addEventListener('click', () => openAwakenings(this, classId, () => this.openClassPerks(classId)));
       const passivePanel = body.querySelector('[data-class-details="passives"]');
       const passiveMount = passivePanel.querySelector('[data-combat-passives]');
       const refreshPassives = () => {
@@ -5309,7 +5332,7 @@ export class UI {
       : cd > 0 ? `${g.abilityActive(ab.id) ? 'Active · ' : ''}Ready in ${time}${g.abilityQueueCandidate?.(ab) ? ' · press now to queue' : ''}`
       : g.abilityActive(ab.id) ? 'Active'
       : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
-    return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>`;
+    return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${awakeningTip(g, ab)}`;
   }
 
   // ---------------- First-time tips ----------------
@@ -6259,6 +6282,10 @@ export class UI {
   _flushLevelUps() {
     const q = this._levelUps;
     if (!q?.size) return;
+    const combat = this.game.skills.combatLevel();
+    if (this._awakeningLevel < AWAKEN_LEVEL && combat >= AWAKEN_LEVEL && this.game.jobClass && !this.game.awakening)
+      this.addChat('Class awakening unlocked! Open Combat → Class awakening to choose a specialisation.', 'level');
+    this._awakeningLevel = combat;
     let last = null, big = false, combatCount = 0, highlighted;
     for (const [skill, { from, to }] of q) {
       const sk = SKILLS.find((s) => s.id === skill);

@@ -1,3 +1,4 @@
+import { selectedPath } from './awakenings.js';
 // The Stats tab: every stat's final value, with everything combined (levels,
 // gear with its mastery, refines and enchants, life skill perks, shrine
 // blessings, alignment, class passives, prayers, potions, meals, class buffs,
@@ -541,8 +542,16 @@ export function activeEffects(game) {
   if (game.meal) out.push({ kind: 'consumable', name: getItem(game.meal.id).name, detail: fxText(game.meal.fx), left: game.meal.ms, off: '' });
   const ch = game.enchanting?.charm;   // an Enchanting charm (enchanting.js)
   if (ch) out.push({ kind: 'consumable', glyphKind: ch.kind, name: getItem(ch.id).name, detail: `${GLYPH_KINDS[ch.kind].name}: ${game.enchanting.effectText(ch.kind)}`, left: ch.ms, off: '' });
+  const path = selectedPath(game);
+  if (path) out.push({ kind: 'combat', name: path.name, detail: path.talent, left: null,
+    off: path.style === mode ? '' : `${MODE_NAMES[path.style]} only` });
   for (const b of [game.buff, ...Object.values(game.stackBuffs || {})]) {
     if (!b || b.until <= game.tickCount) continue;
+    if (path && b.id === 'awakening') {
+      out.push({ kind: 'combat', name: b.name, detail: b.enhanced ? path.enhancedEffect : path.effect,
+        left: (b.until - game.tickCount) * TICK_MS, off: '' });
+      continue;
+    }
     if (b.id === 'shadow_clone' || b.id === 'smoke_bomb') {
       const detail = b.id === 'shadow_clone' ? 'Repeats each attack and skill hit at full damage'
         : game.ninjaConcealed() ? 'Concealed · +60% dodge (+30% against heavy blows)' : 'Return to the smoke for concealment and extra dodge';

@@ -1,4 +1,5 @@
 import { awardFieldFind } from './fieldwork.js';
+import { advanceAwakening, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
 import { installFoodCounters } from './foodCounters.js';
 import { installReclaimSites } from './freeganism.js';
 import { fieldGearId } from '../data/fieldMaterials.js';
@@ -609,6 +610,8 @@ export class Game extends GameFields {
     // is granted. Never set for a loaded save.
     this.pendingStyleChoice = false;
     this.jobClass = null;            // permanent job class (one per weapon type), see classes.js
+    this.awakening = null;
+    this.awakeningChain = null;
     this.pendingClassChoice = false; // an older save that hasn't picked a class yet
     this.potions = {};               // active potion id -> ms left (see trades.js POTIONS)
     this.meal = null;                // an endgame dish's short boost: { id, ms, fx } (see eatItem)
@@ -744,6 +747,7 @@ export class Game extends GameFields {
     this._preferredSpecId = null;
     this._lastAutoSpecId = null;
     this.bus.on('equipment', () => {
+      if (this.awakening && selectedPath(this)?.style !== this.combatMode()) resetAwakening(this);
       const resolve = this.stackBuffs?.[AWORTHY_RESOLVE.id];
       if (resolve && resolve.setId !== this.equipment.activeAWorthySet()?.id) {
         delete this.stackBuffs[AWORTHY_RESOLVE.id];
@@ -3168,6 +3172,10 @@ export class Game extends GameFields {
 
   _tickCombatResources() {
     let changed = false;
+    if (this.awakeningChain?.until <= this.tickCount) {
+      this.awakeningChain = null;
+      changed = true;
+    }
     for (const id of Object.keys(this.abilityCd)) {
       if (this.abilityCd[id] > 0) { this.abilityCd[id]--; changed = true; }
     }
@@ -3446,6 +3454,7 @@ export class Game extends GameFields {
     // Immediate abilities (guard / heal) resolve right away.
     this._payAbility(ab);
     this.abilityCd[id] = ab.cd;
+    if (this.awakening) advanceAwakening(this, ab, this._classAbilityTarget());
     classSkillCue(this, ab, 'support');
     if (!this.skipPresentation && !this.backgroundProgress) {
       this.supportPose = { at: this.playMs, id };
@@ -3561,6 +3570,10 @@ export class Game extends GameFields {
   buffMod(k) {
     const b = this.buff;
     let v = b && b.until > this.tickCount ? b[k] || 0 : 0;
+    if (this.awakening) {
+      const path = selectedPath(this);
+      if (path?.passive[k] && this.combatMode() === path.style) v += path.passive[k];
+    }
     for (const s of Object.values(this.stackBuffs || {})) {
       if (s.until <= this.tickCount || !s[k]) continue;
       if (s.id === 'smoke_bomb' && !this.ninjaConcealed()) continue;
@@ -3643,6 +3656,7 @@ export class Game extends GameFields {
     }
     this._payAbility(ab);
     this.abilityCd[ab.id] = ab.cd;
+    if (this.awakening) advanceAwakening(this, ab, npc);
     mechAbilityUsed(this);   // any skill interrupts a boss's cast
     this._abilityGains(ab);   // a basic skill builds adrenaline
     this.bus.emit('adrenaline');
@@ -7049,7 +7063,7 @@ export class Game extends GameFields {
 
   playerDeath(cause = null) {
     // In an Arena duel (arena.js) you are healed instead: the duel is lost, nothing else.
-    if (this.arenaDuel?.onPlayerDown?.()) return;
+    if (this.arenaDuel?.onPlayerDown?.()) { resetAwakening(this); return; }
     // A brew that saves you from death (the phoenix elixir), while it runs:
     // back on your feet with part of your life, and the brew is used up.
     const saver = Object.keys(this.potions).find((id) => POTIONS[id].revive);
@@ -7067,6 +7081,7 @@ export class Game extends GameFields {
     clearProfession(this);
     this.classField = null;
     delete this.stackBuffs.shadow_clone;
+    resetAwakening(this);
     delete this.stackBuffs.smoke_bomb;
     this._classStrike = null;
     this._classStepPath = null;
@@ -8027,7 +8042,8 @@ export class Game extends GameFields {
       }
     }
 
-    for (const key of playstyle?.autoPriority?.(this, tgt) || AUTO_SKILL_KEYS) {
+    const order = playstyle?.autoPriority?.(this, tgt) || AUTO_SKILL_KEYS;
+    for (const key of this.awakening ? awakeningOrder(this, order, ready) : order) {
       const ab = ready(key), b = ab?.buff;
       // A defensive alternate with a strike rider still waits for danger.
       if (!ab || dangerGuard(ab)) continue;
