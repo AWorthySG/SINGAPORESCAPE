@@ -119,7 +119,7 @@ import { Tinkering } from './tinkering.js';
 import * as Ench from './enchanting.js';
 import { placeIslandSites } from './islandlife.js';
 import { tickIslandAuto } from './islandAuto.js';
-import { moveRiverClayToBank, placeHarvestExpansion, placeIslandTrades, placeSupplementalIslandTrades, resolveForage } from './islandTrades.js';
+import { installMonsoonTrades, moveRiverClayToBank, placeHarvestExpansion, placeIslandTrades, placeSupplementalIslandTrades, resolveForage } from './islandTrades.js';
 import { HawkerStall } from './hawkerstall.js';
 import { OrchidHouse } from './orchids.js';
 import { WauKites } from './wau.js';
@@ -930,6 +930,7 @@ export class Game extends GameFields {
     installRegionalHunts(this, { expansion: true });
     installHeritageTowns(this);
     reduceMonsterDensity(this);
+    installMonsoonTrades(this);
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);
   }

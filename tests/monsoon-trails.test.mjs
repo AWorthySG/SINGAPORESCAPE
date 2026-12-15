@@ -1,0 +1,150 @@
+import './seed.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_COLLECTIONS } from '../src/data/monsoonTrades.js';
+import { MONSOON_GEAR } from '../src/data/monsoonGear.js';
+import { MONSOON_RELICS } from '../src/data/monsoonRelics.js';
+import { MONSOON_MONSTERS, MONSOON_BOSSES } from '../src/data/monsoonHunts.js';
+import { fieldGearId } from '../src/data/fieldMaterials.js';
+import { ITEMS } from '../src/data/items.js';
+import { OBJECTS } from '../src/data/objects.js';
+import { getNpc } from '../src/data/npcs.js';
+import { BOSS_FINDER_IDS } from '../src/game/bossfinder.js';
+import { codexEntry, CODEX_IDS } from '../src/game/codex.js';
+import { Game } from '../src/game/game.js';
+import { canInhabit } from '../src/game/habitats.js';
+import { allRecipes, itemSources } from '../src/game/skillguide.js';
+import { itemArtSrc, itemIconSVG } from '../src/render/icons.js';
+import { portraitFor, worldArtBox } from '../src/render/sprites.js';
+
+const goods = [...Object.keys(MONSOON_ITEMS), ...Object.keys(MONSOON_RELICS)];
+const gear = Object.keys(MONSOON_GEAR);
+const inventory = [...goods, ...gear, ...gear.map(fieldGearId)];
+const hunts = [...MONSOON_MONSTERS, ...MONSOON_BOSSES];
+
+test('Monsoon Trails adds 300 distinct goods, 120 gear designs and their fieldwork fittings', () => {
+  assert.equal(goods.length, 300);
+  assert.equal(gear.length, 120);
+  assert.equal(new Set(inventory).size, 540);
+  assert.ok(goods.every(id => ITEMS[id] && !ITEMS[id].equip));
+  const names = new Set(inventory.map(id => ITEMS[id].name.toLowerCase()));
+  assert.equal(names.size, inventory.length);
+  assert.deepEqual(Object.keys(ITEMS).filter(id => !inventory.includes(id) && names.has(ITEMS[id].name.toLowerCase())), []);
+  for (const id of gear) {
+    const { equip } = ITEMS[id];
+    assert.ok(equip.combatLevel > 0 && Object.values(equip.req).includes(equip.combatLevel), id);
+    const kit = ITEMS[fieldGearId(id)];
+    assert.equal(kit.fieldBase, id);
+    assert.deepEqual(kit.equip.req, equip.req);
+    assert.notDeepEqual(kit.equip.bonuses, equip.bonuses);
+  }
+});
+
+test('each paired harvest is discoverable and feeds the five trades', () => {
+  const recipes = allRecipes().filter(r => !r.fieldFind);
+  assert.equal(MONSOON_PATCHES.length, 60);
+  const missing = [];
+  for (const { gives, fibre, objId } of MONSOON_PATCHES) {
+    for (const id of [gives, fibre]) {
+      if (!itemSources(id).some(s => s.kind === 'node' && s.source.objIds.includes(objId))) missing.push(id);
+    }
+  }
+  assert.deepEqual(missing, []);
+  for (const c of MONSOON_COLLECTIONS) {
+    for (const [out, ...inputs] of [
+      [c.paper, c.fibre], [c.pottery, c.fibre], [c.tea, c.herb, c.paper, c.pottery],
+      [c.kueh, c.filling, c.paper], [c.kopi, c.spice, c.pottery],
+    ]) {
+      const r = recipes.find(r => r.output?.id === out);
+      assert.ok(r?.xp > 0 && r.level > 0 && r.output.qty > 0, out);
+      assert.ok(r.inputs.every(i => ITEMS[i.id] && i.qty > 0), out);
+      for (const id of inputs) assert.ok(r.inputs.some(i => i.id === id), id);
+    }
+  }
+});
+
+test('each boss has a single trophy and four linked recipes, two available without a kill', () => {
+  const recipes = allRecipes().filter(r => r.skill === 'crafting' && !r.fieldFind);
+  for (const { id } of MONSOON_BOSSES) {
+    const relic = 'relic_' + id;
+    assert.deepEqual(getNpc(id).victoryDrops, [{ id: relic, qty: 1 }]);
+    assert.ok(MONSOON_RELICS[relic]);
+    const pieces = gear.filter(g => ITEMS[g].monsoonBoss === id);
+    assert.equal(pieces.length, 4, id);
+    const set = recipes.filter(r => pieces.includes(r.output?.id));
+    assert.equal(set.length, 4, id);
+    assert.equal(set.filter(r => r.inputs.some(i => i.id === relic)).length, 2, id);
+    for (const r of set) {
+      assert.ok(r.xp > 0 && r.level > 0 && r.output.qty > 0, r.output.id);
+      for (const i of r.inputs) assert.ok(ITEMS[i.id] && i.qty > 0, i.id);
+    }
+  }
+});
+
+test('every new item, harvest site and encounter resolves its own unique WebP', () => {
+  const painted = new Map();
+  const digest = path => createHash('sha256').update(readFileSync(new URL('../' + path, import.meta.url))).digest('hex');
+  function art(src, path) {
+    assert.equal(src?.split('?')[0], path);
+    const hash = digest(path);
+    assert.ok(!painted.has(hash), path + ' duplicates ' + painted.get(hash));
+    painted.set(hash, path);
+  }
+  for (const id of inventory) {
+    art(itemArtSrc(id), 'assets/icons/item-' + id + '.webp');
+    assert.ok(itemIconSVG(id).includes('item-' + id + '.webp'), id);
+  }
+  for (const name of readdirSync(new URL('../assets/icons/', import.meta.url))) {
+    if (!name.endsWith('.webp')) continue;
+    const path = 'assets/icons/' + name;
+    const original = painted.get(digest(path));
+    if (original) assert.equal(original, path);
+  }
+  for (const { id } of hunts) {
+    const npc = getNpc(id);
+    art(portraitFor(id, npc)?.src, 'assets/creatures/' + (npc.boss ? 'bosses/' : 'species/') + id + '.webp');
+  }
+  const previous = globalThis.Image;
+  globalThis.Image = class { complete = true; naturalWidth = 160; naturalHeight = 160; };
+  try {
+    for (const { objId } of MONSOON_PATCHES) {
+      const box = worldArtBox({ objId, def: OBJECTS[objId], x: 12, y: 20 });
+      art(box?.img.src, 'assets/world/obj-' + objId + '.webp');
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.Image;
+    else globalThis.Image = previous;
+  }
+  assert.equal(painted.size, 730);
+});
+
+for (const layout of ['singapore', 'legacy']) test('Monsoon sites and regional hunts on ' + layout, () => {
+  const game = new Game({ layout });
+  const { world, npcs } = game;
+  const approachable = (x, y) => [[0,1], [0,-1], [1,0], [-1,0]].some(([dx,dy]) =>
+    !world.isBlocked(x + dx, y + dy) && world.stepOk(x + dx, y + dy, x, y));
+  const issues = [];
+  for (const { objId, sites } of MONSOON_PATCHES) {
+    const nodes = world.objects.filter(o => o.objId === objId);
+    if (nodes.length !== sites.length) issues.push(objId + ' count ' + nodes.length);
+    for (const o of nodes) if (world.objectAt(o.x, o.y) !== o || !approachable(o.x, o.y)) issues.push(objId + ' blocked');
+  }
+  assert.equal(MONSOON_MONSTERS.length, 100);
+  assert.equal(MONSOON_BOSSES.length, 30);
+  assert.equal(new Set(hunts.map(h => h.id)).size, 130);
+  for (const { id } of hunts) {
+    const def = getNpc(id);
+    const live = npcs.filter(n => n.npcId === id);
+    if (!live.length) issues.push(id + ' missing');
+    for (const { spawnX: x, spawnY: y } of live) {
+      if (world.zoneAt(x, y)?.name !== def.zone) issues.push(id + ' wrong zone');
+      if (world.isBlocked(x, y) || !canInhabit(world, id, x, y) || !approachable(x, y)) issues.push(id + ' habitat');
+      if (!world.npcSpawns.some(s => s.npcId === id && s.x === x && s.y === y)) issues.push(id + ' spawn');
+    }
+    if (!CODEX_IDS.includes(id) || !def.dropTable.length) issues.push(id + ' hidden');
+    if (def.boss && (!BOSS_FINDER_IDS.includes(id) || !codexEntry(game, id).mechanic)) issues.push(id + ' boss');
+  }
+  assert.deepEqual(issues, []);
+});

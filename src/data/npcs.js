@@ -15,6 +15,9 @@ import { TOWN_RESIDENTS } from './townResidents.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES, BESTIARY_FORMS } from './bestiary.js';
 import { bossTypeFor } from './bossTypes.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from './wildlife.js';
+import { MONSOON_BOSSES, MONSOON_MONSTERS } from './monsoonHunts.js';
+import { MONSOON_MOVES } from './monsoonCombat.js';
+import { MONSOON_COLLECTIONS } from './monsoonTrades.js';
 import { fieldMonster, fieldBoss, fitBossRewards, encounterClassEquipment, encounterSignatureDrops } from './fieldEncounters.js';
 // NPC registry. Monsters are generated from archetype "bases" × rank tiers into a
 import { AOrAn } from '../core/utils.js';
@@ -683,7 +686,17 @@ for (const b of WILDLIFE_BOSSES) {
   boss.examine = `${b.lore} (level ${b.level})`;
   BOSS_DEFS[b.id] = boss;
 }
-const ALL_BOSS_IDS = [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS];
+for (const b of MONSOON_BOSSES) {
+  const boss = makeBoss(b.id, b.name, b.sprite, b.color, b.level, b.zone, 2.05 + b.level / 900, tierGear(b.level, 1));
+  boss.noDice = true;
+  boss.habitat = b.habitat;
+  boss.monsoon = true;
+  boss.examine = `${b.lore} (level ${b.level})`;
+  // A single crafting relic per victory, outside siege and stack multipliers.
+  boss.victoryDrops = [{ id: `relic_${b.id}`, qty: 1 }];
+  BOSS_DEFS[b.id] = boss;
+}
+const ALL_BOSS_IDS = [...BOSS_IDS, ...EXTRA_BOSS_IDS, ...MORE_BOSS_IDS, ...BESTIARY_BOSS_IDS, ...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS, ...MONSOON_BOSSES.map(b => b.id)];
 
 // Give every boss a special mechanic (cycled) + a special-attack cadence.
 const MECHANICS = ['slam', 'heal', 'summon', 'enrage', 'frenzy'];
@@ -765,6 +778,16 @@ const TRANSIT_MONSTERS = [
 
 export const NPCS = {};
 for (const id of [...MONSTER_IDS, ...EXTRA_MONSTER_IDS, ...MORE_MONSTER_IDS, ...BESTIARY_MONSTER_IDS, ...WILDLIFE_MONSTER_IDS]) NPCS[id] = _mobs[id];
+for (const m of MONSOON_MONSTERS) {
+  const mob = makeMob(m.id, m.name, m.sprite, m.color, m.level, m.zone, false, m.id);
+  mob.noDice = true;
+  mob.habitat = m.habitat;
+  mob.monsoon = true;
+  mob.lootRank = '';
+  mob.groundMove = MONSOON_MOVES[m.shape];
+  mob.examine = `${m.lore} (level ${m.level})`;
+  NPCS[m.id] = mob;
+}
 for (const [id, name, sprite, color, level, family, examine, drop] of TRANSIT_MONSTERS) {
   const def = makeMob(id, name, sprite, color, level, 'Transit Road, Nee Soon Camp', false, family);
   def.wander = 2;
@@ -835,6 +858,14 @@ export const BOSS_TOP_LEVEL = 9999;
 // ladder. Supplies can be reduced to fit. Field encounters inherit
 // the finished tables, including the correct fieldwork counterparts.
 fitBossRewards(ALL_BOSS_IDS, BOSS_DEFS, minimumDropLevel);
+// Use the same level cap as the equipment roll. Early encounters below the
+// first harvest tier keep their ordinary supplies.
+for (const m of MONSOON_MONSTERS) {
+  const mob = NPCS[m.id];
+  const limit = lootTier(mob.level);
+  const harvest = MONSOON_COLLECTIONS.findLast(c => c.tier <= limit);
+  if (harvest) mob.dropTable.push({ id: harvest[mob.groundMove.material], weight: 12, min: 1, max: 2 });
+}
 for (const d of Object.values(NPCS)) {
   if (!d.attackable || d.boss) continue;
   d.dropTable = monsterTable(d);
@@ -964,13 +995,14 @@ export const FIELD_MONSTER_IDS = ALL_MONSTER_IDS.map((id, i) => fieldMonster(NPC
   return def.id;
 });
 // Keep retired lair definitions for saved trophies, pets, and their artwork.
-export const FIELD_BOSS_IDS = ALL_BOSS_IDS.map((id, i) => fieldBoss(NPCS[id], id, i, ITEMS)).map((def) => {
+export const FIELD_BOSS_IDS = ALL_BOSS_IDS.filter(id => !NPCS[id].monsoon).map((id, i) => fieldBoss(NPCS[id], id, i, ITEMS)).map((def) => {
   NPCS[def.id] = def;
   BOSS_ABILITIES[def.id] = def.ability;
   BOSS_MECHANICS[def.id] = def.fieldMechanic;
   return def.id;
 });
-ALL_MONSTER_IDS.push(...FIELD_MONSTER_IDS);
+// Monsoon creatures have a single individual painting and home, no field copy.
+ALL_MONSTER_IDS.push(...FIELD_MONSTER_IDS, ...MONSOON_MONSTERS.map(m => m.id));
 export { MONSTER_IDS, BOSS_IDS, EXTRA_MONSTER_IDS, EXTRA_BOSS_IDS, ALL_MONSTER_IDS, ALL_BOSS_IDS, MORE_MONSTER_IDS, MORE_BOSS_IDS };
 export { BESTIARY_MONSTER_IDS, BESTIARY_BOSS_IDS, STARTER_BOSS_IDS };
 

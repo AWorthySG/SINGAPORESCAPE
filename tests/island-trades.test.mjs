@@ -293,9 +293,9 @@ test('Empyrean field materials unlock and produce Dawn silk paper, Dawn lily tea
     assert.ok(g.inventory.has(recipe.result, recipe.qty), recipe.result);
   }
   g.inventory.add('star_sedge_paper', 1);
-  makeAt('papermaking', TRADE_RECIPES.papermaking.at(-1), where(g, TRADE_WORKSHOPS.papermaking.objId));
+  makeAt('papermaking', TRADE_RECIPES.papermaking.find(r => r.result === 'dawn_silk_paper'), where(g, TRADE_WORKSHOPS.papermaking.objId));
   g.inventory.add('celadon_tea_jar', 1);
-  makeAt('tea_blending', TRADE_RECIPES.tea_blending.at(-1), where(g, TRADE_WORKSHOPS.tea_blending.objId));
+  makeAt('tea_blending', TRADE_RECIPES.tea_blending.find(r => r.result === 'dawn_lily_tea'), where(g, TRADE_WORKSHOPS.tea_blending.objId));
   g.inventory.add('empyrean_ash', 1);
   const brew = { ...POTIONS.empyrean_elixir, result: 'empyrean_elixir', qty: 1 };
   makeAt('herblore', brew, where(g, 'apothecary_table'));

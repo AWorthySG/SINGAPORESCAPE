@@ -123,7 +123,7 @@ for (const id of PICK_SKILLS) {
     continue;
   }
   if (id === 'freeganism') {
-    guide.use += ' Start at a surplus snack tray in Kampong Glam. No tools needed. Reuse wooden stools for Rattan chairs or a Sleeping mat at home. Take cogs to Tinkering and timber to Construction. Choose several sites below to keep gathering while they restock. A lucky search recovers everything left at a site.';
+    guide.use += ' Start at a surplus snack tray in Kampong Glam. No tools needed. Each pantry has a kueh filling and a kopi flavour. Take them to the steamer and kopi counter. Reuse wooden stools for Rattan chairs or a Sleeping mat at home. Take cogs to Tinkering and timber to Construction. Choose several sites below to keep gathering while they restock. A lucky search recovers everything left at a site.';
   } else if (handPicked.includes(id)) guide.use += ' A lucky harvest can pick everything left in a patch at once.';
   guide.use += ' The farther your skill level is above the resource’s requirement, the more often you gather it all at once.';
 }

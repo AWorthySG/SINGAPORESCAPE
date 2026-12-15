@@ -1,22 +1,23 @@
 // Materials and recipes shared by the island's foragers and workshops.
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { alignResourceXp, spaceResources } from './resourcelevels.js';
+import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_RECIPES } from './monsoonTrades.js';
 
 export const ISLAND_TRADES = [
   { id: 'foraging', name: 'Foraging', icon: '🌿', color: '#537e4f', group: 'gathering',
-    desc: 'Gather wild fruit, flowers, spices and paper fibres from patches across the island.' },
+    desc: 'Gather wild fruit, flowers and spices for tea. Each pick also gives fibre for paper or a decorative imprint on pottery.' },
   { id: 'pottery', name: 'Pottery', icon: '🏺', color: '#a9633f', group: 'making',
-    desc: 'Fire local clay into cups and teapots, then decorate them with mineral glazes at a pottery wheel.' },
+    desc: 'Fire local clay into cups and teapots at the pottery wheel. Use glazed vessels for kopi, tea and Monsoon Trails equipment.' },
   { id: 'tea_blending', name: 'Tea Blending', icon: '🍵', color: '#557b65', group: 'making',
     desc: 'Blend wild herbs, farmed citrus and honey into restorative teas at a tea counter.' },
   { id: 'papermaking', name: 'Papermaking', icon: '📜', color: '#8b7055', group: 'making',
-    desc: 'Press reed, bark and coloured pulp into paper for teas and other crafts.' },
+    desc: 'Press reed, bark and coloured pulp into paper for tea sachets, kueh wrappers and Monsoon Trails equipment.' },
   { id: 'kopi_brewing', name: 'Kopi Brewing', icon: '☕', color: '#965531', group: 'making',
     desc: 'Roast coffee cherries and strain a fresh brew through a kopi sock at the kopi counter.' },
   { id: 'kueh_making', name: 'Kueh Making', icon: '🍥', color: '#a84570', group: 'making',
     desc: 'Steam coconut rice and colourful trays of kueh at the Kampong Glam steamer.' },
   { id: 'freeganism', name: 'Freeganism', icon: '♻️', color: '#23856b', group: 'gathering',
-    desc: 'Collect shared meals and give spare timber, fittings and machine parts another use. Start at the surplus snack trays in Kampong Glam.' },
+    desc: 'Collect shared meals, pantry ingredients, spare timber, fittings and machine parts.' },
 ];
 
 export const TRADE_WORKSHOPS = {
@@ -33,7 +34,7 @@ export const TRADE_WORKSHOPS = {
 
 // A share of two crops from each communal plot, using the paired-pick
 // format of the wild patches. Both starter plots are in Kampong Glam.
-export const COMMUNITY_GARDENS = spaceResources([
+export const BASE_GARDENS = spaceResources([
   { objId: 'coffee_garden', name: 'Coffee and cane garden', label: 'Coffee', level: 1, xp: 55, gives: 'coffee_cherries', fibre: 'sugarcane', picks: 8, respawn: 10,
     art: 'obj-roselle_thicket', tint: 'saturate(1.4) brightness(.87)', sites: [[45, 52], [45, 56], [45, 60]] },
   { objId: 'coconut_garden', name: 'Coconut and rice garden', label: 'Coconut', level: 1, xp: 55, gives: 'coconut', fibre: 'glutinous_rice', picks: 8, respawn: 10,
@@ -51,6 +52,10 @@ export const COMMUNITY_GARDENS = spaceResources([
   { objId: 'sunrise_garden', name: 'Sunrise garden', label: 'Sunrise', level: EMPYREAN_LEVEL, xp: 9700, gives: 'star_anise', fibre: 'sunrise_rice', picks: 8, respawn: 22,
     art: 'obj-mint_verge', tint: 'hue-rotate(-69deg) saturate(1.5)', sites: [[480, 318], [467, 330], [463, 330]] },
 ]);
+
+// The placement pass for the new beds runs after all existing locations.
+export const COMMUNITY_GARDENS = [...BASE_GARDENS, ...MONSOON_PATCHES.filter(p => p.skill === 'farming')]
+  .sort((a, b) => a.level - b.level);
 
 export const ORIGINAL_FORAGE_PATCHES = [
   { objId: 'mint_verge', name: 'Mint and reeds', label: 'Mint', level: 1, xp: 55, gives: 'wild_mint', fibre: 'paper_reed', picks: 8, respawn: 10,
@@ -104,6 +109,7 @@ export const HARVEST_PATCHES = [
     sites: [[458, 320], [468, 312], [482, 327]] },
 ];
 export const FORAGE_PATCHES = spaceResources([...ORIGINAL_FORAGE_PATCHES, ...SUPPLEMENTAL_FORAGE_PATCHES, ...REGIONAL_FORAGE_PATCHES, ...HARVEST_PATCHES])
+  .concat(MONSOON_PATCHES.filter(p => p.skill === 'foraging'))
   .sort((a, b) => a.level - b.level);
 
 // These anchors are translated onto the Singapore map before placement.
@@ -228,7 +234,12 @@ const kueh = [
 ];
 
 export const TRADE_RECIPES = { pottery, tea_blending: tea, papermaking: paper, kopi_brewing: kopi, kueh_making: kueh };
-for (const recipes of Object.values(TRADE_RECIPES)) alignResourceXp(spaceResources(recipes));
+for (const [skill, recipes] of Object.entries(TRADE_RECIPES)) {
+  // Monsoon rows already use the final life skill level shared with the
+  // relevant gathering, workshop and equipment entries.
+  const all = spaceResources(recipes).concat(MONSOON_RECIPES[skill]);
+  TRADE_RECIPES[skill] = alignResourceXp(all).sort((a, b) => a.level - b.level);
+}
 
 const crop = (name, icon, value, examine) => ({
   name, icon, value, stackable: true, tags: ['ingredient'], examine,
@@ -237,6 +248,7 @@ function serving(name, value, heal, healPct, examine) {
   return { name, value, heal, ...(healPct ? { healPct } : {}), stackable: true, examine };
 }
 export const KOPITIAM_ITEMS = {
+  ...MONSOON_ITEMS,
   sugarcane_snack_set: { ...serving('Sugarcane snack set', 35, 12, 0, 'Warm curry puff and kaya toast with a glass of freshly pressed cane juice.'),
     icon: '🍞', artFrom: ['kaya_toast', 'saturate(1.38) hue-rotate(12deg)'] },
   mint_chilli_burger_set: { ...serving('Mint chilli burger set', 67, 20, 0, 'A chicken burger and golden fries with a tangy chilli and wild mint dip.'),

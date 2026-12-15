@@ -85,15 +85,17 @@ test('Firemaking quotes a fresh fire and guaranteed recipes omit old failure con
 });
 
 test('island workshops pay once per batch, close to the ordinary XP of their main ingredients', () => {
-  for (const [skill, objId, picks, index] of [
-    ['pottery', 'clay_rock', 1, 0],
-    ['tea_blending', 'mint_verge', 2, 0],
-    ['papermaking', 'mint_verge', 2, 0],
-    ['tea_blending', 'dawnfern_hollow', 2, -1],
-    ['papermaking', 'dawnfern_hollow', 2, -1],
+  for (const [skill, objId, picks] of [
+    ['pottery', 'clay_rock', 1],
+    ['tea_blending', 'mint_verge', 2],
+    ['papermaking', 'mint_verge', 2],
+    ['tea_blending', 'dawnfern_hollow', 2],
+    ['papermaking', 'dawnfern_hollow', 2],
+    ['tea_blending', 'monsoon_monsoon_peach_bower', 2],
+    ['papermaking', 'monsoon_monsoon_peach_bower', 2],
   ]) {
     const g = player('corsair');
-    const recipe = TRADE_RECIPES[skill].at(index);
+    const recipe = TRADE_RECIPES[skill].find(r => r.level === OBJECTS[objId].level);
     const row = recipesFor(skill).find((r) => r.output.id === recipe.result);
     g.skills.xp[skill] = xpForLevel(recipe.level);
     const reward = recipeActionXp(g, row);

@@ -226,7 +226,7 @@ function openStation(ui, object, options, restore) {
     message.setAttribute('role', 'status');
 
     const sections = groups.filter((group) => group.recipes.length).map((group) => {
-      const fold = group.level != null || group.field;
+      const fold = group.level != null || group.field || group.collapsible;
       const section = document.createElement(fold ? 'details' : 'section');
       section.className = fold ? 'recipe-tier' : 'recipe-group';
       if (group.field) section.classList.add('field-recipes');
@@ -367,6 +367,7 @@ export function openCrafting(ui, object) {
   }]));
   const pinnacle = { name: 'A-Worthy equipment', level: pinnacleLevel, brand: true, expanded: showPinnacle, recipes: [], make };
   const classGear = { name: 'Class equipment', recipes: [], make };
+  const monsoon = { name: 'Monsoon Trails · Gear and relics', recipes: [], make, collapsible: true, expanded: false };
   const other = { name: 'Other recipes', recipes: [], make };
   for (const recipe of CRAFT) {
     const item = getItem(recipe.result);
@@ -376,12 +377,14 @@ export function openCrafting(ui, object) {
       group.recipes.push(recipe);
     } else if (item.classEquipment) {
       if (item.equip?.classId === game.jobClass) classGear.recipes.push(recipe);
+    } else if (item.monsoonBoss) {
+      if (!game.unrelatedToClass(recipe.result)) monsoon.recipes.push(recipe);
     } else other.recipes.push(recipe);
   }
   const groups = [classGear, ...tiers.values()];
   if (showPinnacle) groups.unshift(pinnacle);
   else groups.push(pinnacle);
-  groups.push(other);
+  groups.push(monsoon, other);
   openStation(ui, object, {
     title: 'Crafting', skill: 'crafting', mode: 'craft', verb: 'Craft',
     groups,

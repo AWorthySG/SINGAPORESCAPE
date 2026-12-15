@@ -54,6 +54,8 @@ import { FARMS, FARM_BY_ID, HOME_PEN } from '../data/kampongkeeping.js';
 import { APIARIES, HOME_HIVE } from '../data/beekeeping.js';
 import { FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { FIELD_BOSS_ART, FIELD_SPECIES_ART } from '../data/fieldEncounters.js';
+import { MONSOON_BOSSES, MONSOON_MONSTERS } from '../data/monsoonHunts.js';
+import { MONSOON_PATCHES } from '../data/monsoonTrades.js';
 import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
 import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
 import { drawReclaimSite } from './reclaimart.js';
@@ -230,6 +232,7 @@ export const creaturePngs = () => new Set(CREATURE_PNGS);
 // Every rank of a species (Young, Wild, Feral...) and its champions share it, and
 // it takes priority over the archetype art above.
 const SPECIES_ART = new Set([
+  ...MONSOON_MONSTERS.map(m => m.id),
   ...FIELD_SPECIES_ART,
   ...WILDLIFE.map((w) => w.family),
   'bandit', 'box_jellyfish', 'chicken', 'civet', 'forest_drake', 'fruit_bat', 'giant_crab', 'goblin',
@@ -298,6 +301,7 @@ export const speciesArt = () => new Set(SPECIES_ART);
 // Painted art for individual bosses (assets/creatures/bosses/<npcId>.webp).
 // It already wears its own crown, so the drawn crown insignia is skipped.
 const BOSS_ART = new Set([
+  ...MONSOON_BOSSES.map(b => b.id),
   ...FIELD_BOSS_ART,
   ...WILDLIFE_BOSSES.map((b) => b.id),
   'bone_colossus', 'chilli_crab', 'demon_lord', 'durian_behemoth', 'lion_of_light', 'molten_golem',
@@ -3295,6 +3299,8 @@ const WORLD_ART = {
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),
   ...Object.fromEntries([...ROCK_IDS, ...TRADE_MINERALS.map((m) => m.objId)].map((r) => [`rock-${r}`, [38, 34, 14]])),
   ...Object.fromEntries(FORAGE_PATCHES.filter(({ art }) => !art).map(({ objId }) => [`obj-${objId}`, [48, 43, 14]])),
+  ...Object.fromEntries(MONSOON_PATCHES.filter(s => s.skill !== 'foraging').map(({ objId, skill }) =>
+    [`obj-${objId}`, skill === 'freeganism' ? [40, 42, 14] : [48, 43, 14]])),
   ...Object.fromEntries(WORKSHOP_ART.map((key) => [key, [62, 55, 16]])),
   'rock-empty': [36, 32, 14],
   'obj-furnace': [50, 50, 16], 'obj-anvil': [40, 38, 15], 'obj-range': [50, 46, 16], 'obj-crafting_table': [52, 42, 16],
@@ -3839,7 +3845,7 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
   if (readyArt(art)) {
     const r = t === 'pen' || t === 'waupole' || t === 'birdhook' ? artRect(art, key, cx, cy) : null;
     if (t === 'birdhook') hookBird(ctx, obj, r, low ? 0 : time, false);   // behind the cage's bars
-    if ((t === 'forage' || t === 'garden') && obj.depleted) {
+    if ((t === 'forage' || t === 'garden' || t === 'reclaim') && obj.depleted) {
       ctx.save();
       ctx.globalAlpha *= .45;
       drawWorldArt(ctx, obj, art, key, cx, cy, time, upperAlpha, light, bend, smallRaster);

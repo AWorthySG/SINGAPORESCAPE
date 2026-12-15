@@ -1,4 +1,6 @@
 import { addFieldworkItems } from './fieldMaterials.js';
+import { MONSOON_RELICS } from './monsoonRelics.js';
+import { MONSOON_GEAR } from './monsoonGear.js';
 // Item registry. Every item the game knows about lives here.
 //
 // Fields:
@@ -1697,6 +1699,11 @@ for (const [id, item] of Object.entries(RAW)) {
   item.equip = { ...item.equip, req, combatLevel: ETERNAL_WEAR_LEVEL };
 }
 
+// Add the finished designs before making their separate fieldwork fittings.
+Object.assign(RAW, MONSOON_RELICS, MONSOON_GEAR);
+for (const { equip } of Object.values(MONSOON_GEAR)) {
+  if (equip.family) Object.assign(equip.bonuses, FAMILY_STAT[equip.family](equip.combatLevel));
+}
 addFieldworkItems(RAW);
 
 export const ITEMS = Object.fromEntries(

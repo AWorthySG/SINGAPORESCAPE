@@ -34,8 +34,8 @@
 //    flood fill) must be left behind when replaying too: habitats.js makes its
 //    water and cover maps, trainingSites.js keeps what its flood fills need.
 
-// Version 2 appends harvest sites and a separate pass of regional hunts.
-export const PLACEMENT_VERSION = 2;
+// Version 3 appends the monsoon hunts and harvest sites.
+export const PLACEMENT_VERSION = 3;
 
 const RECORD = 1, REPLAY = 2;
 const books = new WeakMap();   // world -> { mode, steps, seen, uses, report }

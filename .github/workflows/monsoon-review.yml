@@ -1,0 +1,132 @@
+name: Monsoon review
+on:
+  push:
+    branches: [codex/monsoon-trails]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope:
+          - tests/monsoon-trails.test.mjs
+          - tests/island-trades.test.mjs tests/island-harvest.test.mjs
+          - tests/fieldwork.test.mjs tests/wildlife.test.mjs
+          - tests/encounter-loot-audit.test.mjs tests/equipment-drops.test.mjs tests/boss-rewards.test.mjs
+          - tests/habitats.test.mjs tests/skillguide.test.mjs
+          - tests/render.test.mjs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test ${{ matrix.scope }}
+  artwork:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node --input-type=module <<'JS' > /tmp/selected.json
+          import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_COLLECTIONS } from './src/data/monsoonTrades.js';
+          import { MONSOON_GEAR } from './src/data/monsoonGear.js';
+          import { MONSOON_RELICS } from './src/data/monsoonRelics.js';
+          import { MONSOON_MONSTERS, MONSOON_BOSSES } from './src/data/monsoonHunts.js';
+          import { fieldGearId } from './src/data/fieldMaterials.js';
+          const gear = Object.keys(MONSOON_GEAR);
+          const paths = [
+            ...[...Object.keys(MONSOON_ITEMS), ...Object.keys(MONSOON_RELICS), ...gear, ...gear.map(fieldGearId)].map(id => 'assets/icons/item-'+id+'.webp'),
+            ...MONSOON_PATCHES.map(p => 'assets/world/obj-'+p.objId+'.webp'),
+            ...MONSOON_MONSTERS.map(m => 'assets/creatures/species/'+m.id+'.webp'),
+            ...MONSOON_BOSSES.map(b => 'assets/creatures/bosses/'+b.id+'.webp')
+          ];
+          console.log(JSON.stringify(paths));
+          JS
+          pip install -q pillow
+          python3 <<'PY'
+          import json, base64, io, hashlib, pathlib
+          from PIL import Image
+          files = json.load(open('/tmp/selected.json'))
+          assert len(set(files)) == 730
+          seen = {}
+          problems = []
+          def fingerprint(path):
+              with Image.open(path) as im:
+                  pic = im.convert('RGBA')
+                  box = pic.getchannel('A').point(lambda a: 255 if a>40 else 0).getbbox()
+                  if not box: return None
+                  sample = pic.crop(box).resize((64,64),Image.Resampling.LANCZOS).convert("RGBa")
+                  return hashlib.sha256(sample.tobytes()).hexdigest()
+          for name in files:
+              if not pathlib.Path(name).exists():
+                  problems.append('Missing '+name)
+                  continue
+              h = fingerprint(name)
+              if not h or h in seen: problems.append(str((name,seen.get(h))))
+              seen[h] = name
+          for path in pathlib.Path('assets').rglob('*.webp'):
+              if str(path) in files: continue
+              h = fingerprint(path)
+              if h in seen: problems.append(str((str(path),seen[h])))
+          print("ART",len(seen), problems[:30], flush=True)
+          for k, start in enumerate(range(0,len(files),80)):
+              subset = files[start:start+80]
+              card=Image.new('RGB',(96*10,96*((len(subset)+9)//10)),(208,231,204))
+              for j, name in enumerate(subset):
+                  if not pathlib.Path(name).exists(): continue
+                  icon=Image.open(name).convert('RGBA')
+                  icon.thumbnail((94,94),Image.Resampling.LANCZOS)
+                  card.paste(icon,(96*(j%10)+(96-icon.width)//2,96*(j//10)+(96-icon.height)//2),icon)
+              buf=io.BytesIO()
+              card.save(buf,format='WEBP',quality=81)
+              s=base64.b64encode(buf.getvalue()).decode()
+              for i in range(0,len(s),4200): print('CARD'+str(k)+'|'+s[i:i+4200])
+          assert not problems, problems[:10]
+          PY
+      - if: always()
+        run: |
+          node tools/build-site.mjs
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const files=JSON.parse(fs.readFileSync('/tmp/selected.json'));
+          const pack=JSON.parse(fs.readFileSync('_site/content-pack-files.json'));
+          const included = pack.files.filter(row => files.includes(row.url));
+          console.log('PACK',pack.version, included.length, included.reduce((v,f)=>v+f.bytes,0));
+          if (included.length!==730) process.exit(1);
+          JS
+  guide:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node --input-type=module <<'JS'
+          import './tests/seed.mjs';
+          import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_COLLECTIONS } from './src/data/monsoonTrades.js';
+          import { MONSOON_GEAR } from './src/data/monsoonGear.js';
+          import { MONSOON_RELICS } from './src/data/monsoonRelics.js';
+          import { MONSOON_MONSTERS, MONSOON_BOSSES } from './src/data/monsoonHunts.js';
+          import { fieldGearId } from './src/data/fieldMaterials.js';
+          import { getNpc } from './src/data/npcs.js';
+          import { allRecipes } from './src/game/skillguide.js';
+          const recipes = allRecipes().filter(r=>r.skill==='crafting' && !r.fieldFind);
+          for (const [i,{id,name,zone}] of MONSOON_BOSSES.entries()) {
+            const c=MONSOON_COLLECTIONS[i];
+            const g=Object.entries(MONSOON_GEAR).filter(([k,v])=>v.monsoonBoss===id);
+            const r=recipes.find(r=>r.output?.id===g[0][0]);
+            const items=[c.herb,c.fibre,c.filling,c.spice,c.paper,c.pottery,c.tea,c.kueh,c.kopi].map(k=>MONSOON_ITEMS[k].name);
+            console.log('ROW',JSON.stringify([id,name,getNpc(id).level,zone,MONSOON_RELICS['relic_'+id].name,c.level,g[0][1].equip.combatLevel,r?.level,g.map(([k,v])=>v.name),items,MONSOON_PATCHES.slice(i*2,i*2+2).map(p=>p.name)]));
+          }
+          JS

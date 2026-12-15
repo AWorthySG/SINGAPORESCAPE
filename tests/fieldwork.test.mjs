@@ -15,7 +15,7 @@ import { isQuiver } from '../src/game/equipment.js';
 import { itemSources } from '../src/game/skillguide.js';
 import { portraitFor } from '../src/render/sprites.js';
 
-test('the field catalogues double gathered materials, each class’s gear and the monster roster', () => {
+test('the field catalogues pair gear and preserve the original field roster alongside new hunts', () => {
   assert.equal(FIELD_MATERIALS.length, 332);
   assert.equal(new Set(FIELD_MATERIALS.map((find) => find.id)).size, 332);
   assert.equal(new Set(FIELD_MATERIALS.map((find) => find.name)).size, 332);
@@ -39,11 +39,11 @@ test('the field catalogues double gathered materials, each class’s gear and th
     assert.equal(eligible.filter((item) => item.fieldBase).length, eligible.length / 2, cls.name);
   }
   assert.ok(isQuiver(fieldGearId('bronze_quiver')));
-  assert.equal(ALL_MONSTER_IDS.length, 1556);
+  assert.equal(ALL_MONSTER_IDS.length, 1656);
   assert.equal(FIELD_MONSTER_IDS.length, 778);
-  assert.equal(ALL_BOSS_IDS.length, 94);
-  assert.equal(new Set(ALL_MONSTER_IDS).size, 1556);
-  assert.equal(new Set(ALL_BOSS_IDS).size, 94);
+  assert.equal(ALL_BOSS_IDS.length, 124);
+  assert.equal(new Set(ALL_MONSTER_IDS).size, 1656);
+  assert.equal(new Set(ALL_BOSS_IDS).size, 124);
 });
 
 test('reworking gear checks supplies and the exact quality, and restoring gives the original copy back', () => {

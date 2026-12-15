@@ -1,7 +1,9 @@
 import { awardFieldFind } from './fieldwork.js';
 import { ESSENCE_DEPOSITS } from '../data/enchanting.js';
 import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, CLAY_DEPOSITS, GLAZE_MINERALS, HARVEST_PATCHES, TRADE_WORKSHOPS,
-  REGIONAL_WORKSITES, REGIONAL_FORAGE_PATCHES, COMMUNITY_GARDENS } from '../data/islandTrades.js';
+  REGIONAL_WORKSITES, REGIONAL_FORAGE_PATCHES, BASE_GARDENS } from '../data/islandTrades.js';
+import { MONSOON_PATCHES } from '../data/monsoonTrades.js';
+import { districtSceneryTiles } from '../render/districtscenery.js';
 import { HUNTER_SITES } from '../data/trades.js';
 import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
@@ -125,11 +127,66 @@ export function placeIslandTrades(world) {
 // Install new sites after historical scenery and resource placement.
 export function placeSupplementalIslandTrades(world) {
   placeIslandSites(world, [...SUPPLEMENTAL_FORAGE_PATCHES, ...HUNTER_SITES, ...REGIONAL_FORAGE_PATCHES, ...REGIONAL_WORKSITES,
-    ...COMMUNITY_GARDENS], 'supplementalIslandTrades');
+    ...BASE_GARDENS], 'supplementalIslandTrades');
 }
 
 export function placeHarvestExpansion(world) {
   placeIslandSites(world, [...HARVEST_PATCHES, ...GLAZE_MINERALS], 'harvestExpansion');
+}
+
+// Final, non-blocking placements keep saved gathering routes and monster
+// homes intact. The published island records the search once for all players.
+export function installMonsoonTrades({ world, npcs, reclaimSites }) {
+  const step = placementStep(world, 'monsoonTrades');
+  const { width, mapHeight } = world;
+  let danger, reserved, safe, reachable;
+  if (!step.replaying) {
+    danger = spawnDanger(width, mapHeight, world.npcSpawns);
+    const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
+    const canStep = world.cliffEdges && ((i, j) =>
+      world.stepOk(i % width, Math.floor(i / width), j % width, Math.floor(j / width)));
+    safe = reachableFrom(width, mapHeight, origins, i => !world.baseBlocked[i] && !danger[i], canStep);
+    reachable = reachableFrom(width, mapHeight, origins, i => !world.baseBlocked[i], canStep);
+    reserved = new Set([...origins, ...districtSceneryTiles(world)].map(({ x, y }) => world.idx(x, y)));
+    for (const npc of npcs) reserved.add(world.idx(npc.spawnX, npc.spawnY));
+    for (const t of world.heritageTowns || []) {
+      for (let y = t.y0; y <= t.y1; y++) for (let x = t.x0; x <= t.x1; x++) reserved.add(world.idx(x, y));
+    }
+  }
+  function findSite(def, sx, sy) {
+    const anchor = world.authoredTile({ x: sx, y: sy });
+    const zone = world.zoneAt(anchor.x, anchor.y);
+    let edge = null;
+    // Prefer a protected walk in the authored district. On crowded older
+    // maps, a forest edge or the adjacent district can be the nearest option.
+    for (let r = 0; r <= 96; r++) {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx += Math.abs(dy) === r ? 1 : 2 * r) {
+        const x = anchor.x + dx, y = anchor.y + dy, i = world.idx(x, y);
+        if (!world.inBounds(x, y) || !reachable[i] || danger[i] || reserved.has(i)) continue;
+        if (world.isBlocked(x, y) || world.objectAt(x, y) || world.boardwalkAt(x, y) || world.gatheringNodeAtOrigin(x, y)) continue;
+        const t = world.terrainAt(x, y), here = world.zoneAt(x, y);
+        if (!here || !gatheringFits(def, here) || t === TERRAIN.PATH || t === TERRAIN.WOOD || t === TERRAIN.WATER) continue;
+        const neighbours = world.objectsIn(x - 2, y - 2, x + 2, y + 2);
+        if (neighbours.some(o => !o.wild && (o.def.skill || gatheringSource(o.def)))) continue;
+        const sides = approaches.filter(([a, b]) => {
+          const j = world.idx(x + a, y + b);
+          return reachable[j] && !danger[j] && !reserved.has(j) && !world.objectAt(x + a, y + b)
+            && world.stepOk(x, y, x + a, y + b);
+        });
+        if (sides.length < 2) continue;
+        const score = r + (here === zone ? 0 : 30) + (safe[i] ? 0 : 24) + (neighbours.some(o => o.wild) ? 12 : 0);
+        if (!edge || score < edge.score) edge = { score, i };
+      }
+      if (edge && r >= edge.score) break;
+    }
+    return edge?.i ?? null;
+  }
+  for (const { objId, skill, sites } of MONSOON_PATCHES) for (const [x, y] of sites) {
+    const i = step.pick(() => findSite(OBJECTS[objId], x, y));
+    if (i === null) continue;
+    const obj = world.addObject(objId, i % width, Math.floor(i / width), { wasWalkable: true });
+    if (skill === 'freeganism') reclaimSites.push(obj);
+  }
 }
 
 export function resolveForage(game, { obj }) {
