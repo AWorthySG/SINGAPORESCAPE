@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshGame } from '../tools/balance/common.mjs';
-import { glyphId } from '../src/data/enchanting.js';
+import { GLYPH_TIERS, glyphId } from '../src/data/enchanting.js';
 import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { baseGearGame, currentDps, dpsWith } from '../src/game/gearscore.js';
@@ -10,6 +10,8 @@ import { currentSpell } from '../src/game/statsheet.js';
 function hero(cls, weapon) {
   const game = freshGame(cls);
   for (const skill of Object.keys(game.skills.xp)) game.skills.xp[skill] = skillXpForLevel(game.skills, skill, 120);
+  // Enchanting enough to bind the tier IV glyphs below (spaced resource levels).
+  game.skills.xp.enchanting = skillXpForLevel(game.skills, 'enchanting', GLYPH_TIERS[3].level);
   for (const slot of EQUIP_SLOTS) game.equipment.clearSlot(slot);
   game.inventory.clear();
   game.equipment.set('weapon', weapon);

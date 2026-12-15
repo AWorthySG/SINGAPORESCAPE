@@ -48,9 +48,10 @@ function exhaustiveScore(game, slot, id, q, copy = 'main') {
 test('fully upgraded score finds a mixed enchant configuration for a shortbow', () => {
   // (Level 45: since the Ranged crit perks became damage (#832) and arrows
   // multiply a bow's damage instead of adding to it, whether a mix or one
-  // repeated line scores best swings from level to level; at 45 a mix wins,
-  // which is what this fixture needs.)
-  const game = hero('archer', 45, 'willow_shortbow', 'epic');
+  // repeated line scores best swings from level to level; at 40 a mix wins,
+  // which is what this fixture needs. It was 45 before combat skills got
+  // their own XP curve (#1134), which moved the swing.)
+  const game = hero('archer', 40, 'willow_shortbow', 'epic');
   // Keep this fixture's training bonuses fixed so it still exercises a mixed allocation.
   for (const { id } of ISLAND_TRADES) game.skills.xp[id] = skillXpForLevel(game.skills, id, 1);
   game.inventory.add('iron_arrow', 20);
