@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import vm from 'node:vm';
 import { buildSite, esbuildAvailable, writeContentPack } from '../tools/build-site.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -80,6 +81,7 @@ test('the site build makes one entry bundle and leaves no src/ modules in the pa
     assert.ok(existsSync(join(out, built.entry)) && existsSync(join(out, built.entry + '.map')));
     assert.doesNotMatch(html, /src="src\/|'src\/[\w/.-]+\.js'|href="src\//, 'no source modules are loaded or preloaded');
     for (const chunk of built.eager) assert.ok(html.includes(`<link rel="modulepreload" href="${chunk}" />`));
+    assert.ok(html.includes("const islandFile = '';"), 'a build without the island file preloads nothing');
     // Lazy modules stay lazy: a handful of files, not one per source module.
     assert.ok(built.scripts.length < 20, `${built.scripts.length} script files`);
     const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
@@ -98,5 +100,43 @@ test('the site build makes one entry bundle and leaves no src/ modules in the pa
     assert.doesNotMatch(html + sw, /preview-25d\//, 'the main game does not load the preview');
   } finally {
     rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('the island preload asks for the prepared file just as the game fetches it, so it comes down once', async () => {
+  const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const block = html.match(/<!-- island preload[^\n]*\n\s*<script>([\s\S]*?)<\/script>/);
+  assert.ok(block, 'index.html has the island preload');
+  assert.ok(html.indexOf(block[0]) > html.lastIndexOf('<link rel="stylesheet"'), 'after the stylesheets, so the title paints first');
+  // Run the page's script as the build fills it in.
+  const path = 'assets/island-0123456789abcdef.json';
+  const links = (file, { saveData = false, subtle = {} } = {}) => {
+    const added = [];
+    const document = { createElement: () => ({}), head: { appendChild: (l) => added.push({ ...l }) } };
+    const source = block[1].replace("const islandFile = '';", `const islandFile = ${JSON.stringify(file)};`);
+    vm.runInNewContext(source, { document, navigator: { connection: { saveData } }, window: { crypto: { subtle } } });
+    return added;
+  };
+  assert.deepEqual(links(''), [], 'from source there is no file to ask for');
+  assert.deepEqual(links(path), [{ rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: path }]);
+  assert.deepEqual(links(path, { saveData: true }), [], 'not under Save-Data, like the fetch');
+  assert.deepEqual(links(path, { subtle: null }), [], 'nor where the file could not be checked');
+  // The fetch it stands in for: a fetch() (destination '', mode 'cors') with
+  // same-origin credentials, which is what crossorigin="anonymous" asks for.
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.__AWA_ISLAND__ = { path, digest: '0'.repeat(64) };
+  globalThis.fetch = (url, options) => { calls.push([url, options]); return Promise.reject(new Error('offline')); };
+  try {
+    const { warmIsland } = await import('../src/data/launchIsland.js?preload-match');
+    warmIsland();
+    assert.equal(calls.length, 1);
+    const [url, options] = calls[0];
+    assert.equal(url, path);
+    assert.equal(options.credentials, 'same-origin');
+    assert.equal(options.mode ?? 'cors', 'cors');
+  } finally {
+    globalThis.fetch = realFetch;
+    delete globalThis.__AWA_ISLAND__;
   }
 });

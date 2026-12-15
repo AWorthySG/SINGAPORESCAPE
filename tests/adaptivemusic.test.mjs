@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOSS_GRACE, COMBAT_HOLD, DUCK, LAYER_FALL_TC, LAYER_RISE_TC, LOW_HP_IN, LOW_HP_OUT, OPEN_CUTOFF, VICTORY_SECONDS,
-  MoodLayers, moodMix, moodState, noteBossDown, noteDuck, noteFight, rampFor, stepMood,
+  BOSS_GRACE, COMBAT_HOLD, DUCK, LAYER_FALL_TC, LAYER_RISE_TC, LOW_HP_IN, LOW_HP_OUT, OPEN_CUTOFF, PIECES_KEPT, PIECES_KEPT_LOW,
+  VICTORY_SECONDS, MoodLayers, moodMix, moodState, noteBossDown, noteDuck, noteFight, rampFor, stepMood,
 } from '../src/audio/adaptiveMusic.js';
 import { RegionMusic } from '../src/audio/regionMusic.js';
 
@@ -156,7 +156,7 @@ function fakeCtx() {
     exponentialRampToValueAtTime(v, t) { this.calls.push(['exp', v, t]); }, setTargetAtTime(v, t, c) { this.calls.push(['target', v, t, c]); },
     cancelScheduledValues() {} });
   const node = (kind, extra = {}) => { const n = { kind, gain: param(), frequency: param(), Q: param(), detune: param(), out: [],
-    connect(o) { this.out.push(o); return o; }, disconnect() {}, start(t) { this.startAt = t; }, stop(t) { this.stopAt = t; }, ...extra }; made.push(n); return n; };
+    connect(o) { this.out.push(o); return o; }, disconnect() {}, start(t, offset) { this.startAt = t; this.offset = offset; }, stop(t) { this.stopAt = t; }, ...extra }; made.push(n); return n; };
   const ctx = {
     currentTime: 0, sampleRate: 8000, state: 'running', made,
     createGain: () => node('gain'), createOscillator: () => node('osc'), createBiquadFilter: () => node('filter'),
@@ -255,4 +255,127 @@ test("a boss's entrance gets a sting: a swelling timpani roll into a minor chord
   // It lasts about as long as the entrance banner (1.5s), give or take.
   const end = Math.max(...oscs.map((o) => o.stopAt));
   assert.ok(end > 1.2 && end < 2.6, `ends at ${end}`);
+});
+
+// ---- Pieces rendered once (an OfflineAudioContext), on a pretend one ----
+// Each render keeps the nodes it was given and finishes when the test says so,
+// handing back a buffer the length it was asked for.
+function fakeOffline() {
+  const renders = [];
+  function Offline(channels, length, sampleRate) {
+    const off = fakeCtx();
+    const data = new Float32Array(length);
+    Object.assign(off, { channels, length, sampleRate });
+    off.destination = { kind: 'dest', context: off, out: [] };
+    off.startRendering = () => new Promise((resolve) => {
+      off.finish = () => resolve({ length, sampleRate, offline: off, getChannelData: () => data });
+    });
+    renders.push(off);
+    return off;
+  }
+  return { Offline, renders };
+}
+async function finish(renders) {
+  for (const r of renders) r.finish?.();
+  await new Promise((r) => setTimeout(r, 0));
+}
+const tones = (nodes) => nodes.filter((n) => n.kind === 'osc').map((o) => [o.type, Math.round(o.frequency.calls[0][1]), o.startAt]);
+
+test('the fight layers are rendered once, then play from buffers: the pulse as one looping source, a bar of bass as one source', async () => {
+  const ctx = fakeCtx(), out = ctx.createGain();
+  const { Offline, renders } = fakeOffline();
+  const mood = new MoodLayers(ctx, out, () => 0.5, Offline);
+  const track = { score, start: 0 };
+  const input = { ...calmInput(), fighting: true };
+  const run = (from, to) => { for (let t = from; t < to; t += 0.12) { ctx.currentTime = t; mood.update(input, track, true); } };
+  // The first bars play live, as before, while their pieces render: each once.
+  run(0, 4);
+  assert.ok(ctx.made.some((n) => n.kind === 'osc'), 'live notes meanwhile');
+  assert.deepEqual([...mood._kept.keys()].sort(), ['bass:120:41', 'bass:120:45', 'pulse:120']);
+  assert.equal(renders.length, 3);
+  // The pieces hold the notes the live layers play. Two bars of pulse: kicks on
+  // beats one and three, the brush on beat four of the first bar.
+  assert.deepEqual(renders[0].made.filter((n) => n.kind === 'osc').map((o) => o.startAt), [0, 1, 2, 3]);
+  assert.deepEqual(renders[0].made.filter((n) => n.kind === 'noise').map((n) => n.startAt), [1.5]);
+  // A bar of bass on A: the root and its octave, then the fifth (E) and its octave on beat three.
+  assert.deepEqual(tones(renders[1].made), [['triangle', 110, 0], ['sine', 220, 0], ['triangle', 165, 1], ['sine', 330, 1]]);
+  const root = renders[1].made.find((n) => n.kind === 'osc');
+  assert.equal(root.out[0].gain.calls[1][1], 0.105, 'at its own level');
+  assert.equal(root.out[0].out[0], renders[1].destination);
+  await finish(renders);
+  // Once ready, the pulse loops from the next eighth due, at that eighth's place in the loop.
+  run(4, 6);
+  const loop = mood._loops.pulse;
+  assert.ok(loop, 'the pulse loops');
+  assert.equal(loop.src.buffer.offline, renders[0]);
+  assert.equal(loop.src.loop, true);
+  assert.equal(loop.src.loopEnd, 4, 'round every two bars (120 bpm)');
+  const step = Math.round(loop.src.startAt / 0.25);
+  assert.ok(step >= 16 && Math.abs(loop.src.startAt - step * 0.25) < 1e-9, 'on an eighth of the tune');
+  assert.ok(Math.abs(loop.src.offset - (step % 16) * 0.25) < 1e-9, 'at the matching place in the loop');
+  assert.equal(loop.src.out[0], loop.g);
+  assert.equal(loop.g.out[0], mood.bus.pulse, 'through the pulse bus, so its level and fades still apply');
+  // From then on a bar of bass is one source, and nothing else is made.
+  const before = ctx.made.length;
+  run(6, 10);
+  const made = ctx.made.slice(before);
+  assert.ok(made.length >= 2, 'a bar of bass at a time');
+  for (const n of made) {
+    assert.equal(n.kind, 'noise', 'only buffer sources: no oscillators, gains or filters');
+    assert.ok(n.buffer.offline === renders[1] || n.buffer.offline === renders[2]);
+    assert.equal(n.out[0], mood.bus.bass);
+  }
+  assert.equal(mood._loops.pulse, loop, 'the one loop carries on');
+  assert.equal(renders.length, 3, 'nothing rendered again');
+  // The fight fades: the loop stops with the layer.
+  input.fighting = false;
+  run(10, 10 + COMBAT_HOLD + 8);
+  assert.equal(mood._loops.pulse, null);
+  assert.ok(Number.isFinite(loop.src.stopAt));
+});
+
+test('the heartbeat loops from its piece, a sting heard again is one source, and the low tier keeps fewer pieces', async () => {
+  const ctx = fakeCtx(), out = ctx.createGain();
+  const { Offline, renders } = fakeOffline();
+  const mood = new MoodLayers(ctx, out, () => 0.5, Offline);
+  const track = { score, start: 0 };
+  const input = { ...calmInput(), hp: 0.1 };
+  ctx.currentTime = 0; mood.update(input, track, true);
+  assert.equal(renders.length, 1, 'the heartbeat renders');
+  assert.deepEqual(tones(renders[0].made), [['sine', 78, 0], ['sine', 67, 0.25]], 'lub-dub');
+  assert.ok(ctx.made.some((n) => n.kind === 'osc'), 'and beats live meanwhile');
+  await finish(renders);
+  ctx.currentTime = 0.12; mood.update(input, track, true);
+  const heart = mood._loops.heart;
+  assert.ok(heart && heart.src.loop, 'then loops');
+  assert.equal(heart.src.loopEnd, 1.15);
+  assert.equal(heart.src.startAt, 1.15, 'from the next beat due');
+  assert.equal(heart.g.out[0], mood.bus.heart);
+  const before = ctx.made.length;
+  for (let t = 0.24; t < 4; t += 0.12) { ctx.currentTime = t; mood.update(input, track, true); }
+  assert.equal(ctx.made.length, before, 'nothing more is made while it beats');
+  ctx.currentTime = 4; mood.update(input, track, false);
+  assert.equal(mood._loops.heart, null, 'it rests while the music is off');
+  assert.ok(Number.isFinite(heart.src.stopAt));
+  // A boss's entrance: live the first time, rendered with the same notes, then one source.
+  const k = ctx.made.length;
+  mood.sting('boss', score);
+  assert.equal(renders.length, 2);
+  const pitches = (nodes) => nodes.filter((n) => n.kind === 'osc').map((o) => [o.type, o.frequency.calls[0][1]]);
+  assert.deepEqual(pitches(renders[1].made), pitches(ctx.made.slice(k)));
+  await finish(renders);
+  const n = ctx.made.length;
+  mood.sting('boss', score);
+  const again = ctx.made.slice(n);
+  assert.equal(again.length, 1);
+  assert.equal(again[0].buffer.offline, renders[1]);
+  assert.equal(again[0].out[0], mood.stingBus);
+  // The cache is bounded, the least recently heard going first; tighter on the low tier.
+  mood.lowTier = true;
+  for (let i = 0; i < 40; i++) mood._piece(`test:${i}`, 0.1, () => {});
+  assert.equal(mood._kept.size, PIECES_KEPT_LOW);
+  assert.ok(mood._kept.has('test:39') && !mood._kept.has('test:0') && !mood._kept.has('heart'));
+  mood.lowTier = false;
+  for (let i = 40; i < 80; i++) mood._piece(`test:${i}`, 0.1, () => {});
+  assert.equal(mood._kept.size, PIECES_KEPT);
 });
