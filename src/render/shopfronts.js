@@ -46,7 +46,7 @@ function shape(g, points, colour, w = 1.2, edge) {
 }
 function line(g, colour, w, ...xy) { shape(g, xy, null, w, colour); }
 function letters(g, name, x, y, size, colour, maxWidth) {
-  g.font = '900 ' + size + 'px Nunito,"Trebuchet MS",sans-serif';
+  g.font = `900 ${size}px Nunito,"Trebuchet MS",sans-serif`;
   g.fillStyle = shade;
   g.fillText(name, x + .6, y + 1, maxWidth);
   g.fillStyle = colour;

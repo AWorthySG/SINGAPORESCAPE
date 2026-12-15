@@ -473,7 +473,9 @@ test('WebGL terrain stays active in flat, low graphics and paused depth views', 
       assert.equal(world, g.world);
       assert.equal(projection.k, 0);
       assert.equal(projection.c, 1);
-      assert.equal(overlay, undefined);
+      // The flat view passes no ground-effects overlay (null since the warp
+      // call gained its later arguments).
+      assert.equal(overlay ?? null, null);
       assert.equal(g.camera.proj(), null);
       assert.equal(g.camera.reliefSlopes, true);
       assert.equal(renderer._islandFrame, true);

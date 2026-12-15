@@ -54,14 +54,20 @@ test('terrain pre-bakes the selected MRT stop and the next walking leg before th
     return cv;
   };
 
+  // The visible chunks are drawn first; the spare time left at the end of
+  // the frame then warms the destination or the route (#1090).
+  const frame = () => {
+    renderer._drawTerrainChunks(0, 0, 800, 600);
+    renderer._warmCanvasRoute(800, 600, renderer._warmTravelTile(), Infinity);
+  };
   game.bus.emit('warm-mrt', { x: 101, y: 102 });
-  renderer._drawTerrainChunks(0, 0, 800, 600);
+  frame();
   assert.deepEqual(requests, [[0, 0, false], [3, 3, true]], 'one off-screen chunk, centred on the chosen MRT stop');
 
   requests.length = 0;
   game.ui.modal = null;
   assert.equal(renderer._warmTravelTile(), null, 'closing the MRT menu clears its warm destination');
-  renderer._drawTerrainChunks(0, 0, 800, 600);
+  frame();
   assert.deepEqual(requests, [[0, 0, false], [1, 0, true]], 'the next chunk on the route takes priority');
 
   game.teleports = new Teleports(game);
@@ -363,6 +369,13 @@ test('world art stays in lock-step with assets/world/ and names real objects', a
   const { groundDetailArt } = await import('../src/render/terrainfx.js');
   const { festArt } = await import('../src/render/festivalart.js');   // festival pictures, not objects (FEST_ART)
   const { boardwalkArt } = await import('../src/render/boardwalk.js');
+  const { MRT_STATION_ART } = await import('../src/data/transport.js');
+  const { readFileSync } = await import('node:fs');
+  const scenery = readFileSync(new URL('../src/render/districtscenery.js', import.meta.url), 'utf8');
+  const vistas = new Set([...scenery.slice(scenery.indexOf('const REGION_VISTAS')).matchAll(/^  \['([\w-]+)', '/gm)].map((m) => m[1]));
+  // Looks an object wears through its `art:` field in the town and world data.
+  const worn = new Set(['townDistricts.js', 'world.js', 'landmarks.js'].flatMap((f) =>
+    [...readFileSync(new URL(`../src/data/${f}`, import.meta.url), 'utf8').matchAll(/art: '(obj-[\w-]+)'/g)].map((m) => m[1])));
   const dir = fileURLToPath(new URL('../assets/world/', import.meta.url));
   const onDisk = new Set(readdirSync(dir).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5)));
   const declared = new Set([...worldArt(), ...[...groundTextures()].map((g) => `ground-${g}`), ...groundDetailArt(), ...festArt(), ...boardwalkArt()]);
@@ -376,6 +389,17 @@ test('world art stays in lock-step with assets/world/ and names real objects', a
     if (key === 'obj-lore_scroll' || key === 'obj-ransacked_stall') continue;   // story objects (story.js, lore.js)
     if (key === 'obj-gravestone') continue;   // where you last fell (grave.js)
     if (['obj-event_shoal', 'rock-meteorite', 'tree-ancient'].includes(key)) continue;   // world event nodes (worldevents.js)
+    if (key.startsWith('obj-mrt-')) {   // an MRT entrance's look, worn by the station object (transport.js, #1005)
+      assert.ok(Object.values(MRT_STATION_ART).includes(key), `${key} dresses a station`);
+      continue;
+    }
+    // A town's landmark look worn by another object (`art:`, townDistricts.js,
+    // #1006), or a region's vista placed by districtscenery.js (#1007).
+    if (key.startsWith('obj-region-')) {
+      assert.ok(vistas.has(key.slice('obj-region-'.length)), `${key} is a region vista`);
+      continue;
+    }
+    if (worn.has(key)) continue;
     let id = key.replace(/^(obj|tree|stump|rock)-/, '').replace(/-\d+$/, '');   // animation frames end in -0, -1...
     if (id.startsWith('farm_patch-')) {
       assert.ok(Object.hasOwn(CROP_BY_ID, id.slice('farm_patch-'.length)), `${key} names a real crop`);
@@ -1001,8 +1025,14 @@ test('art pack 10: residents, zone signs, story objects and UI badges use their 
   const { townArt, worldArt } = await import('../src/render/sprites.js');
   const { RESIDENTS } = await import('../src/data/consequences.js');
   const { UI_ICONS, uiIconHTML } = await import('../src/render/icons.js');
-  // Every living-world resident has their own townsfolk picture.
-  for (const id of Object.keys(RESIDENTS)) assert.ok(townArt().has(id), `${id} has its own townsfolk art`);
+  // Every living-world resident has their own townsfolk picture, except one
+  // drawn as a creature (artId, #1012), which wears that creature's painting.
+  const { speciesArt } = await import('../src/render/sprites.js');
+  const { getNpc } = await import('../src/data/npcs.js');
+  for (const [id, r] of Object.entries(RESIDENTS)) {
+    if (r.artId) assert.ok(speciesArt().has(getNpc(r.artId)?.family), `${id} wears the ${r.artId}'s painting`);
+    else assert.ok(townArt().has(id), `${id} has its own townsfolk art`);
+  }
   // Each resource zone's signpost wears its skill's sign; ordinary signs stay plain.
   const { buildWorld } = await import('../src/data/world.js');
   const data = buildWorld();
@@ -1050,6 +1080,9 @@ test('gameplay art pack: items, world objects, quest givers, pets and gameplay i
   // World objects: every object with a picture of its own shows it untinted, never a borrowed one.
   for (const [id, d] of Object.entries(OBJECTS)) {
     if (!worldArt().has(`obj-${id}`)) continue;
+    // The Endless Gate defends the A-Worthy Monument itself (#1032); its own
+    // gate-shrine picture stays as the arena's guide landmark (districtVisuals.js).
+    if (id === 'gate_shrine') { assert.ok(d.art === 'obj-shrine' && !d.tint, 'the gate defends the Monument, untinted'); continue; }
     assert.ok(!d.art && !d.tint, `${id} wears its own picture, not a tinted borrow`);
   }
   for (const id of Object.keys(OBJECTS).filter((k) => OBJECTS[k].type === 'agility' && OBJECTS[k].level >= 100)) assert.ok(worldArt().has(`obj-${id}`), `${id} has its own picture`);

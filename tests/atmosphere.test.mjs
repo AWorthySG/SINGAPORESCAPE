@@ -166,7 +166,7 @@ test('the renderer samples the region mood only when you move to a new tile', ()
 });
 
 test('every mapped district has a distinct light palette, including the indoor arena', () => {
-  const zones = [...Object.keys(DISTRICT_VISUALS), 'The Endless Gate'];
+  const zones = [...new Set([...Object.keys(DISTRICT_VISUALS), 'The Endless Gate'])];
   const fallback = regionLightFor('Singapore');
   for (const name of zones) assert.notEqual(regionLightFor(name), fallback, name);
   assert.equal(new Set(zones.map((name) => regionLightFor(name).night.join(','))).size, zones.length);

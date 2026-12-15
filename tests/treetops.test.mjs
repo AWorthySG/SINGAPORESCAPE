@@ -15,6 +15,7 @@ globalThis.Image = class { constructor() { this.naturalWidth = 170; this.natural
 const { worldArt, drawObjectSprite } = await import('../src/render/sprites.js');
 const { OBJECTS } = await import('../src/data/objects.js');
 const { bakeBudget } = await import('../src/render/governor.js');
+const { resourceLook } = await import('../src/render/resourceLooks.js');
 
 const dir = fileURLToPath(new URL('../assets/world/', import.meta.url));
 // Measured from each file's alpha (Node cannot decode .webp): the rows of clear
@@ -62,7 +63,8 @@ test('a tree is drawn whole, its full height above its feet, at any moment of it
   for (const [id, def] of trees) {
     for (const bend of [0, -0.038, 0.024]) {
       const ctx = recordingCtx();
-      drawObjectSprite(ctx, { objId: id, def, x: 7, y: 9, depleted: false }, 100, 100, 700, false, false, 1, null, bend);
+      const obj = { objId: id, def, x: 7, y: 9, depleted: false };
+      drawObjectSprite(ctx, obj, 100, 100, 700, false, false, 1, null, bend);
       assert.equal(ctx.clips, 0, `${id}: nothing clips the canopy`);
       assert.equal(ctx.draws.length, bend ? 3 : 1);
       let last = null, rows = 0;
@@ -76,7 +78,10 @@ test('a tree is drawn whole, its full height above its feet, at any moment of it
         last = pic;
       }
       assert.equal(rows, 200);
-      assert.ok(Math.abs(last.endX - (100 - Math.min(66, 74 * 170 / 200) / 2)) < 1e-6, `${id}: the root stays put`);
+      // Each tree has its own width and may be mirrored (resourceLooks.js, #1103);
+      // the root stays centred on its feet either way.
+      const look = resourceLook(obj), half = Math.min(66, 74 * 170 / 200) * (look?.sx ?? 1) / 2;
+      assert.ok(Math.abs(last.endX - (look?.flip ? 100 + half : 100 - half)) < 1e-6, `${id}: the root stays put`);
     }
   }
 });

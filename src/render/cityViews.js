@@ -7,6 +7,9 @@ const sun = '#ffe4a1';
 
 export function scene(paint) {
   return (ctx) => {
+    // Every street view (and the rail illustrations built on this) is drawn
+    // with Path2D. Headless runs have no Path2D, so they leave the view blank.
+    if (typeof Path2D === 'undefined') return;
     ctx.save();
     ctx.translate(-62, -91);
     ctx.lineJoin = ctx.lineCap = 'round';

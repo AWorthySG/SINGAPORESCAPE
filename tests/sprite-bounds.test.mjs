@@ -142,9 +142,10 @@ test('a dying pack monster falls as its sticker when frames are trimmed or graph
 });
 
 test('an exhausted bake budget draws the painted monster and prepares its sticker on a later frame', () => {
-  const { ms, clock } = bakeBudget;
+  const { ms, clock, defaultMs } = bakeBudget;
   let now = 0;
-  bakeBudget.ms = 1;
+  // A new frame resets the allowance to the default (governor.js, #1125).
+  bakeBudget.ms = bakeBudget.defaultMs = 1;
   bakeBudget.clock = () => ++now;
   const render = (family, sprite) => {
     const screen = recordingCtx(fakeCanvas());
@@ -161,14 +162,14 @@ test('an exhausted bake budget draws the painted monster and prepares its sticke
     bakeBudget.frame();
     assert.equal(typeof render('hyacinth_tangle', 'plant').getContext, 'function');
   } finally {
-    bakeBudget.ms = ms;
+    bakeBudget.ms = ms; bakeBudget.defaultMs = defaultMs;
     bakeBudget.clock = clock;
     bakeBudget.frame();
   }
 });
 
 test('low and trimmed graphics draw ordinary monsters in one blit without preparing their puppet', () => {
-  const { ms, clock } = bakeBudget;
+  const { ms, clock, defaultMs } = bakeBudget;
   const createElement = document.createElement;
   let reads = 0, now = 0;
   document.createElement = () => {
@@ -199,7 +200,8 @@ test('low and trimmed graphics draw ordinary monsters in one blit without prepar
   try {
     globalThis.Image = PartsLoading;
     assert.ok(ex, 'a painted monster whose parts are loading is left to draw as a puppet');
-    bakeBudget.ms = 1;
+    // A new frame resets the allowance to the default (governor.js, #1125).
+    bakeBudget.ms = bakeBudget.defaultMs = 1;
     bakeBudget.clock = () => ++now;
     bakeBudget.frame();
     assert.equal(render(), 1, 'the sticker bake uses up the allowance');
@@ -215,7 +217,7 @@ test('low and trimmed graphics draw ordinary monsters in one blit without prepar
   } finally {
     globalThis.Image = Painted;
     document.createElement = createElement;
-    bakeBudget.ms = ms;
+    bakeBudget.ms = ms; bakeBudget.defaultMs = defaultMs;
     bakeBudget.clock = clock;
     bakeBudget.frame();
   }

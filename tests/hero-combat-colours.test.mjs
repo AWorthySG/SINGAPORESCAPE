@@ -11,7 +11,7 @@ function context() {
   return {
     strokes, fills, stops, globalAlpha: 1,
     save: no, restore: no, translate: no, rotate: no, scale: no, setLineDash: no,
-    beginPath: no, closePath: no, moveTo: no, lineTo: no, arc: no, ellipse: no, drawImage: no,
+    beginPath: no, closePath: no, moveTo: no, lineTo: no, quadraticCurveTo: no, bezierCurveTo: no, arc: no, ellipse: no, drawImage: no,
     createRadialGradient: () => ({ addColorStop(at, paint) { stops.push(paint); } }),
     stroke() { strokes.push(this.strokeStyle); }, fill() { fills.push(this.fillStyle); },
   };
@@ -59,7 +59,9 @@ test('painted strikes use a class tint while muzzle sparks keep their gold fill'
 test('a class preview can show ranged and magic effects using only its clip clock', () => withArt(() => {
   const draw = (jobClass, weaponType, clip, u, effects = {}) => {
     const ctx = context();
-    const anim = sampleHeroClip(clip, u, { jobClass, kind: 'combat', ...effects });
+    // Bow effects follow the bow in hand (#1004), so the archer holds a shortbow.
+    const weapon = weaponType === 'ranged' ? 'shortbow' : null;
+    const anim = sampleHeroClip(clip, u, { jobClass, kind: 'combat', weapon, ...effects });
     drawPlayer(ctx, 0, 0, { jobClass, anim, hasWeapon: true, weaponType });
     return ctx;
   };

@@ -1468,7 +1468,7 @@ export class TerrainFx {
           g.lineTo(at, top + TILE);
         }
       }
-      g.strokeStyle = '#393642';
+      g.strokeStyle = '#363650';
       g.lineWidth = .85;
       g.stroke();
       g.restore();

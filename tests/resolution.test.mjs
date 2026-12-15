@@ -23,6 +23,10 @@ test('Graphics: Low draws at 1x; a big screen stays within the pixel budget; nev
   assert.equal(canvasDpr({ ...iphone13, lowFx: true }), 1);
   const big = canvasDpr({ deviceDpr: 2, w: 2560, h: 1440 });
   assert.ok(big < 1 && Math.abs(2560 * 1440 * big * big - PIXEL_BUDGET) < 1);
-  assert.equal(canvasDpr({ deviceDpr: 1, w: 4000, h: 4000, scale: 0.6 }), MIN_DPR);
+  assert.equal(canvasDpr({ deviceDpr: 1, w: 1280, h: 720, scale: 0.5 }), MIN_DPR, 'the governor never steps below the floor');
+  // A vast screen whose budget is already under the floor keeps that budget
+  // (#1088): the governor cannot take it lower, nor does the floor raise it.
+  const vast = canvasDpr({ deviceDpr: 1, w: 4000, h: 4000, scale: 0.6 });
+  assert.ok(vast < MIN_DPR && Math.abs(4000 * 4000 * vast * vast - PIXEL_BUDGET) < 1);
   assert.equal(canvasDpr(), 1);
 });

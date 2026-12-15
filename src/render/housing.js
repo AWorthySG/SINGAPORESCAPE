@@ -43,7 +43,7 @@ function flats(accent, shade, number, high) {
     rect(77, top - 10, 9, 6, '#e6c996', ink);
     oval(81.5, top - 10, 4.5, 1.3, '#fff1c2', ink, .85);
     rect(53, cap + 4, 12, 9, '#ffecb6', ink, .7);
-    ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = 'bold 7px sans-serif';
+    ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = 'bold 7px Nunito,"Trebuchet MS",sans-serif';
     ctx.fillText(number, 59, cap + 11, 11);
     for (let y = cap + 16; y < 60; y += 8.5) rect(55, y, 6.5, 3, '#3f546b', '#ffda94', .8);
     rect(54, 66, 10, 10, '#394053', ink);

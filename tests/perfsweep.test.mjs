@@ -87,13 +87,16 @@ test('NPC refreshes read the local buckets and keep global combat and ally state
   const foe = new NPC('goblin', p.x + 200, p.y, 0, {});
   const near = new NPC('goblin', p.x + 1, p.y, 0, {});
   const merc = new NPC('goblin', p.x + 300, p.y, 0, {});
-  let reads = 0;
-  g.npcs = new Proxy([foe, near, merc], { get(list, key, receiver) {
-    if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
-    return Reflect.get(list, key, receiver);
+  // A crowd far away: a walk of the roster would read every one of them.
+  const crowd = Array.from({ length: 40 }, (_, i) => new NPC('goblin', p.x + 100 + i, p.y + 100, 0, {}));
+  const list = [foe, near, merc, ...crowd];
+  let reads = 0, crowdReads = 0;
+  g.npcs = new Proxy(list, { get(target, key, receiver) {
+    if (typeof key === 'string' && /^\d+$/.test(key)) { reads++; if (crowd.includes(target[key])) crowdReads++; }
+    return Reflect.get(target, key, receiver);
   } });
   assert.deepEqual(g.nearbyNpcs(), [near]);
-  reads = 0;
+  reads = crowdReads = 0;
 
   foe.temporary = true;
   foe.target = p;
@@ -111,7 +114,10 @@ test('NPC refreshes read the local buckets and keep global combat and ally state
   assert.equal(g._npcIndex.sync().hasDeadTemporaries(), false);
   g.tickCount += 12;
   assert.deepEqual(g.nearbyNpcs(), [near]);
-  assert.equal(reads, 0, 'refreshing the candidates never walked the roster again');
+  // The buckets name their NPCs by roster position (#1150), so a refresh reads
+  // just the few it returns from the live list, never the crowd beyond them.
+  assert.equal(crowdReads, 0, 'refreshing the candidates never walked the roster again');
+  assert.ok(reads <= 6, `${reads} roster reads`);
 });
 
 test('the frame update animates exactly the NPCs within 48 tiles, and every ally wherever it is', () => {

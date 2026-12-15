@@ -82,8 +82,11 @@ test('the site build makes one entry bundle and leaves no src/ modules in the pa
     assert.doesNotMatch(html, /src="src\/|'src\/[\w/.-]+\.js'|href="src\//, 'no source modules are loaded or preloaded');
     for (const chunk of built.eager) assert.ok(html.includes(`<link rel="modulepreload" href="${chunk}" />`));
     assert.ok(html.includes("const islandFile = '';"), 'a build without the island file preloads nothing');
-    // Lazy modules stay lazy: a handful of files, not one per source module.
-    assert.ok(built.scripts.length < 20, `${built.scripts.length} script files`);
+    // Lazy modules stay lazy: shared chunks, not one per source module. Each
+    // window or system loaded with import() (there are a few dozen now) adds
+    // the chunks esbuild splits out for it, so compare with the source count.
+    const sources = readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.js')).length;
+    assert.ok(built.scripts.length < sources / 6, `${built.scripts.length} script files for ${sources} source modules`);
     const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
     assert.deepEqual(sheets, [built.css]);
     assert.match(built.css, /^styles\/site-[0-9a-f]{8}\.css$/);
