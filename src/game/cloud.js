@@ -337,6 +337,16 @@ export class CloudSync {
         this._set('error', 'Your device save changed. Reload before starting over.');
         return false;
       }
+      // The cloud can be reset between the comparison and the download.
+      // Choosing a different cloud character never authorises deleting an
+      // unsynced copy if the cloud character has since disappeared.
+      const local = this.localSave(raw)?.summary;
+      if (local && !(this.choice?.cloud?.deleted && this.choice.cloud.rev === rev) &&
+          decideSync({ local, cloud: r.data, last: this.last }) !== 'download') {
+        this.choice = { local, cloud: r.data };
+        this._set('conflict');
+        return false;
+      }
       return this._applyReset(rev, booting);
     }
     if (!save) { this.choice = null; return this.uploadNow(); }

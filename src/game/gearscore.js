@@ -71,6 +71,7 @@ const memo = new WeakMap();
 // against a task monster, never here. Strength is Melee's mirror.
 const SCORE_SKILLS = ['attack', 'hitpoints', 'defence', 'ranged', 'magic', 'prayer', 'agility'];
 const perkText = new WeakMap();
+const tierText = new WeakMap();
 
 /** The levels behind gear scores, Equip best's plan and the ▲ / ▼ marks, as a
  *  key. Life skills count only by what they do in a fight: their perks
@@ -85,7 +86,11 @@ export function gearLevelsKey(game) {
   let text = perks ? perkText.get(perks) : '';
   if (text === undefined) perkText.set(perks, text = JSON.stringify(perks));
   // A design unlock also changes unworn copies in the bag, bank and shops.
-  return `${key}${sk.combatLevel()}|${sk.level('enchanting') >= SECOND_SOCKET_LEVEL}|${text}|${JSON.stringify(game.equipment?.signatureTiers)}`;
+  // The unlock replaces the map, so scoring candidates only serialises it once.
+  const tiers = game.equipment?.signatureTiers;
+  let unlocked = tiers ? tierText.get(tiers) : '';
+  if (unlocked === undefined) tierText.set(tiers, unlocked = JSON.stringify(tiers));
+  return `${key}${sk.combatLevel()}|${sk.level('enchanting') >= SECOND_SOCKET_LEVEL}|${text}|${unlocked}`;
 }
 
 /** Live effects that may change the score without a gear or level change. */

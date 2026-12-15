@@ -48,7 +48,7 @@ export function upgradeSignature(game, id, boss, expectedLevel) {
   try {
     if (bag.remove(plan.next.material, 1) !== 1) return false;
     game.trophyExchange[boss].credit--;
-    game.equipment.signatureTiers[plan.design] = expectedLevel;
+    game.equipment.signatureTiers = { ...game.equipment.signatureTiers, [plan.design]: expectedLevel };
     game.saveSoon = true;
   } finally {
     if (held) bag.release();

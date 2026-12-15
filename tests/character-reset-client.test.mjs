@@ -145,6 +145,16 @@ test('an offline failure or a newer cloud revision cannot erase either save', as
   assert.equal(reloads(), 0);
 });
 
+test('a reset racing a cloud download cannot silently discard unsynced XP', async t => {
+  const { sync, device, store } = await fixture(t);
+  device.set(SAVE_KEY, character(150));
+  sync.choice = { local: sync.localSave().summary, cloud: { rev: 1 } };
+  await store.saveCas('player', 1, '{"rev":2,"deleted":true}', 'null');
+  assert.equal(await sync.takeCloud(), false);
+  assert.equal(sync.choice.cloud.deleted, true);
+  assert.equal(device.get(SAVE_KEY), character(150));
+});
+
 test('a late success cannot clear a different account opened in another tab', async t => {
   const { sync, api, device, reloads } = await fixture(t);
   const send = api.fetch;
