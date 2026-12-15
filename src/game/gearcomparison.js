@@ -30,9 +30,9 @@ export function gearRequirements(game, item, slot, main) {
   if (eq.weaponType && cls && (!item.signature || !canWield(cls.id, eq.weaponType))) {
     checks.push({ label: `Can wield ${WEAPON_TYPE_NAMES[eq.weaponType] || eq.weaponType}`, met: canWield(cls.id, eq.weaponType) });
   }
-  if (shieldBarred(cls?.id, id)) checks.push({ label: noShieldMsg(cls.id), met: false });
   if (eq.family) checks.push({ label: `${ARMOUR_FAMILIES[eq.family].name} armour`, met: canWear(cls?.id, id) });
-  if (slot === 'shield' && offhandBlocked(main, id, game.jobClass)) {
+  if (shieldBarred(cls?.id, id, slot)) checks.push({ label: noShieldMsg(cls.id), met: false });
+  else if (slot === 'shield' && offhandBlocked(main, id, game.jobClass)) {
     const label = corsairParang(main, game.jobClass) ? CORSAIR_PARANG_OFFHAND
       : isTackleBox(id) ? 'Combat rod or crossbow' : `${getItem(main).name} needs both hands`;
     checks.push({ label, met: false });
@@ -77,7 +77,7 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
   const ready = checks.every((req) => req.met);
   const worn = eq.get(slot);
   const wornQuality = eq.qualityIn(slot);
-  const current = worn ? getItem(worn).equip?.bonuses || {} : {};
+  const current = worn ? eq.baseBonuses(worn) : {};
   const carry = ready ? planCarry(eq, id, slot, q) : null;
 
   const base = baseGearGame(game), preview = base.equipment;
@@ -101,7 +101,7 @@ export function gearComparison(game, id, quality = null, wantedSlot = null) {
 
   return {
     id, quality: q, slot, slots, worn, wornQuality, ready, checks, carry, stowed, damage, verdict,
-    stats: compareStats(id, worn, item.equip.bonuses || {}, current, slot),
+    stats: compareStats(id, worn, eq.baseBonuses(id), current, slot),
     gainedSets: afterSets.filter((set) => !beforeSets.includes(set)),
     lostSets: beforeSets.filter((set) => !afterSets.includes(set)),
     twoHanded: isTwoHanded(id),

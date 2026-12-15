@@ -1,6 +1,6 @@
 import { SKILL_IDS, SKILL_BY_ID, startLevel } from '../data/skills.js';
-import { levelForXp, xpForLevel, maxLevelFor, maxXpFor, pastCapXpMult,
-  legacyEquivalentXp, legacyLevelForXp, migrateLegacySkillXp, saveUsesLegacySkillXp } from '../data/xp.js';
+import { skillLevelForXp, skillXpForLevel, maxLevelFor, maxXpFor, pastCapXpMult,
+  legacyEquivalentXp, legacyLevelForXp, migrateSkillXp, SKILL_XP_REVISION } from '../data/xp.js';
 import { XP_RATE, LIFE_XP_BOOST, RESOURCE_XP_MULT } from '../config.js';
 
 // Only opt in at the action that actually gathers or processes resources.
@@ -19,7 +19,7 @@ export class Skills {
     this.bus = bus;
     this.agilityOnly = agilityOnly;
     this.xp = {};
-    for (const id of SKILL_IDS) this.xp[id] = xpForLevel(startLevel(id));
+    for (const id of SKILL_IDS) this.xp[id] = skillXpForLevel(this, id, startLevel(id));
     // The last level worked out for each skill, with the XP it was for: levels
     // are asked for thousands of times a tick (every monster nearby checks your
     // fight level), and XP only moves now and then. Keyed on the XP itself, so
@@ -28,17 +28,17 @@ export class Skills {
   }
 
   /** Level for `xp` against a skill's cap, remembered under `key` until the XP changes. */
-  _levelOf(key, xp, cap) {
+  _levelOf(key, xp) {
     const c = this._lvl[key];
     if (c !== undefined && c.xp === xp) return c.lvl;
-    const lvl = levelForXp(xp, cap);
+    const lvl = skillLevelForXp(this, key, xp);
     this._lvl[key] = { xp, lvl };
     return lvl;
   }
 
   // Melee is one skill: Strength mirrors Attack (shown as "Melee"), so every
   // Strength requirement, perk and formula reads the Melee level.
-  level(id) { const k = id === 'strength' ? 'attack' : id; return this._levelOf(k, this.xp[k] ?? 0, maxLevelFor(k)); }
+  level(id) { const k = id === 'strength' ? 'attack' : id; return this._levelOf(k, this.xp[k] ?? 0); }
 
   /** Life skills (everything outside the Combat group) earn more past 99, at the
    *  rate each level's cost grows, so a level past 99 takes about as long as
@@ -80,7 +80,7 @@ export class Skills {
     // spends rested time (playbalance.js xpMult).
     amount = this.xpAtLevel(id, amount, source) * (this.timeMult ? this.timeMult(id) : 1);
     const x0 = this.xp[id];
-    this.xp[id] = Math.min(maxXpFor(id), x0 + amount);
+    this.xp[id] = Math.min(maxXpFor(id, this), x0 + amount);
     if (id === 'attack' && 'strength' in this.xp) this.xp.strength = this.xp.attack;
     const after = this.level(id);
     const h = this._held;
@@ -121,7 +121,7 @@ export class Skills {
     if (this.agilityOnly()) return this.agility;
     const { agility, ranged } = this.xp, cached = this._lvl.legacyDance;
     if (cached && cached.agility === agility && cached.ranged === ranged) return cached.lvl;
-    const combined = legacyEquivalentXp(agility) + legacyEquivalentXp(ranged);
+    const combined = legacyEquivalentXp(agility, 'agility') + legacyEquivalentXp(ranged, 'ranged');
     const lvl = legacyLevelForXp(combined, maxLevelFor('ranged'));
     this._lvl.legacyDance = { agility, ranged, lvl };
     return lvl;
@@ -162,24 +162,27 @@ export class Skills {
 
   serialize() { return { ...this.xp }; }
 
-  loadSave(save) { this.load(save?.skills, saveUsesLegacySkillXp(save)); }
+  loadSave(save) { this.load(save?.skills, save?.skillXpRevision ?? 0); }
 
-  load(data, legacyCurve = false) {
+  load(data, revision = SKILL_XP_REVISION) {
     if (!data) return;
+    this._lvl = {};
+    // Earlier callers of load() used a boolean for the original curve.
+    if (typeof revision === 'boolean') revision = revision ? 0 : SKILL_XP_REVISION;
     for (const id of SKILL_IDS) {
-      if (Number.isFinite(data[id])) this.xp[id] = legacyCurve ? migrateLegacySkillXp(id, data[id]) : data[id];
+      if (Number.isFinite(data[id])) this.xp[id] = migrateSkillXp(this, id, data[id], revision);
     }
     // Two older skills now share one XP pool. Read both amounts from the
     // snapshot, never from a prior load. Only "farming" is written back.
     if (Number.isFinite(data.community_gardening)) {
       const cropXp = Number.isFinite(data.farming) ? Math.max(0, this.xp.farming) : 0;
       const bedXp = Math.max(0, data.community_gardening);
-      this.xp.farming = Math.min(maxXpFor('farming'), cropXp + (legacyCurve ? migrateLegacySkillXp('farming', bedXp) : bedXp));
+      this.xp.farming = Math.min(maxXpFor('farming'), cropXp + migrateSkillXp(this, 'farming', bedXp, revision));
     }
     // Floor every skill up to its starting baseline so older / weak saves
     // automatically receive the buffed starting stats.
     for (const id of SKILL_IDS) {
-      const floor = xpForLevel(startLevel(id));
+      const floor = skillXpForLevel(this, id, startLevel(id));
       if ((this.xp[id] || 0) < floor) this.xp[id] = floor;
     }
     // Older saves trained Attack and Strength apart: Melee keeps the higher of the two.

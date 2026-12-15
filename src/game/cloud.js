@@ -15,8 +15,9 @@
 // Nothing here runs unless main.js calls it, so headless tests never touch it,
 // and every call answers "unavailable" when there is no API (npm start).
 import { SAVE_KEY } from '../config.js';
+import { CLASS_BY_ID } from '../data/classes.js';
 import { Skills } from './skillset.js';
-import { importSaveData, recoverAutosave, saveGame, suppressSaves, uploadFields } from './save.js';
+import { clearSave, importSaveData, ownsCurrentSave, recoverAutosave, saveGame, suppressSaves, uploadFields } from './save.js';
 import { ownsAccountSave, selectAccountSave, SYNC_KEY } from './accountsave.js';
 
 export const ACCOUNT_KEY = 'singaporescape:account';     // { token, username, email }
@@ -39,7 +40,7 @@ export function saveSummary(data) {
   if (!data || typeof data !== 'object') return null;
   let totalLevel = 0, totalXp = 0;
   try {
-    const sk = new Skills(null);
+    const sk = new Skills(null, () => CLASS_BY_ID[data.jobClass]?.style === 'dance');
     sk.loadSave(data);
     totalLevel = sk.totalLevel(); totalXp = Math.floor(sk.totalXp());
   } catch { /* an odd save still gets a summary */ }
@@ -70,6 +71,13 @@ export function rawSavedAt(raw) {
  */
 export function decideSync({ local, cloud, last }) {
   if (!cloud || !cloud.rev) return local ? 'upload' : 'none';
+  if (cloud.deleted) {
+    if (!local) return 'none';
+    // Only a device which already acknowledged the reset can have a new
+    // character to upload. Preserve unsynced progress for an explicit choice.
+    if (last?.rev === cloud.rev && last.savedAt === 0) return 'upload';
+    return local.savedAt === last?.savedAt ? 'download' : 'choose';
+  }
   if (!local) return 'download';
   if (cloud.summary?.savedAt && cloud.summary.savedAt === local.savedAt) return 'link';
   if (last) {
@@ -275,6 +283,7 @@ export class CloudSync {
   /** Compare the two saves and act on decideSync. */
   async sync({ booting = false, head } = {}) {
     if (!this.account) return 'guest';
+    if (this._deleting) return false;
     this._set('checking');
     const account = this.account;
     const r = head ? { ok: true, data: head } : await this.api.call('save?meta=1', { token: account.token });
@@ -285,7 +294,11 @@ export class CloudSync {
       return false;
     }
     this.available = true;
-    if (!this.game && !r.data.parked && !r.data.awayOrigin) {
+    if (r.data.deleted && this.last?.rev > r.data.rev) {
+      this._set('error', 'A newer save is open in another tab. Reload to continue.');
+      return false;
+    }
+    if (!this.game && !r.data.parked && !r.data.awayOrigin && !r.data.deleted) {
       await recoverAutosave(account.username, () => this.currentSession(account));
       if (!this.currentSession(account)) return false;
     }
@@ -308,6 +321,7 @@ export class CloudSync {
   async takeCloud({ booting = false, parked = this.choice?.cloud?.parked } = {}) {
     const account = this.account;
     if (!this.currentSession(account)) return false;
+    const raw = storage()?.getItem(SAVE_KEY);
     let r = parked ? { ok: true, data: { parked } } : await this.api.call('save', { token: account.token });
     if (!this.currentSession(account)) return false;
     if (r.ok && r.data.parked) {
@@ -317,6 +331,24 @@ export class CloudSync {
     if (!this.currentSession(account)) return false;
     if (!r.ok) return this._failed(r);
     const { save, rev } = r.data;
+    if (r.data.deleted) {
+      if (!Number.isSafeInteger(rev) || rev < 1 || this.last?.rev > rev ||
+          storage()?.getItem(SAVE_KEY) !== raw || (this.game && !ownsCurrentSave(raw))) {
+        this._set('error', 'Your device save changed. Reload before starting over.');
+        return false;
+      }
+      // The cloud can be reset between the comparison and the download.
+      // Choosing a different cloud character never authorises deleting an
+      // unsynced copy if the cloud character has since disappeared.
+      const local = this.localSave(raw)?.summary;
+      if (local && !(this.choice?.cloud?.deleted && this.choice.cloud.rev === rev) &&
+          decideSync({ local, cloud: r.data, last: this.last }) !== 'download') {
+        this.choice = { local, cloud: r.data };
+        this._set('conflict');
+        return false;
+      }
+      return this._applyReset(rev, booting);
+    }
     if (!save) { this.choice = null; return this.uploadNow(); }
     const imp = importSaveData(save);
     if (!imp.ok) { this._set('error', imp.error); return false; }
@@ -336,6 +368,61 @@ export class CloudSync {
     const rev = this.choice?.cloud?.rev;
     this.choice = null;
     return this.uploadNow({ baseRev: rev });
+  }
+
+  _applyReset(rev, booting = false) {
+    suppressSaves();
+    try {
+      clearSave();
+      if (storage()?.getItem(SAVE_KEY) !== null) throw new Error();
+    } catch {
+      this._set('error', 'Cloud character deleted. Allow site storage and reload to finish clearing this device.');
+      return false;
+    }
+    this._remember(rev, 0);
+    this.choice = this._baseline = this._uncertain = this.awayReport = null;
+    this._set('synced');
+    if (booting && !this.game) suppressSaves(false);
+    else this.reload();
+    return true;
+  }
+
+  /** Delete only the revision this character last synced. Leave the account
+   * signed in so the class picker can start a new character on the same login. */
+  async deleteCharacter() {
+    const account = this.account;
+    const changed = 'Your session or save changed. Reload and try again.';
+    if (!this.canPlay || !this.currentSession(account)) return changed;
+    if (this._busy || this._handingOff || this.choice || this.status === 'checking') {
+      return 'Finish syncing your save in Account before deleting your character.';
+    }
+    const raw = storage()?.getItem(SAVE_KEY), baseRev = this.last?.rev;
+    if (!Number.isSafeInteger(baseRev) || baseRev < 0 || !ownsCurrentSave(raw)) return changed;
+    this._deleting = this._busy = true;
+    suppressSaves();
+    const owns = () => this.currentSession(account) && storage()?.getItem(SAVE_KEY) === raw && this.last?.rev === baseRev;
+    let committed = false;
+    try {
+      let reply = await this.api.call('save', { method: 'DELETE', token: account.token,
+        body: { baseRev, confirm: 'delete-character' } });
+      if (!owns()) return changed;
+      if (reply.offline) {
+        // A timeout can hide a successful deletion. Re-read, never retry
+        // the destructive action against a different revision.
+        reply = await this.api.call('save?meta=1', { token: account.token });
+        if (!owns()) return changed;
+      }
+      if (!reply.ok || reply.data?.deleted !== true || reply.data.rev !== baseRev + 1) {
+        if (reply.status === 409) return 'Your cloud save changed. Reload to sync before trying again.';
+        if (reply.status === 401) return 'Sign in again before deleting your character.';
+        return 'Could not confirm deletion. Check your connection and reload to sync.';
+      }
+      committed = true;
+      return this._applyReset(reply.data.rev) ? null : this.detail;
+    } finally {
+      if (!committed && owns()) suppressSaves(false);
+      this._busy = this._deleting = false;
+    }
   }
 
   /** The page stays frozen until the player reconnects, including after
@@ -405,7 +492,7 @@ export class CloudSync {
   /** Send this device's stored save now. -> true when the cloud has it. */
   async uploadNow({ baseRev, keepalive = false } = {}) {
     const account = this.account;
-    if (this._handingOff || !this.currentSession(account)) return false;
+    if (this._deleting || this._handingOff || !this.currentSession(account)) return false;
     const raw = storage()?.getItem(SAVE_KEY);
     if (!raw || (keepalive && raw.length > KEEPALIVE_MAX)) return false;
     // The latest local checkpoint supplies just the fields needed to
@@ -458,7 +545,8 @@ export class CloudSync {
       }
     }
     if (r.status === 409) {
-      this.choice = { local: summary, cloud: { rev: r.data.rev, savedAt: r.data.savedAt, summary: r.data.summary } };
+      this.choice = { local: summary, cloud: { rev: r.data.rev, savedAt: r.data.savedAt, summary: r.data.summary,
+        ...(r.data.deleted ? { deleted: true } : {}) } };
       this._set('conflict');
       return false;
     }

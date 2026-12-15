@@ -15,7 +15,7 @@
 // per frame while idle.
 import { clearGameTimer, gameNow, setGameTimeout } from '../core/loop-controller.js';
 import { XpTracker, XP_IDLE_MS, xpDisplayMode } from '../game/xptrack.js';
-import { levelProgress, xpToNext, maxLevelFor, levelForXp } from '../data/xp.js';
+import { skillProgress, skillXpToNext, maxLevelFor, skillLevelForXp } from '../data/xp.js';
 import { SKILLS } from '../data/skills.js';
 import { hudSkillIcon } from '../render/icons.js';
 import { hudNumber } from '../core/utils.js';
@@ -161,8 +161,7 @@ export class XpDisplay {
       if (icon !== this._ringIcon) { this._ringIcon = icon; P.ic.innerHTML = icon; }   // (a level-up redraws the ring, not the same icon)
       setAttr(P.ring, 'aria-label', `${skillName(skill)} progress`);
     }
-    const xp = this.game.skills?.xp?.[skill] ?? 0;
-    const k = levelProgress(xp, maxLevelFor(skill));
+    const k = skillProgress(this.game.skills, skill);
     setAttr(P.fg, 'stroke-dashoffset', (RING_C * (1 - k)).toFixed(2));
   }
 
@@ -171,8 +170,8 @@ export class XpDisplay {
     if (!skill || !this.parts) return;
     const xp = this.game.skills?.xp?.[skill] ?? 0;
     const cap = maxLevelFor(skill);
-    const lvl = levelForXp(xp, cap);
-    const left = xpToNext(xp, cap);
+    const lvl = skillLevelForXp(this.game.skills, skill, xp);
+    const left = skillXpToNext(this.game.skills, skill);
     const rate = this.track.ratePerHour(skill, this._progressTime());
     const bonus = this.game.xpBreakdown?.();
     this.parts.tip.innerHTML = `<b>${skillName(skill)}</b> level ${lvl}`

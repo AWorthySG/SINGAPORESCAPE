@@ -60,12 +60,16 @@ function validWork(data, w) {
   }
 }
 
-// Only a current, complete live save can be handed off. Older saves must
-// migrate on the device before they can start a session. In particular never
-// turn the loader's fallback character, empty bag or spawn tile into a save.
+// New handoffs must come from a current client. A lease the server accepted
+// before the XP update can still finish, with the same structural checks.
 export function validSave(data) {
+  return validCheckpoint(data, false);
+}
+
+function validCheckpoint(data, parked) {
   const p = data?.player, w = data?.awayWork;
-  return data?.version === 1 && data.skillXpRevision === SKILL_XP_REVISION &&
+  return data?.version === 1 &&
+    (data.skillXpRevision === SKILL_XP_REVISION || (parked && data.skillXpRevision === 1)) &&
     (data.worldLayout == null || data.worldLayout === 'singapore') && known(CLASS_BY_ID, data.jobClass) &&
     record(p) && whole(p.x) && whole(p.y) && Number.isFinite(p.hp) && p.hp > 0 &&
     whole(data.playMs) && record(data.play) && record(data.quests) && record(data.settings) &&
@@ -239,7 +243,7 @@ export function advanceAway(data, elapsedMs, { deadline = Date.now() + 4000, fig
   if (!Number.isFinite(elapsedMs) || elapsedMs < 1 || !Number.isFinite(deadline) || Date.now() >= deadline) return null;
   const relief = activeRelief();
   try {
-    if (!validSave(data)) return null;
+    if (!validCheckpoint(data, true)) return null;
     const remaining = Math.min(MAX_SLICE_MS, Math.floor(elapsedMs));
     const w = data.awayWork;
     if (remaining + w.tick < TICK_MS) return null;
@@ -253,6 +257,9 @@ export function advanceAway(data, elapsedMs, { deadline = Date.now() + 4000, fig
     };
     if (!restoreSnapshot(game, structuredClone(data)) || game.player.x !== data.player.x ||
         game.player.y !== data.player.y || Date.now() >= deadline) return null;
+    // A change of XP scale belongs to the restored character. Only count
+    // experience earned by this slice in the player's away report.
+    const startingSkills = data.skillXpRevision === SKILL_XP_REVISION ? data.skills : game.skills.serialize();
     game.starterGiven = true;
     game.updateRegion();
     game.tickAcc = w.tick;
@@ -274,7 +281,7 @@ export function advanceAway(data, elapsedMs, { deadline = Date.now() + 4000, fig
     const save = snapshot(game);
     if (!save.awayWork) reason ||= 'interrupted';
     if (reason) delete save.awayWork;
-    const xp = gains(data.skills, save.skills);
+    const xp = gains(startingSkills, save.skills);
     delete xp.strength; // mirrors Melee
     const before = counts(data), after = counts(save);
     return { save, elapsedMs: elapsed, reason: reason || 'running', xp,

@@ -15,7 +15,6 @@ import { impactCue } from '../audio/impactProfile.js';
 import { TICK_MS, COMBAT_BEAT_MS } from '../config.js';
 import { autoAttackPower } from './attackPace.js';
 import { combatXpRanged, playerAttackVsNpc, playerRangedVsNpc, critChance, CRIT_MULT, MEGA_CRIT_MULT, MEGA_CRIT_CHANCE, WEAPON_DMG_MULT, weaponDmgMult, CLASS_POWER } from './combat.js';
-import { getItem } from '../data/items.js';
 
 export const MERC_TICKS = 150;            // 90 seconds at 0.6s a tick
 export const FOLLOWER_CHANCE = 0.25;      // per Merchant attack
@@ -331,7 +330,7 @@ function merchantMax(game, def) {
     * (1 + (game.buffMod?.('dmg') || 0)) * (pm ? (ranged ? pm.ranged : pm.str) : 1);
   if (ranged) {
     const w = game.equipment.get('weapon');
-    const str = w ? Math.floor((getItem(w).equip?.bonuses?.ranged || 0) / 3) : 0;
+    const str = w ? Math.floor((game.equipment.baseBonuses(w).ranged || 0) / 3) : 0;
     return Math.round(playerRangedVsNpc(game.skills, game.equipment, game.player.rangedStyle, def, str).max * pct);
   }
   return Math.round(playerAttackVsNpc(game.skills, game.equipment, game.player.style, def).max * pct);

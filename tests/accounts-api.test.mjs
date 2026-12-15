@@ -191,7 +191,7 @@ test('saves: size cap, non-JSON and other websites are refused', async () => {
   assert.equal(cross.status, 403);
   const same = await call(h.save, { method: 'PUT', token, body: { baseRev: 0, save: { a: 1 } }, headers: { origin: 'https://game.test' } });
   assert.equal(same.status, 200);
-  assert.equal((await call(h.save, { method: 'DELETE', token })).status, 405);
+  assert.equal((await call(h.save, { method: 'PATCH', token })).status, 405);
 });
 
 test('a body streamed in (not pre-parsed) is read too', async () => {

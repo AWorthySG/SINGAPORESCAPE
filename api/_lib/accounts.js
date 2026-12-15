@@ -159,7 +159,7 @@ async function recover(deps, body, ip) {
   return { ...publicUser(next), token: signToken(user, next.ver, deps.secret, deps.now()), recoveryCode: code };
 }
 
-// ---------------- GET / PUT /api/save ----------------
+// ---------------- GET / PUT / DELETE /api/save ----------------
 /** The few numbers shown when choosing between two saves, kept short and typed. */
 export function cleanSummary(s) {
   if (!s || typeof s !== 'object') return null;
@@ -171,9 +171,23 @@ export function cleanSummary(s) {
 
 function saveHead(rev, meta) {
   const head = { rev: Number(rev) || 0, savedAt: meta?.savedAt || null, summary: meta?.summary || null, size: meta?.size || 0 };
+  if (meta?.deleted) head.deleted = true;
   if (meta?.away) head.parked = meta.away.session;
   if (meta?.awayOrigin) head.awayOrigin = meta.awayOrigin;
   return head;
+}
+
+function saveConflict(head) {
+  const message = head.parked ? 'Resume server play before changing your cloud save.'
+    : head.deleted ? 'This character was deleted on another device.'
+    : 'Your cloud save was changed on another device.';
+  return new HttpError(409, message, 'conflict', head);
+}
+
+async function writeSave(store, username, baseRev, meta, data) {
+  const result = await store.saveCas(username, baseRev, JSON.stringify({ rev: baseRev + 1, ...meta }), data);
+  if (!result.ok) throw saveConflict(saveHead(result.rev, result.meta ? JSON.parse(result.meta) : null));
+  return result.rev;
 }
 
 export function makeSaveHandler(getDeps = envDeps) {
@@ -190,15 +204,29 @@ export function makeSaveHandler(getDeps = envDeps) {
         const m = meta ? JSON.parse(meta) : null;
         const head = saveHead(rev, m);
         if (m?.awayReport && !metaOnly) head.awayReport = m.awayReport;
-        if (metaOnly || !head.rev) return send(res, 200, { ...head, save: null });
+        if (metaOnly || !head.rev || head.deleted) return send(res, 200, { ...head, save: null });
         // The save goes out as stored, without parsing and re-writing a big string.
         return send(res, 200, JSON.stringify(head).slice(0, -1) + ',"save":' + (data || 'null') + '}');
       }
-      if (req.method === 'PUT') {
+      if (req.method === 'PUT' || req.method === 'DELETE') {
         checkOrigin(req);
         ready(deps);
         const u = await requireUser(req, deps);
         await limit(deps, 'saveUser', u.username);
+        if (req.method === 'DELETE') {
+          const { baseRev, confirm } = await readJson(req, 1024);
+          if (confirm !== 'delete-character') throw new HttpError(400, 'Confirm character deletion first.', 'bad_confirmation');
+          if (!Number.isSafeInteger(baseRev) || baseRev < 0 || baseRev >= Number.MAX_SAFE_INTEGER) {
+            throw new HttpError(400, 'Invalid baseRev.', 'bad_rev');
+          }
+          const [current, raw] = await deps.store.mget([keys.rev(u.username), keys.meta(u.username)]);
+          const head = saveHead(current, raw ? JSON.parse(raw) : null);
+          if (head.rev !== baseRev || head.parked) throw saveConflict(head);
+          // Keep the revision advancing so a delayed upload or a handoff racing
+          // this deletion can never write the old character at the same revision.
+          const rev = await writeSave(deps.store, u.username, baseRev, { deleted: true, savedAt: deps.now() }, 'null');
+          return send(res, 200, { rev, deleted: true });
+        }
         const body = await readJson(req, MAX_SAVE_BYTES + 16 * 1024);
         const save = body.save;
         if (!save || typeof save !== 'object' || Array.isArray(save)) throw new HttpError(400, 'No save was sent.', 'bad_save');
@@ -208,17 +236,10 @@ export function makeSaveHandler(getDeps = envDeps) {
         if (!Number.isInteger(baseRev) || baseRev < 0) throw new HttpError(400, 'Missing baseRev.', 'bad_rev');
         const summary = cleanSummary({ ...body.summary, savedAt: save.savedAt });
         const savedAt = deps.now();
-        const meta = JSON.stringify({ rev: baseRev + 1, savedAt, summary, size: Buffer.byteLength(data) });
-        const r = await deps.store.saveCas(u.username, baseRev, meta, data);
-        if (!r.ok) {
-          // Another device saved since this one last synced: hand back what is
-          // there, so the player can choose which to keep.
-          const m = r.meta ? JSON.parse(r.meta) : null;
-          throw new HttpError(409, 'Your cloud save was changed on another device.', 'conflict', { rev: r.rev, savedAt: m?.savedAt || null, summary: m?.summary || null });
-        }
-        return send(res, 200, { rev: r.rev, savedAt });
+        const rev = await writeSave(deps.store, u.username, baseRev, { savedAt, summary, size: Buffer.byteLength(data) }, data);
+        return send(res, 200, { rev, savedAt });
       }
-      throw new HttpError(405, 'Use GET or PUT.', 'method');
+      throw new HttpError(405, 'Use GET, PUT or DELETE.', 'method');
     } catch (err) { sendError(res, err); }
   };
 }

@@ -1,7 +1,7 @@
 import { previewXpRate } from '../game/playbalance.js';
 import { formatNumber, shortNumber } from '../core/utils.js';
 import { ISLAND_BY_ID, PHOTO_ASSIGNMENTS, islandPhotoArt } from '../data/islandlife.js';
-import { levelProgress, maxLevelFor, xpToNext } from '../data/xp.js';
+import { skillProgress, skillXpToNext } from '../data/xp.js';
 import { windowLabel } from '../data/skillhours.js';
 import { islandMarketDay } from '../game/islandlife.js';
 import { bestIslandMethod, islandDrillPerMinute, islandMethods } from '../game/islandxp.js';
@@ -9,9 +9,8 @@ import { bestIslandMethod, islandDrillPerMinute, islandMethods } from '../game/i
 const minuteRate = (game, skill, value) => `≈ ${shortNumber(Math.round(previewXpRate(game, skill, value)))} XP/min`;
 
 export function islandProgressHTML(game, skill) {
-  const xp = game.skills.xp[skill] ?? 0, cap = maxLevelFor(skill);
-  const remaining = Math.ceil(xpToNext(xp, cap));
-  const progress = Math.floor(100 * levelProgress(xp, cap));
+  const remaining = Math.ceil(skillXpToNext(game.skills, skill));
+  const progress = Math.floor(100 * skillProgress(game.skills, skill));
   const title = remaining ? `${formatNumber(remaining)} XP to level ${formatNumber(game.skills.level(skill) + 1)}` : 'Maximum level reached';
   const best = bestIslandMethod(game, skill);
   const drill = islandDrillPerMinute(game, skill);
