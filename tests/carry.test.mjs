@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 import { freshGame } from '../tools/balance/common.mjs';
 import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
-import { glyphPower } from '../src/data/enchanting.js';
+import { GLYPH_TIERS, glyphPower } from '../src/data/enchanting.js';
 import { Equipment } from '../src/game/equipment.js';
 import { planCarry, applyCarry, carrySummary } from '../src/game/carry.js';
 import { gearComparison } from '../src/game/gearcomparison.js';
@@ -173,7 +173,8 @@ test('the tooltip preview names what would carry over', () => {
 
 test('manual upgrades trade glyphs into open sockets by power and preserve empowerment', () => {
   const g = hero('swordsman', 'iron_sword');
-  g.skills.xp.enchanting = skillXpForLevel(g.skills, 'enchanting', 100);
+  // Enchanting at the tier IV glyph's level (100 before resource levels were spaced out).
+  g.skills.xp.enchanting = skillXpForLevel(g.skills, 'enchanting', GLYPH_TIERS[3].level);
   const en = g.enchanting;
   const frost = { k: 'frost', t: 1, e: 0 }, storm = { k: 'storm', t: 2, e: 0 }, weak = { k: 'ember', t: 1, e: 0 };
   en.glyphs.iron_sword = [EMBER, frost];
