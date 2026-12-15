@@ -741,6 +741,18 @@
 
 #game-root #modal-window .recipe-card-actions { align-items: center; gap: 8px; }
 #game-root #modal-window .recipe-card-actions .recipe-make { min-inline-size: 5.5em; }
+#game-root #modal-window .signature-step select {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 4px;
+  padding-inline: 10px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 10px;
+  background: var(--sw-cream);
+  color: var(--sw-ink);
+  font: inherit;
+}
 #game-root #modal-window .recipe-card-actions :is(.recipe-pin, .gc-trigger) { min-height: 40px; padding-inline: 14px; font-size: var(--fs-xs); }
 
 /* Materials and XP: a lighter sub-card that opens in place, the yield and

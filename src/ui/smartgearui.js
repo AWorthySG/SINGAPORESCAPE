@@ -10,6 +10,7 @@
 // Manual targets, limits and aims last for the session. The automatic upgrade
 // switches are saved with the character.
 import { getItem } from '../data/items.js';
+import { signatureDesign } from '../game/signaturetiers.js';
 import { itemIconSVG } from '../render/icons.js';
 import { MAX_REFINE, SCROLL, refineCost, refineTag } from '../game/refine.js';
 import { MAX_ENCHANTS, STONE, WARD, ENCHANT_LABELS, enchantPool, enchantValue, enchantCost, enchantLabel } from '../game/mastery.js';
@@ -545,6 +546,16 @@ export function openImprove(ui) {
     const all = remember(`i*|${opts.refineTo}|${opts.maxScrolls}|${sig}`, () => SG.improvePlan(g, { ...opts, refine: true, fill: true, feed: true }));
     const scrolls = g.inventory.count(SCROLL), stones = g.inventory.count(STONE), wards = g.inventory.count(WARD), coins = g.inventory.count('coins');
     body.innerHTML = `<div class="gear-intro smart-intro"><p>Every safe upgrade for the gear you wear, in one go: nothing here can cost a level or break a piece. You carry ${plural(scrolls, 'refine scroll')}, ${plural(stones, 'upgrade stone')}, ${plural(wards, 'upgrade ward')} and ${num(coins)} coins.</p></div>`;
+    const signatures = new Set();
+    for (const slot of ['weapon', 'shield']) {
+      const id = g.equipment.get(slot), design = signatureDesign(id);
+      if (!design || signatures.has(design)) continue;
+      signatures.add(design);
+      const tier = g.equipment.signatureTier(id);
+      const label = tier === 900 ? 'View signature' : 'Upgrade signature';
+      body.appendChild(button(`${label} · ${esc(getItem(id).name)}${tier ? ' (Lv ' + tier + ')' : ''}`,
+        () => ui.openSignatureUpgrade(id), 'smart-foot-go'));
+    }
     const basis = improveBasis(g);
     dropStale(st, basis);
     const { section, update } = autoUpgradeControls(ui, body, st);

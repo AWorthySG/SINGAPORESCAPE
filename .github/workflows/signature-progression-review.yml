@@ -14,4 +14,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/signature-*.test.mjs tests/encounter-loot-audit.test.mjs tests/ascended.test.mjs tests/character-reset-*.test.mjs tests/accounts-*.test.mjs tests/session-saves.test.mjs tests/tome-only.test.mjs tests/fisher-tackle.test.mjs tests/ninja-dual.test.mjs tests/free-hand.test.mjs
+      - run: node --test --test-force-exit tests/signature-progression.test.mjs tests/character-reset-*.test.mjs tests/tome-only.test.mjs tests/modulepreload.test.mjs

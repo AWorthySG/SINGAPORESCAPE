@@ -39,6 +39,7 @@ import { wayfindingInfo } from '../game/wayfinding.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { mountClassTrial } from './classtrial.js';
 import { gearSignature, getItem } from '../data/items.js';
+import { signatureDesign } from '../game/signaturetiers.js';
 import { FIELDWORK_COST, fieldGearId } from '../data/fieldMaterials.js';
 import { reworkGear } from '../game/fieldwork.js';
 import { canImproveQuality } from '../game/gearquality.js';
@@ -2718,6 +2719,7 @@ export class UI {
       } else opts.push({ label: item.equip.slot === 'weapon' ? 'Wield' : 'Wear', target: item.name, fn: () => this.game.equipItem(i) });
       // Straight to its Refine or Enchant window (the runs are there), without the Gear Mastery list on the way.
       if (!item.tool) opts.push({ label: 'Compare', target: item.name, fn: () => openGearComparison(this, s.id, { quality: s.q }) });
+      if (signatureDesign(s.id)) opts.push({ label: 'Upgrade signature…', target: item.name, fn: () => this.openSignatureUpgrade(s.id) });
       if (canImproveQuality(s.id, s.q)) opts.push({ label: 'Improve quality…', target: item.name,
         fn: () => this.openFeature(import('./gearqualityui.js'), 'openGearQuality', s.id, s.q ?? null) });
       opts.push({ label: item.fieldBase ? 'Restore original…' : 'Rework gear…', target: item.name,
@@ -2893,6 +2895,7 @@ export class UI {
         const gear = !!item.equip?.bonuses && !item.tool;
         const acts = () => [{ label: 'Swap', target: item.name, fn: choose },
           { label: 'Unequip', target: item.name, fn: () => this.game.unequip(slot) },
+          ...(signatureDesign(id) ? [{ label: 'Upgrade signature…', target: item.name, fn: () => this.openSignatureUpgrade(id) }] : []),
           ...(gear ? [{ label: 'Refine…', target: item.name, fn: () => this.openRefine(id, copy, q) }, { label: 'Enchant…', target: item.name, fn: () => this.openEnchant(id, null, copy, q) }] : [])];
         cell.addEventListener('contextmenu', (e) => { e.preventDefault(); this.showContextMenu(e.clientX, e.clientY, acts()); });
         this._tip(cell, () => itemTipTitle(id, q) + this._gearTip(id, copy, q) + `<br><span style="opacity:.8">Tap to swap or unequip${gear ? ' · hold or right-click to refine or enchant' : ''}</span>`, acts);
@@ -2943,7 +2946,8 @@ export class UI {
     const setSkill = aworthySetSkillHTML(this.game);
     let viewKey = totals + setSkill;
     for (const slot of worn) {
-      const line = this._gearStats(equipment.get(slot), false, equipment.copyIn(slot), equipment.qualityIn(slot));
+      const tier = equipment.signatureTier(equipment.get(slot));
+      const line = (tier ? `Signature Lv ${tier} · ` : '') + this._gearStats(equipment.get(slot), false, equipment.copyIn(slot), equipment.qualityIn(slot));
       stats.set(slot, line);
       viewKey += `|${slot}:${cells.get(slot)._wornSignature}:${line}`;
     }
@@ -2996,6 +3000,12 @@ export class UI {
       const off = document.createElement('button');
       off.className = 'eq-remove'; off.type = 'button'; off.textContent = 'Unequip';
       off.addEventListener('click', () => this.game.unequip(slot));
+      if (signatureDesign(id)) {
+        const upgrade = document.createElement('button');
+        upgrade.className = 'eq-swap'; upgrade.type = 'button'; upgrade.textContent = 'Upgrade signature';
+        upgrade.addEventListener('click', () => this.openSignatureUpgrade(id));
+        detail.appendChild(upgrade);
+      }
       detail.append(swap, off);
       list.appendChild(row);
     }
@@ -3167,7 +3177,7 @@ export class UI {
    *  `notes` (statworth.js gearWorthNotes): what each offensive stat is worth to you. */
   _gearStats(id, base = false, copy = 'main', q = null, notes = null) {
     const eq = getItem(id).equip;
-    const b = base ? (eq.bonuses || {}) : this.game.equipment.itemBonuses(id, copy, q);
+    const b = base ? this.game.equipment.baseBonuses(id) : this.game.equipment.itemBonuses(id, copy, q);
     const chips = Object.keys(STAT_LABELS).filter((k) => b[k]).map((k) => `+${Math.round(b[k] * 10) / 10} ${STAT_LABELS[k]}`
       + (notes?.[k] ? ` <span class="gt-worth">(${notes[k]})</span>` : ''));
     if (eq.slot === 'weapon') chips.push(`${capitalize(weaponStyle(id))}, ${Number(baseAttackSeconds(id).toFixed(3))}s base attack`);
@@ -3188,8 +3198,10 @@ export class UI {
     const rk = this.game.equipment.masteryRank(id), lines = this.game.equipment.enchantLines(id, copy), rl = this.game.equipment.refineLevel(id, copy);
     // The boss in the design may differ from the current drop sources.
     const sig = gearSignature(item);
+    const tier = sig && this.game.equipment.signatureTier(id);
     let html = (req.ok ? '' : reqLine)
       + (sig ? `<div class="gt-sig">${escapeHtml(CLASS_BY_ID[sig.classId].name)} signature weapon · Inspired by ${escapeHtml(getNpc(sig.boss).name)}</div>` : '')
+      + (signatureDesign(id) ? `<div class="gt-up">${tier ? 'Signature Lv ' + tier : 'Original signature'} · ${tier === 900 ? 'Fully upgraded' : 'Upgrade with Trophy Exchange credit'}</div>` : '')
       + signatureAbilitiesHTML(item)
       // An ordinary weapon's special attack: signature ones are described just above.
       + (item.spec && !item.spec.signature ? `<div class="gt-spec"><b>Special · ${escapeHtml(item.spec.name)}</b> · ${item.spec.cost}% Special energy: `
@@ -3202,7 +3214,7 @@ export class UI {
       + (lines.length ? `<div class="gt-ench">Enchanted: ${lines.map(enchantLabel).join(' · ')}</div>` : '')
       + glyphTipHTML(this.game, id)   // glyphs bound on it, and what they do (enchantui.js)
       + `<div class="gt-stats">${this._gearStats(id, false, copy, q, gearWorthNotes(this.game, id, copy, q))}</div>`
-      + `<div class="gt-tier">#${t.rank} of ${t.of} ${eq.slot === 'weapon' ? weaponStyle(id) + ' weapons' : isTackleBox(id) ? 'tackle boxes' : eq.slot + ' items'}</div>`;
+      + (tier ? '' : `<div class="gt-tier">#${t.rank} of ${t.of} ${eq.slot === 'weapon' ? weaponStyle(id) + ' weapons' : isTackleBox(id) ? 'tackle boxes' : eq.slot + ' items'}</div>`);
     if (req.ok) html += reqLine;
     if (sig && sigBarred(this.game.jobClass, id)) return html + `<div class="gt-req no">Made for ${escapeHtml(CLASS_BY_ID[sig.classId].name)}s only: a trophy for you</div>`;
     if (eq.classId) {
@@ -3438,6 +3450,7 @@ export class UI {
 
   /** "Improve worn gear" (smartgearui.js, loaded on first use), for the Gear bar, Gear Mastery, the quick bar and search. */
   openImproveGear() { return this._openLazy(SMART_GEAR, (m) => m.openImprove(this)); }
+  openSignatureUpgrade(id) { return this.openFeature(import('./signatureupgradeui.js'), 'openSignatureUpgrade', id); }
 
   /** Open the gear window for the current piece, with the main weapon as a shortcut from the world. */
   openGearShortcut(kind, control) {
@@ -3622,7 +3635,7 @@ export class UI {
       } else {
         // What the next ★ adds: the gain at the next level less the gain now, both from the base stats.
         const next = lv + 1, c = refineCost(id, next), o = refineOdds(next);
-        const base = getItem(id).equip?.bonuses || {};
+        const base = this.game.equipment.baseBonuses(id);
         const gain = refinedBonuses(base, {}, next), had = refinedBonuses(base, {}, lv);
         const add = (k) => Math.round(((gain[k] || 0) - (had[k] || 0)) * 10) / 10;
         const chips = Object.keys(STAT_LABELS).filter((k) => add(k) > 0).map((k) => `+${add(k)} ${STAT_LABELS[k]}`);

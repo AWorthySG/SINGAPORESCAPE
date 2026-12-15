@@ -157,14 +157,15 @@ const STYLE_NAME = { melee: 'melee', ranged: 'ranged', magic: 'magic', dance: 'd
 export function gearFactsHTML(game, id) {
   const it = getItem(id), eq = it.equip;
   if (!eq || it.tool) return '';
-  const stats = Object.entries(eq.bonuses || {}).filter(([k, v]) => v && STAT_LABELS[k])
+  const tier = game?.equipment?.signatureTier?.(id);
+  const stats = Object.entries(tier ? game.equipment.baseBonuses(id) : eq.bonuses || {}).filter(([k, v]) => v && STAT_LABELS[k])
     .map(([k, v]) => [`${v > 0 ? '+' : '−'}${formatNumber(Math.abs(v))}`, STAT_LABELS[k]]);
   if (eq.slot === 'weapon') stats.push([`${Number(baseAttackSeconds(id).toFixed(3))}s`, 'base attack time']);
   const t = displayGearTier(id);
   const tackle = isTackleBox(id);
   const slot = tackle ? 'tackle box' : eq.slot;
   const kind = eq.slot === 'weapon' ? `${STYLE_NAME[weaponStyle(id)] || ''} weapons` : tackle ? 'tackle boxes' : `${slot} pieces`;
-  const rank = t.rank ? `#${formatNumber(t.rank)} of ${formatNumber(t.of)} ${kind}` : '';
+  const rank = tier ? `Signature Lv ${tier}` : t.rank ? `#${formatNumber(t.rank)} of ${formatNumber(t.of)} ${kind}` : '';
   let wear = eq.combatLevel ? `Needs ${esc(gearLevelText(eq))}` : '';
   if (game?.skills) {
     const m = meetsReq(id, game.skills);
