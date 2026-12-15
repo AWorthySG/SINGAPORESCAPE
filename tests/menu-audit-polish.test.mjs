@@ -30,11 +30,13 @@ function element(tag) {
 test('a Journal view only advertises a shortcut if it has one', () => {
   const row = element('div');
   row.querySelectorAll = () => [];
+  row.after = (search) => { row.search = search; };   // the Journal's search button sits under its row
   const previous = PANEL_TABS.quests;
   PANEL_TABS.quests = [...new Set([...previous, 'regions'])];
   try {
-    withDocument({ getElementById: () => row }, () => UI.prototype._renderSubtabs.call({}, 'quests', 'quests'));
+    withDocument({ getElementById: () => row, createElement: element }, () => UI.prototype._renderSubtabs.call({}, 'quests', 'quests'));
   } finally { PANEL_TABS.quests = previous; }
+  assert.equal(row.search?.hidden, false);
   assert.match(row.innerHTML, /data-view="quests" aria-keyshortcuts="4"[^>]*>Quests<kbd[^>]*>4<\/kbd>/);
   assert.match(row.innerHTML, /data-view="regions" id="journal-tab-regions" aria-controls="panel-view-regions">Regions<\/button>/);
   assert.doesNotMatch(row.innerHTML, /undefined/);

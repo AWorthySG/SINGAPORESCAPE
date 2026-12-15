@@ -12,7 +12,8 @@ function lifeWindow(game) {
     dataset: { lifeMode },
     addEventListener(type, listener) { if (type === 'click') this.click = listener; },
   }));
-  const body = { querySelectorAll: (s) => s === '[data-life-mode]' ? modes : [] };
+  const body = { querySelectorAll: (s) => s === '[data-life-mode]' ? modes : [],
+    querySelector: (s) => (s === '[data-training-plan]' ? {} : null) };   // (its Training plan button)
   const ui = { game, openModal(title, draw) { this.modal = { title }; draw(body); } };
   new QuickBar(ui).openLife();
   return { body, modes };
