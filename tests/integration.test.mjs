@@ -6868,7 +6868,14 @@ test('boss signature weapons: fixed primary assignments and additional class dro
   const { CLASSES, CLASS_BY_ID, canWield } = await import('../src/data/classes.js');
   const { NPCS, STARTER_BOSS_IDS, WILDLIFE_BOSS_IDS } = await import('../src/data/npcs.js');
   const newBosses = new Set([...STARTER_BOSS_IDS, ...WILDLIFE_BOSS_IDS]);
-  const SIG_BOSS_IDS = ALL_BOSS_IDS.filter((id) => !NPCS[id].fieldParent);
+  // Hunts added from #1143 on (wildlife expansion, Monsoon, parade) drop the
+  // signatures of older bosses unless they were painted a weapon of their own
+  // (bossWeapons.js newHunts; tests/late-sigs.test.mjs does the same).
+  const { WILDLIFE_BOSSES } = await import('../src/data/wildlife.js');
+  const { MONSOON_BOSSES } = await import('../src/data/monsoonHunts.js');
+  const { PARADE_BOSSES } = await import('../src/data/paradeHunts.js');
+  const laterHunts = new Set([...WILDLIFE_BOSSES.filter((b) => b.expansion), ...MONSOON_BOSSES, ...PARADE_BOSSES].map((b) => b.id));
+  const SIG_BOSS_IDS = ALL_BOSS_IDS.filter((id) => !NPCS[id].fieldParent && !(laterHunts.has(id) && !ITEMS[sigIdFor(id)]));
   assert.deepEqual(SIG_BOSSES.map((b) => b[0]).sort(), [...SIG_BOSS_IDS].sort(), 'each boss is listed once');
   for (const [id, lvl, , full] of SIG_BOSSES) {
     assert.equal(lvl, NPCS[id].tierLevel, `${id}'s level matches npcs.js`);
