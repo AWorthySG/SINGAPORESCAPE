@@ -24,9 +24,14 @@ function placeIslandSites(world, groups, phase = 'islandTrades') {
   const prepare = () => {
     gate = world.objects.find((o) => o.objId === 'wave_gate');
     danger = spawnDanger(width, mapHeight, world.npcSpawns);
-    canWalk = (i) => !world.baseBlocked[i] && !danger[i];
+    // Some older districts can only be reached by crossing combat ground.
+    // Require a physical route there and a protected tile at each end of
+    // the final step. Other placements retain their fully protected routes.
+    const crossCountry = !geographic && phase === 'harvestExpansion';
+    canWalk = (i) => !world.baseBlocked[i] && (crossCountry || !danger[i]);
     const origins = [world.spawnPoint, ...world.stations, ...world.ferryLinks.flatMap(({ from, to }) => [from, to])];
     reach = reachableFrom(width, mapHeight, origins, canWalk);
+    if (crossCountry) for (let i = 0; i < reach.length; i++) if (danger[i]) reach[i] = 0;
     occupied = new Set(world.npcSpawns.map(({ x, y }) => world.idx(x, y)));
     if (supplemental) for (const o of world.objects) {
       const origin = o.gatheringOrigin || o.miningOrigin;

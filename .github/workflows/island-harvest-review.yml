@@ -12,6 +12,7 @@ jobs:
       matrix:
         scope:
           - 'tests/island-harvest.test.mjs'
+          - 'tests/baked-placements.test.mjs'
           - 'tests/heritage-towns.test.mjs tests/atlas.test.mjs'
           - 'tests/shadow-volley.test.mjs'
           - 'tests/fieldwork.test.mjs tests/wildlife.test.mjs'
