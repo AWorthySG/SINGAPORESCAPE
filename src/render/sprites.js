@@ -44,6 +44,7 @@ import { PORTRAIT_CROPS } from '../data/portraitcrops.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
 import { FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
+import { ISLAND_GATHERING } from '../data/islandGathering.js';
 import { GENERATION_ONLY_SCENERY, HERITAGE_FACADES, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
 import { DIG_SITE_BOX, drawDigSite, drawRestoreBench } from './digart.js';
@@ -3265,9 +3266,11 @@ const CACHED_OBJECTS = new Set(['tree', 'anvil', 'craft', 'bank', 'rest', 'agili
 // sprites are still used while their pictures load and in headless tests.
 const TREE_IDS = ['tree', 'oak', 'willow', 'rain_tree', 'yew_tree', 'magic_tree', 'bamboo', 'angsana', 'teak', 'mangrove', 'mahogany', 'tembusu',
   'seraya_tree', 'meranti_tree', 'chengal_tree', 'starfall_banyan', 'moonlit_kapok', 'keramat_tree', 'gelam_tree', 'sea_apple_tree', 'simpoh_tree', 'nyatoh_tree',
-  'jelutong_tree', 'keruing_tree', 'empyrean_fig', 'rhu_tree', 'damar_tree', 'paper_mulberry'];
+  'jelutong_tree', 'keruing_tree', 'empyrean_fig', 'rhu_tree', 'damar_tree', 'paper_mulberry',
+  ...ISLAND_GATHERING.map(row => row.tree)];
 const ORDINARY_ROCK_IDS = ['copper', 'tin', 'iron', 'coal', 'mithril', 'adamantite', 'runite', 'gold', 'clay', 'limestone', 'silver', 'sandstone', 'gem', 'granite', 'laterite', 'quartz', 'shale', 'quartzite'].map((o) => `${o}_rock`);
 const ROCK_IDS = [...ORDINARY_ROCK_IDS,
+  ...ISLAND_GATHERING.map(row => row.rock),
   'obsidian_vein', 'orichalcum_rock', 'jade_seam', 'fallen_star', 'skyglass_crystal', 'eternal_lode',
   'ochre_clay_bank', 'moonstone_vein', 'empyrean_lode', 'brine_clay_seam', 'mandai_garnet_seam',
   'essence_crystal'];   // Enchanting's crystal (December batch 03): it never runs dry, so it has no spent picture

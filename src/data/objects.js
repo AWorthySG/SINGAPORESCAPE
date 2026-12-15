@@ -15,6 +15,7 @@ import { APIARIES, HOME_HIVE } from './beekeeping.js';
 import { PHOTO_ASSIGNMENTS } from './islandlife.js';
 import { FARMS, HOME_PEN } from './kampongkeeping.js';
 import { COMMUNITY_GARDENS, FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRADE_WORKSHOPS } from './islandTrades.js';
+import { ISLAND_GATHERING } from './islandGathering.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { alignResourceXp, resourceLevel, spaceResources } from './resourcelevels.js';
 import { WATER_SITES, TACKLE, siteLevel, FISH_CATCH_XP_MULT } from './fishingWaters.js';
@@ -1235,6 +1236,16 @@ OBJECTS.mandai_garnet_seam = { ...OBJECTS.quartz_rock, name: 'Mandai garnet seam
 OBJECTS[MULBERRY_GROVE.objId] = { ...OBJECTS.oak, name: 'Paper mulberry', label: 'Mulberry',
   gives: MULBERRY_GROVE.gives, level: 22, xp: 50, examine: 'Pale bark with long fibres, ideal for papermaking.' };
 spaceNodes([OBJECTS.rhu_tree, OBJECTS.damar_tree, OBJECTS.brine_clay_seam, OBJECTS.mandai_garnet_seam, OBJECTS[MULBERRY_GROVE.objId]]);
+for (const row of ISLAND_GATHERING) {
+  const respawn = 10 + Math.min(20, Math.round(row.tier / 5));
+  OBJECTS[row.tree] = { ...OBJECTS.tree, name: `${row.treeName} tree`, label: row.treeName,
+    gives: row.logs, level: row.tier, xp: row.woodXp, respawn,
+    examine: `${row.treeText} (Woodcutting ${row.tier})` };
+  OBJECTS[row.rock] = { ...OBJECTS.quartz_rock, name: `${row.mineralName} seam`, label: row.mineralName,
+    gives: row.stone, level: row.tier, xp: row.mineXp, respawn, ore: row.colour,
+    examine: `${row.rockText} (Mining ${row.tier})` };
+  spaceNodes([OBJECTS[row.tree], OBJECTS[row.rock]]);
+}
 for (const [skill, { objId, name, verb, art, tint }] of Object.entries(TRADE_WORKSHOPS)) {
   OBJECTS[objId] = { name, type: 'islandworkshop', verb, skill, emoji: '🛠️', blocking: false, art, tint,
     examine: `A public workshop for ${name.toLowerCase()} recipes.` };

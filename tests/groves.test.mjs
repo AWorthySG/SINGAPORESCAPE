@@ -11,6 +11,7 @@ import { buildWorld, TERRAIN } from '../src/data/world.js';
 import { WILDLIFE_BOSS_IDS, WILDLIFE_MONSTER_IDS } from '../src/data/npcs.js';
 import { GROVE_PLAN, QUARRY_PLAN } from '../src/data/groves.js';
 import { REGIONAL_WORKSITES } from '../src/data/islandTrades.js';
+import { ISLAND_GATHERING_SITES } from '../src/game/islandGatheringSites.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
@@ -149,6 +150,7 @@ test('the Woodcutting guide lists the groves; walking into one says what grows t
   assert.deepEqual(list.map((row) => row.name).sort(),
     [...treeGroves.map((grove) => grove.name), 'Kampong Gelam Grove', 'Buloh Sea Apple Grove',
       'Buloh Jelutong Stand', 'Kranji Keruing Woods', 'Rift Empyrean Fig Grove',
+      ...ISLAND_GATHERING_SITES.filter(s => s.kind === 'grove').map(s => s.name),
       ...REGIONAL_WORKSITES.filter((s) => s.name && OBJECTS[s.objId].type === 'tree').map((s) => s.name)].sort());
   for (let i = 1; i < list.length; i++) assert.ok(list[i].level >= list[i - 1].level, 'lowest tree first');
   const yew = list.find((r) => r.objId === 'yew_tree');
@@ -224,7 +226,8 @@ test('the Mining guide lists the quarries, walking into one says so, and the Woo
   const g = boot();
   const qs = groveList(g, 'quarry');
   const regionalMines = REGIONAL_WORKSITES.filter((s) => s.name && OBJECTS[s.objId].type === 'rock');
-  assert.equal(qs.length, quarries.length + ESSENCE_DEPOSITS.length + 3 + regionalMines.length);
+  const islandMines = ISLAND_GATHERING_SITES.filter(s => s.kind === 'quarry');
+  assert.equal(qs.length, quarries.length + ESSENCE_DEPOSITS.length + 3 + regionalMines.length + islandMines.length);
   assert.ok(qs.every((r) => OBJECTS[r.objId].type === 'rock'), 'the Mining list is rocks');
   assert.ok(groveList(g).every((r) => OBJECTS[r.objId].type === 'tree'), 'the Woodcutting list is trees');
   const q = g.world.groves.find((x) => x.kind === 'quarry' && x.objId === 'adamantite_rock');

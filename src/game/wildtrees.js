@@ -39,6 +39,9 @@ import { TRAINING_SITE_IDS } from './trainingSites.js';
 import { placementStep } from './bakedPlacements.js';
 
 export const WILD_SEED = 20261201;
+// The later gathering survey can recognise a natural clearing even on a
+// map built without wild trees. Keep the seeded rolls here in their order.
+export const wildTreeDensity = (x, y) => Math.max(0, (fbm(x / 11, y / 11, 91) - 0.42) / 0.3);
 // Tree-like scenery you can't use: the Interact button beside one, or a tap
 // on it, examines it instead (game.js examineObject).
 export const LOOK_ONLY = new Set(['palm', 'leaning_palm', 'forest_tree']);
@@ -54,7 +57,7 @@ const BANDS = [
   // its mix of trees, so only some of its old woodland turns (`share`).
   { below: 290, kinds: [['magic_tree', 1]], share: 0.35 },
 ];
-const MAX_WILD_LEVEL = 99;   // endgame trees (100+) only grow in their groves
+export const MAX_WILD_LEVEL = 99;   // endgame trees (100+) only grow in their groves
 const START_PLAIN = 45;      // tiles (x plus y) from the spawn where only plain trees are planted
 // Regions you start in or pass through first: their open ground keeps to the plainest trees.
 const STARTER = new Set(['Bukit Timah', 'MacRitchie Reservoir', 'Sentosa Beach']);
@@ -201,8 +204,8 @@ export function growWildTrees(game) {
     const i = idx(x, y), t = world.terrain[i];
     if ((t !== T.GRASS && t !== T.DARKGRASS) || blocked(i) || crowd[i] || !land[i]) continue;
     // Thick where the clump noise is high, thicker on the dark forest floor.
-    const clump = fbm(x / 11, y / 11, 91);
-    if (rng() >= (t === T.DARKGRASS ? 0.16 : 0.07) * Math.max(0, (clump - 0.42) / 0.3)) continue;
+    const density = wildTreeDensity(x, y);
+    if (rng() >= (t === T.DARKGRASS ? 0.16 : 0.07) * density) continue;
     const zone = world.zoneAt(x, y);
     if (TOWN_ZONES.has(zone?.name)) continue;
     // A tile clear all round of every road, plaza and blocking thing.

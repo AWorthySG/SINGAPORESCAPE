@@ -16,6 +16,11 @@ const PROFILES = {
   jade_seam: [35, 32, 11, '#627563'], fallen_star: [34, 34, 11, '#6c6759'],
   skyglass_crystal: [33, 37, 11, '#617483'], eternal_lode: [36, 37, 11, '#726082'],
   meteorite: [36, 30, 11, '#655746'],
+  calcite_seam: [33, 26, 11, '#c98b62'], malachite_seam: [34, 26, 11, '#35745d'],
+  pyrite_seam: [34, 28, 11, '#907044'], banded_agate_seam: [34, 29, 11, '#aa5943'],
+  lapis_seam: [34, 28, 11, '#455797'], amethyst_seam: [35, 34, 11, '#785296'],
+  citrine_seam: [35, 29, 11, '#b47935'], tourmaline_seam: [34, 30, 11, '#467569'],
+  fire_opal_seam: [35, 27, 11, '#a54d32'], labradorite_seam: [34, 32, 11, '#466984'],
   essence_crystal: [34, 33, 11, '#6a6080'],   // Enchanting's crystal cluster
 };
 const DEFAULT = [30, 24, 10, '#77766d'];

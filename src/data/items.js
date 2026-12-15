@@ -38,6 +38,7 @@ import { BOSS_REWARDS } from './bossRewards.js';
 import { CHAMPION_GEAR } from './championGear.js';
 import { CLASS_EQUIPMENT } from './classEquipment.js';
 import { KOPITIAM_ITEMS, TRADE_ITEMS } from './islandTrades.js';
+import { ISLAND_GATHERING } from './islandGathering.js';
 import { PROFESSIONS } from './professions.js';
 import { AWORTHY_CRAFT_LEVEL, AWORTHY_CREST, AWORTHY_EQUIPMENT, AWORTHY_WEAR_LEVEL, aworthyBonuses, HIGH_TIERS, highGearId, highTierBonuses } from './aworthyEquipment.js';
 import { ARMOUR_SIDEGRADES } from './armourAlternatives.js';
@@ -225,9 +226,9 @@ const RAW = {
   empyrean_logs: { name: 'Empyrean logs', icon: '🪵', value: 6200, tags: ['log'], firemaking: EMPYREAN_LEVEL, fmXp: 2090, ash: 'empyrean_ash',
     artFrom: ['eternal_heartwood', EMPYREAN_TINT], examine: 'Violet light runs along the grain of this Rift-grown wood.' },
   // Ashes left by burning the endgame logs for Herblore and the A-Worthy Monument.
-  fine_ash: { name: 'Fine ash', icon: '🩶', value: 150, stackable: true, tags: ['ash'], examine: 'Soft grey ash from seraya or meranti logs.' },
+  fine_ash: { name: 'Fine ash', icon: '🩶', value: 150, stackable: true, tags: ['ash'], examine: 'Soft grey ash from seraya, meranti, damar, kempas or balau logs.' },
   ember_ash: { name: 'Ember ash', icon: '🟠', value: 300, stackable: true, tags: ['ash'], examine: 'Chengal ash that still glows with tiny embers.' },
-  star_ash: { name: 'Star ash', icon: '✨', value: 600, stackable: true, tags: ['ash'], examine: 'Ash from starwood, flecked with glittering motes.' },
+  star_ash: { name: 'Star ash', icon: '✨', value: 600, stackable: true, tags: ['ash'], examine: 'Ash from starwood or merbau, flecked with glittering motes.' },
   ghost_ash: { name: 'Ghost ash', icon: '🌫️', value: 900, stackable: true, tags: ['ash'], examine: 'Pale moonwood ash. It drifts upwards when you are not looking.' },
   eternal_ash: { name: 'Eternal ash', icon: '🟡', value: 1500, stackable: true, tags: ['ash'], examine: 'Golden ash from eternal heartwood. It never cools.' },
   empyrean_ash: { name: 'Empyrean ash', icon: '✨', value: 2300, stackable: true, tags: ['ash'],
@@ -1000,6 +1001,16 @@ for (const [id, [name, icon, value, heal, healPct, artFrom]] of Object.entries(T
 Object.assign(RAW.bilimbi_cooler, { drink: true, examine: 'Frosty mint and sharp bilimbi juice. Drink it to recover health.' });
 Object.assign(RAW.tampoi_punch, { drink: true, examine: 'Sweet tampoi with a kick of wild ginger. Drink it to recover health.' });
 Object.assign(RAW.mulberry_log, { tags: ['log'], firemaking: 22, fmXp: 47 });
+for (const row of ISLAND_GATHERING) {
+  const stone = `Rough ${row.mineralName.toLowerCase()}`;
+  const recipe = `Bring two ${row.treeName.toLowerCase()} logs, one ${stone.toLowerCase()} and a chisel to a crafting table. Choose “${row.name}” under Singapore souvenirs.`;
+  RAW[row.logs] = { name: `${row.treeName} logs`, icon: '🪵', value: row.logValue, tags: ['log'],
+    firemaking: row.tier, fmXp: row.burnXp, ...(row.ash ? { ash: row.ash } : {}),
+    examine: `${recipe} You can also burn these logs.` };
+  RAW[row.stone] = { name: stone, icon: '💎', value: row.stoneValue, stackable: true, tags: ['gem'], examine: recipe };
+  RAW[row.result] = { name: row.name, icon: row.icon, value: Math.round((2 * row.logValue + row.stoneValue) * 1.4),
+    stackable: true, islandSouvenir: true, examine: row.detail };
+}
 const firewood = Object.values(RAW).filter((item) => item.firemaking);
 spaceResources(firewood, 'firemaking');
 alignResourceXp(firewood, 'fmXp', 'firemaking');
