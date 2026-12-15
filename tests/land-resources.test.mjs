@@ -8,11 +8,13 @@ import { SMELT, SMITH } from '../src/data/smithing.js';
 import { EMPYREAN_LEVEL } from '../src/data/tooltiers.js';
 import { FLETCH } from '../src/data/trades.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { Game } from '../src/game/game.js';
 import { guideEntries, itemSources, resourceCat } from '../src/game/skillguide.js';
 import { bestTool } from '../src/game/tools.js';
 import { gatheringTrip } from '../src/game/whatnext.js';
 
+// Levels as tiers, on the 30,000-level life skill scale (resourcelevels.js).
 const SOURCES = [
   ['ochre_clay_bank', 'ochre_clay', 'mining', 12, 'MacRitchie Reservoir', 'ore'],
   ['moonstone_vein', 'moonstone', 'mining', 62, 'Changi Coast', 'gem'],
@@ -20,7 +22,7 @@ const SOURCES = [
   ['keruing_tree', 'keruing_logs', 'woodcutting', 82, 'Kranji Farmlands', 'log'],
   ['empyrean_lode', 'empyrean_ore', 'mining', EMPYREAN_LEVEL, 'The Celestial Peaks', 'ore'],
   ['empyrean_fig', 'empyrean_logs', 'woodcutting', EMPYREAN_LEVEL, 'The Shadow Rift', 'log'],
-];
+].map(([id, item, skill, tier, ...rest]) => [id, item, skill, resourceLevel(tier), ...rest]);
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const room = (world, o) => SIDES.map(([dx, dy]) => [o.x + dx, o.y + dy])
   .filter(([x, y]) => !world.isBlocked(x, y) && world.stepOk(o.x, o.y, x, y));
@@ -107,7 +109,7 @@ test('land resources respect unlock levels and feed the usual stations, includin
   g.resolvePlayerAction();
   assert.equal(g.inventory.count('moonstone_ring'), 1);
 
-  level('firemaking', EMPYREAN_LEVEL);
+  level('firemaking', resourceLevel(EMPYREAN_LEVEL));
   assert.notEqual(g.startFiremaking('empyrean_logs', 1), false);
   for (let i = 0; i < 4; i++) g.update(600);
   assert.ok(g.inventory.has('empyrean_ash'));
