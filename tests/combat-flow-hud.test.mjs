@@ -16,6 +16,7 @@ function combatClock() {
   const strikes = [];
   const game = Object.assign(Object.create(Game.prototype), {
     player, attackRange: () => 2, attackInterval: () => 100 / COMBAT_BEAT_MS,
+    abilityCd: {}, abilityUnlocked: () => true, canAffordAbility: () => true, combatMode: () => 'melee',
     doPlayerAttack(target) {
       player.action.opened = true;
       strikes.push({ target, ability: this.armedAbility });

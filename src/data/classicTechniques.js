@@ -3,7 +3,7 @@
 export const CLASSIC_TECHNIQUES = {
   rogue: {
     name: 'Crippling Feint', kind: 'attack', dmgMul: 1.28, stun: 1,
-    desc: 'Your next strike staggers the target for 1.2 seconds.',
+    desc: 'This strike staggers the target for 1.2 seconds.',
   },
   swordsman: {
     name: 'High Guard', kind: 'buff', ticks: 8, healFrac: 0.07, buff: { reduce: 0.22 },
@@ -27,7 +27,7 @@ export const CLASSIC_TECHNIQUES = {
   },
   juggernaut: {
     name: 'Plate Breaker', kind: 'attack', cd: 14, dmgMul: 1.28, sunder: 0.04,
-    desc: 'Your next hit breaks armour for 6 seconds. Your follow-up hits deal 4% more damage, adjusted for boss armour.',
+    desc: 'This hit breaks armour for 6 seconds. Your follow-up hits deal 4% more damage, adjusted for boss armour.',
   },
   gladiator: {
     name: 'Ringcraft', kind: 'buff', ticks: 7, buff: { dodge: 0.23, reduce: 0.16 },
@@ -47,7 +47,7 @@ export const CLASSIC_TECHNIQUES = {
   },
   halberdier: {
     name: 'Hook the Rank', kind: 'attack', cd: 14, dmgMul: 1.25, cleave: 1.35,
-    desc: 'Your next strike deals 35% more cleave damage to nearby foes.',
+    desc: 'This strike deals 35% more cleave damage to nearby foes.',
   },
   monk: {
     name: 'Centred Breath', kind: 'heal', healFrac: 0.1, chi: 1,

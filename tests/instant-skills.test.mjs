@@ -101,3 +101,24 @@ test('an active shot still needs arrows and a target in range', () => {
   assert.equal(foe.hp, foe.maxHp);
   assert.ok(!game.abilityCd.arrow_rain);
 });
+
+test('a skill fires on entering range during recovery, but a stale skill grants no extra attack', () => {
+  const { game, foe } = fight('swordsman');
+  foe.x = game.player.x + game.attackRange() + 1;
+  game.activateAbility('riposte');
+  assert.equal(game.armedAbility, 'riposte');
+  foe.x = game.player.x + 1;
+  instantHit(game, foe, () => game._combatBeat(0));
+  const hp = foe.hp;
+  game.armedAbility = 'riposte';
+  game._combatBeat(0);
+  assert.equal(foe.hp, hp);
+  assert.equal(game.armedAbility, null);
+});
+
+test('a friendly selection does not block a support skill during combat', () => {
+  const { game, foe } = fight('rogue');
+  game.worldSelection = { kind: 'npc', ref: { ally: true, attackable: false } };
+  instantHit(game, foe, () => game.useSkillAt('vanish'));
+  assert.ok(game.abilityActive('vanish'));
+});

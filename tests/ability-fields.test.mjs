@@ -94,10 +94,16 @@ test('cast armour pierce stacks with a signature on the main hand only', () => {
   assert.equal(combined.off.dmgM, basic.off.dmgM);
 });
 
-test('holyfire: a rider sets a burn that ticks on later hits and pays Magic XP, not Melee', () => {
+test('holyfire strikes immediately and the burn on later hits pays Magic XP', () => {
   const { g, t } = mk('paladin');
-  g._strikeAb = { id: 't', name: 'T', kind: 'attack', dmgMul: 1, guaranteed: true, holyfire: 1 };   // (a whole burn: a new hero's blow is weak)
-  g.doPlayerAttack(t);
+  g.attackNpc(t, { swingNow: false });
+  g.player.attackCooldown = 99;
+  withSkill({ id: 'test_holyfire', kind: 'attack', dmgMul: 1, guaranteed: true, holyfire: 1 }, (ab) => {
+    g.activateAbility(ab.id);
+    assert.ok(t.hp < t.maxHp);
+    assert.equal(g.abilityCd[ab.id], ab.cd);
+  });
+  g.player.clearAction();
   const fire = t.wounds?.holyfire;
   assert.equal(fire?.length, 1, 'one holy fire burning');
   assert.equal(fire[0].until, g.playMs + WOUNDS.holyfire.secs * 1000);

@@ -14,4 +14,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/instant-*.test.mjs tests/signature-controls.test.mjs tests/signature-passives.test.mjs tests/modulepreload.test.mjs tests/class-playstyles.test.mjs tests/founder-trainer.test.mjs
+      - run: node --test tests/instant-*.test.mjs tests/signature-controls.test.mjs tests/signature-passives.test.mjs tests/modulepreload.test.mjs tests/class-playstyles.test.mjs tests/founder-trainer.test.mjs tests/combat-flow-hud.test.mjs tests/skills-rework.test.mjs tests/ability-fields.test.mjs tests/class-techniques.test.mjs tests/professions.test.mjs tests/agent-manager.test.mjs

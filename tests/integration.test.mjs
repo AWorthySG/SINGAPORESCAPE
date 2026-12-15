@@ -983,7 +983,7 @@ test('new sessions start on a bright morning, then follow the day/night cycle', 
   assert.ok(!game.isNight());
 });
 
-test('weapon-specific skills: a bow swaps in Snapshot, whose next shot looses two arrows', async () => {
+test('weapon-specific skills: a bow swaps in Snapshot, which immediately delivers two spreads', async () => {
   globalThis.localStorage = fakeStorage();
   clearSave();
   const { NPC } = await import('../src/game/npc.js');
@@ -1000,11 +1000,10 @@ test('weapon-specific skills: a bow swaps in Snapshot, whose next shot looses tw
   game.attackNpc(target);
   game.adrenaline = 100;
   let shots = 0;
-  const fire = game._projectile.bind(game);
-  game._projectile = (n, col, kind, ...rest) => { if (kind === 'arrow') shots++; return fire(n, col, kind, ...rest); };
+  const hit = game._applyPlayerHit.bind(game);
+  game._applyPlayerHit = (n, ...rest) => { if (n === target) shots++; return hit(n, ...rest); };
   game.activateAbilityKey('z');
-  assert.equal(game.armedAbility, 'snapshot', 'Snapshot readies the next shot (a free skill is never an extra attack)');
-  game.player.attackCooldown = 0; game.doPlayerAttack(target);
+  assert.equal(game.armedAbility, null, 'Snapshot lands without waiting for weapon recovery');
   const { SHORTBOW_ARROWS } = await import('../src/game/game.js');
   assert.equal(shots, 2 * SHORTBOW_ARROWS, 'two shots fired at once, each a shortbow spread of three arrows');
   assert.ok(game.abilityCd.snapshot > 0, 'Snapshot goes on cooldown');
@@ -2738,10 +2737,10 @@ test('Auto Battle uses offensive skills on any foe and still answers heavy blows
   g._combatBeat(0);
   assert.ok(g.abilityActive('battle_focus'));
   assert.ok(g.abilityCd.battle_focus > 0);
-  // And with both cooling down, the free basic (Riposte) is readied.
+  // And with both cooling down, the free basic (Riposte) strikes at once.
   g.armedAbility = null; g._strikeAb = null; g.abilityCd = { heroic_strike: 99, battle_focus: 99 };
   g._autoSkills(t);
-  assert.equal(g.armedAbility, 'riposte', 'the basic skill is used whenever it is ready');
+  assert.ok(g.abilityCd.riposte > 0 && !g.armedAbility, 'the basic skill fires immediately on the engaged foe');
   // A heavy blow winding up: the class's defensive move (Parry) answers it.
   g.armedAbility = null; g.abilityCd = {}; g.adrenaline = 0;
   t.target = g.player; t.windup = 2;
@@ -4010,7 +4009,7 @@ test('MOBA attack and skill buttons: nearest lock-on, aimed skills, hold to keep
   assert.equal(p.action?.npc, east, 'a second tap keeps the current foe');
 
   // An aimed skill switches to the foe it was aimed at and readies the skill.
-  const ab = game.currentAbilities().find((a) => a.kind === 'attack' && !a.instant && game.abilityUnlocked(a));
+  const ab = game.currentAbilities().find((a) => a.kind === 'attack' && game.abilityUnlocked(a));
   game.adrenaline = 100;
   game.useSkillAt(ab.id, { x: -1, y: 0 });
   assert.equal(p.action?.npc, west, 'aimed at the western goblin');

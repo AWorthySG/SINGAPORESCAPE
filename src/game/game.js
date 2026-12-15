@@ -2982,17 +2982,19 @@ export class Game {
       ?? specials.find(affordable) ?? null;
   }
 
+  _readyManualSpecial() {
+    if (!this.specArmed) return null;
+    const weaponId = this.equipment.get('weapon'), main = ITEMS[weaponId];
+    // Legacy callers can arm an ordinary main-hand special via the boolean.
+    const choice = this._armedSpec ? this._armedWeaponSpecial()
+      : !gearSignature(main) && main?.spec ? { weaponId, spec: main.spec } : null;
+    return choice && this.specEnergy >= choice.spec.cost ? choice : null;
+  }
+
   /** Commit a manually armed or automatic weapon Special to this attack. */
   _takeSpec(npc) {
     const armed = this.specArmed;
-    let choice = null;
-    if (armed) {
-      const weaponId = this.equipment.get('weapon'), main = ITEMS[weaponId];
-      // Legacy callers can arm an ordinary main-hand special via the boolean.
-      if (this._armedSpec) choice = this._armedWeaponSpecial();
-      else if (!gearSignature(main) && main?.spec) choice = { weaponId, spec: main.spec };
-    }
-    if (!choice || this.specEnergy < choice.spec.cost) choice = this._autoWeaponSpecial(npc);
+    const choice = this._readyManualSpecial() || this._autoWeaponSpecial(npc);
     if (!choice) {
       if (armed) this._disarmSpec();
       return null;
@@ -3160,7 +3162,7 @@ export class Game {
     }
     // Keep keyboard arming when no foe was picked. A deliberate selection
     // gets the same first strike as tapping the skill on the action bar.
-    if ((ab.kind === 'attack' || ab.strike) && this.worldSelection?.kind === 'npc') return this.useSkillAt(ab.id);
+    if (this.worldSelection?.kind === 'npc' && (ab.kind === 'attack' || (ab.strike && this._hasSelectedEnemy()))) return this.useSkillAt(ab.id);
     this._aimSpot = null;
     this.requestAbility(ab);
   }
@@ -3283,10 +3285,24 @@ export class Game {
     const npc = a?.type === 'attack' ? a.npc : null;
     if (!p.alive || this.playerStun > 0 || !npc?.alive || npc.hp <= 0 || !npc.attackable || npc.ally ||
         chebyshev(p.x, p.y, npc.x, npc.y) > this.attackRange()) return false;
-    if (this._queuedAbilityArm && !this._canUseQueuedAbility(this._queuedAbilityArm, true)) this.cancelQueuedAbility();
+    // A stale selection or a change of gear must never give a free basic
+    // attack during recovery. Recheck before touching ammo or runes.
+    const queued = this._queuedAbilityArm;
+    if (queued && (!this._canUseQueuedAbility(queued, true) || (queued.target && queued.target !== npc))) this.cancelQueuedAbility();
+    if (this.armedAbility && !this._readyOffensiveAbility(ABILITY_BY_ID[this.armedAbility])) {
+      this.armedAbility = this._queuedAbilityArm = null;
+      this.bus.emit('ability');
+    }
+    const rider = ABILITY_BY_ID[this._strikeAb?.id];
+    if (rider && !this._canUseClassTechnique(rider)) this._strikeAb = null;
+    if (this.specArmed && !this._readyManualSpecial()) this._disarmSpec();
     if (!this.armedAbility && !this._strikeAb && !this.specArmed) return false;
     if (!this._driving && !this._dodging && !this._classStepActive()) p.stop();
+    const both = this._strikeAb && this.armedAbility;
     this.doPlayerAttack(npc);
+    // A paid support strike and a separately readied attack can enter
+    // range together. Only consume the latter if the first actually fired.
+    if (both && !this._strikeAb && this.armedAbility === both && p.action === a) this._fireReadyStrike();
     return true;
   }
 
@@ -3472,6 +3488,12 @@ export class Game {
     if (ab.faith) Bless.gainFaith(this, ab.faith);   // a full bar fires the Faith Burst by itself
   }
 
+  _readyOffensiveAbility(ab) {
+    return ab?.kind === 'attack' && this.abilityUnlocked(ab) && this.canAffordAbility(ab)
+      && !(this.abilityCd[ab.id] > 0) && (!ab.mode || ab.mode === this.combatMode())
+      && (!ab.cls || ab.cls === this.jobClass) && this._canUseClassTechnique(ab);
+  }
+
   /** Consume an armed offensive ability for the current hit (spends adrenaline). */
   _takeAbility(npc) {
     // A skill's strike (already paid for) goes first; an armed skill waits for the next hit.
@@ -3488,8 +3510,7 @@ export class Game {
     }
     const ab = ABILITY_BY_ID[this.armedAbility];
     this.armedAbility = this._queuedAbilityArm = null;
-    if (!ab || ab.kind !== 'attack' || !this.abilityUnlocked(ab) || !this.canAffordAbility(ab) || (this.abilityCd[ab.id] || 0) > 0
-        || (ab.mode && ab.mode !== this.combatMode()) || (ab.cls && ab.cls !== this.jobClass)) {
+    if (!this._readyOffensiveAbility(ab)) {
       this.bus.emit('ability');
       return null;
     }
@@ -10241,6 +10262,11 @@ export class Game {
     return best;
   }
 
+  _hasSelectedEnemy() {
+    const npc = this.worldSelection?.kind === 'npc' && this.worldSelection.ref;
+    return !!(npc?.attackable && !npc.ally && !npc.temporaryAlly);
+  }
+
   // An explicit selection takes priority over the enemy already being fought.
   // A failed pick must not spend the skill on a different enemy.
   _pickedFoe() {
@@ -10312,7 +10338,7 @@ export class Game {
     }
     let switched = false;
     this._aimSpot = null;   // a tap or a plain aim: no spot (see aimSkillAt)
-    if ((ab.kind === 'attack' || (ab.strike && (dir || this.worldSelection?.kind === 'npc'))) && this.player.alive) {
+    if ((ab.kind === 'attack' || (ab.strike && (dir || this._hasSelectedEnemy()))) && this.player.alive) {
       const a = this.player.action;
       const cur = a && a.type === 'attack' && a.npc && a.npc.alive ? a.npc : null;
       const picked = dir ? null : this._pickedFoe();

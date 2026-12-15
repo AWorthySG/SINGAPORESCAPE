@@ -104,7 +104,6 @@ test('Property Agent: swings build Urgency, and only a full meter brings the oth
   other.target = g.player;
   g.player.action = { type: 'attack', npc: target };
   g.activateAbility('rare_unit');
-  g.doPlayerAttack(target);
   assert.ok(target.hp < target.maxHp);
   assert.equal(professionPoints(g), 2, 'a swing and Rare Unit: two Urgency');
   // Four Urgency: the deal is closed with the target alone (the other foe is two tiles off, past the cleave).
@@ -149,15 +148,18 @@ test('Middle Manager: action items of its own, a laser dot, and an Agenda that b
   // Quick Sync casts faster; Per My Last Email pierces armour.
   assert.ok(g.attackInterval(spellsFor('middle_manager')[0]) < g.attackInterval(spellsFor('middle_manager')[1]));
   assert.ok(ELEMENTS.lastemail.pierce > ELEMENTS.fineprint.pierce);
-  // Skills throw a memo (the same shot, drawn as a note).
+  // The ordinary casts still have projectiles. Synergy has no flight time.
   g.tickCount += 2;
   g.adrenaline = 100;
   g.player.action = { type: 'attack', npc: a };
+  const before = a.hp;
+  g.effects.length = 0;
   g.activateAbility('synergy');
-  assert.ok(g.effects.some((e) => e.kind === 'laser_dot' && e.ability === 'synergy'));
+  assert.ok(a.hp < before);
+  assert.ok(!g.effects.some((e) => e.type === 'projectile'));
 });
 
-test('Let’s Circle Back lands a share of the hit again three ticks later', () => {
+test('ordinary casts of Let’s Circle Back land a share of the hit again three ticks later', () => {
   const g = manager(), target = dummy(g, 3), texts = splats(g);
   g.npcs = [target];
   g.player.spell = 'circleback_strike';
@@ -175,6 +177,31 @@ test('Let’s Circle Back lands a share of the hit again three ticks later', () 
   const later = target.hp;
   ClassEl.tick(g);
   assert.equal(target.hp, later, 'only once');
+});
+
+test('Synergy resolves Circle Back immediately without advancing or duplicating an ordinary cast', (t) => {
+  const g = manager(), target = dummy(g, 3);
+  g.npcs = [target];
+  g.player.spell = 'circleback_strike';
+  g.player.action = { type: 'attack', npc: target };
+  t.mock.method(g, '_critHit', (dmg) => ({ dmg, crit: false }));
+  g.doPlayerAttack(target);
+  const [ordinary] = g._followUps;
+  const before = target.hp;
+  const damage = t.mock.method(g, '_damageFoeFromAttack');
+  g.activateAbility('synergy');
+  const hits = damage.mock.calls.map(({ arguments: args }) => args[1]);
+  assert.equal(hits.length, 2);
+  assert.equal(hits[1], Math.max(1, Math.round(hits[0] * ELEMENTS.circleback.circleBack.share)));
+  assert.equal(before - target.hp, hits[0] + hits[1]);
+  assert.deepEqual(g._followUps, [ordinary]);
+  const after = target.hp;
+  g.tickCount = ordinary.at;
+  ClassEl.tick(g);
+  assert.equal(after - target.hp, ordinary.dmg);
+  g.tickCount += 5;
+  ClassEl.tick(g);
+  assert.equal(damage.mock.callCount(), 3, 'only the ordinary cast generated a delayed hit');
 });
 
 test('Let’s Take This Offline puts a foe in a meeting, then not again for a while', () => {
@@ -201,9 +228,8 @@ test('Low-Hanging Fruit does more to a wounded foe; Out of Office shows its auto
     foe.hp = Math.round(foe.maxHp * life);
     g.player.spell = 'quicksync_strike';
     g.player.action = { type: 'attack', npc: foe };
-    g.activateAbility('low_hanging_fruit');
     const before = foe.hp;
-    g.doPlayerAttack(foe);
+    g.activateAbility('low_hanging_fruit');
     return before - foe.hp;
   };
   assert.ok(hit(0.2) > hit(1) * 1.1, 'more on a foe under 35% life');

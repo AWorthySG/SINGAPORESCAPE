@@ -220,7 +220,7 @@ function skillStrikeDetails(ab, weaponType) {
   if (!strike) return '';
   const hits = ab.mode === 'magic' ? 1 : strike.hits || 1;
   const multiplier = `${strike.dmgMul ?? 1}× base damage`;
-  const details = [multiplier];
+  const details = ['Instant hit', multiplier];
   if (weaponType === 'shortbow') {
     details.push(`${hits} ${hits === 1 ? 'spread' : 'spreads'} of ${SHORTBOW_ARROWS} arrows`);
   } else if (hits > 1) details.push(`${hits} hits`);
@@ -5283,7 +5283,7 @@ export class UI {
     const time = abilityTimeLabel(abilityTimeLeft(g, cd));
     const state = !g.abilityUnlocked(ab) ? `🔒 Unlocks at combat level ${ab.unlock}`
       : g.queuedAbility?.id === ab.id ? `Queued · ${time} · press again to cancel`
-      : g.armedAbility === ab.id ? 'Armed for your next attack'
+      : g.armedAbility === ab.id ? 'Armed · strikes as soon as your target is in range'
       : cd > 0 ? `${g.abilityActive(ab.id) ? 'Active · ' : ''}Ready in ${time}${g.abilityQueueCandidate?.(ab) ? ' · press now to queue' : ''}`
       : g.abilityActive(ab.id) ? 'Active'
       : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
