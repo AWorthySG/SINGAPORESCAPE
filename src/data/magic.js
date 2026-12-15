@@ -202,7 +202,7 @@ export const ELEMENTS = {
   lastemail: { name: 'Per My Last Email', icon: '📧', splat: '#335f9e', strong: ['construct', 'demon', 'humanoid'], weak: ['spirit', 'flora'],
     effect: 'Adds 24 points of armour pierce.', pierce: 24 },
   circleback: { name: 'Let’s Circle Back', icon: '🔁', splat: '#a8681a', strong: ['spirit', 'undead', 'aquatic'], weak: ['beast', 'dragon'],
-    effect: 'Follow-Up. After 1.8 seconds, hit the target again for 40% of the first hit’s damage before crits.', circleBack: { ticks: 3, share: 0.4 } },
+    effect: 'Follow-Up. Hit again for 40% of the first hit’s damage before crits. The second hit lands immediately for active skills and after 1.8 seconds for ordinary casts.', circleBack: { ticks: 3, share: 0.4 } },
   offline: { name: 'Let’s Take This Offline', icon: '📵', splat: '#5a4b9e', strong: ['beast', 'reptile', 'dragon'], weak: ['bug', 'avian'],
     effect: 'In a Meeting. Interrupt the target’s wind-up and stagger it for 1.2 seconds. This can happen once every 4.8 seconds per target.', offline: { ticks: 2, every: 8 } },
 };

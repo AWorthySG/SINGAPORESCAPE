@@ -23,9 +23,8 @@ export const COMPOUND = { perTick: 0.005, max: 0.15 };
 // Going Viral spreads its armour break to foes this close to the target.
 export const VIRAL_RADIUS = 2;
 const TARGET_BOUND = new Set(['fisher', 'tailor', 'ns_regular', 'wildlife_rescuer', 'financial_advisor']);
-// Feel the Burn: the target takes its share of the blow again on each of the
-// next few ticks. Protein Shake's `mend` buff heals that share of your life a tick.
-export const BURN = { ticks: 4, tint: '#ff8a3d' };
+// Four shares of the original hit, rounded separately and dealt together.
+export const BURN = { shares: 4, tint: '#ff8a3d' };
 
 export function professionPoints(game, target = null) {
   const s = game.professionCombat;
@@ -45,20 +44,7 @@ export function tickProfession(game) {
   // The once-a-tick effects (this also runs as each strike begins).
   if (game._professionTick === game.tickCount) return;
   game._professionTick = game.tickCount;
-  if (game._burning?.size) tickBurns(game);
   mend(game);
-}
-
-/** Feel the Burn's ticks: the share of the blow again, then a kill if it was the last of the foe. */
-function tickBurns(game) {
-  for (const n of game._burning) {
-    const b = n.feelTheBurn;
-    if (!b || !n.alive || n.hp <= 0 || game.tickCount > b.until) { game._burning.delete(n); n.feelTheBurn = null; continue; }
-    const dealt = game._applyAttackDot?.(n, b.per, BURN.tint) || 0;
-    if (dealt && game._styleXp) for (const x of game._styleXp(dealt)) game.skills.addXp(x.skill, x.xp * game.combatXpMult());
-    if (!n.target) n.target = game.player;
-    if (n.hp <= 0) { game._burning.delete(n); n.feelTheBurn = null; game.killNpc?.(n); }
-  }
 }
 
 /** Protein Shake: a share of your life back every tick while the shake lasts. */
@@ -148,11 +134,14 @@ export function professionHit(game, target, dmg = 0) {
   // Going Viral: the armour break spreads to everyone nearby, briefly.
   if (strike.viral) spreadTrend(game, target, strike.viral);
   if (strike.full) game.addHitsplat?.(target, 0, { text: 'Other buyers interested!' });
-  // Feel the Burn: the blow keeps working for a few more ticks.
-  if (strike.burn && dmg > 0) {
-    target.feelTheBurn = { per: Math.max(1, Math.round(dmg * strike.burn)), until: game.tickCount + BURN.ticks };
-    (game._burning ||= new Set()).add(target);
-    game.addHitsplat?.(target, 0, { text: 'Feel the burn!' });
+  // The main hit has landed. Leave any kill to the same attack's cleanup.
+  if (strike.burn && dmg > 0 && target.hp > 0) {
+    const per = Math.max(1, Math.round(dmg * strike.burn));
+    const dealt = game._applyAttackDot(target, BURN.shares * per, BURN.tint);
+    if (dealt > 0) {
+      const mult = game.combatXpMult();
+      for (const { skill, xp } of game._styleXp(dealt)) game.skills.addXp(skill, xp * mult);
+    }
   }
   return !!strike.pull;
 }

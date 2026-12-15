@@ -61,7 +61,7 @@ export const CLASS_ADRENALINE = {
 // Active combat abilities (see above). Each has a cooldown in game ticks.
 //
 // kind:
-//   'attack' — armed like a special; the modifiers apply to your next hit
+//   'attack' — strike immediately or ready the hit until a target is in range
 //              (dmgMul scales damage, hits>1 strikes repeatedly, guaranteed rolls high,
 //               never in the low half of the damage roll).
 //   'guard'  — applied immediately; halves incoming damage for guardTicks (the
@@ -77,13 +77,10 @@ export const CLASS_ADRENALINE = {
 // `mode` ties an attack ability to the equipped weapon's combat style
 // ('melee' | 'ranged' | 'magic' | 'dance'); the action bar shows only the set for the
 // weapon in hand, so each hotkey slot (Z / X / C / B) swaps with your weapon.
-// `instant` fires straight away at your current target instead of waiting for
-// the next swing (never on a free basic skill, which would be a free extra attack).
+// `instant` marks all active strikes, including those with no resource cost.
 export const EXECUTE_BELOW = 0.35;
 // Offensive riders (the skills rework): every skill now carries some damage.
-//   strike  on a buff, guard or heal: a blow with these attack modifiers. A
-//           threshold skill (X) lands it at once on the foe you're fighting; a
-//           free skill (C) rides on your next hit instead (never a free extra attack).
+//   strike  on a buff, guard or heal: an immediate blow with these modifiers.
 //   bleed   the first blow that lands opens a wound that bleeds this share of
 //           that blow on later hits for 4s (WOUNDS.bleed in game.js).
 //   sunder  breaks the foe's armour: it takes `sunder` more damage from you for
@@ -389,7 +386,7 @@ const professionSkills = [
   // The Personal Trainer: Reps from heavy kettlebell swings, spent on a burn
   // that keeps going after the set (professionCombat.js tickProfession).
   { ...Z, cls: 'personal_trainer', mode: 'melee', id: 'one_more_rep', name: 'One More Rep', icon: '🏋️', dmgMul: 1.46, professionGain: 1, desc: 'Build 1 extra Rep on hit. It’s never actually just one more.' },
-  { ...FINISH, cls: 'personal_trainer', mode: 'melee', id: 'feel_the_burn', name: 'Feel the Burn', icon: '🔥', dmgMul: 1.52, burn: 0.06, professionSpend: 0.10, desc: 'Deal 10% more damage per Rep spent. Four extra hits of 6% each land together with the strike.' },
+  { ...FINISH, cls: 'personal_trainer', mode: 'melee', id: 'feel_the_burn', name: 'Feel the Burn', icon: '🔥', dmgMul: 1.52, burn: 0.06, professionSpend: 0.10, desc: 'Deal 10% more damage per Rep spent. Add four 6% shares of the hit as one instant burst.' },
   { ...C, cls: 'personal_trainer', mode: 'melee', id: 'protein_shake', name: 'Protein Shake', icon: '🥤', kind: 'buff', cd: 11, ticks: 6, healFrac: 0.04, buff: { mend: 0.03 }, overhead: 'Gains!', strike: { dmgMul: 1.26, professionGain: 1 }, desc: 'Restore 4% of maximum life, then 3% more every 0.6s for 3s. Your next hit builds 1 extra Rep.' },
   { ...B, cls: 'personal_trainer', mode: 'melee', id: 'never_skip_leg_day', name: 'Never Skip Leg Day', icon: '🦵', instant: true, dmgMul: 3.05, guaranteed: true, stun: 2, professionSpend: 0.09, desc: 'Deal 9% more damage per Rep spent and stun the target for 2.4s.' },
 ];

@@ -29,7 +29,7 @@ export const CLASSES = [
   { id: 'sniper', name: 'Sniper', weapon: 'rifle', style: 'ranged', desc: 'A sniper rifle: the furthest reach in the game and massive shots, but slow to fire. Load rounds in the ammo slot to hit harder.' },
   { id: 'ninja', name: 'Ninja', weapon: 'shuriken', style: 'ranged', desc: 'A shuriken in each hand: both throw every attack and ricochet into a second foe. No ammo, and no shields.' },
   // Magic
-  { id: 'wizard', name: 'Wizard', weapon: 'staff', style: 'magic', desc: 'Plant a rune that bursts under foes. Let it charge for the full blast or ignite it early with Meteor. Elemental staves supply their own runes.' },
+  { id: 'wizard', name: 'Wizard', weapon: 'staff', style: 'magic', desc: 'Burst a rune under up to four foes at once and stun your target with Meteor. Elemental staves supply their own runes.' },
   { id: 'sorcerer', name: 'Sorcerer', weapon: 'wand', style: 'magic', desc: 'Hex a foe to draw more life with Soul Siphon. Defeat it or cast Chaos Storm to spread the curse.' },
   // Added after the boss signature weapons were dealt (see LATE_CLASSES in bossWeapons.js).
   { id: 'priest', name: 'Priest', weapon: 'orb', style: 'magic', desc: 'Holy orbs and the Light path, elements of your own: every spell heals you a little and smites undead, spirits and demons, and your skills lift your blessings.' },

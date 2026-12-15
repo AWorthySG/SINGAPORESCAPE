@@ -34,7 +34,7 @@ test('the Special orb and Combat panel reflect the armed hand and energy without
   ui.renderSpec();
   assert.equal(ui._specialPanel.hidden, false);
   assert.equal(ui.el.specOrb.classes.has('disabled'), false);
-  assert.match(ui.el.specOrb.title, /Puncture \(25% energy\).*\nTap or press Q to arm/);
+  assert.match(ui.el.specOrb.title, /Puncture \(25% energy\).*\nTap or press Q to strike now or arm/);
   assert.doesNotMatch(ui.el.specOrb.title, /different special/);
 
   const off = { weaponId: 'sig_boar_king', hand: 'off', spec: { name: 'Boar Charge Stab', cost: 40, desc: 'Strikes twice.' } };
@@ -42,7 +42,7 @@ test('the Special orb and Combat panel reflect the armed hand and energy without
   ui.renderSpec();
   assert.match(html, /data-weapon-special="sig_boar_king"[\s\S]*Off hand · 40% energy[\s\S]*Strikes twice\./);
   assert.match(ui.el.specOrb.title, /different special in the Combat panel/);
-  assert.equal(buttons[0].state.textContent, 'Arm special · Selected');
+  assert.equal(buttons[0].state.textContent, 'Use special · Selected');
   assert.equal(buttons[1].attributes.get('aria-disabled'), 'true');
   assert.equal(buttons[1].state.textContent, 'Not enough energy');
   const built = writes;

@@ -34,7 +34,7 @@ const SIGNATURE = {
   halberdier: 'A halberd strikes from 3 tiles away and sweeps through nearby foes.',
   archer: `Each shortbow shot uses one arrow and fires ${Volley.SHORTBOW_ARROWS} at the target. It also fires an extra arrow at up to ${Volley.SHORTBOW_FAN_FOES} other foes within ${Volley.SHORTBOW_FAN_TILES} tiles, for ${pct(Volley.SHORTBOW_FAN_SHARE)}% damage each.`,
   ranger: `A longbow shot hits ${pct(RANGED_TYPE_DMG.longbow - 1)}% harder and pierces through the target into foes in line behind it. Each takes ${pct(Volley.LONGBOW_PIERCE_SHARE)}% of the shot. Hit one extra foe at first, two at Ranged 40 and three at Ranged 70.`,
-  wizard: 'Arcane Power plants a rune under a foe. Let it charge for a stronger blast or trigger it early with Meteor. An elemental staff supplies runes of its own element.',
+  wizard: 'Arcane Power instantly bursts a rune under up to four foes. Meteor stuns the main target. An elemental staff supplies runes of its own element.',
   sorcerer: 'Hex a foe to make Soul Siphon stronger. Chaos Storm or a kill can spread the curse to nearby foes.',
   priest: `A direct spell heals you ${pct(PRIEST.heal)}% of its hit. Your spells deal ${pct(PRIEST.smite)}% more damage to undead, spirits and demons. The Light spellbook also offers wards and healing.`,
   zealot: `Censer spells leave stacking holy fire that adds ${pct(HOLY_FIRE.share)}% of the original hit to later hits for ${HOLY_FIRE.secs}s. Fervour adds up to ${pct(ZEALOT.fervour)}% more censer damage as your life falls.`,
