@@ -1,4 +1,5 @@
 import { getItem } from '../data/items.js';
+import { getNpc } from '../data/npcs.js';
 import { claimTrophy, selectTrophy, spareTrophies, TROPHY_CLEARS_PER_CREDIT, TROPHY_COST, trophyHuntProgress, trophyPool, trophyState, turnInTrophy } from '../game/bossexchange.js';
 
 export function renderTrophyExchange(ui, parent, boss, refresh) {
@@ -6,7 +7,9 @@ export function renderTrophyExchange(ui, parent, boss, refresh) {
   if (!state) return;
   const section = document.createElement('section');
   section.className = 'field-panel field-card trophy-exchange';
+  const def = getNpc(boss);
   section.innerHTML = `<h3>Trophy hunt and exchange</h3><p>Earn one credit per ${TROPHY_CLEARS_PER_CREDIT} clears at this boss’s permanent lair, or trade a spare trophy for one credit. ${TROPHY_COST} credits buy your chosen trophy.</p>`
+    + (def.fixed ? '' : `<p>In Boss Finder, a scaled rematch at Lv ${(def.level * 2).toLocaleString('en-GB')} or higher counts as three clears.</p>`)
     + '<label class="field-form">Hunt reward <select></select></label><div class="field-actions"><progress></progress><span class="trophy-progress" role="status"></span>'
     + '<button type="button" class="field-primary">Claim reward</button></div><small class="trophy-next"></small><div class="field-list trophy-spares"></div>';
   const pool = trophyPool(boss), picker = section.querySelector('select');
