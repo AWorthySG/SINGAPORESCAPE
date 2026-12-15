@@ -35,6 +35,7 @@ import { CREATURE_RIGS, TOWN_IDLE, beginCreatureRigCarry, bossRig, carryCreature
 import { drawBossAccents } from './bossAccents.js';
 import { RIG_INK, rigSize, inkPart, inkRig, releaseRigArt, detailedRigPart, shadeCreatureBody, SMALL_RIG_PARTS, shrinkRigPart } from './rigink.js';
 import { worldCutout } from './worldcutout.js';
+import { asPicture, canDecodeOffThread, decodeFile } from './offthread.js';
 import { bakeBudget } from './governor.js';
 import { REGION_GIVERS } from '../data/regionQuests.js';
 import { RESIDENTS } from '../data/consequences.js';
@@ -194,14 +195,32 @@ function sceneImage(priority) {
   img.fetchPriority = priority;
   return img;
 }
+// A scene picture is decoded off the main thread (offthread.js) and takes its
+// record's place once ready: drawn first as an <img>, it froze the frame that
+// first showed it while it decoded. Until then an <img> with no source holds
+// the record, which every caller reads as still loading (as does the title's
+// loading bar, title.js LoadTracker). Where that can't be done, or fails, the
+// <img> loads the picture as before.
+function scenePicture(cache, key, src, priority) {
+  const img = sceneImage(priority);
+  if (canDecodeOffThread()) {
+    Object.defineProperty(img, 'complete', { value: false, configurable: true, writable: true });
+    decodeFile(src, null, priority).then((bitmap) => {
+      img.complete = true;
+      if (!cache.swap(key, img, asPicture(bitmap, src))) bitmap.close();
+    }, () => {
+      delete img.complete;   // (the <img>'s own from here)
+      if (cache.peek(key) === img) img.src = src;   // (weighed once it loads: store listens for that)
+    });
+  } else img.src = src;
+  return cache.store(key, img);
+}
 
 function creatureImage(sprite, priority = 'high') {
   const hit = _creatureImg.get(sprite);
   if (hit) return hit;
   if (typeof Image === 'undefined' || !CREATURE_PNGS.has(sprite)) return null;
-  const img = sceneImage(priority);
-  img.src = `assets/creatures/${sprite}.png?v=3`;
-  return _creatureImg.store(sprite, img);
+  return scenePicture(_creatureImg, sprite, `assets/creatures/${sprite}.png?v=3`, priority);
 }
 // Exposed so tests can assert the set stays in lock-step with assets/creatures/.
 export const creaturePngs = () => new Set(CREATURE_PNGS);
@@ -271,9 +290,7 @@ function speciesImage(family, priority = 'high') {
   const hit = _speciesImg.get(file);
   if (hit) return hit;
   if (typeof Image === 'undefined') return null;
-  const img = sceneImage(priority);
-  img.src = `assets/creatures/species/${file}.webp${monsterArtRevision(file)}`;
-  return _speciesImg.store(file, img);
+  return scenePicture(_speciesImg, file, `assets/creatures/species/${file}.webp${monsterArtRevision(file)}`, priority);
 }
 export const speciesArt = () => new Set(SPECIES_ART);
 
@@ -320,9 +337,7 @@ function bossImage(id, priority = 'high') {
   const hit = _bossImg.get(file);
   if (hit) return hit;
   if (typeof Image === 'undefined') return null;
-  const img = sceneImage(priority);
-  img.src = `assets/creatures/bosses/${file}.webp${monsterArtRevision(file)}`;
-  return _bossImg.store(file, img);
+  return scenePicture(_bossImg, file, `assets/creatures/bosses/${file}.webp${monsterArtRevision(file)}`, priority);
 }
 export const bossArt = () => new Set(BOSS_ART);
 
@@ -385,9 +400,7 @@ function townImage(id, priority = 'high') {
   if (hit) return hit;
   const src = townArtSrc(file);
   if (!src || typeof Image === 'undefined') return null;
-  const img = sceneImage(priority);
-  img.src = src;
-  return _townImg.store(file, img);
+  return scenePicture(_townImg, file, src, priority);
 }
 export const townArt = () => new Set(TOWN_ART);
 // ---------------- Creature animation ----------------
@@ -709,16 +722,16 @@ function rigLayers(id, rig = RIGS[id], full = false) {
     _rigImg.set(key, entry = { imgs, ready: false, shrinking: 0 }, 0);
     for (const [n, img] of Object.entries(imgs)) {
       _rigImg.include(key, img);
-      if (!small || full) continue;
-      // Once in, the part is swapped for its smaller copy and the full
-      // picture let go. The set waits for every swap, so its fit and ink
-      // outlines are only ever worked out from the pictures it keeps.
+      // Once in, the part is swapped for a copy decoded off the main thread
+      // (smaller on a phone, except in a boss's own full set) and the picture
+      // let go. The set waits for every swap, so its fit and ink outlines are
+      // only ever worked out from the pictures it keeps.
       entry.shrinking++;
       shrinkRigPart(img, (copy) => {
         if (copy && !_rigImg.replace(key, entry, img, copy)) return copy.close();   // (retired meanwhile)
         if (copy) entry.imgs[n] = copy;
         entry.shrinking--;
-      });
+      }, small && !full);
     }
   }
   entry.ready ||= !entry.shrinking && rigFiles(rig).every((n) => layerReady(entry.imgs[n]));
@@ -1103,7 +1116,9 @@ function warmCachedArt(cache, key, load, id, decode) {
   // visible draw, even when the picture has already finished decoding.
   const cached = cache.get(key);
   const img = cached || load(id, decode ? 'auto' : 'low');
-  if (decode && img?.decode && canWarmTravelArt() && !travelDecodeAsked.has(img)) {
+  // (A picture decoding off the main thread, scenePicture, is an <img> with no
+  // source until it's ready, and needs no decode asked for.)
+  if (decode && img?.decode && img.src && canWarmTravelArt() && !travelDecodeAsked.has(img)) {
     travelDecodeAsked.add(img);
     travelDecodes++;
     const settled = () => { travelDecodes--; };
@@ -3430,10 +3445,8 @@ function worldImage(key, priority = 'high') {
   const hit = _worldImg.get(key);
   if (hit) return hit;
   if (typeof Image === 'undefined') return null;
-  const img = sceneImage(priority);
   const version = key === 'obj-shrine' ? '?v=6' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
-  img.src = `assets/world/${key}.webp${version}`;
-  return _worldImg.store(key, img);
+  return scenePicture(_worldImg, key, `assets/world/${key}.webp${version}`, priority);
 }
 const readyArt = (img) => img?.complete && img.naturalWidth;
 

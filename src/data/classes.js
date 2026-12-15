@@ -262,14 +262,22 @@ export function starterWeapon(classId) {
   return weaponsOfType(CLASS_BY_ID[classId].weapon)[0];
 }
 
-const _byType = {};
+let _byType = null;
 /** Every weapon of a type, lowest level first (uniques included). */
 export function weaponsOfType(type) {
-  if (_byType[type]) return _byType[type];
-  const req = (id) => Math.max(0, ...Object.values(ITEMS[id].equip.req || {}));
-  _byType[type] = Object.keys(ITEMS).filter((id) => ITEMS[id].equip?.weaponType === type)
-    .sort((a, b) => req(a) - req(b) || (ITEMS[a].value || 0) - (ITEMS[b].value || 0));
-  return _byType[type];
+  // Every type's list is sorted out in one pass over the items, the first time
+  // any is asked for: the class picker asks for each class's type in turn, and
+  // a pass over every item per type froze a slow phone for half a second.
+  if (!_byType) {
+    _byType = {};
+    for (const id of Object.keys(ITEMS)) {
+      const t = ITEMS[id].equip?.weaponType;
+      if (t) (_byType[t] ||= []).push(id);
+    }
+    const req = (id) => Math.max(0, ...Object.values(ITEMS[id].equip.req || {}));
+    for (const ids of Object.values(_byType)) ids.sort((a, b) => req(a) - req(b) || (ITEMS[a].value || 0) - (ITEMS[b].value || 0));
+  }
+  return (_byType[type] ||= []);
 }
 
 /** The weapon of `type` that best matches another weapon's level (for loot). */

@@ -12,7 +12,7 @@ import { runQuickAction } from '../src/game/quickbar.js';
 import { handleGameShortcut } from '../src/ui/keyboard.js';
 import { clearSave, snapshot, saveGame, loadGame } from '../src/game/save.js';
 import { whatNext, runGoal, packUpgrades, nextQuest, fightTarget, bestSource, nearUnlock, MAX_GOALS } from '../src/game/whatnext.js';
-import { levelNews, levelNewsText, NEWS_NAMES } from '../src/game/levelnews.js';
+import { levelNews, levelNewsText, NEWS_NAMES, warmLevelNews } from '../src/game/levelnews.js';
 import { depositLoot, staysInPack, toggleKeep, isKept, keepList, loadKeep, KEEP_MAX } from '../src/game/bankkeep.js';
 import { whatNextHTML, whatNextTrackerRows, watchUpgrades, watchGoals } from '../src/ui/whatnextui.js';
 import { xpForLevel } from '../src/data/xp.js';
@@ -242,6 +242,22 @@ test('level news: a level names the trees, recipes and class gear it opened', ()
   assert.match(many, /^Now open: /);
   assert.match(many, /and \d+ more\.$/, 'a long list is cut short');
   assert.equal(many.replace(/ and \d+ more\.$/, '').replace(/^Now open: /, '').split(', ').length, NEWS_NAMES);
+});
+
+test('level news: its lists are worked out ahead of the first level-up, one per idle moment', () => {
+  const asked = [];
+  const idle = (fn, options) => asked.push([fn, options]);
+  warmLevelNews(idle);
+  assert.equal(asked.length, 1, 'nothing worked out at once');
+  assert.equal(asked[0][1].timeout, 5000, 'but within a few seconds, idle or not');
+  asked[0][0]();
+  assert.equal(asked.length, 2, 'one list, then the next is asked for');
+  asked[1][0]();
+  asked[2][0]();
+  assert.equal(asked.length, 3, 'three lists in all');
+  assert.doesNotThrow(() => warmLevelNews(null), 'a browser without idle callbacks leaves them to the first level-up');
+  const g = newGame();
+  assert.deepEqual(levelNews(g, 'woodcutting', 14, 15).gather, ['Oak tree'], 'the news reads the same lists');
 });
 
 // ---------------- Deposit loot ----------------

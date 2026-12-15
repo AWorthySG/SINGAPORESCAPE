@@ -17,6 +17,7 @@
 import { forgetRigJob, queueRigInk, rigPending } from './rigWorker.js';
 import { ArtCache, HANDSET, LOW_MEMORY, memoryLimit } from './artCache.js';
 import { releaseActorLights } from './actorlight.js';
+import { canDecodeOffThread, decodeFile } from './offthread.js';
 
 /** Keep the silhouette readable at play size without a thick sticker edge. */
 export const RIG_INK = 0.7;
@@ -81,20 +82,27 @@ export function smallRigScale(w, h) {
 }
 
 /**
- * A part picture `img` (loading, or loaded) decoded smaller, by smallRigScale.
- * `done` is called once with the copy (an ImageBitmap), or with null when the
- * picture is small enough already or the browser can't make the copy (no
- * createImageBitmap, or one that ignores the resize options, as older ones
- * do): then the caller keeps the full picture.
+ * A part picture `img` (loading, or loaded) decoded smaller, by smallRigScale
+ * (only when `shrink`: a phone's species parts). Where the browser can, the
+ * copy is decoded from the picture's file off the main thread (offthread.js),
+ * at full size too when it isn't shrunk: drawn or inked as the picture, it
+ * froze the frame a new monster or boss first showed in while it decoded.
+ * `done` is called once with the copy (an ImageBitmap), or with null when no
+ * copy is worth making (nothing to shrink, and no decoding off the main
+ * thread) or the browser can't make one (no createImageBitmap, one that
+ * ignores the resize options, as older ones do, or a failed request): then
+ * the caller keeps the full picture.
  */
-export function shrinkRigPart(img, done) {
+export function shrinkRigPart(img, done, shrink = true) {
   if (typeof createImageBitmap !== 'function' || typeof img?.addEventListener !== 'function') return done(null);
   const make = () => {
-    const w = img.naturalWidth, h = img.naturalHeight, k = smallRigScale(w, h);
-    if (!(w > 0 && h > 0) || k >= 1) return done(null);
+    const w = img.naturalWidth, h = img.naturalHeight, k = shrink ? smallRigScale(w, h) : 1;
+    const offThread = !!img.src && canDecodeOffThread();
+    if (!(w > 0 && h > 0) || (k >= 1 && !offThread)) return done(null);
     const rw = Math.max(1, Math.round(w * k)), rh = Math.max(1, Math.round(h * k));
+    const resize = k < 1 ? { resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high' } : null;
     let copy;
-    try { copy = createImageBitmap(img, { resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high' }); } catch { return done(null); }
+    try { copy = offThread ? decodeFile(img.src, resize) : createImageBitmap(img, resize); } catch { return done(null); }
     copy.then((bitmap) => {
       if (bitmap.width === rw && bitmap.height === rh) return done(bitmap);
       bitmap.close?.();
