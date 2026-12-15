@@ -1,15 +1,7 @@
 // Loaded only on entering a quiz. No clocks or background requests.
-import { questions as english } from './english.js';
-import { questions as chemistry } from './chemistry.js';
-import { questions as amath } from './amath.js';
-import { questions as emath } from './emath.js';
 import { questions as economics } from './economics.js';
 
 export const subjects = [
-  { id: 'english', short: 'Eng', name: 'O-Level English', bank: english },
-  { id: 'chemistry', short: 'Chem', name: 'O-Level Chemistry', bank: chemistry },
-  { id: 'amath', short: 'A-Maths', name: 'O-Level Additional Mathematics', bank: amath },
-  { id: 'emath', short: 'E-Maths', name: 'O-Level Mathematics', bank: emath },
   { id: 'economics', short: 'Econs', name: 'H2 Economics', bank: economics },
 ];
 
@@ -27,41 +19,45 @@ function randomTools(random) {
   return { int, pick, shuffle };
 }
 
-// One shuffled deck per subject across all training skills. Keep only
-// references to templates, and release the decks with the game instance.
+// All skills draw from the same shuffled deck for this game. A new deck
+// can begin mid-round, so defer any templates already seen in this quiz.
 const decks = new WeakMap();
-function draw(game, subject, tools) {
-  if (!decks.has(game)) decks.set(game, new Map());
-  const deck = decks.get(game);
-  let pile = deck.get(subject.id);
-  if (!pile?.length) {
-    const previous = pile?.last;
-    pile = tools.shuffle(subject.bank);
-    if (pile.length > 1 && pile.at(-1) === previous) pile.unshift(pile.pop());
-    deck.set(subject.id, pile);
-  }
+function draw(game, tools, seen) {
+  let pile = decks.get(game);
   // Never present an ambiguous choice if a generated variant happens to
   // produce two identical answers. Bound retries, even for a bad template.
-  for (let n = 0; n < subject.bank.length; n++) {
-    const make = pile.pop() || tools.pick(subject.bank);
-    pile.last = make;
+  for (let n = 0; n < economics.length; n++) {
+    if (!pile?.length) {
+      const previous = pile?.last;
+      pile = tools.shuffle(economics);
+      if (pile.at(-1) === previous) pile.unshift(pile.pop());
+      decks.set(game, pile);
+    }
+    const make = pile.pop();
+    if (seen.has(make)) {
+      pile.unshift(make);
+      continue;
+    }
     const q = make(tools);
     const answers = [q.correct, ...q.wrong].map(value => String(value).trim());
     if (answers.length !== 4 || answers.includes('') || new Set(answers).size !== 4) continue;
+    seen.add(make);
+    pile.last = make;
     const options = tools.shuffle(answers);
     return { ...q, correct: answers[0], options, answer: options.indexOf(answers[0]) };
   }
-  throw new Error('No distinct choices in ' + subject.id);
+  throw new Error('No distinct choices in H2 Economics');
 }
 
 // Generate one question at a time, even if a round is abandoned. One
 // correction is worth half marks so every product grade stays reachable.
 export function createQuiz(game, random = Math.random) {
   const tools = randomTools(random);
-  const order = tools.shuffle(subjects);
+  const order = Array(5).fill(subjects[0]);
+  const seen = new Set();
   const marks = [];
   let index = 0, firstMiss = -1, solved = false, done = false, score = 0;
-  let question = draw(game, order[0], tools);
+  let question = draw(game, tools, seen);
   return {
     get view() {
       return { order, marks: [...marks], index, subject: order[index], question, firstMiss, solved, done, score };
@@ -81,7 +77,7 @@ export function createQuiz(game, random = Math.random) {
       index++;
       firstMiss = -1;
       solved = false;
-      question = draw(game, order[index], tools);
+      question = draw(game, tools, seen);
     },
   };
 }

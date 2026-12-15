@@ -7,7 +7,6 @@ import { esc, runSession } from './session.js';
 
 export const groups = SKILL_GROUPS.filter(group => group.id !== 'combat').map(group =>
   [group.name, SKILLS.filter(skill => skill.group === group.id && LIFE_IDS.has(skill.id))]);
-const subjects = '<p class="exam-subjects">One question each from O-Level English, Chemistry, A-Maths, E-Maths and H2 Economics, in random order.</p>';
 const names = { auto: 'Auto', assisted: 'Assisted', active: 'Active' };
 const descriptions = {
   auto: 'Train as usual at 100% XP. Choose Assisted or Active to join an optional round.',
@@ -22,14 +21,15 @@ const action = (key, label, primary = false) => `<button type="button" class="lp
 function banner(game, skill) {
   const s = SKILL_BY_ID[skill];
   return `<div class="lp-cover">${skillIconSVG(skill, 52)}<div><small>${esc(s.name)} · Lv ${game.skills.level(skill).toLocaleString('en-GB')}</small>
-    <strong>Mixed subject quiz</strong></div></div>`;
+    <strong>H2 Economics quiz</strong></div></div>`;
 }
 
 function library(game) {
   const model = game.lifePlay;
   return `<div class="lp-cover">${skillIconSVG('fishing', 48)}<div><strong>Pick a skill to boost</strong>
-    <small>${LIFE_IDS.size} life skills · 5 questions · 1 minute of bonus XP</small></div></div>
-    ${subjects}<p class="lp-muted">Training continues while you answer. No time limit or entry fee.</p>
+    <small>${LIFE_IDS.size} life skills · 1 minute of bonus XP</small></div></div>
+    <p class="exam-subjects">Each round has five H2 Economics questions.</p>
+    <p class="lp-muted">Training continues while you answer. No time limit or entry fee.</p>
     <input type="search" class="lp-find" placeholder="Find a life skill" aria-label="Search life skills">
     ${groups.map(([group, skills]) => `<section data-group><h3>${group}</h3>
       <div class="lp-grid">${skills.map(({ id }) => {
@@ -45,7 +45,8 @@ function lobby(game, skill) {
   const model = game.lifePlay, entry = model.entries[skill];
   const mode = model.mode(skill), bonus = model.bonus(skill);
   const seconds = bonus ? Math.ceil((entry.until - game.playMs) / 1000) : 0;
-  return banner(game, skill) + subjects + `<div class="lp-card">
+  return banner(game, skill) + `<p class="exam-subjects">5 questions · 20 points each · No time limit</p>
+  <div class="lp-card">
     <div class="lp-row"><strong>Training style</strong>${entry?.rounds ? `<span class="lp-tag">Best ${entry.best}/100</span>` : ''}</div>
     <div class="lp-tabs" role="group" aria-label="Training style">${MODES.map(m =>
       `<button type="button" data-mode="${m}" aria-pressed="${m === mode}">${names[m]}</button>`).join('')}</div>

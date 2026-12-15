@@ -18,21 +18,29 @@ function create() {
   return game;
 }
 
-test('all life skills share the five-subject quiz and exclude combat skills', () => {
+test('all life skills use only H2 Economics and exclude combat skills', () => {
   const ids = groups.flatMap(([, skills]) => skills.map(s => s.id));
   assert.equal(ids.length, LIFE_IDS.size);
   assert.deepEqual(new Set(ids), LIFE_IDS);
   assert.deepEqual(new Set(ids), new Set(SKILLS.filter(s => s.group !== 'combat' && !s.hidden).map(s => s.id)));
-  assert.deepEqual(subjects.map(s => s.id).sort(), ['amath', 'chemistry', 'economics', 'emath', 'english']);
+  assert.deepEqual(subjects.map(s => s.id), ['economics']);
 });
 
-test('each paper covers all subjects once, takes one retry and awards at most 100', () => {
-  const game = create(), quiz = createQuiz(game);
+test('five distinct H2 Economics questions still award up to 100 points across a reshuffle', () => {
+  const game = create();
+  // Leave three templates in the deck. The new shuffle would otherwise
+  // bring back one of those three before this round ends.
+  for (let i = 0; i < subjects[0].bank.length - 3; i++) createQuiz(game, () => .999);
+  const quiz = createQuiz(game, () => 1.5 / subjects[0].bank.length);
   const seen = new Set();
-  while (!quiz.view.done && seen.size < 5) {
+  for (let i = 0; i < 5; i++) {
     const view = quiz.view;
-    assert.ok(!seen.has(view.subject.id));
-    seen.add(view.subject.id);
+    assert.equal(view.subject.id, 'economics');
+    assert.equal(view.index, i);
+    assert.ok(!seen.has(view.question.prompt));
+    seen.add(view.question.prompt);
+    assert.match(questionHTML(view, 'active'), /H2 Economics/);
+    assert.match(questionHTML(view, 'active'), /Question progress/);
     const answer = view.question.answer;
     assert.equal(view.question.options[answer], view.question.correct);
     assert.match(questionHTML(view, 'assisted'), /class="exam-hint"/);
