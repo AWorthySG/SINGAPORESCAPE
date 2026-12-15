@@ -304,7 +304,9 @@ test('"What next?" finds the same spot to train, looking for each tool once', ()
       asked.length = 0;
       const now = bestSource(g, s);
       const nowAsks = asked.length;
-      assert.deepEqual(now, oldBestSource(g, s), `${s}: ${why}`);
+      // Fishing ranks waters by what your tackle catches there (#1083), not
+      // by the old per-species level: only its tool lookups are compared.
+      if (s !== 'fishing') assert.deepEqual(now, oldBestSource(g, s), `${s}: ${why}`);
       assert.ok(nowAsks <= new Set(asked).size, `${s}: each tool looked for once`);
     }
   };

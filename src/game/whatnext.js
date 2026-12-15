@@ -115,8 +115,10 @@ export function nextQuest(game) {
 /** The best source of `skill` you can work now (your level, and a tool you
  *  carry or wear), with the nearest placed object of it: { src, obj } or null. */
 export function bestSource(game, skill, filter = null) {
-  const p = game.playerTile(), access = skill === 'fishing' ? gatherAccess(game) : null;
-  for (const src of workable(game, skill)) {
+  // One look for each tool, shared by the sources and the water checks.
+  const hasTool = toolLookup(game);
+  const p = game.playerTile(), access = skill === 'fishing' ? gatherAccess(game, hasTool) : null;
+  for (const src of workable(game, skill, undefined, hasTool)) {
     const ids = new Set(src.objIds);
     let obj = null;
     for (const o of game.world.objects) if (ids.has(o.objId) && !o.depleted && (!obj || dist(o, p) < dist(obj, p))
@@ -140,11 +142,13 @@ export function bestSource(game, skill, filter = null) {
 // the only safe way); what the mode then does by itself stays close and on foot.
 const AUTO_NEAR = 30;   // auto gather's own trips: no further than it ever walked by itself (or across your region)
 const LEAVE = 16;       // standing in a monster's reach already, you may walk this far through it on the way out (safeRouteCfg)
-function workable(game, skill, lvl = game.skills.level(skill)) {
-  // Find each tool just once per search, even with hundreds of items in the
-  // pack. A later search sees any new tools or newly unlocked tiers.
+// Find each tool just once per search, even with hundreds of items in the
+// pack. A later search sees any new tools or newly unlocked tiers.
+function toolLookup(game) {
   const tools = new Map();
-  const hasTool = (t) => { if (!tools.has(t)) tools.set(t, game.hasTool(t)); return tools.get(t); };
+  return (t) => { if (!tools.has(t)) tools.set(t, game.hasTool(t)); return tools.get(t); };
+}
+function workable(game, skill, lvl = game.skills.level(skill), hasTool = toolLookup(game)) {
   if (skill === 'fishing') {
     if (!hasTool('rod')) return [];
     // The lowest catch sets the entry requirement, not the value of a water.
