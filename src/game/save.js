@@ -37,7 +37,7 @@ import { TACKLE } from '../data/fishingWaters.js';
 import { ITEMS } from '../data/items.js';
 import { AWORTHY_WEAR_LEVEL } from '../data/aworthyEquipment.js';
 import { NPCS } from '../data/npcs.js';
-import { ARMOUR_FAMILY, SECONDARY_WEAPON, equivalentArmour, equivalentWeapon } from '../data/classes.js';
+import { ARMOUR_FAMILY, SECONDARY_WEAPON, equivalentArmour, equivalentWeapon, isTome, noShieldMsg, tomeOnly } from '../data/classes.js';
 import { maxXpFor, saveUsesLegacySkillXp, SKILL_XP_REVISION } from '../data/xp.js';
 import { EQUIP_SLOTS, corsairParang, offhandBlocked } from './equipment.js';
 import { gearBySlot, meetsReq } from './gear.js';
@@ -151,6 +151,12 @@ export function beginBackgroundSaves(onReplaced) {
 
 export function hasSave() {
   return !!storage()?.getItem(SAVE_KEY);
+}
+
+// A destructive action must belong to the character open in this tab, even
+// if a storage event from a second tab hasn't been delivered yet.
+export function ownsCurrentSave(raw) {
+  return !savesSuppressed && raw !== undefined && raw === storedText() && unchanged(raw);
 }
 
 export function clearSave() {
@@ -1118,13 +1124,18 @@ function migrateDeliveryRider(game, data) {
   if (converted.size) game.msg('Your replaced equipment is in the bank. Your current outfit has matching melee gear.', 'system');
 }
 
-// Only revalidate tiers whose requirements changed, including fieldwork copies.
+// Only revalidate changed off-hand and tier rules, including fieldwork copies.
 // Starter outfits can intentionally include gear above the player's level.
 function bankLockedGear(game) {
   const { equipment, skills } = game;
   const slots = new Set(), notices = new Set();
   for (const slot of EQUIP_SLOTS) {
     const id = equipment.get(slot), item = ITEMS[id];
+    if (slot === 'shield' && id && tomeOnly(game.jobClass) && !isTome(id)) {
+      slots.add(slot);
+      notices.add(noShieldMsg(game.jobClass));
+      continue;
+    }
     const combatLevel = item?.equip?.combatLevel;
     if ((!item?.aworthy && !combatLevel) || meetsReq(id, skills).ok) continue;
     slots.add(slot);
@@ -1370,6 +1381,7 @@ function loadFields(game, data) {
   game.bankKits = readBankKits(data.bankKits);
   game.loadouts = readLoadouts(data.loadouts);
   for (const { gear } of game.loadouts) {
+    if (gear.shield && tomeOnly(game.jobClass) && !isTome(gear.shield.id)) gear.shield = null;
     if (corsairParang(gear.weapon?.id, game.jobClass) && offhandBlocked(gear.weapon.id, gear.shield?.id, game.jobClass)) gear.shield = null;
   }
   game._fitCorsairParangs();

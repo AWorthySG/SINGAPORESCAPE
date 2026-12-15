@@ -63,7 +63,7 @@ All responses are JSON with `Cache-Control: no-store`. Errors are
 - Rate limits (Redis counters with a fixed window, `LIMITS` in
   `api/_lib/accounts.js`): sign-up 5/hour per IP; login 30/15 min per IP and
   10/15 min per username; recover 10/hour per IP and 5/hour per username;
-  save uploads 240/hour per user. Over the limit: 429 with `Retry-After`.
+  save uploads and character resets share 240/hour per user. Over the limit: 429 with `Retry-After`.
 
 ### `GET /api/save` (token)
 
@@ -80,6 +80,19 @@ choose; keeping the device's copy re-sends with `baseRev` = that `rev`.
 
 `summary` (`name`, `jobClass`, `totalLevel`, `totalXp`, `quests`, `playMs`) is
 what the "which save do you want to keep?" screen shows.
+
+### `DELETE /api/save` (token)
+
+**Delete save & restart** sends `{ baseRev, confirm: 'delete-character' }`.
+The server requires the current numeric revision and refuses the request
+while the character is playing on the server. Successful deletion returns
+`{ rev, deleted: true }`. It replaces the character and summary with a
+deletion marker, preserving the account and advancing its save revision.
+
+The next GET returns `save: null`. The save header, including the one sent
+by `me` with `includeSaveHead`, carries `deleted: true` until a fresh save
+replaces this revision. A stale upload or deletion receives the current
+header with status 409, so a delayed write cannot restore the old character.
 
 ## Account storage keys
 

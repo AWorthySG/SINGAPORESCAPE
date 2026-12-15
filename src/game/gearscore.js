@@ -42,13 +42,14 @@ import { enchantPool, enchantValue, MAX_ENCHANTS } from './mastery.js';
 import { ALLY_SCATTER, ALLY_SCATTER_FOES, MERCHANT_ALLY_WEIGHT, allyWeaponScale } from './mercenary.js';
 
 /** The same loadout in plain, fresh copies for a player-facing comparison.
- *  Keep the character and weapon behaviour. The compared numbers come from
- *  gear definitions, without mastery, quality, stars, lines, glyphs or sets. */
+ *  Keep the character, unlocked signature tiers and weapon behaviour.
+ *  Leave out mastery, quality, stars, lines, glyphs and sets. */
 export function baseGearGame(game) {
   const view = Object.create(game);
   const equipment = new Equipment();
   for (const slot of EQUIP_SLOTS) equipment.slots[slot] = game.equipment.get(slot);
   equipment.ammo = game.equipment.ammo;
+  equipment.signatureTiers = { ...game.equipment.signatureTiers };
   equipment.setBonus = () => ({});
   view.equipment = equipment;
   view.enchanting = null;
@@ -83,7 +84,8 @@ export function gearLevelsKey(game) {
   const perks = game.lifePerks?.();
   let text = perks ? perkText.get(perks) : '';
   if (text === undefined) perkText.set(perks, text = JSON.stringify(perks));
-  return `${key}${sk.combatLevel()}|${sk.level('enchanting') >= SECOND_SOCKET_LEVEL}|${text}`;
+  // A design unlock also changes unworn copies in the bag, bank and shops.
+  return `${key}${sk.combatLevel()}|${sk.level('enchanting') >= SECOND_SOCKET_LEVEL}|${text}|${JSON.stringify(game.equipment?.signatureTiers)}`;
 }
 
 /** Live effects that may change the score without a gear or level change. */

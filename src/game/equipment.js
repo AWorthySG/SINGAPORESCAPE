@@ -4,7 +4,8 @@ import { ARMOUR_SETS } from '../data/sets.js';
 import { masteryBonuses, qualityBonuses, masteryType, enchantedBonuses, rankFor, migrateOld, pointsToXp, MAX_ENCHANTS, ENCHANT_STEP, taperedLine } from './mastery.js';
 import { validQuality, QUALITY_ORDER } from './loot.js';
 import { refinedBonuses, MAX_REFINE } from './refine.js';
-import { starterWeapon, weaponsOfType, SECONDARY_WEAPON } from '../data/classes.js';
+import { signatureDesign, signatureSteps, signatureBonuses } from './signaturetiers.js';
+import { starterWeapon, weaponsOfType, SECONDARY_WEAPON, tomeOnly, isTome } from '../data/classes.js';
 
 export const EQUIP_SLOTS = ['head', 'cape', 'amulet', 'weapon', 'body', 'shield', 'legs', 'hands', 'feet', 'ring'];
 export const DEFAULT_WEAPON_SPEED = 5; // ticks (unarmed)
@@ -75,6 +76,7 @@ export function takesTackleBox(weaponId) {
 }
 /** Does the weapon in hand leave no room for this off-hand item? */
 export function offhandBlocked(weaponId, offId, classId) {
+  if (offId && tomeOnly(classId) && !isTome(offId)) return true;
   if (corsairParang(weaponId, classId)) return !!offId && !canDualPair(weaponId, offId, classId);
   if (isTackleBox(offId)) return !!weaponId && !takesTackleBox(weaponId);
   return isTwoHanded(weaponId) && !(takesQuiver(weaponId) && isQuiver(offId));
@@ -110,6 +112,7 @@ export class Equipment {
     this.mastery = {};            // gear type (masteryType: 'weapon:sword', 'body:plate'...) -> mastery XP (see mastery.js)
     this.enchants = {};           // itemId -> [{ stat, value }] (up to 3), shared by every copy
     this.refines = {};            // itemId -> refine level (★1..★15), shared by every copy (see refine.js)
+    this.signatureTiers = {};     // signature design -> unlocked level, shared by both hands and fitted copies
     // A twin pair (the same dual-wield weapon in both hands) has a second copy
     // with its own refine and enchant lines: these hold the off-hand copy's,
     // used only while that pair is worn (see copyIn). They stay when the pair
@@ -176,32 +179,41 @@ export class Equipment {
    *  when it would make a twin pair with the main weapon. */
   copyFor(id, slot) { return slot === 'shield' && this.slots.weapon === id && canDualWield(id, this.game?.jobClass) ? 'off' : 'main'; }
 
+  /** A signature keeps its unlocked tier when a copy is fitted or replaced. */
+  signatureTier(id) {
+    const design = signatureDesign(id);
+    return design ? this.signatureTiers[design] || 0 : 0;
+  }
+
+  baseBonuses(id) { return signatureBonuses(id, this.signatureTier(id)); }
+
   /** An item's bonuses: its base stats, plus its gear type's mastery gain,
    *  times the copy's quality (`q`, null for a plain copy), plus its refine
    *  level's share of the base stats, plus its enchant lines. */
   itemBonuses(id, copy = 'main', q = null) {
-    const base = getItem(id).equip?.bonuses || {};
+    const base = this.baseBonuses(id);
     const mastered = qualityBonuses(base, masteryBonuses(base, this.masteryRank(id)), q);
     return enchantedBonuses(refinedBonuses(base, mastered, this.refineLevel(id, copy)), this.enchantLines(id, copy));
   }
 
   /** itemBonuses for the piece worn in `slot` (id `id`), kept until anything it
    *  is made from changes: the piece, its copy and quality, its type's mastery
-   *  rank, its refine level or its enchant lines (all read afresh each time, so a
+   *  rank, signature tier, refine level or enchant lines (all read afresh each time, so a
    *  change made straight to the records is seen too). A fight asks for your
    *  gear's totals many times a blow, and each answer built four objects per
    *  piece worn. Read-only: callers copy before changing anything. */
   _wornBonuses(slot, id) {
     const copy = this.copyIn(slot), q = this.qualityIn(slot);
+    const tier = slot === 'weapon' || slot === 'shield' ? this.signatureTier(id) : 0;
     const xp = this.mastery[mtypeOf(id)] || 0, ref = this.refineMap(copy)[id], lines = this.enchantMap(copy)[id];
     const c = (this._worn ||= {})[slot];
-    if (c !== undefined && c.id === id && c.copy === copy && c.q === q && c.ref === ref && sameLines(c.lines, lines)) {
+    if (c !== undefined && c.id === id && c.copy === copy && c.q === q && c.tier === tier && c.ref === ref && sameLines(c.lines, lines)) {
       if (c.xp === xp) return c.b;
       // Every kill adds mastery XP to what you wear, but only a new rank changes its bonuses.
       if (c.rank === rankFor(xp)) { c.xp = xp; return c.b; }
     }
     const b = this.itemBonuses(id, copy, q);
-    this._worn[slot] = { id, copy, q, xp, rank: rankFor(xp), ref, lines: lines && lines.map((l) => ({ stat: l?.stat, value: l?.value })), b };
+    this._worn[slot] = { id, copy, q, tier, xp, rank: rankFor(xp), ref, lines: lines && lines.map((l) => ({ stat: l?.stat, value: l?.value })), b };
     return b;
   }
 
@@ -381,6 +393,7 @@ export class Equipment {
     const lines = (m) => Object.fromEntries(Object.entries(m).map(([id, l]) => [id, l.map((x) => ({ ...x }))]));
     return { ...this.slots, _mastery: { ...this.mastery }, _masteryXp: 1, _enchants: lines(this.enchants), _refines: { ...this.refines },
       _offEnchants: lines(this.offEnchants), _offRefines: { ...this.offRefines },
+      _signatureTiers: { ...this.signatureTiers },
       _slotQuality: { ...this.slotQuality }, _enchantTaper: 1, _ammo: this.ammo ? { ...this.ammo } : null };
   }
 
@@ -437,6 +450,13 @@ export class Equipment {
     const live = !!data._mastery && typeof data._mastery === 'object';
     this.refines = live ? readRefines(data._refines) : {};
     this.offRefines = readRefines(data._offRefines);
+    // Accept only canonical designs and the actual milestones in their paths.
+    this.signatureTiers = {};
+    for (const [id, level] of Object.entries(data._signatureTiers || {})) {
+      if (Number.isInteger(level) && signatureDesign(id) === id && signatureSteps(id).some(step => step.level === level)) {
+        this.signatureTiers[id] = level;
+      }
+    }
     // Saves from before quality lived on each copy kept a tally of quality
     // copies per item id ([fine, superior, epic, legendary, mythic]): kept
     // here until save.js hands them out to the copies you own (assignLegacyQuality).

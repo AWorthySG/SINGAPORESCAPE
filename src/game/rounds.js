@@ -76,7 +76,12 @@ export const bestRoundsIdx = (inventory) => bestAmmoIdx(inventory, 'round');
 /** How hard a gun shot hits before Ranged bonuses: the gun's own power (a third
  *  of its Ranged bonus) plus the loaded rounds' strength. `wpnEquip` is the gun's `equip`. */
 export function gunShotStr(equipment, wpnEquip) {
-  const base = Math.floor((wpnEquip?.bonuses?.ranged || 0) / 3);
+  // Shots can come from either hand. Match the actual weapon before applying
+  // its unlocked tier, leaving standalone weapon previews at their base power.
+  const main = equipment.get?.('weapon');
+  const id = ITEMS[main]?.equip === wpnEquip ? main : equipment.get?.('shield');
+  const stats = id && ITEMS[id]?.equip === wpnEquip ? equipment.baseBonuses?.(id) : null;
+  const base = Math.floor(((stats ?? wpnEquip?.bonuses)?.ranged || 0) / 3);
   if (!GUN_TYPES.has(wpnEquip?.weaponType)) return base;
   const a = equipment.ammo;
   return base + (a && a.qty > 0 ? getItem(a.id).roundStr || 0 : 0);

@@ -205,7 +205,12 @@ const VIEWS = {
     <button data-logout>Log out</button></div>
     <p class="acct-small">Logging out returns you to the login screen.</p>`,
 
-  choose: (c, d) => `${heading('Which save do you want to keep?')}
+  choose: (c, d) => c.choice?.cloud?.deleted ? `${heading('Character deleted in the cloud')}
+    <p class="acct-lead">This device has progress that was never synced. Keep it to restore this character, or start over to discard this copy too.</p>
+    ${summaryCard('On this device', c.choice.local, '<button class="acct-primary" data-keep="device">Restore device save</button>')}
+    <div class="acct-actions"><button data-keep="cloud">Discard device save and start over</button></div>
+    <p class="acct-error" role="alert">${esc(d.error)}</p>
+    ${gate ? '<button class="acct-link" data-switch>Switch account</button>' : ''}` : `${heading('Which save do you want to keep?')}
     <p class="acct-lead">Both saves have changed. The one you keep will replace the other.</p>
     <div class="acct-saves">${summaryCard('On this device', c.choice?.local, '<button class="acct-primary" data-keep="device">Keep device save</button>')}
     ${summaryCard('In the cloud', c.choice?.cloud?.summary, '<button class="acct-primary" data-keep="cloud">Keep cloud save</button>')}</div>
@@ -284,6 +289,7 @@ function wire(body, view, c, data) {
   }
   if (view === 'choose') {
     body.querySelectorAll('[data-keep]').forEach((b) => b.addEventListener('click', async () => {
+      if (c.choice?.cloud?.deleted && b.dataset.keep === 'cloud' && !confirm('Permanently discard this device’s unsynced character?')) return;
       const ok = await request(() => b.dataset.keep === 'cloud' ? c.takeCloud({ booting: !!gate }) : c.keepDevice());
       if (!c.signedIn) return gate ? render('login') : closeAccount();
       if (c.choice) return render('choose', { error: c.status === 'conflict' ? '' : c.statusText() });
@@ -294,6 +300,38 @@ function wire(body, view, c, data) {
 }
 
 // ---------------- Entry points ----------------
+export function openDeleteCharacter(ui) {
+  const c = sync(), account = c.account;
+  const name = ui.game.player.name || 'your character';
+  ui.openModal('Delete character?', body => {
+    body.innerHTML = `<section class="recipe-card">
+      <h4>${esc(name)} · ${esc(account?.username)}</h4>
+      <p>This permanently deletes your character and progress from this device and your cloud save. You’ll keep your account and choose a new class. Export a save first if you want a backup.</p>
+      <p role="status" hidden></p>
+      <footer class="recipe-card-actions">
+        <button type="button" class="recipe-make" data-cancel>Keep character</button>
+        <button type="button" data-delete>Delete and restart</button>
+      </footer></section>`;
+    const cancel = body.querySelector('[data-cancel]'), remove = body.querySelector('[data-delete]');
+    const status = body.querySelector('[role="status"]');
+    cancel.addEventListener('click', () => ui.closeModal());
+    remove.addEventListener('click', async () => {
+      const modal = ui.modal;
+      modal.locked = cancel.disabled = remove.disabled = true;
+      status.hidden = false;
+      status.textContent = 'Deleting character…';
+      try {
+        const error = c.account === account ? await c.deleteCharacter() : 'Your account changed. Reload to continue.';
+        status.textContent = error || 'Character deleted. Restarting…';
+      } catch {
+        status.textContent = 'Could not confirm deletion. Reload to sync your save.';
+      } finally {
+        modal.locked = cancel.disabled = remove.disabled = false;
+      }
+    });
+  });
+}
+
 /** The title screen's account button and status, under the primary action. */
 export function mountTitleAccount(splash) {
   const enter = splash?.querySelector('#splash-enter');
