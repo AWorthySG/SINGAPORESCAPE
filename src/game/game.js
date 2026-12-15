@@ -2732,6 +2732,12 @@ export class Game {
     // Steering or dodging: movement is yours; keep shooting whenever in reach.
     if (this._driving || this._dodging || this._classStepActive() || this.playerStun > 0 || this.playerRoot > 0) return;
     if (chebyshev(p.x, p.y, npc.x, npc.y) > range) {
+      // Movement can start between world ticks. Give a ranged fighter the
+      // chance to turn and fire before committing the first step of a chase.
+      if (a.inReach) {
+        a.inReach = false;
+        if (this._tryStandingShot(a)) return;
+      }
       const avoid = this.autoBattle && this.autoCfg.dodge !== false && this.hazards.length > 0;
       const from = this.playerTile(), end = p.path.at(-1) || from;
       const unsafe = ({ x, y }) => this.hazardAt(x, y);
@@ -2758,6 +2764,7 @@ export class Game {
       a.lastNpcTile = { x: npc.x, y: npc.y };
       return;
     }
+    a.inReach = true;
     a.waitingForHazard = false;
     p.stop();
   }
@@ -2768,6 +2775,7 @@ export class Game {
     const p = this.player, a = p.action;
     if (!p.alive || a?.type !== 'attack' || this._driving || this._dodging || this._classStepActive()) return;
     if (!a.npc?.alive || chebyshev(p.x, p.y, a.npc.x, a.npc.y) <= this.attackRange()) {
+      a.inReach = true;
       if (p.path.length) p.stop();
       return;
     }
@@ -2935,7 +2943,7 @@ export class Game {
       const w = getItem(this.equipment.get(slot)).equip;   // pistols: the gun's own power plus its rounds
       return playerRangedVsNpc(this.skills, this.equipment, this.player.rangedStyle, null, Rounds.gunShotStr(this.equipment, w), hand).max * pm.ranged;
     };
-    const power = autoAttackPower(this.rawAttackInterval());
+    const power = autoAttackPower(this.rawAttackInterval(), this.baseAttackInterval());
     return { main: Math.round(Math.round(one('weapon', 'main')) * power), off: Math.max(1, Math.round(one('shield', 'off') * OFFHAND_SHARE * power)) };
   }
 
@@ -3653,7 +3661,7 @@ export class Game {
     // Both hands share the recovery. A special replaces the normal swing.
     // Class abilities keep their own coefficients and use the stronger
     // basic attack as the reference for their existing damage floor.
-    const sharedM = dmgM * autoAttackPower(rawBeats);
+    const sharedM = dmgM * autoAttackPower(rawBeats, this.baseAttackInterval(spell, mode));
     if (!ab) dmgM = sharedM;
     const mainPassive = this.signatureBonus(npc, 'main', armour, weak);
     const spellPierce = ELEMENTS[this._castElement]?.pierce || 0;
@@ -3738,25 +3746,38 @@ export class Game {
     return matchup(this.weaponType(), raceOf(npc.def, npc.npcId));
   }
 
-  /** Weapon and spell timing before recovery, for haste and boss matchups. */
-  rawAttackInterval(spell = null, mode = this.combatMode()) {
-    // A class buff's attack speed and Agility's speed bonus, on top of gear.
-    const ws = this.equipment.weaponSpeed() * 100 / (100 + this.buffMod('haste')) * 100 / (100 + this.agilityAttackSpeed())
-      * 100 / (100 + (this.attrs?.dex || 0) * SPEED_PER_DEX)   // Dexterity
-      / (1 + (this.perkMods().haste || 0))   // a haste brew (Herblore)
-      * 100 / (100 + Ench.glyphMod(this, 'gale'));   // Gale glyphs (enchanting.js)
+  /** Weapon and spell timing before haste or recovery. */
+  baseAttackInterval(spell = null, mode = this.combatMode()) {
+    const ws = this.equipment.weaponSpeed(false);
     if (mode !== 'magic') return ws;
     const sp = spell || classSpell(this.jobClass, this.player.spell);
     return ws * 0.5 * (ELEMENTS[sp.element]?.castSpeed || 1);
   }
 
+  /** Weapon and spell timing after haste, for armour and boss matchups. */
+  rawAttackInterval(spell = null, mode = this.combatMode(), base = this.baseAttackInterval(spell, mode)) {
+    // A class buff's attack speed and Agility's speed bonus, on top of gear.
+    const speed = (1 + this.buffMod('haste') / 100) * (1 + this.agilityAttackSpeed() / 100)
+      * (1 + (this.attrs?.dex || 0) * SPEED_PER_DEX / 100)
+      * (1 + (this.perkMods().haste || 0))
+      * (1 + Ench.glyphMod(this, 'gale') / 100);
+    return base * (this.equipment.hasteMult?.() ?? 1) / speed;
+  }
+
   /** Actual player attack interval, in combat beats. */
   attackInterval(spell = null) {
-    return pacedAttackBeats(this.rawAttackInterval(spell));
+    const mode = this.combatMode(), base = this.baseAttackInterval(spell, mode);
+    return pacedAttackBeats(this.rawAttackInterval(spell, mode, base), base);
   }
 
   _resetCooldown(speed) {
     const p = this.player;
+    // A skill can replace a due swing. If it fires earlier, keep the
+    // running weapon clock so repeated casts cannot postpone that swing.
+    if (this._instantSkill && p.attackCooldown > 1e-9) {
+      p.attackCooldown = Math.min(p.attackCooldown, speed);
+      return;
+    }
     p.attackCooldown = Math.max(-1, Math.min(0, p.attackCooldown || 0)) + speed;
   }
 
@@ -7205,6 +7226,23 @@ export class Game {
     this._engageAutoPick();
   }
 
+  // Only consider targets we can hit without plotting a route. The chase
+  // and world tick can both ask on the same frame, so scan at most once.
+  _tryStandingShot(a) {
+    if (!this.autoBattle || !a?.npc || a.shotTick === this.tickCount || !this._holdsGround()
+      || this.waves.active || this._questBoss || this._followingBossTrip() || this._dodging
+      || this._classStepActive() || a.npc.mech || a.npc.mechHealer || this.queuedAbility?.targeted
+      || (this.autoQuest && !this._autoQuestFight)
+      || (this.worldSelection?.locked && this.selectedWorldTarget()?.ref === a.npc)) return false;
+    a.shotTick = this.tickCount;
+    const shot = this._autoPickTarget({ inReachOnly: true });
+    if (!shot || shot === a.npc) return false;
+    this._autoFight = null;
+    this._autoLast = shot;
+    // The frame's combat beat will apply the elapsed recovery and fire.
+    return this.attackNpc(shot, { swingNow: false });
+  }
+
   _autoSwitchFight(tgt) {
     // Hold the chosen boss through ordinary retargets. Emergency retreats
     // and healer mechanics run before this point and keep their priority.
@@ -7213,9 +7251,11 @@ export class Game {
     const range = this.attackRange();
     const distance = (n) => chebyshev(p.x, p.y, n.x, n.y);
     const inRange = distance(tgt) <= range;
+    const hold = this._holdsGround() && !this.waves.active && !this._questBoss;
+    if (!inRange && hold && this._tryStandingShot(p.action)) return true;
     const normalFirst = this.autoCfg.priority === 'normal' && !this._questBoss;
     const elite = (n) => n.def.boss || n.champion;
-    const eliteReach = Math.max(12, range + 2);
+    const eliteReach = hold && inRange ? range : Math.max(12, range + 2);
     const eliteFirst = !normalFirst && this.autoCfg.priority !== false;
     const switchTo = (n, picked = true) => {
       this._autoFight = null;
@@ -7247,7 +7287,7 @@ export class Game {
         && distance(n) <= Math.max(1, range) && (!chosen || mustAnswer(this, n)));
       if (att) return switchTo(att, false);
     }
-    if (!inRange && !elite(tgt) && !this.waves.active && this.tickCount % 2 === 0) {
+    if (!inRange && !hold && !elite(tgt) && !this.waves.active && this.tickCount % 2 === 0) {
       const up = this._autoPickTarget();
       if (this._autoPickPending) { this._deferAutoPick(tgt); return false; }
       if (up && up !== tgt && distance(up) <= range) return switchTo(up);
@@ -7266,6 +7306,18 @@ export class Game {
     }
     const normalFirst = this.autoCfg.priority === 'normal' && !this._questBoss;
     this.autoNextFoe = null;   // (the pick has had it: see NEXT_STICK)
+    // An automatic map search must not override the local pick. Keep
+    // explicit trips and the level-band rule for passive low-level foes.
+    const from = this.playerTile();
+    if (target && !this._questBoss && this._holdsGround()
+      && chebyshev(from.x, from.y, target.x, target.y) <= this.attackRange()
+      && (normalFirst || this.autoCfg.priority === false || !this._autoIsWeak(target))) {
+      this._autoTravel = this._autoBossTrip = null;
+      this._autoLast = target;
+      this._autoIdleSaid = false;
+      this._attackAutoPick(target);
+      return;
+    }
     // On a trip to a boss: only stop for the boss, a champion or something
     // attacking you, not every monster along the way.
     const trip = this._autoBossTrip;
@@ -7542,8 +7594,9 @@ export class Game {
     max *= 1 + (mode === 'magic' ? gb.magPct : gb.atkPct) / 100;
     max *= 1 + this.buffMod('dmg');
     max *= Mercs.merchantPower(this);   // 1 for every class but the Merchant
-    max *= autoAttackPower(iv);
-    const swingSecs = pacedAttackBeats(iv) * COMBAT_BEAT_MS / 1000;
+    const baseBeats = this.baseAttackInterval(sp);
+    max *= autoAttackPower(iv, baseBeats);
+    const swingSecs = pacedAttackBeats(iv, baseBeats) * COMBAT_BEAT_MS / 1000;
     const myDps = 3 * max * 0.625 / swingSecs;
     const { atkRoll, defRoll, max: theirMax } = npcAttackVsPlayer(def, this.skills, this.equipment, this.player.style);
     const theirDps = hitChance(atkRoll, defRoll * pm.def) * theirMax * 0.625 * (1 - this.protectFactor())
@@ -7632,9 +7685,10 @@ export class Game {
       if (!n.alive || !n.attackable || n.def.boss || n.champion || n.temporary || n.ally || n.def.fixed) return false;
       if (this.autoCfg.target && n.npcId !== this.autoCfg.target) return false;
       const lvl = n.def.level || 1;
-      if (lvl < lo || lvl > cl + 20) return false;
+      if (lvl < lo || lvl > cl + 20 || this._farAbove(n, cl)) return false;
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount) return false;
-      if (!inWild && this.world.zoneAt(n.x, n.y)?.wilderness) return false;
+      const zone = this.world.zoneAt(n.x, n.y);
+      if ((!inWild && zone?.wilderness) || deadlyZone(this, zone)) return false;
       return !this._autoNearDanger(n.x, n.y);
     });
     if (!best) return false;
@@ -7664,9 +7718,9 @@ export class Game {
       const el = ELEMENTS[sp.element] || {};
       const m = elementMatchup(sp.element, race);
       // Damage per second from the casts alone (an average hit, the race matchup, the cast speed).
-      const rawBeats = this.rawAttackInterval(sp);
-      const hit = playerMagicVsNpc(this.skills, this.equipment, sp, tgt.def).max * .625 * autoAttackPower(rawBeats);
-      const casts = 1000 / (pacedAttackBeats(rawBeats) * COMBAT_BEAT_MS);
+      const rawBeats = this.rawAttackInterval(sp), baseBeats = this.baseAttackInterval(sp);
+      const hit = playerMagicVsNpc(this.skills, this.equipment, sp, tgt.def).max * .625 * autoAttackPower(rawBeats, baseBeats);
+      const casts = 1000 / (pacedAttackBeats(rawBeats, baseBeats) * COMBAT_BEAT_MS);
       const d = Math.max(1, hit * elementMult(m) * casts);
       // Ignite builds one stack per cast and pays out the active stacks on
       // each later cast. Short fights end before it can build many stacks.
@@ -7887,7 +7941,7 @@ export class Game {
   // Nearby first (anything already on you wins); with nothing close, hunt out to
   // 40 tiles for a monster near your level, never straying into the Wilderness
   // from safe ground.
-  _autoPickTarget() {
+  _autoPickTarget({ inReachOnly = false } = {}) {
     this._autoPickPending = false;
     this._autoPickedRoute = null;
     // Nothing a fight-time estimate reads changes while a pick weighs its
@@ -7895,10 +7949,10 @@ export class Game {
     // _autoFightTimes): weighing a dozen champions asked for every attacker's
     // again for each one, 200 estimates where 60 would do.
     this._ftMemo = new Map();
-    try { return this._pickTargetNow(); } finally { this._ftMemo = null; }
+    try { return this._pickTargetNow(inReachOnly); } finally { this._ftMemo = null; }
   }
 
-  _pickTargetNow() {
+  _pickTargetNow(inReachOnly = false) {
     // Archers and casters clear everything already in reach before moving:
     // in-range targets outrank everything out of range (bosses included).
     const range = this.attackRange();
@@ -7908,6 +7962,11 @@ export class Game {
     // the way, was most of a ranged fighter's walking). Melee is unchanged.
     const holds = this._holdsGround();
     const p = this.player;
+    // Judge reach and route length from the same tile. A target already
+    // in reach needs no path and should never enter the unreachable list.
+    const origin = this.playerTile();
+    const reach = Math.max(1, range);
+    const inReach = n => chebyshev(origin.x, origin.y, n.x, n.y) <= reach;
     const cl = this.fightLevel();
     const inWild = !!this.world.zoneAt(p.x, p.y)?.wilderness;
     const dangerous = new Map();
@@ -7929,8 +7988,9 @@ export class Game {
     // well above you, which made auto battle look like it ignored them).
     // Bosses must pass _autoCanBeat.
     for (const n of near) {
-      if (!n.alive || !n.attackable || n === this._pickSkip) continue;   // (lining up the next foe: not the current one)
-      const d = chebyshev(p.x, p.y, n.x, n.y);
+      if (!n.alive || !n.attackable || n.ally || n === this._pickSkip) continue;   // (lining up the next foe: not the current one)
+      const d = chebyshev(origin.x, origin.y, n.x, n.y);
+      if (inReachOnly && d > reach) continue;
       if (d > Math.max(25, range + 2)) continue;   // a Sniper picks off monsters from further still
       if ((this._autoSkip.get(n.entityId) || 0) > this.tickCount && (n.target !== p || d > range)) continue;
       const hunting = n.target === p || !!n.wave || !!n.worldEvent;   // a wave or world event monster is coming for you, whatever its level
@@ -8014,14 +8074,12 @@ export class Game {
       }
       const hurt = n.maxHp ? 1 - n.hp / n.maxHp : 0;
       const tier = (d > 8 ? 50 : 0) - (shootable(n, d) ? 1000 : d <= range ? 6 : 0) - Math.min(3, pack) * 1.5 - hurt * 3 + (weak ? 2000 : 0);
-      cands.push({ n, score: d + tier, tier });
+      cands.push({ n, score: d + tier, tier, weak });
     }
     // Something hitting you within reach before anything far that isn't (autoflow.js).
     favourAttackersInReach(this, cands, range);
     // With normal monsters first, try idle elites only after ordinary monsters
     // and incoming attackers. A shorter walk to an elite can't beat that order.
-    const origin = this.playerTile();
-    const reach = Math.max(1, range);
     const tried = [];
     const finished = (target, path) => {
       for (const n of tried) this._autoSkip.set(n.entityId, this.tickCount + 40);
@@ -8032,13 +8090,21 @@ export class Game {
       let best = null, bestPath = null, bestScore = Infinity, bestOrder = Infinity;
       for (const c of candidates) if (c.n === this.autoNextFoe) c.score -= NEXT_STICK;
       candidates.sort((a, b) => a.score - b.score);
+      // Route scores count only steps to firing range. Comparing them to
+      // shot distances made a one-tile walk beat a clear shot four tiles away.
+      // Look across the full group before limiting expensive route probes.
+      if (holds && !this.waves.active && !this._questBoss) {
+        const shot = candidates.find(c => (normalFirst || !c.weak) && inReach(c.n));
+        if (shot) return shot.n;
+      }
+      if (inReachOnly) continue;
       const limit = Math.min(AUTO_TARGET_ROUTE_LIMIT, candidates.length);
       const wins = (score, order) => score < bestScore || (score === bestScore && order < bestOrder);
       // In-range candidates need no route. Use them to rule out walks that
       // cannot win, even if every step of the walk went toward the target.
       for (let i = 0; i < limit; i++) {
         const { n, score } = candidates[i];
-        if (chebyshev(p.x, p.y, n.x, n.y) <= reach) {
+        if (inReach(n)) {
           best = n; bestScore = score; bestOrder = i;
           break;
         }
@@ -8046,7 +8112,7 @@ export class Game {
       let pendingScore = Infinity, pendingOrder = Infinity;
       for (let i = 0; i < limit; i++) {
         const { n, tier } = candidates[i];
-        if (chebyshev(p.x, p.y, n.x, n.y) <= reach) continue;
+        if (inReach(n)) continue;
         const rank = tier - (n === this.autoNextFoe ? NEXT_STICK : 0);
         const lower = Math.max(0, chebyshev(origin.x, origin.y, n.x, n.y) - reach) + rank;
         if (!wins(lower, i)) continue;

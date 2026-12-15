@@ -114,7 +114,8 @@ const perkLines = (s, f = fracPct) => [['Combat skill perks', s.skill], ['Class 
  *  when not dual wielding. Returns { m, parts, beats } for a basic attack. */
 export function damageMult(game, mode = game.combatMode(), { npc = null, boss = false, spell = null, hand = 'main' } = {}) {
   if (mode === 'magic' && !spell) spell = currentSpell(game);
-  const rawBeats = game.rawAttackInterval(spell, mode);
+  const baseBeats = game.baseAttackInterval(spell, mode);
+  const rawBeats = game.rawAttackInterval(spell, mode, baseBeats);
   const parts = [];
   let m = 1;
   const mul = (f, label) => { m *= f; if (label && f !== 1) parts.push([label, times(f)]); };
@@ -144,7 +145,7 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
   mul(1 + (signature?.damage || 0), 'Signature passive');
   // Armour responds to the weapon's speed before recovery, as in combat.
   if (def) mul(bossTypeDmgMult(def, { mode, weaponType: game.weaponType(), interval: rawBeats }), 'Boss armour type');
-  mul(autoAttackPower(rawBeats), 'Auto-attack power');
+  mul(autoAttackPower(rawBeats, baseBeats), 'Auto-attack power');
   const attr = attrForMode(mode);
   mul(1 + (game.attrs?.[attr] || 0) * DMG_PER_POINT, ATTR_NAMES[attr]);
   const perk = game.perkMods(mode), learn = game.learning.perks().dmg;
@@ -164,7 +165,7 @@ export function damageMult(game, mode = game.combatMode(), { npc = null, boss = 
   mul(Zealot.fervour(game), 'Fervour: life missing (Zealot)');
   mul(Zealot.orbShare(game), 'An orb, not a censer (Zealot)');
   mul(Priest.smite(game, npc), Priest.unholy(npc) ? 'Smiting the unholy (Priest)' : 'Priest');
-  return { m, parts, beats: pacedAttackBeats(rawBeats) };
+  return { m, parts, beats: pacedAttackBeats(rawBeats, baseBeats) };
 }
 
 /** The max hit of the attack you'd make right now: { max, off, arrows, mode,
@@ -241,7 +242,8 @@ export function critNow(game, mode = game.combatMode(), hand = 'main') {
 export function speedNow(game) {
   const eq = game.equipment;
   const spell = game.combatMode() === 'magic' ? currentSpell(game) : null;
-  const rawBeats = game.rawAttackInterval(spell), beats = pacedAttackBeats(rawBeats);
+  const base = game.baseAttackInterval(spell);
+  const rawBeats = game.rawAttackInterval(spell), beats = pacedAttackBeats(rawBeats, base);
   const secs = beats * COMBAT_BEAT_MS / 1000;
   const recovery = (beats - rawBeats) * COMBAT_BEAT_MS / 1000;
   const gearHaste = 100 / eq.hasteMult() - 100;   // gear + outside haste (Fletching, Swiftness)
@@ -254,7 +256,8 @@ export function speedNow(game) {
     ['Gale glyphs', glyphMod(game, 'gale')],
   ];
   const combined = (factors.reduce((t, [, v]) => t * (1 + v / 100), 1) - 1) * 100;
-  return { beats, secs, recovery, perSec: secs > 0 ? 1 / secs : 0, combined, factors };
+  const rateBonus = (pacedAttackBeats(base) / beats - 1) * 100;
+  return { beats, secs, recovery, perSec: secs > 0 ? 1 / secs : 0, combined, rateBonus, factors };
 }
 
 /** Normal incoming hit reduction before rounding, on-hit glyphs or life wards. */
@@ -336,7 +339,8 @@ export function statSheet(game) {
   offence.push(row('interval', 'Time between attacks', `${sp.secs.toFixed(2)}s`, [
     [mode === 'magic' ? 'Cast time after haste' : 'Swing time after haste', `${(sp.secs - sp.recovery).toFixed(3)}s`],
     ['Recovery', `${sp.recovery.toFixed(3)}s`],
-  ], `Each auto-attack recovers for at least ${recoveryMin.toFixed(2)}s. The longer interval makes each hit stronger.`));
+    ['Attack rate increase', pct(sp.rateBonus)],
+  ], `Haste shortens the swing and recovery. Recovery lasts at least ${recoveryMin.toFixed(2)}s. An instant skill during recovery keeps the time already spent.`));
   offence.push(row('aps', 'Attacks per second', r1(sp.perSec).toString(), [], 'Swings, casts or shots: each may land more than one hit (below).'));
   const hr = hitRateNow(game), dps = dpsNow(game);
   offence.push(row('hps', 'Hits per second', num(hr.perSec), [

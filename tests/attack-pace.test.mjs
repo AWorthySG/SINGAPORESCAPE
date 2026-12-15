@@ -32,7 +32,20 @@ test('every class preview and in-game attack include recovery after weapon and s
     assert.equal(beats, pacedAttackBeats(raw), id);
     assert.equal(baseAttackSeconds(weapon, id), beats * COMBAT_BEAT_MS / 1000, id);
     game.buffMod = () => 100;
-    assert.ok(game.attackInterval(spell) < beats, id);
+    assert.ok(Math.abs(game.attackInterval(spell) - beats / 2) < 1e-9, id);
     assert.equal(game.rawAttackInterval(spell), raw / 2, id);
+  }
+});
+
+test('very high haste keeps recovery bounded and the per-second power of both slow and fast weapons', () => {
+  for (const base of [.25, .35, .5, 1, 2, 4]) {
+    let previous = Infinity;
+    for (const speed of [1, 1.5, 2, 3, 5, 12, 100]) {
+      const raw = base / speed, paced = pacedAttackBeats(raw, base);
+      assert.ok(paced < previous);
+      assert.ok((paced - raw) * COMBAT_BEAT_MS >= 120 - 1e-9);
+      assert.ok(Math.abs(autoAttackPower(raw, base) / paced - 1 / raw) < 1e-9);
+      previous = paced;
+    }
   }
 });

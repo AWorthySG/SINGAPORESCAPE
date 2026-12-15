@@ -573,7 +573,7 @@ export const CHAPTERS = [
         id: 'combat-basics', title: 'How a fight works',
         summary: 'Hits always land; damage is what changes.',
         body: [
-          'Your hits always land: what changes is how hard they hit. A weapon\'s speed is the number of 0.3-second beats between attacks, so lower is faster. Melee weapons swing twice as fast as their number says, quick weapons (scimitars, claws, kerambits, war fans, monk knuckles) faster still, and pistols, shurikens and shortbows are the quickest ranged weapons.',
+          'Your hits always land. The **attack interval** includes your swing, shot or spell and the time it takes to recover. A shorter interval means more attacks per second. Gear shows each weapon’s base time. Open **Combat stats** for your current interval with bonuses and the spell you can cast.',
           'Damage grows with your fighting skill, your gear and every bonus on top. Open **Combat stats** for your totals, then choose **How stats are calculated** to see how your levels, equipment and bonuses contribute.',
           'Open **Class passives** to browse the standing bonuses, combat mechanics and unlock levels for any class. **Active skills** shows abilities you trigger during a fight.',
           'Only aggressive monsters attack you on sight, and only one wandering monster at a time attacks you unprovoked. A monster you attack always fights back.',
@@ -638,7 +638,7 @@ export const CHAPTERS = [
           () => ({ table: { head: ['Crit chance', '+1% Physical damage', '+1% Crit damage'], rows: [0.1, 0.2, 0.4, 0.7, 1].map((c) => [pct(c), '+1%', `+${(100 * c / (100 + c * (avgCrit() - 1) * 100)).toFixed(2)}%`]) } }),
           () => `**Crit chance %** adds crits: with no other bonuses each point is worth about ${avgCrit() - 1}% damage (more with crit damage), until every hit crits.`,
           '**Armour pierce %** cancels a monster\'s armour first, and only what is left over adds damage. Until your pierce matches the armour, each point gives back more than 1% damage (it takes back a share of the hit the armour stopped); past that, each extra point adds a little less than 1%.',
-          '**Attack speed %** gives more attacks: damage per second grows by (100 + attack speed) / 100.',
+          '**Attack speed %** shortens both your attack and its recovery. When recovery reaches its minimum of 0.12 seconds, extra speed still shortens the attack and adds damage to each hit.',
           { tip: 'Open **What 1% of each stat is worth** just below Combat overview in **Combat stats** to compare the bonuses for your build. Gear tooltips show what each item adds (≈ +X% dmg).' },
         ],
         see: ['crits', 'monster-armour', 'enchanting'],
