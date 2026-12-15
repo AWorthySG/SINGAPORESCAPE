@@ -60,6 +60,12 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     assert.equal(g.inventory.count('bronze_arrow'), arrows, 'casting rods need no arrows');
     g.adrenaline = 50;
     g.autoCfg.abilities = true;
+    if (id === 'event_photographer') {
+      // Test Flash frames a target to the east. Step sideways before Hold That Pose.
+      g.player.y++;
+      g.player.fy = g.player.y;
+      assert.equal(g.classPlaystyleStatus(foe)?.readyKey, 'X');
+    }
     g._autoSkills(foe);
     if (id === 'fisher') {
       assert.ok(!g.abilityCd[ability('X').id], 'auto waits briefly to tighten the line');
@@ -146,11 +152,13 @@ test('Firefighter has a Diving specialty and starts with an ammo-free rescue hos
 
 test('Policeman builds Composure through hits and guarded heavy blows', () => {
   const game = fresh('policeman'), foe = dummy(game);
+  game.player.action = { type: 'attack', npc: foe };
   game.doPlayerAttack(foe);
   assert.equal(professionPoints(game), 1);
   game.activateAbility('patrol_guard');
+  assert.equal(professionPoints(game), 2, 'the instant guard strike adds one extra Composure');
   game.resolveNpcAttack(foe, { heavy: true });
-  assert.equal(professionPoints(game), 3);
+  assert.equal(professionPoints(game), 4, 'guarding the heavy blow adds two more');
 });
 
 test('Delivery Rider trains Melee and spends on Strength while Dancer trains Agility', () => {

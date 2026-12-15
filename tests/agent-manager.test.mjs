@@ -15,6 +15,7 @@ import { ARMOUR_FAMILY, CLASSES, canWield, starterWeapon } from '../src/data/cla
 import { ABILITY_BY_ID } from '../src/data/abilities.js';
 import { CLASS_EQUIPMENT } from '../src/data/classEquipment.js';
 import { CLASS_PASSIVES } from '../src/data/classPassives.js';
+import { skillXpForLevel } from '../src/data/xp.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { ITEMS } from '../src/data/items.js';
 import { getNpc } from '../src/data/npcs.js';
@@ -243,7 +244,7 @@ test('Low-Hanging Fruit does more to a wounded foe; Out of Office shows its auto
 test('Delegation: now and then a hit lands that someone else did', (t) => {
   const g = manager(), foe = dummy(g, 3), texts = splats(g), log = [];
   g.npcs = [foe];
-  g.skills.xp.magic = 2e7;   // past Magic 100: Delegation unlocked
+  g.skills.xp.magic = skillXpForLevel(g.skills, 'magic', 100);
   const msg = g.msg.bind(g);
   g.msg = (text, kind) => { log.push(text); return msg(text, kind); };
   t.mock.method(Math, 'random', () => 0);   // every roll comes up: the extra hit lands
