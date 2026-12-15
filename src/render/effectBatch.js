@@ -4,6 +4,8 @@
 import { ISLAND_OCEAN_RGB } from './island-mesh.js';
 
 const LIMIT = 384, STRIDE = 12;
+// Two source pixels cover the filter taps when a reduced layer is enlarged.
+const FILTER_MARGIN = 2;
 const vertex = `
   attribute vec2 aCorner;
   attribute vec4 aPosition, aShape, aColour;
@@ -130,8 +132,8 @@ export class EffectBatch {
     const w = Math.min(gl.canvas.width, ctx.canvas.width);
     const h = Math.min(gl.canvas.height, ctx.canvas.height);
     if (!w || !h) return false;
-    // A hit burst usually occupies only a few tiles. Limit both the clear
-    // and the final copy, allowing a transparent margin for interpolation.
+    // Include the soft ends of the sparks in the copy. The WebGL clear
+    // extends beyond this rectangle so filtering at its edges is safe.
     const x = bounds ? Math.max(0, Math.floor(bounds.x0 * w / width) - 2) : 0;
     const y = bounds ? Math.max(0, Math.floor(bounds.y0 * h / height) - 2) : 0;
     const sw = bounds ? Math.min(w, Math.ceil(bounds.x1 * w / width) + 2) - x : w;
@@ -185,10 +187,21 @@ export class EffectBatch {
     const { gl, shader, instanced } = this;
     gl.enable(gl.SCISSOR_TEST);
     try {
-      gl.viewport(0, gl.canvas.height - h, w, h);
-      gl.scissor(x, gl.canvas.height - y - sh, sw, sh);
+      const { width, height } = gl.canvas;
+      gl.viewport(0, height - h, w, h);
+      // drawImage can sample just outside its source rectangle. Clear a
+      // transparent border on the shared terrain canvas, then restrict
+      // drawing to the original crop so the border stays transparent.
+      // Use the full canvas bounds even when the viewport is smaller.
+      const sy = height - y - sh;
+      const left = Math.max(0, x - FILTER_MARGIN);
+      const bottom = Math.max(0, sy - FILTER_MARGIN);
+      const right = Math.min(width, x + sw + FILTER_MARGIN);
+      const top = Math.min(height, sy + sh + FILTER_MARGIN);
+      gl.scissor(left, bottom, right - left, top - bottom);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
+      if (sw < width || sh < height) gl.scissor(x, sy, sw, sh);
       gl.useProgram(shader.program);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
       gl.enableVertexAttribArray(shader.Corner);
