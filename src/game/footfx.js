@@ -4,6 +4,7 @@ import { leafArt } from '../render/fxart.js';
 import { weatherAt, regionWeather } from '../render/weather.js';
 import { footstepCue } from '../audio/spatial.js';
 import { GroundMarks, stepMarks } from './groundmarks.js';
+import { Particle, initParticle } from '../render/particle.js';
 
 // Little reactions to the player moving through the world, made from the game's
 // own particles (so they share its cap): dust kicked up at your feet as you run
@@ -66,16 +67,22 @@ export function footFx(game, st) {
       const n = 1 + (rnd() < 0.4 ? 1 : 0);
       for (let i = 0; i < n; i++) {
         const autumn = rnd() < 0.25;
-        game._pushParticle({
-        x: o.x * TILE + TILE / 2 + (rnd() - 0.5) * 22, y: o.y * TILE - 8 - rnd() * 10,
-        vx: (rnd() - 0.5) * 0.02, vy: 0.014 + rnd() * 0.01, g: 0,
-        life: 2000, maxLife: 2000, size: 1.6 + rnd() * 0.8, color: autumn ? '#e0a63a' : '#5fb05a', add: false,
-        shape: 'leaf', art: leafArt(o, autumn, i), rot: rnd() * 6.28, spin: (rnd() - 0.5) * 0.006, sway: rnd() * 6.28,
-        });
+        const leaf = mote(game, o.x * TILE + TILE / 2 + (rnd() - 0.5) * 22, o.y * TILE - 8 - rnd() * 10,
+          (rnd() - 0.5) * 0.02, 0.014 + rnd() * 0.01, 0,
+          2000, 1.6 + rnd() * 0.8, autumn ? '#e0a63a' : '#5fb05a', false, leafArt(o, autumn, i));
+        leaf.shape = 'leaf'; leaf.rot = rnd() * 6.28; leaf.spin = (rnd() - 0.5) * 0.006; leaf.sway = rnd() * 6.28;
+        game._pushParticle(leaf);
       }
       return;   // one tree per step is plenty
     }
   }
+}
+
+// Every particle is one record shape (render/particle.js), recycled through
+// the game's pool when it has one; the rolls above keep their order.
+function mote(game, x, y, vx, vy, g, life, size, color, add, art) {
+  return game._impacts ? game._impacts.mote(x, y, vx, vy, g, life, size, color, add, art)
+    : initParticle(new Particle(), x, y, vx, vy, g, life, size, color, add, art);
 }
 
 function dust(game, x, y, n) {
@@ -84,8 +91,10 @@ function dust(game, x, y, n) {
   if (!color) return;
   for (let i = 0; i < n; i++) {
     const a = rnd() * Math.PI * 2, s = 0.006 + rnd() * 0.014;
-    game._pushParticle({ x: x + Math.cos(a) * 3, y, vx: Math.cos(a) * s, vy: -0.008 - rnd() * 0.01, g: 0.00001, drag: 0.97,
-      life: 340 + rnd() * 120, maxLife: 460, size: 1.8 + rnd() * 1.4, color, add: false, art: n >= 4 ? 'dust_m' : 'dust_s' });
+    const p = mote(game, x + Math.cos(a) * 3, y, Math.cos(a) * s, -0.008 - rnd() * 0.01, 0.00001,
+      340 + rnd() * 120, 1.8 + rnd() * 1.4, color, false, n >= 4 ? 'dust_m' : 'dust_s');
+    p.maxLife = 460; p.drag = 0.97;
+    game._pushParticle(p);
   }
 }
 
@@ -94,8 +103,10 @@ function splash(game, who) {
   const c = who.renderCenter();
   for (let i = 0; i < 3; i++) {
     const a = -Math.PI / 2 + (rnd() - 0.5) * 2.2, v = 0.03 + rnd() * 0.03;
-    game._pushParticle({ x: c.x + (rnd() - 0.5) * 8, y: c.y + 12, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0.00022,
-      life: 320 + rnd() * 120, maxLife: 440, size: 1.3 + rnd() * 0.8, color: '#e6f5fb', add: false });
+    const p = mote(game, c.x + (rnd() - 0.5) * 8, c.y + 12, Math.cos(a) * v, Math.sin(a) * v, 0.00022,
+      320 + rnd() * 120, 1.3 + rnd() * 0.8, '#e6f5fb', false);
+    p.maxLife = 440;
+    game._pushParticle(p);
   }
 }
 

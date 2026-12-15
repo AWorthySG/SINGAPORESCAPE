@@ -191,6 +191,7 @@ import { Teleports } from './teleports.js';   // the Town and Grave teleports
 import { Discovery } from './discovery.js';   // encyclopedia discoveries and their rewards
 import * as Rounds from './rounds.js';   // gun rounds and the ammo slot
 import { bestTool, toolBonus, toolSpeed } from './tools.js';   // tiered gathering tools
+import { GameFields } from './gamefields.js';   // the fields a Game gains in play, declared up front
 // Blows that reach past their target (volleys.js, shared with Equip best's estimate).
 import { DANCE_RICOCHET, RICOCHET_SHARE, RICOCHET, SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_TILES, SHORTBOW_FAN_FOES,
   SHORTBOW_FAN_SHARE, FISHER_SPLASH_TILES, FISHER_SPLASH_FOES, FISHER_SPLASH_SHARE, LONGBOW_PIERCE_SHARE, LONGBOW_PIERCE_TILES,
@@ -528,8 +529,9 @@ export function arrangeWorldData(layout = 'legacy', island = null) {
   return data;
 }
 
-export class Game {
+export class Game extends GameFields {
   constructor(options = {}) {
+    super();   // declares the fields play adds later, so the Game keeps one shape (gamefields.js)
     this.bus = new EventBus();
     if (!options.deferWorld) this._createWorld(options);
   }
@@ -1555,9 +1557,12 @@ export class Game {
     const cols = ['#F5B82E', '#C0392B', '#1F6FA8', '#3DAA5C', '#9B52AD', '#FFFFFF'];
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, s = 0.08 + Math.random() * 0.1;
-      this._pushParticle({ x: wx, y: wy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 0.00025, drag: 0.996,
-        life: 1100 + Math.random() * 500, maxLife: 1500, size: 2.2 + Math.random() * 1.6, color: cols[i % cols.length],
-        add: false, shape: 'confetti', rot: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.03 });
+      // One particle record shape (render/particle.js); the rolls keep their order.
+      const p = this._impacts.mote(wx, wy, Math.cos(a) * s, Math.sin(a) * s, 0.00025,
+        1100 + Math.random() * 500, 2.2 + Math.random() * 1.6, cols[i % cols.length], false);
+      p.maxLife = 1500; p.drag = 0.996; p.shape = 'confetti';
+      p.rot = Math.random() * 6.28; p.spin = (Math.random() - 0.5) * 0.03;
+      this._pushParticle(p);
     }
   }
 
@@ -1597,16 +1602,15 @@ export class Game {
     else if (zone === 'Sungei Buloh Wetlands' || zone === 'Jurong Forest') color = night ? '#d4ff5a' : '#dfff9a';
     else if (zone === 'Tekong Badlands') color = '#ff9a6a';
     else if (zone === 'Bukit Timah') color = night ? '#d4ff5a' : '#dfff9a'; // kunang-kunang after dark
-    this._pushParticle({
-      x, y, vx: (Math.random() - 0.5) * 0.006, vy: -0.004 - Math.random() * 0.006, g: 0,
-      life: 4200 + Math.random() * 2600, maxLife: 7000, size: 1 + Math.random() * 1.3, color, add: true,
-    });
+    const mote = this._impacts.mote(x, y, (Math.random() - 0.5) * 0.006, -0.004 - Math.random() * 0.006, 0,
+      4200 + Math.random() * 2600, 1 + Math.random() * 1.3, color, true);
+    mote.maxLife = 7000;
+    this._pushParticle(mote);
     if (zone === 'The Wilderness') {
       // Ash and grit gusting sideways across the Wilderness.
-      for (let i = 0; i < 2; i++) this._pushParticle({
-        x: c.x - 200 + Math.random() * 60, y: c.y + (Math.random() - 0.5) * 260, vx: 0.05 + Math.random() * 0.04, vy: (Math.random() - 0.5) * 0.008, g: 0,
-        life: 5200, maxLife: 5200, size: 0.8 + Math.random() * 1.2, color: Math.random() < 0.5 ? '#8a7a6a' : '#b5a48f', add: false, art: 'dust_l',
-      });
+      for (let i = 0; i < 2; i++) this._pushParticle(this._impacts.mote(
+        c.x - 200 + Math.random() * 60, c.y + (Math.random() - 0.5) * 260, 0.05 + Math.random() * 0.04, (Math.random() - 0.5) * 0.008, 0,
+        5200, 0.8 + Math.random() * 1.2, Math.random() < 0.5 ? '#8a7a6a' : '#b5a48f', false, 'dust_l'));
     } else {
       // A leaf now and then, tumbling down from a nearby tree. (Only the objects
       // in a box around you, from the world's spatial index and in list order,
@@ -1616,11 +1620,11 @@ export class Game {
       if (trees.length && Math.random() < 0.6) {
         const t = trees[Math.floor(Math.random() * trees.length)];
         const autumn = Math.random() < 0.3;
-        this._pushParticle({
-          x: t.x * TILE + TILE / 2 + (Math.random() - 0.5) * 18, y: t.y * TILE - 6, vx: (Math.random() - 0.5) * 0.02, vy: 0.012 + Math.random() * 0.01, g: 0,
-          life: 2600, maxLife: 2600, size: 1.6 + Math.random() * 0.8, color: autumn ? '#e0a63a' : '#5fb05a', add: false,
-          shape: 'leaf', art: leafArt(t, autumn), rot: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.006, sway: Math.random() * 6.28,
-        });
+        const leaf = this._impacts.mote(
+          t.x * TILE + TILE / 2 + (Math.random() - 0.5) * 18, t.y * TILE - 6, (Math.random() - 0.5) * 0.02, 0.012 + Math.random() * 0.01, 0,
+          2600, 1.6 + Math.random() * 0.8, autumn ? '#e0a63a' : '#5fb05a', false, leafArt(t, autumn));
+        leaf.shape = 'leaf'; leaf.rot = Math.random() * 6.28; leaf.spin = (Math.random() - 0.5) * 0.006; leaf.sway = Math.random() * 6.28;
+        this._pushParticle(leaf);
       }
     }
   }
@@ -1692,7 +1696,10 @@ export class Game {
     this.updateRunEnergy();
     if (this.specEnergy < 100) { this.specEnergy = Math.min(100, this.specEnergy + 1); this.bus.emit('spec'); }
     this._tickCombatResources();
-    for (const n of this.nearbyNpcs()) if (n.alive && n.eliteLowestHp !== undefined) this._payEliteProgress(n);
+    // (Indexed, not for...of: doTick is often run unoptimised, and then each
+    // step of an array iterator allocates.)
+    const near = this.nearbyNpcs();
+    for (let i = 0; i < near.length; i++) { const n = near[i]; if (n.alive && n.eliteLowestHp !== undefined) this._payEliteProgress(n); }
     Bless.tickBlessings(this);   // a Faith Burst's ward and zeal run down
     // A full bar of Faith fires the Faith Burst by itself in any fight, with or
     // without auto battle (blessings.js shouldAutoBurst). autoCfg.burst = false turns it off.
@@ -6456,7 +6463,8 @@ export class Game {
     const right = left + (projected?.fw ?? camera.viewW) / TILE;
     const bottom = top + (projected?.fh ?? camera.viewH) / TILE;
     const phase = this.tickCount % DISTANT_IDLE_TICKS;
-    for (const n of ticking) {
+    for (let i = 0; i < ticking.length; i++) {   // (indexed: see doTick's nearby loop)
+      const n = ticking[i];
       // Visible terrain, the approach to a fight and anyone still carrying
       // combat state get every tick. Distant idle decisions never catch up.
       if (n instanceof NPC && n._idleTickPhase !== phase && n !== player.action?.npc
