@@ -133,6 +133,9 @@ test('retiring a lighting variant closes ready and late bitmaps exactly once', a
     drawImage() {}, fillRect() {}, createLinearGradient: () => ({ addColorStop() {} }),
   }) }) };
   globalThis.createImageBitmap = () => new Promise(resolve => waiting.push(resolve));
+  // Earlier tests leave their own pictures in the shared budget (the
+  // decoded world picture above is 88 × 104), so count from here.
+  const base = artCacheStats().bytes;
   try {
     bakeBudget.clock = () => 0;
     bakeBudget.frame();
@@ -144,14 +147,14 @@ test('retiring a lighting variant closes ready and late bitmaps exactly once', a
     litActor(art, 'night', 1);
     litActor(art, 'dawn', 1);
     assert.deepEqual(closed, ['day']);
-    assert.equal(artCacheStats().bytes, 48 * 48 * 4 * 2);
+    assert.equal(artCacheStats().bytes, base + 48 * 48 * 4 * 2);
     releaseActorLights(art);
     releaseActorLights(art);
     waiting.shift()({ close() { closed.push('night'); } });
     waiting.shift()({ close() { closed.push('dawn'); } });
     await Promise.resolve();
     assert.deepEqual(closed, ['day', 'night', 'dawn']);
-    assert.equal(artCacheStats().bytes, 0);
+    assert.equal(artCacheStats().bytes, base);
   } finally {
     bakeBudget.clock = clock;
     bakeBudget.frame();

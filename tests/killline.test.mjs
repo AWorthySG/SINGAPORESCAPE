@@ -36,9 +36,11 @@ test('every job class says its kill line under the hero, for plain kills and bos
 
 test('the renderer draws a below line under the feet, not up into the XP counter', () => {
   const game = readFileSync(new URL('../src/game/game.js', import.meta.url), 'utf8');
-  assert.match(game, /row: entity\._splatRow, below: !!opts\.below \}/, 'the hitsplat keeps the flag');
+  // The hitsplat is built by the shared impact labels (combatfx.js) and keeps the flag...
+  const combatfx = readFileSync(new URL('../src/render/combatfx.js', import.meta.url), 'utf8');
+  assert.match(combatfx, /fx\.below = !secondary && !!opts\.below;/, 'the hitsplat keeps the flag');
   // ...and stays up twice as long as a hit number, long enough to read the joke.
-  assert.match(game, /life: opts\.critX \? 1000 : opts\.below \? 1600 : 800/);
+  assert.match(game, /opts\.critX \? 1000 : opts\.below \? 1600 : 800/);
   const renderer = readFileSync(new URL('../src/render/renderer.js', import.meta.url), 'utf8');
   // Under the tile centre (a positive offset), drifting lower rather than rising.
   assert.match(renderer, /if \(e\.below\) \{ px = c\.x - ox; py = c\.y - oy \+ \d+ - m\.dy \* [\d.]+; \}/);

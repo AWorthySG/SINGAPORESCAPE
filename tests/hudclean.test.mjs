@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Game } from '../src/game/game.js';
 import { Renderer } from '../src/render/renderer.js';
-import { PILL_STYLES } from '../src/render/namepill.js';
+import { wayfindingInfo } from '../src/game/wayfinding.js';
+import { wayfindingSign } from '../src/render/wayfindingArt.js';
 import { COLLAPSE_V, UI } from '../src/ui/ui.js';
 
 function recordingCtx() {
@@ -81,16 +82,26 @@ test('Smart labels keep the interaction name and spare the hero from ambient cha
 });
 
 test('direction signs use world nameplates and keep a distinct Wilderness warning', () => {
-  const ctx = recordingCtx();
-  const game = { camera: { viewW: 400, viewH: 300 }, player: { alive: false } };
-  const renderer = new Renderer(game, { width: 400, height: 300 }, ctx);
-  for (const [text, style] of [['Bukit Timah ↑', 'sign'], ['The Wilderness ↑', 'warningSign']]) {
-    renderer._drawNodeLabels(0, 0, [{ x: 3, y: 3, def: {}, sign: text }]);
-    assert.ok(ctx.calls.some(([op, label]) => op === 'fillText' && label === text));
-    assert.equal(ctx.fillStyle, PILL_STYLES[style].text);
-    assert.equal(ctx.strokeStyle, PILL_STYLES[style].rim);
+  // Direction signs are painted boards now (wayfindingArt.js, #1004/#1034),
+  // not name pills: each board carries its destination, and the Wilderness
+  // board keeps a warning of its own in a different wood.
+  const boards = [];
+  for (const text of ['Bukit Timah ↑', 'The Wilderness ↑']) {
+    const labels = [], colours = [];
+    const paint = new Proxy({
+      measureText: (s) => ({ width: s.length * 6 }),
+      createLinearGradient: () => ({ addColorStop: (_, colour) => colours.push(colour) }),
+      fillText: (s) => labels.push(s),
+    }, { get: (o, k) => o[k] ?? (() => {}) });
+    const ctx = { canvas: { ownerDocument: { createElement: () => ({ getContext: () => paint }) } } };
+    const obj = { x: 3, y: 3, sign: text, def: { type: 'scenery' } };
+    const info = wayfindingInfo({}, obj);
+    assert.ok(wayfindingSign(ctx, obj, info), text);
+    assert.equal(labels.join(' '), text.replace(' ↑', ''));
+    boards.push({ warning: info.warning, colours: colours.join() });
   }
-  assert.notEqual(PILL_STYLES.sign.text, PILL_STYLES.warningSign.text);
+  assert.deepEqual(boards.map((b) => b.warning), [false, true]);
+  assert.notEqual(boards[0].colours, boards[1].colours);
 });
 
 test('desktop starts with the side panel folded to its shortcuts', () => {

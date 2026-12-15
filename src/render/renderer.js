@@ -175,10 +175,18 @@ function combatBoxOff(pj, row, vw, vh, x0, y0, x1, y1) {
 // lift and overheads that reach farther into view than a small creature.
 const NPC_VIEW_PAD = Math.ceil(48 * 5 / TILE + 2.5);
 
-function overheadInView(x, y, tx, ty, vw, vh, def) {
-  const bottom = vh + (def?.boss ? 34 * worldCreatureScale(def) + 60 : 60);
-  return !((x < -90 && tx < -90) || (x > vw + 90 && tx > vw + 90)
-    || (y < -90 && ty < -90) || (y > bottom && ty > bottom));
+// A boss's bar can reach up from below the screen. Its kind is read only for
+// a monster within this band under the edge (the biggest boss today is about
+// scale 3.8, 34 px a unit), so the off-screen crowd costs no lookups at all.
+const BOSS_OVERHANG = 34 * 6;
+function overheadInView(x, y, tx, ty, vw, vh, n) {
+  if ((x < -90 && tx < -90) || (x > vw + 90 && tx > vw + 90) || (y < -90 && ty < -90)) return false;
+  const low = vh + 60;
+  if (y <= low || ty <= low) return true;
+  if (y > low + BOSS_OVERHANG && ty > low + BOSS_OVERHANG) return false;
+  const def = n?.def;
+  const bottom = low + (def?.boss ? 34 * worldCreatureScale(def) : 0);
+  return !(y > bottom && ty > bottom);
 }
 // The pill over your head while a boss's signature move holds you: [words, colour].
 const PLAYER_DOT_STATUS = { poison: ['Poisoned', '#2f8a2a'], burn: ['Burning', '#c0501a'], bleed: ['Bleeding', '#a01a2a'], chill: ['Chilled', '#2a7a9a'] };
@@ -969,7 +977,7 @@ export class Renderer {
       const x = n.x * TILE + TILE / 2 - ox, y = n.y * TILE + TILE / 2 - oy;
       const tx = n.tx * TILE + TILE / 2 - ox, ty = n.ty * TILE + TILE / 2 - oy;
       // Labels have their own margins. Keep them independent of body size.
-      if (n.alive && overheadInView(x, y, n.moving ? tx : x, n.moving ? ty : y, vw, vh, n.def)) overhead.push(n);
+      if (n.alive && overheadInView(x, y, n.moving ? tx : x, n.moving ? ty : y, vw, vh, n)) overhead.push(n);
       const m = Math.max(40, 48 * worldCreatureScale(n.def)) + TILE;
       if (Math.max(x, tx) < -m || Math.min(x, tx) > vw + m || Math.max(y, ty) < -m || Math.min(y, ty) > vh + m) continue;
       near.push(n);
@@ -3441,7 +3449,7 @@ export class Renderer {
         const x = n.x * TILE + TILE / 2 - ox, y = n.y * TILE + TILE / 2 - oy;
         const tx = n.moving ? n.tx * TILE + TILE / 2 - ox : x;
         const ty = n.moving ? n.ty * TILE + TILE / 2 - oy : y;
-        return overheadInView(x, y, tx, ty, vw, vh, n.def);
+        return overheadInView(x, y, tx, ty, vw, vh, n);
       });
     }
     const layout = this._overhead ||= new OverheadLayout();

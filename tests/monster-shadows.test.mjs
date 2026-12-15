@@ -17,6 +17,8 @@ test('a monster cast uses one reusable silhouette, follows facing and sun, and w
       return { getContext: () => ({
         globalAlpha: 1, drawImage(image) { if (image.src) painted.push(image.src); }, fillRect() {},
         save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, beginPath() {}, ellipse() {}, fill() {}, stroke() {},
+        // The mascot's sleeves are drawn as paths (appearanceart.js).
+        moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {}, closePath() {}, arc() {},
       }) };
     },
   };
