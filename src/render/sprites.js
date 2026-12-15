@@ -33,7 +33,7 @@ import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroCar
 import { animSeed, animTempo, bossBrace, bossRecoil, bossRelease, creatureGait, creatureKinetics, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand, townGesture } from './creatureanim.js';
 import { CREATURE_RIGS, TOWN_IDLE, beginCreatureRigCarry, bossRig, carryCreatureJoint, followThrough, stride, gaitPhase, strikeFrom } from './creatureRigs.js';
 import { drawBossAccents } from './bossAccents.js';
-import { RIG_INK, rigSize, inkPart, inkRig, releaseRigArt, detailedRigPart, shadeCreatureBody } from './rigink.js';
+import { RIG_INK, rigSize, inkPart, inkRig, releaseRigArt, detailedRigPart, shadeCreatureBody, SMALL_RIG_PARTS, shrinkRigPart } from './rigink.js';
 import { worldCutout } from './worldcutout.js';
 import { bakeBudget } from './governor.js';
 import { REGION_GIVERS } from '../data/regionQuests.js';
@@ -689,9 +689,16 @@ const _rigImg = new SourceArtCache({ limit: 128, layered: true, release: entry =
 const rigDir = (kind) => (kind === 'species' ? 'species/rig' : kind === 'town' ? 'townsfolk/idle' : 'bosses/rig');
 // Every layer file a rig uses: its drawn parts plus alternate pictures (open mouth, blink...).
 const rigFiles = (rig) => rig.files || rig.order;
-function rigLayers(id, rig = RIGS[id]) {
+// A layer in: a loaded picture, or the smaller bitmap a phone swapped it for.
+const layerReady = (p) => p.complete !== false && (p.naturalWidth || p.width) > 0;
+// A phone decodes a monster's parts smaller (rigink.js SMALL_RIG_PARTS). A
+// boss drawn on its species' parts (`full`) is three times the size, so it
+// keeps the full pictures, as a set of its own; elsewhere there is one set.
+function rigLayers(id, rig = RIGS[id], full = false) {
   if (!rig || typeof Image === 'undefined') return null;
-  let entry = _rigImg.get(id);
+  const small = SMALL_RIG_PARTS && rig.kind === 'species';
+  const key = small && full ? `${id}|full` : id;
+  let entry = _rigImg.get(key);
   if (!entry) {
     const revision = rig.kind === 'town' ? townArtRevision(id) : monsterArtRevision(id);
     const imgs = Object.fromEntries(rigFiles(rig).map((n) => {
@@ -699,10 +706,22 @@ function rigLayers(id, rig = RIGS[id]) {
       img.src = `assets/creatures/${rigDir(rig.kind)}/${id}_${n}.webp${revision}`;
       return [n, img];
     }));
-    _rigImg.set(id, entry = { imgs, ready: false }, 0);
-    for (const img of Object.values(imgs)) _rigImg.include(id, img);
+    _rigImg.set(key, entry = { imgs, ready: false, shrinking: 0 }, 0);
+    for (const [n, img] of Object.entries(imgs)) {
+      _rigImg.include(key, img);
+      if (!small || full) continue;
+      // Once in, the part is swapped for its smaller copy and the full
+      // picture let go. The set waits for every swap, so its fit and ink
+      // outlines are only ever worked out from the pictures it keeps.
+      entry.shrinking++;
+      shrinkRigPart(img, (copy) => {
+        if (copy && !_rigImg.replace(key, entry, img, copy)) return copy.close();   // (retired meanwhile)
+        if (copy) entry.imgs[n] = copy;
+        entry.shrinking--;
+      });
+    }
   }
-  entry.ready ||= rigFiles(rig).every((n) => entry.imgs[n].complete && entry.imgs[n].naturalWidth);
+  entry.ready ||= !entry.shrinking && rigFiles(rig).every((n) => layerReady(entry.imgs[n]));
   return entry.ready ? entry.imgs : null;
 }
 
@@ -849,9 +868,11 @@ function rigFit(id, imgs) {
   if (f) return f;
   const rig = RIGS[id];
   const base = imgs[rig.order[0]];   // every layer shares one canvas size
+  // (A phone's layers are smaller bitmaps, rigink.js: the same fit, from their own size.)
+  const bw = base.naturalWidth || base.width, bh = base.naturalHeight || base.height;
   // Sized to cover the same area as the monster's single picture (rigink.js rigSize).
-  const s = Math.min(34 / base.naturalHeight, 64 / base.naturalWidth) * (rig.fit || 1) * rigSize(id);
-  f = { w: base.naturalWidth * s, h: base.naturalHeight * s, res: rig.kind === 'species' ? SPECIES_RIG_RES : RIG_RES };
+  const s = Math.min(34 / bh, 64 / bw) * (rig.fit || 1) * rigSize(id);
+  f = { w: bw * s, h: bh * s, res: rig.kind === 'species' ? SPECIES_RIG_RES : RIG_RES };
   _fits.set(imgs, f);
   return f;
 }
@@ -1390,8 +1411,9 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
   // A boss with its own painting but no rig uses the single-sticker animation.
   const bossRigId = FIELD_BOSS_RIG[npcId] || npcId;
   const rigId = opts.boss && (RIGS[bossRigId] || bimg) ? (RIGS[bossRigId] ? bossRigId : null) : (fullParts && RIGS[art]?.kind === 'species' ? art : null);
-  // (Its parts' ink outlines are baked a few a frame: until they all are, the sticker.)
-  const rig = rigId ? rigInked(rigId, rigLayers(rigId)) : null;
+  // (Its parts' ink outlines are baked a few a frame: until they all are, the sticker.
+  // A boss on its species' parts asks for them at full size, see rigLayers.)
+  const rig = rigId ? rigInked(rigId, rigLayers(rigId, undefined, opts.boss && !opts.pet)) : null;
   // A species rig's parts run on the clock, so each member of a pack runs a few
   // seconds apart from the next and they never swing in lock-step.
   if (rig) {

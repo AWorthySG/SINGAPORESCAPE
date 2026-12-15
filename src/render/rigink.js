@@ -15,7 +15,7 @@
 // drawImage per part costs about what the unused canvas round the parts did.
 
 import { forgetRigJob, queueRigInk, rigPending } from './rigWorker.js';
-import { ArtCache, memoryLimit } from './artCache.js';
+import { ArtCache, HANDSET, LOW_MEMORY, memoryLimit } from './artCache.js';
 import { releaseActorLights } from './actorlight.js';
 
 /** Keep the silhouette readable at play size without a thick sticker edge. */
@@ -56,6 +56,54 @@ export const RIG_SIZE = {
   jade_moon_hare: 1.107, fenghuang: 1.134,
 };
 export const rigSize = (id) => RIG_SIZE[id] || 1;
+
+/**
+ * Most monsters' parts are painted on 512px canvases, which a computer needs:
+ * zoomed in on a sharp screen it draws them that big or more. A phone draws a
+ * monster's canvas at most about 240px tall (on its sharpest setting, as a
+ * champion, in the depth view's nearest row), so a phone, or any device short
+ * of memory (artCache.js), decodes each part at SMALL_RIG_PX and lets the
+ * full picture go: a quarter of the memory for a 512px part, and still at
+ * least a pixel of paint for every pixel of a phone's screen. Tablets and
+ * computers keep the full pictures.
+ */
+export const SMALL_RIG_PX = 256;
+export const SMALL_RIG_PARTS = LOW_MEMORY || HANDSET;
+
+/** How much smaller a part picture `w` x `h` is decoded there. A layer canvas
+ *  is fitted to 34 units tall or 64 wide, whichever it reaches first
+ *  (sprites.js rigFit); that side comes down to SMALL_RIG_PX. Every layer of
+ *  a rig shares one canvas size, so all shrink alike and still line up. 1 for
+ *  a picture already that small: none is enlarged. */
+export function smallRigScale(w, h) {
+  const side = Math.max(h, w * 34 / 64);
+  return side > SMALL_RIG_PX ? SMALL_RIG_PX / side : 1;
+}
+
+/**
+ * A part picture `img` (loading, or loaded) decoded smaller, by smallRigScale.
+ * `done` is called once with the copy (an ImageBitmap), or with null when the
+ * picture is small enough already or the browser can't make the copy (no
+ * createImageBitmap, or one that ignores the resize options, as older ones
+ * do): then the caller keeps the full picture.
+ */
+export function shrinkRigPart(img, done) {
+  if (typeof createImageBitmap !== 'function' || typeof img?.addEventListener !== 'function') return done(null);
+  const make = () => {
+    const w = img.naturalWidth, h = img.naturalHeight, k = smallRigScale(w, h);
+    if (!(w > 0 && h > 0) || k >= 1) return done(null);
+    const rw = Math.max(1, Math.round(w * k)), rh = Math.max(1, Math.round(h * k));
+    let copy;
+    try { copy = createImageBitmap(img, { resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high' }); } catch { return done(null); }
+    copy.then((bitmap) => {
+      if (bitmap.width === rw && bitmap.height === rh) return done(bitmap);
+      bitmap.close?.();
+      done(null);
+    }, () => done(null));
+  };
+  if (img.complete && img.naturalWidth) make();
+  else img.addEventListener('load', make, { once: true });
+}
 
 /** The rectangle (local units) a part's navy copy is drawn over, for a part drawn over (x0, y0, w, h). */
 export function inkRect(x0, y0, w, h, ink = RIG_INK, out = {}) {
@@ -215,6 +263,7 @@ export function releaseRigArt(imgs) {
   for (const img of Object.values(imgs)) {
     forgetRigJob(img);
     releaseActorLights(img);
+    img.close?.();   // a phone's smaller copy (shrinkRigPart) frees at once; a picture has no close
     const part = _ink.get(img)?.part;
     _ink.delete(img);
     if (!part) continue;

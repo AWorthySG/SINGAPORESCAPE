@@ -1,6 +1,6 @@
 // Module-owned caches survive world changes. Eviction only affects in-memory
 // references. The installed content pack is independent of these caches.
-import { lowMemoryDevice } from './deviceProfile.js';
+import { handsetDevice, lowMemoryDevice } from './deviceProfile.js';
 import { gameNow, setGameInterval } from '../core/loop-controller.js';
 
 // On a device short of memory (deviceProfile.js) the baked-art caches keep half
@@ -9,6 +9,8 @@ import { gameNow, setGameInterval } from '../core/loop-controller.js';
 // longest out of sight.
 export const LOW_MEMORY = lowMemoryDevice(globalThis);
 export const memoryLimit = (limit) => (LOW_MEMORY ? Math.max(1, Math.floor(limit / 2)) : limit);
+// A phone itself, not a tablet: it decodes monsters' moving parts smaller too (rigink.js).
+export const HANDSET = handsetDevice(globalThis);
 
 const caches = [];
 let clock = 0, nextTrim = 0, evicted = 0;
@@ -105,6 +107,8 @@ const MIB = 1024 * 1024;
 const compact = globalThis.matchMedia?.('(pointer: coarse)')?.matches;
 const SOURCE_GRACE_MS = 12000;
 let budgetBytes = (compact ? 48 : 96) * MIB;
+// A picture's decoded size: an <img> once loaded, or a bitmap (a phone's rig parts, rigink.js).
+const pictureBytes = (img) => (img.naturalWidth || img.width || 0) * (img.naturalHeight || img.height || 0) * 4;
 
 export class SourceArtCache extends ArtCache {
   constructor({ limit = Infinity, release, layered = false } = {}) {
@@ -134,7 +138,7 @@ export class SourceArtCache extends ArtCache {
     const measure = () => {
       const row = this.rows.get(key);
       if (row?.value !== owner) return;
-      const bytes = img.naturalWidth * img.naturalHeight * 4;
+      const bytes = pictureBytes(img);
       if (bytes > 0) {
         row.weight += bytes;
         this.weight += bytes;
@@ -142,6 +146,18 @@ export class SourceArtCache extends ArtCache {
     };
     if (img.complete) measure();
     else img.addEventListener?.('load', measure, { once: true });
+  }
+
+  // A loaded picture on the record swapped for a smaller copy of itself (a
+  // monster's part decoded at phone size, rigink.js): the record weighs the
+  // copy from now on. False if the record has gone since (the rig retired).
+  replace(key, owner, before, after) {
+    const row = this.rows.get(key);
+    if (row?.value !== owner) return false;
+    const bytes = pictureBytes(after) - pictureBytes(before);
+    row.weight += bytes;
+    this.weight += bytes;
+    return true;
   }
 }
 
