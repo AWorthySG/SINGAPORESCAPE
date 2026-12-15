@@ -23,6 +23,7 @@ import { TERRAIN } from '../data/world.js';
 import { getItem } from '../data/items.js';
 import { classAccent } from '../data/classColours.js';
 import { drawClassAttack } from './classAttackFx.js';
+import { drawAwakening } from './awakeningFx.js';
 import { CombatClarity, combatPressure } from './combatClarity.js';
 import { memoryLimit } from './artCache.js';
 
@@ -129,7 +130,7 @@ const PERFORMANCE_PARTICLE_LIMIT = 24;
 const TRIMMED_GROUND_SCALE = .84;
 const PERFORMANCE_GROUND_SCALE = .72;
 const FULL_GROUND_HOLD_MS = 1800;
-const PAINTED_COMBAT_EFFECTS = new Set([...HELD_FX, 'classAttack', 'classfx', 'blast', 'ring', 'lootfly', 'projectile', 'shadowVolley', 'trailFind']);
+const PAINTED_COMBAT_EFFECTS = new Set([...HELD_FX, 'classAttack', 'classfx', 'blast', 'ring', 'lootfly', 'projectile', 'shadowVolley', 'trailFind', 'awakening']);
 const BALLISTIC_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken']);
 
 // The hero is painted on a single depth row, even when the hand reaches
@@ -1954,6 +1955,11 @@ export class Renderer {
       // Hitsplats, ground effects and other passes share this list. Only the
       // effects painted here need a projection and a class accent.
       if (!PAINTED_COMBAT_EFFECTS.has(type) || e._showAt > this._now || e._pointBlank) continue;
+      if (type === 'awakening') {
+        const caster = e.path === 2 || (e.x === e.ex && e.y === e.ey) ? game.player?.renderCenter?.() : null;
+        drawAwakening(ctx, e, ox, oy, pj, !accents, calm, caster);
+        continue;
+      }
       if (type === 'blast') {
         if (accents && e.primary !== false) drawBossBlastSparks(ctx, e, ox, oy, pj, calm);
         continue;

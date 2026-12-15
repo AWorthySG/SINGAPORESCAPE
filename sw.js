@@ -150,7 +150,7 @@ self.addEventListener('fetch', (e) => {
     // Cache first; refresh in the background.
     // Keep stable URLs for equipped items, walk cycles and map tiles. Refresh
     // these paintings together while retaining the old cache for offline play.
-    const islandArt = /^assets\/(?:creatures\/(?:hero|townsfolk|pets|farm)\/|icons\/|world\/|maps\/|places\/|postcards\/|trails\/|title\/|mascot-login\.webp$)/.test(path);
+    const islandArt = /^assets\/(?:creatures\/(?:hero|townsfolk|pets|farm)\/|icons\/|world\/|maps\/|places\/|postcards\/|trails\/|awakenings\/|title\/|mascot-login\.webp$)/.test(path);
     const revisedArt = islandArt || /^assets\/(?:creatures|cursor|fx)\//.test(path);
     const cacheName = islandArt ? ISLAND_ART_CACHE : revisedArt ? ART_CACHE : CACHE;
     const artRevision = url.searchParams.has('v')

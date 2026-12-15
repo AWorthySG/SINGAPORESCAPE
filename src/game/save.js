@@ -1,4 +1,6 @@
 import { restoreIslandLife } from './islandlife.js';
+import { AWAKEN_LEVEL } from '../data/awakenings.js';
+import { readAwakening, resetAwakening } from './awakenings.js';
 import { loadFirstJourney } from './firstjourney.js';
 import { readCraftingProject, readSavedCraftingProject } from './craftingtracker.js';
 import { readTrip } from './tripplanner.js';
@@ -308,6 +310,7 @@ function captureSnapshot(game, reuseSlots) {
     // The windows' remembered tabs and filters (ui/windowease.js); optional on load.
     uiMemory: game.uiMemory && typeof game.uiMemory === 'object' ? game.uiMemory : null,
     jobClass: game.jobClass,
+    awakening: readAwakening(game.awakening, game.jobClass) || undefined,
     deliveryRiderMelee: game.jobClass === 'delivery_rider' ? true : undefined,
     potions: game.potions,
     // The farm tick already tracks the patch list. Home changes invalidate it.
@@ -1165,6 +1168,9 @@ function loadFields(game, data) {
     xp.attack = Math.max(xp.attack, agilityAsCombatXp(xp.agility));
     xp.strength = xp.attack;
   }
+  resetAwakening(game);
+  game.awakening = data.awakening && game.skills.combatLevel() >= AWAKEN_LEVEL
+    ? readAwakening(data.awakening, game.jobClass) : null;
   game.inventory.load(data.inventory);
   game.equipment.load(data.equipment);
   game.bank.load(data.bank);

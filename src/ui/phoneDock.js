@@ -5,6 +5,7 @@ import { requestGameFrame } from '../core/loop-controller.js';
 import { EQUIP_SLOTS } from '../game/equipment.js';
 import { startLifeSkill } from '../game/quickbar.js';
 import { itemIconSVG, skillIconSVG, abilityIconHTML } from '../render/icons.js';
+import { awakeningCue } from '../game/awakenings.js';
 import { gearSlotLabel, openGearSlot } from './gearcompareui.js';
 
 function node(tag, cls, text) {
@@ -82,6 +83,7 @@ function abilityWheel(ui) {
       if (!wheel.isConnected) return;
       const name = current()?.def?.name || 'Auto target';
       if (target.textContent !== name) target.textContent = name;
+      const combo = awakeningCue(g);
       for (const { ab, b, status } of skills) {
         const locked = !g.abilityUnlocked(ab);
         const ticks = g.abilityCd[ab.id] || 0;
@@ -91,8 +93,11 @@ function abilityWheel(ui) {
           ticks ? (g.abilityQueueCandidate(ab) ? 'Queue' : time + 's') :
           g.abilityActive(ab.id) ? 'Active' : g.canAffordAbility(ab) ? 'Ready' :
           g.lifeCostBlocked(ab) ? 'Low HP' : 'Low coins';
-        if (label === status.textContent) continue;
-        status.textContent = label;
+        const next = label === 'Ready' && combo?.key === ab.key;
+        const caption = next ? 'Combo' : label;
+        if (caption === status.textContent) continue;
+        b.classList.toggle('aw-next', next);
+        status.textContent = caption;
         b.disabled = !moving && locked;
         b.classList.toggle('pd-ready', label === 'Ready');
       }
