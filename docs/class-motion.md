@@ -4,6 +4,10 @@ These notes describe the starter equipment for all 56 classes. Changing equipmen
 
 Instant hits still resolve when the skill fires. A quick follow-up can share an unfinished movement so the second hand can complete its strike. Support gestures yield to an attack or a gathering action. With reduced motion enabled, the character moves less and skill symbols hold a steady pose as they fade.
 
+The first two contact times on a paired attack belong to the main and off hands, in that order. Either hand can lead. The corresponding trail, spark and damage number follow the hand that made contact. For ordinary ranged attacks, damage numbers appear on arrival. When a number combines hits, the displayed total and hit count grow as the shots arrive.
+
+The renderer samples the painted hand or item on the release frame, including the character’s turn, movement and camera tilt. The shot keeps that starting point when the character moves. A finishing first shot leaves the other hand in guard. Instant skills keep their immediate effects. When a support skill also strikes, the target gets its own impact symbol while the character keeps the support symbol.
+
 ## Adventuring classes
 
 | Class | Motion | Ultimate | Technique |
@@ -24,7 +28,7 @@ Instant hits still resolve when the skill fires. A quick follow-up can share an 
 | Merchant | Flicks a coin with the free hand while the cane follows through. | More Money More Money | Cover Premium |
 | Archer | Sets low for the short draw. The string springs forward as the drawing hand eases back. | Arrow Rain | Binding Shot |
 | Ranger | Holds the longbow upright. Focused Draw, Steady Aim and Deadeye lift the bow to different heights without firing a shot. | Deadeye | Watch the Treeline |
-| Pistoler | Brings the far hand across after the first shot and gives each arm a separate recovery. | Bullet Hell | Take Cover |
+| Pistoler | Alternates which hand fires first. The near hand lowers as the far wrist turns across the chest. Each shot has its own flash, recoil and return to guard. | Bullet Hell | Take Cover |
 | Sniper | Settles the shoulders into a steady aim and absorbs the short recoil. | Collateral | Pinning Round |
 | Ninja | Carries both throws through a single step. Shadow Stars and Thousand Blades keep their contrasting volleys. | Thousand Blades | Decoy Talisman |
 | Wizard | Plants the staff, gathers the cast, then extends the hand towards the target. | Meteor | Arcane Recovery |

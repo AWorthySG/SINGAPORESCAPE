@@ -101,6 +101,11 @@ export class CombatClarity {
         const copy = Object.assign(copies[count++] ||= {}, e);
         copy.dmg += p.dmg;
         copy.hits = (p.hits || 1) + (e.hits || 1);
+        // Preserve the amounts still in flight without retaining the
+        // contacts (and their targets) in a scratch row.
+        copy._strikes = null;
+        copy._heldDmg = (p._heldDmg || 0) + (e._heldDmg || 0);
+        copy._heldHits = (p._heldHits || 0) + (e._heldHits || 0);
         list[index] = copy;
       }
     }

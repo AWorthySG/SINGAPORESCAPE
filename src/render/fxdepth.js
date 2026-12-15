@@ -53,12 +53,23 @@ export function drawRodHook(ctx, shot, t, ox, oy, tip, calm, fade = t) {
 // pass and the projectile renderer share this path so the light follows the
 // beam's head, a falling blade or a bolt even when the camera tilts.
 const STRAIGHT = new Set(['grace', 'holyfire', 'wrath', 'ash', 'bloodprice']);
+const BEAM_CONTACT = .3, FALL_CONTACT = .65;
+
+/** Time from visible launch until the hit, excluding the lingering art. */
+export function shotContactMs(shot) {
+  const flight = shot.maxLife - (shot.contact || 0);
+  if (shot.kind !== 'bolt') return flight;
+  if (shot.el === 'radiance') return flight * BEAM_CONTACT;
+  if (shot.el === 'judgement') return flight * FALL_CONTACT;
+  return shot.el === 'sanctuary' ? 0 : flight;
+}
+
 export function spellPose(shot, t, out = {}) {
   let u = t, lift = 0;
-  if (shot.el === 'radiance') u = easeOut(clamp01(t / 0.3));
+  if (shot.el === 'radiance') u = easeOut(clamp01(t / BEAM_CONTACT));
   else if (shot.el === 'judgement') {
     u = 1;
-    lift = 78 * (1 - clamp01(t / 0.65) ** 2);
+    lift = 78 * (1 - clamp01(t / FALL_CONTACT) ** 2);
   } else if (shot.el === 'sanctuary') u = 1;
   else if (!STRAIGHT.has(shot.el)) {
     // Thrown spells lob: a longer throw climbs a little higher (its shadow, airdepth.js, shows how high).
@@ -67,7 +78,7 @@ export function spellPose(shot, t, out = {}) {
   out.x = shot.x + (shot.ex - shot.x) * u;
   const y = shot.y + (shot.ey - shot.y) * u;
   out.y = y - lift + (shot.el === 'sanctuary' ? 9 : 0);
-  out.row = y + 12;
+  out.row = shot._launchRow === undefined ? y + 12 : shot._launchRow + (shot.ey + 20 - shot._launchRow) * u;
   return out;
 }
 

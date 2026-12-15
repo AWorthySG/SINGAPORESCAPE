@@ -2,7 +2,9 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { abilitiesFor, CLASS_TECHNIQUES } from '../src/data/abilities.js';
-import { CLASSES, starterWeapon } from '../src/data/classes.js';
+import { CLASSES, SECONDARY_WEAPON, starterWeapon } from '../src/data/classes.js';
+import { classAttackArt } from '../src/data/classAttackArt.js';
+import { getItem } from '../src/data/items.js';
 import { canDualWield, starterOffhand } from '../src/game/equipment.js';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
@@ -110,4 +112,48 @@ test('Running Stitch damages immediately and plays its own cast through release'
   const release = projectileRelease(game, { attackSerial: cast.attackSerial });
   assert.equal(heroAnimFrame(game, release.time).id, cast.id);
   assert.equal(foe.hp, hp, 'the release cannot deal damage twice');
+});
+
+test('support strikes reserve protection and healing marks for their caster', () => {
+  for (const { id, style, weapon } of CLASSES) {
+    for (const skill of [...abilitiesFor(style, id), CLASS_TECHNIQUES[id]]) {
+      if (!skill.strike) continue;
+      for (const type of [weapon, SECONDARY_WEAPON[id]]) {
+        const support = classAttackArt(id, skill, 'support', type);
+        const impact = classAttackArt(id, skill, 'hit', type);
+        assert.notEqual(impact.motif, support.motif, `${skill.id} wielding ${type}`);
+        assert.ok(!['mend', 'guard', 'shieldWall', 'ward', 'lid'].includes(impact.motif), skill.id);
+      }
+    }
+  }
+});
+
+test('Field Dressing shows the heal on the player and the equipped launcher’s impact on the foe', () => {
+  const skill = abilitiesFor('ranged', 'ns_regular').find(a => a.id === 'field_dressing');
+  assert.equal(classAttackArt('ns_regular', skill, 'support', 'service_carbine').motif, 'mend');
+  assert.equal(classAttackArt('ns_regular', skill, 'hit', 'service_carbine').motif, 'rounds');
+  assert.equal(classAttackArt('ns_regular', skill, 'hit', 'crossbow').motif, 'quarrels');
+});
+
+test('a multi-hit ordinary Special shows one cast and one impact, yielding to a simultaneous skill', () => {
+  const game = new Game({ wildTrees: false });
+  game.newGame();
+  game.chooseClass('rogue');
+  game.equipment.set('weapon', 'dragon_dagger');
+  const foe = new NPC('goblin', game.player.x + 1, game.player.y, 0, {});
+  foe.hp = foe.maxHp = 1e6;
+  game.npcs = [foe];
+  for (const skill of [null, 'backstab']) {
+    game.effects.length = 0;
+    const before = game.specEnergy;
+    game.toggleSpec('dragon_dagger');
+    if (skill) game.activateAbility(skill);
+    game.doPlayerAttack(foe);
+    assert.equal(game.specEnergy, before - getItem('dragon_dagger').spec.cost);
+    const cues = game.effects.filter(e => e.type === 'classAttack');
+    assert.deepEqual(cues.map(e => e.stage), ['cast', 'hit']);
+    assert.ok(cues.every(e => e.skillId === (skill || 'weapon_special') && e.instant));
+    assert.equal(cues[1].motif, 'daggers');
+    assert.equal(cues[1].x, foe.renderCenter().x);
+  }
 });

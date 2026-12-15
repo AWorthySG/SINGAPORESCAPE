@@ -115,6 +115,7 @@ const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace', 
 const THRUST = new Set(['spear', 'longsword', 'toya']);
 const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16], service_carbine: [.95, .23] };
 const AWORTHY_MOUTH = { pistol: [.92, .19], rifle: [.94, .07], service_carbine: MOUTH.service_carbine };
+const SPELL_TIP = { staff: [.72, .27], wand: [.81, .2], orb: [.5, .41] };
 const SIGNATURE_MOUTH = { sig_sergeant_ketam_ns_regular: [.865, .136], sig_datin_berang_firefighter: [.857, .134] };
 // The nocks on the painted silhouette, in sticker coordinates. The stock
 // and the foregrip are also sampled in this space so they turn with the art.
@@ -318,30 +319,60 @@ function spellMotion(type, ch, carry, calm) {
     angle, raised: ch.cast, recoil: 0 };
 }
 
-// Turn the far painting through a narrow profile without ever scaling it
-// to zero. Otherwise a sampled frame can make the whole weapon disappear.
-function offhandFacing(amount) {
-  const face = 2 * eased(amount) - 1;
-  return face < 0 ? Math.min(-.45, face) : Math.max(.45, face);
+// The far hand can lead or follow. Roll the wrist beside the shoulder
+// before crossing the chest, then pull back before turning out again.
+const farReach = (t) => eased((t + .22) / .195) * (1 - eased((t - .065) / .17));
+function farGrip(x, y, angle, upright, t, raised, recoil = 0) {
+  const forward = eased((t + .30) / .22) * (1 - eased((t - .10) / .18));
+  const side = 2 * forward - 1;
+  // Point the long axis straight up as the artwork changes sides. Just
+  // mirroring a horizontal item here jumps its tip across the whole hand.
+  const width = .45 + .55 * side * side;
+  return { turn: Math.atan2(x, y), length: Math.hypot(x, y),
+    angle: angle + (upright - angle) * (1 - Math.abs(side)),
+    raised, recoil, facing: side < 0 ? -width : width };
 }
 
-// Follow the second contact of the clip, including combos where the far
-// hand leads. The mascot's far shoulder is about 12 units behind centre.
-function pairedOffMotion(type, anim, carry, calm) {
-  const hit = anim.hits[1], u = anim.u, ch = anim.ch;
+function pairedPistolMotion(id, anim, off, carry, quiet, recoil) {
+  const t = anim.u - anim.hits[1], across = farReach(t);
+  const kick = recoil * (quiet ? .38 : 1);
+  const rest = (off ? -.6 : .5) + (off ? -carry : carry);
+  const x = Math.sin(rest) * (off ? 9 : 10), y = Math.cos(rest) * (off ? 9 : 10);
+  if (off) {
+    // The elbow folds in below the collar, then the wrist levels out just
+    // before its own marker. Only this arm responds to the second kick.
+    const arc = quiet ? 0 : 4 * across * (1 - across);
+    const px = x + ((quiet ? 16 : 19.5) - x) * across - 2.3 * kick;
+    const py = y + ((quiet ? 1 : -.45) - y) * across + 1.5 * arc - .85 * kick;
+    const angle = -.28 * (1 - across) - .20 * kick;
+    return farGrip(px, py, angle, aworthy(id) ? -1.30 : -1.49, t, across, recoil);
+  }
+  // Drop the near grip out of the other item's path on BOTH rhythms.
+  // The draw track alone leaves it half-raised over the far release.
+  const raised = clamp(anim.ch.draw) * (1 - across);
+  const px = x + ((quiet ? 11.5 : 14) - x) * raised + (6 - x) * across - 2.5 * kick;
+  const py = y + ((quiet ? 2.4 : 1) - y) * raised + (10.5 - y) * across - .9 * kick;
+  const angle = -.22 * (1 - raised) + .56 * across - .21 * kick;
+  return { turn: Math.atan2(px, py), length: Math.hypot(px, py), angle, raised, recoil };
+}
+
+function pairedOffMotion(type, anim, carry, quiet) {
+  const t = anim.u - anim.hits[1], ch = anim.ch;
   const sweep = -(ch.back || 0) / 1.35;
-  const wind = clamp(-sweep);
-  const jab = anim.trail2?.kind === 'line' || type === 'knuckles' || type === 'monk_gloves';
-  const extend = eased((u - hit + .17) / .16) * (1 - eased((u - hit - .05) / Math.min(.25, .95 - hit)));
-  const drive = extend * (calm ? .78 : 1);
-  const x = -4.3 - carry * 5 * (1 - extend) - 4 * wind
-    + drive * (21 + Math.max(0, ch.reach2 || 0) * .55);
-  // Keep the crossing hand below the main weapon during simultaneous cuts.
-  const y = 7.9 - wind * (calm ? 4 : 9) - drive * (jab ? 5 : 3.3)
-    - (calm ? 0 : 4 * Math.sin(extend * Math.PI));
-  const angle = jab ? .56 * drive : .58 * sweep + (calm ? 0 : ch.whip2 || 0);
-  return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle,
-    raised: extend, recoil: 0, facing: offhandFacing(extend * 1.6) };
+  const fist = type === 'knuckles' || type === 'monk_gloves' || type === 'claws';
+  const jab = anim.trail2?.kind === 'line' || fist;
+  const extend = farReach(t), wind = clamp(-sweep) * (1 - extend);
+  const rest = -.5 - carry;
+  const reach = (quiet ? 15 : 17) + Math.max(0, ch.reach2 || 0) * (quiet ? .25 : .48);
+  const x = 9 * Math.sin(rest) * (1 - extend) + reach * extend - (quiet ? 1.4 : 3.5) * wind;
+  // Sweep high over the recovering hand. On the crossing dagger clip
+  // the near hand is still out front, leaving room for a lower jab.
+  const height = anim.id === 'cross_dual' ? 4.5 : jab ? 1.1 : -1.2;
+  const y = 9 * Math.cos(rest) * (1 - extend) + (height + (quiet ? 1 : 0)) * extend
+    - (quiet ? 3 : 7) * wind;
+  const angle = jab ? .56 * extend : .44 * sweep + (quiet ? 0 : ch.whip2 || 0);
+  const upright = type === 'shuriken' ? 0 : fist ? -.8 : -.98;
+  return farGrip(x, y, angle - .35 * carry * (1 - extend), upright, t, extend);
 }
 
 // [lift, wrist tilt, extension, release tilt]. The cast keys place the
@@ -381,11 +412,37 @@ function handleMotion(type, ch, carry, calm) {
 
 /** The arm and pictured item respond to the actual weapon's animation clip. */
 export function heldMotion(id, opts, hand = 'main') {
-  const type = weaponTypeOf(id), ch = opts.anim?.ch;
-  const off = hand === 'off', side = off ? -1 : 1;
+  const type = weaponTypeOf(id), off = hand === 'off', { anim } = opts;
   const walk = opts.gait?.move || 0, step = Math.sin((opts.gait?.phase || 0) * Math.PI) * walk;
-  const calm = opts.calm || opts.anim?.calm || opts.low;
+  const paired = anim?.kind === 'combat' && Number.isFinite(anim.hits?.[1]) && anim.id !== 'punch'
+    && (type === 'pistol' || DUAL_SWINGS.has(type));
+  const calm = opts.calm || anim?.calm || opts.low || (paired && anim.low);
   const carry = calm ? 0 : step * (opts.gait?.run ? 0.23 : 0.13);
+  if (paired && off && type !== 'pistol') return pairedOffMotion(type, anim, carry, calm);
+  const grip = paired && type === 'pistol'
+    ? pairedPistolMotion(id, anim, off, carry, calm, (off ? anim.ch.kick2 : anim.ch.release) || 0)
+    : weaponMotion(id, type, opts, off, carry, calm);
+  if (MOUTH[type] && anim?.look?.elevation && grip.raised > 0) {
+    // Elevate the active arm and wrist together. Keep the opposite hand
+    // in guard and the support hand attached to the same painted grip.
+    const pitch = anim.look.elevation * grip.raised * (calm ? .38 : .75);
+    grip.turn -= pitch * .32;
+    grip.angle += pitch;
+  }
+  if (type === 'pistol') return grip;
+  if (paired && anim.hits[1] - anim.hits[0] > .15 && type !== 'shuriken') {
+    // Fold a spent blade or fist down beside the hip. Leave simultaneous
+    // crossing cuts and off-hand leads on their authored guard paths.
+    const dip = farReach(anim.u - anim.hits[1]) * (calm ? .65 : 1);
+    grip.turn -= .12 * dip;
+    grip.length += 1.5 * dip;
+    grip.angle += (SWEEPS.has(type) || type === 'dagger' ? .66 : .2) * dip;
+  }
+  return grip;
+}
+
+function weaponMotion(id, type, opts, off, carry, calm) {
+  const ch = opts.anim?.ch, side = off ? -1 : 1;
   if (!off && opts.jobClass === 'swordsman' && (type === 'sword' || type === 'parang')) {
     return swordsmanBladeMotion(type, ch, carry, opts.swingK ?? -1);
   }
@@ -393,13 +450,7 @@ export function heldMotion(id, opts, hand = 'main') {
   let raised = ch?.draw ?? swing;
   const recoil = (off ? ch?.kick2 : ch?.release) || 0;
   const since = opts.anim?.u - opts.anim?.hits?.[off ? 1 : 0];
-  if (off && type === 'pistol') {
-    // The far pistol turns independently, starting to aim before its own
-    // shot. The sticker passes through edge-on as it turns towards the foe.
-    raised = Number.isFinite(since) ? eased((since + 0.2) / 0.2) * (1 - eased((since - 0.08) / 0.2)) : recoil;
-    return { turn: -0.6 + raised * 2.2 - recoil * 0.18, length: 9 + raised * (calm ? 5 : 9) - recoil * 2.5,
-      angle: -0.28 * (1 - raised) - recoil * 0.3, raised, recoil, facing: offhandFacing(raised) };
-  }
+  if (off && type === 'pistol') return { turn: -.6 - carry, length: 9, angle: -.28, raised: 0, recoil: 0, facing: -1 };
   if (LAUNCHERS.has(type)) {
     // The trigger hand extends the stock, holds its aim, then kicks back.
     // No drawn bowstring on a crossbow, even on an Archer's rig.
@@ -429,9 +480,6 @@ export function heldMotion(id, opts, hand = 'main') {
     if (!off && arc && HEAVY.has(type)) return overheadMotion(opts.anim, carry, calm, arc);
     if (!off && (type === 'spear' || type === 'longsword') && (opts.anim.id === 'thrust' || opts.anim.id === 'reach_thrust')) {
       return thrustMotion(opts.anim, carry, calm);
-    }
-    if (off && DUAL_SWINGS.has(type) && Number.isFinite(opts.anim.hits?.[1])) {
-      return pairedOffMotion(type, opts.anim, carry, calm);
     }
     if (!off && SWEEPS.has(type)) return sweepMotion(type, ch, carry, calm);
     if (!off && THROWN.has(type)) return throwingMotion(type, ch, carry, calm);
@@ -699,8 +747,32 @@ function paintAmmo(ctx, from, tip, alpha) {
   ctx.restore();
 }
 
+function bowTip(type, nock, [dx, dy]) {
+  const length = type === 'longbow' ? 23 : 20;
+  return [nock[0] + dx * length, nock[1] + dy * length];
+}
+
+/** The flight starts at the same point as the painted light or arrowhead.
+ *  The string has already sprung forward on the first frame without ammo,
+ *  so use its full draw for the departing arrow. */
+export function heldReleasePoint(id, hx, hy, motion) {
+  const type = weaponTypeOf(id), { angle, facing = 1 } = motion;
+  if (MOUTH[type]) {
+    const [u, v] = SIGNATURE_MOUTH[heldArtId(id)] ?? (aworthy(id) ? AWORTHY_MOUTH[type] : MOUTH[type]);
+    return heldArtPoint(id, hx, hy, angle, u, v, facing);
+  }
+  if (BOWS.has(type)) {
+    const [, , nock, direction] = bowString(id, type, hx, hy, angle, 1);
+    return bowTip(type, nock, direction);
+  }
+  if (type === 'crossbow') return aimPoint(id, hx, hy, angle, aworthy(id) ? [.2, .65] : [.77, .32]);
+  if (SPELL_TIP[type]) return aimPoint(id, hx, hy, angle, aworthy(id) ? AWORTHY_HIGHLIGHT[type] : SPELL_TIP[type]);
+  if (type === 'chakram') return aimPoint(id, hx, hy, angle, [.5, .5]);
+  return THROWN.has(type) ? [hx, hy] : null;
+}
+
 /** Loaded ammunition and muzzle light follow the actual weapon's hand. */
-export function drawHeldCue(ctx, id, hx, hy, motion) {
+export function drawHeldCue(ctx, id, hx, hy, motion, releasing = false) {
   const type = weaponTypeOf(id), { recoil, angle, facing = 1, loaded } = motion;
   if (BOWS.has(type) && motion.string) {
     const [top, bottom, nock, [dx, dy]] = bowString(id, type, hx, hy, angle, motion.draw, motion.twang);
@@ -710,20 +782,17 @@ export function drawHeldCue(ctx, id, hx, hy, motion) {
     if (!motion.quiet) { ctx.strokeStyle = '#352b23'; ctx.lineWidth = 1.6; ctx.stroke(); }
     ctx.strokeStyle = '#f6e8c5'; ctx.lineWidth = .8; ctx.stroke();
     ctx.restore();
-    const length = type === 'longbow' ? 23 : 20;
-    paintAmmo(ctx, nock, [nock[0] + dx * length, nock[1] + dy * length], loaded);
+    paintAmmo(ctx, nock, bowTip(type, nock, [dx, dy]), loaded);
   } else if (type === 'crossbow' && loaded > .02) {
     const branded = aworthy(id);
     const start = aimPoint(id, hx, hy, angle, branded ? [.66, .48] : [.41, .64]);
-    const tip = aimPoint(id, hx, hy, angle, branded ? [.2, .65] : [.77, .32]);
-    paintAmmo(ctx, start, tip, loaded);
-  } else if (MOUTH[type] && recoil > 0.05 && facing > 0.1) {
-    const [u, v] = SIGNATURE_MOUTH[heldArtId(id)] ?? (aworthy(id) ? AWORTHY_MOUTH[type] : MOUTH[type]);
-    const [x, y] = heldArtPoint(id, hx, hy, angle, u, v, facing);
+    paintAmmo(ctx, start, heldReleasePoint(id, hx, hy, motion), loaded);
+  } else if (MOUTH[type] && (releasing || recoil > 0.05) && facing > 0.1) {
+    const [x, y] = heldReleasePoint(id, hx, hy, motion);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.atan2(y - hy, x - hx));
-    ctx.globalAlpha *= recoil;
+    ctx.globalAlpha *= releasing ? 1 : recoil;
     ctx.fillStyle = '#f7bd60';
     ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(6, -3.5); ctx.lineTo(10, -0.5);
     ctx.lineTo(6, 2.5); ctx.closePath(); ctx.fill();

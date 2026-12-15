@@ -1256,7 +1256,18 @@ export class Game extends GameFields {
       if ((GATHER_ACTIONS.has(type) || LOCAL_GATHER_ACTIONS.has(type)) && gatherText(this, opts.text)) return;
     }
     const instant = !!this._instantSkill;
-    if (!instant && entity && dmg > 0 && !this._reeling(entity)) entity.hurt = HURT_MS; // flash the struck entity
+    if (!instant && entity && dmg > 0 && !this._reeling(entity)) {
+      entity.hurt = HURT_MS;
+      // Only a fresh reaction follows the new pair. A hit during a flinch
+      // lets it finish, even when the far hand leads the next animation.
+      if (opts.strike) {
+        // An earlier throw can still be in flight. Retain its contact.
+        const hurt = entity._hurtStrike ||= {};
+        hurt.serial = opts.strike.serial;
+        hurt.pending = true;
+      } else if (entity._hurtStrike) entity._hurtStrike = null;
+    }
+    if (dmg > 0 && opts.strike) opts.strike.landed = true;
     if (dmg > 0 && !opts.text && (entity === this.player || (entity?.attackable && !entity.ally))) {
       const taken = entity === this.player;
       this.bus.emit('damage-log', { dmg, taken, name: taken ? '' : entity.name, hits: opts.hits || 1 });
@@ -1279,15 +1290,19 @@ export class Game extends GameFields {
     // Very fast attacks on the same foe share a number. Text, crits and
     // explicit volleys keep their own treatment.
     const last = entity._lastSplat;
+    // Keep the full damage and count on the label. Only the displayed
+    // portion waits for the individual hand's contact.
+    const part = opts.strike && { strike: opts.strike, dmg, hits: opts.hits || 1 };
     // Same source = same tint and kind; crits never merge with plain hits, so
     // they keep their own look. Tiny hits get the longer window (see above).
     const tinyCap = Math.max(2, (entity.maxHp || (entity === this.player ? this.maxHp() : 0)) * SPLAT_TINY_SHARE);
     const tiny = !opts.crit && !opts.critX && dmg <= tinyCap && last && last.dmg <= tinyCap * 3;
     const mergeMs = tiny ? SPLAT_TINY_MERGE_MS : SPLAT_MERGE_MS;
-    if (last && !!last.instant === instant && !opts.noMerge && !opts.text && !last.text && !!opts.aoe === !!last.aoe && dmg > 0 && last.dmg > 0 && !!opts.crit === last.crit && (opts.critX || 0) === last.critX && !!opts.weak === !!last.weak
+    if (last && !!last.instant === instant && !!last._strikes === !!opts.strike && !opts.noMerge && !opts.text && !last.text && !!opts.aoe === !!last.aoe && dmg > 0 && last.dmg > 0 && !!opts.crit === last.crit && (opts.critX || 0) === last.critX && !!opts.weak === !!last.weak
       && opts.tint === last.tint && last.life > last.maxLife - mergeMs && this.effects.includes(last)) {
       last.dmg += dmg;
       last.bumps = (last.bumps || 0) + 1;   // the number pops again, so every blow shows landing (renderer.js)
+      if (part) last._strikes.push(part);
       last.hits = (last.hits || 1) + (opts.hits || 1);   // ...and its "×N" badge counts the hits folded in
       return;
     }
@@ -1301,11 +1316,12 @@ export class Game extends GameFields {
       if (e.type !== 'hitsplat' || e.secondary || e.gatherNotice || e.entity !== entity || e.life <= 120) continue;
       count++;
       oldest ||= e;
-      if (!!e.instant === instant && !e.text && !e.critX && e.dmg > 0 && e.aoe === !!opts.aoe && e.crit === !!opts.crit && e.tint === opts.tint) merge = e;
+      if (!!e.instant === instant && !!e._strikes === !!opts.strike && !e.text && !e.critX && e.dmg > 0 && e.aoe === !!opts.aoe && e.crit === !!opts.crit && e.tint === opts.tint) merge = e;
     }
     if (count >= SPLAT_MAX_PER && merge && !opts.noMerge && !opts.text && !opts.critX && dmg > 0) {
       merge.dmg += dmg;
       merge.bumps = (merge.bumps || 0) + 1;
+      if (part) merge._strikes.push(part);
       merge.hits = (merge.hits || 1) + (opts.hits || 1);
       return;
     }
@@ -1324,6 +1340,7 @@ export class Game extends GameFields {
       }
     }
     const fx = this._impacts.label(entity, dmg, opts, undefined, opts.critX ? 1000 : opts.below ? 1600 : 800, (entity._splatN - 2) * 0.8);
+    if (part) fx._strikes = [part];
     // A previous ordinary swing may still be playing. Its contact timer
     // must not capture a new skill number or hide it in a deferred merge.
     if (instant) { fx.instant = true; fx._showAt = 0; }
@@ -1367,7 +1384,7 @@ export class Game extends GameFields {
 
   /** A sweeping melee arc drawn over the target — gold for the player's fancy
    *  hits, red for a monster's telegraphed heavy blow. */
-  _slash(target, color) {
+  _slash(target, color, strike = null) {
     if (this.skipPresentation || this._instantSkill) return;
     const c = target.renderCenter ? target.renderCenter() : target;
     const jobClass = target === this.player ? null : this.jobClass;
@@ -1379,7 +1396,7 @@ export class Game extends GameFields {
       return;
     }
     this.effects.push({
-      type: 'slash', x: c.x, y: c.y - 6,
+      type: 'slash', x: c.x, y: c.y - 6, strike,
       ang: Math.random() * Math.PI * 2, dir: Math.random() < 0.5 ? -1 : 1,
       color, jobClass, life: 190, maxLife: 190,
     });
@@ -1412,7 +1429,12 @@ export class Game extends GameFields {
     attacker.swing = attacker.swingDur || 240;
     // Turn to face the foe so the sprite isn't swinging backwards.
     if (Math.abs(dx) > 2) { attacker.facing = { dx: Math.sign(dx), dy: 0 }; attacker.noteFacing?.(); }
-    if (attacker === this.player) attacker.swingAim = { target, facing: attacker.facing, faceX: attacker.faceX };
+    if (attacker === this.player) {
+      // A foe directly above or below gets the correct view even if we
+      // walked in sideways. Leave the movement direction alone.
+      const facing = Math.abs(dx) <= 2 && Math.abs(dy) > 2 ? { dx: 0, dy: Math.sign(dy) } : attacker.facing;
+      attacker.swingAim = { target, facing, faceX: attacker.faceX, elevation: attacker.lungeDY };
+    }
   }
 
   // Between two gathering rolls, a settled NPC's update does nothing.
@@ -1501,7 +1523,13 @@ export class Game extends GameFields {
     const c = this.story.camera(this.cine.update(this, dt), dt);   // a story scene leans toward its speaker
     this.camera.follow(c.x, c.y, 0.22, { width: this.world.width, height: this.world.height }, dt);
 
-    for (const e of this.effects) e.life -= adt;
+    for (const e of this.effects) {
+      // A close shot can be shorter than a single slow frame. Let the
+      // renderer schedule it before pruning. Without a renderer it still
+      // expires on the next update, just like the other transient effects.
+      if (e.life <= adt && e.life === e.maxLife && e.kind === 'bullet' && e.fromCaster && !e._launched) e.life = 1;
+      else e.life -= adt;
+    }
     keepLive(this.effects, MAX_EFFECTS, this._impacts.release);   // in place, and capped
     if (this.shakeT > 0) this.shakeT = Math.max(0, this.shakeT - dt);
     if (this._shakeHeld && !(this.player.strikeWait > 0)) { const h = this._shakeHeld; this._shakeHeld = null; this.addShake(h.mag, h.ms); }
@@ -1531,15 +1559,17 @@ export class Game extends GameFields {
     if (this.particles.length > (this.lowFx ? 80 : 300)) this._impacts.release(this.particles.shift());
   }
 
-  spawnHitSparks(entity, color, jobClass = this.jobClass) {
+  spawnHitSparks(entity, color, jobClass = this.jobClass, strike = null) {
     // _pushParticle would discard every spark while replaying. Avoid
     // allocating them and queuing a delayed impact in the paused renderer.
     if (this.backgroundProgress || this._instantSkill) return;
-    if (entity !== this.player) hitImpact(this, entity, color, jobClass);   // the weapon's own impact (render/combatfx.js)
+    if (entity !== this.player) hitImpact(this, entity, color, jobClass, strike);   // the weapon's own impact (render/combatfx.js)
     const c = entity.renderCenter();
     for (let i = 0; i < 7; i++) {
       const a = Math.random() * Math.PI * 2, s = 0.04 + Math.random() * 0.08;
-      this._pushParticle(this._impacts.spark(c.x, c.y - 6, Math.cos(a) * s, Math.sin(a) * s - 0.03, 0.0004, 380, 2 + Math.random() * 1.5, color, true));
+      const spark = this._impacts.spark(c.x, c.y - 6, Math.cos(a) * s, Math.sin(a) * s - 0.03, 0.0004, 380, 2 + Math.random() * 1.5, color, true);
+      spark.strike = strike;
+      this._pushParticle(spark);
     }
   }
 
@@ -2874,6 +2904,13 @@ export class Game extends GameFields {
     }
   }
 
+  /** One visual contact shared by the hand's slash or shot, number and
+   *  sparks. The renderer resolves it when the actual clip is known. */
+  _handStrike(target) {
+    if (this.skipPresentation || this._instantSkill || this.backgroundProgress) return null;
+    return { target, serial: this.player.attackSerial, hand: this._hand, shot: null };
+  }
+
   _resolvePlayerAttack(npc) {
     const action = this.player.action;
     if (action?.type === 'attack' && action.npc === npc) action.opened = true;
@@ -2890,7 +2927,8 @@ export class Game extends GameFields {
     const mods = this._offensiveMods(npc, 'melee');
     this._swingToward(this.player, npc, mods.ability?.id);
     const fancy = mods.spec || mods.ability;
-    this._slash(npc, fancy ? '#ffd24a' : '#eef2f6');
+    const strike = mods.off && this._handStrike(npc);
+    this._slash(npc, fancy ? '#ffd24a' : '#eef2f6', strike);
     this.bus.emit('sfx', `atk:${this.weaponType() || 'unarmed'}`);   // each weapon kind has its own swing sound
     const offMax = mods.ability && mods.off ? this._offHandMax(
       playerAttackVsNpc(this.skills, this.equipment, this.player.style, npc.def, 'off').max * pm.str, mods.off.dmgM) : 0;
@@ -2901,15 +2939,15 @@ export class Game extends GameFields {
       let dmg = activeStrikeDamage((mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost, mods);
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
-      this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax) });
-      if (dmg > 0) { this.spawnHitSparks(npc, (c.crit || fancy) ? '#ffd24a' : '#fff2b0'); for (const x of combatXp(this.player.style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult()); }
+      this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), strike });
+      if (dmg > 0) { this.spawnHitSparks(npc, (c.crit || fancy) ? '#ffd24a' : '#fff2b0', this.jobClass, strike); for (const x of combatXp(this.player.style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult()); }
       total += dmg;
     }
     const primaryRaw = raw;
     // Dual wielding: the off-hand weapon follows up with its own strike.
     if (mods.off && npc.hp > 0) {
       const max = playerAttackVsNpc(this.skills, this.equipment, this.player.style, npc.def, 'off').max * pm.str;
-      const r = this._offHandBlow(npc, max, mods, () => this._slash(npc, '#cfe8ff'));
+      const r = this._offHandBlow(npc, max, mods, (_, off) => this._slash(npc, '#cfe8ff', off));
       total += r.dmg; raw += r.raw;
     }
     this._hand = null;
@@ -2938,11 +2976,12 @@ export class Game extends GameFields {
     let dmg = rollHit(offMax);
     const raw = dmg;
     const c = this._critHit(dmg, mods.off.critCh); dmg = c.dmg;
-    fx(c.crit);
-    this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || dmg >= offMax) });
+    const strike = this._handStrike(npc);
+    fx(c.crit, strike);
+    this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || dmg >= offMax), strike });
     const ranged = this.combatMode() === 'ranged';
     if (dmg > 0) {
-      this.spawnHitSparks(npc, !ranged && c.crit ? '#ffd24a' : '#e6f2ff');
+      this.spawnHitSparks(npc, !ranged && c.crit ? '#ffd24a' : '#e6f2ff', this.jobClass, strike);
       for (const x of (ranged ? combatXpRanged : combatXp)(ranged ? this.player.rangedStyle : this.player.style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
     }
     // Area hits that follow (cleave, ricochet) stay with the main hand's crit chance.
@@ -3752,7 +3791,12 @@ export class Game extends GameFields {
     this._abAoeAt = ab?.smoke ? this.classField : spot;
     if (ab) this._aimSpot = null;
     this._sigAoe = signature?.aoe || 0;
-    noteAbility(this, ab || signature, npc, spot);
+    // Ordinary weapon Specials also replace the normal shot or swing effect.
+    // Keep the visual identity out of damage, and let an ability sharing the
+    // strike own the single cast and impact pair.
+    noteAbility(this, ab || signature || (spec && {
+      id: 'weapon_special', tier: 'special', name: spec.name, hits: spec.hits,
+    }), npc, spot);
     // A dual wielder's off-hand blow: its own weapon's damage stats and crit
     // chance, everything shared, but none of the special attack's or ability's boosts.
     let off = null;
@@ -4559,13 +4603,14 @@ export class Game extends GameFields {
       const offset = shots > 1 ? i % (spread > 1 ? spread : shots) - ((spread > 1 ? spread : shots) - 1) / 2 : 0;
       const appearance = professionShot ? { ability: mods.ability?.id, landed: dmg > 0, target: npc, travel: toolShot?.travel }
         : shot === 'arrow' && i === 0 ? { landed: dmg > 0 } : null;
-      const flight = this._projectile(npc, tint, shot, offset, shotCrit, appearance);
+      const strike = this._handStrike(npc);
+      const flight = this._projectile(npc, tint, shot, offset, shotCrit, appearance, strike);
       firstFlight ??= flight;
-      this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod });   // each arrow of a spread shows its own number
+      this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod, strike });   // each arrow of a spread shows its own number
       if (gun) Rounds.roundEffect(this, npc, dmg);   // incendiary, frost or shock rounds
       if (dmg > 0) {
         // Arrows and profession shots paint their own impact on arrival.
-        if (!professionShot && shot !== 'arrow') this.spawnHitSparks(npc, '#cfe0a0');
+        if (!professionShot && shot !== 'arrow') this.spawnHitSparks(npc, '#cfe0a0', this.jobClass, strike);
         for (const x of combatXpRanged(style, dmg)) this.skills.addXp(x.skill, x.xp * this.combatXpMult());
       }
       total += dmg;
@@ -4579,8 +4624,12 @@ export class Game extends GameFields {
     if (offWeapon && npc.hp > 0) {
       const oStr = offWeapon.noAmmo ? Rounds.gunShotStr(this.equipment, offWeapon) : arrowStr;
       const max = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, oStr, 'off', offWeapon.noAmmo ? 1 : arrowM).max * pr;
-      const r = this._offHandBlow(npc, max, mods, (crit) => this._projectile(npc, '#fff2b0', shot, 0.6, crit));
+      const r = this._offHandBlow(npc, max, mods, (crit, off) => this._projectile(npc, '#fff2b0', shot, 0.6, crit, null, off));
       total += r.dmg; offRaw = r.raw || 0;
+    } else if (offWeapon && !this._instantSkill) {
+      // A lethal opening shot leaves the other item in guard. There is
+      // no second projectile to accompany a second release.
+      this.player.swingAim.mainOnly = true;
     }
     this._hand = null;
     // Shurikens ricochet off the target into one more foe nearby (60% of the hit,
@@ -4692,15 +4741,16 @@ export class Game extends GameFields {
               : weapon === 'laser_pointer' ? 'laser_dot' : 'bolt';
     this._swingToward(this.player, npc, visualAbility);
     const colour = (c.crit || fancy) ? spell.critTint || spell.tint : spell.tint;
+    const strike = this._handStrike(npc);
     const flight = this._projectile(npc, colour, shot, 0, shot === 'bolt' ? !!(c.crit || fancy) : c.crit,
-      { el: spell.element, power: el.retribution ? ClassEl.wrathBonus(this) : 0, censer: weapon === 'censer', ability: visualAbility, landed: dmg > 0 });
+      { el: spell.element, power: el.retribution ? ClassEl.wrathBonus(this) : 0, censer: weapon === 'censer', ability: visualAbility, landed: dmg > 0 }, strike);
     this.bus.emit('sfx', `atk:${this.weaponType() || 'staff'}:${spell.element}`);
     // The number shows the element: gold where it bites, grey where it's resisted, else its own colour.
     const tint = mods.race === 'strong' ? '#f5b82e' : mods.race === 'weak' ? '#9aa3b2' : ELEMENTS[spell.element]?.splat;
     ClassEl.markFoe(this, npc, spell, true);
-    this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), tint });
+    this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), tint, strike });
     this.skills.addXp('magic', spell.xp * this.combatXpMult());
-    if (dmg > 0) { const m = this.combatXpMult(); this.spawnHitSparks(npc, spell.tint); for (const x of magicXp(dmg)) this.skills.addXp(x.skill, x.xp * m); }
+    if (dmg > 0) { const m = this.combatXpMult(); this.spawnHitSparks(npc, spell.tint, this.jobClass, strike); for (const x of magicXp(dmg)) this.skills.addXp(x.skill, x.xp * m); }
     // A skill's lifesteal (Soul Siphon, Dark Pact's bolt) heals a share of the
     // spell's hit, as it does for blows and arrows (spells used to skip this).
     if (mods.heal && dmg > 0 && this.player.alive) {
@@ -5018,7 +5068,7 @@ export class Game extends GameFields {
     return type === 'casting_rod' ? 'rod_hook' : 'bolt';
   }
 
-  _projectile(npc, color, kind = 'bolt', spread = 0, crit = false, extra = null) {
+  _projectile(npc, color, kind = 'bolt', spread = 0, crit = false, extra = null, strike = null) {
     if (this._instantSkill) return 0;
     const { origin, travel, ...appearance } = extra || {};
     const from = origin ?? this.player.renderCenter();
@@ -5056,10 +5106,12 @@ export class Game extends GameFields {
       ammo: kind === 'arrow' ? this._shotAmmo || null : null, crit,
       crossbow: kind === 'arrow' && this.weaponType() === 'crossbow',
       thrown,
-      ...(kind === 'marking_pen' ? { target: npc } : {}),
+      ...(!origin && (kind === 'bullet' || kind === 'shuriken' || kind === 'arrow' || kind === 'coin')
+        ? { target: npc, targetOffsetY: off * 0.6 } : {}),
       // Which gun fired a bullet: the Pistoler's rounds are tiny, the Sniper's a long tracer (renderer.js).
       gun: kind === 'bullet' ? this.weaponType() : null, ...appearance };
     if (kind === 'shuriken' && !origin && this.shadowCloneActive()) shot.shadowClone = this.stackBuffs.shadow_clone;
+    if (strike) strike.shot = shot;
     this.effects.push(shot);
     const skill = this._abHit;
     if (!origin && this._hand !== 'off' && skill?.skill && !skill.used && skill.target === npc) {

@@ -407,6 +407,90 @@ test('the off pistol turns separately to face the foe for its own shot', () => {
   }
 });
 
+function pairedGrip(id, clip, hand, u, mode = {}) {
+  const anim = sampleHeroClip(clip, u, mode);
+  const motion = heldMotion(id, { anim }, hand);
+  const shoulder = hand === 'off' ? -12.75 : 12.75;
+  return { ...motion, x: shoulder + Math.sin(motion.turn) * motion.length, y: Math.cos(motion.turn) * motion.length };
+}
+
+test('each bullet is released at its own painted flash, including a mirrored off-hand lead', () => {
+  for (const clip of ['pistols', 'pistols_b']) {
+    for (const [i, hand] of ['main', 'off'].entries()) {
+      const u = sampleHeroClip(clip, 0).hits[i];
+      const anim = sampleHeroClip(clip, u, { weapon: 'pistol', jobClass: 'pistoler' });
+      anim.attackSerial = 7;
+      const shotHands = { main: {}, off: {} };
+      shotHands[hand].want = 7;
+      const matrix = { a: -2, b: .25, c: .25, d: 2, e: 140, f: 60 };
+      const flashes = [];
+      let tip;
+      const ctx = new Proxy({
+        globalAlpha: 1, getTransform: () => matrix,
+        translate(x, y) { tip = [140 - 2 * x + .25 * y, 60 + .25 * x + 2 * y]; },
+        fill() { if (this.fillStyle === '#f7bd60') flashes.push(tip); },
+      }, { get: (target, key) => target[key] ?? (() => {}) });
+      drawEquippedArms(ctx, { anim, mascot: true, jobClass: 'pistoler', shotHands,
+        weaponId: 'iron_pistol', offhandWeaponId: 'aworthy_pistol' }, 12, -3, -12, -3);
+      assert.equal(shotHands[hand].serial, 7);
+      assert.equal(shotHands[i ? 'main' : 'off'].serial, undefined);
+      assert.equal(flashes.length, 1);
+      assert.ok(Math.hypot(flashes[0][0] - shotHands[hand].x, flashes[0][1] - shotHands[hand].y) < 1e-8);
+    }
+  }
+});
+
+test('either pistol can lead, with a clear release, individual kick and return to guard', () => {
+  for (const clip of ['pistols', 'pistols_b']) {
+    const hits = sampleHeroClip(clip, 0).hits;
+    for (const [i, hand] of ['main', 'off'].entries()) {
+      const at = (u, mode) => pairedGrip('bronze_pistol', clip, hand, u, mode);
+      const t = hits[i], kick = t + .06;
+      const fullKick = at(t).x - at(kick).x;
+      for (const mode of [{}, { calm: true }, { low: true }]) {
+        const release = at(t, mode), follow = at(kick, mode);
+        assert.ok(release.raised > .99 && release.recoil < .01, clip);
+        assert.ok(follow.recoil > .99 && follow.x < release.x && follow.angle < release.angle, hand);
+        assert.equal(at(hits[1 - i] + .06, mode).recoil, 0);
+        if (mode.calm || mode.low) assert.ok(release.x - follow.x < fullKick * .6);
+        assert.deepEqual(at(1, mode), at(0, mode));
+        if (hand === 'off') {
+          const near = pairedGrip('iron_pistol', clip, 'main', t, mode);
+          assert.ok(release.x > 0 && near.y - release.y > 8, 'the near item drops clear of the far release');
+        }
+      }
+    }
+  }
+});
+
+test('the far item turns over at the wrist without jumping its tip across the sprite', () => {
+  for (const [id, clip, tip] of [
+    ['iron_pistol', 'pistols', [.89, .31]],
+    ['fieldwork_aworthy_pistol_kit', 'pistols_b', [.92, .19]],
+    ['bronze_dagger', 'stab_dual', [.85, .15]],
+    ['bronze_scimitar', 'scim_dual_b', [.87, .15]],
+  ]) {
+    let previous, turns = 0;
+    for (let frame = 0; frame <= 400; frame++) {
+      const grip = pairedGrip(id, clip, 'off', frame / 400);
+      const [x, y] = heldArtPoint(id, grip.x, grip.y, grip.angle, ...tip, grip.facing);
+      assert.ok(Math.abs(grip.facing) >= .45, id);
+      if (previous && previous.facing * grip.facing < 0) {
+        assert.ok(Math.hypot(x - previous.x, y - previous.y) < 2.5, id);
+        turns++;
+      }
+      previous = { x, y, facing: grip.facing };
+    }
+    assert.equal(turns, 2, id);
+  }
+});
+
+test('the far pistol swings with the stride and settles when motion is reduced', () => {
+  const walk = (phase, calm) => heldMotion('iron_pistol', { gait: { phase, move: 1 }, calm }, 'off');
+  assert.notEqual(walk(.5).turn, walk(1.5).turn);
+  assert.deepEqual(walk(.5, true), walk(1.5, true));
+});
+
 test('a thrown item leaves the hand after its release and returns for the next throw', () => {
   const gear = { jobClass: 'ninja', hasWeapon: true, weaponType: 'ranged', weaponId: 'bronze_chakram', offhandWeaponId: null };
   for (const [u, visible] of [[0.2, true], [0.75, false], [0.96, true]]) {

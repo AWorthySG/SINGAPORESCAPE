@@ -132,7 +132,7 @@ export class ImpactPool {
     this.motes = [];
     this.release = fx => {
       if (fx instanceof Particle) {
-        if (fx._impactSpark) { if (this.sparks.length < 96) this.sparks.push(fx); }
+        if (fx._impactSpark) { fx.strike = null; if (this.sparks.length < 96) this.sparks.push(fx); }
         else if (this.motes.length < 128) this.motes.push(fx);
       } else if (fx.type === 'hitsplat' && !fx.gatherNotice && fx.entity) {
         const key = fx.secondary === 'periodic' ? '_periodicSplat' : fx.secondary ? '_splashSplat' : '_lastSplat';
@@ -141,7 +141,7 @@ export class ImpactPool {
         // "Weak!" is announced once per life. Keep that fact without
         // leaving this creature pointing at another creature's next label.
         if (fx.entity._weakTag === fx) fx.entity._weakTag = true;
-        fx.entity = fx.text = fx.tint = undefined;
+        fx.entity = fx.text = fx.tint = fx._strikes = undefined;
         if (this.labels.length < 36) this.labels.push(fx);
       }
     };
@@ -166,6 +166,8 @@ export class ImpactPool {
     // The renderer delays a hit until its weapon lands, and may animate a
     // second impact on a merged label. Neither clock survives recycling.
     fx._showAt = fx._life0 = fx.bumps = fx._bumpSeen = fx._bumpAt = undefined;
+    fx._strikes = null;
+    fx._heldDmg = fx._heldHits = 0;
     fx.instant = false;
     return fx;
   }
@@ -208,7 +210,7 @@ const CONFETTI_COLS = ['#F5B82E', '#FF8AA8', '#6FC3FF', '#7FD36A', '#B98CF0', '#
 
 function newSlot() {
   return { k: 0, x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 1, life: 0, max: 1, delay: 0, size: 1, a: 0, b: 0, sq: 1,
-    rot: 0, spin: 0, ex: 0, ey: 0, col: '#fff', add: false, fresh: false, txt: '' };
+    rot: 0, spin: 0, ex: 0, ey: 0, col: '#fff', add: false, fresh: false, strike: null, txt: '' };
 }
 // The slot fields that come to hold fractions. Each slot stores one in each
 // up front, so the pool has its final shape from the start: otherwise the
@@ -254,7 +256,7 @@ export class CombatFx {
       s = this.slots[best];
     }
     s.k = k; s.x = x; s.y = y; s.vx = 0; s.vy = 0; s.g = 0; s.drag = 1; s.life = life; s.max = life; s.delay = 0;
-    s.size = 1; s.a = 0; s.b = 0; s.sq = 1; s.rot = 0; s.spin = 0; s.ex = x; s.ey = y; s.col = col; s.add = false; s.fresh = false; s.txt = '';
+    s.size = 1; s.a = 0; s.b = 0; s.sq = 1; s.rot = 0; s.spin = 0; s.ex = x; s.ey = y; s.col = col; s.add = false; s.fresh = false; s.strike = null; s.txt = '';
     this._sp.push(s);
     return s;
   }
@@ -262,10 +264,13 @@ export class CombatFx {
   // Every slot one spawner hands out is noted, so the whole group can be
   // delayed together (a shot's flight) or held for the hero's swing.
   _begin() { this._sp.length = 0; }
-  _end(delay = 0, melee = false) {
+  _end(delay = 0, melee = false, strike = null) {
     for (const s of this._sp) {
       if (s.k === TRACER) continue;   // a tracer streaks out at once
-      s.delay += delay; s.fresh = melee;
+      // A hand marker includes its own shot's flight, if any.
+      if (!strike) s.delay += delay;
+      s.fresh = melee || !!strike;
+      s.strike = strike;
     }
     this._sp.length = 0;
   }
@@ -406,9 +411,9 @@ export class CombatFx {
           this._burst(SPARK, x, y, this._n(2), 0.16, 120, crit ? GOLD : '#ffe28a', { ang, spread: 2, add: true, size: 1 });
           break;
         }
-        // A rifle round (and any other gun): the tracer streaks muzzle to target at
-        // once; a heavy pop, sparks out the far side and a puff of smoke.
-        if (opts.from) {
+        // A scheduled shot already draws its own tracer from the held
+        // item. Standalone impacts still have a streak of their own.
+        if (opts.from && !opts.strike?.shot) {
           const t = this._take(TRACER, opts.from.x, opts.from.y - 4, 150, '#ffe28a');
           t.ex = x; t.ey = y;
         }
@@ -437,7 +442,7 @@ export class CombatFx {
     // next to that impact identifies the class without tinting the effect.
     if (accent && (kind === 'magic' || kind === 'coin')) this.ring(x, y, 5, 15, 200, accent, 1.7);
     // The pieces of this hit land together, after the shot's flight.
-    this._end(opts.delay || 0, !!opts.melee);
+    this._end(opts.delay || 0, !!opts.melee, opts.strike);
   }
 
   /** A spell's burst by element, and an enchanted glow behind it: the table
@@ -450,7 +455,7 @@ export class CombatFx {
     const big = !!opts.big;
     this._burst(STAR, x, y, this._n(big ? 6 : 4), big ? 0.13 : 0.1, 560, opts.colour ?? GOLD, { up: -0.04, g: 0.0002, spin: 0.02, size: big ? 8 : 6.5 });
     this.ring(x, y, 4, big ? 24 : 16, 200, '#ffffff', 3);
-    this._end(opts.delay || 0, !!opts.melee);
+    this._end(opts.delay || 0, !!opts.melee, opts.strike);
   }
 
   /** A monster coming back: a flat ring of dust spreading from its feet, a few
@@ -548,12 +553,16 @@ export class CombatFx {
 
   /** Impacts of a melee blow wait for the hero's weapon to land (the game deals
    *  the blow as the swing starts): the renderer passes how long until then. */
-  armFresh(delayMs) {
+  armFresh(delayMs, handDelay = null, elapsed = 0) {
     for (let i = 0; i < this.live; i++) {
       const s = this.slots[i];
       if (!s.fresh) continue;
       s.fresh = false;
-      if (delayMs > 0) s.delay += delayMs;
+      const wait = s.strike && handDelay ? handDelay(s.strike) : delayMs;
+      s.strike = null;
+      // The imminent update consumes the time *before* this sample.
+      // A newly scheduled contact starts counting down from this sample.
+      if (wait > 0) s.delay += wait + elapsed;
     }
   }
 
@@ -573,6 +582,7 @@ export class CombatFx {
       s.life -= step;
       if (s.life <= 0) {
         // Swap the last live slot into this place.
+        s.strike = null;
         const last = this.slots[--this.live];
         this.slots[this.live] = s; this.slots[i] = last;
         continue;
@@ -587,6 +597,7 @@ export class CombatFx {
   }
 
   clear() {
+    for (let i = 0; i < this.live; i++) this.slots[i].strike = null;
     this.live = 0; this.pulseT = 0;
     this._lifeLevels.clear(); this._ribbon = null;
   }
@@ -991,7 +1002,7 @@ export function blowAt(game, npc, kind) {
 
 /** The impact for a blow the player (or their side) landed on `npc`.
  *  `color`: the sparks' colour, which tells a spell's element and a crit. */
-export function hitImpact(game, npc, color, jobClass = game.jobClass) {
+export function hitImpact(game, npc, color, jobClass = game.jobClass, strike = null) {
   if (game._instantSkill || game.skipPresentation) return;
   const fx = game.cfx;
   if (!fx || !npc?.renderCenter) return;
@@ -1000,7 +1011,7 @@ export function hitImpact(game, npc, color, jobClass = game.jobClass) {
   const b = blowAt(game, npc, kind);
   // A melee thrust has no flight time; its puncture lands on contact.
   if (b.melee) b.delay = 0;
-  fx.impact(kind, b.x, b.y, { from: b.from, delay: b.delay, melee: b.melee, crit: color === GOLD, element: attackElement(game, color, kind),
+  fx.impact(kind, b.x, b.y, { from: b.from, delay: b.delay, melee: b.melee, strike, crit: color === GOLD, element: attackElement(game, color, kind),
     gun: kind === 'bullet' ? game.weaponType?.() : null, jobClass });
 }
 
@@ -1039,7 +1050,7 @@ export function hitsplatFx(game, entity, dmg, opts = {}) {
     const mode = game.combatMode?.();
     const kind = impactKind(game.weaponType?.(), mode);
     const b = blowAt(game, entity, kind);
-    fx.critStars(b.x, b.y - 6, { big: big || game._pendingCrit >= 4, delay: b.melee ? 0 : b.delay, melee: b.melee,
+    fx.critStars(b.x, b.y - 6, { big: big || game._pendingCrit >= 4, delay: b.melee ? 0 : b.delay, melee: b.melee, strike: opts.strike,
       colour: mode === 'ranged' ? '#e6f2ff' : GOLD });
   }
   if ((big || (opts.crit && game._pendingCrit >= 4)) && !game.reduceMotion) fx.pulse('big', big ? 0.9 : 0.6);

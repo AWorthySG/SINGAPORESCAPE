@@ -2910,7 +2910,7 @@ function heroTurn(opts, rear, workMix, working) {
   const { anim } = opts;
   // A work pose already in progress and tethered props need their front hand now.
   const frontNow = working && (workMix >= 0.99 || anim?.fish || anim?.kite);
-  return heroView(opts.gait ? opts.entity : null, rear, opts.time || 0, opts.calm || anim?.calm || frontNow);
+  return heroView(opts.gait ? opts.entity : null, rear, opts.time || 0, opts.calm || anim?.calm || frontNow, anim?.turnMs);
 }
 
 function heroMascotView(opts) {

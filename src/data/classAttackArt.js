@@ -85,14 +85,29 @@ const SHARED_MOTIF = {
 // The opening strike of a buff is painted at the *target*. Reserve the
 // protection, drink, heal or disguise for the player who actually gains it.
 const STRIKE_IMPACT = {
-  shadow_step: 'daggers', vanish: 'slash', battle_focus: 'slash', grog: 'wave',
+  battle_cry: 'slash', focus: 'arrows', mana_flow: 'bolt', tempo: 'whip',
+  shadow_step: 'daggers', vanish: 'slash', battle_focus: 'slash', sea_legs: 'cuts', grog: 'wave',
   holy_aura: 'mace', lay_on_hands: 'sun', shield_wall: 'sword', berserk_rage: 'axe',
   iron_skin: 'hammer', crowd_roar: 'slash', victory_rush: 'sword', phalanx_stance: 'spear',
-  adrenaline_rush: 'claws', bushido: 'iaijutsu', meditate: 'petal', hold_the_line: 'halberd',
+  adrenaline_rush: 'claws', feral_instinct: 'cuts', bushido: 'iaijutsu', meditate: 'petal', hold_the_line: 'halberd',
   inner_focus: 'fists', hire_bodyguards: 'coins', pay_off: 'coins', eagle_eye: 'arrows',
-  disengage: 'arrows', dive_roll: 'rounds', hold_breath: 'rail', ghillie: 'sight',
-  arcane_power: 'bolt', dark_pact: 'drain', uplift: 'sun', rekindle: 'flame', burning_oath: 'censer',
-  wok_lid: 'spatula', steady_footing: 'hook', wet_weather_gear: 'parcel', study_break: 'book',
+  disengage: 'arrows', fan_the_hammer: 'salvo', dive_roll: 'rounds', hold_breath: 'rail', ghillie: 'sight',
+  smoke_bomb: 'shuriken', sorcerer_technique: 'drain',
+  arcane_power: 'bolt', dark_pact: 'drain', uplift: 'sun', rekindle: 'pillar', burning_oath: 'censer',
+  wok_lid: 'spatula', steady_footing: 'hook', double_lining: 'needle', wet_weather_gear: 'parcel', study_break: 'book',
+  patrol_guard: 'baton', field_dressing: 'rounds', take_shelter: 'umbrellaJab', protective_gear: 'jet',
+  nurse_first_aid: 'pulse', safety_check: 'wrench', brake_check: 'wheel', cape_flick: 'shears',
+  fresh_arrangement: 'thorn', field_gloves: 'net', sponsored_content: 'flash', diversify: 'coins',
+  viewing_by_appointment: 'key', out_of_office: 'envelope', pivot: 'bolt', protein_shake: 'kettlebell',
+  kopitiam_barista_c: 'pour', mrt_controller_c: 'train', wedding_emcee_c: 'soundwave',
+  carpark_attendant_c: 'ticket', event_photographer_c: 'flash', bubble_tea_barista_c: 'pearls', karaoke_host_c: 'soundwave',
+  // The alternate utility shares its class's palette but has its own hit.
+  hawker_technique: 'wok', fisher_technique: 'ice', tailor_technique: 'needle', delivery_rider_technique: 'parcel',
+  ns_regular_technique: 'rail', unemployed_technique: 'umbrellaJab', staff_nurse_technique: 'pulse',
+  estate_technician_technique: 'gear', florist_technique: 'thorn', social_influencer_technique: 'flash',
+  financial_advisor_technique: 'coins', middle_manager_technique: 'links', startup_founder_technique: 'bolt',
+  personal_trainer_technique: 'barbell', kopitiam_barista_technique: 'pour', queue_marshal_technique: 'clamp',
+  durian_seller_technique: 'durian', karung_guni_technique: 'gear', event_photographer_technique: 'aperture',
 };
 
 const WEAPON_MOTIF = {
@@ -108,14 +123,17 @@ const WEAPON_MOTIF = {
 const WEAPON_DETAIL = {
   crossbow: {
     arrows: 'quarrel', arrowRain: 'quarrels', rail: 'quarrel', rounds: 'quarrels',
-    bobber: 'quarrel', hook: 'quarrel', fish: 'ripple', jet: 'quarrel',
+    bobber: 'quarrel', hook: 'quarrel', fish: 'ripple', jet: 'quarrel', net: 'quarrel',
   },
-  chakram: { rounds: 'chakram', rail: 'chakram', shuriken: 'chakram', net: 'chakram', camera: 'aperture' },
+  chakram: { rounds: 'chakram', salvo: 'chakram', rail: 'chakram', shuriken: 'chakram', net: 'chakram', camera: 'aperture' },
   orb: { censer: 'orb' },
   fan: { whip: 'fan' },
   kerambit: { claws: 'hooks', shears: 'hooks', daggers: 'hooks' },
-  parang: { axe: 'slash', sword: 'slash', iaijutsu: 'slash', umbrella: 'slash' },
-  toya: { axe: 'staff', halberd: 'staff', mace: 'staff', hammer: 'staff', spear: 'staff', sword: 'staff', baton: 'staff', wrench: 'staff', wheel: 'staff' },
+  parang: { axe: 'slash', sword: 'slash', iaijutsu: 'slash', umbrella: 'slash', umbrellaJab: 'slash', spatula: 'slash' },
+  toya: {
+    axe: 'staff', halberd: 'staff', mace: 'staff', hammer: 'staff', spear: 'staff', sword: 'staff',
+    baton: 'staff', wrench: 'staff', wheel: 'staff', kettlebell: 'staff', barbell: 'staff',
+  },
 };
 
 /** Resolve one skill around its caster or its target. */
@@ -124,10 +142,13 @@ export function classAttackArt(classId, skill = null, stage = null, weapon = nul
   if (!skill) return art;
   const { color, bright } = art;
   if (skill.id === 'second_wind') return { motif: 'mend', color: '#58bf96', bright: '#ddfff0' };
-  const special = skill.key == null && (skill.id == null || skill.tier === 'special');
-  const impact = stage === 'hit' && skill.strike && STRIKE_IMPACT[skill.id];
+  const special = skill.key == null && (skill.id == null || skill.id === 'weapon_special' || skill.tier === 'special');
+  // A future support skill with damage must never put its own heal or
+  // defensive emblem on an enemy, even before it gets an authored impact.
+  const impact = stage === 'hit' && skill.strike && (STRIKE_IMPACT[skill.id] || WEAPON_MOTIF[weapon] || art.motif);
   const authored = impact || SHARED_MOTIF[skill.id] || (skill.alternate ? art.alternate : art[skill.key]);
-  const motif = authored || (special ? WEAPON_MOTIF[weapon] : null) || art.motif;
+  const volley = special && skill.hits > 1 && (weapon === 'shortbow' || weapon === 'longbow');
+  const motif = authored || (volley ? 'arrowRain' : special && WEAPON_MOTIF[weapon]) || art.motif;
   if (stage === 'support') return { motif: motif === 'draw' && weapon === 'crossbow' ? 'quarrel' : motif, color, bright };
   // A caught blade opens at the foe. During the guard it rests across its caster.
   if (motif === 'scabbard' && stage === 'hit') return { motif: 'iaijutsu', color, bright };

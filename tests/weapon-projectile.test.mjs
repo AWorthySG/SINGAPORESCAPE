@@ -10,7 +10,8 @@ import { censerBolt, trackCenserShot } from '../src/render/censerSwing.js';
 import { drawRodHook, isSpellShot } from '../src/render/fxdepth.js';
 import { heroAnimFrame, projectileRelease, strikeClock } from '../src/render/heroanim.js';
 import { releasedItem } from '../src/render/heldWeapons.js';
-import { Renderer } from '../src/render/renderer.js';
+import { Renderer, releaseHeroShots } from '../src/render/renderer.js';
+import { heroView } from '../src/render/motionkit.js';
 import { drawProfessionShot } from '../src/render/professionShots.js';
 
 function paintArrow(shot, life = shot.life, { calm = true, ...quality } = {}) {
@@ -265,6 +266,59 @@ test('alternating dual shots keep their hand order even at identical sampled swi
   assert.ok(projectileRelease(game, off).time < projectileRelease(game, main).time);
   assert.equal(projectileRelease(game, main).serial, frame.attackSerial);
   assert.equal(projectileRelease(game, { type: 'projectile', kind: 'bullet' }), null, 'untagged shots are unaffected');
+});
+
+test('a volley keeps the firing hand, projection row and fan after the actor and camera move', () => {
+  const view = Object.create(Renderer.prototype);
+  const target = { alive: true, hp: 10, renderCenter: () => ({ x: 200, y: 88 }) };
+  const shot = (hand, offset) => ({ type: 'projectile', kind: 'bullet', fromCaster: true, shotHand: hand,
+    _launchSerial: 7, target, targetOffsetY: offset, x: 45, y: 25, ex: 180, ey: 75, life: 100, maxLife: 100 });
+  const shots = [shot('off', 2), shot('main', -2), shot('main', 0)];
+  for (const s of shots) view._queueShotHand(s);
+  const hands = view._shotHands;
+  const matrix = { a: 2, d: 3, e: 12, f: 16 };
+  Object.assign(hands.main, { x: 92, y: 61, serial: 7 });
+  Object.assign(hands.off, { x: 62, y: 70, serial: 7 });
+  releaseHeroShots(hands, matrix, 30, 10, 55);
+  assert.deepEqual(shots.map(s => [s.x, s.y, s.ex, s.ey]), [
+    [55, 28, 200, 82], [70, 25, 200, 78], [70, 25, 200, 80],
+  ]);
+  for (const s of shots) {
+    assert.equal(view._fxRow(s, 10, {}), 45);
+    s.life = 0;
+    assert.equal(view._fxRow(s, 10, {}), 90);
+  }
+  hands.off.x += 40;
+  target.renderCenter = () => ({ x: 290, y: 100 });
+  releaseHeroShots(hands, matrix, 5, 12, 63);
+  assert.deepEqual([shots[0].x, shots[0].ex], [55, 200]);
+  const late = shot('off', 0);
+  late._launchSerial = 6;
+  view._queueShotHand(late);
+  releaseHeroShots(hands, matrix, 5, 12, 63);
+  assert.deepEqual([late.x, late.y], [45, 25], 'a different swing cannot donate its pose');
+});
+
+test('the fast first shot clears a turn to a target directly north or south', () => {
+  const game = new Game();
+  game.jobClass = 'pistoler';
+  game.attackInterval = () => .25;
+  game.equipment.set('weapon', 'iron_pistol');
+  game.equipment.set('shield', 'iron_pistol');
+  const p = game.player, c = p.renderCenter();
+  const initial = p.facing;
+  heroView(p, false, 0);
+  for (const [start, dy] of [[100, -1], [600, 1]]) {
+    game._swingToward(p, { renderCenter: () => ({ x: c.x, y: c.y + dy * 75 }) });
+    const f = heroAnimFrame(game, start);
+    assert.equal(f.look.facing.dy, dy);
+    assert.equal(f.look.elevation, dy);
+    assert.equal(p.facing, initial);
+    heroView(p, dy < 0, start, false, f.turnMs);
+    const contact = heroView(p, dy < 0, start + Math.min(...f.hits) * p.swingDur, false, f.turnMs);
+    assert.equal(contact.width, 1);
+    assert.equal(contact.rear, dy < 0);
+  }
 });
 
 test('a close dual strike uses the same slowed clock for the off-hand marker and pose', () => {
