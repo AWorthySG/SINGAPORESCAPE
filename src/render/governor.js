@@ -40,6 +40,38 @@ const SCALES = [1, 0.85, 0.7, 0.6];
 const RECOVERY_FRAME_MS = 34;
 const HOLD = { trim: TRIM_ON_HOLD, untrim: TRIM_OFF_HOLD, down: SCALE_DOWN_HOLD, up: SCALE_UP_HOLD };
 
+/**
+ * A long frame is set aside as a one-off hitch (a picture arriving, a bake, a
+ * garbage collection) only when the frames before it were quick. On a device
+ * that is slow on every frame the long frames are the evidence, so they count:
+ * once half of the last few frames ran slower than half the limit, a frame
+ * over it is no longer a hitch. (Throwing every frame over 250 ms away left a
+ * phone that slow at full detail for good.) A gap of STALL_MS or more is never
+ * play, however many come (a hidden tab, a suspended page): it starts afresh.
+ * The pacing, the governor and the depth guard each keep one, with their own
+ * limits.
+ */
+export const STALL_MS = 2000;
+export class HitchFilter {
+  constructor(limit, size = 8) {
+    this.limit = limit;
+    this.size = size;
+    this.recent = [];
+    this.next = 0;
+  }
+  reset() { this.recent.length = 0; this.next = 0; }
+  /** Note a frame `ms` long; true when it is a one-off hitch to leave out. */
+  hitch(ms) {
+    if (ms >= STALL_MS) { this.reset(); return true; }
+    let slow = 0;
+    for (const r of this.recent) if (r > this.limit / 2) slow++;
+    if (this.recent.length < this.size) this.recent.push(ms);
+    else this.recent[this.next] = ms;
+    this.next = (this.next + 1) % this.size;
+    return ms > this.limit && slow * 2 < this.size;
+  }
+}
+
 export class FxGovernor {
   constructor() {
     this.trim = false;
@@ -47,10 +79,22 @@ export class FxGovernor {
     this._step = 0;
     this._lastUpscale = -Infinity;
     this._retryAt = -Infinity;
+    this._scaleLocked = false;
+    this._hitches = new HitchFilter(250);
     this.pause();
   }
 
   get scale() { return SCALES[this._step]; }
+
+  /** Automatic graphics keeps full resolution until its own steps have made
+   *  the view flat and lean (phonePerformance.js autoLean); only then may this
+   *  scale drop below it. Other profiles never lock it. */
+  lockScale(locked) {
+    if (locked === this._scaleLocked) return;
+    this._scaleLocked = locked;
+    if (locked) this._step = 0;
+    this._pending = null;
+  }
 
   /** Start an angled view with lighter decoration. Restore detail only from
    *  timing measured while this view is active. Keep the current resolution. */
@@ -65,6 +109,11 @@ export class FxGovernor {
 
   /** Drop timing evidence after a long gap, keeping the current quality. */
   pause() {
+    this._hitches.reset();
+    this._forget();
+  }
+
+  _forget() {
     this.avg = 0;       // rolling average work per frame (ms)
     this.frameAvg = 0;  // rolling average presentation interval (ms)
     this._pending = null;
@@ -73,10 +122,17 @@ export class FxGovernor {
 
   /** Note one frame at time `t` (ms); returns whether to trim. */
   frame(workMs, t, frameMs = 0) {
-    if (!(workMs >= 0) || !(frameMs >= 0) || workMs > 250 || frameMs > 250) {
+    if (!(workMs >= 0) || !(frameMs >= 0)) {
       this.pause();
       return this.trim;
     }
+    // A hitch among quick frames says nothing about the device. Long frames
+    // that keep coming do: they count, each capped so one stall can't swing it.
+    if (this._hitches.hitch(Math.max(workMs, frameMs))) {
+      this._forget();
+      return this.trim;
+    }
+    workMs = Math.min(250, workMs);
     this.avg = this.avg ? this.avg * 0.95 + workMs * 0.05 : workMs;
     if (frameMs) {
       // Cap a single hitch's contribution so its tail can't make the quality drop.
@@ -87,7 +143,7 @@ export class FxGovernor {
     let action = null;
     if (!this.trim) {
       if (this.avg > TRIM_ON_MS || slowFrames(this.frameAvg)) action = 'trim';
-    } else if (this._step < SCALES.length - 1 && shouldScaleDown(this.frameAvg, this.trim)) {
+    } else if (!this._scaleLocked && this._step < SCALES.length - 1 && shouldScaleDown(this.frameAvg, this.trim)) {
       action = 'down';
     } else if (quiet) {
       // Recover sprite sharpness before bringing the extra effects back.

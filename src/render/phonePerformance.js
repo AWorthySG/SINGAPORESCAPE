@@ -1,3 +1,6 @@
+import { firstLaunchStep } from './autoStart.js';
+import { HitchFilter } from './governor.js';
+
 // Device-local preferences. Preserve the original three preset keys on upgrade.
 export const GRAPHICS_KEY = 'singaporescape:gfx';
 export const GRAPHICS_PRESETS = {
@@ -19,7 +22,7 @@ export function initialGraphics(touch, key = GRAPHICS_KEY, desktop = false) {
 }
 
 export const PROFILE_HELP = {
-  automatic: 'Learns from active play on this device. Lightens scenery first, then resolution, and can settle at 30 FPS. Restores detail as frames improve.',
+  automatic: 'Learns from active play on this device. Lightens scenery first, then flattens the view and simplifies lighting, then lowers resolution, and can settle at 30 FPS. Restores detail as frames improve.',
   ultra: 'Sharpest artwork and full effects at native refresh. Uses the most power.',
   high: 'Full effects with a 60 FPS target.',
   balanced: 'Keeps depth and nearby animations, with lighter scenery and a 60 FPS target.',
@@ -36,8 +39,27 @@ export function applyGraphics(game, preset) {
   game.batteryFrameRate = !!game.manualBatteryLimit || preset === 'battery';
   const memory = performanceMemory(game);
   game.autoRenderStep = memory?.start || 0;
-  game.autoResolution = game.autoRenderStep === 2 ? .9 : 1;
+  game.autoResolution = 1;
   game.performanceDepth = preset === 'performance' || game.autoRenderStep > 0;
+}
+
+/**
+ * Automatic's steps, cheapest last. Each is tried before the next:
+ *   0  full detail: the tilted depth view, the light pass, WebGL sprite and
+ *      spark batches, up to 1.5 canvas pixels per CSS pixel;
+ *   1  lighter scenery (performanceDepth and the trimmed extras);
+ *   2  flat and lean, as Low draws: no tilt (so no ground-effects layer to
+ *      upload each frame), the plain day and night wash for the light pass,
+ *      sprites and sparks straight onto the canvas, at most 1 canvas pixel per
+ *      CSS pixel. Only then does resolution go below that: 90%, then 80%
+ *      (autoResolution), and the governor's own scale (governor.js lockScale);
+ *   3  30 FPS.
+ * The old order kept the tilt, the light pass and the batches while the
+ * resolution fell to 0.9 CSS px, blurrier than Low and slower than it.
+ * Low, High and the other profiles never take these steps.
+ */
+export function autoLean(game) {
+  return game?.graphicsProfile === 'automatic' && game.autoRenderStep >= 2;
 }
 
 const SECOND = 1000;
@@ -51,8 +73,11 @@ const LEARNING_KEY = 'singaporescape:performance-v1:';
 const MAX_AGE = 14 * 86400000;
 
 // Only two small hints stay on this browser. Never carry a reduced frame
-// rate or the lowest resolution into a new session. A hot boss fight can
-// influence effects in the next fight, but not ordinary exploration.
+// rate or a resolution under 1x into a new session. A hot boss fight can
+// influence effects in the next fight, but not ordinary exploration. Until a
+// device has learned, it starts where its hints and a short benchmark say a
+// device like it settles (autoStart.js); a slow one no longer starts at full
+// detail.
 function performanceMemory(game) {
   const display = game.desktopDisplay;
   if (game.graphicsProfile !== 'automatic' || !game.deviceProfile || game.batteryFrameRate ||
@@ -73,6 +98,19 @@ function performanceMemory(game) {
       memory.observed = true;
     }
   } catch { /* Private browsing can restrict storage. */ }
+  if (!memory.observed) {
+    memory.start = firstLaunchStep((start) => {
+      // The benchmark answers a moment after launch: start lower if it says
+      // so, unless play has already taught this device something.
+      if (game.performanceMemory !== memory || memory.observed || start <= memory.start) return;
+      memory.start = start;
+      if (game.graphicsProfile === 'automatic' && game.autoRenderStep < start) {
+        game.autoRenderStep = start;
+        game.autoResolution = 1;
+        game.performanceDepth = true;
+      }
+    });
+  }
   game.performanceMemory = memory;
   return memory;
 }
@@ -95,11 +133,22 @@ function learn(memory, combat, step, strained, spare) {
   catch { /* Keep the hints for this visit. */ }
 }
 
+// Learning stops while the device runs hot (heatLevel): a phone warming up
+// late in a long session shouldn't teach the next launch to start low. A
+// device slow from its first minute isn't warm, though, so its windows count
+// for COLD_MS of play, and it remembers where it settled.
+const COLD_MS = 120000;
+
 // A short run of missed frames matters more to a thumb on the joystick than
 // average script time. Start with lighter scenery. Reduce effects first, then
-// pixels, then settle at 30. Require several clear windows before trying 60.
+// go flat and lean, then pixels, then settle at 30. Require several clear
+// windows before trying 60.
 export class PhonePacing {
-  constructor() { this.reset(); }
+  constructor() {
+    this.played = 0;   // ms of play sampled this visit (kept across resets)
+    this.hitchFilter = new HitchFilter(250);
+    this.reset();
+  }
   reset() {
     this.next = 0;
     this.period = 0;
@@ -110,6 +159,7 @@ export class PhonePacing {
     this.pressure = 0;
     this.lastRecovery = this.lastFight = -Infinity;
     this.load = this.cool = 0;
+    this.hitchFilter.reset();
     this.clearSamples();
   }
   // The presentation clock stops while away. Age the guard on a failed
@@ -201,7 +251,10 @@ export class PhonePacing {
     // background. Maximum Smoothness can still draw at full rate while idle.
     const idle = player && !combat && !recentInput && !player.isMoving && !player.stick &&
       !player.path?.length && !player.action;
-    if (game.graphicsProfile !== 'automatic' || !(elapsed > 0) || elapsed > 250 || idle ||
+    // A frame over 250 ms among quick ones is a hitch. Ones that keep coming
+    // are a slow device, and count (governor.js HitchFilter).
+    const hitch = elapsed > 0 && this.hitchFilter.hitch(elapsed);
+    if (game.graphicsProfile !== 'automatic' || !(elapsed > 0) || hitch || idle ||
         game.ui?.modal || game.story?.scene || game.cine?.intro || game.photoMode) {
       this.clearSamples();
       this.good = this.pressure = 0;
@@ -219,6 +272,7 @@ export class PhonePacing {
       this.combatFrames++;
     }
     if (recentInput || player?.stick) this.inputFrames++;
+    this.played += elapsed;
     const step = game.autoRenderStep;
     const capped = game.batteryFrameRate || step === 3 || game.worldFrameTarget === 30;
     this.span += elapsed;
@@ -257,14 +311,15 @@ export class PhonePacing {
     // At a browser-imposed 30 Hz, avoid degrading a fast, stable scene.
     if (externallyCapped) return;
     // Discard temporary device pressure from the persistent startup hints.
-    if (!game.heatLevel) learn(performanceMemory(game), fighting, step, strained, spare);
+    if (!game.heatLevel || this.played < COLD_MS) learn(performanceMemory(game), fighting, step, strained, spare);
     if ((strained || step < game.heatLevel) && step < (fixedRate ? 2 : 3)) {
-      // Spend two windows on smaller resolution changes before dropping
-      // to 30 FPS. The HUD remains at CSS resolution throughout.
-      if (step === 2 && game.autoResolution === .9) game.autoResolution = .8;
+      // Go flat and lean first (autoLean), then spend two windows on smaller
+      // resolution changes before dropping to 30 FPS. The HUD remains at CSS
+      // resolution throughout.
+      if (step === 2 && game.autoResolution > .8) game.autoResolution = game.autoResolution > .9 ? .9 : .8;
       else {
         game.autoRenderStep++;
-        if (step === 1) game.autoResolution = .9;
+        if (step === 1) game.autoResolution = 1;
       }
       this.pressure = 0;
       // If a detail increase immediately caused trouble, avoid continually
@@ -273,7 +328,7 @@ export class PhonePacing {
       this.retry = time + (this.failedRecovery ? FAILED_RETRY_MS : step === 2 ? 25000 : 10000);
     } else if (step > game.heatLevel && time >= this.retry &&
         this.good >= (this.resumeProbe === 'watching' ? RESUME_WINDOWS : RECOVERY_WINDOWS)) {
-      if (step === 2 && game.autoResolution === .8) game.autoResolution = .9;
+      if (step === 2 && game.autoResolution < 1) game.autoResolution = game.autoResolution < .9 ? .9 : 1;
       else {
         game.autoRenderStep--;
         if (step === 2) game.autoResolution = 1;
