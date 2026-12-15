@@ -4,10 +4,11 @@ import { RARITY } from '../game/loot.js';
 import { spawnElement } from './elementfx.js';
 import { fxImage } from './fxart.js';
 import { ArtCache } from './artCache.js';
-import { applyRow } from './projection.js';
+import { rowMatrix, setFrame, ctxMatrix } from './projection.js';
 import { worldCreatureScale, creatureFoot } from './creatureanim.js';
 import { drawScreenPic } from './ambience.js';
 import { fxFade, fxGlow, fxRing } from './fxdepth.js';
+import { textStamp, drawStamp, stampRes, STAMP_LOOKS } from './namepill.js';
 
 // Combat "feel" effects: an impact for each kind of weapon (slash arcs, blunt
 // rings and dust, arrow punctures, bullet tracers, elemental spell bursts, a
@@ -585,6 +586,16 @@ export class CombatFx {
     if (!this.live) return;
     const overlap = crowded && this.live > 24 ? (this._overlap ||= new Map()) : null;
     overlap?.clear();
+    // The canvas parses every string it is given (a blend mode, a colour, a
+    // line cap) even when it is the one already set, and a fight sets them for
+    // each of a few hundred pieces a frame. Remember what this pass last set
+    // and only change what differs. Pieces drawn inside a save and restore set
+    // their own state directly: the restore puts back what is remembered here.
+    let comp = '', stroke = '', fill = '', cap = '', join = '', rowY = NaN;
+    // The canvas's transform where the current piece stands (its row's when
+    // tilted). Stars and crescents set theirs from it in one call and put it
+    // back, rather than a save, translate, rotate and restore each.
+    let frame = pj ? null : ctxMatrix(ctx, this._frame ||= {});
     for (let i = 0; i < this.live; i++) {
       const s = this.slots[i];
       if (s.delay > 0 || s.fresh) continue;
@@ -596,10 +607,21 @@ export class CombatFx {
         if (count >= (s.k === GLOW || s.k === CLOUD ? 1 : 3)) continue;
         overlap.set(key, count + 1);
       }
-      if (pj) applyRow(ctx, pj, s.y - oy);   // the depth view: at its row (the caller puts it back)
+      // The depth view: at its row (the caller puts it back). The pieces of
+      // one ring, glow or crescent share a row, so it is set once for them.
+      if (pj && s.y !== rowY) {
+        frame = rowMatrix(pj, s.y - oy, this._frame ||= {});
+        ctx.setTransform(frame.a, frame.b, frame.c, frame.d, frame.e, frame.f);
+        rowY = s.y;
+      }
       const t = 1 - s.life / s.max, fade = 1 - t;
       const x = s.x - ox, y = s.y - oy;
-      ctx.globalCompositeOperation = s.add ? 'lighter' : 'source-over';
+      // A ring and a glow pick their own blend (fxdepth.js); the rest draw
+      // added light ('lighter') or paint over ('source-over').
+      if (s.k !== RING && s.k !== GLOW) {
+        const want = s.add || s.k === TRACER || s.k === RAY || s.k === TWINKLE ? 'lighter' : 'source-over';
+        if (comp !== want) ctx.globalCompositeOperation = comp = want;
+      }
       switch (s.k) {
         case RING: {
           const r = s.a + (s.b - s.a) * (1 - fade * fade);
@@ -608,16 +630,20 @@ export class CombatFx {
           break;
         }
         case SPARK: {
-          ctx.globalAlpha = fade; ctx.strokeStyle = s.col; ctx.lineWidth = s.size; ctx.lineCap = 'round';
+          ctx.globalAlpha = fade; ctx.lineWidth = s.size;
+          if (stroke !== s.col) ctx.strokeStyle = stroke = s.col;
+          if (cap !== 'round') ctx.lineCap = cap = 'round';
           ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - s.vx * 28, y - s.vy * 28); ctx.stroke();
           if (detail && s.size > 1.35) {
-            ctx.globalAlpha = fade * 0.65; ctx.strokeStyle = '#fff7db'; ctx.lineWidth = s.size * 0.45;
+            ctx.globalAlpha = fade * 0.65; ctx.lineWidth = s.size * 0.45;
+            if (stroke !== '#fff7db') ctx.strokeStyle = stroke = '#fff7db';
             ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - s.vx * 11, y - s.vy * 11); ctx.stroke();
           }
           break;
         }
         case DOT: {
-          ctx.globalAlpha = fade; ctx.fillStyle = s.col;
+          ctx.globalAlpha = fade;
+          if (fill !== s.col) ctx.fillStyle = fill = s.col;
           ctx.beginPath(); ctx.arc(x, y, s.size * (0.5 + 0.5 * fade), 0, 6.2832); ctx.fill();
           break;
         }
@@ -639,62 +665,71 @@ export class CombatFx {
           // widens, turns and thins away. Ink under the near half, white along it.
           const age = s.max - s.life, R = s.size * (0.35 + 0.65 * (1 - fade * fade));
           const a0 = s.rot + s.ex * age * (calm ? 0.3 : 1);
-          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          if (cap !== 'round') ctx.lineCap = cap = 'round';
+          if (join !== 'round') ctx.lineJoin = join = 'round';
           ctx.beginPath();
           for (let j = 0; j < 12; j++) {
             const f = j / 11, a = a0 + f * 4.6, r = R * (0.22 + 0.78 * f);
             if (j) ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * s.sq); else ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r * s.sq);
           }
-          if (detail) { ctx.globalAlpha = fade * 0.55; ctx.strokeStyle = INK; ctx.lineWidth = 3.4 * fade + 1.1; ctx.stroke(); }
-          ctx.globalAlpha = fade; ctx.strokeStyle = s.col; ctx.lineWidth = 2.4 * fade + 0.5; ctx.stroke();
-          if (detail) { ctx.globalAlpha = fade * 0.8; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.9 * fade + 0.3; ctx.stroke(); }
+          if (detail) { ctx.globalAlpha = fade * 0.55; ctx.strokeStyle = stroke = INK; ctx.lineWidth = 3.4 * fade + 1.1; ctx.stroke(); }
+          ctx.globalAlpha = fade; ctx.strokeStyle = stroke = s.col; ctx.lineWidth = 2.4 * fade + 0.5; ctx.stroke();
+          if (detail) { ctx.globalAlpha = fade * 0.8; ctx.strokeStyle = stroke = '#ffffff'; ctx.lineWidth = 0.9 * fade + 0.3; ctx.stroke(); }
           break;
         }
         case SWIRL: {
           const r = s.a + (s.b - s.a) * t;
-          ctx.globalAlpha = fade; ctx.strokeStyle = s.col; ctx.lineWidth = 2.2 * fade + 0.5; ctx.lineCap = 'round';
+          ctx.globalAlpha = fade; ctx.lineWidth = 2.2 * fade + 0.5;
+          if (stroke !== s.col) ctx.strokeStyle = stroke = s.col;
+          if (cap !== 'round') ctx.lineCap = cap = 'round';
           ctx.beginPath(); ctx.arc(x, y, r, s.rot, s.rot + 3.6); ctx.stroke();
           break;
         }
         case STAR: {
           // Pops in big, then shrinks away as it flies.
           const pop = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) * 0.6;
-          ctx.globalAlpha = Math.min(1, fade * 2.2);
-          ctx.save(); ctx.translate(x, y); ctx.rotate(s.rot);
+          const alpha = Math.min(1, fade * 2.2);
+          ctx.globalAlpha = alpha;
+          setFrame(ctx, frame, x, y, 1, s.rot);
           // Stamp the cached picture at full opacity. Draw the fading star's
           // outline and fill directly so both keep their original overlap.
-          if (!(ctx.globalAlpha >= 0.999 && !s.add && stampStar(ctx, s.size * pop, s.col))) drawStar(ctx, s.size * pop, s.col);
-          ctx.restore();
+          if (!(alpha >= 0.999 && !s.add && stampStar(ctx, s.size * pop, s.col, Math.hypot(frame.a, frame.b)))) {
+            drawStar(ctx, s.size * pop, s.col);
+            if (s.size * pop > 0.3) { join = 'round'; stroke = INK; fill = s.col; }   // as drawStar leaves them
+          }
+          ctx.setTransform(frame.a, frame.b, frame.c, frame.d, frame.e, frame.f);
           break;
         }
         case ARC: {
           // A sticker crescent: white body, coloured edge, navy outline, sweeping round.
-          ctx.save(); ctx.translate(x, y); ctx.rotate(s.rot);
+          setFrame(ctx, frame, x, y, 1, s.rot);
           const r = s.size * (0.8 + t * 0.35);
           ctx.globalAlpha = fxFade(t);
-          ctx.lineCap = 'round';
+          if (cap !== 'round') ctx.lineCap = cap = 'round';
           ctx.strokeStyle = INK; ctx.lineWidth = 7 * fade + 1.5; ctx.beginPath(); ctx.arc(0, 0, r, -0.9, 0.9); ctx.stroke();
           ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5 * fade + 0.8; ctx.beginPath(); ctx.arc(0, 0, r, -0.9, 0.9); ctx.stroke();
-          ctx.strokeStyle = s.col; ctx.lineWidth = 2 * fade + 0.4; ctx.beginPath(); ctx.arc(0, 0, r + 1.5, -0.6, 0.6); ctx.stroke();
+          ctx.strokeStyle = stroke = s.col; ctx.lineWidth = 2 * fade + 0.4; ctx.beginPath(); ctx.arc(0, 0, r + 1.5, -0.6, 0.6); ctx.stroke();
           if (detail) {
-            ctx.strokeStyle = '#fff3c9'; ctx.lineWidth = 0.8 + 1.4 * fade;
+            ctx.strokeStyle = stroke = '#fff3c9'; ctx.lineWidth = 0.8 + 1.4 * fade;
             ctx.beginPath(); ctx.arc(0, 0, r - 1.4, -0.6, 0.32); ctx.stroke();
           }
-          ctx.restore();
+          ctx.setTransform(frame.a, frame.b, frame.c, frame.d, frame.e, frame.f);
           break;
         }
         case TRACER: {
           const ex = s.ex - ox, ey = s.ey - oy;
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = fade * 0.9; ctx.strokeStyle = s.col; ctx.lineWidth = 2.2 * fade + 0.4; ctx.lineCap = 'round';
+          ctx.globalAlpha = fade * 0.9; ctx.lineWidth = 2.2 * fade + 0.4;
+          if (stroke !== s.col) ctx.strokeStyle = stroke = s.col;
+          if (cap !== 'round') ctx.lineCap = cap = 'round';
           // The streak's tail catches up with its head as it fades.
           ctx.beginPath(); ctx.moveTo(x + (ex - x) * t * 0.85, y + (ey - y) * t * 0.85); ctx.lineTo(ex, ey); ctx.stroke();
           break;
         }
         case CLOUD: {
           const r = s.size * (0.6 + t * 0.9);
-          ctx.globalAlpha = fade * 0.95;
-          ctx.fillStyle = s.col; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+          ctx.globalAlpha = fade * 0.95; ctx.lineWidth = 1.2;
+          if (fill !== s.col) ctx.fillStyle = fill = s.col;
+          if (stroke !== INK) ctx.strokeStyle = stroke = INK;
           ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.stroke();
           break;
         }
@@ -708,8 +743,8 @@ export class CombatFx {
         }
         case RAY: {
           const len = s.size * (0.35 + t * 0.8), w = 0.07 * fade + 0.02;
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = fade * 0.7; ctx.fillStyle = s.col;
+          ctx.globalAlpha = fade * 0.7;
+          if (fill !== s.col) ctx.fillStyle = fill = s.col;
           ctx.beginPath(); ctx.moveTo(x, y);
           ctx.lineTo(x + Math.cos(s.rot - w) * len, y + Math.sin(s.rot - w) * len);
           ctx.lineTo(x + Math.cos(s.rot + w) * len, y + Math.sin(s.rot + w) * len);
@@ -720,7 +755,8 @@ export class CombatFx {
           // A four-pointed glint that grows then shrinks.
           const r = s.size * Math.sin(Math.min(1, t * 1.2) * Math.PI);
           if (r <= 0.2) break;
-          ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1; ctx.fillStyle = s.col;
+          ctx.globalAlpha = 1;
+          if (fill !== s.col) ctx.fillStyle = fill = s.col;
           ctx.beginPath();
           ctx.moveTo(x, y - r * 2); ctx.lineTo(x + r * 0.45, y - r * 0.45); ctx.lineTo(x + r * 2, y); ctx.lineTo(x + r * 0.45, y + r * 0.45);
           ctx.lineTo(x, y + r * 2); ctx.lineTo(x - r * 0.45, y + r * 0.45); ctx.lineTo(x - r * 2, y); ctx.lineTo(x - r * 0.45, y - r * 0.45);
@@ -731,7 +767,9 @@ export class CombatFx {
           // The bends travel through the bolt and settle instead of jumping each frame.
           const len = s.size * (0.6 + t * 0.6), c = Math.cos(s.rot), sn = Math.sin(s.rot);
           // Sticker-drawn: a navy edge, the bolt's colour, a white-hot core.
-          ctx.globalAlpha = Math.min(1, fade * 1.6); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.globalAlpha = Math.min(1, fade * 1.6);
+          if (cap !== 'round') ctx.lineCap = cap = 'round';
+          if (join !== 'round') ctx.lineJoin = join = 'round';
           ctx.beginPath(); ctx.moveTo(x, y);
           for (let j = 1; j <= 3; j++) {
             const d = len * j / 3;
@@ -740,12 +778,13 @@ export class CombatFx {
           }
           ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.stroke();
           ctx.strokeStyle = s.col; ctx.lineWidth = 2.6; ctx.stroke();
-          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+          ctx.strokeStyle = stroke = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
           break;
         }
         case CONFETTI: {
           // A paper square tumbling: it flips (squashes) as it spins and sways as it falls.
-          ctx.globalAlpha = Math.min(1, fade * 2.5); ctx.fillStyle = s.col;
+          ctx.globalAlpha = Math.min(1, fade * 2.5);
+          if (fill !== s.col) ctx.fillStyle = fill = s.col;
           ctx.save(); ctx.translate(x + Math.sin(s.a + s.life * 0.006) * 2, y); ctx.rotate(s.rot);
           ctx.scale(1, Math.cos(s.rot * 3 + s.a) * 0.8 + 0.2);
           ctx.fillRect(-s.size, -s.size * 0.6, s.size * 2, s.size * 1.2);
@@ -757,28 +796,14 @@ export class CombatFx {
           // A white sticker label: springs in past full size, settles, then fades as it rises.
           const age = s.max - s.life, pop = juicePop(age);
           ctx.globalAlpha = t > 0.75 ? (1 - t) / 0.25 : 1;
+          // Stamped from a cached picture of the words on their sticker or
+          // ribbon (namepill.js), so no font is set on the game's canvas;
+          // painted for the scale it shows at (a larger one while it pops).
+          const res = stampRes(Math.hypot(frame.a, frame.b) * s.size * (pop > 1.04 ? 1.5 : 1));
           ctx.save(); ctx.translate(x, y); ctx.scale(pop * s.size, pop * s.size); ctx.rotate(-0.06);
-          ctx.font = '900 11px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          // A level-up's painted ribbon, stretched to the words, else a white sticker.
           const rib = s.a === 1 ? fxImage('fx-levelup-ribbon') : null;
-          if (rib) {
-            // A level-up's painted ribbon, stretched to the words: its folded
-            // ends keep their shape and only the middle of the band stretches.
-            const tw = ctx.measureText(s.txt).width, h = 30, k = h / rib.naturalHeight;
-            const ew = rib.naturalWidth * 0.3, ed = ew * k, mw = tw + 8;
-            const x0 = -(mw / 2) - ed;
-            ctx.drawImage(rib, ew, 0, rib.naturalWidth - 2 * ew, rib.naturalHeight, x0 + ed - 0.5, -h / 2, mw + 1, h);
-            ctx.drawImage(rib, 0, 0, ew, rib.naturalHeight, x0, -h / 2, ed, h);
-            ctx.drawImage(rib, rib.naturalWidth - ew, 0, ew, rib.naturalHeight, x0 + ed + mw, -h / 2, ed, h);
-            ctx.fillStyle = s.col; ctx.fillText(s.txt, 0, -1.5);
-            ctx.restore();
-            break;
-          }
-          const w = ctx.measureText(s.txt).width + 14;
-          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(-w / 2, -9, w, 18, 9); else ctx.rect(-w / 2, -9, w, 18);
-          ctx.fill(); ctx.stroke();
-          ctx.fillStyle = s.col; ctx.fillText(s.txt, 0, 0.5);
+          drawStamp(ctx, textStamp(rib ? STAMP_LOOKS.fxRibbon : STAMP_LOOKS.fxLabel, s.txt, res, s.col, rib));
           ctx.restore();
           break;
         }
@@ -796,7 +821,9 @@ export class CombatFx {
         }
       }
     }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
+    ctx.globalAlpha = 1;
+    if (comp !== 'source-over') ctx.globalCompositeOperation = 'source-over';
+    if (cap !== 'butt') ctx.lineCap = 'butt';
   }
 
   /** The screen-edge pulse, drawn over the world (a baked picture, stretched). */
@@ -892,12 +919,11 @@ export function starPic(r, col, scale, make = null) {
   _starPics.set(key, e);
   return e;
 }
-// Stamp a star (see starPic) where drawStar would draw it; false if there's no picture.
-function stampStar(ctx, r, col) {
+// Stamp a star (see starPic) where drawStar would draw it, at `scale` device
+// pixels a unit; false if there's no picture.
+function stampStar(ctx, r, col, scale) {
   if (r <= 0.3) return true;
-  const m = ctx.getTransform ? ctx.getTransform() : null;
-  if (!m) return false;
-  const p = starPic(r, col, Math.hypot(m.a, m.b));
+  const p = starPic(r, col, scale);
   if (!p) return false;
   ctx.drawImage(p.cv, -p.half, -p.half, p.half * 2, p.half * 2);
   return true;

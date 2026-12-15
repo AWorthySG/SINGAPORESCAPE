@@ -99,12 +99,12 @@ import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a
 import { drawProfessionShot, trackProfessionShotTarget } from './professionShots.js';
 import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
-import { namePill, drawPill, pillRes, PILL_ROW } from './namepill.js';
+import { namePill, drawPill, pillRes, PILL_ROW, textStamp, drawStamp, stampWidth, stampRes, STAMP_LOOKS } from './namepill.js';
 import { wayfindingSign } from './wayfindingArt.js';
 import { CLEARANCE_TOWNS, InteractionClearance, keepsClear } from './interaction-clearance.js';
 import { OverheadLayout } from './overheadlayout.js';
 import { drawGatherNotices } from './gatherNotices.js';
-import { applyRow, applyScreen, makeProjection, projectFlat, rowBoxOff } from './projection.js';
+import { applyRow, applyScreen, makeProjection, projectFlat, rowBoxOff, rowMatrix, setFrame, ctxMatrix } from './projection.js';
 import { bakeRelief, reliefTouches, rimOver, traceGroundTile, RELIEF_SPILL } from './relief.js';
 import { MAX_LEVEL, RELIEF_STEP, tileLift } from '../game/relief.js';
 import { DepthView, DepthGuard, depthTarget, easeTilt, shadowVec } from './depthview.js';
@@ -1091,8 +1091,8 @@ export class Renderer {
       const stillPose = idleAtRange && distance2 > stillRadius2;
       // Stagger the remaining idle samples by spawn so the crowd never
       // changes pose all at once. Position and hit tests stay frame accurate.
-      const stride = heat ? 100 : 66, offset = ((n.spawnX || 0) * 7 + (n.spawnY || 0) * 3) % stride;
-      const poseTime = idleAtRange ? timeMs - (timeMs + offset) % stride : timeMs;
+      const stride = heat ? 100 : 66, stagger = ((n.spawnX || 0) * 7 + (n.spawnY || 0) * 3) % stride;
+      const poseTime = idleAtRange ? timeMs - (timeMs + stagger) % stride : timeMs;
       // Drop idle glances and secondary shading first. Walking, turns, waves
       // and every combat tell still use their uninterrupted animation clock.
       const bystander = trimBystanders && !actorFocus && distance2 > 16 && !n.attackable &&
@@ -3283,10 +3283,7 @@ export class Renderer {
       if (showPlayerBar) this._place(pc.x - ox, pc.y - oy - 47, 24);
       if (this._divePose) this._place(pc.x - ox, pc.y - oy - breathY + 2, 25, 6);
       if (ownName) this._place(pc.x - ox, pc.y - oy - OWN_NAME_Y, namePill(ctx, game.player.name, 'own', this._pillRes).w / 2 + 1);
-      if (status) {
-        ctx.font = '900 10px Nunito,"Trebuchet MS",sans-serif';
-        this._place(pc.x - ox, pc.y - oy - 71, ctx.measureText(status[0]).width / 2 + 5);
-      }
+      if (status) this._place(pc.x - ox, pc.y - oy - 71, stampWidth(ctx, this._statusStamp(status)) / 2 + 5);
     }
     const actors = this._overheadActors ||= [];
     let count = 0;
@@ -3328,9 +3325,9 @@ export class Renderer {
         } else {
           const py = y + yo - 8 + Math.sin(now * 0.005) * 1.5;
           this._place(x, py - 6, 6);
-          ctx.font = '900 14px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-          ctx.strokeStyle = '#22304A'; ctx.lineWidth = 3.5; ctx.strokeText('!', x, py);
-          ctx.fillStyle = '#FFD24A'; ctx.fillText('!', x, py);
+          // Stamped from a cached picture: no font is set on the game's canvas.
+          const t = ctx.getTransform?.();
+          drawStamp(ctx, textStamp(STAMP_LOOKS.bang, '!', stampRes(t ? Math.hypot(t.a, t.b) : this._pillRes)), x, py);
         }
       }
     }
@@ -3408,13 +3405,7 @@ export class Renderer {
       if (!(game.player.strikeWait > 0) || !(this._hpShown >= 0)) this._hpShown = hpf;
       if (showPlayerBar) drawPlayerHp(ctx, px, py - 48, this._hpShown, this._hpTrail || (this._hpTrail = {}), this._now || 0, game.colourBlind);
       if (game.player.action?.type === 'dive') drawBreathBar(ctx, game, px + 4, py - breathY, this._now || 0);
-      if (status) {
-        ctx.font = '900 10px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center';
-        const tw = ctx.measureText(status[0]).width + 10;
-        ctx.fillStyle = status[1]; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px - tw / 2, py - 78, tw, 14, 7) : ctx.rect(px - tw / 2, py - 78, tw, 14); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.fillText(status[0], px, py - 67.5);
-      }
+      if (status) drawStamp(ctx, this._statusStamp(status), px, py - 71);
       if (ownName) this._drawOwnName(px, py, status);
     }
     this._drawGatherRing(ox, oy);
@@ -3492,12 +3483,20 @@ export class Renderer {
     const notices = this._gatherRows ||= [];
     notices.length = 0;
     const rows = this._combatBusy ? this._clarity.labels(game, this._now) : game.effects;
+    // Each number is stamped from a cached picture of itself (namepill.js
+    // textStamp: no font is set on this canvas, which would force the page's
+    // styles to be worked out mid-frame) in its own frame, set in one go: its
+    // row's transform (or the canvas's own when flat) moved to the number,
+    // popped and tilted, rather than a save, translate, scale and restore each.
+    const pj = this._pj;
+    let m0 = null;
     for (const e of rows) {
       if (e.type !== 'hitsplat' || e._showAt > this._now) continue;
       if (e.gatherNotice) { if (e.life > 0) notices.push(e); continue; }
       const c = e.entity === game.player && this._divePose ? this._divePose
         : effectCenter(e.entity, this._effectPoint ||= {});
-      if (this._pj) applyRow(ctx, this._pj, e.entity.shrine ? gateShrineRow(e.entity.y, oy) : c.y - oy + 12);
+      if (pj) m0 = rowMatrix(pj, e.entity.shrine ? gateShrineRow(e.entity.y, oy) : c.y - oy + 12, this._splatRow ||= {});
+      else m0 ||= ctxMatrix(ctx, this._splatRow ||= {});
       const age = e.maxLife - e.life;
       // Rise from above the head and fan out sideways so rapid hits don't stack
       // into one blob over the face. Back-to-back numbers also alternate
@@ -3515,43 +3514,29 @@ export class Renderer {
       const hit = e.dmg > 0;
       const pop = m.scale * splatBump(e, this._now);
       const r = e.crit ? 10 : 8;
-      ctx.save();
+      setFrame(ctx, m0, px, py, pop * SPLAT_SCALE, m.rot);
       ctx.globalAlpha = m.alpha;
-      ctx.translate(px, py); ctx.scale(pop * SPLAT_SCALE, pop * SPLAT_SCALE);
-      if (m.rot) ctx.rotate(m.rot);
+      // Device pixels a unit at rest; while a number pops past full size it
+      // takes a larger stamp, so the spring never shows a stretched picture.
+      const scale = Math.hypot(m0.a, m0.b) * SPLAT_SCALE;
+      const res = stampRes(scale * (pop > 1.04 ? 1.5 : 1));
       if (e.secondary) {
         const damage = (e.critX ? '✦ ' : '') + splatNum(e.dmg);
         const label = e.secondary === 'splash' && e.hits > 1 ? `Splash ${damage}` : damage;
-        ctx.translate(0, 16);
         ctx.globalAlpha *= 0.85;
-        ctx.font = '800 9px Nunito,"Trebuchet MS",sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-        const edge = ctx.measureText(label).width / 2;
-        ctx.strokeStyle = '#22304A'; ctx.lineWidth = 3;
-        ctx.strokeText(label, 0, 0);
-        ctx.fillStyle = '#FFF0C8'; ctx.fillText(label, 0, 0);
-        ctx.textBaseline = 'alphabetic';
-        this._hitBadge(e, edge, 2);
-        ctx.restore(); ctx.globalAlpha = 1;
+        const st = textStamp(STAMP_LOOKS.secondary, label, res);
+        drawStamp(ctx, st, 0, 16);
+        this._hitBadge(e, stampWidth(ctx, st) / 2, 18);
         continue;
       }
       if (!hit && !e.text) {
         // A blow that didn't land: a soft "miss" puff rather than a zero.
-        drawMissPuff(ctx, age);
-        ctx.restore(); ctx.globalAlpha = 1;
+        drawMissPuff(ctx, age, scale);
         continue;
       }
       if (e.text) {
         // A word instead of a number (e.g. "Dodged!"): a white sticker label.
-        ctx.font = '900 11px Nunito,"Trebuchet MS",sans-serif';
-        const tw = ctx.measureText(e.text).width + 12;
-        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-tw / 2, -8, tw, 16, 8) : ctx.rect(-tw / 2, -8, tw, 16);
-        ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#1F7A3D'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(e.text, 0, 1);
-        ctx.textBaseline = 'alphabetic';
-        ctx.restore(); ctx.globalAlpha = 1;
+        drawStamp(ctx, textStamp(STAMP_LOOKS.word, e.text, res));
         continue;
       }
       if (e.aoe && hit) {
@@ -3559,68 +3544,45 @@ export class Renderer {
         // set apart from the main hit. A small white tag outlined in the
         // effect's colour, with the number in that colour, rising lower and
         // to the side, so the big red disc always reads as your main blow.
-        const col = e.tint || '#ffb347';
-        const label = (e.critX ? '✦' : '') + splatNum(e.dmg);
-        ctx.translate(10, 14);
-        ctx.font = `800 ${e.critX ? 11 : 9.5}px Nunito,"Trebuchet MS",sans-serif`;
-        const tw = ctx.measureText(label).width + 9;
-        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = col; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-tw / 2, -6.5, tw, 13, 4) : ctx.rect(-tw / 2, -6.5, tw, 13);
-        ctx.fill(); ctx.stroke();
-        ctx.fillStyle = e.critX ? '#c81e1e' : '#22304A';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(label, 0, 0.5);
-        ctx.textBaseline = 'alphabetic';
-        this._hitBadge(e, tw / 2, 4);
-        ctx.restore(); ctx.globalAlpha = 1;
+        const st = textStamp(e.critX ? STAMP_LOOKS.aoeCrit : STAMP_LOOKS.aoe, (e.critX ? '✦' : '') + splatNum(e.dmg), res, e.tint || '#ffb347');
+        drawStamp(ctx, st, 10, 14);
+        this._hitBadge(e, 10 + (stampWidth(ctx, st) + 9) / 2, 18);
         continue;
       }
       // Hit the monster's weakness: a small green "weak!" tag over the number,
       // on the first such number on each foe only (on every hit it piled up
       // into a column of "weak!"s; the arrow in the target tag says it too).
-      if (e.weak && hit && (e.entity._weakTag ||= e) === e) {
-        ctx.font = '900 8px Nunito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-        ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.strokeText('weak!', 0, -r - 4);
-        ctx.fillStyle = '#1F7A3D'; ctx.fillText('weak!', 0, -r - 4);
-      }
+      if (e.weak && hit && (e.entity._weakTag ||= e) === e) drawStamp(ctx, textStamp(STAMP_LOOKS.weak, 'weak!', res), 0, -r - 4);
       if (e.critX) {
         // Critical hit: just a red number, a touch smaller for x2 and a touch bigger for x4 (a mega crit).
         const mega = e.critX >= 4;
         // Kept small (they used to dwarf the fight): a touch bigger than a plain hit, x4 a touch more.
-        const size = mega ? 16 : 13.5;
         const label = splatNum(e.dmg);
         drawCritBurst(ctx, (mega ? 19 : 16) + label.length * 1.2, age * 0.0016, mega);   // a sticker star-burst behind it
-        ctx.font = `900 ${size}px Nunito,"Trebuchet MS",sans-serif`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = mega ? 4.5 : 4; ctx.strokeStyle = '#ffffff';
-        ctx.strokeText(label, 0, 0);
-        ctx.lineWidth = 1.5; ctx.strokeStyle = '#4a0606';
-        ctx.strokeText(label, 0, 0);
-        ctx.fillStyle = mega ? '#ff1a1a' : '#e01b1b';
-        ctx.fillText(label, 0, 0);
-        ctx.textBaseline = 'alphabetic';
-        if (e.hits >= 1.5) this._hitBadge(e, ctx.measureText(label).width / 2 + 1, size * 0.45);
-        ctx.restore(); ctx.globalAlpha = 1;
+        const st = textStamp(mega ? STAMP_LOOKS.megaCrit : STAMP_LOOKS.crit, label, res);
+        drawStamp(ctx, st);
+        if (e.hits >= 1.5) this._hitBadge(e, stampWidth(ctx, st) / 2 + 1, (mega ? 16 : 13.5) * 0.45);
         continue;
       }
       // Splat body: gold for a max hit, red for a hit, blue for a block/miss.
-      ctx.fillStyle = e.tint && hit ? e.tint : e.crit ? '#f2c029' : hit ? '#c81e1e' : '#39557d';
-      ctx.font = `800 ${e.crit ? 11 : 10}px Nunito,"Trebuchet MS",sans-serif`;
-      const label = splatNum(e.dmg);
-      const nw = ctx.measureText(label).width;
-      if (nw > r * 1.6) {   // a long number gets a pill rather than a crowded disc
-        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-nw / 2 - 4, -r, nw + 8, r * 2, r) : ctx.rect(-nw / 2 - 4, -r, nw + 8, r * 2); ctx.fill();
-      } else { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.arc(0, -3, r - 1, Math.PI, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = `800 ${e.crit ? 11 : 10}px Nunito,"Trebuchet MS",sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(label, 0, 1);
-      ctx.textBaseline = 'alphabetic';
+      const st = textStamp(e.crit ? STAMP_LOOKS.splatCrit : STAMP_LOOKS.splat, splatNum(e.dmg), res,
+        e.tint && hit ? e.tint : e.crit ? '#f2c029' : hit ? '#c81e1e' : '#39557d');
+      drawStamp(ctx, st);
+      const nw = stampWidth(ctx, st);
       this._hitBadge(e, nw > r * 1.6 ? nw / 2 + 4 : r, r - 2);
-      ctx.restore();
-      ctx.globalAlpha = 1;
     }
+    if (!m0) return;
+    // Leave the canvas as a save and restore per number did: at the last
+    // number's row when tilted, else at its own transform, at full opacity.
+    ctx.setTransform(m0.a, m0.b, m0.c, m0.d, m0.e, m0.f);
+    ctx.globalAlpha = 1;
+  }
+
+  /** Your status pill ("Poisoned" on its colour), stamped from a cached
+   *  picture at the scale your row is drawn at. */
+  _statusStamp(status) {
+    const t = this.ctx.getTransform?.();
+    return textStamp(STAMP_LOOKS.status, status[0], stampRes(t ? Math.hypot(t.a, t.b) : this._pillRes || 1), status[1]);
   }
 
   /** A number that stands for several hits (merged, or a volley) wears a small
