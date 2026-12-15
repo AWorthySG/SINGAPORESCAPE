@@ -1,4 +1,5 @@
 import { addFieldworkItems } from './fieldMaterials.js';
+import { CHRISTMAS_GEAR } from './christmas.js';
 import { LANTERN_GEAR } from './lanternMarket.js';
 import { MONSOON_RELICS } from './monsoonRelics.js';
 import { MONSOON_GEAR, MONSOON_TACKLE } from './monsoonGear.js';
@@ -1701,8 +1702,8 @@ for (const [id, item] of Object.entries(RAW)) {
 }
 
 // Add the finished designs before making their separate fieldwork fittings.
-Object.assign(RAW, MONSOON_RELICS, MONSOON_GEAR, MONSOON_TACKLE, LANTERN_GEAR);
-for (const { equip } of [...Object.values(MONSOON_GEAR), ...Object.values(LANTERN_GEAR)]) {
+Object.assign(RAW, MONSOON_RELICS, MONSOON_GEAR, MONSOON_TACKLE, LANTERN_GEAR, CHRISTMAS_GEAR);
+for (const { equip } of [...Object.values(MONSOON_GEAR), ...Object.values(LANTERN_GEAR), ...Object.values(CHRISTMAS_GEAR)]) {
   if (equip.family) Object.assign(equip.bonuses, FAMILY_STAT[equip.family](equip.combatLevel));
 }
 addFieldworkItems(RAW);

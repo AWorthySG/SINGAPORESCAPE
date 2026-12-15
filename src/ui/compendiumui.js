@@ -7,6 +7,9 @@
 // a single click listener on that wrapper, so redrawing never stacks listeners
 // on the shared modal body, and the page builders can run in the tests
 // without a DOM.
+import { CHRISTMAS_COLLECTIONS, CHRISTMAS_TITLE } from '../data/christmas.js';
+import { getItem } from '../data/items.js';
+import { hasChristmasOrnament, openWelcomeSack, SANTA_SACK } from '../game/christmas.js';
 import { REGION_LINES } from '../data/regionQuests.js';
 import { itemIconSVG, lazyIcon, tabIconSVG, playIconHTML } from '../render/icons.js';
 import { findLinks } from '../game/encyclopedia.js';
@@ -51,11 +54,12 @@ export function blockHTML(b) {
   if (typeof b === 'string') return `<p>${markupHTML(b)}</p>`;
   if (b.heading) return `<h4 class="cp-section-heading">${esc(b.heading)}</h4>`;
   if (b.collection) {
-    const { title, open, preview, gather, craft } = b.collection;
+    const { title, open, preview, gather, gift, wrap, craft } = b.collection;
+    const levels = gift ? `Crafting · Present ${esc(wrap)} · Gear ${esc(craft)}` : `Foraging ${esc(gather)} · Crafting ${esc(craft)}`;
     const cells = b.list.map(({ id, text }) =>
       `<button type="button" data-ency="item:${esc(id)}">${lazyIcon(itemIconSVG(id, 52))}<span>${esc(text)}</span></button>`);
-    return `<details class="cp-collection"${open ? ' open' : ''}><summary>${lazyIcon(itemIconSVG(preview, 42))}` +
-      `<span><b>${esc(title)}</b><small>Foraging ${esc(gather)} · Crafting ${esc(craft)}</small></span></summary>` +
+    return `<details class="cp-collection"${gift ? ` data-present="${esc(gift)}"` : ''}${open ? ' open' : ''}><summary>${lazyIcon(itemIconSVG(preview, 42))}` +
+      `<span><b>${esc(title)}</b><small>${levels}</small></span></summary>` +
       `<div class="cp-item-grid">${cells.join('')}</div></details>`;
   }
   if (b.list) {
@@ -120,6 +124,7 @@ export function compendiumResultsHTML(query = '') {
 /** The home page: the search box over the chapters. */
 export function compendiumHomeHTML(st = defaultCompendiumState()) {
   return '<div class="cp-intro">How A-Worthy Adventure works, chapter by chapter. Search, or tap an article.</div>' +
+    `<button type="button" class="cp-christmas-link" data-article="christmas-on-orchard">${lazyIcon(itemIconSVG(SANTA_SACK, 40))} Christmas on Orchard <span aria-hidden="true">›</span></button>` +
     `<input type="search" class="bank-search cx-search cp-search" placeholder="Search the Compendium…" aria-label="Search the Compendium" value="${esc(st.query || '')}">` +
     `<div class="cp-results">${compendiumResultsHTML(st.query)}</div>`;
 }
@@ -145,6 +150,7 @@ export function compendiumArticleHTML(id, activeDebuffs, game) {
   return `<article class="cp-article"><div class="cp-crumb">${ch.icon} ${esc(ch.title)}</div>` +
     `<h3 class="cp-title">${esc(a.title)}</h3><p class="cp-summary">${esc(a.summary)}</p>` +
     (id === 'combat-debuffs' && activeDebuffs ? activeDebuffSummary(activeDebuffs) : '') +
+    (id === 'christmas-on-orchard' ? christmasBoard(game) : '') +
     articleBlocks(a, game).map(blockHTML).join('') +
     (related.length ? `<div class="cp-see"><h4>Related</h4><div class="cp-chips">${related.map((r) => `<button type="button" class="cp-chip" data-article="${r.id}">${esc(r.title)}</button>`).join('')}</div></div>` : '') +
     `<div class="cp-nav">${prev ? `<button type="button" class="cp-step" data-article="${prev.id}">&#8592; ${esc(prev.title)}</button>` : '<span></span>'}` +
@@ -173,8 +179,24 @@ export function renderCompendium(body, st, onSwitch, activeDebuffs, game) {
     body.scrollTop = id ? 0 : st.homeScroll || 0;
   };
   wrap.addEventListener('click', (ev) => {
-    const t = ev.target.closest?.('[data-article], [data-home], [data-view]');
+    const t = ev.target.closest?.('[data-article], [data-home], [data-view], [data-jump-gift], [data-welcome-sack]');
     if (!t) return;
+    if (t.dataset.welcomeSack) {
+      if (openWelcomeSack(game)) {
+        wrap.querySelector('.cp-christmas').outerHTML = christmasBoard(game, true);
+        wrap.querySelector('.cp-unwrapped')?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (t.dataset.jumpGift) {
+      const set = wrap.querySelector(`[data-present="${t.dataset.jumpGift}"]`);
+      if (set) {
+        set.open = true;
+        set.querySelector('summary')?.focus({ preventScroll: true });
+        set.scrollIntoView({ block: 'start' });
+      }
+      return;
+    }
     if (t.dataset.view) { if (t.dataset.view !== 'compendium') onSwitch?.(t.dataset.view); return; }
     go(t.dataset.home ? null : t.dataset.article);
   });
@@ -184,4 +206,29 @@ export function renderCompendium(body, st, onSwitch, activeDebuffs, game) {
     st.query = search.value;
     if (results) results.innerHTML = compendiumResultsHTML(st.query);
   });
+}
+
+// The numbered doors mirror the saved log. A collected ornament stays
+// on display even after the player uses all three copies at the table.
+function christmasBoard(game, justOpened = false) {
+  let got = 0;
+  const doors = CHRISTMAS_COLLECTIONS.map(({ gift, ornament }, i) => {
+    const collected = hasChristmasOrnament(game, gift);
+    if (collected) got++;
+    const label = getItem(gift).name + (collected ? ' · ornament collected' : ' · see recipe');
+    return `<button type="button" data-jump-gift="${gift}" class="${collected ? 'collected' : ''}" title="${esc(label)}" aria-label="${i + 1}. ${esc(label)}">` +
+      `<span>${i + 1}${collected ? ' ✓' : ''}</span>${lazyIcon(itemIconSVG(collected ? ornament : gift, 48))}</button>`;
+  });
+  let welcome = '';
+  if (justOpened) {
+    const { gear, rewards } = CHRISTMAS_COLLECTIONS[0];
+    const loot = [[gear[0], 1], ...rewards].map(([id, n]) =>
+      `<span>${itemIconSVG(id, 32)}${n > 1 ? n + ' × ' : ''}${esc(getItem(id).name)}</span>`);
+    welcome = `<div role="status" tabindex="-1" class="cp-unwrapped"><b>In your backpack</b>${loot.join('')}</div>`;
+  } else if (game?.collection && !hasChristmasOrnament(game, SANTA_SACK)) {
+    welcome = `<button type="button" data-welcome-sack="1">${itemIconSVG(SANTA_SACK, 46)}Unwrap Santa’s free gift</button>`;
+  }
+  const title = got === doors.length ? `Title earned · ${CHRISTMAS_TITLE}` : 'Christmas ornaments';
+  return `<section class="cp-christmas"><div class="cp-ornaments"><b>${esc(title)}</b><span>${got} / ${doors.length}</span></div>` +
+    `${welcome}<div class="cp-presents">${doors.join('')}</div></section>`;
 }

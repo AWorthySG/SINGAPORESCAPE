@@ -18,6 +18,7 @@
 // something is retuned) or matches a constant in the module named beside it.
 // Kept free of the DOM so the tests can check it headlessly.
 import { trainingBand } from './trainingBands.js';
+import { CHRISTMAS_COLLECTIONS, CHRISTMAS_TITLE } from './christmas.js';
 import { LANTERN_COLLECTIONS } from './lanternMarket.js';
 import { fieldGearId } from './fieldMaterials.js';
 import { CRAFT } from './crafting.js';
@@ -1510,7 +1511,24 @@ export const CHAPTERS = [
               .map(id => ({ id, text: getItem(id).name })),
           })),
         ],
-        see: ['monsoon-trails', 'gear-tiers', 'encyclopedia'],
+        see: ['christmas-on-orchard', 'monsoon-trails', 'gear-tiers', 'encyclopedia'],
+      },
+      {
+        id: 'christmas-on-orchard', title: 'Christmas on Orchard',
+        summary: 'Unwrap Santa’s welcome gift and collect 24 tree ornaments under the Orchard Road lights.',
+        body: [
+          'Choose a numbered present to see its collection. Tap a picture for the recipe and ingredient locations. The first Santa sack comes with a **Santa hat** for every class.',
+          'To make an **Antler Parcel** at level 1, press a paper reed with sugarcane at the paper press. Fire two clay and one sugarcane at the pottery wheel. Take one Reindeer origami, one Reindeer gravy boat and one more sugarcane to **Christmas on Orchard · Presents** at the crafting table.',
+          'Tap a present in your backpack to unwrap it. Each holds a drink, a treat and three ornaments. At the crafting table, use a chisel to set one ornament into each matching piece. The table shows designs for your class. Rework them with two matching field finds in your backpack.',
+          { tip: `You can open the presents in any order all year. Used ornaments stay in your Collection log. Collect all 24 to earn the **${CHRISTMAS_TITLE}** title.` },
+          ...CHRISTMAS_COLLECTIONS.map(({ gift, ornament, paper, ceramic, drink, treat, gear }, i) => () => ({
+            collection: { title: getItem(gift).name, open: !i, preview: gift, gift,
+              wrap: num(CRAFT.find(r => r.result === gift).level), craft: num(CRAFT.find(r => r.result === gear[0]).level) },
+            list: [gift, ornament, paper, ceramic, drink, treat, ...gear, ...gear.map(fieldGearId)]
+              .map(id => ({ id, text: getItem(id).name })),
+          })),
+        ],
+        see: ['collection-log', 'lantern-market', 'gear-tiers'],
       },
       {
         id: 'mrt', title: 'The MRT',

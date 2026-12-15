@@ -9,6 +9,7 @@
 // here without anyone having to remember this file. Kept out of game.js: the
 // game only calls `collection.onDrops / record / onGather` where loot lands.
 
+import { CHRISTMAS_COLLECTIONS, CHRISTMAS_PAGE, CHRISTMAS_TITLE } from '../data/christmas.js';
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS, FIELD_BOSS_IDS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem } from '../data/items.js';
 import { CLUE_TIERS } from '../data/clues.js';
@@ -123,6 +124,9 @@ PAGES.push({ id: REGISTRY_PAGE, name: 'Orchid Registry', group: 'Life skills', t
 // rare gifts, filled as you harvest them (game/beekeeping.js harvest).
 PAGES.push({ id: 'apiaries', name: 'Honeys of the island', group: 'Life skills', title: 'Keeper of the Bees',
   entries: uniq([...APIARIES.map((a) => a.honey), 'propolis', 'royal_jelly']).map(item) });
+// Decorations stay in the log after their owner sets them into gear.
+PAGES.push({ id: CHRISTMAS_PAGE, name: 'Christmas on Orchard', group: 'Life skills', title: CHRISTMAS_TITLE,
+  entries: CHRISTMAS_COLLECTIONS.map(c => item(c.ornament)) });
 // The archived pages are read-only. Their saved finds and titles stay with
 // the original boss, and their unavailable drops do not add new objectives.
 const pastHunts = FIELD_BOSS_IDS.map((id) => {

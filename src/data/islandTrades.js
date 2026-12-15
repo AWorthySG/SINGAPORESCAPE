@@ -1,6 +1,7 @@
 // Materials and recipes shared by the island's foragers and workshops.
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { alignResourceXp, spaceResources } from './resourcelevels.js';
+import { CHRISTMAS_GOODS, CHRISTMAS_RECIPES } from './christmas.js';
 import { LANTERN_GOODS, LANTERN_PATCHES, LANTERN_RECIPES } from './lanternMarket.js';
 import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_RECIPES } from './monsoonTrades.js';
 
@@ -238,7 +239,7 @@ export const TRADE_RECIPES = { pottery, tea_blending: tea, papermaking: paper, k
 for (const [skill, recipes] of Object.entries(TRADE_RECIPES)) {
   // Market and Monsoon rows already use the final life skill level shared with the
   // relevant gathering, workshop and equipment entries.
-  const all = spaceResources(recipes).concat(MONSOON_RECIPES[skill], LANTERN_RECIPES[skill] || []);
+  const all = spaceResources(recipes).concat(MONSOON_RECIPES[skill], LANTERN_RECIPES[skill] || [], CHRISTMAS_RECIPES[skill]);
   TRADE_RECIPES[skill] = alignResourceXp(all).sort((a, b) => a.level - b.level);
 }
 
@@ -251,6 +252,7 @@ function serving(name, value, heal, healPct, examine) {
 export const KOPITIAM_ITEMS = {
   ...MONSOON_ITEMS,
   ...LANTERN_GOODS,
+  ...CHRISTMAS_GOODS,
   sugarcane_snack_set: { ...serving('Sugarcane snack set', 35, 12, 0, 'Warm curry puff and kaya toast with a glass of freshly pressed cane juice.'),
     icon: '🍞', artFrom: ['kaya_toast', 'saturate(1.38) hue-rotate(12deg)'] },
   mint_chilli_burger_set: { ...serving('Mint chilli burger set', 67, 20, 0, 'A chicken burger and golden fries with a tangy chilli and wild mint dip.'),

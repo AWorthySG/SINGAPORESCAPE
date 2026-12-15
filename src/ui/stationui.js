@@ -368,6 +368,8 @@ export function openCrafting(ui, object) {
   const pinnacle = { name: 'A-Worthy equipment', level: pinnacleLevel, brand: true, expanded: showPinnacle, recipes: [], make };
   const classGear = { name: 'Class equipment', recipes: [], make };
   const monsoon = { name: 'Monsoon Trails · Gear and relics', recipes: [], make, collapsible: true, expanded: false };
+  const gifts = { name: 'Christmas on Orchard · Presents', recipes: [], make, collapsible: true, expanded: false };
+  const festive = { name: 'Christmas on Orchard · Equipment', recipes: [], make, collapsible: true, expanded: false };
   const market = { name: 'Lantern Market · Clothing and jewellery', recipes: [], make, collapsible: true, expanded: false };
   const other = { name: 'Other recipes', recipes: [], make };
   for (const recipe of CRAFT) {
@@ -380,6 +382,10 @@ export function openCrafting(ui, object) {
       if (item.equip?.classId === game.jobClass) classGear.recipes.push(recipe);
     } else if (item.monsoonBoss) {
       if (!game.unrelatedToClass(recipe.result)) monsoon.recipes.push(recipe);
+    } else if (item.christmasGift) {
+      gifts.recipes.push(recipe);
+    } else if (item.christmas) {
+      if (!game.unrelatedToClass(recipe.result)) festive.recipes.push(recipe);
     } else if (item.lanternMarket) {
       if (!game.unrelatedToClass(recipe.result)) market.recipes.push(recipe);
     } else other.recipes.push(recipe);
@@ -387,7 +393,7 @@ export function openCrafting(ui, object) {
   const groups = [classGear, ...tiers.values()];
   if (showPinnacle) groups.unshift(pinnacle);
   else groups.push(pinnacle);
-  groups.push(monsoon, market, other);
+  groups.push(gifts, festive, monsoon, market, other);
   openStation(ui, object, {
     title: 'Crafting', skill: 'crafting', mode: 'craft', verb: 'Craft',
     groups,
@@ -432,13 +438,14 @@ export function openTradeStation(ui, skill, object) {
   // The tinker's bench's and the enchanting table's recipes come in groups, and each opens its own windows too (tinkerui.js, enchantui.js).
   const tinker = skill === 'tinkering', enchant = skill === 'enchanting';
   const grouped = tinker ? TINKER_GROUPS : enchant ? ENCHANT_GROUPS : null;
+  const seasonal = recipes.filter(r => r.christmas);
+  const ordinary = seasonal.length ? recipes.filter(r => !r.christmas) : recipes;
   openStation(ui, object, {
     title: construction ? object?.def?.name || title : title, skill, mode, verb,
-    groups: grouped ? grouped.map(([id, name]) => ({ kind: 'recipe', name, recipes: recipes.filter((r) => r.group === id), make })) : [{
-      kind: 'recipe',
-      recipes: restore ? recipes.filter((r) => game.inventory.has(r.inputs[0][0])) : recipes,
-      make,
-    }],
+    groups: grouped ? grouped.map(([id, name]) => ({ kind: 'recipe', name, recipes: recipes.filter((r) => r.group === id), make })) : [
+      ...(seasonal.length ? [{ kind: 'recipe', name: 'Christmas on Orchard', recipes: seasonal, make, collapsible: true, expanded: false }] : []),
+      { kind: 'recipe', recipes: restore ? ordinary.filter((r) => game.inventory.has(r.inputs[0][0])) : ordinary, make },
+    ],
     empty: restore ? 'Bring an encrusted relic or porcelain from a heritage dig to see its recipes.' : undefined,
     extras: tinker ? [['Take apart…', () => openTakeApart(ui, object)], ['Your gadgets…', () => openGadgets(ui, object)]] : enchant ? [['Bind glyphs…', () => openGlyphBinding(ui, object)]]
       : skill === 'wau' ? [['Fly your kites…', () => { ui.closeModal(); game.wau.goFly(); }]] : [],   // (the kite fields, wau.js)
