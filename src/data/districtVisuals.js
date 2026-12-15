@@ -1,5 +1,7 @@
 // Region colours and painted features already found in the world.
 // The arrival card uses the full treatment, the minimap only the palette.
+import { RAIL_STATIONS, MRT_STATION_ART, MRT_LINES } from './transport.js';
+
 export const DISTRICT_VISUALS = {
   'Kampong Glam': ['#805725', '#FFF0D3', 'Golden-domed hall', 'obj-golden_dome_hall.webp'],
   Chinatown: ['#9B362C', '#FCE6DF', 'Temple courtyard', 'obj-chinese_temple.webp'],
@@ -29,8 +31,14 @@ export const DISTRICT_VISUALS = {
   'The Endless Gate': ['#765233', '#F5E6D3', 'Gate shrine', 'obj-gate_shrine.webp'],
 };
 
+const stationVisuals = new Map(RAIL_STATIONS.map(st => {
+  const line = MRT_LINES[st.line];
+  const landmark = st.codes.join(' · ') + (st.preview ? ' · Future station' : ' · ' + line.name);
+  return [st.name, [line.text || line.colour, '#FFF4DF', landmark, MRT_STATION_ART[st.id] + '.webp']];
+}));
+
 export function districtVisual(name) {
-  return Object.hasOwn(DISTRICT_VISUALS, name) ? DISTRICT_VISUALS[name] : null;
+  return Object.hasOwn(DISTRICT_VISUALS, name) ? DISTRICT_VISUALS[name] : stationVisuals.get(name) || null;
 }
 
 // The field guide can use a landscape painting or the landmark already in play.

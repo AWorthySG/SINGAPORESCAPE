@@ -1,6 +1,12 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { visibleDistrictScenery } from '../src/render/districtscenery.js';
+import { TERRAIN } from '../src/data/world.js';
+import { regionPageHTML } from '../src/ui/regionui.js';
+import { regionTagline } from '../src/data/regiontaglines.js';
+import { discoveryCategories } from '../src/game/discovery.js';
+import { mrtRows } from '../src/data/compendium.js';
 import { Game } from '../src/game/game.js';
 import { SAVE_KEY } from '../src/config.js';
 import { snapshot, loadGame } from '../src/game/save.js';
@@ -70,6 +76,11 @@ test('all Singapore stops accept rides to distinct, walkable entrances and remem
     assert.equal(game.currentZoneName, name);
     assert.equal(game.inventory.count('coins'), before - MRT_FARE);
   }
+  assert.ok(game.achievements.has('ang_mo_kio_trail'));
+  assert.ok(discoveryCategories(game).find(c => c.id === 'mrt').done);
+  assert.ok(mrtRows(game).some(([name, codes]) => name === 'Ang Mo Kio' && codes.includes('NS16')));
+  assert.match(regionPageHTML(game, 'Mayflower'), /Kebun Baru/);
+  assert.match(regionTagline('Ang Mo Kio'), /tomato/);
   const data = JSON.stringify(snapshot(game));
   game.stationsFound.clear();
   globalThis.localStorage = { getItem: key => key === SAVE_KEY ? data : null, setItem() {}, removeItem() {} };
@@ -85,4 +96,29 @@ test('all Singapore stops accept rides to distinct, walkable entrances and remem
     assert.ok(trip, target.name);
     if (target.access === 'ferry') assert.ok(trip.legs.some(l => l.kind === 'ferry'));
   }
+});
+
+test('rail districts have room for their landmarks and keep the walking paths clear', () => {
+  const game = new Game({ layout: 'singapore' }), w = game.world;
+  const places = visibleDistrictScenery(w, 0, 0, w.width, w.height, [], game.npcs);
+  const byStation = new Map(places.filter(p => p.stationId).map(p => [p.stationId, p]));
+  for (const id of ['ang_mo_kio', 'mayflower']) {
+    assert.ok(byStation.has(id), id + ' has a street view beside the station');
+  }
+  assert.notEqual(byStation.get('ang_mo_kio').design, byStation.get('mayflower').design);
+  for (const [id, place] of byStation) {
+    const stop = w.station(id);
+    assert.equal(w.zoneAt(place.x, place.y)?.name, stop.name);
+    for (let x = place.x - place.span; x <= place.x + place.span; x++) {
+      for (let y = place.y; y > place.y - place.above; y--) {
+        assert.equal(w.objectAt(x, y), null, id + ' keeps the landing and objects clear');
+        assert.ok(![TERRAIN.PATH, TERRAIN.WATER, TERRAIN.WOOD].includes(w.terrainAt(x, y)), id);
+      }
+    }
+  }
+  assert.ok(byStation.size >= 180, byStation.size + ' landmarks placed');
+  const st = w.station('mayflower');
+  game._placePlayer(st.x + 1, st.y + 1);
+  game.updateRegion();
+  assert.ok(game.stationsFound.has('mayflower'), 'walking into the plaza counts too');
 });

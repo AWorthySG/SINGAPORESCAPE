@@ -162,8 +162,12 @@ export function discoveryCategories(game) {
     if (d?.items.has(id)) s.seen++;
   }
   for (const c of RESOURCE_CATS) { const s = shelves.get(c.id); if (s.total) add(`items:${c.id}`, c.name, '🎒', 'Items', s.seen, s.total); }
-  const regions = (game?.world?.zones || []).filter((z) => !z.instance).map((z) => z.name);
+  // Existing explorers keep their original target. The rail journey has a
+  // separate reward and counts each interchange once, regardless of line.
+  const regions = (game?.world?.zones || []).filter((z) => !z.instance && !z.mrt).map((z) => z.name);
   add('regions', 'Regions', '🗺️', 'Places', regions.filter((n) => game.zonesVisited?.has(n)).length, regions.length);
+  const rail = game?.world?.stations?.filter(s => s.codes) || [];
+  if (rail.length) add('mrt', 'MRT stations', '🚇', 'Places', rail.filter(s => game.stationsFound?.has(s.id)).length, rail.length);
   const rz = game?.world?.resourceZones || [];
   if (rz.length) add('zones', 'Resource zones', '⛏️', 'Places', rz.filter((z) => d?.places.has(z.id)).length, rz.length);
   const pages = game?.story?.pages || new Set();

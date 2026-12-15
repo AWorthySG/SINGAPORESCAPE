@@ -2,6 +2,7 @@
 // an optional progress(game) label. Unlocks are tracked + persisted by the game.
 import { SKILL_IDS } from './skills.js';
 import { ALL_MONSTER_IDS, ALL_BOSS_IDS } from './npcs.js';
+import { RAIL_BY_NAME } from './transport.js';
 
 const own = (g, id) => g.inventory.count(id) > 0 || g.bank.count(id) > 0;
 const coins = (g) => g.inventory.count('coins') + g.bank.count('coins');
@@ -10,6 +11,15 @@ const anyLvl = (g, n) => SKILL_IDS.some((id) => g.skills.level(id) >= n);
 const CODEX = new Set([...ALL_MONSTER_IDS, ...ALL_BOSS_IDS]);
 const codexSeen = (g) => { let n = 0; for (const id in g.kills || {}) if (CODEX.has(id) && g.kills[id] > 0) n++; return n; };
 const questsDone = (g) => Object.values(g.quests).filter((q) => q && q.state === 'done').length;
+const angMoKio = ['ang_mo_kio', 'mayflower', 'bright_hill', 'yio_chu_kang'];
+const trailVisits = g => angMoKio.filter(id => g.stationsFound?.has(id)).length;
+const oldRegions = g => {
+  let count = 0;
+  for (const name of g.zonesVisited) {
+    if (!RAIL_BY_NAME.has(name) || ['Chinatown', 'Marina Bay', 'Gardens by the Bay'].includes(name)) count++;
+  }
+  return count;
+};
 const UNIQUES = ['merlion_blade', 'warlord_cape', 'merlion_amulet', 'boar_tusk', 'tiger_fang', 'leviathan_trident', 'garuda_wings', 'hydra_leather', 'treant_shield', 'megalodon_jaw', 'phantom_robe', 'djinn_lamp', 'revenant_cape'];
 const DRAGON_GEAR = ['dragon_scimitar', 'dragon_2h_sword', 'dragon_longsword', 'dragon_battleaxe', 'dragon_platebody', 'dragon_platelegs', 'dragon_kiteshield', 'dragon_dagger', 'dragon_full_helm'];
 
@@ -32,10 +42,11 @@ export const ACHIEVEMENTS = [
   { id: 'millionaire', cat: 'Wealth', name: 'Millionaire', desc: 'Hold 1,000,000 coins.', test: (g) => coins(g) >= 1000000 },
   { id: 'wilderness', cat: 'Explore', name: 'Into the Wild', desc: 'Enter the Wilderness.', test: (g) => g.zonesVisited.has('The Wilderness') },
   { id: 'explorer', cat: 'Explore', name: 'Explorer', desc: 'Visit six regions.', test: (g) => g.zonesVisited.size >= 6, progress: (g) => `${Math.min(g.zonesVisited.size, 6)}/6` },
-  { id: 'globetrotter', cat: 'Explore', name: 'Globetrotter', desc: 'Visit 13 regions of the open world.', test: (g) => g.zonesVisited.size >= 13, progress: (g) => `${Math.min(g.zonesVisited.size, 13)}/13` },
+  { id: 'globetrotter', cat: 'Explore', name: 'Globetrotter', desc: 'Visit 13 regions of the open world.', test: (g) => oldRegions(g) >= 13, progress: (g) => `${Math.min(oldRegions(g), 13)}/13` },
+  { id: 'ang_mo_kio_trail', cat: 'Explore', name: 'Around Ang Mo Kio', desc: 'Visit Ang Mo Kio, Mayflower, Bright Hill and Yio Chu Kang.', test: g => trailVisits(g) === angMoKio.length, progress: g => `${trailVisits(g)}/${angMoKio.length}` },
   { id: 'badlands', cat: 'Explore', name: 'Into the Badlands', desc: 'Set foot in the Tekong Badlands.', test: (g) => g.zonesVisited.has('Tekong Badlands') },
   { id: 'rift_walker', cat: 'Explore', name: 'Rift Walker', desc: 'Enter the Shadow Rift.', test: (g) => g.zonesVisited.has('The Shadow Rift') },
-  { id: 'cartographer', cat: 'Explore', name: 'Cartographer', desc: 'Visit all 17 regions of the open world.', test: (g) => g.zonesVisited.size >= 17, progress: (g) => `${Math.min(g.zonesVisited.size, 17)}/17` },
+  { id: 'cartographer', cat: 'Explore', name: 'Cartographer', desc: 'Visit 17 regions of the open world.', test: (g) => oldRegions(g) >= 17, progress: (g) => `${Math.min(oldRegions(g), 17)}/17` },
   { id: 'wyrm_slayer', cat: 'Combat', name: 'Wyrm Slayer', desc: 'Defeat The Eternal Wyrm.', test: (g) => (g.kills?.eternal_wyrm || 0) > 0 },
   { id: 'eternal_arms', cat: 'Combat', name: 'Eternal Arms', desc: 'Wield an Eternal weapon.', test: (g) => /^eternal_/.test(g.equipment.get('weapon') || '') },
   { id: 'helper', cat: 'Quests', name: 'Lend a Hand', desc: 'Complete a quest.', test: (g) => questsDone(g) >= 1 },
@@ -73,6 +84,7 @@ export const ACHIEVEMENTS = [
 
 // Coin reward granted the first time each achievement is unlocked.
 export const ACH_REWARDS = {
+  ang_mo_kio_trail: 500,
   first_blood: 100, slayer_25: 500, slayer_250: 5000, boss_slayer: 1000, boss_hunter: 5000, boss_master: 20000,
   apprentice: 500, expert: 2000, master: 25000, high_master: 100000, legend: 1000000, renaissance: 3000, grandmaster: 15000,
   pocket_money: 200, well_off: 5000, millionaire: 50000,

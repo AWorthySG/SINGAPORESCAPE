@@ -13,6 +13,9 @@ jobs:
         scope:
           - tests/mrt-network.test.mjs tests/mrt-directory.test.mjs
           - tests/shortest-travel.test.mjs tests/map.test.mjs tests/map-route.test.mjs
+          - tests/atlas.test.mjs tests/baked-placements.test.mjs
+          - tests/lookup.test.mjs tests/compendium.test.mjs tests/encyclopedia.test.mjs
+          - tests/discovery-inventory.test.mjs tests/worldevents.test.mjs tests/regional-levels.test.mjs tests/parade.test.mjs
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,6 +24,17 @@ jobs:
         with:
           node-version: 22
       - run: node --test ${{ matrix.scope }}
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node tools/build-site.mjs
   browser:
     runs-on: ubuntu-latest
     steps:
@@ -45,6 +59,7 @@ jobs:
               const page=await browser.newPage({viewport:{width,height:820}});
               page.setDefaultTimeout(18000);
               const errors=[];
+              page.on('console', m=>{if(m.text().startsWith('SCENES')) console.log(m.text())});
               page.on('pageerror', e=>{ console.log('PAGE',String(e).slice(0,160)); errors.push(e.message) });
               await page.goto('http://localhost:8234/board.html');
               await page.evaluate(async()=>{
@@ -66,12 +81,20 @@ jobs:
                     resolveDestination:p=>atlasDestination(p,game.world),still:()=>true
                   });
                 };
-                window.directory();
+                const {UI}=await import('./src/ui/ui.js');
+                const ui=window.ui=Object.assign(Object.create(UI.prototype),{
+                  game,el:{modalBody:body},rememberModal:()=>null,closeModal(){ this.modal=null; },
+                  openModal(title,render){this._mapViewport?.destroy();this.modal={};document.getElementById('modal-title').textContent=title;body.replaceChildren();render(body);}
+                });
+                ui.openWorldMap();
               });
               const snap = async (name,scope) => {
                 const pic=(await scope.screenshot({type:'jpeg',quality:88})).toString('base64');
                 for (const chunk of pic.match(/.{1,18000}/g)) console.log(name,chunk);
               };
+              await page.waitForTimeout(500);
+              await snap('MAP'+width,page);
+              await page.locator('.wm-mrt').click();
               await page.locator('.mrt-search').fill('TE 6');
               await page.waitForTimeout(300);
               await snap('DIRECTORY'+width,page);
@@ -119,7 +142,7 @@ jobs:
                     return canvas.toDataURL('image/jpeg',.91).split(',')[1];
                   }
                 });
-                for(const key of ['mayflower','ang_mo_kio','orchard','tampines']){
+                for(const key of ['mayflower','ang_mo_kio','orchard','tampines','dhoby_ghaut','bugis','jurong_east','changi_airport']){
                   const pic=await page.evaluate(id=>window.scene(id),key);
                   for (const chunk of pic.match(/.{1,18000}/g)) console.log('ART'+key,chunk);
                 }

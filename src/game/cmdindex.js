@@ -124,7 +124,11 @@ export function staticEntries() {
 export function placeEntries(game) {
   if (game._cmdPlaces?.world === game.world) return game._cmdPlaces.list;
   const list = (game.world?.zones || []).filter((z) => !z.instance && z.name)
-    .map((z) => ({ kind: 'place', id: z.name, label: z.name, words: 'region place travel', icon: { play: 'ui-places' } }));
+    .map((z) => {
+      const st = z.stationId && game.world.station(z.stationId);
+      const words = st ? ['region place travel mrt', ...st.codes, ...(st.aliases || [])].join(' ') : 'region place travel';
+      return { kind: 'place', id: z.name, label: z.name, words, icon: { play: st ? 'ui-mrt' : 'ui-places' } };
+    });
   for (const { name, x, y } of game.world?.heritageTowns || []) {
     list.push({ kind: 'place', id: name, label: name, words: 'neighbourhood town place travel', icon: { play: 'ui-places' }, go: { x, y } });
   }

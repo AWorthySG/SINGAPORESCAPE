@@ -53,6 +53,28 @@ test('ferry routes count the walks on either side and compare multi-leg routes',
   assert.equal(shorter.distance, 3);
 });
 
+test('a large station network preserves optimal walking, MRT and multi-ferry journeys', () => {
+  const cfg = { width: 110, height: 30, isBlocked: x => x === 51 || x === 89 };
+  const start = tile(1, 1), goal = tile(99, 11);
+  const ferries = [
+    { landing: tile(43, 24), arrival: tile(54, 14) },
+    { landing: tile(58, 12), arrival: tile(97, 13) },
+    { landing: tile(3, 2), arrival: tile(108, 28) },
+  ];
+  const best = ride('to pier', 38, 21);
+  const many = [best, ...Array.from({ length: 68 }, (_, i) => ride(i, i % 34, 2 + i % 2))];
+  for (const range of [0, 1, 2]) {
+    const expected = findTravelRoute(cfg, start, [goal], { range, ferries, stations: [best] });
+    const actual = findTravelRoute(cfg, start, [goal], { range, ferries, stations: many, maxNodes: 150 });
+    assert.equal(actual.distance, expected.distance);
+    assert.equal(actual.st, best.station);
+    assert.equal(actual.ferry, ferries[0].landing);
+  }
+  const near = findTravelRoute(cfg, start, [tile(2, 1)], { ferries, stations: many });
+  assert.equal(near.st, undefined);
+  assert.equal(near.distance, 1);
+});
+
 test('walking out of a restricted area can make an MRT leg available', () => {
   const cfg = { width: 17, height: 5, isBlocked: () => false };
   const station = ride('far', 15, 2);

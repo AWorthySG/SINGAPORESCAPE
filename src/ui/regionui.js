@@ -12,6 +12,7 @@ import { TERRAIN } from '../data/world.js';
 import { formatNumber } from '../core/utils.js';
 import { regionList, regionInfo } from '../game/regioninfo.js';
 import { regionFlavour } from '../data/flavour.js';
+import { RAIL_BY_NAME } from '../data/transport.js';
 import { districtArtwork } from '../data/districtVisuals.js';
 import { playIconHTML, skillIconSVG, tabIconSVG } from '../render/icons.js';
 
@@ -72,7 +73,7 @@ export function regionListHTML(game) {
       const palette = art ? ` style="--district-ink:${art.ink};--district-paper:${art.paper}"` : '';
       return `<button type="button" class="cx-row ency-place-card${r.visited ? '' : ' unseen'}" data-region="${esc(r.name)}"${palette}>` +
         placePicture(art, playIconHTML(r.visited ? 'ui-places' : 'ui-lock', 40)) +
-        `<span class="ency-place-copy"><b>${r.visited ? esc(r.name) : '???'}</b>` +
+        `<span class="ency-place-copy"><b>${r.visited || r.zone.mrt ? esc(r.name) : '???'}</b>` +
         `<span class="cx-row-sub">${r.band ? `Monsters level ${esc(r.band)}` : 'Peaceful'}</span>` +
         `<span class="ency-place-status">${r.visited ? 'Visited' : 'Not visited'}</span></span></button>`;
     }).join('') + '</div>').join('');
@@ -115,7 +116,7 @@ export function regionPageHTML(game, name) {
     html += `<div class="ency-map" style="aspect-ratio:${W}/${H};max-width:min(100%, ${Math.round(260 * W / H)}px)"><img src="${src}" alt="Map of ${esc(r.name)}">${you}</div>` +
       '<div class="ency-legend"><span><i class="lg st"></i>MRT</span><span><i class="lg gv"></i>Quest giver</span><span><i class="lg rz"></i>Resource zone</span>' + (you ? '<span><i class="lg you"></i>You</span>' : '') + '</div>';
   }
-  const note = regionFlavour(r.name);
+  const note = regionFlavour(r.name) || RAIL_BY_NAME.get(r.name)?.blurb;
   if (note) html += `<div class="cx-sec ency-dyk"><h4>Did you know?</h4><p>${esc(note)}</p></div>`;
   if (r.stations.length) html += `<div class="cx-sec"><h4>MRT</h4>${r.stations.map((s) => placeLine(s, playIconHTML('ui-mrt', 22), `<b>${esc(s.name)}</b>`)).join('')}</div>`;
   if (r.givers.length) {

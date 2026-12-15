@@ -7003,7 +7003,7 @@ export class UI {
     // Station gates can be used under attack. A ride from the directory on
     // the map must go through the same checks as tapping a map pin.
     const ride = (station) => obj ? this.game.travelTo(station.id) : this.startMapTravel({
-      x: station.x, y: station.y, label: `${station.name} MRT`, station,
+      x: station.x, y: station.y, label: station.name + (station.localLink ? ' link' : ' MRT'), station,
     }, true);
     const warning = station => mapTravelWarning(this.game, station);
     this.openModal('MRT Network', body => mountMrtDirectory(body, this.game, here, ride, warning),

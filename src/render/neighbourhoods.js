@@ -134,13 +134,25 @@ export function placeNeighbourhoods(world, existing) {
   for (const station of world.stations || []) {
     const { x, y, name } = station;
     if (!station.codes || !world.zoneAt(x, y)?.mrt) continue;
-    const [landmark, frontage] = stationViews(station);
+    const [landmark, frontage, block, amenity] = stationViews(station);
     const sides = [{ x: x - 5, y }, { x: x + 5, y }];
     const focus = add(landmark, name, sides, 2, 1.06, true)
       || add(landmark, name, [{ x: x - 3, y: y + 5 }, { x: x + 3, y: y + 5 }], 2, .98, true);
-    if (focus) {
-      focus.stationId = station.id;
-      add(frontage, name, [sides[focus.x < x ? 1 : 0]], 2, 1.14);
+    if (!focus) continue;
+    focus.stationId = station.id;
+    const court = { x, y: y + 1, rail: true };
+    focus.court = court;
+    const opposite = add(frontage, name, [sides[focus.x < x ? 1 : 0]], 2, 1.14);
+    if (opposite) opposite.court = court;
+    // Face a second row towards the cross street. The busy interchanges
+    // get a small amenity across the square if the verge is still open.
+    if (block) {
+      const rear = add(block, name, [{ x: x - 4, y: y - 4 }, { x: x + 4, y: y - 4 }], 2, 1.13);
+      if (rear) rear.court = court;
+    }
+    if (amenity && station.codes.length > 1) {
+      const far = add(amenity, name, [{ x: x - 5, y: y + 4 }, { x: x + 5, y: y + 4 }], 1, .98);
+      if (far) far.court = court;
     }
   }
   return placed;
@@ -164,6 +176,23 @@ export function estatePaths(world, places) {
       const old = tiles.get(k);
       if (old) old.mask |= mask;
       else tiles.set(k, { tx, ty, mask });
+    }
+    // The station already has a paved cross. Give the back row a side
+    // lane and keep the doorstep of the front row on the plaza side.
+    if (p.court.rail) {
+      const door = p.y + 1;
+      if (door === y) continue;
+      if (door > y || door < y - 2) {
+        const from = Math.min(p.x, x), to = Math.max(p.x, x);
+        let clear = true;
+        for (let tx = from; tx <= to; tx++) {
+          if (world.objectAt(tx, door) || world.terrainAt(tx, door) === T.WATER) { clear = false; break; }
+        }
+        if (clear) for (let tx = from; tx <= to; tx++) tile(tx, door, 2);
+      } else {
+        for (let ty = door; ty < y; ty++) tile(p.x, ty, 1);
+      }
+      continue;
     }
     for (let ty = Math.min(p.y, y); ty <= Math.max(p.y, y); ty++) tile(p.x, ty, 1);
     for (let tx = Math.min(p.x, x); tx <= Math.max(p.x, x); tx++) tile(tx, y, 2);

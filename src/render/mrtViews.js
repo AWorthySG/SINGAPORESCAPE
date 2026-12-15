@@ -320,7 +320,105 @@ const workshop = view(({ shape, rect, oval, line, spray }) => {
   spray(12, 76, .83);
 });
 
+// A glass shopping arcade under a ribbon of illuminated diamond panels.
+// Two rain trees cast a patch of shade across the shop windows.
+const orchard = view(({ shape, line, rect, spray, gradient, oval }) => {
+  shape('M3 73L86 56L120 69L95 84H26Z', '#c9866c', ink, 1.9);
+  line('M13 74L32 81H91L109 73M50 68L59 82M81 68L72 82', sun, 2);
+  shape('M16 69V27Q51 -4 107 9V66L91 73H31Z', gradient(9, 72, '#6ccddd', '#363e64'), ink, 2.5);
+  for (let x = 23; x < 104; x += 11) {
+    const y = 12 + (x - 72) ** 2 / 190;
+    line(`M${x} ${y}l-4 27`, '#cdf2ef', 1.6);
+  }
+  const ribbon = 'M10 21Q31 44 77 23Q102 11 113 21L107 48Q65 30 18 57Z';
+  shape(ribbon, gradient(22, 53, '#ffe577', '#ed6358'), ink, 2.5);
+  for (let i = 0; i < 7; i++) {
+    const x = 24 + i * 13, y = 36 + 5 * Math.cos(i * .75);
+    shape(`M${x} ${y-8}l6 6 -6 9 -6 -6Z`, i % 2 ? '#ff9483' : '#b74d74', '#fff6ce', 1.4);
+  }
+  for (let x = 25; x < 99; x += 15) {
+    rect(x, 54, 13, 16, x === 55 ? '#355676' : '#ffd975', ink, 1.6);
+    line(`M${x+3} 57v10m6 -10v10`, '#fff3b4', 1.4);
+  }
+  line('M45 53H79', '#f96b64', 5);
+  for (const x of [14, 108]) {
+    oval(x, 76, 10, 3, '#776657');
+    shape(`M${x-3} 75l2 -19 -7 -11 10 7 7 -8 -6 13 2 18Z`, '#945444');
+    spray(x, 48, 1.08);
+    spray(x, 40, .78);
+    spray(x, 76, .7, '#ff6c90');
+  }
+});
+
+// From the green at Dhoby Ghaut, the curved slats of the open-air
+// amphitheatre fold out like leaves on either side of the stage.
+const green = view(({ shape, line, oval, spray, gradient }) => {
+  oval(62, 67, 59, 18, '#a7cd5b', jade, 2);
+  for (const x of [16, 38, 58, 84, 105]) spray(x, 47, 1.13);
+  oval(61, 64, 50, 12, '#dab472', ink, 1.8);
+  oval(61, 59, 47, 11, '#ffdc91', ink, 1.4);
+  line('M52 66H73M51 70H74M49 74H76', '#a85a41', 1.6);
+  shape('M20 57Q9 39 18 10Q37 3 63 33Q84 6 107 12Q112 44 102 61Q60 45 20 57Z',
+    gradient(8, 59, '#ffc46d', '#b04f3b'), ink, 2.2);
+  for (let i = 0; i < 6; i++) {
+    const x = 20 + i * 7;
+    line(`M${x} ${12 + i*i*.7}q-5 19 4 ${43 - i*i*.9}M${124-x} ${14 + i*i*.7}q5 19 -4 ${43 - i*i*.9}`, '#ffe9aa', 2);
+  }
+  shape('M43 56Q63 19 83 56Z', '#475569', ink, 1.5);
+  line('M17 10Q34 5 63 32Q87 6 107 12', sun, 2.5);
+  line('M56 55V42L68 39V53', ink, 4);
+  line('M56 55V42L68 39V53', gold, 2);
+  for (const x of [53,65]) oval(x, x === 53 ? 56 : 54, 4.2, 3.2, gold, ink, 1.4, -.3);
+  spray(16, 74, .94, '#ef6596');
+  spray(105, 72, .91, '#ffd36c');
+});
+
+// The west's shopping towers are linked by a glazed elevated walkway.
+const west = view(({ shape, line, rect, gradient, spray }) => {
+  shape('M4 70L27 61H97L120 73L97 84H22Z', '#e3b080');
+  for (const [x,y,w] of [[12,17,32],[68,5,37],[84,30,30]]) {
+    rect(x, y, w, 74-y, gradient(y,74,'#8adedc','#37517e'), ink, 2);
+    rect(x+w-8, y, 7, 73-y, '#394d72');
+    for (let a = y+4; a < 66; a += 6) line(`M${x+2} ${a}h${w-11}`, '#bbf4ed', 1.4);
+    line(`M${x+5} ${y+3}v${70-y}M${x+w-6} ${y+3}v${70-y}`, '#ffc65e', 2.4);
+    rect(x-2, y, w+4, 3, '#fff4c7', ink);
+  }
+  for (const x of [39, 74]) rect(x, 46, 5, 29, '#fff2c0', ink);
+  shape('M25 40L94 33V47L25 55Z', '#355170', ink, 2);
+  for (let i = 0; i < 8; i++) {
+    rect(28+i*8, 42-i*.84, 6, 8, '#62dbc8');
+    line(`M${29+i*8} ${48-i*.84}l4 -5`, '#e0faff', 1.3);
+  }
+  line('M24 40L96 33M26 54L95 46', '#ffb458', 2.1);
+  for (const x of [14,31,83,108]) spray(x, 76, .98, x === 83 ? '#ff6783' : null);
+});
+
+// Canvas awnings over bright rolls of cloth and hanging paper lanterns.
+const bazaar = view(({ shape, line, oval, rect, spray, gradient }) => {
+  shape('M7 74L80 53L118 66L86 84H28Z', '#e9a460');
+  rect(15, 23, 93, 48, '#6e3953', ink, 2);
+  for (let i = 0; i < 9; i++) {
+    const x = 19+i*10, y = 37 + (i % 4) * 3;
+    const colour = ['#ffbd45','#f65076','#54d2cc','#b894df'][i % 4];
+    rect(x, y, 9, 72-y, colour, ink, 1.4);
+    oval(x+4.5,y,4.5,2.3,sun,ink);
+    line(`M${x+2} ${y+5}v${63-y}m2 -2h3m-3 -4h3`, sun, 1.6);
+  }
+  shape('M5 32L24 16H101L119 32Z', gradient(16, 32, '#f77474', '#bc3754'), ink, 2);
+  for (let i = 0; i < 5; i++) {
+    shape(`M${26+i*16} 17h8L${24+i*22} 32h-12Z`, sun, ink, 1.1);
+  }
+  line('M8 5Q60 21 115 5', ink, 1.8);
+  for (const [x,y] of [[16,12],[39,16],[62,17],[85,16],[108,12]]) {
+    oval(x,y,7,8,'#ef454c',ink,1.8);
+    line(`M${x-2} ${y-5}q-4 5 0 11M${x} ${y+7}v4`, gold, 2);
+  }
+  spray(14, 76, .91);
+  spray(107, 74, .88, '#f59d68');
+});
+
 const special = {
+  orchard, dhoby_ghaut: green, jurong_east: west, bugis: bazaar,
   mayflower: birds, ang_mo_kio: tomatoes, toa_payoh: ESTATE_VIEWS.playground,
   tampines: slides, chinese_garden: pagoda, harbourfront: gondolas,
   changi_airport: waterfall, little_india: garlands, khatib: kayaks,
@@ -350,6 +448,12 @@ export function stationViews(station) {
   const [streets, blocks] = surroundings[station.theme] || surroundings.estate;
   const n = parseInt(station.codes[0].slice(2), 10);
   const street = special[station.id] || streets[n % streets.length];
-  const block = blocks[n % blocks.length];
-  return [street, block === street ? villa : block];
+  const views = [street];
+  for (const choices of [blocks, blocks, streets]) {
+    for (let i = 0; i < choices.length; i++) {
+      const next = choices[(n + i) % choices.length];
+      if (!views.includes(next)) { views.push(next); break; }
+    }
+  }
+  return views;
 }

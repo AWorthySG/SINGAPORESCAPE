@@ -183,6 +183,13 @@
   box-shadow: 0 0 0 2px var(--mg-ink), 0 0 0 5px #ffd888;
 }
 .wm-result .mrt-badges { margin-block: 3px; }
+#modal-body .atlas-stop span { font-size: clamp(14px, var(--fs-xs), 16px); }
+@media (max-width: 480px) {
+  #game-root #modal-body .atlas .map-zoom [data-zoom="centre"] { font-size: 14px; padding-inline: 6px; }
+  #game-root #modal-body .atlas .map-zoom { gap: 5px; }
+  #game-root #modal-body .atlas .atlas-layer { font-size: 16px; }
+  #game-root #modal-body .atlas .atlas-rail-hint { font-size: 15px; }
+}
 .atlas-strait {
   position: absolute;
   bottom: 10%; right: 28%;

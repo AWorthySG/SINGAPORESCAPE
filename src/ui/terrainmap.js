@@ -110,7 +110,7 @@ function terrainMarkers(game) {
   buckets.landmark = (game.personalLandmarks || []).map((pin) => ({ ...pin, f: 'landmark' }));
   buckets.town = (game.world.heritageTowns || []).map(({ x, y, name }) => ({ x, y, label: name, f: 'town' }));
   for (const station of game.world.stations) {
-    buckets.mrt.push({ f: 'mrt', x: station.x, y: station.y, station, label: `${station.name} MRT` });
+    buckets.mrt.push({ f: 'mrt', x: station.x, y: station.y, station, label: station.name + (station.localLink ? ' link' : ' MRT') });
   }
   for (const { from, to } of game.world.ferryLinks || []) {
     buckets.ferry.push(ferryMarker(from, to), ferryMarker(to, from));
@@ -155,7 +155,7 @@ const districtAt = (world, m, region = world.zoneAt(m.x, m.y)?.name) => m.f === 
   : heritageTownAt(world, m)?.name || region || 'Open ground';
 const markerName = (m) => m.crossing ? `${m.label} → ${m.crossing.name}` : m.label;
 const lineOf = (code) => MRT_LINES[code.slice(0, 2)];
-const stationBadges = (st) => mrtBadgesHTML(MRT_STATION_SIGNS[st.id]?.badges);
+const stationBadges = (st) => st.localLink ? '' : mrtBadgesHTML(MRT_STATION_SIGNS[st.id]?.badges);
 function stationWords(st) {
   if (!st?.codes) return '';
   const codes = [...st.codes, ...(st.aliases || [])];

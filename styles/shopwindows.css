@@ -1208,6 +1208,8 @@
   position: relative;
   border-radius: 12px;
   padding-inline: 2px;
+  min-width: 0;
+  font-size: clamp(14px, 5cqi, 18px);
 }
 #game-root #modal-window .mrt-lines .mrt-line { padding-bottom: 10px; }
 #game-root #modal-window .mrt-lines .mrt-line::after {
@@ -1383,6 +1385,13 @@ body.menu-big #game-root #modal-window :is(.recipe-materials > div, .recipe-tool
 }
 
 #game-root #modal-window .mrt-list button.mrt-row { width: 100%; text-align: start; }
+@media (max-width: 480px) {
+  #game-root #modal-window .feature-intro:has(~ .mrt-list) { font-size: 16px; gap: 8px; padding: 10px; }
+  #game-root #modal-window .feature-intro:has(~ .mrt-list) b { font-size: 18px; }
+  #game-root #modal-window .mrt-controls :is(.mrt-search, .mrt-unvisited, .mrt-count) { font-size: 16px; }
+  #game-root #modal-window .mrt-list .mrt-row .mrt-destination { font-size: 18px; }
+  #game-root #modal-window .mrt-list .mrt-row .mrt-destination small { font-size: 16px; }
+}
 
 @media (max-width: 620px), (pointer: coarse) and (max-width: 930px), (max-height: 475px) {
   #game-root #modal-window .trade-offer {

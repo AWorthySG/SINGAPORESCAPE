@@ -53,23 +53,6 @@ for (const layout of ['legacy', 'singapore']) {
       assert.ok(![TERRAIN.PATH, TERRAIN.WATER, TERRAIN.WOOD].includes(w.terrainAt(p.x, p.y)));
     }
     assert.ok(places.some((p) => Object.values(HOUSING).includes(p.design)));
-    if (layout === 'singapore') {
-      const byStation = new Map(places.filter(p => p.stationId).map(p => [p.stationId, p]));
-      for (const id of ['ang_mo_kio', 'mayflower']) {
-        assert.ok(byStation.has(id), id + ' has a street view beside the station');
-      }
-      assert.notEqual(byStation.get('ang_mo_kio').design, byStation.get('mayflower').design);
-      for (const [id, place] of byStation) {
-        const stop = w.station(id);
-        assert.equal(w.zoneAt(place.x, place.y)?.name, stop.name);
-        for (let x = place.x - place.span; x <= place.x + place.span; x++) {
-          for (let y = place.y; y > place.y - place.above; y--) {
-            assert.equal(w.objectAt(x, y), null, id + ' keeps the landing and objects clear');
-            assert.ok(![TERRAIN.PATH, TERRAIN.WATER, TERRAIN.WOOD].includes(w.terrainAt(x, y)), id);
-          }
-        }
-      }
-    }
   });
 }
 

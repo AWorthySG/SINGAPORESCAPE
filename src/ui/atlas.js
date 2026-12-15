@@ -96,7 +96,7 @@ export function atlasDestination(place, world) {
   const destination = { x: tile.x, y: tile.y, label: place.label };
   if (ferry) destination.ferry = ferry;
   if (access === 'mrt' && station) {
-    destination.label = `${station.name} MRT`;
+    destination.label = station.name + (station.localLink ? ' link' : ' MRT');
     destination.station = station;
   }
   return destination;
@@ -163,7 +163,7 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
   const bands = new Map(game?.world?.zones?.map(z => [z.name, trainingBand(z)]));
   const rail = atlasRailPlaces(game?.world);
   const byStation = new Map(rail.map(p => [p.stationId, p]));
-  const placeLabel = p => p.rail ? `${p.label} · ${p.rail.codes.join(' ')}`
+  const placeLabel = p => p.rail ? p.label
     : bands.get(p.zone) ? `${p.label} · Lv ${bands.get(p.zone).label}` : p.label;
   let landmark = towns.find((p) => p.label === currentZone)
     || GEOGRAPHIC_PLACES.find((p) => p.zone === currentZone || p.label === currentZone || STATION_BY_ID[p.stationId]?.name === currentZone) || ATLAS_PLACES[0];
@@ -223,7 +223,7 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
     const setting = place.kind === 'fictional' ? 'Fantasy district' : place.realLabel ? `Inspired by ${place.realLabel}` : '';
     const band = bands.get(place.zone);
     const levels = band && (!caution || game.world.zoneAt(destination.x, destination.y)?.wilderness) && `Monsters Lv ${band.label}`;
-    const accessNote = place.rail ? [place.rail.preview && 'Future stop · Open in game', place.rail.blurb]
+    const accessNote = place.rail ? [place.rail.preview && (place.rail.workingName ? 'Future stop · Working name' : 'Future stop · Open in game'), place.rail.blurb]
       : place.workshops ? ['Bank and shops', place.workshops] : [setting, route];
     access.textContent = [levels, ...accessNote].filter(Boolean).join(' · ');
     const detail = ATLAS_INSETS[place.id];
@@ -328,9 +328,10 @@ export function renderSingaporeAtlas(parent, currentZone, { game, onTerrain, onT
       let named = 0;
       for (const p of points) {
         const { sx, sy, w, h } = p;
-        const box = (!p.p.rail || named < limit) && placeMapLabel(used, f, sx, sy, w, h, 9, p.p.side);
+        const box = (!p.p.rail || named < limit) && placeMapLabel(used, f, sx, sy, w, h, 11, p.p.side);
         if (box) named++;
-        const position = box || placeMapLabel([], f, sx, sy, w, h, 9, p.p.side);
+        const position = box || placeMapLabel([], f, sx, sy, w, h, 11, p.p.side);
+        if (!box && position && p.p.id === place.id) used.push(position);
         p.pin.style.left = `${sx}px`;
         p.pin.style.top = `${sy}px`;
         if (position) {
