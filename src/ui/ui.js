@@ -113,6 +113,7 @@ import { setLinkedText } from './links.js';   // names that open their encyclope
 import { openEntry, openSearch } from './encyclopediaui.js';
 import { openPestOfficer, contractTrackerRows, stewardLineHTML, cullingInvOptions } from './cullingui.js';
 import { eventTrackerRows, drawEventMarker, renderEventHud, runWorldEventNotice, eventDestination } from './worldeventsui.js';
+import { openTrails, pendingTrails, trailNotice } from './hiddenTrails.js';
 import { WindowMemory, initWindowEase, toggleTapClose, focusSoon } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { rankBadgeHTML } from '../render/rankart.js';   // a ranked monster's badge (Young to Divine)
@@ -649,6 +650,12 @@ export class UI {
     this.bus.on('skills', () => { this._soon('skills', () => this.renderSkills()); this._soon('combat', () => this.renderCombatPanel()); });
     this.bus.on('xp', (p) => { this._soon('skills', () => this.renderSkills(), 350); this.showXpDrop(p); });
     this.bus.on('learning', () => this._soon('skills', () => this.renderSkills()));   // Codex button shows Wisdom and cards
+    this.bus.on('trailfound', event => this.showBanner(trailNotice(event), 'trail-' + event.guest.id));
+    this.bus.on('trailbonus', ({ skill, left }) => this.modal?.syncTrailBoost?.(skill, left));
+    this.bus.on('trailchange', () => {
+      this.modal?.syncTrails?.();
+      this._soon('skills', () => this.renderSkills());
+    });
     this.bus.on('firstjourney', () => { this._finishStarterHud(); this._wnTrack = null; this._trackerSoon(); });
     this.bus.on('levelup', (p) => this.onLevelUp(p));
     // New stat points can come with a level, and spending them changes the Stats box.
@@ -3976,8 +3983,10 @@ export class UI {
       grid.innerHTML = '';
       this._skillsPanel = this._buildSkillsGrid(grid);
     }
-    const { rows, codex } = this._skillsPanel;
+    const { rows, codex, trails } = this._skillsPanel;
     const g = this.game, skills = g.skills;
+    const pending = pendingTrails(g);
+    if (trails) setText(trails, pending ? `Hidden Trails · ${pending}` : 'Hidden Trails');
     const golden = new Set(g.goldenSkills?.() || []);
     let changedLevel = false;
     for (const row of rows) {
@@ -4098,6 +4107,12 @@ export class UI {
     activities.innerHTML = '<b>Activities</b>';
     activities.addEventListener('click', () => openLifePlay(this));
     links.appendChild(activities);
+    const trailsBtn = document.createElement('button');
+    trailsBtn.className = 'perks-open life-perks-open';
+    const trails = document.createElement('b');
+    trailsBtn.appendChild(trails);
+    trailsBtn.addEventListener('click', () => openTrails(this));
+    links.appendChild(trailsBtn);
     // Resources: where every material comes from and what it goes into.
     const resBtn = document.createElement('button');
     resBtn.className = 'perks-open resources-open';
@@ -4168,7 +4183,7 @@ export class UI {
     }
     grid.appendChild(links);
     this._filterPanelList('skills', grid, '.skill-cell', SKILL_GROUPS.map(({ id, name }) => [id, name]));
-    return { grid, rows, codex };
+    return { grid, rows, codex, trails };
   }
 
   _initSkillJumps(grid) {
@@ -6281,6 +6296,10 @@ export class UI {
   }
 
   noticeAct(action) {
+    if (action?.startsWith('trail:')) {
+      if (!this.modal?.locked) openTrails(this, { visit: action.slice(6), back: this.rememberModal() });
+      return;
+    }
     return runWorldEventNotice(this, action);
   }
 

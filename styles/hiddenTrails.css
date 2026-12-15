@@ -1,0 +1,187 @@
+/* Hidden Trails uses the skills window's cream paper and petrol controls. */
+#game-root .ht-page {
+  --edge: 2px solid var(--wk-petrol-dk);
+  color: var(--wk-ink);
+  font: 650 var(--fs-md, 15px)/1.4 var(--font);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 2px 2px 14px;
+  outline: none;
+  container-type: inline-size;
+}
+#game-root .ht-page h3, #game-root .ht-page p {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  text-transform: none;
+  letter-spacing: normal;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+#game-root .ht-page h3 { font: 900 var(--fs-lg, 18px)/1.18 var(--font); }
+#game-root .ht-page p, #game-root .ht-page details { font-size: var(--fs-sm); color: var(--wk-muted); }
+#game-root .ht-page small, #game-root .ht-link small { display: block; font-weight: 700; font-size: var(--fs-sm); }
+#game-root .ht-page button, #game-root button.ht-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: var(--edge, 2px solid var(--wk-petrol-dk));
+  background: var(--wk-mint);
+  box-shadow: 0 2px 0 var(--wk-petrol-dk);
+  color: var(--wk-ink);
+  border-radius: 12px;
+  padding: 8px;
+  cursor: pointer;
+  font: 850 var(--fs-sm)/1.25 var(--font);
+  min-height: 43px;
+  height: auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-shadow: none;
+  text-transform: none;
+}
+#game-root button.ht-link {
+  margin: 9px 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  text-align: start;
+  background: var(--wk-mint-soft);
+}
+#game-root .ht-link .ht-find { width: 44px; }
+#game-root .ht-link strong { color: var(--wk-petrol); padding: 4px; }
+#game-root .ht-page button:hover:not(:disabled), #game-root button.ht-link:hover { background: var(--wk-mint-hi); }
+#game-root .ht-page button:disabled { cursor: default; background: var(--wk-cream); color: var(--wk-muted); box-shadow: none; border: 1px solid var(--wk-line); opacity: 1; }
+#game-root .ht-page button:focus-visible, #game-root .ht-link:focus-visible {
+  outline: 3px solid #e48932;
+  outline-offset: 2px;
+}
+.ht-heading, .ht-loc, .ht-winnings, .ht-set > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.ht-loc b { font-size: var(--fs-lg, 18px); }
+.ht-loc span, .ht-heading span { font-size: var(--fs-sm); color: var(--wk-petrol); }
+.ht-tabs, .ht-choices, .ht-meet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#game-root .ht-tabs button[aria-pressed="false"] { background: var(--wk-cream-hi); border-color: var(--wk-line); box-shadow: none; }
+.ht-cards { display: grid; gap: 10px; }
+.ht-card, .ht-set {
+  background: var(--wk-cream-hi);
+  border: 1px solid var(--wk-line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.ht-card.ready { box-shadow: 0 0 0 2px var(--wk-mint-edge); }
+.ht-cover {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  grid-template-columns: clamp(54px, 16cqi, 84px) minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--wk-strip);
+  color: white;
+  text-shadow: 0 2px 3px #11263b;
+  overflow: hidden;
+}
+.ht-cover .ht-find { width: 100%; filter: drop-shadow(0 2px 2px #1025377a); }
+.ht-cover .ht-place {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .31;
+}
+.ht-cover > span {
+  border-radius: 20px;
+  font-size: var(--fs-sm);
+  background: #102537b8;
+  padding: 4px 8px;
+}
+#game-root .ht-cover small { color: #ffe29a; }
+.ht-meet { padding: 8px; }
+#game-root .ht-page .ht-meet > * {
+  display: flex;
+  justify-content: start;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-sm);
+  text-align: start;
+  min-width: 0;
+  padding: 5px;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.ht-meet > div { color: var(--wk-muted); }
+#game-root .ht-page .ht-meet .ht-album { background: var(--wk-mint-soft); border-color: var(--wk-line); box-shadow: none; }
+.ht-meet .ht-guest { width: 38px; flex: none; }
+.ht-meet b { margin-left: auto; white-space: nowrap; }
+.ht-set { padding: 12px; display: grid; gap: 9px; }
+.ht-prize, .ht-set span { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-sm); }
+.ht-set .missing { color: var(--wk-muted); }
+.ht-set .missing img { opacity: .5; }
+.ht-scene {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 9/4;
+  border: var(--edge);
+  border-radius: 15px;
+  background: var(--wk-strip);
+}
+.ht-scene .ht-place { width: 100%; height: 100%; display: block; }
+.ht-scene.ht-night .ht-place { filter: brightness(.64) saturate(.88); }
+.ht-scene.ht-rain .ht-place { filter: saturate(.76) brightness(.83); }
+.ht-scene.ht-night::before, .ht-scene.ht-rain::before, .ht-scene.ht-tide::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#181944a8, #183d7744 60%, #06032b42);
+}
+.ht-scene.ht-rain::before {
+  background: repeating-linear-gradient(107deg, transparent 0 22px, #c2e4ff33 22px 23px, transparent 23px 48px),
+    linear-gradient(#29598066, transparent);
+}
+.ht-scene.ht-tide::before { background: linear-gradient(transparent 63%, #ffbe642b); }
+.ht-scene .ht-guest {
+  position: absolute;
+  height: 66%;
+  bottom: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 4px 4px #14202b7d);
+}
+#game-root .ht-scene .ht-pin {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  background: #ffe093;
+  font-size: 18px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #fff8db, 0 4px 6px 2px #14202b80;
+}
+.ht-clue { padding: 10px 12px; background: #fff1c8; border-left: 4px solid #d49231; border-radius: 4px 12px 12px 4px; }
+.ht-clue b { display: block; margin-bottom: 3px; }
+#game-root .ht-choices button { flex-direction: column; }
+.ht-winnings { justify-content: start; margin-top: 8px; }
+.ht-winnings .ht-prize { padding: 7px 10px; border-radius: 10px; background: var(--wk-mint-soft); }
+.ht-page summary { cursor: pointer; font-weight: 800; color: var(--wk-petrol); }
+@container (max-width: 395px) {
+  .ht-cover { grid-template-columns: 54px 1fr; gap: 5px; }
+  .ht-cover > span { grid-area: 2/2; justify-self: start; padding: 1px 8px; }
+  .ht-meet, .ht-choices:has(.ht-prize) { grid-template-columns: 1fr; }
+  #game-root .ht-page .ht-meet span { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+  #game-root .ht-page .ht-meet button { min-height: 44px; }
+}

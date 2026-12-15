@@ -333,26 +333,31 @@ function farGrip(x, y, angle, upright, t, raised, recoil = 0) {
     raised, recoil, facing: side < 0 ? -width : width };
 }
 
+// Give either lead a readable pause in the forward pose before its own flash.
+// Clear the other hand in time for the second pause on the reverse rhythm.
+export const pistolReach = (t) => eased((t + .235) / .145) * (1 - eased((t - .065) / .14));
+
 function pairedPistolMotion(id, anim, off, carry, quiet, recoil) {
-  const t = anim.u - anim.hits[1], across = farReach(t);
+  const t = anim.u - anim.hits[1], across = pistolReach(t);
   const kick = recoil * (quiet ? .38 : 1);
+  const level = aworthy(id) ? .075 : .045;
   const rest = (off ? -.6 : .5) + (off ? -carry : carry);
   const x = Math.sin(rest) * (off ? 9 : 10), y = Math.cos(rest) * (off ? 9 : 10);
   if (off) {
     // The elbow folds in below the collar, then the wrist levels out just
     // before its own marker. Only this arm responds to the second kick.
     const arc = quiet ? 0 : 4 * across * (1 - across);
-    const px = x + ((quiet ? 16 : 19.5) - x) * across - 2.3 * kick;
+    const px = x + ((quiet ? 17.5 : 21.5) - x) * across - 2.3 * kick;
     const py = y + ((quiet ? 1 : -.45) - y) * across + 1.5 * arc - .85 * kick;
-    const angle = -.28 * (1 - across) - .20 * kick;
+    const angle = -.28 * (1 - across) + level * across - .20 * kick;
     return farGrip(px, py, angle, aworthy(id) ? -1.30 : -1.49, t, across, recoil);
   }
   // Drop the near grip out of the other item's path on BOTH rhythms.
   // The draw track alone leaves it half-raised over the far release.
   const raised = clamp(anim.ch.draw) * (1 - across);
-  const px = x + ((quiet ? 11.5 : 14) - x) * raised + (6 - x) * across - 2.5 * kick;
+  const px = x + ((quiet ? 13 : 15.75) - x) * raised + (6 - x) * across - 2.5 * kick;
   const py = y + ((quiet ? 2.4 : 1) - y) * raised + (10.5 - y) * across - .9 * kick;
-  const angle = -.22 * (1 - raised) + .56 * across - .21 * kick;
+  const angle = -.22 * (1 - raised) + level * raised + .56 * across - .21 * kick;
   return { turn: Math.atan2(px, py), length: Math.hypot(px, py), angle, raised, recoil };
 }
 
@@ -468,11 +473,22 @@ function weaponMotion(id, type, opts, off, carry, calm) {
     const twang = !quiet && since > 0 ? Math.sin(since * 46) * 2.7 * clamp(1 - since / .23) : 0;
     raised = Math.max(raised, ch?.bowLift || 0);
     const bump = recoil * (quiet ? .42 : 1);
-    const x = 4.55 + raised * 9.75 - bump * 1.35;
-    const y = 8.9 - raised * 7.1 - bump * .65;
+    const long = type === 'longbow';
+    const x = 4.55 + raised * (long ? 11.25 : 9.75) + bump * (long ? 1.25 : -1.35);
+    const y = 8.9 - raised * (long ? 9.35 : 7.1) - bump * .65;
+    let angle = .3 * (1 - raised) - .12 * bump;
+    if (long) {
+      // Different silhouettes have different resting tilts. Bring the tips
+      // into line, then roll the wrist through the string's first oscillation.
+      const [u, v, u2, v2] = bowTips(id, type);
+      const square = Math.atan2(u - u2, v2 - v) - paintPose(id, type)[3];
+      const whip = quiet ? 0 : (ch?.whip || 0) * .46;
+      angle = .3 * (1 - raised) + (square - .075) * raised + .085 * bump + whip;
+    }
     return { turn: side * Math.atan2(x, y) + side * carry * (1 - raised), length: Math.hypot(x, y),
-      angle: .3 * (1 - raised) - .12 * bump, raised, recoil, draw, handDraw, twang, quiet,
-      string: draw > .065 || (since >= 0 && since < .23), loaded: eased((draw - .18) / .32) };
+      angle, raised, recoil, draw, handDraw, twang, quiet,
+      string: draw > .065 || (since >= 0 && since < .23),
+      loaded: long ? eased((draw - .075) / .14) : eased((draw - .18) / .32) };
   }
   const casting = opts.anim?.weapon;
   if (opts.anim?.kind === 'combat') {
@@ -606,6 +622,24 @@ function weaponMotion(id, type, opts, off, carry, calm) {
     angle: sweep * 0.76 + over * weight - carry * (heavy ? .7 : .35) * (1 - strike), raised: strike, recoil: 0 };
 }
 
+// Bend the two painted limbs toward the drawing hand around a fixed grip.
+// Their halves meet at y = 0. bowString projects the same shear onto each tip.
+const LONG_BOW_FLEX = .105;
+function paintFlexedBow(ctx, id, image, size, gripX, gripY, rotation, draw) {
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-size, side < 0 ? -size : -.25, size * 2, size + .25);
+    ctx.clip();
+    ctx.transform(1, 0, -side * LONG_BOW_FLEX * draw, 1, 0, 0);
+    ctx.rotate(rotation);
+    ctx.scale(-1, 1);
+    clipPaintedString(ctx, id, 'longbow', size, gripX, gripY);
+    ctx.drawImage(image, -gripX * size, -gripY * size, size, size);
+    ctx.restore();
+  }
+}
+
 /** Paint with the sticker's grip on the actual mitten. An unloaded image
  *  leaves the mitten empty until it decodes. */
 export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing = off ? -1 : 1, finish, anim, motion, rodTip } = {}) {
@@ -616,23 +650,25 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   ctx.save();
   ctx.translate(hx, hy);
   if (facing !== 1) ctx.scale(facing, 1);
+  const flex = type === 'longbow' && motion?.string && motion.draw > 0 && ctx.transform && ctx.clip && ctx.rect;
+  // A borrowed sticker's metal tint is baked once (filteredart.js).
+  const tinted = filteredArt(image, image.tint), filter = image.tint && !tinted;
+  const previousFilter = filter && ctx.filter;
+  if (filter) ctx.filter = image.tint;
+  if (flex) paintFlexedBow(ctx, id, tinted || image, size, gripX, gripY, rest + angle, motion.draw);
   ctx.rotate(rest + angle);
   // The inventory bows' string is on the right. In hand, the stave is
   // towards the foe and the string is drawn back on the player's side.
   if (BOWS.has(type)) {
     ctx.scale(-1, 1);
-    if (motion?.string && ctx.rect && ctx.clip) clipPaintedString(ctx, id, type, size, gripX, gripY);
+    if (!flex && motion?.string && ctx.rect && ctx.clip) clipPaintedString(ctx, id, type, size, gripX, gripY);
   }
-  // A borrowed sticker's metal tint is baked once (filteredart.js): a filter
-  // set on the screen's canvas for every frame's swing restyled the page.
-  const tinted = filteredArt(image, image.tint), filter = image.tint && !tinted;
-  if (filter) { ctx.save(); ctx.filter = image.tint; }
   if (type === 'casting_rod' && !off && (rodTip || anim?.kind === 'combat')) {
     const base = heldArtId(id);
     const art = base === 'sig_datin_berang' ? DATIN_ROD_ART : base === 'rhu_surf_rod' ? RHU_ROD_ART : ROD_ART;
     drawCombatRod(ctx, tinted || image, art, size, gripX, gripY, (anim?.ch?.bend || 0) * (anim?.calm ? 0.12 : 0.32), rodTip);
-  } else ctx.drawImage(tinted || image, -gripX * size, -gripY * size, size, size);
-  if (filter) ctx.restore();
+  } else if (!flex) ctx.drawImage(tinted || image, -gripX * size, -gripY * size, size, size);
+  if (filter) ctx.filter = previousFilter;
   const highlight = finish && aworthy(id) && AWORTHY_HIGHLIGHT[type];
   if (highlight) {
     const beat = anim?.hits?.[off ? 1 : 0];
@@ -712,9 +748,14 @@ function bowString(id, type, hx, hy, angle, draw = 0, twang = 0) {
   const [u, v, u2, v2] = bowTips(id, type);
   const top = heldArtPoint(id, hx, hy, angle, u, v);
   const bottom = heldArtPoint(id, hx, hy, angle, u2, v2);
-  const shaft = angle * .35 - .13;
+  const long = type === 'longbow';
+  const shaft = long ? Math.atan2(top[0] - bottom[0], bottom[1] - top[1]) : angle * .35 - .13;
+  if (long) {
+    top[0] -= Math.abs(top[1] - hy) * LONG_BOW_FLEX * draw;
+    bottom[0] -= Math.abs(bottom[1] - hy) * LONG_BOW_FLEX * draw;
+  }
   const dx = Math.cos(shaft), dy = Math.sin(shaft);
-  const pull = draw * (type === 'longbow' ? 10 : 8) - twang;
+  const pull = draw * (long ? 13.5 : 8) - twang;
   return [top, bottom, [(top[0] + bottom[0]) / 2 - pull * dx, (top[1] + bottom[1]) / 2 - pull * dy], [dx, dy]];
 }
 
@@ -733,13 +774,31 @@ function clipPaintedString(ctx, id, type, size, gripX, gripY) {
   ctx.clip('evenodd');
 }
 
-function paintAmmo(ctx, from, tip, alpha) {
+function paintAmmo(ctx, from, tip, alpha, long = false) {
   if (!(alpha > .02)) return;
   const dx = tip[0] - from[0], dy = tip[1] - from[1];
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.translate(from[0], from[1]); ctx.rotate(Math.atan2(dy, dx));
   const length = Math.hypot(dx, dy);
+  if (long) {
+    // Keep a fine light shaft readable against both foliage and the sleeves.
+    ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(length - 2, 0);
+    ctx.strokeStyle = '#382636'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = '#ffdb92'; ctx.lineWidth = .9; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(length, 0); ctx.lineTo(length - 4.6, -2);
+    ctx.lineTo(length - 3.6, 0); ctx.lineTo(length - 4.6, 2); ctx.closePath();
+    ctx.strokeStyle = '#34263c'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#fff6d8'; ctx.fill();
+    ctx.fillStyle = '#f06b43';
+    for (const side of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(0, 2 * side);
+      ctx.lineTo(4.5, 2 * side); ctx.lineTo(7, 0); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
   ctx.strokeStyle = '#a06e40'; ctx.fillStyle = '#ffedbb'; ctx.lineWidth = 0.95;
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(length, 0); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(length + 2.7, 0); ctx.lineTo(length - 1.5, -1.6);
@@ -748,7 +807,7 @@ function paintAmmo(ctx, from, tip, alpha) {
 }
 
 function bowTip(type, nock, [dx, dy]) {
-  const length = type === 'longbow' ? 23 : 20;
+  const length = type === 'longbow' ? 30 : 20;
   return [nock[0] + dx * length, nock[1] + dy * length];
 }
 
@@ -782,7 +841,7 @@ export function drawHeldCue(ctx, id, hx, hy, motion, releasing = false) {
     if (!motion.quiet) { ctx.strokeStyle = '#352b23'; ctx.lineWidth = 1.6; ctx.stroke(); }
     ctx.strokeStyle = '#f6e8c5'; ctx.lineWidth = .8; ctx.stroke();
     ctx.restore();
-    paintAmmo(ctx, nock, bowTip(type, nock, [dx, dy]), loaded);
+    paintAmmo(ctx, nock, bowTip(type, nock, [dx, dy]), loaded, type === 'longbow');
   } else if (type === 'crossbow' && loaded > .02) {
     const branded = aworthy(id);
     const start = aimPoint(id, hx, hy, angle, branded ? [.66, .48] : [.41, .64]);

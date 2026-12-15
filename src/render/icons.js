@@ -23,6 +23,7 @@ import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
 import { PROFESSION_BY_ID, PROFESSIONS } from '../data/professions.js';
 import { ISLAND_TRADES, TRADE_ITEM_ART } from '../data/islandTrades.js';
 import { ISLAND_GATHERING } from '../data/islandGathering.js';
+import { TRAILS } from '../data/hiddenTrails.js';
 import { MONSOON_RELICS } from '../data/monsoonRelics.js';
 import { PARADE_LIGHTS } from '../data/parade.js';
 import { MONSOON_GEAR, MONSOON_TACKLE } from '../data/monsoonGear.js';
@@ -1092,6 +1093,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // Items with A-Worthy mascot-sticker artwork (assets/icons/item-<id>.webp).
   const ITEM_ART = new Set([
     ...ISLAND_GATHERING.flatMap(({ logs, stone, result }) => [logs, stone, result]),
+    ...TRAILS.map(t => t.item),
     ...Object.keys(PARADE_LIGHTS),
     ...Object.keys(MONSOON_RELICS), ...Object.keys(MONSOON_GEAR), ...Object.keys(MONSOON_TACKLE),
     'rhu_surf_rod',

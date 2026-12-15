@@ -5,7 +5,7 @@ import { heroLit } from './herolight.js';
 import { drawCenserSwing, censerBackTurn } from './censerSwing.js';
 import { heroCarry, heroWalk } from './motionkit.js';
 import { drawEquippedArms } from './appearanceart.js';
-import { exactWeapons } from './heldWeapons.js';
+import { exactWeapons, pistolReach } from './heldWeapons.js';
 
 // Ranged and magic limbs are separate from the melee pilot so each batch can
 // be reviewed independently. All parts must load before replacing a portrait.
@@ -41,15 +41,14 @@ export function rangedHeroPose(classId, gait = {}, time = 0, swing = -1, calm = 
   const active = swing >= 0 && swing <= 1;
   let draw = 0, release = 0, charge = 0, cast = 0;
   if (active && classId === 'pistoler') {
-    // A quick snap of the arm: barely any draw, a sharp recoil.
-    draw = smooth(swing / 0.2) * (1 - smooth((swing - 0.22) / 0.1));
+    draw = smooth(swing / 0.14) * (1 - smooth((swing - 0.29) / 0.18));
     release = smooth((swing - 0.22) / 0.06) * (1 - smooth((swing - 0.3) / 0.5));
   } else if (active && classId === 'sniper') {
     // A long, still aim, then one heavy kick of recoil.
     draw = smooth(swing / 0.6) * (1 - smooth((swing - 0.62) / 0.08));
     release = smooth((swing - 0.62) / 0.05) * (1 - smooth((swing - 0.67) / 0.33));
   } else if (active && (classId === 'ranger' || classId === 'archer')) {
-    draw = smooth(swing / 0.48) * (1 - smooth((swing - 0.5) / 0.14));
+    draw = smooth(swing / (classId === 'ranger' ? 0.4 : 0.48)) * (1 - smooth((swing - 0.5) / 0.14));
     release = smooth((swing - 0.5) / 0.08) * (1 - smooth((swing - 0.58) / 0.27));
   } else if (active && (classId === 'sorcerer' || classId === 'wizard' || PLACED[classId])) {
     charge = smooth(swing / 0.6) * (1 - smooth((swing - 0.72) / 0.28));
@@ -164,23 +163,28 @@ export function drawRangedHeroRig(ctx, opts = {}) {
       // shoulder, levels for its own shot, then settles back out of the face.
       const hit = HERO_CLIPS[anim?.id]?.hits?.[1];
       const aim = Number.isFinite(hit)
-        ? smooth((anim.u - hit + 0.2) / 0.2) * (1 - smooth((anim.u - hit - 0.08) / 0.2))
+        ? pistolReach(anim.u - hit)
         : anim ? 0 : Math.max(pose.draw, pose.release);
       const kick = anim ? pose.kick2 : pose.release;
-      const x = -7 + aim * 6 - kick * 2;
+      const x = -7 + aim * 8 - kick * 2;
       const by = y + 5 - aim * 2;
-      const angle = 0.26 * (1 - aim) - kick * 0.3 + pose.step * 0.07;
-      draw('back', x, by, 24, 12, angle, 2, 6, 1, aim * 2 - 1);
+      const angle = (0.26 + pose.step * 0.07) * (1 - aim) - kick * 0.3;
+      const width = aim * 2 - 1;
+      draw('back', x, by, 24, 12, angle, 2, 6, 1, width);
       if (kick > 0 && aim > 0.75) {
-        const mx = x + Math.cos(angle) * 20.5 + Math.sin(angle) * 3;
-        const my = by + Math.sin(angle) * 20.5 - Math.cos(angle) * 3;
+        const mx = x + Math.cos(angle) * 20 * width + Math.sin(angle) * 1.5;
+        const my = by + Math.sin(angle) * 20 * width - Math.cos(angle) * 1.5;
         draw('action', mx, my, 13, 9, angle, 2, 4, kick);
       }
     }
-    if (frame) drawSwingArm(ctx, classId, anim, 'main', kind, sh[0], sh[1] + pose.breathe);
+    if (frame) drawSwingArm(ctx, classId, anim, 'main', kind, sh[0] + pose.draw * 1.5, sh[1] + pose.breathe);
     else {
-      draw('weapon', 9.5 - pose.release * 1.5, y + 3.7, 14, 23, 0.24 + pose.draw - pose.release * 0.35 + pose.step * 0.09, 3, 21);
-      draw('action', 27, y - 6, 16, 10, 0, 2, 5, pose.release);
+      const x = 9.5 + pose.draw * 1.5 - pose.release * 1.5, py = y + 3.7 - 3.4 * pose.draw;
+      const angle = 0.24 + pose.draw * 0.3 - pose.release * 0.35 + pose.step * 0.09 * (1 - pose.draw);
+      draw('weapon', x, py, 14, 23, angle, 3, 21);
+      const mx = x + 10 * Math.cos(angle) + 7.5 * Math.sin(angle);
+      const my = py + 10 * Math.sin(angle) - 7.5 * Math.cos(angle);
+      draw('action', mx, my, 16, 10, angle - .54, 2, 5, pose.release);
     }
   } else if (bow) {
     const shortbow = classId === 'archer';
@@ -194,11 +198,12 @@ export function drawRangedHeroRig(ctx, opts = {}) {
     draw('weapon', 14, y, shortbow ? 21 : 22, shortbow ? 40 : 46, angle, 1.5, shortbow ? 23 : 25);
     // Both string ends and the nocked arrow turn with the bow. Only show the
     // arrow as it is drawn, leaving the idle silhouette clear of the face.
-    const nock = (shortbow ? 9 : 10) - pose.draw * 9;
+    const released = anim ? anim.u >= anim.hits?.[0] : opts.swingK > .5;
+    const nock = shortbow ? 9 - pose.draw * 9 : 10 - (released ? 0 : pose.draw * 14);
     ctx.save(); ctx.strokeStyle = '#f4e5bc'; ctx.lineWidth = 0.7;
     ctx.translate(14, y); ctx.rotate(angle);
     ctx.beginPath(); ctx.moveTo(shortbow ? 8 : 10, shortbow ? -21 : -23); ctx.lineTo(nock, 0); ctx.lineTo(10, shortbow ? 17 : 22); ctx.stroke();
-    if (pose.draw > 0.04 && pose.release < 0.05) {
+    if (pose.draw > 0.04 && pose.release < 0.05 && (shortbow || !released)) {
       ctx.strokeStyle = '#815b36'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(nock - 3, 0); ctx.lineTo(nock + 25, 0); ctx.stroke();
       ctx.fillStyle = '#d8e1e6'; ctx.beginPath();
@@ -208,7 +213,7 @@ export function drawRangedHeroRig(ctx, opts = {}) {
     // The other hand hangs by the hip, then opens out towards the string.
     const drawn = swapOpacity(pose.draw);
     draw('back', -10, y, 15 + raised * 19, 11, (1 - raised) * (1.38 + pose.step * 0.18), 0, 5, 1 - drawn);
-    draw('action', -10, y, 29, 16, 0, 0, 3, drawn);
+    draw('action', -10, y, shortbow ? 29 : 29 - 5 * pose.draw, 16, 0, 0, 3, drawn);
   } else if (classId === 'sniper') {
     const [x, shoulderY] = sh;
     const y = shoulderY + pose.breathe;
