@@ -85,6 +85,23 @@ test('each boss has a single trophy and four linked recipes, two available witho
   }
 });
 
+test('each Monsoon lair pays its one advertised relic, including when bonus loot rolls', () => {
+  const game = new Game();
+  game.chooseClass('swordsman');
+  const loot = [];
+  game._autoLoot = drops => loot.push(...drops);
+  for (const { id } of MONSOON_BOSSES) {
+    const npc = game.npcs.find(n => n.npcId === id);
+    const relic = 'relic_' + id;
+    assert.ok(codexEntry(game, id).drops.some(d => d.id === relic && d.always && d.chance === 1), id);
+    assert.ok(itemSources(relic, game).some(d => d.npcId === id && d.chance === 1), id);
+    loot.length = 0;
+    game.rollDrops(npc, true);
+    game.rollDrops(npc, true, { bonusLoot: true });
+    assert.deepEqual(loot.filter(([item]) => item === relic).map(([, qty]) => qty), [1], id);
+  }
+});
+
 test('every new item, harvest site and encounter resolves its own unique WebP', () => {
   const painted = new Map();
   const read = path => readFileSync(new URL('../' + path, import.meta.url));

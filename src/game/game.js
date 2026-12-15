@@ -9732,8 +9732,11 @@ export class Game extends GameFields {
         : g.family ? (n) => !n.def.boss && n.def.family === g.family
         : (n) => !n.def.boss && (n.def.level || 1) <= cl + 5;
       const targets = chosen ? [g.npc] : this.npcs.filter((n) => n.alive && n.attackable && !n.temporary && fits(n));
-      const trip = planTravel(this, chosen || inWild ? targets : targets.filter((n) => !this.world.zoneAt(n.x, n.y)?.wilderness),
-        { range: this.attackRange() });
+      const reachable = chosen || inWild ? targets : targets.filter(n => !this.world.zoneAt(n.x, n.y)?.wilderness);
+      // A quest may name a species with several homes. Pick a fightable
+      // population before a closer, much stronger one across the border.
+      const suitable = !chosen && g.kind === 'hunt' && reachable.filter(n => !this._farAbove(n, cl));
+      const trip = planTravel(this, suitable?.length ? suitable : reachable, { range: this.attackRange() });
       if (trip) {
         this._questTarget = g.target || null;
         this._questFamily = g.family || null;

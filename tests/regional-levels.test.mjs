@@ -76,3 +76,15 @@ test('a promoted visitor respawns at the same local level without changing its s
   game.player.y = n.spawnY;
   assert.equal(bestSpotsFor(game, level)[0].region, n.def.zone);
 });
+
+test('bounties pay only for the requested population of a shared species', () => {
+  const game = new Game();
+  const other = game.npcs.find(n => n._homeProfile && game.firstHabitat.get(n.npcId).level < n.def.level);
+  const { npcId: id, def: { zone } } = other;
+  const task = { id, zone, need: 5, have: 0 };
+  game.bounties.list = [task];
+  game.progressBounties(game.npcs.find(n => n.npcId === id && n.def.zone !== zone));
+  assert.equal(task.have, 0);
+  game.progressBounties(other);
+  assert.equal(task.have, 1);
+});

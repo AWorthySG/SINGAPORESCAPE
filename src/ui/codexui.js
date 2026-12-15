@@ -566,7 +566,7 @@ export function openCodex(ui, id = null, { view, article, back, backLabel, activ
     ui.setModalBack?.(back, backLabel);
     if (ui.modal) ui.modal.title = title;
     if (ui.el?.modalTitle) ui.el.modalTitle.textContent = title;
-    if (st.view === 'compendium') { renderCompendium(body, cst, (v) => flip(body, v), activeDebuffs); return; }
+    if (st.view === 'compendium') { renderCompendium(body, cst, (v) => flip(body, v), activeDebuffs, game); return; }
     if (ENCY_VIEWS.includes(st.view)) { renderEncyclopedia(ui, body, st.view, (v) => flip(body, v), { back }); return; }
     if (st.id) { renderEntry(body); return; }
     renderList(body);

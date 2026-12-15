@@ -127,7 +127,7 @@ function activeDebuffSummary({ name, effects }) {
 
 /** One article: its chapter, title, summary, body, related links and the
  *  articles either side of it in its chapter. */
-export function compendiumArticleHTML(id, activeDebuffs) {
+export function compendiumArticleHTML(id, activeDebuffs, game) {
   const a = ARTICLE_BY_ID[id];
   if (!a) return '<div class="modal-hint">That article is missing.</div>';
   const ch = CHAPTER_BY_ID[a.chapter];
@@ -137,31 +137,31 @@ export function compendiumArticleHTML(id, activeDebuffs) {
   return `<article class="cp-article"><div class="cp-crumb">${ch.icon} ${esc(ch.title)}</div>` +
     `<h3 class="cp-title">${esc(a.title)}</h3><p class="cp-summary">${esc(a.summary)}</p>` +
     (id === 'combat-debuffs' && activeDebuffs ? activeDebuffSummary(activeDebuffs) : '') +
-    articleBlocks(a).map(blockHTML).join('') +
+    articleBlocks(a, game).map(blockHTML).join('') +
     (related.length ? `<div class="cp-see"><h4>Related</h4><div class="cp-chips">${related.map((r) => `<button type="button" class="cp-chip" data-article="${r.id}">${esc(r.title)}</button>`).join('')}</div></div>` : '') +
     `<div class="cp-nav">${prev ? `<button type="button" class="cp-step" data-article="${prev.id}">&#8592; ${esc(prev.title)}</button>` : '<span></span>'}` +
     `${next ? `<button type="button" class="cp-step next" data-article="${next.id}">${esc(next.title)} &#8594;</button>` : '<span></span>'}</div></article>`;
 }
 
 /** A whole Compendium page (home or an article), with the switch on top. */
-export function compendiumPageHTML(st = defaultCompendiumState(), activeDebuffs) {
+export function compendiumPageHTML(st = defaultCompendiumState(), activeDebuffs, game) {
   const page = st.id && ARTICLE_BY_ID[st.id]
-    ? `<button type="button" class="cx-back cp-back" data-home="1">&#8592; All chapters</button>${compendiumArticleHTML(st.id, activeDebuffs)}`
+    ? `<button type="button" class="cx-back cp-back" data-home="1">&#8592; All chapters</button>${compendiumArticleHTML(st.id, activeDebuffs, game)}`
     : compendiumHomeHTML(st);
   return `<div class="cp-wrap">${codexSwitchHTML('compendium')}${page}</div>`;
 }
 
 /** Draw the Compendium into the modal body. `onSwitch(view)` flips the window
  *  back to the Monster Codex. Safe without a DOM (it only writes the HTML). */
-export function renderCompendium(body, st, onSwitch, activeDebuffs) {
+export function renderCompendium(body, st, onSwitch, activeDebuffs, game) {
   if (!body) return;
-  body.innerHTML = compendiumPageHTML(st, activeDebuffs);
+  body.innerHTML = compendiumPageHTML(st, activeDebuffs, game);
   const wrap = body.querySelector?.('.cp-wrap');
   if (!wrap) return;
   const go = (id) => {
     if (!st.id) st.homeScroll = body.scrollTop;
     st.id = id;
-    renderCompendium(body, st, onSwitch, activeDebuffs);
+    renderCompendium(body, st, onSwitch, activeDebuffs, game);
     body.scrollTop = id ? 0 : st.homeScroll || 0;
   };
   wrap.addEventListener('click', (ev) => {
