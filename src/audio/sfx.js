@@ -84,6 +84,16 @@ const KEPT_LOW = 24;      // ...on the low tier
 const NOISE_TAKES = 3;    // takes of a recipe with noise in it, so repeats aren't one frozen copy
 const TAKE_GAP = 0.02;    // seconds of silence between the takes in one buffer
 const CENTRE_VOICES = 12; // reused voices for centred sounds (placed ones go through the panners)
+// A fresh offline context builds its own wave tables for its oscillators the
+// first time it makes one (about a millisecond for a sine, more for a
+// triangle), which cost far more than rendering the short sound itself. So
+// the renders asked for close together share one context, made in a quiet
+// moment (an idle callback, or a short timer where there is none) rather than
+// in the very frame that plays the sound. Without a page (the tests) each is
+// rendered at once, on its own, as before.
+const BATCH_MOST = 8;     // recipes rendered in one context at most
+const BATCH_WAIT = 250;   // ms an idle callback may wait before it runs anyway
+const BATCH_TIMER = 60;   // ms the timer waits where there are no idle callbacks
 
 const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
 const recipeFor = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
@@ -301,7 +311,7 @@ export class Sfx {
     this._space.wet = this._space.hz = -1;
     this._wetOn = false; this._echoUntil = -Infinity;
     this._low = null; this._tierAt = -Infinity;
-    this._kept?.clear(); this._pool = null; this._Offline = null; this._renderFails = 0;
+    this._kept?.clear(); this._pool = null; this._Offline = null; this._renderFails = 0; this._queue = null;
     this._ringEnd = this._ringKind = null;
     this._last = this._lastKill = this._lastLevel = this._lastPick = null;
     this._autoResumeTried = false;
@@ -800,7 +810,7 @@ export class Sfx {
     this._counts().live++;
     if (this._pan) {
       const p = this.panners[this._rr('pan', this.panners.length)];
-      p.pan.setValueAtTime(this._pan, now);
+      this._panTo(p, now);
       this._out = p;
     }
     for (let i = 0; i < this._nParts; i++) {
@@ -824,7 +834,8 @@ export class Sfx {
   /** Render the recipe taken down into a buffer, in the background: NOISE_TAKES
    *  takes of it back to back when it has noise in it (each its own stretch of
    *  the noise), else one. At its own levels, unnudged: the voice playing it
-   *  sets the level, and the pitch nudge becomes its playback rate. */
+   *  sets the level, and the pitch nudge becomes its playback rate. It joins
+   *  the queue of renders made together (see BATCH_MOST). */
   _render(key) {
     const sr = this.ctx.sampleRate;
     let end = 0, noisy = false;
@@ -842,28 +853,81 @@ export class Sfx {
       if (this._kept.size <= most) break;
       this._kept.delete(old);
     }
+    // Copied: the part objects are reused by the next sound taken down.
+    const parts = [];
+    for (let i = 0; i < this._nParts; i++) parts.push({ ...this._parts[i] });
+    const queue = this._queue || (this._queue = []);
+    queue.push({ key, kept, parts, stride, frames: stride * takes, from: 0 });
+    if (queue.length >= BATCH_MOST || !this._renderSoon()) this._renderQueued();
+  }
+
+  /** Ask for the queued renders to be made in a quiet moment. False where
+   *  there is no page to wait on, and the caller renders them at once. */
+  _renderSoon() {
+    if (this._renderAsked) return true;
+    const g = globalThis;
+    if (!g.document) return false;
+    const run = () => { this._renderAsked = false; this._renderQueued(); };
+    try {
+      if (typeof g.requestIdleCallback === 'function') g.requestIdleCallback(run, { timeout: BATCH_WAIT });
+      else g.setTimeout(run, BATCH_TIMER);
+    } catch { return false; }
+    this._renderAsked = true;
+    return true;
+  }
+
+  /** Render every queued recipe in one offline context, back to back, and
+   *  give each its own stretch of the result as its buffer. */
+  _renderQueued() {
+    const queue = this._queue, ctx = this.ctx, Offline = this._Offline;
+    this._queue = null;
+    if (!queue || !ctx) return;
+    // A recipe forgotten while it waited needs no render.
+    const jobs = queue.filter((j) => this._kept.get(j.key) === j.kept);
+    if (!jobs.length) return;
     const failed = () => {
-      kept.failed = true;
+      for (const j of jobs) j.kept.failed = true;
       // A browser that can't render ahead keeps playing every sound live.
       if (++this._renderFails >= 3) this._Offline = null;
     };
+    if (!Offline) { for (const j of jobs) j.kept.failed = true; return; }
+    const sr = ctx.sampleRate;
+    let total = 0;
+    for (const j of jobs) { j.from = total; total += j.frames; }
     try {
-      const off = new this._Offline(1, stride * takes, sr);
-      for (let take = 0; take < takes; take++) {
-        const at = take * stride / sr;
-        for (let i = 0; i < this._nParts; i++) {
-          const p = this._parts[i];
-          if (p.k === 't') synthTone(off, off.destination, at + p.t0, p.f, p.d, p.w, p.v, p.s, p.a, 1);
-          else {
-            const [buf, offset, seconds] = this._noiseStretch(p.d);
-            synthNoise(off, off.destination, at + p.t0, buf, offset, seconds, p.v, p.f, p.w);
+      const off = new Offline(1, total, sr);
+      for (const j of jobs) {
+        for (let take = 0; take < j.kept.takes; take++) {
+          const at = (j.from + take * j.stride) / sr;
+          for (const p of j.parts) {
+            if (p.k === 't') synthTone(off, off.destination, at + p.t0, p.f, p.d, p.w, p.v, p.s, p.a, 1);
+            else {
+              const [buf, offset, seconds] = this._noiseStretch(p.d);
+              synthNoise(off, off.destination, at + p.t0, buf, offset, seconds, p.v, p.f, p.w);
+            }
           }
         }
       }
-      const done = (buffer) => {
-        if (kept.buffer || !buffer) return;
-        kept.buffer = buffer;
+      const give = (j, buffer) => {
+        if (j.kept.buffer) return;
+        j.kept.buffer = buffer;
         this._counts().rendered++;
+      };
+      let finished = false;
+      const done = (buffer) => {
+        if (finished || !buffer) return;
+        finished = true;
+        if (jobs.length === 1) { give(jobs[0], buffer); return; }
+        // Several at once: each gets a buffer of its own, so forgetting one
+        // frees its samples without waiting for the rest of its batch.
+        try {
+          const data = buffer.getChannelData(0);
+          for (const j of jobs) {
+            const own = ctx.createBuffer(1, j.frames, sr);
+            own.getChannelData(0).set(data.subarray(j.from, j.from + j.frames));
+            give(j, own);
+          }
+        } catch { failed(); }
       };
       // Older Safari reports by event rather than a promise.
       off.oncomplete = (e) => done(e.renderedBuffer);
@@ -882,13 +946,24 @@ export class Sfx {
     const rate = this._pf || 1;
     if (rate !== 1) src.playbackRate.value = rate;
     src.connect(voice.gain);
-    voice.gain.gain.setValueAtTime(this._vf, now);
-    if (voice.panner) voice.panner.pan.setValueAtTime(this._pan, now);
+    // Its level and pan are only set when they differ from the last sound's
+    // through it: most blows of a fight come at one level from one side, and
+    // each setting is one more event on the audio thread's timeline.
+    if (voice.level !== this._vf) { voice.gain.gain.setValueAtTime(this._vf, now); voice.level = this._vf; }
+    if (voice.panner) this._panTo(voice.panner, now);
     const take = kept.next;
     kept.next = (take + 1) % kept.takes;
     src.start(now, take * kept.stride, kept.length);
     voice.until = now + kept.length / rate;
     return true;
+  }
+
+  /** Lean a panner to this._pan, unless it already leans that way (nothing
+   *  else moves a panner, so the last setting still stands). */
+  _panTo(p, now) {
+    if (p.leaning === this._pan) return;
+    p.pan.setValueAtTime(this._pan, now);
+    p.leaning = this._pan;
   }
 
   /** A voice (a gain, and for a placed sound one of the panners after it)
@@ -903,7 +978,7 @@ export class Sfx {
     const panner = placed ? this.panners[list.length] : null;
     const gain = this.ctx.createGain();
     gain.connect(panner || this.sfxIn || this.sfxGain || this.master);
-    const voice = { gain, panner, until: -Infinity };
+    const voice = { gain, panner, until: -Infinity, level: NaN };
     list.push(voice);
     return voice;
   }
