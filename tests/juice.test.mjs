@@ -88,7 +88,7 @@ test('a crit freezes only the sprite struck: the world, and the game, carry on',
   g.addHitsplat(a, Math.ceil(a.maxHp / 2), { crit: true, critX: 2 });
   assert.equal(g.hitStop, 0, 'no whole-world freeze');
   assert.ok(a.stopUntil > a.stopFrom && a.stopUntil - a.stopFrom <= HIT_STOP_CAP, 'the struck sprite stops, capped');
-  assert.equal(b.stopUntil, undefined, 'its neighbour does not');
+  assert.equal(b.stopUntil, 0, 'its neighbour does not');
   const mid = (a.stopFrom + a.stopUntil) / 2;
   assert.equal(spriteDt(a, 16, mid), 16 * HIT_STOP_SLOW, 'slowed during its stop');
   assert.equal(spriteDt(a, 16, a.stopUntil + 1), 16, 'and back to speed after');
@@ -102,7 +102,7 @@ test('a crit freezes only the sprite struck: the world, and the game, carry on',
   // Reduce motion: no stop at all.
   const c = foe(g, 2); g.reduceMotion = true;
   g.addHitsplat(c, c.maxHp, { crit: true, critX: 2 });
-  assert.equal(c.stopUntil, undefined);
+  assert.equal(c.stopUntil, 0);
 });
 
 test('a struck monster squashes and wobbles as the blow lands, then settles', () => {

@@ -54,17 +54,21 @@ const IDLE_ACTS = {
   humanoid: ['look', 'scratch'], drake: ['sniff', 'look'], serpent: ['look'], slime: ['sit'], golem: ['look'],
 };
 
-// What one species does, worked out once per family.
+// What one species does, worked out once per family and sprite. Looked up by
+// family, then sprite: asked for every creature every tick, a joined string
+// key made a new string each time.
 const _traits = new Map();
 function traitsOf(def) {
-  const key = (def.family || '') + '|' + def.sprite;
-  let t = _traits.get(key);
+  const family = def.family || '';
+  let bySprite = _traits.get(family);
+  if (!bySprite) _traits.set(family, (bySprite = new Map()));
+  let t = bySprite.get(def.sprite);
   if (!t) {
     const night = NIGHT_FAMILIES.has(def.family) || NIGHT_SPRITES.has(def.sprite);
     const day = !night && (DAY_SPRITES.has(def.sprite) || DAY_FAMILIES.has(def.family));
     t = { day, night, prey: PREY_FAMILIES.has(def.family), pack: PACK_FAMILIES.has(def.family),
       idle: IDLE_ACTS[def.sprite] || null, basks: def.sprite === 'reptile' || def.sprite === 'turtle' };
-    _traits.set(key, t);
+    bySprite.set(def.sprite, t);
   }
   return t;
 }

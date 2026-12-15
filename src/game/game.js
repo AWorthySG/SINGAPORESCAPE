@@ -1458,7 +1458,16 @@ export class Game {
     const index = this._npcIndex.sync(), ndt = this.hitStop > 0 ? adt : wdt;
     const nearby = index.frameNpcs(this.player.x, this.player.y, UPDATE_RADIUS, this._npcsAround(index));
     const active = replayBatch ? this._gatherReplayActors(replayBatch, nearby, index, dt, retryAutoPick) : nearby;
-    for (const n of active) n.update(spriteDt(n, ndt, this.playMs), ndt);
+    // A monster at full speed is handed this frame's own `dt`, the very number
+    // passed in, rather than a freshly worked-out equal one: V8 boxes a newly
+    // computed number afresh for every call, and with hundreds of monsters in
+    // reach that was 10-20KB of garbage a frame (more GC pauses on phones).
+    const now = this.playMs;
+    for (const n of active) {
+      const sdt = spriteDt(n, ndt, now);
+      if (sdt === dt && ndt === dt) n.update(dt, dt);
+      else n.update(sdt, ndt);
+    }
     this.playMs += dt;
     this._tickPotions(dt);
 
@@ -8065,7 +8074,11 @@ export class Game {
       // Pack size from a per-tile count of nearby monsters (25 lookups, not a scan of every monster).
       if (!packAt) {
         packAt = new Map();
-        for (const o of near) if (o.alive && o.attackable && !o.ally && !o.temporary) { const k = o.x * 4096 + o.y; packAt.set(k, (packAt.get(k) || 0) + 1); }
+        // Only tiles within 2 of a candidate (itself within reach above) are
+        // looked up, so monsters further off can't change a count: leaving
+        // them out spares most of the map entries (a hitch on each pick).
+        const span = Math.max(25, range + 2) + 2;
+        for (const o of near) if (o.alive && o.attackable && !o.ally && !o.temporary && Math.abs(o.x - p.x) <= span && Math.abs(o.y - p.y) <= span) { const k = o.x * 4096 + o.y; packAt.set(k, (packAt.get(k) || 0) + 1); }
       }
       let pack = -1;   // not counting itself
       neighbours: for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {

@@ -48,7 +48,7 @@ export function footFx(game, st) {
   }
   st.fx = p.x; st.fy = p.y;
   if (game.lowFx || !p.alive) { st.tile = -1; return; }
-  monsterMarks(game, marks, p);
+  monsterMarks(game, marks, p, st);
   const c = p.renderCenter();
   // A running footstep raises a small puff behind the player.
   if (stepped && p.running && p.moving) dust(game, c.x - (p.facing?.dx || 0) * 6, c.y + 13, 2);
@@ -105,17 +105,28 @@ function splash(game, who) {
 const MARK_RADIUS = 12;
 // Each walker's last step is kept here, off the monster itself: monsters keep
 // one fixed shape from the moment they are made (tests/crowdlogic.test.mjs).
+// A record counts only if it was seen in the circle on the call before (its
+// `call` stamp), which is the same as forgetting everyone who left it, without
+// a WeakMap delete for each of the hundreds of monsters outside it every frame
+// (that was most of this function's cost, itself 10-20% of the game's own
+// frame work in a crowd).
 const lastStep = new WeakMap();
-function monsterMarks(game, marks, p) {
+function monsterMarks(game, marks, p, st) {
+  const call = st.markCall = (st.markCall || 0) + 1;
   const list = game._npcsAround ? game._npcsAround() : game.npcs || [];
   for (const n of list) {
-    if (!n.alive || Math.abs(n.x - p.x) > MARK_RADIUS || Math.abs(n.y - p.y) > MARK_RADIUS) { lastStep.delete(n); continue; }
-    const st = lastStep.get(n);
-    if (!st) { lastStep.set(n, { phase: n.walkPhase, x: n.x, y: n.y }); continue; }
-    const was = st.phase;
-    st.phase = n.walkPhase;
-    if (Math.floor(n.walkPhase + 1e-9) <= Math.floor(was + 1e-9)) { st.x = n.x; st.y = n.y; continue; }
-    stepMarks(game.world, marks, n, st.x, st.y, game.playMs || 0, { prints: (n.def?.scale || 1) >= 1.25 });
-    st.x = n.x; st.y = n.y;
+    if (!n.alive || Math.abs(n.x - p.x) > MARK_RADIUS || Math.abs(n.y - p.y) > MARK_RADIUS) continue;
+    const s = lastStep.get(n);
+    if (!s || s.call !== call - 1) {   // new to the circle (or back in it): watch from here
+      if (s) { s.phase = n.walkPhase; s.x = n.x; s.y = n.y; s.call = call; }
+      else lastStep.set(n, { phase: n.walkPhase, x: n.x, y: n.y, call });
+      continue;
+    }
+    s.call = call;
+    const was = s.phase;
+    s.phase = n.walkPhase;
+    if (Math.floor(n.walkPhase + 1e-9) <= Math.floor(was + 1e-9)) { s.x = n.x; s.y = n.y; continue; }
+    stepMarks(game.world, marks, n, s.x, s.y, game.playMs || 0, { prints: (n.def?.scale || 1) >= 1.25 });
+    s.x = n.x; s.y = n.y;
   }
 }

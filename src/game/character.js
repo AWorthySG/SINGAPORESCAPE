@@ -26,7 +26,12 @@ function animationEase(dt) {
   _offsetEase = 1 - Math.exp(-dt / 35);
   _walkEase = 1 - Math.exp(-dt / 82);
 }
-const _raw = { x: 0, y: 0 };   // scratch for _tickTimers (no new object per character per frame)
+// Scratch for _tickTimers (no new object per character per frame). A class of
+// its own, made holding fractions: plain { x, y } objects share one hidden
+// class across the game, some hold non-numbers, and V8 then boxed each
+// fraction written into this one (two allocations per swinging monster a frame).
+class OffsetScratch { constructor() { this.x = 0.5; this.y = 0.5; } }
+const _raw = new OffsetScratch();
 // Below this (a millionth of a pixel, or of a stride) the eased offset and walk
 // weight are as good as settled, and are landed on exactly 0 (see _tickTimers).
 const SETTLED = 1e-6;
@@ -36,6 +41,28 @@ const SETTLED = 1e-6;
 export function characterAtRest(c) {
   return !c.moving && c._offOn && c.animMove === 0 && c._offX === 0 && c._offY === 0 && !c.path.length
     && !(c.hurt > 0) && !(c.swing > 0) && !(c.knock > 0) && !(c.turnT > 0) && !(c.strikeWait > 0);
+}
+
+// Number fields that soon hold fractions (or numbers V8 keeps as fractions):
+// timers run down by a frame's ms, strides, steps and offsets ease, tiles come
+// from sums. V8 keeps a whole 0 as a small integer, so the first fraction
+// stored in each field re-shaped the characters (a new hidden class per
+// field) part-way through play. The crowd was left on a mix of shapes, and
+// the per-frame code reading them (_tickTimers above all) went megamorphic:
+// slower, and boxing each number it read (130-300 bytes of garbage per moving
+// monster a frame, so more GC pauses on phones).
+const FRACTIONAL = ['x', 'y', 'tx', 'ty', 'progress', 'moveDuration', 'stepMul', 'hurt', 'swing', 'swingDur', 'lungeDX', 'lungeDY',
+  'knock', 'knockDX', 'knockDY', 'strikeWait', 'walkPhase', 'animMove', 'turnT', '_offX', '_offY'];
+const _widened = new WeakMap();   // field list -> the classes already widened
+/** Give `fields` room for fractions before play, once per class: the first
+ *  object stores a fraction in each and puts its own value back, and every
+ *  object made after it takes that shape. Values are unchanged. */
+export function widenNumberFields(obj, fields, cls = obj.constructor) {
+  let done = _widened.get(fields);
+  if (!done) _widened.set(fields, (done = new Set()));
+  if (done.has(cls)) return;
+  done.add(cls);
+  for (const k of fields) { const v = obj[k]; obj[k] = 0.5; obj[k] = v; }
 }
 
 export class Character {
@@ -79,6 +106,7 @@ export class Character {
     this._offX = 0;
     this._offY = 0;
     this._offOn = false;   // until the first frame the drawn offset is the raw one
+    widenNumberFields(this, FRACTIONAL, new.target);   // once per class (see FRACTIONAL)
   }
 
   /** Where the body should be pushed this instant: a swing's lunge (a small
