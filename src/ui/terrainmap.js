@@ -808,6 +808,10 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
 
     if (filters.has('mrt')) {
       const names = [];
+      // Names are added last, so reserve the already painted service icons.
+      if (f.zoom >= 2) for (const { x, y, marker } of hits) {
+        if (markerStyle[marker.f]?.badge) used.push({ left: x - 8, top: y - 8, right: x + 8, bottom: y + 8 });
+      }
       for (const m of rail) {
         const codes = m.station.codes, x = X(m.x), y = Y(m.y);
         if (!inside(x, y, 7) || (f.zoom < 1.35 && codes.length === 1)) continue;

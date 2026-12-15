@@ -6,7 +6,7 @@ import { MRT_BRANCHES, mrtBadgesHTML, mrtMatches } from '../src/ui/mrtDirectory.
 
 test('the MRT directory finds neighbourhoods, interchanges and former codes', () => {
   const first = query => mrtMatches(MRT_NETWORK, { query })[0]?.name;
-  assert.equal(first(' Mayflower MRT '), 'Mayflower');
+  assert.equal(first(' Mayflower MRT Station '), 'Mayflower');
   assert.equal(first('te 6'), 'Mayflower');
   assert.equal(first('ang-mo-kio'), 'Ang Mo Kio');
   assert.equal(first('AMK'), 'Ang Mo Kio');

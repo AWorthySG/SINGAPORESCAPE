@@ -264,6 +264,41 @@ function reconstruct(parent, width, start, ex, ey) {
   return path;
 }
 
+// With hundreds of MRT exits a uniform search can exhaust the map preview
+// budget expanding around every station. Estimate remaining travel on an
+// empty map, retaining all ferry shortcuts. Ignoring walls can only make
+// the trip shorter. Boarding still takes one step from a one-tile radius.
+function travelEstimate(goal, range, ferries, step, diagonal) {
+  const walk = (x, y, target, reach) => {
+    const dx = Math.max(0, Math.abs(x - target.x) - reach);
+    const dy = Math.max(0, Math.abs(y - target.y) - reach);
+    return Math.max(dx, dy) * step + Math.min(dx, dy) * (diagonal - step);
+  };
+  // Work backwards from the goal to the landing points. A landing's
+  // cheapest continuation might take another boat after disembarking.
+  const pending = ferries.filter(f => f.arrival).map(({ landing, arrival }) => ({
+    landing, arrival, cost: step + walk(arrival.x, arrival.y, goal, range),
+  }));
+  const via = [];
+  while (pending.length) {
+    let next = 0;
+    for (let i = 1; i < pending.length; i++) if (pending[i].cost < pending[next].cost) next = i;
+    const [pier] = pending.splice(next, 1);
+    via.push(pier);
+    for (const f of pending) {
+      if (f.cost > pier.cost + step) f.cost = Math.min(f.cost, pier.cost + step + walk(f.arrival.x, f.arrival.y, pier.landing, 1));
+    }
+  }
+  return (x, y) => {
+    let best = walk(x, y, goal, range);
+    for (const pier of via) {
+      if (pier.cost >= best) break;
+      best = Math.min(best, pier.cost + walk(x, y, pier.landing, 1));
+    }
+    return best;
+  };
+}
+
 /** Shortest trip to any goal, using the distance a player actually moves.
  *  Boarding costs one tile's worth of travel and MRT travel is instant.
  *  Equal lengths favour saving the fare, then taking fewer ferries.
@@ -307,13 +342,17 @@ export function findTravelRoute(cfg, start, goals, { range = 0, stations = [], f
   // tie-breakers together worth less than a single walking step.
   const fare = ferries.length + 1, tieScale = fare * 2;
   const unit = 1000000, step = unit * tieScale, diagonal = Math.round(Math.SQRT2 * unit) * tieScale;
+  // When boarding at the start, every possible ride is offered immediately.
+  // Keep the uniform search for trips that have yet to reach a legal departure.
+  const estimate = stations.length > 32 && goals.length === 1 && (!canBoardMrtAt || canBoardMrtAt(start.x, start.y))
+    ? travelEstimate(goals[0], range, ferries, step, diagonal) : null;
   HN = 0;
   const offer = (x, y, i, cost, prev, link) => {
     if (mark[i] >= seen && (mark[i] === closed || g[i] <= cost)) return;
     mark[i] = seen; g[i] = cost; parent[i] = prev;
     if (link) transit.set(i, link);
     else transit.delete(i);
-    hpush(x, y, cost);
+    hpush(x, y, estimate ? cost + estimate(x, y) : cost);
   };
   offer(start.x, start.y, source, 0, -1);
   let offerMrt = stations.length > 0, visited = 0;

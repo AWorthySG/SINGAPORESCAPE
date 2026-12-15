@@ -7005,7 +7005,8 @@ export class UI {
     const ride = (station) => obj ? this.game.travelTo(station.id) : this.startMapTravel({
       x: station.x, y: station.y, label: `${station.name} MRT`, station,
     }, true);
-    this.openModal('MRT Network', body => mountMrtDirectory(body, this.game, here, ride),
+    const warning = station => mapTravelWarning(this.game, station);
+    this.openModal('MRT Network', body => mountMrtDirectory(body, this.game, here, ride, warning),
       { back, backLabel: 'World Map', returnTask: this.modal?.returnTask });
     this.modal.kind = 'transport';
     // The nearest stops change with the player, so an old list's scroll

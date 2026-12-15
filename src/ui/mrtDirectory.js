@@ -27,7 +27,7 @@ const order = Object.fromEntries(Object.entries(MRT_BRANCHES).map(([key, routes]
   const ids = new Set(routes.flatMap(r => MRT_ROUTES[r]));
   return [key, new Map([...ids].map((id, i) => [id, i]))];
 }));
-const normalise = s => s.toLowerCase().replace(/\bmrt\b|[^a-z0-9]/g, '');
+const normalise = s => s.toLowerCase().replace(/\b(?:mrt|station)\b|[^a-z0-9]/g, '');
 
 // Start with nearby stops. An exact station or code always wins a search,
 // e.g. NS1 before NS10, and an interchange is reachable by any of its codes.
@@ -62,11 +62,12 @@ function lineButton(id, label, { colour, name } = {}) {
     + (colour ? ` class="mrt-line" style="--rail:${esc(colour)}"` : '') + `>${label}</button>`;
 }
 
-function stationRow(game, st, current, legacy, ride) {
+function stationRow(game, st, current, legacy, ride, warning) {
   const sign = MRT_STATION_SIGNS[st.id];
   const badges = !st.localLink && mrtBadgesHTML(sign?.badges);
   const link = sign?.service || 'Link';
   const sub = legacy && sign?.name !== st.name ? sign?.name : st.blurb;
+  const caution = !current && warning?.(st);
   const row = document.createElement(current ? 'div' : 'button');
   row.className = 'dialogue-option mrt-row' + (current ? ' current' : '');
   row.dataset.mrtStation = st.id;
@@ -75,8 +76,10 @@ function stationRow(game, st, current, legacy, ride) {
     + (game.stationsFound.has(st.id) && !current ? ' <span class="mrt-visited" role="img" aria-label="Visited" title="Visited">✓</span>' : '')
     + (st.preview ? ` <span class="mrt-preview">${st.workingName ? 'Future stop · Working name' : 'Future stop'}</span>` : '')
     + (sub ? `<small title="${esc(sub)}">${esc(sub)}</small>` : '') + '</span>'
+    + (caution ? `<span class="mrt-caution">${esc(caution)}</span>` : '')
     + (current ? '<span class="mrt-here">You are here</span>' : '');
-  if (!current) {
+  if (current) row.tabIndex = -1;
+  else {
     row.type = 'button';
     const warm = () => game.previewMrt(st);
     row.addEventListener('pointerenter', warm);
@@ -87,7 +90,7 @@ function stationRow(game, st, current, legacy, ride) {
   return row;
 }
 
-export function mountMrtDirectory(body, game, here, ride) {
+export function mountMrtDirectory(body, game, here, ride, warning) {
   const { stations } = game.world;
   const origin = stations.find(s => s.id === here) || game.player;
   const found = game.stationsFound;
@@ -105,18 +108,18 @@ export function mountMrtDirectory(body, game, here, ride) {
       <input class="mrt-search" type="search" placeholder="Station or code" aria-label="Search by station name or code" autocomplete="off" spellcheck="false">
       <button type="button" class="mrt-unvisited" aria-pressed="false">Unvisited</button>
       ${lines ? `<div class="mrt-lines" role="group" aria-label="Filter by train line">${lines}</div>` : ''}
-      <span class="mrt-count" role="status"></span>
+      <div class="mrt-count"><span role="status"></span>${legacy ? '' : '<span>Future stops are playable</span>'}</div>
     </div>
     <div class="mrt-list"></div>
     <button type="button" class="wm-go mrt-more"></button>`;
   const input = body.querySelector('.mrt-search'), toggle = body.querySelector('.mrt-unvisited');
-  const count = body.querySelector('.mrt-count'), list = body.querySelector('.mrt-list');
+  const count = body.querySelector('.mrt-count [role="status"]'), list = body.querySelector('.mrt-list');
   const buttons = body.querySelectorAll('[data-mrt-line]'), more = body.querySelector('.mrt-more');
   let line = '', unvisited = false, matches;
   function append() {
     const start = list.childElementCount;
     const page = matches.slice(start, start + PAGE);
-    for (const st of page) list.appendChild(stationRow(game, st, st.id === here, legacy, ride));
+    for (const st of page) list.appendChild(stationRow(game, st, st.id === here, legacy, ride, warning));
     const left = matches.length - list.childElementCount;
     more.hidden = !left;
     more.textContent = `Show ${Math.min(PAGE, left)} more`;
