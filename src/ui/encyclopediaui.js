@@ -25,7 +25,7 @@ import { discoveryCategories, discoveryTotals, claimDiscovery, obtainableItems }
 import { handleItemSourceAction, itemPageHTML, openSkillGuide } from './skillguideui.js';
 import { codexSwitchHTML } from './compendiumui.js';
 import { openCodex, openCompendium } from './codexui.js';
-import { regionPageHTML, regionListHTML } from './regionui.js';
+import { regionPageHTML, regionListHTML, showLandmarkArt } from './regionui.js';
 import { forYouHTML } from './foryouui.js';
 import { searchHTML, searchResultsHTML, noteRecent, shopPageHTML } from './searchui.js';
 import { correctQuery } from '../game/lookup.js';
@@ -244,6 +244,7 @@ export function renderEncyclopedia(ui, body, view, flip, { back } = {}) {
   body.innerHTML = encyclopediaPageHTML(ui, view, { headerBack, deferArt: true });
   const wrap = body.querySelector?.('.ency-wrap');
   if (!wrap) return;
+  if (view === 'places') showLandmarkArt(body, wrap);
   const watchIcons = (results, start) => {
     if (results) watchListArt(body, results, (row, art) => {
       art.innerHTML = itemIcon(row.dataset.item, 36, !row.classList.contains('unseen'));

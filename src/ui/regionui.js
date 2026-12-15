@@ -16,6 +16,7 @@ import { RAIL_BY_NAME } from '../data/transport.js';
 import { districtArtwork } from '../data/districtVisuals.js';
 import { RAIL_LANDMARKS } from '../render/rail/landmarks.js';
 import { streetPainting } from '../render/streetArt.js';
+import { deferSlotArt, showViewportRows } from './slotgrid.js';
 import { playIconHTML, skillIconSVG, tabIconSVG } from '../render/icons.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -58,9 +59,50 @@ export function regionMapSrc(game, r) {
   return cache[r.name];
 }
 
-function placePicture(art, fallback = '') {
+function placePicture(art, fallback = '', station, large = false) {
   if (!art) return `<span class="ency-place-picture unknown" aria-hidden="true">${fallback}</span>`;
+  if (station && RAIL_LANDMARKS[station.id]) {
+    const picture = `<span class="ency-place-picture landmark" data-landmark="${esc(station.id)}" aria-hidden="true"></span>`;
+    if (!large) return picture;
+    return `<button type="button" class="ency-landmark-view" aria-expanded="false" aria-label="${esc(RAIL_LANDMARKS[station.id].label)} artwork">${picture}<span class="ency-zoom">Enlarge</span></button>`;
+  }
   return `<span class="ency-place-picture${art.scenery ? ' scenery' : ''}" aria-hidden="true"><img src="${esc(art.scenery || art.src)}" alt="" loading="lazy" decoding="async"></span>`;
+}
+
+// The Places grid can have almost two hundred unlocked pictures. Only
+// paint the rows on screen. The detail view gets its own larger canvas.
+export function showLandmarkArt(root, scope) {
+  const rows = scope.querySelectorAll?.('[data-landmark]') || [];
+  for (const well of rows) {
+    const design = RAIL_LANDMARKS[well.dataset.landmark];
+    const button = well.closest('.ency-landmark-view');
+    if (button) {
+      button.onclick = () => {
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
+        button.querySelector('.ency-zoom').textContent = open ? 'Reduce' : 'Enlarge';
+      };
+    }
+    deferSlotArt(well, show => {
+      if (!show) return well.replaceChildren();
+      if (well.firstChild) return;
+      const canvas = well.ownerDocument.createElement('canvas');
+      const scale = button ? 6 : 1;
+      canvas.width = 128 * scale;
+      canvas.height = 92 * scale;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      if (button) {
+        ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height);
+        design.draw(ctx);
+      } else {
+        const thumbnail = streetPainting(design);
+        if (thumbnail) ctx.drawImage(thumbnail, 0, 0, canvas.width, canvas.height);
+      }
+      well.appendChild(canvas);
+    });
+  }
+  if (rows.length) showViewportRows(root, scope, rows);
 }
 
 /** Every region: name, level band and a picture revealed on the first visit. */
@@ -74,7 +116,7 @@ export function regionListHTML(game) {
       const art = r.visited ? districtArtwork(r.name) : null;
       const palette = art ? ` style="--district-ink:${art.ink};--district-paper:${art.paper}"` : '';
       return `<button type="button" class="cx-row ency-place-card${r.visited ? '' : ' unseen'}" data-region="${esc(r.name)}"${palette}>` +
-        placePicture(art, playIconHTML(r.visited ? 'ui-places' : 'ui-lock', 40)) +
+        placePicture(art, playIconHTML(r.visited ? 'ui-places' : 'ui-lock', 40), RAIL_BY_NAME.get(r.name)) +
         `<span class="ency-place-copy"><b>${r.visited || r.zone.mrt ? esc(r.name) : '???'}</b>` +
         `<span class="cx-row-sub">${r.band ? `Monsters level ${esc(r.band)}` : 'Peaceful'}</span>` +
         `<span class="ency-place-status">${r.visited ? 'Visited' : 'Not visited'}</span></span></button>`;
@@ -91,17 +133,13 @@ export function regionPageHTML(game, name) {
   const art = districtArtwork(r.name);
   const station = RAIL_BY_NAME.get(r.name);
   const landmark = station && RAIL_LANDMARKS[station.id];
-  if (art && landmark) {
-    const picture = streetPainting(landmark)?.toDataURL?.();
-    if (picture) art.src = picture;
-  }
   const palette = art ? ` style="--district-ink:${art.ink};--district-paper:${art.paper}"` : '';
   const mon = (id) => {
     const d = regionalMonster(game, id, name);
     return `<button type="button" class="cp-chip ency-chip" data-monster="${esc(id)}" data-habitat="${esc(name)}">${game?.kills?.[id] > 0 ? esc(d.name) : '???'} <small>${formatNumber(d.level)}</small></button>`;
   };
   let html = `<div class="cx-entry ency-entry ency-region"><div class="ency-place-hero"${palette}>` +
-    (art ? placePicture(art) : '') +
+    (art ? placePicture(art, '', station, true) : '') +
     `<div class="ency-place-heading"><div class="cx-entry-name">${esc(r.name)}</div>` +
     `<div class="cx-entry-lvl">${r.band ? `Monsters level ${esc(r.band)}` : 'Peaceful'} · ${esc(r.group)}${r.visited ? '' : ' · not visited yet'}</div>`;
   if (landmark) {
