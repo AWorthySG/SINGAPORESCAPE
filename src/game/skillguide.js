@@ -822,6 +822,7 @@ export function itemSources(id, game) {
     out.push({ kind: 'node', source: s, chance: g.chance, min: g.min || 1, max: g.max || 1, rare: !!g.rare,
       ...(s.water ? { fish: g } : {}) });
   }
+  if (ITEMS[id]?.fromGift) out.push({ kind: 'christmasGift', from: ITEMS[id].fromGift });
   if (FIELD_BY_ITEM[id]) out.push({ kind: 'fieldFind', from: FIELD_BY_ITEM[id].source });
   if (ITEMS[id]?.fieldBase) out.push({ kind: 'fieldwork', from: ITEMS[id].fieldBase });
   if (!_recipes) allRecipes();
@@ -909,6 +910,7 @@ export function itemOtherUses(id) {
   if (parseCharm(id)) add('drink', 'Snap it from your pack: a glyph\'s power for ten minutes');
   if (id === ESSENCE) add('enchant', 'Worked into runes, glyphs and charms at an enchanting table');
   if (id === 'mark_of_grace') add('token', 'Trade for Agility XP');
+  if (ITEMS[id]?.christmasGift) add('open', 'Unwrap in your backpack for three ornaments, a drink and a treat');
   if (id === 'birds_nest' || /^reward_casket_/.test(id)) add('open', 'Open it from your pack for loot');
   const mk = materialKind(id);
   // Gear mastery: which gear each kind of material feeds (materials.js feedKind).
