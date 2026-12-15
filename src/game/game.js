@@ -138,7 +138,7 @@ import { signaturePassiveBonus } from '../data/signaturePassives.js';
 import { CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../data/championGear.js';
 import { CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFromChampion } from '../data/classEquipment.js';
 import { rollBossReward } from '../data/bossRewards.js';
-import { recordTrophyClear } from './bossexchange.js';
+import { recordTrophyClear, trophyClearValue } from './bossexchange.js';
 import { BOSS_LOOT_ROLLS, CHAMPION_LOOT_KILLS, CHAMPION_ACCESSORY_DROP_CHANCE, CHAMPION_WARD_CHANCE,
   combatDropChance, combatDropQuantity, keepCombatDrop, lootTier, rewardLevel } from '../data/combatDrops.js';
 import { nextJob, jobKey, makeBatch, batched } from './autoprocess.js';
@@ -6312,7 +6312,7 @@ export class Game {
       : inFight ? 'Available between fights.'
         : !n.alive && !(n.respawnTimer > 0) ? 'This boss cannot respawn.'
           : !armed && level <= n.def.level ? `Available above combat level ${formatNumber(n.def.level)}.` : '';
-    return { level, armed, reason };
+    return { level, armed, reason, trophyClears: trophyClearValue(n.def.level, level) };
   }
 
   setBossRematch(n, enabled) {

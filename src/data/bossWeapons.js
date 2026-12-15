@@ -345,8 +345,13 @@ const NOUNS = {
   laptop: ['Unicorn Laptop', 'Stealth Laptop'], kettlebell: ['Kettlebell', 'Competition Kettlebell'],
   ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ weapon, aworthy }) => [weapon, [aworthy]])),
 };
-// How much stronger than the plain weapon of its tier: its fighting bonuses x1.3.
+// A shared design keeps the same stats wherever it drops. Early signatures
+// stay useful for the next few boss hunts without advancing the loot tier.
 export const SIGNATURE_MULT = 1.3;
+const EARLY_SIGNATURES = [
+  { through: 40, multiplier: 1.50, bossDmg: 5 },
+  { through: 80, multiplier: 1.40, bossDmg: 3 },
+];
 // The top signature weapons (from a boss of ASCENDED_LEVEL or more: the eternal
 // tier) are the best weapons a class can hold, so they must beat any eternal
 // weapon, however lucky its drop. A Mythic copy multiplies its stats by 1.6, and
@@ -396,14 +401,21 @@ export function signatureWeapons(RAW, classify, skip = new Set()) {
     if (!baseId) throw new Error(`no ${type} weapon to base ${bossId}'s signature weapon on`);
     const base = RAW[baseId], h = hash(id === sigIdFor(bossId) ? bossId : id);   // a boss's first weapon keeps its old hash
     const bonuses = { ...(base.equip.bonuses || {}) };
-    const mult = isTopSigBoss(bossId) ? TOP_SIGNATURE_MULT : SIGNATURE_MULT;
+    // Some named designs unlock before their metal. Use the higher of
+    // the two tiers, just as the encounter's drop gate does.
+    const metal = RAW[baseId.split('_', 1)[0] + '_sword'];
+    const tier = Math.max(req(base.equip), metal?.equip ? req(metal.equip) : 1);
+    const top = isTopSigBoss(bossId);
+    const early = !top && EARLY_SIGNATURES.find(band => tier <= band.through);
+    const mult = top ? TOP_SIGNATURE_MULT : early?.multiplier ?? SIGNATURE_MULT;
     for (const k of SCALED) if (bonuses[k]) bonuses[k] = Math.round(bonuses[k] * mult);
     const ascended = id !== sigIdFor(bossId) && level >= ASCENDED_LEVEL;   // an extra one from a boss of the eternal tier
     const nouns = NOUNS[type];
     const wielder = /^The /.test(className) ? className : `${/^(?:[AEIOU]|HDB\b)/.test(className) ? 'an' : 'a'} ${className}`;
     const boss = full.replace(/^The /, 'the ');
     items[id] = { ...base, name: `${short}'s ${ascended ? 'Ascended ' : ''}${nouns[h % nouns.length]}`, value: Math.round((base.value || 100) * 3),
-      examine: `${ascended ? 'An ascended' : 'A'} signature weapon inspired by ${boss}. Only ${wielder} can wield it.`,
+      examine: `${ascended ? 'An ascended' : 'A'} signature weapon inspired by ${boss}. Only ${wielder} can wield it.`
+        + (early ? ` Includes +${early.bossDmg}% damage against bosses and champions.` : ''),
       signature: { boss: bossId, classId, base: baseId, hue: h % 360, ...(ascended ? { ascended: true } : {}) },   // hue: its icon's tint
       equip: { ...base.equip, req: { ...(base.equip.req || {}) }, bonuses } };
     types[id] = type;
@@ -412,6 +424,7 @@ export function signatureWeapons(RAW, classify, skip = new Set()) {
     const a = h % pool.length, b = (a + 1 + ((h >>> 8) % (pool.length - 1))) % pool.length;
     const f = 1 + Math.min(1, Math.max(0, (level - LVL_LO) / (LVL_HI - LVL_LO)));
     extras[id] = { [pool[a]]: Math.round(EXTRA_BASE[pool[a]] * f), [pool[b]]: Math.round(EXTRA_BASE[pool[b]] * f) };
+    if (early) extras[id].bossDmg = (extras[id].bossDmg || 0) + early.bossDmg;
   }
   return { items, types, extras };
 }

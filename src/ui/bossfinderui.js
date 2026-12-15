@@ -45,7 +45,9 @@ function portraitHTML(id, seen) {
 
 const statusClass = (s) => (s?.state === 'roaming' ? 'roam' : s?.state === 'alive' ? 'up' : 'down');
 const distText = (e) => (Number.isFinite(e.dist) ? `${formatNumber(e.dist)} tiles away` : 'Lair unknown');
-const rematchText = (r) => r?.armed ? `Scaled rematch · combat level ${formatNumber(r.level)}` : '';
+const rematchText = (r) => r?.armed ? `Rematch Lv ${formatNumber(r.level)}` +
+  (r.trophyClears > 1 ? ` · ${r.trophyClears}× progress` : '') : '';
+const rematchLabel = (r) => r?.trophyClears > 1 && !r.armed ? `Rematch · ${r.trophyClears}× trophy progress` : 'Scaled rematch';
 const rematchTip = (r) => r?.reason || (r?.armed ? 'Return to the standard lair fight.' : 'Scale the next fight to your current combat level.');
 
 /** One boss's card (a plain string, so the tests render it headlessly). */
@@ -68,7 +70,7 @@ export function bossCardHTML(game, e) {
     `<button type="button" class="wm-go bf-alt" data-act="map"${e.x == null ? ' disabled' : ''}>Map</button>` +
     '<button type="button" class="wm-go bf-alt" data-act="codex">Codex</button>' +
     (practise ? '<button type="button" class="wm-go bf-alt" data-act="practise">Practise</button>' : '') +
-    (e.lair ? `<button type="button" class="wm-go bf-alt${rematch ? '' : ' hidden'}" data-act="rematch" aria-pressed="${!!rematch?.armed}" title="${esc(rematchTip(rematch))}"${!rematch || rematch.reason ? ' disabled' : ''}>Scaled rematch</button>` : '') +
+    (e.lair ? `<button type="button" class="wm-go bf-alt${rematch ? '' : ' hidden'}" data-act="rematch" aria-pressed="${!!rematch?.armed}" title="${esc(rematchTip(rematch))}"${!rematch || rematch.reason ? ' disabled' : ''}>${rematchLabel(rematch)}</button>` : '') +
     '<span class="bf-travel-status" role="status"></span>' +
     '</div></div>';
 }
@@ -207,6 +209,8 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
         rematch.disabled = !state || !!state.reason;
         rematch.setAttribute('aria-pressed', String(!!state?.armed));
         rematch.title = rematchTip(state);
+        const label = rematchLabel(state);
+        if (rematch.textContent !== label) rematch.textContent = label;
         const tag = card.querySelector('.bf-rematch-status');
         tag.classList.toggle('hidden', !state?.armed);
         tag.textContent = rematchText(state);
@@ -264,7 +268,7 @@ export function openBossFinder(ui, search = null, { back, backLabel, signatureOn
     body.innerHTML = '';
     const intro = document.createElement('p');
     intro.className = 'modal-hint bf-intro';
-    intro.textContent = 'Lair bosses have a set difficulty. Choose Scaled rematch on a defeated boss to raise the difficulty of your next fight.';
+    intro.textContent = 'Choose Scaled rematch after defeating a lair boss. At twice its listed level or higher, a win counts as three clears towards your chosen trophy.';
     body.appendChild(intro);
     // One tap to the boss that suits you best (or, for a new hero, the first
     // one and the level it becomes a fair fight at).

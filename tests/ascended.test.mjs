@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { ITEMS } from '../src/data/items.js';
+import { equipmentPower, minimumDropLevel } from '../src/data/dropEquipment.js';
+import { ALL_BOSS_IDS, STARTER_BOSS_IDS, getNpc } from '../src/data/npcs.js';
 import { CLASSES } from '../src/data/classes.js';
 import { ASCENDED, ASCENDED_LEVEL, LATE_SIGS, SIG_BOSSES, SIGNATURE_CLASS, sigDropsFor, sigIdFor, MYTHIC_MULT, TOP_SIGNATURE_MULT, isTopSigBoss } from '../src/data/bossWeapons.js';
 import { Game } from '../src/game/game.js';
@@ -53,7 +55,11 @@ test('ascended weapons: only for classes without one, from bosses of the eternal
   // The bosses' first weapons are untouched (names and picks known before).
   assert.equal(ITEMS.sig_jade_dragon.signature.classId, 'wizard');
   assert.ok(!ITEMS.sig_jade_dragon.signature.ascended);
-  assert.equal(sigDropsFor('goblin_warchief')[0]?.id, sigIdFor('goblin_warchief'));
+  const original = sigIdFor('goblin_warchief');
+  assert.equal(ITEMS[original].signature.boss, 'goblin_warchief');
+  assert.ok(minimumDropLevel(original, true) > getNpc('goblin_warchief').level);
+  assert.ok(!sigDropsFor('goblin_warchief').some(s => s.id === original));
+  assert.ok(ALL_BOSS_IDS.some(boss => sigDropsFor(boss).some(s => s.id === original)));
 });
 
 test('the Sniper\'s ascended rifle drops from its boss, and the Codex lists it', () => {
@@ -106,13 +112,31 @@ test('top signature weapons: their multiplier is built on the Mythic quality ste
   assert.equal(MYTHIC_MULT, 1 + best, 'MYTHIC_MULT is the top quality\'s multiplier');
   assert.ok(TOP_SIGNATURE_MULT > MYTHIC_MULT * 1.05, `x${TOP_SIGNATURE_MULT} clears a Mythic copy's x${MYTHIC_MULT}`);
   assert.ok(isTopSigBoss('jade_dragon') && isTopSigBoss('jenglot_sovereign') && !isTopSigBoss('drowned_admiral'));
-  // Only the eternal-tier bosses' weapons take it; the rest keep x1.3 over their base.
+  // Compare core stats before the two-handed grip, quality and upgrades.
   for (const it of Object.values(ITEMS).filter((x) => x.signature)) {
-    // (A two-handed gun's grip adds its quiver's Ranged afterwards, on top of the multiplier.)
-    const b = ITEMS[it.signature.base].equip, mult = isTopSigBoss(it.signature.boss) ? TOP_SIGNATURE_MULT : 1.3;
+    const b = ITEMS[it.signature.base].equip, tier = equipmentPower(it.id);
+    const mult = isTopSigBoss(it.signature.boss) ? TOP_SIGNATURE_MULT : tier <= 40 ? 1.5 : tier <= 80 ? 1.4 : 1.3;
+    const bonus = tier <= 40 ? 5 : tier <= 80 ? 3 : 0;
+    if (bonus) {
+      assert.ok(it.equip.bonuses.bossDmg >= (b.bonuses.bossDmg || 0) + bonus, it.id);
+      assert.ok(it.examine.includes('+' + bonus + '% damage against bosses and champions'), it.id);
+      assert.deepEqual(it.equip.req, b.req);
+    }
     for (const k of ['attack', 'strength', 'ranged', 'magic', 'magicStr', 'dance']) {
       const base = (b.bonuses[k] || 0) - (b.grip?.[k] || 0), mine = (it.equip.bonuses[k] || 0) - (it.equip.grip?.[k] || 0);
       if (base) assert.equal(mine, Math.round(base * mult), `${it.id} ${k} x${mult}`);
+    }
+  }
+});
+
+test('each starter lair still offers stronger signatures inside its own drop limit', () => {
+  for (const boss of STARTER_BOSS_IDS) {
+    const drops = sigDropsFor(boss);
+    assert.ok(drops.length >= 4, boss);
+    for (const { id } of drops) {
+      assert.ok(minimumDropLevel(id, true) <= getNpc(boss).level, id);
+      assert.ok(ITEMS[id].equip.bonuses.bossDmg >= 5, id);
+      assert.ok(power(ITEMS[id]) > power(ITEMS[ITEMS[id].signature.base]), id);
     }
   }
 });

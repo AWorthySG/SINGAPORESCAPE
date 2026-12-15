@@ -707,11 +707,13 @@ export const CHAPTERS = [
           `There are **${ALL_BOSS_IDS.length} bosses** across the island. Each has a signature move, red ground markers to step out of, and one [[boss-mechanics|mechanic]] you must deal with. The Monster Codex shows a boss's mechanic before you fight it.`,
           { list: [
             'Regular bosses start at their listed difficulty. After beating a repeatable boss, choose **Scaled rematch** in Boss Finder for a tougher next fight. The challenge is set when you choose it, and you can cancel before engaging.',
+            'At twice the listed boss level or higher, a scaled rematch at its permanent lair earns **three clears** towards your chosen trophy in the Collection log. You still get one kill and one set of drops.',
             'A boss rolls its drop table ten times and the rare drop table five times. It also rolls for an accessory and up to three pieces suited to your class. The boss’s original level limits the gear tier and [[quality]] even in a scaled rematch.',
             'Bosses in the open world can also drop a gathering tool. The boss must reach the tool’s life skill level. It rolls for the highest eligible metal, starting at iron and skipping tools that can only be crafted.',
             'Class **signature weapons** are spread across boss tiers, with powerful ascended weapons among the late rewards. Open Boss Finder and select **Drops my signature weapon** to find weapons for your class.',
             `A regular boss rolls **${pct(SIGNATURE_DROP_CHANCE)}** for each signature on its list. A field lair boss shares one **${pct(SIGNATURE_DROP_CHANCE)}** roll equally among its fitted signatures. Either can reward any class. Check the Monster Codex for the chance of each weapon.`,
             'A signature’s name tells you which boss inspired it. Look up the weapon in the Item Encyclopedia to see which bosses actually drop it.',
+            'Through gear tier 40, signature weapons have **50% higher core combat stats** than their basic design and an extra **5% damage against bosses and champions**. At tiers 41–80 the bonuses are **40%** and **3%**. Core stats round to whole numbers before grip bonuses and upgrades.',
             'Every signature weapon grants its own passive and an offensive Special for its class. Open **Weapon abilities** on the boss’s Codex drop card to see the effects and energy cost.',
             'With **Auto Battle** on, your hero uses equipped weapon Specials on attacks when enough Special energy is available.',
             'It also leaves upgrade stones and upgrade wards, more the longer its fight: a handful of stones and a ward from the first bosses, hundreds of stones and many wards from the late ones.',

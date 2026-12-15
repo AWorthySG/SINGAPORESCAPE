@@ -28,6 +28,30 @@ test('route details include the walk to MRT boarding and the walk after arriving
   assert.equal(findTravelRoute(cfg, start, [end]).legs, undefined);
 });
 
+test('scaled lair wins at double level earn three clears and keep leftover progress', () => {
+  const boss = 'jago_rooster_king', bus = new EventBus();
+  const game = { bus, kills: { [boss]: 1 }, world: { npcSpawns: [{ npcId: boss, x: 5, y: 8 }] }, msg() {} };
+  const lair = { npcId: boss, alive: true, spawnX: 5, spawnY: 8, def: { boss: true, attackable: true, level: 10 } };
+  const state = trophyState(game, boss);
+  lair.def.scaledTo = 20;
+  recordTrophyClear(game, lair);
+  assert.equal(state.huntClears, 1, 'only an opted-in scaled rematch qualifies');
+  lair._bossRematchLevel = lair.def.scaledTo = 19;
+  recordTrophyClear(game, lair);
+  assert.equal(state.huntClears, 2);
+  lair._bossRematchLevel = lair.def.scaledTo = 20;
+  for (const flags of [{ wave: true }, { temporary: true }, { worldBoss: true }, { spawnX: 6 }]) {
+    assert.equal(recordTrophyClear(game, { ...lair, ...flags }), false);
+  }
+  for (let i = 0; i < 5; i++) recordTrophyClear(game, lair);
+  assert.equal(state.credit, 1);
+  assert.equal(state.huntClears, 2);
+  assert.deepEqual(readTrophyExchange(game.trophyExchange)[boss], state);
+  for (let i = 0; i < 10; i++) recordTrophyClear(game, lair);
+  assert.equal(trophyHuntProgress(state).remaining, 0);
+  assert.equal(state.huntClears, 2);
+});
+
 test('a chosen trophy is guaranteed through registered lair clears and can only be claimed once', () => {
   const boss = 'kelong_king_crab';
   const [, target] = trophyPool(boss);
