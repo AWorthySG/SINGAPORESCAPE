@@ -38,26 +38,26 @@ The [LTA Circle Line overview](https://www.lta.gov.sg/content/ltagov/en/getting_
 
 ## Downtown Line from Stevens
 
-The [LTA Downtown Line overview](https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/rail_network/downtown_line.html), [system map](https://www.lta.gov.sg/content/dam/ltagov/getting_around/public_transport/rail_network/pdf/SM_TEL4_Eng.pdf) and [station list](https://en.wikipedia.org/wiki/Downtown_Line) supply the route and station names. The local scenes interpret the [neighbourhood notes](../src/data/mrtNeighbourhoods.js) and the surrounding streets. These are artistic impressions. The rail sources identify the districts and do not document individual façades.
+The [LTA Downtown Line overview](https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/rail_network/downtown_line.html), [system map](https://www.lta.gov.sg/content/dam/ltagov/getting_around/public_transport/rail_network/pdf/SM_TEL4_Eng.pdf) and [station list](https://en.wikipedia.org/wiki/Downtown_Line) supply the route and station names. The drawings combine the [neighbourhood notes](../src/data/mrtNeighbourhoods.js) with the local references below. Small props and colours are illustrative.
 
-| Stop | Local subject |
-| --- | --- |
-| DT10 Stevens | Singapore Chinese Girls’ School on Dunearn Road inspired the school gates under the trees. |
-| DT13 Rochor | Dark faceted blocks and glass walkways recall the McNally Campus of LASALLE College of the Arts. |
-| DT17 Downtown | Three glazed towers of different heights suggest Marina Bay Financial Centre. |
-| DT18 Telok Ayer | Upturned roof ridges, lanterns and gold trim distinguish Thian Hock Keng. |
-| DT20 Fort Canning | The curved stair and hanging plants follow the [Fort Canning Tree Tunnel reference notes](forest-photo-references.md). |
-| DT21 Bencoolen | Vertical fins and planting above a broad flight of steps recall the School of the Arts. |
-| DT22 Jalan Besar | Decorated parapets, shutters and tiled panels line a row of heritage shophouses. |
-| DT23 Bendemeer | The retained hardware shopfront on Tyrwhitt Road has a long green sign above folding doors. |
-| DT24 Geylang Bahru | White birds wade in the Kallang River beside the park connector. |
-| DT25 Mattar | Low hawker stalls and a steaming claypot represent Circuit Road Food Centre. |
-| DT27 Ubi | Traffic cones and a learner car pick out the training circuit at Ubi. |
-| DT28 Kaki Bukit | Open roller shutters and a car in a service bay mark the workshops at Autobay. |
-| DT29 Bedok North | Clear biscuit tins sit on the counter at a shop below the flats on Bedok Reservoir Road. |
-| DT30 Bedok Reservoir | Paddles flash on a dragon boat against the low tree line of the reservoir. |
-| DT31 Tampines West | A library tower and terracotta entrance frame the approach to Temasek Polytechnic. |
-| DT33 Tampines East | A bicycle, a red path and blocks of flats mark the cycling route along Tampines Avenue 7. |
-| DT34 Upper Changi | Bands of colour curve across the campus of Singapore University of Technology and Design. |
-| DT36 Xilin | Offices reflected in a landscaped pond evoke Changi Business Park. |
-| DT37 Sungei Bedok | Paired gables recall the village-style roofs of Bedok Food Centre. |
+| Stop | Subject reference | Detail in the drawing |
+| --- | --- | --- |
+| DT10 Stevens | [Singapore Chinese Girls’ School](https://scgs.moe.edu.sg/about-scgs/facilities) | Singapore Chinese Girls’ School on Dunearn Road inspired the school gates under the trees. |
+| DT13 Rochor | [LASALLE College of the Arts](https://www.lasalle.edu.sg/study/mcnally-campus/) | Dark faceted blocks and glass walkways recall the McNally Campus of LASALLE College of the Arts. |
+| DT17 Downtown | [Marina Bay Financial Centre](https://mbfc.com.sg/marina-bay-financial-centre) | Three glazed towers of different heights suggest Marina Bay Financial Centre. |
+| DT18 Telok Ayer | [Thian Hock Keng](https://thianhockkeng.com.sg/site/our-legacy-architecture) | Upturned roof ridges, lanterns and gold trim distinguish Thian Hock Keng. |
+| DT20 Fort Canning | [Dominik Gehl](https://dominikgehl.com/singapore/fort-canning-tree-tunnel) | A curved stair and hanging greenery frame an opening to the sky. |
+| DT21 Bencoolen | [WOHA](https://woha.net/en/project/school-of-the-arts-singapore) | Vertical fins and planting above a broad flight of steps recall the School of the Arts. |
+| DT22 Jalan Besar | [Jalan Besar conservation project](https://owaa.com.sg/mixed-use-development-with-conserved-shophouse-at-jalan-besar-conservation-area/) | Decorated parapets, shutters and tiled panels line a row of heritage shophouses. |
+| DT23 Bendemeer | [Chye Seng Huat Hardware](https://sg.openrice.com/en/singapore/r-chye-seng-huat-hardware-jalan-besar-r48911) | A long sign spans the folding doors at the former hardware shop on Tyrwhitt Road. |
+| DT24 Geylang Bahru | [NParks](https://nparks.gov.sg/nparksbuzz/issue-19-vol-4-2013/lifestyle/recreation-and-activities/explore-the-less-trodden-path-along-kallang-park-connector) | White birds wade in the Kallang River beside the park connector. |
+| DT25 Mattar | [Circuit Road Hawker Centre](https://sethlui.com/circuit-road-hawker-centre-singapore/) | Low hawker stalls and a steaming claypot represent Circuit Road Food Centre. |
+| DT27 Ubi | [ComfortDelGro Driving Centre](https://cdc.com.sg/ubi) | Traffic cones and a learner car pick out the training circuit at Ubi. |
+| DT28 Kaki Bukit | [Precise Auto Service](https://preciseauto.sg/contact) | Open roller shutters and a car in a service bay mark the workshops at Autobay. |
+| DT29 Bedok North | [EdgeProp Singapore](https://www.edgeprop.sg/property-news/two-storey-hdb-shophouse-bedok-reservoir-sale-4-mil) | Clear biscuit tins sit on the counter at a shop below the flats on Bedok Reservoir Road. |
+| DT30 Bedok Reservoir | [Singapore Dragon Boat Association](https://sdba.org.sg/race/singapore-dragon-boat-festival/) | Paddles flash on a dragon boat against the low tree line of the reservoir. |
+| DT31 Tampines West | [Architecture Singapore](https://architecturesingapore.wordpress.com/2014/07/26/temasek-polytechnic) | A library tower and terracotta entrance frame the approach to Temasek Polytechnic. |
+| DT33 Tampines East | [The Straits Times](https://straitstimes.com/singapore/tampines-set-to-get-another-8km-of-cycling-paths) | A bicycle, a red path and blocks of flats mark the cycling route along Tampines Avenue 7. |
+| DT34 Upper Changi | [DP Architects and UNStudio](https://architizer.com/projects/singapore-university-of-technology-and-design/) | Bands of colour curve across the campus of Singapore University of Technology and Design. |
+| DT36 Xilin | [Changi Business Park Garden](https://snlinn.com/post/a-quiet-weekend-at-changi-business-park-garden) | Offices reflected in a landscaped pond evoke Changi Business Park. |
+| DT37 Sungei Bedok | [HDB Bedok Town Design Guide](https://hdb.gov.sg/-/media/about-us/our-role/plan-and-design-towns/town-design-guides/Bedok-Town-Design-Guide.pdf) | Paired gables recall the village-style roofs of Bedok Food Centre. |

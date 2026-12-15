@@ -99,6 +99,8 @@ test('all Singapore stops accept rides to distinct, walkable entrances and remem
   assert.ok(discoveryCategories(game).find(c => c.id === 'mrt').done);
   assert.ok(mrtRows(game).some(([name, codes]) => name === 'Ang Mo Kio' && codes.includes('NS16')));
   assert.match(regionPageHTML(game, 'Mayflower'), /Kebun Baru/);
+  assert.match(regionPageHTML(game, 'Mayflower'), /Mayflower Market &amp; Food Centre.*Ang Mo Kio Ave 4/);
+  assert.match(regionPageHTML(game, 'Ang Mo Kio'), /AMK Hub.*Ang Mo Kio Ave 8/);
   assert.match(regionTagline('Ang Mo Kio'), /tomato/);
   const data = JSON.stringify(snapshot(game));
   game.stationsFound.clear();
@@ -138,6 +140,8 @@ test('rail districts have room for their landmarks and keep the walking paths cl
   assert.deepEqual(RAIL_STATIONS.filter(s => byStation.get(s.id)?.design !== RAIL_LANDMARKS[s.id]).map(s => s.name), []);
   assert.ok(places.some(p => p.streetName === 'Ang Mo Kio Ave 4'));
   assert.ok(places.some(p => p.streetName === 'Ang Mo Kio Ave 8'));
+  const signs = new Map(places.filter(p => p.streetName).map(p => [p.district, p.streetName]));
+  assert.deepEqual(RAIL_STATIONS.filter(s => signs.get(s.name) !== s.approach).map(s => s.name), []);
   const st = w.station('mayflower');
   game._placePlayer(st.x + 1, st.y + 1);
   game.updateRegion();

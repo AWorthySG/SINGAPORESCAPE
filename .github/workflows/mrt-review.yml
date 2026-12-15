@@ -34,6 +34,17 @@ jobs:
         with:
           node-version: 22
       - run: node tools/build-site.mjs
+  previous:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8154bacb9f22cbbc06cbb1ac45d4f817017b5001
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/neighbourhoods.test.mjs tests/districtscenery.test.mjs
   browser:
     runs-on: ubuntu-latest
     steps:
@@ -106,6 +117,12 @@ jobs:
               await page.selectOption('.atlas-layer select','all');
               await page.waitForTimeout(350);
               console.log('OK',width,await page.evaluate(()=>[game.currentZoneName,game.world.stations.length,game.foodCounters.length,document.getElementById('modal-body').clientWidth,document.getElementById('modal-body').scrollWidth]));
+              await page.evaluate(async()=>{
+                const {regionPageHTML}=await import('./src/ui/regionui.js');
+                const el=document.createElement('div');
+                el.innerHTML=regionPageHTML(game,'Mayflower');
+                if(!el.querySelector('.ency-place-picture img').src.startsWith('data:image')||!el.textContent.includes('Mayflower Market & Food Centre')) throw Error('Codex picture');
+              });
               assert.deepEqual(errors,[]);
               if(width===1024){
                 await page.evaluate(async()=>{
@@ -135,7 +152,7 @@ jobs:
                     g.drawImage(tile,x+3,y+2,160,115);g.fillStyle='#162c3b';g.font='bold 13px sans-serif';g.textAlign='center';
                     g.fillText(s.codes[0]+' '+s.name,x+83,y+131,156);
                   }
-                  window.sheet=sheet.toDataURL('image/jpeg',.91).split(',')[1];
+                  window.sheet=sheet.toDataURL('image/jpeg',.88).split(',')[1];
                   const places=visibleDistrictScenery(w,0,0,w.width,w.height,[],game.npcs);
                   const featured=new Set(places.filter(p=>p.stationId).map(p=>p.stationId));
                   console.log('SCENES',featured.size,'plates',places.filter(p=>p.streetName).length,'placed',places.filter(p=>p.court?.rail).length,'missing',w.stations.filter(st=>st.codes&&!featured.has(st.id)).map(st=>st.id).join(' '));
@@ -160,10 +177,11 @@ jobs:
                   }
                 });
                 const art=await page.evaluate(()=>window.sheet);
-                for(const part of art.match(/.{1,18000}/g))console.log('SHEET',part);
+                for(const [i,part] of art.match(/.{1,6000}/g).entries())console.log('SHEET',part,i);
+                console.log('OK sheet',art.length,(await import('node:crypto')).createHash('sha256').update(art,'base64').digest('hex'));
                 for(const key of ['mayflower','ang_mo_kio','orchard','tampines','dhoby_ghaut','bugis','jurong_east','changi_airport','marina_bay','chinatown','gardens','tuas_link','toa_payoh','bedok_reservoir','stadium','bright_hill','raffles_place','woodlands','jurong_hill','bishan']){
                   const pic=await page.evaluate(id=>window.scene(id),key);
-                  for (const chunk of pic.match(/.{1,18000}/g)) console.log('ART'+key,chunk);
+                  for (const [i,chunk] of pic.match(/.{1,6000}/g).entries()) console.log('ART'+key,chunk,i);
                 }
               }
               await page.close();

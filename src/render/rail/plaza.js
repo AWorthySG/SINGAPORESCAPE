@@ -36,6 +36,14 @@ export function planPlaza(world, { station, street }) {
     else if (i === 0) type = 'footpath';
     if (type) tiles.push({ tx, ty, type });
   }
+  // Finish a drop-off bay with a kerb and a planted strip where the paved
+  // approach meets grass or water. Align the two ends with the crossing.
+  for (const tile of tiles) {
+    if (tile.type !== 'road' && tile.type !== 'cycle') continue;
+    const step = Math.sign(tile.tx - x);
+    if (!step || tiles.some(t => t.ty === tile.ty && t.tx === tile.tx + step)) continue;
+    tile.type = step < 0 ? 'westEnd' : 'eastEnd';
+  }
   return { tiles, colour };
 }
 
@@ -65,6 +73,22 @@ function stamp(type, colour) {
     const y = type === 'upper' ? 25 : 0;
     box(2,y,28,7,'#f4bb32');
     for (let x = 3; x < 29; x += 3) for (const dy of [1,4]) box(x,y+dy,1.6,1.6,'#ffe676');
+  } else if (type === 'westEnd' || type === 'eastEnd') {
+    if (type === 'westEnd') { g.translate(32,0); g.scale(-1,1); }
+    const park = colour === 'garden';
+    for (const [inset, shade] of [[1, '#585764'], [3, park ? '#b8765e' : '#666b79'], [5, park ? '#f5e6be' : '#ffce55'], [6, park ? '#b8765e' : '#666b79']]) {
+      g.fillStyle = shade;
+      g.beginPath();
+      g.arc(1, 16, 16 - inset, -Math.PI / 2, Math.PI / 2);
+      g.fill();
+    }
+    box(19,2,11,28,'#7e674d');
+    box(20,3,9,26,'#286448');
+    for (const y of [4,10,16,22]) {
+      box(21,y,7,4,'#71aa47');
+      box(22,y,4,2,'#bfda65');
+      box(y % 4 ? 20 : 26,y+2,3,3,'#f48688');
+    }
   } else if (type === 'cycle') {
     box(0,3,32,26,'#b8765e');
     box(0,4,32,1,'#f5e6be'); box(0,27,32,1,'#f5e6be');

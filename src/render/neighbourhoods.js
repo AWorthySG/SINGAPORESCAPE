@@ -138,14 +138,18 @@ export function placeNeighbourhoods(world, existing) {
       || add(landmark, name, sides, 8, 1, true);
     if (!focus) continue;
     focus.stationId = station.id;
-    if (!district.mrt) continue;
-    focus.court = { x, y: y + 1, rail: true, station, street: landmark.street };
+    if (district.mrt) focus.court = { x, y: y + 1, rail: true, station, street: landmark.street };
     squares.push({ station, focus, row });
   }
   for (const { station, focus, row } of squares) {
     const { x, y, name, approach } = station;
     const side = focus.x < x ? 1 : -1;
     const pair = (dx, dy) => [{ x: x + side * dx, y: y + dy }, { x: x - side * dx, y: y + dy }];
+    // Try both verges and the far side of the square when shops or trees
+    // occupy the preferred sign location. Keep the older precincts intact.
+    const blade = add(streetBlade(approach), name, [...pair(3, 3), ...pair(4, -2)], 5, .77, false, [[1, 1, .77]]);
+    if (blade) blade.streetName = approach;
+    if (!focus.court) continue;
     function facade(design, anchors, radius, scale) {
       if (!design) return;
       const prop = add(design, name, anchors, radius, scale);
@@ -158,8 +162,6 @@ export function placeNeighbourhoods(world, existing) {
     const back = [...pair(4, -4), ...pair(6, 5)];
     facade(row[1], back, 2, 1.09);
     if (!opposite) facade(row[0], back, 2, 1);
-    const blade = add(streetBlade(approach), name, pair(3, 3), 1, .77, false, [[1, 1, .77]]);
-    if (blade) blade.streetName = approach;
     facade(row[2], pair(6, 5), 2, 1.04);
     if (focus.design.street !== 'park' && focus.design.street !== 'water') {
       facade(row[3], pair(5, -4).reverse(), 2, 1.08);
