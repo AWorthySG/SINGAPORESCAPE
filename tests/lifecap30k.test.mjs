@@ -10,12 +10,11 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { SKILLS } from '../src/data/skills.js';
 import {
-  MAX_LEVEL, LIFE_MAX_LEVEL, COMBAT_MAX_LEVEL, maxLevelFor, maxXpFor, XP_TABLE, xpForLevel, levelForXp, levelProgress, xpToNext, towardTop, pastSure,
+  MAX_LEVEL, LIFE_MAX_LEVEL, COMBAT_MAX_LEVEL, maxLevelFor, maxXpFor, XP_TABLE, xpForLevel, levelForXp, levelProgress, xpToNext, towardTop, pastSure, skillXpForLevel,
 } from '../src/data/xp.js';
 import { lifePerkValue } from '../src/game/lifeperks.js';
 import { unlockGrowth } from '../src/game/skillunlocks.js';
 import { levelHaulPct, LEVEL_HAUL_SURE } from '../src/game/levelhaul.js';
-import { haulBonus, passingSchoolSize, SCHOOL_HAUL, SCHOOL_HAUL_MAX } from '../src/game/fishschool.js';
 import { cropFor, greenFingersChance } from '../src/data/trades.js';
 import { jackpotBase, jackpotChance, NODE_JACKPOT } from '../src/game/jackpot.js';
 import { doubleChance, bigCatchChance, gemChance, extraChance, EXTRA_AT_TOP } from '../src/game/skilling.js';
@@ -47,8 +46,6 @@ const BONUS = {
   'perk.thieving': (l) => lifePerkValue('thieving', l),
   unlockGrowth,
   levelHaulPct,
-  schoolBonus: (l) => haulBonus(l, null),
-  schoolBonusTop: (l) => haulBonus(l, { speed: 99 }),
   chilli: (l) => greenFingersChance(l, cropFor('chilli').level),
   lotus: (l) => greenFingersChance(l, cropFor('eternal_lotus').level),
   jackpotBase,
@@ -61,31 +58,34 @@ const BONUS = {
 // Combat perks use the current tuning. Training bonuses are recorded from
 // before the life-skill cap was raised from 9999.
 // Green Fingers now starts at each crop's own requirement, tested separately.
-const KEYS = ['perk.mining', 'perk.fishing', 'perk.herblore', 'perk.thieving', 'unlockGrowth', 'levelHaulPct', 'schoolBonus', 'schoolBonusTop', 'jackpotBase', 'jackpotBestTool', 'extraLogsOre', 'extraFish', 'extraGem', 'extraSmith'];
+// (Fishing's passing-school haul is gone: a school now halves the cast, #1085.)
+const KEYS = ['perk.mining', 'perk.fishing', 'perk.herblore', 'perk.thieving', 'unlockGrowth', 'levelHaulPct', 'jackpotBase', 'jackpotBestTool', 'extraLogsOre', 'extraFish', 'extraGem', 'extraSmith'];
 const EXPECTED = {
-  1: [0, 0, 0, 0, 1, 0, 0, 50, 0.05, 0.075, 0, 0, 0, 0],
-  50: [18.6, 3.1, 2.5, 3.7, 1, 9.8, 50, 100, 0.05, 0.075, 0, 0, 0, 0],
-  99: [37.2, 6.2, 5, 7.4, 1, 19.6, 50, 100, 0.05, 0.075, 0, 0, 0, 0],
-  200: [75.6, 12.6, 10.1, 15.1, 1.005101010101, 39.8, 100, 150, 0.055, 0.0825, 0, 0, 0, 0],
-  251: [78, 13, 10.4, 15.6, 1.007676767677, 50, 100, 150, 0.055, 0.0825, 0, 0, 0, 0],
-  500: [89.8, 15, 12, 18, 1.020252525253, 50.638592531801, 102, 152, 0.0625, 0.09375, 0, 0, 0, 0],
-  960: [111.5, 18.6, 14.9, 22.3, 1.043484848485, 51.818321707017, 104, 154, 0.0725, 0.10875, 0, 0.017439584297, 0, 0],
-  1000: [113.4, 18.9, 15.1, 22.7, 1.045505050505, 51.920906852688, 104, 154, 0.075, 0.1125, 0.002212634141, 0.019575043599, 0, 0.001661313545],
-  1647: [116.1, 19.4, 15.5, 23.2, 1.078181818182, 53.580221583915, 107, 157, 0.09, 0.135, 0.038001991371, 0.054116097804, 0.000019954504, 0.037490309004],
-  5000: [130.2, 21.7, 17.4, 26, 1.247525252525, 62.179421419778, 124, 174, 0.175, 0.2625, 0.223476048235, 0.233120973769, 0.200742307539, 0.223169786244],
-  9998: [151.2, 25.2, 20.2, 30.2, 1.499949494949, 74.997435371358, 149, 199, 0.2975, 0.44625, 0.499944684146, 0.499946613517, 0.499940136489, 0.499944622882],
-  9999: [151.2, 25.2, 20.2, 30.2, 1.5, 75, 150, 200, 0.2975, 0.44625, 0.5, 0.5, 0.5, 0.5],
+  1: [0, 0, 0, 0, 1, 0, 0.05, 0.075, 0, 0, 0, 0],
+  50: [18.6, 3.1, 2.5, 3.7, 1, 9.8, 0.05, 0.075, 0, 0, 0, 0],
+  99: [37.2, 6.2, 5, 7.4, 1, 19.6, 0.05, 0.075, 0, 0, 0, 0],
+  200: [75.6, 12.6, 10.1, 15.1, 1.005101010101, 39.8, 0.055, 0.0825, 0, 0, 0, 0],
+  251: [78, 13, 10.4, 15.6, 1.007676767677, 50, 0.055, 0.0825, 0, 0, 0, 0],
+  500: [89.8, 15, 12, 18, 1.020252525253, 50.638592531801, 0.0625, 0.09375, 0, 0, 0, 0],
+  960: [111.5, 18.6, 14.9, 22.3, 1.043484848485, 51.818321707017, 0.0725, 0.10875, 0, 0.017439584297, 0, 0],
+  1000: [113.4, 18.9, 15.1, 22.7, 1.045505050505, 51.920906852688, 0.075, 0.1125, 0.002212634141, 0.019575043599, 0, 0.001661313545],
+  1647: [116.1, 19.4, 15.5, 23.2, 1.078181818182, 53.580221583915, 0.09, 0.135, 0.038001991371, 0.054116097804, 0.000019954504, 0.037490309004],
+  5000: [130.2, 21.7, 17.4, 26, 1.247525252525, 62.179421419778, 0.175, 0.2625, 0.223476048235, 0.233120973769, 0.200742307539, 0.223169786244],
+  9998: [151.2, 25.2, 20.2, 30.2, 1.499949494949, 74.997435371358, 0.2975, 0.44625, 0.499944684146, 0.499946613517, 0.499940136489, 0.499944622882],
+  9999: [151.2, 25.2, 20.2, 30.2, 1.5, 75, 0.2975, 0.44625, 0.5, 0.5, 0.5, 0.5],
 };
 // The chances among them, which stop at 100% (levelHaulPct is a percentage).
 const CHANCE = { levelHaulPct: 100, chilli: 1, lotus: 1, jackpotBase: 1, jackpotBestTool: 1, extraLogsOre: 1, extraFish: 1, extraGem: 1, extraSmith: 1 };
 
 test('level caps: life skills 30,000, Defence, Hitpoints, Prayer and Slayer 9999, Melee, Ranged and Magic 99,999', () => {
   assert.equal(LIFE_MAX_LEVEL, 30000);
-  assert.deepEqual(LIFE, ['mining', 'smithing', 'crafting', 'fishing', 'cooking', 'firemaking', 'woodcutting', 'thieving', 'agility', 'farming', 'kampong_keeping', 'hunter', 'herblore', 'fletching', 'diving', 'construction', 'hawkering', 'archaeology', 'orchids', 'enchanting', 'beekeeping', 'tinkering', 'wau', 'songbirds', 'sailing', 'photography', 'textile_arts', 'music', 'foraging', 'pottery', 'tea_blending', 'papermaking', 'kopi_brewing', 'kueh_making']);
+  assert.deepEqual(LIFE, ['mining', 'smithing', 'crafting', 'fishing', 'cooking', 'firemaking', 'woodcutting', 'thieving', 'agility', 'farming', 'kampong_keeping', 'hunter', 'herblore', 'fletching', 'diving', 'construction', 'hawkering', 'archaeology', 'orchids', 'enchanting', 'beekeeping', 'tinkering', 'wau', 'songbirds', 'sailing', 'photography', 'textile_arts', 'music', 'foraging', 'pottery', 'tea_blending', 'papermaking', 'kopi_brewing', 'kueh_making', 'freeganism', 'parenting']);
   for (const s of SKILLS) {
     const want = LIFE.includes(s.id) ? LIFE_MAX_LEVEL : ['attack', 'strength', 'ranged', 'magic'].includes(s.id) ? COMBAT_MAX_LEVEL : MAX_LEVEL;
     assert.equal(maxLevelFor(s.id), want, s.id);
-    assert.equal(maxXpFor(s.id), XP_TABLE[want], s.id);
+    // Combat skills climb their own, steeper curve (#1134).
+    assert.equal(maxXpFor(s.id), skillXpForLevel(null, s.id, want), s.id);
+    if (s.group !== 'combat') assert.equal(maxXpFor(s.id), XP_TABLE[want], s.id);
   }
   for (const id of ['defence', 'hitpoints', 'prayer', 'slayer']) assert.equal(maxLevelFor(id), 9999, id);
   assert.equal(maxLevelFor('no_such_skill'), MAX_LEVEL);
@@ -139,14 +139,13 @@ test('past 9999 unlocked bonuses keep growing at the same pace, up to 30,000', (
     if (cap !== undefined) for (const l of [MAX_LEVEL, 15000, 20000, 25000, LIFE_MAX_LEVEL]) assert.ok(at(l) <= cap, `${k} at ${l} is at most 100% (${at(l)})`);
   }
   // The straight-line ones: the step past 9999 is the step just below it (the
-  // perks are rounded to a tenth and the school to whole fish, so they are
-  // checked over 1000 levels).
+  // perks are rounded to a tenth, so they are checked over 1000 levels).
   for (const k of ['unlockGrowth', 'levelHaulPct', 'chilli', 'extraLogsOre', 'extraFish', 'extraGem', 'extraSmith']) {
     const f = BONUS[k];
     const below = f(MAX_LEVEL) - f(MAX_LEVEL - 1), above = f(MAX_LEVEL + 1) - f(MAX_LEVEL);
     assert.ok(Math.abs(above - below) < 1e-9 && above > 0, `${k}: ${below} a level below 9999, ${above} above`);
   }
-  for (const k of ['perk.mining', 'perk.fishing', 'perk.herblore', 'perk.thieving', 'schoolBonus']) {
+  for (const k of ['perk.mining', 'perk.fishing', 'perk.herblore', 'perk.thieving']) {
     const f = BONUS[k];
     const below = f(MAX_LEVEL) - f(MAX_LEVEL - 1000), above = f(MAX_LEVEL + 1000) - f(MAX_LEVEL);
     assert.ok(Math.abs(above - below) <= 1.01 && above > 0, `${k}: +${below} over the 1000 levels below 9999, +${above} over the 1000 above`);
@@ -156,9 +155,6 @@ test('past 9999 unlocked bonuses keep growing at the same pace, up to 30,000', (
   assert.equal(unlockGrowth(LIFE_MAX_LEVEL).toFixed(2), '2.51');
   assert.equal(levelHaulPct(LEVEL_HAUL_SURE), 100);
   assert.ok(levelHaulPct(LEVEL_HAUL_SURE - 1) < 100);
-  assert.equal(haulBonus(LIFE_MAX_LEVEL, null), 251);
-  assert.equal(passingSchoolSize(SCHOOL_HAUL[1], LIFE_MAX_LEVEL, { speed: 99 }), SCHOOL_HAUL_MAX);
-  assert.equal(passingSchoolSize(SCHOOL_HAUL[1], MAX_LEVEL, { speed: 99 }), 650, 'as before at 9999');
   assert.ok(Math.abs(jackpotBase(20000) - 0.55) < 1e-12 && Math.abs(jackpotBase(LIFE_MAX_LEVEL) - 0.8) < 1e-12);
   assert.equal(jackpotChance(1, LIFE_MAX_LEVEL), 1, 'with the best tools a whole tree or seam is certain, never more');
   // A double log is certain from 960; the third that grows from it is certain about 19,038.
@@ -192,7 +188,7 @@ test('a life skill trains to 30,000 in a headless game, and a save at the old 99
   // A combat skill outside the fighting three still stops at 9999.
   g.skills.addXp('defence', 1e15);
   assert.equal(g.skills.level('defence'), MAX_LEVEL);
-  assert.equal(g.skills.xp.defence, XP_TABLE[MAX_LEVEL]);
+  assert.equal(g.skills.xp.defence, skillXpForLevel(null, 'defence', MAX_LEVEL));
   // The XP is what a save keeps: it loads back at 30,000.
   const saved = g.skills.serialize();
   const g2 = newGame();

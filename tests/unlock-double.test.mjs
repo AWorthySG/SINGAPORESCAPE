@@ -1,9 +1,10 @@
 // The skill unlocks' double (src/game/skillunlocks.js runSkillAction): a copy
 // of what the gather itself gave of the node's own product (a log, a double or
-// triple log, a handful of feathers), never of the whole tree, seam, school or
-// flock that came in the same action (jackpot.js, fishschool.js), nor of a gem
-// or a trap's bonus catch. It used to copy the action's biggest gain, so "a
-// double raw tuna" could add hundreds of fish.
+// triple log, a handful of feathers), never of the whole tree, seam or flock
+// that came in the same action (jackpot.js), nor of a gem or a trap's bonus
+// catch. It used to copy the action's biggest gain, so "a double raw tuna"
+// could add hundreds of fish. (Fishing has no whole school any more, #1085: a
+// passing school sets the species, fishschool.js.)
 import './seed.mjs';   // seeded Math.random (and the unlocks and extras off before every test)
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ import { UNLOCKS } from '../src/data/unlocks.js';
 import { runSkillAction } from '../src/game/skillunlocks.js';
 import { resolveWoodcut, resolveMine, resolveFish, resolveHunt } from '../src/game/skilling.js';
 import { NODE_JACKPOT, SEAM_MULT, setJackpotRand } from '../src/game/jackpot.js';
-import { FISH_SCHOOL, WILD_STOCK, SCHOOL_HAUL } from '../src/game/fishschool.js';
+import { FISH_SCHOOL } from '../src/game/fishschool.js';
 import { mulberry32 } from '../src/game/pets.js';
 
 function newGame() {
@@ -44,10 +45,13 @@ const diff = (from, to) => Object.fromEntries([...to].filter(([id, n]) => n !== 
  *  from a seed of 0). Returns what the action itself gave and what the unlock
  *  double added after it (null if it didn't come), by item. */
 function gather(g, type, obj, resolve) {
+  // The levels a test sets can earn achievements, paid in coins at the next XP:
+  // settle them first, so they are not counted as part of the gather.
+  g.checkAchievements();
   const start = counts(g);
   let gave = null, atDouble = null;
   const msg = g.msg.bind(g);
-  g.msg = (t, c) => { if (!atDouble && t.startsWith('Skill unlock: a double')) atDouble = counts(g); return msg(t, c); };
+  g.msg = (t, c) => { if (!atDouble && t.startsWith('Skill unlock: double yield')) atDouble = counts(g); return msg(t, c); };
   g._unlockSeed = 0;
   const a = { type, obj };
   try {
@@ -84,23 +88,17 @@ test('a whole seam in the same swing as an unlock double: the double is one more
   assert.deepEqual(r.double, { copper_ore: 1 }, 'the double: one ore, not another whole seam');
 });
 
-test('a whole school at any spot, or a passing school, in the same catch as an unlock double: the double is one more fish', () => {
+test('a passing school in the same catch as an unlock double: the double is one more of its fish', () => {
   const g = newGame();
   setLevel(g, 'fishing', resourceLevel(35));
-  const spot = find(g, 'harpoon_spot');
-  // At any spot: a whole school of the fish you hooked, 10-140 of them.
-  setJackpotRand(() => 0);
-  let r = withRandom(0.99, () => gather(g, 'fish', spot, resolveFish));   // no big catch of its own
-  const wild = r.gave.raw_tuna - 1;
-  assert.ok(wild >= SEAM_MULT * WILD_STOCK[0] && wild <= SEAM_MULT * WILD_STOCK[1], `the fish and a whole school (${wild})`);
-  assert.deepEqual(r.double, { raw_tuna: 1 }, 'the double: one tuna, not another school');
-  // A school passing the spot, netted whole: 250 fish and more.
-  setJackpotRand(() => 0.99);
-  g.fishSchools.rand = () => 0;   // the catch nets it
-  g.fishSchools.spawn(spot).until = Infinity;
-  r = withRandom(0.99, () => gather(g, 'fish', spot, resolveFish));
-  assert.ok(r.gave.raw_tuna >= 1 + SCHOOL_HAUL[0], `the fish and the passing school (${r.gave.raw_tuna})`);
-  assert.deepEqual(r.double, { raw_tuna: 1 });
+  const spot = find(g, 'kampong_pond');   // the starting grub fishes it
+  setJackpotRand(() => 0);   // a lucky roll brings no whole school at a fishing spot
+  g.fishSchools.nextAt = Infinity;
+  const school = g.fishSchools.spawn(spot);
+  school.until = Infinity;
+  const r = withRandom(0.99, () => gather(g, 'fish', spot, resolveFish));   // no big catch of its own
+  assert.deepEqual(r.gave, { [school.fishId]: 1 }, "one of the school's fish");
+  assert.deepEqual(r.double, { [school.fishId]: 1 }, 'the double: one more of it');
 });
 
 test('an ordinary double still works: one more log, ore or fish', () => {
@@ -118,9 +116,10 @@ test('an ordinary double still works: one more log, ore or fish', () => {
   r = withRandom(0.99, () => gather(g, 'mine', rock, resolveMine));
   assert.deepEqual(r.gave, { copper_ore: 1 });
   assert.deepEqual(r.double, { copper_ore: 1 });
-  r = withRandom(0.99, () => gather(g, 'fish', find(g, 'harpoon_spot'), resolveFish));
-  assert.deepEqual(r.gave, { raw_tuna: 1 });
-  assert.deepEqual(r.double, { raw_tuna: 1 });
+  r = withRandom(0.99, () => gather(g, 'fish', find(g, 'kampong_pond'), resolveFish));
+  const [fish, n] = Object.entries(r.gave)[0] || [];
+  assert.ok(fish?.startsWith('raw_') && n === 1 && Object.keys(r.gave).length === 1, JSON.stringify(r.gave));
+  assert.deepEqual(r.double, { [fish]: 1 });
 });
 
 test('a double or triple log is copied whole, as before', () => {

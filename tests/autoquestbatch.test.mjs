@@ -115,6 +115,10 @@ test('auto quest smelts only the steel it was sent for: a spare iron ore stays o
 
 test('auto quest catches all the salmon before cooking them in one go, then hands in once', () => {
   const game = freshGame();
+  // Casts are timed now (six ticks each), so ten salmon take long enough for
+  // Ubin's vampire bats to find you: a monster on you bars the MRT home, and
+  // auto quest gives up on the hand-in. This test is about the batching.
+  game.npcs = game.npcs.filter((n) => !n.def?.aggressive);
   game.skills.xp.fishing = xpForLevel(resourceLevel(30));
   game.skills.xp.cooking = xpForLevel(resourceLevel(25));
   game.quests.island_provisions.state = 'active';

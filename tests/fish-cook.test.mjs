@@ -9,7 +9,7 @@ import { clearSave } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { COOKING, resolveFish, fishCatchXp } from '../src/game/skilling.js';
-import { selectCatches, fishingPool, weightedFishXp } from '../src/data/fishingWaters.js';
+import { selectCatches, fishingPool, weightedFishXp, TACKLE } from '../src/data/fishingWaters.js';
 import { EMPYREAN_LEVEL } from '../src/data/tooltiers.js';
 import { DISHES } from '../src/data/cooking.js';
 import { xpForLevel } from '../src/data/xp.js';
@@ -33,6 +33,7 @@ function newGame() {
   g.chooseStartingStyle('melee');
   g.ui = new Proxy({}, { get: () => () => {} });
   g.npcs = [];   // nothing to interrupt the work
+  giveTools(g);
   return g;
 }
 const setLevel = (g, skill, lvl) => { g.skills.xp[skill] = xpForLevel(lvl); };
@@ -54,7 +55,10 @@ function listen(g) {
   return said;
 }
 const TOOL_ITEM = { rod: 'fishing_rod', harpoon: 'harpoon', net: 'small_net', lobster_pot: 'lobster_pot' };
-const giveTools = (g) => { for (const id of Object.values(TOOL_ITEM)) if (!g.inventory.has(id)) g.inventory.add(id, 1); };
+// Tackle is a bag item too: one of each lure and bait.
+function giveTools(g) {
+  for (const id of [...Object.values(TOOL_ITEM), ...Object.values(TACKLE).map((t) => t.itemId)]) if (!g.inventory.has(id)) g.inventory.add(id, 1);
+}
 
 // Tier, spot, raw fish, its dish, the share of life it heals, and the region.
 const TIERS = [

@@ -2,6 +2,7 @@ import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OBJECTS } from '../src/data/objects.js';
+import { siteLevel } from '../src/data/fishingWaters.js';
 import { NPCS } from '../src/data/npcs.js';
 import { MRT_NETWORK } from '../src/data/mrtNetwork.js';
 import { Game } from '../src/game/game.js';
@@ -62,19 +63,30 @@ test('Community Gardening maps both seed plots and shared beds and shows the cro
 });
 
 test('nearest usable first rechecks tools, levels, regrowth and distance without reopening the map', () => {
-  const trout = node('rod_spot', 1), farther = node('fishing_spot', 3, 9), nearer = node('fishing_spot', 5, 3);
-  const game = mapGame([trout, farther, nearer]);
+  // Waters are fished by rod with the tackle in your bag (#1083, #1086): the
+  // Celestial Peaks tarns open to a grub only at a high Fishing level.
+  const tarn = node('celestial_tarns', 1), farther = node('kampong_pond', 3, 9), nearer = node('kampong_pond', 5, 3);
+  const game = mapGame([tarn, farther, nearer]);
+  game.fishingTackle = 'grub';
+  let grubs = 1;
+  game.inventory.count = (id) => (id === 'soft_grub_lure' ? grubs : 0);
+  const tarnLevel = siteLevel(OBJECTS.celestial_tarns, 'grub');
+  assert.ok(tarnLevel > 1);
   const find = createTerrainSearch(game);
-  assert.deepEqual(find('fish').map((r) => r.marker.obj), [nearer, farther, trout]);
-  assert.match(find('raw trout')[0].needs, /Fishing 100/);
-  game.skills.level = () => 100;
+  assert.deepEqual(find('fish').map((r) => r.marker.obj), [nearer, farther, tarn]);
+  assert.match(find('fish').at(-1).needs, new RegExp(`Fishing ${tarnLevel}`));
+  const trout = OBJECTS.kampong_pond.catches.find((c) => c.id === 'raw_trout').level;
+  assert.match(find('raw trout').find((r) => r.marker.obj === nearer).blocked, new RegExp(`Raw trout needs Fishing ${trout}`));
+  game.skills.level = () => tarnLevel;
   game.hasTool = (tag) => tag !== 'rod';
   assert.match(find('trout')[0].blocked, /fishing rod/);
-  assert.equal(find('fish')[0].marker.obj, nearer);
+  assert.ok(find('fish').every((r) => r.unavailable), 'no rod, no water');
   game.hasTool = () => true;
-  assert.equal(find('fish')[0].marker.obj, trout);
+  assert.equal(find('fish')[0].marker.obj, tarn);
   game.player.y = 10;
   assert.equal(find('fish')[0].marker.obj, farther);
+  grubs = 0;
+  assert.ok(find('fish').every((r) => r.unavailable), 'no grub in the bag, no water');
   const oak = node('oak', 2), other = node('oak', 8);
   const trees = mapGame([oak, other]);
   trees.skills.level = () => oak.def.level;

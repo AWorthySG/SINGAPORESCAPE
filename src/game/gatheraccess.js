@@ -28,7 +28,7 @@ const capacity = { code: 'capacity', message: 'No room in inventory' };
  *  presence and supply, or a definition to check only how it can be worked.
  *  A null result means the player can work it. Walking safety is checked by
  *  the caller. Ignore depletion when deciding whether a spot is worth waiting for. */
-export function gatherAccess(game) {
+export function gatherAccess(game, hasTool = (t) => game.hasTool(t)) {
   const tools = new Map(), levels = new Map(), waters = new Map();
   const room = (id, qty = 1) => game.inventory.canAdd(id, qty) > 0;
   return (source, { ignoreDepleted = false } = {}) => {
@@ -49,7 +49,7 @@ export function gatherAccess(game) {
     const tool = type === 'fishing' ? def.tool || 'rod' : REQUIRED_TOOLS[type];
     if (tool && !tools.has(tool)) {
       const toolName = TOOL_NAMES[tool] || FISH_TOOL_NAME[tool] || tool;
-      tools.set(tool, game.hasTool(tool) ? null : {
+      tools.set(tool, hasTool(tool) ? null : {
         code: 'tool', skill, tool, toolName, message: toolTooHighMsg(game, tool) || `Need ${aOrAn(toolName)}`,
       });
     }

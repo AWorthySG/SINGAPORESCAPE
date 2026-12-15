@@ -79,24 +79,30 @@ test('every recipe in the game appears under its skill, with its level and input
 });
 
 test('recipe tools use the registered item IDs and appear only for skills whose recipes need them', () => {
+  // Crafting's fishing tackle (#1086) cuts bait with a knife and a lobster pot.
   const tools = {
-    archaeology: { id: 'soft_brush', tag: 'brush' },
-    beekeeping: { id: 'bee_smoker', tag: 'smoker' },
-    crafting: { id: 'chisel', tag: 'chisel' },
-    construction: { id: 'hammer', tag: 'hammer' },
-    smithing: { id: 'hammer', tag: 'hammer' },
-    firemaking: { id: 'tinderbox', tag: 'tinderbox' },
-    fletching: { id: 'knife', tag: 'knife' },
-    wau: { id: 'knife', tag: 'knife' },
+    archaeology: { brush: 'soft_brush' },
+    beekeeping: { smoker: 'bee_smoker' },
+    crafting: { chisel: 'chisel', lobster_pot: 'lobster_pot', knife: 'knife' },
+    construction: { hammer: 'hammer' },
+    smithing: { hammer: 'hammer' },
+    firemaking: { tinderbox: 'tinderbox' },
+    fletching: { knife: 'knife' },
+    wau: { knife: 'knife' },
   };
-  for (const skill of GUIDE_SKILLS) assert.deepEqual(recipeToolsFor(skill), tools[skill] ? [tools[skill]] : [], skill);
+  for (const skill of GUIDE_SKILLS) {
+    const want = tools[skill] || {}, got = recipeToolsFor(skill);
+    // Every item of each tag the skill's recipes need (a tiered tool's every tier), and nothing else.
+    assert.deepEqual(got, Object.entries(ITEMS).filter(([, it]) => Object.hasOwn(want, it.tool)).map(([id, it]) => ({ id, tag: it.tool })), skill);
+    for (const [tag, id] of Object.entries(want)) assert.ok(got.some((t) => t.id === id && t.tag === tag), `${skill}: ${id}`);
+  }
 });
 
 test('tool details show the skill actually using each tool and the correct level or role', () => {
   const skills = {
     axe: 'Woodcutting', pickaxe: 'Mining', net: 'Fishing', rod: 'Fishing', harpoon: 'Fishing', lobster_pot: 'Fishing',
     snare: 'Hunter', divegear: 'Diving', trowel: 'Archaeology', brush: 'Archaeology', smoker: 'Beekeeping',
-    hammer: 'Smithing and Construction', chisel: 'Crafting', knife: 'Fletching and Wau Kite-making', tinderbox: 'Firemaking',
+    hammer: 'Smithing and Construction', chisel: 'Crafting', knife: 'Crafting and Fletching and Wau Kite-making', tinderbox: 'Firemaking',
   };
   for (const [id, item] of Object.entries(ITEMS)) {
     if (!item.tool) continue;
@@ -200,7 +206,7 @@ test('an item entry: sources, uses one step further, and the "nothing" note', ()
   const junk = Object.keys(ITEMS).find((id) => itemEntry(id).noUse);
   assert.ok(junk, 'some item has no use');
   const g = newGame();
-  assert.match(itemPageHTML(g, junk), /Used in: nothing \(sell it or offer it at the shrine\)/);
+  assert.match(itemPageHTML(g, junk), /Sell it or offer it at the A-Worthy Monument\./);
 });
 
 test('signature and champion gear keeps its true source in guides and the Collection Log', () => {
@@ -585,6 +591,7 @@ test('one Auto pick per water, all catches searchable, species-specific map and 
   assert.match(itemWhere(fish, g), /Egi/);
   assert.notEqual(nearestSource(g, fish)?.kind, 'node');
   assert.ok(find(query).some((row) => row.unavailable && row.blocked.includes('Egi')));
+  g.inventory.add('egi_jig', 1);   // tackle is a bag item
   g.fishingTackle = 'egi';
   assert.equal(skillListHTML(g, 'fishing', { search: query, filter: 'now' }).total, 3);
   assert.match(itemPageHTML(g, fish), /100%/);
