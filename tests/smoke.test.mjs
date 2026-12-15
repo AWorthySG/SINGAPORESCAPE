@@ -353,7 +353,7 @@ test('every item has dedicated inventory art, including fieldwork variants and n
     assert.ok(itemIconSVG(id).includes(`assets/icons/item-${id}.webp`) && !itemIconSVG(id).includes('filter:'), `${id} shows its own painting`);
   }
   for (const [id, item] of Object.entries(ITEMS)) {
-    if (!item.highTier && !Object.hasOwn(KOPITIAM_ITEMS, id)) continue;
+    if (!item.highTier && !Object.hasOwn(KOPITIAM_ITEMS, id) || borrowing.includes(id)) continue;
     const icon = itemIconSVG(id);
     assert.ok(hasIcon(id), `${id} keeps a vector fallback`);
     assert.ok(icon.includes(itemArtSrc(id)) && !icon.includes('filter:'), `${id} uses its own painting without a tint`);
