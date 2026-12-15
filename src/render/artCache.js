@@ -105,8 +105,18 @@ export class ArtCache {
 const sources = [];
 const MIB = 1024 * 1024;
 const compact = globalThis.matchMedia?.('(pointer: coarse)')?.matches;
+// A computer that says it has plenty of memory (Chrome reports 8 GB at most)
+// keeps twice the pictures. At full detail a monster-dense area's moving parts
+// alone came to 85-105 MB on a desktop, over the 96 MB budget for good: every
+// picture out of sight for 12 s was let go, then decoded and lit again when
+// it came back, about one a second through a fight. Stepping down (lower
+// graphics, Automatic's steps) halved the budget again, so the slowest
+// computers re-decoded the most. Memory is not what they are short of: those
+// steps keep 96 MB on such a computer. Phones and computers that don't say
+// keep the budgets they had.
+const roomy = !compact && !LOW_MEMORY && globalThis.navigator?.deviceMemory >= 8;
 const SOURCE_GRACE_MS = 12000;
-let budgetBytes = (compact ? 48 : 96) * MIB;
+let budgetBytes = (compact ? 48 : roomy ? 192 : 96) * MIB;
 // A picture's decoded size: an <img> once loaded, or a bitmap (a phone's rig parts, rigink.js).
 const pictureBytes = (img) => (img.naturalWidth || img.width || 0) * (img.naturalHeight || img.height || 0) * 4;
 
@@ -182,7 +192,7 @@ function sourceBytes() {
 }
 
 function retireSources(age, constrained, highMemory, burst = 8, overOnly = false) {
-  budgetBytes = (highMemory ? 36 : compact || constrained ? 48 : 96) * MIB;
+  budgetBytes = (highMemory ? 36 : compact ? 48 : roomy ? (constrained ? 96 : 192) : constrained ? 48 : 96) * MIB;
   let bytes = sourceBytes();
   // Compare only the heads of the short LRU lists. Avoid sweeping the whole
   // catalogue or disposing a large batch of rig layers in one frame.

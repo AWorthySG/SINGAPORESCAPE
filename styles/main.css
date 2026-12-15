@@ -3856,6 +3856,10 @@ button:focus-visible, .tab-btn:focus-visible, [role="button"]:focus-visible, [ro
 /* Desktops blur the world a touch behind a window (phones skip the cost). */
 @media (hover: hover) and (pointer: fine) {
   #modal-overlay { -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
+  /* Not on the low graphics tier (#game-root.low-fx, hudflags.js): the browser
+     blurs the whole screen again every time the world behind redraws, and a
+     fight, a walk or auto battle behind the window redraws it at full rate. */
+  #game-root.low-fx #modal-overlay { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* ---- Scrollbars: soft ink thumbs on the paper ---- */
