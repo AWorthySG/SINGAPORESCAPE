@@ -4994,6 +4994,9 @@ test('the element you press is the one you cast, even in auto battle; Auto lets 
   const crowd = [[3, 0], [-3, 0], [0, 4], [0, -4]].map(([dx, dy]) => new NPC('goblin', t.x + dx, t.y + dy, 0, {}));
   g.npcs = [t, ...crowd];
   p.spell = 'water_strike'; p.spellAuto = false;
+  // No skills between the two ticks: an opener that rolls well can end this
+  // ordinary fight (and the crowd) before Auto gets to choose.
+  g._autoSkills = () => {};
   g.autoBattle = true; g.attackNpc(t);
   g._autoBattleTick();
   assert.equal(p.spell, 'water_strike', 'auto battle keeps the element you chose');
