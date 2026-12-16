@@ -327,7 +327,7 @@ export class CombatFx {
       // Sticker crescents sweeping across the hit (an ability's swoosh).
       for (let i = 0; i < n; i++) {
         const s = this._take(ARC, x, y, p.life || 260, p.col);
-        s.rot = (p.rot ?? rnd() * 6.283) + i * 1.3; s.spin = (i % 2 ? -1 : 1) * 0.011; s.size = (p.size || 18) + i * 4;
+        s.rot = (p.rot ?? rnd() * 6.283) + i * 1.3; s.spin = (i % 2 ? -1 : 1) * .003; s.size = (p.size || 18) + i * 4;
       }
       return;
     }
@@ -382,26 +382,29 @@ export class CombatFx {
     const dx = opts.from ? x - opts.from.x : 1, dy = opts.from ? y - opts.from.y : 0;
     const ang = Math.atan2(dy, dx);
     if (!this.low && (kind === 'blade' || kind === 'blunt' || kind === 'whip')) {
-      this.glow(x, y, crit ? 24 : 17, 180, accent ?? (crit ? GOLD : '#ffe3a5'));
+      this.glow(x, y, crit ? 13 : 9, 180, accent ?? (crit ? GOLD : '#ffe3a5'));
     }
     switch (kind) {
       case 'blade': {
-        // A bold sticker crescent (white with a coloured edge) cutting across.
+        // Keep the glint on the incoming side of the target. Both the
+        // short sweep and the falling flecks follow the contact direction.
+        const side = Math.cos(ang) < 0 ? -1 : 1;
         const a = this._take(ARC, x, y, 230, accent ?? (crit ? GOLD : '#ffffff'));
-        a.rot = rnd() * 6.283; a.spin = (rnd() < 0.5 ? -1 : 1) * 0.009; a.size = crit ? 19 : 15;
-        this._burst(SPARK, x, y, this._n(4), 0.16, 220, crit ? GOLD : '#fff6cf', { add: true, size: 1.6 });
+        a.rot = ang + Math.PI + side * .28; a.spin = -side * .0025; a.size = crit ? 12 : 9;
+        this._burst(SPARK, x, y, this._n(3), .10, 220, crit ? GOLD : '#fff6cf',
+          { ang, spread: 1.5, up: -.04, g: .0006, add: true, size: 1.15 });
         break;
       }
       case 'blunt': {
-        this.ring(x, y, 4, crit ? 26 : 20, 260, '#ffffff', 3.5);
-        this.ring(x, y + 12, 3, 22, 340, accent ?? '#e9d7ad', 2.5, 0.42);   // a shock ring on the ground
-        this._burst(CLOUD, x, y + 10, this._n(5), 0.035, 520, '#efe4cc', { size: 4, up: -0.02, drag: 0.985 });
+        // Dust stays near the ground while the original hit lands above.
+        this.ring(x, y + 12, 3, crit ? 16 : 12, 340, accent ?? '#e9d7ad', 1.4, .32);
+        this._burst(CLOUD, x, y + 10, this._n(3), .02, 520, '#efe4cc', { size: 3, up: -.01, drag: .95 });
         break;
       }
       case 'pierce': {
-        // Puncture: a tight spray of sparks out the far side of the hit.
-        this._burst(SPARK, x, y, this._n(6), 0.2, 200, crit ? GOLD : '#fff2b0', { ang, spread: 1.1, add: true, size: 1.5 });
-        this.ring(x, y, 2, 9, 160, accent ?? '#ffffff', 2);
+        this._burst(SPARK, x, y, this._n(3), .12, 200, crit ? GOLD : '#fff2b0',
+          { ang, spread: .9, g: .00035, add: true, size: 1.15 });
+        this.ring(x, y, 1, 6, 160, accent ?? '#ffffff', 1.25);
         break;
       }
       case 'bullet': {
@@ -417,22 +420,21 @@ export class CombatFx {
           const t = this._take(TRACER, opts.from.x, opts.from.y - 4, 150, '#ffe28a');
           t.ex = x; t.ey = y;
         }
-        if (!opts.strike?.shot) this.ring(x, y, 3, 18, 200, accent ?? '#ffffff', 3.5);
-        this._burst(SPARK, x, y, this._n(7), 0.26, 180, crit ? GOLD : '#ffe28a', { ang, spread: 1.2, add: true, size: 1.6 });
-        this._burst(CLOUD, x, y, this._n(3), 0.02, 420, '#d8d8d8', { size: 3.5 });
+        if (!opts.strike?.shot) this.ring(x, y, 2, 9, 200, accent ?? '#ffffff', 1.5);
+        this._burst(SPARK, x, y, this._n(4), .14, 180, crit ? GOLD : '#ffe28a', { ang, spread: 1.2, g: .0004, add: true, size: 1.2 });
+        this._burst(CLOUD, x, y, this._n(2), .015, 420, '#d8d8d8', { size: 2.5 });
         break;
       }
       case 'magic': this._spell(x, y, opts.element, crit); break;
       case 'whip': {
         // The crack: two quick thin rings, one just after the other, and a snap of sparks.
-        this.ring(x, y, 2, 18, 200, accent ?? '#ff8ac0', 2);
-        this.ring(x, y, 2, 12, 200, '#ffffff', 1.5).delay = 50;
-        this._burst(SPARK, x, y, this._n(3), 0.18, 160, '#ffd0e6', { add: true, size: 1.4 });
+        this.ring(x, y, 2, 10, 200, accent ?? '#ff8ac0', 1.35);
+        this.ring(x, y, 2, 6, 200, '#ffffff', 1).delay = 50;
+        this._burst(SPARK, x, y, this._n(2), .1, 160, '#ffd0e6', { ang, spread: 1.3, add: true, size: 1.2 });
         break;
       }
       case 'coin': {
-        this.ring(x, y, 3, 14, 220, GOLD, 2.5);
-        this._burst(TWINKLE, x, y, this._n(4), 0.07, 420, GOLD, { size: 3, up: -0.03 });
+        this._burst(TWINKLE, x, y, this._n(2), .05, 420, GOLD, { size: 2, up: -.04, g: .0003 });
         break;
       }
     }
@@ -440,7 +442,7 @@ export class CombatFx {
     if (kind !== 'magic' && opts.element) spawnElement(this, opts.element, x, y, crit);
     // Spell elements and gold coins keep their own colours. A small rim
     // next to that impact identifies the class without tinting the effect.
-    if (accent && (kind === 'magic' || kind === 'coin')) this.ring(x, y, 5, 15, 200, accent, 1.7);
+    if (accent && (kind === 'magic' || kind === 'coin')) this.ring(x, y, 3, 9, 200, accent, 1.2);
     // The pieces of this hit land together, after the shot's flight.
     this._end(opts.delay || 0, !!opts.melee, opts.strike);
   }
@@ -453,8 +455,8 @@ export class CombatFx {
   critStars(x, y, opts = {}) {
     this._begin();
     const big = !!opts.big;
-    this._burst(STAR, x, y, this._n(big ? 6 : 4), big ? 0.13 : 0.1, 560, opts.colour ?? GOLD, { up: -0.04, g: 0.0002, spin: 0.02, size: big ? 8 : 6.5 });
-    this.ring(x, y, 4, big ? 24 : 16, 200, '#ffffff', 3);
+    this._burst(STAR, x, y, this._n(big ? 3 : 2), big ? .065 : .045, 560, opts.colour ?? GOLD,
+      { up: -.05, g: .00025, spin: .008, size: big ? 4.5 : 3.5 });
     this._end(opts.delay || 0, !!opts.melee, opts.strike);
   }
 
@@ -734,17 +736,17 @@ export class CombatFx {
           break;
         }
         case ARC: {
-          // A sticker crescent: white body, coloured edge, navy outline, sweeping round.
-          setFrame(ctx, frame, x, y, 1, s.rot);
-          const r = s.size * (0.8 + t * 0.35);
-          ctx.globalAlpha = fxFade(t);
+          // The held item carries the full motion. Leave a thin glint at contact.
+          setFrame(ctx, frame, x, y, 1, calm ? s.rot - s.spin * (s.max - s.life) : s.rot);
+          const r = s.size * (calm ? 1 : .9 + t * .2);
+          ctx.globalAlpha = fxFade(t) * .8;
           if (cap !== 'round') ctx.lineCap = cap = 'round';
-          ctx.strokeStyle = INK; ctx.lineWidth = 7 * fade + 1.5; ctx.beginPath(); ctx.arc(0, 0, r, -0.9, 0.9); ctx.stroke();
-          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5 * fade + 0.8; ctx.beginPath(); ctx.arc(0, 0, r, -0.9, 0.9); ctx.stroke();
-          ctx.strokeStyle = stroke = s.col; ctx.lineWidth = 2 * fade + 0.4; ctx.beginPath(); ctx.arc(0, 0, r + 1.5, -0.6, 0.6); ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 0, r, -.69, .69);
+          ctx.strokeStyle = INK; ctx.lineWidth = 2.6 * fade + 1; ctx.stroke();
+          ctx.strokeStyle = stroke = s.col; ctx.lineWidth = 1.6 * fade + .5; ctx.stroke();
           if (detail) {
-            ctx.strokeStyle = stroke = '#fff3c9'; ctx.lineWidth = 0.8 + 1.4 * fade;
-            ctx.beginPath(); ctx.arc(0, 0, r - 1.4, -0.6, 0.32); ctx.stroke();
+            ctx.strokeStyle = stroke = '#fff3c9'; ctx.lineWidth = .8 * fade;
+            ctx.beginPath(); ctx.arc(0, 0, r, -.45, .22); ctx.stroke();
           }
           ctx.setTransform(frame.a, frame.b, frame.c, frame.d, frame.e, frame.f);
           break;
@@ -1025,7 +1027,7 @@ export function abilityAccent(game) {
   fx.low = lowOf(game);
   fx._begin();
   const calm = game.reduceMotion;
-  fx.ring(p.x, p.y + 10, calm ? 17 : 6, calm ? 17 : 23, 360, accent.colour, 2.4, 0.46);
+  fx.ring(p.x, p.y + 10, calm ? 14 : 10, calm ? 14 : 16, 360, accent.colour, 1.4, .34);
   fx._end();
 }
 

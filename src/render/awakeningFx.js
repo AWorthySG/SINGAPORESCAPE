@@ -540,10 +540,10 @@ function crest(b, e, dx, t, calm) {
     e.crest = new Image();
     e.crest.src = awakeningArt(e.cls, e.path);
   }
-  const c = b.c, r = e.ultimate ? 16 : 13;
+  const c = b.c, r = e.ultimate ? 10 : 8;
   const side = dx < 0 ? 1 : -1;
   c.save();
-  c.translate(16*side, -42 - (calm ? 0 : 6*out(t*5)));
+  c.translate(23*side, -39 - (calm ? 0 : 3*out(t*5)));
   c.globalAlpha *= 1-clamp((t-.58)*3);
   if (e.crest?.complete && e.crest.naturalWidth) {
     c.drawImage(e.crest, -r, -r, r*2, r*2);
@@ -551,38 +551,35 @@ function crest(b, e, dx, t, calm) {
     b.spark(0,0,r*.62);
     b.disc(0,0,r*.27);
   }
-  if (!b.trim) {
-    for (const h of SIDES) {
-      b.bend(h*(r+1), 0, h*r, r+4, h*3, r+4, 2, e.ultimate ? GOLD : undefined);
-    }
-    b.spark(0,r+4,3.5, e.ultimate ? GOLD : LIGHT);
-  }
   c.restore();
 }
 
 // Connect the endpoints with the path's motion, from a single expanding
 // streak to two independent curved trails.
 function travel(b, dx, dy, path, t, ultimate) {
-  const len = Math.hypot(dx, dy);
-  if (t < .08 || t > .52 || len < 4 || path === 2) return;
+  // The first part of the line is inside the player. At close range
+  // just show the contact, leaving the gesture between the two visible.
+  const inset = 20;
+  const len = Math.hypot(dx, dy) - inset;
+  if (t < .08 || t > .52 || len < 8 || path === 2) return;
   const c = b.c;
   c.save();
   c.rotate(Math.atan2(dy, dx));
-  c.globalAlpha *= 1 - clamp((t-.38)/.14);
+  c.translate(inset,0);
+  c.globalAlpha *= .68 * (1 - clamp((t-.38)/.14));
   const head = clamp((t-.08)/.32), tail = clamp((t-.21)/.30);
   if (path === 0) {
-    const x = len*head, start = len*tail, width = (ultimate ? 9 : 6)*sin(head*PI);
-    b.shape([start,0, x-6,-width, x+5,0, x-6,width]);
-    b.line(start,0,x,0,2,LIGHT);
-    b.spark(x,0,5, GOLD);
+    const x = len*head, start = len*tail, width = (ultimate ? 3.2 : 2.2)*sin(head*PI);
+    b.shape([start,0, x-3,-width, x,0, x-3,width]);
+    b.line(start,0,x,0,1.2,LIGHT);
   } else {
-    const arc = Math.min(32, .27*len);
+    const arc = Math.min(12, .13*len);
     for (const h of SIDES) {
       const a = len*head, v = h*arc*sin(head*PI);
       const lift = h*arc*sin(tail*PI);
       const mid = (head+tail)*.5, control = h*2*arc*sin(mid*PI)-(lift+v)*.5;
-      b.bend(len*tail,lift,mid*len,control,a,v,3,h === 1 ? LIGHT : undefined);
-      b.disc(a,v,4,h === 1 ? undefined : GOLD);
+      b.bend(len*tail,lift,mid*len,control,a,v,1.6,h === 1 ? LIGHT : undefined);
+      b.disc(a,v,2,h === 1 ? undefined : GOLD);
     }
   }
   c.restore();
@@ -592,28 +589,13 @@ function guard(b, t) {
   const c = b.c;
   const d = out(t*3), w = 27*d, h = 20*d;
   c.save();
-  c.globalAlpha *= .20;
+  c.globalAlpha *= .09;
   b.shape([0,-h-6,w,-h+4,w,5,w*.68,14,0,h+5,-w*.68,14,-w,5,-w,-h+4]);
   c.restore();
   for (const sign of SIDES) {
-    b.bend(0,h+5, sign*w,17,sign*w,1,3);
-    b.line(sign*w,1,sign*w,-h+4,3);
+    b.bend(0,h+5, sign*w,17,sign*w,1,1.8);
+    b.line(sign*w,1,sign*w,-h+4,1.8);
     if (!b.trim) b.bend(sign*w,-h+4,sign*w*.33,-h+1,0,-h-6,2,LIGHT);
-  }
-}
-
-function afterglow(b, path, q, ultimate) {
-  if (!ultimate && b.trim) return;
-  const n = ultimate ? (b.trim ? 4 : 8) : 4;
-  const r = 21 + (ultimate ? 19 : 12)*q;
-  for (let i = 0; i < n; i++) {
-    const a = i*TAU/n + (path === 1 ? .9*q : .46);
-    if (ultimate) {
-      b.ray(0,-3,a,r-4,r+4,2,GOLD);
-      if (!b.trim) b.spark(cos(a)*(r+7),sin(a)*(r+7)-3,3.5);
-    } else {
-      b.spark(cos(a)*r,sin(a)*r-3,3, path === 2 ? GOLD : LIGHT);
-    }
   }
 }
 
@@ -641,7 +623,7 @@ export function drawAwakening(ctx, e, ox, oy, pj, trim, calm, caster) {
   ctx.save();
   applyScreen(ctx, pj);
   ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.globalAlpha *= Math.min(1, age*11, (1-age)*4.5);
+  ctx.globalAlpha *= .86 * Math.min(1, age*11, (1-age)*3);
 
   ctx.save();
   ctx.translate(source.x,source.y);
@@ -656,23 +638,21 @@ export function drawAwakening(ctx, e, ox, oy, pj, trim, calm, caster) {
     ctx.translate(dest.x,dest.y);
     ctx.scale(dest.s,dest.s);
     ctx.globalAlpha *= clamp(p*6);
-    const size = (e.ultimate ? 1.19 : 1)*(.73+.26*out(p*5));
+    // A self-cast shares the player's coordinates. Keep every path's
+    // emblem off the face, including offensive skills cast in place.
+    if (local) ctx.translate(28,-4-3*q);
+    const size = (e.ultimate ? .69 : .56)*(.78+.22*out(p*5));
     if (e.path === 0) {
       // Overshoot on contact, then settle into the class mark.
-      const k = size + .19*sin(PI*clamp(p*3));
+      const k = size * (1 + .08*sin(PI*clamp(p*3)));
       ctx.scale(k,k);
-      if (!trim) b.arc(0,-3,10+22*q, .15,PI-.3,3);
     } else if (e.path === 1) {
       // A pair of crescents overtakes the main mark on opposing sides.
       ctx.scale(size,size);
-      for (const h of SIDES) b.crescent(0,-4,25+5*s, q*PI+h*PI/2,1.52,h > 0 ? LIGHT : undefined);
+      for (const h of SIDES) b.crescent(0,-4,23+3*s, q*PI+h*PI/2,1.08,h > 0 ? LIGHT : undefined);
     } else {
-      // Put the class emblem on the rim opposite the overhead crest.
-      // The centre of the barrier stays clear of the mascot's face.
-      ctx.translate(25,-4-5*q);
-      ctx.scale(.64*size,.64*size);
+      ctx.scale(.75*size,.75*size);
     }
-    afterglow(b,e.path,q,e.ultimate);
     motion(b,p,q,s);
   }
   ctx.restore();

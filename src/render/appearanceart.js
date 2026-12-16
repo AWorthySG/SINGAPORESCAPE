@@ -10,7 +10,7 @@ import { PROFESSION_BY_ID } from '../data/professions.js';
 import { ITEMS } from '../data/items.js';
 import { itemIconImage } from './icons.js';
 import { filteredArt } from './filteredart.js';
-import { clamp01 } from './motionkit.js';
+import { clamp01, smooth } from './motionkit.js';
 
 const WEARS_ON_HAND = new Set(['claws', 'knuckles', 'monk_gloves']);
 const SUPPORT_FOREARM_LENGTH = 12;
@@ -56,9 +56,19 @@ function drawShield(ctx, id, { x, y, angle, width }) {
   ctx.restore();
 }
 
+// Fade the joint in and out with the pose. Walking, work and the quiet
+// presentation retain the original soft, single-curve sleeves.
+function elbowWeight({ anim, calm, low }) {
+  if (!anim?.ch || calm || low || anim.calm || anim.low || anim.ch.mix) return 0;
+  if (anim.kind === 'combat') return smooth(Math.min(anim.u, 1 - anim.u) * 7);
+  if (anim.kind !== 'pose') return 0;
+  const { raiseMain, raiseOff, bowLift } = anim.ch;
+  return smooth(2 * Math.max(Math.abs(raiseMain || 0), Math.abs(raiseOff || 0), bowLift || 0));
+}
+
 // These bodies have no painted arms. Keep both ends of each sleeve in the
 // body's local coordinates, so the grip survives a flip or a turn away.
-function drawMascotSleeve(ctx, sx, sy, hx, hy, shadow, sleeve, supporting, quiet) {
+function drawMascotSleeve(ctx, sx, sy, hx, hy, shadow, sleeve, supporting, quiet, joint) {
   const far = sx < 0;
   if (far && supporting) {
     // On long reaches the torso hides the upper arm. Let the forearm
@@ -73,13 +83,35 @@ function drawMascotSleeve(ctx, sx, sy, hx, hy, shadow, sleeve, supporting, quiet
   const ux = dx / length, uy = dy / length;
   const rim = Math.min(2.7, length * .3);
   const bend = Math.min(far && supporting ? 6 : 4.5, length * .34);
-  const elbowX = sx + dx * .54 - uy * bend * (far ? -1 : 1);
-  const elbowY = sy + dy * .54 + Math.abs(ux) * bend;
+  let elbowX = sx + dx * .54 - uy * bend * (far ? -1 : 1);
+  let elbowY = sy + dy * .54 + Math.abs(ux) * bend;
+  let startX = sx + ux * rim, startY = sy + uy * rim;
+  if (joint) {
+    // Two equal segments form a triangle with the fixed shoulder and
+    // mitten. Foreshorten tight folds and ease into a straight arm at
+    // full extension, where the triangle's height would change abruptly.
+    const reach = 18;
+    const height = .5 * Math.sqrt(Math.max(0, reach * reach - length * length));
+    const fold = Math.min(5.5, length * .7, height * .82) * smooth((reach - length) / 4);
+    // Roll the far elbow under the wrist as it crosses the chest.
+    const side = far ? 2 * smooth((dx - 1) / 10) - 1 : 1;
+    elbowX += joint * (sx + dx * .5 - uy * fold * side - elbowX);
+    elbowY += joint * (sy + dy * .5 + Math.abs(ux) * fold - elbowY);
+    const inset = Math.min(.45, rim / Math.hypot(elbowX - sx, elbowY - sy));
+    startX += joint * (sx + (elbowX - sx) * inset - startX);
+    startY += joint * (sy + (elbowY - sy) * inset - startY);
+  }
   ctx.save();
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(sx + ux * rim, sy + uy * rim);
-  ctx.quadraticCurveTo(elbowX, elbowY, hx, hy);
+  ctx.moveTo(startX, startY);
+  if (joint) {
+    // Retain a short rounded seam between the upper sleeve and forearm.
+    const straight = joint * .84;
+    ctx.lineTo(startX + (elbowX - startX) * straight, startY + (elbowY - startY) * straight);
+    ctx.quadraticCurveTo(elbowX, elbowY, hx + (elbowX - hx) * straight, hy + (elbowY - hy) * straight);
+    ctx.lineTo(hx, hy);
+  } else ctx.quadraticCurveTo(elbowX, elbowY, hx, hy);
   ctx.strokeStyle = '#22304a';
   ctx.lineWidth = 6.4;
   ctx.stroke();
@@ -131,7 +163,11 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     return m;
   };
   const motion = handMotion(main, 'main', 'hand'), { turn, length } = motion;
-  const hx = sx + Math.sin(turn) * length, hy = sy + Math.cos(turn) * length;
+  const swing = opts.anim?.id === 'censer' && mainType === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
+  // The wrist rises before the chain pays out. Keep the grip, sleeve
+  // and flame on the same arc as the bowl passes its lowest point.
+  const lift = swing && mascot ? (swing.reach - 1) * 15 : 0;
+  const hx = sx + Math.sin(turn) * length, hy = sy + Math.cos(turn) * length - lift;
   const recordCast = (x, y) => {
     if (contact?.magic) contact.main = heroDevicePoint(ctx, x, y);
     if (!opts.professionHand || !opts.anim?.attackSerial || !ctx.getTransform) return;
@@ -148,15 +184,15 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     support = [restX + (gripX - restX) * motion.support, restY + (gripY - restY) * motion.support];
     if (mainType === 'thread_spool' || mainType === 'workbook') recordCast(...support);
   }
-  const swing = opts.anim?.id === 'censer' && mainType === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
   const sleeveClass = puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass;
   const sleeve = PROFESSION_BY_ID[sleeveClass] ? classAccent(sleeveClass)?.colour : sleeveColour(sleeveClass);
+  const joint = mascot && elbowWeight(opts);
   const arm = (part, x, y, px, py, supporting = false) => {
     if (mascot) {
       // The mascot's small mittens are painted over the grips.
       if (part !== 'fist') {
         const crimson = sleeveClass === 'swordsman' && x === sx && (mainType === 'sword' || mainType === 'parang');
-        drawMascotSleeve(ctx, x, y, px, py, opts.shadow, crimson ? null : sleeve, supporting, opts.low || opts.anim?.low);
+        drawMascotSleeve(ctx, x, y, px, py, opts.shadow, crimson ? null : sleeve, supporting, opts.low || opts.anim?.low, joint);
         return false;
       }
       ctx.fillStyle = mascotLimbPaint(ctx, px, py, 2.85, opts.shadow);

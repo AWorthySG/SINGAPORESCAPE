@@ -1202,12 +1202,16 @@ export class Renderer {
       const al = !concealed && game.alignmentStyle ? game.alignmentStyle() : null;
       const anim = heroAnim;
       const { fx: faceX, gait: { turn }, weaponType: style, mascotView } = heroSprite;
-      const face = calm || anim?.calm ? faceX : turnFacing(faceX, turn);
-      const width = mascotView && mascotView.width < 1 ? Math.min(1, mascotView.width / turnWidth(turn)) : 1;
-      const lift = Math.max(0, -(anim?.ch.by ?? 0));
-      const sx = cx + off.x + face * (anim?.ch.bx ?? 0), sy = cy + 13 + off.y;
+      const plant = anim?.ch?.plant || 0;
+      const face = calm || anim?.calm ? faceX : turnFacing(faceX, turn, plant);
+      const width = mascotView && mascotView.width < 1 ? Math.min(1, mascotView.width / turnWidth(turn, plant)) : 1;
+      const lift = Math.max(0, -(anim?.ch.by ?? 0)) * (1 - plant);
+      const reverse = mascotView?.rear && !anim?.ch?.spin;
+      const footCentre = (reverse ? -1 : 1) * (anim?.ch?.step || 0) * .5 * (1 - (player.animMove || 0));
+      const sx = cx + off.x + face * ((anim?.ch.bx ?? 0) * (1 - plant) + footCentre), sy = cy + 13 + off.y;
       if (!concealed) {
         const posing = worldSun?.on && !calm ? heroShadowPose(anim?.ch, this._heroShadowPose ||= {}) : null;
+        if (posing && plant && reverse) posing.lean *= -1;
         const cast = worldSun?.on && this.depth.castHeroShadow(ctx, heroSprite, sx, sy, face * width, worldSun, sky, lift, posing);
         const squash = footfall(player.walkPhase, player.animMove > 0) * player.animMove * (player.running ? 0.8 : 0.5);
         drawSunShadow(ctx, sx, sy, 10, 4.5, trim || cast ? null : sun, squash, lift);
@@ -1846,7 +1850,20 @@ export class Renderer {
     pl.strikeFresh = false;
     this._foeWait = foeAt ? foeAt - now : 0;
     for (const e of game.effects) {
-      if (e.instant) continue;
+      if (e.instant) {
+        // Skill names, cast gestures and damage numbers remain immediate.
+        // Only the melee impact picture waits for its own pose's first
+        // contact. A rapid follow-up may be sharing that same pose.
+        if (e.type !== 'classAttack' || e.stage !== 'hit' || e._launched) continue;
+        if (e._life0 === undefined) {
+          if (!clock || !(e.attackSerial >= clock.blowFrom && e.attackSerial <= clock.attackSerial) || now >= clock.firstHitAt) {
+            e._launched = true;
+            continue;
+          }
+          e._showAt = clock.firstHitAt;
+          e._life0 = e.maxLife;
+        }
+      }
       // The first contact raises the label. Each later contact gives the
       // existing number its own pulse, even if the far hand fired first.
       const strikes = e._strikes;

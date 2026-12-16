@@ -1614,11 +1614,16 @@ export class Game extends GameFields {
     // _pushParticle would discard every spark while replaying. Avoid
     // allocating them and queuing a delayed impact in the paused renderer.
     if (this.backgroundProgress || this._instantSkill) return;
-    if (entity !== this.player) hitImpact(this, entity, color, jobClass, strike);   // the weapon's own impact (render/combatfx.js)
+    const outgoing = entity !== this.player;
+    if (outgoing) hitImpact(this, entity, color, jobClass, strike);
     const c = entity.renderCenter();
-    for (let i = 0; i < 7; i++) {
+    // A class impact already marks the outgoing hit. Keep incoming hit
+    // warnings intact and avoid a second spray on every rapid attack.
+    const count = outgoing ? (this.lowFx ? 0 : 2) : 7;
+    for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2, s = 0.04 + Math.random() * 0.08;
-      const spark = this._impacts.spark(c.x, c.y - 6, Math.cos(a) * s, Math.sin(a) * s - 0.03, 0.0004, 380, 2 + Math.random() * 1.5, color, true);
+      const spark = this._impacts.spark(c.x, c.y - 6, Math.cos(a) * s, Math.sin(a) * s - 0.03, 0.0004,
+        outgoing ? 185 : 380, (outgoing ? 1 : 2) + Math.random() * (outgoing ? .65 : 1.5), color, true);
       spark.strike = strike;
       this._pushParticle(spark);
     }

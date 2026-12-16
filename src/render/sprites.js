@@ -18,10 +18,10 @@ import { lifePose } from '../game/creaturelife.js';   // a monster asleep, grazi
 import { itemIconImage } from './icons.js';
 import { CROPS, DURIAN_CULTIVARS, farmProgress } from '../data/trades.js';
 import { classAccent } from '../data/classColours.js';
-import { CLASSES, weaponTypeOf } from '../data/classes.js';
+import { CLASSES } from '../data/classes.js';
 import { drawHeroRig } from './heroRig.js';
 import { drawRangedHeroRig } from './rangedHeroRig.js';
-import { drawHeroArm, drawPictureTool, drawWeaponTrail, heroLocalPoint, HERO_CLIPS } from './heroanim.js';
+import { drawHeroArm, drawPictureTool, drawWeaponTrail, heroLocalPoint } from './heroanim.js';
 import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor, releaseActorLights } from './actorlight.js';
@@ -31,7 +31,7 @@ import { drawMascotHero, mascotBodyImage, mascotBodySrc, mascotFootImage, neighb
 import { equippedOffhand, exactWeapons, releasedItem, supportsGrip } from './heldWeapons.js';
 import { fxGlow, fxRing } from './fxdepth.js';
 import { poseBlender } from './poseBlend.js';
-import { swingBeats, turnWidth, turnFacing, turnHop, lookAround, breath, heroCarry, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
+import { swingBeats, turnWidth, turnFacing, turnHop, spinWidth, lookAround, breath, heroCarry, heroWalk, heroView, smooth, travelPhase } from './motionkit.js';
 import { animSeed, animTempo, bossBrace, bossRecoil, bossRelease, creatureGait, creatureKinetics, stepLift, stepRock, fidget, hitFlash, flinch, telegraphGlow, telegraphShake, telegraphCrouch, fidgetLand, townGesture } from './creatureanim.js';
 import { CREATURE_RIGS, TOWN_IDLE, beginCreatureRigCarry, bossRig, carryCreatureJoint, followThrough, stride, gaitPhase, strikeFrom } from './creatureRigs.js';
 import { drawBossAccents } from './bossAccents.js';
@@ -136,8 +136,9 @@ function staged(ctx, cx, cy, opts, draw, planted = false, npcId = null, arch = n
   // (motionkit.js).
   const turn = g ? g.turn : opts.turn;
   if (turn > 0 && !calm) {
-    fx = turnFacing(fx, turn);
-    bob -= turnHop(turn);
+    const plant = opts.anim?.ch?.plant || 0;
+    fx = turnFacing(fx, turn, plant);
+    bob -= turnHop(turn) * (1 - plant);
   }
   if (opts.shadowHands) opts.shadowHands.bob = bob;
   ctx.save();
@@ -2771,135 +2772,32 @@ function heroPuppet(c, img, w, h, g = {}, t, calm, rear, drawPose) {
 // Attack choreography for the painted hero. k runs 0..1 through one attack;
 // +x is always "toward the foe" (staged() mirrors the hero when facing left).
 const easeOut = (x) => 1 - (1 - x) * (1 - x);
-const easeIn = (x) => x * x;
 const seg = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
-function heroAttackPose(style, k, accent, beats, weapon) {
-  const P = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, flash: 0, behind: null, front: null };
-  const tint = (fallback, alpha) => `rgba(${accent?.rgb || fallback},${alpha.toFixed(3)})`;
-  if (style === 'melee') {
-    // Wind up (lean back, crouch) -> lunge and slash -> settle.
-    const up = easeOut(seg(k, 0, 0.3)), hit = easeOut(seg(k, 0.3, 0.5)), back = easeIn(seg(k, 0.55, 1));
-    const lunge = k < 0.3 ? -up : k < 0.55 ? -1 + 2 * hit : 1 - back;
-    P.dx = lunge * (lunge < 0 ? 4 : 9);
-    P.dy = -Math.sin(seg(k, 0.25, 0.65) * Math.PI) * 5;            // a little leap into the blow
-    P.rot = lunge * (lunge < 0 ? 0.2 : 0.24);
-    P.sy = k < 0.3 ? 1 - up * 0.1 : 1 + Math.sin(seg(k, 0.3, 0.7) * Math.PI) * 0.12;
-    P.sx = 2 - P.sy;
-    P.flash = Math.sin(seg(k, 0.38, 0.6) * Math.PI);
-    P.front = (c) => {
-      const a = seg(k, 0.32, 0.7);
-      if (a <= 0 || a >= 1) return;
-      // A crescent slash sweeping top to bottom in front of the hero.
-      const sweep = easeOut(a), fade = 1 - a;
-      const a0 = -1.5 + sweep * 2.2, a1 = a0 - 1.3;
-      c.save(); c.lineCap = 'round';
-      c.strokeStyle = `rgba(34,48,74,${(0.85 * fade).toFixed(3)})`; c.lineWidth = 9;
-      c.beginPath(); c.arc(14, -16, 28, a1, a0); c.stroke();
-      if (accent) {
-        c.strokeStyle = tint('255,255,255', fade); c.lineWidth = 7.5; c.stroke();
-      }
-      c.strokeStyle = `rgba(255,255,255,${fade.toFixed(3)})`; c.lineWidth = accent ? 3.2 : 6;
-      c.beginPath(); c.arc(14, -16, 28, a1, a0); c.stroke();
-      c.strokeStyle = tint('245,184,46', fade); c.lineWidth = 2.4;
-      c.beginPath(); c.arc(14, -16, 32, a1 + 0.2, a0); c.stroke();
-      if (a > 0.25 && a < 0.65) {   // impact star where the blade lands
-        const r = 4 + Math.sin(seg(a, 0.25, 0.65) * Math.PI) * 6;
-        c.fillStyle = `rgba(255,236,170,${fade.toFixed(3)})`;
-        c.beginPath();
-        for (let i = 0; i < 8; i++) { const ang = i * Math.PI / 4, rr2 = i % 2 ? r * 0.4 : r; c.lineTo(40 + Math.cos(ang) * rr2, -8 + Math.sin(ang) * rr2); }
-        c.closePath(); c.fill(); c.strokeStyle = tint('34,48,74', fade); c.lineWidth = 1.2; c.stroke();
-      }
-      c.restore();
-    };
-  } else if (style === 'ranged') {
-    // Draw back (lean away, steady) -> release with a sharp recoil -> recover.
-    const draw = easeOut(seg(k, 0, 0.5)), rel = seg(k, 0.5, 0.62), rec = easeIn(seg(k, 0.62, 1));
-    const lean = k < 0.5 ? -draw * 3 : k < 0.62 ? -3 - rel * 4 : -7 * (1 - rec);
-    P.dx = lean;
-    P.rot = k < 0.5 ? -draw * 0.1 : k < 0.62 ? -0.1 - rel * 0.12 : -0.22 * (1 - rec);
-    P.sy = k < 0.5 ? 1 - draw * 0.06 : 1 + Math.sin(seg(k, 0.5, 0.8) * Math.PI) * 0.08;
-    P.sx = 2 - P.sy;
-    P.flash = Math.sin(seg(k, 0.5, 0.7) * Math.PI);
-    if (weapon !== 'shortbow' && weapon !== 'longbow') return P;
-    const first = beats?.length ? Math.min(...beats) : 0.5;
-    P.behind = (c) => {   // a tightening focus ring while drawing
-      if (k > first) return;
-      const focus = easeOut(seg(k, 0, first));
-      c.save(); c.strokeStyle = tint('255,255,255', (accent ? 0.72 : 0.5) * focus); c.lineWidth = 1.4;
-      c.setLineDash([3, 3]); c.beginPath(); c.arc(0, -14, 26 - focus * 10, 0, Math.PI * 2); c.stroke(); c.restore();
-    };
-    P.front = (c) => {
-      let shot = beats?.length ? -1 : 0.5;
-      for (const beat of beats || []) if (beat <= k && beat > shot) shot = beat;
-      if (shot < 0) return;
-      const a = seg(k, shot, shot + 0.35);
-      if (a <= 0 || a >= 1) return;
-      // Speed lines and a burst of air shooting forward from the bow.
-      c.save(); c.lineCap = 'round';
-      const f = 1 - a;
-      for (let i = 0; i < 4; i++) {
-        const y = -24 + i * 6, x0 = 32 + a * 22, len = 14 * f + 5;
-        c.strokeStyle = `rgba(34,48,74,${(0.8 * f).toFixed(3)})`; c.lineWidth = 4 - i * 0.4;
-        c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + len, y); c.stroke();
-        if (accent) {
-          c.strokeStyle = tint('255,255,255', f); c.lineWidth = 3.3 - i * 0.38; c.stroke();
-        }
-        c.strokeStyle = `rgba(255,255,255,${f.toFixed(3)})`; c.lineWidth = accent ? 1.4 - i * 0.2 : 2 - i * 0.3;
-        c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + len, y); c.stroke();
-      }
-      c.strokeStyle = tint('245,184,46', f); c.lineWidth = 2.6;
-      c.beginPath(); c.arc(30, -15, 5 + a * 12, -1.1, 1.1); c.stroke();
-      c.restore();
-    };
-  } else {
-    // Charge (float up inside a swirl of sparks) -> thrust the spell out -> land.
-    const ch = easeOut(seg(k, 0, 0.6)), cast = seg(k, 0.6, 0.75), land = easeIn(seg(k, 0.75, 1));
-    P.dy = k < 0.6 ? -ch * 8 : k < 0.75 ? -8 : -8 * (1 - land);
-    P.dx = k < 0.6 ? 0 : k < 0.75 ? easeOut(cast) * 5 : 5 * (1 - land);
-    P.rot = k < 0.6 ? Math.sin(k * 30) * 0.03 : k < 0.75 ? easeOut(cast) * 0.16 : 0.16 * (1 - land);
-    P.sy = k < 0.6 ? 1 + ch * 0.05 : 1 + Math.sin(seg(k, 0.6, 0.85) * Math.PI) * 0.1;
-    P.sx = 2 - P.sy;
-    P.flash = Math.sin(seg(k, 0.55, 0.8) * Math.PI);
-    P.behind = (c, kk, t) => {   // a glowing magic circle and orbiting sparks
-      const g = k < 0.75 ? ch : 1 - land;
-      if (g <= 0.02) return;
-      c.save();
-      c.globalCompositeOperation = 'lighter';
-      const rg = c.createRadialGradient(0, -14, 2, 0, -14, 30);
-      rg.addColorStop(0, `rgba(200,150,255,${(0.45 * g).toFixed(3)})`); rg.addColorStop(1, 'rgba(200,150,255,0)');
-      c.fillStyle = rg; c.beginPath(); c.arc(0, -14, 30, 0, Math.PI * 2); c.fill();
-      c.globalCompositeOperation = 'source-over';
-      c.strokeStyle = tint('155,82,173', 0.8 * g); c.lineWidth = 1.3;
-      c.beginPath(); c.ellipse(0, 14, 16 * g, 5 * g, 0, 0, Math.PI * 2); c.stroke();
-      for (let i = 0; i < 6; i++) {
-        const ang = t * 0.008 + i * Math.PI / 3, r = 20 + Math.sin(t * 0.01 + i) * 2;
-        c.fillStyle = i % 2 ? tint('245,184,46', g) : `rgba(220,190,255,${g.toFixed(3)})`;
-        c.beginPath(); c.arc(Math.cos(ang) * r, -14 + Math.sin(ang) * r * 0.55, 1.8, 0, Math.PI * 2); c.fill();
-      }
-      c.restore();
-    };
-    P.front = (c, point) => {
-      const castBeat = beats?.[0] ?? 0.6;
-      const a = seg(k, castBeat, castBeat + 0.3);
-      if (a <= 0 || a >= 1) return;
-      // A bright burst flung forward as the spell leaves the staff.
-      c.save(); c.globalCompositeOperation = 'lighter';
-      const [x, y] = point || [24, -22];
-      const r = 5 + easeOut(a) * 12;
-      const rg = c.createRadialGradient(x, y, 0, x, y, r);
-      rg.addColorStop(0, `rgba(255,255,255,${(1 - a).toFixed(3)})`);
-      rg.addColorStop(0.5, `rgba(200,150,255,${(0.8 * (1 - a)).toFixed(3)})`);
-      rg.addColorStop(1, 'rgba(200,150,255,0)');
-      c.fillStyle = rg; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
-      if (accent) {
-        c.globalCompositeOperation = 'source-over';
-        c.strokeStyle = tint('200,150,255', (1 - a) * 0.76); c.lineWidth = 1.35;
-        c.beginPath(); c.arc(x, y, r * 0.72, -1, 1); c.stroke();
-      }
-      c.restore();
-    };
-  }
-  return P;
+// Fallback for the old single-picture poses. The playable bodies take
+// their motion directly from the sampled clip, including the wrists.
+function heroAttackPose(style, k) {
+  const ranged = style === 'ranged';
+  const beat = ranged ? .55 : style === 'magic' ? .6 : .47;
+  const load = smooth(seg(k, 0, beat * .6));
+  const reach = smooth(seg(k, beat * .6, beat));
+  const settle = 1 - smooth(seg(k, beat + .07, 1));
+  const drive = (reach * (ranged ? -.55 : 1.45) - load * .45) * settle;
+  return { dx: drive * 3.4, dy: 0, rot: drive * .15, sx: 1, sy: 1 };
+}
+
+// A small reflection at the moving source of the spell. The projectile
+// and skill artwork carry the rest of the effect in the world.
+function castGlint(c, point, age, accent) {
+  const [x, y] = point;
+  const fade = 1 - smooth(age / .18);
+  c.save();
+  c.globalAlpha *= fade * .75;
+  const light = c.createRadialGradient(x, y, 0, x, y, 8);
+  light.addColorStop(0, '#fff9da');
+  light.addColorStop(.4, accent?.colour || '#c896ff');
+  light.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = light; c.beginPath(); c.arc(x, y, 8, 0, Math.PI * 2); c.fill();
+  c.restore();
 }
 
 // The whole-body attack pose eases across a restarted swing (poseBlend.js).
@@ -2950,6 +2848,9 @@ function heroMascotView(opts) {
   // Wait for the back before turning, keeping the dressed front while it loads.
   const back = north || spin || (opts.entity && opts.gait) ? mascotBodyImage(opts.jobClass, true) : null;
   const view = heroTurn(opts, north && !!back, workMix, working);
+  const plant = opts.anim?.ch?.plant || 0;
+  view.width += (1 - view.width) * .68 * plant;
+  view.rise *= 1 - plant;
   // During the far half of a pirouette show the actual reverse view. Apply
   // this after heroTurn so the spin never changes the walking direction.
   if (spin > .25 && spin < .75) view.rear = !view.rear;
@@ -3010,10 +2911,8 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       // Each attack moves the whole hero through a wind-up, strike and recovery.
       const clip = accent && anim?.kind === 'combat' && Number.isFinite(anim.u) ? anim : null;
       const k = clip?.u ?? opts.swingK ?? -1;
-      const weapon = k >= 0 && style === 'ranged' ? anim?.weapon ?? weaponTypeOf(opts.weaponId) : null;
-      const pose = k >= 0 ? heroAttackPose(style === 'dance' ? 'melee' : style, k, accent, HERO_CLIPS[clip?.id]?.hits, weapon) : null;
+      const pose = !anim && k >= 0 ? heroAttackPose(style, k) : null;
       const t = opts.time || 0;
-      if (!opts.concealed && fancy && pose?.behind) { opts.sprites?.flush(); pose.behind(c, k, t); }
       const screen = c;
       const layer = beginHeroLight(opts.light, screen, opts.shadowClone || opts.concealed);
       if (layer) c = layer;
@@ -3028,21 +2927,25 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         // The Dancer is round in profile. Ease to a readable width on each
         // side and let the painted back carry the middle of the turn.
         if (ch.spin && !calm) {
-          const facing = Math.cos(ch.spin * Math.PI * 2);
-          b.sx *= .62 + .38 * facing * facing;
+          b.sx *= spinWidth(ch.spin);
           // A simultaneous change of direction already narrowed the canvas
           // in staged(). Let the pirouette control its own width throughout.
           const turn = opts.gait ? opts.gait.turn : opts.turn;
-          if (turn > 0) c.scale(1 / turnWidth(turn), 1);
+          if (turn > 0) c.scale(1 / turnWidth(turn, ch.plant), 1);
         }
       } else {
         b.dx = pose ? pose.dx : 0; b.dy = pose ? pose.dy : 0; b.rot = pose ? pose.rot : 0; b.sx = pose ? pose.sx : 1; b.sy = pose ? pose.sy : 1;
         blendHero(opts.entity, b, t, k, HERO_BLEND);
       }
+      const plant = hasMascot ? anim?.ch?.plant || 0 : 0;
       const fl = calm ? 0 : heroFlinch(opts.hurt);
-      if (pose || anim || fl > 0 || b.dx || b.rot) {
-        c.translate(b.dx - fl * 2.5, b.dy);
-        c.translate(0, HERO_ART_FEET); c.rotate(b.rot - fl * 0.12); c.scale(b.sx + fl * 0.04, b.sy - fl * 0.05); c.translate(0, -HERO_ART_FEET);
+      if (fl > 0) {
+        b.dx -= fl * 2.5; b.rot -= fl * .12;
+        b.sx += fl * .04; b.sy -= fl * .05;
+      }
+      if (!plant && (pose || anim || fl > 0 || b.dx || b.rot)) {
+        c.translate(b.dx, b.dy);
+        c.translate(0, HERO_ART_FEET); c.rotate(b.rot); c.scale(b.sx, b.sy); c.translate(0, -HERO_ART_FEET);
       }
       const g = opts.gait;
       const puppet = !hasMascot && PUPPET_HEROES.has(opts.jobClass);
@@ -3057,8 +2960,8 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       const rear = view.rear;
       if (view.width < 1 && !(anim?.ch?.spin && !calm)) {
         const turn = g?.turn ?? opts.turn;
-        c.translate(0, -Math.max(0, view.rise - turnHop(turn)));
-        c.scale(Math.min(1, view.width / turnWidth(turn)), 1);
+        c.translate(0, -Math.max(0, view.rise - turnHop(turn) * (1 - plant)));
+        c.scale(Math.min(1, view.width / turnWidth(turn, plant)), 1);
       }
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
       const pic = puppetPlate || (himg?.complete && himg.naturalWidth ? himg : null);
@@ -3066,14 +2969,14 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       // Capture the actual painted hands through the lit body transform.
       // Convert back only after restoring the foreground's facing below.
       const meleeTrail = fancy && anim?.trail && style !== 'ranged' && style !== 'magic';
-      const tracing = meleeTrail && (anim.ch?.trail || anim.ch?.trail2 || anim.ch?.impact);
+      const tracing = meleeTrail && (anim.ch?.impact || anim.ch?.trail < 1 || (anim.trail2 && anim.ch?.trail2 < 1));
       const castAge = style === 'magic' && clip ? k - clip.hits?.[0] : -1;
-      const contact = hasMascot && fancy && !opts.concealed && (tracing || (castAge > 0 && castAge < .3))
+      const contact = hasMascot && fancy && !opts.concealed && (tracing || (castAge >= 0 && castAge < .18))
         ? { magic: style === 'magic' } : null;
       const layered = hasMascot || (!puppetPlate && ((rear && !puppet && drawHeroBack(c, { ...opts, backView: true }))
         || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts) || drawProfessionRig(c, opts, HERO_ART_FEET, face))));
       if (hasMascot) {
-        drawMascotHero(c, mascotView.body, opts, HERO_ART_FEET, face, mascotRear, contact);
+        drawMascotHero(c, mascotView.body, opts, HERO_ART_FEET, face, mascotRear, contact, plant ? b : null);
       } else if (!layered && pic) {
         const s = heroArtScale(pic);
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;
@@ -3088,12 +2991,6 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
             drawHeroArm(c, anim, 'front', -11, joints.front);
             c.restore();
           } else if (!rear && !exact && anim && !profession) drawPictureTool(c, anim);
-          if (fancy && pose?.flash > 0) {
-            c.save();
-            c.globalAlpha *= pose.flash * 0.35; c.globalCompositeOperation = 'lighter';
-            c.drawImage(pic, -w / 2, HERO_ART_FEET - h, w, h);
-            c.restore();
-          }
         });
       }
       c.restore();
@@ -3105,7 +3002,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         if (mirrorTrail) { c.save(); c.scale(-1, 1); }
         const main = contact && heroLocalPoint(c, contact.main);
         if (meleeTrail) drawWeaponTrail(c, anim, accent, main, contact && heroLocalPoint(c, contact.off));
-        else if (fancy && pose?.front) pose.front(c, main);
+        else if (main && contact.magic) castGlint(c, main, castAge, accent);
         if (mirrorTrail) c.restore();
         return;
       }
