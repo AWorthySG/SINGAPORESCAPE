@@ -38,7 +38,7 @@ test('the slot picker checks class, levels, hands and ammunition before offering
   g.equipment.set('weapon', 'shortbow');
   g.equipment.clearSlot('shield');
   g.skills.xp.defence = g.skills.xp.ranged = xpForLevel(99);
-  carry('bronze_quiver', 'wooden_shield', 'bronze_tackle_box', 'iron_dagger', 'bronze_rounds', 'bronze_arrow');
+  carry('bronze_quiver', 'wooden_shield', 'bronze_tackle_box', 'iron_dagger', 'bronze_rounds', 'bronze_pistol_rounds', 'bronze_arrow');
   assert.deepEqual(choices('shield'), ['bronze_quiver']);
   assert.deepEqual(choices('weapon'), []);
   assert.deepEqual(choices('ammo'), ['bronze_arrow']);
@@ -47,6 +47,10 @@ test('the slot picker checks class, levels, hands and ammunition before offering
   assert.deepEqual(choices('shield'), ['bronze_tackle_box']);
   g.jobClass = 'pistoler';
   g.equipment.set('weapon', 'bronze_pistol');
+  // Pistols and rifles have separate rounds: each picker offers only its own family.
+  assert.deepEqual(choices('ammo'), ['bronze_pistol_rounds']);
+  g.jobClass = 'sniper';
+  g.equipment.set('weapon', 'bronze_rifle');
   assert.deepEqual(choices('ammo'), ['bronze_rounds']);
   g.skills.xp.defence = 0;
   carry('kelong_claw_ring');

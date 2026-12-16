@@ -17,9 +17,13 @@ test('Monsoon bosses move on separate layers aligned to their full-size painting
       const part = rig.parts[name];
       const stem = id + '_' + name;
       const file = readFileSync(new URL('../assets/creatures/bosses/rig/' + stem + '.webp', import.meta.url));
-      assert.equal(file.toString('ascii', 12, 16), 'VP8L', stem);
+      // #1186 re-encoded most unified monster layers as lossy WebP with alpha;
+      // either encoding must keep the full transparent 640px canvas.
+      const kind = file.toString('ascii', 12, 16);
+      assert.ok(kind === 'VP8L' || (kind === 'VP8X' && file[20] & 0x10), stem);
       const size = file.readUInt32LE(21);
-      assert.deepEqual([1 + (size & 0x3fff), 1 + ((size >> 14) & 0x3fff)], [640, 640], stem);
+      assert.deepEqual(kind === 'VP8X' ? [1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)]
+        : [1 + (size & 0x3fff), 1 + ((size >> 14) & 0x3fff)], [640, 640], stem);
       assert.ok(part.piv.every(v => v > 0 && v < 1), stem);
       if (!part.swing) continue;
       const idle = part.swing(240, { attackK: -1 });

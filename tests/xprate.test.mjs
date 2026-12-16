@@ -121,6 +121,13 @@ function measure(objId, lvl, tools, ticks, { auto = false } = {}) {
       for (let f = 0; f < frames; f++) g.update(600 / frames);
       noon(g); g.player.hp = 1e6;
       g.skills.xp[skill] = base;   // the level (and so the XP boost) stays put
+      if (skill === 'fishing') {
+        // So does the lure: the estimate is "at current lure condition with
+        // spares" (lures wear since #1185), so a worn or broken one is replaced.
+        const lure = TACKLE[g.fishingTackle || 'grub'].itemId;
+        g.lureWear = {};
+        if (!g.inventory.count(lure)) g.inventory.add(lure, 1);
+      }
       emptyBag(g);
       if (!auto && !g.player.action && !g.playerStun) g.defaultObjectAction(o);   // caught at a stall: go again
     }

@@ -62,12 +62,15 @@ test('world boss tool rows and per-pick quantities follow the payout', () => {
 
 test('the Codex converts ammunition at the same level as the gun class payout', () => {
   const dropTable = [{ id: 'dragon_arrow', min: 20, max: 60, weight: 1 }];
-  for (const [level, expected] of [[240, 'rune_rounds'], [320, 'obsidian_rounds']]) {
+  // Pistolers and Snipers have separate supplies: each sees its own family's rounds.
+  for (const [level, metal] of [[240, 'rune'], [320, 'obsidian']]) {
     const def = { level, dropTable };
     const [archer] = dropChances(def, 'archer');
     const [pistoler] = dropChances(def, 'pistoler');
+    const [sniper] = dropChances(def, 'sniper');
     assert.equal(archer.id, 'dragon_arrow');
-    assert.deepEqual(pistoler, { ...archer, id: expected });
+    assert.deepEqual(pistoler, { ...archer, id: `${metal}_pistol_rounds` });
+    assert.deepEqual(sniper, { ...archer, id: `${metal}_rounds` });
   }
 });
 

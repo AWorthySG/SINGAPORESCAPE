@@ -8,7 +8,10 @@ import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { drawRoundFlight, drawRoundIcon, drawRoundImpact } from '../src/render/roundFx.js';
 
-const rounds = [null, ...Object.values(ITEMS).filter(i => i.roundStr > 0).map(i => i.id)];
+// Pistol and rifle rounds of one metal or effect share a look (roundLooks.js),
+// so the distinct looks are the plain shot and each rifle round.
+const rounds = [null, ...Object.values(ITEMS).filter(i => i.roundKind === 'rifle').map(i => i.id)];
+const pistolRound = id => id.replace(/_rounds$/, '_pistol_rounds');
 
 // Record the paths separately from their paint. The marks must still be
 // distinguishable without colour, glow, class accents or moving particles.
@@ -25,17 +28,22 @@ function canvas() {
   };
 }
 
-function flight(roundId, gun, distance = 180) {
+function flight(roundId, gun, distance = 180, calm = true) {
   const ctx = canvas();
-  drawRoundFlight(ctx, { roundId, gun, x: 0, y: 0, ex: distance, ey: 0 }, .8, distance * .8, 0, false, true);
+  drawRoundFlight(ctx, { roundId, gun, x: 0, y: 0, ex: distance, ey: 0 }, .8, distance * .8, 0, !calm, calm);
   return ctx;
 }
 
-test('every round has its own contour and trail in calm, reduced effects combat', () => {
+// In flight a shot is its gun's side profile in the round's colours (#1189);
+// the round's own contour shows on the HUD and at contact, even in calm,
+// reduced effects combat, and its patterned trail shows with full effects.
+test('every round has its own contour at contact, its own colours in flight and its own trail', () => {
   assert.equal(roundLook('bronze_arrow'), roundLook(null));
   assert.equal(roundLook('constructor'), roundLook(null));
+  for (const id of rounds.slice(1)) assert.equal(roundLook(pistolRound(id)), roundLook(id), id);
+  const profiles = new Map();
   for (const gun of ['pistol', 'rifle', 'service_carbine']) {
-    const heads = new Set(), trails = new Set();
+    const heads = new Set(), colours = new Set(), outlines = new Set(), trails = new Set();
     for (const roundId of rounds) {
       const look = roundLook(roundId);
       const shot = flight(roundId, gun);
@@ -43,18 +51,23 @@ test('every round has its own contour and trail in calm, reduced effects combat'
       drawRoundIcon(icon, roundId, 0, 0, 16);
       drawRoundImpact(arrival, { gun, roundId }, .3, 0, 0, false, true);
       assert.equal(shot.fills[0].colour, look.colour);
-      assert.deepEqual(shot.fills, icon.fills);
       assert.deepEqual(arrival.fills, icon.fills);
-      heads.add(JSON.stringify(shot.fills[0].path));
-      trails.add(JSON.stringify(shot.strokes[0].path));
+      heads.add(JSON.stringify(arrival.fills[0].path));
+      colours.add(JSON.stringify(shot.fills.map(f => f.colour)));
+      outlines.add(JSON.stringify(shot.strokes.at(-1).path));
+      trails.add(JSON.stringify(flight(roundId, gun, 180, false).strokes[0].path));
     }
     assert.equal(heads.size, rounds.length, gun);
+    assert.equal(colours.size, rounds.length, gun);
     assert.equal(trails.size, rounds.length, gun);
+    assert.equal(outlines.size, 1, `${gun}: one side profile for every round`);
+    profiles.set(gun, [...outlines][0]);
   }
+  assert.notEqual(profiles.get('pistol'), profiles.get('rifle'), 'a pistol round is short, a rifle round long');
 });
 
 test('tracers follow the shot length, with a compact pistol burst and a longer rifle trail', () => {
-  const tail = gun => -flight('frost_rounds', gun).strokes[0].path[0][0];
+  const tail = gun => -flight('frost_rounds', gun).fills[0].path[0][0];
   assert.ok(tail('pistol') < tail('service_carbine'));
   assert.ok(tail('service_carbine') < tail('rifle'));
   const point = flight('shock_rounds', 'pistol', 0);
@@ -83,8 +96,10 @@ function duel(cls) {
 for (const cls of ['pistoler', 'sniper']) {
   test(cls + ' keeps the fired round through a reload, including point-blank contact', () => {
     const { game, foe } = duel(cls);
-    game.equipment.setAmmo('frost_rounds', 1);
-    game.inventory.add('empyrean_rounds', 20);
+    // Pistolers fire their own family of rounds.
+    const own = id => cls === 'pistoler' ? pistolRound(id) : id;
+    game.equipment.setAmmo(own('frost_rounds'), 1);
+    game.inventory.add(own('empyrean_rounds'), 20);
     // Ranged 100 unlocks chance perks that a roll of 0 would also set off:
     // Rapid Fire would add a second main-hand shot before the off-hand one.
     const perkMods = game.perkMods.bind(game);
@@ -94,12 +109,12 @@ for (const cls of ['pistoler', 'sniper']) {
     try { game.doPlayerAttack(foe); } finally { Math.random = random; }
     const [main, follow] = game.effects.filter(e => e.kind === 'bullet');
     assert.ok(foe.slowTicks > 0);
-    assert.equal(game.equipment.ammo.id, 'empyrean_rounds');
-    assert.equal(main.roundId, 'frost_rounds');
+    assert.equal(game.equipment.ammo.id, own('empyrean_rounds'));
+    assert.equal(main.roundId, own('frost_rounds'));
     assert.ok(main.landed);
     if (cls === 'pistoler') {
       assert.equal(follow.shotHand, 'off');
-      assert.equal(follow.roundId, 'empyrean_rounds');
+      assert.equal(follow.roundId, own('empyrean_rounds'));
       assert.ok(follow.landed);
     } else {
       assert.equal(follow.roundId, main.roundId);
@@ -107,14 +122,14 @@ for (const cls of ['pistoler', 'sniper']) {
     }
     const impacts = () => game.effects.filter(e => e.type === 'roundImpact');
     assert.equal(impacts().length, 0);
-    game.equipment.setAmmo('jade_rounds', 100);
+    game.equipment.setAmmo(own('jade_rounds'), 100);
     Object.assign(main, { life: 8, _launched: true, _pointBlank: true });
     Object.assign(follow, { life: 10, _launched: true });
     game.hitStop = 0;
     game.player.attackCooldown = 100;
     game.update(16);
     assert.deepEqual(impacts().map(e => e.roundId), cls === 'pistoler'
-      ? ['frost_rounds', 'empyrean_rounds'] : ['frost_rounds']);
+      ? [own('frost_rounds'), own('empyrean_rounds')] : [own('frost_rounds')]);
     const [first] = impacts();
     assert.equal(first.life, first.maxLife - 8);
     assert.deepEqual([first.x, first.y], [main.ex, main.ey]);
@@ -124,11 +139,11 @@ for (const cls of ['pistoler', 'sniper']) {
 
 test('Quickdraw shows a single immediate mark without delaying skill damage', () => {
   const { game, foe } = duel('pistoler');
-  game.equipment.setAmmo('rune_rounds', 100);
+  game.equipment.setAmmo('rune_pistol_rounds', 100);
   game.activateAbility('quickdraw');
   assert.ok(foe.hp < foe.maxHp);
   assert.ok(!game.effects.some(e => e.type === 'projectile'));
   const marks = game.effects.filter(e => e.type === 'roundImpact');
-  assert.deepEqual(marks.map(e => e.roundId), ['rune_rounds']);
+  assert.deepEqual(marks.map(e => e.roundId), ['rune_pistol_rounds']);
   assert.ok(marks[0].instant && marks[0]._showAt === 0);
 });

@@ -17,9 +17,11 @@ import { itemSources } from '../src/game/skillguide.js';
 import { portraitFor } from '../src/render/sprites.js';
 
 test('the field catalogues pair gear and preserve the original field roster alongside new hunts', () => {
-  assert.equal(FIELD_MATERIALS.length, 332);
-  assert.equal(new Set(FIELD_MATERIALS.map((find) => find.id)).size, 332);
-  assert.equal(new Set(FIELD_MATERIALS.map((find) => find.name)).size, 332);
+  // 344 since #1186: sea grapes, kelp, abalone and sea sapphire finds, two
+  // pottery finds and the relic pieces of the two new pottery digs.
+  assert.equal(FIELD_MATERIALS.length, 344);
+  assert.equal(new Set(FIELD_MATERIALS.map((find) => find.id)).size, 344);
+  assert.equal(new Set(FIELD_MATERIALS.map((find) => find.name)).size, 344);
   for (const find of FIELD_MATERIALS) {
     assert.ok(ITEMS[find.source] && ITEMS[find.id]?.tags.includes('field_find'), find.id);
     assert.ok(itemSources(find.id).some((s) => s.kind === 'fieldFind' && s.from === find.source), find.id);

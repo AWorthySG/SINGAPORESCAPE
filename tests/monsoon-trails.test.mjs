@@ -131,10 +131,15 @@ test('every new item, harvest site and encounter resolves its own unique WebP', 
     assert.equal(src?.split('?')[0], path);
     const data = read(path);
     if (size) {
-      assert.equal(data.toString('ascii', 12, 16), 'VP8L', path);
-      // Lossless WebP stores width and height minus one in two 14-bit fields.
+      // Lossless, or (the unified art of #1186 and #1190) lossy WebP with an alpha channel.
+      const kind = data.toString('ascii', 12, 16);
+      assert.ok(kind === 'VP8L' || (kind === 'VP8X' && data[20] & 0x10), path);
+      // Lossless WebP stores width and height minus one in two 14-bit fields; extended WebP in two 24-bit fields.
       const dimensions = data.readUInt32LE(21);
-      assert.deepEqual([1 + (dimensions & 0x3fff), 1 + ((dimensions >> 14) & 0x3fff)], [size, size], path);
+      const wh = kind === 'VP8X' ? [1 + data.readUIntLE(24, 3), 1 + data.readUIntLE(27, 3)]
+        : [1 + (dimensions & 0x3fff), 1 + ((dimensions >> 14) & 0x3fff)];
+      if (typeof size === 'number') assert.deepEqual(wh, [size, size], path);
+      else assert.ok(Math.max(...wh) >= size.min && Math.max(...wh) <= size.max, path + ' ' + wh);
     }
     const hash = digest(data);
     assert.ok(!painted.has(hash), path + ' duplicates ' + painted.get(hash));
@@ -152,7 +157,8 @@ test('every new item, harvest site and encounter resolves its own unique WebP', 
   }
   for (const { id } of hunts) {
     const npc = getNpc(id);
-    art(portraitFor(id, npc)?.src, 'assets/creatures/' + (npc.boss ? 'bosses/' : 'species/') + id + '.webp', npc.boss ? 640 : 512);
+    // #1186 unified every monster species painting at 256px; bosses keep their 640px canvas.
+    art(portraitFor(id, npc)?.src, 'assets/creatures/' + (npc.boss ? 'bosses/' : 'species/') + id + '.webp', npc.boss ? 640 : 256);
     if (npc.boss) art(bossPortraitSrc(id), 'assets/creatures/boss-portraits/' + id + '.webp', 200);
   }
   const previous = globalThis.Image;
@@ -160,7 +166,8 @@ test('every new item, harvest site and encounter resolves its own unique WebP', 
   try {
     for (const { objId } of MONSOON_PATCHES) {
       const box = worldArtBox({ objId, def: OBJECTS[objId], x: 12, y: 20 });
-      art(box?.img.src, 'assets/world/obj-' + objId + '.webp', 360);
+      // #1190 repainted the beds and pantries, each trimmed to its painting (up to 360px).
+      art(box?.img.src, 'assets/world/obj-' + objId + '.webp', { min: 220, max: 360 });
     }
   } finally {
     if (previous === undefined) delete globalThis.Image;

@@ -35,13 +35,17 @@ globalThis.Image = class { constructor() { made.push(this); this.complete = true
 const setLoaded = (ok) => { for (const im of made) { im.naturalWidth = ok ? 160 : 0; im.naturalHeight = ok ? 140 : 0; } };
 
 test('all gun rounds have their own untinted stickers and vector fallbacks', () => {
+  // Pistols and rifles each have sixteen kinds (thirteen metals and three specials).
   const rounds = Object.keys(ITEMS).filter((id) => id.endsWith('_rounds'));
-  assert.equal(rounds.length, 16);
+  assert.equal(rounds.length, 32);
+  assert.equal(rounds.filter((id) => ITEMS[id].roundKind === 'pistol').length, 16);
+  assert.equal(rounds.filter((id) => ITEMS[id].roundKind === 'rifle').length, 16);
   for (const id of rounds) {
     const file = `assets/icons/item-${id}.webp`;
     const html = itemIconSVG(id, 24);
     assert.ok(html.includes(file) && !html.includes('filter:'), id);
-    assert.equal(itemArtSrc(id), file);
+    // Rifle stickers were repainted when pistols got their own, so they carry a cache-busting revision.
+    assert.equal(itemArtSrc(id).split('?')[0], file);
     assert.ok(existsSync(fileURLToPath(new URL(`../${file}`, import.meta.url))), id);
     assert.ok(hasIcon(id), id);
   }

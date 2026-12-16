@@ -16,6 +16,7 @@ import { SLAYER_REWARDS } from '../src/data/slayer.js';
 import { RARE_DROP_TABLE } from '../src/data/npcs.js';
 import { TOKEN_SHOP } from '../src/game/culling.js';
 import { gatherSources, itemSources } from '../src/game/skillguide.js';
+import { roundsForClass } from '../src/game/rounds.js';
 import { obtainableItems, warmDiscovery } from '../src/game/discovery.js';
 import { openSkillGuide, skillListHTML, PAGE } from '../src/ui/skillguideui.js';
 import { MapViewport, mapFrame } from '../src/ui/mapviewport.js';
@@ -58,7 +59,7 @@ test('item sources read from the fixed tables match a search of each table', () 
     assert.deepEqual(kinds(id, 'node', (s) => s.source), gatherSources().filter((s) => s.gives.some((g) => g.id === id)), `${id}: nodes`);
     assert.deepEqual(kinds(id, 'node', (s) => s.chance), gatherSources().map((s) => s.gives.find((g) => g.id === id)).filter(Boolean).map((g) => g.chance), `${id}: first give per node`);
     assert.deepEqual(kinds(id, 'shop', (s) => s.shopId), Object.entries(SHOPS).filter(([, sh]) => (sh.stock || []).some((e) => e.id === id)).map(([k]) => k), `${id}: shops`);
-    assert.deepEqual(kinds(id, 'casket', (s) => s.tier), Object.entries(CLUE_TIERS).filter(([, t]) => (t.reward || []).some((e) => e.id === id)).map(([k]) => k), `${id}: caskets`);
+    assert.deepEqual(kinds(id, 'casket', (s) => s.tier), Object.entries(CLUE_TIERS).filter(([, t]) => (t.reward || []).some((e) => e.id === roundsForClass(id))).map(([k]) => k), `${id}: caskets`);   // (a casket's rounds come as each class's own family, #1189)
     assert.deepEqual(kinds(id, 'textileOrder', (s) => s.name), PATTERNS.filter((p) => p.reward === id).map((p) => p.name), `${id}: textiles`);
     assert.equal(kinds(id, 'token', (s) => s.cost)[0], TOKEN_SHOP.find((e) => e.id === id)?.cost, `${id}: tokens`);
     assert.equal(kinds(id, 'slayer', (s) => s.cost)[0], SLAYER_REWARDS.find((e) => e.id === id)?.cost, `${id}: slayer`);
@@ -92,8 +93,9 @@ test('a skill guide\'s first opening adds the cards that can show at once, then 
     getBoundingClientRect: () => ({ top: 100 }),
   };
   const ui = { game: g, el: { modalBody: body }, openModal(title, render) { this.modal = { title }; body.innerHTML = ''; render(body); } };
-  openSkillGuide(ui, 'mining');
-  const whole = skillListHTML(g, 'mining', { filter: 'all', search: '', shown: PAGE });
+  // A workshop skill: gathering guides open on their resource catalogue first (#1184).
+  openSkillGuide(ui, 'smithing');
+  const whole = skillListHTML(g, 'smithing', { filter: 'all', search: '', shown: PAGE });
   assert.ok(whole.cards.length > 4, 'a long list');
   assert.equal(whole.html, whole.head + whole.cards.join('') + whole.tail, 'the pieces make the same list');
   assert.equal(list.innerHTML, whole.head + whole.tail, 'the count, notes and Show more first');
@@ -102,7 +104,7 @@ test('a skill guide\'s first opening adds the cards that can show at once, then 
   assert.deepEqual(list.cards, whole.cards, 'every card, in order, over the next frames');
 
   // A redraw (a search, a filter) before they are all in stops the trickle.
-  openSkillGuide(ui, 'mining');
+  openSkillGuide(ui, 'smithing');
   list._cards = null;
   while (frames.length) frames.shift()();
   assert.equal(list.cards.length, 1);
