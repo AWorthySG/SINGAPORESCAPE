@@ -48,6 +48,7 @@ import { FLETCH } from '../../src/data/trades.js';
 import { CONSTRUCT } from '../../src/data/construction.js';
 import { ENCHANT_RECIPES } from '../../src/data/enchanting.js';
 import { TICK_MS } from '../../src/config.js';
+import { TACKLE } from '../../src/data/fishingWaters.js';
 import { CROPS, CROP_BY_SEED } from '../../src/data/trades.js';
 import { HOME_UPGRADES } from '../../src/game/home.js';
 import { LOOMS, PATTERNS } from '../../src/data/islandlife.js';
@@ -104,6 +105,9 @@ function clearBag(g) {
   // Untiered tools: a hammer, knife, chisel, tinderbox and each net or pot.
   const plain = new Set(Object.values(ITEMS).filter((it) => it.tool && !TOOL_KIND[it.tool]).map((it) => it.tool));
   for (const tag of plain) { const id = Object.keys(ITEMS).find((k) => ITEMS[k].tool === tag); if (id) g.inventory.add(id, 1); }
+  // The chosen fishing tackle lives in the bag (fishingWaters.js fishingPool):
+  // without it no water counts, and Fishing drops out of the gathering hour.
+  g.inventory.add(TACKLE[g.fishingTackle || 'grub'].itemId, 1);
 }
 
 /** What an hour of gathering yields at your level: { perItem: Map(id -> items an hour at its best source),

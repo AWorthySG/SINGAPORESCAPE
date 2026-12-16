@@ -78,6 +78,7 @@ const CAUGHT_TICKS = 1 + STALL_STUN_TICKS;
 // Nodes of a kind this close together are one ground, worked in turn (the
 // Hunter tests time a ground the same way).
 const GROUND_TILES = 15;
+const AUTO_REACH = 30;   // (how far auto gather looks for the next ready one)
 const TINY = 1e-9, LONGEST = 100000;   // (a visit's chance of lasting on, and a bound on how far it's followed)
 const KEEP_MOST = 0.9;   // (an unlock that kept a node standing for good would never end a visit: followed this far)
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -232,8 +233,12 @@ function groundOf(game, objId) {
       for (let j = lo; j < all.length && all[j].x <= o.x + GROUND_TILES; j++) if (cheb(all[j], o) <= GROUND_TILES) near.push(all[j]);
       if (near.length > best.length) { best = near; start = o; }
     }
+    // Auto gather walks on to any ready one within 30 tiles (Game._nextGatherNode)
+    // rather than wait for the ground to grow back: the round also counts the
+    // ones beyond the ground but within that reach (after the ground's own).
+    const reach = best.concat(all.filter((o) => !best.includes(o) && cheb(o, start) <= AUTO_REACH));
     // (A kind only a world event places: worked as a lone one.)
-    m.set(objId, best.length ? { n: best.length, nodes: best.map((o) => ({ x: o.x, y: o.y })), start: best.indexOf(start) } : { n: 1, nodes: [{ x: 0, y: 0 }], start: 0 });
+    m.set(objId, best.length ? { n: best.length, nodes: reach.map((o) => ({ x: o.x, y: o.y })), start: best.indexOf(start) } : { n: 1, nodes: [{ x: 0, y: 0 }], start: 0 });
   }
   return m.get(objId);
 }
@@ -260,11 +265,13 @@ function groundPace(game, objId, gr, visit, regrow) {
   const ready = gr.nodes.map(() => 0), nodes = gr.nodes;
   let at = Math.max(0, gr.start), me = { x: nodes[at].x + 1, y: nodes[at].y };
   let t = 0, t0 = 0, walked = 0, waited = 0, gaps = 0, lastWork = 0;
-  const nearest = (now) => {
+  const nearestOf = (now, upTo) => {
     let nb = -1;
-    for (let i = 0; i < nodes.length; i++) if (i !== at && ready[i] <= now && (nb < 0 || cheb(nodes[i], me) < cheb(nodes[nb], me))) nb = i;
+    for (let i = 0; i < upTo; i++) if (i !== at && ready[i] <= now && (nb < 0 || cheb(nodes[i], me) < cheb(nodes[nb], me))) nb = i;
     return nb;
   };
+  // The ground's own first; the ones beyond it (groundOf) only once it's all spent.
+  const nearest = (now) => { const nb = nearestOf(now, gr.n); return nb >= 0 ? nb : nearestOf(now, nodes.length); };
   for (let k = 0; k < ROUND_VISITS; k++) {
     if (k === ROUND_SETTLE) { t0 = t; walked = 0; waited = 0; gaps = 0; }
     ready[at] = t + visit + regrow; t += visit; lastWork = t;
