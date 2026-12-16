@@ -32,6 +32,7 @@ import { LEVEL_HAUL } from '../src/game/levelhaul.js';
 import { skillIconSVG, itemIconSVG } from '../src/render/icons.js';
 import { playerAt, gatherHour, GATHER } from '../tools/balance/productionxp.mjs';
 import { stallHour, thievingCoins, fishCoins } from '../tools/balance/hawkerxp.mjs';
+import { SELL_SHARE } from '../tools/balance/coins.mjs';
 
 import { BALANCE } from './balance-gate.mjs';
 function fakeStorage() {
@@ -218,9 +219,16 @@ test('coins an hour stay between Thieving and selling the catch, never a coin ma
     setLevel(g, 'hawkering', L); setLevel(g, 'thieving', L);
     const { perItem } = gatherHour(g);
     const hour = stallHour(g, 600);
-    const fish = fishCoins(perItem), thief = thievingCoins(g);
-    assert.ok(hour.coins < fish * 0.25, `level ${L}: ${Math.round(hour.coins)} an hour, far below selling an hour's catch (${Math.round(fish)})`);
-    assert.ok(hour.coins < Math.max(thief, fish) && hour.coins > thief * 0.3, `level ${L}: in the band (Thieving ${Math.round(thief)})`);
+    // An hour's catch: the best haul of an hour's gathering, sold. Fishing
+    // used to be the bulk catch, but casts are timed now (one fish every few
+    // seconds, each worth far more XP: fishingWaters.js), so its fish alone
+    // are a few hundred an hour. Fish and meat count cooked, at half value;
+    // ore, logs and the rest at a shop's price (coins.mjs, as Thieving's
+    // coin checks count them).
+    const caught = Math.max(fishCoins(perItem), ...[...perItem].map(([id, n]) => (ITEMS[id]?.value || 0) * SELL_SHARE * n));
+    const thief = thievingCoins(g);
+    assert.ok(hour.coins < caught * 0.25, `level ${L}: ${Math.round(hour.coins)} an hour, far below selling an hour's catch (${Math.round(caught)})`);
+    assert.ok(hour.coins < Math.max(thief, caught) && hour.coins > thief * 0.3, `level ${L}: in the band (Thieving ${Math.round(thief)})`);
   }
 });
 
