@@ -1,0 +1,136 @@
+export const sets = [
+  {
+    title: 'Who reads the first draft?',
+    a: 'My students used to meet their first sceptical reader when the marked essay came back. By then the argument had set like cement. Now, halfway through a draft, I ask them to give a generative AI tool one instruction. “Find the claim I have done least to earn.” Its verdict is often peculiar. That is half the point. To dismiss it convincingly, a student has to show me exactly where the evidence does its work.',
+    b: 'An automated critic can be wonderfully patient. So can a mirror. When I tried one on my essay about ageing, it briskly requested a statistic. My classmate asked why every older person in the essay appeared as someone’s dependent. I could have supplied the statistic without noticing the insult. What I risk losing when a machine becomes my usual reader is the awkward encounter with someone whose experience my categories have erased.',
+    items: [
+      {
+        topic: 'Simile',
+        prompt: 'What does the image of cement suggest about the timing of feedback in Passage A?',
+        correct: 'By the time criticism arrives, students find it hard to reshape their argument.',
+        wrong: [
+          'The time spent waiting for a mark strengthens students’ grasp of the evidence.',
+          'Early criticism can undermine the foundations of a promising argument.',
+          'After several revisions, the reasoning becomes too dense for a reader to follow.',
+        ],
+        hint: 'Think about what happens to cement as time passes.',
+        explain: 'Wet cement can be reshaped. Once it sets, changing it takes considerable effort. The teacher wants students to encounter objections while their reasoning is still open to revision.',
+      },
+      {
+        topic: 'Inference',
+        prompt: 'Which response to a peculiar AI verdict would best fulfil the teacher’s aim in Passage A?',
+        correct: 'Showing how the survey in paragraph three supports the disputed claim.',
+        wrong: [
+          'Finding a second AI tool that endorses the disputed claim.',
+          'Tracing the odd verdict to a bias in the tool’s training material.',
+          'Replacing the disputed claim with one the tool readily accepts.',
+        ],
+        hint: 'What must the student demonstrate to the teacher when challenging a verdict?',
+        explain: 'The teacher asks where the evidence “does its work”. Explaining the link between the survey and the claim makes that reasoning visible, even when the criticism was mistaken.',
+      },
+      {
+        topic: 'Summary',
+        prompt: 'Which sentence best summarises the writer’s concern in Passage B?',
+        correct: 'A different human perspective may expose assumptions that survive a technically stronger draft.',
+        wrong: [
+          'Personal testimony deserves greater weight than numerical evidence in discussions of ageing.',
+          'Automated criticism works best when a classmate verifies the accuracy of its suggestions.',
+          'Peers help writers choose persuasive statistics by explaining how readers interpret them.',
+        ],
+        hint: 'Consider what would still be wrong with the essay after the writer added a statistic.',
+        explain: 'The extra figure could leave the portrayal of older people as dependants intact. The classmate challenges the narrow view of people underlying the essay.',
+      },
+      {
+        topic: 'Comparing arguments',
+        prompt: 'How do the writers differ in what they value about a reader’s challenge?',
+        correct: 'A values having to defend a claim. B values being made to question how an issue is framed.',
+        wrong: [
+          'A values catching factual errors. B values finding evidence that appeals to readers’ emotions.',
+          'A values the impartiality of a machine. B values the reassurance of a sympathetic reader.',
+          'A values getting a verdict quickly. B values receiving detailed advice on gathering data.',
+        ],
+        hint: 'Compare the task set by the teacher with the effect of the classmate’s question.',
+        explain: 'A wants a student to justify the connection between evidence and claim. B welcomes a question that reveals who has been left out of the writer’s picture of ageing.',
+      },
+      {
+        topic: 'Application in Singapore',
+        prompt: 'A junior college class writes about migrant workers in Singapore. Which example most clearly illustrates both writers’ arguments?',
+        correct: 'Students rebut an AI objection with wage data. A peer then notices that workers appear solely as labour costs.',
+        wrong: [
+          'Students add a table suggested by AI. A peer then shows them how to convert monthly wages into hourly rates.',
+          'AI flags the portrayal of workers as a single group. A peer then asks for evidence of wage differences.',
+          'Students ask AI for gentler wording. A peer then spots an inaccurate quotation from a ministry report.',
+        ],
+        hint: 'Pay attention to who prompts each change and what kind of thinking it requires.',
+        explain: 'The students defend a claim with evidence in response to AI, just as A hopes. The peer also uncovers a narrow portrayal of people, echoing B’s experience.',
+      },
+    ],
+  },
+  {
+    title: 'Two stars for cold noodles',
+    a: 'My noodles are cold. The app asks me to rate my rider, so I tap two stars. In that tiny court, the restaurant queue, the lift that stopped on every floor and the app that sent her to a second address all have excellent alibis. None of them is in the dock. My irritation is genuine. The astonishing trick is to turn it, with such economy, into a judgement about one woman’s work.',
+    b: 'When a rider leaves dinner at the wrong block, a customer ought to have a quick way to say so. I would keep the stars, with a condition. Ask what went wrong and let riders add an account before anyone acts on a low score. Ten complaints about a confusing entrance might prompt a better map. Ten reports of a rider ignoring clear directions might justify a conversation. A rating is useful precisely where the investigation begins.',
+    items: [
+      {
+        topic: 'Irony',
+        prompt: 'What is the effect of giving the queue and the lift “excellent alibis” in Passage A?',
+        correct: 'It mocks a system that exempts possible causes of delay from scrutiny.',
+        wrong: [
+          'It hints that the rider has exaggerated otherwise routine delays.',
+          'It suggests that the customer has investigated each possible cause.',
+          'It excuses the customer for judging service on limited evidence.',
+        ],
+        hint: 'In this imaginary courtroom, who actually faces judgement?',
+        explain: 'An alibi normally clears a suspect. The queue and lift escape scrutiny simply because the customer can rate only the rider. The mock trial exposes how the app assigns blame.',
+      },
+      {
+        topic: 'Meaning in context',
+        prompt: 'What distinction does the writer make by insisting that “My irritation is genuine” in Passage A?',
+        correct: 'A customer can be justifiably annoyed yet uncertain who caused the problem.',
+        wrong: [
+          'A customer can resent the delay yet still regard the delivery fee as reasonable.',
+          'A rider can be responsible for a delay without having intended to cause it.',
+          'A customer can have a real grievance yet exaggerate it to obtain compensation.',
+        ],
+        hint: 'Separate what the customer directly experiences from what the star rating implies.',
+        explain: 'Cold noodles give the customer a genuine grievance. The two stars turn that feeling into a verdict on the rider, although several other factors could explain the delay.',
+      },
+      {
+        topic: 'Summary',
+        prompt: 'Which sentence best captures the proposal in Passage B?',
+        correct: 'Retain ratings as signals to investigate the circumstances before deciding how to respond.',
+        wrong: [
+          'Use repeated low ratings to identify riders who need coaching on unfamiliar routes.',
+          'Collect written accounts from both sides in place of a numerical rating system.',
+          'Wait for a pattern of complaints before asking a rider to explain a delivery.',
+        ],
+        hint: 'Why might the same number of complaints lead to two different responses?',
+        explain: 'The writer would keep the stars and gather accounts from both sides. The appropriate response depends on whether the evidence points to a map problem or a rider’s conduct.',
+      },
+      {
+        topic: 'Comparing arguments',
+        prompt: 'How would the change proposed in Passage B address the concern in Passage A?',
+        correct: 'It would let the rider identify causes of the delay that a low score conceals.',
+        wrong: [
+          'It would require customers to verify the cause before lodging a complaint.',
+          'It would separate avoidable delays from unavoidable ones by averaging more scores.',
+          'It would transfer responsibility for late deliveries from riders to the platform.',
+        ],
+        hint: 'Consider whose account is missing from the “tiny court” and when B would hear it.',
+        explain: 'A describes a verdict delivered without hearing from the rider. B would let the rider explain the queue or the extra stop before the platform acted on the score.',
+      },
+      {
+        topic: 'Application in Singapore',
+        prompt: 'In a trial at an HDB estate, low ratings cluster around one block. Which finding best supports both A’s criticism and B’s remedy?',
+        correct: 'Several riders report a misplaced map pin. Correcting it cuts complaints about the same riders.',
+        wrong: [
+          'A rider repeatedly ignores clear directions. Complaints about that rider fall after coaching.',
+          'The app removes its rating screen. The help desk receives more calls about misplaced orders.',
+          'The platform rewards high scores. Riders who earn the bonus take on more jobs at the block.',
+        ],
+        hint: 'Look for a hidden cause beyond the rider’s control and a way of uncovering it.',
+        explain: 'The misplaced pin explains how riders could receive poor ratings for a problem elsewhere in the system. Consulting the riders reveals a practical fix, just as B proposes.',
+      },
+    ],
+  },
+];

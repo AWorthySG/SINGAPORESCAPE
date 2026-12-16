@@ -5,6 +5,7 @@ import { questions as chemistry } from '../src/ui/active/academy/chemistry.js';
 import { questions as amath } from '../src/ui/active/academy/amath.js';
 import { questions as emath } from '../src/ui/active/academy/emath.js';
 import { questions as economics } from '../src/ui/active/academy/economics.js';
+import { questions as gp } from '../src/ui/active/academy/generalPaper.js';
 
 // Give each question its own repeatable stream. Reordering another bank
 // should never change the variants exercised here.
@@ -53,7 +54,7 @@ function diagram(svg, at) {
   assert.deepEqual(stack, [], at);
 }
 
-for (const [subject, bank] of Object.entries({ english, chemistry, amath, emath, economics })) {
+for (const [subject, bank] of Object.entries({ english, chemistry, amath, emath, economics, gp })) {
   test(subject + ' questions offer four distinct answers with a hint and a worked explanation', () => {
     assert.ok(Array.isArray(bank) && bank.length > 0);
     for (const [index, generate] of bank.entries()) {
