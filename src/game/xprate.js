@@ -78,6 +78,7 @@ const CAUGHT_TICKS = 1 + STALL_STUN_TICKS;
 // Nodes of a kind this close together are one ground, worked in turn (the
 // Hunter tests time a ground the same way).
 const GROUND_TILES = 15;
+const AUTO_REACH = 30;   // (how far auto gather looks for the next ready one)
 const TINY = 1e-9, LONGEST = 100000;   // (a visit's chance of lasting on, and a bound on how far it's followed)
 const KEEP_MOST = 0.9;   // (an unlock that kept a node standing for good would never end a visit: followed this far)
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -232,8 +233,11 @@ function groundOf(game, objId) {
       for (let j = lo; j < all.length && all[j].x <= o.x + GROUND_TILES; j++) if (cheb(all[j], o) <= GROUND_TILES) near.push(all[j]);
       if (near.length > best.length) { best = near; start = o; }
     }
+    // More of the kind within auto gather's reach beyond the ground (Game._nextGatherNode
+    // looks 30 tiles out): it walks on to one of those rather than wait for regrowth.
+    const roam = best.length > 0 && all.some((o) => !best.includes(o) && cheb(o, start) <= AUTO_REACH);
     // (A kind only a world event places: worked as a lone one.)
-    m.set(objId, best.length ? { n: best.length, nodes: best.map((o) => ({ x: o.x, y: o.y })), start: best.indexOf(start) } : { n: 1, nodes: [{ x: 0, y: 0 }], start: 0 });
+    m.set(objId, best.length ? { n: best.length, nodes: best.map((o) => ({ x: o.x, y: o.y })), start: best.indexOf(start), roam } : { n: 1, nodes: [{ x: 0, y: 0 }], start: 0 });
   }
   return m.get(objId);
 }
@@ -271,7 +275,9 @@ function groundPace(game, objId, gr, visit, regrow) {
     let nb = nearest(t);
     if (nb < 0) {   // none ready: wait for the first back (this one, on a ground of one)
       const back = Math.min(...ready);
-      waited += back - t; t = back;
+      // ...or, with more of them in reach (gr.roam), walk on to one about as far
+      // off as the ground's own, as a quick worker who has cut it all does.
+      if (!gr.roam) { waited += back - t; t = back; }
       nb = ready.indexOf(back);
       const near = nearest(t);
       if (near >= 0) nb = near;
