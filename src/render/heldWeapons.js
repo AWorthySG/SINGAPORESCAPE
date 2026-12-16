@@ -61,10 +61,10 @@ const POSE = {
   delivery_bag: [26, .45, .15, -.14], workbook: [21, .35, .69, -.10], clipboard: [30, .5, .17, 0],
   patrol_baton: [29, .20, .69, -.24], service_carbine: [36, .47, .64, .48], folding_umbrella: [32, .22, .72, -.12],
   rescue_hose: [33, .645, .66, .40], first_aid_kit: [26, .535, .17, 0], service_spanner: [30, .23, .72, -.15],
-  steering_wheel: [25, .21, .79, -.16], barber_shears: [27, .24, .74, -.16], flower_basket: [25, .52, .15, 0], rescue_net: [35, .19, .81, -.06],
+  steering_wheel: [25, .88, .57, -.16], barber_shears: [27, .24, .74, -.16], flower_basket: [25, .52, .15, 0], rescue_net: [35, .19, .81, -.06],
   selfie_stick: [33, .2, .82, -.06], calculator: [22, .5, .86, 0],
   open_house_sign: [34, .2, .82, -.06], laser_pointer: [24, .24, .78, .1],
-  laptop: [24, .5, .86, 0], kettlebell: [24, .5, .2, 0],
+  laptop: [24, .5, .86, 0], kettlebell: [24, .64, .18, 0],
   flash_camera: [26, .22, .70, 0], signal_paddle: [28, .49, .85, .07], parking_coupon_book: [24, .19, .75, -.12],
   queue_stanchion: [31, .35, .24, 0], durian_crate: [27, .50, .14, -.08], salvage_sack: [26, .54, .33, -.08],
   emcee_microphone: [24, .40, .70, .09], pearl_shaker: [23, .48, .55, 0], kopi_sock: [26, .29, .72, .12],
@@ -206,7 +206,7 @@ export function supportPoint(id, hx, hy, motion) {
 // Places to rest a spare hand while using a tool. The other hand may be
 // occupied by a shield or tome, so these grips are optional.
 const ASSIST_GRIP = {
-  flash_camera: [.82, .79], steering_wheel: [.77, .26], kettlebell: [.38, .22],
+  flash_camera: [.82, .79], steering_wheel: [.12, .43], kettlebell: [.36, .18],
   laptop: [.29, .83], calculator: [.44, .58], pearl_shaker: [.49, .22],
   rescue_hose: [.45, .68], durian_crate: [.18, .32],
   thread_spool: [.10, .44], workbook: [.09, .50],
@@ -255,8 +255,9 @@ const OVERHEAD = {
 };
 function overheadMotion(anim, carry, calm, arc) {
   const hit = anim.hits[0], u = anim.u;
-  const drop = eased((u - hit + .1) / .1);
-  const lift = eased(u / (hit - .1)) * (1 - drop);
+  const peak = hit * .56;
+  const drop = eased((u - peak) / (hit - peak));
+  const lift = eased(u / peak) * (1 - drop);
   const drive = drop * (1 - eased((u - hit - .14) / (.86 - hit)));
   const weight = calm ? .62 : 1;
   // The torso already dips on landing. Absorb the follow-through at the
@@ -381,12 +382,15 @@ function pairedOffMotion(type, anim, carry, quiet) {
   const x = 9 * Math.sin(rest) * (1 - extend) + reach * extend - (quiet ? 1.4 : 3.5) * wind;
   // Sweep high over the recovering hand. On the crossing dagger clip
   // the near hand is still out front, leaving room for a lower jab.
-  const height = anim.id === 'cross_dual' ? 4.5 : jab ? 1.1 : -1.2;
+  const height = anim.id === 'cross_dual' ? 4.5 : fist ? -1.85 : jab ? 1.1 : -1.2;
   const y = 9 * Math.cos(rest) * (1 - extend) + (height + (quiet ? 1 : 0)) * extend
     - (quiet ? 3 : 7) * wind + (fist ? 3 : 0) * 4 * extend * (1 - extend);
+  // Fold a long off-hand prop towards the hip while the wrist crosses
+  // the chest. The tip passes below the smile on the way back.
+  const cross = (type === 'parang' || type === 'scimitar') ? 4 * extend * (1 - extend) : 0;
   const angle = jab ? .56 * extend : .44 * sweep + (quiet ? 0 : ch.whip2 || 0);
   const upright = type === 'shuriken' ? 0 : fist ? -.8 : -.98;
-  return farGrip(x, y, angle - .35 * carry * (1 - extend), upright, t, extend);
+  return farGrip(x, y + 2.8 * cross, angle + .86 * cross - .35 * carry * (1 - extend), upright, t, extend);
 }
 
 // [lift, wrist tilt, extension, release tilt]. The cast keys place the
@@ -414,20 +418,36 @@ const HANGING_LOAD = {
 };
 const CARRY_LIFT = { censer: 13, first_aid_kit: 5.5, flower_basket: 6 };
 
-function handleMotion(type, ch, carry, calm, swing) {
+// The drive passes through zero as a load changes direction. Keep the
+// other hand on the handle through that crossing, then ease it away.
+function propBrace(anim) {
+  const hit = anim?.hits?.[0];
+  if (anim?.kind !== 'combat' || !(hit > 0 && hit < 1)) return 0;
+  return eased(anim.u / (hit * .54)) * eased((1 - anim.u) / ((1 - hit) * .58));
+}
+
+function handleMotion(type, anim, carry, calm, swing) {
+  const ch = anim?.ch;
   const [weight, lift] = HANGING_LOAD[type];
   const drive = ch?.sword ?? swing * 1.2, strike = ch?.strike ?? swing, force = calm ? .65 : 1;
   const forward = Math.max(0, drive) * force, wind = Math.max(0, -drive) * force;
   const follow = calm ? 0 : ch?.whip || 0;
   const bell = type === 'kettlebell';
+  const braced = bell || type === 'durian_crate';
+  // During the swing the wrist leads the hanging load. Loose bags
+  // trail behind it farther than a crate held steady with both hands.
+  const hit = anim?.hits?.[0];
+  const lag = !calm && anim?.kind === 'combat' && anim.u < hit
+    ? eased((hit - anim.u) / .14) * (braced ? .16 : .34) : 0;
   const turn = .5 + carry * (1 - strike) - wind * (bell ? .45 : .27) + forward * (bell ? .67 : .76);
   const length = 9 + (ch?.reach || 0) * .55 + forward * 1.66;
-  const angle = (wind * .52 - forward - follow) * weight - carry * (bell ? .7 : .35) * (1 - strike);
+  const angle = (wind * .52 - forward * (1 - lag) - follow * (braced ? .32 : .70)) * weight
+    - carry * (bell ? .7 : .35) * (1 - strike);
   // Carry the load beside the hip, then lift through the forward lean.
   const x = Math.sin(turn) * length + lift * .45 * (1 - clamp(forward));
   const y = Math.cos(turn) * length - lift - Math.max(0, ch?.lean || 0) * 10;
   // The idle sway reaches .05 without engaging the other hand.
-  const support = bell || type === 'durian_crate' ? clamp((wind + forward - .05) * 1.95) : 0;
+  const support = braced ? Math.max(propBrace(anim), eased((wind + forward - .05) * 1.95)) : 0;
   return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle, raised: strike, support, recoil: 0 };
 }
 
@@ -512,8 +532,9 @@ export function heldMotion(id, opts, hand = 'main') {
     // Fold a spent blade or fist down beside the hip. Leave simultaneous
     // crossing cuts and off-hand leads on their authored guard paths.
     const dip = farReach(anim.u - anim.hits[1]) * (calm ? .65 : 1);
-    grip.turn -= .12 * dip;
-    grip.length += 1.5 * dip;
+    const glove = type === 'claws' || type === 'knuckles' || type === 'monk_gloves';
+    grip.turn -= (glove ? .33 : .12) * dip;
+    grip.length += (glove ? 2.2 : 1.5) * dip;
     grip.angle += (SWEEPS.has(type) || type === 'dagger' ? .66 : .2) * dip;
   }
   return grip;
@@ -525,7 +546,7 @@ function weaponMotion(id, type, opts, off, carry, calm) {
     return swordsmanBladeMotion(type, ch, carry, opts.swingK ?? -1);
   }
   const swing = opts.swingK >= 0 ? Math.sin(Math.PI * Math.min(opts.swingK, 1)) : 0;
-  if (!off && HANGING_LOAD[type]) return handleMotion(type, ch, carry, calm, swing);
+  if (!off && HANGING_LOAD[type]) return handleMotion(type, opts.anim, carry, calm, swing);
   let raised = ch?.draw ?? swing;
   const recoil = (off ? ch?.kick2 : ch?.release) || 0;
   const since = opts.anim?.u - opts.anim?.hits?.[off ? 1 : 0];
@@ -625,9 +646,9 @@ function weaponMotion(id, type, opts, off, carry, calm) {
       const angle = (ch.sword || 0) * (calm ? .31 : .58);
       const [x0, y0] = heldArtPoint(id, 0, 0, 0, .5, .5);
       const [dx, dy] = heldArtPoint(id, 0, 0, angle, .5, .5);
-      const grip = clamp(Math.abs(ch.sword || 0) * 1.45 + (ch.strike || 0));
+      const grip = Math.max(propBrace(opts.anim), eased(Math.abs(ch.sword || 0) * 1.45 + (ch.strike || 0)));
       const rest = .5 + carry * (1 - grip);
-      const x = 9 * Math.sin(rest) + x0 - dx + grip * 2, y = 9 * Math.cos(rest) + y0 - dy - grip * 5;
+      const x = 9 * Math.sin(rest) + x0 - dx + grip * 6, y = 9 * Math.cos(rest) + y0 - dy - grip * 2;
       return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle, raised: grip, support: grip, recoil: 0 };
     }
     if (!off && type === 'wok') {
@@ -698,23 +719,28 @@ function weaponMotion(id, type, opts, off, carry, calm) {
       length: 9 - charge * 1.3 + cast * 4.5, angle: cast * 0.65 - charge * 0.42, raised: cast, recoil: 0 };
   }
   const strike = (off ? ch?.strike2 : ch?.strike) ?? swing;
-  const sweep = off ? -(ch?.back || 0) : (ch?.sword || swing * 1.2);
+  const sweep = off ? -(ch?.back || 0) : (ch?.sword ?? swing * 1.2);
   const reach = (off ? ch?.reach2 : ch?.reach) || 0;
   const heavy = HEAVY.has(type), weight = heavy ? .78 : THRUST.has(type) ? .14 : .49;
   const over = calm ? 0 : (off ? ch?.whip2 : ch?.whip) || 0;
   const coil = Math.max(0, -sweep);
-  if (!off && coil > 0 && (type === 'open_house_sign' || type === 'service_spanner')) {
-    // The wide board and the wrench used to swing across the face on
-    // preparation. Keep the elbow out until they begin to move forward.
-    const lift = clamp(coil * 1.9) * (calm ? .7 : 1);
-    return { turn: .5 + .55 * lift + carry * (1 - lift), length: 9 + 2 * lift,
-      angle: -.16 * lift - carry * .35 * (1 - lift), raised: strike, recoil: 0 };
-  }
-  const angle = sweep * .76 + over * weight - carry * (heavy ? .7 : .35) * (1 - strike);
   const board = type === 'open_house_sign';
-  return { turn: side * (0.50 + Math.max(-0.65, Math.min(1.35, sweep * 0.68)) + strike * (board ? .5 : .30) + carry * (1 - strike)),
+  if (!off && (board || type === 'service_spanner')) {
+    // Raise the elbow out beside the face and keep it there as the wrist
+    // starts forward. Returning to the hip here breaks the swing in two.
+    const lift = Math.max(propBrace(opts.anim), eased(coil * 1.9), strike);
+    const drive = clamp(sweep / (board ? 1.42 : 1.48));
+    const sway = carry * (1 - lift), force = calm ? .7 : 1;
+    const angle = (-.16 * lift + (board ? 1.06 : 1.25) * drive + .18 * over) * force - .35 * sway;
+    return { turn: .5 + (.55 * lift + drive * (board ? .92 : .76)) * force + sway,
+      length: 9 + (2 * lift * (1 - drive) + reach * .63 * drive) * force,
+      angle: board ? Math.min(angle, .95 - Math.max(0, ch?.lean || 0)) : angle, raised: strike, recoil: 0 };
+  }
+  const angle = sweep * (type === 'toya' && sweep > 0 ? .49 : .76)
+    + over * weight - carry * (heavy ? .7 : .35) * (1 - strike);
+  return { turn: side * (0.50 + Math.max(-0.65, Math.min(1.35, sweep * 0.68)) + strike * .30 + carry * (1 - strike)),
     length: 9 + Math.max(-2.2, Math.min(7, reach * 0.63 - coil * (heavy ? 1.2 : .5))),
-    angle: board ? Math.min(angle, .95 - Math.max(0, ch?.lean || 0)) : angle, raised: strike, recoil: 0 };
+    angle, raised: strike, recoil: 0 };
 }
 
 // Bend the two painted limbs toward the drawing hand around a fixed grip.

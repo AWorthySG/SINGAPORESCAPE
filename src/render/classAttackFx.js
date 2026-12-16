@@ -194,44 +194,15 @@ function oval(ctx, x, y, w, h, start, end) {
   ctx.ellipse(x, y, w, h, 0, start, end);
 }
 
-// The launch accent stays at the hand, clear of the shoulder emblem.
-function launch(ctx, motion, angle, side, p, size, color, bright, detail) {
-  ctx.rotate(angle);
-  const s = Math.min(1.2, .78 + size * .2);
-  ctx.scale(s, side * s);
-  const reach = 14 + 8 * p;
-  ctx.beginPath();
-  if (motion === 'sweep' || motion === 'slam') {
-    const end = -.42 + p * 1.56;
-    oval(ctx, 0, 0, reach, reach, end - 1.35, end);
-    if (detail) oval(ctx, 0, 0, reach - 4, reach - 4, end - .96, end - .2);
-  } else if (motion === 'drive' || motion === 'toss') {
-    ctx.moveTo(reach - 6, -5); ctx.lineTo(reach + 3, -2);
-    ctx.moveTo(reach - 4, 5); ctx.lineTo(reach + 1, 3);
-    if (detail) { ctx.moveTo(reach - 5, 0); ctx.lineTo(reach + 9, 0); }
-  } else {
-    const r = 4 + 3 * p;
-    diamond(ctx, reach, 0, r);
-    if (detail) {
-      oval(ctx, reach, 0, r + 2, r + 2, -p * 3, 1.55 - p * 3);
-      oval(ctx, reach, 0, r + 2, r + 2, 3.14 - p * 3, 4.69 - p * 3);
-    }
-  }
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3.4;
-  ctx.stroke();
-  ctx.strokeStyle = bright;
-  ctx.lineWidth = 1.25;
-  ctx.stroke();
-}
-
-function groundArc(ctx, p, size, color, wide) {
-  const r = (wide ? 17 + p * 14 : 14 + p * 6) * size;
+// Reserve a ground indicator for attacks with an actual area. The hand,
+// held item and travelling effect already show where a cast starts.
+function groundArc(ctx, p, size, color) {
+  const r = (12 + p * 8) * size;
   ctx.beginPath();
   oval(ctx, 0, 17, r, r * .29, .14, Math.PI - .14);
-  if (wide) oval(ctx, 0, 17, r, r * .29, 3.48, 5.94);
+  oval(ctx, 0, 17, r, r * .29, 3.48, 5.94);
   ctx.strokeStyle = color;
-  ctx.lineWidth = wide ? 2 : 1.6;
+  ctx.lineWidth = 1.4;
   ctx.stroke();
 }
 
@@ -297,9 +268,8 @@ function supportPose(ctx, motion, id, p, lift) {
   else if (id === 'mend' || id === 'heart') ctx.scale(1 + lift * .18, 1 + lift * .18);
 }
 
-// One outlined path per mark, even for a full barrage. The outer motion
-// belongs to the skill, while the object inside keeps its own swing or spin.
-// Draw in local space so the same figure reads at both ends of the attack.
+// The small shoulder sign distinguishes skills that use the same prop.
+// The impact gets the moving object alone, without a second border.
 function drawFlourish(ctx, kind, angle, side, p, lift, bright, ultimate) {
   ctx.save();
   ctx.beginPath();
@@ -438,28 +408,6 @@ function drawFlourish(ctx, kind, angle, side, p, lift, bright, ultimate) {
   ctx.restore();
 }
 
-function accents(ctx, motion, p, ultimate, bright) {
-  const spread = p * 9;
-  ctx.beginPath();
-  if (motion === 'drive') {
-    ctx.moveTo(-27 - spread, -7); ctx.lineTo(-12, -7);
-    ctx.moveTo(-34 - spread, 7); ctx.lineTo(-19, 7);
-  } else if (motion === 'sweep' || motion === 'spin') {
-    oval(ctx, 0, 0, 27 + spread * .3, 22, -1.4, -.1);
-    if (ultimate) oval(ctx, 0, 0, 28, 23, 1.74, 3.04);
-  } else {
-    diamond(ctx, -21 - spread, -8 - spread, 2.4);
-    diamond(ctx, 21 + spread, 7 - spread, 2);
-    if (ultimate) diamond(ctx, 8, -24 - spread, 2.4);
-    ctx.fillStyle = bright;
-    ctx.fill();
-    return;
-  }
-  ctx.lineWidth = 1.9;
-  ctx.strokeStyle = bright;
-  ctx.stroke();
-}
-
 /** Draw a class effect of normalized age around an upright world anchor. */
 export function drawClassAttack(ctx, effect, x, y, age, trim = false, calm = false) {
   if (age >= 1) return;
@@ -481,44 +429,31 @@ export function drawClassAttack(ctx, effect, x, y, age, trim = false, calm = fal
   const p = calm ? .54 : flourish === 'sigil' ? t * t * (3 - 2 * t)
     : ultimate ? t * (1.45 - .45 * t) : 1 - (1 - t) * (1 - t);
   const lift = calm ? 0 : 4 * p * (1 - p);
-  const hold = flourish ? .48 : .28;
+  const shoulder = support || cast;
+  const hold = shoulder ? .30 : .13;
   const fade = 1 - Math.max(0, (t - hold) / (1 - hold));
   ctx.save();
-  ctx.globalAlpha *= fade * (cast && !flourish ? .82 : .98);
+  ctx.globalAlpha *= fade * (shoulder ? .86 : .75);
   ctx.lineJoin = ctx.lineCap = 'round';
   ctx.translate(x, y + (support ? 0 : 6));
   if (cast) {
-    // A shuriken volley already starts from the hand. Keep the weapon and
-    // the space in front of the player clear for that travelling animation.
-    if (!flourish || (detail && effect.weaponType !== 'shuriken')) {
-      ctx.save();
-      launch(ctx, motion, angle, side, p, size, color, bright, detail);
-      ctx.restore();
-    }
-    if (!flourish) { ctx.restore(); return; }
-  }
-  const wide = !support && !cast && (effect.area || ultimate);
-  if (wide || (!cast && detail && (motion === 'slam' || motion === 'fall' || (support && motion === 'guard')))) {
-    groundArc(ctx, p, size, ultimate ? bright : color, wide);
-  }
-  if (cast) {
-    ctx.translate(-side * (30 + lift * 3), -15 - 7 * p);
+    ctx.translate(-side * 31, -19 - 3 * p);
   } else if (support) {
     const left = key === 'X' || key === 'V' || key === 'B';
-    const row = key === 'X' || key === 'C' ? -17 : key === 'Z' || key === 'B' ? -47 : 12;
-    ctx.translate(left ? -36 : 36, row - (motion === 'guard' ? 2 : 7) * p);
+    const row = key === 'X' || key === 'C' ? -17 : key === 'Z' || key === 'B' ? -41 : 8;
+    ctx.translate(left ? -32 : 32, row - 3 * p);
+  } else if (effect.area) {
+    groundArc(ctx, p, size, ultimate ? bright : color);
   }
 
-  // Cap shoulder emblems independently of ultimate size and area damage.
-  // Keep both the class motif and the skill silhouette in crowded fights.
-  const shoulder = support || cast;
-  const scale = shoulder ? Math.min(.79, (support ? .67 : .61) * size) + lift * .055
-    : ((flourish ? .84 : .62) + lift * .07) * size;
+  // Keep the action visible even when the caster and target are adjacent.
+  // An ultimate can still be recognised by its size, colour and timing.
+  const scale = Math.min(shoulder ? .42 : .50, (shoulder ? .34 : .38) * size) + lift * .025;
   ctx.scale(scale, scale);
-  if (flourish) drawFlourish(ctx, flourish, angle, side, p, lift, bright, ultimate);
+  if (shoulder && flourish) drawFlourish(ctx, flourish, angle, side, p, lift, bright, ultimate);
   if (shoulder) supportPose(ctx, motion, id, p, lift);
   else impactPose(ctx, motion, id, angle, side, p, lift, detail);
-  // Shrink the cluster of rounds, keeping each skill's outer fan or burst.
+  // Keep the cluster of rounds small inside the skill mark.
   if (effect.weaponType === 'pistol' && (id === 'rounds' || id === 'salvo')) ctx.scale(.58, .58);
   const mark = vector(id, false);
   if (!mark) {
@@ -537,6 +472,5 @@ export function drawClassAttack(ctx, effect, x, y, age, trim = false, calm = fal
     ctx.lineWidth = shoulder ? 2.4 : 1.9;
     ctx.stroke(highlights);
   }
-  if (detail && !shoulder && !flourish) accents(ctx, motion, p, ultimate, bright);
   ctx.restore();
 }

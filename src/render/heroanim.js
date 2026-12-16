@@ -19,7 +19,8 @@ import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 //
 // Channels. Whole body: bx, by (px; -y is up), lean (rad toward the target),
 // squash (+ squashes down), crouch (px the body sinks over planted feet),
-// liftF/liftB (px each foot lifts). Mitten arms (life skills): hand and off
+// liftF/liftB (px each foot lifts), step (advance of the leading foot),
+// plant (how much of the weight stays grounded). Mitten arms: hand and off
 // (arm angle from hanging straight down, + swinging forward, ~pi overhead),
 // prop (the tool's wrist turn), bend (a fishing rod's bow under a fish's
 // pull, 0..1; negative whips it back on the cast). Painted rig arms (combat, added to the class's
@@ -70,7 +71,7 @@ const wrapWrist = (angle) => angle < -Math.PI ? angle + TAU : angle > Math.PI ? 
 export const HERO_CHANNELS = ['bx', 'by', 'lean', 'squash', 'crouch', 'liftF', 'liftB', 'hand', 'off', 'prop',
   'sword', 'back', 'strike', 'reach', 'strike2', 'reach2', 'draw', 'release', 'charge', 'cast', 'kick2', 'trail', 'trail2', 'impact', 'bend',
   'arc', 'arc2', 'whip', 'whip2', 'smear', 'smear2', 'spin', 'flash', 'blade', 'cock', 'bowLift',
-  'raiseMain', 'raiseOff'];
+  'raiseMain', 'raiseOff', 'step', 'plant'];
 
 /** Value of one channel's keys at time u (0..1). */
 function sampleTrack(keys, u, smoothContact = false) {
@@ -543,14 +544,9 @@ const CLIPS = {
 };
 
 // ---------------- Combat clips, one per weapon family ----------------
-// Each runs over one attack and starts and ends at the class's rest pose. A
-// blow is timed like a hand-drawn one rather than evenly: the coil comes
-// quickly and is then held and crept on (the anticipation, about 35-45% of the
-// clip), the strike itself takes a frame or two (w -> h), the blow lands at h
-// with a short hold and a little recoil, the arm overshoots past its
-// follow-through, and everything eases back to guard. Factories keep families
-// consistent; their numbers are the knobs: weight shows as a longer wind-up,
-// a later strike, a bigger overshoot and more body in it.
+// Move the shoulder and elbow out of the wind-up early enough for the hand
+// to travel through the intermediate poses. Contact (h), hand order and
+// recovery stay on the original combat clock.
 //
 // `arc` (and `arc2` for the off hand) walks the painted attack arms
 // (heroAnimArt.js) through their pictures: 0 rest, 1 wind-up, 2 mid-swing,
@@ -570,53 +566,62 @@ const pulse = (at, hold = 0.06, fade = 0.1) => [[0, 0], [at - 0.015, 0, 'lin'], 
  *  by c, held and crept on to w, a constant-speed strike to h, held through
  *  f, back to guard by r, then (a step) at rest. */
 const arcKeys = (c, w, h, f, r) => [[c, 0.85, 'out'], [w, 1, 'io'], [h, 3, 'lin'], [f, 3, 'lin'], [r - 0.004, 4, 'io'], [r, 0, 'step']];
+// A step changes position only while the foot is in the air. Keep it
+// planted through contact, then take a shorter step back to the idle pose.
+function leadStep(start, land, recover, distance) {
+  return [[0, 0], [start, 0], [land, distance, 'io'], [recover, distance], [1, 0, 'io']];
+}
 /** A swung blade or axe: coil back to w, cut through by h, hold, follow through. */
 function swingClip({ w, h, wind, swing, reach = 3, lunge = 6, hop = 3, arc, back = 0.35, hold = 0.06, over = 0.16, twist = 0, spin = 0 }) {
+  const pivot = w;
+  w = Math.min(w, h * .60);
   const c = w * 0.55, f = h + hold, o = f + 0.1, r = Math.min(0.95, o + 0.22);
   const tracks = {
     arc: T([[0, 0], ...arcKeys(c, w, h, f, r), [1, 0]]),
     whip: T([[0, 0], [f, 0, 'lin'], [o, over, 'out'], [r - 0.02, 0, 'io'], [1, 0]]),
     smear: T([[0, 0], [w, 0, 'lin'], [h, 1, 'in'], [f + 0.03, 0.55], [o + 0.04, 0], [1, 0]]),
-    sword: T([[0, 0], [c, -wind * 0.85, 'out'], [w, -wind, 'io'], [h, swing, 'in'], [f, swing * 0.98, 'lin'], [o, swing * (1 + over), 'out'], [1, 0, 'io']]),
+    sword: T([[0, 0], [c, -wind * 0.85, 'out'], [w, -wind, 'io'], [h, swing, 'io'], [f, swing, 'lin'], [o, swing * (1 + over * .5), 'out'], [1, 0, 'io']]),
     back: T([[0, 0], [w, -0.2], [h, back, 'in'], [o, back * 0.8], [1, 0, 'io']]),
-    strike: T([[0, 0], [h - 0.04, 0, 'lin'], [h - 0.015, 1], [o, 1], [Math.min(0.97, o + 0.1), 0], [1, 0]]),
-    reach: T([[0, 0], [w, -1.5], [h, reach, 'in'], [f, reach], [o, reach * 0.7], [1, 0, 'io']]),
-    // The lunge: back onto the heels, drive in, a little bounce off the target.
-    bx: T([[0, 0], [c, -2.5, 'out'], [w, -3, 'io'], [h, lunge, 'in'], [h + 0.035, lunge - 1.3, 'out'], [f + 0.05, lunge - 0.5, 'io'], [1, 0, 'io']]),
+    strike: T([[0, 0], [w, 0], [h, 1, 'io'], [f, 1], [r, 0, 'io'], [1, 0]]),
+    reach: T([[0, 0], [w, -1.5], [h, reach, 'io'], [f, reach], [o, reach * 0.7], [1, 0, 'io']]),
+    bx: T([[0, 0], [c, -1.5, 'out'], [w, -2, 'io'], [h, lunge, 'io'], [f + 0.05, lunge * .9], [1, 0, 'io']]),
     by: T([[0, 0], [w, 0], [h, -hop, 'out'], [Math.min(0.97, h + 0.14), 0, 'in'], [1, 0]]),
     crouch: T([[0, 0], [c, 1.6, 'out'], [w, 2, 'io'], [h, -0.5, 'in'], [o, 0.8], [1, 0, 'io']]),
-    lean: T([[0, 0], [c, -0.15, 'out'], [w, -0.19, 'io'], [h, 0.22, 'in'], [f, 0.22], [o, 0.26 + twist], [1, 0, 'io']]),
+    lean: T([[0, 0], [c, -.1, 'out'], [w, -.125, 'io'], [h, .17, 'io'], [f, .17], [o, .19 + twist], [1, 0, 'io']]),
     // Stretch into the strike, squash as it lands.
     squash: T([[0, 0], [c, 0.06], [w, 0.08], [h - 0.02, -0.1, 'in'], [h + 0.03, 0.08, 'snap'], [h + 0.18, 0], [1, 0]]),
     // The front foot steps in and plants on the blow; the back heel pushes off.
-    liftF: T([[0, 0], [w, 0], [h - 0.035, 2.5, 'out'], [h, 0, 'in'], [1, 0]]),
+    step: leadStep(w, h, .8, lunge * .56),
+    liftF: T([[0, 0], [w, 0], [(w + h) / 2, 2], [h, 0], [.8, 0], [.9, 1.2], [1, 0]]),
     liftB: T([[0, 0], [h, 0], [h + 0.05, 1.5, 'snap'], [o + 0.08, 0], [1, 0]]),
     impact: T(pulse(h, hold)),
     trail: T([[0, 0], [w, 0, 'lin'], [h + 0.02, 0.8, 'in'], [o + 0.05, 1, 'out'], [1, 1]]),
   };
   // The Dancer turns a full circle on the wind-up, coming round into the crack.
-  if (spin) tracks.spin = T([[0, 0], [0.05, 0, 'lin'], [w - 0.02, 1, 'io'], [w - 0.019, 0, 'step'], [1, 0]]);
+  if (spin) tracks.spin = T([[0, 0], [0.02, 0, 'lin'], [pivot, 1, 'io'], [pivot + .001, 0, 'step'], [1, 0]]);
   return { trail: arc, hits: [h], tracks };
 }
 /** A heavy overhead blow: a dip, then a slow lift onto the toes, held, a slam
  *  that squashes the body on landing and turns it through, dust kicked up. */
 function smashClip({ w, h, wind, swing, reach = 2, hold = 0.08, lift = 4, push = 5, dip = 3.2 }) {
+  w = Math.min(w, h * .56);
   const c = w * 0.5, f = h + hold, o = f + 0.1, r = Math.min(0.95, o + 0.24);
   return { trail: { kind: 'arc', cx: 10, cy: -14, r: 27, a0: -2.7, a1: 0.9, spark: [44, 4] }, dust: true, hits: [h], tracks: {
     arc: T([[0, 0], ...arcKeys(c, w, h, f, r), [1, 0]]),
     whip: T([[0, 0], [f, 0, 'lin'], [o, 0.22, 'out'], [r - 0.02, 0, 'io'], [1, 0]]),
     smear: T([[0, 0], [w, 0, 'lin'], [h, 1, 'in'], [f + 0.04, 0.6], [o + 0.06, 0], [1, 0]]),
-    sword: T([[0, 0], [c, -wind * 0.8, 'out'], [w, -wind - 0.1, 'io'], [h, swing, 'in'], [f, swing * 1.02, 'lin'], [o, swing * 0.92], [1, 0, 'io']]),
+    sword: T([[0, 0], [c, -wind * 0.8, 'out'], [w, -wind - 0.1, 'io'], [h, swing, 'io'], [f, swing * 1.02, 'lin'], [o, swing * 0.92], [1, 0, 'io']]),
     back: T([[0, 0], [w, -0.3], [h, 0.35, 'in'], [1, 0, 'io']]),
-    strike: T([[0, 0], [h - 0.04, 0, 'lin'], [h - 0.01, 1], [o + 0.05, 1], [0.92, 0], [1, 0]]),
+    strike: T([[0, 0], [w, 0], [h, 1, 'io'], [f, 1], [r, 0, 'io'], [1, 0]]),
     reach: T([[0, 0], [h, reach, 'in'], [f, reach], [0.9, 0], [1, 0]]),
     by: T([[0, 0], [c, -lift * 0.625, 'out'], [w, -lift, 'io'], [h, 0, 'in'], [1, 0]]),
     crouch: T([[0, 0], [c * 0.5, 1.2], [w, -lift * 0.375, 'io'], [h, dip, 'in'], [f + 0.1, dip * 0.78], [1, 0, 'io']]),
     squash: T([[0, 0], [c * 0.5, 0.06], [w, -0.07], [h - 0.01, -0.08, 'in'], [h + 0.02, 0.16, 'snap'], [f + 0.1, 0.02], [1, 0]]),
     // The whole body turns through the blow and past it.
-    lean: T([[0, 0], [c, -0.2, 'out'], [w, -0.26, 'io'], [h, 0.3, 'in'], [f, 0.3], [o, 0.36, 'out'], [1, 0, 'io']]),
-    bx: T([[0, 0], [c, -1.5, 'out'], [w, -2.5, 'io'], [h, push, 'in'], [h + 0.035, push * 0.76, 'out'], [f + 0.05, push * 0.88, 'io'], [1, 0, 'io']]),
-    liftF: T([[0, 0], [c, 1], [w, 2.5], [h, 0, 'in'], [1, 0]]),
+    lean: T([[0, 0], [c, -.1, 'out'], [w, -.16, 'io'], [h, .21, 'io'], [f, .23], [o, .2], [1, 0, 'io']]),
+    bx: T([[0, 0], [c, -1.5, 'out'], [w, -2.5, 'io'], [h, push, 'io'], [f + 0.05, push * .88, 'io'], [1, 0, 'io']]),
+    step: leadStep(c, h, .81, push * .58),
+    liftF: T([[0, 0], [c, 0], [w, 2.3], [h, 0, 'in'], [.81, 0], [.91, 1.2], [1, 0]]),
     liftB: T([[0, 0], [h, 0], [f + .045, push * .24, 'out'], [o + .08, 0, 'io'], [1, 0]]),
     impact: T(pulse(h, hold, 0.14)),
     trail: T([[0, 0], [w, 0, 'lin'], [h, 0.75, 'in'], [h + 0.08, 1, 'out'], [1, 1]]),
@@ -628,6 +633,7 @@ function smashClip({ w, h, wind, swing, reach = 2, hold = 0.08, lift = 4, push =
  *  than flicking from upright to level in a frame. */
 function thrustClip({ draw = 0.38, hit = 0.47, reach = 13, pull = 4, hold = 0.07, lunge = 8,
   trail = { kind: 'line', x0: 24, x1: 58, y: -5 }, drive = 'in' }) {
+  draw = Math.min(draw, hit * .6);
   const f = hit + hold, r = Math.min(0.95, f + 0.3);
   return { trail, tween: 0.25, guardIn: true, hits: [hit], tracks: {
     arc: T([[0, 0], [0.2, 1, 'io'], [draw, 1], [hit, 3, 'lin'], [f, 3], [r - 0.004, 4, 'io'], [r, 0, 'step'], [1, 0]]),
@@ -638,7 +644,8 @@ function thrustClip({ draw = 0.38, hit = 0.47, reach = 13, pull = 4, hold = 0.07
     lean: T([[0, 0], [draw, -0.1, 'io'], [hit, 0.16, drive], [f, 0.14], [1, 0, 'io']]),
     crouch: T([[0, 0], [draw, 1.8, 'io'], [hit, 1.2, 'in'], [1, 0, 'io']]),
     squash: T([[0, 0], [draw, 0.06], [hit - 0.01, -0.08, 'in'], [hit + 0.03, 0.05, 'snap'], [0.8, 0], [1, 0]]),
-    liftF: T([[0, 0], [draw, 0], [hit - 0.03, 2.5, 'out'], [hit, 0, 'in'], [1, 0]]),
+    step: leadStep(draw, hit, .81, lunge * .54),
+    liftF: T([[0, 0], [draw, 0], [(draw + hit) / 2, 2.1], [hit, 0], [.81, 0], [.9, 1], [1, 0]]),
     liftB: T([[0, 0], [hit, 0], [hit + 0.05, 1.5, 'snap'], [hit + 0.25, 0], [1, 0]]),
     impact: T(pulse(hit, hold)),
     trail: T([[0, 0], [hit - 0.1, 0, 'lin'], [hit + 0.14, 1, 'out'], [1, 1]]),
@@ -669,6 +676,7 @@ function bowClip({ full, loose, quick = false }) {
 }
 /** A thrown star or ring: wind back and hold, whip the arm through, let go, follow through. */
 function throwClip({ w = 0.38, h = 0.46, wide = false }) {
+  w = Math.min(w, h * .61);
   const f = h + 0.05, r = Math.min(0.95, f + 0.3);
   return { shot: true, hits: [h], trail: { kind: 'line', x0: 18, x1: 46, y: -14 }, tracks: {
     arc: T([[0, 0], ...arcKeys(w * 0.55, w, h, f, r), [1, 0]]),
@@ -676,7 +684,7 @@ function throwClip({ w = 0.38, h = 0.46, wide = false }) {
     smear: T([[0, 0], [w, 0, 'lin'], [h, 1, 'in'], [h + 0.15, 0], [1, 0]]),
     sword: T([[0, 0], [w * 0.55, wide ? -1.0 : -0.85, 'out'], [w, wide ? -1.2 : -1.0, 'io'], [h, 1.2, 'in'], [f, 1.25], [1, 0, 'io']]),
     back: T([[0, 0], [w, 0.5, 'io'], [h, wide ? -0.7 : -0.4, 'in'], [1, 0, 'io']]),
-    strike: T([[0, 0], [h - 0.04, 0, 'lin'], [h - 0.015, 1], [h + 0.15, 1], [h + 0.3, 0], [1, 0]]),
+    strike: T([[0, 0], [w, 0], [h, 1, 'io'], [h + .09, 1], [r, 0], [1, 0]]),
     reach: T([[0, 0], [w, -1], [h, 5, 'in'], [f, 5], [h + 0.35, 0], [1, 0]]),
     draw: T([[0, 0], [w, 1, 'io'], [h, 0, 'in'], [1, 0]]),
     release: T([[0, 0], [h - 0.04, 0, 'lin'], [h, 1, 'snap'], [h + 0.4, 0], [1, 0]]),
@@ -693,13 +701,14 @@ function throwClip({ w = 0.38, h = 0.46, wide = false }) {
 /** Shared spell markers keep the arm and bolt together. Each focus supplies
  *  its own weight shift, hold and recovery, even on a secondary class. */
 function castClip({ gather, fling, hold, settle = 1, drive = 'in' }, body) {
+  gather = Math.min(gather, fling * .64);
   const end = Math.min(0.98, fling + 0.25 * settle);
   return { shot: true, hits: [fling], tracks: {
     arc: T([[0, 0], [gather * 0.6, 1, 'out'], [gather, 2, 'io'], [fling, 3, drive], [fling + hold, 3], [Math.min(0.95, end + 0.04), 4, 'io'], [Math.min(0.952, end + 0.042), 0, 'step'], [1, 0]]),
     whip: T([[0, 0], [fling, 0, 'lin'], [fling + 0.08, 0.25, 'out'], [Math.min(0.95, fling + 0.3), 0, 'io'], [1, 0]]),
     smear: T([[0, 0], [gather, 0, 'lin'], [fling, 1, 'in'], [Math.min(0.95, fling + 0.2), 0], [1, 0]]),
     charge: T([[0, 0], [gather * 0.6, 0.85, 'out'], [gather, 1, 'io'], [fling + 0.02, 1], [end, 0], [1, 0]]),
-    cast: T([[0, 0], [gather, 0, 'lin'], [fling, 1, drive], [fling + hold, 0.94], [end, 0], [1, 0]]),
+    cast: T([[0, 0], [gather, 0, 'lin'], [fling, 1, 'io'], [fling + hold, 0.94], [end, 0], [1, 0]]),
     sword: T([[0, 0], [gather, -0.35, 'io'], [fling, 0.6, drive], [fling + 0.08, 0.7, 'out'], [1, 0, 'io']]),
     strike: T([[0, 0], [fling - 0.06, 0, 'lin'], [fling, 1], [fling + 0.12, 1], [Math.min(0.98, fling + 0.3), 0], [1, 0]]),
     ...body,
@@ -744,7 +753,7 @@ const SLASH_ARC = { kind: 'arc', cx: 12, cy: -16, r: 27, a0: -2.2, a1: 1.0 };
 // on the long draw-cut. Heavy blows take more time to straighten after impact.
 // Built once with the clips, preserving the grip, contact frame and trail.
 function plantedStrike(clip, { step, lean, follow = .025, load = 1.6, sink = 1, weight = 1, pause = 0 }) {
-  const h = clip.hits[0], coil = h * .52, drive = h - .10;
+  const h = clip.hits[0], coil = h * .40, drive = h - .125;
   const settle = h + .065 + .045 * weight, heelDown = settle + .095;
   const lift = Math.min(2.8, 1.1 + step * .21);
   Object.assign(clip.tracks, {
@@ -757,6 +766,7 @@ function plantedStrike(clip, { step, lean, follow = .025, load = 1.6, sink = 1, 
       [h + .04, sink, 'out'], [settle, .86 * sink], [1, 0]]),
     squash: T([[0, 0], [coil, .022 * load], [drive, .014 * load], [h - .045, -.035 * weight],
       [h + .02, .06 * weight, 'out'], [settle + .06, 0], [1, 0]]),
+    step: leadStep(coil + pause, h - .01, heelDown, step * .62),
     liftF: T([[0, 0], [coil + pause, 0], [drive, lift], [h - .01, 0, 'in'],
       [heelDown, 0], [(heelDown + 1) / 2, .45 * lift], [1, 0]]),
     liftB: T([[0, 0], [h - .01, 0], [h + .07, .7 * lift, 'out'], [heelDown, 0], [1, 0]]),
@@ -775,8 +785,9 @@ function danceStep(clip, turn) {
     back: T([[0, 0], [.16, turn ? .4 : -.16], [pivot, -.38], [h + .045, turn ? .5 : .42], [1, 0]]),
     crouch: T([[0, 0], [.12, .9], [pivot, -.5], [h + .02, 1], [.83, 0], [1, 0]]),
     squash: T([[0, 0], [.12, .035], [pivot, -.04], [h + .04, .035], [.8, 0], [1, 0]]),
-    liftF: T([[0, 0], [.07, 0], [pivot - .08, turn ? 2.6 : 1.6], [h - .055, 0], [1, 0]]),
-    liftB: T([[0, 0], [h - .055, 0], [h + .065, turn ? 2 : 2.6], [.86, 0], [1, 0]]),
+    step: leadStep(.07, h - .055, .81, turn ? 3.4 : 2.5),
+    liftF: T([[0, 0], [.07, 0], [pivot - .08, turn ? 2.6 : 1.6], [h - .055, 0], [.81, 0], [.9, 1.25], [1, 0]]),
+    liftB: T([[0, 0], [h - .055, 0], [h + .065, turn ? 2 : 2.6], [.81, 0], [1, 0]]),
   });
   return clip;
 }
@@ -811,8 +822,7 @@ Object.assign(CLIPS, {
   bag_swing: smashClip({ w: 0.4, h: 0.49, wind: 0.68, swing: 1.48, lift: 2.1, push: 6.2, dip: 2.1, hold: 0.06 }),
   crate_swing: smashClip({ w: 0.4, h: 0.49, wind: 0.83, swing: 1.32, lift: 2.3, push: 3.5, dip: 3.8, hold: 0.11 }),
   sack_swing: smashClip({ w: 0.4, h: 0.49, wind: 0.95, swing: 1.58, lift: 3.1, push: 4.5, dip: 2.8, hold: 0.09 }),
-  // The everyday weapons hold their wind-up and strike in a flash like the rest:
-  // about 0.09 of the clip from the end of the wind-up (w) to the blow (h).
+  // The daily tools vary in weight and how long the arm takes to settle.
   briefcase_swing: smashClip({ w: .46, h: .55, wind: .65, swing: 1.15, lift: 1.4, push: 3.6, dip: 1.65, hold: .06 }),
   baton_swing: swingClip({ w: .36, h: .45, wind: .7, swing: 1.3, lunge: 4.7, hop: 0, over: .09,
     arc: { kind: 'arc', cx: 12, cy: -14, r: 23, a0: -1.85, a1: .77 } }),
@@ -854,7 +864,8 @@ Object.assign(CLIPS, {
   bow: bowClip({ full: 0.4, loose: 0.55 }),
   // Wizard: plant the lead foot before the staff comes down.
   cast: castClip({ gather: 0.4, fling: 0.48, hold: 0.1, settle: 1.25 }, {
-    liftF: T([[0, 0], [0.24, 2.2], [0.4, 0, 'in'], [1, 0]]),
+    step: leadStep(.08, .4, .78, 2.4),
+    liftF: T([[0, 0], [.08, 0], [.24, 2.2], [.4, 0, 'in'], [.78, 0], [.89, 1.1], [1, 0]]),
     crouch: T([[0, 0], [0.16, 1.5], [0.36, 0], [0.51, 2.3], [0.68, 1.2], [1, 0]]),
     bx: T([[0, 0], [0.3, -1.7], [0.48, 3.4, 'in'], [0.54, 4, 'out'], [1, 0]]),
     lean: T([[0, 0], [0.38, -0.09], [0.5, 0.16], [0.64, 0.12], [1, 0]]),
@@ -866,12 +877,12 @@ Object.assign(CLIPS, {
     crouch: T([[0, 0], [0.28, 1.4], [0.45, 0], [0.61, 0.5], [1, 0]]),
     liftB: T([[0, 0], [0.31, 0], [0.46, 1.8], [0.64, 0], [1, 0]]),
   }),
-  // Priest: the orb lifts the caster, hangs for a beat and eases back down.
+  // Priest: rise out of the knees and turn the palm up under the orb.
   orb: castClip({ gather: 0.4, fling: 0.48, hold: 0.14, settle: 1.5, drive: 'io' }, {
-    by: T([[0, 0], [0.12, 0], [0.46, -5.5], [0.55, -5.8], [0.88, 0], [1, 0]]),
+    liftB: T([[0, 0], [.25, 0], [.47, 1.25], [.62, .8], [.82, 0], [1, 0]]),
     bx: T([[0, 0], [0.35, -0.6], [0.57, 1.8], [1, 0]]),
     lean: T([[0, 0], [0.32, -0.055], [0.56, 0.07], [0.86, 0], [1, 0]]),
-    crouch: T([[0, 0], [0.12, 1], [0.33, 0], [0.8, 0], [0.9, 0.8], [1, 0]]),
+    crouch: T([[0, 0], [.21, 1.8], [.47, -.55], [.61, -.4], [.82, .85], [1, 0]]),
   }),
   // Zealot: the torso leads the pendulum, then rocks back as the chain retracts.
   censer: castClip({ gather: 0.36, fling: CENSER_RELEASE, hold: 0.1, settle: 1.35, drive: 'io' }, {
@@ -884,6 +895,7 @@ Object.assign(CLIPS, {
 
 // The upper body leads the bell out of the backswing, then catches it low.
 Object.assign(CLIPS.kettlebell_swing.tracks, {
+  step: [[0, 0], [1, 0]],
   crouch: [[0, 0], [.33, 2.8, 'out'], [.42, 3.5], [.54, -.35, 'io'], [.66, -.22], [.84, 1.1, 'io'], [1, 0, 'io']],
   lean: [[0, 0], [.36, .21, 'io'], [.42, .19], [.54, -.08, 'out'], [.65, -.09], [.84, .06, 'io'], [1, 0, 'io']],
   liftF: [[0, 0], [1, 0]], liftB: [[0, 0], [1, 0]],
@@ -1159,8 +1171,9 @@ function supportGesture(game, frame) {
     : SUPPORT_POSES.rally);
   const ch = frame.ch;
   const body = weight * stanceWeight(u, heal ? .47 : .34);
+  if (frame.kind !== 'combat') ch.plant = body;
   ch.bx += (pose.bx || 0) * body;
-  ch.by += (pose.by || 0) * body;
+  ch.by += (pose.by || 0) * body * .32;
   ch.lean += pose.lean * body;
   ch.crouch += (pose.crouch || 0) * body;
   if (pose === SUPPORT_POSES.restore) ch.crouch += weight * 1.9 * stanceWeight(u * 2.4, .38);
@@ -1198,11 +1211,14 @@ function addCombatStance(ch, clip, u, id) {
 // kind has two clips, played in turn.
 /** One hand's blow: coil from c, held to w, land at h, hold, back to guard by r. */
 function blow(c, w, h, r, { wind = 0.5, swing = 1.4, reach = 5, hold = 0.05, over = 0.14, drive = 'in' } = {}) {
+  // Space each wrist's extension across several frames, including when
+  // the other hand is already recovering.
+  w = Math.max(c + .025, Math.min(w, h - .155));
   const f = h + hold, o = Math.min(r - 0.06, f + 0.08);
   return {
     at: h,
     rot: [[c, -wind * 0.85, 'out'], [w, -wind, 'io'], [h, swing, drive], [f, swing * 0.97, 'lin'], [r, 0, 'io']],
-    swap: [[h - 0.04, 0, 'lin'], [h - 0.015, 1], [f + 0.05, 1], [r - 0.03, 0]],
+    swap: [[w, 0, 'lin'], [h, 1, 'io'], [f, 1], [r, 0, 'io']],
     reach: [[c, -1.5], [w, -2], [h, reach, drive], [f, reach * 0.95], [r, 0, 'io']],
     arc: [[c, 0.85, 'out'], [w, 1, 'io'], [h, 3, 'lin'], [f, 3, 'lin'], [r - 0.004, 4, 'io'], [r, 0, 'step']],
     whip: [[f, 0, 'lin'], [o, over, 'out'], [r - 0.01, 0, 'io']],
@@ -1237,8 +1253,10 @@ function lunges([first, last = first], { push, lean, hop = 0 }) {
     squash: T([[0, 0], [coil, .04], [first - .055, -.04],
       ...transfer(.04, .015), [last - .045, -.035], [last + .035, .055], [last + .16, 0], [1, 0]]),
     by: T([[0, 0], [first, 0], ...(hop ? [[turn + .025, -.55 * hop], [last, 0, 'in']] : []), [1, 0]]),
-    liftF: T([[0, 0], [coil - .025, 0], [first - .085, 2.3], [first, 0, 'in'], [1, 0]]),
-    liftB: T([[0, 0], [first, 0], [turn + .045, 1.7 + .3 * hop], [last + .16, 0], [1, 0]]),
+    step: leadStep(coil - .025, first, last + .1, push * .63),
+    liftF: T([[0, 0], [coil - .025, 0], [first - .085, 2.3], [first, 0, 'in'],
+      [last + .1, 0], [(last + 1.1) / 2, 1.2], [1, 0]]),
+    liftB: T([[0, 0], [first, 0], [turn + .045, 1.7 + .3 * hop], [last + .1, 0], [1, 0]]),
   };
 }
 const trailAt = (h, hold = 0.06) => T([[0, 0], [h - 0.1, 0, 'lin'], [h + hold + 0.06, 1, 'out'], [1, 1]]);
@@ -1563,6 +1581,21 @@ export function sampleHeroClip(id, u, info = {}) {
   const ch = {};
   for (const name of HERO_CHANNELS) ch[name] = sampleTrack(clip.tracks[name], u, clip.hands && name !== 'impact');
   if (info.ability && !info.calm && !NAMED_ATTACK_CLIPS.has(id)) addCombatStance(ch, clip, u, info.ability);
+  if (ch.spin && info.ability !== 'grand_finale') {
+    // A short pivot keeps the Dancer facing the action on ordinary beats.
+    // Save the complete pirouette for Grand Finale.
+    ch.spin = .14 * Math.sin(Math.PI * ch.spin);
+  }
+  if (clip.hits?.length && !clip.hands) {
+    // The round body has no separate hips. Keep its mass over the stance
+    // and take the load in the knees, with just a little give in the coat.
+    ch.plant = 1;
+    ch.bx = 4.6 * Math.tanh(ch.bx / 5.4);
+    ch.lean = .275 * Math.tanh(ch.lean / .295);
+    ch.by = .8 * Math.tanh(ch.by / 3);
+    ch.squash *= .14;
+    if (info.calm) ch.step = 0;
+  }
   if (info.jobClass === 'swordsman' && (id === 'slash' || id === 'chop')) {
     ch.blade = swordsmanBladePhase(u, clip.hits[0]);
   }
@@ -1638,6 +1671,12 @@ export function blendHeroFrame(st, frame, now) {
       const delta = ch[name] - f[name];
       ch[name] = name === 'prop' ? wrapWrist(f[name] + wrapWrist(delta) * w) : f[name] + delta * w;
     }
+    // A rapid follow-up can interrupt the return step. Pick up the lead
+    // foot as it comes back instead of dragging it along the ground.
+    if (!frame.calm && f.step > ch.step && frame.kind !== 'skill') {
+      const pickup = Math.min(1.4, (f.step - ch.step) * .65) * 4 * w * (1 - w);
+      ch.liftF = Math.max(ch.liftF, pickup);
+    }
     // The tool fades with the work arm, without disappearing out of its fist.
     if (ch.mix > 0.01 && !frame.tool && st.lastTool) {
       frame.tool = st.lastTool;
@@ -1682,8 +1721,8 @@ function workFrameClock(game, st, action, id, clip, now) {
 function heroLook(p, st, frame, now) {
   // A vertical attack has its own facing. Keep it between strikes on
   // the same foe, without turning a walk, work pose or new target.
-  const engaged = frame.id === 'idle' && !p.isMoving && p.target && p.target.alive !== false
-    && p.target === st.blowAim?.target && !p.action;
+  const engaged = (frame.id === 'idle' || frame.id === 'walk') && !p.isMoving && p.target && p.target.alive !== false
+    && p.target === st.blowAim?.target && (!p.action || (p.action.type === 'attack' && p.action.npc === p.target));
   const aim = frame.kind === 'combat' || engaged ? st.blowAim : null;
   const faceX = aim?.faceX ?? p.faceX;
   if (frame.calm) st.turnMs = 0;
@@ -1864,6 +1903,7 @@ export function heroAnimFrame(game, now) {
     frame.entryBlend = Math.min(COMBAT_BLEND_MS, (st.firstHitAt - st.blowAt) * .7);
     frame.turnMs = Math.max(32, (st.firstHitAt - st.blowAt) * .9);
     frame.attackSerial = st.blowSerial;
+    frame.trace = st.trace;
     st.one = null;
   } else if (crossing) {
     if (cross.start === null) {
@@ -1952,6 +1992,9 @@ function startBlow(game, st, id, now, serial, aim) {
   st.blowAim = aim;
   st.leftBlow = false;
   st.blowMs = blowMs(game, clip);
+  // Each attack starts with clean local samples. A turn, teleport or
+  // equipment change can never draw a line back to a previous swing.
+  st.trace = !clip.shot && clip.trail ? { ms: st.blowMs } : null;
   st.stopMs = 0;
   st.hitTimes.length = 0;
   for (const h of clip.hits || []) st.hitTimes.push(now + h * st.blowMs);
@@ -2382,9 +2425,7 @@ export function drawPictureTool(c, anim, grip = null) {
   c.globalAlpha = prev;
 }
 
-/** A weapon's swoosh on a fast swing: an ink-edged white crescent (or streak)
- *  that sweeps with the blow and fades, the off hand's too when dual wielding,
- *  and a small spark where the blow lands. A few strokes at most; none in low graphics. */
+/** Small motion accents and contact glints for the two painted hands. */
 export function drawWeaponTrail(c, anim, accent = classAccent(anim?.jobClass), nearPoint = null, farPoint = null) {
   if (!anim || anim.low || anim.calm) return;
   trail(c, anim, false, accent, nearPoint);
@@ -2396,7 +2437,7 @@ export function drawWeaponTrail(c, anim, accent = classAccent(anim?.jobClass), n
   const main = anim.hits?.[0], off = anim.hits?.[1];
   const paired = anim.trail2 && off != null;
   const crossing = paired && Math.abs(main - off) < .05;
-  const r = 2 + k * 5;
+  const r = 1.2 + k * 2.15;
   // Crossing daggers share a pulse. Keep both tips visible when only a
   // few milliseconds separate their contacts, even at a slow frame rate.
   if (crossing && anim.u >= Math.max(main, off) && !anim.calm) {
@@ -2426,77 +2467,40 @@ function trailHead(tr, progress) {
 function trailSpark(c, tr, r, k, accent, point) {
   if (!tr) return;
   const [x, y] = point || tr.spark || trailHead(tr, tr.kind === 'line' ? 1 : CUT_CONTACT);
-  drawHeroStrikeSpark(c, x, y, r, k, false, accent);
+  drawHeroStrikeSpark(c, x, y, r, k * .72, false, accent);
 }
+
+// Draw a brief taper along the actual path of a fast-moving tip. Sampling
+// in actor space excludes camera motion and walking. No motion, no streak.
 function trail(c, anim, off, accent, point) {
-  const channel = off ? 'trail2' : 'trail', tr = anim[channel], t = anim.ch?.[channel];
-  const smeared = off ? anim.smeared2 : anim.smeared, dust = !off && anim.dust;
-  if (!tr || !(t > .02 && t < .98) || (smeared && !dust)) return;
-  // The track controls fade and speed. Map its value on this hand's hit
-  // frame to the contact point, so the ribbon reaches the spark on time.
-  const hit = anim.hits?.[off ? 1 : 0], keys = CLIPS[anim.id]?.tracks[channel];
-  const at = hit != null && keys ? sampleTrack(keys, hit) : CUT_CONTACT;
-  const headAt = tr.kind === 'line' ? 1 : CUT_CONTACT;
-  const progress = t < at ? headAt * t / at : headAt + (1 - headAt) * (t - at) / (1 - at);
-  const fade = Math.sin(t * Math.PI);
-  c.save(); c.lineCap = 'round';
-  // Move the head with the painted edge, preserving each clip's curvature
-  // and timing. Mask the tail as the hand comes across the body.
-  if (point) {
-    const [x, y] = trailHead(tr, progress);
-    if (c.rect && c.clip) {
-      const cheek = tr.kind === 'claw' ? 15 : 10;
-      c.beginPath(); c.rect(cheek + (anim.ch.bx || 0), -96, 120, 160); c.clip();
-    }
-    c.translate(point[0] - x, point[1] - y);
+  const trace = anim.trace;
+  if (!trace || !point) return;
+  const key = off ? 'off' : 'main', hit = anim.hits?.[off ? 1 : 0];
+  const [x, y] = point;
+  const prev = trace[key];
+  if (!prev) {
+    trace[key] = { u: anim.u, x, y };
+    return;
   }
-  const stroke = (col, w) => { c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
-  const ink = `rgba(34,48,74,${(0.8 * fade).toFixed(3)})`, white = `rgba(255,255,255,${fade.toFixed(3)})`;
-  const edge = accent && `rgba(${accent.rgb},${(fade * 0.94).toFixed(3)})`;
-  const ribbon = (width, core) => {
-    stroke(ink, width);
-    if (edge) stroke(edge, width - 0.7);
-    stroke(white, edge ? core * 0.68 : core);
-  };
-  if (tr.kind === 'arc') {
-    // Either way round: the head runs from a0 to a1 and the tail follows it.
-    const dir = tr.a1 >= tr.a0 ? 1 : -1;
-    const head = tr.a0 + (tr.a1 - tr.a0) * progress, tail = head - dir * Math.min(1.3, Math.abs(head - tr.a0));
-    const lo = Math.min(head, tail), hi = Math.max(head, tail);
-    if (!smeared) { c.beginPath(); c.arc(tr.cx, tr.cy, tr.r, lo, hi); ribbon(7, 4.5); }
-    // (Only once the swoosh is long enough: a reversed arc would draw the whole circle.)
-    if (!smeared && hi - lo > 0.35) {
-      c.beginPath(); c.arc(tr.cx, tr.cy, tr.r + 4, dir > 0 ? lo + 0.3 : lo, dir > 0 ? hi : hi - 0.3);
-      stroke(edge || `rgba(245,184,46,${fade.toFixed(3)})`, 2);
-    }
-  } else if (tr.kind === 'line') {
-    const x1 = tr.x0 + (tr.x1 - tr.x0) * progress, x0 = Math.max(tr.x0, x1 - 22);
-    c.beginPath(); c.moveTo(x0, tr.y); c.lineTo(x1, tr.y);
-    ribbon(5, 2.6);
-  } else if (tr.kind === 'seg') {
-    // A straight diagonal cut (two of them cross in an X).
-    const k1 = progress, k0 = Math.max(0, progress - 0.6);
-    c.beginPath();
-    c.moveTo(tr.x0 + (tr.x1 - tr.x0) * k0, tr.y0 + (tr.y1 - tr.y0) * k0);
-    c.lineTo(tr.x0 + (tr.x1 - tr.x0) * k1, tr.y0 + (tr.y1 - tr.y0) * k1);
-    ribbon(6, 3.4);
-  } else if (tr.kind === 'claw') {
-    c.beginPath();
-    for (let i = -1; i <= 1; i++) {
-      const x = tr.x + i * 5, y = tr.y + i * 1.5;
-      c.moveTo(x - 16 * CUT_CONTACT, y - 18 * CUT_CONTACT);
-      c.lineTo(x + 16 * (progress - CUT_CONTACT), y + 18 * (progress - CUT_CONTACT));
-    }
-    ribbon(3.6, 1.8);
-  }
+  const dt = (anim.u - prev.u) * trace.ms;
+  if (dt <= 0) return;
+  const dx = prev.x - x, dy = prev.y - y;
+  prev.u = anim.u; prev.x = x; prev.y = y;
+  if (dt > 70 || x < 14 || anim.u < hit - .2 || anim.u > hit + .035) return;
+  const length = Math.hypot(dx, dy), speed = length / dt;
+  if (speed < .14 || length < .5) return;
+  const tail = Math.min(10, speed * 12) / length;
+  if (x + dx * tail < 12) return;
+  const nx = dy / length, ny = -dx / length;
+  c.save();
+  c.globalAlpha *= Math.min(.38, (speed - .14) * .55);
+  c.fillStyle = accent?.colour || '#fff7d4';
+  c.beginPath();
+  c.moveTo(x - nx, y - ny);
+  c.lineTo(x + nx, y + ny);
+  c.lineTo(x + dx * tail, y + dy * tail);
+  c.closePath(); c.fill();
   c.restore();
-  if (dust && t >= at) {   // Keep ground dust level as the item lifts.
-    const d = (t - at) / (1 - at);
-    c.save();
-    c.fillStyle = `rgba(214,196,160,${(0.6 * (1 - d)).toFixed(3)})`;
-    c.beginPath(); c.ellipse(point?.[0] ?? tr.spark?.[0] ?? 34, 10, 6 + d * 10, 2 + d * 3, 0, 0, Math.PI * 2); c.fill();
-    c.restore();
-  }
 }
 
 export { devicePoint as heroDevicePoint, toLocal as heroLocalPoint };

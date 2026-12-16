@@ -10,6 +10,8 @@ import { swingBeats } from './motionkit.js';
 // cached soft blob (sprites.js drawShadow) stretched and placed, so it costs a
 // couple of drawImage calls, and low graphics keeps the plain one.
 
+import { spinWidth } from './motionkit.js';
+
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
@@ -44,7 +46,7 @@ export function heroShadowPose(ch, out) {
   const lean = ch?.lean || 0, squash = ch?.squash || 0, spin = ch?.spin || 0;
   if (!lean && !squash && !spin) return null;
   out.lean = lean;
-  out.sx = (1 + squash * 0.6) * Math.cos(spin * Math.PI * 2);
+  out.sx = (1 + squash * 0.6) * spinWidth(spin);
   out.sy = 1 - squash;
   return out;
 }

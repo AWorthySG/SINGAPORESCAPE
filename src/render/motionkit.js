@@ -72,9 +72,15 @@ export const strikeLead = (swingDur) => Math.round((swingDur > 0 ? swingDur : 24
 // timers do.
 export const TURN_MIN_W = 0.12;
 /** The drawn width (0..1) part-way through a turn; full width before and after. */
-export const turnWidth = (u) => (u > 0 && u < 1 ? Math.max(TURN_MIN_W, Math.abs(Math.cos(Math.PI * u))) : 1);
+export function turnWidth(u, plant = 0) {
+  if (!(u > 0 && u < 1)) return 1;
+  const width = Math.max(TURN_MIN_W, Math.abs(Math.cos(Math.PI * u)));
+  // A round hero pivoting over a planted foot keeps a visible profile.
+  return width + (1 - width) * .68 * plant;
+}
 /** Signed horizontal scale for a body or shadow turning toward `face`. */
-export const turnFacing = (face, u) => (u > 0 ? face * turnWidth(u) * (u > 0.5 ? -1 : 1) : face);
+export const turnFacing = (face, u, plant = 0) => (u > 0 ? face * turnWidth(u, plant) * (u > 0.5 ? -1 : 1) : face);
+export const spinWidth = (spin) => .74 + .26 * Math.cos(spin * Math.PI * 2) ** 2;
 /** How high (px) it is lifted part-way through a turn. */
 export const turnHop = (u) => arc(u) * 1.6;
 

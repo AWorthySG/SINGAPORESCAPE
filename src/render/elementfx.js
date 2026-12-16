@@ -155,13 +155,15 @@ export function elementFx(el) {
  *  bigger glow. The caller groups and delays them (CombatFx._begin/_end). */
 export function spawnElement(fx, el, x, y, crit = false) {
   const e = elementFx(el);
-  if (!fx.low) fx.glow(x, y, crit ? 30 : 22, 380, e.col);
-  const art = e.art && fx.sticker?.(e.art, x, y, crit ? 34 : 27, 460, { grow: 0.25 });
+  if (!fx.low) fx.glow(x, y, crit ? 17 : 12, 380, e.col);
+  const art = e.art && fx.sticker?.(e.art, x, y, crit ? 22 : 17, 460, { grow: .1, alpha: .78 });
   for (const p of e.pieces) {
-    if (p.ring) fx.ring(x, y + (p.dy || 0), p.r0, p.r1 * (crit ? 1.25 : 1), p.life, p.col, p.w, p.sq || 1);
-    else {
-      const n = crit ? p.n + 2 : p.n;
-      fx.burstOf(p.kind, x, y + (p.dy || 0), art ? Math.ceil(n / 2) : n, p);
+    // Keep grounded ripples. The painted burst already has an outer rim.
+    if (p.ring) {
+      if (!art || p.sq) fx.ring(x, y + (p.dy || 0), p.r0, p.r1 * (crit ? .84 : .7), p.life, p.col, p.w * .62, p.sq || 1);
+    } else {
+      const n = Math.ceil((p.n + (crit ? 1 : 0)) * (art ? .32 : .6));
+      fx.burstOf(p.kind, x, y + (p.dy || 0), n, p);
     }
   }
 }

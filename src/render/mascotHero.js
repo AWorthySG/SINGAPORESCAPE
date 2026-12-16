@@ -68,7 +68,7 @@ function paintFoot(ctx, x, y, angle, flipFlop, shadow) {
   ctx.stroke();
 }
 
-export function drawMascotHero(ctx, body, opts, feet, face, rear = false, contact = null) {
+export function drawMascotHero(ctx, body, opts, feet, face, rear = false, contact = null, torso = null) {
   const anim = opts.anim;
   const shadow = opts.shadow;
   const calm = opts.calm || anim?.calm;
@@ -85,28 +85,32 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false, contac
   // Blend the authored planting steps into the walk, keeping the feet close
   // to the small mascot even on the largest swings.
   const ch = anim?.ch;
-  const gesturing = anim?.kind === 'pose' && (ch?.raiseMain || ch?.raiseOff || ch?.bowLift);
-  const attack = !calm && (anim?.kind === 'combat' || gesturing) ? ch : null;
-  const planted = attack && (anim.weapon === 'pistol' || anim.weapon === 'rifle');
-  const weight = attack ? 1 - (gait?.move || 0) * .65 : 0;
-  const brace = Math.min(1.4, Math.max(0, attack?.crouch || 0) * .4) * weight;
-  const backLift = Math.min(2.8, Math.max(0, attack?.liftB || 0)) * weight;
-  const frontLift = Math.min(2.8, Math.max(0, attack?.liftF || 0)) * weight;
-  // The parent canvas leans the whole actor around the soles. Level the
-  // planted feet against that tilt, letting a lifted heel follow the turn.
-  const tilt = (attack?.lean || 0) * weight;
-  const span = footX + (planted ? 0 : brace);
-  const offset = Math.min(1.7, Math.max(-1.7, tilt * span));
-  const sway = attack?.bx || 0;
-  const plant = (planted ? sway : Math.min(1.6, Math.max(-1.6, sway * .45))) * weight;
+  const attack = !calm && torso ? ch : null;
+  // Moving already has a support foot. Fade the combat step out as the
+  // walk takes over, and never let a shoulder gesture lift both soles.
+  const weight = attack ? 1 - (gait?.move || 0) : 0;
+  const frontLift = Math.min(2.6, Math.max(0, attack?.liftF || 0)) * weight;
+  const backLift = frontLift > 0 ? 0 : Math.min(2, Math.max(0, attack?.liftB || 0)) * weight;
+  const step = (attack?.step || 0) * weight;
+  const reverse = rear && !ch?.spin;
   const ankle = feet - 2.4;
-  paintFoot(ctx, -span + walk.backX * stride - plant * (1 - backLift / 2.8),
-    ankle - walk.liftB * stride - backLift + offset, -.16 - tilt + backLift * .09, flipFlop, shadow);
-  paintFoot(ctx, span + walk.frontX * stride - plant * (1 - frontLift / 2.8),
-    ankle - walk.liftF * stride - frontLift - offset, .16 - tilt - frontLift * .09, flipFlop, shadow);
+  const leftLift = reverse ? frontLift : backLift;
+  const rightLift = reverse ? backLift : frontLift;
+  paintFoot(ctx, -footX + walk.backX * stride - (reverse ? step : 0),
+    ankle - walk.liftB * stride - leftLift, -.16 + leftLift * .12, flipFlop, shadow);
+  paintFoot(ctx, footX + walk.frontX * stride + (reverse ? 0 : step),
+    ankle - walk.liftF * stride - rightLift, .16 - rightLift * .12, flipFlop, shadow);
   ctx.save();
+  if (torso) {
+    // Only the body above the ankles leans and absorbs the impact.
+    const side = reverse ? -1 : 1;
+    ctx.translate(side * torso.dx, feet + torso.dy);
+    ctx.rotate(side * torso.rot);
+    ctx.scale(torso.sx, torso.sy);
+    ctx.translate(0, -feet);
+  }
   heroCarry(ctx, walk, rear);
-  const still = planted && anim.weapon === 'rifle' ? 1 - Math.min(1, attack.draw || 0) : 1;
+  const still = attack && anim.weapon === 'rifle' ? 1 - Math.min(1, attack.draw || 0) : 1;
   const breath = calm ? 0 : Math.sin(time * .0032) * .35 * (1 - (gait?.move || 0)) * still;
   // Keep the painted outfit, shoulders and grips together as the knees bend.
   const sink = Math.min(1.7, Math.max(-.55, (attack?.crouch || 0) * .58)) * weight;
