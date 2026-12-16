@@ -86,7 +86,7 @@ const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
  *  shows the weighted average ordinary fish with the current day/night state. */
 export function actionXp(game, s) {
   const amount = listedXp(game, s);
-  return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(s.skill, amount, 'resource') : amount * rateOf(game, s.skill);
+  return game?.skills?.xpAtLevel ? game.skills.xpAtLevel(s.skill, amount, s.skill === 'agility' ? 'course' : 'resource') : amount * rateOf(game, s.skill);
 }
 // huntExtras spends bait. A preview must only look in the bag.
 const hasHunterBait = (game) => game?.inventory?.count?.('hunter_bait') > 0;
@@ -115,7 +115,7 @@ function listedXp(game, s) {
   return xp;
 }
 const rateOf = (game, skill) => game?.skills?.xpAtLevel
-  ? game.skills.xpAtLevel(skill, 1, 'resource')
+  ? game.skills.xpAtLevel(skill, 1, skill === 'agility' ? 'course' : 'resource')
   : XP_RATE * resourceXpMult(skill);
 
 /** The tool a source is worked with: the best one of its kind you carry or
