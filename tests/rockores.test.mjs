@@ -9,6 +9,8 @@ import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
 import { resolveMine, rollRockOres, ROCK_ORES_MIN, ROCK_ORES_MAX, resolveWoodcut, rollTreeLogs, TREE_LOGS_MIN, TREE_LOGS_MAX } from '../src/game/skilling.js';
 import { getObject } from '../src/data/objects.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
+import { xpForLevel } from '../src/data/xp.js';
 
 function newGame() {
   const m = new Map();
@@ -60,7 +62,7 @@ test('a tree gives 10-20 logs, then falls, and rolls afresh when it regrows', ()
   const g = newGame();
   g.hasTool = () => true;
   g.inventory.canAdd = () => 99;   // never run out of room mid-test
-  g.skills.xp.woodcutting = 1e7;   // high level: double logs come often, and must still come out of the 10-20
+  g.skills.xp.woodcutting = xpForLevel(resourceLevel(80));   // high level (tier 80): double logs come often, and must still come out of the 10-20
   for (const id of ['tree', 'willow', 'magic_tree']) {
     const obj = g.world.objects.find((o) => o.objId === id);
     assert.ok(obj, `there is a ${id}`);
@@ -72,9 +74,13 @@ test('a tree gives 10-20 logs, then falls, and rolls afresh when it regrows', ()
       obj.depleted = false;
       assert.equal(obj.logsLeft, undefined, 'no stock left over from the last tree');
       const before = g.inventory.count(logId);
-      let chops = 0;
+      let chops = 0, triples = 0;
+      // (Once a double is certain a third log can fall, on top of the tree's 10-20: skilling.js.)
+      const count = (m) => { if (/^Two more branches fall/.test(m.text)) triples++; };
+      g.bus.on('chat', count);
       while (resolveWoodcut(g, { obj })) { chops++; assert.ok(chops < 30, 'the tree never fell'); }
-      const logs = g.inventory.count(logId) - before;   // double logs included
+      g.bus.off?.('chat', count);
+      const logs = g.inventory.count(logId) - before - triples;   // double logs included
       assert.ok(logs >= 10 && logs <= 20, `${id} gave ${logs} logs`);
       counts.add(logs);
       assert.equal(obj.depleted, true, 'it fell');
@@ -90,7 +96,7 @@ test('a tree regrows through the world respawn and starts a new stock', () => {
   g.hasTool = () => true;
   g.inventory.canAdd = () => 99;
   const obj = g.world.objects.find((o) => o.objId === 'oak');
-  g.skills.xp.woodcutting = 1e5;
+  g.skills.xp.woodcutting = xpForLevel(resourceLevel(50));   // past the oak's and willow's tiers
   const objectAt = g.world.objectAt.bind(g.world);
   while (resolveWoodcut(g, { obj }));
   assert.equal(obj.depleted, true);
@@ -109,7 +115,7 @@ test('a tree that never falls (an event\'s ancient tree) keeps no stock', () => 
   const base = g.world.objects.find((o) => o.objId === 'willow');
   const obj = { ...base, def: { ...base.def, depleteChance: 0 } };
   g.world.objectAt = () => obj;
-  g.skills.xp.woodcutting = 1e5;
+  g.skills.xp.woodcutting = xpForLevel(resourceLevel(50));   // past the oak's and willow's tiers
   for (let i = 0; i < 60; i++) assert.ok(resolveWoodcut(g, { obj }), 'keeps giving logs');
   assert.ok(!obj.depleted, 'never fell');
   assert.equal(obj.logsLeft, undefined);

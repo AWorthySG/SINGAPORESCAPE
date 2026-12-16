@@ -8,9 +8,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { clearSave } from '../src/game/save.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { AWORTHY_WEAR_LEVEL } from '../src/data/aworthyEquipment.js';
-import { glyphId } from '../src/data/enchanting.js';
+import { GLYPH_TIERS, glyphId } from '../src/data/enchanting.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { compareGear, statDeltas } from '../src/game/gear.js';
 import { packUpgrades } from '../src/game/whatnext.js';
@@ -26,7 +26,7 @@ function newGame(cls) {
   clearSave();
   const g = new Game(); g.start(); g.chooseClass(cls);
   g.ui = new Proxy({}, { get: () => () => {} });
-  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = xpForLevel(200);
+  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = skillXpForLevel(g.skills, s, 200);
   return g;
 }
 
@@ -49,7 +49,7 @@ test('purpose gear can switch class weapon, keeping a compatible tackle box, and
   const g = newGame('fisher'), eq = g.equipment;
   for (const slot of EQUIP_SLOTS) eq.clearSlot(slot);
   g.inventory.clear();
-  g.skills.xp.ranged = xpForLevel(AWORTHY_WEAR_LEVEL);
+  g.skills.xp.ranged = skillXpForLevel(g.skills, 'ranged', AWORTHY_WEAR_LEVEL);
   eq.set('weapon', 'bronze_casting_rod');
   eq.set('shield', 'bronze_tackle_box');
   const lines = [{ stat: 'pierce', value: 1 }];
@@ -108,7 +108,7 @@ test('purpose gear avoids weapons without their ammo or runes', () => {
   assert.equal(archer.equipment.get('weapon'), 'bronze_crossbow');
 
   const wizard = newGame('wizard');
-  wizard.skills.xp.magic = xpForLevel(300);
+  wizard.skills.xp.magic = skillXpForLevel(wizard.skills, 'magic', 300);
   wizard.inventory.clear();
   wizard.equipment.set('weapon', 'eternal_staff');
   wizard.player.spell = 'wind_strike';
@@ -315,6 +315,8 @@ test('Equip best carries both retired weapons into a twin pair using the off-han
 
 test('a better off-hand carrying stars and lines is shown and protected from bulk salvage', () => {
   const g = newGame('corsair');
+  // Combat 300 to hold the Eternal scimitar (#1079).
+  g.skills.xp.attack = g.skills.xp.defence = g.skills.xp.hitpoints = skillXpForLevel(g.skills, 'attack', 300);
   g.inventory.clear();
   g.equipment.set('weapon', 'eternal_scimitar');
   g.equipment.set('shield', 'rune_scimitar');
@@ -333,7 +335,7 @@ test('a better off-hand carrying stars and lines is shown and protected from bul
 
 test('Equip best transfers a glyph when upgrading the off-hand', () => {
   const g = newGame('rogue');
-  g.skills.xp.attack = g.skills.xp.defence = g.skills.xp.hitpoints = xpForLevel(300);
+  g.skills.xp.attack = g.skills.xp.defence = g.skills.xp.hitpoints = skillXpForLevel(g.skills, 'attack', 300);
   g.inventory.clear();
   g.equipment.set('weapon', 'eternal_dagger');
   g.equipment.set('shield', 'bronze_dagger');
@@ -361,6 +363,7 @@ test('Equip best scores the upgrade with its transferred glyphs and previews wit
   assert.ok(wouldWear(g, candidate));
 
   const glyph = glyphId('gale', 5);
+  g.skills.xp.enchanting = skillXpForLevel(g.skills, 'enchanting', GLYPH_TIERS[4].level);   // (resource levels are spaced out)
   g.inventory.add(glyph, 2);
   assert.ok(g.enchanting.bind('bronze_sword', glyph));
   assert.ok(g.enchanting.bind('bronze_sword', glyph));
@@ -396,7 +399,7 @@ test('Equip best can replace a skilling tool with the class weapon', () => {
 
 test('the preview and action agree when Bushido changes which ring scores higher', () => {
   const g = newGame('samurai');
-  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = xpForLevel(250);
+  for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = skillXpForLevel(g.skills, s, 250);
   g.inventory.clear();
   g.equipment.set('weapon', 'rune_katana');
   g.equipment.set('ring', 'gold_ring');

@@ -9,6 +9,13 @@ import { ITEMS } from '../src/data/items.js';
 import { PROFESSION_BY_ID } from '../src/data/professions.js';
 import { LATE_SIGS, SIG_BOSSES, SIG_CLASSES, authoredSigDropsFor, sigDropsFor, ASCENDED_LEVEL } from '../src/data/bossWeapons.js';
 import { itemArtSrc } from '../src/render/icons.js';
+import { WILDLIFE_BOSSES } from '../src/data/wildlife.js';
+import { MONSOON_BOSSES } from '../src/data/monsoonHunts.js';
+import { PARADE_BOSSES } from '../src/data/paradeHunts.js';
+
+// Hunts added after the signature deal (#1143 on): each keeps its own design
+// without borrowing a slot from an older boss (bossWeapons.js newHunts).
+const LATER_HUNTS = new Set([...WILDLIFE_BOSSES.filter((b) => b.expansion), ...MONSOON_BOSSES, ...PARADE_BOSSES].map((b) => b.id));
 
 test('the first nine late weapons keep their identities and artwork', () => {
   assert.deepEqual(LATE_SIGS.slice(0, 9).map((a) => a.id), [
@@ -23,7 +30,7 @@ test('the first nine late weapons keep their identities and artwork', () => {
 test('every class has eight signature sources across all bands with a starter sharing exception', () => {
   const tiers = [[0, 70], [70, 150], [150, ASCENDED_LEVEL], [ASCENDED_LEVEL, Infinity]];
   for (const [classId] of SIG_CLASSES) {
-    const bosses = SIG_BOSSES.filter(([id]) => sigDropsFor(id).some((drop) => drop.classId === classId));
+    const bosses = SIG_BOSSES.filter(([id]) => !LATER_HUNTS.has(id) && sigDropsFor(id).some((drop) => drop.classId === classId));
     const count = new Set(bosses.map(([id]) => id)).size;
     assert.ok(count >= 8 && count <= 9, classId + ' has ' + count + ' sources');
     if (count > 8) assert.ok(bosses.filter(([, level]) => level <= 30).length >= 2, classId);

@@ -21,7 +21,7 @@ import { NPC } from '../src/game/npc.js';
 import { Game } from '../src/game/game.js';
 import { loadGame, saveGame, snapshot } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { classRows } from '../src/data/compendium.js';
 import { beginProfessionStrike, professionHit, professionPoints, tickProfession } from '../src/game/professionCombat.js';
 
@@ -194,8 +194,8 @@ test('Delivery Rider trains Melee and spends on Strength while Dancer trains Agi
 
 test('old Riders receive matching Melee progress and keep their gear investment', (t) => {
   const old = fresh('delivery_rider');
-  old.skills.xp.agility = xpForLevel(80);
-  old.skills.xp.defence = xpForLevel(75);
+  old.skills.xp.agility = skillXpForLevel(old.skills, 'agility', 80);
+  old.skills.xp.defence = skillXpForLevel(old.skills, 'defence', 75);
   old.attrs = { str: 1, int: 1, dex: 6 };
   old.equipment.set('weapon', 'rune_fan', 'epic');
   old.equipment.set('body', 'golden_dancer_top', 'superior');
@@ -298,7 +298,7 @@ test('Flick Cast deals more damage than a basic casting rod hit to the target an
   t.mock.method(Math, 'random', () => 0.8);
   const hit = (useSkill) => {
     const { game, place } = fishingArena();
-    game.skills.xp.ranged = xpForLevel(60);
+    game.skills.xp.ranged = skillXpForLevel(game.skills, 'ranged', 60);
     game.equipment.set('weapon', equivalentWeapon('dragon_sword', 'casting_rod'));
     const target = place(5), side = place(5, 1);
     game.npcs = [target, side];
@@ -430,11 +430,13 @@ test('profession signatures drop for any class and stay available through the Tr
 });
 
 test('every profession has eight signature bosses on the map, from early encounters to endgame', () => {
-  const bosses = new Set(buildWorld().npcSpawns.map(({ npcId }) => npcId).filter((id) => getNpc(id).boss));
+  // A game's map: the world's spawns and the hunt lairs placed when it starts (regionalHunts.js).
+  const bosses = new Set(fresh('rogue').world.npcSpawns.map(({ npcId }) => npcId).filter((id) => getNpc(id).boss));
   for (const { id, weapon } of PROFESSIONS) {
     const gear = Object.values(ITEMS).filter((item) => item.signature?.classId === id);
     const routes = SIG_BOSSES.filter(([boss]) => sigDropsFor(boss).some((drop) => drop.classId === id));
-    assert.equal(routes.length, 8, id);
+    // Eight, or nine when a starter boss shares its design too (as late-sigs allows).
+    assert.ok(routes.length === 8 || (routes.length === 9 && routes.filter(([, level]) => level <= 30).length >= 2), `${id}: ${routes.length}`);
     assert.ok(routes.some(([, level]) => level < 70), id);
     assert.ok(routes.some(([, level]) => level >= ASCENDED_LEVEL), id);
     assert.ok(gear.some(({ signature }) => signature.ascended), id);
@@ -483,27 +485,33 @@ test('ordinary profession weapons and tackle boxes drop at their tier, while hig
   // materials and dropped by that wildlife, not by the tiers' monsters and
   // bosses: tests/regional-content.test.mjs checks it.
   const regional = new Set(WILDLIFE.map(({ gear }) => gear).filter(Boolean));
+  // Sidegrades (crafted alternatives and the Monsoon bosses' tackle) have sources of their own.
   const weaponsAndBoxes = Object.values(ITEMS).filter((item) => !item.signature && !item.aworthy && !item.bossReward && !item.fieldBase
-    && !regional.has(item.id) && (weaponTypes.has(item.equip?.weaponType) || item.equip?.tackleBox));
+    && !item.sidegrade && !regional.has(item.id) && (weaponTypes.has(item.equip?.weaponType) || item.equip?.tackleBox));
 
   for (const { id, highTier } of weaponsAndBoxes) {
     const sources = itemSources(id).filter((s) => s.kind === 'drop' && s.chance > 0);
     if (highTier) {
-      assert.equal(sources.length, 0, `${id} is craft-only`);
+      // Crafted, and since #1072 also a rare drop from monsters at or above its level.
+      const need = Math.max(...Object.values(ITEMS[id].equip.req || { level: 0 }));
+      assert.ok(sources.every((s) => s.level >= need), `${id} drops only at its level`);
       assert.ok(CRAFT.some((recipe) => recipe.result === id), `${id} has a crafting recipe`);
       continue;
     }
     assert.ok(sources.some((s) => monsters.has(s.npcId)), `${id} drops from a monster on the map`);
-    // All bosses are above the Bronze tier.
-    if (!id.startsWith('bronze_')) assert.ok(sources.some((s) => ALL_BOSS_IDS.includes(s.npcId)), `${id} drops from a boss`);
+    // All bosses are above the Bronze and Iron tiers (monster gear runs a tier later since #1101).
+    if (!/^(bronze|iron)_/.test(id)) assert.ok(sources.some((s) => ALL_BOSS_IDS.includes(s.npcId)), `${id} drops from a boss`);
   }
 
   const game = fresh('fisher'), monster = dummy(game, 'goblin');
-  const tackle = monster.def.dropTable.find((d) => d.id === 'bronze_tackle_box');
+  // (A goblin's tackle box is a tier up from bronze since #1101.)
+  const tackle = monster.def.dropTable.find((d) => ITEMS[d.id]?.equip?.tackleBox);
   assert.ok(tackle);
   let loot = [];
   game._autoLoot = (drops) => { loot = drops; };
   monster.def = { ...monster.def, dropTable: [tackle] };
+  // A champion is made from the spawn's own stats when it has them (npc.js): give those the same table.
+  if (monster._normalMonsterBase) monster._normalMonsterBase = { ...monster._normalMonsterBase, dropTable: [tackle] };
   t.mock.method(Math, 'random', () => 0.8);
   game.rollDrops(monster);
   assert.ok(loot.some(([id]) => id === tackle.id));

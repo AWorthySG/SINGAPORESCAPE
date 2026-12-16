@@ -136,7 +136,7 @@ test('a burst of Faith changes redraws the orb at most every FAITH_DRAW_MS', () 
   globalThis.setTimeout = (cb, ms) => timers.push({ at: clock + ms, cb });
   performance.now = () => clock;
   try {
-    const ui = {};
+    const ui = { _schedulePanel: UI.prototype._schedulePanel };   // (the shared draw queue _soon hands its frame to)
     for (; clock < 3000; clock += 1000 / 60) {
       for (const t of timers.splice(0)) { if (t.at <= clock) t.cb(); else timers.push(t); }
       for (const cb of frames.splice(0)) cb();

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Game } from '../src/game/game.js';
 import { TERRAIN } from '../src/data/world.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { SMELT } from '../src/data/smithing.js';
 import { footFx } from '../src/game/footfx.js';
 import { resolveFish, resolveHunt, resolveMine, resolveWoodcut } from '../src/game/skilling.js';
 import { resolveDive } from '../src/game/diving.js';
@@ -76,7 +77,8 @@ test('work sounds play once for a successful multi-item or multi-recipe batch', 
   }
 
   game.inventory.clear();
-  game.skills.xp.smithing = xpForLevel(40);
+  // (Steel's furnace level, on the workshop scale since #1066.)
+  game.skills.xp.smithing = xpForLevel(Math.max(...SMELT.filter((r) => ['steel_bar', 'bronze_bar'].includes(r.result)).map((r) => r.level)));
   for (const [id, qty] of [['copper_ore', 3], ['tin_ore', 3], ['iron_ore', 2], ['coal', 4]]) game.inventory.add(id, qty);
   const furnace = find(game, 'furnace');
   game.player.x = game.player.tx = furnace.x + 1;

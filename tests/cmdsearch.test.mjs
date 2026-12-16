@@ -70,7 +70,7 @@ test('each kind of result does what its button says', () => {
     goToObject: spy('goToObject'), toggleAutoBattle: spy('toggleAutoBattle'), equipItem: spy('equipItem'),
     eatItem: spy('eatItem'), drinkPotion: spy('drinkPotion') });
   const ui = { game: g, openSkillGuide: spy('openSkillGuide'), showPanelView: spy('showPanelView'), openWorldMap: spy('openWorldMap'),
-    openBestiary: spy('openBestiary'), openMastery: spy('openMastery') };
+    openBestiary: spy('openBestiary'), openMastery: spy('openMastery'), revealJournalEntry: spy('revealJournalEntry') };
   const last = () => calls.at(-1);
   const pick = (q, kind) => searchCommands(g, q).find((e) => e.kind === kind);
 
@@ -89,7 +89,8 @@ test('each kind of result does what its button says', () => {
   runEntry(ui, sk, true); assert.deepEqual(last(), ['goToNearest', ['furnace', 'anvil']], 'Go: the skill guide\'s Go');
   const q = pick('last kampong', 'quest');
   runEntry(ui, q); assert.deepEqual(last(), ['questTravel', q.id]);
-  runEntry(ui, q, true); assert.deepEqual(last(), ['showPanelView', 'quests']);
+  // Journal: the Quests view, opened on this quest's own entry.
+  runEntry(ui, q, true); assert.deepEqual(last(), ['revealJournalEntry', 'quest', q.id]);
   const place = pick('kampong glam', 'place');
   runEntry(ui, place); assert.equal(last()[0], 'travelToTile');
   runEntry(ui, place, true); assert.equal(last()[0], 'openWorldMap');

@@ -7,7 +7,7 @@ import { CRAFT } from '../src/data/crafting.js';
 import { getItem } from '../src/data/items.js';
 import { getNpc } from '../src/data/npcs.js';
 import { CLASS_EQUIPMENT, CLASS_EQUIPMENT_DROP_CHANCE, classEquipmentFrom, classEquipmentFromChampion } from '../src/data/classEquipment.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { CHAMPION_GEAR_DROP_CHANCE } from '../src/data/championGear.js';
 import { PROFESSIONS } from '../src/data/professions.js';
 import { STARTER_BOSS_IDS } from '../src/data/npcs.js';
@@ -20,7 +20,7 @@ import { itemSources } from '../src/game/skillguide.js';
 import { bulkPicks } from '../src/game/salvage.js';
 import { itemArtSrc } from '../src/render/icons.js';
 
-const level = (g, skill, n) => { g.skills.xp[skill] = xpForLevel(n); };
+const level = (g, skill, n) => { g.skills.xp[skill] = skillXpForLevel(g.skills, skill, n); };
 function hero(cls) {
   const g = new Game();
   g.chooseClass(cls);

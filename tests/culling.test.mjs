@@ -5,6 +5,7 @@ import './seed.mjs';   // seeded Math.random: no test fails on an unlucky roll
 import { trainingBand } from '../src/data/trainingBands.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { FISH_CAST_TICKS } from '../src/data/fishingWaters.js';
 
 import { Game } from '../src/game/game.js';
 import { clearSave, saveGame, loadGame, snapshot } from '../src/game/save.js';
@@ -313,7 +314,8 @@ test('catch and release trains Fishing once and adds Stewardship without keeping
   assert.ok(g.catchAndRelease(spot));
   g.resolvePlayerAction();
   assert.equal(g.inventory.count('fishing_bait'), 2);
-  g.resolvePlayerAction();
+  // A cast is timed (FISH_CAST_TICKS ticks): the bait goes when it lands.
+  for (let i = 0; i < 2 * FISH_CAST_TICKS && p.action; i++) g.resolvePlayerAction();
   assert.equal(g.inventory.count('fishing_bait'), 1);
   assert.equal(g.inventory.count('feather_lure'), 1);
   assert.ok(g.skills.xp.fishing > before);

@@ -11,7 +11,7 @@ import { ITEMS, getItem, FREE_HAND_TYPES } from '../src/data/items.js';
 import { AWORTHY_RESOLVE_SHORTCUT, keyOwner, readShortcutBindings, shortcutLabel } from '../src/data/keyboard.js';
 import { getNpc } from '../src/data/npcs.js';
 import { RESOURCE_LEVEL_CAP, workshopLevel } from '../src/data/resourcelevels.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { nextJob } from '../src/game/autoprocess.js';
 import { dropChances } from '../src/game/codex.js';
 import { Game } from '../src/game/game.js';
@@ -30,7 +30,7 @@ function hero(id) {
   g.inventory.clear();
   return g;
 }
-const level = (g, skill, n) => { g.skills.xp[skill] = xpForLevel(n); };
+const level = (g, skill, n) => { g.skills.xp[skill] = skillXpForLevel(g.skills, skill, n); };
 const entry = (id) => AWORTHY_EQUIPMENT.find((gear) => gear.id === id);
 const wearArmour = (g, pieces) => {
   for (const id of pieces) g.equipment.set(getItem(id).equip.slot, id);

@@ -19,12 +19,14 @@ export function installReclaimSites({ world, foodCounters, npcs }, approaches) {
   }
   return placed;
 
-  function findRack(site, ax, ay) {
+  function findRack(site, ax, ay, deck = false) {
     const { safeReach, reach, danger } = approaches;
     reserved ||= new Set([
       world.spawnPoint, world.respawnPoint, ...world.stations, ...districtSceneryTiles(world),
       ...world.ferryLinks.flatMap(({ from, to }) => [from, to]),
       ...npcs.map((n) => ({ x: n.spawnX, y: n.spawnY })),
+      // A roomy resident (data/townResidents.js) keeps the tiles round its post clear.
+      ...npcs.filter((n) => n.def?.roomy).flatMap((n) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => ({ x: n.spawnX + dx, y: n.spawnY + dy })))),
     ].filter(Boolean).map(({ x, y }) => world.idx(x, y)));
     const anchor = world.authoredTile({ x: ax, y: ay });
     const zone = world.zoneAt(anchor.x, anchor.y);
@@ -41,7 +43,7 @@ export function installReclaimSites({ world, foodCounters, npcs }, approaches) {
       if (!world.inBounds(x, y) || world.zoneAt(x, y) !== zone || !reach[i] || danger[i] || reserved.has(i)) continue;
       if (world.isBlocked(x, y) || world.objectAt(x, y) || world.boardwalkAt(x, y) || world.gatheringNodeAtOrigin(x, y)) continue;
       const t = world.terrainAt(x, y);
-      if (t === TERRAIN.PATH || t === TERRAIN.WATER || t === TERRAIN.WOOD) continue;
+      if (t === TERRAIN.PATH || t === TERRAIN.WATER || (t === TERRAIN.WOOD && !deck)) continue;
       const tile = { x, y };
       if (placed.some((o) => distance(o, tile) < 3) || foodCounters.some((o) => distance(o, tile) < 2)) continue;
       // Prefer open paved tiles close to the anchor and a safe walk from
@@ -58,6 +60,9 @@ export function installReclaimSites({ world, foodCounters, npcs }, approaches) {
       score += neighbours * 5 + (sides < 2 ? 8 : 0);
       if (score < cost) { best = tile; cost = score; }
     }
+    // A salvage wharf with no open ground ashore (Semakau's is all monster
+    // ground on the Singapore map) stands on the dock's decking instead.
+    if (!best && !deck && site.variant === 'salvage') return findRack(site, ax, ay, true);
     return best;
   }
 }

@@ -418,7 +418,7 @@ test('For you shows current XP per action and only quotes minute rates with a pa
   assert.doesNotMatch(html, /xp\/h|hourly examples/i);
   assert.doesNotMatch(html, /up to ~/);
   g.skills.xp.mining = xpForLevel(LIFE_MAX_LEVEL);
-  assert.match(forYouHTML(g), /Mining<\/span> 30,000 <small>Max level · XP capped/);
+  assert.match(forYouHTML(g), /Mining<\/span> 30,000<\/b> <small>Max level · XP capped/);
 });
 
 test('For you counts crossing and log bonuses once and recommends repeatable brews for Herblore', () => {

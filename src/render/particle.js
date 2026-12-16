@@ -27,6 +27,7 @@ export class Particle {
     this.shape = undefined; this.art = undefined; this.rot = 0; this.spin = 0; this.sway = undefined;
     // The renderer's notes while a particle waits for the weapon to land.
     this._showAt = undefined; this._life0 = undefined; this._x0 = undefined; this._y0 = undefined; this._vy0 = undefined;
+    this.strike = null;          // a hit spark's blow, so it shows when that blow lands (game.js spawnHitSparks)
     if (!widened) {
       widened = true;
       for (const k of FRACTIONS) { this[k] = 0.5; this[k] = 0; }
@@ -41,6 +42,7 @@ export function initParticle(p, x, y, vx, vy, g, life, size, color, add, art) {
   p.size = size; p.color = color; p.add = !!add; p.art = art;
   p.shape = undefined; p.rot = 0; p.spin = 0; p.sway = undefined;
   p._showAt = p._life0 = p._x0 = p._y0 = p._vy0 = undefined;
+  p.strike = null;
   return p;
 }
 

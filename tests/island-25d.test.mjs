@@ -292,8 +292,10 @@ test('the depth overlay clears its previous frame and lets the ground mesh show 
   });
   const view = new DepthView();
   view.ok = true;
-  view.buf = { width: 0, height: 0 };
-  view.g = context;
+  // Since #1168 each frame paints into one of the layer's own canvases (full
+  // or capped), so both slots get the recording context.
+  view._full = { buf: { width: 0, height: 0 }, g: context };
+  view._capped = { buf: { width: 0, height: 0 }, g: context };
   const projection = makeProjection(DEPTH_TILT, 800, 600);
 
   view.begin(projection, 1, '#16241a');

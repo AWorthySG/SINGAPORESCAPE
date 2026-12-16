@@ -785,11 +785,11 @@ function paintAmmo(ctx, from, tip, alpha, long = false) {
     // Keep a fine light shaft readable against both foliage and the sleeves.
     ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(length - 2, 0);
-    ctx.strokeStyle = '#382636'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = '#2d2a4a'; ctx.lineWidth = 2; ctx.stroke();
     ctx.strokeStyle = '#ffdb92'; ctx.lineWidth = .9; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(length, 0); ctx.lineTo(length - 4.6, -2);
     ctx.lineTo(length - 3.6, 0); ctx.lineTo(length - 4.6, 2); ctx.closePath();
-    ctx.strokeStyle = '#34263c'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = '#2b2847'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#fff6d8'; ctx.fill();
     ctx.fillStyle = '#f06b43';
     for (const side of [-1, 1]) {
@@ -838,7 +838,7 @@ export function drawHeldCue(ctx, id, hx, hy, motion, releasing = false) {
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(...top); ctx.lineTo(...nock); ctx.lineTo(...bottom);
-    if (!motion.quiet) { ctx.strokeStyle = '#352b23'; ctx.lineWidth = 1.6; ctx.stroke(); }
+    if (!motion.quiet) { ctx.strokeStyle = '#22304A'; ctx.lineWidth = 1.6; ctx.stroke(); }
     ctx.strokeStyle = '#f6e8c5'; ctx.lineWidth = .8; ctx.stroke();
     ctx.restore();
     paintAmmo(ctx, nock, bowTip(type, nock, [dx, dy]), loaded, type === 'longbow');

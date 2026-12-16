@@ -19,7 +19,10 @@ import { QUALITY, QUALITY_ORDER } from '../src/game/loot.js';
 import { MAX_RANK, MASTERY_RANKS, enchantPool, enchantValue } from '../src/game/mastery.js';
 import { MAX_REFINE } from '../src/game/refine.js';
 import { pickGain } from '../src/game/bestpick.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
+import { WILDLIFE_BOSSES } from '../src/data/wildlife.js';
+import { MONSOON_BOSSES } from '../src/data/monsoonHunts.js';
+import { PARADE_BOSSES } from '../src/data/paradeHunts.js';
 
 import { BALANCE } from './balance-gate.mjs';
 const FIGHT = ['attack', 'strength', 'ranged', 'magic', 'magicStr', 'dance'];
@@ -37,7 +40,10 @@ test('every class has a signature weapon stronger than its eternal weapon', () =
 });
 
 test('ascended weapons: only for classes without one, from bosses of the eternal tier, each boss its own first', () => {
-  const served = new Set(SIG_BOSSES.filter((b) => b[1] >= ASCENDED_LEVEL).map(([id]) => SIGNATURE_CLASS[id]));
+  // Hunts added after the deal (#1143 on) bring designs of their own on top
+  // (the Moonvine Empress's priest weapon at 430): the deal counts the rest.
+  const later = new Set([...WILDLIFE_BOSSES.filter((b) => b.expansion), ...MONSOON_BOSSES, ...PARADE_BOSSES].map((b) => b.id));
+  const served = new Set(SIG_BOSSES.filter((b) => b[1] >= ASCENDED_LEVEL && !later.has(b[0])).map(([id]) => SIGNATURE_CLASS[id]));
   // Classes added after the deal (LATE_SIGS) bring exactly one ascended weapon each.
   const lateAsc = LATE_SIGS.filter((a) => ITEMS[a.id].signature.ascended);
   assert.equal(new Set(lateAsc.map((a) => a.classId)).size, lateAsc.length, 'one ascended weapon per late class');
@@ -165,7 +171,7 @@ test('Equip best swaps a Mythic eternal weapon for a plain top signature one, an
     clearSave();
     const g = new Game(); g.start(); g.chooseClass(cls);
     g.ui = new Proxy({}, { get: () => () => {} });
-    for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = xpForLevel(300);
+    for (const s of Object.keys(g.skills.xp)) g.skills.xp[s] = skillXpForLevel(g.skills, s, 300);
     for (const s of EQUIP_SLOTS) g.equipment.clearSlot(s);
     g.inventory.clear();
     const c = CLASSES.find((x) => x.id === cls), et = eternalFor(c.weapon)[0].id, sig = topSigsOf(cls)[0].id;

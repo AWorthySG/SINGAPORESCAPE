@@ -394,6 +394,7 @@
 [data-bag-type="ammo"] { --bag-item-tint: #f0d2a5; --bag-item-border: #b49259; }
 [data-bag-type="currency"] { --bag-item-tint: #ffeb9f; --bag-item-border: #baa052; }
 [data-bag-type="material"] { --bag-item-tint: #e9dcc6; --bag-item-border: #aa987e; }
+[data-bag-type="tackle"] { --bag-item-tint: #ace6ee; --bag-item-border: #508ba0; }
 
 .bag-item-type {
   display: inline-block;

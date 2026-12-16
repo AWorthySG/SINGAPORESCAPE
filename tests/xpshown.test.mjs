@@ -106,7 +106,8 @@ test('a lucky find names the XP it really adds (the rates, rested XP and the str
   const m = line?.match(/ and ([\d,]+) bonus Woodcutting XP\.$/);
   assert.ok(m, line);
   assert.equal(num(m[1]), Math.round(gained), 'the number is the XP added');
-  assert.ok(banners.some((h) => h.includes(`and ${m[1]} bonus Woodcutting XP`)), 'and the banner says the same');
+  // (Since life-skill hauls are logged in the chat, #1086, that line is the one announcement.)
+  assert.equal(banners.filter((h) => h.includes('Lucky find')).length, 0, 'no second banner repeats it');
   const listed = Math.round(nodeXp(tree.def, 150) * 5);
   assert.ok(num(m[1]) > listed * XP_RATE * LIFE_XP_BOOST, `far more than the listed ${listed}`);
 });

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { OBJECTS } from '../src/data/objects.js';
 import { gatherAccess } from '../src/game/gatheraccess.js';
 import { bestTool } from '../src/game/tools.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 
 function fixture(levels = {}) {
   const state = { worn: null, placed: null, blocked: new Set() };
@@ -17,8 +18,8 @@ function fixture(levels = {}) {
 }
 
 test('gather access checks levels and carried or wielded tools the player can use', () => {
-  const { game, state, access } = fixture({ woodcutting: 15 });
-  assert.equal(access()(OBJECTS.yew_tree)?.level, 60);
+  const { game, state, access } = fixture({ woodcutting: resourceLevel(15) });   // the oak's level
+  assert.equal(access()(OBJECTS.yew_tree)?.level, resourceLevel(60));
   assert.equal(access()(OBJECTS.oak)?.tool, 'axe');
   game.inventory.slots.push({ id: 'starmetal_axe', qty: 1 });
   assert.match(access()(OBJECTS.oak)?.message, /to use your starmetal axe/);
@@ -65,5 +66,5 @@ test('gather access distinguishes a renewing, full-output or removed gathering s
   state.placed = null;
   assert.equal(access()(patch, { ignoreDepleted: true })?.code, 'unavailable');
   assert.equal(access()(OBJECTS.stall_food), null);
-  assert.equal(access()(OBJECTS.stall_market)?.level, 12);
+  assert.equal(access()(OBJECTS.stall_market)?.level, resourceLevel(12));
 });

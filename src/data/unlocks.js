@@ -1,4 +1,4 @@
-import { resourceLevel } from './resourcelevels.js';
+import { resourceLevel, workshopLevel } from './resourcelevels.js';
 
 // Skill perks keep their original milestones. Recipe announcements follow
 // the level at which the player can actually make each product.
@@ -253,8 +253,12 @@ export const SKILL_UNLOCKS = {
     { level: 99, name: 'Master thief', desc: '+10% stalls left stocked and +10% double loot', fx: { keep: 0.10, double: 0.10 } },
   ],
 };
-for (const ladder of Object.values(SKILL_UNLOCKS)) {
-  for (const rung of ladder) if (rung.recipe) rung.level = resourceLevel(rung.level);
+// The anvil and the crafting table follow the workshop scale (#1067), so a
+// rung naming their recipe opens with it, not on the gathering scale.
+export const WORKSHOP_UNLOCK_SKILLS = new Set(['smithing', 'crafting']);
+for (const [skill, ladder] of Object.entries(SKILL_UNLOCKS)) {
+  const level = WORKSHOP_UNLOCK_SKILLS.has(skill) ? workshopLevel : resourceLevel;
+  for (const rung of ladder) if (rung.recipe) rung.level = level(rung.level);
   ladder.sort((a, b) => a.level - b.level);
 }
 export const UNLOCK_SKILLS = Object.keys(SKILL_UNLOCKS);

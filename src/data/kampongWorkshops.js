@@ -21,6 +21,7 @@ export const KAMPONG_WORKSHOPS = {
     [51, 69, 57, 79], // Apothecary, fletching benches and lumber forecourt
     [59, 65, 67, 77], // South gate, the cross street and both banks of the fishing pond
     [68, 67, 72, 77], // Forge and enchanting court
+    [56, 59, 60, 61], // The hen run's south court (kampongkeeping.js)
   ],
   stations: {
     furnace: [68, 72],

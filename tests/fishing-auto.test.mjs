@@ -7,7 +7,7 @@ import { Gathering, makeContracts, nodeXp } from '../src/game/gathering.js';
 import { bestWorkable, nearUnlock } from '../src/game/whatnext.js';
 import { lifeAutoPlan, lifeShortcutPlan, startLifeAuto } from '../src/game/quickbar.js';
 import { OBJECTS } from '../src/data/objects.js';
-import { fishingPool, selectCatches, siteLevel, TACKLE, WATER_SITES, weightedFishXp } from '../src/data/fishingWaters.js';
+import { FISH_CAST_TICKS, fishingPool, selectCatches, siteLevel, TACKLE, WATER_SITES, weightedFishXp } from '../src/data/fishingWaters.js';
 import { xpForLevel } from '../src/data/xp.js';
 
 function angler() {
@@ -22,7 +22,8 @@ test('Egi skips a saved pond, waits for its actual unlock and targets only squid
   const g = angler(), pond = OBJECTS.kampong_pond, sea = OBJECTS.sentosa_coast;
   const picks = ['kampong_pond', 'sentosa_coast'];
   g.toggleGatherPick(picks);
-  g.setFishingTackle('egi');
+  g.inventory.add('egi_jig', 1);   // tackle is a bag item
+  assert.ok(g.setFishingTackle('egi'));
   const level = siteLevel(sea, 'egi');
   g.skills.xp.fishing = xpForLevel(level - 1);
   assert.equal(nearUnlock(g, 'fishing').src.level, level);
@@ -54,7 +55,9 @@ test('Auto pauses on the last bait, keeps its picks and resumes when restocked',
   g.player.x = g.player.tx = bank.x;
   g.player.y = g.player.ty = bank.y;
   assert.ok(startLifeAuto(g, 'fishing'));
-  for (let i = 0; i < 3; i++) g.resolvePlayerAction();
+  // Casts are timed (FISH_CAST_TICKS ticks): play until the last worm is
+  // spent and the next cast finds none.
+  for (let i = 0; i < 4 * FISH_CAST_TICKS && (g.inventory.count(id) || g.player.action); i++) g.resolvePlayerAction();
   assert.equal(g.inventory.count(id), 0);
   assert.equal(g.autoGatherPause().code, 'tackle');
   assert.match(g.autoGatherStatus(), /Out of marine worm/i);

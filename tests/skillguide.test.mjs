@@ -21,6 +21,7 @@ import { encounterSignatureDrops } from '../src/data/fieldEncounters.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
 import { CHAMPION_GEAR, CHAMPION_GEAR_DROP_CHANCE, championGearFor } from '../src/data/championGear.js';
 import { classGearFor, equivalentArmour, equivalentWeapon } from '../src/data/classes.js';
+import { lootTier } from '../src/data/combatDrops.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { WATER_SITES, fishingPool } from '../src/data/fishingWaters.js';
 import { createTerrainSearch } from '../src/ui/terrainmap.js';
@@ -79,24 +80,30 @@ test('every recipe in the game appears under its skill, with its level and input
 });
 
 test('recipe tools use the registered item IDs and appear only for skills whose recipes need them', () => {
+  // Crafting's fishing tackle (#1086) cuts bait with a knife and a lobster pot.
   const tools = {
-    archaeology: { id: 'soft_brush', tag: 'brush' },
-    beekeeping: { id: 'bee_smoker', tag: 'smoker' },
-    crafting: { id: 'chisel', tag: 'chisel' },
-    construction: { id: 'hammer', tag: 'hammer' },
-    smithing: { id: 'hammer', tag: 'hammer' },
-    firemaking: { id: 'tinderbox', tag: 'tinderbox' },
-    fletching: { id: 'knife', tag: 'knife' },
-    wau: { id: 'knife', tag: 'knife' },
+    archaeology: { brush: 'soft_brush' },
+    beekeeping: { smoker: 'bee_smoker' },
+    crafting: { chisel: 'chisel', lobster_pot: 'lobster_pot', knife: 'knife' },
+    construction: { hammer: 'hammer' },
+    smithing: { hammer: 'hammer' },
+    firemaking: { tinderbox: 'tinderbox' },
+    fletching: { knife: 'knife' },
+    wau: { knife: 'knife' },
   };
-  for (const skill of GUIDE_SKILLS) assert.deepEqual(recipeToolsFor(skill), tools[skill] ? [tools[skill]] : [], skill);
+  for (const skill of GUIDE_SKILLS) {
+    const want = tools[skill] || {}, got = recipeToolsFor(skill);
+    // Every item of each tag the skill's recipes need (a tiered tool's every tier), and nothing else.
+    assert.deepEqual(got, Object.entries(ITEMS).filter(([, it]) => Object.hasOwn(want, it.tool)).map(([id, it]) => ({ id, tag: it.tool })), skill);
+    for (const [tag, id] of Object.entries(want)) assert.ok(got.some((t) => t.id === id && t.tag === tag), `${skill}: ${id}`);
+  }
 });
 
 test('tool details show the skill actually using each tool and the correct level or role', () => {
   const skills = {
     axe: 'Woodcutting', pickaxe: 'Mining', net: 'Fishing', rod: 'Fishing', harpoon: 'Fishing', lobster_pot: 'Fishing',
     snare: 'Hunter', divegear: 'Diving', trowel: 'Archaeology', brush: 'Archaeology', smoker: 'Beekeeping',
-    hammer: 'Smithing and Construction', chisel: 'Crafting', knife: 'Fletching and Wau Kite-making', tinderbox: 'Firemaking',
+    hammer: 'Smithing and Construction', chisel: 'Crafting', knife: 'Crafting and Fletching and Wau Kite-making', tinderbox: 'Firemaking',
   };
   for (const [id, item] of Object.entries(ITEMS)) {
     if (!item.tool) continue;
@@ -200,7 +207,7 @@ test('an item entry: sources, uses one step further, and the "nothing" note', ()
   const junk = Object.keys(ITEMS).find((id) => itemEntry(id).noUse);
   assert.ok(junk, 'some item has no use');
   const g = newGame();
-  assert.match(itemPageHTML(g, junk), /Used in: nothing \(sell it or offer it at the shrine\)/);
+  assert.match(itemPageHTML(g, junk), /Sell it or offer it at the A-Worthy Monument\./);
 });
 
 test('signature and champion gear keeps its true source in guides and the Collection Log', () => {
@@ -261,8 +268,10 @@ test('signature and champion gear keeps its true source in guides and the Collec
 test('the item guide names bosses that can roll gear for your class', () => {
   const boss = getNpc('boar_king');
   const rolls = [0, 0.9];   // choose a weapon and the Monk's primary type
-  const id = classGearFor('monk', boss.level, () => rolls.shift());
-  assert.equal(id, 'celestial_knuckles');
+  // Bosses roll class gear at their loot tier, not their raw level (#1114): the
+  // game and the guide both go through lootTier(level, true).
+  const id = classGearFor('monk', lootTier(boss.level, true), () => rolls.shift());
+  assert.equal(id, 'dragon_knuckles');
   const { sources } = itemEntry(id);
   const source = sources.find((s) => s.npcId === 'boar_king');
   assert.equal(source.kind, 'matchedGear');
@@ -278,13 +287,17 @@ test('the guide shows ordinary monster conversions between boss levels', () => {
   const id = 'dragon_knuckles';
   assert.deepEqual(itemSources(id), [], 'keeps the discovery checklist based on its existing sources');
   const { sources } = itemEntry(id);
-  assert.ok(!sources.some((s) => s.npcId === 'boar_king'));
+  // Since #1114 the Boar King rolls these too; ordinary monsters still convert
+  // other weapons into them, at a loot tier between this piece and the next.
+  assert.ok(sources.some((s) => s.npcId === 'boar_king' && !s.convertedFrom));
   const source = sources.find((s) => s.convertedFrom && !getNpc(s.npcId).boss);
-  assert.ok(source && source.level >= wearLevel(id) && source.level < wearLevel('obsidian_knuckles'));
+  const tier = source && lootTier(source.level);
+  assert.ok(source && tier >= wearLevel(id) && tier < wearLevel('obsidian_knuckles'));
   assert.deepEqual(source.classIds, ['monk']);
   assert.ok(getNpc(source.npcId).dropTable.some((d) => d.id === source.convertedFrom));
   assert.equal(equivalentWeapon(source.convertedFrom, 'knuckles'), id);
-  assert.match(itemPageHTML({ jobClass: 'monk' }, id), /for your class · converts from/);
+  // (The bosses come first, so the conversions sit behind "Show all".)
+  assert.match(itemPageHTML({ jobClass: 'monk' }, id, { allMatchedGear: true }), /for your class · converts from/);
 });
 
 test('the item guide identifies named quests and armour conversions as gear sources', () => {
@@ -301,7 +314,8 @@ test('the item guide identifies named quests and armour conversions as gear sour
   const converted = itemEntry('rune_hide_vambraces').sources.find((s) => s.convertedFrom === 'rune_gauntlets');
   assert.equal(converted.kind, 'matchedGear');
   assert.ok(converted.classIds.includes('archer'));
-  assert.ok(converted.level >= wearLevel('rune_gauntlets') && converted.level < wearLevel('dragon_gauntlets'));
+  const convertedTier = lootTier(converted.level);   // monster levels to the gear ladder (#1114)
+  assert.ok(convertedTier >= wearLevel('rune_gauntlets') && convertedTier < wearLevel('dragon_gauntlets'));
   assert.ok(getNpc(converted.npcId).dropTable.some((d) => d.id === converted.convertedFrom));
   assert.equal(equivalentArmour(converted.convertedFrom, 'hide'), 'rune_hide_vambraces');
   assert.match(itemPageHTML({ jobClass: 'archer' }, 'rune_hide_vambraces'), /converts from Rune gauntlets/);
@@ -585,6 +599,7 @@ test('one Auto pick per water, all catches searchable, species-specific map and 
   assert.match(itemWhere(fish, g), /Egi/);
   assert.notEqual(nearestSource(g, fish)?.kind, 'node');
   assert.ok(find(query).some((row) => row.unavailable && row.blocked.includes('Egi')));
+  g.inventory.add('egi_jig', 1);   // tackle is a bag item
   g.fishingTackle = 'egi';
   assert.equal(skillListHTML(g, 'fishing', { search: query, filter: 'now' }).total, 3);
   assert.match(itemPageHTML(g, fish), /100%/);

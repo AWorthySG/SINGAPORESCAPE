@@ -8,7 +8,10 @@ import { UI } from '../src/ui/ui.js';
 import { drawDangerMark, drawSafeZone } from '../src/render/bossmechfx.js';
 
 test('every mapped district has its own palette and its guide artwork is shipped', () => {
-  const names = geographicWorld(buildWorld()).zones.filter((zone) => !zone.instance).map((zone) => zone.name);
+  // The Endless Gate's arena is added at run time (waves.js) as an instance,
+  // and has its own palette and landmark too (#1007).
+  const names = geographicWorld(buildWorld()).zones.filter((zone) => !zone.instance).map((zone) => zone.name)
+    .concat('The Endless Gate');
   assert.deepEqual(Object.keys(DISTRICT_VISUALS).sort(), names.sort());
   const papers = new Set();
   for (const name of names) {

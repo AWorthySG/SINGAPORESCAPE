@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { Game, GATHER_SPEED } from '../src/game/game.js';
 import { clearSave, saveGame, loadGame } from '../src/game/save.js';
 import { ITEMS } from '../src/data/items.js';
+import { OBJECTS } from '../src/data/objects.js';
 import { SMELT, SMITH } from '../src/data/smithing.js';
 import { resourceLevel, resourceTier, workshopLevel } from '../src/data/resourcelevels.js';
 import { FLETCH } from '../src/data/trades.js';
@@ -227,9 +228,18 @@ test('the skill guide lists each skill\'s tools, ticking the one in use', async 
 
 test('upgraded nets and lobster pots are picked independently and catch their fish', () => {
   const g = newGame();
-  only(g, 'rune_net', 'steel_net', 'mithril_lobster_pot', 'iron_lobster_pot');
-  const netSpot = g.world.objects.find(o => o.objId === 'salmon_spot');
-  const cageSpot = g.world.objects.find(o => o.objId === 'fishing_cage');
+  only(g, 'rune_net', 'steel_net', 'mithril_lobster_pot', 'iron_lobster_pot', 'soft_grub_lure');
+  // The live waters are all rod-and-tackle since #1083. The old single-catch
+  // net and pot spots are kept as templates (fishingWaters.js selectCatches):
+  // fish one where the world would stand it.
+  const spot = (id) => {
+    const near = g.world.objects.find((o) => o.def.type === 'fishing');
+    return { objId: id, def: OBJECTS[id], x: near.x, y: near.y };
+  };
+  const netSpot = spot('salmon_spot');
+  const cageSpot = spot('fishing_cage');
+  assert.equal(netSpot.def.tool, 'net');
+  assert.equal(cageSpot.def.tool, 'lobster_pot');
   setLevel(g, 'fishing', resourceLevel(40));
   assert.equal(bestTool(g, 'net'), 'steel_net');
   assert.equal(bestTool(g, 'lobster_pot'), 'iron_lobster_pot');

@@ -40,7 +40,9 @@ test('a floating stick recentres on a second thumb and stops if the active touch
   });
 
   pad.fire('pointerdown', pointer(1, 68, 732));
-  assert.deepEqual(vector, [0, 0]);
+  // A fresh touch starts still; an unchanged stick sends nothing new (#1093).
+  assert.deepEqual([move.stick.x, move.stick.y], [0, 0]);
+  assert.equal(vector, undefined);
   fakeWindow.fire('pointermove', pointer(1, 114, 732));
   assert.deepEqual(vector, [1, 0]);
   pad.fire('pointerdown', pointer(2, 110, 720, false));

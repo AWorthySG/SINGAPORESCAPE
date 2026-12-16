@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AWORTHY_WEAR_LEVEL } from '../src/data/aworthyEquipment.js';
 import { fieldGearId } from '../src/data/fieldMaterials.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { Game } from '../src/game/game.js';
 import { captureLoadout, inspectLoadout } from '../src/game/loadouts.js';
 import { loadGame, saveGame } from '../src/game/save.js';
@@ -14,8 +14,8 @@ function rogue(level) {
   const g = new Game({ wildTrees: false });
   g.start();
   g.chooseClass('rogue');
-  g.skills.xp.attack = g.skills.xp.strength = xpForLevel(level);
-  g.skills.xp.defence = xpForLevel(AWORTHY_WEAR_LEVEL);
+  g.skills.xp.attack = g.skills.xp.strength = skillXpForLevel(g.skills, 'attack', level);
+  g.skills.xp.defence = skillXpForLevel(g.skills, 'defence', AWORTHY_WEAR_LEVEL);
   g.equipment.set('cape', 'aworthy_cape', 'epic');
   return g;
 }

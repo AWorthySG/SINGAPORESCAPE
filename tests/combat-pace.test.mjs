@@ -10,7 +10,7 @@ import { freshGame } from '../tools/balance/common.mjs';
 import { combatLevelXpMult, COMBAT_LEVEL_XP } from '../src/game/combat.js';
 import { NPC } from '../src/game/npc.js';
 import { getNpc, ALL_MONSTER_IDS } from '../src/data/npcs.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { DAY_CYCLE_MS } from '../src/config.js';
 
 const FIGHT_SKILL = { corsair: 'attack', archer: 'ranged', wizard: 'magic' };
@@ -21,7 +21,7 @@ const monsterNear = (L) => MONS.reduce((a, b) => (Math.abs(b.level - L) < Math.a
 /** XP into the class's fighting skill (and Defence) for one kill of `def` at fighting level L, by day, no streak. */
 function killGain(g, cls, L, def) {
   const sk = FIGHT_SKILL[cls];
-  g.skills.xp[sk] = xpForLevel(L);
+  g.skills.xp[sk] = skillXpForLevel(g.skills, sk, L);
   if (sk === 'attack' && 'strength' in g.skills.xp) g.skills.xp.strength = g.skills.xp.attack;
   g.playMs = DAY_CYCLE_MS / 2;   // high noon: no night bonus
   g.killStreak = 0; g._lastKillTick = -1e9;
@@ -35,7 +35,8 @@ function killGain(g, cls, L, def) {
 function killsBetween(cls, from, to) {
   const g = freshGame(cls);
   let kills = 0;
-  for (let L = from; L < to; L++) kills += (xpForLevel(L + 1) - xpForLevel(L)) / killGain(g, cls, L, monsterNear(L)).skill;
+  const sk = FIGHT_SKILL[cls], at = (L) => skillXpForLevel(g.skills, sk, L);   // the combat curve (#1134)
+  for (let L = from; L < to; L++) kills += (at(L + 1) - at(L)) / killGain(g, cls, L, monsterNear(L)).skill;
   return kills;
 }
 

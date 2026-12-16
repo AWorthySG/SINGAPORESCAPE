@@ -7,6 +7,7 @@ import { buildWorld, TERRAIN } from '../src/data/world.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { fishingWaterAt } from '../src/data/fishspots.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { jobKey, nextJob } from '../src/game/autoprocess.js';
 import { Game } from '../src/game/game.js';
 import { EDGE } from '../src/game/relief.js';
@@ -86,7 +87,7 @@ for (const layout of ['legacy', 'singapore']) {
 
 test('Fletching uses each available wood for shafts and earns XP for both runs', () => {
   const game = new Game({ layout: 'legacy' });
-  game.skills.xp.fletching = xpForLevel(70);
+  game.skills.xp.fletching = xpForLevel(resourceLevel(70));   // (tier 70 on the life skill scale)
   for (const id of ['knife', 'nyatoh_logs', 'simpoh_logs']) game.inventory.add(id, 1);
   const before = game.skills.xp.fletching;
   const first = nextJob(game, 'fletching');

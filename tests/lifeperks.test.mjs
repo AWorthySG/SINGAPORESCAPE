@@ -40,6 +40,8 @@ test('life perks: every combat coefficient gains 20% before rounding', () => {
     tinkering: 8.4, wau: 6.3, songbirds: 8.4, sailing: 8.4, photography: 8.4,
     textile_arts: 4.2, music: 8.4, foraging: 6.3, pottery: 4.2, tea_blending: 3.2,
     papermaking: 4.2, kopi_brewing: 4.2, kueh_making: 6.3,
+    // (Freeganism and Parenting came after the 20%, at these with it added.)
+    freeganism: 3.2, parenting: 3.2,
   };
   assert.deepEqual(new Set(LIFE_PERK_SKILLS), new Set(Object.keys(previous)));
   for (const [skill, base] of Object.entries(previous)) {
@@ -102,9 +104,9 @@ test('life perks: the increased combat bonuses stack on top of gear', () => {
   assert.equal(gain('critDmg'), 113.4, 'Mining and Archaeology: crit damage');
   assert.equal(gain('pierce'), 44.2, 'Smithing, Sailing, Tinkering and Pottery: armour pierce');
   assert.equal(gain('crit'), 44.2, 'Crafting, Photography, Beekeeping and Papermaking: crit chance');
-  assert.equal(gain('magPct'), 44.2, 'Firemaking: Magic bonus, and Fishing and Diving: damage for every style');
-  assert.equal(gain('atkPct'), 44.2, 'Woodcutting: Physical bonus, and Fishing and Diving: damage for every style');
-  assert.equal(gain('lifesteal'), 18.9, 'Herblore, Textile Arts and Tea Blending: lifesteal');
+  assert.equal(gain('magPct'), 48, 'Firemaking: Magic bonus, and Fishing, Diving and Parenting: damage for every style');
+  assert.equal(gain('atkPct'), 48, 'Woodcutting: Physical bonus, and Fishing, Diving and Parenting: damage for every style');
+  assert.equal(gain('lifesteal'), 22.7, 'Herblore, Textile Arts, Tea Blending and Freeganism: lifesteal');
   assert.equal(gain('haste'), 49.2, 'Fletching, Hawkering, Music and Kopi Brewing: attack speed');
   assert.equal(gain('bossDmg'), 37.8, 'Hunter and Enchanting: boss and champion damage');
   assert.equal(gain('mobDmg'), 69.5, 'Cooking, Construction, Songbird Keeping, Foraging and Kueh Making: normal monster damage');

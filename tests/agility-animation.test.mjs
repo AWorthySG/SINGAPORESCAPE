@@ -10,6 +10,9 @@ import { HERO_CLIPS, actionClipId, heroAnimFrame, sampleHeroClip } from '../src/
 const courseStarts = ['agility_course', 'agility_balance', 'supertree_skyway_stairs', 'container_yard_run_stack',
   'canopy_course_rope_bridge', 'cloud_steps_ledge', 'wraith_run_gravestones', 'rift_leap_chasm'];
 const obstacles = Object.keys(OBJECTS).filter((id) => OBJECTS[id].type === 'agility');
+// Course levels are spread across the life-skill range (resourcelevels.js),
+// so read them from the data rather than assuming the old 1-300 scale.
+const topCourse = Math.max(...obstacles.map((id) => OBJECTS[id].level || 1));
 
 function newGame(level) {
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -56,7 +59,7 @@ test('all Agility obstacles select an explicit one-shot pose that fits the tick'
 });
 
 test('interacting with each course animates every crossing and leaves the next walk running', () => {
-  const game = newGame(400);
+  const game = newGame(topCourse);
   let now = 1000, events = [];
   const all = new Set();
   game.bus.on('skillpose', (e) => { if (e.agility) events.push(e); });
@@ -96,7 +99,7 @@ test('a denied obstacle plays no crossing and walking away cancels an active pos
   assert.equal(heroAnimFrame(game, now).id, 'idle');
   game.update(TICK_MS);
   assert.equal(heroAnimFrame(game, (now += TICK_MS)).id, 'idle');
-  game.skills.xp.agility = xpForLevel(130);
+  game.skills.xp.agility = xpForLevel(OBJECTS.container_yard_run_chute.level);
   game.defaultObjectAction(chute);
   game.update(TICK_MS);
   assert.equal(heroAnimFrame(game, (now += TICK_MS)).id, 'agility_slide');

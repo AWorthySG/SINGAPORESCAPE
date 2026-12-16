@@ -37,9 +37,11 @@ function postSearch(game, region, occupied, posts) {
   const monuments = game.townMonuments || [];
   const open = (x, y) => world.inBounds(x, y) && !world.isBlocked(x, y)
     && !world.objectAt(x, y) && !occupied.has(world.idx(x, y));
-  const clear = (x, y) => {
+  const clear = (x, y, roomy) => {
     if (!open(x, y) || world.zoneAt(x, y)?.name !== region) return false;
     if (!town) return true;
+    // A roomy contact (data/townResidents.js) can be walked up to from every side.
+    if (roomy && !SIDES.concat([[1, 1], [1, -1], [-1, 1], [-1, -1]]).every(([dx, dy]) => open(x + dx, y + dy))) return false;
     if (posts.some((p) => chebyshev(p.x, p.y, x, y) < POST_ROOM)
       || arrivals.some((p) => p.x === x && p.y === y)
       || monuments.some((o) => chebyshev(o.x, o.y, x, y) <= 2)) return false;
@@ -49,10 +51,10 @@ function postSearch(game, region, occupied, posts) {
     const covers = (o) => hidesPoint(o, px, py);
     return !world.landmarks.some(covers) && !world.objectsIn(x - 2, y, x + 2, y + 10).some(covers);
   };
-  return (origin) => {
+  return (origin, roomy = false) => {
     for (const offset of offsets) {
       const site = { x: origin.x + offset.x, y: origin.y + offset.y };
-      if (!clear(site.x, site.y)) continue;
+      if (!clear(site.x, site.y, roomy)) continue;
       if (!town || (!offset.x && !offset.y) || world.isBlocked(origin.x, origin.y)) return site;
       const path = findPath(game.pathCfg(), origin, site, { maxNodes: 800 });
       if (path.length && path.length <= POST_SEARCH * 2) return site;
@@ -80,7 +82,7 @@ export function spaceTownResidents(game) {
       const old = postOf(n), key = world.idx(old.x, old.y);
       const other = occupied.get(key) - 1;
       if (other) occupied.set(key, other); else occupied.delete(key);
-      const site = find(old) || old;
+      const site = find(old, !!n.def?.roomy) || old;
       reserve(world.idx(site.x, site.y));
       posts.push(site);
       if (site.x === old.x && site.y === old.y) continue;

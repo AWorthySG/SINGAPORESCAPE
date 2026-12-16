@@ -49,8 +49,8 @@ test('market day uses three existing activity completions and keeps the fourth f
 
 test('finished tunes and sets appear as playable pieces at home', () => {
   const game = fresh({ tunes: ['kopi', 'market'], performed: ['kopi'], practice: { music: ['project:hawker-set'] } });
-  game.home = { owned: true, whyNot: () => null };
-  const body = {};
+  game.home = { owned: true, whyNot: () => null, previewPortal() {} };   // (no portal is warmed for a song)
+  const body = { querySelectorAll: () => [] };   // (the Music tab has no portal buttons to warm)
   const ui = { game, modal: {}, openModal: (_, render) => render(body) };
   openHome(ui, 'music');
   assert.match(body.innerHTML, /data-song="tune:kopi:standard"/);

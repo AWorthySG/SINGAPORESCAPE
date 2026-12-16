@@ -279,6 +279,8 @@ export function placeLandmarks(ctx) {
       for (; left && i < spots.length; i++) {
         const [x, y] = at(spots[i]);
         if (propKeptClear(x, y)) continue;
+        // Street props stay off the plaza too, as the landmarks do (keepOut).
+        if (plan.keepOut && x >= plan.keepOut[0] && x <= plan.keepOut[2] && y >= plan.keepOut[1] && y <= plan.keepOut[3]) continue;
         if (!propFits(objId, x, y, where)) continue;
         const prop = take(objId, x, y, [[x, y]]);
         if (plan.propKeepOut) prop.wasWalkable = true;

@@ -102,7 +102,8 @@ test('the Codex, the battle bar, the hover details and the compendium show the a
   const id = ofType('plated')[0], bt = BOSS_TYPES.plated;
   // The Codex shows it even before the first kill (like the boss's mechanic).
   assert.equal(codexEntry(g, id).armourType.name, bt.name);
-  assert.ok(codexEntryHTML(g, id).includes(`Armour type: ${bt.icon} ${bt.name}`));
+  // (The Codex draws the type's painted icon where the emoji was, #999.)
+  assert.match(codexEntryHTML(g, id), new RegExp(`Armour type: <img [^>]*> ${bt.name}</h4>`));
   assert.ok(codexEntryHTML(g, id).includes(bt.hint));
   assert.equal(codexEntry(g, 'goblin').armourType, undefined, 'ordinary monsters have no armour type');
   const boss = g.spawnNpc(id, g.player.x + 3, g.player.y, { wander: 0 });

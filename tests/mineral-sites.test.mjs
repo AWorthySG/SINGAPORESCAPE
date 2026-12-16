@@ -5,6 +5,7 @@ import { conRecipes } from '../src/data/construction.js';
 import { CRAFT } from '../src/data/crafting.js';
 import { TERRAIN } from '../src/data/world.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { craftingRecipeKey, readCraftingProject } from '../src/game/craftingtracker.js';
 import { Game } from '../src/game/game.js';
 import { readResumeTask } from '../src/game/resumetask.js';
@@ -14,7 +15,7 @@ import { gatheringTrip } from '../src/game/whatnext.js';
 const SOURCES = [
   { id: 'laterite_rock', item: 'laterite', area: 'Bukit Timah', level: 24 },
   { id: 'quartz_rock', item: 'quartz', area: 'Pulau Ubin', level: 36 },
-];
+].map((s) => ({ ...s, level: resourceLevel(s.level) }));   // (tiers on the 30,000-level life skill scale)
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const blockedGround = new Set([TERRAIN.WATER, TERRAIN.PATH, TERRAIN.WOOD]);
 const boot = () => {

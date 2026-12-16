@@ -11,6 +11,7 @@ import { SLAYER_TASKS } from '../src/data/slayer.js';
 import { FLETCH, POTIONS } from '../src/data/trades.js';
 import { WILDLIFE } from '../src/data/wildlife.js';
 import { Game } from '../src/game/game.js';
+import { minimumDropLevel } from '../src/data/dropEquipment.js';
 import { COOKING } from '../src/game/skilling.js';
 
 test('regional gathering and hunts provide the materials for their production recipes', () => {
@@ -21,9 +22,15 @@ test('regional gathering and hunts provide the materials for their production re
     'Changi Coast': ['brine_clay_seam', 'changi_squid_run', 'changi_purslane_bank', 'pottery_wheel', 'paper_press'],
     'Mandai Rainforest': ['damar_tree', 'mandai_garnet_seam', 'damar_understory', 'tea_counter'],
   };
+  // The fish runs became the region's mixed waters when fishing went by
+  // location (#1083, #1084): a water there holds the run's catch.
+  const RUNS = { ubin_grunter_run: 'raw_crescent_grunter', changi_squid_run: 'raw_longfin_squid' };
   for (const [region, ids] of Object.entries(sites)) {
     for (const id of ids) {
-      assert.ok(g.world.objects.some((o) => o.objId === id && g.world.zoneAt(o.x, o.y)?.name === region), `${region}: ${id}`);
+      const here = (o) => g.world.zoneAt(o.x, o.y)?.name === region;
+      const found = RUNS[id] ? g.world.objects.some((o) => here(o) && o.def.catches?.some((c) => c.id === RUNS[id]))
+        : g.world.objects.some((o) => o.objId === id && here(o));
+      assert.ok(found, `${region}: ${id}`);
     }
   }
 
@@ -33,7 +40,9 @@ test('regional gathering and hunts provide the materials for their production re
     for (const [id] of family.forms) {
       assert.ok(g.npcs.some((npc) => npc.npcId === id && g.world.zoneAt(npc.spawnX, npc.spawnY)?.name === family.zone), id);
       assert.ok(NPCS[id].alwaysDrop.some((drop) => drop.id === family.material));
-      assert.ok(NPCS[id].dropTable.some((drop) => drop.id === family.gear));
+      // Equipment drops follow the gear's level since #1072: a form too young
+      // for its family's piece leaves it to the recipe checked below.
+      if (minimumDropLevel(family.gear) <= NPCS[id].level) assert.ok(NPCS[id].dropTable.some((drop) => drop.id === family.gear), `${id} drops ${family.gear}`);
     }
   }
 

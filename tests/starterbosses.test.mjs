@@ -16,7 +16,7 @@ import { NPCS, ALL_BOSS_IDS, STARTER_BOSS_IDS, WILDLIFE_BOSS_IDS, WILDLIFE_MONST
 import { getItem } from '../src/data/items.js';
 import { BOSS_ABILITIES } from '../src/data/bossAbilities.js';
 import { BOSS_MECHANICS } from '../src/data/bossMechanics.js';
-import { sigDropsFor, SIG_BOSSES } from '../src/data/bossWeapons.js';
+import { sigDropsFor, sigIdFor, SIG_BOSSES } from '../src/data/bossWeapons.js';
 import { buildWorld, STARTER_LAIR_GAP } from '../src/data/world.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { BASE_STATIONS } from '../src/data/transport.js';
@@ -81,9 +81,14 @@ test('six starter bosses from level 10 to 59, proper bosses with gentle signatur
     const m = BOSS_MECHANICS[id];
     assert.ok(m && m.name, `${id} has a mechanic`);
     if (m.type === 'adds') assert.ok(NPCS[m.id]?.attackable && NPCS[m.id].level < d.level, `${id}'s healers are small fry`);
+    // Its own design is authored for it; what it drops are the designs that fit
+    // its level, which the early starters share (#1133: early signatures stay
+    // useful for the next few hunts), so its first drop may be another's.
     const [signature] = sigDropsFor(id);
     assert.ok(SIG_BOSSES.some((b) => b[0] === id));
-    assert.ok(getItem(signature.id).signature?.boss === id);
+    assert.equal(getItem(sigIdFor(id)).signature?.boss, id, `${id} has its own design`);
+    assert.ok(signature, `${id} drops a signature`);
+    assert.ok(STARTER_BOSS_IDS.includes(getItem(signature.id).signature?.boss), `${id} drops a starter's design`);
     assert.ok(Math.max(...Object.values(getItem(signature.id).equip.req)) <= d.tierLevel);
     for (const e of [...d.dropTable, ...d.alwaysDrop]) assert.doesNotThrow(() => getItem(e.id), `${id} drops a real item (${e.id})`);
     assert.ok(!d.dropTable.some((e) => e.id === 'runite_ore' || e.id === 'diamond'), `${id} keeps the big bosses' rich ore and gems for them`);

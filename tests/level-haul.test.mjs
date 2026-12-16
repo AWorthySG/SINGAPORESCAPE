@@ -67,12 +67,13 @@ test('in play, a high-level miner gets about the bonus share more ore from the s
     g.defaultObjectAction(rock);
     // 2000 ticks: over 400 the share swung a couple of points either side of its
     // mean (about 26% more, a rich seam's doubles thinning the haul's 40%), and
-    // an unrelated change to the dice once took it under the bar.
+    // an unrelated change to the dice once took it under the bar. Since the
+    // 10% quicker gathering (#1069) it comes out nearer 24%.
     for (let i = 0; i < 2000; i++) { g.update(600); if (!g.player.action) g.defaultObjectAction(rock); }
     return g.inventory.count('copper_ore') - n0;
   };
   const off = ore(200, false), on = ore(200, true);
-  assert.ok(on > off * 1.25 && on < off * 1.6, `about 40% more at level 200 (${on} vs ${off})`);
+  assert.ok(on > off * 1.2 && on < off * 1.6, `about 40% more at level 200 (${on} vs ${off})`);
 });
 
 test('the Tools section of a gathering guide shows the chance', () => {

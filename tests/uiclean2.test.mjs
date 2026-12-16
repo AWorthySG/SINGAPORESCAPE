@@ -64,6 +64,10 @@ function el(tag = 'div') {
     click() { for (const fn of this.on.click || []) fn({ target: this }); },
     querySelector(sel) { return (this.sub[sel] ||= el()); },
     querySelectorAll() { return []; },
+    get firstChild() { return this.children[0] || null; },
+    get nextSibling() { const p = this.parentNode; return p ? p.children[p.children.indexOf(this) + 1] || null : null; },
+    remove() { const p = this.parentNode; if (p) { p.children = p.children.filter((x) => x !== this); this.parentNode = null; } },
+    replaceChildren(...c) { this.children = []; c.forEach((x) => this.appendChild(x)); },
   };
   return e;
 }
@@ -79,7 +83,7 @@ test('Settings: grouped cards of label + switch rows; every switch still works',
   globalThis.document = { createElement: el };
   try {
     const panel = el();
-    const ui = uiFor(g, { settings: panel }, { updateDayNight() {}, _minimalHudTick() {}, _now: () => 0, lane: { dismissKind() {} }, perfOn: false, setPerf(on) { this.perfOn = on; }, panelSize: new PanelSizer(null, null) });
+    const ui = uiFor(g, { settings: panel }, { controller: null, updateDayNight() {}, _minimalHudTick() {}, _now: () => 0, lane: { dismissKind() {} }, perfOn: false, setPerf(on) { this.perfOn = on; }, panelSize: new PanelSizer(null, null) });
     // Keep downloads offline in this DOM stand-in, but exercise the real
     // search result and navigation without activating a control.
     const pack = el('section');
@@ -226,15 +230,21 @@ test('Bag search and categories compose while keeping the original slot actions'
   const g = newGame(), grid = el(), search = el('input'), filter = el('select'), empty = el('p');
   const byId = { 'inv-search': search, 'inv-filter': filter, 'inventory-empty': empty };
   search.value = ''; filter.value = 'all';
+  // The bar adds a Favourites choice to the category list (#1087).
+  const choices = [];
+  filter.add = (option, at) => choices.splice(at, 0, option);
   g.inventory.slots = [{ id: 'bronze_axe', qty: 1, q: 'fine' }, { id: 'coins', qty: 650 }, { id: 'cooked_chicken', qty: 3 }, null];
   let used = null;
-  const ui = { game: g, el: { inventory: grid }, _dropTips() {}, _tip() {}, _invDefault(i) { used = i; },
-    renderInventory: UI.prototype.renderInventory, _buildInvBar: UI.prototype._buildInvBar,
-    _paintInventoryCell: UI.prototype._paintInventoryCell, _qualityPip: UI.prototype._qualityPip };
-  const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  // The real Bag methods (the cells are mounted by _mountInventory since the
+  // Bag redraw work); anything else the stand-in lacks reads as absent.
+  const ui = new Proxy({ game: g, el: { inventory: grid }, _dropTips() {}, _tip() {}, _invDefault(i) { used = i; } },
+    { get: (o, k) => (k in o ? o[k] : typeof UI.prototype[k] === 'function' ? UI.prototype[k] : undefined) });
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'document'), hadOption = globalThis.Option;
   globalThis.document = { getElementById: (id) => byId[id] || null, createElement: el };
+  globalThis.Option = function Option(text, value) { this.text = text; this.value = value; };
   try {
     ui.renderInventory();
+    assert.deepEqual(choices.map((o) => o.value), ['favourites']);
     const [axe, coins, food, free] = grid.children;
     assert.ok(axe.tag === 'button' && axe.type === 'button' && !axe.disabled && free.disabled);
     assert.match(coins.getAttribute('aria-label'), /coins, 650/i);
@@ -259,7 +269,10 @@ test('Bag search and categories compose while keeping the original slot actions'
     filter.value = 'other'; filter.on.change[0]();
     assert.deepEqual(visible(), [coins]);
     assert.ok(empty.hidden);
-  } finally { if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document; }
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document;
+    if (hadOption === undefined) delete globalThis.Option; else globalThis.Option = hadOption;
+  }
 });
 
 test('item actions open inside the viewport and return keyboard focus to the Bag', () => {
@@ -269,7 +282,7 @@ test('item actions open inside the viewport and return keyboard focus to the Bag
   opener.isConnected = true;
   opener.focus = () => focus.push('slot');
   menu.querySelector = () => ({ focus: () => focus.push('action') });
-  const ui = { el: { contextMenu: menu }, _dropTips() {}, hideContextMenu: UI.prototype.hideContextMenu };
+  const ui = { el: { contextMenu: menu }, _dropTips() {}, hideContextMenu: UI.prototype.hideContextMenu, _placeItemPopup: UI.prototype._placeItemPopup };
   const doc = globalThis.document, win = globalThis.window;
   globalThis.document = { createElement: el }; globalThis.window = { innerWidth: 320, innerHeight: 240 };
   try {

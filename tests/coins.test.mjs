@@ -10,6 +10,7 @@ import { Game } from '../src/game/game.js';
 import { saveGame, loadGame, clearSave } from '../src/game/save.js';
 import { SAVE_KEY } from '../src/config.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { ITEMS } from '../src/data/items.js';
 import { SHOPS } from '../src/data/shops.js';
 import {
@@ -189,16 +190,17 @@ test('the tinker mends a worn gadget for coins, more the more it is worn', () =>
 
 test('Light fingers: a theft turns up coins in proportion to its XP; a catch never knocks you out', () => {
   const g = newGame();
-  setLevel(g, 'thieving', 99);
+  const top = resourceLevel(99);   // tier 99 on the 30,000-level life skill scale
+  setLevel(g, 'thieving', top);
   const stall = g.world.objects.find((o) => o.objId === 'stall_goldsmith');
   const c0 = g.inventory.count('coins'), x0 = g.skills.xp.thieving;
-  const xp = g.skills.xpAtLevel('thieving', stall.def.xp * thievingXpMult(99));   // (at 99: the theft levels you up)
+  const xp = g.skills.xpAtLevel('thieving', stall.def.xp * thievingXpMult(top));   // (at 99: the theft levels you up)
   const random = Math.random;
   const rolls = [0, 0.999];   // got away with it; the loot roll's last entry (a diamond), not coins
   Math.random = () => (rolls.length ? rolls.shift() : 0.5);
   try { g.stealFromStall(stall); } finally { Math.random = random; }
   const purse = g.inventory.count('coins') - c0;
-  assert.equal(purse, Math.round(xp * thiefCoinsPerXp(99)));
+  assert.equal(purse, Math.round(xp * thiefCoinsPerXp(top)));
   assert.ok(g.skills.xp.thieving - x0 >= xp * 0.999);
   // Caught at 1 HP: stunned, not knocked out.
   const g2 = newGame();

@@ -152,7 +152,7 @@ test('adaptive trim limits painted particles while retaining the newest feedback
   const ctx = countingCtx(), painted = [];
   ctx.arc = (x) => painted.push(x);
   const particles = Array.from({ length: 60 }, (_, x) => ({ x, y: 0, life: 100, maxLife: 100, size: 1 }));
-  const r = { ctx, game: { particles, fxTrim: true } };
+  const r = { ctx, game: { particles, fxTrim: true, camera: { viewW: 400, viewH: 300 } } };
   Renderer.prototype._drawParticles.call(r, 0, 0);
   assert.deepEqual(painted, particles.slice(24).map((p) => p.x));
   assert.equal(particles.length, 60, 'drawing did not remove or retime particles');

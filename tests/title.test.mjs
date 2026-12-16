@@ -255,7 +255,7 @@ test('the painted title fades before resuming the renderer and opening the picke
 test('the splash keeps #splash-enter and the loading bar, and class cards preview before a separate choice', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const splash = html.slice(html.indexOf('<div id="splash"'), html.indexOf('<script type="module"'));
-  assert.match(splash, /<button id="splash-enter">/);
+  assert.match(splash, /<button id="splash-enter" aria-keyshortcuts="Enter">/);
   assert.match(splash, /class="splash-brand-primary">\s*<span class="splash-brand-mark">\s*<img src="assets\/logo\.svg"[^>]*>\s*<\/span>\s*<span>A-Worthy Education<\/span>/);
   assert.match(splash, /class="splash-brand-nib">\s*<img src="assets\/education-gold-nib\.webp"/);
   assert.match(splash, /class="splash-enter-label">Begin adventure</);
@@ -319,7 +319,7 @@ test('the class spotlight shows three chips and discloses the full perk list', a
   // The trait that sets a class apart comes third.
   assert.equal(classKeyPerks('rogue').key[2].label, 'Dual wield');
   assert.equal(classKeyPerks('gladiator').key[2].label, 'Cleave');
-  assert.equal(classKeyPerks('gladiator').key[2].chip, '70% to 3 foes');
+  assert.equal(classKeyPerks('gladiator').key[2].chip, '70% splash');   // the short chip since #1027
   const ui = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
   const spot = ui.slice(ui.indexOf('  _classSpotlight(parent'), ui.indexOf('  closeModal() {'));
   assert.match(spot, /classKeyPerks\(id\)/);

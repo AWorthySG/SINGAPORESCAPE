@@ -8,6 +8,7 @@ import { spawnReach } from '../src/data/gatheringLayout.js';
 import { placeNewGroves } from '../src/data/woodcuttingGroves.js';
 import { FLETCH } from '../src/data/trades.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { resourceLevel } from '../src/data/resourcelevels.js';
 import { findPath } from '../src/engine/pathfinding.js';
 import { Game } from '../src/game/game.js';
 import { World } from '../src/game/world.js';
@@ -70,7 +71,8 @@ test('the usual axe, fletching knife and tinderbox work with both new log tiers'
     g._placePlayer(at.x, at.y);
   };
   const bench = g.world.objects.find(o => o.def.type === 'fletch');
-  for (const { tree, log, level } of SPECIES) {
+  for (const { tree, log, level: tier } of SPECIES) {
+    const level = resourceLevel(tier);   // (the tier on the 30,000-level life skill scale)
     const node = g.world.objects.find(o => o.objId === tree);
     node.logsLeft = 1;
     standBy(node);

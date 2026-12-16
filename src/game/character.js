@@ -81,6 +81,9 @@ export class Character {
     this.runMul = 0.5;    // running step time as a share of walking
     // Combat-feel timers (ms): hit flash + attack lunge.
     this.hurt = 0;
+    // The strike a flinch answers (game.js hit, renderer.js), declared here so
+    // a hit never changes the monster's shape for the loops that read it.
+    this._hurtStrike = null;
     this.swing = 0;
     this.swingDur = 240;
     this.lungeDX = 0;

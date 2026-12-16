@@ -12,7 +12,7 @@ import { SAVE_KEY, XP_RATE } from '../src/config.js';
 import { ALTAR_RANGE, ALTAR_XP_MULT, boneXp } from '../src/data/bones.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { createTerrainSearch } from '../src/ui/terrainmap.js';
-import { xpForLevel } from '../src/data/xp.js';
+import { xpForLevel, skillXpForLevel } from '../src/data/xp.js';
 import { materialPoints } from '../src/game/materials.js';
 import {
   gearWorth, packQualities, bulkPicks, shrineGearPoints, shrineLevelFactor, shrineGearOptions,
@@ -91,7 +91,8 @@ test('"Offer all spare gear" takes the same picks as Dismantle all: filters, nev
   const g = newGame('swordsman');
   g.equipment.slots.weapon = 'rune_sword';
   g.equipment.slots.body = 'rune_platebody';
-  g.skills.xp.attack = g.skills.xp.defence = xpForLevel(300);
+  // Combat 300 too: Eternal pieces need it beside their own skill (can wear anything).
+  for (const k of ['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer']) g.skills.xp[k] = skillXpForLevel(g.skills, k, 300);
   g.inventory.slots = g.inventory.slots.map(() => null);
   g.inventory.add('eternal_staff', 2);     // not my class
   g.inventory.add('bronze_sword', 1);      // below my worn tier
