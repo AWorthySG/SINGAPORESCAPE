@@ -6,3 +6,4 @@ import { places as thomson } from './thomson.js';
 import { places as future } from './future.js';
 
 export const RAIL_LANDMARKS = { ...north, ...eastWest, ...central, ...thomson, ...future };
+for (const [id, design] of Object.entries(RAIL_LANDMARKS)) design.illustration = 'landmark-' + id;

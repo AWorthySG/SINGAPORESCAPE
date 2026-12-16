@@ -1,10 +1,10 @@
 import { formatNumber } from '../core/utils.js';
-import { MRT_FARE, MRT_LINES, MRT_STATION_ART, MRT_STATION_SIGNS } from '../data/transport.js';
+import { MRT_FARE, MRT_LINES, MRT_STATION_ART, MRT_STATION_SIGNS, stationArtSrc } from '../data/transport.js';
 import { ENTRANCES } from '../render/rail/entrances.js';
 import { MRT_ROUTES } from '../data/mrtNetwork.js';
 import { playIconHTML } from '../render/icons.js';
 import { SHOPFRONTS } from '../render/shopfronts.js';
-import { streetPainting } from '../render/streetArt.js';
+import { drawStreetPreview } from '../render/streetArt.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PAGE = 12;
@@ -83,7 +83,7 @@ function stationRow(game, st, current, legacy, ride, warning, shopping) {
   const sub = legacy && sign?.name !== st.name ? sign?.name : st.blurb;
   const market = st.supermarket;
   const entrance = !shopping && ENTRANCES[st.id];
-  const image = entrance ? `<img class="mrt-entrance" width="72" height="47" loading="lazy" decoding="async" alt="" title="${esc(entrance[6])}" src="assets/world/${esc(MRT_STATION_ART[st.id])}.webp">` : '';
+  const image = entrance ? `<img class="mrt-entrance" width="72" height="47" loading="lazy" decoding="async" alt="" title="${esc(entrance[6])}" src="${esc(stationArtSrc(MRT_STATION_ART[st.id]))}">` : '';
   const caution = !current && warning?.(st);
   const row = document.createElement(current ? 'div' : 'button');
   row.className = 'dialogue-option mrt-row' + (current ? ' current' : '');
@@ -97,16 +97,13 @@ function stationRow(game, st, current, legacy, ride, warning, shopping) {
     + (caution ? `<span class="mrt-caution">${esc(caution)}</span>` : '')
     + (current ? '<span class="mrt-here">You are here</span>' : '');
   if (shopping && market) {
-    const picture = streetPainting(SHOPFRONTS[market.chain], 116, 84);
-    if (picture) {
-      const icon = document.createElement('canvas');
-      icon.className = 'mrt-shopfront';
-      icon.setAttribute('aria-hidden', 'true');
-      icon.width = 116;
-      icon.height = 84;
-      icon.getContext('2d')?.drawImage(picture, 0, 0, 116, 84);
-      row.append(icon);
-    }
+    const icon = document.createElement('canvas');
+    icon.className = 'mrt-shopfront';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.width = 116;
+    icon.height = 84;
+    drawStreetPreview(icon, SHOPFRONTS[market.chain], 116, 84);
+    row.append(icon);
   }
   if (current) row.tabIndex = -1;
   else {

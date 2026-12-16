@@ -1,46 +1,71 @@
-// A high-resolution painting per design shared across its map placements.
-// All drawings use pavement level, at the centre of the facade, as the origin.
-// Station designs stay in the catalogue for the entire session. Bound the
-// canvas cache so travelling across Singapore doesn't retain every bitmap.
-const paintings = new Map();
-// Keep the full illustrated directory and the playable map in one bounded
-// cache. The map omits painted trees wherever Woodcutting supplies real ones.
-const directoryKeys = new WeakMap();
-const MAX_PAINTINGS = 96;
-export function invalidateStreetPainting(design) {
-  paintings.delete(design);
-  paintings.delete(directoryKeys.get(design));
+// One transparent painting per design, anchored to the centre of the kerb.
+// Share decoded images across all placements and the two directories. Only
+// request artwork as it comes into view, including when browsing Places.
+import { SourceArtCache, ArtCache, memoryLimit } from './artCache.js';
+
+const pictures = new SourceArtCache({ limit: memoryLimit(96) });
+const drawings = new ArtCache(memoryLimit(48));
+
+function picture(design) {
+  if (!design.illustration || typeof Image === 'undefined') return;
+  let img = pictures.get(design);
+  if (img) return img;
+  img = new Image();
+  img.decoding = 'async';
+  img.onload = () => drawings.delete(design);
+  img.src = `assets/places/street-${design.illustration}.webp`;
+  return pictures.store(design, img);
 }
 
-export function streetPainting(design, width = 128, height = 92, worldGardens = false) {
+function ready(img) {
+  return img?.complete && img.naturalWidth > 0;
+}
+
+// Original linework is also the offline fallback. Keep the walkable street
+// free of decorative trees even during a cold load of the painted version.
+function drawLinework(ctx, design, width, height, scale) {
+  ctx.save();
+  ctx.setTransform(scale, 0, 0, scale, width * scale / 2, height * scale);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.worldGardens = true;
+  design.draw(ctx);
+  ctx.restore();
+}
+
+export function streetPainting(design, width = 128, height = 92) {
   if (!design) return;
-  if (!worldGardens && !directoryKeys.has(design)) directoryKeys.set(design, {});
-  const key = worldGardens ? design : directoryKeys.get(design);
-  let canvas = paintings.get(key);
-  if (canvas) {
-    paintings.delete(key);
-    paintings.set(key, canvas);
-  } else if (typeof document !== 'undefined') {
-    const c = document.createElement('canvas');
-    c.width = width * 2;
-    c.height = height * 2;
-    const g = c.getContext('2d');
-    if (g) {
-      g.setTransform(2, 0, 0, 2, width, height * 2);
-      g.lineCap = g.lineJoin = 'round';
-      g.worldGardens = worldGardens;
-      design.draw(g);
-      if (paintings.size >= MAX_PAINTINGS) paintings.delete(paintings.keys().next().value);
-      paintings.set(key, c);
-      canvas = c;
-    }
-  }
-  return canvas;
+  const img = picture(design);
+  if (ready(img)) return img;
+  const hit = drawings.get(design);
+  if (hit || typeof document === 'undefined') return hit;
+  const canvas = document.createElement('canvas');
+  canvas.width = width * 2;
+  canvas.height = height * 2;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  drawLinework(ctx, design, width, height, 2);
+  return drawings.set(design, canvas);
+}
+
+// Static thumbnails aren't drawn on every frame. Replace their linework
+// when the shared picture arrives, even if another view requested it first.
+export function drawStreetPreview(canvas, design, width = 128, height = 92) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx || !design) return;
+  const img = picture(design);
+  const paint = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  };
+  if (ready(img)) return paint();
+  drawLinework(ctx, design, width, height, canvas.width / width);
+  if (img && !img.complete) img.addEventListener('load', paint, { once: true });
 }
 
 export function drawStreetArt(ctx, design, cx, foot, width = 128, height = 92, scale = 1, sprites = null) {
-  const canvas = streetPainting(design, width, height, true);
-  if (!canvas) return;
+  const art = streetPainting(design, width, height);
+  if (!art) return;
   const w = width * scale, h = height * scale;
-  if (!sprites?.draw(canvas, cx - w / 2, foot - h, w, h)) ctx.drawImage(canvas, cx - w / 2, foot - h, w, h);
+  if (!sprites?.draw(art, cx - w / 2, foot - h, w, h)) ctx.drawImage(art, cx - w / 2, foot - h, w, h);
 }

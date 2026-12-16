@@ -5,6 +5,7 @@ import { BESTIARY_ART_REVISION, MONUMENT_ART_BOX } from '../config.js';
 import { ArtCache, SourceArtCache, memoryLimit } from './artCache.js';
 import { SHOPFRONTS } from './shopfronts.js';
 import { STATION_MOUNTS } from './rail/roofMounts.js';
+import { stationArtSrc } from '../data/transport.js';
 import { drawStreetArt } from './streetArt.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
 import { drawFoliage, foliageArt, foliageKind, FOLIAGE_BASE_PIXELS } from './foliage.js';
@@ -3523,6 +3524,7 @@ const restoredWorldArt = new Set([
   ...TRADE_MINERALS.map(({ objId }) => `rock-${objId}`),
 ]);
 function worldArtSrc(key) {
+  if (STATION_MOUNTS[key]) return stationArtSrc(key);
   const version = key === 'obj-shrine' ? '?v=6' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
   return `assets/world/${key}.webp${version}`;
 }
@@ -3841,7 +3843,7 @@ export function travelArtPaths(objects, npcs) {
 }
 
 export function warmRegionArt(path, decode) {
-  const key = path?.match(/^assets\/world\/([\w-]+)\.webp$/)?.[1];
+  const key = path?.match(/^assets\/world\/([\w-]+)\.webp(?:\?v=[\w.-]+)?$/)?.[1];
   return !!key && warmCachedArt(_worldImg, key, worldImage, key, decode);
 }
 

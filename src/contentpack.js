@@ -199,7 +199,8 @@ function districtQueue(plan, game) {
       const adjacent = districtArtwork(game?.world?.zoneAt?.(x + dx, y + dy)?.name);
       if (adjacent) paths.push(adjacent.src, adjacent.scenery);
     }
-    destinations = new Set(paths.map((path) => byPath.get(path)).filter(Boolean));
+    // Art revisions share the same unversioned file in the install manifest.
+    destinations = new Set(paths.map((path) => byPath.get(path?.split('?')[0])).filter(Boolean));
   };
   let destinations = new Set();
   if (game?.player) {

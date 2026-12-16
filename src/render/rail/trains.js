@@ -15,10 +15,10 @@ function windows({ rect, line, gradient }, x, y, count, step, height) {
 
 // North–South. A broad dark windscreen and paired route stripes round
 // the corner of the leading car, seen through a gap in the rain trees.
-const north = { draw: scene(p => {
+const north = { illustration: 'train-north', draw: scene(p => {
   const { ctx, shape, rect, oval, line, gradient, spray } = p;
   oval(63, 77, 56, 9, '#80b947', '#28524b');
-  for (const x of [19, 69, 102]) {
+  if (!ctx.worldGardens) for (const x of [19, 69, 102]) {
     line(`M${x} 75l-2 -22m2 13l8 -11`, '#684539', 4);
     spray(x, 58, 1.25);
   }
@@ -62,7 +62,7 @@ const north = { draw: scene(p => {
 
 // East–West. A silver train leaving a pitched-roof station. The entrance
 // stairs and shaded openings under the deck meet a bed of bougainvillea.
-const east = { draw: scene(p => {
+const east = { illustration: 'train-east', draw: scene(p => {
   const { shape, rect, oval, line, gradient, spray } = p;
   shape('M6 71L93 61L117 76L98 83L24 86Z', '#76aa4a');
   rect(58, 42, 49, 31, gradient(45, 76, '#624f65', '#43808b'), ink);
@@ -109,7 +109,7 @@ const east = { draw: scene(p => {
 
 // Jurong Region preview. A short teal train over the canal, with a
 // launching crane and branching piers visible behind the reeds.
-const jurong = { draw: scene(p => {
+const jurong = { illustration: 'train-jurong', draw: scene(p => {
   const { shape, rect, oval, line, gradient, spray } = p;
   oval(62, 76, 54, 10, gradient(67, 86, '#287383', '#6addcc'), '#23545a', 2);
   line('M32 76H47M42 81H65M68 73H90M78 80H85', '#fff8bd', 1.8);

@@ -21,6 +21,7 @@ import { EXPANDED_SIGS } from '../data/bossWeapons.js';
 import { CHAMPION_GEAR } from '../data/championGear.js';
 import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
 import { PROFESSION_BY_ID, PROFESSIONS } from '../data/professions.js';
+import { RECLAIM_ITEMS } from '../data/freeganism.js';
 import { ISLAND_TRADES, TRADE_ITEM_ART } from '../data/islandTrades.js';
 import { ISLAND_GATHERING } from '../data/islandGathering.js';
 import { NEW_FISH } from '../data/freshCatches.js';
@@ -1395,8 +1396,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   // Wau Kite-making's kites: painted, each kite its own (IC-59); the vectors stay as fallbacks.
   for (const k of WAU_KITES) ITEM_ART.add(k.id);
   for (const id of [
-    'surplus_pomelo', 'roasted_barley', 'rice_vermicelli', 'dried_shrimp',
-    'rattan_splint', 'silk_offcut', 'glaze_ash', 'rice_straw',
+    ...Object.keys(RECLAIM_ITEMS),
     'sailcloth_offcut', 'drift_bamboo', 'sea_salt_flakes', 'straits_spice',
     'prawn_bee_hoon', 'sea_grape_kerabu', 'spice_biryani', 'kombu_fish_soup',
     'sea_grapes', 'abalone_shell', 'kombu_frond', 'sea_sapphire', 'indigo_shard', 'kiln_sherd',

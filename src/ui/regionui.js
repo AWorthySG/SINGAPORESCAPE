@@ -12,11 +12,11 @@ import { TERRAIN } from '../data/world.js';
 import { formatNumber } from '../core/utils.js';
 import { regionList, regionInfo } from '../game/regioninfo.js';
 import { regionFlavour } from '../data/flavour.js';
-import { RAIL_BY_NAME, MRT_STATION_ART } from '../data/transport.js';
+import { RAIL_BY_NAME, MRT_STATION_ART, stationArtSrc } from '../data/transport.js';
 import { ENTRANCES } from '../render/rail/entrances.js';
 import { districtArtwork } from '../data/districtVisuals.js';
 import { RAIL_LANDMARKS } from '../render/rail/landmarks.js';
-import { streetPainting } from '../render/streetArt.js';
+import { drawStreetPreview } from '../render/streetArt.js';
 import { deferSlotArt, showViewportRows } from './slotgrid.js';
 import { playIconHTML, skillIconSVG, tabIconSVG } from '../render/icons.js';
 
@@ -91,15 +91,7 @@ export function showLandmarkArt(root, scope) {
       const scale = button ? 6 : 1;
       canvas.width = 128 * scale;
       canvas.height = 92 * scale;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      if (button) {
-        ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height);
-        design.draw(ctx);
-      } else {
-        const thumbnail = streetPainting(design);
-        if (thumbnail) ctx.drawImage(thumbnail, 0, 0, canvas.width, canvas.height);
-      }
+      drawStreetPreview(canvas, design);
       well.appendChild(canvas);
     });
   }
@@ -171,7 +163,7 @@ export function regionPageHTML(game, name) {
   const entrance = station && ENTRANCES[station.id];
   if (entrance) {
     const title = station.preview ? 'Future station · Artist’s concept' : 'Station architecture';
-    html += `<figure class="cx-sec ency-entrance"><img src="assets/world/${esc(MRT_STATION_ART[station.id])}.webp" width="360" height="236" loading="lazy" decoding="async" alt="${esc(station.name)} MRT">` +
+    html += `<figure class="cx-sec ency-entrance"><img src="${esc(stationArtSrc(MRT_STATION_ART[station.id]))}" width="360" height="236" loading="lazy" decoding="async" alt="${esc(station.name)} MRT">` +
       `<figcaption><h4>${title}</h4>${esc(entrance[6])}</figcaption></figure>`;
   }
   if (r.stations.length) html += `<div class="cx-sec"><h4>MRT</h4>${r.stations.map((s) => placeLine(s, playIconHTML('ui-mrt', 22), `<b>${esc(s.name)}</b>`)).join('')}</div>`;

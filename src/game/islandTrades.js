@@ -1,4 +1,5 @@
 import { awardFieldFind } from './fieldwork.js';
+import { rollSharingOffer } from './sharing.js';
 import { ESSENCE_DEPOSITS } from '../data/enchanting.js';
 import { ORIGINAL_FORAGE_PATCHES, SUPPLEMENTAL_FORAGE_PATCHES, MULBERRY_GROVE, CLAY_DEPOSITS, GLAZE_MINERALS, HARVEST_PATCHES, TRADE_WORKSHOPS,
   REGIONAL_WORKSITES, REGIONAL_FORAGE_PATCHES, BASE_GARDENS } from '../data/islandTrades.js';
@@ -230,23 +231,31 @@ export function resolveForage(game, { obj }) {
   const want = left > 1 && rollNodeJackpot(0, level, def.level) ? left : 1;
   const n = Math.min(want, game.inventory.canAdd(def.gives, want), game.inventory.canAdd(def.fibre, want));
   if (n <= 0) return false;
+  const offer = reclaim && def.offers && rollSharingOffer(def.offers);
   const held = game.inventory.hold();
   try {
     game.inventory.add(def.gives, n);
     game.inventory.add(def.fibre, n);
     awardFieldFind(game, def.gives);
     awardFieldFind(game, def.fibre);
+    if (offer) {
+      game.inventory.add(offer);
+      tallyWhole(offer, 1); // A neighbour’s one-off donation cannot be doubled.
+    }
   } finally { if (held) game.inventory.release(); }
   game.skills.addXp(def.skill, def.xp * n, 'resource');
   const verb = reclaim ? 'reclaim' : garden ? 'harvest' : 'gather';
   const main = getItem(def.gives).name.toLowerCase(), fibre = getItem(def.fibre).name.toLowerCase();
   const haul = { kind: 'gather', gains: [[main, n], [fibre, n]] };
+  const name = offer && getItem(offer).name;
+  const extra = name ? ` A neighbour also shared 1 × ${name}.` : '';
+  if (name) haul.gains.push([name.toLowerCase(), 1]);
   if (n > 1) {
     tallyWhole(def.gives, n - 1);
     tallyWhole(def.fibre, n - 1);
     const bonus = reclaim ? 'Whole lot! ' : 'Whole patch! ';
-    game.msg(`${n === left ? bonus : ''}You ${verb} ${n} × ${main} and ${n} × ${fibre}.`, 'level', haul);
-  } else game.msg(`You ${verb} ${main} and ${fibre}.`, 'game', haul);
+    game.msg(`${n === left ? bonus : ''}You ${verb} ${n} × ${main} and ${n} × ${fibre}.${extra}`, 'level', haul);
+  } else game.msg(`You ${verb} ${main} and ${fibre}.${extra}`, 'game', haul);
   game.bus.emit('sfx', garden ? 'gather:farming' : 'gather:forage');
   obj.picksLeft = left - n;
   if (obj.picksLeft > 0) return true;

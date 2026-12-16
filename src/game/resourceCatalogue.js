@@ -35,9 +35,11 @@ function nodeEntries(game, node) {
   return node.gives.map(give => {
     const { id, min = 1, max = min } = give;
     const quantity = max > 1 ? `${min === max ? max : `${min}–${max}`} × ${ITEMS[id].name}` : '';
-    const note = [node.tracking && OBJECTS[node.key].examine, quantity, night ? 'Night bonus included' : node.note,
+    const note = [node.tracking && OBJECTS[node.key].examine, quantity,
+      give.offer ? 'Share with neighbours'
+        : night ? 'Night bonus included' : node.note,
       baited && 'Hunter bait included'].filter(Boolean).join(' · ');
-    return { id, level, node, source, note, ...nodeReward(game, node, give, xp) };
+    return { id, level, node, source, note, ...(give.offer ? { offerChance: give.chance } : {}), ...nodeReward(game, node, give, xp) };
   });
 }
 

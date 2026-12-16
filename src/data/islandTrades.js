@@ -20,7 +20,7 @@ export const ISLAND_TRADES = [
   { id: 'kueh_making', name: 'Kueh Making', icon: '🍥', color: '#a84570', group: 'making',
     desc: 'Steam coconut rice and colourful trays of kueh at the Kampong Glam steamer.' },
   { id: 'freeganism', name: 'Freeganism', icon: '♻️', color: '#23856b', group: 'gathering',
-    desc: 'Collect shared meals, pantry ingredients, spare timber, fittings and machine parts.' },
+    desc: 'Pick up surplus food, second-hand goods and spare parts. Pass useful finds on to neighbours for local reputation.' },
 ];
 
 export const TRADE_WORKSHOPS = {

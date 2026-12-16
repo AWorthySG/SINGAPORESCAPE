@@ -1,6 +1,6 @@
 // Region colours and painted features already found in the world.
 // The arrival card uses the full treatment, the minimap only the palette.
-import { RAIL_STATIONS, MRT_STATION_ART, MRT_LINES } from './transport.js';
+import { RAIL_STATIONS, MRT_STATION_ART, MRT_LINES, stationArtSrc } from './transport.js';
 
 export const DISTRICT_VISUALS = {
   'Kampong Glam': ['#805725', '#FFF0D3', 'Golden-domed hall', 'obj-golden_dome_hall.webp'],
@@ -56,5 +56,6 @@ export function districtArtwork(name) {
   const district = districtVisual(name);
   if (!district) return null;
   const [ink, paper, landmark, file] = district;
-  return { ink, paper, landmark, src: `assets/world/${file}`, scenery: DISTRICT_SCENERY[name] };
+  const src = file.startsWith('obj-mrt-entry-') ? stationArtSrc(file.slice(0, -5)) : `assets/world/${file}`;
+  return { ink, paper, landmark, src, scenery: DISTRICT_SCENERY[name] };
 }

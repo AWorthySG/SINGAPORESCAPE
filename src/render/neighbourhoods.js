@@ -11,6 +11,10 @@ import { planPlaza, drawPlaza, estatePathStamp } from './rail/plaza.js';
 
 export const DISTRICT_VIEWS = { ...CITY_VIEWS, ...FOREST_VIEWS, ...COAST_VIEWS };
 
+for (const [name, design] of Object.entries(DISTRICT_VIEWS)) {
+  design.illustration = 'district-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+}
+
 // On either layout these frontages sit on the city side of the stations.
 // Keep the housing at the margins of park districts, out of the reserves.
 const STREETS = [
@@ -60,6 +64,7 @@ const ESTATES = [
 
 const stand = { type: 'scenery' };
 const designs = { ...HOUSING, ...ESTATE_VIEWS };
+for (const [id, design] of Object.entries(designs)) design.illustration = id;
 const offsets = [[-6, -2], [0, -3], [6, -2], [3, 3], [-4, 3]];
 
 export function placeNeighbourhoods(world, existing) {
