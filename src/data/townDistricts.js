@@ -33,7 +33,9 @@ export const TOWN_DISTRICTS = {
     monument: [185, 47],
     grounds: [170, 31, 208, 55],
     workSites: {
-      tree: [172, 20, 194, 30],
+      // Trees moved off the yard go south-east of the town: the old woodlot
+      // north of it (172-194, 20-30) is now all within monsters' reach.
+      tree: [200, 56, 226, 64],
       rock: [214, 31, 226, 50],
     },
     stationMoves: [
