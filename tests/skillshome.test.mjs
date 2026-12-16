@@ -292,7 +292,8 @@ test('a boss meal boosts boss damage; brews, lures and decoys boost gathering', 
   casts = 0;
   for (let i = 0; i < 20; i++) runSkillAction(g, action, () => resolveFish(g, action));
   assert.ok(casts >= 20);
-  assert.equal(g.inventory.count('feather_lure'), 50 - casts, 'one selected lure for each cast including quick casts');
+  const broken = 50 - g.inventory.count('feather_lure');
+  assert.ok(broken > 0 && broken < casts, 'feather lures wear out over multiple casts, including quick casts');
   assert.equal(g.inventory.count('fishing_bait'), 20);
   // A decoy on a Hunter catch.
   g.inventory.add('bamboo_decoy', 3);

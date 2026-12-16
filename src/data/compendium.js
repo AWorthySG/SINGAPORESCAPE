@@ -1185,10 +1185,11 @@ export const CHAPTERS = [
             'A dark swirl marks a passing school. Use matching tackle there to halve your cast time and hook only that species. When the school leaves, your usual speed and catch mix return.',
             'Every fish in a double or triple catch earns XP. Rarer, higher-level fish give more. Moonfish, lantern koi and abyssal stargazers earn extra XP at night.',
             'Buy tackle at the **General Store** or **Siloso Surf Shack**, craft it or collect it from monsters. Tap **Find item** in the tackle picker for shops, recipes and drops. You can preview the odds before you buy.',
-            'Freshwater takes artificial lures. In brackish and salt water you can also try marine worms, prawns, squid strips or tamban. Each cast uses one bait or feather lure, even when you release your catch. Other lures can be reused.',
+            'Freshwater takes artificial lures. In brackish and salt water you can also try marine worms, prawns, squid strips or tamban. A landed cast uses one piece of bait or wears your lure, even on release.',
+            'Watch **Durability** in **Bait & lures**. A torn tail, chipped lip or bent hook slows your next casts. A sharp bite or heavy pull can break a lure. You keep the catch and automatically fit a matching spare from your bag. You can also replace a worn lure early.',
             'Every combination needs at least two unlocked species, with one exception. **Egi** only catches bigfin reef squid, and only that jig can catch them. Try Sentosa, Pulau Hantu or the Southern Islands. For longfin squid at Changi, try a metal micro jig instead.',
             () => ({ table: { head: ['Bag item', 'Per cast', 'Possible catches'], rows: Object.values(TACKLE).map(t => [
-              itemName(t.itemId), t.consumable ? 'Uses 1' : 'Reusable',
+              itemName(t.itemId), t.consumable ? 'Uses 1' : 'Takes wear',
               Object.keys(t.weights).map(id => itemName(id).replace(/^Raw /, '')).sort().join(', '),
             ]) } }),
             'Auto Gather uses your selected tackle and skips incompatible waters. If supplies run out, restock or select another item in your bag.',

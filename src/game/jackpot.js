@@ -100,6 +100,9 @@ export const HUNT_CROWD = {
   bird_snare: 'flock', squirrel_trap: 'nest', quail_covey: 'covey', lizard_snare: 'nest', mousedeer_trail: 'herd', boar_pit: 'herd',
   python_trap: 'nest', civet_trail: 'family', crocodile_trap: 'nest', hornbill_nest: 'flock', qilin_trail: 'herd', pangolin_burrow: 'warren',
   colugo_trap: 'family', tiger_trail: 'family', garuda_nest: 'flock', naga_track: 'nest', sunbird_nest: 'nest', phoenix_roost: 'flock', simurgh_perch: 'flock',
+  tailorbird_thicket: 'family', dragonfly_pool: 'swarm', flying_fox_roost: 'colony', kingfisher_bank: 'brood',
+  otter_holt: 'raft', fiddler_crab_flat: 'colony', weaver_colony: 'flock', porcupine_den: 'family',
+  owl_hollow: 'parliament', orchid_mantis_patch: 'brood', cloud_leopard_ledge: 'litter', moon_hare_glade: 'drove',
 };
 const between = ([a, b]) => a + Math.floor(roll() * (b - a + 1));
 const count = (n) => n.toLocaleString('en-GB');   // "1,120 feathers", as the XP lines write it
@@ -107,7 +110,7 @@ const count = (n) => n.toLocaleString('en-GB');   // "1,120 feathers", as the XP
 // leaves", "70 peaches of immortality" and "140 eternal lotuses", but "75 raw
 // venison", "140 pangolin scales" and "840 kangkong" (meat, fur and the herbs
 // are counted as they are).
-const AS_IS = /(s|meat|venison|fur|kangkong|ali|kucing|bumi|ginseng|lingzhi|calamansi|\brice|\bquail)$/;
+const AS_IS = /(s|meat|venison|fur|down|fluff|fibre|kangkong|ali|kucing|bumi|ginseng|lingzhi|calamansi|\brice|\bquail)$/;
 export function many(name) {
   const of = name.indexOf(' of ');
   if (of > 0) return many(name.slice(0, of)) + name.slice(of);
@@ -131,7 +134,8 @@ export function huntJackpot(game, obj, { xpEach }) {
   tallyWhole(main.id, got);
   game.skills.addXp('hunter', xpEach * n, 'resource');
   const crowd = HUNT_CROWD[obj.objId] || 'flock', name = getItem(main.id).name;
-  game.msg(`It was a whole ${crowd}: you catch ${count(got)} ${many(name.toLowerCase())} at once!`, 'level');
+  const haul = `${count(got)} ${many(name.toLowerCase())}`;
+  game.msg(obj.def.tracking ? `A whole ${crowd} passed through! You find ${haul}.` : `It was a whole ${crowd}: you catch ${haul} at once!`, 'level');
   const cx = (obj.x + 0.5) * TILE, cy = (obj.y + 0.5) * TILE, col = obj.def.color || '#caa15a';
   game.spawnPoof?.(cx, cy, col); game.spawnPoof?.(cx - 8, cy + 4, col); game.spawnPoof?.(cx + 8, cy - 3, '#ffffff');
   game.spawnSparkle?.(game.player, '#e8c46a', 14);

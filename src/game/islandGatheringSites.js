@@ -8,6 +8,7 @@ import { TERRAIN } from '../data/terrain.js';
 import { districtSceneryTiles } from '../render/districtscenery.js';
 import { placementStep, tileAt } from './bakedPlacements.js';
 import { HOME_H, HOME_W } from './home.js';
+import { surveyHunterGrounds } from './landResourceSites.js';
 import { MAX_WILD_LEVEL, wildTreeDensity } from './wildtrees.js';
 
 // A surveyed Singapore opening, then two anchors in the original layout.
@@ -107,18 +108,25 @@ function survey({ world, npcs, home }) {
     }
     return false;
   };
-  function usable(x, y, reach) {
+  function usable(x, y, reach, trap = false) {
     const i = world.idx(x, y);
     if (reserved[i] || danger[i] || !reach[i] || (overland && !overland[i]) || baseBlocked[i] || world.boardwalkAt(x, y)
       || world.gatheringNodeAtOrigin(x, y)) return false;
     if (terrain[i] !== TERRAIN.GRASS && terrain[i] !== TERRAIN.DARKGRASS && terrain[i] !== TERRAIN.SAND) return false;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      if (!clearing(x + dx, y + dy)) return false;
+    // A non-blocking trap needs only its own clearing and two open sides.
+    // Trees and rocks must also leave a route around the occupied square.
+    if (trap) {
+      if (!clearing(x, y)) return false;
+    } else {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!clearing(x + dx, y + dy)) return false;
+      }
+      if (!keepsLane(x, y, w, open) || !keepsLane(x, y, w, safe)) return false;
     }
-    if (!keepsLane(x, y, w, open) || !keepsLane(x, y, w, safe)) return false;
     return SIDES.filter(([a, b]) => {
       const j = world.idx(x + a, y + b);
-      return reach[j] && safe(j) && !world.objectAt(x + a, y + b) && world.stepOk(x, y, x + a, y + b);
+      return reach[j] && safe(j) && !world.objectAt(x + a, y + b) && world.stepOk(x, y, x + a, y + b)
+        && (!trap || clearing(x + a, y + b));
     }).length >= 2;
   }
 
@@ -158,7 +166,7 @@ function survey({ world, npcs, home }) {
   const spawn = world.spawnPoint, start = route[world.idx(spawn.x, spawn.y)];
   const distance = p => Math.abs(p.x - spawn.x) + Math.abs(p.y - spawn.y);
   const nearby = world.stations.filter(p => world.zoneAt(p.x, p.y)?.mrt).sort((a, b) => distance(a) - distance(b));
-  return site => {
+  const find = site => {
     if (geographic) {
       if (start && (site.objId === 'saga_tree' || site.objId === 'calcite_seam')) {
         for (const p of nearby.slice(0, 24)) {
@@ -181,15 +189,16 @@ function survey({ world, npcs, home }) {
     }
     return null;
   };
+  return { find, route, overland, reserve, usable };
 }
 
 export function installIslandGathering(game) {
   const { world } = game, step = placementStep(world, 'islandGathering');
-  const find = !step.replaying && survey(game);
+  const ground = !step.replaying && survey(game);
   for (const site of ISLAND_GATHERING_SITES) {
     const { id, objId, name, kind } = site;
     if (world.groves.some(g => g.id === id)) continue;
-    const tiles = step.pick(() => find(site));
+    const tiles = step.pick(() => ground.find(site));
     if (!tiles?.length) continue;
     const nodes = tiles.map(i => tileAt(world, i));
     const [{ x: cx, y: cy }] = nodes, region = world.zoneAt(cx, cy).name;
@@ -198,4 +207,7 @@ export function installIslandGathering(game) {
     world.groves.push({ id, name, objId, kind, region, count: nodes.length, cx, cy,
       x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
   }
+  // Reuse the survey but record the new grounds separately. An older
+  // prepared island can replay its groves and survey just the missing sites.
+  return placementStep(world, 'hunterGrounds').pick(() => surveyHunterGrounds(world, ground || survey(game), NEARBY)) || [];
 }

@@ -168,6 +168,7 @@ function doubleOf(a, plain) {
 export function runSkillAction(game, a, resolver, quickCast = false) {
   const skill = actionSkill(a);
   if (!skill || !SKILL_UNLOCKS[skill]) return resolver();
+  const featherCast = a.type === 'fish' && game.fishingTackle === 'feather';
   const fx = unlockFx(game, skill, a.type);
   const obj = a.obj;
   // A station can lend bonuses of its own (the kampong home's upgraded range, home.js).
@@ -204,12 +205,12 @@ export function runSkillAction(game, a, resolver, quickCast = false) {
     for (const [id, qty] of gained) game.lifePlay.product(skill, id, qty);
   }
   if (GATHER_KINDS.has(a.type) && gained.length) {
-    // A decoy is automatic. A feather lure is selected and paid for by the cast.
-    // Check what was spent so even the last lure earns its bonus exactly once.
+    // A fly gives its double roll on every landed cast, including the one
+    // that strips the last fly. Only a new Quick cast makes another roll.
     const c = GATHER_CONSUMABLES[skill];
     let double = fx.double || 0;
     if (c && game.inventory.count(c.id) > 0) { game.inventory.remove(c.id, 1); double += c.double; }
-    if (a.type === 'fish' && spent.some(([id]) => id === 'feather_lure')) double += FEATHER_LURE_DOUBLE;
+    if (featherCast) double += FEATHER_LURE_DOUBLE;
     // Only the original gather can double. Whole trees, seams and flocks
     // are tracked separately (jackpot.js).
     const plain = gained.map(([id, n]) => [id, n - (haul.get(id) || 0)]).filter(([, n]) => n > 0);

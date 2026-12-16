@@ -179,7 +179,7 @@ export function openTrainingPlan(ui) {
       if (plan.steps.some(s => s.kind === 'gather' && OBJECTS[s.id].type === 'fishing')) {
         const fish = add(root, 'section');
         add(fish, 'strong', 'Approved tackle');
-        add(fish, 'small', 'Use carried tackle in the order selected. Each fish step can use up to its target quantity of bait. If nothing fits, buy approved consumable bait only within your total coin limit.');
+        add(fish, 'small', 'Use carried tackle in the order selected. Pack spare lures in case one breaks. Each fish step can use up to its target quantity of bait. The coin limit only covers approved bait purchases.');
         for (const [id, rig] of Object.entries(TACKLE)) {
           const check = toggle(fish, rig.name + ' · ' + g.inventory.count(rig.itemId), plan.rigs.includes(id));
           check.onchange = () => {

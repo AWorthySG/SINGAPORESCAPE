@@ -132,8 +132,44 @@
   display: block;
   font: 800 var(--fs-xs) / 1.35 var(--font);
 }
-#game-root #modal-body .fish-choices :is(small, .fish-actions) { margin-top: 8px; }
+#game-root #modal-body .fish-choices .fish-actions,
+#game-root #modal-body #fish-detail small,
+#game-root #modal-body .fish-choices > small { margin-top: 8px; }
 #game-root #modal-body .fish-picker .fish-warning { color: var(--mg-rose); }
+#game-root #modal-body .fish-wear {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--mg-line);
+  border-radius: 12px;
+  background: var(--mg-sky-soft);
+  color: var(--mg-petrol);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .fish-wear-bar {
+  display: block;
+  margin: 5px 0;
+  height: 10px;
+  overflow: hidden;
+  border: 2px solid var(--mg-track);
+  border-radius: 999px;
+  background: var(--mg-track);
+}
+#game-root #modal-body .fish-wear-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mg-mint);
+}
+#game-root #modal-body .fish-wear-bar.low i { background: #ff9982; }
+#game-root #modal-body .fish-wear [data-lure-result]:empty { display: none; }
+#game-root #modal-body .fish-replace {
+  padding-top: 8px;
+  border-top: 1px solid var(--mg-line);
+}
 #game-root #modal-body .fish-conditions {
   display: flex;
   align-items: center;
@@ -191,6 +227,8 @@
 }
 #game-root #modal-body .fish-picker [data-fish-apply] { flex: 1 1 9em; background: var(--mg-mint); }
 #game-root #modal-body .fish-picker [data-fastest] { background: var(--mg-sky-soft); color: var(--mg-petrol); }
+#game-root #modal-body .fish-picker [data-lure-replace] { justify-self: start; }
+#game-root #modal-body .fish-picker [data-lure-confirm] { background: var(--mg-rose-soft); color: var(--mg-rose); }
 #game-root #modal-body .fish-picker [hidden] { display: none; }
 #game-root #modal-body .fish-picker button:disabled { background: var(--mg-locked); color: var(--mg-muted); box-shadow: none; }
 #game-root #modal-body :is(.fish-picker button, .fish-picker select, .fish-forecast summary, .life-tackle):focus-visible {
@@ -236,6 +274,7 @@
 }
 #game-root #modal-body .fish-species li small,
 #game-root #modal-body .fish-tips { color: var(--mg-muted); }
+#game-root #modal-body .fish-species li .fish-risk { margin-top: 3px; color: var(--mg-rose); }
 #game-root #modal-body .fish-species .fish-target-row {
   padding-inline: 6px;
   background: var(--mg-sky-soft);

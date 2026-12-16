@@ -38,6 +38,7 @@ import { classSpell } from '../data/magic.js';
 import { geographicTile } from '../data/worldlayout.js';
 import { legacyWaterId, OBJECTS } from '../data/objects.js';
 import { TACKLE } from '../data/fishingWaters.js';
+import { readLureWear } from './lureWear.js';
 import { ITEMS } from '../data/items.js';
 import { AWORTHY_WEAR_LEVEL } from '../data/aworthyEquipment.js';
 import { NPCS } from '../data/npcs.js';
@@ -301,6 +302,7 @@ function captureSnapshot(game, reuseSlots) {
     bowQuiverGiven: !!game.bowQuiverGiven,   // the one-off quiver grant (game._giveBowQuiver)
     fisherTackleGiven: !!game.fisherTackleGiven,
     fishingTackle: tackleChoice(game.fishingTackle),
+    lureWear: readLureWear(game, game.lureWear),
     inventoryTackle: true,
     gunRoundsGiven: !!game.gunRoundsGiven,   // the one-off rounds for guns from before the ammo slot (rounds.js)
     playMs: Math.floor(game.playMs || 0),   // time played, shown when choosing between a cloud and a device save
@@ -1405,11 +1407,12 @@ function loadFields(game, data) {
   game._fitCorsairParangs();
   game.fisherTackleGiven = data.fisherTackleGiven === true;
   game.fishingTackle = tackleChoice(data.fishingTackle);
+  game.lureWear = readLureWear(game, data.lureWear);
   // Previously these lures were menu choices. Honour the last selection once,
   // without replacing sold lures or replenishing consumables on future loads.
   if (!data.inventoryTackle) {
     for (const rig of new Set([TACKLE.grub, TACKLE[game.fishingTackle]])) {
-      if (!rig.consumable && !game.inventory.count(rig.itemId) && !game.bank.count(rig.itemId)) {
+      if (!rig.consumable && rig !== TACKLE.feather && !game.inventory.count(rig.itemId) && !game.bank.count(rig.itemId)) {
         game.inventory.add(rig.itemId, 1);
       }
     }

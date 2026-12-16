@@ -59,6 +59,7 @@ import { focusTimer } from './bonusTimers.js';
 import { openSkillGuide as openGuide, gatherPicksHTML, mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 import { openFishingTackle } from './fishingui.js';
 import { TACKLE, tackleForItem } from '../data/fishingWaters.js';
+import { lureCondition } from '../game/lureWear.js';
 import { OBJECTS } from '../data/objects.js';
 import { AWORTHY_SETS } from '../data/aworthyEquipment.js';
 import { SUBJECTS, SUBJECT_BY_ID, TOPICS, TOPIC_BY_ID } from '../data/questions.js';
@@ -2529,10 +2530,14 @@ export class UI {
       const item = getItem(sl.id);
       const type = bagItemType(item);
       const tackle = tackleForItem(sl.id);
-      const tackleInfo = tackle ? ` · ${TACKLE[tackle].consumable ? 'Consumable' : 'Reusable'}` : '';
+      const wear = tackle && lureCondition(this.game, tackle);
+      const tackleInfo = tackle ? ` · ${wear ? 'Reusable' : 'Consumable'}` : '';
+      const condition = wear?.stock ? `<div><b>${wear.pct}% durability</b> · ${wear.left}/${wear.max} · ${formatNumber(wear.spares)} spare${wear.spares === 1 ? '' : 's'}</div>`
+        + (wear.damage ? `<div>${escapeHtml(wear.damage)} · −${wear.penalty}% cast speed</div>` : '') : '';
       return itemTipTitle(sl.id, sl.q, gearMarkTag(gearMarker(this.game)(sl.id, sl.q)))
         + `<span class="bag-item-type" data-bag-type="${type.id}">${type.label}${tackleInfo}</span>`
         + (tackle ? `<div><b>${tackle === this.game.fishingTackle ? 'Selected for fishing' : 'Use for fishing'}</b></div>` : '')
+        + condition
         + itemTipDescription(item) + (item.equip ? this._gearTip(sl.id, 'main', sl.q || null) : '');
     }, () => this._invOptions(i));
     deferSlotArt(cell, (show) => this._paintInventoryCell(cell, show ? this.game.inventory.slotAt(i) : null));

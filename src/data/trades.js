@@ -357,6 +357,44 @@ export const HUNT = {
   simurgh_perch: { name: 'Simurgh perch', level: EMPYREAN_LEVEL, xp: 3450, lowChance: 0.2, highChance: 0.6, depleteChance: 0.35, respawn: 45,
     gives: [{ id: 'simurgh_pinions' }], color: '#ffd0ab',
     examine: 'Iridescent flight feathers catch the light where the simurgh rests above the clouds.' },
+  // Tracking grounds use the normal Hunter cycle. Collect shed material
+  // and signs of wildlife without disturbing the animals or their young.
+  tailorbird_thicket: { name: 'Tailorbird thicket', tracking: true, level: 6, xp: 39, lowChance: 0.40, highChance: 0.92, depleteChance: 0.15, respawn: 9,
+    gives: [{ id: 'tailorbird_down' }, { id: 'feather', chance: 0.25, min: 1, max: 3 }], color: '#a7bc58',
+    examine: 'A pair of broad leaves stitched together with silk. Loose down drifts onto the path below.' },
+  dragonfly_pool: { name: 'Dragonfly pool', tracking: true, level: 22, xp: 74, lowChance: 0.31, highChance: 0.86, depleteChance: 0.15, respawn: 12,
+    gives: [{ id: 'dragonfly_wing' }], color: '#46ced0',
+    examine: 'Blue dragonflies skim the lily pads. The water gathers papery wings against the reeds.' },
+  flying_fox_roost: { name: 'Flying fox roost', tracking: true, level: 33, xp: 98, night: true, lowChance: 0.28, highChance: 0.82, depleteChance: 0.15, respawn: 13,
+    gives: [{ id: 'flying_fox_tuft' }], color: '#bf7653',
+    examine: 'When the flying foxes leave to feed at dusk, look for chestnut tufts on the fig bark.' },
+  kingfisher_bank: { name: 'Kingfisher bank', tracking: true, level: 47, xp: 142, lowChance: 0.24, highChance: 0.78, depleteChance: 0.15, respawn: 15,
+    gives: [{ id: 'kingfisher_plume' }, { id: 'feather', chance: 0.35, min: 2, max: 5 }], color: '#289ece',
+    examine: 'A collared kingfisher dives from the same branch each morning. Blue plumes dot the sand beneath it.' },
+  otter_holt: { name: 'Otter holt', tracking: true, level: 62, xp: 196, lowChance: 0.20, highChance: 0.72, depleteChance: 0.15, respawn: 17,
+    gives: [{ id: 'otter_whisker' }], color: '#b38568',
+    examine: 'Paw prints lead away from the burrow to a sunny rock where smooth-coated otters groom.' },
+  fiddler_crab_flat: { name: 'Fiddler crab flat', tracking: true, level: 75, xp: 253, lowChance: 0.17, highChance: 0.69, depleteChance: 0.14, respawn: 18,
+    gives: [{ id: 'fiddler_claw' }, { id: 'seashell', chance: 0.18 }], color: '#ff9252',
+    examine: 'Orange claws wave over the mudflat. The tide leaves hollow casts of old shells along the roots.' },
+  weaver_colony: { name: 'Baya weaver colony', tracking: true, level: 110, xp: 575, lowChance: 0.20, highChance: 0.60, depleteChance: 0.35, respawn: 45,
+    gives: [{ id: 'weaver_fibre' }, { id: 'feather', chance: 0.40, min: 4, max: 8 }], color: '#e8b535',
+    examine: 'Woven nests hang like little flasks. Baya weavers drop spare grass strips as they braid the entrances.' },
+  porcupine_den: { name: 'Porcupine den', tracking: true, level: 145, xp: 820, night: true, lowChance: 0.20, highChance: 0.60, depleteChance: 0.35, respawn: 45,
+    gives: [{ id: 'porcupine_quill' }], color: '#b8a997',
+    examine: 'Paired tracks and gnawed fruit lead to a hollow log. Striped quills lie among the leaves.' },
+  owl_hollow: { name: 'Owl hollow', tracking: true, level: 180, xp: 1140, night: true, lowChance: 0.20, highChance: 0.60, depleteChance: 0.35, respawn: 45,
+    gives: [{ id: 'owl_plume' }, { id: 'feather', chance: 0.28, min: 6, max: 10 }], color: '#b9a2d5',
+    examine: 'A soft hoot carries from the hollow. A few barred feathers cling to the moss below.' },
+  orchid_mantis_patch: { name: 'Orchid mantis patch', tracking: true, level: 225, xp: 1570, lowChance: 0.20, highChance: 0.60, depleteChance: 0.35, respawn: 45,
+    gives: [{ id: 'mantis_moult' }], color: '#f196ba',
+    examine: 'One pink petal turns to look at you. An empty mantis skin hangs from the flower spike.' },
+  cloud_leopard_ledge: { name: 'Clouded leopard ledge', tracking: true, level: 350, xp: 2930, night: true, lowChance: 0.20, highChance: 0.60, depleteChance: 0.35, respawn: 45,
+    gives: [{ id: 'cloud_leopard_fur' }], color: '#c49356',
+    examine: 'Broad paw prints mark a misty ridge. A clouded leopard has brushed past the thorny vines.' },
+  moon_hare_glade: { name: 'Moon hare glade', tracking: true, level: 550, xp: 4420, night: true, lowChance: 0.20, highChance: 0.60, depleteChance: 0.35, respawn: 45,
+    gives: [{ id: 'moon_hare_fluff' }], color: '#c1ccff',
+    examine: 'Silver prints skip across the grass. Tiny clouds of moon hare fluff catch in the clover.' },
 };
 spaceResources(Object.values(HUNT));
 
@@ -368,7 +406,7 @@ export const HUNTER_SITES = [
   { objId: 'simurgh_perch', sites: [[441, 342], [441, 346], [440, 320], [440, 324], [437, 333]] },
 ];
 
-// Hunter goods worked into archer armour at a crafting table.
+// Hunter goods worked at a crafting table.
 export const HIDE_CRAFT = spaceWorkshop([
   { result: 'leather_body', inputs: [{ id: 'squirrel_pelt', qty: 3 }], level: 10, xp: 40 },
   { result: 'coif', inputs: [{ id: 'lizard_skin', qty: 2 }], level: 20, xp: 60 },
@@ -378,4 +416,18 @@ export const HIDE_CRAFT = spaceWorkshop([
   { result: 'dragonhide_coif', inputs: [{ id: 'croc_hide', qty: 3 }], level: 62, xp: 230 },
   { result: 'dragonhide_chaps', inputs: [{ id: 'croc_hide', qty: 4 }], level: 65, xp: 280 },
   { result: 'dragonhide_body', inputs: [{ id: 'croc_hide', qty: 5 }], level: 70, xp: 350 },
+  // Choose these alternatives by hand so Craft all leaves tracking finds
+  // available for donations and mastery. Use the existing workshop tiers.
+  { result: 'feather_lure', qty: 10, inputs: [{ id: 'barbed_hooks', qty: 10 }, { id: 'tailorbird_down', qty: 3 }], level: 25, xp: 40, upgrade: true },
+  { result: 'diving_minnow_lure', inputs: [{ id: 'barbed_hooks', qty: 2 }, { id: 'oak_logs', qty: 1 }, { id: 'dragonfly_wing', qty: 2 }], level: 10, xp: 22, tool: 'knife', upgrade: true },
+  { result: 'woollen_blanket', inputs: [{ id: 'wool', qty: 2 }, { id: 'flying_fox_tuft', qty: 2 }], level: 40, xp: 120, upgrade: true },
+  { result: 'surface_popper_lure', inputs: [{ id: 'barbed_hooks', qty: 2 }, { id: 'mangrove_logs', qty: 1 }, { id: 'kingfisher_plume', qty: 1 }], level: 15, xp: 30, tool: 'knife', upgrade: true },
+  { result: 'sinking_stickbait', inputs: [{ id: 'barbed_hooks', qty: 2 }, { id: 'mahogany_logs', qty: 1 }, { id: 'otter_whisker', qty: 2 }], level: 50, xp: 130, tool: 'knife', upgrade: true },
+  { result: 'egi_jig', inputs: [{ id: 'barbed_hooks', qty: 2 }, { id: 'teak_logs', qty: 1 }, { id: 'fiddler_claw', qty: 1 }, { id: 'feather', qty: 2 }], level: 30, xp: 75, tool: 'knife', upgrade: true },
+  { result: 'bamboo_decoy', qty: 80, inputs: [{ id: 'nyatoh_logs', qty: 4 }, { id: 'weaver_fibre', qty: 1 }], level: 70, xp: 156, tool: 'knife', upgrade: true },
+  { result: 'refine_scroll', qty: 4, inputs: [{ id: 'ruby', qty: 1 }, { id: 'adamant_bar', qty: 1 }, { id: 'porcupine_quill', qty: 1 }], level: 70, xp: 200, tool: 'chisel', upgrade: true },
+  { result: 'refine_scroll', qty: 7, inputs: [{ id: 'diamond', qty: 1 }, { id: 'rune_bar', qty: 1 }, { id: 'owl_plume', qty: 1 }], level: 90, xp: 340, tool: 'chisel', upgrade: true },
+  { result: 'upgrade_ward', qty: 3, inputs: [{ id: 'mantis_moult', qty: 1 }, { id: 'diamond', qty: 1 }, { id: 'rune_bar', qty: 2 }], level: 120, xp: 900, tool: 'chisel', upgrade: true },
+  { result: 'upgrade_ward', qty: 5, inputs: [{ id: 'cloud_leopard_fur', qty: 1 }, { id: 'diamond', qty: 1 }, { id: 'orichalcum_bar', qty: 2 }], level: 160, xp: 985, tool: 'chisel', upgrade: true },
+  { result: 'upgrade_ward', qty: 8, inputs: [{ id: 'moon_hare_fluff', qty: 1 }, { id: 'diamond', qty: 1 }, { id: 'eternal_bar', qty: 2 }], level: 300, xp: 2425, tool: 'chisel', upgrade: true },
 ]);

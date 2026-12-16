@@ -1461,6 +1461,16 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   }
   I.pangolin_scales = hideIcon('#a8743a'); I.colugo_fur = hideIcon('#9a9a8a'); I.naga_scale = hideIcon('#3ab08a');
   I.tiger_whisker = I.feather; I.garuda_plume = I.feather; I.phoenix_ember = I.hornbill_casque;
+  // Hunter finds use their own painted stickers in the inventory and catalogue.
+  for (const [id, fallback] of Object.entries({
+    tailorbird_down: I.feather, dragonfly_wing: I.feather, flying_fox_tuft: I.colugo_fur,
+    kingfisher_plume: I.feather, otter_whisker: I.tiger_whisker, fiddler_claw: I.hornbill_casque,
+    weaver_fibre: I.feather, porcupine_quill: I.boar_tusk, owl_plume: I.feather,
+    mantis_moult: I.pangolin_scales, cloud_leopard_fur: I.squirrel_pelt, moon_hare_fluff: I.colugo_fur,
+  })) {
+    ITEM_ART.add(id);
+    I[id] = fallback;
+  }
   I.casino_chip = I.coins;
   for (const [id, from] of [['pest_token', 'coins'], ['hunter_bait', 'fishing_bait'], ['forager_lamp', 'djinn_lamp'],
     ['codex_quill', 'feather'], ['mosquito_net_cape', 'pilgrim_cape']]) I[id] = I[from] || I.coins;

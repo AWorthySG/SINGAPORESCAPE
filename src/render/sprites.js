@@ -3358,7 +3358,9 @@ const WORLD_ART = {
   ...Object.fromEntries(['dorado_spot', 'bluefin_spot', 'sailfish_spot', 'moonfish_spot', 'rift_eel_spot'].map((k) => [`obj-${k}`, [44, 34, 12]])),
   'obj-arowana_pool': [46, 38, 12],
   ...Object.fromEntries(['pangolin_burrow', 'colugo_trap', 'tiger_trail', 'garuda_nest', 'naga_track', 'phoenix_roost',
-    'civet_trail', 'sunbird_nest', 'simurgh_perch'].map((k) => [`obj-${k}`, [44, 38, 14]])),
+    'civet_trail', 'sunbird_nest', 'simurgh_perch', 'tailorbird_thicket', 'dragonfly_pool', 'flying_fox_roost',
+    'kingfisher_bank', 'otter_holt', 'fiddler_crab_flat', 'weaver_colony', 'porcupine_den', 'owl_hollow',
+    'orchid_mantis_patch', 'cloud_leopard_ledge', 'moon_hare_glade'].map((k) => [`obj-${k}`, [44, 38, 14]])),
   ...Object.fromEntries(['temple_vault', 'observatory_chest', 'smugglers_hold', 'rift_treasury'].map((k) => [`obj-${k}`, [50, 46, 16]])),
   ...Object.fromEntries(Object.entries({
     supertree_skyway: ['stairs', 'bridge', 'vines', 'zipline'], container_yard_run: ['stack', 'gap', 'crane', 'ropes', 'chute'],

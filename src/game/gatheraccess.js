@@ -36,7 +36,7 @@ export function gatherAccess(game, hasTool = (t) => game.hasTool(t)) {
     const def = node?.def || source;
     const type = def?.type, skill = SOURCE_SKILLS[type];
     if (!skill || (node && game.world.objectAt(node.x, node.y) !== node)) return unavailable;
-    if (node?.depleted && !ignoreDepleted) return { code: 'depleted', skill, message: WAIT_TEXT[type] || 'Waiting for the gathering spot to recover' };
+    if (node?.depleted && !ignoreDepleted) return { code: 'depleted', skill, message: def.tracking ? 'Waiting for fresh tracks' : WAIT_TEXT[type] || 'Waiting for the gathering spot to recover' };
 
     if (!levels.has(skill)) levels.set(skill, game.skills.level(skill));
     const level = levels.get(skill);

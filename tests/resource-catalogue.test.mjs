@@ -28,6 +28,21 @@ function atNode(rows, id, key) {
   return method;
 }
 
+test('Wildlife tracks shows each habitat with a painted find and a crafting use', () => {
+  const g = player();
+  const tracks = gatherSources().filter(s => s.skill === 'hunter' && s.tracking);
+  const gallery = resourceGallery(g, 'hunter', { filter: 'tracks' });
+  const recipes = recipesFor('crafting');
+  assert.equal(tracks.length, 12);
+  for (const spot of tracks) {
+    const item = spot.gives[0].id;
+    assert.ok(gallery.includes(`obj-${spot.key}.webp`), spot.key);
+    assert.ok(gallery.includes(`item-${item}.webp`), item);
+    assert.ok(recipes.some(r => r.inputs.some(i => i.id === item)), item);
+  }
+  assert.ok(!gallery.includes('obj-bird_snare.webp'));
+});
+
 test('search keeps XP paired with its source and shows full-size locked art', () => {
   const g = player();
   const skill = 'mining';

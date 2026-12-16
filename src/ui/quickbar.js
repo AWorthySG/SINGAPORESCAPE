@@ -14,7 +14,7 @@
 // one tap goes and starts it (game/quickbar.js startLifeSkill). While the
 // gathering card shows, its own "Life skills ›" opens that grid, so the small
 // button stands down (styles/dock.css).
-import { QB_ACTIONS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutPlan, startLifeSkill, lifeAutoPlan, activeLifeAuto } from '../game/quickbar.js';
+import { QB_ACTIONS, QB_DEFAULT, quickbarOf, setQuickSlot, runQuickAction, LIFE_SHORTCUTS, lifeShortcutPlan, startLifeSkill, lifeAutoPlan, activeLifeAuto, tackleLabel } from '../game/quickbar.js';
 import { autoIntent, autoPreviewHTML, lifeDetail, runAutoControl } from './lifeautoui.js';
 import { currentTackleLabel } from './fishingui.js';
 import { hudFlag } from './hudflags.js';
@@ -205,7 +205,7 @@ export class QuickBar {
     const draw = (body) => {
       const skills = auto ? LIFE_SHORTCUTS.filter((s) => SKILL_BY_ID[s].group !== 'combat') : LIFE_SHORTCUTS;
       const active = activeLifeAuto(g), care = g.parenting?.auto;
-      let tackle = currentTackleLabel(g);
+      let tackle = currentTackleLabel(g), shortRig = tackleLabel(g);
       const running = [active, care && 'parenting'].filter(Boolean);
       const hint = auto
         ? 'Tap a skill to start. Make all can use several recipes at the same station. Tap a running skill to stop it.'
@@ -224,9 +224,11 @@ export class QuickBar {
           const pct = Math.round(skillProgress(g.skills, s) * 100);
           const action = auto && plan.active ? 'Stop Auto' : auto && plan.blocked ? 'See requirements' : plan.action;
           const intent = auto ? ` data-life-auto="${autoIntent(plan)}"` : '';
+          const detail = auto ? autoPreviewHTML(g, s, plan) : lifeDetail(g, s, plan);
+          const preview = s === 'fishing' ? detail.replace(esc(shortRig), `<span data-life-rig>${esc(shortRig)}</span>`) : detail;
           return `<button type="button" class="life-btn" data-life="${esc(s)}"${intent} title="${esc(plan.hint)}">`
             + `<span class="life-ic">${skillIconSVG(s, 64)}</span><span class="life-lv">Lv ${level}</span>`
-            + `<span class="life-txt"><b>${esc(SKILL_BY_ID[s]?.name || s)}</b><small>${auto ? autoPreviewHTML(g, s, plan) : lifeDetail(g, s, plan)}</small></span>`
+            + `<span class="life-txt"><b>${esc(SKILL_BY_ID[s]?.name || s)}</b><small>${preview}</small></span>`
             + `<span class="life-xp" title="${top ? 'Top level' : `${pct}% of the way to level ${level + 1}`}"><i style="width: ${pct}%"></i></span>`
             + `<span class="life-go${plan.blocked ? ' life-check' : ''}">${esc(action)}</span></button>`;
         }).join('') + '</div>';
@@ -243,6 +245,12 @@ export class QuickBar {
         if (tackle !== label) {
           tackle = label;
           body.querySelector('[data-tackle-label]').textContent = label + ' ›';
+          const fishing = body.querySelector('[data-life="fishing"]');
+          const rig = fishing?.querySelector('[data-life-rig]');
+          const nextRig = tackleLabel(g);
+          if (rig) rig.textContent = nextRig;
+          if (fishing) fishing.title = fishing.title.replace(shortRig, nextRig);
+          shortRig = nextRig;
         }
         if (active === activeLifeAuto(g) && care === g.parenting?.auto) return;
         const skill = body.ownerDocument?.activeElement?.dataset?.life;

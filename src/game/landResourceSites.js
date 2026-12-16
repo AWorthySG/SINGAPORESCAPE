@@ -1,7 +1,9 @@
-import { keepsLane, spawnReach } from '../data/gatheringLayout.js';
+import { gatheringFits, keepsLane, spawnReach } from '../data/gatheringLayout.js';
 import { OBJECTS } from '../data/objects.js';
+import { resourceTier } from '../data/resourcelevels.js';
 import { TERRAIN } from '../data/world.js';
-import { placementStep } from './bakedPlacements.js';
+import { placementStep, tileAt } from './bakedPlacements.js';
+import { nearWater } from './habitats.js';
 
 const SITES = [
   { id: 'macritchie_ochre_banks', name: 'MacRitchie Ochre Banks', objId: 'ochre_clay_bank', region: 'MacRitchie Reservoir',
@@ -106,5 +108,99 @@ export function placeSupplementalHunterSites(world, npcs) {
       || world.zoneAt(x, y)?.name !== site.region || world.gatheringNodeAtOrigin(x, y)) continue;
     const approaches = SIDES.filter(([dx, dy]) => open(x + dx, y + dy) && world.stepOk(x + dx, y + dy, x, y));
     if (approaches.length >= 2) world.addObject(site.objId, x, y);
+  }
+}
+
+// The same districts are present in both layouts. Try each species' home
+// first, with alternate habitats for a crowded bank or a narrow clearing.
+const GROUNDS = [
+  { objId: 'tailorbird_thicket', regions: ['Bukit Timah', 'MacRitchie Reservoir', 'Jurong Forest'] },
+  { objId: 'dragonfly_pool', regions: ['MacRitchie Reservoir', 'Punggol Waterway', 'Sungei Buloh Wetlands'], shore: true },
+  { objId: 'flying_fox_roost', regions: ['Jurong Forest', 'Bukit Timah', 'Kranji Farmlands'] },
+  { objId: 'kingfisher_bank', regions: ['Changi Coast', 'Punggol Waterway', 'Marina Bay'], shore: true },
+  { objId: 'otter_holt', regions: ['Punggol Waterway', 'Marina Bay', 'MacRitchie Reservoir'], shore: true },
+  { objId: 'fiddler_crab_flat', regions: ['Sungei Buloh Wetlands', 'Changi Coast', 'Sentosa Beach'], shore: true },
+  { objId: 'weaver_colony', regions: ['Kranji Farmlands', 'Sungei Buloh Wetlands', 'Punggol Waterway'] },
+  { objId: 'porcupine_den', regions: ['Mandai Rainforest', 'Bukit Timah', 'Pulau Ubin'] },
+  { objId: 'owl_hollow', regions: ['Coney Island', 'Mandai Rainforest', 'Jurong Forest'] },
+  { objId: 'orchid_mantis_patch', regions: ['Gardens by the Bay', 'Kranji Farmlands', 'Coney Island'] },
+  { objId: 'cloud_leopard_ledge', regions: ['The Celestial Peaks', 'Mandai Rainforest', 'The Shadow Rift'] },
+  { objId: 'moon_hare_glade', regions: ['The Shadow Rift', 'The Celestial Peaks', 'Temasek Ruins'] },
+];
+const GROUP_SIZE = 5;
+
+// The island survey has already reserved existing sites, towns, entrances,
+// spawns and saved work tiles. Keep each group on one connected bank.
+export function surveyHunterGrounds(world, { route, overland, usable, reserve }, nearby) {
+  const groups = [];
+  const zones = new Map(world.zones.filter(z => !z.mrt).map(z => [z.name, z]));
+  const traps = world.objects.filter(o => o.def.type === 'hunt');
+  const installed = new Set(traps.map(o => o.objId));
+  const lateTraps = traps.filter(o => resourceTier(o.def.level) >= 100);
+  const reachMaps = overland ? [route, overland] : [route];
+  const pool = (zone, reach, shore, tier) => {
+    const candidates = [];
+    for (let y = Math.max(2, zone.y0); y <= Math.min(zone.y1, world.mapHeight - 3); y++) {
+      for (let x = Math.max(2, zone.x0); x <= Math.min(zone.x1, world.width - 3); x++) {
+        if (world.zoneAt(x, y) !== zone || !usable(x, y, reach, true)) continue;
+        if (tier > 25 && Math.abs(x - world.spawnPoint.x) + Math.abs(y - world.spawnPoint.y) < 30) continue;
+        // Keep earlier catches out of established endgame Auto Gather loops.
+        if (tier < 100 && lateTraps.some(p => Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) <= 30)) continue;
+        const tile = world.idx(x, y);
+        const rank = shore ? (nearWater(world, x, y, 2) ? 0 : nearWater(world, x, y, 5) ? 1 : 2)
+          : world.terrain[tile] === TERRAIN.DARKGRASS ? 0 : 1;
+        candidates.push({ x, y, tile, rank });
+      }
+    }
+    return candidates.sort((a, b) => a.rank - b.rank);
+  };
+  const apart = (p, q) => Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y));
+  const find = ({ objId, regions, shore }) => {
+    const fallback = shore ? ['Sungei Buloh Wetlands', 'Marina Bay', 'Changi Coast', 'Sentosa Beach']
+      : ['Mandai Rainforest', 'Kranji Farmlands', 'Jurong Forest', 'Bukit Timah'];
+    const def = OBJECTS[objId];
+    const alternatives = [];
+    for (const region of new Set([...regions, ...fallback])) {
+      const zone = zones.get(region);
+      if (!zone || !gatheringFits(def, zone)) continue;
+      for (const reach of reachMaps) {
+        const candidates = pool(zone, reach, shore, resourceTier(def.level));
+        // If a changed map has no full clearing, keep the safe positions
+        // on separate banks instead of dropping the species altogether.
+        for (const p of candidates) {
+          if (alternatives.length === GROUP_SIZE) break;
+          if (alternatives.every(q => apart(p, q) >= 2)) alternatives.push(p);
+        }
+        if (candidates.length < GROUP_SIZE) continue;
+        const byTile = new Map(candidates.map(p => [p.tile, p]));
+        for (const centre of candidates) {
+          const group = [centre];
+          // Visit just this clearing, working out from its best habitat.
+          for (const [dx, dy] of nearby) {
+            const p = byTile.get(world.idx(centre.x + dx, centre.y + dy));
+            if (!p || reach[p.tile] !== reach[centre.tile] || group.some(q => apart(p, q) < 2)) continue;
+            group.push(p);
+            if (group.length === GROUP_SIZE) return group;
+          }
+        }
+      }
+    }
+    return alternatives;
+  };
+  for (const site of GROUNDS) {
+    if (installed.has(site.objId)) continue;
+    const group = find(site);
+    for (const { x, y } of group) reserve(x, y, x, y, 4);
+    groups.push([site.objId, group.map(p => p.tile)]);
+  }
+  return groups;
+}
+
+export function placeHunterGrounds(world, grounds) {
+  for (const [objId, tiles] of grounds) for (const tile of tiles) {
+    const { x, y } = tileAt(world, tile);
+    if (!world.objectAt(x, y) && !world.isBlocked(x, y) && !world.gatheringNodeAtOrigin(x, y)) {
+      world.addObject(objId, x, y);
+    }
   }
 }

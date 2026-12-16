@@ -54,7 +54,21 @@ The base reward per fish rose by 50%. Above a species unlock level of 400, the r
 
 All 11 choices are bag items. Buying, making or looting an item adds it to the bag. Use it from the bag or choose it in Fishing → Bait & lures. The selection is shared with Auto Gather and catch-and-release.
 
-- Keep one soft plastic grub, diving minnow, surface popper, metal micro jig, sinking stickbait or Egi in the bag to use it repeatedly.
-- A cast with marine worms, live prawn bait, squid strips, tamban bait or a feather lure spends one item when it lands. A Quick cast is a second cast. A double catch on the same cast needs no extra supplies.
+- A cast with marine worms, live prawn bait, squid strips or tamban bait spends one item when it lands. A Quick cast is a second cast. A double or triple catch on the same cast uses no extra supplies.
+- All seven artificial lures wear down when you land or release a fish. Waiting for a bite, previewing tackle and failed casts cost nothing. A feather lure still gives its 10% double-catch bonus.
+- Check **Durability** under **Fishing → Bait & lures**. A damaged lure slows the next cast. Your target odds and XP per fish stay the same. Sharp teeth and heavy pulls can cause sudden damage or breakage, especially on a worn lure.
+- The fish and its XP are yours even if the lure breaks. Carry spares of the same type for automatic replacement. To change early, select the worn lure and confirm that you want to discard it. Without a spare, fishing pauses when the lure breaks. Switching rigs or banking tackle preserves wear.
 - The general store and Siloso Surf Shack stock tackle. Open the item's guide to see its recipe and monster sources.
 - Every new character starts with a grub. Returning characters get a starter grub and keep their previously selected reusable lure. Moving the last copy to the bank or selling it makes that selection unavailable until a copy returns to the bag.
+
+| Lure | Fresh durability | Typical damage |
+| --- | ---: | --- |
+| Soft plastic grub | 72 | Nipped or missing tail |
+| Feather lure | 18 | Frayed or stripped feathers |
+| Diving minnow | 180 | Chipped or split diving lip |
+| Surface popper | 210 | Chipped or cracked cup |
+| Metal micro jig | 320 | Scuffed finish or bent hook |
+| Sinking stickbait | 360 | Tooth marks or bent line eye |
+| Egi | 150 | Torn cloth or bent hook crown |
+
+Ordinary catches use one point. Heavy fish, toothy predators and trophy catches can cost more. Half durability or less affects the lure’s action, with a larger penalty at 20% or less.
