@@ -259,6 +259,7 @@ export function navigateSailingPassage(game, passage, side) {
   return { outcome: finishVoyage(game, entry.id, entry.course, { freight: passage.freight }) ? 'landed' : 'closed' };
 }
 
+export const COVE_FIND_XP = 12;
 export const COVE_FIND = [
   { id: 'line', name: 'Fish the shallows', skill: 'fishing', item: 'raw_anchovy' },
   { id: 'reef', name: 'Dive by the reef', skill: 'diving', item: 'seashell' },
@@ -272,7 +273,7 @@ export function exploreCove(game, id) {
   if (!game.inventory.add(pick.item, 1)) return false;
   game.lifePlay?.product(pick.skill, pick.item, 1);
   book.cove.push(id);
-  finish(game, pick.skill, 12, 'You record a new find from the cove.');
+  finish(game, pick.skill, COVE_FIND_XP, 'You record a new find from the cove.');
   return true;
 }
 

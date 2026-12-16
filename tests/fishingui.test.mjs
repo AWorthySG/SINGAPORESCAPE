@@ -20,11 +20,11 @@ test('the gallery includes locked fish and preserves species XP independently of
   game.inventory.count = () => 0;
   game.fishingTackle = 'egi';
   const species = fishCatalogue(), html = fishGallery(game);
-  assert.equal(html.match(/class="sg-fish-card"/g).length, species.length);
+  assert.equal(html.match(/class="sg-gallery-card"/g).length, species.length);
   assert.match(html, /data-item="raw_abyssal_stargazer"/);
   const pond = fishGallery(game, { filter: 'level', text: 'Kampong Glam', order: 'xp' });
   const starters = species.filter(f => ['raw_tilapia', 'raw_gourami'].includes(f.id)).sort((a, b) => b.catch.xp - a.catch.xp);
-  assert.equal(pond.match(/class="sg-fish-card"/g).length, 2);
+  assert.equal(pond.match(/class="sg-gallery-card"/g).length, 2);
   assert.ok(pond.indexOf(starters[0].id) < pond.indexOf(starters[1].id));
   for (const f of starters) assert.ok(pond.includes((f.catch.xp * 2).toLocaleString('en-GB') + ' XP'));
   assert.match(pond, /width="160"/);
