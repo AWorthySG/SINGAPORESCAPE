@@ -1394,6 +1394,17 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'woollen_blanket', 'angora_shawl', 'cloud_quilt']) ITEM_ART.add(id);
   // Wau Kite-making's kites: painted, each kite its own (IC-59); the vectors stay as fallbacks.
   for (const k of WAU_KITES) ITEM_ART.add(k.id);
+  for (const id of [
+    'surplus_pomelo', 'roasted_barley', 'rice_vermicelli', 'dried_shrimp',
+    'rattan_splint', 'silk_offcut', 'glaze_ash', 'rice_straw',
+    'sailcloth_offcut', 'drift_bamboo', 'sea_salt_flakes', 'straits_spice',
+    'prawn_bee_hoon', 'sea_grape_kerabu', 'spice_biryani', 'kombu_fish_soup',
+    'sea_grapes', 'abalone_shell', 'kombu_frond', 'sea_sapphire', 'indigo_shard', 'kiln_sherd',
+  ]) ITEM_ART.add(id);
+  for (const id of ['indigo_moon_flask', 'swallow_sauce_dish', 'lotus_spice_box', 'dragon_handle_ewer', 'kiln_rooster', 'ash_glaze_planter']) {
+    ITEM_ART.add(id);
+    ITEM_ART.add(`encrusted_${id}`);
+  }
   export function itemArtSrc(id) {
     const source = ITEM_ART.has(id) ? id : borrowedArt(id)?.file;
     return source ? `assets/icons/item-${source}.webp${itemArtRevision(source)}` : null;

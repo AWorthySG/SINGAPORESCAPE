@@ -9,7 +9,7 @@ import { gameNow } from '../core/loop-controller.js';
 import { inHazard, mechLabel } from '../game/bossmech.js';
 import { chebyshev, hudNumber } from '../core/utils.js';
 import { TICK_MS } from '../config.js';
-import { actorPortrait, bossPortraitSrc } from '../render/sprites.js';
+import { actorPortrait, bossArt, bossPortraitSrc } from '../render/sprites.js';
 import { cutoutPortrait } from '../render/worldcutout.js';
 import { playIconHTML, mechIcon } from '../render/icons.js';
 import { foeDetails, targetTagParts } from '../render/worldlabels.js';
@@ -209,6 +209,7 @@ function parts(ui) {
 }
 
 const VISIBLE_DEBUFFS = 3;
+const PAINTED_BOSSES = bossArt();
 
 /** One guide button for a foe's debuffs. Its text includes overflow and every count. */
 function renderDebuffGroup(button, name, debuffs) {
@@ -273,7 +274,10 @@ function renderPortrait(button, foe, owner) {
   img.replaceChildren();
   img.style.backgroundImage = '';
   img.style.filter = '';
-  if (kind === 'boss' && ALL_BOSS_IDS.includes(foe.npcId)) {
+  // Only use a dedicated close-up when it matches the actor on the map.
+  // Field forms and borrowed looks keep their source painting and tint.
+  const ownLook = (!foe.artId || foe.artId === foe.npcId) && !foe.heroLook?.jobClass && !foe.def?.fieldTint;
+  if (kind === 'boss' && ownLook && PAINTED_BOSSES.has(foe.npcId) && ALL_BOSS_IDS.includes(foe.npcId)) {
     const face = button.ownerDocument.createElement('img');
     face.className = 'bp-face';
     face.alt = '';

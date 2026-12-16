@@ -1,6 +1,18 @@
 import { alignResourceXp, spaceResources } from './resourcelevels.js';
 import { MONSOON_PATCHES } from './monsoonTrades.js';
 
+const ingredient = (name, icon, value, examine) => ({ name, icon, value, examine, stackable: true, tags: ['ingredient'] });
+export const RECLAIM_ITEMS = {
+  surplus_pomelo: ingredient('Surplus pomelo', '🍈', 18, 'The rind is a little scuffed, but the pink segments inside are juicy.'),
+  roasted_barley: ingredient('Roasted barley', '🌾', 16, 'A sealed sachet of toasted grains with a nutty aroma.'),
+  rice_vermicelli: ingredient('Rice vermicelli', '🍜', 22, 'A dry bundle of fine bee hoon, ready to soak before cooking.'),
+  dried_shrimp: ingredient('Dried shrimp', '🦐', 24, 'A small packet of hae bee. A few pieces flavour a whole wok of noodles.'),
+  rattan_splint: ingredient('Rattan splint', '🎋', 35, 'A slender strip of cane that flexes without snapping.'),
+  silk_offcut: ingredient('Silk offcut', '🧵', 38, 'A bright scrap of lightweight silk from the end of a weaving roll.'),
+  glaze_ash: ingredient('Glaze ash', '🏺', 60, 'A potter has sifted this fine wood ash for mixing into glaze.'),
+  rice_straw: ingredient('Rice straw', '🌾', 54, 'Clean, dry stalks saved from the packing around a shipment of bowls.'),
+};
+
 // One XP award for the pair, as with Foraging. Food comes from separate
 // community sharing trays. Recycling and salvage sites only give materials.
 // Tray anchors follow the closest counter in that district when available.
@@ -55,5 +67,26 @@ export const BASE_RECLAIM_SITES = spaceResources([
     examine: 'Expert sorters recognise rare empyrean timber and fastenings in the dockside salvage.' },
 ]);
 
-export const RECLAIM_SITES = alignResourceXp([...BASE_RECLAIM_SITES,
+// These sites go in after the original neighbourhoods have settled. Keep
+// their anchors separate so a new sharing shelf never moves an older rack.
+export const ADDITIONAL_RECLAIM_SITES = spaceResources([
+  { objId: 'surplus_fruit_crate', name: 'Surplus fruit crate', label: 'Fruit', variant: 'tray',
+    level: 7, xp: 80, gives: 'surplus_pomelo', fibre: 'roasted_barley', picks: 8, respawn: 10,
+    sites: [[65, 62], [452, 122]],
+    examine: 'A fruit seller shares pomelos alongside sealed packets of roasted barley from the drinks stall.' },
+  { objId: 'noodle_pantry', name: 'Noodle pantry', label: 'Noodles', variant: 'tray',
+    level: 12, xp: 100, gives: 'rice_vermicelli', fibre: 'dried_shrimp', picks: 8, respawn: 10,
+    sites: [[77, 52], [62, 88]],
+    examine: 'A hawker has paired each sealed bundle of bee hoon with a packet of dried shrimp.' },
+  { objId: 'weavers_shelf', name: 'Weaver’s sharing shelf', label: 'Weaving', variant: 'donation',
+    level: 23, xp: 165, gives: 'rattan_splint', fibre: 'silk_offcut', picks: 8, respawn: 12,
+    sites: [[83, 49], [196, 44]],
+    examine: 'A basket maker and a weaver leave their spare strips of rattan and silk for other makers.' },
+  { objId: 'potters_reuse', name: 'Potter’s reuse bench', label: 'Pottery', variant: 'recycling',
+    level: 36, xp: 270, gives: 'glaze_ash', fibre: 'rice_straw', picks: 8, respawn: 12,
+    sites: [[198, 138], [441, 34]],
+    examine: 'The studio saves sifted glaze ash in small jars and bundles the straw from its packing crates.' },
+]);
+
+export const RECLAIM_SITES = alignResourceXp([...BASE_RECLAIM_SITES, ...ADDITIONAL_RECLAIM_SITES,
   ...MONSOON_PATCHES.filter(p => p.skill === 'freeganism')]).sort((a, b) => a.level - b.level);

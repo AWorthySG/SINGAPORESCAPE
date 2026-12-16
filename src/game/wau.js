@@ -14,7 +14,7 @@
 //
 // Saved as game.wau (save.js): the wear on each kite kind in hand, totals and
 // the kite hung at home. Optional on load: an older save starts fresh.
-import { WAU_KITES, KITE_BY_ID, WAU_FIELDS, FIELD_BY_ID, FLIGHT_TICKS, GUST_AT, GUST_WINDOW, FLY_BASE, FLY_GUST, AUTO_GUSTS,
+import { WAU_KITES, KITE_BY_ID, WAU_FIELDS, FIELD_BY_ID, FLIGHT_TICKS, GUST_AT, gustTicks, FLY_BASE, FLY_GUST, AUTO_GUSTS,
   KITE_FLIGHTS, FESTIVAL_PRIZE, FESTIVAL_EVERY, WEATHER_WIND } from '../data/wau.js';
 import { slotWeather, hash01, WEATHER_SLOT_MS } from '../render/weather.js';
 import { DAY_CYCLE_MS } from '../config.js';
@@ -106,7 +106,12 @@ export class WauKites {
   fieldOf(obj) { return FIELD_BY_ID[obj?.field] || null; }
   wind(obj) { const f = this.fieldOf(obj); return f ? windAt(f, this.game.playMs) : 0; }
   /** XP a flight of `kite` with `caught` gusts pays (before the life-skill rates Skills.addXp adds). */
-  flightXp(kite, caught) { return (KITE_BY_ID[kite]?.flyXp || 0) * wauFlyMult(this.level) * (FLY_BASE + FLY_GUST * caught); }
+  flightXp(kite, caught, obj) {
+    const k = KITE_BY_ID[kite], perk = k?.perk;
+    const perfect = caught === GUST_AT.length ? perk?.perfectXp || 0 : 0;
+    const local = perk?.field && perk.field === obj?.field ? perk.fieldXp : 0;
+    return (k?.flyXp || 0) * wauFlyMult(this.level) * (FLY_BASE + FLY_GUST * caught) * (1 + perfect + local);
+  }
 
   /** The kites you carry that your level can fly, best first. */
   kites() {
@@ -152,7 +157,10 @@ export class WauKites {
     return g.beginAction({ type: 'wau', obj, kite: kite || (this.bestKite(obj) || this.kites()[0]).id, pick: !!kite, t: 0, caught: 0, tugged: [] }, { x: obj.x, y: obj.y }, true);
   }
   /** The gust whose window is open now in a flight (its index), or -1. */
-  gustOpen(a) { return GUST_AT.findIndex((at) => a.t >= at && a.t < at + GUST_WINDOW); }
+  gustOpen(a) {
+    const duration = gustTicks(a.kite);
+    return GUST_AT.findIndex((at) => a.t >= at && a.t < at + duration);
+  }
   /** Tug the string: catches the open gust once. Returns whether it caught one. */
   tug() {
     const a = this.game.player.action;
@@ -193,12 +201,12 @@ export class WauKites {
 
   _land(a) {
     const g = this.game, k = KITE_BY_ID[a.kite];
-    g.skills.addXp(SKILL, this.flightXp(k.id, a.caught));
+    g.skills.addXp(SKILL, this.flightXp(k.id, a.caught, a.obj));
     this.flights++;
     const word = ['low', 'steady', 'high', 'sky-high'][a.caught] || 'steady';
     let note = `Your ${k.name.toLowerCase()} flies ${word} and lands softly.`;
     if (isFestival(g)) {
-      const prize = Math.max(1, Math.round(k.value * FESTIVAL_PRIZE * (1 + a.caught / 3)));
+      const prize = Math.max(1, Math.round(k.value * FESTIVAL_PRIZE * (1 + a.caught / GUST_AT.length) * (1 + (k.perk?.prize || 0))));
       g.inventory.add('coins', prize);
       this.prizes += prize;
       note += ` Kite festival prize: ${prize.toLocaleString('en-GB')} coins!`;

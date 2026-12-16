@@ -3,6 +3,9 @@ import { GATHER_RANGES } from '../game/gatherarea.js';
 import { agilityMarkChance, stallRestockTicks } from '../game/lifespecialties.js';
 import { thiefPurseHTML } from './economyui.js';
 import { openIslandSkill } from './islandlifeui.js';
+import { LANDINGS, VOYAGES } from '../data/islandlife.js';
+import { islandSiteTile } from '../game/islandlife.js';
+import { islandRunXp } from '../game/islandxp.js';
 import { openTrails, trailLink } from './hiddenTrails.js';
 import { mountParenting, parentingHTML } from './parenting.js';
 import { activeLifeAuto, lifeAutoPlan } from '../game/quickbar.js';
@@ -662,6 +665,17 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
         + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
     }).join('');
   }
+  for (const { crossing } of by('voyage')) {
+    const first = crossing.voyages[0];
+    const prerequisite = VOYAGES.find(v => v.id === first.requires);
+    const xp = base => xpText(islandRunXp(game, 'sailing', base));
+    from += `<h4>Sailing · Level ${formatNumber(crossing.level)}</h4>`
+      + `<p class="modal-hint">Pilot either direction for one item. Earn ${xp(first.xp)} XP on the first crossing${first.freight ? ' or with freight' : ''} and ${xp(crossing.xp)} XP per repeat at full pace. Direct passage and Auto practice give no items.</p>`
+      + (prerequisite ? `<p class="modal-hint">Chart ${esc(LANDINGS[prerequisite.to].name)} first.</p>` : '')
+      + crossing.voyages.map(({ from, to }) => `<div class="sg-row sgx-row"><span class="sg-text sgx-text"><b>${esc(LANDINGS[from].name)}</b><span>To ${esc(LANDINGS[to].name)}</span></span>`
+        + `<span class="sgx-btns"><button type="button" class="wm-go" data-dock-go="${from}">Go</button>`
+        + `<button type="button" class="wm-go cx-map" data-dock-map="${from}">Map</button></span></div>`).join('');
+  }
   for (const s of by('christmasGift')) {
     from += `<h4>Christmas on Orchard</h4><div class="sgx-drop"><span>Unwrap ${itemBtn(s.from, '', 22)} in your backpack.</span></div>`;
   }
@@ -799,6 +813,11 @@ export function handleItemSourceAction(ui, d, { trigger, showStatus, returnTask 
     else if (d.gatherTool && !game.hasTool?.(d.gatherTool)) {
       report(`Bring ${TOOL_NAMES[d.gatherTool] || d.gatherTool} you can use to gather here.`);
     } else travel(() => game.goToNearest(d.go.split(',')));
+  } else if (d.dockGo || d.dockMap) {
+    const dock = LANDINGS[d.dockGo || d.dockMap];
+    const tile = islandSiteTile(game.world, dock);
+    if (d.dockMap) map(tile, dock.name);
+    else travel(() => game.travelToTile(tile, { label: dock.name }));
   } else if (d.tendMap) {
     const { obj, growing, empty } = patchToTend(game);
     map(obj || growing || empty, d.label);

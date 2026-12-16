@@ -36,7 +36,8 @@
 
 // Version 3 appends the monsoon hunts and harvest sites.
 // Version 4 appends Lantern Market plants after the existing harvest sites.
-export const PLACEMENT_VERSION = 4;
+// Version 5 adds sharing racks, pottery digs and coastal reefs after the earlier sites.
+export const PLACEMENT_VERSION = 5;
 
 const RECORD = 1, REPLAY = 2;
 const books = new WeakMap();   // world -> { mode, steps, seen, uses, report }

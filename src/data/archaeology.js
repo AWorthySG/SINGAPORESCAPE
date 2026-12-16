@@ -106,6 +106,13 @@ const SITES = [
       ['carved_float', 'Carved wooden float', 4000, 'A net float carved like a little fish.', 'bowl', 'sepia(1) saturate(1.6) hue-rotate(-10deg)'],
       ['brass_ship_bell', 'Brass ship bell', 4800, 'A small brass bell, rung to call the boats home.', 'ring_of_kampong', 'sepia(1) saturate(2) brightness(1.1)'],
     ]],
+  ['porcelain_wharf_dig', 'Old porcelain wharf', 'Porcelain wharf', 85, 'indigo_shard', 610, 'Marina Bay', [162, 132, 226, 196], '#678bd6',
+    'Blue curls of glaze glint between the old wharf timbers where porters unloaded crates of porcelain.',
+    'porcelain_wharf_cargo', 'Cargo of the porcelain wharf', 'Porcelain Merchant', [
+      ['indigo_moon_flask', 'Indigo moon flask', 4500, 'A flat, round flask with two loop handles. Wisps of cloud trail across a blue crescent.', 'jug', 'hue-rotate(195deg) saturate(1.3)'],
+      ['swallow_sauce_dish', 'Swallow sauce dish', 5300, 'An indigo swallow skims the white centre of a little scalloped dish.', 'bowl', 'hue-rotate(190deg) brightness(1.2)'],
+      ['lotus_spice_box', 'Lotus spice box', 6200, 'A blue-and-white spice box with eight sides. Lift the lid by its tiny lotus bud.', 'lacquer_box', 'hue-rotate(218deg) brightness(1.15)'],
+    ]],
   // ---- Endgame sites (Archaeology 100 and up), in the far regions ----
   ['plantation_dig', 'Old nutmeg plantation', 'Plantation', 100, 'bronze_fragment', 680, 'Kranji Farmlands', [402, 92, 536, 176], '#b8905a',
     'The overgrown rows of a nutmeg plantation, and the planter\'s house beside them.',
@@ -134,6 +141,13 @@ const SITES = [
       ['caulking_mallet', 'Caulking mallet', 17000, 'A shipwright\'s mallet for packing the seams of a hull.', 'hammer', 'sepia(1) saturate(1.2)'],
       ['prow_figure', 'Carved prow figure', 20000, 'A painted wooden bird that once rode on the prow of a junk.', 'hornbill_casque', 'saturate(1.4) brightness(1.05)'],
       ['brass_compass', 'Brass compass', 24000, 'A brass compass, its needle still pointing true.', 'ring_of_kampong', 'sepia(1) saturate(2.2) brightness(1.15)'],
+    ]],
+  ['dragon_kiln_dig', 'Old dragon kiln', 'Dragon kiln', 180, 'kiln_sherd', 1460, 'Tuas Docklands', [78, 282, 176, 355], '#bb653b',
+    'A long brick kiln winds up the slope. Beneath its stoking holes lie pots cracked in the firing.',
+    'dragon_kiln_wares', 'Wares of the dragon kiln', 'Master of the Flame', [
+      ['dragon_handle_ewer', 'Dragon-handled ewer', 23000, 'A small pouring jug in amber glaze. A clay dragon arches from rim to shoulder to form the handle.', 'jug', 'sepia(.7) saturate(1.6)'],
+      ['kiln_rooster', 'Kiln rooster', 28000, 'A pottery rooster with a scarlet comb, its glossy green tail feathers pressed into shape by hand.', 'hornbill_casque', 'hue-rotate(52deg) saturate(1.5)'],
+      ['ash_glaze_planter', 'Ash-glazed planter', 33000, 'Creamy streaks of wood ash run down a square green planter that stands on four short feet.', 'pot', 'hue-rotate(78deg) brightness(1.1)'],
     ]],
   ['stargazer_terrace', 'Stargazers\' terrace', 'Terrace', 200, 'star_glass', 1670, 'The Celestial Peaks', [364, 282, 536, 376], '#9aa8e0',
     'A flat terrace high in the peaks where stargazers mapped the sky.',
@@ -165,7 +179,8 @@ const SITES = [
     ]],
 ];
 
-const SUPPLEMENTAL_DIG_SITES = new Set(['ubin_netmakers_dig', 'changi_village_dig', 'mandai_kiln_dig']);
+export const POTTERY_DIG_IDS = new Set(['porcelain_wharf_dig', 'dragon_kiln_dig']);
+const SUPPLEMENTAL_DIG_SITES = new Set(['ubin_netmakers_dig', 'changi_village_dig', 'mandai_kiln_dig', ...POTTERY_DIG_IDS]);
 
 export const DIG_SITES = SITES.map(([id, name, label, tier, gives, xp, region, rect, color, examine, set, setName, title, relics]) => ({
   id, name, label, level: resourceLevel(tier), gives, xp, region, rect, color, examine, set, setName, title,
@@ -197,6 +212,7 @@ export const RESTORE_TUNE = {
   kampong_ruins: 1.06, coastal_midden: 1.07, river_godowns: 1.07, ubin_dig: 1.07, fort_canning_dig: 1.08, kelong_dig: 1.08,
   plantation_dig: 1.02, hermit_camp: 0.94, old_shipyard: 0.87, stargazer_terrace: 0.84, buried_courtyard: 0.79, temasek_palace_dig: 0.82,
   ubin_netmakers_dig: 1.07, changi_village_dig: 1.08, mandai_kiln_dig: 1.02,
+  porcelain_wharf_dig: 1.05, dragon_kiln_dig: 0.85,
   [EMPYREAN_ARCHIVE]: 0.79,
 };
 /** A relic of site `s` restored: its XP as listed (before the rates). */
@@ -215,6 +231,8 @@ const MATERIALS = {
   weathered_net_cord: ['Weathered net cord', 85, 'Braided fishing cord from Ubin’s old netmakers’ yard. Use it to restore their relics or bind a surf rod.', ['rattan_fish_trap', 'sepia(.45) brightness(.82)']],
   glazed_tile_fragment: ['Glazed tile fragment', 82, 'A piece of painted floor tile from the old market.', ['molten_glass', 'hue-rotate(35deg) saturate(0.8)']],
   kiln_clay: ['Kiln clay', 165, 'A scorched fragment of clay from an old charcoal kiln.', ['clay', 'brightness(0.7)']],
+  indigo_shard: ['Indigo shard', 115, 'A blue wave curls across white porcelain from the wharf. Use it in Pottery or to restore the wharf’s cargo.', ['porcelain_shard', 'saturate(1.35)']],
+  kiln_sherd: ['Kiln sherd', 330, 'A broken piece of russet stoneware edged with olive glaze. Use it in Pottery or to restore dragon kiln wares.', ['kiln_clay', 'sepia(.5) brightness(1.2)']],
   pottery_shard: ['Pottery shard', 6, 'A broken bit of an old clay pot.', ['bowl', 'sepia(0.7) brightness(0.85)']],
   old_coin: ['Old coin', 30, 'A worn little coin. You can just make out its stamp.', ['coins', 'sepia(1) saturate(0.8) brightness(0.8)']],
   celadon_shard: ['Celadon shard', 70, 'A sea-green sliver of celadon glaze.', ['molten_glass', 'hue-rotate(70deg) saturate(0.8)']],

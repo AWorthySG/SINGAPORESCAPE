@@ -10,7 +10,7 @@
 import { setGameTimeout } from '../core/loop-controller.js';
 import { formatNumber } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG } from '../render/icons.js';
-import { WAU_KITES, WAU_FIELDS, FLIGHT_TICKS, GUST_AT, KITE_FLIGHTS, FESTIVAL_EVERY } from '../data/wau.js';
+import { WAU_KITES, KITE_BY_ID, WAU_FIELDS, FLIGHT_TICKS, GUST_AT, gustTicks, KITE_FLIGHTS, FESTIVAL_EVERY } from '../data/wau.js';
 import { windAt, festivalIn } from '../game/wau.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -24,9 +24,11 @@ function flyHTML(game, obj) {
     + `<small>${esc(f.name)} · wind ${windWord(wind)} (${Math.round(wind * 100)}) · ${formatNumber(W.flights)} flights</small></span></span></div>`;
   html += `<div class="home-sub">${days ? `Kite festival in ${days} day${days > 1 ? 's' : ''}: every ${FESTIVAL_EVERY}th day, each flight wins prize money.` : '<b>Kite festival today!</b> Every flight wins prize money.'}</div>`;
   if (flying) {
-    const gusts = GUST_AT.map((at, i) => (a.tugged.includes(i) ? '●' : a.t >= at + 2 ? '×' : a.t >= at ? '◉' : '○')).join(' ');
-    const open = W.gustOpen(a) >= 0 && !a.tugged.includes(W.gustOpen(a));
+    const duration = gustTicks(a.kite), perk = KITE_BY_ID[a.kite]?.perk;
+    const gusts = GUST_AT.map((at, i) => (a.tugged.includes(i) ? '●' : a.t >= at + duration ? '×' : a.t >= at ? '◉' : '○')).join(' ');
+    const gust = W.gustOpen(a), open = gust >= 0 && !a.tugged.includes(gust);
     html += `<div class="hwk-cust">${itemIconSVG(a.kite, 34)}<span class="hwk-txt"><b>Flying your ${esc(game.wau.kiteName(a.kite))}</b><small>Gusts ${gusts}</small>`
+      + (perk ? `<small>${esc(perk.text)}</small>` : '')
       + `<span class="hwk-pat"><span style="width:${Math.round(100 * a.t / FLIGHT_TICKS)}%"></span></span></span></div>`
       + `<button type="button" class="wm-go wau-tug${open ? ' on' : ''}" data-tug="1"${open ? '' : ' disabled'}>${open ? 'Tug the string!' : 'Wait for a gust…'}</button>`;
   } else {
@@ -49,7 +51,8 @@ function kitesHTML(game, obj) {
   return `<div class="modal-hint">A kite lasts ${KITE_FLIGHTS} flights. A heavier kite needs more wind: fly it at a windier field. ${home ? 'Hang one on the pole beside your home.' : ''}</div><div class="sgx-spots">` + WAU_KITES.map((k) => {
     const have = game.inventory.count(k.id), locked = k.level > W.level, lifts = k.wind <= wind;
     return `<div class="sgx-spot${locked ? ' locked' : ''}"><span class="sgx-spot-ic">${itemIconSVG(k.id, 30)}<span class="sgx-spot-lv">${locked ? '&#128274;' : ''}${k.level}</span></span>`
-      + `<span class="sgx-spot-txt"><b>${esc(k.name)}</b><small>Needs wind ${Math.round(k.wind * 100)}${lifts ? '' : ' (too light here now)'} · you have ${formatNumber(have)}${have && W.wear[k.id] ? `, ${KITE_FLIGHTS - W.wear[k.id]} flights left in one` : ''}</small></span>`
+      + `<span class="sgx-spot-txt"><b>${esc(k.name)}</b><small>Needs wind ${Math.round(k.wind * 100)}${lifts ? '' : ' (too light here now)'} · you have ${formatNumber(have)}${have && W.wear[k.id] ? `, ${KITE_FLIGHTS - W.wear[k.id]} flights left in one` : ''}</small>`
+      + (k.perk ? `<small>${esc(k.perk.text)}</small>` : '') + '</span>'
       + (have && !locked ? `<button type="button" class="wm-go" data-flyk="${esc(k.id)}"${lifts ? '' : ' disabled'}>Fly</button>` : '')
       + (have && home ? `<button type="button" class="wm-go" data-hang="${esc(k.id)}">Hang</button>` : '') + '</div>';
   }).join('') + '</div>';

@@ -2,7 +2,7 @@ import { awardFieldFind } from './fieldwork.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
 import { signatureDefence, signatureHit } from './awakeningSignatures.js';
 import { installFoodCounters } from './foodCounters.js';
-import { installReclaimSites } from './freeganism.js';
+import { installAdditionalReclaimSites, installReclaimSites } from './freeganism.js';
 import { fieldGearId } from '../data/fieldMaterials.js';
 import { agilityMarkChance, specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { bossPracticeTip, knownBossMove } from './bosspractice.js';
@@ -26,7 +26,7 @@ import { placeHunterGrounds, placeSupplementalHunterSites, placeSupplementalLand
 import { installIslandGathering } from './islandGatheringSites.js';
 import { compactGatheringNodes, spaceGatheringNodes } from './resourceSpacing.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
-import { assignFishingWaters, placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
+import { assignFishingWaters, installAdditionalDiveSites, placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
 import { TACKLE, fishingPool, missingTackleReason, tackleForItem, tackleReason } from '../data/fishingWaters.js';
 import { fishingPace } from './fishingConditions.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
@@ -35,7 +35,7 @@ import { installStreetTrees } from './streetTrees.js';
 import { installTownAnnexes, installTownDistricts, installTownMonuments } from './townDistricts.js';
 import { installHeritageTowns } from './heritageTowns.js';
 import { reduceMonsterDensity } from './monsterDensity.js';
-import { installTrainingSites } from './trainingSites.js';
+import { finalWorksiteApproaches, installPotteryDigs, installTrainingSites } from './trainingSites.js';
 import { protectWorksiteApproaches } from './worksiteApproaches.js';
 import { installTownResidents, spaceTownResidents } from './townResidents.js';
 import { installHomecoming } from './homecoming.js';
@@ -962,6 +962,11 @@ export class Game extends GameFields {
       installStreetTrees(this, canChop);
       restoreWoodland(this.world, canChop);
     }
+    // These sites reuse open ground without disturbing earlier saved locations.
+    const finalApproaches = finalWorksiteApproaches(this.world);
+    installAdditionalReclaimSites(this, finalApproaches);
+    installPotteryDigs(this, finalApproaches);
+    installAdditionalDiveSites(this.world, TERRAIN.WATER, finalApproaches);
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);
   }

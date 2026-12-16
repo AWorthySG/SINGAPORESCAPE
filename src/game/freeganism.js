@@ -1,25 +1,39 @@
-import { BASE_RECLAIM_SITES } from '../data/freeganism.js';
+import { ADDITIONAL_RECLAIM_SITES, BASE_RECLAIM_SITES } from '../data/freeganism.js';
+import { gatheringFits } from '../data/gatheringLayout.js';
+import { OBJECTS } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
 import { districtSceneryTiles } from '../render/districtscenery.js';
 import { placementStep } from './bakedPlacements.js';
+import { HOME_H, HOME_W } from './home.js';
 
 const SIDES = [[0, 1], [1, 0], [-1, 0], [0, -1]];
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 // Use the same flood fills as the other training sites. These shared racks
 // never block a tile, so a placement cannot break access to an earlier site.
-export function installReclaimSites({ world, foodCounters, npcs }, approaches) {
+export function installReclaimSites(game, approaches) {
+  return placeRacks(game, approaches, BASE_RECLAIM_SITES, []);
+}
+
+export function installAdditionalReclaimSites(game, approaches) {
+  return placeRacks(game, approaches, ADDITIONAL_RECLAIM_SITES, game.reclaimSites);
+}
+
+function placeRacks({ world, foodCounters, npcs, home }, approaches, sites, placed) {
   // A prepared island already knows each rack's tile (bakedPlacements.js).
-  const step = placementStep(world, 'reclaimSites');
-  const placed = [];
+  const additional = sites === ADDITIONAL_RECLAIM_SITES;
+  const step = placementStep(world, additional ? 'additionalReclaimSites' : 'reclaimSites');
   let reserved;
-  for (const site of BASE_RECLAIM_SITES) for (const [ax, ay] of site.sites) {
-    const best = step.pick(() => findRack(site, ax, ay));
-    if (best) placed.push(world.addObject(site.objId, best.x, best.y, { wasWalkable: true }));
+  for (const site of sites) {
+    const existing = additional ? placed.filter(o => o.objId === site.objId).length : 0;
+    for (const [ax, ay] of site.sites.slice(existing)) {
+      const best = step.pick(() => findRack(site, ax, ay));
+      if (best) placed.push(world.addObject(site.objId, best.x, best.y, { wasWalkable: true }));
+    }
   }
   return placed;
 
-  function findRack(site, ax, ay, deck = false) {
+  function findRack(site, ax, ay, deck = false, wider = false) {
     const { safeReach, reach, danger } = approaches;
     reserved ||= new Set([
       world.spawnPoint, world.respawnPoint, ...world.stations, ...districtSceneryTiles(world),
@@ -37,13 +51,22 @@ export function installReclaimSites({ world, foodCounters, npcs }, approaches) {
       .sort((a, b) => distance(a, anchor) - distance(b, anchor))[0];
     const centre = counter || anchor;
     let best = null, cost = Infinity;
-    const radius = zone?.name === 'Southern Islands' ? 10 : 22;
+    const radius = wider ? 48 : zone?.name === 'Southern Islands' ? 10 : 22;
     for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
       const x = centre.x + dx, y = centre.y + dy, i = world.idx(x, y);
-      if (!world.inBounds(x, y) || world.zoneAt(x, y) !== zone || !reach[i] || danger[i] || reserved.has(i)) continue;
+      if (!world.inBounds(x, y) || !reach[i] || danger[i] || reserved.has(i)) continue;
+      const here = world.zoneAt(x, y);
+      if (!wider && here !== zone) continue;
       if (world.isBlocked(x, y) || world.objectAt(x, y) || world.boardwalkAt(x, y) || world.gatheringNodeAtOrigin(x, y)) continue;
       const t = world.terrainAt(x, y);
       if (t === TERRAIN.PATH || t === TERRAIN.WATER || (t === TERRAIN.WOOD && !deck)) continue;
+      if (additional) {
+        if (!here || !safeReach[i] || !gatheringFits(OBJECTS[site.objId], here)) continue;
+        const plot = home?.origin;
+        if (plot && x >= plot.x - 8 && x <= plot.x + HOME_W + 8 && y >= plot.y - 8 && y <= plot.y + HOME_H + 8) continue;
+        if (world.heritageTowns?.some(a => x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1)) continue;
+        if (world.objectsIn(x - 1, y - 1, x + 1, y + 1).some(o => o.objId === 'shrine' || o.def.skill)) continue;
+      }
       const tile = { x, y };
       if (placed.some((o) => distance(o, tile) < 3) || foodCounters.some((o) => distance(o, tile) < 2)) continue;
       // Prefer open paved tiles close to the anchor and a safe walk from
@@ -54,7 +77,8 @@ export function installReclaimSites({ world, foodCounters, npcs }, approaches) {
       for (const [u, v] of SIDES) {
         const a = x + u, b = y + v;
         if (world.objectAt(a, b) || reserved.has(world.idx(a, b))) { neighbours++; continue; }
-        if (!world.isBlocked(a, b) && !danger[world.idx(a, b)] && world.stepOk(a, b, x, y)) sides++;
+        if (!world.isBlocked(a, b) && !danger[world.idx(a, b)] && world.stepOk(a, b, x, y)
+          && (!additional || safeReach[world.idx(a, b)])) sides++;
       }
       if (!sides) continue;
       score += neighbours * 5 + (sides < 2 ? 8 : 0);
@@ -63,6 +87,9 @@ export function installReclaimSites({ world, foodCounters, npcs }, approaches) {
     // A salvage wharf with no open ground ashore (Semakau's is all monster
     // ground on the Singapore map) stands on the dock's decking instead.
     if (!best && !deck && site.variant === 'salvage') return findRack(site, ax, ay, true);
+    // A newly added sharing point may need to use the next street when
+    // the original plaza is full. Keep earlier stalls and all saves intact.
+    if (!best && additional && !wider) return findRack(site, ax, ay, false, true);
     return best;
   }
 }

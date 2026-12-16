@@ -71,8 +71,8 @@ export const PEARL_GRADES = ['seed_pearl', 'pearl', 'lustrous_pearl', 'golden_pe
 
 // ---------------- Dive spots ----------------
 // [id, name, label, tier, catch, xp, region, [x0, y0, x1, y1], colour, examine, extra]
-// Each spot holds one catch, like a fishing spot. xp was fitted (measured, not
-// guessed) so each spot pays about 1.08 times the average of the best rock and
+// Each spot holds one catch, like a fishing spot. Original reef XP was fitted
+// so each spot pays about 1.08 times the average of the best rock and
 // tree at its own level, an hour, with auto gather and the best gear for the
 // level, the extras off: between Mining and Woodcutting and Fishing's quarter
 // more. The jump at the cowrie reef follows the gold and gem rocks' at 40. Each
@@ -109,9 +109,19 @@ const SPOTS = [
     'Coral that glows violet in the Rift\'s dark water.'],
   ['sunken_palace', 'Sunken palace', 'Palace', 300, 'eternal_conch', 3656, 'Temasek Ruins', [184, 282, 356, 376], '#f5c84a',
     'The drowned courtyard of an old island palace. Golden conches lie in the weed.', { pearl: { chance: 0.05, w: [0, 0, 30, 50, 20] }, chest: 2 }],
-  // Supplemental reefs have fixed shore positions in fishspots.js.
+  // Supplemental reefs are placed on the finished layouts in fishspots.js.
+  // The coastal sites use nearby fisheries' waters and XP between the
+  // neighbouring reef tiers, including the jump at tier 40.
+  ['grape_sea_garden', 'Sea grape garden', 'Sea grapes', 16, 'sea_grapes', 162, 'Sentosa Beach', null, '#82d558',
+    'Tiny green beads grow in bunches on the sandy seabed. Pick the tips and leave the runners in place.', { bank: 'sentosa_coast' }],
   ['sea_lettuce_bed', 'Sea lettuce bed', 'Sea lettuce', 26, 'sea_lettuce', 211, 'Sungei Buloh Wetlands', null, '#b2cf5b',
     'Broad, ruffled sea greens grow where the tide meets the river.'],
+  ['abalone_shelf', 'Abalone shelf', 'Abalone', 40, 'abalone_shell', 515, 'Changi Coast', null, '#96dace',
+    'The tide turns over empty abalone shells, revealing their iridescent lining.', { bank: 'changi_coast' }],
+  ['kelp_channel', 'Kelp channel', 'Kombu', 65, 'kombu_frond', 624, 'Pulau Ubin', null, '#567e35',
+    'Long olive-green blades wave in the channel. Gather the loose fronds drifting past.', { bank: 'ubin_coast' }],
+  ['sapphire_grotto', 'Sapphire grotto', 'Sea sapphire', 140, 'sea_sapphire', 1220, 'Southern Islands', null, '#428aff',
+    'The swell washes tiny blue crystals out of a crack in the grotto wall.', { bank: 'southern_islands' }],
   ['empyrean_reef', 'Empyrean reef', 'Empyrean reef', EMPYREAN_LEVEL, 'empyrean_nacre', 4200, 'The Celestial Peaks', null, '#b0a4ec',
     'Iridescent shells nestle in a coral shelf beneath the peaks.', { pearl: { chance: 0.06, w: [0, 0, 20, 50, 30] }, chest: 2 }],
 ];
@@ -165,6 +175,10 @@ const CATCH_TEXT = {
   rift_coral: ['Rift coral', 1150, 'Violet coral from the Rift. It hums faintly.'],
   eternal_conch: ['Eternal conch', 1700, 'A golden conch from the sunken palace. Hold it up and you hear the sea of long ago.'],
   sea_lettuce: ['Sea lettuce', 20, 'A crisp ribbon of bright green seaweed. Use it to make sea lettuce broth.'],
+  sea_grapes: ['Sea grapes', 12, 'A sprig of edible seaweed. Each green bead bursts with brine.'],
+  abalone_shell: ['Abalone shell', 33, 'An empty shell with a row of small holes along its blue-green rim. Potters use the pearly lining.'],
+  kombu_frond: ['Kombu frond', 79, 'A broad blade of kelp that gives a broth a deep, savoury flavour.'],
+  sea_sapphire: ['Sea sapphire', 455, 'A blue crystal worn smooth by the tide. Potters grind it for glaze.'],
   empyrean_nacre: ['Empyrean nacre', 2300, 'An opalescent shell layer from the Empyrean reef, prized by crafters.'],
 };
 const PEARL_ITEMS = {
