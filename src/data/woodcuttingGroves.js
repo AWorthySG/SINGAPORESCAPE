@@ -5,8 +5,11 @@ import { getObject } from './objects.js';
 import { TERRAIN } from './world.js';
 
 const GROVES = [
+  // On the Singapore map Temasek Ruins ends at x 482, beside Kampong Glam.
+  // Twelve tiles east of that edge, no Temasek monster's reach (8) plus the
+  // grove's ring (3) can touch this grove, wherever its seeded spawns land.
   { id: 'kampong_gelam_grove', name: 'Kampong Gelam Grove', objId: 'gelam_tree',
-    legacy: [72, 40], singapore: [489, 339] },
+    legacy: [72, 40], singapore: [494, 339] },
   { id: 'buloh_sea_apple_grove', name: 'Buloh Sea Apple Grove', objId: 'sea_apple_tree',
     legacy: [46, 142], singapore: [254, 71] },
 ];
