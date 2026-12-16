@@ -649,7 +649,9 @@ test('a world event that ends leaves auto gather at work unless you were at its 
     for (const o of about) o.depleted = false;   // they grow back
     playUntil(g, () => g.player.action, 30);
     assert.equal(g.player.action?.obj?.objId, 'tree', best ? 'the mode chops on' : 'plain auto gather chops on');
-    assert.equal(g.autoGatherStatus(), best ? 'Best Woodcutting: Tree' : 'Chopping tree');
+    // (An ordinary tree may be a street palm, which keeps its own name.)
+    const held = g.player.action.obj.def.name;
+    assert.equal(g.autoGatherStatus(), best ? `Best Woodcutting: ${held}` : `Chopping ${held.toLowerCase()}`);
   }
   // The mode on a rare shoal (as a school leads it there) when the event ends: it
   // fishes on at a pool of its own. It used to stop there for good.
