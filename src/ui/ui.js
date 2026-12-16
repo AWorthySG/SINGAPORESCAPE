@@ -303,6 +303,7 @@ export const PANEL_TABS = {
   quests: ['quests', 'achievements', 'story'],
   settings: ['settings'],
 };
+const TAB_LABELS = { inventory: 'Bag', equipment: 'Gear', skills: 'Skills', combat: 'Combat', quests: 'Journal', settings: 'Settings' };
 const SUBTAB_LABELS = { inventory: 'Bag', equipment: 'Worn gear', combat: 'Abilities', prayer: 'Blessings', stats: 'Stats', passives: 'Passives', quests: 'Quests', achievements: 'Awards', story: 'Story', regions: 'Regions' };
 /** The tab that holds a view ('prayer' -> 'combat'). */
 export const tabOfView = (view) => Object.keys(PANEL_TABS).find((t) => PANEL_TABS[t].includes(view)) || null;
@@ -432,7 +433,6 @@ export class UI {
     this.minimapCtx = this.el.minimap.getContext('2d');
 
     // Tab buttons: the mascot icon plus a short label, so each tab is easy to find.
-    const TAB_LABELS = { inventory: 'Bag', equipment: 'Gear', skills: 'Skills', combat: 'Combat', quests: 'Journal', settings: 'Settings' };
     document.querySelectorAll('#panel-tabs .tab-btn').forEach((b) => {
       const view = b.dataset.view, key = PANEL_SHORTCUTS[view];
       b.innerHTML = tabIconSVG(view, 32) + `<span class="tab-label">${TAB_LABELS[view] || ''}</span>`;
@@ -1391,10 +1391,9 @@ export class UI {
   _setPanelTitle(view) {
     const el = this.el.panelTitle || this.el.panelHead;
     if (!el) return;
-    // Short titles, as the tabs name them: at the menus' larger text a narrow panel cut
-    // "Worn Equipment" and "Quest Journal" short (and a phone's grab bar crossed them).
-    const titles = { equipment: 'Gear', skills: 'Skills', settings: 'Settings' };
-    el.textContent = titles[view] || SUBTAB_LABELS[view] || '';
+    // Keep the parent section in the heading. The selected sub-tab names
+    // the current page, even when reopening a remembered view.
+    el.textContent = TAB_LABELS[tabOfView(view)] || SUBTAB_LABELS[view] || '';
   }
 
   // ---------------- Collapsible menus ----------------
@@ -1794,7 +1793,10 @@ export class UI {
     const p = this.el?.sidepanel;
     if (!p || p.classList.contains('collapsed') || !p.classList.contains('compact-ui')) return;
     const saved = this._collapse?.sheets?.[this._sheetKey()];
-    const tall = !this._touchLandscape?.matches && (this._shortPortrait?.matches || ['inventory', 'equipment', 'skills'].includes(this._panelView));
+    // Lists need room below their filters. Keep the player's own choice of
+    // height on every page of the same section.
+    const tall = !this._touchLandscape?.matches && (this._shortPortrait?.matches ||
+      ['inventory', 'equipment', 'skills', 'quests', 'combat'].includes(tabOfView(this._panelView)));
     p.classList.toggle('sheet-full', saved ?? tall);
   }
 
@@ -1836,7 +1838,9 @@ export class UI {
       const search = this._journalSearch = document.createElement('button');
       search.type = 'button';
       search.className = 'journal-find-all';
-      search.innerHTML = '<img src="assets/icons/ui-search.webp" alt="" width="22" height="22"><span>Search quests, monsters, items &amp; awards</span>';
+      search.innerHTML = '<img src="assets/icons/ui-search.webp" alt="" width="20" height="20"><span>Search all</span>';
+      search.title = 'Search quests, monsters, items and awards';
+      search.setAttribute('aria-label', 'Search all quests, monsters, items and awards');
       search.setAttribute('aria-haspopup', 'dialog');
       search.addEventListener('click', () => {
         openSearch(this, this._ency?.search?.query || '');
@@ -1844,9 +1848,18 @@ export class UI {
         input?.focus();
         input?.select();
       });
-      row.after(search);
     }
-    if (this._journalSearch) this._journalSearch.hidden = tab !== 'quests';
+    if (this._journalSearch) {
+      // Keep the two search scopes together. Other Journal pages have no
+      // local filter, so their global search stays below the sub-tabs.
+      const search = this._journalSearch;
+      search.hidden = tab !== 'quests';
+      if (!search.hidden) {
+        const tools = view === 'quests' && document.querySelector('[data-list-controls="quests"]');
+        if (tools) tools.appendChild(search);
+        else row.after(search);
+      }
+    }
     row.classList.toggle('hidden', views.length < 2);
     if (row.dataset.tab !== tab) {
       row.dataset.tab = tab;
@@ -4713,7 +4726,7 @@ export class UI {
       for (const s of PERK_SKILLS) {
         const b = document.createElement('button');
         b.className = 'gear-tab' + (s === tab ? ' active' : '');
-        b.textContent = `${NAMES[s].split(' ')[0]} ${g.skills.level(s)}`;
+        b.textContent = `${NAMES[s]} ${g.skills.level(s)}`;
         b.addEventListener('click', () => { tab = this._perksTab = s; render(body); });
         tabs.appendChild(b);
       }

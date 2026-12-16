@@ -60,7 +60,12 @@ export function showShortcutHint(control, game, key) {
   if (control.dataset.shortcutTitle) control.title = control.dataset.shortcutTitle
     .replace(`(${key})`, `(${label})`).replace(`(${key} or `, `(${label} or `);
   const badge = control.querySelector?.('.panel-key, .ab-key');
-  if (badge) { badge.textContent = label; badge.hidden = !label; }
+  if (badge) {
+    // A compact keycap leaves room for charges. The accessible shortcut
+    // and the tooltip keep the full name of the modifier.
+    badge.textContent = label && badge.classList?.contains('ab-key') ? label.replace(/^Shift\+/, '⇧') : label;
+    badge.hidden = !label;
+  }
 }
 
 export function keyboardBlocked(ui, game, allowModal = false) {

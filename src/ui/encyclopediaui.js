@@ -125,7 +125,7 @@ export function itemsHomeHTML(game, st, deferArt = false) {
   return `<div class="cx-head"><span class="cx-head-art">${tabIconSVG('inventory', 44)}</span>${barHTML(found, all.length)}</div>` +
     '<div class="cx-filters ency-filters">' +
     `<input type="search" class="bank-search cx-search ency-search" data-search="items" placeholder="Search items…" aria-label="Search items" value="${esc(st.search || '')}">` +
-    `<select class="cx-select" data-disc="1" aria-label="Found">${sel('all', 'Found and not')}${sel('seen', 'Found')}${sel('unseen', 'Not found yet')}</select></div>` +
+    `<select class="cx-select" data-disc="1" aria-label="Discovery status">${sel('all', 'All items')}${sel('seen', 'Found')}${sel('unseen', 'Not found yet')}</select></div>` +
     `<div class="sgx-chips ency-chips">${itemShelves().map((c) => `<button type="button" class="sgx-chip${st.cat === c.id ? ' on' : ''}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>` +
     `<div class="ency-results">${itemsListHTML(game, st, undefined, deferArt)}</div>`;
 }

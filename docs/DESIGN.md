@@ -61,7 +61,32 @@ Each redesign sheet declares its own prefixed copy of these values (see
 | Progress track | `#10292c` | dark track behind mint bars on petrol |
 | HP pill | `#f59ab8` on a `#7d3d52` track | the dock's HP pill (`styles/vitals.css`) |
 
-The font is Nunito everywhere (`--font` in `main.css`).
+### Type and hierarchy
+
+Use the bundled Nunito variable font (`--font`). The compact HUD and the
+reading surfaces have different scales. The last group of sheets in
+`index.html` sets the menu values once in `reading.css`.
+
+| Role | Token | Default menu size |
+|---|---|---|
+| Window title | `--fs-title` | 21–23px |
+| Panel title, section heading | `--fs-lg`, `--fs-lead` | 20px, 18px |
+| Body and actions | `--fs-md`, `--fs-sm` | 15–17px |
+| Secondary explanation | `--fs-xs` | 14px |
+| Short count or shortcut | `--fs-cap`, `--fs-badge` | 12px, 11px |
+
+Use weights around 650 for explanations, 800 for controls and 900 for
+headings. Use tabular numerals for changing counts and timers. Keep form
+text at least 16px on touch screens. The Bigger menu text setting raises
+the scale without zooming the controls or moving their touch bounds.
+
+Keep the section name in the header, the selected page in the sub-tabs,
+and local actions beside their list. The reading sheets follow the same split.
+`reading-dock.css` and `reading-overlays.css` handle the always-visible
+controls and notices. `reading-views.css` covers the main menu contents,
+including detached views. `reading-windows.css` covers window interiors.
+Whenever possible use the shared sizes and let labels wrap before adding
+new breakpoints.
 
 ### Shapes
 
