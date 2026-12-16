@@ -843,7 +843,7 @@ Object.assign(CLIPS, {
   staff_spin: plantedStrike(swingClip({ w: 0.38, h: 0.47, wind: 0.85, swing: 2.4, reach: 4, arc: { kind: 'arc', cx: 8, cy: -14, r: 24, a0: -3.0, a1: 1.5 } }),
     { step: 3.5, lean: .12, follow: .075, load: 1.8, weight: .8 }),
   stanchion_sweep: swingClip({ w: 0.38, h: 0.47, wind: 0.62, swing: 1.82, reach: 3.6, lunge: 4, hop: 0, hold: 0.08,
-    arc: { kind: 'arc', cx: 10, cy: -14, r: 24, a0: -1.85, a1: 1.2 } }),
+    arc: { kind: 'arc', cx: 12, cy: -10, r: 26, a0: 1.6, a1: -.45 } }),
   // The whip: a spin on the wind-up, then a lash that cracks far out in front.
   lash: danceStep(swingClip({ w: 0.42, h: 0.51, wind: 0.75, swing: 1.8, reach: 8, hold: 0.07, over: 0.28, spin: 1, arc: { kind: 'arc', cx: 14, cy: -12, r: 40, a0: -1.7, a1: 0.9 } }), true),
   // The fan: a light flick of the wrist, quick and wide.
@@ -1029,6 +1029,13 @@ const SIGNATURE_STANCES = {
   shadow_step: 'feint', shield_wall: 'brace', set_spear: 'brace', arena_sweep: 'sweep',
   iaijutsu: 'thrust', umbrella_jab: 'thrust', quick_snip: 'thrust',
   brake_check: 'brace', never_skip_leg_day: 'slam',
+  // Give the Dancer's three beats different weight shifts over the turn.
+  crack: 'thrust', tempo: 'pivot', grand_finale: 'sweep',
+  sea_legs: 'pivot', grog: 'lift', holy_aura: 'brace', lay_on_hands: 'lift',
+  berserk_rage: 'pivot', iron_skin: 'brace', crowd_roar: 'lift', victory_rush: 'thrust',
+  adrenaline_rush: 'pivot', bushido: 'brace', meditate: 'lift', inner_focus: 'brace',
+  hire_bodyguards: 'fanOut', pay_off: 'tap', arcane_power: 'lift', dark_pact: 'brace',
+  soul_siphon: 'pull', uplift: 'lift', burning_oath: 'slam', rekindle: 'lift',
 };
 
 // Profession skills retain their equipped tool's release marker. Give the
@@ -1091,53 +1098,77 @@ function stanceWeight(u, peak) {
   return EASE.io(u <= peak ? u / peak : (1 - u) / (1 - peak));
 }
 
-// Non-striking abilities can be used on the move. Ease the weight shift
-// and the hands separately, leaving the walk cycle and both feet intact.
+// Signed arm lifts are relative to the equipped item's natural carry.
+// The Ranger can use either bow. Only the longbow has a separate lift
+// channel, and none of these poses draws a string or releases a shot.
+const SUPPORT_POSES = {
+  aimed_shot: { bx: -.65, lean: -.045, crouch: .55, main: .92, bow: .76 },
+  steady_aim: { bx: .75, lean: .06, crouch: 2.4, main: .58, bow: .54 },
+  deadeye: { bx: -1.8, by: -1.25, lean: -.12, main: 1.32, bow: 1 },
+  camouflage: { bx: -2.25, lean: .08, crouch: 3.1, main: -.32, off: .74 },
+  ranger_technique: { bx: 1.55, lean: .14, crouch: 1.3, main: .35, bow: .32 },
+  parry: { bx: -.95, lean: -.075, crouch: 1.8, main: .85, off: .4 },
+  hold_fast: { bx: 1.55, lean: .12, crouch: 2.8, main: .22, off: 1.4 },
+  unbreakable: { bx: -.55, lean: .055, crouch: 3, main: .64, off: -.45 },
+  stand_firm: { bx: 1.9, lean: .04, crouch: 1.75, main: .4, off: .72 },
+  deflecting_palms: { bx: 1.1, lean: .08, crouch: 1.4, main: 1.1, off: .9 },
+  shadow_clone: { bx: -1.5, by: -1.2, lean: -.08, main: .57, off: -.85 },
+  mana_shield: { bx: .88, by: -.85, lean: .05, main: .53, off: 1.48 },
+  dancer_technique: { bx: -2.1, by: -1.7, lean: -.115, main: .58, off: 1.38 },
+  service_counter: { bx: 1.2, lean: .09, crouch: 1.5, main: .76, off: .36 },
+  queue_marshal_c: { bx: 1.4, lean: .06, crouch: 1.05, main: .88, off: 1.16 },
+  durian_seller_c: { bx: -.6, lean: -.12, crouch: 2.6, main: .69, off: -.46 },
+  karung_guni_c: { bx: .95, lean: .14, crouch: 2.3, main: -.14, off: .81 },
+  mrt_controller_technique: { bx: .42, lean: -.045, main: 1.05, off: 1.2 },
+  karaoke_host_technique: { bx: -.9, lean: -.075, crouch: 1.38, main: .95, off: -.72 },
+  evade: { bx: -2.8, lean: -.13, crouch: 2, main: -.34, off: .9 },
+  ward: { bx: 1.25, lean: .115, crouch: 2.6, main: .36, off: 1.18 },
+  highGuard: { bx: -.75, lean: -.07, crouch: 1.05, main: .91, off: 1.3 },
+  restore: { by: -2.35, lean: -.07, main: .28, off: 1.36 },
+  centre: { bx: -.7, lean: .085, crouch: 1.85, main: .56, off: -1.28 },
+  rally: { by: -1.55, lean: -.105, main: .97, off: .48 },
+};
+
+// A support cast can coincide with a normal swing. Leave both hands to
+// the attack and ease out the extra body motion around both contacts,
+// including clips whose far hand lands first.
+function supportWeight(frame) {
+  if (frame.kind !== 'combat') return 1;
+  if (!frame.hits?.length) return 0;
+  const gap = Math.max(Math.min(...frame.hits) - frame.u, frame.u - Math.max(...frame.hits));
+  return .65 * EASE.io(Math.max(0, Math.min(1, (gap - .03) / .18)));
+}
+
 function supportGesture(game, frame) {
   const cue = game.supportPose;
   if (!cue || frame.calm || game.player.alive === false || game.playerStun > 0) return;
+  const age = game.playMs - cue.at;
+  if (!(age >= 0 && age < 490)) return;
   const ab = ABILITY_BY_ID[cue.id];
   if (!ab) return;
   const heal = ab.kind === 'heal' || ab.healFrac > 0;
   const ward = ab.kind === 'guard' || ab.buff?.reduce > 0;
   const evade = ab.buff?.dodge > 0 || ab.id === 'shadow_clone';
-  const u = (game.playMs - cue.at) / (heal ? 490 : evade ? 350 : 410);
-  if (!(u >= 0 && u < 1)) return;
+  const u = age / (heal ? 490 : evade ? 350 : 410);
+  if (u >= 1) return;
+  const weight = supportWeight(frame);
+  if (!weight) return;
+  const pose = SUPPORT_POSES[ab.id] || (evade ? SUPPORT_POSES.evade
+    : ward ? (ab.alternate ? SUPPORT_POSES.highGuard : SUPPORT_POSES.ward)
+    : heal ? (ab.alternate ? SUPPORT_POSES.centre : SUPPORT_POSES.restore)
+    : SUPPORT_POSES.rally);
   const ch = frame.ch;
-  const body = stanceWeight(u, heal ? .47 : .34);
+  const body = weight * stanceWeight(u, heal ? .47 : .34);
+  ch.bx += (pose.bx || 0) * body;
+  ch.by += (pose.by || 0) * body;
+  ch.lean += pose.lean * body;
+  ch.crouch += (pose.crouch || 0) * body;
+  if (pose === SUPPORT_POSES.restore) ch.crouch += weight * 1.9 * stanceWeight(u * 2.4, .38);
+  if (frame.kind === 'combat') return;
   const hand = stanceWeight(u, heal ? .56 : .44);
-  if (evade) {
-    ch.bx -= 2.8 * body;
-    ch.lean -= .13 * body;
-    ch.crouch += 2 * body;
-    ch.raiseMain = -.34 * hand;
-    ch.raiseOff = .9 * hand;
-  } else if (ab.cls === 'ranger' && frame.weapon === 'longbow') {
-    // The Ranger has a buff-only bar. Settle into aim without releasing
-    // a phantom arrow, even when the entire bar is used between shots.
-    const high = ab.id === 'deadeye';
-    ch.bowLift = hand * (high ? 1 : ab.id === 'steady_aim' ? .54 : .76);
-    ch.lean -= body * (high ? .12 : .045);
-    ch.crouch += body * (ab.id === 'steady_aim' ? 2.25 : .55);
-    ch.bx -= body * (high ? 1.8 : .65);
-  } else if (ward) {
-    ch.crouch += 2.6 * body;
-    ch.lean += .115 * body;
-    ch.bx += 1.25 * body;
-    ch.raiseMain = .36 * hand;
-    ch.raiseOff = 1.18 * hand;
-  } else if (heal) {
-    ch.crouch += 1.9 * stanceWeight(u * 2.4, .38);
-    ch.by -= 2.35 * body;
-    ch.lean -= .07 * body;
-    ch.raiseMain = .28 * hand;
-    ch.raiseOff = 1.36 * hand;
-  } else {
-    ch.lean -= .105 * body;
-    ch.by -= 1.55 * body;
-    ch.raiseMain = .97 * hand;
-    ch.raiseOff = .48 * hand;
-  }
+  if (pose.bow && frame.weapon === 'longbow') ch.bowLift = pose.bow * hand;
+  else ch.raiseMain = pose.main * hand;
+  ch.raiseOff = (pose.off || 0) * hand;
 }
 
 const WEAPON_SPECIAL = { id: 'weapon_special', tier: 'ultimate' };
@@ -1649,13 +1680,23 @@ function workFrameClock(game, st, action, id, clip, now) {
 
 /** Turn the drawing, leaving movement and targeting free to take another direction. */
 function heroLook(p, st, frame, now) {
-  const aim = frame.kind === 'combat' ? st.blowAim : null;
+  // A vertical attack has its own facing. Keep it between strikes on
+  // the same foe, without turning a walk, work pose or new target.
+  const engaged = frame.id === 'idle' && !p.isMoving && p.target && p.target.alive !== false
+    && p.target === st.blowAim?.target && !p.action;
+  const aim = frame.kind === 'combat' || engaged ? st.blowAim : null;
   const faceX = aim?.faceX ?? p.faceX;
   if (frame.calm) st.turnMs = 0;
-  else if (st.lookX != null && st.lookX !== faceX) {
+  else if (st.lookX != null) {
     const remaining = st.turnMs ? Math.max(0, 1 - (now - st.turnAt) / st.turnMs) : 0;
-    st.turnMs = aim ? Math.min(TURN_MS, frame.turnMs) : TURN_MS;
-    st.turnAt = now - remaining * st.turnMs;
+    const duration = Math.min(TURN_MS, frame.turnMs ?? TURN_MS);
+    const reverse = st.lookX !== faceX;
+    // A quick attack can start halfway through a walking turn. Finish
+    // the same turn by contact without snapping back to its first pose.
+    if (reverse || (remaining && duration < st.turnMs)) {
+      st.turnMs = duration;
+      st.turnAt = now - (reverse ? remaining : 1 - remaining) * duration;
+    }
   }
   st.lookX = faceX;
   return { facing: aim?.facing ?? p.facing, faceX, elevation: aim?.elevation ?? 0,
@@ -1780,7 +1821,7 @@ export function heroAnimFrame(game, now) {
       st.blowWeapon = type;
       st.blowOffhand = held.offhand;
       st.blowAbility = p.swingAbility;
-    } else if (p.swingAbility && !st.blowAbility) {
+    } else if (p.swingAbility && !NAMED_ATTACK_CLIPS.has(st.blowId)) {
       // Keep both hand markers when a skill follows a basic attack in
       // quick succession, but let the skill shape the remaining pose.
       st.blowAbility = p.swingAbility;
@@ -1792,7 +1833,7 @@ export function heroAnimFrame(game, now) {
   const bu = blowU(game, st, now);
   // A committed swing shows its contact even if Auto Battle has already left
   // for another target. Give locomotion the remaining recovery on departure.
-  if (bu >= 0 && p.isMoving && !st.leftBlow
+  if (bu >= 0 && p.isMoving && !st.leftBlow && (!p.target || st.blowAim.target !== p.target)
     && now >= Math.max(st.firstHitAt, ...st.hitTimes) + CONTACT_SETTLE_MS) st.leftBlow = true;
   const attacking = bu >= 0 && !st.leftBlow;
   // A lap queues its next walk on the same tick that credits the crossing.
@@ -1817,6 +1858,7 @@ export function heroAnimFrame(game, now) {
   let frame;
   if (attacking) {
     frame = sampleHeroClip(st.blowId, bu, { kind: 'combat', ...held, ability: st.blowAbility });
+    supportGesture(game, frame);
     // Even a very fast shot shows its own contact pose instead of carrying
     // the preceding swing's recovery across the release.
     frame.entryBlend = Math.min(COMBAT_BLEND_MS, (st.firstHitAt - st.blowAt) * .7);
@@ -2343,10 +2385,10 @@ export function drawPictureTool(c, anim, grip = null) {
 /** A weapon's swoosh on a fast swing: an ink-edged white crescent (or streak)
  *  that sweeps with the blow and fades, the off hand's too when dual wielding,
  *  and a small spark where the blow lands. A few strokes at most; none in low graphics. */
-export function drawWeaponTrail(c, anim, accent = classAccent(anim?.jobClass)) {
-  if (!anim || anim.low) return;
-  trail(c, anim, false, accent);
-  if (anim.trail2) trail(c, anim, true, accent);
+export function drawWeaponTrail(c, anim, accent = classAccent(anim?.jobClass), nearPoint = null, farPoint = null) {
+  if (!anim || anim.low || anim.calm) return;
+  trail(c, anim, false, accent, nearPoint);
+  if (anim.trail2) trail(c, anim, true, accent, farPoint);
   // Painted arms already put a spark at the weapon tip. The mascot shares
   // one impact channel, with the two hit times indexed by hand.
   const k = anim.ch?.impact;
@@ -2358,34 +2400,35 @@ export function drawWeaponTrail(c, anim, accent = classAccent(anim?.jobClass)) {
   // Crossing daggers share a pulse. Keep both tips visible when only a
   // few milliseconds separate their contacts, even at a slow frame rate.
   if (crossing && anim.u >= Math.max(main, off) && !anim.calm) {
-    trailSpark(c, anim.trail, r * .6, k, accent);
-    trailSpark(c, anim.trail2, r * .6, k, accent);
+    trailSpark(c, anim.trail, r * .6, k, accent, nearPoint);
+    trailSpark(c, anim.trail2, r * .6, k, accent, farPoint);
   } else {
     // Each pulse starts to rise just before contact. Never attribute the
     // start of the next pulse to the hand that has already struck.
     const far = paired && (crossing ? anim.u >= off : Math.abs(anim.u - off) < Math.abs(anim.u - main));
     if (anim.u < (far ? off : main)) return;
-    trailSpark(c, far ? anim.trail2 : anim.trail, r, k, accent);
+    trailSpark(c, far ? anim.trail2 : anim.trail, r, k, accent, far ? farPoint : nearPoint);
   }
 }
 // Cuts have a short follow-through. Thrusts stop at full extension.
 const CUT_CONTACT = .75;
-function trailSpark(c, tr, r, k, accent) {
-  if (!tr) return;
-  let x = tr.x, y = tr.y;
-  if (tr.spark) [x, y] = tr.spark; // a heavy head strikes the ground
-  else if (tr.kind === 'arc') {
-    const a = tr.a0 + (tr.a1 - tr.a0) * CUT_CONTACT;
-    x = tr.cx + Math.cos(a) * tr.r;
-    y = tr.cy + Math.sin(a) * tr.r;
-  } else if (tr.kind === 'line') x = tr.x1;
-  else if (tr.kind === 'seg') {
-    x = tr.x0 + (tr.x1 - tr.x0) * CUT_CONTACT;
-    y = tr.y0 + (tr.y1 - tr.y0) * CUT_CONTACT;
+function trailHead(tr, progress) {
+  if (tr.kind === 'arc') {
+    const a = tr.a0 + (tr.a1 - tr.a0) * progress;
+    return [tr.cx + Math.cos(a) * tr.r, tr.cy + Math.sin(a) * tr.r];
   }
+  if (tr.kind === 'claw') {
+    return [tr.x + 16 * (progress - CUT_CONTACT), tr.y + 18 * (progress - CUT_CONTACT)];
+  }
+  return [tr.x0 + (tr.x1 - tr.x0) * progress,
+    tr.kind === 'line' ? tr.y : tr.y0 + (tr.y1 - tr.y0) * progress];
+}
+function trailSpark(c, tr, r, k, accent, point) {
+  if (!tr) return;
+  const [x, y] = point || tr.spark || trailHead(tr, tr.kind === 'line' ? 1 : CUT_CONTACT);
   drawHeroStrikeSpark(c, x, y, r, k, false, accent);
 }
-function trail(c, anim, off, accent) {
+function trail(c, anim, off, accent, point) {
   const channel = off ? 'trail2' : 'trail', tr = anim[channel], t = anim.ch?.[channel];
   const smeared = off ? anim.smeared2 : anim.smeared, dust = !off && anim.dust;
   if (!tr || !(t > .02 && t < .98) || (smeared && !dust)) return;
@@ -2397,6 +2440,16 @@ function trail(c, anim, off, accent) {
   const progress = t < at ? headAt * t / at : headAt + (1 - headAt) * (t - at) / (1 - at);
   const fade = Math.sin(t * Math.PI);
   c.save(); c.lineCap = 'round';
+  // Move the head with the painted edge, preserving each clip's curvature
+  // and timing. Mask the tail as the hand comes across the body.
+  if (point) {
+    const [x, y] = trailHead(tr, progress);
+    if (c.rect && c.clip) {
+      const cheek = tr.kind === 'claw' ? 15 : 10;
+      c.beginPath(); c.rect(cheek + (anim.ch.bx || 0), -96, 120, 160); c.clip();
+    }
+    c.translate(point[0] - x, point[1] - y);
+  }
   const stroke = (col, w) => { c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
   const ink = `rgba(34,48,74,${(0.8 * fade).toFixed(3)})`, white = `rgba(255,255,255,${fade.toFixed(3)})`;
   const edge = accent && `rgba(${accent.rgb},${(fade * 0.94).toFixed(3)})`;
@@ -2415,11 +2468,6 @@ function trail(c, anim, off, accent) {
     if (!smeared && hi - lo > 0.35) {
       c.beginPath(); c.arc(tr.cx, tr.cy, tr.r + 4, dir > 0 ? lo + 0.3 : lo, dir > 0 ? hi : hi - 0.3);
       stroke(edge || `rgba(245,184,46,${fade.toFixed(3)})`, 2);
-    }
-    if (dust && t >= at) {   // heavy blows kick up dust where they land
-      const d = (t - at) / (1 - at);
-      c.fillStyle = `rgba(214,196,160,${(0.6 * (1 - d)).toFixed(3)})`;
-      c.beginPath(); c.ellipse(tr.spark?.[0] ?? 34, 10, 6 + d * 10, 2 + d * 3, 0, 0, Math.PI * 2); c.fill();
     }
   } else if (tr.kind === 'line') {
     const x1 = tr.x0 + (tr.x1 - tr.x0) * progress, x0 = Math.max(tr.x0, x1 - 22);
@@ -2442,7 +2490,16 @@ function trail(c, anim, off, accent) {
     ribbon(3.6, 1.8);
   }
   c.restore();
+  if (dust && t >= at) {   // Keep ground dust level as the item lifts.
+    const d = (t - at) / (1 - at);
+    c.save();
+    c.fillStyle = `rgba(214,196,160,${(0.6 * (1 - d)).toFixed(3)})`;
+    c.beginPath(); c.ellipse(point?.[0] ?? tr.spark?.[0] ?? 34, 10, 6 + d * 10, 2 + d * 3, 0, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
 }
+
+export { devicePoint as heroDevicePoint, toLocal as heroLocalPoint };
 
 // ---------------- Fishing gear ----------------
 // The rod, net, pot and harpoon in the hand are drawn with the arm (heldGear);

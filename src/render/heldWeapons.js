@@ -68,6 +68,7 @@ const POSE = {
   flash_camera: [26, .22, .70, 0], signal_paddle: [28, .49, .85, .07], parking_coupon_book: [24, .19, .75, -.12],
   queue_stanchion: [31, .35, .24, 0], durian_crate: [27, .50, .14, -.08], salvage_sack: [26, .54, .33, -.08],
   emcee_microphone: [24, .40, .70, .09], pearl_shaker: [23, .48, .55, 0], kopi_sock: [26, .29, .72, .12],
+  karaoke_remote: [24, .40, .76, .10],
 };
 for (const { weapon, grip } of NEIGHBOURHOOD_PROFESSIONS) POSE[weapon] ??= POSE[grip];
 const LAUNCHERS = new Set(['crossbow', 'rifle', 'pistol', 'service_carbine', 'rescue_hose']);
@@ -116,7 +117,10 @@ const HEAVY = new Set(['battleaxe', 'warhammer', '2h_sword', 'halberd', 'mace', 
 const THRUST = new Set(['spear', 'longsword', 'toya']);
 const MOUTH = { pistol: [0.89, 0.31], rifle: [0.94, 0.16], service_carbine: [.95, .23] };
 const AWORTHY_MOUTH = { pistol: [.92, .19], rifle: [.94, .07], service_carbine: MOUTH.service_carbine };
-const SPELL_TIP = { staff: [.72, .27], wand: [.81, .2], orb: [.5, .41] };
+const SPELL_TIP = {
+  staff: [.72, .27], wand: [.81, .2], orb: [.5, .41],
+  kopi_sock: [.66, .17], emcee_microphone: [.5, .22], pearl_shaker: [.5, .10], karaoke_remote: [.54, .30],
+};
 const SIGNATURE_MOUTH = { sig_sergeant_ketam_ns_regular: [.865, .136], sig_datin_berang_firefighter: [.857, .134] };
 // The nocks on the painted silhouette, in sticker coordinates. The stock
 // and the foregrip are also sampled in this space so they turn with the art.
@@ -141,9 +145,9 @@ const AWORTHY_HIGHLIGHT = {
   selfie_stick: [.78, .24], calculator: [.5, .3],
   open_house_sign: [.68, .30], laser_pointer: [.76, .26],
   laptop: [.5, .3], kettlebell: [.42, .6],
-  kopi_sock: [.70, .36], signal_paddle: [.56, .31], queue_stanchion: [.34, .23], durian_crate: [.52, .43],
-  emcee_microphone: [.59, .27], parking_coupon_book: [.63, .31], salvage_sack: [.47, .31],
-  flash_camera: [.52, .30], pearl_shaker: [.54, .30], karaoke_remote: [.52, .26],
+  kopi_sock: SPELL_TIP.kopi_sock, signal_paddle: [.56, .31], queue_stanchion: [.34, .23], durian_crate: [.52, .43],
+  emcee_microphone: SPELL_TIP.emcee_microphone, parking_coupon_book: [.63, .31], salvage_sack: [.47, .31],
+  flash_camera: [.52, .30], pearl_shaker: SPELL_TIP.pearl_shaker, karaoke_remote: SPELL_TIP.karaoke_remote,
   wand: [.88, .10], orb: [.50, .37], censer: [.43, .57], whip: [.72, .18], parang: [.74, .22],
   kerambit: [.32, .48], toya: [.88, .10], crossbow: [.24, .62], chakram: [.50, .85], fan: [.50, .68], monk_gloves: [.48, .17],
 };
@@ -205,6 +209,7 @@ const ASSIST_GRIP = {
   flash_camera: [.82, .79], steering_wheel: [.77, .26], kettlebell: [.38, .22],
   laptop: [.29, .83], calculator: [.44, .58], pearl_shaker: [.49, .22],
   rescue_hose: [.45, .68], durian_crate: [.18, .32],
+  thread_spool: [.10, .44], workbook: [.09, .50],
 };
 export function professionSupportPoint(id, hx, hy, motion) {
   const type = weaponTypeOf(id);
@@ -243,10 +248,10 @@ function swordsmanBladeMotion(type, ch, carry, swing) {
 // A heavy lift moves the grip itself up beside the helmet. Rotating the
 // sticker alone would leave the hand down at the hip throughout the wind-up.
 const OVERHEAD = {
-  smash_light: { lift: 2.05, extension: 5.4, tilt: 1.12 },
-  smash: { lift: 2.26, extension: 6, tilt: 1.2 },
-  smash_axe: { lift: 2.14, extension: 6.6, tilt: 1.13 },
-  reach_chop: { lift: 1.88, extension: 8, tilt: .98 },
+  smash_light: { lift: 2.05, extension: 5.4, tilt: .99 },
+  smash: { lift: 2.26, extension: 6, tilt: .88 },
+  smash_axe: { lift: 2.14, extension: 6.6, tilt: .84 },
+  reach_chop: { lift: 1.88, extension: 8, tilt: .79 },
 };
 function overheadMotion(anim, carry, calm, arc) {
   const hit = anim.hits[0], u = anim.u;
@@ -254,10 +259,12 @@ function overheadMotion(anim, carry, calm, arc) {
   const lift = eased(u / (hit - .1)) * (1 - drop);
   const drive = drop * (1 - eased((u - hit - .14) / (.86 - hit)));
   const weight = calm ? .62 : 1;
-  const follow = calm ? 0 : anim.ch.whip || 0;
+  // The torso already dips on landing. Absorb the follow-through at the
+  // wrist so the heavy end settles at the feet instead of sinking past them.
+  const follow = calm ? 0 : (anim.ch.whip || 0) * .26;
   const sway = carry * (1 - lift - drive);
   return {
-    turn: .50 + weight * (arc.lift * lift + .92 * drive) - follow + sway,
+    turn: .50 + weight * (arc.lift * lift + 1.13 * drive) - follow + sway,
     length: 9 + weight * (1.8 * lift + arc.extension * drive),
     angle: weight * (-.94 * lift + arc.tilt * drive) + follow - .7 * sway,
     raised: drive, recoil: 0,
@@ -279,14 +286,15 @@ function thrustMotion(anim, carry, calm) {
 // Draw the Samurai's and Gladiator's grips low and close. Shorter blades
 // start high, leaving the lower arc clear for a paired weapon to cross.
 function sweepMotion(type, ch, carry, calm) {
-  const low = type === 'katana' || type === '2h_sword';
+  const heavy = type === '2h_sword';
+  const low = type === 'katana' || heavy;
   const dance = type === 'fan' || type === 'whip';
   const wind = clamp(-ch.sword * 1.2), drive = clamp(ch.sword * .74);
   const weight = calm ? .56 : 1;
-  const follow = calm ? 0 : ch.whip;
+  const follow = calm ? 0 : ch.whip * (heavy ? .25 : 1);
   const x = 4.3 + weight * ((low ? -3 : 2.5) * wind + 7 * drive + .62 * ch.reach);
-  const y = 7.9 + weight * ((low ? 1 : -10) * wind - (dance ? 10 : 7.2) * drive) + 5 * follow;
-  const angle = ch.sword * (type === 'katana' ? .38 : dance ? .56 : .68) * weight
+  const y = 7.9 + weight * ((low ? 1 : -10) * wind - (dance || heavy ? 10 : 7.2) * drive) + 5 * follow;
+  const angle = ch.sword * (type === 'katana' ? .38 : heavy ? .41 : dance ? .56 : .68) * weight
     + follow * (dance ? 1.4 : .72) - carry * .35 * (1 - drive);
   return { turn: Math.atan2(x, y) + carry * (1 - drive), length: Math.hypot(x, y),
     angle, raised: drive, recoil: 0 };
@@ -375,7 +383,7 @@ function pairedOffMotion(type, anim, carry, quiet) {
   // the near hand is still out front, leaving room for a lower jab.
   const height = anim.id === 'cross_dual' ? 4.5 : jab ? 1.1 : -1.2;
   const y = 9 * Math.cos(rest) * (1 - extend) + (height + (quiet ? 1 : 0)) * extend
-    - (quiet ? 3 : 7) * wind;
+    - (quiet ? 3 : 7) * wind + (fist ? 3 : 0) * 4 * extend * (1 - extend);
   const angle = jab ? .56 * extend : .44 * sweep + (quiet ? 0 : ch.whip2 || 0);
   const upright = type === 'shuriken' ? 0 : fist ? -.8 : -.98;
   return farGrip(x, y, angle - .35 * carry * (1 - extend), upright, t, extend);
@@ -398,22 +406,29 @@ const TOOL_CAST = {
   karaoke_remote: [.77, -.21, 1.59, 1.19],
 };
 
+// [swing weight, wrist lift in pixels]. The longest props hang nearly a
+// shoulder's height below the handle, even before the body leans forward.
 const HANGING_LOAD = {
-  // The handle leads the bag, and the load follows it past the body.
-  // A crate stays nearly level. The bell can rise all the way to chest height.
-  delivery_bag: .69, salvage_sack: .87, durian_crate: .29, clipboard: .53, kettlebell: .92,
+  delivery_bag: [.69, 9], salvage_sack: [.87, 3], durian_crate: [.29, 10],
+  clipboard: [.53, 10], kettlebell: [.92, 4], queue_stanchion: [.82, 10],
 };
+const CARRY_LIFT = { censer: 13, first_aid_kit: 5.5, flower_basket: 6 };
 
-function handleMotion(type, ch, carry, calm) {
-  const drive = ch.sword || 0, force = calm ? .65 : 1;
+function handleMotion(type, ch, carry, calm, swing) {
+  const [weight, lift] = HANGING_LOAD[type];
+  const drive = ch?.sword ?? swing * 1.2, strike = ch?.strike ?? swing, force = calm ? .65 : 1;
   const forward = Math.max(0, drive) * force, wind = Math.max(0, -drive) * force;
-  const follow = calm ? 0 : ch.whip || 0;
+  const follow = calm ? 0 : ch?.whip || 0;
   const bell = type === 'kettlebell';
-  const turn = .5 + carry * (1 - ch.strike) - wind * (bell ? .45 : .27) + forward * (bell ? .67 : .76);
-  const length = 9 + (ch.reach || 0) * .55 + forward * 1.66;
-  const angle = (wind * .52 - forward - follow) * HANGING_LOAD[type] - carry * (bell ? .7 : .35) * (1 - ch.strike);
-  const support = bell || type === 'durian_crate' ? clamp((wind + forward) * 1.8) : 0;
-  return { turn, length, angle, raised: ch.strike, support, recoil: 0 };
+  const turn = .5 + carry * (1 - strike) - wind * (bell ? .45 : .27) + forward * (bell ? .67 : .76);
+  const length = 9 + (ch?.reach || 0) * .55 + forward * 1.66;
+  const angle = (wind * .52 - forward - follow) * weight - carry * (bell ? .7 : .35) * (1 - strike);
+  // Carry the load beside the hip, then lift through the forward lean.
+  const x = Math.sin(turn) * length + lift * .45 * (1 - clamp(forward));
+  const y = Math.cos(turn) * length - lift - Math.max(0, ch?.lean || 0) * 10;
+  // The idle sway reaches .05 without engaging the other hand.
+  const support = bell || type === 'durian_crate' ? clamp((wind + forward - .05) * 1.95) : 0;
+  return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle, raised: strike, support, recoil: 0 };
 }
 
 // Centres of the back lens in the equipped sprites, in local pixels from
@@ -456,9 +471,11 @@ function sniperMotion(id, { scopeEye, anim }, carry, calm) {
 
 /** The arm and pictured item respond to the actual weapon's animation clip. */
 export function heldMotion(id, opts, hand = 'main') {
-  const type = weaponTypeOf(id), off = hand === 'off', { anim } = opts;
+  const { anim } = opts, off = hand === 'off';
+  // The bare jab and cross follow the same two contacts as a gloved pair.
+  const type = !id && anim?.id === 'punch' ? 'knuckles' : weaponTypeOf(id);
   const walk = opts.gait?.move || 0, step = Math.sin((opts.gait?.phase || 0) * Math.PI) * walk;
-  const paired = anim?.kind === 'combat' && Number.isFinite(anim.hits?.[1]) && anim.id !== 'punch'
+  const paired = anim?.kind === 'combat' && Number.isFinite(anim.hits?.[1])
     && (type === 'pistol' || DUAL_SWINGS.has(type));
   const calm = opts.calm || anim?.calm || opts.low || (paired && anim.low);
   const carry = calm ? 0 : step * (opts.gait?.run ? 0.23 : 0.13);
@@ -466,6 +483,15 @@ export function heldMotion(id, opts, hand = 'main') {
   const grip = paired && type === 'pistol'
     ? pairedPistolMotion(id, anim, off, carry, calm, (off ? anim.ch.kick2 : anim.ch.release) || 0)
     : weaponMotion(id, type, opts, off, carry, calm);
+  if (!off && CARRY_LIFT[type]) {
+    // Hold dangling tools out from the hip. Let the animated cast take
+    // over as the wrist rises, keeping its release point intact.
+    const lift = CARRY_LIFT[type] * (1 - clamp(grip.raised));
+    const x = Math.sin(grip.turn) * grip.length + lift * .38;
+    const y = Math.cos(grip.turn) * grip.length - lift;
+    grip.turn = Math.atan2(x, y);
+    grip.length = Math.hypot(x, y);
+  }
   if (type === 'pistol' || type === 'rifle') {
     // Keep light independent of the recoil curve, which lasts much longer.
     // Both hand markers are indexed by hand, even when the far hand leads.
@@ -499,9 +525,13 @@ function weaponMotion(id, type, opts, off, carry, calm) {
     return swordsmanBladeMotion(type, ch, carry, opts.swingK ?? -1);
   }
   const swing = opts.swingK >= 0 ? Math.sin(Math.PI * Math.min(opts.swingK, 1)) : 0;
+  if (!off && HANGING_LOAD[type]) return handleMotion(type, ch, carry, calm, swing);
   let raised = ch?.draw ?? swing;
   const recoil = (off ? ch?.kick2 : ch?.release) || 0;
   const since = opts.anim?.u - opts.anim?.hits?.[off ? 1 : 0];
+  // Draw can linger in the blend back to idle or walking, after the shot
+  // marker has gone. Only a pending release or a static preview can load ammo.
+  const loading = !opts.anim || (opts.anim.kind === 'combat' && since < 0);
   if (off && type === 'pistol') return { turn: -.6 - carry, length: 9, angle: -.28, raised: 0, recoil: 0, facing: -1 };
   if (type === 'rifle' && opts.scopeEye && !off) return sniperMotion(id, opts, carry, calm);
   if (type === 'rifle' || type === 'pistol') {
@@ -525,10 +555,10 @@ function weaponMotion(id, type, opts, off, carry, calm) {
     const load = type === 'crossbow' ? eased((raised - .36) / .36) : eased((raised - .18) / .32);
     return { turn: side * (0.5 + raised * 0.78 - recoil * 0.1 + carry * (1 - raised)),
       length: 10 + raised * 3.2 - recoil * kick, angle: -0.22 * (1 - raised) - recoil * (.18 + kick * .04) + cock * .4,
-      raised, recoil, cock, support: type === 'rescue_hose' ? raised : 0, loaded: !(since >= 0) && recoil < .08 ? load : 0 };
+      raised, recoil, cock, support: type === 'rescue_hose' ? raised : 0, loaded: loading && recoil < .08 ? load : 0 };
   }
   if (BOWS.has(type)) {
-    const draw = since >= 0 ? 0 : raised;
+    const draw = loading ? raised : 0;
     const handDraw = since >= 0 ? 1 - eased((since - .07) / .25) : draw;
     const quiet = calm || opts.anim?.low;
     const twang = !quiet && since > 0 ? Math.sin(since * 46) * 2.7 * clamp(1 - since / .23) : 0;
@@ -590,7 +620,6 @@ function weaponMotion(id, type, opts, off, carry, calm) {
       const angle = jab ? aim * 0.63 : aim * 0.24 + 0.74 * sweep;
       return { turn: Math.atan2(x, y), length: Math.hypot(x, y), angle, raised: aim, recoil: 0 };
     }
-    if (!off && HANGING_LOAD[type]) return handleMotion(type, ch, carry, calm);
     if (!off && type === 'steering_wheel') {
       // Rotate the hands around the painted wheel hub, keeping the hub still.
       const angle = (ch.sword || 0) * (calm ? .31 : .58);
@@ -646,18 +675,21 @@ function weaponMotion(id, type, opts, off, carry, calm) {
         length: 9 + charge * 1.5 + forward * 2.1, angle: charge * -.17 + forward * .57, raised: forward, recoil: 0 };
     }
     if (!off && type === 'parking_coupon_book') {
-      return { turn: .54 - charge * 1.58 - forward * .08 + carry * (1 - charge),
+      return { turn: .54 - charge * .88 - forward * .08 + carry * (1 - charge),
         length: 9 + charge * 2.2, angle: charge * .12 - forward * .27, raised: charge, support: ch.strike2, pull: forward, recoil: 0 };
     }
     if (!off && (type === 'thread_spool' || type === 'workbook')) {
-      return { turn: 0.48 + charge * 0.48 + forward * 0.16, length: 9 + charge * 1.3,
-        angle: charge * -0.26 + forward * 0.18, raised: forward, recoil: 0 };
+      return { turn: .54 + carry * (1 - charge) + charge * .48 + forward * .16, length: 9 + charge * 1.3,
+        angle: charge * -.26 + forward * .18, raised: forward, support: ch.strike2, recoil: 0 };
     }
-    if (off && !id && (casting === 'thread_spool' || casting === 'workbook' || casting === 'casting_rod')) {
+    if (off && !id && (casting === 'thread_spool' || casting === 'workbook')) {
+      // The other wrist travels from here to the moving spool or page.
+      return { turn: -.5 - carry, length: 9, angle: 0, raised: 0, recoil: 0 };
+    }
+    if (off && !id && casting === 'casting_rod') {
       const reach = ch.strike2 || 0;
-      const reel = casting === 'casting_rod';
-      return { turn: -0.50 + reach * (reel ? 2.12 : 2.60) + (calm ? 0 : ch.back || 0),
-        length: 9 + reach * (reel ? 2.8 : 5.3), angle: 0, raised: reach, recoil: 0 };
+      return { turn: -.50 + reach * 2.12 + (calm ? 0 : ch.back || 0),
+        length: 9 + reach * 2.8, angle: 0, raised: reach, recoil: 0 };
     }
   }
   if (CASTERS.has(type)) {
@@ -678,9 +710,11 @@ function weaponMotion(id, type, opts, off, carry, calm) {
     return { turn: .5 + .55 * lift + carry * (1 - lift), length: 9 + 2 * lift,
       angle: -.16 * lift - carry * .35 * (1 - lift), raised: strike, recoil: 0 };
   }
-  return { turn: side * (0.50 + Math.max(-0.65, Math.min(1.35, sweep * 0.68)) + strike * 0.30 + carry * (1 - strike)),
+  const angle = sweep * .76 + over * weight - carry * (heavy ? .7 : .35) * (1 - strike);
+  const board = type === 'open_house_sign';
+  return { turn: side * (0.50 + Math.max(-0.65, Math.min(1.35, sweep * 0.68)) + strike * (board ? .5 : .30) + carry * (1 - strike)),
     length: 9 + Math.max(-2.2, Math.min(7, reach * 0.63 - coil * (heavy ? 1.2 : .5))),
-    angle: sweep * 0.76 + over * weight - carry * (heavy ? .7 : .35) * (1 - strike), raised: strike, recoil: 0 };
+    angle: board ? Math.min(angle, .95 - Math.max(0, ch?.lean || 0)) : angle, raised: strike, recoil: 0 };
 }
 
 // Bend the two painted limbs toward the drawing hand around a fixed grip.
@@ -711,6 +745,8 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   ctx.save();
   ctx.translate(hx, hy);
   if (facing !== 1) ctx.scale(facing, 1);
+  // Keep the case lettering readable on both sides without reversing its swing.
+  if (type === 'clipboard' && facing < 0) angle = -angle;
   const flex = type === 'longbow' && motion?.string && motion.draw > 0 && ctx.transform && ctx.clip && ctx.rect;
   // A borrowed sticker's metal tint is baked once (filteredart.js).
   const tinted = filteredArt(image, image.tint), filter = image.tint && !tinted;
@@ -824,9 +860,28 @@ function drawCombatRod(ctx, image, art, size, gripX, gripY, bend, tip) {
 /** A point on the item sticker in the same coordinates as its grip. */
 export function heldArtPoint(id, hx, hy, angle, u, v, facing = 1) {
   const type = weaponTypeOf(id), [size, gripX, gripY, rest] = paintPose(id, type);
+  if (type === 'clipboard' && facing < 0) angle = -angle;
   const dx = (u - gripX) * size * (BOWS.has(type) ? -1 : 1), dy = (v - gripY) * size;
   const c = Math.cos(rest + angle), s = Math.sin(rest + angle);
   return [hx + facing * (dx * c - dy * s), hy + dx * s + dy * c];
+}
+
+// The striking edge in sticker coordinates. Most blades run diagonally
+// from the lower left grip. Some tier paintings reverse that diagonal.
+const IMPACT_EDGE = {
+  knuckles: [.77, .39], monk_gloves: [.74, .34], claws: [.81, .21],
+  fan: [.50, .16], whip: [.74, .27], mace: [.72, .23], warhammer: [.72, .23],
+  battleaxe: [.73, .22], halberd: [.78, .20], spear: [.88, .12], toya: [.88, .12],
+  wok: [.66, .42], steering_wheel: [.85, .48], open_house_sign: [.72, .28], service_spanner: [.69, .26],
+  queue_stanchion: [.35, .87], clipboard: [.50, .81], delivery_bag: [.51, .74],
+  durian_crate: [.50, .76], salvage_sack: [.50, .77], kettlebell: [.50, .74],
+};
+const BLADE_EDGE = [.82, .18];
+export function heldImpactPoint(id, hx, hy, angle, facing) {
+  const type = weaponTypeOf(id);
+  const [u, v] = IMPACT_EDGE[type] || BLADE_EDGE;
+  const reversed = paintPose(id, type)[3] > Math.PI / 2;
+  return heldArtPoint(id, hx, hy, angle, reversed ? 1 - u : u, reversed ? 1 - v : v, facing);
 }
 
 const aimPoint = (id, hx, hy, angle, [u, v]) => heldArtPoint(id, hx, hy, angle, u, v);

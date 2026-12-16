@@ -667,9 +667,10 @@ export function drawAwakening(ctx, e, ox, oy, pj, trim, calm, caster) {
       ctx.scale(size,size);
       for (const h of SIDES) b.crescent(0,-4,25+5*s, q*PI+h*PI/2,1.52,h > 0 ? LIGHT : undefined);
     } else {
-      // Keep the actor readable inside the barrier.
-      ctx.translate(0,-14-6*q);
-      ctx.scale(.72*size,.72*size);
+      // Put the class emblem on the rim opposite the overhead crest.
+      // The centre of the barrier stays clear of the mascot's face.
+      ctx.translate(25,-4-5*q);
+      ctx.scale(.64*size,.64*size);
     }
     afterglow(b,e.path,q,e.ultimate);
     motion(b,p,q,s);
