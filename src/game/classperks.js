@@ -4,7 +4,8 @@
 // Built from the same data the combat code uses, so it stays true.
 import { LIFE_SPECIALTIES } from './lifespecialties.js';
 import { TICK_MS } from '../config.js';
-import { CLASS_BY_ID, starterWeapon, WEAPON_TYPE_NAMES, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, SECONDARY_WEAPON, classGatheringRate } from '../data/classes.js';
+import { CLASS_BY_ID, starterWeapon, WEAPON_TYPE_NAMES, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, SECONDARY_WEAPON, classGatheringRate, classProductionXpRate } from '../data/classes.js';
+import { SKILL_BY_ID } from '../data/skills.js';
 import { getItem } from '../data/items.js';
 import { WEAPON_VS_RACE, RACES, weaponTypeName } from '../data/races.js';
 import { OFFHAND_SHARE, OPEN_WOUNDS, RANGED_TYPE_DMG } from './combat.js';
@@ -56,6 +57,19 @@ const TRACKS = { melee: 'Melee and Defence', ranged: 'Ranged and Defence', magic
 
 const raceList = (ids) => ids.map((r) => RACES[r]?.name.toLowerCase()).filter(Boolean).join(', ');
 
+// A specialist's final rate already includes the shared class bonus.
+const skillList = new Intl.ListFormat('en-GB');
+function skillRateText(classId, skills, rate, format) {
+  const groups = new Map();
+  for (const skill of skills) {
+    const bonus = pct(rate(classId, skill) - 1);
+    if (bonus <= 0) continue;
+    if (!groups.has(bonus)) groups.set(bonus, []);
+    groups.get(bonus).push(SKILL_BY_ID[skill].name);
+  }
+  return [...groups].map(([bonus, names]) => format(bonus, skillList.format(names))).join(' · ');
+}
+
 /** The class's traits: [{ icon, label, text }], signature first. */
 export function classPerks(classId) {
   const cls = CLASS_BY_ID[classId];
@@ -66,14 +80,12 @@ export function classPerks(classId) {
   const out = [{ icon: '⭐', label: 'Signature', text: SIGNATURE[classId] || cls.desc }];
   if (classId === 'fisher') out.push({ icon: '🩸', label: 'Barbed Hook',
     text: `Each direct hit adds a bleed for ${pct(FISHER_BLEED.share)}% of its damage on later hits, up to ${FISHER_BLEED.stacks} stacks. Hitting again refreshes all stacks for ${FISHER_BLEED.secs}s.` });
-  const miningRate = classGatheringRate(classId, 'mining');
-  if (miningRate > 1) out.push({ icon: '⛏️', label: 'Gathering', text: `${pct(miningRate - 1)}% faster Mining and Woodcutting` });
-  const hunterRate = classGatheringRate(classId, 'hunter');
-  const foragingRate = classGatheringRate(classId, 'foraging');
-  if (hunterRate > 1) {
-    const foraging = hunterRate === foragingRate ? 'Foraging' : `${pct(foragingRate - 1)}% faster Foraging`;
-    out.push({ icon: '🌿', label: 'Gathering', text: `${pct(hunterRate - 1)}% faster trapping and ${foraging}` });
-  }
+  const gathering = skillRateText(classId, ['mining', 'woodcutting', 'fishing', 'foraging', 'hunter', 'diving'],
+    classGatheringRate, (bonus, names) => `${bonus}% faster ${names}`);
+  if (gathering) out.push({ icon: cls.style === 'melee' ? '⛏️' : '🌿', label: 'Gathering', text: `${gathering} (class totals)` });
+  const production = skillRateText(classId, ['smithing', 'construction', 'fletching', 'crafting'],
+    classProductionXpRate, (bonus, names) => `+${bonus}% XP for ${names}`);
+  if (production) out.push({ icon: '🛠️', label: 'Production', text: production });
   const specialty = LIFE_SPECIALTIES[classId];
   if (specialty) out.push({ icon: '★', label: specialty.skill, text: specialty.text });
   out.push({ icon: '⚡', label: 'Speed', text: `Attacks every ${Number(baseAttackSeconds(w, classId).toFixed(3))}s` });

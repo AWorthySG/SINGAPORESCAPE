@@ -136,7 +136,7 @@ test('woodcutting and mining: once a double is certain, a third can come, on top
   assert.equal(bestTool(g, 'axe'), 'eternal_axe');
 });
 
-test('fishing: once a big catch is certain, a third fish can come, with no XP of its own', () => {
+test('a third fish joins a guaranteed big catch and pays full XP', () => {
   const g = newGame();
   const { said, xp } = watch(g);
   const spot = g.world.objects.find((o) => o.objId === 'sentosa_coast');
@@ -156,7 +156,7 @@ test('fishing: once a big catch is certain, a third fish can come, with no XP of
   assert.equal(cast(634).rolls, cast(633).rolls + 1, 'the roll for a third starts there');
   assert.equal(cast(633).fish, 2, 'a big catch, and no third below it');
   assert.equal(cast(MAX_LEVEL).fish, 3, 'three fish from one cast at 9999');
-  assert.deepEqual(xp, [['fishing', fish.xp * 2]], 'XP for two');
+  assert.deepEqual(xp, [['fishing', fish.xp * 3]], 'XP for all three');
   assert.ok(said.some((t) => /^A huge catch! You haul in three /.test(t)), said.join(' | '));
 });
 

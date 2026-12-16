@@ -134,6 +134,50 @@
 }
 #game-root #modal-body .fish-choices :is(small, .fish-actions) { margin-top: 8px; }
 #game-root #modal-body .fish-picker .fish-warning { color: var(--mg-rose); }
+#game-root #modal-body .fish-conditions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  color: var(--mg-on-petrol-soft);
+}
+#game-root #modal-body .fish-conditions span { line-height: 0; }
+#game-root #modal-body .fish-forecast {
+  margin-top: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--mg-line);
+  border-radius: 12px;
+  background: var(--mg-mint-soft);
+  color: var(--mg-petrol);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .fish-forecast summary {
+  cursor: var(--cur-pointer, pointer);
+  padding: 10px 0;
+  min-height: 44px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  box-shadow: none;
+  font-size: var(--fs-sm);
+  font-weight: 900;
+}
+#game-root #modal-body .fish-forecast summary:hover { color: var(--mg-ink); }
+#game-root #modal-body .fish-forecast [data-rate-detail] { padding-bottom: 8px; }
+#game-root #modal-body .fish-target,
+#game-root #modal-body .fish-fastest {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 7px 0;
+}
+#game-root #modal-body .fish-forecast details:not([hidden]) + .fish-target { border-top: 1px solid var(--mg-line); }
+#game-root #modal-body .fish-target select { flex: 1 1 10em; min-width: 0; margin-top: 0; font-size: inherit; }
+#game-root #modal-body .fish-fastest { padding-top: 0; }
+#game-root #modal-body .fish-fastest [data-fast-info] { flex: 1 1 10em; min-width: 0; }
 #game-root #modal-body .fish-picker button {
   min-height: 44px;
   padding: 6px 15px;
@@ -146,9 +190,10 @@
   white-space: normal;
 }
 #game-root #modal-body .fish-picker [data-fish-apply] { flex: 1 1 9em; background: var(--mg-mint); }
+#game-root #modal-body .fish-picker [data-fastest] { background: var(--mg-sky-soft); color: var(--mg-petrol); }
 #game-root #modal-body .fish-picker [hidden] { display: none; }
 #game-root #modal-body .fish-picker button:disabled { background: var(--mg-locked); color: var(--mg-muted); box-shadow: none; }
-#game-root #modal-body :is(.fish-picker button, .fish-picker select, .life-tackle):focus-visible {
+#game-root #modal-body :is(.fish-picker button, .fish-picker select, .fish-forecast summary, .life-tackle):focus-visible {
   outline: 3px solid #cc7417;
   outline-offset: 2px;
 }
@@ -176,6 +221,13 @@
 }
 #game-root #modal-body .fish-species li small,
 #game-root #modal-body .fish-tips { color: var(--mg-muted); }
+#game-root #modal-body .fish-species .fish-target-row {
+  padding-inline: 6px;
+  background: var(--mg-sky-soft);
+  border: 1px solid var(--mg-petrol);
+  border-radius: 12px;
+}
+#game-root #modal-body .fish-species li small strong { color: var(--mg-petrol); }
 #game-root #modal-body .fish-species .fish-odds {
   color: var(--mg-petrol);
   background: var(--mg-mint-soft);

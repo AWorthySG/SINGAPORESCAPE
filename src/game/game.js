@@ -27,7 +27,8 @@ import { installIslandGathering } from './islandGatheringSites.js';
 import { compactGatheringNodes, spaceGatheringNodes } from './resourceSpacing.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
 import { assignFishingWaters, placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
-import { TACKLE, fishingCastRate, fishingPool, missingTackleReason, tackleReason } from '../data/fishingWaters.js';
+import { TACKLE, fishingPool, missingTackleReason, tackleReason } from '../data/fishingWaters.js';
+import { fishingPace } from './fishingConditions.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, restoreWoodland, woodlandAccess } from './wildtrees.js';
 import { installStreetTrees } from './streetTrees.js';
@@ -104,7 +105,7 @@ import { ABILITY_BY_ID, abilitiesFor, AWORTHY_RESOLVE, CLASS_TECHNIQUES, CLASS_T
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
 import { DOT_KINDS } from '../data/bossAbilities.js';
-import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, classGearOptions, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate } from '../data/classes.js';
+import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, classGearOptions, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate, classProductionXpRate } from '../data/classes.js';
 import { STYLE_TRACKS, sumPerks, perkAtLevel, rankName, PERK_SKILLS, PERK_CAPS } from '../data/perks.js';
 import { ELEMENTS, AOE_RADIUS, elementMatchup, elementMult, spellsFor, classSpell } from '../data/magic.js';
 import { skillXpForLevel, agilityAsCombatXp, pastCapXpMult } from '../data/xp.js';
@@ -199,7 +200,7 @@ import { DEFAULT_GATHER_RANGE, GATHER_RANGES, inGatherArea, validGatherArea } fr
 import { Teleports } from './teleports.js';   // the Town and Grave teleports
 import { Discovery } from './discovery.js';   // encyclopedia discoveries and their rewards
 import * as Rounds from './rounds.js';   // gun rounds and the ammo slot
-import { bestTool, toolBonus, toolSpeed } from './tools.js';   // tiered gathering tools
+import { bestTool, toolSpeed } from './tools.js';   // tiered gathering tools
 import { GameFields } from './gamefields.js';   // the fields a Game gains in play, declared up front
 // Blows that reach past their target (volleys.js, shared with Equip best's estimate).
 import { DANCE_RICOCHET, RICOCHET_SHARE, RICOCHET, SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG, SHORTBOW_FAN_TILES, SHORTBOW_FAN_FOES,
@@ -580,6 +581,7 @@ export class Game extends GameFields {
     yield;
 
     this.skills = new Skills(this.bus, () => CLASS_BY_ID[this.jobClass]?.style === 'dance');
+    this.skills.classProductionXpRate = id => classProductionXpRate(this.jobClass, id);
     Play.initPlay(this);   // Focus, Rested XP and the gravestone (playbalance.js)
     this.skills.timeMult = (id) => goldenMult(id, this.gameHour()) * Play.xpMult(this) * (this.gathering?.xpMult(id) ?? 1);   // golden hours (skillhours.js), rested and tired, gathering streaks
     this.inventory = new Inventory(this.bus);
@@ -2079,8 +2081,7 @@ export class Game extends GameFields {
     // restarts a partly completed cast or leaks speed to a different bank.
     let casts = 1;
     if (a.type === 'fish' && this.hasTool(obj.def.tool || 'rod') && fishingPool(this, obj.def).length) {
-      const speed = toolBonus(this, obj.def.tool || 'rod').speed;
-      const rate = fishingCastRate(speed, classGatheringRate(this.jobClass, 'fishing'), !!this.fishSchools.at(obj));
+      const { rate } = fishingPace(this, obj.def, this.fishingTackle, !!this.fishSchools.at(obj));
       const progress = (a.castProgress || 0) + rate;
       casts = Math.floor(progress + 1e-9);
       a.castProgress = Math.max(0, progress - casts);
@@ -2109,7 +2110,7 @@ export class Game extends GameFields {
     const canSpeedUp = making || (skill && a.type !== 'fish' && !a.releaseCatch && !obj.depleted && !(a.type === 'dive' && a.surface > 0));
     // With the skill's unlocks (skillunlocks.js); an instant make batch applies them per item itself.
     let going = making || a.releaseCatch ? resolver() : runSkillAction(this, a, resolver);
-    // A Fisher with a top-tier rod can occasionally finish two casts on
+    // A Dexterity class with a top-tier rod can finish multiple casts on
     // one school tick. Each completed cast pays its own bait and XP.
     if (a.type === 'fish' && !a.releaseCatch) {
       for (let i = 1; going && i < casts; i++) going = runSkillAction(this, a, resolver);
@@ -2302,7 +2303,7 @@ export class Game extends GameFields {
     const where = pick && this.world.zoneAt(pick.obj.x, pick.obj.y)?.name;
     const newlyOpen = pick && (fishing ? pick.src.pool.some((c) => c.level > from) : pick.src.level > from);
     let news = '';
-    if (newlyOpen && (fishing ? pick.src.xp : pick.src.level) > worth(up ? next : cur)) {
+    if (newlyOpen && (fishing ? pick.src.fishingValue : pick.src.level) > worth(up ? next : cur)) {
       const change = fishing ? `Better catches now at ${pick.src.name}` : `${pick.src.name} (${name} ${pick.src.level}) is open now`;
       news = `${change}${where && where !== pick.src.name ? `, in ${where}` : ''}: tap Life skills > ${name} to go.`;
     }
@@ -2442,7 +2443,7 @@ export class Game extends GameFields {
     if (!this.goToObject(pick.obj, null, pick.trip)) return false;
     this._startGatheringJob(pick.obj.objId, { best: skill });
     if (this.player.action?.obj === pick.obj) this.player.action.best = true;
-    if (skill === 'fishing' && top?.xp > pick.src.xp) this.msg(`Fishing at ${pick.src.name}. No safe route to ${top.name} from here.`, 'system');
+    if (skill === 'fishing' && top?.fishingValue > pick.src.fishingValue) this.msg(`Fishing at ${pick.src.name}. No safe route to ${top.name} from here.`, 'system');
     else if (skill !== 'fishing' && top && top.level > pick.src.level) this.msg(`That's the best you can get to safely: ${top.name} (${name} ${top.level}) lies among or past monsters that would set on you.`, 'system');
     return true;
   }

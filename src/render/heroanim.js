@@ -1976,7 +1976,7 @@ function fishFrame(p, st, a, now, held) {
   const o = a.obj, pc = p.renderCenter ? p.renderCenter() : { x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2 };
   if (f.flight?.phase !== f.phase) f.flight = { phase: f.phase };
   return attachFishing(frame, { tool, phase: f.phase, k: u, t: now, n: f.n, id: f.id, face: p.faceX || 1, flight: f.flight,
-    tx: o.x * TILE + TILE / 2 - pc.x, ty: o.y * TILE + TILE / 2 - pc.y, oy: o.y });
+    tx: o.x * TILE + TILE / 2 - pc.x, ty: o.y * TILE + TILE / 2 - pc.y, oy: o.y, progress: a.castProgress || 0 });
 }
 
 /** Give an animation frame its fishing gear: which tool, which part (cast,
@@ -1985,7 +1985,7 @@ function fishFrame(p, st, a, now, held) {
  *  cast lands somewhere new. The hand and rod tip are filled in as it draws. */
 export function attachFishing(anim, o) {
   const n = o.n || 0;
-  anim.fish = { tool: o.tool, phase: o.phase, k: o.k, t: o.t || 0, id: o.id || null, n,
+  anim.fish = { tool: o.tool, phase: o.phase, k: o.k, t: o.t || 0, id: o.id || null, n, progress: o.progress,
     face: o.face || (o.tx < 0 ? -1 : 1), tx: o.tx, ty: o.ty, oy: o.oy ?? null,
     jx: ((n * 37) % 9 - 4) * 0.8, jy: ((n * 53) % 7 - 3) * 0.5, hand: null, tip: null, flight: o.flight || {} };
   return anim;
@@ -2781,7 +2781,17 @@ export function drawFishingGear(c, anim, hx, hy, waterX = hx, waterY = hy) {
     } else if (f.phase === 'wait') {
       const B = [W[0], W[1] + Math.sin(t * 0.006) * 0.8];
       if (fx) { ripple(c, W[0], W[1], (t % 1500) / 1500, 0.8); ripple(c, W[0], W[1], ((t + 750) % 1500) / 1500, 0.8); }
-      line(c, tip, B, 7 + Math.sin(t * 0.0021) * 2); bobber(c, B[0], B[1]);
+      line(c, tip, B, 7 + Math.sin(t * 0.0021) * 2);
+      // A ring around the float follows actual cast progress, including
+      // changes of tide or a passing school halfway through the cast.
+      if (f.progress > 0) {
+        const start = -Math.PI / 2;
+        c.strokeStyle = '#173345'; c.lineWidth = 3.5;
+        c.beginPath(); c.arc(B[0], B[1], 7.5, 0, Math.PI * 2); c.stroke();
+        c.strokeStyle = f.progress >= .75 ? '#ffdf74' : '#94ffec'; c.lineWidth = 2;
+        c.beginPath(); c.arc(B[0], B[1], 7.5, start, start + Math.PI * 2 * f.progress); c.stroke();
+      }
+      bobber(c, B[0], B[1]);
     } else {
       const out = lerp2(W, hand, 0.2);
       if (fx && k < 0.3) { splash(c, W[0], W[1], k / 0.3); ripple(c, W[0], W[1], k / 0.3, 1.3); }

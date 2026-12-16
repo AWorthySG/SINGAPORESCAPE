@@ -11,9 +11,9 @@ import assert from 'node:assert/strict';
 
 import { Game } from '../src/game/game.js';
 import { GATHER_SPEED } from '../src/config.js';
-import { GEM_XP, bigCatchChance, fishCatchXp, trophyChance } from '../src/game/skilling.js';
-import { classGatheringRate } from '../src/data/classes.js';
-import { TACKLE, fishingCastRate, fishingPool, weightedFishXp } from '../src/data/fishingWaters.js';
+import { GEM_XP, bigCatchChance, extraChance, fishCatchXp, trophyChance } from '../src/game/skilling.js';
+import { fishingPace } from '../src/game/fishingConditions.js';
+import { TACKLE, fishingPool, weightedFishXp } from '../src/data/fishingWaters.js';
 import { unlockFx } from '../src/game/skillunlocks.js';
 import { toolBonus } from '../src/game/tools.js';
 import { clearSave } from '../src/game/save.js';
@@ -191,7 +191,7 @@ test('with every extra and the skill unlocks on, as in the real game, the estima
         // Schools now double speed temporarily. No whole-school jackpot
         // or guaranteed passing school belongs in the normal estimate.
         assert.equal(est.parts.whole, 0);
-        assert.match(est.why, /Temporary schools halve the cast time/);
+        assert.match(est.why, /excludes passing schools, which halve the cast time/);
         FISH_SCHOOL.on = false;
         assert.equal(est.perMinute, xpRate(g, source(c.id)).perMinute);
         FISH_SCHOOL.on = true;
@@ -335,10 +335,11 @@ test('tackle-specific catch weights, trophy pay, night bonuses and consumable av
   assert.ok(Math.abs(actionXp(g, s) / each(ordinary) - 1) < 1e-10);
   const tool = toolBonus(g, 'rod'), level = g.skills.level('fishing');
   const trophy = trophyChance(tool), big = Math.min(1, bigCatchChance(g, level, tool));
+  const third = extraChance(lvl => bigCatchChance(g, lvl, tool), level);
   const average = weightedFishXp(pool.map((c) => ({ ...c, xp: trophy * fishCatchXp(g, def, c, true)
-    + (1 - trophy) * (1 + big) * fishCatchXp(g, def, c) })));
+    + (1 - trophy) * (1 + big + third) * fishCatchXp(g, def, c) })));
   const day = perHour(g, s);
-  const expected = each(average) * TICKS_AN_HOUR * fishingCastRate(tool.speed, classGatheringRate(g.jobClass, 'fishing'));
+  const expected = each(average) * TICKS_AN_HOUR * fishingPace(g, def).rate;
   assert.ok(Math.abs(day / expected - 1) < 1e-9);
   const night = g.isNight;
   try {

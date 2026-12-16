@@ -28,7 +28,7 @@ import { MONSOON_COLLECTIONS, MONSOON_PATCHES } from './monsoonTrades.js';
 import { CLASS_TECHNIQUE_SHORTCUT, KEYBOARD_GROUPS } from './keyboard.js';
 import { TACKLE, FISH_CAST_TICKS } from './fishingWaters.js';
 import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
-import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
+import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE, classGatheringRate, classProductionXpRate } from './classes.js';
 import { DEBUFFS } from '../game/debuffs.js';
 import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES, FREE_HAND_TYPES } from './items.js';
 import { WORKSHOP_DROP_SHARE, GEAR_RETENTION, gearRetention, minimumDropLevel } from './dropEquipment.js';
@@ -492,6 +492,15 @@ export const CHAPTERS = [
         summary: `${CLASSES.length} classes, one weapon type each, chosen once for good.`,
         body: [
           `There are **${CLASSES.length} job classes** grouped by their primary damage attribute. Strength powers melee, Intelligence powers magic, and Dexterity powers ranged attacks and the Dancer’s whips. The Dancer also scales with Agility. Each class masters one main weapon type and one secondary type of the same style; no other weapons can be wielded. Armour (helm, body, legs, gloves and boots) belongs to one family per class; capes, jewellery and tools are open to everyone, and shields to every class but the Ninja, who holds a shuriken in each hand, and the [[the-monk|Monk]], who wears monk knuckles and monk gloves.`,
+          { heading: 'Life skill bonuses' },
+          'Your class determines these bonuses. They stay the same when you spend or reset stat points.',
+          () => ({ list: [
+            `**Strength classes** (Melee) get **+${pct(classGatheringRate('rogue', 'mining') - 1)} speed** in Mining and Woodcutting. They earn **+${pct(classProductionXpRate('rogue', 'smithing') - 1)} XP** in Smithing and Construction.`,
+            `**Dexterity classes** (Ranged and Dance) get **+${pct(classGatheringRate('archer', 'fishing') - 1)} speed** in Fishing, Foraging and Hunter. They earn **+${pct(classProductionXpRate('archer', 'fletching') - 1)} XP** in Fletching and Crafting.`,
+            `**Ranger** and **Wildlife Rescuer** reach **+${pct(classGatheringRate('ranger', 'hunter') - 1)} Hunter speed** in total, including the Dexterity bonus.`,
+            `**Fisher** gets the same Fishing bonus as other Dexterity classes and dives **${pct(classGatheringRate('fisher', 'diving') - 1)} faster**. **Firefighter** dives **${pct(classGatheringRate('firefighter', 'diving') - 1)} faster**.`,
+          ] }),
+          { heading: 'Class equipment' },
           () => ({ table: { head: ['Class', 'Primary attribute', 'Style', 'Main weapon', 'Secondary', 'Armour'], rows: classRows() } }),
           'Weapon and armour drops mostly turn into your own class\'s kind, so loot stays useful (see [[drops]]).',
         ],
@@ -1105,7 +1114,7 @@ export const CHAPTERS = [
           () => ({ table: { head: ['Skill', 'What it does'], rows: STAT_ROWS() } }),
           'Tap a skill in the Skills tab for its guide: where to train, what you can make, and a **Go** button to walk to the nearest spot.',
         ],
-        see: ['golden-hours', 'skill-unlocks', 'skill-chains'],
+        see: ['classes', 'golden-hours', 'skill-unlocks', 'skill-chains'],
       },
       {
         id: 'golden-hours', title: 'Golden hours',
@@ -1170,7 +1179,10 @@ export const CHAPTERS = [
           ...(s.id === 'fishing' ? [
             'Bring a **fishing rod** and keep your selected bait or lure in your **bag**. From level 1, try the starter soft plastic grub for tilapia and gourami at Kampong Glam pond or anchovies and sardines at Sentosa.',
             'Open **Fishing → Bait & lure guide** and search for a species, tackle or water. Choose a water beside your target and tap **Preview** for the odds at your level.',
-            `With starter gear a cast takes ${sec(FISH_CAST_TICKS)}. A dark swirl marks a passing school. Fish there to halve your catch time to ${sec(FISH_CAST_TICKS / 2)} and hook only that species. When the school leaves, your usual speed and catch mix return.`,
+            `A cast starts at ${sec(FISH_CAST_TICKS)}. Your rod, class and tackle change that time. Open **Bait & lures** to see how the water, weather, time of day and coastal tide affect each choice. Select a target fish to compare the tackle in your bag.`,
+            'Try a **surface popper** at dawn or dusk, a **diving minnow** in rain, or **marine worms** on the flats at low tide. After dark, try **Egi** at high tide for bigfin reef squid.',
+            'A dark swirl marks a passing school. Use matching tackle there to halve your cast time and hook only that species. When the school leaves, your usual speed and catch mix return.',
+            'Every fish in a double or triple catch earns XP. Rarer, higher-level fish give more. Moonfish, lantern koi and abyssal stargazers earn extra XP at night.',
             'Buy tackle at the **General Store** or **Siloso Surf Shack**, craft it or collect it from monsters. Tap **Find item** in the tackle picker for shops, recipes and drops. You can preview the odds before you buy.',
             'Freshwater takes artificial lures. In brackish and salt water you can also try marine worms, prawns, squid strips or tamban. Each cast uses one bait or feather lure, even when you release your catch. Other lures can be reused.',
             'Every combination needs at least two unlocked species, with one exception. **Egi** only catches bigfin reef squid, and only that jig can catch them. Try Sentosa, Pulau Hantu or the Southern Islands. For longfin squid at Changi, try a metal micro jig instead.',

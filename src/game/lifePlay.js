@@ -2,6 +2,7 @@
 // survive a session. All durations follow the same clock as ordinary training.
 import { SKILLS } from '../data/skills.js';
 import { ITEMS } from '../data/items.js';
+import { NEW_FISH } from '../data/freshCatches.js';
 import { DAY_CYCLE_MS } from '../config.js';
 
 export const LIFE_IDS = new Set(SKILLS.filter(s => s.group !== 'combat' && !s.hidden).map(s => s.id));
@@ -35,15 +36,16 @@ function clean(value, depth = 0, budget = { left: 420 }) {
   }
   return out;
 }
+const fishSizes = new Map(NEW_FISH.map(f => [f.id, f.size]));
 export function measurements(id, sample) {
   // Stylised game sizes in cm and grams. Keep the record roll separate from
   // the loot RNG so opening an album cannot influence the next cast.
-  const [min, max, factor] = /marlin|tuna|shark|arapaima|sailfish/.test(id) ? [66, 225, .013]
+  const [min, max, factor] = fishSizes.get(id) || (/marlin|tuna|shark|arapaima|sailfish/.test(id) ? [66, 225, .013]
     : /squid|prawn|shrimp|sardine|anchovy|ikan_bilis|guppy|minnow/.test(id) ? [6, 34, .009]
     : /grouper|barramundi|seabass|snakehead|catfish|kingfish|carp|stingray/.test(id) ? [27, 117, .016]
-    : [12, 65, .014];
+    : [12, 65, .014]);
   const cm = Math.round((min + (max - min) * sample ** 2) * 10) / 10;
-  return { cm, grams: Math.round(factor * cm ** 3), trophy: sample >= .95 };
+  return { cm, grams: Math.max(1, Math.round(factor * cm ** 3)), trophy: sample >= .95 };
 }
 
 export class LifePlay {

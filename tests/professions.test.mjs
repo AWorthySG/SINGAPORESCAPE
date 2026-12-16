@@ -1,7 +1,7 @@
 import './seed.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASSES, ARMOUR_FAMILY, classGatheringRate, starterWeapon, equivalentWeapon, canWield, sigBarred } from '../src/data/classes.js';
+import { CLASSES, ARMOUR_FAMILY, classGatheringRate, classProductionXpRate, starterWeapon, equivalentWeapon, canWield, sigBarred } from '../src/data/classes.js';
 import { heroAnimFrame, sampleHeroClip, weaponClipId } from '../src/render/heroanim.js';
 import { heldArtPoint, heldMotion } from '../src/render/heldWeapons.js';
 import { impactKind } from '../src/render/combatfx.js';
@@ -128,6 +128,33 @@ test('the new classes keep their own weapon families and have starter, craftable
   }
 });
 
+test('Dexterity and Strength improve gathering speed and production XP for their own skills', () => {
+  for (const { id, style } of CLASSES) {
+    const dex = style === 'ranged' || style === 'dance' ? 1.5 : 1;
+    const str = style === 'melee' ? 1.5 : 1;
+    const hunter = id === 'ranger' || id === 'wildlife_rescuer' ? 1.75 : dex;
+    for (const [skill, rate] of Object.entries({ fishing: dex, hunter, foraging: dex, mining: str, woodcutting: str })) {
+      assert.equal(classGatheringRate(id, skill), rate, `${id} ${skill} speed`);
+      assert.equal(classProductionXpRate(id, skill), 1, `${id} ${skill} XP`);
+    }
+    for (const [skill, rate] of Object.entries({ fletching: dex, crafting: dex, smithing: str, construction: str })) {
+      assert.equal(classProductionXpRate(id, skill), rate, `${id} ${skill} XP`);
+      assert.equal(classGatheringRate(id, skill), 1, `${id} ${skill} speed`);
+    }
+  }
+  assert.equal(classGatheringRate('fisher', 'diving'), 1.5);
+
+  const base = fresh('wizard').skills;
+  for (const [id, skills] of [['dancer', ['crafting', 'fletching']], ['swordsman', ['smithing', 'construction']]]) {
+    const trained = fresh(id).skills;
+    for (const skill of skills) {
+      const ratio = trained.xpAtLevel(skill, 100, 'resource') / base.xpAtLevel(skill, 100, 'resource');
+      assert.ok(Math.abs(ratio - 1.5) < 1e-9, `${id} ${skill} resource XP`);
+      assert.equal(trained.xpAtLevel(skill, 100), base.xpAtLevel(skill, 100));
+    }
+  }
+});
+
 test('Barber, Florist and Wildlife Rescuer gain their bonuses through the normal life-skill paths', () => {
   const barber = fresh('barber'), florist = fresh('florist'), ordinary = fresh('swordsman');
   assert.equal(recipeSpecialtyRate(barber, 'crafting', 'angora_shawl'), 1.25);
@@ -142,7 +169,7 @@ test('Barber, Florist and Wildlife Rescuer gain their bonuses through the normal
 test('Firefighter has a Diving specialty and starts with an ammo-free rescue hose', () => {
   const game = fresh('firefighter'), target = dummy(game);
   assert.equal(classGatheringRate('firefighter', 'diving'), 1.25);
-  assert.equal(classGatheringRate('firefighter', 'fishing'), 1);
+  assert.equal(classGatheringRate('firefighter', 'fishing'), 1.5);
   assert.equal(game.equipment.ammo, null);
   assert.equal(game.inventory.count('bronze_arrow'), 0);
   game.doPlayerAttack(target);

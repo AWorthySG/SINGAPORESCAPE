@@ -4,6 +4,7 @@
 import { ARMOUR_SLOTS, ITEMS, FREE_HAND_TYPES } from './items.js';
 import { equipmentPower, workshopEquivalent } from './dropEquipment.js';
 import { PROFESSIONS, fisherGatheringRate } from './professions.js';
+import { attrForMode } from '../game/attributes.js';
 
 export const CLASSES = [
   // Melee
@@ -41,16 +42,25 @@ export const CLASSES = [
 
 export const CLASS_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 
-export function classGatheringRate(classId, skill) {
-  if (skill === 'diving' && classId === 'firefighter') return 1.25;
-  if (skill === 'fishing' || skill === 'diving') return fisherGatheringRate(classId);
+// Use the same primary attribute as class selection. Spending stat points,
+// swapping equipment or changing combat mode never moves the class bonus.
+const GATHER_ATTRIBUTE = { mining: 'str', woodcutting: 'str', fishing: 'dex', hunter: 'dex', foraging: 'dex' };
+const PRODUCTION_ATTRIBUTE = { smithing: 'str', construction: 'str', fletching: 'dex', crafting: 'dex' };
+function classSkillRate(classId, attribute) {
   const style = CLASS_BY_ID[classId]?.style;
-  if (style === 'melee' && (skill === 'mining' || skill === 'woodcutting')) return 1.5;
-  if (style === 'ranged' && (skill === 'hunter' || skill === 'foraging')) {
-    // These trapping specialties add 25 percentage points to the shared rate.
-    return skill === 'hunter' && (classId === 'ranger' || classId === 'wildlife_rescuer') ? 1.75 : 1.5;
-  }
-  return 1;
+  return style && attrForMode(style) === attribute ? 1.5 : 1;
+}
+
+export function classGatheringRate(classId, skill) {
+  // The Fisher shares Dexterity's 50% fishing speed and keeps its diving perk.
+  if (skill === 'diving') return classId === 'firefighter' ? 1.25 : fisherGatheringRate(classId);
+  const rate = classSkillRate(classId, GATHER_ATTRIBUTE[skill]);
+  const trapper = skill === 'hunter' && (classId === 'ranger' || classId === 'wildlife_rescuer');
+  return trapper ? rate + 0.25 : rate;
+}
+
+export function classProductionXpRate(classId, skill) {
+  return classSkillRate(classId, PRODUCTION_ATTRIBUTE[skill]);
 }
 
 // Armour families: each class wears one kind of helm, body and legs armour.

@@ -1,5 +1,7 @@
 import { DAY_CYCLE_MS, TICK_MS } from '../config.js';
+import { CLASS_BY_ID, classGatheringRate, classProductionXpRate } from '../data/classes.js';
 import { GOLDEN, SKILL_HOURS, goldenMult } from '../data/skillhours.js';
+import { ATTR_NAMES, attrForMode } from '../game/attributes.js';
 import { STREAK_GAP_TICKS } from '../game/gathering.js';
 import { focusXpFactor, restedXpFactor } from '../game/playbalance.js';
 import { countdown } from './bonusTimers.js';
@@ -15,8 +17,13 @@ export function trainingXpBreakdown(game, id, hour = game.gameHour()) {
   const focus = focusXpFactor(game);
   const streak = game.gathering?.streakMult(id) ?? 1;
   const trail = game.gathering?.trailMult(id) ?? 1;
-  const total = (1 + family / 100) * (1 + quiz / 100) * golden * (rested * focus) * (streak * trail);
-  const bonuses = { quiz, golden, rested, streak, trail, family, focus, total };
+  // Production changes the XP award. Faster gathering only changes how
+  // often the award is earned, so it gets a separate line on the card.
+  const production = classProductionXpRate(game.jobClass, id);
+  const gatheringSpeed = classGatheringRate(game.jobClass, id);
+  const total = production * (1 + family / 100) * (1 + quiz / 100) * golden * (rested * focus) * (streak * trail);
+  const classId = production > 1 || gatheringSpeed > 1 ? game.jobClass : null;
+  const bonuses = { quiz, golden, rested, streak, trail, family, focus, production, gatheringSpeed, classId, total };
   bonuses.timers = bonusTimers(game, id, hour, bonuses);
   return bonuses;
 }
@@ -48,6 +55,7 @@ function bonusTimers(game, id, hour, b) {
     labels.trail = `${left} gather${left === 1 ? '' : 's'} left`;
   }
   if (b.family) labels.family = 'Permanent';
+  if (b.production > 1) labels.production = 'Permanent';
   if (b.focus < 1) labels.focus = 'Until Focus refills or Auto stops';
   return labels;
 }
@@ -67,6 +75,9 @@ function source(name, value, key, timers) {
 export function trainingXpHTML(id, b) {
   const heading = id === 'agility' ? 'Course XP bonus' : 'Total XP bonus';
   const state = b.total < 1 ? ' penalty' : b.total > 1 ? ' boosted' : '';
+  const cls = CLASS_BY_ID[b.classId];
+  // Diving is a profession specialty, independent of the class attribute.
+  const className = cls && (id === 'diving' ? cls.name : `${cls.name} · ${ATTR_NAMES[attrForMode(cls.style)]}`);
   return `<span class="sk-bonus-total${state}">${heading} <b>${percent(extra(b.total))}</b>`
     + `<span>${+b.total.toFixed(4)}× XP</span></span>`
     + '<span class="sk-sources">'
@@ -75,7 +86,9 @@ export function trainingXpHTML(id, b) {
     + (b.trail > 1 ? source('Hidden Trails', extra(b.trail), 'trail', b.timers) : '')
     + (b.family ? source('Family memories', b.family, 'family', b.timers) : '')
     + (b.focus < 1 ? source('Empty Focus', extra(b.focus), 'focus', b.timers) : '')
-    + '</span>';
+    + (b.production > 1 ? source(`Class XP · ${className}`, extra(b.production), 'production', b.timers) : '')
+    + '</span>'
+    + (b.gatheringSpeed > 1 ? `<span class="sk-class-speed">Gathering speed <b>${percent(extra(b.gatheringSpeed))}</b><span>${className}</span></span>` : '');
 }
 
 // The quiz can expire on an idle tick. Equally large sources can swap
@@ -86,6 +99,7 @@ export function updateTrainingXp(row, game, hour) {
   row.bonuses = b;
   if (old && old.quiz === b.quiz && old.golden === b.golden && old.rested === b.rested
     && old.streak === b.streak && old.trail === b.trail && old.family === b.family && old.focus === b.focus
+    && old.classId === b.classId && old.production === b.production && old.gatheringSpeed === b.gatheringSpeed
     && !!old.timers.golden === !!b.timers.golden) {
     for (const key in b.timers) {
       if (b.timers[key] !== old.timers[key]) setText(row.timerNodes[key], b.timers[key]);

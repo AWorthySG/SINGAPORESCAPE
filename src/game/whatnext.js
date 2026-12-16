@@ -28,6 +28,8 @@ import { gatherSources, bestSpotsFor } from './skillguide.js';
 import { zoneLevel } from '../data/world.js';
 import { OBJECTS } from '../data/objects.js';
 import { fishingPool, siteLevel, TACKLE, weightedFishXp } from '../data/fishingWaters.js';
+import { fishingBite } from './fishingConditions.js';
+import { fishCatchXp } from './skilling.js';
 import { planTravel } from './travel.js';
 import { gatherAccess } from './gatheraccess.js';
 import { inGatherArea } from './gatherarea.js';
@@ -149,6 +151,11 @@ function toolLookup(game) {
   const tools = new Map();
   return (t) => { if (!tools.has(t)) tools.set(t, game.hasTool(t)); return tools.get(t); };
 }
+// Compare the current bite speed and species mix. The same rod, class and
+// big-catch chances apply at all banks. Leave catalogue XP per fish intact.
+function fishingValue(game, def, pool) {
+  return fishingBite(game, def).mult * weightedFishXp(pool, c => fishCatchXp(game, def, c));
+}
 function workable(game, skill, lvl = game.skills.level(skill), hasTool = toolLookup(game)) {
   if (skill === 'fishing') {
     if (!hasTool('rod')) return [];
@@ -170,7 +177,8 @@ function workable(game, skill, lvl = game.skills.level(skill), hasTool = toolLoo
       }
       return closest.get(s);
     };
-    return rows.sort((a, b) => b.xp - a.xp || distance(a) - distance(b));
+    for (const s of rows) s.fishingValue = fishingValue(game, OBJECTS[s.key], s.pool);
+    return rows.sort((a, b) => b.fishingValue - a.fishingValue || distance(a) - distance(b));
   }
   return gatherSources().filter((s) => s.skill === skill && s.objIds?.length && s.level <= lvl && (!s.tool || hasTool(s.tool)))
     .sort((a, b) => b.level - a.level);
@@ -184,7 +192,7 @@ export function gatherLevel(game, skill, node) {
 /** Waters can improve without their entry level changing. */
 export function gatherValue(game, skill, node) {
   if (skill !== 'fishing') return gatherLevel(game, skill, node);
-  return node ? weightedFishXp(fishingPool(game, node.def)) : 0;
+  return node ? fishingValue(game, node.def, fishingPool(game, node.def)) : 0;
 }
 /** Whether a region is safe for you to gather in or walk through (above). */
 function safeZones(game) {

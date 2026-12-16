@@ -11,12 +11,38 @@ Choose a water, fit a lure or bait, and see what can bite. The location sets the
 
 Locations are fictionalised. Stocked ponds, offshore fish reachable from shore, fantasy species, availability, weights and the Egi restriction are gameplay choices. For real fishing, follow current signs, designated areas and local rules.
 
+## Choosing tackle
+
+In **Fishing → Bait & lures**, pick a water. Leave **Recommend for** on **Any fish** for the fastest cast, or pick a species to maximise the number of casts likely to land that fish. If a lure gets 20 casts a minute and the target has a 30% chance, expect about six successful casts a minute before bonus fish. A preview never equips a lure or spends bait.
+
+| Tackle | Conditions to look for |
+| --- | --- |
+| Soft plastic grub | Dawn or dusk, especially after rain starts |
+| Feather lure | Dry daylight on freshwater |
+| Diving minnow | Rain around dawn or dusk |
+| Surface popper | Dry dawn or dusk, especially at high tide |
+| Metal micro jig | Dry daylight at sea |
+| Sinking stickbait | Stormy nights in deep water |
+| Egi | Dry nights at high tide |
+| Marine worm | Low tide in the shallows |
+| Prawn bait | High tide in rainy tidal channels |
+| Squid strip | Rough nights at low tide |
+| Tamban bait | High tide around dawn or dusk |
+
+Each rig adds its water, time, weather and coastal tide percentages together. A +25% speed bonus makes the baseline cast take 3.6 ÷ 1.25, or 2.88 seconds on average. Dawn runs from 5 to 7 am and dusk from 5 to 7 pm on the game clock. Conditions change how quickly casts land. Species odds per cast come from the local fish, your Fishing level, tackle and any passing school.
+
 ## Casts and passing schools
 
-- A standard cast takes six game ticks (3.6 seconds). A passing school at the exact fishing spot doubles progress for the time it remains, so the same cast takes three ticks (1.8 seconds). Tool and class bonuses still apply. A partial cast keeps the progress already made when a school arrives or leaves.
+- A cast starts at six game ticks (3.6 seconds). Rod, class and tackle bonuses multiply together. A passing school at the exact fishing spot doubles progress for the time it remains. The ring around the float shows progress. Partial casts keep their progress as conditions change.
 - The school picks one species from the unlocked catches for your tackle. During its visit every catch at that spot is that species, including a quick cast or catch-and-release. Moving to another spot or changing to incompatible tackle removes the benefit. Ordinary casting resumes when the school leaves.
 - There are no whole-school payouts. A completed cast uses the usual bait and can still give ordinary big catches, trophies and skill bonuses. The Fishing guide quotes sustained rates without a visiting school.
 - Use the bait and lure guide to look up all species and waters for a particular choice. Its lists come from the same catch rules as the game.
+
+## Catches and XP
+
+Look for harlequin rasboras in the town pond, archerfish at Sungei Buloh, parrotfish at the Pulau Hantu reef and wahoo off Changi. The Shadow Rift has abyssal stargazers, while lantern koi live in the Celestial Peaks tarns. Each has a size record and a cooked dish.
+
+The base reward per fish rose by 50%. Above a species unlock level of 400, the reward gets another multiplier of `1 + (unlock level − 400) / 2500`. Double and triple catches pay for every fish. Lantern koi and abyssal stargazers join moonfish in earning 25% extra XP at night. The higher XP leaves existing trophy coin awards unchanged.
 
 ## Carrying tackle
 

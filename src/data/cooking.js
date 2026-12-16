@@ -1,4 +1,5 @@
 import { BEE_DISHES } from './beekeeping.js';
+import { NEW_FISH } from './freshCatches.js';
 import { KEEP_DISHES } from './kampongkeeping.js';
 import { TRADE_DISHES } from './islandTrades.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
@@ -76,6 +77,7 @@ export const COOKING = {
   raw_dragon_arowana: { result: 'arowana_feast', level: 300, xp: 1585, burnStop: 300 },
   raw_empyrean_voidfin: { result: 'empyrean_voidfin_fillets', level: EMPYREAN_LEVEL, xp: 2140, burnStop: EMPYREAN_LEVEL },
 };
+for (const { id, result, cooking } of NEW_FISH) COOKING[id] = { result, ...cooking };
 spaceResources(Object.values(COOKING));
 spaceResources(Object.values(COOKING), 'burnStop');
 

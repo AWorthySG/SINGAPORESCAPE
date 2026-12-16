@@ -32,7 +32,7 @@ function game() {
 }
 
 const SPOTS = Object.keys(OBJECTS).filter((id) => OBJECTS[id].type === 'fishing');
-// Historical fish and the new Egi target.
+// All species, including the Egi target and the twenty additional catches.
 const FISH = ['raw_anchovy', 'raw_sardine', 'raw_mackerel', 'raw_trout', 'raw_salmon', 'raw_tilapia', 'raw_climbing_perch', 'raw_ikan_keli',
   'raw_marble_goby', 'raw_pike', 'raw_peacock_bass', 'raw_belida', 'raw_eel', 'raw_speckled_temensis', 'raw_giant_snakehead', 'raw_arapaima',
   'raw_arowana', 'raw_red_snapper', 'raw_milkfish', 'raw_barramundi', 'raw_mangrove_jack', 'raw_queenfish', 'raw_red_drum', 'raw_golden_snapper',
@@ -40,7 +40,11 @@ const FISH = ['raw_anchovy', 'raw_sardine', 'raw_mackerel', 'raw_trout', 'raw_sa
   'raw_hybrid_grouper', 'raw_giant_trevally', 'raw_lobster', 'raw_grouper', 'raw_tuna', 'raw_swordfish', 'raw_stingray', 'raw_shark',
   'raw_manta_ray', 'raw_dorado', 'raw_bluefin_tuna', 'raw_sailfish', 'raw_moonfish', 'raw_rift_eel', 'raw_dragon_arowana',
   'raw_gourami', 'raw_striped_mullet', 'raw_rabbitfish', 'raw_tiger_barb', 'raw_sand_whiting', 'raw_glass_perchlet', 'raw_flower_crab', 'raw_empyrean_voidfin',
-  'raw_crescent_grunter', 'raw_longfin_squid', 'raw_bigfin_reef_squid'];
+  'raw_crescent_grunter', 'raw_longfin_squid', 'raw_bigfin_reef_squid',
+  'raw_harlequin_rasbora', 'raw_lemon_barb', 'raw_sultan_fish', 'raw_jungle_perch', 'raw_oscar', 'raw_malayan_mahseer',
+  'raw_banded_archerfish', 'raw_spotted_scat', 'raw_indo_pacific_tarpon', 'raw_spotted_sicklefish', 'raw_yellowtail_scad',
+  'raw_pink_ear_emperor', 'raw_bluebarred_parrotfish', 'raw_batfish', 'raw_blacktip_fusilier', 'raw_great_barracuda',
+  'raw_wahoo', 'raw_opah', 'raw_lantern_koi', 'raw_abyssal_stargazer'];
 const SQUID = 'raw_bigfin_reef_squid';
 
 test('each habitat has unique, obtainable catches with a consistent level and XP across waters', () => {
