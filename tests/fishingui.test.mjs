@@ -4,12 +4,36 @@ import assert from 'node:assert/strict';
 import { TACKLE } from '../src/data/fishingWaters.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { currentTackleLabel, fishingPreview, openFishingTackle } from '../src/ui/fishingui.js';
+import { fishGallery, fishPortrait } from '../src/ui/fishCatalogue.js';
+import { fishCatalogue } from '../src/game/skillguide.js';
 
 // Tackle is a bag item (#1086): this angler carries one of each lure and bait.
 const CARRIED = new Set(Object.values(TACKLE).map((t) => t.itemId));
 const angler = (level = 30000) => ({
   skills: { level: () => level }, player: {}, fishingTackle: 'grub',
   inventory: { count: (id) => CARRIED.has(id) ? 1 : 0 },
+});
+
+test('the gallery includes locked fish and preserves species XP independently of equipped tackle', () => {
+  const game = angler(1);
+  game.skills.xpAtLevel = (id, xp) => xp * 2;
+  game.inventory.count = () => 0;
+  game.fishingTackle = 'egi';
+  const species = fishCatalogue(), html = fishGallery(game);
+  assert.equal(html.match(/class="sg-fish-card"/g).length, species.length);
+  assert.match(html, /data-item="raw_abyssal_stargazer"/);
+  const pond = fishGallery(game, { filter: 'level', text: 'Kampong Glam', order: 'xp' });
+  const starters = species.filter(f => ['raw_tilapia', 'raw_gourami'].includes(f.id)).sort((a, b) => b.catch.xp - a.catch.xp);
+  assert.equal(pond.match(/class="sg-fish-card"/g).length, 2);
+  assert.ok(pond.indexOf(starters[0].id) < pond.indexOf(starters[1].id));
+  for (const f of starters) assert.ok(pond.includes((f.catch.xp * 2).toLocaleString('en-GB') + ' XP'));
+  assert.match(pond, /width="160"/);
+  game.lifePlay = { album: { raw_tilapia: { count: 3, cm: 22, grams: 155 } } };
+  assert.doesNotMatch(fishGallery(game, { filter: 'missing' }), /data-item="raw_tilapia"/);
+  assert.match(fishGallery(game, { filter: 'caught' }), /data-item="raw_tilapia"/);
+  const detail = fishPortrait(species.find(f => f.id === 'raw_tilapia'), game);
+  assert.match(detail, /width="240"/);
+  assert.match(detail, /3 caught · Heaviest 155 g/);
 });
 
 test('the pond preview weights only species unlocked by the selected lure and Fishing level', () => {

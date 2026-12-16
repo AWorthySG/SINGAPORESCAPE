@@ -197,7 +197,12 @@
   outline: 3px solid #cc7417;
   outline-offset: 2px;
 }
-#game-root #modal-body .fish-species ul { margin: 6px 0 0; padding: 0; list-style: none; }
+#game-root #modal-body .fish-species ul {
+  container: fish-list / inline-size;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
 #game-root #modal-body .fish-school {
   display: flex;
   flex-wrap: wrap;
@@ -213,11 +218,21 @@
 }
 #game-root #modal-body .fish-species li {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 4px 12px;
   padding: 8px 0;
   border-top: 1px solid var(--mg-line);
+}
+#game-root #modal-body .fish-species .fish-art {
+  width: clamp(76px, 22cqi, 96px);
+  aspect-ratio: 1;
+}
+#game-root #modal-body .fish-art :is(img, svg, .aworthy-icon) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 #game-root #modal-body .fish-species li small,
 #game-root #modal-body .fish-tips { color: var(--mg-muted); }
@@ -236,6 +251,18 @@
   padding: 5px 9px;
 }
 #game-root #modal-body .fish-species .fish-locked { color: var(--mg-muted); font-size: var(--fs-xs); }
+/* Give the name and tackle requirements the full space beside the fish
+   when there isn't room for the odds in their own column. */
+@container fish-list (max-width: 400px) {
+  #game-root #modal-body .fish-species li { grid-template-columns: auto minmax(0, 1fr); }
+  #game-root #modal-body .fish-species .fish-art { grid-row: 1 / 3; }
+  #game-root #modal-body .fish-species li > div { align-self: end; }
+  #game-root #modal-body .fish-species :is(.fish-odds, .fish-locked) { place-self: start; }
+}
+@container fish-list (max-width: 230px) {
+  #game-root #modal-body .fish-species li { grid-template-columns: minmax(0, 1fr); }
+  #game-root #modal-body .fish-species .fish-art { grid-row: auto; justify-self: center; }
+}
 #game-root #modal-body .life-auto-guide {
   display: flex;
   flex-wrap: wrap;

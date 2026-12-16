@@ -46,6 +46,176 @@
 .sgx-gives .sgx-fish { max-width: 100%; flex-wrap: wrap; }
 .sgx-gives .sgx-fish i { white-space: normal; overflow-wrap: anywhere; }
 
+/* Fishing has two ways to browse. Keep the artwork at full colour even
+   when the level is locked or a different lure is currently selected. */
+#game-root #modal-body .sg-fish-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+#game-root #modal-body :is(.sg-fish-nav button, .sg-fish-empty button, .sg-fish-controls > *) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 13px;
+  color: var(--mg-ink);
+  background-color: var(--mg-cream-hi);
+  font: 850 max(14px, var(--fs-sm))/1.2 var(--font);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .sg-fish-nav button { background: var(--mg-cream); box-shadow: var(--mg-lift); }
+#game-root #modal-body .sg-fish-nav button[aria-pressed="true"] { background: var(--mg-strip); color: var(--mg-cream-hi); }
+#game-root #modal-body .sg-fish-nav [data-fishing-tackle] { background: var(--mg-sky-soft); }
+#game-root #modal-body .sg-fish-catalogue {
+  container: fish-gallery / inline-size;
+  margin-block: 10px;
+  color: var(--mg-ink);
+  font: 750 max(14px, var(--fs-sm))/1.3 var(--font);
+}
+#game-root #modal-body .sg-fish-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px;
+}
+#game-root #modal-body .sg-fish-controls input { padding-inline: 14px; font-size: max(16px, var(--fs-sm)); }
+#game-root #modal-body .sg-fish-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-block: 10px;
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .sg-fish-count span { color: var(--mg-petrol); font-weight: 900; }
+#game-root #modal-body .sg-fish-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr));
+  gap: 12px;
+}
+#game-root #modal-body .sg-fish-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 0 10px;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 2px solid var(--mg-ink);
+  border-radius: 18px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  box-shadow: var(--mg-shadow);
+  text-align: center;
+  font: inherit;
+}
+#game-root #modal-body .sg-fish-card > b { padding: 3px 7px 0; font: 900 max(16px, var(--fs-md))/1.12 var(--font); }
+#game-root #modal-body .sg-fish-card > span:not(.sg-fish-art) { padding-inline: 6px; color: var(--mg-muted); }
+#game-root #modal-body .sg-fish-card > strong {
+  margin-top: auto;
+  padding: 3px 10px;
+  max-width: 94%;
+  border-radius: 14px;
+  background: var(--mg-mint-soft);
+  color: var(--mg-petrol);
+  font-weight: 900;
+}
+#game-root #modal-body .sg-fish-art {
+  --water-top: #e5fcfa;
+  --water-base: #83c8e8;
+  position: relative;
+  display: grid;
+  width: 100%;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 89% 22%, transparent 4px, #fff9 5px, transparent 6px),
+    radial-gradient(circle at 85% 32%, transparent 2px, #fff9 3px, transparent 4px),
+    radial-gradient(circle at 10% 60%, transparent 5px, #fff9 6px, transparent 7px),
+    radial-gradient(ellipse 36% 5% at 50% 88%, #173a5b38 0%, #173a5b00 100%),
+    linear-gradient(115deg, #fff0 26%, #ffffff4d 26%, #fff0 45%, #ffffff47 46%, #fff0 58%),
+    linear-gradient(var(--water-top), var(--water-base));
+}
+#game-root #modal-body .sg-fish-art[data-habitat="freshwater"] { --water-top: #effadb; --water-base: #94d9c7; }
+#game-root #modal-body .sg-fish-art[data-habitat="brackish"] { --water-top: #fff2d7; --water-base: #9bcac3; }
+#game-root #modal-body .sg-fish-card .sg-fish-art { padding-block: 14px 6px; border-bottom: 2px solid var(--mg-ink); }
+#game-root #modal-body .sg-fish-art :is(img, svg) { display: block; max-width: 100%; height: auto; aspect-ratio: 1; }
+#game-root #modal-body .sg-fish-art > span {
+  position: absolute;
+  max-width: calc(100% - 10px);
+  padding: 3px 7px;
+  border: 1.5px solid var(--mg-ink);
+  border-radius: 12px;
+  font: 900 max(12px, var(--fs-xs))/1.12 var(--font);
+}
+#game-root #modal-body .sg-fish-level { top: 5px; left: 5px; background: var(--mg-cream-hi); color: var(--mg-ink); }
+#game-root #modal-body .sg-fish-level.locked { opacity: 1; background: #ffdfbb; color: #653012; }
+#game-root #modal-body .sg-fish-caught { bottom: 5px; right: 5px; background: var(--mg-petrol); color: #fff; }
+#game-root #modal-body .sg-fish-empty { padding: 18px; text-align: center; }
+#game-root #modal-body .sg-fish-empty button { display: block; width: auto; margin: 12px auto; }
+#game-root #modal-body .sg-fish-portrait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  border: 2px solid var(--mg-ink);
+  border-radius: 18px;
+  background: var(--mg-cream-hi);
+  box-shadow: var(--mg-shadow);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+#game-root #modal-body .sg-fish-portrait .sg-fish-art { flex: 1 1 240px; align-self: stretch; }
+#game-root #modal-body .sg-fish-portrait > div {
+  flex: 2 1 230px;
+  min-width: 0;
+  padding: 14px;
+  display: grid;
+  gap: 7px;
+  font: 750 max(15px, var(--fs-sm))/1.25 var(--font);
+  color: var(--mg-ink);
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .sg-fish-portrait b { font: 900 var(--fs-title)/1.15 var(--font); }
+#game-root #modal-body .sg-fish-portrait strong { color: var(--mg-petrol); }
+#game-root #modal-body .sg-fish-bite {
+  display: flex;
+  flex: 1 1 190px;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  padding: 4px 8px 4px 2px;
+  border-radius: 12px;
+  border: 1px solid var(--mg-line);
+  color: var(--mg-ink);
+  background: var(--mg-cream-hi);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font: 850 max(14px, var(--fs-sm))/1.2 var(--font);
+}
+#game-root #modal-body .sg-fish-bite :is(img, svg) { flex: none; max-width: 40%; height: auto; }
+#game-root #modal-body .sg-fish-bite strong { display: block; color: var(--mg-petrol); }
+#game-root #modal-body .sg-fish-bite small { font-size: max(13px, var(--fs-xs)); }
+#game-root #modal-body .sgx-rig-list .sgx-rig-item { min-width: 0; overflow-wrap: anywhere; }
+#game-root #modal-body .sgx-rig-list .sgx-rig-item :is(img, svg) { flex: none; max-width: 41%; height: auto; }
+#game-root #modal-body :is(.sg-fish-nav, .sg-fish-catalogue) :focus-visible,
+#game-root #modal-body .sg-fish-bite:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
+@media (hover: hover) {
+  #game-root #modal-body :is(.sg-fish-card, .sg-fish-bite, .sg-fish-nav button[aria-pressed="false"]):hover { background: var(--mg-mint-soft); border-color: var(--mg-petrol); }
+}
+@container fish-gallery (max-width: 600px) {
+  #game-root #modal-body .sg-fish-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #game-root #modal-body .sg-fish-controls input { grid-column: 1 / -1; }
+  #game-root #modal-body .sg-fish-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); gap: 8px; }
+}
+
 /* ================= Life skills (quickbar.js openLife) ================= */
 /* Four cards a row on a desktop window, two on a phone. */
 #game-root #modal-body .life-grid {
@@ -915,6 +1085,8 @@
 #game-root #modal-body .sgx-fold .sgx-spot.locked { opacity: 1; background: var(--mg-locked); }
 #game-root #modal-body .sgx-fold .sgx-spot.locked :is(.sgx-spot-ic, .sgx-spot-txt) { opacity: .65; }
 #game-root #modal-body .sgx-fold .sgx-spot-ic { grid-area: ic; border: 1.5px solid var(--mg-ink); border-radius: 12px; background: var(--mg-mint-soft); }
+#game-root #modal-body .sgx-fold .sgx-spot-ic.sg-fish-spot { width: 74px; height: 74px; }
+#game-root #modal-body .sgx-fold .sg-fish-spot :is(img, svg) { width: 68px; height: 68px; }
 #game-root #modal-body .sgx-fold .sgx-spot-txt { grid-area: txt; }
 #game-root #modal-body .sgx-fold .sgx-spot-txt b { color: var(--mg-ink); }
 #game-root #modal-body .sgx-fold .sgx-spot-btns { grid-area: btns; flex-wrap: wrap; gap: 6px; }

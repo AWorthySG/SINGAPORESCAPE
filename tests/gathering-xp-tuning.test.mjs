@@ -36,10 +36,12 @@ test('later crops, hunting grounds, dig sites and museum sets leave their old on
   assertProgression('museum', MUSEUM_SETS);
 });
 
-test('closely spaced catches get a meaningful XP step without raising trophy coins', () => {
+test('same-level catches pay different XP and later catches pay more without raising trophy coins', () => {
   const lobster = OBJECTS.fishing_cage.catches[0], threadfin = OBJECTS.threadfin_spot.catches[0];
-  assert.equal(OBJECTS.golden_snapper_spot.catches[0].xp, lobster.xp);
-  assert.ok(threadfin.xp >= lobster.xp * 1.02 - 1e-8);
+  const snapper = OBJECTS.golden_snapper_spot.catches[0];
+  assert.equal(snapper.level, lobster.level);
+  assert.notEqual(snapper.xp, lobster.xp);
+  assert.ok(threadfin.xp > Math.max(lobster.xp, snapper.xp));
   assert.equal(threadfin.trophyCoins, 488);
 });
 
@@ -103,30 +105,29 @@ test('the same cached Mining row reflects player level and pickaxe without a sec
 });
 
 function assertProgression(name, rows) {
-  const sorted = [...rows].sort((a, b) => a.level - b.level);
+  const sorted = [...rows].sort((a, b) => a.level - b.level || a.xp - b.xp);
   for (const [i, row] of sorted.entries()) {
     assert.ok(row.xp > 0 && Number.isFinite(row.xp), name);
     if (!i) continue;
     const prev = sorted[i - 1];
     const detail = `${name} L${prev.level} (${prev.xp}) → L${row.level} (${row.xp})`;
-    if (row.level === prev.level) assert.equal(row.xp, prev.xp, detail);
+    if (row.level === prev.level && row.species === prev.species) assert.equal(row.xp, prev.xp, detail);
     else assert.ok(row.xp > prev.xp, detail);
   }
 }
 
-test('regular actions have one reward per unlock and a higher reward at the next unlock', () => {
+test('regular actions have one reward per unlock or fish species and higher rewards at later unlocks', () => {
   // A fixed player level and no class bonuses isolate the resource itself.
   const game = { skills: new Skills(null) };
   const groups = new Map();
-  const add = (key, level, xp) => {
+  const add = (key, level, xp, species) => {
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ level, xp });
+    groups.get(key).push({ level, xp, species });
   };
   for (const s of gatherSources()) {
-    // A water's expected return varies by tackle. Compare each species
-    // with the other resources unlocked at the same Fishing level.
+    // A species pays the same in every water, even when tackle changes its odds.
     if (s.skill === 'fishing') {
-      for (const c of OBJECTS[s.key].catches) add('fishing', c.level, game.skills.xpAtLevel('fishing', c.xp, 'resource'));
+      for (const c of OBJECTS[s.key].catches) add('fishing', c.level, game.skills.xpAtLevel('fishing', c.xp, 'resource'), c.id);
       continue;
     }
     const pickpocket = s.skill === 'thieving' && !s.objIds;

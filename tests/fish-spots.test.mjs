@@ -11,7 +11,7 @@ import { ITEMS } from '../src/data/items.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { COOKING } from '../src/game/skilling.js';
 import { xpForLevel } from '../src/data/xp.js';
-import { fishSpotList, guideEntries } from '../src/game/skillguide.js';
+import { fishCatalogue, fishSpotList, guideEntries } from '../src/game/skillguide.js';
 import { worldArt, drawObjectSprite, fishLeap, fishCalm, CATCH_BADGE, CATCH_FISH, FISH_LEAP, FISH_LEAP_EVERY, FISH_FACING } from '../src/render/sprites.js';
 import { itemArtSrc } from '../src/render/icons.js';
 
@@ -65,10 +65,33 @@ test('each habitat has unique, obtainable catches with a consistent level and XP
     }
   }
   assert.deepEqual([...seen.keys()].sort(), [...FISH].sort());
-  const sorted = [...seen.values()].sort((a, b) => a.level - b.level);
+  const sorted = [...seen.values()].sort((a, b) => a.level - b.level || a.xp - b.xp);
   for (const [i, c] of sorted.entries()) if (i) {
     const prev = sorted[i - 1];
-    assert.ok(c.level === prev.level ? c.xp === prev.xp : c.xp > prev.xp, c.id);
+    assert.ok(c.xp > prev.xp, `${prev.id} to ${c.id}`);
+  }
+});
+
+test('the fish catalogue lists each catch once without field finds and shows its first viable water and rig', () => {
+  const catalogue = fishCatalogue();
+  assert.deepEqual(catalogue.map(f => f.id).sort(), [...FISH].sort());
+  for (const fish of catalogue) {
+    const sites = SPOTS.filter(key => OBJECTS[key].catches.some(c => c.id === fish.id));
+    assert.deepEqual(fish.waters.map(w => w.key).sort(), sites.sort(), fish.id);
+    assert.equal(fish.level, Math.min(...fish.waters.map(w => w.level)));
+    assert.equal(fish.level, fish.waters[0].level);
+    for (const water of fish.waters) {
+      const def = OBJECTS[water.key];
+      assert.deepEqual(fish.catch, def.catches.find(c => c.id === fish.id));
+      const rigs = Object.keys(TACKLE).filter(key => selectCatches(def, key).some(c => c.id === fish.id));
+      assert.deepEqual(water.rigs.map(r => r.id).sort(), rigs.sort(), fish.id);
+      assert.equal(water.level, Math.min(...water.rigs.map(r => r.level)));
+      assert.equal(water.level, water.rigs[0].level);
+      for (const rig of water.rigs) {
+        const canCatch = level => selectCatches(def, rig.id, level).some(c => c.id === fish.id);
+        assert.ok(canCatch(rig.level) && !canCatch(rig.level - 1), `${fish.id} at ${water.key} with ${rig.id}`);
+      }
+    }
   }
 });
 

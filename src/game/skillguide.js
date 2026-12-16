@@ -82,7 +82,7 @@ export const SKILL_GUIDES = {
   }])),
   woodcutting: { use: `Logs feed Firemaking, Fletching and Construction. Pair saga logs with rough calcite to carve a spinning top. Find rare endgame trees from level ${resourceLevel(100)} and cut Empyrean figs in the Shadow Rift at level ${resourceLevel(EMPYREAN_LEVEL)}. Each ordinary tree holds 10 to 20 logs. A lucky chop brings the whole tree down at once for ten times the logs left, with XP for every log. The chance starts at 5% and rises with your level and axe.` },
   mining: { use: `Smelt ore into bars for Smithing and use gems and gold in Crafting. Examine a rough stone to see which logs match it for a Singapore souvenir. Rare veins open from level ${resourceLevel(100)}, up to the Empyrean lodes in the Celestial Peaks at level ${resourceLevel(EMPYREAN_LEVEL)}. Each rock holds 10 to 20 ores. A lucky swing breaks the whole seam free at once for ten times the ore left, with XP for every ore. The chance starts at 5% and rises with your level and pickaxe.` },
-  fishing: { use: 'Bring a rod and keep your bait or lure in your bag. Start with a soft plastic grub at Kampong Glam pond. Cast speed depends on your tackle, the water, time of day, weather and coastal tides. Open the Bait & lure guide to find a fish and see where it bites. A dark swirl marks a school. Use matching tackle there to catch only that species in half the usual time.' },
+  fishing: { use: 'Tap a fish for its waters, bait and your best catch. Each species earns its own XP. A passing school lets you catch one species in half the usual time.' },
   hunter: { use: `Pelts, skins and hides become armour; meat is cooked into food. From level ${resourceLevel(100)}, hunting grounds in the far regions give the catches for the endgame brews. A trap can catch a whole flock, nest or herd of 10 to 140 at once, with XP for every catch. The chance starts at 5% and rises with your level.` },
   diving: { use: `Follow the Shell shallows signs from Sentosa MRT and stand on a mask tile by the water. Dive the reefs for shells, sea glass and coral (shops buy them), and pearls from the oyster beds for pearl jewellery. A dive lasts your breath, then you come up for air: your level and dive gear (a snorkel, a mask, fins and on up) let you stay down longer. From level ${resourceLevel(100)}, reefs in the far regions. A whole reef bed gives 10 to 140 catches at once, with XP for each. The chance starts at 5% and rises with your level. You can also find a sunken chest.` },
   tinkering: { use: 'At a tinker\'s bench (the lumber yards in Kampong Glam and Kranji, or Pulau Ubin’s Boatbuilders’ Yard) hammer Smithing\'s bars into cogs, take spare gear apart for scrap, fine and boss parts (Take apart), and build gadgets that help your life skills: an ore sorter, a log winch, a tide clock, a spring trap, a dowsing compass, a bellows pump, a seed drill, fire bellows, a tinker\'s toolkit for the making skills, a pollinator drone for your hives, and for the island skills a camera rig (Photography) and a tide chart (Sailing). Carry one and it gives its skill a small boost; it wears with use, and a repair kit in your pack patches it up.', where: ['tinker_bench'] },
@@ -180,26 +180,57 @@ function waterSource(id, def) {
   };
 }
 
-// Reverse the same catch lists used by the water cards. Only actual catches
-// belong here, never the extra field materials that can accompany them.
+// The tackle and species views share unlock rules and eligible waters.
 let _tackleGuide;
 export function tackleGuide() {
   if (_tackleGuide) return _tackleGuide;
-  const waters = gatherSources().filter(s => s.skill === 'fishing');
   _tackleGuide = Object.entries(TACKLE).map(([key, tackle]) => {
-    const catches = new Map();
-    for (const source of waters) for (const give of source.gives) {
-      if (give.fromFish || !give.tackles?.includes(key)) continue;
-      const id = give.id, level = Math.max(give.level, give.entry[key]);
-      if (!catches.has(id)) catches.set(id, { id, name: name(id).replace(/^Raw /, ''), sites: [] });
-      catches.get(id).sites.push({ id: source.key, name: source.name, water: source.water, level });
+    const fish = [];
+    for (const species of fishCatalogue()) {
+      const sites = [];
+      for (const water of species.waters) {
+        const rig = water.rigs.find(r => r.id === key);
+        if (rig) sites.push({ id: water.key, name: water.name, water: water.water, level: rig.level });
+      }
+      if (!sites.length) continue;
+      sites.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+      fish.push({ id: species.id, name: species.name, catch: species.catch, sites });
     }
-    const fish = [...catches.values()];
-    for (const f of fish) f.sites.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
     fish.sort((a, b) => a.sites[0].level - b.sites[0].level || a.name.localeCompare(b.name));
     return { key, tackle, fish };
   });
   return _tackleGuide;
+}
+
+/** Species gallery across all waters, independent of the player's level and bag.
+ * A tackle's entry level can be higher than the fish's own level. */
+let _fishCatalogue;
+export function fishCatalogue() {
+  if (_fishCatalogue) return _fishCatalogue;
+  const species = new Map();
+  const byUnlock = (a, b) => a.level - b.level || a.name.localeCompare(b.name);
+  for (const source of gatherSources()) {
+    if (source.skill !== 'fishing') continue;
+    for (const give of source.gives) {
+      if (give.fromFish || !give.tackles?.length) continue;
+      const rigs = give.tackles.map(id => ({ id, level: Math.max(give.level, give.entry[id]) }))
+        .filter(rig => Number.isFinite(rig.level))
+        .sort((a, b) => a.level - b.level || TACKLE[a.id].name.localeCompare(TACKLE[b.id].name));
+      if (!rigs.length) continue;
+      const id = give.id, level = rigs[0].level;
+      if (!species.has(id)) {
+        const label = name(id).replace(/^Raw /, '').replace(/^./, c => c.toUpperCase());
+        const original = OBJECTS[source.key].catches.find(c => c.id === id);
+        species.set(id, { id, name: label, level, catch: original, waters: [] });
+      }
+      const fish = species.get(id);
+      fish.level = Math.min(fish.level, level);
+      fish.waters.push({ key: source.key, name: source.name, water: source.water, level, rigs });
+    }
+  }
+  for (const fish of species.values()) fish.waters.sort(byUnlock);
+  _fishCatalogue = [...species.values()].sort(byUnlock);
+  return _fishCatalogue;
 }
 
 /** Fish-specific requirements for search, map markers and the Codex. A lure

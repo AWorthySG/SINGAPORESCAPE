@@ -105,7 +105,7 @@ function speciesHTML(game, def, rows, level, chosen, target) {
     const options = fish.choices.map(id => TACKLE[id].name).join(' · ');
     const locked = fish.afterSchool ? '0% now' : !fish.choices.includes(chosen) ? 'Other tackle' : level < fish.level ? 'Locked' : 'Unavailable';
     const odds = fish.chance ? `<b class="fish-odds">${dropPercent(fish.chance)}</b>` : `<span class="fish-locked">${locked}</span>`;
-    return `<li${fish.id === target ? ' class="fish-target-row"' : ''}><span aria-hidden="true">${itemIconSVG(fish.id, 34)}</span>`
+    return `<li${fish.id === target ? ' class="fish-target-row"' : ''}><span class="fish-art" aria-hidden="true">${itemIconSVG(fish.id, 96)}</span>`
       + `<div><b>${esc(name)}</b><small>Lv ${qty(fish.level)} · <strong>${xpText(xp)} XP</strong>${night}</small>`
       + `${!fish.chance && !fish.afterSchool && options ? `<small>${esc(options)}</small>` : ''}</div>${odds}</li>`;
   }).join('');
