@@ -60,14 +60,14 @@ function snapshot(id, zone, caught) {
       : `<path d="M0 41Q17 24 35 37Q41 32 55 43H0Z" fill="#639986"/>
          <path d="M114 49V34H143V49M125 49V34M134 34V49M104 38H158" stroke="#754c41" stroke-width="2"/>
          <path d="M108 34L126 21L149 34Z" fill="#f88257"/><path d="M6 46H38L31 51H13Z" fill="#ffefd6"/>`;
-  return `<div aria-hidden="true" style="position:relative;display:grid;place-items:center;overflow:hidden;border-radius:9px;height:78px;background:#ffe6ac">
+  return `<div aria-hidden="true" class="lp-album-scene${caught ? '' : ' lp-unrecorded'}">
     <svg viewBox="0 0 160 76" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%" stroke="#315265" stroke-width="1.35" stroke-linejoin="round">
       <circle cx="27" cy="19" r="13" fill="#ffac5e" stroke="none"/>
       <path d="M0 42H160V76H0Z" fill="${trees ? '#65beb5' : '#5db8cf'}"/>${shore}
       <path d="M6 60h15m8 -5h14M113 63h14m6 -6h19M30 68h21m50 2h12" stroke="#d4fff0" stroke-linecap="round"/>
       <circle cx="80" cy="38" r="34" fill="#fff5d9" stroke="#fff" opacity=".87"/>
     </svg>
-    <span style="position:relative;opacity:${caught ? '1' : '.55'}">${itemIconSVG(id, 56)}</span>
+    ${itemIconSVG(id, 104, 'lp-album-fish')}
   </div>`;
 }
 function album(game) {

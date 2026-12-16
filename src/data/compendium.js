@@ -1178,7 +1178,8 @@ export const CHAPTERS = [
           s.desc,
           ...(s.id === 'fishing' ? [
             'Bring a **fishing rod** and keep your selected bait or lure in your **bag**. From level 1, try the starter soft plastic grub for tilapia and gourami at Kampong Glam pond or anchovies and sardines at Sentosa.',
-            'Open **Fishing → Bait & lure guide** and search for a species, tackle or water. Choose a water beside your target and tap **Preview** for the odds at your level.',
+            'Open **Fishing → Fish catalogue** to browse all species, including ones you have yet to unlock. Select **Highest XP** to compare catches. Tap a fish for its waters and tackle, then **Preview** for the odds at your level.',
+            'Two fish in the same pond can earn different XP. At the same Fishing level, scarcer species pay more. A species keeps its base reward across waters. **Waters & Auto** shows the average for each spot with your current tackle.',
             `A cast starts at ${sec(FISH_CAST_TICKS)}. Your rod, class and tackle change that time. Open **Bait & lures** to see how the water, weather, time of day and coastal tide affect each choice. Select a target fish to compare the tackle in your bag.`,
             'Try a **surface popper** at dawn or dusk, a **diving minnow** in rain, or **marine worms** on the flats at low tide. After dark, try **Egi** at high tide for bigfin reef squid.',
             'A dark swirl marks a passing school. Use matching tackle there to halve your cast time and hook only that species. When the school leaves, your usual speed and catch mix return.',

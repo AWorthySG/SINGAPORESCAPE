@@ -11,6 +11,12 @@ Choose a water, fit a lure or bait, and see what can bite. The location sets the
 
 Locations are fictionalised. Stocked ponds, offshore fish reachable from shore, fantasy species, availability, weights and the Egi restriction are gameplay choices. For real fishing, follow current signs, designated areas and local rules.
 
+## Fish catalogue
+
+Open **Skills → Fishing** to browse the entire catalogue, including locked species. Search for a name, water or tackle. Filter by habitat, unlock status or catch history, and sort by level, name or XP. Select a fish to see its full artwork, personal record, tackle and waters. **Preview** opens the odds for that water. **Waters & Auto** has the location list and Auto Gather settings.
+
+Each species keeps one base reward across all waters. For fish that unlock together, the game compares their expected catches from one cast with each eligible water and tackle combination at maximum Fishing level. Scarcer catches get at least a 5% step within the tier. The next unlock starts at least 1% higher. The water heading shows a weighted average, while each picture shows the XP for that species.
+
 ## Choosing tackle
 
 In **Fishing → Bait & lures**, pick a water. Leave **Recommend for** on **Any fish** for the fastest cast, or pick a species to maximise the number of casts likely to land that fish. If a lure gets 20 casts a minute and the target has a 30% chance, expect about six successful casts a minute before bonus fish. A preview never equips a lure or spends bait.

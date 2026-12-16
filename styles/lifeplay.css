@@ -126,6 +126,22 @@
   margin: 8px 0 13px;
 }
 #game-root #modal-body .lp-shell .lp-grid > .lp-card { margin: 0; }
+#game-root #modal-body .lp-shell .lp-album-scene {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 6px 0;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #ffe6ac;
+}
+#game-root #modal-body .lp-shell .lp-album-fish {
+  position: relative;
+  width: clamp(80px, 24cqi, 104px);
+  max-width: 100%;
+  height: auto;
+}
+#game-root #modal-body .lp-shell .lp-unrecorded .lp-album-fish { opacity: .8; }
 #game-root #modal-body .lp-shell .lp-skill { text-align: left; background: #fff9ef; }
 #game-root #modal-body .lp-shell .lp-skill > :first-child, #game-root #modal-body .lp-cover > :first-child { flex: none; }
 #game-root #modal-body .lp-shell .lp-skill em { display: block; font-size: .84em; margin-top: 4px; font-style: normal; color: #116254; }

@@ -30,7 +30,8 @@ import { getNpc } from '../data/npcs.js';
 import { SKILLS } from '../data/skills.js';
 import { OBJECTS } from '../data/objects.js';
 import { formatNumber, shortNumber, AOrAn } from '../core/utils.js';
-import { itemIconSVG, skillIconSVG, playIconHTML } from '../render/icons.js';
+import { itemIconSVG, skillIconSVG, playIconHTML, lazyIcon } from '../render/icons.js';
+import { fishNavigation, fishPortrait, mountFishGallery, speciesXp } from './fishCatalogue.js';
 import { activityLink } from './lifePlay.js';
 import { glyphAdviceHTML, glyphEffectHTML, glyphUsageHTML } from './glyphguide.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
@@ -42,7 +43,6 @@ import { CLASS_BY_ID } from '../data/classes.js';
 import { growTicks, unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, UNLOCK_LEVELS, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
 import { STATION_BY_ID } from '../data/transport.js';
 import { TACKLE, tackleReason } from '../data/fishingWaters.js';
-import { fishCatchXp } from '../game/skilling.js';
 import { fishingPace } from '../game/fishingConditions.js';
 import { toolLadder } from '../game/tools.js';
 import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEVEL_HAUL_TOP, LEVEL_HAUL_SURE } from '../game/levelhaul.js';
@@ -52,7 +52,7 @@ import { xpText } from '../game/skillset.js';
 import { rememberViewportRows } from './slotgrid.js';
 import { requestGameFrame } from '../core/loop-controller.js';
 import {
-  SKILL_GUIDES, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, fishRequirement, fishingSource, tackleGuide, guideEntries, patchToTend, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
+  SKILL_GUIDES, GATHER_SKILLS, PICK_SKILLS, CHECKIN_SKILLS, COMBAT_SKILLS, TOOL_NAMES, gatherSources, fishCatalogue, fishRequirement, fishingSource, tackleGuide, guideEntries, patchToTend, recipesFor, recipeLabel, recipeKindTitle, recipeActionXp, canMake,
   gatherXpUnit, recipeXpUnit, regionsOf, nearestObject, groveList, fishSpotList, diveSpotList, digSiteList, itemEntry, searchResources, RESOURCE_CATS, resourceIndex, perkLadder, gearTiers, trainingSpots, bestSpotsFor, combatExtras, recipeToolsFor,
 } from '../game/skillguide.js';
 
@@ -159,7 +159,7 @@ const RATE_COUNTS = {
 export function xpMinuteNote(skill) {
   const tooled = ['woodcutting', 'mining', 'fishing', 'hunter', 'diving', 'archaeology'].includes(skill);
   const guide = (text) => `<div class="modal-hint sgx-xph-note">${text} XP/min includes current golden hours, rested XP and Focus. Per-action XP excludes those effects.</div>`;
-  if (skill === 'fishing') return guide('<b>XP per fish</b> averages ordinary catches using the odds beside each fish. <b>Cast speed</b> shows how tackle and current conditions change your rate. Seconds per cast and <b>≈ XP/min</b> include gear speed and assume enough tackle, with no temporary school. XP/min also counts big catches, trophies, bonus hauls, lucky finds and streaks.');
+  if (skill === 'fishing') return guide('The <b>XP per fish</b> beside a water averages ordinary catches using the odds for your tackle. Each picture shows that species’ own XP. <b>Cast speed</b> accounts for current conditions. <b>≈ XP/min</b> estimates steady fishing with enough tackle and no visiting school, including trophies and big catches, bonus hauls, lucky finds and streaks.');
   if (skill === 'mining') return guide('<b>XP per swing</b> is the regular reward. <b>≈ XP/min</b> assumes a cluster of one rock type and your best usable pickaxe. It includes whole seams, gems, hauls, streaks, lucky finds, walking and respawns. Easier rocks can pay more per minute because whole seams are more likely. Seam odds apply when ore remains after the swing. Only the first bonus gem adds XP.');
   if (skill === 'farming') return guide(`<b>≈ XP/min</b> covers shared beds with Auto Gather. It counts ${RATE_COUNTS[skill]}. Seeded crops show XP for planting and each crop harvested.`);
   const conditions = ['woodcutting', 'hunter', 'diving'].includes(skill) ? ' Night bonuses apply when active.' : '';
@@ -207,7 +207,13 @@ function sourceRowHTML(game, s, st) {
     s.lasts > 1 && (reclaim ? `${s.lasts} searches per site` : `about ${s.lasts} a node`),
     ok && odds?.seam > 0 && `${dropPercent(odds.seam)} whole seam`,
     ok && odds?.gem > 0 && `${dropPercent(odds.gem)} bonus gem`].filter(Boolean).join(' · ');
-  const catchHTML = (g) => `<span class="sgx-give sgx-fish${g.rare ? ' rare' : ''}">${itemBtn(g.id)}<i>${esc(fishAvailability(game, s, g))}</i></span>`;
+  const catchHTML = (g) => {
+    const details = fishAvailability(game, s, g);
+    if (g.fromFish) return `<span class="sgx-give sgx-fish rare">${itemBtn(g.id)}<i>${esc(details)}</i></span>`;
+    const xp = speciesXp(game, def, g);
+    return `<button type="button" class="sg-fish-bite" data-item="${g.id}">${lazyIcon(itemIconSVG(g.id, 72))}
+      <span>${esc(iname(g.id).replace(/^Raw /, ''))}<strong>${xpText(xp)} XP</strong><small>${esc(details)}</small></span></button>`;
+  };
   const other = fish ? s.gives.filter((g) => !g.chance) : [];
   const hidden = other.length && s.available && !st.search && st.filter !== 'next';
   const gives = (fish ? s.gives.filter((g) => !hidden || g.chance).sort((a, b) => b.chance - a.chance) : s.gives).map((g) => {
@@ -227,10 +233,10 @@ function sourceRowHTML(game, s, st) {
       : s.npcId ? `<button type="button" class="wm-go" data-npc="${esc(s.npcId)}">Go</button>` : ''}</span></div>`;
 }
 
-function sourceObjectButtons(ids, label, { unlocked = true, tool } = {}) {
+function sourceObjectButtons(ids, label, { unlocked = true, tool, preview = '' } = {}) {
   const objects = esc(ids.join(','));
   return `<span class="sgx-btns"><button type="button" class="wm-go" data-go="${objects}"${tool ? ` data-gather-tool="${esc(tool)}"` : ''}${unlocked ? '' : ' disabled'}>Go</button>`
-    + `<button type="button" class="wm-go cx-map" data-map="${objects}" data-label="${esc(label)}">Map</button></span>`;
+    + `<button type="button" class="wm-go cx-map" data-map="${objects}" data-label="${esc(label)}">Map</button>${preview}</span>`;
 }
 
 function sourceNpcButtons(id, label, champion = false, region) {
@@ -356,7 +362,7 @@ export function placesHTML(game, skill, fold = {}) {
   const html = '<div class="sgx-spots">' + cards.map((c) => {
     const locked = c.level > lvl;
     return `<div class="sgx-spot${locked ? ' locked' : ''}">`
-      + `<span class="sgx-spot-ic">${c.icon && ITEMS[c.icon] ? itemIconSVG(c.icon, 30) : '&#128205;'}`
+      + `<span class="sgx-spot-ic${skill === 'fishing' ? ' sg-fish-spot' : ''}">${c.icon && ITEMS[c.icon] ? itemIconSVG(c.icon, skill === 'fishing' ? 68 : 30) : '&#128205;'}`
       + (c.level ? `<span class="sgx-spot-lv" title="${locked ? `Needs level ${c.level}` : `Level ${c.level}`}">${locked ? '&#128274;' : ''}${formatNumber(c.level)}</span>` : '') + '</span>'
       + `<span class="sgx-spot-txt"><b>${esc(c.name)}</b><small title="${c.sub.replace(/"/g, '&quot;')}">${c.sub}</small></span>`
       + (c.go ? `<span class="sgx-spot-btns"><button type="button" class="wm-go" ${c.go}>Go</button><button type="button" class="wm-go cx-map" ${c.map}>Map</button></span>` : '')
@@ -376,8 +382,9 @@ function headHTML(game, skill) {
   const id = skill === 'strength' ? 'attack' : skill;   // (Strength reads Melee's XP, as Skills.level does)
   const left = skillXpToNext(game.skills, id);
   const pct = Math.round(skillProgress(game.skills, id) * 100);
-  const next = !COMBAT_SKILLS.includes(skill) && guideEntries(skill).find((entry) => entry.level > lvl);
-  const goal = next ? `<small>Next at level ${formatNumber(next.level)} · ${esc(next.label)}</small>` : '';
+  const next = skill === 'fishing' ? fishCatalogue().find(f => f.level > lvl)
+    : !COMBAT_SKILLS.includes(skill) && guideEntries(skill).find((entry) => entry.level > lvl);
+  const goal = next ? `<small>Next at level ${formatNumber(next.level)} · ${esc(next.label || next.name)}</small>` : '';
   return `<div class="sg-head sgx-head"><span class="skill-icon">${skillIconSVG(skill, 64)}</span><div><b>${esc(skillName(skill))} <span class="sgx-lv">Level ${formatNumber(lvl)}</span></b>`
     + `<span class="sgx-head-xp"><span class="sgx-meter" aria-hidden="true"><i style="width: ${pct}%"></i></span>`
     + `<small>${left ? `${formatNumber(Math.ceil(left))} xp to level ${formatNumber(lvl + 1)}` : 'Top level'}</small>${goal}</span>`
@@ -603,11 +610,13 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
   const e = itemEntry(id, game);
   const it = getItem(id);
   const glyph = !!(it.glyph || it.charm);
+  const species = !hideHeader && !sourcesOnly && id.startsWith('raw_') && fishCatalogue().find(f => f.id === id);
   let html = '';
   if (!hideHeader) {
     const bag = game.inventory?.count?.(id) || 0, bank = game.bank?.count?.(id) || 0;
     const locked = it.equip?.combatLevel && game.skills && !meetsReq(id, game.skills).ok;
-    html = `<div class="sgx-item-head">${itemIconSVG(id, 56)}<div><b>${esc(e.name)}</b>`
+    html = (species ? fishPortrait(species, game) + '<div class="sgx-item-head"><div>'
+      : `<div class="sgx-item-head">${itemIconSVG(id, 56)}<div><b>${esc(e.name)}</b>`)
       + (glyph ? '' : `<span class="cx-examine">${esc(it.examine || '')}</span>`)
       + (it.equip?.combatLevel ? `<span class="${locked ? 'gear-tag lock' : 'cx-note'}">Needs ${esc(gearLevelText(it.equip, game.skills))}</span>` : '')
       + `<span class="cx-note">${esc(RESOURCE_CATS.find((c) => c.id === e.cat)?.name || '')} · you have ${formatNumber(bag)}${bank ? `, ${formatNumber(bank)} in the bank` : ''}${it.value ? ` · worth ${formatNumber(it.value)} coins` : ''}</span></div></div>`;
@@ -628,14 +637,16 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
       if (s.skill === 'fishing') {
         const water = fishingSource(game, s), g = water.gives.find((give) => give.id === id);
         const def = OBJECTS[s.key], fish = def.catches.find((c) => c.id === (g.fromFish || id));
-        const baseXp = fishCatchXp(game, def, fish);
-        const xp = game.skills.xpAtLevel?.('fishing', baseXp, 'resource') ?? realXp(game, 'fishing', baseXp);
+        const xp = speciesXp(game, def, fish);
+        const rig = species && fishRequirement(game, water, g);
+        const preview = rig ? `<button type="button" class="wm-go" data-fishing-tackle="${rig.key}" data-water-preview="${s.key}" data-target-fish="${id}" aria-label="Preview ${esc(species.name)} at ${esc(s.name)}">Preview</button>` : '';
         const status = [fishAvailability(game, water, g), water.reason, g.chance && castPaceText(game, def, water.tackle)].filter(Boolean).join(' · ');
         const tackle = g.tackles.map((key) => TACKLE[key].name).join(', ');
-        return `<div class="sg-row sgx-row${g.chance ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(g.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}`
+        const level = species ? species.waters.find(w => w.key === s.key)?.level ?? g.level : g.level;
+        return `<div class="sg-row sgx-row${g.chance ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}`
           + ` <small>${esc(s.water)} · ${xpText(xp)} xp per fish · ${esc(status)}</small>${g.chance ? xpMinuteBadge(game, water) : ''}</b>`
           + `<span>Rod · ${esc(tackle)} · &#128205; ${regionsText(zs)}</span></span>`
-          + sourceObjectButtons(s.objIds, s.name, { unlocked: g.chance > 0, tool: s.tool }) + '</div>';
+          + sourceObjectButtons(s.objIds, s.name, { unlocked: g.chance > 0, tool: s.tool, preview }) + '</div>';
       }
       const chance = s.skill === 'mining' ? miningOdds(game, OBJECTS[s.key]).dropChance(s.gives.find((g) => g.id === id)) : n.chance;
       return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xpText(actionXp(game, s))} xp ${gatherXpUnit[s.skill] || 'each'}${chance < 0.999 ? ` · ${chanceText(chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpMinuteBadge(game, s)}</b>`
@@ -947,7 +958,8 @@ function tackleMatchesHTML(game, view) {
       const token = key + '-' + f.id;
       const site = f.sites.find(s => view.tackleSites?.[token] === s.id) || f.sites[0];
       const options = f.sites.map(s => `<option value="${s.id}" data-pace="${pace(s.id)}"${s === site ? ' selected' : ''}>${esc(s.name)} · Lv ${formatNumber(s.level)}${s.level > level ? ' (locked)' : ''}</option>`).join('');
-      return `<li><button type="button" class="sgx-rig-item" data-item="${f.id}">${itemIconSVG(f.id, 28)}<span>${esc(f.name)} <small>from Lv ${formatNumber(f.sites[0].level)}</small></span></button>
+      const xp = speciesXp(game, OBJECTS[site.id], f.catch);
+      return `<li><button type="button" class="sgx-rig-item" data-item="${f.id}">${lazyIcon(itemIconSVG(f.id, 80))}<span>${esc(f.name)} <small>from Lv ${formatNumber(f.sites[0].level)} · ${xpText(xp)} XP</small></span></button>
         <div class="sgx-btns"><select data-rig-water="${token}" aria-label="Waters for ${esc(f.name)}">${options}</select>
         <button type="button" class="wm-go" data-fishing-tackle="${key}" data-rig-preview="${token}" data-target-fish="${f.id}" aria-label="Preview ${esc(f.name)} with ${esc(tackle.name)}">Preview</button>
         <small data-rig-pace aria-live="polite">${pace(site.id)}</small></div></li>`;
@@ -1033,7 +1045,12 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const body = ui.el.modalBody;
     stack.pop();
     const v = top();
-    if (!v.nodes) { render(body); body.scrollTop = 0; return; }
+    if (!v.nodes) {
+      render(body);
+      body.scrollTop = v.scroll || 0;
+      if (v.trigger?.dataset.item) body.querySelector(`[data-item="${v.trigger.dataset.item}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     body.replaceChildren(...v.nodes);
     listEl = body.querySelector('.sgx-list');
     updateTitle();
@@ -1074,8 +1091,13 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const sk = v.skill;
     const fold = foldsFor(sk);
     body.insertAdjacentHTML('beforeend', headHTML(game, sk));
+    if (sk === 'fishing') body.insertAdjacentHTML('beforeend', fishNavigation(v));
     if (sk === 'enchanting') body.insertAdjacentHTML('beforeend', glyphAdviceHTML(game));
     activityLink(ui, body, sk);
+    if (sk === 'fishing' && !v.waters) {
+      mountFishGallery(ui, body, v);
+      return;
+    }
     if (PICK_SKILLS.has(sk)) {
       body.insertAdjacentHTML('beforeend', startAutoGatherHTML(game, sk));
       let running = activeLifeAuto(game) === sk;
@@ -1197,6 +1219,13 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     if (!t || !body || !body.contains(t) || ui.modal?.kind !== 'skillguide') return;
     const v = top(), d = t.dataset;
     if (d.trails) openTrails(ui, { skill: d.trails, back: ui.rememberModal(t) });
+    else if (d.fishView && v.skill === 'fishing') {
+      if (!!v.waters === (d.fishView === 'waters')) return;
+      v.waters = d.fishView === 'waters';
+      render(body);
+      body.scrollTop = 0;
+      body.querySelector(`[data-fish-view="${d.fishView}"]`).focus({ preventScroll: true });
+    }
     else if (d.item) push({ view: 'item', id: d.item }, body, t);
     else if (d.resources) push({ view: 'resources', cat: 'all', search: '', shown: PAGE }, body, t);
     else if (d.more) { v.shown = (v.shown || PAGE) + PAGE; drawList(); }
@@ -1263,14 +1292,15 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       const scroll = body.scrollTop;
       // Returning after changing tackle needs fresh odds and buttons. Keep
       // the player's current filters and scroll position through the trip.
-      const siteId = d.rigPreview ? body.querySelector(`[data-rig-water="${d.rigPreview}"]`).value : undefined;
-      ui.openFishingTackle(null, { siteId, targetId: d.targetFish, tackleId: d.rigPreview ? d.fishingTackle : undefined, back: () => {
+      const siteId = d.rigPreview ? body.querySelector(`[data-rig-water="${d.rigPreview}"]`).value : d.waterPreview;
+      const focus = d.rigPreview ? `[data-rig-preview="${d.rigPreview}"]` : d.waterPreview ? `[data-water-preview="${d.waterPreview}"]` : '[data-fishing-tackle]';
+      ui.openFishingTackle(null, { siteId, targetId: d.targetFish, tackleId: siteId ? d.fishingTackle : undefined, back: () => {
         for (const page of stack) delete page.nodes;
         ui.openModal(titleFor(top()), render, { returnTask });
         ui.modal.kind = 'skillguide';
         ui.modal.guideClick = onClick;
         body.scrollTop = scroll;
-        body.querySelector(d.rigPreview ? `[data-rig-preview="${d.rigPreview}"]` : '[data-fishing-tackle]')?.focus({ preventScroll: true });
+        body.querySelector(focus)?.focus({ preventScroll: true });
       } });
     }
     else if (d.releaseFish) {

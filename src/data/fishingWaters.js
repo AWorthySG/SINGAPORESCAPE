@@ -10,6 +10,33 @@ export function fishingCatchReward(xp, level) {
   // the larger lift without turning the starter pond into endgame training.
   return Math.round(xp * FISH_CATCH_XP_MULT * (1 + Math.max(0, level - 400) / 2500));
 }
+
+// Rank fish at the same level by how often they would appear with one
+// full-level cast on each compatible water and rig. Do this once for the
+// catalogue so neither travelling nor changing tackle changes a fish's XP.
+export function setSpeciesRewards(rows) {
+  const frequency = new Map(rows.map(c => [c.id, 0]));
+  const byId = new Map(rows.map(c => [c.id, c]));
+  for (const site of Object.values(WATER_SITES)) {
+    const def = { water: site.water, catches: site.fish.map(id => byId.get(id)) };
+    for (const tackleId of Object.keys(TACKLE)) {
+      const pool = selectCatches(def, tackleId);
+      const total = pool.reduce((sum, c) => sum + c.weight, 0);
+      for (const c of pool) frequency.set(c.id, frequency.get(c.id) + c.weight / total);
+    }
+  }
+  const ordered = [...rows].sort((a, b) => a.level - b.level
+    || frequency.get(b.id) - frequency.get(a.id) || a.id.localeCompare(b.id));
+  let previous;
+  for (const fish of ordered) {
+    // Keep the existing level reward as a floor. Give scarcer species at
+    // the same level a 5% step, keeping the next level ahead of them.
+    const floor = previous ? Math.ceil(previous.xp * (fish.level === previous.level ? 1.05 : 1.01)) : 0;
+    fish.xp = Math.max(floor, fishingCatchReward(fish.xp, fish.level));
+    previous = fish;
+  }
+}
+
 export function fishingCastRate(speed = 0, classRate = 1, school = false, biteMult = 1) {
   return (1 + speed / 100) * classRate * (school ? 2 : 1) * biteMult / FISH_CAST_TICKS;
 }

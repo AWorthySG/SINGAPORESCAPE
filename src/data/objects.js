@@ -18,7 +18,7 @@ import { COMMUNITY_GARDENS, FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRAD
 import { ISLAND_GATHERING } from './islandGathering.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { alignResourceXp, resourceLevel, spaceResources } from './resourcelevels.js';
-import { WATER_SITES, TACKLE, siteLevel, fishingCatchReward } from './fishingWaters.js';
+import { WATER_SITES, TACKLE, siteLevel, setSpeciesRewards } from './fishingWaters.js';
 import { NEW_FISH } from './freshCatches.js';
 import { FOOD_COUNTERS } from './neighbourhoods.js';
 import { SUPERMARKETS } from './supermarkets.js';
@@ -1358,11 +1358,8 @@ for (const [skill, rows] of gatheringRows) {
   // meaningful gap between successive Mining levels, including new clays.
   if (skill === 'mining') alignResourceXp(rows, 'xp', 'level', { minStepPct: 5 });
   else alignResourceXp(rows);
-  // Shift XP from the old bulk school payouts into the individual fish.
-  // Apply once per species after tier alignment and the trophy coin snapshot.
-  if (skill === 'fishing') {
-    for (const c of rows) c.xp = fishingCatchReward(c.xp, c.level);
-  }
+  // The level curve sets a floor. Rarer fish sharing a tier earn more.
+  if (skill === 'fishing') setSpeciesRewards(rows);
 }
 
 // Keep legacy templates addressable by id for the procedural placement pass,
