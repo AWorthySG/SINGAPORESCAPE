@@ -73,7 +73,7 @@ export const OBJECTS = {
     examine: 'A tree humming with magical energy. (Woodcutting 75)',
   },
   bamboo: {
-    name: 'Bamboo', label: 'Bamboo', type: 'tree', verb: 'Cut', emoji: '🎍', blocking: true,
+    name: 'Bamboo', label: 'Bamboo', type: 'tree', verb: 'Chop down', emoji: '🎍', blocking: true,
     skill: 'woodcutting', level: 8, tool: 'axe', gives: 'bamboo', xp: 30,
     lowChance: 0.40, highChance: 0.92, depleteChance: 0.06, respawn: 6,
     examine: 'A fast-growing stand of bamboo. (Woodcutting 8)',
