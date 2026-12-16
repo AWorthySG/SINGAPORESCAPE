@@ -1033,11 +1033,11 @@ spaceResources(firewood, 'firemaking');
 alignResourceXp(firewood, 'fmXp', 'firemaking');
 RAW.changi_purslane_squid.meal = { ms: 150000, fx: { reduce: 0.05 } };
 RAW.changi_purslane_squid.examine = 'Charred squid and sea purslane in a salt-glaze jar. Reduces incoming damage by 5% for 2.5 minutes.';
-for (const [id, name, lvl, , , , , heal, value] of CROPS) {
+for (const [id, name, lvl, , , , , heal, value, , tastingNote] of CROPS) {
   RAW[`${id}_seed`] = { name: `${name} seed`, icon: '🌱', value: Math.max(2, Math.round(value / 3)), stackable: true, tags: ['seed'],
-    examine: `Plant it in a farm patch to grow ${name.toLowerCase()}. (Community Gardening ${lvl})` };
+    examine: `Plant it in a farm patch to grow ${tastingNote ? name : name.toLowerCase()}. (Community Gardening ${lvl})` };
   if (!RAW[id]) RAW[id] = { name, icon: heal ? '🍈' : '🌿', value, stackable: true, tags: heal ? ['crop'] : ['crop', 'herb'], ...(heal ? { heal } : {}),
-    examine: heal ? `Fresh ${name.toLowerCase()} from the farm. Heals ${heal}.` : `A farmed herb, ready for Herblore.` };
+    examine: heal ? `${tastingNote || `Fresh ${name.toLowerCase()} from the farm.`} Heals ${heal}.` : `A farmed herb, ready for Herblore.` };
 }
 RAW.red_rice.examine = 'Nutty red rice used to cook myrtle quail rice.';
 for (const [id, p] of Object.entries(POTIONS)) {

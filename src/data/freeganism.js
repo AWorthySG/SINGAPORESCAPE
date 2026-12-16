@@ -111,7 +111,7 @@ export const BASE_RECLAIM_SITES = spaceResources([
 
 // These sites go in after the original neighbourhoods have settled. Keep
 // their anchors separate so a new sharing shelf never moves an older rack.
-export const ADDITIONAL_RECLAIM_SITES = spaceResources([
+export const COMMUNITY_RECLAIM_SITES = spaceResources([
   { objId: 'surplus_fruit_crate', name: 'Surplus fruit crate', label: 'Fruit', variant: 'tray',
     level: 7, xp: 80, gives: 'surplus_pomelo', fibre: 'roasted_barley', picks: 8, respawn: 10,
     sites: [[65, 62], [452, 122]],
@@ -133,5 +133,54 @@ export const ADDITIONAL_RECLAIM_SITES = spaceResources([
     examine: 'The studio saves sifted glaze ash in small jars and bundles the straw from its packing crates.' },
 ]);
 
+// [legacy x, legacy y, MRT id]. The Singapore map follows each station's
+// actual entrance. Without the rail districts the same stock is available
+// at the older town anchors. Keep food on separate staffed counters.
+export const ESTATE_RECLAIM_SITES = spaceResources([
+  { objId: 'hdb_rubbish_point', name: 'HDB rubbish point', label: 'HDB reuse', variant: 'salvage',
+    level: 1, xp: 55, gives: 'plank', fibre: 'bronze_nails', picks: 8, respawn: 10,
+    sites: [[51, 53, 'ang_mo_kio'], [63, 58, 'mayflower'], [86, 51, 'toa_payoh'],
+      [91, 65, 'tampines'], [432, 43, 'yishun'], [445, 53, 'sengkang']],
+    offers: offers({ rescue_shirt: .07, rescue_shoes: .035, rescue_bag: .02 }),
+    examine: 'Beside the bin centre, residents leave clean shelf boards and bags of spare nails on a free-to-take rack. Look for folded clothes on the top shelf.' },
+  { objId: 'condo_rubbish_point', name: 'Condominium rubbish point', label: 'Condo reuse', variant: 'donation',
+    level: 5, xp: 72, gives: 'bowl', fibre: 'pie_dish', picks: 8, respawn: 10,
+    sites: [[66, 48, 'novena'], [76, 58, 'holland_village'], [63, 23, 'sixth_avenue'],
+      [91, 55, 'siglap'], [188, 141, 'kembangan']],
+    offers: offers({ rescue_bag: .05, rescue_shoes: .04, rescue_rice_cooker: .008 }),
+    examine: 'The estate team runs a public giveaway table beside the refuse room. Residents share spare bowls, baking dishes and the occasional checked appliance.' },
+  { objId: 'bakery_closing_rack', name: 'Bakery closing rack', label: 'Bakery rack', variant: 'tray',
+    level: 9, xp: 88, gives: 'kaya_toast', fibre: 'red_bean_pancake', picks: 8, respawn: 10,
+    sites: [[56, 55, 'tiong_bahru'], [87, 58, 'bishan'], [182, 144, 'paya_lebar'], [440, 38, 'pasir_ris']],
+    offers: offers({ rescue_bun: .15, rescue_bread: .09 }),
+    examine: 'At closing time the baker wraps up unsold kaya toast and red bean pancakes for collection. Some bags also hold a fresh bun or a loaf of sourdough.' },
+  { objId: 'wet_market_clearance', name: 'Wet market clearance', label: 'Market surplus', variant: 'tray',
+    level: 12, xp: 100, gives: 'surplus_pomelo', fibre: 'coconut', picks: 8, respawn: 10,
+    sites: [[61, 47, 'little_india'], [79, 61, 'bedok'], [443, 143, 'redhill'], [452, 134, 'geylang_bahru']],
+    offers: offers({ rescue_peppers: .09, rescue_corn: .08, rescue_grapes: .045, rescue_durian: .006 }),
+    examine: 'Fruit sellers set aside scuffed pomelos and whole coconuts before packing up. Market volunteers sometimes bring surplus vegetables or a ripe Mao Shan Wang.' },
+  { objId: 'hdb_bulky_corner', name: 'HDB bulky item collection', label: 'Bulky items', variant: 'salvage',
+    level: 19, xp: 145, gives: 'oak_chair', fibre: 'oak_plank', picks: 8, respawn: 12,
+    sites: [[82, 58, 'woodlands'], [427, 47, 'hougang'], [446, 43, 'queenstown']],
+    offers: offers({ rescue_bag: .04, rescue_rice_cooker: .012, rescue_tv: .002 }),
+    examine: 'Before the town council pickup, neighbours tag sturdy chairs and spare oak shelves for reuse. A volunteer checks any donated appliances.' },
+  { objId: 'campus_move_out', name: 'Hostel move-out exchange', label: 'Hostel exchange', variant: 'donation',
+    level: 25, xp: 180, gives: 'reed_paper', fibre: 'jug', picks: 8, respawn: 12,
+    sites: [[54, 31, 'kent_ridge'], [73, 46, 'dover'], [108, 144, 'pioneer']],
+    offers: offers({ rescue_bag: .06, rescue_power_bank: .012, rescue_console: .003, rescue_laptop: .002 }),
+    examine: 'Students clearing their rooms leave unused paper and water jugs in the hostel lobby. The campus repair club offers tested electronics when it has spares.' },
+  { objId: 'condo_move_out', name: 'Condominium moving bay', label: 'Moving bay', variant: 'salvage',
+    level: 38, xp: 289, gives: 'teak_plank', fibre: 'steel_nails', picks: 8, respawn: 12,
+    sites: [[190, 152, 'stevens'], [63, 30, 'beauty_world'], [81, 49, 'bright_hill']],
+    offers: offers({ rescue_rice_cooker: .018, rescue_power_bank: .01, rescue_tv: .004, rescue_console: .002 }),
+    examine: 'Movers bring the donation team teak boards and boxed fittings from dismantled wardrobes. Families sometimes leave a television with its remote.' },
+  { objId: 'hdb_e_waste', name: 'HDB e-waste collection', label: 'E-waste', variant: 'recycling',
+    level: 55, xp: 440, gives: 'scrap_parts', fibre: 'bronze_cogs', picks: 8, respawn: 14,
+    sites: [[255, 51, 'clementi'], [430, 51, 'boon_lay'], [441, 42, 'ang_mo_kio'], [82, 62, 'mayflower']],
+    offers: offers({ rescue_power_bank: .02, rescue_rice_cooker: .01, rescue_console: .005, rescue_laptop: .002 }),
+    examine: 'The repair café beside the e-waste collection shares sorted parts and small gears. Volunteers keep tested devices on a separate handover shelf.' },
+]);
+
+export const ADDITIONAL_RECLAIM_SITES = [...COMMUNITY_RECLAIM_SITES, ...ESTATE_RECLAIM_SITES];
 export const RECLAIM_SITES = alignResourceXp([...BASE_RECLAIM_SITES, ...ADDITIONAL_RECLAIM_SITES,
   ...MONSOON_PATCHES.filter(p => p.skill === 'freeganism')]).sort((a, b) => a.level - b.level);

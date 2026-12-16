@@ -5,6 +5,7 @@
 // Sticker style: navy ink #22304A, pastel fills. A dozen paths a pot at most,
 // so a full orchid house stays cheap.
 import { ORCHID_BY_ID } from '../data/orchids.js';
+import { resourceArt } from './foliage.js';
 
 const INK = '#22304A';
 export const ORCHID_POT_BOX = [30, 40, 12];
@@ -84,7 +85,7 @@ function drawPaintedPot(ctx, obj, img, box, cx, cy) {
   ctx.fillStyle = 'rgba(34,48,74,0.16)';
   ctx.beginPath(); ctx.ellipse(cx, cy + foot - 1, w * 0.4, 3.6, 0, 0, Math.PI * 2); ctx.fill();
   const o = orchidStage(obj) === 3 ? ORCHID_BY_ID[obj.kind] : null;
-  ctx.drawImage((o && bloomArt(img, o)) || img, cx - w * ORCHID_ART_ANCHOR_X, cy + foot - h, w, h);
+  ctx.drawImage(resourceArt((o && bloomArt(img, o)) || img), cx - w * ORCHID_ART_ANCHOR_X, cy + foot - h, w, h);
 }
 
 const SCALE = 1.45;   // drawn small and scaled up round its foot: a pot reads at a glance beside the hero

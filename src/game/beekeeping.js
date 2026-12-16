@@ -144,7 +144,9 @@ export class Beekeeping {
     const lvl = this.level;
     const growing = new Set();
     for (const p of this.game._farms ||= this.game.world.objects.filter((x) => x.def.type === 'farm')) {
-      if (p.crop && chebyshev(p.x, p.y, o.x, o.y) <= FORAGE_RANGE) growing.add(p.crop);
+      if (!p.crop || chebyshev(p.x, p.y, o.x, o.y) > FORAGE_RANGE) continue;
+      // Every durian variety blooms for the home orchard, including golden durian.
+      growing.add(p.crop.endsWith('_durian') ? 'durian' : p.crop);
     }
     let best = APIARIES[0];
     for (const a of APIARIES) if (a.flower && a.level <= lvl && growing.has(a.flower) && a.level > best.level) best = a;

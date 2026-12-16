@@ -3,6 +3,7 @@
 import { DIG_SITES, POTTERY_DIG_IDS } from './archaeology.js';
 import { ORCHIDS } from './orchids.js';
 import { APIARIES } from './beekeeping.js';
+import { DURIAN_CULTIVARS } from './trades.js';
 
 const rows = [];
 function add(art, data) {
@@ -182,6 +183,8 @@ for (const site of DIG_SITES) {
 
 export const FIELD_MATERIALS = rows.map((row) => ({ ...row, id: `field_find_${row.source}` }));
 export const FIELD_BY_HARVEST = Object.fromEntries(FIELD_MATERIALS.map((row) => [row.source, row]));
+// Cultivars supply the same usable husk strips as the original durian.
+for (const [id] of DURIAN_CULTIVARS) FIELD_BY_HARVEST[id] = FIELD_BY_HARVEST.durian;
 export const FIELD_FIND_CHANCE = 1 / 8;
 
 export const fieldGearId = (base) => `fieldwork_${base}_kit`;

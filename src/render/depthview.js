@@ -4,7 +4,7 @@ import { creatureCastArt, creatureFloats, heroCastArt, worldArtBox, worldArtMax,
 import { clamp01, smooth } from './motionkit.js';
 import { HitchFilter, bakeBudget } from './governor.js';
 import { autoLean } from './phonePerformance.js';
-import { foliageKind, foliageOffset } from './foliage.js';
+import { swayKind, foliageOffset } from './foliage.js';
 import { tileLift } from '../game/relief.js';
 import { worldCutout } from './worldcutout.js';
 import { lowMemoryDevice } from './deviceProfile.js';
@@ -560,12 +560,16 @@ export class DepthView {
       const far = m[1] * sv.len + m[0] + ART_AHEAD, fy = by + m[2] - sink;
       if (bx < -far || bx > vw + far || fy < -far || fy > vh + m[1] + far) return;
       const b = worldArtBox(o, time, box);
-      const plant = foliageKind(o);
-      if (!b || b.h < (plant ? 20 : SHADOW_MIN_H)) return;
+      const plant = swayKind(o);
+      const lowProp = o.def.skill && o.def.type !== 'tree';
+      if (!b || b.h < (lowProp ? 14 : plant ? 20 : SHADOW_MIN_H)) return;
       bx += b.offsetX;
       by += b.foot - sink;
       const kx = sv.kx + (plant && lean ? foliageOffset(lean(o), 1, 1) : 0);
-      const dx = b.h * kx, dy = b.h * sv.ky, half = b.w / 2 + 12;
+      // Leave the portion painted as ground (soil, planter rim or stone
+      // base) on the ground. Only the raised part projects beyond it.
+      const height = lowProp ? b.h * (o.def.type === 'rock' || o.def.type === 'farm' ? .52 : .76) : b.h;
+      const dx = height * kx, dy = height * sv.ky, half = b.w / 2 + 12;
       if (bx + half + Math.max(0, dx) < 0 || bx - half + Math.min(0, dx) > vw || by + 12 < 0 || by + dy - 12 > vh) return;
       const sil = this._silhouette(b.img, SIL_MAX);
       if (!sil) return;
@@ -573,13 +577,13 @@ export class DepthView {
       // On the ground: x' = x - kx y, y' = -ky y (ky < 0 lays it up the screen).
       g.globalAlpha = shade * (b.h < SHADOW_MIN_H ? 0.76 : 1);
       g.setTransform(b.flip ? -D : D, 0, -kx * D, -sv.ky * D, bx * D, by * D);   // (D: the ground canvas's px per world px)
-      this._drawSilhouette(g, sil, b.w, b.h);
+      this._drawSilhouette(g, sil, b.w, height);
       this.shadows++;
     };
     for (const o of objs) {
       if (o.def.footprint || o.def.overhead || o.depleted) continue;
       const t = o.def.type;
-      if (t === 'fishing' || t === 'dive' || t === 'dig' || t === 'fire' || t === 'farm') continue;
+      if (t === 'fishing' || t === 'dive' || t === 'dig' || t === 'fire' || (t === 'farm' && !o.crop)) continue;
       // On raised ground (relief.js) its foot is lifted, and its shadow falls from there.
       one(o, o.x * TILE + TILE / 2 - ox, o.y * TILE + TILE / 2 - oy - tileLift(this.relief, o.x, o.y), 2);
     }

@@ -292,6 +292,10 @@
   --ground: #b6c675;
 }
 #game-root #modal-body .sg-gallery-art[data-resource="diving"] { --sky: #c6f7ff; --ground: #6ac7c4; }
+#game-root #modal-body .sg-gallery-art > :is(img, svg):not(.sg-node-art) {
+  object-fit: contain;
+  filter: drop-shadow(0 2px 1px #182f4859) drop-shadow(3px 6px 4px #1a34422b);
+}
 #game-root #modal-body .sg-gallery-card .sg-gallery-art[data-resource] { padding-block: 24px 6px; }
 #game-root #modal-body .sg-gallery-art .sg-node-art {
   position: absolute;

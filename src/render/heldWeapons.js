@@ -95,7 +95,7 @@ const AWORTHY_POSE = {
   shortbow: [34, .30, .53, .65],
   longbow: [37, .39, .52, .43],
   pistol: [27, .23, .65, .32],
-  rifle: [42, .37, .49, .74],
+  rifle: [42, .402, .529, .74],
   staff: [36, .38, .68, .19],
   wand: [27, .20, .76, .11],
   orb: [24, .51, .78, 0],
@@ -187,7 +187,7 @@ export function supportPoint(id, hx, hy, motion) {
     const [fx, fy, lx, ly] = aworthy(id) ? [.46, .57, .67, .49] : [.58, .48, .38, .65];
     return heldArtPoint(id, hx, hy, motion.angle, fx + (lx - fx) * cock, fy + (ly - fy) * cock);
   }
-  if (type === 'rifle') return aimPoint(id, hx, hy, motion.angle, aworthy(id) ? [.61, .31] : [.59, .43]);
+  if (type === 'rifle') return aimPoint(id, hx, hy, motion.angle, aworthy(id) ? [.659, .334] : [.59, .43]);
   if (type === 'service_carbine') {
     const foregrip = heldArtId(id) === 'sig_sergeant_ketam_ns_regular' ? [.76, .31] : [.64, .43];
     return aimPoint(id, hx, hy, motion.angle, foregrip);
@@ -416,6 +416,44 @@ function handleMotion(type, ch, carry, calm) {
   return { turn, length, angle, raised: ch.strike, support, recoil: 0 };
 }
 
+// Centres of the back lens in the equipped sprites, in local pixels from
+// the painted grip after the sticker's rest rotation. The final value is
+// the small tilt already present in each painting.
+const SCOPE_ART = {
+  bronze_rifle: [1.2, -6.45, .075], iron_rifle: [1.6, -6.3, .075],
+  steel_rifle: [2.65, -6.25, .07], mithril_rifle: [2.45, -6.2, .065],
+  adamant_rifle: [1.55, -6.75, .08], rune_rifle: [1.55, -6.5, .075],
+  dragon_rifle: [1.45, -6.85, .08], obsidian_rifle: [1.4, -5.8, .065],
+  orichalcum_rifle: [1.25, -6.1, .075], jade_rifle: [1.9, -6.15, .075],
+  starmetal_rifle: [1.3, -5.65, .075], celestial_rifle: [1.7, -6, .06],
+  eternal_rifle: [1.5, -6.6, .065], eclipse_rifle: [2.4, -7.1, .01],
+  sunstone_rifle: [1.1, -6.9, .075], tempest_rifle: [4.6, -6.55, .055],
+  verdant_rifle: [2.7, -5.6, -.055], aurora_rifle: [2.8, -6.9, .055],
+  sig_jade_dragon_sniper: [3.1, -7.65, .005], sig_toman_tyrant_sniper: [.85, -6.35, .04],
+  aworthy_rifle: [1, -5.5, .055],
+};
+
+function sniperMotion(id, { scopeEye, anim }, carry, calm) {
+  const [lensX, lensY, tilt] = SCOPE_ART[heldArtId(id)] || SCOPE_ART.bronze_rifle;
+  const raised = clamp(anim.ch.draw), recoil = anim.ch.release || 0;
+  const kick = recoil * (calm ? .32 : 1);
+  const elevation = anim.look?.elevation || 0;
+  // Keep the back of the painting below the far eye on steep downstrokes.
+  const pitch = elevation * (calm ? .38 : elevation > 0 ? .50 : .75) - (anim.ch.lean || 0);
+  const angle = -.22 + (pitch - tilt + .22) * raised - .078 * kick;
+  // Move the lens to the eye, then work back to the wrist. This keeps
+  // both mittens, the flash and the projectile on the same moving sprite.
+  const gap = 4 - .88 * kick;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const x = scopeEye.x + gap * Math.cos(pitch) - lensX * c + lensY * s;
+  const y = scopeEye.y + gap * Math.sin(pitch) - lensX * s - lensY * c - .52 * kick;
+  // Lift out in front of the torso, then ease in for the steady hold.
+  const arc = 4 * raised * (1 - raised);
+  const px = Math.sin(.5 + carry) * 10 * (1 - raised) + x * raised + arc * (calm ? 1.2 : 5.15);
+  const py = Math.cos(.5 + carry) * 10 * (1 - raised) + y * raised;
+  return { turn: Math.atan2(px, py), length: Math.hypot(px, py), angle, raised, recoil };
+}
+
 /** The arm and pictured item respond to the actual weapon's animation clip. */
 export function heldMotion(id, opts, hand = 'main') {
   const type = weaponTypeOf(id), off = hand === 'off', { anim } = opts;
@@ -435,6 +473,7 @@ export function heldMotion(id, opts, hand = 'main') {
     grip.flash = age >= 0 && !anim.calm && !opts.calm ? 1 - eased(age / (type === 'rifle' ? .07 : .105)) : 0;
     grip.quiet = calm;
   }
+  if (type === 'rifle' && opts.scopeEye && !off) return grip;
   if (MOUTH[type] && anim?.look?.elevation && grip.raised > 0) {
     // Elevate the active arm and wrist together. Keep the opposite hand
     // in guard and the support hand attached to the same painted grip.
@@ -464,6 +503,7 @@ function weaponMotion(id, type, opts, off, carry, calm) {
   const recoil = (off ? ch?.kick2 : ch?.release) || 0;
   const since = opts.anim?.u - opts.anim?.hits?.[off ? 1 : 0];
   if (off && type === 'pistol') return { turn: -.6 - carry, length: 9, angle: -.28, raised: 0, recoil: 0, facing: -1 };
+  if (type === 'rifle' && opts.scopeEye && !off) return sniperMotion(id, opts, carry, calm);
   if (type === 'rifle' || type === 'pistol') {
     const rifle = type === 'rifle';
     const kick = recoil * (calm ? .38 : 1);
@@ -690,6 +730,7 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
     drawCombatRod(ctx, tinted || image, art, size, gripX, gripY, (anim?.ch?.bend || 0) * (anim?.calm ? 0.12 : 0.32), rodTip);
   } else if (!flex) ctx.drawImage(tinted || image, -gripX * size, -gripY * size, size, size);
   if (filter) ctx.filter = previousFilter;
+  if (type === 'rifle' && aworthy(id)) drawFarwatchLens(ctx, rest);
   const highlight = finish && aworthy(id) && AWORTHY_HIGHLIGHT[type];
   if (highlight) {
     const beat = anim?.hits?.[off ? 1 : 0];
@@ -699,6 +740,35 @@ export function drawHeldItem(ctx, id, hx, hy, angle = 0, { off = false, facing =
   }
   ctx.restore();
   return true;
+}
+
+// Farwatch's inventory painting has no lens. Keep this little navy and
+// gold detail on the held sprite from idle through the entire motion.
+function drawFarwatchLens(ctx, rest) {
+  const [x, y, angle] = SCOPE_ART.aworthy_rifle;
+  ctx.save();
+  ctx.rotate(-rest);
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.lineCap = 'round';
+  const stroke = (x1, y1, x2, y2, width, colour) => {
+    ctx.strokeStyle = colour; ctx.lineWidth = width;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  };
+  stroke(5, 1, 5, 4.3, 3.5, '#251a2b');
+  stroke(5, 1, 5, 4, 1.9, '#bd6b29');
+  stroke(.5, 0, 10.3, 0, 4.55, '#21172a');
+  stroke(.5, -.35, 10.3, -.35, 2.65, '#564564');
+  stroke(.5, -.88, 10.3, -.88, .83, '#eee1ff');
+  for (const u of [0, 4.8, 10.5]) {
+    stroke(u, -.95, u, .95, 3.4, '#241728');
+    stroke(u, -.95, u, .95, 2.2, '#bc652a');
+    stroke(u, -1.25, u, .43, 1.85, '#ffbe49');
+    stroke(u, -1.4, u, -.65, 1.4, '#fff4b3');
+  }
+  stroke(-.6, -.44, -.6, .6, 1.62, '#372442');
+  stroke(-.74, -.65, -.74, -.34, .84, '#9ae4ff');
+  ctx.restore();
 }
 
 // Keep the rod, reel and guides, cutting the hanging line and hook during a cast.

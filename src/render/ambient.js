@@ -28,7 +28,7 @@ import { TERRAIN } from '../data/world.js';
 import { tileHash } from './terrainfx.js';
 import { fxImage, fxLoop, drawFx } from './fxart.js';
 import { plantLean, localWind } from './wind.js';
-import { foliageKind } from './foliage.js';
+import { swayKind } from './foliage.js';
 import { applyRow } from './projection.js';
 import { arc } from './motionkit.js';
 import { shadowVec } from './depthview.js';
@@ -115,11 +115,11 @@ export function windAt(t, rain = 0, storm = 0) {
 }
 
 /** What kind of plant an object is for the breeze, or null if it doesn't sway. */
-export { foliageKind as swayKind };
+export { swayKind };
 
 /** An object's lean in the breeze at time t: pushed over as a gust front
  *  rolls through its tile (wind.js), fluttering on a beat of its own. */
-export function swayLean(o, t, wind, k = foliageKind(o)) {
+export function swayLean(o, t, wind, k = swayKind(o)) {
   if (!k) return 0;
   return plantLean(SWAY[k], o.x * TILE + TILE / 2, o.y * TILE, t, wind, SWAY_FREQ[k], tileHash(o.x, o.y, 61) * 6.283);
 }
@@ -332,7 +332,7 @@ export class AmbientLife {
    *  low plants only within SWAY_NEAR tiles of you). */
   lean(o, t) {
     if (!this.on || this.calm) return 0;
-    const k = foliageKind(o);
+    const k = swayKind(o);
     if (LOW_PLANTS.has(k) && (Math.abs(o.x - this._px) > SWAY_NEAR || Math.abs(o.y - this._py) > SWAY_NEAR)) return 0;
     return swayLean(o, t, this.wind, k);
   }
