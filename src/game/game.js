@@ -35,6 +35,7 @@ import { installTownAnnexes, installTownDistricts, installTownMonuments } from '
 import { installHeritageTowns } from './heritageTowns.js';
 import { reduceMonsterDensity } from './monsterDensity.js';
 import { installTrainingSites } from './trainingSites.js';
+import { protectWorksiteApproaches } from './worksiteApproaches.js';
 import { installTownResidents, spaceTownResidents } from './townResidents.js';
 import { installHomecoming } from './homecoming.js';
 import { installRegionalHunts } from './regionalHunts.js';
@@ -942,6 +943,7 @@ export class Game extends GameFields {
     if (isGeographic) installRailDistricts(this);
     installRegionalLevels(this);
     installIslandGathering(this);
+    protectWorksiteApproaches(this);
     yield;
     // Natural trees fill the ground left by all the sites, including the
     // expanded towns, the MRT districts and their relocated neighbours and
