@@ -918,10 +918,6 @@ export class Game extends GameFields {
     yield;
     installFieldEncounters(this);
     yield;
-    // Natural trees fill the ground left by all the sites, including the
-    // expanded towns and their relocated neighbours and patrols.
-    if (isGeographic && wildTrees) growWildTrees(this);
-    yield;
     installTownMonuments(this);
     // Their tall sprites can reach the screen when their base tiles do not.
     this.townMonuments = this.world.objects.filter((o) => o.objId === 'shrine');
@@ -946,6 +942,11 @@ export class Game extends GameFields {
     if (isGeographic) installRailDistricts(this);
     installRegionalLevels(this);
     installIslandGathering(this);
+    yield;
+    // Natural trees fill the ground left by all the sites, including the
+    // expanded towns, the MRT districts and their relocated neighbours and
+    // patrols. Planted last, they move none of them (tests/wildtrees.test.mjs).
+    if (isGeographic && wildTrees) growWildTrees(this);
     if (wildTrees) {
       const canChop = woodlandAccess(this.world);
       installStreetTrees(this, canChop);
