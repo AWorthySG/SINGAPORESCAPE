@@ -3,6 +3,7 @@
 import { TILE, TICK_MS } from '../config.js';
 import { clamp } from '../core/utils.js';
 import { DIVE_SPOT_BY_ID, SURFACE_TICKS } from '../data/diving.js';
+import { resourceArt } from './foliage.js';
 
 const INK = '#22304A';
 const SHORE_SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -79,7 +80,7 @@ export function drawDiveBed(ctx, obj, cx, cy, art = null) {
     const w = art.naturalWidth * scale, h = art.naturalHeight * scale;
     // Let the actual water colour through the stone and coral. The bright
     // buoy is drawn separately at full opacity on the surface.
-    ctx.drawImage(art, cx - w / 2, cy + foot - h, w, h);
+    ctx.drawImage(resourceArt(art, sx < 0), cx - w / 2, cy + foot - h, w, h);
   } else {
     // A muted patch of sand and the reef's own colour while its art loads.
     ctx.globalAlpha *= 0.63;

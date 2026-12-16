@@ -8,7 +8,7 @@ import { STATION_MOUNTS } from './rail/roofMounts.js';
 import { stationArtSrc } from '../data/transport.js';
 import { drawStreetArt } from './streetArt.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
-import { drawFoliage, foliageArt, foliageKind, FOLIAGE_BASE_PIXELS } from './foliage.js';
+import { drawFoliage, foliageArt, foliageKind, resourceArt, FOLIAGE_BASE_PIXELS } from './foliage.js';
 import { resourceBounds, resourceLook, tileHash } from './resourceLooks.js';
 import { rasterDensity } from './raster.js';
 import { fireScale } from '../game/bonfire.js';   // bonfires are drawn bigger
@@ -16,7 +16,7 @@ import { TURN_MS } from '../game/character.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
 import { lifePose } from '../game/creaturelife.js';   // a monster asleep, grazing, basking...
 import { itemIconImage } from './icons.js';
-import { CROPS, farmProgress } from '../data/trades.js';
+import { CROPS, DURIAN_CULTIVARS, farmProgress } from '../data/trades.js';
 import { classAccent } from '../data/classColours.js';
 import { CLASSES, weaponTypeOf } from '../data/classes.js';
 import { drawHeroRig } from './heroRig.js';
@@ -3309,7 +3309,8 @@ const FARM_BED_BOX = [42, 36, 15];
 // A tall plant adds 25 px above the 180 × 155 bed. Both pictures keep the
 // same fit and ground line, so the bed stays put through planting and harvest.
 const FARM_TALL_BOX = [42, 36 * 180 / 155, 15];
-const FARM_TALL_CROPS = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian', 'peach_of_immortality', 'sunfruit']);
+const FARM_TALL_CROPS = new Set(['rambutan', 'mangosteen', 'durian', 'torch_ginger', 'black_nutmeg', 'golden_durian',
+  'peach_of_immortality', 'sunfruit', ...DURIAN_CULTIVARS.map(([id]) => id)]);
 const RUN_ART_FRAME = [0, 40, 116, 74];   // the painted water inside the tall source canvas
 const WORLD_ART_FRAMES = { 'obj-ubin_grunter_run': RUN_ART_FRAME, 'obj-changi_squid_run': RUN_ART_FRAME };
 const FARM_GENERIC_FRAMES = [0, 1, 2, 3, 4].map((stage) => `obj-farm_patch-${stage}`);
@@ -3523,6 +3524,8 @@ const restoredWorldArt = new Set([
 const harvestArt = new Set([
   ...[...FORAGE_PATCHES, ...COMMUNITY_GARDENS, ...RECLAIM_SITES].map(({ objId }) => `obj-${objId}`),
   ...ISLAND_GATHERING.flatMap(({ tree }) => [`tree-${tree}`, `stump-${tree}`]),
+  ...['gelam_tree', 'simpoh_tree', 'jelutong_tree', 'paper_mulberry', 'rhu_tree', 'nyatoh_tree', 'keruing_tree', 'damar_tree']
+    .flatMap(id => [`tree-${id}`, `stump-${id}`]),
   ...['calamansi', 'lemon_balm'].flatMap(id => farmArtFrames(id).slice(2)),
 ]);
 function worldArtSrc(key) {
@@ -3645,7 +3648,8 @@ export function drawWorldPicture(ctx, key, cx, footY, sprites = null) {
   const [mw, mh] = WORLD_ART[key], frame = WORLD_ART_FRAMES[key];
   const width = frame?.[2] ?? img.naturalWidth, height = frame?.[3] ?? img.naturalHeight;
   const s = Math.min(mw / width, mh / height), w = width * s, h = height * s;
-  const cutout = worldCutout(img), x = cx - w / 2, y = footY - h;
+  const cutout = key.startsWith('obj-raincap_patch-') ? resourceArt(worldCutout(img)) : worldCutout(img);
+  const x = cx - w / 2, y = footY - h;
   if (frame) {
     if (!sprites?.crop(cutout, ...frame, x, y, w, h)) ctx.drawImage(cutout, ...frame, x, y, w, h);
   } else if (!sprites?.draw(cutout, x, y, w, h)) ctx.drawImage(cutout, x, y, w, h);
@@ -3713,16 +3717,24 @@ const HEN_THATCH = [null, 'hue-rotate(-19deg) saturate(.94)', 'hue-rotate(13deg)
 // Keep a translucent contact stamp immediately before its prop, so a row
 // of planters or benches shares one submission even when a hero passes by.
 const PROP_SHADE_BOX = { x0: -22, y0: -5, w: 44, h: 10 };
+function paintPropShade(c) {
+  c.save();
+  c.scale(22, 5);
+  const shade = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+  shade.addColorStop(0, 'rgba(24,33,53,.36)');
+  shade.addColorStop(.48, 'rgba(30,42,65,.26)');
+  shade.addColorStop(1, 'rgba(34,48,74,0)');
+  c.fillStyle = shade;
+  c.fillRect(-1, -1, 2, 2);
+  c.restore();
+}
 function propShade(ctx, cx, cy, rx, ry, sprites) {
-  if (sprites) {
-    const img = cachedBitmap('prop-foot', PROP_SHADE_BOX, c => {
-      c.fillStyle = 'rgba(34,48,74,.16)';
-      ellipse(c, 0, 0, 22, 5);
-      c.fill();
-    });
-    if (img && sprites.draw(img, cx - rx, cy - ry, rx * 2, ry * 2)) return;
-    sprites.flush();
+  const img = cachedBitmap('prop-foot', PROP_SHADE_BOX, paintPropShade);
+  if (img) {
+    if (!sprites?.draw(img, cx - rx, cy - ry, rx * 2, ry * 2)) ctx.drawImage(img, cx - rx, cy - ry, rx * 2, ry * 2);
+    return;
   }
+  sprites?.flush();
   ctx.fillStyle = 'rgba(34,48,74,.16)';
   ellipse(ctx, cx, cy, rx, ry);
   ctx.fill();
@@ -3747,11 +3759,12 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   }
   ctx.save();
   // Spent stalls, traps and fishing spots fade back; trees and rocks swap pictures instead.
-  if (obj.depleted && t !== 'tree' && t !== 'rock') ctx.globalAlpha = 0.5;
+  if (obj.depleted && t !== 'tree' && t !== 'rock' && t !== 'garden' && t !== 'forage' && t !== 'reclaim') ctx.globalAlpha *= 0.5;
   // Vary the thatch and the side of the pen with the trough. The animal
   // is drawn separately and still eats, and lays, in the same place.
   const hen = obj.objId === 'pen_hens';
-  if ((!plant && look?.flip) || (hen && (Math.floor(obj.x / 2) + Math.floor(obj.y / 2)) % 2)) {
+  const flip = (!plant && look?.flip) || (hen && (Math.floor(obj.x / 2) + Math.floor(obj.y / 2)) % 2);
+  if (flip) {
     ctx.translate(2 * cx, 0); ctx.scale(-1, 1);
   }
   const tint = obj.def.backdrop ? 'saturate(.72) contrast(.88)' : (!EVENT_KEYS.has(key) && obj.def.tint) || look?.tint
@@ -3759,6 +3772,10 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
   const fishing = t === 'fishing';
   const cutout = worldCutout(img);
   img = (tint && 'filter' in ctx && tintedArt(img, tint, fishing)) || (fishing ? fishingWaterArt(cutout) : cutout);
+  if (!plant && (obj.def.skill || fishing || t === 'tree' || t === 'range')) {
+    const pixels = smallRaster ? FOLIAGE_BASE_PIXELS : Math.max(w, h) * rasterDensity(ctx);
+    img = resourceArt(img, flip, frame ? Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height) : pixels);
+  }
   if (plant) {
     img = foliageArt(img, smallRaster ? FOLIAGE_BASE_PIXELS : Math.max(w, h) * rasterDensity(ctx), look?.crown);
     ctx.translate(cx, cy + foot);
@@ -3774,13 +3791,22 @@ function drawWorldArt(ctx, obj, img, key, cx, cy, time, upperAlpha, light, bend,
     else ctx.drawImage(img, x, y, w, h);
   } else {
     const x = cx - w / 2, y = cy + foot - h;
-    if (t === 'farm' && obj.crop && look) {
+    if ((t === 'garden' || t === 'forage') && bend && !obj.depleted) {
+      // Keep the lower soil and wood frame still while leaves move over them.
+      drawFoliage(ctx, img, x, y, w, h, (flip ? -bend : bend) * .65, 1, 0, sprites, t === 'garden' ? .5 : .69);
+    } else if (t === 'farm' && obj.crop && look) {
       // Vary only the shoots above the soil. The lower half of each
       // planted bed keeps the empty plot's exact ground line and size.
       const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
       const top = Math.floor(ih / 2), base = height * s * (ih - top) / ih;
       const split = cy + foot - base;
+      if (bend) {
+        const shear = flip ? -bend : bend;
+        ctx.save();
+        ctx.transform(1, 0, shear, 1, -split * shear, 0);
+      }
       ctx.drawImage(img, 0, 0, iw, top, x, y, w, h - base);
+      if (bend) ctx.restore();
       ctx.drawImage(img, 0, top, iw, ih - top, x, split, w, base);
     } else if (upperAlpha < 1) {
       sprites?.flush();
@@ -3899,7 +3925,7 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
   if (t === 'dig') {
     ctx.save();
     if (resourceLook(obj)?.flip) ctx.transform(-1, 0, 0, 1, 2 * cx, 0);
-    drawDigSite(ctx, obj, cx, cy, readyArt(art) ? art : null);
+    drawDigSite(ctx, obj, cx, cy, readyArt(art) ? resourceArt(art, resourceLook(obj)?.flip) : null);
     ctx.restore();
     return;
   }

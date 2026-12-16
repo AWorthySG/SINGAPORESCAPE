@@ -5,6 +5,7 @@ import { TOOL_KINDS, SHOP_TOOL_TIER, toolId } from './tooltiers.js';
 import { DIVE_GEAR, SHOP_DIVE_TIER } from './diving.js';
 import { TROWELS, SHOP_TROWEL_TIER } from './archaeology.js';
 import { SPECIES } from './orchids.js';
+import { DURIAN_CULTIVARS } from './trades.js';
 import { PROFESSIONS } from './professions.js';
 import { ARMOUR_SIDEGRADE_STOCK } from './armourAlternatives.js';
 
@@ -94,6 +95,8 @@ export const SHOPS = {
       { id: 'rambutan_seed', qty: 40 },
       { id: 'finger_lime_seed', qty: 40 },
       { id: 'ginseng_seed', qty: 20 },
+      { id: 'durian_seed', qty: 200 },
+      ...DURIAN_CULTIVARS.map(([id]) => ({ id: `${id}_seed`, qty: 150 })),
       // Endgame seeds, priced by their crop (a third of its
       // value). Otherwise only the strongest monsters drop them, which left
       // Farming the slowest skill to train past 99.

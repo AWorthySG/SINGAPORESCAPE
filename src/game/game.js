@@ -2,7 +2,7 @@ import { awardFieldFind } from './fieldwork.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
 import { signatureDefence, signatureHit } from './awakeningSignatures.js';
 import { installFoodCounters } from './foodCounters.js';
-import { installAdditionalReclaimSites, installReclaimSites } from './freeganism.js';
+import { installAdditionalReclaimSites, installEstateReclaimSites, installReclaimSites } from './freeganism.js';
 import { fieldGearId } from '../data/fieldMaterials.js';
 import { agilityMarkChance, specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { bossPracticeTip, knownBossMove } from './bosspractice.js';
@@ -967,6 +967,7 @@ export class Game extends GameFields {
     installAdditionalReclaimSites(this, finalApproaches);
     installPotteryDigs(this, finalApproaches);
     installAdditionalDiveSites(this.world, TERRAIN.WATER, finalApproaches);
+    installEstateReclaimSites(this, finalApproaches);
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);
   }

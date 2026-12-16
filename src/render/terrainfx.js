@@ -942,7 +942,7 @@ const SHADOW = {
   wall: [20, 7, 12, 0.34], ruin: [21, 8, 12, 0.34], building: [26, 9.5, 14, 0.36], small: [13, 5, 11, 0.2],
   farm: [21, 6, 14, 0.4],
 };
-const NO_SHADOW = new Set(['fire', 'fishing']);
+const NO_SHADOW = new Set(['fire', 'fishing', 'dive']);
 // Objects that are walls or buildings darken the ground beside them a little.
 const OCCLUDERS = new Set(['wall', 'building']);
 function shadowKind(o) {
@@ -950,7 +950,9 @@ function shadowKind(o) {
   if (NO_SHADOW.has(t)) return null;
   if (t === 'tree' || t === 'rock' || t === 'farm') return t;
   if (t === 'scenery') return foliageKind(o) ?? (SHADOW[o.objId] ? o.objId : 'small');
-  if (t === 'hunt') return 'small';
+  // A low patch or rack shouldn't cast the broad wall shadow of a house.
+  if (t === 'hunt' || t === 'dig' || t === 'orchid') return 'small';
+  if (t === 'forage' || t === 'garden' || t === 'hive' || t === 'reclaim') return 'bush';
   return 'building';
 }
 

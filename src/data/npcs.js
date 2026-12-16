@@ -3,7 +3,7 @@ import { balanceBossEquipment } from './bossEquipment.js';
 import { equipmentTable, gearAtLevel, minimumDropLevel, withWorkshopDrops } from './dropEquipment.js';
 import { combatDropChance, lootTier } from './combatDrops.js';
 import { AWORTHY_CREST, AWORTHY_CREST_REWARDS, HIGH_TIERS } from './aworthyEquipment.js';
-import { CROPS } from './trades.js';
+import { MONSTER_SEED_CROPS } from './trades.js';
 import { resourceLevel, resourceTier } from './resourcelevels.js';
 import { accessoriesFor, ITEMS, PRAYER_GEAR } from './items.js';
 import { BOSS_ABILITIES } from './bossAbilities.js';
@@ -66,8 +66,8 @@ const ARROW_FOR = { obsidian: 'dragon_arrow', orichalcum: 'dragon_arrow', dragon
 
 // The best seed a monster of this level might carry.
 function seedFor(level) {
-  let best = CROPS[0];
-  for (const c of CROPS) if (resourceTier(c[2]) <= level * 0.9) best = c;
+  let best = MONSTER_SEED_CROPS[0];
+  for (const c of MONSTER_SEED_CROPS) if (resourceTier(c[2]) <= level * 0.9) best = c;
   return `${best[0]}_seed`;
 }
 

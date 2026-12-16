@@ -6,7 +6,7 @@
    Exported as an ES module for the live game (ground items raster to <img>).
    ============================================================================ */
 import { babyIcon } from './babyArt.js';
-import { CROPS, POTIONS } from '../data/trades.js';
+import { CROPS, DURIAN_CULTIVARS, POTIONS } from '../data/trades.js';
 import { ArtCache } from './artCache.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
@@ -1331,6 +1331,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const id of ['raw_dorado', 'grilled_dorado', 'raw_bluefin_tuna', 'tuna_sashimi', 'raw_sailfish', 'sambal_sailfish',
     'raw_moonfish', 'moonfish_curry', 'raw_rift_eel', 'rift_eel_claypot', 'raw_dragon_arowana', 'arowana_feast', 'boar_rendang', 'fish_head_curry',
     ...['torch_ginger', 'black_nutmeg', 'golden_durian', 'starbloom', 'moon_orchid', 'eternal_lotus'].flatMap((c) => [c, `${c}_seed`]),
+    ...DURIAN_CULTIVARS.flatMap(([id]) => [id, `${id}_seed`]),
     'anglers_brew', 'trackers_brew', 'prospectors_brew', 'super_might_potion', 'super_haste_potion', 'tigers_focus',
     'garuda_draught', 'naga_elixir', 'phoenix_elixir', 'barbed_hooks', 'feather_lure', 'bamboo_decoy',
     'pangolin_scales', 'colugo_fur', 'tiger_whisker', 'garuda_plume', 'naga_scale', 'phoenix_ember', 'casino_chip',

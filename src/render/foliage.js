@@ -15,6 +15,14 @@ export function foliageKind(o) {
   return type === 'scenery' ? GARDEN_PLANTS[o.objId] || null : null;
 }
 
+// Beds share the breeze, but keep their own ground footprint, hit area
+// and work markers instead of entering the decorative foliage pass.
+export function swayKind(o) {
+  const t = o.def?.type;
+  if (t === 'forage' || t === 'garden' || (t === 'farm' && o.crop)) return o.depleted ? null : 'bush';
+  return foliageKind(o);
+}
+
 // Light on the crown and cool shade underneath give the painted leaves volume.
 // Bake the grade at a few sizes so it bends with the art in one pass without
 // enlarging a small copy for a close-up. Smaller pictures keep their native size.
@@ -55,12 +63,43 @@ function paintCrown(g, img, iw, ih, w, h, crown) {
 }
 
 export function foliageArt(img, drawnPixels = FOLIAGE_BASE_PIXELS, crown = 0) {
+  return litPainting(img, drawnPixels, crown, 0);
+}
+
+// All the other harvests share the trees' sunlight. Bake it in local
+// coordinates, reversing the light on flipped artwork so the sun stays put.
+export function resourceArt(img, flip = false, pixels = FOLIAGE_BASE_PIXELS) {
+  return litPainting(img, pixels, 0, flip ? -1 : 1);
+}
+
+// Light wraps over the actual silhouette, including gaps between leaves,
+// ore facets and shelving. Keep this in the bounded bitmap cache so the
+// world draws one texture per prop, even in dense resource areas.
+function contourLight(g, img, w, h, side) {
+  const mask = document.createElement('canvas');
+  mask.width = w; mask.height = h;
+  const m = mask.getContext('2d');
+  if (!m) return;
+  const step = Math.max(1, Math.min(w, h) * .035);
+  const rim = (offset, col) => {
+    m.globalCompositeOperation = 'copy';
+    m.fillStyle = col;
+    m.fillRect(0, 0, w, h);
+    m.globalCompositeOperation = 'destination-out';
+    m.drawImage(img, side * offset * .7, offset, w, h);
+    g.drawImage(mask, 0, 0);
+  };
+  rim(step, 'rgba(255,237,164,.22)');
+  rim(-step * 1.65, 'rgba(20,36,62,.34)');
+}
+
+function litPainting(img, drawnPixels, crown, side) {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
   const tier = drawnPixels > 384 ? 512 : drawnPixels > 256 ? 384 : drawnPixels > FOLIAGE_BASE_PIXELS ? 256 : FOLIAGE_BASE_PIXELS;
   const longer = Math.max(iw, ih), size = Math.min(tier, longer);
   let variants = lit.get(img);
-  // Only three shared silhouettes per size, never a bitmap per tree.
-  const key = size * 3 + crown;
+  // Three canopy silhouettes and two lighting directions per size.
+  const key = size * 5 + (side ? (side > 0 ? 3 : 4) : crown);
   const hit = variants?.get(key);
   if (hit) {
     recent.get(hit);
@@ -87,7 +126,7 @@ export function foliageArt(img, drawnPixels = FOLIAGE_BASE_PIXELS, crown = 0) {
         g.fillStyle = leaves;
         g.fillRect(0, 0, w, h);
       }
-      const light = g.createLinearGradient(0, 0, w * 0.46, h);
+      const light = g.createLinearGradient(side < 0 ? w : 0, 0, w * (side < 0 ? .54 : .46), h);
       light.addColorStop(0, 'rgba(255,233,155,0.31)');
       light.addColorStop(0.29, 'rgba(253,243,184,0.09)');
       light.addColorStop(0.46, 'rgba(234,236,199,0)');
@@ -95,6 +134,7 @@ export function foliageArt(img, drawnPixels = FOLIAGE_BASE_PIXELS, crown = 0) {
       light.addColorStop(1, 'rgba(30,52,71,0.26)');
       g.fillStyle = light;
       g.fillRect(0, 0, w, h);
+      if (side) contourLight(g, img, w, h, side);
       return c;
     } catch { return null; }
   });
@@ -115,13 +155,13 @@ export function foliageOffset(lean, height, fraction) {
  * The bottom remains anchored. The upper bands can fade when a player is behind.
  * Below the waterline, the water shows through the submerged part of the roots.
  */
-export function drawFoliage(ctx, img, x, y, w, h, lean, upperAlpha, depth = 0, sprites = null) {
+export function drawFoliage(ctx, img, x, y, w, h, lean, upperAlpha, depth = 0, sprites = null, rootFraction = .77) {
   if (!lean && upperAlpha >= 1 && !depth) {
     if (!sprites?.draw(img, x, y, w, h)) ctx.drawImage(img, x, y, w, h);
     return;
   }
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-  const root = Math.round(ih * 0.77);
+  const root = Math.round(ih * rootFraction);
   const waterline = depth ? Math.round(ih * (1 - depth)) : ih;
   const stops = lean ? [Math.round(root * 0.48), root] : upperAlpha < 1 ? [root] : [];
   if (depth) stops.push(waterline);

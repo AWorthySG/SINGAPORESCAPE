@@ -2,6 +2,7 @@
 // picture has a transparent margin. These sizes describe the stone, in world
 // pixels, and its contact row relative to the tile centre.
 import { TILE } from '../config.js';
+import { resourceArt } from './foliage.js';
 
 const PROFILES = {
   copper_rock: [31, 27, 11, '#706c5c'], tin_rock: [29, 22, 10, '#737871'],
@@ -107,7 +108,7 @@ const frames = new WeakMap();
 
 function frameFor(img) {
   if (frames.has(img)) return frames.get(img);
-  const width = img.naturalWidth, height = img.naturalHeight;
+  const width = img.naturalWidth || img.width, height = img.naturalHeight || img.height;
   let frame = { x: 0, y: 0, width, height };
   if (typeof document !== 'undefined') try {
     const cv = document.createElement('canvas');
@@ -183,8 +184,14 @@ export function drawMiningRock(ctx, obj, img, cx, cy, reduced = false, rock = ro
     const w = rock.width, h = rock.height;
     if (spent) {
       if (!sprites?.draw(spent, -w / 2, -h, w, h)) ctx.drawImage(spent, -w / 2, -h, w, h);
-    } else if (!sprites?.crop(img, frame.x, frame.y, frame.width, frame.height, -w / 2, -h, w, h)) {
-      ctx.drawImage(img, frame.x, frame.y, frame.width, frame.height, -w / 2, -h, w, h);
+    } else {
+      const lit = resourceArt(img, !!(rock.seed >>> 31));
+      // Preserve the original vein's opaque bounds even if the cached
+      // light pass used a smaller texture.
+      const sx = (lit.naturalWidth || lit.width) / (img.naturalWidth || img.width);
+      const sy = (lit.naturalHeight || lit.height) / (img.naturalHeight || img.height);
+      const x = frame.x * sx, y = frame.y * sy, fw = frame.width * sx, fh = frame.height * sy;
+      if (!sprites?.crop(lit, x, y, fw, fh, -w / 2, -h, w, h)) ctx.drawImage(lit, x, y, fw, fh, -w / 2, -h, w, h);
     }
   } else {
     sprites?.flush();

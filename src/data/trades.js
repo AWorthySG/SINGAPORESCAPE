@@ -13,9 +13,26 @@ import { alignResourceXp, resourceGrowth, resourceTier, spaceResources, spaceWor
 
 // Crops: [id, name, Farming level, grow ticks (600ms each), plant xp, harvest xp per crop
 //         (both before FARM_XP_MULT and CROP_XP_TUNE below),
-//         [min, max] yield, heal if edible, value, colour]. The seed is `${id}_seed`.
+//         [min, max] yield, heal if edible, value, colour, tasting note?]. The seed is `${id}_seed`.
+// Named durians are nursery stock. Keep ordinary seed drops on the original
+// crop ladder so a new variety cannot crowd out a monster's former seed.
+export const DURIAN_CULTIVARS = [
+  ['d13_durian', 'D13 durian', 85, 283, 93, 74, [3, 5], 24, 150, '#e79548',
+    'Soft orange flesh with a mild, sweet finish.'],
+  ['d24_durian', 'D24 Sultan durian', 90, 294, 111, 86, [2, 5], 27, 180, '#eac672',
+    'Pale yellow flesh with a buttery texture and a bittersweet bite.'],
+  ['red_prawn_durian', 'Red Prawn durian', 125, 341, 186, 149, [2, 5], 34, 640, '#ef8653',
+    'D175, also called Ang Heh. Its sweet, rosy flesh curves like a prawn.'],
+  ['golden_phoenix_durian', 'Golden Phoenix durian', 136, 369, 281, 225, [3, 5], 38, 970, '#eee4ad',
+    'Also called Jin Feng. A small fruit with pale flesh and a sharp, bitter finish.'],
+  ['mao_shan_wang_durian', 'Mao Shan Wang (D197) durian', 144, 386, 333, 266, [3, 5], 40, 1150, '#efbe24',
+    'Also called Musang King. Its husk has a star at the base and its golden flesh tastes bittersweet.'],
+  ['black_thorn_durian', 'Black Thorn durian', 152, 408, 391, 313, [3, 5], 43, 1240, '#d87939',
+    'D200, also called Orh Chee. Look for the dark tip at the base and the deep orange flesh.'],
+];
+
 // chilli, pandan_leaves and lemongrass are the existing cooking herbs.
-export const CROPS = spaceResources([
+export const MONSTER_SEED_CROPS = spaceResources([
   ['chilli', 'Chilli', 1, 50, 8, 6, [3, 6], 0, 8, '#e04a2a'],
   ['kangkong', 'Kangkong', 5, 60, 10, 8, [3, 6], 4, 10, '#4aa04a'],
   ['pandan_leaves', 'Pandan leaves', 8, 70, 12, 9, [3, 6], 0, 7, '#3aa060'],
@@ -34,10 +51,8 @@ export const CROPS = spaceResources([
   ['ginseng', 'Ginseng', 70, 240, 72, 56, [2, 4], 0, 130, '#e0c080'],
   ['mangosteen', 'Mangosteen', 80, 270, 85, 66, [3, 6], 20, 120, '#7a2a5a'],
   ['durian', 'Durian', 95, 320, 105, 82, [2, 4], 30, 220, '#b8a83a'],
-  // Endgame crops, slotted in level order (seedFor in npcs.js
-  // takes the last crop at or under a monster's tier). Every seed is sold at
-  // the farm shop. Each tier earns about 35% more XP a patch an hour than the
-  // best crop you could grow before it (tests/hunt-farm-herb.test.mjs).
+  // Endgame crops in level order. seedFor in npcs.js takes the last crop
+  // at or under a monster's tier.
   ['torch_ginger', 'Torch ginger', 100, 300, 130, 104, [3, 6], 0, 600, '#e8405a'],
   ['lingzhi', 'Lingzhi', 120, 380, 140, 110, [2, 4], 0, 420, '#a0402a'],
   ['black_nutmeg', 'Black nutmeg', 130, 360, 245, 196, [3, 5], 0, 900, '#4a3a3a'],
@@ -50,6 +65,7 @@ export const CROPS = spaceResources([
   ['eternal_lotus', 'Eternal lotus', 300, 600, 3230, 2584, [1, 3], 0, 4000, '#f5c84a'],
   ['dawn_lily', 'Dawn lily', EMPYREAN_LEVEL, 680, 5380, 4304, [1, 3], 0, 6200, '#ffcda8'],
 ], 2);
+export const CROPS = MONSTER_SEED_CROPS.concat(spaceResources(DURIAN_CULTIVARS, 2)).sort((a, b) => a[2] - b[2]);
 // Farming parity (Nov 2026): a farm worked by auto gather earned about a
 // hundredth of what Mining, Woodcutting or Fishing did an hour, so every crop
 // pays FARM_XP_MULT times its listed planting and harvest XP (as GATHER_XP_MULT

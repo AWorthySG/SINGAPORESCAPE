@@ -24,8 +24,9 @@ export function drawDigGround(ctx, cx, cy, selected) {
 export function drawDigSite(ctx, obj, cx, cy, art = null) {
   if (art) {
     const [maxW, maxH, foot] = DIG_SITE_BOX;
-    const scale = Math.min(maxW / art.naturalWidth, maxH / art.naturalHeight);
-    const w = art.naturalWidth * scale, h = art.naturalHeight * scale;
+    const iw = art.naturalWidth || art.width, ih = art.naturalHeight || art.height;
+    const scale = Math.min(maxW / iw, maxH / ih);
+    const w = iw * scale, h = ih * scale;
     ctx.drawImage(art, cx - w / 2, cy + foot - h, w, h);
     return;
   }
