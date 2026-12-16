@@ -4,7 +4,7 @@ import { TEXTILE_PROJECTS } from './textiles.js';
 import { SAILING_PRACTICE } from './sailing.js';
 
 export const ISLAND_LIFE = [
-  { id: 'sailing', name: 'Sailing', icon: '⛵', color: '#276c80', group: 'other', desc: 'Read wind and tide, practise at the docks and chart new landings.' },
+  { id: 'sailing', name: 'Sailing', icon: '⛵', color: '#276c80', group: 'other', desc: 'Read wind and tide, chart new landings and bring home supplies for kite makers and hawkers.' },
   { id: 'photography', name: 'Photography', icon: '📷', color: '#785366', group: 'other', desc: 'Follow photo walks and collect your own island pictures for the home album.' },
   { id: 'textile_arts', name: 'Textile Arts', icon: '🧵', color: '#94475b', group: 'making', desc: 'Learn wax resist, print dyed scarves and make hangings for your home.' },
   { id: 'music', name: 'Music', icon: '🎵', color: '#846129', group: 'other', desc: 'Follow a tune one note at a time and play for the hawker crowd.' },
@@ -26,17 +26,32 @@ export const LANDINGS = {
   marina: { x: 193, y: 150, name: 'Marina Bay landing' },
   sentosa: { x: 56, y: 94, name: 'Sentosa landing' },
 };
+export const SAILING_ITEMS = {
+  drift_bamboo: { name: 'Drift bamboo', icon: '🎋', value: 8, stackable: true, tags: ['sailing'],
+    examine: 'A hollow cane picked up in the channel between Changi and Pulau Ubin. Split it into springy ribs for a wau kite.' },
+  sea_salt_flakes: { name: 'Sea salt flakes', icon: '🧂', value: 12, stackable: true, tags: ['sailing', 'ingredient'],
+    examine: 'Thin crystals from the sunlit shallows of Changi shell cove. A pinch brings out the flavour of a hawker dish.' },
+  sailcloth_offcut: { name: 'Sailcloth offcut', icon: '🧵', value: 18, stackable: true, tags: ['sailing'],
+    examine: 'A strip of canvas from the sail loft on the Changi–Marina Bay route. Light and tough enough for a wau kite.' },
+  straits_spice: { name: 'Straits spice', icon: '🌶️', value: 26, stackable: true, tags: ['sailing', 'ingredient'],
+    examine: 'A fragrant spice blend from the trading boats between Marina Bay and Sentosa. Steep it in tea or season a pot of biryani.' },
+};
 export const VOYAGES = spaceResources([
-  { id: 'ubin', from: 'changi', to: 'ubin', level: 1, course: [0, 1, 0], xp: 18, freight: 70 },
-  { id: 'changi', from: 'ubin', to: 'changi', level: 1, course: [1, 0, 1], xp: 18, freight: 70 },
-  { id: 'cove', from: 'changi', to: 'cove', level: 3, course: [1, 1, 0, 1], xp: 32 },
-  { id: 'cove_return', from: 'cove', to: 'changi', level: 3, course: [0, 1, 0, 0], xp: 32 },
-  { id: 'marina', from: 'changi', to: 'marina', requires: 'ubin', level: 8, course: [0, 1, 1, 0, 1], xp: 65, freight: 145 },
-  { id: 'marina_return', from: 'marina', to: 'changi', level: 8, course: [1, 0, 0, 1, 0], xp: 65, freight: 145 },
-  { id: 'sentosa', from: 'marina', to: 'sentosa', requires: 'marina', level: 15, course: [1, 1, 0, 1, 0, 0], xp: 105, freight: 250 },
-  { id: 'sentosa_return', from: 'sentosa', to: 'marina', level: 15, course: [0, 1, 0, 0, 1, 1], xp: 105, freight: 250 },
+  { id: 'ubin', from: 'changi', to: 'ubin', level: 1, course: [0, 1, 0], xp: 18, freight: 70, find: 'drift_bamboo' },
+  { id: 'changi', from: 'ubin', to: 'changi', level: 1, course: [1, 0, 1], xp: 18, freight: 70, find: 'drift_bamboo' },
+  { id: 'cove', from: 'changi', to: 'cove', requires: 'ubin', level: 3, course: [1, 1, 0, 1], xp: 32, find: 'sea_salt_flakes' },
+  { id: 'cove_return', from: 'cove', to: 'changi', level: 3, course: [0, 1, 0, 0], xp: 32, find: 'sea_salt_flakes' },
+  { id: 'marina', from: 'changi', to: 'marina', requires: 'ubin', level: 8, course: [0, 1, 1, 0, 1], xp: 65, freight: 145, find: 'sailcloth_offcut' },
+  { id: 'marina_return', from: 'marina', to: 'changi', level: 8, course: [1, 0, 0, 1, 0], xp: 65, freight: 145, find: 'sailcloth_offcut' },
+  { id: 'sentosa', from: 'marina', to: 'sentosa', requires: 'marina', level: 15, course: [1, 1, 0, 1, 0, 0], xp: 105, freight: 250, find: 'straits_spice' },
+  { id: 'sentosa_return', from: 'sentosa', to: 'marina', level: 15, course: [0, 1, 0, 0, 1, 1], xp: 105, freight: 250, find: 'straits_spice' },
 ]);
 alignResourceXp([...VOYAGES, ...SAILING_PRACTICE]);
+export const repeatVoyageXp = voyage => Math.max(3, Math.round(voyage.xp / 4));
+export const SAILING_FINDS = Object.keys(SAILING_ITEMS).map(id => {
+  const voyages = VOYAGES.filter(v => v.find === id);
+  return { id, level: voyages[0].level, xp: repeatVoyageXp(voyages[0]), voyages };
+});
 export const PHOTO_ASSIGNMENTS = spaceResources([
   { id: 'dome', name: 'Golden dome at dusk', detail: 'Stand at the hall’s south entrance at dusk (17:00–20:00 on the island clock).', x: 62, y: 82, range: 4, dusk: true, level: 1, xp: 32, art: 'island-dome', subject: 'golden_dome_hall' },
   { id: 'market', name: 'Market colours', detail: 'Frame a postcard near the Kampong Glam food stall.', x: 64, y: 62, range: 5, level: 1, xp: 24, art: 'island-market' },

@@ -29,6 +29,8 @@ import { signaturePassiveFor } from './signaturePassives.js';
 import { EMPYREAN_LEVEL, EMPYREAN_TINT, TOOL_KINDS, TOOL_TIERS, toolId, toolBonusText } from './tooltiers.js';
 import { diveItems, PEARL_JEWELLERY } from './diving.js';
 import { digItems } from './archaeology.js';
+import { RECLAIM_ITEMS } from './freeganism.js';
+import { SAILING_ITEMS } from './islandlife.js';
 import { orchidItems } from './orchids.js';
 import { enchantItems } from './enchanting.js';
 import { beeItems } from './beekeeping.js';
@@ -1583,6 +1585,7 @@ for (const [id, name, slot, lvl, P, extra, value, examine] of ENDGAME_JEWELLERY)
 // same ladder as the gem pieces of its band. Crafted only, never dropped, so it
 // stays out of ACCESSORY_STYLE and the loot tables.
 Object.assign(RAW, diveItems());
+Object.assign(RAW, RECLAIM_ITEMS, SAILING_ITEMS);
 for (const [id, name, slot, P, value, , , , art, tint, examine] of PEARL_JEWELLERY) {
   RAW[id] = { name, icon: slot === 'ring' ? '💍' : '📿', value, examine, artFrom: [art, tint],
     equip: { slot, req: {}, style: 'magic', bonuses: accessoryStats('magic', P) } };

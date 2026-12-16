@@ -1,6 +1,7 @@
 // Materials and recipes shared by the island's foragers and workshops.
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { alignResourceXp, spaceResources } from './resourcelevels.js';
+import { tradeRewards } from './tradeRewards.js';
 import { CHRISTMAS_GOODS, CHRISTMAS_RECIPES } from './christmas.js';
 import { LANTERN_GOODS, LANTERN_PATCHES, LANTERN_RECIPES } from './lanternMarket.js';
 import { MONSOON_ITEMS, MONSOON_PATCHES, MONSOON_RECIPES } from './monsoonTrades.js';
@@ -237,6 +238,51 @@ const kueh = [
   { result: 'sunrise_salat', level: EMPYREAN_LEVEL, xp: 19400, qty: 4, inputs: [['sunrise_rice', 2], ['garden_pandan', 2], ['egg', 1], ['coconut', 1], ['dawn_lily', 1]] },
 ];
 
+// Each vessel serves one blend. Keep the two unlocks together and use the
+// same batch rewards as the other island workshops before level spacing.
+const teaServiceItems = {};
+function addTeaService(tier, vessel, blend) {
+  const { xp, value, heal, healPct, batch } = tradeRewards(tier);
+  pottery.push({ result: vessel.id, level: tier, xp: Math.round(xp * .88), qty: batch, inputs: vessel.inputs });
+  tea.push({ result: blend.id, level: tier, xp: xp * 2, qty: batch, inputs: [...blend.inputs, [vessel.id, 1]] });
+  teaServiceItems[vessel.id] = {
+    name: vessel.name, icon: vessel.icon, value: Math.round(value * 1.26), stackable: true, tags: ['ingredient'],
+    examine: `${vessel.note} Take it to a tea counter for ${blend.name.toLowerCase()}.`,
+  };
+  teaServiceItems[blend.id] = {
+    ...serving(blend.name, Math.round(value * 1.8), heal, healPct, blend.note), drink: true, icon: '🍵',
+  };
+}
+
+addTeaService(12, {
+  id: 'lotus_cup', name: 'Lotus cup', icon: '🍵', inputs: [['clay', 2], ['paper_reed', 1]],
+  note: 'Reed marks fan out into pink petals along a pale green rim.',
+}, {
+  id: 'pomelo_tea', name: 'Honey pomelo tea', inputs: [['surplus_pomelo', 1], ['wildflower_honey', 1], ['tea_leaves', 1]],
+  note: 'Pink pomelo segments break into little beads in the warm honey tea.',
+});
+addTeaService(42, {
+  id: 'straw_glaze_bowl', name: 'Straw-glazed bowl', icon: '🥣', inputs: [['river_clay', 2], ['rice_straw', 1], ['glaze_ash', 1]],
+  note: 'Rice straw leaves gold streaks in the speckled ash glaze.',
+}, {
+  id: 'barley_tea', name: 'Pandan barley tea', inputs: [['roasted_barley', 2], ['garden_pandan', 1], ['reed_paper', 1]],
+  note: 'A fresh knot of pandan scents the amber brew. Toasted barley gives it a nutty finish.',
+});
+addTeaService(88, {
+  id: 'abalone_gaiwan', name: 'Abalone gaiwan', icon: '🍵', inputs: [['kaolin', 2], ['abalone_shell', 1], ['indigo_shard', 1]],
+  note: 'A pearly shell knob tops an indigo-banded porcelain bowl.',
+}, {
+  id: 'straits_chai', name: 'Straits chai', inputs: [['tea_leaves', 2], ['straits_spice', 1], ['condensed_milk', 1], ['nipah_paper', 1]],
+  note: 'A pinch of spice from the sailing route settles on the copper-coloured milk tea.',
+});
+addTeaService(185, {
+  id: 'sapphire_teapot', name: 'Sapphire teapot', icon: '🫖', inputs: [['celadon_clay', 2], ['sea_sapphire', 1], ['kiln_sherd', 1]],
+  note: 'Tiny pieces of old kiln ware form a pale mosaic against the sapphire glaze.',
+}, {
+  id: 'sapphire_oolong', name: 'Sapphire oolong', inputs: [['tea_leaves', 2], ['moon_jasmine', 2], ['silverreed_paper', 1]],
+  note: 'A deep blue teapot pours clear golden oolong fragrant with moon jasmine.',
+});
+
 export const TRADE_RECIPES = { pottery, tea_blending: tea, papermaking: paper, kopi_brewing: kopi, kueh_making: kueh };
 for (const [skill, recipes] of Object.entries(TRADE_RECIPES)) {
   // Market and Monsoon rows already use the final life skill level shared with the
@@ -252,6 +298,7 @@ function serving(name, value, heal, healPct, examine) {
   return { name, value, heal, ...(healPct ? { healPct } : {}), stackable: true, examine };
 }
 export const KOPITIAM_ITEMS = {
+  ...teaServiceItems,
   ...MONSOON_ITEMS,
   ...LANTERN_GOODS,
   ...CHRISTMAS_GOODS,

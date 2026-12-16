@@ -1,4 +1,4 @@
-import { DIG_SITES, DIG_SITE_SIZE } from '../data/archaeology.js';
+import { DIG_SITES, DIG_SITE_SIZE, POTTERY_DIG_IDS } from '../data/archaeology.js';
 import { gatheringFits, keepsLane, reachableFrom, spawnDanger } from '../data/gatheringLayout.js';
 import { OBJECTS } from '../data/objects.js';
 import { TERRAIN } from '../data/world.js';
@@ -18,12 +18,13 @@ const SITES = [
   { id: 'tiger_barb_spot', region: 'Pulau Ubin', rect: [165, 60, 193, 83], anchor: [178, 72],
     extraBank: { region: 'Kranji Farmlands', rect: [486, 95, 529, 120], anchor: [510, 105] } },
   { id: 'sand_whiting_spot', region: 'Sentosa Beach', rect: [2, 85, 93, 102], anchor: [64, 97] },
-  ...DIG_SITES.filter((s) => s.supplemental),
+  ...DIG_SITES.filter((s) => s.supplemental && !POTTERY_DIG_IDS.has(s.id)),
   { id: 'ubin_grunter_run', region: 'Pulau Ubin', rect: [194, 76, 215, 92], anchor: [204, 84] },
   { id: 'changi_squid_run', region: 'Changi Coast', rect: [232, 4, 296, 96], anchor: [283, 69] },
 ];
+const POTTERY_DIGS = DIG_SITES.filter((s) => POTTERY_DIG_IDS.has(s.id));
 /** The training sites' node kinds (wildtrees.js keeps its trees two tiles off them, as these keep off other skills' nodes). */
-export const TRAINING_SITE_IDS = new Set(SITES.map((site) => site.id));
+export const TRAINING_SITE_IDS = new Set([...SITES, ...POTTERY_DIGS].map((site) => site.id));
 
 function forEachTile([x0, y0, x1, y1], fn) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) fn(x, y);
@@ -66,28 +67,51 @@ function floodFills(world, kept = null) {
  *  as they were when this step began, so it finds what a full search would. */
 function lateFloodFills(world) {
   const kept = { baseBlocked: world.baseBlocked.slice(), npcSpawns: world.npcSpawns.map((s) => ({ ...s })) };
+  return finalWorksiteApproaches(world, kept);
+}
+
+// New sites on the finished map share one search. A prepared island
+// that can replay every placement never has to calculate these routes.
+export function finalWorksiteApproaches(world, kept = null) {
   let fills = null;
   const get = () => (fills ||= floodFills(world, kept));
-  return { get reach() { return get().reach; }, get safeReach() { return get().safeReach; }, get danger() { return get().danger; } };
+  return {
+    get origins() { return get().origins; },
+    get walk() { return get().walk; },
+    get reach() { return get().reach; },
+    get safeReach() { return get().safeReach; },
+    get danger() { return get().danger; },
+  };
 }
 
 export function installTrainingSites(game) {
+  return installSites(game, SITES, placementStep(game.world, 'trainingSites'));
+}
+
+// Add the pottery digs to free, safely reachable ground after the seeded
+// forest and all earlier sites. Never move an existing fish or patrol here.
+export function installPotteryDigs(game, approaches = finalWorksiteApproaches(game.world)) {
+  installSites(game, POTTERY_DIGS, placementStep(game.world, 'potteryDigs'), approaches);
+}
+
+function installSites(game, sites, plan, finalApproaches = null) {
   const { world, npcs } = game;
   const { width, mapHeight, cliffEdges } = world;
   const tile = (x, y) => world.idx(x, y);
   // A prepared island replays the moves and nodes below (bakedPlacements.js).
   // The steps that read this one's flood fills are replayed with it, so none is made.
-  const plan = placementStep(world, 'trainingSites');
   if (plan.replaying) {
-    const fills = lateFloodFills(world);
-    for (const [k, to] of plan.pick() || []) world.moveGatheringNode(world.objects[k], to % width, Math.floor(to / width));
-    for (let n = 0; n < SITES.length; n++) {
+    const fills = finalApproaches || lateFloodFills(world);
+    if (!finalApproaches) {
+      for (const [k, to] of plan.pick() || []) world.moveGatheringNode(world.objects[k], to % width, Math.floor(to / width));
+    }
+    for (let n = 0; n < sites.length; n++) {
       for (const [id, to] of plan.pick() || []) world.addObject(id, to % width, Math.floor(to / width), { wasWalkable: OBJECTS[id].blocking });
     }
-    moveEncountersOff(game, null, null, plan);
+    if (!finalApproaches) moveEncountersOff(game, null, null, plan);
     return fills;
   }
-  const { origins, walk, reach, danger, safeReach } = floodFills(world);
+  const { origins, walk, reach, danger, safeReach } = finalApproaches || floodFills(world);
   const safeSide = (x, y) => SIDES.some(([dx, dy]) => world.inBounds(x + dx, y + dy) && safeReach[tile(x + dx, y + dy)]);
   // (The viewpoints' painted accents too: a node on one would hide it.)
   const reserved = new Set([...origins, ...npcs.map((n) => ({ x: n.spawnX, y: n.spawnY })), ...districtSceneryTiles(world)]
@@ -126,7 +150,7 @@ export function installTrainingSites(game) {
 
   // Fish that have lost every dry approach go to the nearest usable bank in
   // the same region. Keep their original object and its work bookmark.
-  plan.pick(() => {
+  if (!finalApproaches) plan.pick(() => {
     const moved = [];
     for (const obj of world.objects.filter((o) => o.def.type === 'fishing')) {
       if (world.terrainAt(obj.x, obj.y) === TERRAIN.WATER && stand(obj.x, obj.y, false)) continue;
@@ -170,7 +194,7 @@ export function installTrainingSites(game) {
   };
   const unsafe = [];
   let placed;
-  for (const site of SITES) {
+  for (const site of sites) {
     // Safe ground first, in the site's own area and then its extra bank (out
     // of every monster's reach, with a step of safe ground beside it); only
     // then, short of that, the nearest ground a monster can reach.
@@ -178,13 +202,13 @@ export function installTrainingSites(game) {
       placed = [];
       let remaining = DIG_SITE_SIZE;
       const areas = [site, site.extraBank].filter(Boolean);
-      for (const safeOnly of [true, false]) {
+      for (const safeOnly of finalApproaches ? [true] : [true, false]) {
         for (const area of areas) if (remaining) remaining = placeAt(site.id, area, remaining, safeOnly);
       }
       return placed;
     });
   }
-  moveEncountersOff(game, unsafe, safeReach, plan);
+  if (!finalApproaches) moveEncountersOff(game, unsafe, safeReach, plan);
   // Reuse the connected land and protected route IDs for the final spacing pass.
   return { reach, safeReach, danger };
 }

@@ -501,7 +501,9 @@ export class DepthView {
     const art = creatureCastArt(npcId, def, this._actorArt);
     if (!art) return false;
     const floats = creatureFloats(def.sprite, def.family);
-    return this._castActor(g, art, x, y, scale, face, sv, opacity * (floats ? 0.6 : 1), floats ? 4 * scale : 0, def.boss ? 96 : 64, pose);
+    const bodyScale = scale * (art.bodyFit?.[0] || 1);
+    const lift = ((floats ? 4 : 0) - (art.bodyFit?.[1] || 0)) * scale;
+    return this._castActor(g, art, x, y, bodyScale, face, sv, opacity * (floats ? 0.6 : 1), lift, def.boss ? 96 : 64, pose);
   }
 
   castHeroShadow(g, opts, x, y, face, sv, opacity = 1, lift = 0, pose = null) {

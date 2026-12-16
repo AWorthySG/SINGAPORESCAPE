@@ -14,6 +14,7 @@
 // the town pond south of Kampong Glam keeps its anchovy shoal and trout pool.)
 
 import { getObject, legacyWaterId } from './objects.js';
+import { DIVE_SPOTS } from './diving.js';
 import { placementStep } from '../game/bakedPlacements.js';
 
 // The old mixed spots, which world.js places and this file shares out.
@@ -206,12 +207,16 @@ const BANKS = {
   celestial_tarns: [410, 300, 17],
 };
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-function findBank(world, id, water, { reach, safeReach, danger }) {
+function findBank(world, id, water, { reach, safeReach, danger }, reefRegion = null) {
   const [ax, ay, radius] = BANKS[id];
   const centre = world.authoredTile({ x: ax, y: ay });
+  // Reefs arrive after the old fisheries and all land sites. Look along
+  // their entire coast, keeping the original bank search for fishing.
+  const bounds = reefRegion && world.zones.find(z => z.name === reefRegion);
+  const { x0, y0, x1, y1 } = bounds || { x0: centre.x - radius, y0: centre.y - radius,
+    x1: centre.x + radius, y1: centre.y + radius };
   let best = null, bestScore = Infinity;
-  for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
-    const x = centre.x + dx, y = centre.y + dy;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     if (!world.inBounds(x, y) || world.terrainAt(x, y) !== water || !world.isBlocked(x, y)
       || world.objectAt(x, y) || world.gatheringNodeAtOrigin(x, y) || fishingWaterAt(world, x, y) !== id) continue;
     const land = SIDES.map(([a, b]) => [x + a, y + b])
@@ -220,7 +225,7 @@ function findBank(world, id, water, { reach, safeReach, danger }) {
     const safe = !danger[world.idx(x, y)] && land.some(([u, v]) => safeReach[world.idx(u, v)]);
     const crowded = world.objectsIn(x - 2, y - 2, x + 2, y + 2).some((o) =>
       o.def.skill && (o.def.type !== 'fishing' || Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) < 2));
-    const score = Math.abs(dx) + Math.abs(dy) + (crowded ? 90 : 0) + (safe ? 0 : 200)
+    const score = Math.abs(x - centre.x) + Math.abs(y - centre.y) + (crowded ? 90 : 0) + (safe ? 0 : reefRegion ? 1000 : 200)
       + (world.zoneAt(x, y)?.wilderness ? 500 : 0);
     if (score < bestScore) { best = { x, y }; bestScore = score; }
   }
@@ -258,4 +263,15 @@ export function assignFishingWaters(world, water, approaches) {
     if (replacement) redirects.set(spot, replacement);
   }
   world.mergeGatheringNodes(redirects);
+}
+
+// One permanent dive marker per coastal reef, like the compacted legacy
+// reefs. Reserve only unused water, leaving old work targets in place.
+export function installAdditionalDiveSites(world, water, approaches) {
+  const step = placementStep(world, 'coastalReefs');
+  for (const site of DIVE_SPOTS) {
+    if (!site.bank) continue;
+    const bank = step.pick(() => findBank(world, site.bank, water, approaches, site.region));
+    if (bank) world.addObject(site.id, bank.x, bank.y);
+  }
 }

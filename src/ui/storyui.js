@@ -31,7 +31,7 @@ export function speakerArt(who) {
   if (town) return town;
   const def = NPCS[who];
   const p = def && portraitFor(who, def);
-  return p ? { src: p.src, filter: '', pos: p.pos } : null;
+  return p ? { src: p.src, filter: p.tint || '', pos: p.pos, size: p.size } : null;
 }
 
 const rewardText = (r) => [`${r.coins.toLocaleString('en-SG')} coins`, `${r.xp.combat.toLocaleString('en-SG')} class XP`,
@@ -271,13 +271,19 @@ export function installStoryUI(ui) {
       caption.textContent = line.text;
       copy.scrollTop = 0;
       const art = speakerArt(line.who);
-      const key = art ? `${art.src}|${art.filter}|${art.pos}` : '';
+      const key = art ? `${art.src}|${art.filter}|${art.pos}|${art.size}` : '';
       portrait.classList.toggle('none', !art);
       if (art && key !== artKey) {
         artKey = key;
         img.src = art.src;
         img.style.filter = art.filter || '';
         img.style.objectPosition = art.pos || '50% 20%';
+        // Match the measured square crop while keeping the image proportional.
+        // With contain, the longer dimension fills the box before zooming.
+        const zoom = art.size && Math.max(...art.size.split(' ').map(parseFloat)) / 100;
+        img.style.objectFit = zoom ? 'contain' : '';
+        img.style.transformOrigin = art.pos || '';
+        img.style.transform = zoom ? `scale(${zoom})` : '';
         cutoutPortrait(art.src, (src) => { if (artKey === key && img.getAttribute('src') !== src) img.src = src; });
         if (!still) swapIn(portrait, game);
       }

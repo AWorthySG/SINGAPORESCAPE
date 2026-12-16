@@ -1,5 +1,5 @@
 import { islandSpecialtyRate } from './lifespecialties.js';
-import { ISLAND_BY_ID, ISLAND_LIFE, LANDINGS, LOOMS, PATTERNS, PHOTO_ASSIGNMENTS, STAGES, TUNES, VOYAGES } from '../data/islandlife.js';
+import { ISLAND_BY_ID, ISLAND_LIFE, LANDINGS, LOOMS, PATTERNS, PHOTO_ASSIGNMENTS, repeatVoyageXp, STAGES, TUNES, VOYAGES } from '../data/islandlife.js';
 import { TICK_MS } from '../config.js';
 import { getItem } from '../data/items.js';
 import { DIRECT_PASSAGE_CERTIFICATE, SAILING_PRACTICE } from '../data/sailing.js';
@@ -157,8 +157,7 @@ export function islandReady(game) {
 export function voyageRequirementsMet(game, voyage) {
   return atIslandSite(game, LANDINGS[voyage.from])
     && game.skills.level('sailing') >= voyage.level
-    && (!voyage.requires || islandBook(game).voyages.includes(voyage.requires))
-    && (voyage.to !== 'cove' || islandBook(game).voyages.includes('ubin'));
+    && (!voyage.requires || islandBook(game).voyages.includes(voyage.requires));
 }
 
 export function voyageAvailable(game, voyage) {
@@ -192,13 +191,17 @@ export function finishVoyage(game, id, choices, { freight = false } = {}) {
   if (!landBoat(game, voyage.to)) return false;
   const book = islandBook(game), first = !book.voyages.includes(id);
   if (first) book.voyages.push(id);
+  // Only a piloted crossing earns a haul. Direct passage shares landBoat.
+  game.inventory.add(voyage.find, 1);
+  game.lifePlay?.product('sailing', voyage.find, 1);
+  const haul = `+1 ${getItem(voyage.find).name}`;
   if (freight) {
     claimIslandActivity(game, 'freight:' + id);
     const coins = islandPayout(game, 'sailing', voyage.freight);
     pay(game, coins);
-    finish(game, 'sailing', voyage.xp, `Freight delivered. You earn ${coins} coins.`);
-  } else if (first) finish(game, 'sailing', voyage.xp, 'New route charted.');
-  else finish(game, 'sailing', Math.max(3, Math.round(voyage.xp / 4)), 'Passage logged.', islandPaceShare(game, sailingPaceMs(voyage.course.length)));
+    finish(game, 'sailing', voyage.xp, `Freight delivered. You earn ${coins} coins. ${haul}`);
+  } else if (first) finish(game, 'sailing', voyage.xp, `New route charted. ${haul}`);
+  else finish(game, 'sailing', repeatVoyageXp(voyage), `Passage logged. ${haul}`, islandPaceShare(game, sailingPaceMs(voyage.course.length)));
   return true;
 }
 

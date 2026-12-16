@@ -1,5 +1,5 @@
 import { formatNumber } from '../core/utils.js';
-import { islandPhotoArt, ISLAND_BY_ID, LANDINGS, LOOMS, PATTERNS, PHOTO_ASSIGNMENTS, VOYAGES } from '../data/islandlife.js';
+import { islandPhotoArt, ISLAND_BY_ID, LANDINGS, LOOMS, PATTERNS, PHOTO_ASSIGNMENTS, repeatVoyageXp, VOYAGES } from '../data/islandlife.js';
 import { PHOTO_WALKS } from '../data/photowalks.js';
 import { activePhotoWalk, cancelPhotoWalk, photographyBook, photoThumbnail, startPhotoWalk } from '../game/photowalk.js';
 import { getItem } from '../data/items.js';
@@ -89,18 +89,22 @@ export function openIslandSkill(ui, skill, { back } = {}) {
     if (skill === 'sailing') {
       const here = Object.entries(LANDINGS).find(([, place]) => atIslandSite(game, place));
       const voyages = [...VOYAGES].sort((a, b) => Number(b.from === here?.[0]) - Number(a.from === here?.[0]));
-      return `<h3>${here ? LANDINGS[here[0]].name : 'Sailing landings'}</h3>` + voyages.map((v) => {
+      return `<h3>${here ? LANDINGS[here[0]].name : 'Sailing landings'}</h3>
+        <p>Choose <b>Set sail</b> or <b>Carry freight</b> and steer past every marker. Each crossing earns one item, including the return trip. Direct passage, dock practice and Auto skip the haul.</p>`
+        + voyages.map((v) => {
         const known = book.voyages.includes(v.id), claimed = islandClaimed(game, 'freight:' + v.id);
-        const prereq = VOYAGES.find((r) => r.id === (v.requires || (v.to === 'cove' ? 'ubin' : '')));
+        const prereq = VOYAGES.find((r) => r.id === v.requires);
         const hint = known ? 'Charted' : prereq && !book.voyages.includes(prereq.id)
           ? 'Chart ' + LANDINGS[prereq.to].name + ' first' : 'Uncharted';
-        const freight = v.freight && known ? ` · ${claimed ? 'Freight delivered today' : islandPayout(game, skill, v.freight) + ' coins for freight'}` : '';
+        const freight = v.freight && known ? (claimed ? ' · Freight delivered today'
+          : ` · Freight earns ${islandPayout(game, skill, v.freight)} coins and ${xpText(islandRunXp(game, skill, v.xp))} XP`) : '';
         const disabled = !voyageRequirementsMet(game, v);
         const actions = atIslandSite(game, LANDINGS[v.from])
           ? button('Set sail', 'voyage:' + v.id, disabled) + (v.freight && known ? button('Carry freight', 'freight:' + v.id, disabled || claimed) : '')
             + (directPassageUnlocked(game, v) ? button('Direct passage', 'direct-passage:' + v.id, disabled) : '')
           : go(LANDINGS[v.from]);
-        return row(LANDINGS[v.from].name + ' → ' + LANDINGS[v.to].name, `Level ${v.level} · ${hint}${freight}`, actions);
+        const reward = rewardCard(v.find, skill, known ? repeatVoyageXp(v) : v.xp, known ? 'per repeat at full pace' : 'on first crossing');
+        return row(LANDINGS[v.from].name + ' → ' + LANDINGS[v.to].name, `Level ${formatNumber(v.level)} · ${hint}${freight}${reward}`, actions);
       }).join('')
         + '<h3>Pilotage</h3><p>Read the water and practise from the landing. Rates include the clean passage bonus. First clears earn extra XP.</p>'
         + [...SAILING_PRACTICE].sort((a, b) => a.level - b.level).map((entry) => {

@@ -2,7 +2,7 @@ import { PARADE_LIGHTS, PARADE_PAGE, PARADE_TITLE, PARADE_BY_NPC, PARADE_ROUTE }
 import { getItem } from '../data/items.js';
 import { regionalMonster } from '../game/regionalLevels.js';
 import { tradeParadeLight } from '../game/parade.js';
-import { itemIconSVG, lazyIcon } from '../render/icons.js';
+import { itemIconSVG, lazyIcon, playIconHTML } from '../render/icons.js';
 import { portraitFor } from '../render/sprites.js';
 
 const lit = (game, hunt) => !!game?.collection?.has(PARADE_PAGE, { id: hunt.light });
@@ -11,7 +11,8 @@ const level = (game, hunt) => regionalMonster(game, hunt.id, hunt.zone).level.to
 
 function portrait(game, hunt, size) {
   const art = portraitFor(hunt.id, regionalMonster(game, hunt.id, hunt.zone));
-  return `<img src="${art.src}" loading="lazy" alt="" width="${size}" height="${size}">`;
+  if (!art) return playIconHTML('ui-monster-journal', size);
+  return `<img src="${art.src}" loading="lazy" decoding="async" alt="" width="${size}" height="${size}" style="aspect-ratio:1;object-fit:contain${art.tint ? `;filter:${art.tint}` : ''}">`;
 }
 
 // The branch lengths are 1..7. The late-game dragon sits at the summit,

@@ -25,7 +25,7 @@ import { CRAFT } from '../data/crafting.js';
 import { CROPS, CROP_BY_SEED, POTIONS, FLETCH, HUNT, HIDE_CRAFT, cropFor } from '../data/trades.js';
 import { CONSTRUCT } from '../data/construction.js';
 import { HOME_UPGRADES } from './home.js';
-import { ISLAND_LIFE, LANDINGS, PATTERNS, PHOTO_ASSIGNMENTS, TUNES, VOYAGES } from '../data/islandlife.js';
+import { ISLAND_LIFE, LANDINGS, PATTERNS, PHOTO_ASSIGNMENTS, SAILING_FINDS, TUNES, VOYAGES } from '../data/islandlife.js';
 import { PARENTING_MILESTONES } from '../data/parenting.js';
 import { ISLAND_TRADES, TRADE_RECIPES, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { MUSIC_PROJECTS, musicTuneChart } from '../data/islandmusic.js';
@@ -387,7 +387,8 @@ export function allRecipes() {
       note: glyph ? `${glyph.side} · ${glyph.effect}` : '' });
   }
   for (const r of WAU_RECIPES) add({ skill: 'wau', kind: 'kite', output: { id: r.result, qty: r.qty }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: r.tool,
-    note: `flies in wind ${Math.round(KITE_BY_ID[r.result].wind * 100)} and up, ${KITE_FLIGHTS} flights` });
+    note: [`flies in wind ${Math.round(KITE_BY_ID[r.result].wind * 100)} and up, ${KITE_FLIGHTS} flights`,
+      KITE_BY_ID[r.result].perk?.text].filter(Boolean).join(' · ') });
   for (const b of SONGBIRDS) add({ skill: 'songbirds', kind: 'bird', output: null, inputs: [{ id: b.feed, qty: 1 }], level: b.level, xp: b.xp, label: `${b.name} (${b.local})`,
     note: `a fledgling costs ${b.price.toLocaleString('en-GB')} coins · song up to ${b.maxSong} · each reply adds XP (auto training answers ${AUTO_ANSWERS} calls)` });
   for (const r of restoreRecipes()) add({ skill: 'archaeology', kind: 'restore', output: { id: r.result, qty: 1 }, inputs: r.inputs.map(([id, qty]) => ({ id, qty })), level: r.level, xp: r.xp, tool: 'brush' });
@@ -508,7 +509,8 @@ const givesText = (g) => g.filter((x) => !x.rare && x.id !== 'coins').map((x) =>
 const ISLAND_ENTRIES = {
   parenting: PARENTING_MILESTONES,
   sailing: [
-    ...VOYAGES.map((r) => ({ ...r, name: LANDINGS[r.from].name + ' → ' + LANDINGS[r.to].name, detail: 'Read the conditions at each marker.' })),
+    ...VOYAGES.map((r) => ({ ...r, name: LANDINGS[r.from].name + ' → ' + LANDINGS[r.to].name,
+      detail: `Steer through the markers to earn 1 × ${name(r.find)}.` })),
     ...SAILING_PRACTICE.map((p) => ({ ...p, detail: LANDINGS[p.from].name + ' · ' + p.detail })),
   ],
   photography: [...PHOTO_ASSIGNMENTS, ...PHOTO_WALKS.map((walk) => ({ ...walk, detail: `Visit ${walk.stops.length} subjects for repeatable practice XP.` }))],
@@ -876,6 +878,8 @@ export function itemSources(id, game) {
     }
   }
   if (FIELD_BY_ITEM[id]) out.push({ kind: 'fieldFind', from: FIELD_BY_ITEM[id].source });
+  const crossing = SAILING_FINDS.find(f => f.id === id);
+  if (crossing) out.push({ kind: 'voyage', crossing });
   if (ITEMS[id]?.fieldBase) out.push({ kind: 'fieldwork', from: ITEMS[id].fieldBase });
   if (!_recipes) allRecipes();
   for (const r of madeBy.get(id) || []) out.push({ kind: 'recipe', recipe: r });

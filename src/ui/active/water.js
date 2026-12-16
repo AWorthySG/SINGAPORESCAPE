@@ -259,8 +259,7 @@ const centre = lane => 60 + lane * 53;
 
 function sailing(ctx) {
   const known = ctx.game.islandLife?.voyages || [];
-  const route = ctx.pick(VOYAGES.filter(v => v.level <= ctx.level && (!v.requires || known.includes(v.requires))
-    && (v.to !== 'cove' || known.includes('ubin')))) || VOYAGES[0];
+  const route = ctx.pick(VOYAGES.filter(v => v.level <= ctx.level && (!v.requires || known.includes(v.requires)))) || VOYAGES[0];
   const from = LANDINGS[route.from].name.replace(' landing', '');
   const to = LANDINGS[route.to].name.replace(' landing', '');
   const assisted = ctx.mode === 'assisted', legs = assisted ? 3 : 5;

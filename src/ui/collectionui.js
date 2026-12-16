@@ -22,10 +22,11 @@ const pct = (a, b) => (b ? Math.floor((a / b) * 100) : 0);
 /** A pet's picture: its own painted art, its creature's, or a paw when there is none. */
 function petArt(id, size = 40) {
   const P = PET_BY_ID[id];
-  let src = petArtSrc(id);
-  if (!src) try { src = P && portraitFor(P.npcId, getNpc(P.npcId))?.src; } catch { src = null; }
-  const tint = petArtTint(id);
-  return src ? `<img class="cl-pet-img" width="${size}" height="${size}"${tint ? ` style="filter:${tint}"` : ''} ${hasWhiteMatte(src) ? 'data-cutout-src' : 'src'}="${esc(src)}" alt="" loading="lazy" decoding="async" />`
+  const pet = petArtSrc(id);
+  let art = pet && { src: pet, tint: petArtTint(id) };
+  if (!art && P) try { art = portraitFor(P.npcId, getNpc(P.npcId)); } catch { art = null; }
+  const { src, tint } = art || {};
+  return src ? `<img class="cl-pet-img" width="${size}" height="${size}" style="object-fit:contain${tint ? `;filter:${esc(tint)}` : ''}" ${hasWhiteMatte(src) ? 'data-cutout-src' : 'src'}="${esc(src)}" alt="" loading="lazy" decoding="async" />`
     : `<span class="cl-pet-paw" style="font-size:${Math.round(size * 0.6)}px">${playIconHTML('ui-pets', Math.round(size * 0.8))}</span>`;
 }
 

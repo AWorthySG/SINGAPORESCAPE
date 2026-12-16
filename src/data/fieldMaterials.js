@@ -1,6 +1,6 @@
 // Finds collected alongside the island's regular harvests. Each row names
 // the harvest and something a gatherer could bring back from the same site.
-import { DIG_SITES } from './archaeology.js';
+import { DIG_SITES, POTTERY_DIG_IDS } from './archaeology.js';
 import { ORCHIDS } from './orchids.js';
 import { APIARIES } from './beekeeping.js';
 
@@ -119,7 +119,9 @@ add('seaglass', [['sea_glass', 'Bottle-green sea glass'], ['sunken_trinket', 'Wa
   ['rift_amber', 'Amber splinters'], ['prism_glass', 'Refracting glass chips']]);
 add('sponge', [['coral_fragment', 'Limestone coral rubble'], ['black_coral', 'Black sea fan fragment'], ['dragon_coral', 'Branching coral rubble'],
   ['star_coral', 'Star coral skeleton'], ['rift_coral', 'Sponge skeleton']]);
-add('seaweed', [['sea_lettuce', 'Green sea grapes']]);
+add('seaweed', [['sea_lettuce', 'Green sea grapes'], ['sea_grapes', 'Sea grape runner'], ['kombu_frond', 'Kelp holdfast']]);
+add('shell', [['abalone_shell', 'Loose nacre flakes']]);
+add('seaglass', [['sea_sapphire', 'Sea sapphire chips']]);
 add('pearl', [['seed_pearl', 'Seed pearl cluster'], ['pearl', 'Rice pearl'], ['lustrous_pearl', 'Baroque pearl'],
   ['golden_pearl', 'Golden button pearl'], ['perfect_pearl', 'Twin blister pearls']]);
 
@@ -151,26 +153,31 @@ add('clasp', [['old_coin', 'Square-holed cash fragment'], ['weathered_net_cord',
 
 // Each heritage site has three relics. The secondary finds are pieces or
 // workshop waste from different objects at that same site.
-const sitePieces = [
-  ['Tiffin latch', 'Belanga rim sherd', 'Scraper handle pin'],
-  ['Net-sinker blank', 'Pierced shell disc', 'Split rattan binding'],
-  ['Balance weight blank', 'Spice tin lid', 'Teacup foot ring'],
-  ['Grinding stone chip', 'Bent chisel tang', 'Carved plinth fragment'],
-  ['Net shuttle blank', 'Glazed mesh gauge chip', 'Slate tally fragment'],
-  ['Armlet clasp', 'Celadon rim sherd', 'Glass bead blank'],
-  ['Copper scale hook', 'Enamel handle', 'Stall hook rivet'],
-  ['Lantern vent', 'Cork float fragment', 'Bell clapper pin'],
-  ['Grater teeth', 'Gambier pot sherd', 'Notched tally offcut'],
-  ['Kiln peel handle', 'Kiln vent sherd', 'Charcoal basket binding'],
-  ['Mortar rim chip', 'Flute mouthpiece', 'Carved ferrule'],
-  ['Caulking mallet wedge', 'Prow dowel', 'Compass bezel'],
-  ['Astrolabe pointer', 'Glazed star tile chip', 'Mirror handle fragment'],
-  ['Jade pin head', 'Lacquer box hinge', 'Wind chime clapper'],
-  ['Clay seal impression', 'Ornament chain link', 'Coin-hoard linen wrapping'],
-  ['Rain gauge scale', 'Atlas binding clip', 'Survey lens ring'],
-];
-for (const [i, site] of DIG_SITES.entries()) {
-  add('clasp', site.relics.map((relic, j) => [relic.encrusted, sitePieces[i][j]]));
+// Key by site so inserting a new dig in the level ladder cannot rename older finds.
+const sitePieces = {
+  kampong_ruins: ['Tiffin latch', 'Belanga rim sherd', 'Scraper handle pin'],
+  coastal_midden: ['Net-sinker blank', 'Pierced shell disc', 'Split rattan binding'],
+  river_godowns: ['Balance weight blank', 'Spice tin lid', 'Teacup foot ring'],
+  ubin_dig: ['Grinding stone chip', 'Bent chisel tang', 'Carved plinth fragment'],
+  ubin_netmakers_dig: ['Net shuttle blank', 'Glazed mesh gauge chip', 'Slate tally fragment'],
+  fort_canning_dig: ['Armlet clasp', 'Celadon rim sherd', 'Glass bead blank'],
+  changi_village_dig: ['Copper scale hook', 'Enamel handle', 'Stall hook rivet'],
+  kelong_dig: ['Lantern vent', 'Cork float fragment', 'Bell clapper pin'],
+  porcelain_wharf_dig: ['Moon flask loop', 'Swallow dish rim', 'Lotus box finial'],
+  plantation_dig: ['Grater teeth', 'Gambier pot sherd', 'Notched tally offcut'],
+  mandai_kiln_dig: ['Kiln peel handle', 'Kiln vent sherd', 'Charcoal basket binding'],
+  hermit_camp: ['Mortar rim chip', 'Flute mouthpiece', 'Carved ferrule'],
+  old_shipyard: ['Caulking mallet wedge', 'Prow dowel', 'Compass bezel'],
+  dragon_kiln_dig: ['Ewer spout', 'Glazed cockerel comb', 'Planter foot'],
+  stargazer_terrace: ['Astrolabe pointer', 'Glazed star tile chip', 'Mirror handle fragment'],
+  buried_courtyard: ['Jade pin head', 'Lacquer box hinge', 'Wind chime clapper'],
+  temasek_palace_dig: ['Clay seal impression', 'Ornament chain link', 'Coin-hoard linen wrapping'],
+  empyrean_archive: ['Rain gauge scale', 'Atlas binding clip', 'Survey lens ring'],
+};
+add('ceramic', [['indigo_shard', 'Cobalt flower shard'], ['kiln_sherd', 'Kiln spacers']]);
+for (const site of DIG_SITES) {
+  const art = POTTERY_DIG_IDS.has(site.id) ? 'ceramic' : 'clasp';
+  add(art, site.relics.map((relic, j) => [relic.encrusted, sitePieces[site.id][j]]));
 }
 
 export const FIELD_MATERIALS = rows.map((row) => ({ ...row, id: `field_find_${row.source}` }));

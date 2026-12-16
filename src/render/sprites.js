@@ -41,7 +41,7 @@ import { bakeBudget } from './governor.js';
 import { REGION_GIVERS } from '../data/regionQuests.js';
 import { RESIDENTS } from '../data/consequences.js';
 import { TOWN_RESIDENTS } from '../data/townResidents.js';
-import { PORTRAIT_CROPS } from '../data/portraitcrops.js';
+import { CREATURE_FITS, PORTRAIT_CROPS } from '../data/portraitcrops.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
 import { FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
@@ -62,6 +62,7 @@ import { MONSOON_PATCHES } from '../data/monsoonTrades.js';
 import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
 import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
 import { drawReclaimSite } from './reclaimart.js';
+import { ADDITIONAL_RECLAIM_SITES } from '../data/freeganism.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
 
@@ -177,14 +178,18 @@ const SHADOW_BOX = { x0: -12, y0: -12, w: 24, h: 24 };
 // The nine showcase paintings and their close-ups keep their existing cache keys.
 const PAINTED_SPECIES_V9 = new Set(['rat', 'goblin', 'mud_crab', 'swamp_slime', 'smooth_otter', 'tiger_cub']);
 const SHOWCASE_BOSSES_V8 = new Set(['chilli_crab', 'merlion', 'eternal_wyrm']);
+// A repaint replaces the body, its articulated parts and its battle portrait
+// together. Other creatures can keep using their cached art.
+const HUNT_PAINTINGS = new Set([...MONSOON_MONSTERS, ...MONSOON_BOSSES, ...PARADE_MONSTERS, ...PARADE_BOSSES].map(m => m.id));
 function monsterArtRevision(id) {
+  if (HUNT_PAINTINGS.has(id)) return '?v=11';
   if (PAINTED_SPECIES_V9.has(id)) return '?v=9';
   if (SHOWCASE_BOSSES_V8.has(id)) return '?v=8';
   return BESTIARY_ART_REVISION;
 }
 
 export function bossPortraitSrc(id) {
-  const revision = SHOWCASE_BOSSES_V8.has(id) ? '?v=3' : BESTIARY_ART_REVISION;
+  const revision = SHOWCASE_BOSSES_V8.has(id) ? '?v=3' : monsterArtRevision(id);
   return `assets/creatures/boss-portraits/${id}.webp${revision}`;
 }
 
@@ -1131,6 +1136,15 @@ const TAILED = new Set(['beast', 'hound', 'rodent', 'reptile']);
 export const puppetKinds = () => ({ ...PUPPET_KIND });
 export const creaturePuppetKind = (sprite, family) => (FAMILY_MOTION[family] ? FAMILY_MOTION[family].puppet : PUPPET_KIND[sprite]);
 
+// Use the actual painting, including a field form's borrowed art. Each rank
+// keeps its own world scale. Missing entries already match the target framing.
+function monsterFit(npcId, def) {
+  const boss = def.boss && bossFile(npcId);
+  if (boss) return CREATURE_FITS.bosses[boss];
+  const species = speciesFile(artFamilyOf(def));
+  return species ? CREATURE_FITS.species[species] : CREATURE_FITS.fallback[def.sprite];
+}
+
 /** The sprite's rest silhouette for its ground shadow, shared with the drawing cache. */
 export function creatureCastImage(npcId, def) {
   return (def.boss && bossImage(npcId)) || speciesImage(artFamilyOf(def)) || creatureImage(def.sprite);
@@ -1177,6 +1191,8 @@ export function creatureCastArt(npcId, def, out) {
   if (!img?.complete || !img.naturalWidth) return null;
   out.img = img;
   out.fit = img === town ? townArtScale(img) : creatureArtScale(img);
+  // The picking rectangle uses the original fit, even for a narrow silhouette.
+  out.bodyFit = img === town ? null : monsterFit(npcId, def);
   return out;
 }
 
@@ -1184,6 +1200,9 @@ export function creatureCastArt(npcId, def, out) {
 export function portraitFor(npcId, def) {
   const boss = def.boss && bossFile(npcId);
   const file = boss || speciesFile(artFamilyOf(def));
+  if (!file && CREATURE_PNGS.has(def.sprite)) {
+    return { src: `assets/creatures/${def.sprite}.png?v=3`, pos: '50% 50%', size: 'contain', tint: def.fieldTint || null };
+  }
   if (!file) return null;
   const key = `${boss ? 'bosses' : 'species'}/${file}`;
   const src = `assets/creatures/${key}.webp${monsterArtRevision(file)}`;
@@ -1467,6 +1486,10 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
   if (opts.boss && !opts.pet) bossAura(c, quiet ? 0 : t, col);   // a pet (pets.js) is a boss in miniature, without the menace
   if (opts.castK > 0) castBurst(c, opts.castK, opts.castCol || col, !opts.low && !opts.trim, quiet, opts.boss);
   creaturePose(c, opts, t, sd);
+  // Apply the same correction to every pose, before choosing a rig or a
+  // sticker. Rigs already have their own measured ground line.
+  const fit = !opts.pet && monsterFit(npcId, opts);
+  if (fit && fit[0] !== 1) c.transform(fit[0], 0, 0, fit[0], 0, 13.5 * (1 - fit[0]));
   // A crisp white flash as a blow lands; a slow red pulse building while a heavy blow charges.
   const charge = opts.windup ? (quiet ? .24 : opts.windAge >= 0 ? telegraphGlow(opts.windAge) : .18 + Math.sin(t * .03) * .12) : 0;
   let flash = Math.max(hitFlash(opts.hurt), charge);
@@ -1500,6 +1523,7 @@ function paintMonster(c, face, opts, cx, npcId, arch) {
     return;
   }
   const painted = pimg?.complete && pimg.naturalWidth;
+  if (painted && fit?.[1]) c.translate(0, fit[1] / fit[0]);
   const ready = !pimg || painted;
   // Only the procedural turtle poses its legs during the bake.
   const pose = !painted && opts.sprite === 'turtle' ? Math.round(_anim.stride * 2) : 0;
@@ -3277,8 +3301,9 @@ const ROCK_IDS = [...ORDINARY_ROCK_IDS,
   'essence_crystal'];   // Enchanting's crystal (December batch 03): it never runs dry, so it has no spent picture
 const DIVE_ART = ['shell_shallows', 'sea_glass_cove', 'oyster_bed', 'coral_garden', 'cowrie_reef', 'pearl_oyster_reef', 'sunken_junk',
   'black_coral_reef', 'dragon_coral_reef', 'abyssal_pearl_bed', 'moonlit_lagoon', 'star_coral_trench', 'rift_reef', 'sunken_palace',
-  'sea_lettuce_bed', 'empyrean_reef'];
+  'sea_lettuce_bed', 'empyrean_reef', 'grape_sea_garden', 'abalone_shelf', 'kelp_channel', 'sapphire_grotto'];
 const DIG_ART = ['kampong_ruins', 'coastal_midden', 'river_godowns', 'ubin_dig', 'fort_canning_dig', 'kelong_dig', 'plantation_dig',
+  'porcelain_wharf_dig', 'dragon_kiln_dig',
   'hermit_camp', 'old_shipyard', 'stargazer_terrace', 'buried_courtyard', 'temasek_palace_dig', 'changi_village_dig', 'mandai_kiln_dig', 'empyrean_archive', 'kampong_ruins-1', 'ubin_netmakers_dig'];
 const FARM_BED_BOX = [42, 36, 15];
 // A tall plant adds 25 px above the 180 × 155 bed. Both pictures keep the
@@ -3311,6 +3336,7 @@ const WORLD_ART = {
   ...Object.fromEntries(MONSOON_PATCHES.filter(s => s.skill !== 'foraging').map(({ objId, skill }) =>
     [`obj-${objId}`, skill === 'freeganism' ? [40, 42, 14] : [48, 43, 14]])),
   ...Object.fromEntries(WORKSHOP_ART.map((key) => [key, [62, 55, 16]])),
+  ...Object.fromEntries(ADDITIONAL_RECLAIM_SITES.map(({ objId }) => [`obj-${objId}`, [40, 42, 14]])),
   'rock-empty': [36, 32, 14],
   'obj-furnace': [50, 50, 16], 'obj-anvil': [40, 38, 15], 'obj-range': [50, 46, 16], 'obj-crafting_table': [52, 42, 16],
   'obj-apothecary_table': [52, 42, 16], 'obj-fletching_bench': [52, 42, 16], 'obj-bank_booth': [56, 54, 16],

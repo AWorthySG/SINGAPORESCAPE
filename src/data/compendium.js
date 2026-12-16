@@ -39,6 +39,7 @@ import { ELEMENTS, SPELLS, ELEMENT_MATCHUP } from './magic.js';
 import { PRAYERS, BLESSING_SLOT_LADDER, FAITH_BASE, FAITH_GAIN, burstPower, STACK_SHARE, STACK_CAP } from './prayers.js';
 import { SKILLS, SKILL_BY_ID } from './skills.js';
 import { RECLAIM_SITES } from './freeganism.js';
+import { LANDINGS, SAILING_FINDS } from './islandlife.js';
 import { CARE_ACTIONS, CARE_MATCH_BONUS, FAMILY_CHAPTERS, PARENTING_MILESTONES } from './parenting.js';
 import { SKILL_HOURS, GOLDEN_HOUR_XP } from './skillhours.js';
 import { SKILL_UNLOCKS, UNLOCK_LEVELS, UNLOCK_TOP_MULT, GATHER_CONSUMABLES } from './unlocks.js';
@@ -1207,7 +1208,30 @@ export const CHAPTERS = [
             () => ({ table: { head: ['Level', 'Decision', 'Coins'], rows: FAMILY_CHAPTERS.map(c => [num(c.level), c.title, num(c.options[0].cost) + '–' + num(c.options.at(-1).cost)]) } }),
             () => ({ table: { head: ['Level', 'Milestone', 'Memory'], rows: PARENTING_MILESTONES.map((m) => [num(m.level), m.name, m.detail]) } }),
           ] : []),
+          ...(s.id === 'sailing' ? [
+            'Start at **Changi landing** and chart the crossing to Pulau Ubin. Choose **Set sail** or **Carry freight** to bring back one supply per crossing in either direction. Direct passage and Auto practice give no supplies.',
+            () => ({ table: { head: ['Level', 'Crossing', 'Supply'], rows: SAILING_FINDS.map(({ id, level, voyages }) => {
+              const { from, to } = voyages[0];
+              return [num(level), `${LANDINGS[from].name} ↔ ${LANDINGS[to].name}`, itemName(id)];
+            }) } }),
+          ] : []),
+          ...(s.id === 'diving' ? [
+            'Dive for **sea grapes** at Sentosa Beach and **kombu** off Pulau Ubin for the hawker stall. Bring **abalone shells** from Changi Coast and **sea sapphires** from the Southern Islands to the pottery wheel.',
+          ] : []),
+          ...(s.id === 'archaeology' ? [
+            'Look for the **Old porcelain wharf** at Marina Bay and the **Old dragon kiln** in Tuas Docklands. Each has three relics to restore for the museum. Save two matching shards for each restoration before using the extras at the pottery wheel.',
+          ] : []),
+          ...(['pottery', 'tea_blending'].includes(s.id) ? [
+            'Fire a vessel at a **pottery wheel**, then bring it to a **tea counter** with the other ingredients. Start with a lotus cup and a pomelo from a surplus fruit crate.',
+            { list: [
+              '**Honey pomelo tea** uses a lotus cup. Press paper reed into the clay for its petals.',
+              '**Pandan barley tea** uses a straw-glazed bowl. Collect rice straw and glaze ash from a potter’s reuse bench.',
+              '**Straits chai** uses an abalone gaiwan. Pair an abalone shell with an indigo shard from the old wharf.',
+              '**Sapphire oolong** uses a sapphire teapot. Combine sea sapphire with a sherd from the old dragon kiln.',
+            ] },
+          ] : []),
           ...(s.id === 'freeganism' ? [
+            'Bring supplies from the **noodle pantry** to the hawker stall for prawn bee hoon. The **weaver’s sharing shelf** supplies rattan for the kingfisher kite and silk for the moon hare kite.',
             'Start at a **Surplus snack tray** in Kampong Glam. Choose **Reclaim** to collect both items in a row below. The pair earns XP once per search. You need no tools. Food comes from sharing trays where neighbours and stalls set it aside.',
             'Look for second-hand furniture at void decks. Save wooden stools for **Rattan chairs** or a **Sleeping mat** at home. Use recovered cogs in Tinkering and planks and nails in Construction. Check Tuas and Semakau for high-level materials.',
             () => ({ table: { head: ['Level', 'Search site', 'Finds'], rows: RECLAIM_SITES.map((r) => [num(r.level), r.name, `${itemName(r.gives)} + ${itemName(r.fibre)}`]) } }),
@@ -1625,7 +1649,8 @@ export const CHAPTERS = [
           { list: [
             'Serve quickly and keep a **streak** going without anyone walking off: the tips grow, and so does the stall\'s **reputation** (and its prices).',
             '**Auto-serve** (the auto gather switch) keeps serving from what you carry, best dish first.',
-            `Levels bring more counters and faster service, **VIP regulars** with special orders and big tips (level ${num(VIP_LEVEL)}), and **signature dishes** cooked at the stall's wok from the Hawker Auntie's dry goods.`,
+            `Levels bring more counters and faster service, **VIP regulars** with special orders and big tips (level ${num(VIP_LEVEL)}), and **signature dishes** cooked at the stall's wok.`,
+            'Try **prawn bee hoon** with ingredients from a noodle pantry or **sea grape kerabu** with sea grapes and surplus pomelo. Bring home Straits spice for **spice biryani** and sea salt flakes for **kombu fish soup** by piloting a crossing.',
             `At Hawkering 50 you can teleport to Marina Bay. Customers start ordering grilled dorado at level ${num(ORDER_BY_ID.grilled_dorado.level)}.`,
           ] },
         ],
@@ -1664,6 +1689,7 @@ export const CHAPTERS = [
         id: 'wau-kites', title: 'Wau kites',
         summary: `Wau Kite-making: make ${WAU_KITES.length} kinds of Malay kite and fly them at the windy kite fields.`,
         body: [
+          () => ({ table: { head: ['Level', 'Kite', 'Flight bonus'], rows: WAU_KITES.filter(k => k.perk).map(k => [num(k.level), k.name, k.perk.text]) } }),
           'Make **wau kites** at a **kite-maker\'s bench** (beside the Marina Bay and Punggol kite fields) from **logs** and **feathers**, with a knife; the endgame kites take a bar too, for the bridle. Then fly them: tap a kite field\'s **windsock** and your kite goes up for a few seconds, however fast you tap.',
           { list: [
             'Three **gusts** come during a flight: **tug** the string in a gust\'s window (the big button) and it carries the kite higher, for more XP. **Auto fly** (the auto gather switch) launches again as a kite lands and catches two gusts of three.',
