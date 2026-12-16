@@ -14,6 +14,7 @@ import { ISLAND_TRADES, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { getItem } from '../data/items.js';
 import { OBJECTS } from '../data/objects.js';
 import { TACKLE } from '../data/fishingWaters.js';
+import { lureCondition } from './lureWear.js';
 import { KITE_FLIGHTS } from '../data/wau.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { islandAutoPlan } from './islandAuto.js';
@@ -358,11 +359,13 @@ export function activeLifeAuto(game) {
 
 const autoBlocked = (hint, detail) => ({ blocked: true, action: 'See requirements', hint, detail });
 
-function tackleLabel(game) {
-  const tackle = TACKLE[game.fishingTackle] || TACKLE.grub;
-  const qty = game.inventory.count(tackle.itemId);
+export function tackleLabel(game) {
+  const key = Object.hasOwn(TACKLE, game.fishingTackle) ? game.fishingTackle : 'grub';
+  const tackle = TACKLE[key], wear = lureCondition(game, key);
+  const qty = wear?.stock ?? game.inventory.count(tackle.itemId);
   if (!qty) return `${tackle.name} · Missing from bag`;
-  return tackle.consumable ? `${tackle.name} ×${qty.toLocaleString('en-GB')}` : `${tackle.name} · Reusable`;
+  if (!wear) return `${tackle.name} ×${qty.toLocaleString('en-GB')}`;
+  return `${tackle.name} · ${wear.pct}% durability${wear.damage ? ' · ' + wear.damage : ''}`;
 }
 
 function fishingPlan(game, picks, auto) {

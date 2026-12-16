@@ -83,7 +83,7 @@ export const SKILL_GUIDES = {
   woodcutting: { use: `Logs feed Firemaking, Fletching and Construction. Pair saga logs with rough calcite to carve a spinning top. Find rare endgame trees from level ${resourceLevel(100)} and cut Empyrean figs in the Shadow Rift at level ${resourceLevel(EMPYREAN_LEVEL)}. Each ordinary tree holds 10 to 20 logs. A lucky chop brings the whole tree down at once for ten times the logs left, with XP for every log. The chance starts at 5% and rises with your level and axe.` },
   mining: { use: `Smelt ore into bars for Smithing and use gems and gold in Crafting. Examine a rough stone to see which logs match it for a Singapore souvenir. Rare veins open from level ${resourceLevel(100)}, up to the Empyrean lodes in the Celestial Peaks at level ${resourceLevel(EMPYREAN_LEVEL)}. Each rock holds 10 to 20 ores. A lucky swing breaks the whole seam free at once for ten times the ore left, with XP for every ore. The chance starts at 5% and rises with your level and pickaxe.` },
   fishing: { use: 'Tap a fish for its waters, bait and your best catch. Each species earns its own XP. A passing school lets you catch one species in half the usual time.' },
-  hunter: { use: `Pelts, skins and hides become armour; meat is cooked into food. From level ${resourceLevel(100)}, hunting grounds in the far regions give the catches for the endgame brews. A trap can catch a whole flock, nest or herd of 10 to 140 at once, with XP for every catch. The chance starts at 5% and rises with your level.` },
+  hunter: { use: `Check traps for meat and hides, or follow wildlife tracks for shed feathers, fur and shells. Use these finds to craft lures and gear. From level ${resourceLevel(100)}, some hunting grounds also supply rare ingredients for brews. A whole flock or herd can yield 10 to 140 finds at once, each giving XP.` },
   diving: { use: `Follow the Shell shallows signs from Sentosa MRT and stand on a mask tile by the water. Dive the reefs for shells, sea glass and coral (shops buy them), and pearls from the oyster beds for pearl jewellery. A dive lasts your breath, then you come up for air: your level and dive gear (a snorkel, a mask, fins and on up) let you stay down longer. From level ${resourceLevel(100)}, reefs in the far regions. A whole reef bed gives 10 to 140 catches at once, with XP for each. The chance starts at 5% and rises with your level. You can also find a sunken chest.` },
   tinkering: { use: 'At a tinker\'s bench (the lumber yards in Kampong Glam and Kranji, or Pulau Ubin’s Boatbuilders’ Yard) hammer Smithing\'s bars into cogs, take spare gear apart for scrap, fine and boss parts (Take apart), and build gadgets that help your life skills: an ore sorter, a log winch, a tide clock, a spring trap, a dowsing compass, a bellows pump, a seed drill, fire bellows, a tinker\'s toolkit for the making skills, a pollinator drone for your hives, and for the island skills a camera rig (Photography) and a tide chart (Sailing). Carry one and it gives its skill a small boost; it wears with use, and a repair kit in your pack patches it up.', where: ['tinker_bench'] },
   enchanting: {
@@ -315,7 +315,7 @@ export function gatherSources(game) {
   }
   for (const [id, h] of Object.entries(HUNT)) {
     // (XP as paid: the trap's object, with the gathering XP tuning in objects.js.)
-    add({ key: id, skill: 'hunter', name: h.name, level: h.level, xp: OBJECTS[id]?.xp ?? h.xp, tool: 'snare', respawn: h.respawn, lasts: Math.round(1 / h.depleteChance), objIds: [id],
+    add({ key: id, skill: 'hunter', name: h.name, tracking: !!h.tracking, level: h.level, xp: OBJECTS[id]?.xp ?? h.xp, tool: 'snare', respawn: h.respawn, lasts: Math.round(1 / h.depleteChance), objIds: [id],
       gives: (h.gives || []).map((g) => ({ id: g.id, min: g.min || 1, max: g.max || 1, chance: g.chance ?? 1 })), note: h.night ? '+25% XP at night' : '' });
   }
   // The endgame marks: townsfolk with pockets worth picking (and anyone else's, for coins).
@@ -934,7 +934,7 @@ export function itemOtherUses(id) {
   const add = (kind, text) => out.push({ kind, text });
   if (TRAIL_BY_ITEM.has(id)) add('trail', it.examine);
   const rig = TACKLE[tackleForItem(id)];
-  if (rig) add('fishing', `Fishing · ${rig.consumable ? 'Uses one per cast' : 'Reusable while in your bag'}. ${rig.description}`);
+  if (rig) add('fishing', `Fishing · ${rig.consumable ? 'Uses one per cast' : 'Wears with use. Carry spares for automatic replacement'}. ${rig.description}`);
   if (it.tags?.includes('field_find')) add('fieldwork', 'Use two matching field finds to rework a piece of equipment in your backpack.');
   if (it.healPct) add('eat', `Eat: heals ${Math.round(it.healPct * 100)}% of your life`);
   else if (it.heal) add('eat', `Eat: heals ${it.heal} life`);

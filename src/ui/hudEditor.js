@@ -206,15 +206,26 @@ export function installHudEditor(ui) {
   bag.innerHTML = '<span></span><b></b>';
   root.appendChild(bag);
   let active, signature, watching, queued, lastInput = gameNow();
-  let suppliesDirty = true, lastKit;
+  let suppliesDirty = true, lastKit, lastWear;
   const activity = () => activityLayout(root.dataset.hudMode, ui._battleCardFoe?.def?.boss || g.waves?.active,
     g.autoGather && (g._autoLife || g.player?.action) || g.autoQuest || g.parenting?.auto,
     g.player?.isMoving || g.player?.path?.length || g.player?.stick, gameNow() - lastInput);
 
   function inventory() {
+    if (bag.hidden) return;
     const kit = g.player?.action?.type === 'fish' ? g.fishingTackle || 'grub' : '';
-    if (bag.hidden || !suppliesDirty && lastKit === kit) return;
+    const wear = kit && g.lureWear?.[kit];
+    // Lure wear changes between inventory events. Update only the fishing
+    // line on those ticks, without re-counting food and stacks.
+    if (!suppliesDirty && lastKit === kit) {
+      if (lastWear === wear) return;
+      lastWear = wear;
+      const line = currentTackleLabel(g, true);
+      if (bag.lastChild.textContent !== line) bag.lastChild.textContent = line;
+      return;
+    }
     lastKit = kit;
+    lastWear = wear;
     suppliesDirty = false;
     let stacks = 0, meals = 0;
     for (const slot of g.inventory.slots) {

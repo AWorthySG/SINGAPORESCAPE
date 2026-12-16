@@ -376,7 +376,7 @@ export function xpRate(game, s) {
     const trophyXp = weightedFishXp(pool, (c) => fishCatchXp(game, def, c, true));
     const expected = trophy * trophyXp + (1 - trophy) * x * (1 + big + third);
     const conditions = [bite.period, bite.weather, bite.tide].filter(Boolean).join(' · ');
-    const bait = tackle.consumable ? ' with enough tackle' : '';
+    const bait = tackle.consumable ? ' with enough bait' : ' at current lure condition with spares';
     const bonuses = list(['trophies', 'big catches', third && 'triple catches', quick && 'Quick cast'].filter(Boolean));
     return gathered({ rolls: casts * expected, gatherTicks: Math.min(1, pace), haulXp: x },
       `${t.text} and ${tackle.name} (${conditions}), about ${fmtS(1 / pace)} per cast and ${fmt(casts * TICKS_PER_MINUTE)} casts/min${bait}. Weighted across ${pool.length} species at your level, including ${bonuses}. This estimate excludes passing schools, which halve the cast time and limit your catch to their species`);

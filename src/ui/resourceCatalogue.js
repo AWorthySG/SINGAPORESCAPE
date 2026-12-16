@@ -11,7 +11,7 @@ import { mountGallery } from './skillGallery.js';
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const page = 36;
 const guideLabels = {
-  mining: 'Rocks & Auto', woodcutting: 'Trees & Auto', hunter: 'Traps & Auto',
+  mining: 'Rocks & Auto', woodcutting: 'Trees & Auto', hunter: 'Hunting grounds & Auto',
   diving: 'Reefs & Auto', archaeology: 'Dig sites & Auto', farming: 'Patches & Auto',
   beekeeping: 'Hives', kampong_keeping: 'Pens', agility: 'Courses', thieving: 'Targets',
   orchids: 'Orchid guide', firemaking: 'Logs & fires',
@@ -28,8 +28,13 @@ export function resourceNavigation(view) {
   </div>`;
 }
 
-function art(skill, method, size, badge = '') {
+function art(skill, method, size, badge = '', tracks = false) {
   const node = method.node?.objIds && catalogueNodeArt(method.node.key);
+  if (tracks && node) {
+    return `<span class="sg-gallery-art" data-resource="hunter">
+      <img loading="lazy" decoding="async" width="${size}" height="${size}" src="${esc(node.src)}" alt="">
+      ${lazyIcon(itemIconSVG(method.id, 70, 'sg-node-art'))}${badge}</span>`;
+  }
   const spot = node ? `<img class="sg-node-art" loading="lazy" decoding="async" alt="" src="${esc(node.src)}"
     ${node.tint ? `style="filter:${esc(node.tint)}"` : ''}>` : '';
   return `<span class="sg-gallery-art" data-resource="${skill}">
@@ -62,19 +67,21 @@ export function resourcePortrait(game, skill, id, index) {
       ${extras.map(m => `<div>${methodText(m)}</div>`).join('')}</details>` : '');
 }
 
-function card(skill, { row, method, locked, found }) {
+function card(skill, { row, method, locked, found }, tracks) {
   const level = `<span class="sg-gallery-level${locked ? ' locked' : ''}">${locked ? 'Locked · ' : ''}Lv ${formatNumber(method.level)}</span>`;
   const count = row.methods.length - 1;
   return `<button type="button" class="sg-gallery-card" data-item="${row.id}" data-catalogue-skill="${skill}" data-method="${row.methods.indexOf(method)}">
-    ${art(skill, method, 160, level)}
-    <b>${found ? '<i class="sg-found" aria-label="Discovered">✓</i> ' : ''}${esc(row.name)}</b>
-    <span>${esc(method.source)}${count ? ` · +${count} more` : ''}</span>
+    ${art(skill, method, 160, level, tracks)}
+    <b>${found ? '<i class="sg-found" aria-label="Discovered">✓</i> ' : ''}${esc(tracks ? method.source : row.name)}</b>
+    <span>${esc(tracks ? row.name : method.source)}${count ? ` · +${count} more` : ''}</span>
     ${shared(method) ? '<span class="sg-shared">Bonus · No extra XP</span>' : ''}
     <strong>${rewardText(method)}</strong></button>`;
 }
 
 export function resourceGallery(game, skill, { text = '', filter = 'all', order = 'level', shown } = {}, all = resourceCatalogue(game, skill)) {
   const level = game.skills.level(skill);
+  const tracks = skill === 'hunter' && filter === 'tracks';
+  if (tracks) all = all.filter(row => row.methods.some(m => m.node?.tracking && !m.bonus));
   const terms = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const list = [];
   let discovered = 0;
@@ -85,6 +92,7 @@ export function resourceGallery(game, skill, { text = '', filter = 'all', order 
     const words = terms.filter(term => !row.name.toLowerCase().includes(term));
     let methods = row.methods;
     if (filter === 'main') methods = methods.filter(m => !m.bonus);
+    if (tracks) methods = methods.filter(m => m.node?.tracking && !m.bonus);
     if (filter === 'bonus') methods = methods.filter(m => m.bonus);
     if (words.length) methods = methods.filter(m => words.every(word => methodKeywords(m).includes(word)));
     if (!methods.length) continue;
@@ -99,8 +107,8 @@ export function resourceGallery(game, skill, { text = '', filter = 'all', order 
   }
   list.sort((a, b) => (order === 'name' ? 0 : order === 'xp'
     ? b.method.xp - a.method.xp : a.method.level - b.method.level || Number(!!a.method.bonus) - Number(!!b.method.bonus))
-    || a.row.name.localeCompare(b.row.name));
-  const cards = list.slice(0, shown || page).map(item => card(skill, item));
+    || (tracks ? a.method.source.localeCompare(b.method.source) : a.row.name.localeCompare(b.row.name)));
+  const cards = list.slice(0, shown || page).map(item => card(skill, item, tracks));
   const left = list.length - cards.length;
   const count = all.filter(row => row.id !== 'coins').length;
   return `<div class="sg-gallery-count" role="status"><b>${cards.length} of ${list.length} shown</b>
@@ -113,6 +121,7 @@ export function resourceGallery(game, skill, { text = '', filter = 'all', order 
 export function mountResourceGallery(ui, body, view) {
   const { game } = ui, { skill } = view;
   const filters = { all: 'All resources', level: 'At my level', locked: 'Locked', missing: 'Undiscovered' };
+  if (skill === 'hunter') filters.tracks = 'Wildlife tracks';
   let rows = resourceCatalogue(game, skill);
   if (rows.some(row => row.methods.some(m => m.bonus))) Object.assign(filters, { main: 'Main yields', bonus: 'Bonus finds' });
   mountGallery(ui, body, view, {

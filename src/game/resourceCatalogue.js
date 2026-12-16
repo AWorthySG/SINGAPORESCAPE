@@ -23,7 +23,7 @@ export function nodeReward(game, node, give, xp = actionXp(game, node)) {
       unit: 'for the first bonus gem', bonus: true, extra: true };
   }
   const secondary = node.skill === 'hunter' && node.gives[0] !== give;
-  return { xp, unit: gatherXpUnit[node.skill] || 'each', bonus: !!give.rare || secondary };
+  return { xp, unit: node.tracking ? 'per find' : gatherXpUnit[node.skill] || 'each', bonus: !!give.rare || secondary };
 }
 
 function nodeEntries(game, node) {
@@ -35,7 +35,7 @@ function nodeEntries(game, node) {
   return node.gives.map(give => {
     const { id, min = 1, max = min } = give;
     const quantity = max > 1 ? `${min === max ? max : `${min}–${max}`} × ${ITEMS[id].name}` : '';
-    const note = [quantity, night ? 'Night bonus included' : node.note,
+    const note = [node.tracking && OBJECTS[node.key].examine, quantity, night ? 'Night bonus included' : node.note,
       baited && 'Hunter bait included'].filter(Boolean).join(' · ');
     return { id, level, node, source, note, ...nodeReward(game, node, give, xp) };
   });

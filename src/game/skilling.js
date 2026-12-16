@@ -4,6 +4,7 @@ import { getItem } from '../data/items.js';
 import { SKILL_BY_ID } from '../data/skills.js';
 import { COOKING } from '../data/cooking.js';
 import { fishingPool, tackleReason, TACKLE } from '../data/fishingWaters.js';
+import { wearLure } from './lureWear.js';
 import { resourceTier, workshopTier } from '../data/resourcelevels.js';
 import { clamp, weightedPick, randInt, aOrAn } from '../core/utils.js';
 import { TILE } from '../config.js';
@@ -90,8 +91,7 @@ function castSupply(game) {
 }
 /** Baits improve big catches. A feather lure instead improves the unlock double. */
 export function usesFishingBait(game) {
-  const id = castSupply(game);
-  return !!id && id !== 'feather_lure';
+  return !!castSupply(game);
 }
 
 /** The species actually landed determines XP, including in mixed schools. */
@@ -270,7 +270,8 @@ export function resolveFish(game, action) {
   if (!action.releaseCatch && game.inventory.canAdd(pick.id, 1) < 1) {
     game.msg('Your inventory is too full to hold any more fish.'); return false;
   }
-  const supply = castSupply(game), baited = usesFishingBait(game);
+  const key = game.fishingTackle || 'grub';
+  const supply = castSupply(game), baited = !!supply;
   if (supply && !game.inventory.remove(supply, 1)) {
     game.msg(tackleReason(game, def) || 'You are out of the selected tackle.'); return false;
   }
@@ -282,6 +283,7 @@ export function resolveFish(game, action) {
     game.spawnPoof(at.x, at.y, '#bfe3ff');
     game.bus.emit('sfx', 'gather:fishing');
     game.msg(`You release ${aOrAn(fish)} back into the water.${points ? ` +${points} Stewardship.` : ''}`);
+    wearLure(game, key, pick.id, fish);
     return false;
   }
   const tb = toolBonus(game, tool);
@@ -289,7 +291,8 @@ export function resolveFish(game, action) {
   game.bus.emit('fishcatch', { id: pick.id, objId: obj.objId, action });
   const fc = objCenter(obj);
   const nm = getItem(pick.id).name.replace(/^Raw /, '').toLowerCase();
-  if (Math.random() < trophyChance(tb)) {
+  const trophy = Math.random() < trophyChance(tb);
+  if (trophy) {
     game.inventory.add(pick.id, 1);
     game.lifePlay?.catchFish(pick.id, obj, 1, false, true);
     game.skills.addXp('fishing', fishCatchXp(game, def, pick, true), 'resource');
@@ -316,7 +319,7 @@ export function resolveFish(game, action) {
   game.bus.emit('sfx', 'gather:fishing');
   if (!school && !egi) awardFieldFind(game, pick.id);
   if (oddity) fishOddity(game, obj);
-  return true; // fishing spots never deplete
+  return wearLure(game, key, pick.id, nm, trophy);
 }
 
 // A small chance while fishing to pull up spare change or treasure (incl. a
@@ -657,12 +660,12 @@ export function resolveHunt(game, action) {
   game.skills.addXp('hunter', xpEach, 'resource');
   const c = objCenter(obj); game.spawnPoof(c.x, c.y, def.color || '#caa15a');
   game.world.shake(obj, 280); game.bus.emit('sfx', 'gather:hunter');
-  game.msg(`The trap springs! You catch ${got.join(' and ')}.`);
+  game.msg(def.tracking ? `You follow the trail and find ${got.join(' and ')}.` : `The trap springs! You catch ${got.join(' and ')}.`);
   huntJackpot(game, obj, { xpEach });   // now and then the whole flock at once (jackpot.js)
   if (Math.random() < def.depleteChance) {
     obj.depleted = true;
     obj.respawnTimer = def.respawn;
-    game.msg('The trap needs resetting. Try another, or wait a moment.');
+    game.msg(def.tracking ? 'The trail goes cold. Look for fresh tracks nearby.' : 'The trap needs resetting. Try another, or wait a moment.');
     return false;
   }
   return true;

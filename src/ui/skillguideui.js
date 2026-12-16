@@ -46,6 +46,7 @@ import { growTicks, unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText,
 import { STATION_BY_ID } from '../data/transport.js';
 import { TACKLE, tackleReason } from '../data/fishingWaters.js';
 import { fishingPace } from '../game/fishingConditions.js';
+import { lureCondition } from '../game/lureWear.js';
 import { toolLadder } from '../game/tools.js';
 import { levelHaulPct, LEVEL_HAUL_PER, LEVEL_HAUL_CAP, LEVEL_HAUL_CAP_LEVEL, LEVEL_HAUL_TOP, LEVEL_HAUL_SURE } from '../game/levelhaul.js';
 import { MAX_LEVEL, skillProgress, maxLevelFor, skillXpToNext } from '../data/xp.js';
@@ -172,7 +173,7 @@ export function xpMinuteNote(skill) {
 
 function sourceXpBadge(game, s) {
   if (s.skill === 'fishing' && !s.available) return '';
-  return unitXpBadge(actionXp(game, s), gatherXpUnit[s.skill] || 'each');
+  return unitXpBadge(actionXp(game, s), s.tracking ? 'per find' : gatherXpUnit[s.skill] || 'each');
 }
 
 function castPaceText(game, def, tackle, showConditions = false) {
@@ -203,7 +204,7 @@ function sourceRowHTML(game, s, st) {
   const respawn = def?.type === 'stall' ? stallRestockTicks(game, def) : s.respawn;
   const reclaim = def?.type === 'reclaim';
   const odds = def?.type === 'rock' ? miningOdds(game, def) : null;
-  const facts = [fish && esc(s.water), fish && esc(s.reason || TACKLE[s.tackle].name),
+  const facts = [s.tracking && 'Wildlife tracks', fish && esc(s.water), fish && esc(s.reason || TACKLE[s.tackle].name),
     fish && ok && esc(castPaceText(game, def, s.tackle)), s.tool && `needs ${TOOL_NAMES[s.tool] || s.tool}`,
     respawn !== undefined && s.objIds && s.skill !== 'agility' && (respawn ? `${reclaim ? 'restocks' : 'respawns'} in ${Math.round(respawn * 0.6)}s` : 'never runs dry'),
     s.lasts > 1 && (reclaim ? `${s.lasts} searches per site` : `about ${s.lasts} a node`),
@@ -447,7 +448,7 @@ export function toolLadderHTML(game, skill, rows = toolLadder(game, skill), requ
 
 // How to start Hunter: the snare, where to get another, the first traps and bait.
 const HUNTER_START = '<div class="sgx-howto"><b>How to start:</b> you begin with a hunting snare (a spare costs 10 coins at the Kampong General Store or Kranji Farm Supplies). '
-  + 'The first traps are the bird snares just north of Kampong Glam. Carry hunter bait for more XP and a chance of double catches.</div>';
+  + 'The first traps are the bird snares just north of Kampong Glam. At wildlife habitats, follow the trail and collect shed materials without catching the animal. Use the same snare and gathering controls. Carry hunter bait for more XP and a chance of double catches.</div>';
 
 // How to start Diving: no gear needed, where the first reef is, and the breath meter.
 const DIVING_START = '<div class="sgx-howto"><b>How to start:</b> walk to the shell shallows on Sentosa Beach and tap the reef: you can free-dive with no gear. '
@@ -921,15 +922,48 @@ export function openItemSourcePanel(ui, itemId, { backLabel, onBack, returnTask 
 
 // ---------------- The window ----------------
 
-function tackleStockHTML(game, tackle) {
-  const count = game.inventory.count(tackle.itemId);
-  return `<span data-rig-count="${tackle.itemId}">${formatNumber(count)}</span> in bag · ${tackle.consumable ? '1 per cast' : 'Reusable'}`;
+function rigStatus(wear) {
+  if (!wear) return '1 per cast';
+  if (!wear.stock) return 'Reusable';
+  const damage = wear.damage ? ` · ${wear.damage} (−${wear.penalty}% cast speed)` : '';
+  return `Reusable · ${wear.pct}% durability${damage}`;
+}
+
+function tackleStockHTML(game, key) {
+  const { itemId } = TACKLE[key], wear = lureCondition(game, key);
+  const count = wear?.stock ?? game.inventory.count(itemId);
+  return `<span data-rig-count="${itemId}">${formatNumber(count)}</span> in bag · <span data-rig-condition="${key}">${esc(rigStatus(wear))}</span>`;
+}
+
+const selectedRig = game => Object.hasOwn(TACKLE, game.fishingTackle) ? game.fishingTackle : 'grub';
+
+// Only the selected rig wears while a guide is open. Leave the player's
+// searches and selected waters intact while the remaining percentage ticks down.
+function watchRig(game, body, refreshForecast) {
+  const key = selectedRig(game), { itemId } = TACKLE[key];
+  let wear = lureCondition(game, key), count = wear?.stock ?? game.inventory.count(itemId);
+  return () => {
+    if (key !== selectedRig(game)) return refreshForecast(true);
+    const next = lureCondition(game, key);
+    const stock = next?.stock ?? game.inventory.count(itemId);
+    if (stock === count && next?.pct === wear?.pct && next?.damage === wear?.damage && next?.penalty === wear?.penalty) return;
+    const forecastChanged = !!stock !== !!count || next?.penalty !== wear?.penalty;
+    if (stock !== count) {
+      for (const el of body.querySelectorAll(`[data-rig-count="${itemId}"]`)) el.textContent = formatNumber(stock);
+    }
+    if (next) {
+      for (const el of body.querySelectorAll(`[data-rig-condition="${key}"]`)) el.textContent = rigStatus(next);
+    }
+    count = stock;
+    wear = next;
+    if (forecastChanged) refreshForecast(false);
+  };
 }
 
 export function fishingTackleHTML(game) {
-  const tackle = TACKLE[game.fishingTackle] || TACKLE.grub;
+  const key = selectedRig(game), tackle = TACKLE[key];
   return `<div class="sgx-howto"><button type="button" class="wm-go" data-fishing-tackle="1">Change tackle</button> `
-    + `${itemBtn(tackle.itemId)} · ${tackleStockHTML(game, tackle)} · ${esc(tackle.description)} `
+    + `${itemBtn(tackle.itemId)} · ${tackleStockHTML(game, key)} · ${esc(tackle.description)} `
     + 'The Bait &amp; lures picker shows live forecasts and your fastest available tackle.</div>';
 }
 
@@ -951,7 +985,7 @@ function tackleMatchesHTML(game, view) {
     const sample = matches.slice(0, 3).map(f => f.name).join(', ');
     const more = matches.length > 3 ? ` +${matches.length - 3} more` : '';
     const header = `<button type="button" class="sgx-rig-head" data-rig="${key}" aria-expanded="${open}">
-      <span><b>${esc(tackle.name)}</b>${active ? ' · Selected' : ''} · ${tackleStockHTML(game, tackle)}
+      <span><b>${esc(tackle.name)}</b>${active ? ' · Selected' : ''} · ${tackleStockHTML(game, key)}
       <small>${open ? esc(tackle.description) : esc(sample) + more}</small></span>
       <span>${matches.length} species ${open ? '▴' : '▾'}</span></button>`;
     if (!open) return header;
@@ -1042,7 +1076,8 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     return true;
   };
   const push = (v, body, trigger) => {
-    Object.assign(top(), { nodes: [...body.childNodes], scroll: body.scrollTop, trigger });
+    Object.assign(top(), { nodes: [...body.childNodes], scroll: body.scrollTop, trigger, sync: ui.modal?.syncLifeAuto });
+    if (ui.modal) ui.modal.syncLifeAuto = null;
     stack.push(v);
     render(body);
     body.scrollTop = 0;
@@ -1060,6 +1095,7 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     }
     body.replaceChildren(...v.nodes);
     listEl = body.querySelector('.sgx-list');
+    if (ui.modal) ui.modal.syncLifeAuto = v.sync;
     updateTitle();
     body.scrollTop = v.scroll;
     v.trigger.focus({ preventScroll: true });
@@ -1090,6 +1126,9 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       page.className = 'cx-entry sgx-page';
       page.innerHTML = itemPageHTML(game, v.id, v);
       body.appendChild(page);
+      if (ui.modal && page.querySelector('[data-rig-count]')) {
+        ui.modal.syncLifeAuto = watchRig(game, page, () => render(body));
+      }
     }
     wireSearch(body);
   };
@@ -1113,20 +1152,25 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     if (PICK_SKILLS.has(sk)) {
       body.insertAdjacentHTML('beforeend', startAutoGatherHTML(game, sk));
       let running = activeLifeAuto(game) === sk;
-      const rig = sk === 'fishing' && (TACKLE[game.fishingTackle] || TACKLE.grub);
-      let quantity = rig && game.inventory.count(rig.itemId);
+      const syncRig = sk === 'fishing' ? watchRig(game, body, changedRig => {
+        if (changedRig) return render(body);
+        drawList();
+        const places = body.querySelector('[data-fold="places"]')?.parentElement;
+        if (places) places.outerHTML = placesHTML(game, sk, fold);
+        if (v.tackleOpen !== selectedRig(game)) return;
+        const paces = new Map();
+        for (const select of body.querySelectorAll('[data-rig-water]')) {
+          for (const option of select.options) {
+            const id = option.value;
+            if (!paces.has(id)) paces.set(id, castPaceText(game, OBJECTS[id], v.tackleOpen, true));
+            option.dataset.pace = paces.get(id);
+          }
+          select.parentElement.querySelector('[data-rig-pace]').textContent = select.selectedOptions[0].dataset.pace;
+        }
+      }) : null;
       if (ui.modal) ui.modal.syncLifeAuto = () => {
         if (top() !== v || !body.querySelector('.sg-picks')) return;
-        // Fishing continues behind the guide. Keep the open water selector
-        // intact, only refreshing the available waters when stock runs out.
-        if (rig) {
-          const next = game.inventory.count(rig.itemId);
-          if (next !== quantity) {
-            for (const count of body.querySelectorAll(`[data-rig-count="${rig.itemId}"]`)) count.textContent = formatNumber(next);
-            if (!next || !quantity) drawList();
-            quantity = next;
-          }
-        }
+        syncRig?.();
         if (running === (activeLifeAuto(game) === sk)) return;
         running = !running;
         body.querySelector('.sg-picks').outerHTML = startAutoGatherHTML(game, sk);

@@ -1057,7 +1057,8 @@ OBJECTS.five_foot_lantern = { name: 'Lantern', type: 'scenery', emoji: '🏮', b
 
 // Hunter traps and trails (definitions in trades.js).
 for (const [id, h] of Object.entries(HUNT)) {
-  OBJECTS[id] = { ...h, label: h.name.split(' ')[0], type: 'hunt', verb: 'Check', emoji: '🪤', blocking: false, skill: 'hunter',
+  const label = h.tracking ? h.name.replace(/ \S+$/, '') : h.name.split(' ')[0];
+  OBJECTS[id] = { ...h, label, type: 'hunt', verb: h.tracking ? 'Track' : 'Check', emoji: '🪤', blocking: false, skill: 'hunter',
     examine: `${h.examine} (Hunter ${h.level})` };
 }
 
@@ -1295,6 +1296,11 @@ export const NODE_XP_TUNE = {
   bird_snare: 1.15, squirrel_trap: 1, lizard_snare: 0.8, mousedeer_trail: 1.75, boar_pit: 1.46, python_trap: 2.17,
   crocodile_trap: 2.55, pangolin_burrow: 2.01, hornbill_nest: 1.75, colugo_trap: 2.12, tiger_trail: 2.26,
   qilin_trail: 2.63, garuda_nest: 2.23, naga_track: 2.75, phoenix_roost: 2.6,
+  // Tracking grounds sit between neighbouring Hunter tiers before the
+  // shared XP floor and any night, tool or whole-encounter bonuses.
+  tailorbird_thicket: 1.06, dragonfly_pool: 0.94, flying_fox_roost: 1.27, kingfisher_bank: 1.59,
+  otter_holt: 1.8, fiddler_crab_flat: 2.12, weaver_colony: 1.92, porcupine_den: 2.18,
+  owl_hollow: 2.26, orchid_mantis_patch: 2.47, cloud_leopard_ledge: 2.4, moon_hare_glade: 2.6,
   // Legacy single-species rewards seed the fishing ladder. The shared
   // per-fish boost and late-level scaling apply after tier alignment.
   fishing_spot: 3.55, sardine_spot: 2.5, tilapia_spot: 1.545, perch_spot: 1.366, mackerel_spot: 1.464, keli_spot: 1.339,

@@ -2,6 +2,7 @@ import { DAY_CYCLE_MS, TICK_MS } from '../config.js';
 import { classGatheringRate } from '../data/classes.js';
 import { fishingCastRate } from '../data/fishingWaters.js';
 import { fieldForecast } from './fieldweather.js';
+import { lureCondition } from './lureWear.js';
 import { toolBonus } from './tools.js';
 
 // Percentage points of cast speed. The tackle weights in fishingWaters
@@ -40,6 +41,8 @@ export function fishingBite(game, def, tackleId = game.fishingTackle || 'grub') 
     { name: weather, pct: pattern.weather[wet] },
   ];
   if (tide) factors.push({ name: tide, pct: pattern.tide[low ? 0 : 1] });
+  const wear = game.lureWear?.[tackleId] && lureCondition(game, tackleId);
+  if (wear?.penalty && wear.stock) factors.push({ name: wear.damage, pct: -wear.penalty });
   const pct = factors.reduce((sum, factor) => sum + factor.pct, 0);
   return { mult: 1 + pct / 100, pct, weather, period, tide, factors };
 }

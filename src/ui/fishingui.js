@@ -4,6 +4,7 @@ import { TACKLE, WATER_SITES, fishingPool, selectCatches, siteLevel, tackleReaso
 import { OBJECTS } from '../data/objects.js';
 import { getItem } from '../data/items.js';
 import { fishingPace } from '../game/fishingConditions.js';
+import { lureCondition, lureRisk, replaceLure } from '../game/lureWear.js';
 import { fishCatchXp, NIGHT_TREE_BONUS } from '../game/skilling.js';
 import { xpText } from '../game/skillset.js';
 import { nearestObject } from '../game/skillguide.js';
@@ -17,7 +18,6 @@ const tackleIds = Object.keys(TACKLE);
 const sites = Object.keys(WATER_SITES);
 const waters = { freshwater: 'Freshwater', brackish: 'Brackish water', saltwater: 'Saltwater' };
 const stock = (game, tackle) => game.inventory.count(tackle.itemId);
-const supplies = Object.values(TACKLE);
 const fishName = id => getItem(id).name.replace(/^raw (.)/i, (_, initial) => initial.toUpperCase());
 const secondsLeft = (game, school) => Math.max(0, Math.ceil((school.until - (game.tickCount || 0)) * TICK_MS / 1000));
 const currentSpot = game => game.player?.action?.type === 'fish' ? game.player.action.obj : null;
@@ -33,10 +33,79 @@ export function schoolStatus(game, spot, pool) {
 }
 
 export function currentTackleLabel(game, compact = false) {
-  const rig = TACKLE[game.fishingTackle] || TACKLE.grub;
+  const key = Object.hasOwn(TACKLE, game.fishingTackle) ? game.fishingTackle : 'grub';
+  const rig = TACKLE[key], wear = lureCondition(game, key);
   const count = qty(stock(game, rig));
-  if (compact) return `×${count} · ${rig.name}`;
-  return `${rig.name} ×${count} · ${rig.consumable ? '1 per cast' : 'Reusable'}`;
+  if (compact) return `×${count} · ${wear?.stock ? wear.pct + '% · ' : ''}${rig.name}`;
+  const name = `${rig.name} ×${count}`;
+  if (!wear) return name + ' · 1 per cast';
+  if (!wear.stock) return name + ' · Out of lures';
+  const damage = wear.damage ? ` · ${wear.damage} (−${wear.penalty}% speed)` : '';
+  return `${name} · ${wear.pct}%${damage} · ${spareLabel(wear)}`;
+}
+
+const spareLabel = wear => wear.spares ? `${qty(wear.spares)} spare${wear.spares === 1 ? '' : 's'}` : 'No spares';
+
+function conditionHTML(wear) {
+  if (!wear) return '';
+  const hint = `<div>${esc(wear.weakness)}</div>`;
+  if (!wear.stock) return `<b>New lure · ${qty(wear.max)} durability</b>` + hint;
+  const danger = wear.pct <= 20 || wear.penalty;
+  return `<header><strong>Durability ${qty(wear.left)}/${qty(wear.max)} · ${wear.pct}%</strong><span>${spareLabel(wear)}</span></header>`
+    + `<span class="fish-wear-bar${danger ? ' low' : ''}" aria-hidden="true"><i style="width:${wear.pct}%"></i></span>`
+    + (wear.damage ? `<b class="fish-warning">${esc(wear.damage)} · −${wear.penalty}% cast speed</b>` : '')
+    + hint;
+}
+
+// Only the equipped lure can be discarded. A cast made behind the picker may
+// wear it down further or break it and put a different copy on the line.
+function bindLureWear(game, el, select, refresh) {
+  const panel = el('[data-lure-wear]'), summary = el('#fish-condition'), result = el('[data-lure-result]');
+  const replace = el('[data-lure-replace]'), prompt = el('[data-lure-prompt]');
+  const keep = el('[data-lure-cancel]'), discard = el('[data-lure-confirm]');
+  let key, pending, previous;
+  const replaceable = w => key === (game.fishingTackle || 'grub') && w?.spares > 0 && w.left < w.max;
+  const sameCopy = w => pending && key === pending.key && replaceable(w) && w.stock === pending.stock && w.left <= pending.left;
+  const sync = id => {
+    key = id;
+    const wear = lureCondition(game, key);
+    const html = conditionHTML(wear);
+    if (html !== previous) {
+      summary.innerHTML = html;
+      previous = html;
+      result.textContent = '';
+    }
+    if (!sameCopy(wear)) pending = null;
+    const focused = panel.ownerDocument?.activeElement;
+    panel.hidden = !wear;
+    prompt.hidden = !pending;
+    replace.hidden = !!pending || !replaceable(wear);
+    if (!pending && (focused === keep || focused === discard || (replace.hidden && focused === replace))) {
+      const next = replace.hidden ? select : replace;
+      next.focus?.({ preventScroll: true });
+    }
+    return wear;
+  };
+  replace.addEventListener('click', () => {
+    const wear = lureCondition(game, key);
+    if (!replaceable(wear)) return refresh();
+    pending = { key, stock: wear.stock, left: wear.left };
+    el('#fish-replace-question').textContent = `Discard your worn ${TACKLE[key].name} and use one spare? Any remaining durability will be lost.`;
+    sync(key);
+    keep.focus?.();
+  });
+  keep.addEventListener('click', () => {
+    pending = null;
+    sync(key);
+  });
+  discard.addEventListener('click', () => {
+    const valid = sameCopy(lureCondition(game, key));
+    pending = null;
+    const changed = valid && replaceLure(game, key);
+    refresh();
+    result.textContent = changed ? `Fresh ${TACKLE[key].name} fitted.` : 'Lure or stock changed. Nothing discarded.';
+  });
+  return sync;
 }
 
 function catchChance(id, pool, school) {
@@ -103,10 +172,12 @@ function speciesHTML(game, def, rows, level, chosen, target) {
     const night = (fish.night ?? def.night)
       ? (game.isNight?.() ? ' · Night bonus included' : ` · +${Math.round((NIGHT_TREE_BONUS - 1) * 100)}% XP at night`) : '';
     const options = fish.choices.map(id => TACKLE[id].name).join(' · ');
+    const risk = fish.chance && lureRisk(chosen, fish.id);
     const locked = fish.afterSchool ? '0% now' : !fish.choices.includes(chosen) ? 'Other tackle' : level < fish.level ? 'Locked' : 'Unavailable';
     const odds = fish.chance ? `<b class="fish-odds">${dropPercent(fish.chance)}</b>` : `<span class="fish-locked">${locked}</span>`;
     return `<li${fish.id === target ? ' class="fish-target-row"' : ''}><span class="fish-art" aria-hidden="true">${itemIconSVG(fish.id, 96)}</span>`
       + `<div><b>${esc(name)}</b><small>Lv ${qty(fish.level)} · <strong>${xpText(xp)} XP</strong>${night}</small>`
+      + (risk ? `<small class="fish-risk">Lure risk · ${esc(risk)}</small>` : '')
       + `${!fish.chance && !fish.afterSchool && options ? `<small>${esc(options)}</small>` : ''}</div>${odds}</li>`;
   }).join('');
 }
@@ -139,8 +210,20 @@ export function openFishingTackle(ui, obj, { back = ui.rememberModal?.(), releas
         <div class="fish-conditions" data-fish-conditions></div>
       </section>
       <section class="fish-choices">
-        <header><label for="fish-tackle">Bait or lure</label><span data-equipped></span></header>
-        <select id="fish-tackle" aria-describedby="fish-detail fish-pace">${rigs}</select>
+        <header><label for="fish-tackle">Bait or lure</label><small data-equipped></small></header>
+        <select id="fish-tackle" aria-describedby="fish-condition fish-detail fish-pace">${rigs}</select>
+        <div class="fish-wear" data-lure-wear hidden>
+          <div id="fish-condition"></div>
+          <button type="button" data-lure-replace hidden>Use a spare</button>
+          <div class="fish-replace" role="group" aria-labelledby="fish-replace-question" data-lure-prompt hidden>
+            <strong id="fish-replace-question"></strong>
+            <div class="fish-actions">
+              <button type="button" data-lure-cancel>Keep lure</button>
+              <button type="button" data-lure-confirm aria-describedby="fish-replace-question">Discard and replace</button>
+            </div>
+          </div>
+          <div data-lure-result role="status"></div>
+        </div>
         <div class="fish-forecast">
           <details data-fish-rate>
             <summary id="fish-pace"></summary>
@@ -178,14 +261,19 @@ export function openFishingTackle(ui, obj, { back = ui.rememberModal?.(), releas
     const el = selector => body.querySelector(selector);
     const select = el('#fish-tackle'), apply = el('[data-fish-apply]'), findRod = el('[data-find-rod]');
     const previewFastest = el('[data-fastest]'), targetSelect = el('#fish-target');
+    const updateWear = bindLureWear(game, el, select, () => update());
     const previewSpot = () => obj || currentSpot(game);
     const rewardKey = () => [game.skills.level('fishing'), game.isNight?.(), game.jobClass,
       game.skills.xpAtLevel?.('fishing', 1, 'resource')].join('|');
     const supplyKey = () => {
       const spot = previewSpot(), school = spot && game.fishSchools?.at?.(spot);
       const pace = fishingPace(game, def, chosen);
+      const supplies = tackleIds.map(id => {
+        const w = lureCondition(game, id);
+        return w ? [w.stock, w.left, w.damage, w.penalty].join(',') : stock(game, TACKLE[id]);
+      });
       return [rewardKey(), game.fishingTackle, currentSpot(game)?.def?.name, pace.weather, pace.period, pace.tide, pace.rate,
-        spot?.x, spot?.y, school?.fishId, school?.until, game.hasTool?.('rod'), ...supplies.map(t => stock(game, t))].join('|');
+        spot?.x, spot?.y, school?.fishId, school?.until, game.hasTool?.('rod'), ...supplies].join('|');
     };
     let last, shownSchool, fastest, lastList, lastWeather, lastDetail, lastTargets;
     const updateTargets = level => {
@@ -249,15 +337,18 @@ export function openFishingTackle(ui, obj, { back = ui.rememberModal?.(), releas
       el('[data-water-kind]').textContent = waters[def.water];
       el('[data-fishing-level]').textContent = `Fishing Lv ${qty(level)}`;
       el('[data-equipped]').textContent = `Selected · ${currentTackleLabel(game)}`;
+      const lure = updateWear(chosen);
       el('[data-odds-label]').textContent = stock(game, rig) ? 'Chance per catch' : 'Preview only · Item missing';
       for (const opt of select.options) {
         const tackle = TACKLE[opt.value], min = siteLevel(def, opt.value);
-        const stockText = `×${qty(stock(game, tackle))} · ${tackle.consumable ? '1 per cast' : 'Reusable'}`;
+        const wear = lureCondition(game, opt.value);
+        const status = !wear ? '1 per cast' : !wear.stock ? 'Empty' : `${wear.pct}%${wear.damage ? ' · ' + wear.damage : ''}`;
+        const stockText = `×${qty(stock(game, tackle))} · ${status}`;
         const gate = !Number.isFinite(min) ? ' · No match' : min > level ? ` · Lv ${qty(min)}` : '';
         const label = `${tackle.name} · ${stockText}${gate}`;
         if (opt.textContent !== label) opt.textContent = label;
       }
-      const detail = `<small>${esc(rig.description)} ${rig.consumable ? 'Uses one per cast, even on release.' : 'Keep one in your bag to reuse it.'}</small>`
+      const detail = `<small>${esc(rig.description)} ${lure ? 'If it breaks, a matching spare takes over automatically.' : 'Uses one per cast, even on release.'}</small>`
         + (reason ? `<small class="fish-warning">${esc(reason)}</small>` : '')
         + (stops ? `<small class="fish-warning">Switching will stop fishing at ${esc(current.name)}.</small>` : '')
         + (losesSchool ? `<small class="fish-warning">This tackle misses the ${esc(losesSchool.name)} school. Normal cast time and catches apply.</small>` : '')

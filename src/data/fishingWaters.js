@@ -114,7 +114,7 @@ export const TACKLE = {
     [4, 'trout salmon anchovy sardine harlequin_rasbora lemon_barb'],
     [2, 'tilapia climbing_perch tiger_barb glass_perchlet mackerel striped_mullet milkfish sultan_fish banded_archerfish yellowtail_scad spotted_scat'],
     [1, 'peacock_bass queenfish rabbitfish'],
-  ], { consumable: true }),
+  ]),
   worm: tackle('fishing_bait', 'Marine worm', 'Fish the shallows for whiting, grunters and small estuary fish.', [
     [2, 'anchovy sardine glass_perchlet rabbitfish'],
     [3, 'striped_mullet milkfish white_pomfret flower_crab spotted_scat spotted_sicklefish batfish'],

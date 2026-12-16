@@ -22,12 +22,12 @@ import { geographicWorld, geographicTile, legacyTile, PORT_SITES } from '../data
 import { buildRelief, setActiveRelief, tileLift } from './relief.js';
 import { arrangeMining } from '../data/miningLayout.js';
 import { placeEmpyreanArchive } from '../data/digsites.js';
-import { placeSupplementalHunterSites, placeSupplementalLandSites } from './landResourceSites.js';
+import { placeHunterGrounds, placeSupplementalHunterSites, placeSupplementalLandSites } from './landResourceSites.js';
 import { installIslandGathering } from './islandGatheringSites.js';
 import { compactGatheringNodes, spaceGatheringNodes } from './resourceSpacing.js';
 import { placeNewMinerals } from '../data/mineralSites.js';
 import { assignFishingWaters, placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
-import { TACKLE, fishingPool, missingTackleReason, tackleReason } from '../data/fishingWaters.js';
+import { TACKLE, fishingPool, missingTackleReason, tackleForItem, tackleReason } from '../data/fishingWaters.js';
 import { fishingPace } from './fishingConditions.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
 import { growWildTrees, restoreWoodland, woodlandAccess } from './wildtrees.js';
@@ -716,6 +716,7 @@ export class Game extends GameFields {
     this.festivals = new Festivals(this);   // Singapore's festivals on the real calendar: greetings and a treat (festivals.js)
     this.gathering = new Gathering(this);   // gathering streaks, lucky finds and daily skilling contracts (gathering.js)
     this.fishingTackle = 'grub';
+    this.lureWear = {};
     this.fishSchools = new FishSchools(this);   // a school of fish now and then at a spot near you (fishschool.js)
     this.teleports = new Teleports(this);   // the Town (K) and Grave (R) teleports (teleports.js)
     this.discovery = new Discovery(this);   // what the encyclopedia shows as found (discovery.js)
@@ -946,13 +947,16 @@ export class Game extends GameFields {
     installRegionalHunts(this, { parade: true });
     if (isGeographic) installRailDistricts(this);
     installRegionalLevels(this);
-    installIslandGathering(this);
+    const hunterGrounds = installIslandGathering(this);
     protectWorksiteApproaches(this);
     yield;
     // Natural trees fill the ground left by all the sites, including the
     // expanded towns, the MRT districts and their relocated neighbours and
     // patrols. Planted last, they move none of them (tests/wildtrees.test.mjs).
     if (isGeographic && wildTrees) growWildTrees(this);
+    // Traps use the surveyed clearings. Plant the seeded forest first so
+    // the new sites never change the stream of rolls used by older saves.
+    placeHunterGrounds(this.world, hunterGrounds);
     if (wildTrees) {
       const canChop = woodlandAccess(this.world);
       installStreetTrees(this, canChop);
@@ -10377,6 +10381,8 @@ export class Game extends GameFields {
     const sell = Math.min(qty, have);
     if (!Number.isSafeInteger(sell) || sell <= 0) return 0;
     this.inventory.remove(itemId, sell, q);
+    const rig = tackleForItem(itemId);
+    if (rig && !this.inventory.count(itemId) && !this.bank.count(itemId)) delete this.lureWear[rig];
     const premium = q ? 0 : this.lifePlay?.premium(itemId, sell, price, true) || 0;
     const proceeds = price * sell + premium;
     this.inventory.add('coins', proceeds);
