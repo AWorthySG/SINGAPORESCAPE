@@ -16,6 +16,7 @@ import { SLAYER_REWARDS } from '../src/data/slayer.js';
 import { RARE_DROP_TABLE } from '../src/data/npcs.js';
 import { TOKEN_SHOP } from '../src/game/culling.js';
 import { gatherSources, itemSources } from '../src/game/skillguide.js';
+import { roundsForClass } from '../src/game/rounds.js';
 import { obtainableItems, warmDiscovery } from '../src/game/discovery.js';
 import { openSkillGuide, skillListHTML, PAGE } from '../src/ui/skillguideui.js';
 import { MapViewport, mapFrame } from '../src/ui/mapviewport.js';
@@ -58,7 +59,7 @@ test('item sources read from the fixed tables match a search of each table', () 
     assert.deepEqual(kinds(id, 'node', (s) => s.source), gatherSources().filter((s) => s.gives.some((g) => g.id === id)), `${id}: nodes`);
     assert.deepEqual(kinds(id, 'node', (s) => s.chance), gatherSources().map((s) => s.gives.find((g) => g.id === id)).filter(Boolean).map((g) => g.chance), `${id}: first give per node`);
     assert.deepEqual(kinds(id, 'shop', (s) => s.shopId), Object.entries(SHOPS).filter(([, sh]) => (sh.stock || []).some((e) => e.id === id)).map(([k]) => k), `${id}: shops`);
-    assert.deepEqual(kinds(id, 'casket', (s) => s.tier), Object.entries(CLUE_TIERS).filter(([, t]) => (t.reward || []).some((e) => e.id === id)).map(([k]) => k), `${id}: caskets`);
+    assert.deepEqual(kinds(id, 'casket', (s) => s.tier), Object.entries(CLUE_TIERS).filter(([, t]) => (t.reward || []).some((e) => e.id === roundsForClass(id))).map(([k]) => k), `${id}: caskets`);   // (a casket's rounds come as each class's own family, #1189)
     assert.deepEqual(kinds(id, 'textileOrder', (s) => s.name), PATTERNS.filter((p) => p.reward === id).map((p) => p.name), `${id}: textiles`);
     assert.equal(kinds(id, 'token', (s) => s.cost)[0], TOKEN_SHOP.find((e) => e.id === id)?.cost, `${id}: tokens`);
     assert.equal(kinds(id, 'slayer', (s) => s.cost)[0], SLAYER_REWARDS.find((e) => e.id === id)?.cost, `${id}: slayer`);
