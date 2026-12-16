@@ -1,4 +1,5 @@
 import { previewXpRate } from '../game/playbalance.js';
+import { GATHER_RANGES } from '../game/gatherarea.js';
 import { agilityMarkChance, stallRestockTicks } from '../game/lifespecialties.js';
 import { thiefPurseHTML } from './economyui.js';
 import { openIslandSkill } from './islandlifeui.js';
@@ -76,6 +77,17 @@ export function gatherPicksHTML(game) {
     + `<button type="button" class="wm-go" data-untick="1">Untick all (${ids.length})</button></div>`;
 }
 
+function gatherRangeHTML(game, skill) {
+  const radius = game.gatherRange(skill);
+  const help = radius
+    ? `Auto Gather stays within ${radius} tiles of your starting tile and waits for respawns. Changing range centres the area on you again.`
+    : 'Auto Gather can travel across the map to find your picks.';
+  const choices = GATHER_RANGES.map((r) => `<button type="button" class="sgx-chip${r === radius ? ' on' : ''}" data-gather-range="${r}" aria-pressed="${r === radius}">${r ? r + ' tiles' : 'Anywhere'}</button>`);
+  return `<div class="sg-gather-range" role="group" aria-labelledby="sg-range-title" aria-describedby="sg-range-help">`
+    + `<b id="sg-range-title">Gather range</b><div class="sg-range-choices">${choices.join('')}</div>`
+    + `<div id="sg-range-help">${help}</div></div>`;
+}
+
 function startAutoGatherHTML(game, skill) {
   const beds = skill === 'farming';
   const count = game._gatherPicksFor(skill).length;
@@ -95,9 +107,10 @@ function startAutoGatherHTML(game, skill) {
   const running = plan.active;
   const requirement = plan.blocked ? ` <b>${esc(plan.detail || plan.hint)}</b>` : '';
   const stop = running ? '<button type="button" class="wm-go" data-stop-gather="1">Stop Auto</button>' : '';
-  const start = !running || !active || (count && !usingPicks) ? '<button type="button" class="wm-go" data-start="1" aria-describedby="sg-gather-plan">Start Auto Gather</button>' : '';
+  const start = !running || !active || (count && !usingPicks) ? `<button type="button" class="wm-go" data-start="1" aria-describedby="sg-gather-plan${count ? ' sg-range-help' : ''}">Start Auto Gather</button>` : '';
   return `<div class="sgx-howto sg-picks">${stop}${start}`
-    + `<span id="sg-gather-plan">${beds ? '<b>Shared beds.</b> ' : ''}${mode ? `<b>${mode}</b> ` : ''}${help}${count > 1 ? ' Takes turns at ready spots you can safely walk to.' : ''}${requirement}</span></div>`;
+    + `<span id="sg-gather-plan">${beds ? '<b>Shared beds.</b> ' : ''}${mode ? `<b>${mode}</b> ` : ''}${help}${requirement}</span>`
+    + (count ? gatherRangeHTML(game, skill) : '') + '</div>';
 }
 
 // A crop visit is a separate choice even when all the shared beds are available.
@@ -1193,6 +1206,14 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       body.querySelector('[data-start]')?.focus({ preventScroll: true });
     }
     else if (d.untick) { game.clearGatherPicks(); const sc = body.scrollTop; render(body); body.scrollTop = sc; }
+    else if (d.gatherRange !== undefined && PICK_SKILLS.has(v.skill)) {
+      const radius = Number(d.gatherRange);
+      if (!game.setGatherRange(v.skill, radius)) return;
+      const scroll = body.scrollTop;
+      render(body);
+      body.scrollTop = scroll;
+      body.querySelector(`[data-gather-range="${radius}"]`)?.focus({ preventScroll: true });
+    }
     else if (d.start) {
       const modal = ui.modal;
       if (game.startGatheringFromGuide(v.skill) && ui.modal === modal) ui.closeModal();

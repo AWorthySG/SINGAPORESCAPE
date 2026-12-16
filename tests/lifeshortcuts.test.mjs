@@ -69,6 +69,7 @@ test('the shortcut previews and starts the selected kinds for that skill, includ
   g.skills.xp.mining = xpForLevel(resourceLevel(30));
   g.inventory.add('bronze_pickaxe', 1);
   g.toggleGatherPick(['tin_rock', 'tree', 'copper_rock']);
+  g.setGatherRange('mining', 0);   // this shortcut starts from town
   assert.equal(lifeShortcutHint(g, 'mining'), 'Tin rock · Copper rock');
   assert.ok(runQuickAction(g, 'go:mining'));
   assert.ok(['tin_rock', 'copper_rock'].includes(g.player.action?.obj?.objId));
@@ -226,6 +227,7 @@ test('Community Gardening gathers without seeds and follows selected beds while 
   }
   h.gatherPicks.add('tree');
   h.gatherPicks.add('coconut_garden');
+  h.setGatherRange('farming', 0);
   assert.match(lifeShortcutHint(h, 'farming'), /Coconut and rice garden/);
   assert.ok(startLifeSkill(h, 'farming'));
   assert.equal(h._autoLife?.objId, 'coconut_garden');

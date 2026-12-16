@@ -30,6 +30,7 @@ import { OBJECTS } from '../data/objects.js';
 import { fishingPool, siteLevel, TACKLE, weightedFishXp } from '../data/fishingWaters.js';
 import { planTravel } from './travel.js';
 import { gatherAccess } from './gatheraccess.js';
+import { inGatherArea } from './gatherarea.js';
 
 export const MAX_GOALS = 3;
 // A gathering skill this close to its next new source gets a nudge.
@@ -351,12 +352,19 @@ function safeLand(cfg, from, bufs) {
 // The mode asks on every idle tick. Reuse the distances while the tile,
 // fighting level, objects and monsters are the same.
 let land = null;
-function safeLandNow(game) {
+function safeLandNow(game, area = null) {
   const p = game.playerTile(), danger = dangerGrid(game), W = game.world;
-  const key = `${p.x},${p.y}:${game.fightLevel?.()}:${W._objRev}:${W.tidalRoute?.open}`;
+  const bounds = area ? `${area.x},${area.y},${area.radius}` : '';
+  const key = `${p.x},${p.y}:${game.fightLevel?.()}:${W._objRev}:${W.tidalRoute?.open}:${bounds}`;
   if (land?.game === game && land.world === W && land.danger === danger && land.key === key
       && land.blocked === W.isBlocked && land.cfg.edges === (W.cliffEdges || null)) return land;
   const cfg = safeRouteCfg(game);
+  // Constrain the walk itself. A nearby rock across a channel might only
+  // be reachable by leaving the chosen area and walking back in.
+  if (area) {
+    const blocked = cfg.isBlocked;
+    cfg.isBlocked = (x, y) => !inGatherArea(area, x, y) || blocked(x, y);
+  }
   land = { game, world: W, danger, key, cfg, blocked: W.isBlocked, ...safeLand(cfg, p, land?.game === game ? land.bufs : null) };
   return land;
 }
@@ -457,8 +465,10 @@ export function safeToGather(game, node) {
 }
 
 /** Reuse the same safe distances that chose the node, even for long walks. */
-export function safeGatherWalk(game, node) {
-  return node && safeNodes(game)(node) ? safeLandNow(game).walk(node) : null;
+export function safeGatherWalk(game, node, area = null) {
+  const p = game.playerTile();
+  if (!node || !inGatherArea(area, p.x, p.y) || !inGatherArea(area, node.x, node.y) || !safeNodes(game)(node)) return null;
+  return safeLandNow(game, area).walk(node);
 }
 
 /** Share the safe walking distances across a batch of candidate nodes. */
@@ -470,7 +480,9 @@ export function safeGatherReach(game) {
 
 /** Start at the nearest safe pick, then give each selected kind a turn.
  *  Compare walking steps, since a rock across a channel can look close. */
-export function nextPickedGatherNode(game, kinds, current, { exclude, onWait, differentOnly = false } = {}) {
+export function nextPickedGatherNode(game, kinds, current, { exclude, onWait, differentOnly = false, area = null } = {}) {
+  const p = game.playerTile();
+  if (!inGatherArea(area, p.x, p.y)) return null;
   const access = gatherAccess(game), safe = safeNodes(game);
   const start = kinds.indexOf(current);
   const ticksPerStep = game.player.stepMul * game.player.runMul;
@@ -481,8 +493,8 @@ export function nextPickedGatherNode(game, kinds, current, { exclude, onWait, di
     if (differentOnly && id === current) continue;
     let best = null, distance = Infinity, localWait = false, restock = Infinity;
     for (const node of nodesOf(game.world, [id])) {
-      if (specialNode(node) || !safe(node) || access(node, { ignoreDepleted: true })) continue;
-      const walk = (steps ||= safeLandNow(game).steps)(node);
+      if (!inGatherArea(area, node.x, node.y) || specialNode(node) || !safe(node) || access(node, { ignoreDepleted: true })) continue;
+      const walk = (steps ||= safeLandNow(game, area).steps)(node);
       if (!Number.isFinite(walk)) continue;
       if (node.depleted) {
         if (walk < waitDist) { waiting = node; waitDist = walk; }
@@ -502,7 +514,7 @@ export function nextPickedGatherNode(game, kinds, current, { exclude, onWait, di
     }
     // When a nearby Gem will return sooner than we could reach a distant
     // one, keep working other picks here and try Gem again next turn.
-    if (distance > AUTO_NEAR && localWait && (id === current || restock <= distance * ticksPerStep)) continue;
+    if (!area && distance > AUTO_NEAR && localWait && (id === current || restock <= distance * ticksPerStep)) continue;
     return best;
   }
   if (nearest) return nearest;

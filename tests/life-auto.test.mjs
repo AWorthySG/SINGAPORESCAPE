@@ -53,6 +53,7 @@ test('picked gardens take precedence in Auto, stopping cancels the walk without 
   const g = fresh();
   g.inventory.add('chilli_seed', 3);
   g.gatherPicks.add('coffee_garden');
+  g.setGatherRange('farming', 0);
   assert.ok(runQuickAction(g, 'auto:farming'));
   assert.equal(g._autoLife.picks, 'farming');
   assert.equal(g._autoLife.objId, 'coffee_garden');

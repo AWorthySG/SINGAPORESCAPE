@@ -209,7 +209,7 @@ export class QuickBar {
       const running = [active, care && 'parenting'].filter(Boolean);
       const hint = auto
         ? 'Tap a skill to start. Make all can use several recipes at the same station. Tap a running skill to stop it.'
-        : 'Gathering follows saved picks or the best safe spot. Make all uses every recipe you can make at that station. The card shows the first recipe and its materials.';
+        : 'Gathering uses your saved picks and range. With no picks, it finds the best safe spot. Make all uses every recipe you can make at that station.';
       body.innerHTML = '<div class="life-modes" role="group" aria-label="Life skill actions">'
         + `<button type="button" data-life-mode="shortcuts" aria-pressed="${!auto}">Shortcuts</button>`
         + `<button type="button" data-life-mode="auto" aria-pressed="${auto}">Auto${running.length ? ' · On' : ''}</button>`

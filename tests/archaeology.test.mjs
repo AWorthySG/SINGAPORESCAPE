@@ -283,6 +283,7 @@ test('Archaeology has unlocks, a teleport, golden hours, a life perk and a guide
 test('auto gather digs: a ticked site, and the Life skills shortcut to the best site you can dig', async () => {
   const g = newGame();
   g.toggleGatherPick(['kampong_ruins']);
+  g.setGatherRange('archaeology', 0);
   assert.ok(g.startGatherPicks());
   for (let i = 0; i < 400 && g.player.action?.type !== 'excavate'; i++) g.update(600);
   assert.equal(g.player.action?.obj?.objId, 'kampong_ruins');

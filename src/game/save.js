@@ -12,7 +12,9 @@ import { readAppearance } from './appearance.js';
 import { readTrophyExchange } from './bossexchange.js';
 import { readFieldRecords } from './fieldrecords.js';
 import { syncFieldSites } from './fieldweather.js';
-import { captureResumeTask, readResumeTask } from './resumetask.js';
+import { captureGatherRound, captureResumeTask, readResumeTask } from './resumetask.js';
+import { GATHER_RANGES } from './gatherarea.js';
+import { PICK_SKILLS } from './skillguide.js';
 import { activeLifeAuto } from './quickbar.js';
 import { jobKey } from './autoprocess.js';
 import { GATHER_SKILL } from './gathering.js';
@@ -197,6 +199,8 @@ export function captureAwayWork(game) {
   if (active || (game.autoGather && (!a || a.type === 'attack') && job?.kind === 'gather')) {
     const target = active ? site(a.obj) : { id: job.objId };
     const work = { ...base, kind: 'gather', ...target, best: game.autoGatherBest || null };
+    const round = captureGatherRound(game);
+    if (round) work.area = round.area;
     if (a?.pickTicks) work.pickTicks = a.pickTicks;
     if (a?.type === 'fish') work.cast = a.castProgress || 0;
     if (a?.type === 'dive' && a.breath != null) {
@@ -301,7 +305,7 @@ function captureSnapshot(game, reuseSlots) {
     gunRoundsGiven: !!game.gunRoundsGiven,   // the one-off rounds for guns from before the ammo slot (rounds.js)
     playMs: Math.floor(game.playMs || 0),   // time played, shown when choosing between a cloud and a device save
     settings: { running: game.running, autoCfg: game.autoCfg, autoGather: game.autoGather, gatherPicks: [...(game.gatherPicks || [])], knowledgeStrikes: game.knowledgeStrikes, minimalHud: !!game.minimalHud,
-      lastGatherObjId: game.lastGatherObjId || null,
+      gatherRanges: { ...game.gatherRanges }, lastGatherObjId: game.lastGatherObjId || null,
       autoUpgrade: { refine: game.autoUpgrade?.refine === true, enchant: game.autoUpgrade?.enchant === true },
       worldLabels: game.worldLabels || 'smart', tips: game.tipsOn !== false, tipsSeen: [...(game.tipsSeen || [])],
       colourBlind: !!game.colourBlind, reduceMotion: !!game.reduceMotion, screenShake: game.screenShake !== false, xpDisplay: game.xpDisplay || 'combined',
@@ -1009,6 +1013,9 @@ function migrateMapCoordinates(game, data) {
   if (task?.kind === 'work' || task?.kind === 'walk') {
     const tile = task.kind === 'walk' ? mapOpenTile(task) : mapPoint(task);
     data.resumeTask = tile ? { ...task, ...tile } : null;
+  } else if (task?.kind === 'gather') {
+    const centre = mapPoint(task.area);
+    data.resumeTask = centre ? { ...task, area: { ...centre, radius: task.area.radius } } : null;
   }
 
   if (Array.isArray(data.clue?.spots)) {
@@ -1332,6 +1339,11 @@ function loadFields(game, data) {
   game.story?.load(data.story);   // the main story and lore pages (older saves: caught up from their quests)
   game.discovery?.load(data.discovery);   // encyclopedia discoveries (older saves: from the bag, bank and Collection log)
   if (Array.isArray(data.settings?.gatherPicks)) game.gatherPicks = new Set(data.settings.gatherPicks.filter((id) => typeof id === 'string'));
+  game.gatherRanges = {};
+  for (const skill of PICK_SKILLS) {
+    const radius = data.settings?.gatherRanges?.[skill];
+    if (GATHER_RANGES.includes(radius)) game.gatherRanges[skill] = radius;
+  }
   if (data.learning) game.learning.load(data.learning);
   if (data.settings?.knowledgeStrikes === false) game.knowledgeStrikes = false;
   game.minimalHud = data.settings?.minimalHud === true;   // Settings > Minimal HUD (older saves: off)
