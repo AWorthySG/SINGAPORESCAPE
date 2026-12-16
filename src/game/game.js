@@ -105,7 +105,7 @@ import { ABILITY_BY_ID, abilitiesFor, AWORTHY_RESOLVE, CLASS_TECHNIQUES, CLASS_T
 import { classPassiveMods, CLASS_SKILL } from '../data/classPassives.js';
 import { raceOf, matchup, RACE_BONUS, RACE_PENALTY } from '../data/races.js';
 import { DOT_KINDS } from '../data/bossAbilities.js';
-import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, classGearOptions, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate } from '../data/classes.js';
+import { CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, equivalentWeapon, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWear, equivalentArmour, classGearFor, classGearOptions, canWield, classesForType, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, classGatheringRate, classProductionXpRate } from '../data/classes.js';
 import { STYLE_TRACKS, sumPerks, perkAtLevel, rankName, PERK_SKILLS, PERK_CAPS } from '../data/perks.js';
 import { ELEMENTS, AOE_RADIUS, elementMatchup, elementMult, spellsFor, classSpell } from '../data/magic.js';
 import { skillXpForLevel, agilityAsCombatXp, pastCapXpMult } from '../data/xp.js';
@@ -581,6 +581,7 @@ export class Game extends GameFields {
     yield;
 
     this.skills = new Skills(this.bus, () => CLASS_BY_ID[this.jobClass]?.style === 'dance');
+    this.skills.classProductionXpRate = id => classProductionXpRate(this.jobClass, id);
     Play.initPlay(this);   // Focus, Rested XP and the gravestone (playbalance.js)
     this.skills.timeMult = (id) => goldenMult(id, this.gameHour()) * Play.xpMult(this) * (this.gathering?.xpMult(id) ?? 1);   // golden hours (skillhours.js), rested and tired, gathering streaks
     this.inventory = new Inventory(this.bus);
@@ -2109,7 +2110,7 @@ export class Game extends GameFields {
     const canSpeedUp = making || (skill && a.type !== 'fish' && !a.releaseCatch && !obj.depleted && !(a.type === 'dive' && a.surface > 0));
     // With the skill's unlocks (skillunlocks.js); an instant make batch applies them per item itself.
     let going = making || a.releaseCatch ? resolver() : runSkillAction(this, a, resolver);
-    // A Fisher with a top-tier rod can occasionally finish two casts on
+    // A Dexterity class with a top-tier rod can finish multiple casts on
     // one school tick. Each completed cast pays its own bait and XP.
     if (a.type === 'fish' && !a.releaseCatch) {
       for (let i = 1; going && i < casts; i++) going = runSkillAction(this, a, resolver);

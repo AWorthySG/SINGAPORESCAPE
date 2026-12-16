@@ -28,7 +28,7 @@ import { MONSOON_COLLECTIONS, MONSOON_PATCHES } from './monsoonTrades.js';
 import { CLASS_TECHNIQUE_SHORTCUT, KEYBOARD_GROUPS } from './keyboard.js';
 import { TACKLE, FISH_CAST_TICKS } from './fishingWaters.js';
 import { ATTRS, ATTR_NAMES, attrForMode } from '../game/attributes.js';
-import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE } from './classes.js';
+import { CLASSES, CLASS_BY_ID, SECONDARY_WEAPON, WEAPON_TYPE_NAMES, ARMOUR_FAMILY, ARMOUR_FAMILIES, CLEAVE_SHARE, classGatheringRate, classProductionXpRate } from './classes.js';
 import { DEBUFFS } from '../game/debuffs.js';
 import { ITEMS, getItem, TWO_HANDED_TYPES, QUIVER_BOW_TYPES, FREE_HAND_TYPES } from './items.js';
 import { WORKSHOP_DROP_SHARE, GEAR_RETENTION, gearRetention, minimumDropLevel } from './dropEquipment.js';
@@ -492,6 +492,15 @@ export const CHAPTERS = [
         summary: `${CLASSES.length} classes, one weapon type each, chosen once for good.`,
         body: [
           `There are **${CLASSES.length} job classes** grouped by their primary damage attribute. Strength powers melee, Intelligence powers magic, and Dexterity powers ranged attacks and the Dancer’s whips. The Dancer also scales with Agility. Each class masters one main weapon type and one secondary type of the same style; no other weapons can be wielded. Armour (helm, body, legs, gloves and boots) belongs to one family per class; capes, jewellery and tools are open to everyone, and shields to every class but the Ninja, who holds a shuriken in each hand, and the [[the-monk|Monk]], who wears monk knuckles and monk gloves.`,
+          { heading: 'Life skill bonuses' },
+          'Your class determines these bonuses. They stay the same when you spend or reset stat points.',
+          () => ({ list: [
+            `**Strength classes** (Melee) get **+${pct(classGatheringRate('rogue', 'mining') - 1)} speed** in Mining and Woodcutting. They earn **+${pct(classProductionXpRate('rogue', 'smithing') - 1)} XP** in Smithing and Construction.`,
+            `**Dexterity classes** (Ranged and Dance) get **+${pct(classGatheringRate('archer', 'fishing') - 1)} speed** in Fishing, Foraging and Hunter. They earn **+${pct(classProductionXpRate('archer', 'fletching') - 1)} XP** in Fletching and Crafting.`,
+            `**Ranger** and **Wildlife Rescuer** reach **+${pct(classGatheringRate('ranger', 'hunter') - 1)} Hunter speed** in total, including the Dexterity bonus.`,
+            `**Fisher** gets the same Fishing bonus as other Dexterity classes and dives **${pct(classGatheringRate('fisher', 'diving') - 1)} faster**. **Firefighter** dives **${pct(classGatheringRate('firefighter', 'diving') - 1)} faster**.`,
+          ] }),
+          { heading: 'Class equipment' },
           () => ({ table: { head: ['Class', 'Primary attribute', 'Style', 'Main weapon', 'Secondary', 'Armour'], rows: classRows() } }),
           'Weapon and armour drops mostly turn into your own class\'s kind, so loot stays useful (see [[drops]]).',
         ],
@@ -1105,7 +1114,7 @@ export const CHAPTERS = [
           () => ({ table: { head: ['Skill', 'What it does'], rows: STAT_ROWS() } }),
           'Tap a skill in the Skills tab for its guide: where to train, what you can make, and a **Go** button to walk to the nearest spot.',
         ],
-        see: ['golden-hours', 'skill-unlocks', 'skill-chains'],
+        see: ['classes', 'golden-hours', 'skill-unlocks', 'skill-chains'],
       },
       {
         id: 'golden-hours', title: 'Golden hours',

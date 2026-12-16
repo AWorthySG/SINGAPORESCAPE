@@ -358,7 +358,8 @@
   font-variant-numeric: tabular-nums;
   white-space: normal;
 }
-#game-root #skills-grid .sk-bonus-total {
+#game-root #skills-grid .sk-bonus-total,
+#game-root #skills-grid .sk-class-speed {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -370,8 +371,15 @@
 }
 #game-root #skills-grid .sk-bonus-total.boosted { background: var(--sv-mint-soft); color: var(--sv-petrol); }
 #game-root #skills-grid .sk-bonus-total.penalty { background: #fbe1da; color: #9a3f33; }
-#game-root #skills-grid .sk-bonus-total b { font-size: 1.15em; font-weight: 900; }
-#game-root #skills-grid .sk-bonus-total > span { margin-inline-start: auto; }
+#game-root #skills-grid :is(.sk-bonus-total, .sk-class-speed) b { font-size: 1.15em; font-weight: 900; }
+#game-root #skills-grid :is(.sk-bonus-total, .sk-class-speed) > span { margin-inline-start: auto; }
+#game-root #skills-grid .sk-class-speed {
+  border-top: 1px solid var(--sv-line);
+  border-radius: 0 0 9px 9px;
+  background: var(--sv-gold-soft);
+  color: var(--sv-gold-ink);
+}
+#game-root #skills-grid .sk-class-speed > span { font-weight: 800; }
 #game-root #skills-grid .sk-sources {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(140px, 40%)), 1fr));
@@ -393,6 +401,7 @@
   font-size: max(13px, .94em);
   padding-bottom: 2px;
 }
+#game-root #skills-grid .sk-source:has(.sk-time-production) { grid-column: 1 / -1; }
 #game-root #skills-grid .sk-source.idle .sk-time { color: var(--sv-muted); }
 #game-root #skills-grid .sk-source.penalty .sk-time { color: inherit; }
 #game-root #skills-grid .sk-source b { color: var(--sv-mint-ink); white-space: nowrap; font-weight: 900; }

@@ -68,7 +68,9 @@ export class Skills {
   xpAtLevel(id, amount, source) {
     if (id === 'strength') id = 'attack';
     if (!(id in this.xp)) return 0;   // as addXp: no such skill, nothing gained
-    const mult = source === 'resource' ? resourceXpMult(id) : 1;
+    // Reward production in the same place for a single item, a batch and
+    // its preview. Quest rewards and lamps have their own XP sources.
+    const mult = source === 'resource' ? resourceXpMult(id) * (this.classProductionXpRate?.(id) ?? 1) : 1;
     const { family, quiz } = this.trainingBonuses(id, source);
     return amount * XP_RATE * this.lifeXpMult(id) * mult * (1 + family / 100) * (1 + quiz / 100);
   }
