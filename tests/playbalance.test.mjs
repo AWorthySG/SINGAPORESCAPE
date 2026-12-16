@@ -13,6 +13,7 @@ import { ITEMS, getItem } from '../src/data/items.js';
 import { GOLDEN, goldenMult } from '../src/data/skillhours.js';
 import { GATHER_FUN } from '../src/game/gathering.js';
 import { trainingXpBreakdown, trainingXpHTML } from '../src/ui/skillXpBonuses.js';
+import { countdown, focusTimer } from '../src/ui/bonusTimers.js';
 import { weaknessOf, WEAKNESS_BONUS } from '../src/game/combat.js';
 
 function fakeStorage() {
@@ -36,6 +37,29 @@ test('a new game starts with a full Focus bar and no rested pool', () => {
   assert.equal(g.play.rested, 0);
   assert.equal(g.play.grave, null);
   assert.equal(Play.xpMult(g), 1, 'nothing changes XP for a fresh character');
+});
+
+test('the Focus clock follows unattended drain, hands-on recovery and the home parlour', () => {
+  const g = boot();
+  assert.equal(countdown(1), '0:01');
+  assert.equal(countdown(0), '0:00');
+  assert.equal(focusTimer(g).time, '8:00:00');
+  g.autoBattle = true;
+  g.play.handsOnTick = -1e9;
+  tick(g, 5);
+  assert.equal(focusTimer(g).time, '7:59:57');
+  assert.equal(focusTimer(g).refilling, false);
+  Play.handsOn(g);
+  assert.equal(focusTimer(g).refilling, true);
+  g.play.handsOnTick = -1e9;
+  g.home.owned = true;
+  g.home.tiers.parlour = 1;
+  g.home.isHome = () => true;
+  assert.equal(focusTimer(g).refilling, true);
+  g.home.isHome = () => false;
+  g.play.focus = 0;
+  assert.equal(focusTimer(g).time, '0:00');
+  assert.equal(focusTimer(g).refilling, false);
 });
 
 test('automatic play spends Focus, hands-on play refills it, and it trickles back on its own', () => {
@@ -187,6 +211,15 @@ test('Skills previews the same combined bonus as a real award without consuming 
   game.gathering.streak = { skill, count: 25, tick: game.tickCount };
   const preview = trainingXpBreakdown(game, skill);
   assert.equal(preview.total, 4.5 * 1.02);
+  assert.equal(preview.timers.quiz, '1:00 left');
+  assert.equal(preview.timers.golden, '4:10 left');
+  assert.equal(preview.timers.rested, '0:02 of training');
+  assert.equal(trainingXpBreakdown(game, 'mining', 23).timers.golden, '4:35 left');
+  assert.equal(trainingXpBreakdown(game, 'mining', 10).timers.golden, 'Starts in 5:00');
+  assert.equal(trainingXpBreakdown(game, 'crafting', 23).timers.golden, '0:25 left');
+  game.gathering.streak.tick -= 50;
+  assert.equal(trainingXpBreakdown(game, skill).timers.streak, '0:01 to gather again');
+  game.gathering.streak.tick = game.tickCount;
   assert.equal(trainingXpBreakdown(game, 'mining').total, 1.5, 'Golden Hours and quiz bonuses are skill-specific');
   assert.equal(game.play.xpTick, false);
   Play.tickPlay(game);
@@ -199,6 +232,8 @@ test('Skills previews the same combined bonus as a real award without consuming 
   assert.equal(all.focus, .7);
   assert.equal(all.trail, 1.25);
   assert.equal(all.family, 2);
+  assert.equal(all.timers.family, 'Permanent');
+  assert.equal(all.timers.trail, '1 gather left');
   assert.match(trainingXpHTML(skill, all), /−30%/);
   assert.ok(Math.abs(game.skills.addXp(skill, 1, 'resource') / base - all.total) < 1e-9);
   assert.equal(game.play.xpTick, true);
