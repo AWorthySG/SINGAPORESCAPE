@@ -8,7 +8,7 @@ import { ITEMS } from '../src/data/items.js';
 import { airborne, shotLift } from '../src/render/airdepth.js';
 import { censerBolt, trackCenserShot } from '../src/render/censerSwing.js';
 import { drawRodHook, isSpellShot } from '../src/render/fxdepth.js';
-import { heroAnimFrame, projectileRelease, strikeClock } from '../src/render/heroanim.js';
+import { HERO_CLIPS, blowMs, heroAnimFrame, projectileRelease, strikeClock } from '../src/render/heroanim.js';
 import { releasedItem } from '../src/render/heldWeapons.js';
 import { Renderer, releaseHeroShots } from '../src/render/renderer.js';
 import { heroView } from '../src/render/motionkit.js';
@@ -179,7 +179,8 @@ test('player shot arts wait for their own clip release and keep a full flight', 
     const shot = game.effects[0], start = 1000 + i * 500;
     const frame = heroAnimFrame(game, start);
     assert.equal(frame.id, clip);
-    const release = start + frame.hits[0] * game.player.swingDur;
+    // The clip's own length: a Sniper's rifle pose may take longer than the swing to settle.
+    const release = start + frame.hits[0] * blowMs(game, HERO_CLIPS[clip]);
     assert.deepEqual(projectileRelease(game, shot), { time: release, serial: game.player.attackSerial });
     shot.life -= 12;
     Renderer.prototype._holdForStrike.call(renderer, start);
