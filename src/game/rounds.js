@@ -174,12 +174,11 @@ export function loadedRound(equipment) {
   return a?.qty > 0 && isRound(a.id) ? a.id : null;
 }
 
-/** Return the round fired even if a perk saves it or spending the last
- *  one loads a different stack before the shot reaches the target. */
+/** Return the round fired even if spending the last one loads a
+ *  different stack before the shot reaches the target. */
 export function spendRound(game, weaponType) {
   const id = loadedRound(game.equipment);
   if (!id || Math.random() >= (ROUND_SPEND[weaponType] ?? 0.2)) return id;
-  if (Math.random() < (game.perkMods?.('ranged').arrowSave || 0)) return id;
   game.equipment.setAmmo(id, game.equipment.ammo.qty - 1);
   if (!game.equipment.ammo && !reloadRounds(game)) game._outOfAmmo?.('You are out of rounds: your guns fire plain shot until you load more.');
   return id;

@@ -1,9 +1,8 @@
 // Arrows (the owner's call, December 2026). Arrows multiply a bow's Ranged
 // damage by 1 + arrowDmg instead of adding strength: every arrow gives the bow
 // the bronze arrow's strength, so a bronze arrow hits exactly as it always did.
-// Every shot uses an arrow up (the Quiver Master perk may still save one), each
-// counted on the monster it was shot at; half of them come back, with its loot,
-// when it dies. Arrows in a monster that gets away are lost. Guns' rounds and
+// Every shot uses an arrow up, each counted on the monster it was shot at;
+// half of them come back, with its loot, when it dies. Arrows in a monster that gets away are lost. Guns' rounds and
 // weapons that need no ammo are unchanged.
 // Bows fire from the ammo slot, as guns do (rounds.js): arrows load there,
 // reload from the pack's best when it runs dry, and are kept in saves.
@@ -41,12 +40,6 @@ function dummy(g, dx, dy, hp = 1e7) {
 function quiverOf(g, id, qty) {
   g.inventory.slots = g.inventory.slots.map(() => null);
   g.equipment.setAmmo(id, qty);
-}
-
-/** The Quiver Master perk held at 0: no shot is saved. */
-function noArrowSave(g) {
-  const perkMods = g.perkMods.bind(g);
-  g.perkMods = (mode) => ({ ...perkMods(mode), arrowSave: 0 });
 }
 
 /** One shot at `n` with every roll at its top (no crits, no procs): the damage it does. */
@@ -144,7 +137,6 @@ test('guns and weapons that need no ammo ignore arrows', () => {
 
 test('every shot uses an arrow, counted on the monster it was shot at', () => {
   const g = setupClass('archer', 20);
-  noArrowSave(g);
   quiverOf(g, 'rune_arrow', 500);
   const tgt = dummy(g, 3, 0);
   let splats = 0;
@@ -160,7 +152,6 @@ test('every shot uses an arrow, counted on the monster it was shot at', () => {
 
 test('half the arrows come back when the monster dies, with its loot', () => {
   const g = setupClass('archer', 20);
-  noArrowSave(g);
   const said = [];
   g.msg = (t) => said.push(t);
   quiverOf(g, 'rune_arrow', 500);
@@ -247,7 +238,6 @@ test('bows load arrows in the ammo slot, fire from it, reload from the pack and 
     assert.equal(g.inventory.count('bronze_arrow'), 0, '...not in the pack');
   }
   const g = fresh('archer');
-  noArrowSave(g);
   // Equipping arrows from the pack loads them; the loaded ones go back to the pack.
   g.inventory.add('rune_arrow', 2);
   g.equipItem(slotOf(g, 'rune_arrow'));

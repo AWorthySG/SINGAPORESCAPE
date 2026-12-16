@@ -611,9 +611,8 @@ test('an old saved wave spell casts as its element (Fire) at high Magic', () => 
   game.inventory.add('fire_rune', 50); game.inventory.add('air_rune', 50); game.inventory.add('mind_rune', 20);
   assert.equal(game.combatMode(), 'magic');
   const chicken = game.npcs.find((n) => n.npcId === 'chicken');
-  // A sturdy target takes many casts, so the Rune Saver perk (up to a 50% free
-  // cast at high Magic) can't leave every rune unspent. It must outlast all 40
-  // ticks: uncapped cast speed now kills a 5000 HP target in about 5 casts.
+  // A sturdy target that must outlast all 40 ticks: uncapped cast speed now
+  // kills a 5000 HP target in about 5 casts.
   chicken.maxHp = chicken.hp = 10_000_000;
   game.player.x = game.player.tx = chicken.x + 3; game.player.y = game.player.ty = chicken.y;
   game.attackNpc(chicken);
@@ -4995,6 +4994,9 @@ test('the element you press is the one you cast, even in auto battle; Auto lets 
   const crowd = [[3, 0], [-3, 0], [0, 4], [0, -4]].map(([dx, dy]) => new NPC('goblin', t.x + dx, t.y + dy, 0, {}));
   g.npcs = [t, ...crowd];
   p.spell = 'water_strike'; p.spellAuto = false;
+  // No skills between the two ticks: an opener that rolls well can end this
+  // ordinary fight (and the crowd) before Auto gets to choose.
+  g._autoSkills = () => {};
   g.autoBattle = true; g.attackNpc(t);
   g._autoBattleTick();
   assert.equal(p.spell, 'water_strike', 'auto battle keeps the element you chose');
