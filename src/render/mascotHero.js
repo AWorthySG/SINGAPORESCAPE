@@ -87,6 +87,7 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   const ch = anim?.ch;
   const gesturing = anim?.kind === 'pose' && (ch?.raiseMain || ch?.raiseOff || ch?.bowLift);
   const attack = !calm && (anim?.kind === 'combat' || gesturing) ? ch : null;
+  const planted = attack && (anim.weapon === 'pistol' || anim.weapon === 'rifle');
   const weight = attack ? 1 - (gait?.move || 0) * .65 : 0;
   const brace = Math.min(1.4, Math.max(0, attack?.crouch || 0) * .4) * weight;
   const backLift = Math.min(2.8, Math.max(0, attack?.liftB || 0)) * weight;
@@ -94,9 +95,10 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   // The parent canvas leans the whole actor around the soles. Level the
   // planted feet against that tilt, letting a lifted heel follow the turn.
   const tilt = (attack?.lean || 0) * weight;
-  const span = footX + brace;
+  const span = footX + (planted ? 0 : brace);
   const offset = Math.min(1.7, Math.max(-1.7, tilt * span));
-  const plant = Math.min(1.6, Math.max(-1.6, (attack?.bx || 0) * .45)) * weight;
+  const sway = attack?.bx || 0;
+  const plant = (planted ? sway : Math.min(1.6, Math.max(-1.6, sway * .45))) * weight;
   const ankle = feet - 2.4;
   paintFoot(ctx, -span + walk.backX * stride - plant * (1 - backLift / 2.8),
     ankle - walk.liftB * stride - backLift + offset, -.16 - tilt + backLift * .09, flipFlop, shadow);
@@ -104,7 +106,8 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
     ankle - walk.liftF * stride - frontLift - offset, .16 - tilt - frontLift * .09, flipFlop, shadow);
   ctx.save();
   heroCarry(ctx, walk, rear);
-  const breath = calm ? 0 : Math.sin(time * .0032) * .35 * (1 - (gait?.move || 0));
+  const still = planted && anim.weapon === 'rifle' ? 1 - Math.min(1, attack.draw || 0) : 1;
+  const breath = calm ? 0 : Math.sin(time * .0032) * .35 * (1 - (gait?.move || 0)) * still;
   // Keep the painted outfit, shoulders and grips together as the knees bend.
   const sink = Math.min(1.7, Math.max(-.55, (attack?.crouch || 0) * .58)) * weight;
   ctx.translate(0, breath - walk.rise + sink);

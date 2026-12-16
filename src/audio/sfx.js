@@ -740,7 +740,8 @@ export class Sfx {
       if (family === 'travel') kind = 'journey';
     }
     if (kind === 'hit' && now - (this._last?.crit ?? -Infinity) < 0.03) return;
-    if (!this._admit(kind, now)) return;
+    // A Pistoler's two animated hand markers can be less than 90ms apart.
+    if (!this._admit(kind, now, family === 'atk' && detail === 'pistol' ? .028 : undefined)) return;
     this._pf = JITTERED.has(kind) ? 1 + (this._random() * 2 - 1) * PITCH_JITTER : 1;
     this._vf = ROUTINE.has(kind) && this.autoSource?.() ? AUTO_LEVEL : 1;
     this._pan = 0;
@@ -774,9 +775,9 @@ export class Sfx {
   /** May this sound start now? Not if the same one started a moment ago; not
    *  (for an everyday sound) if the mix is already full; and, the payoffs
    *  aside, not beyond MAX_LIVE sounds at once or SAME_MAX of one kind. */
-  _admit(kind, now) {
+  _admit(kind, now, gap = GAP[kind] || 0) {
     const last = this._last || (this._last = {});
-    if (now - (last[kind] ?? -Infinity) < (GAP[kind] || 0)) return false;
+    if (now - (last[kind] ?? -Infinity) < gap) return false;
     // When each sound still ringing ends, and its kind (kept in step, in place).
     const ends = this._ringEnd || (this._ringEnd = []), kinds = this._ringKind || (this._ringKind = []);
     let live = 0, same = 0;

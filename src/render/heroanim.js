@@ -721,16 +721,22 @@ function gunTracks(up, aim, shot, { kick = 0.3, push = 3.5, lean = 0.14, hold = 
 }
 // The flash and projectile leave on the marker. The hand then absorbs the
 // kick before lowering the weapon, giving the stock a continuous path.
-const gunKick = (shot, rest) => T([[0, 0], [shot, 0], [shot + 0.06, 1, 'io'], [rest, 0], [1, 0]]);
+const gunKick = (shot, rest) => T([[0, 0], [shot, 0], [shot + .054, 1, 'out'],
+  [shot + (rest - shot) * .6, .32, 'io'], [rest, 0, 'out'], [1, 0]]);
 // Key the torso in chronological order even when the far hand leads. Keep
 // the shoulders still up to each flash, then settle between the two beats.
 function pistolPairBody(first, second) {
-  const recover = first + 0.19;
+  // The hand moves first. The shoulders follow a beat later, returning
+  // towards the centre while the weight transfers to the other side.
+  const recover = first + .235;
   return {
-    bx: T([[0, 0], [first, 0.9], [first + 0.065, -1.5], [recover, 0.4], [second, 0.4], [second + 0.065, -2.1], [0.88, 0], [1, 0]]),
-    lean: T([[0, 0], [first, 0.045], [first + 0.065, -0.075], [recover, 0.04], [second, 0.04], [second + 0.065, -0.09], [0.9, 0], [1, 0]]),
-    crouch: T([[0, 0], [first, 1.1], [first + 0.08, 1.7], [recover, 0.9], [second, 0.9], [second + 0.08, 1.7], [1, 0]]),
-    squash: T([[0, 0], [first, 0], [first + 0.065, 0.025], [recover, 0], [second, 0], [second + 0.065, 0.03], [0.85, 0], [1, 0]]),
+    bx: T([[0, 0], [first - .07, .75], [first, .75], [first + .077, -.86, 'out'],
+      [recover, .62], [second, .62], [second + .08, -1.12, 'out'], [.91, .18], [1, 0]]),
+    lean: T([[0, 0], [first - .09, .036], [first, .036], [first + .09, -.037],
+      [recover, .03], [second, .03], [second + .092, -.046], [.92, .008], [1, 0]]),
+    crouch: T([[0, 0], [first - .09, 1.32], [first, 1.3], [first + .11, 1.64],
+      [recover, 1.17], [second, 1.17], [second + .11, 1.78], [1, 0]]),
+    squash: T([[0, 0], [first, 0], [first + .1, .009], [recover, 0], [second, 0], [second + .11, .011], [.94, 0], [1, 0]]),
   };
 }
 const SLASH_ARC = { kind: 'arc', cx: 12, cy: -16, r: 27, a0: -2.2, a1: 1.0 };
@@ -1301,7 +1307,8 @@ Object.assign(CLIPS, {
   } },
   // One pistol: up and level, a held aim, one shot, a bigger kick.
   pistol_one: { shot: true, tween: 0.2, hits: [0.42], tracks: {
-    ...gunTracks(0.14, 0.28, 0.42, { push: 2.6, lean: 0.11 }),
+    ...gunTracks(0.14, 0.28, 0.42, { push: 1.25, lean: .052 }),
+    squash: T([[0, 0], [.42, 0], [.53, .012], [.76, 0], [1, 0]]),
     draw: T([[0, 0], [0.28, 1, 'out'], [0.53, 1], [0.7, 0.8], [1, 0]]),
     crouch: T([[0, 0], [0.28, 0.8], [0.42, 0.8], [0.51, 1.5], [0.88, 0], [1, 0]]),
     release: gunKick(0.42, 0.66),
@@ -1309,9 +1316,12 @@ Object.assign(CLIPS, {
   // The rifle: crouch and brace, a long still aim, one heavy kick that rocks the body.
   rifle: { shot: true, tween: 0.2, hits: [0.6], tracks: {
     ...gunTracks(0.25, 0.42, 0.6, { kick: 0.2, push: 3.6, lean: 0.1, hold: 0.18 }),
-    draw: T([[0, 0], [0.42, 1, 'out'], [0.6, 1], [0.72, 0.82], [1, 0]]),
-    release: gunKick(0.6, 0.84),
-    crouch: T([[0, 0], [0.32, 2.5], [0.6, 2.5], [0.69, 3], [0.79, 2.1], [1, 0]]),
+    draw: T([[0, 0], [.12, .18], [.38, .984, 'out'], [.46, 1], [.74, 1], [.82, .92], [1, 0]]),
+    release: gunKick(.6, .86),
+    bx: T([[0, 0], [.16, -.45], [.4, 1.24], [.6, 1.24], [.676, -2.48, 'out'], [.85, .37], [1, 0]]),
+    lean: T([[0, 0], [.34, .063], [.46, .051], [.6, .051], [.695, -.073], [.865, .016], [1, 0]]),
+    crouch: T([[0, 0], [.29, 2.48], [.43, 2.17], [.6, 2.17], [.715, 2.8], [.86, 1.88], [1, 0]]),
+    squash: T([[0, 0], [.6, 0], [.7, .016], [.9, 0], [1, 0]]),
   } },
   carbine: { shot: true, tween: 0.23, hits: [0.43], tracks: {
     ...gunTracks(0.12, 0.31, 0.43, { kick: 0.2, push: 3, lean: 0.09, hold: 0.13 }),
@@ -1881,6 +1891,12 @@ const BLOW_MAX_MS = 520;
 /** How long this attack's clip lasts (ms). */
 export function blowMs(game, clip) {
   const base = game?.player?.swingDur || 240;
+  // Give the longer Sniper pose room to settle when there is time before
+  // the next attack. This clock only drives the visible clip.
+  if (clip === CLIPS.rifle && typeof game.attackInterval === 'function') {
+    const room = game.attackInterval() * COMBAT_BEAT_MS * .86;
+    if (room > base) return Math.max(base, Math.min(460, room));
+  }
   if (!clip || clip.shot) return base;
   const iv = typeof game.attackInterval === 'function' ? game.attackInterval() : NaN;
   if (!(iv > 0)) return base;

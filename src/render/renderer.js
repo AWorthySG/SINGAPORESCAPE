@@ -1813,8 +1813,11 @@ export class Renderer {
       if (shot) {
         // A dying foe must still show its number before it disappears.
         if (target.alive && target.hp > 0 && shot.life > 0) {
+          // A merged splash label can precede the newly queued continuation
+          // in the effects list. Its first leg still has to finish.
           const release = shot._showAt ?? projectileRelease(game, shot)?.time;
-          if (release != null) at = Math.max(now, release) + shotContactMs(shot);
+          const delay = shot._showAt == null ? (shot.shotDelay || 0) : 0;
+          if (release != null) at = Math.max(now, release) + delay + (strike.contactMs ?? shotContactMs(shot));
         }
       } else if (clock && serial >= clock.blowFrom && serial <= clock.attackSerial) {
         at = Math.max(now, hits[hand === 'off' ? 1 : 0] ?? clock.firstHitAt);
@@ -1881,9 +1884,15 @@ export class Renderer {
               : ownSwing ? clock.firstHitAt : now;
           e._life0 = e.maxLife;
         } else if (shot) {
-          e._showAt = shot.time + (e.shotDelay || 0);
+          e._showAt = (e.follows ? Math.max(now, shot.time) : shot.time) + (e.shotDelay || 0);
           e._life0 = e.maxLife;
           e._launchSerial = shot.serial;
+        } else if (e.type === 'projectile' && (e.gun === 'pistol' || e.gun === 'rifle') && e.attackSerial) {
+          // A long frame can skip the whole pose. Still start the shot,
+          // its sound and any continuation together on this frame.
+          e._showAt = now + (e.shotDelay || 0);
+          e._life0 = e.maxLife;
+          e._launchSerial = e.attackSerial;
         } else if (e.type === 'slash' && e.strike) {
           e._showAt = strikeAt(e.strike);
           e._life0 = e.life;
@@ -1899,6 +1908,15 @@ export class Renderer {
       else if ((e._launchSerial || (e.type === 'classAttack' && e._life0)) && !e._launched) {
         e._launched = true;
         e.life = e._life0;
+        if (e.follows) {
+          // Release can move the first shot's endpoint with a walking foe.
+          // Start the next segment at that same pixel and projection row.
+          const first = e.follows;
+          e.ex += first.ex - e.x; e.ey += first.ey - e.y;
+          e.x = first.ex; e.y = first.ey;
+          if (first._launchRow !== undefined) e._launchRow = first.ey + 20 - (first.targetOffsetY || 0);
+          e.follows = null;
+        }
         if (e.type === 'projectile' && e.fromCaster) this._queueShotHand?.(e);
       }
       // A blow folded into a number already up (game.js addHitsplat) pops it
@@ -1951,6 +1969,12 @@ export class Renderer {
     const bolt = e.kind === 'bolt' && !e.censer && e.el !== 'judgement' && e.el !== 'sanctuary';
     if (!e.fromCaster || (!bolt && !BALLISTIC_SHOTS.has(e.kind)) || !e.shotHand) return;
     const hands = this._shotHands ||= { main: {}, off: {}, shots: [] };
+    // Several damage rolls can share a single animated hand release.
+    const hand = hands[e.shotHand];
+    if ((e.gun === 'pistol' || e.gun === 'rifle') && hand.soundSerial !== e._launchSerial) {
+      hand.soundSerial = e._launchSerial;
+      if (!this.game.skipPresentation && !this.game.backgroundProgress) this.game.bus.emit('sfx', `atk:${e.gun}`);
+    }
     hands[e.shotHand].want = e._launchSerial;
     hands.shots.push(e);
   }
@@ -3699,8 +3723,8 @@ export class Renderer {
       const scale = Math.hypot(m0.a, m0.b) * SPLAT_SCALE;
       const res = stampRes(scale * (pop > 1.04 ? 1.5 : 1));
       if (e.secondary) {
-        const damage = (e.critX ? '✦ ' : '') + splatNum(e.dmg);
-        const label = e.secondary === 'splash' && e.hits > 1 ? `Splash ${damage}` : damage;
+        const damage = (e.critX ? '✦ ' : '') + splatNum(e.dmg - (e._heldDmg || 0));
+        const label = e.secondary === 'splash' && e.hits - (e._heldHits || 0) > 1 ? `Splash ${damage}` : damage;
         ctx.globalAlpha *= 0.85;
         const st = textStamp(STAMP_LOOKS.secondary, label, res);
         drawStamp(ctx, st, 0, 16);

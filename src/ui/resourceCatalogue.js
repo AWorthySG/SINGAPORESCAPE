@@ -29,8 +29,18 @@ export function resourceNavigation(view) {
   </div>`;
 }
 
+function harvestArt({ node, recipe }) {
+  if (node?.objIds) return catalogueNodeArt(node.key);
+  switch (recipe?.kind) {
+    case 'farm': return catalogueNodeArt('farm_patch', recipe.output.id);
+    case 'orchid': return catalogueNodeArt('orchid_pot');
+    case 'pen': case 'hive': return catalogueNodeArt(recipe.stations[0]);
+    default: return null;
+  }
+}
+
 function art(skill, method, size, badge = '', tracks = false) {
-  const node = method.node?.objIds && catalogueNodeArt(method.node.key);
+  const node = harvestArt(method);
   if (tracks && node) {
     return `<span class="sg-gallery-art" data-resource="hunter">
       <img loading="lazy" decoding="async" width="${size}" height="${size}" src="${esc(node.src)}" alt="">

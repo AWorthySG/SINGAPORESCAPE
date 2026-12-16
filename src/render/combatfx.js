@@ -407,7 +407,7 @@ export class CombatFx {
       case 'bullet': {
         if (opts.gun === 'pistol') {
           // A pistol round is small (four a beat): a tiny pop and a spark or two, no tracer.
-          this.ring(x, y, 1.5, 6, 140, accent ?? '#ffffff', 1.5);
+          if (!opts.strike?.shot) this.ring(x, y, 1.5, 6, 140, accent ?? '#ffffff', 1.5);
           this._burst(SPARK, x, y, this._n(2), 0.16, 120, crit ? GOLD : '#ffe28a', { ang, spread: 2, add: true, size: 1 });
           break;
         }
@@ -417,7 +417,7 @@ export class CombatFx {
           const t = this._take(TRACER, opts.from.x, opts.from.y - 4, 150, '#ffe28a');
           t.ex = x; t.ey = y;
         }
-        this.ring(x, y, 3, 18, 200, accent ?? '#ffffff', 3.5);
+        if (!opts.strike?.shot) this.ring(x, y, 3, 18, 200, accent ?? '#ffffff', 3.5);
         this._burst(SPARK, x, y, this._n(7), 0.26, 180, crit ? GOLD : '#ffe28a', { ang, spread: 1.2, add: true, size: 1.6 });
         this._burst(CLOUD, x, y, this._n(3), 0.02, 420, '#d8d8d8', { size: 3.5 });
         break;

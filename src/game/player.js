@@ -80,7 +80,7 @@ export class Player extends Character {
   _rawOffset(out) {
     // Let the aim animate over your stride without adding a second body shove.
     // The shared offset still eases out an existing lunge and preserves knockback.
-    return super._rawOffset(out, this.moving || this.stick ? 0 : 1);
+    return super._rawOffset(out, this.moving || this.stick || this.swingAim?.planted ? 0 : 1);
   }
 
   /** Is the footprint centred at (cx, cy) clear of walls, water and objects? */

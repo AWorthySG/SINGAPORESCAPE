@@ -45,7 +45,7 @@ import { TOWN_RESIDENTS } from '../data/townResidents.js';
 import { CREATURE_FITS, PORTRAIT_CROPS } from '../data/portraitcrops.js';
 import { BESTIARY_SPECIES, BESTIARY_BOSSES } from '../data/bestiary.js';
 import { WILDLIFE, WILDLIFE_BOSSES } from '../data/wildlife.js';
-import { FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
+import { COMMUNITY_GARDENS, FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } from '../data/islandTrades.js';
 import { ISLAND_GATHERING } from '../data/islandGathering.js';
 import { GENERATION_ONLY_SCENERY, HERITAGE_FACADES, OBJECTS } from '../data/objects.js';
 import { DIVE_BED_BOX, drawDiveBed, drawDiveMarker } from './diveart.js';
@@ -59,11 +59,10 @@ import { FIELD_BOSS_IDS, getNpc } from '../data/npcs.js';
 import { FIELD_BOSS_ART, FIELD_SPECIES_ART } from '../data/fieldEncounters.js';
 import { MONSOON_BOSSES, MONSOON_MONSTERS } from '../data/monsoonHunts.js';
 import { PARADE_BOSSES, PARADE_MONSTERS } from '../data/paradeHunts.js';
-import { MONSOON_PATCHES } from '../data/monsoonTrades.js';
 import { drawWindsock, drawWauBench, drawKitePole, drawWau } from './wauart.js';
 import { drawBirdHook, drawBirdCorner, drawHookBird, drawHookNote } from './birdart.js';
 import { drawReclaimSite } from './reclaimart.js';
-import { ADDITIONAL_RECLAIM_SITES } from '../data/freeganism.js';
+import { RECLAIM_SITES } from '../data/freeganism.js';
 import { drawMiningRock, rockLayout } from './miningRock.js';
 import { fishingWaterArt } from './fishingwater.js';
 
@@ -3333,11 +3332,10 @@ const WORLD_ART = {
   ...Object.fromEntries(Object.keys(HERITAGE_FACADES).map(id => [`obj-${id}`, [128, 128, 16]])),
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),
   ...Object.fromEntries([...ROCK_IDS, ...TRADE_MINERALS.map((m) => m.objId)].map((r) => [`rock-${r}`, [38, 34, 14]])),
-  ...Object.fromEntries(FORAGE_PATCHES.filter(({ art }) => !art).map(({ objId }) => [`obj-${objId}`, [48, 43, 14]])),
-  ...Object.fromEntries(MONSOON_PATCHES.filter(s => s.skill !== 'foraging').map(({ objId, skill }) =>
-    [`obj-${objId}`, skill === 'freeganism' ? [40, 42, 14] : [48, 43, 14]])),
+  ...Object.fromEntries([...FORAGE_PATCHES, ...COMMUNITY_GARDENS].filter(({ art }) => !art)
+    .map(({ objId }) => [`obj-${objId}`, [48, 43, 14]])),
   ...Object.fromEntries(WORKSHOP_ART.map((key) => [key, [62, 55, 16]])),
-  ...Object.fromEntries(ADDITIONAL_RECLAIM_SITES.map(({ objId }) => [`obj-${objId}`, [40, 42, 14]])),
+  ...Object.fromEntries(RECLAIM_SITES.map(({ objId }) => [`obj-${objId}`, [40, 42, 14]])),
   'rock-empty': [36, 32, 14],
   'obj-furnace': [50, 50, 16], 'obj-anvil': [40, 38, 15], 'obj-range': [50, 46, 16], 'obj-crafting_table': [52, 42, 16],
   'obj-apothecary_table': [52, 42, 16], 'obj-fletching_bench': [52, 42, 16], 'obj-bank_booth': [56, 54, 16],
@@ -3519,20 +3517,32 @@ const revisedWorldArt = new Set(['obj-heritage_lamp', 'obj-lantern_post', 'obj-f
   ...[...DIVE_ART, ...DIG_ART, 'restoration_bench'].map((id) => `obj-${id}`)]);
 const restoredWorldArt = new Set([
   ...CROPS.flatMap(([id]) => [2, 3, 4].map((stage) => `obj-farm_patch-${id}-${stage}`)),
-  ...FORAGE_PATCHES.map(({ objId }) => `obj-${objId}`),
   ...WORKSHOP_ART,
   ...TRADE_MINERALS.map(({ objId }) => `rock-${objId}`),
 ]);
+const harvestArt = new Set([
+  ...[...FORAGE_PATCHES, ...COMMUNITY_GARDENS, ...RECLAIM_SITES].map(({ objId }) => `obj-${objId}`),
+  ...ISLAND_GATHERING.flatMap(({ tree }) => [`tree-${tree}`, `stump-${tree}`]),
+  ...['calamansi', 'lemon_balm'].flatMap(id => farmArtFrames(id).slice(2)),
+]);
 function worldArtSrc(key) {
   if (STATION_MOUNTS[key]) return stationArtSrc(key);
-  const version = key === 'obj-shrine' ? '?v=6' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
+  const version = key === 'obj-shrine' ? '?v=6' : harvestArt.has(key) ? '?v=4'
+    : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
   return `assets/world/${key}.webp${version}`;
 }
-/** Preview an undepleted node without requesting or caching its world sprite. */
-export function catalogueNodeArt(objId) {
+/** Preview a ready harvest without spawning or mutating a world object. */
+export function catalogueNodeArt(objId, crop) {
   const def = OBJECTS[objId];
   if (!def?.type) return null;
-  const key = worldArtKey({ objId, def, x: 0, y: 0 });
+  let key;
+  switch (def.type) {
+    case 'raincap': key = 'obj-raincap_patch-1'; break;
+    case 'farm': key = farmArtFrames(crop)[4]; break;
+    case 'orchid': key = ORCHID_POT_KEYS[3]; break;
+    case 'hive': case 'pen': key = `obj-${objId}-2`; break;
+    default: key = worldArtKey({ objId, def, x: 0, y: 0 });
+  }
   return WORLD_ART[key] ? { src: worldArtSrc(key), tint: def.tint || '' } : null;
 }
 function worldImage(key, priority = 'high') {
@@ -3828,7 +3838,7 @@ export function travelArtPaths(objects, npcs) {
   for (let i = 0; i < objects.length && i < 32; i++) {
     const o = objects[i];
     const key = STANDS_IN[o.def.type] || worldArtKey(o);
-    if (key && WORLD_ART[key]) paths.add('assets/world/' + key + '.webp');
+    if (key && WORLD_ART[key]) paths.add(worldArtSrc(key));
   }
   for (let i = 0; i < npcs.length && i < 24; i++) {
     const npc = npcs[i];

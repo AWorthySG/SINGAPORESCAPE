@@ -200,7 +200,9 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     const shown = drawHeldItem(ctx, id, px, py, m.angle,
       { off: offhand, facing, finish: opts.finish, anim: opts.anim, motion: m, rodTip: opts.rodTip });
     if (shown) {
-      drawHeldCue(ctx, id, px, py, m, releasing && !opts.calm && !opts.anim.calm);
+      if (!opts.shadow || (type !== 'rifle' && type !== 'pistol')) {
+        drawHeldCue(ctx, id, px, py, m, releasing && !opts.calm && !opts.anim.calm);
+      }
       if (!offhand && opts.professionHand) {
         const anchor = TOOL_RELEASE[type];
         if (anchor) recordCast(...heldArtPoint(id, px, py, m.angle, ...anchor));
