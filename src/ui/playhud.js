@@ -39,10 +39,12 @@ export class PlayHud {
   }
 
   focusTip() {
-    const pl = this.game.play;
-    return `Focus: ${Play.fmtMs(pl.focus)} of automatic play left at full rewards. Auto battle and auto gather use it up; `
-      + `playing by hand (clicking, steering, the action keys) refills it ${Play.FOCUS_ACTIVE_REFILL} times as fast, and it slowly comes back by itself, even while you're away. `
-      + `With no Focus left, automatic play keeps going but earns ${Math.round(Play.TIRED_MULT * 100)}% XP and loot.`;
+    const share = Play.focusShare(this.game);
+    const time = Play.fmtMs(Play.unattendedMs(this.game.play.focus));
+    const remaining = share > 0 ? `About ${time} of unattended online play left at full rewards. ` : '';
+    return `Focus ${Math.ceil(share * 100)}% · ${remaining}`
+      + `Auto Battle and Auto Gather spend Focus. At zero they still run, earning ${Math.round(Play.TIRED_MULT * 100)}% XP and fewer common drops. Rare drops are unaffected. `
+      + 'Click, steer or use action keys to refill it faster. Focus also recovers while idle or away.';
   }
 
   restedTip() {
@@ -65,7 +67,7 @@ export class PlayHud {
     f.classList.toggle('low', share < 0.15);
     f.classList.toggle('tired', !!pl.tired);
     f.title = this.focusTip();
-    f.setAttribute('aria-label', `Focus ${Math.round(share * 100)}%`);
+    f.setAttribute('aria-label', `Focus ${Math.ceil(share * 100)}%`);
     const r = el.querySelector('.ph-rested');
     r.classList.toggle('hidden', !(pl.rested > 0));
     r.title = pl.rested > 0 ? this.restedTip() : '';

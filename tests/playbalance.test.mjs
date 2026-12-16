@@ -11,6 +11,8 @@ import { clearSave, saveGame, loadGame } from '../src/game/save.js';
 import { SAVE_KEY, TICK_MS, DAY_CYCLE_MS } from '../src/config.js';
 import { ITEMS, getItem } from '../src/data/items.js';
 import { GOLDEN, goldenMult } from '../src/data/skillhours.js';
+import { GATHER_FUN } from '../src/game/gathering.js';
+import { trainingXpBreakdown, trainingXpHTML } from '../src/ui/skillXpBonuses.js';
 import { weaknessOf, WEAKNESS_BONUS } from '../src/game/combat.js';
 
 function fakeStorage() {
@@ -152,7 +154,7 @@ test('Rested XP is +50%, stacks with golden hours and tired play, and is used up
   const b2 = g.skills.xp.woodcutting;
   g.skills.addXp('woodcutting', 100);
   assert.ok(Math.abs((g.skills.xp.woodcutting - b2) / plain - Play.RESTED_MULT) < 1e-9, 'rested XP is worth 1.5x');
-  // Golden hours multiply with it: woodcutting's window is 8 AM to 2 PM.
+  // Woodcutting's window is 8 AM to 8 PM.
   GOLDEN.on = true;
   g.playMs = DAY_CYCLE_MS * 10 / 24;   // 10 AM on the game clock
   assert.ok(Math.abs(g.skills.timeMult('woodcutting') - goldenMult('woodcutting', g.gameHour()) * Play.RESTED_MULT) < 1e-9);
@@ -169,6 +171,40 @@ test('Rested XP is +50%, stacks with golden hours and tired play, and is used up
   for (let i = 0; i < 3; i++) { g.skills.addXp('woodcutting', 1); tick(g, 1); }
   assert.equal(g.play.rested, 0);
   assert.equal(Play.xpMult(g), 1);
+});
+
+test('Skills previews the same combined bonus as a real award without consuming rested time', (t) => {
+  const game = boot(), skill = 'woodcutting';
+  const golden = GOLDEN.on, gathering = GATHER_FUN.on;
+  t.after(() => { GOLDEN.on = golden; GATHER_FUN.on = gathering; });
+  GOLDEN.on = GATHER_FUN.on = true;
+  game.gameHour = () => 10;
+  const base = game.skills.xpAtLevel(skill, 1, 'resource');
+  game.play.rested = 3 * TICK_MS;
+  game.play.xpTick = false;
+  game.lifePlay.setMode(skill, 'active');
+  game.lifePlay.finish(skill, 'active', 1);
+  game.gathering.streak = { skill, count: 25, tick: game.tickCount };
+  const preview = trainingXpBreakdown(game, skill);
+  assert.equal(preview.total, 4.5 * 1.02);
+  assert.equal(trainingXpBreakdown(game, 'mining').total, 1.5, 'Golden Hours and quiz bonuses are skill-specific');
+  assert.equal(game.play.xpTick, false);
+  Play.tickPlay(game);
+  assert.equal(game.play.rested, 3 * TICK_MS);
+  game.skills.familyBonuses = { gathering: 2 };
+  game.gathering.trails.tracks[skill].boost = 1;
+  game.autoBattle = true;
+  game.play.focus = 0;
+  const all = trainingXpBreakdown(game, skill);
+  assert.equal(all.focus, .7);
+  assert.equal(all.trail, 1.25);
+  assert.equal(all.family, 2);
+  assert.match(trainingXpHTML(skill, all), /−30%/);
+  assert.ok(Math.abs(game.skills.addXp(skill, 1, 'resource') / base - all.total) < 1e-9);
+  assert.equal(game.play.xpTick, true);
+  game.autoBattle = false;
+  assert.equal(trainingXpBreakdown(game, skill).focus, 1);
+  assert.equal(Play.unattendedMs(Play.FOCUS_MAX_MS), 8 * HOUR);
 });
 
 test('Focus, rested time and the gravestone survive a save, and time since the save counts as time away', (t) => {

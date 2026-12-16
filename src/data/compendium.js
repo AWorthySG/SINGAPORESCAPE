@@ -65,7 +65,7 @@ import { QUALITY_MULT, SACRIFICE_XP, WARD_CHANCE } from '../game/salvage.js';
 import { SHRINE_TRACKS, shrineCost } from '../game/shrine.js';
 import { GOODS_RATE } from '../game/offerings.js';
 import {
-  FOCUS_MAX_MS, FOCUS_ACTIVE_REFILL, TIRED_MULT, RESTED_MULT, RESTED_RATE, RESTED_CAP_MS,
+  FOCUS_MAX_MS, unattendedMs, TIRED_MULT, RESTED_MULT, RESTED_RATE, RESTED_CAP_MS,
   GRAVE_TICKS, GRAVE_COIN_SHARE, GRAVE_STACKS, GRAVE_FEE_SHARE, GRAVE_FEE_MIN,
 } from '../game/playbalance.js';
 import { GATE_MODS, BOSS_EVERY, MILESTONE_EVERY, SECOND_CHAMPION_FROM, THIRD_CHAMPION_FROM } from '../game/waves.js';
@@ -1308,10 +1308,12 @@ export const CHAPTERS = [
       },
       {
         id: 'focus-rested', title: 'Focus and rested XP',
-        summary: 'Gentle nudges for automatic play and time away.',
+        summary: 'How automatic play and time away affect your XP.',
         body: [
-          `**Focus**: auto battle and auto gather spend it; hands-on play (clicking, steering, keys) refills it ${FOCUS_ACTIVE_REFILL} times as fast, and it trickles back on its own, faster while you are away. A full bar is ${mins(FOCUS_MAX_MS)} of automatic play. When it runs dry, automatic play carries on at ${pct(TIRED_MULT)} of the XP and loot.`,
-          `**Rested XP**: time logged out builds a rested pool (${pct(RESTED_RATE)} of the time away, up to ${mins(RESTED_CAP_MS)}). While it lasts every XP gain is worth **x${RESTED_MULT}**.`,
+          `**Auto Battle and Auto Gather** spend Focus. With gradual recovery, a full bar lasts about ${mins(unattendedMs(FOCUS_MAX_MS))} of unattended online play. Click, steer or use action keys to refill it faster. Focus also recovers while you are away.`,
+          `At **zero Focus**, automatic play continues at ${pct(TIRED_MULT)} XP and enemies drop fewer common items. Rare drops stay the same. Switch off automatic play to train at full XP immediately.`,
+          `Time away builds **rested XP** at ${pct(RESTED_RATE)} of the time away, up to ${mins(RESTED_CAP_MS)}. Each XP gain earns **${RESTED_MULT}× XP** while rested. Only ticks that earn XP use up rested time.`,
+          'Open **Skills** to see how the bonuses multiply for each life skill. A perfect Active quiz doubles XP. During Golden Hours that gives 3× XP, or 4.5× while rested.',
         ],
         see: ['auto-battle', 'levels-xp'],
       },
