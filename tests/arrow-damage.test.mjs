@@ -1,9 +1,8 @@
 // Arrows (the owner's call, December 2026). Arrows multiply a bow's Ranged
 // damage by 1 + arrowDmg instead of adding strength: every arrow gives the bow
 // the bronze arrow's strength, so a bronze arrow hits exactly as it always did.
-// Every shot uses an arrow up, each
-// counted on the monster it was shot at; half of them come back, with its loot,
-// when it dies. Arrows in a monster that gets away are lost. Guns' rounds and
+// Every shot uses an arrow up, each counted on the monster it was shot at;
+// half of them come back, with its loot, when it dies. Arrows in a monster that gets away are lost. Guns' rounds and
 // weapons that need no ammo are unchanged.
 // Bows fire from the ammo slot, as guns do (rounds.js): arrows load there,
 // reload from the pack's best when it runs dry, and are kept in saves.

@@ -4203,9 +4203,8 @@ export class Game extends GameFields {
     if (npc.champion || (npc.def.level || 0) >= 30) this.msg(`${npc.name} is winding up a heavy attack — Brace yourself!`, 'combat');
   }
 
-  /** Every shot uses up a loaded arrow,
-   *  counted on the monster it was shot at: some come back when it dies
-   *  (_recoverArrows). An emptied ammo slot reloads from the pack's best arrows. */
+  /** Every shot uses up a loaded arrow, counted on the monster it was shot
+   *  at: some come back when it dies (_recoverArrows). An emptied ammo slot reloads from the pack's best arrows. */
   _spendArrow(npc = null) {
     const id = this._loadedArrow();
     if (!id) return;
