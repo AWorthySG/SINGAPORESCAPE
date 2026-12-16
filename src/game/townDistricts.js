@@ -184,7 +184,11 @@ function prepareUbinTown(game, authored, npcTiles) {
     if (!obj.def.blocking || obj.objId === 'essence_crystal') continue;
     const onPath = paths.some((rect) => gap(obj.x, obj.y, rect) <= 0);
     const inFront = obj.def.type === 'tree' && fronts.some((rect) => gap(obj.x, obj.y, rect) <= 0);
-    if (!onPath && !inFront) continue;
+    // A tree only leaves to hide no bench. Trees on the yard's lanes stay
+    // where the generated woods (and resourceSpacing.js) put them: the
+    // woodlot pads are far off, and spaced trees keep within three tiles of
+    // their generated tile for the work bookmarks that point there.
+    if (obj.def.type === 'tree' ? !inFront : !onPath) continue;
     const to = pads[obj.def.type]?.find((at) => room(at) && open(at) >= 3 && spares(at) && !grove(at));
     if (to) moveUbinObject(world, obj, to);
   }
