@@ -55,7 +55,8 @@ test('gathering: walks to the best node you can work and starts on it, with auto
   assert.equal(g.player.action.obj.objId, 'tree', 'the tree a new character can chop');
   assert.match(lifeShortcutHint(g, 'woodcutting'), /\(lvl 1\)/);
   assert.equal(g.autoGatherBest, 'woodcutting', 'and keeps to the best you can gather');
-  assert.equal(g.autoGatherStatus(), 'Best Woodcutting: Tree');
+  // (The nearest may be a street palm: an ordinary tree that keeps its own name.)
+  assert.equal(g.autoGatherStatus(), `Best Woodcutting: ${g.player.action.obj.def.name}`);
   // A choice from another skill leaves this one in best-source mode.
   const h = fresh();
   h.inventory.add('bronze_pickaxe', 1);
