@@ -12,6 +12,7 @@ import { TOOL_TIERS } from '../src/data/tooltiers.js';
 import { xpForLevel, pastCapXpMult } from '../src/data/xp.js';
 import { XP_RATE, LIFE_XP_BOOST } from '../src/config.js';
 import { SKILLS } from '../src/data/skills.js';
+import { classProductionXpRate } from '../src/data/classes.js';
 import { chebyshev } from '../src/core/utils.js';
 import { feedXp, FEED_CAP } from '../src/game/materials.js';
 import { resourceLevel } from '../src/data/resourcelevels.js';
@@ -43,11 +44,14 @@ const gained = (g, skill, fn) => { const x0 = g.skills.xp[skill]; fn(); return g
 
 test('resource awards and previews gain 20% only for gathering and production', () => {
   const g = newGame();
+  assert.equal(classProductionXpRate(g.jobClass, 'smithing'), 1.5, 'a Melee class, so the class rate is checked too');
   for (const { id, group } of SKILLS) {
     if (id === 'strength') continue;   // mirrors Melee
     setLevel(g, id, 249);
     const grant = g.skills.xpAtLevel(id, 10);
-    const expected = group === 'gathering' || group === 'making' ? grant * 1.2 : grant;
+    // Since #1181 a class's attribute also lifts the production XP it matches
+    // (Melee's Strength: +50% Smithing and Construction), on resources only.
+    const expected = group === 'gathering' || group === 'making' ? grant * 1.2 * classProductionXpRate(g.jobClass, id) : grant;
     assert.equal(g.skills.xpAtLevel(id, 10, 'resource'), expected, id);
     assert.equal(g.skills.addXp(id, 10, 'resource'), expected, id);
     assert.equal(g.skills.addXp(id, 10), grant, id + ' ordinary reward');

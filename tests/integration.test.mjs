@@ -1797,7 +1797,8 @@ test('fishing requires a rod and chooses among eligible species in each water', 
     const obj = game.world.objects.find(o => o.def.water === water && fishingPool(game, o.def).length);
     assert.ok(obj, water);
     game.inventory.clear();
-    game.inventory.add(tackle, 1);
+    // Lures wear out since #1185 (lureWear.js): spares for sixty casts.
+    game.inventory.add(tackle, 20);
     game.inventory.add('harpoon', 1);
     assert.equal(resolveFish(game, { obj }), false);
     game.inventory.add('fishing_rod', 1);

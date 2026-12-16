@@ -1222,9 +1222,9 @@ export const CHAPTERS = [
             'Look for the **Old porcelain wharf** at Marina Bay and the **Old dragon kiln** in Tuas Docklands. Each has three relics to restore for the museum. Save two matching shards for each restoration before using the extras at the pottery wheel.',
           ] : []),
           ...(['pottery', 'tea_blending'].includes(s.id) ? [
-            'Fire a vessel at a **pottery wheel**, then bring it to a **tea counter** with the other ingredients. Start with a lotus cup and a pomelo from a surplus fruit crate.',
+            'Fire a vessel at a **pottery wheel**, then bring it to a **tea counter** with the other ingredients. Start with a lotus petal cup and a pomelo from a surplus fruit crate.',
             { list: [
-              '**Honey pomelo tea** uses a lotus cup. Press paper reed into the clay for its petals.',
+              '**Honey pomelo tea** uses a lotus petal cup. Press paper reed into the clay for its petals.',
               '**Pandan barley tea** uses a straw-glazed bowl. Collect rice straw and glaze ash from a potter’s reuse bench.',
               '**Straits chai** uses an abalone gaiwan. Pair an abalone shell with an indigo shard from the old wharf.',
               '**Sapphire oolong** uses a sapphire teapot. Combine sea sapphire with a sherd from the old dragon kiln.',
