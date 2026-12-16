@@ -2434,7 +2434,9 @@ export class Game extends GameFields {
     // nearby rock or tree of the same skill (that sent auto mining to tin when
     // the ticked adamantite and runite rocks were all mined out).
     const zone = this.world.zoneAt(here.x, here.y);
-    const reachable = this.world.layout === 'singapore' ? safeGatherReach(this) : null;
+    // A ticked round walks only by safe routes (_gatherAt), whatever the map:
+    // offer only nodes it can reach that way, or it stands idle for good.
+    const reachable = this.world.layout === 'singapore' || scope ? safeGatherReach(this) : null;
     const access = gatherAccess(this);
     // Two reaches: within 30 tiles first, exactly as before; only when there are
     // no nodes of the kind nearby at all does it look across the region you're in (the
