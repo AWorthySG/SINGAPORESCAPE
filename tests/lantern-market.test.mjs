@@ -154,16 +154,19 @@ test('the Compendium lists all 288 illustrations as item links and indexes their
   }
 });
 
-test('every market item and plant has a dedicated lossless illustration', () => {
+test('every market item and plant has a dedicated illustration', () => {
   const read = path => readFileSync(new URL('../' + path, import.meta.url));
   const hash = bytes => createHash('sha256').update(bytes).digest('hex');
   const painted = new Map();
   function illustration(src, path, size) {
     assert.equal(src?.split('?')[0], path);
     const data = read(path);
-    assert.equal(data.toString('ascii', 12, 16), 'VP8L', path);
+    // Lossless, or (the unified harvest art of #1190) lossy WebP with an alpha channel.
+    const kind = data.toString('ascii', 12, 16);
+    assert.ok(kind === 'VP8L' || (kind === 'VP8X' && data[20] & 0x10), path);
     const wh = data.readUInt32LE(21);
-    assert.deepEqual([1 + (wh & 0x3fff), 1 + ((wh >> 14) & 0x3fff)], [size, size], path);
+    assert.deepEqual(kind === 'VP8X' ? [1 + data.readUIntLE(24, 3), 1 + data.readUIntLE(27, 3)]
+      : [1 + (wh & 0x3fff), 1 + ((wh >> 14) & 0x3fff)], [size, size], path);
     const key = hash(data);
     assert.ok(!painted.has(key), path + ' duplicates ' + painted.get(key));
     painted.set(key, path);

@@ -12,6 +12,9 @@ import { TERRAIN } from '../src/data/world.js';
 import { gatheringFits } from '../src/data/gatheringLayout.js';
 import { wildTreeKind } from '../src/game/wildtrees.js';
 import { loadGame, saveGame } from '../src/game/save.js';
+import { ADDITIONAL_RECLAIM_SITES } from '../src/data/freeganism.js';
+import { POTTERY_DIG_IDS } from '../src/data/archaeology.js';
+import { DIVE_SPOTS } from '../src/data/diving.js';
 
 const quietUi = () => new Proxy({}, { get: () => () => {} });
 const boot = (opts = {}) => {
@@ -87,7 +90,15 @@ test('the trees preserve stations, ferries, residents and established worksite l
   // For seeded nodes, check the original work bookmark when spacing nudges them.
   const bookmark = (o) => key({ objId: o.objId, ...(o.gatheringOrigin || o) });
   const now = new Set(game.world.objects.flatMap((o) => [key(o), bookmark(o)]));
-  const gone = bare.world.objects.filter((o) => !markers.has(o.objId) && !now.has(key(o)) && !now.has(bookmark(o))).map(key);
+  // The sharing shelves, pottery digs and coastal reefs of #1186 are placed last,
+  // on the finished map's open ground (game.js finalWorksiteApproaches), so where
+  // they stand depends on the trees: they are counted, not pinned to the bare map.
+  const lastPlaced = new Set([...ADDITIONAL_RECLAIM_SITES.map((s) => s.objId), ...POTTERY_DIG_IDS,
+    ...DIVE_SPOTS.filter((s) => s.bank).map((s) => s.id)]);
+  const count = (world, id) => world.objects.filter((o) => o.objId === id).length;
+  for (const id of lastPlaced) assert.equal(count(game.world, id), count(bare.world, id), `${id} is placed with the trees too`);
+  const gone = bare.world.objects.filter((o) => !markers.has(o.objId) && !lastPlaced.has(o.objId)
+    && !now.has(key(o)) && !now.has(bookmark(o))).map(key);
   assert.deepEqual(gone, []);
   assert.deepEqual(game.npcs.map((n) => `${n.npcId}@${n.x},${n.y}`), bare.npcs.map((n) => `${n.npcId}@${n.x},${n.y}`));
   assert.deepEqual(game.home.origin, bare.home.origin);

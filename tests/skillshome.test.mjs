@@ -249,7 +249,8 @@ test('skill-chain recipes craft, show in the guides, and have sticker icons', ()
   resolveSmith(g, { recipe: SMITH.find((r) => r.result === 'barbed_hooks'), obj });
   assert.ok(g.inventory.count('barbed_hooks') >= 10);
   g.inventory.add('feather', 30);
-  resolveCraft(g, { recipe: CRAFT.find((r) => r.result === 'feather_lure'), obj });
+  // The feather recipe (#1185 added a tailorbird-down alternative at the hide table).
+  resolveCraft(g, { recipe: CRAFT.find((r) => r.result === 'feather_lure' && r.inputs.some((i) => i.id === 'feather')), obj });
   assert.ok(g.inventory.count('feather_lure') >= 10);
   g.inventory.add('bamboo', 1);
   const fl = FLETCH.find((r) => r.result === 'bamboo_decoy');
