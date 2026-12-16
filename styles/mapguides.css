@@ -730,6 +730,22 @@
   height: 1.5em;
   background: url('../assets/icons/ui-auto-gather.webp') center / contain no-repeat;
 }
+#game-root #modal-body .sg-gather-range {
+  flex: 1 0 100%;
+  container-type: inline-size;
+  padding-top: 8px;
+  border-top: 1px solid var(--mg-line);
+}
+#game-root #modal-body .sg-range-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+#game-root #modal-body .sg-range-choices .sgx-chip[data-gather-range] { min-height: 44px; padding-inline: 4px; }
+@container (max-width: 27em) {
+  #game-root #modal-body .sg-range-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* Auto gather for farms, hives and pens: Settings' switch row, mint when on. */
 #game-root #modal-body:has(> .sgx-head) > .sg-auto[data-auto] {

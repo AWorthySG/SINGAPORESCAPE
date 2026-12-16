@@ -22,6 +22,7 @@ test('Egi skips a saved pond, waits for its actual unlock and targets only squid
   const g = angler(), pond = OBJECTS.kampong_pond, sea = OBJECTS.sentosa_coast;
   const picks = ['kampong_pond', 'sentosa_coast'];
   g.toggleGatherPick(picks);
+  g.setGatherRange('fishing', 0);   // travel to the coast from town
   g.inventory.add('egi_jig', 1);   // tackle is a bag item
   assert.ok(g.setFishingTackle('egi'));
   const level = siteLevel(sea, 'egi');

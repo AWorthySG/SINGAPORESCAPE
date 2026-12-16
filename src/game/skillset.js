@@ -49,6 +49,16 @@ export class Skills {
     return SKILL_BY_ID[id]?.group !== 'combat' && id !== 'agility' ? pastCapXpMult(this.level(id)) * LIFE_XP_BOOST : 1;
   }
 
+  // Share the exact family and quiz eligibility rules with the Skills tab.
+  // Dancers gain combat XP in Agility, but their obstacle courses still
+  // qualify for a quiz. Both returned numbers are percentages.
+  trainingBonuses(id, source) {
+    const group = id === 'agility' && this.agilityOnly() ? 'combat' : SKILL_BY_ID[id]?.group;
+    const family = this.familyBonuses?.[group] || 0;
+    const quiz = source === 'combat' || (group === 'combat' && source !== 'course') ? 0 : this.activityBonus?.(id) || 0;
+    return { family, quiz };
+  }
+
   /** What `amount` of XP, as the game's data lists it, is worth in `id` at your
    *  level: times the XP rate and the life-skill boost (lifeXpMult). addXp adds
    *  this times the bonus of the moment (timeMult). A text that shows a reward
@@ -59,12 +69,8 @@ export class Skills {
     if (id === 'strength') id = 'attack';
     if (!(id in this.xp)) return 0;   // as addXp: no such skill, nothing gained
     const mult = source === 'resource' ? resourceXpMult(id) : 1;
-    // Family memories add percentage points within a training group.
-    // Keep previews, manual actions and background gains on one formula.
-    const group = id === 'agility' && this.agilityOnly() ? 'combat' : SKILL_BY_ID[id]?.group;
-    const family = this.familyBonuses?.[group] || 0;
-    const activity = source === 'combat' || (group === 'combat' && source !== 'course') ? 0 : this.activityBonus?.(id) || 0;
-    return amount * XP_RATE * this.lifeXpMult(id) * mult * (1 + family / 100) * (1 + activity / 100);
+    const { family, quiz } = this.trainingBonuses(id, source);
+    return amount * XP_RATE * this.lifeXpMult(id) * mult * (1 + family / 100) * (1 + quiz / 100);
   }
 
   /** Add experience; fires events; returns the XP really added (after the

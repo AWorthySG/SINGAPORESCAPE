@@ -129,9 +129,16 @@ export class Gathering {
   // ---------------- Streaks ----------------
   /** The XP multiplier gathering lends `skill` right now (through Skills.timeMult). */
   xpMult(skill) {
+    return this.streakMult(skill) * this.trailMult(skill);
+  }
+
+  streakMult(skill) {
     const s = this.streak;
-    const streak = GATHER_FUN.on && s && s.skill === skill ? streakXpMult(s.count) : 1;
-    return GATHER_FUN.on && this.trails.tracks[skill]?.boost ? streak * TRAIL_XP : streak;
+    return GATHER_FUN.on && s && s.skill === skill ? streakXpMult(s.count) : 1;
+  }
+
+  trailMult(skill) {
+    return GATHER_FUN.on && this.trails.tracks[skill]?.boost ? TRAIL_XP : 1;
   }
 
   tick() {

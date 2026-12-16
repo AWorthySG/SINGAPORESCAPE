@@ -57,7 +57,8 @@ function lobby(game, skill) {
     ${action('guide', 'Training & Auto controls ›')}
   </div>
   <details class="lp-card"><summary>How scoring and grades work</summary>
-    <p>Tap an answer or press 1–4. Each question earns 20 points on the first try, 10 on a retry or 0 after two misses. Assisted shows hints from the start. Active gives a hint after a miss. Finish all five to claim your bonus. Bonuses do not stack. A weaker round keeps your existing bonus.</p>
+    <p>Tap an answer or press 1–4. Each question earns 20 points on the first try, 10 on a retry or 0 after two misses. Assisted shows hints from the start. Active gives a hint after a miss. Finish all five to claim your bonus.</p>
+    <p>Only one quiz bonus runs per skill. An equal or higher bonus restarts the minute. A weaker round leaves the current bonus and timer alone. Quiz XP multiplies with Golden Hours, rested XP and gathering streaks. Open Skills to see the combined bonus.</p>
     <p>Earn a grade for the next eligible item produced during your bonus minute. The certificate adds a premium to the next matching unit you sell, even if it came from another stack.</p>
     <p>40 · Fine +10%<br>65 · Excellent +25%<br>85 · Exceptional +50%<br>98 · Masterpiece +50% and a keepsake</p>
     <p>Equipment has its own quality. Every activity can earn a personal record, even skills without saleable goods.</p>

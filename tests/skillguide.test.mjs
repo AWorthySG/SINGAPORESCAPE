@@ -442,6 +442,8 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   g._autoLife = { kind: 'gather', objId: 'tree' };
   openSkillGuide(ui, 'woodcutting');
   assert.match(body.innerHTML, /Auto Gather active on one type/);
+  assert.match(body.innerHTML, /data-gather-range="20" aria-pressed="true"/);
+  assert.match(body.innerHTML, /data-gather-range="0" aria-pressed="false">Anywhere/);
   assert.match(body.innerHTML, /Press Start Auto Gather to use 1 saved type\./, 'only picks for the current skill count');
   g.autoGatherBest = 'woodcutting';
   openSkillGuide(ui, 'woodcutting');
@@ -545,9 +547,14 @@ test('Untick all: clears every auto gather pick, says so, and the save still loa
   const g2 = new Game(); g2.start(); assert.ok(loadGame(g2), 'loads');
   assert.equal(g2.gatherPicks.size, 0);
   g2.toggleGatherPick(['copper_rock']);
+  g2.setGatherRange('mining', 10);
+  g2.setGatherRange('fishing', 0);
   saveGame(g2);
   const g3 = new Game(); g3.start(); assert.ok(loadGame(g3));
   assert.deepEqual([...g3.gatherPicks], ['copper_rock']);
+  assert.equal(g3.gatherRange('mining'), 10);
+  assert.equal(g3.gatherRange('fishing'), 0);
+  assert.equal(g3.gatherRange('woodcutting'), 20);
 });
 
 test('paired forage and three-mushroom harvests show one award for the entire action', () => {

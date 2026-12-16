@@ -5,9 +5,8 @@
 // steering, pressing keys) refills it, and it trickles back on its own while
 // you are logged in and while you are away. While it lasts, automatic play
 // earns full rewards; once it runs dry automatic play carries on, just at
-// TIRED_MULT of the XP and loot. The numbers are generous: a full bar is
-// FOCUS_MAX_MS of automatic play, and a minute of hands-on play buys
-// FOCUS_ACTIVE_REFILL minutes of it, so it nudges rather than nags.
+// TIRED_MULT of the XP and fewer common drops. Online recovery continues
+// while automatic play is spending Focus.
 //
 // Rested XP: time logged out builds a rested pool (RESTED_RATE of the time
 // away, up to RESTED_CAP_MS, i.e. about 8 hours away; faster with a bed in
@@ -27,13 +26,13 @@ import { TICK_MS } from '../config.js';
 
 const HOUR = 3600 * 1000, MIN = 60 * 1000;
 
-export const FOCUS_MAX_MS = 6 * HOUR;       // a full bar: six hours of automatic play
+export const FOCUS_MAX_MS = 6 * HOUR;       // six hours of stored Focus, eight hours with passive recovery
 export const FOCUS_SPEND = 1;               // automatic play uses Focus at real time...
 export const FOCUS_ACTIVE_REFILL = 3;       // ...hands-on play refills it three times as fast...
 export const FOCUS_ONLINE_REGEN = 0.25;     // ...and it trickles back at a quarter speed online...
 export const FOCUS_OFFLINE_REGEN = 0.5;     // ...and half speed while you're away (12h away fills it)
 export const HANDS_ON_TICKS = 10;           // a click or key counts as hands-on play for 6 seconds
-export const TIRED_MULT = 0.7;              // automatic play with no Focus left: 70% XP and loot
+export const TIRED_MULT = 0.7;              // automatic play with no Focus left: 70% XP and fewer common drops
 
 export const RESTED_MULT = 1.5;             // +50% XP while rested
 export const RESTED_RATE = 0.25;            // each hour away gives 15 minutes of rested play...
@@ -70,6 +69,19 @@ export function isTired(game) {
 /** Share of the Focus bar left, 0-1. */
 export const focusShare = (game) => Math.max(0, Math.min(1, (game.play?.focus || 0) / FOCUS_MAX_MS));
 
+/** Remaining online time at full rewards if the player leaves Auto running. */
+export const unattendedMs = focus => focus / (FOCUS_SPEND - FOCUS_ONLINE_REGEN);
+
+// The bar measures the reserve for hands-off Auto away from the parlour.
+// It only counts down while spending more Focus than we regain.
+export function focusDraining(game) {
+  return autoRunning(game) && !handsOnActive(game) && !game.home?.parlourFocus?.();
+}
+
+function handsOnActive(game) {
+  return game.tickCount - game.play.handsOnTick <= HANDS_ON_TICKS;
+}
+
 /** "2h 05m" / "14m" / "40s" for the HUD. */
 export function fmtMs(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -86,10 +98,11 @@ export function xpMult(game) {
   return playXpFactor(game);
 }
 
+export const restedXpFactor = game => game.play?.rested > 0 ? RESTED_MULT : 1;
+export const focusXpFactor = game => isTired(game) ? TIRED_MULT : 1;
+
 function playXpFactor(game) {
-  let m = game.play?.rested > 0 ? RESTED_MULT : 1;
-  if (isTired(game)) m *= TIRED_MULT;
-  return m;
+  return restedXpFactor(game) * focusXpFactor(game);
 }
 
 // Snapshot the same conditions as Skills.timeMult without marking an XP tick
@@ -119,12 +132,12 @@ export function tickPlay(game) {
   const auto = autoRunning(game);
   const v = game.moveInput;
   if (v && Math.hypot(v.x, v.y) > 0.2) pl.handsOnTick = game.tickCount;   // steering counts as hands-on
-  const hands = game.tickCount - pl.handsOnTick <= HANDS_ON_TICKS;
+  const hands = handsOnActive(game);
   const before = pl.focus;
   pl.focus += TICK_MS * (FOCUS_ONLINE_REGEN + (hands ? FOCUS_ACTIVE_REFILL : 0) - (auto ? FOCUS_SPEND : 0));
   pl.focus = Math.max(0, Math.min(FOCUS_MAX_MS, pl.focus));
   if (before > 0 && pl.focus <= 0 && auto) {
-    game.msg(`Your Focus has run out: automatic play now earns ${Math.round(TIRED_MULT * 100)}% XP and loot. Play by hand for a while (or take a break) to refill it.`, 'system');
+    game.msg(`Your Focus has run out. Automatic play now earns ${Math.round(TIRED_MULT * 100)}% XP and fewer common drops. Play by hand or take a break to refill it.`, 'system');
   }
   const tired = pl.focus <= 0 && auto;
   if (tired !== pl.tired) { pl.tired = tired; game.bus.emit('play'); }

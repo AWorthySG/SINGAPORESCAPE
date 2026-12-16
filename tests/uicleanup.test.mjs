@@ -13,6 +13,7 @@ import { NPC } from '../src/game/npc.js';
 import { clearSave } from '../src/game/save.js';
 import { Renderer } from '../src/render/renderer.js';
 import { xpForLevel } from '../src/data/xp.js';
+import { GOLDEN } from '../src/data/skillhours.js';
 import { NoticeLane } from '../src/ui/noticelane.js';
 import { TIP_MS } from '../src/ui/tips.js';
 import { trackerHTML } from '../src/ui/hudease.js';
@@ -115,8 +116,9 @@ test('shops show unit prices and transaction totals; quick-bar badges say Shift'
 // ---------------- Skills tab ----------------
 test('the Skills tab keeps its rows and perk links mounted while XP and Golden Hours change', () => {
   const g = newGame();
-  let golden = [];
-  g.goldenSkills = () => golden;
+  const wasGolden = GOLDEN.on;
+  let hour = 20;
+  g.gameHour = () => hour;
   const made = (tag) => {
     const classes = new Set(), fields = new Map();
     const el = { tag, className: '', title: '', children: [], dataset: {}, style: {}, _html: '',
@@ -140,6 +142,7 @@ test('the Skills tab keeps its rows and perk links mounted while XP and Golden H
   const had = Object.getOwnPropertyDescriptor(globalThis, 'document');
   globalThis.document = { createElement: made };
   try {
+    GOLDEN.on = true;
     const grid = made('div');
     const panel = made('section');
     grid.closest = (selector) => selector === '.panel-view' ? panel : null;
@@ -173,7 +176,7 @@ test('the Skills tab keeps its rows and perk links mounted while XP and Golden H
     ui._tipOwner = fish.cell;
     tooltip.innerHTML = fish.cell._tipGet();
     g.skills.xp.fishing = (xpForLevel(20) + xpForLevel(21)) / 2;
-    golden = ['fishing'];
+    hour = 10;
     ui.renderSkills();
     assert.equal(grid.children, mounted);
     assert.equal(document.activeElement, fish.cell);
@@ -184,9 +187,25 @@ test('the Skills tab keeps its rows and perk links mounted while XP and Golden H
     assert.equal(total(), g.skills.totalLevel(), 'the banner follows a new level');
     assert.equal(fish.golden.classList.contains('on'), true);
     assert.match(tooltip.innerHTML, /level 20/);
+    assert.equal(fish.bonuses.total, 1.5);
+    assert.ok(ui._skillsPanel.rows.every(row => !!row.bonus === (row.cell.dataset.group !== 'combat')));
+    g.lifePlay.setMode('fishing', 'active');
+    g.lifePlay.finish('fishing', 'active', 1);
+    ui._renderSkillBonuses();
+    assert.match(fish.bonus.innerHTML, /\+200%/);
+    assert.match(fish.bonus.innerHTML, /3× XP/);
+    assert.match(fish.bonus.innerHTML, /1:00 left/);
+    const timer = fish.timerNodes.quiz;
+    g.playMs += 1000;
+    ui._renderSkillBonuses();
+    assert.equal(fish.timerNodes.quiz, timer, 'same timer element while the bonus runs');
+    assert.equal(timer.textContent, '0:59 left');
+    g.playMs += 59000;
+    ui._renderSkillBonuses();
+    assert.equal(fish.bonuses.total, 1.5, 'quiz expires while idle');
 
     panel.classList.add('hidden');
-    golden = [];
+    hour = 20;
     ui.renderSkills();
     assert.equal(ui._skillsStale, true);
     assert.equal(fish.golden.classList.contains('on'), true, 'the hidden view waits');
@@ -194,8 +213,12 @@ test('the Skills tab keeps its rows and perk links mounted while XP and Golden H
     ui._catchUpPanels();
     assert.equal(ui._skillsStale, false);
     assert.equal(fish.golden.classList.contains('on'), false, 'the badge catches up without new XP');
+    assert.equal(fish.bonuses.total, 1);
     assert.equal(grid.children, mounted);
-  } finally { if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document; }
+  } finally {
+    GOLDEN.on = wasGolden;
+    if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document;
+  }
 });
 
 test('the Journal has no Compendium button of its own (the Codex and Settings keep theirs)', () => {

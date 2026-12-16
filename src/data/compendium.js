@@ -65,7 +65,7 @@ import { QUALITY_MULT, SACRIFICE_XP, WARD_CHANCE } from '../game/salvage.js';
 import { SHRINE_TRACKS, shrineCost } from '../game/shrine.js';
 import { GOODS_RATE } from '../game/offerings.js';
 import {
-  FOCUS_MAX_MS, FOCUS_ACTIVE_REFILL, TIRED_MULT, RESTED_MULT, RESTED_RATE, RESTED_CAP_MS,
+  FOCUS_MAX_MS, unattendedMs, TIRED_MULT, RESTED_MULT, RESTED_RATE, RESTED_CAP_MS,
   GRAVE_TICKS, GRAVE_COIN_SHARE, GRAVE_STACKS, GRAVE_FEE_SHARE, GRAVE_FEE_MIN,
 } from '../game/playbalance.js';
 import { GATE_MODS, BOSS_EVERY, MILESTONE_EVERY, SECOND_CHAMPION_FROM, THIRD_CHAMPION_FROM } from '../game/waves.js';
@@ -1293,7 +1293,8 @@ export const CHAPTERS = [
           'Tick the types you want in a skill guide, then press **Start Auto Gather**. The **Life skills** shortcut uses the same picks. With no picks for that skill, both start at the best safe source you can use. Community Gardening’s shortcut tends your own plots first.',
           'Auto Gather walks between your picks, skipping spots that are depleted, unsafe or missing a required tool. It moves on when a resource runs out. At endless spots such as fishing pools, it switches after ten ticks of successful gathering if another pick is ready.',
           'Press **Y** to switch Auto Gather on or off. It follows your current resource or resumes your last kind if it’s nearby. Gathering a checked type uses your picks for that skill. Choose an unchecked type to focus on that one without losing your saved picks.',
-          'Auto Gather waits when your bag is full or your picks need time to recover. Start again from the guide to reach picks that need a separate trip.',
+          'Each skill remembers its **Gather range**. The default is **20 tiles** from where you start. Choose **10 tiles** for a smaller patch or **30 tiles** for a larger one. Changing the range during a round centres it on your current tile.',
+          'Auto Gather waits for nearby picks to recover and keeps the whole walk inside your range. Choose **Anywhere** to allow longer trips. With Anywhere selected, starting from the guide can use the MRT or a ferry.',
         ],
         see: ['auto-battle', 'skill-chains'],
       },
@@ -1308,10 +1309,12 @@ export const CHAPTERS = [
       },
       {
         id: 'focus-rested', title: 'Focus and rested XP',
-        summary: 'Gentle nudges for automatic play and time away.',
+        summary: 'How automatic play and time away affect your XP.',
         body: [
-          `**Focus**: auto battle and auto gather spend it; hands-on play (clicking, steering, keys) refills it ${FOCUS_ACTIVE_REFILL} times as fast, and it trickles back on its own, faster while you are away. A full bar is ${mins(FOCUS_MAX_MS)} of automatic play. When it runs dry, automatic play carries on at ${pct(TIRED_MULT)} of the XP and loot.`,
-          `**Rested XP**: time logged out builds a rested pool (${pct(RESTED_RATE)} of the time away, up to ${mins(RESTED_CAP_MS)}). While it lasts every XP gain is worth **x${RESTED_MULT}**.`,
+          `**Auto Battle and Auto Gather** spend Focus. With gradual recovery, a full bar lasts about ${mins(unattendedMs(FOCUS_MAX_MS))} of unattended online play. Click, steer or use action keys to refill it faster. Focus also recovers while you are away.`,
+          `At **zero Focus**, automatic play continues at ${pct(TIRED_MULT)} XP and enemies drop fewer common items. Rare drops stay the same. Switch off automatic play to train at full XP immediately.`,
+          `Time away builds **rested XP** at ${pct(RESTED_RATE)} of the time away, up to ${mins(RESTED_CAP_MS)}. Each XP gain earns **${RESTED_MULT}× XP** while rested. Only ticks that earn XP use up rested time.`,
+          'Open **Skills** to see how the bonuses multiply for each life skill. A perfect Active quiz doubles XP. During Golden Hours that gives 3× XP, or 4.5× while rested.',
         ],
         see: ['auto-battle', 'levels-xp'],
       },

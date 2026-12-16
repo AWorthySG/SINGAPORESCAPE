@@ -54,6 +54,8 @@ import { CROP_BY_SEED } from '../data/trades.js';
 import { SKILLS, SKILL_BY_ID, SKILL_GROUPS } from '../data/skills.js';
 import { SKILL_GUIDES } from '../game/skillguide.js';
 import { agilityBonusHTML } from './agilityBonuses.js';
+import { updateTrainingXp } from './skillXpBonuses.js';
+import { focusTimer } from './bonusTimers.js';
 import { openSkillGuide as openGuide, gatherPicksHTML, mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 import { openFishingTackle } from './fishingui.js';
 import { TACKLE, tackleForItem } from '../data/fishingWaters.js';
@@ -747,8 +749,10 @@ export class UI {
     secondaryTick(() => {
       const bar = this._eqBestBar;
       if (bar && !this._panelHidden(bar) && this._equipBestEffects !== gearEffectsKey(this.game)) this._updateEquipBestBar(bar);
-      if (this._touchLayout?.matches && this._panelView === 'skills' && this.game.playMs >= this._nextSkillPace
-        && !this._panelHidden(this.el.skillsGrid)) this._renderSkillPace();
+      if (this._skillsPanel && !this._panelHidden(this.el.skillsGrid)) {
+        this._renderSkillBonuses();
+        if (this._touchLayout?.matches && this.game.playMs >= this._nextSkillPace) this._renderSkillPace();
+      }
     });
     this.bus.on('achievement', () => this._soon('achievements', () => this.renderAchievementPanel()));
     // The Stats tab: anything that changes a final stat redraws it (a few times a second at most),
@@ -1813,7 +1817,10 @@ export class UI {
     else if (this._equipBestStale) this._refreshEquipBestBar();
     if (this._combatStale) draw('renderCombatPanel');
     if (this._skillsStale) draw('renderSkills');
-    else if (this._panelView === 'skills' && !this._panelHidden(this.el.skillsGrid)) this._renderSkillPace();
+    else if (this._skillsPanel && !this._panelHidden(this.el.skillsGrid)) {
+      this._renderSkillBonuses();
+      this._renderSkillPace();
+    }
     if (this._questStale) draw('renderQuestPanel');
     if (this._achStale) draw('renderAchievementPanel');
     if (this._alignStale) draw('renderAlignment');
@@ -4004,7 +4011,6 @@ export class UI {
     const g = this.game, skills = g.skills;
     const pending = pendingTrails(g);
     if (trails) setText(trails, pending ? `Hidden Trails · ${pending}` : 'Hidden Trails');
-    const golden = new Set(g.goldenSkills?.() || []);
     let changedLevel = false;
     for (const row of rows) {
       const xp = skills.xp[row.id] ?? 0;
@@ -4029,16 +4035,15 @@ export class UI {
           && Math.floor(row.xp) !== Math.floor(xp)) tip.innerHTML = row.cell._tipGet();
         row.xp = xp;
       }
-      // Golden Hours can begin or end even when this skill earned no XP.
-      const lit = golden.has(row.id);
-      if (row.golden && lit !== row.lit) {
-        row.lit = lit;
-        row.golden.classList.toggle('on', lit);
-        setText(row.golden, lit ? '✨ Golden hours now: +50% XP' : `Golden hours: ${windowLabel(row.id)}`);
-      }
     }
+    if (changedLevel && this.el.skillsTotal) {
+      const total = this.el.skillsTotal;
+      total.innerHTML = this._skillsBanner(rows);
+      this._skillsPanel.focusLabel = total.querySelector('.sk-focus-label');
+      this._skillsPanel.focusTime = total.querySelector('.sk-focus-time');
+    }
+    this._renderSkillBonuses();
     this._renderSkillPace();
-    if (changedLevel && this.el.skillsTotal) this.el.skillsTotal.innerHTML = this._skillsBanner(rows);
     if (codex) {
       const L = g.learning, dailyReady = !L.dailyDone(g.todayKey());
       const mastered = L.masteredCount();
@@ -4050,6 +4055,26 @@ export class UI {
       }
     }
     this.renderAlignment();
+  }
+
+  /** Training modifiers can change without an XP drop or level-up. */
+  _renderSkillBonuses() {
+    const g = this.game, hour = g.gameHour();
+    if (this._skillsPanel.focusTime) {
+      const timer = focusTimer(g);
+      setText(this._skillsPanel.focusLabel, timer.label);
+      setText(this._skillsPanel.focusTime, timer.time);
+    }
+    for (const row of this._skillsPanel.rows) {
+      if (!row.bonus) continue;
+      updateTrainingXp(row, g, hour);
+      const lit = row.bonuses.golden > 1;
+      if (row.golden && lit !== row.lit) {
+        row.lit = lit;
+        row.golden.classList.toggle('on', lit);
+        setText(row.golden, `Golden hours${lit ? ' now' : ''} · ${windowLabel(row.id)}`);
+      }
+    }
   }
 
   /** Read the HUD's rolling XP history, including when the HUD itself is off.
@@ -4076,7 +4101,8 @@ export class UI {
     return `<span class="sk-art">${tabIconSVG('skills', 44)}</span>`
       + `<span class="sk-main"><span class="sk-label">Total level</span><b class="sk-count">${formatNumber(this.game.skills.totalLevel())}</b></span>`
       + `<span class="sk-stats"><span>Skills <b>${rows.length}</b></span><span>Perks <b>${perks} / ${most}</b></span></span>`
-      + `<span class="sk-meter" role="img" aria-label="Fighting perks: ${perks} of ${most}" title="A fighting perk every ${PERK_EVERY} levels"><i style="width:${pct}%"></i></span>`;
+      + `<span class="sk-meter" role="img" aria-label="Fighting perks: ${perks} of ${most}" title="A fighting perk every ${PERK_EVERY} levels"><i style="width:${pct}%"></i></span>`
+      + `<span class="sk-focus">${playIconHTML('ui-focus', 18)}Focus <span class="sk-focus-label"></span> <b class="sk-focus-time"></b></span>`;
   }
 
   /** Mount the Skills controls once so ticks keep their focus and tooltip. */
@@ -4169,6 +4195,7 @@ export class UI {
         if (sk.id === 'agility') cell.dataset.search += ' obstacle XP movement speed attack speed casting speed dance dodge';
         cell.dataset.group = grp.id;
         cell.dataset.skill = sk.id;
+        const lifeSkill = sk.group !== 'combat';
         // A card: the painted icon in a tile, the name and a level pill, the
         // description on one line, the perks as small pills and a mint XP bar
         // (the bar sits in its own track, so its width is the level's share).
@@ -4182,13 +4209,15 @@ export class UI {
           (tags ? `<span class="skill-tags">${tags}</span>` : '') +
           '<span class="skill-pace"></span><span class="skill-xp" aria-hidden="true"><span class="xp-bar"></span></span></span>' +
           '<span class="skill-lvl"><span class="skill-level-label">Lvl</span><span class="cur"></span></span>' +
-          (sk.id === 'agility' ? '<span class="agility-bonuses"></span>' : '');
+          (sk.id === 'agility' ? '<span class="agility-bonuses"></span>' : '') +
+          (lifeSkill ? '<span class="sk-bonus"></span>' : '');
         const q = (selector) => cell.querySelector(selector);
         rows.push({
           id: sk.id, cell, xp: null, level: null, lit: null,
           levelText: q('.cur'), bar: q('.xp-bar'), pace: q('.skill-pace'), ranks: q('.perk-ranks'),
           life: q('.life-perk'), slayer: q('.slayer-perk'), golden: q('.golden'),
           agility: sk.id === 'agility' ? q('.agility-bonuses') : null,
+          bonus: lifeSkill ? q('.sk-bonus') : null,
         });
         this._tip(cell, () => {
           const skills = this.game.skills;

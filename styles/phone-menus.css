@@ -172,6 +172,11 @@
   #game-root #sidepanel #skills-jump button { min-height: 44px; padding-inline: 2px; font-size: 14px; }
   #game-root #sidepanel #skills-grid { gap: 6px; }
   #game-root #sidepanel #skills-grid:not(.skill-expanded) :is(.skill-desc, .skill-tags) { display: none; }
+  /* Compact still shows the net bonus and each active source. Details
+     restores the four regular sources including those currently at zero. */
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .sk-source.idle { display: none; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .sk-sources { padding-block: 0; }
+  #game-root #sidepanel #skills-grid:not(.skill-expanded) .sk-source { padding-block: 3px; }
   #game-root #sidepanel #skills-grid:not(.skill-expanded) .skill-cell {
     grid-template-columns: 40px minmax(0, 1fr) auto 9px;
     grid-template-rows: auto auto auto;

@@ -193,8 +193,9 @@ import { bossToolDrop } from './bosstools.js';   // world bosses drop gathering 
 import { levelHaul } from './levelhaul.js';   // a bigger haul as your gathering level rises
 import { recordHarvest } from './jackpot.js';   // now and then a record harvest
 import { tickWarmth, warmthBonus } from './bonfire.js';   // bonfires and their warmth
-import { bestGatherNode, bestGatherPick, bestWorkable, fishUnlock, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherValue, nextPickedGatherNode, safeGatherReach, safeRouteCfg, safeToGather, specialNode } from './whatnext.js';
+import { bestGatherNode, bestGatherPick, bestWorkable, fishUnlock, gatheringPickFor, gatheringTrip, gatheringTravel, topGatherSource, gatherValue, nextPickedGatherNode, safeGatherReach, safeGatherWalk, safeRouteCfg, specialNode } from './whatnext.js';
 import { fishingBlocker, gatherAccess } from './gatheraccess.js';
+import { DEFAULT_GATHER_RANGE, GATHER_RANGES, inGatherArea, validGatherArea } from './gatherarea.js';
 import { Teleports } from './teleports.js';   // the Town and Grave teleports
 import { Discovery } from './discovery.js';   // encyclopedia discoveries and their rewards
 import * as Rounds from './rounds.js';   // gun rounds and the ammo slot
@@ -784,6 +785,7 @@ export class Game extends GameFields {
     this.autoUpgrade = { refine: false, enchant: false };
     this._autoUpgradeAt = 0;
     this.gatherPicks = new Set(); // ...or exactly the kinds you ticked in a skill guide (kept between sessions)
+    this.gatherRanges = {};       // saved per skill, with a fresh centre for each round
     this.autoQuest = false;       // auto quest: work through quests by yourself (see _autoQuestTick)
     this.autoQuestId = null;      // the quest auto quest is on (the one you last pressed Go on)
     this.primaryQuestId = null;   // the player's own Next quest shortcut, independent of Auto quest
@@ -1110,10 +1112,9 @@ export class Game extends GameFields {
   // ---------------- Helpers ----------------
   pathCfg() {
     // Built once: every path search (hundreds a tick with many monsters) shares it.
-    // (A trip that keeps out of danger, whatnext.js safeRouteCfg, has its own while it starts.)
     // Its grid is the world's walls, which findPath reads directly (pathfinding.js gridPath).
     const game = this;
-    return this._routeCfg || this._pathCfg || (this._pathCfg = { width: this.world.width, height: this.world.height, isBlocked: (x, y) => this.world.isBlocked(x, y),
+    return this._pathCfg || (this._pathCfg = { width: this.world.width, height: this.world.height, isBlocked: (x, y) => this.world.isBlocked(x, y),
       get grid() { return game.world.wallGrid?.() || null; },
       get edges() { return game.world.cliffEdges || null; } });   // the cliffs' blocked steps (relief.js)
   }
@@ -2175,6 +2176,10 @@ export class Game extends GameFields {
       // manual Go or Interact. An unselected node remains a manual override.
       if (!this.autoGatherBest && !this.autoQuest && skill && this.gatherPicks.has(obj.objId) && !specialNode(obj)) {
         this._autoLife.picks = skill;
+        // The job is rebuilt every harvest. Automatic actions carry the
+        // original centre, while a manual interaction starts a fresh area.
+        a.gatherArea ??= this._newGatherArea(skill);
+        if (a.gatherArea) this._autoLife.area = a.gatherArea;
         const endless = obj.def.endless || a.type === 'fish' || a.type === 'dive' || a.type === 'excavate'
           || ((a.type === 'hunt' || a.type === 'woodcut') && !obj.def.depleteChance);
         if (endless && productive && going && this.player.action === a && !this.autoBattle && !this.waves.active) {
@@ -2217,7 +2222,7 @@ export class Game extends GameFields {
   _rotateGatherSpot(action, skill) {
     const kinds = this._gatherPicksFor(skill);
     if (kinds.length < 2) return;
-    const next = nextPickedGatherNode(this, kinds, action.obj.objId, { differentOnly: true });
+    const next = nextPickedGatherNode(this, kinds, action.obj.objId, { differentOnly: true, area: this._autoLife?.area });
     if (next) this._switchGatherSpot(action, next);
   }
 
@@ -2262,13 +2267,13 @@ export class Game extends GameFields {
     const safe = best || !!this._autoLife?.picks || (this.world.layout === 'singapore' && !specialNode(node));
     if (best && this.autoQuest) return false;
     if (safe) {
-      if (!safeToGather(this, node)) return false;
-      this._routeCfg = safeRouteCfg(this);
-      this._pathBudget = 150000;
-      try { this.defaultObjectAction(node); } finally { this._routeCfg = null; this._pathBudget = 0; }
+      const path = safeGatherWalk(this, node, this._autoLife?.area);
+      if (!path || !this._withApproach(node, path, () => this.defaultObjectAction(node))) return false;
     } else if (!this.defaultObjectAction(node)) return false;
     const a = this.player.action;
     if (a?.obj !== node) return false;
+    if (this._autoLife?.area) a.gatherArea = this._autoLife.area;
+    if (safe && this.player.isMoving) a.avoidTile = safeRouteCfg(this).isBlocked;
     if (best) a.best = true;
     return true;
   }
@@ -2316,11 +2321,55 @@ export class Game extends GameFields {
     return [...this.gatherPicks].filter((id) => OBJECTS[id]?.type !== 'farm' && (!skill || OBJECTS[id]?.skill === skill));
   }
 
+  gatherRange(skill) {
+    return this.gatherRanges[skill] ?? DEFAULT_GATHER_RANGE;
+  }
+
+  _newGatherArea(skill) {
+    const radius = this.gatherRange(skill);
+    return radius ? { ...this.playerTile(), radius } : null;
+  }
+
+  setGatherRange(skill, radius) {
+    if (!SKILL_BY_ID[skill] || !GATHER_RANGES.includes(radius) || radius === this.gatherRange(skill)) return false;
+    this.gatherRanges[skill] = radius;
+    const job = this._autoLife, a = this.player.action;
+    if (job?.picks === skill) {
+      job.area = this._newGatherArea(skill);
+      this._gatherWaitingNode = null;
+      this._gatherWaitSaid = null;
+      const selected = GATHER_SKILL[a?.type] === skill && !a.releaseCatch && this.gatherPicks.has(a.obj?.objId);
+      const transfer = a?.autoLifeSkill === skill && (a.type === 'travelboard' || a.type === 'ferry');
+      // Discard an old route even if its destination is inside the new
+      // boundary. Its intermediate waypoints may be outside.
+      if (transfer || (selected && this.player.isMoving)) this._cancelGatherApproach(a);
+      else if (selected) a.gatherArea = job.area;
+      this._autoLifeTick();
+    }
+    this.saveSoon = true;
+    this.bus.emit('autogather');
+    return true;
+  }
+
+  _cancelGatherApproach(action) {
+    this.player.clearAction();
+    this.player.stopNow();
+    if (this.activeRoute?.action === action) {
+      this.activeRoute = null;
+      this.bus.emit('route');
+    }
+  }
+
   /** Tick or untick a kind of node (its object ids) for auto gather's round. */
   toggleGatherPick(objIds) {
     const on = !objIds.every((id) => this.gatherPicks.has(id));
     for (const id of objIds) { if (on) this.gatherPicks.add(id); else this.gatherPicks.delete(id); }
-    this._checkGatherPicks();
+    if (!on) this._checkGatherPicks(objIds);
+    // A new selection made while idle supersedes an older manual pick in
+    // this skill. A later manual interaction can still override the round.
+    const recent = this.lastGatherObjId;
+    if (recent && !this._autoLife && !this.player.action && !this.gatherPicks.has(recent)
+        && objIds.some((id) => OBJECTS[id]?.skill === OBJECTS[recent]?.skill)) this._rememberGather(null);
     this.saveSoon = true;
     this.bus.emit('autogather');
     return on;
@@ -2328,27 +2377,32 @@ export class Game extends GameFields {
 
   /** Untick every kind at once (skill guides and the Auto menu). Returns how many were cleared. */
   clearGatherPicks() {
-    const n = this.gatherPicks.size;
+    const removed = [...this.gatherPicks], n = removed.length;
     this.gatherPicks.clear();
-    this._checkGatherPicks();
+    this._checkGatherPicks(removed);
     this.saveSoon = true;
     this.bus.emit('autogather');
     this.msg('Cleared your auto gather picks: it goes back to whatever you gather.', 'system');
     return n;
   }
 
-  _checkGatherPicks() {
-    const scope = this._autoLife?.picks;
+  _checkGatherPicks(removed) {
+    const job = this._autoLife, scope = job?.picks;
     if (!scope) return;
     const kinds = this._gatherPicksFor(scope);
     const a = this.player.action;
-    // A removed target may already be in hand or on the walking route.
-    // Drop only that action and let the next idle tick choose a remaining pick.
-    if (GATHER_SKILL[a?.type] === scope && !a.releaseCatch && !kinds.includes(a.obj?.objId)) {
-      this.player.clearAction();
-      this.player.stopNow();
-    }
+    // A transfer holds a callback for the original destination. Cancel it
+    // along with an ordinary approach so it can't restart an unticked job.
+    const gathering = GATHER_SKILL[a?.type] === scope && !a.releaseCatch && removed.includes(a.obj?.objId);
+    const transfer = a?.autoLifeSkill === scope && (a.type === 'travelboard' || a.type === 'ferry') && removed.includes(job.objId);
+    if (gathering || transfer) this._cancelGatherApproach(a);
+    if (removed.includes(this._gatherWaitingNode?.node?.objId)) this._gatherWaitingNode = null;
     if (!kinds.length) this._autoLife = null;
+    else if (removed.includes(job.objId)) {
+      // Idle saves and later resumes must also refer to a remaining pick.
+      job.objId = kinds.includes(this.player.action?.obj?.objId) ? this.player.action.obj.objId : kinds[0];
+    }
+    if (removed.includes(this.lastGatherObjId)) this._rememberGather(this._autoLife?.objId || null);
   }
 
   startGatheringFromGuide(skill) {
@@ -2363,7 +2417,11 @@ export class Game extends GameFields {
     this.autoGatherBest = options.best || null;
     this._autoLife = { kind: 'gather', objId };
     this._gatherWaitingNode = options.waiting ? { job: this._autoLife, node: options.waiting } : null;
-    if (options.picks) this._autoLife.picks = options.picks;
+    if (options.picks) {
+      this._autoLife.picks = options.picks;
+      const area = validGatherArea(this.world, options.area) ? options.area : this._newGatherArea(options.picks);
+      if (area) this._autoLife.area = area;
+    }
     this._rememberGather(objId);
     this._gatherWaitSaid = null;
     this.bus.emit('autogather');
@@ -2389,15 +2447,41 @@ export class Game extends GameFields {
     return true;
   }
 
-  /** Auto gather with a ticked list and nothing to do: head for the nearest ticked node. */
-  startGatherPicks(skill) {
+  /** A bounded start must use the same walking rules as the rest of the
+   *  round, including when all nearby picks are still replenishing. */
+  startGatherPicks(skill, { area, onFoot = false } = {}) {
     const picks = new Set(this._gatherPicksFor(skill));
     if (!this.player.alive || !picks.size) return false;
+    if (!skill) {
+      const skills = new Set([...picks].map((id) => OBJECTS[id]?.skill));
+      if (skills.size !== 1) { this.msg('Choose a skill in Life skills to start its round.', 'system'); return false; }
+      skill = [...skills][0];
+    }
+    area ??= this._newGatherArea(skill);
     if (skill === 'fishing') {
       const reason = fishingBlocker(this, picks);
       if (reason) { this.msg(reason.message, 'system'); return false; }
     }
     const access = gatherAccess(this);
+    if (area || onFoot) {
+      if (area && !validGatherArea(this.world, area)) return false;
+      let waiting;
+      const node = nextPickedGatherNode(this, [...picks], null, { area, onWait: (o) => { waiting = o; } });
+      if (!node && !waiting) {
+        const blockers = [...picks].map((id) => access(OBJECTS[id]));
+        const reason = blockers.every(Boolean) && blockers[0];
+        this.msg(reason?.message || (area
+          ? `No selected spot is safely reachable within ${area.radius} tiles. Move closer or change the range in Skills.`
+          : 'No selected spot is ready within safe walking distance. Use Start Auto Gather in the skill guide to plan a trip.'), 'system');
+        return false;
+      }
+      this._cancelGatherApproach(this.player.action);
+      const spot = node || waiting;
+      this._startGatheringJob(spot.objId, { picks: skill, area, waiting });
+      if (node) return this._gatherAt(node);
+      this.msg('Auto Gather is waiting for your picked nodes to restock.', 'system');
+      return true;
+    }
     const selected = this.world.objects.filter((o) => picks.has(o.objId) && !specialNode(o));
     const candidates = selected.filter((o) => !access(o));
     const trip = this._objectTravel(candidates);
@@ -2407,7 +2491,7 @@ export class Game extends GameFields {
         && !access(o, { ignoreDepleted: true }) && reachable(o));
       if (waiting) {
         this.player.clearAction(); this.player.stopNow();
-        this._startGatheringJob(waiting.objId, { picks: skill || waiting.def.skill, waiting });
+        this._startGatheringJob(waiting.objId, { picks: skill, waiting });
         this.msg('Auto Gather is waiting for your picked nodes to restock.', 'system');
         return true;
       }
@@ -2416,7 +2500,9 @@ export class Game extends GameFields {
       return false;
     }
     if (!this.goToObject(trip.goal, null, trip)) return false;
-    this._startGatheringJob(trip.goal.objId, { picks: skill || trip.goal.def.skill });
+    const action = this.player.action;
+    if (action?.type === 'ferry' || action?.type === 'travelboard') action.autoLifeSkill = skill;
+    this._startGatheringJob(trip.goal.objId, { picks: skill });
     return true;
   }
 
@@ -2427,32 +2513,22 @@ export class Game extends GameFields {
     this._gatherWaitingNode = null;
     const onWait = (node) => { this._gatherWaitingNode = { job: this._autoLife, node }; };
     if (this.autoGatherBest) return bestGatherNode(this, this.autoGatherBest, { exclude, onWait });
-    const here = this.playerTile();
     const scope = this._autoLife?.picks;
-    if (scope) {
-      const kinds = this._gatherPicksFor(scope);
-      if (kinds.length !== 1 || kinds[0] !== objId) return nextPickedGatherNode(this, kinds, objId, { exclude, onWait });
-    }
-    // A ticked list (skill guide) is strict: only the kinds you ticked, never a
-    // nearby rock or tree of the same skill (that sent auto mining to tin when
-    // the ticked adamantite and runite rocks were all mined out).
+    if (scope) return nextPickedGatherNode(this, this._gatherPicksFor(scope), objId, { exclude, onWait, area: this._autoLife.area });
+    // A manual job stays with the exact kind the player chose.
+    const here = this.playerTile();
     const zone = this.world.zoneAt(here.x, here.y);
     // A ticked round walks only by safe routes (_gatherAt), whatever the map:
     // offer only nodes it can reach that way, or it stands idle for good.
     const reachable = this.world.layout === 'singapore' || scope ? safeGatherReach(this) : null;
     const access = gatherAccess(this);
-    // Two reaches: within 30 tiles first, exactly as before; only when there are
-    // no nodes of the kind nearby at all does it look across the region you're in (the
-    // owner asked for the whole region, so auto mining walks on to the next
-    // cluster of runite by itself) and then only for the kinds in the round,
-    // never a stand-in rock of the same skill.
+    // Only look across the region if there are no nodes of this kind nearby.
     let near = null, nearDist = Infinity, far = null, farDist = Infinity;
-    // Kinds in the round that have nodes nearby at all (ready or not): those
-    // grow back in seconds, so waiting beats a long walk to another cluster.
+    // A spent local node grows back in seconds.
     let nearAny = false;
     let waiting = null, waitingDist = Infinity;
     for (const o of this.world.objects) {
-      if (o.objId !== objId || (scope && specialNode(o))) continue;
+      if (o.objId !== objId) continue;
       const d = chebyshev(here.x, here.y, o.x, o.y);
       if (d > 30 && (!zone || this.world.zoneAt(o.x, o.y) !== zone)) continue;
       if (access(o, { ignoreDepleted: true })) continue;
@@ -2530,6 +2606,7 @@ export class Game extends GameFields {
     this.autoGather = resume ? !this.autoGather : !!on;
     // Cancelling practice or a trip must also cancel its pending arrival.
     const action = this.player.action;
+    if (!this.autoGather && action?.gatherArea) delete action.gatherArea;
     if (!this.autoGather && (action?.type === 'islandpractice' || action?.autoLifeSkill)) {
       this.player.stopNow(); this.player.clearAction();
       this.activeRoute = null;
@@ -2545,7 +2622,7 @@ export class Game extends GameFields {
           .some((o) => o.objId === this.lastGatherObjId && !specialNode(o));
       const changedWater = recent && OBJECTS[this.lastGatherObjId]?.water && gatherAccess(this)(OBJECTS[this.lastGatherObjId])
         && this._gatherPicksFor('fishing').length;
-      if (obj || (recent && !changedWater)) {
+      if (obj || (recent && !changedWater && !this.gatherPicks.has(this.lastGatherObjId))) {
         const id = obj?.objId || this.lastGatherObjId;
         const picks = this.gatherPicks.has(id) && (!obj || !specialNode(obj)) ? OBJECTS[id]?.skill : null;
         this._startGatheringJob(id, { picks });
@@ -2556,17 +2633,8 @@ export class Game extends GameFields {
         const skills = new Set(this._gatherPicksFor().map((id) => OBJECTS[id]?.skill).filter(Boolean));
         const picks = changedWater ? 'fishing' : this.gatherPicks.has(this.lastGatherObjId) ? OBJECTS[this.lastGatherObjId]?.skill
           : skills.size === 1 ? [...skills][0] : null;
-        if (picks) {
-          const ids = this._gatherPicksFor(picks);
-          let waiting;
-          const reason = picks === 'fishing' && fishingBlocker(this, ids);
-          const node = !reason && nextPickedGatherNode(this, ids, null, { onWait: (o) => { waiting = o; } });
-          if (node || waiting) {
-            this._startGatheringJob((node || waiting).objId, { picks, waiting });
-            if (node) this._gatherAt(node);
-            else this.msg('Auto Gather is waiting for your picked nodes to restock.', 'system');
-          } else this.msg(reason?.message || 'No selected spot is ready within safe walking distance. Use Start Auto Gather in the skill guide to plan a trip.', 'system');
-        } else if (skills.size > 1) this.msg('You have picks in several skills. Choose a skill in Life skills to start its round.', 'system');
+        if (picks) this.startGatherPicks(picks, { onFoot: true });
+        else if (skills.size > 1) this.msg('You have picks in several skills. Choose a skill in Life skills to start its round.', 'system');
       }
     }
     this.msg(this.autoGather ? 'Auto Gather on. Pick a resource any time to switch.' : 'Auto Gather off.', 'system');
@@ -2586,6 +2654,9 @@ export class Game extends GameFields {
     if (this.waves.active) return { code: 'waves', message: 'Paused in the Endless Gate' };
     if (this.autoGatherBest && this.autoQuest) return { code: 'quest', message: 'Paused for Auto Quest' };
     if (this.player.isMoving || (a && !held)) return null;
+    if (!held && job?.area && !inGatherArea(job.area, this.player.x, this.player.y)) {
+      return { code: 'area', message: 'Outside gathering area. Restart Auto Gather here.' };
+    }
     const access = gatherAccess(this);
     const waiting = this._gatherWaitingNode?.job === job ? this._gatherWaitingNode?.node : null;
     if (!a && this.inventory.freeSlots() <= 0) return { code: 'capacity', message: 'Pack full' };
@@ -2621,6 +2692,7 @@ export class Game extends GameFields {
     if (a?.type === 'agility') return 'Running an agility course';
     if (a?.type === 'islandpractice') return a.plan.hint;
     if (a?.autoLifeSkill) return `Heading to ${SKILL_BY_ID[a.autoLifeSkill]?.name || a.autoLifeSkill}`;
+    if (this._autoLife?.area) return `Waiting within ${this._autoLife.area.radius} tiles`;
     if (this._autoLife?.kind === 'gather') return 'Waiting for a ready node';
     return 'Pick a gathering node';
   }
@@ -2663,6 +2735,10 @@ export class Game extends GameFields {
     trip ??= (safeRequested || !fare ? null : this._kampongWorkshopTrip([obj])) ?? (safe ? gatheringTrip(this, obj, { fare }) : planTravel(this, [obj], { range: 1, fare }));
     const modal = this.ui?.modal;
     const ok = this._travelAction(trip, start || (() => this.defaultObjectAction(obj)), () => this.goToObject(obj, start, null, { safe: safeRequested, fare }));
+    const action = this.player.action;
+    if (ok && safe && this.player.isMoving && action?.obj === obj && GATHER_SKILL[action.type]) {
+      action.avoidTile = safeRouteCfg(this).isBlocked;
+    }
     this.msg(ok ? `You head for the ${obj.def.name.toLowerCase()}.` : safe ? "I can't find a safe route to that spot." : "I can't find the way there.", 'system');
     if (ok && !this._autoTrip && this.ui?.modal === modal) this.ui?.closeModal();
     return ok;
@@ -2748,14 +2824,16 @@ export class Game extends GameFields {
   }
 
   _travelAction(trip, start, resume) {
-    return this._followTravel(trip, (path) => {
-      const previous = this._travelApproach;
-      this._travelApproach = { goal: trip.goal, path };
-      try {
-        const r = start();
-        return r === true || (r !== false && (!!this.player.action || this.player.isMoving));
-      } finally { this._travelApproach = previous; }
-    }, resume);
+    return this._followTravel(trip, (path) => this._withApproach(trip.goal, path, start), resume);
+  }
+
+  _withApproach(goal, path, start) {
+    const previous = this._travelApproach;
+    this._travelApproach = { goal, path };
+    try {
+      const r = start();
+      return r === true || (r !== false && (!!this.player.action || this.player.isMoving));
+    } finally { this._travelApproach = previous; }
   }
 
   _plannedWalk(target, range) {
@@ -7217,7 +7295,7 @@ export class Game extends GameFields {
       : start.x === target.x && start.y === target.y;
     if (!reached) {
       const path = walk ?? this._plannedWalk(target, adjacent ? 1 : 0)
-        ?? findPath(this.pathCfg(), start, target, { reachAdjacent: adjacent, maxNodes: this._pathBudget || 6000 });
+        ?? findPath(this.pathCfg(), start, target, { reachAdjacent: adjacent, maxNodes: 6000 });
       if (!path.length) { this.msg("I can't reach that."); return false; }
       this.player.setPath(path, this.canRun());
     } else {

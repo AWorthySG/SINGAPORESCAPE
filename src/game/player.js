@@ -96,12 +96,16 @@ export class Player extends Character {
   /** Can the footprint travel in a straight line from a to b? */
   _clear(ax, ay, bx, by) {
     const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 0.2);
+    const avoid = this.action?.avoidTile;
     let fromX = Math.round(ax), fromY = Math.round(ay);
     for (let i = 1; i <= n; i++) {
       const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n;
       // Check every ledge from the tile the player would actually enter it from.
       if (!this._free(x, y, fromX, fromY)) return false;
-      fromX = Math.round(x); fromY = Math.round(y);
+      const tx = Math.round(x), ty = Math.round(y);
+      // An open shortcut can still cut inside a monster's reach.
+      if (avoid && (tx !== fromX || ty !== fromY) && avoid(tx, ty)) return false;
+      fromX = tx; fromY = ty;
     }
     return true;
   }
