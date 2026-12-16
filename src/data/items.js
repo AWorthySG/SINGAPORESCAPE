@@ -878,31 +878,35 @@ for (const [id, name, arrowStr, value, arrowDmg] of [['dragon_arrow', 'Dragon ar
 }
 RAW.empyrean_arrow = { name: 'Empyrean arrow', icon: '🏹', value: 1700, stackable: true, tags: ['ammo'], arrowStr: 185, arrowDmg: 0.9,
   artFrom: ['eternal_arrow', EMPYREAN_TINT], examine: 'Violet arrowheads cut from Empyrean metal: +90% Ranged damage. Fletch them at a bench.' };
-// Rounds for guns (pistols and sniper rifles), one per bar tier. They go in the
-// ammo slot (see rounds.js) and add `roundStr` to the gun's own power: about a
-// third of the matching arrow's strength, as guns were balanced to need no ammo
-// and fire much faster than bows. Smithed 20 to a bar (smithing.js). Each has
-// its own sticker (icons.js ITEM_ART).
+// The original stack IDs now belong to rifles and service carbines. Both
+// families have the same tiers and special effects, with separate supplies.
+function addRoundPair(k, roundStr, value, source, special) {
+  const label = k[0].toUpperCase() + k.slice(1);
+  for (const roundKind of ['pistol', 'rifle']) {
+    const pistol = roundKind === 'pistol';
+    const id = pistol ? `${k}_pistol_rounds` : `${k}_rounds`;
+    const fit = pistol ? 'For pistols only.' : 'For sniper rifles and service carbines.';
+    const spend = pistol ? 'Pistols spend about one round every 20 shots.'
+      : 'Sniper rifles spend about one round every 5 shots and service carbines every 8.';
+    RAW[id] = { name: `${label} ${roundKind} rounds`, icon: pistol ? '🔫' : '🎯', value, stackable: true, tags: ['ammo'],
+      roundKind, roundStr, ...(special ? { special } : {}),
+      examine: `${fit} +${roundStr} shot power. ${source} ${spend} Your ammo slot reloads with the strongest ${roundKind} rounds in your bag.` };
+  }
+}
 for (const [k, roundStr, value] of [['bronze', 2, 1], ['iron', 3, 3], ['steel', 5, 6], ['mithril', 7, 12], ['adamant', 10, 24], ['rune', 16, 50],
   ['obsidian', 23, 120], ['orichalcum', 27, 180], ['jade', 32, 260], ['starmetal', 42, 600], ['celestial', 50, 900], ['eternal', 57, 1500], ['empyrean', 62, 1700]]) {
-  const n = k[0].toUpperCase() + k.slice(1);
-  // Where to get them: the shops stock bronze to rune (bronze and iron at the General Store too).
-  const where = ['bronze', 'iron'].includes(k) ? 'Sold at the General Store and the Archery Emporium, or smithed'
-    : ['steel', 'mithril', 'adamant', 'rune'].includes(k) ? 'Sold at the Archery Emporium, or smithed' : 'Also smithed';
-  RAW[`${k}_rounds`] = { name: `${n} rounds`, icon: '🔫', value, stackable: true, tags: ['ammo'], roundStr,
-    examine: `${n} rounds for pistols, sniper rifles and service carbines: +${roundStr} shot power on top of the gun's own. `
-      + `They load into your ammo slot, and the gun reloads from the best rounds in your pack. A pistol uses one up about every 20 shots, a sniper rifle every 5, and a service carbine every 8. `
-      + `${where} (20 from ${aOrAn(`${k} bar`)})${RAW[`${k === 'obsidian' ? 'dragon' : k}_arrow`] ? `. Eligible monsters that drop ${k === 'obsidian' ? 'dragon' : k} arrows give these to gun classes instead` : ''}.` };
+  const where = ['bronze', 'iron', 'steel'].includes(k) ? 'Sold at the Kampong General Store and the Archery Emporium. '
+    : ['mithril', 'adamant', 'rune'].includes(k) ? 'Sold at the Archery Emporium. ' : '';
+  const arrow = k === 'obsidian' ? 'dragon' : k;
+  const drop = RAW[`${arrow}_arrow`] ? ` Eligible ${arrow} arrow drops give gun classes matching rounds instead.` : '';
+  addRoundPair(k, roundStr, value, `${where}Smith 20 from ${aOrAn(`${k} bar`)}.${drop}`);
 }
-RAW.empyrean_rounds.artFrom = ['eternal_rounds', EMPYREAN_TINT];
 // Special rounds: rune-strength rounds with an extra effect on one hit in five (rounds.js).
-for (const [id, name, special, effect] of [
-  ['incendiary_rounds', 'Incendiary rounds', 'fire', 'one hit in five bursts into flame for 30% more damage'],
-  ['frost_rounds', 'Frost rounds', 'frost', 'one hit in five chills the foe, slowing it for 3s'],
-  ['shock_rounds', 'Shock rounds', 'shock', 'one hit in five arcs into a foe nearby for half the hit'],
-]) RAW[id] = { name, icon: '🔫', value: 80, stackable: true, tags: ['ammo'], roundStr: 16, special,
-  examine: `Special rounds for pistols, sniper rifles and service carbines, as strong as rune rounds (+16 shot power), and ${effect}. `
-    + 'Sold at the Archery Emporium and found in treasure caskets; they are never smithed.' };
+for (const [k, special, effect] of [
+  ['incendiary', 'fire', 'bursts into flame for 30% more damage'],
+  ['frost', 'frost', 'chills the foe, slowing it for 3s'],
+  ['shock', 'shock', 'arcs into a foe nearby for half the damage'],
+]) addRoundPair(k, 16, 80, `One hit in five ${effect}. Sold at the Archery Emporium and found in treasure caskets.`, special);
 // Ranged armour sets above dragonhide.
 for (const [tier, label, lvl, mult, vmul] of [['starhide', 'Starhide', 120, 3.5, 30], ['eternalhide', 'Eternal hide', ETERNAL_WEAR_LEVEL, 8, 300]]) {
   for (const [t, name, slot, ranged, def] of [['coif', 'coif', 'head', 8, 6], ['body', 'body', 'body', 20, 16], ['chaps', 'chaps', 'legs', 14, 10], ['vambraces', 'vambraces', 'hands', 6, 4]]) {

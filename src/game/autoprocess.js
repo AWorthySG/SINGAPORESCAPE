@@ -18,6 +18,7 @@ import { ENCHANT_RECIPES } from '../data/enchanting.js';
 import { WAU_RECIPES } from '../data/wau.js';
 import { getItem } from '../data/items.js';
 import { flushUnlockNews } from './skillunlocks.js';
+import { classRoundKind } from './rounds.js';
 
 /** The station kinds a "Do all" can run at. */
 export const AUTO_KINDS = ['cook', 'smelt', 'smith', 'craft', 'fletching', 'herblore', 'hawkering', 'archaeology', 'enchanting', 'tinkering', 'wau', ...CON_STATIONS, ...Object.keys(TRADE_RECIPES)];
@@ -68,7 +69,10 @@ export function nextJob(game, kind, skip = new Set()) {
   } else if (kind === 'smith') {
     if (!game.hasTool('hammer')) return null;
     // Upgrade stones, scrolls and wards are only made by choice (`upgrade`), never by "Do all".
-    const r = best(SMITH.filter((x) => !x.upgrade && lvl('smithing') >= x.level && has(game, x.bar, x.barCount) && !skip.has(`smith:${x.result}`)));
+    // Both round recipes unlock together. Reserve the other family for an explicit choice.
+    const family = classRoundKind(game.jobClass) || 'rifle';
+    const r = best(SMITH.filter((x) => !x.upgrade && lvl('smithing') >= x.level && has(game, x.bar, x.barCount)
+      && (getItem(x.result).roundKind || family) === family && !skip.has(`smith:${x.result}`)));
     job = r && { type: 'smith', recipe: r };
   } else if (kind === 'craft') {
     const r = best(CRAFT.filter((x) => !x.upgrade && (!x.tool || game.hasTool(x.tool)) && lvl('crafting') >= x.level && x.inputs.every((i) => has(game, i.id, i.qty)) && !skip.has(key({ type: 'craft', recipe: x }))));

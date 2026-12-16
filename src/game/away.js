@@ -254,8 +254,7 @@ export function advanceAway(data, elapsedMs, { deadline = Date.now() + 4000, fig
   try {
     if (!validCheckpoint(data, true)) return null;
     const remaining = Math.min(MAX_SLICE_MS, Math.floor(elapsedMs));
-    const w = data.awayWork;
-    if (remaining + w.tick < TICK_MS) return null;
+    if (remaining + data.awayWork.tick < TICK_MS) return null;
     const game = new Game({ layout: data.worldLayout });
     game.backgroundEnabled = game.awayEnabled = game.backgroundProgress = game.awaySimulation = true;
     game.skipPresentation = true;
@@ -264,8 +263,11 @@ export function advanceAway(data, elapsedMs, { deadline = Date.now() + 4000, fig
     game.checkAwayBudget = () => {
       if (Date.now() >= deadline) throw new RangeError('Away batch timed out');
     };
-    if (!restoreSnapshot(game, structuredClone(data)) || game.player.x !== data.player.x ||
+    const checkpoint = structuredClone(data);
+    if (!restoreSnapshot(game, checkpoint) || game.player.x !== data.player.x ||
         game.player.y !== data.player.y || Date.now() >= deadline) return null;
+    // Resume the migrated recipe and keep renamed stacks out of the gains report.
+    const w = checkpoint.awayWork, before = counts(checkpoint);
     // A change of XP scale belongs to the restored character. Only count
     // experience earned by this slice in the player's away report.
     const startingSkills = data.skillXpRevision === SKILL_XP_REVISION ? data.skills : game.skills.serialize();
@@ -292,7 +294,7 @@ export function advanceAway(data, elapsedMs, { deadline = Date.now() + 4000, fig
     if (reason) delete save.awayWork;
     const xp = gains(startingSkills, save.skills);
     delete xp.strength; // mirrors Melee
-    const before = counts(data), after = counts(save);
+    const after = counts(save);
     return { save, elapsedMs: elapsed, reason: reason || 'running', xp,
       items: gains(before, after), spent: gains(after, before),
       fight: !reason && game.autoBattle ? encounter(game) : null };

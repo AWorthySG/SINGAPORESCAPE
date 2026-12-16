@@ -5,25 +5,34 @@ import { shortcutLabel } from '../data/keyboard.js';
 import { roundLook } from '../data/roundLooks.js';
 import { isGunId, loadedRound } from '../game/rounds.js';
 import { abilityIconHTML } from '../render/icons.js';
-import { drawRoundIcon } from '../render/roundFx.js';
+import { drawRoundIcon, drawRoundProfile } from '../render/roundFx.js';
 import { motionOK } from '../render/juice.js';
 
-// Show the same little emblem as the projectile. Reliance on colour alone
-// makes similar metals difficult to distinguish in a crowded fight.
+// Pair a magnified side view with the matching hit mark. The labels stay
+// readable even when the shot itself only lasts a few frames.
 export function paintRoundHint(game, line) {
   if (!line) return;
   const eq = game.equipment;
   if (!isGunId(eq?.get?.('weapon'))) { line.hidden = true; return; }
   line.hidden = false;
-  const round = loadedRound(eq);
-  if (line._round === round) return;
-  line._round = round;
+  const gun = getItem(eq.get('weapon')).equip.weaponType, round = loadedRound(eq, gun);
+  if (line._round === round && line._gun === gun) return;
+  line._round = round; line._gun = gun;
   const icon = document.createElement('canvas');
   icon.width = icon.height = 52;
   icon.setAttribute('aria-hidden', 'true');
   const ctx = icon.getContext('2d');
-  if (ctx) drawRoundIcon(ctx, round, 26, 26, 42);
-  const name = round ? getItem(round).name : 'Plain shot';
+  if (ctx) {
+    ctx.save();
+    ctx.translate(24, 24);
+    ctx.rotate(-Math.PI / 4);
+    const zoom = gun === 'pistol' ? 5.6 : gun === 'rifle' ? 3 : 3.8;
+    ctx.scale(zoom, zoom);
+    drawRoundProfile(ctx, round, gun);
+    ctx.restore();
+    drawRoundIcon(ctx, round, 39, 39, 24);
+  }
+  const name = round ? getItem(round).name : gun === 'pistol' ? 'Plain pistol shot' : 'Plain rifle shot';
   const mark = roundLook(round).motif;
   line.replaceChildren(icon, name);
   if (!line.closest('#boss-bar')) line.append(' · ' + mark);

@@ -20,6 +20,12 @@ const LOOKS = {
   shock_rounds:      { shape: 'bolt',     motif: 'Lightning bolt',  colour: '#ffe826', edge: '#ad5206', light: '#fffed6' },
 };
 
+// Share material colours and trail patterns. The flight renderer supplies
+// the different silhouettes. Resolve these aliases once instead of per frame.
+for (const [id, look] of Object.entries(LOOKS)) {
+  LOOKS[id.replace(/_rounds$/, '_pistol_rounds')] = look;
+}
+
 export function roundLook(roundId) {
   return Object.hasOwn(LOOKS, roundId) ? LOOKS[roundId] : PLAIN;
 }

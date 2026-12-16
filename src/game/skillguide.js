@@ -13,7 +13,7 @@ import { OBJECTS } from '../data/objects.js';
 import { TACKLE, WATER_SITES, fishingPool, selectCatches, siteLevel, tackleForItem, tackleReason, weightedFishXp } from '../data/fishingWaters.js';
 import { NPCS, RARE_DROP_TABLE, getNpc } from '../data/npcs.js';
 import { ITEMS, getItem } from '../data/items.js';
-import { combatDropChance, lootTier } from '../data/combatDrops.js';
+import { combatDropChance, lootTier, rewardLevel } from '../data/combatDrops.js';
 import { equipmentPower, gearRetention, minimumDropLevel } from '../data/dropEquipment.js';
 import { ARMOUR_FAMILY, CLASSES, CLASS_BY_ID, canWield, classGearOptions, equivalentArmour, equivalentWeapon } from '../data/classes.js';
 import { QUESTS } from '../data/quests.js';
@@ -62,7 +62,7 @@ import { WAU_RECIPES, KITE_BY_ID, KITE_FLIGHTS } from '../data/wau.js';
 import { SONGBIRDS, AUTO_ANSWERS, SESSION_BASE, SESSION_ANSWER } from '../data/songbirds.js';
 import { songbirdXpMult } from './songbirds.js';
 import { CULL_GOODS, isHarmless, TOKEN_SHOP } from './culling.js';
-import { roundsForArrow } from './rounds.js';
+import { roundsForArrow, roundsForClass } from './rounds.js';
 import { FARMS, FEED, PRODUCE_YIELD, HOME_PEN } from '../data/kampongkeeping.js';
 import { materialKind, materialPoints, materialFeedXp } from './materials.js';
 import { goodsKind, goodsPoints } from './offerings.js';
@@ -737,8 +737,11 @@ function addDrops({ map, harmless }, npcId, def, region) {
     if (d.classId) source.classId = d.classId;
     map.get(d.id).push(source);
     if (d.id.endsWith('_arrow')) {
-      const ammo = roundsForArrow(d.id, lootTier(def.level, def.boss));
-      if (ammo) {
+      // This index is shared across classes, so both stacks need a source.
+      const tier = lootTier(rewardLevel(def), def.boss);
+      for (const classId of ['pistoler', 'sniper']) {
+        const ammo = roundsForArrow(d.id, tier, classId);
+        if (!ammo) continue;
         if (!map.has(ammo)) map.set(ammo, []);
         map.get(ammo).push({ ...source, gunClass: true });
       }
@@ -898,7 +901,9 @@ export function itemSources(id, game) {
   if (HIVE_GIFTS[id]) out.push({ kind: 'hive', chance: HIVE_GIFTS[id] });   // Beekeeping: any hive's harvest
   const nest = index.nest.get(id);
   if (nest && id !== 'coins') out.push({ kind: 'nest', chance: share(NEST_TABLE, nest) });
-  for (const [tier, t, e] of index.caskets.get(id) || []) out.push({ kind: 'casket', tier, chance: share(t.reward, e) });
+  // Caskets roll once before selecting the class variant. Both items use
+  // the same loot table key and chance, even when viewed by another class.
+  for (const [tier, t, e] of index.caskets.get(roundsForClass(id)) || []) out.push({ kind: 'casket', tier, chance: share(t.reward, e) });
   const cull = index.cull.get(id) || [];
   if (cull.length) {
     const minLevel = minimumDropLevel(id);
@@ -942,6 +947,7 @@ export function itemOtherUses(id) {
   if (rig) add('fishing', `Fishing · ${rig.consumable ? 'Uses one per cast' : 'Wears with use. Carry spares for automatic replacement'}. ${rig.description}`);
   if (it.tags?.includes('field_find')) add('fieldwork', 'Use two matching field finds to rework a piece of equipment in your backpack.');
   if (it.tags?.includes('rescued')) add('share', 'Open Neighbourhood requests in Freeganism to share this find for local reputation.');
+  if (it.roundKind) add('ammo', `+${it.roundStr} shot power for ${it.roundKind === 'pistol' ? 'Pistolers' : 'Snipers and NS Regulars'}. Tap the stack in your bag to load it.`);
   if (it.healPct) add('eat', `Eat: heals ${Math.round(it.healPct * 100)}% of your life`);
   else if (it.heal) add('eat', `Eat: heals ${it.heal} life`);
   if (POTIONS[id]) add('drink', 'Drink: a boost in a fight for a few minutes');

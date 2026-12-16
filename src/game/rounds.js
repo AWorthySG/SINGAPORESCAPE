@@ -1,6 +1,7 @@
 // Gun ammunition: rounds for pistols, sniper rifles and service carbines, and
 // the ammo slot they share with bows' arrows.
 //
+// Pistols have their own supply. Rifles and service carbines share another.
 // Guns load rounds into their own ammo slot (Equipment.ammo, a stack of one
 // kind of rounds), apart from the ten gear slots, so a stack of rounds never
 // gets mastery, enchant lines, refine stars or quality like a piece of gear.
@@ -43,26 +44,37 @@ export const isRound = (id) => { try { return typeof getItem(id).roundStr === 'n
 export const isArrow = (id) => { try { const it = getItem(id); return !!it.tags?.includes('ammo') && !isRound(id); } catch { return false; } };
 /** A bow: a ranged weapon that fires arrows (guns and thrown weapons are `noAmmo`). */
 export const isBowId = (weaponId) => { try { const e = weaponId && getItem(weaponId).equip; return !!e && e.combatType === 'ranged' && !e.noAmmo && !GUN_TYPES.has(e.weaponType); } catch { return false; } };
-/** What a weapon fires from the ammo slot: 'arrow' (bows), 'round' (guns) or null. */
-export const ammoKind = (weaponId) => isGunId(weaponId) ? 'round' : isBowId(weaponId) ? 'arrow' : null;
-const ofKind = (id, kind) => kind === 'round' ? isRound(id) : kind === 'arrow' ? isArrow(id) : false;
+const gunKind = type => type === 'pistol' ? 'pistol' : GUN_TYPES.has(type) ? 'rifle' : null;
+export const ammoKind = weaponId => gunKind(ITEMS[weaponId]?.equip?.weaponType) || (isBowId(weaponId) ? 'arrow' : null);
+export const ofKind = (id, kind) => kind === 'arrow' ? isArrow(id) : !!kind && ITEMS[id]?.roundKind === kind;
 const ammoStr = (id) => { const it = getItem(id); return it.roundStr ?? it.arrowStr ?? 0; };
 /** "rune rounds", "1 bronze arrow"... (rounds are named in the plural already). */
 export const ammoName = (id, qty = 2) => `${getItem(id).name.toLowerCase()}${isArrow(id) && qty !== 1 ? 's' : ''}`;
 /** Does this class fight with a gun (its main or its secondary weapon type)? */
-export const classUsesGuns = (classId) => GUN_TYPES.has(CLASS_BY_ID[classId]?.weapon) || GUN_TYPES.has(SECONDARY_WEAPON[classId]);
+export const classRoundKind = classId => gunKind(CLASS_BY_ID[classId]?.weapon) || gunKind(SECONDARY_WEAPON[classId]);
+export const classUsesGuns = classId => !!classRoundKind(classId);
+
+/** Resolve shared rewards and pre-split items. Existing rifle ids are the
+ *  canonical keys for loot tables and collection credit. */
+export function roundsForClass(id, classId) {
+  const family = ITEMS[id]?.roundKind;
+  if (!family) return id;
+  const kind = classRoundKind(classId) || 'rifle';
+  if (family === kind) return id;
+  return kind === 'pistol' ? id.replace(/_rounds$/, '_pistol_rounds') : id.replace(/_pistol_rounds$/, '_rounds');
+}
 
 /** The rounds a gun user picks up where an arrow drop would fall (see the loot in Game.killNpc):
  *  the same metal's rounds, with dragon arrows turning into obsidian rounds. */
-export function roundsForArrow(arrowId, tier = Infinity) {
+export function roundsForArrow(arrowId, tier = Infinity, classId = null) {
   const m = /^([a-z]+)_arrow$/.exec(arrowId || '');
   if (!m) return null;
   const id = m[1] === 'dragon' ? 'obsidian_rounds' : `${m[1]}_rounds`;
-  return ITEMS[id] ? supplyAtLevel(id, tier) || null : null;
+  return ITEMS[id] ? supplyAtLevel(roundsForClass(id, classId), tier) || null : null;
 }
 
 /** The pack slot holding the strongest ammo of `kind` (highest roundStr or arrowStr), or -1. */
-export function bestAmmoIdx(inventory, kind = 'round') {
+export function bestAmmoIdx(inventory, kind) {
   let best = -1, bs = -1;
   inventory.slots.forEach((sl, i) => {
     if (!sl || !ofKind(sl.id, kind)) return;
@@ -71,7 +83,6 @@ export function bestAmmoIdx(inventory, kind = 'round') {
   });
   return best;
 }
-export const bestRoundsIdx = (inventory) => bestAmmoIdx(inventory, 'round');
 
 /** How hard a gun shot hits before Ranged bonuses: the gun's own power (a third
  *  of its Ranged bonus) plus the loaded rounds' strength. `wpnEquip` is the gun's `equip`. */
@@ -83,8 +94,8 @@ export function gunShotStr(equipment, wpnEquip) {
   const stats = id && ITEMS[id]?.equip === wpnEquip ? equipment.baseBonuses?.(id) : null;
   const base = Math.floor(((stats ?? wpnEquip?.bonuses)?.ranged || 0) / 3);
   if (!GUN_TYPES.has(wpnEquip?.weaponType)) return base;
-  const a = equipment.ammo;
-  return base + (a && a.qty > 0 ? getItem(a.id).roundStr || 0 : 0);
+  const round = loadedRound(equipment, wpnEquip.weaponType);
+  return base + (round ? getItem(round).roundStr : 0);
 }
 
 /** Load the rounds or arrows in pack slot `index` into the ammo slot. The same
@@ -94,6 +105,12 @@ export function loadRounds(game, index, { quiet = false } = {}) {
   const s = game.inventory.slotAt(index);
   if (!s || !(isRound(s.id) || isArrow(s.id))) return false;
   const eq = game.equipment, cur = eq.ammo;
+  const weapon = ammoKind(eq.get('weapon'));
+  const kind = weapon && weapon !== 'arrow' ? weapon : classRoundKind(game.jobClass);
+  if (isRound(s.id) && kind && !ofKind(s.id, kind)) {
+    if (!quiet) game.msg(`You need ${kind} rounds. Your loaded ammo hasn’t changed.`);
+    return false;
+  }
   if (cur && cur.id !== s.id && cur.qty > 0) {
     // The old stack goes back into the pack first (it needs a place there).
     if (game.inventory.canAdd(cur.id, cur.qty) < cur.qty) { if (!quiet) game.msg(`You don't have enough inventory space to unload your ${ammoName(cur.id)}.`); return false; }
@@ -102,7 +119,7 @@ export function loadRounds(game, index, { quiet = false } = {}) {
   game.inventory.removeAt(index, qty);
   if (cur && cur.id !== id && cur.qty > 0) game.inventory.add(cur.id, cur.qty);
   eq.setAmmo(id, (cur && cur.id === id ? cur.qty : 0) + qty);
-  const fits = isRound(id) ? isGunId(eq.get('weapon')) : isBowId(eq.get('weapon'));
+  const fits = ofKind(id, weapon);
   if (!quiet) game.msg(`You load ${qty} ${ammoName(id, qty)} into your ammo slot.${fits ? '' : isRound(id) ? ' Only guns fire rounds.' : ' Only bows fire arrows.'}`);
   return true;
 }
@@ -119,8 +136,9 @@ export function unloadRounds(game, { quiet = false } = {}) {
 }
 
 /** An ammo slot that is empty, or holds the other kind, reloads from the
- *  strongest ammo of `kind` ('round' or 'arrow') in the pack. True when loaded. */
+ *  strongest matching ammo in the pack. True when loaded. */
 export function reloadAmmo(game, kind) {
+  if (!kind) return false;
   const a = game.equipment.ammo;
   if (a?.qty > 0 && ofKind(a.id, kind)) return false;
   const i = bestAmmoIdx(game.inventory, kind);
@@ -130,7 +148,10 @@ export function reloadAmmo(game, kind) {
   game.msg(`You reload with ${ammoName(id)}.`, 'system');
   return true;
 }
-export const reloadRounds = (game) => reloadAmmo(game, 'round');
+export const reloadRounds = game => {
+  const kind = gunKind(ITEMS[game.equipment.get('weapon')]?.equip?.weaponType);
+  return !!kind && reloadAmmo(game, kind);
+};
 
 /** After a weapon change: a stack the new weapon can't fire (rounds with a bow,
  *  arrows with a gun) makes way for its own kind from the pack, or goes back to
@@ -168,19 +189,19 @@ export function betterRoundsInPack(game) {
   return s;
 }
 
-/** The next shot is plain if the slot is empty or still holds arrows. */
-export function loadedRound(equipment) {
+/** A stale or incompatible stack never grants power, effects or a shot. */
+export function loadedRound(equipment, type = ITEMS[equipment.get?.('weapon')]?.equip?.weaponType) {
   const a = equipment.ammo;
-  return a?.qty > 0 && isRound(a.id) ? a.id : null;
+  return a?.qty > 0 && ofKind(a.id, gunKind(type)) ? a.id : null;
 }
 
 /** Return the round fired even if spending the last one loads a
  *  different stack before the shot reaches the target. */
 export function spendRound(game, weaponType) {
-  const id = loadedRound(game.equipment);
+  const id = loadedRound(game.equipment, weaponType);
   if (!id || Math.random() >= (ROUND_SPEND[weaponType] ?? 0.2)) return id;
   game.equipment.setAmmo(id, game.equipment.ammo.qty - 1);
-  if (!game.equipment.ammo && !reloadRounds(game)) game._outOfAmmo?.('You are out of rounds: your guns fire plain shot until you load more.');
+  if (!game.equipment.ammo && !reloadRounds(game)) game._outOfAmmo?.(`Out of ${gunKind(weaponType)} rounds. You’ll fire plain shots until you restock.`);
   return id;
 }
 
@@ -210,11 +231,12 @@ export function roundEffect(game, npc, dmg, roundId = loadedRound(game.equipment
  *  rounds are handed some once (game.gunRoundsGiven, saved). */
 export function grantStarterRounds(game, qty = OLD_SAVE_ROUNDS) {
   if (game.gunRoundsGiven) return false;
-  const gun = isGunId(game.equipment.get('weapon')) || (game.jobClass && classUsesGuns(game.jobClass));
-  if (!gun) return false;
+  const kind = gunKind(ITEMS[game.equipment.get('weapon')]?.equip?.weaponType) || classRoundKind(game.jobClass);
+  if (!kind) return false;
   game.gunRoundsGiven = true;
   if (game.equipment.ammo) return false;
-  game.equipment.setAmmo('bronze_rounds', qty);
-  game.msg(`Guns now take rounds in an ammo slot (see Equipment): you load ${qty} bronze rounds. Better rounds hit harder; without any, your guns fire plain shot.`, 'level');
+  const id = kind === 'pistol' ? 'bronze_pistol_rounds' : 'bronze_rounds';
+  game.equipment.setAmmo(id, qty);
+  game.msg(`You load ${qty} ${ammoName(id)}. Your ammo slot automatically reloads the strongest matching rounds in your bag.`, 'level');
   return true;
 }

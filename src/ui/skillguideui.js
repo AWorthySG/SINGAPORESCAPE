@@ -805,7 +805,8 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
   const drops = by('drop');
   from += dropList('Monster drops', drops.filter((d) => !d.boss && !d.championStyle && !d.champion && !d.gunClass), 'allDrops', 8);
   from += dropList('Boss drops', drops.filter((d) => d.boss && !d.signature && !d.classId && !d.bossTool && !d.gunClass), 'allBoss', 4);
-  from += dropList('Converted arrow drops', drops.filter(d => d.gunClass), 'allGunDrops', 8, 'per kill for gun classes');
+  from += dropList('Converted arrow drops', drops.filter(d => d.gunClass), 'allGunDrops', 8,
+    it.roundKind === 'pistol' ? 'per kill for Pistolers' : 'per kill for Snipers and NS Regulars');
   from += dropList('World boss tools', drops.filter((d) => d.bossTool), 'allBoss', 4, 'per world boss loot payout');
   const signatures = drops.filter((d) => d.signature);
   const signatureClass = CLASS_BY_ID[signatures[0]?.classId]?.name;
@@ -838,7 +839,10 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
   }
   for (const s of by('hive')) misc.push(`Harvesting any bee hive with Beekeeping (${s.chance >= 1 ? 'every harvest' : `${chanceText(s.chance)} of harvests`})`);
   for (const s of by('nest')) misc.push(`A bird's nest from Woodcutting (${chanceText(s.chance)} of nests)`);
-  for (const s of by('casket')) misc.push(`${AOrAn(esc(s.tier))} clue's reward casket (${chanceText(s.chance)} a roll)`);
+  for (const s of by('casket')) {
+    const restriction = it.roundKind === 'pistol' ? ' for Pistolers' : it.roundKind === 'rifle' ? ' for all classes except Pistoler' : '';
+    misc.push(`${AOrAn(esc(s.tier))} clue's reward casket (${chanceText(s.chance)} per roll${restriction})`);
+  }
   for (const s of by('cull')) misc.push(`Now and then from culling harmless ${esc(s.from.join(', ').replace(/_/g, ' '))}${s.minLevel > 1 ? ' at Lv ' + formatNumber(s.minLevel) + '+' : ''}`);
   for (const s of by('token')) misc.push(`Pest Control token shop: ${s.qty} for ${s.cost} tokens`);
   for (const s of by('textileOrder')) misc.push(`Textile Arts ${s.level}: fill the ${esc(s.name)} order at the Chinatown textile workshop`);

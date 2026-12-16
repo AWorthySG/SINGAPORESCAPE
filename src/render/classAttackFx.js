@@ -518,6 +518,8 @@ export function drawClassAttack(ctx, effect, x, y, age, trim = false, calm = fal
   if (flourish) drawFlourish(ctx, flourish, angle, side, p, lift, bright, ultimate);
   if (shoulder) supportPose(ctx, motion, id, p, lift);
   else impactPose(ctx, motion, id, angle, side, p, lift, detail);
+  // Shrink the cluster of rounds, keeping each skill's outer fan or burst.
+  if (effect.weaponType === 'pistol' && (id === 'rounds' || id === 'salvo')) ctx.scale(.58, .58);
   const mark = vector(id, false);
   if (!mark) {
     ctx.beginPath();

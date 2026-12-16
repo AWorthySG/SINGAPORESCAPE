@@ -110,7 +110,8 @@ import { REWARD_COINS_EACH, REWARD_COINS_MIN, REWARD_COINS_MAX, REWARD_LAMPS } f
 
 // ---------------- Little helpers for the numbers ----------------
 import { AOrAn } from '../core/utils.js';
-import { SMITH } from './smithing.js';
+import { SMITH, ROUNDS_PER_BAR } from './smithing.js';
+import { SHOPS } from './shops.js';
 import { HYBRIDS, ORCHIDS, CROSS_SEEDLINGS, KEIKI_CHANCE } from './orchids.js';
 import { WAU_KITES, KITE_FLIGHTS, FESTIVAL_EVERY } from './wau.js';
 import { SONGBIRDS, cagesAt } from './songbirds.js';
@@ -525,24 +526,23 @@ export const CHAPTERS = [
       },
       {
         id: 'gun-rounds', title: 'Gun rounds',
-        summary: 'The bullets Pistolers, Snipers and NS Regulars fire: what each kind adds, how fast they go and where to get them.',
+        summary: 'Which rounds fit your class, where to find them and how automatic reloading works.',
         body: [
-          'Pistols, sniper rifles and service carbines fire **rounds**. Rounds sit in their own **ammo slot** beside your gear (they never gain mastery, quality or enchantments), and each kind adds its **shot power** to the gun\'s own power, so better rounds make every shot hit harder.',
-          () => `Most rounds are picked back up after a fight, so only some shots use one up (unlike [[arrows]]): a **pistol** about one shot in ${Math.round(1 / ROUND_SPEND.pistol)} (pistols fire about four times as fast as a bow) a **sniper rifle** about one shot in ${Math.round(1 / ROUND_SPEND.rifle)}, and a **service carbine** about one shot in ${Math.round(1 / ROUND_SPEND.service_carbine)}.`,
-          'When the slot runs dry your gun reloads from the **best rounds in your pack**. With none at all it still fires **plain shot** at its own power, so you are never left unable to fight. New Pistolers, Snipers and NS Regulars start with a full stack.',
-          () => ({ table: { head: ['Rounds', 'Shot power', 'Smithing (20 a bar)', 'Shops'], rows: Object.values(ITEMS).filter((it) => typeof it.roundStr === 'number' && !it.special).sort((a, b) => a.roundStr - b.roundStr).map((it) => {
-            const id = Object.keys(ITEMS).find((k) => ITEMS[k] === it);
-            const r = SMITH.find((x) => x.result === id);
-            const metal = id.replace(/_rounds$/, '');
-            const shop = ['bronze', 'iron'].includes(metal) ? 'General Store, Archery Emporium' : ['steel', 'mithril', 'adamant', 'rune'].includes(metal) ? 'Archery Emporium' : '—';
-            return [it.name, `+${it.roundStr}`, r ? `level ${num(r.level)}` : '-', shop];
+          'Pistolers use **pistol rounds** for both hands. Snipers and NS Regulars use **rifle rounds**. These occupy separate stacks in your bag, even when they share a metal or effect.',
+          'Tap a matching stack in your bag to load your **ammo slot**. When it runs out, the strongest matching stack in your bag loads automatically. If you have none left, you keep fighting with **plain shot** and lose the bonus shot power until you reload.',
+          () => `On average, a Pistoler spends one round every ${Math.round(1 / ROUND_SPEND.pistol)} shots, a Sniper every ${Math.round(1 / ROUND_SPEND.rifle)} and an NS Regular every ${Math.round(1 / ROUND_SPEND.service_carbine)}.`,
+          () => `Choose pistol or rifle rounds when you buy or smith a stack. Both recipes give **${ROUNDS_PER_BAR} rounds per bar** and share the levels and shot power below.`,
+          () => ({ table: { head: ['Metal', 'Shot power', 'Smithing', 'Shops'], rows: SMITH.filter(r => ITEMS[r.result]?.roundKind === 'rifle').sort((a, b) => ITEMS[a.result].roundStr - ITEMS[b.result].roundStr).map(r => {
+            const shops = Object.values(SHOPS).filter(sh => sh.stock.some(s => s.id === r.result));
+            return [getItem(r.bar).name.replace(/ bar$/i, ''), `+${ITEMS[r.result].roundStr}`, `level ${num(r.level)}`, shops.map(sh => sh.name).join(', ') || '—'];
           }) } }),
           () => ({ table: { head: ['Special rounds (rune strength)', `Effect, on ${pct(SPECIAL_CHANCE)} of the hits that land`], rows: [
             ['Incendiary rounds', `bursts into flame for ${pct(INCENDIARY_SHARE)} more damage`],
             ['Frost rounds', `chills the foe, slowing its moves and attacks for ${Math.round(FROST_SLOW_TICKS * 0.6)}s`],
             ['Shock rounds', `arcs into a foe nearby for ${pct(SHOCK_SHARE)} of the hit`],
           ] } }),
-          'Special rounds come from the Archery Emporium and treasure caskets. For gun classes, arrow drops convert to the matching rounds. Dragon arrows convert to obsidian rounds once the enemy reaches that tier. Lower-level enemies give the strongest eligible substitute.',
+          'The Archery Emporium stocks both versions of each special round. Medium clue caskets can also award them. Pistolers receive pistol rounds from caskets, and other classes receive rifle rounds.',
+          'When a monster drops arrows for a Pistoler, Sniper or NS Regular, the loot changes to rounds for that class. Dragon arrows become obsidian rounds once the enemy reaches that tier. Lower-level enemies give the strongest eligible substitute.',
         ],
         see: ['weapon-grips', 'classes', 'arrows'],
       },

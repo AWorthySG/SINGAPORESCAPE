@@ -26,7 +26,7 @@ export const PROFESSIONS = [
   { id: 'policeman', name: 'Policeman', weapon: 'patrol_baton', style: 'melee', armour: 'plate', secondary: 'toya',
     weaponName: 'patrol batons', icon: '🛡️', desc: 'Build Composure by landing baton strikes and blocking blows. Spend it to stun a target or break up a crowd.' },
   { id: 'ns_regular', name: 'NS Regular', weapon: 'service_carbine', style: 'ranged', armour: 'hide', secondary: 'crossbow',
-    weaponName: 'service carbines', icon: '🎯', desc: 'Keep fire on one target to build Focus. Load rounds for stronger shots, then spend Focus on precision fire or a three-shot burst.' },
+    weaponName: 'service carbines', icon: '🎯', desc: 'Keep fire on one target to build Focus. Load rifle rounds for stronger shots, then spend Focus on precision fire or a three-shot burst.' },
   { id: 'unemployed', name: 'The Unemployed', weapon: 'folding_umbrella', style: 'melee', armour: 'leather', secondary: 'parang',
     weaponName: 'folding umbrellas', icon: '🌂', desc: 'Build Ingenuity with an improvised umbrella. Use it to crack armour, shelter from a hit, or sweep through nearby foes.' },
   { id: 'firefighter', name: 'Firefighter', weapon: 'rescue_hose', style: 'ranged', armour: 'hide', secondary: 'crossbow',

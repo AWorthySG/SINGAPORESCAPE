@@ -7,6 +7,7 @@ import { readTrip } from './tripplanner.js';
 import { LANDMARK_LIMIT, readDestinations, readLandmarks } from './destinations.js';
 import { readBankKits } from './bankkits.js';
 import { readLoadouts } from './loadouts.js';
+import { roundsForClass } from './rounds.js';
 import { readShortcutBindings } from '../data/keyboard.js';
 import { readAppearance } from './appearance.js';
 import { readTrophyExchange } from './bossexchange.js';
@@ -304,6 +305,7 @@ function captureSnapshot(game, reuseSlots) {
     fishingTackle: tackleChoice(game.fishingTackle),
     lureWear: readLureWear(game, game.lureWear),
     inventoryTackle: true,
+    splitRounds: true,   // both pistol and rifle stacks may now be held deliberately
     gunRoundsGiven: !!game.gunRoundsGiven,   // the one-off rounds for guns from before the ammo slot (rounds.js)
     playMs: Math.floor(game.playMs || 0),   // time played, shown when choosing between a cloud and a device save
     settings: { running: game.running, autoCfg: game.autoCfg, autoGather: game.autoGather, gatherPicks: [...(game.gatherPicks || [])], knowledgeStrikes: game.knowledgeStrikes, minimalHud: !!game.minimalHud,
@@ -903,6 +905,7 @@ export function restoreSnapshot(game, data) {
   }
   migrateOfferingDestinations(game, data);
   migrateFishingSites(game, data);
+  migratePistolRounds(game, data);
   exchangeRetiredLoot(data);
   syncFieldSites(game, Number.isFinite(data.playMs) ? data.playMs : 0, data.player);
   loadFields(game, data);
@@ -1058,6 +1061,38 @@ function migrateOfferingDestinations(game, data) {
       game.saveSoon = true;
     }
   }
+}
+
+// The shared stack ids became rifle rounds. Change only the ids for old
+// Pistolers, before the normal loaders validate and join inventory stacks.
+function migratePistolRounds(game, data) {
+  if (data.splitRounds || (data.jobClass !== 'pistoler' && ITEMS[data.equipment?.weapon]?.equip?.weaponType !== 'pistol')) return;
+  const convert = id => typeof id === 'string' ? roundsForClass(id, 'pistoler') : id;
+  const stacks = list => {
+    if (!Array.isArray(list)) return;
+    for (const slot of list) if (typeof slot?.id === 'string') slot.id = convert(slot.id);
+  };
+  stacks([data.equipment?._ammo]);
+  stacks(data.inventory);
+  stacks(data.bank);
+  stacks(data.home?.chest);
+  stacks(data.play?.grave?.items);
+  if (Array.isArray(data.bankKits)) for (const kit of data.bankKits) stacks(kit?.items);
+  if (Array.isArray(data.bankKeep)) data.bankKeep = data.bankKeep.map(convert);
+  if (Array.isArray(data.discovery?.items)) data.discovery.items = data.discovery.items.map(convert);
+
+  // Preserve the selected output of pinned, queued and in-progress batches.
+  const recipe = key => key.replace(/^(smithing:|smith:|smith\/smith:)([^:]+)/, (_, prefix, id) => prefix + convert(id));
+  const plan = data.trainingPlan;
+  if (Array.isArray(plan?.steps)) {
+    for (const step of plan.steps) if (step?.kind === 'make' && typeof step.id === 'string') step.id = recipe(step.id);
+    if (plan.loot && typeof plan.loot === 'object') {
+      plan.loot = Object.fromEntries(Object.entries(plan.loot).map(([id, qty]) => [convert(id), qty]));
+    }
+  }
+  for (const job of [data.craftingProject, data.awayWork]) if (typeof job?.key === 'string') job.key = recipe(job.key);
+  data.splitRounds = true;
+  game.saveSoon = true;
 }
 
 // Retired fishing junk is exchanged at its coin value. Send the player's

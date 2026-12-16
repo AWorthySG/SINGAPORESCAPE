@@ -9,7 +9,7 @@ import { canCompareGear, gearComparison, gearRequirements } from '../game/gearco
 import { canDualPair, corsairParang, isTackleBox, isTwoHanded, takesQuiver } from '../game/equipment.js';
 import { gearBySlot, gearLevelRequirements, gearSkillLevel, tierOf } from '../game/gear.js';
 import { qualityName, qualityRank } from '../game/loot.js';
-import { ammoKind, classUsesGuns, isArrow, isRound } from '../game/rounds.js';
+import { ammoKind, classRoundKind, isArrow, isRound, ofKind } from '../game/rounds.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
 import { gearMarker } from '../game/gearmark.js';
@@ -94,18 +94,21 @@ function packIndex(game, id, q) {
   return game.inventory.slots.findIndex((s) => s && s.id === id && (s.q || null) === (q || null));
 }
 
+// A secondary bow takes priority over the class's usual ammunition.
+const pickerAmmo = game => ammoKind(game.equipment.get('weapon')) || classRoundKind(game.jobClass);
+const roundLabels = { pistol: 'Pistol rounds', rifle: 'Rifle rounds' };
+
 /** Offer each wearable copy once, even when the Bag is filtered. A spare
  *  matching the main hand can still be a new choice in the other hand. */
 export function carriedForSlot(game, slot) {
   const eq = game.equipment, main = eq.get('weapon');
-  const kind = ammoKind(main);
+  const kind = slot === 'ammo' && pickerAmmo(game);
   const choices = new Map();
   for (const s of game.inventory.slots) {
     if (!s) continue;
     const { id, qty } = s, q = s.q || null;
     if (slot === 'ammo') {
-      const type = isRound(id) ? 'round' : isArrow(id) ? 'arrow' : null;
-      if (!type || (kind && type !== kind)) continue;
+      if (kind ? !ofKind(id, kind) : !isRound(id) && !isArrow(id)) continue;
     } else {
       const item = getItem(id);
       const paired = slot === 'shield' && item.equip?.slot === 'weapon' && canDualPair(id, main, game.jobClass);
@@ -121,7 +124,12 @@ export function carriedForSlot(game, slot) {
 
 function emptySlotHint(game, slot) {
   const main = game.equipment.get('weapon');
-  if (slot === 'ammo') return 'Bows use arrows. Guns use rounds. Carry a stack in your bag to load it here.';
+  if (slot === 'ammo') {
+    const kind = pickerAmmo(game);
+    if (roundLabels[kind]) return `Carry ${kind} rounds in your bag. When a stack runs out, the strongest matching rounds load automatically.`;
+    if (kind === 'arrow') return 'Carry arrows in your bag to load them here.';
+    return 'Carry arrows, pistol rounds or rifle rounds in your bag to load them here.';
+  }
   if (slot === 'shield') {
     if (NO_SHIELD_CLASSES.has(game.jobClass)) return noShieldMsg(game.jobClass);
     if (game.jobClass === 'fisher') return 'A tackle box pairs with a combat rod or crossbow.';
@@ -137,7 +145,7 @@ function emptySlotHint(game, slot) {
  *  all combat gear. Tools and ammunition have their own simpler actions. */
 export function openGearSlot(ui, slot) {
   const game = ui.game, eq = game.equipment, ammo = slot === 'ammo';
-  const title = gearSlotLabel(slot, game.jobClass);
+  const title = (ammo && roundLabels[pickerAmmo(game)]) || gearSlotLabel(slot, game.jobClass);
   ui.openModal(title, (body) => {
     const worn = ammo ? eq.ammo?.id : eq.get(slot);
     const wornQ = ammo ? null : eq.qualityIn(slot);
@@ -177,8 +185,7 @@ export function openGearSlot(ui, slot) {
       const guide = document.createElement('button');
       guide.type = 'button';
       guide.className = 'wm-go';
-      const kind = ammoKind(eq.get('weapon'));
-      const rounds = kind === 'round' || (!kind && classUsesGuns(game.jobClass));
+      const rounds = ammo && roundLabels[pickerAmmo(game)];
       guide.textContent = ammo ? (rounds ? 'Smithing guide' : 'Fletching guide') : 'Gear Guide';
       guide.onclick = () => {
         const back = ui.rememberModal(guide);

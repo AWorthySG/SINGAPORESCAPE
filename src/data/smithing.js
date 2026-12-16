@@ -128,10 +128,11 @@ SMITH.push(
 // ---- Gun rounds (see rounds.js): twenty from a bar, at every bar tier ----
 // A little above the tier's first piece, for one bar's worth of XP.
 export const ROUNDS_PER_BAR = 20;
-for (const M of [..._SMETALS, ..._ENDGAME]) {
-  SMITH.push({ result: `${M.k}_rounds`, qty: ROUNDS_PER_BAR, bar: `${M.k}_bar`, barCount: 1, level: M.base + 2, xp: M.xp });
+for (const M of [..._SMETALS, ..._ENDGAME, { k: 'empyrean', base: EMPYREAN_LEVEL, xp: 625 }]) {
+  for (const suffix of ['_rounds', '_pistol_rounds']) {
+    SMITH.push({ result: M.k + suffix, qty: ROUNDS_PER_BAR, bar: `${M.k}_bar`, barCount: 1, level: M.base + 2, xp: M.xp });
+  }
 }
-SMITH.push({ result: 'empyrean_rounds', qty: ROUNDS_PER_BAR, bar: 'empyrean_bar', barCount: 1, level: EMPYREAN_LEVEL + 2, xp: 625 });
 
 // The rows above use raw metal tiers. Nails and tools below already carry
 // their spaced requirements, so apply recipe offsets to the original tier.

@@ -198,7 +198,7 @@ import { XpDisplay } from './xpdisplay.js';
 import { crossesMilestone, xpDisplayMode, nextXpDisplay, XP_DISPLAY_NAMES } from '../game/xptrack.js';
 import { regionDialogue } from '../game/regionquests.js';
 import { installLifeSkillUI, lifeTrackObjectives } from './lifeskillui.js';
-import { isRound, isArrow, isGunId, isBowId } from '../game/rounds.js';
+import { isRound, isArrow, ammoKind, ofKind } from '../game/rounds.js';
 import { raceBadgeSrc } from '../render/raceart.js';
 import { hudFlag, panelFlags } from './hudflags.js';
 
@@ -2845,13 +2845,16 @@ export class UI {
   /** The ammo slot: the rounds a gun fires or a bow's arrows (rounds.js), with how many are left. */
   _ammoCell(cell) {
     const a = this.game.equipment.ammo, weapon = this.game.equipment.get('weapon');
-    const gun = isGunId(weapon), bow = isBowId(weapon);
+    const kind = ammoKind(weapon);
     cell.dataset.slot = 'ammo';
     cell.setAttribute('aria-label', a ? `Swap or unload ${getItem(a.id).name}` : 'Load ammo from your bag');
     if (!a) {
       cell.className = 'equip-slot empty';
       cell.textContent = 'Ammo';
-      this._tip(cell, () => `<b>Ammo slot</b><br>Tap to load arrows for a bow or rounds for a gun.${gun ? '<br>Without rounds your guns fire plain shot.' : bow ? '<br>Your bow loads the best arrows in your pack by itself.' : ''}`,
+      const hint = !kind ? 'Choose arrows, pistol rounds or rifle rounds from your bag.'
+        : kind === 'arrow' ? 'Your bow loads the best arrows in your bag.'
+        : `Load ${kind} rounds here. You automatically reload the strongest matching stack in your bag. With none left, you fire plain shots.`;
+      this._tip(cell, () => `<b>Ammo slot</b><br>${hint}`,
         () => [{ label: 'Load ammo', fn: () => openGearSlot(this, 'ammo') }]);
       return;
     }
@@ -2859,10 +2862,10 @@ export class UI {
     cell.className = 'equip-slot filled';
     cell.innerHTML = `${itemIconSVG(a.id, 32)}<span class="qty ${lbl.cls}">${lbl.text}</span>`;
     // (Read when shown: a shot only changes the count, in place.)
-    const power = round ? `+${it.roundStr} shot power for guns` : `+${Math.round((it.arrowDmg || 0) * 100)}% Ranged damage`;
-    const fits = round ? gun : bow;
+    const power = round ? `+${it.roundStr} shot power` : `+${Math.round((it.arrowDmg || 0) * 100)}% Ranged damage`;
+    const fits = ofKind(a.id, kind);
     this._tip(cell, () => `<b>${escapeHtml(it.name)}</b> &times;${formatNumber(a.qty)}<br>${power}<br><span style="opacity:.8">${escapeHtml(it.examine)}</span>`
-      + `${fits ? '' : `<br><span style="opacity:.8">${round ? 'Only guns fire rounds.' : 'Only bows fire arrows.'}</span>`}<br><span style="opacity:.8">Tap to swap or unload</span>`,
+      + `${fits ? '' : '<br>Incompatible with your current weapon.'}<br><span style="opacity:.8">Tap to swap or unload</span>`,
       () => [{ label: 'Swap', fn: () => openGearSlot(this, 'ammo') }, { label: 'Unload', target: it.name, fn: () => this.game.unloadRounds() }]);
   }
   /** The ammo slot's count after a shot or a recovered pile (Equipment.changeAmmo). */
