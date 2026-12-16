@@ -21,7 +21,7 @@ import { classAccent } from '../data/classColours.js';
 import { CLASSES, weaponTypeOf } from '../data/classes.js';
 import { drawHeroRig } from './heroRig.js';
 import { drawRangedHeroRig } from './rangedHeroRig.js';
-import { drawHeroArm, drawPictureTool, drawWeaponTrail, HERO_CLIPS } from './heroanim.js';
+import { drawHeroArm, drawPictureTool, drawWeaponTrail, heroLocalPoint, HERO_CLIPS } from './heroanim.js';
 import { drawHeroBack, drawRearHand, heroBackReady } from './heroAnimArt.js';
 import { heroLit, bakeRim } from './herolight.js';
 import { beginHeroLight, finishHeroLight, litActor, releaseActorLights } from './actorlight.js';
@@ -2878,22 +2878,23 @@ function heroAttackPose(style, k, accent, beats, weapon) {
       }
       c.restore();
     };
-    P.front = (c) => {
+    P.front = (c, point) => {
       const castBeat = beats?.[0] ?? 0.6;
       const a = seg(k, castBeat, castBeat + 0.3);
       if (a <= 0 || a >= 1) return;
       // A bright burst flung forward as the spell leaves the staff.
       c.save(); c.globalCompositeOperation = 'lighter';
-      const r = 6 + easeOut(a) * 14;
-      const rg = c.createRadialGradient(24, -22, 0, 24, -22, r);
+      const [x, y] = point || [24, -22];
+      const r = 5 + easeOut(a) * 12;
+      const rg = c.createRadialGradient(x, y, 0, x, y, r);
       rg.addColorStop(0, `rgba(255,255,255,${(1 - a).toFixed(3)})`);
       rg.addColorStop(0.5, `rgba(200,150,255,${(0.8 * (1 - a)).toFixed(3)})`);
       rg.addColorStop(1, 'rgba(200,150,255,0)');
-      c.fillStyle = rg; c.beginPath(); c.arc(24, -22, r, 0, Math.PI * 2); c.fill();
+      c.fillStyle = rg; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
       if (accent) {
         c.globalCompositeOperation = 'source-over';
         c.strokeStyle = tint('200,150,255', (1 - a) * 0.76); c.lineWidth = 1.35;
-        c.beginPath(); c.arc(24, -22, r * 0.72, -1, 1); c.stroke();
+        c.beginPath(); c.arc(x, y, r * 0.72, -1, 1); c.stroke();
       }
       c.restore();
     };
@@ -3038,7 +3039,7 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         b.dx = pose ? pose.dx : 0; b.dy = pose ? pose.dy : 0; b.rot = pose ? pose.rot : 0; b.sx = pose ? pose.sx : 1; b.sy = pose ? pose.sy : 1;
         blendHero(opts.entity, b, t, k, HERO_BLEND);
       }
-      const fl = heroFlinch(opts.hurt);
+      const fl = calm ? 0 : heroFlinch(opts.hurt);
       if (pose || anim || fl > 0 || b.dx || b.rot) {
         c.translate(b.dx - fl * 2.5, b.dy);
         c.translate(0, HERO_ART_FEET); c.rotate(b.rot - fl * 0.12); c.scale(b.sx + fl * 0.04, b.sy - fl * 0.05); c.translate(0, -HERO_ART_FEET);
@@ -3062,10 +3063,17 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
       const puppetPlate = puppet && (rear ? backReady && back : (working || exact) && workReady && work);
       const pic = puppetPlate || (himg?.complete && himg.naturalWidth ? himg : null);
       const mascotRear = mascotView?.rear;
+      // Capture the actual painted hands through the lit body transform.
+      // Convert back only after restoring the foreground's facing below.
+      const meleeTrail = fancy && anim?.trail && style !== 'ranged' && style !== 'magic';
+      const tracing = meleeTrail && (anim.ch?.trail || anim.ch?.trail2 || anim.ch?.impact);
+      const castAge = style === 'magic' && clip ? k - clip.hits?.[0] : -1;
+      const contact = hasMascot && fancy && !opts.concealed && (tracing || (castAge > 0 && castAge < .3))
+        ? { magic: style === 'magic' } : null;
       const layered = hasMascot || (!puppetPlate && ((rear && !puppet && drawHeroBack(c, { ...opts, backView: true }))
         || !puppet && (drawHeroRig(c, opts) || drawRangedHeroRig(c, opts) || drawProfessionRig(c, opts, HERO_ART_FEET, face))));
       if (hasMascot) {
-        drawMascotHero(c, mascotView.body, opts, HERO_ART_FEET, face, mascotRear);
+        drawMascotHero(c, mascotView.body, opts, HERO_ART_FEET, face, mascotRear, contact);
       } else if (!layered && pic) {
         const s = heroArtScale(pic);
         const w = pic.naturalWidth * s, h = pic.naturalHeight * s;
@@ -3095,8 +3103,9 @@ export function drawPlayer(ctx, cx, cy, opts = {}) {
         // A melee clip draws its own weapon's swoosh in place of the generic crescent.
         const mirrorTrail = mascotRear || (exact && rear && opts.jobClass === 'swordsman');
         if (mirrorTrail) { c.save(); c.scale(-1, 1); }
-        if (anim?.trail && style !== 'ranged' && style !== 'magic' && !opts.low) drawWeaponTrail(c, anim, accent);
-        else if (fancy && pose?.front) pose.front(c, k, t);
+        const main = contact && heroLocalPoint(c, contact.main);
+        if (meleeTrail) drawWeaponTrail(c, anim, accent, main, contact && heroLocalPoint(c, contact.off));
+        else if (fancy && pose?.front) pose.front(c, main);
         if (mirrorTrail) c.restore();
         return;
       }

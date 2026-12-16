@@ -1458,7 +1458,7 @@ export class Game extends GameFields {
     if (attacker === this.player) {
       // Instant damage still has a visible follow-through. The renderer
       // uses the skill's identity to select its stance and equipped rig.
-      this.supportPose = null;
+      if (ability && this.supportPose?.id === ability) this.supportPose = null;
       const minPoseMs = this._instantSkill ? 260 : 120;
       attacker.swingDur = Math.max(minPoseMs, Math.min(300, this.attackInterval() * COMBAT_BEAT_MS * 0.9));
       attacker.attackSerial++;

@@ -68,7 +68,7 @@ function paintFoot(ctx, x, y, angle, flipFlop, shadow) {
   ctx.stroke();
 }
 
-export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
+export function drawMascotHero(ctx, body, opts, feet, face, rear = false, contact = null) {
   const anim = opts.anim;
   const shadow = opts.shadow;
   const calm = opts.calm || anim?.calm;
@@ -121,6 +121,6 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   // Anchor the pose to the painted eyelid and keep the original smile.
   const sighting = opts.jobClass === 'sniper' && anim?.kind === 'combat' && anim.id === 'rifle';
   const scopeEye = sighting ? { x: x + 107 * scale - gripX, y: y + 97 * scale - gripY } : null;
-  drawEquippedArms(ctx, { ...opts, anim: hands, scopeEye, mascot: true, mascotFace: rear ? -face : face, mascotRear: rear }, gripX, gripY, -gripX, gripY);
+  drawEquippedArms(ctx, { ...opts, anim: hands, scopeEye, contact, mascot: true, mascotFace: rear ? -face : face, mascotRear: rear }, gripX, gripY, -gripX, gripY);
   ctx.restore();
 }

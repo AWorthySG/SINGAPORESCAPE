@@ -78,9 +78,10 @@ export class Player extends Character {
   renderCenter() { return onGround({ x: this.fx * TILE + TILE / 2, y: this.fy * TILE + TILE / 2 }); }
 
   _rawOffset(out) {
-    // Let the aim animate over your stride without adding a second body shove.
-    // The shared offset still eases out an existing lunge and preserves knockback.
-    return super._rawOffset(out, this.moving || this.stick || this.swingAim?.planted ? 0 : 1);
+    // Player attacks already shift weight on the clip's contact clock.
+    // A second, shorter lunge here slides the feet during the wind-up.
+    // Keep the shared knockback and any swing without a player pose.
+    return super._rawOffset(out, this.moving || this.stick || this.swingAim ? 0 : 1);
   }
 
   /** Is the footprint centred at (cx, cy) clear of walls, water and objects? */

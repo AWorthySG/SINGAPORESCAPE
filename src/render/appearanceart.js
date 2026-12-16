@@ -1,7 +1,7 @@
-import { drawGripHand, drawPictureTool, drawTheftGlint, sleeveColour } from './heroanim.js';
+import { drawGripHand, drawPictureTool, drawTheftGlint, heroDevicePoint, sleeveColour } from './heroanim.js';
 import { drawEmptyArm, drawSwordsmanBladeArm } from './heroAnimArt.js';
 import { censerPose, trackCenserShot } from './censerSwing.js';
-import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtId, heldArtPoint, heldMotion, heldReleasePoint, hoseNozzlePoint, professionSupportPoint, releasedItem, supportPoint } from './heldWeapons.js';
+import { drawHeldCue, drawHeldItem, equippedOffhand, heldArtId, heldArtPoint, heldImpactPoint, heldMotion, heldReleasePoint, hoseNozzlePoint, professionSupportPoint, releasedItem, supportPoint } from './heldWeapons.js';
 import { captureShadowHand, heroCanvasPoint } from './actorlight.js';
 import { mascotLimbPaint } from './herolight.js';
 import { weaponTypeOf } from '../data/classes.js';
@@ -17,6 +17,7 @@ const SUPPORT_FOREARM_LENGTH = 12;
 const TOOL_RELEASE = {
   flash_camera: [.55, .18], signal_paddle: [.49, .35], laser_pointer: [.85, .13],
   selfie_stick: [.76, .33], laptop: [.54, .4], rescue_net: [.70, .29],
+  calculator: [.50, .26], flower_basket: [.50, .47], first_aid_kit: [.58, .58],
 };
 
 function shieldGrip(opts, bx, by) {
@@ -114,6 +115,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   const main = opts.weaponId, off = equippedOffhand(opts, main);
   const mainType = weaponTypeOf(main);
   const mascot = opts.mascot;
+  const contact = opts.contact;
   // Both sleeves stay opaque while the equipment fades at the moving grips.
   const work = opts.anim?.theft || mascot ? Math.min(1, opts.anim?.ch?.mix || 0) : 0;
   const handMotion = (id, hand, channel) => {
@@ -131,6 +133,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   const motion = handMotion(main, 'main', 'hand'), { turn, length } = motion;
   const hx = sx + Math.sin(turn) * length, hy = sy + Math.cos(turn) * length;
   const recordCast = (x, y) => {
+    if (contact?.magic) contact.main = heroDevicePoint(ctx, x, y);
     if (!opts.professionHand || !opts.anim?.attackSerial || !ctx.getTransform) return;
     heroCanvasPoint(ctx, x, y, opts.professionHand);
     opts.professionHand.serial = opts.anim.attackSerial;
@@ -143,6 +146,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     const restX = bx + Math.sin(free.turn) * free.length, restY = by + Math.cos(free.turn) * free.length;
     const [gripX, gripY] = professionSupportPoint(main, hx, hy, motion);
     support = [restX + (gripX - restX) * motion.support, restY + (gripY - restY) * motion.support];
+    if (mainType === 'thread_spool' || mainType === 'workbook') recordCast(...support);
   }
   const swing = opts.anim?.id === 'censer' && mainType === 'censer' ? censerPose(opts.anim.u, opts.calm || opts.anim.calm) : null;
   const sleeveClass = puppet && opts.jobClass === 'sniper' ? 'archer' : opts.jobClass;
@@ -199,11 +203,19 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     const facing = mascot && type === 'clipboard' ? (opts.mascotFace < 0 ? -1 : 1) : m.facing;
     const shown = drawHeldItem(ctx, id, px, py, m.angle,
       { off: offhand, facing, finish: opts.finish, anim: opts.anim, motion: m, rodTip: opts.rodTip });
+    if (contact && !contact.magic && (!offhand || opts.anim.trail2)) {
+      const point = shown ? heldImpactPoint(id, px, py, m.angle, facing ?? (offhand ? -1 : 1)) : [px, py];
+      contact[hand] = heroDevicePoint(ctx, ...point);
+    }
     if (shown) {
       if (!opts.shadow || (type !== 'rifle' && type !== 'pistol')) {
         drawHeldCue(ctx, id, px, py, m, releasing && !opts.calm && !opts.anim.calm);
       }
-      if (!offhand && opts.professionHand) {
+      if (!offhand && contact?.magic) {
+        const tip = heldReleasePoint(id, px, py, m);
+        if (tip) contact.main = heroDevicePoint(ctx, ...tip);
+      }
+      if (!offhand && (opts.professionHand || contact?.magic)) {
         const anchor = TOOL_RELEASE[type];
         if (anchor) recordCast(...heldArtPoint(id, px, py, m.angle, ...anchor));
         else if (type === 'parking_coupon_book') recordCast(...professionSupportPoint(id, px, py, m));
@@ -244,7 +256,7 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
     // The Tailor and Teacher hold the spool or book steady in the main hand
     // while the other hand flicks the needle or marking pen out.
     if (!off && (!mascot || mainType === 'thread_spool' || mainType === 'workbook')) recordCast(px, py);
-    const painted = arm('arm', bx, by, px, py, !!support || !!off && px > bx);
+    const painted = arm('arm', bx, by, px, py, !!support || px > bx);
     const shown = heldItem(off, px, py, m, 'off');
     closeGrip(shown, off, painted, bx, by, px, py);
   }
@@ -274,10 +286,11 @@ function swingHeldCenser(ctx, id, hx, hy, opts, pose) {
     ctx.restore();
   }
   const angle = -pose.chain, shown = drawHeldItem(ctx, id, x, y, angle, { finish: opts.finish, anim: opts.anim });
-  if (shown && opts.entity) {
+  if (shown && (opts.entity || opts.contact)) {
     const [u, v] = heldArtId(id) === 'aworthy_censer' ? [.43, .57] : [.48, .67];
     const [fireX, fireY] = heldArtPoint(id, x, y, angle, u, v);
-    trackCenserShot(ctx, opts.anim.u, opts.time, fireX, fireY, opts.anim.attackSerial);
+    if (opts.contact) opts.contact.main = heroDevicePoint(ctx, fireX, fireY);
+    if (opts.entity) trackCenserShot(ctx, opts.anim.u, opts.time, fireX, fireY, opts.anim.attackSerial);
   }
   return shown;
 }
