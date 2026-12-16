@@ -950,11 +950,25 @@ for (const d of Object.values(NPCS)) {
 // keep kills around 30 hits all the way: x1 at level 40 rising to x4 by level 350
 // (bosses have their own authored fight-length tuning below).
 export const HP_SCALE_FROM = 40, HP_SCALE_TO = 350, HP_SCALE_MAX = 4;
+// The workshop tiers (#1062: Sunstone gear at level 500 up to Aurora at 900)
+// kept adding power long past Eternal gear's level 300, and life didn't follow:
+// a level 1,000 fighter in Aurora gear dealt 1.9-4.3 times the damage of one in
+// Eternal gear (by class), killed monsters of its level in a sixth to a half of
+// the time a level 100 one took (tests/late-damage.test.mjs), and beat
+// level-matched bosses in 8-15 seconds instead of minutes (elements-sieges).
+// Life rises again with those tiers, eased (log-log) from x1 at level
+// WORKSHOP_LIFE_FROM to its full share at WORKSHOP_LIFE_TO, and stays there past
+// the last tier. Bosses take a bigger share: a typical build's refining and
+// enchant lines grow with the item's level, and real boss fights sped up 5-9
+// times against the 2-4 times on a dummy.
+export const WORKSHOP_LIFE_FROM = 400, WORKSHOP_LIFE_TO = 1000, WORKSHOP_LIFE = 4.4, WORKSHOP_BOSS_LIFE = 9;
+export const workshopLife = (lvl, max = WORKSHOP_LIFE) =>
+  Math.pow(max, Math.min(1, Math.max(0, Math.log((lvl || 1) / WORKSHOP_LIFE_FROM) / Math.log(WORKSHOP_LIFE_TO / WORKSHOP_LIFE_FROM))));
 export const monsterHpScale = (lvl) => 1 + (HP_SCALE_MAX - 1) * Math.min(1, Math.max(0, (lvl - HP_SCALE_FROM) / (HP_SCALE_TO - HP_SCALE_FROM)));
 for (const d of Object.values(NPCS)) {
   if (!d.attackable || !d.maxHp || d.boss || d.hpScaled) continue;
   d.hpScaled = true;
-  d.maxHp = Math.round(d.maxHp * monsterHpScale(d.level));
+  d.maxHp = Math.round(d.maxHp * monsterHpScale(d.level) * workshopLife(d.level));
 }
 
 // Boss fights last about 3-4 minutes solo, at every level. A boss's life is its
@@ -999,7 +1013,7 @@ export function starterLifeShare(level) {
 for (const d of Object.values(NPCS)) {
   if (!d.boss || !d.attackable || !d.maxHp || d.siege) continue;
   d.siege = bossSiegeScale(d.level);
-  d.maxHp = Math.round(d.maxHp * d.siege * (d.starter ? starterLifeShare(d.level) : 1));
+  d.maxHp = Math.round(d.maxHp * d.siege * (d.starter ? starterLifeShare(d.level) : 1) * workshopLife(d.level, WORKSHOP_BOSS_LIFE));
 }
 
 // Smaller numbers: above level 100 a monster's life is divided by its level /
@@ -1058,7 +1072,7 @@ export function monsterAtLevel(id, level, zone) {
     stats[k] = Math.max(1, Math.round(stats[k] * level / tier));
   }
   const hpScale = hpScaleFor(level);
-  stats.maxHp = Math.ceil(Math.round(Math.round(stats.maxHp * monsterHpScale(level)) / hpScale) * ENCOUNTER_LIFE);
+  stats.maxHp = Math.ceil(Math.round(Math.round(stats.maxHp * monsterHpScale(level) * workshopLife(level)) / hpScale) * ENCOUNTER_LIFE);
   const def = { ...d, ...stats, hpScale, level, tierLevel: tier, zone,
     respawn: Math.min(18, Math.round(10 + tier / 40)),
     examine: d.examine.replace(/\(level \d+\)/, '(level ' + level + ')'),

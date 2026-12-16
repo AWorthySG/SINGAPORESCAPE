@@ -370,7 +370,9 @@ function safeLandNow(game, area = null) {
 }
 // World-event nodes (a meteorite, a rare shoal, an ancient tree) and any node
 // with a def of its own come and go: the mode never picks one (nor moves you off one).
-export const specialNode = (o) => !!o.worldEvent || o.def !== OBJECTS[o.objId];
+// Wild trees are the exception: street trees and woodland palms carry a copy of
+// their kind's def only for a name or an open verge, and stay ordinary trees.
+export const specialNode = (o) => !!o.worldEvent || (o.def !== OBJECTS[o.objId] && !o.wild);
 // The world's nodes by kind, made again whenever an object comes or goes: a
 // source has a handful among the world's thousands of objects, and the grid's
 // four hints look through dozens of sources.

@@ -159,6 +159,14 @@ export function installMonsoonTrades({ world, npcs, reclaimSites }) {
     for (const t of world.heritageTowns || []) {
       for (let y = t.y0; y <= t.y1; y++) for (let x = t.x0; x <= t.x1; x++) reserved.add(world.idx(x, y));
     }
+    // A town's A-Worthy Monument keeps a clear approach on each side
+    // (townDistricts.js installTownMonuments), so no bed goes beside a shrine.
+    for (const o of world.objects) {
+      if (o.objId !== 'shrine') continue;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (world.inBounds(o.x + dx, o.y + dy)) reserved.add(world.idx(o.x + dx, o.y + dy));
+      }
+    }
   }
   function findSite(def, sx, sy) {
     const anchor = world.authoredTile({ x: sx, y: sy });
