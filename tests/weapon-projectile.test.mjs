@@ -96,7 +96,7 @@ test('an arrow arrives before its impact fades at the end of the shot', () => {
 test('critical ranged shots keep their weapon and ammunition colours', () => {
   const game = new Game();
   const perks = game.perkMods.bind(game);
-  game.perkMods = (mode) => ({ ...perks(mode), extra: 0, arrowSave: 0 });
+  game.perkMods = (mode) => ({ ...perks(mode), extra: 0 });
   const fight = (jobClass, critical) => {
     game.jobClass = jobClass;
     game.equipment.set('weapon', starterWeapon(jobClass));

@@ -4203,11 +4203,10 @@ export class Game extends GameFields {
     if (npc.champion || (npc.def.level || 0) >= 30) this.msg(`${npc.name} is winding up a heavy attack — Brace yourself!`, 'combat');
   }
 
-  /** Every shot uses up a loaded arrow (the Quiver Master perk may save one),
+  /** Every shot uses up a loaded arrow,
    *  counted on the monster it was shot at: some come back when it dies
    *  (_recoverArrows). An emptied ammo slot reloads from the pack's best arrows. */
   _spendArrow(npc = null) {
-    if (Math.random() < (this.perkMods('ranged').arrowSave || 0)) return;
     const id = this._loadedArrow();
     if (!id) return;
     if (npc) { npc.arrowsIn ||= {}; npc.arrowsIn[id] = (npc.arrowsIn[id] || 0) + 1; }
@@ -4697,8 +4696,7 @@ export class Game extends GameFields {
     const effMax = Math.max(1, Math.round(baseMax * mods.dmgM * arrowDmg));
     let boost = 0;
     if (mods.ability) {
-      // Even the last arrow must deliver the promised boost. Arrows the
-      // Quiver Master perk saves may let the remaining shots fire too.
+      // Even the last arrow must deliver the promised boost.
       const guaranteedShots = !noAmmo && this.equipment.ammo.qty < mods.hits
         ? Math.min(mods.hits, this._arrowsLeft()) * spread
         : shots;
@@ -5133,7 +5131,6 @@ export class Game extends GameFields {
   }
   _hasRunes(spell) { const free = this.freeRune(); return Object.entries(spell.runes).every(([id, q]) => id === free || this.inventory.count(id) >= q); }
   _consumeRunes(spell, npc = null) {
-    if (Math.random() < (this.perkMods('magic').runeSave || 0)) return;   // Rune Saver perk
     const free = this.freeRune();
     for (const [id, q] of Object.entries(spell.runes)) {
       if (id === free) continue;

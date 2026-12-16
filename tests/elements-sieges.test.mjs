@@ -138,10 +138,12 @@ test('the Mystic blessings count for spells, and combat tracks grant their style
   npc.maxHp = npc.hp = 1e9;
   g._critHit = (dmg) => ({ dmg, crit: false, mult: 1 });
   g._aoeCrit = (dmg) => ({ dmg, critX: 0 });
+  // 200 casts a side: over only 40, damage rolls alone can pull the measured
+  // lift (about 1.6x) under the 1.4x floor.
   const hitWith = (prayers) => {
     g.activePrayers = new Set(prayers);
     let total = 0;
-    for (let i = 0; i < 40; i++) { g.player.attackCooldown = 0; npc.hp = npc.maxHp; g._magicAttack(npc); total += npc.maxHp - npc.hp; }
+    for (let i = 0; i < 200; i++) { g.player.attackCooldown = 0; npc.hp = npc.maxHp; g._magicAttack(npc); total += npc.maxHp - npc.hp; }
     return total;
   };
   const plain = hitWith([]), blessed = hitWith(['mystic_might']);
@@ -151,8 +153,8 @@ test('the Mystic blessings count for spells, and combat tracks grant their style
   const sum = (tracks) => sumPerks(tracks, () => 200);
   const melee = sum(['attack', 'strength']), ranged = sum(['ranged']), magic = sum(['magic']);
   assert.ok(Math.abs(melee.dmg - 0.235) < 1e-9 && Math.abs(melee.crit - 0.01) < 1e-9, JSON.stringify(melee));
-  assert.ok(Math.abs(ranged.dmg - 0.10) < 1e-9 && !ranged.crit);
-  assert.ok(Math.abs(magic.dmg - 0.225) < 1e-9 && !magic.crit);
+  assert.ok(Math.abs(ranged.dmg - 0.13) < 1e-9 && !ranged.crit);
+  assert.ok(Math.abs(magic.dmg - 0.245) < 1e-9 && !magic.crit);
   assert.ok(magic.extra >= melee.extra);
   assert.equal(PERK_TRACKS.magic.length, 10);
   // Attunement: nothing up to Magic 100, then most of it by 300.

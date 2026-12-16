@@ -11,7 +11,6 @@
 //   stun                   chance a hit stops the target attacking for a moment
 //   splash                 chance a hit also strikes another nearby monster
 //   adren                  (adrenaline, gone since December 2026: no longer read)
-//   arrowSave / runeSave   chance a shot or cast uses no ammunition
 //   range                  extra tiles of bow reach
 //   reduce, bossReduce     less damage taken (all / from bosses)
 //   dodge                  chance to slip an attack entirely
@@ -66,7 +65,7 @@ export const PERK_TRACKS = {
   ranged: [
     { name: 'Eagle Eye', desc: '+1% ranged damage', mods: { dmg: 0.01 } },
     { name: 'Steady Aim', desc: '+1% ranged damage', mods: { dmg: 0.01 } },
-    { name: 'Quiver Master', desc: '4% chance a shot uses no arrow', mods: { arrowSave: 0.04 } },
+    { name: 'Quiver Master', desc: '+3% ranged damage', mods: { dmg: 0.03 } },   // (saved arrows until December 2026)
     { name: 'Long Shot', desc: '+1 tile of bow reach', mods: { range: 1 } },
     { name: 'Multishot', desc: '3% chance an arrow also hits another monster', mods: { splash: 0.03 } },
     { name: 'Piercing Arrows', desc: '+4% ranged damage', mods: { dmg: 0.04 } },
@@ -75,11 +74,11 @@ export const PERK_TRACKS = {
     { name: 'Deadeye', desc: '+4% ranged damage', mods: { dmg: 0.04 } },
     { name: 'Barbed Arrows', desc: '2% chance to stun on hit', mods: { stun: 0.02 } },
   ],
-  // Magic gains +22.5% spell damage, 5% echo and +6% boss damage per round.
+  // Magic gains +24.5% spell damage, 5% echo and +6% boss damage per round.
   magic: [
     { name: 'Arcane Focus', desc: '+1.5% spell damage', mods: { dmg: 0.015 } },
     { name: 'Spell Power', desc: '+6% spell damage', mods: { dmg: 0.06 } },
-    { name: 'Rune Saver', desc: '5% chance a cast uses no runes; +3% spell damage', mods: { runeSave: 0.05, dmg: 0.03 } },
+    { name: 'Rune Surge', desc: '+5% spell damage', mods: { dmg: 0.05 } },   // (was Rune Saver, which saved runes, until December 2026)
     { name: 'Chain Spell', desc: '3% chance a spell leaps to another monster', mods: { splash: 0.03 } },
     { name: 'Mana Ward', desc: 'Take 1.5% less damage', mods: { reduce: 0.015 } },
     { name: 'Power Cast', desc: '+4.5% spell damage', mods: { dmg: 0.045 } },
@@ -107,7 +106,7 @@ export const PERK_TRACKS = {
 // their caps so damage taken can never reach zero.
 export const PERK_CAPS = {
   stun: 0.2, adren: 1.0,
-  arrowSave: 0.5, runeSave: 0.5, range: 6, reduce: 0.4, bossReduce: 0.3, dodge: 0.25, maxhp: 0.6, regen: 3, thorns: 0.5, dotReduce: 0.6,
+  range: 6, reduce: 0.4, bossReduce: 0.3, dodge: 0.25, maxhp: 0.6, regen: 3, thorns: 0.5, dotReduce: 0.6,
 };
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
