@@ -63,11 +63,21 @@ test('upgrade stones are smithed from bars at an anvil, more per bar for finer m
 });
 
 test('refine scrolls and upgrade wards are crafted from a gem, bars and feathers, with a chisel', () => {
-  const scroll = CRAFT.filter((r) => r.result === 'refine_scroll');
+  const scrolls = CRAFT.filter((r) => r.result === 'refine_scroll');
+  const feathered = (r) => r.inputs.some((i) => i.id === 'feather');
+  const scroll = scrolls.filter(feathered);
   assert.deepEqual(scroll.map((r) => [r.inputs[0].id, r.qty, r.level]), [
     ['sapphire', 1, 35], ['emerald', 2, 52], ['ruby', 4, 70], ['diamond', 7, 90],
   ].map(([gem, qty, tier]) => [gem, qty, workshopLevel(tier)]));
   for (let i = 1; i < scroll.length; i++) assert.ok(scroll[i].qty > scroll[i - 1].qty && scroll[i].xp > scroll[i - 1].xp, 'higher tiers give more');
+  // Since #1185 a Hunter tracking find can stand in for the feathers of the top
+  // two scrolls: the same gem, bar, level, batch and XP.
+  const tracked = scrolls.filter((r) => !feathered(r));
+  assert.deepEqual(tracked.map((r) => r.inputs.map((i) => i.id)), [['ruby', 'adamant_bar', 'porcupine_quill'], ['diamond', 'rune_bar', 'owl_plume']]);
+  for (const r of tracked) {
+    const twin = scroll.find((f) => f.inputs[0].id === r.inputs[0].id);
+    assert.deepEqual([r.level, r.qty, r.xp, r.tool], [twin.level, twin.qty, twin.xp, twin.tool], r.inputs[2].id);
+  }
   const g = newGame();
   const obj = { x: g.player.x, y: g.player.y, def: { type: 'craft' } };
   const ruby = scroll.find((r) => r.inputs[0].id === 'ruby');

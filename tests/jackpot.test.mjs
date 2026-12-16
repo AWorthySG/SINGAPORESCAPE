@@ -270,8 +270,10 @@ test('the whole flock and the record harvest are about 1 in 20, a better snare o
   setJackpotRand(rolls(0, 0.9999)); assert.equal(huntJackpot(fake, trap, { xpEach: 1 }), 140);
   setJackpotRand(rolls(0, 0)); assert.equal(recordHarvest(fake, trap, chilli, 3), 30);
   setJackpotRand(rolls(0, 0.9999)); assert.equal(recordHarvest(fake, trap, chilli, 3), 420);
-  // Every trap says what it springs on ("Whole nest!").
-  for (const id of Object.keys(HUNT)) assert.ok(['flock', 'nest', 'herd', 'warren', 'family', 'covey'].includes(HUNT_CROWD[id]), id);
+  // Every trap says what it springs on ("Whole nest!"), and every tracking
+  // ground (#1185) what passed through ("A whole parliament passed through!").
+  const crowds = ['flock', 'nest', 'herd', 'warren', 'family', 'covey', 'swarm', 'colony', 'brood', 'raft', 'parliament', 'litter', 'drove'];
+  for (const id of Object.keys(HUNT)) assert.ok(crowds.includes(HUNT_CROWD[id]), id);
 });
 
 test('the chat counts a whole flock or a record harvest in plurals, with commas past 999', () => {
@@ -283,6 +285,9 @@ test('the chat counts a whole flock or a record harvest in plurals, with commas 
     calamansi: 'calamansi', 'red rice': 'red rice', 'dawn lily': 'dawn lilies',
     'raw quail': 'raw quail', 'raw venison': 'raw venison', 'raw boar meat': 'raw boar meat', 'civet fur': 'civet fur',
     'pangolin scales': 'pangolin scales', 'colugo fur': 'colugo fur', 'simurgh pinions': 'simurgh pinions',
+    // The tracking grounds' finds (#1185), counted as they are.
+    'tailorbird down': 'tailorbird down', 'baya weaver fibre': 'baya weaver fibre', 'clouded leopard fur': 'clouded leopard fur',
+    'moon hare fluff': 'moon hare fluff',
   };
   const names = [...CROPS.map((c) => c[1]), ...Object.keys(HUNT).map((id) => getItem(OBJECTS[id].gives[0].id).name)].map((n) => n.toLowerCase());
   for (const n of names) assert.equal(many(n), ODD[n] ?? `${n}s`, n);
@@ -300,7 +305,8 @@ test('the skill guides mention it', () => {
   assert.match(SKILL_GUIDES.woodcutting.use, /whole tree down at once/);
   assert.match(SKILL_GUIDES.mining.use, /whole seam free at once/);
   assert.doesNotMatch(SKILL_GUIDES.fishing.use, /whole school/, 'fishing has no whole-school burst');
-  assert.match(SKILL_GUIDES.hunter.use, /whole flock, nest or herd of 10 to 140/);
+  // Reworded for the tracking grounds in #1185.
+  assert.match(SKILL_GUIDES.hunter.use, /whole flock or herd can yield 10 to 140 finds at once/);
   for (const skill of ['woodcutting', 'mining', 'hunter', 'diving', 'archaeology']) {
     assert.match(SKILL_GUIDES[skill].use, /starts at 5% and rises with your level/);
   }

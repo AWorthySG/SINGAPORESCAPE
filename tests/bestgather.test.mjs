@@ -98,8 +98,12 @@ function openLand(g, hw, hh) {
 const fellAll = (g) => { for (const o of g.world.objects) if (o.objId === 'tree') { o.depleted = true; o.respawnTimer = 0; } };
 
 // A known test course for rank changes. Equal starter pools favour the
-// nearer beach. At tier 15 only the pond gains climbing perch. The optional
-// distant tarn first supports the grub when salmon joins trout at tier 30.
+// nearer lakes. At tier 15 only the pond gains climbing perch and lemon barb.
+// The optional distant tarn first supports the grub when salmon joins trout
+// at tier 30. (Since #1183 rarer fish at the same level earn more, so the
+// pond's tilapia and gourami outrank a beach's anchovy and sardine from the
+// start: the nearer water is now another freshwater one that matches the pond
+// fish for fish until tier 15.)
 function fishingCourse(g, { far = false } = {}) {
   // Regions take their levels from trainingBands.js: a safe walk to Changi
   // Coast (32–40) passes Jurong Forest (65+) and Marina Bay (94+), within ten
@@ -108,7 +112,7 @@ function fishingCourse(g, { far = false } = {}) {
   const at = g.playerTile();
   const distant = far && nearestOf(g, 'changi_coast', at, (o) => near(o, at) > 80 && safeToGather(g, o));
   for (const o of g.world.objects.filter((o) => o.def.type === 'fishing')) g.world.removeObject(o);
-  const first = g.world.addObject('sentosa_coast', at.x - 1, at.y);
+  const first = g.world.addObject('gardens_lakes', at.x - 1, at.y);
   const next = g.world.addObject('kampong_pond', at.x + 4, at.y);
   if (far) {
     assert.ok(distant);
@@ -135,7 +139,9 @@ test('a selected fishing round rotates endless spots and drops an unticked targe
   const second = g.world.addObject('kampong_pond', at.x + 1, at.y);
   goHome(g, at);
   g.inventory.add('small_net', 1);
-  g.inventory.add('fishing_rod', 1); g.inventory.add('soft_grub_lure', 1);
+  // Lures wear out since #1185 (lureWear.js): snappers can bite a grub's tail
+  // off, so carry spares for the twenty casts.
+  g.inventory.add('fishing_rod', 1); g.inventory.add('soft_grub_lure', 20);
   g.skills.xp.fishing = xpAtTier(45);
   g.toggleGatherPick([first.objId, second.objId]);
   assert.ok(g.defaultObjectAction(first));

@@ -255,7 +255,8 @@ function addTeaService(tier, vessel, blend) {
 }
 
 addTeaService(12, {
-  id: 'lotus_cup', name: 'Lotus cup', icon: '🍵', inputs: [['clay', 2], ['paper_reed', 1]],
+  // (Not "Lotus cup": the Lantern Market's lotus pottery has that name.)
+  id: 'lotus_cup', name: 'Lotus petal cup', icon: '🍵', inputs: [['clay', 2], ['paper_reed', 1]],
   note: 'Reed marks fan out into pink petals along a pale green rim.',
 }, {
   id: 'pomelo_tea', name: 'Honey pomelo tea', inputs: [['surplus_pomelo', 1], ['wildflower_honey', 1], ['tea_leaves', 1]],

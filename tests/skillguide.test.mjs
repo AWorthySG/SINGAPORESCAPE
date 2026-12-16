@@ -75,8 +75,10 @@ test('every recipe in the game appears under its skill, with its level and input
   for (const [id, p] of Object.entries(POTIONS)) assert.ok(has('herblore', (r) => r.output.id === id && r.level === p.level), `brew ${id}`);
   for (const c of CROPS) assert.ok(has('farming', (r) => r.output.id === c[0] && r.inputs[0].id === `${c[0]}_seed` && r.level === c[2]), `crop ${c[0]}`);
   for (const [id, it] of Object.entries(ITEMS)) if (it.tags?.includes('log')) assert.ok(has('firemaking', (r) => r.inputs[0].id === id && r.level === (it.firemaking || 1)), `burn ${id}`);
-  // Crafting's hide recipes are listed once, not twice.
-  for (const h of HIDE_CRAFT) assert.equal(recipesFor('crafting').filter((r) => r.output.id === h.result && r.level === h.level).length, 1, `${h.result} once`);
+  // Crafting's hide recipes are listed once, not twice. (Since #1185 a tracking
+  // find can stand in for another input at the same level, as tailorbird down
+  // does for a feather lure's feathers: a recipe is its inputs too.)
+  for (const h of HIDE_CRAFT) assert.equal(recipesFor('crafting').filter((r) => r.output.id === h.result && r.level === h.level && sameInputs(r.inputs, h.inputs)).length, 1, `${h.result} once`);
 });
 
 test('recipe tools use the registered item IDs and appear only for skills whose recipes need them', () => {
@@ -407,6 +409,23 @@ test('the old flat list still sorts by level and points at real objects', () => 
   }
 });
 
+// Since #1184 a gathering skill's guide opens on its Resource catalogue; the
+// nodes, picks and Auto Gather sit behind its second tab ("Trees & Auto").
+// These stand-ins let the catalogue's gallery mount in a test's stub body.
+const fakeEl = () => ({
+  value: '', dataset: {}, innerHTML: '', focus() {}, addEventListener() {}, contains: () => false,
+  querySelector: () => fakeEl(), querySelectorAll: () => [fakeEl(), fakeEl()],
+});
+const galleryQuery = (sel) => (/sg-gallery|data-life-view/.test(sel) ? fakeEl() : null);
+const guideTab = { dataset: { lifeView: 'guide' } };
+/** Open `skill`'s guide on the catalogue, then press its guide tab. */
+function openNodeGuide(ui, body, skill) {
+  openSkillGuide(ui, skill);
+  assert.match(body.innerHTML, /data-life-view="catalogue" aria-pressed="true"/, `${skill} opens on its catalogue`);
+  ui.modal.guideClick({ target: { closest: () => guideTab } });
+  assert.match(body.innerHTML, /data-life-view="guide" aria-pressed="true"/, `${skill}: the guide tab`);
+}
+
 test('a node guide can start Auto Gather with or without saved picks', (t) => {
   const g = newGame(), calls = [];
   const start = { dataset: { start: '1' } };
@@ -414,7 +433,7 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   const plant = { dataset: { plant: 'chilli_seed' } };
   const body = {
     insertAdjacentHTML(_where, html) { this.innerHTML += html; },
-    appendChild(node) { this.list = node; }, querySelector: () => null, contains: (el) => [start, toggle, plant].includes(el),
+    appendChild(node) { this.list = node; }, querySelector: galleryQuery, contains: (el) => [start, toggle, plant, guideTab].includes(el),
     addEventListener(_type, click) { this.click = click; },
   };
   let closed = 0, startGathering = () => false;
@@ -429,7 +448,7 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   globalThis.document = { createElement: () => ({}) };
   t.after(() => { if (documentBefore === undefined) delete globalThis.document; else globalThis.document = documentBefore; });
 
-  openSkillGuide(ui, 'woodcutting');
+  openNodeGuide(ui, body, 'woodcutting');
   assert.match(body.innerHTML, /Start Auto Gather/);
   assert.match(body.innerHTML, /best source you can reach/);
   assert.doesNotMatch(body.innerHTML, /data-auto=/);
@@ -440,37 +459,37 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   g.toggleGatherPick(['tree', 'copper_rock']);
   g.autoGather = true;
   g._autoLife = { kind: 'gather', objId: 'tree' };
-  openSkillGuide(ui, 'woodcutting');
+  openNodeGuide(ui, body, 'woodcutting');
   assert.match(body.innerHTML, /Auto Gather active on one type/);
   assert.match(body.innerHTML, /data-gather-range="20" aria-pressed="true"/);
   assert.match(body.innerHTML, /data-gather-range="0" aria-pressed="false">Anywhere/);
   assert.match(body.innerHTML, /Press Start Auto Gather to use 1 saved type\./, 'only picks for the current skill count');
   g.autoGatherBest = 'woodcutting';
-  openSkillGuide(ui, 'woodcutting');
+  openNodeGuide(ui, body, 'woodcutting');
   assert.match(body.innerHTML, /Auto Gather active at the best source/);
   assert.doesNotMatch(body.innerHTML, /active with your picks/);
   g.autoGatherBest = null;
   g._autoLife.picks = 'woodcutting';
   g.toggleGatherPick(['bamboo']);
-  openSkillGuide(ui, 'woodcutting');
+  openNodeGuide(ui, body, 'woodcutting');
   assert.match(body.innerHTML, /Auto Gather active with your picks/);
   assert.match(body.innerHTML, /Uses 2 saved types\./);
   startGathering = () => { ui.closeModal(); return true; };
   press();
   assert.equal(closed, 1, 'does not dismiss a modal the game already closed');
 
-  openSkillGuide(ui, 'woodcutting');
+  openNodeGuide(ui, body, 'woodcutting');
   startGathering = () => true;
   press();
   assert.equal(closed, 2, 'a successful start dismisses the guide');
 
-  openSkillGuide(ui, 'hunter');
+  openNodeGuide(ui, body, 'hunter');
   assert.match(body.innerHTML, /Start Auto Gather/);
   assert.match(body.innerHTML, /you begin with a hunting snare/);
   assert.doesNotMatch(body.innerHTML, /data-auto=/);
   assert.match(body.list.innerHTML, /data-pick="bird_snare"/);
   g.toggleGatherPick(['bird_snare']);
-  openSkillGuide(ui, 'hunter');
+  openNodeGuide(ui, body, 'hunter');
   assert.match(body.innerHTML, /Press Start Auto Gather to use 1 saved type\./);
   press();
   assert.equal(calls.at(-1), 'hunter');
@@ -479,7 +498,7 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   const toggles = [];
   g.toggleAutoGather = (on) => { toggles.push(on); g.autoGather = on; };
   g.toggleGatherPick(['coffee_garden']);
-  openSkillGuide(ui, 'farming');
+  openNodeGuide(ui, body, 'farming');
   assert.match(body.innerHTML, /Start Auto Gather/);
   assert.match(body.innerHTML, /Press Start Auto Gather to use 1 saved type\./);
   assert.match(body.list.innerHTML, /data-pick="coffee_garden" checked/);
@@ -495,7 +514,7 @@ test('a node guide can start Auto Gather with or without saved picks', (t) => {
   let job;
   g.goToObject = (obj, arrive) => { assert.equal(obj.objId, 'farm_patch'); return arrive(); };
   g.beginAction = (action) => { job = action; return true; };
-  openSkillGuide(ui, 'farming');
+  openNodeGuide(ui, body, 'farming');
   assert.match(body.list.innerHTML, /data-plant="chilli_seed"/);
   press(plant);
   assert.equal(job.type, 'farm');
@@ -507,7 +526,7 @@ test('a guide opens on its banner (level and XP bar) and offers only the filters
   const g = newGame();
   const body = {
     insertAdjacentHTML(_where, html) { this.innerHTML += html; },
-    appendChild() {}, querySelector: () => null, contains: () => false, addEventListener() {},
+    appendChild() {}, querySelector: galleryQuery, contains: (el) => el === guideTab, addEventListener() {},
   };
   const ui = { game: g, el: { modalBody: body }, openModal(title, render) { this.modal = { title }; body.innerHTML = ''; render(body); } };
   const documentBefore = globalThis.document;
@@ -515,12 +534,12 @@ test('a guide opens on its banner (level and XP bar) and offers only the filters
   t.after(() => { if (documentBefore === undefined) delete globalThis.document; else globalThis.document = documentBefore; });
   const chips = () => [...body.innerHTML.matchAll(/class="sgx-chip[^"]*" data-filter="([^"]+)"/g)].map((m) => m[1]);
 
-  openSkillGuide(ui, 'woodcutting');
+  openNodeGuide(ui, body, 'woodcutting');
   assert.match(body.innerHTML, /<div class="sg-head sgx-head">[^]*<b>Woodcutting <span class="sgx-lv">Level \d+<\/span><\/b>[^]*class="sgx-meter"[^]*xp to level \d+[^]*class="sgx-use"/);
   assert.deepEqual(chips(), ['all', 'now', 'next'], 'a list of trees: no "Can make now", one "Coming up"');
-  openSkillGuide(ui, 'archaeology');
+  openNodeGuide(ui, body, 'archaeology');
   assert.deepEqual(chips(), ['all', 'now', 'next', 'restore']);
-  openSkillGuide(ui, 'farming');
+  openNodeGuide(ui, body, 'farming');
   assert.deepEqual(chips(), ['all', 'beds', 'crops', 'now', 'level', 'next']);
   openSkillGuide(ui, 'smithing');
   assert.deepEqual(chips().slice(0, 4), ['all', 'now', 'level', 'next'], 'recipes keep the making filters');
