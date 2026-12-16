@@ -59,7 +59,8 @@ function glass({ rect, gradient, shape, line }, x, y, w, h, bays, rows = 1, fram
   rect(x, y, w, 1.5, '#1a34598c');
 }
 
-function tree({ rect, spray, line }, x, y, size = 1) {
+function tree({ ctx, rect, spray, line }, x, y, size = 1) {
+  if (ctx.worldGardens) return spray(x, y, Math.min(.88, size * .64), x%2 ? '#ff856f' : '#ffdb58');
   rect(x - size * 2, y - size * 23, size * 4, size * 24, '#925443', ink);
   line(`M${x-size} ${y}v-${size*13}l-${size*5} -${size*4}m${size*5} ${size*8}l${size*6} -${size*6}`, '#e89c52', 1.3*size);
   const s = Math.min(size, (x-1)/10, (123-x)/10);
@@ -1025,7 +1026,7 @@ export const places = {
     const { shape, line, spray } = p;
     tree(p,49,51,1.9); tree(p,83,53,1.73);
     for (const [x,s] of [[16,1.1],[34,1.5],[64,1.3],[99,1.68]]) tree(p,x,61,s);
-    for(const x of [19,33,44,61,79,104]) spray(x,50-x%5,.7);
+    for(const x of [19,33,44,61,79,104]) spray(x,(p.ctx.worldGardens ? 61 : 50)-x%5,.7);
     shape('M3 70Q20 43 61 47L109 53L119 73L81 85L19 80Z', '#80b755');
     shape('M12 66L49 49L107 58L80 80L27 76Z', '#795647');
     shape('M17 63L48 47L109 56V71L55 65L20 78Z', '#b28264');

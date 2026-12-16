@@ -10,16 +10,26 @@ import { parkLane, taxiBay, freight } from './rail/streetscape.js';
 const ink = '#343044', jade = '#225352', sun = '#ffefb5', gold = '#ffc849';
 const view = paint => ({ draw: scene(paint) });
 
+// Reflected sky below a shaded transom, with broken gold-white streaks
+// across the glazing. Fit each reflection to the individual shop or tower.
+function reflection({ shape, rect, line }, x, y, w, h) {
+  rect(x, y, w, h * .16, '#13234071');
+  shape(`M${x+w*.05} ${y+h*.92}l${w*.5} -${h*.82}h${w*.21}l-${w*.5} ${h*.82}Z`, '#7efce855', null);
+  line(`M${x+w*.42} ${y+h*.67}l${w*.28} -${h*.46}M${x+w*.73} ${y+h*.89}l${w*.21} -${h*.35}`, '#fff7afcf', 1.06);
+}
+
 // The birdsinging field behind the Kebun Baru blocks. The cages hang at
 // different heights from the small curved arms atop the poles.
 const birds = view(({ ctx, gradient, shape, rect, oval, line, spray }) => {
   oval(62, 71, 57, 14, gradient(58, 84, '#81ae4b', '#d5d84b'), jade, 1.6);
+  shape('M10 68Q25 59 48 63L91 62L115 67L97 72L72 68L62 72L67 74L48 76L18 73Z', '#34785268', null);
+  line('M21 71l2 -3 1 2 2 -3M50 80l2 -2 1 2 3 -4M66 81l1 -2 2 1 2 -3M82 79l1 -2 3 1M99 71l1 -3 2 3', '#fff69b', 1.2);
   for (const x of [12, 31, 45, 66, 85, 103]) spray(x, 59, .74, x === 31 ? '#fb78a0' : null);
   for (const [x, y, scale, plumage] of [[32, 34, .68, '#35b2c6'], [92, 25, .84, '#ffcc4d'], [57, 14, 1.1, '#f68449']]) {
     const base = (x === 57 ? 79 : 71) - y;
     ctx.save();
     ctx.translate(x, y);
-    oval(-17, base, 9, 2, '#42664a');
+    oval(-13, base+.5, 11, 2, '#26583ead');
     const arm = `M-17 ${base}V-4Q-17 -11 -11 -11H-4Q0 -11 0 -6V-1`;
     line(arm, ink, 4);
     line(arm, '#cee2d7', 1.4);
@@ -27,6 +37,8 @@ const birds = view(({ ctx, gradient, shape, rect, oval, line, spray }) => {
     ctx.scale(scale, scale);
     oval(0, 0, 3, 3, null, '#9b502c', 1.7);
     shape('M-14 37V16C-14 -2 14 -2 14 16V37Z', gradient(3, 38, '#ffeba6', '#f7b55d'), ink, 2);
+    shape('M11 32V17Q10 3-1 4Q7 7 6 14V32Z', '#ae364359', null);
+    line('M-12 30V17Q-12 6-3 5', '#fffec1', 1.37);
     line('M-13 14H13M-13 33H13M-8 6Q-11 14 -10 37M8 6Q11 14 10 37', '#b46738', 1.5);
     line('M-13 28H13', '#6c3833', 2.5);
     shape('M-11 15L-6 12L-6 17Z', '#f47832');
@@ -152,45 +164,65 @@ const waterfall = view(({ gradient, shape, line, oval, spray }) => {
   spray(108, 72, 1, '#ffac49');
 });
 
-const garlands = view(({ oval, line, shape, rect, spray }) => {
-  shape('M4 71L20 61H107L120 74L85 84H28Z', '#dd965d');
+const garlands = view(({ oval, line, shape, rect, spray, gradient }) => {
+  shape('M4 71L20 61H107L120 74L85 84H28Z', gradient(61,84,'#7c3748','#efac61'));
+  line('M16 73L109 73M26 80H94M49 69L43 82M70 68L75 82', '#ffd88c', 1.1);
   for (const x of [21, 102]) {
     rect(x - 3, 14, 7, 57, '#b4595b', ink, 2);
+    line(`M${x-1} 22v40`, '#ffbf71', 1.3);
     rect(x - 6, 63, 13, 9, sun, ink);
   }
   shape('M7 22L16 10H106L117 22L96 24H25Z', '#277775', ink, 2);
   line('M12 19H112', gold, 2);
+  line('M10 21H114M15 17H108', sun, .94);
   for (let i = 0; i < 3; i++) {
     const left = 20 + i * 27;
     for (let j = 0; j <= 12; j++) {
       const x = left + j * 2.3, y = 23 + (i === 1 ? 16 : 28) * Math.sin(j * Math.PI / 12);
       oval(x, y, 3.4, 3, [gold,'#f44b75',sun,'#ec733f'][j % 4], '#9c4741', .7);
+      oval(x-.75, y-.92, 1.53, .86, '#fff7b3b3', null, 0, -.46);
     }
   }
   for (let x = 15; x <= 109; x += 15) spray(x, 15, .85, x % 2 ? '#f76aa2' : '#ef8a47');
   for (const x of [13, 36, 84, 109]) {
-    shape(`M${x-9} 61h18l-3 16h-12Z`, '#d57345');
+    oval(x+2, 77, 9.6, 2.37, '#56223a70');
+    shape(`M${x-9} 61h18l-3 16h-12Z`, gradient(63,77,'#a54336','#f78d44'));
+    line(`M${x-7} 65h13m-11 1 1 8`, gold, 1.21);
     spray(x, 62, .92, x < 63 ? '#eb6096' : '#ed9041');
   }
 });
 
-const fruit = view(({ rect, line, shape, oval, spray }) => {
+const fruit = view(({ rect, line, shape, oval, spray, gradient }) => {
   shape('M12 17L28 6H89L111 27V72L24 79L12 66Z', '#926048', ink, 2);
-  rect(25, 21, 76, 56, '#593148', ink);
+  shape('M12 17L28 6H89L101 17Z', gradient(6,17,'#ffb14c','#bb542c'), ink, 1.48);
+  for (let x = 27; x < 90; x += 7) line(`M${x} 8l-6 7`, '#ffe394', 1.18);
+  rect(25, 21, 76, 56, gradient(21,77,'#261e3c','#9a4b2e'), ink);
+  rect(27, 37, 69, 5, '#2516377a');
+  for (const x of [36, 66, 89]) {
+    line(`M${x} 34v9`, '#cc8b46', 1.1);
+    oval(x, 43, 3, 2.35, '#fff7a7', '#f59d2d', 1.27);
+  }
   for (let i = 0; i < 9; i++) {
     const x = 12 + i * 10;
-    shape(`M${x} 16h10l8 14v4q-5 9 -10 0v-4Z`, i % 2 ? '#eb5155' : sun, ink, 1.3);
+    const canvas = i % 2 ? gradient(16,38,'#ff7d47','#bb143b') : gradient(16,38,'#fffbce','#f8b055');
+    shape(`M${x} 16h10l8 14v4q-5 9 -10 0v-4Z`, canvas, ink, 1.3);
+    line(`M${x+2} 17l6 11m1.5 3h7`, i % 2 ? '#ffba66' : '#ffffed', 1.44);
+    line(`M${x+10} 35q3 3 6 0`, '#821a394f', 1.25);
   }
   line('M15 13L28 8H89', gold, 2.4);
   for (const x of [25, 99]) rect(x, 36, 4, 36, '#e9a461', ink);
   for (let k = 0; k < 3; k++) {
     const x = 20 + k * 29;
-    rect(x, 54, 28, 22, '#ce703a', ink, 1.6);
-    line(`M${x+2} 65h24m-24 7h24`, sun, 2.6);
+    rect(x, 54, 28, 22, gradient(54,76,'#ffbb55','#ae3c26'), ink, 1.6);
+    line(`M${x+1} 61h25m-25 7h25`, '#713036', 1.5);
+    line(`M${x+2} 62h24m-24 7h24`, '#ffd17b', .96);
+    rect(x+9, 63, 9, 3, '#512535');
+    line(`M${x+3} 64v9M${x+25} 64v9`, '#974034', 1.3);
     for (const [a,b] of [[14,46],[9,50],[21,50],[4,56],[15,55],[24,56]]) {
-      oval(x+a,b,5,5,['#9abb46','#ffb62e','#ff606d'][k],ink,1.2);
+      oval(x+a,b,5,5,gradient(b-5,b+5,['#d3ea42','#ffeb5b','#ff8864'][k],['#32974a','#f37619','#b11243'][k]),ink,1.2);
       oval(x+a-1,b-2,1.8,1.3,sun);
     }
+    shape(`M${x+13} 42q-8 1-7 -5q6 -1 7 5q2 -6 8 -5q0 5 -8 5Z`, '#91cf34', jade, .92);
   }
   spray(11, 77, .73);
   spray(111, 74, .76, '#f96689');
@@ -238,97 +270,154 @@ const kayaks = view(({ ctx, oval, line, shape, spray, gradient }) => {
 
 // Blue shutters and an open five-foot way. Painted ventilation tiles
 // repeat under the second-floor sills.
-const shophouses = view(({ shape, line, rect, oval, spray }) => {
-  shape('M5 65L102 59L120 74L99 83H22L5 78Z', '#d59c75');
-  for (const [x, y, wall, trim] of [[8,10,'#ffaa93','#af454a'],[43,4,'#ffda8f','#ce743c'],[78,13,'#69cfc0','#356883']]) {
-    rect(x, y, 35, 74 - y, wall, ink, 1.7);
-    rect(x - 1, y, 37, 5, trim, ink);
-    rect(x + 3, 49, 29, 25, '#503a48', ink);
-    rect(x + 7, 53, 21, 18, '#267579', ink);
-    line(`M${x+17} 53v19M${x+8} 63h19`, sun, 1.3);
-    for (const u of [x + 5, x + 20]) {
-      shape(`M${u} 35V${y+13}q5 -8 10 0V35Z`, '#2f526e', sun, 1.8);
-      for (let k = 33; k > y + 12; k -= 4) rect(u+1, k, 8, 1.2, '#6dd1c2');
+const shophouses = view(p => {
+  const { shape, line, rect, spray, gradient } = p;
+  shape('M5 65L102 59L120 74L99 84H22L5 78Z', gradient(69, 84, '#835352', '#d59c75'));
+  shape('M6 73H116L100 81H21Z', '#ffcd84', '#724751', 1.2);
+  line('M20 77H106M32 74L29 81M49 74L47 81M66 74L68 81M84 74L87 81', '#af7062', .8);
+  line('M19 80H99L108 76', sun, 1.4);
+  for (const [x, y, wall, trim] of [[8,10,'#ff8971','#b83a4a'],[43,4,'#ffce79','#d96a27'],[78,13,'#60cdb9','#2f686f']]) {
+    rect(x, y, 35, 74-y, wall, ink, 1.9);
+    rect(x+30, y+4, 4, 40-y, '#47204343');
+    rect(x-1, y, 37, 4.5, trim, ink, 1.55);
+    line(`M${x+.4} ${y+.9}h32m-31 5.3h29`, sun, 1.1);
+    // Deep five-foot way, lamp-lit crossbars and two panes set back from the columns.
+    rect(x+2, 48, 30, 26, gradient(48, 74, '#331d32', '#80412f'), ink);
+    rect(x+5, 52, 25, 20, gradient(52, 72, '#0d334e', '#16838a'), '#311f37', 1.5);
+    reflection(p, x+5, 52, 25, 20);
+    line(`M${x+18} 53v19M${x+6} 62h23`, '#092e39', 2.55);
+    line(`M${x+17} 53v18M${x+6} 61h23M${x+5} 72h25`, '#ffd88b', 1.15);
+    line(`M${x+8} 54h4m9 0h7`, '#fff5c4', 1.65);
+    for (const u of [x+5, x+20]) {
+      const arch = `M${u} 35V${y+14}c0 -7 10 -7 10 0V35Z`;
+      line(arch, '#91424277', 4);
+      shape(arch, gradient(y+8, 35, '#0e3457', '#139c98'), '#fff4c1', 1.65);
+      line(`M${u+.8} ${y+14}h8.4`, sun, 1.1);
+      if (x === 43) {
+        for (let k = 32; k > y+14; k -= 3.6) {
+          rect(u+1, k, 8, 2.3, '#114866');
+          line(`M${u+1} ${k}h7`, '#66c3a5', 1);
+        }
+      } else reflection(p, u+1, y+14, 8, 20-y);
+      line(`M${u+.3} 36h10`, '#ffefa3', 1.5);
     }
-    rect(x + 1, 38, 33, 6, trim, ink);
-    for (let i = 5; i < 35; i += 8) oval(x + i, 41, 2, 2, sun);
-    rect(x - 1, 45, 37, 4, wall, ink);
-    rect(x - 1, 49, 5, 25, sun, ink);
+    rect(x, 38, 35, 6.5, trim, ink, 1.3);
+    for (let i = 4; i < 33; i += 9) {
+      rect(x+i, 39.5, 4.4, 3.6, '#fff6c7');
+      shape(`M${x+i+.5} 41l1.7 -1.3 1.7 1.3 -1.7 1.6Z`, wall, null);
+    }
+    rect(x, 48, 4.5, 26, sun, ink, 1.2);
+    rect(x+3, 49, 1.7, 24, '#c67a4d');
+    rect(x-1, 45, 37, 4, wall, ink, 1.55);
+    line(`M${x} 46h32M${x+1} 51v20`, '#fff8cc', 1.28);
   }
-  line('M17 78H108', sun, 1.6);
+  rect(109, 49, 4.5, 24, sun, ink, 1.2);
+  line('M18 74H108', '#4420398f', 2);
   spray(14, 78, .9, '#e45d7d');
   spray(109, 74, .96, '#ec6085');
 });
 
-const clockTower = view(({ shape, gradient, rect, oval, line, spray }) => {
+const clockTower = view(p => {
+  const { shape, gradient, rect, oval, line, spray } = p;
   for (const x of [8, 70]) {
     rect(x, 43, 45, 29, '#f7d495', ink, 1.7);
-    shape(`M${x-3} 44l10 -11h34l7 11Z`, '#b64432');
+    rect(x, 43, 45, 5, '#58283961');
+    shape(`M${x-3} 44l10 -11h34l7 11Z`, gradient(33,44,'#fb8740','#9b3230'));
+    for (let i = 0; i < 9; i++) {
+      const sx = x+7+i*4, lean = i*1.55-7;
+      line(`M${sx} 34l${lean} 9`, '#772535', 2.4);
+      line(`M${sx-.55} 34l${lean} 8`, '#ffbc5c', 1.24);
+    }
+    line(`M${x+7} 33h33M${x-1} 44h46M${x+1} 69h42`, sun, 1.46);
     for (let i = 4; i < 41; i += 10) {
-      rect(x + i, 50, 6, 16, '#346586', ink);
+      rect(x+i, 50, 6, 16, gradient(50,66,'#143859','#188585'), ink);
+      reflection(p, x+i+.55, 55, 5, 10);
       line(`M${x+i} 55h6`, sun);
     }
   }
   rect(44, 23, 36, 51, gradient(23, 74, '#ffde91', '#e69f67'), ink, 2);
   for (const x of [47, 74]) rect(x, 26, 3, 47, '#fff4ce');
-  shape('M38 22Q49 22 62 3Q75 22 86 22L80 27H44Z', '#ab473a', ink, 2);
-  line('M44 24H79M52 21L61 9', '#ffad53', 1.8);
+  shape('M38 22Q49 22 62 3Q75 22 86 22L80 27H44Z', gradient(4,27,'#ff8b37','#862238'), ink, 2);
+  line('M43 22Q52 21 62 5M51 22Q59 15 62 6M61 21L62 5M72 21Q65 14 62 5', '#ffac52', 1.38);
+  line('M44 24H79M53 16L61 6', '#fff8a1', 1.6);
   rect(41, 49, 42, 4, sun, ink);
   oval(62, 37, 10, 10, '#fff1bc', ink, 2);
+  line('M62 28v1M62 46v-1M53 37h1M71 37h-1M56 31l.8 .8M68 31l-.8 .8M56 43l.8 -.8M68 43l-.8 -.8', '#8e4838', 1.14);
   line('M62 30V37L67 41', ink, 1.9);
-  shape('M55 74V60Q62 50 69 60V74Z', '#4b4557');
+  oval(62, 37, 1.4, 1.4, gold, '#992a30', .8);
+  shape('M55 74V60Q62 50 69 60V74Z', gradient(55,74,'#1c2c4a','#148281'));
+  reflection(p, 56, 60, 12, 14);
+  line('M56 61H68M62 62V74', sun, 1.25);
   shape('M44 74H80L93 82H31Z', '#d58f61');
   line('M41 77H83M36 80H88', sun, 1.5);
   for (const x of [14,32,92,110]) spray(x,75,.88, x % 4 ? '#e66485' : null);
 });
 
 // The planted hill and curving ribs of a pedestrian bridge.
-const ridge = view(({ shape, line, oval, spray }) => {
-  oval(62, 72, 57, 13, '#8cc861', jade, 1.8);
-  for (const [x,y] of [[15,38],[33,31],[79,40],[96,27],[107,44]]) {
-    shape(`M${x-3} 73l2 -32h4l3 31Z`, '#b5794a');
-    spray(x, y+4, 1.15);
-    spray(x, y-8, .85, x === 96 ? '#f9b057' : null);
-  }
+const ridge = view(p => {
+  const { shape, line, oval, spray, gradient } = p;
+  oval(62, 72, 57, 13, gradient(62,85,'#367643','#b4d53e'), jade, 1.8);
+  shape('M7 66Q12 38 37 38Q55 39 69 53Q86 28 104 41L116 67Z', gradient(42,67,'#6dba38','#184639'), jade);
+  for (const x of [23, 38, 85, 102]) spray(x, x === 38 ? 42 : 51, .86);
   line('M33 68V45M91 66V40', ink, 6);
   line('M33 68V45M91 66V40', '#bba583', 3);
-  shape('M4 53Q27 14 55 40T118 28V44Q83 76 55 49T4 66Z', '#cb793d', ink, 2);
+  shape('M4 53Q27 14 55 40T118 28V44Q83 76 55 49T4 66Z', gradient(30,63,'#ffa64e','#914036'), ink, 2);
   for (let i = 0; i < 19; i++) {
     const x = 6 + i * 6, y = 42 - 11 * Math.sin(i * .38 - .66);
     line(`M${x} ${y+3}l2 7`, '#ffcf76', 2);
   }
   line('M5 60Q27 22 55 46T118 35', sun, 2);
+  line('M28 81l2 -2 1 2 2 -3M46 82l3 -2m3 2 1 -2 1 2 3 -2M72 82l2 -2 2 1 1 -2M91 80l1 -2 2 2', '#fff383', 1.3);
   for (const x of [15,40,63,87,108]) spray(x, 74, .92, x === 40 ? '#da5589' : null);
 });
 
-const workshop = view(({ shape, rect, oval, line, spray }) => {
-  shape('M8 70V35L35 15V30L61 12V28L90 8V70Z', '#e7a86e', ink, 2);
+const workshop = view(p => {
+  const { shape, rect, oval, line, spray, gradient } = p;
+  shape('M8 70V35L35 15V30L61 12V28L90 8V70Z', gradient(11,70,'#ffde97','#cb6443'), ink, 2);
   line('M8 35L35 15V30L61 12V28L90 8', '#9f5350', 4);
+  line('M8 34L34 15M36 29L60 12M62 27L89 8', '#fff1ae', 1.44);
+  for (const [x, y] of [[18,25], [44,22], [71,18]]) {
+    shape(`M${x} ${y+6}l13 -9v9Z`, '#286b81', ink, 1.06);
+    line(`M${x+3} ${y+5}l9 -6M${x+9} ${y+1}v5`, '#8decdf', .92);
+  }
   for (const x of [13, 40, 67]) {
-    rect(x, 36, 20, 30, '#486f86', ink);
-    for (let y = 43; y < 62; y += 5) rect(x, y, 20, 2, '#8ba1ac');
+    rect(x, 36, 20, 30, gradient(36,66,'#183a54','#488798'), ink);
+    for (let y = 43; y < 62; y += 5) {
+      rect(x, y, 20, 2, '#8ba1ac');
+      line(`M${x+1} ${y}h13`, '#d5e0c4', .87);
+    }
     rect(x-1, 34, 22, 4, sun, ink);
   }
   shape('M5 70L90 63L119 71L99 85H20Z', '#a88d79');
   line('M40 75H20M103 81H80', sun, 2);
-  rect(48, 40, 43, 31, '#6796ab', ink, 2);
-  for (let x = 51; x < 90; x += 5) rect(x, 43, 2, 23, '#a3d2ce');
+  oval(81, 74, 35.6, 4.1, '#41213f77');
+  rect(48, 40, 43, 31, gradient(40,71,'#5baac6','#3a537a'), ink, 2);
+  for (let x = 51; x < 90; x += 5) {
+    rect(x+2, 43, 1, 23, '#242f56');
+    rect(x, 43, 2, 23, '#a3d2ce');
+  }
   shape('M91 71V46H108L117 60V71Z', '#f6913c', ink, 2);
   shape('M95 50H107L112 60H95Z', '#346383');
+  reflection(p, 95, 51, 12, 9);
   line('M95 50L102 50L97 56M49 68H116', sun, 1.7);
+  rect(112, 61, 4, 3, sun, '#973631', .91);
   for (const x of [60,103]) {
     oval(x,71,6,7,ink);
     oval(x,71,3,3,'#c7dcd8');
+    oval(x,71,1.25,1.25,'#556379');
   }
   spray(12, 76, .83);
 });
 
 // A glass shopping arcade under a ribbon of illuminated diamond panels.
-// Two rain trees cast a patch of shade across the shop windows.
-const orchard = view(({ shape, line, rect, spray, gradient, oval }) => {
+// Low beds of flowering shrubs sit at either end of the arcade.
+const orchard = view(p => {
+  const { shape, line, rect, spray, gradient } = p;
   shape('M3 73L86 56L120 69L95 84H26Z', '#c9866c', ink, 1.9);
   line('M13 74L32 81H91L109 73M50 68L59 82M81 68L72 82', sun, 2);
   shape('M16 69V27Q51 -4 107 9V66L91 73H31Z', gradient(9, 72, '#6ccddd', '#363e64'), ink, 2.5);
+  shape('M29 35L53 10L66 8L36 39ZM71 32L94 9L99 10L78 30Z', '#bdfcefb0', null);
+  line('M33 19Q63 4 102 11M51 26L68 10M77 28L95 10', '#fffdd2', 1.25);
   for (let x = 23; x < 104; x += 11) {
     const y = 12 + (x - 72) ** 2 / 190;
     line(`M${x} ${y}l-4 27`, '#cdf2ef', 1.6);
@@ -338,17 +427,18 @@ const orchard = view(({ shape, line, rect, spray, gradient, oval }) => {
   for (let i = 0; i < 7; i++) {
     const x = 24 + i * 13, y = 36 + 5 * Math.cos(i * .75);
     shape(`M${x} ${y-8}l6 6 -6 9 -6 -6Z`, i % 2 ? '#ff9483' : '#b74d74', '#fff6ce', 1.4);
+    shape(`M${x} ${y-7}l5 5h-10Z`, '#fff8b7ad', null);
+    shape(`M${x} ${y-2}h5l-5 7Z`, '#7b2e6475', null);
   }
   for (let x = 25; x < 99; x += 15) {
-    rect(x, 54, 13, 16, x === 55 ? '#355676' : '#ffd975', ink, 1.6);
+    rect(x, 54, 13, 16, x === 55 ? '#355676' : gradient(54,70,'#ba4937','#ffdb69'), ink, 1.6);
+    reflection(p, x+1, 55, 11, 14);
     line(`M${x+3} 57v10m6 -10v10`, '#fff3b4', 1.4);
   }
   line('M45 53H79', '#f96b64', 5);
   for (const x of [14, 108]) {
-    oval(x, 76, 10, 3, '#776657');
-    shape(`M${x-3} 75l2 -19 -7 -11 10 7 7 -8 -6 13 2 18Z`, '#945444');
-    spray(x, 48, 1.08);
-    spray(x, 40, .78);
+    rect(x-9, 65, 18, 10, '#b55d39', ink, 1.33);
+    spray(x, 65, 1.02);
     spray(x, 76, .7, '#ff6c90');
   }
 });
@@ -377,16 +467,24 @@ const green = view(({ shape, line, oval, spray, gradient }) => {
 });
 
 // The west's shopping towers are linked by a glazed elevated walkway.
-const west = view(({ shape, line, rect, gradient, spray }) => {
-  shape('M4 70L27 61H97L120 73L97 84H22Z', '#e3b080');
+const west = view(p => {
+  const { shape, line, rect, gradient, spray } = p;
+  shape('M4 70L27 61H97L120 73L97 84H22Z', gradient(68,84,'#85514b','#edb16b'));
+  line('M29 78H100M37 83H92M51 74l-4 8M68 74l3 8M84 74l5 8', sun, 1.16);
   for (const [x,y,w] of [[12,17,32],[68,5,37],[84,30,30]]) {
     rect(x, y, w, 74-y, gradient(y,74,'#8adedc','#37517e'), ink, 2);
+    reflection(p, x+1, y+3, w-9, 70-y);
     rect(x+w-8, y, 7, 73-y, '#394d72');
-    for (let a = y+4; a < 66; a += 6) line(`M${x+2} ${a}h${w-11}`, '#bbf4ed', 1.4);
+    for (let a = y+5; a < 66; a += 6) {
+      line(`M${x+2} ${a+1}h${w-11}`, '#1f305b8e', 1.5);
+      line(`M${x+2} ${a}h${w-11}`, '#bbf4ed', .98);
+      if ((a+x) % 18 < 6) rect(x+w-16, a+2, 5, 2, '#ffd862');
+    }
     line(`M${x+5} ${y+3}v${70-y}M${x+w-6} ${y+3}v${70-y}`, '#ffc65e', 2.4);
     rect(x-2, y, w+4, 3, '#fff4c7', ink);
   }
   for (const x of [39, 74]) rect(x, 46, 5, 29, '#fff2c0', ink);
+  shape('M31 49L96 39V50L31 59Z', '#27193c5c', null);
   shape('M25 40L94 33V47L25 55Z', '#355170', ink, 2);
   for (let i = 0; i < 8; i++) {
     rect(28+i*8, 42-i*.84, 6, 8, '#62dbc8');
@@ -407,14 +505,18 @@ const bazaar = view(({ shape, line, oval, rect, spray, gradient }) => {
     oval(x+4.5,y,4.5,2.3,sun,ink);
     line(`M${x+2} ${y+5}v${63-y}m2 -2h3m-3 -4h3`, sun, 1.6);
   }
-  shape('M5 32L24 16H101L119 32Z', gradient(16, 32, '#f77474', '#bc3754'), ink, 2);
+  rect(15, 32, 92, 4, '#260f2eb3');
+  shape('M5 32L24 16H101L119 32Z', gradient(16, 32, '#ff884c', '#bc2449'), ink, 2);
   for (let i = 0; i < 5; i++) {
     shape(`M${26+i*16} 17h8L${24+i*22} 32h-12Z`, sun, ink, 1.1);
   }
+  line('M10 31H114M25 17H100', '#ffde79', 1.88);
   line('M8 5Q60 21 115 5', ink, 1.8);
   for (const [x,y] of [[16,12],[39,16],[62,17],[85,16],[108,12]]) {
-    oval(x,y,7,8,'#ef454c',ink,1.8);
-    line(`M${x-2} ${y-5}q-4 5 0 11M${x} ${y+7}v4`, gold, 2);
+    oval(x,y,7,8,gradient(y-7,y+7,'#ff9436','#b70840'),ink,1.8);
+    line(`M${x-2} ${y-5}q-4 5 0 11M${x+2} ${y-5}q4 5 0 11M${x} ${y+7}v5`, gold, 1.4);
+    line(`M${x-3} ${y-7}h6m-6 14h6`, '#ffb93b', 1.74);
+    oval(x-2, y-2, 1.6, 2.28, '#fff693', null, 0, .46);
   }
   spray(14, 76, .91);
   spray(107, 74, .88, '#f59d68');

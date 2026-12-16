@@ -2,7 +2,7 @@ import { blowAt, impactKind, lowOf, juicePop, columnImage } from './combatfx.js'
 import { fxImage, fxTinted } from './fxart.js';
 import { textStamp, drawStamp, stampRes, STAMP_LOOKS } from './namepill.js';
 import { classAccent } from '../data/classColours.js';
-import { classAttackArt } from '../data/classAttackArt.js';
+import { classAttackArt, skillFlourish } from '../data/classAttackArt.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
 import { TILE } from '../config.js';
 import { tileLift } from '../game/relief.js';
@@ -288,8 +288,8 @@ function leadFor(game, npc) {
 
 /** Note the ability (if any) the player's next blows unleash (from _offensiveMods). */
 export function noteAbility(game, ab, target = null, spot = null) {
-  // The Ninja's skill volley carries its own cast and impact animation.
-  if (game.skipPresentation || game.backgroundProgress || (game._instantSkill && game.jobClass === 'ninja')) {
+  // A Ninja's travelling volley stays separate from the two stationary marks.
+  if (game.skipPresentation || game.backgroundProgress) {
     game._abHit = null;
     return;
   }
@@ -307,11 +307,16 @@ export function classSkillCue(game, skill, stage, target = null, { spot = null, 
   const at = stage === 'hit' ? aim : p;
   const weaponType = game.weaponType?.();
   const style = classAttackArt(game.jobClass, skill, stage, weaponType);
+  const flourish = skillFlourish(skill, stage);
   const ultimate = skill.tier === 'ultimate';
-  const tierSize = ultimate ? 1.5 : skill.tier === 'threshold' ? 1.16 : .92;
+  const tierSize = ultimate ? 1.5 : skill.tier === 'threshold' ? 1.18 : flourish ? 1.06 : .92;
   const size = stage === 'hit' && area ? Math.max(1.25, tierSize) : tierSize;
-  const life = stage === 'cast' ? (ultimate ? 390 : 275) : ultimate ? 570 : 360;
-  game.effects.push({ type: 'classAttack', stage, motif: style.motif, key: skill.key, skillId: skill.id, weaponType,
+  // Let players read the silhouette after the opening movement. These
+  // durations affect only the marks, never swing, damage or projectile timing.
+  const life = !flourish ? (stage === 'cast' ? 275 : 360)
+    : stage === 'cast' ? (ultimate ? 560 : skill.alternate ? 490 : 400)
+    : ultimate ? 720 : stage === 'support' ? 640 : skill.alternate ? 580 : 495;
+  game.effects.push({ type: 'classAttack', stage, motif: style.motif, flourish, key: skill.key, skillId: skill.id, weaponType,
     ...(game._instantSkill && { instant: true, _showAt: 0 }),
     color: style.color, bright: style.bright, size,
     x: at.x, y: at.y - (stage === 'support' ? 2 : 9), angle: Math.atan2(aim.y - p.y, aim.x - p.x),

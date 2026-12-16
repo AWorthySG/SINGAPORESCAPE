@@ -7,7 +7,7 @@ import { ESTATE_VIEWS } from './estateViews.js';
 import { HOUSING } from './housing.js';
 import { stationViews } from './mrtViews.js';
 import { streetBlade } from './rail/streetscape.js';
-import { planPlaza, drawPlaza } from './rail/plaza.js';
+import { planPlaza, drawPlaza, estatePathStamp } from './rail/plaza.js';
 
 export const DISTRICT_VIEWS = { ...CITY_VIEWS, ...FOREST_VIEWS, ...COAST_VIEWS };
 
@@ -225,22 +225,12 @@ export function drawEstatePaths(ctx, courts, ox, oy, vw, vh) {
   for (const { x, y, tiles, plaza } of courts) {
     const left = x * TILE - ox, top = y * TILE - oy;
     if (left < -12 * TILE || top < -9 * TILE || left > vw + 12 * TILE || top > vh + 9 * TILE) continue;
-    if (plaza) drawPlaza(ctx, plaza, ox, oy);
-    for (const [padding, shade] of [[0, '#736958a0'], [1, '#eadbc1'], [3, '#cda98c']]) {
-      ctx.fillStyle = shade;
-      const half = 10 - padding;
-      for (const { tx, ty, mask } of tiles.values()) {
-        const sx = (tx + .5) * TILE - ox, sy = (ty + .5) * TILE - oy;
-        if (mask & 1) ctx.fillRect(sx - half, sy - TILE / 2, 2 * half, TILE + .25);
-        if (mask & 2) ctx.fillRect(sx - TILE / 2, sy - half, TILE + .25, 2 * half);
-      }
-    }
-    ctx.fillStyle = '#f7e2c0';
-    for (const { tx, ty, mask } of tiles.values()) {
-      const sx = (tx + .5) * TILE - ox, sy = (ty + .5) * TILE - oy;
-      if (mask === 3) ctx.fillRect(sx - 4, sy - 4, 8, 8);
-      else if (mask === 1) ctx.fillRect(sx - 7, sy, 14, 1);
-      else ctx.fillRect(sx, sy - 7, 1, 14);
+    if (plaza) drawPlaza(ctx, plaza, ox, oy, vw, vh);
+    for (const tile of tiles.values()) {
+      const sx = tile.tx * TILE - ox, sy = tile.ty * TILE - oy;
+      if (sx < -TILE || sy < -TILE || sx > vw || sy > vh) continue;
+      const art = estatePathStamp(tile);
+      if (art) ctx.drawImage(art, sx, sy, TILE + .25, TILE + .25);
     }
   }
 }

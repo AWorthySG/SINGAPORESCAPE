@@ -1,5 +1,6 @@
 // The residential courtyards share the town scenes' lighting, scale and anchor.
 import { scene } from './cityViews.js';
+import { estatePainting } from './estateAtlas.js';
 
 const ink = '#343044';
 const gold = '#ffcd58';
@@ -213,7 +214,7 @@ const walkway = scene(({ ctx, shape, line, rect, oval, gradient, spray }) => {
 
 export const ESTATE_VIEWS = {
   playground: { draw: playground },
-  busStop: { draw: busStop },
+  busStop: estatePainting('busStop', busStop),
   court: { draw: court },
-  walkway: { draw: walkway },
+  walkway: estatePainting('walkway', walkway),
 };

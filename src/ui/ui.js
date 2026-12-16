@@ -3,6 +3,7 @@ import { unwrapChristmasGift } from '../game/christmas.js';
 import { awakeningCue } from '../game/awakenings.js';
 import { awakeningTip, awakeningStatus, openAwakenings, paintAwakening } from './awakeningui.js';
 import { AWAKEN_LEVEL } from '../data/awakenings.js';
+import { showSkillCast, paintRoundHint } from './combatCues.js';
 import { tradeParadeLight } from '../game/parade.js';
 import { installJourneyNotices, openFirstJourney, showProgressionUnlock } from './journeyui.js';
 import { installBossFinder, bossTrackRows, bossTrackStatus, drawBossLairs } from './bossfinderui.js';
@@ -52,6 +53,7 @@ import { bagItemType } from './inventorytypes.js';
 import { CROP_BY_SEED } from '../data/trades.js';
 import { SKILLS, SKILL_BY_ID, SKILL_GROUPS } from '../data/skills.js';
 import { SKILL_GUIDES } from '../game/skillguide.js';
+import { agilityBonusHTML } from './agilityBonuses.js';
 import { openSkillGuide as openGuide, gatherPicksHTML, mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 import { openFishingTackle } from './fishingui.js';
 import { TACKLE, tackleForItem } from '../data/fishingWaters.js';
@@ -639,6 +641,7 @@ export class UI {
     installPressStates();   // pressed looks on iPhones (motion.js)
     // Gear changes come in bursts (every worn piece gains mastery on a kill), so redraw once a frame.
     this.bus.on('equipment', () => {
+      paintRoundHint(this.game, this.el.bossBar?.querySelector?.('.round-hint'));
       this._soon('equipment', () => this.renderEquipment());
       this._soon('combat', () => this.renderCombatPanel());
       this._refreshShownClassPassives();
@@ -646,6 +649,8 @@ export class UI {
     });
     // A bow spends an arrow every shot: only the ammo slot's count is redrawn.
     this.bus.on('ammo', () => this._soon('ammo', () => this._ammoCount()));
+    this.bus.on('skillcast', ab => showSkillCast(this, ab));
+    paintRoundHint(this.game, this.el.bossBar?.querySelector?.('.round-hint'));
     // Busy events (every hit gives XP, adrenaline, rhythm) only mark a panel to
     // redraw; _soon redraws it once on the next frame (the Skills list at most
     // ~3 times a second), instead of rebuilding it for every single hit.
@@ -4009,6 +4014,7 @@ export class UI {
           changedLevel = true;
           row.level = level;
           setText(row.levelText, level);
+          if (row.agility) row.agility.innerHTML = agilityBonusHTML(g);
           if (row.ranks) setText(row.ranks, `${Math.min(10, Math.floor(level / PERK_EVERY))}/10 perks${level >= 220 ? ' · ranked up' : ''}`);
           if (row.life) setText(row.life, `Combat: ${lifePerkText(row.id, level)}`);
           if (row.slayer) {
@@ -4160,6 +4166,7 @@ export class UI {
         const cell = document.createElement(hasGuide ? 'button' : 'div');
         cell.className = 'skill-cell';
         cell.dataset.search = `${sk.name} ${sk.desc || ''}`;
+        if (sk.id === 'agility') cell.dataset.search += ' obstacle XP movement speed attack speed casting speed dance dodge';
         cell.dataset.group = grp.id;
         cell.dataset.skill = sk.id;
         // A card: the painted icon in a tile, the name and a level pill, the
@@ -4171,15 +4178,17 @@ export class UI {
           (SKILL_HOURS[sk.id] ? '<span class="skill-perks golden"></span>' : '');
         cell.innerHTML =
           `<span class="skill-icon">${skillIconSVG(sk.id, 44)}</span>` +
-          `<span class="skill-text"><b class="skill-name">${sk.name}</b><span class="skill-desc">${sk.desc || ''}</span>` +
+          `<span class="skill-text"><b class="skill-name">${sk.name}</b><span class="skill-desc">${sk.id === 'agility' ? 'Bonuses at your current level' : sk.desc || ''}</span>` +
           (tags ? `<span class="skill-tags">${tags}</span>` : '') +
           '<span class="skill-pace"></span><span class="skill-xp" aria-hidden="true"><span class="xp-bar"></span></span></span>' +
-          '<span class="skill-lvl"><span class="skill-level-label">Lvl</span><span class="cur"></span></span>';
+          '<span class="skill-lvl"><span class="skill-level-label">Lvl</span><span class="cur"></span></span>' +
+          (sk.id === 'agility' ? '<span class="agility-bonuses"></span>' : '');
         const q = (selector) => cell.querySelector(selector);
         rows.push({
           id: sk.id, cell, xp: null, level: null, lit: null,
           levelText: q('.cur'), bar: q('.xp-bar'), pace: q('.skill-pace'), ranks: q('.perk-ranks'),
           life: q('.life-perk'), slayer: q('.slayer-perk'), golden: q('.golden'),
+          agility: sk.id === 'agility' ? q('.agility-bonuses') : null,
         });
         this._tip(cell, () => {
           const skills = this.game.skills;
@@ -4187,7 +4196,8 @@ export class UI {
           const toNext = skillXpToNext(skills, sk.id);
           // The card cuts the description to one line, so the tip has it whole.
           return `<b>${sk.name}</b> &mdash; level ${lvl}${sk.desc ? `<br><span class="item-tip-examine">${sk.desc}</span>` : ''}<br>XP: ${formatNumber(Math.floor(xp))}<br>` +
-            (toNext > 0 ? `Next level: ${formatNumber(toNext)} xp` : 'Maxed!') + this._lifePerkTip(sk.id, lvl) + this._slayerTip(sk.id, lvl);
+            (toNext > 0 ? `Next level: ${formatNumber(toNext)} xp` : 'Maxed!') + this._lifePerkTip(sk.id, lvl) + this._slayerTip(sk.id, lvl)
+            + (sk.id === 'agility' ? agilityBonusHTML(this.game, true) : '');
         });
         // Every skill opens a guide: what you can gather, make or unlock, and where.
         if (hasGuide) {
@@ -4777,6 +4787,7 @@ export class UI {
         <button type="button" class="cb-nav cb-auto-options">Auto Battle settings</button>
       </section>
     </details>
+    <div class="round-hint" hidden></div>
     <button type="button" class="cb-awakening aw-link">Class awakening</button>
     <section class="cb-active-skills combat-card" hidden aria-label="Active skills for your equipped weapon"></section>
     <dl class="cb-metrics combat-card">
@@ -5026,6 +5037,7 @@ export class UI {
     this._combatStale = false;
     const g = this.game, panel = this.el.combat, p = g.player;
     paintAwakening(this, awakeningCue(g));
+    paintRoundHint(g, panel.querySelector('.round-hint'));
     const mode = g.combatMode(), cls = CLASS_BY_ID[g.jobClass];
     const weapon = g.equipment.get('weapon');
     const style = { ranged: 'Ranged', magic: 'Magic', dance: 'Dance', melee: 'Melee' }[mode];

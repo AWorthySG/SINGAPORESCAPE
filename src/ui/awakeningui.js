@@ -4,6 +4,7 @@ import { CLASSES, CLASS_BY_ID } from '../data/classes.js';
 import { CLASS_TECHNIQUE_SHORTCUT, shortcutLabel } from '../data/keyboard.js';
 import { AWAKENINGS, AWAKEN_LEVEL, COMBO_TICKS, FINISHER_TICKS, ULTIMATE_FACTOR } from '../data/awakenings.js';
 import { awakeningBlock, awakeningCue, chooseAwakening, selectedPath } from '../game/awakenings.js';
+import { signatureCondition, signatureRewards } from '../game/awakeningSignatures.js';
 import { drawAwakening } from '../render/awakeningFx.js';
 import { abilityIconHTML } from '../render/icons.js';
 import { motionOK } from '../render/juice.js';
@@ -20,9 +21,8 @@ export function awakeningTip(game, ab) {
   if (!path || path.skills[ab.key]?.id !== ab.id) return '';
   const { opener, closer, skills, finisher } = path;
   if (ab.key === 'B') return `<br><b>${finisher}</b> · Use while active for ${path.enhancedEffect} for ${seconds(FINISHER_TICKS)}s.`;
-  if (![opener, closer, CLASS_TECHNIQUE_SHORTCUT].includes(ab.key)) return '';
-  const start = ab.key === CLASS_TECHNIQUE_SHORTCUT ? ab : skills[opener];
-  return `<br><b>${finisher}</b> · ${escape(start.name)} → ${escape(skills[closer].name)} within ${seconds(COMBO_TICKS)}s<br>${path.effect} for ${seconds(FINISHER_TICKS)}s`;
+  if (![opener, closer].includes(ab.key)) return '';
+  return `<br><b>${finisher}</b> · ${escape(skills[opener].name)} → ${escape(skills[closer].name)} within ${seconds(COMBO_TICKS)}s<br>${path.effect} for ${seconds(FINISHER_TICKS)}s<br><b>${signatureCondition(path)}</b> · ${escape(signatureRewards(path))}`;
 }
 
 export function awakeningStatus(game) {
@@ -31,14 +31,16 @@ export function awakeningStatus(game) {
   const action = cue.stage === 'primed' ? `Use ${path.skills[cue.key].name}`
     : cue.key ? `Amplify with ${path.skills.B.name}`
     : path.finisher + (cue.stage === 'enhanced' ? ' ✦' : '');
-  return `${action} · ${seconds(cue.ticks)}s`;
+  const s = game.awakeningSignature;
+  const condition = s && (s.spent ? (s.ward ? 'Ward ready' : '✓ ' + path.name) : signatureCondition(path));
+  return [action, condition, seconds(cue.ticks) + 's'].filter(Boolean).join(' · ');
 }
 
 export function paintAwakening(ui, cue) {
   const game = ui.game, path = selectedPath(game), btn = ui._awakenButton;
   if (!btn) return;
   const level = game.skills.combatLevel();
-  const sig = [game.jobClass, path?.path, cue?.stage, cue?.key, cue?.ticks, level >= AWAKEN_LEVEL].join('/');
+  const sig = [game.jobClass, path?.path, cue?.stage, cue?.key, cue?.ticks, game.awakeningSignature?.spent, game.awakeningSignature?.ward, level >= AWAKEN_LEVEL].join('/');
   if (btn._awStatus === sig) return;
   btn._awStatus = sig;
   const picture = path || AWAKENINGS[game.jobClass]?.[0];
@@ -80,7 +82,7 @@ function preview(game, button, path) {
 }
 
 function card(game, path, current) {
-  const { name, colour, art, role, path: i, skills, opener, closer } = path;
+  const { name, colour, art, path: i, skills, opener, closer } = path;
   const active = current?.path === i;
   return `<article class="aw-card${active ? ' aw-chosen' : ''}" style="--accent:${colour}">
     <button type="button" class="aw-art" data-preview="${i}" aria-label="Preview ${path.finisher}">
@@ -89,15 +91,15 @@ function card(game, path, current) {
       <span>▶ Preview</span>
     </button>
     <div class="aw-copy">
-      <small>${role}${active ? ' · Selected' : ''}</small>
-      <h3>${name}</h3><div class="aw-talent">${path.talent}</div>
+      <h3>${name}</h3><div class="aw-talent">Passive · ${path.talent}</div>
       <div class="aw-pair">${skill(game, skills[opener])} <span aria-hidden="true">→</span> ${skill(game, skills[closer])}</div>
       <b>${path.finisher} · ${seconds(FINISHER_TICKS)}s</b>
       <div>${path.effect}</div>
+      <div class="aw-signature"><small>Once per finisher</small><b>${signatureCondition(path)}</b>${escape(signatureRewards(path))}</div>
       <details><summary>With ${escape(skills.B.name)}</summary>${path.enhancedEffect}</details>
     </div>
     ${current ? `<small class="aw-record" data-record="${i}"></small>` : ''}
-    <button type="button" class="aw-pick" data-pick="${i}" aria-pressed="${active}" aria-label="${active ? 'Selected' : 'Choose'} ${name}">${active ? '✓ Selected' : `Choose ${role}`}</button>
+    <button type="button" class="aw-pick" data-pick="${i}" aria-pressed="${active}" aria-label="${active ? 'Selected' : 'Choose'} ${name}">${active ? '✓ Selected' : `Choose ${name}`}</button>
   </article>`;
 }
 
@@ -116,7 +118,7 @@ export function openAwakenings(ui, cls = ui.game.jobClass, back = null) {
         <p>Each path gives a passive bonus. Use the two skills in order within ${seconds(COMBO_TICKS)} seconds to trigger its finisher. The glowing skill is next.</p>
         <div class="aw-list">${paths.map(p => card(game, p, current)).join('')}</div>
         <div class="aw-extra">
-          <div>${skill(game, skills[CLASS_TECHNIQUE_SHORTCUT])} can replace the first skill in any combo.</div>
+          <div>${skill(game, skills[CLASS_TECHNIQUE_SHORTCUT])} is your class technique. Use it where shown in the sequence. Meet the condition during a finisher to earn both signature effects once.</div>
           <div>${skill(game, skills.B)} · At level ${skills.B.unlock}, use your ultimate during a finisher to boost both bonuses by ${(ULTIMATE_FACTOR-1)*100}% and refresh them for ${seconds(FINISHER_TICKS)} seconds, once per combo.</div>
         </div>
       </section>`;

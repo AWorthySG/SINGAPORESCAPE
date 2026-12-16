@@ -1,9 +1,10 @@
 import { TILE } from '../config.js';
 import { TERRAIN as T } from '../data/world.js';
 import { levelAt, rampAt, RAMP, RELIEF_STEP } from '../game/relief.js';
-import { paintMeadowDetails } from './island-meadow.js';
+import { paintMeadowDetails, paintMeadowVerge } from './island-meadow.js';
+import { meadowStrength } from './meadow-paint.js';
 import { paintGateGround } from './gate-ground.js';
-import { districtFade, hasTransitDivider, isTransitRoad, TRANSIT_DIVIDER } from './district-ground.js';
+import { districtFade, hasTransitDivider, isLaidPath, isTransitRoad, TRANSIT_DIVIDER } from './district-ground.js';
 import { regionalGroundProfile, TRANSIT_ASPHALT } from './region-ground.js';
 
 export const GROUND_CHUNK = 16;
@@ -16,6 +17,7 @@ const TOP = {
   [T.WOOD]: 0xbf8859,
 };
 const STANDARD_SEAMS = { vertical: .035, horizontal: .032, tone: -.07, split: .56 };
+const STREET_SEAMS = { vertical: .052, horizontal: .066, tone: -.14, split: .5 };
 const PAVING_SEAMS = {
   clay: { vertical: .028, horizontal: .045, tone: -.09, split: .46, stagger: true },
   quay: { vertical: .024, horizontal: .027, tone: -.056, split: .5 },
@@ -89,11 +91,14 @@ function fieldNoise(x, z, span, seed) {
 /** Grass, sand and exposed rock meet in the same world-space colour sample.
  *  Matching corner colours let open ground blend across tile and chunk edges. */
 function naturalCorner(x, z, neighbours) {
-  let r = 0, g = 0, b = 0, count = 0, grass = 0, rock = 0, sand = 0, water = 0;
+  let r = 0, g = 0, b = 0, count = 0, grass = 0, lawn = 0, rock = 0, sand = 0, water = 0;
   for (const tile of neighbours) {
     if (!tile.natural) { if (tile.water) water++; continue; }
     r += tile.base[0]; g += tile.base[1]; b += tile.base[2]; count++;
-    if (grassy(tile.terrain)) grass++;
+    if (grassy(tile.terrain)) {
+      grass++;
+      if (tile.terrain === T.GRASS) lawn += meadowStrength(tile.profile?.grass, false);
+    }
     else if (tile.terrain === T.STONE) rock++;
     else if (tile.terrain === T.SAND) sand++;
   }
@@ -103,7 +108,7 @@ function naturalCorner(x, z, neighbours) {
   const swathe = fieldNoise(x * .74 + z * .24, z * 1.24 - x * .24, 11, 51);
   const grain = fieldNoise(x, z, 3.5, 79);
   const field = .68 * swathe + .32 * grain;
-  const growth = grass / count;
+  const growth = grass / count, warmth = lawn / count;
   // Warm pools of light and jade undergrowth use the district palette as
   // their midtone. Keep the stone and sand independent of the canopy.
   const sun = (field - .5) * lerp(.2, .42, growth);
@@ -111,9 +116,9 @@ function naturalCorner(x, z, neighbours) {
   // Damp sand cools and darkens at the tide line, sharing the same corner
   // sample on both sides of a chunk boundary.
   const wet = water * sand / count / 3;
-  let rgb = [clamp01(r / count + sun + shade - growth * .044 - wet * .15),
+  let rgb = [clamp01(r / count + sun + shade - growth * .044 + warmth * .032 - wet * .15),
     clamp01(g / count + sun * .74 + growth * .019 - wet * .082),
-    clamp01(b / count + sun * lerp(1, .20, growth) - shade - growth * .038 - wet * .028)];
+    clamp01(b / count + sun * lerp(1, .20, growth) - shade - growth * .038 - warmth * .075 - wet * .028)];
   if (rock) {
     const drift = fieldNoise(x * .76 + z * .38, z * 1.25, 6, 91);
     const frost = clamp01((drift - .37) / .39);
@@ -234,16 +239,18 @@ function paintTop(out, world, x, z, tile, natural, water, north, east, south, we
   const paved = terrain === T.STONE || terrain === T.WOOD;
   const asphalt = isTransitRoad(zone, terrain, z);
   const path = terrain === T.PATH && !asphalt ? [north, east, south, west] : null;
+  const street = path && isLaidPath(zone, profile);
   const light = Math.max(0, floor) * .0007;
   const shades = natural ? natural.map(({ rgb }) => light ? tint(rgb, light) : rgb) : [0, 1, 2, 3].map((i) => {
     const corner = hash(x + (i === 1 || i === 2 ? 1 : 0), z + (i >= 2 ? 1 : 0), 23);
-    const variation = profile?.paving === 'gate' ? .027 : paved ? .056 : path ? .018 : .033;
-    const surface = tint(base, (random - .5) * variation + (corner - .5) * .027 + light);
+    const variation = profile?.paving === 'gate' ? .027 : street ? .098 : paved ? .056 : path ? .018 : .033;
+    const sun = street ? (i < 2 ? .045 : -.015) : 0;
+    const surface = tint(base, (random - .5) * variation + (corner - .5) * .027 + light + sun);
     if (!path) return surface;
     // Dust picks up a little of the verge colour at the roadside corners.
     const before = path[(i + 3) % 4], after = path[i];
     const verge = after.natural ? after : before.natural ? before : null;
-    return verge ? blend(surface, verge.base, .20) : surface;
+    return verge ? blend(surface, verge.base, street ? .06 : .20) : surface;
   });
   rect(out, x, z, heights, 0, 0, 1, 1, shades, 0, random > .5);
 
@@ -253,16 +260,35 @@ function paintTop(out, world, x, z, tile, natural, water, north, east, south, we
       if (ramp === RAMP.E || ramp === RAMP.W) solidRect(out, x, z, heights, a, 0, a + .038, 1, seam);
       else solidRect(out, x, z, heights, 0, a, 1, a + .038, seam);
     }
-  } else if (terrain === T.STONE && !natural) {
-    const seams = PAVING_SEAMS[profile?.paving] || STANDARD_SEAMS;
-    const joint = tint(base, seams.tone * .94), lip = tint(base, -seams.tone * .22);
-    // Let the existing seam quads grade into the lit stone so the blocks
-    // look bevelled instead of having an even grid drawn over them.
+  } else if (street || terrain === T.STONE && !natural) {
+    const seams = street ? STREET_SEAMS : PAVING_SEAMS[profile?.paving] || STANDARD_SEAMS;
+    const gate = profile?.paving === 'gate';
+    const joint = tint(base, seams.tone * (gate ? .94 : 1.55));
+    const lip = tint(base, -seams.tone * (gate ? .22 : 1.12));
+    // Two graded joints give each slab a bevel. The downhill face of a
+    // street has a darker edge where it steps down to the grass.
     rect(out, x, z, heights, 0, 0, seams.vertical, 1, [joint, lip, lip, joint], .24);
     rect(out, x, z, heights, 0, 0, 1, seams.horizontal, [joint, joint, lip, lip], .24);
-    if (random < .32) {
+    if (street && south.natural) rect(out, x, z, heights, 0, .91, 1, 1, [base, base, joint, joint], .24);
+    if (!street && random < .32) {
       const split = seams.stagger && z % 2 ? 1 - seams.split : seams.split;
       rect(out, x, z, heights, split, .06, split + .025, .99, [joint, lip, lip, joint], .24);
+    }
+    if (!gate && hash(x, z, 47) < .36) {
+      const px = (x + .12 + .66 * random) * TILE, pz = z * TILE + .6;
+      vertex(out, px, pz, floor + .28, joint);
+      vertex(out, px + 4, pz, floor + .28, joint);
+      vertex(out, px + 2.6, pz + 3, floor + .28, shades[2]);
+    }
+  } else if (asphalt) {
+    // A few flecks of exposed aggregate, away from the lane markings.
+    for (let k = 0; k < 3; k++) {
+      const px = x * TILE + 2 + 25 * hash(x, z, 80 + k);
+      const pz = z * TILE + 4 + 22 * hash(x, z, 86 + k);
+      const fleck = tint(base, k ? -.092 : .132);
+      vertex(out, px, pz, floor + .24, fleck);
+      vertex(out, px + 3, pz, floor + .24, base);
+      vertex(out, px + 1, pz + 1.5, floor + .24, fleck);
     }
   } else if (terrain === T.WOOD) {
     const joint = tint(base, -.145), bevel = tint(base, .066);
@@ -272,6 +298,13 @@ function paintTop(out, world, x, z, tile, natural, water, north, east, south, we
   } else if (grassy(terrain)) {
     const field = (natural[0].field + natural[1].field + natural[2].field + natural[3].field) / 4;
     const theme = profile?.grass || (terrain === T.DARKGRASS ? 'woodland' : 'meadow');
+    const neighbours = [north, east, south, west];
+    for (let i = 0; i < 4; i++) {
+      const n = neighbours[i];
+      if (n.floor === floor && !n.ramp && (n.terrain === T.PATH || (n.terrain === T.STONE && !n.natural))) {
+        paintMeadowVerge(out, x, z, floor, shades, i, theme);
+      }
+    }
     paintMeadowDetails(out, x, z, floor, shades[Math.floor(random * 4)], theme, field);
   } else if (path && random > .74) {
     paintTrailWear(out, x, z, floor, shades, profile, north, east, south, west, random);
@@ -340,7 +373,7 @@ function cliff(out, p, q, a, b, typeA, typeB, side, lipA, lipB) {
 
 /** Static world-pixel x, z, lift and RGB vertices. Bake adjacent heights with
  * each chunk to close cliffs and ramps along chunk borders without seams. */
-export function buildGroundChunk(world, cx, cy) {
+export function buildGroundChunk(world, cx, cy, grassQuads = null) {
   const x0 = Math.max(0, cx * GROUND_CHUNK), z0 = Math.max(0, cy * GROUND_CHUNK);
   const x1 = Math.min(world.width, (cx + 1) * GROUND_CHUNK), z1 = Math.min(world.height, (cy + 1) * GROUND_CHUNK);
   const out = [];
@@ -377,6 +410,12 @@ export function buildGroundChunk(world, cx, cy) {
       const i = x - x0, j = z - z0;
       const naturalCorners = tile.natural ? [natural[j][i], natural[j][i + 1], natural[j + 1][i + 1], natural[j + 1][i]] : null;
       const waterCorners = tile.water ? [water[j][i], water[j][i + 1], water[j + 1][i + 1], water[j + 1][i]] : null;
+      // Only the two triangles of the grass surface take the repeating
+      // meadow glaze. Leave raised leaves, cliff faces and paving clean.
+      if (grassQuads && grassy(tile.terrain) && !tile.ramp) {
+        const amount = meadowStrength(tile.profile?.grass, tile.terrain === T.DARKGRASS);
+        if (amount) grassQuads.push(out.length / 6, amount);
+      }
       paintTop(out, world, x, z, tile, naturalCorners, waterCorners, north, east, south, west);
       const [a, b, c, d] = tile.heights;
       const left = x * TILE, right = left + TILE, top = z * TILE, bottom = top + TILE;

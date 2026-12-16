@@ -2,7 +2,6 @@ import { showResumeNotice } from './ui/journeyui.js';
 import { Game } from './game/game.js';
 import { captureWorldListeners, restoreWorld, reopenView } from './ui/returnWorld.js';
 import { warmIsland, launchIsland } from './data/launchIsland.js';
-import { lookOnlyAt } from './game/wildtrees.js';
 import { UI } from './ui/ui.js';
 import { Renderer } from './render/renderer.js';
 import { installTouchTargeting } from './ui/targetTouch.js';
@@ -192,7 +191,6 @@ game.ui = ui;
 ui.readWayfindingAt = (x, y, faceOnly = false) => {
   const sign = renderer.wayfindingAt(x, y, faceOnly);
   if (sign) { ui.openWayfinding(sign); return true; }
-  if (!faceOnly) return game.examineObject(lookOnlyAt(game, x, y));   // a tapped palm or old woodland says what it is
   return false;
 };
 game.input = input;

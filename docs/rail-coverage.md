@@ -8,6 +8,10 @@ Each illustration picks out a recognisable sight, activity or historic detail fr
 
 Open **Codex → Places** and select a station to see the illustration. Choose **Enlarge** on the picture for a closer view of the architecture, gardens and people. The Places list reveals a miniature after the first visit. The map, miniature and larger picture draw from the same [original artwork](../src/render/rail/landmarks.js).
 
+The station building has its own illustration on the street, in the travel directory and under **Station architecture** in Places. Each drawing represents one approach or a view of the platform. It condenses the architecture to game scale. Some roof profiles, finishes and colours are estimates. Places labels all 49 future stops as artist’s concepts.
+
+The reference notes cover [North–South and East–West](mrt-trunk-entrances.md), [North East and Circle](mrt-circle-entrances.md), [Downtown and Thomson–East Coast](mrt-thomson-entrances.md) and [future services](mrt-future-entrances.md). The [art generator](../tools/art/mrt-entrances.mjs) renders the individual WebP pictures and measures both sign supports against each roof.
+
 The following notes group the illustrations by line. Each interchange appears once, under the service used for its main design.
 
 - [North–South and North East](rail-north.md)

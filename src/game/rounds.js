@@ -168,22 +168,26 @@ export function betterRoundsInPack(game) {
   return s;
 }
 
-/** One shot fired: maybe use up a round (perks that save arrows save rounds
- *  too), then reload or say the slot is empty. */
+/** The next shot is plain if the slot is empty or still holds arrows. */
+export function loadedRound(equipment) {
+  const a = equipment.ammo;
+  return a?.qty > 0 && isRound(a.id) ? a.id : null;
+}
+
+/** Return the round fired even if a perk saves it or spending the last
+ *  one loads a different stack before the shot reaches the target. */
 export function spendRound(game, weaponType) {
-  const a = game.equipment.ammo;
-  if (!a || !(a.qty > 0) || !isRound(a.id)) return;   // (arrows still loaded are not a gun's to fire)
-  if (Math.random() >= (ROUND_SPEND[weaponType] ?? 0.2)) return;
-  if (Math.random() < (game.perkMods?.('ranged').arrowSave || 0)) return;
-  game.equipment.setAmmo(a.id, a.qty - 1);
-  if (game.equipment.ammo) return;
-  if (!reloadRounds(game)) game._outOfAmmo?.('You are out of rounds: your guns fire plain shot until you load more.');
+  const id = loadedRound(game.equipment);
+  if (!id || Math.random() >= (ROUND_SPEND[weaponType] ?? 0.2)) return id;
+  if (Math.random() < (game.perkMods?.('ranged').arrowSave || 0)) return id;
+  game.equipment.setAmmo(id, game.equipment.ammo.qty - 1);
+  if (!game.equipment.ammo && !reloadRounds(game)) game._outOfAmmo?.('You are out of rounds: your guns fire plain shot until you load more.');
+  return id;
 }
 
 /** A special round's effect on a hit that landed (incendiary, frost or shock). */
-export function roundEffect(game, npc, dmg) {
-  const a = game.equipment.ammo;
-  const sp = a && a.qty > 0 && getItem(a.id).special;
+export function roundEffect(game, npc, dmg, roundId = loadedRound(game.equipment)) {
+  const sp = ITEMS[roundId]?.special;
   if (!sp || !(dmg > 0) || Math.random() >= SPECIAL_CHANCE) return;
   if (sp === 'frost') { game._slowFoe?.(npc, FROST_SLOW_TICKS); return; }
   const fire = sp === 'fire';

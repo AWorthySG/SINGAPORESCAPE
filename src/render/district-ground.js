@@ -15,6 +15,13 @@ export function isTransitRoad(zone, terrain, y) {
   return terrain === TERRAIN.PATH && zone?.name === TRANSIT_DISTRICT && y <= (zone.y0 ?? y) + 5;
 }
 
+// The two-tile links between stations and the urban promenades are laid
+// stone. Woodland tracks, coastal sand, ruins and rural trails keep their
+// regional materials in both terrain renderers.
+export function isLaidPath(zone, profile) {
+  return !zone || !!zone.mrt || profile?.path === 'clay' || profile?.path === 'garden';
+}
+
 export const TRANSIT_DIVIDER = { dx: 5, dy: TILE - 2, width: 22, height: 1.5, ink: 0xe0d5ac, opacity: 0.61 };
 
 /** A dash belongs to the north lane where the road continues straight. */

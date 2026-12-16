@@ -15,7 +15,8 @@ function glint({ shape }, x, y, r = 3) {
   shape(`M${x} ${y-r}l.8 ${r-.7}l${r} .7l${-r} .7l-.8 ${r-.7}l-.8 ${.7-r}l${-r} -.7l${r} -.7Z`, '#fffdcb', null);
 }
 
-function palm({ line, shape }, x, y, h) {
+function palm({ ctx, line, shape, spray }, x, y, h) {
+  if (ctx.worldGardens) return spray(x, y, Math.min(.93, h / 38), '#ff8a60');
   const k = y-h;
   line(`M${x} ${y}q-4 ${-h*.7} 0 -${h}`, ink, 4.5);
   line(`M${x-1} ${y}q-4 ${-h*.7} 0 -${h}`, '#dc894b', 2);
@@ -101,6 +102,7 @@ function view(label, street, paint) {
       windows(x+3, y+4, cols, rows);
     }
     function tree(x, y, r = 1) {
+      if (s.ctx.worldGardens) return spray(x, y, Math.min(.86, r * .75), x%2 ? gold : '#f67290');
       line(`M${x} ${y}v-20m0 14l7-10m-7 7-6-10`, ink, 3.7);
       line('M'+x+' '+(y-2)+'v-18', '#c68a56', 2);
       spray(x+3, y-15, r*.75);
@@ -127,10 +129,14 @@ export const places = {
   pasir_ris: view('Pasir Ris Park birdwatching tower', 'water', (s) => {
     const { shape, spray, rect, line, oval } = s;
     cloud(s, 7, 26);
-    for (const x of [11,25,36,74,87,105]) spray(x, 55-(x%7)*2,1.2);
-    for (const x of [15, 34, 76, 91, 108]) {
-      line('M'+x+' 46v13l-8 10m8-10l7 8m-7-8v10', '#694738', 3);
-      spray(x, 48, 1.15);
+    if (s.ctx.worldGardens) {
+      for (const x of [12,26,37,76,91,108]) spray(x, 68-x%5, .81, x%2 ? gold : '#fa849f');
+    } else {
+      for (const x of [11,25,36,74,87,105]) spray(x, 55-(x%7)*2,1.2);
+      for (const x of [15, 34, 76, 91, 108]) {
+        line('M'+x+' 46v13l-8 10m8-10l7 8m-7-8v10', '#694738', 3);
+        spray(x, 48, 1.15);
+      }
     }
     for (const x of [38, 48, 76, 85]) rect(x, 17, 4, 58, '#bd7950', ink);
     for (const y of [29, 47, 65]) {
@@ -143,7 +149,8 @@ export const places = {
     shape('M73 6L99 19H83Z','#23554a',null);
     line('M36 15H90M42 12H83M49 9H78','#264444',1.3);
     shape('M84 21H96V67H85Z','#37224878',null);
-    line('M40 33l32 13M47 50l29 14M14 64L25 51M103 65l9-10','#713d35',1.4);
+    line('M40 33l32 13M47 50l29 14','#713d35',1.4);
+    if (!s.ctx.worldGardens) line('M14 64L25 51M103 65l9-10','#713d35',1.4);
     passer(s,54,29,red,.81);
     line('M44 17L56 7M73 8L84 17M30 18H95', '#cee579', 2);
     shape('M8 84L34 65H68L44 85Z', '#cb885b');

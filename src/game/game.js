@@ -1,5 +1,6 @@
 import { awardFieldFind } from './fieldwork.js';
-import { advanceAwakening, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
+import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
+import { signatureDefence, signatureHit } from './awakeningSignatures.js';
 import { installFoodCounters } from './foodCounters.js';
 import { installReclaimSites } from './freeganism.js';
 import { fieldGearId } from '../data/fieldMaterials.js';
@@ -28,7 +29,8 @@ import { placeNewMinerals } from '../data/mineralSites.js';
 import { assignFishingWaters, placeNewFishingSites, placeSupplementalWaterSites } from '../data/fishspots.js';
 import { TACKLE, fishingCastRate, fishingPool, missingTackleReason, tackleReason } from '../data/fishingWaters.js';
 import { placeNewGroves } from '../data/woodcuttingGroves.js';
-import { growWildTrees, LOOK_ONLY } from './wildtrees.js';
+import { growWildTrees, restoreWoodland, woodlandAccess } from './wildtrees.js';
+import { installStreetTrees } from './streetTrees.js';
 import { installTownAnnexes, installTownDistricts, installTownMonuments } from './townDistricts.js';
 import { installHeritageTowns } from './heritageTowns.js';
 import { reduceMonsterDensity } from './monsterDensity.js';
@@ -612,6 +614,7 @@ export class Game extends GameFields {
     this.jobClass = null;            // permanent job class (one per weapon type), see classes.js
     this.awakening = null;
     this.awakeningChain = null;
+    this.awakeningSignature = null;
     this.pendingClassChoice = false; // an older save that hasn't picked a class yet
     this.potions = {};               // active potion id -> ms left (see trades.js POTIONS)
     this.meal = null;                // an endgame dish's short boost: { id, ms, fx } (see eatItem)
@@ -943,6 +946,11 @@ export class Game extends GameFields {
     if (isGeographic) installRailDistricts(this);
     installRegionalLevels(this);
     installIslandGathering(this);
+    if (wildTrees) {
+      const canChop = woodlandAccess(this.world);
+      installStreetTrees(this, canChop);
+      restoreWoodland(this.world, canChop);
+    }
     // A recording to publish, or what was replayed (null when every step searched).
     this.worldPlacements = finishPlacements(this.world);
   }
@@ -1529,12 +1537,18 @@ export class Game extends GameFields {
     const c = this.story.camera(this.cine.update(this, dt), dt);   // a story scene leans toward its speaker
     this.camera.follow(c.x, c.y, 0.22, { width: this.world.width, height: this.world.height }, dt);
 
-    for (const e of this.effects) {
+    // A landed shot adds a fresh impact here. Age only the original effects
+    // so the mark gets the remainder of the frame after contact, once.
+    for (let i = 0, count = this.effects.length; i < count; i++) {
+      const e = this.effects[i];
       // A close shot can be shorter than a single slow frame. Let the
       // renderer schedule it before pruning. Without a renderer it still
       // expires on the next update, just like the other transient effects.
       if (e.life <= adt && e.life === e.maxLife && e.kind === 'bullet' && e.fromCaster && !e._launched) e.life = 1;
       else e.life -= adt;
+      if (e.life <= 0 && e.kind === 'bullet' && e.landed) {
+        this._roundImpact(e.roundId, e.gun, e.ex, e.ey, e.targetOffsetY, -e.life);
+      }
     }
     keepLive(this.effects, MAX_EFFECTS, this._impacts.release);   // in place, and capped
     if (this.shakeT > 0) this.shakeT = Math.max(0, this.shakeT - dt);
@@ -2983,7 +2997,7 @@ export class Game extends GameFields {
     const raw = dmg;
     const c = this._critHit(dmg, mods.off.critCh); dmg = c.dmg;
     const strike = this._handStrike(npc);
-    fx(c.crit, strike);
+    fx(c.crit, strike, dmg > 0);
     this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || dmg >= offMax), strike });
     const ranged = this.combatMode() === 'ranged';
     if (dmg > 0) {
@@ -3172,6 +3186,10 @@ export class Game extends GameFields {
 
   _tickCombatResources() {
     let changed = false;
+    if (this.awakeningSignature && !(this.stackBuffs.awakening?.until > this.tickCount)) {
+      resetAwakening(this);
+      changed = true;
+    }
     if (this.awakeningChain?.until <= this.tickCount) {
       this.awakeningChain = null;
       changed = true;
@@ -3612,6 +3630,7 @@ export class Game extends GameFields {
     const coins = this.abilityCoinCost(ab);
     if (coins) this.inventory.remove('coins', coins);
     if (ab.lifeCost) this._payLife(ab.lifeCost);
+    if (!this.skipPresentation && !this.backgroundProgress) this.bus.emit('skillcast', ab);
   }
   /** Pay `share` of your life as it is now for a skill (you always keep 1). */
   _payLife(share) {
@@ -3974,6 +3993,8 @@ export class Game extends GameFields {
     const slip = dmg > 0 && !opts.aoe && bossTypeOf(npc.def)?.graze
       ? bossGrazeMult(npc.def, this.rawAttackInterval(this._castingSpell)) : 1;
     if (slip < 1) dmg = Math.max(1, Math.round(dmg * slip));
+    if (this.awakeningSignature && dmg > 0 && !opts.aoe)
+      dmg = signatureHit(this, npc, dmg, this._pendingCrit > 0);
     if (this._hand !== 'off' && !opts.aoe) landClassSkill(this, npc, dmg);
     // Brawler: each blow adds an Open Wound (more damage taken), up to 30 stacks.
     if (dmg > 0 && this.jobClass === 'brawler') {
@@ -4192,7 +4213,7 @@ export class Game extends GameFields {
   /** A sniper round goes straight through: every monster on the line from you
    *  through the target, up to RIFLE_PIERCE_TILES tiles past it, takes the same
    *  hit (rolling its own crit), with Ranged XP. */
-  _riflePierce(target, raw, style, shotDelay = 0) {
+  _riflePierce(target, raw, style, shotDelay = 0, roundId = null) {
     const p = this.player;
     const dx = target.x - p.x, dy = target.y - p.y, len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len;
@@ -4220,7 +4241,7 @@ export class Game extends GameFields {
     const from = target.renderCenter();
     const life = 160;
     this.effects.push({ type: 'projectile', kind: 'bullet', jobClass: this.jobClass, gun: 'rifle', x: from.x, y: from.y - 8,
-      attackSerial: p.attackSerial, shotDelay,
+      attackSerial: p.attackSerial, shotDelay, roundId, landed: false,
       ex: from.x + ux * RIFLE_PIERCE_TILES * TILE, ey: from.y - 8 + uy * RIFLE_PIERCE_TILES * TILE, color: '#fff2b0', life, maxLife: life, arc: 0 });
   }
 
@@ -4598,7 +4619,7 @@ export class Game extends GameFields {
       boost = this._skillDamageBoost(mods, baseMax, effMax, { hits: guaranteedShots, spread, hitScale: arrowDmg, offGap });
     }
     const fanAmmo = fan.length ? [] : null;
-    let firstFlight;
+    let firstFlight, firstHitRound;
     this._shotAmmo = arrowId;
     for (let i = 0; i < shots && npc.hp > 0; i++) {
       // A shortbow's spread of three costs one arrow, as a single shot did before
@@ -4611,19 +4632,23 @@ export class Game extends GameFields {
         fanAmmo?.push(ammo);
         this._spendArrow(npc);
       }
-      if (gun) Rounds.spendRound(this, wpn.weaponType);
+      const roundId = gun ? Rounds.spendRound(this, wpn.weaponType) : null;
       let dmg = activeStrikeDamage((mods.guaranteed ? rollGuaranteed(effMax) : rollHit(effMax)) + boost, mods);
       raw += dmg;
       const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
       const shotCrit = c.crit || (!fisherRod && !!fancy);
       const offset = shots > 1 ? i % (spread > 1 ? spread : shots) - ((spread > 1 ? spread : shots) - 1) / 2 : 0;
       const appearance = professionShot ? { ability: mods.ability?.id, landed: dmg > 0, target: npc, travel: toolShot?.travel }
+        : gun ? { roundId, landed: dmg > 0 }
         : shot === 'arrow' && i === 0 ? { landed: dmg > 0 } : null;
       const strike = this._handStrike(npc);
       const flight = this._projectile(npc, tint, shot, offset, shotCrit, appearance, strike);
       firstFlight ??= flight;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod, strike });   // each arrow of a spread shows its own number
-      if (gun) Rounds.roundEffect(this, npc, dmg);   // incendiary, frost or shock rounds
+      if (gun && dmg > 0) {
+        if (firstHitRound === undefined) firstHitRound = roundId; // null means plain shot
+        Rounds.roundEffect(this, npc, dmg, roundId);
+      }
       if (dmg > 0) {
         // Arrows and profession shots paint their own impact on arrival.
         if (!professionShot && shot !== 'arrow') this.spawnHitSparks(npc, '#cfe0a0', this.jobClass, strike);
@@ -4640,7 +4665,11 @@ export class Game extends GameFields {
     if (offWeapon && npc.hp > 0) {
       const oStr = offWeapon.noAmmo ? Rounds.gunShotStr(this.equipment, offWeapon) : arrowStr;
       const max = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, oStr, 'off', offWeapon.noAmmo ? 1 : arrowM).max * pr;
-      const r = this._offHandBlow(npc, max, mods, (crit, off) => this._projectile(npc, '#fff2b0', shot, 0.6, crit, null, off));
+      // Match the off-hand power above, including a reload between hands.
+      const roundId = gun ? Rounds.loadedRound(this.equipment) : null;
+      const r = this._offHandBlow(npc, max, mods, (crit, off, landed) =>
+        this._projectile(npc, '#fff2b0', shot, 0.6, crit, gun ? { roundId, landed } : null, off));
+      if (gun && r.dmg > 0 && firstHitRound === undefined) firstHitRound = roundId;
       total += r.dmg; offRaw = r.raw || 0;
     } else if (offWeapon && !this._instantSkill) {
       // A lethal opening shot leaves the other item in guard. There is
@@ -4648,6 +4677,12 @@ export class Game extends GameFields {
       this.player.swingAim.mainOnly = true;
     }
     this._hand = null;
+    // Instant skills already have their own class art. Mark the first
+    // landed round just once, even when the skill rolls several hits.
+    if (this._instantSkill && firstHitRound !== undefined && !this.skipPresentation && !this.backgroundProgress) {
+      const to = npc.renderCenter();
+      this._roundImpact(firstHitRound, wpn.weaponType, to.x, to.y - 8);
+    }
     // Shurikens ricochet off the target into one more foe nearby (60% of the hit,
     // both hands' throws together); chakrams bounce on into two more (45% each).
     const rc = RICOCHET[wpn.weaponType];
@@ -4673,7 +4708,7 @@ export class Game extends GameFields {
     // A Merchant's thrown coins scatter into the foes beside the target, as its allies' do.
     if (wpn.coins && raw > 0) Mercs.allyCleave(this, npc, raw, true);
     this._abilityAoe(npc, raw, 'ranged');
-    if (wpn.weaponType === 'rifle' && raw > 0) this._riflePierce(npc, raw, style, firstFlight);
+    if (wpn.weaponType === 'rifle' && raw > 0) this._riflePierce(npc, raw, style, firstFlight, firstHitRound);
     if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style, arrowId, firstFlight);
     this._resetCooldown(this.attackInterval());
     this._postAttack(npc);
@@ -5084,6 +5119,13 @@ export class Game extends GameFields {
     return type === 'casting_rod' ? 'rod_hook' : 'bolt';
   }
 
+  _roundImpact(roundId, gun, x, y, targetOffsetY = 0, elapsed = 0) {
+    const maxLife = 240;
+    if (this.skipPresentation || this.backgroundProgress || elapsed >= maxLife) return;
+    this.effects.push({ type: 'roundImpact', roundId, gun, x, y, targetOffsetY,
+      life: maxLife - elapsed, maxLife, instant: this._instantSkill, _showAt: 0 });
+  }
+
   _projectile(npc, color, kind = 'bolt', spread = 0, crit = false, extra = null, strike = null) {
     if (this._instantSkill) return 0;
     const { origin, travel, ...appearance } = extra || {};
@@ -5147,6 +5189,7 @@ export class Game extends GameFields {
    *  In the Endless Gate it grows with the wave (waves.dodgeXpMult). A gain of
    *  a point or more floats up beside "Dodged!" as "+N Agility". */
   _dodgeXp(npc, mult = 1) {
+    if (this.awakeningSignature) this.awakeningSignature.dodged = true;
     if (!npc?.def) return;
     const base = (o) => {
       const { max } = npcAttackVsPlayer(o.def, this.skills, this.equipment, this.player.style);
@@ -5226,6 +5269,7 @@ export class Game extends GameFields {
       }
     }
     dmg = p.soakWard(dmg);   // a Priest's Grace ward takes it first (so the number shows what got through)
+    if (this.awakeningSignature) dmg = signatureDefence(this, dmg);
     p.takeDamage(dmg);
     if (dmg > 0) this._knock(p, npc);
     this.addHitsplat(p, dmg, { crit: heavy && dmg > 0 });
@@ -8015,8 +8059,10 @@ export class Game extends GameFields {
       const v = ready('V');
       if (v) use(v);
     }
-    // Let the first automatic volley benefit from the clone too.
-    if (canStrike && this.jobClass === 'ninja' && !this.shadowCloneActive()) {
+    // Hold a closer until its opener lands. Emergency skills retain priority.
+    const path = selectedPath(this);
+    const hold = canStrike && awakeningCue(this, path)?.stage === 'start' && ready(path.opener) ? path.closer : null;
+    if (canStrike && this.jobClass === 'ninja' && hold !== 'X' && !this.shadowCloneActive()) {
       const clone = ready('X');
       if (clone?.buff?.mirror) use(clone);
     }
@@ -8026,6 +8072,7 @@ export class Game extends GameFields {
       const ab = ready(key);
       if (!ab) continue;
       const hurt = p.hp < maxHp * 0.5;
+      if (!hurt && hold === key) continue;
       if (dangerGuard(ab)) {
         if (hurt || incoming()) use(ab, true);
         continue;
@@ -8048,8 +8095,16 @@ export class Game extends GameFields {
     const order = playstyle?.autoPriority?.(this, tgt) || AUTO_SKILL_KEYS;
     for (const key of this.awakening ? awakeningOrder(this, order, ready) : order) {
       const ab = ready(key), b = ab?.buff;
-      // A defensive alternate with a strike rider still waits for danger.
-      if (!ab || dangerGuard(ab)) continue;
+      if (!ab) continue;
+      const cue = path && awakeningCue(this, path);
+      if (key === hold && cue?.stage === 'start') continue;
+      // A selected pair may explicitly call for a guard or a heal.
+      if (cue?.key === key && (cue.stage === 'primed' || cue.stage === 'start' && ready(path.closer))) {
+        use(ab);
+        if (!tgt.alive || !p.alive) break;
+        continue;
+      }
+      if (dangerGuard(ab)) continue;
       // A buff skill (any buff, attack or defence): up again as soon as it's
       // ready and the last one has run out (the owner's ask).
       if (ab.kind === 'buff') {
@@ -10469,21 +10524,17 @@ export class Game extends GameFields {
       this._interactObjs = w.objectsIn(at.x - 2, at.y - 2, at.x + 2, at.y + 2, this._interactObjs);
       this._interactBox = { x: at.x, y: at.y, objects: w.objects, length: w.objects.length, rev: w._objRev };
     }
-    let look = null;
     for (const o of this._interactObjs) {
       if (o.sign) consider('sign', o, o.x, o.y, 1);
-      // A palm or old woodland beside you that you can't use: Examine, when nothing else is in reach.
-      if (!o.def.verb && LOOK_ONLY.has(o.objId) && o.def.examine && chebyshev(at.x, at.y, o.x, o.y) <= 1) look ||= o;
       if (!o.def.verb || (o.depleted && (o.def.type === 'tree' || o.def.type === 'rock'))) continue;
       consider('obj', o, o.x, o.y, 2);
     }
-    return best || (look && { kind: 'look', ref: look });
+    return best;
   }
 
   _interactLabel(t) {
     if (!t) return null;
     if (t.kind === 'sign') return ['Read', 'Signpost'];
-    if (t.kind === 'look') return ['Examine', t.ref.def.name];
     if (t.kind === 'npc') {
       const n = t.ref;
       if (n.attackable) {
@@ -10656,16 +10707,7 @@ export class Game extends GameFields {
     this._pulseAction(t);
     if (t.kind === 'npc') this.defaultNpcAction(t.ref);
     else if (t.kind === 'sign') this.ui?.openWayfinding?.(t.ref);
-    else if (t.kind === 'look') this.examineObject(t.ref);
     else this.defaultObjectAction(t.ref);
-  }
-
-  /** Say what a piece of scenery is (a palm, old woodland): the Interact
-   *  button beside one, or a tap on it (main.js). */
-  examineObject(o) {
-    if (!o?.def?.examine) return false;
-    this.msg(o.def.examine, 'system');
-    return true;
   }
 
   // Reuse only the stationary HUD preview. An actual press always picks from
@@ -10696,7 +10738,7 @@ export class Game extends GameFields {
     if (reusable && this._samePrompt(index, range)) return;
     const t = this._findInteract(range);
     this.interactTarget = t;
-    this.hover = t?.kind === 'npc' ? { npc: t.ref } : t?.kind === 'obj' || t?.kind === 'sign' || t?.kind === 'look' ? { obj: t.ref } : null;
+    this.hover = t?.kind === 'npc' ? { npc: t.ref } : t?.kind === 'obj' || t?.kind === 'sign' ? { obj: t.ref } : null;
     const label = this._interactLabel(t);
     if (reusable && range <= NEAR_RADIUS && this._interactBox) {
       const def = t?.ref?.def;

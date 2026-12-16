@@ -118,6 +118,7 @@ function foliage(b, x, y, size, flowers = false) {
 }
 
 function palm(b, x, y, size, flip = false) {
+  if (b.ctx.worldGardens) return foliage(b, x, y, size * .82, true);
   b.at(x, y, size, () => {
     b.shape(b.shade(-51, 51, '#724332', '#edac65', '#986146'),
       [-5,0, [6,-24,-7,-51], -2,-53, [11,-29,4,-1], [0,1,-5,0]]);
@@ -255,6 +256,7 @@ function siloso(b) {
 }
 
 function casuarina(b, x, size) {
+  if (b.ctx.worldGardens) return foliage(b, x, -17, size * .9, true);
   b.at(x,-17,size, () => {
     b.beam([0,0,-2,-30,1,-63], '#885439',4);
     for (const s of [-1,1]) b.at(0,0,1, () => {
@@ -362,9 +364,7 @@ function kusu(b) {
   foliage(b,53,-12,.55);
 }
 
-function tekong(b) {
-  lagoon(b,'#3e5463');
-  for (const [x,y,s] of [[-49,-13,.95],[-33,-16,1.4],[-11,-22,.82],[10,-23,.83],[44,-21,1.09]]) granite(b,x,y,s);
+function mangrove(b) {
   // Arching red mangrove roots and a fringe of young trees in planting collars.
   b.beam([-26,-27,-16,-44,-24,-62], '#804635',8);
   b.beam([-16,-42,1,-60,11,-63], '#995337',5);
@@ -377,12 +377,26 @@ function tekong(b) {
   foliage(b,5,-51,1.35);
   foliage(b,-14,-56,1.56);
   foliage(b,-9,-42,.95);
+}
+
+function tekong(b) {
+  lagoon(b,'#3e5463');
+  for (const [x,y,s] of [[-49,-13,.95],[-33,-16,1.4],[-11,-22,.82],[10,-23,.83],[44,-21,1.09]]) granite(b,x,y,s);
+  if (b.ctx.worldGardens) {
+    // A low rocky bank planted with flowering salt-tolerant ground cover.
+    for (const [x,y,s] of [[-39,-23,.76],[-7,-23,1.03],[-25,-19,.87],[-12,-13,.63]]) foliage(b,x,y,s,true);
+    granite(b,-30,-14,.92);
+    b.line('#ffe5ab',1.4,[-16,-9,-4,-9,1,-11,9,-11]);
+  } else {
+    mangrove(b);
+  }
   for (const [x,y,s] of [[36,-19,.9],[49,-12,.74],[20,-9,1.06]]) {
     b.at(x,y,s, () => {
       b.shape('#b7804b',[-8,-11,8,-11,6,0,[0,4,-6,0]],WOOD);
       b.line('#f8c97a',2,[-5,-8,-4,-2]);
       b.oval(0,-11,8,3.7,'#594548',WOOD);
       b.line('#f2c479',1.5,[-8,-11,[0,-5,8,-11]]);
+      if (b.ctx.worldGardens) return foliage(b,0,-11,.65,true);
       b.line(TEAL,2.3,[0,-11,-2,-33]);
       b.oval(-6,-26,6,3.4,'#89bc39',TEAL,.7);
       b.oval(3,-32,7,3.5,'#bacc38',TEAL,-.9);

@@ -46,6 +46,7 @@ function landmark(label, street, paint) {
       line(`M${x+h} ${y-h}h${w-h*2}M${x+3} ${y-1.6}h${w-6}`, '#ffd394', 1.3);
     };
     const tree = (x, y, s = 1) => {
+      if (ctx.worldGardens) return spray(x, y, Math.min(.9, s * .75), x%2 ? gold : '#fa7884');
       oval(x+3,y,s*10,s*2,'#1c273950');
       line(`M${x} ${y}l-${s*1.7} -${21*s}`, ink, s*5);
       line(`M${x-1} ${y}l-${s*1.7} -${21*s}`, '#c77a4a', s*2);

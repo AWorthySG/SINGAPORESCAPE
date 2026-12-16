@@ -1,9 +1,12 @@
-// Trees across the whole Singapore map (game/wildtrees.js): the old woodland
-// look-alikes that couldn't be chopped are real trees now (or plainly scenery
-// that says so), and wild trees grow in clumps on open ground everywhere.
+// The seeded wild planting pass keeps its clearance rules. Once placement
+// finishes, every visible woodland marker or palm must be a working tree.
 import './seed.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { resolveWoodcut } from '../src/game/skilling.js';
+import { worldArtMax } from '../src/render/sprites.js';
+import { districtGardens } from '../src/render/districtscenery.js';
+import { parkLane } from '../src/render/rail/streetscape.js';
 import { Game } from '../src/game/game.js';
 import { TERRAIN } from '../src/data/world.js';
 import { gatheringFits } from '../src/data/gatheringLayout.js';
@@ -19,7 +22,9 @@ const boot = (opts = {}) => {
 // Built once and shared: each Singapore world takes a second or two to make.
 const game = boot(), bare = boot({ wildTrees: false });
 const wild = game.world.objects.filter((o) => o.wild);
-const planted = wild.filter((o) => o.wasWalkable);
+const seeded = wild.filter((o) => !o.woodland && !o.streetTree);
+const planted = seeded.filter((o) => o.wasWalkable);
+const markers = new Set(['forest_tree', 'palm', 'leaning_palm']);
 const key = (o) => `${o.objId}@${o.x},${o.y}`;
 
 test('wild trees grow across the whole map, in most 50 x 50 stretches of open ground', () => {
@@ -47,7 +52,7 @@ test('wild trees grow across the whole map, in most 50 x 50 stretches of open gr
 
 test('wild trees stand on grass, clear of water, roads, plazas, towns and buildings, and suit their region', () => {
   const W = game.world;
-  for (const o of wild) {
+  for (const o of seeded) {
     const label = `${key(o)} in ${W.zoneAt(o.x, o.y)?.name || 'Singapore'}`;
     const zone = W.zoneAt(o.x, o.y);
     assert.equal(o.def.type, 'tree', label);
@@ -82,7 +87,7 @@ test('the trees preserve stations, ferries, residents and established worksite l
   // For seeded nodes, check the original work bookmark when spacing nudges them.
   const bookmark = (o) => key({ objId: o.objId, ...(o.gatheringOrigin || o) });
   const now = new Set(game.world.objects.flatMap((o) => [key(o), bookmark(o)]));
-  const gone = bare.world.objects.filter((o) => o.objId !== 'forest_tree' && !now.has(key(o)) && !now.has(bookmark(o))).map(key);
+  const gone = bare.world.objects.filter((o) => !markers.has(o.objId) && !now.has(key(o)) && !now.has(bookmark(o))).map(key);
   assert.deepEqual(gone, []);
   assert.deepEqual(game.npcs.map((n) => `${n.npcId}@${n.x},${n.y}`), bare.npcs.map((n) => `${n.npcId}@${n.x},${n.y}`));
   assert.deepEqual(game.home.origin, bare.home.origin);
@@ -112,39 +117,77 @@ test('the map is the same on every load', () => {
   assert.deepEqual(again.world.objects.filter((o) => o.wild).map(key), wild.map(key));
 });
 
-test('woodland that looked choppable is a real tree now, or plainly scenery that says why', () => {
-  const W = game.world;
-  const before = bare.world.objects.filter((o) => o.objId === 'forest_tree');
-  const left = W.objects.filter((o) => o.objId === 'forest_tree');
-  assert.ok(before.length > 2000);
-  assert.ok(left.length < before.length * 0.4, `${left.length} of ${before.length} left as woodland`);
-  const converted = wild.filter((o) => !o.wasWalkable);
-  assert.equal(converted.length + left.length, before.length);
-  for (const o of converted) assert.equal(bare.world.objectAt(o.x, o.y)?.objId, 'forest_tree', `${key(o)} was woodland`);
-  // What stays is darker than a choppable tree, and says what it is.
-  for (const o of left) {
-    assert.ok(o.def.tint && o.def.examine, 'woodland is tinted and examinable');
-    const z = W.zoneAt(o.x, o.y);
-    const reachable = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !W.isBlocked(o.x + a, o.y + b));
-    // (A grove's or resource zone's count of trees is left as it was.)
-    const worksite = [...W.groves, ...W.resourceZones].some((a) => o.x >= a.x0 - 1 && o.x <= a.x1 + 1 && o.y >= a.y0 - 1 && o.y <= a.y1 + 1);
-    // (Where only magic trees fit, some woodland stays, so the woods keep their mix.)
-    assert.ok(!reachable || worksite || z?.wilderness || z?.lo >= 150, `woodland at ${o.x},${o.y} in ${z?.name} could have been a tree`);
+test('street trees use the painted districts and keep the cycling and walking surfaces open', () => {
+  const w = game.world, view = districtGardens(w, game.npcs);
+  const trees = w.objects.filter(o => o.streetTree);
+  assert.equal(bare.world.objects.some(o => o.streetTree), false);
+  assert.ok(trees.some(o => w.zoneAt(o.x, o.y)?.mrt));
+  assert.ok(trees.some(o => !w.zoneAt(o.x, o.y)?.mrt));
+  const lanes = view.places.filter(p => p.design === parkLane);
+  assert.ok(lanes.some(p => trees.filter(o => Math.abs(o.x-p.x) <= 3 &&
+    o.y < p.y && o.y >= p.y-4).length >= 3), 'a cycle path has a stand of three live trees');
+  const paved = new Set();
+  for (const { tiles, plaza } of view.courts) {
+    for (const i of tiles.keys()) paved.add(i);
+    if (plaza) for (const { tx, ty } of plaza.tiles) paved.add(w.idx(tx, ty));
   }
-  // The Interact button beside a palm or old woodland examines it.
-  for (const id of ['palm', 'forest_tree']) {
-    const g = boot();
-    const said = [];
-    g.msg = (t) => said.push(t);
-    const o = g.world.objects.find((p) => p.objId === id && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !g.world.isBlocked(p.x + a, p.y + b))
-      && g.world.objectsIn(p.x - 3, p.y - 3, p.x + 3, p.y + 3).every((q) => q === p || !q.def.verb) && !g.npcs.some((n) => Math.abs(n.x - p.x) <= 3 && Math.abs(n.y - p.y) <= 3));
-    assert.ok(o, `a ${id} on its own`);
-    const [a, b] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => !g.world.isBlocked(o.x + dx, o.y + dy));
-    g._placePlayer(o.x + a, o.y + b);
-    assert.deepEqual(g._interactLabel(g._findInteract()), ['Examine', o.def.name]);
-    g.interact();
-    assert.ok(said.includes(o.def.examine), `examining a ${id} says what it is`);
-    assert.match(o.def.examine, /Not for (chopping|felling)/);
+  for (const p of view.places) assert.ok(!w.objectAt(p.x,p.y)?.streetTree);
+  for (const o of trees) {
+    const { x, y } = o;
+    assert.ok(o.wild && o.wasWalkable && !o.def.blocking && !w.isBlocked(x,y), key(o));
+    assert.equal(w.objectAt(x,y), o);
+    assert.equal(o.def.skill, 'woodcutting');
+    assert.ok(gatheringFits(o.def, w.zoneAt(x,y)), key(o));
+    assert.ok([TERRAIN.GRASS, TERRAIN.DARKGRASS, TERRAIN.SAND].includes(w.terrainAt(x,y)), key(o));
+    assert.ok(!paved.has(w.idx(x,y)) && !w.boardwalkAt(x,y) && !w.gatheringNodeAtOrigin(x,y), key(o));
+  }
+});
+
+test('all visible woodland and palms have reachable Woodcutting actions in both layouts', () => {
+  const before = bare.world.objects.filter(o => markers.has(o.objId));
+  assert.ok(before.length > 2000);
+  for (const marker of before) {
+    const o = game.world.objectAt(marker.x, marker.y);
+    assert.ok(o && (o.def.type === 'tree' || o.objId === 'bush'), key(marker));
+    assert.ok(o.def.blocking, `${key(marker)} keeps the original collision`);
+  }
+  for (const w of [game.world, boot({ layout: 'legacy' }).world]) {
+    assert.ok(w.objects.some(o => o.woodland === 'palm'), `${w.layout} has palms`);
+    for (const o of w.objects) {
+      assert.ok(!markers.has(o.objId), `unconverted marker ${key(o)}`);
+      if (o.def.type === 'scenery') assert.ok(!o.art?.startsWith('tree-'), key(o));
+      if (!o.wild) continue;
+      assert.equal(w.objectAt(o.x, o.y), o, key(o));
+      assert.equal(o.def.type, 'tree');
+      assert.equal(o.def.skill, 'woodcutting');
+      assert.equal(o.def.tool, 'axe');
+      assert.equal(o.def.verb, 'Chop down');
+      assert.ok(o.def.gives && o.def.xp > 0 && o.def.respawn > 0);
+      assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) =>
+        !w.isBlocked(o.x + dx, o.y + dy) && w.stepOk(o.x + dx, o.y + dy, o.x, o.y)), key(o));
+    }
+  }
+});
+
+test('palms grant logs and XP, leave a stump, then regrow their original crown', () => {
+  const g = boot();
+  g.start(); g.chooseClass('rogue');
+  g.inventory.add('bronze_axe', 1);
+  for (const id of ['palm', 'leaning_palm']) {
+    const o = g.world.objects.find(t => t.woodland === id);
+    assert.ok(o, `a reachable ${id}`);
+    assert.equal(o.art, `obj-${id}`);
+    const mature = worldArtMax(o);
+    const xp = g.skills.xp.woodcutting, logs = g.inventory.count('logs');
+    o.logsLeft = 1;
+    resolveWoodcut(g, { obj: o });
+    assert.ok(g.skills.xp.woodcutting > xp);
+    assert.equal(g.inventory.count('logs'), logs + 1);
+    assert.equal(o.depleted, true);
+    assert.ok(worldArtMax(o)[1] < mature[1]);
+    for (let i = 0; i < o.def.respawn; i++) g.world.tick();
+    assert.equal(o.depleted, false);
+    assert.deepEqual(worldArtMax(o), mature);
   }
 });
 
@@ -153,7 +196,7 @@ test('a converted woodland tree can be chopped', () => {
   g.start(); g.chooseClass('rogue');
   g.inventory.add('bronze_axe', 1);
   g.npcs = g.npcs.filter((n) => !n.def?.attackable);   // no monster to interrupt the chopping
-  const o = g.world.objects.find((t) => t.wild && !t.wasWalkable && t.objId === 'tree');
+  const o = g.world.objects.find((t) => t.wild && !t.wasWalkable && !t.woodland && t.objId === 'tree');
   assert.ok(o, 'a plain tree that was woodland');
   const [a, b] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => !g.world.isBlocked(o.x + dx, o.y + dy));
   g._placePlayer(o.x + a, o.y + b);

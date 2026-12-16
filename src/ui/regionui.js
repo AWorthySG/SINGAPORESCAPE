@@ -12,7 +12,8 @@ import { TERRAIN } from '../data/world.js';
 import { formatNumber } from '../core/utils.js';
 import { regionList, regionInfo } from '../game/regioninfo.js';
 import { regionFlavour } from '../data/flavour.js';
-import { RAIL_BY_NAME } from '../data/transport.js';
+import { RAIL_BY_NAME, MRT_STATION_ART } from '../data/transport.js';
+import { ENTRANCES } from '../render/rail/entrances.js';
 import { districtArtwork } from '../data/districtVisuals.js';
 import { RAIL_LANDMARKS } from '../render/rail/landmarks.js';
 import { streetPainting } from '../render/streetArt.js';
@@ -167,6 +168,12 @@ export function regionPageHTML(game, name) {
   }
   const note = regionFlavour(r.name) || station?.blurb;
   if (note) html += `<div class="cx-sec ency-dyk"><h4>Did you know?</h4><p>${esc(note)}</p></div>`;
+  const entrance = station && ENTRANCES[station.id];
+  if (entrance) {
+    const title = station.preview ? 'Future station · Artist’s concept' : 'Station architecture';
+    html += `<figure class="cx-sec ency-entrance"><img src="assets/world/${esc(MRT_STATION_ART[station.id])}.webp" width="360" height="236" loading="lazy" decoding="async" alt="${esc(station.name)} MRT">` +
+      `<figcaption><h4>${title}</h4>${esc(entrance[6])}</figcaption></figure>`;
+  }
   if (r.stations.length) html += `<div class="cx-sec"><h4>MRT</h4>${r.stations.map((s) => placeLine(s, playIconHTML('ui-mrt', 22), `<b>${esc(s.name)}</b>`)).join('')}</div>`;
   if (r.givers.length) {
     html += `<div class="cx-sec"><h4>Quest givers</h4>${r.givers.map((g) => placeLine(g, tabIconSVG('quests', 22), `<b>${esc(g.name)}</b> · ${esc(g.quest)} <small>(fight level ${formatNumber(g.level)})${g.done ? ' ✓ done' : ''}</small>`)).join('')}</div>`;

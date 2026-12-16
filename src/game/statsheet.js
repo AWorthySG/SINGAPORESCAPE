@@ -1,4 +1,5 @@
 import { selectedPath } from './awakenings.js';
+import { signatureCondition, signatureRewards } from './awakeningSignatures.js';
 // The Stats tab: every stat's final value, with everything combined (levels,
 // gear with its mastery, refines and enchants, life skill perks, shrine
 // blessings, alignment, class passives, prayers, potions, meals, class buffs,
@@ -548,7 +549,8 @@ export function activeEffects(game) {
   for (const b of [game.buff, ...Object.values(game.stackBuffs || {})]) {
     if (!b || b.until <= game.tickCount) continue;
     if (path && b.id === 'awakening') {
-      out.push({ kind: 'combat', name: b.name, detail: b.enhanced ? path.enhancedEffect : path.effect,
+      const extra = game.awakeningSignature?.spent ? 'Signature triggered' : signatureCondition(path);
+      out.push({ kind: 'combat', name: b.name, detail: [b.enhanced ? path.enhancedEffect : path.effect, extra, signatureRewards(path)].join(' · '),
         left: (b.until - game.tickCount) * TICK_MS, off: '' });
       continue;
     }

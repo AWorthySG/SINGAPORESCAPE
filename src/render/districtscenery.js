@@ -237,16 +237,23 @@ function districtWindow(view, x0, y0, x1, y1) {
   };
 }
 
+// Street planting and rendering need the very same rooftops, paths and
+// gardens. Resolve the layout once after NPCs and work sites have settled.
+// No canvas or other browser services are needed to survey these positions.
+export function districtGardens(world, npcs = []) {
+  const view = sceneryFor(world);
+  view.regional ??= placeRegionVistas(world, view.scenery, npcs);
+  view.places ??= placeNeighbourhoods(world, [...view.regional, ...view.scenery]);
+  view.courts ??= estatePaths(world, view.places);
+  view.errands ??= placeErrandScenes(world, npcs);
+  return view;
+}
+
 /** Resolve only in-view details. Leave travel lanes and occupied tiles clear. */
 export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [], quests = null) {
   out.length = 0;
   if (!world.terrainAt) return out;
-  const view = sceneryFor(world);
-  // Resolve on the first render, after NPCs and training sites have settled.
-  // These pieces never reserve tiles during gameplay generation.
-  view.regional ??= placeRegionVistas(world, view.scenery, npcs);
-  view.places ??= placeNeighbourhoods(world, [...view.regional, ...view.scenery]);
-  view.courts ??= estatePaths(world, view.places);
+  const view = districtGardens(world, npcs);
   // Only the geometry is cached. Occupancy, shorelines and quest state can
   // change without any camera movement, including on worlds without _objRev.
   const nearby = districtWindow(view, x0, y0, x1, y1);
@@ -270,7 +277,6 @@ export function visibleDistrictScenery(world, x0, y0, x1, y1, out = [], npcs = [
     out.push(prop);
   }
   if (quests) {
-    view.errands ??= placeErrandScenes(world, npcs);
     for (const { quest, mount, before, after } of view.errands) {
       const prop = quests[quest]?.state === 'done' ? after : before;
       if (!prop) continue;

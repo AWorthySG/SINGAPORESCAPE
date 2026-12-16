@@ -1,4 +1,4 @@
-// Palette, followed by the motifs for Z, X, C, B and the alternate C.
+// Palette, followed by the motifs for Z, X, C, B and Shift+Z.
 const profile = (color, bright, z, x, c, b, alternate) =>
   Object.freeze({ color, bright, motif: z, Z: z, X: x, C: c, B: b, alternate });
 
@@ -135,6 +135,34 @@ const WEAPON_DETAIL = {
     baton: 'staff', wrench: 'staff', wheel: 'staff', kettlebell: 'staff', barbell: 'staff',
   },
 };
+
+// A second, moving silhouette identifies the action even if the class uses
+// the same prop for several skills, or a secondary weapon replaces that prop.
+// Keep this independent of the weapon and of the class palette.
+const SKILL_FLOURISH = {
+  aworthy_resolve: 'crest',
+  quickdraw: 'double', fan_the_hammer: 'fan', bullet_hell: 'barrage',
+  shadow_stars: 'stars', thousand_blades: 'blades',
+  aimed_shot: 'draw', steady_aim: 'lock',
+  wizard_meteor: 'rain', arrow_rain: 'rain', arrow_storm: 'rain',
+};
+
+export function skillFlourish(skill, stage) {
+  if (skill.alternate) return 'sigil';
+  if (Object.hasOwn(SKILL_FLOURISH, skill.id)) return SKILL_FLOURISH[skill.id];
+  switch (skill.key) {
+    case 'Z': return skill.hits > 1 ? 'double' : 'spark';
+    case 'X': return skill.aoe || skill.sweep || skill.strike?.aoe ? 'ripple' : 'echo';
+    case 'C':
+      if (skill.buff?.dodge || skill.lifesteal) return 'vortex';
+      if (stage === 'hit' || skill.kind === 'attack') return 'pincer';
+      if (skill.kind === 'heal') return 'bloom';
+      return 'bastion';
+    case 'V': return 'renew';
+    case 'B': return skill.hits > 1 ? 'flurry' : 'nova';
+    default: return null; // Weapon specials retain their own treatment.
+  }
+}
 
 /** Resolve one skill around its caster or its target. */
 export function classAttackArt(classId, skill = null, stage = null, weapon = null) {

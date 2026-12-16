@@ -24,6 +24,7 @@ import { getItem } from '../data/items.js';
 import { classAccent } from '../data/classColours.js';
 import { drawClassAttack } from './classAttackFx.js';
 import { drawAwakening } from './awakeningFx.js';
+import { drawRoundFlight, drawRoundImpact } from './roundFx.js';
 import { CombatClarity, combatPressure } from './combatClarity.js';
 import { memoryLimit } from './artCache.js';
 
@@ -130,7 +131,7 @@ const PERFORMANCE_PARTICLE_LIMIT = 24;
 const TRIMMED_GROUND_SCALE = .84;
 const PERFORMANCE_GROUND_SCALE = .72;
 const FULL_GROUND_HOLD_MS = 1800;
-const PAINTED_COMBAT_EFFECTS = new Set([...HELD_FX, 'classAttack', 'classfx', 'blast', 'ring', 'lootfly', 'projectile', 'shadowVolley', 'trailFind', 'awakening']);
+const PAINTED_COMBAT_EFFECTS = new Set([...HELD_FX, 'classAttack', 'classfx', 'blast', 'ring', 'lootfly', 'projectile', 'shadowVolley', 'trailFind', 'awakening', 'roundImpact']);
 const BALLISTIC_SHOTS = new Set(['arrow', 'bullet', 'coin', 'shuriken']);
 
 // The hero is painted on a single depth row, even when the hand reaches
@@ -2005,12 +2006,16 @@ export class Renderer {
           drawShadowVolley(ctx, e, ox, oy, pj, this._shadowHands, calm, accents, mirror);
         }
         if (volley) continue;
-      } else if (type === 'slash' || type === 'ring') {
+      } else if (type === 'slash' || type === 'ring' || type === 'roundImpact') {
         const x = e.x - ox, y = e.y - oy;
         const pad = type === 'ring' ? Math.max(e.r0, e.r1) + 5 : 36;
         if (combatBoxOff(pj, row, vw, vh, x - pad, y - pad, x + pad, y + pad)) continue;
       }
       if (pj && !spell && type !== 'swipe') applyRow(ctx, pj, row);
+      if (type === 'roundImpact') {
+        drawRoundImpact(ctx, e, fxProgress(e), e.x - ox, e.y - oy, accents, calm);
+        continue;
+      }
       const accent = accents && e.jobClass ? classAccent(e.jobClass) : null;
       if (e.type === 'classfx') { drawClassEffect(ctx, e, ox, oy, accents); continue; }
       if (e.type === 'slash' && e.thrust) {
@@ -2210,38 +2215,7 @@ export class Renderer {
       const x = e.x + (e.ex - e.x) * t - ox;
       const y = e.y + (e.ey - e.y) * t - oy;
       if (e.kind === 'bullet') {
-        const ang = Math.atan2(e.ey - e.y, e.ex - e.x);
-        ctx.save(); ctx.lineCap = 'round';
-        if (e.gun === 'rifle') {
-          // The Sniper's round: a long gold tracer with a pale vapour trail
-          // behind it, and a copper slug at its head.
-          const tt = Math.max(0, t - 0.6);   // a long streak: the round is quick, the trail stays in sight
-          const tx = e.x + (e.ex - e.x) * tt - ox, ty = e.y + (e.ey - e.y) * tt - oy;
-          ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y);
-          if (accent) strokeAccent(ctx, accent, 6.1, 0.44);
-          ctx.globalAlpha = 0.35; ctx.strokeStyle = '#e8eef5'; ctx.lineWidth = 4.5;
-          ctx.stroke();
-          ctx.globalAlpha = 1; ctx.strokeStyle = '#ffe28a'; ctx.lineWidth = 1.6;
-          ctx.beginPath(); ctx.moveTo(tx + (x - tx) * 0.35, ty + (y - ty) * 0.35); ctx.lineTo(x, y); ctx.stroke();
-          ctx.translate(x, y); ctx.rotate(ang);
-          ctx.fillStyle = '#c8763a'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 0.9;
-          ctx.beginPath(); ctx.moveTo(4.5, 0); ctx.quadraticCurveTo(2.5, -1.9, -2.5, -1.6); ctx.lineTo(-2.5, 1.6); ctx.quadraticCurveTo(2.5, 1.9, 4.5, 0); ctx.closePath();
-          ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#ffe2b0'; ctx.fillRect(-1.5, -0.9, 3.2, 0.7);   // a glint along the slug
-        } else {
-          // The Pistoler's round: a tiny brass pellet with a faint, short streak
-          // (pistols fire four shots a beat, so each one stays small).
-          const carbine = e.gun === 'service_carbine';
-          const tt = Math.max(0, t - (carbine ? 0.36 : 0.22));
-          const tx = e.x + (e.ex - e.x) * tt - ox, ty = e.y + (e.ey - e.y) * tt - oy;
-          ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y);
-          if (accent) strokeAccent(ctx, accent, 2.8, 0.55);
-          ctx.globalAlpha = 0.55; ctx.strokeStyle = carbine ? '#dcec9f' : '#fff0c0'; ctx.lineWidth = carbine ? 1.4 : 1;
-          ctx.stroke();
-          ctx.globalAlpha = 1; ctx.fillStyle = '#e2b04a'; ctx.strokeStyle = '#22304A'; ctx.lineWidth = 0.6;
-          ctx.beginPath(); ctx.arc(x, y, carbine ? 1.5 : 1.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        }
-        ctx.restore();
+        drawRoundFlight(ctx, e, t, x, y, accents, calm, accent);
         continue;
       }
       if (e.kind === 'coin') {
@@ -2305,6 +2279,7 @@ export class Renderer {
   /** The flat row an effect is drawn at while tilted: the foe or hero it is
    *  on, or where a shot (or a whip's middle) has got to. */
   _fxRow(e, oy, pj) {
+    if (e.type === 'roundImpact') return e.y + 20 - (e.targetOffsetY || 0) - oy;
     if (e.entity?.renderCenter && e.type !== 'projectile') return e.entity.renderCenter(this._effectPoint ||= {}).y + 12 - oy;
     if (e.ey !== undefined && e.y !== undefined) {
       const t = e.type === 'lash' ? 0.5 : e.type === 'projectile' ? shotFlightProgress(e) : fxProgress(e);

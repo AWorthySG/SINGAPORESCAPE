@@ -32,6 +32,7 @@ function view(label, street, paint) {
       line('M9 80L36 86L95 83',paper,1.2);
     }
     function tree(x, y, h, flower) {
+      if (p.ctx.worldGardens) return spray(x, y, Math.min(.95, h / 38), flower || (x%2 ? '#fc7186' : gold));
       oval(x+3,y,9,2.2,'#25406555');
       line(`M${x} ${y}q-3 -7 -1 -${h}m0 ${h*.6}l7 -11m-7 6l-8 -8`, '#3a2d42', 4.4);
       line(`M${x-1} ${y-1}q-3 -8 0 -${h-3}`, '#c87c4b',2.2);
@@ -41,6 +42,7 @@ function view(label, street, paint) {
       spray(x-1,y-h-3,1.02,flower);
     }
     function palm(x,y,h) {
+      if (p.ctx.worldGardens) return spray(x, y, Math.min(.89, h / 34), '#ff9d5d');
       p.ctx.save();
       p.ctx.translate(x,y);
       p.ctx.scale(h/30,h/30);
@@ -194,8 +196,13 @@ export const places = {
     walker(35,77,red,.85); walker(59,77,'#71dafa',.7);
     palm(14,76,26);
   }),
-  forest_hill: view('Tengah Forest Corridor', 'park', ({ tree, shape, line, spray, oval, walker }) => {
-    for (const [x,y] of [[15,44],[54,21],[82,39],[107,33],[40,31],[64,28],[100,54]]) spray(x,y,1.18);
+  forest_hill: view('Tengah Forest Corridor', 'park', ({ ctx, tree, shape, line, spray, oval, walker }) => {
+    if (ctx.worldGardens) {
+      shape('M9 68Q39 31 69 45Q96 34 113 67Z', '#358453', fern);
+      for (const [x,y] of [[21,58],[43,50],[59,47],[75,47],[91,46],[102,53]]) spray(x,y,.74,gold);
+    } else {
+      for (const [x,y] of [[15,44],[54,21],[82,39],[107,33],[40,31],[64,28],[100,54]]) spray(x,y,1.18);
+    }
     tree(15,66,25);
     for (const [x,h] of [[30,34],[52,47],[73,37],[95,53]]) tree(x,69,h);
     shape('M6 70Q32 41 69 52T118 68L98 79H11Z', '#68a854', fern);
@@ -447,8 +454,13 @@ export const places = {
     rect(71,73,6,5,teal,ink,1);
     line('M71 74L67 72',teal,2);
   }),
-  tengah_park: view('Garden Farmway', 'park', ({ tree, shape, spray, oval, line, walker }) => {
-    for (const [x,y] of [[12,58],[41,50],[59,42],[83,40],[108,55]]) spray(x,y,1.3);
+  tengah_park: view('Garden Farmway', 'park', ({ ctx, tree, shape, spray, oval, line, walker }) => {
+    if (ctx.worldGardens) {
+      shape('M6 72Q19 48 50 54Q91 32 118 70L99 74H20Z', '#67a949', fern);
+      for (const x of [15,31,50,74,92,106]) spray(x, 63-x%7, .8, gold);
+    } else {
+      for (const [x,y] of [[12,58],[41,50],[59,42],[83,40],[108,55]]) spray(x,y,1.3);
+    }
     tree(33,53,24);
     tree(87,54,25);
     tree(29,59,33);
