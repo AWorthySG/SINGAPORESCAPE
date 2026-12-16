@@ -170,8 +170,14 @@ const CLASS_ABILITIES = [
   { ...C, id: 'vanish', cls: 'rogue', mode: 'melee', name: 'Vanish', icon: '💨', kind: 'buff', ticks: 5, buff: { dodge: 0.6 }, strike: { dmgMul: 1.38, crit: true }, desc: 'Gain 60 percentage points of dodge chance for 3 seconds, with half that bonus against heavy blows. This strike is a guaranteed critical hit.' },
   { ...B, id: 'assassinate', cls: 'rogue', mode: 'melee', name: 'Assassinate', icon: '☠️', hits: 3, dmgMul: 1.31, guaranteed: true, crit: true, execute: 1, bleed: 0.06, desc: 'Every strike is a critical hit. Deal double damage if your main target starts below 35% life, and for 4 seconds follow-up hits on that target deal extra bleed damage equal to 6% of the opening hit.' },
   // Swordsman: swords. The all-rounder: builds when struck, counters, parries.
+  // (Battle Focus went from +40% to +90% damage. Since basic attacks slowed and each hit
+  // grew to match (#1105), the Swordsman had fallen from 0.91 to 0.57 of the median class
+  // in real boss fights at level 300 (tests/boss-types.test.mjs; 0.44 against a plated
+  // boss); now about 0.78, and 1.06 of the median class on one-target dummies there. Some
+  // threshold buffs are worth as much: Shadow Clone repeats every hit, Fan the Hammer and
+  // Adrenaline Rush double the attack speed.)
   { ...Z, id: 'riposte', cls: 'swordsman', mode: 'melee', name: 'Riposte', icon: '⚔️', dmgMul: 1.68, guaranteed: true, guard: 2, desc: 'Cut and bring your guard up, halving incoming damage for 1.2 seconds.' },
-  { ...BF, id: 'battle_focus', cls: 'swordsman', mode: 'melee', name: 'Battle Focus', icon: '🎯', buff: { dmg: 0.4, reduce: 0.2 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Strike your target. For 9 seconds, deal 40% more damage and take 20% less.' },
+  { ...BF, id: 'battle_focus', cls: 'swordsman', mode: 'melee', name: 'Battle Focus', icon: '🎯', buff: { dmg: 0.9, reduce: 0.2 }, strike: { dmgMul: 1.73, guaranteed: true }, desc: 'Strike your target. For 9 seconds, deal 90% more damage and take 20% less.' },
   { ...C, id: 'parry', cls: 'swordsman', mode: 'melee', name: 'Parry', icon: '🤺', cd: 9, kind: 'guard', guardTicks: 4, build: 10, counter: 0.69, desc: 'Halve incoming damage for 2.4 seconds and return 69% of each blow\'s damage before your guard reduces it.' },
   { ...B, id: 'heroic_strike', cls: 'swordsman', mode: 'melee', name: 'Heroic Strike', icon: '🦸', dmgMul: 4, guaranteed: true, cleave: 2, desc: 'Deliver a heavy blow with up to double the usual cleave damage.' },
   // Corsair: dual scimitars. Many quick hits, each building a little.
