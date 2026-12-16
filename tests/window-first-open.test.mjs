@@ -92,8 +92,9 @@ test('a skill guide\'s first opening adds the cards that can show at once, then 
     getBoundingClientRect: () => ({ top: 100 }),
   };
   const ui = { game: g, el: { modalBody: body }, openModal(title, render) { this.modal = { title }; body.innerHTML = ''; render(body); } };
-  openSkillGuide(ui, 'mining');
-  const whole = skillListHTML(g, 'mining', { filter: 'all', search: '', shown: PAGE });
+  // A workshop skill: gathering guides open on their resource catalogue first (#1184).
+  openSkillGuide(ui, 'smithing');
+  const whole = skillListHTML(g, 'smithing', { filter: 'all', search: '', shown: PAGE });
   assert.ok(whole.cards.length > 4, 'a long list');
   assert.equal(whole.html, whole.head + whole.cards.join('') + whole.tail, 'the pieces make the same list');
   assert.equal(list.innerHTML, whole.head + whole.tail, 'the count, notes and Show more first');
@@ -102,7 +103,7 @@ test('a skill guide\'s first opening adds the cards that can show at once, then 
   assert.deepEqual(list.cards, whole.cards, 'every card, in order, over the next frames');
 
   // A redraw (a search, a filter) before they are all in stops the trickle.
-  openSkillGuide(ui, 'mining');
+  openSkillGuide(ui, 'smithing');
   list._cards = null;
   while (frames.length) frames.shift()();
   assert.equal(list.cards.length, 1);

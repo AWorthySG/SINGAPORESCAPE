@@ -248,11 +248,12 @@ test('the skill guide opens at its top, undoing only a place the window memory p
   let top = 0, writes = 0;
   Object.defineProperty(body, 'scrollTop', { get: () => top, set: (v) => { writes++; top = v; } });
   Object.defineProperty(body, 'innerHTML', { get() { return this.html; }, set(v) { this.html = v; top = 0; } });
-  openSkillGuide(ui, 'woodcutting');
+  // A workshop skill opens on its guide list (gathering skills open on their catalogue, #1184).
+  openSkillGuide(ui, 'smithing');
   assert.equal(writes, 0, 'already at the top: no write lays the guide out mid-tap');
   top = 400;
   ui.closeModal();
-  openSkillGuide(ui, 'woodcutting');
+  openSkillGuide(ui, 'smithing');
   assert.equal(top, 0, 'its remembered place undone: the guide starts at the top');
 });
 

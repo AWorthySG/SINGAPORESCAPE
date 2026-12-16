@@ -110,16 +110,20 @@ test('each guest and light has independent artwork and all four bosses have movi
   function painted(src, path, size) {
     assert.equal(src?.split('?')[0], path);
     const data = readFileSync(new URL('../' + path, import.meta.url));
-    assert.equal(data.toString('ascii', 12, 16), 'VP8L', path);
+    // Lossless, or (the unified monster art of #1186) lossy WebP with an alpha channel.
+    const kind = data.toString('ascii', 12, 16);
+    assert.ok(kind === 'VP8L' || (kind === 'VP8X' && data[20] & 0x10), path);
     const wh = data.readUInt32LE(21);
-    assert.deepEqual([1 + (wh & 0x3fff), 1 + ((wh >> 14) & 0x3fff)], [size, size], path);
+    assert.deepEqual(kind === 'VP8X' ? [1 + data.readUIntLE(24, 3), 1 + data.readUIntLE(27, 3)]
+      : [1 + (wh & 0x3fff), 1 + ((wh >> 14) & 0x3fff)], [size, size], path);
     const hash = createHash('sha256').update(data).digest('hex');
     assert.ok(!images.has(hash), path);
     images.add(hash);
   }
   for (const { id, light, boss } of PARADE_ROUTE) {
     painted(itemArtSrc(light), 'assets/icons/item-' + light + '.webp', 160);
-    painted(portraitFor(id, getNpc(id))?.src, 'assets/creatures/' + (boss ? 'bosses/' : 'species/') + id + '.webp', boss ? 640 : 512);
+    // #1186 unified every monster species painting at 256px; bosses keep their 640px canvas.
+    painted(portraitFor(id, getNpc(id))?.src, 'assets/creatures/' + (boss ? 'bosses/' : 'species/') + id + '.webp', boss ? 640 : 256);
     if (!boss) continue;
     painted(bossPortraitSrc(id), 'assets/creatures/boss-portraits/' + id + '.webp', 200);
     const rig = CREATURE_RIGS[id];

@@ -416,7 +416,7 @@ test('world art stays in lock-step with assets/world/ and names real objects', a
   }
 });
 
-test('each farm crop has three detailed lossless growth stages on the same bed', async () => {
+test('each farm crop has three detailed growth stages on the same bed', async () => {
   const { readFileSync } = await import('node:fs');
   const { CROPS } = await import('../src/data/trades.js');
   const { worldArt } = await import('../src/render/sprites.js');
@@ -428,7 +428,8 @@ test('each farm crop has three detailed lossless growth stages on the same bed',
       assert.ok(keys.has(key), key);
       const file = new URL(`../assets/world/${key}.webp`, import.meta.url);
       const painted = readFileSync(file);
-      assert.equal(painted.toString('ascii', 12, 16), 'VP8L', `${key} is lossless`);
+      // Lossless, or the transparent lossy WebP of #1190's unified harvest art (calamansi, lemon balm).
+      assert.ok(transparentWebp(painted), `${key} is a transparent WebP`);
       assert.deepEqual(webpSize(painted), [360, tall.has(crop) ? 360 : 310], `${key} keeps the bed's proportions`);
     }
   }
@@ -438,15 +439,22 @@ test('foraging patches, trade workshops and clay nodes keep their original sourc
   const { readFileSync } = await import('node:fs');
   const { COMMUNITY_GARDENS, FORAGE_PATCHES, TRADE_MINERALS, TRADE_WORKSHOPS } = await import('../src/data/islandTrades.js');
   const keys = [
-    ...[...FORAGE_PATCHES, ...COMMUNITY_GARDENS].map(({ objId, art }) => art || `obj-${objId}`),
+    ...FORAGE_PATCHES.map(({ objId, art }) => art || `obj-${objId}`),
     ...Object.values(TRADE_WORKSHOPS).filter(({ art }) => !art).map(({ objId }) => `obj-${objId}`),
     ...TRADE_MINERALS.map(({ objId }) => `rock-${objId}`),
   ];
+  // #1190 unified the harvest art as lossy WebP with alpha (sprites.js harvestArt, ?v=4).
   for (const key of keys) {
     const art = readFileSync(new URL(`../assets/world/${key}.webp`, import.meta.url));
     const [w, h] = webpSize(art);
-    assert.equal(art.toString('ascii', 12, 16), 'VP8L', `${key} is lossless`);
+    assert.ok(transparentWebp(art), `${key} is a transparent WebP`);
     assert.ok(w === h && w >= 330, `${key} keeps its painted detail`);
+  }
+  // #1190 also repainted the community gardens, each trimmed to its painting rather than a square canvas.
+  for (const key of COMMUNITY_GARDENS.map(({ objId, art }) => art || `obj-${objId}`)) {
+    const art = readFileSync(new URL(`../assets/world/${key}.webp`, import.meta.url));
+    assert.ok(transparentWebp(art), `${key} is a transparent WebP`);
+    assert.ok(Math.max(...webpSize(art)) >= 280, `${key} keeps its painted detail`);
   }
 });
 
@@ -711,6 +719,11 @@ test('the snake, swimmer and plant plans breathe at rest, wind up and strike', a
   }
 });
 
+// Lossless WebP, or extended (lossy) WebP whose header flags an alpha channel.
+function transparentWebp(buf) {
+  const kind = buf.toString('ascii', 12, 16);
+  return kind === 'VP8L' || (kind === 'VP8X' && (buf[20] & 0x10) !== 0);
+}
 // Canvas size from a .webp header (VP8X, lossy VP8 or lossless VP8L), so tests can check layers share one canvas.
 function webpSize(buf) {
   const kind = buf.toString('ascii', 12, 16);
