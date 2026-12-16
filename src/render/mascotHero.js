@@ -2,7 +2,7 @@ import { CLASS_BY_ID } from '../data/classes.js';
 import { NEIGHBOURHOOD_PROFESSIONS } from '../data/neighbourhoodProfessions.js';
 import { drawEquippedArms } from './appearanceart.js';
 import { heroLit, mascotLimbPaint } from './herolight.js';
-import { heroCarry, heroWalk, smooth } from './motionkit.js';
+import { heroCarry, heroWalk } from './motionkit.js';
 import { drawCivilServantShirt, drawFisherVest } from './professionArt.js';
 
 const images = new Map();
@@ -68,37 +68,6 @@ function paintFoot(ctx, x, y, angle, flipFlop, shadow) {
   ctx.stroke();
 }
 
-// The front Sniper painting has two smiling lids. Open the near one under
-// its painted arch, leaving the other closed. The whole actor is mirrored
-// later, so this is also the near eye when facing left.
-function drawSniperEye(ctx, x, y, scale, anim, calm) {
-  const open = smooth(((anim.ch.draw || 0) - .12) / .58);
-  if (!open) return;
-  const blink = calm ? 0 : .72 * (anim.ch.release || 0);
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  ctx.globalAlpha *= open;
-  ctx.translate(104, 97);
-  ctx.scale(1, (.24 + .76 * open) * (1 - blink));
-  ctx.beginPath();
-  ctx.moveTo(-11, 2);
-  ctx.bezierCurveTo(-8, -9, 6, -10, 11, 1);
-  ctx.quadraticCurveTo(1, 12, -11, 2);
-  ctx.fillStyle = '#fffdf4';
-  ctx.fill();
-  ctx.strokeStyle = '#1a1524';
-  ctx.lineWidth = 3.2;
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-  const dy = (anim.look?.elevation || 0) * 1.8;
-  ctx.fillStyle = '#171628';
-  ctx.beginPath(); ctx.ellipse(3, dy, 5.2, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.arc(4.7, dy - 2.3, 1.75, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-
 export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   const anim = opts.anim;
   const shadow = opts.shadow;
@@ -143,16 +112,14 @@ export function drawMascotHero(ctx, body, opts, feet, face, rear = false) {
   const sink = Math.min(1.7, Math.max(-.55, (attack?.crouch || 0) * .58)) * weight;
   ctx.translate(0, breath - walk.rise + sink);
   ctx.drawImage(shadow ? body : heroLit(body), x, y, w, h);
-  const sighting = opts.jobClass === 'sniper' && anim?.kind === 'combat' && anim.id === 'rifle';
-  if (sighting && !rear && !shadow) drawSniperEye(ctx, x, y, scale, anim, calm);
   if (!shadow && !rear && opts.jobClass === 'fisher') drawFisherVest(ctx, x, y, w, h, face, FISHER_PATCH);
   if (!shadow && !rear && opts.jobClass === 'civil_servant') drawCivilServantShirt(ctx, x, y, w, h, face, CIVIL_POCKET);
   if (rear) ctx.scale(-1, 1);
   const gripX = Math.min(egg * .38, h * .25), gripY = bottom - h * .37;
   // At the start of a work turn, keep the rear grip until the front comes into view.
   const hands = rear && (anim?.kind === 'skill' || anim?.ch?.mix > .01) ? null : anim;
-  // Keep the eye and the arm in the same local frame through the crouch,
-  // breathing, mirroring and the turn to the rear painting.
+  // Anchor the pose to the painted eyelid and keep the original smile.
+  const sighting = opts.jobClass === 'sniper' && anim?.kind === 'combat' && anim.id === 'rifle';
   const scopeEye = sighting ? { x: x + 107 * scale - gripX, y: y + 97 * scale - gripY } : null;
   drawEquippedArms(ctx, { ...opts, anim: hands, scopeEye, mascot: true, mascotFace: rear ? -face : face, mascotRear: rear }, gripX, gripY, -gripX, gripY);
   ctx.restore();
