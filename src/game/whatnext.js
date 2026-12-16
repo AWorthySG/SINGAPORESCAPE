@@ -237,8 +237,8 @@ function dangerGrid(game) {
   return grid;
 }
 /** Path-search settings for a trip that keeps out of danger: regions that aren't
- *  safe for you, and monsters' reach, are walls (Game.pathCfg takes these while
- *  such a trip starts). In a monster's reach already (or on its edge, beside a
+ *  safe for you, and monsters' reach, are walls. In a monster's reach
+ *  already (or on its edge, beside a
  *  node), you may walk on through it, up to LEAVE tiles, but never nearer its
  *  home than you stand, nor into the reach of another: a pass through every reach
  *  close by walked a woodcutter past a fruit bat's roost, and over a goblin's home. */
@@ -287,6 +287,9 @@ function safeLand(cfg, from, bufs) {
     if (b === 0) wall[k] = b = cfg.isBlocked(x, y) ? 2 : 1;
     return b === 2;
   };
+  const canStep = (i, x, y, dx, dy) =>
+    !(dx && dy && (isBlocked(x + dx, y) || isBlocked(x, y + dy)))
+    && (!cfg.edges || edgeOpen(cfg.edges, w, i, dx, dy));
   // The queue only ever holds the edge of the walk so far (a few thousand
   // tiles), not the whole map (2.8 MB): a ring that doubles when it fills.
   let q = bufs.q, mask = q.length - 1, head = 0, count = 0;
@@ -298,8 +301,7 @@ function safeLand(cfg, from, bufs) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const nx = x + dx, ny = y + dy, j = ny * w + nx;
       if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= w || ny >= h || steps[j] >= 0 || isBlocked(nx, ny)) continue;
-      if (dx && dy && (isBlocked(x + dx, y) || isBlocked(x, y + dy))) continue;   // no cutting corners, as findPath
-      if (cfg.edges && !edgeOpen(cfg.edges, w, i, dx, dy)) continue;   // nor climbing a cliff (relief.js)
+      if (!canStep(i, x, y, dx, dy)) continue;
       steps[j] = steps[i] + 1;
       if (count === q.length) {
         const wider = new Int32Array(q.length * 2);
@@ -309,25 +311,53 @@ function safeLand(cfg, from, bufs) {
       q[(head + count) & mask] = j; count++;
     }
   }
+  const homeDistance = (x, y) => (x - from.x) ** 2 + (y - from.y) ** 2;
   const beside = (node) => {
-    let best = Infinity;
+    if (dist(from, node) <= 1) return home;
+    let best = -1, distance = Infinity;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = node.x + dx, y = node.y + dy, j = y * w + x;
-      if (x >= 0 && y >= 0 && x < w && y < h && steps[j] >= 0) best = Math.min(best, steps[j]);
+      if (x < 0 || y < 0 || x >= w || y >= h || steps[j] < 0) continue;
+      if (best < 0 || steps[j] < steps[best] || (steps[j] === steps[best] && homeDistance(x, y) < distance)) {
+        best = j;
+        distance = homeDistance(x, y);
+      }
     }
     return best;
   };
-  return { bufs, steps: (node) => (dist(from, node) <= 1 ? 0 : beside(node)) };
+  // Trace only the winning route. Each predecessor must be one step nearer
+  // home and allow the forward move, including both sides of a diagonal.
+  const walk = (node) => {
+    let i = beside(node);
+    if (i < 0) return null;
+    const path = new Array(steps[i]);
+    while (i !== home) {
+      const x = i % w, y = (i - x) / w, prev = steps[i] - 1;
+      path[prev] = { x, y };
+      let parent = -1, distance = Infinity;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const px = x - dx, py = y - dy, j = py * w + px;
+        if (px < 0 || py < 0 || px >= w || py >= h || steps[j] !== prev || !canStep(j, px, py, dx, dy)) continue;
+        const d = homeDistance(px, py);
+        if (d < distance) { parent = j; distance = d; }
+      }
+      if (parent < 0) return null;
+      i = parent;
+    }
+    return path;
+  };
+  return { bufs, steps: (node) => steps[beside(node)] ?? Infinity, walk };
 }
 // The mode asks on every idle tick. Reuse the distances while the tile,
 // fighting level, objects and monsters are the same.
 let land = null;
 function safeLandNow(game) {
   const p = game.playerTile(), danger = dangerGrid(game), W = game.world;
-  const key = `${p.x},${p.y}:${game.fightLevel?.()}:${W._objRev}`;
-  if (land?.game === game && land.world === W && land.danger === danger && land.key === key) return land;
+  const key = `${p.x},${p.y}:${game.fightLevel?.()}:${W._objRev}:${W.tidalRoute?.open}`;
+  if (land?.game === game && land.world === W && land.danger === danger && land.key === key
+      && land.blocked === W.isBlocked && land.cfg.edges === (W.cliffEdges || null)) return land;
   const cfg = safeRouteCfg(game);
-  land = { game, world: W, danger, key, cfg, ...safeLand(cfg, p, land?.game === game ? land.bufs : null) };
+  land = { game, world: W, danger, key, cfg, blocked: W.isBlocked, ...safeLand(cfg, p, land?.game === game ? land.bufs : null) };
   return land;
 }
 // World-event nodes (a meteorite, a rare shoal, an ancient tree) and any node
@@ -426,6 +456,11 @@ export function safeToGather(game, node) {
   return !!node && safeGatherReach(game)(node);
 }
 
+/** Reuse the same safe distances that chose the node, even for long walks. */
+export function safeGatherWalk(game, node) {
+  return node && safeNodes(game)(node) ? safeLandNow(game).walk(node) : null;
+}
+
 /** Share the safe walking distances across a batch of candidate nodes. */
 export function safeGatherReach(game) {
   const safe = safeNodes(game);
@@ -433,36 +468,44 @@ export function safeGatherReach(game) {
   return (node) => safe(node) && (steps ||= safeLandNow(game).steps)(node) < Infinity;
 }
 
-/** Give each selected kind a turn, even when another kind has many nodes
- *  nearby. Follow safe walking routes only. A spent cluster of the same
- *  kind is worth waiting for once the other choices have had their turn. */
+/** Start at the nearest safe pick, then give each selected kind a turn.
+ *  Compare walking steps, since a rock across a channel can look close. */
 export function nextPickedGatherNode(game, kinds, current, { exclude, onWait, differentOnly = false } = {}) {
   const access = gatherAccess(game), safe = safeNodes(game);
-  const from = game.playerTile(), start = kinds.indexOf(current);
+  const start = kinds.indexOf(current);
+  const ticksPerStep = game.player.stepMul * game.player.runMul;
+  let nearest = null, nearestDist = Infinity;
   let steps, waiting = null, waitDist = Infinity;
   for (let offset = 1; offset <= kinds.length; offset++) {
     const id = kinds[(start + offset) % kinds.length];
     if (differentOnly && id === current) continue;
-    let best = null, distance = Infinity, localWait = null;
+    let best = null, distance = Infinity, localWait = false, restock = Infinity;
     for (const node of nodesOf(game.world, [id])) {
       if (specialNode(node) || !safe(node) || access(node, { ignoreDepleted: true })) continue;
       const walk = (steps ||= safeLandNow(game).steps)(node);
       if (!Number.isFinite(walk)) continue;
       if (node.depleted) {
         if (walk < waitDist) { waiting = node; waitDist = walk; }
-        if (dist(from, node) <= AUTO_NEAR) localWait = node;
+        if (walk <= AUTO_NEAR) {
+          localWait = true;
+          if (node.respawnTimer > 0) restock = Math.min(restock, node.respawnTimer + walk * ticksPerStep);
+        }
       } else if (node !== exclude && walk < distance) {
         best = node;
         distance = walk;
       }
     }
     if (!best) continue;
-    if (id === current && localWait && dist(from, best) > AUTO_NEAR) {
-      onWait?.(localWait);
-      return null;
+    if (start < 0) {
+      if (distance < nearestDist) { nearest = best; nearestDist = distance; }
+      continue;
     }
+    // When a nearby Gem will return sooner than we could reach a distant
+    // one, keep working other picks here and try Gem again next turn.
+    if (distance > AUTO_NEAR && localWait && (id === current || restock <= distance * ticksPerStep)) continue;
     return best;
   }
+  if (nearest) return nearest;
   if (waiting) onWait?.(waiting);
   return null;
 }

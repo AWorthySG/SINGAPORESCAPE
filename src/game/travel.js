@@ -124,7 +124,7 @@ export function planTravel(game, goals, { range = 0, cfg = game.pathCfg(), from 
   }
   const stations = fastStations ?? mrtStations();
   const ferries = ferryLinks(game, guard);
-  if (confirming && details && maxNodes === MAP_ROUTE_SEARCH_LIMIT && !game._autoTrip && !game._routeCfg && !range &&
+  if (confirming && details && maxNodes === MAP_ROUTE_SEARCH_LIMIT && !game._autoTrip && !range &&
       goals.length === 1 && cfg === game.pathCfg() && sameTile(from, game.playerTile())) {
     const preview = usePreview(game, goals[0], stations, ferries);
     if (preview) return preview;

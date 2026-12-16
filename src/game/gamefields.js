@@ -72,7 +72,7 @@ export class GameFields {
     this._lifeSeen = undefined; this.loadouts = undefined; this._lookupPlaces = undefined;
     this._loreTiles = undefined; this._lvlFxTick = undefined; this._manualWalk = undefined;
     this._mechActive = undefined; this._near = undefined; this._noFoeSaid = undefined;
-    this._objRegions = undefined; this._pathBudget = undefined; this._pendingCrit = undefined;
+    this._objRegions = undefined; this._pendingCrit = undefined;
     this._perkCtx = undefined; this.personalLandmarks = undefined; this._photoFrame = undefined;
     this._planAction = undefined; this._planPath = undefined; this._planStop = undefined;
     this._planWait = undefined; this.professionCombat = undefined; this._professionTick = undefined;
@@ -82,7 +82,7 @@ export class GameFields {
     this._reflectLeft = undefined; this._reflectTick = undefined; this._regenAcc = undefined;
     this._regionList = undefined; this.rep = undefined; this.replayingOnReturn = undefined;
     this._residentsAbout = undefined; this._respawnAt = undefined; this.resumeTask = undefined;
-    this._retreatingFromAutoBattle = undefined; this._routeCfg = undefined; this._rqFoes = undefined;
+    this._retreatingFromAutoBattle = undefined; this._rqFoes = undefined;
     this._rqSaid = undefined; this._rqSpots = undefined; this._sailingSerial = undefined;
     this.saveBackedUp = undefined; this.saveWarned = undefined; this._sealCargoObjects = undefined;
     this.shadowCast = undefined; this.shadowThrow = undefined; this.shortcutBindings = undefined;

@@ -68,7 +68,7 @@ function send(world, cfg, data, done) {
 export function requestTravel(game, data, done) {
   // Custom safety callbacks cannot be cloned. Leave constrained trips on
   // their normal path, as well as saves running headlessly on the server.
-  if (game._autoTrip || game._routeCfg || typeof Worker === 'undefined') return done(null);
+  if (game._autoTrip || typeof Worker === 'undefined') return done(null);
   send(game.world, game.pathCfg(), data, result => {
     if (result) routeStats.previews++;
     done(result);

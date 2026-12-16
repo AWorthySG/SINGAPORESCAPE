@@ -151,6 +151,87 @@ test('a selected fishing round rotates endless spots and drops an unticked targe
   assert.equal(rides(g), 0);
 });
 
+test('a fresh Gold and Gem round starts at the closest pick and follows the safe detour to the other', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 8, 4);
+  goHome(g, at);
+  g.world.setRelief(null);
+  for (const o of g.world.objects) if (['gem_rock', 'gold_rock'].includes(o.objId)) o.depleted = true;
+  const gold = g.world.addObject('gold_rock', at.x - 1, at.y);
+  const gem = g.world.addObject('gem_rock', at.x + 6, at.y);
+  for (let dy = -2; dy <= 2; dy++) g.world.addObject('tin_rock', at.x + 2, at.y + dy);
+  g.inventory.add('bronze_pickaxe', 1);
+  g.skills.xp.mining = xpAtTier(45);
+  g._rememberGather('tin_rock');
+  g.toggleGatherPick(['gem_rock', 'gold_rock']);
+  g.toggleAutoGather();
+  assert.equal(g.player.action?.obj, gold);
+  gold.oresLeft = 1;
+  g.resolvePlayerAction();
+  assert.equal(g.player.action?.obj, gem);
+  assert.ok(g.player.path.some((p) => p.x === at.x + 2 && Math.abs(p.y - at.y) >= 3));
+  assert.ok(g.player.path.every((p) => !g.world.isBlocked(p.x, p.y)));
+  assert.equal(near(g.player.path.at(-1), gem), 1);
+  assert.equal(rides(g), 0);
+  g.toggleGatherPick(['gem_rock']);
+  assert.equal(g.player.action, null);
+  assert.equal(g.player.path.length, 0);
+  g._autoLifeTick();
+  assert.equal(g.player.action, null, 'wait for Gold instead of taking the unselected Tin');
+  gold.depleted = false;
+  g._autoLifeTick();
+  assert.equal(g.player.action?.obj, gold);
+});
+
+test('a Gem returning before a long walk keeps the round mining local Gold until Gem returns', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 5, 3);
+  goHome(g, at);
+  // A fixed strip of open land isolates the restock decision from the map.
+  const dir = at.x < g.world.width / 2 ? 1 : -1;
+  const zone = g.world.zoneAt(at.x, at.y);
+  g.world.zoneAt = () => zone;
+  g.world.setRelief(null);
+  g.world.isBlocked = (x, y) => y !== at.y || (x - at.x) * dir < 0 || (x - at.x) * dir > 48;
+  for (const o of g.world.objects) if (['gem_rock', 'gold_rock'].includes(o.objId)) o.depleted = true;
+  const gold = g.world.addObject('gold_rock', at.x, at.y - 1);
+  const gem = g.world.addObject('gem_rock', at.x, at.y + 1);
+  gem.depleted = true;
+  const far = g.world.addObject('gem_rock', at.x + 49 * dir, at.y);
+  g.inventory.add('bronze_pickaxe', 1);
+  g.skills.xp.mining = xpAtTier(45);
+  g.toggleGatherPick(['gold_rock', 'gem_rock']);
+  g._startGatheringJob('gold_rock', { picks: 'mining' });
+  assert.equal(g._nextGatherNode('gold_rock'), far, 'a distant ready Gem is reachable');
+  gem.respawnTimer = 2;
+  assert.equal(g._nextGatherNode('gold_rock'), gold);
+  gem.respawnTimer = 0;
+  gem.depleted = false;
+  assert.equal(g._nextGatherNode('gold_rock'), gem);
+});
+
+test('unticking the destination of a Mining transfer cancels its arrival and updates the saved pick', () => {
+  const g = fresh({ layout: 'singapore' });
+  const at = openLand(g, 5, 3);
+  goHome(g, at);
+  const gold = g.world.addObject('gold_rock', at.x - 1, at.y);
+  const gem = g.world.addObject('gem_rock', at.x + 4, at.y);
+  g.inventory.add('bronze_pickaxe', 1);
+  g.skills.xp.mining = xpAtTier(45);
+  g.toggleGatherPick(['gold_rock', 'gem_rock']);
+  const boarding = { x: at.x + 1, y: at.y };
+  g._objectTravel = () => ({ goal: gem, boarding, path: [boarding], st: { ...boarding, name: 'Station' } });
+  assert.ok(g.startGatherPicks('mining'));
+  assert.equal(g.player.action?.type, 'travelboard');
+  g.toggleGatherPick(['gem_rock']);
+  assert.equal(g.activeRoute, null);
+  assert.equal(g.player.action, null);
+  assert.equal(g._autoLife.objId, 'gold_rock');
+  assert.equal(g.lastGatherObjId, 'gold_rock');
+  g._autoLifeTick();
+  assert.equal(g.player.action?.obj, gold);
+});
+
 test('a ready pick beyond 30 tiles beats a depleted local pick and another rock of the current kind', () => {
   const g = fresh({ layout: 'singapore' });
   g.fightLevel = () => 1000;
