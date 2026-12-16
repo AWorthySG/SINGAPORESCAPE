@@ -1,0 +1,136 @@
+export const sets = [
+  {
+    title: 'Counting kindness',
+    a: 'My school gave me a card on which to record my visits to a day centre. At first I went on Wednesdays because an empty square on that card was a reproach. By June I went because Mr Lim had taught me to play chess and was still waiting for me to beat him. I lost the card in September. I can tell you exactly how many Wednesdays I missed after that. One. I had flu.',
+    b: 'Every January I welcome a busload of students. In February I start again with a fresh busload. Each group earns its hours, and each group needs a morning to learn how Mrs Tan likes to be helped out of her chair. I would trade half those hours for the certainty of seeing a familiar face on Friday. Ask me how much help I have received when I have finished training the helpers.',
+    items: [
+      {
+        topic: 'Paraphrase',
+        prompt: 'Which phrase best conveys what the writer means by “an empty square on that card was a reproach”?',
+        correct: 'The blank space made the writer feel guilty about a duty left undone.',
+        wrong: [
+          'The blank space showed that the centre had failed to recognise a visit.',
+          'The writer worried that a teacher would publicly criticise the missed visit.',
+          'The writer felt insulted by the school’s insistence on recording attendance.',
+        ],
+        hint: 'Consider how a blank space can seem to pass judgement on someone.',
+        explain: 'A reproach expresses disapproval. The writer feels accused by the visible gap even though nobody has said a word.',
+      },
+      {
+        topic: 'Sentence structure',
+        prompt: 'What is the effect of giving “One” a sentence of its own?',
+        correct: 'It makes the near-perfect attendance after the card was lost especially striking.',
+        wrong: [
+          'It signals that the writer now finds the business of counting visits tiresome.',
+          'It suggests that the writer has had to think hard to recall a particular visit.',
+          'It gives the missed game the same weight as the writer’s many defeats at chess.',
+        ],
+        hint: 'Read the long sentence before “One”. What has the writer made the reader wait to discover?',
+        explain: 'After a long build-up, the single word delivers the tiny total of absences. The writer kept coming even without a record to fill in.',
+      },
+      {
+        topic: 'Inference',
+        prompt: 'Why does the writer describe how Mrs Tan gets out of her chair?',
+        correct: 'It shows how frequent changes of helper repeatedly consume staff time.',
+        wrong: [
+          'It suggests that students need medical qualifications to volunteer safely.',
+          'It illustrates why residents find it difficult to express their preferences.',
+          'It explains why more volunteers are needed in the mornings than on Fridays.',
+        ],
+        hint: 'Notice how often the same small piece of knowledge has to be taught.',
+        explain: 'Every new group needs a morning to learn the same routine. The example makes the cost of constant turnover visible.',
+      },
+      {
+        topic: 'Comparing arguments',
+        prompt: 'How does B qualify the encouraging experience in A?',
+        correct: 'The attachment A develops takes time that B’s succession of short visits may deny others.',
+        wrong: [
+          'B suggests that A’s personal enjoyment is evidence of a poorly supervised placement.',
+          'B considers a compulsory first visit harmful even when students later return willingly.',
+          'The benefits A describes depend on free time that B thinks pupils should spend studying.',
+        ],
+        hint: 'Compare the length of the chess rivalry with the interval between new groups.',
+        explain: 'A returns for months and forms a personal bond. In B, successive groups leave just as they learn a resident’s preferences.',
+      },
+      {
+        topic: 'Application in Singapore',
+        prompt: 'A junior college in Singapore can fund one service project. Which design best addresses both writers’ experiences?',
+        correct: 'Introduce pupils to residents, then arrange regular visits by the same small teams.',
+        wrong: [
+          'Rotate pupils among centres so each can discover as many different interests as possible.',
+          'Award extra hours to pupils who train each new group before its first visit.',
+          'Let pupils choose a single large event and invite residents from several centres.',
+        ],
+        hint: 'Look for a way to give a new volunteer a start and a resident a familiar face.',
+        explain: 'An introduction opens the door as the school card did for A. Returning teams let friendships develop and reduce B’s repeated training burden.',
+      },
+    ],
+  },
+  {
+    title: 'A photograph of the last night',
+    a: 'On the last night of our neighbourhood cinema, the man in front of me filmed the curtains closing. His screen glowed like an emergency exit. I spent the final minute willing him to put it away. When I got home, I searched for his clip. I wanted to hear again the little gasp that went round the hall as the two frayed edges met. There is, I concede, a certain convenience in other people’s bad manners.',
+    b: 'In the archive I keep twelve splendid photographs of the cinema façade. I would exchange six for one blurred picture of the queue at the side door. Did the schoolchildren still come in uniform? Where did the stallholder leave his cart? The photographer who tidied these distractions out of the frame made a handsome postcard. The distractions are precisely what my readers come here to find.',
+    items: [
+      {
+        topic: 'Imagery',
+        prompt: 'What does comparing the phone screen to “an emergency exit” suggest in this scene?',
+        correct: 'Its brightness draws the eye away from the spectacle the audience came to watch.',
+        wrong: [
+          'Its familiar light reassures viewers who are uneasy about the cinema closing.',
+          'It gives the writer a welcome escape from the sadness of the final screening.',
+          'It warns the writer that the crowd may rush for the doors when the film ends.',
+        ],
+        hint: 'Which object does the writer find it impossible to ignore in the dark hall?',
+        explain: 'An illuminated exit is designed to stand out in darkness. The unwanted glow similarly captures the writer’s attention during the last minute.',
+      },
+      {
+        topic: 'Tone',
+        prompt: 'How does “I concede” shape the tone of the final sentence?',
+        correct: 'It turns the criticism partly on the writer, who gladly benefits from the intrusion.',
+        wrong: [
+          'It expresses admiration for the technical skill required to film in the dark.',
+          'It conveys regret that the writer had openly rebuked a fellow audience member.',
+          'It implies suspicion that the man had planned to make money from the recording.',
+        ],
+        hint: 'Whose behaviour becomes amusing once the writer starts searching for the clip?',
+        explain: 'The writer still calls filming bad manners but admits to wanting the result. This reluctant admission makes the ending self-mocking.',
+      },
+      {
+        topic: 'Summary',
+        prompt: 'Which statement best summarises the archivist’s argument?',
+        correct: 'Details excluded for visual neatness may hold the richest evidence of everyday life.',
+        wrong: [
+          'A large number of photographs allows an archive to reconstruct a building accurately.',
+          'Photographs of buildings become more valuable as their architectural styles disappear.',
+          'Readers prefer informal pictures because technical flaws make an image feel authentic.',
+        ],
+        hint: 'Why would the archivist part with several fine pictures in exchange for a blurred one?',
+        explain: 'The queue could answer questions about pupils and traders that the postcards leave unanswered. Its value lies in the information it preserves.',
+      },
+      {
+        topic: 'Connecting passages',
+        prompt: 'What links the audience’s gasp in A with the queue in B?',
+        correct: 'Both reveal how people experienced a place through details a formal record might miss.',
+        wrong: [
+          'Both are deliberate public gestures intended to mark the loss of a much-loved building.',
+          'Both show how the presence of a camera alters the behaviour of ordinary people.',
+          'Both supply proof that the cinema remained commercially successful until it closed.',
+        ],
+        hint: 'Imagine a photograph showing just the empty cinema. What would it leave out?',
+        explain: 'The gasp conveys a shared emotion and the queue shows daily habits. Each adds human experience to a record of the building.',
+      },
+      {
+        topic: 'Application in Singapore',
+        prompt: 'A Singapore arts group plans to document a theatre’s last show. Which proposal best meets B’s research needs while addressing A’s complaint?',
+        correct: 'With consent, use unobtrusive fixed cameras to capture arrivals and audience reactions.',
+        wrong: [
+          'Invite every audience member to livestream the final scene from a different seat.',
+          'Commission a photographer to record the restored auditorium before the doors open.',
+          'Ask the cast to recreate the curtain call for a studio portrait the following day.',
+        ],
+        hint: 'Consider what the record would contain and what a spectator would notice during the show.',
+        explain: 'The cameras preserve ordinary behaviour and shared reactions. Their fixed positions let spectators watch without a forest of glowing screens.',
+      },
+    ],
+  },
+];

@@ -217,7 +217,7 @@ export function festivalHTML(game) {
   return `<div data-festivals>
     <div class="lp-card">
       <b>Singapore festivals</b>
-      <div class="lp-muted">Take an H2 Economics quiz for each skill in any order. Each personal best counts for every event with that skill. Only the daily feature changes.</div>
+      <div class="lp-muted">Take a quiz for each skill in any order. Mixed, H2 Economics and GP Paper 2 rounds all count. Each personal best counts for every event with that skill. Only the daily feature changes.</div>
       <div class="lp-row"><span class="lp-tag">${count('title')} titles</span><span class="lp-tag">${count('cup')} trophies</span>
         <span class="lp-tag">${count('relay')} pennants</span></div>
       <label>Choose an event · ★ Featured today

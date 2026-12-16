@@ -227,6 +227,32 @@
   line-height:1.45;
 }
 #game-root #modal-body .lp-shell .exam-subjects { border-color:var(--lp-teal); }
+#game-root #modal-body .lp-shell .exam-reading { margin:12px 0; }
+#game-root #modal-body .lp-shell .exam-reading > strong { font-size:1.08em; }
+#game-root #modal-body .lp-shell .exam-passage {
+  margin-top:8px;
+  background:#fffdf6;
+  border:1px solid #b5cabe;
+  border-left:5px solid var(--lp-teal);
+  border-radius:5px 12px 12px 5px;
+}
+#game-root #modal-body .lp-shell .exam-passage[data-passage="B"] {
+  border-color:#c4c8e0;
+  border-left-color:#565686;
+}
+#game-root #modal-body .lp-shell .exam-passage summary {
+  color:var(--lp-teal);
+  padding:11px 12px;
+  min-height:44px;
+}
+#game-root #modal-body .lp-shell .exam-passage[data-passage="B"] summary { color:#484874; }
+#game-root #modal-body .lp-shell .exam-passage > div {
+  padding:0 14px 13px;
+  font-weight:650;
+  line-height:1.55;
+  user-select:text;
+  -webkit-user-select:text;
+}
 #game-root #modal-body .lp-shell .exam-hint { background:#ffedbb; border-color:#bb8011; font-size:.96em; }
 #game-root #modal-body .lp-shell .exam-again { font-weight:950; color:#904923; }
 #game-root #modal-body .lp-shell :is(.exam-context,.exam-prompt,.exam-review,.exam-answers button span) {

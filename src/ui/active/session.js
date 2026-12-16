@@ -4,20 +4,20 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function track({ order, marks, index }) {
-  return `<ol class="exam-track" aria-label="Question progress">${order.map((_, i) => {
+  return `<ol class="exam-track" aria-label="Question progress">${order.map((subject, i) => {
     const result = marks[i];
     const state = result == null ? i === index ? 'current' : 'waiting' :
       result === 20 ? 'right' : result === 10 ? 'retry' : 'missed';
     const symbol = result == null ? i + 1 : result === 20 ? '✓' : result === 10 ? '½' : '×';
-    const label = 'Question ' + (i + 1) + (result == null ? '' : ' · ' + result + ' of 20');
+    const label = 'Question ' + (i + 1) + ' · ' + subject.name + (result == null ? '' : ' · ' + result + ' of 20');
     return `<li class="exam-${state}" aria-label="${esc(label)}" ${i === index ? 'aria-current="step"' : ''}>
-      <b>${symbol}</b></li>`;
+      <b>${symbol}</b><span>${esc(subject.short)}</span></li>`;
   }).join('')}</ol>`;
 }
 
 function answers({ question: q, firstMiss }, assisted) {
   const retry = firstMiss >= 0;
-  const long = q.options.some(a => a.length > 32);
+  const long = q.passage || q.options.some(a => a.length > 32);
   return `${retry ? '<p class="exam-again" role="status">Try once more for 10 points.</p>' : ''}
     ${assisted || retry ? `<p class="exam-hint"><b>Hint</b> · ${esc(q.hint)}</p>` : ''}
     <div class="lp-picks exam-answers" style="--lp-cols:${long ? 1 : 2}">${q.options.map((answer, i) =>
@@ -37,13 +37,21 @@ function solution(view, mode) {
     <button type="button" class="lp-action lp-good exam-next" data-next>${esc(action)} ›</button>`;
 }
 
+function readingHTML(q, solved) {
+  if (!q.passage) return q.context ? `<div class="exam-context">${esc(q.context)}</div>` : '';
+  const passage = (letter, text) => `<details class="exam-passage" data-passage="${letter}"${solved ? '' : ' open'}>
+      <summary>Passage ${letter}</summary><div>${esc(text)}</div></details>`;
+  return `<div class="exam-reading"><strong>${esc(q.title)}</strong>
+    ${passage(q.passage, q.context)}${q.comparison ? passage('B', q.comparison) : ''}</div>`;
+}
+
 export function questionHTML(view, mode) {
   const { index, order, subject, question: q, solved, score } = view;
   return `${track(view)}
     <div class="lp-row"><b>Question ${index + 1} of ${order.length}</b><span class="lp-tag">${score} / 100</span></div>
     <div class="lp-instructions" aria-live="polite">
       <h3>${esc(subject.name)}</h3><span class="exam-topic">${esc(q.topic)}</span>
-      ${q.context ? `<div class="exam-context">${esc(q.context)}</div>` : ''}
+      ${readingHTML(q, solved)}
       ${q.figure ? `<div class="lp-scene">${q.figure}</div>` : ''}
       <p class="exam-prompt">${esc(q.prompt)}</p></div>
     ${solved ? solution(view, mode) : answers(view, mode === 'assisted')}`;
@@ -51,19 +59,32 @@ export function questionHTML(view, mode) {
 
 // A paper is static between answers. It can stay open over a window switch
 // without ticking, scheduling work or consuming any gameplay items.
-export function runSession(ui, root, skill, createQuiz, complete) {
+export function runSession(ui, root, skill, quiz, complete) {
   const { game, modal } = ui, model = game.lifePlay, doc = root.ownerDocument;
   const mode = model.mode(skill), controller = new AbortController(), { signal } = controller;
-  const quiz = createQuiz(game);
   const leave = () => controller.abort();
   modal.leaveLifePlay = leave;
   const current = () => !signal.aborted && ui.modal === modal && !doc.hidden;
 
   function paint() {
     const view = quiz.view;
+    const retry = !view.solved && view.firstMiss >= 0;
+    const closed = retry ? [...root.querySelectorAll('[data-passage]:not([open])')].map(el => el.dataset.passage) : [];
     root.innerHTML = questionHTML(view, mode);
+    for (const letter of closed) root.querySelector(`[data-passage="${letter}"]`).open = false;
     const body = root.closest('#modal-body');
-    if (body) body.scrollTop = 0;
+    if (body) {
+      body.scrollTop = 0;
+      // Keep the prompt and hint together on a retry, even on a short phone.
+      if (view.question.passage && (retry || view.solved)) {
+        const prompt = root.querySelector('.exam-prompt');
+        const top = body.getBoundingClientRect().top;
+        const feedback = root.querySelector(retry ? '.exam-hint' : '.exam-next');
+        if (feedback.getBoundingClientRect().bottom > top + body.clientHeight) {
+          body.scrollTop = Math.max(0, prompt.getBoundingClientRect().top - top - 12);
+        }
+      }
+    }
     const focus = view.solved ? root.querySelector('[data-next]') : root.querySelector('[data-answer]:enabled');
     if (current()) focus?.focus({ preventScroll: true });
   }
@@ -76,14 +97,15 @@ export function runSession(ui, root, skill, createQuiz, complete) {
   function advance() {
     if (!current() || !quiz.view.solved) return;
     quiz.next();
-    const { done, score, marks } = quiz.view;
+    const { done, score, marks, order } = quiz.view;
     if (!done) return paint();
     leave();
     const perfect = marks.filter(n => n === 20).length;
-    const record = perfect === marks.length ? 'Perfect paper' : `H2 Economics · ${perfect}/${marks.length} on the first try`;
+    const subject = order.every(s => s === order[0]) ? order[0].name : 'Mixed quiz';
+    const record = subject + ' · ' + (perfect === marks.length ? 'Perfect paper' : `${perfect}/${marks.length} on the first try`);
     const result = model.finish(skill, mode, score / 100, record);
     if (!result) return;
-    const breakdown = marks.map((n, i) => `Q${i + 1} ${n}/20`).join(' · ');
+    const breakdown = marks.map((n, i) => `Q${i + 1} ${order[i].short} ${n}/20`).join(' · ');
     complete(result, breakdown, record);
   }
   root.addEventListener('click', event => {

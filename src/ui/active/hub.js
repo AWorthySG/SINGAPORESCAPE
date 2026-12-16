@@ -8,6 +8,14 @@ import { esc, runSession } from './session.js';
 export const groups = SKILL_GROUPS.filter(group => group.id !== 'combat').map(group =>
   [group.name, SKILLS.filter(skill => skill.group === group.id && LIFE_IDS.has(skill.id))]);
 const names = { auto: 'Auto', assisted: 'Assisted', active: 'Active' };
+// Keep the banks lazy. The choice lasts for this game session and never
+// changes a skill's training style, XP timer or saved records.
+const chosenPaper = new WeakMap();
+const papers = [
+  { id: 'mixed', label: 'Mixed', title: 'Mixed quiz', help: '3 H2 Economics questions and 2 General Paper comprehension questions on one topic.' },
+  { id: 'economics', label: 'H2 Economics', title: 'H2 Economics quiz', help: '5 questions on economic concepts, diagrams and real-world decisions.' },
+  { id: 'gp', label: 'GP Paper 2', title: 'General Paper · Paper 2', help: 'Read two short passages and answer 5 multiple-choice questions, including comparison and application to Singapore.' },
+];
 const descriptions = {
   auto: 'Train as usual at 100% XP. Choose Assisted or Active to join an optional round.',
   assisted: `Look for Play now while training. Follow the hints for up to ${activityXpPercent('assisted', 100)}% extra XP. You can skip any invitation.`,
@@ -20,15 +28,16 @@ const action = (key, label, primary = false) => `<button type="button" class="lp
 
 function banner(game, skill) {
   const s = SKILL_BY_ID[skill];
+  const paper = chosenPaper.get(game) || papers[0];
   return `<div class="lp-cover">${skillIconSVG(skill, 52)}<div><small>${esc(s.name)} · Lv ${game.skills.level(skill).toLocaleString('en-GB')}</small>
-    <strong>H2 Economics quiz</strong></div></div>`;
+    <strong>${esc(paper.title)}</strong></div></div>`;
 }
 
 function library(game) {
   const model = game.lifePlay;
   return `<div class="lp-cover">${skillIconSVG('fishing', 48)}<div><strong>Pick a skill to boost</strong>
     <small>${LIFE_IDS.size} life skills · 1 minute of bonus XP</small></div></div>
-    <p class="exam-subjects">Each round has five H2 Economics questions.</p>
+    <p class="exam-subjects">Choose H2 Economics, General Paper comprehension (Paper 2) or a mix of both. Each round has five multiple-choice questions.</p>
     <p class="lp-muted">Training continues while you answer. No time limit or entry fee.</p>
     <input type="search" class="lp-find" placeholder="Find a life skill" aria-label="Search life skills">
     ${groups.map(([group, skills]) => `<section data-group><h3>${group}</h3>
@@ -43,9 +52,16 @@ function library(game) {
 
 function lobby(game, skill) {
   const model = game.lifePlay, entry = model.entries[skill];
+  const paper = chosenPaper.get(game) || papers[0];
   const mode = model.mode(skill), bonus = model.bonus(skill);
   const seconds = bonus ? Math.ceil((entry.until - game.playMs) / 1000) : 0;
-  return banner(game, skill) + `<p class="exam-subjects">5 questions · 20 points each · No time limit</p>
+  return banner(game, skill) + `<section class="lp-card">
+    <strong id="exam-choice">Quiz subject</strong>
+    <div class="lp-tabs" role="group" aria-labelledby="exam-choice" aria-describedby="exam-format">${papers.map(p =>
+      `<button type="button" data-paper="${p.id}" aria-pressed="${p === paper}">${esc(p.label)}</button>`).join('')}</div>
+    <p id="exam-format">${esc(paper.help)}</p>
+    <div class="lp-muted">5 questions · 20 points each · No time limit</div>
+  </section>
   <div class="lp-card">
     <div class="lp-row"><strong>Training style</strong>${entry?.rounds ? `<span class="lp-tag">Best ${entry.best}/100</span>` : ''}</div>
     <div class="lp-tabs" role="group" aria-label="Training style">${MODES.map(m =>
@@ -124,6 +140,17 @@ export function openHub(ui, initialSkill, back) {
         if (!d) return;
         if (d.tab != null) return directory(+d.tab);
         if (d.skill) return play(d.skill);
+        if (d.paper && skill) {
+          const paper = papers.find(p => p.id === d.paper);
+          if (!paper) return;
+          chosenPaper.set(game, paper);
+          for (const button of root.querySelectorAll('[data-paper]')) {
+            button.setAttribute('aria-pressed', String(button.dataset.paper === paper.id));
+          }
+          root.querySelector('.lp-cover strong').textContent = paper.title;
+          root.querySelector('#exam-format').textContent = paper.help;
+          return;
+        }
         if (d.mode && skill) { model.setMode(skill, d.mode); return draw(); }
         if (d.action === 'close') return ui.closeModal();
         if (d.action === 'guide') return guide();
@@ -136,6 +163,7 @@ export function openHub(ui, initialSkill, back) {
 
   function startRound() {
     const id = skill;
+    const paper = chosenPaper.get(game) || papers[0];
     if (!LIFE_IDS.has(id) || model.mode(id) === 'auto') return;
     ui.openModal(SKILL_BY_ID[id].name + ' · ' + names[model.mode(id)], body => {
       const modal = ui.modal;
@@ -148,7 +176,7 @@ export function openHub(ui, initialSkill, back) {
       };
       import('./academy/quiz.js').then(({ createQuiz }) => {
         if (ui.modal !== modal || !root.isConnected) return;
-        runSession(ui, root, id, createQuiz, (result, summary, record) => {
+        runSession(ui, root, id, createQuiz(game, Math.random, paper.id), (result, summary, record) => {
           const festival = awardFestival(game, id, result.score);
           draw(resultHTML(game, id, result, summary, record, festival));
         });

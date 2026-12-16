@@ -5,6 +5,7 @@ import { LIFE_IDS, LifePlay, ROUND_MS } from '../src/game/lifePlay.js';
 import { Skills } from '../src/game/skillset.js';
 import { groups } from '../src/ui/active/hub.js';
 import { createQuiz, subjects } from '../src/ui/active/academy/quiz.js';
+import { papers } from '../src/ui/active/academy/generalPaper.js';
 import { questionHTML } from '../src/ui/active/session.js';
 import { awardFestival, festivalHTML } from '../src/ui/active/festivals.js';
 import { recordsHTML } from '../src/ui/active/records.js';
@@ -18,20 +19,74 @@ function create() {
   return game;
 }
 
-test('all life skills use only H2 Economics and exclude combat skills', () => {
+test('life skill quizzes offer H2 Economics and General Paper and exclude combat skills', () => {
   const ids = groups.flatMap(([, skills]) => skills.map(s => s.id));
   assert.equal(ids.length, LIFE_IDS.size);
   assert.deepEqual(new Set(ids), LIFE_IDS);
   assert.deepEqual(new Set(ids), new Set(SKILLS.filter(s => s.group !== 'combat' && !s.hidden).map(s => s.id)));
-  assert.deepEqual(subjects.map(s => s.id), ['economics']);
+  assert.deepEqual(subjects.map(s => s.id), ['economics', 'gp']);
+});
+
+test('mixed rounds keep two related GP MCQs together and award the same points as Economics', () => {
+  const quiz = createQuiz(create(), () => 0.35);
+  const order = quiz.view.order.map(subject => subject.id);
+  assert.equal(order.filter(id => id === 'economics').length, 3);
+  assert.equal(order.lastIndexOf('gp') - order.indexOf('gp'), 1);
+  const readings = [];
+  for (let i = 0; i < 5; i++) {
+    const { question, subject } = quiz.view;
+    assert.equal(new Set(question.options).size, 4);
+    if (subject.id === 'gp') {
+      readings.push(question);
+      assert.match(questionHTML(quiz.view, 'active'), /General Paper · Paper 2/);
+      assert.match(questionHTML(quiz.view, 'active'), /data-passage="[AB]" open/);
+    }
+    quiz.answer(question.answer);
+    quiz.next();
+  }
+  assert.equal(readings[0].title, readings[1].title);
+  assert.notEqual(readings[0].prompt, readings[1].prompt);
+  assert.equal(quiz.view.done, true);
+  assert.equal(quiz.view.score, 100);
+});
+
+test('GP practice rotates full papers and shows the source text for every question and retry', () => {
+  const game = create(), topics = new Set();
+  for (let round = 0; round < papers.length; round++) {
+    const quiz = createQuiz(game, () => 0.62, 'gp');
+    const title = quiz.view.question.title;
+    assert.ok(!topics.has(title));
+    topics.add(title);
+    const prompts = new Set();
+    for (let i = 0; i < 5; i++) {
+      const { question: q, subject } = quiz.view;
+      assert.equal(subject.id, 'gp');
+      assert.equal(q.title, title);
+      prompts.add(q.prompt);
+      const html = questionHTML(quiz.view, 'active');
+      assert.equal((html.match(/data-answer=/g) || []).length, 4);
+      assert.equal(html.includes('data-passage="A"'), i !== 2);
+      assert.equal(html.includes('data-passage="B"'), i >= 2);
+      assert.equal(q.options[q.answer], q.correct);
+      quiz.answer((q.answer + 1) % 4);
+      assert.match(questionHTML(quiz.view, 'active'), /class="exam-hint"/);
+      assert.equal(quiz.view.question, q);
+      quiz.answer(q.answer);
+      assert.match(questionHTML(quiz.view, 'active'), /Correct on retry/);
+      quiz.next();
+    }
+    assert.equal(prompts.size, 5);
+    assert.equal(quiz.view.done, true);
+    assert.equal(quiz.view.score, 50);
+  }
 });
 
 test('five distinct H2 Economics questions still award up to 100 points across a reshuffle', () => {
   const game = create();
   // Leave three templates in the deck. The new shuffle would otherwise
   // bring back one of those three before this round ends.
-  for (let i = 0; i < subjects[0].bank.length - 3; i++) createQuiz(game, () => .999);
-  const quiz = createQuiz(game, () => 1.5 / subjects[0].bank.length);
+  for (let i = 0; i < subjects[0].bank.length - 3; i++) createQuiz(game, () => .999, 'economics');
+  const quiz = createQuiz(game, () => 1.5 / subjects[0].bank.length, 'economics');
   const seen = new Set();
   for (let i = 0; i < 5; i++) {
     const view = quiz.view;
