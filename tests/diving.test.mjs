@@ -410,6 +410,7 @@ test('auto gather dives: a ticked reef, and the Life skills shortcut to the best
   const g = newGame();
   setLevel(g, 'diving', resourceLevel(15));
   g.toggleGatherPick(['sea_glass_cove']);
+  g.setGatherRange('diving', 0);
   assert.ok(g.startGatherPicks(), 'Start walks to the ticked reef');
   for (let i = 0; i < 400 && g.player.action?.type !== 'dive'; i++) g.update(600);
   assert.equal(g.player.action?.obj?.objId, 'sea_glass_cove');

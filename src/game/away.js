@@ -19,6 +19,7 @@ import { AUTO_KINDS, jobKey, nextJob, tradeRecipes } from './autoprocess.js';
 import { diveBreath } from './diving.js';
 import { EQUIP_SLOTS } from './equipment.js';
 import { gatherAccess } from './gatheraccess.js';
+import { GATHER_RANGES, inGatherArea, validGatherArea } from './gatherarea.js';
 import { QUALITY } from './loot.js';
 import { LIFE_SHORTCUTS, startLifeAuto } from './quickbar.js';
 import { activeRelief, setActiveRelief } from './relief.js';
@@ -46,6 +47,9 @@ function validWork(data, w) {
     case 'life': return LIFE_SHORTCUTS.includes(w.skill) && w.skill !== 'parenting';
     case 'gather': {
       if (!data.settings.autoGather || !known(OBJECTS, w.id) || (!tile && (w.x != null || w.y != null))) return false;
+      if (w.area != null && (!record(w.area) || !whole(w.area.x) || !whole(w.area.y)
+          || !GATHER_RANGES.includes(w.area.radius) || w.area.radius === 0 || w.best != null
+          || !Array.isArray(data.settings.gatherPicks) || !data.settings.gatherPicks.includes(w.id))) return false;
       const def = OBJECTS[w.id];
       return GATHER_TYPES.has(def.type) && (w.best == null || w.best === def.skill) &&
         (def.type !== 'fishing' || (known(TACKLE, data.fishingTackle) &&
@@ -94,7 +98,12 @@ function gather(game, w) {
   const node = w.x == null && w.y == null ? null : site(game, w);
   if ((!node && (w.x != null || w.y != null)) || gatherAccess(game)(node || def)) return false;
   const picks = !w.best && game.gatherPicks.has(w.id) ? def.skill : null;
-  game._startGatheringJob(w.id, { best: w.best, picks });
+  // The same centre survives every away slice, including a wait between
+  // nodes. A malformed checkpoint must never turn into an unrestricted trip.
+  if (w.area != null && (!picks || !validGatherArea(game.world, w.area)
+      || !inGatherArea(w.area, game.player.x, game.player.y)
+      || (node && !inGatherArea(w.area, node.x, node.y)))) return false;
+  game._startGatheringJob(w.id, { best: w.best, picks, area: w.area && { ...w.area } });
   if (!node) return true; // already waiting for the resource to respawn
   if (!game._gatherAt(node)) return false;
   const a = game.player.action;

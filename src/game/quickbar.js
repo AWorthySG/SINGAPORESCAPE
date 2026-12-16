@@ -188,6 +188,11 @@ function startKeeping(game) {
   return game.goToObject(o);
 }
 
+function pickRangeLabel(game, skill) {
+  const radius = game.gatherRange(skill);
+  return radius ? `Within ${radius} tiles of start` : 'Anywhere';
+}
+
 /** Preview the same choice startLifeSkill will make on tap. A blocked
  *  shortcut still works: it explains what you need in the chat. */
 export function lifeShortcutPlan(game, skill) {
@@ -205,7 +210,9 @@ export function lifeShortcutPlan(game, skill) {
     if (selected.length) {
       const sources = gatherSources().filter((s) => s.skill === skill);
       const names = selected.map((id) => sources.find((s) => s.objIds?.includes(id))?.name || id);
-      return { action: 'Start gathering', hint: names.join(' · '), detail: names.length > 2 ? `${names[0]} · ${names[1]} +${names.length - 2} more` : null };
+      const hint = names.join(' · ');
+      const label = names.length > 2 ? `${names[0]} · ${names[1]} +${names.length - 2} more` : hint;
+      return { action: 'Start gathering', hint, detail: `${label} · ${pickRangeLabel(game, skill)}` };
     }
     const pick = bestGatherPick(game, skill);
     if (pick) {
@@ -364,8 +371,9 @@ function fishingPlan(game, picks, auto) {
     const access = gatherAccess(game), ready = picks.filter((id) => !access(OBJECTS[id]));
     if (!ready.length) return autoBlocked(label, fishingBlocker(game, picks)?.message);
     const skipped = picks.length - ready.length;
+    const rig = skipped ? `${label} · Skipping ${skipped} unavailable pick${skipped === 1 ? '' : 's'}` : label;
     return { action, hint: ready.map((id) => OBJECTS[id].name).join(' · '),
-      detail: skipped ? `${label} · Skipping ${skipped} unavailable pick${skipped === 1 ? '' : 's'}` : label };
+      detail: `${rig} · ${pickRangeLabel(game, 'fishing')}` };
   }
   const best = auto ? bestWorkable(game, 'fishing') : bestGatherPick(game, 'fishing')?.src;
   if (!best) return autoBlocked(label, fishingBlocker(game)?.message || 'No suitable water is safe to reach from here.');
@@ -381,7 +389,7 @@ function gatherPlan(game, skill) {
     const access = gatherAccess(game), reasons = picks.map((id) => access(OBJECTS[id]));
     const hint = picks.map((id) => OBJECTS[id]?.name || id).join(' · ');
     return reasons.every(Boolean) ? autoBlocked(hint, reasons[0].message)
-      : { action: 'Auto gather', hint, detail: 'Rotate through your available picks.' };
+      : { action: 'Auto gather', hint, detail: pickRangeLabel(game, skill) };
   }
   const patch = skill === 'farming' && patchPlan(game);
   if (patch) return { ...patch, action: 'Auto tend', hint: 'Harvest ripe crops and plant your best seeds nearby.', patch: true };
@@ -453,6 +461,7 @@ export function lifeAutoPlan(game, skill) {
     if (!a && skill === 'farming' && game._autoLife?.kind === 'farm') detail = 'Waiting for ripe crops or more seeds.';
     if (a?.type === 'orchid' && a.job === 'wait') detail = 'Bring another seedling or wait for a bloom.';
     if (a?.type === 'hawk') detail = 'Selling dishes from your bag and bank.';
+    if (game._autoLife?.picks === skill) detail = [detail, pickRangeLabel(game, skill)].filter(Boolean).join(' · ');
     return { active: true, action: 'Stop Auto', hint, detail };
   }
   if (!game.player.alive) return { active: false, ...autoBlocked('Wait for respawn.') };
