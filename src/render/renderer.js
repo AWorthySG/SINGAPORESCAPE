@@ -190,7 +190,7 @@ function overheadInView(x, y, tx, ty, vw, vh, n) {
   return !(y > bottom && ty > bottom);
 }
 // The pill over your head while a boss's signature move holds you: [words, colour].
-const PLAYER_DOT_STATUS = { poison: ['Poisoned', '#2f8a2a'], burn: ['Burning', '#c0501a'], bleed: ['Bleeding', '#a01a2a'], chill: ['Chilled', '#2a7a9a'] };
+const PLAYER_DOT_STATUS = { poison: ['Poisoned', '#296d32'], burn: ['Burning', '#ac4317'], bleed: ['Bleeding', '#a01a2a'], chill: ['Chilled', '#246582'] };
 const ROOTED_STATUS = ['Rooted', '#6a4a2a'], STUNNED_STATUS = ['Stunned', '#7a5a9a'];
 
 // Base terrain colours (RGB): a bright pastel world in the A-Worthy palette

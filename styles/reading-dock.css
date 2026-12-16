@@ -1,0 +1,234 @@
+/* The life gauge, skill buttons and shortcuts share the dock's footprint.
+   A chapter scene hides the buttons in story.css. The desktop shell now
+   paints its own background too, so it must step aside with its contents. */
+#game-root.story-on > #centre-hud { visibility: hidden; }
+
+/* Keep HP legible across the boundary between the pink fill and dark track.
+   The labels beside Faith and Special pick up their ring's colour. */
+#game-root:not(.life-active) #centre-hud #hp-bar :is(.hpb-label, .hpb-num, .hpb-ward) {
+  -webkit-text-stroke: .09em var(--vit-cream);
+  paint-order: stroke fill;
+  text-shadow: 0 1px 2px var(--vit-cream);
+}
+#game-root #centre-hud #combat-resources :is(#prayer-orb, #spec-orb) .orb-cap {
+  color: var(--ring);
+  justify-self: start;
+}
+#game-root #centre-hud #combat-resources .orb :is(#prayer-orb-value, #spec-orb-value) {
+  justify-self: start;
+}
+#game-root #centre-hud #quick-slot .qs-n {
+  padding-inline: 4px;
+  min-width: 16px;
+  background: var(--dk-ink);
+  color: var(--dk-cream-hi);
+  font: 850 var(--read-note)/1.25 var(--font);
+  font-variant-numeric: tabular-nums;
+  border-radius: 6px;
+}
+
+/* In a narrow bottom bar the second gauge can leave just enough room for
+   the numbers. Measure the space left after padding, including in Gather. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root #centre-hud #hp-bar { container: lifeReading / inline-size; }
+  #game-root #centre-hud #hp-bar.tight.warded { flex-wrap: wrap; align-content: center; }
+}
+@container lifeReading (max-width: 145px) {
+  #game-root #centre-hud #hp-bar.tight .hpb-heart { display: none; }
+  #game-root #centre-hud #hp-bar.tight .hpb-num {
+    font-size: clamp(12px, 14cqi, var(--card-v, calc(var(--vit-value) * .88)));
+  }
+  #game-root #centre-hud #hp-bar.tight.warded .hpb-num {
+    font-size: clamp(11px, 10cqi, var(--card-v, 16px));
+  }
+  #game-root #centre-hud #hp-bar.tight.warded .hpb-ward { font-size: var(--read-key); }
+}
+@container lifeReading (max-width: 105px) {
+  #game-root.life-active #centre-hud #hp-bar.tight.warded :is(.hpb-num, .hpb-ward) {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  #game-root.life-active #centre-hud #hp-bar.tight.warded .hpb-bar { grid-row: 3; }
+}
+
+/* The Auto modes are toggles, separate from the larger skills. The captions
+   use the same three names as the buttons' accessible labels. */
+#game-root #auto-seg .auto-pill {
+  border-radius: var(--mode-radius, 50%);
+  align-content: center;
+}
+#game-root #auto-seg .auto-pill::before {
+  content: attr(data-auto);
+  display: var(--mode-caption, none);
+  grid-row: 2;
+  text-transform: capitalize;
+  font: 800 var(--read-key)/1.1 var(--font);
+  letter-spacing: -.015em;
+}
+#game-root #auto-seg .auto-pill:not(.on) .hud-control-icon { opacity: .87; }
+#game-root #auto-seg .auto-pill.on.paused {
+  background: var(--ho-gold-soft);
+  border-color: var(--ho-gold-ink);
+  box-shadow: 0 2px 0 #d6a84c;
+}
+#game-root #auto-seg #play-hud .ph-bar { grid-template-columns: minmax(0, 1fr); }
+#game-root #auto-seg #play-hud .ph-rested { color: #17563a; }
+#game-root #auto-seg #play-hud .ph-grave { font-variant-numeric: tabular-nums; }
+#game-root #life-current .lc-skill { color: #175f4a; }
+#game-root #life-current .lc-status { font-variant-numeric: tabular-nums; }
+
+/* Hotkeys occupy the top corners, the clock the middle and the state a
+   separate strip. Hide only the text-only dot. Merchant costs contain
+   the inline coin artwork and keep their badge. */
+#game-root #ability-buttons .ability-btn { border-radius: 11px; }
+#game-root #ability-buttons .ab-cost:not(:has(> *)) { display: none; }
+#game-root #ability-buttons .ability-btn :is(.ab-key, .ab-profession) {
+  top: 0;
+  padding: 2px 3px;
+  border: 0;
+  font: 850 var(--read-key)/1.1 var(--font);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#game-root #ability-buttons .ab-key {
+  left: 0;
+  border-radius: 0 0 7px;
+  background: var(--cf-ink);
+  min-width: 18px;
+  max-width: 100%;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#game-root #ability-buttons .ab-profession {
+  right: 0;
+  border-radius: 0 0 0 7px;
+  background: var(--wk-petrol);
+  color: var(--cf-cream);
+}
+#game-root #ability-buttons .ability-btn:is(.active, .armed, .queueable, .queued) .ab-state {
+  font: 850 var(--read-key)/1.2 var(--font);
+}
+#game-root #ability-buttons .ability-btn:is(.active, .queueable, .queued) .ab-cd {
+  top: calc(50% - 1px);
+}
+#game-root #ability-buttons .ability-btn.active:not(.queueable) .ab-state {
+  background: var(--wk-petrol);
+  color: var(--cf-cream);
+}
+#game-root #ability-buttons .ability-btn.locked .ab-cd {
+  font: 800 var(--read-note)/1.2 var(--font);
+  border-radius: 6px;
+}
+#game-root #desk-bar :is(kbd, small),
+#game-root #centre-hud #quickbar .qb-slots .qb-key {
+  font: 850 var(--read-key)/1.2 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+/* Only a vacant slot has a plain plus in place of an icon. */
+#game-root #desk-bar button:not(:hover, :focus-visible):not(:has(> .db-art > *)) {
+  color: var(--wk-cream);
+  background: rgb(255 250 240 / 6%);
+  border-style: dashed;
+  border-color: rgb(255 250 240 / 55%);
+  box-shadow: none;
+}
+#game-root #desk-bar button:not(:hover, :focus-visible):not(:has(> .db-art > *)) kbd {
+  background: transparent;
+  color: inherit;
+}
+#game-root #quickbar.open .qb-pop .qb-lbl {
+  font: 800 var(--read-key)/1.1 var(--font);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* The laptop dock has 566px inside its frame. Reserving the gauge's actual
+   width gives six skills 300px. A seventh from full armour takes two rows
+   of four and three without shrinking any skill below 44px. */
+@media (min-width: 1024px) and (max-width: 1279px) and (hover: hover) and (pointer: fine),
+       (min-width: 1024px) and (max-height: 600px) and (hover: hover) and (pointer: fine) {
+  #game-root:not(.life-active) #centre-hud > #ability-bar {
+    grid-template-columns: max-content minmax(0, 1fr) var(--vit-orb-w);
+  }
+  #game-root #ability-buttons.has-technique.has-set-skill .ability-btn {
+    flex-basis: calc(25% - 5px);
+  }
+}
+
+/* On a roomy dock use the space alongside the shortcut art for its key,
+   keeping the whole picture visible. Compact docks keep their corner keys. */
+@media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root #centre-hud { container-name: gameDock; }
+}
+@container gameDock (min-width: 640px) {
+  #game-root #centre-hud.desk-bar-on #auto-seg {
+    --mode-caption: block;
+    --mode-radius: 11px;
+    --dk-pill-w: 44px;
+    --dk-pill-h: 42px;
+  }
+  #game-root #ability-buttons .ability-btn:is(.active, .armed, .queueable, .queued) .ab-state {
+    font-size: var(--read-hud);
+  }
+  #game-root #ability-buttons .ability-btn.locked .ab-cd { font-size: var(--read-hud); }
+  #game-root #desk-bar button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 2px;
+  }
+  #game-root #desk-bar .db-art { max-width: 100%; }
+  #game-root #desk-bar kbd {
+    position: static;
+    padding: 2px;
+    border-radius: 5px;
+    color: var(--wk-petrol-dk);
+    background: rgb(31 74 79 / 10%);
+  }
+}
+
+@media (pointer: coarse) {
+  #game-root #auto-seg {
+    --mode-caption: block;
+    --mode-radius: 12px;
+    --dk-pill-icon: 23px;
+  }
+  #game-root #centre-hud #ability-bar #auto-seg { border-radius: 17px; }
+  #game-root #attack-btn {
+    border: 2px solid var(--ho-gold);
+    background: #754c31;
+    color: var(--wk-cream-hi);
+    box-shadow: 0 0 0 1px var(--dk-ink), 0 3px 0 var(--dk-ink);
+  }
+  #game-root #attack-btn .atk-label { font-size: var(--read-hud); letter-spacing: 0; }
+  #game-root #interact-btn {
+    padding: 1px 2px;
+    border-radius: 15px;
+    background: var(--wk-mint);
+    border-color: var(--dk-ink);
+    color: var(--dk-ink);
+    box-shadow: 0 3px 0 var(--dk-ink);
+  }
+  #game-root #interact-btn.warn { background: var(--ho-gold-soft); }
+  #game-root #interact-btn .ib-verb { font: 900 var(--read-note)/1 var(--font); }
+  #game-root #interact-btn .ib-noun { font: 750 var(--read-key)/1.04 var(--font); }
+  /* Pin the gathering picture on the rim to leave room for the verb and
+     two lines of a name or level requirement, even on a turned phone. */
+  #game-root #interact-btn.has-icon { padding-top: 11px; }
+  #game-root #interact-btn .ib-icon { position: absolute; inset: -7px 0 auto; }
+  #game-root #interact-btn .ib-icon :is(img, svg) { width: 17px; height: 17px; }
+  #game-root :is(#attack-btn.held, #attack-btn:active, #interact-btn:active) {
+    box-shadow: 0 1px 0 var(--dk-ink);
+  }
+  #game-root #life-current .lc-status { font-size: var(--read-note); }
+  /* Fit the three lines in a 48px technique button. */
+  #game-root #ability-buttons .ability-btn .ab-profession { padding-block: 1px; }
+  #game-root #ability-buttons .ability-btn:not(.locked) .ab-cd { font-size: var(--read-hud); padding-block: 0; }
+  #game-root #ability-buttons .ability-btn.queued .ab-state { line-height: 1.1; }
+  @container focusMeter (min-width: 120px) {
+    #game-root #auto-seg #play-hud:not(.ph-badge-on) .ph-label {
+      display: block;
+      color: var(--dk-cream-hi);
+    }
+    #game-root #auto-seg #play-hud:not(.ph-badge-on) .ph-focus.tired .ph-label { color: #ffd686; }
+  }
+}

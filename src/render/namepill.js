@@ -14,7 +14,7 @@ const PARCHMENT = '#fffaea', PAPER_EDGE = '#f5e5c3', GOLD = '#a07847';
 const nodeStyle = (text, fill, shade, focus = false) => ({
   fill: focus ? '#fff3ce' : fill,
   shade: focus ? '#f5d9a1' : shade,
-  text, size: 10, weight: 400, height: 13, padding: 4, baseline: 'alphabetic', offset: 3.5,
+  text, size: 10, weight: 700, height: 13, padding: 4, baseline: 'alphabetic', offset: 3.5,
   line: focus ? 1 : 0.75, rim: focus ? GOLD : '#536575', radius: 4,
 });
 
@@ -29,9 +29,9 @@ export const PILL_STYLES = {
   warningSign: { fill: '#fff1e5', shade: '#f6d6c3', text: '#8d2c23', size: 10.5, weight: 900, line: 0.85, rim: '#9f361f', radius: 3 },
   own: { fill: '#fffdf4', shade: '#f3ead4', text: INK, size: 10.5, weight: 800, line: 1, radius: 4.5 },
   // Your target's tag: a navy pill, its words coloured by the matchup.
-  tagStrong: { fill: '#30405b', shade: INK, text: '#ffde82', size: 8.5, weight: 800, height: TAG_H, line: 1, rim: '#f7e5bc' },
-  tagWeak: { fill: '#30405b', shade: INK, text: '#e3dfef', size: 8.5, weight: 800, height: TAG_H, line: 1, rim: '#f7e5bc' },
-  tagEven: { fill: '#30405b', shade: INK, text: '#baffd9', size: 8.5, weight: 800, height: TAG_H, line: 1, rim: '#f7e5bc' },
+  tagStrong: { fill: '#30405b', shade: INK, text: '#ffde82', size: 9.5, weight: 800, height: TAG_H, line: 1, rim: '#f7e5bc' },
+  tagWeak: { fill: '#30405b', shade: INK, text: '#e3dfef', size: 9.5, weight: 800, height: TAG_H, line: 1, rim: '#f7e5bc' },
+  tagEven: { fill: '#30405b', shade: INK, text: '#baffd9', size: 9.5, weight: 800, height: TAG_H, line: 1, rim: '#f7e5bc' },
   // The "×N" badge on a damage number that stands for several hits (renderer.js _drawSplats).
   hits: { fill: '#30405b', shade: INK, text: '#fff9ea', size: 8, weight: 900, line: 1, rim: '#f7e5bc' },
   tree: nodeStyle('#245b39', '#f7f9e8', '#e6ecd4'),
@@ -199,7 +199,7 @@ export const STAMP_LOOKS = {
   aoe: { font: fightFont(800, 9.5), text: INK, dy: 0.5, card: tag(9, 13, 4, 2, null) },
   aoeCrit: { font: fightFont(800, 11), text: '#c81e1e', dy: 0.5, card: tag(9, 13, 4, 2, null) },
   weak: { font: fightFont(900, 8), text: '#1F7A3D', outline: [[3, '#ffffff']], baseline: 'alphabetic' },
-  miss: { font: fightFont(800, 8.5), text: '#5a6f92', dy: 0.5 },
+  miss: { font: fightFont(800, 8.5), text: '#31485e', dy: 0.5 },
   // The "!" over someone waiting on your choice, and the one in a danger triangle (bossmechfx.js).
   bang: { font: fightFont(900, 14), text: '#FFD24A', outline: [[3.5, INK]], baseline: 'alphabetic' },
   danger: { font: fightFont(900, 12), text: INK, dy: 1 },

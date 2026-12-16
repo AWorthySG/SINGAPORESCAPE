@@ -368,14 +368,17 @@ function liveBoxes() {
   }
   // The ability fan's buttons sit outside their parent, over the canvas.
   // On short phones keep the notice lane clear of the actual thumb targets.
-  if (mode === 'combat' || (mode === 'explore' && root.classList.contains('moves-open'))) {
+  // The full landscape HUD can show the same buttons without a compact mode.
+  if (mode === 'combat' || (mode === 'explore' && root.classList.contains('moves-open')) ||
+      (document.body?.classList.contains('boss-on') && (mode || laneMode() === 'flat'))) {
     let i = 0;
     for (const button of document.querySelectorAll('#ability-buttons .ability-btn')) {
       const r = button.getBoundingClientRect();
       if (r.width && r.height) out[`ability-${i++}`] = r;
     }
   }
-  if (document.querySelector('#modal-overlay:not(.hidden)')) out.modal = true;
+  // Pause the queue while the chapter title and subtitles own the screen.
+  if (root?.classList.contains('story-on') || document.querySelector('#modal-overlay:not(.hidden)')) out.modal = true;
   return out;
 }
 

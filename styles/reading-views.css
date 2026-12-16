@@ -1,0 +1,272 @@
+/* Content of the side menus, including views moved into desktop windows.
+   Keep titles, supporting copy and numeric readouts on the shared scale. */
+#game-root #sidepanel .panel-view {
+  --view-label: max(14px, var(--fs-xs));
+  --view-note: max(13px, var(--fs-cap));
+  --view-action: max(15px, var(--fs-sm));
+  --view-line: rgb(20 32 43 / 23%);
+}
+#game-root #sidepanel .panel-view :is(.skill-group, .journal-heading, .quest-head, .eq-head, .bl-heading, .set-group > .set-section) {
+  font-size: var(--fs-lead);
+  line-height: 1.25;
+  font-weight: 900;
+}
+#game-root #sidepanel .panel-view :is(.skill-desc, .set-desc, .q-desc, .ach-desc, .rep-next, .eq-best-rationale) {
+  font-size: var(--view-label);
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+/* Search, filter, action. Keep the search text readable at native phone
+   zoom and let Details take just its label's width. */
+#game-root #sidepanel .panel-view .panel-tools :is(input[type="search"]:not(#inv-search), select),
+#game-root #sidepanel #inventory-bar :is(.inv-search, #inv-filter, #inv-sort) {
+  min-height: 40px;
+  border-radius: 12px;
+  border-color: #586567;
+}
+#game-root #sidepanel .panel-view .panel-tools :is(input[type="search"], select, #inv-search, #inv-filter) {
+  font-size: max(16px, var(--fs-sm));
+  padding-inline: 10px 5px;
+}
+#game-root #sidepanel .panel-view #inventory-bar #inv-search { padding-inline: 0; }
+#game-root #sidepanel .panel-view .panel-tools input::placeholder { opacity: 1; color: var(--sv-muted); }
+#game-root #sidepanel .panel-view .panel-tools :is(select, #inv-filter, #inv-sort) {
+  background: var(--sv-cream);
+  font-weight: 800;
+}
+#game-root #sidepanel .panel-view :is(.skill-details-toggle, .gear-filter-toggle, .bag-shortcuts button) {
+  font-size: var(--view-label);
+  border-radius: 12px;
+  box-shadow: 0 1px 0 var(--view-line);
+}
+#game-root #sidepanel .panel-view .skill-details-toggle { flex: none; padding-inline: 9px; }
+#game-root #sidepanel .panel-view .bag-shortcuts button { min-height: 38px; }
+#game-root #sidepanel .panel-view .bag-shortcuts button[data-select] { background: var(--sv-mint-soft); }
+#game-root #sidepanel .panel-view .bag-shortcuts button[aria-pressed="true"] { background: var(--sv-petrol); }
+@media (pointer: coarse) {
+  #game-root #sidepanel .panel-view .panel-tools :is(input[type="search"]:not(#inv-search), select),
+  #game-root #sidepanel #inventory-bar :is(.inv-search, #inv-filter, #inv-sort),
+  #game-root #sidepanel .panel-view :is(.skill-details-toggle, .gear-filter-toggle, .bag-shortcuts button) { min-height: 44px; }
+}
+@container svview (max-width: 335px) {
+  #game-root #sidepanel .panel-view .panel-tools[data-list-controls="skills"] { flex-wrap: wrap; }
+  #game-root #sidepanel .panel-view .panel-tools[data-list-controls="skills"] select { flex: 1; max-width: none; }
+  #game-root #sidepanel .panel-view #inventory-bar { grid-template-columns: minmax(0,1fr) var(--inv-control); }
+  #game-root #sidepanel #inventory-bar .inv-search { grid-column: 1 / -1; }
+}
+@media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-height: 500px) {
+  @container svview (max-width: 335px) {
+    #game-root #sidepanel .panel-view .panel-tools[data-list-controls="skills"] input { flex-basis: 100%; }
+  }
+}
+
+/* A quiet rail for related filters. Only the selected segment has a deep
+   fill. All groups can wrap within their own panel, including pinned ones. */
+#game-root #sidepanel :is(#skills-jump, #settings-panel .set-jump, #quest-panel .journal-views, #prayer-panel .bl-filters) {
+  margin: 0 0 8px;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--view-line);
+  border-radius: 14px;
+  background: #f4ead8;
+  box-shadow: inset 0 1px 2px rgb(20 32 43 / 7%);
+}
+#game-root #sidepanel :is(#skills-jump, #settings-panel .set-jump) { top: 0; }
+#game-root #sidepanel #quest-panel .journal-views { top: var(--read-sticky, 48px); }
+#game-root #sidepanel .dw-window #quest-panel .journal-views { top: 0; }
+#game-root #sidepanel :is(#skills-jump, #settings-panel .set-jump, #quest-panel .journal-views, #prayer-panel .bl-filters) button {
+  padding-inline: 4px;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: var(--view-label);
+  font-weight: 850;
+  line-height: 1.2;
+}
+#game-root #sidepanel :is(#skills-jump, #settings-panel .set-jump, #quest-panel .journal-views, #prayer-panel .bl-filters) button:not([aria-pressed="true"], [aria-current="true"]) {
+  background: transparent;
+  color: var(--sv-group-ink, var(--sv-ink));
+}
+#game-root #sidepanel :is(#skills-jump, #settings-panel .set-jump, #quest-panel .journal-views, #prayer-panel .bl-filters) button:is([aria-pressed="true"], [aria-current="true"]) {
+  box-shadow: inset 0 -2px 0 rgb(20 32 43 / 26%);
+}
+@media (hover: hover) {
+  #game-root #sidepanel :is(#skills-jump, #settings-panel .set-jump, #quest-panel .journal-views, #prayer-panel .bl-filters) button:not([aria-pressed="true"], [aria-current="true"]):hover {
+    background: var(--sv-cream-hi);
+  }
+}
+#game-root #sidepanel #quest-panel .journal-views { grid-template-columns: minmax(0, .8fr) repeat(2, minmax(0, 1.1fr)); }
+#game-root #sidepanel #quest-panel .journal-views button { font-size: var(--view-action); }
+#game-root #sidepanel #quest-panel .journal-views button span { font-size: var(--view-note); font-variant-numeric: tabular-nums; }
+@container jpanel (max-width: 21.5em) {
+  #game-root #sidepanel #quest-panel .journal-views button span { display: block; width: fit-content; margin: 2px auto 0; }
+}
+
+/* Give summaries a shared baseline and leave room below for actual rows. */
+#game-root #sidepanel :is(#skills-total, #quest-panel .journal-tally, #settings-panel .set-banner) {
+  gap: 5px 10px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+}
+#game-root #sidepanel :is(#skills-total .sk-count, #quest-panel .jt-count) { font-size: var(--fs-title); }
+#game-root #sidepanel :is(#skills-total .sk-meter, #quest-panel .journal-tally .journal-meter) { height: 8px; }
+#game-root #sidepanel :is(#skills-total .sk-stats, #quest-panel .jt-stats) > span {
+  padding-inline: 7px;
+  font-size: var(--view-note);
+}
+#game-root #sidepanel :is(#skills-total .sk-focus, #quest-panel .journal-tally .jt-stats) { flex-wrap: wrap; }
+@container jpanel (min-width: 320px) {
+  #game-root #sidepanel #quest-panel .journal-tally { grid-template-columns: auto minmax(0,1fr) auto; }
+  #game-root #sidepanel #quest-panel .journal-tally .jt-stats { grid-area: 1 / 3; flex-direction: column; align-items: end; }
+}
+#game-root #sidepanel #quest-panel .wn-row .wn-text b { font-size: var(--fs-sm); line-height: 1.25; }
+#game-root #sidepanel :is(#quest-panel, #story-panel) .q-go { font-size: var(--view-action); }
+#game-root #sidepanel #quest-panel .journal-card:not([data-state="active"]) .journal-brief > summary { font-size: var(--view-label); }
+
+/* Keep a progress bar below its reward even on a two-line award card.
+   Unvisited places still have grey badges, but their names stay in ink. */
+#game-root #sidepanel #achievement-panel .ach-top b { font-size: var(--fs-sm); line-height: 1.25; }
+#game-root #sidepanel #achievement-panel .ach-cell .ach-desc { flex-grow: 1; }
+#game-root #sidepanel #achievement-panel .ach-cell .ach-bar { position: static; }
+#game-root #sidepanel #achievement-panel .ach-cell .ach-reward { opacity: 1; font-size: var(--view-note); }
+#game-root #sidepanel #story-panel .story-chapter-number {
+  font-size: var(--view-note);
+  height: 1.5em;
+  min-width: 1.5em;
+}
+#game-root #sidepanel #story-panel .story-quests small { font-weight: 650; font-size: var(--view-label); }
+#game-root #sidepanel #region-panel .rep-row.dim { opacity: 1; border-color: var(--view-line); box-shadow: none; }
+#game-root #sidepanel #region-panel .rep-top b { flex-basis: 8em; overflow-wrap: anywhere; }
+#game-root #sidepanel #region-panel .rep-chip {
+  color: var(--sv-ink);
+  background: color-mix(in srgb, var(--rk) 23%, var(--sv-cream-hi));
+  border-color: color-mix(in srgb, var(--rk) 72%, var(--sv-ink));
+}
+@media (pointer: coarse) {
+  #game-root #sidepanel :is(#story-panel .story-replay, #story-panel .story-set > summary, #region-panel .rep-title-btn) { min-height: 44px; }
+}
+
+/* Keep the skill name and level distinct from the explanation and timers. */
+#game-root #sidepanel #skills-grid .skill-name { font-size: var(--fs-md); line-height: 1.2; }
+#game-root #sidepanel #skills-grid .skill-desc { white-space: normal; }
+#game-root #sidepanel #skills-grid :is(.skill-perks, .skill-level-label) { font-size: var(--view-note); }
+#game-root #sidepanel #skills-grid .skill-cell {
+  background: color-mix(in srgb, var(--sv-group-wash, var(--sv-cream)) 50%, var(--sv-cream-hi));
+  border-color: color-mix(in srgb, var(--sv-group-ink, var(--sv-ink)) 70%, var(--sv-ink));
+  box-shadow: 0 2px 0 rgb(20 32 43 / 13%);
+}
+@media (hover: hover) {
+  #game-root #sidepanel #skills-grid .skill-cell:hover { background: var(--sv-group-wash, var(--sv-cream)); }
+}
+@container svview (max-width: 19em) {
+  #game-root #sidepanel #skills-jump { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Keep the three equipment actions together. Extra space inside Equip best
+   belongs to its upgrade count before it belongs to the optional words. */
+#game-root #sidepanel #equipment-layout .equip-slot.empty {
+  opacity: 1;
+  font-size: var(--view-label);
+  line-height: 1.25;
+}
+#game-root #sidepanel #equipment-bonuses .eq-slot { font-size: var(--view-note); text-transform: none; }
+#game-root #sidepanel .eq-bestbar .eq-best-purpose .as-opt {
+  padding-inline: 7px;
+  flex: 1 1 auto;
+  font-size: var(--view-label);
+  border-radius: 10px;
+}
+@container svview (max-width: 480px) {
+  #game-root #sidepanel .eq-bestbar :is(.eq-best, .eq-improve, .eq-loadouts) {
+    min-width: 0;
+    padding-inline: 6px;
+    flex-wrap: wrap;
+    white-space: normal;
+    gap: 2px 4px;
+    font-size: var(--view-label);
+    border-radius: 12px;
+  }
+  #game-root #sidepanel .eq-bestbar .eq-long { display: none; }
+  #game-root #sidepanel .eq-bestbar .eq-best-n { padding-inline: 4px; }
+}
+@container svview (max-width: 355px) {
+  #game-root #sidepanel .eq-bestbar .eq-best { flex: 1 0 100%; }
+}
+/* On a short landscape sheet the worn grid used to collapse to a single
+   44px strip alongside the item list, drawing its key over the heading. */
+@media (pointer: coarse) and (max-height: 500px) {
+  #game-root #sidepanel .panel-view[data-view="equipment"] { grid-template-columns: minmax(0, 1fr); }
+  #game-root #sidepanel :is(#skills-total, #quest-panel .journal-tally) {
+    padding: 4px 6px;
+    gap: 2px 6px;
+    margin-bottom: 5px;
+  }
+  #game-root #sidepanel :is(#skills-total .sk-count, #quest-panel .jt-count) { font-size: var(--fs-md); }
+  #game-root #sidepanel #quest-panel .journal-tally .jt-stats > span { padding-inline: 4px; font-size: var(--fs-cap); }
+}
+
+/* Active ability rows have three levels of text. Let the cost and cooldown
+   sit under the name, above the explanation, with the same leading as Stats. */
+#game-root #sidepanel #combat-panel :is(.cb-setup > summary, .aw-link, .cb-nav, .auto-retal) { font-size: var(--fs-sm); }
+#game-root #sidepanel #combat-panel .cb-auto-options { grid-template-columns: minmax(0, 1fr) auto; }
+#game-root #sidepanel #combat-panel .cb-auto-options::after { grid-column: 2; }
+#game-root #sidepanel #combat-panel .aw-link { margin-block: 0; }
+#game-root #sidepanel #combat-panel .aw-link small { color: var(--sv-petrol); font-size: var(--view-label); }
+#game-root #sidepanel #combat-panel .cb-active-skills .cp-row > span:last-child {
+  min-width: 0;
+  font: 650 var(--view-action)/1.4 var(--font);
+  overflow-wrap: anywhere;
+}
+#game-root #sidepanel #combat-panel .cb-active-skills .cp-ic { width: 32px; }
+#game-root #sidepanel #combat-panel .cb-active-skills .cp-row .sk-meta {
+  opacity: 1;
+  font: 750 var(--view-label)/1.3 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #sidepanel #combat-panel .cb-active-skills i.sk-meta { display: block; margin-block: 2px 4px; color: var(--cp-copper); }
+#game-root #sidepanel #combat-panel .cb-active-skills i.sk-meta + br { display: none; }
+#game-root #sidepanel #combat-panel .cb-active-skills kbd { background: var(--cp-petrol); color: var(--cp-cream-hi); }
+#game-root #sidepanel #prayer-panel :is(.bl-faith-text, .bl-burst-info b) { font-size: var(--fs-lead); font-variant-numeric: tabular-nums; }
+#game-root #sidepanel #prayer-panel :is(.bl-faith-state, .bl-burst-info span, .pr-detail, .pr-hint) {
+  font-size: var(--view-label);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#game-root #sidepanel #stats-panel :is(.st-overview h3, .st-sec > summary) { font-size: var(--fs-sm); }
+#game-root #sidepanel #stats-panel :is(.st-metric dt, .st-row > summary, div.st-row, .st-guide, .st-note, .st-parts, .st-fx-top, .st-fx-detail, .st-fx-off) { font-size: var(--view-label); }
+#game-root #sidepanel #stats-panel :is(.st-best, .st-meta, .st-mode) { font-size: var(--view-note); }
+#game-root #sidepanel #stats-panel .st-metric dd { font-size: var(--fs-title); }
+#game-root #sidepanel #passives-panel .class-passives-guide .class-passives-summary-detail { font-size: var(--view-label); }
+
+/* Settings: keep the active section distinct from its controls. Set a
+   consistent switch size so that the on-state tick stays legible. */
+#game-root #sidepanel #settings-panel .set-group > .set-section { color: var(--sp-petrol); }
+#game-root #sidepanel #settings-panel .set-group > .set-section:focus-visible { outline: 3px solid var(--sp-petrol); outline-offset: -3px; }
+#game-root #sidepanel #settings-panel .set-row .ab-switch,
+#game-root #sidepanel #combat-panel .cb-switch { width: 44px; height: 25px; }
+#game-root #sidepanel #settings-panel .set-row .ab-switch i,
+#game-root #sidepanel #combat-panel .cb-switch::before {
+  box-sizing: border-box;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  font-size: 12px;
+}
+#game-root #sidepanel #settings-panel .set-row.on .ab-switch i,
+#game-root #sidepanel #combat-panel .auto-retal input:checked + .cb-switch::before { left: calc(100% - 19px); }
+#game-root #sidepanel #settings-panel .sb-pill { white-space: normal; overflow-wrap: anywhere; font-size: var(--view-note); }
+#game-root #sidepanel #settings-panel :is(.set-val, .set-lbl) { overflow-wrap: anywhere; }
+#game-root #sidepanel #settings-panel .set-hint { font-size: var(--view-label); }
+@container setpanel (max-width: 20.5em) {
+  #game-root #sidepanel #settings-panel .set-jump { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #game-root #sidepanel #settings-panel .set-jump button { grid-column: span 2; }
+  #game-root #sidepanel #settings-panel .set-jump button:nth-child(n + 4) { grid-column: span 3; }
+}
+@container setpanel (max-width: 345px) {
+  #game-root #sidepanel #settings-panel .set-row.graphics-control {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "lbl" "ctl" "desc";
+  }
+}

@@ -1,0 +1,240 @@
+/* A quiet edge to the playfield. The dock, minimap and objective controls
+   retain their original anchors, including custom HUD positions. */
+#game-root #hover-text { color: var(--ho-ink); background: var(--ho-cream-hi); letter-spacing: 0; }
+#game-root #hover-text .target { color: var(--ho-petrol); }
+#game-root #hover-text .extra { font-weight: 700; color: var(--ho-muted); }
+/* Reset view used to open underneath Objectives when the map was panned. */
+@media (min-width: 541px) and (hover: hover) and (pointer: fine) {
+  #game-root .desk-camera-reset:not([hidden]) {
+    top: 8px;
+    left: 50%;
+    translate: -50% 0;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Fit the next step between the map tile and Go. The tracker zooms as a
+   whole, so changing the base zoom also changes the room left of a boss. */
+@media (min-width: 761px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root #quest-tracker {
+    --tracker-zoom: calc(1.4 * var(--hud-z, 1));
+  }
+  #game-root #quest-tracker:not(.folded, .starter-objective) { width: 226px; }
+  body.boss-on #game-root #quest-tracker {
+    max-width: min(226px, ((100vw - var(--dock-target-width)) / 2 - 22px) / var(--tracker-zoom));
+  }
+}
+@media (min-width: 761px) and (max-width: 1179px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  body.boss-on #game-root #quest-tracker { --tracker-zoom: 1.14; }
+}
+#game-root #quest-tracker .trk-fold,
+#game-root #quest-tracker.folded .trk-fold,
+#game-root #quest-tracker :is(.trk-go, .trk-step) { font-size: var(--read-note); }
+#game-root #quest-tracker .trk-more[data-more]::after { font-size: var(--read-key); }
+#game-root #quest-tracker :is(.trk-name, .trk-next-text) { text-wrap: pretty; font-weight: 850; }
+#game-root #quest-tracker .trk-step { color: #44575c; font-weight: 650; }
+/* In landscape the 52px auto controls sit directly below the tracker.
+   Use the available width under the enemy to fit a two-line next step. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  body.boss-on #game-root #quest-tracker:not(.folded, .starter-objective) {
+    width: min(278px, 39dvw);
+    max-width: var(--hud-strip-width);
+    max-height: clamp(36px, calc(100dvh - var(--hud-tracker-top) - var(--auto-b) - 57px), 110px);
+    padding-bottom: 3px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  body.boss-on #game-root #quest-tracker .trk-rows { margin-top: 3px; }
+}
+
+/* One travel strip. Area, navigation and availability have distinct emphasis.
+   Keep both buttons on the same row even with the third travel option. */
+#game-root #minimap-panel:not(.collapsed) #minimap-dock {
+  border-color: var(--ho-ink);
+  border-radius: 12px;
+  background: var(--ho-strip);
+  box-shadow: var(--ho-shadow);
+}
+#game-root #minimap-panel #minimap-dock #minimap-region:not(.wild) {
+  background: none;
+  color: var(--ho-cream-hi);
+}
+#game-root #minimap-dock :is(#map-btn, #tp-row .tp-btn) {
+  border-color: var(--ho-ink);
+  border-radius: 8px;
+  background: var(--ho-cream);
+  color: var(--ho-ink);
+  box-shadow: inset 0 -2px rgb(20 32 43 / 9%);
+}
+#game-root #minimap-dock #tp-row .tp-btn:not(.wait) { background: var(--ho-mint); }
+#game-root #minimap-dock #tp-row .tp-btn.on { background: var(--ho-gold-soft); }
+#game-root #minimap-dock #tp-row .ab-status {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--ho-petrol);
+}
+#game-root #minimap-dock #tp-row .ab-label kbd {
+  border: 0;
+  font-size: var(--read-key);
+  line-height: 1.3;
+  background: var(--ho-petrol);
+  color: var(--ho-cream-hi);
+}
+#game-root #minimap-dock :is(#route-destination, #task-return-open) { font: 800 var(--read-hud)/1.2 var(--font); }
+#game-root #minimap-dock :is(#route-destination, #task-return-open) small {
+  font-size: var(--read-note);
+  font-weight: 650;
+  color: var(--ho-cream);
+}
+@media (hover: hover) {
+  #game-root #minimap-dock :is(#map-btn, #tp-row .tp-btn):hover { background: var(--ho-cream-hi); }
+  #game-root #minimap-dock #tp-row .tp-btn:not(.wait):hover { background: var(--ho-mint-hi); }
+}
+@media (pointer: coarse) {
+  #game-root #minimap-dock :is(#map-btn, #tp-row .tp-btn),
+  #game-root #minimap-dock #tp-row #tp-town .ab-label {
+    font-size: var(--read-note);
+    column-gap: 2px;
+  }
+  #game-root #minimap-dock #tp-row .ab-status { font-size: var(--read-key); }
+  #game-root #minimap-dock :is(#map-btn img, #tp-row #tp-town .tp-ic) { width: 16px; height: 16px; }
+  #game-root.tp-grave-on #minimap-dock :is(#map-btn, #tp-row .tp-btn) { padding-inline: 1px; }
+  #game-root.tp-grave-on #minimap-dock :is(#map-btn img, #tp-row #tp-town .tp-ic) { width: 13px; height: 13px; }
+}
+
+/* Separate target identity, life and warnings. In a wide card the portrait
+   spans the status row, leaving the warning directly below the life bar. */
+@media (min-width: 1024px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root #boss-bar {
+    --boss-card-scale: min(2, calc(1.5 * var(--hud-z, 1)));
+    --boss-portrait-scale: min(1.75, calc(1.12 * var(--hud-z, 1)));
+    width: min(var(--dock-target-width), calc(584px * var(--hud-z, 1)));
+  }
+  #game-root #boss-bar.normal { width: min(var(--dock-target-width), calc(460px * var(--hud-z, 1))); }
+  #game-root #boss-bar #boss-bar-head { margin-bottom: 5px; }
+  #game-root #boss-bar.warn #boss-bar-warnings { margin-block: 6px; }
+}
+@container target-card (min-width: 396px) {
+  #game-root.boss-debuffs #boss-bar #boss-bar-portrait { grid-area: 1 / 1 / span 2 / 2; }
+  #game-root.boss-debuffs #boss-bar #boss-bar-debuffs { grid-area: 2 / 2; }
+}
+#game-root #boss-bar #boss-bar-name { gap: 6px; }
+#game-root #boss-bar #boss-bar-name .bb-lvl { font-variant-numeric: tabular-nums; }
+#game-root #boss-bar :is(#boss-bar-race, #class-playstyle-cue:not([hidden]), .round-hint:not([hidden])) {
+  font-size: clamp(var(--read-note), calc(10px * var(--boss-card-scale)), 18px);
+  font-weight: 750;
+}
+#game-root #boss-bar .round-hint:not([hidden]) { grid-column: 1 / -1; overflow-wrap: anywhere; }
+#game-root #boss-bar #boss-bar-race { color: #cbe9dd; }
+#game-root #boss-bar #boss-bar-action { column-gap: 7px; }
+#game-root #boss-bar #boss-bar-action-timer { padding-inline-start: 7px; }
+#game-root #desk-effects button { border-color: var(--ho-ink); box-shadow: var(--ho-shadow); column-gap: 7px; }
+#game-root #desk-effects .desk-buffs { background: var(--ho-strip); }
+#game-root #desk-effects button::after {
+  content: '';
+  grid-area: 1 / 3;
+  width: 6px;
+  height: 6px;
+  margin-right: 3px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+#game-root #desk-effects button[aria-expanded="true"]::after { rotate: 225deg; }
+#game-root #desk-effects :is(span, small) { font-size: var(--read-hud); font-weight: 700; }
+
+/* The notice lane reserves at least 42px. Use that space for the detail
+   instead of cutting it off immediately after the name of a reward. */
+#game-root #notice-lane .nl-card:not(.nl-mini) { font-size: var(--read-hud); font-weight: 650; }
+#game-root #notice-lane .nl-card:not(.nl-tip, .nl-mini, .nl-celebration) .nl-text {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  #game-root #notice-lane .nl-card:not(.nl-tip, .nl-mini, .nl-celebration):hover .nl-text {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
+#game-root #notice-lane :is(.nl-more, .nl-count, .nl-notips, .nl-award-title),
+#game-root #notice-lane .nl-card .nl-act { font-size: var(--read-note); }
+#game-root #notice-lane .nl-card .big { color: var(--ho-petrol); }
+/* A banner's title runs directly into the first word of the description
+   in the markup. Let the browser break between them on narrow screens. */
+#game-root #notice-lane .nl-banner .nl-text > .big:first-child {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+/* There is room below Objectives on an upright phone. Show the unlock
+   effect there as well, since touch players can't hover for the third line. */
+@media (max-width: 600px) and (min-height: 660px) {
+  #game-root #notice-lane .nl-banner:not(.nl-mini) .nl-text {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
+#game-root #xp-hud .xph-count { font-size: var(--read-hud); }
+#game-root #xp-hud :is(.xph-tip, .xph-pill) {
+  font-size: var(--read-note);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #xp-hud .xph-tip {
+  padding: 6px 10px;
+  text-align: start;
+  line-height: 1.45;
+  font-weight: 700;
+}
+#game-root #xp-hud .xph-tip b { font-size: var(--read-hud); color: var(--ho-petrol); }
+
+/* The folded log is one large tap target. Its chevron's existing ::before
+   covers the whole header, so the visible icon needn't take a 44px column. */
+#game-root #chatbox #chat-title { font-size: 17px; font-weight: 900; line-height: 1.15; }
+#game-root #chatbox #chat-title .chat-title-icon .hud-control-art { width: 21px; height: 21px; }
+#game-root #chatbox #chat-log .msg { padding: 4px 8px; }
+#game-root #chatbox :is(.chat-tab, #chat-pin, #chat-size) { font-weight: 800; }
+@media (pointer: coarse) {
+  #game-root #chatbox.collapsed:not(.peek-on) {
+    width: fit-content;
+    max-width: min(188px, calc(100dvw - var(--hud-left) - var(--hud-right) - 189px));
+  }
+  #game-root #chatbox.collapsed #chat-head { padding-inline: 7px 4px; }
+  #game-root #chatbox.collapsed.peek-on #chat-head { grid-template-rows: 20px 20px; row-gap: 0; }
+  #game-root #chatbox.collapsed #chat-title { font-size: var(--fs-md); gap: 4px; }
+  #game-root #chatbox.collapsed #chat-collapse { min-width: 26px; }
+  #game-root #chatbox.collapsed #chat-peek:not(:empty) { font-size: var(--read-hud); }
+}
+@media (pointer: coarse) and (max-width: 360px) {
+  #game-root #chatbox.collapsed #chat-title .chat-title-icon { display: none; }
+}
+
+/* Chapter and conversation captions use the same reading rhythm. */
+#game-root .story-scene .ss-title { font-size: clamp(15px, 1.45vw, 19px); }
+#game-root .story-scene .ss-name { font-size: 16px; font-weight: 900; color: var(--ho-petrol); }
+#game-root .story-scene .ss-line,
+#game-root #modal-body :is(.talk-copy, .dialogue) {
+  font-size: max(16px, var(--fs-md));
+  line-height: 1.45;
+  text-wrap: pretty;
+  font-weight: 600;
+}
+#game-root .story-scene :is(button, .ss-count) { font-size: var(--fs-md); }
+#game-root .story-scene [data-scene-action="next"] {
+  background: var(--ho-mint);
+  color: var(--ho-ink);
+  border-color: var(--ho-ink);
+}
+#game-root #modal-body :is(.talk-speaker, .dialogue > .speaker) { font-size: var(--fs-sm); line-height: 1.35; }
+#game-root #modal-body .pc-row .pc-top b { font-size: var(--fs-md); line-height: 1.3; }
+#game-root #modal-body .pc-row .pc-reward { border-radius: 12px; font-weight: 800; }
+#game-root #modal-body .pc-row .pc-hunt { font-size: var(--fs-sm); min-height: 44px; }
+
+/* The landscape menu slides in from the right. Leave the target's life
+   total on the playfield while the player reads the Journal or a skill. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #game-root.panel-open #boss-bar {
+    --sheet-width: min(424px, 68dvw);
+    max-width: max(208px, calc(100dvw - var(--sheet-width) - var(--hud-left) - 8px));
+  }
+  #game-root.panel-full #boss-bar { --sheet-width: min(572px, 92dvw); }
+}
