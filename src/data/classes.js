@@ -26,8 +26,8 @@ export const CLASSES = [
   // Ranged
   { id: 'archer', name: 'Archer', weapon: 'shortbow', style: 'ranged', desc: 'Rapid shortbows: arrow after arrow from afar, each spread also flinging an extra arrow into up to two foes around your target.' },
   { id: 'ranger', name: 'Ranger', weapon: 'longbow', style: 'ranged', desc: 'Longbows: slower, harder-hitting shots from a little further off that pierce into the foes behind.' },
-  { id: 'pistoler', name: 'Pistoler', weapon: 'pistol', style: 'ranged', desc: 'A pistol in each hand: the fastest attacks in the game. Load rounds in the ammo slot to hit harder.' },
-  { id: 'sniper', name: 'Sniper', weapon: 'rifle', style: 'ranged', desc: 'A sniper rifle: the furthest reach in the game and massive shots, but slow to fire. Load rounds in the ammo slot to hit harder.' },
+  { id: 'pistoler', name: 'Pistoler', weapon: 'pistol', style: 'ranged', desc: 'The fastest attacks in the game. Both hands share one stack of pistol rounds for extra damage.' },
+  { id: 'sniper', name: 'Sniper', weapon: 'rifle', style: 'ranged', desc: 'Slow, powerful shots with the longest reach in the game. Load rifle rounds for extra damage.' },
   { id: 'ninja', name: 'Ninja', weapon: 'shuriken', style: 'ranged', desc: 'Hurl two ricocheting shuriken, mirror your strikes with a shadow and vanish into explosive smoke. No ammo or shields.' },
   // Magic
   { id: 'wizard', name: 'Wizard', weapon: 'staff', style: 'magic', desc: 'Burst a rune under up to four foes at once and stun your target with Meteor. Elemental staves supply their own runes.' },

@@ -8,6 +8,11 @@ import { SPECIES } from './orchids.js';
 import { PROFESSIONS } from './professions.js';
 import { ARMOUR_SIDEGRADE_STOCK } from './armourAlternatives.js';
 
+const roundStock = (tier, qty) => [
+  { id: `${tier}_rounds`, qty },
+  { id: `${tier}_pistol_rounds`, qty },
+];
+
 // Shop stock definitions.
 //   buyMul:  multiplier on item value for the price the PLAYER pays to buy.
 //   sellMul: multiplier on item value for the price the player RECEIVES when selling.
@@ -59,10 +64,9 @@ export const SHOPS = {
       { id: 'bronze_arrow', qty: 1000 },
       { id: 'iron_arrow', qty: 1000 },
       { id: 'steel_arrow', qty: 1000 },
-      // Rounds for Pistolers' and Snipers' guns (rounds.js).
-      { id: 'bronze_rounds', qty: 1000 },
-      { id: 'iron_rounds', qty: 1000 },
-      { id: 'steel_rounds', qty: 1000 },
+      ...roundStock('bronze', 1000),
+      ...roundStock('iron', 1000),
+      ...roundStock('steel', 1000),
       { id: 'feather', qty: 1000 },
       { id: 'batik_cape', qty: 5 },
       { id: 'songket_cape', qty: 2 },
@@ -145,16 +149,15 @@ export const SHOPS = {
       { id: 'mithril_arrow', qty: 1500 },
       { id: 'adamant_arrow', qty: 1000 },
       { id: 'rune_arrow', qty: 500 },
-      // Gun rounds, and the special rounds (rounds.js).
-      { id: 'bronze_rounds', qty: 2000 },
-      { id: 'iron_rounds', qty: 2000 },
-      { id: 'steel_rounds', qty: 2000 },
-      { id: 'mithril_rounds', qty: 1500 },
-      { id: 'adamant_rounds', qty: 1000 },
-      { id: 'rune_rounds', qty: 500 },
-      { id: 'incendiary_rounds', qty: 300 },
-      { id: 'frost_rounds', qty: 300 },
-      { id: 'shock_rounds', qty: 300 },
+      ...roundStock('bronze', 2000),
+      ...roundStock('iron', 2000),
+      ...roundStock('steel', 2000),
+      ...roundStock('mithril', 1500),
+      ...roundStock('adamant', 1000),
+      ...roundStock('rune', 500),
+      ...roundStock('incendiary', 300),
+      ...roundStock('frost', 300),
+      ...roundStock('shock', 300),
     ],
   },
   magic: {

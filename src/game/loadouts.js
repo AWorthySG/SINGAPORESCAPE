@@ -5,6 +5,7 @@ import { EQUIP_SLOTS, canDualPair } from './equipment.js';
 import { carryHandUpgrades, carrySlotUpgrades } from './carry.js';
 import { gearRequirements } from './gearcomparison.js';
 import { validQuality } from './loot.js';
+import { fitAmmo } from './rounds.js';
 
 export const LOADOUT_LIMIT = 8;
 
@@ -101,6 +102,7 @@ function changeOutfit(game, gear, plan, blessings, carry = false) {
         carrySlotUpgrades(game.equipment, gear, plan.changes);
       }
       game.equipment.setOutfit(gear);
+      if (plan.changes.includes('weapon')) fitAmmo(game);
     }
   } finally {
     if (held) game.inventory.release();

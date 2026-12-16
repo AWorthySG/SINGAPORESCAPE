@@ -11,7 +11,7 @@ import { fullyUpgradedHandsScore, fullyUpgradedScore, gearEffectsKey, gearLevels
 import { carryHandUpgrades, scoreAfterCarry } from './carry.js';
 import { applyGearOutfit } from './loadouts.js';
 import { currentSpell } from './statsheet.js';
-import { bestRoundsIdx, loadBestRounds } from './rounds.js';
+import { ammoKind, bestAmmoIdx, loadBestRounds, ofKind } from './rounds.js';
 
 export const GEAR_PURPOSES = Object.freeze(['general', 'packs', 'bosses']);
 
@@ -224,14 +224,26 @@ function bestHands(game, gear, purpose) {
   const legacy = purpose === 'legacy', cls = game.jobClass;
   const active = gear.weapon?.id, activeType = active && getItem(active).equip?.weaponType;
   const stock = handStock(game, gear), eq = game.equipment, originalAmmo = eq.ammo;
-  const rounds = game.inventory.slotAt(bestRoundsIdx(game.inventory));
-  if (rounds && (!originalAmmo?.qty || getItem(rounds.id).roundStr > getItem(originalAmmo.id).roundStr)) eq.ammo = rounds;
+  // Preview each candidate with the rounds Equip best could load for it.
+  // A Sniper comparing a rifle with a crossbow must still see loaded arrows.
+  const rounds = new Map();
+  function previewAmmo(id) {
+    const kind = ammoKind(id);
+    if (!kind || kind === 'arrow') return originalAmmo;
+    if (!rounds.has(kind)) {
+      const loaded = originalAmmo?.qty && ofKind(originalAmmo.id, kind) ? originalAmmo : null;
+      const bag = game.inventory.slotAt(bestAmmoIdx(game.inventory, kind));
+      rounds.set(kind, bag && (!loaded || getItem(bag.id).roundStr > getItem(loaded.id).roundStr) ? bag : loaded);
+    }
+    return rounds.get(kind);
+  }
   try {
     const mainsByType = new Map();
     for (const main of stock) {
       const { slot, weaponType } = getItem(main.id).equip;
       if (slot !== 'weapon') continue;
       if (legacy && weaponType !== activeType && !takesMainHand(cls, main.id, active)) continue;
+      eq.ammo = previewAmmo(main.id);
       const score = pairedScore(game, main, null, purpose);
       if (score === -Infinity) continue;
       if (!mainsByType.has(weaponType)) mainsByType.set(weaponType, []);
@@ -241,8 +253,10 @@ function bestHands(game, gear, purpose) {
     for (const main of (legacy ? [gear.weapon, gear.shield] : [gear.weapon])) {
       if (!main || !mainsByType.has(getItem(main.id).equip?.weaponType)
         || mains.some((candidate) => pieceKey(candidate.main) === pieceKey(main))) continue;
+      eq.ammo = previewAmmo(main.id);
       mains.push({ main, score: pairedScore(game, main, null, purpose) });
     }
+    eq.ammo = previewAmmo(active);
     let best = {
       weapon: gear.weapon, shield: gear.shield,
       score: active && !takesMainHand(cls, gear.shield?.id, active)
@@ -256,6 +270,7 @@ function bestHands(game, gear, purpose) {
       || (score === best.score && score > -Infinity && rating(main, off) > rating(best.weapon, best.shield));
     for (const { main, score } of mains) {
       if (wins(score, main, null)) best = { weapon: main, shield: null, score };
+      eq.ammo = previewAmmo(main.id);
       for (const off of stock) {
         if (pieceKey(main) === pieceKey(off) && off.qty < 2) continue;
         const { slot } = getItem(off.id).equip;

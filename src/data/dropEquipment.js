@@ -18,7 +18,7 @@ function supplies(entries) {
 }
 const metalPower = new Map(COMBAT_METALS.map(metal => [metal, wearLevel(metal + '_sword')]));
 metalPower.set('empyrean', 400);
-for (const suffix of ['_arrow', '_rounds', '_bar']) {
+for (const suffix of ['_arrow', '_rounds', '_pistol_rounds', '_bar']) {
   supplies([...metalPower].map(([metal, level]) => [metal + suffix, level]));
 }
 supplies([['copper_ore', 1], ['iron_ore', 1], ['coal', 5], ['mithril_ore', 20], ['adamantite_ore', 30],

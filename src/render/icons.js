@@ -1049,6 +1049,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     ...Object.keys(PARADE_LIGHTS),
   ]);
   const itemArtRevision = (id) => {
+    if (ITEMS[id]?.roundKind === 'rifle') return '?v=rifle';
     if (repaintedItems.has(id)) return '?v=inventory-illustrations';
     if (repaintedFieldFinds.has(id)) return '?v=field-find-stickers';
     return ITEMS[id]?.equip?.weaponType === 'clipboard' ? briefcaseArtRevision : artQuery(`item-${id}`);
@@ -1335,10 +1336,9 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     'pangolin_scales', 'colugo_fur', 'tiger_whisker', 'garuda_plume', 'naga_scale', 'phoenix_ember', 'casino_chip',
     'obsidian_ring', 'orichalcum_amulet', 'jade_ring', 'star_amulet', 'celestial_ring', 'eternal_amulet',
     'pest_token', 'hunter_bait', 'forager_lamp', 'codex_quill', 'mosquito_net_cape']) ITEM_ART.add(id);
-  // Ammo pack (AM-1): gun rounds at every bar tier and the three special rounds.
-  const ROUNDS = ['bronze', 'iron', 'steel', 'mithril', 'adamant', 'rune', 'obsidian', 'orichalcum', 'jade', 'starmetal', 'celestial', 'eternal',
-    'incendiary', 'frost', 'shock'];
-  for (const r of ROUNDS) ITEM_ART.add(`${r}_rounds`);
+  // Every tier has separate short and long stickers, including special rounds.
+  const ROUNDS = Object.keys(ITEMS).filter(id => ITEMS[id].roundKind);
+  for (const id of ROUNDS) ITEM_ART.add(id);
   // Every gathering tool from iron to eternal has its own painted icon.
   for (const [id, it] of Object.entries(ITEMS)) if (it.toolTier > 0 && !it.artFrom) ITEM_ART.add(id);
   // New-skills art pack (IC-6 to IC-20): every Diving, Construction, Hawkering and
@@ -1486,7 +1486,7 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
   for (const [id, from] of [['pest_token', 'coins'], ['hunter_bait', 'fishing_bait'], ['forager_lamp', 'djinn_lamp'],
     ['codex_quill', 'feather'], ['mosquito_net_cape', 'pilgrim_cape']]) I[id] = I[from] || I.coins;
   // Gun rounds' vector fallback: their metal's bar (steel for the special rounds).
-  for (const r of ROUNDS) I[`${r}_rounds`] ||= I[`${r}_bar`] || I.steel_bar || I.coins;
+  for (const id of ROUNDS) I[id] ||= I[id.replace(/(?:_pistol)?_rounds$/, '_bar')] || I.steel_bar || I.coins;
   // Fieldwork fittings have their own paintings and keep the base vector as fallback.
   // The Marina nacre pendant and its fitting have no painting yet: they borrow
   // the pearl amulet's (artFrom, below) instead of asking for a missing file.

@@ -207,7 +207,8 @@ export function codexList(game, f = {}) {
   return ids;
 }
 
-/** Chance of a table drop before class conversion and player bonuses.
+/** Chance of a table drop before gear conversion and player bonuses.
+ * With a class, show the same ammo family as the actual drop.
  * Bosses retry empty rows five times. Skipped ordinary gear gets six
  * attempts at a non-gear result, never another piece of gear. */
 export function dropChances(def, classId = null) {
@@ -236,7 +237,7 @@ export function dropChances(def, classId = null) {
     if (boss) p *= attempts;
     else if (!eq) p *= 1 + skipped * attempts;
     else if (!eq.style) p *= 1 - NORMAL_GEAR_SKIP;
-    const id = (gunTier && roundsForArrow(e.id, gunTier)) || e.id;
+    const id = (gunTier && roundsForArrow(e.id, gunTier, classId)) || e.id;
     const m = merged.get(id) || { id, p: 0, min: e.min || 1, max: e.max || 1 };
     m.p += p; m.min = Math.min(m.min, e.min || 1); m.max = Math.max(m.max, e.max || 1);
     merged.set(id, m);

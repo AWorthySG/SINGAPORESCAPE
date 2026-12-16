@@ -1075,7 +1075,10 @@ export class Game extends GameFields {
         this.equipment.set('legs', 'leather_chaps');
       }
       if (!getItem(starter).equip.noAmmo) this.equipment.setAmmo('bronze_arrow', 999);   // Archers and Rangers start with arrows loaded
-      if (Rounds.isGunId(starter)) { this.equipment.setAmmo('bronze_rounds', Rounds.STARTER_ROUNDS); this.gunRoundsGiven = true; }   // Pistolers and Snipers start loaded
+      if (Rounds.isGunId(starter)) {
+        this.equipment.setAmmo(Rounds.roundsForClass('bronze_rounds', classId), Rounds.STARTER_ROUNDS);
+        this.gunRoundsGiven = true;
+      }
     } else if (style === 'dance') {
       this.equipment.set('weapon', starter);
       this.equipment.set('head', 'silk_headdress');
@@ -6082,7 +6085,7 @@ export class Game extends GameFields {
         if (l[0] !== original && !eligible(l[0])) l[0] = original;
         // Arrows drop as rounds of the same metal for a gun user.
         if (Rounds.classUsesGuns(this.jobClass)) {
-          const rounds = Rounds.roundsForArrow(l[0], tier);
+          const rounds = Rounds.roundsForArrow(l[0], tier, this.jobClass);
           if (rounds) l[0] = rounds;
         }
       }
@@ -6582,9 +6585,10 @@ export class Game extends GameFields {
     for (let i = 0; i < (tier.rolls || 2); i++) {
       const pick = weightedPick(tier.reward);
       const q = pick.min ? randInt(pick.min, pick.max) : 1;
-      this.inventory.add(pick.id, q);
+      const id = Rounds.roundsForClass(pick.id, this.jobClass);
+      this.inventory.add(id, q);
       this.collection.record(`clue:${s.id.replace('reward_casket_', '')}`, pick.id, q);
-      won.push(`${q > 1 ? q + ' x ' : ''}${getItem(pick.id).name}`);
+      won.push(`${q > 1 ? q + ' x ' : ''}${getItem(id).name}`);
     }
     this.spawnSparkle(this.player, '#ffd24a', 16);
     this.msg(`The casket contained: ${won.join(', ')}.`, 'level');
@@ -10402,7 +10406,7 @@ export class Game extends GameFields {
     const cls = this.jobClass && CLASS_BY_ID[this.jobClass];
     const it = getItem(id);
     if (!cls || !it || id === 'coins' || it.tool) return false;
-    if (Rounds.isRound(id)) return !Rounds.classUsesGuns(cls.id);   // rounds, if you don't use a gun
+    if (Rounds.isRound(id)) return it.roundKind !== Rounds.classRoundKind(cls.id);
     if (it.tags?.includes('ammo')) return cls.weapon !== 'shortbow' && cls.weapon !== 'longbow';
     const eq = it.equip;
     if (!eq) return false;

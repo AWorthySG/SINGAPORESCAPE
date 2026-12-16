@@ -27,6 +27,7 @@ import { encounterSignatureDrops, encounterClassEquipment } from '../data/fieldE
 import { CHAMPION_GEAR } from '../data/championGear.js';
 import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
 import { GEM_TABLE } from './skilling.js';
+import { roundsForClass } from './rounds.js';
 import { GATE_LOOT } from './waves.js';
 import { BOSS_PETS, SKILL_PETS, PET_BY_ID, LEGACY_GARDEN_PET } from './pets.js';
 
@@ -151,14 +152,17 @@ export class Collection {
   }
 
   /** Has this page's entry been collected? Pets count once owned. */
-  has(pageId, e) {
-    if (e.kind === 'pet') return !!this.game.pets?.owned[e.id];
-    return (this.log[pageId]?.[e.id] || 0) > 0;
-  }
-  count(pageId, e) { return e.kind === 'pet' ? (this.game.pets?.owned[e.id] || 0) : (this.log[pageId]?.[e.id] || 0); }
+  has(pageId, e) { return this.count(pageId, e) > 0; }
+  count(pageId, e) { return e.kind === 'pet' ? (this.game.pets?.owned[e.id] || 0) : (this.log[pageId]?.[e.logId ?? e.id] || 0); }
   entries(pageId) {
     const page = PAGE_BY_ID[pageId];
     const current = page?.entries || [];
+    // Keep one clue credit per reward and preserve old saves. Only the
+    // displayed name and sticker change to match the player's ammo.
+    if (page?.id.startsWith('clue:')) return current.map(e => {
+      const id = roundsForClass(e.id, this.game.jobClass);
+      return id === e.id ? e : { ...e, id, logId: e.id };
+    });
     // Taugeh counts on an owner's page without becoming a requirement for new players.
     if (pageId === 'pets' && this.game.pets?.owned[LEGACY_GARDEN_PET.id]) return [...current, pet(LEGACY_GARDEN_PET.id)];
     if (page?.retired) return [...Object.keys(this.log[pageId] || {}).map(item), ...current.filter((e) => this.has(pageId, e))];
@@ -194,6 +198,7 @@ export class Collection {
 
   /** Note `qty` of item `id` from a source. Only items on that page count. */
   record(pageId, id, qty = 1) {
+    if (pageId?.startsWith('clue:')) id = roundsForClass(id);
     if (!PAGE_ITEMS.get(pageId)?.has(id) || !(qty > 0)) return false;
     const pg = (this.log[pageId] ||= {});
     const first = !pg[id];
@@ -203,7 +208,10 @@ export class Collection {
         const { got, total } = this.progress(pageId);
         this.game.msg?.(`${getItem(id).name} lit! Orchard Night Parade · ${got} / ${total}. Trade lights for presents in your backpack.`, 'level');
         if (got < total && this.game.player) this.game.spawnSparkle?.(this.game.player, '#ffdc73', 8);
-      } else this.game.msg?.(`New collection log item: ${getItem(id).name} (${PAGE_BY_ID[pageId].name}).`, 'level');
+      } else {
+        const displayId = pageId.startsWith('clue:') ? roundsForClass(id, this.game.jobClass) : id;
+        this.game.msg?.(`New collection log item: ${getItem(displayId).name} (${PAGE_BY_ID[pageId].name}).`, 'level');
+      }
       this.check(pageId);
     }
     this.game.saveSoon = true;
