@@ -85,6 +85,11 @@ for (const cls of ['pistoler', 'sniper']) {
     const { game, foe } = duel(cls);
     game.equipment.setAmmo('frost_rounds', 1);
     game.inventory.add('empyrean_rounds', 20);
+    // Ranged 100 unlocks chance perks that a roll of 0 would also set off:
+    // Quiver Master would save the last frost round, so nothing reloads, and
+    // Rapid Fire would add a second main-hand shot before the off-hand one.
+    const perkMods = game.perkMods.bind(game);
+    game.perkMods = style => ({ ...perkMods(style), arrowSave: 0, extra: 0, splash: 0, stun: 0 });
     const random = Math.random;
     Math.random = () => 0; // Spend the last round and trigger frost.
     try { game.doPlayerAttack(foe); } finally { Math.random = random; }
