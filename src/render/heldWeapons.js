@@ -5,6 +5,7 @@ import { itemIconImage } from './icons.js';
 import { filteredArt } from './filteredart.js';
 import { drawGearFinish } from './gearFinish.js';
 import { heroCanvasPoint } from './actorlight.js';
+import { fxGlow } from './fxdepth.js';
 
 // Size and grip point of the painted item sticker, then the rotation that
 // puts the art in its guard pose. Aiming straight along a crossbow's stock
@@ -322,12 +323,12 @@ function spellMotion(type, ch, carry, calm) {
 // The far hand can lead or follow. Roll the wrist beside the shoulder
 // before crossing the chest, then pull back before turning out again.
 const farReach = (t) => eased((t + .22) / .195) * (1 - eased((t - .065) / .17));
-function farGrip(x, y, angle, upright, t, raised, recoil = 0) {
+function farGrip(x, y, angle, upright, t, raised, recoil = 0, edgeOn = false) {
   const forward = eased((t + .30) / .22) * (1 - eased((t - .10) / .18));
   const side = 2 * forward - 1;
   // Point the long axis straight up as the artwork changes sides. Just
   // mirroring a horizontal item here jumps its tip across the whole hand.
-  const width = .45 + .55 * side * side;
+  const width = edgeOn ? .10 + .90 * Math.abs(side) : .45 + .55 * side * side;
   return { turn: Math.atan2(x, y), length: Math.hypot(x, y),
     angle: angle + (upright - angle) * (1 - Math.abs(side)),
     raised, recoil, facing: side < 0 ? -width : width };
@@ -350,14 +351,14 @@ function pairedPistolMotion(id, anim, off, carry, quiet, recoil) {
     const px = x + ((quiet ? 17.5 : 21.5) - x) * across - 2.3 * kick;
     const py = y + ((quiet ? 1 : -.45) - y) * across + 1.5 * arc - .85 * kick;
     const angle = -.28 * (1 - across) + level * across - .20 * kick;
-    return farGrip(px, py, angle, aworthy(id) ? -1.30 : -1.49, t, across, recoil);
+    return farGrip(px, py, angle, aworthy(id) ? -1.30 : -1.49, t, across, recoil, true);
   }
   // Drop the near grip out of the other item's path on BOTH rhythms.
   // The draw track alone leaves it half-raised over the far release.
   const raised = clamp(anim.ch.draw) * (1 - across);
-  const px = x + ((quiet ? 13 : 15.75) - x) * raised + (6 - x) * across - 2.5 * kick;
-  const py = y + ((quiet ? 2.4 : 1) - y) * raised + (10.5 - y) * across - .9 * kick;
-  const angle = -.22 * (1 - raised) + level * raised + .56 * across - .21 * kick;
+  const px = x + ((quiet ? 13 : 15.75) - x) * raised + (8 - x) * across - 2.25 * kick;
+  const py = y + ((quiet ? 2.4 : 1) - y) * raised + (8.8 - y) * across - .9 * kick;
+  const angle = -.22 * (1 - raised) + level * raised + .43 * across - .17 * kick;
   return { turn: Math.atan2(px, py), length: Math.hypot(px, py), angle, raised, recoil };
 }
 
@@ -427,6 +428,13 @@ export function heldMotion(id, opts, hand = 'main') {
   const grip = paired && type === 'pistol'
     ? pairedPistolMotion(id, anim, off, carry, calm, (off ? anim.ch.kick2 : anim.ch.release) || 0)
     : weaponMotion(id, type, opts, off, carry, calm);
+  if (type === 'pistol' || type === 'rifle') {
+    // Keep light independent of the recoil curve, which lasts much longer.
+    // Both hand markers are indexed by hand, even when the far hand leads.
+    const age = anim?.kind === 'combat' ? anim.u - anim.hits?.[off ? 1 : 0] : -1;
+    grip.flash = age >= 0 && !anim.calm && !opts.calm ? 1 - eased(age / (type === 'rifle' ? .07 : .105)) : 0;
+    grip.quiet = calm;
+  }
   if (MOUTH[type] && anim?.look?.elevation && grip.raised > 0) {
     // Elevate the active arm and wrist together. Keep the opposite hand
     // in guard and the support hand attached to the same painted grip.
@@ -456,10 +464,23 @@ function weaponMotion(id, type, opts, off, carry, calm) {
   const recoil = (off ? ch?.kick2 : ch?.release) || 0;
   const since = opts.anim?.u - opts.anim?.hits?.[off ? 1 : 0];
   if (off && type === 'pistol') return { turn: -.6 - carry, length: 9, angle: -.28, raised: 0, recoil: 0, facing: -1 };
+  if (type === 'rifle' || type === 'pistol') {
+    const rifle = type === 'rifle';
+    const kick = recoil * (calm ? .38 : 1);
+    // The wrist rises in a shallow arc. The whole paired grip follows
+    // the same translation and tilt, easing home before the arm lowers.
+    const arc = raised * (1 - raised) * (calm ? 0 : 1);
+    const px = Math.sin(.5 + carry) * 10 * (1 - raised) + (rifle ? 11.35 : 14.25) * raised
+      - (rifle ? 2.7 : 2.25) * kick - arc * 2;
+    const py = Math.cos(.5 + carry) * 10 * (1 - raised) + (rifle ? .65 : 1.2) * raised
+      - (rifle ? .45 : .95) * kick - arc * 3;
+    const angle = -.22 * (1 - raised) + (rifle ? -.04 : .055) * raised - (rifle ? .095 : .18) * kick;
+    return { turn: Math.atan2(px, py), length: Math.hypot(px, py), angle, raised, recoil };
+  }
   if (LAUNCHERS.has(type)) {
     // The trigger hand extends the stock, holds its aim, then kicks back.
     // No drawn bowstring on a crossbow, even on an Archer's rig.
-    const kick = type === 'rifle' ? 3.7 : type === 'crossbow' ? 2.8 : 2.1;
+    const kick = type === 'crossbow' ? 2.8 : 2.1;
     const cock = type === 'crossbow' ? ch?.cock || 0 : 0;
     const load = type === 'crossbow' ? eased((raised - .36) / .36) : eased((raised - .18) / .32);
     return { turn: side * (0.5 + raised * 0.78 - recoil * 0.1 + carry * (1 - raised)),
@@ -846,12 +867,26 @@ export function drawHeldCue(ctx, id, hx, hy, motion, releasing = false) {
     const branded = aworthy(id);
     const start = aimPoint(id, hx, hy, angle, branded ? [.66, .48] : [.41, .64]);
     paintAmmo(ctx, start, heldReleasePoint(id, hx, hy, motion), loaded);
-  } else if (MOUTH[type] && (releasing || recoil > 0.05) && facing > 0.1) {
+  } else if (MOUTH[type] && (releasing || (motion.flash ?? recoil) > .05) && facing > .1) {
     const [x, y] = heldReleasePoint(id, hx, hy, motion);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.atan2(y - hy, x - hx));
-    ctx.globalAlpha *= releasing ? 1 : recoil;
+    ctx.globalAlpha *= releasing ? 1 : (motion.flash ?? recoil);
+    if (type === 'pistol' || type === 'rifle') {
+      const size = type === 'rifle' ? 1.12 : .68;
+      ctx.scale(size, size);
+      if (!motion.quiet) fxGlow(ctx, 2, 0, 13, 7, '#ffb755', .62);
+      ctx.fillStyle = '#ffad4f';
+      ctx.beginPath();
+      ctx.moveTo(-.5, -1); ctx.lineTo(5, -2.8); ctx.lineTo(4, -1);
+      ctx.lineTo(12, -.25); ctx.lineTo(4.5, .9); ctx.lineTo(6, 2.4);
+      ctx.lineTo(-.5, 1); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fffbe0';
+      ctx.beginPath(); ctx.ellipse(3, 0, 4.7, 1.08, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle = '#f7bd60';
     ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(6, -3.5); ctx.lineTo(10, -0.5);
     ctx.lineTo(6, 2.5); ctx.closePath(); ctx.fill();

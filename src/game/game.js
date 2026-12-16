@@ -1389,13 +1389,22 @@ export class Game extends GameFields {
     const mergeMs = periodic ? 520 : SPLAT_MERGE_MS;
     const hits = opts.hits || 1;
     const critX = opts.critX || 0;
+    const part = opts.strike && { strike: opts.strike, dmg, hits };
     if (last && !!last.instant === !!this._instantSkill && last.life > last.maxLife - mergeMs && this.effects.includes(last)) {
       last.dmg += dmg;
       last.hits += hits;
       last.critX = Math.max(last.critX, critX);
+      // A single splash total can contain both immediate damage and contacts
+      // still to come. Only the latter wait for the passing shot.
+      if (part || last._strikes) {
+        if (!part || !last._strikes) last._showAt = 0;
+        if (part) (last._strikes ||= []).push(part);
+        last.bumps = (last.bumps || 0) + 1;
+      }
       return;
     }
     const fx = this._impacts.label(entity, dmg, opts, periodic ? 'periodic' : 'splash', 700, periodic ? -1.6 : 1.6);
+    if (part) fx._strikes = [part];
     if (this._instantSkill) { fx.instant = true; fx._showAt = 0; }
     entity[slot] = fx;
     this.effects.push(fx);
@@ -1435,7 +1444,7 @@ export class Game extends GameFields {
   }
 
   /** Point the swing at the target's drawn centre, or the centre of an object tile. */
-  _swingToward(attacker, target, ability = null) {
+  _swingToward(attacker, target, ability = null, planted = false) {
     const mirror = attacker === this.player && this.shadowCloneActive();
     const c = attacker.renderCenter();
     const to = target.renderCenter?.() ?? { x: target.x * TILE + TILE / 2, y: target.y * TILE + TILE / 2 };
@@ -1465,7 +1474,7 @@ export class Game extends GameFields {
       // A foe directly above or below gets the correct view even if we
       // walked in sideways. Leave the movement direction alone.
       const facing = Math.abs(dx) <= 2 && Math.abs(dy) > 2 ? { dx: 0, dy: Math.sign(dy) } : attacker.facing;
-      attacker.swingAim = { target, facing, faceX: attacker.faceX, elevation: attacker.lungeDY };
+      attacker.swingAim = { target, facing, faceX: attacker.faceX, elevation: attacker.lungeDY, planted };
     }
   }
 
@@ -1565,6 +1574,9 @@ export class Game extends GameFields {
       if (e.life <= adt && e.life === e.maxLife && e.kind === 'bullet' && e.fromCaster && !e._launched) e.life = 1;
       else e.life -= adt;
       if (e.life <= 0 && e.kind === 'bullet' && e.landed) {
+        if (e.contactSound && e._launched && !this.skipPresentation && !this.backgroundProgress) {
+          this.bus.emit('sfx', e.contactSound, e.target);
+        }
         this._roundImpact(e.roundId, e.gun, e.ex, e.ey, e.targetOffsetY, -e.life);
       }
     }
@@ -4176,7 +4188,10 @@ export class Game extends GameFields {
     // A volley (_combatBeat) is several real hits in one: its number counts them all.
     this.addHitsplat(npc, dmg, opts);
     if (dmg > 0) {
-      this.bus.emit('sfx', impactCue(npc.def, npc.npcId, wasCrit), npc);
+      const sound = impactCue(npc.def, npc.npcId, wasCrit);
+      const shot = opts.strike?.shot;
+      if (shot?.gun === 'pistol' || shot?.gun === 'rifle') shot.contactSound = sound;
+      else this.bus.emit('sfx', sound, npc);
       this._hitAdrenaline(wasCrit);
     }
   }
@@ -4307,11 +4322,21 @@ export class Game extends GameFields {
   /** A sniper round goes straight through: every monster on the line from you
    *  through the target, up to RIFLE_PIERCE_TILES tiles past it, takes the same
    *  hit (rolling its own crit), with Ranged XP. */
-  _riflePierce(target, raw, style, shotDelay = 0, roundId = null) {
+  _riflePierce(target, raw, style, shotDelay = 0, roundId = null, follows = null) {
     const p = this.player;
     const dx = target.x - p.x, dy = target.y - p.y, len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len;
     const m = this.combatXpMult();
+    // One visible continuation serves every contact. Give it a place on
+    // the release clock before any of its splash numbers are scheduled.
+    let shot = null;
+    if (!this._instantSkill) {
+      const from = target.renderCenter(), life = 160;
+      shot = { type: 'projectile', kind: 'bullet', jobClass: this.jobClass, gun: 'rifle', x: from.x, y: from.y - 8,
+        attackSerial: p.attackSerial, shotDelay, roundId, landed: false, follows,
+        ex: from.x + ux * RIFLE_PIERCE_TILES * TILE, ey: from.y - 8 + uy * RIFLE_PIERCE_TILES * TILE, color: '#fff2b0', life, maxLife: life, arc: 0 };
+      this.effects.push(shot);
+    }
     const reach = len + RIFLE_PIERCE_TILES + RIFLE_PIERCE_WIDTH + 1;   // nothing further from you is on the line
     for (const o of this._actionNpcs(p.x, p.y, reach)) {
       if (Math.abs(o.x - p.x) > reach || Math.abs(o.y - p.y) > reach) continue;
@@ -4324,19 +4349,17 @@ export class Game extends GameFields {
       const c = this._aoeCrit(raw);
       const d = Math.min(o.hp, c.dmg);
       this._damageFoeFromAttack(o, d);
-      this.addHitsplat(o, d, { aoe: true, tint: '#ffe28a', critX: c.critX });
-      this.spawnHitSparks(o, '#ffe28a');
+      const strike = this._handStrike(o);
+      if (strike) {
+        strike.shot = shot;
+        strike.contactMs = shot.maxLife * Math.max(0, along - len) / RIFLE_PIERCE_TILES;
+      }
+      this.addHitsplat(o, d, { aoe: true, tint: '#ffe28a', critX: c.critX, strike });
+      this.spawnHitSparks(o, '#ffe28a', this.jobClass, strike);
       for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * m);
       if (!o.target) o.target = p;
       if (o.hp <= 0) this.killNpc(o);
     }
-    // The tracer carries on past the target.
-    if (this._instantSkill) return;
-    const from = target.renderCenter();
-    const life = 160;
-    this.effects.push({ type: 'projectile', kind: 'bullet', jobClass: this.jobClass, gun: 'rifle', x: from.x, y: from.y - 8,
-      attackSerial: p.attackSerial, shotDelay, roundId, landed: false,
-      ex: from.x + ux * RIFLE_PIERCE_TILES * TILE, ey: from.y - 8 + uy * RIFLE_PIERCE_TILES * TILE, color: '#fff2b0', life, maxLife: life, arc: 0 });
   }
 
   /** A longbow arrow passes through its target into up to longbowPierceFoes()
@@ -4660,7 +4683,10 @@ export class Game extends GameFields {
     if (this.jobClass === 'merchant') Mercs.onMerchantAttack(this);
     const toolShot = RANGED_TOOL_SHOTS[wpn.weaponType];
     const shot = this._shotKind(wpn);
-    this.bus.emit('sfx', `atk:${wpn.weaponType || 'shortbow'}`);   // a twang, a crack, a pop, a whirr...
+    // Visible shots play their cue at the hand marker. Instant skills have
+    // no travelling sprite and keep the sound on activation.
+    const planted = wpn.weaponType === 'pistol' || wpn.weaponType === 'rifle';
+    if (!planted || this._instantSkill) this.bus.emit('sfx', `atk:${wpn.weaponType || 'shortbow'}`);
     const tint = toolShot?.tint || (wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : shot === 'shuriken' ? '#cfd8e6' : '#d9c45a');
     const style = this.player.rangedStyle;
     this._hand = 'main';   // dual pistols: each fires with its own stats (see _offHandBlow)
@@ -4674,7 +4700,7 @@ export class Game extends GameFields {
     // Single-target skills keep the rod's splash. Area skills use their own.
     const splashAt = fisherRod && !mods.spec && !mods.ability?.aoe ? npc.tile() : null;
     const professionShot = fisherRod || !!toolShot;
-    this._swingToward(this.player, npc, mods.ability?.id);
+    this._swingToward(this.player, npc, mods.ability?.id, planted);
     if (this.jobClass === 'ninja' && shot === 'shuriken' && this._instantSkill && !this.skipPresentation && !this.backgroundProgress) {
       // One cosmetic fan per cast. Extra damage rolls never add more blades.
       const skill = mods.ability?.id ?? mods.spec?.id;
@@ -4712,7 +4738,7 @@ export class Game extends GameFields {
       boost = this._skillDamageBoost(mods, baseMax, effMax, { hits: guaranteedShots, spread, hitScale: arrowDmg, offGap });
     }
     const fanAmmo = fan.length ? [] : null;
-    let firstFlight, firstHitRound;
+    let firstFlight, firstHitRound, firstHitShot;
     this._shotAmmo = arrowId;
     for (let i = 0; i < shots && npc.hp > 0; i++) {
       // A shortbow's spread of three costs one arrow, as a single shot did before
@@ -4739,7 +4765,10 @@ export class Game extends GameFields {
       firstFlight ??= flight;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod, strike });   // each arrow of a spread shows its own number
       if (gun && dmg > 0) {
-        if (firstHitRound === undefined) firstHitRound = roundId; // null means plain shot
+        if (firstHitRound === undefined) {
+          firstHitRound = roundId; // null means plain shot
+          firstHitShot = strike?.shot;
+        }
         Rounds.roundEffect(this, npc, dmg, roundId);
       }
       if (dmg > 0) {
@@ -4801,7 +4830,7 @@ export class Game extends GameFields {
     // A Merchant's thrown coins scatter into the foes beside the target, as its allies' do.
     if (wpn.coins && raw > 0) Mercs.allyCleave(this, npc, raw, true);
     this._abilityAoe(npc, raw, 'ranged');
-    if (wpn.weaponType === 'rifle' && raw > 0) this._riflePierce(npc, raw, style, firstFlight, firstHitRound);
+    if (wpn.weaponType === 'rifle' && raw > 0) this._riflePierce(npc, raw, style, firstHitShot?.maxLife ?? firstFlight, firstHitRound, firstHitShot);
     if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style, arrowId, firstFlight);
     this._resetCooldown(this.attackInterval());
     this._postAttack(npc);

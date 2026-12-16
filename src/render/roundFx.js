@@ -158,63 +158,58 @@ export function drawRoundFlight(ctx, shot, t, x, y, detail, calm, accent) {
   const rifle = shot.gun === 'rifle', pistol = shot.gun === 'pistol';
   const dx = shot.ex - shot.x, dy = shot.ey - shot.y;
   const distance = Math.hypot(dx, dy);
-  const length = pistol ? Math.min(20, distance * Math.min(t, .15)) : distance * Math.min(t, rifle ? .6 : .36);
-  const width = pistol ? 1.05 : rifle ? 2.1 : 1.7;
+  const length = Math.min(pistol ? 17 : rifle ? 58 : 36, distance * Math.min(t, pistol ? .15 : .42));
+  const width = pistol ? .88 : 1.5;
   ctx.save();
   ctx.translate(x, y);
+  if (detail && !calm && shot.fromCaster && (pistol || rifle)) {
+    // The faint wisp stays at the release point and drifts up in screen space.
+    const radius = (pistol ? 2.8 : 4.5) * (1 + t);
+    fxGlow(ctx, -dx * t, -dy * t - t * 6, radius * 1.3, radius, '#ded5ca', .28 * (1 - t), 'source-over');
+  }
   ctx.rotate(Math.atan2(dy, dx));
-  if (length > 1) {
-    ctx.lineCap = ctx.lineJoin = 'round';
+  if (length > (pistol ? 3 : 7)) {
     const alpha = ctx.globalAlpha;
-    // Limit the patterned section to the front of a long tracer. Its
-    // straight tail still reaches back along the exact path of the shot.
-    const span = Math.min(length, rifle ? 60 : 40);
-    const height = Math.min(1, span / 24) * (pistol ? .55 : rifle ? 1.25 : 1);
+    // A tapered streak follows the sprite. Only the fine highlight carries
+    // the material pattern, so the silhouette stays clear at normal zoom.
     ctx.beginPath();
-    ctx.moveTo(-length, length > span ? 0 : wake[1] * height);
-    if (length > span) ctx.lineTo(-span, wake[1] * height);
-    for (let i = 2; i < wake.length; i += 2) ctx.lineTo((wake[i] / 10 - 1) * span, wake[i + 1] * height);
-    if (accent) {
-      ctx.globalAlpha = alpha * (pistol ? .22 : .36); ctx.strokeStyle = accent.colour;
-      ctx.lineWidth = width + (pistol ? 1.8 : 4); ctx.stroke();
+    ctx.moveTo(-length, 0);
+    ctx.lineTo(0, -width);
+    ctx.lineTo(0, width);
+    ctx.closePath();
+    if (accent && detail && !calm) {
+      ctx.globalAlpha = alpha * .21;
+      ctx.strokeStyle = accent.colour;
+      ctx.lineWidth = width;
+      ctx.stroke();
     }
-    ctx.globalAlpha = alpha * .75; ctx.strokeStyle = look.edge; ctx.lineWidth = width + (pistol ? .9 : 1.6); ctx.stroke();
-    ctx.globalAlpha = alpha; ctx.strokeStyle = look.colour; ctx.lineWidth = width; ctx.stroke();
+    ctx.globalAlpha = alpha * .82;
+    ctx.fillStyle = look.colour;
+    ctx.fill();
     if (detail && !calm) {
-      ctx.strokeStyle = look.light; ctx.lineWidth = width * .38; ctx.stroke();
-      fxGlow(ctx, 0, 0, pistol ? 5 : 12, pistol ? 3 : 7, look.colour, .35);
+      const height = Math.min(1, length / 24) * (pistol ? .2 : .35);
+      ctx.beginPath();
+      ctx.moveTo(-length, wake[1] * height);
+      for (let i = 2; i < wake.length; i += 2) ctx.lineTo((wake[i] / 10 - 1) * length, wake[i + 1] * height);
+      ctx.strokeStyle = look.light;
+      ctx.lineWidth = width * .65;
+      ctx.stroke();
     }
+    ctx.globalAlpha = alpha;
   }
   drawRoundProfile(ctx, shot.roundId, shot.gun);
   ctx.restore();
 }
 
-// The short-lived seal is separate from damage sparks and elemental procs.
-// It also reads at point-blank range, where the flight itself is suppressed.
+// Contact sparks already follow the direction of the hit. Keep one small
+// material emblem visible even when the shot travels less than a frame.
 export function drawRoundImpact(ctx, hit, t, x, y, detail, calm) {
   if (hit.landed === false || t >= 1) return;
   const look = roundLook(hit.roundId);
-  const pistol = hit.gun === 'pistol';
-  const size = pistol ? 9 : hit.gun === 'rifle' ? 21 : 16;
-  const spread = easeOut(t);
+  const size = hit.gun === 'pistol' ? 8 : hit.gun === 'rifle' ? 14 : 12;
   ctx.save();
-  ctx.translate(x, y);
-  ctx.globalAlpha *= 1 - smooth((t - .35) / .65);
-  if (detail && !calm) {
-    fxGlow(ctx, 0, 0, size, size, look.colour, .6 * (1 - t));
-    ctx.save();
-    ctx.fillStyle = look.light; ctx.strokeStyle = look.edge; ctx.lineWidth = .8;
-    const r = size * (.34 + .48 * spread), h = (pistol ? 2 : 4) * (1 - t);
-    ctx.rotate(Math.PI / 4);
-    ctx.beginPath();
-    for (let i = 0; i < 4; i++) {
-      ctx.moveTo(r, -1.4); ctx.lineTo(r + h, 0); ctx.lineTo(r, 1.4);
-      ctx.closePath();
-      ctx.rotate(Math.PI / 2);
-    }
-    ctx.stroke(); ctx.fill();
-    ctx.restore();
-  }
-  drawRoundIcon(ctx, hit.roundId, 0, 0, size * (calm ? 1 : .75 + .35 * spread));
+  ctx.globalAlpha *= 1 - smooth((t - .26) / .74);
+  if (detail && !calm) fxGlow(ctx, x, y, size, size * .82, look.colour, .52 * (1 - t));
+  drawRoundIcon(ctx, hit.roundId, x, y, size * (calm ? 1 : .8 + .2 * easeOut(t)));
   ctx.restore();
 }
