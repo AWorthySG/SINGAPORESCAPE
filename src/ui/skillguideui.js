@@ -32,6 +32,8 @@ import { OBJECTS } from '../data/objects.js';
 import { formatNumber, shortNumber, AOrAn } from '../core/utils.js';
 import { itemIconSVG, skillIconSVG, playIconHTML, lazyIcon } from '../render/icons.js';
 import { fishNavigation, fishPortrait, mountFishGallery, speciesXp } from './fishCatalogue.js';
+import { hasResourceCatalogue, nodeReward } from '../game/resourceCatalogue.js';
+import { mountResourceGallery, resourceNavigation, resourcePortrait } from './resourceCatalogue.js';
 import { activityLink } from './lifePlay.js';
 import { glyphAdviceHTML, glyphEffectHTML, glyphUsageHTML } from './glyphguide.js';
 import { signatureAbilitiesHTML } from './signatureui.js';
@@ -219,7 +221,7 @@ function sourceRowHTML(game, s, st) {
   const gives = (fish ? s.gives.filter((g) => !hidden || g.chance).sort((a, b) => b.chance - a.chance) : s.gives).map((g) => {
     if (fish) return catchHTML(g);
     const chance = odds ? odds.dropChance(g) : g.id === 'mark_of_grace' ? agilityMarkChance(game, g.chance) : g.chance;
-    return `<span class="sgx-give${g.rare ? ' rare' : ''}">${itemBtn(g.id, qtyText(g.min || 1, g.max || 1))}<i>${chance >= 0.999 ? '' : chanceText(chance)}</i></span>`;
+    return `<span class="sgx-give${g.rare ? ' rare' : ''}">${itemBtn(g.id, qtyText(g.min || 1, g.max || 1), g.rare ? 32 : 44)}<i>${chance >= 0.999 ? '' : chanceText(chance)}</i></span>`;
   }).join('');
   const where = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : null;
   const spot = s.spot && s.spot !== s.name ? ` <small>at ${esc(aOrAn(s.spot.toLowerCase()))}</small>` : '';
@@ -377,7 +379,7 @@ export function placesHTML(game, skill, fold = {}) {
 /** The guide's banner (styles/mapguides.css): the skill's painting, its name
  *  and level (in a pill), how far into the level you are (the Skills tab's
  *  bar) and, under them across the full width, what the skill is for. */
-function headHTML(game, skill) {
+function headHTML(game, skill, compact = false) {
   const lvl = game.skills.level(skill);
   const id = skill === 'strength' ? 'attack' : skill;   // (Strength reads Melee's XP, as Skills.level does)
   const left = skillXpToNext(game.skills, id);
@@ -388,7 +390,7 @@ function headHTML(game, skill) {
   return `<div class="sg-head sgx-head"><span class="skill-icon">${skillIconSVG(skill, 64)}</span><div><b>${esc(skillName(skill))} <span class="sgx-lv">Level ${formatNumber(lvl)}</span></b>`
     + `<span class="sgx-head-xp"><span class="sgx-meter" aria-hidden="true"><i style="width: ${pct}%"></i></span>`
     + `<small>${left ? `${formatNumber(Math.ceil(left))} xp to level ${formatNumber(lvl + 1)}` : 'Top level'}</small>${goal}</span>`
-    + `<span class="sgx-use">${esc(SKILL_GUIDES[skill].use)}</span></div></div>`;
+    + (compact ? '' : `<span class="sgx-use">${esc(SKILL_GUIDES[skill].use)}</span>`) + '</div></div>';
 }
 
 /** A life skill's perks and recipe milestones, each locked or unlocked,
@@ -615,7 +617,9 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
   if (!hideHeader) {
     const bag = game.inventory?.count?.(id) || 0, bank = game.bank?.count?.(id) || 0;
     const locked = it.equip?.combatLevel && game.skills && !meetsReq(id, game.skills).ok;
-    html = (species ? fishPortrait(species, game) + '<div class="sgx-item-head"><div>'
+    const portrait = !sourcesOnly && st.catalogueSkill ? resourcePortrait(game, st.catalogueSkill, id, st.method)
+      : species && fishPortrait(species, game);
+    html = (portrait ? portrait + '<div class="sgx-item-head"><div>'
       : `<div class="sgx-item-head">${itemIconSVG(id, 56)}<div><b>${esc(e.name)}</b>`)
       + (glyph ? '' : `<span class="cx-examine">${esc(it.examine || '')}</span>`)
       + (it.equip?.combatLevel ? `<span class="${locked ? 'gear-tag lock' : 'cx-note'}">Needs ${esc(gearLevelText(it.equip, game.skills))}</span>` : '')
@@ -648,8 +652,11 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
           + `<span>Rod · ${esc(tackle)} · &#128205; ${regionsText(zs)}</span></span>`
           + sourceObjectButtons(s.objIds, s.name, { unlocked: g.chance > 0, tool: s.tool, preview }) + '</div>';
       }
-      const chance = s.skill === 'mining' ? miningOdds(game, OBJECTS[s.key]).dropChance(s.gives.find((g) => g.id === id)) : n.chance;
-      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xpText(actionXp(game, s))} xp ${gatherXpUnit[s.skill] || 'each'}${chance < 0.999 ? ` · ${chanceText(chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpMinuteBadge(game, s)}</b>`
+      const give = s.gives.find(g => g.id === id);
+      const chance = s.skill === 'mining' ? miningOdds(game, OBJECTS[s.key]).dropChance(give) : n.chance;
+      const reward = nodeReward(game, s, give);
+      const xp = `${reward.extra ? '+' : ''}${xpText(reward.xp)} xp ${reward.unit}` + (reward.bonus && !reward.extra ? ' · No extra XP' : '');
+      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xp}${chance < 0.999 ? ` · ${chanceText(chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpMinuteBadge(game, s)}</b>`
         + `<span>${s.tool ? `Needs ${esc(TOOL_NAMES[s.tool] || s.tool)} · ` : ''}&#128205; ${regionsText(zs)}</span></span>`
         + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
     }).join('');
@@ -1090,8 +1097,13 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
   const renderSkill = (body, v) => {
     const sk = v.skill;
     const fold = foldsFor(sk);
-    body.insertAdjacentHTML('beforeend', headHTML(game, sk));
-    if (sk === 'fishing') body.insertAdjacentHTML('beforeend', fishNavigation(v));
+    const navigation = sk === 'fishing' ? fishNavigation(v) : hasResourceCatalogue(sk) ? resourceNavigation(v) : '';
+    body.insertAdjacentHTML('beforeend', headHTML(game, sk, v.showCatalogue) + navigation);
+    if (v.showCatalogue) {
+      activityLink(ui, body, sk);
+      mountResourceGallery(ui, body, v);
+      return;
+    }
     if (sk === 'enchanting') body.insertAdjacentHTML('beforeend', glyphAdviceHTML(game));
     activityLink(ui, body, sk);
     if (sk === 'fishing' && !v.waters) {
@@ -1226,7 +1238,14 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
       body.scrollTop = 0;
       body.querySelector(`[data-fish-view="${d.fishView}"]`).focus({ preventScroll: true });
     }
-    else if (d.item) push({ view: 'item', id: d.item }, body, t);
+    else if (d.lifeView) {
+      if (v.showCatalogue === (d.lifeView === 'catalogue')) return;
+      v.showCatalogue = d.lifeView === 'catalogue';
+      render(body);
+      body.scrollTop = 0;
+      body.querySelector(`[data-life-view="${d.lifeView}"]`).focus({ preventScroll: true });
+    }
+    else if (d.item) push({ view: 'item', id: d.item, catalogueSkill: d.catalogueSkill, method: d.method }, body, t);
     else if (d.resources) push({ view: 'resources', cat: 'all', search: '', shown: PAGE }, body, t);
     else if (d.more) { v.shown = (v.shown || PAGE) + PAGE; drawList(); }
     else if (d.all) { v[d.all] = true; const sc = body.scrollTop; render(body); body.scrollTop = sc; }

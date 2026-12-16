@@ -3494,13 +3494,23 @@ const restoredWorldArt = new Set([
   ...WORKSHOP_ART,
   ...TRADE_MINERALS.map(({ objId }) => `rock-${objId}`),
 ]);
+function worldArtSrc(key) {
+  const version = key === 'obj-shrine' ? '?v=6' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
+  return `assets/world/${key}.webp${version}`;
+}
+/** Preview an undepleted node without requesting or caching its world sprite. */
+export function catalogueNodeArt(objId) {
+  const def = OBJECTS[objId];
+  if (!def?.type) return null;
+  const key = worldArtKey({ objId, def, x: 0, y: 0 });
+  return WORLD_ART[key] ? { src: worldArtSrc(key), tint: def.tint || '' } : null;
+}
 function worldImage(key, priority = 'high') {
   if (!WORLD_ART[key]) return null;
   const hit = _worldImg.get(key);
   if (hit) return hit;
   if (typeof Image === 'undefined') return null;
-  const version = key === 'obj-shrine' ? '?v=6' : restoredWorldArt.has(key) ? '?v=3' : revisedWorldArt.has(key) ? '?v=2' : '';
-  return scenePicture(_worldImg, key, `assets/world/${key}.webp${version}`, priority);
+  return scenePicture(_worldImg, key, worldArtSrc(key), priority);
 }
 const readyArt = (img) => img?.complete && img.naturalWidth;
 

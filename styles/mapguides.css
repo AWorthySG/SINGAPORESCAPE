@@ -46,15 +46,15 @@
 .sgx-gives .sgx-fish { max-width: 100%; flex-wrap: wrap; }
 .sgx-gives .sgx-fish i { white-space: normal; overflow-wrap: anywhere; }
 
-/* Fishing has two ways to browse. Keep the artwork at full colour even
-   when the level is locked or a different lure is currently selected. */
-#game-root #modal-body .sg-fish-nav {
+/* Shared life skill catalogues. Keep artwork in full colour for locked resources. */
+#game-root #modal-body .sg-gallery-nav {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 6px;
   margin-bottom: 10px;
 }
-#game-root #modal-body :is(.sg-fish-nav button, .sg-fish-empty button, .sg-fish-controls > *) {
+#game-root #modal-body :is(.sg-gallery-nav button, .sg-gallery-empty button, .sg-gallery-controls > *) {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -68,22 +68,22 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-#game-root #modal-body .sg-fish-nav button { background: var(--mg-cream); box-shadow: var(--mg-lift); }
-#game-root #modal-body .sg-fish-nav button[aria-pressed="true"] { background: var(--mg-strip); color: var(--mg-cream-hi); }
-#game-root #modal-body .sg-fish-nav [data-fishing-tackle] { background: var(--mg-sky-soft); }
-#game-root #modal-body .sg-fish-catalogue {
-  container: fish-gallery / inline-size;
+#game-root #modal-body .sg-gallery-nav button { background: var(--mg-cream); box-shadow: var(--mg-lift); }
+#game-root #modal-body .sg-gallery-nav button[aria-pressed="true"] { background: var(--mg-strip); color: var(--mg-cream-hi); }
+#game-root #modal-body .sg-gallery-nav [data-fishing-tackle] { background: var(--mg-sky-soft); }
+#game-root #modal-body .sg-gallery {
+  container: skill-gallery / inline-size;
   margin-block: 10px;
   color: var(--mg-ink);
   font: 750 max(14px, var(--fs-sm))/1.3 var(--font);
 }
-#game-root #modal-body .sg-fish-controls {
+#game-root #modal-body .sg-gallery-controls {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 7px;
 }
-#game-root #modal-body .sg-fish-controls input { padding-inline: 14px; font-size: max(16px, var(--fs-sm)); }
-#game-root #modal-body .sg-fish-count {
+#game-root #modal-body .sg-gallery-controls input { padding-inline: 14px; font-size: max(16px, var(--fs-sm)); }
+#game-root #modal-body .sg-gallery-count {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -92,13 +92,13 @@
   margin-block: 10px;
   font-variant-numeric: tabular-nums;
 }
-#game-root #modal-body .sg-fish-count span { color: var(--mg-petrol); font-weight: 900; }
-#game-root #modal-body .sg-fish-grid {
+#game-root #modal-body .sg-gallery-count span { color: var(--mg-petrol); font-weight: 900; }
+#game-root #modal-body .sg-gallery-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr));
   gap: 12px;
 }
-#game-root #modal-body .sg-fish-card {
+#game-root #modal-body .sg-gallery-card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -116,9 +116,9 @@
   text-align: center;
   font: inherit;
 }
-#game-root #modal-body .sg-fish-card > b { padding: 3px 7px 0; font: 900 max(16px, var(--fs-md))/1.12 var(--font); }
-#game-root #modal-body .sg-fish-card > span:not(.sg-fish-art) { padding-inline: 6px; color: var(--mg-muted); }
-#game-root #modal-body .sg-fish-card > strong {
+#game-root #modal-body .sg-gallery-card > b { padding: 3px 7px 0; font: 900 max(16px, var(--fs-md))/1.12 var(--font); }
+#game-root #modal-body .sg-gallery-card > span:not(.sg-gallery-art) { padding-inline: 6px; color: var(--mg-muted); }
+#game-root #modal-body .sg-gallery-card > strong {
   margin-top: auto;
   padding: 3px 10px;
   max-width: 94%;
@@ -127,7 +127,7 @@
   color: var(--mg-petrol);
   font-weight: 900;
 }
-#game-root #modal-body .sg-fish-art {
+#game-root #modal-body .sg-gallery-art {
   --water-top: #e5fcfa;
   --water-base: #83c8e8;
   position: relative;
@@ -143,11 +143,11 @@
     linear-gradient(115deg, #fff0 26%, #ffffff4d 26%, #fff0 45%, #ffffff47 46%, #fff0 58%),
     linear-gradient(var(--water-top), var(--water-base));
 }
-#game-root #modal-body .sg-fish-art[data-habitat="freshwater"] { --water-top: #effadb; --water-base: #94d9c7; }
-#game-root #modal-body .sg-fish-art[data-habitat="brackish"] { --water-top: #fff2d7; --water-base: #9bcac3; }
-#game-root #modal-body .sg-fish-card .sg-fish-art { padding-block: 14px 6px; border-bottom: 2px solid var(--mg-ink); }
-#game-root #modal-body .sg-fish-art :is(img, svg) { display: block; max-width: 100%; height: auto; aspect-ratio: 1; }
-#game-root #modal-body .sg-fish-art > span {
+#game-root #modal-body .sg-gallery-art[data-habitat="freshwater"] { --water-top: #effadb; --water-base: #94d9c7; }
+#game-root #modal-body .sg-gallery-art[data-habitat="brackish"] { --water-top: #fff2d7; --water-base: #9bcac3; }
+#game-root #modal-body .sg-gallery-card .sg-gallery-art { padding-block: 14px 6px; border-bottom: 2px solid var(--mg-ink); }
+#game-root #modal-body .sg-gallery-art :is(img, svg) { display: block; max-width: 100%; height: auto; aspect-ratio: 1; }
+#game-root #modal-body .sg-gallery-art > :is(.sg-gallery-level, .sg-gallery-caught) {
   position: absolute;
   max-width: calc(100% - 10px);
   padding: 3px 7px;
@@ -155,12 +155,12 @@
   border-radius: 12px;
   font: 900 max(12px, var(--fs-xs))/1.12 var(--font);
 }
-#game-root #modal-body .sg-fish-level { top: 5px; left: 5px; background: var(--mg-cream-hi); color: var(--mg-ink); }
-#game-root #modal-body .sg-fish-level.locked { opacity: 1; background: #ffdfbb; color: #653012; }
-#game-root #modal-body .sg-fish-caught { bottom: 5px; right: 5px; background: var(--mg-petrol); color: #fff; }
-#game-root #modal-body .sg-fish-empty { padding: 18px; text-align: center; }
-#game-root #modal-body .sg-fish-empty button { display: block; width: auto; margin: 12px auto; }
-#game-root #modal-body .sg-fish-portrait {
+#game-root #modal-body .sg-gallery-level { top: 5px; left: 5px; background: var(--mg-cream-hi); color: var(--mg-ink); }
+#game-root #modal-body .sg-gallery-level.locked { opacity: 1; background: #ffdfbb; color: #653012; }
+#game-root #modal-body .sg-gallery-caught { bottom: 5px; right: 5px; background: var(--mg-petrol); color: #fff; }
+#game-root #modal-body .sg-gallery-empty { padding: 18px; text-align: center; }
+#game-root #modal-body .sg-gallery-empty button { display: block; width: auto; margin: 12px auto; }
+#game-root #modal-body .sg-gallery-portrait {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -171,8 +171,8 @@
   overflow: hidden;
   margin-bottom: 12px;
 }
-#game-root #modal-body .sg-fish-portrait .sg-fish-art { flex: 1 1 240px; align-self: stretch; }
-#game-root #modal-body .sg-fish-portrait > div {
+#game-root #modal-body .sg-gallery-portrait .sg-gallery-art { flex: 1 1 240px; align-self: stretch; }
+#game-root #modal-body .sg-gallery-portrait > div {
   flex: 2 1 230px;
   min-width: 0;
   padding: 14px;
@@ -182,8 +182,91 @@
   color: var(--mg-ink);
   overflow-wrap: anywhere;
 }
-#game-root #modal-body .sg-fish-portrait b { font: 900 var(--fs-title)/1.15 var(--font); }
-#game-root #modal-body .sg-fish-portrait strong { color: var(--mg-petrol); }
+#game-root #modal-body .sg-gallery-portrait b { font: 900 var(--fs-title)/1.15 var(--font); }
+#game-root #modal-body .sg-gallery-portrait strong { color: var(--mg-petrol); }
+#game-root #modal-body .sg-gallery-hint {
+  margin: 10px 0;
+  color: var(--mg-muted);
+}
+#game-root #modal-body .sg-gallery-art[data-resource] {
+  --sky: #ecf5ff;
+  --ground: #bfb3e1;
+  background:
+    radial-gradient(ellipse 35% 6% at 50% 89%, #34234344, transparent),
+    radial-gradient(ellipse 86% 62% at 50% 125%, var(--ground) 80%, transparent 81%),
+    radial-gradient(circle at 70% 28%, #fffa, transparent 44%),
+    linear-gradient(160deg, var(--sky) 18%, var(--ground));
+}
+#game-root #modal-body .sg-gallery-art:is([data-resource="woodcutting"], [data-resource="foraging"], [data-resource="farming"], [data-resource="herblore"]) {
+  --sky: #f9ffd8;
+  --ground: #83c8a4;
+}
+#game-root #modal-body .sg-gallery-art:is([data-resource="mining"], [data-resource="smithing"], [data-resource="archaeology"]) {
+  --sky: #ffedcd;
+  --ground: #dca17c;
+}
+#game-root #modal-body .sg-gallery-art:is([data-resource="hunter"], [data-resource="beekeeping"], [data-resource="kampong_keeping"]) {
+  --sky: #ffe9ab;
+  --ground: #b6c675;
+}
+#game-root #modal-body .sg-gallery-art[data-resource="diving"] { --sky: #c6f7ff; --ground: #6ac7c4; }
+#game-root #modal-body .sg-gallery-card .sg-gallery-art[data-resource] { padding-block: 24px 6px; }
+#game-root #modal-body .sg-gallery-art .sg-node-art {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  box-sizing: border-box;
+  width: min(36%, 70px);
+  border: 2px solid var(--mg-ink);
+  border-radius: 50%;
+  background: var(--mg-cream-hi);
+  box-shadow: var(--mg-lift);
+  padding: 3px;
+  object-fit: contain;
+}
+#game-root #modal-body .sg-gallery-portrait .sg-gallery-art[data-resource] { padding-block: 12px; }
+#game-root #modal-body .sg-gallery-portrait .sg-node-art { width: min(37%, 106px); }
+#game-root #modal-body .sg-gallery-card > .sg-shared {
+  color: #793e26;
+  font-weight: 850;
+}
+#game-root #modal-body .sg-found {
+  display: inline-grid;
+  place-items: center;
+  width: 1.2em;
+  height: 1.2em;
+  background: var(--mg-petrol);
+  color: white;
+  font-style: normal;
+  border-radius: 50%;
+}
+#game-root #modal-body .sg-gallery-extras {
+  margin-bottom: 12px;
+  border: 1px solid var(--mg-line);
+  border-radius: 12px;
+  background: var(--mg-cream);
+  color: var(--mg-ink);
+  font: 750 max(15px, var(--fs-sm))/1.3 var(--font);
+}
+#game-root #modal-body .sg-gallery-extras summary { padding: 12px; cursor: pointer; font-weight: 900; }
+#game-root #modal-body .sg-gallery-extras > div { display: grid; gap: 3px; padding: 12px; border-top: 1px solid var(--mg-line); }
+#game-root #modal-body .sg-gallery-extras strong { color: var(--mg-petrol); }
+#game-root #modal-body .island-reward {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 4px 12px 4px 4px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 16px;
+  background: var(--mg-cream-hi);
+  color: var(--mg-ink);
+  text-align: left;
+  white-space: normal;
+  font: 850 max(15px, var(--fs-sm))/1.2 var(--font);
+}
+#game-root #modal-body .island-reward :is(img, svg) { max-width: 40%; height: auto; }
+#game-root #modal-body .island-reward strong { display: block; margin-top: 5px; color: var(--mg-petrol); }
 #game-root #modal-body .sg-fish-bite {
   display: flex;
   flex: 1 1 190px;
@@ -205,15 +288,15 @@
 #game-root #modal-body .sg-fish-bite small { font-size: max(13px, var(--fs-xs)); }
 #game-root #modal-body .sgx-rig-list .sgx-rig-item { min-width: 0; overflow-wrap: anywhere; }
 #game-root #modal-body .sgx-rig-list .sgx-rig-item :is(img, svg) { flex: none; max-width: 41%; height: auto; }
-#game-root #modal-body :is(.sg-fish-nav, .sg-fish-catalogue) :focus-visible,
+#game-root #modal-body :is(.sg-gallery-nav, .sg-gallery) :focus-visible,
 #game-root #modal-body .sg-fish-bite:focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 2px; }
 @media (hover: hover) {
-  #game-root #modal-body :is(.sg-fish-card, .sg-fish-bite, .sg-fish-nav button[aria-pressed="false"]):hover { background: var(--mg-mint-soft); border-color: var(--mg-petrol); }
+  #game-root #modal-body :is(.sg-gallery-card, .sg-fish-bite, .sg-gallery-nav button[aria-pressed="false"]):hover { background: var(--mg-mint-soft); border-color: var(--mg-petrol); }
 }
-@container fish-gallery (max-width: 600px) {
-  #game-root #modal-body .sg-fish-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #game-root #modal-body .sg-fish-controls input { grid-column: 1 / -1; }
-  #game-root #modal-body .sg-fish-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); gap: 8px; }
+@container skill-gallery (max-width: 600px) {
+  #game-root #modal-body .sg-gallery-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #game-root #modal-body .sg-gallery-controls input { grid-column: 1 / -1; }
+  #game-root #modal-body .sg-gallery-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); gap: 8px; }
 }
 
 /* ================= Life skills (quickbar.js openLife) ================= */
