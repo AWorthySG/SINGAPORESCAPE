@@ -1,4 +1,5 @@
 import { addFieldworkItems } from './fieldMaterials.js';
+import { NEW_FISH } from './freshCatches.js';
 import { CHRISTMAS_GEAR } from './christmas.js';
 import { PARADE_LIGHTS } from './parade.js';
 import { LANTERN_GEAR } from './lanternMarket.js';
@@ -991,6 +992,11 @@ const WEAPON_SPECS = {
   ancient_staff: { name: 'Arcane Surge', cost: 55, dmg: 1.8 },
 };
 for (const [id, spec] of Object.entries(WEAPON_SPECS)) { if (RAW[id]) RAW[id].spec = spec; }
+
+for (const { id, result, raw, cooked } of NEW_FISH) {
+  RAW[id] = raw;
+  RAW[result] = cooked;
+}
 
 // ---- Farming, Herblore, Fletching and Hunter (see trades.js) ----
 Object.assign(RAW, KOPITIAM_ITEMS);

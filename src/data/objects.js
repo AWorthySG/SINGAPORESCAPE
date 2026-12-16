@@ -18,7 +18,8 @@ import { COMMUNITY_GARDENS, FORAGE_PATCHES, MULBERRY_GROVE, TRADE_MINERALS, TRAD
 import { ISLAND_GATHERING } from './islandGathering.js';
 import { EMPYREAN_LEVEL } from './tooltiers.js';
 import { alignResourceXp, resourceLevel, spaceResources } from './resourcelevels.js';
-import { WATER_SITES, TACKLE, siteLevel, FISH_CATCH_XP_MULT } from './fishingWaters.js';
+import { WATER_SITES, TACKLE, siteLevel, fishingCatchReward } from './fishingWaters.js';
+import { NEW_FISH } from './freshCatches.js';
 import { FOOD_COUNTERS } from './neighbourhoods.js';
 import { SUPERMARKETS } from './supermarkets.js';
 import { RECLAIM_SITES } from './freeganism.js';
@@ -1294,11 +1295,8 @@ export const NODE_XP_TUNE = {
   bird_snare: 1.15, squirrel_trap: 1, lizard_snare: 0.8, mousedeer_trail: 1.75, boar_pit: 1.46, python_trap: 2.17,
   crocodile_trap: 2.55, pangolin_burrow: 2.01, hornbill_nest: 1.75, colugo_trap: 2.12, tiger_trail: 2.26,
   qilin_trail: 2.63, garuda_nest: 2.23, naga_track: 2.75, phoenix_roost: 2.6,
-  // Fishing: about 1.25x the others (the owner's call: it levelled too slowly). A
-  // spot's factor lifts its catch. Since each spot holds one fish (Nov 2026) the
-  // factors are set so each spot pays a little more an hour than every spot below
-  // it at its own unlock level, with a tool of the corresponding tier. The
-  // net and pot factors account for the extra catches earned with upgrades.
+  // Legacy single-species rewards seed the fishing ladder. The shared
+  // per-fish boost and late-level scaling apply after tier alignment.
   fishing_spot: 3.55, sardine_spot: 2.5, tilapia_spot: 1.545, perch_spot: 1.366, mackerel_spot: 1.464, keli_spot: 1.339,
   rod_spot: 1.455, goby_spot: 1.063, pike_spot: 1.28, sea_rod_spot: 1, salmon_spot: 1.196, milkfish_spot: 0.978,
   barramundi_spot: 0.956, peacock_bass_spot: 1.053, mangrove_jack_spot: 0.932, belida_spot: 1.392, harpoon_spot: 1.15,
@@ -1345,6 +1343,15 @@ for (const [skill, rows] of gatheringRows) {
     rows.push({ id: 'raw_bigfin_reef_squid', level: resourceLevel(35), xp: rows.find(c => c.id === 'raw_tuna').xp, weight: 1 });
     alignResourceXp(rows, 'xp', 'level', { minStepPct: 0 });
     for (const catchRow of rows) catchRow.trophyCoins = 50 + Math.round(catchRow.xp);
+    // Seed each new catch from the established reward at its tier. Take
+    // this snapshot before adding the new rows so order cannot affect XP.
+    const tiers = [...rows].sort((a, b) => b.level - a.level);
+    for (const { id, tier } of NEW_FISH) {
+      const level = resourceLevel(tier);
+      const { xp, trophyCoins } = tiers.find(c => c.level <= level);
+      const night = id === 'raw_lantern_koi' || id === 'raw_abyssal_stargazer';
+      rows.push({ id, level, xp, trophyCoins, night, weight: 1 });
+    }
   }
   // The old gem-rock tuning left Granite through Adamantite just 1 XP
   // apart per tier. Keep the strongest payout at each unlock and put a
@@ -1354,7 +1361,7 @@ for (const [skill, rows] of gatheringRows) {
   // Shift XP from the old bulk school payouts into the individual fish.
   // Apply once per species after tier alignment and the trophy coin snapshot.
   if (skill === 'fishing') {
-    for (const c of rows) c.xp = Math.round(c.xp * FISH_CATCH_XP_MULT);
+    for (const c of rows) c.xp = fishingCatchReward(c.xp, c.level);
   }
 }
 

@@ -877,6 +877,9 @@
   font: 900 var(--fs-sm)/1.2 var(--font); text-align: left; white-space: normal; cursor: pointer;
 }
 #game-root #modal-body .sgx-rig-list .sgx-btns { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+#game-root #modal-body .sgx-rig-list [data-rig-pace] {
+  grid-column: 1 / -1; color: var(--mg-petrol); font: 850 var(--fs-xs)/1.3 var(--font); text-align: left;
+}
 #game-root #modal-body .sgx-tackle :focus-visible { outline: 3px solid var(--mg-petrol); outline-offset: 1px; }
 @container sgx-fold (max-width: 650px) {
   #game-root #modal-body .sgx-rig-list li { grid-template-columns: minmax(0, 1fr); }

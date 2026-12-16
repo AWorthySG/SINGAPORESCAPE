@@ -5,6 +5,8 @@ import { Game } from '../src/game/game.js';
 import { fishingBlocker, gatherAccess } from '../src/game/gatheraccess.js';
 import { Gathering, makeContracts, nodeXp } from '../src/game/gathering.js';
 import { bestWorkable, nearUnlock } from '../src/game/whatnext.js';
+import { fishingBite } from '../src/game/fishingConditions.js';
+import { fishCatchXp } from '../src/game/skilling.js';
 import { lifeAutoPlan, lifeShortcutPlan, startLifeAuto } from '../src/game/quickbar.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { FISH_CAST_TICKS, fishingPool, selectCatches, siteLevel, TACKLE, WATER_SITES, weightedFishXp } from '../src/data/fishingWaters.js';
@@ -79,7 +81,11 @@ test('best available water and lucky find use the weighted on-tackle catch pool'
     if (t.itemId) g.inventory.add(t.itemId, 1);
     assert.ok(g.setFishingTackle(id));
     const best = bestWorkable(g, 'fishing');
-    assert.equal(best.xp, Math.max(...Object.keys(WATER_SITES).map((key) => weightedFishXp(fishingPool(g, OBJECTS[key])))));
+    const values = Object.keys(WATER_SITES).map((key) => {
+      const def = OBJECTS[key], pool = fishingPool(g, def);
+      return weightedFishXp(pool, c => fishCatchXp(g, def, c)) * fishingBite(g, def, id).mult;
+    });
+    assert.equal(best.fishingValue, Math.max(...values));
     assert.equal(nodeXp(OBJECTS[best.key], 30000, id), best.xp);
     assert.ok(best.pool.length >= (id === 'egi' ? 1 : 2));
   }

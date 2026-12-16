@@ -45,7 +45,8 @@ import { specialtyRate, stallRestockTicks } from './lifespecialties.js';
 import { XP_RATE, TICK_MS, GATHER_SPEED, GATHER_RATE_MULT } from '../config.js';
 import { resourceXpMult } from './skillset.js';
 import { OBJECTS } from '../data/objects.js';
-import { TACKLE, fishingCastRate, fishingPool } from '../data/fishingWaters.js';
+import { TACKLE, fishingCastRate, fishingPool, weightedFishXp } from '../data/fishingWaters.js';
+import { fishingBite } from './fishingConditions.js';
 import { ITEMS } from '../data/items.js';
 import { pickpocketXp, stallChance, STALL_STUN_TICKS } from './game.js';
 import { thievingXpMult } from './thieving.js';
@@ -110,7 +111,7 @@ function listedXp(game, s) {
   }
   if (s.skill === 'fishing' && s.objIds?.length) {
     const def = OBJECTS[s.objIds[0]];
-    xp = fishMean(fishingPool(game, def), (c) => fishCatchXp(game, def, c));
+    xp = weightedFishXp(fishingPool(game, def), (c) => fishCatchXp(game, def, c));
   }
   if (s.skill === 'archaeology' && s.objIds?.length) xp *= specialtyRate(game, 'excavate');
   return xp;
@@ -310,12 +311,6 @@ function streakOf(run) {
   return { mult: mult / k, lucky: lucky / k };
 }
 
-function fishMean(pool, value) {
-  let weight = 0, sum = 0;
-  for (const c of pool) { weight += c.weight; sum += c.weight * value(c); }
-  return weight ? sum / weight : 0;
-}
-
 /** XP rates at a skill-guide source (skillguide.js gatherSources) for the
  *  player as they are now, or null where there's no honest figure:
  *  { perMinute, perHour, why (what it counts, plain text), parts ({ name: share of the hour }) }. */
@@ -369,18 +364,22 @@ export function xpRate(game, s) {
     if (!pool.length) return null;
     const t = toolFor(game, def.tool || 'rod');
     const tackle = TACKLE[game.fishingTackle || 'grub'];
-    const trophy = Math.min(1, trophyChance(t)), big = Math.min(1, bigCatchChance(game, lvl, t, usesFishingBait(game)));
+    const baited = usesFishingBait(game);
+    const bigChance = level => bigCatchChance(game, level, t, baited);
+    const trophy = Math.min(1, trophyChance(t)), big = Math.min(1, bigChance(lvl));
+    const third = big === 1 ? extraChance(bigChance, lvl) : 0;
     // Quick cast can pay for a second fish on the same tick. The streak,
     // lucky-find and level-haul rolls still happen only once that tick.
-    const pace = fishingCastRate(t.speed, classRate);
+    const bite = fishingBite(game, def);
+    const pace = fishingCastRate(t.speed, classRate, false, bite.mult);
     const casts = pace * (1 + quick);
-    const trophyXp = fishMean(pool, (c) => fishCatchXp(game, def, c, true));
-    const expected = trophy * trophyXp + (1 - trophy) * x * (1 + big);
-    const period = game.isNight?.() ? 'at night' : 'by day';
+    const trophyXp = weightedFishXp(pool, (c) => fishCatchXp(game, def, c, true));
+    const expected = trophy * trophyXp + (1 - trophy) * x * (1 + big + third);
+    const conditions = [bite.period, bite.weather, bite.tide].filter(Boolean).join(' · ');
     const bait = tackle.consumable ? ' with enough tackle' : '';
-    const bonuses = list(['trophies', 'big catches', quick && 'Quick cast'].filter(Boolean));
+    const bonuses = list(['trophies', 'big catches', third && 'triple catches', quick && 'Quick cast'].filter(Boolean));
     return gathered({ rolls: casts * expected, gatherTicks: Math.min(1, pace), haulXp: x },
-      `${t.text} and ${tackle.name} ${period}, about ${fmtS(1 / pace)} per cast and ${fmt(casts * TICKS_PER_MINUTE)} casts/min${bait}. Weighted across ${pool.length} species at your level, including ${bonuses}. Temporary schools halve the cast time and limit your catch to their species while present. The estimate uses normal conditions`);
+      `${t.text} and ${tackle.name} (${conditions}), about ${fmtS(1 / pace)} per cast and ${fmt(casts * TICKS_PER_MINUTE)} casts/min${bait}. Weighted across ${pool.length} species at your level, including ${bonuses}. This estimate excludes passing schools, which halve the cast time and limit your catch to their species`);
   }
   if (s.skill === 'diving' && def) {
     // resolveDive: a find a roll while you're under (a better piece of gear's

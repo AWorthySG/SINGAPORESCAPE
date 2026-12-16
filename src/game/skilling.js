@@ -50,10 +50,9 @@ export const GEM_TABLE = [
 // a chance of one more on top, from nothing there to EXTRA_AT_TOP at level 9999
 // (pastSure in xp.js; the owner asked for life-skill bonuses all the way to
 // 9999), then on at the same pace towards 30,000 until the one more is certain
-// too (about level 19,000 for a double log). The one more pays no XP and never
-// comes out of a tree's or rock's stock, so XP an hour, the balance between the
-// gathering skills and the whole-tree and whole-seam jackpots stay as they
-// were. It is rolled only once the first chance is certain, so below that
+// too (about level 19,000 for a double log). The extra fish pays full XP.
+// Other bonus items pay no XP and never come out of a tree's or rock's stock.
+// It is rolled only once the first chance is certain, so below that
 // every Math.random roll is as it was (the seeded tests replay them).
 export const EXTRA_AT_TOP = 0.5;
 /** The chance of one more once `p` is certain at `lvl` (0 before), at most 100%. */
@@ -299,21 +298,20 @@ export function resolveFish(game, action) {
     game.msg(`A TROPHY catch! A magnificent ${nm}!`, 'level');
   } else {
     // A "big catch" reels in two at once — more likely at higher levels / with bait.
-    // Once it is certain, a third fish can come too (EXTRA_AT_TOP), with no XP:
-    // spots never run dry, so XP for it would lift Fishing's XP an hour past the
-    // other gathering skills (tests/fishing-balance.test.mjs).
+    // Once a double is certain, a third fish can come too. Award the
+    // same XP for every fish that actually fits in the bag.
     const sb = yieldBonus(game);   // read once: pastSure asks pBig twice more
     const pBig = (l) => bigCatchChance(game, l, tb, baited, sb);
     const big = Math.random() < pBig(lvl) && game.inventory.canAdd(pick.id, 2) >= 2;
     const third = big ? extraChance(pBig, lvl) : 0;   // 0 until a big catch is certain
     const three = third > 0 && Math.random() < third && game.inventory.canAdd(pick.id, 3) >= 3;
-    const n = big ? 2 : 1;
-    game.inventory.add(pick.id, n + (three ? 1 : 0));
-    game.lifePlay?.catchFish(pick.id, obj, n + Number(three));
+    const n = three ? 3 : big ? 2 : 1;
+    game.inventory.add(pick.id, n);
+    game.lifePlay?.catchFish(pick.id, obj, n);
     game.skills.addXp('fishing', fishCatchXp(game, def, pick) * n, 'resource');
     game.spawnPoof(fc.x, fc.y, '#bfe3ff');
     game.msg(three ? `A huge catch! You haul in three ${nm}.` : big ? `A big catch! You haul in two ${nm}.` : `You catch ${aOrAn(nm)}.`,
-      'game', { kind: 'gather', name: nm, quantity: n + Number(three) });
+      'game', { kind: 'gather', name: nm, quantity: n });
   }
   game.bus.emit('sfx', 'gather:fishing');
   if (!school && !egi) awardFieldFind(game, pick.id);

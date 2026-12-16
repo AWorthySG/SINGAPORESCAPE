@@ -23,6 +23,7 @@ import { CLASS_EQUIPMENT } from '../data/classEquipment.js';
 import { PROFESSION_BY_ID, PROFESSIONS } from '../data/professions.js';
 import { ISLAND_TRADES, TRADE_ITEM_ART } from '../data/islandTrades.js';
 import { ISLAND_GATHERING } from '../data/islandGathering.js';
+import { NEW_FISH } from '../data/freshCatches.js';
 import { TRAILS } from '../data/hiddenTrails.js';
 import { MONSOON_RELICS } from '../data/monsoonRelics.js';
 import { PARADE_LIGHTS } from '../data/parade.js';
@@ -1442,6 +1443,12 @@ import { GLYPH_KINDS, GLYPH_TIERS, CHARM_GRADES, glyphId, charmId, enchantItems 
     ['raw_rift_eel', 'rift_eel_claypot', '#6a3a9a', '#b08ae0'], ['raw_dragon_arowana', 'arowana_feast', '#d8a02a', '#f5d070'],
     ['raw_glass_perchlet', 'crispy_perchlets', '#6baca8', '#bfe5dd'], ['raw_empyrean_voidfin', 'empyrean_voidfin_fillets', '#5349a4', '#7ee6dd'],
   ]) { I[raw] = rawFish(c, hi); I[dish] = cookedFish(c); }
+  for (const { id, result } of NEW_FISH) {
+    ITEM_ART.add(id);
+    ITEM_ART.add(result);
+    I[id] = rawFish('#218ea5', '#b6efd8');
+    I[result] = cookedFish('#f3a34e');
+  }
   I.raw_flower_crab = I.raw_lobster;
   I.chilli_flower_crab = bowlFood('#c04b32');
   I.sea_lettuce = herbIcon('#aed068');

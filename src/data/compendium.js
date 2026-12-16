@@ -1170,7 +1170,10 @@ export const CHAPTERS = [
           ...(s.id === 'fishing' ? [
             'Bring a **fishing rod** and keep your selected bait or lure in your **bag**. From level 1, try the starter soft plastic grub for tilapia and gourami at Kampong Glam pond or anchovies and sardines at Sentosa.',
             'Open **Fishing → Bait & lure guide** and search for a species, tackle or water. Choose a water beside your target and tap **Preview** for the odds at your level.',
-            `With starter gear a cast takes ${sec(FISH_CAST_TICKS)}. A dark swirl marks a passing school. Fish there to halve your catch time to ${sec(FISH_CAST_TICKS / 2)} and hook only that species. When the school leaves, your usual speed and catch mix return.`,
+            `A cast starts at ${sec(FISH_CAST_TICKS)}. Your rod, class and tackle change that time. Open **Bait & lures** to see how the water, weather, time of day and coastal tide affect each choice. Select a target fish to compare the tackle in your bag.`,
+            'Try a **surface popper** at dawn or dusk, a **diving minnow** in rain, or **marine worms** on the flats at low tide. After dark, try **Egi** at high tide for bigfin reef squid.',
+            'A dark swirl marks a passing school. Use matching tackle there to halve your cast time and hook only that species. When the school leaves, your usual speed and catch mix return.',
+            'Every fish in a double or triple catch earns XP. Rarer, higher-level fish give more. Moonfish, lantern koi and abyssal stargazers earn extra XP at night.',
             'Buy tackle at the **General Store** or **Siloso Surf Shack**, craft it or collect it from monsters. Tap **Find item** in the tackle picker for shops, recipes and drops. You can preview the odds before you buy.',
             'Freshwater takes artificial lures. In brackish and salt water you can also try marine worms, prawns, squid strips or tamban. Each cast uses one bait or feather lure, even when you release your catch. Other lures can be reused.',
             'Every combination needs at least two unlocked species, with one exception. **Egi** only catches bigfin reef squid, and only that jig can catch them. Try Sentosa, Pulau Hantu or the Southern Islands. For longfin squid at Changi, try a metal micro jig instead.',
