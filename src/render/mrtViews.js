@@ -8,7 +8,7 @@ import { trainView } from './rail/trains.js';
 import { parkLane, taxiBay, freight } from './rail/streetscape.js';
 
 const ink = '#343044', jade = '#225352', sun = '#ffefb5', gold = '#ffc849';
-const view = paint => ({ draw: scene(paint) });
+const view = (illustration, paint) => ({ illustration, draw: scene(paint) });
 
 // Reflected sky below a shaded transom, with broken gold-white streaks
 // across the glazing. Fit each reflection to the individual shop or tower.
@@ -20,7 +20,7 @@ function reflection({ shape, rect, line }, x, y, w, h) {
 
 // The birdsinging field behind the Kebun Baru blocks. The cages hang at
 // different heights from the small curved arms atop the poles.
-const birds = view(({ ctx, gradient, shape, rect, oval, line, spray }) => {
+const birds = view('birds', ({ ctx, gradient, shape, rect, oval, line, spray }) => {
   oval(62, 71, 57, 14, gradient(58, 84, '#81ae4b', '#d5d84b'), jade, 1.6);
   shape('M10 68Q25 59 48 63L91 62L115 67L97 72L72 68L62 72L67 74L48 76L18 73Z', '#34785268', null);
   line('M21 71l2 -3 1 2 2 -3M50 80l2 -2 1 2 3 -4M66 81l1 -2 2 1 2 -3M82 79l1 -2 3 1M99 71l1 -3 2 3', '#fff69b', 1.2);
@@ -59,7 +59,7 @@ const birds = view(({ ctx, gradient, shape, rect, oval, line, spray }) => {
 });
 
 // Giant tomatoes on a stepped ceramic plinth in the town centre.
-const tomatoes = view(({ ctx, gradient, shape, oval, line, spray }) => {
+const tomatoes = view('tomatoes', ({ ctx, gradient, shape, oval, line, spray }) => {
   for (const x of [17, 37, 83, 104]) spray(x, 48, 1.05, '#ff81a6');
   shape('M5 56L36 42H98L119 59V72L84 84H29L5 73Z', '#568394', ink, 2);
   shape('M5 56L36 42H98L119 59L84 71H29Z', '#ffdc92');
@@ -84,7 +84,7 @@ const tomatoes = view(({ ctx, gradient, shape, oval, line, spray }) => {
   spray(104, 80, .96, '#ff6e86');
 });
 
-const slides = view(({ shape, oval, line, spray, gradient }) => {
+const slides = view('slides', ({ shape, oval, line, spray, gradient }) => {
   spray(106, 49, 1.08);
   spray(15, 54, .85);
   oval(62, 68, 58, 16, '#5fabb9', ink, 2);
@@ -106,7 +106,7 @@ const slides = view(({ shape, oval, line, spray, gradient }) => {
 });
 
 // The seven-storey pagoda on the hill at Chinese Garden.
-const pagoda = view(({ gradient, shape, oval, line, rect, spray }) => {
+const pagoda = view('pagoda', ({ gradient, shape, oval, line, rect, spray }) => {
   oval(62, 74, 58, 12, gradient(60, 87, '#32819c', '#72d8ce'), ink, 1.4);
   line('M12 76h12m3 5h12m4 -7h8m13 6h20m3 -6h10', sun, 1.5);
   for (const x of [18, 40, 68, 98]) spray(x, 62, 1.15);
@@ -126,7 +126,7 @@ const pagoda = view(({ gradient, shape, oval, line, rect, spray }) => {
 });
 
 // Green and red gondolas climb the hillside above HarbourFront.
-const gondolas = view(({ ctx, gradient, oval, line, shape, rect, spray }) => {
+const gondolas = view('gondolas', ({ ctx, gradient, oval, line, shape, rect, spray }) => {
   shape('M3 74Q9 51 32 49Q55 46 70 64Q79 60 85 50Q100 21 119 62L108 81H12Z', '#548c54', jade, 2);
   oval(62, 76, 54, 10, '#55bebc', jade);
   line('M29 78H44M64 73H80M74 80H95', '#c5fff0', 1.8);
@@ -146,7 +146,7 @@ const gondolas = view(({ ctx, gradient, oval, line, shape, rect, spray }) => {
   spray(104, 76, 1.18, '#ff6490');
 });
 
-const waterfall = view(({ gradient, shape, line, oval, spray }) => {
+const waterfall = view('waterfall', ({ gradient, shape, line, oval, spray }) => {
   shape('M4 64Q4 5 61 4Q119 4 120 64L92 78H31Z', gradient(4, 65, '#b9fff6', '#4475a0'), ink, 2.2);
   for (const x of [4,25,44,80,99,120]) line(`M62 6Q${x} 18 ${x} 64`, '#ffe4c7', 1.9);
   line('M17 24Q62 40 107 24M9 41Q62 59 115 41', sun, 2);
@@ -164,7 +164,7 @@ const waterfall = view(({ gradient, shape, line, oval, spray }) => {
   spray(108, 72, 1, '#ffac49');
 });
 
-const garlands = view(({ oval, line, shape, rect, spray, gradient }) => {
+const garlands = view('garlands', ({ oval, line, shape, rect, spray, gradient }) => {
   shape('M4 71L20 61H107L120 74L85 84H28Z', gradient(61,84,'#7c3748','#efac61'));
   line('M16 73L109 73M26 80H94M49 69L43 82M70 68L75 82', '#ffd88c', 1.1);
   for (const x of [21, 102]) {
@@ -192,7 +192,7 @@ const garlands = view(({ oval, line, shape, rect, spray, gradient }) => {
   }
 });
 
-const fruit = view(({ rect, line, shape, oval, spray, gradient }) => {
+const fruit = view('fruit', ({ rect, line, shape, oval, spray, gradient }) => {
   shape('M12 17L28 6H89L111 27V72L24 79L12 66Z', '#926048', ink, 2);
   shape('M12 17L28 6H89L101 17Z', gradient(6,17,'#ffb14c','#bb542c'), ink, 1.48);
   for (let x = 27; x < 90; x += 7) line(`M${x} 8l-6 7`, '#ffe394', 1.18);
@@ -228,7 +228,7 @@ const fruit = view(({ rect, line, shape, oval, spray, gradient }) => {
   spray(111, 74, .76, '#f96689');
 });
 
-const crane = view(({ rect, line, shape, oval, spray }) => {
+const crane = view('crane', ({ rect, line, shape, oval, spray }) => {
   oval(62, 73, 59, 12, '#6ecbce', jade, 1.6);
   shape('M6 53L86 50L116 46L106 70L24 76Z', '#375477', ink, 2.4);
   line('M23 71L104 65', '#fa6958', 5);
@@ -246,7 +246,7 @@ const crane = view(({ rect, line, shape, oval, spray }) => {
   spray(107, 75, .82);
 });
 
-const kayaks = view(({ ctx, oval, line, shape, spray, gradient }) => {
+const kayaks = view('kayaks', ({ ctx, oval, line, shape, spray, gradient }) => {
   oval(62, 62, 59, 23, gradient(40, 84, '#2782ae', '#69d6cc'), jade, 2);
   for (const x of [16,35,66,86,106]) {
     line(`M${x} 38l-6 -23m6 21l2 -26m-1 29l6 -18`, '#276c46', 3);
@@ -270,7 +270,7 @@ const kayaks = view(({ ctx, oval, line, shape, spray, gradient }) => {
 
 // Blue shutters and an open five-foot way. Painted ventilation tiles
 // repeat under the second-floor sills.
-const shophouses = view(p => {
+const shophouses = view('shophouses', p => {
   const { shape, line, rect, spray, gradient } = p;
   shape('M5 65L102 59L120 74L99 84H22L5 78Z', gradient(69, 84, '#835352', '#d59c75'));
   shape('M6 73H116L100 81H21Z', '#ffcd84', '#724751', 1.2);
@@ -317,7 +317,7 @@ const shophouses = view(p => {
   spray(109, 74, .96, '#ec6085');
 });
 
-const clockTower = view(p => {
+const clockTower = view('clockTower', p => {
   const { shape, gradient, rect, oval, line, spray } = p;
   for (const x of [8, 70]) {
     rect(x, 43, 45, 29, '#f7d495', ink, 1.7);
@@ -354,7 +354,7 @@ const clockTower = view(p => {
 });
 
 // The planted hill and curving ribs of a pedestrian bridge.
-const ridge = view(p => {
+const ridge = view('ridge', p => {
   const { shape, line, oval, spray, gradient } = p;
   oval(62, 72, 57, 13, gradient(62,85,'#367643','#b4d53e'), jade, 1.8);
   shape('M7 66Q12 38 37 38Q55 39 69 53Q86 28 104 41L116 67Z', gradient(42,67,'#6dba38','#184639'), jade);
@@ -371,7 +371,7 @@ const ridge = view(p => {
   for (const x of [15,40,63,87,108]) spray(x, 74, .92, x === 40 ? '#da5589' : null);
 });
 
-const workshop = view(p => {
+const workshop = view('workshop', p => {
   const { shape, rect, oval, line, spray, gradient } = p;
   shape('M8 70V35L35 15V30L61 12V28L90 8V70Z', gradient(11,70,'#ffde97','#cb6443'), ink, 2);
   line('M8 35L35 15V30L61 12V28L90 8', '#9f5350', 4);
@@ -411,7 +411,7 @@ const workshop = view(p => {
 
 // A glass shopping arcade under a ribbon of illuminated diamond panels.
 // Low beds of flowering shrubs sit at either end of the arcade.
-const orchard = view(p => {
+const orchard = view('orchard', p => {
   const { shape, line, rect, spray, gradient } = p;
   shape('M3 73L86 56L120 69L95 84H26Z', '#c9866c', ink, 1.9);
   line('M13 74L32 81H91L109 73M50 68L59 82M81 68L72 82', sun, 2);
@@ -445,7 +445,7 @@ const orchard = view(p => {
 
 // From the green at Dhoby Ghaut, the curved slats of the open-air
 // amphitheatre fold out like leaves on either side of the stage.
-const green = view(({ shape, line, oval, spray, gradient }) => {
+const green = view('green', ({ shape, line, oval, spray, gradient }) => {
   oval(62, 67, 59, 18, '#a7cd5b', jade, 2);
   for (const x of [16, 38, 58, 84, 105]) spray(x, 47, 1.13);
   oval(61, 64, 50, 12, '#dab472', ink, 1.8);
@@ -467,7 +467,7 @@ const green = view(({ shape, line, oval, spray, gradient }) => {
 });
 
 // The west's shopping towers are linked by a glazed elevated walkway.
-const west = view(p => {
+const west = view('west', p => {
   const { shape, line, rect, gradient, spray } = p;
   shape('M4 70L27 61H97L120 73L97 84H22Z', gradient(68,84,'#85514b','#edb16b'));
   line('M29 78H100M37 83H92M51 74l-4 8M68 74l3 8M84 74l5 8', sun, 1.16);
@@ -495,7 +495,7 @@ const west = view(p => {
 });
 
 // Canvas awnings over bright rolls of cloth and hanging paper lanterns.
-const bazaar = view(({ shape, line, oval, rect, spray, gradient }) => {
+const bazaar = view('bazaar', ({ shape, line, oval, rect, spray, gradient }) => {
   shape('M7 74L80 53L118 66L86 84H28Z', '#e9a460');
   rect(15, 23, 93, 48, '#6e3953', ink, 2);
   for (let i = 0; i < 9; i++) {

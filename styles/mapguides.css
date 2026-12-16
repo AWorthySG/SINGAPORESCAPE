@@ -71,6 +71,88 @@
 #game-root #modal-body .sg-gallery-nav button { background: var(--mg-cream); box-shadow: var(--mg-lift); }
 #game-root #modal-body .sg-gallery-nav button[aria-pressed="true"] { background: var(--mg-strip); color: var(--mg-cream-hi); }
 #game-root #modal-body .sg-gallery-nav [data-fishing-tackle] { background: var(--mg-sky-soft); }
+
+/* Freeganism. The board opens above the current catalogue or site list. */
+#game-root #modal-body .sg-sharing {
+  margin-block: 0 10px;
+  border: 2px solid var(--mg-ink);
+  border-radius: 14px;
+  background: var(--mg-mint-soft);
+  color: var(--mg-ink);
+  font: 700 max(14px, var(--fs-sm))/1.35 var(--font);
+  box-shadow: var(--mg-lift);
+  overflow-wrap: anywhere;
+}
+#game-root #modal-body .sg-sharing summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px;
+  font-size: max(15px, var(--fs-sm));
+  font-weight: 900;
+  cursor: pointer;
+}
+#game-root #modal-body .sg-sharing summary span {
+  display: inline-block;
+  padding: 2px 9px;
+  color: var(--mg-on-petrol);
+  background: var(--mg-petrol);
+  border-radius: 1em;
+}
+#game-root #modal-body .sg-sharing p { margin: 0 10px 6px; }
+#game-root #modal-body .sg-requests {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr));
+  gap: 8px;
+  padding: 4px 8px 8px;
+}
+#game-root #modal-body .sg-requests section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px;
+  border: 1px solid var(--mg-petrol);
+  border-radius: 12px;
+  background: var(--mg-cream-hi);
+}
+#game-root #modal-body .sg-requests section > b { font-size: 1.12em; font-weight: 900; }
+#game-root #modal-body .sg-requests :is(strong, [role="status"]) { color: var(--mg-petrol); }
+#game-root #modal-body .sg-requests [role="status"]:empty { display: none; }
+#game-root #modal-body .sg-donation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-top: 1px solid var(--mg-line);
+}
+#game-root #modal-body .sg-donation .sgx-item {
+  flex: 1 1 125px;
+  min-width: 0;
+  min-height: 44px;
+  white-space: normal;
+  gap: 5px;
+  font-size: inherit;
+  color: var(--mg-petrol);
+}
+#game-root #modal-body .sg-donation small { font-size: inherit; color: var(--mg-petrol); }
+#game-root #modal-body .sg-donation small.missing { color: var(--mg-rose); }
+#game-root #modal-body .sg-requests .wm-go {
+  margin-top: auto;
+  min-height: 44px;
+  font-size: inherit;
+  color: var(--mg-ink);
+  background: var(--mg-mint);
+}
+#game-root #modal-body .sg-requests .wm-go:disabled {
+  background: var(--mg-locked);
+  opacity: 1;
+  color: var(--mg-muted);
+}
+#game-root #modal-body .sg-sharing :is(button, summary):focus-visible {
+  outline: 3px solid var(--mg-petrol);
+  outline-offset: 2px;
+}
+
 #game-root #modal-body .sg-gallery {
   container: skill-gallery / inline-size;
   margin-block: 10px;

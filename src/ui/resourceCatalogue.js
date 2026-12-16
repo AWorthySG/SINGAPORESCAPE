@@ -7,6 +7,7 @@ import { hunterXpMult } from '../game/culling.js';
 import { itemIconSVG, lazyIcon } from '../render/icons.js';
 import { catalogueNodeArt } from '../render/sprites.js';
 import { mountGallery } from './skillGallery.js';
+import { dropPercent } from '../game/codex.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const page = 36;
@@ -50,6 +51,7 @@ const shared = m => m.bonus && !m.extra && (m.node || m.recipe);
 
 function methodText(m) {
   return `<span>Lv ${formatNumber(m.level)} · ${esc(m.source)}</span>
+    ${m.offerChance ? `<span>${dropPercent(m.offerChance)} chance per search</span>` : ''}
     <strong>${rewardText(m)}</strong>${shared(m) ? '<span>Bonus item · No extra XP</span>' : ''}
     ${m.note ? `<span>${esc(m.note)}</span>` : ''}`;
 }
@@ -74,7 +76,7 @@ function card(skill, { row, method, locked, found }, tracks) {
     ${art(skill, method, 160, level, tracks)}
     <b>${found ? '<i class="sg-found" aria-label="Discovered">✓</i> ' : ''}${esc(tracks ? method.source : row.name)}</b>
     <span>${esc(tracks ? row.name : method.source)}${count ? ` · +${count} more` : ''}</span>
-    ${shared(method) ? '<span class="sg-shared">Bonus · No extra XP</span>' : ''}
+    ${shared(method) ? `<span class="sg-shared">${method.offerChance ? dropPercent(method.offerChance) + ' chance' : 'Bonus'} · No extra XP</span>` : ''}
     <strong>${rewardText(method)}</strong></button>`;
 }
 

@@ -135,7 +135,7 @@ for (const id of PICK_SKILLS) {
     continue;
   }
   if (id === 'freeganism') {
-    guide.use += ' Start at a surplus snack tray in Kampong Glam. No tools needed. Each pantry has a kueh filling and a kopi flavour. Take them to the steamer and kopi counter. Reuse wooden stools for Rattan chairs or a Sleeping mat at home. Take cogs to Tinkering and timber to Construction. Choose several sites below to keep gathering while they restock. A lucky search recovers everything left at a site.';
+    guide.use += ' Start at a surplus snack tray in Kampong Glam. No tools needed. Some searches turn up an extra offer. Open Neighbourhood requests to share it. Take pantry fillings to the kueh steamer, spices to the kopi counter, cogs to Tinkering and timber to Construction. Choose several sites to keep gathering while they restock. A lucky search recovers the whole lot.';
   } else if (handPicked.includes(id)) guide.use += ' A lucky harvest can pick everything left in a patch at once.';
   guide.use += ' The farther your skill level is above the resource’s requirement, the more often you gather it all at once.';
 }
@@ -275,9 +275,10 @@ export function gatherSources(game) {
         note: d.night ? '+25% XP at night' : '' });
     } else if (d.type === 'forage' || d.type === 'garden' || d.type === 'reclaim') {
       const note = d.type === 'garden' ? 'Shared bed · Each pick gives both items'
+        : d.offers ? 'Guaranteed pair · Up to one extra per search'
         : d.type === 'reclaim' ? 'Each search gives both items' : 'Pick by hand';
       add({ key: id, skill: d.skill, name: d.name, level: d.level, xp: d.xp, respawn: d.respawn, lasts: d.picks, objIds: [id],
-        gives: [d.gives, d.fibre].map((id) => ({ id, chance: 1 })), note });
+        gives: [{ id: d.gives, chance: 1 }, { id: d.fibre, chance: 1 }, ...(d.offers || [])], note });
     } else if (d.type === 'raincap') {
       add({ key: id, skill: 'herblore', name: d.name, level: d.level, xp: d.xp, objIds: [id],
         gives: [{ id: 'raincap_mushroom', min: 3, max: 3, chance: 1 }], note: 'Forage just after rain' });
@@ -940,6 +941,7 @@ export function itemOtherUses(id) {
   const rig = TACKLE[tackleForItem(id)];
   if (rig) add('fishing', `Fishing · ${rig.consumable ? 'Uses one per cast' : 'Wears with use. Carry spares for automatic replacement'}. ${rig.description}`);
   if (it.tags?.includes('field_find')) add('fieldwork', 'Use two matching field finds to rework a piece of equipment in your backpack.');
+  if (it.tags?.includes('rescued')) add('share', 'Open Neighbourhood requests in Freeganism to share this find for local reputation.');
   if (it.healPct) add('eat', `Eat: heals ${Math.round(it.healPct * 100)}% of your life`);
   else if (it.heal) add('eat', `Eat: heals ${it.heal} life`);
   if (POTIONS[id]) add('drink', 'Drink: a boost in a fight for a few minutes');

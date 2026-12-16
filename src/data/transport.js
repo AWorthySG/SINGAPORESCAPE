@@ -113,4 +113,8 @@ export const MRT_STATION_ART = {
   ...LEGACY_STATION_ART,
   ...Object.fromEntries(RAIL_STATIONS.map(({ id }) => [id, `obj-mrt-entry-${id}`])),
 };
+// The map, destination directory and Places cards share a single art revision.
+export function stationArtSrc(key) {
+  return `assets/world/${key}.webp${key.startsWith('obj-mrt-entry-') ? '?v=2' : ''}`;
+}
 export const MRT_FARE = 30;

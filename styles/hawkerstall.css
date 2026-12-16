@@ -1,0 +1,253 @@
+/* Shared with the Skills → Hawkering shortcut. Keep the neighbouring
+   orchid and kite windows (which also use hwk-cust) out of this sheet. */
+#game-root #modal-window :is(.hwk-window, .hwk-guide) {
+  color: var(--sw-ink);
+  font: 800 var(--fs-cap) / 1.25 var(--font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#game-root #modal-window .hwk-window { container: hawker / inline-size; }
+#game-root #modal-window :is(.hwk-window, .hwk-guide) :is(small, q, p) {
+  display: block;
+  font: 800 max(15px, var(--fs-badge)) / 1.26 var(--font);
+  color: var(--sw-muted);
+}
+#game-root #modal-window :is(.hwk-window, .hwk-guide) b {
+  font: 1000 var(--fs-sm) / 1.12 var(--font);
+}
+#game-root #modal-window .hwk-window .hwk-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+#game-root #modal-window .hwk-window .home-tabs {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+}
+@media (min-height: 550px) {
+  #game-root #modal-window .hwk-window .home-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--sw-paper);
+    padding-bottom: 5px;
+  }
+}
+#game-root #modal-window .hwk-window .home-tabs .sgx-chip {
+  font-size: var(--fs-cap);
+  white-space: normal;
+  padding-inline: 4px;
+  min-width: 0;
+}
+#game-root #modal-window :is(.hwk-guide, .hwk-card, .hwk-empty, .hwk-sign) {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 2px solid var(--sw-ink);
+  border-radius: 16px;
+  background: var(--sw-cream);
+  box-shadow: var(--sw-lift);
+}
+#game-root #modal-window :is(.hwk-guide, .hwk-sign) {
+  /* A narrow canvas awning over the painted stall. */
+  padding-top: 23px;
+  background: repeating-linear-gradient(90deg, #f8bc52 0 18px, #fff3d6 18px 36px) top / 100% 10px no-repeat,
+    linear-gradient(var(--sw-ink), var(--sw-ink)) 0 10px / 100% 2px no-repeat, var(--sw-cream);
+}
+#game-root #modal-window .hwk-guide { margin-bottom: 12px; }
+#game-root #modal-window .hwk-order {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#game-root #modal-window .hwk-order > :is(img, svg) { flex: none; object-fit: contain; }
+#game-root #modal-window .hwk-guide .hwk-order img { width: min(30%, 132px); }
+#game-root #modal-window .hwk-order small { margin-top: 3px; }
+#game-root #modal-window .hwk-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+#game-root #modal-window .hwk-controls > small { flex-basis: 100%; }
+#game-root #modal-window .hwk-controls > button { flex: 1 1 auto; }
+#game-root #modal-window :is(.hwk-window, .hwk-guide) .hwk-pill,
+#game-root #modal-window .hwk-window .hwk-inputs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 11px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 999px;
+  background: var(--sw-paper);
+  color: var(--sw-ink);
+  box-shadow: var(--sw-lift);
+  font: 900 var(--fs-cap) / 1.13 var(--font);
+  cursor: var(--cur-pointer);
+  white-space: normal;
+}
+#game-root #modal-window :is(.hwk-window, .hwk-guide) :is(.hwk-pill[aria-pressed="true"], .hwk-pill:hover:enabled) {
+  background: var(--sw-petrol);
+  color: var(--sw-paper);
+}
+#game-root #modal-window :is(.hwk-window, .hwk-guide) .hwk-pill:active:enabled { translate: 0 2px; box-shadow: none; }
+#game-root #modal-window :is(.hwk-window, .hwk-guide) .wm-go {
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 12px;
+  font-size: var(--fs-cap);
+  white-space: normal;
+}
+#game-root #modal-window :is(.hwk-window, .hwk-guide) :is(button, select, input):focus-visible {
+  outline: 2px solid var(--sw-ink);
+  outline-offset: 3px;
+  box-shadow: var(--wk-ring-band);
+}
+
+/* Counter and sales slip. */
+#game-root #modal-window .hwk-sign {
+  grid-template-columns: min(29%, 118px) 1fr;
+  background-color: var(--sw-petrol);
+  color: var(--sw-paper);
+}
+#game-root #modal-window .hwk-sign img { display: block; width: 100%; max-height: 106px; object-fit: contain; }
+#game-root #modal-window .hwk-window .hwk-sign small { color: var(--sw-on-petrol); }
+#game-root #modal-window .hwk-window .hwk-stars {
+  display: block;
+  margin-block: 3px;
+  color: #ffdd80;
+  letter-spacing: normal;
+  white-space: normal;
+  font-size: max(15px, var(--fs-badge));
+}
+#game-root #modal-window .hwk-bill {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 2px dashed var(--sw-edge);
+  padding-block: 7px;
+  text-align: center;
+  gap: 5px;
+  color: var(--sw-muted);
+  font-size: var(--fs-badge);
+  order: 1;
+}
+#game-root #modal-window .hwk-bill span b { display: block; font-size: var(--fs-cap); color: var(--sw-ink); }
+#game-root #modal-window .hwk-bill small { grid-column: 1 / -1; }
+#game-root #modal-window .hwk-line { font-weight: 1000; color: var(--sw-petrol); }
+#game-root #modal-window .hwk-window .hwk-queue {
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 12px;
+}
+#game-root #modal-window .hwk-window .hwk-cust {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 10px;
+}
+#game-root #modal-window .hwk-window .hwk-cust.vip { box-shadow: inset 0 0 0 3px var(--sw-gold), var(--sw-lift); }
+#game-root #modal-window .hwk-window .hwk-guest {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#game-root #modal-window .hwk-window .hwk-guest b { font-size: var(--fs-cap); }
+#game-root #modal-window .hwk-window .hwk-face { width: 44px; height: 44px; flex: none; }
+#game-root #modal-window .hwk-guest strong {
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-size: var(--fs-badge);
+  background: var(--sw-gold);
+}
+#game-root #modal-window .hwk-guest [data-wait] {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--sw-petrol);
+  font-size: var(--fs-badge);
+}
+#game-root #modal-window .hwk-window .hwk-cust [data-cost] { color: #7a5200; }
+#game-root #modal-window .hwk-window .hwk-cust .hwk-short { color: var(--sw-rose); }
+#game-root #modal-window .hwk-window .hwk-cust [data-serve] { margin-top: auto; }
+#game-root #modal-window .hwk-window .hwk-cust q { font-style: italic; }
+#game-root #modal-window .hwk-window .recipe-source {
+  font: 1000 var(--fs-cap) / 1.16 var(--font);
+  white-space: normal;
+  text-align: left;
+  min-height: 44px;
+  padding-inline: 0;
+}
+#game-root #modal-window .hwk-window .hwk-order b { overflow: visible; }
+#game-root #modal-window .hwk-window .hwk-empty { text-align: center; }
+#game-root #modal-window .hwk-window .hwk-empty strong { color: #7a5200; }
+
+/* Wok and menu. */
+#game-root #modal-window .hwk-picker {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+#game-root #modal-window .hwk-window .hwk-picker button { font-size: var(--fs-md); }
+#game-root #modal-window .hwk-window :is(select, input) {
+  padding: 5px 12px;
+  height: auto;
+  min-height: 46px;
+  border: 1.5px solid var(--sw-ink);
+  border-radius: 12px;
+  width: 100%;
+  min-width: 0;
+  font: 900 max(16px, var(--fs-cap)) / 1.2 var(--font);
+  color: var(--sw-ink);
+  background-color: var(--sw-paper);
+}
+#game-root #modal-window .hwk-window .hwk-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 184px), 1fr));
+  gap: 7px;
+}
+#game-root #modal-window .hwk-window .hwk-inputs button {
+  background: var(--sw-mint-soft);
+  border-color: #42735b;
+  justify-content: start;
+  padding: 6px;
+  border-radius: 12px;
+  text-align: left;
+}
+#game-root #modal-window .hwk-window .hwk-inputs button.hwk-short {
+  background: var(--sw-rose-soft);
+  border-color: var(--sw-rose);
+  color: var(--sw-rose);
+}
+#game-root #modal-window .hwk-inputs :is(img, svg) { flex: none; }
+#game-root #modal-window .hwk-inputs button small { display: block; color: inherit; }
+#game-root #modal-window .hwk-window [data-receipt] {
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--sw-mint-soft);
+  color: var(--sw-petrol);
+  text-align: center;
+}
+#game-root #modal-window .hwk-dishes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 9px;
+}
+#game-root #modal-window .hwk-window .hwk-dish { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+#game-root #modal-window .hwk-window .hwk-dish.stocked { background: var(--sw-mint-soft); }
+#game-root #modal-window .hwk-window .hwk-dish button[data-recipe] { grid-column: 1 / -1; align-self: end; }
+#game-root #modal-window .hwk-window .hwk-dish [data-xp] { color: var(--sw-petrol); margin-top: 4px; }
+#game-root #modal-window .hwk-window summary { min-height: 44px; }
+#game-root #modal-window .hwk-window :is([hidden], .hwk-bill:empty, .hwk-queue:empty, .hwk-empty:empty, .hwk-line:empty, [data-receipt]:empty) { display: none; }
+
+@container hawker (max-width: 385px) {
+  #game-root #modal-window .hwk-window .hwk-bill { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #game-root #modal-window .hwk-window .hwk-controls > button { font-size: max(16px, var(--fs-badge)); }
+  #game-root #modal-window .hwk-window .hwk-guest { flex-wrap: wrap; }
+  #game-root #modal-window .hwk-window .hwk-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #game-root #modal-window .hwk-window .hwk-inputs button { flex-direction: column; font-size: var(--fs-badge); text-align: center; }
+}

@@ -586,3 +586,4 @@ export const SHOPFRONTS = {
   giant: shop('Giant', giant),
   coldstorage: shop('Cold Storage', coldstorage),
 };
+for (const [chain, design] of Object.entries(SHOPFRONTS)) design.illustration = 'shop-' + chain;

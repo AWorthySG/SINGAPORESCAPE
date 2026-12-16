@@ -1,7 +1,6 @@
 // Residential courtyards. All details are painted once at twice world resolution.
 // Source photos and the features adapted for this scale are in docs/estate-photo-references.md.
 import { scene } from './cityViews.js';
-import { estatePainting } from './estateAtlas.js';
 
 const ink = '#343249', sun = '#fff0c1';
 function flats(accent, shade, number, high) {
@@ -158,6 +157,6 @@ export const HOUSING = {
   coral: flats('#e16b55', '#a45450', '305', true),
   mint: flats('#64b296', '#417c82', '128', false),
   sky: flats('#70a9da', '#57749a', '672', true),
-  gold: estatePainting('gold', flats('#efaa49', '#b26749', '85', false).draw),
+  gold: flats('#efaa49', '#b26749', '85', false),
   waterfront: terraces(false), glass: terraces(true), villa,
 };

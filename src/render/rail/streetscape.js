@@ -6,21 +6,29 @@ const ink = '#30334a', white = '#fff5cd', green = '#095e4c';
 const streets = new Map();
 
 export function streetBlade(name) {
-  if (!streets.has(name)) streets.set(name, { draw: scene(({ ctx, line, rect, spray, oval }) => {
-    // White curb, green street blade, concrete footings and a flowering verge.
-    oval(62, 79, 57, 5.5, '#a2bb66', '#39734a', 1.4);
+  if (!streets.has(name)) streets.set(name, { draw: scene(({ ctx, line, shape, rect, spray, oval, gradient }) => {
+    // Raised enamel lettering on a cast metal street blade. Keep the road
+    // name live so the same design works for both island layouts.
+    oval(62, 79, 57, 6.3, gradient(73, 86, '#c3da52', '#437b38'), '#28483b', 1.4);
+    line('M36 78l7 1m2-3 2 1 2-2m22 4h5m3-2 2 1 3-3', '#e7e773', 1.1);
     for (const x of [21, 103]) {
-      rect(x - 2.5, 37, 5, 42, '#697983', ink, 1.6);
+      oval(x + 3, 79, 11, 2, '#32183672');
+      rect(x - 2.5, 37, 5, 42, gradient(54, 77, '#25203b', '#64858a'), ink, 1.6);
       rect(x - 1.5, 40, 1.5, 37, '#daf0e8');
-      rect(x - 6, 73, 12, 6, '#d9dfd0', ink, 1.5);
+      rect(x - 6, 73, 12, 6, gradient(73, 79, '#ffe1a0', '#aa715b'), ink, 1.5);
+      rect(x - 3.5, 68, 7, 3, '#ecab52', ink, .95);
     }
-    rect(3, 31, 118, 26, green, ink, 2);
-    rect(5, 33, 114, 22, null, '#f5ffdc', 1.5);
-    line('M8 52H116', '#178562');
+    shape('M4 34H121V57L118 60H7L4 57Z', '#22434b', ink, 2);
+    shape('M3 34L6 31H118L121 34V54L118 57H6L3 54Z', gradient(31, 57, '#269574', '#043a37'), ink, 2);
+    line('M6 35L8 33H116L118 35V53L116 55H8L6 53Z', '#fff1bf', 1.55);
+    line('M14 34H47M52 34H58', '#ffffdf', .9);
+    for (const x of [9.5,114.5]) oval(x,44,1.45,1.45,'#ffc665',ink,.8);
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'white';
-    ctx.fillText(name, 62, 48.5, 108);
+    ctx.fillStyle = '#171f35';
+    ctx.fillText(name, 62.4, 49.5, 100);
+    ctx.fillStyle = '#fff9db';
+    ctx.fillText(name, 62, 48, 100);
     spray(13, 77, .76); spray(33, 79, .69, '#fa6888');
     spray(91, 78, .56); spray(108, 76, .94, '#ff839f');
   }) });
@@ -29,7 +37,7 @@ export function streetBlade(name) {
 
 // The live Woodcutting nodes beside the park connector are world objects.
 // Only pavement, low flowerbeds and grass belong in the cached drawing.
-export const parkLane = { draw: scene(({ shape, oval, gradient, spray, line }) => {
+export const parkLane = { illustration: 'parkLane', draw: scene(({ shape, oval, gradient, spray, line }) => {
   shape('M4 69L17 53L95 39L118 51L121 74L99 84L22 86L4 79Z', gradient(45, 86, '#46823d', '#adc934'), green, 1.85);
   line('M15 58l4 -2 2 3 3 -5M39 54l3 -3 2 2 3 -4M72 48l1 -2 3 1M49 81l2 -3 3 2M80 77l3 -4 1 2 3 -4M100 72l2 -1 2 2', '#ffed72', 1.64);
   for (const [x,y,s] of [[13,58,.65],[28,54,.73],[46,51,.53],[81,44,.65],[93,44,.62]]) spray(x,y,s,x === 28 || x === 93 ? '#f9627c' : null);
@@ -45,7 +53,7 @@ export const parkLane = { draw: scene(({ shape, oval, gradient, spray, line }) =
 }) };
 
 // The blue cab at a sheltered pick-up bay, with the black and yellow kerb.
-export const taxiBay = { draw: scene(({ shape, rect, oval, line, gradient, spray }) => {
+export const taxiBay = { illustration: 'taxiBay', draw: scene(({ shape, rect, oval, line, gradient, spray }) => {
   shape('M4 71L87 56L120 66L104 83H15Z', '#737685');
   for (let x = 13; x < 105; x += 14) {
     rect(x, 64, 14, 5, ink); rect(x, 64, 7, 5, '#ffd554');
@@ -67,7 +75,7 @@ export const taxiBay = { draw: scene(({ shape, rect, oval, line, gradient, spray
   for (const x of [44,93]) { oval(x,72,7,7, ink); oval(x,72,3.5,3.5,'#becdd1'); }
 }) };
 
-export const freight = { draw: scene(({ rect, shape, oval, gradient, line, spray }) => {
+export const freight = { illustration: 'freight', draw: scene(({ rect, shape, oval, gradient, line, spray }) => {
   shape('M2 71L71 57L120 70L109 83H14Z','#997b73');
   for (const [x, y, paint] of [[9,27,'#ec674d'], [49,27,'#008d95'], [22,6,'#f0a642']]) {
     rect(x,y,39,21, paint,ink,1.6);

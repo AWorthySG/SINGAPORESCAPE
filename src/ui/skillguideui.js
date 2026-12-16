@@ -47,6 +47,9 @@ import { goToSource, nearestShopkeeper } from '../game/encyclopedia.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { growTicks, unlockLadder, unlockGrowth, unlockGrowthText, unlockTopText, UNLOCK_LEVELS, skillTeleportOf, skillTeleportWait, skillTeleport } from '../game/skillunlocks.js';
 import { STATION_BY_ID } from '../data/transport.js';
+import { STALL_RENT } from '../data/hawkering.js';
+import { SHARING_REQUESTS } from '../data/freeganism.js';
+import { shareRescue, sharingReward } from '../game/sharing.js';
 import { TACKLE, tackleReason } from '../data/fishingWaters.js';
 import { fishingPace } from '../game/fishingConditions.js';
 import { lureCondition } from '../game/lureWear.js';
@@ -225,7 +228,7 @@ function sourceRowHTML(game, s, st) {
   const gives = (fish ? s.gives.filter((g) => !hidden || g.chance).sort((a, b) => b.chance - a.chance) : s.gives).map((g) => {
     if (fish) return catchHTML(g);
     const chance = odds ? odds.dropChance(g) : g.id === 'mark_of_grace' ? agilityMarkChance(game, g.chance) : g.chance;
-    return `<span class="sgx-give${g.rare ? ' rare' : ''}">${itemBtn(g.id, qtyText(g.min || 1, g.max || 1), g.rare ? 32 : 44)}<i>${chance >= 0.999 ? '' : chanceText(chance)}</i></span>`;
+    return `<span class="sgx-give${g.rare ? ' rare' : ''}">${itemBtn(g.id, qtyText(g.min || 1, g.max || 1), g.rare ? 32 : 44)}<i>${chance >= 0.999 ? '' : g.offer ? dropPercent(chance) : chanceText(chance)}</i></span>`;
   }).join('');
   const where = s.objIds ? regionsOf(game, s.objIds) : s.npcId ? npcRegions(game, s.npcId) : null;
   const spot = s.spot && s.spot !== s.name ? ` <small>at ${esc(aOrAn(s.spot.toLowerCase()))}</small>` : '';
@@ -395,6 +398,78 @@ function headHTML(game, skill, compact = false) {
     + `<span class="sgx-head-xp"><span class="sgx-meter" aria-hidden="true"><i style="width: ${pct}%"></i></span>`
     + `<small>${left ? `${formatNumber(Math.ceil(left))} xp to level ${formatNumber(lvl + 1)}` : 'Top level'}</small>${goal}</span>`
     + (compact ? '' : `<span class="sgx-use">${esc(SKILL_GUIDES[skill].use)}</span>`) + '</div></div>';
+}
+
+// The board stays above either view. Refresh counts in place while gathering
+// so the open request, keyboard focus and scroll position survive each search.
+function mountSharingBoard(ui, body) {
+  const { game } = ui;
+  const panel = body.ownerDocument.createElement('details');
+  panel.className = 'sg-sharing';
+  panel.innerHTML = `<summary>Neighbourhood requests <span></span></summary>
+    <p>Volunteers collect one of each item from your bag. Tap an item to find it. Share only what you can spare.</p>
+    <p>Ask first. Collect fresh food directly from volunteers who check storage, packaging and dates.</p>
+    <div class="sg-requests">${SHARING_REQUESTS.map(({ name, region, items }) => `<section>
+      <b>${esc(name)}</b>
+      <span>${esc(region)} · <strong></strong></span>
+      ${items.map(id => `<div class="sg-donation">${itemBtn(id, '', 42)}<small></small></div>`).join('')}
+      <button type="button" class="wm-go" aria-label="Share one pair for ${esc(name)}">Share pair</button>
+      <span role="status"></span>
+    </section>`).join('')}</div>`;
+  body.querySelector('.sg-gallery-nav').after(panel);
+  for (const item of panel.querySelectorAll('[data-item]')) item.dataset.catalogueSkill = 'freeganism';
+  const badge = panel.querySelector('summary span');
+  const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  const rows = [...panel.querySelectorAll('section')].map((row, index) => {
+    const request = SHARING_REQUESTS[index];
+    const reward = row.querySelector('strong'), button = row.querySelector('.wm-go');
+    const status = row.querySelector('[role="status"]'), counts = row.querySelectorAll('small');
+    let shared = 0, earned = 0;
+    button.addEventListener('click', () => {
+      const gain = shareRescue(game, index);
+      if (gain) {
+        shared++;
+        earned = Math.round((earned + gain) * 100) / 100;
+        status.textContent = `${shared} ${shared === 1 ? 'pair' : 'pairs'} shared · +${earned} reputation this visit`;
+      }
+      sync();
+    });
+    return () => {
+      const gain = sharingReward(game, request);
+      let ready = gain > 0;
+      request.items.forEach((id, i) => {
+        const count = game.inventory.count(id);
+        setText(counts[i], `${formatNumber(count)} in bag`);
+        counts[i].classList.toggle('missing', !count);
+        if (!count) ready = false;
+      });
+      setText(reward, gain ? `+${gain} reputation` : 'Max reputation');
+      if (button.disabled !== !ready) button.disabled = !ready;
+      return ready;
+    };
+  });
+  const sync = () => setText(badge, `${rows.filter(update => update()).length} of ${rows.length} ready`);
+  sync();
+  const syncView = ui.modal?.syncLifeAuto;
+  if (ui.modal) ui.modal.syncLifeAuto = () => {
+    syncView?.();
+    if (body.contains(panel)) sync();
+  };
+}
+
+function hawkerGuideHTML(game) {
+  const h = game.hawker;
+  const intro = h.rented ? 'Stock dishes in your bag or bank. Serve quickly for bigger tips.'
+    : `Rent once for ${formatNumber(STALL_RENT)} coins. Cook a dish and serve your first customer for coins and XP.`;
+  return `<section class="hwk-guide">
+    <div class="hwk-order"><img src="assets/world/obj-hawker_centre.webp" alt="">
+      <div><b>Marina Bay hawker centre</b><small>${intro}</small></div></div>
+    <div class="hwk-controls">
+      <button class="wm-go" type="button" data-hawker="stall">Your stall</button>
+      <button class="hwk-pill" type="button" data-hawker="wok">${itemIconSVG('kaya_toast', 30)} Wok</button>
+      <button class="hwk-pill" type="button" data-hawker="menu">${itemIconSVG('chicken_rice', 30)} Menu</button>
+    </div>
+  </section>`;
 }
 
 /** A life skill's perks and recipe milestones, each locked or unlocked,
@@ -660,7 +735,7 @@ export function itemPageHTML(game, id, st = {}, { sourcesOnly = false, hideHeade
       const chance = s.skill === 'mining' ? miningOdds(game, OBJECTS[s.key]).dropChance(give) : n.chance;
       const reward = nodeReward(game, s, give);
       const xp = `${reward.extra ? '+' : ''}${xpText(reward.xp)} xp ${reward.unit}` + (reward.bonus && !reward.extra ? ' · No extra XP' : '');
-      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xp}${chance < 0.999 ? ` · ${chanceText(chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpMinuteBadge(game, s)}</b>`
+      return `<div class="sg-row sgx-row${ok ? '' : ' locked'}"><span class="sg-lvl">${formatNumber(s.level)}</span><span class="sg-text sgx-text"><b>${esc(s.name)}${s.spot && s.spot !== s.name ? ` <small>(${esc(s.spot)})</small>` : ''} <small>${esc(skillName(s.skill))} · ${xp}${chance < 0.999 ? ` · ${give.offer ? dropPercent(chance) : chanceText(chance)}` : ''}${n.max > 1 ? ` · ${n.min}-${n.max} at a time` : ''}</small>${xpMinuteBadge(game, s)}</b>`
         + `<span>${s.tool ? `Needs ${esc(TOOL_NAMES[s.tool] || s.tool)} · ` : ''}&#128205; ${regionsText(zs)}</span></span>`
         + `${s.objIds ? sourceObjectButtons(s.objIds, s.name, { unlocked: ok, tool: s.tool }) : s.npcId ? sourceNpcButtons(s.npcId, s.name) : ''}</div>`;
     }).join('');
@@ -1131,8 +1206,10 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     updateTitle();
     body.innerHTML = '';
     listEl = null;
-    if (v.view === 'skill') renderSkill(body, v);
-    else if (v.view === 'resources') {
+    if (v.view === 'skill') {
+      renderSkill(body, v);
+      if (v.skill === 'freeganism') mountSharingBoard(ui, body);
+    } else if (v.view === 'resources') {
       body.insertAdjacentHTML('beforeend', '<div class="modal-hint sgx-intro">Every material and product in the game. Tap one to see where it comes from and what it makes.</div>'
         + toolbarHTML(v, [], 'Search resources…').replace('<button type="button" class="wm-go sgx-res" data-resources="1">Resources</button>', '')
         + `<div class="sgx-chips">${[{ id: 'all', name: 'All' }, ...RESOURCE_CATS].map((c) => `<button type="button" class="sgx-chip${v.cat === c.id ? ' on' : ''}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>`);
@@ -1156,7 +1233,8 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const sk = v.skill;
     const fold = foldsFor(sk);
     const navigation = sk === 'fishing' ? fishNavigation(v) : hasResourceCatalogue(sk) ? resourceNavigation(v) : '';
-    body.insertAdjacentHTML('beforeend', headHTML(game, sk, v.showCatalogue) + navigation);
+    body.insertAdjacentHTML('beforeend', headHTML(game, sk, v.showCatalogue || sk === 'hawkering') + navigation);
+    if (sk === 'hawkering') body.insertAdjacentHTML('beforeend', hawkerGuideHTML(game));
     if (v.showCatalogue) {
       activityLink(ui, body, sk);
       mountResourceGallery(ui, body, v);
@@ -1293,7 +1371,8 @@ export function openSkillGuide(ui, skill, { itemId = null, back, returnTask } = 
     const t = ev.target.closest?.('button, input[type="checkbox"]');
     if (!t || !body || !body.contains(t) || ui.modal?.kind !== 'skillguide') return;
     const v = top(), d = t.dataset;
-    if (d.trails) openTrails(ui, { skill: d.trails, back: ui.rememberModal(t) });
+    if (d.hawker && v.skill === 'hawkering') ui.bus.emit('hawkeropen', d.hawker, ui.rememberModal(t));
+    else if (d.trails) openTrails(ui, { skill: d.trails, back: ui.rememberModal(t) });
     else if (d.fishView && v.skill === 'fishing') {
       if (!!v.waters === (d.fishView === 'waters')) return;
       v.waters = d.fishView === 'waters';

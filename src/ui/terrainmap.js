@@ -7,6 +7,7 @@ import { ITEMS } from '../data/items.js';
 import { TACKLE, fishingPool, siteLevel } from '../data/fishingWaters.js';
 import { chebyshev } from '../core/utils.js';
 import { gatherAccess } from '../game/gatheraccess.js';
+import { dropPercent } from '../game/codex.js';
 import { heritageTownAt } from '../game/destinations.js';
 import { nodeLevel } from '../game/gathering.js';
 import { bestSpotsFor, fishRequirement, gatherSources, TOOL_NAMES } from '../game/skillguide.js';
@@ -208,7 +209,7 @@ function markerRequirements(game, m, access, terms = []) {
     }
   }
   if (d?.type === 'garden') plot = 'Shared bed · No seed needed';
-  if (d?.type === 'reclaim') plot = 'Both items · No tools needed';
+  if (d?.type === 'reclaim') plot = d.offers ? 'Guaranteed pair · Possible extra · No tools needed' : 'Both items · No tools needed';
   if (d?.type === 'farm') {
     const { crop, growLeft } = m.obj;
     const status = growLeft > 0 ? `Growing · ${Math.ceil(growLeft * 0.6)}s left` : 'Ready to harvest';
@@ -236,7 +237,7 @@ export function createTerrainSearch(game, markers = terrainMarkers(game)) {
     const gardening = d?.type === 'farm' ? 'farms farming seed plots' : d?.type === 'garden' ? 'gardens farming shared beds' : '';
     const reclaim = d?.type === 'reclaim' ? reclaimTags[d.variant] : '';
     const words = ' ' + searchText([markerName(marker), marker.f, category, markerStyle[marker.f]?.keywords, district, region === district ? '' : region, skillNames[d?.skill], gardening, reclaim, d?.water,
-      stationWords(marker.station), ...items.map((id) => ITEMS[id].name)].join(' '));
+      stationWords(marker.station), ...items.map((id) => ITEMS[id].name), ...(d?.offers || []).map(({ id }) => ITEMS[id].name)].join(' '));
     return { marker, district, words, items };
   });
   return (query) => {
@@ -459,6 +460,11 @@ export function renderTerrainMap(parent, { game, filters, terrain, selected, loc
       const description = document.createElement('p');
       description.textContent = sel.f === 'monument' ? sel.obj.def.examine : (sel.f === 'fishing' ? 'All species · ' : '') + yields.map((id) => ITEMS[id].name).join(' · ');
       info.appendChild(description);
+      if (sel.obj?.def.offers) {
+        const extra = document.createElement('p');
+        extra.textContent = 'Possible offers · ' + sel.obj.def.offers.map(({ id, chance }) => `${ITEMS[id].name} (${dropPercent(chance)})`).join(' · ');
+        info.appendChild(extra);
+      }
     }
     const { needs, blocked, unavailable } = markerRequirements(game, sel, gatherAccess(game));
     if (needs) {

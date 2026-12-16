@@ -1233,8 +1233,11 @@ export const CHAPTERS = [
           ...(s.id === 'freeganism' ? [
             'Bring supplies from the **noodle pantry** to the hawker stall for prawn bee hoon. The **weaver’s sharing shelf** supplies rattan for the kingfisher kite and silk for the moon hare kite.',
             'Start at a **Surplus snack tray** in Kampong Glam. Choose **Reclaim** to collect both items in a row below. The pair earns XP once per search. You need no tools. Food comes from sharing trays where neighbours and stalls set it aside.',
+            'Ask before taking anything. Collect food directly from donors and volunteers. They check freshness, storage, seals and dates. **Never take food from bins.**',
+            'A search can yield **one extra offer**, even when you clear a whole lot. Look for oddly shaped capsicums and short corn at the fruit crate, shirts at the void deck and tested appliances at the repair corner. The catalogue shows the odds at each site.',
+            'Open **Neighbourhood requests** in Freeganism to give one of each requested item from your bag. Volunteers deliver the pair and you earn reputation in their region. You can help again whenever you have another pair.',
             'Look for second-hand furniture at void decks. Save wooden stools for **Rattan chairs** or a **Sleeping mat** at home. Use recovered cogs in Tinkering and planks and nails in Construction. Check Tuas and Semakau for high-level materials.',
-            () => ({ table: { head: ['Level', 'Search site', 'Finds'], rows: RECLAIM_SITES.map((r) => [num(r.level), r.name, `${itemName(r.gives)} + ${itemName(r.fibre)}`]) } }),
+            () => ({ table: { head: ['Level', 'Search site', 'Guaranteed pair'], rows: RECLAIM_SITES.map((r) => [num(r.level), r.name, `${itemName(r.gives)} + ${itemName(r.fibre)}`]) } }),
             'Use the **Freeganism** map filter or search for the item you want. Tick several sources in the skill guide and start **Auto Gather** to move between them as they restock.',
           ] : []),
           SKILL_HOURS[s.id] ? `Golden hour: **${SKILL_HOURS[s.id].when}** (${SKILL_HOURS[s.id].why}).` : null,
