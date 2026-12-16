@@ -148,12 +148,45 @@
   padding: 0 1px;
   border: 0;
 }
-#game-root #auto-seg #play-hud .ph-focus { flex: 1 1 0; gap: 4px; min-width: 0; min-height: 0; padding: 0; }
+#game-root #auto-seg #play-hud .ph-focus {
+  flex: 1 1 50px;
+  container: focusMeter / inline-size;
+  gap: 4px;
+  min-width: 50px;
+  min-height: 0;
+  padding: 0;
+}
 #game-root #auto-seg #play-hud .ph-focus .ui-ic { flex: none; width: 15px; height: 15px; }
 #game-root #auto-seg #play-hud .ph-label { color: var(--dk-ink); font: 800 12px / 1 var(--font); }
 #game-root #auto-seg #play-hud.ph-badge-on .ph-label { display: none; }
 #game-root #auto-seg #play-hud .ph-focus.tired .ph-label { color: #b4471f; }
-#game-root #auto-seg #play-hud .ph-bar { min-width: 24px; height: 7px; border: 1.5px solid var(--dk-ink); }
+#game-root #auto-seg #play-hud .ph-bar {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 18px;
+  border: 1.5px solid var(--dk-ink);
+  background: var(--dk-cream-hi);
+}
+#game-root #auto-seg #play-hud .ph-time {
+  position: relative;
+  color: var(--dk-ink);
+  font: 900 13px / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#game-root #auto-seg #play-hud .ph-focus.refilling .ph-bar i { background: var(--dk-mint); }
+#game-root #auto-seg #play-hud .ph-focus.tired .ph-time { color: #9a3f33; }
+/* Keep all seven clock characters visible when Rested shares a short row. */
+@container focusMeter (max-width: 114px) {
+  #game-root #auto-seg #play-hud .ph-focus .ph-label { display: none; }
+}
+@container focusMeter (max-width: 78px) {
+  #game-root #auto-seg #play-hud .ph-focus .ui-ic { display: none; }
+}
+@container focusMeter (max-width: 56px) {
+  #game-root #auto-seg #play-hud .ph-time { font-size: 12px; }
+}
 #game-root #auto-seg #play-hud :is(.ph-rested, .ph-grave) {
   display: inline-flex;
   align-items: center;
@@ -166,6 +199,9 @@
 }
 #game-root #auto-seg #play-hud :is(.ph-rested, .ph-grave) .ui-ic { width: 14px; height: 14px; }
 #game-root #auto-seg #play-hud .hidden { display: none; }
+@container focusMeter (min-width: 89px) {
+  #game-root #auto-seg #play-hud .ph-focus.refilling .ph-time::before { content: "↑ "; }
+}
 
 /* ---------- The pause chip ---------- */
 /* Shown only while a mode waits on the player: the mode, the reason and the

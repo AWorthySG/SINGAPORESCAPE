@@ -404,11 +404,17 @@ export class Home {
     return !!o && x >= o.x && x < o.x + HOME_W && y >= o.y && y < o.y + HOME_H;
   }
 
+  /** Extra Focus per tick while on the owned plot, also used by the timer. */
+  parlourFocus() {
+    const f = this.owned && this._tier('parlour').focus;
+    return f && this.isHome() ? TICK_MS * FOCUS_ACTIVE_REFILL * f : 0;
+  }
+
   /** Each game tick: the parlour refills your Focus while you're at home. */
   tick() {
-    const f = this.owned && this._tier('parlour').focus, pl = this.game.play;
-    if (!f || !pl || pl.focus >= FOCUS_MAX_MS || !this.isHome()) return;
-    pl.focus = Math.min(FOCUS_MAX_MS, pl.focus + TICK_MS * FOCUS_ACTIVE_REFILL * f);
+    const pl = this.game.play;
+    if (!pl || pl.focus >= FOCUS_MAX_MS) return;
+    pl.focus = Math.min(FOCUS_MAX_MS, pl.focus + this.parlourFocus());
   }
 
   // ---------------- The portal arch ----------------

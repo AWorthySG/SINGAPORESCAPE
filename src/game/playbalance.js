@@ -72,6 +72,16 @@ export const focusShare = (game) => Math.max(0, Math.min(1, (game.play?.focus ||
 /** Remaining online time at full rewards if the player leaves Auto running. */
 export const unattendedMs = focus => focus / (FOCUS_SPEND - FOCUS_ONLINE_REGEN);
 
+// The bar measures the reserve for hands-off Auto away from the parlour.
+// It only counts down while spending more Focus than we regain.
+export function focusDraining(game) {
+  return autoRunning(game) && !handsOnActive(game) && !game.home?.parlourFocus?.();
+}
+
+function handsOnActive(game) {
+  return game.tickCount - game.play.handsOnTick <= HANDS_ON_TICKS;
+}
+
 /** "2h 05m" / "14m" / "40s" for the HUD. */
 export function fmtMs(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -122,7 +132,7 @@ export function tickPlay(game) {
   const auto = autoRunning(game);
   const v = game.moveInput;
   if (v && Math.hypot(v.x, v.y) > 0.2) pl.handsOnTick = game.tickCount;   // steering counts as hands-on
-  const hands = game.tickCount - pl.handsOnTick <= HANDS_ON_TICKS;
+  const hands = handsOnActive(game);
   const before = pl.focus;
   pl.focus += TICK_MS * (FOCUS_ONLINE_REGEN + (hands ? FOCUS_ACTIVE_REFILL : 0) - (auto ? FOCUS_SPEND : 0));
   pl.focus = Math.max(0, Math.min(FOCUS_MAX_MS, pl.focus));

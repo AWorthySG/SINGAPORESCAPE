@@ -194,7 +194,13 @@ test('the Skills tab keeps its rows and perk links mounted while XP and Golden H
     ui._renderSkillBonuses();
     assert.match(fish.bonus.innerHTML, /\+200%/);
     assert.match(fish.bonus.innerHTML, /3× XP/);
-    g.playMs += 60000;
+    assert.match(fish.bonus.innerHTML, /1:00 left/);
+    const timer = fish.timerNodes.quiz;
+    g.playMs += 1000;
+    ui._renderSkillBonuses();
+    assert.equal(fish.timerNodes.quiz, timer, 'same timer element while the bonus runs');
+    assert.equal(timer.textContent, '0:59 left');
+    g.playMs += 59000;
     ui._renderSkillBonuses();
     assert.equal(fish.bonuses.total, 1.5, 'quiz expires while idle');
 

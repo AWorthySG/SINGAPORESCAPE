@@ -55,6 +55,7 @@ import { SKILLS, SKILL_BY_ID, SKILL_GROUPS } from '../data/skills.js';
 import { SKILL_GUIDES } from '../game/skillguide.js';
 import { agilityBonusHTML } from './agilityBonuses.js';
 import { updateTrainingXp } from './skillXpBonuses.js';
+import { focusTimer } from './bonusTimers.js';
 import { openSkillGuide as openGuide, gatherPicksHTML, mountItemSourcePanel, openItemSourcePanel } from './skillguideui.js';
 import { openFishingTackle } from './fishingui.js';
 import { TACKLE, tackleForItem } from '../data/fishingWaters.js';
@@ -4035,9 +4036,14 @@ export class UI {
         row.xp = xp;
       }
     }
+    if (changedLevel && this.el.skillsTotal) {
+      const total = this.el.skillsTotal;
+      total.innerHTML = this._skillsBanner(rows);
+      this._skillsPanel.focusLabel = total.querySelector('.sk-focus-label');
+      this._skillsPanel.focusTime = total.querySelector('.sk-focus-time');
+    }
     this._renderSkillBonuses();
     this._renderSkillPace();
-    if (changedLevel && this.el.skillsTotal) this.el.skillsTotal.innerHTML = this._skillsBanner(rows);
     if (codex) {
       const L = g.learning, dailyReady = !L.dailyDone(g.todayKey());
       const mastered = L.masteredCount();
@@ -4054,6 +4060,11 @@ export class UI {
   /** Training modifiers can change without an XP drop or level-up. */
   _renderSkillBonuses() {
     const g = this.game, hour = g.gameHour();
+    if (this._skillsPanel.focusTime) {
+      const timer = focusTimer(g);
+      setText(this._skillsPanel.focusLabel, timer.label);
+      setText(this._skillsPanel.focusTime, timer.time);
+    }
     for (const row of this._skillsPanel.rows) {
       if (!row.bonus) continue;
       updateTrainingXp(row, g, hour);
@@ -4090,7 +4101,8 @@ export class UI {
     return `<span class="sk-art">${tabIconSVG('skills', 44)}</span>`
       + `<span class="sk-main"><span class="sk-label">Total level</span><b class="sk-count">${formatNumber(this.game.skills.totalLevel())}</b></span>`
       + `<span class="sk-stats"><span>Skills <b>${rows.length}</b></span><span>Perks <b>${perks} / ${most}</b></span></span>`
-      + `<span class="sk-meter" role="img" aria-label="Fighting perks: ${perks} of ${most}" title="A fighting perk every ${PERK_EVERY} levels"><i style="width:${pct}%"></i></span>`;
+      + `<span class="sk-meter" role="img" aria-label="Fighting perks: ${perks} of ${most}" title="A fighting perk every ${PERK_EVERY} levels"><i style="width:${pct}%"></i></span>`
+      + `<span class="sk-focus">${playIconHTML('ui-focus', 18)}Focus <span class="sk-focus-label"></span> <b class="sk-focus-time"></b></span>`;
   }
 
   /** Mount the Skills controls once so ticks keep their focus and tooltip. */
