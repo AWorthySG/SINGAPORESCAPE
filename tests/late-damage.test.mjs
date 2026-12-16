@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { setupClass, dummyDps, pickTargets } from '../tools/balance/classlab.mjs';
-import { getNpc, ALL_BOSS_IDS } from '../src/data/npcs.js';
+import { getNpc, ALL_BOSS_IDS, workshopLife, monsterHpScale, WORKSHOP_LIFE, WORKSHOP_BOSS_LIFE, HP_SCALE_MAX } from '../src/data/npcs.js';
 import { EQUIP_SLOTS } from '../src/game/equipment.js';
 import { masteryType, MASTERY_RANKS, enchantValue, isMagicItem, MAX_RANK } from '../src/game/mastery.js';
 import { MAX_REFINE } from '../src/game/refine.js';
@@ -48,6 +48,20 @@ test('a level-appropriate monster takes about as long to kill at every level fro
       assert.ok(r > 0.5 && r < 2.5, `${cls} level ${L} kill time is ${r.toFixed(2)}x level 100's`);
     }
   }
+});
+
+test('monster and boss life rise again with the workshop gear tiers (levels 500-900), then hold', () => {
+  // #1062's Sunstone to Aurora gear multiplied damage 2-4 times past Eternal's level 300.
+  for (const L of [1, 100, 350, 400]) assert.equal(workshopLife(L), 1);
+  let prev = 1;
+  for (const L of [500, 600, 700, 800, 900, 1000]) {
+    const s = workshopLife(L);
+    assert.ok(s > prev, `still rising at ${L}`);
+    prev = s;
+  }
+  assert.ok(Math.abs(workshopLife(1000) - WORKSHOP_LIFE) < 1e-9 && workshopLife(30000) === workshopLife(1000), 'full share at 1,000, then flat');
+  assert.equal(monsterHpScale(3000), HP_SCALE_MAX, 'on top of the x4 from level 350');
+  assert.ok(Math.abs(workshopLife(2000, WORKSHOP_BOSS_LIFE) - WORKSHOP_BOSS_LIFE) < 1e-9 && WORKSHOP_BOSS_LIFE > WORKSHOP_LIFE);
 });
 
 test('levelling never lowers a max hit with the same gear', () => {
