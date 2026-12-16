@@ -97,22 +97,8 @@ export const MRT_STATION_SIGNS = {
   })),
   sentosa: { name: 'Beach Station', badges: [], service: 'Sentosa Express' },
 };
-const entrances = {
-  estate: 'punggol', garden: 'garden', waterfront: 'punggol', heritage: 'chinatown', city: 'marina',
-  market: 'bugis', campus: 'tropical', industrial: 'stadium', airport: 'changi', sport: 'stadium',
-};
-
-function entrance(st) {
-  if (st.id === 'expo') return 'stadium'; // Splayed silver canopy on the airport branch.
-  if (st.platform === 'elevated') return 'elevated';
-  if (st.platform === 'surface') return 'punggol';
-  if (st.id === 'mayflower') return 'tropical';
-  return entrances[st.theme];
-}
-
-// Architectural families for the game entrances, named for their visual references.
-export const MRT_STATION_ART = {
-  ...Object.fromEntries(RAIL_STATIONS.map(st => [st.id, 'obj-mrt-' + entrance(st)])),
+// Local links and legacy layouts retain the original neighbourhood artwork.
+export const LEGACY_STATION_ART = {
   kampong_glam: 'obj-mrt-bugis', chinatown: 'obj-mrt-chinatown', bukit_timah: 'obj-mrt-garden',
   macritchie: 'obj-mrt-tropical', sentosa: 'obj-mrt-sentosa', sungei_buloh: 'obj-mrt-tropical',
   jurong: 'obj-mrt-elevated', marina_bay: 'obj-mrt-marina', pulau_ubin: 'obj-mrt-sentosa',
@@ -120,5 +106,11 @@ export const MRT_STATION_ART = {
   southern_islands: 'obj-mrt-sentosa', rift_outpost: 'obj-mrt-stadium', punggol: 'obj-mrt-punggol',
   kranji: 'obj-mrt-tropical', mandai: 'obj-mrt-garden', tuas: 'obj-mrt-elevated',
   temasek: 'obj-mrt-stadium', celestial_peaks: 'obj-mrt-changi', transit_road: 'obj-mrt-punggol',
+};
+// Use the individual physical station even when the original island has
+// a matching stop, e.g. Chinatown, Marina Bay and Gardens by the Bay.
+export const MRT_STATION_ART = {
+  ...LEGACY_STATION_ART,
+  ...Object.fromEntries(RAIL_STATIONS.map(({ id }) => [id, `obj-mrt-entry-${id}`])),
 };
 export const MRT_FARE = 30;

@@ -369,7 +369,14 @@ test('world art stays in lock-step with assets/world/ and names real objects', a
   const { groundDetailArt } = await import('../src/render/terrainfx.js');
   const { festArt } = await import('../src/render/festivalart.js');   // festival pictures, not objects (FEST_ART)
   const { boardwalkArt } = await import('../src/render/boardwalk.js');
-  const { MRT_STATION_ART } = await import('../src/data/transport.js');
+  const { LEGACY_STATION_ART, MRT_STATION_ART, RAIL_STATIONS } = await import('../src/data/transport.js');
+  const stationArt = new Set([...Object.values(LEGACY_STATION_ART), ...Object.values(MRT_STATION_ART)]);
+  const { ENTRANCES } = await import('../src/render/rail/entrances.js');
+  for (const { id } of RAIL_STATIONS) {
+    assert.ok(ENTRANCES[id]?.[6], `${id} entrance has an architectural caption`);
+    assert.equal(MRT_STATION_ART[id], `obj-mrt-entry-${id}`);
+    assert.ok(worldArt().has(MRT_STATION_ART[id]), `${id} has registered entrance artwork`);
+  }
   const { readFileSync } = await import('node:fs');
   const scenery = readFileSync(new URL('../src/render/districtscenery.js', import.meta.url), 'utf8');
   const vistas = new Set([...scenery.slice(scenery.indexOf('const REGION_VISTAS')).matchAll(/^  \['([\w-]+)', '/gm)].map((m) => m[1]));
@@ -390,7 +397,7 @@ test('world art stays in lock-step with assets/world/ and names real objects', a
     if (key === 'obj-gravestone') continue;   // where you last fell (grave.js)
     if (['obj-event_shoal', 'rock-meteorite', 'tree-ancient'].includes(key)) continue;   // world event nodes (worldevents.js)
     if (key.startsWith('obj-mrt-')) {   // an MRT entrance's look, worn by the station object (transport.js, #1005)
-      assert.ok(Object.values(MRT_STATION_ART).includes(key), `${key} dresses a station`);
+      assert.ok(stationArt.has(key), `${key} dresses a station`);
       continue;
     }
     // A town's landmark look worn by another object (`art:`, townDistricts.js,

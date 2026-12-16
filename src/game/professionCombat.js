@@ -68,6 +68,18 @@ function stateFor(game) {
   return game.professionCombat ??= { points: 0, until: game.tickCount + FADE_TICKS };
 }
 
+// Awarded on a landed hit after the current strike's ordinary spending.
+export function grantProfessionPoints(game, target, n) {
+  if (!PROFESSION_RESOURCE[game.jobClass]) return;
+  const s = stateFor(game);
+  if (TARGET_BOUND.has(game.jobClass) && s.target !== target) {
+    s.target = target;
+    s.since = game.tickCount;
+    s.points = 0;
+  }
+  add(game, s, n);
+}
+
 export function beginProfessionStrike(game, target, ability) {
   const id = game.jobClass;
   if (!PROFESSION_RESOURCE[id]) return ability;

@@ -27,22 +27,21 @@ export function streetBlade(name) {
   return streets.get(name);
 }
 
-// Mature rain trees along the paths have wide, branching crowns. A park
-// connector passes the trunks, with white bicycle markings and a centre dash.
-export const parkLane = { draw: scene(({ shape, rect, oval, gradient, spray, line }) => {
-  oval(62, 73, 57, 13, gradient(57, 86, '#78af4e', '#bfda62'), green);
-  shape('M4 73L106 54L119 61L24 84Z', '#b96f57');
-  line('M7 72L106 54M24 84L118 61M40 74l10 -2m10 -2l10 -2m10 -2l10 -2', white, 1.35);
-  for (const [x, y, h] of [[83,55,25], [47,65,33], [22,71,24]]) {
-    const t = y - h;
-    shape(`M${x-7} ${y}q7 -6 4 -${h-7}l-13 -10 3 -4 13 9 16 -12 3 4 -16 14q-1 ${h-11} 4 ${h-6}Z`,
-      gradient(t,y,'#6d4d46','#b06945'));
-    line(`M${x-3} ${y-4}q4 -10 1 -${h-7}l-7 -7`, '#e0a356', 1.8);
-    for (const [u,v,s] of [[-15,0,1],[15,-2,1],[1,-10,1.26],[1,1,1.1]]) spray(x+u,t+v,s);
-  }
-  for (const x of [69, 80]) oval(x,74,4,4,null,white,1.2);
-  line('M69 74l3 -6 4 6h-7m7 0 2 -8h-3m-4 3 7 -1 2 6', white);
-  spray(106, 75, 1.1, '#f5728b');
+// The live Woodcutting nodes beside the park connector are world objects.
+// Only pavement, low flowerbeds and grass belong in the cached drawing.
+export const parkLane = { draw: scene(({ shape, oval, gradient, spray, line }) => {
+  shape('M4 69L17 53L95 39L118 51L121 74L99 84L22 86L4 79Z', gradient(45, 86, '#46823d', '#adc934'), green, 1.85);
+  line('M15 58l4 -2 2 3 3 -5M39 54l3 -3 2 2 3 -4M72 48l1 -2 3 1M49 81l2 -3 3 2M80 77l3 -4 1 2 3 -4M100 72l2 -1 2 2', '#ffed72', 1.64);
+  for (const [x,y,s] of [[13,58,.65],[28,54,.73],[46,51,.53],[81,44,.65],[93,44,.62]]) spray(x,y,s,x === 28 || x === 93 ? '#f9627c' : null);
+  shape('M3 67L104 45L121 56V61L24 85L3 75Z', '#783d34', ink, 1.6);
+  shape('M3 67L104 45L121 56L24 81Z', gradient(45,81,'#a5412d','#e78246'), '#fff7c4', 1.3);
+  line('M16 65l18 12M38 60l16 12M60 55l15 12M83 51l14 10', '#893c355c', .8);
+  line('M17 70L29 67M38 65l10 -2M85 55l10 -2M103 51l6 -1', white, 1.75);
+  line('M5 71L24 82L116 59', '#ffcd72', 1.36);
+  for (const x of [60,76]) oval(x,61,5,5,null,white,1.32);
+  line('M60 61l5 -8 4 8h-9m9 0 3 -11h-4m-4 5 9 -2 3 8M65 53l-2 -2h4', white, 1.34);
+  spray(99, 77, .78, '#f5728b');
+  spray(112, 72, .7, '#ff8da7');
 }) };
 
 // The blue cab at a sheltered pick-up bay, with the black and yellow kerb.

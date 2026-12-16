@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { CLASSES } from '../src/data/classes.js';
-import { CLASS_TECHNIQUES, abilitiesFor } from '../src/data/abilities.js';
+import { CLASS_TECHNIQUE_SHORTCUT, CLASS_TECHNIQUES, abilitiesFor } from '../src/data/abilities.js';
 import { AWAKENINGS, AWAKEN_LEVEL, COMBO_TICKS, FINISHER_TICKS } from '../src/data/awakenings.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, chooseAwakening, readAwakening, resetAwakening } from '../src/game/awakenings.js';
+import { signatureCondition, signatureDefence, signatureHit, signatureRewards } from '../src/game/awakeningSignatures.js';
+import { professionPoints } from '../src/game/professionCombat.js';
 import { Game } from '../src/game/game.js';
 import { snapshot, restoreSnapshot } from '../src/game/save.js';
 import { skillXpForLevel } from '../src/data/xp.js';
@@ -14,10 +16,21 @@ import { fakeStorage } from '../tools/balance/common.mjs';
 
 function hero(cls = 'pistoler', level = 45) {
   const style = CLASSES.find(c => c.id === cls).style;
-  return { jobClass: cls, player: { alive: true, renderCenter: () => ({ x: 10, y: 20 }) },
-    tickCount: 100, effects: [], stackBuffs: {}, skills: { combatLevel: () => level },
+  return { jobClass: cls, player: { alive: true, x: 10, y: 20, hp: 100, renderCenter: () => ({ x: 10, y: 20 }) },
+    tickCount: 100, effects: [], stackBuffs: {}, abilityCd: {}, skills: { combatLevel: () => level },
     abilityUnlocked: ab => level >= ab.unlock, combatMode: () => style,
     _inCombat: () => false, msg() {}, bus: { emit() {} }, buffMod: Game.prototype.buffMod };
+}
+
+function startFinisher(cls, index) {
+  const g = hero(cls);
+  g.skipPresentation = true;
+  const path = AWAKENINGS[cls][index];
+  assert.ok(chooseAwakening(g, cls, index));
+  advanceAwakening(g, path.skills[path.opener]);
+  advanceAwakening(g, path.skills[path.closer]);
+  assert.equal(g.awakeningSignature.path, path);
+  return g;
 }
 
 test('every path has original art, named skills and a working combo in the class style', () => {
@@ -25,7 +38,8 @@ test('every path has original art, named skills and a working combo in the class
   for (const { id, style } of CLASSES) {
     const paths = AWAKENINGS[id];
     assert.equal(paths.length, 3, id);
-    const set = abilitiesFor(style, id);
+    const set = [...abilitiesFor(style, id), CLASS_TECHNIQUES[id]];
+    const pairs = new Set(), signatures = new Set();
     for (const p of paths) {
       names.add(p.name);
       finishers.add(p.finisher);
@@ -33,7 +47,16 @@ test('every path has original art, named skills and a working combo in the class
       assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
       art.add(createHash('sha256').update(bytes).digest('hex'));
       assert.equal(p.style, style);
-      assert.equal(p.skills['Shift+Z'], CLASS_TECHNIQUES[id]);
+      assert.equal(p.skills[CLASS_TECHNIQUE_SHORTCUT], CLASS_TECHNIQUES[id]);
+      assert.notEqual(p.opener, p.closer);
+      for (const k of [p.opener, p.closer]) assert.ok(['Z', 'X', 'C', CLASS_TECHNIQUE_SHORTCUT].includes(k));
+      pairs.add([p.opener, p.closer].join('/'));
+      assert.equal(Object.keys(p.passive).length, 1);
+      assert.equal(p.rewards.length, 2);
+      assert.notEqual(p.rewards[0], p.rewards[1]);
+      assert.ok(signatureCondition(p).length > 0);
+      assert.doesNotMatch(signatureRewards(p), /undefined|NaN/);
+      signatures.add([p.trigger, ...p.rewards.slice().sort()].join('/'));
       for (const k of [p.opener, p.closer, 'B']) assert.ok(set.includes(p.skills[k]), id + ' ' + k);
       const g = hero(id);
       assert.ok(chooseAwakening(g, id, p.path));
@@ -59,6 +82,8 @@ test('every path has original art, named skills and a working combo in the class
       assert.equal(g.awakening.combos[p.path], 1);
       assert.equal(g.awakening.ultimates[p.path], 1);
     }
+    assert.equal(pairs.size, paths.length, id + ' has three different ordered skill pairs');
+    assert.equal(signatures.size, paths.length, id + ' has three different signature effects');
   }
   for (const s of [names, finishers, art]) assert.equal(s.size, CLASSES.length * 3);
 });
@@ -77,29 +102,41 @@ test('level, class and combat restrictions also apply to changes from the galler
   assert.equal(g.awakening.path, 1);
 });
 
-test('the alternate opener works in background play and cannot carry over to another path', () => {
+test('class techniques participate only in their assigned slots, including in background play', () => {
   const g = hero('pistoler', 25);
   g.skipPresentation = true;
-  const { skills } = AWAKENINGS.pistoler[2];
-  chooseAwakening(g, 'pistoler', 2);
+  const { skills } = AWAKENINGS.pistoler[0];
+  chooseAwakening(g, 'pistoler', 0);
   advanceAwakening(g, CLASS_TECHNIQUES.rogue);
-  assert.equal(awakeningCue(g).stage, 'start');
-  advanceAwakening(g, skills.C);
-  g.tickCount += COMBO_TICKS;
-  advanceAwakening(g, skills.Z);
-  assert.equal(g.stackBuffs.awakening, undefined);
   advanceAwakening(g, CLASS_TECHNIQUES.pistoler);
+  advanceAwakening(g, skills.X);
+  assert.equal(awakeningCue(g).stage, 'start');
   advanceAwakening(g, skills.Z);
+  g.tickCount += COMBO_TICKS;
+  advanceAwakening(g, skills.X);
+  assert.equal(g.stackBuffs.awakening, undefined);
+  chooseAwakening(g, 'pistoler', 2);
+  advanceAwakening(g, CLASS_TECHNIQUES.pistoler);
+  assert.equal(awakeningCue(g).key, 'C');
+  advanceAwakening(g, skills.C);
   advanceAwakening(g, skills.B);
   assert.equal(awakeningCue(g).stage, 'active');
   assert.equal(awakeningCue(g).key, null);
   assert.equal(g.effects.length, 0);
   chooseAwakening(g, 'pistoler', 0);
   assert.equal(g.stackBuffs.awakening, undefined);
+  assert.equal(g.awakeningSignature, null);
   assert.deepEqual(g.awakening.combos, [0, 0, 1]);
   advanceAwakening(g, skills.Z);
   resetAwakening(g);
   assert.equal(awakeningCue(g).stage, 'start');
+
+  const wizard = hero('wizard');
+  chooseAwakening(wizard, 'wizard', 1);
+  advanceAwakening(wizard, AWAKENINGS.wizard[1].skills.X);
+  assert.equal(awakeningCue(wizard).key, CLASS_TECHNIQUE_SHORTCUT);
+  advanceAwakening(wizard, CLASS_TECHNIQUES.wizard);
+  assert.equal(awakeningCue(wizard).stage, 'active');
 });
 
 test('auto battle brings the relevant ready cast forward and respects filtered priorities', () => {
@@ -108,12 +145,93 @@ test('auto battle brings the relevant ready cast forward and respects filtered p
   const ready = k => AWAKENINGS.pistoler[0].skills[k];
   chooseAwakening(g, 'pistoler', 0);
   assert.deepEqual(awakeningOrder(g, order, ready).slice(0, 2), ['Z', 'X']);
-  assert.equal(awakeningOrder(g, order, k => k !== 'Z' && ready(k))[0], 'Shift+Z');
+  assert.deepEqual(awakeningOrder(g, order, k => k !== 'Z' && ready(k)), order);
+  assert.deepEqual(awakeningOrder(g, order, k => k !== 'X' && ready(k)), order);
   advanceAwakening(g, ready('Z'));
   assert.equal(awakeningOrder(g, order, ready)[0], 'X');
   assert.deepEqual(awakeningOrder(g, ['B', 'C'], ready), ['B', 'C']);
   advanceAwakening(g, ready('X'));
   assert.equal(awakeningOrder(g, ['Z', 'B'], ready)[0], 'B');
+  chooseAwakening(g, 'pistoler', 2);
+  assert.deepEqual(awakeningOrder(g, order, ready).slice(0, 2), [CLASS_TECHNIQUE_SHORTCUT, 'C']);
+});
+
+test('Sharpshooter waits for a critical and does not trigger again after an ultimate refresh', () => {
+  const g = startFinisher('pistoler', 1), foe = {};
+  const riders = [];
+  g._applyRider = (n, dmg, effect) => riders.push([n, effect]);
+  assert.equal(signatureHit(g, foe, 100, false), 100);
+  assert.equal(riders.length, 0);
+  assert.equal(signatureHit(g, foe, 100, true), 145);
+  assert.deepEqual(riders, [[foe, { sunder: .1 }]]);
+  g.tickCount++;
+  advanceAwakening(g, AWAKENINGS.pistoler[1].skills.B);
+  assert.equal(awakeningCue(g).stage, 'enhanced');
+  assert.equal(signatureHit(g, foe, 100, true), 100);
+  assert.equal(riders.length, 1);
+  assert.equal(g.effects.length, 0);
+});
+
+test('Phantom Duelist needs an evade, then stuns once and never reduces a cooldown below zero', () => {
+  const g = startFinisher('pistoler', 2), foe = {};
+  const roll = AWAKENINGS.pistoler[2].skills.C.id;
+  const stuns = [];
+  g._stunFoe = (n, ticks) => stuns.push([n, ticks]);
+  g.abilityCd[roll] = 2;
+  signatureHit(g, foe, 10);
+  assert.equal(g.abilityCd[roll], 2);
+  g.awakeningSignature.dodged = true;
+  signatureHit(g, foe, 10);
+  assert.equal(g.abilityCd[roll], 0);
+  signatureHit(g, foe, 10);
+  assert.deepEqual(stuns, [[foe, 2]]);
+});
+
+test('a Wizard counters only after taking damage and the ward absorbs one positive blow', () => {
+  const g = startFinisher('wizard', 2), foe = {};
+  g._stunFoe = () => {};
+  assert.equal(signatureDefence(g, 0), 0);
+  signatureHit(g, foe, 10);
+  assert.equal(g.awakeningSignature.spent, false);
+  assert.equal(signatureDefence(g, 13), 13);
+  signatureHit(g, foe, 10);
+  assert.ok(g.awakeningSignature.ward);
+  assert.equal(signatureDefence(g, 0), 0);
+  assert.equal(signatureDefence(g, 13), 6);
+  assert.equal(signatureDefence(g, 13), 13);
+  resetAwakening(g);
+  assert.equal(g.awakeningSignature, null);
+  assert.equal(signatureDefence(g, 13), 13);
+});
+
+test('repeat hits extend the Financial Advisor finisher and credit Interest only to the same target', () => {
+  const g = startFinisher('financial_advisor', 0);
+  const a = { hp: 50, alive: true }, b = { hp: 50, alive: true };
+  const until = g.stackBuffs.awakening.until;
+  signatureHit(g, a, 5);
+  signatureHit(g, b, 5);
+  assert.equal(professionPoints(g, b), 0);
+  signatureHit(g, b, 5);
+  assert.equal(professionPoints(g, b), 2);
+  assert.equal(professionPoints(g, a), 0);
+  assert.equal(g.stackBuffs.awakening.until, until + 3);
+  signatureHit(g, b, 5);
+  assert.equal(professionPoints(g, b), 2);
+  assert.equal(g.stackBuffs.awakening.until, until + 3);
+});
+
+test('expiry invalidates pending triggers and unused wards even before the next tick cleanup', () => {
+  const g = startFinisher('wizard', 2);
+  g._stunFoe = () => {};
+  signatureDefence(g, 10);
+  signatureHit(g, {}, 5);
+  assert.ok(g.awakeningSignature.ward);
+  g.tickCount = g.stackBuffs.awakening.until;
+  assert.equal(signatureDefence(g, 10), 10);
+  const expired = startFinisher('pistoler', 1);
+  expired.tickCount += FINISHER_TICKS;
+  assert.equal(signatureHit(expired, {}, 10, true), 10);
+  assert.equal(expired.awakeningSignature.spent, false);
 });
 
 test('save migration tolerates absent, malformed or foreign path records', () => {
@@ -145,10 +263,31 @@ test('an armed attack advances only on payment, and only permanent progress surv
   assert.equal(awakeningCue(g).stage, 'active');
   g._takeAbility(null);
   assert.equal(g.awakening.combos[0], 1);
+  const foe = g.spawnNpc('wild_dog', g.player.x + 2, g.player.y, { wander: 0 });
+  foe.maxHp = foe.hp = 100000;
+  const splash = [];
+  g._perkSplash = (n, dmg) => splash.push([n, dmg]);
+  g.specEnergy = 50;
+  g._applyPlayerHit(foe, 0);
+  g._applyPlayerHit(foe, 100, { aoe: true });
+  g._applyPlayerHit(foe, 100);
+  g._applyPlayerHit(foe, 100);
+  assert.equal(g.awakeningSignature.hits, 2, 'misses and secondary targets do not advance High Noon');
+  assert.equal(splash.length, 0);
+  g._applyPlayerHit(foe, 100);
+  g._applyPlayerHit(foe, 100);
+  assert.deepEqual(splash, [[foe, 60]], 'only the third direct hit ricochets');
+  assert.equal(g.specEnergy, 62);
   const saved = snapshot(g);
+  assert.equal(saved.awakeningSignature, undefined);
+  assert.deepEqual(Object.keys(saved.awakening).sort(), ['cls', 'combos', 'path', 'ultimates']);
   const restored = new Game();
   assert.ok(restoreSnapshot(restored, saved));
   assert.deepEqual(restored.awakening, g.awakening);
   assert.equal(restored.stackBuffs.awakening, undefined);
   assert.equal(restored.awakeningChain, null);
+  assert.equal(restored.awakeningSignature, null);
+  g.tickCount = g.stackBuffs.awakening.until;
+  g._tickCombatResources();
+  assert.equal(g.awakeningSignature, null);
 });

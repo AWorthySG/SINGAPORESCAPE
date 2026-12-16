@@ -7,8 +7,8 @@ function meadowStyle(density, blooms, height, root, leaf, flowers) {
 }
 
 const STYLES = {
-  meadow: meadowStyle(.24, .43, 6.8, 0x4a754f, 0xb1ca78, [0xf9cf68, 0xffecb6, 0xe4a1bc]),
-  park: meadowStyle(.20, .56, 6.4, 0x5a804b, 0xbcd17d, [0xf2c2d4, 0xffecc4, 0xd0c4e5]),
+  meadow: meadowStyle(.095, .4, 8.5, 0x24583d, 0xeff168, [0xffbd33, 0xfff5bf, 0xff9ca4]),
+  park: meadowStyle(.115, .55, 8.4, 0x275c45, 0xe6ed7b, [0xff97aa, 0xfff6c7, 0xffca36]),
   woodland: meadowStyle(.25, 0, 7.6, 0x395748, 0xabc471, [0xad8255, 0xc29a59]),
   duff: meadowStyle(.23, 0, 6.5, 0x535941, 0xb3b478, [0xa17550, 0xc3a777]),
   wetland: meadowStyle(.20, 0, 10.6, 0x456f58, 0xc3c287, [0xa3865d]),
@@ -17,6 +17,7 @@ const STYLES = {
   field: meadowStyle(.22, 0, 4.5, 0x726747, 0xd0b984, []),
 };
 const ALPINE_SLATE = rgb(0x81999e), ALPINE_EDGE = rgb(0xd5e0df);
+const GOLD = rgb(0xffaa28), CREAM = rgb(0xfff8bc);
 
 function noise(x, z, salt) {
   let h = Math.imul(x + 179, 374761393) ^ Math.imul(z + 31, 668265263) ^ Math.imul(salt, 1442695041);
@@ -61,10 +62,62 @@ function chip(out, x, z, y, width, depth, rise, side, shade, light, base) {
   vertex(out, x - side * width * .25, z + depth, y, light);
 }
 
-/**
- * Bake the local plants and litter into a level grass tile. Open ground has
- * room between swathes, and each selected tile uses at most four triangles.
- */
+// The shade cast by a raised walkway sits entirely on the grass side.
+// Fade into the same two corner colours as the surface underneath it.
+export function paintMeadowVerge(out, x, z, floor, shades, edge, theme) {
+  const next = (edge + 1) % 4;
+  const root = (STYLES[theme] || STYLES.meadow).root;
+  const ox = (x + (edge === 1 || edge === 2 ? 1 : 0)) * TILE;
+  const oz = (z + (edge > 1 ? 1 : 0)) * TILE;
+  const dx = edge === 0 ? 1 : edge === 2 ? -1 : 0;
+  const dz = edge === 1 ? 1 : edge === 3 ? -1 : 0;
+  const ex = ox + dx * TILE, ez = oz + dz * TILE;
+  const depth = [5, 2.5, 2, 4][edge], y = floor + .035;
+  const a = mix(shades[edge], root, .44), b = mix(shades[next], root, .44);
+  vertex(out, ox, oz, y, a);
+  vertex(out, ex, ez, y, b);
+  vertex(out, ox - dz * depth, oz + dx * depth, y, shades[edge]);
+  vertex(out, ex, ez, y, b);
+  vertex(out, ex - dz * depth, ez + dx * depth, y, shades[next]);
+  vertex(out, ox - dz * depth, oz + dx * depth, y, shades[edge]);
+  if ((theme !== 'park' && theme !== 'meadow') || noise(x, z, 90 + edge) > .37) return;
+  const d = 6 + noise(x, z, 94 + edge) * (TILE - 12);
+  const tx = ox + dx * d - dz * 3, tz = oz + dz * d + dx * 3;
+  const tip = mix(shades[edge], STYLES[theme].leaf, .74);
+  blade(out, tx, tz, y + .05, -2.6, -.5, 1.4, 3.8, root, tip, a);
+  blade(out, tx + .8, tz + .7, y + .05, 2.2, -.7, 1.3, 5.1, root, tip, b);
+}
+
+// Two planes meet at the fold of each leaf. Highlights break up the
+// silhouette without a moving sprite or an additional draw pass.
+function frond(out, x, z, y, reach, height, root, mid, tip) {
+  const side = reach < 0 ? -1 : 1, w = height * .18;
+  const knee = x + reach * .4, bend = y + height * .72;
+  vertex(out, x - side * .65, z, y, root);
+  vertex(out, knee - side * w, z, bend, mid);
+  vertex(out, knee + side * w, z, bend - w, root);
+  vertex(out, knee - side * w, z, bend, mid);
+  vertex(out, knee + side * w, z, bend - w, mid);
+  vertex(out, x + reach, z - .4, y + height, tip);
+}
+
+function wildflower(out, x, z, y, height, lean, petal, root) {
+  const tx = x + lean, top = y + height;
+  blade(out, x, z, y, lean, .3, .72, height, root, root);
+  const shade = mix(petal, root, .32), lit = mix(petal, CREAM, .54);
+  // Four petals and a little golden centre. A small step towards the
+  // camera keeps their faces in front of the stem in the depth buffer.
+  for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+    vertex(out, tx, z + 1, top, shade);
+    vertex(out, tx + 2.85 * dx, z + 1, top + .9 * dy, petal);
+    vertex(out, tx + .9 * dx, z + 1, top + 2.7 * dy, dy > 0 ? lit : petal);
+  }
+  vertex(out, tx - 1.6, z + 1.5, top + .7, GOLD);
+  vertex(out, tx + 1.6, z + 1.5, top + .7, CREAM);
+  vertex(out, tx, z + 1.5, top - 1.5, GOLD);
+}
+
+/** Bake isolated bunches into the same mesh as the level grass. */
 export function paintMeadowDetails(out, x, z, floor, base, theme, field) {
   const style = STYLES[theme] || STYLES.meadow;
   if (noise(x, z, 1) >= style.density * (1 + (field - .5) * 2.25)) return;
@@ -79,6 +132,25 @@ export function paintMeadowDetails(out, x, z, floor, base, theme, field) {
   const root = mix(base, style.root, .72);
   const leaf = mix(base, style.leaf, .64 + field * .23);
   const shape = rand(6);
+
+  if (theme === 'meadow' || theme === 'park') {
+    const s = .8 + .32 * rand(5);
+    const high = style.height * s;
+    const mid = mix(base, leaf, .43);
+    const shade = mix(base, root, .52);
+    chip(out, px + .8, pz + .7, y, 7.6 * s, 2.1, .1, side, shade, shade, base);
+    frond(out, px - 1, pz, y, -6.3 * s, high * .67, root, base, leaf);
+    frond(out, px + 1, pz + .7, y, 6.1 * s, high * .79, root, mid, leaf);
+    if (shape < style.blooms) {
+      const petal = style.flowers[Math.floor(rand(7) * style.flowers.length)];
+      wildflower(out, px, pz + 1, y, high + 1.9, lean * 2.5, petal, root);
+      if (rand(8) > .55) blossom(out, px - side * 3, pz, y, -side * 1.2, high * .8, 1.7, root, petal);
+    } else {
+      frond(out, px, pz + 1, y, lean * 3.8, high + 1.2, root, mid, leaf);
+      blade(out, px, pz + 1.6, y, -side * 3, -.5, 1.5, high * .56, root, mid);
+    }
+    return;
+  }
 
   if (theme === 'woodland' || theme === 'duff') {
     if (shape < (theme === 'duff' ? .63 : .34)) {

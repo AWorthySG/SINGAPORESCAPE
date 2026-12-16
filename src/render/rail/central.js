@@ -77,6 +77,7 @@ function place(label, street, paint) {
     }
 
     function tree(x, y, s = 1) {
+      if (g.ctx.worldGardens) return spray(x, y, Math.min(.92, s * .74), x%3 ? rose : gold);
       oval(x+2*s,y,8*s,2*s,shadow);
       for (const [c,w] of [[ink,4.5],['#945045',2.7]]) {
         line(`M${x-3*s} ${y}q${5*s} ${-6*s} ${s} ${-22*s}m${2*s} ${14*s}l${-6*s} ${-8*s}m${6*s} ${7*s}l${7*s} ${-10*s}`,c,s*w);
@@ -465,12 +466,16 @@ export const places = {
     person(65,77,gold,.86);
     railing(23,75,33,5);
   }),
-  bukit_brown: place('Bukit Brown Cemetery', 'park', ({ shape, line, rect, oval, spray, tree, arch, steps }) => {
+  bukit_brown: place('Bukit Brown Cemetery', 'park', ({ ctx, shape, line, rect, oval, spray, tree, arch, steps }) => {
     // Stone guardians sheltering in the forest. Let the steps turn out of sight.
-    for (const [x,y] of [[28,39],[43,31],[56,23],[75,25],[88,37]]) spray(x,y,1.43);
+    if (ctx.worldGardens) {
+      for (const [x,y] of [[28,61],[43,55],[56,51],[75,54],[88,57]]) spray(x,y,.81,gold);
+    } else {
+      for (const [x,y] of [[28,39],[43,31],[56,23],[75,25],[88,37]]) spray(x,y,1.43);
+      line('M53 15L49 27L37 33M64 11L77 26L94 27','#834a39',3);
+      line('M53 15L50 28M77 26L95 27','#ffa951',.93);
+    }
     shape('M10 70Q56 39 112 64L93 76H21Z','#497440',null);
-    line('M53 15L49 27L37 33M64 11L77 26L94 27','#834a39',3);
-    line('M53 15L50 28M77 26L95 27','#ffa951',.93);
     tree(31,59,1.45);
     tree(91,61,1.4);
     shape('M13 55Q36 64 46 45L57 34H71L81 45Q92 64 111 55L105 70Q61 84 19 70Z','#94a49c');
@@ -498,13 +503,17 @@ export const places = {
     for(const x of [34,84]) spray(x,75,.59,rose);
     for (const x of [7,44,78,114]) line(`M${x} 24q2 9 -1 14`, '#548836',1.2);
   }),
-  botanic_gardens: place('Eco-Lake', 'water', ({ gradient, shape, line, oval, spray, tree }) => {
+  botanic_gardens: place('Eco-Lake', 'water', ({ ctx, gradient, shape, line, oval, spray, tree }) => {
     // The far shore of Eco-Lake, palms leaning out over the water.
     shape('M9 47Q23 25 46 34Q89 20 112 39V57H11Z','#428c62',teal,1.4);
     tree(22,55,1.28);
     tree(95,52,1.19);
     tree(106,54,.77);
     for(const [x,y] of [[34,21],[55,15]]) {
+      if (ctx.worldGardens) {
+        spray(x, 41, .72, rose);
+        continue;
+      }
       line(`M${x+4} 51Q${x-5} 27 ${x} ${y}`,umber,3);
       line(`M${x+3} 48Q${x-6} 28 ${x-1} ${y}`,gold,1.1);
       for (let i=-2;i<=2;i++) {
@@ -971,13 +980,18 @@ export const places = {
     line('M52 42h7m-4 2h5m1 -4h4m4 2h7',cream,.93);
     line('M30 12L21 7L24 15M94 12L103 7L100 15',gold,1.5);
   }),
-  fort_canning: place('Fort Canning Tree Tunnel', 'park', ({ gradient, shape, line, oval, spray }) => {
+  fort_canning: place('Fort Canning Tree Tunnel', 'park', ({ ctx, gradient, shape, line, oval, spray }) => {
     // Down in the spiral stair, looking out across the open oculus.
     oval(61,44,52,37,gradient(9,64,'#57baca','#fef3ba'),ink,1.8);
-    shape('M23 46Q11 24 41 15L50 15Q31 33 45 51Z','#55723f',null);
-    line('M52 55Q45 27 79 14M48 45L32 26M53 38L73 36M47 35L51 17',umber,5);
-    line('M50 54Q44 27 78 14M51 36L73 35M48 34L52 16','#f0b461',1.5);
-    for(const [x,y,s] of [[24,31,1],[39,18,1],[53,16,.9],[77,19,1.2],[94,28,1.19],[74,32,.6]]) spray(x,y,s);
+    if (ctx.worldGardens) {
+      line('M34 28q5-5 9 1q2-6 7-5M71 20q5-3 8 2q4-5 9-3',ink,1.6);
+      for (const [x,y] of [[20,44],[33,52],[47,55],[64,55],[80,52],[96,42]]) spray(x,y,.82,x%2 ? rose : gold);
+    } else {
+      shape('M23 46Q11 24 41 15L50 15Q31 33 45 51Z','#55723f',null);
+      line('M52 55Q45 27 79 14M48 45L32 26M53 38L73 36M47 35L51 17',umber,5);
+      line('M50 54Q44 27 78 14M51 36L73 35M48 34L52 16','#f0b461',1.5);
+      for(const [x,y,s] of [[24,31,1],[39,18,1],[53,16,.9],[77,19,1.2],[94,28,1.19],[74,32,.6]]) spray(x,y,s);
+    }
     shape('M6 33C15 75 111 62 106 24C131 49 108 82 66 82H15Z',
       gradient(34,82,'#c47843','#763d43'),ink,2);
     line('M10 48Q25 70 75 59Q104 51 110 32M14 56Q46 76 89 60Q112 52 113 42M43 73Q88 79 112 51','#ffbd77',1);

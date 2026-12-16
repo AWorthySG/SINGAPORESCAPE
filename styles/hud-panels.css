@@ -959,7 +959,7 @@
     font-size: 13px;
   }
   /* The Journal's four sub-tabs and their key badges fit a narrow panel too. */
-  #game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn { font-size: 14px; gap: 2px; padding-inline: 4px; }
+  #game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn { gap: 2px; padding-inline: 4px; }
 }
 #game-root #sidepanel .eq-bestbar :is(.eq-best, .eq-improve, .eq-loadouts) {
   flex: 1 1 auto;

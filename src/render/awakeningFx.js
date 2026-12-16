@@ -560,8 +560,8 @@ function crest(b, e, dx, t, calm) {
   c.restore();
 }
 
-// Connect the projected endpoints. Power drives a single expanding streak
-// through the cast. Finesse peels away into two independent curved trails.
+// Connect the endpoints with the path's motion, from a single expanding
+// streak to two independent curved trails.
 function travel(b, dx, dy, path, t, ultimate) {
   const len = Math.hypot(dx, dy);
   if (t < .08 || t > .52 || len < 4 || path === 2) return;
@@ -658,7 +658,7 @@ export function drawAwakening(ctx, e, ox, oy, pj, trim, calm, caster) {
     ctx.globalAlpha *= clamp(p*6);
     const size = (e.ultimate ? 1.19 : 1)*(.73+.26*out(p*5));
     if (e.path === 0) {
-      // Power overshoots on contact, then settles into the class mark.
+      // Overshoot on contact, then settle into the class mark.
       const k = size + .19*sin(PI*clamp(p*3));
       ctx.scale(k,k);
       if (!trim) b.arc(0,-3,10+22*q, .15,PI-.3,3);

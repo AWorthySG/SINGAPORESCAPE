@@ -134,6 +134,7 @@
   <link rel="stylesheet" href="styles/away.css" />
   <link rel="stylesheet" href="styles/mobile-services.css" />
   <link rel="stylesheet" href="styles/phone-menus.css" />
+  <link rel="stylesheet" href="styles/agilityBonuses.css" />
   <link rel="stylesheet" href="styles/phone-app.css" />
   <link rel="stylesheet" href="styles/desk-performance.css" />
   <link rel="stylesheet" href="styles/desk-stats.css" />
@@ -177,7 +178,6 @@
     'src/game/game.js',
     'src/ui/returnWorld.js',
     'src/data/launchIsland.js',
-    'src/game/wildtrees.js',
     'src/ui/ui.js',
     'src/render/renderer.js',
     'src/ui/targetTouch.js',
@@ -229,6 +229,7 @@
     'src/game/resumetask.js',
     'src/game/fieldwork.js',
     'src/game/awakenings.js',
+    'src/game/awakeningSignatures.js',
     'src/game/foodCounters.js',
     'src/game/freeganism.js',
     'src/data/fieldMaterials.js',
@@ -254,6 +255,8 @@
     'src/data/fishspots.js',
     'src/data/fishingWaters.js',
     'src/data/woodcuttingGroves.js',
+    'src/game/wildtrees.js',
+    'src/game/streetTrees.js',
     'src/game/townDistricts.js',
     'src/game/heritageTowns.js',
     'src/game/monsterDensity.js',
@@ -401,11 +404,10 @@
     'src/game/tools.js',
     'src/game/gamefields.js',
     'src/game/volleys.js',
-    'src/data/townDistricts.js',
-    'src/data/townResidents.js',
     'src/game/christmas.js',
     'src/ui/awakeningui.js',
     'src/data/awakenings.js',
+    'src/ui/combatCues.js',
     'src/game/parade.js',
     'src/ui/bossfinderui.js',
     'src/ui/destinationui.js',
@@ -437,6 +439,7 @@
     'src/game/gearquality.js',
     'src/ui/inventorytypes.js',
     'src/game/skillguide.js',
+    'src/ui/agilityBonuses.js',
     'src/ui/skillguideui.js',
     'src/ui/fishingui.js',
     'src/data/aworthyEquipment.js',
@@ -525,6 +528,7 @@
     'src/render/gateshrine.js',
     'src/render/classAttackFx.js',
     'src/render/awakeningFx.js',
+    'src/render/roundFx.js',
     'src/render/combatClarity.js',
     'src/render/travelForecast.js',
     'src/data/districtVisuals.js',
@@ -622,6 +626,12 @@
     'src/data/wildlife.js',
     'src/data/terrain.js',
     'src/data/geography.js',
+    'src/data/townDistricts.js',
+    'src/data/townResidents.js',
+    'src/data/streetGardens.js',
+    'src/render/neighbourhoods.js',
+    'src/render/rail/entrances.js',
+    'src/render/rail/streetscape.js',
     'src/data/kampongWorkshops.js',
     'src/data/monsoonHunts.js',
     'src/data/paradeHunts.js',
@@ -651,6 +661,7 @@
     'src/data/regiontaglines.js',
     'src/data/bossTypes.js',
     'src/render/shopfronts.js',
+    'src/render/rail/roofMounts.js',
     'src/render/streetArt.js',
     'src/render/raster.js',
     'src/render/heroRig.js',
@@ -720,6 +731,7 @@
     'src/data/awakeningSky.js',
     'src/data/awakeningCity.js',
     'src/data/awakeningTown.js',
+    'src/data/roundLooks.js',
     'src/ui/islandlifeui.js',
     'src/ui/islandmusicui.js',
     'src/ui/islandprogressui.js',
@@ -746,7 +758,6 @@
     'src/game/cmdindex.js',
     'src/game/regioninfo.js',
     'src/ui/bossexchangeui.js',
-    'src/render/neighbourhoods.js',
     'src/render/placeFloors.js',
     'src/render/townerrand-art.js',
     'src/render/riftoutpost-art.js',
@@ -763,6 +774,7 @@
     'src/render/district-ground.js',
     'src/render/region-ground.js',
     'src/render/gate-ground.js',
+    'src/render/meadow-paint.js',
     'src/render/ground-sprites.js',
     'src/render/sprite-batch.js',
     'src/render/effectBatch.js',
@@ -772,6 +784,17 @@
     'src/audio/musicWild.js',
     'src/audio/musicRail.js',
     'src/data/compendium.js',
+    'src/render/cityViews.js',
+    'src/render/forestViews.js',
+    'src/render/coastViews.js',
+    'src/render/estateViews.js',
+    'src/render/housing.js',
+    'src/render/mrtViews.js',
+    'src/render/rail/plaza.js',
+    'src/render/rail/entriesNorthEastWest.js',
+    'src/render/rail/entriesCircle.js',
+    'src/render/rail/entriesThomson.js',
+    'src/render/rail/entriesFuture.js',
     'src/data/tradeRewards.js',
     'src/data/workshopGear.js',
     'src/data/monsoonLooks.js',
@@ -786,21 +809,14 @@
     'src/ui/paradeui.js',
     'src/render/rail/landmarks.js',
     'src/game/foryou.js',
-    'src/render/cityViews.js',
-    'src/render/forestViews.js',
-    'src/render/coastViews.js',
-    'src/render/estateViews.js',
-    'src/render/housing.js',
-    'src/render/mrtViews.js',
-    'src/render/rail/streetscape.js',
-    'src/render/rail/plaza.js',
     'src/render/groundCompression.js',
+    'src/render/estateAtlas.js',
+    'src/render/rail/trains.js',
     'src/render/rail/north.js',
     'src/render/rail/eastWest.js',
     'src/render/rail/central.js',
     'src/render/rail/thomson.js',
     'src/render/rail/future.js',
-    'src/render/rail/trains.js',
     'src/render/rail/illustration.js',
   ].forEach((href) => { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; preloads.appendChild(l); });
   document.head.appendChild(preloads); }
@@ -811,6 +827,7 @@
   <div id="game-root">
     <!-- World rendering -->
     <canvas id="game-canvas"></canvas>
+    <div id="combat-casts" aria-hidden="true"></div>
 
     <!-- Top-left action / hover text, RuneScape style -->
     <div id="hover-text"></div>
@@ -841,6 +858,7 @@
         <div id="boss-bar-race"><img width="17" height="17" alt="" hidden /><span class="bb-race-fallback" aria-hidden="true"></span><span class="bb-race-name"></span></div>
         <div id="boss-bar-info" hidden></div>
         <div id="class-playstyle-cue" role="status" hidden></div>
+        <div class="round-hint" hidden></div>
       </div>
       <div id="boss-bar-target" class="hidden" role="group" aria-labelledby="boss-bar-target-role">
         <div class="bb-target-portrait-stack">

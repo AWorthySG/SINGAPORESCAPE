@@ -71,7 +71,7 @@ function scene(paint) {
         for (const x of [-37,-15,7,29,42]) oval(x,78,3,1,'#69873d');
       }
     }
-    paint({ path, line, oval, at, gradient, shrub, ground });
+    paint({ path, line, oval, at, gradient, shrub, ground, worldGardens: ctx.worldGardens });
     ctx.restore();
   };
 }
@@ -116,9 +116,14 @@ const bandstand = scene(({ path, line, oval, gradient, shrub, ground }) => {
 });
 
 // The climb through the forest ends at the broad summit shelter and granite marker.
-const summit = scene(({ path, line, oval, gradient, shrub, ground }) => {
+const summit = scene(({ path, line, oval, gradient, shrub, ground, worldGardens }) => {
   ground();
   for (const x of [-39,34]) {
+    if (worldGardens) {
+      shrub(x,68,.91,true);
+      shrub(x*.72,60,.72);
+      continue;
+    }
     path([[x-10,68],[x-3,52],[x-4,30],[x+4,28],[x+2,57],[x+10,68]],'#986341',bark);
     line([[x-1,50],[x-12,29]],bark,4);
     shrub(x,42,1.45);
@@ -153,13 +158,18 @@ const summit = scene(({ path, line, oval, gradient, shrub, ground }) => {
 });
 
 // Upper Seletar's lookout has an open waist, a spiral stair and four flared fins.
-const lookout = scene(({path, line, oval, gradient, shrub, ground}) => {
+const lookout = scene(({path, line, oval, gradient, shrub, ground, worldGardens}) => {
   ground(true);
   oval(-8,75,43,7,'#9eb946',moss);
-  path([[28,75],[34,55],[24,43],[37,53],[42,43],[38,59],[42,75]],'#956241',bark);
-  shrub(42,54,1.14);
-  shrub(27,50,1.29);
-  shrub(38,40,1.05);
+  if (worldGardens) {
+    shrub(30,68,.99);
+    shrub(43,71,.77,true);
+  } else {
+    path([[28,75],[34,55],[24,43],[37,53],[42,43],[38,59],[42,75]],'#956241',bark);
+    shrub(42,54,1.14);
+    shrub(27,50,1.29);
+    shrub(38,40,1.05);
+  }
   shrub(-40,64,1.06);
   oval(-7,73,24,5,'#614b42',outline);
   path([[-21,74],[-14,49],[-22,24],[8,24],[0,49],[8,74]],'#464758');
@@ -230,9 +240,14 @@ const pagodas = scene(({ path, line, oval, gradient, shrub, ground, at }) => {
 });
 
 // Eagle Point's open woven shell turns up into a crest over the boardwalk.
-const eaglePoint = scene(({ path, line, oval, gradient, shrub, ground }) => {
+const eaglePoint = scene(({ path, line, oval, gradient, shrub, ground, worldGardens }) => {
   ground(true);
   for (const x of [-41,37]) {
+    if (worldGardens) {
+      oval(x,73,13,4,'#689345',moss);
+      shrub(x,71,.85,true);
+      continue;
+    }
     for (const dx of [-12,0,12]) line([[x,50],[x,62,x+dx,75]],bark,2.7);
     shrub(x,55,1.04);
   }
@@ -272,7 +287,7 @@ const eaglePoint = scene(({ path, line, oval, gradient, shrub, ground }) => {
 });
 
 // Sweeping split leaves, heavy bunches of bananas and painted farm boards.
-const farm = scene(({path, line, oval, gradient, shrub, ground, at}) => {
+const farm = scene(({path, line, oval, gradient, shrub, ground, at, worldGardens}) => {
   ground();
   shrub(-38,68,1.28);
   shrub(33,66,1.42);
@@ -302,8 +317,22 @@ const farm = scene(({path, line, oval, gradient, shrub, ground, at}) => {
     }
     oval(13,-16,2.8,3.4,'#ce4264',bark,1.2);
   }
-  at(27,68,.88,banana,true);
-  at(-21,74,1.06,banana);
+  if (worldGardens) {
+    // Rows of vegetables and two slatted produce crates by the farm sign.
+    for (const x of [-19,-2,16]) shrub(x,62,.91,true);
+    for (const [x,y] of [[-14,63],[-32,69]]) {
+      for (let i=-1; i<=1; i++) {
+        oval(x+i*6,y-2,3.8,4.2,i ? '#ffa524' : '#f0563c',bark,1);
+        line([[x+i*6-2,y-6],[x+i*6,y-5],[x+i*6+2,y-7]],moss,1.5);
+      }
+      path([[x-11,y],[x+10,y],[x+9,y+11],[x-10,y+11]],'#c57946',bark);
+      line([[x-9,y+2],[x+8,y+2]],'#ffc765',1.3);
+      line([[x-10,y+5],[x+9,y+5]],bark,1.2);
+    }
+  } else {
+    at(27,68,.88,banana,true);
+    at(-21,74,1.06,banana);
+  }
   for (const x of [12,38]) line([[x,80],[x,58]],bark,4.4);
   path([[4,54],[43,57],[43,72],[4,69]],'#237451',bark,2);
   line([[6,56],[41,59]],'#73b255',1);
@@ -318,14 +347,18 @@ const farm = scene(({path, line, oval, gradient, shrub, ground, at}) => {
 
 // A cutaway of Fort Canning's circular light well. The curving staircase
 // runs from the opening at the base up to a canopy of overhanging branches.
-const treeTunnel = scene(({path, line, oval, gradient, shrub, ground}) => {
+const treeTunnel = scene(({path, line, oval, gradient, shrub, ground, worldGardens}) => {
   ground();
   path([[-47,54],[-45,34],[-20,18,29,26,44,38],[46,70],[-41,72]],
     gradient(25,75,'#c09b6e','#56404a'));
   oval(-1,39,45,16,'#613f42',outline,2);
-  path([[8,37],[20,21],[15,12],[24,18],[39,9],[29,23],[43,36],[29,42],[20,29]],
-    '#8f5338',bark);
-  for (const [x,y,s] of [[-33,36,1.14],[-13,26,1.2],[4,24,1.08],[24,25,1.17],[40,37,.99]]) shrub(x,y,s);
+  if (worldGardens) {
+    for (const [x,y] of [[-33,36],[-13,29],[4,27],[24,30],[40,37]]) shrub(x,y,.68,true);
+  } else {
+    path([[8,37],[20,21],[15,12],[24,18],[39,9],[29,23],[43,36],[29,42],[20,29]],
+      '#8f5338',bark);
+    for (const [x,y,s] of [[-33,36,1.14],[-13,26,1.2],[4,24,1.08],[24,25,1.17],[40,37,.99]]) shrub(x,y,s);
+  }
   path([[-45,37],[-31,20,7,21,33,29],[46,32,46,46],[44,68],[34,73],
     [27,60],[27,42],[-1,26,-43,47]],gradient(24,55,'#d8bd85','#856359'));
   line([[-43,38],[-20,21,44,29,44,44]],'#f6d591',2.9);

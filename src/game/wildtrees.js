@@ -1,26 +1,14 @@
-// Trees across the whole Singapore map, not only in the woodcutting zones.
-// Run once by the Game, last thing in its constructor, so every site placed
-// at run time (the home plot, the apiaries and farms, the kite fields, the
-// benches and stalls) has already found its ground and nothing moves.
+// The original Singapore planting pass keeps its seeded order so old island
+// recordings and freshly surveyed maps agree. It promotes a first set of
+// woodland markers and grows new trees in open ground. Once all other sites
+// are in place, restoreWoodland resolves the remaining markers and palms in
+// both layouts without moving any object or opening or closing a path.
 //
-// 1. Woodland trees become real trees. When the north-up layout moved a
-//    woodcutting tree to safer ground (gatheringLayout.js), it left a
-//    'forest_tree' on the old tile wearing the same picture, so the woods kept
-//    their look. Those looked choppable but weren't. Each one with a dry tile
-//    beside it that you can walk to is now a real tree: its own kind when that
-//    suits the region's level, or one that does. What's left (in the
-//    Wilderness, the endgame regions, walled in by the woods, and some of
-//    the high woods where only magic trees fit) stays woodland scenery,
-//    drawn a shade darker (objects.js), with a line to say what it is.
+// New clumps of wild trees grow on grass and forest floor. Each kind suits
+// its region's level band. Each keeps a tile clear all round so the woods
+// stay walkable and never block a door, stall, station or ferry.
 //
-// 2. Wild trees on open ground. Natural clumps of ordinary trees on grass and
-//    forest floor everywhere a player walks: thick in the dark woods, thin on
-//    open fields, none on sand, paths, plazas, in town or round anything you
-//    use. Each kind suits its region's level band, so the low trees grow near
-//    the start. Each keeps a tile clear all round, so the woods stay walkable
-//    and never block a door, a stall, a person, a station or a ferry.
-//
-// Both are marked `wild`. Unlike the surveyed worksites (gatheringLayout.js)
+// These trees are marked `wild`. Unlike the surveyed worksites (gatheringLayout.js)
 // they may stand where monsters roam, as trees do in any wood: auto gather and
 // the "Best" picks only go to a node clear of danger (whatnext.js
 // safeToGather), so they pass these by while the monsters are a threat.
@@ -28,11 +16,11 @@
 // It is all seeded (WILD_SEED and fixed noise), so the map is the same on
 // every load, and no save refers to these trees: a player saved where one now
 // stands is stood beside it on load (`wasWalkable`, save.js).
-import { getObject } from '../data/objects.js';
+import { getObject, OBJECTS } from '../data/objects.js';
 import { TOWN_DISTRICTS } from '../data/townDistricts.js';
 import { HUNTER_SITES } from './landResourceSites.js';
 import { TOWN_RESIDENTS } from '../data/townResidents.js';
-import { gatheringFits, keepsLane } from '../data/gatheringLayout.js';
+import { gatheringFits, keepsLane, reachableFrom } from '../data/gatheringLayout.js';
 import { TERRAIN, mulberry32, fbm } from '../data/world.js';
 import { HOME_W, HOME_H } from './home.js';
 import { TRAINING_SITE_IDS } from './trainingSites.js';
@@ -42,26 +30,21 @@ export const WILD_SEED = 20261201;
 // The later gathering survey can recognise a natural clearing even on a
 // map built without wild trees. Keep the seeded rolls here in their order.
 export const wildTreeDensity = (x, y) => Math.max(0, (fbm(x / 11, y / 11, 91) - 0.42) / 0.3);
-// Tree-like scenery you can't use: the Interact button beside one, or a tap
-// on it, examines it instead (game.js examineObject).
-export const LOOK_ONLY = new Set(['palm', 'leaning_palm', 'forest_tree']);
 
-// The kinds that grow wild, by the region's level band (a zone's `lo`, as
-// gatheringFits reads it). The endgame regions (Temasek, the Peaks) grow only
-// endgame trees, which keep to their surveyed groves, so none are added there.
+// Seeded planting by the region's level band. No new growth in Temasek or
+// the Peaks. The final pass only works with trees already on the map.
 const BANDS = [
   { below: 40, kinds: [['tree', 6], ['oak', 3], ['gelam_tree', 1]] },
   { below: 60, kinds: [['angsana', 5], ['teak', 4], ['mahogany', 1]] },
   { below: 150, kinds: [['rain_tree', 4], ['mahogany', 4], ['yew_tree', 2]] },
-  // Only magic trees suit these regions: a wood of nothing else would lose
-  // its mix of trees, so only some of its old woodland turns (`share`).
+  // Only some of the old woodland in these regions becomes magic trees.
   { below: 290, kinds: [['magic_tree', 1]], share: 0.35 },
 ];
 export const MAX_WILD_LEVEL = 99;   // endgame trees (100+) only grow in their groves
 const START_PLAIN = 45;      // tiles (x plus y) from the spawn where only plain trees are planted
 // Regions you start in or pass through first: their open ground keeps to the plainest trees.
 const STARTER = new Set(['Bukit Timah', 'MacRitchie Reservoir', 'Sentosa Beach']);
-// Town squares and streets: no wild trees.
+// Keep seeded clumps outside towns.
 const TOWN_ZONES = new Set(['Kampong Glam', 'Chinatown', 'Transit Road, Nee Soon Camp']);
 
 /** The wild kind for a tile in `zone`, from a roll `r` in 0..1; null where none grows. */
@@ -233,15 +216,60 @@ function becomeTree(o, kind) {
   delete o.art;
 }
 
-/** The palm or old woodland drawn at screen point (sx, sy), or null. A tree
- *  stands on its tile and reaches up over the one behind, so both are tried. */
-export function lookOnlyAt(game, sx, sy) {
-  const world = game?.world, cam = game?.camera;
-  if (!world || !cam?.screenToTile || !Number.isFinite(sx) || !Number.isFinite(sy)) return null;
-  const t = cam.screenToTile(sx, sy, world.relief);
-  for (const y of [t.y, t.y + 1]) {
-    const o = world.inBounds(t.x, y) ? world.objectAt(t.x, y) : null;
-    if (o && LOOK_ONLY.has(o.objId) && !o.def.verb) return o;
+// All three source markers already block one square. Keep each instance,
+// including its timer registration and tile lookup, and change only its role.
+const PALMS = new Set(['palm', 'leaning_palm']);
+const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+
+// The street planting pass preserves walkability, so it and the woodland
+// conversion can share one final survey of the approaches to every tree.
+export function woodlandAccess(world) {
+  const { width: w, mapHeight: h, baseBlocked } = world;
+  const starts = [world.spawnPoint, world.respawnPoint, ...world.stations,
+    ...world.ferryLinks.flatMap(({ from, to }) => [from, to])].filter(Boolean);
+  const step = world.cliffEdges && ((i, j) => world.stepOk(i % w, Math.floor(i / w), j % w, Math.floor(j / w)));
+  const land = reachableFrom(w, h, starts, i => !baseBlocked[i], step);
+  return (x, y) => SIDES.some(([dx, dy]) => {
+    const a = x + dx, b = y + dy;
+    return a >= 0 && a < w && b >= 0 && b < h && land[b * w + a] && (!step || world.stepOk(a, b, x, y));
+  });
+}
+
+export function restoreWoodland(world, canChop = woodlandAccess(world)) {
+  const thicket = { ...getObject('bush'), blocking: true };
+  for (const o of world.objects) {
+    const source = o.objId;
+    const palm = PALMS.has(source);
+    const marker = o.def.type === 'scenery' && (palm || source === 'forest_tree' || o.art?.startsWith('tree-'));
+    // Check earlier wild growth too, now that the last buildings and sites
+    // are in. Authored gathering nodes and quest objects stay as placed.
+    if (!marker && !(o.wild && o.def.type === 'tree')) continue;
+    if (world.objectAt(o.x, o.y) !== o || !canChop(o.x, o.y)) {
+      // A solid thicket in the interior of a wood keeps the same collision
+      // boundaries without showing an unreachable axe target.
+      o.objId = 'bush';
+      o.def = thicket;
+      delete o.art;
+      delete o.wild;
+      continue;
+    }
+    if (!marker) continue;
+    o.woodland = source;
+    if (palm) {
+      // Retain the beach artwork and the palm's name. These yield ordinary
+      // logs and use the standard level-one tree's stump and regrowth.
+      const { name, examine } = o.def;
+      becomeTree(o, 'tree');
+      o.def = { ...o.def, name, label: name, emoji: '🌴', examine };
+      o.art = `obj-${source}`;
+    } else {
+      // Match the original species where possible. Do not duplicate the
+      // rare trees moved into surveyed groves or put them by the start.
+      const kind = o.art?.startsWith('tree-') && o.art.slice(5);
+      const def = OBJECTS[kind];
+      const nearStart = Math.abs(o.x - world.spawnPoint.x) + Math.abs(o.y - world.spawnPoint.y) < 30;
+      becomeTree(o, def?.type === 'tree' && def.level <= (nearStart ? 25 : MAX_WILD_LEVEL) ? kind : 'tree');
+    }
   }
-  return null;
+  world._objRev = (world._objRev || 0) + 1;
 }

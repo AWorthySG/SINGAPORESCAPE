@@ -25,9 +25,10 @@ import { GroundTouch } from './groundtouch.js';
 import { foliageKind } from './foliage.js';
 import { resourceLook } from './resourceLooks.js';
 import { bendReflection, shoreReflections, waterBelow, WaterDepth } from './waterdepth.js';
-import { districtFade, hasTransitDivider, isTransitRoad, TRANSIT_DISTRICT as TRANSIT, TRANSIT_DIVIDER } from './district-ground.js';
+import { districtFade, hasTransitDivider, isLaidPath, isTransitRoad, TRANSIT_DISTRICT as TRANSIT, TRANSIT_DIVIDER } from './district-ground.js';
 import { regionalGroundColour, regionalGroundProfile, regionalShoreStyle } from './region-ground.js';
 import { paintGateGround } from './gate-ground.js';
+import { MEADOW_PX, meadowPaint, meadowStrength } from './meadow-paint.js';
 
 /** A stable 0..1 hash of a tile (and an optional salt). */
 export function tileHash(x, y, s = 0) {
@@ -188,6 +189,7 @@ const BEACHES = {
 };
 const SILT = ['silt', '#514436', '#bdad89'];
 const ASPHALT = ['asphalt', '#253543', '#a6c5d3'];
+const STREET = { kind: 'street', ink: '#8b553d', light: '#ffe9b6', strength: 1 };
 const RESERVOIR_SHORE = ['silt', '#687457', '#c7c4a1'];
 const GRAVEL = ['shingle', '#655947', '#cdc7af'];
 const SCREE = ['shingle', '#647984', '#d2dde3'];
@@ -222,11 +224,12 @@ const PATH_MATERIALS = {
 export function districtGroundPlan(world, t, x, y) {
   if (t === T.WATER || t === T.WOOD) return null;
   const region = world.zoneAt?.(x, y);
-  if (!region) return null;
+  if (!region) return t === T.PATH ? STREET : null;
   const zone = region.name, earth = t === T.GRASS || t === T.DARKGRASS;
   const profile = regionalGroundProfile(world, region, x, y);
   let material;
   if (isTransitRoad(region, t, y)) material = ASPHALT;
+  else if (t === T.PATH && isLaidPath(region, profile)) return STREET;
   else if (t === T.STONE) material = PAVING[zone] || (profile?.paving === 'natural' ? SCREE : profile?.paving === 'ruin' ? STONE_FRAGMENTS : null);
   else if (t === T.SAND) {
     material = BEACHES[zone] || SAND_MATERIALS[profile?.sand];
@@ -251,7 +254,7 @@ export function districtGroundPlan(world, t, x, y) {
 
 function paintSlabs(g, y, sx, sy, p) {
   g.fillStyle = p.ink;
-  g.globalAlpha = 0.27 * p.strength;
+  g.globalAlpha = 0.35 * p.strength;
   // Offset successive courses like laid brick. World coordinates keep a
   // course lined up when it crosses a chunk or tile boundary.
   for (let row = 0; row < TILE; row += p.down) {
@@ -261,12 +264,43 @@ function paintSlabs(g, y, sx, sy, p) {
     for (let col = offset; col < TILE; col += p.across) g.fillRect(sx + col, sy + row + .75, .8, p.down - 1);
   }
   g.fillStyle = p.light;
-  g.globalAlpha = 0.31 * p.strength;
+  g.globalAlpha = 0.44 * p.strength;
   for (let row = 1; row < TILE; row += p.down) g.fillRect(sx, sy + row, TILE, 0.85);
+}
+
+// Keep the painted ground visible through the worn faces of these larger
+// sandstone flags. This is done during the terrain chunk bake.
+function paintStreet(g, x, y, sx, sy, p) {
+  const wear = tileHash(x, y, 832);
+  g.fillStyle = wear < .5 ? p.ink : p.light;
+  g.globalAlpha = Math.abs(wear - .5) * .31;
+  g.fillRect(sx, sy, TILE, TILE);
+  g.fillStyle = p.ink;
+  g.globalAlpha = .5;
+  g.fillRect(sx, sy, TILE, 1);
+  g.fillRect(sx, sy + 1, 1, TILE - 1);
+  g.globalAlpha = .18;
+  g.fillRect(sx + 1, sy + TILE - 2, TILE - 1, 2);
+  g.fillStyle = p.light;
+  g.globalAlpha = .73;
+  g.fillRect(sx + 1, sy + 1, TILE - 2, 1);
+  g.fillRect(sx + 1, sy + 2, 1, TILE - 5);
+  if (tileHash(x, y, 833) < .36) {
+    g.fillStyle = p.ink;
+    g.globalAlpha = .34;
+    g.fillRect(sx + 4 + 21 * wear, sy + 1, 2.5, 1.75);
+  }
 }
 
 const TRANSIT_DIVIDER_INK = `#${TRANSIT_DIVIDER.ink.toString(16)}`;
 function paintAsphalt(g, world, x, y, sx, sy, p, low) {
+  if (!low) {
+    g.globalAlpha = .36 * p.strength;
+    for (let k = 0; k < 4; k++) {
+      g.fillStyle = k === 0 ? p.light : p.ink;
+      g.fillRect(sx + 2 + 25 * tileHash(x, y, 834 + k), sy + 4 + 22 * tileHash(x, y, 840 + k), 1.5, 1);
+    }
+  }
   if (hasTransitDivider(world, x, y)) {
     const { dx, dy, width, height, opacity } = TRANSIT_DIVIDER;
     g.fillStyle = TRANSIT_DIVIDER_INK;
@@ -350,9 +384,21 @@ function paintNaturalGround(g, x, y, sx, sy, p, low, turn) {
 
 function paintDistrictGround(g, world, x, y, sx, sy, low) {
   const ground = world.terrainAt(x, y);
+  // The Canvas fallback already has a fine 128px grass weave. Break up
+  // that repeat with the larger glazes before baking kerbs and flower art.
+  if (!low && (ground === T.GRASS || ground === T.DARKGRASS)) {
+    const sheet = meadowPaint();
+    if (sheet) {
+      const theme = regionalGroundProfile(world, world.zoneAt?.(x, y), x, y)?.grass;
+      g.globalAlpha = .68 * meadowStrength(theme, ground === T.DARKGRASS);
+      g.drawImage(sheet, x * TILE % MEADOW_PX, y * TILE % MEADOW_PX, TILE, TILE, sx, sy, TILE, TILE);
+      g.globalAlpha = 1;
+    }
+  }
   const p = districtGroundPlan(world, ground, x, y);
   if (!p) return;
   if (p.kind === 'slabs') paintSlabs(g, y, sx, sy, p);
+  else if (p.kind === 'street') paintStreet(g, x, y, sx, sy, p);
   else if (p.kind === 'asphalt') paintAsphalt(g, world, x, y, sx, sy, p, low);
   else {
     const turn = ground === T.SAND && (p.kind === 'ripple' || p.kind === 'silt')

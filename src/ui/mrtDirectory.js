@@ -1,5 +1,6 @@
 import { formatNumber } from '../core/utils.js';
-import { MRT_FARE, MRT_LINES, MRT_STATION_SIGNS } from '../data/transport.js';
+import { MRT_FARE, MRT_LINES, MRT_STATION_ART, MRT_STATION_SIGNS } from '../data/transport.js';
+import { ENTRANCES } from '../render/rail/entrances.js';
 import { MRT_ROUTES } from '../data/mrtNetwork.js';
 import { playIconHTML } from '../render/icons.js';
 import { SHOPFRONTS } from '../render/shopfronts.js';
@@ -81,12 +82,14 @@ function stationRow(game, st, current, legacy, ride, warning, shopping) {
   const link = sign?.service || 'Link';
   const sub = legacy && sign?.name !== st.name ? sign?.name : st.blurb;
   const market = st.supermarket;
+  const entrance = !shopping && ENTRANCES[st.id];
+  const image = entrance ? `<img class="mrt-entrance" width="72" height="47" loading="lazy" decoding="async" alt="" title="${esc(entrance[6])}" src="assets/world/${esc(MRT_STATION_ART[st.id])}.webp">` : '';
   const caution = !current && warning?.(st);
   const row = document.createElement(current ? 'div' : 'button');
   row.className = 'dialogue-option mrt-row' + (current ? ' current' : '');
   row.dataset.mrtStation = st.id;
   row.innerHTML = (badges || `<span class="mrt-service">${esc(link)}</span>`)
-    + `<span class="mrt-destination"><b>${esc(st.name)}</b>`
+    + `<span class="mrt-destination">${image}<b>${esc(st.name)}</b>`
     + (game.stationsFound.has(st.id) && !current ? ' <span class="mrt-visited" role="img" aria-label="Visited" title="Visited">✓</span>' : '')
     + (st.preview ? ` <span class="mrt-preview">${st.workingName ? 'Future stop · Working name' : 'Future stop'}</span>` : '')
     + (sub && !shopping ? `<small title="${esc(sub)}">${esc(sub)}</small>` : '')

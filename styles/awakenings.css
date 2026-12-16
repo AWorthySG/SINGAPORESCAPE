@@ -150,3 +150,69 @@
   #game-root .aw-card { grid-template-columns: minmax(0,1fr); grid-template-rows: auto 1fr auto; }
   #game-root .aw-card :is(.aw-copy,.aw-pick,.aw-record) { grid-column: 1; grid-row: auto; }
 }
+
+#game-root .aw-signature {
+  display: grid;
+  gap: 3px;
+  margin: 8px 0;
+  padding: 7px 8px;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 9px 9px 0;
+  background: #163d4710;
+}
+#game-root #combat-casts {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: clamp(126px, 24%, 260px);
+  width: min(640px, 78%);
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: none;
+}
+#game-root .cast-flare, #game-root .round-hint:not([hidden]) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid var(--cast, #a9dfcf);
+  color: #fff8df;
+  font: 850 var(--fs-sm, 14px)/1.2 var(--font);
+  background: #10283bf2;
+  padding: 3px 9px 3px 5px;
+  border-radius: 12px;
+  width: fit-content;
+  max-width: 100%;
+  box-shadow: 0 2px 5px #15244166;
+}
+#game-root .cast-flare { box-shadow: inset 3px 0 var(--cast), 0 1px 4px #13233680; padding-left: 8px; }
+#game-root .cast-ultimate { font-size: var(--fs-md); background: #462549; color: var(--glint); }
+#game-root .cast-flare kbd { font: 850 12px/1 var(--font); color: var(--glint); }
+#game-root .cast-animated { animation: 1.12s cast-reveal ease-out both; }
+#game-root .cast-ultimate.cast-animated { animation-duration: 1.52s; }
+@keyframes cast-reveal {
+  0% { transform: translateY(8px) scale(.83); opacity: .55; }
+  12% { transform: translateY(-1px) scale(1.055); opacity: 1; }
+  21%, 78% { transform: none; opacity: 1; }
+  100% { transform: translateY(-6px); opacity: 0; }
+}
+#game-root .round-hint canvas { width: 24px; height: 24px; flex: none; }
+#game-root #boss-bar .round-hint:not([hidden]) {
+  display: inline-flex;
+  margin: 3px 0 0;
+  padding: 0 6px 0 2px;
+  background: #102e39;
+  border-color: #c9e8ce55;
+  font-size: max(11px, var(--fs-xs));
+  vertical-align: middle;
+}
+#game-root #boss-bar .round-hint canvas { width: 19px; height: 19px; }
+@media (max-height: 520px), (max-width: 600px) {
+  #game-root #combat-casts { bottom: min(28%, 150px); width: 90%; }
+  #game-root .cast-flare { padding-block: 2px; font-size: 12px; }
+  #game-root .cast-flare kbd { display: none; }
+  #game-root .cast-flare :is(img,svg):not(.technique-mark) { width: 22px; height: 22px; }
+}

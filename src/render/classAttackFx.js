@@ -194,8 +194,7 @@ function oval(ctx, x, y, w, h, start, end) {
   ctx.ellipse(x, y, w, h, 0, start, end);
 }
 
-// Cast accents originate at the outside of the player's hand. The full mark
-// belongs to the impact, especially when the foe is just one tile away.
+// The launch accent stays at the hand, clear of the shoulder emblem.
 function launch(ctx, motion, angle, side, p, size, color, bright, detail) {
   ctx.rotate(angle);
   const s = Math.min(1.2, .78 + size * .2);
@@ -291,14 +290,152 @@ function impactPose(ctx, motion, id, angle, side, p, lift, detail) {
 
 // Put buffs around the shoulders, leaving both the character's face and
 // the hit in front of them readable, even with utility and heal together.
-function supportPose(ctx, key, motion, id, p, lift) {
-  const left = key === 'X' || key === 'V' || key === 'B';
-  const row = key === 'X' || key === 'C' ? -16 : key === 'Z' || key === 'B' ? -36 : 4;
-  ctx.translate(left ? -30 : 30, row - (motion === 'guard' ? 2 : 7) * p);
+function supportPose(ctx, motion, id, p, lift) {
   if (motion === 'guard') ctx.scale(.92 + .13 * lift, 1);
   else if (motion === 'spin') ctx.rotate(p * .87);
   else if (motion === 'focus') ctx.scale(1.19 - p * .26, 1.19 - p * .26);
   else if (id === 'mend' || id === 'heart') ctx.scale(1 + lift * .18, 1 + lift * .18);
+}
+
+// One outlined path per mark, even for a full barrage. The outer motion
+// belongs to the skill, while the object inside keeps its own swing or spin.
+// Draw in local space so the same figure reads at both ends of the attack.
+function drawFlourish(ctx, kind, angle, side, p, lift, bright, ultimate) {
+  ctx.save();
+  ctx.beginPath();
+  let light = ultimate ? '#ffe38e' : bright;
+  const r = 21 + 7 * p;
+  switch (kind) {
+    case 'spark': {
+      // Short, pointed sparks shoot away from the contact line.
+      ctx.rotate(angle);
+      for (let i = 0; i < 4; i++) {
+        ctx.moveTo(16 + 7 * p, 10);
+        ctx.lineTo(r + 7, 17);
+        ctx.lineTo(20 + 6 * p, 9);
+        ctx.rotate(Math.PI / 2);
+      }
+      break;
+    }
+    case 'double':
+    case 'fan':
+    case 'barrage': {
+      ctx.rotate(angle);
+      const n = kind === 'barrage' ? 8 : kind === 'fan' ? 3 : 2;
+      for (let i = 0; i < n; i++) {
+        // A staggered pair, a spreading fan, or eight raking tracers.
+        const j = i - (n - 1) / 2;
+        const y = j * (n === 8 ? 6 : n === 3 ? 15 : 23);
+        const lead = -23 + p * 17 - (i % 3) * 4;
+        ctx.moveTo(lead - 12, y);
+        ctx.lineTo(lead, n === 3 ? y * (1 + p * .5) : y);
+        if (n === 2) diamond(ctx, lead + 4, y, 2);
+      }
+      break;
+    }
+    case 'stars':
+    case 'blades': {
+      // Orbit the shuriken without drawing more projectiles over the volley.
+      ctx.rotate(side * p * (kind === 'stars' ? -2 : 3));
+      const n = kind === 'stars' ? 2 : 7;
+      for (let i = 0; i < n; i++) {
+        ctx.moveTo(r - 3, -7); ctx.lineTo(r + 4, 0); ctx.lineTo(r, 7);
+        ctx.lineTo(r, 1); ctx.closePath();
+        ctx.rotate(TAU / n);
+      }
+      break;
+    }
+    case 'echo':
+    case 'vortex':
+    case 'flurry': {
+      const turns = kind === 'echo' ? 2 : kind === 'vortex' ? 3 : 5;
+      const radius = kind === 'vortex' ? 31 - p * 10 : r;
+      ctx.rotate(angle + side * p * (kind === 'vortex' ? -3.8 : turns * .72));
+      for (let i = 0; i < turns; i++) {
+        oval(ctx, 0, 0, radius, radius, -.4, 4.4 / turns - .4);
+        ctx.lineTo(radius - 4, 0);
+        ctx.rotate(TAU / turns);
+      }
+      break;
+    }
+    case 'draw':
+    case 'pincer': {
+      // Focused Draw pulls out. The close-range utility snaps shut.
+      ctx.rotate(angle);
+      const d = kind === 'draw' ? r : 32 - 13 * p;
+      for (let i = 0; i < 2; i++) {
+        ctx.moveTo(d + 6, -11); ctx.lineTo(d - 2, 0); ctx.lineTo(d + 6, 11);
+        ctx.rotate(Math.PI);
+      }
+      break;
+    }
+    case 'lock':
+    case 'sigil': {
+      const sigil = kind === 'sigil';
+      light = sigil ? '#ffe2fa' : bright;
+      const d = sigil ? r - 6 : 24 - p * 7;
+      if (sigil) ctx.rotate(side * (p - .5) * 1.57 + Math.PI / 4);
+      for (let i = 0; i < 4; i++) {
+        ctx.moveTo(d, d - 10); ctx.lineTo(d, d); ctx.lineTo(d - 10, d);
+        if (sigil) diamond(ctx, d + 2, 0, 2);
+        ctx.rotate(Math.PI / 2);
+      }
+      break;
+    }
+    case 'bastion':
+    case 'crest': {
+      light = kind === 'crest' ? '#ffdf7e' : '#bbf6ff';
+      const top = -6 - 16 * p;
+      for (let i = -1; i <= 1; i += 2) {
+        ctx.moveTo(i * 12, top + 6); ctx.lineTo(i * 23, top);
+        ctx.lineTo(i * 23, 10); ctx.lineTo(i * 13, 20); ctx.lineTo(i * 4, 24);
+        if (kind === 'crest') diamond(ctx, i * 12, top - 4, 3);
+      }
+      break;
+    }
+    case 'bloom':
+    case 'renew': {
+      light = '#afffe2';
+      for (let i = -1; i <= 1; i += 2) {
+        const y = i * 6 + 10 - 27 * p;
+        const x = i * (22 + lift * 4);
+        if (kind === 'renew') {
+          ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y);
+          ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4);
+        } else {
+          ctx.moveTo(i * 9, 16); ctx.lineTo(x, 7); ctx.lineTo(x, -8 - p * 9);
+          ctx.lineTo(i * 17, 4); ctx.closePath();
+        }
+      }
+      break;
+    }
+    case 'rain':
+      for (let i = -2; i <= 2; i++) {
+        const x = i * 11, y = -28 + 23 * p - (i % 2) * 6;
+        ctx.moveTo(x - 4, y - 10); ctx.lineTo(x, y); ctx.lineTo(x + 1, y - 5);
+      }
+      break;
+    case 'ripple':
+      oval(ctx, 0, 0, r, r * .63, .2, Math.PI - .2);
+      oval(ctx, 0, 0, r + 7, r * .8, Math.PI + .2, TAU - .2);
+      break;
+    case 'nova':
+      ctx.rotate(side * (p - .5) * .52);
+      for (let i = 0; i < 8; i++) {
+        ctx.moveTo(r - 3, -2);
+        ctx.lineTo(r + (i % 2 ? 3 : 9), 0);
+        ctx.lineTo(r - 3, 2);
+        ctx.rotate(Math.PI / 4);
+      }
+      break;
+  }
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 4.3;
+  ctx.stroke();
+  ctx.strokeStyle = light;
+  ctx.lineWidth = 2.15;
+  ctx.stroke();
+  ctx.restore();
 }
 
 function accents(ctx, motion, p, ultimate, bright) {
@@ -336,48 +473,68 @@ export function drawClassAttack(ctx, effect, x, y, age, trim = false, calm = fal
   const angle = Number.isFinite(effect.angle) ? effect.angle : 0;
   const side = Math.cos(angle) < 0 ? -1 : 1;
   const color = effect.color || '#9ecde8', bright = effect.bright || '#fff3dc';
+  const flourish = effect.flourish;
   // Reduced motion holds a readable contact pose for the entire fade.
   const detail = !trim && !calm;
-  const p = calm ? .54 : 1 - (1 - t) * (1 - t);
+  // A quick jab snaps into place. Techniques turn through their seal,
+  // while a finisher keeps expanding through the second half of its life.
+  const p = calm ? .54 : flourish === 'sigil' ? t * t * (3 - 2 * t)
+    : ultimate ? t * (1.45 - .45 * t) : 1 - (1 - t) * (1 - t);
   const lift = calm ? 0 : 4 * p * (1 - p);
-  const fade = 1 - Math.max(0, (t - .28) / .72);
+  const hold = flourish ? .48 : .28;
+  const fade = 1 - Math.max(0, (t - hold) / (1 - hold));
   ctx.save();
-  ctx.globalAlpha *= fade * (cast ? .82 : .96);
+  ctx.globalAlpha *= fade * (cast && !flourish ? .82 : .98);
   ctx.lineJoin = ctx.lineCap = 'round';
   ctx.translate(x, y + (support ? 0 : 6));
   if (cast) {
-    launch(ctx, motion, angle, side, p, size, color, bright, detail);
-    ctx.restore();
-    return;
+    // A shuriken volley already starts from the hand. Keep the weapon and
+    // the space in front of the player clear for that travelling animation.
+    if (!flourish || (detail && effect.weaponType !== 'shuriken')) {
+      ctx.save();
+      launch(ctx, motion, angle, side, p, size, color, bright, detail);
+      ctx.restore();
+    }
+    if (!flourish) { ctx.restore(); return; }
   }
-  const wide = !support && (effect.area || ultimate);
-  if (wide || (detail && (motion === 'slam' || motion === 'fall' || (support && motion === 'guard')))) {
+  const wide = !support && !cast && (effect.area || ultimate);
+  if (wide || (!cast && detail && (motion === 'slam' || motion === 'fall' || (support && motion === 'guard')))) {
     groundArc(ctx, p, size, ultimate ? bright : color, wide);
   }
-  if (support) supportPose(ctx, key, motion, id, p, lift);
-  else impactPose(ctx, motion, id, angle, side, p, lift, detail);
+  if (cast) {
+    ctx.translate(-side * (30 + lift * 3), -15 - 7 * p);
+  } else if (support) {
+    const left = key === 'X' || key === 'V' || key === 'B';
+    const row = key === 'X' || key === 'C' ? -17 : key === 'Z' || key === 'B' ? -47 : 12;
+    ctx.translate(left ? -36 : 36, row - (motion === 'guard' ? 2 : 7) * p);
+  }
 
-  // Cap support icons independently of ultimate size. Draw the same core
-  // silhouette on Low and omit fine ornamental strokes in busy fights.
-  const scale = support ? Math.min(.55, .46 * size) : (.62 + lift * .07) * size;
+  // Cap shoulder emblems independently of ultimate size and area damage.
+  // Keep both the class motif and the skill silhouette in crowded fights.
+  const shoulder = support || cast;
+  const scale = shoulder ? Math.min(.79, (support ? .67 : .61) * size) + lift * .055
+    : ((flourish ? .84 : .62) + lift * .07) * size;
   ctx.scale(scale, scale);
+  if (flourish) drawFlourish(ctx, flourish, angle, side, p, lift, bright, ultimate);
+  if (shoulder) supportPose(ctx, motion, id, p, lift);
+  else impactPose(ctx, motion, id, angle, side, p, lift, detail);
   const mark = vector(id, false);
   if (!mark) {
     ctx.beginPath();
     diamond(ctx, 0, 0, 13);
   }
   ctx.strokeStyle = INK;
-  ctx.lineWidth = support ? 6.1 : ultimate ? 5.4 : 5;
+  ctx.lineWidth = shoulder ? 6.6 : ultimate ? 5.4 : 5;
   if (mark) ctx.stroke(mark); else ctx.stroke();
   ctx.strokeStyle = color;
-  ctx.lineWidth = support ? 3.4 : ultimate ? 3.1 : 2.8;
+  ctx.lineWidth = shoulder ? 3.8 : ultimate ? 3.1 : 2.8;
   if (mark) ctx.stroke(mark); else ctx.stroke();
-  const highlights = !trim && vector(id, true);
+  const highlights = (!trim || shoulder) && vector(id, true);
   if (highlights) {
     ctx.strokeStyle = bright;
-    ctx.lineWidth = support ? 2.4 : 1.9;
+    ctx.lineWidth = shoulder ? 2.4 : 1.9;
     ctx.stroke(highlights);
   }
-  if (detail && !support) accents(ctx, motion, p, ultimate, bright);
+  if (detail && !shoulder && !flourish) accents(ctx, motion, p, ultimate, bright);
   ctx.restore();
 }

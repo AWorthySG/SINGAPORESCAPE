@@ -1,0 +1,58 @@
+/* A full-width row below the XP track. Compact phone cards hide the skill
+   tags, so current bonuses have their own row in both layouts. */
+#game-root #skills-grid .agility-bonuses {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 4px;
+  padding: 5px;
+  border: 1px solid var(--sv-line);
+  border-radius: 11px;
+  background: var(--sv-cream-hi);
+  color: var(--sv-petrol);
+  font: 750 clamp(12px, var(--fs-xs), 16px) / 1.3 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game-root #skills-grid .agility-speed {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 6px 9px;
+  background: var(--sv-mint-soft);
+  border-radius: 7px;
+  text-wrap: balance;
+}
+#game-root #skills-grid .agility-speed b {
+  color: var(--sv-mint-ink);
+  font: 900 clamp(16px, var(--fs-lg), 21px) / 1.15 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+#game-root #skills-grid :is(.agility-course, .agility-dance) {
+  grid-column: 1 / -1;
+  padding: 1px 8px;
+}
+#game-root #skills-grid .agility-course {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+#game-root #skills-grid .agility-dance {
+  border-top: 1px solid var(--sv-line);
+  padding-block: 6px 2px;
+  color: var(--sv-ink);
+  line-height: 1.45;
+}
+@container svview (max-width: 300px) {
+  #game-root #skills-grid .agility-speed {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 6px;
+  }
+}

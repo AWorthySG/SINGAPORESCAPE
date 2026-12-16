@@ -1,6 +1,7 @@
 import { TILE } from '../config.js';
 import { MAX_LEVEL, RELIEF_STEP } from '../game/relief.js';
 import { GROUND_CHUNK, ISLAND_OCEAN_RGB, buildGroundChunk } from './island-mesh.js';
+import { MEADOW_PX, meadowPaint } from './meadow-paint.js';
 import { GroundSpriteBatch } from './ground-sprites.js';
 import { SpriteBatch } from './sprite-batch.js';
 import { EffectBatch, GroundTimer } from './effectBatch.js';
@@ -11,6 +12,7 @@ const CHUNK_CACHE_CAP = 48;
 const WARM_CHUNK_CAP = 24;
 const WARM_CHUNK_RADIUS = 4;
 const FLOATS_PER_VERTEX = 6;
+const VERTEX_BYTES = 16;
 // One opaque RGBA copy at most. Don't allocate for short stops or large
 // displays, and leave the compact texture budget entirely to sprite atlases.
 const GATHER_STILL_FRAMES = 16;
@@ -41,11 +43,13 @@ export function arrivalGroundOrigin(world, tile, pj, out) {
 // tiles win at the same projected row, even when a cliff lifts them over the
 // ground behind them. Use actual z for depth and lifted z for the picture.
 const terrainVertex = `
-  attribute vec3 aPosition, aColour;
+  attribute vec3 aPosition;
+  attribute vec4 aColour;
   uniform vec2 uWorldCentre, uScreenCentre, uToClip;
   uniform vec2 uPerspective;
   uniform float uDepthRange;
-  varying mediump vec3 vColour;
+  varying mediump vec4 vColour;
+  varying mediump vec2 vPaint;
   void main() {
     vec2 world = aPosition.xy - uWorldCentre;
     float v = world.y - aPosition.z;
@@ -53,13 +57,29 @@ const terrainVertex = `
     vec2 screen = uScreenCentre * q + vec2(world.x, uPerspective.y * v);
     gl_Position = vec4(screen * uToClip + vec2(-q, q), -world.y * q / uDepthRange, q);
     vColour = aColour;
+    // Subtract a whole repeat near the camera before interpolation. Keep
+    // UVs small on mediump GPUs even at the far edge of the map.
+    vPaint = aPosition.xy / ${MEADOW_PX}.0 - floor(uWorldCentre / ${MEADOW_PX}.0);
   }
 `;
 
 const terrainFragment = `
   precision mediump float;
-  varying mediump vec3 vColour;
-  void main() { gl_FragColor = vec4(vColour, 1.0); }
+  varying mediump vec4 vColour;
+  void main() { gl_FragColor = vec4(vColour.rgb, 1.0); }
+`;
+
+const meadowFragment = `
+  precision mediump float;
+  varying mediump vec4 vColour;
+  varying mediump vec2 vPaint;
+  uniform sampler2D uMeadow;
+  void main() {
+    // The sheet is premultiplied like the other Canvas uploads. This
+    // keeps all of the scene's lighting and fog in the normal passes.
+    vec4 brush = texture2D(uMeadow, vPaint) * vColour.a;
+    gl_FragColor = vec4(vColour.rgb * (1.0 - brush.a) + brush.rgb, 1.0);
+  }
 `;
 
 const overlayVertex = `
@@ -115,6 +135,58 @@ function program(gl, vertex, fragment, attributes, uniforms) {
   for (const name of attributes) info[name] = gl.getAttribLocation(value, `a${name}`);
   for (const name of uniforms) info[name] = gl.getUniformLocation(value, `u${name}`);
   return info;
+}
+
+const GROUND_ATTRIBUTES = ['Position', 'Colour'];
+const GROUND_UNIFORMS = ['WorldCentre', 'ScreenCentre', 'ToClip', 'Perspective', 'DepthRange'];
+
+// One optional material per context. The compact path keeps its original
+// sampler-free shader. An allocation failure leaves that path available.
+function openMeadow(gl) {
+  const sheet = meadowPaint();
+  if (!sheet) return null;
+  const info = program(gl, terrainVertex, meadowFragment, GROUND_ATTRIBUTES, [...GROUND_UNIFORMS, 'Meadow']);
+  if (!info) return null;
+  const texture = gl.createTexture();
+  try {
+    if (!texture) throw new Error('No meadow texture');
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    if (gl.getError() !== gl.NO_ERROR) throw new Error('Meadow upload failed');
+    info.texture = texture;
+    return info;
+  } catch {
+    if (texture) gl.deleteTexture(texture);
+    gl.deleteProgram(info.program);
+    return null;
+  }
+}
+
+// The mesh builder emits six floats per vertex. Pack its RGB and grass
+// coverage into four normalised bytes for the cached GPU buffer, retaining
+// full position precision and saving eight bytes per vertex.
+export function packGroundBuffer(mesh, grassQuads) {
+  const n = mesh.length / FLOATS_PER_VERTEX;
+  const bytes = new Uint8ClampedArray(n * VERTEX_BYTES), positions = new Float32Array(bytes.buffer);
+  for (let i = 0, src = 0, pos = 0, ink = 12; i < n; i++, src += FLOATS_PER_VERTEX, pos += 4, ink += VERTEX_BYTES) {
+    positions[pos] = mesh[src];
+    positions[pos + 1] = mesh[src + 1];
+    positions[pos + 2] = mesh[src + 2];
+    bytes[ink] = Math.round(mesh[src + 3] * 255);
+    bytes[ink + 1] = Math.round(mesh[src + 4] * 255);
+    bytes[ink + 2] = Math.round(mesh[src + 5] * 255);
+  }
+  for (let i = 0; i < grassQuads.length; i += 2) {
+    const start = grassQuads[i], strength = Math.round(grassQuads[i + 1] * 255);
+    for (let j = start; j < start + 6; j++) bytes[j * VERTEX_BYTES + 15] = strength;
+  }
+  return bytes;
 }
 
 export class IslandGround {
@@ -173,7 +245,7 @@ export class IslandGround {
       // sprite groups without another context or another full-size surface.
       const gl = this.canvas.getContext('webgl', { alpha: true, antialias: false, depth: true });
       if (!gl || gl.isContextLost()) return;
-      const ground = program(gl, terrainVertex, terrainFragment, ['Position', 'Colour'], ['WorldCentre', 'ScreenCentre', 'ToClip', 'Perspective', 'DepthRange']);
+      const ground = program(gl, terrainVertex, terrainFragment, GROUND_ATTRIBUTES, GROUND_UNIFORMS);
       const overlay = program(gl, overlayVertex, overlayFragment, ['Corner'], ['ScreenCentre', 'FlatCentre', 'Perspective', 'ToUV', 'ToScreen', 'Height', 'Decals']);
       if (!ground || !overlay) {
         if (ground) gl.deleteProgram(ground.program);
@@ -202,6 +274,7 @@ export class IslandGround {
       // beyond the loaded map without building or caching extra chunks.
       gl.clearColor(...ISLAND_OCEAN_RGB, 1);
       this.ground = ground;
+      this.meadow = undefined;
       this.overlay = overlay;
       this.corners = corners;
       this.texture = texture;
@@ -226,10 +299,11 @@ export class IslandGround {
     if (chunk) {
       chunks.delete(key);
     } else {
-      const mesh = buildGroundChunk(world, cx, cy);
+      const grassQuads = [];
+      const mesh = buildGroundChunk(world, cx, cy, grassQuads);
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, packGroundBuffer(mesh, grassQuads), gl.STATIC_DRAW);
       chunk = { buffer, count: mesh.length / FLOATS_PER_VERTEX };
     }
     chunks.set(key, chunk);
@@ -237,7 +311,9 @@ export class IslandGround {
   }
 
   _drawGround(pj, D, W, H, world, ox, oy) {
-    const { gl, ground, chunks } = this;
+    const { gl, chunks } = this;
+    if (!this._compact && this.meadow === undefined) this.meadow = openMeadow(gl);
+    const ground = !this._compact && this.meadow || this.ground;
     if (this.world !== world || this.terrain !== world.terrain || this.relief !== world.relief) {
       for (const chunk of chunks.values()) gl.deleteBuffer(chunk.buffer);
       chunks.clear();
@@ -249,6 +325,11 @@ export class IslandGround {
     }
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(ground.program);
+    if (ground.texture) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, ground.texture);
+      gl.uniform1i(ground.Meadow, 0);
+    }
     gl.uniform2f(ground.WorldCentre, ox + pj.fcx, oy + pj.fcy);
     gl.uniform2f(ground.ScreenCentre, pj.scx, pj.scy);
     gl.uniform2f(ground.ToClip, 2 * D / W, -2 * D / H);
@@ -276,8 +357,8 @@ export class IslandGround {
     }
     for (const chunk of list) {
       gl.bindBuffer(gl.ARRAY_BUFFER, chunk.buffer);
-      gl.vertexAttribPointer(ground.Position, 3, gl.FLOAT, false, FLOATS_PER_VERTEX * 4, 0);
-      gl.vertexAttribPointer(ground.Colour, 3, gl.FLOAT, false, FLOATS_PER_VERTEX * 4, 12);
+      gl.vertexAttribPointer(ground.Position, 3, gl.FLOAT, false, VERTEX_BYTES, 0);
+      gl.vertexAttribPointer(ground.Colour, 4, gl.UNSIGNED_BYTE, true, VERTEX_BYTES, 12);
       gl.drawArrays(gl.TRIANGLES, 0, chunk.count);
     }
     gl.disableVertexAttribArray(ground.Position);
@@ -599,6 +680,10 @@ export class IslandGround {
       for (const layer of this._layers) gl.deleteTexture(layer.texture);
       this._layers = [];
       gl.deleteProgram(this.ground.program);
+      if (this.meadow) {
+        gl.deleteTexture(this.meadow.texture);
+        gl.deleteProgram(this.meadow.program);
+      }
       gl.deleteProgram(this.overlay.program);
       this._groundSprites?.dispose();
       this._groundSprites = null;

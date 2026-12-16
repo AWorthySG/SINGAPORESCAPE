@@ -1,5 +1,4 @@
 import { AWAKENINGS, AWAKEN_LEVEL, COMBO_TICKS, FINISHER_TICKS } from '../data/awakenings.js';
-import { CLASS_TECHNIQUE_SHORTCUT } from '../data/abilities.js';
 
 // Permanent progress belongs to the character's class. A saved combo never
 // restores a timed effect or a partially completed sequence.
@@ -18,6 +17,7 @@ export function selectedPath(game) {
 
 export function resetAwakening(game) {
   game.awakeningChain = null;
+  game.awakeningSignature = null;
   if (game.stackBuffs) delete game.stackBuffs.awakening;
 }
 
@@ -54,19 +54,14 @@ export function awakeningCue(game, path = selectedPath(game)) {
   }
   const chain = game.awakeningChain;
   if (chain?.until > game.tickCount) return { stage: 'primed', key: path.closer, ticks: chain.until - game.tickCount };
-  const opener = path.skills[path.opener], alt = path.skills[CLASS_TECHNIQUE_SHORTCUT];
-  const useAlt = game.abilityCd?.[opener.id] > 0 && !(game.abilityCd[alt.id] > 0) && game.abilityUnlocked(alt);
-  return { stage: 'start', key: useAlt ? alt.key : opener.key, ticks: 0 };
+  return { stage: 'start', key: path.opener, ticks: 0 };
 }
 
 export function awakeningOrder(game, order, ready) {
   const path = selectedPath(game), cue = awakeningCue(game, path);
   if (!cue?.key) return order;
-  let first = cue.key;
-  if (cue.stage === 'start') {
-    if (!ready(path.closer)) return order;
-    if (!ready(first)) first = CLASS_TECHNIQUE_SHORTCUT;
-  }
+  const first = cue.key;
+  if (cue.stage === 'start' && (!order.includes(path.closer) || !ready(path.closer))) return order;
   if (!order.includes(first) || !ready(first)) return order;
   const priority = cue.stage === 'start' && order.includes(path.closer) ? [first, path.closer] : [first];
   return [...priority, ...order.filter(k => !priority.includes(k))];
@@ -82,13 +77,16 @@ export function advanceAwakening(game, ab, target) {
   const ultimate = cue.stage === 'active' && cue.key === 'B' && ab.key === 'B';
   if (!ultimate) {
     if (cue.stage === 'active' || cue.stage === 'enhanced') return;
-    if (ab.key === path.opener || ab.key === CLASS_TECHNIQUE_SHORTCUT) {
+    if (ab.key === path.opener) {
       game.awakeningChain = { until: game.tickCount + COMBO_TICKS };
       return;
     }
     if (cue.stage !== 'primed' || ab.key !== path.closer) return;
   }
   game.awakeningChain = null;
+  if (!ultimate) game.awakeningSignature = {
+    path, hits: 0, x: game.player.x, y: game.player.y, last: null, spent: false,
+  };
   game.stackBuffs.awakening = {
     id: 'awakening', name: path.finisher, enhanced: ultimate,
     until: game.tickCount + FINISHER_TICKS, ...(ultimate ? path.enhanced : path.buff),

@@ -1315,6 +1315,21 @@
 /* The name keeps room for a few words; on a narrow screen "You are here" drops under it. */
 #game-root #modal-window .mrt-list .mrt-row { flex-wrap: wrap; row-gap: 4px; }
 #game-root #modal-window .mrt-list .mrt-destination { flex: 1 1 7em; min-width: 0; overflow-wrap: break-word; }
+#game-root #modal-window .mrt-list .mrt-entrance {
+  float: inline-start;
+  width: min(32%, 76px);
+  height: auto;
+  margin-inline-end: 8px;
+}
+#game-root .ency-region .ency-entrance {
+  margin-inline: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#game-root .ency-entrance img { width: min(100%, 220px); height: auto; margin: auto; }
+#game-root .ency-entrance figcaption { flex: 1 1 12em; }
 #game-root #modal-window .mrt-list .mrt-destination small {
   display: block;
   margin-top: 2px;

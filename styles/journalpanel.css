@@ -27,6 +27,7 @@
 
 /* ---------- Sub-tabs: cream pills, the chosen one petrol ---------- */
 #game-root #sidepanel #panel-subtabs[data-tab="quests"] {
+  container: journalTabs / inline-size;
   gap: 6px;
   padding-block: 8px;
   background: var(--menu-paper);
@@ -34,6 +35,10 @@
 }
 #game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn {
   min-height: 40px;
+  font-size: clamp(15px, 4cqi, max(17px, var(--fs-md)));
+  line-height: 1.15;
+  flex-wrap: wrap;
+  white-space: normal;
   gap: 5px;
   padding: 3px 8px;
   border: 1.5px solid var(--jp-ink);
@@ -59,7 +64,7 @@
   background: var(--jp-cream-hi);
   color: var(--jp-ink);
   box-shadow: 0 1.5px 0 var(--jp-ink);
-  font: 900 .78em / 1.35 var(--font);
+  font: 900 .82em / 1.3 var(--font);
   text-align: center;
 }
 #game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn[aria-selected="true"] .panel-key {
@@ -220,9 +225,19 @@
 @media (max-width: 540px), (max-height: 500px) { #game-root #quest-panel .journal-views { top: 50px; } }
 @media (pointer: coarse) and (max-width: 540px), (pointer: coarse) and (max-height: 500px) { #game-root #quest-panel .journal-views { top: 54px; } }
 @media (hover: hover) and (pointer: fine) and (min-width: 541px) and (max-width: 1023px) { #game-root #quest-panel .journal-views { top: 94px; } }
-/* With a mouse these read at the sub-tabs' size, so "Not started 59" fits. */
-@media (hover: hover) and (pointer: fine) {
-  #game-root #quest-panel .journal-views button { font-size: 16px; }
+/* Use the journal's text scale, limited by the actual panel width. Keep the
+   touch target when the count needs a second line on a phone. */
+#game-root #quest-panel .journal-views button {
+  font-size: clamp(15px, 4.15cqi, max(17px, var(--fs-md)));
+  white-space: normal;
+  line-height: 1.2;
+}
+@container journalTabs (max-width: 400px) {
+  #game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn {
+    padding-inline: 1px;
+    gap: 2px;
+    border-radius: 13px;
+  }
 }
 
 /* The quest search box, in the same cream and navy. */
@@ -721,9 +736,9 @@
    words come down a little and the pills keep only a sliver of padding. */
 @media (max-width: 540px), (pointer: coarse) and (max-width: 900px) {
   #game-root #sidepanel #panel-subtabs[data-tab="quests"] { gap: 4px; }
-  #game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn { padding-inline: 2px; font-size: min(var(--fs-xs), 19px); }
+  #game-root #sidepanel #panel-subtabs[data-tab="quests"] .subtab-btn.subtab-btn { padding-inline: 2px; }
   #game-root #quest-panel .journal-views { gap: 4px; }
-  #game-root #quest-panel .journal-views button { padding-inline: 2px; font-size: min(var(--fs-xs), 19px); }
+  #game-root #quest-panel .journal-views button { padding-inline: 2px; }
 }
 /* A narrow panel: quest points and awards go under the meter, side by side. */
 #game-root #quest-panel { container: jpanel / inline-size; }

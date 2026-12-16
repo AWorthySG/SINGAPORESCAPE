@@ -160,6 +160,8 @@ test('the world built in slices at boot is the one built in one go', async () =>
   const start = counter(uid());
   let pauses = 0;
   const game = await Game.create({ layout: 'singapore', island: readIsland(published) }, async () => { pauses++; });
+  assert.ok(game.world.objects.some(o => o.woodland === 'palm' && o.def.skill === 'woodcutting'));
+  assert.ok(!game.world.objects.some(o => ['forest_tree', 'palm', 'leaning_palm'].includes(o.objId)));
   assert.ok(pauses >= 8, `the build pauses between its steps (${pauses} times)`);
   assert.deepEqual(game.worldPlacements, whole.report);
   assertSameWorld(snapshot(game, start), whole.snap);

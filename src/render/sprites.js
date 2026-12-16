@@ -4,6 +4,7 @@
 import { BESTIARY_ART_REVISION, MONUMENT_ART_BOX } from '../config.js';
 import { ArtCache, SourceArtCache, memoryLimit } from './artCache.js';
 import { SHOPFRONTS } from './shopfronts.js';
+import { STATION_MOUNTS } from './rail/roofMounts.js';
 import { drawStreetArt } from './streetArt.js';
 import { drawBuildingSun, drawLayeredObject } from './streetdepth.js';
 import { drawFoliage, foliageArt, foliageKind, FOLIAGE_BASE_PIXELS } from './foliage.js';
@@ -3295,12 +3296,14 @@ const MRT_FALLBACK = 'obj-mrt_station';
 const WORKSHOP_ART = Object.values(TRADE_WORKSHOPS).filter(({ art }) => !art).map(({ objId }) => `obj-${objId}`);
 // Distance from the painted roof crown to each nameplate bracket's seat.
 const MRT_ROOF_MOUNTS = {
+  ...STATION_MOUNTS,
   'obj-mrt-bugis': [14, 4], 'obj-mrt-changi': [7, 4], 'obj-mrt-chinatown': [13, 9],
   'obj-mrt-elevated': [7, 3], 'obj-mrt-garden': [4, 6], 'obj-mrt-marina': [21, 11],
   'obj-mrt-punggol': [4, 1], 'obj-mrt-sentosa': [5, 1], 'obj-mrt-stadium': [7, 3],
   'obj-mrt-tropical': [5, 1],
 };
 const WORLD_ART = {
+  ...Object.fromEntries(Object.keys(STATION_MOUNTS).map(key => [key, [120, 80, 16]])),
   ...Object.fromEntries(Object.keys(HERITAGE_FACADES).map(id => [`obj-${id}`, [128, 128, 16]])),
   ...Object.fromEntries(TREE_IDS.flatMap((t) => [[`tree-${t}`, [66, 74, 15]], [`stump-${t}`, [34, 28, 14]]])),
   ...Object.fromEntries([...ROCK_IDS, ...TRADE_MINERALS.map((m) => m.objId)].map((r) => [`rock-${r}`, [38, 34, 14]])),
@@ -3435,6 +3438,8 @@ function worldArtKey(obj, time = 0) {
   if (obj.def.frames) return `obj-${obj.objId}-${Math.floor(time / obj.def.frameMs + obj.x * 3 + obj.y) % obj.def.frames}`;   // a looping prop
   if (t === 'rock') return obj.worldEvent ? EVENT_ART.rock : `rock-${obj.def.borrow || obj.objId}`;
   if (obj.worldEvent && !obj.depleted && EVENT_ART[t]) return EVENT_ART[t];   // a world event's node
+  // Palms keep their original crowns while standing, then use the tree stump.
+  if (t === 'tree' && !obj.depleted && obj.art && WORLD_ART[obj.art]) return obj.art;
   // A tree without its own picture yet may borrow another's (`borrow`), recoloured by its `tint`.
   if (t === 'tree') return obj.depleted ? `stump-${obj.def.borrow || obj.objId}` : `tree-${obj.def.borrow || obj.objId}`;
   if (obj.art && WORLD_ART[obj.art]) return obj.art;   // one object's own picture (a resource zone's signpost)
@@ -3879,6 +3884,9 @@ export function drawObjectSprite(ctx, obj, cx, cy, time = 0, low = false, still 
 
 function drawStandIn(ctx, obj, cx, cy, time, bend, smallRaster) {
   const t = obj.def.type;
+  if (!obj.depleted && (obj.art === 'obj-palm' || obj.art === 'obj-leaning_palm')) {
+    return scenery(ctx, 'palm', cx, cy, time);
+  }
   if (obj.waterRoots) {
     const level = obj.depleted ? 6 : 8, w = obj.depleted ? 30 : 46;
     drawRootWater(ctx, cx, cy + level, w);

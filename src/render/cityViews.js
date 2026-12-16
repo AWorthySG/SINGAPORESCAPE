@@ -5,7 +5,44 @@ const ink = '#343044';
 const jade = '#21494a';
 const sun = '#ffe4a1';
 
-export function scene(paint) {
+const colourStops = new Map();
+function tones(hex) {
+  let palette = colourStops.get(hex);
+  if (palette) return palette;
+  const n = parseInt(hex.slice(1), 16);
+  const tint = (r, g, b, amt) => {
+    const c = (v, target) => Math.round(v * (1 - amt) + target * amt);
+    return `rgb(${c(n >> 16, r)},${c((n >> 8) & 255, g)},${c(n & 255, b)})`;
+  };
+  palette = [tint(255, 246, 176, .35), tint(44, 18, 54, .4)];
+  colourStops.set(hex, palette);
+  return palette;
+}
+
+// Each clump is a handful of cut leaves with a cool underside. The separate
+// highlights let the direction of the sun stay constant as crowns tilt.
+const crowns = [
+  'M-12 0Q-14-2-12-6Q-13-10-8-10Q-7-14-3-13Q0-16 3-13Q8-14 9-10Q13-9 12-5Q15 0 10 1Q8 5 5 3Q2 6-1 4Q-5 6-8 2Q-11 3-12 0Z',
+  'M-12 0Q-15-5-11-7Q-12-11-6-11Q-5-15-1-13Q3-16 6-12Q11-13 10-8Q15-6 12-3Q14 2 9 2Q7 5 3 3Q0 6-4 3Q-8 5-9 2Q-12 3-12 0Z',
+  'M-12 1Q-14-3-12-6Q-12-10-8-10Q-8-13-4-12Q-1-16 3-13Q8-13 9-10Q13-9 12-5Q15-2 12 1Q9 1 8 3Q5 5 2 3Q0 6-3 3Q-7 5-9 1Q-10 2-12 1Z',
+];
+const shadeLeaves = 'M-10-5Q-13-3-11 0Q-8-1-10-5M-8-5Q-10-1-7 2Q-4 0-8-5M-3-3Q-8 0-3 3Q-1 0-3-3M0-2Q-2 2 1 4Q4 1 0-2M6-4Q1-3 4 3Q7 1 6-4M7-4Q6 0 9 1Q12-3 7-4M8-8Q8-3 12-2Q13-6 8-8Z';
+const leafSprays = 'M-7-8Q-12-10-12-5Q-10-4-7-8M-7-8Q-12-4-9-2Q-5-3-7-8M-7-8Q-7-3-4-3Q-2-6-7-8M-1-5Q-5-6-6-1Q-2 0-1-5M-1-5Q-3 0 0 1Q2-2-1-5M-1-5Q1-1 4-2Q4-6-1-5M6-8Q2-8 2-4Q6-4 6-8M6-8Q4-4 7-2Q10-6 6-8M6-8Q8-4 11-5Q11-9 6-8Z';
+const sunLeaves = 'M-5-10Q-8-13-10-9Q-8-7-5-10M-5-10Q-9-8-7-5Q-4-6-5-10M-5-10Q-5-6-2-6Q-1-10-5-10M0-11Q-3-16-5-12Q-3-10 0-11M0-11Q3-15 5-11Q4-10 0-11M0-11Q-4-11-3-8Q-1-7 0-11M0-11Q-2-8 1-6Q4-9 0-11M2-11Q2-7 5-7Q6-10 2-11M6-10Q7-8 10-8Q9-11 6-10Z';
+const sunSpots = 'M-9.9-9Q-8.4-11-6-10L-8-9ZM-7.3-7Q-7.4-9-5-9L-7-6ZM-4-12.3Q-2-14-1-12L-2-12ZM1-11Q3-14 4-11ZM-3-9Q-3-11 0-10L-2.5-9ZM.5-10Q2-9 1-8Z';
+const veins = 'M-10-6l1.6-.9M-8-3l.4-2M-4-2l1-1M-.3-2.2l-.4-1.4M1-4l1.6 1M3-6l2-1M6-6l.7 1.9M8.5-7.4l1.3 1.3M.3 1.8L0 .5M4.2 1L5-1';
+const blossom = 'M0-2Q-2-5 .2-5Q2-5 1.6-2Q5-4 4-1Q4 0 2 .2Q5 3 2 3.6Q1 3.5 0 2Q-2 5-3 3Q-4 1-2 0Q-6 0-4-2Q-3-3 0-2Z';
+const flowerLight = 'M-3.6-1.5Q-3.5-3-1-1.4L-2-.8ZM-.7-3Q-.4-5 .9-3.8L.2-2ZM2-1Q3-3 3.7-2Z';
+// Only these fixed, frequently repeated botanical paths are memoised. The
+// view-specific coordinates in a street scene stay local to the cache fill.
+const foliage = new Map();
+function leafPath(d) {
+  let path = foliage.get(d);
+  if (!path) foliage.set(d, path = new Path2D(d));
+  return path;
+}
+
+export function scene(paint, outline = ink) {
   return (ctx) => {
     // Every street view (and the rail illustrations built on this) is drawn
     // with Path2D. Headless runs have no Path2D, so they leave the view blank.
@@ -23,39 +60,100 @@ export function scene(paint) {
       if (color) { ctx.fillStyle = color; ctx.fill(path); }
       if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = width; ctx.stroke(path); }
     }
-    const shape = (d, color, edge = ink, width = 1.55) => finish(new Path2D(d), color, edge, width);
+
+    function material(colour, x, y, w, h) {
+      // Leave transparent washes and artist-specified gradients intact.
+      if (typeof colour !== 'string' || colour.length !== 7 || colour[0] !== '#') return colour;
+      const [light, dark] = tones(colour);
+      const glaze = ctx.createLinearGradient(x, y, x + w * .42, y + h);
+      glaze.addColorStop(0, light);
+      glaze.addColorStop(.36, colour);
+      glaze.addColorStop(.61, colour);
+      glaze.addColorStop(1, dark);
+      return glaze;
+    }
+
+    function contour(path, colour, edge, width) {
+      ctx.fillStyle = colour;
+      ctx.fill(path);
+      ctx.save();
+      ctx.clip(path);
+      // A fine warm highlight and a broader, violet reflected shadow.
+      ctx.translate(-1.25, -1.8);
+      ctx.lineWidth = width + 1.2;
+      ctx.strokeStyle = '#22183d62';
+      ctx.stroke(path);
+      ctx.translate(2.05, 2.95);
+      ctx.lineWidth = width + .52;
+      ctx.strokeStyle = '#fff2afbe';
+      ctx.stroke(path);
+      ctx.restore();
+      ctx.lineWidth = width;
+      ctx.strokeStyle = edge;
+      ctx.stroke(path);
+    }
+
+    // Directional rim light is restricted to substantial, outlined forms.
+    // Fine strokes, transparencies and small fittings keep their original ink.
+    const shape = (d, color, edge = outline, width = 1.55) => {
+      const path = new Path2D(d);
+      if (!color || !edge || width < 1.15) return finish(path, color, edge, width);
+      contour(path, material(color, 7, 5, 115, 76), edge, width);
+    };
     const line = (d, color = ink, width = 1.2) => shape(d, null, color, width);
     const oval = (x, y, rx, ry, color, edge, width = 1.2, angle = 0) => {
-      const p = new Path2D();
-      p.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
-      finish(p, color, edge, width);
+      const path = new Path2D();
+      path.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+      if (!color || !edge || rx < 6 || ry < 4) return finish(path, color, edge, width);
+      contour(path, material(color, x - rx, y - ry, rx * 2, ry * 2), edge, width);
     };
     const rect = (x, y, w, h, color, edge, width = 1) => {
-      const p = new Path2D();
-      p.rect(x, y, w, h);
-      finish(p, color, edge, width);
+      const path = new Path2D();
+      path.rect(x, y, w, h);
+      if (!color || w < 5 || h < 3 || w * h < 44) return finish(path, color, edge, width);
+      const fill = material(color, x, y, w, h);
+      if (!edge || width < .9) return finish(path, fill, edge, width);
+      // The cast shadow below a ledge separates a facade's storeys.
+      if (h < 8 && w > 16) {
+        const shade = new Path2D();
+        shade.rect(x + 1, y + 1.65, w, h);
+        finish(shade, '#25143953');
+      }
+      contour(path, fill, edge, width);
     };
 
-    // Overlapping sprays have a dark underside, two leaf tones and tips
-    // catching light from the upper left.
-    const spray = (x, y, s, bloom) => {
+    let bush = 0;
+    const spray = (x, y, size = 1, bloom) => {
+      const k = Math.abs(Math.round(x * 5 + y * 7) + bush++ * 11);
       ctx.save();
       ctx.translate(x, y);
-      ctx.scale(s, s);
-      shape('M-11 1Q-15 -9 -7 -9Q-5 -17 3 -12Q10 -15 10 -7Q17 -3 10 2Q-1 6 -11 1Z',
-        gradient(-12, 3, '#82ae41', '#155a4e'), jade, 1.8);
-      for (const [u, v, a] of [[-8,-5,.64],[-3,-9,-.75],[2,-7,.94],[7,-4,-.9],[-3,-3,.85],[4,0,.3]]) {
-        oval(u, v, 3.8, 1.95, v < -4 ? '#b9d94e' : '#6aaa3b', null, 0, a);
-        oval(u - 1, v - .9, 1.6, .75, v < -4 ? '#faed83' : '#abce46', null, 0, a);
-      }
-      if (bloom) for (const [u, v] of [[-6,-9],[1,-6],[7,-8]]) {
-        oval(u, v, 2.9, 2.8, bloom, '#89394c', .9);
-        oval(u - .5, v - .7, 1.15, 1, sun);
+      ctx.scale(size, size);
+      ctx.rotate(((k % 7) - 3) * .044);
+      finish(leafPath(crowns[k % 3]), gradient(-14, 4, '#8baa26', '#073d40'), '#182934', 1.65);
+      if (size >= .52) finish(leafPath(shadeLeaves), gradient(-6, 3, '#6dae2d', '#0a6951'));
+      finish(leafPath(leafSprays), gradient(-9, 1, '#bfdc34', '#2e8930'), '#185739', .53);
+      ctx.translate((k % 4 - 1.5) * .42, 0);
+      finish(leafPath(sunLeaves), gradient(-14, -6, '#fff965', '#96c223'), '#658421', .49);
+      finish(leafPath(sunSpots), '#fffcc1');
+      if (size >= .65) finish(leafPath(veins), null, '#f7ee6899', .72);
+      if (bloom) {
+        for (let i = 0; i < 3; i++) {
+          const scale = (k+i) % 3 === 0 ? .9 : .7;
+          ctx.save();
+          ctx.translate(-6.7 + i * 6.5, -5 - (k + i * 2) % 4);
+          ctx.rotate((i - 1) * .56);
+          ctx.scale(scale, scale);
+          finish(leafPath(blossom), bloom, '#872643', .85);
+          if (size >= .52) finish(leafPath(flowerLight), '#fff4cfb8');
+          oval(-.25, -.48, 1.24, 1.15, '#fff5a1', '#ffaa26', .48);
+          ctx.restore();
+        }
       }
       ctx.restore();
     };
-    oval(62, 82, 58, 7.6, '#29304442');
-    oval(62, 81, 51, 5.5, '#24233848');
+    oval(63, 82, 58, 7.6, '#24204430');
+    oval(64, 81.4, 52, 6.5, '#241b3d42');
+    oval(63, 81, 44, 5.5, '#27153450');
     paint({ ctx, gradient, shape, line, oval, rect, spray });
     ctx.restore();
   };
@@ -262,11 +360,11 @@ const transitRoad = scene(({ gradient, shape, line, oval, rect, spray }) => {
     shape(`M${x} 42h21l-3 8h-23Z`, '#326778');
     line(`M${x-3} 48h19`, '#77b8ae', 1.8);
   }
-  // Low, spreading rain tree with a fork visible below the canopy.
-  shape('M78 70Q88 58 78 39L54 22L64 21L81 31L77 15L85 18L88 37L106 17L113 20L94 44Q88 61 100 69Z',
-    '#6f4340', '#362f3b', 2.2);
-  line('M83 67Q89 52 84 37L68 26M88 47L99 32', '#c07b44', 2.3);
-  for (const [x, y, s] of [[51,26,1.3],[65,21,1.3],[81,19,1.25],[96,21,1.4],[107,30,1.14],[72,30,1.04],[90,29,1.15]]) spray(x, y, s);
+  // Brick planter under the rightmost awning.
+  rect(81, 59, 34, 9, '#af5233', ink, 1.4);
+  line('M82 61H113M85 63V67M96 63V67M107 63V67', '#f2a45c', 1.22);
+  spray(88, 57, .8);
+  spray(104, 55, .89, '#ff6b88');
   spray(102, 67, 1.1, '#ed6b73');
   spray(116, 68, .55);
   // A signal and the distinctive green street blade over the zebra stripes.
