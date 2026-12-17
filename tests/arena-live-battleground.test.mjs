@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  liveAim, liveFocus, LIVE_DURATION, PVP_DAMAGE_SCALE, PVP_HEAL_SCALE, PICKUPS, RING_DPS,
-  advanceLiveMatch, createLiveMatch, forfeitLiveFighter, liveRingAt,
+  liveAim, liveFocus, LIVE_DURATION, PVP_DAMAGE_SCALE, PVP_HEAL_SCALE, PICKUPS, RING_DPS, RING_FINAL, RING_SHRINK, RING_TIME,
+  advanceLiveMatch, createLiveMatch, forfeitLiveFighter, liveRingAt, livePower,
 } from '../src/arena/liveCombat.js';
 import { FIGHTER_RADIUS, LIVE_MAPS, WATER_SLOW, blockedAt, getLiveMap, inWater, lineOfSight, navigate, placeCircle } from '../src/arena/liveMap.js';
 import { createBotPad, practiceInput } from '../src/arena/livePractice.js';
@@ -59,13 +59,16 @@ test('legacy matches keep the old court, full damage and 90 seconds; new matches
 test('PvP hits, heals and recoil are cut by 90% compared with the classic rules', () => {
   assert.equal(PVP_DAMAGE_SCALE, 0.1);
   assert.equal(PVP_HEAL_SCALE, 0.1);
-  for (const [s, expected] of [[createLiveMatch(['sniper', 'swordsman'], T0), 84], [createLiveMatch(['sniper', 'swordsman'], T0, { map: 'court' }), 98.4]]) {
+  // Battleground rules also apply the sniper's live power (LIVE_POWER).
+  const tenth = n => Math.round(n * 10) / 10;
+  const shot = tenth(100 - tenth(1.6 * livePower('sniper'))), mend = tenth(50 + tenth(1.1 * livePower('knight')));
+  for (const [s, expected] of [[createLiveMatch(['sniper', 'swordsman'], T0), 84], [createLiveMatch(['sniper', 'swordsman'], T0, { map: 'court' }), shot]]) {
     at(s, 0, tap('Z'));
     advanceLiveMatch(s, [], s.fighters[0].cast.hit + 300);
     assert.equal(s.fighters[1].hp, expected);
     assert.ok(Math.abs(s.events.find(e => e.type === 'hit').damage - (100 - expected)) < 1e-9);
   }
-  for (const [s, expected] of [[createLiveMatch(['knight', 'sniper'], T0), 61], [createLiveMatch(['knight', 'sniper'], T0, { map: 'court' }), 51.1]]) {
+  for (const [s, expected] of [[createLiveMatch(['knight', 'sniper'], T0), 61], [createLiveMatch(['knight', 'sniper'], T0, { map: 'court' }), mend]]) {
     s.fighters[0].hp = 50;
     at(s, 0, tap('T'));
     advanceLiveMatch(s, [], s.fighters[0].cast.hit);
@@ -87,7 +90,7 @@ test('solid cover stops shots and melee, low stalls do not, and open ground lets
   put(open.fighters[1], 1450, 650);
   at(open, 0, tap('Z'));
   advanceLiveMatch(open, [], open.fighters[0].cast.hit + 400);
-  assert.equal(open.fighters[1].hp, 98.4);
+  assert.equal(open.fighters[1].hp, Math.round(1000 - 16 * livePower('sniper')) / 10);
   const map = getLiveMap('battleground');
   // The drinks stall blocks feet but shots fly over it.
   assert.ok(blockedAt(map, 1600, 928));
@@ -124,11 +127,13 @@ test('fighters cannot walk through cover and wade through the canal at reduced s
   assert.ok(Math.abs(ratio - WATER_SLOW) < 0.01, String(ratio));
 });
 
-test('the ring closes on the hawker centre in the final minute and hurts only fighters outside it', () => {
+test('the ring closes on the hawker centre in the final two minutes and hurts only fighters outside it', () => {
   const s = bg(['swordsman', 'swordsman']);
-  assert.equal(liveRingAt(s, s.end - 60001), null);
-  const early = liveRingAt(s, s.end - 60000), late = liveRingAt(s, s.end - 10000), last = liveRingAt(s, s.end);
-  assert.ok(early.r > 1800 && late.r === last.r && late.r === LIVE_MAPS.battleground.objective.r + 60);
+  assert.deepEqual([RING_TIME, RING_SHRINK], [120000, 90000]);
+  assert.equal(liveRingAt(s, s.end - RING_TIME - 1), null);
+  const early = liveRingAt(s, s.end - RING_TIME), late = liveRingAt(s, s.end - RING_TIME + RING_SHRINK), last = liveRingAt(s, s.end);
+  assert.ok(early.r > 1800 && late.r === last.r && late.r === LIVE_MAPS.battleground.objective.r * RING_FINAL);
+  assert.ok(late.r >= 150, 'room for a fight inside the final ring');
   const [inside, outside] = s.fighters;
   at(s, 0);
   put(inside, 1600, 1000);
@@ -185,7 +190,7 @@ test('2v2 teams never hit each other, win by a team wipe, and at time-out add ha
   at(s, 0, tap('Z'));
   advanceLiveMatch(s, [], shooter.cast.hit + 400);
   assert.equal(ally.hp, 100);
-  assert.equal(enemy.hp, 98.4);
+  assert.equal(enemy.hp, Math.round(1000 - 16 * livePower('sniper')) / 10);
   forfeitLiveFighter(s, 3);
   assert.equal(s.winner, null);
   enemy.hp = 1;
@@ -195,8 +200,10 @@ test('2v2 teams never hit each other, win by a team wipe, and at time-out add ha
   assert.equal(s.reason, 'knockout');
   assert.deepEqual(s.ranking.slice(0, 2).sort(), [0, 2]);
 
-  // Hold the hawker centre alone for two minutes, everyone inside the final ring.
+  // Hold the hawker centre alone for two minutes.
   const o = createLiveMatch(['swordsman', 'swordsman', 'swordsman', 'swordsman'], T0, { mode: '2v2', duration: 120000 });
+  // Scoring only: the ring has its own test, and a two-minute match is all ring.
+  o.rules.ring = null;
   const c = LIVE_MAPS.battleground.objective;
   [[c.x, c.y], [c.x + 270, c.y], [c.x + 100, c.y], [c.x - 270, c.y]].forEach(([x, y], i) => put(o.fighters[i], x, y));
   o.fighters[0].hp = o.fighters[2].hp = 60;

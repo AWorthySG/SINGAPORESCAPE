@@ -23,19 +23,25 @@ export const LIVE_MODES = {
 // the hits they stop. Monsters and the rest of the game never use them.
 export const PVP_DAMAGE_SCALE = 0.1;
 export const PVP_HEAL_SCALE = 0.1;
-// Battleground matches last five minutes. In the final minute a ring
-// closes on the hawker centre for 50 seconds, then holds; standing
-// outside it costs RING_DPS life a second (not scaled, it is the map).
+// Battleground matches last five minutes. In the final two minutes a ring
+// closes on the heart of the hawker centre (RING_FINAL of its radius) for
+// 90 seconds, then holds;
+// standing outside it costs RING_DPS life a second (not scaled, it is the
+// map). The lab (tools/balance/pvpLab.mjs) showed that with a one-minute
+// ring to the edge of the hawker centre over 40% of hard-bot duels ran out
+// the clock; a longer, tighter ring forces the last exchanges.
 export const LIVE_DURATION = 300000;
-export const RING_TIME = 60000, RING_SHRINK = 50000, RING_DPS = 3, RING_MARGIN = 60;
+export const RING_TIME = 120000, RING_SHRINK = 90000, RING_DPS = 4, RING_FINAL = 0.75;
 // Standing in the hawker centre with no enemy inside earns your team
 // this many points per whole second.
 export const OBJECTIVE_POINTS = 1;
 // Pickups heal, shield or refill SP straight away. They are part of the
 // map, so their amounts are not PvP-scaled. Shield soaks scaled damage.
+// Food is modest and slow to return: at 12 life every 30 seconds it out-healed
+// a fighter's damage and dragged duels past the five minutes.
 export const PICKUP_RADIUS = 46;
 export const PICKUPS = {
-  food: { name: 'Chicken rice', heal: 12, respawn: 30000 },
+  food: { name: 'Chicken rice', heal: 8, respawn: 45000 },
   shield: { name: 'Umbrella', armour: 10, lasts: 12000, respawn: 35000 },
   sp: { name: 'Teh tarik', sp: 50, respawn: 20000 },
 };
@@ -63,6 +69,28 @@ const STATS = {
   karung_guni: [1300, 10], event_photographer: [1450, 15], bubble_tea_barista: [1400, 15],
   karaoke_host: [1450, 20],
 };
+
+// Battleground PvP potency per class, from tools/balance/pvpLab.mjs (hard
+// bots, every class against every other). It multiplies the damage a class
+// deals to other players and its own skill heals, on top of
+// PVP_DAMAGE_SCALE / PVP_HEAL_SCALE, so each kit keeps its shape (a tank
+// still blocks, a ranger still kites) while the field evens out. Classes
+// not listed are 1. The legacy court (awa-v2) ignores it.
+export const LIVE_POWER = {
+  archer: 0.92, barber: 1.02, berserker: 1.1, brawler: 0.92, bubble_tea_barista: 0.89,
+  bus_captain: 1.02, carpark_attendant: 0.95, civil_servant: 1.08, corsair: 1.01, dancer: 0.74,
+  delivery_rider: 0.54, durian_seller: 1.21, estate_technician: 1.2, event_photographer: 0.99,
+  firefighter: 0.84, fisher: 1.01, florist: 0.93, gladiator: 1.09, halberdier: 1.09, hawker: 0.99,
+  juggernaut: 1.25, karaoke_host: 0.89, karung_guni: 1.14, knight: 1.14, kopitiam_barista: 0.9,
+  lancer: 1.05, merchant: 1.11, middle_manager: 1.03, monk: 0.95, mrt_controller: 1.06,
+  ninja: 0.82, ns_regular: 0.88, paladin: 1.02, personal_trainer: 1.07, pistoler: 0.77,
+  policeman: 1.11, priest: 0.91, property_agent: 1.11, queue_marshal: 0.99, ranger: 1.05,
+  rogue: 0.97, samurai: 1.14, sniper: 1.26, social_influencer: 0.97, sorcerer: 0.91,
+  staff_nurse: 0.96, startup_founder: 1.03, swordsman: 1.08, tailor: 0.9, tuition_teacher: 0.95,
+  unemployed: 1.11, wedding_emcee: 0.92, wildlife_rescuer: 0.97, wizard: 1.07, zealot: 1.01,
+};
+
+export const livePower = cls => LIVE_POWER[cls] ?? 1;
 
 export function liveStats(cls) {
   const [interval, haste] = STATS[cls];
@@ -100,6 +128,7 @@ const tenth = n => Math.round(n * 10) / 10;
 const fieldOf = s => getLiveMap(s.map);
 const place = (s, x, y) => placeCircle(fieldOf(s), x, y);
 const standing = f => f.hp > 0 && !f.outAt;
+const potency = (s, f) => s.rules.tuned && f ? livePower(f.cls) : 1;
 const rivals = (s, me) => s.fighters.filter(f => f.team !== me.team && standing(f));
 export const liveRange = distance => distance <= 115 ? 1 : distance <= 295 ? 2 : 3;
 
@@ -189,9 +218,9 @@ export function createLiveMatch(classes, now, options) {
   const rules = legacy
     ? { damage: 1, heal: 1, objective: false, ring: null }
     : {
-      damage: PVP_DAMAGE_SCALE, heal: PVP_HEAL_SCALE, objective: true,
+      damage: PVP_DAMAGE_SCALE, heal: PVP_HEAL_SCALE, objective: true, tuned: true,
       ring: { x: objective.x, y: objective.y, from: Math.ceil(Math.hypot(map.width, map.height) / 2) + 40,
-        to: objective.r + RING_MARGIN, start: end - RING_TIME, full: end - RING_TIME + RING_SHRINK },
+        to: Math.round(objective.r * RING_FINAL), start: end - RING_TIME, full: end - RING_TIME + RING_SHRINK },
     };
   const fighters = classes.map((cls, seat) => {
     const [x, y] = map.spawns[mode][seat];
@@ -396,7 +425,7 @@ function applySelf(s, seat, key, effect) {
     event(s, 'recoil', seat, key, f, { damage, target: seat });
   }
   // Skill heals and lifesteal shrink with PvP damage so fights still end.
-  const heal = Math.min(tenth(MAX_HP - f.hp), tenth((effect.heal || 0) * s.rules.heal));
+  const heal = Math.min(tenth(MAX_HP - f.hp), tenth((effect.heal || 0) * s.rules.heal * potency(s, f)));
   if (heal > 0) {
     f.hp = tenth(f.hp + heal);
     event(s, 'heal', seat, key, f, { heal, target: seat });
@@ -492,7 +521,7 @@ function fly(s, impacts, previous) {
 
 function burn(s, seat) {
   const f = s.fighters[seat];
-  const damage = wound(s, f, tenth(f.burn * s.rules.damage));
+  const damage = wound(s, f, tenth(f.burn * s.rules.damage * potency(s, s.fighters[f.burnBy])));
   event(s, 'burn', f.burnBy ?? 1 - seat, f.burnKey, f, { damage, target: seat });
   f.burn = f.burnUntil = 0;
   f.burnKey = f.burnBy = null;
@@ -509,7 +538,7 @@ function impact(s, { seat, target, key, effect }, shifts) {
   const raw = hit - blocked;
   foe.block -= blocked;
   // Player against player damage is scaled once, after blocks and pierce.
-  const damage = raw ? wound(s, foe, tenth(raw * s.rules.damage)) : 0;
+  const damage = raw ? wound(s, foe, tenth(raw * s.rules.damage * potency(s, s.fighters[seat]))) : 0;
   event(s, 'hit', seat, key, foe, { damage, blocked, label: effect.label || '', target });
   if (!raw) return;
   foe.expose = foe.exposeUntil = 0;

@@ -5,10 +5,15 @@
 // (four-player free-for-all) matches, pickups, the closing ring and the
 // hawker centre objective. GET /v3/version lets the site detect this
 // version; a site that finds an older Worker falls back to awa-v2.
+// A client may send { type: 'look', look } (at most 256 characters, like
+// every message): a cosmetic look from the player's RPG character, cleaned
+// by sanitiseLook and shown as fighter.look in frames. It never changes a
+// number in the fight, and a Worker without this code simply ignores it.
 import { DurableObject } from 'cloudflare:workers';
 import { createLiveMatch, advanceLiveMatch, forfeitLiveFighter } from '../../src/arena/liveCombat.js';
 import { idleInput as idle, readLiveInput } from '../../src/arena/liveInput.js';
 import { FORMAT_SIZE, LIVE_FORMATS } from '../../src/arena/liveProtocol.js';
+import { sanitiseLook } from '../../src/arena/liveLook.js';
 
 const SITE = 'https://adventure.a-worthy.com';
 const ORIGINS = new Set([SITE, 'https://singaporescape-hlj6.vercel.app', 'https://aworthysg.github.io',
@@ -226,6 +231,7 @@ export class LiveDuel extends DurableObject {
     // closed the window while a friend was entering the code.
     if (!r.state && r.users.every(Boolean) && this.links.every(Boolean)) {
       r.state = createLiveMatch(r.users.map(u => u.cls), now, { mode: r.format, map: MAP });
+      r.state.fighters.forEach((f, i) => { if (r.users[i].look) f.look = r.users[i].look; });
       r.expires = r.state.end + KEEP_RESULT;
       this.ctx.waitUntil(this.ctx.storage.setAlarm(r.expires));
       this.persist();
@@ -269,6 +275,20 @@ export class LiveDuel extends DurableObject {
     }
     if (input.type === 'ping') {
       this.tell(seat, { type: 'pong' });
+      return;
+    }
+    // A cosmetic look (RPG class, outfit, levels, badges) shown on the
+    // fighter in every frame. Never trusted for anything but display.
+    if (input.type === 'look') {
+      const look = sanitiseLook(input.look);
+      if (!r.users[seat]) return;
+      if (look) r.users[seat].look = look;
+      else delete r.users[seat].look;
+      if (r.state) {
+        if (look) r.state.fighters[seat].look = look;
+        else delete r.state.fighters[seat].look;
+      }
+      this.persist();
       return;
     }
     if (input.type !== 'input' || r.state?.winner !== null) return;

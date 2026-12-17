@@ -77,7 +77,7 @@ function remember(key, code, remove = false) {
   } catch { /* Storage is optional. Joining with a code still works. */ }
 }
 
-export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, redraw, message }) {
+export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, redraw, message, look }) {
   picks.format = LIVE_MODES[picks.format] ? picks.format : '1v1';
   picks.difficulty = BOT_DIFFICULTIES.includes(picks.difficulty) ? picks.difficulty : 'normal';
   const storage = !practice && account?.token ? 'singaporescape:live:v2:' + account.username : '';
@@ -228,7 +228,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     }
     try {
       const connection = connectLive({
-        mode, code, cls: picks.cls, rival: picks.rival, format: picks.format, difficulty: picks.difficulty,
+        mode, code, cls: picks.cls, rival: picks.rival, format: picks.format, difficulty: picks.difficulty, look,
         onWaiting: room => { if (session === run) waiting(run, room); },
         onMatch: room => { if (session === run) match(run, room); },
         onStatus: text => { if (session === run) status.textContent = text; },

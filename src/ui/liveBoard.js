@@ -9,6 +9,7 @@ import { heroArtSrc } from '../render/sprites.js';
 import { setAttr, setHidden, setStyle, setText } from './uifx.js';
 import { duelSkill } from './duelSkills.js';
 import { livePoint, mountLiveStage } from './liveStage.js';
+import { lookLine } from '../arena/liveLook.js';
 
 const directions = { W: [0,-1], A: [-1,0], S: [0,1], D: [1,0],
   ARROWUP: [0,-1], ARROWLEFT: [-1,0], ARROWDOWN: [0,1], ARROWRIGHT: [1,0] };
@@ -57,7 +58,7 @@ export function liveGuide(node, cls) {
   }
 }
 
-function fighterCard(node, cls, user, mine) {
+function fighterCard(node, cls, user, mine, look) {
   node.classList.toggle('lb-mine', mine);
   node.innerHTML = `<img alt="" width="52" height="52">
     <div class="lb-health">
@@ -71,8 +72,11 @@ function fighterCard(node, cls, user, mine) {
   if (art) image.src = art;
   else image.hidden = true;
   const name = CLASS_BY_ID[cls].name;
-  node.querySelector('strong').textContent = mine ? 'You' : user;
-  node.title = user + ' · ' + name + ' · ' + liveStatsText(cls);
+  // The RPG carry-over (levels, badges) as a plain fallback line; a richer
+  // renderer can draw fighter.look itself.
+  const carry = lookLine(look);
+  node.querySelector('strong').textContent = (mine ? 'You' : user) + (look?.combatLevel ? ' · Cb ' + look.combatLevel : '');
+  node.title = user + ' · ' + name + ' · ' + liveStatsText(cls) + (carry ? ' · ' + carry : '');
   const hp = node.querySelector('b'), bar = node.querySelector('.lb-hp i');
   const sp = node.querySelector('.lb-sp span'), spBar = node.querySelector('.lb-sp i');
   const pips = node.querySelectorAll('.lb-power i'), resource = node.querySelector('.lb-power span');
@@ -124,7 +128,7 @@ function roster(node, fighters, users, seat) {
   return (all, now) => all.forEach((f, i) => {
     if (!rows[i]) return;
     const side = (f.team ?? i) === (all[seat].team ?? seat) ? 'Ally' : 'Rival';
-    setText(rows[i], side + ' · ' + users[i] + ' · ' + CLASS_BY_ID[f.cls].name + ' · '
+    setText(rows[i], side + ' · ' + users[i] + (f.look?.combatLevel ? ' (Cb ' + f.look.combatLevel + ')' : '') + ' · ' + CLASS_BY_ID[f.cls].name + ' · '
       + (f.hp > 0 ? Math.ceil(f.hp) + ' HP' : 'Out') + (f.auto ? ' · Auto' : ''));
   });
 }
@@ -501,8 +505,8 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       liveGuide(find('.lb-guide section'), me.cls);
       const sections = [...root.querySelectorAll('.lb-score section')];
       cards = next.fighters.length === 2
-        ? sections.map((node, i) => fighterCard(node, next.fighters[i].cls, users[i], i === seat))
-        : [fighterCard(sections[0], me.cls, users[seat], true), roster(sections[1], next.fighters, users, seat)];
+        ? sections.map((node, i) => fighterCard(node, next.fighters[i].cls, users[i], i === seat, next.fighters[i].look))
+        : [fighterCard(sections[0], me.cls, users[seat], true, me.look), roster(sections[1], next.fighters, users, seat)];
       for (const key of MOVE_KEYS) addSkill(me.cls, key);
       frame = requestGameFrame(tick);
     }

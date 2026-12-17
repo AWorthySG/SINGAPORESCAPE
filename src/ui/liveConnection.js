@@ -6,16 +6,20 @@ import { practiceInput } from '../arena/livePractice.js';
 import { createAutoPilot } from '../arena/liveAuto.js';
 import { idleInput as idle, readLiveInput } from '../arena/liveInput.js';
 import { detectLiveProtocol, liveRoute, normaliseLiveMatch, normaliseLiveState } from '../arena/liveProtocol.js';
+import { sanitiseLook } from '../arena/liveLook.js';
 
 // Keep each input message small: four decimals are plenty for a stick.
 const short = n => Math.round(n * 1e4) / 1e4;
 
 // The local player is seat 0. In 2v2 seat 2 is a computer ally with your
 // class; every other seat is a computer rival with the chosen rival class.
-function practice({ cls, rival, format = '1v1', map = 'battleground', difficulty = 'normal', auto = false, onMatch, onState }) {
+function practice({ cls, rival, format = '1v1', map = 'battleground', difficulty = 'normal', auto = false, look, onMatch, onState }) {
   const size = format === '1v1' ? 2 : 4;
   const classes = Array.from({ length: size }, (_, i) => i === 0 || (format === '2v2' && i === 2) ? cls : rival);
   const state = createLiveMatch(classes, Date.now(), { mode: format, map });
+  // Your RPG look shows on your fighter, as a room would send it.
+  const mine = sanitiseLook(look);
+  if (mine) state.fighters[0].look = mine;
   const users = classes.map((_, i) => i === 0 ? 'You' : format === '2v2' && i === 2 ? 'Ally (computer)'
     : size > 2 ? 'Computer ' + (format === '2v2' ? (i + 1) / 2 : i) : 'Computer');
   const controls = idle();
@@ -63,6 +67,10 @@ export function connectLive(options) {
   let code = options.code, socket, controls = idle(), stopped = false, fighting = false;
   let retryTimer, connectTimer, tries = 0, lastMessage = 0, lastSend = 0, route = null, warned = false;
   let seat = 0, latest = null, latestAt = 0, latestNow = 0, pilot = null, autoWanted = !!options.auto;
+  // Sent once per connection to a v3 room. Older rooms ignore the type;
+  // anything over 256 characters would close the socket, so never send it.
+  const look = sanitiseLook(options.look);
+  const lookMessage = look && JSON.stringify({ type: 'look', look });
 
   function stop(forfeit = false) {
     if (stopped) return;
@@ -136,6 +144,9 @@ export function connectLive(options) {
     catch { return fail('Your browser could not open a live connection.'); }
     socket = ws;
     lastMessage = 0;
+    ws.onopen = () => {
+      if (socket === ws && !stopped && !route.legacy && lookMessage && lookMessage.length <= 256) ws.send(lookMessage);
+    };
     connectTimer = setTimeout(() => {
       if (socket === ws && !stopped) { ws.close(); retry(); }
     }, 8500);
