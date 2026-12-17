@@ -59,7 +59,8 @@ import { payTheft } from './thieving.js';
 import { Economy } from './economy.js';
 import { materialKind, materialPoints, feedKind, feedXp, FEED_CAP, FEED_CAP_RANK } from './materials.js';
 import { Shrine, SHRINE_TRACKS, trackText, maxAffordable, nearbyMonument } from './shrine.js';
-import { getItem, ITEMS, MELEE_REACH, QUIVER_BOW_TYPES, accessoriesFor, gearSignature } from '../data/items.js';
+import { getItem, ITEMS, MELEE_REACH, accessoriesFor, gearSignature } from '../data/items.js';
+import { burstSize, rangedKind } from '../data/rangedShots.js';
 import { chebyshev, randInt, weightedPick, capitalize, damageNumber, formatNumber, aOrAn, AOrAn } from '../core/utils.js';
 import {
   TILE, TICK_MS, COMBAT_BEAT_MS, AGILITY_ATK_MAX, RESPAWN_TICKS, AUTOSAVE_TICKS, DAY_CYCLE_MS,
@@ -312,13 +313,13 @@ const ROAD_PACE = 0.75;        // step time on a road or bridge: a third quicker
 const LONGBOW_DMG = RANGED_TYPE_DMG.longbow;
 const ARROW_CONTACT_MS = 120;
 const RANGED_TOOL_SHOTS = {
-  rescue_hose: { kind: 'water_jet', tint: '#91ddff' },
-  rescue_net: { kind: 'rescue_mesh', tint: '#94d3b9' },
-  selfie_stick: { kind: 'ring_flash', tint: '#fff3b0' },
-  laptop: { kind: 'pitch_deck', tint: '#9fd3ff' },
-  flash_camera: { kind: 'camera_flash', tint: '#a4c7ff', travel: { start: 70, speed: 3.4, max: 170 } },
-  signal_paddle: { kind: 'platform_signal', tint: '#75edb6', travel: { start: 90, speed: 1.8, max: 275 } },
-  parking_coupon_book: { kind: 'parking_coupon', tint: '#ffc891', travel: { start: 120, speed: 0.9, max: 425 } },
+  rescue_hose: { tint: '#91ddff' },
+  rescue_net: { tint: '#94d3b9' },
+  selfie_stick: { tint: '#fff3b0' },
+  laptop: { tint: '#9fd3ff' },
+  flash_camera: { tint: '#a4c7ff', travel: { start: 70, speed: 3.4, max: 170 } },
+  signal_paddle: { tint: '#75edb6', travel: { start: 90, speed: 1.8, max: 275 } },
+  parking_coupon_book: { tint: '#ffc891', travel: { start: 120, speed: 0.9, max: 425 } },
 };
 // Sniper rifles fire only every 1.5s, but each round hits this many times as hard.
 const RIFLE_DMG = RANGED_TYPE_DMG.rifle;
@@ -1580,7 +1581,8 @@ export class Game extends GameFields {
       // A close shot can be shorter than a single slow frame. Let the
       // renderer schedule it before pruning. Without a renderer it still
       // expires on the next update, just like the other transient effects.
-      if (e.life <= adt && e.life === e.maxLife && e.kind === 'bullet' && (e.fromCaster || e.follows) && !e._launched) e.life = 1;
+      if (e.life <= adt && e.life === e.maxLife && !e._launched &&
+          (e.skillFlight || e.type === 'shadowVolley' || (e.kind === 'bullet' && (e.fromCaster || e.follows)))) e.life = 1;
       else e.life -= adt;
       if (e.life <= 0 && e.kind === 'bullet' && e.landed) {
         if (e.contactSound && e._launched && !this.skipPresentation && !this.backgroundProgress) {
@@ -3129,8 +3131,8 @@ export class Game extends GameFields {
     const raw = dmg;
     const c = this._critHit(dmg, mods.off.critCh); dmg = c.dmg;
     const strike = this._handStrike(npc);
-    fx(c.crit, strike, dmg > 0);
-    this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || dmg >= offMax), strike });
+    const skillShot = fx(c.crit, strike, dmg > 0);
+    this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || dmg >= offMax), strike, skillShot });
     const ranged = this.combatMode() === 'ranged';
     if (dmg > 0) {
       this.spawnHitSparks(npc, !ranged && c.crit ? '#ffd24a' : '#e6f2ff', this.jobClass, strike);
@@ -4247,7 +4249,7 @@ export class Game extends GameFields {
     if (dmg > 0) {
       const sound = impactCue(npc.def, npc.npcId, wasCrit);
       const shot = opts.strike?.shot ?? opts.skillShot;
-      if (shot?.gun === 'pistol' || shot?.gun === 'rifle') shot.contactSound = sound;
+      if (shot?.kind === 'bullet') shot.contactSound = sound;
       else this.bus.emit('sfx', sound, npc);
       this._hitAdrenaline(wasCrit);
     }
@@ -4422,7 +4424,7 @@ export class Game extends GameFields {
   /** A longbow arrow passes through its target into up to longbowPierceFoes()
    *  monsters lined up behind it (nearest first), each taking LONGBOW_PIERCE_SHARE
    *  of the shot (rolling its own crit, at least 1), with Ranged XP. */
-  _longbowPierce(target, raw, style, ammo, shotDelay = 0) {
+  _longbowPierce(target, raw, style, ammo, shotDelay = 0, follows = null) {
     const p = this.player;
     const dx = target.x - p.x, dy = target.y - p.y, len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len;
@@ -4452,11 +4454,11 @@ export class Game extends GameFields {
       if (o.hp <= 0) this.killNpc(o);
     }
     // The arrow flies on from the target to the last foe it pierced.
-    if (this._instantSkill) return;
+    if (this._instantSkill && !follows) return;
     const from = target.renderCenter(), to = hits[hits.length - 1][1].renderCenter();
     const life = 120 + Math.hypot(to.x - from.x, to.y - from.y) / 0.8 + ARROW_CONTACT_MS;
     this.effects.push({ type: 'projectile', kind: 'arrow', jobClass: this.jobClass, x: from.x, y: from.y - 8, ex: to.x, ey: to.y - 8,
-      attackSerial: p.attackSerial, shotDelay,
+      attackSerial: p.attackSerial, shotDelay, follows,
       color: '#d9c45a', life, maxLife: life, contact: ARROW_CONTACT_MS, arc: 0, ammo, crit: false, gun: null });
   }
 
@@ -4487,7 +4489,10 @@ export class Game extends GameFields {
         const raw = Math.max(1, Math.round(rollHit(fullMax) * SHORTBOW_FAN_SHARE));
         const c = this._aoeCrit(this._aoeShare(activeStrikeDamage(raw, mods), target, o));
         const d = Math.min(o.hp, c.dmg);
-        this._projectile(o, tint, shot, 0, !!c.critX, { ammo, landed: first && d > 0 });
+        // One arrow per extra target for an instant volley, even when
+        // the skill rolls several waves of damage against that target.
+        const release = first && this._instantSkill && !this.skipPresentation && !this.backgroundProgress ? {} : null;
+        this._projectile(o, tint, shot, 0, !!c.critX, { ammo, landed: first && d > 0, burst: 1 }, release);
         this._damageFoeFromAttack(o, d);
         this.addHitsplat(o, d, { aoe: true, noMerge: true, tint: '#d9c45a', critX: c.critX });
         for (const x of combatXpRanged(style, d)) this.skills.addXp(x.skill, x.xp * m);
@@ -4749,10 +4754,10 @@ export class Game extends GameFields {
     if (this.jobClass === 'merchant') Mercs.onMerchantAttack(this);
     const toolShot = RANGED_TOOL_SHOTS[wpn.weaponType];
     const shot = this._shotKind(wpn);
-    // Rifle shots, including skills, play their report at the muzzle marker.
+    // Guns play their report at the actual muzzle marker for each hand.
     const rifle = wpn.weaponType === 'rifle';
     const planted = wpn.weaponType === 'pistol' || rifle;
-    if (!planted || (this._instantSkill && !rifle)) this.bus.emit('sfx', `atk:${wpn.weaponType || 'shortbow'}`);
+    if (!gun) this.bus.emit('sfx', `atk:${wpn.weaponType || 'shortbow'}`);
     const tint = toolShot?.tint || (wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : shot === 'shuriken' ? '#cfd8e6' : '#d9c45a');
     const style = this.player.rangedStyle;
     this._hand = 'main';   // dual pistols: each fires with its own stats (see _offHandBlow)
@@ -4767,7 +4772,9 @@ export class Game extends GameFields {
     const splashAt = fisherRod && !mods.spec && !mods.ability?.aoe ? npc.tile() : null;
     const professionShot = fisherRod || !!toolShot;
     this._swingToward(this.player, npc, mods.ability?.id, planted);
-    if (this.jobClass === 'ninja' && shot === 'shuriken' && this._instantSkill && !this.skipPresentation && !this.backgroundProgress) {
+    const showSkill = this._instantSkill && !this.skipPresentation && !this.backgroundProgress;
+    const ninjaVolley = this.jobClass === 'ninja' && wpn.weaponType === 'shuriken';
+    if (showSkill && ninjaVolley) {
       // One cosmetic fan per cast. Extra damage rolls never add more blades.
       const skill = mods.ability?.id ?? mods.spec?.id;
       const life = skill === 'thousand_blades' ? 340 : 300;
@@ -4804,7 +4811,7 @@ export class Game extends GameFields {
       boost = this._skillDamageBoost(mods, baseMax, effMax, { hits: guaranteedShots, spread, hitScale: arrowDmg, offGap });
     }
     const fanAmmo = fan.length ? [] : null;
-    let firstFlight, firstHitRound, firstHitShot;
+    let firstFlight, firstHitRound, firstHitShot, firstArrow;
     this._shotAmmo = arrowId;
     for (let i = 0; i < shots && npc.hp > 0; i++) {
       // A shortbow's spread of three costs one arrow, as a single shot did before
@@ -4827,12 +4834,15 @@ export class Game extends GameFields {
         : gun ? { roundId, landed: dmg > 0 }
         : shot === 'arrow' && i === 0 ? { landed: dmg > 0 } : null;
       const strike = this._handStrike(npc);
-      // An instant skill has no delayed strike. Give its first rifle round
-      // a separate flight so one trigger pull still has one visible bullet,
-      // even when a perk adds damage rolls. Keep the number immediate.
-      const skillRelease = rifle && this._instantSkill && i === 0 && !this.skipPresentation && !this.backgroundProgress ? {} : null;
-      const flight = this._projectile(npc, tint, shot, offset, shotCrit, appearance, strike ?? skillRelease);
+      // One flight per visible release, including the shortbow's fan. A
+      // skill can roll many hits in the same pose. Keep its visual separate
+      // from the strike clock so the numbers and damage remain immediate.
+      const skillRelease = showSkill && !ninjaVolley && i < spread ? {} : null;
+      const flight = this._projectile(npc, tint, shot, skillRelease && spread === 1 ? 0 : offset,
+        shotCrit, appearance, strike ?? skillRelease);
+      if (skillRelease?.shot && spread > 1) skillRelease.shot.fanOffset = offset;
       firstFlight ??= flight;
+      if (i === 0 && shot === 'arrow') firstArrow = strike?.shot ?? skillRelease?.shot;
       this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod, strike, skillShot: skillRelease?.shot });   // each arrow of a spread shows its own number
       if (gun && dmg > 0) {
         if (firstHitRound === undefined) {
@@ -4859,21 +4869,19 @@ export class Game extends GameFields {
       const max = playerRangedVsNpc(this.skills, this.equipment, style, npc.def, oStr, 'off', offWeapon.noAmmo ? 1 : arrowM).max * pr;
       // Match the off-hand power above, including a reload between hands.
       const roundId = gun ? Rounds.loadedRound(this.equipment) : null;
-      const r = this._offHandBlow(npc, max, mods, (crit, off, landed) =>
-        this._projectile(npc, '#fff2b0', shot, 0.6, crit, gun ? { roundId, landed } : null, off));
+      const r = this._offHandBlow(npc, max, mods, (crit, off, landed) => {
+        const skillRelease = showSkill && !ninjaVolley ? {} : null;
+        this._projectile(npc, '#fff2b0', shot, 0.6, crit, gun ? { roundId, landed } : null, off ?? skillRelease);
+        return skillRelease?.shot;
+      });
       if (gun && r.dmg > 0 && firstHitRound === undefined) firstHitRound = roundId;
       total += r.dmg; offRaw = r.raw || 0;
-    } else if (offWeapon && !this._instantSkill) {
+    } else if (offWeapon && !(showSkill && ninjaVolley)) {
       // A lethal opening shot leaves the other item in guard. There is
       // no second projectile to accompany a second release.
       this.player.swingAim.mainOnly = true;
     }
     this._hand = null;
-    // A travelling rifle round paints its own impact on arrival.
-    if (this._instantSkill && !firstHitShot && firstHitRound !== undefined && !this.skipPresentation && !this.backgroundProgress) {
-      const to = npc.renderCenter();
-      this._roundImpact(firstHitRound, wpn.weaponType, to.x, to.y - 8);
-    }
     // Shurikens ricochet off the target into one more foe nearby (60% of the hit,
     // both hands' throws together); chakrams bounce on into two more (45% each).
     const rc = RICOCHET[wpn.weaponType];
@@ -4899,8 +4907,8 @@ export class Game extends GameFields {
     // A Merchant's thrown coins scatter into the foes beside the target, as its allies' do.
     if (wpn.coins && raw > 0) Mercs.allyCleave(this, npc, raw, true);
     this._abilityAoe(npc, raw, 'ranged');
-    if (wpn.weaponType === 'rifle' && raw > 0) this._riflePierce(npc, raw, style, firstHitShot?.maxLife ?? firstFlight, firstHitRound, firstHitShot);
-    if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style, arrowId, firstFlight);
+    if (rifle && raw > 0) this._riflePierce(npc, raw, style, firstHitShot?.maxLife ?? firstFlight, firstHitRound, firstHitShot);
+    if (wpn.weaponType === 'longbow' && raw > 0) this._longbowPierce(npc, raw, style, arrowId, firstFlight, firstArrow);
     this._resetCooldown(this.attackInterval());
     this._postAttack(npc);
   }
@@ -5299,14 +5307,7 @@ export class Game extends GameFields {
 
   /** Ranged projectiles follow the equipped weapon. Only quiver weapons get arrow art. */
   _shotKind(wpn) {
-    const type = wpn?.weaponType;
-    const toolShot = RANGED_TOOL_SHOTS[type];
-    if (toolShot) return toolShot.kind;
-    if (QUIVER_BOW_TYPES.has(type)) return 'arrow';
-    if (wpn?.coins) return 'coin';
-    if (Rounds.GUN_TYPES.has(type)) return 'bullet';
-    if (type === 'shuriken' || type === 'chakram') return 'shuriken';
-    return type === 'casting_rod' ? 'rod_hook' : 'bolt';
+    return rangedKind(wpn?.weaponType) ?? (wpn?.coins ? 'coin' : 'bolt');
   }
 
   _roundImpact(roundId, gun, x, y, targetOffsetY = 0, elapsed = 0) {
@@ -5317,8 +5318,8 @@ export class Game extends GameFields {
   }
 
   _projectile(npc, color, kind = 'bolt', spread = 0, crit = false, extra = null, release = null) {
+    if (this._instantSkill && !release) return 0;
     const gun = kind === 'bullet' ? this.weaponType() : null;
-    if (this._instantSkill && !(gun === 'rifle' && release)) return 0;
     const { origin, travel, ...appearance } = extra || {};
     const from = origin ?? this.player.renderCenter();
     const to = npc.renderCenter();
@@ -5330,9 +5331,11 @@ export class Game extends GameFields {
     const dist = Math.hypot(to.x - fx, to.y - from.y);
     const thrown = kind === 'shuriken' ? this.equipment.get(this._hand === 'off' ? 'shield' : 'weapon') : null;
     // Bullets are the quickest of all; shurikens spin across a little slower than arrows.
+    const skill = this._abHit;
+    const burst = this._instantSkill ? burstSize(this.weaponType(), skill?.skill, this.equipment.isDualWielding(), this._hand === 'off') : 1;
     const life = travel ? Math.min(travel.max, travel.start + dist / travel.speed) + Math.abs(spread) * 16
       : kind === 'arrow' ? Math.min(650, 140 + dist / 0.55) + Math.abs(spread) * 40
-      : kind === 'bullet' ? flightMs(kind, dist, gun) + Math.abs(spread) * 12
+      : kind === 'bullet' ? Math.max(this._instantSkill ? 105 : 0, flightMs(kind, dist, gun)) + Math.abs(spread) * 12 + (burst - 1) * 32
         : kind === 'shuriken' || kind === 'coin' ? Math.min(560, 120 + dist / 0.6) + Math.abs(spread) * 40
           : kind === 'rod_hook' ? Math.min(500, 155 + dist * 1.4)
             : kind === 'marking_pen' ? Math.min(435, 315 + dist * 0.4)
@@ -5348,6 +5351,7 @@ export class Game extends GameFields {
     const contact = !appearance.landed ? 0 : kind === 'arrow' ? ARROW_CONTACT_MS
       : hasContact ? (kind === 'marking_pen' ? 205 : kind === 'pitch_slip' ? 300 : 135) : 0;
     const shot = { type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
+      ...(this._instantSkill && { skillFlight: true, ability: skill?.skill?.id, burst }),
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,
       attackSerial: this.player.attackSerial, shotHand: this._hand === 'off' ? 'off' : 'main',
       arc: kind === 'arrow' || kind === 'rod_hook' ? Math.min(22, dist * 0.09) : 0,
@@ -5365,7 +5369,6 @@ export class Game extends GameFields {
     if (kind === 'shuriken' && !origin && this.shadowCloneActive()) shot.shadowClone = this.stackBuffs.shadow_clone;
     if (release) release.shot = shot;
     this.effects.push(shot);
-    const skill = this._abHit;
     if (!origin && this._hand !== 'off' && skill?.skill && !skill.used && skill.target === npc) {
       skill.flight = life;
       skill.shot = shot;

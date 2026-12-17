@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
-import { starterWeapon } from '../src/data/classes.js';
+import { CLASSES, starterWeapon } from '../src/data/classes.js';
 import { ITEMS } from '../src/data/items.js';
 import { airborne, shotLift } from '../src/render/airdepth.js';
 import { censerBolt, trackCenserShot } from '../src/render/censerSwing.js';
@@ -13,6 +13,30 @@ import { releasedItem } from '../src/render/heldWeapons.js';
 import { Renderer, releaseHeroShots } from '../src/render/renderer.js';
 import { heroView } from '../src/render/motionkit.js';
 import { drawProfessionShot } from '../src/render/professionShots.js';
+import { drawFlight, rangedKind } from '../src/render/skills/flight.js';
+
+test('all ranged weapons paint moving shots when the preview seeks backwards with reduced effects', () => {
+  const weapons = CLASSES.filter(cls => cls.style === 'ranged').map(cls => cls.weapon);
+  const noop = () => {};
+  for (const gun of [...weapons, 'crossbow', 'chakram']) {
+    const shot = { gun, kind: rangedKind(gun), x: 30, y: 48, ex: 170, ey: 43, maxLife: 320, arc: 7,
+      crossbow: gun === 'crossbow' };
+    assert.ok(shot.kind, gun);
+    for (const t of [.75, .25]) {
+      let firstX, painted = 0;
+      const ink = () => painted++;
+      const ctx = { globalAlpha: 1, save: noop, restore: noop, translate(x, y) {
+        assert.ok(Number.isFinite(x) && Number.isFinite(y), gun);
+        firstX ??= x;
+      }, scale: noop, rotate: noop, clip: noop, beginPath: noop, closePath: noop, moveTo: noop,
+      lineTo: noop, quadraticCurveTo: noop, bezierCurveTo: noop, arc: noop, ellipse: noop, rect: noop,
+      fill: ink, stroke: ink, fillRect: ink, drawImage: ink };
+      drawFlight(ctx, shot, t, { calm: true, detail: false });
+      assert.ok(painted > 0, gun);
+      assert.equal(firstX, shot.x + (shot.ex - shot.x) * t, gun);
+    }
+  }
+});
 
 function paintArrow(shot, life = shot.life, { calm = true, ...quality } = {}) {
   const fills = [], strokes = [], positions = [], paths = [], noop = () => {};

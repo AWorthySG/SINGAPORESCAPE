@@ -3,13 +3,15 @@
 // directly so scrubbing backwards never creates gameplay events.
 import { requestGameFrame } from '../core/loop-controller.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
+import { burstSize } from '../data/rangedShots.js';
 import { CLASS_BY_ID, starterWeapon, weaponTypeOf } from '../data/classes.js';
 import { canDualWield, starterOffhand } from '../game/equipment.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
-import { loadedRound } from '../game/rounds.js';
+import { isArrow, loadedRound } from '../game/rounds.js';
+import { SHORTBOW_ARROWS } from '../game/volleys.js';
 import { sampleActiveSkill } from '../render/heroanim.js';
 import { itemIconImage } from '../render/icons.js';
-import { drawRoundFlight } from '../render/roundFx.js';
+import { drawFlight, rangedKind } from '../render/skills/flight.js';
 import { drawShadow, drawPlayer } from '../render/sprites.js';
 import { drawRide } from '../render/vehicleRide.js';
 import { heroReady, prefersReducedMotion } from './title.js';
@@ -38,34 +40,55 @@ function preview(button, game, skill, cls) {
     gait: { phase: 0, move: 0, turn: 0, run: false } };
   const first = sampleActiveSkill(skill.id, 0, info);
   const peak = first.hits?.length ? Math.min(...first.hits) : .5;
-  const rifle = info.weapon === 'rifle' && first.kind === 'combat';
-  const scale = 4.4, originX = rifle ? 162 : 282, originY = 253;
-  const roundId = rifle && game.jobClass === cls ? loadedRound(game.equipment, 'rifle') : null;
-  let bullet = null;
+  const kind = first.kind === 'combat' && first.hits?.length && rangedKind(info.weapon);
+  const scale = 4.4, originX = kind ? 162 : 282, originY = 253;
+  const equipped = game.jobClass === cls ? game.equipment : null;
+  const roundId = kind === 'bullet' && equipped ? loadedRound(equipped, info.weapon) : null;
+  const quiver = equipped?.ammo;
+  const ammo = kind === 'arrow' && quiver?.qty > 0 && isArrow(quiver.id) ? quiver.id : null;
+  const rodTip = kind === 'rod_hook' ? {} : null;
+  const releases = [];
   const duration = skill.ride ? 1800 : 1250;
   let playing = !(game.reduceMotion || prefersReducedMotion());
   let u = playing ? 0 : peak, last = null, pending = false;
 
-  // The slider can jump straight to recoil. Capture the barrel on the
-  // actual release pose once, before clearing the canvas for the requested
-  // frame. This is read-only and never calls the combat or ammo handlers.
-  function rifleFlight() {
-    const main = { want: 1 };
-    const anim = sampleActiveSkill(skill.id, peak, info);
-    anim.attackSerial = main.want;
+  // The slider can jump straight to recovery. Sample each hand at its
+  // actual release marker before clearing the canvas for the requested
+  // pose. No combat events or supply changes are needed for a replay.
+  function capture(index, marker, span) {
+    const hand = { want: 1 }, tool = {};
+    const anim = sampleActiveSkill(skill.id, marker, info);
+    anim.attackSerial = hand.want;
     ctx.setTransform(scale, 0, 0, scale, originX, originY);
-    drawPlayer(ctx, 0, -15, { ...opts, anim, time: peak * duration, swingK: peak, shotHands: { main } });
-    if (main.serial !== main.want) return null;
-    const x = (main.x - originX) / scale, y = (main.y - originY) / scale;
-    return { gun: 'rifle', roundId, fromCaster: true, x, y, ex: (canvas.width - originX) / scale + 20, ey: y };
+    drawPlayer(ctx, 0, -15, { ...opts, anim, time: marker * duration, swingK: marker,
+      shotHands: { [index ? 'off' : 'main']: hand }, professionHand: tool, rodTip });
+    const tip = rodTip?.x != null ? rodTip : hand.serial === hand.want ? hand : tool;
+    if (tip.x == null) return null;
+    const x = (tip.x - originX) / scale, y = (tip.y - originY) / scale;
+    const ex = (canvas.width - originX) / scale + 20;
+    const ey = kind === 'bullet' ? y : -17;
+    const count = info.weapon === 'shortbow' ? SHORTBOW_ARROWS : 1;
+    return Array.from({ length: count }, (_, i) => ({
+      kind, gun: info.weapon, ability: skill.id, roundId, ammo, crossbow: info.weapon === 'crossbow',
+      burst: burstSize(info.weapon, skill, info.dual, index > 0),
+      thrown: kind === 'shuriken' ? (index ? gear.offhandWeaponId : gear.weaponId) : null, fromCaster: true,
+      x, y, ex, ey: ey + (i - (count - 1) / 2) * 15, arc: Math.min(9, (ex - x) * .075),
+      // The hook starts at the release point. The line follows the live tip.
+      rodX: x, rodY: y, maxLife: span * duration,
+    }));
   }
 
   function draw() {
     const anim = sampleActiveSkill(skill.id, u, info);
     const time = u * duration;
-    const flight = (u - peak) / .26;
-    const inFlight = rifle && flight >= 0 && flight < 1;
-    if (inFlight) bullet ??= rifleFlight();
+    if (kind) {
+      // Paired clips may lead with the far hand. Keep the weapon's own
+      // marker order and leave time to finish both flights before replay.
+      anim.hits.forEach((marker, index) => {
+        const span = Math.min(kind === 'bullet' ? .26 : .39, 1 - marker);
+        if (u >= marker && u < marker + span) releases[index] ??= capture(index, marker, span);
+      });
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (skill.ride) {
@@ -75,11 +98,16 @@ function preview(button, game, skill, cls) {
     } else {
       ctx.setTransform(scale, 0, 0, scale, originX, originY);
       drawShadow(ctx, 0, 0, 11, 4);
-      drawPlayer(ctx, 0, -15, { ...opts, anim, time, swingK: anim.kind === 'combat' ? u : -1 });
-      if (inFlight && bullet) {
-        const x = bullet.x + (bullet.ex - bullet.x) * flight;
-        drawRoundFlight(ctx, bullet, flight, x, bullet.y, true, false);
-      }
+      drawPlayer(ctx, 0, -15, { ...opts, anim, time, rodTip, swingK: anim.kind === 'combat' ? u : -1 });
+      releases.forEach((shots, index) => {
+        if (!shots) return;
+        const t = (u - anim.hits[index]) * duration / shots[0].maxLife;
+        if (t < 0 || t >= 1) return;
+        for (const shot of shots) {
+          shot.life = (1 - t) * shot.maxLife;
+          drawFlight(ctx, shot, t, { rodTip });
+        }
+      });
     }
     slider.value = String(Math.round(1000 * u));
     const label = playing ? 'Pause' : u >= 1 ? 'Replay' : 'Play';
@@ -112,7 +140,7 @@ function preview(button, game, skill, cls) {
     paintSoon();
   };
   control.onclick = () => {
-    if (!playing && u >= 1) { u = 0; info.variant++; }
+    if (!playing && u >= 1) { u = 0; info.variant++; releases.length = 0; }
     playing = !playing;
     last = null;
     paintSoon();
@@ -121,7 +149,7 @@ function preview(button, game, skill, cls) {
   // weapon image. Listen on each actual image, not on the canvas.
   for (const id of [gear.weaponId, gear.offhandWeaponId, gear.shieldId]) {
     const img = id && itemIconImage(id);
-    if (img && !img.complete) img.addEventListener('load', () => { bullet = null; paintSoon(); }, { once: true });
+    if (img && !img.complete) img.addEventListener('load', () => { releases.length = 0; paintSoon(); }, { once: true });
   }
   paintSoon();
 }

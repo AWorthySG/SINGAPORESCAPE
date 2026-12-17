@@ -75,7 +75,8 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     assert.ok(g.abilityCd[ability('X').id] > 0, 'auto rotation used the threshold');
     assert.ok(professionPoints(g) < 3, 'using the threshold spent the saved resource');
     if (id === 'tailor') assert.ok(foe.sunder > 0.1, 'stitches enhanced the armour break');
-    assert.ok(!g.effects.some((e) => e.type === 'projectile'), 'active skills have no projectile flight');
+    assert.equal(g.effects.some((e) => e.type === 'projectile'), style === 'ranged',
+      'ranged job skills release their tool during Auto Battle');
   });
 }
 
@@ -602,7 +603,7 @@ test('ordinary profession attacks still use their own projectiles and poses', (t
   assert.equal(heroAnimFrame(g, 1000).id, 'workbook_cast');
 });
 
-test('profession skills deal damage immediately and play the named follow-through without a projectile', () => {
+test('profession skills deal damage immediately and play the named follow-through, including the Fisher’s hook', () => {
   for (const [cls, ability, pose] of [
     ['fisher', 'reel_in', 'rod_reel'], ['tailor', 'running_stitch', 'spool_stitch'],
     ['tuition_teacher', 'worked_example', 'workbook_example'], ['tuition_teacher', 'full_marks', 'workbook_marks'],
@@ -616,7 +617,8 @@ test('profession skills deal damage immediately and play the named follow-throug
     const serial = g.player.attackSerial;
     g.activateAbility(ability);
     assert.ok(g.abilityCd[ability] > 0 && enemy.hp < enemy.maxHp, ability);
-    assert.ok(!g.effects.some((e) => e.type === 'projectile'), ability);
+    assert.deepEqual(g.effects.filter(e => e.type === 'projectile').map(e => e.kind),
+      cls === 'fisher' ? ['rod_hook'] : [], ability);
     assert.equal(g.player.attackSerial, serial + 1, ability);
     assert.equal(heroAnimFrame(g, 1000).id, pose, ability);
   }

@@ -4,6 +4,7 @@ import { getItem, MELEE_REACH } from '../data/items.js';
 import { shortcutChord } from '../data/keyboard.js';
 import { abilitiesFor, CLASS_TECHNIQUES } from '../data/abilities.js';
 import { HERO_CLIPS } from '../render/heroanim.js';
+import { arenaPlayback } from '../render/skills/arenaFx.js';
 import { baseAttackSeconds } from '../game/gear.js';
 import { HeroStage, heroReady, swingActor } from './title.js';
 import { gameNow } from '../core/loop-controller.js';
@@ -65,15 +66,19 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     destination = x;
     const skill = skills.find(a => a?.key?.toLowerCase() === key);
     if (!skill) return;
+    const flight = hit && cls.style === 'ranged' && !still ? arenaPlayback(classId, skill, skill.key, true) : null;
     let struck = false;
     swingActor(actor, now, {
       id: skill.id, strike: hit, duration: skill.tier === 'ultimate' ? 620 : 480,
+      draw: flight?.draw,
       capture(frame, at) {
         // The dummy reacts to the first connecting hand. A guard has
         // its own animation and does not jolt the dummy.
-        if (!hit || struck || frame.u < (frame.hits?.length ? Math.min(...frame.hits) : .5)) return;
-        struck = true;
-        lastHit = at;
+        if (hit && !struck && frame.u >= (frame.hits?.length ? Math.min(...frame.hits) : .5)) {
+          struck = true;
+          lastHit = at;
+        }
+        return flight?.capture(frame, at);
       },
     });
   };
@@ -124,7 +129,8 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     attackQueued = false;
     actor.fx = x <= DUMMY_TILE ? 1 : -1;
     destination = x;
-    swingActor(actor, now);
+    const flight = !still && cls.style === 'ranged' && inReach() ? arenaPlayback(classId, {}, null, true) : null;
+    swingActor(actor, now, flight);
     const contact = (HERO_CLIPS[actor.clip]?.hits?.[0] ?? .5) * actor.attackMs;
     nextAttack = now + Math.max(interval, contact);
     if (inReach()) hitAt = now + contact;
@@ -147,7 +153,8 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     }
     if (attackQueued && now >= nextAttack) attack(now);
     dummy.classList.toggle('hit', !still && lastHit > 0 && now - lastHit < 140);
-    return [{ actor, x: x / LANE_TILES * w, y: h * .83, scale: Math.min(w / 324, h / 107, 1.3) }];
+    return [{ actor, x: x / LANE_TILES * w, y: h * .83, scale: Math.min(w / 324, h / 107, 1.3),
+      targetX: DUMMY_TILE / LANE_TILES * w }];
   }, { fps: 40 });
 
   const move = (direction, repeat = false) => {

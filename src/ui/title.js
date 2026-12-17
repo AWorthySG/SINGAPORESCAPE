@@ -295,6 +295,9 @@ export class HeroStage {
     for (const a of this.layout(w, h, now)) {
       ctx.setTransform(dpr * a.scale, 0, 0, dpr * a.scale, dpr * a.x, dpr * a.y);
       if (!drawClassHero(ctx, a.actor, 0, 0, now, this.still)) all = false;
+      else if (a.targetX != null) {
+        a.actor.playback?.draw?.(ctx, now, 0, (a.targetX - a.x) / a.scale, a.actor.fx);
+      }
     }
     // Still stages stop redrawing after a while: only once every hero is on it.
     if (all) this._drawn++;
