@@ -11,7 +11,7 @@ const modes = new Set(['quick', 'create', 'join', 'resume']);
 // Match formats a v3 live server understands. Older clients send none.
 const formats = new Set(['1v1', '2v2', 'ffa4']);
 
-export async function liveTicket(deps, user, { cls, mode, code, format = '1v1' }) {
+export async function liveTicket(deps, user, { cls, mode, code, format = '1v1', ranked = false }) {
   // Use the existing room budgets with independent counters so connecting
   // never affects polling or invitations in a turn-based match.
   const player = 'live:' + user;
@@ -28,7 +28,9 @@ export async function liveTicket(deps, user, { cls, mode, code, format = '1v1' }
   }
   if (mode === 'create') await limit(deps, 'arenaRoomCreate', player);
   const ticket = randomBytes(32).toString('hex');
-  await deps.store.setEx(key(ticket), JSON.stringify({ user, cls, mode, code, format }), TTL_SECONDS);
+  // Ranked is only a wish: the live server decides whether a match is rated
+  // (a ranked Quick queue, or a private room where every player chose it).
+  await deps.store.setEx(key(ticket), JSON.stringify({ user, cls, mode, code, format, ranked: ranked === true }), TTL_SECONDS);
   return { ticket };
 }
 

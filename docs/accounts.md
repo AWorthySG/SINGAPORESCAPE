@@ -149,7 +149,8 @@ Each class has its own attack interval and Haste. Both players start with
 100 SP and recover 6 per second. Z and G are free. X costs 24, C costs 18,
 T costs 30 and B costs 45. The two drivers have a permanent passive in
 place of B. A missed or interrupted attack still spends the SP and cooldown.
-Live matches have no rating or rewards and leave saves and gear alone.
+Live matches never touch saves or gear. Ranked matches move a ladder
+rating and earn cosmetic season rewards only (see "Ranked live ladder").
 The world continues to run behind the Arena.
 
 **The battleground** (`src/arena/liveMap.js`, map id `battleground`) is a
@@ -212,6 +213,115 @@ computer opponents (`src/arena/livePractice.js`) in every mode.
   Enable the workers.dev endpoint and keep its address in
   `src/ui/liveConnection.js` in sync. Republish the Worker when changing
   live rules or class profiles. The site build does not publish this Worker.
+
+### Ranked live ladder
+
+Results are decided only by the live Worker: the LiveDuel object that
+simulated a match reports it straight to the `Ladder` Durable Object (an
+internal object-to-object call). No browser ever sends a result. The rules
+are in `src/arena/liveRanked.js`, the bookkeeping in
+`tools/live-arena/ladder.js`, the panel in `src/ui/liveLadder.js`.
+
+- **Ranked or Unranked.** The ladder panel's switch (saved per device in
+  `localStorage['ss-live-ranked']`, default Ranked) adds `ranked: true` to
+  the `liveTicket` request; the ticket carries it to the Worker. Quick match
+  has a ranked and an unranked queue per format. A private room is rated
+  only if its host chose Ranked **and** every guest did too. Practice is
+  never rated. If the Worker has no `LADDER` binding, everything is unranked.
+- **Ratings.** Elo, starting at 1000, floor 100, K = 48 for a player's first
+  10 matches in a season and format, then 32. 1v1 is plain Elo; 2v2 moves
+  each player by their team's average rating against the other team's; in
+  free-for-all each player plays a pairwise Elo game against every rival
+  from the final placings, scaled by 1/3. Teams the live rules can't
+  separate share a place (a draw).
+- **Auto.** Auto combat is allowed in ranked play. A fighter who spent at
+  least half the match on Auto moves by 0.75× the usual change (up or
+  down; rivals are unaffected), and ladder entries for players who played
+  most of their season on Auto carry an "Auto" marker.
+- **Anti-abuse.**
+  - A forfeit or a disconnect past the 12-second grace is always a loss,
+    placed below everyone, even if a teammate carries the win.
+  - Matches shorter than 60 seconds after the countdown don't count; if
+    someone quit, only the quitter is rated (a loss) and nobody gains.
+  - Same-pair farming: the first three rated matches between two accounts
+    in 24 hours count fully, the fourth half, the fifth a quarter, then
+    nothing until the day has passed.
+  - A match ending with everyone gone is not rated. Reports are de-duplicated
+    by match id.
+- **Matchmaking.** The ranked queue puts a newcomer in the open room whose
+  players' average rating is closest, within a band that widens with the
+  room's wait: ±100, ±200 after 15 s, ±400 after 30 s, anyone after 45 s.
+  Every 5 seconds the Matchmaker looks for two waiting rooms whose bands now
+  meet and sends the younger room's players a `requeue` message; the client
+  queues again and joins the older room.
+- **Seasons** are calendar months in UTC (id `YYYY-MM`). A season needs no
+  timer: the first time an account is touched in a new season, its earlier
+  seasons are settled, and each format's rating starts from last season's
+  pulled halfway to 1000.
+- **Tiers and rewards** (after 5 placement matches in a format): Bronze
+  (below 1100), Silver 1100, Gold 1250, Jade 1400, Merlion 1600. At season
+  end the best placed tier across formats grants that tier's title (Kopi
+  Scrapper, Hawker Hero, Void Deck Victor, Jade Lion, Merlion Legend), its
+  name-pill badge and, from Gold up, a portrait frame. Cosmetic only. The
+  player equips them in the panel; `src/arena/liveLook.js`
+  (`getEquippedLook()`, `setEquippedLook(patch)`) keeps the choice in
+  `localStorage['ss-live-look']`.
+- **Ladder storage** (in the `Ladder` object): `r:<season>:<format>:<user>`
+  season records (rating, peak, wins, losses, draws, streak, best streak,
+  matches, matches on Auto, last played), `p:<user>` (cosmetics, seasons
+  played and rewarded, last 10 results), `pair:<a>:<b>` (meetings in the
+  last day) and `seen` (the last 500 match ids).
+- **Endpoints** on the Worker (CORS for the same game origins):
+  - `GET /ladder/top?format=1v1|2v2|ffa4&season=YYYY-MM&n=50` (public) ->
+    `{ season, label, endsAt, format, top: [{ rank, user, rating, tier, w, l, d, played, streak, auto }] }`.
+  - `GET /ladder/me?user=<name>&format=…` with header `X-Ladder-Key:
+    <LADDER_SECRET>` -> `{ user, season, label, endsAt, formats: { <format>:
+    { rank, rating, tier, w, l, d, played, placement, peak, streak, auto } },
+    cosmetics, recent, board }`. Only the site's API calls it.
+  - The game calls `POST /api/arena` with `{ action: 'liveLadder', format }`
+    (signed in). The API checks the account token, then fetches
+    `/ladder/me` with the shared key. Without `LIVE_LADDER_SECRET` it
+    answers `{ configured: false }`; if the Worker doesn't answer,
+    `{ configured: true, available: false }`. The panel then tries the
+    public `/ladder/top`, and otherwise shows "Coming soon".
+
+**Deploying the ladder (once, by hand; nothing here is automatic):**
+
+1. Choose a random secret of at least 16 characters, e.g.
+   `openssl rand -hex 24`.
+2. Bundle the Worker as above:
+   `npx --yes esbuild@0.28.2 tools/live-arena/worker.js --bundle --format=esm --minify --target=es2022 --external:cloudflare:workers --outfile=/tmp/worker.mjs`.
+3. Upload it with the one-time migration `v2`, which creates the SQLite
+   class `Ladder`. `metadata.json` already lists the `LADDER` binding and
+   keeps existing secrets (`keep_bindings`):
+
+   ```bash
+   jq '. + {migrations: {old_tag: "v1", new_tag: "v2", new_sqlite_classes: ["Ladder"]}}' \
+     tools/live-arena/metadata.json > /tmp/metadata.json
+   curl -X PUT "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/singaporescape-duels" \
+     -H "Authorization: Bearer $CF_API_TOKEN" \
+     -F "metadata=@/tmp/metadata.json;type=application/json" \
+     -F "worker.mjs=@/tmp/worker.mjs;type=application/javascript+module"
+   ```
+
+   Later deploys use `tools/live-arena/metadata.json` as it is (no
+   `migrations`), exactly as before.
+4. Set the Worker secret `LADDER_SECRET`:
+
+   ```bash
+   curl -X PUT "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/singaporescape-duels/secrets" \
+     -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+     --data '{"name":"LADDER_SECRET","text":"<the secret>","type":"secret_text"}'
+   ```
+
+5. On Vercel set `LIVE_LADDER_SECRET` to the same value (Production), and
+   optionally `LIVE_ARENA_URL` (default
+   `https://singaporescape-duels.jeremylimguanfong.workers.dev`), then
+   redeploy the site.
+
+Until step 3 the old Worker ignores `ranked`, so every match is unranked
+and the panel shows "Coming soon". Between steps 3 and 5 the public board
+works and ranked matches are recorded, but your own standing isn't shown.
 - The old `room*` actions in `api/_lib/duelRooms.js` remain available
   for older clients. The current lobby uses WebSockets for all human fights.
 

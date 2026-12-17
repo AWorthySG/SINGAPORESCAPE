@@ -6,6 +6,7 @@ import { practiceInput } from '../arena/livePractice.js';
 import { createAutoPilot } from '../arena/liveAuto.js';
 import { idleInput as idle, readLiveInput } from '../arena/liveInput.js';
 import { detectLiveProtocol, liveRoute, normaliseLiveMatch, normaliseLiveState } from '../arena/liveProtocol.js';
+import { readRankedChoice } from '../arena/liveRanked.js';
 
 // Keep each input message small: four decimals are plenty for a stick.
 const short = n => Math.round(n * 1e4) / 1e4;
@@ -63,6 +64,9 @@ export function connectLive(options) {
   let code = options.code, socket, controls = idle(), stopped = false, fighting = false;
   let retryTimer, connectTimer, tries = 0, lastMessage = 0, lastSend = 0, route = null, warned = false;
   let seat = 0, latest = null, latestAt = 0, latestNow = 0, pilot = null, autoWanted = !!options.auto;
+  // Ranked or unranked (the ladder panel's switch). The server decides
+  // whether the match is actually rated.
+  const ranked = typeof options.ranked === 'boolean' ? options.ranked : readRankedChoice();
 
   function stop(forfeit = false) {
     if (stopped) return;
@@ -123,6 +127,7 @@ export function connectLive(options) {
     }
     const resume = code && (fighting || mode === 'create' || mode === 'resume');
     const request = { mode: resume ? 'resume' : mode, code, cls, format: route.format };
+    if (!route.legacy) request.ranked = ranked;
     let pass;
     try { pass = await arenaCall('liveTicket', request); }
     catch { return retry(); }
@@ -146,6 +151,14 @@ export function connectLive(options) {
       let message;
       try { message = JSON.parse(e.data); } catch { return fail('The Arena returned an invalid message.'); }
       if (message.type === 'error') return fail(message.error);
+      if (message.type === 'requeue' && !fighting) {
+        // A closer-rated room is waiting: queue again and join it.
+        socket = null;
+        code = null;
+        ws.close();
+        onStatus('Found a closer match…');
+        return void open();
+      }
       if (message.type === 'status') return onStatus(message.text);
       if (message.type === 'waiting' || message.type === 'match') {
         tries = 0;
