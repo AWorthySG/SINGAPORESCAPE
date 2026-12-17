@@ -3,13 +3,29 @@
 import { arenaCall } from '../game/arena.js';
 import { createLiveMatch, advanceLiveMatch } from '../arena/liveCombat.js';
 import { practiceInput } from '../arena/livePractice.js';
+import { createAutoPilot } from '../arena/liveAuto.js';
 import { idleInput as idle, readLiveInput } from '../arena/liveInput.js';
+import { detectLiveProtocol, liveRoute, normaliseLiveMatch, normaliseLiveState } from '../arena/liveProtocol.js';
+import { sanitiseLook } from '../arena/liveLook.js';
+import { readRankedChoice } from '../arena/liveRanked.js';
 
-const URL = 'wss://singaporescape-duels.jeremylimguanfong.workers.dev/v2';
+// Keep each input message small: four decimals are plenty for a stick.
+const short = n => Math.round(n * 1e4) / 1e4;
 
-function practice({ cls, rival, onMatch, onState }) {
-  const state = createLiveMatch([cls, rival], Date.now());
+// The local player is seat 0. In 2v2 seat 2 is a computer ally with your
+// class; every other seat is a computer rival with the chosen rival class.
+function practice({ cls, rival, format = '1v1', map = 'battleground', difficulty = 'normal', auto = false, look, onMatch, onState }) {
+  const size = format === '1v1' ? 2 : 4;
+  const classes = Array.from({ length: size }, (_, i) => i === 0 || (format === '2v2' && i === 2) ? cls : rival);
+  const state = createLiveMatch(classes, Date.now(), { mode: format, map });
+  // Your RPG look shows on your fighter, as a room would send it.
+  const mine = sanitiseLook(look);
+  if (mine) state.fighters[0].look = mine;
+  const users = classes.map((_, i) => i === 0 ? 'You' : format === '2v2' && i === 2 ? 'Ally (computer)'
+    : size > 2 ? 'Computer ' + (format === '2v2' ? (i + 1) / 2 : i) : 'Computer');
   const controls = idle();
+  const pilot = createAutoPilot({ seat: 0, seed: state.start % 2 ** 31, on: auto });
+  controls.auto = pilot.on;
   let stopped = false, timer;
   function stop() {
     stopped = true;
@@ -18,30 +34,47 @@ function practice({ cls, rival, onMatch, onState }) {
   function frame() {
     if (stopped) return;
     const now = Date.now();
-    advanceLiveMatch(state, [controls, practiceInput(state, 1, now)], now);
+    const inputs = state.fighters.map((f, i) => i === 0 ? pilot.next(state, now, controls)
+      : practiceInput(state, i, now, { difficulty: f.team === state.fighters[0].team ? 'normal' : difficulty }));
+    advanceLiveMatch(state, inputs, now);
     // Match the socket path: interpolation needs independent snapshots.
     onState(structuredClone(state), now);
     if (state.winner !== null) stop();
   }
   queueMicrotask(() => {
     if (stopped) return;
-    onMatch({ users: ['You', 'Computer'], code: '', seat: 0 });
+    onMatch({ users, code: '', seat: 0, format, map, protocol: 'local' });
     timer = setInterval(frame, 50);
     frame();
   });
   return {
     send(input) {
-      if (!stopped) readLiveInput(controls, input, state, 0, Date.now());
+      if (stopped) return;
+      pilot.touch(input, Date.now());
+      readLiveInput(controls, { ...input, auto: pilot.on }, state, 0, Date.now());
     },
+    setAuto(on) {
+      pilot.set(on);
+      controls.auto = pilot.on;
+    },
+    get auto() { return pilot.on; },
     leave: stop, close: stop,
   };
 }
 
 export function connectLive(options) {
   if (options.mode === 'practice') return practice(options);
-  const { cls, mode, onWaiting, onMatch, onState, onError, onStatus } = options;
+  const { cls, mode, format = '1v1', onWaiting, onMatch, onState, onError, onStatus } = options;
   let code = options.code, socket, controls = idle(), stopped = false, fighting = false;
-  let retryTimer, connectTimer, tries = 0, lastMessage = 0, lastSend = 0;
+  let retryTimer, connectTimer, tries = 0, lastMessage = 0, lastSend = 0, route = null, warned = false;
+  let seat = 0, latest = null, latestAt = 0, latestNow = 0, pilot = null, autoWanted = !!options.auto;
+  // Sent once per connection to a v3 room. Older rooms ignore the type;
+  // anything over 256 characters would close the socket, so never send it.
+  const look = sanitiseLook(options.look);
+  const lookMessage = look && JSON.stringify({ type: 'look', look });
+  // Ranked or unranked (the ladder panel's switch). The server decides
+  // whether the match is actually rated.
+  const ranked = typeof options.ranked === 'boolean' ? options.ranked : readRankedChoice();
 
   function stop(forfeit = false) {
     if (stopped) return;
@@ -49,6 +82,7 @@ export function connectLive(options) {
     clearTimeout(retryTimer);
     clearTimeout(connectTimer);
     clearInterval(heartbeat);
+    clearInterval(autoTimer);
     if (forfeit && socket?.readyState === WebSocket.OPEN) socket.send('{"type":"leave"}');
     socket?.close();
   }
@@ -57,13 +91,29 @@ export function connectLive(options) {
     stop();
     onError(message);
   }
+  function transmit(input) {
+    if (stopped || !fighting || socket?.readyState !== WebSocket.OPEN) return;
+    const { x, y, ax, ay, key } = input;
+    const message = { type: 'input', x: short(x), y: short(y), ax: short(ax), ay: short(ay), key: key || null };
+    if (!route?.legacy) message.auto = !!pilot?.on;
+    socket.send(JSON.stringify(message));
+    lastSend = performance.now();
+  }
+  // The server's clock, estimated from the last frame.
+  const serverNow = () => latestNow + (performance.now() - latestAt);
   function send({ x, y, ax, ay, key }) {
     // Repeat held movement for loss detection, never repeat a key press.
     controls = { x, y, ax, ay, key: null };
-    if (stopped || !fighting || socket?.readyState !== WebSocket.OPEN) return;
-    socket.send(JSON.stringify({ ...controls, key, type: 'input' }));
-    lastSend = performance.now();
+    // While Auto drives, only a real manual action (a press or the move
+    // stick) is sent; it takes over for a moment. Aim alone is ignored.
+    if (pilot?.on && !pilot.touch({ x, y, key }, serverNow())) return;
+    transmit({ ...controls, key });
   }
+  // Auto combat runs the brain on this device at the server's tick rate.
+  const autoTimer = setInterval(() => {
+    if (!pilot?.on || !latest || latest.winner !== null || pilot.manual(serverNow())) return;
+    transmit(pilot.next(latest, serverNow()));
+  }, 50);
   function retry() {
     if (stopped) return;
     clearTimeout(connectTimer);
@@ -76,8 +126,16 @@ export function connectLive(options) {
 
   async function open() {
     if (stopped) return;
+    // Ask which protocol the Worker speaks before spending a ticket.
+    route = liveRoute(await detectLiveProtocol(), format);
+    if (stopped) return;
+    if (route.downgraded && !warned) {
+      warned = true;
+      onStatus('The live server hasn’t been updated yet, so this is a classic 1 vs 1 duel.');
+    }
     const resume = code && (fighting || mode === 'create' || mode === 'resume');
-    const request = { mode: resume ? 'resume' : mode, code, cls };
+    const request = { mode: resume ? 'resume' : mode, code, cls, format: route.format };
+    if (!route.legacy) request.ranked = ranked;
     let pass;
     try { pass = await arenaCall('liveTicket', request); }
     catch { return retry(); }
@@ -87,10 +145,13 @@ export function connectLive(options) {
       return fail(pass.error || 'Sign in to enter the live Arena.');
     }
     let ws;
-    try { ws = new WebSocket(URL, ['awa-v2', pass.data.ticket]); }
+    try { ws = new WebSocket(route.url, [route.protocol, pass.data.ticket]); }
     catch { return fail('Your browser could not open a live connection.'); }
     socket = ws;
     lastMessage = 0;
+    ws.onopen = () => {
+      if (socket === ws && !stopped && !route.legacy && lookMessage && lookMessage.length <= 256) ws.send(lookMessage);
+    };
     connectTimer = setTimeout(() => {
       if (socket === ws && !stopped) { ws.close(); retry(); }
     }, 8500);
@@ -101,17 +162,30 @@ export function connectLive(options) {
       let message;
       try { message = JSON.parse(e.data); } catch { return fail('The Arena returned an invalid message.'); }
       if (message.type === 'error') return fail(message.error);
+      if (message.type === 'requeue' && !fighting) {
+        // A closer-rated room is waiting: queue again and join it.
+        socket = null;
+        code = null;
+        ws.close();
+        onStatus('Found a closer match…');
+        return void open();
+      }
       if (message.type === 'status') return onStatus(message.text);
       if (message.type === 'waiting' || message.type === 'match') {
         tries = 0;
         code = message.code;
-        onStatus('');
-        if (message.type === 'waiting') return onWaiting(message);
+        if (!route.downgraded) onStatus('');
+        if (message.type === 'waiting') return onWaiting(normaliseLiveMatch(message, route));
         if (!fighting) {
           fighting = true;
-          onMatch(message);
-        } else send(controls);
+          seat = message.seat;
+          pilot = createAutoPilot({ seat, seed: Math.floor(Math.random() * 2 ** 31), on: autoWanted });
+          onMatch(normaliseLiveMatch(message, route));
+        } else transmit(controls);
       } else if (message.type === 'frame' && fighting) {
+        latest = normaliseLiveState(message.state);
+        latestNow = message.now;
+        latestAt = performance.now();
         if (message.state.winner !== null) stop();
         onState(message.state, message.now);
       }
@@ -127,12 +201,21 @@ export function connectLive(options) {
     if (socket?.readyState !== WebSocket.OPEN || stopped) return;
     const now = performance.now();
     if (lastMessage && now - lastMessage > 4900) { socket.close(); retry(); }
-    else if (fighting && now - lastSend > 240) send(controls);
+    else if (fighting && now - lastSend > 240) transmit(controls);
     else if (!fighting && now - lastSend > 1800) {
       socket.send('{"type":"ping"}');
       lastSend = now;
     }
   }, 150);
   void open();
-  return { send, leave: () => stop(true), close: () => stop() };
+  return {
+    send,
+    setAuto(on) {
+      autoWanted = !!on;
+      pilot?.set(on);
+      if (!on) transmit(controls);
+    },
+    get auto() { return pilot ? pilot.on : autoWanted; },
+    leave: () => stop(true), close: () => stop(),
+  };
 }

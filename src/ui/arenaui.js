@@ -1,6 +1,7 @@
 // Live and computer matches share the same controls. The rated ladder is
 // separate, with ghost opponents fought in the player's own world.
 import { mountLiveLobby } from './liveLobby.js';
+import { buildCarryLook } from '../arena/liveLook.js';
 import { PROFILES, VALID_CLASSES } from '../arena/rules.js';
 import { arenaCall, fighterCard, duelBlocker, startDuel, finishDuel, DUEL_TICKS } from '../game/arena.js';
 import { cloud } from '../game/cloud.js';
@@ -70,7 +71,8 @@ export function openArena(ui, tab = 'live') {
     root.appendChild(box);
     const redraw = msg => render(body, typeof msg === 'string' ? msg : '');
     if (tab === 'live' || tab === 'practice') {
-      clean = mountLiveLobby(box, { tabs, picks, practice: tab === 'practice', account: c.account, signIn, redraw, message });
+      clean = mountLiveLobby(box, { tabs, picks, practice: tab === 'practice', account: c.account, signIn, redraw, message,
+        look: buildCarryLook(game) });
       return;
     }
     box.appendChild(el('p', 'arena-note', 'Stepping into the Arena…'));

@@ -3,6 +3,8 @@
   "compatibility_date": "2025-12-01",
   "bindings": [
     { "type": "durable_object_namespace", "name": "QUEUE", "class_name": "Matchmaker" },
-    { "type": "durable_object_namespace", "name": "DUELS", "class_name": "LiveDuel" }
-  ]
+    { "type": "durable_object_namespace", "name": "DUELS", "class_name": "LiveDuel" },
+    { "type": "durable_object_namespace", "name": "LADDER", "class_name": "Ladder" }
+  ],
+  "keep_bindings": ["secret_text"]
 }

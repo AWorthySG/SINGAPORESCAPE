@@ -1,12 +1,50 @@
-// Authoritative live duel. The same clock and collision code run in practice
+// Authoritative live match. The same clock and collision code run in practice
 // and in the room. All persistent values are plain JSON, including casts in
 // progress. Clients supply two sticks and taps. The room calculates hits.
+// A match holds 2 or 4 fighters ('1v1', '2v2' or 'ffa4') on a map from
+// liveMap.js. Every seat has a team; seats on the same team never hit each other.
 import { MAX_CHARGE, MAX_HP, PROFILES, VALID_CLASSES, moveKeysFor } from './rules.js';
+import { LIVE_MAPS, WATER_SLOW, getLiveMap, inWater, lineOfSight, placeCircle, shotBlock } from './liveMap.js';
 
 export const LIVE_CD = { Z: 1400, X: 4200, C: 5400, T: 6500, B: 12000, G: 3200 };
 export const LIVE_SP = { Z: 0, X: 24, C: 18, T: 30, B: 45, G: 0 };
 export const MAX_SP = 100, SP_REGEN = 6;
 const STEP = 50, SECOND = 1000, DURATION = 90000;
+
+// Match formats. Seats alternate teams in 2v2 so both sides spawn apart.
+export const LIVE_MODES = {
+  '1v1': { name: '1 vs 1', teams: [0, 1] },
+  '2v2': { name: '2 vs 2', teams: [0, 1, 0, 1] },
+  ffa4: { name: 'Free-for-all', teams: [0, 1, 2, 3] },
+};
+// Damage one player deals another (hits, burns, shots, ultimates, recoil)
+// and healing between fighters (skill heals, lifesteal) are multiplied by
+// these. Blocks and shields are in unscaled hit units, so they shrink with
+// the hits they stop. Monsters and the rest of the game never use them.
+export const PVP_DAMAGE_SCALE = 0.1;
+export const PVP_HEAL_SCALE = 0.1;
+// Battleground matches last five minutes. In the final two minutes a ring
+// closes on the heart of the hawker centre (RING_FINAL of its radius) for
+// 90 seconds, then holds;
+// standing outside it costs RING_DPS life a second (not scaled, it is the
+// map). The lab (tools/balance/pvpLab.mjs) showed that with a one-minute
+// ring to the edge of the hawker centre over 40% of hard-bot duels ran out
+// the clock; a longer, tighter ring forces the last exchanges.
+export const LIVE_DURATION = 300000;
+export const RING_TIME = 120000, RING_SHRINK = 90000, RING_DPS = 4, RING_FINAL = 0.75;
+// Standing in the hawker centre with no enemy inside earns your team
+// this many points per whole second.
+export const OBJECTIVE_POINTS = 1;
+// Pickups heal, shield or refill SP straight away. They are part of the
+// map, so their amounts are not PvP-scaled. Shield soaks scaled damage.
+// Food is modest and slow to return: at 12 life every 30 seconds it out-healed
+// a fighter's damage and dragged duels past the five minutes.
+export const PICKUP_RADIUS = 46;
+export const PICKUPS = {
+  food: { name: 'Chicken rice', heal: 8, respawn: 45000 },
+  shield: { name: 'Umbrella', armour: 10, lasts: 12000, respawn: 35000 },
+  sp: { name: 'Teh tarik', sp: 50, respawn: 20000 },
+};
 const WINDUP = { X: 350, C: 200, T: 400, B: 650 };
 const RECOVERY = { Z: 500, X: 550, C: 450, T: 550, B: 650 };
 
@@ -31,6 +69,28 @@ const STATS = {
   karung_guni: [1300, 10], event_photographer: [1450, 15], bubble_tea_barista: [1400, 15],
   karaoke_host: [1450, 20],
 };
+
+// Battleground PvP potency per class, from tools/balance/pvpLab.mjs (hard
+// bots, every class against every other). It multiplies the damage a class
+// deals to other players and its own skill heals, on top of
+// PVP_DAMAGE_SCALE / PVP_HEAL_SCALE, so each kit keeps its shape (a tank
+// still blocks, a ranger still kites) while the field evens out. Classes
+// not listed are 1. The legacy court (awa-v2) ignores it.
+export const LIVE_POWER = {
+  archer: 0.9, barber: 1.02, berserker: 1.1, brawler: 0.92, bubble_tea_barista: 0.89,
+  bus_captain: 1.02, carpark_attendant: 0.95, civil_servant: 1.08, corsair: 1.01, dancer: 0.74,
+  delivery_rider: 0.54, durian_seller: 1.21, estate_technician: 1.2, event_photographer: 0.99,
+  firefighter: 0.84, fisher: 1.01, florist: 0.93, gladiator: 1.09, halberdier: 1.09, hawker: 0.99,
+  juggernaut: 1.25, karaoke_host: 0.89, karung_guni: 1.14, knight: 1.14, kopitiam_barista: 0.9,
+  lancer: 1.05, merchant: 1.11, middle_manager: 1.03, monk: 0.95, mrt_controller: 1.06,
+  ninja: 0.82, ns_regular: 0.88, paladin: 1.05, personal_trainer: 1.04, pistoler: 0.77,
+  policeman: 1.11, priest: 0.91, property_agent: 1.11, queue_marshal: 0.99, ranger: 1.05,
+  rogue: 1.01, samurai: 1.14, sniper: 1.26, social_influencer: 0.97, sorcerer: 0.91,
+  staff_nurse: 0.96, startup_founder: 1.03, swordsman: 1.08, tailor: 0.9, tuition_teacher: 0.95,
+  unemployed: 1.11, wedding_emcee: 0.92, wildlife_rescuer: 0.97, wizard: 1.07, zealot: 1.01,
+};
+
+export const livePower = cls => LIVE_POWER[cls] ?? 1;
 
 export function liveStats(cls) {
   const [interval, haste] = STATS[cls];
@@ -63,7 +123,13 @@ const unit = (x, y) => {
   const length = Math.hypot(x, y) || 1;
   return { x: x / length, y: y / length };
 };
-const inField = (x, y) => ({ x: clamp(x, 0, 1000), y: clamp(y, 0, 400) });
+// Life is kept to one decimal place once PvP damage is scaled down.
+const tenth = n => Math.round(n * 10) / 10;
+const fieldOf = s => getLiveMap(s.map);
+const place = (s, x, y) => placeCircle(fieldOf(s), x, y);
+const standing = f => f.hp > 0 && !f.outAt;
+const potency = (s, f) => s.rules.tuned && f ? livePower(f.cls) : 1;
+const rivals = (s, me) => s.fighters.filter(f => f.team !== me.team && standing(f));
 export const liveRange = distance => distance <= 115 ? 1 : distance <= 295 ? 2 : 3;
 
 // Ranges are measured between fighter centres. Spells and shots travel
@@ -118,20 +184,70 @@ export function liveSkillText(cls, key) {
     .replace(/back 1\b/, 'back 110 units');
 }
 
-export function createLiveMatch(classes, now) {
-  if (!Array.isArray(classes) || classes.length !== 2 || !VALID_CLASSES.has(classes[0]) || !VALID_CLASSES.has(classes[1])) {
-    throw new RangeError('Two valid Arena classes are required');
+// Pick the rival a fighter is dealing with right now: the nearest living
+// enemy in sight, favouring the one the aim points at. In a 1v1 this is
+// always the opponent. Profiles, footwork and previews read this rival.
+export function liveFocus(s, seat, ax, ay) {
+  const me = s.fighters[seat], map = fieldOf(s);
+  ax ??= me.ax;
+  ay ??= me.ay;
+  let best = null, score = Infinity;
+  for (const f of rivals(s, me)) {
+    const d = dist(me, f);
+    const cos = d ? ((f.x - me.x) * ax + (f.y - me.y) * ay) / d : 1;
+    const value = d * (1.5 - cos * 0.5) + (map.solids.length && !lineOfSight(map, me, f) ? 5000 : 0);
+    if (value < score) { score = value; best = f; }
   }
+  return best;
+}
+
+export function createLiveMatch(classes, now, options) {
+  // Called without options this is the original 90-second 1v1 on the
+  // court with full damage, as older Workers (awa-v2) still run it.
+  const legacy = options === undefined;
+  const mode = options?.mode || '1v1', mapId = options?.map || (legacy ? 'court' : 'battleground');
+  const format = LIVE_MODES[mode];
+  if (!format || !LIVE_MAPS[mapId]) throw new RangeError('Unknown Arena mode or map');
+  if (!Array.isArray(classes) || classes.length !== format.teams.length || !classes.every(c => VALID_CLASSES.has(c))) {
+    throw new RangeError(format.teams.length + ' valid Arena classes are required');
+  }
+  const map = LIVE_MAPS[mapId];
   const start = now + 3000;
-  const fighters = classes.map((cls, seat) => ({
-    cls, x: seat ? 700 : 300, y: 200, vx: 0, vy: 0, hp: MAX_HP, charge: 0, mark: null,
-    ax: seat ? -1 : 1, ay: 0, sp: MAX_SP, ...liveStats(cls),
-    cd: Object.fromEntries(moveKeysFor(cls).map(key => [key, key === 'B' ? start + 7000 : 0])),
-    cast: null, last: null, lastStep: null,
-    guardUntil: 0, block: 0, blockUntil: 0, dodgeUntil: 0, dash: null,
-    rootUntil: 0, burn: 0, burnUntil: 0, burnKey: null, expose: 0, exposeUntil: 0,
-  }));
-  return { now, start, end: start + DURATION, fighters, projectiles: [], events: [], seq: 0, winner: null };
+  const end = start + (legacy ? DURATION : clamp(options.duration || LIVE_DURATION, 30000, 900000));
+  const { objective } = map;
+  const rules = legacy
+    ? { damage: 1, heal: 1, objective: false, ring: null }
+    : {
+      damage: PVP_DAMAGE_SCALE, heal: PVP_HEAL_SCALE, objective: true, tuned: true,
+      ring: { x: objective.x, y: objective.y, from: Math.ceil(Math.hypot(map.width, map.height) / 2) + 40,
+        to: Math.round(objective.r * RING_FINAL), start: end - RING_TIME, full: end - RING_TIME + RING_SHRINK },
+    };
+  const fighters = classes.map((cls, seat) => {
+    const [x, y] = map.spawns[mode][seat];
+    return {
+      cls, seat, team: format.teams[seat], x, y, vx: 0, vy: 0, hp: MAX_HP, charge: 0, mark: null,
+      ax: x > map.width / 2 ? -1 : 1, ay: 0, sp: MAX_SP, ...liveStats(cls),
+      cd: Object.fromEntries(moveKeysFor(cls).map(key => [key, key === 'B' ? start + 7000 : 0])),
+      cast: null, last: null, lastStep: null,
+      guardUntil: 0, block: 0, blockUntil: 0, dodgeUntil: 0, dash: null,
+      rootUntil: 0, burn: 0, burnUntil: 0, burnKey: null, burnBy: null, expose: 0, exposeUntil: 0,
+      armour: 0, armourUntil: 0, outAt: 0, auto: false,
+    };
+  });
+  const teams = new Set(format.teams).size;
+  return {
+    now, start, end, mode, map: mapId, rules, fighters, projectiles: [], events: [], seq: 0, winner: null,
+    pickups: legacy ? [] : map.pickups.map(({ id, kind, x, y }) => ({ id, kind, x, y, readyAt: start })),
+    points: new Array(teams).fill(0), holder: null, ring: null, ranking: null, standings: null,
+  };
+}
+
+// The safe circle at a given time, or null before it starts to close.
+export function liveRingAt(state, now = state.now) {
+  const ring = state.rules?.ring;
+  if (!ring || now < ring.start) return null;
+  const k = clamp((now - ring.start) / (ring.full - ring.start), 0, 1);
+  return { x: ring.x, y: ring.y, r: Math.round(ring.from + (ring.to - ring.from) * k) };
 }
 
 function event(s, type, seat, key, point, extra) {
@@ -148,12 +264,13 @@ function axes(input) {
 }
 
 function direction(me, foe, input, now) {
-  if (now < me.rootUntil || (!input.x && !input.y)) return 0;
+  if (!foe || now < me.rootUntil || (!input.x && !input.y)) return 0;
   return input.x * (foe.x - me.x) + input.y * (foe.y - me.y) > 0 ? -1 : 1;
 }
 
 function face(f, input) {
   const { ax, ay } = input || {};
+  if (typeof input?.auto === 'boolean') f.auto = input.auto;
   if (!Number.isFinite(ax) || !Number.isFinite(ay)) return;
   const size = Math.hypot(ax, ay);
   if (!Number.isFinite(size) || size < 0.001) return;
@@ -161,11 +278,17 @@ function face(f, input) {
   f.ay = ay / size;
 }
 
-function move(f, stick, now) {
+function move(s, f, stick, now) {
+  if (!standing(f)) {
+    f.vx = f.vy = 0;
+    return;
+  }
   const cast = f.cast;
   const winding = cast && now <= cast.hit && cast.attack;
   const ranged = !!PROJECTILE_REACH[f.cls];
   const speed = f.cls === 'delivery_rider' ? 270 : f.cls === 'bus_captain' ? 240 : ranged ? 190 : 225;
+  const map = fieldOf(s);
+  const wading = map.water.length && inWater(map, f.x, f.y) ? WATER_SLOW : 1;
   const rate = speed * (winding ? (ranged ? 0.5 : 0.85) : 1);
   let vx = stick.x * rate, vy = stick.y * rate;
   if (f.rootUntil > now) {
@@ -178,7 +301,8 @@ function move(f, stick, now) {
     vx += cast.ax * 250;
     vy += cast.ay * 250;
   }
-  const next = inField(f.x + vx * STEP / SECOND, f.y + vy * STEP / SECOND);
+  // Wading through the canal slows every kind of movement.
+  const next = place(s, f.x + vx * wading * STEP / SECOND, f.y + vy * wading * STEP / SECOND);
   f.vx = (next.x - f.x) * SECOND / STEP;
   f.vy = (next.y - f.y) * SECOND / STEP;
   Object.assign(f, next);
@@ -188,15 +312,14 @@ function move(f, stick, now) {
   }
 }
 
-// Evaluate both class techniques against the same instant. Footwork comes
-// from the actual sticks and a counter reads the other cast, not a future
-// choice. Only the karaoke profile reads the parity of the visible timer.
-function moveEffect(s, seat, key, steps, reply) {
-  const me = s.fighters[seat], rival = s.fighters[1 - seat];
+// Evaluate a class technique against one rival at this instant. Footwork
+// comes from the actual sticks and a counter reads the rival's cast, not a
+// future choice. Only the karaoke profile reads the parity of the timer.
+function moveEffect(s, me, rival, key, step, theirStep, reply) {
   const kit = PROFILES[me.cls];
   const context = {
     me, foe: { ...rival, root: rival.rootUntil > s.now },
-    range: liveRange(dist(me, rival)), step: steps[seat], theirStep: steps[1 - seat], move: key,
+    range: liveRange(dist(me, rival)), step, theirStep, move: key,
     reply: reply || rival.cast?.key || null,
     round: Math.ceil((s.end - s.now) / SECOND),
   };
@@ -216,17 +339,19 @@ function geometry(cls, key, attack) {
 }
 
 export function liveAim(s, seat, key = 'Z') {
-  const { cls } = s.fighters[seat];
-  if (!moveKeysFor(cls).includes(key)) return geometry(cls, key, false);
-  const steps = s.fighters.map((f, i) => direction(f, s.fighters[1 - i], { x: f.vx, y: f.vy }, s.now));
-  return geometry(cls, key, !!moveEffect(s, seat, key, steps).hit);
+  const me = s.fighters[seat], { cls } = me;
+  const rival = liveFocus(s, seat);
+  if (!moveKeysFor(cls).includes(key) || !rival) return geometry(cls, key, false);
+  const step = direction(me, rival, { x: me.vx, y: me.vy }, s.now);
+  const theirStep = direction(rival, me, { x: rival.vx, y: rival.vy }, s.now);
+  return geometry(cls, key, !!moveEffect(s, me, rival, key, step, theirStep).hit);
 }
 
-function prepare(s, seat, choices, steps) {
+function prepare(s, seat, rival, choices, step, theirStep) {
   const key = choices[seat];
-  if (!key || key === 'G') return null;
+  if (!key || key === 'G' || !rival) return null;
   const me = s.fighters[seat];
-  const effect = moveEffect(s, seat, key, steps, choices[1 - seat]);
+  const effect = moveEffect(s, me, rival, key, step, theirStep, choices[rival.seat]);
   const shape = geometry(me.cls, key, !!effect.hit);
   const { windup, recovery } = liveTiming(me.cls, key);
   // Retreats and deliberate gap closers travel along the user's aim.
@@ -239,7 +364,7 @@ function prepare(s, seat, choices, steps) {
   return {
     key, start: s.now, hit: s.now + windup, end: s.now + windup + recovery,
     ax: me.ax, ay: me.ay, tx: me.x + me.ax * shape.reach, ty: me.y + me.ay * shape.reach,
-    ...shape, travel, effect: travel ? { ...effect, shift: 0 } : effect, step: steps[seat],
+    ...shape, travel, effect: travel ? { ...effect, shift: 0 } : effect, step,
   };
 }
 
@@ -277,6 +402,18 @@ function begin(s, seat, key, cast, stick, step) {
   event(s, 'cast', seat, key, f);
 }
 
+// Damage from another player (or a player's own recoil). A pickup shield
+// soaks it first. Returns the life actually lost.
+function wound(s, f, amount) {
+  if (f.armour && f.armourUntil > s.now) {
+    const soak = Math.min(f.armour, amount);
+    f.armour = tenth(f.armour - soak);
+    amount = tenth(amount - soak);
+  }
+  f.hp = tenth(f.hp - amount);
+  return amount;
+}
+
 function applySelf(s, seat, key, effect) {
   const f = s.fighters[seat];
   f.charge = clamp(f.charge - (effect.spend || 0) + (effect.gain || 0), 0, MAX_CHARGE);
@@ -284,13 +421,14 @@ function applySelf(s, seat, key, effect) {
   if (effect.refresh) f.cd[effect.refresh] = Math.max(0, f.cd[effect.refresh] - SECOND);
   if (effect.block) shield(f, effect.block, s.now + 1100);
   if (effect.recoil) {
-    f.hp -= effect.recoil;
-    event(s, 'recoil', seat, key, f, { damage: effect.recoil });
+    const damage = wound(s, f, tenth(effect.recoil * s.rules.damage));
+    event(s, 'recoil', seat, key, f, { damage, target: seat });
   }
-  const heal = Math.min(MAX_HP - f.hp, effect.heal || 0);
-  if (heal) {
-    f.hp += heal;
-    event(s, 'heal', seat, key, f, { heal });
+  // Skill heals and lifesteal shrink with PvP damage so fights still end.
+  const heal = Math.min(tenth(MAX_HP - f.hp), tenth((effect.heal || 0) * s.rules.heal * potency(s, f)));
+  if (heal > 0) {
+    f.hp = tenth(f.hp + heal);
+    event(s, 'heal', seat, key, f, { heal, target: seat });
   }
 }
 
@@ -304,9 +442,10 @@ function launch(s, seat, cast) {
 }
 
 function release(s, impacts) {
+  const map = fieldOf(s);
   for (const [seat, f] of s.fighters.entries()) {
     const cast = f.cast;
-    if (!cast || cast.key === 'G' || cast.hit !== s.now) continue;
+    if (!cast || cast.key === 'G' || cast.hit !== s.now || !standing(f)) continue;
     f.last = cast.key;
     f.lastStep = cast.step;
     if (cast.travel && s.now >= f.rootUntil) {
@@ -320,36 +459,58 @@ function release(s, impacts) {
       launch(s, seat, cast);
       continue;
     }
-    const foe = s.fighters[1 - seat];
-    const to = unit(foe.x - f.x, foe.y - f.y);
-    const inside = dist(f, foe) <= cast.reach && cast.ax * to.x + cast.ay * to.y >= Math.cos(cast.arc / 2);
-    if (!inside) {
-      event(s, 'miss', seat, cast.key, inField(cast.tx, cast.ty), { damage: 0 });
+    // A swing lands on the nearest rival inside its cone. Walls stop it.
+    let target = null, nearest = Infinity;
+    for (const foe of rivals(s, f)) {
+      const d = dist(f, foe), to = unit(foe.x - f.x, foe.y - f.y);
+      if (d <= cast.reach && d < nearest && cast.ax * to.x + cast.ay * to.y >= Math.cos(cast.arc / 2)
+        && (!map.solids.length || lineOfSight(map, f, foe))) {
+        target = foe;
+        nearest = d;
+      }
+    }
+    if (!target) {
+      event(s, 'miss', seat, cast.key, place(s, cast.tx, cast.ty), { damage: 0 });
     } else {
-      impacts.push({ seat, key: cast.key, effect: cast.effect });
+      impacts.push({ seat, target: target.seat, key: cast.key, effect: cast.effect });
     }
   }
 }
 
-// Sweep each shot against the moving target over the entire fixed step.
-// An instant check of just the endpoint can skip a fast rifle round.
+// Sweep each shot against every moving rival over the entire fixed step.
+// An instant check of just the endpoint can skip a fast rifle round. Solid
+// cover stops the shot unless a rival is reached before the wall.
 function fly(s, impacts, previous) {
+  const map = fieldOf(s);
   s.projectiles = s.projectiles.filter(shot => {
     const { seat, key, effect } = shot;
-    const foe = s.fighters[1 - seat];
+    const shooter = s.fighters[seat];
     const dt = (Math.min(s.now, shot.end) - shot.start) / SECOND;
     const x = shot.ox + shot.vx * dt, y = shot.oy + shot.vy * dt;
-    const before = shot.start === s.now ? foe : previous[1 - seat];
-    const dx = shot.x - before.x, dy = shot.y - before.y;
-    const vx = x - foe.x - dx, vy = y - foe.y - dy;
-    const t = clamp(-(vx * dx + vy * dy) / (vx * vx + vy * vy || 1), 0, 1);
-    const ahead = (foe.x - shot.ox) * shot.vx + (foe.y - shot.oy) * shot.vy > 0;
-    if (ahead && Math.hypot(dx + vx * t, dy + vy * t) <= shot.radius) {
-      impacts.push({ seat, key, effect });
+    let victim = null, first = Infinity;
+    for (const foe of rivals(s, shooter)) {
+      const before = shot.start === s.now ? foe : previous[foe.seat];
+      const dx = shot.x - before.x, dy = shot.y - before.y;
+      const vx = x - foe.x - dx, vy = y - foe.y - dy;
+      const t = clamp(-(vx * dx + vy * dy) / (vx * vx + vy * vy || 1), 0, 1);
+      const ahead = (foe.x - shot.ox) * shot.vx + (foe.y - shot.oy) * shot.vy > 0;
+      if (ahead && t < first && Math.hypot(dx + vx * t, dy + vy * t) <= shot.radius) {
+        victim = foe;
+        first = t;
+      }
+    }
+    const wall = map.solids.length ? shotBlock(map, shot.x, shot.y, x, y) : null;
+    if (victim && (!wall || first <= wall.t)) {
+      impacts.push({ seat, target: victim.seat, key, effect });
       return false;
     }
-    if (s.now >= shot.end || x < 0 || x > 1000 || y < 0 || y > 400) {
-      event(s, 'miss', seat, key, inField(x, y), { damage: 0 });
+    if (wall) {
+      const at = { x: shot.x + (x - shot.x) * wall.t, y: shot.y + (y - shot.y) * wall.t };
+      event(s, 'miss', seat, key, at, { damage: 0, label: 'Blocked by cover' });
+      return false;
+    }
+    if (s.now >= shot.end || x < 0 || x > map.width || y < 0 || y > map.height) {
+      event(s, 'miss', seat, key, place(s, x, y), { damage: 0 });
       return false;
     }
     shot.x = x;
@@ -360,28 +521,29 @@ function fly(s, impacts, previous) {
 
 function burn(s, seat) {
   const f = s.fighters[seat];
-  f.hp -= f.burn;
-  event(s, 'burn', 1 - seat, f.burnKey, f, { damage: f.burn });
+  const damage = wound(s, f, tenth(f.burn * s.rules.damage * potency(s, s.fighters[f.burnBy])));
+  event(s, 'burn', f.burnBy ?? 1 - seat, f.burnKey, f, { damage, target: seat });
   f.burn = f.burnUntil = 0;
-  f.burnKey = null;
+  f.burnKey = f.burnBy = null;
 }
 
-function impact(s, { seat, key, effect }, shifts) {
-  const foe = s.fighters[1 - seat];
+function impact(s, { seat, target, key, effect }, shifts) {
+  const foe = s.fighters[target];
   if (foe.dodgeUntil > s.now) {
-    event(s, 'miss', seat, key, foe, { damage: 0, label: 'Dodged' });
+    event(s, 'miss', seat, key, foe, { damage: 0, label: 'Dodged', target });
     return;
   }
   const hit = Math.round(effect.hit) + foe.expose;
   const blocked = Math.max(0, Math.min(hit, foe.block) - (effect.pierce || 0));
-  const damage = hit - blocked;
+  const raw = hit - blocked;
   foe.block -= blocked;
-  foe.hp -= damage;
-  event(s, 'hit', seat, key, foe, { damage, blocked, label: effect.label || '' });
-  if (!damage) return;
+  // Player against player damage is scaled once, after blocks and pierce.
+  const damage = raw ? wound(s, foe, tenth(raw * s.rules.damage * potency(s, s.fighters[seat]))) : 0;
+  event(s, 'hit', seat, key, foe, { damage, blocked, label: effect.label || '', target });
+  if (!raw) return;
   foe.expose = foe.exposeUntil = 0;
   if (foe.guardUntil > s.now) return;
-  shifts[1 - seat] += effect.shift || 0;
+  if (effect.shift) shifts.push({ from: seat, to: target, amount: effect.shift });
   if (effect.root && s.now >= foe.rootUntil) foe.rootUntil = s.now + 1250;
   if (effect.drain) foe.charge = Math.max(0, foe.charge - effect.drain);
   if (effect.expose) {
@@ -390,28 +552,144 @@ function impact(s, { seat, key, effect }, shifts) {
   }
   if (effect.burn) {
     // Reapplying fire pays out the pending damage instead of erasing it.
-    if (foe.burn) burn(s, 1 - seat);
+    if (foe.burn) burn(s, target);
     foe.burn = effect.burn;
     foe.burnKey = key;
+    foe.burnBy = seat;
     foe.burnUntil = s.now + 1500;
   }
 }
 
-// Apply both shifts together. Opposing fighters cannot occupy the same
-// point, but a dodge can carry one through the other.
+// Apply every shove together. Fighters cannot occupy the same point, but
+// a dodge can carry one through another. Knockbacks push the target away
+// from the attacker; hooks pull it in, never past touching distance.
 function separate(s, shifts) {
-  const [a, b] = s.fighters;
-  const d = dist(a, b);
-  const gap = (a.cls === 'bus_captain' || b.cls === 'bus_captain') ? 80 : 50;
-  const axis = d ? unit(a.x - b.x, a.y - b.y) : { x: -1, y: 0 };
-  const pulls = shifts.filter(n => n < 0).length;
-  const toward = Math.min(110, Math.max(0, d - gap) / (pulls || 1));
-  const overlap = a.dodgeUntil > s.now || b.dodgeUntil > s.now ? 0 : Math.max(0, gap - d) / 2;
-  for (const [seat, f] of s.fighters.entries()) {
-    const amount = shifts[seat] * (shifts[seat] < 0 ? toward : 110) + overlap;
-    const delta = seat ? -amount : amount;
-    if (delta) Object.assign(f, inField(f.x + delta * axis.x, f.y + delta * axis.y));
+  const fighters = s.fighters.filter(f => !f.outAt);
+  const delta = s.fighters.map(() => ({ x: 0, y: 0 }));
+  const gapOf = (a, b) => (a.cls === 'bus_captain' || b.cls === 'bus_captain') ? 80 : 50;
+  const axisOf = (a, b) => dist(a, b) ? unit(a.x - b.x, a.y - b.y) : { x: a.seat < b.seat ? -1 : 1, y: 0 };
+  const push = (f, axis, amount) => {
+    delta[f.seat].x += axis.x * amount;
+    delta[f.seat].y += axis.y * amount;
+  };
+  for (let i = 0; i < fighters.length; i++) {
+    for (let j = i + 1; j < fighters.length; j++) {
+      const a = fighters[i], b = fighters[j];
+      if (a.dodgeUntil > s.now || b.dodgeUntil > s.now) continue;
+      const overlap = Math.max(0, gapOf(a, b) - dist(a, b)) / 2;
+      if (!overlap) continue;
+      push(a, axisOf(a, b), overlap);
+      push(b, axisOf(b, a), overlap);
+    }
   }
+  const pair = ({ from, to }) => Math.min(from, to) + ':' + Math.max(from, to);
+  for (const shift of shifts) {
+    const victim = s.fighters[shift.to], source = s.fighters[shift.from];
+    const pulls = shifts.filter(other => other.amount < 0 && pair(other) === pair(shift)).length;
+    const toward = Math.min(110, Math.max(0, dist(victim, source) - gapOf(victim, source)) / (pulls || 1));
+    push(victim, axisOf(victim, source), shift.amount * (shift.amount < 0 ? toward : 110));
+  }
+  for (const f of s.fighters) {
+    const { x, y } = delta[f.seat];
+    if (x || y) Object.assign(f, place(s, f.x + x, f.y + y));
+  }
+}
+
+// Pickups go to the closest standing fighter on the spot; on a tie the
+// lower seat wins. Each spawner then waits for its respawn timer.
+function collect(s) {
+  if (!s.pickups?.length || s.now < s.start) return;
+  for (const p of s.pickups) {
+    if (s.now < p.readyAt) continue;
+    let taker = null, nearest = PICKUP_RADIUS;
+    for (const f of s.fighters) {
+      const d = Math.hypot(f.x - p.x, f.y - p.y);
+      if (standing(f) && d <= nearest && !(taker && d === nearest)) { taker = f; nearest = d; }
+    }
+    if (!taker) continue;
+    const kind = PICKUPS[p.kind];
+    p.readyAt = s.now + kind.respawn;
+    const extra = { kind: p.kind, target: taker.seat };
+    if (kind.heal) {
+      extra.heal = Math.min(kind.heal, tenth(MAX_HP - taker.hp));
+      taker.hp = tenth(taker.hp + extra.heal);
+    }
+    if (kind.armour) {
+      taker.armour = kind.armour;
+      taker.armourUntil = s.now + kind.lasts;
+    }
+    if (kind.sp) taker.sp = Math.min(MAX_SP, tenth(taker.sp + kind.sp));
+    event(s, 'pickup', taker.seat, null, p, extra);
+  }
+}
+
+// The closing ring and the hawker centre objective both count whole
+// seconds of the match clock.
+function arena(s) {
+  s.ring = liveRingAt(s);
+  const second = s.now > s.start && (s.now - s.start) % SECOND === 0;
+  if (s.ring && second) {
+    for (const f of s.fighters) {
+      if (!standing(f) || dist(f, s.ring) <= s.ring.r) continue;
+      f.hp = tenth(f.hp - RING_DPS);
+      event(s, 'ring', f.seat, null, f, { damage: RING_DPS, target: f.seat });
+    }
+  }
+  if (!s.rules.objective || s.now <= s.start) return;
+  const zone = fieldOf(s).objective;
+  const inside = new Set(s.fighters.filter(f => standing(f) && dist(f, zone) <= zone.r).map(f => f.team));
+  s.holder = inside.size === 1 ? [...inside][0] : inside.size ? -1 : null;
+  if (second && inside.size === 1) s.points[s.holder] += OBJECTIVE_POINTS;
+}
+
+// Order the teams. Survivors come first; knocked-out teams rank by how
+// long they lasted. At time-out 1v1 and free-for-all compare life left
+// with hawker points as the tie-break; 2v2 compares life plus points.
+function rank(s) {
+  const ids = [...new Set(s.fighters.map(f => f.team))];
+  const teamOf = team => s.fighters.filter(f => f.team === team);
+  const standings = ids.map(team => {
+    const members = teamOf(team);
+    const life = tenth(members.reduce((sum, f) => sum + f.hp, 0));
+    const points = s.points?.[team] || 0;
+    const up = members.some(standing);
+    return { team, up, life, points, score: s.mode === '2v2' ? tenth(life + points) : life,
+      lasted: up ? Number.MAX_SAFE_INTEGER : Math.max(...members.map(f => f.outAt)) };
+  });
+  const order = (a, b) => (b.up - a.up) || (b.lasted - a.lasted) || (b.score - a.score)
+    || (s.mode === '2v2' ? 0 : b.points - a.points);
+  standings.sort(order);
+  s.standings = standings;
+  s.winner = standings.length > 1 && !order(standings[0], standings[1]) ? -1 : standings[0].team;
+  s.ranking = standings.flatMap(({ team }) => teamOf(team).sort((a, b) => b.hp - a.hp).map(f => f.seat));
+}
+
+function settle(s) {
+  for (const f of s.fighters) {
+    if (f.hp > 0 || f.outAt) continue;
+    f.hp = 0;
+    f.outAt = s.now;
+  }
+  const up = new Set(s.fighters.filter(standing).map(f => f.team));
+  if (up.size > 1 && s.now < s.end) return;
+  s.reason = up.size > 1 ? 'time' : 'knockout';
+  rank(s);
+}
+
+// A forfeit or an expired disconnect knocks that fighter out. The match
+// ends only when a single team is left standing.
+export function forfeitLiveFighter(state, seat, reason = 'forfeit') {
+  const f = state.fighters[seat];
+  if (state.winner !== null || !f || f.outAt) return state;
+  f.hp = 0;
+  f.outAt = state.now;
+  f.cast = null;
+  const up = new Set(state.fighters.filter(standing).map(x => x.team));
+  if (up.size <= 1) {
+    rank(state);
+    state.reason = reason;
+  }
+  return state;
 }
 
 function tick(s, inputs, sticks) {
@@ -422,42 +700,43 @@ function tick(s, inputs, sticks) {
     if (f.dash && s.now >= f.dash.end) f.dash = null;
     if (s.now >= f.blockUntil) f.block = 0;
     if (s.now >= f.exposeUntil) f.expose = 0;
+    if (s.now >= f.armourUntil) f.armour = 0;
+    if (!standing(f)) continue;
     if (f.burn && s.now >= f.burnUntil) burn(s, seat);
     if (s.now > s.start && f.sp < MAX_SP) {
       const regen = SP_REGEN * STEP / SECOND;
       f.sp = Math.min(MAX_SP, Math.round((f.sp + regen) * 10) / 10);
     }
   }
-  const steps = fighters.map((f, i) => direction(f, fighters[1 - i], sticks[i], s.now));
+  const foes = fighters.map((f, i) => standing(f) ? liveFocus(s, i) : null);
+  const steps = fighters.map((f, i) => direction(f, foes[i], sticks[i], s.now));
+  const theirs = fighters.map((f, i) => foes[i] ? direction(foes[i], f, sticks[foes[i].seat], s.now) : 0);
   const choices = fighters.map((f, i) => {
     const key = inputs[i]?.key;
     if (!key) return null;
     inputs[i].key = null;
-    return canLiveCast(f, key, s.now) ? key : null;
+    return foes[i] && canLiveCast(f, key, s.now) ? key : null;
   });
-  const casts = fighters.map((_, i) => prepare(s, i, choices, steps));
+  const casts = fighters.map((_, i) => prepare(s, i, foes[i], choices, steps[i], theirs[i]));
   for (const [i, f] of fighters.entries()) {
     begin(s, i, choices[i], casts[i], sticks[i], steps[i]);
-    move(f, sticks[i], s.now);
+    move(s, f, sticks[i], s.now);
   }
-  // Every release at this instant gets its own defence before either hit
-  // resolves. Resolve deaths only after both sides and airborne shots land.
-  const impacts = [], shifts = [0, 0];
+  // Every release at this instant gets its own defence before any hit
+  // resolves. Resolve deaths only after every side and airborne shot lands.
+  const impacts = [], shifts = [];
   release(s, impacts);
   fly(s, impacts, previous);
-  for (const { seat, key, effect } of impacts) {
-    if (key === 'Z' && fighters[1 - seat].dodgeUntil <= s.now) applySelf(s, seat, key, effect);
+  for (const { seat, target, key, effect } of impacts) {
+    if (key === 'Z' && fighters[target].dodgeUntil <= s.now) applySelf(s, seat, key, effect);
   }
   for (const hit of impacts) impact(s, hit, shifts);
   separate(s, shifts);
-  const [a, b] = fighters;
-  a.hp = Math.max(0, a.hp);
-  b.hp = Math.max(0, b.hp);
-  if (!a.hp || !b.hp || s.now >= s.end) {
-    s.winner = a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1;
-    s.reason = !a.hp || !b.hp ? 'knockout' : 'time';
-  }
-  while (s.events.length > 24 || (s.events.length && s.events[0].at < s.now - 2500)) s.events.shift();
+  collect(s);
+  arena(s);
+  settle(s);
+  const keep = 12 * fighters.length;
+  while (s.events.length > keep || (s.events.length && s.events[0].at < s.now - 2500)) s.events.shift();
 }
 
 export function advanceLiveMatch(state, inputs, now) {
