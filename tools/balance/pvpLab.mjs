@@ -9,7 +9,8 @@
 //   node tools/balance/pvpLab.mjs --classes rogue,sniper,knight --seeds 4
 //
 // Flags: --seeds N (seeds per ordered pair), --sample F (fraction of ordered
-// pairs, picked by seed), --teams N (2v2 games), --difficulty easy|normal|hard,
+// pairs, picked by seed), --focus a,b (only those classes' duels against the
+// field), --teams N (2v2 games), --difficulty easy|normal|hard,
 // --jobs N (worker threads), --top N (lopsided matchups listed), --json [file],
 // --power file.json (try a LIVE_POWER table without editing liveCombat.js),
 // --tune N [--gain G] (N rounds of nudging each class's power toward a 50% win rate;
@@ -201,7 +202,9 @@ if (!isMainThread && workerData?.lab) {
   const seed = Number(args.seed) || 1;
   const difficulty = args.difficulty || 'hard';
   const jobs = Number(args.jobs) || Math.max(1, Math.min(8, availableParallelism() - 1));
-  const list = [...duelJobs(classes, { seeds, sample, seed }), ...(classes.length >= 4 ? teamJobs(classes, { games: teams, seed }) : [])];
+  // --focus a,b: only the duels those classes play against the field.
+  const focus = args.focus ? new Set(String(args.focus).split(',')) : null;
+  const list = [...duelJobs(classes, { seeds, sample, seed }).filter(j => !focus || j.classes.some(c => focus.has(c))), ...(classes.length >= 4 ? teamJobs(classes, { games: teams, seed }) : [])];
   const { readFileSync } = await import('node:fs');
   let power = { ...LIVE_POWER, ...(args.power ? JSON.parse(readFileSync(args.power, 'utf8')) : {}) };
   const t = Date.now();

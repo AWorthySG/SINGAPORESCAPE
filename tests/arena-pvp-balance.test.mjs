@@ -34,8 +34,8 @@ test('a seeded slice of hard-bot duels stays balanced and mostly ends by knockou
     .map(j => runMatch(j.classes, { seed: j.seed }));
   const { overall, classes } = summarise(results);
   assert.equal(overall.duels, 30);
-  for (const c of classes) assert.ok(c.win >= 0.1 && c.win <= 0.9, c.cls + ' ' + c.win);
+  for (const c of classes) assert.ok(c.win >= 0.15 && c.win <= 0.85, c.cls + ' ' + c.win);
   assert.ok(overall.knockout >= 0.5, 'knockout share ' + overall.knockout);
-  assert.ok(overall.medianLength <= 280, 'median ' + overall.medianLength);
+  assert.ok(overall.medianLength <= 260, 'median ' + overall.medianLength);
   assert.ok(overall.seatOneWins >= 0.25 && overall.seatOneWins <= 0.75, 'seat 1 ' + overall.seatOneWins);
 });

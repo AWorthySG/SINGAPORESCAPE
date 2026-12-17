@@ -77,15 +77,15 @@ const STATS = {
 // still blocks, a ranger still kites) while the field evens out. Classes
 // not listed are 1. The legacy court (awa-v2) ignores it.
 export const LIVE_POWER = {
-  archer: 0.92, barber: 1.02, berserker: 1.1, brawler: 0.92, bubble_tea_barista: 0.89,
+  archer: 0.9, barber: 1.02, berserker: 1.1, brawler: 0.92, bubble_tea_barista: 0.89,
   bus_captain: 1.02, carpark_attendant: 0.95, civil_servant: 1.08, corsair: 1.01, dancer: 0.74,
   delivery_rider: 0.54, durian_seller: 1.21, estate_technician: 1.2, event_photographer: 0.99,
   firefighter: 0.84, fisher: 1.01, florist: 0.93, gladiator: 1.09, halberdier: 1.09, hawker: 0.99,
   juggernaut: 1.25, karaoke_host: 0.89, karung_guni: 1.14, knight: 1.14, kopitiam_barista: 0.9,
   lancer: 1.05, merchant: 1.11, middle_manager: 1.03, monk: 0.95, mrt_controller: 1.06,
-  ninja: 0.82, ns_regular: 0.88, paladin: 1.02, personal_trainer: 1.07, pistoler: 0.77,
+  ninja: 0.82, ns_regular: 0.88, paladin: 1.05, personal_trainer: 1.04, pistoler: 0.77,
   policeman: 1.11, priest: 0.91, property_agent: 1.11, queue_marshal: 0.99, ranger: 1.05,
-  rogue: 0.97, samurai: 1.14, sniper: 1.26, social_influencer: 0.97, sorcerer: 0.91,
+  rogue: 1.01, samurai: 1.14, sniper: 1.26, social_influencer: 0.97, sorcerer: 0.91,
   staff_nurse: 0.96, startup_founder: 1.03, swordsman: 1.08, tailor: 0.9, tuition_teacher: 0.95,
   unemployed: 1.11, wedding_emcee: 0.92, wildlife_rescuer: 0.97, wizard: 1.07, zealot: 1.01,
 };
