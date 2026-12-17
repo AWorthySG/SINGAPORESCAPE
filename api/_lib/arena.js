@@ -21,8 +21,8 @@
 //   ladder                   -> { top: [{ rank, user, rating, cls, lvl }], me }
 //
 // Live match connections use a separate one-use ticket.
-//   liveTicket { cls, mode, code? } -> { ticket }   signed-in game
-//   liveRedeem { ticket } -> { user, cls, mode, code }   match server
+//   liveTicket { cls, mode, code?, format? } -> { ticket }   signed-in game
+//   liveRedeem { ticket } -> { user, cls, mode, code, format }   match server
 //
 // Private matches have separate short-lived records and rate limits.
 //   roomCreate { cls }      -> waiting room with invitation code

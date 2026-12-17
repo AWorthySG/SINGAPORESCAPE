@@ -8,14 +8,17 @@ import { HttpError } from './http.js';
 const TTL_SECONDS = 45;
 const key = ticket => 'awa:arena:live:' + ticket;
 const modes = new Set(['quick', 'create', 'join', 'resume']);
+// Match formats a v3 live server understands. Older clients send none.
+const formats = new Set(['1v1', '2v2', 'ffa4']);
 
-export async function liveTicket(deps, user, { cls, mode, code }) {
+export async function liveTicket(deps, user, { cls, mode, code, format = '1v1' }) {
   // Use the existing room budgets with independent counters so connecting
   // never affects polling or invitations in a turn-based match.
   const player = 'live:' + user;
   await limit(deps, 'arenaRoom', player);
   if (!VALID_CLASSES.has(cls)) throw new HttpError(400, 'Choose a playable class.', 'bad_class');
   if (!modes.has(mode)) throw new HttpError(400, 'Choose a live match mode.', 'bad_mode');
+  if (!formats.has(format)) throw new HttpError(400, 'Choose 1v1, 2v2 or free-for-all.', 'bad_format');
   if (mode === 'join' || mode === 'resume') {
     if (typeof code !== 'string' || !/^[A-HJ-NP-Z2-9]{8}$/.test(code)) {
       throw new HttpError(400, 'Enter the eight characters of the invitation.', 'bad_code');
@@ -25,7 +28,7 @@ export async function liveTicket(deps, user, { cls, mode, code }) {
   }
   if (mode === 'create') await limit(deps, 'arenaRoomCreate', player);
   const ticket = randomBytes(32).toString('hex');
-  await deps.store.setEx(key(ticket), JSON.stringify({ user, cls, mode, code }), TTL_SECONDS);
+  await deps.store.setEx(key(ticket), JSON.stringify({ user, cls, mode, code, format }), TTL_SECONDS);
   return { ticket };
 }
 

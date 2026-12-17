@@ -43,7 +43,7 @@ test('only a signed-in account can issue a ticket, and the match server receives
     assert.equal((await call(claim, { origin: 'https://game.test', host: 'game.test' })).status, 403);
     assert.deepEqual(await call(claim), {
       status: 200, user: 'hana', cls: 'bus_captain', mode,
-      code: mode === 'join' || mode === 'resume' ? code : null,
+      code: mode === 'join' || mode === 'resume' ? code : null, format: '1v1',
     });
   }
 });
@@ -66,6 +66,7 @@ test('live tickets require valid modes, classes, invitation codes and ticket str
   const { issue, redeem } = await server();
   for (const cls of ['__proto__', 'toString', 'unknown', ['sniper']]) assert.equal((await issue({ cls })).status, 400);
   for (const mode of ['roomJoin', 'ranked', null, ['quick']]) assert.equal((await issue({ mode })).status, 400);
+  for (const format of ['3v3', '', null, ['2v2'], '__proto__']) assert.equal((await issue({ format })).status, 400);
   for (const mode of ['join', 'resume']) {
     for (const code of [undefined, null, 'ABCD', 'ABCD0001', 'IJKLMNOP', 'abcde234', ['ABCD2345']]) {
       assert.equal((await issue({ mode, code })).status, 400);
@@ -86,4 +87,12 @@ test('live invitation and connection limits are independent of turn-based rooms'
   assert.equal((await issue()).status, 429);
   advance(240000);
   assert.equal((await issue({ mode: 'create' })).status, 200);
+});
+
+test('a live ticket carries the requested match format to the server', async () => {
+  const { issue, redeem } = await server();
+  for (const format of ['1v1', '2v2', 'ffa4']) {
+    const { ticket } = await issue({ format });
+    assert.equal((await redeem(ticket)).format, format);
+  }
 });

@@ -289,6 +289,10 @@
   box-shadow: var(--wk-pill-shadow);
 }
 #game-root #modal-body .lb-foot .lb-leave { color: #9a3f33; }
+#game-root .lb-foot-end { display: flex; gap: 6px; }
+#game-root #modal-body .lb-foot .lb-auto[aria-pressed="true"] { background: var(--wk-mint-hi); }
+#game-root .lb-score .lb-roster { flex-direction: column; align-items: stretch; gap: 2px; font-size: var(--fs-cap); }
+#game-root .lb-score .lb-roster p { margin: 0; }
 #game-root .lb-guide {
   position: absolute;
   grid-column: 1 / -1;

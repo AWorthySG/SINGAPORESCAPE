@@ -149,17 +149,56 @@ Each class has its own attack interval and Haste. Both players start with
 100 SP and recover 6 per second. Z and G are free. X costs 24, C costs 18,
 T costs 30 and B costs 45. The two drivers have a permanent passive in
 place of B. A missed or interrupted attack still spends the SP and cooldown.
-The winner is the last player standing or the one with
-more life at 90 seconds. Equal life at time or a double knockout is a draw.
 Live matches have no rating or rewards and leave saves and gear alone.
 The world continues to run behind the Arena.
 
+**The battleground** (`src/arena/liveMap.js`, map id `battleground`) is a
+3200×2000-unit estate, point-symmetric about its centre: HDB blocks split
+by open void decks, a hawker centre in the middle (the objective, radius
+240), two MRT viaduct pillar lines with a station, shophouse rows with a
+narrow back lane, two canals with three bridges each (water slows every
+movement to 55%), and six pickup spawners. Walls, pillars and blocks stop
+movement, shots and melee (melee needs line of sight); the low drinks
+stalls stop feet but not shots. The old flat 1000×400 field remains as
+map id `court` for older Workers and tests.
+
+**Modes:** `1v1`, `2v2` (seats 0 and 2 against 1 and 3) and `ffa4`.
+Teammates never hit each other. A match lasts 5 minutes. Rules:
+
+- Player damage to players (hits, burns, shots, ultimates, recoil) and
+  skill heals or lifesteal are multiplied by 0.1 (`PVP_DAMAGE_SCALE`,
+  `PVP_HEAL_SCALE` in `liveCombat.js`). Blocks stay in hit units, so they
+  shrink with the hits they stop. PvE combat is untouched.
+- In the last 60 seconds a ring closes on the hawker centre over 50
+  seconds, then holds at radius 300. Outside it you lose 3 life a second.
+- Standing in the hawker centre with no enemy inside scores your team 1
+  point per second.
+- Pickups: chicken rice heals 12 (respawns after 30s), an umbrella gives a
+  10-point shield for 12s (35s), teh tarik restores 50 SP (20s). The
+  closest fighter on the spot takes it.
+- Winning: the last team standing wins. At time-out, 1v1 and free-for-all
+  rank by life left with hawker points as the tie-break; 2v2 ranks by team
+  life plus hawker points. Knocked-out fighters rank by how long they
+  lasted. Equal results are a draw. A forfeit or a disconnect past 12
+  seconds knocks that fighter out; the match ends when one team is left.
+
+**Auto** on the match board lets the practice brain fight for you on your
+own device (`src/arena/liveAuto.js`); the inputs it makes are ordinary
+inputs, so the server still decides everything. A skill press or a push of
+the move stick takes over for 1.5 seconds; aiming alone does not. Rivals
+see "Auto" on your card. **Practice** offers easy, normal and hard
+computer opponents (`src/arena/livePractice.js`) in every mode.
+
 - The signed-in client requests a 45-second pass with `liveTicket` on
-  `POST /api/arena`. The WebSocket handshake sends the pass as a second
-  subprotocol alongside `awa-v2` on `/v2`. The Worker exchanges it just once through
+  `POST /api/arena` (with the chosen `format`). The WebSocket handshake
+  sends the pass as a second subprotocol alongside `awa-v3` on `/v3`.
+  Before that the client asks `GET /v3/version` (CORS for the game's
+  origins); if the Worker hasn't been republished it answers 404, and the
+  client falls back to `awa-v2` on `/v2` and the classic 1v1 court
+  (`src/arena/liveProtocol.js`). The Worker exchanges it just once through
   `liveRedeem` using an atomic take from the account store. Never put
   credentials in URLs or send the account session to the Worker.
-- The Matchmaker pairs separate accounts. Each LiveDuel object owns one
+- The Matchmaker (one object per format) fills a waiting room's seats in order. Each LiveDuel object owns one
   room, validates both seats, advances the simulation every 50 ms and
   sends the result to both players. Clients submit movement, aim and single
   button presses. The server decides hits, costs, cooldowns and victory.

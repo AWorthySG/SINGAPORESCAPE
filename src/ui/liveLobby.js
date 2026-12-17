@@ -5,6 +5,8 @@ import { CLASS_BY_ID } from '../data/classes.js';
 import { heroArtSrc } from '../render/sprites.js';
 import { skillIconSVG } from '../render/icons.js';
 import { connectLive } from './liveConnection.js';
+import { LIVE_MODES } from '../arena/liveCombat.js';
+import { BOT_DIFFICULTIES } from '../arena/livePractice.js';
 import { liveGuide, liveStatsText, manualControls, mountLiveBoard } from './liveBoard.js';
 
 const classes = [...VALID_CLASSES].sort((a, b) => CLASS_BY_ID[a].name.localeCompare(CLASS_BY_ID[b].name));
@@ -47,6 +49,17 @@ function classPicker(picks, side) {
   return card;
 }
 
+// A labelled drop-down that writes its choice back into picks.
+function choice(picks, field, label, options) {
+  const wrap = el('label', 'live-choice', label);
+  const select = el('select');
+  for (const [value, text] of options) select.add(new Option(text, value));
+  select.value = picks[field];
+  select.addEventListener('change', () => { picks[field] = select.value; });
+  wrap.append(select);
+  return wrap;
+}
+
 // Keep only the public room code, scoped to the current account and browser tab.
 // The server checks membership before returning the seat or any match data.
 function savedRoom(key) {
@@ -65,6 +78,8 @@ function remember(key, code, remove = false) {
 }
 
 export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, redraw, message }) {
+  picks.format = LIVE_MODES[picks.format] ? picks.format : '1v1';
+  picks.difficulty = BOT_DIFFICULTIES.includes(picks.difficulty) ? picks.difficulty : 'normal';
   const storage = !practice && account?.token ? 'singaporescape:live:v2:' + account.username : '';
   const status = el('p', 'arena-status live-status', message);
   status.setAttribute('role', 'status');
@@ -106,8 +121,9 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     const guest = room.seat === 1 || (room.seat == null && run.mode === 'join');
     const actions = el('div');
     if (quick) {
-      card.append(el('h3', '', 'Finding another player…'),
-        el('p', '', 'Searching for up to 3 minutes. Your duel starts when another player joins.'));
+      const more = room.size > 2 ? ' (' + (room.joined || 1) + ' of ' + room.size + ' here)' : '';
+      card.append(el('h3', '', 'Finding other players…' + more),
+        el('p', '', 'Searching for up to 3 minutes. Your match starts when every seat is filled.'));
     } else if (guest) {
       card.append(el('h3', '', 'Waiting for the host'),
         el('p', '', 'You’ve joined room ' + room.code + '. The duel starts when your friend reconnects.'));
@@ -148,7 +164,8 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     box.replaceChildren(status, host);
     top();
     run.board = mountLiveBoard(host, {
-      seat: room.seat, users: room.users, practice, onLeave: leave,
+      seat: room.seat, users: room.users, practice, onLeave: leave, auto: !!run.connection?.auto,
+      onAuto: on => { if (session === run) run.connection?.setAuto(on); },
       send: (...args) => { if (session === run) run.connection?.send(...args); },
     });
   }
@@ -156,14 +173,16 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
   function finish(run, state) {
     stop();
     remember(storage, run.code, true);
-    const draw = state.winner === -1, won = state.winner === run.seat;
+    const team = state.fighters[run.seat].team ?? run.seat;
+    const draw = state.winner === -1, won = state.winner === team;
     const heading = draw ? 'Draw' : won ? 'Victory' : 'Defeat';
     const reason = state.reason || (state.now >= state.end ? 'time' : 'knockout');
     const explanation = {
       forfeit: won ? 'Your opponent forfeited.' : 'You forfeited.',
       disconnect: draw ? 'Both players disconnected.' : won
         ? 'Your opponent didn’t reconnect in time.' : 'You didn’t reconnect in time.',
-      time: draw ? 'Time’s up. Both fighters have the same life left.' : 'Time’s up. The fighter with more life wins.',
+      time: draw ? 'Time’s up. The scores are level.' : state.mode === '2v2'
+        ? 'Time’s up. Team life plus hawker points decides it.' : 'Time’s up. The fighter with more life wins.',
       knockout: draw ? 'Double knockout' : 'Knockout',
     };
     const card = el('div', 'ar-invite live-result');
@@ -171,7 +190,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     card.setAttribute('role', 'status');
     card.append(el('h3', '', heading), el('p', '', explanation[reason] || reason));
     const score = el('ul', 'live-final');
-    for (const index of [run.seat, 1 - run.seat]) {
+    for (const index of state.ranking || [run.seat, 1 - run.seat]) {
       const fighter = state.fighters[index];
       const row = el('li');
       const art = el('img');
@@ -179,7 +198,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
       art.src = heroArtSrc(fighter.cls);
       const name = el('b', '', index === run.seat ? 'You' : run.users[index]);
       name.append(el('small', '', CLASS_BY_ID[fighter.cls].name));
-      row.append(art, name, el('b', '', fighter.hp + ' HP'));
+      row.append(art, name, el('b', '', Math.ceil(fighter.hp) + ' HP'));
       score.append(row);
     }
     card.append(score);
@@ -209,7 +228,7 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     }
     try {
       const connection = connectLive({
-        mode, code, cls: picks.cls, rival: picks.rival,
+        mode, code, cls: picks.cls, rival: picks.rival, format: picks.format, difficulty: picks.difficulty,
         onWaiting: room => { if (session === run) waiting(run, room); },
         onMatch: room => { if (session === run) match(run, room); },
         onStatus: text => { if (session === run) status.textContent = text; },
@@ -233,12 +252,19 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
   }
   const header = el('div', 'ar-head live-head');
   header.innerHTML = '<span aria-hidden="true">' + skillIconSVG(practice ? 'defence' : 'attack', 38) + '</span><div><h3>'
-    + (practice ? 'Practice against the computer' : 'Duel another player') + '</h3><b>1 vs 1 · 90 seconds · Unranked</b></div>';
+    + (practice ? 'Practice against the computer' : 'Fight other players') + '</h3><b>Battleground · 5 minutes · Unranked</b></div>';
   const picksBox = el('div', 'ar-picks');
   picksBox.append(classPicker(picks, 'cls'));
   const guide = el('details', 'live-controls');
   guide.innerHTML = '<summary>How to move, aim and attack</summary>' + manualControls;
-  panel.append(header, el('p', 'arena-note', 'Aim every shot. Each click, tap or key press makes one attack. Skills lock their direction when the cast starts.'), guide, picksBox);
+  const formats = Object.entries(LIVE_MODES).map(([id, mode]) => [id, mode.name]);
+  const settings = el('div', 'live-settings');
+  settings.append(choice(picks, 'format', 'Match', formats));
+  if (practice) settings.append(choice(picks, 'difficulty', 'Computer', BOT_DIFFICULTIES.map(d => [d, d[0].toUpperCase() + d.slice(1)])));
+  panel.append(header, el('p', 'arena-note', 'Aim every shot. Each click, tap or key press makes one attack. Skills lock their direction when the cast starts. '
+    + 'Take cover behind HDB blocks and viaduct pillars, hold the hawker centre for points, and grab food, umbrellas and teh tarik. '
+    + 'Player damage is cut by 90%, and in the last minute a ring closes on the hawker centre. Switch on Auto in a match to let the computer fight for you.'),
+  settings, guide, picksBox);
   if (practice) {
     picksBox.append(classPicker(picks, 'rival'));
     panel.append(button('Start practice', () => start('practice')));

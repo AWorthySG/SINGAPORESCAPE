@@ -1,7 +1,7 @@
 // The service owns movement, hit tests, effects and cooldowns. Interpolation
-// below is only for drawing the two fighters between snapshots.
+// below is only for drawing the fighters between snapshots.
 import { MAX_HP, MAX_CHARGE, MOVE_KEYS, PROFILES } from '../arena/rules.js';
-import { MAX_SP, SP_REGEN, canLiveCast, liveAim, liveRange, liveSkillText, liveStats, liveTiming } from '../arena/liveCombat.js';
+import { MAX_SP, SP_REGEN, canLiveCast, liveAim, liveFocus, liveRange, liveSkillText, liveStats, liveTiming } from '../arena/liveCombat.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { requestGameFrame, cancelGameFrame, realNow } from '../core/loop-controller.js';
 import { abilityIconHTML, skillIconSVG } from '../render/icons.js';
@@ -80,7 +80,7 @@ function fighterCard(node, cls, user, mine) {
   const kit = PROFILES[cls], passive = kit.B.passive ? duelSkill(cls, 'B').name : '';
   const names = Object.fromEntries(MOVE_KEYS.map(key => [key, duelSkill(cls, key).name]));
   return (fighter, now) => {
-    setText(hp, fighter.hp + ' HP');
+    setText(hp, Math.ceil(fighter.hp) + ' HP');
     setStyle(bar, 'transform', 'scaleX(' + fighter.hp / MAX_HP + ')');
     setText(sp, Math.floor(fighter.sp) + ' SP');
     setStyle(spBar, 'transform', 'scaleX(' + fighter.sp / MAX_SP + ')');
@@ -93,6 +93,8 @@ function fighterCard(node, cls, user, mine) {
     if (fighter.rootUntil > now) tags.push('Rooted ' + seconds(fighter.rootUntil - now));
     if (fighter.burnUntil > now && fighter.burn) tags.push('Burn ' + fighter.burn);
     if (fighter.exposeUntil > now && fighter.expose) tags.push('Exposed +' + fighter.expose);
+    if (fighter.armourUntil > now && fighter.armour) tags.push('Shield ' + Math.ceil(fighter.armour));
+    if (fighter.auto) tags.push('Auto');
     const cast = fighter.cast;
     const busy = cast?.end > now && cast.key !== 'G';
     const winding = busy && now < cast.hit;
@@ -109,7 +111,25 @@ function fighterCard(node, cls, user, mine) {
   };
 }
 
-export function mountLiveBoard(box, { seat, users, send, onLeave, practice = false }) {
+// Larger matches list everyone else in one compact roster.
+function roster(node, fighters, users, seat) {
+  node.classList.add('lb-roster');
+  node.replaceChildren();
+  const rows = fighters.map((f, i) => {
+    if (i === seat) return null;
+    const row = document.createElement('p');
+    node.appendChild(row);
+    return row;
+  });
+  return (all, now) => all.forEach((f, i) => {
+    if (!rows[i]) return;
+    const side = (f.team ?? i) === (all[seat].team ?? seat) ? 'Ally' : 'Rival';
+    setText(rows[i], side + ' · ' + users[i] + ' · ' + CLASS_BY_ID[f.cls].name + ' · '
+      + (f.hp > 0 ? Math.ceil(f.hp) + ' HP' : 'Out') + (f.auto ? ' · Auto' : ''));
+  });
+}
+
+export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto = false, practice = false }) {
   const brief = window.matchMedia?.('(pointer: coarse)').matches
     ? 'Drag a skill to aim. Tap the field to attack.'
     : 'Move with WASD. Aim with the mouse or arrows. Click or press Z to attack.';
@@ -133,7 +153,10 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
     <div class="lb-foot">
       <button type="button" class="lb-help" aria-expanded="false">Skills</button>
       <div><b class="lb-stats"></b><span>${brief}</span></div>
-      <button type="button" class="lb-leave">${practice ? 'End practice' : 'Forfeit'}</button>
+      <div class="lb-foot-end">
+        <button type="button" class="lb-auto" aria-pressed="false" title="Let the computer fight for you. Any press or move takes over for a moment.">Auto</button>
+        <button type="button" class="lb-leave">${practice ? 'End practice' : 'Forfeit'}</button>
+      </div>
     </div>
     <div class="lb-guide" hidden tabindex="0" aria-label="Live duel controls">
       <b>The fight keeps running</b>
@@ -228,6 +251,17 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
   }
   listen(help, 'click', () => showGuide(guide.hidden));
   listen(find('.lb-leave'), 'click', () => { release(); onLeave(); });
+  // Auto combat: the connection runs the practice brain for this seat.
+  const autoButton = find('.lb-auto');
+  let autoOn = !!auto;
+  setAttr(autoButton, 'aria-pressed', autoOn);
+  setHidden(autoButton, !onAuto);
+  listen(autoButton, 'click', () => {
+    autoOn = !autoOn;
+    setAttr(autoButton, 'aria-pressed', autoOn);
+    setText(hint, autoOn ? 'Auto is fighting for you. Press a skill or move to take over.' : brief);
+    onAuto?.(autoOn);
+  });
   listen(window, 'blur', release);
   listen(window, 'pagehide', release);
   listen(document, 'visibilitychange', () => { if (document.hidden) release(); });
@@ -397,17 +431,21 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
   }
 
   function paint(now) {
-    const me = state.fighters[seat], other = state.fighters[1 - seat];
+    const me = state.fighters[seat];
+    const other = liveFocus(state, seat) || state.fighters.find(f => (f.team ?? f.seat) !== (me.team ?? seat)) || me;
     const countdown = state.start - now;
     const message = stale ? 'Waiting for connection' : countdown > 0 ? 'Get ready · ' + Math.ceil(countdown / 1000) : '';
     setText(notice, message);
     setHidden(notice, !message);
-    cards.forEach((card, i) => card(state.fighters[i], now));
+    if (cards.length === 2 && state.fighters.length === 2) cards.forEach((card, i) => card(state.fighters[i], now));
+    else { cards[0](me, now); cards[1](state.fighters, now); }
     setText(time, clock(state.end - Math.max(now, state.start)));
     const distance = Math.hypot(me.x - other.x, me.y - other.y);
     const current = drag?.key || 'Z';
     const reach = liveAim(state, seat, current).reach;
-    if (countdown <= 0) setText(band, bands[liveRange(distance)]);
+    // Battleground matches show the hawker points and the closing ring.
+    const points = state.points?.length && state.rules?.objective ? ' · ' + state.points.join('–') : '';
+    if (countdown <= 0) setText(band, (state.ring ? 'Ring' : bands[liveRange(distance)]) + points);
     setText(range, !reach ? 'Support' : distance <= reach ? current + ' in reach' : 'Out of reach');
     setText(controls.get('G').label, (last.x || last.y) && me.rootUntil <= now ? 'Dodge' : 'Guard');
     time.classList.toggle('lb-urgent', state.end - now <= 10000);
@@ -436,7 +474,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
     const now = drawTime = Math.max(drawTime, serverTime + Math.min(STALE, elapsed));
     if (!stale) {
       const ratio = blendMs ? Math.min(1, elapsed / blendMs) : 1;
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < state.fighters.length; i++) {
         const target = state.fighters[i], f = view.fighters[i];
         f.x = from[i].x + (target.x - from[i].x) * ratio;
         f.y = from[i].y + (target.y - from[i].y) * ratio;
@@ -455,13 +493,16 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, practice = fal
     if (closed || (state && now < serverTime)) return;
     const stamp = realNow();
     if (!cards) {
-      const me = next.fighters[seat], rival = next.fighters[1 - seat];
+      const me = next.fighters[seat];
+      const rival = liveFocus(next, seat) || next.fighters.find((f, i) => i !== seat);
       aimAt(me.ax, me.ay);
       setText(find('.lb-stats'), liveStatsText(me.cls));
       setText(find('.lb-matchup'), 'Rival · ' + CLASS_BY_ID[rival.cls].name + ' · ' + liveStatsText(rival.cls));
       liveGuide(find('.lb-guide section'), me.cls);
-      cards = [...root.querySelectorAll('.lb-score section')].map((node, i) =>
-        fighterCard(node, next.fighters[i].cls, users[i], i === seat));
+      const sections = [...root.querySelectorAll('.lb-score section')];
+      cards = next.fighters.length === 2
+        ? sections.map((node, i) => fighterCard(node, next.fighters[i].cls, users[i], i === seat))
+        : [fighterCard(sections[0], me.cls, users[seat], true), roster(sections[1], next.fighters, users, seat)];
       for (const key of MOVE_KEYS) addSkill(me.cls, key);
       frame = requestGameFrame(tick);
     }

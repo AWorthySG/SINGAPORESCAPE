@@ -10,6 +10,8 @@ export function readLiveInput(controls, input, state, seat, now) {
   const length = Math.max(1, Math.hypot(x, y));
   controls.x = x / length;
   controls.y = y / length;
+  // Whether the player's Auto combat is on. Shown to rivals; never trusted for hits.
+  if (typeof input.auto === 'boolean') controls.auto = input.auto;
   if (controls.key) return true;
   controls.ax = ax;
   controls.ay = ay;

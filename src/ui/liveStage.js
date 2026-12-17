@@ -1,6 +1,7 @@
 // The live board owns the animation clock. Draw the same heroes as HeroStage
 // directly into this canvas so a late update never starts a second timeline.
-import { liveAim } from '../arena/liveCombat.js';
+import { PICKUPS, liveAim } from '../arena/liveCombat.js';
+import { getLiveMap } from '../arena/liveMap.js';
 import { MAX_HP, moveKeysFor } from '../arena/rules.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { classAttackArt, skillFlourish } from '../data/classAttackArt.js';
@@ -14,13 +15,100 @@ import { drawClassHero, swingActor, titleArtSrc } from './title.js';
 import { motionReduced } from './uifx.js';
 
 const INK = '#14202b', CREAM = '#fffaf0', GOLD = '#ffdb75';
-const HOME = '#74f5c4', AWAY = '#ff9486', TAU = Math.PI * 2;
+const HOME = '#74f5c4', AWAY = '#ff9486', ALLY = '#9cc8ff', TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 // The server can put a fighter's centre right on any of the four edges.
 // Keep room for the roof of the bus, its wheels and the overhead indicators.
-const SX = .872, SY = .65;
-const X = x => 64 + SX * x;
-const Y = y => 88 + SY * y;
+// The court fits the canvas. A bigger map is drawn smaller with a camera
+// that follows the local fighter (see camera()); these values change then.
+let SX = .872, SY = .65, OX = 64, OY = 88, FIELD = getLiveMap('court');
+const X = x => OX + SX * x;
+const Y = y => OY + SY * y;
+
+function camera(state, seat) {
+  FIELD = getLiveMap(state.map || 'court');
+  if (!FIELD.solids.length && FIELD.width <= 1000) {
+    SX = .872; SY = .65; OX = 64; OY = 88;
+    return;
+  }
+  SX = .74; SY = .55;
+  const me = state.fighters[seat];
+  OX = clamp(500 - SX * me.x, 1000 - 40 - SX * FIELD.width, 40);
+  OY = clamp(220 - SY * me.y, 400 - 50 - SY * FIELD.height, 90);
+}
+
+const SOLID_LOOK = {
+  hdb: ['#f1d9b5', '#c99f74', 46], shophouse: ['#ffc4a8', '#d98c74', 30], station: ['#cfe4ef', '#87a9bc', 36],
+  pillar: ['#dcd6cf', '#a59c92', 40], stall: ['#ffe28c', '#d5a648', 10],
+};
+const PICKUP_LOOK = { food: ['#ffcf73', 'F'], shield: ['#94e8ff', 'S'], sp: ['#c9a6ff', 'SP'] };
+
+// Plain shapes for the battleground until it has painted art: grass,
+// canals, cover with a little height, the hawker zone, pickups and ring.
+function paintMap(ctx, state, now) {
+  const map = FIELD;
+  ctx.fillStyle = '#2f5d4f';
+  ctx.fillRect(0, 0, 1000, 400);
+  const g = (x, y) => [X(x), Y(y) + FEET];
+  const box = (r, lift = 0) => {
+    const [x, y] = g(r.x, r.y);
+    return [x, y - lift, SX * r.w, SY * r.h];
+  };
+  ctx.fillStyle = '#9fc77b';
+  ctx.fillRect(...box({ x: 0, y: 0, w: map.width, h: map.height }));
+  ctx.fillStyle = '#5aa6c9';
+  for (const r of map.water) ctx.fillRect(...box(r));
+  const zone = map.objective;
+  const holder = state.holder;
+  const mine = state.fighters[state.seat ?? 0];
+  ctx.beginPath();
+  ctx.ellipse(X(zone.x), Y(zone.y) + FEET, SX * zone.r, SY * zone.r, 0, 0, TAU);
+  ctx.fillStyle = holder == null ? '#fff6ca40' : holder === -1 ? '#ffdb7555' : holder === mine?.team ? '#74f5c455' : '#ff948655';
+  ctx.fill();
+  stroke(ctx, '#fff6caac', 3);
+  for (const p of state.pickups || []) {
+    const ready = p.readyAt <= now, [colour, letter] = PICKUP_LOOK[p.kind];
+    const [x, y] = g(p.x, p.y);
+    ctx.globalAlpha = ready ? 1 : .3;
+    oval(ctx, x, y, 15, 11, colour, INK, 3);
+    ctx.font = '900 11px Nunito, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = INK;
+    ctx.fillText(letter, x, y);
+    ctx.globalAlpha = 1;
+  }
+  // Cover is drawn after the ground so it reads as standing up from it.
+  const sorted = [...map.solids].sort((a, b) => (a.y + a.h) - (b.y + b.h));
+  for (const r of sorted) {
+    const [top, side, lift] = SOLID_LOOK[r.kind] || SOLID_LOOK.hdb;
+    const [x, y, w, h] = box(r);
+    ctx.fillStyle = side;
+    ctx.fillRect(x, y + h - lift, w, lift);
+    ctx.fillStyle = top;
+    ctx.fillRect(x, y - lift, w, h);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.strokeRect(x, y - lift, w, h + lift);
+    if (r.kind === 'hdb' || r.kind === 'station' || (r.kind === 'shophouse' && r.y < map.height / 2)) {
+      ctx.font = '900 10px Nunito, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = INK;
+      ctx.fillText(r.name, x + w / 2, y - lift + h / 2);
+    }
+  }
+  const ring = state.ring;
+  if (ring) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, 1000, 400);
+    ctx.ellipse(X(ring.x), Y(ring.y) + FEET, SX * ring.r, SY * ring.r, 0, 0, TAU);
+    ctx.fillStyle = '#7a1f4a40';
+    ctx.fill('evenodd');
+    ctx.beginPath();
+    ctx.ellipse(X(ring.x), Y(ring.y) + FEET, SX * ring.r, SY * ring.r, 0, 0, TAU);
+    stroke(ctx, '#ff6f9a', 4);
+    ctx.restore();
+  }
+}
 const SCALE = 1.55, FEET = 34;
 
 // Invert the projection at chest height, where shots and the cursor meet.
@@ -139,7 +227,7 @@ function telegraph(ctx, fighter, c, aim, tint, charge = null) {
   ctx.save();
   ctx.translate(X(0), Y(0));
   ctx.scale(SX, SY);
-  ctx.beginPath(); ctx.rect(-12, -12, 1024, 424); ctx.clip();
+  ctx.beginPath(); ctx.rect(-12, -12, FIELD.width + 24, FIELD.height + 24); ctx.clip();
   ctx.translate(fighter.x, fighter.y);
   ctx.rotate(angle);
   ctx.beginPath();
@@ -185,8 +273,8 @@ function sight(ctx, fighter, aim, reach) {
   const dx = SX * ax, dy = SY * ay;
   const length = Math.hypot(dx, dy);
   if (!length) return;
-  const maxX = ax ? ((ax > 0 ? 1000 : 0) - fighter.x) / ax : Infinity;
-  const maxY = ay ? ((ay > 0 ? 400 : 0) - fighter.y) / ay : Infinity;
+  const maxX = ax ? ((ax > 0 ? FIELD.width : 0) - fighter.x) / ax : Infinity;
+  const maxY = ay ? ((ay > 0 ? FIELD.height : 0) - fighter.y) / ay : Infinity;
   const distance = Math.max(49 / length, Math.min(reach, maxX, maxY));
   ctx.save();
   ctx.translate(X(fighter.x) + distance * dx, Y(fighter.y) + distance * dy);
@@ -449,6 +537,7 @@ function impact(ctx, actor, event, age, calm, detail) {
 function number(ctx, event, age, calm, compact, row) {
   let colour = CREAM, text;
   if (event.type === 'miss') text = event.label || 'Miss';
+  else if (event.type === 'pickup' && !event.heal) text = PICKUPS[event.kind]?.name || 'Pickup';
   else if (event.heal) { text = '+' + event.heal; colour = HOME; }
   else if (event.damage) {
     text = '−' + event.damage;
@@ -460,7 +549,7 @@ function number(ctx, event, age, calm, compact, row) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const half = ctx.measureText(text).width / 2 + 6;
   const x = clamp(X(event.x), half, 1000 - half);
-  const anchor = Y(clamp(event.y, 0, 400));
+  const anchor = Y(clamp(event.y, 0, FIELD.height));
   const y = anchor - 100 - row * (compact ? 38 : 31);
   ctx.globalAlpha = clamp((780 - age) / 270, 0, 1);
   ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.fillStyle = colour;
@@ -487,7 +576,9 @@ export function mountLiveStage(canvas, seat) {
     const resolution = clamp(w * (globalThis.devicePixelRatio || 1) / 1000, .8, detail ? 2 : 1);
     const width = Math.round(resolution * 1000), height = Math.round(resolution * 400);
     const ready = layers.filter(img => img.complete).length;
-    if (canvas.width !== width || canvas.height !== height || ready !== painted) {
+    camera(state, seat);
+    const court = FIELD.id === 'court';
+    if (court && (canvas.width !== width || canvas.height !== height || ready !== painted)) {
       canvas.width = backdrop.width = width;
       canvas.height = backdrop.height = height;
       const bg = backdrop.getContext('2d');
@@ -498,13 +589,19 @@ export function mountLiveStage(canvas, seat) {
     const { fighters, events, projectiles } = state;
     actors ??= fighters.map(({ cls, x, y }, i) => ({
       classId: cls, x, y, fx: i ? -1 : 1, phase: i * 701, gait: { phase: 0 },
-      mine: i === seat, tint: i === seat ? HOME : AWAY,
+      mine: i === seat,
+      tint: i === seat ? HOME : (fighters[i].team ?? i) === (fighters[seat].team ?? seat) ? ALLY : AWAY,
       rideSize: cls === 'bus_captain' ? 41 : cls === 'delivery_rider' ? 48 : null,
       skills: Object.fromEntries(moveKeysFor(cls).map(k => [k, duelSkill(cls, k)])),
     }));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(backdrop, 0, 0);
+    if (court) ctx.drawImage(backdrop, 0, 0);
     ctx.scale(width / 1000, height / 400);
+    if (!court) paintMap(ctx, { ...state, seat }, now);
     ctx.lineCap = ctx.lineJoin = 'round';
     const me = fighters[seat], aim = facing(me, input);
     const preview = state.winner == null ? liveAim(state, seat, input?.key || 'Z') : null;
@@ -524,8 +621,10 @@ export function mountLiveStage(canvas, seat) {
         else selfAim(ctx, f, actor.tint, progress);
       }
     }
-    const front = fighters[0].y > fighters[1].y ? 0 : 1;
-    for (const i of [1 - front, front]) {
+    // Paint from the back of the field to the front.
+    const order = fighters.map((_, i) => i).sort((a, b) => fighters[a].y - fighters[b].y);
+    const front = order.at(-1);
+    for (const i of order) {
       const f = fighters[i], c = f.cast;
       paintFighter(ctx, actors[i], f, now, calm);
       if (c && !c.attack && c.key !== 'G' && now >= c.hit && now < c.hit + 310) {
@@ -534,12 +633,12 @@ export function mountLiveStage(canvas, seat) {
     }
     if (preview?.attack) sight(ctx, me, aim, preview.reach);
     for (const p of projectiles) projectile(ctx, actors[p.seat], p, now, calm, detail);
-    // Stack markers when the two fighters close to grappling distance.
+    // Stack markers when two duellists close to grappling distance.
     const gap = Math.abs(Y(fighters[0].y) - Y(fighters[1].y));
     const spacing = casting(fighters[front].cast, now) ? 38 : 26;
-    const offset = Math.abs(X(fighters[0].x) - X(fighters[1].x)) < 80 ? Math.max(0, spacing - gap) : 0;
+    const offset = fighters.length === 2 && Math.abs(X(fighters[0].x) - X(fighters[1].x)) < 80 ? Math.max(0, spacing - gap) : 0;
     for (const [i, actor] of actors.entries()) marker(ctx, actor, fighters[i], now, (i === front ? .65 : -.35) * offset);
-    const rows = [0, 0];
+    const rows = fighters.map(() => 0);
     for (let i = events.length - 1; i >= 0; --i) {
       const event = events[i], age = now - event.at;
       if (age < 0 || age >= 780) continue;
@@ -552,9 +651,9 @@ export function mountLiveStage(canvas, seat) {
         const second = shot?.at === event.at && shot.volley.releases[1 - shot.first];
         if (second && now - second.at < 135) shortFlight(ctx, actor, event, now, calm, detail, second);
       } else if (event.type !== 'cast') {
-        if (event.type === 'hit' && age < 310) impact(ctx, actor, event, age, calm, detail);
-        const target = event.type === 'heal' || event.type === 'recoil' ? event.seat : 1 - event.seat;
-        number(ctx, event, age, calm, w < 550, rows[target]++);
+        if (event.type === 'hit' && age < 310 && actor) impact(ctx, actor, event, age, calm, detail);
+        const target = event.target ?? (event.type === 'heal' || event.type === 'recoil' ? event.seat : 1 - event.seat);
+        if (actor && target in rows) number(ctx, event, age, calm, w < 550, rows[target]++);
       }
     }
   }
