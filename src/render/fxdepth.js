@@ -180,12 +180,45 @@ const BOLT = {
   poison: { form: 'orb', size: 4.4, stretch: 1.05, wake: .22 },
   chaos: { form: 'fork', size: 4.6, stretch: 1.42, wake: .27 },
   blood: { form: 'drop', size: 4.3, stretch: 1.26, wake: .23 },
+  kopi: { form: 'drop', size: 4.6, stretch: 1.52, wake: .32 },
+  pearls: { form: 'pearls', size: 5, stretch: 1, wake: .18 },
+  voice: { form: 'voice', size: 5, stretch: 1, wake: .13 },
+  note: { form: 'note', size: 5, stretch: 1, wake: .19 },
 };
 
 function boltHead(ctx, r, col, form, detail) {
   if (form === 'orb') { fxOrb(ctx, 0, 0, r, col, detail); return; }
   if (detail) fxGlow(ctx, 0, 0, r * 2.4, r * 2.3, col, .52);
   ctx.fillStyle = col; ctx.strokeStyle = INK; ctx.lineWidth = .85;
+  if (form === 'pearls') {
+    fxOrb(ctx, -.6 * r, -.48 * r, .54 * r, col, false);
+    fxOrb(ctx, -.35 * r, .5 * r, .61 * r, '#583942', false);
+    fxOrb(ctx, .48 * r, -.12 * r, .72 * r, col, false);
+    return;
+  }
+  if (form === 'voice') {
+    // Three sound fronts open towards the target, even on a vertical cast.
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 1; i <= 3; ++i) {
+      const radius = i * r * .74;
+      ctx.moveTo(-r + radius * Math.cos(.64), -radius * Math.sin(.64));
+      ctx.arc(-r, 0, radius, -.64, .64);
+    }
+    ctx.lineWidth = 3.2; ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke();
+    return;
+  }
+  if (form === 'note') {
+    ctx.beginPath();
+    ctx.moveTo(-.12 * r, .57 * r); ctx.lineTo(-.12 * r, -1.22 * r);
+    ctx.quadraticCurveTo(.24 * r, -.78 * r, .94 * r, -.69 * r);
+    ctx.lineTo(.94 * r, -.13 * r); ctx.lineTo(.2 * r, -.38 * r);
+    ctx.lineTo(.2 * r, .57 * r); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-.4 * r, .6 * r, .61 * r, .46 * r, -.36, 0, TAU);
+    ctx.fill(); ctx.stroke();
+    return;
+  }
   ctx.beginPath(); ctx.moveTo(r, 0);
   if (form === 'fork') {
     ctx.lineTo(-r * .05, -r); ctx.lineTo(r * .04, -r * .25);
@@ -219,7 +252,8 @@ function boltHead(ctx, r, col, form, detail) {
 const _tail = {}, _edge = {};
 export function drawSpellBolt(ctx, shot, pose, phase, ox, oy, detail, calm = false) {
   const col = shot.color || '#c890f0', k = shot.crit ? 1.3 : 1;
-  const style = Object.hasOwn(BOLT, shot.el) ? BOLT[shot.el] : ORB;
+  const key = shot.form || shot.el;
+  const style = Object.hasOwn(BOLT, key) ? BOLT[key] : ORB;
   const x = pose.x - ox, y = pose.y - oy;
   ctx.save();
   if (detail && !calm && phase > 0) {
@@ -249,7 +283,7 @@ export function drawSpellBolt(ctx, shot, pose, phase, ox, oy, detail, calm = fal
   const next = phase < .94;
   const edge = spellPose(shot, clamp01(phase + (next ? .06 : -.06)), _edge);
   ctx.translate(x, y);
-  ctx.rotate(next ? Math.atan2(edge.y - pose.y, edge.x - pose.x) : Math.atan2(pose.y - edge.y, pose.x - edge.x));
+  if (style.form !== 'note') ctx.rotate(next ? Math.atan2(edge.y - pose.y, edge.x - pose.x) : Math.atan2(pose.y - edge.y, pose.x - edge.x));
   const stretch = calm ? style.stretch : style.stretch + .35 * (1 - smooth(phase / .24)) - .24 * smooth((phase - .78) / .22);
   ctx.scale(stretch, 1 / Math.sqrt(stretch));
   boltHead(ctx, style.size * k, col, style.form, detail);

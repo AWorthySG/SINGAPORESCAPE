@@ -12,6 +12,12 @@ import { actorPortrait, drawCreature, drawPlayer, drawObjectSprite, drawGroundIt
 import { NPCS } from '../src/data/npcs.js';
 import { OBJECTS } from '../src/data/objects.js';
 import { classAccent } from '../src/data/classColours.js';
+import { abilitiesFor } from '../src/data/abilities.js';
+import { CLASSES } from '../src/data/classes.js';
+import { spellsFor } from '../src/data/magic.js';
+import { magicShot, magicContact } from '../src/data/magicShots.js';
+import { arenaFlightProgress, arenaShot, arenaVolley, captureArenaHands } from '../src/render/skills/arenaFx.js';
+import { drawFlight } from '../src/render/skills/flight.js';
 
 function makeCtx() {
   const grad = { addColorStop() {} };
@@ -147,6 +153,61 @@ test('ranged arrows and magic bolts render as distinct projectiles', () => {
   game.effects.push({ type: 'projectile', kind: 'shuriken', x: game.player.x * 32, y: game.player.y * 32 - 8, ex: npc.x * 32, ey: npc.y * 32 - 8, color: '#cfd8e6', life: 120, maxLife: 240 });
   game.effects.push({ type: 'projectile', kind: 'bolt', x: game.player.x * 32, y: game.player.y * 32 - 8, ex: npc.x * 32, ey: npc.y * 32 - 8, color: '#7fe0ee', life: 120, maxLife: 240 });
   assert.doesNotThrow(() => { renderer.render(200); renderer.render(600); });
+});
+
+test('Arena spell releases keep the selected element, early contacts and tool landings', () => {
+  for (const [cls, weapon, ability, element, fraction] of [
+    ['priest', 'orb', 'judgement', 'judgement', .65],
+    ['priest', 'censer', 'holy_light', 'radiance', .3],
+    ['sorcerer', 'wand', 'chaos_storm', 'chaos', 1],
+    ['tuition_teacher', 'workbook', 'pop_quiz', 'english', 1],
+  ]) {
+    const volley = arenaVolley(cls, weapon, ability);
+    const frame = { attackSerial: 2, hits: [.55], u: .4 };
+    captureArenaHands(volley, frame, 40);
+    assert.equal(volley.releases.length, 0);
+    frame.u = .6;
+    const launch = captureArenaHands(volley, frame, 60);
+    assert.equal(launch.shotHands.main.want, frame.attackSerial);
+    const shot = arenaShot(weapon, volley.kind, 35, 40, 130, 45, 1, 0, ability, null, volley.releases[0]);
+    assert.equal(shot.el, element);
+    assert.equal(shot.hitAt, fraction * (shot.maxLife - shot.contact));
+    if (weapon === 'workbook') {
+      assert.equal(shot.kind, 'quiz_paper');
+      assert.ok(shot.contact > 0);
+      assert.equal(arenaFlightProgress(shot, shot.hitAt + 1), 1);
+    }
+  }
+  const ring = spellsFor('priest').find(s => s.element === 'sanctuary');
+  assert.equal(arenaVolley('priest', 'orb', 'judgement', ring).magic.el, 'sanctuary');
+});
+
+test('every magic spellbook paints active casts in the shared flight renderer, even when scrubbing with low effects', () => {
+  const forms = { kopitiam_barista: 'kopi', bubble_tea_barista: 'pearls', wedding_emcee: 'voice', karaoke_host: 'note' };
+  for (const { id, style, weapon } of CLASSES) {
+    if (style !== 'magic') continue;
+    const basic = abilitiesFor(style, id).find(skill => skill.key === 'Z');
+    for (const spell of spellsFor(id)) {
+      const art = magicShot(weapon, spell, basic.id);
+      if (forms[id]) {
+        assert.equal(art.form, forms[id]);
+        assert.equal(art.color, spell.tint);
+      }
+      const shot = { ...art, jobClass: id, type: 'projectile', x: 30, y: 48, ex: 170, ey: 43,
+        maxLife: 560, contact: magicContact(art.kind) };
+      for (const t of [.72, .25]) {
+        const ctx = makeCtx(), label = `${id} ${spell.id} at ${t}`;
+        let painted = 0;
+        ctx.fill = ctx.stroke = ctx.fillRect = ctx.drawImage = () => { if (ctx.globalAlpha > 0) painted++; };
+        ctx.translate = ctx.arc = ctx.ellipse = ctx.moveTo = ctx.lineTo = (x, y) => {
+          assert.ok(Number.isFinite(x) && Number.isFinite(y), label);
+        };
+        drawFlight(ctx, shot, t, { calm: t < .5, detail: t >= .5 });
+        assert.ok(painted > 0, label);
+        assert.equal(shot.life, undefined, 'a preview frame does not start a live animation clock');
+      }
+    }
+  }
 });
 
 test('player combat accents preserve ammo, element, and crit paint', () => {

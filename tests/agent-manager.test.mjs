@@ -149,7 +149,7 @@ test('Middle Manager: action items of its own, a laser dot, and an Agenda that b
   // Quick Sync casts faster; Per My Last Email pierces armour.
   assert.ok(g.attackInterval(spellsFor('middle_manager')[0]) < g.attackInterval(spellsFor('middle_manager')[1]));
   assert.ok(ELEMENTS.lastemail.pierce > ELEMENTS.fineprint.pierce);
-  // The ordinary casts still have projectiles. Synergy has no flight time.
+  // Synergy deals its damage as soon as the dot is queued.
   g.tickCount += 2;
   g.adrenaline = 100;
   g.player.action = { type: 'attack', npc: a };
@@ -157,7 +157,9 @@ test('Middle Manager: action items of its own, a laser dot, and an Agenda that b
   g.effects.length = 0;
   g.activateAbility('synergy');
   assert.ok(a.hp < before);
-  assert.ok(!g.effects.some((e) => e.type === 'projectile'));
+  const shot = g.effects.find(e => e.type === 'projectile' && e.skillFlight);
+  assert.equal(shot?.kind, 'laser_dot');
+  assert.equal(shot.ability, 'synergy');
 });
 
 test('ordinary casts of Let’s Circle Back land a share of the hit again three ticks later', () => {

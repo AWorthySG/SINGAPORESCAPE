@@ -61,6 +61,7 @@ import { materialKind, materialPoints, feedKind, feedXp, FEED_CAP, FEED_CAP_RANK
 import { Shrine, SHRINE_TRACKS, trackText, maxAffordable, nearbyMonument } from './shrine.js';
 import { getItem, ITEMS, MELEE_REACH, accessoriesFor, gearSignature } from '../data/items.js';
 import { burstSize, rangedKind } from '../data/rangedShots.js';
+import { magicContact, magicShot } from '../data/magicShots.js';
 import { chebyshev, randInt, weightedPick, capitalize, damageNumber, formatNumber, aOrAn, AOrAn } from '../core/utils.js';
 import {
   TILE, TICK_MS, COMBAT_BEAT_MS, AGILITY_ATK_MAX, RESPAWN_TICKS, AUTOSAVE_TICKS, DAY_CYCLE_MS,
@@ -4566,7 +4567,7 @@ export class Game extends GameFields {
       const d = Math.min(o.hp, c.dmg);
       if (quiz && distance <= ability && d > 0 && papers < 3) {
         this._projectile(o, quiz.tint, 'quiz_paper', 0, false,
-          { origin: quiz.origin, shotDelay: quiz.flight + papers++ * 35, landed: true });
+          { origin: quiz.origin, follows: quiz.shot, shotDelay: quiz.flight + papers++ * 35, landed: true }, {});
       }
       this._damageFoeFromAttack(o, d);
       this.addHitsplat(o, d, { aoe: true, tint: '#ffb347', critX: c.critX });
@@ -4982,18 +4983,16 @@ export class Game extends GameFields {
     const c = this._critHit(dmg, mods.critCh); dmg = c.dmg;
     const weapon = this.weaponType();
     const ability = mods.ability?.id;
-    const visualAbility = ability || (weapon === 'workbook' && mods.spec?.name === 'Pop Quiz' ? 'pop_quiz' : null);
-    const shot = weapon === 'thread_spool' ? 'sewing_needle'
-      : weapon === 'workbook' ? (visualAbility ? 'quiz_paper' : 'marking_pen')
-        : weapon === 'first_aid_kit' ? 'treatment_pack'
-          : weapon === 'flower_basket' ? 'flower_petals'
-            : weapon === 'calculator' ? 'pitch_slip'
-              : weapon === 'laser_pointer' ? 'laser_dot' : 'bolt';
+    const visualAbility = ability || (weapon === 'workbook' && mods.spec?.name === 'Pop Quiz' ? 'pop_quiz'
+      : mods.spec ? this._abHit?.skill?.id || 'weapon_special' : null);
     this._swingToward(this.player, npc, visualAbility);
-    const colour = (c.crit || fancy) ? spell.critTint || spell.tint : spell.tint;
+    const { kind, color, crit, ...look } = magicShot(weapon, spell, visualAbility, c.crit);
+    // The hand releases a visible spell even on an instant strike. Only a
+    // normal cast passes its flight clock to damage numbers and hit reactions.
     const strike = this._handStrike(npc);
-    const flight = this._projectile(npc, colour, shot, 0, shot === 'bolt' ? !!(c.crit || fancy) : c.crit,
-      { el: spell.element, power: el.retribution ? ClassEl.wrathBonus(this) : 0, censer: weapon === 'censer', ability: visualAbility, landed: dmg > 0 }, strike);
+    const release = strike ?? (this._instantSkill && !this.skipPresentation && !this.backgroundProgress ? {} : null);
+    const flight = this._projectile(npc, color, kind, 0, crit,
+      { ...look, power: el.retribution ? ClassEl.wrathBonus(this) : 0, landed: dmg > 0 }, release);
     this.bus.emit('sfx', `atk:${this.weaponType() || 'staff'}:${spell.element}`);
     // The number shows the element: gold where it bites, grey where it's resisted, else its own colour.
     const tint = mods.race === 'strong' ? '#f5b82e' : mods.race === 'weak' ? '#9aa3b2' : ELEMENTS[spell.element]?.splat;
@@ -5008,8 +5007,8 @@ export class Game extends GameFields {
       this.bus.emit('hp');
     }
     const splashed = dmg > 0 ? this._spellSplash(npc, raw, spell) : 0;
-    const quiz = shot === 'quiz_paper' && ability === 'pop_quiz' && mods.ability.aoe
-      ? { origin: npc.renderCenter(), flight, tint: colour } : null;
+    const quiz = release?.shot && kind === 'quiz_paper' && ability === 'pop_quiz' && mods.ability.aoe
+      ? { origin: npc.renderCenter(), flight, tint: color, shot: release.shot } : null;
     this._abilityAoe(npc, raw, 'magic', raw, null, quiz);
     if (dmg > 0 && el.slowTicks) this._slowFoe(npc, el.slowTicks);   // Water's Tide
     // Fire's Ignite: the burn is a share of the hit before its crit, since every
@@ -5344,12 +5343,10 @@ export class Game extends GameFields {
                   : kind === 'ring_flash' ? Math.min(260, 110 + dist / 2)
                     : kind === 'laser_dot' ? Math.min(240, 100 + dist / 2)
                       : kind === 'pitch_deck' ? Math.min(330, 140 + dist / 1.7) : 240 + Math.abs(spread) * 40;
-    const hasContact = !!travel || kind === 'rod_hook' || kind === 'sewing_needle' || kind === 'marking_pen' || kind === 'quiz_paper' || kind === 'water_jet' || kind === 'treatment_pack'
-      || kind === 'flower_petals' || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_slip' || kind === 'laser_dot' || kind === 'pitch_deck';
-    // A Financial Advisor's pitch lands with a little show (a ring, a chart, a
-    // contract, a payout: professionShots.js), so it stays a moment longer.
+    const hasContact = !!travel || kind === 'rod_hook' || kind === 'water_jet'
+      || kind === 'rescue_mesh' || kind === 'ring_flash' || kind === 'pitch_deck';
     const contact = !appearance.landed ? 0 : kind === 'arrow' ? ARROW_CONTACT_MS
-      : hasContact ? (kind === 'marking_pen' ? 205 : kind === 'pitch_slip' ? 300 : 135) : 0;
+      : hasContact ? 135 : magicContact(kind);
     const shot = { type: 'projectile', kind, jobClass: this.jobClass, x: fx, y: from.y - 6 + off, ex: to.x, ey: to.y - 8 + off * 0.6,
       ...(this._instantSkill && { skillFlight: true, ability: skill?.skill?.id, burst }),
       color, life: life + contact, maxLife: life + contact, contact, fromCaster: !origin,

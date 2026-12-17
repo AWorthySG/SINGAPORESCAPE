@@ -60,13 +60,14 @@ export function mountClassTrial(body, classId, { still, onBack }) {
   let nextAttack = 0, hitAt = 0, lastHit = 0, hits = 0, attackQueued = false;
   const say = (words) => { if (status.textContent !== words) status.textContent = words; };
   const skills = [...abilitiesFor(cls.style, classId), CLASS_TECHNIQUES[classId]];
+  const showFlight = !still && (cls.style === 'ranged' || cls.style === 'magic');
   const strike = (now, key, hit = true) => {
     if (!heroReady(classId)) return;
     actor.fx = x <= DUMMY_TILE ? 1 : -1;
     destination = x;
     const skill = skills.find(a => a?.key?.toLowerCase() === key);
     if (!skill) return;
-    const flight = hit && cls.style === 'ranged' && !still ? arenaPlayback(classId, skill, skill.key, true) : null;
+    const flight = hit && showFlight ? arenaPlayback(classId, skill, skill.key, true) : null;
     let struck = false;
     swingActor(actor, now, {
       id: skill.id, strike: hit, duration: skill.tier === 'ultimate' ? 620 : 480,
@@ -129,7 +130,7 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     attackQueued = false;
     actor.fx = x <= DUMMY_TILE ? 1 : -1;
     destination = x;
-    const flight = !still && cls.style === 'ranged' && inReach() ? arenaPlayback(classId, {}, null, true) : null;
+    const flight = showFlight && inReach() ? arenaPlayback(classId, {}, null, true) : null;
     swingActor(actor, now, flight);
     const contact = (HERO_CLIPS[actor.clip]?.hits?.[0] ?? .5) * actor.attackMs;
     nextAttack = now + Math.max(interval, contact);

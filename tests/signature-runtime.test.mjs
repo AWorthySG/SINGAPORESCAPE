@@ -180,7 +180,8 @@ test('ranged and magic weapon Specials save their energy until an automatic atta
     assert.equal(game.specEnergy, 100 - getItem(id).spec.cost, cls);
     // Specials land at once, independently of any visible flight.
     assert.ok(game.effects.some((e) => e.type === 'classAttack' && e.stage === 'hit' && e.motif === projectile), cls);
-    assert.equal(game.effects.some(e => e.type === 'projectile' && e.kind === 'arrow'), cls === 'archer');
+    const kind = cls === 'archer' ? 'arrow' : 'bolt';
+    assert.ok(game.effects.some(e => e.type === 'projectile' && e.kind === kind && e.skillFlight), cls);
     assert.ok(target.hp < target.maxHp, cls);
     assert.equal(game.specArmed, false, cls);
   }
@@ -230,6 +231,7 @@ test('a Signature cast waits for normal runes and spends Special energy on one s
   assert.equal(game.specEnergy, 100);
   assert.equal(game.specArmed, true);
   assert.equal(target.hp, target.maxHp);
+  assert.ok(!game.effects.some(e => e.type === 'projectile'));
 
   game.skills.xp.magic = skillXpForLevel(game.skills, 'magic', 10);
   game.inventory.add('air_rune', 20);
@@ -238,6 +240,8 @@ test('a Signature cast waits for normal runes and spends Special energy on one s
   assert.equal(game.specEnergy, 100 - getItem(id).spec.cost);
   assert.equal(game.specArmed, false);
   assert.equal(game.effects.filter((e) => e.type === 'classAttack' && e.stage === 'hit' && e.motif === 'bolt').length, 1, 'one spell lands at once');
+  assert.equal(game.effects.filter(e => e.type === 'projectile' && e.kind === 'bolt' && e.skillFlight).length, 1);
+  assert.equal(game.inventory.count('mind_rune'), 19);
   assert.ok(target.hp < target.maxHp);
 });
 

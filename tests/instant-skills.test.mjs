@@ -4,10 +4,12 @@ import assert from 'node:assert/strict';
 import { ABILITY_BY_ID } from '../src/data/abilities.js';
 import { CLASSES } from '../src/data/classes.js';
 import { getItem } from '../src/data/items.js';
+import { spellsFor } from '../src/data/magic.js';
 import { skillXpForLevel } from '../src/data/xp.js';
 import { Game, SHORTBOW_ARROWS } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
 import { heroAnimFrame, projectileRelease } from '../src/render/heroanim.js';
+import { shotContactMs } from '../src/render/fxdepth.js';
 import { Renderer } from '../src/render/renderer.js';
 
 function fight(cls, weapon) {
@@ -40,6 +42,9 @@ function instantHit(game, foe, activate) {
   if (game.weaponType() === 'shortbow') {
     assert.equal(shots.length, SHORTBOW_ARROWS, 'one visual spread for the multi-hit cast');
     assert.ok(shots.every(e => e.kind === 'arrow' && e.ammo && e.attackSerial === game.player.attackSerial));
+  } else if (game.combatMode() === 'magic') {
+    assert.equal(shots.length, 1);
+    assert.ok(shots[0].skillFlight && shots[0].ability === game.player.swingAbility);
   } else assert.equal(shots.length, 0);
   const cues = game.effects.filter(e => e.type === 'classAttack');
   assert.equal(cues.filter(e => e.stage === 'hit').length, 1, 'one impact mark per skill');
@@ -138,21 +143,32 @@ test('a friendly selection does not block a support skill during combat', () => 
 
 // Check the whole action bar, including skills that open a heal or buff
 // with an attack. A pure support, such as Focused Draw, has no release.
-const rangedFlights = {
+const skillFlights = {
   merchant: 'coin', archer: 'arrow', ranger: 'arrow', pistoler: 'bullet', sniper: 'bullet', ninja: 'shadowVolley',
   fisher: 'rod_hook', ns_regular: 'bullet', firefighter: 'water_jet', wildlife_rescuer: 'rescue_mesh',
   social_influencer: 'ring_flash', startup_founder: 'pitch_deck', mrt_controller: 'platform_signal',
   carpark_attendant: 'parking_coupon', event_photographer: 'camera_flash',
+  wizard: 'bolt', sorcerer: 'bolt', priest: 'bolt', zealot: 'bolt', tailor: 'sewing_needle',
+  tuition_teacher: 'quiz_paper', staff_nurse: 'treatment_pack', florist: 'flower_petals',
+  financial_advisor: 'pitch_slip', middle_manager: 'laser_dot', kopitiam_barista: 'bolt',
+  wedding_emcee: 'bolt', bubble_tea_barista: 'bolt', karaoke_host: 'bolt',
 };
 for (const { id, style } of CLASSES) {
-  if (style !== 'ranged') continue;
+  if (style !== 'ranged' && style !== 'magic') continue;
   test(`${id} releases its own projectile on each damaging active skill`, () => {
     const { game, foe } = fight(id);
     if (id === 'merchant') game.inventory.add('coins', 1000000);
+    const spells = style === 'magic' && spellsFor(id);
     const view = Object.assign(Object.create(Renderer.prototype), { game });
     for (const [i, skill] of game.currentAbilities().entries()) {
       game.effects.length = 0;
       game.player.attackCooldown = 100;
+      const spell = spells && spells[i % spells.length];
+      if (spell) {
+        game.player.spell = spell.id;
+        for (const [rune, n] of Object.entries(spell.runes)) game.inventory.add(rune, n);
+      }
+      const runes = game.inventory.count('mind_rune');
       const before = foe.hp;
       game.activateAbility(skill.id);
       assert.ok(game.abilityCd[skill.id] > 0, skill.id);
@@ -160,6 +176,8 @@ for (const { id, style } of CLASSES) {
       if (skill.kind !== 'attack' && !skill.strike) {
         assert.equal(shots.length, 0, skill.id);
         assert.equal(foe.hp, before, skill.id);
+        assert.ok(game.effects.some(e => e.type === 'classAttack' && e.stage === 'support' && e.skillId === skill.id), skill.id);
+        assert.equal(game.inventory.count('mind_rune'), runes, skill.id);
         continue;
       }
       assert.ok(foe.hp < before, skill.id);
@@ -170,7 +188,13 @@ for (const { id, style } of CLASSES) {
       heroAnimFrame(game, now);
       view._holdForStrike(now);
       for (const shot of shots) {
-        assert.equal(shot.type === 'shadowVolley' ? shot.type : shot.kind, rangedFlights[id], skill.id);
+        assert.equal(shot.type === 'shadowVolley' ? shot.type : shot.kind, skillFlights[id], skill.id);
+        if (spell) {
+          assert.ok(shot.skillFlight && shot.ability === skill.id, skill.id);
+          assert.equal(shot.el, spell.element, skill.id);
+          const impact = game.effects.find(e => e.type === 'classAttack' && e.stage === 'hit' && e.shot === shot);
+          assert.equal(impact?._showAt, shot._showAt + shotContactMs(shot), skill.id);
+        }
         const release = projectileRelease(game, shot);
         assert.ok(release?.time > now, skill.id);
         assert.equal(shot._showAt, release.time + (shot.shotDelay || 0), skill.id);
@@ -178,6 +202,7 @@ for (const { id, style } of CLASSES) {
       }
       view._holdForStrike(Math.max(...shots.map(shot => shot._showAt)));
       assert.ok(shots.every(shot => shot._launched), skill.id);
+      if (spell) assert.equal(game.inventory.count('mind_rune'), runes - spell.runes.mind_rune, skill.id);
     }
   });
 }
@@ -196,5 +221,41 @@ test('secondary ranged weapons release their equipped ammunition or thrown item'
     assert.ok(shot, skill);
     if (cls === 'archer') assert.ok(shot.kind === 'arrow' && shot.crossbow);
     else assert.equal(shot.thrown, weapon);
+  }
+});
+
+test('a Priest casting through a censer shows the spell affordable at release, even after switching weapons', () => {
+  const { game } = fight('priest', 'bronze_censer');
+  game.inventory.slots.fill(null);
+  game.inventory.add('air_rune', 2);
+  game.inventory.add('mind_rune', 2);
+  game.player.spell = 'judgement_strike';
+  game.activateAbility('holy_light');
+  const shot = game.effects.find(e => e.type === 'projectile');
+  game.equipment.set('weapon', 'bronze_orb');
+  assert.ok(shot?.skillFlight && shot.censer);
+  assert.equal(shot.el, 'radiance');
+  assert.equal(game.inventory.count('mind_rune'), 1);
+});
+
+test('active spells keep their caster effects and suppress both layers during background progress', () => {
+  for (const [id, skill, element, effect] of [
+    ['priest', 'holy_light', 'grace', 'ward'], ['zealot', 'searing_swing', 'bloodprice', 'bloodprice'],
+  ]) {
+    const { game, foe } = fight(id);
+    const spell = spellsFor(id).find(s => s.element === element);
+    game.player.spell = spell.id;
+    for (const [rune, n] of Object.entries(spell.runes)) game.inventory.add(rune, n * 2);
+    game.activateAbility(skill);
+    assert.ok(game.effects.some(e => e.type === 'classfx' && e.kind === effect && e.instant), effect);
+    assert.ok(game.effects.some(e => e.type === 'projectile' && e.el === element), element);
+
+    const hp = foe.hp;
+    game.backgroundProgress = true;
+    game.effects.length = 0;
+    game.player.ward = game.abilityCd[skill] = 0;
+    game.activateAbility(skill);
+    assert.ok(foe.hp < hp);
+    assert.ok(!game.effects.some(e => e.type === 'projectile' || e.type === 'classfx'));
   }
 });

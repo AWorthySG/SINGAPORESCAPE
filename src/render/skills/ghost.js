@@ -1,9 +1,13 @@
-import { weaponTypeOf } from '../../data/classes.js';
+import { ABILITY_BY_ID } from '../../data/abilities.js';
+import { CLASS_BY_ID, weaponTypeOf } from '../../data/classes.js';
+import { classAttackArt } from '../../data/classAttackArt.js';
 import { canDualPair } from '../../game/equipment.js';
+import { drawClassAttack } from '../classAttackFx.js';
+import { spellPose } from '../fxdepth.js';
 import { sampleActiveSkill } from '../heroanim.js';
 import { strikeLead } from '../motionkit.js';
-import { arenaShot, captureArenaHands } from './arenaFx.js';
-import { drawFlight, rangedKind } from './flight.js';
+import { arenaFlightProgress, arenaShot, arenaVolley, captureArenaHands } from './arenaFx.js';
+import { drawFlight } from './flight.js';
 import { applyRow, applyScreen } from '../projection.js';
 
 // The cast cue belongs to a single exchange. Keep its hand markers and
@@ -31,8 +35,16 @@ export function ghostSkillFrame(n, timeMs, calm, low) {
     const first = sampleActiveSkill(cue.id, 0, info);
     const contact = first.hits?.length ? Math.min(...first.hits) : .5;
     state = { contact, info, trace: first.trail ? { ms: RECOVERY_MS / (1 - contact) } : null };
-    const kind = cue.strike && rangedKind(info.weapon);
-    if (kind) state.volley = { kind, releases: [], rodTip: kind === 'rod_hook' ? {} : null };
+    if (cue.strike) {
+      const volley = arenaVolley(look.jobClass, info.weapon, cue.id);
+      if (volley.kind) state.volley = volley;
+    }
+    if (CLASS_BY_ID[look.jobClass]?.style === 'magic') {
+      const skill = ABILITY_BY_ID[cue.id === 'arena_guard' ? 'brace' : cue.id];
+      const stage = cue.strike ? 'hit' : 'support';
+      state.mark = { ...classAttackArt(look.jobClass, skill, stage, info.weapon),
+        stage, key: skill?.key, size: skill?.key === 'B' ? 1.06 : .78 };
+    }
     cache.set(cue, state);
   }
   const { info, contact, trace } = state;
@@ -55,6 +67,7 @@ export function ghostSkillFrame(n, timeMs, calm, low) {
   frame.attackSerial = cue.variant;
   frame.trace = trace;
   if (state.volley && u >= contact) frame.launch = captureArenaHands(state.volley, frame, timeMs);
+  if (state.mark && !cue.strike && u >= contact) state.mark.at ??= timeMs;
   return frame;
 }
 
@@ -62,7 +75,7 @@ export function ghostSkillFrame(n, timeMs, calm, low) {
 // coordinates so the camera and both fighters can move during flight.
 export function releaseGhostShots(n, game, pose, ctx, ox, oy) {
   const cue = n.arenaGhost.motion;
-  const { info, volley } = cache.get(cue);
+  const { info, volley, mark } = cache.get(cue);
   for (const [i, release] of volley.releases.entries()) {
     if (!release || release.shot) continue;
     const m = ctx.getTransform?.(), tip = volley.rodTip?.x != null ? volley.rodTip : release.hand;
@@ -72,21 +85,41 @@ export function releaseGhostShots(n, game, pose, ctx, ox, oy) {
     const thrown = volley.kind === 'shuriken' ? (i ? info.offhand : n.heroLook.weapon.weaponId) : null;
     release.shot = arenaShot(info.weapon, volley.kind, sx, sy, p.x, p.y - 8,
       p.x - pose.worldX, p.y - pose.worldY, cue.id, thrown, release);
-    release.shot.row = pose.worldY + 12;
+    release.shot._launchRow = pose.worldY + 12;
+    if (mark) {
+      mark.at = release.at + release.shot.hitAt;
+      mark.angle = Math.atan2(release.shot.ey - sy, release.shot.ex - sx);
+    }
   }
 }
 
 // A second hand's shot can outlast the body's return to guard.
 export function drawGhostShots(ctx, game, ox, oy, pj, detail, calm) {
-  const volley = cache.get(game.arenaDuel?.ghost?.arenaGhost?.motion)?.volley;
-  if (!volley) return;
-  for (const release of volley.releases) {
+  const ghost = game.arenaDuel?.ghost;
+  const state = cache.get(ghost?.arenaGhost?.motion);
+  if (!state?.volley && !state?.mark) return;
+  const { volley, mark } = state;
+  if (volley) for (const release of volley.releases) {
     if (!release?.shot) continue;
     const { at, shot } = release;
-    const t = (game.playMs - at) / shot.maxLife;
-    if (t < 0 || t >= 1) continue;
-    if (pj) applyRow(ctx, pj, shot.row + (shot.ey + 20 - shot.row) * t - oy);
-    drawFlight(ctx, shot, t, { ox, oy, detail, calm, rodTip: volley.rodTip });
+    const age = game.playMs - at;
+    if (age < 0 || age >= shot.maxLife) continue;
+    const t = arenaFlightProgress(shot, age);
+    const pose = shot.kind === 'bolt' ? spellPose(shot, t, state.pose ||= {}) : null;
+    if (pj) {
+      const row = pose?.row ?? shot._launchRow + (shot.ey + 20 - shot._launchRow) * t;
+      applyRow(ctx, pj, row - oy);
+    }
+    drawFlight(ctx, shot, t, { ox, oy, detail, calm, rodTip: volley.rodTip, pose, game });
+  }
+  // The hit stays where the spell landed. A ward follows its caster and
+  // never sends a projectile towards the challenger.
+  if (mark?.at != null && game.playMs >= mark.at && game.playMs < mark.at + 265) {
+    const shot = volley?.releases[0]?.shot;
+    const caster = !shot && ghost.renderCenter();
+    const x = shot ? shot.ex : caster.x, y = shot ? shot.ey : caster.y - 2;
+    if (pj) applyRow(ctx, pj, y + 20 - oy);
+    drawClassAttack(ctx, mark, x - ox, y - oy, (game.playMs - mark.at) / 265, !detail, calm);
   }
   if (pj) applyScreen(ctx, pj);
 }
