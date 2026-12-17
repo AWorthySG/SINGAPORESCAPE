@@ -189,6 +189,35 @@ the move stick takes over for 1.5 seconds; aiming alone does not. Rivals
 see "Auto" on your card. **Practice** offers easy, normal and hard
 computer opponents (`src/arena/livePractice.js`) in every mode.
 
+**How the battleground looks** (drawing only; the rules above are untouched):
+
+- `src/ui/liveArt.js` paints it from existing art: the world's ground
+  textures (grass, paths, Kampong Glam paving, water, wood) and the world
+  object stickers (HDB block, shophouse rows, MRT station, drinks stall,
+  trees and bushes). The ground, canals, bridges, plazas, the hawker centre
+  floor and the shadows under cover are baked once into an offscreen canvas
+  (smaller in low graphics); each frame copies the part in view. Cover is
+  drawn every frame, depth-sorted with the fighters, and turns see-through
+  while it hides you or an ally. Viaduct piers and hawker columns are drawn
+  in code. Pickups wear the chicken rice, umbrella and teh tarik stickers.
+- `src/ui/liveStage.js` adds name pills (a fighter's optional `look`
+  shows its title, badge and frame there), an Auto tag, life and SP bars,
+  and the ring: dimmed outside, a moving dashed edge, and a dotted preview
+  of its final size in the 20 seconds before it starts. On a phone the
+  stage zooms in and, in portrait, the field is 4:3 instead of 5:2.
+- `src/ui/liveHud.js` puts the mode, clock and hawker points (per team, or
+  per fighter in a free-for-all) in the field's corner, a feed of
+  knockouts, pickups and your shots blocked by cover, the ring warning and
+  a minimap. The minimap shows rivals only while you or a standing ally
+  can see them past cover.
+- The lobby offers the formats as cards, the computer's difficulty as pills
+  and a "Start with Auto on" switch. Live PvP has an empty
+  `#live-ladder-slot` that `src/ui/liveLadder.js` fills, when that module
+  exists, through `mountLadderPanel(el, ctx)` (loaded lazily; `ctx` has
+  `account`, `picks`, `signIn`, `start(mode)` and `status(text)`).
+
+**Connecting to a live match:**
+
 - The signed-in client requests a 45-second pass with `liveTicket` on
   `POST /api/arena` (with the chosen `format`). The WebSocket handshake
   sends the pass as a second subprotocol alongside `awa-v3` on `/v3`.
