@@ -15,7 +15,7 @@ import { requestGameFrame, setGameTimeout, clearGameTimer } from '../core/loop-c
 import { drawPlayer, drawShadow, heroArtSrc } from '../render/sprites.js';
 import { FISHER_FLIP_FLOP_ART, loadMascotBody, mascotBodySrc } from '../render/mascotHero.js';
 import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_ART } from '../render/professionArt.js';
-import { sampleHeroClip, blendHeroFrame, weaponClipId, HERO_CLIPS } from '../render/heroanim.js';
+import { sampleHeroClip, sampleActiveSkill, blendHeroFrame, weaponClipId, HERO_CLIPS } from '../render/heroanim.js';
 import { fxImage } from '../render/fxart.js';
 import { depthTarget } from '../render/depthview.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
@@ -195,7 +195,7 @@ export function heroReady(classId) {
   return !imgs || imgs.every((img) => img.complete);
 }
 // The classes that start with a weapon in each hand show both in the previews.
-const startsDual = (classId) => !!CLASS_BY_ID[classId] && canDualWield(starterWeapon(classId));
+const startsDual = (classId) => !!CLASS_BY_ID[classId] && canDualWield(starterWeapon(classId), classId);
 const IDLE_MS = HERO_CLIPS.idle.dur || 3200;
 /** How long a preview swing lasts: slower than in a fight, so it reads. */
 export function previewAttackMs(clipId) { return HERO_CLIPS[clipId]?.shot ? 520 : 640; }
@@ -219,12 +219,17 @@ export function drawClassHero(ctx, actor, x, y, now, calm = false) {
   }
   const dual = startsDual(actor.classId);
   const held = { jobClass: actor.classId, weapon: cls.weapon, offhand: dual ? starterOffhand(actor.classId) : null, calm: calm || actor.calm };
-  let frame = null;
+  let frame = null, release = null;
   if (actor.attackAt != null) {
     const clip = actor.clip || attackClipFor(actor.classId, actor.swings || 0);
-    const u = (now - actor.attackAt) / (actor.attackMs ?? previewAttackMs(clip));
-    if (u >= 0 && u < 1) frame = sampleHeroClip(clip, u, { kind: 'combat', ...held });
-    else if (u >= 1) actor.attackAt = null;
+    const u = (now - actor.attackAt) / (actor.playback?.duration ?? actor.attackMs ?? previewAttackMs(clip));
+    if (u >= 0 && u < 1) {
+      if (actor.playback) {
+        frame = sampleActiveSkill(actor.playback.id, u, { ...held, dual, variant: actor.swings, strike: actor.playback.strike });
+        frame.attackSerial = actor.swings;
+        release = actor.playback.capture?.(frame, now);
+      } else frame = sampleHeroClip(clip, u, { kind: 'combat', ...held });
+    } else if (u >= 1) actor.attackAt = null;
   }
   if (!frame) frame = sampleHeroClip('idle', (((now + (actor.phase || 0)) % IDLE_MS) + IDLE_MS) % IDLE_MS / IDLE_MS, { kind: 'pose', ...held });
   actor.blend ??= { id: null, u: 0, t0: 0, from: null, out: null };
@@ -232,13 +237,14 @@ export function drawClassHero(ctx, actor, x, y, now, calm = false) {
   drawShadow(ctx, x, y, 10, 4.5);
   // The renderer draws the hero 15px above its shadow (HERO_ART_FEET).
   drawPlayer(ctx, x, y - 15, {
-    anim: frame, time: now, jobClass: actor.classId, hasWeapon: true, weaponType: cls.style,
+    ...release, anim: frame, time: now, jobClass: actor.classId, hasWeapon: true, weaponType: cls.style,
     weaponId: starterWeapon(actor.classId), offhandWeaponId: held.offhand, dualWield: dual, fx: actor.fx || 1, gait: actor.gait,
   });
   return true;
 }
 /** Start a swing once the preview's body has loaded. Dual wielders alternate clips. */
-export function swingActor(actor, now) {
+export function swingActor(actor, now, playback = null) {
+  actor.playback = playback;
   actor.swings = (actor.swings || 0) + 1;
   actor.clip = attackClipFor(actor.classId, actor.swings);
   if (heroReady(actor.classId)) { actor.attackAt = now; actor.swingWant = null; } else actor.swingWant = now;

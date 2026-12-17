@@ -30,12 +30,14 @@ function shieldGrip(opts, bx, by) {
   const tuck = anim ? .55 * (ch?.back || 0) + .34 * (ch?.strike || 0)
     + .26 * (ch?.release || 0) + .22 * (ch?.cast || 0) : swing * .45;
   const guard = clamp01(Math.max(opts.shieldGuard || 0, ch?.raiseOff || 0));
+  const advance = (ch?.extendOff || 0) * (rear ? .45 : .85);
+  const turn = Math.max(-.38, Math.min(.38, ch?.wristOff || 0));
   // The shield rides on the far forearm, then lifts and turns toward a hit.
   // The reverse view keeps it outside the back of the body and exposes less of its face.
   return {
-    x: bx - (rear ? 7.4 : 4.8) + sway * 1.3 + tuck * 2.3 + guard * (rear ? 1.1 : 3.8),
+    x: bx - (rear ? 7.4 : 4.8) + sway * 1.3 + tuck * 2.3 + guard * (rear ? 1.1 : 3.8) + advance,
     y: by + (rear ? 6.9 : 8.1) - sway * .95 - tuck * 1.8 - guard * 8.4,
-    angle: (rear ? .24 : -.12) + sway * .14 - tuck * .3 + guard * .16,
+    angle: (rear ? .24 : -.12) + sway * .14 - tuck * .3 + guard * .16 + turn,
     width: rear ? .66 : .94 + guard * .06,
   };
 }
@@ -152,13 +154,6 @@ export function drawEquippedArms(ctx, opts, sx, sy, bx, by, alpha = 1, keepShiel
   const work = opts.anim?.theft || mascot ? Math.min(1, opts.anim?.ch?.mix || 0) : 0;
   const handMotion = (id, hand, channel) => {
     const m = heldMotion(id, opts, hand);
-    const lift = hand === 'main' ? opts.anim?.ch?.raiseMain : opts.anim?.ch?.raiseOff;
-    if (lift) {
-      // Rotate from the same shoulder as the equipped item. The supporting
-      // grip of a two-handed item is derived from this new position below.
-      const side = hand === 'main' ? 1 : -1;
-      m.turn += side * lift * Math.max(0, 1 - Math.abs(m.turn) / 2.65);
-    }
     if (work) m.turn = m.turn * (1 - work) + opts.anim.ch[channel];
     return m;
   };

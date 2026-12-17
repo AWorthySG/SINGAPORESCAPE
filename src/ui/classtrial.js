@@ -2,6 +2,7 @@ import { BESTIARY_ART_REVISION } from '../config.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { getItem, MELEE_REACH } from '../data/items.js';
 import { shortcutChord } from '../data/keyboard.js';
+import { abilitiesFor, CLASS_TECHNIQUES } from '../data/abilities.js';
 import { HERO_CLIPS } from '../render/heroanim.js';
 import { baseAttackSeconds } from '../game/gear.js';
 import { HeroStage, heroReady, swingActor } from './title.js';
@@ -57,12 +58,24 @@ export function mountClassTrial(body, classId, { still, onBack }) {
   const actor = { classId, fx: 1, calm: still, gait: { phase: 0, move: 0, run: false }, attackMs: Math.max(120, Math.min(380, interval * .9)) };
   let nextAttack = 0, hitAt = 0, lastHit = 0, hits = 0, attackQueued = false;
   const say = (words) => { if (status.textContent !== words) status.textContent = words; };
-  const strike = (now) => {
+  const skills = [...abilitiesFor(cls.style, classId), CLASS_TECHNIQUES[classId]];
+  const strike = (now, key, hit = true) => {
     if (!heroReady(classId)) return;
     actor.fx = x <= DUMMY_TILE ? 1 : -1;
     destination = x;
-    swingActor(actor, now);
-    lastHit = now;
+    const skill = skills.find(a => a?.key?.toLowerCase() === key);
+    if (!skill) return;
+    let struck = false;
+    swingActor(actor, now, {
+      id: skill.id, strike: hit, duration: skill.tier === 'ultimate' ? 620 : 480,
+      capture(frame, at) {
+        // The dummy reacts to the first connecting hand. A guard has
+        // its own animation and does not jolt the dummy.
+        if (!hit || struck || frame.u < (frame.hits?.length ? Math.min(...frame.hits) : .5)) return;
+        struck = true;
+        lastHit = at;
+      },
+    });
   };
   const mark = (kind, at, label = '') => {
     if (field.dataset.drillMark === kind && marker.textContent === label) return;

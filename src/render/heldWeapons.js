@@ -491,6 +491,38 @@ function sniperMotion(id, { scopeEye, anim }, carry, calm) {
 
 /** The arm and pictured item respond to the actual weapon's animation clip. */
 export function heldMotion(id, opts, hand = 'main') {
+  const grip = baseGrip(id, opts, hand);
+  const ch = opts.anim?.ch;
+  if (!ch || opts.calm || opts.anim.calm) return grip;
+  const off = hand === 'off';
+  const lift = off ? ch.raiseOff : ch.raiseMain;
+  const extension = off ? ch.extendOff : ch.extendMain;
+  const wrist = off ? ch.wristOff : ch.wristMain;
+  if (!lift && !extension && !wrist) return grip;
+
+  // The scope is solved against the painted eyelid. Keep it there. The
+  // other hand on a two-handed item is solved from this adjusted grip by
+  // supportPoint, so neither the support nor the effects float off the prop.
+  const type = weaponTypeOf(id);
+  if (!off && type === 'rifle' && opts.scopeEye) return grip;
+  // Fade residual offsets carried through a blend as the muzzle settles.
+  const fixed = type === 'pistol' || type === 'rifle' || type === 'service_carbine';
+  const weight = fixed ? 1 - eased(((grip.raised || 0) - .56) / .4) : 1;
+  if (lift) {
+    // The far arm begins behind the body and can come across the chest.
+    // Ease into the shoulder limits instead of flipping an overhead swing.
+    const room = Math.sign(lift) * grip.turn;
+    grip.turn += lift * weight * clamp((2.82 - room) / 1.3);
+  }
+  if (extension) {
+    const reach = extension > 0 ? clamp(((off ? 22 : 18) - grip.length) / 3) : clamp((grip.length - 5) / 3);
+    grip.length += extension * weight * reach;
+  }
+  if (wrist) grip.angle += wrist * weight;
+  return grip;
+}
+
+function baseGrip(id, opts, hand) {
   const { anim } = opts, off = hand === 'off';
   // The bare jab and cross follow the same two contacts as a gloved pair.
   const type = !id && anim?.id === 'punch' ? 'knuckles' : weaponTypeOf(id);

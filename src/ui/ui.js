@@ -43,6 +43,7 @@ import { PERK_SKILLS, PERK_TRACKS, PERK_EVERY, trackPerks, rankName } from '../d
 import { actorPortrait, heroArtSrc, portraitFor } from '../render/sprites.js';
 import { hasWhiteMatte } from '../render/worldcutout.js';
 import { wayfindingInfo } from '../game/wayfinding.js';
+import { bindSkillPreviews } from './skillPreview.js';
 import { HeroStage, swingActor, prefersReducedMotion } from './title.js';
 import { mountClassTrial } from './classtrial.js';
 import { gearSignature, getItem } from '../data/items.js';
@@ -4879,6 +4880,7 @@ export class UI {
     });
     const cb = panel.querySelector('#auto-retal-cb');
     panel.querySelector('.cb-auto-options').addEventListener('click', () => this.openAutoSettings());
+    bindSkillPreviews(panel.querySelector('.cb-active-skills'), this.game);
     panel.querySelector('.cb-arena').addEventListener('click', () => this.openArena());
     this._awakenButton = panel.querySelector('.cb-awakening');
     this._awakenButton?.addEventListener('click', () => openAwakenings(this));
@@ -5295,6 +5297,7 @@ export class UI {
         + '<div id="class-detail-passives-panel" role="tabpanel" aria-labelledby="class-detail-passives" data-class-details="passives"><div data-combat-passives></div></div>'
         + (classId === this.game.jobClass ? '<div class="dialogue-options"><button type="button" class="dialogue-option cb-signature-finder">Find my signature drops</button></div>' : '')
         + '</div>';
+      bindSkillPreviews(body.querySelector('[data-class-details="skills"]'), this.game);
       const tabs = [...body.querySelectorAll('[data-class-page]')];
       body.querySelector('.aw-link')?.addEventListener('click', () => openAwakenings(this, classId, () => this.openClassPerks(classId)));
       const passivePanel = body.querySelector('[data-class-details="passives"]');
@@ -5379,7 +5382,8 @@ export class UI {
       const weapon = own && set.includes(ab) ? g.weaponType() : cls.weapon;
       const key = shortcutLabel(g.shortcutBindings, ab.key);
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
-        + `<span><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta">${escapeHtml(bits.join(' · '))}</i><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}</span></div>`;
+        + `<span><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta">${escapeHtml(bits.join(' · '))}</i><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}`
+        + `<button type="button" class="skill-play" data-preview-class="${cls.id}" data-preview-skill="${ab.id}" aria-label="Preview ${escapeHtml(ab.name)}" aria-expanded="false">Preview</button></span></div>`;
     };
     const gear = set.find((ab) => ab.setSkill);
     const rows = set.filter((ab) => !ab.setSkill && !ab.alternate).map((ab) => row(ab)).join('');

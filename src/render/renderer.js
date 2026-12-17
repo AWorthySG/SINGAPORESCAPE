@@ -93,6 +93,7 @@ import { spawnPose, deathPose, windupAge, lionTell, worldCreatureScale, creature
 import { smooth, seg, arc as arcUp, turnFacing, turnWidth } from './motionkit.js';
 import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
+import { ghostSkillFrame } from './skills/ghost.js';
 import { drawRide } from './vehicleRide.js';
 import { playerBarVisible, drawPlayerHp } from './playerhp.js';
 import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker, paintDiveShoreTiles } from './diveart.js';
@@ -1062,10 +1063,11 @@ export class Renderer {
         drawRide(ctx, hl.jobClass, cx + offX, cy + 13 + offY, hl.jobClass === 'bus_captain' ? 51 : 43, n.faceX, timeMs, !calm);
       } else if (hl && !n._heroLookFailed) {
         try {
+          const anim = ghostSkillFrame(n, game.playMs, calm, game.lowFx);
           drawPlayer(ctx, cx + offX, cy - 2 + offY, {
-            anim: null, calm, light: characterLight, low: game.lowFx, finish: { time: timeMs, still: trim || calm },
+            anim, calm, light: characterLight, low: game.lowFx, finish: { time: timeMs, still: trim || calm },
             time: timeMs, facing: n.facing, fx: n.faceX, entity: n, hurt, moving: n.isMoving,
-            swingK: n.swingProgress ? n.swingProgress() : -1,
+            swingK: anim ? anim.kind === 'combat' ? anim.u : -1 : n.swingProgress ? n.swingProgress() : -1,
             ...hl.weapon, weaponType: hl.style, jobClass: hl.jobClass,
             gait: { phase: n.walkPhase, move: n.animMove, run: false, turn },
           });
