@@ -2,6 +2,7 @@
 // the Combat tab: the class's signature trait, then its weapon's numbers (swing
 // speed, reach, cleave, dual wielding, crit) and its strong and weak matchups.
 // Built from the same data the combat code uses, so it stays true.
+import { JOB_KITS } from '../data/jobs/index.js';
 import { LIFE_SPECIALTIES } from './lifespecialties.js';
 import { TICK_MS } from '../config.js';
 import { CLASS_BY_ID, starterWeapon, WEAPON_TYPE_NAMES, CLEAVE_SHARE, ARMOUR_FAMILY, ARMOUR_FAMILIES, SECONDARY_WEAPON, classGatheringRate, classProductionXpRate } from '../data/classes.js';
@@ -77,7 +78,7 @@ export function classPerks(classId) {
   const type = cls.weapon;
   const w = starterWeapon(classId);
   const eq = getItem(w).equip || {};
-  const out = [{ icon: '⭐', label: 'Signature', text: SIGNATURE[classId] || cls.desc }];
+  const out = [{ icon: '⭐', label: 'Signature', text: JOB_KITS[classId]?.summary || SIGNATURE[classId] || cls.desc }];
   if (classId === 'fisher') out.push({ icon: '🩸', label: 'Barbed Hook',
     text: `Each direct hit adds a bleed for ${pct(FISHER_BLEED.share)}% of its damage on later hits, up to ${FISHER_BLEED.stacks} stacks. Hitting again refreshes all stacks for ${FISHER_BLEED.secs}s.` });
   const gathering = skillRateText(classId, ['mining', 'woodcutting', 'fishing', 'foraging', 'hunter', 'diving'],

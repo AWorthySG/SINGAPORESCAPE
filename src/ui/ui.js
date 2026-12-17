@@ -12,6 +12,7 @@ import { heritageTownAt, rememberDestination } from '../game/destinations.js';
 import { favouriteControl, mountLandmarkControls, mountSavedDestinations } from './destinationui.js';
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, tomeOnly } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
+import { JOB_KITS } from '../data/jobs/index.js';
 import { classPerks, classKeyPerks } from '../game/classperks.js';
 import { classAccent } from '../data/classColours.js';
 import { LIFE_PERKS, LIFE_PERK_SKILLS, LIFE_PERK_FULL_LEVEL, LIFE_PERK_MAX_LEVEL, LIFE_PERK_TOP_LEVEL, lifePerkText, lifePerkNext } from '../game/lifeperks.js';
@@ -5267,7 +5268,9 @@ export class UI {
       g.equipment.activeAWorthySet()?.id].join('|');
     if (panel._skillsKey === key) return;
     panel._skillsKey = key;
-    panel.innerHTML = this._skillsSection(cls);
+    const play = JOB_KITS[cls.id]?.summary;
+    const guide = play ? `<p class="cp-head"><b>Playing as ${escapeHtml(cls.name)}</b> · ${escapeHtml(play)}</p>` : '';
+    panel.innerHTML = guide + this._skillsSection(cls);
   }
 
   /** Your class's perks in full: its signature, weapon speed, reach, cleave,
@@ -5279,7 +5282,7 @@ export class UI {
     const disclosures = new Map();
     this.openModal(`${cls.name}: skills and passives`, (body) => {
       body.innerHTML = `<div class="cb-perks-panel"><div class="sg-head"><span class="class-pic">${classPortraitHTML(cls.id, 48) || itemIconSVG(starterWeapon(cls.id), 40)}</span>`
-        + `<div><b>${cls.name} · ${WEAPON_TYPE_NAMES[cls.weapon]}</b><span>${cls.desc}</span></div></div>`
+        + `<div><b>${cls.name} · ${WEAPON_TYPE_NAMES[cls.weapon]}</b><span>${escapeHtml(JOB_KITS[cls.id]?.summary || cls.desc)}</span></div></div>`
         + '<div class="cb-perk-tabs" role="tablist" aria-label="Class details"><button type="button" role="tab" id="class-detail-skills" aria-controls="class-detail-skills-panel" data-class-page="skills">Active skills</button><button type="button" role="tab" id="class-detail-passives" aria-controls="class-detail-passives-panel" data-class-page="passives">Class passives</button></div>'
         + '<button type="button" class="aw-link">Class awakening · View paths and combos ›</button>'
         + `<div id="class-detail-skills-panel" role="tabpanel" aria-labelledby="class-detail-skills" data-class-details="skills">${this._skillsSection(cls)}</div>`

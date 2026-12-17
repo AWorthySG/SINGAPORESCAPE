@@ -1,3 +1,4 @@
+import { registerJobTactics } from './jobs/index.js';
 import { chebyshev } from '../core/utils.js';
 import { edgeOpen } from '../engine/pathfinding.js';
 import { fisherPlaystyle, samuraiPlaystyle } from './counterAndLine.js';
@@ -12,6 +13,7 @@ const styles = new Map([
   ['wizard', wizardPlaystyle],
   ['sorcerer', sorcererPlaystyle],
 ]);
+registerJobTactics(styles);
 
 export const classPlaystyle = (game) => styles.get(game.jobClass);
 

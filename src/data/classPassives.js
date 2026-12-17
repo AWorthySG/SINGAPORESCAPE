@@ -1,4 +1,3 @@
-import { NEIGHBOURHOOD_PROFESSIONS } from './neighbourhoodProfessions.js';
 // Class passives: every 100 levels of a class's fighting skill (Melee for the
 // melee classes, Ranged, Magic or Agility for Dance) unlocks one of the class's
 // own passive abilities. Each class has three, at levels 100, 200 and 300;
@@ -132,112 +131,114 @@ export const CLASS_PASSIVES = {
     { name: 'Tempo', mods: { extra: 0.03, dmg: 0.03 } },
     { name: 'Showstopper', mods: { dmg: 0.05, splash: 0.04 } },
   ],
+  // Singapore jobs keep the same three milestones. Each trades off damage
+  // on every hit, single-target pressure and reach into a crowd differently.
   hawker: [
-    { name: 'Lunch Rush', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Even Heat', mods: { dmg: 0.05 } },
-    { name: 'Full House', mods: { splash: 0.05, dmg: 0.03 } },
+    { name: 'Lunch Rush', mods: { extra: 0.03, dmg: 0.02 } },
+    { name: 'Even Heat', mods: { dmg: 0.06 } },
+    { name: 'Full House', mods: { splash: 0.07, dmg: 0.03 } },
   ],
   fisher: [
     { name: 'Steady Line', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Tight Drag', mods: { boss: 0.06 } },
-    { name: 'Prize Catch', mods: { dmg: 0.05, crit: 0.03 } },
+    { name: 'Tight Drag', mods: { boss: 0.06, dmg: 0.01 } },
+    { name: 'Prize Catch', mods: { crit: 0.03, dmg: 0.04 } },
   ],
   tailor: [
-    { name: 'Fine Stitch', mods: { dmg: 0.04 } },
-    { name: 'Exact Fit', mods: { crit: 0.03, dmg: 0.03 } },
-    { name: 'Seam Ripper', mods: { boss: 0.06, dmg: 0.02 } },
+    { name: 'Backstitch', mods: { extra: 0.04, dmg: 0.02 } },
+    { name: 'Exact Fit', mods: { crit: 0.04, dmg: 0.02 } },
+    { name: 'Seam Ripper', mods: { dmg: 0.06, boss: 0.02 } },
   ],
   delivery_rider: [
-    { name: 'Short Cut', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Express Run', mods: { extra: 0.04, dmg: 0.02 } },
-    { name: 'Last Mile', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Short Cut', mods: { dmg: 0.05 } },
+    { name: 'Stacked Orders', mods: { extra: 0.05, dmg: 0.01 } },
+    { name: 'Last Mile', mods: { dmg: 0.04, extra: 0.02, boss: 0.02 } },
   ],
   tuition_teacher: [
     { name: 'Clear Explanation', mods: { dmg: 0.05 } },
-    { name: 'Practice Makes Perfect', mods: { splash: 0.04, dmg: 0.02 } },
-    { name: 'Full Marks', mods: { crit: 0.04, boss: 0.04 } },
+    { name: 'Practice Makes Perfect', mods: { extra: 0.04, crit: 0.02 } },
+    { name: 'Group Tuition', mods: { splash: 0.06, dmg: 0.04 } },
   ],
   civil_servant: [
-    { name: 'Due Diligence', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Case Review', mods: { boss: 0.05, dmg: 0.02 } },
-    { name: 'Public Duty', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Due Diligence', mods: { dmg: 0.05 } },
+    { name: 'Case Review', mods: { boss: 0.04, dmg: 0.03 } },
+    { name: 'Public Duty', mods: { boss: 0.05, dmg: 0.04 } },
   ],
   policeman: [
     { name: 'On Patrol', mods: { dmg: 0.04, boss: 0.02 } },
-    { name: 'Reinforcements', mods: { extra: 0.04, dmg: 0.02 } },
-    { name: 'Keep Order', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Reinforcements', mods: { extra: 0.04, splash: 0.04 } },
+    { name: 'Keep Order', mods: { dmg: 0.05, boss: 0.03 } },
   ],
   ns_regular: [
-    { name: 'Range Practice', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Steady Hands', mods: { boss: 0.06, dmg: 0.02 } },
-    { name: 'Field Discipline', mods: { dmg: 0.05, extra: 0.03 } },
+    { name: 'Double Tap', mods: { extra: 0.03, crit: 0.03 } },
+    { name: 'Grouping Drill', mods: { dmg: 0.06 } },
+    { name: 'Field Discipline', mods: { dmg: 0.03, boss: 0.03, extra: 0.02 } },
   ],
   unemployed: [
     { name: 'Make Do', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Second Wind', mods: { dmg: 0.05, crit: 0.02 } },
-    { name: 'Rain or Shine', mods: { splash: 0.05, dmg: 0.03 } },
+    { name: 'Odd Jobs', mods: { crit: 0.03, extra: 0.02, dmg: 0.02 } },
+    { name: 'Rain or Shine', mods: { splash: 0.05, dmg: 0.04 } },
   ],
   firefighter: [
-    { name: 'Nozzle Control', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Water Supply', mods: { splash: 0.04, dmg: 0.03 } },
-    { name: 'Rescue Line', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Nozzle Control', mods: { dmg: 0.04, splash: 0.03 } },
+    { name: 'Water Curtain', mods: { splash: 0.05, dmg: 0.03 } },
+    { name: 'High-Rise Rescue', mods: { dmg: 0.05, boss: 0.04 } },
   ],
   staff_nurse: [
-    { name: 'Ward Routine', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Second Round', mods: { splash: 0.04, dmg: 0.03 } },
-    { name: 'Night Shift', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Ward Routine', mods: { dmg: 0.04, crit: 0.01 } },
+    { name: 'Second Round', mods: { extra: 0.05, dmg: 0.01 } },
+    { name: 'Night Shift', mods: { boss: 0.04, dmg: 0.04 } },
   ],
   estate_technician: [
-    { name: 'Right Tool', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Bolt Check', mods: { extra: 0.04, dmg: 0.03 } },
-    { name: 'Maintenance Call', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Right Tool', mods: { boss: 0.04, dmg: 0.03 } },
+    { name: 'Bolt Check', mods: { crit: 0.03, dmg: 0.03 } },
+    { name: 'Lift Overhaul', mods: { dmg: 0.04, boss: 0.04 } },
   ],
   bus_captain: [
-    { name: 'Smooth Ride', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Peak Service', mods: { splash: 0.04, dmg: 0.03 } },
-    { name: 'On Schedule', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Smooth Ride', mods: { dmg: 0.06 } },
+    { name: 'Peak Service', mods: { splash: 0.07, dmg: 0.02 } },
+    { name: 'On Schedule', mods: { crit: 0.04, dmg: 0.03 } },
   ],
   barber: [
-    { name: 'Sharp Edge', mods: { dmg: 0.04, crit: 0.03 } },
+    { name: 'Sharp Edge', mods: { crit: 0.04, dmg: 0.02 } },
     { name: 'Quick Trim', mods: { extra: 0.04, dmg: 0.02 } },
-    { name: 'Master Cut', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Master Cut', mods: { dmg: 0.05, crit: 0.03 } },
   ],
   florist: [
-    { name: 'Fresh Flowers', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Full Arrangement', mods: { splash: 0.04, dmg: 0.03 } },
-    { name: 'Show Bouquet', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Twin Blooms', mods: { dmg: 0.04, extra: 0.02 } },
+    { name: 'Full Arrangement', mods: { splash: 0.06, dmg: 0.02 } },
+    { name: 'Show Bouquet', mods: { dmg: 0.04, splash: 0.03, boss: 0.03 } },
   ],
   wildlife_rescuer: [
-    { name: 'Quiet Approach', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Ready Net', mods: { boss: 0.06, dmg: 0.02 } },
-    { name: 'Calm Under Pressure', mods: { dmg: 0.05, extra: 0.03 } },
+    { name: 'Quiet Approach', mods: { dmg: 0.05, crit: 0.01 } },
+    { name: 'Ready Net', mods: { splash: 0.04, boss: 0.03, dmg: 0.02 } },
+    { name: 'Calm Under Pressure', mods: { dmg: 0.04, boss: 0.04 } },
   ],
   social_influencer: [
-    { name: 'Main Character Energy', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Algorithm Boost', mods: { splash: 0.04, dmg: 0.03 } },
-    { name: 'Brand Deal', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Main Character Energy', mods: { crit: 0.04, dmg: 0.02 } },
+    { name: 'Algorithm Boost', mods: { splash: 0.06, extra: 0.03 } },
+    { name: 'Brand Deal', mods: { dmg: 0.06, boss: 0.03 } },
   ],
   financial_advisor: [
     { name: 'Totally Not a Pyramid', mods: { splash: 0.04, dmg: 0.03 } },
-    { name: 'Blue-Chip Portfolio', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Management Fee', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Blue-Chip Portfolio', mods: { dmg: 0.06 } },
+    { name: 'Management Fee', mods: { boss: 0.05, dmg: 0.03 } },
   ],
   // Class passives stay damage perks (see above), so the MRT's "speed" is an
   // extra swing now and then rather than attack speed.
   property_agent: [
-    { name: 'Below Valuation', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Below Valuation', mods: { dmg: 0.03, crit: 0.03 } },
     { name: 'Very Near MRT', flavour: 'A brisk 25-minute walk.', mods: { extra: 0.04, dmg: 0.03 } },
-    { name: 'Exclusive Listing', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Penthouse Commission', mods: { boss: 0.05, crit: 0.02, dmg: 0.01 } },
   ],
   middle_manager: [
     { name: 'Delegation', mods: { extra: 0.04, dmg: 0.02 } },
-    { name: 'Matrix Reporting', mods: { splash: 0.04, dmg: 0.03 } },
-    { name: 'Performance Review', mods: { dmg: 0.05, boss: 0.04 } },
+    { name: 'Matrix Reporting', mods: { splash: 0.05, extra: 0.03 } },
+    { name: 'Performance Review', mods: { dmg: 0.05, boss: 0.03 } },
   ],
   startup_founder: [
-    { name: 'Pre-Revenue', mods: { dmg: 0.05, boss: 0.04 } },
-    { name: 'Stealth Mode', mods: { dmg: 0.04, crit: 0.02 } },
-    { name: 'Burn Rate', mods: { splash: 0.04, dmg: 0.03 } },
+    { name: 'Pre-Revenue', mods: { dmg: 0.04, boss: 0.02 } },
+    { name: 'Stealth Mode', mods: { crit: 0.04, extra: 0.02 } },
+    { name: 'Burn Rate', mods: { dmg: 0.04, splash: 0.03, boss: 0.03 } },
   ],
   personal_trainer: [
     // `hurt`: up to that much more damage the more of your life is gone (game.js _offensiveMods).
@@ -245,11 +246,56 @@ export const CLASS_PASSIVES = {
     { name: 'Rest Day (Never)', mods: { dmg: 0.04, extra: 0.03 } },
     { name: 'Personal Best', mods: { dmg: 0.05, boss: 0.04 } },
   ],
-  ...Object.fromEntries(NEIGHBOURHOOD_PROFESSIONS.map(({ id, techniques, resource }) => [id, [
-    { name: `${resource} Practice`, mods: { dmg: 0.04, crit: 0.02 } },
-    { name: `${techniques[2]} Training`, mods: { dmg: 0.03, splash: 0.04 } },
-    { name: `${techniques[3]} Veteran`, mods: { dmg: 0.05, boss: 0.04 } },
-  ]])),
+  kopitiam_barista: [
+    { name: 'Dark Roast', mods: { dmg: 0.06 } },
+    { name: 'Perfect Pull', mods: { dmg: 0.04, crit: 0.02 } },
+    { name: 'Breakfast Crowd', mods: { splash: 0.07, dmg: 0.02 } },
+  ],
+  mrt_controller: [
+    { name: 'Short Headway', mods: { extra: 0.03, dmg: 0.03 } },
+    { name: 'Interchange Traffic', mods: { splash: 0.05, dmg: 0.03 } },
+    { name: 'Express Service', mods: { boss: 0.04, extra: 0.02, dmg: 0.02 } },
+  ],
+  queue_marshal: [
+    { name: 'Number Check', mods: { dmg: 0.04, crit: 0.01 } },
+    { name: 'Overflow Lane', mods: { splash: 0.05, dmg: 0.03 } },
+    { name: 'Priority Access', mods: { boss: 0.05, crit: 0.02, dmg: 0.02 } },
+  ],
+  durian_seller: [
+    { name: 'Shell Test', mods: { crit: 0.03, dmg: 0.03 } },
+    { name: 'Thick Flesh', mods: { dmg: 0.06 } },
+    { name: 'King of Fruits', mods: { dmg: 0.06, boss: 0.02 } },
+  ],
+  wedding_emcee: [
+    { name: 'Table Hopping', mods: { splash: 0.05, dmg: 0.03 } },
+    { name: 'Second Toast', mods: { extra: 0.03, crit: 0.03 } },
+    { name: 'Grand March-In', mods: { dmg: 0.05, splash: 0.03, boss: 0.02 } },
+  ],
+  carpark_attendant: [
+    { name: 'Patrol Route', mods: { dmg: 0.05 } },
+    { name: 'Repeat Offender', mods: { extra: 0.03, boss: 0.02, dmg: 0.02 } },
+    { name: 'Heavy Vehicle Levy', mods: { boss: 0.05, dmg: 0.04 } },
+  ],
+  karung_guni: [
+    { name: 'Honk Honk', mods: { splash: 0.03, dmg: 0.03 } },
+    { name: 'Second Life', mods: { extra: 0.04, dmg: 0.02 } },
+    { name: 'Block Collection', mods: { dmg: 0.05, splash: 0.04 } },
+  ],
+  event_photographer: [
+    { name: 'Sharp Focus', mods: { crit: 0.04, dmg: 0.01 } },
+    { name: 'Double Exposure', mods: { dmg: 0.04, extra: 0.02 } },
+    { name: 'Group Portrait', mods: { splash: 0.04, dmg: 0.03, crit: 0.02 } },
+  ],
+  bubble_tea_barista: [
+    { name: 'Double Toppings', mods: { extra: 0.03, dmg: 0.03 } },
+    { name: 'Popping Boba', mods: { crit: 0.04, splash: 0.04 } },
+    { name: 'Upsize', mods: { dmg: 0.06, extra: 0.02 } },
+  ],
+  karaoke_host: [
+    { name: 'Backing Vocals', mods: { extra: 0.05 } },
+    { name: 'Stage Presence', mods: { dmg: 0.03, boss: 0.03 } },
+    { name: 'Repeat Chorus', mods: { dmg: 0.05, extra: 0.02, boss: 0.02 } },
+  ],
 };
 
 const percentNumber = (amount) => Number((amount * 100).toFixed(2));

@@ -5,7 +5,7 @@ import { findPath } from '../engine/pathfinding.js';
 import { professionOpener } from './professionQuips.js';
 
 export const PROFESSION_MAX = 5;
-const FADE_TICKS = 12;
+export const FADE_TICKS = 12;
 export const PROFESSION_RESOURCE = {
   hawker: 'Heat', fisher: 'Tension', tailor: 'Stitches', delivery_rider: 'Momentum',
   tuition_teacher: 'Revision', civil_servant: 'Resolve',
@@ -114,7 +114,7 @@ export function beginProfessionStrike(game, target, ability) {
   if (!spent) return { ...ability, dmgMul: (ability.dmgMul || 1) * (1 + compound) };
   // Hockey-Stick Growth: the bonus grows with the square of the Runway spent.
   const growth = ability.hockey ? spent * spent * ability.professionSpend : spent * ability.professionSpend;
-  return { ...ability,
+  return { ...ability, professionSpent: spent,
     dmgMul: (ability.dmgMul || 1) * (1 + growth) * (1 + compound),
     ...(ability.professionSunder && { sunder: (ability.sunder || 0) + spent * ability.professionSunder }),
     ...(ability.professionRadius && spent >= 3 && { aoe: Math.max(ability.aoe || 0, ability.professionRadius) }),
