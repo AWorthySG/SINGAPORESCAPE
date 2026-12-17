@@ -1,0 +1,179 @@
+/* The dock already reserves a resource row on both mouse layouts. Keep the
+   meter in that row, and clear the thumb controls on upright phones. */
+#game-root #skill-points {
+  position: relative;
+  grid-area: adr;
+  align-self: center;
+  justify-self: stretch;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 25px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  overflow: hidden;
+  background: #dce5ee;
+  color: var(--wk-ink);
+  box-shadow: 0 2px 0 rgb(20 32 43 / 20%);
+  font: 900 14px/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  container: spbar / inline-size;
+}
+#game-root #skill-points i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: linear-gradient(#a2e5f8, #65c2ed);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 42%);
+}
+#game-root #skill-points b { position: relative; font-weight: 950; }
+#game-root #skill-points small { font: inherit; }
+#game-root #skill-points .sp-pace { display: none; }
+@container spbar (max-width: 105px) {
+  #game-root #skill-points small { display: none; }
+}
+@container spbar (min-width: 320px) {
+  #game-root #skill-points .sp-pace { display: inline; font-weight: 800; }
+}
+#game-root.life-active #skill-points { display: none; }
+@media (min-width: 1280px) and (min-height: 601px) and (hover: hover) and (pointer: fine) {
+  #game-root #skill-points { grid-area: v-adr; height: 27px; margin-top: 4px; font-size: 15px; }
+}
+@media (max-width: 540px) and (pointer: fine) {
+  #game-root #skill-points { min-width: 84px; margin-inline: 3px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root:not(.life-active) { --pb-adr: 29px; }
+  #game-root #skill-points {
+    position: fixed;
+    inset: auto var(--hud-right) var(--pb-adr-b) var(--hud-left);
+    z-index: 26;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #game-root:not(.life-active) { --hud-boss-top: calc(var(--hud-top) + var(--vit-h) + 35px); }
+  #game-root #skill-points {
+    position: fixed;
+    top: calc(var(--hud-top) + var(--vit-h) + 3px);
+    left: var(--hud-left);
+    width: min(236px, var(--hud-strip-width));
+    z-index: 26;
+  }
+}
+
+/* The charge count and shortcut keep the two top corners. Skill costs
+   yield their lower strip to the existing active, queued or casting state. */
+#game-root #ability-buttons .ability-btn .ab-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  inset: auto 0 0 auto;
+  padding: 2px 3px;
+  border-radius: 7px 0 0;
+  border: none;
+  background: #a2e5f8;
+  color: var(--wk-ink);
+  font: 900 var(--read-key, 12px)/1.1 var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#game-root #ability-buttons .ability-btn .ab-cost b { font-weight: inherit; }
+#game-root #ability-buttons .ability-btn.low-sp:not(.locked) { opacity: 1; filter: none; }
+#game-root #ability-buttons .ability-btn.low-sp .ab-cost { background: #fbe1da; color: #8b3229; }
+#game-root #ability-buttons .ability-btn.casting .ab-cost { visibility: hidden; }
+#game-root #ability-buttons .ability-btn.casting { border-color: var(--wk-mint); }
+#game-root #ability-buttons .ability-btn.casting .ab-state {
+  background: var(--wk-petrol);
+  color: var(--wk-cream-hi);
+  font-size: var(--read-key);
+}
+#game-root #cast-progress:not([hidden]) {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: clamp(130px, 32%, 290px);
+  z-index: 5;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 10px;
+  width: min(335px, 84%);
+  padding: 7px 12px 9px;
+  border-radius: 14px;
+  border: 2px solid var(--wk-ink);
+  background: var(--wk-strip);
+  box-shadow: var(--wk-shadow);
+  color: var(--wk-cream-hi);
+  font: 900 var(--fs-sm)/1.15 var(--font);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#game-root #cast-progress b { overflow-wrap: anywhere; font-weight: inherit; }
+#game-root #cast-progress span { color: var(--wk-mint-hi); }
+#game-root #cast-progress div {
+  grid-column: 1 / -1;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #10292c;
+}
+#game-root #cast-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left;
+  background: var(--wk-mint);
+}
+#game-root #cast-progress:not([hidden]) + #combat-casts { visibility: hidden; }
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-root #cast-progress:not([hidden]) { bottom: max(calc(var(--pb-h) + 30px), 34%); }
+}
+@media (max-height: 500px) {
+  #game-root #cast-progress:not([hidden]) { width: min(268px, 46%); bottom: 24%; padding: 5px 9px; }
+  #game-root #cast-progress div { height: 7px; }
+}
+
+/* Keep the weapon attack rate separate from skill timing and its fuel. */
+#game-root #combat-panel .cb-pace {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 8px 0;
+  margin: 0;
+  border-top: 1px solid rgb(255 243 223 / 30%);
+  color: var(--wk-cream-hi);
+  text-align: center;
+  background: rgb(16 41 44 / 65%);
+}
+#game-root #combat-panel .cb-pace div + div { border-left: 1px solid rgb(255 243 223 / 28%); }
+#game-root #combat-panel .cb-pace dt { font: 800 var(--fs-xs)/1.2 var(--font); color: var(--wk-mint-hi); }
+#game-root #combat-panel .cb-pace dd {
+  margin: 2px 0 0;
+  font: 950 var(--fs-md)/1.15 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+#game-root :is(.cb-active-skills, .cb-perks-panel) .sk-row .sk-timing {
+  display: block;
+  color: var(--wk-muted);
+  font: 700 var(--fs-xs)/1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+#game-root :is(.cb-active-skills, .cb-perks-panel) .sk-timing:last-of-type { margin-bottom: 5px; }
+#game-root .combat-guide-row[data-stats-disclosure="guide:sp"] dl > div {
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+#game-root .combat-guide-row[data-stats-disclosure="guide:sp"] dd { text-align: left; }
+#game-root #modal-body .pd-points {
+  margin: 4px 0;
+  color: var(--wk-petrol);
+  font-weight: 900;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#game-root #modal-body .pd-wheel small { font-size: var(--fs-cap); font-weight: 900; }
+#game-root #modal-body .pd-timing p { line-height: 1.35; margin: 8px 0; }
+#game-root #modal-body .pd-timing span { display: block; font-size: var(--fs-xs); }

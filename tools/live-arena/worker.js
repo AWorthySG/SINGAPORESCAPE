@@ -2,14 +2,14 @@
 // crosses to this Worker. Never log it or include it in a URL.
 import { DurableObject } from 'cloudflare:workers';
 import { createLiveMatch, advanceLiveMatch } from '../../src/arena/liveCombat.js';
-import { moveKeysFor } from '../../src/arena/rules.js';
+import { idleInput as idle, readLiveInput } from '../../src/arena/liveInput.js';
 
 const SITE = 'https://adventure.a-worthy.com';
 const ORIGINS = new Set([SITE, 'https://singaporescape-hlj6.vercel.app', 'https://aworthysg.github.io',
   'https://singaporescape-hlj6-aworthy.vercel.app', 'https://singaporescape-hlj6-git-main-aworthy.vercel.app']);
 const INVITE = 180_000, GRACE = 12_000, KEEP_RESULT = 90_000;
-const protocol = 'awa-v1';
-const idle = () => ({ x: 0, y: 0, attack: false, key: null });
+const protocol = 'awa-v2';
+const refresh = 'Live PvP controls have changed. Refresh the game and start a new match.';
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function makeCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(8)), n => alphabet[n % 32]).join('');
@@ -20,18 +20,18 @@ function snapshot(state, now) {
   return JSON.stringify({ type: 'frame', now, state }, (key, value) =>
     key === 'queued' || key === 'effect' ? undefined : value);
 }
-function upgrade(socket) {
-  return new Response(null, { status: 101, webSocket: socket, headers: { 'Sec-WebSocket-Protocol': protocol } });
+function upgrade(socket, version = protocol) {
+  return new Response(null, { status: 101, webSocket: socket, headers: { 'Sec-WebSocket-Protocol': version } });
 }
-function refused(error) {
+function refused(error, version = protocol) {
   const [client, server] = Object.values(new WebSocketPair());
   server.accept();
   server.send(JSON.stringify({ type: 'error', error }));
   server.close(4001, 'Arena unavailable');
-  return upgrade(client);
+  return upgrade(client, version);
 }
 const location = { locationHint: 'apac' };
-const queue = env => env.QUEUE.getByName('sg-v1', location);
+const queue = env => env.QUEUE.getByName('sg-' + protocol, location);
 
 // Matchmaking only. Synchronous storage keeps claiming the other player
 // and removing their waiting entry atomic. Each fight has its own object.
@@ -61,12 +61,14 @@ export class Matchmaker extends DurableObject {
 
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname !== '/v1') return new Response('Not found', { status: 404 });
+    const path = new URL(request.url).pathname;
+    if (path !== '/v2' && path !== '/v1') return new Response('Not found', { status: 404 });
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket' || !ORIGINS.has(request.headers.get('Origin'))) {
       return new Response('Open Live PvP in the Arena.', { status: 403 });
     }
     const [version, ticket] = (request.headers.get('Sec-WebSocket-Protocol') || '').split(',').map(s => s.trim());
-    if (version !== protocol || !/^[a-f0-9]{64}$/.test(ticket)) return new Response(null, { status: 401 });
+    if (path === '/v1' && version === 'awa-v1') return refused(refresh, version);
+    if (path !== '/v2' || version !== protocol || !/^[a-f0-9]{64}$/.test(ticket)) return new Response(null, { status: 401 });
     const response = await fetch(SITE + '/api/arena', {
       method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'liveRedeem', ticket }),
@@ -75,7 +77,7 @@ export default {
     const { user, cls, mode, code } = await response.json();
     for (let attempt = 0; attempt < 3; attempt++) {
       const slot = mode === 'quick' ? await queue(env).allocate(user, cls) : { code: code || makeCode() };
-      const stub = env.DUELS.getByName(slot.code, location);
+      const stub = env.DUELS.getByName(protocol + '-' + slot.code, location);
       // Only this outer Worker can reach the room. Start with fresh headers
       // so no browser can supply its own seat, class or account identity.
       const result = await stub.fetch('https://room.invalid/socket', { headers: {
@@ -99,6 +101,16 @@ export class LiveDuel extends DurableObject {
     this.links = [null, null];
     this.timer = null;
     this.savedAt = Date.now();
+    // Hibernated v1 sockets may be restored once during the rollout.
+    // Let their existing alarm expire the room without replaying old inputs.
+    if (this.room && this.room.protocol !== protocol) {
+      for (const socket of ctx.getWebSockets()) {
+        if (socket.readyState !== 1) continue;
+        socket.send(JSON.stringify({ type: 'error', error: refresh }));
+        socket.close(4001, 'Update available');
+      }
+      return;
+    }
     for (const socket of ctx.getWebSockets()) {
       const seat = socket.deserializeAttachment();
       if (socket.readyState === 1) this.link(seat, socket);
@@ -147,7 +159,7 @@ export class LiveDuel extends DurableObject {
     if (!r) {
       if (!quick && mode !== 'create') return fail('No room found. Check the code or ask for a new one.');
       if (quick && expires <= now) return retry();
-      r = this.room = { mode, code, users: [host || { user, cls }, null], expires: expires || now + INVITE,
+      r = this.room = { protocol, mode, code, users: [host || { user, cls }, null], expires: expires || now + INVITE,
         absent: [now, now], state: null };
       this.ctx.waitUntil(this.ctx.storage.setAlarm(r.expires));
     } else if (mode === 'create' || (quick && (r.mode !== 'quick' || host.user !== r.users[0].user
@@ -212,16 +224,7 @@ export class LiveDuel extends DurableObject {
       return;
     }
     if (input.type !== 'input' || r.state?.winner !== null) return;
-    const { x, y, attack, key } = input;
-    if (!Number.isFinite(x) || !Number.isFinite(y) || typeof attack !== 'boolean') return;
-    const length = Math.max(1, Math.hypot(x, y));
-    const controls = this.inputs[seat];
-    controls.x = x / length;
-    controls.y = y / length;
-    controls.attack = attack;
-    link.motion = now;
-    // Movement updates cannot erase a tap before the next simulation step.
-    if (moveKeysFor(r.users[seat].cls).includes(key)) controls.key = key;
+    if (readLiveInput(this.inputs[seat], input, r.state, seat, now)) link.motion = now;
   }
 
   webSocketClose(ws) {

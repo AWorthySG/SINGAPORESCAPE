@@ -1,4 +1,5 @@
 import { restoreIslandLife } from './islandlife.js';
+import { MAX_SP } from './skillTiming.js';
 import { AWAKEN_LEVEL } from '../data/awakenings.js';
 import { readAwakening, resetAwakening } from './awakenings.js';
 import { loadFirstJourney } from './firstjourney.js';
@@ -286,6 +287,7 @@ function captureSnapshot(game, reuseSlots) {
     attrs: game.attrs,
     clue: game.clue,
     specEnergy: game.specEnergy,
+    skillPoints: game.skillPoints,
     blessings: [...game.activePrayers],   // the equipped Blessings (blessings.js)
     prayerPoints: Math.round(game.prayerPoints * 100) / 100,   // Faith
     bossRecord: game.bossRecord,
@@ -1296,6 +1298,10 @@ function loadFields(game, data) {
   loadLiving(game, data.living);   // region reputation and remembered deeds (older saves have none)
   if (data.clue && typeof data.clue === 'object' && Array.isArray(data.clue.spots)) game.clue = data.clue;
   if (typeof data.specEnergy === 'number') game.specEnergy = Math.max(0, Math.min(100, data.specEnergy));
+  // A cast points to a live NPC and has no cost until release. Never
+  // resurrect an in-progress action when switching characters or loading.
+  game.casting = null;
+  game.skillPoints = Number.isFinite(data.skillPoints) ? Math.max(0, Math.min(MAX_SP, data.skillPoints)) : MAX_SP;
   // Blessings and Faith (blessings.js). Older saves have neither: the old toggled
   // prayers were never saved (an `activePrayers` list is still taken if present),
   // so they start with nothing equipped and a full bar, as they used to reload.

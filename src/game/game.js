@@ -1,4 +1,5 @@
 import { awardFieldFind } from './fieldwork.js';
+import { abilityTiming, skillHaste, skillCost, MAX_SP, SP_REGEN } from './skillTiming.js';
 import { steeringRam } from './vehicleRide.js';
 import { advanceAwakening, awakeningCue, awakeningOrder, resetAwakening, selectedPath } from './awakenings.js';
 import { signatureDefence, signatureHit } from './awakeningSignatures.js';
@@ -775,6 +776,8 @@ export class Game extends GameFields {
     // Active-combat layer: skills run on cooldowns; brace mitigates heavy hits.
     // (Adrenaline was taken out in December 2026; it stays 0 for old readers.)
     this.adrenaline = 0;
+    this.skillPoints = MAX_SP;
+    this.casting = null;
     this.armedAbility = null;     // offensive skill waiting for a legal target
     this._instantSkill = false;    // scoped to synchronous skill resolution, never a timer
     this.queuedAbility = null;    // one near-ready manual ability
@@ -803,7 +806,8 @@ export class Game extends GameFields {
     this.bossRecord = { beat: {}, lost: {} };
     this._questBoss = false;      // a quest boss step (journal "Go") lets auto battle take on bosses for that trip
     this._autoLast = null;
-    this.abilityCd = {};          // ability id -> ticks until usable again
+    this.abilityCd = {};          // fractional ticks remaining, including boss penalties
+    this.abilityDuration = {};    // milliseconds at activation, before gear or buffs can change
     this.stackBuffs = {};         // stacking class buffs (the Ranger's skills): ability id -> { ...buff, until }
     this.braceTicks = 0;          // ticks of halved incoming damage left
     this.danceRhythm = 0;         // Dancer Rhythm stacks (more whip damage per landed lash)
@@ -1561,12 +1565,13 @@ export class Game extends GameFields {
 
     this._keepChasing();
     this._advanceAttackCooldown(dt / COMBAT_BEAT_MS);
+    this._advanceSkillClocks(dt);
     if (driver.vehicleRide?.cls === 'bus_captain' && driver.stick) steeringRam(this, fromX, fromY);
     this.tickAcc += dt;
     let guard = 0;
     while (this.tickAcc >= TICK_MS && guard++ < 5) {
       this.tickAcc -= TICK_MS;
-      this.doTick();
+      this.doTick(true);
     }
     this._combatBeat(0);
     if (this._autoRetarget) { this._autoRetarget = false; if (this.autoBattle && this.player.alive) this._autoRun(() => this._autoBattleTick()); }
@@ -1737,7 +1742,8 @@ export class Game extends GameFields {
   }
 
   // ---------------- Game tick (600ms) ----------------
-  doTick() {
+  doTick(frameAdvanced = false) {
+    if (!frameAdvanced) this._advanceSkillClocks(TICK_MS);
     this.tickCount++;
     if (this.trainingPlan?.active || this.trainingRetreat || (this.trainingSafety && this.autoBattle)) {
       this._autoRun(() => trainingTick(this));
@@ -1810,7 +1816,7 @@ export class Game extends GameFields {
     Bless.tickBlessings(this);   // a Faith Burst's ward and zeal run down
     // A full bar of Faith fires the Faith Burst by itself in any fight, with or
     // without auto battle (blessings.js shouldAutoBurst). autoCfg.burst = false turns it off.
-    if (this.autoCfg?.burst !== false && Bless.shouldAutoBurst(this)) this.prayerBurst();
+    if (!this.arenaDuel && this.autoCfg?.burst !== false && Bless.shouldAutoBurst(this)) this.prayerBurst();
     this._autoUpgradeTick();
 
     if (this.tickCount % 100 === 1) this.ensureBounties();   // roll over at local midnight
@@ -3006,6 +3012,7 @@ export class Game extends GameFields {
     const p = this.player;
     if (!p.alive) return;
     if (elapsedBeats) this._advanceAttackCooldown(elapsedBeats);
+    if (this.casting) return;
     // A skill readied out of reach fires on the first legal frame, even
     // when the previous normal swing is still recovering.
     if ((this.armedAbility || this._strikeAb || this.specArmed) && this._fireReadyStrike()) return;
@@ -3018,7 +3025,7 @@ export class Game extends GameFields {
         if (!swings && this.autoBattle && !this._driving) {
           this._autoSkills(npc);
           // An instant ability is already a strike and resets the weapon's cooldown.
-          if (p.action !== a || !p.alive || !npc.alive || p.attackCooldown > 1e-9) break;
+          if (this.casting || p.action !== a || !p.alive || !npc.alive || p.attackCooldown > 1e-9) break;
         }
         const before = p.attackCooldown;
         this.doPlayerAttack(npc);
@@ -3044,6 +3051,7 @@ export class Game extends GameFields {
   }
 
   doPlayerAttack(npc) {
+    if (this.casting) return;
     const previous = this._instantSkill;
     try {
       return this._resolvePlayerAttack(npc);
@@ -3196,7 +3204,7 @@ export class Game extends GameFields {
   /** Choose a weapon Special for the attack Auto Battle is making. */
   _autoWeaponSpecial(npc) {
     const action = this.player.action;
-    if (!this.autoBattle || this._driving || this._dodging || !npc?.alive || action?.type !== 'attack' || action.npc !== npc) return null;
+    if (this.arenaDuel || !this.autoBattle || this._driving || this._dodging || !npc?.alive || action?.type !== 'attack' || action.npc !== npc) return null;
     const main = ITEMS[this.equipment.get('weapon')], off = ITEMS[this.equipment.get('shield')];
     if (!main?.spec && !off?.spec) return null;
     const specials = this.weaponSpecials();
@@ -3312,6 +3320,74 @@ export class Game extends GameFields {
     return this.nearbyNpcs().some((n) => n.alive && n.target === this.player);
   }
 
+  skillHaste() { return skillHaste(this); }
+
+  abilityTiming(ab) { return abilityTiming(ab, this.skillHaste()); }
+
+  _startSkillCooldown(ab) {
+    const { cdMs } = this.abilityTiming(ab);
+    this.abilityDuration[ab.id] = cdMs;
+    this.abilityCd[ab.id] = cdMs / TICK_MS;
+  }
+
+  _advanceSkillClocks(ms) {
+    // If a long frame spans release, the new cooldown starts partway
+    // through it. Charge the rest of that frame to the new timer too.
+    const beforeRelease = this.casting ? Math.min(ms, this.casting.remaining) : ms;
+    let ready = this._elapseSkillCooldowns(beforeRelease);
+    if (this.casting) this._advanceCast(beforeRelease);
+    if (ms > beforeRelease) ready = this._elapseSkillCooldowns(ms - beforeRelease) || ready;
+    if (ready) {
+      this._fireQueuedAbility();
+      this.bus.emit('ability');
+    }
+  }
+
+  _elapseSkillCooldowns(ms) {
+    // Effects and profession bonuses still use world ticks. Cooldowns need
+    // finer resolution so even a small Haste bonus changes the ready time.
+    const ticks = ms / TICK_MS;
+    let ready = false;
+    for (const id in this.abilityCd) {
+      const remaining = this.abilityCd[id] - ticks;
+      if (remaining > 1e-9) this.abilityCd[id] = remaining;
+      else {
+        delete this.abilityCd[id];
+        delete this.abilityDuration[id];
+        ready = true;
+      }
+    }
+    return ready;
+  }
+
+  _cancelCast() {
+    if (!this.casting) return;
+    this.casting = null;
+    this._aimSpot = null;
+    this.bus.emit('ability');
+  }
+
+  _advanceCast(ms) {
+    const cast = this.casting, p = this.player, foe = cast.target;
+    const ab = ABILITY_BY_ID[cast.id];
+    if (!p.alive || this.playerStun > 0 || p.action?.type !== 'attack' || p.action.npc !== foe ||
+        !foe.alive || foe.hp <= 0 || !foe.attackable || foe.ally || this._driving || p.isMoving ||
+        cast.weapon !== this.equipment.get('weapon') || (ab.mode === 'magic' && p.spell !== cast.spell) ||
+        chebyshev(p.x, p.y, foe.x, foe.y) > this.attackRange() || !this._readyOffensiveAbility(ab)) {
+      this._cancelCast();
+      return;
+    }
+    cast.remaining -= ms;
+    if (cast.remaining > 1e-6) return;
+    // Use the normal strike path once, so ammunition, runes, SP, class
+    // spending, special attacks and combos all resolve at release.
+    this.casting = null;
+    this.armedAbility = cast.id;
+    this.doPlayerAttack(foe);
+    if (this.armedAbility === cast.id) this.armedAbility = null;
+    this.bus.emit('ability');
+  }
+
   _tickCombatResources() {
     let changed = false;
     if (this.awakeningSignature && !(this.stackBuffs.awakening?.until > this.tickCount)) {
@@ -3322,9 +3398,11 @@ export class Game extends GameFields {
       this.awakeningChain = null;
       changed = true;
     }
-    for (const id of Object.keys(this.abilityCd)) {
-      if (this.abilityCd[id] > 0) { this.abilityCd[id]--; changed = true; }
+    if (this.player.alive && this.skillPoints < MAX_SP) {
+      this.skillPoints = Math.min(MAX_SP, Math.round((this.skillPoints + SP_REGEN * TICK_MS / 1000) * 100) / 100);
+      changed = true;
     }
+    if (Object.keys(this.abilityCd).length) changed = true;
     if (this.braceTicks > 0 && --this.braceTicks === 0) { this.braceAbility = null; changed = true; }
     // A ram can extend the guard, but only Brake Check reflects damage.
     if (this.braceAbility === 'brake_check' && this.tickCount >= this.brakeCheckUntil) {
@@ -3350,8 +3428,7 @@ export class Game extends GameFields {
     Bless.faithGain(this, 'hit');   // fighting fills Faith too
   }
 
-  /** Adrenaline is gone (the owner's call, December 2026): skills run on their
-   *  cooldowns alone. The hits, kills, dodges and boss mechanics that used to
+  /** Adrenaline is retired. The hits, kills, dodges and boss mechanics that used to
    *  build it still call this, so it is kept as a no-op. */
   _gainAdrenaline() {}
 
@@ -3480,14 +3557,14 @@ export class Game extends GameFields {
   // The hint and the button use the same queue window and eligibility checks.
   abilityQueueCandidate(ab) {
     const cd = this.abilityCd[ab.id] || 0;
-    if (ab.kind === 'passive' || ab.setSkill || cd <= 0 || cd > ABILITY_QUEUE_TICKS) return null;
+    if (this.casting || ab.kind === 'passive' || ab.setSkill || cd <= 0 || cd > ABILITY_QUEUE_TICKS) return null;
     const queued = {
       id: ab.id,
       weapon: this.equipment.get('weapon'),
       jobClass: this.jobClass,
       target: this.player.target || null,
       targeted: ab.kind === 'attack' || !!ab.strike,
-      expires: this.tickCount + cd,
+      expires: this.tickCount + Math.ceil(cd) + 1,
     };
     return this._canUseQueuedAbility(queued) ? queued : null;
   }
@@ -3528,6 +3605,7 @@ export class Game extends GameFields {
    *  Only the weapon's recovery timer is bypassed. The ability's own
    *  cooldown and price are checked before activation and again on use. */
   _fireReadyStrike() {
+    if (this.casting) return false;
     const p = this.player, a = p.action;
     const npc = a?.type === 'attack' ? a.npc : null;
     if (!p.alive || this.playerStun > 0 || !npc?.alive || npc.hp <= 0 || !npc.attackable || npc.ally ||
@@ -3545,6 +3623,18 @@ export class Game extends GameFields {
     if (this.specArmed && !this._readyManualSpecial()) this._disarmSpec();
     if (!this.armedAbility && !this._strikeAb && !this.specArmed) return false;
     if (!this._driving && !this._dodging && !this._classStepActive()) p.stop();
+    if (!this._strikeAb && this.armedAbility) {
+      const ab = ABILITY_BY_ID[this.armedAbility];
+      const { castMs } = this.abilityTiming(ab);
+      if (castMs) {
+        if (this._driving || this._dodging || p.isMoving) return true;
+        this.casting = { id: ab.id, name: ab.name, target: npc, weapon: this.equipment.get('weapon'),
+          spell: p.spell, start: this.playMs, end: this.playMs + castMs, remaining: castMs };
+        this.armedAbility = this._queuedAbilityArm = null;
+        this.bus.emit('ability');
+        return true;
+      }
+    }
     const both = this._strikeAb && this.armedAbility;
     this.doPlayerAttack(npc);
     // A paid support strike and a separately readied attack can enter
@@ -3557,7 +3647,8 @@ export class Game extends GameFields {
   activateAbility(id) {
     const ab = ABILITY_BY_ID[id];
     if (!ab || !this._canUseClassTechnique(ab, true)) return;
-    if (ab.cls === 'ninja' && (!this.player.alive || this.playerStun > 0)) return;
+    if (!this.player.alive || this.playerStun > 0) return;
+    if (this.casting?.id === id) { this._cancelCast(); return; }
     const gearSet = ab.setSkill ? this.equipment.activeAWorthySet() : null;
     if (ab.setSkill) {
       if (!gearSet) { this.msg('Equip a matching A-Worthy head, body and leg set to use A-Worthy Resolve.', 'system'); return; }
@@ -3583,6 +3674,9 @@ export class Game extends GameFields {
       this.msg(`${waitingStrike.name} is ready for your next hit. Use it before ${ab.name}.`, 'system');
       return;
     }
+    // An explicit replacement interrupts the preparation. Instant Second
+    // Wind is safe during a cast because it has no offensive component.
+    if (this.casting && ab.key !== 'V') this._cancelCast();
     const previous = this._instantSkill;
     if (ab.kind === 'attack' || ab.strike) this._instantSkill = true;
     try {
@@ -3607,7 +3701,7 @@ export class Game extends GameFields {
     }
     // Immediate abilities (guard / heal) resolve right away.
     this._payAbility(ab);
-    this.abilityCd[id] = ab.cd;
+    this._startSkillCooldown(ab);
     if (this.awakening) advanceAwakening(this, ab, this._classAbilityTarget());
     classSkillCue(this, ab, 'support');
     if (!this.skipPresentation && !this.backgroundProgress) {
@@ -3756,19 +3850,20 @@ export class Game extends GameFields {
     return this.jobClass === 'merchant' ? Math.round(ab.cost * COIN_SKILL_MULT * (1 + Math.floor(this.skills.ranged / 100))) : 0;
   }
   canAffordAbility(ab) {
-    if (this.lifeCostBlocked(ab)) return false;
+    if (this.lifeCostBlocked(ab) || this.skillPoints < skillCost(ab)) return false;
     const coins = this.abilityCoinCost(ab);
-    return coins ? this.inventory.count('coins') >= coins : true;   // no adrenaline: only a Merchant's coins and life costs gate a skill
+    return !coins || this.inventory.count('coins') >= coins;
   }
   /** A skill paid for in life (`lifeCost`) can't be used at or under LIFE_COST_FLOOR of your life. */
   lifeCostBlocked(ab) { return !!ab.lifeCost && this.player.hp <= this.maxHp() * LIFE_COST_FLOOR; }
   abilityCostText(ab) {
     const coins = this.abilityCoinCost(ab);
     const life = ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your current life` : '';
-    if (coins) return life ? `${coins} coins and ${life}` : `${coins} coins`;
-    return life || 'free';
+    const sp = skillCost(ab);
+    return [sp && `${sp} SP`, coins && `${coins} coins`, life].filter(Boolean).join(' and ') || 'free';
   }
   _payAbility(ab) {
+    this.skillPoints = Math.max(0, this.skillPoints - skillCost(ab));
     const coins = this.abilityCoinCost(ab);
     if (coins) this.inventory.remove('coins', coins);
     if (ab.lifeCost) this._payLife(ab.lifeCost);
@@ -3795,7 +3890,7 @@ export class Game extends GameFields {
       && (!ab.cls || ab.cls === this.jobClass) && this._canUseClassTechnique(ab);
   }
 
-  /** Consume an armed offensive ability for the current hit (spends adrenaline). */
+  /** Consume an armed offensive ability and pay its costs once on release. */
   _takeAbility(npc) {
     // A skill's strike (already paid for) goes first; an armed skill waits for the next hit.
     if (this._strikeAb) {
@@ -3820,7 +3915,7 @@ export class Game extends GameFields {
 
   _commitAttackAbility(ab, npc) {
     this._payAbility(ab);
-    this.abilityCd[ab.id] = ab.cd;
+    this._startSkillCooldown(ab);
     if (this.awakening) advanceAwakening(this, ab, npc);
     mechAbilityUsed(this);   // any skill interrupts a boss's cast
     this._abilityGains(ab);   // a basic skill builds adrenaline
@@ -7174,7 +7269,11 @@ export class Game extends GameFields {
           // (Once it drained adrenaline: now it sets your skills back, a tick per 10.)
           if (fx.adrenaline) {
             const back = Math.round(fx.adrenaline / 10);
-            for (const ab of this.currentAbilities()) if (ab.kind !== 'passive') this.abilityCd[ab.id] = (this.abilityCd[ab.id] || 0) + back;
+            for (const ab of this.currentAbilities()) {
+              if (ab.kind === 'passive') continue;
+              this.abilityCd[ab.id] = (this.abilityCd[ab.id] || 0) + back;
+              this.abilityDuration[ab.id] = (this.abilityDuration[ab.id] || 0) + back * TICK_MS;
+            }
             this.msg(`${npc.name} sets your skills back ${(back * TICK_MS / 1000).toFixed(1)}s!`, 'combat');
             this.bus.emit('ability');
           }
@@ -7286,6 +7385,7 @@ export class Game extends GameFields {
       this.bus.emit('hp'); this.bus.emit('potions');
       return;
     }
+    this._cancelCast();
     this.msg('Oh dear, you are dead!', 'combat');
     this.bus.emit('sfx', 'interact:defeat');
     clearProfession(this);
@@ -7406,6 +7506,7 @@ export class Game extends GameFields {
   }
 
   toggleAutoBattle(on = !this.autoBattle) {
+    if (on && this.arenaDuel) { this.msg('Auto Battle is off for Arena duels.', 'system'); return; }
     this.autoBattle = !!on;
     this._autoSkip.clear();
     this._autoPickRetry = null;
@@ -7434,7 +7535,7 @@ export class Game extends GameFields {
   _autoBattleTick() {
     this._autoPickRetry = null;
     const p = this.player;
-    if (!this.autoBattle || !p.alive || this._driving) return;
+    if (this.arenaDuel || !this.autoBattle || !p.alive || this._driving) return;
     const bossTrip = this._followingBossTrip();
     // 0. Out of ammunition: stop rather than walking at targets it can't hit.
     const mode = this.combatMode();
@@ -7535,7 +7636,7 @@ export class Game extends GameFields {
       if (this.combatMode() === 'magic' && p.spellAuto) { const best = this._autoSpellFor(tgt); if (best && best.id !== p.spell) { p.spell = best.id; this.bus.emit('spell'); } }
       // 2-3. Use defensive and offensive skills (see _autoSkills).
       this._autoSkills(tgt, { reposition: !dodging });
-      if (!bossTrip && !this._autoPickRetry) this._autoLineUp(tgt);
+      if (!this.casting && !bossTrip && !this._autoPickRetry) this._autoLineUp(tgt);
       return;
     }
     // 4. Find the next fight. A monster well below your level is only fought
@@ -8191,7 +8292,7 @@ export class Game extends GameFields {
    *  ready and its last buff has run out (buffs all run side by side); attacks
    *  and counters as before, while next-hit effects take turns. */
   _autoSkills(tgt, { reposition = false } = {}) {
-    if (!this.autoCfg.abilities || !tgt?.alive || !this.player.alive || this.playerStun > 0
+    if (this.casting || this.arenaDuel || !this.autoCfg.abilities || !tgt?.alive || !this.player.alive || this.playerStun > 0
       || this.queuedAbility || this._queuedAbilityArm) return;
     const p = this.player;
     const abilities = this.currentAbilities();
@@ -8212,6 +8313,8 @@ export class Game extends GameFields {
       .some((n) => n.alive && !n.ally && n.target === p && (n.windup > 0 || n.def.maxHit > 0));
     let strikeUsed = !!(this.armedAbility || this._strikeAb);
     const use = (ab, emergency = false) => {
+      // A later buff in the same rotation must not cancel a wind-up.
+      if (this.casting) return;
       if (ab.kind === 'guard' && this.braceTicks > 0) return;
       if (usesStrike(ab) && (strikeUsed || (!canStrike && !emergency))) return;
       this.activateAbility(ab.id);
@@ -8286,6 +8389,7 @@ export class Game extends GameFields {
   }
 
   _autoAbility(filter, biggestFirst = false) {
+    if (this.casting || this.arenaDuel) return false;
     const queued = this.queuedAbility || this._queuedAbilityArm;
     if (queued && !ABILITY_BY_ID[queued.id]?.alternate) return false;
     // A queued alternate can be waiting for a foe while Auto Battle rests.

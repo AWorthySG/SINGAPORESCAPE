@@ -1,5 +1,6 @@
 // The live board owns the animation clock. Draw the same heroes as HeroStage
 // directly into this canvas so a late update never starts a second timeline.
+import { liveAim } from '../arena/liveCombat.js';
 import { MAX_HP, moveKeysFor } from '../arena/rules.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { classAttackArt, skillFlourish } from '../data/classAttackArt.js';
@@ -21,6 +22,16 @@ const SX = .872, SY = .65;
 const X = x => 64 + SX * x;
 const Y = y => 88 + SY * y;
 const SCALE = 1.55, FEET = 34;
+
+// Invert the projection at chest height, where shots and the cursor meet.
+// Keep positions outside the lawn so a cornered fighter can still aim out.
+export function livePoint(canvas, clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((clientX - rect.left) * 1000 / (rect.width || 1) - X(0)) / SX,
+    y: ((clientY - rect.top) * 400 / (rect.height || 1) - Y(0)) / SY,
+  };
+}
 
 function stroke(ctx, colour, width) {
   ctx.strokeStyle = colour;
@@ -108,15 +119,25 @@ function paintCourt(ctx, layers) {
   ctx.restore();
 }
 
-// Draw in simulation coordinates before projecting onto the plane of the
-// lawn. Wind-ups show the locked aim, including any lead on a running foe.
-function telegraph(ctx, fighter, tint, now) {
-  const c = fighter.cast;
-  if (!c?.attack || now < c.start || now >= c.hit) return;
-  const t = (now - c.start) / (c.hit - c.start);
-  const angle = Math.atan2(c.ty - fighter.y, c.tx - fighter.x);
+// The client can aim the next move immediately. The server's committed
+// direction stays fixed throughout its wind-up, even while moving.
+function facing(f, input) {
+  if (!input) return f;
+  const d = Math.hypot(input.ax, input.ay);
+  return d >= .001 ? { ax: input.ax / d, ay: input.ay / d } : f;
+}
+
+function casting(c, now) {
+  return c && now >= c.start && now < c.hit;
+}
+
+// Preview the exact cone or shot corridor that the server would test.
+// A dashed boundary is aim only. A solid one is an attack in progress.
+function telegraph(ctx, fighter, c, aim, tint, charge = null) {
+  const preview = charge == null;
+  const angle = Math.atan2(aim.ay, aim.ax);
   ctx.save();
-  ctx.translate(X(0), Y(0) + FEET);
+  ctx.translate(X(0), Y(0));
   ctx.scale(SX, SY);
   ctx.beginPath(); ctx.rect(-12, -12, 1024, 424); ctx.clip();
   ctx.translate(fighter.x, fighter.y);
@@ -131,24 +152,64 @@ function telegraph(ctx, fighter, tint, now) {
     ctx.arc(0, 0, c.reach, -c.arc / 2, c.arc / 2);
   }
   ctx.closePath();
-  ctx.globalAlpha = .18 + .24 * t;
+  ctx.globalAlpha = preview ? .09 : .18 + .24 * charge;
   ctx.fillStyle = tint === HOME ? '#079a87' : '#ca364a';
   ctx.fill();
-  ctx.globalAlpha = .78;
-  stroke(ctx, INK, 8);
-  stroke(ctx, tint, 4);
+  ctx.globalAlpha = preview ? .55 : .85;
+  if (preview) ctx.setLineDash([13, 12]);
+  stroke(ctx, INK, preview ? 6 : 8);
+  stroke(ctx, tint, preview ? 3 : 4);
+  ctx.setLineDash([]);
+  ctx.globalAlpha = .94;
   ctx.beginPath();
   ctx.moveTo(0, 0); ctx.lineTo(c.reach, 0);
-  ctx.setLineDash([11, 11]);
-  stroke(ctx, INK, 3);
-  ctx.setLineDash([]);
-  ctx.beginPath();
-  if (c.projectile) {
-    ctx.moveTo(c.reach * t, -c.radius); ctx.lineTo(c.reach * t, c.radius);
-  } else {
-    ctx.arc(0, 0, c.reach * t, -c.arc / 2, c.arc / 2);
+  stroke(ctx, INK, 8);
+  stroke(ctx, preview ? HOME : CREAM, 4);
+  if (!preview) {
+    ctx.beginPath();
+    if (c.projectile) {
+      ctx.moveTo(c.reach * charge, -c.radius); ctx.lineTo(c.reach * charge, c.radius);
+    } else {
+      ctx.arc(0, 0, c.reach * charge, -c.arc / 2, c.arc / 2);
+    }
+    stroke(ctx, INK, 8);
+    stroke(ctx, GOLD, 5);
   }
-  stroke(ctx, CREAM, 5);
+  ctx.restore();
+}
+
+// Keep the sight on the manual heading even when the full range falls
+// outside the field. Leave enough room to clear a vehicle at the edge.
+function sight(ctx, fighter, aim, reach) {
+  const { ax, ay } = aim;
+  const dx = SX * ax, dy = SY * ay;
+  const length = Math.hypot(dx, dy);
+  if (!length) return;
+  const maxX = ax ? ((ax > 0 ? 1000 : 0) - fighter.x) / ax : Infinity;
+  const maxY = ay ? ((ay > 0 ? 400 : 0) - fighter.y) / ay : Infinity;
+  const distance = Math.max(49 / length, Math.min(reach, maxX, maxY));
+  ctx.save();
+  ctx.translate(X(fighter.x) + distance * dx, Y(fighter.y) + distance * dy);
+  ctx.rotate(Math.atan2(dy, dx));
+  oval(ctx, 0, 0, 11, 11, '#15343388', INK, 7);
+  oval(ctx, 0, 0, 11, 11, null, HOME, 3.5);
+  ctx.beginPath();
+  ctx.moveTo(-2, -5); ctx.lineTo(4, 0); ctx.lineTo(-2, 5);
+  stroke(ctx, CREAM, 3.5);
+  ctx.restore();
+}
+
+function selfAim(ctx, f, tint, charge = null) {
+  ctx.save();
+  ctx.translate(X(f.x), Y(f.y));
+  if (charge == null) ctx.setLineDash([11, 9]);
+  oval(ctx, 0, 0, 63, 53, null, '#14202b99', 7);
+  oval(ctx, 0, 0, 63, 53, null, tint, 3);
+  if (charge != null) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 63, 53, 0, -Math.PI / 2, TAU * charge - Math.PI / 2);
+    stroke(ctx, GOLD, 5);
+  }
   ctx.restore();
 }
 
@@ -173,16 +234,17 @@ function beginCast(actor, c) {
   });
 }
 
-function pose(actor, f, foe, now) {
+function pose(actor, f, aim, now) {
   const c = f.cast?.end > now ? f.cast : null;
-  const dx = X(c?.tx ?? foe.x) - X(f.x), dy = Y(c?.ty ?? foe.y) - Y(f.y);
+  const { ax, ay } = c?.attack ? c : aim;
+  const dx = SX * ax, dy = SY * ay;
   const move = Math.hypot(f.vx, f.vy);
   actor.gait.run = move > 170;
   actor.gait.phase += Math.hypot(f.x - actor.x, f.y - actor.y) / 31;
   actor.gait.move = Math.min(1, move / 150);
   actor.x = f.x; actor.y = f.y;
-  const direction = !c && actor.rideSize && Math.abs(f.vx) > 8 ? f.vx : dx;
-  if (Math.abs(direction) > 2) actor.fx = Math.sign(direction);
+  if (Math.abs(ax) > .015) actor.fx = Math.sign(ax);
+  actor.heading = Math.atan2(dy, dx);
   if (c) {
     if (actor.playback?.start !== c.start) beginCast(actor, c);
     // Map the first strike of each unique clip to the server release, with
@@ -193,7 +255,7 @@ function pose(actor, f, foe, now) {
     actor.attackAt = now - u * duration;
     actor.swingWant = null;
     actor.elevation = dy / (Math.hypot(dx, dy) || 1);
-    if (actor.rideSize) actor.rideAim = { dx: dx / SCALE, dy: dy / SCALE };
+    if (actor.rideSize) actor.rideAim = { dx: dx * c.reach / SCALE, dy: dy * c.reach / SCALE };
   } else {
     actor.attackAt = actor.swingWant = actor.playback = null;
   }
@@ -222,6 +284,15 @@ function paintFighter(ctx, actor, f, now, calm) {
   if (!actor.mine) ctx.setLineDash([13, 6]);
   stroke(ctx, actor.tint, 5);
   ctx.setLineDash([]);
+  // The ring shows the physical facing even when the player is already
+  // aiming the next swing in another direction.
+  ctx.save();
+  ctx.translate(width * Math.cos(actor.heading), FEET + 12 * Math.sin(actor.heading));
+  ctx.rotate(actor.heading);
+  ctx.beginPath();
+  ctx.moveTo(15, 0); ctx.lineTo(-1, -9); ctx.lineTo(-1, 9); ctx.closePath();
+  ctx.fillStyle = actor.tint; ctx.fill(); stroke(ctx, INK, 3);
+  ctx.restore();
   ctx.save();
   if (dodging || !f.hp) ctx.globalAlpha *= .64;
   ctx.translate(0, FEET); ctx.scale(SCALE, SCALE);
@@ -265,9 +336,18 @@ function paintFighter(ctx, actor, f, now, calm) {
 // A solid ring and down arrow always mark the local player. Opponents
 // have segmented rings, also distinguishable without relying on colour.
 function marker(ctx, actor, f, now, offset) {
-  const x = X(f.x), y = Y(f.y) - 68 + offset;
+  const x = X(f.x), y = Math.max(18, Y(f.y) - 68 + offset);
   ctx.save();
   ctx.translate(x, y);
+  if (casting(f.cast, now)) {
+    const progress = (now - f.cast.start) / (f.cast.hit - f.cast.start);
+    ctx.beginPath();
+    ctx.moveTo(-31, -11); ctx.lineTo(31, -11);
+    stroke(ctx, INK, 11);
+    ctx.beginPath();
+    ctx.moveTo(-31, -11); ctx.lineTo(-31 + 62 * progress, -11);
+    stroke(ctx, GOLD, 6);
+  }
   ctx.beginPath();
   ctx.moveTo(-31, 0); ctx.lineTo(31, 0);
   stroke(ctx, INK, 14);
@@ -311,8 +391,9 @@ function projectile(ctx, actor, p, now, calm, detail) {
   const ex = X(p.ox + p.vx * duration / 1000) / 1.9;
   const ey = Y(p.oy + p.vy * duration / 1000) / 1.9;
   const tip = volley.rodTip?.x != null ? volley.rodTip : release.hand;
-  const sx = tip?.x != null ? (tip.x - m.e) / m.a : X(p.ox) / 1.9 + actor.fx * 12;
-  const sy = tip?.y != null ? (tip.y - m.f) / m.d : Y(p.oy) / 1.9;
+  const heading = Math.atan2(p.vy * SY, p.vx * SX);
+  const sx = tip?.x != null ? (tip.x - m.e) / m.a : X(p.ox) / 1.9 + 12 * Math.cos(heading);
+  const sy = tip?.y != null ? (tip.y - m.f) / m.d : Y(p.oy) / 1.9 + 12 * Math.sin(heading);
   const shot = arenaShot(weapon, volley.kind, sx, sy, ex, ey, p.vx, p.vy, skill.id, thrown, release);
   if (!p.tail) { shot.ex = ex; shot.ey = ey; }
   const dx = shot.ex - sx, dy = shot.ey - sy;
@@ -379,10 +460,11 @@ function number(ctx, event, age, calm, compact, row) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const half = ctx.measureText(text).width / 2 + 6;
   const x = clamp(X(event.x), half, 1000 - half);
-  const y = Y(event.y) - 100 - row * (compact ? 38 : 31);
+  const anchor = Y(clamp(event.y, 0, 400));
+  const y = anchor - 100 - row * (compact ? 38 : 31);
   ctx.globalAlpha = clamp((780 - age) / 270, 0, 1);
   ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.fillStyle = colour;
-  const top = y < 24 ? Y(event.y) + 72 + row * 36 : Math.max(24, y - (calm ? 0 : age / 21));
+  const top = y < 24 ? Math.min(376, anchor + 72 + row * 36) : Math.max(24, y - (calm ? 0 : age / 21));
   ctx.strokeText(text, x, top); ctx.fillText(text, x, top);
   ctx.restore();
 }
@@ -398,7 +480,7 @@ export function mountLiveStage(canvas, seat) {
     return img;
   });
   let painted = -1, closed = false, actors;
-  function update(state, now) {
+  function update(state, now, input) {
     if (closed || !ctx) return;
     const w = canvas.clientWidth;
     if (!w) return;
@@ -424,16 +506,38 @@ export function mountLiveStage(canvas, seat) {
     ctx.drawImage(backdrop, 0, 0);
     ctx.scale(width / 1000, height / 400);
     ctx.lineCap = ctx.lineJoin = 'round';
+    const me = fighters[seat], aim = facing(me, input);
+    const preview = state.winner == null ? liveAim(state, seat, input?.key || 'Z') : null;
+    const locked = casting(me.cast, now) && me.cast.attack;
+    // Preserve the committed lane in front of the preview. Only one
+    // outline is needed if the player's next aim still matches that lane.
+    if (preview?.attack && (!locked || preview.reach !== me.cast.reach ||
+      Math.abs(aim.ax - me.cast.ax) + Math.abs(aim.ay - me.cast.ay) > .01)) {
+      telegraph(ctx, me, preview, aim, HOME);
+    } else if (preview && !preview.attack && !casting(me.cast, now)) selfAim(ctx, me, HOME);
     for (const [i, actor] of actors.entries()) {
-      pose(actor, fighters[i], fighters[1 - i], now);
-      telegraph(ctx, fighters[i], actor.tint, now);
+      const f = fighters[i], c = f.cast;
+      pose(actor, f, actor.mine ? aim : facing(f), now);
+      if (casting(c, now)) {
+        const progress = (now - c.start) / (c.hit - c.start);
+        if (c.attack) telegraph(ctx, f, c, c, actor.tint, progress);
+        else selfAim(ctx, f, actor.tint, progress);
+      }
     }
     const front = fighters[0].y > fighters[1].y ? 0 : 1;
-    for (const i of [1 - front, front]) paintFighter(ctx, actors[i], fighters[i], now, calm);
+    for (const i of [1 - front, front]) {
+      const f = fighters[i], c = f.cast;
+      paintFighter(ctx, actors[i], f, now, calm);
+      if (c && !c.attack && c.key !== 'G' && now >= c.hit && now < c.hit + 310) {
+        impact(ctx, actors[i], { type: 'support', key: c.key, x: f.x, y: f.y }, now - c.hit, calm, detail);
+      }
+    }
+    if (preview?.attack) sight(ctx, me, aim, preview.reach);
     for (const p of projectiles) projectile(ctx, actors[p.seat], p, now, calm, detail);
     // Stack markers when the two fighters close to grappling distance.
     const gap = Math.abs(Y(fighters[0].y) - Y(fighters[1].y));
-    const offset = Math.abs(X(fighters[0].x) - X(fighters[1].x)) < 80 ? Math.max(0, 26 - gap) : 0;
+    const spacing = casting(fighters[front].cast, now) ? 38 : 26;
+    const offset = Math.abs(X(fighters[0].x) - X(fighters[1].x)) < 80 ? Math.max(0, spacing - gap) : 0;
     for (const [i, actor] of actors.entries()) marker(ctx, actor, fighters[i], now, (i === front ? .65 : -.35) * offset);
     const rows = [0, 0];
     for (let i = events.length - 1; i >= 0; --i) {
@@ -447,9 +551,7 @@ export function mountLiveStage(canvas, seat) {
         const shot = actor.shot;
         const second = shot?.at === event.at && shot.volley.releases[1 - shot.first];
         if (second && now - second.at < 135) shortFlight(ctx, actor, event, now, calm, detail, second);
-      } else if (event.type === 'cast') {
-        if (age < 310 && !fighters[event.seat].cast?.attack && event.key !== 'G') impact(ctx, actor, event, age, calm, detail);
-      } else {
+      } else if (event.type !== 'cast') {
         if (event.type === 'hit' && age < 310) impact(ctx, actor, event, age, calm, detail);
         const target = event.type === 'heal' || event.type === 'recoil' ? event.seat : 1 - event.seat;
         number(ctx, event, age, calm, w < 550, rows[target]++);

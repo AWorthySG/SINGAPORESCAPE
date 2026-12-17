@@ -7,6 +7,7 @@ import { startLifeSkill } from '../game/quickbar.js';
 import { itemIconSVG, skillIconSVG, abilityIconHTML } from '../render/icons.js';
 import { awakeningCue } from '../game/awakenings.js';
 import { gearSlotLabel, openGearSlot } from './gearcompareui.js';
+import { hasteLabel, skillPointLabel, timingSummary, timingDetails } from './skillTimingText.js';
 
 function node(tag, cls, text) {
   const el = document.createElement(tag);
@@ -69,6 +70,9 @@ function abilityWheel(ui) {
     page = Math.min(page, pages - 1);
     const wheel = node('div', 'pd-wheel');
     const target = node('div', 'pd-target');
+    const points = node('p', 'pd-points');
+    const guide = node('details', 'pd-timing');
+    guide.append(node('summary', '', 'Costs and timings'));
     const hint = node('p', 'pd-hint', moving ? 'Choose an ability to put first on the wheel.' : 'Tap to use. Hold Combat in the dock to reopen.');
     const controls = node('div', 'pd-controls');
     const redraw = () => ui.modal.render(body);
@@ -83,20 +87,24 @@ function abilityWheel(ui) {
       if (!wheel.isConnected) return;
       const name = current()?.def?.name || 'Auto target';
       if (target.textContent !== name) target.textContent = name;
+      const info = `SP ${skillPointLabel(g)} · Skill Haste ${hasteLabel(g)}${g.casting ? ' · Casting ' + g.casting.name : ''}`;
+      if (points.textContent !== info) points.textContent = info;
       const combo = awakeningCue(g);
-      for (const { ab, b, status } of skills) {
+      for (const { ab, b, status, sp } of skills) {
         const locked = !g.abilityUnlocked(ab);
         const ticks = g.abilityCd[ab.id] || 0;
-        const time = Math.max(1, Math.ceil((ticks * TICK_MS - (g.tickAcc || 0)) / 1000));
+        const time = Math.ceil(ticks * TICK_MS / 100) / 10;
         const label = moving ? 'Put first' : locked ? 'Lv ' + ab.unlock :
+          g.casting?.id === ab.id ? 'Casting' :
           g.queuedAbility?.id === ab.id ? 'Queued' : g.armedAbility === ab.id ? 'Armed' :
           ticks ? (g.abilityQueueCandidate(ab) ? 'Queue' : time + 's') :
           g.abilityActive(ab.id) ? 'Active' : g.canAffordAbility(ab) ? 'Ready' :
-          g.lifeCostBlocked(ab) ? 'Low HP' : 'Low coins';
+          g.skillPoints < sp ? 'Low SP' : g.lifeCostBlocked(ab) ? 'Low HP' : 'Low coins';
         const next = label === 'Ready' && combo?.key === ab.key;
-        const caption = next ? 'Combo' : label;
+        const caption = !moving && !locked && label === 'Ready' && !next ? sp + ' SP' : next ? 'Combo' : label;
         if (caption === status.textContent) continue;
         b.classList.toggle('aw-next', next);
+        b.setAttribute('aria-label', ab.name + ' · ' + g.abilityCostText(ab) + ' · ' + label);
         status.textContent = caption;
         b.disabled = !moving && locked;
         b.classList.toggle('pd-ready', label === 'Ready');
@@ -112,6 +120,11 @@ function abilityWheel(ui) {
     const slice = ids.slice(page * 6, page * 6 + 6);
     slice.forEach((id, i) => {
       const ab = byId.get(id);
+      const timing = g.abilityTiming(ab);
+      const row = node('p');
+      row.append(node('b', '', ab.name + ' · ' + g.abilityCostText(ab)), node('span', '', timingSummary(timing)));
+      for (const line of timingDetails(timing)) row.append(node('span', '', line));
+      guide.append(row);
       const b = button(ab.name, () => {
         if (!g.currentAbilities().some(x => x.id === id)) return redraw();
         if (moving) {
@@ -131,7 +144,7 @@ function abilityWheel(ui) {
       b.classList.add('pd-ability');
       const status = node('small');
       b.append(status);
-      skills.push({ ab, b, status });
+      skills.push({ ab, b, status, sp: timing.sp });
       wheel.append(b);
     });
     if (pages > 1) controls.append(button('Next · ' + (page + 1) + '/' + pages, () => {
@@ -139,7 +152,7 @@ function abilityWheel(ui) {
       redraw();
     }));
     controls.append(button(moving ? 'Cancel' : 'Put first', () => { moving = !moving; redraw(); }));
-    body.replaceChildren(target, wheel, controls, hint);
+    body.replaceChildren(target, points, wheel, controls, hint, guide);
     ui.modal.phoneWheel = update;
     update();
   });

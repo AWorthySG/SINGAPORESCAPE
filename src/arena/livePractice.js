@@ -1,11 +1,10 @@
 // Offline sparring uses the same controls as a player. Keep reactions and
 // held directions outside the match, one per fighter, until that match ends.
 import { MAX_CHARGE, MAX_HP, PROFILES, moveKeysFor } from './rules.js';
-import { liveRange, reachFor } from './liveCombat.js';
+import { canLiveCast, liveRange, liveTiming, reachFor } from './liveCombat.js';
+import { idleInput as idle } from './liveInput.js';
 
 const controls = new WeakMap();
-const idle = () => ({ x: 0, y: 0, attack: false, key: null });
-const ready = (me, key, now) => !(me.cd[key] > now);
 
 function direction(x, y) {
   const d = Math.hypot(x, y) || 1;
@@ -34,10 +33,7 @@ function steer(me, toward, forward, side) {
 }
 
 function movement(me, foe, distance, reach, side) {
-  // Lead a moving opponent slightly during pursuit. Melee fighters run
-  // straight at a fleeing target. Longer weapons try to keep a gap.
-  const lead = distance > reach ? 0.2 : 0;
-  const toward = direction(foe.x - me.x + lead * (foe.vx || 0), foe.y - me.y + lead * (foe.vy || 0));
+  const toward = direction(foe.x - me.x, foe.y - me.y);
   const far = reach > 295;
   if (distance > reach * 0.81) return toward;
   if (far && distance < reach * 0.57) return steer(me, toward, -1, side * 0.42);
@@ -49,12 +45,13 @@ function movement(me, foe, distance, reach, side) {
   return { x: 0, y: 0 };
 }
 
-// Only react to visible wind-ups and incoming shots, never queued inputs.
+// Only react to visible wind-ups and incoming shots.
 // For a shot, estimate the closest approach over the next quarter second.
 function incoming(state, seat, me, foe, distance, now) {
   const cast = foe.cast;
   if (cast?.attack && !cast.projectile && now >= cast.start + 130 && now <= cast.hit
-    && cast.hit - now < 300 && distance <= cast.reach + 24) return cast;
+    && cast.hit - now < 300 && distance <= cast.reach + 24
+    && (me.x - foe.x) * cast.ax + (me.y - foe.y) * cast.ay >= distance * Math.cos(cast.arc / 2)) return cast;
   for (const p of state.projectiles) {
     if (p.seat === seat || now < p.start + 125 || now >= p.end) continue;
     const x = p.x - me.x, y = p.y - me.y;
@@ -81,20 +78,22 @@ function chooseSkill(me, foe, distance, now, motion, threat, secondsLeft) {
   };
   let best = null, high = 0;
   for (const key of moveKeysFor(me.cls)) {
-    if (key === 'G' || !ready(me, key, now)) continue;
+    if (key === 'G' || !canLiveCast(me, key, now)) continue;
     const play = kit[key].play;
     const ctx = { ...context, move: key };
     const action = typeof play === 'function' ? play(ctx) : play;
     const effect = kit.B.passive ? kit.B.passive(ctx, action) : action;
     const { hit = 0, recoil = 0, heal = 0, gain = 0, block = 0, pierce = 0 } = effect;
     const inReach = distance <= reachFor(me.cls, key);
-    if ((!inReach && hit && !block && !heal) || recoil >= me.hp) continue;
-    const defended = foe.guardUntil > now + 220 || foe.blockUntil > now + 220;
+    if ((!inReach && hit && (key === 'Z' || (!block && !heal))) || recoil >= me.hp) continue;
+    const timing = liveTiming(me.cls, key);
+    const defended = foe.guardUntil > now + timing.windup || foe.blockUntil > now + timing.windup;
     const damage = inReach ? Math.max(0, hit - (defended ? Math.max(0, foe.block - pierce) : 0)) : 0;
     const setup = Math.min(gain, MAX_CHARGE - me.charge) * 1.7 + (effect.mark && effect.mark !== me.mark ? 2 : 0);
     const status = damage && !defended ? (effect.burn || 0) + (effect.expose || 0) * 0.7 + (effect.root ? 3 : 0) : 0;
     const score = damage + status + setup - recoil + Math.min(heal, MAX_HP - me.hp)
-      + block * (threat ? 1 : 0.12) + (damage >= foe.hp ? 25 : 0) + Math.random() * 2;
+      + block * (threat ? 1 : 0.12) + (damage >= foe.hp ? 25 : 0)
+      - timing.cost * (me.sp < 45 ? 0.15 : 0.05) + Math.random() * 2;
     if (score > high && (damage || threat || (heal && me.hp < MAX_HP) || setup >= 4)) {
       best = key;
       high = score;
@@ -130,7 +129,7 @@ export function practiceInput(state, seat, now) {
   }
   const threat = incoming(state, seat, me, foe, distance, now);
   let key = null;
-  if (threat && threat !== pad.seen && ready(me, 'G', now) && me.guardUntil <= now) {
+  if (threat && threat !== pad.seen && canLiveCast(me, 'G', now) && me.guardUntil <= now) {
     pad.seen = threat;
     const heavy = threat.key === 'B' || threat.key === 'X';
     if ((heavy || !me.cast) && Math.random() < (heavy ? 0.72 : 0.28)) {
@@ -142,7 +141,9 @@ export function practiceInput(state, seat, now) {
   if (!key && !me.cast && me.guardUntil <= now && foe.dodgeUntil <= now) {
     key = chooseSkill(me, foe, distance, now, motion, threat, Math.ceil((state.end - now) / 1000));
   }
-  // Hold movement and basic attack between decisions. Tap other skills once.
-  pad.held = { ...motion, attack: key === 'Z', key: null };
-  return { ...pad.held, key: key === 'Z' ? null : key };
+  // Aim only the practice opponent's stick at the position it can see
+  // now. Both sticks persist between decisions, the button never does.
+  const aim = direction(foe.x - me.x, foe.y - me.y);
+  pad.held = { ...motion, ax: aim.x, ay: aim.y, key: null };
+  return { ...pad.held, key };
 }

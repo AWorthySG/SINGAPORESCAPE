@@ -117,6 +117,8 @@ import { paintMinimapTerrain, sameMinimapTerrain, minimapNpcKind, minimapFoeClus
 import { walkingRoute, drawTravelDestination, drawWalkingRoute } from '../render/maproute.js';
 import { exportSaveCode, importSaveCode } from '../game/save.js';
 import { currentSpell, statSheet } from '../game/statsheet.js';
+import { abilityTiming, MAX_SP, SP_REGEN } from '../game/skillTiming.js';
+import { hasteLabel, skillPointLabel, timingSummary, timingDetails } from './skillTimingText.js';
 import { refreshStatsPanel } from './statspanel.js';
 import { gearWorthNotes, gearSwapWorth, fmtWorth, worthTable } from '../game/statworth.js';
 import { openCodex, monsterAtScreen, openCompendium } from './codexui.js';
@@ -771,7 +773,7 @@ export class UI {
       if (!Number.isInteger(amountSlot)) this._soon('combatStock', () => this._updateCombatAvailability());
     });
     this.bus.on('hp', () => { if (this.game.jobClass === 'merchant') this._soon('combatStock', () => this._updateCombatAvailability()); });
-    onRedraw(this, 'tick', () => { if (this._combatDrawn && !this._panelHidden(this._styleRow)) this._updateCombatTempo(); });
+    onRedraw(this, 'tick', () => { if (this._combatDrawn) this._updateCombatTempo(); });
     // Ability and potion effects can expire with no bag or gear event.
     secondaryTick(() => {
       const bar = this._eqBestBar;
@@ -822,6 +824,15 @@ export class UI {
 
   // ---------------- Active-combat ability bar ----------------
   _buildAbilityBar() {
+    const sp = document.getElementById('skill-points');
+    if (sp) {
+      sp.setAttribute('aria-valuemax', MAX_SP);
+      sp.title = `Skill points recover at ${SP_REGEN} SP per second.`;
+      sp.querySelector('small').textContent = ` / ${MAX_SP}`;
+      this._sp = { bar: sp, fill: sp.querySelector('i'), value: sp.querySelector('span'), pace: sp.querySelector('.sp-pace') };
+    }
+    const cast = document.getElementById('cast-progress');
+    if (cast) this._cast = { bar: cast, name: cast.querySelector('b'), time: cast.querySelector('span'), track: cast.querySelector('div'), fill: cast.querySelector('i') };
     this.el.adrenalineFill = document.getElementById('adrenaline-fill');
     this.el.adrenalineVal = document.getElementById('adrenaline-val');
     const wrap = document.getElementById('ability-buttons');
@@ -861,7 +872,7 @@ export class UI {
       btn.innerHTML =
         `<span class="ab-key">${ab.key}</span>` +
         `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span>` +
-        `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : '·'}</span>` +   // (no adrenaline: only a Merchant's coins show)
+        `<span class="ab-cost">${this.game.abilityCoinCost(ab) ? inlineIcon(itemIconSVG('coins', 12)) : ''}<b>${this.game.abilityTiming(ab).sp} SP</b></span>` +
         (ab.professionSpend && (ab.key === 'X' || ab.alternate) ? '<span class="ab-profession" aria-hidden="true"></span>' : '') +
         `<span class="ab-meter" aria-hidden="true"></span><span class="ab-cd" aria-hidden="true"></span><span class="ab-state" aria-hidden="true" hidden></span>` +
         `<span class="ab-queue-progress" aria-hidden="true" hidden></span>`;
@@ -1069,10 +1080,43 @@ export class UI {
     this.openModal('Auto Battle', render);
   }
 
+  _renderCastProgress() {
+    const parts = this._cast;
+    if (!parts) return;
+    const g = this.game, cast = g.casting;
+    if (!cast || g.backgroundProgress) {
+      setHidden(parts.bar, true);
+      return;
+    }
+    const left = Math.max(0, cast.remaining ?? cast.end - g.playMs);
+    const done = Math.max(0, 1 - left / Math.max(1, cast.end - cast.start));
+    setHidden(parts.bar, false);
+    setText(parts.name, cast.name);
+    setText(parts.time, abilityTimeLabel(left));
+    setStyle(parts.fill, 'transform', `scaleX(${done.toFixed(3)})`);
+    setAttr(parts.track, 'aria-valuenow', String(Math.floor(done * 100)));
+    if (!this._castFrame && typeof requestAnimationFrame === 'function') {
+      this._castFrame = requestGameFrame(() => {
+        this._castFrame = null;
+        this._renderCastProgress();
+      });
+    }
+  }
+
   renderAbilities() {
     this.modal?.phoneWheel?.();
     this.modal?.refreshAwakening?.();
     const g = this.game;
+    if (this._sp) {
+      const points = Math.floor(g.skillPoints);
+      setText(this._sp.value, String(points));
+      setStyle(this._sp.fill, 'transform', `scaleX(${(g.skillPoints / MAX_SP).toFixed(3)})`);
+      setAttr(this._sp.bar, 'aria-valuenow', String(points));
+      setText(this._combatPoints, skillPointLabel(g));
+      setText(this._combatGuidePoints, skillPointLabel(g));
+    }
+    this.modal?.refreshSkillPoints?.();
+    if (g.casting || this._cast && !this._cast.bar.hidden) this._renderCastProgress();
     setStyle(this.el.adrenalineFill, 'width', `${Math.round(g.adrenaline)}%`);
     setText(this.el.adrenalineVal, `${Math.round(g.adrenaline)}%`);
     if (!this._abilityBtns) return;
@@ -1090,15 +1134,19 @@ export class UI {
       const queued = g.queuedAbility?.id === ab.id ? g.queuedAbility : null;
       const armed = !queued && g.armedAbility === ab.id;
       const active = !queued && !armed && g.abilityActive(ab.id);
-      const remaining = unlocked ? abilityTimeLeft(g, cd) : 0;
+      const casting = g.casting?.id === ab.id;
+      const remaining = unlocked ? abilityTimeLeft(cd) : 0;
       if (remaining) cooling = true;
       const queueable = !!(remaining && !queued && !armed && g.abilityQueueCandidate(ab));
-      const state = queued ? 'Queued' : armed ? 'Armed' : queueable ? 'Queue' : active ? 'Active' : '';
+      const state = casting ? 'Casting' : queued ? 'Queued' : armed ? 'Armed' : queueable ? 'Queue' : active ? 'Active' : '';
       const time = abilityTimeLabel(remaining);
       const parts = btn._abilityParts ||= {
         state: btn.querySelector('.ab-state'), progress: btn.querySelector('.ab-queue-progress'),
         profession: btn.querySelector('.ab-profession'), cooldown: btn.querySelector('.ab-cd'), meter: btn.querySelector('.ab-meter'),
+        sp: g.abilityTiming(ab).sp,
       };
+      const low = parts.sp > g.skillPoints;
+      if (parts.low !== low) { parts.low = low; btn.classList.toggle('low-sp', low); }
       const key = shortcutLabel(g.shortcutBindings, ab.key);
       const next = combo?.key === ab.key && ready;
       if (parts.ready !== ready || parts.unlocked !== unlocked || parts.label !== state || parts.key !== key || parts.active !== active || parts.combo !== next) {
@@ -1106,6 +1154,7 @@ export class UI {
         btn.classList.toggle('aw-next', next);
         parts.ready = ready; parts.unlocked = unlocked; parts.label = state; parts.key = key; parts.active = active;
         btn.classList.toggle('locked', !unlocked);
+        btn.classList.toggle('casting', casting);
         btn.classList.toggle('armed', armed);
         btn.classList.toggle('queued', !!queued);
         btn.classList.toggle('queueable', queueable);
@@ -1113,7 +1162,7 @@ export class UI {
         btn.classList.toggle('ready', ready && !state);
         btn.classList.toggle('disabled', unlocked && !ready && !state);
         const cue = queued ? 'queued, press again to cancel' : queueable ? 'press to queue' : state.toLowerCase();
-        const name = `${ab.name}${key ? ` (${key})` : ''}${cue ? `, ${cue}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
+        const name = `${ab.name}${key ? ` (${key})` : ''}, ${g.abilityCostText(ab)}${cue ? `, ${cue}` : ''}${unlocked ? '' : `, unlocks at combat level ${ab.unlock}`}`;
         setAttr(btn, 'aria-label', next ? `${name}, next combo skill` : name);
         setText(parts.state, state);
         setHidden(parts.state, !state);
@@ -1125,11 +1174,18 @@ export class UI {
         setHidden(progress, !queued);
       }
       if (parts.profession) setText(parts.profession, `${professionPoints(g)}/${PROFESSION_MAX}`);
+      if (this._tipOwner === btn && this.el.tooltip && !this.el.tooltip.classList.contains('hidden')) {
+        const tip = this._skillTipHTML(ab);
+        if (this._lastSkillTip !== tip) {
+          this._lastSkillTip = tip;
+          this.el.tooltip.innerHTML = tip;
+        }
+      }
       // Written only when the countdown shown changes (every tenth of a
       // second), not on every redraw: each write restyles the button.
       if (parts.time !== time || parts.cooldownUnlocked !== unlocked) {
         parts.time = time; parts.cooldownUnlocked = unlocked;
-        const fraction = remaining / (Math.max(1, ab.cd || 1) * TICK_MS);
+        const fraction = remaining ? remaining / Math.max(1, g.abilityDuration?.[ab.id] || g.abilityTiming(ab).cdMs) : 0;
         setStyle(parts.meter, 'transform', `scaleY(${Math.min(1, fraction)})`);
         setText(parts.cooldown, unlocked ? time : `Lv ${ab.unlock}`);
         setAttr(btn, 'aria-description', time ? `Cooldown remaining ${time}` : '');
@@ -1139,7 +1195,7 @@ export class UI {
     }
     // Refresh the fractional countdown between world ticks only while needed.
     // The game scheduler suspends this with the rest of the HUD.
-    if (cooling && !this._cooldownTimer && typeof requestAnimationFrame === 'function') {
+    if ((cooling || g.casting) && !this._cooldownTimer && typeof requestAnimationFrame === 'function') {
       const at = g.playMs;
       this._cooldownTimer = setGameTimeout(() => {
         this._cooldownTimer = null;
@@ -3025,7 +3081,7 @@ export class UI {
       (b.crit ? `<div class="row"><span>Crit chance</span><span>+${b.crit}%</span></div>` : '') +
       (b.hp ? `<div class="row"><span>Bonus HP</span><span>+${b.hp}</span></div>` : '') +
       // The extra offensive stats, from armour families and gear.
-      [['atkPct', 'Physical damage bonus'], ['magPct', 'Magic bonus'], ['pierce', 'Armour pierce'], ['critDmg', 'Crit damage'], ['haste', 'Attack speed'], ['lifesteal', 'Lifesteal'], ['bossDmg', 'Boss damage'], ['mobDmg', 'Monster damage']]
+      [['atkPct', 'Physical damage bonus'], ['magPct', 'Magic bonus'], ['pierce', 'Armour pierce'], ['critDmg', 'Crit damage'], ['haste', 'Gear attack speed (ASPD)'], ['lifesteal', 'Lifesteal'], ['bossDmg', 'Boss damage'], ['mobDmg', 'Monster damage']]
         .map(([k, l]) => (b[k] ? `<div class="row off-stat"><span>${l}</span><span>+${b[k]}%</span></div>` : '')).join('') +
       // What your fighting levels add on top of your gear (see levelBonuses).
       (() => { const lb = levelBonuses({ attack: this.game.skills.attack, ranged: this.game.skills.ranged, magic: this.game.skills.magic, agility: this.game.skills.agility });
@@ -3033,6 +3089,7 @@ export class UI {
         return `<div class="row lvl-bonus"><span>From your levels</span><span>+${lb.attack} Atk/Str · +${lb.ranged} Rng · +${lb.magic} Mag (+${lb.magicStr} dmg) · +${lb.dance} Dance</span></div>`
           + `<div class="row lvl-bonus"><span>Level damage</span><span>+${levelFlatDmg(sk.attack)} melee · +${levelFlatDmg(sk.ranged)} ranged · +${levelFlatDmg(sk.magic)} magic max hit</span></div>`; })() +
       `<div class="row"><span>Time between attacks</span><span>${Number(speed.toFixed(3))}s</span></div>` +
+      `<div class="row"><span>Skill Haste</span><span>${hasteLabel(this.game)}</span></div>` +
       specLine +
       (sets.length ? `<div class="row set-bonus"><span>Set bonus</span><span>${sets.join(', ')}</span></div>` : '') + '</details>';
     // Mastery XP changes on a kill. Most of the time, only the inside of an
@@ -4808,7 +4865,7 @@ export class UI {
   openLifePerks() {
     const g = this.game;
     const render = (body) => {
-      body.innerHTML = `<div class="modal-hint">The perks below stack with your gear and appear in your Equipment totals. They grow fastest up to level ${LIFE_PERK_FULL_LEVEL} and keep growing to level ${formatNumber(LIFE_PERK_TOP_LEVEL)}.<br>Agility gives you a separate <b>+${g.agilityAttackSpeed().toFixed(1)}% attack and casting speed</b>.</div>`;
+      body.innerHTML = `<div class="modal-hint">The perks below stack with your gear and appear in your Equipment totals. They grow fastest up to level ${LIFE_PERK_FULL_LEVEL} and keep growing to level ${formatNumber(LIFE_PERK_TOP_LEVEL)}.<br>Agility gives you a separate <b>+${g.agilityAttackSpeed().toFixed(1)}% attack speed</b> for basic attacks and spells.</div>`;
       const list = document.createElement('div'); list.className = 'perk-list';
       for (const s of LIFE_PERK_SKILLS) {
         const lvl = g.skills.level(s), next = lifePerkNext(s, lvl);
@@ -4866,6 +4923,11 @@ export class UI {
         <div class="cb-identity"><h2 class="cb-class"></h2><p class="cb-style-label"></p><p class="cb-resource" hidden></p></div>
         <div class="cb-combat-level"><b></b><span>Combat level</span></div>
       </div>
+      <dl class="cb-pace">
+        <div><dt title="Basic attacks per second">ASPD</dt><dd data-aspd></dd></div>
+        <div><dt>Skill Haste</dt><dd data-haste></dd></div>
+        <div><dt>SP</dt><dd data-sp></dd></div>
+      </dl>
     </section>
     <details class="cb-setup">
       <summary>Combat settings</summary>
@@ -4901,6 +4963,9 @@ export class UI {
     <button class="cb-nav cb-signature-finder" type="button"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('skill-attack', 40)}</span>Find my signature drops</button>
     <button class="cb-nav cb-debuff-guide" type="button"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('debuff-hex', 40)}</span>Combat debuffs</button>`;
     this._styleRow = panel.querySelector('.style-row');
+    this._combatPoints = panel.querySelector('[data-sp]');
+    this._combatAspd = panel.querySelector('[data-aspd]');
+    this._combatHaste = panel.querySelector('[data-haste]');
     this._raceHint = panel.querySelector('.race-hint');
     this._specialPanel = panel.querySelector('.cb-specials');
     this._specialList = this._specialPanel.querySelector('.cb-spec-list');
@@ -4952,6 +5017,8 @@ export class UI {
     if (!guide) return this._openLazy(COMBAT_GUIDE, () => this.openCombatStatGuide());
     this.openModal('How combat stats are calculated', (body) => {
       body.innerHTML = `<div class="cb-combat-guide">${guide.combatStatGuideHTML(this.game)}</div>`;
+      const points = body.querySelector('[data-stats-disclosure="guide:sp"] .combat-guide-value');
+      this.modal.refreshSkillPoints = () => setText(points, skillPointLabel(this.game));
     });
     this.modal.kind = 'combat-guide';
   }
@@ -5163,7 +5230,17 @@ export class UI {
   _updateCombatTempo() {
     const el = this.el.combat.querySelector('.cb-tempo dd');
     if (!el) return;
-    const secs = attackSeconds(this.game);
+    const g = this.game;
+    const secs = attackSeconds(g);
+    const rate = `${(1 / secs).toFixed(2)}/s`;
+    setText(this._combatAspd, rate);
+    setText(this._combatPoints, skillPointLabel(g));
+    const haste = hasteLabel(g);
+    setText(this._sp?.pace, ` · ASPD ${rate} · Haste ${haste}`);
+    if (this._combatHaste && this._combatHaste.textContent !== haste) {
+      setText(this._combatHaste, haste);
+      this._renderActiveSkills(CLASS_BY_ID[g.jobClass], g.equipment.get('weapon'), g.combatMode());
+    }
     const text = `${Number(secs.toFixed(3))} s`;
     if (el.textContent !== text) el.textContent = text;
   }
@@ -5305,13 +5382,14 @@ export class UI {
     panel.hidden = !cls;
     if (!cls) return;
     const g = this.game;
-    const key = [cls.id, weapon, mode, g.skills.combatLevel(), cls.id === 'merchant' ? g.skills.ranged : 0,
+    const key = [cls.id, weapon, mode, g.skills.combatLevel(), g.skillHaste(), cls.id === 'merchant' ? g.skills.ranged : 0,
       g.equipment.activeAWorthySet()?.id].join('|');
     if (panel._skillsKey === key) return;
     panel._skillsKey = key;
     const play = JOB_KITS[cls.id]?.summary || cls.desc;
     const guide = play ? `<p class="cp-head"><b>Playing as ${escapeHtml(cls.name)}</b> · ${escapeHtml(play)}</p>` : '';
     panel.innerHTML = guide + this._skillsSection(cls);
+    this._combatGuidePoints = panel.querySelector('[data-current-sp]');
   }
 
   /** Your class's perks in full: its signature, weapon speed, reach, cleave,
@@ -5331,6 +5409,8 @@ export class UI {
         + (classId === this.game.jobClass ? '<div class="dialogue-options"><button type="button" class="dialogue-option cb-signature-finder">Find my signature drops</button></div>' : '')
         + '</div>';
       bindSkillPreviews(body.querySelector('[data-class-details="skills"]'), this.game);
+      const points = body.querySelector('[data-current-sp]');
+      if (points) this.modal.refreshSkillPoints = () => setText(points, skillPointLabel(this.game));
       const tabs = [...body.querySelectorAll('[data-class-page]')];
       body.querySelector('.aw-link')?.addEventListener('click', () => openAwakenings(this, classId, () => this.openClassPerks(classId)));
       const passivePanel = body.querySelector('[data-class-details="passives"]');
@@ -5410,17 +5490,22 @@ export class UI {
       const passive = ab.kind === 'passive';
       const locked = !passive && own && !g.abilityUnlocked(ab);
       const bits = [];
+      let timing = '';
       if (passive) bits.push('Passive', 'Always on');
       else {
-        const cost = own ? g.abilityCostText(ab) : cls.id === 'merchant' && ab.cost ? 'costs coins' : ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your current life` : 'free';
-        bits.push(cost, `${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown`);
+        const times = own ? g.abilityTiming(ab) : abilityTiming(ab);
+        const costs = [`${times.sp} SP`];
+        if (cls.id === 'merchant' && ab.cost) costs.push('coins');
+        if (ab.lifeCost) costs.push(`${Math.round(ab.lifeCost * 100)}% of your current life`);
+        bits.push(own ? g.abilityCostText(ab) : costs.join(' + '), timingSummary(times));
+        timing = timingDetails(times).map(part => `<span class="sk-timing">${escapeHtml(part)}</span>`).join('');
         if (ab.unlock > 1) bits.push(`from combat level ${ab.unlock}`);
       }
       if (detail) bits.push(detail);
       const weapon = own && set.includes(ab) ? g.weaponType() : cls.weapon;
       const key = !passive && shortcutLabel(g.shortcutBindings, ab.key);
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
-        + `<span><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta">${escapeHtml(bits.join(' · '))}</i><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}`
+        + `<span><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta sk-cost">${escapeHtml(bits.join(' · '))}</i>${timing}${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}`
         + `<button type="button" class="skill-play" data-preview-class="${cls.id}" data-preview-skill="${ab.id}" aria-label="Preview ${escapeHtml(ab.name)}" aria-expanded="false">Preview</button></span></div>`;
     };
     const gear = set.find((ab) => ab.setSkill);
@@ -5434,9 +5519,13 @@ export class UI {
     const techniqueDetail = own && technique && !set.includes(technique) ? 'requires your class’s combat style' : '';
     const classSkill = technique ? `<div class="cp-head"><b>Class technique</b></div><div class="cp-list">${row(technique, techniqueDetail)}</div>` : '';
     const setSkill = gear ? `<div class="cp-head"><b>Gear skill</b></div><div class="cp-list">${row(gear, g.equipment.activeAWorthySet()?.name)}</div>` : '';
-    const note = `<div class="cp-head"><b>Skill damage</b> · Skills strike as soon as a target is in range. Before critical hits, a full skill strike beats your strongest normal attack. ${escapeHtml(ACTIVE_STRIKE_NOTE)}</div>`;
+    const timing = `<p class="cp-head timing-guide">${own
+      ? `<b>SP <span data-current-sp>${skillPointLabel(g)}</span> · Skill Haste ${hasteLabel(g)}</b>`
+      : '<b>Base times before Haste</b>'} · Recover ${SP_REGEN} skill points per second. ASPD counts basic attacks per second. Skill Haste shortens only the variable part of casts and cooldowns.</p>`;
+    const cast = '<p class="cp-head"><b>Casting</b> · Stand still and keep your target in range. You spend SP and start the cooldown when the skill fires. Press the same skill again to cancel for free. Moving, getting stunned, losing your target or changing weapons, spells or targets also cancels the cast. You can use Second Wind safely. Other ready skills interrupt the cast.</p>';
+    const note = `<div class="cp-head"><b>Skill damage</b> · Before critical hits, a full skill strike beats your strongest normal attack. ${escapeHtml(ACTIVE_STRIKE_NOTE)}</div>`;
     const subjects = cls.id === 'tuition_teacher' ? tuitionGuideHTML() : '';
-    return meter + mounted + skills + classSkill + subjects + setSkill + note;
+    return timing + meter + mounted + skills + classSkill + subjects + setSkill + cast + note;
   }
 
   /** A skill button's hover card: name, key, cost, cooldown and what it does. */
@@ -5444,14 +5533,20 @@ export class UI {
     if (ab.kind === 'passive') return `<b>${escapeHtml(ab.name)}</b> · Passive · Always on<br>${escapeHtml(ab.desc)}<br><i>View class skills</i>`;
     const g = this.game, cd = g.abilityCd[ab.id] || 0;
     const key = shortcutLabel(g.shortcutBindings, ab.key);
-    const time = abilityTimeLabel(abilityTimeLeft(g, cd));
+    const time = abilityTimeLabel(abilityTimeLeft(cd));
+    const timing = g.abilityTiming(ab);
+    const details = timingDetails(timing).map(part => `<br>${escapeHtml(part)}`).join('');
     const state = !g.abilityUnlocked(ab) ? `🔒 Unlocks at combat level ${ab.unlock}`
+      : g.casting?.id === ab.id ? `Casting · ${abilityTimeLabel(Math.max(1, g.casting.remaining ?? g.casting.end - g.playMs))} left`
       : g.queuedAbility?.id === ab.id ? `Queued · ${time} · press again to cancel`
-      : g.armedAbility === ab.id ? 'Armed · strikes as soon as your target is in range'
+      : g.armedAbility === ab.id ? 'Armed · starts when your target is in range'
       : cd > 0 ? `${g.abilityActive(ab.id) ? 'Active · ' : ''}Ready in ${time}${g.abilityQueueCandidate?.(ab) ? ' · press now to queue' : ''}`
       : g.abilityActive(ab.id) ? 'Active'
+      : g.skillPoints < timing.sp ? `Need ${Math.ceil(timing.sp - g.skillPoints)} more SP`
       : g.lifeCostBlocked(ab) ? 'Life too low to use' : !g.canAffordAbility(ab) ? 'Not enough coins' : 'Ready';
-    return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><span style="opacity:.8">${escapeHtml(g.abilityCostText(ab))} · ${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown</span><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${awakeningTip(g, ab)}`;
+    return `<b>${escapeHtml(ab.name)}</b>${key ? ` (${escapeHtml(key)})` : ''}<br><b>${escapeHtml(g.abilityCostText(ab))} · ${timingSummary(timing)}</b>`
+      + `<br>SP ${skillPointLabel(g)} · Skill Haste ${hasteLabel(g)}${details}${timing.castMs ? '<br>Stand still to cast. Spend SP on release.' : ''}<br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, g.weaponType())}`
+      + `<br><i>${state}${ab.professionSpend ? ` · ${PROFESSION_RESOURCE[g.jobClass]} ${professionPoints(g)}/${PROFESSION_MAX}` : ''}</i>${awakeningTip(g, ab)}`;
   }
 
   // ---------------- First-time tips ----------------
@@ -5991,7 +6086,7 @@ export class UI {
     mk('Compendium: how the game works', () => openCompendium(this));
     const hint = document.createElement('div');
     hint.className = 'hint';
-    hint.textContent = 'Use active skills when their cooldown ends. Passive skills are always on. Eat food to heal and bank your loot. Your progress auto-saves.';
+    hint.textContent = 'Use active skills when their cooldown ends and you have enough SP. Stand still until the cast finishes. Passive skills are always on. Eat food to heal and bank your loot. Your progress auto-saves.';
     group.appendChild(hint);
     showSettingsPage(p, this._setPage || 'Account');   // the last section chosen, kept through a rebuild
   }
@@ -6513,6 +6608,7 @@ export class UI {
   // ---------------- Tooltip ----------------
   showTooltip(e, html, owner = null) {
     const t = this.el.tooltip;
+    this._lastSkillTip = null;
     t.innerHTML = html;
     t.classList.remove('hidden');
     clearGameTimer(this._tipLinger);
@@ -7789,14 +7885,14 @@ export class UI {
   }
 }
 
-// The next tick spends only the part of the current beat still left.
-function abilityTimeLeft(game, ticks) {
-  return ticks > 0 ? Math.max(1, ticks * TICK_MS - (game.tickAcc || 0)) : 0;
+// Cooldowns already include the partial tick elapsed since the last update.
+function abilityTimeLeft(ticks) {
+  return ticks > 0 ? ticks * TICK_MS : 0;
 }
 
 function abilityTimeLabel(ms) {
   if (!ms) return '';
-  return `${ms < 100000 ? Math.ceil(ms / 100) / 10 : Math.ceil(ms / 1000)}s`;
+  return `${ms < 100000 ? Math.ceil(ms / 100 - 1e-9) / 10 : Math.ceil(ms / 1000)}s`;
 }
 
 function itemTipTitle(id, q, mark = '') {

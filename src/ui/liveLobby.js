@@ -1,13 +1,11 @@
 // One class picker and one real-time board for online duels and local practice.
 // Matchmaking never silently substitutes the practice opponent for a player.
-import { MOVE_KEYS, PROFILES, VALID_CLASSES } from '../arena/rules.js';
-import { liveSkillText } from '../arena/liveCombat.js';
+import { PROFILES, VALID_CLASSES } from '../arena/rules.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { heroArtSrc } from '../render/sprites.js';
-import { abilityIconHTML, skillIconSVG } from '../render/icons.js';
-import { duelSkill } from './duelSkills.js';
+import { skillIconSVG } from '../render/icons.js';
 import { connectLive } from './liveConnection.js';
-import { mountLiveBoard } from './liveBoard.js';
+import { liveGuide, liveStatsText, manualControls, mountLiveBoard } from './liveBoard.js';
 
 const classes = [...VALID_CLASSES].sort((a, b) => CLASS_BY_ID[a].name.localeCompare(CLASS_BY_ID[b].name));
 const invite = /^[A-HJ-NP-Z2-9]{8}$/;
@@ -31,7 +29,7 @@ function classPicker(picks, side) {
   const card = el('div', rival ? 'ar-pick ar-rival' : 'ar-pick');
   card.innerHTML = '<div class="ar-intro"><img width="74" height="74" alt=""><label>'
     + (rival ? 'Computer class' : 'Your class') + '<select></select></label></div>'
-    + '<strong></strong><details><summary>Live skills</summary><div></div></details>';
+    + '<strong></strong><span class="live-stats"></span><details><summary>Live skills</summary><div></div></details>';
   const select = card.querySelector('select');
   for (const id of classes) select.add(new Option(CLASS_BY_ID[id].name, id));
   select.value = picks[side];
@@ -41,18 +39,8 @@ function classPicker(picks, side) {
     const kit = PROFILES[cls];
     card.querySelector('img').src = heroArtSrc(cls);
     card.querySelector('strong').textContent = kit.role + ' · ' + kit.resource;
-    guide.replaceChildren();
-    for (const key of MOVE_KEYS) {
-      const ab = duelSkill(cls, key);
-      const row = el('div', 'ar-skill');
-      const icon = el('span');
-      icon.setAttribute('aria-hidden', 'true');
-      icon.innerHTML = key === 'G' ? skillIconSVG('defence', 34) : abilityIconHTML(ab.id, 34);
-      const description = el('p');
-      description.append(el('b', '', ab.name + (kit[key].passive ? ' · Passive' : '')), liveSkillText(cls, key));
-      row.append(icon, description);
-      guide.appendChild(row);
-    }
+    card.querySelector('.live-stats').textContent = liveStatsText(cls);
+    liveGuide(guide, cls);
   }
   select.addEventListener('change', preview);
   preview();
@@ -77,7 +65,7 @@ function remember(key, code, remove = false) {
 }
 
 export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, redraw, message }) {
-  const storage = !practice && account?.token ? 'singaporescape:live:' + account.username : '';
+  const storage = !practice && account?.token ? 'singaporescape:live:v2:' + account.username : '';
   const status = el('p', 'arena-status live-status', message);
   status.setAttribute('role', 'status');
   const panel = el('div', 'ar-panel live-lobby');
@@ -248,7 +236,9 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     + (practice ? 'Practice against the computer' : 'Duel another player') + '</h3><b>1 vs 1 · 90 seconds · Unranked</b></div>';
   const picksBox = el('div', 'ar-picks');
   picksBox.append(classPicker(picks, 'cls'));
-  panel.append(header, picksBox);
+  const guide = el('details', 'live-controls');
+  guide.innerHTML = '<summary>How to move, aim and attack</summary>' + manualControls;
+  panel.append(header, el('p', 'arena-note', 'Aim every shot. Each click, tap or key press makes one attack. Skills lock their direction when the cast starts.'), guide, picksBox);
   if (practice) {
     picksBox.append(classPicker(picks, 'rival'));
     panel.append(button('Start practice', () => start('practice')));

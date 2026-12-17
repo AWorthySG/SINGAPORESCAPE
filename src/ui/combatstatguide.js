@@ -8,6 +8,8 @@ import {
 import { CRIT_PER_INT, DMG_PER_POINT, LIFE_PER_STR, MAX_STAT_POINTS, SPEED_PER_DEX } from '../game/attributes.js';
 import { glyphMod } from '../game/enchanting.js';
 import { critNow, dpsNow, hitReductionNow, maxHitNow } from '../game/statsheet.js';
+import { HASTE_PER_INT, SP_REGEN } from '../game/skillTiming.js';
+import { skillPointLabel, timingDetails, timingSummary } from './skillTimingText.js';
 
 const MODE_NAMES = { melee: 'Melee', ranged: 'Ranged', magic: 'Magic', dance: 'Dance' };
 const number = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 2 });
@@ -80,6 +82,7 @@ export function combatStatGuideHTML(game) {
     ['Wind spell effect', crit.gale], ['Precision glyphs', crit.glyph],
   ];
   const spend = game.unspentPoints();
+  const abilities = game.currentAbilities().filter(ab => ab.kind !== 'passive');
 
   const hitUnit = hit.arrows > 1 ? 'one arrow' : off ? 'one main-hand hit' : 'one hit';
   const rateLabel = hit.mode === 'magic' ? 'Casts per second' : hit.mode === 'ranged' ? 'Shots per second' : 'Swings per second';
@@ -95,13 +98,26 @@ export function combatStatGuideHTML(game) {
     <p class="combat-guide-intro">${esc(`These examples use your ${MODE_NAMES[hit.mode]} loadout${weapon ? ` with ${weapon.name}` : ''}. Open a stat to see how it's worked out.`)}</p>
     ${guideRow('damage', 'Basic hit range', hitRange(hit.max),
       `A basic hit rolls from a quarter of its maximum, rounded down with a minimum of 1, up to its full maximum. The range shows ${hitUnit} before crits and target effects.${hit.mode === 'dance' ? ' The starting range uses zero Rhythm.' : ''}`, damageNotes)}
-    ${guideRow('pace', 'Attack interval', pace,
-      `Your weapon sets the base attack time. Spells start at half the weapon's swing time, adjusted by element. Gear haste, Agility, Dexterity, class buffs, haste brews and Gale glyphs speed up both the attack and its recovery. Once recovery reaches 0.12 seconds, further speed bonuses shorten the attack and increase damage per hit.`, [
+    ${guideRow('pace', 'Attack speed (ASPD)', `${speed.perSec.toFixed(2)}/s`,
+      `ASPD counts basic attacks per second, including recovery. Your weapon sets the base attack time. Basic spells start at half the weapon’s swing time, adjusted by element. Equipment, Agility, Dexterity, class buffs, haste brews and Gale glyphs speed up both the attack and its recovery. Once recovery reaches 0.12 seconds, further speed bonuses shorten the attack and increase damage per hit.`, [
+        ['Attack interval', pace],
         [rateLabel, n(speed.perSec)],
-        [hit.mode === 'magic' ? 'Cast time' : 'Attack time', `${Number((speed.secs - speed.recovery).toFixed(3))} s`],
+        [hit.mode === 'magic' ? 'Basic spell time' : 'Attack time', `${Number((speed.secs - speed.recovery).toFixed(3))} s`],
         ['Recovery', `${Number(speed.recovery.toFixed(3))} s`],
         ...speed.factors.filter(([, value]) => Math.abs(value) >= 0.01).map(([name, value]) => [name, `${value >= 0 ? '+' : ''}${pct(value)}`]),
       ])}
+    ${guideRow('skill-haste', 'Skill Haste', pct(game.skillHaste()),
+      'Haste speeds up the variable part of skill casts and cooldowns. The fixed part always takes the same time. Divide the variable time by 1 plus your Haste as a fraction. At 50% Haste, a 3-second variable cooldown takes 2 seconds. Add the fixed time to get the total.', [
+        ['Intelligence', pct(attrs.int * HASTE_PER_INT)],
+        ['Half the equipment speed bonus', pct(Math.max(0, speed.gearHaste) / 2)],
+        ['Maximum Haste', '100%'],
+      ])}
+    ${guideRow('sp', 'Skill points (SP)', skillPointLabel(game),
+      `Recover ${SP_REGEN} SP per second. Use skills when you can cover the cost. Stand still and keep your target in range until a cast finishes. These times include your current Haste.`,
+      abilities.map(ab => {
+        const timing = game.abilityTiming(ab);
+        return [ab.name, [game.abilityCostText(ab), timingSummary(timing), ...timingDetails(timing)].join(' · ')];
+      }))}
     ${guideRow('dps', 'Estimated damage per second', n(estimate.perSec),
       'The estimate multiplies average damage by the hit rate before target armour and matchups. It includes crits, extra hits and either hand when dual wielding. Class skills, burns, splash damage and movement change your damage in a fight.', [
         ['Basic hits per second', n(estimate.rate.perSec)],
@@ -141,7 +157,7 @@ export function combatStatGuideHTML(game) {
       ])}
     ${styleRows(game, hit, gear)}
     ${guideRow('attributes', 'Attributes', `${n(spend)} unspent`,
-      `Your fighting levels grant points at square-number milestones such as levels 4, 9 and 16, up to ${MAX_STAT_POINTS} points. Each point of Strength adds ${fractionPct(DMG_PER_POINT)} melee damage and ${fractionPct(LIFE_PER_STR)} max life. Intelligence adds ${fractionPct(DMG_PER_POINT)} spell damage and ${fractionPct(CRIT_PER_INT)} spell crit chance. Dexterity adds ${fractionPct(DMG_PER_POINT)} Ranged and Dance damage and ${pct(SPEED_PER_DEX)} attack speed for any style.`, [
+      `Your fighting levels grant points at square-number milestones such as levels 4, 9 and 16, up to ${MAX_STAT_POINTS} points. Each point of Strength adds ${fractionPct(DMG_PER_POINT)} melee damage and ${fractionPct(LIFE_PER_STR)} max life. Intelligence adds ${fractionPct(DMG_PER_POINT)} spell damage, ${fractionPct(CRIT_PER_INT)} spell crit chance and ${pct(HASTE_PER_INT)} skill Haste. Dexterity adds ${fractionPct(DMG_PER_POINT)} Ranged and Dance damage and ${pct(SPEED_PER_DEX)} attack speed for any style.`, [
         ['Strength points', n(attrs.str)], ['Intelligence points', n(attrs.int)], ['Dexterity points', n(attrs.dex)], ['Points earned', n(game.statPoints())],
       ])}
     ${guideRow('target', 'Target and skill effects', 'Varies by fight',

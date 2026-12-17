@@ -40,6 +40,35 @@
   border-radius: 999px;
 }
 #game-root .live-lobby .ar-pick strong { font-size: var(--fs-xs); }
+#game-root .live-lobby .live-stats {
+  justify-self: start;
+  padding: 4px 9px;
+  border-radius: 9px;
+  background: var(--wk-mint-soft);
+  color: var(--wk-petrol);
+  font: 900 var(--fs-xs)/1.3 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+#game-root .live-lobby .live-controls {
+  padding: 0 12px;
+  border: 2px solid var(--wk-ink);
+  border-radius: 13px;
+  background: var(--wk-cream-hi);
+}
+#game-root .live-lobby .live-controls summary {
+  min-height: 44px;
+  padding-block: 10px;
+  font-weight: 900;
+  cursor: pointer;
+}
+#game-root .live-lobby .live-controls p { margin: 0 0 9px; }
+#game-root :is(.live-lobby,.lb-guide) .ar-skill small:not(:empty) {
+  display: block;
+  margin-block: 3px;
+  color: #215475;
+  font: 850 var(--fs-xs)/1.3 var(--font);
+  font-variant-numeric: tabular-nums;
+}
 #game-root .live-lobby .ar-pick summary { min-height: 44px; }
 #game-root .live-lobby .ar-skill { align-items: start; }
 #game-root .live-lobby .ar-skill p { overflow-wrap: anywhere; }
