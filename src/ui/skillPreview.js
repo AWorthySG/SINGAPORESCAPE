@@ -6,8 +6,10 @@ import { ABILITY_BY_ID } from '../data/abilities.js';
 import { CLASS_BY_ID, starterWeapon, weaponTypeOf } from '../data/classes.js';
 import { canDualWield, starterOffhand } from '../game/equipment.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
+import { loadedRound } from '../game/rounds.js';
 import { sampleActiveSkill } from '../render/heroanim.js';
 import { itemIconImage } from '../render/icons.js';
+import { drawRoundFlight } from '../render/roundFx.js';
 import { drawShadow, drawPlayer } from '../render/sprites.js';
 import { drawRide } from '../render/vehicleRide.js';
 import { heroReady, prefersReducedMotion } from './title.js';
@@ -36,13 +38,34 @@ function preview(button, game, skill, cls) {
     gait: { phase: 0, move: 0, turn: 0, run: false } };
   const first = sampleActiveSkill(skill.id, 0, info);
   const peak = first.hits?.length ? Math.min(...first.hits) : .5;
+  const rifle = info.weapon === 'rifle' && first.kind === 'combat';
+  const scale = 4.4, originX = rifle ? 162 : 282, originY = 253;
+  const roundId = rifle && game.jobClass === cls ? loadedRound(game.equipment, 'rifle') : null;
+  let bullet = null;
   const duration = skill.ride ? 1800 : 1250;
   let playing = !(game.reduceMotion || prefersReducedMotion());
   let u = playing ? 0 : peak, last = null, pending = false;
 
+  // The slider can jump straight to recoil. Capture the barrel on the
+  // actual release pose once, before clearing the canvas for the requested
+  // frame. This is read-only and never calls the combat or ammo handlers.
+  function rifleFlight() {
+    const main = { want: 1 };
+    const anim = sampleActiveSkill(skill.id, peak, info);
+    anim.attackSerial = main.want;
+    ctx.setTransform(scale, 0, 0, scale, originX, originY);
+    drawPlayer(ctx, 0, -15, { ...opts, anim, time: peak * duration, swingK: peak, shotHands: { main } });
+    if (main.serial !== main.want) return null;
+    const x = (main.x - originX) / scale, y = (main.y - originY) / scale;
+    return { gun: 'rifle', roundId, fromCaster: true, x, y, ex: (canvas.width - originX) / scale + 20, ey: y };
+  }
+
   function draw() {
     const anim = sampleActiveSkill(skill.id, u, info);
     const time = u * duration;
+    const flight = (u - peak) / .26;
+    const inFlight = rifle && flight >= 0 && flight < 1;
+    if (inFlight) bullet ??= rifleFlight();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (skill.ride) {
@@ -50,9 +73,13 @@ function preview(button, game, skill, cls) {
       drawShadow(ctx, x, 257, cls === 'bus_captain' ? 142 : 74, 13);
       drawRide(ctx, cls, x, 257, 174, 1, time);
     } else {
-      ctx.setTransform(4.4, 0, 0, 4.4, 282, 253);
+      ctx.setTransform(scale, 0, 0, scale, originX, originY);
       drawShadow(ctx, 0, 0, 11, 4);
       drawPlayer(ctx, 0, -15, { ...opts, anim, time, swingK: anim.kind === 'combat' ? u : -1 });
+      if (inFlight && bullet) {
+        const x = bullet.x + (bullet.ex - bullet.x) * flight;
+        drawRoundFlight(ctx, bullet, flight, x, bullet.y, true, false);
+      }
     }
     slider.value = String(Math.round(1000 * u));
     const label = playing ? 'Pause' : u >= 1 ? 'Replay' : 'Play';
@@ -94,7 +121,7 @@ function preview(button, game, skill, cls) {
   // weapon image. Listen on each actual image, not on the canvas.
   for (const id of [gear.weaponId, gear.offhandWeaponId, gear.shieldId]) {
     const img = id && itemIconImage(id);
-    if (img && !img.complete) img.addEventListener('load', paintSoon, { once: true });
+    if (img && !img.complete) img.addEventListener('load', () => { bullet = null; paintSoon(); }, { once: true });
   }
   paintSoon();
 }

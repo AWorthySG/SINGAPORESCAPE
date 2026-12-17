@@ -6,6 +6,9 @@ import { roundLook } from '../src/data/roundLooks.js';
 import { skillXpForLevel } from '../src/data/xp.js';
 import { Game } from '../src/game/game.js';
 import { NPC } from '../src/game/npc.js';
+import { heroAnimFrame, projectileRelease } from '../src/render/heroanim.js';
+import { Renderer } from '../src/render/renderer.js';
+import { arenaRifleRound } from '../src/render/skills/arenaFx.js';
 import { drawRoundFlight, drawRoundIcon, drawRoundImpact } from '../src/render/roundFx.js';
 
 // Pistol and rifle rounds of one metal or effect share a look (roundLooks.js),
@@ -146,4 +149,67 @@ test('Quickdraw shows a single immediate mark without delaying skill damage', ()
   const marks = game.effects.filter(e => e.type === 'roundImpact');
   assert.deepEqual(marks.map(e => e.roundId), ['rune_pistol_rounds']);
   assert.ok(marks[0].instant && marks[0]._showAt === 0);
+});
+
+test('Arena rifle rounds cross the target in either direction, even when the muzzle already overlaps', () => {
+  for (const facing of [-1, 1]) {
+    const near = arenaRifleRound(facing * 30, -16, facing * 25, -16, facing, 0);
+    assert.equal(near.hitAt, 0);
+    assert.ok(near.maxLife > 0 && (near.ex - near.x) * facing > 0);
+    const far = arenaRifleRound(0, -20, facing * 65, -12, facing, 0);
+    assert.ok(far.hitAt > 0 && far.hitAt < far.maxLife);
+    assert.ok(Math.abs(far.ex * far.hitAt / far.maxLife - facing * 65) < 1e-6);
+    assert.ok(Math.abs(far.y + (far.ey - far.y) * far.hitAt / far.maxLife + 12) < 1e-6);
+  }
+});
+
+test('Deadshot deals damage immediately and fires one visible rifle round through the target', () => {
+  const { game, foe } = duel('sniper');
+  const perks = game.perkMods.bind(game);
+  game.perkMods = style => ({ ...perks(style), extra: 0 });
+  game.equipment.setAmmo('rune_rounds', 100);
+  const impacts = () => game.effects.filter(e => e.type === 'roundImpact');
+  let reports = 0;
+  game.bus.on('sfx', cue => { if (cue === 'atk:rifle') reports++; });
+
+  game.activateAbility('deadshot');
+  assert.ok(foe.hp < foe.maxHp);
+  const hp = foe.hp;
+  const shots = game.effects.filter(e => e.type === 'projectile' && e.gun === 'rifle');
+  assert.equal(shots.length, 2);
+  const [shot, continuation] = shots;
+  assert.ok(shot.fromCaster && shot.landed && shot.shotHand === 'main');
+  assert.equal(continuation.follows, shot);
+  assert.equal(continuation.landed, false);
+  assert.equal(impacts().length, 0);
+
+  // Switching ammo while aiming cannot recolour either segment or spend
+  // another round when the renderer reaches the release marker.
+  game.equipment.setAmmo('jade_rounds', 100);
+  const view = Object.assign(Object.create(Renderer.prototype), { game });
+  heroAnimFrame(game, 1000);
+  view._holdForStrike(1000);
+  const release = projectileRelease(game, shot).time;
+  assert.ok(release > 1000);
+  assert.equal(shot._showAt, release);
+  assert.equal(continuation._showAt, release + shot.maxLife);
+  assert.equal(reports, 0);
+  view._holdForStrike(release);
+  assert.equal(view._shotHands.shots[0], shot);
+  assert.equal(reports, 1);
+  assert.deepEqual(shots.map(e => e.roundId), ['rune_rounds', 'rune_rounds']);
+
+  game.hitStop = 0;
+  game.player.attackCooldown = 100;
+  game.update(shot.maxLife / 2);
+  view._holdForStrike(release + shot.maxLife / 2);
+  assert.equal(impacts().length, 0);
+  assert.ok(!continuation._launched);
+  game.update(shot.maxLife / 2);
+  view._holdForStrike(continuation._showAt);
+  assert.ok(continuation._launched);
+  assert.equal(reports, 1);
+  assert.deepEqual(impacts().map(e => e.roundId), ['rune_rounds']);
+  assert.equal(game.equipment.ammo.qty, 100);
+  assert.equal(foe.hp, hp, 'the animated impact does not apply damage again');
 });

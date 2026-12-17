@@ -85,7 +85,7 @@ import { creatureCastArt, worldArtBox, worldArtMax } from '../render/sprites.js'
 import { worldCreatureScale, creatureRise } from '../render/creatureanim.js';
 import { strikeLead } from '../render/motionkit.js';
 import { footFx } from './footfx.js';
-import { CombatFx, ImpactPool, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, abilityAccent, isMilestoneLevel } from '../render/combatfx.js';
+import { CombatFx, ImpactPool, MAX_EFFECTS, keepLive, hitImpact, hitsplatFx, abilityAccent, isMilestoneLevel, flightMs } from '../render/combatfx.js';
 import { gatherText } from '../render/gatherNotices.js';
 import { classSkillCue, landClassSkill, juiceHit, juiceKill, juiceLevel, noteAbility, shakeAllowed, spriteDt } from '../render/juice.js';
 import { findPath, findTravelRoute } from '../engine/pathfinding.js';
@@ -1580,7 +1580,7 @@ export class Game extends GameFields {
       // A close shot can be shorter than a single slow frame. Let the
       // renderer schedule it before pruning. Without a renderer it still
       // expires on the next update, just like the other transient effects.
-      if (e.life <= adt && e.life === e.maxLife && e.kind === 'bullet' && e.fromCaster && !e._launched) e.life = 1;
+      if (e.life <= adt && e.life === e.maxLife && e.kind === 'bullet' && (e.fromCaster || e.follows) && !e._launched) e.life = 1;
       else e.life -= adt;
       if (e.life <= 0 && e.kind === 'bullet' && e.landed) {
         if (e.contactSound && e._launched && !this.skipPresentation && !this.backgroundProgress) {
@@ -4246,7 +4246,7 @@ export class Game extends GameFields {
     this.addHitsplat(npc, dmg, opts);
     if (dmg > 0) {
       const sound = impactCue(npc.def, npc.npcId, wasCrit);
-      const shot = opts.strike?.shot;
+      const shot = opts.strike?.shot ?? opts.skillShot;
       if (shot?.gun === 'pistol' || shot?.gun === 'rifle') shot.contactSound = sound;
       else this.bus.emit('sfx', sound, npc);
       this._hitAdrenaline(wasCrit);
@@ -4387,7 +4387,7 @@ export class Game extends GameFields {
     // One visible continuation serves every contact. Give it a place on
     // the release clock before any of its splash numbers are scheduled.
     let shot = null;
-    if (!this._instantSkill) {
+    if (!this._instantSkill || follows) {
       const from = target.renderCenter(), life = 160;
       shot = { type: 'projectile', kind: 'bullet', jobClass: this.jobClass, gun: 'rifle', x: from.x, y: from.y - 8,
         attackSerial: p.attackSerial, shotDelay, roundId, landed: false, follows,
@@ -4749,10 +4749,10 @@ export class Game extends GameFields {
     if (this.jobClass === 'merchant') Mercs.onMerchantAttack(this);
     const toolShot = RANGED_TOOL_SHOTS[wpn.weaponType];
     const shot = this._shotKind(wpn);
-    // Visible shots play their cue at the hand marker. Instant skills have
-    // no travelling sprite and keep the sound on activation.
-    const planted = wpn.weaponType === 'pistol' || wpn.weaponType === 'rifle';
-    if (!planted || this._instantSkill) this.bus.emit('sfx', `atk:${wpn.weaponType || 'shortbow'}`);
+    // Rifle shots, including skills, play their report at the muzzle marker.
+    const rifle = wpn.weaponType === 'rifle';
+    const planted = wpn.weaponType === 'pistol' || rifle;
+    if (!planted || (this._instantSkill && !rifle)) this.bus.emit('sfx', `atk:${wpn.weaponType || 'shortbow'}`);
     const tint = toolShot?.tint || (wpn.coins ? '#f5b82e' : wpn.weaponType === 'pistol' ? '#ffe28a' : shot === 'shuriken' ? '#cfd8e6' : '#d9c45a');
     const style = this.player.rangedStyle;
     this._hand = 'main';   // dual pistols: each fires with its own stats (see _offHandBlow)
@@ -4827,13 +4827,17 @@ export class Game extends GameFields {
         : gun ? { roundId, landed: dmg > 0 }
         : shot === 'arrow' && i === 0 ? { landed: dmg > 0 } : null;
       const strike = this._handStrike(npc);
-      const flight = this._projectile(npc, tint, shot, offset, shotCrit, appearance, strike);
+      // An instant skill has no delayed strike. Give its first rifle round
+      // a separate flight so one trigger pull still has one visible bullet,
+      // even when a perk adds damage rolls. Keep the number immediate.
+      const skillRelease = rifle && this._instantSkill && i === 0 && !this.skipPresentation && !this.backgroundProgress ? {} : null;
+      const flight = this._projectile(npc, tint, shot, offset, shotCrit, appearance, strike ?? skillRelease);
       firstFlight ??= flight;
-      this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod, strike });   // each arrow of a spread shows its own number
+      this._applyPlayerHit(npc, dmg, { crit: dmg > 0 && (c.crit || fancy || dmg >= effMax), noMerge: spread > 1, reel: fisherRod, strike, skillShot: skillRelease?.shot });   // each arrow of a spread shows its own number
       if (gun && dmg > 0) {
         if (firstHitRound === undefined) {
           firstHitRound = roundId; // null means plain shot
-          firstHitShot = strike?.shot;
+          firstHitShot = strike?.shot ?? skillRelease?.shot;
         }
         Rounds.roundEffect(this, npc, dmg, roundId);
       }
@@ -4865,9 +4869,8 @@ export class Game extends GameFields {
       this.player.swingAim.mainOnly = true;
     }
     this._hand = null;
-    // Instant skills already have their own class art. Mark the first
-    // landed round just once, even when the skill rolls several hits.
-    if (this._instantSkill && firstHitRound !== undefined && !this.skipPresentation && !this.backgroundProgress) {
+    // A travelling rifle round paints its own impact on arrival.
+    if (this._instantSkill && !firstHitShot && firstHitRound !== undefined && !this.skipPresentation && !this.backgroundProgress) {
       const to = npc.renderCenter();
       this._roundImpact(firstHitRound, wpn.weaponType, to.x, to.y - 8);
     }
@@ -5313,8 +5316,9 @@ export class Game extends GameFields {
       life: maxLife - elapsed, maxLife, instant: this._instantSkill, _showAt: 0 });
   }
 
-  _projectile(npc, color, kind = 'bolt', spread = 0, crit = false, extra = null, strike = null) {
-    if (this._instantSkill) return 0;
+  _projectile(npc, color, kind = 'bolt', spread = 0, crit = false, extra = null, release = null) {
+    const gun = kind === 'bullet' ? this.weaponType() : null;
+    if (this._instantSkill && !(gun === 'rifle' && release)) return 0;
     const { origin, travel, ...appearance } = extra || {};
     const from = origin ?? this.player.renderCenter();
     const to = npc.renderCenter();
@@ -5328,7 +5332,7 @@ export class Game extends GameFields {
     // Bullets are the quickest of all; shurikens spin across a little slower than arrows.
     const life = travel ? Math.min(travel.max, travel.start + dist / travel.speed) + Math.abs(spread) * 16
       : kind === 'arrow' ? Math.min(650, 140 + dist / 0.55) + Math.abs(spread) * 40
-      : kind === 'bullet' ? 60 + dist / 5 + Math.abs(spread) * 12   // about twice as quick as they were; a longer streak keeps them in sight
+      : kind === 'bullet' ? flightMs(kind, dist, gun) + Math.abs(spread) * 12
         : kind === 'shuriken' || kind === 'coin' ? Math.min(560, 120 + dist / 0.6) + Math.abs(spread) * 40
           : kind === 'rod_hook' ? Math.min(500, 155 + dist * 1.4)
             : kind === 'marking_pen' ? Math.min(435, 315 + dist * 0.4)
@@ -5357,9 +5361,9 @@ export class Game extends GameFields {
       // (professionShots.js); its spell call passes no target of its own.
       ...(kind === 'marking_pen' ? { target: npc } : {}),
       // Which gun fired a bullet: the Pistoler's rounds are tiny, the Sniper's a long tracer (renderer.js).
-      gun: kind === 'bullet' ? this.weaponType() : null, ...appearance };
+      gun, ...appearance };
     if (kind === 'shuriken' && !origin && this.shadowCloneActive()) shot.shadowClone = this.stackBuffs.shadow_clone;
-    if (strike) strike.shot = shot;
+    if (release) release.shot = shot;
     this.effects.push(shot);
     const skill = this._abHit;
     if (!origin && this._hand !== 'off' && skill?.skill && !skill.used && skill.target === npc) {
