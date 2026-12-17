@@ -51,6 +51,7 @@ import { drawEmptyArm, drawHeroStrikeSpark, hasEmptyArm, BRAWLER_SHOULDERS } fro
 import { rockImpactPoint, rockLayout } from './miningRock.js';
 import { ORCHID_BY_ID } from '../data/orchids.js';
 import { motionOK } from './juice.js';
+import { poseSkill, skillMotion } from './skills/choreography.js';
 import { skill, skillMotions, WAU_RELEASE } from './skillMotions.js';
 import { swordsmanBladePhase } from './heldWeapons.js';
 import { particleFrom } from './particle.js';
@@ -71,7 +72,7 @@ const wrapWrist = (angle) => angle < -Math.PI ? angle + TAU : angle > Math.PI ? 
 export const HERO_CHANNELS = ['bx', 'by', 'lean', 'squash', 'crouch', 'liftF', 'liftB', 'hand', 'off', 'prop',
   'sword', 'back', 'strike', 'reach', 'strike2', 'reach2', 'draw', 'release', 'charge', 'cast', 'kick2', 'trail', 'trail2', 'impact', 'bend',
   'arc', 'arc2', 'whip', 'whip2', 'smear', 'smear2', 'spin', 'flash', 'blade', 'cock', 'bowLift',
-  'raiseMain', 'raiseOff', 'step', 'plant'];
+  'raiseMain', 'raiseOff', 'wristMain', 'wristOff', 'extendMain', 'extendOff', 'step', 'plant'];
 
 /** Value of one channel's keys at time u (0..1). */
 function sampleTrack(keys, u, smoothContact = false) {
@@ -1004,202 +1005,39 @@ const PROFESSION_ATTACK_CLIPS = {
   thread_spool: { running_stitch: 'spool_stitch', unpick_seam: 'spool_unpick', seam_ripper: 'spool_rip' },
   workbook: { worked_example: 'workbook_example', pop_quiz: 'workbook_quiz', full_marks: 'workbook_marks' },
 };
-const NAMED_ATTACK_CLIPS = new Set(Object.values(PROFESSION_ATTACK_CLIPS).flatMap(Object.values));
 
-// Named attacks with the same weapon keep the same contact and release keys.
-// These accents act on the preparation and recovery of the existing rig.
-const COMBAT_STANCES = {
-  brace: { ready: { crouch: 1.7, lean: .08, back: .24 }, finish: { crouch: 1.15, lean: -.06 } },
-  feint: { ready: { crouch: 2, bx: -1.4, lean: -.1 }, finish: { bx: -1.9, liftF: 1, back: -.16 } },
-  thrust: { ready: { bx: -1.4, crouch: 1.1, reach: -1 }, finish: { bx: 1.7, reach: 1.8, liftB: .7 } },
-  sweep: { ready: { bx: -1.1, lean: -.12, sword: -.23 }, finish: { lean: .13, sword: .26, whip: .12, liftB: .8 } },
-  slam: { ready: { crouch: 2, squash: .045, back: -.14 }, finish: { bx: 1.2, crouch: 1.35, squash: .035 } },
-  recoil: { ready: { bx: -.8, crouch: 1.1 }, finish: { bx: -1.9, lean: -.085, whip: -.07 } },
-  cast: { ready: { by: -1.35, lean: -.07, back: .12 }, finish: { by: -1.5, lean: .085, back: .15 } },
-  toss: { ready: { bx: -.85, back: .14, liftF: .8 }, finish: { bx: 1.3, lean: .08, back: -.17 } },
-  // Fine wrist actions keep the lower body steady. Larger casts change
-  // height or take the caster's weight back after a catch.
-  tap: { ready: { bx: -.6, lean: .045, back: -.16 }, finish: { bx: -.85, lean: -.06, back: .22 } },
-  lift: { ready: { crouch: 1.7, lean: .08 }, finish: { by: -1.65, lean: -.078, back: .19 } },
-  pull: { ready: { bx: 1.1, lean: .1 }, finish: { bx: -2.45, crouch: 1.65, lean: -.12, back: -.18 } },
-  fanOut: { ready: { bx: -.82, lean: -.09, back: -.21 }, finish: { lean: .12, bx: 1.63, back: .31 } },
-  pivot: { ready: { lean: -.1, sword: -.16, liftF: .66 }, finish: { bx: -.68, lean: .12, sword: .13, back: -.17 } },
-};
-
-const SIGNATURE_STANCES = {
-  backstab: 'thrust', vanish: 'feint', assassinate: 'sweep', riposte: 'brace', heroic_strike: 'sweep',
-  cutlass_flurry: 'sweep', broadside: 'slam', smite: 'thrust', divine_hammer: 'slam',
-  lance_thrust: 'thrust', dragonbane: 'slam', axe_cleave: 'sweep', rampage: 'slam',
-  earthshaker: 'slam', cataclysm: 'sweep', champions_wrath: 'slam', impale: 'thrust', phalanx: 'brace',
-  rend: 'thrust', feral_frenzy: 'sweep', thousand_cuts: 'sweep', reaping_arc: 'sweep', iron_tempest: 'slam',
-  twin_fists: 'thrust', hundred_fists: 'sweep', golden_cane: 'toss', hostile_takeover: 'slam',
-  quick_volley: 'recoil', arrow_rain: 'toss', disengage: 'feint', eagle_eye: 'brace',
-  quickdraw: 'feint', bullet_hell: 'recoil', deadshot: 'brace', collateral: 'recoil',
-  shadow_stars: 'toss', smoke_bomb: 'feint', thousand_blades: 'sweep',
-  elemental_bolt: 'thrust', wizard_meteor: 'cast', hex: 'feint', chaos_storm: 'cast',
-  holy_light: 'cast', judgement: 'slam', searing_swing: 'sweep', pillar_of_flame: 'cast',
-  shadow_step: 'feint', shield_wall: 'brace', set_spear: 'brace', arena_sweep: 'sweep',
-  iaijutsu: 'thrust', umbrella_jab: 'thrust', quick_snip: 'thrust',
-  brake_check: 'brace', never_skip_leg_day: 'slam',
-  // Give the Dancer's three beats different weight shifts over the turn.
-  crack: 'thrust', tempo: 'pivot', grand_finale: 'sweep',
-  sea_legs: 'pivot', grog: 'lift', holy_aura: 'brace', lay_on_hands: 'lift',
-  berserk_rage: 'pivot', iron_skin: 'brace', crowd_roar: 'lift', victory_rush: 'thrust',
-  adrenaline_rush: 'pivot', bushido: 'brace', meditate: 'lift', inner_focus: 'brace',
-  hire_bodyguards: 'fanOut', pay_off: 'tap', arcane_power: 'lift', dark_pact: 'brace',
-  soul_siphon: 'pull', uplift: 'lift', burning_oath: 'slam', rekindle: 'lift',
-};
-
-// Profession skills retain their equipped tool's release marker. Give the
-// builder, spender, utility, ultimate and alternate technique distinct
-// preparation and follow-through even when using the class's second weapon.
-const professionPoses = (Z, X, C, B, alternate) => ({ Z, X, C, B, alternate });
-const PROFESSION_STANCES = {
-  hawker: professionPoses('tap', 'sweep', 'brace', 'lift', 'toss'),
-  fisher: professionPoses('toss', 'pull', 'brace', 'lift', 'fanOut'),
-  tailor: professionPoses('tap', 'pull', 'brace', 'fanOut', 'cast'),
-  delivery_rider: professionPoses('tap', 'thrust', 'feint', 'sweep', 'toss'),
-  tuition_teacher: professionPoses('tap', 'toss', 'cast', 'lift', 'fanOut'),
-  civil_servant: professionPoses('tap', 'slam', 'brace', 'sweep', 'thrust'),
-  policeman: professionPoses('thrust', 'slam', 'brace', 'sweep', 'pivot'),
-  ns_regular: professionPoses('tap', 'brace', 'lift', 'recoil', 'fanOut'),
-  unemployed: professionPoses('thrust', 'pivot', 'brace', 'sweep', 'tap'),
-  firefighter: professionPoses('recoil', 'fanOut', 'brace', 'pull', 'tap'),
-  staff_nurse: professionPoses('toss', 'tap', 'cast', 'fanOut', 'brace'),
-  estate_technician: professionPoses('tap', 'pivot', 'brace', 'slam', 'pull'),
-  bus_captain: professionPoses('tap', 'pivot', 'brace', 'sweep', 'slam'),
-  barber: professionPoses('thrust', 'pull', 'feint', 'fanOut', 'tap'),
-  florist: professionPoses('toss', 'lift', 'cast', 'fanOut', 'brace'),
-  wildlife_rescuer: professionPoses('toss', 'pull', 'brace', 'fanOut', 'recoil'),
-  social_influencer: professionPoses('tap', 'fanOut', 'brace', 'lift', 'cast'),
-  financial_advisor: professionPoses('tap', 'cast', 'brace', 'fanOut', 'lift'),
-  property_agent: professionPoses('tap', 'sweep', 'brace', 'slam', 'thrust'),
-  middle_manager: professionPoses('tap', 'lift', 'brace', 'fanOut', 'toss'),
-  startup_founder: professionPoses('tap', 'lift', 'feint', 'fanOut', 'cast'),
-  personal_trainer: professionPoses('lift', 'pull', 'tap', 'slam', 'brace'),
-  kopitiam_barista: professionPoses('pull', 'fanOut', 'tap', 'lift', 'brace'),
-  mrt_controller: professionPoses('tap', 'fanOut', 'feint', 'toss', 'brace'),
-  queue_marshal: professionPoses('tap', 'sweep', 'brace', 'thrust', 'pivot'),
-  durian_seller: professionPoses('tap', 'thrust', 'brace', 'slam', 'lift'),
-  wedding_emcee: professionPoses('tap', 'lift', 'cast', 'fanOut', 'toss'),
-  carpark_attendant: professionPoses('tap', 'pull', 'feint', 'fanOut', 'brace'),
-  karung_guni: professionPoses('sweep', 'pull', 'brace', 'lift', 'tap'),
-  event_photographer: professionPoses('tap', 'brace', 'pull', 'recoil', 'feint'),
-  bubble_tea_barista: professionPoses('tap', 'toss', 'cast', 'fanOut', 'pull'),
-  karaoke_host: professionPoses('tap', 'lift', 'cast', 'fanOut', 'brace'),
-};
-
-function combatStance(ability, clip) {
-  const hit = ability.strike || ability;
-  const signature = SIGNATURE_STANCES[ability.id]
-    || PROFESSION_STANCES[ability.cls]?.[ability.alternate ? 'alternate' : ability.key];
-  if (signature) return COMBAT_STANCES[signature];
-  if (ability.buff?.dodge >= .25) return COMBAT_STANCES.feint;
-  if (ability.kind === 'guard' || ((ability.key === 'C' || ability.alternate) && ability.buff?.reduce)) return COMBAT_STANCES.brace;
-  if (clip.shot) {
-    if (clip.tracks.flash || (clip.tracks.draw && !clip.trail)) return COMBAT_STANCES.recoil;
-    return clip.tracks.charge ? COMBAT_STANCES.cast : COMBAT_STANCES.toss;
-  }
-  if (hit.cleave || hit.aoe || hit.chain || clip.tracks.spin) return COMBAT_STANCES.sweep;
-  if (clip.dust || hit.stun >= 2) return COMBAT_STANCES.slam;
-  return COMBAT_STANCES.thrust;
-}
-
-function stanceWeight(u, peak) {
-  if (u <= 0 || u >= 1) return 0;
-  return EASE.io(u <= peak ? u / peak : (1 - u) / (1 - peak));
-}
-
-// Signed arm lifts are relative to the equipped item's natural carry.
-// The Ranger can use either bow. Only the longbow has a separate lift
-// channel, and none of these poses draws a string or releases a shot.
-const SUPPORT_POSES = {
-  aimed_shot: { bx: -.65, lean: -.045, crouch: .55, main: .92, bow: .76 },
-  steady_aim: { bx: .75, lean: .06, crouch: 2.4, main: .58, bow: .54 },
-  deadeye: { bx: -1.8, by: -1.25, lean: -.12, main: 1.32, bow: 1 },
-  camouflage: { bx: -2.25, lean: .08, crouch: 3.1, main: -.32, off: .74 },
-  ranger_technique: { bx: 1.55, lean: .14, crouch: 1.3, main: .35, bow: .32 },
-  parry: { bx: -.95, lean: -.075, crouch: 1.8, main: .85, off: .4 },
-  hold_fast: { bx: 1.55, lean: .12, crouch: 2.8, main: .22, off: 1.4 },
-  unbreakable: { bx: -.55, lean: .055, crouch: 3, main: .64, off: -.45 },
-  stand_firm: { bx: 1.9, lean: .04, crouch: 1.75, main: .4, off: .72 },
-  deflecting_palms: { bx: 1.1, lean: .08, crouch: 1.4, main: 1.1, off: .9 },
-  shadow_clone: { bx: -1.5, by: -1.2, lean: -.08, main: .57, off: -.85 },
-  mana_shield: { bx: .88, by: -.85, lean: .05, main: .53, off: 1.48 },
-  dancer_technique: { bx: -2.1, by: -1.7, lean: -.115, main: .58, off: 1.38 },
-  service_counter: { bx: 1.2, lean: .09, crouch: 1.5, main: .76, off: .36 },
-  queue_marshal_c: { bx: 1.4, lean: .06, crouch: 1.05, main: .88, off: 1.16 },
-  durian_seller_c: { bx: -.6, lean: -.12, crouch: 2.6, main: .69, off: -.46 },
-  karung_guni_c: { bx: .95, lean: .14, crouch: 2.3, main: -.14, off: .81 },
-  mrt_controller_technique: { bx: .42, lean: -.045, main: 1.05, off: 1.2 },
-  karaoke_host_technique: { bx: -.9, lean: -.075, crouch: 1.38, main: .95, off: -.72 },
-  evade: { bx: -2.8, lean: -.13, crouch: 2, main: -.34, off: .9 },
-  ward: { bx: 1.25, lean: .115, crouch: 2.6, main: .36, off: 1.18 },
-  highGuard: { bx: -.75, lean: -.07, crouch: 1.05, main: .91, off: 1.3 },
-  restore: { by: -2.35, lean: -.07, main: .28, off: 1.36 },
-  centre: { bx: -.7, lean: .085, crouch: 1.85, main: .56, off: -1.28 },
-  rally: { by: -1.55, lean: -.105, main: .97, off: .48 },
-};
-
-// A support cast can coincide with a normal swing. Leave both hands to
-// the attack and ease out the extra body motion around both contacts,
-// including clips whose far hand lands first.
-function supportWeight(frame) {
-  if (frame.kind !== 'combat') return 1;
-  if (!frame.hits?.length) return 0;
-  const gap = Math.max(Math.min(...frame.hits) - frame.u, frame.u - Math.max(...frame.hits));
-  return .65 * EASE.io(Math.max(0, Math.min(1, (gap - .03) / .18)));
-}
-
+// A paid support can be used with no enemy in reach. Use the very same
+// motion for a guard in the field and on the Arena stage. Strike riders
+// instead apply their pose over their weapon clip on contact.
 function supportGesture(game, frame) {
   const cue = game.supportPose;
   if (!cue || frame.calm || game.player.alive === false || game.playerStun > 0) return;
   const age = game.playMs - cue.at;
-  if (!(age >= 0 && age < 490)) return;
-  const ab = ABILITY_BY_ID[cue.id];
-  if (!ab) return;
-  const heal = ab.kind === 'heal' || ab.healFrac > 0;
-  const ward = ab.kind === 'guard' || ab.buff?.reduce > 0;
-  const evade = ab.buff?.dodge > 0 || ab.id === 'shadow_clone';
-  const u = age / (heal ? 490 : evade ? 350 : 410);
-  if (u >= 1) return;
-  const weight = supportWeight(frame);
-  if (!weight) return;
-  const pose = SUPPORT_POSES[ab.id] || (evade ? SUPPORT_POSES.evade
-    : ward ? (ab.alternate ? SUPPORT_POSES.highGuard : SUPPORT_POSES.ward)
-    : heal ? (ab.alternate ? SUPPORT_POSES.centre : SUPPORT_POSES.restore)
-    : SUPPORT_POSES.rally);
-  const ch = frame.ch;
-  const body = weight * stanceWeight(u, heal ? .47 : .34);
-  if (frame.kind !== 'combat') ch.plant = body;
-  ch.bx += (pose.bx || 0) * body;
-  ch.by += (pose.by || 0) * body * .32;
-  ch.lean += pose.lean * body;
-  ch.crouch += (pose.crouch || 0) * body;
-  if (pose === SUPPORT_POSES.restore) ch.crouch += weight * 1.9 * stanceWeight(u * 2.4, .38);
-  if (frame.kind === 'combat') return;
-  const hand = stanceWeight(u, heal ? .56 : .44);
-  if (pose.bow && frame.weapon === 'longbow') ch.bowLift = pose.bow * hand;
-  else ch.raiseMain = pose.main * hand;
-  ch.raiseOff = (pose.off || 0) * hand;
-}
-
-const WEAPON_SPECIAL = { id: 'weapon_special', tier: 'ultimate' };
-function addCombatStance(ch, clip, u, id) {
-  const ability = id === WEAPON_SPECIAL.id ? WEAPON_SPECIAL : ABILITY_BY_ID[id];
-  if (!ability?.id || !clip.hits?.length) return;
-  const { ready, finish } = combatStance(ability, clip);
-  // A dual weapon can release the off hand first. Use the outer limits of
-  // both hands' markers, leaving the pose at either release untouched.
-  const first = Math.min(...clip.hits), last = Math.max(...clip.hits);
-  const strong = ability.tier === 'ultimate';
-  const scale = strong ? 1.45 : ability.tier === 'threshold' ? 1.1 : (ability.key === 'C' || ability.alternate) ? .75 : .6;
-  const winding = u <= first;
-  const pose = winding ? ready : finish;
-  const phase = winding ? u / first : (u - last) / (1 - last);
-  const weight = scale * stanceWeight(phase, winding ? .66 : strong ? .45 : .27);
-  if (!weight) return;
-  for (const name in pose) ch[name] += pose[name] * weight;
+  if (!(age >= 0 && age < 900)) return;
+  // A group of buffs can activate in one Auto Battle beat. Give each its
+  // own gesture without queuing damage or changing the ability cooldown.
+  const count = (cue.earlier?.length || 0) + 1;
+  const duration = count === 1 ? 480 : Math.min(310, 900 / count);
+  const index = Math.floor(age / duration);
+  if (index >= count) return;
+  const id = cue.earlier?.[index] || cue.id;
+  const keys = skillMotion(frame.jobClass, id);
+  if (!keys) return;
+  const u = age / duration - index;
+  let weight = 1, hands = 1;
+  if (frame.kind === 'combat') {
+    // Keep the weight shift even during a swing. Leave the hands free
+    // for both contacts, then bring the support gesture back in.
+    const gap = Math.max(Math.min(...frame.hits) - frame.u, frame.u - Math.max(...frame.hits));
+    hands = EASE.io(Math.max(0, Math.min(1, (gap - .03) / .16)));
+    weight = frame.ability ? .45 : .65;
+  }
+  frame.supportId = id;
+  poseSkill(frame.ch, keys, u, frame, null, weight, hands);
+  if (frame.kind === 'combat') {
+    frame.ch.bx = Math.max(-4.6, Math.min(4.6, frame.ch.bx));
+    frame.ch.lean = Math.max(-.275, Math.min(.275, frame.ch.lean));
+  }
 }
 
 // ---------------- Dual wielding: both hands strike ----------------
@@ -1580,7 +1418,9 @@ export function sampleHeroClip(id, u, info = {}) {
   const clip = CLIPS[id] || CLIPS.idle;
   const ch = {};
   for (const name of HERO_CHANNELS) ch[name] = sampleTrack(clip.tracks[name], u, clip.hands && name !== 'impact');
-  if (info.ability && !info.calm && !NAMED_ATTACK_CLIPS.has(id)) addCombatStance(ch, clip, u, info.ability);
+  if (info.ability && !info.calm && clip.hits?.length) {
+    poseSkill(ch, skillMotion(info.jobClass, info.ability), u, info, clip);
+  }
   if (ch.spin && info.ability !== 'grand_finale') {
     // A short pivot keeps the Dancer facing the action on ordinary beats.
     // Save the complete pirouette for Grand Finale.
@@ -1616,9 +1456,29 @@ export function sampleHeroClip(id, u, info = {}) {
   // The clip walks the painted attack arms through their pictures (arc).
   ch.paint = clip.tracks.arc || clip.tracks.arc2 ? 1 : 0;
   const tool = u >= (clip.takeProp ?? 0) && u < (clip.releaseProp ?? Infinity) ? info.tool || null : null;
-  return { id, u, kind: info.kind || (clip.hands ? 'skill' : 'combat'), ch, tool, hits: clip.hits, theft: !!clip.theft,
+  return { id, u, ability: info.ability, kind: info.kind || (clip.hands ? 'skill' : 'combat'), ch, tool, hits: clip.hits, theft: !!clip.theft,
     upright: !!clip.upright, trail: clip.trail || null, trail2: clip.trail2 || null, dust: !!clip.dust, tween: clip.tween ?? 1, guardIn: !!clip.guardIn,
     jobClass: info.jobClass, low: !!info.low, calm: !!info.calm, weapon: info.weapon || null, offhand: info.offhand || null };
+}
+
+function attackClip(weapon, dual, variant, id) {
+  return PROFESSION_ATTACK_CLIPS[weapon]?.[id] || weaponClipId(weapon, dual, variant);
+}
+
+/** Sample the same active as the world hero for a ghost or preview. A
+ *  non-striking skill never draws ammunition or creates strike markers. */
+export function sampleActiveSkill(id, u, info) {
+  const ab = ABILITY_BY_ID[id];
+  // Arena actions may strike even when their field version is a buff.
+  const strike = info.strike ?? (ab?.kind === 'attack' || !!ab?.strike || id === 'weapon_special');
+  if (strike) {
+    const clip = attackClip(info.weapon, info.dual, info.variant || 0, id);
+    return sampleHeroClip(clip, u, { ...info, kind: 'combat', ability: id });
+  }
+  const frame = sampleHeroClip('idle', u, { ...info, kind: 'pose' });
+  if (!info.calm) poseSkill(frame.ch, skillMotion(info.jobClass, id), u, info);
+  frame.supportId = id;
+  return frame;
 }
 
 // ---------------- Per-hero state and blending ----------------
@@ -1851,18 +1711,16 @@ export function heroAnimFrame(game, now) {
     const sameStrike = st.blowAt >= 0 && !st.leftBlow && (finishPose || st.blowAim.target === aim.target) && st.blowAim.faceX === aim.faceX
       && st.blowAim.facing?.dy === aim.facing?.dy && (!st.blowAim.mainOnly || aim.mainOnly)
       && st.blowWeapon === type && st.blowOffhand === held.offhand
-      && (finishPose || !p.swingAbility || st.blowAbility === p.swingAbility);
+      // Do not collapse a newly selected skill into another move's
+      // recovery, even on a fast pair of pistols or blades.
+      && (!p.swingAbility || st.blowAbility === p.swingAbility);
     const contact = Math.max(st.firstHitAt, ...st.hitTimes);
     if (!sameStrike || now >= contact + Math.min(CONTACT_SETTLE_MS, st.blowMs * 0.2)) {
       const variant = st.swings++;
-      const clip = PROFESSION_ATTACK_CLIPS[type]?.[p.swingAbility] || weaponClipId(type, dual && !aim.mainOnly, variant);
+      const clip = attackClip(type, dual && !aim.mainOnly, variant, p.swingAbility);
       startBlow(game, st, clip, now, serial, aim);
       st.blowWeapon = type;
       st.blowOffhand = held.offhand;
-      st.blowAbility = p.swingAbility;
-    } else if (p.swingAbility && !NAMED_ATTACK_CLIPS.has(st.blowId)) {
-      // Keep both hand markers when a skill follows a basic attack in
-      // quick succession, but let the skill shape the remaining pose.
       st.blowAbility = p.swingAbility;
     }
   }

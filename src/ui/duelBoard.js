@@ -4,7 +4,8 @@ import { legal, MAX_CHARGE, MAX_HP, MAX_ROUNDS, MOVE_KEYS, PROFILES } from '../a
 import { CLASS_BY_ID } from '../data/classes.js';
 import { abilityIconHTML, skillIconSVG } from '../render/icons.js';
 import { drawRide } from '../render/vehicleRide.js';
-import { HeroStage, swingActor } from './title.js';
+import { arenaPlayback } from '../render/skills/arenaFx.js';
+import { HeroStage, heroReady, swingActor } from './title.js';
 import { duelSkill } from './duelSkills.js';
 import { motionReduced, setAttr, setHidden, setText } from './uifx.js';
 
@@ -30,70 +31,97 @@ function stageAt(canvas, pair, range) {
     classId: cls, fx: i ? -1 : 1, phase: i * 701, attackMs: 540,
     gait: { phase: 0, move: 0, run: false },
   }));
-  const rides = canvas.nextElementSibling;
+  const overlay = canvas.nextElementSibling;
   let resting = range, play = null;
-  // Vehicles carry their own drivers. Keep their ground line level as they
-  // accelerate from the fighter's tile to the opposite edge of the board.
-  // This layer is blank (and never allocated a context) in ordinary rounds.
-  function drive(w, h, age, scale) {
-    const ctx = rides.getContext('2d');
+  const duration = 1100;
+  // Composite in rig coordinates with the same pixel density and ground
+  // anchor as HeroStage. Vehicles have their own driver drawn in the cab.
+  function overlayFrame(w, h, scale, now, age) {
+    const ctx = overlay.getContext('2d');
     if (!ctx) return;
-    if (rides.width !== canvas.width || rides.height !== canvas.height) {
-      rides.width = canvas.width;
-      rides.height = canvas.height;
+    if (overlay.width !== canvas.width || overlay.height !== canvas.height) {
+      overlay.width = canvas.width;
+      overlay.height = canvas.height;
     }
-    ctx.setTransform(rides.width / w, 0, 0, rides.height / h, 0, 0);
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    if (age >= 950) return;
-    for (const actor of play.riders) {
+    if (age >= duration) return;
+    ctx.translate(w / 2, h * .87);
+    ctx.scale(scale, scale);
+    for (const actor of actors) {
+      if (!actor.driving) continue;
       const bus = actor.classId === 'bus_captain';
-      const size = scale * (bus ? 38 : 35);
+      const size = bus ? 38 : 35;
       const half = size * (bus ? .84 : .56);
-      const from = -Math.max(scale * 16 * play.from, half + 7 * scale);
-      const t = Math.min(1, age / 950);
-      const x = from + (w / 2 + half - from) * t * (.42 + .58 * t);
-      drawRide(ctx, actor.classId, w / 2 + actor.fx * x, h * .87, size, actor.fx, age);
+      const from = -Math.max(16 * play.from, half + 7);
+      const t = Math.min(1, age / duration);
+      const x = from + (w / (2 * scale) + half - from) * t * (.42 + .58 * t);
+      actor.x = actor.fx * x;
+      drawRide(ctx, actor.classId, actor.x, 0, size, actor.fx, age);
+    }
+    for (const [i, actor] of actors.entries()) {
+      if (!actor.driving) actor.playback?.draw(ctx, now, actor.x, actors[1 - i].x, actor.fx);
     }
   }
+
   const stage = new HeroStage(canvas, (w, h, now) => {
     const scale = Math.min(w / 174, h / 63, 2.35);
-    let gap = resting;
     if (play) {
-      const age = now - (play.start ??= now);
-      if (play.riders.length) drive(w, h, age, scale);
-      gap = play.from + (play.contact - play.from) * ease(age / 245)
-        + (resting - play.contact) * ease((age - 650) / 260);
-      for (let i = 0; i < 2; i++) {
-        const actor = actors[i];
-        actor.gait.phase += Math.abs(gap - play.last);
-        actor.gait.move = Math.abs(gap - play.last) > .005 ? 1 : 0;
-        if (!play.swung && age >= 190 && play.strikes[i] && !play.riders.includes(actor)) swingActor(actor, now);
+      // Let the rigs load before starting either half of the exchange.
+      // This is a presentation clock, independent of the server deadline.
+      if (play.start == null && actors.every(a => a.driving || heroReady(a.classId))) play.start = now;
+      const age = play.start == null ? 0 : now - play.start;
+      const gap = play.from + (play.contact - play.from) * ease(age / 210)
+        + (resting - play.contact) * ease((age - 800) / 280);
+      // Close to weapon reach for the contact, then return to the actual
+      // range. Divide the distance when both fighters step in to strike.
+      const travel = Math.max(0, 32 * gap - 34) * ease((age - 160) / 215)
+        * (1 - ease((age - 575) / 255)) / Math.max(1, play.closing);
+      for (const [i, actor] of actors.entries()) {
+        const motion = play.moves[i];
+        const x = actor.fx * ((motion.close && !actors[1 - i].driving ? travel : 0) - 16 * gap);
+        const stride = Math.abs(x - (actor.x ?? x));
+        actor.gait.phase += stride / 10;
+        actor.gait.move = Math.min(1, stride / 2.5);
+        actor.x = x;
+        if (!play.swung && age >= 165 && !actor.driving) swingActor(actor, now, motion);
       }
-      play.last = gap;
-      play.swung = age >= 190;
-      if (age >= 950) {
+      play.swung = age >= 165;
+      overlayFrame(w, h, scale, now, age);
+      if (age >= duration) {
         play = null;
-        for (const a of actors) a.gait.move = 0;
+        for (const a of actors) {
+          a.gait.move = 0;
+          a.driving = false;
+          a.attackAt = a.swingWant = a.playback = null;
+        }
       }
     }
-    const offset = scale * gap * 16;
-    const walking = play?.riders.length ? actors.filter(a => !play.riders.includes(a)) : actors;
-    return walking.map(actor => ({ actor, x: w / 2 - actor.fx * offset, y: h * .87, scale }));
+    return actors.filter(a => !a.driving).map(actor => ({
+      actor, x: w / 2 + scale * (play ? actor.x : -actor.fx * resting * 16), y: h * .87, scale,
+    }));
   }, { fps: 30, still });
   return {
     reveal(entry, sides, after) {
       if (!still) {
-        if (play?.riders.length) rides.width = canvas.width;
-        const riders = actors.filter((actor, i) => sides[i].move === 'B'
-          && (actor.classId === 'bus_captain' || actor.classId === 'delivery_rider'));
-        play = { from: resting, last: resting, contact: entry.range, strikes: sides.map(s => s.move !== 'G'), riders };
+        const moves = actors.map((actor, i) => {
+          const { move, damage } = sides[i];
+          const ab = duelSkill(actor.classId, move);
+          actor.attackAt = actor.swingWant = actor.playback = null;
+          actor.driving = !!ab.ride;
+          actor.x = -actor.fx * 16 * resting;
+          const strike = damage + sides[1 - i].blocked > 0;
+          return arenaPlayback(actor.classId, ab, move, strike && !actor.driving);
+        });
+        play = { from: resting, contact: entry.range, moves, closing: moves.filter(m => m.close).length };
       }
       resting = after;
       if (still) stage.draw(performance.now());
     },
     stop() {
       stage.stop();
-      if (play?.riders.length) rides.width = canvas.width;
+      if (play) overlay.width = canvas.width;
     },
   };
 }

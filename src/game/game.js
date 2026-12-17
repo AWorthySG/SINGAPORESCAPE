@@ -1459,7 +1459,12 @@ export class Game extends GameFields {
     if (attacker === this.player) {
       // Instant damage still has a visible follow-through. The renderer
       // uses the skill's identity to select its stance and equipped rig.
-      if (ability && this.supportPose?.id === ability) this.supportPose = null;
+      if (ability && this.supportPose?.id === ability) {
+        // The attack itself now carries this skill. Keep any other buffs
+        // that were cast alongside it in the same combat beat.
+        const cue = this.supportPose;
+        this.supportPose = cue.earlier?.length ? { at: cue.at, id: cue.earlier.pop(), earlier: cue.earlier } : null;
+      }
       const minPoseMs = this._instantSkill ? 260 : 120;
       attacker.swingDur = Math.max(minPoseMs, Math.min(300, this.attackInterval() * COMBAT_BEAT_MS * 0.9));
       attacker.attackSerial++;
@@ -3615,7 +3620,9 @@ export class Game extends GameFields {
     if (this.awakening) advanceAwakening(this, ab, this._classAbilityTarget());
     classSkillCue(this, ab, 'support');
     if (!this.skipPresentation && !this.backgroundProgress) {
-      this.supportPose = { at: this.playMs, id };
+      const last = this.supportPose;
+      const earlier = last?.at === this.playMs ? [...(last.earlier || []), last.id] : null;
+      this.supportPose = { at: this.playMs, id, earlier };
     }
     if (!ab.setSkill) mechAbilityUsed(this);
     this._abilityGains(ab);

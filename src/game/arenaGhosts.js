@@ -4,6 +4,7 @@
 import { PROFILES, VALID_CLASSES, createMatch, moveIntent, applyMove } from '../arena/rules.js';
 import { abilitiesFor, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT } from '../data/abilities.js';
 import { CLASS_BY_ID } from '../data/classes.js';
+import { TICK_MS } from '../config.js';
 import { chebyshev } from '../core/utils.js';
 import { professionPoints } from './professionCombat.js';
 
@@ -56,13 +57,13 @@ export function ghostTactics(game, ghost, card) {
   const style = CLASS_BY_ID[cls].style;
   const range = reach[cls] || styleRange[style];
   const profile = PROFILES[cls];
-  const skills = Object.fromEntries(abilitiesFor(style, cls).map(a => [a.key, a.name]));
-  skills.T = CLASS_TECHNIQUES[cls].name;
-  skills.G = 'Guard';
+  const skills = Object.fromEntries(abilitiesFor(style, cls).map(a => [a.key, a]));
+  skills.T = CLASS_TECHNIQUES[cls];
+  skills.G = { id: 'arena_guard', name: 'Guard' };
   const p = game.player, start = Date.now(), power = ghost.def.maxHit;
   const interval = Math.max(2, ghost.def.attackSpeed - 2);
   let [me, foe] = createMatch(cls, VALID_CLASSES.has(game.jobClass) ? game.jobClass : 'swordsman').fighters;
-  let round = 1, cast = null, ward = 0, wardUntil = 0;
+  let round = 1, cast = null, motion = null, ward = 0, wardUntil = 0;
   let last = { x: ghost.x, y: ghost.y, px: p.x, py: p.y };
   const playerStep = () => Math.sign(distance(last, p) - chebyshev(last.x, last.y, last.px, last.py));
 
@@ -87,7 +88,16 @@ export function ghostTactics(game, ghost, card) {
     cast = { key, x: p.x, y: p.y, delay };
     ghost.windup = 1;
     ghost.attackCooldown = delay;
-    const title = skills[key];
+    const { name: title, id } = skills[key];
+    // Let the fighting stance read throughout the existing warning. Only
+    // finish() commits the release, so a stun can still stop the weapon.
+    const dx = p.x - ghost.x, dy = p.y - ghost.y;
+    if (dx || dy) {
+      ghost.facing = { dx: Math.sign(dx), dy: dx ? 0 : Math.sign(dy) };
+      ghost.noteFacing?.();
+    }
+    motion = { id, strike: prepare(key).hit > 0, variant: round, start: game.playMs - (game.tickAcc || 0), duration: delay * TICK_MS,
+      elevation: dy / (Math.hypot(dx, dy) || 1), release: null };
     if (key === 'B') {
       ghost.telegraph = delay;
       game.bus.emit('sfx', 'ability:windup');
@@ -117,9 +127,11 @@ export function ghostTactics(game, ghost, card) {
     foe = applyMove(previous, reply, noBlow).next;
     last = { x: ghost.x, y: ghost.y, px: p.x, py: p.y };
     if (interrupted || evaded) {
+      motion = null;
       say(interrupted ? 'Interrupted!' : 'Missed!', 2);
       return;
     }
+    motion.release = game.playMs;
     ward = Math.min(.6, Math.max(0, a.block - 2) / 30);
     wardUntil = game.tickCount + 2;
     const healed = a.heal && ghost.healCapped(ghost.maxHp * Math.min(.05, a.heal / 200));
@@ -161,6 +173,7 @@ export function ghostTactics(game, ghost, card) {
   say(profile.line, 2);
   return {
     role: profile.role,
+    get motion() { return motion; },
     get warning() { return cast ? ghost.chatText : ''; },
     limit(dmg) { return openingLimit(ghost.maxHp, ghost.hp, Date.now() - start, dmg); },
     direct(dmg) {

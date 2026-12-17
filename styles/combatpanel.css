@@ -555,3 +555,56 @@
   #game-root #combat-panel .cb-weapon { grid-column: 1 / -1; border-bottom: 1.5px solid rgb(20 32 43 / 20%); }
   #game-root #combat-panel .cb-weapon + .cb-metric { border-left: 0; }
 }
+
+/* The same replay controls appear in the Combat panel and class guide. */
+#game-root .sk-row :is(.skill-play, .skill-view button) {
+  display: block;
+  padding: 6px 13px;
+  min-height: 36px;
+  font: 850 max(14px, var(--fs-xs))/1.2 var(--font);
+  color: #1e4246;
+  border: 1.5px solid #224248;
+  border-radius: 18px;
+  background: #e4f3e9;
+  cursor: pointer;
+}
+#game-root .sk-row .skill-play { margin-top: 7px; }
+#game-root .sk-row .skill-play::before { content: '▶'; font-size: .8em; margin-right: .45em; }
+#game-root .sk-row .skill-play[aria-expanded="true"]::before { content: '×'; font-size: 1em; }
+#game-root .sk-row :is(.skill-play:hover, .skill-play[aria-expanded="true"], .skill-view button:hover) {
+  background: #204b50;
+  color: #fff9eb;
+}
+#game-root .sk-row .skill-view {
+  display: block;
+  margin: 9px 0 0;
+  max-width: 380px;
+  overflow: hidden;
+  border: 2px solid #213546;
+  border-radius: 13px;
+  background: #fff9ec;
+}
+#game-root .skill-view canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: radial-gradient(ellipse at 35% 60%, #fff9d7, transparent 56%),
+    linear-gradient(#94d7df 0%, #d6efdc 70%, #a5ca80 70.5%, #bada8b 100%);
+}
+#game-root .skill-view > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  flex-wrap: wrap;
+}
+#game-root .skill-view input[type="range"] {
+  flex: 1 1 74px;
+  min-width: 0;
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  accent-color: #24605a;
+  cursor: ew-resize;
+}

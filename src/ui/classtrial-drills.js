@@ -57,28 +57,29 @@ export function makeClassDrill(classId, dummy, { say, strike, mark }) {
       case 'samurai':
         if (key === SCABBARD_KEY) {
           if (phase || !windingUp || !within(x, 2)) return say('Stay near the dummy. Use Scabbard Check when Wind-up appears.');
+          strike(now, key, false);
           phase = 1; deadline = now + 400;
           mark('opening', dummy, 'Guard raised');
           return say('Guard raised. Hold it through the blow.');
         }
         if (phase !== 2 || !within(x, 2)) return say('Catch the dummy’s blow with Scabbard Check first.');
-        strike(now);
+        strike(now, key);
         return reset('Iaijutsu used the opening. It lands harder and pierces armour.');
       case 'event_photographer':
         if (key === 'z') {
           if (!within(x, 4)) return say('Move within four tiles before you frame the dummy.');
           origin = x; phase = 1;
-          strike(now); mark('focus', dummy, 'Framed');
+          strike(now, key); mark('focus', dummy, 'Framed');
           return say('Framed. Move one to three tiles to change angle, then use Hold That Pose.');
         }
         if (!phase) return say('Frame the dummy with Test Flash first.');
         if (!newAngle(x)) return say('Move one to three tiles from your flash position and stay within four tiles of the dummy.');
-        strike(now);
+        strike(now, key);
         return reset('A new angle. Hold That Pose caught the dummy in the frame.');
       case 'fisher':
         if (key === 'z') {
           if (!within(x, 7)) return say('Move within reach to hook the dummy.');
-          strike(now);
+          strike(now, key);
           phase = Math.min(2, phase + 1);
           origin = Math.abs(dummy - x);
           mark('tension', dummy, phase === 2 ? '2 Tension' : '1 Tension');
@@ -86,21 +87,22 @@ export function makeClassDrill(classId, dummy, { say, strike, mark }) {
         }
         if (phase < 2) return say('Use Flick Cast twice to build Tension.');
         if (!taut(x)) return say('Step one or two tiles farther from the dummy before reeling.');
-        strike(now);
+        strike(now, key);
         return reset('The line was taut. Reel In landed a stronger pull.');
       case 'queue_marshal':
         if (key === 'c') {
           if (!within(x, 2)) return say('Move next to the dummy to block the escape lane.');
+          strike(now, key, false);
           phase = 1; origin = dummy + .35;
           mark('barrier', origin, 'Lane blocked');
           return say('The stanchion blocks the lane. Stay within two tiles of it and use Back of the Queue.');
         }
         if (!phase || Math.abs(x - origin) > 2.05) return say('Place a stanchion first, then stay beside the blocked lane.');
-        strike(now);
+        strike(now, key);
         return reset('Back of the Queue hit harder while the lane was blocked.');
       case 'wizard':
         if (!within(x, 8)) return say('Move within casting reach of the dummy.');
-        strike(now);
+        strike(now, key);
         return reset(key === 'x'
           ? 'The rune burst at once. It can hit up to four foes within two tiles.'
           : 'Meteor stunned the dummy for 2.4 seconds.');
@@ -108,16 +110,16 @@ export function makeClassDrill(classId, dummy, { say, strike, mark }) {
         if (!within(x, 8)) return say('Move within casting reach of the dummy.');
         if (key === 'z') {
           phase = 1; deadline = now + 6000;
-          strike(now); mark('hex', dummy, 'Hexed');
+          strike(now, key); mark('hex', dummy, 'Hexed');
           return say('Hexed. Use Soul Siphon before the curse fades.');
         }
         if (!phase) return say('Start with Hex to mark the dummy.');
         if (key === 'c') {
-          phase = 2; strike(now);
+          phase = 2; strike(now, key);
           return say('Soul Siphon healed more from the Hexed dummy. Use Chaos Storm to spread the curse.');
         }
         deadline = 0;
-        strike(now);
+        strike(now, key);
         reset('Chaos Storm spread the curse to the nearby dummies.');
         return mark('spread', dummy, 'Curse spread');
     }
