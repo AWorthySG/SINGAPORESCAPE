@@ -4,11 +4,13 @@ import { weaponTypeOf } from '../../data/classes.js';
 import { shotLift } from '../airdepth.js';
 import { drawArrowContact } from '../arrowcontact.js';
 import { arrowLook, drawArrowFlight } from '../arrowflight.js';
+import { drawClassShot } from '../classfx.js';
 import { filteredArt } from '../filteredart.js';
-import { isProfessionShot } from '../fxdepth.js';
+import { drawSpellBolt, fxRing, isProfessionShot, spellPose } from '../fxdepth.js';
 import { itemIconImage } from '../icons.js';
 import { drawProfessionShot } from '../professionShots.js';
 import { drawRoundFlight } from '../roundFx.js';
+import { drawWindShot } from '../windfx.js';
 
 export { rangedKind } from '../../data/rangedShots.js';
 
@@ -78,7 +80,22 @@ export function drawFlight(ctx, shot, t, options = {}) {
 
 function drawShot(ctx, shot, t, {
   ox = 0, oy = 0, detail = true, calm = false, accent, rodTip, hand, targetTracked = false,
+  pose, game,
 } = {}) {
+  // In the world the camera already sampled this pose to get its depth
+  // row. The viewer and duel board work directly in the actor's units.
+  if (shot.kind === 'bolt' || pose) {
+    const at = pose ?? spellPose(shot, t);
+    const view = game ?? { lowFx: !detail, reduceMotion: calm };
+    if (drawClassShot(ctx, shot, t, ox, oy, view, accent, at)) return;
+    if (shot.el === 'wind') return drawWindShot(ctx, shot, t, ox, oy, detail, calm, accent);
+    drawSpellBolt(ctx, shot, at, t, ox, oy, detail, calm);
+    if (accent) {
+      const r = shot.crit ? 9.3 : 6.2;
+      fxRing(ctx, at.x - ox, at.y - oy, r, r * .9, accent.colour, 1.35, .56, false);
+    }
+    return;
+  }
   if (shot.kind === 'arrow') {
     if (shot.contact && shot.life != null && shot.life <= shot.contact) {
       drawArrowContact(ctx, shot, shot.ex - ox, shot.ey - oy, arrowLook(shot), calm || !detail);

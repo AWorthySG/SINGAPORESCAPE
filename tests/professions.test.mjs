@@ -75,8 +75,8 @@ for (const { id, style, weapon, secondary } of PROFESSIONS) {
     assert.ok(g.abilityCd[ability('X').id] > 0, 'auto rotation used the threshold');
     assert.ok(professionPoints(g) < 3, 'using the threshold spent the saved resource');
     if (id === 'tailor') assert.ok(foe.sunder > 0.1, 'stitches enhanced the armour break');
-    assert.equal(g.effects.some((e) => e.type === 'projectile'), style === 'ranged',
-      'ranged job skills release their tool during Auto Battle');
+    assert.equal(g.effects.some((e) => e.type === 'projectile' && e.skillFlight), style === 'ranged' || style === 'magic',
+      'ranged and magic job skills release their tool during Auto Battle');
   });
 }
 
@@ -604,10 +604,11 @@ test('ordinary profession attacks still use their own projectiles and poses', (t
 });
 
 test('profession skills deal damage immediately and play the named follow-through, including the Fisher’s hook', () => {
-  for (const [cls, ability, pose] of [
-    ['fisher', 'reel_in', 'rod_reel'], ['tailor', 'running_stitch', 'spool_stitch'],
-    ['tuition_teacher', 'worked_example', 'workbook_example'], ['tuition_teacher', 'full_marks', 'workbook_marks'],
-    ['tailor', 'seam_ripper', 'spool_rip'],
+  for (const [cls, ability, pose, shot] of [
+    ['fisher', 'reel_in', 'rod_reel', 'rod_hook'], ['tailor', 'running_stitch', 'spool_stitch', 'sewing_needle'],
+    ['tuition_teacher', 'worked_example', 'workbook_example', 'quiz_paper'],
+    ['tuition_teacher', 'full_marks', 'workbook_marks', 'quiz_paper'],
+    ['tailor', 'seam_ripper', 'spool_rip', 'sewing_needle'],
   ]) {
     const g = fresh(cls), enemy = dummy(g, 'goblin', 3);
     g.npcs = [enemy];
@@ -617,14 +618,13 @@ test('profession skills deal damage immediately and play the named follow-throug
     const serial = g.player.attackSerial;
     g.activateAbility(ability);
     assert.ok(g.abilityCd[ability] > 0 && enemy.hp < enemy.maxHp, ability);
-    assert.deepEqual(g.effects.filter(e => e.type === 'projectile').map(e => e.kind),
-      cls === 'fisher' ? ['rod_hook'] : [], ability);
+    assert.deepEqual(g.effects.filter(e => e.type === 'projectile').map(e => e.kind), [shot], ability);
     assert.equal(g.player.attackSerial, serial + 1, ability);
     assert.equal(heroAnimFrame(g, 1000).id, pose, ability);
   }
 });
 
-test('Pop Quiz deals its extra area damage immediately at three Revision without flying papers', (t) => {
+test('at three Revision, Pop Quiz damages a second foe immediately and sends a paper on from the first', (t) => {
   for (const points of [2, 3]) {
     const game = fresh('tuition_teacher'), target = dummy(game, 'goblin', 3), side = dummy(game, 'goblin', 3, 1);
     game.npcs = [target, side];
@@ -636,6 +636,16 @@ test('Pop Quiz deals its extra area damage immediately at three Revision without
     game.activateAbility('pop_quiz');
     assert.ok(target.hp < target.maxHp);
     assert.equal(side.hp < side.maxHp, points >= 3);
-    assert.ok(!game.effects.some((e) => e.kind === 'quiz_paper'));
+    const papers = game.effects.filter(e => e.kind === 'quiz_paper');
+    assert.equal(papers.length, points >= 3 ? 2 : 1);
+    assert.ok(papers[0].fromCaster);
+    if (points >= 3) {
+      const [first, second] = papers;
+      assert.ok(!second.fromCaster);
+      assert.equal(second.follows, first);
+      assert.equal(second.x, first.ex);
+      assert.equal(second.ex, side.renderCenter().x);
+      assert.equal(second.shotDelay, first.maxLife - first.contact);
+    }
   }
 });

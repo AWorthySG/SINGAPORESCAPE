@@ -317,11 +317,17 @@ function swingHeldCenser(ctx, id, hx, hy, opts, pose) {
     ctx.restore();
   }
   const angle = -pose.chain, shown = drawHeldItem(ctx, id, x, y, angle, { finish: opts.finish, anim: opts.anim });
-  if (shown && (opts.entity || opts.contact)) {
+  const launch = opts.shotHands?.main;
+  if (shown && (opts.entity || opts.contact || launch)) {
     const [u, v] = heldArtId(id) === 'aworthy_censer' ? [.43, .57] : [.48, .67];
     const [fireX, fireY] = heldArtPoint(id, x, y, angle, u, v);
     if (opts.contact) opts.contact.main = heroDevicePoint(ctx, fireX, fireY);
-    if (opts.entity) trackCenserShot(ctx, opts.anim.u, opts.time, fireX, fireY, opts.anim.attackSerial);
+    if (launch?.want && launch.want === opts.anim.attackSerial && ctx.getTransform) {
+      heroCanvasPoint(ctx, fireX, fireY, launch);
+      launch.serial = launch.want;
+    }
+    // A ghost's swing must never replace the local player's recorded flame.
+    if (opts.entity && !opts.entity.arenaGhost) trackCenserShot(ctx, opts.anim.u, opts.time, fireX, fireY, opts.anim.attackSerial);
   }
   return shown;
 }

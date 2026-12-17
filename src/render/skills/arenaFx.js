@@ -3,16 +3,30 @@
 // the centre of the stage and map the drawn weapon tips back from device px.
 import { CLASS_BY_ID, starterWeapon } from '../../data/classes.js';
 import { ABILITY_BY_ID } from '../../data/abilities.js';
+import { classSpell } from '../../data/magic.js';
+import { magicContact, magicShot } from '../../data/magicShots.js';
 import { burstSize } from '../../data/rangedShots.js';
 import { classAttackArt } from '../../data/classAttackArt.js';
+import { shotFlightProgress } from '../airdepth.js';
 import { drawClassAttack } from '../classAttackFx.js';
-import { isProfessionShot } from '../fxdepth.js';
+import { isProfessionShot, shotContactMs } from '../fxdepth.js';
 import { drawFlight, rangedKind } from './flight.js';
 
-const spellTools = {
-  thread_spool: 'sewing_needle', workbook: 'quiz_paper', first_aid_kit: 'treatment_pack',
-  flower_basket: 'flower_petals', calculator: 'pitch_slip', laser_pointer: 'laser_dot',
+// Duel decks have no selected spell. Use the move's own element where
+// it names one, otherwise the first spell in that fighter's book.
+const duelSpells = {
+  wizard_meteor: 'fire_strike', hex: 'dark_strike', dark_pact: 'dark_strike',
+  soul_siphon: 'blood_strike', chaos_storm: 'chaos_strike', sorcerer_technique: 'dark_strike',
+  uplift: 'grace_strike', judgement: 'judgement_strike', burning_oath: 'bloodprice_strike',
+  zealot_technique: 'ash_strike', pillar_of_flame: 'wrath_strike',
 };
+
+export function arenaVolley(cls, weapon, ability, spell) {
+  const magic = CLASS_BY_ID[cls]?.style === 'magic'
+    ? magicShot(weapon, spell ?? classSpell(cls, duelSpells[ability]), ability) : null;
+  const kind = magic?.kind ?? rangedKind(weapon);
+  return { kind, magic, releases: [], rodTip: kind === 'rod_hook' ? {} : null };
+}
 
 // Both duel views use the rig's per-hand markers. The far hand may release
 // first, and each hand must be captured only once per attack.
@@ -23,10 +37,10 @@ export function captureArenaHands(volley, frame, now) {
   for (let i = 0; i < markers.length; ++i) {
     if (releases[i] || frame.u < markers[i]) continue;
     const hand = { want: frame.attackSerial };
-    releases[i] = { hand, at: now, dual: markers.length > 1, off: i > 0 };
+    releases[i] = { hand, at: now, dual: markers.length > 1, off: i > 0, magic: volley.magic };
     shotHands[i ? 'off' : 'main'] = hand;
   }
-  if (kind) return { shotHands, rodTip, professionHand: isProfessionShot(volley) ? shotHands.main : null };
+  if (kind) return { shotHands, rodTip, professionHand: volley.magic || isProfessionShot(volley) ? shotHands.main : null };
 }
 
 // Arena hits have already been resolved. Trace a single visual round past
@@ -52,38 +66,44 @@ export function arenaShot(weapon, kind, x, y, tx, ty, ax, ay, ability, thrown, r
   if (weapon === 'rifle') return arenaRifleRound(x, y, tx, ty, ax, ay);
   if (!ax && !ay) ax = Math.sign(x - tx) || 1;
   const aim = Math.hypot(ax, ay);
-  if ((tx - x) * ax + (ty - y) * ay < aim * 4) {
+  // A spell can fall directly onto the target even inside weapon reach.
+  if (!release?.magic && (tx - x) * ax + (ty - y) * ay < aim * 4) {
     tx = x + 6 * ax / aim;
     ty = y + 6 * ay / aim;
   }
   const distance = Math.hypot(tx - x, ty - y);
   const burst = burstSize(weapon, ABILITY_BY_ID[ability], release?.dual, release?.off);
   const maxLife = kind === 'bullet' ? 104 + distance * .38 + 32 * (burst - 1) : Math.min(310, 142 + distance * .85);
-  return { kind, gun: weapon, x, y, ex: tx, ey: ty, maxLife, ability, thrown, burst, fan: weapon === 'shortbow',
-    crossbow: weapon === 'crossbow', arc: Math.min(16, distance * .09) };
+  const shot = { kind, gun: weapon, x, y, ex: tx, ey: ty, maxLife, ability, thrown, burst, fan: weapon === 'shortbow',
+    crossbow: weapon === 'crossbow', arc: Math.min(16, distance * .09), ...release?.magic };
+  if (release?.magic) {
+    // A falling blade needs the full cast time even at point-blank range.
+    if (kind === 'bolt') shot.maxLife = Math.max(240, shot.maxLife);
+    // A beam reaches its mark early. A thrown tool has its own short
+    // landing animation after the contact, just like a world cast.
+    shot.contact = magicContact(kind);
+    shot.maxLife += shot.contact;
+    shot.hitAt = shotContactMs(shot);
+  }
+  return shot;
 }
 
-function flight(shot, ctx, t, mark, rodTip) {
-  if (shot.kind !== 'motif') return drawFlight(ctx, shot, t, { rodTip, detail: !isProfessionShot(shot) });
-  // Spellcasters without a physical projectile use the class emblem.
-  ctx.save();
-  ctx.translate(shot.x + t * (shot.ex - shot.x), shot.y + t * (shot.ey - shot.y));
-  ctx.scale(.52, .52);
-  drawClassAttack(ctx, mark, 0, -6, .24, true);
-  ctx.restore();
+// Tools whose landing is painted over several frames need both clocks.
+export function arenaFlightProgress(shot, elapsed) {
+  if (!shot.contact) return elapsed / shot.maxLife;
+  shot.life = shot.maxLife - elapsed;
+  return shotFlightProgress(shot);
 }
 
-export function arenaPlayback(cls, skill, move, attacking) {
+export function arenaPlayback(cls, skill, move, attacking, spell) {
   const { style, weapon } = CLASS_BY_ID[cls];
   const close = attacking && (style === 'melee' || style === 'dance');
   const projectile = attacking && !close;
   const art = classAttackArt(cls, skill, attacking ? 'hit' : 'support', weapon);
   const mark = { ...art, key: move, stage: 'hit', weaponType: weapon, size: move === 'B' ? 1.06 : .78 };
-  const kind = projectile ? rangedKind(weapon) || spellTools[weapon] || 'motif' : null;
+  const volley = projectile ? arenaVolley(cls, weapon, skill.id, spell) : { releases: [] };
+  const { kind, releases, rodTip } = volley;
   const thrown = kind === 'shuriken' ? starterWeapon(cls) : null;
-  const releases = [];
-  const rodTip = kind === 'rod_hook' ? {} : null;
-  const volley = { releases, kind, rodTip };
 
   return {
     id: move === 'G' ? 'arena_guard' : skill.id,
@@ -95,7 +115,7 @@ export function arenaPlayback(cls, skill, move, attacking) {
       for (const release of releases) {
         if (!release) continue;
         const { hand, at } = release;
-        if (!projectile) {
+        if (!kind) {
           impact = Math.min(impact, at);
           continue;
         }
@@ -105,18 +125,21 @@ export function arenaPlayback(cls, skill, move, attacking) {
           const sx = m?.a && tip.x != null ? (tip.x - m.e) / m.a : x + facing * 16;
           const sy = m?.d && tip.y != null ? (tip.y - m.f) / m.d : -17;
           release.shot = arenaShot(weapon, kind, sx, sy, target - facing * 7, -16, facing, 0, skill.id, thrown, release);
-          release.shot.color = art.color;
+          release.shot.color ??= art.color;
         }
         const shot = release.shot;
-        // Follow an approaching opponent only while they remain ahead.
-        // A moving vehicle can pass the weapon during a close-range shot.
-        if (weapon !== 'rifle') {
+        // Spells stay on the target. A physical shot follows an approaching
+        // vehicle only until it passes the weapon.
+        if (volley.magic) shot.ex = target - facing * 7;
+        else if (weapon !== 'rifle') {
           const gap = (target - shot.x) * facing - 7;
           if (gap > 4) shot.ex = target - facing * 7;
           else if ((target - x) * facing < 0) shot.maxLife = Math.min(shot.maxLife, now - at);
         }
         impact = Math.min(impact, at + (shot.hitAt ?? shot.maxLife));
-        if (now < at + shot.maxLife) flight(shot, ctx, (now - at) / shot.maxLife, mark, rodTip);
+        if (now < at + shot.maxLife) {
+          drawFlight(ctx, shot, arenaFlightProgress(shot, now - at), { rodTip, detail: !isProfessionShot(shot) });
+        }
       }
       // One compact skill mark per exchange, even for a pair of releases.
       const age = (now - impact) / 265;

@@ -3,7 +3,7 @@ import { weaponTypeOf } from '../data/classes.js';
 import { heroCanvasPoint } from './actorlight.js';
 import { drawPictureTool } from './heroanim.js';
 import { heroLit } from './herolight.js';
-import { drawHeldCue, drawHeldItem, equippedOffhand, heldMotion, hoseNozzlePoint } from './heldWeapons.js';
+import { drawHeldCue, drawHeldItem, equippedOffhand, heldMotion, heldReleasePoint, hoseNozzlePoint } from './heldWeapons.js';
 import { heroCarry, heroWalk } from './motionkit.js';
 
 // [elbow x, elbow y, grip x, grip y] in the original cutout. The sleeve and
@@ -205,6 +205,16 @@ export function drawProfessionRig(ctx, opts, feet = 15, face = 1) {
           const release = hose ? hoseNozzlePoint(item, hx, hy, angle) : [hx, hy];
           heroCanvasPoint(ctx, ...release, opts.professionHand);
           opts.professionHand.serial = anim.attackSerial;
+        }
+        // The painted profession rig can also carry a wand, orb or one
+        // of the newer spell tools. Release at its tip after rotating the arm.
+        const launch = opts.shotHands?.main;
+        if (!off && opts.weaponType === 'magic' && launch?.want && launch.want === anim?.attackSerial && ctx.getTransform) {
+          const tip = heldReleasePoint(item, hx, hy, { ...motion, angle });
+          if (tip) {
+            heroCanvasPoint(ctx, ...tip, launch);
+            launch.serial = launch.want;
+          }
         }
         // Close the painted thumb around the held item. The hand is part of
         // this same moving layer, including when the character faces left.

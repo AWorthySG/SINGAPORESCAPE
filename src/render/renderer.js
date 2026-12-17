@@ -98,11 +98,10 @@ import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker, paintDiveShoreTiles } from
 import { divePose, drawDiver } from './diver.js';
 import { DIG_SITE_BOX, drawDigGround } from './digart.js';
 import { drawSkyKite } from './wauart.js';
-import { drawClassShot, drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
+import { drawClassEffect, drawClassAuras } from './classfx.js';   // the Priest's and the Zealot's own elements
 import { drawClassField, drawConcealedFeet } from './classFieldFx.js';
-import { drawWindShot } from './windfx.js';   // Wind spells fly as gusts, not a ball
 import { trackProfessionShotTarget } from './professionShots.js';
-import { drawSpellBolt, fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, shotContactMs, spellPose } from './fxdepth.js';
+import { fxFade, fxGlow, fxProgress, fxRing, fxWave, isProfessionShot, isSpellShot, shotContactMs, spellPose } from './fxdepth.js';
 import { censerBolt } from './censerSwing.js';   // the bolt leaves the swinging censer
 import { namePill, drawPill, pillRes, PILL_ROW, textStamp, drawStamp, stampWidth, stampRes, stampLook, STAMP_LOOKS } from './namepill.js';
 import { wayfindingSign } from './wayfindingArt.js';
@@ -1873,15 +1872,18 @@ export class Renderer {
     for (const e of game.effects) {
       if (e.instant) {
         // Skill names, cast gestures and damage numbers remain immediate.
-        // Only the melee impact picture waits for its own pose's first
-        // contact. A rapid follow-up may be sharing that same pose.
+        // A spell's impact picture waits for its visible contact. A beam
+        // reaches the target early and a ground circle begins on release.
         if (e.type !== 'classAttack' || e.stage !== 'hit' || e._launched) continue;
         if (e._life0 === undefined) {
-          if (!clock || !(e.attackSerial >= clock.blowFrom && e.attackSerial <= clock.attackSerial) || now >= clock.firstHitAt) {
+          if (e.shot?.skillFlight && e.shot.el) {
+            e._showAt = Math.max(now, e.shot._showAt ?? now) + shotContactMs(e.shot);
+          } else if (clock && e.attackSerial >= clock.blowFrom && e.attackSerial <= clock.attackSerial && now < clock.firstHitAt) {
+            e._showAt = clock.firstHitAt;
+          } else {
             e._launched = true;
             continue;
           }
-          e._showAt = clock.firstHitAt;
           e._life0 = e.maxLife;
         }
       }
@@ -1951,7 +1953,8 @@ export class Renderer {
           // Release can move the first shot's endpoint with a walking foe.
           // Start the next segment at that same pixel and projection row.
           const first = e.follows;
-          e.ex += first.ex - e.x; e.ey += first.ey - e.y;
+          // Pop Quiz travels on to a different foe. Only the origin moves.
+          if (e.kind !== 'quiz_paper') { e.ex += first.ex - e.x; e.ey += first.ey - e.y; }
           e.x = first.ex; e.y = first.ey;
           if (first._launchRow !== undefined) e._launchRow = first.ey + 20 - (first.targetOffsetY || 0);
           if (first._pointBlank && e.gun === 'rifle') {
@@ -2268,11 +2271,12 @@ export class Renderer {
         continue;
       }
       if (!projectile) continue;
+      const options = this._shotOptions ||= { targetTracked: true };
+      options.calm = calm; options.detail = accents; options.accent = accent;
+      options.ox = ox; options.oy = oy;
       if (!spell) {
-        const options = this._shotOptions ||= { targetTracked: true };
+        options.pose = null;
         options.rodTip = this._rodTip; options.hand = this._professionHand;
-        options.calm = calm; options.detail = accents; options.accent = accent;
-        options.ox = ox; options.oy = oy;
         drawFlight(ctx, e, shotFlightProgress(e), options);
         continue;
       }
@@ -2283,15 +2287,9 @@ export class Renderer {
       const shot = cz?.e ?? e, phase = cz?.t ?? t;
       const pose = spellPose(shot, phase, this._spellPose || (this._spellPose = {}));
       if (pj) applyRow(ctx, pj, pose.row - oy);
-      // A Priest's or Zealot's own element: a beam, a falling blade, a ground circle... (classfx.js).
-      if (drawClassShot(ctx, shot, phase, ox, oy, game, accent, pose)) continue;
-      // Wind: curling streaks of air (windfx.js), its class accent worn under the lead streak.
-      if (shot.el === 'wind') { drawWindShot(ctx, shot, phase, ox, oy, accents, calm, accent); continue; }
-      drawSpellBolt(ctx, shot, pose, phase, ox, oy, accents, calm);
-      if (accent) {
-        const r = shot.crit ? 9.3 : 6.2;
-        fxRing(ctx, pose.x - ox, pose.y - oy, r, r * 0.9, accent.colour, 1.35, 0.56, false);
-      }
+      options.pose = pose;
+      options.game = game;
+      drawFlight(ctx, shot, phase, options);
     }
   }
 

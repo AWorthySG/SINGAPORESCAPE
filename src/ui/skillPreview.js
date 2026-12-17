@@ -3,12 +3,18 @@
 // directly so scrubbing backwards never creates gameplay events.
 import { requestGameFrame } from '../core/loop-controller.js';
 import { ABILITY_BY_ID } from '../data/abilities.js';
+import { classAttackArt, skillFlourish } from '../data/classAttackArt.js';
+import { classSpell } from '../data/magic.js';
+import { magicContact, magicShot } from '../data/magicShots.js';
 import { burstSize } from '../data/rangedShots.js';
 import { CLASS_BY_ID, starterWeapon, weaponTypeOf } from '../data/classes.js';
 import { canDualWield, starterOffhand } from '../game/equipment.js';
 import { equippedWeaponAppearance } from '../game/appearance.js';
 import { isArrow, loadedRound } from '../game/rounds.js';
 import { SHORTBOW_ARROWS } from '../game/volleys.js';
+import { shotFlightProgress } from '../render/airdepth.js';
+import { drawClassAttack } from '../render/classAttackFx.js';
+import { shotContactMs } from '../render/fxdepth.js';
 import { sampleActiveSkill } from '../render/heroanim.js';
 import { itemIconImage } from '../render/icons.js';
 import { drawFlight, rangedKind } from '../render/skills/flight.js';
@@ -23,6 +29,11 @@ function loadout(game, cls, skill) {
   const weaponId = starterWeapon(cls);
   const dualWield = canDualWield(weaponId, cls);
   return { hasWeapon: true, weaponId, dualWield, offhandWeaponId: dualWield ? starterOffhand(cls) : null };
+}
+
+function spellMark(cls, skill, weaponType, stage) {
+  return { ...classAttackArt(cls, skill, stage, weaponType), stage, weaponType, key: skill.key,
+    flourish: skillFlourish(skill, stage), size: skill.tier === 'ultimate' ? 1.5 : 1.06 };
 }
 
 function preview(button, game, skill, cls) {
@@ -40,8 +51,19 @@ function preview(button, game, skill, cls) {
     gait: { phase: 0, move: 0, turn: 0, run: false } };
   const first = sampleActiveSkill(skill.id, 0, info);
   const peak = first.hits?.length ? Math.min(...first.hits) : .5;
-  const kind = first.kind === 'combat' && first.hits?.length && rangedKind(info.weapon);
-  const scale = 4.4, originX = kind ? 162 : 282, originY = 253;
+  const magic = (skill.mode || opts.weaponType) === 'magic';
+  const attacks = first.kind === 'combat' && first.hits?.length;
+  const chosen = game.jobClass === cls ? game.player?.spell : null;
+  const spell = magic && attacks ? magicShot(info.weapon, classSpell(cls, chosen), skill.id) : null;
+  const kind = attacks && (spell?.kind || rangedKind(info.weapon));
+  const caster = magic && spellMark(cls, skill, info.weapon, spell && !skill.strike ? 'cast' : 'support');
+  const impact = spell && spellMark(cls, skill, info.weapon, 'hit');
+  // Keep the target in the frame for falling blades, rings and landings.
+  // Sanctuary spreads up to 84 rig pixels either side of the target.
+  const wide = spell?.el === 'sanctuary';
+  const scale = wide ? 2.9 : magic ? 3.7 : 4.4;
+  const originX = wide ? 147 : spell ? 196 : kind ? 162 : 282;
+  const originY = wide ? 237 : magic ? 244 : 253;
   const equipped = game.jobClass === cls ? game.equipment : null;
   const roundId = kind === 'bullet' && equipped ? loadedRound(equipped, info.weapon) : null;
   const quiver = equipped?.ammo;
@@ -49,8 +71,13 @@ function preview(button, game, skill, cls) {
   const rodTip = kind === 'rod_hook' ? {} : null;
   const releases = [];
   const duration = skill.ride ? 1800 : 1250;
-  let playing = !(game.reduceMotion || prefersReducedMotion());
-  let u = playing ? 0 : peak, last = null, pending = false;
+  // Leave the end of the clip for the spell's impact. Reduced motion
+  // starts on a visible spell frame, including the blade entering from above.
+  const travel = spell ? Math.min(.31, (1 - peak) * .58) : 0;
+  const still = peak + travel * (spell?.el === 'judgement' ? .65 : .46);
+  const calm = game.reduceMotion || prefersReducedMotion();
+  let playing = !calm;
+  let u = playing ? 0 : still, last = null, pending = false;
 
   // The slider can jump straight to recovery. Sample each hand at its
   // actual release marker before clearing the canvas for the requested
@@ -63,8 +90,14 @@ function preview(button, game, skill, cls) {
     drawPlayer(ctx, 0, -15, { ...opts, anim, time: marker * duration, swingK: marker,
       shotHands: { [index ? 'off' : 'main']: hand }, professionHand: tool, rodTip });
     const tip = rodTip?.x != null ? rodTip : hand.serial === hand.want ? hand : tool;
-    if (tip.x == null) return null;
-    const x = (tip.x - originX) / scale, y = (tip.y - originY) / scale;
+    if (tip.x == null && !spell) return null;
+    const x = tip.x == null ? 15 : (tip.x - originX) / scale;
+    const y = tip.y == null ? -18 : (tip.y - originY) / scale;
+    if (spell) {
+      const contact = Math.min(magicContact(kind), (1 - marker - travel) * duration);
+      return [{ ...spell, x, y, ex: (canvas.width - originX) / scale - (wide ? 87 : 32), ey: -17,
+        fromCaster: true, contact, maxLife: travel * duration + contact }];
+    }
     const ex = (canvas.width - originX) / scale + 20;
     const ey = kind === 'bullet' ? y : -17;
     const count = info.weapon === 'shortbow' ? SHORTBOW_ARROWS : 1;
@@ -85,7 +118,7 @@ function preview(button, game, skill, cls) {
       // Paired clips may lead with the far hand. Keep the weapon's own
       // marker order and leave time to finish both flights before replay.
       anim.hits.forEach((marker, index) => {
-        const span = Math.min(kind === 'bullet' ? .26 : .39, 1 - marker);
+        const span = spell ? 1 - marker : Math.min(kind === 'bullet' ? .26 : .39, 1 - marker);
         if (u >= marker && u < marker + span) releases[index] ??= capture(index, marker, span);
       });
     }
@@ -99,13 +132,23 @@ function preview(button, game, skill, cls) {
       ctx.setTransform(scale, 0, 0, scale, originX, originY);
       drawShadow(ctx, 0, 0, 11, 4);
       drawPlayer(ctx, 0, -15, { ...opts, anim, time, rodTip, swingK: anim.kind === 'combat' ? u : -1 });
+      if (caster && u >= .12) {
+        const support = caster.stage === 'support';
+        drawClassAttack(ctx, caster, 0, support ? -14 : -21, (u - .12) / (support ? .82 : peak + .1), game.lowFx, calm);
+      }
       releases.forEach((shots, index) => {
         if (!shots) return;
-        const t = (u - anim.hits[index]) * duration / shots[0].maxLife;
-        if (t < 0 || t >= 1) return;
+        const elapsed = (u - anim.hits[index]) * duration;
+        if (elapsed < 0) return;
         for (const shot of shots) {
-          shot.life = (1 - t) * shot.maxLife;
-          drawFlight(ctx, shot, t, { rodTip });
+          shot.life = shot.maxLife - elapsed;
+          if (shot.life > 0) drawFlight(ctx, shot, shotFlightProgress(shot), { rodTip, calm, detail: !game.lowFx });
+          if (impact) {
+            const at = shotContactMs(shot);
+            const age = (elapsed - at) / ((1 - peak) * duration - at);
+            // Leave space for the teacher's marking and other tool landings.
+            if (age >= 0) drawClassAttack(ctx, impact, shot.ex, shot.ey - (shot.contact ? 25 : 6), age, game.lowFx, calm);
+          }
         }
       });
     }
