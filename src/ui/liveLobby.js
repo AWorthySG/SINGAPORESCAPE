@@ -7,6 +7,7 @@ import { skillIconSVG } from '../render/icons.js';
 import { connectLive } from './liveConnection.js';
 import { LIVE_MODES } from '../arena/liveCombat.js';
 import { BOT_DIFFICULTIES } from '../arena/livePractice.js';
+import { readRankedChoice } from '../arena/liveRanked.js';
 import { liveGuide, liveStatsText, manualControls, mountLiveBoard } from './liveBoard.js';
 
 const classes = [...VALID_CLASSES].sort((a, b) => CLASS_BY_ID[a].name.localeCompare(CLASS_BY_ID[b].name));
@@ -49,15 +50,69 @@ function classPicker(picks, side) {
   return card;
 }
 
-// A labelled drop-down that writes its choice back into picks.
-function choice(picks, field, label, options) {
-  const wrap = el('label', 'live-choice', label);
-  const select = el('select');
-  for (const [value, text] of options) select.add(new Option(text, value));
-  select.value = picks[field];
-  select.addEventListener('change', () => { picks[field] = select.value; });
-  wrap.append(select);
+// The three formats as cards, each with its rules in a line and a row of
+// coloured dots for the sides (yours in mint).
+const MODE_CARDS = {
+  '1v1': { dots: ['mine', 'foe'], rules: 'One rival. Knock them out, or have more life when time runs out.' },
+  '2v2': { dots: ['mine', 'mine', 'gap', 'foe', 'foe'], rules: 'You and an ally against two. At time-out, team life plus hawker points wins.' },
+  ffa4: { dots: ['mine', 'foe', 'gold', 'lilac'], rules: 'Four fighters, each on their own. Last one standing, or the most life.' },
+};
+
+function modeCards(picks) {
+  const group = el('div', 'live-modes');
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-label', 'Match');
+  const cards = Object.entries(LIVE_MODES).map(([id, mode]) => {
+    const card = el('button', 'live-mode');
+    card.type = 'button';
+    card.dataset.format = id;
+    card.setAttribute('role', 'radio');
+    const look = MODE_CARDS[id] || { dots: [], rules: '' };
+    card.innerHTML = '<span class="live-dots" aria-hidden="true">'
+      + look.dots.map(d => '<i data-side="' + d + '"></i>').join('') + '</span><b></b><small></small>';
+    card.querySelector('b').textContent = mode.name;
+    card.querySelector('small').textContent = look.rules;
+    card.addEventListener('click', () => { picks.format = id; mark(); });
+    group.append(card);
+    return card;
+  });
+  function mark() {
+    for (const card of cards) card.setAttribute('aria-checked', String(card.dataset.format === picks.format));
+  }
+  mark();
+  return group;
+}
+
+// A row of cream pills for one setting; the chosen one is petrol.
+function pills(picks, field, label, options) {
+  const wrap = el('div', 'live-pills');
+  wrap.setAttribute('role', 'radiogroup');
+  wrap.setAttribute('aria-label', label);
+  wrap.append(el('span', '', label));
+  const buttons = options.map(([value, text]) => {
+    const b = el('button', 'live-pill', text);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.addEventListener('click', () => { picks[field] = value; mark(); });
+    wrap.append(b);
+    return [value, b];
+  });
+  function mark() { for (const [value, b] of buttons) b.setAttribute('aria-checked', String(value === picks[field])); }
+  mark();
   return wrap;
+}
+
+// The window kit's mint switch: start every match with Auto fighting.
+function autoSwitch(picks) {
+  const row = el('label', 'live-switch');
+  const box = el('input');
+  box.type = 'checkbox';
+  box.setAttribute('role', 'switch');
+  box.checked = !!picks.auto;
+  box.addEventListener('change', () => { picks.auto = box.checked; });
+  row.append(box, el('span', 'live-switch-track'), el('span', 'live-switch-text', 'Start with Auto on'));
+  row.title = 'The computer fights for you until you press a skill or move. Switch it off any time on the match board.';
+  return row;
 }
 
 // Keep only the public room code, scoped to the current account and browser tab.
@@ -88,6 +143,10 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
   const saved = storage && savedRoom(storage);
   let session = null;
   let closed = false;
+  let ladder = null;
+  // Quick match is ranked or unranked by the ladder panel's switch (kept on
+  // this device). Private duels are never rated; the server has the last word.
+  const rankedOn = () => typeof picks.ranked === 'boolean' ? picks.ranked : readRankedChoice();
 
   function top() {
     const body = box.closest('#modal-body');
@@ -228,7 +287,8 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     }
     try {
       const connection = connectLive({
-        mode, code, cls: picks.cls, rival: picks.rival, format: picks.format, difficulty: picks.difficulty, look,
+        mode, code, cls: picks.cls, rival: picks.rival, format: picks.format, difficulty: picks.difficulty, auto: !!picks.auto,
+        look, ranked: practice ? false : rankedOn(),
         onWaiting: room => { if (session === run) waiting(run, room); },
         onMatch: room => { if (session === run) match(run, room); },
         onStatus: text => { if (session === run) status.textContent = text; },
@@ -252,19 +312,27 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
   }
   const header = el('div', 'ar-head live-head');
   header.innerHTML = '<span aria-hidden="true">' + skillIconSVG(practice ? 'defence' : 'attack', 38) + '</span><div><h3>'
-    + (practice ? 'Practice against the computer' : 'Fight other players') + '</h3><b>Battleground · 5 minutes · Unranked</b></div>';
+    + (practice ? 'Practice against the computer' : 'Fight other players') + '</h3><b></b></div>';
+  const headline = header.querySelector('b');
+  const describe = () => {
+    headline.textContent = 'Battleground · 5 minutes · '
+      + (practice ? 'Practice, unrated' : rankedOn() ? 'Ranked quick match' : 'Unranked');
+  };
+  describe();
   const picksBox = el('div', 'ar-picks');
   picksBox.append(classPicker(picks, 'cls'));
   const guide = el('details', 'live-controls');
   guide.innerHTML = '<summary>How to move, aim and attack</summary>' + manualControls;
-  const formats = Object.entries(LIVE_MODES).map(([id, mode]) => [id, mode.name]);
   const settings = el('div', 'live-settings');
-  settings.append(choice(picks, 'format', 'Match', formats));
-  if (practice) settings.append(choice(picks, 'difficulty', 'Computer', BOT_DIFFICULTIES.map(d => [d, d[0].toUpperCase() + d.slice(1)])));
-  panel.append(header, el('p', 'arena-note', 'Aim every shot. Each click, tap or key press makes one attack. Skills lock their direction when the cast starts. '
-    + 'Take cover behind HDB blocks and viaduct pillars, hold the hawker centre for points, and grab food, umbrellas and teh tarik. '
-    + 'Player damage is cut by 90%, and in the last minute a ring closes on the hawker centre. Switch on Auto in a match to let the computer fight for you.'),
-  settings, guide, picksBox);
+  settings.append(modeCards(picks));
+  const options = el('div', 'live-options');
+  if (practice) options.append(pills(picks, 'difficulty', 'Computer', BOT_DIFFICULTIES.map(d => [d, d[0].toUpperCase() + d.slice(1)])));
+  options.append(autoSwitch(picks));
+  settings.append(options);
+  panel.append(header, settings, el('p', 'arena-note', 'Aim every shot. Each click, tap or key press makes one attack. Skills lock their direction when the cast starts. '
+    + 'Take cover behind HDB blocks and viaduct pillars, hold the hawker centre for points, and grab chicken rice, umbrellas and teh tarik. '
+    + 'Player damage is cut by 90%, and in the last two minutes a ring closes on the hawker centre.'),
+  guide, picksBox);
   if (practice) {
     picksBox.append(classPicker(picks, 'rival'));
     panel.append(button('Start practice', () => start('practice')));
@@ -292,11 +360,26 @@ export function mountLiveLobby(box, { tabs, picks, practice, account, signIn, re
     });
     panel.append(button('Quick match', () => start('quick')), form);
   }
+  if (!practice) {
+    // Ranked & Ladder: another module (src/ui/liveLadder.js) fills this
+    // slot when it exists. It loads lazily and the lobby works without it.
+    const slot = el('section', 'live-ladder-slot');
+    slot.id = 'live-ladder-slot';
+    slot.setAttribute('aria-label', 'Ranked and ladder');
+    panel.append(slot);
+    const ctx = { account, picks, signIn, format: picks.format, start: mode => start(mode), status: text => { status.textContent = text; },
+      onRanked: on => { picks.ranked = on; describe(); } };
+    import('./liveLadder.js').then(m => {
+      if (!closed && slot.isConnected) ladder = m.mountLadderPanel?.(slot, ctx) || null;
+    }).catch(() => {});
+  }
   panel.append(el('p', 'arena-note', 'Move and attack in real time with equal starting life. Gear and levels stay out of the duel. Find a safe spot first because the world keeps running.'));
   if (storage) panel.append(el('p', 'arena-note', 'If you disconnect during a duel, reopen Live PvP and reconnect within 12 seconds.'));
 
   return () => {
     closed = true;
+    ladder?.destroy?.();
+    ladder = null;
     // Leave the public queue right away. Detach from a private room or
     // live match so the player can reconnect before the server deadline.
     stop(session?.quick);

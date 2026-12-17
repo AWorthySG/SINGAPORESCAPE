@@ -14,6 +14,7 @@
 // close the socket on anything longer), so fitLook trims the least
 // important parts first.
 import { VALID_CLASSES } from './rules.js';
+import { describeCosmetic } from './liveRanked.js';
 
 const KEY = 'singaporescape:arena:look:v1';
 export const LOOK_LIMIT = 220;
@@ -129,11 +130,18 @@ export function fitLook(look, limit = LOOK_LIMIT) {
   return out;
 }
 
-/** A short line for a fighter's name pill when nothing richer draws it. */
+/** A worn title, badge or frame as players read it: a ranked reward id
+ *  ('title-gold') becomes its name; anything else is shown as it is. */
+export function cosmeticName(value) {
+  if (typeof value !== 'string' || !value) return '';
+  return describeCosmetic(value)?.name || value;
+}
+
+/** A short line for a fighter's tooltip: title, levels and boss kills. */
 export function lookLine(look) {
   if (!look) return '';
   const parts = [];
-  if (look.title) parts.push(look.title);
+  if (look.title) parts.push(cosmeticName(look.title));
   if (look.combatLevel) parts.push('Cb ' + look.combatLevel);
   if (look.totalLevel) parts.push('Total ' + look.totalLevel);
   if (look.badges?.bosses) parts.push(look.badges.bosses + ' bosses');

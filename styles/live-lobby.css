@@ -154,3 +154,119 @@
   }
   #game-root .live-lobby .live-private h3 { grid-column: 1 / -1; }
 }
+
+/* Match format cards, practice difficulty pills and the Auto switch.
+   Cream cards with the navy edge; the chosen card turns mint. */
+#game-root .live-lobby .live-settings { display: grid; gap: 10px; min-width: 0; }
+#game-root .live-lobby .live-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#game-root #modal-body .live-lobby .live-mode {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 4px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 11px 11px;
+  text-align: left;
+  color: var(--wk-ink);
+  background: var(--wk-cream-hi);
+  border: 2px solid var(--wk-ink);
+  border-radius: 14px;
+  box-shadow: var(--wk-pill-shadow);
+  font: 650 var(--fs-xs)/1.3 var(--font);
+  cursor: pointer;
+}
+#game-root #modal-body .live-lobby .live-mode:hover { background: var(--wk-hover); }
+#game-root #modal-body .live-lobby .live-mode:active { transform: translateY(2px); box-shadow: none; }
+#game-root #modal-body .live-lobby .live-mode[aria-checked="true"] {
+  background: var(--wk-mint-soft);
+  border-color: var(--wk-mint-edge);
+  box-shadow: 0 0 0 2px var(--wk-ink), var(--wk-pill-shadow);
+}
+#game-root .live-mode b { font-size: var(--fs-md); font-weight: 950; }
+#game-root .live-mode small { color: var(--wk-muted); font: inherit; overflow-wrap: anywhere; }
+#game-root .live-dots { display: flex; gap: 3px; align-items: center; }
+#game-root .live-dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--wk-ink);
+  background: #ff9486;
+}
+#game-root .live-dots i[data-side="mine"] { background: #74f5c4; }
+#game-root .live-dots i[data-side="gold"] { background: #ffdb75; }
+#game-root .live-dots i[data-side="lilac"] { background: #c9a6ff; }
+#game-root .live-dots i[data-side="gap"] { width: 6px; border: 0; background: none; }
+#game-root .live-lobby .live-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+#game-root .live-lobby .live-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#game-root .live-lobby .live-pills > span { font-weight: 900; margin-right: 2px; }
+#game-root #modal-body .live-lobby .live-pill {
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 14px;
+  color: var(--wk-ink);
+  background: var(--wk-cream-hi);
+  border: 2px solid var(--wk-ink);
+  border-radius: 999px;
+  box-shadow: var(--wk-pill-shadow);
+  font: 850 var(--fs-sm)/1 var(--font);
+}
+#game-root #modal-body .live-lobby .live-pill[aria-checked="true"] { background: var(--wk-petrol); color: var(--wk-cream-hi); }
+#game-root .live-lobby .live-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  font-weight: 900;
+  cursor: pointer;
+  position: relative;
+}
+#game-root .live-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#game-root .live-switch-track {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  flex: none;
+  border-radius: 999px;
+  border: 2px solid var(--wk-ink);
+  background: var(--wk-cream);
+  box-shadow: var(--wk-pill-shadow);
+  transition: background .15s;
+}
+#game-root .live-switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--wk-ink);
+  background: var(--wk-cream-hi);
+  transition: left .15s;
+  box-sizing: border-box;
+}
+#game-root .live-switch input:checked + .live-switch-track { background: var(--wk-mint); }
+#game-root .live-switch input:checked + .live-switch-track::after { left: 22px; }
+#game-root .live-switch input:focus-visible + .live-switch-track { box-shadow: var(--wk-ring-band); }
+/* Ranked & Ladder: filled by src/ui/liveLadder.js when it is present. */
+#game-root .live-lobby .live-ladder-slot:empty { display: none; }
+@container arena (max-width: 520px) {
+  #game-root .live-lobby .live-modes { grid-template-columns: minmax(0, 1fr); }
+  #game-root #modal-body .live-lobby .live-mode {
+    grid-template-columns: 82px minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: center;
+  }
+  #game-root .live-mode .live-dots { grid-row: 1 / 3; }
+}

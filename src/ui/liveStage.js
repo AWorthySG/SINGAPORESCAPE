@@ -1,6 +1,6 @@
 // The live board owns the animation clock. Draw the same heroes as HeroStage
 // directly into this canvas so a late update never starts a second timeline.
-import { PICKUPS, liveAim } from '../arena/liveCombat.js';
+import { MAX_SP, PICKUPS, liveAim } from '../arena/liveCombat.js';
 import { getLiveMap } from '../arena/liveMap.js';
 import { MAX_HP, moveKeysFor } from '../arena/rules.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
@@ -13,6 +13,9 @@ import { drawFlight } from '../render/skills/flight.js';
 import { duelSkill } from './duelSkills.js';
 import { drawClassHero, swingActor, titleArtSrc } from './title.js';
 import { motionReduced } from './uifx.js';
+import { SOLID_LOOK, createLiveArt } from './liveArt.js';
+import { cosmeticName } from '../arena/liveLook.js';
+import { describeCosmetic } from '../arena/liveRanked.js';
 
 const INK = '#14202b', CREAM = '#fffaf0', GOLD = '#ffdb75';
 const HOME = '#74f5c4', AWAY = '#ff9486', ALLY = '#9cc8ff', TAU = Math.PI * 2;
@@ -21,7 +24,10 @@ const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 // Keep room for the roof of the bus, its wheels and the overhead indicators.
 // The court fits the canvas. A bigger map is drawn smaller with a camera
 // that follows the local fighter (see camera()); these values change then.
-let SX = .872, SY = .65, OX = 64, OY = 88, FIELD = getLiveMap('court');
+// VW × VH is the canvas in stage units. The court is always 1000×400. On a
+// phone the battleground zooms in (a narrower VW, so fighters and names stay
+// readable) and grows taller in portrait (see the board's CSS).
+let SX = .872, SY = .65, OX = 64, OY = 88, VW = 1000, VH = 400, FIELD = getLiveMap('court');
 const X = x => OX + SX * x;
 const Y = y => OY + SY * y;
 
@@ -33,81 +39,95 @@ function camera(state, seat) {
   }
   SX = .74; SY = .55;
   const me = state.fighters[seat];
-  OX = clamp(500 - SX * me.x, 1000 - 40 - SX * FIELD.width, 40);
-  OY = clamp(220 - SY * me.y, 400 - 50 - SY * FIELD.height, 90);
+  OX = clamp(VW / 2 - SX * me.x, VW - 40 - SX * FIELD.width, 40);
+  OY = clamp(VH * .55 - SY * me.y, VH - 50 - SY * FIELD.height, 90);
 }
 
-const SOLID_LOOK = {
-  hdb: ['#f1d9b5', '#c99f74', 46], shophouse: ['#ffc4a8', '#d98c74', 30], station: ['#cfe4ef', '#87a9bc', 36],
-  pillar: ['#dcd6cf', '#a59c92', 40], stall: ['#ffe28c', '#d5a648', 10],
-};
-const PICKUP_LOOK = { food: ['#ffcf73', 'F'], shield: ['#94e8ff', 'S'], sp: ['#c9a6ff', 'SP'] };
+// The part of the field the camera shows, in field units (for the minimap).
+function viewRect() {
+  return { x0: -OX / SX, x1: (VW - OX) / SX, y0: (-OY - FEET) / SY, y1: (VH - OY - FEET) / SY };
+}
 
-// Plain shapes for the battleground until it has painted art: grass,
-// canals, cover with a little height, the hawker zone, pickups and ring.
-function paintMap(ctx, state, now) {
+// The battleground: the baked painted ground (liveArt.js), the hawker
+// centre lit for whoever holds it, pickups and the closing ring. Cover is
+// drawn later, sorted with the fighters. Without art, plain shapes.
+function paintMap(ctx, state, now, art, resolution, calm) {
   const map = FIELD;
-  ctx.fillStyle = '#2f5d4f';
-  ctx.fillRect(0, 0, 1000, 400);
   const g = (x, y) => [X(x), Y(y) + FEET];
-  const box = (r, lift = 0) => {
+  const box = r => {
     const [x, y] = g(r.x, r.y);
-    return [x, y - lift, SX * r.w, SY * r.h];
+    return [x, y, SX * r.w, SY * r.h];
   };
-  ctx.fillStyle = '#9fc77b';
-  ctx.fillRect(...box({ x: 0, y: 0, w: map.width, h: map.height }));
-  ctx.fillStyle = '#5aa6c9';
-  for (const r of map.water) ctx.fillRect(...box(r));
+  if (art) {
+    art.ground(ctx, X(0), Y(0), VW, VH, resolution);
+    art.water(ctx, X, Y, now, VW, VH);
+  } else {
+    ctx.fillStyle = '#2f5d4f';
+    ctx.fillRect(0, 0, VW, VH);
+    ctx.fillStyle = '#9fc77b';
+    ctx.fillRect(...box({ x: 0, y: 0, w: map.width, h: map.height }));
+    ctx.fillStyle = '#5aa6c9';
+    for (const r of map.water) ctx.fillRect(...box(r));
+  }
+  // Mint when your side holds the hawker centre, coral for a rival, gold
+  // while it is contested. The painted floor shows through.
   const zone = map.objective;
   const holder = state.holder;
   const mine = state.fighters[state.seat ?? 0];
-  ctx.beginPath();
-  ctx.ellipse(X(zone.x), Y(zone.y) + FEET, SX * zone.r, SY * zone.r, 0, 0, TAU);
-  ctx.fillStyle = holder == null ? '#fff6ca40' : holder === -1 ? '#ffdb7555' : holder === mine?.team ? '#74f5c455' : '#ff948655';
-  ctx.fill();
-  stroke(ctx, '#fff6caac', 3);
+  if (holder != null) {
+    ctx.beginPath();
+    ctx.ellipse(X(zone.x), Y(zone.y) + FEET, SX * zone.r, SY * zone.r, 0, 0, TAU);
+    ctx.fillStyle = holder === -1 ? '#ffdb7540' : holder === mine?.team ? '#74f5c440' : '#ff948645';
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = holder === -1 ? GOLD : holder === mine?.team ? HOME : AWAY;
+    if (!calm) ctx.lineDashOffset = -now / 40;
+    ctx.setLineDash([18, 12]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+  }
   for (const p of state.pickups || []) {
-    const ready = p.readyAt <= now, [colour, letter] = PICKUP_LOOK[p.kind];
     const [x, y] = g(p.x, p.y);
-    ctx.globalAlpha = ready ? 1 : .3;
-    oval(ctx, x, y, 15, 11, colour, INK, 3);
-    ctx.font = '900 11px Nunito, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = INK;
-    ctx.fillText(letter, x, y);
+    if (x < -40 || x > VW + 40 || y < -40 || y > VH + 40) continue;
+    if (art) { art.pickup(ctx, p, x, y, now); continue; }
+    ctx.globalAlpha = p.readyAt <= now ? 1 : .3;
+    oval(ctx, x, y, 15, 11, '#ffcf73', INK, 3);
     ctx.globalAlpha = 1;
   }
-  // Cover is drawn after the ground so it reads as standing up from it.
-  const sorted = [...map.solids].sort((a, b) => (a.y + a.h) - (b.y + b.h));
-  for (const r of sorted) {
-    const [top, side, lift] = SOLID_LOOK[r.kind] || SOLID_LOOK.hdb;
-    const [x, y, w, h] = box(r);
-    ctx.fillStyle = side;
-    ctx.fillRect(x, y + h - lift, w, lift);
-    ctx.fillStyle = top;
-    ctx.fillRect(x, y - lift, w, h);
-    ctx.strokeStyle = INK; ctx.lineWidth = 2;
-    ctx.strokeRect(x, y - lift, w, h + lift);
-    if (r.kind === 'hdb' || r.kind === 'station' || (r.kind === 'shophouse' && r.y < map.height / 2)) {
-      ctx.font = '900 10px Nunito, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = INK;
-      ctx.fillText(r.name, x + w / 2, y - lift + h / 2);
-    }
-  }
-  const ring = state.ring;
-  if (ring) {
+  ring(ctx, state, now, calm);
+}
+
+// The closing ring: everything outside it is dimmed, with a moving dashed
+// edge. In the 20 seconds before it starts, a dotted circle shows where it
+// will finish, so players can head in early.
+function ring(ctx, state, now, calm) {
+  const rule = state.rules?.ring, current = state.ring;
+  const cx = rule ? X(rule.x) : 0, cy = rule ? Y(rule.y) + FEET : 0;
+  if (rule && !current && now >= rule.start - 20000 && now < rule.start) {
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, 1000, 400);
-    ctx.ellipse(X(ring.x), Y(ring.y) + FEET, SX * ring.r, SY * ring.r, 0, 0, TAU);
-    ctx.fillStyle = '#7a1f4a40';
-    ctx.fill('evenodd');
-    ctx.beginPath();
-    ctx.ellipse(X(ring.x), Y(ring.y) + FEET, SX * ring.r, SY * ring.r, 0, 0, TAU);
-    stroke(ctx, '#ff6f9a', 4);
+    ctx.ellipse(cx, cy, SX * rule.to, SY * rule.to, 0, 0, TAU);
+    ctx.setLineDash([4, 10]);
+    stroke(ctx, '#14202b88', 6);
+    stroke(ctx, '#ff6f9a', 3);
     ctx.restore();
   }
+  if (!current) return;
+  const x = X(current.x), y = Y(current.y) + FEET;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, VW, VH);
+  ctx.ellipse(x, y, SX * current.r, SY * current.r, 0, 0, TAU);
+  ctx.fillStyle = '#6a1d4a4d';
+  ctx.fill('evenodd');
+  ctx.beginPath();
+  ctx.ellipse(x, y, SX * current.r, SY * current.r, 0, 0, TAU);
+  stroke(ctx, INK, 8);
+  if (!calm) ctx.lineDashOffset = now / 30;
+  ctx.setLineDash([22, 10]);
+  stroke(ctx, '#ff6f9a', 4.5);
+  ctx.restore();
 }
 const SCALE = 1.55, FEET = 34;
 
@@ -116,8 +136,8 @@ const SCALE = 1.55, FEET = 34;
 export function livePoint(canvas, clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
   return {
-    x: ((clientX - rect.left) * 1000 / (rect.width || 1) - X(0)) / SX,
-    y: ((clientY - rect.top) * 400 / (rect.height || 1) - Y(0)) / SY,
+    x: ((clientX - rect.left) * VW / (rect.width || 1) - X(0)) / SX,
+    y: ((clientY - rect.top) * VH / (rect.height || 1) - Y(0)) / SY,
   };
 }
 
@@ -423,18 +443,67 @@ function paintFighter(ctx, actor, f, now, calm) {
 
 // A solid ring and down arrow always mark the local player. Opponents
 // have segmented rings, also distinguishable without relying on colour.
+// Above each fighter: a name pill (with a cosmetic title and badge when the
+// fighter carries a `look`), an Auto tag, then life and SP bars. Ranked
+// rewards arrive as ids ('title-gold', 'badge-jade', 'frame-merlion'):
+// the title shows by name, a ranked badge as a star and a frame as the
+// pill's edge in its tier's colour. The RPG combat level rides in the pill.
+const FRAME_EDGE = { gold: GOLD, silver: '#d9e2e8', bronze: '#d89a63', mint: HOME, rose: '#ff9db8', petrol: '#2b6559',
+  jade: '#5fbf8f', merlion: '#2b6559' };
+
+function pill(ctx, text, x, y, fill, edge, colour, font) {
+  ctx.font = font;
+  const w = Math.ceil(ctx.measureText(text).width) + 14;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 9, w, 18, 9);
+  else ctx.rect(x - w / 2, y - 9, w, 18);
+  ctx.fillStyle = fill; ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = edge; ctx.stroke();
+  ctx.fillStyle = colour;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + .5);
+  return w;
+}
+
+export function nameTag(name, look) {
+  const short = s => { const t = String(s || '').trim(); return t.length > 16 ? t.slice(0, 15) + '…' : t; };
+  const ranked = id => describeCosmetic(id);
+  const badge = typeof look?.badge === 'string' && look.badge.trim()
+    ? (ranked(look.badge) ? '★' : short(look.badge).slice(0, 3)) : '';
+  const frame = ranked(look?.frame)?.tier || look?.frame;
+  const level = Number.isFinite(look?.combatLevel) && look.combatLevel >= 1 ? Math.floor(look.combatLevel) : 0;
+  return { name: short(name) || 'Fighter', title: short(cosmeticName(look?.title)), badge,
+    edge: FRAME_EDGE[frame] || null, level };
+}
+
 function marker(ctx, actor, f, now, offset) {
-  const x = X(f.x), y = Math.max(18, Y(f.y) - 68 + offset);
+  const x = X(f.x), y = Math.max(46, Y(f.y) - 68 + offset);
+  const out = !(f.hp > 0) || !!f.outAt;
   ctx.save();
   ctx.translate(x, y);
+  const tag = actor.tag;
+  const label = tag.name + (tag.level ? ' · Cb ' + tag.level : '') + (out ? ' · Out' : '');
+  const fill = actor.mine ? HOME : out ? '#d8d2c6' : CREAM;
+  const w = pill(ctx, (tag.badge ? tag.badge + ' ' : '') + label, 0, -27, fill, tag.edge || INK, INK, '900 12px Nunito, sans-serif');
+  if (!actor.mine && !out) {
+    // A coloured dot on the pill says which side the fighter is on.
+    oval(ctx, -w / 2 + 1, -27, 5, 5, actor.tint, INK, 2);
+  }
+  if (f.auto && !out) pill(ctx, 'Auto', w / 2 + 17, -27, '#8fdcac', INK, INK, '900 10px Nunito, sans-serif');
+  if (tag.title) {
+    ctx.font = '900 10px Nunito, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText(tag.title, 0, -43);
+    ctx.fillStyle = GOLD; ctx.fillText(tag.title, 0, -43);
+  }
   if (casting(f.cast, now)) {
     const progress = (now - f.cast.start) / (f.cast.hit - f.cast.start);
     ctx.beginPath();
     ctx.moveTo(-31, -11); ctx.lineTo(31, -11);
-    stroke(ctx, INK, 11);
+    stroke(ctx, INK, 9);
     ctx.beginPath();
     ctx.moveTo(-31, -11); ctx.lineTo(-31 + 62 * progress, -11);
-    stroke(ctx, GOLD, 6);
+    stroke(ctx, GOLD, 5);
   }
   ctx.beginPath();
   ctx.moveTo(-31, 0); ctx.lineTo(31, 0);
@@ -443,9 +512,17 @@ function marker(ctx, actor, f, now, offset) {
     ctx.beginPath(); ctx.moveTo(-31, 0); ctx.lineTo(-31 + 62 * f.hp / MAX_HP, 0);
     stroke(ctx, actor.tint, 8);
   }
+  if (!out) {
+    ctx.beginPath(); ctx.moveTo(-31, 9); ctx.lineTo(31, 9);
+    stroke(ctx, INK, 7);
+    if (f.sp > 0) {
+      ctx.beginPath(); ctx.moveTo(-31, 9); ctx.lineTo(-31 + 62 * Math.min(1, f.sp / MAX_SP), 9);
+      stroke(ctx, '#9bdcff', 3);
+    }
+  }
   if (actor.mine) {
     ctx.beginPath();
-    ctx.moveTo(-11, 7); ctx.lineTo(11, 7); ctx.lineTo(0, 18); ctx.closePath();
+    ctx.moveTo(-11, 15); ctx.lineTo(11, 15); ctx.lineTo(0, 26); ctx.closePath();
     ctx.fillStyle = actor.tint; ctx.fill(); stroke(ctx, INK, 3);
   }
   if (f.expose && f.exposeUntil > now) {
@@ -466,7 +543,7 @@ function projectile(ctx, actor, p, now, calm, detail) {
   if (age < 0 || now >= p.end) return;
   const duration = p.end - p.start;
   const x = X(p.ox + p.vx * age / 1000), y = Y(p.oy + p.vy * age / 1000);
-  if (x < 8 || x > 992 || y < 0 || y > 400) return;
+  if (x < 8 || x > VW - 8 || y < 0 || y > VH) return;
   if (!p.tail) oval(ctx, x, y + FEET, 11, 4, '#183c4088', actor.tint, 2);
   const cls = actor.classId, weapon = CLASS_BY_ID[cls].weapon;
   const skill = actor.skills[p.key];
@@ -548,18 +625,21 @@ function number(ctx, event, age, calm, compact, row) {
   ctx.font = compact ? '1000 36px Nunito, sans-serif' : '1000 28px Nunito, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const half = ctx.measureText(text).width / 2 + 6;
-  const x = clamp(X(event.x), half, 1000 - half);
+  const x = clamp(X(event.x), half, VW - half);
   const anchor = Y(clamp(event.y, 0, FIELD.height));
   const y = anchor - 100 - row * (compact ? 38 : 31);
   ctx.globalAlpha = clamp((780 - age) / 270, 0, 1);
   ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.fillStyle = colour;
-  const top = y < 24 ? Math.min(376, anchor + 72 + row * 36) : Math.max(24, y - (calm ? 0 : age / 21));
+  const top = y < 24 ? Math.min(VH - 24, anchor + 72 + row * 36) : Math.max(24, y - (calm ? 0 : age / 21));
   ctx.strokeText(text, x, top); ctx.fillText(text, x, top);
   ctx.restore();
 }
 
-export function mountLiveStage(canvas, seat) {
-  if (typeof Image === 'undefined') return { update() {}, destroy() {} };
+// users: each seat's display name. A fighter may carry an optional `look`
+// ({ title, badge, outfit, frame } strings, the cosmetics a player brings
+// from the world); the title, badge and frame go on the name pill.
+export function mountLiveStage(canvas, seat, users = []) {
+  if (typeof Image === 'undefined') return { update() {}, destroy() {}, viewRect };
   const calm = motionReduced(), detail = !canvas.closest('.low-fx');
   const ctx = canvas.getContext('2d');
   const backdrop = canvas.ownerDocument.createElement('canvas');
@@ -568,16 +648,20 @@ export function mountLiveStage(canvas, seat) {
     img.src = titleArtSrc(slot);
     return img;
   });
-  let painted = -1, closed = false, actors;
+  let painted = -1, closed = false, actors, art;
   function update(state, now, input) {
     if (closed || !ctx) return;
     const w = canvas.clientWidth;
     if (!w) return;
-    const resolution = clamp(w * (globalThis.devicePixelRatio || 1) / 1000, .8, detail ? 2 : 1);
-    const width = Math.round(resolution * 1000), height = Math.round(resolution * 400);
+    const court = (state.map || 'court') === 'court';
+    VW = court ? 1000 : Math.round(clamp(w * 1.65, 560, 1000));
+    // A taller canvas (portrait phones) shows more of the battleground.
+    VH = court ? 400 : Math.round(clamp(VW * (canvas.clientHeight || w * .4) / w, VW * .4, VW * .8));
+    const resolution = clamp(w * (globalThis.devicePixelRatio || 1) / VW, .8, detail ? 2 : 1);
+    const width = Math.round(resolution * VW), height = Math.round(resolution * VH);
     const ready = layers.filter(img => img.complete).length;
     camera(state, seat);
-    const court = FIELD.id === 'court';
+    if (!court && !art) art = createLiveArt(FIELD.id, { sx: SX, sy: SY, feet: FEET, detail, calm });
     if (court && (canvas.width !== width || canvas.height !== height || ready !== painted)) {
       canvas.width = backdrop.width = width;
       canvas.height = backdrop.height = height;
@@ -590,6 +674,7 @@ export function mountLiveStage(canvas, seat) {
     actors ??= fighters.map(({ cls, x, y }, i) => ({
       classId: cls, x, y, fx: i ? -1 : 1, phase: i * 701, gait: { phase: 0 },
       mine: i === seat,
+      tag: nameTag(i === seat ? 'You' : users[i], fighters[i].look),
       tint: i === seat ? HOME : (fighters[i].team ?? i) === (fighters[seat].team ?? seat) ? ALLY : AWAY,
       rideSize: cls === 'bus_captain' ? 41 : cls === 'delivery_rider' ? 48 : null,
       skills: Object.fromEntries(moveKeysFor(cls).map(k => [k, duelSkill(cls, k)])),
@@ -600,8 +685,8 @@ export function mountLiveStage(canvas, seat) {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (court) ctx.drawImage(backdrop, 0, 0);
-    ctx.scale(width / 1000, height / 400);
-    if (!court) paintMap(ctx, { ...state, seat }, now);
+    ctx.scale(width / VW, height / VH);
+    if (!court) paintMap(ctx, { ...state, seat }, now, art, resolution, calm);
     ctx.lineCap = ctx.lineJoin = 'round';
     const me = fighters[seat], aim = facing(me, input);
     const preview = state.winner == null ? liveAim(state, seat, input?.key || 'Z') : null;
@@ -624,8 +709,27 @@ export function mountLiveStage(canvas, seat) {
     // Paint from the back of the field to the front.
     const order = fighters.map((_, i) => i).sort((a, b) => fighters[a].y - fighters[b].y);
     const front = order.at(-1);
-    for (const i of order) {
-      const f = fighters[i], c = f.cast;
+    // Cover stands up from the ground, so it is sorted with the fighters by
+    // its front edge. It turns see-through while it hides you or an ally.
+    const scene = order.map(i => ({ y: fighters[i].y, i }));
+    if (art) {
+      for (const piece of art.layout) {
+        const r = piece.rect, left = X(r.x), right = X(r.x + r.w), base = Y(piece.front) + FEET;
+        if (right < -120 || left > VW + 120 || base < -20 || base - 200 > VH) continue;
+        const rise = art.height(piece);
+        const fade = actors.some((a, i) => {
+          const f = fighters[i];
+          if (a.tint === AWAY || f.y >= piece.front) return false;
+          const fx = X(f.x), fy = Y(f.y) + FEET - 30;
+          return fx > left - 24 && fx < right + 24 && fy > base - rise;
+        });
+        scene.push({ y: piece.front, piece, fade });
+      }
+      scene.sort((a, b) => a.y - b.y);
+    }
+    for (const item of scene) {
+      if (item.piece) { art.cover(ctx, item.piece, X, Y, item.fade); continue; }
+      const i = item.i, f = fighters[i], c = f.cast;
       paintFighter(ctx, actors[i], f, now, calm);
       if (c && !c.attack && c.key !== 'G' && now >= c.hit && now < c.hit + 310) {
         impact(ctx, actors[i], { type: 'support', key: c.key, x: f.x, y: f.y }, now - c.hit, calm, detail);
@@ -659,9 +763,12 @@ export function mountLiveStage(canvas, seat) {
   }
   return {
     update,
+    viewRect,
     destroy() {
       closed = true;
       actors = null;
+      art?.destroy();
+      art = null;
       layers.length = 0;
       backdrop.width = backdrop.height = 0;
     },

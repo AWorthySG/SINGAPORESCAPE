@@ -10,6 +10,7 @@ import { setAttr, setHidden, setStyle, setText } from './uifx.js';
 import { duelSkill } from './duelSkills.js';
 import { livePoint, mountLiveStage } from './liveStage.js';
 import { lookLine } from '../arena/liveLook.js';
+import { mountLiveHud } from './liveHud.js';
 
 const directions = { W: [0,-1], A: [-1,0], S: [0,1], D: [1,0],
   ARROWUP: [0,-1], ARROWLEFT: [-1,0], ARROWDOWN: [0,1], ARROWRIGHT: [1,0] };
@@ -72,10 +73,10 @@ function fighterCard(node, cls, user, mine, look) {
   if (art) image.src = art;
   else image.hidden = true;
   const name = CLASS_BY_ID[cls].name;
-  // The RPG carry-over (levels, badges) as a plain fallback line; a richer
-  // renderer can draw fighter.look itself.
+  // The stage draws the look (title, badge, frame and combat level) on the
+  // fighter's name pill; the card's tooltip adds the rest of the carry-over.
   const carry = lookLine(look);
-  node.querySelector('strong').textContent = (mine ? 'You' : user) + (look?.combatLevel ? ' · Cb ' + look.combatLevel : '');
+  node.querySelector('strong').textContent = mine ? 'You' : user;
   node.title = user + ' · ' + name + ' · ' + liveStatsText(cls) + (carry ? ' · ' + carry : '');
   const hp = node.querySelector('b'), bar = node.querySelector('.lb-hp i');
   const sp = node.querySelector('.lb-sp span'), spBar = node.querySelector('.lb-sp i');
@@ -115,21 +116,35 @@ function fighterCard(node, cls, user, mine, look) {
   };
 }
 
-// Larger matches list everyone else in one compact roster.
+// Larger matches list everyone else in one compact roster: a portrait,
+// the name with an ally or rival tag, and a life bar in the side's colour.
 function roster(node, fighters, users, seat) {
   node.classList.add('lb-roster');
   node.replaceChildren();
   const rows = fighters.map((f, i) => {
     if (i === seat) return null;
-    const row = document.createElement('p');
+    const row = document.createElement('div');
+    const ally = (f.team ?? i) === (fighters[seat].team ?? seat);
+    row.className = 'lb-mate';
+    row.dataset.side = ally ? 'ally' : 'foe';
+    row.innerHTML = '<img alt="" width="30" height="30"><p><b></b><small></small></p><span class="lb-mate-hp"><i></i></span>';
+    const art = heroArtSrc(f.cls);
+    if (art) row.querySelector('img').src = art;
+    row.querySelector('b').textContent = users[i] || 'Rival';
+    const carry = lookLine(f.look);
+    row.title = (ally ? 'Ally' : 'Rival') + ' · ' + users[i] + ' · ' + CLASS_BY_ID[f.cls].name + (carry ? ' · ' + carry : '');
     node.appendChild(row);
-    return row;
+    return { row, detail: row.querySelector('small'), bar: row.querySelector('.lb-mate-hp i'), ally };
   });
   return (all, now) => all.forEach((f, i) => {
-    if (!rows[i]) return;
-    const side = (f.team ?? i) === (all[seat].team ?? seat) ? 'Ally' : 'Rival';
-    setText(rows[i], side + ' · ' + users[i] + (f.look?.combatLevel ? ' (Cb ' + f.look.combatLevel + ')' : '') + ' · ' + CLASS_BY_ID[f.cls].name + ' · '
-      + (f.hp > 0 ? Math.ceil(f.hp) + ' HP' : 'Out') + (f.auto ? ' · Auto' : ''));
+    const r = rows[i];
+    if (!r) return;
+    const up = f.hp > 0 && !f.outAt;
+    setText(r.detail, (r.ally ? 'Ally' : 'Rival') + ' · ' + CLASS_BY_ID[f.cls].name
+      + (f.look?.combatLevel ? ' · Cb ' + f.look.combatLevel : '') + ' · '
+      + (up ? Math.ceil(f.hp) + ' HP' : 'Out') + (f.auto && up ? ' · Auto' : ''));
+    setStyle(r.bar, 'transform', 'scaleX(' + (up ? f.hp / MAX_HP : 0) + ')');
+    r.row.classList.toggle('lb-out', !up);
   });
 }
 
@@ -170,14 +185,14 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     </div>`;
   box.replaceChildren(root);
   const find = selector => root.querySelector(selector);
-  const canvas = find('canvas'), stage = mountLiveStage(canvas, seat);
+  const canvas = find('canvas'), stage = mountLiveStage(canvas, seat, users);
   const notice = find('.lb-notice'), time = find('time'), range = find('.lb-clock b'), band = find('.lb-clock span');
   const guide = find('.lb-guide'), help = find('.lb-help'), hint = find('.lb-foot span');
   const pad = find('.lb-stick'), knob = find('.lb-stick i'), strip = find('.lb-keys');
   const controls = new Map(), keys = new Set(), abort = new AbortController();
   const listen = (el, type, fn, capture = false) =>
     el.addEventListener(type, fn, { capture, signal: abort.signal });
-  let cards, state, view, frame, received, serverTime, drawTime = 0, lastPaint = 0;
+  let cards, hud, state, view, frame, received, serverTime, drawTime = 0, lastPaint = 0;
   let blendMs = 0, from, stale = false, closed = false;
   let stick = null, drag = null, point = null, sentAt = -Infinity;
   let aim = { ax: seat === 0 ? 1 : -1, ay: 0 };
@@ -448,7 +463,8 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     const current = drag?.key || 'Z';
     const reach = liveAim(state, seat, current).reach;
     // Battleground matches show the hawker points and the closing ring.
-    const points = state.points?.length && state.rules?.objective ? ' · ' + state.points.join('–') : '';
+    // The battleground's HUD shows the hawker points; the court has none.
+    const points = !hud && state.points?.length && state.rules?.objective ? ' · ' + state.points.join('–') : '';
     if (countdown <= 0) setText(band, (state.ring ? 'Ring' : bands[liveRange(distance)]) + points);
     setText(range, !reach ? 'Support' : distance <= reach ? current + ' in reach' : 'Out of reach');
     setText(controls.get('G').label, (last.x || last.y) && me.rootUntil <= now ? 'Dodge' : 'Guard');
@@ -489,7 +505,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
       if (stamp - sentAt >= 40) output();
       stage.update(view, now, { ...aim, key: drag?.key || 'Z' });
     }
-    if (stamp - lastPaint >= 50 || !lastPaint) { paint(now); lastPaint = stamp; }
+    if (stamp - lastPaint >= 50 || !lastPaint) { paint(now); hud?.update(view, now); lastPaint = stamp; }
     frame = requestGameFrame(tick);
   }
 
@@ -508,6 +524,11 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
         ? sections.map((node, i) => fighterCard(node, next.fighters[i].cls, users[i], i === seat, next.fighters[i].look))
         : [fighterCard(sections[0], me.cls, users[seat], true, me.look), roster(sections[1], next.fighters, users, seat)];
       for (const key of MOVE_KEYS) addSkill(me.cls, key);
+      // The battleground gets a taller field on phones, a minimap and a HUD.
+      root.dataset.map = next.map || 'court';
+      if (next.map && next.map !== 'court') {
+        hud = mountLiveHud(find('.lb-field'), { seat, users, practice, viewRect: stage.viewRect });
+      }
       frame = requestGameFrame(tick);
     }
     blendMs = state && stamp - received < 200 ? Math.min(75, now - serverTime) : 0;
@@ -527,6 +548,7 @@ export function mountLiveBoard(box, { seat, users, send, onLeave, onAuto, auto =
     closed = true;
     abort.abort();
     if (frame != null) cancelGameFrame(frame);
+    hud?.destroy();
     stage.destroy();
     root.remove();
   }
