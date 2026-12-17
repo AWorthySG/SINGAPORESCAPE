@@ -46,8 +46,12 @@ function apply(room, event) {
     return;
   }
   room.choices[event.seat] = event.choice;
+  // An exchange already locked when the passives shipped can include the
+  // former B attack. Replay both sides with the rules they committed under.
+  room.legacyRides ||= !event.ridePassives;
   if (!room.choices.every(Boolean)) return;
-  room.state = resolveRound(room.state, room.choices);
+  room.state = resolveRound(room.state, room.choices, room.legacyRides);
+  room.legacyRides = false;
   room.choices = [null, null];
   if (room.state.winner !== null) {
     room.phase = 'ended';
@@ -93,7 +97,7 @@ function nextEvent(room, seat, user, body, now) {
   if (!legal(room.state, seat, choice)) {
     throw new HttpError(400, 'That move is unavailable this round.', 'bad_move');
   }
-  return { at: now, seat, choice };
+  return { at: now, seat, choice, ridePassives: true };
 }
 
 // The deployed D1 worker and Redis both support atomic insert-if-absent.

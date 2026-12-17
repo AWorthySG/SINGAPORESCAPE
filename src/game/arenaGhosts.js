@@ -1,7 +1,7 @@
 // A rated ghost plays the same class deck as a friend in a turn duel, but
 // commits its move on the world clock. The challenger can see the wind-up
 // and respond with normal combat skills, movement, blessings and gear.
-import { PROFILES, VALID_CLASSES, createMatch, moveIntent, applyMove } from '../arena/rules.js';
+import { PROFILES, VALID_CLASSES, createMatch, moveKeysFor, moveIntent, applyMove } from '../arena/rules.js';
 import { abilitiesFor, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT } from '../data/abilities.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { TICK_MS } from '../config.js';
@@ -35,7 +35,7 @@ function response(game, ghost) {
 // be telegraphing a finisher, badly hurt, investing in a stance or braced.
 function choose(me, reply, play) {
   let best = 'Z', score = -Infinity;
-  for (const key of ['Z', 'X', 'C', 'T', 'B', 'G']) {
+  for (const key of moveKeysFor(me.cls)) {
     if (me.cd[key]) continue;
     const a = play(key);
     const building = Math.min(5 - me.charge, a.gain || 0);
@@ -45,7 +45,7 @@ function choose(me, reply, play) {
     const value = a.hit * (reply === 'G' ? .5 : 1)
       + a.block * (threat ? .95 : .42) + heal + building * 3
       + (a.mark && a.mark !== me.mark ? 4 : 0) + (a.burn || 0) + (a.expose || 0)
-      - (a.recoil || 0) + (key === 'B' ? 3 : 0);
+      - (a.recoil || 0) + (key === 'B' ? 3 : 0) + (PROFILES[me.cls].B.priority?.(me, a) || 0);
     if (value > score) { best = key; score = value; }
   }
   return best;
@@ -144,7 +144,6 @@ export function ghostTactics(game, ghost, card) {
       return;
     }
     const ultimate = key === 'B';
-    if (ultimate && (cls === 'bus_captain' || cls === 'delivery_rider')) ghost.rideUntil = game.tickCount + 3;
     // World duels use normal rolls, defences and status resistance. Translate
     // PvP pressure into the next visible attack so it cannot damage the player
     // between turns, immobilise them or linger when the duel ends.
@@ -173,6 +172,7 @@ export function ghostTactics(game, ghost, card) {
   say(profile.line, 2);
   return {
     role: profile.role,
+    mounted: !!profile.B.passive,
     get motion() { return motion; },
     get warning() { return cast ? ghost.chatText : ''; },
     limit(dmg) { return openingLimit(ghost.maxHp, ghost.hp, Date.now() - start, dmg); },

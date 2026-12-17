@@ -167,6 +167,14 @@ export function releaseHeroShots(hands, matrix, ox, oy, row) {
   hands.shots.length = 0;
 }
 
+// Aim in the same world coordinates as the two sprites, including
+// fractional steps while driving. A preview can omit this displacement.
+function rideAim(anim, actor, target) {
+  if (anim?.kind !== 'combat' || !target?.renderCenter) return null;
+  const from = actor.renderCenter(), to = target.renderCenter();
+  return { dx: to.x - from.x, dy: to.y - from.y };
+}
+
 function effectCenter(entity, point) {
   if (entity.renderCenter) return entity.renderCenter(point);
   point.x = entity.x * TILE; point.y = entity.y * TILE;
@@ -1064,8 +1072,10 @@ export class Renderer {
       const sq = applySquash(ctx, n, hurt, sx, sy);
       // An Arena ghost (game/arena.js) is drawn as its owner's class hero.
       const hl = n.heroLook;
-      if (hl && n.rideUntil > game.tickCount) {
-        drawRide(ctx, hl.jobClass, cx + offX, cy + 13 + offY, hl.jobClass === 'bus_captain' ? 51 : 43, n.faceX, timeMs, !calm);
+      if (hl && n.arenaGhost?.mounted) {
+        const anim = ghostSkillFrame(n, game.playMs, calm, game.lowFx);
+        drawRide(ctx, hl.jobClass, cx + offX, cy + 13 + offY, hl.jobClass === 'bus_captain' ? 51 : 43,
+          n.faceX, timeMs, !calm && n.animMove > 0, anim, rideAim(anim, n, game.player));
       } else if (hl && !n._heroLookFailed) {
         try {
           const anim = ghostSkillFrame(n, game.playMs, calm, game.lowFx);
@@ -1242,7 +1252,8 @@ export class Renderer {
         batchable: !ride && !!characterLight && !concealed && !shadowClone && !al?.aura && !heat && !constrained && heroSprite.swingK < 0,
         draw: (_, sprites) => {
         if (ride) {
-          drawRide(ctx, ride.cls, cx + off.x, sy, bus ? 51 : 43, faceX, timeMs, !calm && player.animMove > 0);
+          drawRide(ctx, ride.cls, cx + off.x, sy, bus ? 51 : 43, anim?.look?.faceX ?? faceX, timeMs,
+            !calm && player.animMove > 0, anim, rideAim(anim, player, anim?.rideTarget));
           return;
         }
         if (concealed) drawConcealedFeet(ctx, sx, sy);

@@ -13,6 +13,8 @@
 // hero drawing) is plain code the tests drive headlessly.
 import { requestGameFrame, setGameTimeout, clearGameTimer } from '../core/loop-controller.js';
 import { drawPlayer, drawShadow, heroArtSrc } from '../render/sprites.js';
+import { drawRide, rideHead } from '../render/vehicleRide.js';
+import { vehiclePassive } from '../data/abilities.js';
 import { FISHER_FLIP_FLOP_ART, loadMascotBody, mascotBodySrc } from '../render/mascotHero.js';
 import { CIVIL_SERVANT_SHIRT_ART, FISHER_VEST_ART } from '../render/professionArt.js';
 import { sampleHeroClip, sampleActiveSkill, blendHeroFrame, weaponClipId, HERO_CLIPS } from '../render/heroanim.js';
@@ -176,6 +178,10 @@ export function warmHero(classId) {
   if (_heroArt.has(classId) || !CLASS_BY_ID[classId]) return;
   const imgs = [];
   if (typeof Image === 'function') {
+    if (vehiclePassive(classId)) {
+      _heroArt.set(classId, [rideHead(classId)]);
+      return;
+    }
     const body = mascotBodySrc(classId);
     for (const src of heroIdleArt(classId)) {
       if (src === body) imgs.push(loadMascotBody(classId));
@@ -232,6 +238,12 @@ export function drawClassHero(ctx, actor, x, y, now, calm = false) {
     } else if (u >= 1) actor.attackAt = null;
   }
   if (!frame) frame = sampleHeroClip('idle', (((now + (actor.phase || 0)) % IDLE_MS) + IDLE_MS) % IDLE_MS / IDLE_MS, { kind: 'pose', ...held });
+  // The picker, practice lane and duel board use the same contact frame
+  // as the player's bus or scooter. The wheels already cast a shadow.
+  if (vehiclePassive(actor.classId)) {
+    const size = actor.rideSize ?? (actor.classId === 'bus_captain' ? 38 : 44);
+    return drawRide(ctx, actor.classId, x, y, size, actor.fx, now, !!actor.gait?.move && !held.calm, frame, actor.rideAim);
+  }
   actor.blend ??= { id: null, u: 0, t0: 0, from: null, out: null };
   blendHeroFrame(actor.blend, frame, now);
   drawShadow(ctx, x, y, 10, 4.5);
@@ -747,6 +759,10 @@ export class TitleScreen {
       ctx.save();
       try {
         ctx.scale(2, 2);
+        if (vehiclePassive(game.jobClass)) {
+          drawRide(ctx, game.jobClass, 40, 63, game.jobClass === 'bus_captain' ? 45 : 54, 1, 0, false);
+          return;
+        }
         drawShadow(ctx, 40, 63);
         drawPlayer(ctx, 40, 48, {
           ...equippedWeaponAppearance(game.equipment, game.jobClass),

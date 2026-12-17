@@ -1,52 +1,155 @@
-import test from 'node:test';
+import './seed.mjs';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITY_BY_ID } from '../src/data/abilities.js';
-import { startVehicleRide, vehicleContacts, checkVehicleRide } from '../src/game/vehicleRide.js';
+import { ABILITY_BY_ID, CLASS_TECHNIQUES, abilitiesFor, vehiclePassive } from '../src/data/abilities.js';
+import { classPlaystyle } from '../src/game/classTactics.js';
+import { Game } from '../src/game/game.js';
+import { NPC } from '../src/game/npc.js';
+import { restoreSnapshot, snapshot } from '../src/game/save.js';
+import { steeringRam } from '../src/game/vehicleRide.js';
+import { drawRide } from '../src/render/vehicleRide.js';
 
-function road(id) {
-  const ab = ABILITY_BY_ID[id];
-  const player = { hp: 20, alive: true, x: 0, y: 0, _lx: 0, _ly: 0, _clear: (ax, ay, x) => x !== 5 };
-  const foes = [1, 2, 3, 4, 5, 6].map(x => ({ x, y: x === 3 ? 1.3 : 0, alive: true, attackable: true, hp: 100 }));
-  foes[3].ally = true;
-  const game = {
-    player, tickCount: 12, jobClass: ab.cls, combatMode: () => 'melee',
-    bus: { emit() {} }, skills: { addXp() {} }, combatXpMult: () => 1,
-    _actionNpcs: () => foes, _aoeSpares: n => n === foes[5],
-    _aoeCrit: dmg => ({ dmg }), _aoeShare: dmg => dmg,
-    _damageFoeFromAttack: (n, d) => { n.hp -= d; }, addHitsplat() {}, spawnHitSparks() {},
-  };
-  startVehicleRide(game, ab, foes[0]);
-  player.vehicleRide.damage = 10;
-  return { player, game, foes };
+function road(cls) {
+  const game = new Game({ wildTrees: false });
+  game.newGame();
+  const walking = game.player.speed();
+  game.chooseClass(cls);
+  const foe = new NPC('goblin', game.player.x + 1, game.player.y, 0, {});
+  foe.maxHp = foe.hp = 1000000;
+  game.npcs = [foe];
+  return { game, foe, walking };
 }
 
-test('one swept contact per enemy on a return journey, no double opener or hits through walls', () => {
-  for (const id of ['last_bus', 'last_delivery']) {
-    const { player, game, foes } = road(id);
-    player.vehicleRide.track.push(0, 0, 7, 0, 0, 0);
-    vehicleContacts(game);
-    assert.deepEqual(foes.map(n => n.hp), [100, 90, id === 'last_bus' ? 90 : 100, 100, 100, 100]);
-    player.vehicleRide.track.push(0, 0, 7, 0);
-    vehicleContacts(game);
-    assert.equal(foes[1].hp, 90);
+for (const [cls, id, speed] of [['bus_captain', 'last_bus', 1.5], ['delivery_rider', 'last_delivery', 1.85]]) {
+  test(cls + ' rides from class selection through interruptions and reloads', () => {
+    const { game, walking } = road(cls);
+    const passive = vehiclePassive(cls);
+    assert.equal(passive, ABILITY_BY_ID[id]);
+    assert.equal(passive.kind, 'passive');
+    assert.equal(passive.tier, 'passive');
+    assert.equal(passive.unlock, 1);
+    assert.equal(passive.cost, 0);
+    assert.equal(passive.cd, 0);
+    assert.ok(game.abilityUnlocked(passive));
+    assert.deepEqual(game.player.vehicleRide, passive.ride);
+    assert.equal(game.player.vehicleRide.cls, cls);
+    assert.ok(Math.abs(game.player.speed() / walking - speed) < 1e-9);
+    game.tickCount += 100;
+    game.playerStun = 1;
+    game.player.x += 2;
+    game.player.update(0);
+    assert.ok(game.abilityActive(id));
+    assert.equal(game.player.vehicleRide.until, undefined);
+
+    const loaded = new Game({ wildTrees: false });
+    assert.ok(restoreSnapshot(loaded, snapshot(game)));
+    assert.deepEqual(loaded.player.vehicleRide, passive.ride);
+    assert.ok(loaded.abilityActive(id));
+    assert.ok(!loaded.abilityCd[id]);
+  });
+
+  test(cls + ' cannot cast or queue the passive and can still strike from the vehicle', () => {
+    const { game, foe } = road(cls);
+    const passive = vehiclePassive(cls);
+    game.player.setAction({ type: 'attack', npc: foe });
+    const serial = game.player.attackSerial;
+    game.activateAbility(id);
+    game.activateAbilityKey('B');
+    game.requestAbility(passive);
+    assert.equal(game.player.attackSerial, serial);
+    assert.equal(foe.hp, foe.maxHp);
+    assert.ok(!game.abilityCd[id]);
+    assert.ok(!game.armedAbility);
+    game.abilityCd[id] = 1;
+    assert.equal(game.abilityQueueCandidate(passive), null);
+    game.requestAbility(passive);
+    assert.ok(!game.queuedAbility);
+    game.activateAbilityKey('Z');
+    assert.ok(foe.hp < foe.maxHp);
+    assert.equal(game.player.vehicleRide.cls, cls);
+  });
+}
+
+test('steering only rams an attacker in the lane, once per normal attack cooldown', () => {
+  const { game, foe } = road('bus_captain');
+  const p = game.player;
+  p.stick = { x: 1, y: 0 };
+  const drive = () => steeringRam(game, p.fx - .25, p.fy);
+  drive();
+  assert.equal(foe.hp, foe.maxHp, 'passing an unengaged monster');
+  foe.target = p;
+  steeringRam(game, p.fx, p.fy);
+  steeringRam(game, p.fx + .25, p.fy);
+  p._clear = () => false;
+  drive();
+  assert.equal(foe.hp, foe.maxHp, 'idle, reversing or blocked');
+  p._clear = () => true;
+  drive();
+  assert.ok(foe.hp < foe.maxHp);
+  assert.ok(p.attackCooldown > 0);
+  const afterRam = foe.hp;
+  drive();
+  assert.equal(foe.hp, afterRam);
+});
+
+test('three stops empower one normal ram and grant guard on contact', () => {
+  const { game, foe } = road('bus_captain');
+  const rules = classPlaystyle(game);
+  const ram = () => game._offensiveMods(foe, 'melee').dmgM;
+  const base = ram();
+  const brake = ABILITY_BY_ID.brake_check;
+  for (let i = 0; i < 3; i++) rules.activate(game, brake, foe);
+  rules.land(game, foe, 10, brake);
+  assert.ok(Math.abs(ram() / base - 1.3) < 1e-9);
+  rules.land(game, foe, 10, null);
+  assert.equal(game.braceTicks, 6);
+  assert.equal(ram(), base);
+});
+
+test('the delivery bag gets its finisher bonus strictly below 35% life', () => {
+  const { game, foe } = road('delivery_rider');
+  for (const ability of [null, 'quick_drop']) {
+    function swing(hp) {
+      foe.hp = hp;
+      game.armedAbility = ability;
+      game.abilityCd.quick_drop = 0;
+      const mods = game._offensiveMods(foe, 'melee');
+      assert.equal(mods.ability?.id ?? null, ability);
+      return mods.dmgM;
+    }
+    const base = swing(350000);
+    assert.ok(Math.abs(swing(349999) / base - 1.28) < 1e-9);
   }
 });
 
-test('rides end on expiry, interruption, teleport or class change', () => {
-  for (const id of ['last_bus', 'last_delivery']) {
-    for (const change of [
-      g => { g.tickCount = g.player.vehicleRide.until; },
-      g => { g.playerStun = 1; }, g => { g.playerRoot = 1; },
-      g => { g.player.alive = false; }, g => { g.player.x += 20; },
-      g => { g.jobClass = 'sniper'; },
-    ]) {
-      const { player, game } = road(id);
-      game.tickCount = player.vehicleRide.until - 1;
-      checkVehicleRide(game);
-      assert.ok(player.vehicleRide);
-      change(game);
-      checkVehicleRide(game);
-      assert.equal(player.vehicleRide, null);
+// Record the vehicle transformations, with the rider and wheels stationary
+// between frames so a change must come from the attack itself.
+function pose(cls, facing, u, ability) {
+  const transforms = [];
+  const ctx = {};
+  for (const key of ['save', 'restore', 'beginPath', 'moveTo', 'lineTo', 'closePath', 'fill', 'stroke',
+    'ellipse', 'rect', 'quadraticCurveTo', 'fillText', 'drawImage']) ctx[key] = () => {};
+  for (const key of ['translate', 'rotate', 'scale', 'transform']) {
+    ctx[key] = (...args) => {
+      assert.ok(args.every(Number.isFinite), key);
+      transforms.push([key, ...args]);
+    };
+  }
+  const anim = u == null ? null : { kind: 'combat', u, hits: [.5], ability };
+  assert.ok(drawRide(ctx, cls, 0, 0, 65, facing, 0, false, anim, { dx: 80 * facing, dy: -30 }));
+  return transforms;
+}
+
+test('the ram and slingbag swing animate on both sides for normal and skill attacks', () => {
+  for (const cls of ['bus_captain', 'delivery_rider']) {
+    const skills = [...abilitiesFor('melee', cls), CLASS_TECHNIQUES[cls]].filter(a => a.kind === 'attack' || a.strike);
+    for (const facing of [-1, 1]) {
+      const idle = pose(cls, facing);
+      for (const ability of [undefined, ...skills.map(a => a.id)]) {
+        const contact = pose(cls, facing, .5, ability);
+        assert.notDeepEqual(contact, idle, ability);
+        assert.notDeepEqual(contact, pose(cls, facing, .18, ability), ability);
+      }
     }
   }
 });

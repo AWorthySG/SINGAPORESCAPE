@@ -43,14 +43,19 @@ export function chooseAwakening(game, cls, path) {
   return true;
 }
 
+export const amplificationKey = skills => skills.B.kind === 'passive' ? 'Z' : 'B';
+
 // Shared by the action bar and auto battle. Ignore stale timers even when the
 // game has advanced many ticks since the last UI paint.
 export function awakeningCue(game, path = selectedPath(game)) {
   if (!path || !game.player.alive || path.style !== game.combatMode()) return null;
   const buff = game.stackBuffs?.awakening;
   if (buff?.until > game.tickCount) {
-    const boost = !buff.enhanced && game.abilityUnlocked(path.skills.B);
-    return { stage: buff.enhanced ? 'enhanced' : 'active', key: boost ? 'B' : null, ticks: buff.until - game.tickCount };
+    // A driver has no castable B. The next basic skill powers up the
+    // completed combo, retaining each path's usual enhanced rewards.
+    const follow = amplificationKey(path.skills);
+    const boost = !buff.enhanced && game.abilityUnlocked(path.skills[follow]);
+    return { stage: buff.enhanced ? 'enhanced' : 'active', key: boost ? follow : null, ticks: buff.until - game.tickCount };
   }
   const chain = game.awakeningChain;
   if (chain?.until > game.tickCount) return { stage: 'primed', key: path.closer, ticks: chain.until - game.tickCount };
@@ -74,7 +79,7 @@ export function advanceAwakening(game, ab, target) {
   if (!path || path.skills[ab.key]?.id !== ab.id) return;
   const cue = awakeningCue(game, path);
   if (!cue) return;
-  const ultimate = cue.stage === 'active' && cue.key === 'B' && ab.key === 'B';
+  const ultimate = cue.stage === 'active' && cue.key === ab.key;
   if (!ultimate) {
     if (cue.stage === 'active' || cue.stage === 'enhanced') return;
     if (ab.key === path.opener) {

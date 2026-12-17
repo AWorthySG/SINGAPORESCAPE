@@ -144,7 +144,8 @@ export function startDuel(game, ticket, onEnd = null) {
   watch(game);
   game.banner(`<span class="big">Duel!</span>${card.user}'s ghost (level ${card.lvl} ${cls?.name || 'fighter'}) rises to face you.`);
   game.msg(`Duel: beat ${card.user}'s ghost within ${Math.round(DUEL_TICKS * TICK_MS / 60000 * 10) / 10} minutes. Falling costs you nothing.`, 'level');
-  game.msg(`${ghost.arenaGhost.role} · Opening guard fades over 5s. Stun during a wind-up or move 2 tiles to escape an ultimate.`, 'combat');
+  const evasion = ghost.arenaGhost.mounted ? 'move out of melee reach' : 'move 2 tiles to escape an ultimate';
+  game.msg(`${ghost.arenaGhost.role} · Opening guard fades over 5s. Stun during a wind-up or ${evasion}.`, 'combat');
   game.bus.emit('arena', { kind: 'start', duel });
   return duel;
 }

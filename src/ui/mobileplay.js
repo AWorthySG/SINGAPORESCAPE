@@ -1,6 +1,7 @@
 // Touch gestures and gamepad preferences belong to this device, alongside
 // the per-orientation layout. No character save changes or extra frame loop.
 import { ABILITY_KEYS } from '../data/keyboard.js';
+import { vehiclePassive } from '../data/abilities.js';
 import { handsOn } from '../game/playbalance.js';
 import { quickUse } from '../game/quickuse.js';
 import { keyboardBlocked } from './keyboard.js';
@@ -137,7 +138,9 @@ function controller(ui) {
     }
     let down = 0;
     for (let i = 0; i < 16; i++) if (pad.buttons[i]?.pressed) down |= 1 << i;
-    const pressed = down & ~buttons;
+    let pressed = down & ~buttons;
+    // A click on the right stick has no action for a mounted class.
+    if (pressed & (1 << 11) && vehiclePassive(game.jobClass)) pressed &= ~(1 << 11);
     buttons = down;
     let x = ((down >> 15) & 1) - ((down >> 14) & 1);
     let y = ((down >> 13) & 1) - ((down >> 12) & 1);

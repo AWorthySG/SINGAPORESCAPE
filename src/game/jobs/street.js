@@ -1,5 +1,6 @@
 import { chebyshev } from '../../core/utils.js';
 import { CLASS_TECHNIQUE_SHORTCUT as T } from '../../data/keyboard.js';
+import { tuitionSubjects } from '../../data/jobs/street.js';
 import { buff, cue, gain, heal } from './helpers.js';
 
 const finishing = key => key === 'X' || key === 'B';
@@ -21,12 +22,7 @@ const threadOpen = ({ s, now, target }) => s.thread === target && s.until > now;
 const hasCase = ({ s, now, target }) => s.file === target && s.until > now;
 
 // Read the subject actually cast, including a fallback when runes ran out.
-const lessons = {
-  english: { name: 'English', effect: { sunder: 0.08 } },
-  maths: { name: 'Maths', effect: { pierce: 14 } },
-  science: { name: 'Science', effect: { slowTicks: 4 } },
-  socialstudies: { name: 'Social Studies', effect: { lifesteal: 0.12 } },
-};
+const lessons = Object.fromEntries(tuitionSubjects.map(subject => [subject.id, subject]));
 
 function otherAttackers({ game, target }, disperse = false) {
   if (!target) return 0;
@@ -169,13 +165,13 @@ export const tactics = {
     },
     status(ctx) {
       if (routeOpen(ctx)) return cueFor('Next stop · Express Delivery', 'X');
-      if (ctx.target && ctx.target.hp < ctx.target.maxHp * 0.35) return cueFor('Last Delivery · finishing bonus', 'B');
+      if (ctx.target && ctx.target.hp < ctx.target.maxHp * 0.35) return cueFor('Slingbag +28% · foe below 35% life', null);
       return cueFor('Move 1–4 tiles between hits', null);
     },
     priority(ctx) {
-      if (routeOpen(ctx)) return ['X', 'C', 'B', 'Z'];
-      if (ctx.target.hp < ctx.target.maxHp * 0.35) return ['B', 'X', 'Z'];
-      return ctx.points >= 3 ? [T, 'X', 'B', 'C', 'Z'] : ['C', 'Z'];
+      if (routeOpen(ctx)) return ['X', 'C', 'Z'];
+      if (ctx.target.hp < ctx.target.maxHp * 0.35) return ['X', 'Z'];
+      return ctx.points >= 3 ? [T, 'X', 'C', 'Z'] : ['C', 'Z'];
     },
   },
 
@@ -187,9 +183,9 @@ export const tactics = {
       if (key === 'Z' || key === T) return { ...ab, topic };
       if (!finishing(key)) return ab;
       const noted = s.noteUntil > now && s.topic;
-      const result = { ...ab, ...lesson.effect };
+      const result = { ...ab, ...lesson.bonus };
       if (noted === topic) result.dmgMul *= 1.12;
-      else if (noted) Object.assign(result, lessons[noted].effect);
+      else if (noted) Object.assign(result, lessons[noted].bonus);
       if (key === 'B' && points >= 5) result.crit = true;
       return result;
     },

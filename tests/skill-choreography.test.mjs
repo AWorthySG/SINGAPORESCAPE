@@ -13,9 +13,9 @@ function hands(jobClass) {
 }
 
 for (const cls of CLASSES) {
-  test(`${cls.id} has six distinct active skill motions including its technique and heal`, () => {
-    const kit = [...abilitiesFor(cls.style, cls.id), CLASS_TECHNIQUES[cls.id]];
-    assert.equal(kit.length, 6);
+  test(`${cls.id} has distinct active skill motions including its technique and heal`, () => {
+    const kit = [...abilitiesFor(cls.style, cls.id), CLASS_TECHNIQUES[cls.id]].filter(a => a.kind !== 'passive');
+    assert.equal(kit.length, cls.id === 'bus_captain' || cls.id === 'delivery_rider' ? 5 : 6);
     const info = hands(cls.id);
     const seen = new Set();
     for (const { id } of kit) {

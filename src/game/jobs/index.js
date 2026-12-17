@@ -39,10 +39,12 @@ function context(game, target, ab, active = false) {
 
 function playstyle(cls, job, base = {}) {
   const ultimate = ABILITIES.find(a => a.cls === cls && a.key === 'B');
+  const orderKeys = ultimate.kind === 'passive' ? defaultOrder.filter(key => key !== 'B') : defaultOrder;
   const technique = CLASS_TECHNIQUES[cls];
   return {
     // Keep the Fisher's footwork, photo framing and stanchion placement.
     ...base,
+    ...(job.normalBonus && { normalBonus: (game, target) => job.normalBonus(context(game, target)) }),
     prepare(game, target, ab) {
       const move = base.prepare ? base.prepare(game, target, ab) : ab;
       return job.prepare ? job.prepare(context(game, target, move, true), move) : move;
@@ -99,8 +101,8 @@ function playstyle(cls, job, base = {}) {
       // Z can be ready every tick. A setup puts it before the skills to
       // hold, which must still be in the list for a primed awakening.
       const order = job.priority?.(context(game, target)) ?? base.autoPriority?.(game, target);
-      if (!order || order.length >= defaultOrder.length) return order;
-      return order.concat(defaultOrder.filter(key => !order.includes(key)));
+      if (!order || order.length >= orderKeys.length) return order;
+      return order.concat(orderKeys.filter(key => !order.includes(key)));
     },
   };
 }

@@ -48,6 +48,8 @@ function slotData(value) {
   const [kind, id, quality] = value.split('|');
   if (kind === 'ability' && own(ABILITY_BY_ID, id)) {
     const ab = ABILITY_BY_ID[id];
+    // Retired vehicle shortcuts become empty, assignable slots on this device.
+    if (ab.kind === 'passive') return null;
     return { value, label: ab.name, group: 'Abilities', icon: size => abilityIconHTML(id, size), ability: ab };
   }
   if (kind !== 'item' || !itemType(id) || (quality && !own(QUALITY, quality))) return null;

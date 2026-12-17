@@ -1,5 +1,6 @@
 // Gameplay shortcuts and the in-game reference share the same bindings.
 import { handsOn } from '../game/playbalance.js';
+import { vehiclePassive } from '../data/abilities.js';
 import { isCombatPotion, quickUse, useAssignedCombatPotion } from '../game/quickuse.js';
 import { QB_ACTIONS, quickbarOf, runQuickAction } from '../game/quickbar.js';
 import { POTIONS, POTION_IDS } from '../data/trades.js';
@@ -146,6 +147,7 @@ export function handleGameShortcut(e, game, ui) {
   const view = panelKeys[shortcut];
   const run = actionByKey.get(shortcut);
   if (!view && !run && !ABILITY_KEYS.includes(shortcut)) return false;
+  if (shortcut === 'b' && vehiclePassive(game.jobClass)) return false;
 
   e.preventDefault();
   if (activePlay.has(shortcut)) handsOn(game);
@@ -158,7 +160,10 @@ export function handleGameShortcut(e, game, ui) {
 export function openKeyboardControls(ui, { focusSearch = false } = {}) {
   ui.openModal('Keyboard controls', (body) => {
     const game = ui.game;
-    const groups = [...KEYBOARD_GROUPS];
+    const mounted = vehiclePassive(game?.jobClass);
+    const groups = KEYBOARD_GROUPS.map(([title, rows]) => [title, mounted && title === 'Combat'
+      ? rows.map(row => row[0] === 'Abilities' ? row.filter(key => key !== 'B') : row) : rows]);
+    const assignable = [...REBINDABLE_KEYS].filter(([key]) => !mounted || key !== 'B');
     const slots = game && quickbarOf(game).flatMap((id, index) => id ? [[QB_ACTIONS[id].label, QUICK_SLOT_KEYS[index]]] : []);
     if (slots?.length) groups.push(['Your quick actions', slots]);
     body.innerHTML = `<div class="keyboard-guide-tools">
@@ -168,7 +173,7 @@ export function openKeyboardControls(ui, { focusSearch = false } = {}) {
         ${POTION_IDS.filter(isCombatPotion).map((id) => `<option value="${id}">${POTIONS[id].name}</option>`).join('')}
       </select></label>
       <details class="key-settings"><summary>Change hotkeys</summary><div class="key-settings-controls">
-        <label>Action <select>${[...REBINDABLE_KEYS].map(([key, label]) => `<option value="${key}">${label} (${key})</option>`).join('')}</select></label>
+        <label>Action <select>${assignable.map(([key, label]) => `<option value="${key}">${label} (${key})</option>`).join('')}</select></label>
         <button type="button" class="key-settings-capture">Change key</button>
         <button type="button" class="key-settings-reset">Reset defaults</button>
       </div><p class="key-settings-status" role="status" hidden></p></details>

@@ -82,7 +82,7 @@ function support(cls, skill) {
 }
 
 for (const cls of CLASSES) {
-  test(`${cls.id} animates basic attacks, specials and every skill on the action bar`, () => {
+  test(`${cls.id} animates basic attacks, specials and every active skill on the action bar`, () => {
     assert.ok(WEAPON_CLIP[cls.weapon], 'missing primary weapon clip');
     swing(cls, null);
     swing(cls, 'weapon_special');
@@ -90,7 +90,7 @@ for (const cls of CLASSES) {
     assert.equal(skills.length, 6);
     for (const skill of skills) {
       if (skill.kind === 'attack' || skill.strike) swing(cls, skill.id);
-      else support(cls, skill);
+      else if (skill.kind !== 'passive') support(cls, skill);
     }
   });
 }

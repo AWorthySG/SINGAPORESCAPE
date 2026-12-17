@@ -22,7 +22,7 @@ export const PROFESSION_RESOURCE = {
 export const COMPOUND = { perTick: 0.005, max: 0.15 };
 // Going Viral spreads its armour break to foes this close to the target.
 export const VIRAL_RADIUS = 2;
-const TARGET_BOUND = new Set(['fisher', 'tailor', 'ns_regular', 'wildlife_rescuer', 'financial_advisor']);
+export const TARGET_BOUND = new Set(['fisher', 'tailor', 'ns_regular', 'wildlife_rescuer', 'financial_advisor']);
 // Four shares of the original hit, rounded separately and dealt together.
 export const BURN = { shares: 4, tint: '#ff8a3d' };
 

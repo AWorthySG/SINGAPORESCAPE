@@ -68,6 +68,27 @@ test('a committed move is hidden and cannot be replaced by another tab, a stale 
   assert.deepEqual((await play('hana', 1, 'X')).locked, [false, false]);
 });
 
+test('old locked rides can finish, while new moves cannot request legacy vehicle attacks', async () => {
+  const { code, now, store, call, play } = await server();
+  const key = 'awa:arena:room:' + code;
+  const log = JSON.parse(await store.get(key));
+  log[0].cls = 'bus_captain';
+  log.push({ at: now(), user: 'asad', cls: 'delivery_rider' });
+  for (const seat of [0, 1, 0, 1, 0]) {
+    log.push({ at: now(), seat, choice: { move: log.length === 6 ? 'B' : 'Z', step: 0 } });
+  }
+  await store.set(key, JSON.stringify(log));
+  const finished = await play('asad', 3, 'Z');
+  assert.equal(finished.state.log[2].sides[0].damage, 24);
+  for (const user of ['hana', 'asad']) {
+    const forged = await call(user, 'roomPlay', { code, round: 4, legacyRides: true, ridePassives: false,
+      choice: { move: 'B', step: 0, legacyRides: true, ridePassives: false } });
+    assert.equal(forged.status, 400);
+  }
+  await play('hana', 4, 'Z');
+  assert.equal((await play('asad', 4, 'Z')).state.round, 5);
+});
+
 test('simultaneous commitments resolve exactly once and friend matches never pay or rank', async () => {
   const { code, join, play, call, store } = await server();
   let { state } = await join();

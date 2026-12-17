@@ -2,7 +2,7 @@ import { BESTIARY_ART_REVISION } from '../config.js';
 import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
 import { getItem, MELEE_REACH } from '../data/items.js';
 import { shortcutChord } from '../data/keyboard.js';
-import { abilitiesFor, CLASS_TECHNIQUES } from '../data/abilities.js';
+import { abilitiesFor, CLASS_TECHNIQUES, vehiclePassive } from '../data/abilities.js';
 import { HERO_CLIPS } from '../render/heroanim.js';
 import { arenaPlayback } from '../render/skills/arenaFx.js';
 import { baseAttackSeconds } from '../game/gear.js';
@@ -21,6 +21,8 @@ const limit = (x) => Math.max(1, Math.min(LANE_TILES - 1, x));
 /** A practice lane with its own actor and input, kept outside the live character. */
 export function mountClassTrial(body, classId, { still, onBack }) {
   const cls = CLASS_BY_ID[classId];
+  const passive = vehiclePassive(classId);
+  const speed = SPEED * (passive?.ride.speed ?? 1);
   const weapon = starterWeapon(classId), item = getItem(weapon);
   const reach = cls.style === 'magic' ? 8 : item.equip?.range || DEFAULT_REACH[cls.style];
   const interval = baseAttackSeconds(weapon, classId) * 1000;
@@ -52,11 +54,15 @@ export function mountClassTrial(body, classId, { still, onBack }) {
   const dummy = trial.querySelector('.class-trial-dummy');
   const marker = trial.querySelector('.class-trial-mark');
   const status = trial.querySelector('.class-trial-status');
+  if (passive) status.textContent = classId === 'bus_captain'
+    ? 'Drive up to the dummy and attack to ram it.'
+    : 'Ride up to the dummy and attack to swing your delivery bag.';
   const percent = (x) => `${x / LANE_TILES * 100}%`;
   field.style.setProperty('--dummy-x', percent(DUMMY_TILE));
   field.style.setProperty('--range-left', percent(Math.max(0, DUMMY_TILE - reach)));
   field.style.setProperty('--range-right', percent(Math.max(0, LANE_TILES - DUMMY_TILE - reach)));
   const actor = { classId, fx: 1, calm: still, gait: { phase: 0, move: 0, run: false }, attackMs: Math.max(120, Math.min(380, interval * .9)) };
+  if (passive) actor.rideAim = { dx: 0, dy: 0 };
   let nextAttack = 0, hitAt = 0, lastHit = 0, hits = 0, attackQueued = false;
   const say = (words) => { if (status.textContent !== words) status.textContent = words; };
   const skills = [...abilitiesFor(cls.style, classId), CLASS_TECHNIQUES[classId]];
@@ -140,7 +146,7 @@ export function mountClassTrial(body, classId, { still, onBack }) {
   const stage = new HeroStage(trial.querySelector('canvas'), (w, h, now) => {
     const dt = Math.max(0, Math.min(80, now - previousTime));
     previousTime = now;
-    const step = Math.sign(destination - x) * Math.min(Math.abs(destination - x), dt * SPEED / 1000);
+    const step = Math.sign(destination - x) * Math.min(Math.abs(destination - x), dt * speed / 1000);
     x += step;
     if (step) actor.fx = Math.sign(step);
     actor.gait.phase += Math.abs(step);
@@ -154,8 +160,12 @@ export function mountClassTrial(body, classId, { still, onBack }) {
     }
     if (attackQueued && now >= nextAttack) attack(now);
     dummy.classList.toggle('hit', !still && lastHit > 0 && now - lastHit < 140);
-    return [{ actor, x: x / LANE_TILES * w, y: h * .83, scale: Math.min(w / 324, h / 107, 1.3),
-      targetX: DUMMY_TILE / LANE_TILES * w }];
+    const scale = Math.min(w / 324, h / 107, 1.3);
+    const margin = passive ? 33 * scale : 0;
+    const centre = Math.max(margin, Math.min(w - margin, x / LANE_TILES * w));
+    const targetX = DUMMY_TILE / LANE_TILES * w;
+    if (actor.rideAim) actor.rideAim.dx = Math.max(1, Math.abs(targetX - centre) / scale);
+    return [{ actor, x: centre, y: h * .83, scale, targetX }];
   }, { fps: 40 });
 
   const move = (direction, repeat = false) => {

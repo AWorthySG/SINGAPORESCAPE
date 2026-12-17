@@ -2,7 +2,7 @@
 // ability, spending supplies, or starting a fight. Use the world renderer
 // directly so scrubbing backwards never creates gameplay events.
 import { requestGameFrame } from '../core/loop-controller.js';
-import { ABILITY_BY_ID } from '../data/abilities.js';
+import { ABILITY_BY_ID, vehiclePassive } from '../data/abilities.js';
 import { classAttackArt, skillFlourish } from '../data/classAttackArt.js';
 import { classSpell } from '../data/magic.js';
 import { magicContact, magicShot } from '../data/magicShots.js';
@@ -31,7 +31,7 @@ function loadout(game, cls, skill) {
   return { hasWeapon: true, weaponId, dualWield, offhandWeaponId: dualWield ? starterOffhand(cls) : null };
 }
 
-function spellMark(cls, skill, weaponType, stage) {
+function skillMark(cls, skill, weaponType, stage) {
   return { ...classAttackArt(cls, skill, stage, weaponType), stage, weaponType, key: skill.key,
     flourish: skillFlourish(skill, stage), size: skill.tier === 'ultimate' ? 1.5 : 1.06 };
 }
@@ -45,8 +45,15 @@ function preview(button, game, skill, cls) {
   const canvas = view.querySelector('canvas'), ctx = canvas.getContext('2d');
   const control = view.querySelector('button'), slider = view.querySelector('input');
   const gear = loadout(game, cls, skill);
+  const mounted = vehiclePassive(cls);
+  const demo = mounted?.id === skill.id;
+  const calm = game.reduceMotion || prefersReducedMotion();
   const info = { jobClass: cls, weapon: weaponTypeOf(gear.weaponId), dual: gear.dualWield,
     offhand: gear.offhandWeaponId, variant: 0 };
+  // The passive has no cast of its own. Show a normal mounted attack
+  // during the ride, without inventing an ultimate or spending supplies.
+  if (demo) info.strike = true;
+  if (mounted) info.calm = calm;
   const opts = { ...gear, jobClass: cls, weaponType: CLASS_BY_ID[cls].style, fx: 1,
     gait: { phase: 0, move: 0, turn: 0, run: false } };
   const first = sampleActiveSkill(skill.id, 0, info);
@@ -56,8 +63,9 @@ function preview(button, game, skill, cls) {
   const chosen = game.jobClass === cls ? game.player?.spell : null;
   const spell = magic && attacks ? magicShot(info.weapon, classSpell(cls, chosen), skill.id) : null;
   const kind = attacks && (spell?.kind || rangedKind(info.weapon));
-  const caster = magic && spellMark(cls, skill, info.weapon, spell && !skill.strike ? 'cast' : 'support');
-  const impact = spell && spellMark(cls, skill, info.weapon, 'hit');
+  const caster = (magic || (mounted && !demo && skill.kind !== 'attack'))
+    && skillMark(cls, skill, info.weapon, spell && !skill.strike ? 'cast' : 'support');
+  const impact = spell && skillMark(cls, skill, info.weapon, 'hit');
   // Keep the target in the frame for falling blades, rings and landings.
   // Sanctuary spreads up to 84 rig pixels either side of the target.
   const wide = spell?.el === 'sanctuary';
@@ -70,12 +78,11 @@ function preview(button, game, skill, cls) {
   const ammo = kind === 'arrow' && quiver?.qty > 0 && isArrow(quiver.id) ? quiver.id : null;
   const rodTip = kind === 'rod_hook' ? {} : null;
   const releases = [];
-  const duration = skill.ride ? 1800 : 1250;
+  const duration = demo ? 1800 : 1250;
   // Leave the end of the clip for the spell's impact. Reduced motion
   // starts on a visible spell frame, including the blade entering from above.
   const travel = spell ? Math.min(.31, (1 - peak) * .58) : 0;
   const still = peak + travel * (spell?.el === 'judgement' ? .65 : .46);
-  const calm = game.reduceMotion || prefersReducedMotion();
   let playing = !calm;
   let u = playing ? 0 : still, last = null, pending = false;
 
@@ -124,10 +131,14 @@ function preview(button, game, skill, cls) {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (skill.ride) {
-      const x = 193 + 255 * u;
-      drawShadow(ctx, x, 257, cls === 'bus_captain' ? 142 : 74, 13);
-      drawRide(ctx, cls, x, 257, 174, 1, time);
+    if (mounted) {
+      // Leave room ahead for the bumper or the fully extended sling.
+      const x = demo ? 165 + 237 * u : 261;
+      drawRide(ctx, cls, x, 263, demo ? 172 : 210, 1, time, !calm && (demo || !!attacks), anim);
+      if (caster && u >= .12) {
+        ctx.setTransform(3.5, 0, 0, 3.5, x, 263);
+        drawClassAttack(ctx, caster, 0, -19, (u - .12) / .82, game.lowFx, calm);
+      }
     } else {
       ctx.setTransform(scale, 0, 0, scale, originX, originY);
       drawShadow(ctx, 0, 0, 11, 4);
