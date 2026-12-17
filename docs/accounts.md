@@ -170,11 +170,17 @@ Teammates never hit each other. A match lasts 5 minutes. Rules:
   skill heals or lifesteal are multiplied by 0.1 (`PVP_DAMAGE_SCALE`,
   `PVP_HEAL_SCALE` in `liveCombat.js`). Blocks stay in hit units, so they
   shrink with the hits they stop. PvE combat is untouched.
-- In the last 60 seconds a ring closes on the hawker centre over 50
-  seconds, then holds at radius 300. Outside it you lose 3 life a second.
+- Each class's damage to players and its own skill heals are also
+  multiplied by its PvP potency, `LIVE_POWER` in `liveCombat.js` (0.54 to
+  1.26; classes not listed are 1), tuned with the balance lab (below).
+  Battleground matches carry `rules.tuned`; the classic court ignores it.
+- In the last two minutes (`RING_TIME`) a ring closes on the hawker centre
+  over 90 seconds (`RING_SHRINK`), then holds at three quarters of the
+  hawker centre's radius (`RING_FINAL`, radius 180). Outside it you lose 4
+  life a second (`RING_DPS`, not scaled).
 - Standing in the hawker centre with no enemy inside scores your team 1
   point per second.
-- Pickups: chicken rice heals 12 (respawns after 30s), an umbrella gives a
+- Pickups: chicken rice heals 8 (respawns after 45s), an umbrella gives a
   10-point shield for 12s (35s), teh tarik restores 50 SP (20s). The
   closest fighter on the spot takes it.
 - Winning: the last team standing wins. At time-out, 1v1 and free-for-all
@@ -202,9 +208,12 @@ computer opponents (`src/arena/livePractice.js`) in every mode.
   while it hides you or an ally. Viaduct piers and hawker columns are drawn
   in code. Pickups wear the chicken rice, umbrella and teh tarik stickers.
 - `src/ui/liveStage.js` adds name pills (a fighter's optional `look`
-  shows its title, badge and frame there), an Auto tag, life and SP bars,
-  and the ring: dimmed outside, a moving dashed edge, and a dotted preview
-  of its final size in the 20 seconds before it starts. On a phone the
+  shows its title, badge, frame and combat level there; ranked rewards are
+  stored as ids such as `title-gold` and shown by name through
+  `describeCosmetic`), an Auto tag, life and SP bars, and the ring: dimmed
+  outside, a moving dashed edge, and a dotted preview of its final size in
+  the 20 seconds before it starts (`rules.ring.start`, which is
+  `RING_TIME` before the end). On a phone the
   stage zooms in and, in portrait, the field is 4:3 instead of 5:2.
 - `src/ui/liveHud.js` puts the mode, clock and hawker points (per team, or
   per fighter in a free-for-all) in the field's corner, a feed of
@@ -212,10 +221,33 @@ computer opponents (`src/arena/livePractice.js`) in every mode.
   a minimap. The minimap shows rivals only while you or a standing ally
   can see them past cover.
 - The lobby offers the formats as cards, the computer's difficulty as pills
-  and a "Start with Auto on" switch. Live PvP has an empty
-  `#live-ladder-slot` that `src/ui/liveLadder.js` fills, when that module
-  exists, through `mountLadderPanel(el, ctx)` (loaded lazily; `ctx` has
-  `account`, `picks`, `signIn`, `start(mode)` and `status(text)`).
+  and a "Start with Auto on" switch. Live PvP has a `#live-ladder-slot`
+  that `src/ui/liveLadder.js` fills through `mountLadderPanel(el, ctx)`
+  (loaded lazily; `ctx` has `account`, `picks`, `format`, `signIn`,
+  `start(mode)`, `status(text)` and `onRanked(on)`, which the lobby uses
+  to keep its header's "Ranked quick match" / "Unranked" line and the
+  `ranked` choice it passes to `connectLive` in step with the switch).
+
+**Look carry-over** (`src/arena/liveLook.js`, cosmetic only):
+
+- `buildCarryLook(game)` takes the RPG character's class, worn weapon,
+  body and head, combat and total level and a few earned counters (bosses
+  slain, quests done, best Endless Gate wave, Slayer tasks, achievements),
+  plus the equipped Arena look (`title`, `badge`, `frame`, kept in
+  `localStorage['singaporescape:arena:look:v1']` by `getEquippedLook` /
+  `setEquippedLook`). `fitLook` trims it so the message stays under 256
+  characters.
+- The client sends `{ type: 'look', look }` once per v3 connection; the
+  room runs `sanitiseLook` and copies it into `fighter.look` in frames.
+  Practice applies it locally. An older Worker ignores the message. Nothing
+  in a look ever reaches the fight's numbers.
+
+**Balance lab** (`tools/balance/pvpLab.mjs`): runs hard bots, every class
+against every other, on the battleground (`node tools/balance/pvpLab.mjs
+--quick` for a short run; the flags are listed at the top of the file,
+e.g. `--focus a,b` for only those classes' duels against the field). Its results set
+`LIVE_POWER`, the ring and the food pickup; `tests/arena-pvp-balance.test.mjs`
+keeps the field inside the agreed bands.
 
 **Connecting to a live match:**
 
@@ -294,7 +326,7 @@ are in `src/arena/liveRanked.js`, the bookkeeping in
   name-pill badge and, from Gold up, a portrait frame. Cosmetic only. The
   player equips them in the panel; `src/arena/liveLook.js`
   (`getEquippedLook()`, `setEquippedLook(patch)`) keeps the choice in
-  `localStorage['ss-live-look']`.
+  `localStorage['singaporescape:arena:look:v1']`, shared with the RPG look carry-over above.
 - **Ladder storage** (in the `Ladder` object): `r:<season>:<format>:<user>`
   season records (rating, peak, wins, losses, draws, streak, best streak,
   matches, matches on Auto, last played), `p:<user>` (cosmetics, seasons
@@ -351,8 +383,53 @@ are in `src/arena/liveRanked.js`, the bookkeeping in
 Until step 3 the old Worker ignores `ranked`, so every match is unranked
 and the panel shows "Coming soon". Between steps 3 and 5 the public board
 works and ranked matches are recorded, but your own standing isn't shown.
-- The old `room*` actions in `api/_lib/duelRooms.js` remain available
-  for older clients. The current lobby uses WebSockets for all human fights.
+
+The old `room*` actions in `api/_lib/duelRooms.js` remain available for
+older clients. The current lobby uses WebSockets for all human fights.
+
+### Publish the PvP server (checklist)
+
+The site (GitHub Pages and Vercel) ships the new client on merge. Until the
+Worker is republished, live matches still work: `/v3/version` answers 404,
+so the client plays the classic 1v1 court over `awa-v2`, the lobby says so,
+and the ladder panel shows "Coming soon". Practice always has the full
+battleground. To turn on the battleground, team modes and ranked play:
+
+1. **Credentials.** A Cloudflare API token with *Workers Scripts: Edit* on
+   the account that owns `singaporescape-duels`, and that account's id. In
+   a Claude Code cloud session, save the token as a network secret for host
+   `api.cloudflare.com` (Bearer), so `curl` requests to the API carry it
+   without the token ever appearing in the session; keep `CF_ACCOUNT_ID` as
+   a plain environment variable. Locally, export `CF_API_TOKEN` and
+   `CF_ACCOUNT_ID`.
+2. **Check and bundle** from the repository root:
+
+   ```bash
+   node --check tools/live-arena/worker.js
+   npx --yes esbuild@0.28.2 tools/live-arena/worker.js --bundle --format=esm --minify \
+     --target=es2022 --external:cloudflare:workers --outfile=/tmp/worker.mjs
+   ```
+
+3. **First upload, with the Ladder migration** (`v1` -> `v2`; only once):
+   the `jq` + `curl -X PUT …/workers/scripts/singaporescape-duels` command in
+   step 3 of "Deploying the ladder" above. Check the JSON reply has
+   `"success": true`.
+4. **Ladder secret.** Generate one (`openssl rand -hex 24`) and set it as
+   the Worker secret `LADDER_SECRET` (step 4 above).
+5. **Vercel.** Set `LIVE_LADDER_SECRET` to the same value for Production,
+   and `LIVE_ARENA_URL` only if the Worker's address changed (default
+   `https://singaporescape-duels.jeremylimguanfong.workers.dev`). Redeploy
+   the site so the API picks them up.
+6. **Verify:**
+   - `curl https://singaporescape-duels.jeremylimguanfong.workers.dev/v3/version`
+     answers 200 with the protocol;
+   - `curl '…/ladder/top?format=1v1'` answers `{ season, top: [] }`;
+   - in the game, Live PvP shows the ladder panel (not "Coming soon") and a
+     Quick match opens on the battleground.
+7. **Later uploads** (rules, class profiles or Worker changes): bundle again
+   and upload with `tools/live-arena/metadata.json` as it is, no
+   `migrations` key (`-F "metadata=@tools/live-arena/metadata.json;type=application/json"`).
+   `keep_bindings` keeps `LADDER_SECRET`.
 
 ### Rated ghosts
 
