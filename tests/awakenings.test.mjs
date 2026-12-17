@@ -66,15 +66,20 @@ test('every path has original art, named skills and a working combo in the class
       assert.equal(awakeningCue(g).key, p.closer);
       g.tickCount += COMBO_TICKS - 1;
       advanceAwakening(g, p.skills[p.closer]);
-      assert.equal(awakeningCue(g).key, 'B');
+      const boost = p.skills.B.kind === 'passive' ? 'Z' : 'B';
+      assert.equal(awakeningCue(g).key, boost);
+      if (boost !== 'B') {
+        advanceAwakening(g, p.skills.B);
+        assert.equal(g.stackBuffs.awakening.enhanced, false);
+      }
       assert.equal(Object.keys(p.buff).length, 2);
       for (const [k, n] of Object.entries(p.buff)) assert.equal(g.buffMod(k), n + (p.passive[k] || 0));
       g.tickCount += 4;
-      advanceAwakening(g, p.skills.B);
+      advanceAwakening(g, p.skills[boost]);
       const until = g.tickCount + FINISHER_TICKS;
       for (const [k, n] of Object.entries(p.buff)) assert.equal(g.buffMod(k), n * 1.5 + (p.passive[k] || 0));
       g.tickCount++;
-      advanceAwakening(g, p.skills.B);
+      advanceAwakening(g, p.skills[boost]);
       assert.equal(g.stackBuffs.awakening.until, until);
       assert.deepEqual(g.effects.map(e => [e.cls, e.path, e.ultimate]), [[id, p.path, false], [id, p.path, true]]);
       g.tickCount = until;

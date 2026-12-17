@@ -36,6 +36,7 @@ import { serializeKeep, loadKeep } from './bankkeep.js';
 import { readSafety, readTraining, trainingSnapshot } from './training.js';
 import { trimBlessings, starterBlessings } from './blessings.js';
 import { classSpell } from '../data/magic.js';
+import { vehiclePassive } from '../data/abilities.js';
 import { geographicTile } from '../data/worldlayout.js';
 import { legacyWaterId, OBJECTS } from '../data/objects.js';
 import { TACKLE } from '../data/fishingWaters.js';
@@ -1205,6 +1206,7 @@ function bankLockedGear(game) {
 function loadFields(game, data) {
   // Combat level depends on the class's Dance formula and final Melee XP.
   game.jobClass = typeof data.jobClass === 'string' ? data.jobClass : null;
+  game.player.vehicleRide = vehiclePassive(game.jobClass)?.ride ?? null;
   game.skills.loadSave(data);
   if (needsRiderMigration(data)) {
     // Riders used to train Agility in combat. Keep that XP and match it in Melee.

@@ -2,18 +2,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES } from '../src/data/classes.js';
 import { practiceChoice } from '../src/arena/practice.js';
-import { createMatch, legal, MAX_ROUNDS, MOVE_KEYS, PROFILES, resolveRound, VALID_CLASSES } from '../src/arena/rules.js';
+import { createMatch, legal, MAX_ROUNDS, moveKeysFor, PROFILES, resolveRound, VALID_CLASSES } from '../src/arena/rules.js';
 
 const ids = CLASSES.map(c => c.id);
 const use = (move, step = 0) => ({ move, step });
 const pair = (a, b) => [use(a), use(b)];
 
-test('every playable class has PvP instructions, an opponent tell and six usable choices', () => {
+test('every playable class has PvP instructions and an effect for each available move', () => {
   assert.deepEqual([...VALID_CLASSES].sort(), [...ids].sort());
   for (const id of ids) {
     const profile = PROFILES[id];
     for (const field of ['role', 'plan', 'counter', 'line', 'resource']) assert.ok(profile[field], id + ' ' + field);
-    for (const move of MOVE_KEYS) {
+    const mounted = id === 'bus_captain' || id === 'delivery_rider';
+    assert.equal(moveKeysFor(id).length, mounted ? 5 : 6);
+    assert.equal(!!profile.B.passive, mounted);
+    assert.ok(profile.B.text);
+    for (const move of moveKeysFor(id)) {
       assert.ok(profile[move].text, id + ' ' + move);
       assert.ok(profile[move].play, id + ' ' + move);
     }
@@ -24,7 +28,8 @@ test('every playable class has PvP instructions, an opponent tell and six usable
 test('seat order cannot affect damage, movement, marks, defensive reactions or victory', () => {
   for (const [i, id] of ids.entries()) {
     const rival = ids[(i + 17) % ids.length];
-    for (const [k, move] of MOVE_KEYS.entries()) {
+    const replies = moveKeysFor(rival);
+    for (const [k, move] of moveKeysFor(id).entries()) {
       const state = createMatch(id, rival);
       state.round = 3;
       for (const f of state.fighters) {
@@ -33,7 +38,7 @@ test('seat order cannot affect damage, movement, marks, defensive reactions or v
         if (move === 'B') f.hp = 12;
       }
       const before = JSON.stringify(state);
-      const choices = [use(move, k % 3 - 1), use(MOVE_KEYS[(k + 2) % MOVE_KEYS.length], i % 3 - 1)];
+      const choices = [use(move, k % 3 - 1), use(replies[(k + 2) % replies.length], i % 3 - 1)];
       const a = resolveRound(state, choices);
       const b = resolveRound({ ...state, fighters: [...state.fighters].reverse() }, [...choices].reverse());
       assert.equal(JSON.stringify(state), before, id);
@@ -43,6 +48,28 @@ test('seat order cannot affect damage, movement, marks, defensive reactions or v
       assert.equal(a.winner, b.winner === null || b.winner === -1 ? b.winner : 1 - b.winner, id);
     }
   }
+});
+
+test('mounted fighters always ride and cannot spend a turn activating B', () => {
+  let state = createMatch('bus_captain', 'delivery_rider');
+  for (const move of ['Z', 'C', 'T']) state = resolveRound(state, pair(move, 'Z'));
+  for (const seat of [0, 1]) {
+    assert.ok(!legal(state, seat, use('B')));
+    assert.equal(state.fighters[seat].cd.B, undefined);
+  }
+  assert.throws(() => resolveRound(state, pair('B', 'Z')), RangeError);
+  assert.throws(() => resolveRound(state, pair('Z', 'B')), RangeError);
+  const ram = resolveRound(state, [use('Z', -1), use('Z', -1)]);
+  assert.equal(ram.log.at(-1).sides[0].damage, 18);
+  assert.equal(ram.log.at(-1).sides[0].blocked, 10);
+  assert.equal(ram.fighters[0].mark, null);
+  const swing = hp => {
+    const fresh = createMatch('delivery_rider', 'bus_captain');
+    fresh.fighters[1].hp = hp;
+    return resolveRound(fresh, [use('Z'), use('Z', -1)]).log[0].sides[0].damage;
+  };
+  assert.equal(swing(35), 14);
+  assert.equal(swing(34), 18);
 });
 
 test('class setups come from actual range and carry to a later exchange', () => {

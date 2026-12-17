@@ -76,8 +76,8 @@ export const profiles = {
   delivery_rider: {
     role: 'Mobile finisher', resource: 'Momentum',
     line: 'Your order is two minutes away!',
-    plan: 'Reverse direction for Express Delivery. Ride in on the e-scooter for the finish.',
-    counter: 'Root the rider before the return trip. Guard against Last Delivery at 35 life or less.',
+    plan: 'Swing your bag from the e-scooter. Reverse direction for Express Delivery and hit harder when your rival drops below 35 life.',
+    counter: 'Root the rider before the return trip. Guard the bag swing when your life drops below 35.',
     Z: move('Hit 14. Step to set an inbound or outbound route and gain 2 Momentum. Holding gains 1.',
       ({ step }) => ({ hit: 14, gain: step ? 2 : 1, ...(step && { mark: delivery(step) }) })),
     X: move('Hit 15 +2 per Momentum. Spend all. Reverse course or step in Express Lane for +4 and refund up to 2.',
@@ -90,8 +90,12 @@ export const profiles = {
       ({ hit: 7, block: step === 1 ? 15 : 9 })),
     T: move('Hit 17 and gain 2 Momentum. Open an express lane for a delivery in either direction.',
       { hit: 17, gain: 2, mark: 'Express lane' }),
-    B: move('Ride an e-scooter into your rival for 24 damage, or 33 if they have 35 life or less. Close by 1.',
-      ({ foe }) => ({ hit: foe.hp <= 35 ? 33 : 24, shift: -1, label: 'Scooter charge' })),
+    B: {
+      text: 'Ride the e-scooter throughout the duel. Bag strikes deal 28% more damage when your rival starts the round below 35 life.',
+      passive: ({ foe }, attack) => foe.hp < 35 && attack.hit
+        ? { ...attack, hit: attack.hit * 1.28, label: attack.label || 'Slingbag strike' } : attack,
+      legacy: ({ foe }) => ({ hit: foe.hp <= 35 ? 33 : 24, shift: -1, label: 'Scooter charge' }),
+    },
   },
 
   tuition_teacher: {
@@ -232,7 +236,7 @@ export const profiles = {
   bus_captain: {
     role: 'Route defender', resource: 'Control',
     line: 'Please move to the rear.',
-    plan: 'Call at three stops for Last Bus, or turn back early to catch a retreating rival.',
+    plan: 'Drive the bus to three stops for a stronger Smooth Turn, or turn back early to catch a retreating rival.',
     counter: 'Watch the route. Guard the bus at the third stop or lure the captain into spending a stop early.',
     Z: move('Hit 14 and gain 2 Control. Start your route at Orchard if you have no stops.', ({ me }) =>
       ({ hit: 14, gain: 2, mark: me.mark || stops[1] })),
@@ -243,8 +247,16 @@ export const profiles = {
       ({ block: 14, hit: 5, mark: add(me, stops) })),
     T: move('Hit 17, gain 1 Control and add 1 stop, up to 3. Root an approaching rival.', ({ me, theirStep }) =>
       ({ hit: 17, gain: 1, mark: add(me, stops), root: theirStep === -1 })),
-    B: move('Drive a bus into the rival for 23 damage plus 3 per stop. Push back 1 and clear the route.', ({ me }) =>
-      ({ hit: 23 + 3 * count(me, stops), shift: 1, mark: null, label: 'Last bus!' })),
+    B: {
+      text: 'Drive the bus throughout the duel. At 3 stops, your next Smooth Turn rams for 30% more damage, blocks 10 and clears the route.',
+      passive: ({ me, move }, attack) => move === 'Z' && me.mark === stops[3]
+        ? { ...attack, hit: attack.hit * 1.3, block: 10, mark: null, label: 'Interchange ram' } : attack,
+      // Give the ghost a reason to finish the loop instead of always
+      // spending the second stop on U-turn.
+      priority: (me, action) => me.mark === stops[3] ? (action.move === 'Z' ? 10 : 0)
+        : action.mark === stops[3] ? 12 : 0,
+      legacy: ({ me }) => ({ hit: 23 + 3 * count(me, stops), shift: 1, mark: null, label: 'Last bus!' }),
+    },
   },
 
   barber: {

@@ -174,13 +174,13 @@ export const tactics = {
   },
 
   bus_captain: {
+    normalBonus({ s }) { return s.stops === 3 ? .3 : 0; },
     activate(ctx) {
       if (ctx.key === 'C') stop(ctx);
     },
     prepare({ key, s }, ab) {
       if (!s.stops) return ab;
       if (key === 'X') return { ...ab, aoe: 2, stun: 1 };
-      if (key === 'B') return { ...ab, guard: s.stops === 3 ? 6 : s.stops, dmgMul: ab.dmgMul * (1 + 0.1 * s.stops) };
       return ab;
     },
     land(ctx) {
@@ -191,19 +191,24 @@ export const tactics = {
       }
       if (key === T) stop(ctx);
       if (key === 'X' && s.stops) s.stops--;
-      if (key === 'B') {
-        if (s.stops === 3) cue(ctx, 'Interchange!');
+      if (!key && !ctx.game._instantSkill && s.stops === 3) {
+        const { game } = ctx;
+        if (game.braceAbility !== 'brake_check') {
+          game.braceCounter = 0;
+          game.braceAbility = 'last_bus';
+        }
+        game.braceTicks = Math.max(game.braceTicks || 0, 6);
+        cue(ctx, 'Interchange!');
         s.stops = 0;
         s.previous = null;
       }
     },
     status({ s }) {
-      if (s.stops === 3) return hint('3 stops · Last Bus doubles guard', 'B');
+      if (s.stops === 3) return hint('3 stops · Next normal ram +30% and guard', null);
       if (s.stops) return hint(s.stops + '/3 stops · U-turn stuns', 'X');
       return hint('Brake or switch foe for a stop', 'C');
     },
-    priority({ points, s }) {
-      if (s.stops === 3) return ['B', 'X', 'Z'];
+    priority({ points }) {
       if (points >= 3) return ['X', 'C', T, 'Z'];
       return ['C', T, 'Z'];
     },

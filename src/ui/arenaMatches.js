@@ -42,7 +42,7 @@ function classPicker(picks, side) {
       const row = document.createElement('div');
       row.className = 'ar-skill';
       row.innerHTML = `<span aria-hidden="true">${abilityIconHTML(ab.id, 34)}</span><p><b></b> </p>`;
-      row.querySelector('b').textContent = ab.name;
+      row.querySelector('b').textContent = kit[k].passive ? ab.name + ' · Passive' : ab.name;
       row.querySelector('p').append(kit[k].text);
       guide.appendChild(row);
     }

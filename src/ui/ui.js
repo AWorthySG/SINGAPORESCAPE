@@ -13,6 +13,7 @@ import { favouriteControl, mountLandmarkControls, mountSavedDestinations } from 
 import { CLASSES, CLASS_BY_ID, WEAPON_TYPE_NAMES, starterWeapon, canWear, ARMOUR_FAMILY, ARMOUR_FAMILIES, canWield, SECONDARY_WEAPON, shieldBarred, noShieldMsg, weaponTypeOf, sigBarred, tomeOnly } from '../data/classes.js';
 import { SKILL_HOURS, windowLabel } from '../data/skillhours.js';
 import { JOB_KITS } from '../data/jobs/index.js';
+import { tuitionSubjects } from '../data/jobs/street.js';
 import { classPerks, classKeyPerks } from '../game/classperks.js';
 import { classAccent } from '../data/classColours.js';
 import { LIFE_PERKS, LIFE_PERK_SKILLS, LIFE_PERK_FULL_LEVEL, LIFE_PERK_MAX_LEVEL, LIFE_PERK_TOP_LEVEL, lifePerkText, lifePerkNext } from '../game/lifeperks.js';
@@ -76,7 +77,7 @@ import { stackLabel, capitalize, formatNumber, shortNumber, hudNumber, aOrAn } f
 import { RHYTHM_MAX, levelBonuses, playerMagicVsNpc } from '../game/combat.js';
 import { CHI, chiStacks } from '../game/monk.js';
 import { PROFESSION_MAX, PROFESSION_RESOURCE, professionPoints } from '../game/professionCombat.js';
-import { classPassivesGuideHTML } from './classpassivesguide.js';
+import { classPassivesGuideHTML, professionMeterGuide } from './classpassivesguide.js';
 import { AOE_RADIUS, ELEMENTS, ELEMENT_MATCHUP, spellsFor, classSpell } from '../data/magic.js';
 import { buildBlessingsPanel, renderBlessingsPanel, renderFaithOrb } from './blessingsui.js';
 import { ACHIEVEMENTS, rewardFor } from '../data/achievements.js';
@@ -127,8 +128,8 @@ import { openTrails, pendingTrails, trailNotice } from './hiddenTrails.js';
 import { WindowMemory, initWindowEase, toggleTapClose, focusSoon } from './windowease.js';   // windows remember where you were; tap outside to close
 import { itemIconSVG, skillIconSVG, tabIconSVG, sunIconSVG, moonIconSVG, abilityIconHTML, spellIconHTML, playIconHTML, lazyIcon, glyphArtHTML, hudAbilityIcon, hudSkillIcon } from '../render/icons.js';
 import { rankBadgeHTML } from '../render/rankart.js';   // a ranked monster's badge (Young to Divine)
-import { abilitiesFor, ACTIVE_STRIKE_NOTE, AWORTHY_RESOLVE, CLASS_TECHNIQUES } from '../data/abilities.js';
-import { SHORTBOW_ARROWS } from '../game/volleys.js';
+import { abilitiesFor, ACTIVE_STRIKE_NOTE, AWORTHY_RESOLVE, CLASS_TECHNIQUES, vehiclePassive } from '../data/abilities.js';
+import { SHORTBOW_ARROWS, SHORTBOW_ARROW_DMG } from '../game/volleys.js';
 import { weaknessOf, armourTierOf, ARMOUR_TIERS, levelFlatDmg } from '../game/combat.js';
 import { isBone } from '../data/bones.js';
 import { RACES, RACE_BONUS, raceOf, weaponsFor, weaponTypeName, WEAPON_VS_RACE } from '../data/races.js';
@@ -233,14 +234,37 @@ function skillStrikeDetails(ab, weaponType) {
   const strike = ab.kind === 'attack' ? ab : ab.strike;
   if (!strike) return '';
   const hits = ab.mode === 'magic' ? 1 : strike.hits || 1;
-  const multiplier = `${strike.dmgMul ?? 1}× base damage`;
-  const details = ['Instant hit', multiplier];
+  const damage = strike.dmgMul ?? 1;
+  const details = [];
   if (weaponType === 'shortbow') {
-    details.push(`${hits} ${hits === 1 ? 'spread' : 'spreads'} of ${SHORTBOW_ARROWS} arrows`);
-  } else if (hits > 1) details.push(`${hits} hits`);
-  if (strike.aoe) details.push(`Splash within ${strike.aoe} ${strike.aoe === 1 ? 'tile' : 'tiles'} of ${strike.smoke ? 'you' : strike.groundAim ? 'the aimed spot or target' : 'the target'}`);
-  if (strike.guaranteed) details.push('Rolls at least half of max damage');
+    const perArrow = +(damage * SHORTBOW_ARROW_DMG).toFixed(3);
+    details.push(`${hits} ${hits === 1 ? 'volley' : 'volleys'} of ${SHORTBOW_ARROWS} arrows at ${perArrow}× base damage each`);
+  } else {
+    details.push(hits === 1 ? `${damage}× base damage` : `${hits} hits at ${damage}× base damage each`);
+  }
+  if (strike.guaranteed) details.push('Rolls at least half the maximum damage');
+  if (strike.aoe) {
+    const centre = strike.smoke ? 'you' : strike.groundAim ? 'your aim point or target' : 'the target';
+    details.push(ab.tier === 'ultimate'
+      ? `Hits enemies within ${strike.aoe} tiles of ${centre}`
+      : `Base radius of ${strike.aoe} ${strike.aoe === 1 ? 'tile' : 'tiles'} around ${centre}`);
+  }
   return `<br><span class="sk-meta">${escapeHtml(details.join(' · '))}</span>`;
+}
+
+// These are additional effects for the two skills. The spellbook also
+// shows each subject's regular effect, which applies on every cast.
+function subjectBonus(spell) {
+  return spell.cls === 'tuition_teacher' && tuitionSubjects.find(s => s.id === spell.element)?.effect;
+}
+
+function tuitionGuideHTML() {
+  const rows = spellsFor('tuition_teacher').map(spell =>
+    `<div class="cp-row sk-row"><span class="cp-ic" aria-hidden="true">${spellIconHTML(spell.id, 28)}</span>`
+    + `<span><b>${escapeHtml(spell.name)}</b> <i class="sk-meta">Magic level ${spell.level}</i><br>${escapeHtml(subjectBonus(spell))}</span></div>`);
+  return '<div class="cp-head"><b>Subject bonuses</b> · Pop Quiz and Full Marks add these effects to your spell.</div>'
+    + `<div class="cp-list">${rows.join('')}</div>`
+    + '<p class="cp-head"><b>Try English and Maths</b> · Select English and land Worked Example. Switch to Maths and hit with Pop Quiz within 6 seconds. Maths helps this hit pierce armour. English makes your next hits stronger.</p>';
 }
 
 function classPortraitHTML(classId, size) {
@@ -815,7 +839,6 @@ export class UI {
       if (ab.setSkill) btn.classList.add('set-skill');
       if (ab.alternate) btn.classList.add('class-technique');
       btn.dataset.ability = ab.id;
-      btn.dataset.abilityKey = ab.key;
       btn.setAttribute('aria-label', ab.name);
       // Our own hover card (the browser's title tip didn't show: the button redraws
       // every tick as its cooldown counts down). Mouse only: a touch uses the skill.
@@ -824,6 +847,17 @@ export class UI {
       btn.addEventListener('mouseenter', (e) => { if (!this._touchUsed) this.showTooltip(e, this._skillTipHTML(ab), btn); });
       btn.addEventListener('mousemove', (e) => { if (!this._touchUsed) { clearGameTimer(this._tipLinger); this._tipLingerArmed = false; this.moveTooltip(e); } });
       btn.addEventListener('mouseleave', () => this._lingerHide());
+      if (ab.kind === 'passive') {
+        // Keep the slot in place on touch layouts. It opens the ride guide
+        // and never aims, arms, queues or takes a shortcut.
+        btn.classList.add('active', 'passive');
+        btn.setAttribute('aria-label', `${ab.name}, always on. View class skills`);
+        btn.innerHTML = `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span><span class="ab-state">Passive</span>`;
+        btn.addEventListener('click', () => this.openClassPerks(ab.cls));
+        wrap.appendChild(btn);
+        continue;
+      }
+      btn.dataset.abilityKey = ab.key;
       btn.innerHTML =
         `<span class="ab-key">${ab.key}</span>` +
         `<span class="ab-icon">${hudAbilityIcon(ab.id, 36)}</span>` +
@@ -1056,13 +1090,10 @@ export class UI {
       const queued = g.queuedAbility?.id === ab.id ? g.queuedAbility : null;
       const armed = !queued && g.armedAbility === ab.id;
       const active = !queued && !armed && g.abilityActive(ab.id);
-      // While driving, show the time left to steer even with no enemy
-      // selected. On dismount resume the underlying cooldown display.
-      const ride = active && ab.ride && g.player.vehicleRide?.id === ab.id ? g.player.vehicleRide : null;
-      const remaining = unlocked ? abilityTimeLeft(g, ride ? ride.until - g.tickCount : cd) : 0;
+      const remaining = unlocked ? abilityTimeLeft(g, cd) : 0;
       if (remaining) cooling = true;
       const queueable = !!(remaining && !queued && !armed && g.abilityQueueCandidate(ab));
-      const state = ride ? 'Driving' : queued ? 'Queued' : armed ? 'Armed' : queueable ? 'Queue' : active ? 'Active' : '';
+      const state = queued ? 'Queued' : armed ? 'Armed' : queueable ? 'Queue' : active ? 'Active' : '';
       const time = abilityTimeLabel(remaining);
       const parts = btn._abilityParts ||= {
         state: btn.querySelector('.ab-state'), progress: btn.querySelector('.ab-queue-progress'),
@@ -1098,10 +1129,10 @@ export class UI {
       // second), not on every redraw: each write restyles the button.
       if (parts.time !== time || parts.cooldownUnlocked !== unlocked) {
         parts.time = time; parts.cooldownUnlocked = unlocked;
-        const fraction = remaining / (Math.max(1, ride?.ticks || ab.cd || 1) * TICK_MS);
+        const fraction = remaining / (Math.max(1, ab.cd || 1) * TICK_MS);
         setStyle(parts.meter, 'transform', `scaleY(${Math.min(1, fraction)})`);
         setText(parts.cooldown, unlocked ? time : `Lv ${ab.unlock}`);
-        setAttr(btn, 'aria-description', time ? `${ride ? 'Driving' : 'Cooldown'} remaining ${time}` : '');
+        setAttr(btn, 'aria-description', time ? `Cooldown remaining ${time}` : '');
         const shown = !unlocked || !!time;   // a countdown or the unlock level (combatfeedback.css)
         if (parts.cdOn !== shown) { parts.cdOn = shown; btn.classList.toggle('cd-on', shown); }
       }
@@ -4846,7 +4877,7 @@ export class UI {
     <div class="round-hint" hidden></div>
     <button type="button" class="cb-awakening aw-link">Class awakening</button>
     <button type="button" class="cb-nav cb-arena"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Arena · Duels &amp; practice</button>
-    <section class="cb-active-skills combat-card" hidden aria-label="Active skills for your equipped weapon"></section>
+    <section class="cb-active-skills combat-card" hidden aria-label="Skills for your equipped weapon"></section>
     <dl class="cb-metrics combat-card">
       <div class="cb-metric cb-weapon"><dt>Equipped weapon</dt><dd><span class="cb-weapon-icon" aria-hidden="true"></span><span class="cb-weapon-name"></span></dd></div>
       <div class="cb-metric cb-reach"><dt>Reach</dt><dd></dd></div>
@@ -5150,6 +5181,7 @@ export class UI {
     const freeRune = g.freeRune();
     const spells = spellsFor(g.jobClass).map((spell) => {
       const known = g.skills.magic >= spell.level, hasRunes = known && g._hasRunes(spell);
+      const lesson = subjectBonus(spell);
       const selected = !p.spellAuto && current === spell;
       const status = !known ? `Magic ${spell.level} required` : hasRunes ? (selected ? 'Selected' : 'Ready') : (selected ? 'Selected · need runes' : 'Need runes');
       const element = ELEMENTS[spell.element];
@@ -5167,6 +5199,7 @@ export class UI {
           <span class="style-skill">Base max ${formatNumber(max)} · ${element.aoeRadius || AOE_RADIUS}-tile area</span>
           <span class="style-skill cb-spell-runes">${escapeHtml(runes)}</span>
           <span class="style-skill cb-spell-effect">${escapeHtml(element.effect)}</span>
+          ${lesson ? `<span class="style-skill"><b>Pop Quiz and Full Marks</b> · ${escapeHtml(lesson)}</span>` : ''}
         </span>
       </button>`;
     }).join('');
@@ -5276,7 +5309,7 @@ export class UI {
       g.equipment.activeAWorthySet()?.id].join('|');
     if (panel._skillsKey === key) return;
     panel._skillsKey = key;
-    const play = JOB_KITS[cls.id]?.summary;
+    const play = JOB_KITS[cls.id]?.summary || cls.desc;
     const guide = play ? `<p class="cp-head"><b>Playing as ${escapeHtml(cls.name)}</b> · ${escapeHtml(play)}</p>` : '';
     panel.innerHTML = guide + this._skillsSection(cls);
   }
@@ -5291,7 +5324,7 @@ export class UI {
     this.openModal(`${cls.name}: skills and passives`, (body) => {
       body.innerHTML = `<div class="cb-perks-panel"><div class="sg-head"><span class="class-pic">${classPortraitHTML(cls.id, 48) || itemIconSVG(starterWeapon(cls.id), 40)}</span>`
         + `<div><b>${cls.name} · ${WEAPON_TYPE_NAMES[cls.weapon]}</b><span>${escapeHtml(JOB_KITS[cls.id]?.summary || cls.desc)}</span></div></div>`
-        + '<div class="cb-perk-tabs" role="tablist" aria-label="Class details"><button type="button" role="tab" id="class-detail-skills" aria-controls="class-detail-skills-panel" data-class-page="skills">Active skills</button><button type="button" role="tab" id="class-detail-passives" aria-controls="class-detail-passives-panel" data-class-page="passives">Class passives</button></div>'
+        + `<div class="cb-perk-tabs" role="tablist" aria-label="Class details"><button type="button" role="tab" id="class-detail-skills" aria-controls="class-detail-skills-panel" data-class-page="skills">${vehiclePassive(cls.id) ? 'Skills' : 'Active skills'}</button><button type="button" role="tab" id="class-detail-passives" aria-controls="class-detail-passives-panel" data-class-page="passives">Class passives</button></div>`
         + '<button type="button" class="aw-link">Class awakening · View paths and combos ›</button>'
         + `<div id="class-detail-skills-panel" role="tabpanel" aria-labelledby="class-detail-skills" data-class-details="skills">${this._skillsSection(cls)}</div>`
         + '<div id="class-detail-passives-panel" role="tabpanel" aria-labelledby="class-detail-passives" data-class-details="passives"><div data-combat-passives></div></div>'
@@ -5374,30 +5407,41 @@ export class UI {
     const set = own ? g.currentAbilities() : baseline;
     const technique = CLASS_TECHNIQUES[cls.id];
     const row = (ab, detail = '') => {
-      const cost = own ? g.abilityCostText(ab) : cls.id === 'merchant' && ab.cost ? 'costs coins' : ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your current life` : 'free';
-      const locked = own && !g.abilityUnlocked(ab);
-      const bits = [cost, `${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown`];
-      if (ab.unlock > 1) bits.push(`from combat level ${ab.unlock}`);
+      const passive = ab.kind === 'passive';
+      const locked = !passive && own && !g.abilityUnlocked(ab);
+      const bits = [];
+      if (passive) bits.push('Passive', 'Always on');
+      else {
+        const cost = own ? g.abilityCostText(ab) : cls.id === 'merchant' && ab.cost ? 'costs coins' : ab.lifeCost ? `${Math.round(ab.lifeCost * 100)}% of your current life` : 'free';
+        bits.push(cost, `${+(ab.cd * TICK_MS / 1000).toFixed(1)}s cooldown`);
+        if (ab.unlock > 1) bits.push(`from combat level ${ab.unlock}`);
+      }
       if (detail) bits.push(detail);
       const weapon = own && set.includes(ab) ? g.weaponType() : cls.weapon;
-      const key = shortcutLabel(g.shortcutBindings, ab.key);
+      const key = !passive && shortcutLabel(g.shortcutBindings, ab.key);
       return `<div class="cp-row sk-row${locked ? ' locked' : ''}"><span class="cp-ic">${abilityIconHTML(ab.id, 28)}</span>`
         + `<span><b>${key ? `<kbd>${escapeHtml(key)}</kbd> ` : ''}${escapeHtml(ab.name)}</b> <i class="sk-meta">${escapeHtml(bits.join(' · '))}</i><br>${escapeHtml(ab.desc)}${skillStrikeDetails(ab, weapon)}`
         + `<button type="button" class="skill-play" data-preview-class="${cls.id}" data-preview-skill="${ab.id}" aria-label="Preview ${escapeHtml(ab.name)}" aria-expanded="false">Preview</button></span></div>`;
     };
     const gear = set.find((ab) => ab.setSkill);
-    const rows = set.filter((ab) => !ab.setSkill && !ab.alternate).map((ab) => row(ab)).join('');
+    const ride = vehiclePassive(cls.id);
+    const resource = PROFESSION_RESOURCE[cls.id];
+    const meter = resource ? `<div class="cp-head"><b>${escapeHtml(resource)}</b> · ${escapeHtml(professionMeterGuide(cls.id))}</div>` : '';
+    const mounted = ride ? `<div class="cp-head"><b>Class vehicle</b></div><div class="cp-list">${row(ride)}</div>` : '';
+    const rows = set.filter((ab) => !ab.setSkill && !ab.alternate && ab.kind !== 'passive').map((ab) => row(ab)).join('');
     const heading = own ? 'for the weapon in your hand' : `with ${aOrAn(WEAPON_TYPE_NAMES[cls.weapon].toLowerCase())}`;
     const skills = `<div class="cp-head"><b>Skills</b> · ${heading}</div><div class="cp-list">${rows}</div>`;
     const techniqueDetail = own && technique && !set.includes(technique) ? 'requires your class’s combat style' : '';
     const classSkill = technique ? `<div class="cp-head"><b>Class technique</b></div><div class="cp-list">${row(technique, techniqueDetail)}</div>` : '';
     const setSkill = gear ? `<div class="cp-head"><b>Gear skill</b></div><div class="cp-list">${row(gear, g.equipment.activeAWorthySet()?.name)}</div>` : '';
-    const note = `<div class="cp-head">${escapeHtml(ACTIVE_STRIKE_NOTE)} The damage floor is based on your strongest basic attack.</div>`;
-    return skills + classSkill + setSkill + note;
+    const note = `<div class="cp-head"><b>Skill damage</b> · Skills strike as soon as a target is in range. Before critical hits, a full skill strike beats your strongest normal attack. ${escapeHtml(ACTIVE_STRIKE_NOTE)}</div>`;
+    const subjects = cls.id === 'tuition_teacher' ? tuitionGuideHTML() : '';
+    return meter + mounted + skills + classSkill + subjects + setSkill + note;
   }
 
   /** A skill button's hover card: name, key, cost, cooldown and what it does. */
   _skillTipHTML(ab) {
+    if (ab.kind === 'passive') return `<b>${escapeHtml(ab.name)}</b> · Passive · Always on<br>${escapeHtml(ab.desc)}<br><i>View class skills</i>`;
     const g = this.game, cd = g.abilityCd[ab.id] || 0;
     const key = shortcutLabel(g.shortcutBindings, ab.key);
     const time = abilityTimeLabel(abilityTimeLeft(g, cd));
@@ -5920,7 +5964,8 @@ export class UI {
       this._controllerSwitch = row('Game controller', this.controller.enabled, this.controller.toggle);
       const guide = group.appendChild(document.createElement('p'));
       guide.className = 'set-hint';
-      guide.textContent = 'Pair a standard controller, press a button and release it. Move with the left stick or D-pad. A interacts, B goes back, X attacks and Y changes target. LB, RB, LT, RT and right stick click use skills 1–5. Select uses the quick slot. Start toggles the menu. Use touch or mouse inside menus.';
+      const fifth = vehiclePassive(this.game.jobClass) ? 'Your vehicle is always active.' : 'Click the right stick for skill 5.';
+      guide.textContent = `Pair a standard controller, press a button and release it. Move with the left stick or D-pad. A interacts, B goes back, X attacks and Y changes target. LB, RB, LT and RT use skills 1–4. ${fifth} Select uses the quick slot. Start toggles the menu. Use touch or mouse inside menus.`;
     }
     // Tapping the dim space around a window closes it (windowease.js); some prefer the ✕ alone.
     row('Tap outside a window to close it', () => this.game.tapClose !== false, () => toggleTapClose(this.game));
@@ -5946,7 +5991,7 @@ export class UI {
     mk('Compendium: how the game works', () => openCompendium(this));
     const hint = document.createElement('div');
     hint.className = 'hint';
-    hint.textContent = 'Your skills (Z X C V B) are ready whenever their cooldown is up. Eat food to heal and bank your loot. Your progress auto-saves.';
+    hint.textContent = 'Use active skills when their cooldown ends. Passive skills are always on. Eat food to heal and bank your loot. Your progress auto-saves.';
     group.appendChild(hint);
     showSettingsPage(p, this._setPage || 'Account');   // the last section chosen, kept through a rebuild
   }

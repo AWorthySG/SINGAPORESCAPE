@@ -30,7 +30,7 @@ test('each action bar and technique has distinct silhouettes even in crowded, re
   for (const { id, style, weapon } of CLASSES) {
     for (const type of [weapon, SECONDARY_WEAPON[id]]) {
       const game = scene(id, type);
-      const skills = [...abilitiesFor(style, id), CLASS_TECHNIQUES[id], AWORTHY_RESOLVE];
+      const skills = [...abilitiesFor(style, id), CLASS_TECHNIQUES[id], AWORTHY_RESOLVE].filter(a => a.kind !== 'passive');
       const silhouettes = new Set();
       for (const skill of skills) {
         classSkillCue(game, skill, skill.kind === 'attack' ? 'cast' : 'support', target);

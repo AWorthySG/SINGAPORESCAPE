@@ -36,6 +36,12 @@ test('every active class and shared skill saves a quarter of its live cooldown w
     15: 9, 16: 10, 19: 11, 22: 14, 24: 14, 30: 18, 60: 36,
   };
   for (const a of ABILITIES) {
+    if (a.kind === 'passive') {
+      assert.equal(a.key, 'B');
+      assert.equal(a.cd, 0, a.id);
+      assert.equal(a.cost, 0, a.id);
+      continue;
+    }
     const original = previousCd(a);
     const previous = original - Math.max(1, Math.round(original / 5));
     assert.equal(a.cd, expectedByAuthoredCd[original], a.id);
@@ -52,7 +58,10 @@ test('every class has an offensive part in every slot: strikes on buffs, strike-
   for (const c of CLASSES) {
     const set = abilitiesFor(c.style, c.id).filter((a) => a.key !== 'V');
     assert.deepEqual(set.map((a) => a.key), ['Z', 'X', 'C', 'B'], `${c.name}: four skills`);
-    for (const a of set) assert.ok(offensive(a), `${c.name}: ${a.name} (${a.key}) has an offensive edge`);
+    for (const a of set) {
+      if (a.kind === 'passive') assert.ok(a.ride?.speed > 1, a.id);
+      else assert.ok(offensive(a), `${c.name}: ${a.name} (${a.key}) has an offensive edge`);
+    }
     // Both ranged damage buffs empower subsequent attacks with no opener.
     const x = set.find((a) => a.key === 'X');
     if (c.id === 'ninja') { assert.ok(x.buff.mirror && !x.strike); continue; }

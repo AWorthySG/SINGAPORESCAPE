@@ -62,7 +62,7 @@ function abilityWheel(ui) {
   let page = 0, moving = false;
   leavePanel(ui);
   ui.openModal('Ability wheel', body => {
-    const abilities = g.currentAbilities();
+    const abilities = g.currentAbilities().filter(ab => ab.kind !== 'passive');
     const byId = new Map(abilities.map(ab => [ab.id, ab]));
     const ids = [...new Set([...order.filter(id => byId.has(id)), ...byId.keys()])];
     const pages = Math.max(1, Math.ceil(ids.length / 6));

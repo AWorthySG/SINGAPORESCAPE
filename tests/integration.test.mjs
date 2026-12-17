@@ -4475,7 +4475,7 @@ test('auto gather picks mining back up after an interruption or once rocks grow 
   assert.ok(g.inventory.count('copper_ore') >= ore0 + 10, `picked mining back up: ${g.inventory.count('copper_ore') - ore0} more ore`);
 });
 
-test('every class has its own four abilities (basic Z, threshold X, utility C, ultimate B), and their extra effects work', async () => {
+test('every class has its own four abilities including a finisher or vehicle passive', async () => {
   const { CLASSES } = await import('../src/data/classes.js');
   const { abilitiesFor, ABILITIES } = await import('../src/data/abilities.js');
   const seen = new Set();
@@ -4487,12 +4487,13 @@ test('every class has its own four abilities (basic Z, threshold X, utility C, u
     const buffsOnly = c.id === 'ranger';
     assert.equal(by.Z.kind, buffsOnly ? 'buff' : 'attack', `${c.name}: Z is a damage skill`);
     assert.equal(by.X.kind, by.X.professionSpend ? 'attack' : 'buff', `${c.name}: X is a threshold finisher or buff`);
-    assert.ok(buffsOnly ? by.B.kind === 'buff' && by.B.buff.dmg > 0 : by.B.aoe || by.B.sweep, `${c.name}: B hits an area`);
-    // Build and spend: Z and C are free and Z builds adrenaline, X spends 50, B the full 100.
+    const mounted = c.id === 'bus_captain' || c.id === 'delivery_rider';
+    if (mounted) assert.equal(by.B.kind, 'passive', c.id);
+    else assert.ok(buffsOnly ? by.B.kind === 'buff' && by.B.buff.dmg > 0 : by.B.aoe || by.B.sweep, `${c.name}: B hits an area`);
     assert.ok(by.Z.cost === 0 && by.Z.build > 0, `${c.name}: Z is a free builder`);
     assert.equal(by.C.cost, 0, `${c.name}: C is free`);
     assert.equal(by.X.cost, 50, `${c.name}: X is a threshold skill`);
-    assert.equal(by.B.cost, 100, `${c.name}: B is the ultimate`);
+    assert.equal(by.B.cost, mounted ? 0 : 100, c.id);
     // Since #1135 every active strike resolves at once, free ones included
     // (abilities.js marks them all `instant`; tests/instant-skills.test.mjs).
     assert.ok(by.Z.kind !== 'attack' || by.Z.instant, `${c.name}: a free strike lands at once`);

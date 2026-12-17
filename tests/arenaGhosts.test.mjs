@@ -41,6 +41,10 @@ test('rated class decks announce attacks, bound raw damage and restore card stat
         assert.ok(warning, cls);
         assert.doesNotMatch(warning, /undefined/, cls);
         const { heavy, max } = hits.at(-1);
+        if (cls === 'bus_captain' || cls === 'delivery_rider') {
+          assert.equal(heavy, false, 'mounted ghosts have no active ultimate');
+          assert.equal(ai.mounted, true);
+        }
         assert.ok(heavy ? 2 * max <= 24 : max <= 16, cls);
         assert.equal(ghost.def.maxHit, 1000);
       }
@@ -62,4 +66,16 @@ test('an interrupted wind-up or a step out of melee reach cancels the hit', () =
     assert.equal(hits.length, 0);
     assert.equal(ai.warning, '');
   }
+});
+
+test('a Bus Captain ghost completes the route and rams on Smooth Turn', () => {
+  const { ai, ghost, tick } = duel('bus_captain');
+  for (let i = 0; i < 36; i++) {
+    tick();
+    if (ghost.chatText === 'Interchange ram') {
+      assert.equal(ai.motion.id, 'smooth_turn');
+      return;
+    }
+  }
+  assert.fail('the ghost never used its three-stop passive');
 });

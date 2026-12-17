@@ -16,7 +16,7 @@ function predictions(state) {
   const recent = state.log.slice(-3).map(round => round.sides[0]);
   const odds = {
     Z: 2, X: 1 + rival.charge * 0.5, C: rival.hp < 40 ? 2 : 1,
-    T: 1, B: 2.5, G: me.charge >= 3 || !me.cd.B ? 2 : 1,
+    T: 1, B: 2.5, G: me.charge >= 3 || me.cd.B === 0 ? 2 : 1,
   };
   return options.filter(option => legal(state, 0, option)).map(option => {
     let weight = odds[option.move] * (option.step ? 1 : 1.6);

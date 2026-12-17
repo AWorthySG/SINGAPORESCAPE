@@ -1,5 +1,6 @@
 import { professionRigSrc } from './professionArt.js';
 import { heroLit } from './herolight.js';
+import { smooth } from './motionkit.js';
 
 // Both vehicles use a 100-unit high drawing, viewed from the kerb. Wheel
 // contact stays fixed while the sprung body and the rider's knees give.
@@ -47,17 +48,22 @@ function panel(ctx, x, y, w, h, r, fill, stroke = ink, width = 2.5) {
   paint(ctx, fill, stroke, width);
 }
 
-function driver(ctx, cls, x, y, height) {
-  // The rig layers are full-height transparent sheets. Only the painted
-  // head rectangle belongs in the windscreen or above the rider's jacket.
-  const bus = cls === 'bus_captain';
-  const sw = bus ? 131 : 141, sh = bus ? 116 : 132;
+export function rideHead(cls) {
+  if (cls !== 'bus_captain' && cls !== 'delivery_rider') return null;
   if (!heads.has(cls) && typeof Image !== 'undefined') {
     const image = new Image();
     image.src = professionRigSrc(cls, 'head');
     heads.set(cls, image);
   }
-  const image = heads.get(cls);
+  return heads.get(cls);
+}
+
+function driver(ctx, cls, x, y, height) {
+  // The rig layers are full-height transparent sheets. Only the painted
+  // head rectangle belongs in the windscreen or above the rider's jacket.
+  const bus = cls === 'bus_captain';
+  const sw = bus ? 131 : 141, sh = bus ? 116 : 132;
+  const image = rideHead(cls);
   if (image?.complete && image.naturalWidth) {
     ctx.drawImage(heroLit(image), 0, 0, sw, sh, x, y, height * sw / sh, height);
     return;
@@ -73,10 +79,10 @@ function driver(ctx, cls, x, y, height) {
   ctx.restore();
 }
 
-function wheel(ctx, x, y, radius, roll) {
+function wheel(ctx, x, y, radius, roll, turn = 0) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(radius * .86, radius);
+  ctx.scale(radius * (.86 - .29 * Math.abs(turn)), radius);
   oval(ctx, .18, -.04, .93, .92, '#10192a', ink, .16);
   oval(ctx, 0, 0, .92, .92, shade(ctx, -1, 1, '#657386', '#2a3545', '#141727'), ink, .16);
   oval(ctx, 0, 0, .65, .65, shade(ctx, -.6, .6, '#f5ffff', '#92a2bb'), ink, .12);
@@ -89,9 +95,9 @@ function wheel(ctx, x, y, radius, roll) {
   ctx.restore();
 }
 
-function busSide(ctx) {
+function busSide(ctx, along, slope, brake) {
   ctx.save();
-  ctx.transform(1, .085, 0, 1, 0, 0);
+  ctx.transform(along, slope, 0, 1, 0, 0);
   panel(ctx, 2, 9, 98, 70, 7, shade(ctx, 9, 79, '#deff58', '#a5dd26', '#77bf23', '#428c39'), ink, 3.5);
   path(ctx, [7, 13, 91, 13], null, '#f7ffad', 2);
   path(ctx, [5, 60, 22, 60, 37, 54, 94, 54, 94, 57, 38, 57, 23, 64, 5, 64], '#edfaaa', null);
@@ -112,15 +118,16 @@ function busSide(ctx) {
     }
     path(ctx, [x + 2, 71, x + 16, 71], null, '#f5b342', 2);
   }
-  panel(ctx, 3, 56, 5, 14, 2, '#ed5047', ink, 1.4);
+  panel(ctx, 3, 56, 5, 14, 2, brake > .5 ? '#ff3822' : '#b8363a', ink, 1.4);
+  if (brake > .5) panel(ctx, 3, 57, 5, 7, 1, '#fff79a', null);
   path(ctx, [5, 60, 6, 60], null, '#ffe69f', 2);
   for (const x of [21, 63]) oval(ctx, x, 76, 12, 13, '#141c2b', '#476926', 2.5);
   ctx.restore();
 }
 
-function busFront(ctx, facing) {
+function busFront(ctx, facing, along, slope, across, steer, brake) {
   ctx.save();
-  ctx.transform(1, -.1, 0, 1, 92, 8);
+  ctx.transform(across, -.1, 0, 1, 92 * along, 92 * slope);
   panel(ctx, 0, 9, 65, 70, 8, shade(ctx, 9, 79, '#dbff61', '#b4ed39', '#78b026'), ink, 3.5);
   panel(ctx, 2, 12, 61, 48, 6, ink, null);
   // Counter the facing transform on the destination sign only.
@@ -139,9 +146,22 @@ function busFront(ctx, facing) {
   path(ctx, [8, 45, 17, 26, 24, 26, 11, 53, 8, 53], '#dbffff66', null);
   path(ctx, [16, 53, 28, 27], null, '#defcff77', 2);
   panel(ctx, 23, 44, 29, 12, 4, '#5d96da');
-  driver(ctx, 'bus_captain', 21, 24, 29);
-  oval(ctx, 39, 55, 10, 3, null, ink, 3);
-  for (const x of [29, 49]) oval(ctx, x, 54, 3, 2.6, '#ffd39e', ink, 1.5);
+  driver(ctx, 'bus_captain', 21 + 4 * steer, 24 + 2 * brake, 29);
+  // Rotate the captain's hands with the rim and its three spokes in
+  // the plane of the tilted wheel. The head follows the bend.
+  ctx.save();
+  ctx.translate(39, 54);
+  ctx.scale(1, .49);
+  ctx.rotate(steer * 1.12);
+  oval(ctx, 0, 0, 10, 10, null, ink, 3.8);
+  path(ctx, [-10, 0, 10, 0, 0, 0, 0, 10], null, ink, 3);
+  oval(ctx, 0, 0, 3.2, 3.2, '#859cac', ink, 1.4);
+  ctx.restore();
+  for (const side of [-1, 1]) {
+    const hx = 39 + side * 10 * Math.cos(steer * 1.12);
+    const hy = 54 + side * 4.9 * Math.sin(steer * 1.12);
+    oval(ctx, hx, hy, 3.6, 3.2, '#ffd39e', ink, 1.5);
+  }
   path(ctx, [9, 54, 17, 52, 25, 52], null, ink, 2);
   path(ctx, [5, 62, 18, 65, 46, 65, 60, 62], null, '#edff92', 2.8);
   path(ctx, [16, 66, 48, 66, 44, 71, 21, 71], '#384250', ink, 1.6);
@@ -159,20 +179,72 @@ function busFront(ctx, facing) {
   ctx.restore();
 }
 
-function bus(ctx, t, facing) {
-  oval(ctx, 79, 90, 78, 9, '#19263950', null);
-  wheel(ctx, 137, 80, 12, t * .019);
+// Use the weapon clip's real strike marker, including during slow motion
+// and when seeking backwards in the skill viewer. Phase 1 is contact.
+function stroke(anim, aim, size) {
+  if (anim?.kind !== 'combat') return null;
+  const u = anim.u ?? 0, hit = anim.hits?.[0] || .5;
+  const phase = u < hit ? u / hit : 1 + (u - hit) / (1 - hit);
+  const wind = smooth(phase / .36) * (1 - smooth((phase - .36) / .42));
+  const drive = smooth((phase - .31) / .69) * (1 - smooth((phase - 1.08) / .92));
+  const brace = smooth((phase - .85) / .21) * (1 - smooth((phase - 1.07) / .45));
+  const pitch = aim ? aim.dy / (Math.hypot(aim.dx, aim.dy) || 1) : anim.look?.elevation || 0;
+  const dx = aim ? Math.abs(aim.dx) * 100 / size : 120 * Math.sqrt(Math.max(0, 1 - pitch * pitch));
+  const dy = aim ? aim.dy * 100 / size : 120 * pitch;
+  return { skill: anim.ability, phase, wind, drive, brace, pitch, dx, dy, weight: anim.calm ? .22 : 1 };
+}
+
+function bus(ctx, t, facing, attack) {
+  let steer = .055 * Math.sin(t * .007), brake = 0, yaw = 0, roll = t * .018, tilt = 0;
+  if (attack) {
+    const { skill, phase, wind, drive, brace, pitch, dx, dy, weight } = attack;
+    const bend = skill === 'u_turn' ? -1.22 : skill === 'smooth_turn' ? .87 : skill === 'brake_check' ? .22 : .48;
+    const turn = Math.sin(phase * Math.PI) * smooth(phase * 3) * smooth((2 - phase) * 2);
+    const chime = skill === 'bus_captain_technique' ? .35 * Math.sin(phase * 3 * Math.PI) : 0;
+    steer = weight * (bend * turn + chime + pitch * drive * .67);
+    yaw = Math.max(-1, Math.min(1, weight * (pitch * drive + .32 * steer)));
+    brake = brace * weight;
+    // The bumper already sits well ahead of the driver. Reverse a
+    // little further before tackling a foe already up against the cab.
+    const run = Math.max(9, Math.min(64, dx - 69));
+    const x = (run * drive - (dx < 82 ? 19 : 9) * wind) * weight;
+    const y = (Math.max(-102, Math.min(102, dy - 16 * pitch)) * drive + 12 * bend * turn) * weight;
+    ctx.translate(x, y);
+    roll += (x + pitch * y) / 13;
+    tilt = (skill === 'brake_check' ? .09 : .05) * brake - .029 * weight * Math.sin(Math.PI * drive);
+  }
+  // The wheelbase foreshortens as the bus steers across the road. Roof,
+  // doors, windscreen and axles all share the same front corner.
+  const along = 1 - .52 * Math.abs(yaw);
+  const across = 1 + .16 * Math.abs(yaw);
+  const slope = .085 + yaw * (yaw < 0 ? .10 : .17);
+  const front = 92 * along, rise = 92 * slope;
+  const offset = (157 - front - 65 * across) / 2;
   ctx.save();
-  ctx.translate(0, Math.sin(t * .016) * .7);
-  path(ctx, [10, 78, 145, 71, 146, 81, 96, 90, 8, 82], ink, null);
-  path(ctx, [5, 10, 53, 2, 142, 5, 153, 12, 94, 21], '#e0fb81', ink, 3);
-  path(ctx, [27, 9, 55, 3, 110, 5, 85, 12], '#eef0d1', ink, 1.8);
-  for (let i = 0; i < 5; i++) path(ctx, [44 + i * 9, 8, 56 + i * 9, 5], null, '#748b91', 1.5);
-  busSide(ctx);
-  busFront(ctx, facing);
+  ctx.translate(offset, 4 - rise / 2);
+  ctx.scale((front + 65 * across) / 157, 1);
+  oval(ctx, 79, 90, 78, 9, '#19263950', null);
   ctx.restore();
-  wheel(ctx, 21, 82, 13, t * .018);
-  wheel(ctx, 63, 86, 13, t * .018);
+  ctx.translate(offset, 4 - rise / 2);
+  wheel(ctx, front + 45 * across, rise + 72, 12, roll, steer);
+  ctx.save();
+  ctx.translate(64, 73 + Math.sin(t * .016) * .7 + brake * 1.5);
+  ctx.rotate(tilt);
+  ctx.translate(-64, -73);
+  path(ctx, [10, 76, front + 55, 63 + rise, front + 55, 73 + rise, front, 82 + rise, 8, 80], ink, null);
+  path(ctx, [5, 10, 53 * across, 2, front + 52 * across, rise + 2,
+    front + 61 * across, rise + 8, front, rise + 13], '#e0fb81', ink, 3);
+  // Project the roof vent along the same two axes as the bus.
+  ctx.save();
+  ctx.transform(along, slope, across, -.16, 0, 10);
+  path(ctx, [13, 15, 13, 44, 76, 44, 76, 15], '#eef0d1', ink, 2);
+  for (let i = 0; i < 5; i++) path(ctx, [25 + i * 9, 20, 25 + i * 9, 38], null, '#748b91', 2);
+  ctx.restore();
+  busSide(ctx, along, slope, brake);
+  busFront(ctx, facing, along, slope, across, steer, brake);
+  ctx.restore();
+  wheel(ctx, 21 * along, 80 + 21 * slope, 13, roll);
+  wheel(ctx, 63 * along, 81 + 63 * slope, 13, roll, steer);
 }
 
 function courierBag(ctx) {
@@ -180,14 +252,85 @@ function courierBag(ctx) {
   path(ctx, [2, 33, 12, 27, 34, 29, 25, 35], '#c5f55b');
   path(ctx, [2, 33, 25, 35, 27, 64, 3, 61], shade(ctx, 34, 63, '#8be330', '#35b556', '#19845a'));
   path(ctx, [4, 40, 25, 42, 33, 36], null, ink, 2);
+  path(ctx, [6, 36, 23, 38], null, cream, 1.7);
+  path(ctx, [29, 40, 29, 45], null, '#ffcf48', 2.2);
   path(ctx, [5, 55, 25, 57, 33, 51], null, '#edffaf', 3);
   path(ctx, [14, 43, 10, 49, 14, 49, 13, 54, 20, 47, 16, 47, 18, 43], cream, null);
 }
 
-function scooter(ctx, t) {
-  const flex = 1.2 * Math.sin(t * .023);
+// The rider keeps the far hand on the brake. The near hand takes up
+// the sling, leading the box on the outward stroke. On the return the
+// weighted bag passes low over the deck before settling behind the hip.
+function sling(ctx, attack, lean, flex) {
+  const { skill, phase, wind, pitch, weight } = attack;
+  const drop = skill === 'quick_drop', express = skill === 'express_delivery';
+  const grab = smooth(phase / .34) * (1 - smooth((phase - 1.68) / .32));
+  const swing = smooth((phase - (express ? .24 : .34)) / (express ? .76 : .66))
+    * (1 - smooth((phase - 1.06) / (drop ? .56 : .77)));
+  const arc = Math.sin(swing * Math.PI);
+  const height = drop ? 13 : skill === 'wet_weather_gear' ? 7 : express ? -7 : 0;
+  const sx = 42 + lean, sy = 47 + flex;
+  const reach = bagReach(pitch) + (express ? 6 : 0);
+  const bx = 19 + (32 + reach) * swing - 10 * wind * weight;
+  const by = 46 + flex + (height + 46 * pitch) * swing ** 3
+    + arc * (phase < 1 ? 24 : 29) + 4 * wind * weight;
+  const tilt = weight * (swing * (.32 + pitch * .52) + arc * (phase < 1 ? -.42 : .34) - wind * .27);
+  // Hold the strap short beside the bag before paying it out. Project
+  // the elbow of the two 18-unit links so the sleeve never stretches.
+  const gripX = bx + (7 - 34 * swing) + 13 * arc * (phase < 1 ? 1 : -1) - 12 * pitch * swing;
+  const gripY = Math.max(43 - 13 * swing ** 4, by - 13 - 4 * arc - 13 * pitch * swing);
+  const dx = 68 + grab * (gripX - 68) - sx, dy = 52 + grab * (gripY - 52) - sy;
+  const dist = Math.hypot(dx, dy) || 1;
+  const span = Math.min(35, dist);
+  const hx = sx + dx * span / dist, hy = sy + dy * span / dist;
+  const bend = Math.sqrt(18 * 18 - span * span / 4) * dx / Math.hypot(dx, 5);
+  const ex = (sx + hx) / 2 - dy * bend / dist;
+  const ey = (sy + hy) / 2 + dx * bend / dist;
+  const cosine = Math.cos(tilt), sine = Math.sin(tilt);
+  // Two straps attach to the rotating lid. The rider first releases the
+  // handlebar and hooks the strap before the bag leaves the shoulder.
+  const hookX = sx + (hx - sx) * grab, hookY = sy + (hy - sy) * grab;
+  const strap = [bx - 11 * cosine + 14 * sine, by - 11 * sine - 14 * cosine,
+    hookX, hookY, bx + 12 * cosine + 14 * sine, by + 12 * sine - 14 * cosine];
+  path(ctx, strap, null, ink, 4.6);
+  path(ctx, strap, null, '#d0fa75', 1.6);
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.rotate(tilt);
+  ctx.translate(-19, -46);
+  courierBag(ctx);
+  ctx.restore();
+  arm(ctx, sx, sy, ex, ey, hx, hy);
+}
+
+function arm(ctx, sx, sy, ex, ey, hx, hy) {
+  const sleeve = [sx, sy, ex, ey, hx, hy];
+  path(ctx, sleeve, null, ink, 13);
+  path(ctx, sleeve, null, '#5ccb2c', 8);
+  path(ctx, [sx, sy - 2, ex, ey - 2, hx, hy - 2], null, '#beef62', 2);
+  oval(ctx, hx, hy, 5.8, 5.5, shade(ctx, hy - 5, hy + 5, cream, '#f2aa78'));
+}
+
+// Keep a rising swing clear of the helmet. At rest the same sling stays
+// hooked at the shoulder while the near hand holds the handlebar.
+const bagReach = pitch => 66 - (pitch < 0 ? 18 : 35) * pitch * pitch;
+const parked = { phase: 0, wind: 0, pitch: 0, weight: 0 };
+
+function scooter(ctx, t, attack) {
+  let flex = 1.2 * Math.sin(t * .023), lean = 0, roll = t * .023;
+  if (attack) {
+    const { skill, dx, dy, weight, wind, drive, brace, pitch } = attack;
+    const dash = skill === 'delivery_rider_technique' || skill === 'express_delivery';
+    const reach = bagReach(pitch);
+    const x = (Math.max(-34, Math.min(108, dx - reach)) * drive - (dash ? 12 : 7) * wind) * weight;
+    const y = Math.max(-107, Math.min(107, dy - pitch * 46)) * drive * weight;
+    ctx.translate(x, y);
+    roll += (x + pitch * y) / 11;
+    lean = ((dash ? 11 : 7) * drive - 6 * wind) * weight;
+    flex += weight * (wind * 3 + brace * (skill === 'wet_weather_gear' ? 6 : 3));
+  }
   oval(ctx, 54, 96, 49, 4, '#18213959', null);
-  for (const x of [18, 89]) wheel(ctx, x, 89, 11, t * .023);
+  for (const x of [18, 89]) wheel(ctx, x, 89, 11, roll);
   // Deck, rear mudguard, telescoping stem and brake cable.
   path(ctx, [19, 89, 28, 84, 73, 84, 84, 75, 88, 81, 76, 92, 26, 92], '#3a5957', ink, 3);
   path(ctx, [29, 87, 73, 87, 82, 79], null, '#b5ee42', 3);
@@ -202,44 +345,44 @@ function scooter(ctx, t) {
   panel(ctx, 78, 50, 8, 7, 3, '#ffe680', ink, 2);
   // Two bent legs keep both soles planted, even at full compression.
   for (const x of [53, 34]) {
-    const leg = [x === 53 ? 49 : 40, 61 + flex, x + 9, 69 + flex, x + 3, 80];
+    const leg = [(x === 53 ? 49 : 40) + lean * .5, 61 + flex, x + 9 + lean * .75, 69 + flex, x + 3, 80];
     path(ctx, leg, null, ink, 12);
     path(ctx, leg, null, x === 53 ? '#2e4261' : '#4b5c7a', 7);
     panel(ctx, x - 2, 76, 16, 8, 4, '#f3d49e', ink, 2.5);
     path(ctx, [x, 81, x + 11, 81], null, cream, 2);
   }
-  path(ctx, [51, 42 + flex, 65, 49, 79, 45], null, ink, 11);
-  path(ctx, [51, 42 + flex, 65, 49, 79, 45], null, '#32a54a', 6);
+  const handleArm = [51 + lean, 42 + flex, 65 + lean * .5, 49 + flex, 79, 45];
+  path(ctx, handleArm, null, ink, 11);
+  path(ctx, handleArm, null, '#32a54a', 6);
   oval(ctx, 79, 45, 5, 5, '#ffdb9f');
   path(ctx, [67, 53, 82, 44], null, ink, 5);
   ctx.save();
-  ctx.translate(0, flex);
-  courierBag(ctx);
+  ctx.translate(lean * .5, flex);
+  ctx.translate(44, 62);
+  ctx.rotate(lean * .023);
+  ctx.translate(-44, -62);
   path(ctx, [30, 59, 38, 36, 56, 40, 57, 59, 47, 67, 32, 65], shade(ctx, 42, 66, '#a3f137', '#36c24b', '#11744e'), ink, 3.5);
   path(ctx, [35, 42, 42, 47, 34, 60], null, '#264c44', 5);
   path(ctx, [34, 59, 45, 61, 54, 56], null, '#eaff8a', 3);
   driver(ctx, 'delivery_rider', 25, 1, 45);
   ctx.restore();
-  const sleeve = [42, 47 + flex, 53, 56 + flex, 67, 52];
-  path(ctx, sleeve, null, ink, 13);
-  path(ctx, sleeve, null, '#5ccb2c', 8);
-  path(ctx, [41, 45 + flex, 53, 53 + flex, 61, 51], null, '#beef62', 2);
-  oval(ctx, 68, 52, 5.8, 5.5, shade(ctx, 47, 57, cream, '#f2aa78'));
+  sling(ctx, attack || parked, lean, flex);
 }
 
-export function drawRide(ctx, cls, x, y, size, facing, timeMs = 0, moving = true) {
+export function drawRide(ctx, cls, x, y, size, facing, timeMs = 0, moving = true, anim = null, aim = null) {
   const isBus = cls === 'bus_captain';
   if (!isBus && cls !== 'delivery_rider') return false;
   const face = facing < 0 ? -1 : 1;
-  const t = moving ? timeMs : 0;
+  const t = moving && !anim?.calm ? timeMs : 0;
+  const attack = stroke(anim, aim, size);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(face * size / 100, size / 100);
   ctx.translate(isBus ? -81 : -51, -100);
   ctx.lineJoin = ctx.lineCap = 'round';
   ctx.imageSmoothingEnabled = true;
-  if (isBus) bus(ctx, t, face);
-  else scooter(ctx, t);
+  if (isBus) bus(ctx, t, face, attack);
+  else scooter(ctx, t, attack);
   ctx.restore();
   return true;
 }

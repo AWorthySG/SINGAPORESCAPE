@@ -116,6 +116,16 @@
   background: var(--wk-petrol);
   color: var(--cf-cream);
 }
+#game-root #ability-buttons .ability-btn.passive {
+  container-type: inline-size;
+  background: var(--wk-mint-soft, #e4f3e9);
+}
+#game-root #ability-buttons .ability-btn.passive .ab-icon { bottom: 30%; }
+#game-root #ability-buttons .ability-btn.active.passive .ab-state {
+  inset-inline: 0;
+  font-size: clamp(10px, 24cqi, var(--read-hud));
+  letter-spacing: -.02em;
+}
 #game-root #ability-buttons .ability-btn.locked .ab-cd {
   font: 800 var(--read-note)/1.2 var(--font);
   border-radius: 6px;

@@ -1,9 +1,9 @@
 // One board for sparring and friend duels. Its only outbound combat data
 // is the player's choice. Only completed rounds appear in the replay.
-import { legal, MAX_CHARGE, MAX_HP, MAX_ROUNDS, MOVE_KEYS, PROFILES } from '../arena/rules.js';
+import { legal, MAX_CHARGE, MAX_HP, MAX_ROUNDS, moveKeysFor, PROFILES } from '../arena/rules.js';
+import { vehiclePassive } from '../data/abilities.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { abilityIconHTML, skillIconSVG } from '../render/icons.js';
-import { drawRide } from '../render/vehicleRide.js';
 import { arenaPlayback } from '../render/skills/arenaFx.js';
 import { HeroStage, heroReady, swingActor } from './title.js';
 import { duelSkill } from './duelSkills.js';
@@ -29,13 +29,18 @@ function stageAt(canvas, pair, range) {
   const still = motionReduced() || !!canvas.closest('.low-fx');
   const actors = pair.map(({ cls }, i) => ({
     classId: cls, fx: i ? -1 : 1, phase: i * 701, attackMs: 540,
-    gait: { phase: 0, move: 0, run: false },
+    gait: { phase: 0, move: 0, run: false }, rideSize: 35,
+    padding: cls === 'bus_captain' ? 16 : cls === 'delivery_rider' ? 6 : 0,
   }));
+  // Leave room for the body of each vehicle at every range. The attack
+  // closes the remaining gap, with the bumper or bag doing the last part.
+  const extra = actors[0].padding + actors[1].padding;
+  const spacing = range => 16 * range + extra / 2;
   const overlay = canvas.nextElementSibling;
   let resting = range, play = null;
   const duration = 1100;
   // Composite in rig coordinates with the same pixel density and ground
-  // anchor as HeroStage. Vehicles have their own driver drawn in the cab.
+  // anchor as HeroStage. All fighters stay on that stage throughout combat.
   function overlayFrame(w, h, scale, now, age) {
     const ctx = overlay.getContext('2d');
     if (!ctx) return;
@@ -49,28 +54,17 @@ function stageAt(canvas, pair, range) {
     if (age >= duration) return;
     ctx.translate(w / 2, h * .87);
     ctx.scale(scale, scale);
-    for (const actor of actors) {
-      if (!actor.driving) continue;
-      const bus = actor.classId === 'bus_captain';
-      const size = bus ? 38 : 35;
-      const half = size * (bus ? .84 : .56);
-      const from = -Math.max(16 * play.from, half + 7);
-      const t = Math.min(1, age / duration);
-      const x = from + (w / (2 * scale) + half - from) * t * (.42 + .58 * t);
-      actor.x = actor.fx * x;
-      drawRide(ctx, actor.classId, actor.x, 0, size, actor.fx, age);
-    }
     for (const [i, actor] of actors.entries()) {
-      if (!actor.driving) actor.playback?.draw(ctx, now, actor.x, actors[1 - i].x, actor.fx);
+      actor.playback?.draw?.(ctx, now, actor.x, actors[1 - i].x, actor.fx);
     }
   }
 
   const stage = new HeroStage(canvas, (w, h, now) => {
-    const scale = Math.min(w / 174, h / 63, 2.35);
+    const scale = Math.min(w / (174 + extra), h / 63, 2.35);
     if (play) {
       // Let the rigs load before starting either half of the exchange.
       // This is a presentation clock, independent of the server deadline.
-      if (play.start == null && actors.every(a => a.driving || heroReady(a.classId))) play.start = now;
+      if (play.start == null && actors.every(a => heroReady(a.classId))) play.start = now;
       const age = play.start == null ? 0 : now - play.start;
       const gap = play.from + (play.contact - play.from) * ease(age / 210)
         + (resting - play.contact) * ease((age - 800) / 280);
@@ -80,12 +74,12 @@ function stageAt(canvas, pair, range) {
         * (1 - ease((age - 575) / 255)) / Math.max(1, play.closing);
       for (const [i, actor] of actors.entries()) {
         const motion = play.moves[i];
-        const x = actor.fx * ((motion.close && !actors[1 - i].driving ? travel : 0) - 16 * gap);
+        const x = actor.fx * ((motion.close ? travel : 0) - spacing(gap));
         const stride = Math.abs(x - (actor.x ?? x));
         actor.gait.phase += stride / 10;
         actor.gait.move = Math.min(1, stride / 2.5);
         actor.x = x;
-        if (!play.swung && age >= 165 && !actor.driving) swingActor(actor, now, motion);
+        if (!play.swung && age >= 165) swingActor(actor, now, motion);
       }
       play.swung = age >= 165;
       overlayFrame(w, h, scale, now, age);
@@ -93,13 +87,12 @@ function stageAt(canvas, pair, range) {
         play = null;
         for (const a of actors) {
           a.gait.move = 0;
-          a.driving = false;
           a.attackAt = a.swingWant = a.playback = null;
         }
       }
     }
-    return actors.filter(a => !a.driving).map(actor => ({
-      actor, x: w / 2 + scale * (play ? actor.x : -actor.fx * resting * 16), y: h * .87, scale,
+    return actors.map(actor => ({
+      actor, x: w / 2 + scale * (play ? actor.x : -actor.fx * spacing(resting)), y: h * .87, scale,
     }));
   }, { fps: 30, still });
   return {
@@ -109,10 +102,15 @@ function stageAt(canvas, pair, range) {
           const { move, damage } = sides[i];
           const ab = duelSkill(actor.classId, move);
           actor.attackAt = actor.swingWant = actor.playback = null;
-          actor.driving = !!ab.ride;
-          actor.x = -actor.fx * 16 * resting;
+          actor.x = -actor.fx * spacing(resting);
           const strike = damage + sides[1 - i].blocked > 0;
-          return arenaPlayback(actor.classId, ab, move, strike && !actor.driving);
+          // Ram or swing up to the rival's near edge. The vehicle supplies
+          // the contact itself, so no second floating weapon is needed.
+          if (strike && vehiclePassive(actor.classId)) {
+            actor.rideAim = { dx: 19 + actor.padding, dy: 0 };
+            return { id: ab.id, close: true, strike: true };
+          }
+          return arenaPlayback(actor.classId, ab, move, strike);
         });
         play = { from: resting, contact: entry.range, moves, closing: moves.filter(m => m.close).length };
       }
@@ -147,10 +145,12 @@ function moveHTML(f, key) {
 
 function scoutHTML(f, i) {
   const p = PROFILES[f.cls];
+  const passive = vehiclePassive(f.cls);
   return `<div><h4>${i ? 'Opponent' : 'You'} · ${esc(CLASS_BY_ID[f.cls].name)}</h4>
     <p><b>${esc(p.role)}</b> · ${esc(p.plan)}</p>
     <p><b>Counterplay</b> · ${esc(p.counter)}</p>
-    ${MOVE_KEYS.map(k => `<p class="du-scout"><b>${esc(nameOf(f, k))}</b>
+    ${passive ? `<p class="du-scout"><b>${esc(passive.name)} · Passive</b><br>${esc(p.B.text)}</p>` : ''}
+    ${moveKeysFor(f.cls).map(k => `<p class="du-scout"><b>${esc(nameOf(f, k))}</b>
       <span data-scout="${i}${k}"></span><br>${esc(rule(f, k))}</p>`).join('')}</div>`;
 }
 
@@ -212,7 +212,7 @@ export function createDuelBoard(container, { onPlay, onLeave, onAgain }) {
 
   function start() {
     const [me] = pair;
-    grid.innerHTML = MOVE_KEYS.map(key => moveHTML(me, key)).join('');
+    grid.innerHTML = moveKeysFor(me.cls).map(key => moveHTML(me, key)).join('');
     find('.du-guide').innerHTML = `<div class="du-help"><h4>How to play</h4>
       <p>Choose a step and a skill. Both fighters reveal together. Each approach closes one range and each retreat opens one. Holding adds 2 block. All skills work at every range.</p>
       <p>Pierce reduces the amount blocked. Guard stops new burns, exposure, roots and drains. Burn deals damage next round. Exposure increases the next round’s direct hit. Roots stop your next step.</p>

@@ -10,11 +10,11 @@ import { UI } from '../src/ui/ui.js';
 
 const src = readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8');
 
-test('every class has five skills with a key, a cooldown and a description to list', () => {
+test('every class has five skills to list and only active skills have cooldowns', () => {
   for (const c of CLASSES) {
     const set = abilitiesFor(c.style, c.id);
     assert.equal(set.length, 5, c.id);
-    for (const ab of set) assert.ok(ab.key && ab.desc && ab.cd > 0, `${c.id} ${ab.id}`);
+    for (const ab of set) assert.ok(ab.key && ab.desc && (ab.kind === 'passive' ? ab.cd === 0 : ab.cd > 0), `${c.id} ${ab.id}`);
   }
 });
 
@@ -41,4 +41,22 @@ test('the skill list shows both class skills, and the tooltip shows the shorter 
   const tip = UI.prototype._skillTipHTML.call({ game }, ABILITY_BY_ID.second_wind);
   assert.match(tip, /21\.6s cooldown/);
   assert.match(tip, /Ready in 21\.6s/);
+});
+
+test('vehicles appear once as always-on passives without a hotkey or cooldown', () => {
+  for (const cls of CLASSES.filter(c => c.id === 'bus_captain' || c.id === 'delivery_rider')) {
+    const game = {
+      jobClass: cls.id, currentAbilities: () => [...abilitiesFor(cls.style, cls.id), CLASS_TECHNIQUES[cls.id]],
+      weaponType: () => cls.weapon, abilityUnlocked: () => true, abilityCostText: () => 'free',
+    };
+    const ride = game.currentAbilities().find(a => a.kind === 'passive');
+    const list = UI.prototype._skillsSection.call({ game }, cls);
+    assert.match(list, /<b>Class vehicle<\/b>/);
+    assert.equal(list.split(`data-preview-skill="${ride.id}"`).length, 2);
+    assert.match(list, /Passive · Always on/);
+    assert.doesNotMatch(list, /<kbd>B<\/kbd>/);
+    const tip = UI.prototype._skillTipHTML.call({ game }, ride);
+    assert.match(tip, /Passive · Always on/);
+    assert.doesNotMatch(tip, /cooldown|Ready in|<kbd>/);
+  }
 });

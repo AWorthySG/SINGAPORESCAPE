@@ -1,4 +1,5 @@
 import { JOB_KITS } from '../data/jobs/index.js';
+import { vehiclePassive } from '../data/abilities.js';
 import { TICK_MS } from '../config.js';
 import { formatNumber } from '../core/utils.js';
 import { classPassives, classPassiveText, CLASS_SKILL } from '../data/classPassives.js';
@@ -16,7 +17,7 @@ import { LIFE_PERKS, LIFE_PERK_FULL_LEVEL, lifePerkText } from '../game/lifeperk
 import * as Mercs from '../game/mercenary.js';
 import { CHI, MONK_DODGE } from '../game/monk.js';
 import { PRIEST } from '../game/priest.js';
-import { FADE_TICKS, PROFESSION_MAX, PROFESSION_RESOURCE } from '../game/professionCombat.js';
+import { FADE_TICKS, PROFESSION_MAX, PROFESSION_RESOURCE, TARGET_BOUND } from '../game/professionCombat.js';
 import { ROUND_SPEND, SPECIAL_CHANCE } from '../game/rounds.js';
 import * as Volley from '../game/volleys.js';
 import { ZEALOT } from '../game/zealot.js';
@@ -24,7 +25,6 @@ import { skillIconSVG } from '../render/icons.js';
 import { heroArtSrc } from '../render/sprites.js';
 
 const BROWSE_CLASSES = [...CLASSES].sort((a, b) => a.name.localeCompare(b.name));
-const TARGET_METER = new Set(['fisher', 'tailor', 'ns_regular', 'wildlife_rescuer', 'financial_advisor']);
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (chr) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -107,18 +107,24 @@ function weaponGroup(cls, type, wornType) {
   });
 }
 
+// Explain the baseline next to skills that award extra points. The same
+// rules also appear in the class passives tab, including for other classes.
+export function professionMeterGuide(id) {
+  const gain = id === 'civil_servant' ? 'Block a hit while braced to earn 1 point, or 2 for a heavy hit.'
+    : 'Direct hits earn 1 point.';
+  const block = id === 'policeman' ? ' Blocking while braced also earns 1 point, or 2 for a heavy hit.' : '';
+  const reposition = id === 'delivery_rider' ? ' Move 1–4 tiles between hits on the same foe for 1 extra point.' : '';
+  const target = TARGET_BOUND.has(id) ? ' Switching targets or defeating this enemy resets the meter.' : '';
+  return `${gain} This can happen once every ${seconds(1)}. Skills can add extra points.${block}${reposition} Keep up to ${PROFESSION_MAX} points. They expire after ${seconds(FADE_TICKS)} without a gain.${target}`;
+}
+
 function classTraits(cls, level, own) {
   const rows = [];
   const add = (name, desc) => rows.push(row(name, desc));
+  const ride = vehiclePassive(cls.id);
+  if (ride) add(ride.name + ' · Always on', ride.desc);
   const profession = PROFESSION_RESOURCE[cls.id];
-  if (profession) {
-    const gain = cls.id === 'civil_servant' ? 'Gain 1 point by blocking a damaging hit while braced, or 2 from a heavy blow, once per game tick.'
-      : 'Gain 1 point from a direct damaging strike, at most once per game tick.';
-    const block = cls.id === 'policeman' ? ' Blocking a damaging hit while braced also grants 1 point, or 2 from a heavy blow, once per tick.' : '';
-    const reposition = cls.id === 'delivery_rider' ? ' Gain an extra point when striking the same foe after moving 1–4 tiles since your last strike.' : '';
-    const target = TARGET_METER.has(cls.id) ? ' The meter belongs to the current foe and resets when they die or you attack a different one.' : '';
-    add(profession, `${gain}${block}${reposition} You can hold up to ${PROFESSION_MAX} points. They expire ${seconds(FADE_TICKS)} after you last gained any.${target}`);
-  }
+  if (profession) add(profession, professionMeterGuide(cls.id));
   if (cls.id === 'fisher') {
     const wound = WOUNDS.fisherBleed;
     add('Barbed Hook', `A direct hit adds a bleed stack. Each stack deals ${pct(wound.share)} of its original hit’s damage when you hit that foe again. Each hit refreshes all stacks for ${wound.secs}s, up to ${wound.stacks} stacks. Works with a combat rod or crossbow.`);
