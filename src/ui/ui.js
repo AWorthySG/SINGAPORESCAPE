@@ -661,7 +661,7 @@ export class UI {
     installJourneyNotices(this);
     installDepthNote(this);   // "Depth view paused to keep things smooth", with Turn back on (depthnote.js)
     installBossFinder(this);   // the Boss Finder window and boss alerts (bossfinderui.js)
-    // The Arena (PvP duels against other players' ghosts, accounts only), loaded when first opened (arenaui.js).
+    // The Arena (live duels, practice and rated ghosts), loaded when first opened (arenaui.js).
     this.openArena = () => import('./arenaui.js').then((m) => m.openArena(this))
       .catch((err) => this.game.msg(`The Arena could not open: ${err?.message || err}`, 'system'));
     watchGoals(this);      // the journal's "What next?" card follows the goals
@@ -4876,7 +4876,7 @@ export class UI {
     </details>
     <div class="round-hint" hidden></div>
     <button type="button" class="cb-awakening aw-link">Class awakening</button>
-    <button type="button" class="cb-nav cb-arena"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Arena · Duels &amp; practice</button>
+    <button type="button" class="cb-nav cb-arena"><span class="cb-nav-ic" aria-hidden="true">${playIconHTML('ui-arena', 40)}</span>Arena · Live PvP</button>
     <section class="cb-active-skills combat-card" hidden aria-label="Skills for your equipped weapon"></section>
     <dl class="cb-metrics combat-card">
       <div class="cb-metric cb-weapon"><dt>Equipped weapon</dt><dd><span class="cb-weapon-icon" aria-hidden="true"></span><span class="cb-weapon-name"></span></dd></div>

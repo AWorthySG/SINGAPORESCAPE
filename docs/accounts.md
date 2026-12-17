@@ -128,37 +128,45 @@ also hold an optional `playMs` (time played).
 Open **Combat → Arena** or use the Arena quick action. Online play uses
 the same database and secret as accounts. You can practise offline.
 
-### Private duels and practice
+### Live PvP and computer practice
 
-Choose any class in the Arena, including a class you don’t play in the world.
-Each fighter starts with 100 life and the same cooldown rules. The match has
-no rewards or rating and leaves equipment and character saves alone.
-Time in the rest of the game continues to pass.
+Open **Live PvP** to find another signed-in player through **Quick match**
+or create a private room and share its eight-character code. Invitations
+last three minutes. Only the two players can reconnect to a fight. The
+client remembers its code in session storage until the result or forfeit.
+A disconnect gives the player 12 seconds to return while the match
+continues. **Practice vs computer** uses the same physics offline and
+identifies the computer opponent throughout.
 
-- **Duel a friend** requires two signed-in accounts. Create a room and share
-  its eight-character code. The guest has three minutes to join. The clock
-  starts as soon as they join. If you leave the window, resume from the same
-  tab before time runs out. Closing the window never pauses the match.
-- **Practice** lets you choose both classes. The computer commits before you
-  choose each turn, based on the public position and previous rounds.
-- Both fighters choose a step and skill in secret. Both steps take effect
-  before either attack. Holding grants 2 block. Guard stops new status
-  effects. A root stops one step and cannot be renewed on consecutive turns.
-  Piercing damage reduces the amount a block would absorb.
-- Knock out the other player or finish round 12 with more life. Equal life
-  at the limit or a double knockout gives a draw. A private turn lasts 40
-  seconds. If just one player locks in on time, they win. If neither does,
-  the game ends in a draw.
-- The `roomCreate`, `roomJoin`, `roomRead`, `roomPlay` and `roomLeave`
-  actions on `POST /api/arena` use `api/_lib/duelRooms.js`. A choice
-  includes only the current round, move and step together with the room code.
-  The server validates seating, deadlines and skill availability, using
-  `src/arena/rules.js` to resolve each exchange. Clients see lock flags
-  and completed rounds. Pending moves are private.
-- `awa:arena:room:<code>` holds the latest room snapshot. Atomic insertions
-  under `awa:arena:turn:<id>:<revision>` settle concurrent submissions and
-  allow a read to recover a stale snapshot. The total room lifetime is 15
-  minutes. One room code per account is remembered in session storage.
+Choose any class. Move with WASD, the arrows or the touch stick. Hold Z
+for repeated attacks in reach. Use X, C, T and B for skills when ready.
+The two drivers have a permanent passive in place of B. Use G to guard
+while stationary or dash while moving. Shots can miss if the target
+changes direction. The winner is the last player standing or the one with
+more life at 90 seconds. Equal life at time or a double knockout is a draw.
+Live matches have no rating or rewards and leave saves and gear alone.
+The world continues to run behind the Arena.
+
+- The signed-in client requests a 45-second pass with `liveTicket` on
+  `POST /api/arena`. The WebSocket handshake sends the pass as a second
+  subprotocol alongside `awa-v1`. The Worker exchanges it just once through
+  `liveRedeem` using an atomic take from the account store. Never put
+  credentials in URLs or send the account session to the Worker.
+- The Matchmaker pairs separate accounts. Each LiveDuel object owns one
+  room, validates both seats, advances the simulation every 50 ms and
+  sends the result to both players. Clients submit movement axes and
+  button presses. The server decides hits, cooldowns and victory.
+- The live Worker is a separate deployment, independent of the account
+  Worker and Vercel. Bundle the entry with
+  `npx --yes esbuild@0.28.2 tools/live-arena/worker.js --bundle --format=esm --minify --target=es2022 --external:cloudflare:workers --outfile=/tmp/worker.mjs`.
+  Deploy the module as `worker.mjs` on `singaporescape-duels` with the
+  bindings in `tools/live-arena/metadata.json`. The initial migration
+  `v1` creates the SQLite classes `Matchmaker` and `LiveDuel` once.
+  Enable the workers.dev endpoint and keep its address in
+  `src/ui/liveConnection.js` in sync. Republish the Worker when changing
+  live rules or class profiles. The site build does not publish this Worker.
+- The old `room*` actions in `api/_lib/duelRooms.js` remain available
+  for older clients. The current lobby uses WebSockets for all human fights.
 
 ### Rated ghosts
 

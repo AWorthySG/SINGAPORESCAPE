@@ -1,0 +1,468 @@
+// The live board owns the animation clock. Draw the same heroes as HeroStage
+// directly into this canvas so a late update never starts a second timeline.
+import { MAX_HP, moveKeysFor } from '../arena/rules.js';
+import { CLASS_BY_ID, starterWeapon } from '../data/classes.js';
+import { classAttackArt, skillFlourish } from '../data/classAttackArt.js';
+import { canDualWield } from '../game/equipment.js';
+import { drawClassAttack } from '../render/classAttackFx.js';
+import { sampleActiveSkill } from '../render/heroanim.js';
+import { arenaShot, arenaVolley, captureArenaHands } from '../render/skills/arenaFx.js';
+import { drawFlight } from '../render/skills/flight.js';
+import { duelSkill } from './duelSkills.js';
+import { drawClassHero, swingActor, titleArtSrc } from './title.js';
+import { motionReduced } from './uifx.js';
+
+const INK = '#14202b', CREAM = '#fffaf0', GOLD = '#ffdb75';
+const HOME = '#74f5c4', AWAY = '#ff9486', TAU = Math.PI * 2;
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+// The server can put a fighter's centre right on any of the four edges.
+// Keep room for the roof of the bus, its wheels and the overhead indicators.
+const SX = .872, SY = .65;
+const X = x => 64 + SX * x;
+const Y = y => 88 + SY * y;
+const SCALE = 1.55, FEET = 34;
+
+function stroke(ctx, colour, width) {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+function oval(ctx, x, y, rx, ry, fill, edge, width) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (edge) stroke(ctx, edge, width);
+}
+
+// A lit practice green on the waterfront, painted once at the current
+// resolution. The buildings and garden lights use the title screen layers.
+function paintCourt(ctx, layers) {
+  const sky = ctx.createLinearGradient(0, 0, 0, 80);
+  sky.addColorStop(0, '#927ec0');
+  sky.addColorStop(.52, '#ffada3');
+  sky.addColorStop(1, '#ffda8b');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 1000, 80);
+  oval(ctx, 546, 36, 29, 29, '#ffdd9688');
+  oval(ctx, 546, 36, 21, 21, '#fff1bf');
+  function place(img, x, y, w, h) {
+    if (img.complete && img.naturalWidth) ctx.drawImage(img, x, y, w, h);
+  }
+  const [far, shops, garden, flowers] = layers;
+  place(far, 282, 3, 426, 66);
+  place(shops, -6, -5, 325, 78);
+  place(garden, 678, 0, 326, 73);
+  // Waterfront lights beneath the skyline.
+  ctx.fillStyle = '#183c40';
+  ctx.fillRect(0, 64, 1000, 11);
+  ctx.fillStyle = '#7b8d97';
+  ctx.fillRect(0, 64, 1000, 2);
+  for (let x = 20; x < 1000; x += 40) {
+    oval(ctx, x, 69, 5, 4, '#ffb94c44');
+    oval(ctx, x, 69, 2.4, 1.7, '#fff2af');
+  }
+  const lawn = ctx.createLinearGradient(0, 75, 0, 400);
+  lawn.addColorStop(0, '#487f69');
+  lawn.addColorStop(.13, '#89b974');
+  lawn.addColorStop(.5, '#b7d27f');
+  lawn.addColorStop(.87, '#88b972');
+  lawn.addColorStop(1, '#396e5c');
+  ctx.fillStyle = lawn;
+  ctx.fillRect(0, 75, 1000, 325);
+  for (let i = 0; i < 10; i += 2) {
+    ctx.fillStyle = '#2454490c';
+    ctx.fillRect(X(i * 100), 75, X(100) - X(0), 325);
+  }
+  for (let i = 0; i < 470; ++i) {
+    const x = (i * 8191) % 1000, y = 76 + (i * 193 + i * i) % 324;
+    ctx.fillStyle = i % 3 ? '#2255491a' : '#fff7c634';
+    ctx.fillRect(x, y, i % 4 + 1, 1.5);
+  }
+  // Boundary, halfway line, then the compass rose in the centre circle.
+  ctx.save();
+  ctx.translate(X(500), Y(200) + FEET);
+  ctx.scale(SX, SY);
+  ctx.beginPath();
+  ctx.rect(-500, -200, 1000, 400);
+  stroke(ctx, '#28594359', 7);
+  stroke(ctx, '#fff6caac', 4);
+  ctx.beginPath();
+  ctx.moveTo(0, -200); ctx.lineTo(0, -97);
+  ctx.moveTo(0, 200); ctx.lineTo(0, 97);
+  stroke(ctx, '#fff6ca90', 4);
+  for (const r of [96, 87]) oval(ctx, 0, 0, r, r, null, '#fff6ca8c', r === 96 ? 4 : 2);
+  for (let i = 0; i < 8; ++i) {
+    ctx.rotate(TAU / 8);
+    ctx.beginPath();
+    ctx.moveTo(0, i % 2 ? -73 : -51);
+    ctx.lineTo(-12, -26); ctx.lineTo(0, -13); ctx.lineTo(12, -26);
+    ctx.fillStyle = '#fffdcd74'; ctx.fill();
+  }
+  ctx.restore();
+  place(flowers, -72, 334, 530, 97);
+  ctx.save();
+  ctx.translate(1000, 0);
+  ctx.scale(-1, 1);
+  place(flowers, -89, 349, 462, 85);
+  ctx.restore();
+}
+
+// Draw in simulation coordinates before projecting onto the plane of the
+// lawn. Wind-ups show the locked aim, including any lead on a running foe.
+function telegraph(ctx, fighter, tint, now) {
+  const c = fighter.cast;
+  if (!c?.attack || now < c.start || now >= c.hit) return;
+  const t = (now - c.start) / (c.hit - c.start);
+  const angle = Math.atan2(c.ty - fighter.y, c.tx - fighter.x);
+  ctx.save();
+  ctx.translate(X(0), Y(0) + FEET);
+  ctx.scale(SX, SY);
+  ctx.beginPath(); ctx.rect(-12, -12, 1024, 424); ctx.clip();
+  ctx.translate(fighter.x, fighter.y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  if (c.projectile) {
+    ctx.moveTo(0, -c.radius);
+    ctx.arc(c.reach, 0, c.radius, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(0, c.radius);
+  } else {
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, c.reach, -c.arc / 2, c.arc / 2);
+  }
+  ctx.closePath();
+  ctx.globalAlpha = .18 + .24 * t;
+  ctx.fillStyle = tint === HOME ? '#079a87' : '#ca364a';
+  ctx.fill();
+  ctx.globalAlpha = .78;
+  stroke(ctx, INK, 8);
+  stroke(ctx, tint, 4);
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(c.reach, 0);
+  ctx.setLineDash([11, 11]);
+  stroke(ctx, INK, 3);
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  if (c.projectile) {
+    ctx.moveTo(c.reach * t, -c.radius); ctx.lineTo(c.reach * t, c.radius);
+  } else {
+    ctx.arc(0, 0, c.reach * t, -c.arc / 2, c.arc / 2);
+  }
+  stroke(ctx, CREAM, 5);
+  ctx.restore();
+}
+
+function beginCast(actor, c) {
+  const cls = actor.classId, weapon = CLASS_BY_ID[cls].weapon;
+  const skill = actor.skills[c.key];
+  const volley = c.projectile ? arenaVolley(cls, weapon, skill.id) : null;
+  const info = { weapon, jobClass: cls, variant: (actor.swings || 0) + 1,
+    strike: c.attack, dual: canDualWield(starterWeapon(cls), cls) };
+  const hits = sampleActiveSkill(skill.id, 0, info).hits;
+  const contact = hits?.length ? Math.min(...hits) : .5;
+  // A guard can cancel the recovery without retracting a shot in flight.
+  // Dual wielders can lead with either hand, even on consecutive casts.
+  if (volley) actor.shot = { at: c.hit, volley, first: hits?.indexOf(contact) > 0 ? 1 : 0 };
+  swingActor(actor, c.start, {
+    id: skill.id, strike: c.attack, duration: c.end - c.start,
+    start: c.start, contact,
+    capture(frame, now) {
+      frame.look = { faceX: actor.fx, elevation: actor.elevation };
+      if (volley) return captureArenaHands(volley, frame, now);
+    },
+  });
+}
+
+function pose(actor, f, foe, now) {
+  const c = f.cast?.end > now ? f.cast : null;
+  const dx = X(c?.tx ?? foe.x) - X(f.x), dy = Y(c?.ty ?? foe.y) - Y(f.y);
+  const move = Math.hypot(f.vx, f.vy);
+  actor.gait.run = move > 170;
+  actor.gait.phase += Math.hypot(f.x - actor.x, f.y - actor.y) / 31;
+  actor.gait.move = Math.min(1, move / 150);
+  actor.x = f.x; actor.y = f.y;
+  const direction = !c && actor.rideSize && Math.abs(f.vx) > 8 ? f.vx : dx;
+  if (Math.abs(direction) > 2) actor.fx = Math.sign(direction);
+  if (c) {
+    if (actor.playback?.start !== c.start) beginCast(actor, c);
+    // Map the first strike of each unique clip to the server release, with
+    // separate rates for wind-up and recovery. Neither depends on frame rate.
+    const { duration, contact } = actor.playback;
+    const u = now < c.hit ? contact * (now - c.start) / (c.hit - c.start)
+      : contact + (1 - contact) * (now - c.hit) / (c.end - c.hit);
+    actor.attackAt = now - u * duration;
+    actor.swingWant = null;
+    actor.elevation = dy / (Math.hypot(dx, dy) || 1);
+    if (actor.rideSize) actor.rideAim = { dx: dx / SCALE, dy: dy / SCALE };
+  } else {
+    actor.attackAt = actor.swingWant = actor.playback = null;
+  }
+}
+
+function paintFighter(ctx, actor, f, now, calm) {
+  const x = X(f.x), y = Y(f.y);
+  const dodging = f.dodgeUntil > now, shield = (f.block && f.blockUntil > now) || f.guardUntil > now;
+  const width = f.cls === 'bus_captain' ? 53 : 35;
+  ctx.save();
+  ctx.translate(x, y);
+  if (dodging && !calm && f.dash) {
+    ctx.save();
+    ctx.rotate(Math.atan2(f.dash.y * SY, f.dash.x * SX));
+    ctx.beginPath();
+    for (let i = -1; i <= 1; ++i) {
+      ctx.moveTo(-80 + i * 10, i * 15); ctx.lineTo(-18, i * 15);
+    }
+    stroke(ctx, '#40729299', 7); stroke(ctx, '#ecfffed9', 3);
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.ellipse(0, FEET, width, 12, 0, 0, TAU);
+  ctx.fillStyle = '#14202b55'; ctx.fill();
+  stroke(ctx, INK, 8);
+  if (!actor.mine) ctx.setLineDash([13, 6]);
+  stroke(ctx, actor.tint, 5);
+  ctx.setLineDash([]);
+  ctx.save();
+  if (dodging || !f.hp) ctx.globalAlpha *= .64;
+  ctx.translate(0, FEET); ctx.scale(SCALE, SCALE);
+  drawClassHero(ctx, actor, 0, 0, now, calm);
+  ctx.restore();
+  if (shield || dodging) {
+    const colour = dodging ? '#e4ffff' : '#94e8ff';
+    oval(ctx, 0, 0, width + 13, 48, '#9cf3ff25', '#163854ab', 6);
+    oval(ctx, 0, 0, width + 13, 48, null, colour, 3);
+    if (shield) {
+      ctx.save();
+      ctx.translate(actor.fx * width, 6);
+      ctx.beginPath();
+      ctx.moveTo(0, -19); ctx.lineTo(16, -13);
+      ctx.quadraticCurveTo(17, 8, 0, 19);
+      ctx.quadraticCurveTo(-17, 8, -16, -13);
+      ctx.closePath(); ctx.fillStyle = '#4784b3'; ctx.fill(); stroke(ctx, INK, 4);
+      ctx.beginPath(); ctx.moveTo(-9, -7); ctx.lineTo(0, -11); ctx.lineTo(9, -7);
+      ctx.moveTo(0, -11); ctx.lineTo(0, 9); stroke(ctx, CREAM, 4);
+      ctx.restore();
+    }
+  }
+  if (f.rootUntil > now) {
+    for (let i = -2; i <= 2; ++i) {
+      const k = width * i / 2;
+      ctx.beginPath(); ctx.moveTo(k - 9, FEET + 3);
+      ctx.quadraticCurveTo(k + 15, FEET - 23, k + 7, FEET - 28);
+      stroke(ctx, '#553422', 8); stroke(ctx, '#f5c451', 3);
+    }
+  }
+  if (f.burn && f.burnUntil > now) {
+    for (let i = 0; i < 6; ++i) {
+      const t = ((calm ? 0 : now / 520) + i * .37) % 1;
+      oval(ctx, (i % 2 ? 1 : -1) * (width - 4 - 6 * t), FEET - 47 * t,
+        5 - 3 * t, 8 - 4 * t, GOLD, '#c54220', 2.5);
+    }
+  }
+  ctx.restore();
+}
+
+// A solid ring and down arrow always mark the local player. Opponents
+// have segmented rings, also distinguishable without relying on colour.
+function marker(ctx, actor, f, now, offset) {
+  const x = X(f.x), y = Y(f.y) - 68 + offset;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(-31, 0); ctx.lineTo(31, 0);
+  stroke(ctx, INK, 14);
+  if (f.hp > 0) {
+    ctx.beginPath(); ctx.moveTo(-31, 0); ctx.lineTo(-31 + 62 * f.hp / MAX_HP, 0);
+    stroke(ctx, actor.tint, 8);
+  }
+  if (actor.mine) {
+    ctx.beginPath();
+    ctx.moveTo(-11, 7); ctx.lineTo(11, 7); ctx.lineTo(0, 18); ctx.closePath();
+    ctx.fillStyle = actor.tint; ctx.fill(); stroke(ctx, INK, 3);
+  }
+  if (f.expose && f.exposeUntil > now) {
+    ctx.beginPath();
+    for (const s of [-1, 1]) {
+      ctx.moveTo(s * 50, -9); ctx.lineTo(s * 42, 0); ctx.lineTo(s * 50, 9);
+    }
+    stroke(ctx, INK, 8); stroke(ctx, GOLD, 4);
+  }
+  ctx.restore();
+}
+
+// The hit test follows the arrow on the ground. The painted arrow can
+// leave a raised bow and travel above it. Beams and falling spells also
+// track that moving point, never the far end of an unspent shot.
+function projectile(ctx, actor, p, now, calm, detail) {
+  const age = now - p.start;
+  if (age < 0 || now >= p.end) return;
+  const duration = p.end - p.start;
+  const x = X(p.ox + p.vx * age / 1000), y = Y(p.oy + p.vy * age / 1000);
+  if (x < 8 || x > 992 || y < 0 || y > 400) return;
+  if (!p.tail) oval(ctx, x, y + FEET, 11, 4, '#183c4088', actor.tint, 2);
+  const cls = actor.classId, weapon = CLASS_BY_ID[cls].weapon;
+  const skill = actor.skills[p.key];
+  const volley = actor.shot?.at === p.start ? actor.shot.volley : arenaVolley(cls, weapon, skill.id);
+  const thrown = volley.kind === 'shuriken' ? starterWeapon(cls) : null;
+  const release = p.followUp ?? volley.releases[actor.shot?.first ?? 0] ?? { magic: volley.magic };
+  ctx.save();
+  ctx.scale(1.9, 1.9);
+  const m = ctx.getTransform();
+  const ex = X(p.ox + p.vx * duration / 1000) / 1.9;
+  const ey = Y(p.oy + p.vy * duration / 1000) / 1.9;
+  const tip = volley.rodTip?.x != null ? volley.rodTip : release.hand;
+  const sx = tip?.x != null ? (tip.x - m.e) / m.a : X(p.ox) / 1.9 + actor.fx * 12;
+  const sy = tip?.y != null ? (tip.y - m.f) / m.d : Y(p.oy) / 1.9;
+  const shot = arenaShot(weapon, volley.kind, sx, sy, ex, ey, p.vx, p.vy, skill.id, thrown, release);
+  if (!p.tail) { shot.ex = ex; shot.ey = ey; }
+  const dx = shot.ex - sx, dy = shot.ey - sy;
+  const along = ((x / 1.9 - sx) * dx + (y / 1.9 - sy) * dy) / (dx * dx + dy * dy || 1);
+  const t = p.tail ? age / duration : clamp(along, .02, .999);
+  // A burst shares a single collision. Keep the leading shot on the
+  // simulation's path and stagger extra rounds just behind it.
+  const count = calm ? 1 : shot.burst || 1;
+  shot.burst = 1;
+  shot.contact = 0;
+  shot.maxLife = duration;
+  const pose = shot.kind === 'bolt' ? { x: sx + dx * t, y: sy + dy * t } : null;
+  if (pose && (shot.el === 'judgement' || shot.el === 'sanctuary')) {
+    shot.ex = pose.x; shot.ey = pose.y;
+  }
+  for (let i = 0; i < count; ++i) {
+    const u = t - i * 29 / duration;
+    if (u < 0) break;
+    drawFlight(ctx, shot, u, { pose, calm, detail, rodTip: volley.rodTip });
+  }
+  ctx.restore();
+}
+
+// A short-range hit may launch and land within one server snapshot.
+// Retain a brief visual follow-through without adding a damage event.
+function shortFlight(ctx, actor, event, now, calm, detail, followUp) {
+  const dx = event.tx - event.x, dy = event.ty - event.y;
+  const distance = Math.hypot(dx, dy);
+  const duration = 135;
+  const speed = Math.min(event.speed, 1100);
+  projectile(ctx, actor, {
+    key: event.key, tail: true, start: event.at, end: event.at + duration, followUp,
+    ox: event.x, oy: event.y, vx: distance ? dx / distance * speed : actor.fx * speed,
+    vy: distance ? dy / distance * speed : 0,
+  }, followUp ? event.at + (now - followUp.at) : now, calm, detail);
+}
+
+function impact(ctx, actor, event, age, calm, detail) {
+  const { key, type } = event;
+  const stage = type === 'hit' ? 'hit' : 'support';
+  const skill = actor.skills[key], cls = actor.classId;
+  const weaponType = CLASS_BY_ID[cls].weapon;
+  const art = classAttackArt(cls, skill, stage, weaponType);
+  const mark = { ...art, key, weaponType, stage, flourish: skillFlourish(skill, stage),
+    size: key === 'B' ? 1.3 : 1, angle: Math.atan2(event.y - actor.y, event.x - actor.x) };
+  ctx.save();
+  ctx.translate(X(event.x), Y(event.y));
+  ctx.scale(2, 2);
+  drawClassAttack(ctx, mark, 0, -5, age / 310, !detail, calm);
+  ctx.restore();
+}
+
+function number(ctx, event, age, calm, compact, row) {
+  let colour = CREAM, text;
+  if (event.type === 'miss') text = event.label || 'Miss';
+  else if (event.heal) { text = '+' + event.heal; colour = HOME; }
+  else if (event.damage) {
+    text = '−' + event.damage;
+    colour = event.type === 'burn' ? '#ffbb73' : event.key === 'B' ? GOLD : '#ffdada';
+  } else if (event.blocked) { text = 'Blocked'; colour = '#b4f5ff'; }
+  else return;
+  ctx.save();
+  ctx.font = compact ? '1000 36px Nunito, sans-serif' : '1000 28px Nunito, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const half = ctx.measureText(text).width / 2 + 6;
+  const x = clamp(X(event.x), half, 1000 - half);
+  const y = Y(event.y) - 100 - row * (compact ? 38 : 31);
+  ctx.globalAlpha = clamp((780 - age) / 270, 0, 1);
+  ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.fillStyle = colour;
+  const top = y < 24 ? Y(event.y) + 72 + row * 36 : Math.max(24, y - (calm ? 0 : age / 21));
+  ctx.strokeText(text, x, top); ctx.fillText(text, x, top);
+  ctx.restore();
+}
+
+export function mountLiveStage(canvas, seat) {
+  if (typeof Image === 'undefined') return { update() {}, destroy() {} };
+  const calm = motionReduced(), detail = !canvas.closest('.low-fx');
+  const ctx = canvas.getContext('2d');
+  const backdrop = canvas.ownerDocument.createElement('canvas');
+  const layers = ['skyline-far', 'skyline-mid', 'skyline', 'foreground'].map(slot => {
+    const img = new Image();
+    img.src = titleArtSrc(slot);
+    return img;
+  });
+  let painted = -1, closed = false, actors;
+  function update(state, now) {
+    if (closed || !ctx) return;
+    const w = canvas.clientWidth;
+    if (!w) return;
+    const resolution = clamp(w * (globalThis.devicePixelRatio || 1) / 1000, .8, detail ? 2 : 1);
+    const width = Math.round(resolution * 1000), height = Math.round(resolution * 400);
+    const ready = layers.filter(img => img.complete).length;
+    if (canvas.width !== width || canvas.height !== height || ready !== painted) {
+      canvas.width = backdrop.width = width;
+      canvas.height = backdrop.height = height;
+      const bg = backdrop.getContext('2d');
+      bg.scale(width / 1000, height / 400);
+      paintCourt(bg, layers);
+      painted = ready;
+    }
+    const { fighters, events, projectiles } = state;
+    actors ??= fighters.map(({ cls, x, y }, i) => ({
+      classId: cls, x, y, fx: i ? -1 : 1, phase: i * 701, gait: { phase: 0 },
+      mine: i === seat, tint: i === seat ? HOME : AWAY,
+      rideSize: cls === 'bus_captain' ? 41 : cls === 'delivery_rider' ? 48 : null,
+      skills: Object.fromEntries(moveKeysFor(cls).map(k => [k, duelSkill(cls, k)])),
+    }));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(backdrop, 0, 0);
+    ctx.scale(width / 1000, height / 400);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const [i, actor] of actors.entries()) {
+      pose(actor, fighters[i], fighters[1 - i], now);
+      telegraph(ctx, fighters[i], actor.tint, now);
+    }
+    const front = fighters[0].y > fighters[1].y ? 0 : 1;
+    for (const i of [1 - front, front]) paintFighter(ctx, actors[i], fighters[i], now, calm);
+    for (const p of projectiles) projectile(ctx, actors[p.seat], p, now, calm, detail);
+    // Stack markers when the two fighters close to grappling distance.
+    const gap = Math.abs(Y(fighters[0].y) - Y(fighters[1].y));
+    const offset = Math.abs(X(fighters[0].x) - X(fighters[1].x)) < 80 ? Math.max(0, 26 - gap) : 0;
+    for (const [i, actor] of actors.entries()) marker(ctx, actor, fighters[i], now, (i === front ? .65 : -.35) * offset);
+    const rows = [0, 0];
+    for (let i = events.length - 1; i >= 0; --i) {
+      const event = events[i], age = now - event.at;
+      if (age < 0 || age >= 780) continue;
+      const actor = actors[event.seat];
+      if (event.type === 'launch') {
+        if (age < 135 && !projectiles.some(p => p.id === event.id)) shortFlight(ctx, actor, event, now, calm, detail);
+        // The second pistol or star often leaves after the first has
+        // already landed. Its clock belongs to the other hand's marker.
+        const shot = actor.shot;
+        const second = shot?.at === event.at && shot.volley.releases[1 - shot.first];
+        if (second && now - second.at < 135) shortFlight(ctx, actor, event, now, calm, detail, second);
+      } else if (event.type === 'cast') {
+        if (age < 310 && !fighters[event.seat].cast?.attack && event.key !== 'G') impact(ctx, actor, event, age, calm, detail);
+      } else {
+        if (event.type === 'hit' && age < 310) impact(ctx, actor, event, age, calm, detail);
+        const target = event.type === 'heal' || event.type === 'recoil' ? event.seat : 1 - event.seat;
+        number(ctx, event, age, calm, w < 550, rows[target]++);
+      }
+    }
+  }
+  return {
+    update,
+    destroy() {
+      closed = true;
+      actors = null;
+      layers.length = 0;
+      backdrop.width = backdrop.height = 0;
+    },
+  };
+}

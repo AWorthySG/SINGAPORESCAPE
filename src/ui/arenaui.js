@@ -1,9 +1,10 @@
-// The tactical Arena and the rated ghost ladder share one lazy window.
-import { mountMatches } from './arenaMatches.js';
+// Live and computer matches share the same controls. The rated ladder is
+// separate, with ghost opponents fought in the player's own world.
+import { mountLiveLobby } from './liveLobby.js';
 import { PROFILES, VALID_CLASSES } from '../arena/rules.js';
 import { arenaCall, fighterCard, duelBlocker, startDuel, finishDuel, DUEL_TICKS } from '../game/arena.js';
 import { cloud } from '../game/cloud.js';
-import { openAccount } from './accountui.js';
+import { requireAccount } from './accountui.js';
 import { CLASS_BY_ID } from '../data/classes.js';
 import { ITEMS, getItem } from '../data/items.js';
 import { TICK_MS } from '../config.js';
@@ -13,7 +14,6 @@ const className = (id) => CLASS_BY_ID[id]?.name || 'Adventurer';
 const fmt = (n) => Number(n || 0).toLocaleString('en-GB');
 
 let lastOutcome = null;   // the last duel's result, shown at the top until the next one
-let tab;
 
 function el(tag, cls, html) {
   const e = document.createElement(tag);
@@ -30,10 +30,9 @@ function button(label, cls, onClick) {
   return b;
 }
 
-export function openArena(ui) {
+export function openArena(ui, tab = 'live') {
   const game = ui.game;
   const c = cloud();
-  tab ||= c.account?.token ? 'friend' : 'practice';
   const picks = { cls: VALID_CLASSES.has(game.jobClass) ? game.jobClass : 'hawker' };
   picks.rival = picks.cls === 'bus_captain' ? 'delivery_rider' : 'bus_captain';
   let generation = 0;
@@ -55,37 +54,38 @@ export function openArena(ui) {
     body.scrollTop = 0;
     if (game.arenaDuel) return inDuel(root, ui);
     const tabs = el('div', 'arena-tabs');
-    for (const [key, label] of [['friend', 'Duel a friend'], ['practice', 'Practice'], ['fight', 'Rated ghosts'], ['ladder', 'Ladder']]) {
+    for (const [key, label] of [['live', 'Live PvP'], ['practice', 'Practice vs computer'], ['fight', 'Rated ghosts'], ['ladder', 'Ghost ladder']]) {
       const t = button(label, 'arena-tab', () => { tab = key; render(body); });
       t.setAttribute('aria-pressed', String(tab === key));
       tabs.appendChild(t);
     }
     root.appendChild(tabs);
-    if (message) root.appendChild(el('p', 'arena-status', esc(message)));
-    if (tab !== 'practice' && !c.account?.token) return signedOut(root, c);
+    const signIn = async () => {
+      await requireAccount();
+      if (!stale()) render(body);
+    };
+    if ((tab === 'fight' || tab === 'ladder') && !c.account?.token) return signedOut(root, c, signIn);
     if (tab === 'fight' && lastOutcome) root.appendChild(resultCard(lastOutcome));
     const box = el('div', 'arena-box');
     root.appendChild(box);
     const redraw = msg => render(body, typeof msg === 'string' ? msg : '');
-    if (tab === 'friend' || tab === 'practice') {
-      clean = mountMatches(box, { tabs, picks, practice: tab === 'practice', account: c.account, redraw });
+    if (tab === 'live' || tab === 'practice') {
+      clean = mountLiveLobby(box, { tabs, picks, practice: tab === 'practice', account: c.account, signIn, redraw, message });
       return;
     }
     box.appendChild(el('p', 'arena-note', 'Stepping into the Arena…'));
-    if (tab === 'ladder') showLadder(box, stale);
-    else showOpponents(box, stale, ui, redraw);
+    if (tab === 'ladder') showLadder(box, stale, signIn);
+    else showOpponents(box, stale, ui, redraw, signIn);
   };
   ui.openModal('Arena', render);
 }
 
-function signedOut(root, c) {
-  root.appendChild(el('p', 'arena-intro', tab === 'friend'
-    ? 'Invite a friend to a private duel. Pick any class and lock in your moves in secret. You both start with 100 life.'
-    : 'Challenge another player’s ghost in town to earn coins, gear and a place on the ladder.'));
+function signedOut(root, c, signIn) {
+  root.appendChild(el('p', 'arena-intro', 'Challenge another player’s ghost in town to earn coins, gear and a place on the ghost ladder.'));
   root.appendChild(el('p', 'arena-note', c.available === false
     ? 'Online play is unavailable here. You can still try any match-up in Practice.'
     : 'Sign in for online play, or choose Practice to play solo.'));
-  if (c.available !== false) root.appendChild(button('Log in or sign up', '', () => openAccount()));
+  if (c.available !== false) root.appendChild(button('Sign in or create an account', '', signIn));
 }
 
 function inDuel(root, ui) {
@@ -93,7 +93,7 @@ function inDuel(root, ui) {
   const left = Math.max(0, Math.ceil((d.endTick - ui.game.tickCount) * TICK_MS / 1000));
   root.appendChild(el('p', 'arena-intro',
     `You are duelling <b>${esc(d.card.user)}'s ghost</b>, a level ${fmt(d.card.lvl)} ${esc(className(d.card.cls))}. `
-    + `${left}s left. Beat it before time runs out; stay within the duel's ground.`));
+    + `${left}s left. Stay inside the duel area and beat the ghost before time runs out.`));
   root.appendChild(button('Give up this duel', 'quiet', () => { finishDuel(ui.game, false, 'left'); ui.closeModal(); }));
 }
 
@@ -104,37 +104,37 @@ function resultCard(o) {
   if (d.rating) lines.push(`Rating ${fmt(d.rating)} (${d.delta >= 0 ? '+' : ''}${d.delta}).`);
   if (o.prize) {
     const parts = [o.prize.coins ? `${fmt(o.prize.coins)} coins` : null, o.prize.gear ? esc(getItem(o.prize.gear).name) : null].filter(Boolean);
-    if (parts.length) lines.push(`Prize: ${parts.join(' and ')}.`);
-  } else if (d.capped) lines.push('Today\'s paid wins are used up; the win still counts for your rating.');
-  if (o.error) lines.push(`Not recorded: ${esc(o.error)}`);
+    if (parts.length) lines.push(`You won ${parts.join(' and ')}.`);
+  } else if (d.capped) lines.push('You’ve earned all of today’s prizes. Your win still counts towards your rating.');
+  if (o.error) lines.push(`Couldn’t record this result. ${esc(o.error)}`);
   card.innerHTML = lines.map((l) => `<span>${l}</span>`).join(' ');
   return card;
 }
 
-async function showOpponents(box, stale, ui, redraw) {
+async function showOpponents(box, stale, ui, redraw, signIn) {
   const game = ui.game;
   const entered = await arenaCall('enter', { card: fighterCard(game) });
   if (stale()) return;
-  if (!entered.ok) return failed(box, entered, redraw);
+  if (!entered.ok) return failed(box, entered, signIn, redraw);
   const list = await arenaCall('opponents');
   if (stale()) return;
-  if (!list.ok) return failed(box, list, redraw);
+  if (!list.ok) return failed(box, list, signIn, redraw);
   const { rating, rec, paidLeft } = entered.data;
   box.innerHTML = '';
   const stats = el('div', 'arena-stats');
   for (const text of [
     `Rating ${fmt(rating)}`, `${fmt(rec.w)} won · ${fmt(rec.l)} lost`, rec.best ? `Best streak ${fmt(rec.best)}` : null,
-    `Your ghost: ${fmt(rec.dw)} defended · ${fmt(rec.dl)} fell`, `Paid wins left today: ${fmt(paidLeft)}`,
+    `Your ghost · ${fmt(rec.dw)} defended · ${fmt(rec.dl)} fell`, `${fmt(paidLeft)} paid wins left today`,
   ].filter(Boolean)) stats.appendChild(el('span', 'arena-chip', esc(text)));
   box.appendChild(stats);
   box.appendChild(el('p', 'arena-note',
-    `Your ghost now fights as you are: level ${fmt(game.fightLevel())} ${esc(className(game.jobClass))}. `
+    `Your ghost fights as a level ${fmt(game.fightLevel())} ${esc(className(game.jobClass))}. `
     + `A duel lasts up to ${Math.round(DUEL_TICKS * TICK_MS / 60000 * 10) / 10} minutes and is fought where you stand, in town. Interrupt a wind-up with a stun or move out of reach. Move at least two tiles to dodge an ultimate.`));
   const status = el('p', 'arena-status');
   status.setAttribute('role', 'status');
   const opponents = list.data.opponents || [];
   const rows = el('div', 'arena-list');
-  if (!opponents.length) rows.appendChild(el('p', 'arena-note', 'No one else is in the Arena yet. Check back soon, or invite a friend to make an account.'));
+  if (!opponents.length) rows.appendChild(el('p', 'arena-note', 'No other ghosts are available yet. Try again later.'));
   for (const o of opponents) {
     const row = el('div', 'arena-row');
     row.appendChild(el('div', 'arena-who',
@@ -143,28 +143,28 @@ async function showOpponents(box, stale, ui, redraw) {
       const rival = PROFILES[o.cls];
       row.firstChild.appendChild(el('small', 'arena-tell', esc(rival.role)));
     }
-    row.appendChild(button('Challenge', '', async (ev) => {
+    row.appendChild(button('Fight ghost', '', async (ev) => {
       const why = duelBlocker(game);
       if (why) { status.textContent = why; return; }
       const b = ev.currentTarget;
       b.disabled = true; b.textContent = 'Summoning…';
       const t = await arenaCall('challenge', { opponent: o.user });
       if (stale()) return;
-      if (!t.ok) { b.disabled = false; b.textContent = 'Challenge'; status.textContent = t.error || 'The Arena did not answer.'; return; }
+      if (!t.ok) { b.disabled = false; b.textContent = 'Fight ghost'; status.textContent = t.error || 'The Arena did not answer.'; return; }
       ui.closeModal();
-      startDuel(game, t.data, (outcome) => { lastOutcome = outcome; tab = 'fight'; openArena(ui); });
+      startDuel(game, t.data, (outcome) => { lastOutcome = outcome; openArena(ui, 'fight'); });
     }));
     rows.appendChild(row);
   }
   box.appendChild(rows);
   box.appendChild(status);
-  box.appendChild(button('Other opponents', 'quiet', redraw));
+  box.appendChild(button('Other ghosts', 'quiet', redraw));
 }
 
-async function showLadder(box, stale) {
+async function showLadder(box, stale, signIn) {
   const r = await arenaCall('ladder');
   if (stale()) return;
-  if (!r.ok) return failed(box, r);
+  if (!r.ok) return failed(box, r, signIn);
   box.innerHTML = '';
   const { top = [], me } = r.data;
   if (me) box.appendChild(el('p', 'arena-note', `You are ranked ${fmt(me.rank)} with a rating of ${fmt(me.rating)}.`));
@@ -176,13 +176,13 @@ async function showLadder(box, stale) {
   box.appendChild(list);
 }
 
-function failed(box, r, retry) {
+function failed(box, r, signIn, retry) {
   box.innerHTML = '';
   const msg = r.signedOut ? 'Please log in again to enter the Arena.'
     : r.unavailable ? 'The Arena isn\'t available here.'
       : r.offline ? 'You seem to be offline. The Arena needs a connection.'
         : r.error || 'The Arena did not answer.';
   box.appendChild(el('p', 'arena-note', esc(msg)));
-  if (r.signedOut) box.appendChild(button('Log in', '', () => openAccount()));
+  if (r.signedOut) box.appendChild(button('Sign in', '', signIn));
   else if (retry) box.appendChild(button('Try again', 'quiet', retry));
 }
