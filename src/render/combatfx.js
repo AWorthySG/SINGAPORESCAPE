@@ -64,8 +64,11 @@ export function elementForTint(color) {
 
 /** How long a shot takes to reach its target (ms): the same speeds the game's
  *  projectiles fly at (game.js _projectile), so a ranged impact lands with it. */
-export function flightMs(kind, dist) {
+export function flightMs(kind, dist, weapon) {
   if (kind === 'pierce') return Math.min(650, 140 + dist / 0.55);
+  // A rifle's long muzzle leaves less travel at short range. Allow a few
+  // frames for the silhouette to clear the flash even on a busy map.
+  if (kind === 'bullet' && weapon === 'rifle') return 105 + dist / 4;
   if (kind === 'bullet') return 60 + dist / 5;
   if (kind === 'coin') return Math.min(560, 120 + dist / 0.6);
   if (kind === 'magic') return 240;
@@ -999,7 +1002,7 @@ export function attackElement(game, color, kind) {
 export function blowAt(game, npc, kind) {
   const c = npc.renderCenter(), p = game.player.renderCenter();
   const dist = Math.hypot(c.x - p.x, c.y - p.y);
-  return { x: c.x, y: c.y - 8, from: p, delay: flightMs(kind, dist), melee: kind === 'blade' || kind === 'blunt' || kind === 'whip' || (kind === 'pierce' && game.combatMode() === 'melee') };
+  return { x: c.x, y: c.y - 8, from: p, delay: flightMs(kind, dist, game.weaponType?.()), melee: kind === 'blade' || kind === 'blunt' || kind === 'whip' || (kind === 'pierce' && game.combatMode() === 'melee') };
 }
 
 /** The impact for a blow the player (or their side) landed on `npc`.

@@ -23,6 +23,23 @@ function kindOf(weapon) {
   return 'motif';
 }
 
+// Arena hits have already been resolved. Trace a single visual round past
+// the opponent, even if the barrel already reaches through their sprite.
+// At point-blank range continue along the aim instead of turning backwards.
+export function arenaRifleRound(x, y, tx, ty, aimX, aimY) {
+  const dx = tx - x, dy = ty - y;
+  // Two fighters can occupy the same world tile. Use the muzzle side.
+  if (!aimX && !aimY) aimX = Math.sign(x - tx) || 1;
+  const aimLength = Math.hypot(aimX, aimY);
+  const forward = (dx * aimX + dy * aimY) / aimLength;
+  const reach = forward > 10 ? Math.hypot(dx, dy) : 0;
+  const ux = reach ? dx / reach : aimX / aimLength;
+  const uy = reach ? dy / reach : aimY / aimLength;
+  const length = reach + 48, maxLife = 144 + reach * .5;
+  return { kind: 'bullet', gun: 'rifle', x, y, ex: x + ux * length, ey: y + uy * length,
+    maxLife, hitAt: maxLife * reach / length };
+}
+
 function flight(shot, ctx, t, mark, rodTip) {
   const x = shot.x + t * (shot.ex - shot.x), y = shot.y + t * (shot.ey - shot.y);
   if (shot.kind === 'arrow') drawArrowFlight(ctx, shot, t, 0, 0, true, false);
@@ -88,19 +105,23 @@ export function arenaPlayback(cls, skill, move, attacking) {
           const tip = rodTip?.x != null ? rodTip : hand;
           const sx = tip.x != null ? (tip.x - m.e) / m.a : x + facing * 16;
           const sy = tip.y != null ? (tip.y - m.f) / m.d : -17;
-          const remaining = (target - sx) * facing - 7;
-          // At point-blank range a rifle or drawn bow can already touch
-          // the other sprite. Never send its projectile backwards.
-          const maxLife = remaining <= 1 ? 0 : (kind === 'bullet' ? 62 + remaining * .62 : 84 + remaining * 1.2);
-          release.shot = { kind, x: sx, y: sy, maxLife, color: art.color, ability: skill.id,
-            gun: weapon, arc: Math.min(8, Math.max(0, remaining) * .09) };
+          if (weapon === 'rifle') {
+            release.shot = arenaRifleRound(sx, sy, target, -16, facing, 0);
+          } else {
+            const remaining = (target - sx) * facing - 7;
+            const maxLife = remaining <= 1 ? 0 : (kind === 'bullet' ? 62 + remaining * .62 : 84 + remaining * 1.2);
+            release.shot = { kind, x: sx, y: sy, maxLife, color: art.color, ability: skill.id,
+              gun: weapon, arc: Math.min(8, Math.max(0, remaining) * .09) };
+          }
         }
         const shot = release.shot;
-        shot.ex = target - facing * 7;
-        shot.ey = -16;
-        // A charging vehicle can reach the shooter before flight ends.
-        if ((shot.ex - shot.x) * facing <= 0) shot.maxLife = Math.min(shot.maxLife, now - at);
-        impact = Math.min(impact, at + shot.maxLife);
+        if (weapon !== 'rifle') {
+          shot.ex = target - facing * 7;
+          shot.ey = -16;
+          // A charging vehicle can reach the shooter before flight ends.
+          if ((shot.ex - shot.x) * facing <= 0) shot.maxLife = Math.min(shot.maxLife, now - at);
+        }
+        impact = Math.min(impact, at + (shot.hitAt ?? shot.maxLife));
         if (now < at + shot.maxLife) flight(shot, ctx, (now - at) / shot.maxLife, mark, rodTip);
       }
       // One compact skill mark per exchange, even for a pair of releases.

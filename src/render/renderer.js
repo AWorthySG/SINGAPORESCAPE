@@ -93,7 +93,7 @@ import { spawnPose, deathPose, windupAge, lionTell, worldCreatureScale, creature
 import { smooth, seg, arc as arcUp, turnFacing, turnWidth } from './motionkit.js';
 import { drawGrave } from './grave.js';
 import { drawFishSchool } from './fishschoolfx.js';
-import { ghostSkillFrame } from './skills/ghost.js';
+import { ghostRifleFlight, ghostSkillFrame } from './skills/ghost.js';
 import { drawRide } from './vehicleRide.js';
 import { playerBarVisible, drawPlayerHp } from './playerhp.js';
 import { DIVE_WATER_Y, drawBreathBar, drawDiveMarker, paintDiveShoreTiles } from './diveart.js';
@@ -1015,6 +1015,7 @@ export class Renderer {
       ctx.restore();
       ctx.globalAlpha = 1;
     };
+    let rivalRound = null;
     const drawActor = ({ item: n, pose, lift }, sprites) => {
       const { cx, cy, bodyY, sc, sx, sy, offX, offY, windAge, turn, poseTime, greeting, bystander, stillPose, trimActor } = pose;
       const sp = pose.spawning ? n._spawnPose : null;
@@ -1065,12 +1066,13 @@ export class Renderer {
         try {
           const anim = ghostSkillFrame(n, game.playMs, calm, game.lowFx);
           drawPlayer(ctx, cx + offX, cy - 2 + offY, {
-            anim, calm, light: characterLight, low: game.lowFx, finish: { time: timeMs, still: trim || calm },
+            anim, shotHands: anim?.shotHands, calm, light: characterLight, low: game.lowFx, finish: { time: timeMs, still: trim || calm },
             time: timeMs, facing: n.facing, fx: n.faceX, entity: n, hurt, moving: n.isMoving,
             swingK: anim ? anim.kind === 'combat' ? anim.u : -1 : n.swingProgress ? n.swingProgress() : -1,
             ...hl.weapon, weaponType: hl.style, jobClass: hl.jobClass,
             gait: { phase: n.walkPhase, move: n.animMove, run: false, turn },
           });
+          if (anim?.rifle) rivalRound = ghostRifleFlight(anim.rifle, game, pose, ctx, ox, oy);
         } catch { n._heroLookFailed = true; }   // ...or as a duellist from then on
       } else {
         // Drawing consumes these synchronously. Always overwrite the pose,
@@ -1353,6 +1355,12 @@ export class Renderer {
     if (kite) applyScreen(ctx, pj);
     this._drawParticles(ox, oy, sprites, effects);
     this._drawProjectiles(ox, oy, calm);
+    if (rivalRound) {
+      const { x, y, ex, ey, t, row } = rivalRound;
+      if (pj) applyRow(ctx, pj, row + (ey + 20 - row) * t - oy);
+      drawRoundFlight(ctx, rivalRound, t, x + (ex - x) * t - ox, y + (ey - y) * t - oy, !trim, calm);
+      if (pj) applyScreen(ctx, pj);
+    }
     drawClassAuras(ctx, game, ox, oy, timeMs, pj, dive);   // a Grace ward, stored Wrath, Holy Fire's brands
     if (pj) applyScreen(ctx, pj);
     // Impacts, crit stars, coin sparkles, level-up light (combatfx.js).
@@ -1945,6 +1953,12 @@ export class Renderer {
           e.ex += first.ex - e.x; e.ey += first.ey - e.y;
           e.x = first.ex; e.y = first.ey;
           if (first._launchRow !== undefined) e._launchRow = first.ey + 20 - (first.targetOffsetY || 0);
+          if (first._pointBlank && e.gun === 'rifle') {
+            // The barrel already passed the contact. Start the visible
+            // portion at its tip while retaining the true piercing range.
+            e.x = first.x; e.y = first.y;
+            e._launchRow = first._launchRow;
+          }
           e.follows = null;
         }
         if (e.type === 'projectile' && e.fromCaster) this._queueShotHand?.(e);

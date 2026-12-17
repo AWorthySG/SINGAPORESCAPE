@@ -2,6 +2,7 @@ import { weaponTypeOf } from '../../data/classes.js';
 import { canDualPair } from '../../game/equipment.js';
 import { sampleActiveSkill } from '../heroanim.js';
 import { strikeLead } from '../motionkit.js';
+import { arenaRifleRound } from './arenaFx.js';
 
 // The cast cue belongs to a single exchange. Keep its hand markers and
 // trail in the renderer so headless duels never have to sample a sprite.
@@ -49,5 +50,26 @@ export function ghostSkillFrame(n, timeMs, calm, low) {
   frame.look = { facing: n.facing, faceX: n.faceX, elevation: cue.elevation };
   frame.attackSerial = cue.variant;
   frame.trace = trace;
+  if (info.weapon === 'rifle' && cue.strike && u >= contact) {
+    frame.rifle = state.rifle ??= { main: { want: cue.variant } };
+    if (!frame.rifle.shot) frame.shotHands = frame.rifle;
+  }
   return frame;
+}
+
+// Freeze the ghost's muzzle and aim on release. The player and the camera
+// are free to move while this cosmetic shot crosses the world.
+export function ghostRifleFlight(rifle, game, pose, ctx, ox, oy) {
+  if (!rifle.shot) {
+    const hand = rifle.main, matrix = ctx.getTransform?.();
+    if (hand.serial !== hand.want || !matrix?.a || !matrix.d) return null;
+    const x = ox + (hand.x - matrix.e) / matrix.a, y = oy + (hand.y - matrix.f) / matrix.d;
+    const p = game.player.renderCenter();
+    rifle.shot = arenaRifleRound(x, y, p.x, p.y - 8, p.x - pose.worldX, p.y - pose.worldY);
+    rifle.shot.start = game.playMs;
+    rifle.shot.row = pose.worldY + 12;
+  }
+  const shot = rifle.shot;
+  shot.t = (game.playMs - shot.start) / shot.maxLife;
+  return shot.t < 1 ? shot : null;
 }
