@@ -1,3 +1,4 @@
+import { JOB_KITS } from '../data/jobs/index.js';
 import { TICK_MS } from '../config.js';
 import { formatNumber } from '../core/utils.js';
 import { classPassives, classPassiveText, CLASS_SKILL } from '../data/classPassives.js';
@@ -15,7 +16,7 @@ import { LIFE_PERKS, LIFE_PERK_FULL_LEVEL, lifePerkText } from '../game/lifeperk
 import * as Mercs from '../game/mercenary.js';
 import { CHI, MONK_DODGE } from '../game/monk.js';
 import { PRIEST } from '../game/priest.js';
-import { PROFESSION_MAX, PROFESSION_RESOURCE } from '../game/professionCombat.js';
+import { FADE_TICKS, PROFESSION_MAX, PROFESSION_RESOURCE } from '../game/professionCombat.js';
 import { ROUND_SPEND, SPECIAL_CHANCE } from '../game/rounds.js';
 import * as Volley from '../game/volleys.js';
 import { ZEALOT } from '../game/zealot.js';
@@ -116,7 +117,7 @@ function classTraits(cls, level, own) {
     const block = cls.id === 'policeman' ? ' Blocking a damaging hit while braced also grants 1 point, or 2 from a heavy blow, once per tick.' : '';
     const reposition = cls.id === 'delivery_rider' ? ' Gain an extra point when striking the same foe after moving 1–4 tiles since your last strike.' : '';
     const target = TARGET_METER.has(cls.id) ? ' The meter belongs to the current foe and resets when they die or you attack a different one.' : '';
-    add(profession, `${gain}${block}${reposition} You can hold up to ${PROFESSION_MAX} points. They expire ${seconds(12)} after you last gained any.${target}`);
+    add(profession, `${gain}${block}${reposition} You can hold up to ${PROFESSION_MAX} points. They expire ${seconds(FADE_TICKS)} after you last gained any.${target}`);
   }
   if (cls.id === 'fisher') {
     const wound = WOUNDS.fisherBleed;
@@ -213,6 +214,7 @@ export function classPassivesGuideHTML(game, classId = game.jobClass) {
     + `<div><span class="class-passives-own">${own ? 'Your class' : 'Class preview'}</span><h3>${escapeHtml(cls.name)}</h3><span class="class-passives-skill">${own ? `${escapeHtml(skillName(skill))} level ${formatNumber(level)}` : `Train ${escapeHtml(skillName(skill))} to unlock class bonuses`}</span></div></div></div>`
     + `<div class="class-passives-picker-actions"><label class="cb-passive-picker"><span>Browse classes</span><select data-combat-passive-class>${options}</select></label>`
     + (!own && game.jobClass ? '<button type="button" class="class-passives-home" data-passive-my-class>My class</button>' : '') + '</div>'
+    + (JOB_KITS[cls.id] ? `<p class="cb-passive-info">${escapeHtml(JOB_KITS[cls.id].summary)}</p>` : '')
     + milestones(cls, skill, level, own)
     + classTraits(cls, level, own)
     + weapons.filter(Boolean).map((type) => weaponGroup(cls, type, wornType)).join('')

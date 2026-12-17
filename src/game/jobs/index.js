@@ -1,0 +1,110 @@
+// Adapt the island jobs to the same combat callbacks as the other classes.
+// A job can have an opening (prepare), a payoff on a confirmed hit (land),
+// and separate reactions to a block, a defeat or the passage of time.
+import { ABILITY_BY_ID, ABILITIES, CLASS_TECHNIQUES, CLASS_TECHNIQUE_SHORTCUT } from '../../data/abilities.js';
+import { chebyshev } from '../../core/utils.js';
+import { FADE_TICKS, PROFESSION_MAX, PROFESSION_RESOURCE, professionPoints } from '../professionCombat.js';
+import { tactics as street } from './street.js';
+import { tactics as service } from './service.js';
+import { tactics as city } from './city.js';
+import { tactics as neighbourhood } from './neighbourhood.js';
+
+const jobs = { ...street, ...service, ...city, ...neighbourhood };
+const defaultOrder = ['B', 'X', 'C', CLASS_TECHNIQUE_SHORTCUT, 'Z'];
+
+// A player can carry a prepared recipe or a route from one opponent to
+// another. Target-bound meters still disappear with their owner. Reading
+// the HUD or planning a rotation never starts or refreshes either clock.
+const fights = new WeakMap();
+function context(game, target, ab, active = false) {
+  const { player, tickCount: now, jobClass } = game;
+  let fight = fights.get(player);
+  if (fight && (fight.cls !== jobClass || now >= fight.until)) {
+    fights.delete(player);
+    fight = null;
+  }
+  if (active) {
+    if (!fight) fights.set(player, fight = { cls: jobClass, state: {} });
+    fight.until = now + FADE_TICKS;
+  }
+  // A support skill's follow-up only carries the ID of the original cast.
+  const skill = ab && ABILITY_BY_ID[ab.id];
+  return {
+    game, target, now, s: fight?.state ?? {},
+    key: skill?.cls === jobClass ? skill.key : undefined,
+    distance: target ? chebyshev(player.x, player.y, target.x, target.y) : Infinity,
+    points: professionPoints(game, target), spent: ab?.professionSpent || 0,
+  };
+}
+
+function playstyle(cls, job, base = {}) {
+  const ultimate = ABILITIES.find(a => a.cls === cls && a.key === 'B');
+  const technique = CLASS_TECHNIQUES[cls];
+  return {
+    // Keep the Fisher's footwork, photo framing and stanchion placement.
+    ...base,
+    prepare(game, target, ab) {
+      const move = base.prepare ? base.prepare(game, target, ab) : ab;
+      return job.prepare ? job.prepare(context(game, target, move, true), move) : move;
+    },
+    land(game, target, damage, ab) {
+      base.land?.(game, target, damage, ab);
+      job.land?.(context(game, target, ab, true), ab, damage);
+    },
+    activate(game, ab, target) {
+      base.activate?.(game, ab, target);
+      // Arming then cancelling an attack must never earn a setup.
+      if (ab.cls === cls && ab.kind !== 'attack') job.activate?.(context(game, target, ab, true), ab);
+    },
+    guard(game, target, id, heavy) {
+      base.guard?.(game, target, id, heavy);
+      job.guard?.(context(game, target, null, true), id, heavy);
+    },
+    kill(game, target) {
+      base.kill?.(game, target);
+      job.kill?.(context(game, target, null, true));
+    },
+    tick(game) {
+      base.tick?.(game);
+      const fight = fights.get(game.player);
+      if (!fight) return;
+      if (fight.until <= game.tickCount) {
+        fights.delete(game.player);
+        game.bus.emit('profession');
+      } else if (job.tick) {
+        job.tick(context(game, game.player.action?.npc ?? null));
+      }
+    },
+    reset(game) {
+      base.reset?.(game);
+      fights.delete(game.player);
+      for (const key of Object.keys(game.stackBuffs)) {
+        if (key.startsWith('job_' + cls + '_')) delete game.stackBuffs[key];
+      }
+    },
+    status(game, target) {
+      if (!target?.alive || target.hp <= 0 || game.combatMode() !== ultimate.mode) return null;
+      const ctx = context(game, target);
+      const cue = job.status?.(ctx) ?? base.status?.(game, target);
+      const gated = cue?.readyKey === 'B' ? ultimate : cue?.readyKey === CLASS_TECHNIQUE_SHORTCUT ? technique : null;
+      if (!gated || game.abilityUnlocked(gated)) return cue;
+      // Never point a new character at a locked button. Preserve any
+      // positional advice, otherwise explain when the move becomes usable.
+      return base.status?.(game, target) ?? {
+        text: `${PROFESSION_RESOURCE[cls]} ${ctx.points}/${PROFESSION_MAX} · ${gated.name} at level ${gated.unlock}`,
+      };
+    },
+    autoPriority(game, target) {
+      if (game.combatMode() !== ultimate.mode) return null;
+      // Z can be ready every tick. A setup puts it before the skills to
+      // hold, which must still be in the list for a primed awakening.
+      const order = job.priority?.(context(game, target)) ?? base.autoPriority?.(game, target);
+      if (!order || order.length >= defaultOrder.length) return order;
+      return order.concat(defaultOrder.filter(key => !order.includes(key)));
+    },
+  };
+}
+
+export function registerJobTactics(styles) {
+  for (const [cls, job] of Object.entries(jobs)) styles.set(cls, playstyle(cls, job, styles.get(cls)));
+}
